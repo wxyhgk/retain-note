@@ -19,7 +19,8 @@ let made: string[] = [];
 /** A conversation of before, spoken in (with pi): its id. */
 function seedChat(n: number, title: string, answer: string): string {
 	const id = `${SEEDED}${String(n).padStart(6, '0')}-${round}`;
-	const at = new Date(Date.now() - n * 60_000).toISOString();
+	// Ahead of those the other files made (the column lists the latest ten): a minute apart, in order.
+	const at = new Date(Date.now() + 3_600_000 - n * 60_000).toISOString();
 	mkdirSync(join(chats(), id, 'ai'), { recursive: true });
 	writeFileSync(join(chats(), id, 'index.md'), `---\ntitle: '${title}'\ndraft: true\n---\n`);
 	const items = [

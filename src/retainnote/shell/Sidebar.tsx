@@ -376,7 +376,7 @@ function PinnedRows() {
  * conversations of AI 问答; 自定义侧栏, and at the foot the workspace's menu and ⊞ (the other functions).
  */
 export function Sidebar({ siteTitle }: { siteTitle: string }) {
-	const { view, chats, chat, chatLibrary, chatUndo, indexing } = useShell();
+	const { view, chats, chat, chatLibrary, indexing } = useShell();
 	const act = useActions();
 	const chatting = view === 'chat';
 	const settled = useSettled(chatting);
@@ -429,17 +429,8 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 					<nav id="article-list" aria-label={t('页面列表')} data-host hidden={chatting && settled} />
 				</Pane>
 				<Pane shown={chatting} from="right" hide={!chatting && settled}>
-					{/* ← → and the path, the filter, and the conversations of the place shown (a folder browser): ChatList draws them. */}
+					{/* The filter, 要你处理, 置顶, 最近, the undo bar and 「对话管理」 at the foot: ChatList draws them. */}
 					<ChatList chats={chats} chosen={chat} library={chatLibrary} hidden={!chatting && settled} looking={looking} />
-					{/* What was just done to a conversation (deleted, archived), undoable a while: under the list, never over it. */}
-					{chatting && chatUndo && (
-						<div className="chat-undo mx-2 mt-1 flex h-8 flex-none items-center gap-2 rounded-sm bg-(--retainnote-hover) pr-1 pl-2.5 text-(length:--retainnote-fs-caption) text-muted-foreground" role="status">
-							<span className="min-w-0 flex-1 truncate">{chatUndo.text}</span>
-							<button type="button" className="chat-undo-button flex-none rounded-xs px-1.5 py-0.5 font-medium text-foreground hover:bg-(--retainnote-pressed)" onClick={chatUndo.undo}>
-								{t('撤销')}
-							</button>
-						</div>
-					)}
 				</Pane>
 			</div>
 			{/* 自定义侧栏, as Notion's: which functions are pinned here, and in what order. */}

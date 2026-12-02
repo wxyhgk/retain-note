@@ -87,8 +87,8 @@ export function askOrganize(ask: Omit<OrganizeAsk, 'done'>): Promise<{ style: Or
 }
 
 /** 搜索对话 (shell/dialogs/ChatSearchDialog.tsx): the one chosen shown by `open`. */
-export function searchChats(open: (id: string) => void): void {
-	openDialog('chatSearch', { open });
+export function searchChats(open: (id: string) => void, query?: string): void {
+	openDialog('chatSearch', { open, ...(query ? { query } : {}) });
 }
 
 /** 定时任务 (shell/dialogs/AutomationsDialog.tsx): the tasks, made and changed; a run's conversation shown by `open`. */

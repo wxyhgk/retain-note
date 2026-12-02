@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom';
 
 import { SITE_TITLE } from '../../consts';
 import { retainnoteRoot } from '../common/page-errors';
+import { ChatManager } from './ChatManager';
 import { ContextMenu } from './ContextMenu';
 import { Dialogs } from './dialogs/Dialogs';
 import { ActionsContext, shell, type ShellActions } from './shell-state';
@@ -22,6 +23,7 @@ export function mountShell(root: HTMLElement, actions: ShellActions): void {
 		['.article-sidebar', <Sidebar siteTitle={SITE_TITLE} />],
 		['.retainnote-bar', <TopBar siteTitle={SITE_TITLE} />],
 		['.side-tabs', <SideTabs />],
+		['#chat-manager', <ChatManager />],
 		[
 			'#ui-layer',
 			<>

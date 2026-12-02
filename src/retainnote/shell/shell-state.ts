@@ -50,6 +50,12 @@ export type ShellState = {
 	chatLibrary: ChatLibraryShown | null;
 	/** What was just done to a conversation that can be undone (deleted, archived), said at the foot of the list a while. */
 	chatUndo: { key: string; text: string; undo(): void } | null;
+	/**
+	 * 对话管理 (shell/ChatManager.tsx) shown in AI 问答 in place of the conversation, at `place` (chat-shelf.ts placeKey);
+	 * null when it is not. `query`, `select`: what it is asked to find, or to choose, as it is opened (`asked` tells one
+	 * asking from another).
+	 */
+	chatManage: { place: string; query?: string; select?: string; asked: number } | null;
 	/** 按意思搜 indexing in the background: how many sources of how many; null when it is not. */
 	indexing: { done: number; total: number } | null;
 };
@@ -69,11 +75,18 @@ export type ShellActions = {
 	openChat(id: string): void;
 	/** The conversation `id` read ahead (the pointer rests on it in the list), to be shown at once when it is opened. */
 	prefetchChat(id: string): void;
-	/** 搜索对话: the conversations found by their words, the one chosen shown. */
-	searchChats(): void;
+	/** 搜索对话: the conversations found by their words (`query` to begin with), the one chosen shown. */
+	searchChats(query?: string): void;
 	/** A conversation named anew (typed in place in the list: double-click, F2, its menu), deleted (asked first). */
 	renameChat(chat: Conversation, title: string): void;
 	deleteChat(chat: Conversation): void;
+	/** Several deleted at once (undone together). */
+	deleteChats(chats: Conversation[]): void;
+	/**
+	 * 对话管理 opened (in AI 问答), at a place (none: where it was last), finding words or a conversation (or folder:
+	 * its row's key) chosen; null: closed, the conversation shown again.
+	 */
+	manageChats(to: { place?: string; query?: string; select?: string } | null): void;
 	/** A new conversation, put in `folder`. */
 	newChatIn(folder: string): void;
 	/**
@@ -82,7 +95,7 @@ export type ShellActions = {
 	 */
 	addChatFolder(name: string, parent: string | null): Promise<ChatFolder | null>;
 	changeChatFolder(id: string, change: { name?: string; parent?: string | null; pinned?: boolean; archived?: boolean }): Promise<void>;
-	removeChatFolder(folder: ChatFolder): Promise<void>;
+	removeChatFolder(folder: ChatFolder | ChatFolder[]): Promise<void>;
 	placeChats(ids: string[], change: PlaceChange): Promise<void>;
 	undoChatPlace(id: string): Promise<void>;
 	openTrash(): void;
@@ -132,6 +145,7 @@ function initialState(): ShellState {
 		chat: null,
 		chatLibrary: null,
 		chatUndo: null,
+		chatManage: null,
 		indexing: null,
 	};
 }
@@ -159,6 +173,8 @@ export const ActionsContext = createContext<ShellActions>({
 	searchChats: nothing,
 	renameChat: nothing,
 	deleteChat: nothing,
+	deleteChats: nothing,
+	manageChats: nothing,
 	newChatIn: nothing,
 	addChatFolder: async () => null,
 	changeChatFolder: async () => {},

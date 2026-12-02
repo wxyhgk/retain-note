@@ -119,12 +119,13 @@ test('one waiting for the author is amber on the card, 去批准 opens its conve
 	await expect(asking.getByRole('button', { name: '去批准' })).toBeVisible();
 	await expect(card(page)).toHaveAttribute('data-state', 'waiting');
 
-	// In the list: not on its own; its AI's logo at the end of its parent's line, waiting said by a dot; 要你处理 counts it.
+	// In the list: not on its own; its AI's logo at the end of its parent's line, waiting said by a dot; its parent under 要你处理.
 	const team = row(page, parent).locator('.chat-row-team');
 	await expect(team).toHaveAttribute('aria-label', '1 个子 AI');
 	await expect(team.locator('.chat-row-agent')).toHaveCount(1);
 	await expect(team.locator('.chat-team-dot')).toHaveAttribute('data-dot', 'attention');
-	await expect(list(page).locator('[data-smart="attention"]')).toBeVisible();
+	await expect(list(page).locator('[data-head="attention"]')).toBeVisible();
+	await expect(list(page).locator('.chat-row').first()).toHaveAttribute('data-chat', parent);
 
 	// 去批准: its conversation, where it asks; the way back above it; its parent's line lit in the list.
 	await asking.getByRole('button', { name: '去批准' }).click();

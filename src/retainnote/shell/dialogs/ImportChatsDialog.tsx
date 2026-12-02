@@ -5,7 +5,7 @@ import { t } from '@blog/i18n/index.mjs';
 import { Button } from '@retainnote/ui/button';
 import type { ImportableSession } from '@blog/agent-protocol/conversation.ts';
 import { importSessions, listImportableSessions } from '../../api/conversations';
-import { when } from '../ChatList';
+import { when } from '../chat-ui';
 import { groupImportCandidates } from './import-groups';
 import { emptyLook, listLook } from './TrashDialog';
 import { Actions, errorText, Frame, Status } from './Frame';

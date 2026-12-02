@@ -5,30 +5,37 @@ import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
 import { Popover, PopoverAnchor, PopoverContent } from '@retainnote/ui/popover';
 import type { ChatLibraryShown } from '../api/library';
-import { folderChoices } from './chat-shelf';
+import { ROOT_PLACE, dropPlan, folderChoices } from './chat-shelf';
+import { applyDrop } from './chat-ui';
 import { useActions } from './shell-state';
 
 /** One line of the picker: out of any folder, a folder, or a new one made by the words typed. */
 type Choice = { kind: 'out' } | { kind: 'folder'; id: string; path: string } | { kind: 'new'; name: string };
 
 /**
- * 移到…: where conversations go, as a small finder at their row: the words typed find folders by their path
- * (「课题 / HF 推导」); 移出文件夹; 新建文件夹 with the words typed as its name, the conversations put in it. `onPicked`:
- * once one is chosen (those chosen in the list let go of).
+ * 移到…: where conversations (and folders: `folders`) go, as a small finder at their row: the words typed find folders
+ * by their path (「课题 / HF 推导」); 移出文件夹; 新建文件夹 with the words typed as its name, those moved put in it. A
+ * folder is not offered a place inside itself. `onPicked`: once one is chosen (those chosen in the list let go of).
  */
-export function ChatFolderPicker({ ids, at, library, onClose, onPicked }: { ids: string[]; at: { x: number; y: number }; library: ChatLibraryShown | null; onClose(): void; onPicked?(): void }) {
+export function ChatFolderPicker({ ids, folders = [], at, library, onClose, onPicked }: { ids: string[]; folders?: string[]; at: { x: number; y: number }; library: ChatLibraryShown | null; onClose(): void; onPicked?(): void }) {
 	const act = useActions();
 	const [query, setQuery] = useState('');
 	const [index, setIndex] = useState(0);
 	const list = useRef<HTMLDivElement>(null);
-	const here = new Set(ids.map((id) => library?.chats[id]?.folder ?? null));
+	const parentOf = (id: string) => library?.folders.find((folder) => folder.id === id)?.parent ?? null;
+	const here = new Set([...ids.map((id) => library?.chats[id]?.folder ?? null), ...folders.map(parentOf)]);
 	const inOne = [...here].some(Boolean);
 	const name = query.trim();
+	const count = ids.length + folders.length;
 	const choices = useMemo<Choice[]>(() => {
-		const found: Choice[] = folderChoices(library, query).map((folder) => ({ kind: 'folder', ...folder }));
+		// Where the folders moved can go: not into themselves (nor deeper than folders go); where they are already, kept.
+		const fits = (id: string) => !folders.length || folders.every((folder) => parentOf(folder) === id) || dropPlan(library, { chats: [], folders }, { kind: 'folder', id }) !== null;
+		const found: Choice[] = folderChoices(library, query)
+			.filter((folder) => fits(folder.id))
+			.map((folder) => ({ kind: 'folder', ...folder }));
 		const exact = found.some((choice) => choice.kind === 'folder' && choice.path.split(' / ').at(-1) === name);
 		return [...(inOne && !name ? [{ kind: 'out' } as Choice] : []), ...found, ...(name && !exact ? [{ kind: 'new', name } as Choice] : [])];
-	}, [library, query, inOne]);
+	}, [library, query, inOne, folders.join()]);
 	useEffect(() => setIndex(0), [query]);
 	useEffect(() => list.current?.querySelector('[data-active]')?.scrollIntoView({ block: 'nearest' }), [index]);
 
@@ -36,10 +43,15 @@ export function ChatFolderPicker({ ids, at, library, onClose, onPicked }: { ids:
 		if (!choice) return;
 		onClose();
 		onPicked?.();
-		if (choice.kind === 'out') return act.placeChats(ids, { folder: null });
-		if (choice.kind === 'folder') return act.placeChats(ids, { folder: choice.id });
+		if (choice.kind === 'out') return void applyDrop(act, library, { chats: ids, folders }, ROOT_PLACE);
+		if (choice.kind === 'folder') {
+			if (!folders.length) return act.placeChats(ids, { folder: choice.id });
+			return void applyDrop(act, library, { chats: ids, folders }, { kind: 'folder', id: choice.id });
+		}
 		const made = await act.addChatFolder(choice.name, null);
-		if (made) await act.placeChats(ids, { folder: made.id });
+		if (!made) return;
+		if (ids.length) await act.placeChats(ids, { folder: made.id });
+		for (const folder of folders) await act.changeChatFolder(folder, { parent: made.id, archived: false });
 	}
 
 	return (
@@ -53,7 +65,7 @@ export function ChatFolderPicker({ ids, at, library, onClose, onPicked }: { ids:
 					<input
 						autoFocus
 						value={query}
-						placeholder={ids.length > 1 ? t('把 {count} 个对话移到…', { count: ids.length }) : t('移到哪个文件夹…')}
+						placeholder={count > 1 ? (folders.length ? t('把 {count} 项移到…', { count }) : t('把 {count} 个对话移到…', { count })) : t('移到哪个文件夹…')}
 						aria-label={t('找文件夹')}
 						className="h-full min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground"
 						onChange={(event) => setQuery(event.target.value)}
@@ -82,7 +94,7 @@ export function ChatFolderPicker({ ids, at, library, onClose, onPicked }: { ids:
 							return (
 								<button key="out" type="button" className={line} {...props}>
 									<FolderMinus aria-hidden className="size-4 flex-none text-muted-foreground" />
-									<span className="flex-1 truncate">{t('移出文件夹')}</span>
+									<span className="flex-1 truncate">{folders.length ? t('移到最上层') : t('移出文件夹')}</span>
 								</button>
 							);
 						if (choice.kind === 'new')

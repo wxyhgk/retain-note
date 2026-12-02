@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import type { Conversation } from '../packages/agent-protocol/conversation.ts';
 import type { ChatFolder, ChatLibraryShown } from '../src/retainnote/api/library.ts';
-import { RECENT_MAX, crumbsOf, dropPlan, filterShelf, folderChoices, folderDepth, folderPath, foundRows, homeOf, levelRows, needingYou, offsetsOf, parentOf, placeKey, placeOfKey, rowShowing, shelve, windowOf, type Row } from '../src/retainnote/shell/chat-shelf.ts';
+import { MANAGER_RECENT, SIDEBAR_RECENT, countLive, crumbsOf, dropPlan, filterShelf, folderChoices, folderDepth, folderPath, foldersAbove, foundRows, gridWindow, homeOf, needingYou, offsetsOf, parentOf, placeKey, placeOfKey, placeRows, rangeOf, rowShowing, shelve, sidebarSections, sortRows, treeRows, windowOf, type Row } from '../src/retainnote/shell/chat-shelf.ts';
 import type { ChatStatus } from '../src/retainnote/shell/chat-status.ts';
 
 const NOW = Date.parse('2026-11-22T12:00:00Z');
@@ -30,54 +30,41 @@ const library: ChatLibraryShown = {
 };
 const all = [chat('a', 10), chat('b', 1, { state: 'running' }), chat('c', 3), chat('d', 2), chat('e', 1), chat('f', 1), chat('g', 20), chat('h', 40), chat('i', 5), chat('j', 2), chat('k', 6)];
 
-test('the top: 最近, 已归档; what is pinned (anywhere); the folders at the top, the busiest first; those in no folder, newest first', () => {
+test('a place of 对话管理: the top, its folders and those in no folder; a folder, its folders and conversations; archived ones not; an archived folder whole', () => {
 	const shelf = shelve(all, library);
-	assert.deepEqual(keys(levelRows(shelf, { kind: 'root' })), [
-		'smart:recent',
-		'smart:archived',
-		'gap:2',
-		'folder:pin',
-		'chat:d',
-		'chat:i',
-		'gap:6',
-		// HF holds b (a day ago), so before OCR (3 days).
-		'folder:hf',
-		'folder:ocr',
-		'gap:9',
-		// In no folder: one whose folder is gone too.
-		'chat:g',
-		'chat:h',
-	]);
-	const rows = levelRows(shelf, { kind: 'root' });
-	const pinned = rows.find((row) => row.key === 'chat:i') as Extract<Row, { kind: 'chat' }>;
-	assert.equal(pinned.path, 'HF', 'pinned out of its folder: where it is beside it');
-	const hf = rows.find((row) => row.key === 'folder:hf') as Extract<Row, { kind: 'folder' }>;
+	// The top: the folders at the top (not archived), the conversations in none (one whose folder is gone too).
+	assert.deepEqual(keys(placeRows(shelf, { kind: 'root' })).sort(), ['chat:d', 'chat:g', 'chat:h', 'folder:hf', 'folder:ocr']);
+	const hf = placeRows(shelf, { kind: 'root' }).find((row) => row.key === 'folder:hf') as Extract<Row, { kind: 'folder' }>;
 	// Counted all the way down: a, i, b; not the archived one.
 	assert.equal(hf.count, 3);
-	// Something waiting for the author: 要你处理, after 最近.
-	const busy = levelRows(shelf, { kind: 'root' }, { statusOf: (each) => (each.id === 'b' ? 'approval' : null) });
-	assert.deepEqual(keys(busy).slice(0, 3), ['smart:recent', 'smart:attention', 'smart:archived']);
-	assert.equal((busy[1] as Extract<Row, { kind: 'smart' }>).count, 1);
-	// Nothing archived: 已归档 there all the same (a place to drop things); nothing at all: none.
-	const plain = shelve([chat('x', 1)], null);
-	assert.deepEqual(keys(levelRows(plain, { kind: 'root' })), ['smart:recent', 'smart:archived', 'gap:2', 'chat:x']);
-	assert.deepEqual(levelRows(shelve([], null), { kind: 'root' }), []);
+	assert.deepEqual(keys(placeRows(shelf, { kind: 'folder', id: 'hf' })).sort(), ['chat:a', 'chat:i', 'folder:hf-scf', 'folder:pin']);
+	assert.deepEqual(keys(placeRows(shelf, { kind: 'folder', id: 'old' })), ['folder:old-in', 'chat:f']);
+	assert.deepEqual(placeRows(shelf, { kind: 'folder', id: 'pin' }), []);
+	assert.deepEqual(placeRows(shelf, { kind: 'folder', id: 'nowhere' }), []);
+	assert.deepEqual(placeRows(shelve([], null), { kind: 'root' }), []);
+	// How many are listed (not those archived, not a 子 AI's).
+	assert.equal(countLive(shelf), 7);
 });
 
-test('a folder: what is pinned in it first, then its folders, then its conversations newest first; archived ones not; an archived folder whole', () => {
-	const shelf = shelve(all, library);
-	assert.deepEqual(keys(levelRows(shelf, { kind: 'folder', id: 'hf' })), ['folder:pin', 'chat:i', 'gap:2', 'folder:hf-scf', 'gap:4', 'chat:a']);
-	assert.deepEqual(keys(levelRows(shelf, { kind: 'folder', id: 'old' })), ['folder:old-in', 'gap:1', 'chat:f']);
-	// Empty, or gone: says so.
-	assert.deepEqual(levelRows(shelf, { kind: 'folder', id: 'pin' }).map((row) => row.kind), ['empty']);
-	assert.deepEqual(levelRows(shelf, { kind: 'folder', id: 'nowhere' }).map((row) => row.kind), ['empty']);
+test('sorted as Finder’s columns: the folders first always; by name (pinyin), AI, time, status; either way', () => {
+	const lib: ChatLibraryShown = { folders: [folder('z', '综述'), folder('a', 'AI 笔记')], chats: {} };
+	const chats = [chat('x', 3, { title: '北京' }), chat('y', 1, { title: '安徽', agent: { id: 'codex', name: 'Codex' } }), chat('w', 2, { title: '重庆', state: 'running' })];
+	const shelf = shelve(chats, lib);
+	const rows = placeRows(shelf, { kind: 'root' });
+	assert.deepEqual(keys(sortRows(rows, { by: 'time', desc: true })).slice(2), ['chat:y', 'chat:w', 'chat:x']);
+	assert.deepEqual(keys(sortRows(rows, { by: 'time', desc: false })).slice(2), ['chat:x', 'chat:w', 'chat:y']);
+	// 安徽 北京 重庆 by pinyin (Chinese before Latin, as ICU's zh has it); the folders by name, first either way.
+	assert.deepEqual(keys(sortRows(rows, { by: 'name', desc: false })), ['folder:z', 'folder:a', 'chat:y', 'chat:x', 'chat:w']);
+	assert.deepEqual(keys(sortRows(rows, { by: 'name', desc: true })), ['folder:a', 'folder:z', 'chat:w', 'chat:x', 'chat:y']);
+	assert.deepEqual(keys(sortRows(rows, { by: 'agent', desc: false })).slice(2), ['chat:y', 'chat:w', 'chat:x']);
+	assert.deepEqual(keys(sortRows(rows, { by: 'status', desc: false }, (each) => (each.id === 'w' ? 'working' : each.id === 'x' ? 'approval' : null))).slice(2), ['chat:x', 'chat:w', 'chat:y']);
 });
 
 test('最近 (any folder, the latest few), 要你处理 (the 子 AI too, the most urgent first), 已归档', () => {
-	const many = Array.from({ length: RECENT_MAX + 5 }, (_, at) => chat(`n${at}`, at));
+	const many = Array.from({ length: MANAGER_RECENT + 5 }, (_, at) => chat(`n${at}`, at));
 	const shelf = shelve(many, { folders: [folder('f', 'F')], chats: { n1: { folder: 'f' } } });
-	const recent = levelRows(shelf, { kind: 'recent' });
-	assert.equal(recent.length, RECENT_MAX);
+	const recent = placeRows(shelf, { kind: 'recent' });
+	assert.equal(recent.length, MANAGER_RECENT);
 	assert.equal(recent[0]!.key, 'chat:n0');
 	assert.equal((recent[1] as Extract<Row, { kind: 'chat' }>).path, 'F');
 
@@ -86,16 +73,44 @@ test('最近 (any folder, the latest few), 要你处理 (the 子 AI too, the mos
 	const statuses: Record<string, ChatStatus> = { a: 'unseen', child: 'approval', c: 'working', p: 'failed' };
 	const withTeam = shelve([...all, parent, child], library);
 	assert.deepEqual(needingYou(withTeam, (each) => statuses[each.id] ?? null).map((each) => each.id), ['child', 'c', 'p', 'a']);
-	assert.deepEqual(keys(levelRows(withTeam, { kind: 'attention' }, { statusOf: (each) => statuses[each.id] ?? null })), ['chat:child', 'chat:c', 'chat:p', 'chat:a']);
-	assert.deepEqual(levelRows(withTeam, { kind: 'attention' }).map((row) => row.kind), ['empty']);
+	// Listed: the 子 AI's by the one it was delegated from (once).
+	assert.deepEqual(keys(placeRows(withTeam, { kind: 'attention' }, { statusOf: (each) => statuses[each.id] ?? null })), ['chat:p', 'chat:c', 'chat:a']);
+	assert.deepEqual(placeRows(withTeam, { kind: 'attention' }), []);
 	// The 子 AI's: not listed on their own, under the one it was delegated from.
-	assert.equal(levelRows(withTeam, { kind: 'root' }).some((row) => row.key === 'chat:child'), false);
+	assert.equal(placeRows(withTeam, { kind: 'root' }).some((row) => row.key === 'chat:child'), false);
 	assert.deepEqual(withTeam.under.get('p')?.map((each) => each.id), ['child']);
 
 	// 已归档: the archived folder (with all in it), the archived conversations not in it.
 	const shelf2 = shelve(all, library);
-	assert.deepEqual(keys(levelRows(shelf2, { kind: 'archived' })), ['folder:old', 'chat:e', 'chat:j']);
-	assert.equal((levelRows(shelf2, { kind: 'archived' })[0] as Extract<Row, { kind: 'folder' }>).count, 2);
+	assert.deepEqual(keys(placeRows(shelf2, { kind: 'archived' })), ['folder:old', 'chat:e', 'chat:j']);
+	assert.equal((placeRows(shelf2, { kind: 'archived' })[0] as Extract<Row, { kind: 'folder' }>).count, 2);
+});
+
+test('the left column’s short list: 要你处理, 置顶 (folders and conversations anywhere), 最近 (the latest of the rest); each once', () => {
+	const many = Array.from({ length: 20 }, (_, at) => chat(`n${at}`, at + 1));
+	const lib: ChatLibraryShown = { folders: [folder('f', 'F'), folder('pf', '常看', 'f', { pinned: true }), folder('old', '旧', null, { archived: true, pinned: true })], chats: { n0: { pinned: true, folder: 'f' }, n2: { archived: true }, n3: { folder: 'old' } } };
+	const shelf = shelve(many, lib);
+	const sections = sidebarSections(shelf, (each) => (each.id === 'n0' || each.id === 'n5' ? 'working' : null));
+	assert.deepEqual(sections.attention.map((row) => row.key), ['chat:n0', 'chat:n5']);
+	// Pinned: the folder (not the archived one), and no conversation already above.
+	assert.deepEqual(sections.pinned.map((row) => row.key), ['folder:pf']);
+	assert.equal((sections.pinned[0] as Extract<Row, { kind: 'folder' }>).path, 'F');
+	assert.equal(sections.recent.length, SIDEBAR_RECENT);
+	assert.deepEqual(sections.recent.slice(0, 3).map((row) => row.key), ['chat:n1', 'chat:n4', 'chat:n6']);
+	// Nothing waiting: the pinned one in 置顶, not in 最近.
+	const calm = sidebarSections(shelf, () => null);
+	assert.deepEqual(calm.pinned.map((row) => row.key), ['folder:pf', 'chat:n0']);
+	assert.equal(calm.recent.some((row) => row.key === 'chat:n0'), false);
+	assert.equal((calm.pinned[1] as Extract<Row, { kind: 'chat' }>).path, 'F');
+});
+
+test('the tree of folders: by name, those inside only under an open one; archived ones not; the folders above a place', () => {
+	const shelf = shelve(all, library);
+	assert.deepEqual(treeRows(shelf, new Set()).map(({ row, depth, kids }) => [row.key, depth, kids]), [['folder:hf', 1, true], ['folder:ocr', 1, false]]);
+	assert.deepEqual(treeRows(shelf, new Set(['hf'])).map(({ row, depth }) => [row.key, depth]), [['folder:hf', 1], ['folder:pin', 2], ['folder:hf-scf', 2], ['folder:ocr', 1]], '常看 (chang) before SCF: by pinyin');
+	assert.equal(treeRows(shelf, new Set(['hf']))[0]!.open, true);
+	assert.deepEqual(foldersAbove(shelf, { kind: 'folder', id: 'hf-scf' }), ['hf']);
+	assert.deepEqual(foldersAbove(shelf, { kind: 'root' }), []);
 });
 
 test('the path, the place above, where a conversation lives, the row showing it', () => {
@@ -115,7 +130,7 @@ test('the path, the place above, where a conversation lives, the row showing it'
 	assert.deepEqual(homeOf(shelf, 'k'), { kind: 'folder', id: 'old-in' });
 	assert.deepEqual(homeOf(shelf, 'child'), { kind: 'folder', id: 'hf-scf' }, 'a 子 AI’s: where its parent lives');
 	assert.equal(homeOf(shelf, 'nobody'), null);
-	const rows = levelRows(shelf, { kind: 'folder', id: 'hf-scf' });
+	const rows = placeRows(shelf, { kind: 'folder', id: 'hf-scf' });
 	assert.equal(rows[rowShowing(shelf, rows, 'child')]!.key, 'chat:p');
 	assert.equal(rowShowing(shelf, rows, 'h'), -1);
 	assert.deepEqual(placeOfKey('folder:x'), { kind: 'folder', id: 'x' });
@@ -189,4 +204,16 @@ test('a long level drawn a window at a time: the rows in sight and a few more', 
 	assert.ok(first > 900 && last < 1050 && last - first < 50, `${first}–${last}`);
 	assert.deepEqual(windowOf(offsets, 1e9, 640, 5), [1994, 2000]);
 	assert.deepEqual(windowOf([0], 0, 640), [0, 0]);
+});
+
+test('a long grid drawn a window at a time; ⇧-click chooses from the anchor', () => {
+	// 10 000 tiles, 6 across, 116px a row: the rows in sight and two more each side.
+	assert.deepEqual(gridWindow(10_000, 6, 116, 0, 600), [0, 6 * 8]);
+	const [first, last] = gridWindow(10_000, 6, 116, 116 * 500, 600);
+	assert.equal(first, 6 * 498);
+	assert.ok(last - first <= 6 * 10);
+	assert.deepEqual(gridWindow(5, 6, 116, 0, 600), [0, 5]);
+	assert.deepEqual(rangeOf(['a', 'b', 'c', 'd'], 'c', 'a'), ['a', 'b', 'c']);
+	assert.deepEqual(rangeOf(['a', 'b', 'c'], null, 'b'), ['b']);
+	assert.deepEqual(rangeOf(['a', 'b'], 'a', 'z'), []);
 });

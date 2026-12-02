@@ -1381,7 +1381,13 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			void api.listConversations().then((known) => {
 				const shown = get().conversation;
 				const entries = known.conversations.filter((entry) => entry.id !== shown?.id);
-				const found: MenuItem[] = [{ label: t('搜索对话…'), action: search }, { label: t('定时任务…'), action: scheduledTasks }, { label: t('导入其他 AI 的对话…'), action: importOthers }, 'separator'];
+				const found: MenuItem[] = [
+					{ label: t('搜索对话…'), action: search },
+					...(host.manageChats ? [{ label: t('对话管理…'), hint: '⌘⇧O', action: () => host.manageChats?.() }] : []),
+					{ label: t('定时任务…'), action: scheduledTasks },
+					{ label: t('导入其他 AI 的对话…'), action: importOthers },
+					'separator',
+				];
 				const menu: MenuItem[] = entries.length
 					? entries.map((entry) => ({
 							label: entry.title || t('（还没说话）'),

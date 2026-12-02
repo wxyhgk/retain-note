@@ -122,6 +122,7 @@ export async function renderRetainNotePage({ root, acceptLanguage }: { root: str
 		allArticles: t('全部页面'),
 		apps: t('小程序'),
 		chats: t('AI 问答'),
+		chatManager: t('对话管理'),
 		sidePanel: t('AI、文件与终端'),
 		resize: t('调整面板宽度'),
 		resizeHint: t('拖动调整宽度，双击恢复'),
@@ -181,6 +182,8 @@ export async function renderRetainNotePage({ root, acceptLanguage }: { root: str
 				<section id="apps-view" class="apps-page" aria-label="${say.apps}" hidden></section>
 				<!-- AI 问答: the AI tab's panel, moved here whole (main.ts showChat). -->
 				<section id="chat-view" class="chat-view" aria-label="${say.chats}" hidden></section>
+				<!-- 对话管理: the conversations and their folders as a Finder window, in place of the conversation (shell/ChatManager.tsx). -->
+				<section id="chat-manager" class="chat-manager" aria-label="${say.chatManager}" data-ui hidden></section>
 			</section>
 
 			<aside id="side-panel" class="side-panel" aria-label="${say.sidePanel}">

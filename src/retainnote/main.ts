@@ -105,9 +105,11 @@ mountShell(shell, {
 	newChat: () => chat.newChat(),
 	openChat: (id) => chat.openChat(id),
 	prefetchChat: (id) => chat.prefetchChat(id),
-	searchChats: () => searchChats((id) => chat.openChat(id)),
+	searchChats: (query) => searchChats((id) => chat.openChat(id), typeof query === 'string' ? query : undefined),
 	renameChat: (entry, title) => chat.chatList.rename(entry, title),
 	deleteChat: (entry) => chat.chatList.remove(entry),
+	deleteChats: (entries) => chat.chatList.remove(entries),
+	manageChats: (to) => chat.manageChats(to),
 	newChatIn: (folder) => void chat.newChatIn(folder),
 	addChatFolder: (name, parent) => chat.chatList.addFolder(name, parent),
 	changeChatFolder: (id, change) => chat.chatList.changeFolder(id, change),
@@ -762,9 +764,13 @@ function showView(view: View, folder?: string): void {
 	else if (address.has('pages')) showView('table');
 	else if (address.get('app')) void miniApps.open(address.get('app')!);
 	else if (address.has('apps')) showView('apps');
-	else if (chatId !== null) {
+	else if (chatId !== null || chat.managedFromAddress(address) !== null) {
+		const managed = chat.managedFromAddress(address);
 		if (chatId) chat.openChat(chatId, true);
-		else chat.newChat();
+		else if (chatId !== null && managed === null) chat.newChat();
+		else showView('chat');
+		// 对话管理 as it was left (the conversation behind it as it was).
+		if (managed !== null) chat.manageChats({ place: managed });
 	}
 }
 
