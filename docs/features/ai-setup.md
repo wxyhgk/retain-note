@@ -73,6 +73,17 @@ AI 面板的输入框和对话显示在 [ai-panel.md](ai-panel.md)。
 - **代码**：`src/retainnote/server/ai/ai-services.mjs`（`AiServices`：`shown`、`check`、`save`、`addTo`、`update`、`refresh`、`remove`、`use`、`forAgent`、`start`；`takes`：这个 AI 用不用这家）；`src/retainnote/server/ai/model-presets.json`（`services`：各家的地址、接口、建议的模型、图鉴的分组和别名）；`src/retainnote/server/routes/conversations.mjs`（`/ai-services*`）；`src/retainnote/shell/dialogs/ServicesSettings.tsx`（`AgentServices`、`PresetGallery`、`ServiceForm`）；`src/retainnote/shell/dialogs/settings-registry.ts`（⌘K 搜得到「Claude Code 用哪家的模型」这些；`cardNow`：旧的 `ai-services` 指到 pi 的）
 - **测试**：`src/retainnote/server/ai/ai-services.test.mjs`（本机的假服务：`tests/e2e/fake-agents/fake-service.mjs`，三种接口都能装，`setListing(false)` 让目录中途问不到）；`tests/e2e/ai-services.spec.ts`（目录问不到时留着原来的、选的模型没有时说「用不了」、改了表单后实测作废）；`tests/e2e/ai-services-webkit.spec.ts`；`tests/e2e/ai-config-center.spec.ts`（「an AI’s services」：格子一样高、字在格子里）
 
+### Codex 的模型列表来源：Codex 内置或从供应商获取
+- **怎么用**：只在 Codex 的「用哪家的模型」里有。表单的「目录」那一块最上面是「模型列表来源」，两个选项：**Codex 内置**（Codex 自带的官方模型，gpt-5.5 这些；适合转卖 OpenAI 模型的中转，这家没有的模型会用不了）和**从供应商获取**（问这家的 `/models`，整理成 Codex 认的列表）。OpenAI 默认 Codex 内置，别的家默认从供应商获取，默认的那个标「（默认）」。选 Codex 内置时目录那一行写「Codex 自带 3 个：gpt-5.5、……」，没有「列出模型」；从供应商获取时照旧「列出模型」，列出来后说「保存后整理成 Codex 的列表。」换来源不算改了实测问的东西，测过的结果不划掉。保存后按选的来源更新一次 Codex 的列表，成了写「已保存「乙」……模型列表：从供应商获取 · 2 个（OpenAI 列表）」，没成说为什么（「没能更新 Codex 的模型列表（不认这个 key）：……」）。
+  - **那一行**：模型数换成 Codex 实际列出的：「Codex 内置 · 14 个」「从供应商获取 · 3 个（Codex 原生目录）」「从供应商获取 · 3 个（OpenAI 列表）」；上次更新失败时后面一句红字「列表没更新成：不认这个 key」。点开：最上面也是「模型列表来源」（就地换：先存，再更新列表），下面「从供应商获取 · 2 个（OpenAI 列表） · 刚刚更新」，失败时写原因和「Codex 还用上次的 3 个」；模型那一组叫「Codex 的列表」，每个后面写它是什么：「Codex 官方」「供应商的目录」「参数照 gpt-5.5」（OpenAI 列表里的 id 照最接近的官方模型的参数）；开关照旧是在模型菜单里显示不显示（`hidden`）。「刷新模型」对 Codex 是重新整理并发布它的列表，失败时原来的列表不动。
+  - 失败的原因用目录查询的失败码说：`unauthorized` 不认这个 key、`unsupported` 这家没有模型列表接口、`network_error` 连不上、`http_error` 它回了错误、`invalid_response` 回的不是模型列表、`response_too_large` 列表太大，再加一个 `catalog_rejected`：Codex 用不了这份列表（检查后没有能用的模型）。
+  - 别的 AI（pi、Claude Code、OpenCode）的页面上，同一家服务照旧是「目录 N 个模型」，没有这一项。
+  - 为什么要有：Codex 只把它目录里的模型（`visibility: "list"`、`supported_in_api: true`）当正经模型，只靠 `model` 指定的模型拿到的是凑合的参数（工具、上下文长度、思考档位可能不对）。做法借鉴 codeg（`third_party/codeg`，Apache-2.0）的 Codex 供应商设置。
+- **还没做完（2026-12-03）**：页面先做好了，服务器那边（问 `/models`、Codex 原生目录原样用、OpenAI 列表照最接近的官方模型补参数并去掉 Codex 不认的值、把列表写成 RetainNote 缓存目录里的 `model_catalog_json` 交给 `CODEX_CONFIG`、`forAgent('codex')` 的菜单就是这份列表）由后端另做。现在服务器还不回 `codexCatalog`、`codexBuiltin`，页面就照旧：表单里没有「模型列表来源」，那一行还是「目录 N 个模型」。
+- **页面和服务器之间**：`AiService.codexCatalog`（Codex 能用的服务才有）：`source`（`builtin`、`provider`）、`defaultSource`、`format`（`native`、`openai`、`null`）、`models`（Codex 实际列出的，`{ slug, name, from: 'official' | 'native' | 'cloned', like? }`）、`publishedAt`、`error`（`{ code, why }`，上次更新失败的原因；`models` 还是之前那份）；`AiServicesShown.codexBuiltin`（Codex 自带的 `{ slug, name }`）；`configure` 带 `codexCatalog` 存来源；`/:id/refresh` 带 `kind: 'codex'` 重新整理并发布，失败回 `{ ok: false, code, why }`。
+- **代码**：`src/retainnote/shell/dialogs/codex-catalog-parts.tsx`（`CodexSourceChoice`、`codexSummary`、`codexFailureReason`、`CodexCatalogError`、`codexDefaultSource`）；`src/retainnote/shell/dialogs/ServicesSettings.tsx`（`ServiceForm`、`ServiceDetails`、`AgentServices` 的 `switchSource`）；`src/retainnote/api/conversations.ts`（`CodexCatalog`、`refreshAiServiceCatalog` 的 `kind`）
+- **测试**：`tests/e2e/codex-catalog.spec.ts`（Chromium）、`tests/e2e/codex-catalog-webkit.spec.ts`（WebKit）；服务器的回答暂时由 `tests/e2e/codex-catalog-mock.ts` 编出来，后端做好后删掉它。`CODEX_CATALOG_SHOTS=<文件夹>` 时把表单和那一行截图存进去。
+
 ### 服务说哪几种接口：自己查出来
 - **怎么用**：设置页现在不再一次试三种接口（改成先选接口，再「列出模型」「测一下」，见上面）；旧的「检查」「保存」接口（`/check`、`POST /ai-services`）还在，「用已存的 key」给一个 AI 加时那家没试过它的接口也用它。它用三种接口各问一句很短的话：OpenAI 的 Chat Completions（`POST {地址}/chat/completions`）、OpenAI 的 Responses（`POST {地址}/responses`，像 Codex 那样 stream）、Anthropic 的 Messages（`POST {Anthropic 地址}/v1/messages`，key 先按 `x-api-key` 试，不认再按 Bearer 试，哪种认就记下哪种，Claude Code 就那样拿到 key）。很多国内的服务 Anthropic 接口在另一个地址（DeepSeek 的 `/anthropic`、智谱的 `/api/anthropic`……），各家的预设里写着；「其他地址」就试地址去掉 `/v1` 的那个。结果一行一个：「Chat Completions：能用（模型 回答了「好」）」「Responses：没有这个接口（POST /v1/responses 回答 404）」，再说「能用它的 AI：pi、OpenCode」。三种都不通就不保存，说清每种为什么；key 不对直说「不认这个 key」。查出来不对时，在「更多 › 它说哪几种接口」里手动改（存成作者定的，`protocolsBy: 'author'`）。
 - **代码**：`src/retainnote/server/ai/service-probe.mjs`（`probeService`、`listModels`、`anthropicAt`）
@@ -91,7 +102,7 @@ AI 面板的输入框和对话显示在 [ai-panel.md](ai-panel.md)。
 |---|---|---|
 | 保存配置 | `/configure` | 传服务表单。自定义服务首次保存时提交 `protocols`，预设服务可用预设协议。返回服务列表和 `saved`。保存过程只写本地设置。 |
 | 获取草稿的模型目录 | `/models` | 传服务表单和 `protocol`，可带 `id` 复用已保存的 key。返回 `{ ok, protocol, models }` 或获取目录的失败原因。 |
-| 刷新已保存的目录 | `/:id/refresh` | 传 `{ protocol }`。成功时更新服务目录，返回服务列表和 `listed`。失败时保留上次目录和手填模型。 |
+| 刷新已保存的目录 | `/:id/refresh` | 传 `{ protocol }`。成功时更新服务目录，返回服务列表和 `listed`。失败时保留上次目录和手填模型。再带 `kind: 'codex'` 时同时重新整理并发布 Codex 的模型列表（见上面「Codex 的模型列表来源」，服务器还没做）。 |
 | 测试指定模型 | `/test` | 传服务表单或 `id`，并指定 `protocol` 和 `model`。返回该模型的试调结果。Anthropic 测试成功时也返回实际使用的 `keyStyle`，表单保存时可以提交。 |
 
 协议值为 `chat`、`responses` 或 `anthropic`。Chat Completions 和 Responses 共用 OpenAI 模型目录。目录查询和单模型试调的上游失败以 `{ ok: false, protocol, code, why, status? }` 返回，请检查 `ok`。例如 `unsupported` 表示接口不可用，`unauthorized` 表示鉴权被拒绝，`model_unavailable` 表示试调时指定模型不可用。配置校验失败仍走 HTTP 错误。

@@ -315,6 +315,26 @@ export type AiService = {
 	usedBy: ServiceKind[];
 	able: ServiceKind[];
 	kinds?: ServiceKind[];
+	/** Codex's list of it (only when Codex can drive it): see {@link CodexCatalog}. */
+	codexCatalog?: CodexCatalog;
+};
+/**
+ * One model Codex lists of a service: an official entry of Codex's own (`official`), one of the service's own Codex-native
+ * catalog (`native`), or an id of its OpenAI list given the settings of the official model nearest it (`cloned`, `like`).
+ */
+export type CodexCatalogModel = { slug: string; name: string; from: 'official' | 'native' | 'cloned'; like?: string };
+/**
+ * Where Codex's model list of a service comes from (模型列表来源): Codex's own (`builtin`) or the service's `/models`
+ * (`provider`, in the `format` it answered). `models`: exactly what Codex lists (before `hidden`); `error`: why the last
+ * refresh failed, `models` then the list published before it (kept).
+ */
+export type CodexCatalog = {
+	source: 'builtin' | 'provider';
+	defaultSource: 'builtin' | 'provider';
+	format: 'native' | 'openai' | null;
+	models: CodexCatalogModel[];
+	publishedAt: string | null;
+	error: { code: ServiceProbeFailure['code'] | 'catalog_rejected'; why: string } | null;
 };
 export type AiServicesShown = {
 	presets: ServicePreset[];
@@ -322,16 +342,18 @@ export type AiServicesShown = {
 	speaks: Record<ServiceKind, ServiceProtocol[]>;
 	last: Record<ServiceKind, { service: string; model?: string }>;
 	services: AiService[];
+	/** Codex's own list (its official models), for 「Codex 内置」. */
+	codexBuiltin?: Array<{ slug: string; name: string }>;
 };
 /** How each API did when a service was tried: worked (what it answered), or why not. */
 export type ServiceTried = { ok: true; answered: string } | { ok: false; why: string; keyRefused?: boolean; unsupported?: boolean };
 export type ServiceChecked = { model: string; models: string[]; listed: boolean; keyStyle: string; protocols: Record<ServiceProtocol, ServiceTried>; usedBy: ServiceKind[] };
 /** A service as typed: a new one without `id`; a key left empty keeps the one saved; `kind`: the AI it is added for. */
-export type AiServiceChange = { kind?: ServiceKind; id?: string; preset?: string; name?: string; baseUrl?: string; anthropicUrl?: string; apiKey?: string; keyStyle?: 'bearer' | 'x-api-key'; model?: string; fast?: string; extraModels?: string[]; hidden?: string[]; protocols?: Record<ServiceProtocol, boolean> };
-type ServiceProbeFailure = {
+export type AiServiceChange = { kind?: ServiceKind; id?: string; preset?: string; name?: string; baseUrl?: string; anthropicUrl?: string; apiKey?: string; keyStyle?: 'bearer' | 'x-api-key'; model?: string; fast?: string; extraModels?: string[]; hidden?: string[]; protocols?: Record<ServiceProtocol, boolean>; codexCatalog?: CodexCatalog['source'] };
+export type ServiceProbeFailure = {
 	ok: false;
 	protocol: ServiceProtocol;
-	code: 'unauthorized' | 'unsupported' | 'network_error' | 'http_error' | 'invalid_response' | 'response_too_large' | 'model_unavailable' | 'stream_required' | 'response_failed' | 'response_incomplete';
+	code: 'unauthorized' | 'unsupported' | 'network_error' | 'http_error' | 'invalid_response' | 'response_too_large' | 'model_unavailable' | 'stream_required' | 'response_failed' | 'response_incomplete' | 'catalog_rejected';
 	why: string;
 	status?: number;
 };
@@ -383,8 +405,9 @@ export function refreshAiService(id: string): Promise<AiServicesShown & { listed
 	return request(`/api/retainnote/ai-services/${encodeURIComponent(id)}/refresh`, jsonOptions('POST', {}));
 }
 
-export function refreshAiServiceCatalog(id: string, protocol: ServiceProtocol): Promise<(AiServicesShown & ServiceCatalogSuccess & { listed: number }) | ServiceProbeFailure> {
-	return request(`/api/retainnote/ai-services/${encodeURIComponent(id)}/refresh`, jsonOptions('POST', { protocol }));
+/** Its catalog by `protocol` listed again; for `kind` 'codex' also Codex's list of it built and published again (the one before kept when that fails). */
+export function refreshAiServiceCatalog(id: string, protocol: ServiceProtocol, kind?: ServiceKind): Promise<(AiServicesShown & ServiceCatalogSuccess & { listed: number }) | ServiceProbeFailure> {
+	return request(`/api/retainnote/ai-services/${encodeURIComponent(id)}/refresh`, jsonOptions('POST', kind ? { protocol, kind } : { protocol }));
 }
 
 /** One saved (for another AI) given to `agent` too, its key as saved (「用已存的 key」). */
