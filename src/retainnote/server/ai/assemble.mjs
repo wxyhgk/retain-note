@@ -191,7 +191,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		else desktopTurns.delete(session);
 	};
 	// 设置 › AI › 服务: the services the panel's AIs talk to, each used by every AI that speaks what it speaks.
-	const aiServices = new AiServices(settingsFile);
+	const aiServices = new AiServices(settingsFile, { codexCatalog: testing ? null : resolve(dirname(settingsFile), '.retainnote-cache', 'codex-service-catalogs') });
 	const opencodeCredentials = new OpenCodeCredentials();
 	// 用 DeepSeek 账号登录: RetainNote's own DeepSeek Harness, downloaded when wanted (deepseek-account.mjs).
 	// Signed in, it is among the panel's AIs (设置 › AI on).

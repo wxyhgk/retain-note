@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+
+if [ "${1:-}" = app-server ]; then
+	set -- "$@" -c "$RETAINNOTE_CODEX_CATALOG_OVERRIDE"
+fi
+
+if [ -n "${RETAINNOTE_CODEX_EXECUTABLE:-}" ]; then
+	exec "$RETAINNOTE_CODEX_EXECUTABLE" "$@"
+fi
+exec "$RETAINNOTE_CODEX_NODE" "$RETAINNOTE_CODEX_ENTRY" "$@"

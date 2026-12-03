@@ -482,7 +482,10 @@ export function conversationRoutes(api, { blogRoot, conversations, answerRenderi
 	});
 	api.get('/ai-services/for/:agent', ({ params }) => aiServices.forAgent(params.agent));
 	api.post('/ai-services/:id/update', async ({ params, json }) => aiServices.update(params.id, await json()));
-	api.post('/ai-services/:id/refresh', async ({ params, json }) => aiServices.refresh(params.id, (await json().catch(() => ({})))?.protocol));
+	api.post('/ai-services/:id/refresh', async ({ params, json }) => {
+		const body = await json().catch(() => ({}));
+		return aiServices.refresh(params.id, body?.protocol, body?.kind);
+	});
 	api.post('/ai-services/:id/add', async ({ params, json }) => aiServices.addTo(params.id, String((await json())?.agent ?? '')));
 	api.post('/ai-services/:id/delete', async ({ params, json }) => {
 		const agent = (await json().catch(() => ({})))?.agent;
