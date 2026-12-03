@@ -22,10 +22,7 @@ export function modsRoutes(api, { mods = null, capabilities, conversations, dele
 	// The fixed addresses first: `/mods/:name…` would take them for a mod's.
 	// What the page says: how it loaded a mod (or what went wrong as one drew, or ran); what it shows (the UI map).
 	api.post('/mods/report', async ({ json }) => mods.report((await json()) ?? {}));
-	api.put('/mods/ui-map', async ({ json }) => {
-		mods.setUiMap(await json());
-		return { ok: true };
-	});
+	api.put('/mods/ui-map', async ({ json }) => ({ ok: true, kept: mods.setUiMap(await json()) }));
 
 	/** A conversation's card (`mod-change`) 撤销: the mod put back as it was before that change, the card said undone. */
 	api.post('/mods/changes/undo', async ({ request, json }) => {

@@ -1,4 +1,4 @@
-import { memo, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 import { BellRing, ChevronDown, CircleAlert, CircleStop, Download, Eye, File, FilePlus2, GitBranch, KeyRound, MessageCircleQuestion, Paperclip, PencilLine, RotateCcw, ServerOff, ShieldAlert, Timer, Undo2, Users, Wallet, WifiOff, type LucideIcon } from 'lucide-react';
 
@@ -29,7 +29,8 @@ import { AnswerDetails } from './TurnChrome';
 import { spentWords } from './TeamCard';
 import { openSettings } from '../../shell/dialogs/ask';
 import { settingsCardOf, troubleOf } from './troubles';
-import { SlotItems, type UiAttrs } from '../../slots/Slot';
+import { SlotItems, SlotOne, useOnMap, type UiAttrs } from '../../slots/Slot';
+import type { SlotProps } from '@blog/kernel/slots.ts';
 import { ModChange } from './ModChange';
 
 export { commandOf, tookOf };
@@ -113,7 +114,7 @@ function UserText({ id, text }: { id: string; text: string }) {
 const STOP_NAMES: Record<string, string> = { cancelled: t('已停止'), max_tokens: t('回答太长，停在这里了'), max_turn_requests: t('步数到了上限，停在这里了'), refusal: t('它拒绝了这个请求') };
 
 function User({ item }: { item: Extract<ConversationItem, { kind: 'user' }> }) {
-	const { actions } = useItems();
+	const { actions, conversation } = useItems();
 	const told = item.context;
 	const pages = actions.articles();
 	// By the article it was, else (said before that was kept, or renamed since) by its title.
@@ -168,9 +169,15 @@ function User({ item }: { item: Extract<ConversationItem, { kind: 'user' }> }) {
 				</details>
 			))}
 			{/* Copied; or the conversation gone back to before it, it put back in the input to be changed and said again (a word said while it worked, only put back). */}
-			<div className="ai-message-actions ai-user-actions">
-				<CopyAct copy={() => actions.copy(item.text, null)} />
-				{item.steer ? <Act icon={PencilLine} label={t('改一改再问')} onClick={() => actions.ask(item.text)} /> : <Act icon={PencilLine} label={t('回到这里，改一改再问')} onClick={() => actions.rewind(item.id)} />}
+			<div className="ai-message-actions ai-user-actions" data-slot="ai.user.actions">
+				<SlotItems
+					name="ai.user.actions"
+					props={{ conversation: conversation?.id ?? null, item: item.id, text: item.text }}
+					builtins={[
+						{ id: 'ai.user.copy', render: (attrs) => <CopyAct {...attrs} copy={() => actions.copy(item.text, null)} /> },
+						{ id: 'ai.user.edit', render: (attrs) => (item.steer ? <Act {...attrs} icon={PencilLine} label={t('改一改再问')} onClick={() => actions.ask(item.text)} /> : <Act {...attrs} icon={PencilLine} label={t('回到这里，改一改再问')} onClick={() => actions.rewind(item.id)} />) },
+					]}
+				/>
 			</div>
 			{item.steer && <div className="ai-user-context">{t('插话')}</div>}
 			{named.length > 0 && (
@@ -592,9 +599,91 @@ function Failed({ item, tried, last, goBack }: { item: Extract<ConversationItem,
 	);
 }
 
+/**
+ * A card's own clicks and keys: whether the author has just pressed in it (an event the browser says the author made,
+ * `isTrusted`, a moment ago), not a script.
+ */
+export type TrustedGate = { mark(event: { nativeEvent: Event }): void; pressed(): boolean };
+export function trustedGate(): TrustedGate {
+	let at = -Infinity;
+	return {
+		mark: (event) => {
+			if (event.nativeEvent.isTrusted) at = performance.now();
+		},
+		pressed: () => performance.now() - at < 1500,
+	};
+}
+
+/**
+ * What a question's card gives a plugin drawing it (`ai.card.question`): what is asked, its form, how to answer. The
+ * answer counts only just after the author pressed in the card it drew (`gate`): a 改装 cannot answer by itself.
+ */
+export function questionProps(item: Extract<ConversationItem, { kind: 'question' }>, conversation: string | null, actions: { answerQuestion(item: string, response: { action: 'accept'; content: Record<string, unknown> } | { action: 'decline' | 'cancel' }): Promise<boolean> }, gate: TrustedGate): SlotProps {
+	const pressed = () => {
+		if (!gate.pressed()) throw new Error(t('只有作者点了这张卡片，才能替作者回答'));
+	};
+	return {
+		conversation,
+		item: item.id,
+		message: item.message,
+		schema: item.schema,
+		answered: Boolean(item.answer),
+		reply: (content: Record<string, unknown>) => (pressed(), actions.answerQuestion(item.id, { action: 'accept', content })),
+		decline: () => (pressed(), actions.answerQuestion(item.id, { action: 'decline' })),
+	};
+}
+
+/**
+ * What asks the author's leave: never a plugin's to replace or hide (`ai.card.permission` is locked: a 改装 is an AI's,
+ * which would give itself the leave), only restyled; on the UI map as such.
+ */
+export function LockedCard({ id, children }: { id: string; children: ReactNode }) {
+	useOnMap('ai.card', [id], 'locked');
+	return (
+		<div data-ui-id={id} data-locked="" className="retainnote-slot-contents">
+			{children}
+		</div>
+	);
+}
+
+/**
+ * A card of the conversation in a slot of one (`ai.card`, slots/Slot.tsx): drawn as it is, unless a plugin or 改装 hid it
+ * or draws it its own way (`ai.card.permission`…), behind a boundary of its own (failing: this card again).
+ */
+export function CardSlot({ id, props, children, gate }: { id: string; props: SlotProps; children: ReactNode; gate?: TrustedGate }) {
+	return (
+		<SlotOne
+			slot="ai.card"
+			id={id}
+			props={props}
+			render={(attrs) => (
+				<div {...attrs} className="retainnote-slot-contents">
+					{children}
+				</div>
+			)}
+			wrap={(drawn) => (
+				<div className="ai-mod-card" data-slot="ai.card" data-card={id} onClickCapture={gate?.mark} onKeyDownCapture={gate?.mark}>
+					{drawn}
+				</div>
+			)}
+		/>
+	);
+}
+
+/** A question's card in its slot (`ai.card.question`), answered by a plugin's drawing only as the author presses in it. */
+export function QuestionCard({ item, docked = false }: { item: Extract<ConversationItem, { kind: 'question' }>; docked?: boolean }) {
+	const { actions, conversation } = useItems();
+	const gate = useRef(trustedGate()).current;
+	return (
+		<CardSlot id="ai.card.question" gate={gate} props={questionProps(item, conversation?.id ?? null, actions, gate)}>
+			<Question item={item} docked={docked} />
+		</CardSlot>
+	);
+}
+
 /** An item of the conversation as the panel shows it (a turn's work is shown by its reply's timeline, activity/). */
 export const Item = memo(function Item({ item, last, latest, tool, tried, inCard, asides, goBack, turn, worked, begun, rail }: { item: ConversationItem; last: boolean; latest?: boolean; tool?: ToolItem; tried?: string; inCard?: boolean; asides?: AsideRecord[]; goBack?: Said; turn?: TurnRecord; worked?: boolean; begun?: string; rail?: boolean }) {
-	const { actions } = useItems();
+	const { actions, conversation } = useItems();
 	switch (item.kind) {
 		case 'user':
 			return <User item={item} />;
@@ -610,15 +699,25 @@ export const Item = memo(function Item({ item, last, latest, tool, tried, inCard
 		case 'plan':
 			return <Plan item={item} />;
 		case 'permission':
-			return <Permission item={item} tool={tool} />;
+			return (
+				<LockedCard id="ai.card.permission">
+					<Permission item={item} tool={tool} />
+				</LockedCard>
+			);
 		case 'question':
-			return <Question item={item} />;
+			return <QuestionCard item={item} />;
 		case 'notice':
 			// A passing one (a retry): only while nothing has been said since; what went wrong (the service's words) on hover.
 			if ((item.passing && !last) || inCard) return null;
 			// pi trying the model again, told how long it waits: counted down (RetryNotice.tsx).
-			if (item.passing && item.retry) return <RetryNotice retry={item.retry} why={item.description} />;
+			if (item.passing && item.retry)
+				return (
+					<CardSlot id="ai.card.retry" props={{ conversation: conversation?.id ?? null, item: item.id, why: item.description, retry: item.retry }}>
+						<RetryNotice retry={item.retry} why={item.description} />
+					</CardSlot>
+				);
 			return (
+				<CardSlot id="ai.card.notice" props={{ conversation: conversation?.id ?? null, item: item.id, title: item.title, description: item.description, severity: item.severity }}>
 				<div className={`ai-notice is-${item.severity}${item.delegations ? ' is-team' : ''}`} title={item.passing ? item.description : undefined}>
 					{item.delegations && <Users className="ai-notice-icon" aria-hidden />}
 					<strong>{item.title}</strong>
@@ -639,6 +738,7 @@ export const Item = memo(function Item({ item, last, latest, tool, tried, inCard
 						</>
 					)}
 				</div>
+				</CardSlot>
 			);
 		case 'stop':
 			return (
@@ -657,7 +757,11 @@ export const Item = memo(function Item({ item, last, latest, tool, tried, inCard
 				</div>
 			);
 		case 'error':
-			return <Failed item={item} last={last} {...(tried ? { tried } : {})} {...(goBack ? { goBack } : {})} />;
+			return (
+				<CardSlot id="ai.card.error" props={{ conversation: conversation?.id ?? null, item: item.id, message: item.message, kind: item.refused ? 'refused' : item.limit ? 'limit' : (troubleOf(item.message)?.kind ?? 'error'), last, retry: () => actions.retry() }}>
+					<Failed item={item} last={last} {...(tried ? { tried } : {})} {...(goBack ? { goBack } : {})} />
+				</CardSlot>
+			);
 		case 'compaction':
 			return <Compaction item={item} />;
 		case 'changes':

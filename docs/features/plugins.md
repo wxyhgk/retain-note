@@ -32,13 +32,13 @@
 - **测试**：`packages/kernel/test/theme.test.ts`；`tests/e2e/hot-plugins.spec.ts`
 
 ### 改装：让 AI 改 RetainNote 自己
-- **怎么用**：在 AI 面板里说「回答下面加一个『存进笔记』按钮」「把复制改叫拷贝」「藏掉另开对话」这类话，AI 先看屏幕上有哪些位置（UI 地图），写一个改装；写之前在对话里问你「允许 / 不要」，写完马上生效（不刷新），对话里留一张「改了什么」的卡片（哪个改装、第几版、改了哪些文件），点「撤销」回到改之前。改装出错（画的时候抛错、编译不过）会被自动关掉，RetainNote 自己的按钮照常显示，错误回给 AI；地址加 `?safe` 一个改装都不载入。「设置 › 插件」里插件下面单独一块「改装」：每个的说明、第几版、状态、「撤销」（再点往前撤）、开关。改装存在代码旁边的 `.retainnote-mods/`（不进 git、不在笔记里），每次改动一个版本。
+- **怎么用**：在 AI 面板里说「回答下面加一个『存进笔记』按钮」「把复制改叫拷贝」「藏掉另开对话」这类话，AI 先看屏幕上有哪些位置（UI 地图），写一个改装；写之前在对话里问你「允许 / 不要」（只问这一次：AI 自己对这几个工具要的权限 RetainNote 直接给了），写完马上生效（不刷新），对话里留一张「改了什么」的卡片（哪个改装、第几版、改了哪些文件），点「撤销」回到改之前。改装出错（画的时候抛错、编译不过）会被自动关掉，RetainNote 自己的按钮照常显示，错误回给 AI；地址加 `?safe` 一个改装都不载入。「设置 › 插件」里插件下面单独一块「改装」：每个的说明、第几版、状态、「撤销」（再点往前撤）、开关。改装存在代码旁边的 `.retainnote-mods/`（不进 git、不在笔记里），每次改动一个版本。
 - **代码**：`src/retainnote/server/mods/mods.mjs`（`Mods`：文件、版本、esbuild 编译、页面报的状态）、`mods-capability.mjs`（AI 的 `mods.*` 能力和说明 `modsApi`）、`src/retainnote/server/routes/mods.mjs`、`bin/retainnote-mcp.mjs`（`mods_*` 工具）、`src/retainnote/mods.ts`（页面载入、热替换、出错关掉）、`src/retainnote/shell/dialogs/ModSettings.tsx`、`src/retainnote/ai/panel/ModChange.tsx`
 - **测试**：`src/retainnote/server/mods/mods.test.mjs`；`tests/e2e/mods.spec.ts`、`tests/e2e/mods-webkit.spec.ts`
 
 ### 界面上的位置（ctx.ui）
-- **怎么用**：插件和改装用 `ctx.ui.add(位置, 按钮或 draw)`、`replace(id, …)`、`hide(id)`、`text(原文, 换成)` 改 RetainNote 自己的界面；每个位置和 RetainNote 自己的每样东西有固定的名字（元素上的 `data-slot`、`data-ui-id`）。现在开放的是 AI 面板：回答下面的按钮、输入框上面那一排、每一轮的头、⋯ 菜单、每一步（按工具名换掉它的卡片）。位置表见 `plugins/README.md`「改装」。
-- **代码**：`packages/kernel/slots.ts`（`Ui`）、`packages/kernel/slots-list.mjs`（位置和 id）、`src/retainnote/slots/Slot.tsx`（`SlotItems`、`SlotOne`，每个放进来的东西一个出错边界）、`src/retainnote/slots/slot-host.ts`（UI 地图、换字）
+- **怎么用**：插件和改装用 `ctx.ui.add(位置, 按钮或 draw)`、`replace(id, …)`、`hide(id)`、`text(原文, 换成)` 改 RetainNote 自己的界面；每个位置和 RetainNote 自己的每样东西有固定的名字（元素上的 `data-slot`、`data-ui-id`）。现在开放的是 AI 面板（单独的 AI 窗口里也一样）：回答下面的按钮、你说的话下面的按钮、输入框上面那一排、面板顶上那一栏、每一轮的头、⋯ 菜单、欢迎页上「怎么连上」的卡片、对话里的卡片（AI 问你的、出错、提示、倒计时；「要不要允许」那张锁着，改装不能换、藏、替你点，CSS 也藏不掉它）、每一步（按工具名换掉它的卡片，并成一组的也行）。位置表见 `plugins/README.md`「改装」。
+- **代码**：`packages/kernel/slots.ts`（`Ui`）、`packages/kernel/slots-list.mjs`（位置和 id）、`src/retainnote/slots/Slot.tsx`（`SlotItems`、`SlotOne`，每个放进来的东西一个出错边界）、`src/retainnote/slots/slot-host.ts`（UI 地图、换字）、`src/retainnote/windows/window-mods.ts`（单独的 AI 窗口）
 - **测试**：`packages/kernel/test/slots.test.ts`；`tests/e2e/mods.spec.ts`
 
 ### 安全模式：不载入插件也能打开

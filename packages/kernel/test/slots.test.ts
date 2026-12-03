@@ -18,6 +18,9 @@ test('the slots there are name the RetainNote’s own items, a step’s by its t
 	assert.ok(SLOTS.some((slot) => slot.name === 'ai.panel.menu' && slot.menu));
 	assert.ok(isBuiltinId('ai.answer.copy'));
 	assert.ok(isBuiltinId('ai.step:mods_write'));
+	assert.ok(isBuiltinId('ai.card.permission'));
+	assert.ok(SLOTS.some((slot) => slot.name === 'ai.welcome.cards' && slot.cards));
+	for (const name of ['ai.user.actions', 'ai.panel.header', 'ai.card']) assert.ok(SLOTS.some((slot) => slot.name === name), name);
 	assert.ok(!isBuiltinId('save-note.save'));
 });
 
@@ -57,6 +60,9 @@ test('what is wrong is refused at once, saying why', async () => {
 		['no look', (c) => c.ui.add('ai.answer.actions', { id: 'a.b' }), /label/u],
 		['menu draws', (c) => c.ui.add('ai.panel.menu', { id: 'a.b', label: 'x', draw() {} }), /菜单/u],
 		['step added', (c) => c.ui.add('ai.step', { id: 'a.b', label: 'x' }), /replace/u],
+		['card added', (c) => c.ui.add('ai.card', { id: 'a.b', label: 'x' }), /replace/u],
+		['leave replaced', (c) => c.ui.replace('ai.card.permission', { draw() {} }), /锁着/u],
+		['leave hidden', (c) => c.ui.hide('ai.card.permission'), /锁着/u],
 		['unknown own id', (c) => c.ui.hide('ai.answer.nothing'), /没有 id 是 ai\.answer\.nothing/u],
 	];
 	for (const [what, apply, said] of tries) {

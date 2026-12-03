@@ -38,6 +38,8 @@ export type SlotLook = {
 	label?: string;
 	/** An SVG or a character; none: the button shows its label. */
 	icon?: string;
+	/** A line under the label, where the slot draws large cards (the welcome page's). */
+	hint?: string;
 	/** Clicked (a menu's entry chosen). An error thrown is said in red; the item stays. */
 	run?(props: SlotProps): void | Promise<void>;
 	/** Drawn by itself instead (not in a menu). An error thrown takes the item, and its mod, out. */
@@ -55,7 +57,7 @@ export type SlotItem = SlotLook & {
 };
 
 /** A slot of the RetainNote: what it is, what its items are given, the RetainNote's own items in it. */
-export type SlotInfo = { name: string; where: string; props: string; builtins: Array<{ id: string; what: string }>; menu?: boolean };
+export type SlotInfo = { name: string; where: string; props: string; builtins: Array<{ id: string; what: string; locked?: boolean }>; menu?: boolean; cards?: boolean; single?: boolean };
 
 /**
  * The slots there are (slots-list.mjs, read by the server too: what the AI is told). `ai.step` is a step of an AI's
@@ -71,6 +73,14 @@ const ITEM_ID = /^[a-z][a-z0-9_.:-]*$/u;
 const STEP_ID = /^ai\.step:[^\s]{1,120}$/u;
 const slotsByName = new Map(SLOTS.map((slot) => [slot.name, slot]));
 const builtinIds = new Set(SLOTS.flatMap((slot) => slot.builtins.map((builtin) => builtin.id)));
+/**
+ * The RetainNote's own that no plugin replaces or hides: what asks the author's leave (a mod is written by an AI, which
+ * would otherwise give itself the leave it asks).
+ */
+export const LOCKED_IDS: ReadonlySet<string> = new Set(SLOTS.flatMap((slot) => slot.builtins.filter((builtin) => builtin.locked).map((builtin) => builtin.id)));
+const refuseLocked = (id: string) => {
+	if (LOCKED_IDS.has(id)) throw new SlotError(t('{id} 是 RetainNote 问作者要不要允许的卡片，锁着：不能换掉、藏起来，也拿不到它的回答；只能用 ctx.styles、ctx.theme 改它的样子', { id }));
+};
 
 /** Whether `id` names one of the RetainNote's own items (a step's: `ai.step:<tool>`). */
 export const isBuiltinId = (id: string): boolean => builtinIds.has(id) || STEP_ID.test(id);
@@ -126,7 +136,7 @@ export class Ui extends Service {
 	/** Adds `item` to `slot` until the plugin goes; a wrong slot or a taken id throws at once. */
 	add(slot: string, item: SlotItem): () => Promise<void> {
 		if (!slotsByName.has(slot)) throw new SlotError(t('没有叫 {slot} 的位置；有：{slots}', { slot, slots: SLOTS.map((entry) => entry.name).join('、') }));
-		if (slot === 'ai.step') throw new SlotError(t('ai.step 不能加，只能用 replace("ai.step:<工具名>", …) 换掉某个工具的步骤'));
+		if (slotsByName.get(slot)!.single) throw new SlotError(t('{slot} 不能加，只能用 replace(id, …) 换掉、hide(id) 藏起其中一样（ai.step 的 id 是 ai.step:<工具名>）', { slot }));
 		const id = item?.id;
 		if (typeof id !== 'string' || !ITEM_ID.test(id)) throw new SlotError(t('加到位置里的东西要有 id：小写字母开头，只含字母、数字、.、:、- 和 _：{id}', { id: String(id) }));
 		if (isBuiltinId(id)) throw new SlotError(t('{id} 是 RetainNote 自己的，换掉它用 replace', { id }));
@@ -141,6 +151,7 @@ export class Ui extends Service {
 	replace(id: string, look: SlotLook): () => Promise<void> {
 		if (typeof id !== 'string' || !(ITEM_ID.test(id) || STEP_ID.test(id))) throw new SlotError(t('要换掉的 id 不对：{id}', { id: String(id) }));
 		if (id.startsWith('ai.') && !isBuiltinId(id)) throw new SlotError(t('RetainNote 没有 id 是 {id} 的东西；有：{ids}', { id, ids: [...builtinIds].join('、') }));
+		refuseLocked(id);
 		checkLook(look, id);
 		return this.keep({ kind: 'replace', id, look, owner: this.ctx.fiber }, `ui.replace(${id})`);
 	}
@@ -149,6 +160,7 @@ export class Ui extends Service {
 	hide(id: string): () => Promise<void> {
 		if (typeof id !== 'string' || !(ITEM_ID.test(id) || STEP_ID.test(id))) throw new SlotError(t('要藏起来的 id 不对：{id}', { id: String(id) }));
 		if (id.startsWith('ai.') && !isBuiltinId(id)) throw new SlotError(t('RetainNote 没有 id 是 {id} 的东西；有：{ids}', { id, ids: [...builtinIds].join('、') }));
+		refuseLocked(id);
 		return this.keep({ kind: 'hide', id, owner: this.ctx.fiber }, `ui.hide(${id})`);
 	}
 

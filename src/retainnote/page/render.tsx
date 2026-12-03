@@ -37,6 +37,20 @@ const html = (element: ReactElement) => renderToString(element);
 const stored = (key: keyof typeof STORED) => JSON.stringify(STORED[key]);
 /** Where the server puts the page's stylesheets (serve.mjs: each in the page, as Vite keeps it, its order kept). */
 export const STYLES = '<!--retainnote:styles-->';
+
+/**
+ * The AI panel's card asking the author's leave (允许/拒绝) kept seen and pressable whatever a plugin's or 改装's CSS
+ * says (they may restyle it, not hide it: a 改装 is written by an AI): the first cascade layer of the page, before any
+ * stylesheet, its declarations important. An important declaration of an earlier layer wins over one of any later
+ * layer and over any outside layers (unlayered), whatever its selector: `ctx.styles`' CSS, layered or not, cannot undo these.
+ */
+export const LEAVE_GUARD = `<style data-retainnote-guard>@layer retainnote-guard {
+	.ai-permission { display: block !important; visibility: visible !important; opacity: 1 !important; pointer-events: auto !important; filter: none !important; clip-path: none !important; mask: none !important; transform: none !important; position: relative !important; z-index: 2 !important; min-height: 40px !important; overflow: visible !important; }
+	.ai-permission .ai-permission-ask, .ai-permission .ai-permission-what { display: block !important; visibility: visible !important; opacity: 1 !important; }
+	.ai-permission .ai-permission-choices { display: flex !important; visibility: visible !important; opacity: 1 !important; pointer-events: auto !important; transform: none !important; clip-path: none !important; }
+	.ai-permission .ai-permission-choices button { display: inline-flex !important; align-items: center !important; visibility: visible !important; pointer-events: auto !important; filter: none !important; transform: none !important; clip-path: none !important; position: static !important; min-width: 40px !important; min-height: 24px !important; font-size: 12px !important; }
+	.ai-permission .ai-permission-choices button:not(:disabled) { opacity: 1 !important; }
+}</style>`;
 /** A page drawn: its HTML, and the stylesheets that go where it says STYLES, in order. */
 export type DrawnPage = { html: string; styles: string[] };
 
@@ -138,6 +152,7 @@ export async function renderRetainNotePage({ root, acceptLanguage }: { root: str
 	const page = `<!doctype html>
 <html lang="${escape(spoken)}" data-retainnote-locale="${escape(spoken)}">
 	<head>
+		${LEAVE_GUARD}
 		${head(`RetainNote · ${SITE_TITLE}`, title, 'retainnote')}
 		<script>try { const size = JSON.parse(localStorage.getItem(${stored('textSize')})); if ([14, 15, 16, 17, 18, 20].includes(size) && size !== 16) document.documentElement.style.setProperty('--retainnote-editor-font-size', size + 'px'); } catch {}</script>
 		${[katexMain, katexMath, katexSize1, katexSize2, katexAms].map((font) => `<link rel="preload" href="${escape(font)}" as="font" type="font/woff2" crossorigin />`).join('\n\t\t')}
@@ -283,6 +298,7 @@ export async function renderRetainNoteWindow({ root, acceptLanguage }: { root: s
 	const page = `<!doctype html>
 <html lang="${escape(spoken)}" data-retainnote-locale="${escape(spoken)}">
 	<head>
+		${LEAVE_GUARD}
 		${head(`RetainNote · ${SITE_TITLE}`, title, 'window')}
 		${STYLES}
 	</head>

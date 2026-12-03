@@ -1730,3 +1730,6 @@ pre.ai-compare-error { margin: 0; color: var(--danger); font-size: var(--retainn
 .ai-context .retainnote-slot-button { display: grid; flex: none; place-items: center; min-width: var(--retainnote-h-xs); height: var(--retainnote-h-xs); padding: 0; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); cursor: pointer; }
 .ai-context .retainnote-slot-button:hover { background: var(--retainnote-hover); color: rgb(var(--black)); }
 .ai-mod-step { min-width: 0; font-size: var(--retainnote-fs-caption); color: rgb(var(--gray-dark)); }
+.retainnote-slot-contents { display: contents; }
+.ai-mod-card { min-width: 0; padding: 8px 10px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); background: var(--retainnote-card); font-size: var(--retainnote-fs-caption); color: rgb(var(--gray-dark)); }
+.ai-mod-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

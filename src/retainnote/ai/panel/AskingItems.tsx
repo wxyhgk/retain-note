@@ -103,7 +103,8 @@ export function Permission({ item, tool, docked = false }: { item: Extract<Conve
 		if (!said) return;
 		event.preventDefault();
 		event.stopPropagation();
-		if (guard.guards(event.nativeEvent) || answered) return;
+		// The author's own key, not one sent by a script (a 改装 runs in this page: it may not give the leave itself).
+		if (guard.guards(event.nativeEvent) || answered || !event.nativeEvent.isTrusted) return;
 		const kinds = said === 'allow' ? ['allow_once', 'allow_always'] : ['reject_once', 'reject_always'];
 		const option = kinds.map((kind) => item.options.find((entry) => entry.kind === kind)).find(Boolean);
 		if (option) send(option.optionId);
@@ -149,7 +150,7 @@ export function Permission({ item, tool, docked = false }: { item: Extract<Conve
 			) : (
 				<div className="ai-permission-choices">
 					{item.options.map((option) => (
-						<button key={option.optionId} type="button" className={option.kind.startsWith('allow') ? 'is-allow' : 'is-reject'} title={option.name} disabled={answered} onClick={() => send(option.optionId)}>
+						<button key={option.optionId} type="button" className={option.kind.startsWith('allow') ? 'is-allow' : 'is-reject'} title={option.name} disabled={answered} onClick={(event) => event.nativeEvent.isTrusted && send(option.optionId)}>
 							{PERMISSION_NAMES[option.kind] ?? option.name}
 						</button>
 					))}

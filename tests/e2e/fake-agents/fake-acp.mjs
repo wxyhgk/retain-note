@@ -277,12 +277,32 @@ const app = agent({ name: 'fake' })
 		}
 		// 「改装工具 mods_write <base64 JSON>」: a mods tool called by the RetainNote MCP (as Claude Code would change the
 		// RetainNote itself), its arguments as given; what it gave back said (a change waits for the author's 允许).
-		const modding = /改装工具 (mods(?:\\?_[a-z]+)+) ([A-Za-z0-9+/=]+)/u.exec(said);
+		// As Claude Code, it asks leave for the MCP tool first (its toolName and server in _meta): the RetainNote gives it for
+		// its own mods tools, asking the author itself. 「别家的改装工具」: a same-named tool of another server, asked as usual.
+		const modding = /(别家的)?改装工具 (mods(?:\\?_[a-z]+)+) ([A-Za-z0-9+/=]+)/u.exec(said);
 		if (modding) {
-			const tool = modding[1].replaceAll('\\', '');
-			const args = JSON.parse(Buffer.from(modding[2], 'base64').toString('utf8'));
+			const server = modding[1] ? 'other' : 'retainnote';
+			const tool = modding[2].replaceAll('\\', '');
+			const args = JSON.parse(Buffer.from(modding[3], 'base64').toString('utf8'));
 			const callId = `mods-${state.turns}`;
-			await update({ sessionUpdate: 'tool_call', toolCallId: callId, title: `mcp__retainnote__${tool}`, kind: 'other', status: 'in_progress', rawInput: args });
+			const title = `mcp__${server}__${tool}`;
+			await update({ sessionUpdate: 'tool_call', toolCallId: callId, title, kind: 'other', status: 'pending', rawInput: args });
+			const leave = await client.request('session/request_permission', {
+				sessionId,
+				toolCall: { toolCallId: callId, title, kind: 'other', _meta: { claudeCode: { toolName: title, mcpServer: { name: server, source: 'config' } } } },
+				options: [{ optionId: 'yes', name: 'Yes', kind: 'allow_once' }, { optionId: 'always', name: 'Always', kind: 'allow_always' }, { optionId: 'no', name: 'No', kind: 'reject_once' }],
+			});
+			if (leave.outcome.outcome !== 'selected' || leave.outcome.optionId === 'no') {
+				await update({ sessionUpdate: 'tool_call_update', toolCallId: callId, status: 'failed' });
+				await words('agent_message_chunk', `${title}：没有得到允许`);
+				return { stopReason: 'end_turn' };
+			}
+			await update({ sessionUpdate: 'tool_call_update', toolCallId: callId, status: 'in_progress' });
+			if (server !== 'retainnote') {
+				await update({ sessionUpdate: 'tool_call_update', toolCallId: callId, status: 'completed' });
+				await words('agent_message_chunk', `${title}：允许了（${leave.outcome.optionId}）`);
+				return { stopReason: 'end_turn' };
+			}
 			let told = '';
 			try {
 				const result = await withMcp((call) => call(tool, args));

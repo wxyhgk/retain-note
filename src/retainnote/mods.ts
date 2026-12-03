@@ -1,5 +1,5 @@
 import { t } from '@blog/i18n/index.mjs';
-import { pluginStatus, syncPlugins, type LoadedPlugin, type PluginStatus } from '@blog/kernel/index.mjs';
+import { pluginStatus, syncPlugins, type Context, type LoadedPlugin, type PluginStatus } from '@blog/kernel/index.mjs';
 import type { SlotFailure, Ui } from '@blog/kernel/slots.ts';
 
 import { listMods, modModuleUrl, reportMod, type ModEntry } from './api/mods';
@@ -25,6 +25,8 @@ const broken = new Map<string, { hash: string; error: string }>();
 /** What was told the server of each mod (its fingerprint and state), so as not to tell it again. */
 const told = new Map<string, string>();
 let listed: ModEntry[] = [];
+/** The context they are applied to: the plugins' (the RetainNote's page), or one of their own (the AI's window). */
+let context: Context = retainnotePlugins;
 let started = false;
 let syncing: Promise<void> = Promise.resolve();
 const listeners = new Set<() => void>();
@@ -126,8 +128,10 @@ function sync(): Promise<void> {
 		for (const [name, was] of broken) if (listed.find((entry) => entry.name === name)?.hash !== was.hash) broken.delete(name);
 		const wanted = listed.filter((entry) => entry.enabled && !broken.has(entry.name));
 		const plugins = await Promise.all(wanted.map(moduleOf));
-		const before = editorParts();
-		const { changed, problems } = await syncPlugins(retainnotePlugins, loaded, plugins);
+		// What the editor is made with (the RetainNote's page only: no editor in the AI's window).
+		const parts = () => (context === retainnotePlugins ? editorParts() : []);
+		const before = parts();
+		const { changed, problems } = await syncPlugins(context, loaded, plugins);
 		for (const name of [...modules.keys()]) if (!listed.some((entry) => entry.name === name)) modules.delete(name);
 		// How each went, told the server once per fingerprint and state.
 		for (const entry of listed) {
@@ -139,9 +143,9 @@ function sync(): Promise<void> {
 			void reportMod({ name: entry.name, hash: entry.hash, state, error: status.error ?? null });
 		}
 		if (changed.length) {
-			retainnotePlugins.emit('retainnote/plugins-changed', changed.map((name) => `mod:${name}`));
-			const after = editorParts();
-			if (before.length !== after.length || before.some((part, index) => part !== after[index])) retainnotePlugins.emit('retainnote/editor-changed');
+			context.emit('retainnote/plugins-changed', changed.map((name) => `mod:${name}`));
+			const after = parts();
+			if (context === retainnotePlugins && (before.length !== after.length || before.some((part, index) => part !== after[index]))) context.emit('retainnote/editor-changed');
 			if (problems.length) showToast(problems.join('；'), true);
 		}
 		for (const listener of listeners) listener();
@@ -167,12 +171,14 @@ export const refreshMods = (): Promise<void> => sync();
 
 /**
  * Once the plugins have started (their context has `ctx.ui`): the slots followed, the mods put in (not in 安全模式:
- * the slots only, the RetainNote's own in them), and again whenever they change.
+ * the slots only, the RetainNote's own in them), and again whenever they change. `into`: another context than the
+ * plugins' (the AI's window of its own: the RetainNote's services there, without its editor).
  */
-export function startMods({ safe }: { safe: boolean }): void {
+export function startMods({ safe, into = retainnotePlugins }: { safe: boolean; into?: Context }): void {
 	if (started) return;
 	started = true;
-	const ui = retainnotePlugins.get('ui') as Ui | undefined;
+	context = into;
+	const ui = into.get('ui') as Ui | undefined;
 	if (ui) connectSlots(ui, { owner: ownerName, failure: failed });
 	if (safe) return;
 	void sync();

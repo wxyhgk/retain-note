@@ -21,7 +21,7 @@ export type UiAttrs = { 'data-ui-id': string };
 export type BuiltinItem = { id: string; order?: number; render(attrs: UiAttrs): ReactNode };
 
 /** How a slot's added items look: buttons in a row, entries of a menu. */
-export type SlotVariant = 'buttons' | 'menu';
+export type SlotVariant = 'buttons' | 'menu' | 'cards';
 
 /** Draws again as the slots change (an item added, a mod gone). */
 export function useSlotsVersion(): number {
@@ -31,7 +31,7 @@ export function useSlotsVersion(): number {
 /** A key that changes as `props` do, cheaply (an answer's text by its length and end, not the whole of it). */
 function propsKey(props: SlotProps): string {
 	return Object.entries(props)
-		.map(([key, value]) => `${key}:${typeof value === 'string' ? `${value.length}:${value.slice(-24)}` : typeof value === 'object' && value !== null ? JSON.stringify(value).length : String(value)}`)
+		.map(([key, value]) => `${key}:${typeof value === 'string' ? `${value.length}:${value.slice(-24)}` : typeof value === 'function' ? 'fn' : typeof value === 'object' && value !== null ? JSON.stringify(value).length : String(value)}`)
 		.join('|');
 }
 
@@ -101,6 +101,25 @@ export function SlotOne({ slot, id, props = {}, render, wrap }: { slot: string; 
 	return <>{wrap(<Contributed slot={slot} id={id} contribution={own.contribution} props={props} variant="buttons" fallback={fallback} />)}</>;
 }
 
+/**
+ * The RetainNote's own items of a slot drawn together, none put in their place (a run of steps folded into one row): on
+ * the UI map as they are, so that what may be replaced is seen there.
+ */
+export function useOnMap(slot: string, ids: readonly string[], state: 'shown' | 'locked' = 'shown'): void {
+	const map = useRef<ReturnType<typeof mountSlot> | null>(null);
+	useEffect(() => {
+		map.current = mountSlot(slot);
+		return () => {
+			map.current?.unmount();
+			map.current = null;
+		};
+	}, [slot]);
+	const key = ids.join(',');
+	useEffect(() => {
+		map.current?.update(ids.map((id) => ({ id, by: 'retainnote', state })));
+	}, [key, state]);
+}
+
 /** Where an item failed, for the boundary (React's render) and the item itself (its draw, its run). */
 type Failing = { slot: string; id: string; contribution: Contribution };
 const fail = ({ slot, id, contribution }: Failing, error: unknown, during: 'draw' | 'run' | 'render') => reportFailure({ contribution, owner: contribution.owner, slot, id, error, during });
@@ -130,7 +149,7 @@ function Contributed({ slot, id, contribution, props, variant, fallback }: { slo
 	const by = ownerOf(contribution);
 	return (
 		<Boundary failing={failing} fallback={fallback}>
-			{look.draw ? <Drawn failing={failing} draw={look.draw} props={props} by={by} /> : variant === 'menu' ? <MenuEntry failing={failing} look={look} props={props} by={by} /> : <SlotButton failing={failing} look={look} props={props} by={by} />}
+			{look.draw ? <Drawn failing={failing} draw={look.draw} props={props} by={by} /> : variant === 'menu' ? <MenuEntry failing={failing} look={look} props={props} by={by} /> : variant === 'cards' ? <SlotCard failing={failing} look={look} props={props} by={by} /> : <SlotButton failing={failing} look={look} props={props} by={by} />}
 		</Boundary>
 	);
 }
@@ -160,6 +179,17 @@ function SlotButton({ failing, look, props, by }: { failing: Failing; look: Slot
 	return (
 		<button type="button" className={look.icon ? 'retainnote-slot-button' : 'retainnote-slot-button is-label'} data-ui-id={failing.id} data-mod={by} title={label} aria-label={label} onClick={() => runItem(failing, look, props)}>
 			{look.icon ? <SlotIcon icon={look.icon} /> : <span className="retainnote-slot-label">{label}</span>}
+		</button>
+	);
+}
+
+/** A large card (the welcome page's): its icon, its label, a line under it (`hint`). */
+function SlotCard({ failing, look, props, by }: { failing: Failing; look: SlotLook; props: SlotProps; by: string }) {
+	return (
+		<button type="button" className="ai-welcome-card retainnote-slot-card" data-ui-id={failing.id} data-mod={by} onClick={() => runItem(failing, look, props)}>
+			{look.icon && <SlotIcon icon={look.icon} />}
+			<span className="ai-welcome-card-title">{look.label ?? failing.id}</span>
+			{look.hint && <span className="ai-welcome-card-hint">{look.hint}</span>}
 		</button>
 	);
 }

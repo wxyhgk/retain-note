@@ -41,6 +41,33 @@ export function modsApi() {
 	].join('\n');
 }
 
+/** The RetainNote MCP's mods tools, as an agent names them: Claude Code `mcp__retainnote__mods_write`, Codex `mcp.retainnote.mods_write`. */
+const OWN_MODS_TOOL = /^(?:mcp__retainnote__|mcp\.retainnote\.|retainnote[./:]|retainnote__)(mods_(?:ui_map|list|check|write|undo|toggle))$/u;
+
+/**
+ * Which of the RetainNote MCP's own mods tools an agent asks leave for (null: none of them, or another server's of the
+ * same name): by the tool's name as the agent gives it (its call's title, Claude Code's `_meta.claudeCode.toolName`, the
+ * tool's item as kept), the server it says it is of agreeing.
+ */
+export function ownModsTool(call, tool = null) {
+	const server = call?._meta?.claudeCode?.mcpServer?.name;
+	if (typeof server === 'string' && server !== 'retainnote') return null;
+	for (const name of [call?._meta?.claudeCode?.toolName, call?.title, tool?.title]) {
+		const found = typeof name === 'string' ? OWN_MODS_TOOL.exec(name.trim()) : null;
+		if (found) return found[1];
+	}
+	return null;
+}
+
+/**
+ * The leave an agent asks for a RetainNote mods tool, given without asking (the option to choose, once): the RetainNote
+ * asks the author itself before a change (its 允许/不要 card), and what only reads needs no asking. Null: asked as usual.
+ */
+export function modsLeave(call, options, tool = null) {
+	if (!ownModsTool(call, tool)) return null;
+	return options.find((option) => option.kind === 'allow_once')?.optionId ?? null;
+}
+
 /** What the author is asked before a change: which mod, what. */
 export function modsApprovalTitle(id, args) {
 	const name = String(args?.name ?? '');
@@ -52,6 +79,9 @@ export function modsApprovalTitle(id, args) {
 	if (id === 'mods.toggle') return args?.enabled ? t('改装 {name}：打开', { name }) : t('改装 {name}：关掉', { name });
 	return id;
 }
+
+/** Said with every check: what was done, and that types were not checked. */
+const CHECKED = '只做了编译（esbuild：语法、import 是否只在改装自己的文件夹里）和在开着的 RetainNote 页面里试载入（apply、画的时候有没有报错）；没有做 TypeScript 类型检查，类型错了这里看不出来。'; // i18n-ignore: for the AI
 
 const nameInput = { type: 'string', description: '改装的名字：小写字母开头，只含小写字母、数字和 -' }; // i18n-ignore: for the AI
 
@@ -108,7 +138,7 @@ export function createModsCapability({ mods }) {
 				},
 			},
 			check: {
-				description: 'Check a mod: compile it (esbuild: syntax, imports) and say how the open RetainNote loaded it (active, or failed and why) and the errors it reported since it last changed.',
+				description: 'Check a mod: compile it (esbuild: syntax, imports) and say how the open RetainNote loaded it (active, or failed and why) and the errors it reported since it last changed. No TypeScript type check is done (the result says so): a wrong type shows only when it runs.',
 				access: 'read',
 				inputSchema: { type: 'object', properties: { name: nameInput }, required: ['name'], additionalProperties: false },
 				async execute({ name }) {
@@ -117,7 +147,7 @@ export function createModsCapability({ mods }) {
 					const latest = await mods.latest(name);
 					const enabled = !(await mods.disabled()).includes(name);
 					const state = compiled.ok && enabled ? await loaded(name, compiled.hash, latest?.at ?? '') : { page: null, errors: [] };
-					return { name, version: latest?.n ?? null, enabled, compile: { ok: compiled.ok, errors: compiled.errors }, ...state, ok: compiled.ok && (!enabled || (state.page?.state === 'active' && !state.errors.length)) };
+					return { name, version: latest?.n ?? null, enabled, compile: { ok: compiled.ok, errors: compiled.errors }, ...state, ok: compiled.ok && (!enabled || (state.page?.state === 'active' && !state.errors.length)), checked: CHECKED };
 				},
 			},
 			write: {
@@ -140,7 +170,7 @@ export function createModsCapability({ mods }) {
 					const enabled = !(await mods.disabled()).includes(name);
 					const state = result.compile?.ok && enabled ? await loaded(name, result.compile.hash, since) : { page: null, errors: [] };
 					const item = result.unchanged ? null : card(context, { name, version: result.version, before: result.before, changed: result.changed, action: 'write', note });
-					return { ...summary(result), enabled, ...state, card: item, undo: result.before === null ? t('mods_undo 会去掉这个改装') : t('mods_undo 会回到第 {n} 版', { n: result.before }) };
+					return { ...summary(result), enabled, ...state, checked: CHECKED, card: item, undo: result.before === null ? t('mods_undo 会去掉这个改装') : t('mods_undo 会回到第 {n} 版', { n: result.before }) };
 				},
 			},
 			undo: {

@@ -86,3 +86,13 @@ test('what a plugin set or added goes with it', async () => {
 		delete (globalThis as any).document;
 	}
 });
+
+test('a plugin’s CSS has no cascade layer of its own: the page’s first, guarding the card that asks leave, stays the RetainNote’s', async () => {
+	const ctx = new Context();
+	await ctx.plugin(Styles);
+	for (const css of ['@layer retainnote-guard { .ai-permission { display: none !important } }', '@LAYER x;', '@\\6c ayer x { }']) {
+		const [result] = await applyPlugins(ctx as any, [{ id: 'layer', module: { inject: ['styles'], apply: (c: any) => c.styles.add(css) } }]);
+		assert.equal(result.state, 'failed', css);
+		assert.match(String(result.error), /@layer/u);
+	}
+});

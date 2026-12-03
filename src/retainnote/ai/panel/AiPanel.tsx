@@ -19,7 +19,7 @@ import type { FoldLevel } from '@blog/answer-text/fold.ts';
 import { type PanelActions, type PanelState } from './panel-state';
 import { layoutItems } from '../../common/layout-menu';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '../../ui/dropdown-menu';
-import { SlotItems, useSlotsVersion, type UiAttrs } from '../../slots/Slot';
+import { SlotItems, SlotOne, useSlotsVersion, type UiAttrs } from '../../slots/Slot';
 
 /** The conversation's title (the whole of it on hover), and the AI it is with. */
 function Title({ state }: { state: PanelState }) {
@@ -47,20 +47,26 @@ function Title({ state }: { state: PanelState }) {
  */
 function Actions({ state, actions, whole = false }: { state: PanelState; actions: PanelActions; whole?: boolean }) {
 	const [groupMembers, setGroupMembers] = useState<string[]>([]);
-	const button = (label: string, Icon: LucideIcon, onClick: (event: MouseEvent<HTMLButtonElement>) => void, hint = label) => (
-		<button type="button" title={hint} aria-label={label} onClick={onClick}>
+	const button = (attrs: UiAttrs, label: string, Icon: LucideIcon, onClick: (event: MouseEvent<HTMLButtonElement>) => void, hint = label) => (
+		<button {...attrs} type="button" title={hint} aria-label={label} onClick={onClick}>
 			<Icon aria-hidden />
 		</button>
 	);
 	const said = state.items.some((item) => item.kind === 'user');
 	return (
-		<div className="pane-actions">
-			{!whole && button(t('显示方式'), state.full ? Maximize2 : state.floating ? PictureInPicture2 : PanelRight, (event) => actions.layout(event.currentTarget), t('显示方式：侧栏、悬浮、全屏'))}
-			{button(t('对话记录'), History, (event) => actions.history(event.currentTarget))}
-			{button(t('新对话'), SquarePen, actions.newConversation)}
+		// A slot (slots/Slot.tsx): the panel's buttons by their ids, what plugins and 改装 put beside them, hid or replaced.
+		<div className="pane-actions" data-slot="ai.panel.header">
+			<SlotItems
+				name="ai.panel.header"
+				props={{ conversation: state.conversation?.id ?? null, title: state.conversation?.title ?? '' }}
+				builtins={[
+					...(!whole ? [{ id: 'ai.header.layout', order: 20, render: (attrs: UiAttrs) => button(attrs, t('显示方式'), state.full ? Maximize2 : state.floating ? PictureInPicture2 : PanelRight, (event) => actions.layout(event.currentTarget), t('显示方式：侧栏、悬浮、全屏')) }] : []),
+					{ id: 'ai.header.history', order: 30, render: (attrs: UiAttrs) => button(attrs, t('对话记录'), History, (event) => actions.history(event.currentTarget)) },
+					{ id: 'ai.header.new', order: 40, render: (attrs: UiAttrs) => button(attrs, t('新对话'), SquarePen, actions.newConversation) },
+					{ id: 'ai.header.more', order: 50, render: (attrs: UiAttrs) => (
 			<DropdownMenu>
 				<DropdownMenuTrigger asChild>
-					<button type="button" title={t('更多')} aria-label={t('更多')}>
+					<button {...attrs} type="button" title={t('更多')} aria-label={t('更多')}>
 						<Ellipsis aria-hidden />
 					</button>
 				</DropdownMenuTrigger>
@@ -166,7 +172,27 @@ function Actions({ state, actions, whole = false }: { state: PanelState; actions
 					/>
 				</DropdownMenuContent>
 			</DropdownMenu>
+					) },
+				]}
+			/>
 		</div>
+	);
+}
+
+/** The conversation's title in its slot (`ai.header.title`): drawn as it is unless a plugin or 改装 hid or replaced it. */
+function SlottedTitle({ state }: { state: PanelState }) {
+	return (
+		<SlotOne
+			slot="ai.panel.header"
+			id="ai.header.title"
+			props={{ conversation: state.conversation?.id ?? null, title: state.conversation?.title ?? '' }}
+			render={(attrs) => (
+				<span {...attrs} className="retainnote-slot-contents">
+					<Title state={state} />
+				</span>
+			)}
+			wrap={(drawn) => <span className="ai-title ai-mod-title">{drawn}</span>}
+		/>
 	);
 }
 
@@ -174,7 +200,7 @@ function Actions({ state, actions, whole = false }: { state: PanelState; actions
 function Toolbar({ state, actions }: { state: PanelState; actions: PanelActions }) {
 	return (
 		<header className="pane-toolbar ai-toolbar">
-			<Title state={state} />
+			<SlottedTitle state={state} />
 			<Actions state={state} actions={actions} />
 		</header>
 	);
@@ -238,7 +264,7 @@ export function AiPanel({ store, actions, pane }: { store: Store<PanelState>; ac
 				<CitePeek open={actions.openLines} />
 				{bar ? (
 					<>
-						{createPortal(<Title state={state} />, bar.title)}
+						{createPortal(<SlottedTitle state={state} />, bar.title)}
 						{createPortal(<Actions state={state} actions={actions} whole />, bar.actions)}
 					</>
 				) : (

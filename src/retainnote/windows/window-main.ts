@@ -7,6 +7,7 @@ import { appServer, keepNote, listMiniApps, reportAppError } from '../api/client
 import { packageFrame } from '../panels/package-frame';
 import { trackAppView } from '../api/apps';
 import { createAiPanel } from '../ai/ai-panel';
+import { startWindowMods } from './window-mods';
 import type { ArticleRef, NoteSelection } from '../ai/panel/panel-types';
 import { layoutMenu, type Layout } from '../common/layout-menu';
 import { showToast } from '../common/toast';
@@ -264,6 +265,13 @@ function aiWindow(): void {
 	});
 	// ⚙ here: 设置 › AI in this window, telling this panel what was saved.
 	provideModels(panel.models);
+	// 改装 here too (window-mods.ts): the panel's slots as in the RetainNote.
+	void startWindowMods({
+		article: () => state.article,
+		open: (slug) => void line.call('ai.openArticle', slug).catch(said),
+		insert: (markdown) => void line.call('ai.insert', markdown).catch(said),
+		ask: (text) => panel.attach(text),
+	}).catch((error) => console.warn('[mods] 独立窗口里没能载入改装', error)); // i18n-ignore: developer log
 	line.on((event, data) => {
 		if (event === 'ai-paste' && typeof data.text === 'string') {
 			panel.attach(data.text);

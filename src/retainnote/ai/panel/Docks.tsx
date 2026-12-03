@@ -4,7 +4,8 @@ import { t } from '@blog/i18n/index.mjs';
 import type { ConversationItem } from '@blog/agent-protocol/conversation.ts';
 import { setLimitAuto } from '../../api/conversations';
 import { ItemsContext, type ToolItem } from './item-base';
-import { Permission, Question } from './AskingItems';
+import { Permission } from './AskingItems';
+import { LockedCard, QuestionCard } from './Items';
 import { Plan } from './ToolItems';
 import { planPill } from './plan-pill';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../ui/collapsible';
@@ -33,9 +34,11 @@ export function Docks() {
 			{pill && <PlanPill pill={pill} item={items[pill.at] as Extract<ConversationItem, { kind: 'plan' }>} />}
 			{waiting.map((item) =>
 				item.kind === 'permission' ? (
-					<Permission key={item.id} item={item} tool={items.find((entry): entry is ToolItem => entry.kind === 'tool' && entry.id === item.toolCallId)} docked />
+					<LockedCard key={item.id} id="ai.card.permission">
+						<Permission item={item} tool={items.find((entry): entry is ToolItem => entry.kind === 'tool' && entry.id === item.toolCallId)} docked />
+					</LockedCard>
 				) : (
-					<Question key={item.id} item={item} docked />
+					<QuestionCard key={item.id} item={item} docked />
 				),
 			)}
 		</div>
