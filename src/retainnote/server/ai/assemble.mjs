@@ -108,7 +108,7 @@ function resolveDelegationContextRefs(refs, parentSession) {
  *   toReview?: import('../articles/to-review.mjs').ToReview | null,
  * }} where
  */
-export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agentSettings, aiSettings, localeSettings, appearanceSettings, pluginSettings, embeddingSettings, files, disabledCapabilities, drive, programEnv, articleTitle, warn, toReview = null }) {
+export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agentSettings, aiSettings, localeSettings, appearanceSettings, pluginSettings, embeddingSettings, files, disabledCapabilities, drive, programEnv, articleTitle, warn, answerRendering = null, toReview = null }) {
 	// The AI panel's conversations, with the agents' ACP adapters of the project's dependencies.
 	// Kept in chats/ beside blog/ (out of git), each a page (written as an article's draft: retainnote-agents.mjs);
 	// the browser tests' beside their copy of blog/.
@@ -310,6 +310,8 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 			}];
 		},
 		afterTurn: (session, turn) => {
+			const answerIds = turn.filter((item) => item.kind === 'message').map((item) => item.id);
+			if (answerRendering && answerIds.length) void answerRendering.renderFor(session, answerIds).catch((error) => warn(`answer html: ${error instanceof Error ? error.message : error}`));
 			void memorySuggest.afterTurn(session, turn);
 			if (!automating.has(session.id) && !fromQQ.has(session.id)) void chatFiling.titleAfterTurn(session, turn);
 		},

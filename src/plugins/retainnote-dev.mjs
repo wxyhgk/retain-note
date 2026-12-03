@@ -24,6 +24,7 @@ import { ArticleFileManager, TRASH_FOLDER } from '../retainnote/server/files/fil
 import { FileRepository } from '../retainnote/server/files/file-repository.mjs';
 import { TerminalHost } from '../retainnote/server/system/terminal-host.mjs';
 import { AgentSettings } from '../retainnote/server/ai/agent-settings.mjs';
+import { AnswerRendering } from '../retainnote/server/ai/answer-rendering.mjs';
 import { articleSummary } from '../articles/schemas.mjs';
 import { AppCapabilities } from '../retainnote/server/apps/app-capabilities.mjs';
 import { MiniApps } from '../retainnote/server/apps/mini-apps.mjs';
@@ -222,6 +223,7 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 			});
 			// The title of an article, as its page says it (a conversation filed by what it was about; a plugin's notice).
 			const articleTitle = async (slug) => articleSummary(await readFile(articleBundlePaths(blogRoot, slug).markdown, 'utf8'), '').title || null;
+			const answerRendering = new AnswerRendering({ articles, cacheDirectory: resolve(server.config.root, '.retainnote-cache', 'answers') });
 			// The AI: the panel's conversations and all around them (server/ai/assemble.mjs), begun once the server listens.
 			const localeSettings = new LocaleSettings(settingsFile);
 			const appearanceSettings = new AppearanceSettings(settingsFile);
@@ -231,7 +233,7 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 			const appsDeferred = deferred();
 			const extensionsDeferred = deferred();
 			const startupReady = { tasks: tasksReady, apps: appsDeferred.promise, ruleExtensions: extensionsDeferred.promise };
-			const ai = assembleAi({ projectRoot: server.config.root, blogRoot, settingsFile, testing: Boolean(testBlogRoot), agentSettings, aiSettings, localeSettings, appearanceSettings, pluginSettings, embeddingSettings, files, disabledCapabilities, drive, programEnv, articleTitle, toReview, warn: (message) => server.config.logger.warn(`[retainnote] ${message}`) });
+			const ai = assembleAi({ projectRoot: server.config.root, blogRoot, settingsFile, testing: Boolean(testBlogRoot), agentSettings, aiSettings, localeSettings, appearanceSettings, pluginSettings, embeddingSettings, files, disabledCapabilities, drive, programEnv, articleTitle, answerRendering, toReview, warn: (message) => server.config.logger.warn(`[retainnote] ${message}`) });
 			const appCapabilities = new AppCapabilities(ai.parts.capabilities, { miniApps, projectApps, appData });
 			const syncApp = (id, app) => {
 				try {
@@ -442,6 +444,7 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 				readingBookmarks,
 				aiSettings,
 				agentSettings,
+				answerRendering,
 				...ai.parts,
 				capabilitySettings,
 				ruleExtensions,

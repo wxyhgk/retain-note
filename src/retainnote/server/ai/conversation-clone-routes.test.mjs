@@ -35,3 +35,25 @@ test('conversation clone routes export and import a wrapped bundle', async (t) =
 	const invalid = await fetch(`${root}/conversations/import-bundle`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({}) });
 	assert.equal(invalid.status, 400);
 });
+
+test('completed answer HTML is served as an optional batch, with incomplete answer IDs rejected', async (t) => {
+	const session = { id: 'chat-answer', state: 'idle', items: [{ kind: 'user', id: 'u1', text: '问' }, { kind: 'message', id: 'm1', text: '答' }] };
+	const api = new RetainNoteApi();
+	conversationRoutes(api, {
+		blogRoot: '/notes/blog',
+		conversations: { async find(id) { assert.equal(id, session.id); return session; } },
+		answerRendering: { async renderFor(found, ids) { assert.equal(found, session); return { answers: [{ id: ids?.[0] ?? 'm1', html: '<div>答</div>', htmlVersion: 'r1.rules-a.hash' }] }; } },
+		panel: { used: async () => [], agents: async () => [], startOf: async () => ({}), awake: async () => ({}) },
+	});
+	const server = createServer((request, response) => void api.handle(request, response));
+	await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+	t.after(() => {
+		server.closeAllConnections();
+		server.close();
+	});
+	const root = `http://127.0.0.1:${server.address().port}/api/retainnote`;
+	const batch = await fetch(`${root}/conversations/${session.id}/rendered-answers?item=m1`);
+	assert.deepEqual(await batch.json(), { answers: [{ id: 'm1', html: '<div>答</div>', htmlVersion: 'r1.rules-a.hash' }] });
+	const fallback = await fetch(`${root}/conversations/${session.id}/rendered-answers`);
+	assert.equal(fallback.status, 200);
+});

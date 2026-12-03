@@ -74,6 +74,27 @@ test('an article is read with its text and revision, once each, and saved agains
 	);
 });
 
+test('saved article macros can be read without loading article views', async (t) => {
+	const root = await temporaryBlog(t);
+	const repository = new ArticleRepository(root);
+	await repository.create({ slug: 'macro-note', title: 'Macro note' });
+	const markdown = [
+		'---',
+		'title: Macro note',
+		'description: ""',
+		'pubDate: 2026-12-02',
+		'tags: []',
+		'draft: true',
+		'macros:',
+		'  Ha: H',
+		'---',
+		'',
+		'Body',
+	].join(String.fromCharCode(10));
+	await writeFile(articleBundlePaths(root, 'macro-note').markdown, markdown);
+	assert.deepEqual(await repository.readMacros('macro-note'), { macros: { Ha: 'H' } });
+});
+
 test('repository writes 3Dmol views into article.views.json with revision locking', async (t) => {
 	const root = await temporaryBlog(t);
 	const repository = new ArticleRepository(root);
