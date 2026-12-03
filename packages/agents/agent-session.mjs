@@ -12,7 +12,7 @@ import { liveConversationSummary } from './conversation-summary.ts';
 import { handoffOf } from './handoff.mjs';
 import { titleFrom } from './item-text.mjs';
 import { filesOf, keepFile, keepPicture, picturesOf } from './attachments.mjs';
-import { afterRestartSaid, goneWrongAfter, goOnNotice, goOnWords } from './going-on.mjs';
+import { afterRestartSaid, goneWrongAfter, goOnNotice, goOnWords, workedBefore } from './going-on.mjs';
 import { cutOff, delegatedFromOf, forkOriginOf, goalOf, keptItems, saidKey, spokenTo, summaryOf } from './session-record.mjs';
 import { Transcript } from './transcript.mjs';
 import { ConversationEvents } from './conversation-events.ts';
@@ -871,11 +871,14 @@ export class AgentSession {
 		if (this.state !== 'idle') throw Object.assign(new Error(this.state === 'running' ? t('它还在做：等它做完，或者先停下') : t('这个对话已经结束了')), { statusCode: 409 });
 		const asked = this.items.findLastIndex((item) => item.kind === 'user' && !item.steer);
 		if (asked < 0) throw Object.assign(new Error(t('还没有说过什么')), { statusCode: 400 });
+		// How long it had worked so far (up to its end, or, cut off by RetainNote going away, its last step).
+		const worked = workedBefore(this.items[asked].turn, this.items.slice(asked + 1));
 		// What said it went wrong after it (what it changed meanwhile stays listed).
 		this.#drop(goneWrongAfter(this.items, asked));
-		// Begun again (how long it takes, from now), what it used before kept to be added to.
+		// Begun again (from now), what it used before kept to be added to, how long it had worked kept to be added to
+		// (the capsule's time is the whole turn's, not only since: 2026-12-03, 「34 步 · 35 秒」 after a restart).
 		const { endedAt: _endedAt, ended: _ended, ...before } = this.items[asked].turn ?? {};
-		this.#put({ ...this.items[asked], turn: { ...before, ...this.#turnBegins() } }, true);
+		this.#put({ ...this.items[asked], turn: { ...before, ...this.#turnBegins(), ...(worked > 0 ? { worked } : {}) } }, true);
 		// Gone on with on its own (RetainNote restarted, its usage limit reset): said so in the conversation.
 		const notice = goOnNotice(why);
 		if (notice) this.#add({ kind: 'notice', id: randomUUID(), ...notice });

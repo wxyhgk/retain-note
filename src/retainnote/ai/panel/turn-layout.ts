@@ -21,11 +21,17 @@ type Attachment = Extract<ConversationItem, { kind: 'attachment' }>;
 
 /**
  * The capsule over a turn's steps: what began it, its record (none for a turn of before 2026-11-25), whether it is
- * going on, whether it can be folded and is open.
+ * going on, whether it can be folded and is open; `stretches`, the items of each stretch of its timeline (one, unless
+ * something was said in between): what the capsule counts is the whole turn's, not only the stretch it heads.
  */
-export type ReplyHead = { id: string; turn: TurnRecord | null; live: boolean; foldable: boolean; open: boolean };
-/** A reply's steps (its timeline): under a capsule, or, after something said in between, going on from the one above. */
-export type Reply = { key: string; head: ReplyHead | null; items: ConversationItem[] };
+export type ReplyHead = { id: string; turn: TurnRecord | null; live: boolean; foldable: boolean; open: boolean; stretches: ConversationItem[][] };
+/**
+ * A reply's steps (its timeline): under a capsule, or, after something said in between, going on from the one above.
+ * `live`: its turn goes on (the latest turn, not ended); `tail`: the turn's last stretch, the one being written while it
+ * goes on (what comes next joins it). A stretch something was said after is over, whatever its turn does: nothing in it
+ * is 正在, no ring turns at its end (2026-12-03: 「正在思考」 and a turning ring left above an interjection).
+ */
+export type Reply = { key: string; head: ReplyHead | null; items: ConversationItem[]; live: boolean; tail: boolean };
 /** A line where the AI or its model changed: before what was said with the new one. */
 export type SwitchLine = { id: string; agent: string; model: string };
 
@@ -83,7 +89,9 @@ function layTurn(rows: Row[], own: ConversationItem[], begun: { user: UserItem; 
 		return;
 	}
 	const turn = begun?.user.turn ?? null;
-	const live = Boolean(turn && !turn.endedAt);
+	// Going on: the latest turn, not ended. (An earlier one never ended, cut off by RetainNote going away and not gone on
+	// with, is not going on while a later one is.)
+	const live = Boolean(turn && !turn.endedAt && begun?.latest);
 	// Going on, all of it is on the timeline (its words after a step may be its answer or one more step: not known
 	// yet); done, its words after its last step are its answer, under the timeline.
 	// (The leave asked for a step, and a question, after its last step: of the timeline still, said on its row.)
@@ -94,20 +102,26 @@ function layTurn(rows: Row[], own: ConversationItem[], begun: { user: UserItem; 
 	const between = span.some((item) => item.kind === 'user' && item.steer);
 	const foldable = Boolean(begun) && !between;
 	const isOpen = !foldable || open(begun!.user.id, begun!.latest, live);
-	const head: ReplyHead | null = begun ? { id: begun.user.id, turn, live, foldable, open: isOpen } : null;
+	const stretches: ConversationItem[][] = [];
+	const head: ReplyHead | null = begun ? { id: begun.user.id, turn, live, foldable, open: isOpen, stretches } : null;
 	if (!isOpen) {
 		// Folded: the capsule (its steps kept with it, to count and to find), what is not of the timeline after it.
-		rows.push({ reply: { key: head!.id, head, items: span.filter((item) => RAIL_KINDS.has(item.kind)) } });
+		const items = span.filter((item) => RAIL_KINDS.has(item.kind));
+		stretches.push(items);
+		rows.push({ reply: { key: head!.id, head, items, live, tail: true } });
 		for (const item of span) if (!RAIL_KINDS.has(item.kind)) rows.push({ item });
 	} else {
 		let segment: Reply | null = null;
+		let latest: Reply | null = null;
 		let headed = false;
 		for (const item of span) {
 			if (RAIL_KINDS.has(item.kind)) {
 				if (!segment) {
-					segment = { key: headed || !head ? `${item.id}` : head.id, head: headed ? null : head, items: [] };
+					segment = { key: headed || !head ? `${item.id}` : head.id, head: headed ? null : head, items: [], live, tail: false };
 					headed = true;
+					stretches.push(segment.items);
 					rows.push({ reply: segment });
+					latest = segment;
 				}
 				segment.items.push(item);
 			} else {
@@ -116,6 +130,7 @@ function layTurn(rows: Row[], own: ConversationItem[], begun: { user: UserItem; 
 				rows.push({ item });
 			}
 		}
+		if (latest) latest.tail = true;
 	}
 	for (const item of after) rows.push({ item });
 }

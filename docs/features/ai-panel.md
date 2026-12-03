@@ -211,14 +211,14 @@
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`、`tests/e2e/ai-panel-turns.spec.ts`（打开长对话）
 
 ### 思考
-- **怎么用**：AI 的思考是执行过程时间线上的一行：灯泡图标、灰字「思考」、它在想什么（第一个标题或第一句，一行放不下就 …），点开看全文。正在思考时写「正在思考」（光扫过），圆环在转，下面一个三行高的小窗滚动显示最新的几行、上下渐隐。
-- **代码**：`src/retainnote/ai/panel/activity/rows.tsx`（`ThoughtRow`，照 codeg 的 thought-row）、`activity/model.ts`（`thoughtTitle`）、`ThinkingWindow.tsx`（照 Open Vetta 的 LiveThinkingView）；想了多久由服务器记在思考上（`packages/agents/transcript.mjs` 的 `thoughtEnds`）
+- **怎么用**：AI 的思考是执行过程时间线上的一行：灯泡图标、灰字「思考」、它在想什么（第一个标题或第一句，一行放不下就 …），点开看全文。正在思考时写「正在思考」（光扫过），圆环在转，下面一个三行高的小窗滚动显示最新的几行、上下渐隐。后面来了别的东西（下一步、你的插话）它就想完了，不再写「正在思考」。连着说了两遍的同一段（Codex 有时给两段一样的小标题）只显示一遍，存下的原文不变。
+- **代码**：`src/retainnote/ai/panel/activity/rows.tsx`（`ThoughtRow`，照 codeg 的 thought-row）、`activity/model.ts`（`thoughtTitle`、`thoughtShown`）、`ThinkingWindow.tsx`（照 Open Vetta 的 LiveThinkingView）；想了多久由服务器记在思考上（`packages/agents/transcript.mjs` 的 `thoughtEnds`）
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-thinking-steady.spec.ts`；`tests/ai-activity.test.ts`
 
 ### 每一轮的执行过程（照 codeg）
-- **怎么用**：AI 一轮里干的活放在一个圆角胶囊下：「执行过程 12 步 · 1 次失败 · 1 分钟 4 秒 ⌄」（失败的红字，点它展开到第一个失败的步骤；后来重做成功的写灰色「N 次失败，已恢复」；有中断的写「N 次中断」；你拒绝的步骤不算失败，灰字「已拒绝」）；还在做时写「进行中 N 步」（光扫过）。胶囊下面是一条竖线串起来的时间线，最后是转圈的圆环，做完换成「收起 12 步 · 1 分钟 4 秒」。你看着它做的那一轮做的时候开着，做完就收成胶囊、只露出回答（作者：思考完就该折叠；codeg 是等你再说一句才收）；你点开的几轮，再说一句话时又都收起；重新打开的对话各轮都收着；点胶囊再展开。步骤后面没有回答的一轮（停在一步上）不能收。2026-11-25 以前的对话也一样，只是不写用时。收起时胶囊后面带它看过的小图。对话最后还有一行「正在做 · 12秒」。展开着往下滚时，胶囊钉在对话顶上，随时能点它收起；钉住时它所在那一横条（对话整个宽度，从顶上到胶囊下面一点、再淡出）是实心的底，滚过去的步骤不从它上下左右透出来，点这一条不会收起；没钉住时周围什么都不盖。
+- **怎么用**：AI 一轮里干的活放在一个圆角胶囊下：「执行过程 12 步 · 1 次失败 · 1 分钟 4 秒 ⌄」（失败的红字，点它展开到第一个失败的步骤；后来重做成功的写灰色「N 次失败，已恢复」；有中断的写「N 次中断」；你拒绝的步骤不算失败，灰字「已拒绝」）；还在做时写「进行中 N 步」（光扫过）。胶囊数的是整轮：中间插了话，插话后面的步骤也算；用时是它一共做了多久，重启、「继续」前做的也算（`TurnRecord.worked`），停着的那段不算。胶囊下面是一条竖线串起来的时间线，最后是转圈的圆环，做完换成「收起 12 步 · 1 分钟 4 秒」。中间插了话时时间线断成几段，插话上面那段已经过去了：里面不写「正在」、末尾不转圈，圆环只在正在写的最后一段末尾转。你看着它做的那一轮做的时候开着，做完就收成胶囊、只露出回答（作者：思考完就该折叠；codeg 是等你再说一句才收）；你点开的几轮，再说一句话时又都收起；重新打开的对话各轮都收着；点胶囊再展开。步骤后面没有回答的一轮（停在一步上）不能收。2026-11-25 以前的对话也一样，只是不写用时。收起时胶囊后面带它看过的小图。对话最后还有一行「正在做 · 12秒」。展开着往下滚时，胶囊钉在对话顶上，随时能点它收起；钉住时它所在那一横条（对话整个宽度，从顶上到胶囊下面一点、再淡出）是实心的底，滚过去的步骤不从它上下左右透出来，点这一条不会收起；没钉住时周围什么都不盖。
 - **代码**：`src/retainnote/ai/panel/activity/ActivityTimeline.tsx`（`ReplyView`；`useStuck` 看胶囊是不是钉住了，`.activity-capsule-bar`）、`activity/activity-header.tsx`、`activity/timeline-foot.tsx`、`turn-layout.ts`、`Transcript.tsx`（做完就收起，说话时收起以前打开的）、`TurnChrome.tsx`（`RunningClock`）
-- **测试**：`tests/e2e/ai-panel-turns.spec.ts`、`tests/e2e/ai-thought-folds.spec.ts`、`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-subagents.spec.ts`、`tests/e2e/ai-capsule-sticky.spec.ts`；`tests/ai-turns.test.ts`、`tests/ai-activity.test.ts`
+- **测试**：`tests/e2e/ai-panel-turns.spec.ts`、`tests/e2e/ai-thought-folds.spec.ts`、`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-subagents.spec.ts`、`tests/e2e/ai-capsule-sticky.spec.ts`、`tests/e2e/ai-turn-display.spec.ts`（插话、重启后接着做、说两遍的思考、还在跑的命令；WebKit：`ai-turn-display-webkit.spec.ts`）；`tests/ai-turns.test.ts`、`tests/ai-activity.test.ts`
 
 ### 谁答的、用了多少
 - **怎么用**：一轮最后一个回答下面写着哪个 AI、哪个模型、用了多久；「消耗 12.4K」点开是这一轮的 token、缓存命中、花费。
@@ -294,7 +294,7 @@
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`
 
 ### 连着的同类步骤并成一行（照 codeg）
-- **怎么用**：连着的读取、搜索、抓取并成一行「查看 4 个文件，1 次搜索」，连着的命令并成「运行了 3 条命令 · 全部通过」（有失败的写红字「N 条失败」）；点开是每一步，挂在一条虚线上，最后「收起」。正在做的那一组折着时，下面露出正在做的那一步。
+- **怎么用**：连着的读取、搜索、抓取并成一行「查看 4 个文件，1 次搜索」，连着的命令并成「运行了 3 条命令 · 全部通过」（有失败的写红字「N 条失败」；还有在跑的、在等你的，或者它还是正在写的那段的最后一行、可能还有命令接上来时，不写「全部通过」，`commandsVerdict`）；点开是每一步，挂在一条虚线上，最后「收起」。正在做的那一组折着时，下面露出正在做的那一步。
 - **代码**：`src/retainnote/ai/panel/activity/model.ts`（`groupActivitySteps`）、`activity/rows.tsx`（`ExploreGroupRow`、`CommandGroupRow`）
 - **测试**：`tests/e2e/ai-panel-docks.spec.ts`、`tests/e2e/ai-panel-turns.spec.ts`、`tests/e2e/ai-panel.spec.ts`
 
@@ -485,9 +485,9 @@
 - **测试**：`tests/e2e/ai-panel-keep-work.spec.ts`
 
 ### 重启后接着做
-- **怎么用**：AI 做到一半 RetainNote 重启了，重新打开后它接着做被打断的那一轮，对话里写一行说明（设置 › AI › 通用 › 更多里可以关）。
-- **代码**：`src/retainnote/ai/panel/Items.tsx`、`src/retainnote/api/conversations.ts`（`saveGoOnAfterRestart`）
-- **测试**：`tests/e2e/ai-panel-keep-work.spec.ts`
+- **怎么用**：AI 做到一半 RetainNote 重启了，重新打开后它接着做被打断的那一轮，对话里写一行说明（设置 › AI › 通用 › 更多里可以关）。这一轮的用时接着算：重启前做了多久（到它最后一步）加上重启后的，停着的那段不算。
+- **代码**：`src/retainnote/ai/panel/Items.tsx`、`src/retainnote/api/conversations.ts`（`saveGoOnAfterRestart`）；用时：`packages/agents/going-on.mjs`（`workedBefore`）、`agent-session.mjs`（`again`）
+- **测试**：`tests/e2e/ai-panel-keep-work.spec.ts`、`tests/e2e/ai-turn-display.spec.ts`；`packages/agents/test/keep-work.test.mjs`、`packages/agents/test/going-on.test.mjs`
 
 ## 在对话里找
 

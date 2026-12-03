@@ -502,6 +502,33 @@ const app = agent({ name: 'fake' })
 		// Thinking in paragraphs, slowly (what the stretch's row says as it goes: the latest whole paragraph's first line,
 		// a heading), a file read going on (by what it was asked), then the answer in one large piece (shown in slices).
 		// A thought, over, then the answer written slowly (nothing between): the thought folds as the answer begins.
+		// 插话中途: two commands and a thought whose heading comes twice (Codex's summary parts, the same two: 2026-12-03),
+		// then it waits for words in between; taken, a thought, its words, three commands, the third held running till
+		// words in between come again; then it finishes that one and goes on, nothing new, till it is stopped.
+		if (said.startsWith('插话中途')) {
+			const turn = state.turns;
+			const command = (id, line, status) => update({ sessionUpdate: 'tool_call', toolCallId: `mid-${id}-${turn}`, title: line, kind: 'execute', status, rawInput: { command: line } });
+			const until = async () => {
+				while (!state.cancelled && !state.steered) await pause(20);
+				state.steered = '';
+				return !state.cancelled;
+			};
+			await command('ls', 'ls logs', 'completed');
+			await command('tail', 'tail -3 logs/run.log', 'completed');
+			await update({ sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: '\n\n**Waiting for process logs**' }, messageId: `mid-thought-a-${turn}` });
+			await pause(50);
+			await update({ sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: '\n\n**Waiting for process logs**' }, messageId: `mid-thought-a-${turn}` });
+			if (!(await until())) return { stopReason: 'cancelled' };
+			await update({ sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: '\n\n**Checking the connection**' }, messageId: `mid-thought-b-${turn}` });
+			await words('agent_message_chunk', '上次超时的是那条连接，我先复查一遍再接着做。');
+			await command('date', 'date', 'completed');
+			await command('grep', 'grep -c done logs/run.log', 'completed');
+			await command('ssh', 'ssh -o ConnectTimeout=10 compute-node true', 'in_progress');
+			if (!(await until())) return { stopReason: 'cancelled' };
+			await update({ sessionUpdate: 'tool_call_update', toolCallId: `mid-ssh-${turn}`, status: 'completed' });
+			while (!state.cancelled) await pause(20);
+			return { stopReason: 'cancelled' };
+		}
 		if (said.startsWith('想完再答')) {
 			await update({ sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: '**先想清楚**\n这道题要先算能量，再比较。' }, messageId: `fold-thought-${state.turns}` });
 			await pause(300);

@@ -244,9 +244,11 @@ export type ConversationItem =
  * A turn, kept with what the author said to begin it (AgentSession, @blog/agents/agent-session.mjs): when it began and
  * ended (ms), how (`done`; `stopped`, by the author or cut off; `failed`), the AI and the model it was had with (the
  * model as chosen in the conversation: its value and name), what it used as its agent said it. Gone on with (重试,
- * 继续): begun again, what it used added to.
+ * 继续, after RetainNote restarted, after a usage limit): begun again (`startedAt` when it was gone on with), what it
+ * used added to; `worked`, how long it had worked before (ms; the time it lay stopped not counted), so that how long the
+ * turn took is all of it, not only since it was last gone on with.
  */
-export type TurnRecord = { startedAt: number; endedAt?: number; ended?: 'done' | 'stopped' | 'failed'; agent?: { id: string; name: string }; model?: { value: string; name: string }; usage?: TurnUsage };
+export type TurnRecord = { startedAt: number; endedAt?: number; ended?: 'done' | 'stopped' | 'failed'; worked?: number; agent?: { id: string; name: string }; model?: { value: string; name: string }; usage?: TurnUsage };
 /**
  * What a turn used, as its agent said it (@blog/agents/usage-meter.mjs addTurnUsage): its tokens (`input` those not
  * read from the cache; `tokens` whether they were said at all: Claude Code may say only what it cost), the model the

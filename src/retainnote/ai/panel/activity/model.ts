@@ -267,6 +267,38 @@ export function thoughtBodyWithoutTitle(content: string, title: string | null): 
 	return content;
 }
 
+/**
+ * A thought as it is shown: a paragraph said again right after itself, said once. Codex writes its thinking as summary
+ * parts, each a 「**heading**」 (at times words under it), and may give two parts in a row the same: the row said the
+ * heading, then its window and its body said it twice more (2026-12-03, 「Waiting for process logs」 three times). What
+ * the agent sent is kept as it was (the conversation's record); only what is shown (and found, chat-find.ts) says it
+ * once. Not inside a fence: a block of code may say a line twice on purpose.
+ */
+export function thoughtShown(content: string): string {
+	if (!/\n[ \t]*\n/u.test(content)) return content;
+	// Paragraphs, each with the blank lines after it.
+	const parts = content.split(/(\n[ \t]*\n+)/u);
+	const kept: string[] = [];
+	let previous: string | null = null;
+	let fenced = false;
+	for (let at = 0; at < parts.length; at += 2) {
+		const block = parts[at]!;
+		const gap = parts[at + 1] ?? '';
+		const fences = block.split('\n').filter((line) => /^\s*(?:```|~~~)/u.test(line)).length;
+		const plain = !fenced && fences === 0;
+		const said = block.trim();
+		if (plain && said && said === previous) {
+			// Left out, its gap in place of the one before it (the text ends as it did).
+			if (kept.length) kept[kept.length - 1] = gap;
+			continue;
+		}
+		kept.push(block, gap);
+		if (fences % 2) fenced = !fenced;
+		if (said) previous = plain ? said : null;
+	}
+	return kept.join('');
+}
+
 /* ---- Rows (codeg's group.ts) ---- */
 
 export type GroupKind = 'explore' | 'command';
@@ -292,6 +324,18 @@ export function combineStatuses(statuses: StepStatus[]): StepStatus {
 	if (statuses.some((status) => status === 'rejected')) return 'rejected';
 	if (statuses.length && statuses.every((status) => status === 'cancelled')) return 'cancelled';
 	return 'succeeded';
+}
+
+/**
+ * What a run of commands says at its end: how many failed (red), else 「全部通过」 once every one of them ran and passed
+ * and the run is over; nothing while one still runs or waits, or while the run may yet be joined (`current`: the last
+ * row of the stretch being written, its foot turning): 「全部通过」 beside a turning ring said two things at once
+ * (2026-12-03).
+ */
+export function commandsVerdict(statuses: StepStatus[], current: boolean): { failed: number } | 'passed' | null {
+	const failed = statuses.filter(isFailureStatus).length;
+	if (failed) return { failed };
+	return !current && statuses.length > 0 && statuses.every((status) => status === 'succeeded') ? 'passed' : null;
 }
 
 /**

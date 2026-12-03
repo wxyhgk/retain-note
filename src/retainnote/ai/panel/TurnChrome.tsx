@@ -6,7 +6,7 @@ import type { TurnRecord, TurnUsage } from '@blog/agent-protocol/conversation.ts
 import { Popover, PopoverContent, PopoverTrigger } from '@retainnote/ui/popover';
 import { Shimmer } from './Shimmer';
 import type { SwitchLine } from './turn-layout';
-import { allTokens, cacheHitPercent, costText, durationParts, durationText, perSecond, promptTokens, shortTokens, wholeTokens, type DurationPart } from './turn-words';
+import { allTokens, cacheHitPercent, costText, durationParts, durationText, perSecond, promptTokens, shortTokens, turnWorked, wholeTokens, type DurationPart } from './turn-words';
 
 /**
  * What the conversation says of its turns (turn-layout.ts lays them out): over a finished turn's work, how it went and
@@ -30,7 +30,7 @@ function Duration({ parts }: { parts: DurationPart[] }) {
 }
 
 /** How long a turn took (none when it was begun before it was kept, or is going on). */
-const tookOf = (turn: TurnRecord) => (turn.endedAt ? Math.max(1000, turn.endedAt - turn.startedAt) : null);
+const tookOf = (turn: TurnRecord) => (turn.endedAt ? Math.max(1000, turnWorked(turn, turn.endedAt)) : null);
 
 /**
  * At the end, while a turn goes on: how long so far, in whole seconds (a timer of its own, the conversation not drawn

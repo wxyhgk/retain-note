@@ -1,5 +1,6 @@
 import type { ConversationItem } from '@blog/agent-protocol/conversation.ts';
 import { cutAnswer } from '@blog/answer-text/fold.ts';
+import { thoughtShown } from './activity/model.ts';
 
 /**
  * ⌘F in a conversation (FindBar.tsx), after t3code's thread find (MIT, THIRD_PARTY_NOTICES.md: its
@@ -66,7 +67,8 @@ export function shownWords(markdown: string): string {
 export function findableText(item: ConversationItem): string {
 	if (item.kind === 'user') return item.text;
 	if (item.kind === 'message') return item.quiet ? '' : shownWords(item.text);
-	if (item.kind === 'thought') return shownWords(item.text);
+	// A thought as it is shown: a paragraph said twice in a row, once (thoughtShown).
+	if (item.kind === 'thought') return shownWords(thoughtShown(item.text));
 	return '';
 }
 
