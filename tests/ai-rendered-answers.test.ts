@@ -4,7 +4,8 @@ import test from 'node:test';
 import type { ConversationItem } from '@blog/agent-protocol/conversation.ts';
 import { hashText } from '@blog/answer-text/hash.ts';
 import { RULES_VERSION } from '@blog/answer-text/rules.ts';
-import { createRenderedAnswers, finishedAnswers, htmlVersionOf, type ReadAnswer } from '../src/retainnote/ai/panel/rendered-answers.ts';
+import { answerHtmlVersion as htmlVersionOf, finishedAnswers } from '@blog/answer-text/rendered-answers.ts';
+import { createRenderedAnswers, type ReadAnswer } from '../src/retainnote/ai/panel/rendered-answers.ts';
 
 // The answers the server has drawn (ai/panel/rendered-answers.ts): which are asked for, when, how many at once; what
 // comes back used only when it is what it says it is, of these words; a failure, or a version not ours, leaves the
@@ -42,8 +43,8 @@ function store(items: ConversationItem[], answer: (asked: readonly string[]) => 
 	return { answers, asked, pass: (ms: number) => (now += ms) };
 }
 
-test('the version expected of an answer: r1, the rules, its words', () => {
-	assert.equal(htmlVersionOf('答'), `r1.${RULES_VERSION}.${hashText('答')}`);
+test('the version expected of an answer includes the renderer, rules and text', () => {
+	assert.equal(htmlVersionOf('答'), `r2.${RULES_VERSION}.${hashText('答')}`);
 });
 
 test('only the answers of turns that ended are asked for (as the server takes them)', () => {
@@ -179,4 +180,21 @@ test('subscribers told as their answer comes; the conversations used least latel
 	assert.equal(answers.kept('a', 'm0'), null);
 	assert.ok(answers.kept('c', 'm0'));
 	stop();
+});
+
+test('a partial batch keeps valid answers and does not retry unavailable IDs or pause later requests', async () => {
+	const items = turns(3);
+	const { answers, asked } = store(items, (ids) => ({
+		answers: ids.filter((id) => id !== 'm0').map((id) => ({ ...html(items.find((item) => item.id === id)!), macrosHash: 'saved-macros' })),
+		skipped: ids.includes('m0') ? [{ id: 'm0', reason: 'not_completed' }] : [],
+	}));
+	answers.track('c', items, 'idle');
+	answers.want('c', 'm0', htmlVersionOf('回答 m0'));
+	answers.want('c', 'm1', htmlVersionOf('回答 m1'));
+	await answers.idle('c');
+	assert.equal(answers.kept('c', 'm0'), null);
+	assert.equal(answers.kept('c', 'm1')?.macrosHash, 'saved-macros');
+	answers.want('c', 'm2', htmlVersionOf('回答 m2'));
+	await answers.idle('c');
+	assert.deepEqual(asked, [['m0', 'm1'], ['m2']]);
 });

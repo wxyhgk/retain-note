@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 
 import type { ConversationItem } from '@blog/agent-protocol/conversation.ts';
-import { hashText } from '@blog/answer-text/hash.ts';
-import { RULES_VERSION } from '@blog/answer-text/rules.ts';
-import { RENDERED_ANSWERS_AT_MOST, renderedAnswers, type RenderedAnswer } from '../../api/conversations.ts';
+import { answerHtmlVersion as htmlVersionOf, finishedAnswers } from '@blog/answer-text/rendered-answers.ts';
+import { RENDERED_ANSWERS_AT_MOST, renderedAnswers, type RenderedAnswer, type RenderedAnswersReply } from '../../api/conversations.ts';
 
 /**
  * Answers the server has drawn already (docs/backend-render.md, server/ai/answer-html.mjs): asked for once a
@@ -13,41 +12,7 @@ import { RENDERED_ANSWERS_AT_MOST, renderedAnswers, type RenderedAnswer } from '
  * (the conversation draws only those: react-virtuoso), 16 at a time. Never one still being written.
  */
 
-/** The server's renderer's version (server/ai/answer-rendering.mjs answerHtmlVersion): its DOM, classes, placeholders. */
-export const RENDER_VERSION = 'r1';
-
-/** The version the server's HTML of these words has to be, to be theirs: `r1.<RULES_VERSION>.<hashText(text)>`. */
-export const htmlVersionOf = (text: string): string => `${RENDER_VERSION}.${RULES_VERSION}.${hashText(text)}`;
-
-/** The conversation's states its last turn is over in, said before turns had their own record (server's the same). */
-const SETTLED = new Set(['idle', 'saved', 'closed', 'failed']);
-
-/**
- * The answers of turns that have ended (server/ai/answer-rendering.mjs completedMessageIds, the same rule, so none is
- * asked for that the server would refuse): a turn whose record says it ended; one said before turns had records, ended
- * once another was begun after it, or the conversation is at rest. In the order said.
- */
-export function finishedAnswers(items: readonly ConversationItem[], state: string | undefined): string[] {
-	const done: string[] = [];
-	let answers: string[] = [];
-	let turn: Extract<ConversationItem, { kind: 'user' }> | null = null;
-	const finish = (atEnd: boolean) => {
-		const legacy = turn !== null && !turn.turn;
-		if (turn && (turn.turn?.endedAt || (legacy && (!atEnd || SETTLED.has(state ?? ''))))) done.push(...answers);
-		answers = [];
-	};
-	for (const item of items) {
-		if (item.kind === 'user' && !item.steer) {
-			finish(false);
-			turn = item;
-		} else if (item.kind === 'message') answers.push(item.id);
-	}
-	finish(true);
-	return done;
-}
-
-/** An answer drawn by the server, as kept: its version, what is inside its `.ai-message`, how big. */
-export type KeptAnswer = { version: string; body: DocumentFragment; size: number };
+export type KeptAnswer = { version: string; macrosHash?: string; body: DocumentFragment; size: number };
 
 /** The server's HTML read (null: not an answer it drew: one root `.ai-message[data-rn-answer]`, its version on it). */
 export type ReadAnswer = (html: string) => { version: string; body: DocumentFragment } | null;
@@ -83,7 +48,7 @@ type Chat = {
 };
 
 export type RenderedAnswersOptions = {
-	ask?: (conversation: string, items: readonly string[]) => Promise<{ answers: RenderedAnswer[] }>;
+	ask?: (conversation: string, items: readonly string[]) => Promise<RenderedAnswersReply>;
 	read?: ReadAnswer;
 	now?: () => number;
 	/** When the wanted are asked for (they come as rows are drawn: a few at once, together). */
@@ -133,20 +98,21 @@ export function createRenderedAnswers({ ask = (id, items) => renderedAnswers(id,
 	}
 
 	/** What came back kept, each only if it is what the server says it is (its root, its version). */
-	function take(id: string, chat: Chat, answers: unknown, asked: readonly string[]): void {
+	function take(id: string, chat: Chat, { answers, skipped }: RenderedAnswersReply, asked: readonly string[]): void {
 		const given = new Set<string>();
 		for (const answer of Array.isArray(answers) ? answers : []) {
-			const { id: item, html, htmlVersion } = (answer ?? {}) as Partial<RenderedAnswer>;
+			const { id: item, html, htmlVersion, macrosHash } = (answer ?? {}) as Partial<RenderedAnswer>;
 			if (typeof item !== 'string' || typeof html !== 'string' || typeof htmlVersion !== 'string') continue;
 			const drawn = read(html);
 			if (!drawn || drawn.version !== htmlVersion) continue;
 			given.add(item);
-			chat.kept.set(item, { version: htmlVersion, body: drawn.body, size: html.length });
+			chat.kept.set(item, { version: htmlVersion, macrosHash, body: drawn.body, size: html.length });
 			if (!chat.asked.has(item)) chat.asked.set(item, htmlVersion);
 			told(id, item);
 		}
+		const unavailable = new Set(skipped?.filter(({ reason }) => reason !== 'batch_limit').map(({ id }) => id));
 		for (const item of asked) {
-			if (given.has(item) || chat.again.has(item)) continue;
+			if (given.has(item) || unavailable.has(item) || chat.again.has(item)) continue;
 			// Not given: once more, alone (a batch is cut at 4 MiB).
 			chat.again.add(item);
 			const version = chat.asked.get(item);
@@ -180,8 +146,7 @@ export function createRenderedAnswers({ ask = (id, items) => renderedAnswers(id,
 		if (!batch.length) return;
 		chat.busy = true;
 		try {
-			const { answers } = await ask(id, batch);
-			take(id, chat, answers, batch);
+			take(id, chat, await ask(id, batch), batch);
 		} catch {
 			chat.quietUntil = now() + QUIET_FOR;
 			for (const item of batch) chat.asked.delete(item);
@@ -227,8 +192,7 @@ export function createRenderedAnswers({ ask = (id, items) => renderedAnswers(id,
 			for (const item of missing) chat.asked.set(item, versions.get(item)!);
 			chat.latest = (async () => {
 				try {
-					const { answers } = await ask(id, []);
-					take(id, chat, answers, []);
+					take(id, chat, await ask(id, []), []);
 				} catch {
 					chat.quietUntil = now() + QUIET_FOR;
 					for (const item of missing) chat.asked.delete(item);

@@ -29,17 +29,21 @@ test('only completed answer items render, and answer HTML is cached by text, mac
 	const first = await renderer.renderFor(session, ['m1']);
 	assert.equal(first.answers.length, 1);
 	assert.equal(first.answers[0].id, 'm1');
-	await renderer.renderFor(session, ['m1']);
+	assert.deepEqual(await renderer.renderFor(session, ['m1']), first);
 	assert.equal(rendered, 1);
 	macros = { E: 'renamed' };
-	await renderer.renderFor(session, ['m1']);
+	const updated = await renderer.renderFor(session, ['m1']);
+	assert.notEqual(updated.answers[0].macrosHash, first.answers[0].macrosHash);
+	assert.equal(updated.answers[0].htmlVersion, first.answers[0].htmlVersion);
 	assert.equal(rendered, 2);
 	title = '改名后的首页';
 	await renderer.renderFor(session, ['m1']);
 	assert.equal(rendered, 3);
 	assert.equal((await renderer.renderFor(session, ['m2'])).answers.length, 1);
-	await assert.rejects(renderer.renderFor({ ...session, state: 'running', items: turn('m-live', 'home', '流式中的回答') }, ['m-live']), { statusCode: 409 });
-	await assert.rejects(renderer.renderFor(session, ['missing']), { statusCode: 409 });
+	const running = { state: 'running', items: [...session.items, ...turn('m-live', 'home', '流式中的回答')] };
+	const mixed = await renderer.renderFor(running, ['m-live', 'm2', 'missing', 'm-live']);
+	assert.deepEqual(mixed.answers.map(({ id }) => id), ['m2']);
+	assert.deepEqual(mixed.skipped, [{ id: 'm-live', reason: 'not_completed' }, { id: 'missing', reason: 'not_found' }]);
 });
 
 test('a completed legacy answer without turn metadata remains renderable and batches stay bounded', async () => {
@@ -69,5 +73,5 @@ test('an interrupted answer with an unfinished turn record is excluded even afte
 	];
 	const result = await renderer.renderFor({ state: 'saved', items }, ['complete']);
 	assert.deepEqual(result.answers.map(({ id }) => id), ['complete']);
-	await assert.rejects(renderer.renderFor({ state: 'saved', items }, ['partial']), { statusCode: 409 });
+	assert.deepEqual(await renderer.renderFor({ state: 'saved', items }, ['partial']), { answers: [], skipped: [{ id: 'partial', reason: 'not_completed' }] });
 });

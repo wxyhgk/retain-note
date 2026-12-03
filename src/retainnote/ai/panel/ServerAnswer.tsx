@@ -90,7 +90,7 @@ function takeCode(root: HTMLElement, live: { on: boolean }): void {
 			continue;
 		}
 		// A language a plugin draws that the server did not know of (a mini app's block): drawn by it.
-		if (language && drawPlugin(block, language, '', codeIn(block))) continue;
+		if (language && drawPlugin(block, language, block.dataset.rnMeta ?? '', codeIn(block))) continue;
 		const code = block.querySelector<HTMLElement>('pre > code');
 		if (code && block.dataset.rnHighlight === 'none') void highlightCodeElement(code, language).then((done) => done && block.removeAttribute('data-rn-highlight'));
 	}

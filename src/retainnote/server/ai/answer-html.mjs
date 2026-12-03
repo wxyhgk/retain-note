@@ -18,6 +18,7 @@ import { parseArticle } from '@blog/markdown/syntax.mjs';
 import { macrosFor } from '@blog/math/macros.mjs';
 import { renderMathHtml } from '@blog/math/render.ts';
 import { MOLECULE_LANGUAGES } from '@blog/science/parsers/molecule-block.ts';
+import { ANSWER_CODE_LIMIT, codeTokens, languageNamed } from '../../ai/code-tokens.ts';
 
 const PLUGIN_LANGUAGES = ['bookmark', 'compare', 'energy', 'widget', ...MOLECULE_LANGUAGES];
 const MATH_MAX_CHARS = 4_096;
@@ -34,14 +35,14 @@ const schema = {
 	tagNames: [...'div span p br hr h1 h2 h3 h4 h5 h6 ul ol li blockquote strong em del s sup sub code pre a img table thead tbody tr th td section input button svg path line rect'.split(' '), ...MATH_TAGS],
 	attributes: {
 		'*': ['className', 'title', ['id', /^user-content-/u], 'ariaLabel', 'ariaHidden', 'ariaDescribedBy', 'ariaHasPopup', 'ariaExpanded'],
-		div: ['dataRnAnswer', 'dataRnHtmlVersion', 'dataRnBlock', 'dataRnBlockIndex', 'dataMarkdown', 'dataFoldKey', 'dataLanguage', 'dataRnLang', 'dataRnMeta', 'dataRnHighlight', 'dataSource', 'dataTex', 'dataRnMacros', ['style', PLUGIN_HEIGHT]],
+		div: [['dataHost', ''], 'dataRnAnswer', 'dataRnHtmlVersion', 'dataRnBlock', 'dataRnBlockIndex', 'dataMarkdown', 'dataFoldKey', 'dataLanguage', 'dataRnLang', 'dataRnMeta', 'dataRnHighlight', 'dataSource', 'dataTex', 'dataRnMacros', ['style', PLUGIN_HEIGHT]],
 		span: ['dataSource', 'dataTex', 'dataRnMacros', ['style', MATH_STYLE]],
 		a: [['href', WEB_URL, ANCHOR], ['target', '_blank'], ['rel', 'noopener', 'noreferrer'], ['role', 'link'], ['tabIndex', 0], 'dataTarget', 'dataFilePath', 'dataPage', 'dataRnPage', 'dataCite', 'dataFrom', 'dataTo', 'dataTitle', 'dataWritten', 'dataRnCite', 'dataFootnoteRef', 'dataFootnoteBackref', ['style', MATH_STYLE]],
 		img: [['src', WEB_URL, PICTURE_URL], 'alt', ['loading', 'lazy'], ['style', IMAGE_WIDTH]],
 		code: ['dataFilePath', ['role', 'link'], ['tabIndex', 0]],
 		pre: ['dataRnFallback'],
 		input: [['type', 'checkbox'], 'checked', 'disabled'],
-		button: [['type', 'button'], 'dataCopy', 'dataRnHandle', ['draggable', true]],
+		button: [['type', 'button'], 'dataCopy', 'dataRnHandle', ['draggable', 'true']],
 		ol: ['start'],
 		td: [['align', 'left', 'center', 'right']],
 		th: [['align', 'left', 'center', 'right']],
@@ -193,27 +194,41 @@ function math(code, display, { macros, macrosHash }) {
 	return element(display ? 'div' : 'span', properties, children);
 }
 
-function codeBlock(pre, code, isPlugin) {
+function codeBlock(pre, code, { isPlugin, codeBlocks }) {
 	const language = classes(code).map((part) => /^language-([\w+-]+)$/u.exec(part)?.[1]).find(Boolean) ?? '';
 	const source = wordsOf(code).replace(/\n$/u, '');
+	const meta = code.properties.dataMeta;
 	if (language && isPlugin(language)) {
-		const meta = code.properties.dataMeta ?? '';
-		const height = /(?:^|\s)height=["']?(\d+)/u.exec(meta)?.[1];
+		const height = /(?:^|\s)height=["']?(\d+)/u.exec(meta ?? '')?.[1];
 		const fence = '`'.repeat(Math.max(3, ...[...source.matchAll(/`+/gu)].map(({ 0: run }) => run.length + 1)));
 		return element('div', {
-			className: ['ai-preview'], dataRnBlock: 'plugin', dataRnLang: language, dataRnMeta: meta,
+			className: ['ai-preview'], dataRnBlock: 'plugin', dataRnLang: language, dataRnMeta: meta ?? '',
 			dataSource: `${fence}${language}${meta ? ` ${meta}` : ''}\n${source}\n${fence}`,
 			...(height ? { style: `min-height: ${Math.min(Number(height), 600)}px` } : {}),
 		}, [element('pre', { dataRnFallback: '' }, [code])]);
 	}
 	const label = t('复制代码');
-	return element('div', { className: ['ai-code', 'is-headed'], dataLanguage: language || undefined, dataRnBlock: 'code', dataRnLang: language, dataRnHighlight: 'none' }, [
+	const card = element('div', { className: ['ai-code', 'is-headed'], dataLanguage: language || undefined, dataRnBlock: 'code', dataRnLang: language, dataRnMeta: meta, dataRnHighlight: 'none' }, [
 		element('div', { className: ['ai-code-head'] }, [
 			element('span', { className: ['ai-code-language'] }, [text(language || t('代码'))]),
 			element('button', { type: 'button', className: ['ai-copy'], dataCopy: source, title: label, ariaLabel: label }, [COPY_ICON, element('span', { className: ['ai-copy-words'] }, [text(t('复制'))])]),
 		]),
 		pre,
 	]);
+	if (language && source && source.length <= ANSWER_CODE_LIMIT) codeBlocks.push({ card, code, language, source });
+	return card;
+}
+
+async function highlightBlock({ card, code, language, source }) {
+	try {
+		const support = await languageNamed(language);
+		if (!support) return;
+		code.children = codeTokens(support, source).map(([words, classes]) =>
+			classes ? element('span', { className: classes.split(' ') }, [text(words)]) : text(words));
+		delete card.properties.dataRnHighlight;
+	} catch {
+		// Keep the plain code and let the client try its highlighter.
+	}
 }
 
 function link(node, pages) {
@@ -247,7 +262,7 @@ function picture(node, after) {
 
 function blockHandle() {
 	return element('button', {
-		type: 'button', className: ['ai-block-handle'], dataRnHandle: '', draggable: true,
+		type: 'button', className: ['ai-block-handle'], dataRnHandle: '', draggable: 'true',
 		title: t('点开：复制、插入到页面；拖到页面里'), ariaLabel: t('这一块的菜单'), ariaHasPopup: 'menu', ariaExpanded: 'false',
 	});
 }
@@ -264,7 +279,7 @@ function prepare(node, context, { references = true } = {}) {
 		if (child.type !== 'element') return [child];
 		if (child.tagName === 'pre' && child.children[0]?.tagName === 'code') {
 			const code = child.children[0];
-			return [classes(code).includes('math-display') ? math(code, true, context) : codeBlock(child, code, context.isPlugin)];
+			return [classes(code).includes('math-display') ? math(code, true, context) : codeBlock(child, code, context)];
 		}
 		if (child.tagName === 'code') {
 			if (classes(child).includes('math-inline')) return [math(child, false, context)];
@@ -289,7 +304,7 @@ function prepare(node, context, { references = true } = {}) {
 }
 
 /** Render a completed reply using the same display blocks and Markdown syntax as the AI panel. */
-export function renderAnswerHtml(source, { macros = macrosFor(null), macrosHash, pages, htmlVersion, pluginLanguages = [], answerId } = {}) {
+export async function renderAnswerHtml(source, { macros = macrosFor(null), macrosHash, pages, htmlVersion, pluginLanguages = [], answerId } = {}) {
 	const markdown = splitQuiet(source).text;
 	if (typeof macros !== 'object' || macros === null || Array.isArray(macros)) macros = macrosFor(null);
 	const knownFences = new Set([...PLUGIN_LANGUAGES, ...pluginLanguages]);
@@ -323,7 +338,8 @@ export function renderAnswerHtml(source, { macros = macrosFor(null), macrosHash,
 			return state.applyData(node, reference);
 		},
 	};
-	const common = { macros: { ...macros }, macrosHash: macrosHash ?? hashText(JSON.stringify(Object.entries(macros).sort(([left], [right]) => left.localeCompare(right)))), pages: pages?.length ? indexOf(pages) : null, isPlugin };
+	const codeBlocks = [];
+	const common = { macros: { ...macros }, macrosHash: macrosHash ?? hashText(JSON.stringify(Object.entries(macros).sort(([left], [right]) => left.localeCompare(right)))), pages: pages?.length ? indexOf(pages) : null, isPlugin, codeBlocks };
 	let tree = convert(blocksTree, { handlers });
 	prepare(tree, common);
 	const footnoteInput = { type: 'root', children: footnoteTree.children };
@@ -336,5 +352,6 @@ export function renderAnswerHtml(source, { macros = macrosFor(null), macrosHash,
 		tree.children.push(...section.children);
 	}
 	tree.children = [element('div', { className: ['ai-message'], dataHost: '', dataRnAnswer: '', ...(htmlVersion ? { dataRnHtmlVersion: htmlVersion } : {}) }, tree.children)];
+	await Promise.all(codeBlocks.map(highlightBlock));
 	return renderer.stringify(sanitize(tree, schema));
 }

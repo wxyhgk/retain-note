@@ -11,7 +11,7 @@ AI 面板现在拿到的是模型的原话，切块、整理、控速、画都�
 3. **对每块用规则**：`applyRules(block, ctx, 'stream')`（`packages/answer-text/rules.ts`）。现在 `stream` 里只有换行一条：全文照原样，不改意思。
 4. **控速**：按块往外放，默认大约每秒 40 个汉字（一个英文词算一个字）；积压超过阈值（比如 800 字）就一次放几块追上去。前台的 `paced-text.ts`（一次来了 512 字以上就每 24 ms 放一段）先留着，服务器控了速以后它基本不会再起作用。
 5. **事件**：照现在的 `append` / `item` 事件发，`text` 是放出去的块拼起来的。
-6. **写完的回答画成 HTML、存起来**：一条回答结束后后台预热 HTML；打开旧对话时，前端可通过 `GET /api/retainnote/conversations/:id/rendered-answers` 按需取 HTML。请求可重复带 `item=<回答 item id>`，最多 16 条，总 HTML 最多 4 MiB；不带 `item` 时返回最近 8 条已完成回答。返回 `{ answers: [{ id, html, htmlVersion }] }`。原有 `all` 事件不等待渲染，首屏可先显示原文。
+6. **写完的回答画成 HTML、存起来**。一条回答结束后预热 HTML。打开旧对话时，前端通过 `GET /api/retainnote/conversations/:id/rendered-answers` 按需取 HTML。请求可重复带 `item=<回答 item id>`，最多 16 条，总 HTML 最多 4 MiB。不带 `item` 时返回最近 8 条已完成回答。响应为 `{ answers: [{ id, html, htmlVersion, macrosHash }], skipped: [{ id, reason }] }`。未完成的回答标记 `not_completed`，找不到的回答 ID 标记 `not_found`，超出批次体积的标记 `batch_limit`。这些条目单独跳过，整批仍返回 200。原有 `all` 事件不等待渲染，首屏可先显示原文。
 7. **对不上就自己画**：前台按原文算出期望的 `htmlVersion`（画法版本 + `RULES_VERSION` + 原文 hash），与服务器结果不一致时忽略 HTML，继续用 Streamdown 画原文。接口只接受已完成回答 item，未完成回答、包过大、缓存未命中或接口暂时不可用时，原文渲染照常工作。
 
 只画「全文」。折叠后的层级（关键句、简述……）还是前台用 Streamdown 画（折叠时的字很少，画得快）。
@@ -65,7 +65,7 @@ AI 面板现在拿到的是模型的原话，切块、整理、控速、画都�
 服务器给 `.ai-message` 里面的内容：
 
 ```html
-<div class="ai-message" data-rn-answer data-rn-html-version="r1.rules-xxxx.hash">
+<div class="ai-message" data-host="" data-rn-answer data-rn-html-version="r2.rules-xxxx.hash">
   …每块…
 </div>
 ```
@@ -158,14 +158,14 @@ htmlVersion = <画法的版本>.<RULES_VERSION>.<hashText(原文)>
 1. **「全文」保留模型写出的客套话。** 只在折叠时清理，原文、全文 HTML 和复制所用正文均保留这些句子。流式输出可以按原计划放出完整块，无须为了识别结尾客套话延迟发送。
 2. **公式采用该轮用户消息所附文章的宏。** 用开启这一轮的用户消息的 `context.articleSlug` 定位文章，取其已保存的 `macros`，通过 `macrosFor` 与全站宏合并，同名宏以文章定义为准。插话和多篇 `@` 引用不改变来源。没有可确认的轮次文章、文章已删除或读取失败时，只用全站宏。宏按文章当前保存的定义解析，定义更新后缓存随宏摘要失效。
 
-流式、服务端预渲染和前台回退使用同一份回答宏。前台比较的摘要也来自该轮文章，因此浏览者切换当前页面或从另一台配对设备打开同一对话时，公式含义一致。验证时用两篇对同一宏有不同定义的文章，检查跨文章查看保持一致，以及修改来源文章的宏后确实重画。
+每条服务端结果的 `macrosHash` 与公式节点的 `data-rn-macros` 对应。前台流式和回退渲染目前仍用打开页面的宏。后续对齐时，可用两篇对同一宏有不同定义的文章，验证切换当前文章和修改来源文章宏时的结果。
 
 ## 7. 前台：已经接上的
 
 2026-12-03 起前台用服务器画好的回答（`src/retainnote/ai/panel/rendered-answers.ts`、`ServerAnswer.tsx`）。
 
-- **什么时候要**：对话的字到了（`all` 之后）才要，从不等它：先照旧用 Streamdown 画，HTML 来了再换上。第一次打开不带 `item`（最近 8 条）；之后、以及更早的回答滚到屏幕附近时（react-virtuoso 只画屏幕附近的行），按 id 要，一次最多 16 条，一个对话同时只发一个请求。只要已经结束的轮里的回答（和服务器的 `completedMessageIds` 同一条规则：`finishedAnswers`）；正在写的、这一次在页面上写完的（写完时不换，下次画这一行时才要）都不要。
-- **对不对得上**：前台按原文算 `r1.${RULES_VERSION}.${hashText(text)}`，`htmlVersion` 和根上的 `data-rn-html-version` 都要等于它，根必须是唯一一个 `div.ai-message[data-rn-answer]`；不然不用，也不为同一个版本再要。请求失败（连不上、503、409）就 30 秒内不再要这个对话的，回答照旧 Streamdown 画。没给的（4 MiB 截断）单独再要一次。
+- **什么时候要**：对话的字到了（`all` 之后）才要，从不等它：先照旧用 Streamdown 画，HTML 来了再换上。第一次打开不带 `item`（最近 8 条）；之后、以及更早的回答滚到屏幕附近时（react-virtuoso 只画屏幕附近的行），按 id 要，一次最多 16 条，一个对话同时只发一个请求。只要已经结束的轮里的回答（调用共用的 `finishedAnswers`）；正在写的、这一次在页面上写完的（写完时不换，下次画这一行时才要）都不要。
+- **对不对得上**：前台按原文算 `r2.${RULES_VERSION}.${hashText(text)}`，`htmlVersion` 和根上的 `data-rn-html-version` 都要等于它，根必须是唯一一个 `div.ai-message[data-rn-answer]`；不然不用，也不为同一个版本再要。请求失败（连不上、503）就 30 秒内不再要这个对话的，回答照旧 Streamdown 画。`batch_limit` 的回答会重试一次，其余被跳过的回答继续显示原文。
 - **存多少**：按对话存在页面内存里（最近用的 12 个对话、共 1600 万字以内），再打开这个对话直接用，不再请求。
 - **什么时候换**：只换「全文」：折叠到别的层级时还是前台画，回到全文立刻用存着的。HTML 来时作者正选着这条回答里的字、开着它的块菜单，或者它里面插件画的块已经在屏幕上超过 2 秒（交互模块、3D 分子有自己的状态），就先不换，等下次画这一行。
 - **接手了什么**：
@@ -178,16 +178,11 @@ htmlVersion = <画法的版本>.<RULES_VERSION>.<hashText(原文)>
 - **看起来一样**：浏览器测试里同一条回答（标题、列表套列表、三种代码、表格、引用、分割线、行内和块公式、分子、任务列表、文章链接、引用、文件路径）分别由 Streamdown 和服务器画，块的 class、`data-markdown`、文字一样，截图逐像素比较（Chromium、WebKit 都测）。
 - **测试**：`tests/ai-rendered-answers.test.ts`、`tests/e2e/ai-rendered-answers.tests.ts`（`ai-rendered-answers.spec.ts`、`ai-rendered-answers-webkit.spec.ts`）。
 
-### 给服务器的事（前台接的时候发现的）
+### 预渲染契约
 
-1. 把手的 `draggable` 写出来是没有值的 `draggable`：浏览器按规则当 `auto`，按钮拖不动。前台现在自己改成 `draggable="true"`；服务器应该写 `draggable="true"`。
-2. 根上的 `data-host` 被过滤掉了（schema 的 `div` 没有 `dataHost`）。前台自己画根（`data-host`、`data-rn-answer`、`data-rn-html-version`），只用里面的内容，所以不影响；第 3 节的写法和输出对不上，二选一改掉。
-3. 普通代码块没有 `data-rn-meta`：前台把服务器不知道的插件语言（小程序登记的 fence）升级成插件的块时，fence 后面的选项（`height=300`）丢了。普通代码块也带上 `data-rn-meta`。
-4. 代码全是 `data-rn-highlight="none"`：前台第一次遇到每种语言要加载 CodeMirror 的语言包再上色。服务器能上色就省了这一步。
-5. 公式的宏：前台的 Streamdown 用的是当前打开页面的宏，不是这一轮文章的宏，也拿不到回答的宏摘要，所以没法对 `data-rn-macros`，现在直接用服务器画的公式。要前台能核对，请在每条结果里带上 `macrosHash`（或宏本身）。
-6. 一批里有一条没结束就整批 409。前台的规则和服务器一样，正常不会发生，但页面和服务器对「结束」的判断差一点（刚结束、重启时被打断的轮）就整批作废、30 秒不再要。最好只跳过那几条，在结果里说一下哪些没给。
-7. 从磁盘读进来的对话，最后一轮的记录没有 `endedAt`（写到一半被打断）：浏览器测试里服务器仍把这条回答算作已完成（不带 `item` 时在最近 8 条里，`?item=` 它也是 200）。如果是读进来时把这一轮记成了结束，那没问题；如果不是，和 6d31df9「被打断的回答不画」对不上，请查一下。
-8. 判断「已结束」的规则前后台各写了一份（服务器 `completedMessageIds`、前台 `finishedAnswers`）。建议挪进 `@blog/answer-text` 共用。
+服务端为块把手输出 `draggable="true"`，保留根节点的 `data-host`。普通代码块通过 `data-rn-meta` 携带围栏选项，前台升级为插件块时继续使用。常见代码语言使用前后台共用的 Lezer 分词，无法在服务端上色时保留纯文本和 `data-rn-highlight="none"`。
+
+前后台通过 `@blog/answer-text/rendered-answers.ts` 共用 HTML 版本和回答完成态判断。有轮次记录但缺少 `endedAt` 的回答会被排除，即使会话已经从磁盘恢复为 `saved`。旧会话没有轮次记录时，仍按下一轮是否开始和会话是否结束判断。
 
 ## 8. 还没定的事
 
