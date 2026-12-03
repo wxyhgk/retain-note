@@ -199,8 +199,12 @@ export type RetainNoteBlock = Block & {
 	};
 };
 
-/** A molecule built or changed in an editor. */
-export type BuiltMolecule = { mol: string; xyz: string; atoms: number; formula: string };
+/**
+ * A molecule built or changed in an editor. `sdf`, when given, is `mol` as an SDF record that also
+ * keeps what the editor marked on the atoms (RetainMol: its atom groups, in a data field); the
+ * editor reads it back when given that text. Absent when there is nothing more than `mol`.
+ */
+export type BuiltMolecule = { mol: string; xyz: string; atoms: number; formula: string; sdf?: string };
 
 /** A molecule editor open over a place in a sheet. */
 export type OpenMoleculeEditor = {

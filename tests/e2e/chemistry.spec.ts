@@ -3,6 +3,8 @@ import { expect, test } from '@playwright/test';
 import {
 	appendToFixture,
 	blockSheet,
+	BUILT_MOL,
+	BUILT_SDF,
 	BUILT_XYZ,
 	retainmolFrame,
 	caretAfter,
@@ -33,6 +35,7 @@ test.beforeEach(async ({ page }) => {
 	resetFixture();
 	if (test.info().title.includes('@file')) appendToFixture('\n```cube\n@file ../outside.cube\n```\n');
 	if (test.info().title.includes('fence')) appendToFixture(`\n~~~mol title="水"\n${WATER}\n~~~\n`);
+	if (test.info().title.includes('atom groups')) appendToFixture(`\n\`\`\`mol\n${BUILT_MOL}\n\`\`\`\n`);
 	await openRetainNote(page);
 });
 
@@ -62,6 +65,39 @@ test('a 3D block double-clicked opens its sheet: the structure in RetainMol, its
 	await expect(blockSheet(page).locator('.science-sheet-source')).toHaveValue(BUILT_XYZ);
 	await closeSheet(page);
 	await expect(xyz).toHaveClass(/ProseMirror-selectednode/);
+});
+
+test('atom groups built in RetainMol: a MOL block becomes the SDF that keeps them, and gives them back', async ({ page }) => {
+	await scienceBlock(page, 'mol').locator('.science-block-preview').dblclick();
+	await expect(retainmolFrame(page).locator('#groups')).toHaveText('无组');
+	await retainmolFrame(page).locator('#group').click();
+	await expect(blockSheet(page).locator('.block-sheet-title')).toHaveText('SDF');
+	await expect(blockSheet(page).locator('.block-sheet-note')).toHaveText('CH4O · 6 个原子，已写回块里。');
+	await sheetTab(page, '源码').click();
+	await expect(blockSheet(page).locator('.science-sheet-source')).toHaveValue(BUILT_SDF.trimEnd());
+	await closeSheet(page);
+	await page.keyboard.press('ControlOrMeta+s');
+	await expect.poll(savedMarkdown).toContain(`\`\`\`sdf\n${BUILT_SDF.trimEnd()}\n\`\`\``);
+	// Opened again: RetainMol is given the SDF, its groups with it.
+	await page.locator('.science-block').last().locator('.science-block-preview').dblclick();
+	await expect(blockSheet(page).locator('.block-sheet-title')).toHaveText('SDF');
+	await expect(retainmolFrame(page).locator('#groups')).toHaveText('带组');
+	// Built again without groups: the block keeps being SDF, written as the molfile it is.
+	await retainmolFrame(page).locator('#build').click();
+	await sheetTab(page, '源码').click();
+	await expect(blockSheet(page).locator('.science-sheet-source')).toHaveValue(BUILT_MOL);
+	await closeSheet(page);
+	await page.keyboard.press('ControlOrMeta+s');
+	await expect.poll(savedMarkdown).toContain(`\`\`\`sdf\n${BUILT_MOL}\n\`\`\``);
+});
+
+test('atom groups built on an XYZ block: written back without them, and said so', async ({ page }) => {
+	await scienceBlock(page, 'XYZ').locator('.science-block-preview').dblclick();
+	await retainmolFrame(page).locator('#group').click();
+	await expect(blockSheet(page).locator('.block-sheet-note')).toHaveText('CH4O · 6 个原子，已写回块里；XYZ 存不下原子组，组没有存下。');
+	await expect(blockSheet(page).locator('.block-sheet-title')).toHaveText('XYZ');
+	await sheetTab(page, '源码').click();
+	await expect(blockSheet(page).locator('.science-sheet-source')).toHaveValue(BUILT_XYZ);
 });
 
 test('编辑 on SMILES opens its sheet: drawn in the structure editor, or written, previewed as typed', async ({ page }) => {

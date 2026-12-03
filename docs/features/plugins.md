@@ -69,8 +69,8 @@
 - **测试**：`tests/e2e/structure.spec.ts`
 
 ### 三维结构用 RetainMol 改
-- **怎么用**：XYZ、3D SDF 块双击打开窗口，「结构」页签里是 RetainMol，改动写回块里（XYZ 或 MOL）。
-- **代码**：`plugins/chemistry/science-sheet.ts`（`editableIn3D`）、`plugins/retainmol/retainnote.ts`
+- **怎么用**：XYZ、3D SDF 块双击打开窗口，「结构」页签里是 RetainMol，改动写回块里（XYZ 或 MOL）。在 RetainMol 里建了原子组（有名字、有颜色的一组原子）时，MOL 块改成 SDF，组存在 SDF 的数据字段 `> <RetainMol.atomGroups>` 里，下次打开组还在；XYZ 块存不下组，窗口底部会说。
+- **代码**：`plugins/chemistry/science-sheet.ts`（`editableIn3D`、`sdfInfo`）、`plugins/retainmol/frame.ts`、`plugins/retainmol/retainnote.ts`
 - **测试**：`tests/e2e/chemistry.spec.ts`
 
 ### 块菜单：换格式、编辑源码、复制、删除

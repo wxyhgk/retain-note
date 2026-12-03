@@ -45,6 +45,11 @@ function editableIn3D(info: string, source: string): 'xyz' | 'mol' | null {
 	return null;
 }
 
+/** A ```mol block's language as SDF (```mol-3d: ```sdf-3d), the other parts of its info kept: SDF has data fields, MOL does not. */
+export function sdfInfo(info: string): string {
+	return info.replace(/^(\s*)mol(?=-3d\b|\s|$)/iu, '$1sdf');
+}
+
 /** Why a block's structure is shown, not edited, in 结构. */
 function readOnlyReason(info: string, source: string): string {
 	const descriptor = parseScienceFence(info, source);
@@ -117,7 +122,9 @@ export function openScienceSheet(host: ScienceSheetHost, initial: 'structure' | 
 			const format = making !== null ? 'mol' : in3D;
 			note.textContent = making !== null
 				? t('正在用 RetainMol 生成三维结构，补上氢；生成后块会变成三维 SDF。')
-				: format === 'xyz' ? t('在 RetainMol 里改结构，改动写回块里（XYZ）。') : t('在 RetainMol 里改结构，改动写回块里（MOL）；SD 文件里的数据字段不会保留。');
+				: format === 'xyz'
+					? t('在 RetainMol 里改结构，改动写回块里（XYZ）；XYZ 存不下原子组。')
+					: t('在 RetainMol 里改结构，改动写回块里（MOL）；有原子组时块改成 SDF，组存在它的数据字段里，其他数据字段不会保留。');
 			const editor = moleculeEditor();
 			if (!editor) {
 				stage.replaceChildren(element('p', 'science-sheet-empty', t('没有可用的分子编辑器（plugins/ 里没有提供 molecules 的插件）')));
@@ -129,10 +136,14 @@ export function openScienceSheet(host: ScienceSheetHost, initial: 'structure' | 
 				changed: (built) => {
 					const current = host.read();
 					if (!current) return;
-					const source = (format === 'xyz' ? built.xyz : built.mol).replace(/\s+$/u, '');
-					const info = making !== null ? 'sdf' : current.info;
+					// Atom groups ride in the SDF's data field (built.sdf, only when there are some); a ```mol block becomes ```sdf for them.
+					const grouped = format === 'mol' && built.sdf !== undefined;
+					const source = (format === 'xyz' ? built.xyz : grouped ? built.sdf! : built.mol).replace(/\s+$/u, '');
+					const info = making !== null ? 'sdf' : grouped ? sdfInfo(current.info) : current.info;
 					if (source !== current.source || info !== current.info) write('structure', { info, source });
-					note.textContent = t('{formula} · {count} 个原子，已写回块里。', { formula: built.formula, count: built.atoms });
+					note.textContent = format === 'xyz' && built.sdf !== undefined
+						? t('{formula} · {count} 个原子，已写回块里；XYZ 存不下原子组，组没有存下。', { formula: built.formula, count: built.atoms })
+						: t('{formula} · {count} 个原子，已写回块里。', { formula: built.formula, count: built.atoms });
 				},
 				failed: (message) => {
 					note.textContent = t('{editor} 读不了这个结构：{error}', { editor: editor.label, error: message });
