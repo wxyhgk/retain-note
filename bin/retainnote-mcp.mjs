@@ -125,25 +125,29 @@ let delegationTools = null;
  * a change is asked of the author there first (the conversation's 允许/拒绝 card), and leaves a card saying what changed.
  */
 const modding = delegates;
-/** How long a mods call is waited for: a change waits for the author's yes. */
-const MODS_CALL_TIMEOUT = 15 * 60_000;
+/** How long a confirmed write waits for the author's answer. */
+const APPROVAL_CALL_TIMEOUT = 15 * 60_000;
 // Only for the panel's AI: the others' MCP starts without it.
 const MODS_OPERATIONS = modding ? (await import('../src/retainnote/server/mods/mods-capability.mjs')).createModsCapability({ mods: null }).operations : null;
 const modsTools = modding ? [
 	['mods_ui_map', 'ui_map'], ['mods_list', 'list'], ['mods_check', 'check'], ['mods_write', 'write'], ['mods_undo', 'undo'], ['mods_toggle', 'toggle'],
 ].map(([name, operation]) => ({ name, description: MODS_OPERATIONS[operation].description, input: MODS_OPERATIONS[operation].inputSchema, mods: true })) : [];
 
-async function modsRequest(body) {
+const modelSetupTool = delegates ? await import('../src/retainnote/server/capabilities/chat-model-setup.mjs').then(({ CHAT_MODEL_TOOL, chatModelSetup }) => ({
+	name: CHAT_MODEL_TOOL, description: chatModelSetup.description, input: chatModelSetup.inputSchema,
+})) : null;
+
+async function approvedSessionRequest(path, body) {
 	const address = ownEnv('URL');
 	if (!address) throw Object.assign(new Error('请先启动 RetainNote'), { statusCode: 503 });
-	const url = new URL('/api/retainnote/mods-tools/call', address);
-	if (!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) || url.protocol !== 'http:') throw Object.assign(new Error('改装只能交给本机的 RetainNote'), { statusCode: 403 });
+	const url = new URL('/api/retainnote/' + path, address);
+	if (!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) || url.protocol !== 'http:') throw Object.assign(new Error('该操作只能交给本机的 RetainNote'), { statusCode: 403 });
 	const response = await fetch(url, {
 		method: 'POST',
 		headers: { 'content-type': 'application/json', 'x-retainnote-delegation-token': delegationToken },
 		body: JSON.stringify({ conversation: delegationConversation, ...body }),
 		redirect: 'error',
-		signal: AbortSignal.timeout(MODS_CALL_TIMEOUT),
+		signal: AbortSignal.timeout(APPROVAL_CALL_TIMEOUT),
 	}).catch(() => null);
 	if (!response) throw Object.assign(new Error(`连不上 RetainNote（${address}）`), { statusCode: 503 });
 	const result = await response.json().catch(() => ({}));
@@ -250,13 +254,13 @@ async function handle(message) {
 				protocolVersion: VERSIONS.includes(asked) ? asked : VERSIONS[0],
 				capabilities: { tools: {}, ...(hasResources ? { resources: { subscribe: false, listChanged: false } } : {}) },
 				serverInfo: { name: 'retainnote', version: packageVersion },
-				instructions: panelReadOnly ? `Read-only RetainNote tools. Start with search_pages for a title or phrase, list_pages with fields ["slug","title","description"] for a compact catalog, or control_list for live controls. Which note the author has open now in RetainNote (and the lines selected): control_read /pages/open — read it when they say "this page" / 「当前」「这篇」, instead of looking at the screen.${delegates ? ' The only tools that act are delegate_to_agent, get_delegation_status and cancel_delegation: hand independent sub-tasks to other AIs of the RetainNote (their list is in delegate_to_agent\'s description), then wait for their results.' : ''}${modding ? ' To change RetainNote itself (a button, a card, its words, its look) when the author asks: mods_* tools (改装): mods_ui_map shows the slots on screen and their ids, mods_write writes a mod (the author is asked first), mods_check and mods_list say how it loaded, mods_undo undoes it. Never edit RetainNote\'s own code for that.' : ''}` : INSTRUCTIONS,
+				instructions: panelReadOnly ? `Read-only RetainNote note and control tools. Start with search_pages for a title or phrase, list_pages with fields ["slug","title","description"] for a compact catalog, or control_list for live controls. Which note the author has open now in RetainNote (and the lines selected): control_read /pages/open — read it when they say "this page" / 「当前」「这篇」, instead of looking at the screen.${delegates ? ' Use delegate_to_agent, get_delegation_status and cancel_delegation to hand independent sub-tasks to other AIs of RetainNote. Use configure_chat_model when the author asks to add a model service. It requires local confirmation.' : ''}${modding ? ' To change RetainNote itself (a button, a card, its words, its look) when the author asks: mods_* tools (改装): mods_ui_map shows the slots on screen and their ids, mods_write writes a mod (the author is asked first), mods_check and mods_list say how it loaded, mods_undo undoes it. Never edit RetainNote\'s own code for that.' : ''}` : INSTRUCTIONS,
 			});
 		}
 		case 'ping':
 			return reply(id, {});
 		case 'tools/list':
-			return reply(id, { tools: [...tools, ...modsTools, ...(await listDelegationTools())].map((operation) => ({
+			return reply(id, { tools: [...tools, ...modsTools, ...(modelSetupTool ? [modelSetupTool] : []), ...(await listDelegationTools())].map((operation) => ({
 				name: operation.name,
 				description: operation.description,
 				inputSchema: operation.input,
@@ -291,9 +295,9 @@ async function handle(message) {
 				}
 			}
 			const modsTool = modsTools.find((entry) => entry.name === params?.name);
-			if (modsTool) {
+			if (modsTool || (modelSetupTool && modelSetupTool.name === params?.name)) {
 				try {
-					const result = await modsRequest({ name: modsTool.name, arguments: params?.arguments ?? {} });
+					const result = await approvedSessionRequest(modsTool ? 'mods-tools/call' : 'chat-model-setup', { name: params.name, arguments: params.arguments ?? {} });
 					const structured = result && typeof result === 'object' && !Array.isArray(result) ? result : { result };
 					return reply(id, { content: [{ type: 'text', text: JSON.stringify(result ?? null, null, 2) }], structuredContent: structured, isError: false });
 				} catch (error) {
