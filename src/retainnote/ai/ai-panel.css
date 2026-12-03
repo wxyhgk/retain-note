@@ -23,6 +23,18 @@
 .chat-bar-actions { display: flex; align-items: center; }
 .chat-bar-actions svg.lucide { stroke-width: var(--retainnote-icon-stroke); }
 .chat-bar-title[hidden], .chat-bar-actions[hidden] { display: none; }
+/* By the title, the 要点 scrolled past (DigestCard.tsx DigestChip): a small chip, its panel under it. In the panel's
+   own bar, the room after the title (the AI's name no longer pushing the buttons to the right: this does). */
+.ai-pane .ai-toolbar .ai-where { flex: 0 1 auto; }
+.ai-digest-host { display: flex; flex: 1 1 0; align-items: center; min-width: 0; }
+.chat-bar-title .ai-digest-host { flex: none; align-self: center; }
+.ai-digest-chip { display: inline-flex; flex: none; align-items: center; gap: 4px; height: 22px; padding: 0 4px 0 8px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-pill); background: var(--retainnote-card); color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); font-weight: 500; line-height: 20px; white-space: nowrap; cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease), color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-digest-chip:hover, .ai-digest-chip[data-state='open'] { background: var(--retainnote-hover); color: rgb(var(--black)); }
+.ai-digest-chip-count { color: rgb(var(--gray)); font-weight: 400; font-variant-numeric: tabular-nums; }
+.ai-digest-chip svg { width: 12px; height: 12px; color: rgb(var(--gray)); }
+.ai-digest-pop { z-index: 60; display: flex; width: min(460px, var(--radix-popover-content-available-width)); max-height: min(60vh, var(--radix-popover-content-available-height)); }
+.ai-digest.is-pop { display: flex; flex: 1; flex-direction: column; min-height: 0; margin: 0; border: 0; border-radius: var(--retainnote-radius-lg); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-pop); }
+.ai-digest-pop .ai-digest.is-pop .ai-digest-lines { flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; overscroll-behavior: contain; }
 
 .ai-log { position: relative; display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .ai-fork-origin { flex: none; padding: 4px 16px; font-size: var(--retainnote-fs-caption); }
@@ -94,7 +106,10 @@
 .ai-items { padding-right: 16px; padding-left: 16px; }
 /* Each row lays out its own (an author's words to the right); the space between rows theirs, measured with them. */
 .ai-row { display: flex; flex-direction: column; padding-bottom: 12px; }
-.ai-items-start { height: 16px; }
+.ai-items-start { min-height: 16px; }
+/* The 要点 at the conversation's start (DigestCard.tsx): scrolled away with it, the first row under it. */
+.ai-items-start > .ai-digest { margin-top: 12px; margin-bottom: 12px; }
+.ai-items-start > .ai-digest-hint { margin-top: 12px; margin-bottom: 8px; }
 
 .ai-user { display: flex; justify-content: flex-end; }
 .ai-bubble { max-width: 88%; padding: 8px 12px; border-radius: var(--retainnote-radius-lg); background: var(--retainnote-selected); font-size: var(--retainnote-fs-body); line-height: var(--retainnote-lh-text); overflow-wrap: anywhere; }
@@ -949,8 +964,9 @@ html[data-theme='dark'] .ai-input.math-editor .milkdown .ProseMirror .pm-math-pr
 /* Actions always under the latest answer; under those before, as the pointer is on it or focus in it. Without a
    pointer that hovers (touch), always. */
 @media (hover: hover) {
-	.ai-answer:not(.is-latest) > .ai-message-actions { opacity: 0; transition: opacity var(--retainnote-dur-fast) var(--retainnote-ease); }
-	.ai-answer:not(.is-latest):hover > .ai-message-actions, .ai-answer:not(.is-latest) > .ai-message-actions:focus-within { opacity: 1; }
+	.ai-answer-row { transition: opacity var(--retainnote-dur-fast) var(--retainnote-ease); }
+	/* (Held: its level's panel, what it used, the files it changed open.) */
+	.ai-answer:not(.is-latest):not(.is-held):not(:hover) .ai-answer-row:not(:focus-within) { opacity: 0; }
 }
 
 /* A long thing said, folded (Items.tsx UserText, after opencode): 8 lines, faded into 展开. */
@@ -1014,11 +1030,40 @@ html[data-theme='dark'] .ai-input.math-editor .milkdown .ProseMirror .pm-math-pr
 
 /* Under the answer that ends a turn: who, how long, how fast; what it used. */
 .ai-message-actions { flex-wrap: wrap; align-items: center; row-gap: 2px; min-width: 0; }
-.ai-answer-details { display: inline-flex; flex: 0 1 auto; align-items: center; gap: 4px; min-width: 0; max-width: 100%; margin-left: 4px; }
+/* One row under an answer (Items.tsx Message): its buttons, its level (关键句 ⌄), who and what it used, what the turn
+   changed. On one line however narrow: who and what it used gives way (cut short with …, all of it on hover), then
+   the changed lines' counts and the level's icon (narrow: the side panel). */
+.ai-answer-row { container: ai-row / inline-size; flex-wrap: nowrap; }
+.ai-answer-row > * { flex: none; }
+.ai-answer-details { display: inline-flex; flex: 0 1 auto; align-items: center; gap: 4px; min-width: 0; max-width: 100%; margin-left: 6px; }
+.ai-answer-row > .ai-answer-details { flex: 0 1 auto; overflow: hidden; }
 .ai-answer-meta { min-width: 0; overflow: hidden; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); text-overflow: ellipsis; white-space: pre; }
-.ai-message-actions button.ai-usage-pill { display: inline-flex; flex: none; gap: 4px; width: auto; height: var(--retainnote-h-xs); padding: 0 8px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-pill); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; }
-.ai-message-actions button.ai-usage-pill svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
+.ai-answer-sep { flex: none; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.ai-message-actions button.ai-usage-pill { display: inline-flex; flex: none; width: auto; height: var(--retainnote-h-xs); margin: 0 -4px; padding: 0 4px; border-radius: var(--retainnote-radius-xs); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; }
 .ai-message-actions button.ai-usage-pill[data-state='open'] { color: rgb(var(--black)); background: var(--retainnote-selected); }
+/* Its level: what it is read at, a menu of the rest (AnswerFold.tsx FoldPicker); in the fold's blue once folded. */
+.ai-message-actions button.ai-fold-pick { display: inline-flex; gap: 3px; width: auto; margin-left: 6px; padding: 0 3px 0 5px; font-size: var(--retainnote-fs-caption); font-weight: 500; white-space: nowrap; }
+.ai-message-actions button.ai-fold-pick svg { width: 13px; height: 13px; }
+.ai-message-actions button.ai-fold-pick .ai-fold-pick-chevron { width: 12px; height: 12px; opacity: 0.7; }
+.ai-message-actions button.ai-fold-pick .ai-fold-pick-ai { width: 12px; height: 12px; color: var(--ai-fold-accent); }
+.ai-message-actions button.ai-fold-pick.is-folded { color: var(--ai-fold-accent); }
+.ai-message-actions button.ai-fold-pick.is-folded:hover { background: var(--ai-fold-accent-soft); color: var(--ai-fold-accent); }
+.ai-message-actions button.ai-fold-pick[data-state='open'] { background: var(--retainnote-selected); }
+.ai-message-actions button.ai-fold-pick.is-folded[data-state='open'] { background: var(--ai-fold-accent-soft); }
+/* What the turn changed, at the row's end; its files open under the row. */
+.ai-message-actions button.ai-changes-head { display: inline-flex; width: auto; margin-left: 8px; padding: 0 4px; font-size: var(--retainnote-fs-caption); white-space: nowrap; }
+.ai-changes.is-row { min-width: 0; }
+@container ai-row (max-width: 460px) {
+	.ai-changes-head :is(.is-added, .is-removed) { display: none; }
+	.ai-message-actions button.ai-fold-pick > svg:first-child { display: none; }
+	.ai-message-actions button.ai-fold-pick, .ai-answer-details { margin-left: 4px; }
+	.ai-message-actions button.ai-changes-head { margin-left: 4px; }
+}
+@container ai-row (max-width: 340px) {
+	/* 3 个文件 (改了 3 个文件 still its words: drawn by CSS, not copied or found). */
+	.ai-changes-head .ai-changes-count { font-size: 0; }
+	.ai-changes-head .ai-changes-count::before { content: attr(data-short); font-size: var(--retainnote-fs-caption); }
+}
 .ai-usage-panel { font-size: var(--retainnote-fs-caption); }
 .ai-usage-title { display: flex; justify-content: space-between; gap: 8px; padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--retainnote-line); font-weight: 600; }
 .ai-usage-list { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; }
@@ -1436,6 +1481,16 @@ html[data-theme='dark'] .ai-fold-thumb { background: rgba(255, 255, 255, 0.14); 
 /* AI 折得更准: a model asked to fold this one (its sparkle in the blue). */
 .ai-fold-better { display: inline-flex; align-items: center; gap: 3px; }
 .ai-fold-better svg { width: 12px; height: 12px; color: var(--ai-fold-accent); stroke-width: var(--retainnote-icon-stroke); }
+/* Where a fold cut a part short (ai-streamdown.tsx foldMarks): a quiet ⋯ chip, not a … read as the AI trailing off;
+   the part it ends opens clicked (in the blue as the pointer is on the part). Its ⋯ drawn here: not copied, not found. */
+.ai-fold-more { display: inline-block; min-width: 20px; height: 15px; margin-left: 4px; padding: 0 5px; border-radius: var(--retainnote-radius-pill); background: var(--retainnote-fill); color: rgb(var(--gray)); font-size: 12px; font-weight: 600; line-height: 14px; text-align: center; text-indent: 0; vertical-align: 1px; cursor: zoom-in; user-select: none; -webkit-user-select: none; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease), color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-fold-more::before { content: '⋯'; }
+.ai-fold-body [data-fold-key]:hover .ai-fold-more { background: var(--ai-fold-accent-soft); color: var(--ai-fold-accent); }
+/* Its level's panel, over the row: the bar of the five levels, what this one shows, how much; AI 概括, AI 折得更准. */
+.ai-fold-panel { z-index: 60; display: grid; gap: 6px; width: max-content; max-width: min(300px, var(--radix-popover-content-available-width)); padding: 8px 10px; border-radius: var(--retainnote-radius-lg); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-pop); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.ai-fold-panel .ai-fold-line { margin-top: 0; }
+.ai-fold-what { display: flex; gap: 6px; margin: 0; line-height: 18px; }
+.ai-fold-what-name { flex: none; color: rgb(var(--gray-dark)); font-weight: 500; }
 @media (prefers-reduced-motion: reduce) {
 	.ai-fold-thumb, .ai-fold-stop { transition: none; }
 	.ai-fold-wait { animation: none; }

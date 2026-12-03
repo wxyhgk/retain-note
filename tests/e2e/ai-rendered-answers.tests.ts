@@ -531,11 +531,16 @@ export function renderedAnswerTests(): void {
 		await served(answer);
 		// Its parts known by the server as the fold knows them.
 		await expect(answer.locator('[data-fold-key="h1"]')).toContainText('能量怎么算');
-		const bar = row.locator('.ai-fold-bar');
-		await bar.locator('[data-level="3"]').click();
+		// Its level in the row under it, the bar in the level's panel.
+		const level = async (n: number) => {
+			await row.locator('.ai-fold-pick').click();
+			await page.locator(`.ai-fold-panel .ai-fold-stop[data-level="${n}"]`).click();
+			await page.keyboard.press('Escape');
+		};
+		await level(3);
 		await expect(row.locator('.ai-fold-body')).toHaveAttribute('data-fold', '3');
 		await expect(row.locator('.ai-message').first()).not.toHaveAttribute('data-rn-answer');
-		await bar.locator('[data-level="1"]').click();
+		await level(1);
 		await served(row.locator('.ai-message').first());
 	});
 }

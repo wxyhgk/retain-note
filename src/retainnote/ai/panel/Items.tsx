@@ -14,7 +14,7 @@ import { mentionsIn } from './panel-state';
 import { commandOf, tookOf } from './tool-words';
 import { Act, Markdown, PageChip, useItems, type ToolItem } from './item-base';
 import { Permission, Question } from './AskingItems';
-import { Changes } from './Changes';
+import { Changes, ChangesFiles, ChangesHead } from './Changes';
 import { Memory, Remembered } from './MemoryItems';
 import { Plan, Subagents } from './ToolItems';
 import { pasteLabel } from './paste-label.ts';
@@ -24,7 +24,7 @@ import { SHOWN, tallEnoughToFold } from './fold';
 import { useArrivedReveal, usePacedText } from './paced-text';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../ui/collapsible';
 import { CopyAct } from './copy-button';
-import { FoldedAnswer } from './AnswerFold';
+import { FoldedAnswer, FoldPicker, useAnswerFold } from './AnswerFold';
 import { AnswerBody } from './ServerAnswer';
 import { AnswerDetails } from './TurnChrome';
 import { spentWords } from './TeamCard';
@@ -273,7 +273,7 @@ const ofBefore = (conversation: { id: string } | null | undefined, item: string)
  * What the AI said. `rail`: words it said between its steps, on its turn's timeline (activity/rows.tsx NoteRow): the
  * words only, its actions under its answer.
  */
-function Message({ item, last, latest, asides, turn, worked, begun, rail = false }: { item: Extract<ConversationItem, { kind: 'message' }>; last: boolean; latest?: boolean; asides?: AsideRecord[]; turn?: TurnRecord; worked?: boolean; begun?: string; rail?: boolean }) {
+function Message({ item, last, latest, asides, turn, worked, begun, rail = false, changes }: { item: Extract<ConversationItem, { kind: 'message' }>; last: boolean; latest?: boolean; asides?: AsideRecord[]; turn?: TurnRecord; worked?: boolean; begun?: string; rail?: boolean; changes?: Extract<ConversationItem, { kind: 'changes' }> }) {
 	const { actions, conversation, delegations } = useItems();
 	// What the 子 AI given work in this turn used besides (子 AI 另花 …), said with what it used.
 	const team = begun ? delegations.filter((record) => record.parentItemId === begun) : [];
@@ -286,38 +286,61 @@ function Message({ item, last, latest, asides, turn, worked, begun, rail = false
 	// was opened, is shown at once.
 	const [arrived] = useState(() => latest === true && justNow(conversation) && !ofBefore(conversation, item.id));
 	const { shown, revealing } = useArrivedReveal(paced, arrived, item.id);
+	// Read at the level picked (回答折叠, AnswerFold.tsx): its body here, its level in the row under it.
+	const fold = useAnswerFold(item.id, item.text, streaming || revealing, rail);
+	// The row kept shown while something of it is open (its level's panel, what it used, the files it changed).
+	const [held, setHeld] = useState(0);
+	const hold = (open: boolean) => setHeld((now) => Math.max(0, now + (open ? 1 : -1)));
+	const [filesOpen, setFilesOpen] = useState(false);
 	const quiet = splitQuiet(item.text);
 	if (quiet.quiet) return <QuietAnswer item={item} text={quiet.text} />;
 	const whole = item.text.trim();
 	// Its widgets known by it (data-item), what they told of themselves kept for them (AiPanel's useWidgets).
+	// One row under it: its buttons, its level (关键句 ⌄), who answered and what it used, what the turn changed (✎ 改了 3
+	// 个文件 ›, opening its files under the row). A slot (slots/Slot.tsx): its items by their ids, what plugins and 改装
+	// put in (after the buttons), hid or replaced.
+	const row = (
+		<div className="ai-message-actions ai-answer-row" data-slot="ai.answer.actions">
+			<SlotItems
+				name="ai.answer.actions"
+				props={{ conversation: conversation?.id ?? null, item: item.id, text: whole }}
+				builtins={[
+					// The whole turn's answer, its pieces between the steps too.
+					{ id: 'ai.answer.copy', render: (attrs) => <CopyAct {...attrs} copy={() => actions.copyTurn(item.id, null)} /> },
+					{ id: 'ai.answer.insert', render: (attrs) => <Act {...attrs} icon={FilePlus2} label={t('插入到页面')} onClick={() => actions.insert(whole)} /> },
+					...(!(last && conversation?.state === 'running')
+						? [
+								{ id: 'ai.answer.fork', order: 30, render: (attrs: UiAttrs) => <Act {...attrs} icon={GitBranch} label={t('从这里另开对话')} onClick={() => actions.fork(item.id)} /> },
+								{ id: 'ai.answer.opinion', order: 40, render: (attrs: UiAttrs) => <Act {...attrs} icon={Eye} label={t('让另一个 AI 看看')} onClick={() => actions.pick('opinion', item.id)} /> },
+							]
+						: []),
+					// Its level, once it folds (after what plugins and 改装 put in: theirs are buttons).
+					...(fold.folded ? [{ id: 'ai.answer.fold', order: 100_000, render: (attrs: UiAttrs) => <FoldPicker {...attrs} fold={fold} onOpenChange={hold} /> }] : []),
+					// The answer that ends a turn: who answered, how long it took, what it used (TurnChrome.tsx).
+					...(turn ? [{ id: 'ai.answer.details', order: 1_000_000, render: (attrs: UiAttrs) => <AnswerDetails {...attrs} turn={turn} worked={worked ?? false} extra={teamSpent ? t('子 AI 另花 {spent}', { spent: teamSpent }) : ''} onOpenChange={hold} /> }] : []),
+					// What the turn changed, last of all (its files open under the row).
+					...(changes ? [{ id: 'ai.answer.changes', order: 1_000_010, render: (attrs: UiAttrs) => <ChangesHead {...attrs} item={changes} /> }] : []),
+				]}
+			/>
+		</div>
+	);
 	return (
-		// Its actions shown always under the latest answer only; under those before, as the pointer is on it (or focus in it).
-		<div className={`ai-answer${latest ? ' is-latest' : ''}${rail ? ' is-note' : ''}`} data-item={item.id}>
+		// Its row shown always under the latest answer only; under those before, as the pointer is on it (or focus in it),
+		// or while something of it is open.
+		<div className={`ai-answer${latest ? ' is-latest' : ''}${rail ? ' is-note' : ''}${held > 0 || filesOpen ? ' is-held' : ''}`} data-item={item.id}>
 			{item.speaker && <div className="ai-group-speaker">{item.speaker.name}</div>}
 			{/* Read at the level picked (回答折叠, AnswerFold.tsx); a note on the timeline as it is. */}
-			{rail ? <AnswerBody id={item.id} text={item.text} drawn={shown} live={streaming || revealing} whole /> : <FoldedAnswer id={item.id} text={item.text} shown={shown} live={streaming || revealing} />}
-			{whole && !rail && (
-				// A slot (slots/Slot.tsx): its items by their ids, what plugins and 改装 put in, hid or replaced.
-				<div className="ai-message-actions" data-slot="ai.answer.actions">
-					<SlotItems
-						name="ai.answer.actions"
-						props={{ conversation: conversation?.id ?? null, item: item.id, text: whole }}
-						builtins={[
-							{ id: 'ai.answer.insert', render: (attrs) => <Act {...attrs} icon={FilePlus2} label={t('插入到页面')} onClick={() => actions.insert(whole)} /> },
-							// The whole turn's answer, its pieces between the steps too.
-							{ id: 'ai.answer.copy', render: (attrs) => <CopyAct {...attrs} copy={() => actions.copyTurn(item.id, null)} /> },
-							...(!(last && conversation?.state === 'running')
-								? [
-										{ id: 'ai.answer.fork', order: 30, render: (attrs: UiAttrs) => <Act {...attrs} icon={GitBranch} label={t('从这里另开对话')} onClick={() => actions.fork(item.id)} /> },
-										{ id: 'ai.answer.opinion', order: 40, render: (attrs: UiAttrs) => <Act {...attrs} icon={Eye} label={t('让另一个 AI 看看')} onClick={() => actions.pick('opinion', item.id)} /> },
-									]
-								: []),
-							// The answer that ends a turn: who answered, how long it took, what it used (TurnChrome.tsx); last of all.
-							...(turn ? [{ id: 'ai.answer.details', order: 1_000_000, render: (attrs: UiAttrs) => <AnswerDetails {...attrs} turn={turn} worked={worked ?? false} extra={teamSpent ? t('子 AI 另花 {spent}', { spent: teamSpent }) : ''} /> }] : []),
-						]}
-					/>
-				</div>
-			)}
+			{rail ? <AnswerBody id={item.id} text={item.text} drawn={shown} live={streaming || revealing} whole /> : <FoldedAnswer fold={fold} text={item.text} shown={shown} live={streaming || revealing} />}
+			{whole && !rail && (changes ? (
+				<Collapsible asChild open={filesOpen} onOpenChange={setFilesOpen}>
+					<div className="ai-changes is-row">
+						{row}
+						<CollapsibleContent className="ai-changes-body">
+							<ChangesFiles item={changes} />
+						</CollapsibleContent>
+					</div>
+				</Collapsible>
+			) : row)}
 			{/* Other AIs' looks at it (让另一个 AI 看看): what they said, under it. */}
 			{asides?.filter((aside) => aside.kind === 'opinion').map((aside) => <Opinion key={aside.id} aside={aside} />)}
 			{/* 问问 asked of it before, kept: each opened again, what was asked and answered in it. */}
@@ -683,13 +706,13 @@ export function QuestionCard({ item, docked = false }: { item: Extract<Conversat
 }
 
 /** An item of the conversation as the panel shows it (a turn's work is shown by its reply's timeline, activity/). */
-export const Item = memo(function Item({ item, last, latest, tool, tried, inCard, asides, goBack, turn, worked, begun, rail }: { item: ConversationItem; last: boolean; latest?: boolean; tool?: ToolItem; tried?: string; inCard?: boolean; asides?: AsideRecord[]; goBack?: Said; turn?: TurnRecord; worked?: boolean; begun?: string; rail?: boolean }) {
+export const Item = memo(function Item({ item, last, latest, tool, tried, inCard, asides, goBack, turn, worked, begun, rail, changes }: { item: ConversationItem; last: boolean; latest?: boolean; tool?: ToolItem; tried?: string; inCard?: boolean; asides?: AsideRecord[]; goBack?: Said; turn?: TurnRecord; worked?: boolean; begun?: string; rail?: boolean; changes?: Extract<ConversationItem, { kind: 'changes' }> }) {
 	const { actions, conversation } = useItems();
 	switch (item.kind) {
 		case 'user':
 			return <User item={item} />;
 		case 'message':
-			return <Message item={item} last={last} latest={latest ?? false} asides={asides} turn={turn} worked={worked} begun={begun} rail={rail ?? false} />;
+			return <Message item={item} last={last} latest={latest ?? false} asides={asides} turn={turn} worked={worked} begun={begun} rail={rail ?? false} changes={changes} />;
 		case 'attachment':
 			return <Attachment item={item} />;
 		// Thoughts and tool calls are rows of their turn's timeline (activity/ActivityTimeline.tsx).

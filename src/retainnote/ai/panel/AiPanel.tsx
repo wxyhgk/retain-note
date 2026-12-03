@@ -196,11 +196,12 @@ function SlottedTitle({ state }: { state: PanelState }) {
 	);
 }
 
-/** The panel's bar: its title, then what it does. */
-function Toolbar({ state, actions }: { state: PanelState; actions: PanelActions }) {
+/** The panel's bar: its title (and the 要点's chip once it is scrolled past: `digest`, where it goes), then what it does. */
+function Toolbar({ state, actions, digest }: { state: PanelState; actions: PanelActions; digest: (node: HTMLElement | null) => void }) {
 	return (
 		<header className="pane-toolbar ai-toolbar">
 			<SlottedTitle state={state} />
+			<span ref={digest} className="ai-digest-host" />
 			<Actions state={state} actions={actions} />
 		</header>
 	);
@@ -242,7 +243,7 @@ export function AiPanel({ store, actions, pane }: { store: Store<PanelState>; ac
 			// ⌥1–⌥5: the level the answer pointed at (or last, else the latest) is read at (回答折叠; by the key's place,
 			// whatever ⌥ makes of it: ¡ ™ £…).
 			else if (event.altKey && !command && !event.shiftKey && /^Digit[1-5]$/u.test(event.code)) {
-				const answers = [...pane.querySelectorAll<HTMLElement>('.ai-answer[data-item]')].filter((each) => each.querySelector('.ai-fold-bar'));
+				const answers = [...pane.querySelectorAll<HTMLElement>('.ai-answer[data-item]')].filter((each) => each.querySelector('.ai-fold-pick'));
 				const pointed = pointedAnswer();
 				const id = pointed && answers.some((each) => each.dataset.item === pointed) ? pointed : answers.at(-1)?.dataset.item;
 				if (id) moveAnswer(id, Number(event.code.slice(5)) as FoldLevel);
@@ -256,6 +257,8 @@ export function AiPanel({ store, actions, pane }: { store: Store<PanelState>; ac
 	// Typed or pasted with nothing to take it, the panel looked at last: into the input (type-to-input.ts).
 	useEffect(() => typeToInput(pane, (text, pasted) => actions.typeAtEnd(text, pasted)), [pane]);
 	const bar = state.full ? windowBar(pane) : null;
+	// Where the 要点's chip goes by the title (Transcript.tsx puts it there, scrolled past the 要点).
+	const [digestHost, setDigestHost] = useState<HTMLElement | null>(null);
 	return (
 		<ItemsContext value={context}>
 			<PanelContext value={panel}>
@@ -264,13 +267,19 @@ export function AiPanel({ store, actions, pane }: { store: Store<PanelState>; ac
 				<CitePeek open={actions.openLines} />
 				{bar ? (
 					<>
-						{createPortal(<SlottedTitle state={state} />, bar.title)}
+						{createPortal(
+							<>
+								<SlottedTitle state={state} />
+								<span ref={setDigestHost} className="ai-digest-host" />
+							</>,
+							bar.title,
+						)}
 						{createPortal(<Actions state={state} actions={actions} whole />, bar.actions)}
 					</>
 				) : (
-					<Toolbar state={state} actions={actions} />
+					<Toolbar state={state} actions={actions} digest={setDigestHost} />
 				)}
-				<Transcript state={state} actions={actions} />
+				<Transcript state={state} actions={actions} digestHost={digestHost} />
 				<Composer state={state} actions={actions} />
 				{/* A file the conversation names, clicked: over it, or beside it where there is room (FileView.tsx). */}
 				<FileView pane={pane} store={store} />
