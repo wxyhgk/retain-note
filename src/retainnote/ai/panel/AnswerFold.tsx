@@ -7,7 +7,8 @@ import { cutAnswer, FOLD_LEVELS, render, ruleLadder, worthFolding, type FoldLeve
 import { hashText, modelLadder } from '@blog/answer-text/fold-model.ts';
 import { drawsLanguage } from '../../plugins';
 import { askModelFold, levelHint, levelName, moveAnswer, onMorph, pointAt, setFoldLevel, toggleOpenPart, useAnswerLevel, useFoldLevel, useModelFold, useNoModel, useOpenParts } from './answer-fold-state';
-import { Markdown, useItems } from './item-base';
+import { useItems } from './item-base';
+import { AnswerBody } from './ServerAnswer';
 import { LEAVE_END } from './stick-to-end';
 import { DropdownMenuItem, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from '../../ui/dropdown-menu';
 
@@ -252,7 +253,8 @@ export function FoldedAnswer({ id, text, shown, live }: { id: string; text: stri
 	return (
 		<div ref={outer} className="ai-fold-answer" onPointerEnter={() => pointAt(id)}>
 			<div ref={holder} className="ai-fold-body" data-fold={folded && level > 1 ? level : undefined} onClick={onClick}>
-				<Markdown className="ai-message" text={drawn} blocks streaming={live} originals={folded?.originals} />
+				{/* The whole answer, finished: as the server drew it, once it has (ServerAnswer.tsx). */}
+				<AnswerBody id={id} text={text} drawn={drawn} live={live} whole={!folded || level === 1} originals={folded?.originals} />
 			</div>
 			{folded && (
 				<div className="ai-fold-line">

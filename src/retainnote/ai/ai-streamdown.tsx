@@ -311,9 +311,9 @@ function PluginPreview({ language, code, meta, drawn }: { language: string; code
 	return <div ref={holder} className="ai-preview" data-source={`\`\`\`${language}${meta ? ` ${meta}` : ''}\n${code}\n\`\`\``} />;
 }
 
-const COPY_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>';
+export const COPY_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>';
 /** The words beside an answer's code's copy icon (copy-button.tsx showCopied makes them 已复制 a moment). */
-const copyWords = () => `<span class="ai-copy-words">${t('复制')}</span>`;
+export const copyWords = () => `<span class="ai-copy-words">${t('复制')}</span>`;
 
 type CodeProps = { node?: HastElement; className?: string; children?: ReactNode; 'data-block'?: string; 'data-file-path'?: string };
 
@@ -384,45 +384,51 @@ const TABLE_COPIES = [
 ] as const;
 
 /**
- * A table, scrolled across when wider than the panel; at its top right on hover, a button to copy it as Markdown, CSV
- * or TSV (a menu, Radix's), a check a moment once copied, as a code block's.
+ * A table's copy button: at its top right on hover, a menu (Radix's) to copy it as Markdown, CSV or TSV, a check a
+ * moment once copied, as a code block's. `table`: the table it copies (read as it is copied); also on a table the server
+ * drew (panel/ServerAnswer.tsx).
  */
-function Table({ node: _node, ...props }: { node?: unknown; [key: string]: unknown }) {
-	const context = useContext(BlocksContext);
-	const holder = useRef<HTMLDivElement>(null);
+export function TableCopy({ table, copy }: { table(): HTMLTableElement | null | undefined; copy(text: string): Promise<boolean> }) {
 	const made = useRef<(typeof TABLE_COPIES)[number]['made']>(tableDataToMarkdown);
 	const { copied, onCopy } = useCopied(async () => {
-		const table = holder.current?.querySelector('table');
-		if (!table || !context) return false;
-		const [head = [], ...rows] = tableRows(table).map((row) => [...row.children].filter((cell) => cell.tagName === 'TD' || cell.tagName === 'TH').map(cellText));
-		return context.copy(made.current({ headers: head, rows }));
+		const found = table();
+		if (!found) return false;
+		const [head = [], ...rows] = tableRows(found).map((row) => [...row.children].filter((cell) => cell.tagName === 'TD' || cell.tagName === 'TH').map(cellText));
+		return copy(made.current({ headers: head, rows }));
 	});
 	const said = copied ? t('已复制') : t('复制表格');
 	return (
+		<DropdownMenu>
+			<DropdownMenuTrigger asChild>
+				<button type="button" className={`ai-table-copy${copied ? ' is-copied' : ''}`} aria-label={said} title={said}>
+					{copied ? <Check aria-hidden /> : <Copy aria-hidden />}
+				</button>
+			</DropdownMenuTrigger>
+			<DropdownMenuContent align="end" className="ai-table-menu">
+				{TABLE_COPIES.map((each) => (
+					<DropdownMenuItem
+						key={each.name}
+						onSelect={() => {
+							made.current = each.made;
+							onCopy();
+						}}
+					>
+						{t('复制为 {format}', { format: each.name })}
+					</DropdownMenuItem>
+				))}
+			</DropdownMenuContent>
+		</DropdownMenu>
+	);
+}
+
+/** A table, scrolled across when wider than the panel; its copy button (TableCopy). */
+function Table({ node: _node, ...props }: { node?: unknown; [key: string]: unknown }) {
+	const context = useContext(BlocksContext);
+	const holder = useRef<HTMLDivElement>(null);
+	return (
 		<div ref={holder} className="ai-table">
 			<div className="ai-table-scroll">{createElement('table', props)}</div>
-			{context && (
-				<DropdownMenu>
-					<DropdownMenuTrigger asChild>
-						<button type="button" className={`ai-table-copy${copied ? ' is-copied' : ''}`} aria-label={said} title={said}>
-							{copied ? <Check aria-hidden /> : <Copy aria-hidden />}
-						</button>
-					</DropdownMenuTrigger>
-					<DropdownMenuContent align="end" className="ai-table-menu">
-						{TABLE_COPIES.map((copy) => (
-							<DropdownMenuItem
-								key={copy.name}
-								onSelect={() => {
-									made.current = copy.made;
-									onCopy();
-								}}
-							>
-								{t('复制为 {format}', { format: copy.name })}
-							</DropdownMenuItem>
-						))}
-					</DropdownMenuContent>
-				</DropdownMenu>
-			)}
+			{context && <TableCopy table={() => holder.current?.querySelector('table')} copy={context.copy} />}
 		</div>
 	);
 }
@@ -438,14 +444,14 @@ const COMPONENTS = {
 } as never;
 
 /** The whole of a block (from before its handle to its end), as the browser selects it. */
-function wholeOf(block: HTMLElement): Range {
+export function wholeOf(block: HTMLElement): Range {
 	const range = document.createRange();
 	range.selectNodeContents(block);
 	return range;
 }
 
 /** Whether `range` is the whole of `block`. */
-const isWhole = (range: Range, block: HTMLElement) => {
+export const isWhole = (range: Range, block: HTMLElement) => {
 	const whole = wholeOf(block);
 	return range.compareBoundaryPoints(Range.START_TO_START, whole) <= 0 && range.compareBoundaryPoints(Range.END_TO_END, whole) >= 0 && range.intersectsNode(block);
 };
