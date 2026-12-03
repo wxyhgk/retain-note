@@ -279,7 +279,7 @@ export function apply(ctx) {
 - **画在哪**：React 这边是 `src/retainnote/slots/Slot.tsx` 的 `<SlotItems name builtins props>`（一排、一个菜单、一排大卡片）和 `<SlotOne>`（一样东西，比如一步、一张卡片）；每个插件、改装放进来的东西各有一个出错边界。现在开放的是 AI 面板（RetainNote 里的和单独的 AI 窗口里的）；左栏、顶栏、菜单、设置卡片、文件查看、⌘K、编辑器里的块是下一步。
 - **单独的 AI 窗口**（显示方式 › 新窗口）：那里不载入插件，改装另有一个自己的 context（`src/retainnote/windows/window-mods.ts`），`ctx.ui`、`ctx.styles`、`ctx.theme` 照常，`ctx.retainnote` 只有窗口里有的（toast、开着的文章、`editor.insert` 送回 RetainNote、`pages.open`、`api`），要编辑器的会说这里没有。
 - **要不要允许的卡片是 RetainNote 自己的**：改装是 AI 写的，要是能换掉、藏起或替作者点这张卡片，AI 就能给自己批权限（连 `mods_write` 自己的那张也是）。所以：`ai.card.permission` 的 `replace`、`hide` 直接报错（改装启动失败，`mods_check`、`mods_list` 里看得到「锁着」）；它的「允许」「拒绝」和回车、Esc 只认作者真的按的（`isTrusted`），脚本 `click()` 不算；改装的文件里出现回答权限的接口地址（`/permissions/`）、`request_permission`、`retainnote-guard` 就编译不过。样子可以用 `ctx.styles`、`ctx.theme` 改，但页面最前面有一层 `@layer retainnote-guard`（`src/retainnote/page/render.tsx` 的 `LEAVE_GUARD`），用 `!important` 锁住这张卡片和它的按钮的 display、visibility、opacity、pointer-events、transform、filter、clip-path 和最小尺寸：重要声明里越早的层越优先，比任何后来的层和不在层里的样式都优先，所以改装的 CSS 怎么写都藏不掉它；`ctx.styles` 也不许写 `@layer`（免得往这一层里塞规则）。这些挡住的是 CSS 和普通的脚本点击；改装的代码毕竟在页面里运行，真正的隔离（放进沙盒）是以后的事。
-- **UI 地图**：页面把屏幕上现在有的位置和里面的东西（id、是 RetainNote 的还是哪个改装 / 插件的、显示 / 藏起 / 被换掉 / 出错 / 锁着）告诉服务器（RetainNote 和单独的 AI 窗口都开着时，留作者最近看的那个页面报的，另一个不覆盖它），AI 用控制树 `/mods/ui-map`（`control_read`）或 `mods_ui_map` 读。
+- **UI 地图**：页面把屏幕上现在有的位置和里面的东西（id、是 RetainNote 的还是哪个改装 / 插件的、显示 / 藏起 / 被换掉 / 出错 / 锁着）告诉服务器（RetainNote 和单独的 AI 窗口都开着时，留作者最近看的那个页面报的，另一个不覆盖它；只有现在屏幕上的，比如一轮折起来后里面的卡片就不在了；锁着的 id 另外列在 `locked` 里，不管在不在屏幕上），AI 用控制树 `/mods/ui-map`（`control_read`）或 `mods_ui_map` 读。
 
 ### AI 怎么改
 
