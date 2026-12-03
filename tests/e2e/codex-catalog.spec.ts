@@ -3,11 +3,11 @@ import { join } from 'node:path';
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { openRetainNote, resetFixture } from './retainnote.ts';
+import { openRetainNote, resetFixture, serviceMenu } from './retainnote.ts';
 import { fakeService } from './fake-agents/fake-service.mjs';
 import { mockCodexCatalog } from './codex-catalog-mock.ts';
 
-// 设置 › AI › Codex › 用哪家的模型: where Codex's model list of a service comes from (模型列表来源: Codex 内置, or 从供应商获取),
+// 设置 › AI › Codex › 用哪个模型来源: where Codex's model list of a service comes from (模型列表来源: Codex 内置, or 从供应商获取),
 // chosen in the form and in the opened row, said in the row (「从供应商获取 · 2 个（OpenAI 列表）」), each model with what
 // it is (「参数照 gpt-5.5」), a refresh that fails said with its reason while the list before stays. Only Codex's page has
 // it. What the server answers of it is made up for now (codex-catalog-mock.ts); the service is a real stand-in.
@@ -56,7 +56,7 @@ test('Codex’s model list of a service: chosen in the form (each kind its defau
 		const card = await openServices(page, 'codex');
 
 		// OpenAI's: Codex's own by default (its models are Codex's), those listed in the form.
-		await card.getByRole('button', { name: '加一个' }).click();
+		await card.getByRole('button', { name: '加一家' }).click();
 		await card.getByTestId('service-gallery').getByRole('listitem', { name: 'OpenAI', exact: true }).click();
 		let form = card.getByTestId('service-form');
 		await expect(source(form).getByRole('radio', { checked: true })).toHaveText('Codex 内置（默认）');
@@ -66,7 +66,7 @@ test('Codex’s model list of a service: chosen in the form (each kind its defau
 		await form.getByRole('button', { name: '取消' }).click();
 
 		// Another address: the service's own list by default; listed, saved, made into Codex's.
-		await card.getByRole('button', { name: '加一个' }).click();
+		await card.getByRole('button', { name: '加一家' }).click();
 		await card.getByTestId('service-gallery').getByRole('listitem', { name: '其他地址' }).click();
 		form = card.getByTestId('service-form');
 		await expect(source(form).getByRole('radio', { checked: true })).toHaveText('从供应商获取（默认）');
@@ -108,7 +108,7 @@ test('Codex’s model list of a service: chosen in the form (each kind its defau
 
 		// A refresh that fails: why, in the row and the list; the list before still Codex's.
 		mock.failNext({ code: 'unauthorized', why: 'HTTP 401：Incorrect API key provided', status: 401 });
-		await row.getByRole('button', { name: '刷新 乙 的模型' }).click();
+		await serviceMenu(row, '乙', '刷新模型');
 		await expect(card.locator('.ai-sheet-result').last()).toHaveText('「乙」没更新成 Codex 的列表（不认这个 key），还用原来的：HTTP 401：Incorrect API key provided');
 		await expect(row.locator('[data-codex-list-error]')).toHaveText('列表没更新成：不认这个 key');
 		await expect(details.locator('[data-codex-catalog-error]')).toHaveText('没更新成（不认这个 key）：HTTP 401：Incorrect API key provided。Codex 还用上次的 3 个。');
@@ -119,11 +119,11 @@ test('Codex’s model list of a service: chosen in the form (each kind its defau
 		await source(details).getByRole('radio', { name: /^从供应商获取/u }).click();
 		await expect(row.locator('[data-model-count]')).toHaveText('从供应商获取 · 2 个（OpenAI 列表）');
 		mock.failNext({ code: 'catalog_rejected', why: '检查后没有 Codex 能用的模型' });
-		await row.getByRole('button', { name: '刷新 乙 的模型' }).click();
+		await serviceMenu(row, '乙', '刷新模型');
 		await expect(row.locator('[data-codex-list-error]')).toHaveText('列表没更新成：Codex 用不了这份列表');
 
 		// The form of it, opened again: the source as saved, the error with it.
-		await row.getByRole('button', { name: '改 乙' }).click();
+		await serviceMenu(row, '乙', '改');
 		form = card.getByTestId('service-form');
 		await expect(source(form).getByRole('radio', { checked: true })).toHaveText('从供应商获取（默认）');
 		await expect(form.locator('[data-catalog]')).toHaveText('从供应商获取 · 2 个（OpenAI 列表）');
@@ -141,7 +141,7 @@ test('Codex’s model list of a service: chosen in the form (each kind its defau
 		await expect(piCard.locator('[data-service] [data-model-count]')).toHaveText('目录 2 个模型');
 		await piCard.getByRole('button', { name: '展开 乙' }).click();
 		await expect(source(piCard)).toHaveCount(0);
-		await piCard.getByRole('button', { name: '改 乙' }).click();
+		await serviceMenu(piCard, '乙', '改');
 		await expect(source(piCard.getByTestId('service-form'))).toHaveCount(0);
 		expect(await page.content()).not.toContain('sk-yi-catalog');
 	} finally {

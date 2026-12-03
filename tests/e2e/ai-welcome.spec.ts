@@ -123,11 +123,13 @@ test('an AI that cannot answer yet (pi on a service deleted since): the ways to 
 	await expect(page.getByTestId('agent-services-pi')).toHaveClass(/is-pointed/u);
 	await expect(page.getByTestId('agent-services-pi').getByTestId('service-gallery')).toBeVisible();
 	await page.keyboard.press('Escape');
-	// 用 ChatGPT 或 Claude 账号: Claude Code chosen (its account), Codex one click from there.
+	// 用 ChatGPT 或 Claude 账号: Claude Code chosen (its account), Codex one click from there (in the list: its page says
+	// nothing of the other AI).
 	await welcome(page).getByRole('button', { name: /^用 ChatGPT 或 Claude 账号/u }).click();
 	await expect(page.locator('#settings-dialog [data-section="ai"]')).toHaveAttribute('aria-current', 'page');
 	await expect(page.locator('#agents-list li[data-agent="claude"] [data-config-key]')).toHaveAttribute('aria-current', 'true');
 	await expect(page.getByTestId('models-claude')).toBeVisible();
-	await page.locator('[data-config-pane="claude"]').getByRole('button', { name: '去 Codex 登录' }).click();
+	await expect(page.locator('[data-config-pane="claude"]')).not.toContainText('去 Codex 登录');
+	await page.locator('#agents-list li[data-agent="codex"] [data-config-key]').click();
 	await expect(page.getByTestId('models-codex')).toBeVisible();
 });

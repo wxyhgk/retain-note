@@ -63,15 +63,14 @@ test('its usage limit reached for a moment: gone on with on its own once it rese
 	await expect(card(page)).toHaveCount(0);
 });
 
-test('设置 › AI › 通用 › 更多: 重启后接着做, on unless turned off', async ({ page }) => {
+test('设置 › 通用 › 更多: 重启后接着做, on unless turned off', async ({ page }) => {
 	await openRetainNote(page);
 	await workspaceMenu(page, 'open-settings');
 	const dialog = page.locator('#settings-dialog');
-	await dialog.locator('nav [data-section="ai"]').click();
-	await dialog.locator('[data-config-key="general"]').click();
+	await dialog.locator('nav [data-section="general"]').click();
 	// Seldom changed: folded under 更多.
 	await expect(dialog.getByRole('switch', { name: '重启后接着做' })).toHaveCount(0);
-	await dialog.locator('[data-fold-trigger="agents-more"]').click();
+	await dialog.locator('[data-fold-trigger="general-more"]').click();
 	const goOn = dialog.getByRole('switch', { name: '重启后接着做' });
 	await expect(goOn).toBeChecked();
 	await goOn.click();

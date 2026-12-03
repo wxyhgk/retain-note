@@ -9,7 +9,7 @@ import type { ConversationItem, ConversationRecordRead } from '@blog/agent-proto
 
 import { richConversation } from './long-chat.ts';
 import { fakeService } from './fake-agents/fake-service.mjs';
-import { appendToFixture, editFixture, editor, fixtureHas, openSettings, openRetainNote, removeArticle, resetFixture, saveStatus, savedMarkdown, scienceBlock, writeArticle, writeFixtureFile } from './retainnote.ts';
+import { appendToFixture, editFixture, editor, fixtureHas, openSettings, openRetainNote, removeArticle, resetFixture, saveStatus, savedMarkdown, scienceBlock, serviceMenu, writeArticle, writeFixtureFile } from './retainnote.ts';
 
 // The AI tab: a coding agent spoken to over the Agent Client Protocol (a stand-in here:
 // tests/e2e/fake-agents/fake-acp.mjs), which thinks, says what it will do, asks leave to run a command, runs it,
@@ -441,7 +441,7 @@ test('⚙ 设置 › AI › Claude Code: a service of Anthropic’s API added th
 	try {
 		await openAi(page);
 		const { sheet, services, form } = await openModels(page, 'claude');
-		await services.getByRole('button', { name: '加一个' }).click();
+		await services.getByRole('button', { name: '加一家' }).click();
 		await services.getByTestId('service-gallery').getByRole('listitem', { name: '其他地址' }).click();
 		await form.getByLabel('名字').fill('本机的 Anthropic');
 		await form.getByLabel('接口地址').fill(address);
@@ -455,7 +455,7 @@ test('⚙ 设置 › AI › Claude Code: a service of Anthropic’s API added th
 		// Saved; its catalog (none) said so, the model typed kept.
 		await expect(services.locator('.ai-sheet-result').last()).toContainText('已保存「本机的 Anthropic」：Claude Code 的模型菜单里就有它。没能列出它的模型');
 		// Claude Code's new conversations on it: one begun afresh with it.
-		await services.locator('[data-agent-service]').nth(1).getByRole('button', { name: '新对话用它' }).click();
+		await services.getByRole('radio', { name: '新对话用 本机的 Anthropic' }).click();
 		await expect(page.locator('.retainnote-toast')).toContainText('AI 面板的 Claude Code 新对话改用「本机的 Anthropic」');
 		await page.keyboard.press('Escape');
 		await expect(sheet).toBeHidden();
@@ -465,7 +465,7 @@ test('⚙ 设置 › AI › Claude Code: a service of Anthropic’s API added th
 		await expect(pane(page).locator('.ai-message')).toHaveText(`地址 ${address} 模型 fake-main key 有`);
 		// The key stays on the server.
 		const again = await openModels(page, 'claude');
-		await again.services.getByRole('button', { name: '改 本机的 Anthropic' }).click();
+		await serviceMenu(again.services, '本机的 Anthropic', '改');
 		await expect(again.form.getByLabel('API key')).toHaveValue('');
 		await expect(again.form.getByLabel('API key')).toHaveAttribute('placeholder', '已保存（不改就留空）');
 		expect(await page.content()).not.toContain('sk-test');

@@ -53,9 +53,9 @@ test('接入更多 AI: the registry’s AIs with their logos (those with none un
 	expect(asked).toContain('cline@1.0.0');
 	await expect(catalog.locator('[data-catalog-agent="cline"]')).toContainText('已接入');
 	// In the list of AIs, on; kept in the settings as the command the registry gives. Chosen: what it said of itself.
-	await expect(dialog.getByRole('switch', { name: '在 AI 面板里用 Cline' })).toBeChecked();
 	await dialog.locator('#agents-list li[data-agent="cline"] [data-config-key]').click();
-	await expect(dialog.locator('[data-config-pane="cline"] [data-standing]')).toHaveText('已打开');
+	await expect(dialog.getByRole('switch', { name: '在 AI 面板里用 Cline' })).toBeChecked();
+	await expect(dialog.locator('[data-config-pane="cline"] [data-standing]')).toHaveText('能用');
 	const saved = JSON.parse(readFileSync(settingsFile(), 'utf8')).agents;
 	expect(saved.list.find((agent: { id: string }) => agent.id === 'cline').acp).toBe('"npx" "--yes" "cline@1.0.0" "--acp"');
 

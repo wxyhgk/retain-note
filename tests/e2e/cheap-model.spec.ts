@@ -10,7 +10,7 @@ import { openRetainNote, openSettings, resetFixture } from './retainnote.ts';
 // 设置 › 自动帮你做 › 便宜的模型 (server/ai/cheap-model.mjs): 自动 with no key says so; a service with a key (识别图片's,
 // OpenAI's API, a stand-in on this machine: the test server asks no other) and a model typed, tried; one of the AI
 // panel's AIs (the Claude Code stand-in), its models listed and one chosen, tried (asked once, what it asked leave for
-// refused); 设置 › AI › 通用 says which and goes there.
+// refused); 设置 › 通用 › AI says which and goes there.
 
 const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.retainnote-settings.json');
 
@@ -88,10 +88,9 @@ test('便宜的模型: 自动, a service with a key and a model typed, one of th
 		expect(await conversations()).toEqual(before);
 		await page.screenshot({ path: test.info().outputPath('cheap-agent.png') });
 
-		// 设置 › AI › 通用 says which, and goes to it.
+		// 设置 › 通用 › AI says which, and goes to it.
 		const dialog = page.locator('#settings-dialog');
-		await dialog.locator('nav [data-section="ai"]').click();
-		await dialog.locator('#config-center [data-config-key="general"]').click();
+		await dialog.locator('nav [data-section="general"]').click();
 		await expect(dialog.locator('#ai-cheap-model-now')).toHaveText('Claude Code · Large');
 		await page.screenshot({ path: test.info().outputPath('cheap-ai-general.png') });
 		await dialog.locator('#ai-cheap-model-go').click();

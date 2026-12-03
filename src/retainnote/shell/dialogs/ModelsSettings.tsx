@@ -1,26 +1,25 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ChartColumnBig, Coins, EyeOff, Plus, RotateCcw, ScanSearch, ScanText, Search, SlidersHorizontal, Star, UserRound } from 'lucide-react';
+import { ChartColumnBig, Plus, RotateCw, ScanSearch, ScanText, Search } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
-import { NativeSelect, NativeSelectOption } from '@retainnote/ui/native-select';
+import { Button } from '@retainnote/ui/button';
 import { Switch } from '@retainnote/ui/switch';
 import type { AiSettingsShown } from '../../api/client';
-import { aiServices, listAgents, panelAccounts, saveAgents, saveGoOnAfterRestart, savePanelDefault, type AgentsShown, type AiServicesShown, type DeepSeekAccountShown, type OpenCodeShown, type PanelAccounts, type ServiceKind } from '../../api/client';
+import { aiServices, listAgents, panelAccounts, saveAgents, type AgentsShown, type AiServicesShown, type DeepSeekAccountShown, type OpenCodeShown, type PanelAccounts, type ServiceKind } from '../../api/client';
 import { fuzzyFilter } from '../../common/fuzzy-find';
 import { AgentLogo } from '../../ai/logos/AgentLogo';
 import { AgentCatalog } from './AgentCatalog';
 import { AiSettings } from './AiSettings';
-import { CheapModelLine } from './CheapModelSettings';
 import { AgentPanelCard } from './agent-panel-layout';
 import { DeepSeekAccountSettings } from './DeepSeekAccountSettings';
 import { errorText, Status } from './Frame';
 import { OpenCodeSettings } from './OpenCodeSettings';
-import { AgentServices } from './ServicesSettings';
+import { AgentServices, type OwnRow } from './ServicesSettings';
 import { SemanticSettings } from './SemanticSettings';
-import { Fold, Hint, StateIcon, usePointed } from './settings-parts';
+import { StateIcon, usePointed } from './settings-parts';
 import { USAGE_COUNTED, UsageSettings } from './UsageSettings';
-import { Account, CLAUDE_LOGIN, CODEX_LOGIN, Result, quiet, type Line, type Said } from './models-parts';
+import { CLAUDE_LOGIN, CODEX_LOGIN, Result, quiet, type Line } from './models-parts';
 
 /** What 设置 › AI asks of the AI panel (ai/panel/panel-state.ts makes it, wiring/ai-chat.ts gives it, ask.ts keeps it). */
 export type ModelsHost = {
@@ -35,103 +34,85 @@ export type ModelsHost = {
 /** An AI as the page lists it: `key` is what it is chosen by (and its `data-settings-card`), `agent` its id among the AIs. */
 type Entry = { key: string; agent: string; name: string; about: string; badge?: string; switchable: boolean; repository?: string };
 
-/** Where an AI stands, in a word anyone follows: ok (it can answer), todo (something to do first), busy, off. */
+/**
+ * Where an AI stands, in a word anyone follows: ok (能用), off (没打开), todo (something to do first: 要登录, or what it
+ * is when it is not a login: 要下载, 服务已删掉…), busy (going on).
+ */
 type Standing = { word: string; tone: 'ok' | 'todo' | 'busy' | 'off' };
 
 /**
- * Not AIs: the registry's AIs to connect (under the AIs, one more of them), then at the foot of the list what is the same
- * for all of them (通用) and the AI settings that are not the panel's (识别图片, 按意思搜, 用量: each its old part's
- * name, `#settings-<it>` as it was). What an AI runs on (its services) is on its own page, not here (2026-12-03).
+ * Not AIs: the registry's AIs to connect (under the AIs, one more of them), then at the foot of the list the AI settings
+ * that are not the panel's (识别图片, 按意思搜, 用量: each its old part's name, `#settings-<it>` as it was). What is the
+ * same for every AI (新对话默认用, 重启后接着做) is on 设置 › 通用 (AiGeneralSettings.tsx), not a second 通用 here.
  */
 const CATALOG = 'catalog';
-const GENERAL = 'general';
 const VISION = 'ai-vision';
 const SEMANTIC = 'ai-search';
 const USAGE = 'ai-usage';
-const FOOT = [GENERAL, VISION, SEMANTIC, USAGE, CATALOG];
+const FOOT = [VISION, SEMANTIC, USAGE, CATALOG];
 
 /** RetainNote's own AIs, the easiest first: free with no login, an account in the browser, a key, a subscription's accounts. */
 function builtIns(): Entry[] {
 	return [
-		{ key: 'opencode', agent: 'opencode', name: 'OpenCode', about: t('免费模型：不用登录，不用填 key。RetainNote 自带，第一次用时下载。'), switchable: true },
-		{ key: 'deepseek', agent: 'deepseek-harness', name: 'DeepSeek', badge: t('推荐'), about: t('用你的 DeepSeek 账号登录就能用：不用填 API key，按用量从账号余额里扣钱，价格便宜。'), switchable: true },
-		{ key: 'pi', agent: 'pi', name: 'pi', about: t('RetainNote 自带的 AI，AI 面板默认用它：哪一家的 key 它都能用，或者用它在这台电脑上自己的设置。'), switchable: false },
-		{ key: 'claude', agent: 'claude', name: 'Claude Code', about: t('用 Claude 账号，或者给它加一家说 Anthropic 接口的（DeepSeek、Kimi、智谱……）。'), switchable: true },
-		{ key: 'codex', agent: 'codex', name: 'Codex', about: t('用 ChatGPT 账号登录，或者给它加一家说 OpenAI Responses 接口的。'), switchable: true },
+		{ key: 'opencode', agent: 'opencode', name: 'OpenCode', about: t('免费模型，不用登录、不用填 key。RetainNote 自带，第一次用时下载。'), switchable: true },
+		{ key: 'deepseek', agent: 'deepseek-harness', name: 'DeepSeek', badge: t('推荐'), about: t('用 DeepSeek 账号登录就能用，不用填 API key；按用量从账号余额里扣钱。'), switchable: true },
+		{ key: 'pi', agent: 'pi', name: 'pi', about: t('RetainNote 自带的 AI，AI 面板默认用它：哪一家的 key 都能用，或者用它在这台电脑上自己的设置。'), switchable: false },
+		{ key: 'claude', agent: 'claude', name: 'Claude Code', about: t('用 Claude 账号，或者加一家说 Anthropic 接口的（DeepSeek、Kimi、智谱……）。'), switchable: true },
+		{ key: 'codex', agent: 'codex', name: 'Codex', about: t('用 ChatGPT 账号，或者加一家说 OpenAI Responses 接口的。'), switchable: true },
 	];
 }
 
 /**
  * The card asked for (`openSettings('ai', card)`, or found by 设置's search) as what it chooses in the list: an AI's id is
- * taken for its card too; 新对话默认用 and 重启后接着做 are 通用's.
+ * taken for its card too.
  */
-const keyOf = (card: string | undefined) =>
-	card === 'deepseek-harness' ? 'deepseek' : card === 'ai-services' ? 'pi' : card === 'agents-default' || card === 'agents-go-on' || card === 'agents-cheap-model' ? GENERAL : card?.startsWith('agent-services-') ? card.slice('agent-services-'.length) : card || '';
+const keyOf = (card: string | undefined) => (card === 'deepseek-harness' ? 'deepseek' : card === 'ai-services' ? 'pi' : card?.startsWith('agent-services-') ? card.slice('agent-services-'.length) : card || '');
 
-/** A standing as a small icon: green when it can answer, amber when something is to be done first, turning while busy. */
-function Dot({ tone }: { tone: Standing['tone'] }) {
-	return <StateIcon tone={tone} />;
-}
-
-/** The head of what is shown at the right: its logo, its name, what it is, where it stands. */
-function PaneHead({ icon, name, badge, about, standing }: { icon: ReactNode; name: string; badge?: string; about: ReactNode; standing?: Standing | null }) {
+/**
+ * The head of what is shown at the right: its logo, its name, what it is in a muted line under it (the whole of it on
+ * hover); at the right, where it stands and its switch (whether the AI panel offers it), the one place for both.
+ */
+function PaneHead({ icon, name, badge, about, standing, control }: { icon: ReactNode; name: string; badge?: string; about: string; standing?: Standing | null; control?: ReactNode }) {
 	return (
 		<header className="flex items-center gap-3">
 			<span className="grid size-9 flex-none place-items-center rounded-md border border-border bg-background text-muted-foreground">{icon}</span>
-			<h3 className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-(length:--retainnote-fs-title) font-semibold text-accent-foreground">
-				{name}
-				{badge && <span className="rounded-full bg-foreground px-1.5 text-(length:--retainnote-fs-caption) font-medium leading-[18px] text-background">{badge}</span>}
-				<Hint text={about} />
-			</h3>
+			<div className="grid min-w-0 flex-1 gap-0.5">
+				<h3 className="flex min-w-0 flex-wrap items-center gap-1.5 text-(length:--retainnote-fs-title) font-semibold text-accent-foreground">
+					{name}
+					{badge && <span className="rounded-full border border-border px-1.5 text-(length:--retainnote-fs-caption) font-medium leading-[18px] text-muted-foreground">{badge}</span>}
+				</h3>
+				<p className="line-clamp-2 text-(length:--retainnote-fs-caption) text-muted-foreground" title={about} data-about>
+					{about}
+				</p>
+			</div>
 			{standing && (
-				<span className={cn('flex flex-none items-center gap-1.5 rounded-full border border-border px-2 py-0.5 text-(length:--retainnote-fs-caption) text-muted-foreground', standing.tone === 'ok' && 'text-foreground')} data-standing={standing.tone}>
-					<Dot tone={standing.tone} />
+				<span className={cn('flex flex-none items-center gap-1.5 text-(length:--retainnote-fs-caption) text-muted-foreground', standing.tone === 'ok' && 'text-foreground')} data-standing={standing.tone}>
+					<StateIcon tone={standing.tone} />
 					{standing.word}
 				</span>
 			)}
+			{control}
 		</header>
-	);
-}
-
-/** The other AI of a subscription, one click away (Claude Code's and Codex's accounts: 用 ChatGPT 或 Claude 账号). */
-function SeeAlso({ said, label, onGo }: { said: string; label: string; onGo(): void }) {
-	return (
-		<p className="text-(length:--retainnote-fs-caption) text-muted-foreground">
-			{said}{' '}
-			<button type="button" className="text-foreground underline underline-offset-2 hover:no-underline" onClick={onGo}>
-				{label}
-			</button>
-		</p>
-	);
-}
-
-/** Claude Code's own setting: the Claude account, with its login. */
-function ClaudeAccount({ line, accountSaid, onLogin, onLook }: { line: Line; accountSaid: Said; onLogin(command: string): void; onLook(): void }) {
-	return (
-		<AgentPanelCard data-testid="models-claude" data-settings-card="claude" icon={UserRound} title={t('Claude 账号（订阅）')}>
-			<div className="ai-sheet is-in-settings">
-				<Account line={line} onLogin={onLogin} onLook={onLook} />
-				<Result said={accountSaid} />
-			</div>
-		</AgentPanelCard>
 	);
 }
 
 /**
  * 设置 › AI (the AI panel's 设置 › AI opens it): the AIs set up in one place, in two columns (the idea of Vibex's
- * 配置中心: the AIs listed at the left, each with its logo, where it stands and its switch, the one chosen set up at the
- * right; drawn here anew). At the left, RetainNote's AIs (OpenCode, DeepSeek, pi, Claude Code, Codex) and those connected
- * from the ACP registry, each with a word for where it stands (能用, 要下载, 要登录, 要填 key, 没打开) and whether the AI
- * panel offers it (pi always); at the foot, 通用 (新对话默认用; 重启后接着做 under 更多), 识别图片 (`vision`: 设置 opened
- * for want of it, and told when it is saved), 按意思搜, 用量, and 接入更多 AI (the registry). The columns go one above the
- * other where the dialog is narrow.
+ * 配置中心: the AIs listed at the left, the one chosen set up at the right; drawn here anew). At the left, one line each:
+ * RetainNote's AIs (OpenCode, DeepSeek, pi, Claude Code, Codex) and those connected from the ACP registry, each its logo,
+ * its name and a small mark of where it stands (能用, 没打开, 要登录…, the word on hover); 接入更多 AI (the registry); at the
+ * foot 识别图片 (`vision`: 设置 opened for want of it, and told when it is saved), 按意思搜, 用量. At the right, the one
+ * chosen: its name, where it stands and its switch (the AI panel offers it or not; pi always), then one list of what it
+ * runs on (ServicesSettings.tsx AgentServices): its own account or setting first, the services added for it under it.
+ * The columns go one above the other where the dialog is narrow.
  *
  * `card`: what is chosen as it opens (`data-settings-card`: opencode, deepseek, pi, claude, codex, a connected AI's id,
- * general, ai-vision, ai-search, ai-usage, catalog), its card pointed at by 设置 (another pointed at later: chosen too); `begin`: what that card is for begun at once (OpenCode's download,
- * DeepSeek's sign-in). Every AI's settings stay mounted, the others hidden: a download or a sign-in going on is followed
- * (and its AI taken up once done) whichever is shown. Keys go to this machine's settings only; the page never gets them.
+ * ai-vision, ai-search, ai-usage, catalog), its card pointed at by 设置 (another pointed at later: chosen too); `begin`:
+ * what that card is for begun at once (OpenCode's download, DeepSeek's sign-in). Every AI's settings stay mounted, the
+ * others hidden: a download or a sign-in going on is followed (and its AI taken up once done) whichever is shown. Keys go
+ * to this machine's settings only; the page never gets them.
  */
-export function ModelsSettings({ host, card, begin, vision, onCheap }: { host: ModelsHost | null; card?: string; begin?: string; vision?: { why: string; onSaved(settings: AiSettingsShown): void }; onCheap?(): void }) {
+export function ModelsSettings({ host, card, begin, vision }: { host: ModelsHost | null; card?: string; begin?: string; vision?: { why: string; onSaved(settings: AiSettingsShown): void } }) {
 	const [selected, select] = useState(() => keyOf(card) || 'opencode');
 	const [query, setQuery] = useState('');
 	/**
@@ -153,6 +134,7 @@ export function ModelsSettings({ host, card, begin, vision, onCheap }: { host: M
 
 	const loadAgents = () => listAgents().then(setAgents, (error: unknown) => setAgentsSaid({ text: errorText(error, t('读不到设置')), error: true }));
 
+	/** The Claude and ChatGPT accounts, each in a few words (the row's name says which), with its login: 登录, or 换账号. */
 	async function lookAtAccounts(): Promise<void> {
 		setClaudeLine(t('正在看是否登录了…'));
 		setCodexLine(t('正在看是否登录了…'));
@@ -161,8 +143,8 @@ export function ModelsSettings({ host, card, begin, vision, onCheap }: { host: M
 			const { claude: ofClaude, codex } = found;
 			setAccounts(found);
 			const plan = ofClaude.plan === 'max' ? 'Max' : ofClaude.plan === 'pro' ? 'Pro' : ofClaude.plan;
-			setClaudeLine({ text: ofClaude.missing ? t('没有装好 Claude Code（npm install）') : ofClaude.loggedIn ? (plan ? t('已登录（{plan} 订阅）', { plan }) : t('已登录')) : t('还没有登录'), button: ofClaude.loggedIn ? t('换个账号登录') : t('登录 Claude 账号'), command: CLAUDE_LOGIN, missing: ofClaude.missing });
-			setCodexLine({ text: codex.missing ? t('没有装好 Codex（npm install）') : codex.loggedIn ? t('已登录（{how}）', { how: codex.how || 'ChatGPT' }) : t('还没有登录'), button: codex.loggedIn ? t('换个账号登录') : t('登录 ChatGPT 账号'), command: CODEX_LOGIN, missing: codex.missing });
+			setClaudeLine({ text: ofClaude.missing ? t('没有装好 Claude Code（npm install）') : ofClaude.loggedIn ? (plan ? t('已登录（{plan} 订阅）', { plan }) : t('已登录')) : t('还没有登录'), button: ofClaude.loggedIn ? t('换账号') : t('登录'), command: CLAUDE_LOGIN, missing: ofClaude.missing });
+			setCodexLine({ text: codex.missing ? t('没有装好 Codex（npm install）') : codex.loggedIn ? (codex.how && codex.how !== 'ChatGPT' ? t('已登录（{how}）', { how: codex.how }) : t('已登录')) : t('还没有登录'), button: codex.loggedIn ? t('换账号') : t('登录'), command: CODEX_LOGIN, missing: codex.missing });
 		} catch (error) {
 			setClaudeLine(error instanceof Error ? error.message : t('看不了是否登录'));
 			setCodexLine('');
@@ -207,27 +189,6 @@ export function ModelsSettings({ host, card, begin, vision, onCheap }: { host: M
 		}
 	}
 
-	/** 通用 › 新对话默认用: saved, and the panel on it now (a conversation begun afresh with it). */
-	async function chooseDefault(agent: string): Promise<void> {
-		try {
-			setAgents(await savePanelDefault(agent));
-			const name = agent === 'pi' ? 'pi' : (agents?.agents.find((entry) => entry.id === agent)?.name ?? agent);
-			setAgentsSaid({ text: t('已保存：新对话默认用 {name}。', { name }), error: false });
-			host?.connected(agent, name, t('新对话默认用 {name}，AI 面板现在用它', { name }));
-		} catch (error) {
-			setAgentsSaid({ text: errorText(error, t('没能保存')), error: true });
-		}
-	}
-
-	async function goOn(on: boolean): Promise<void> {
-		try {
-			setAgents(await saveGoOnAfterRestart(on));
-			setAgentsSaid({ text: t('已保存。'), error: false });
-		} catch (error) {
-			setAgentsSaid({ text: errorText(error, t('没能保存')), error: true });
-		}
-	}
-
 	/** Where an AI stands, from what the server said of it (… while that is not known yet). Off says so first. */
 	function standingOf(entry: Entry): Standing {
 		return standingKnown(entry) ?? { word: t('正在看…'), tone: 'busy' };
@@ -236,6 +197,7 @@ export function ModelsSettings({ host, card, begin, vision, onCheap }: { host: M
 		const off: Standing = { word: t('没打开'), tone: 'off' };
 		const downloading: Standing = { word: t('正在下载'), tone: 'busy' };
 		const ok: Standing = { word: t('能用'), tone: 'ok' };
+		const signIn: Standing = { word: t('要登录'), tone: 'todo' };
 		const on = isOn(entry.agent);
 		switch (entry.key) {
 			case 'opencode':
@@ -250,20 +212,20 @@ export function ModelsSettings({ host, card, begin, vision, onCheap }: { host: M
 				if (!deepseek.nodeOk) return { word: t('要新的 Node.js'), tone: 'todo' };
 				const signing = deepseek.signingIn && !['succeeded', 'cancelled', 'expired', 'failed'].includes(deepseek.signingIn.phase);
 				if (signing) return { word: t('正在登录'), tone: 'busy' };
-				return deepseek.signedIn ? ok : { word: t('要登录'), tone: 'todo' };
+				return deepseek.signedIn ? ok : signIn;
 			}
 			case 'pi': {
+				// Its own settings or a service there: it can answer either way.
 				if (!services) return null;
 				const last = services.last.pi.service;
-				if (last === services.own.pi.id) return { word: t('用本机设置'), tone: 'ok' };
-				return services.services.some((each) => each.id === last) ? ok : { word: t('服务已删掉'), tone: 'todo' };
+				return last === services.own.pi.id || services.services.some((each) => each.id === last) ? ok : { word: t('服务已删掉'), tone: 'todo' };
 			}
 			case 'claude': {
 				if (!agents || !services) return null;
 				if (!on) return off;
 				if (services.last.claude.service === services.own.claude.id) {
 					if (!accounts) return null;
-					return accounts.claude.missing ? { word: t('没装好'), tone: 'todo' } : accounts.claude.loggedIn ? ok : { word: t('要登录'), tone: 'todo' };
+					return accounts.claude.missing ? { word: t('没装好'), tone: 'todo' } : accounts.claude.loggedIn ? ok : signIn;
 				}
 				return services.services.some((each) => each.id === services.last.claude.service) ? ok : { word: t('服务已删掉'), tone: 'todo' };
 			}
@@ -273,10 +235,11 @@ export function ModelsSettings({ host, card, begin, vision, onCheap }: { host: M
 				// On a service (tried before it was saved): it can answer, logged in or not.
 				if (services.last.codex.service !== services.own.codex.id) return services.services.some((each) => each.id === services.last.codex.service) ? ok : { word: t('服务已删掉'), tone: 'todo' };
 				if (!accounts) return null;
-				return accounts.codex.missing ? { word: t('没装好'), tone: 'todo' } : accounts.codex.loggedIn ? ok : { word: t('要登录'), tone: 'todo' };
+				return accounts.codex.missing ? { word: t('没装好'), tone: 'todo' } : accounts.codex.loggedIn ? ok : signIn;
 			default:
+				// One connected from the registry: on, it can be asked (its account is its own program's).
 				if (!agents) return null;
-				return on ? { word: t('已打开'), tone: 'ok' } : off;
+				return on ? ok : off;
 		}
 	}
 
@@ -289,30 +252,8 @@ export function ModelsSettings({ host, card, begin, vision, onCheap }: { host: M
 	const listed = fuzzyFilter(entries, query, { title: (entry) => entry.name, also: (entry) => `${entry.agent} ${entry.about}` });
 	// One asked for that is not there (any more): the first instead.
 	const here = !agents || [...entries.map((entry) => entry.key), ...FOOT].includes(selected) ? selected : 'opencode';
-	const pane = (key: string) => cn('grid min-w-0 content-start gap-4', key !== here && 'hidden');
+	const pane = (key: string) => cn('grid min-w-0 content-start gap-5', key !== here && 'hidden');
 
-	/**
-	 * Not on yet: said above its settings, with a way to turn it on there. Not for OpenCode and DeepSeek: what their
-	 * settings do (downloaded and used, signed in) turns them on, and a second button for it said the same thing twice.
-	 */
-	const offNotice = (entry: Entry) =>
-		entry.switchable &&
-		agents &&
-		entry.agent !== 'opencode' &&
-		entry.agent !== 'deepseek-harness' &&
-		!isOn(entry.agent) && (
-			<div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-border px-3 py-2 text-(length:--retainnote-fs-caption) text-muted-foreground">
-				<EyeOff aria-hidden className="size-(--retainnote-icon-sm) flex-none" />
-				<span className="min-w-0 flex-1" title={t('打开后，选 AI 的地方就有它。')}>
-					{t('AI 面板里还没有 {name}', { name: entry.name })}
-				</span>
-				<button type="button" className="rounded-md border border-input px-2.5 py-1 text-(length:--retainnote-fs-caption) text-foreground hover:bg-(--retainnote-hover)" onClick={() => void turn(entry.agent, true)}>
-					{t('打开')}
-				</button>
-			</div>
-		);
-
-	/** A row of the list: what it is (a button choosing it), and a switch beside it for an AI that has one. */
 	const list = useRef<HTMLElement>(null);
 	const details = useRef<HTMLDivElement>(null);
 	/**
@@ -326,34 +267,62 @@ export function ModelsSettings({ host, card, begin, vision, onCheap }: { host: M
 		if (below) requestAnimationFrame(() => details.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
 	};
 
-	const row = (key: string, icon: ReactNode, name: string, standing: Standing | null, trailing?: ReactNode, agent?: string) => (
-		<li key={key} data-agent={agent} data-config-row={key} className={cn('flex min-w-0 items-center gap-1 rounded-sm pr-2 transition-colors hover:bg-(--retainnote-hover)', key === here && 'bg-accent hover:bg-accent')}>
-			<button type="button" data-config-key={key} aria-current={key === here ? 'true' : undefined} aria-label={name} aria-describedby={standing ? `config-standing-${key}` : undefined} className="flex min-w-0 flex-1 items-center gap-2.5 px-2 py-1.5 text-left" onClick={() => choose(key)}>
+	/** A row of the list, one line: its icon, its name, a small mark of where it stands (the word on hover, and read aloud). */
+	const row = (key: string, icon: ReactNode, name: string, standing: Standing | null, agent?: string) => (
+		<li key={key} data-agent={agent} data-config-row={key} className={cn('min-w-0 rounded-sm transition-colors hover:bg-(--retainnote-hover)', key === here && 'bg-accent hover:bg-accent')}>
+			<button type="button" data-config-key={key} aria-current={key === here ? 'true' : undefined} aria-label={name} aria-describedby={standing ? `config-standing-${key}` : undefined} className="flex h-8 w-full min-w-0 items-center gap-2.5 px-2 text-left" onClick={() => choose(key)}>
 				{icon}
-				<span className="grid min-w-0 gap-0.5">
-					<strong className="truncate text-(length:--retainnote-fs-ui) font-medium text-foreground">{name}</strong>
-					{standing && (
-						<span id={`config-standing-${key}`} className="flex items-center gap-1.5 text-(length:--retainnote-fs-caption) text-muted-foreground" data-standing={standing.tone}>
-							<Dot tone={standing.tone} />
-							<span className="truncate">{standing.word}</span>
-						</span>
-					)}
-				</span>
+				<strong className={cn('min-w-0 flex-1 truncate text-(length:--retainnote-fs-ui) font-medium text-foreground', standing?.tone === 'off' && 'font-normal text-muted-foreground')}>{name}</strong>
+				{standing && (
+					<span id={`config-standing-${key}`} className="flex flex-none items-center" data-standing={standing.tone} title={standing.word}>
+						<StateIcon tone={standing.tone} />
+						<span className="sr-only">{standing.word}</span>
+					</span>
+				)}
 			</button>
-			{trailing}
 		</li>
 	);
-	/** In an AI's settings, what it runs on: its own setting and the services added for it, which one new conversations use. */
-	const agentServices = (kind: ServiceKind) => <AgentServices kind={kind} shown={services} onShown={setServices} host={host} begin={begin === `agent-services-${kind}`} failed={servicesFailed} />;
+	/** An account as the first row of what an AI runs on: logged in or not in a few words, 登录 or 换账号, ↻ to look again. */
+	const accountRow = (line: Line, name: string, card: string, testId: string): OwnRow => ({
+		name,
+		card,
+		testId,
+		said: typeof line === 'string' ? line : line.text,
+		actions:
+			typeof line === 'string' ? undefined : (
+				<>
+					<Button type="button" size="xs" variant="outline" disabled={line.missing} onClick={() => login(line.command)}>
+						{line.button}
+					</Button>
+					<Button type="button" size="icon-xs" variant="ghost" aria-label={t('重新看是否登录了')} title={t('重新看是否登录了')} onClick={look}>
+						<RotateCw aria-hidden />
+					</Button>
+				</>
+			),
+		detail: accountSaid.text ? <Result said={accountSaid} /> : undefined,
+	});
+	/** In an AI's settings, what it runs on: its own setting first, then the services added for it, which one new conversations use. */
+	const agentServices = (kind: ServiceKind, own: OwnRow) => <AgentServices kind={kind} shown={services} onShown={setServices} host={host} own={own} begin={begin === `agent-services-${kind}`} failed={servicesFailed} />;
 	const footIcon = (Icon: typeof Plus) => (
 		<span className="grid size-4 flex-none place-items-center text-muted-foreground">
 			<Icon className="size-4" aria-hidden />
 		</span>
 	);
+	/** An AI's head: its logo and name, where it stands, its switch (pi has none: it is always there). */
+	const head = (entry: Entry) => (
+		<PaneHead
+			icon={<AgentLogo id={entry.agent} name={entry.name} />}
+			name={entry.name}
+			badge={entry.badge}
+			about={entry.about}
+			standing={standingOf(entry)}
+			control={entry.switchable ? <Switch checked={isOn(entry.agent)} disabled={!agents} aria-label={t('在 AI 面板里用 {name}', { name: entry.name })} onCheckedChange={(on) => void turn(entry.agent, on)} /> : undefined}
+		/>
+	);
 
 	return (
 		<div className="@container" id="config-center">
-			<div className="grid gap-5 @xl:grid-cols-[208px_minmax(0,1fr)]">
+			<div className="grid gap-5 @xl:grid-cols-[184px_minmax(0,1fr)]">
 				<aside ref={list} className="grid min-w-0 content-start gap-2 self-start @xl:sticky @xl:top-0" aria-label={t('AI 列表')}>
 					{entries.length > 6 && (
 						<label className="flex h-8 items-center gap-2 rounded-md border border-input bg-background px-2.5 text-(length:--retainnote-fs-ui) text-muted-foreground focus-within:border-ring">
@@ -362,23 +331,13 @@ export function ModelsSettings({ host, card, begin, vision, onCheap }: { host: M
 						</label>
 					)}
 					<ul id="agents-list" className="grid gap-0.5">
-						{listed.map((entry) =>
-							row(
-								entry.key,
-								<AgentLogo id={entry.agent} name={entry.name} />,
-								entry.name,
-								standingOf(entry),
-								entry.switchable ? <Switch checked={isOn(entry.agent)} disabled={!agents} aria-label={t('在 AI 面板里用 {name}', { name: entry.name })} onCheckedChange={(on) => void turn(entry.agent, on)} /> : undefined,
-								entry.agent,
-							),
-						)}
+						{listed.map((entry) => row(entry.key, <AgentLogo id={entry.agent} name={entry.name} />, entry.name, standingOf(entry), entry.agent))}
 					</ul>
 					{!listed.length && <p className="px-2 text-(length:--retainnote-fs-caption) text-muted-foreground">{t('没有找到「{query}」', { query: query.trim() })}</p>}
 					<ul id="config-more-agents" className="grid gap-0.5">
 						{row(CATALOG, footIcon(Plus), t('接入更多 AI'), null)}
 					</ul>
 					<ul id="config-foot" className="grid gap-0.5 border-t border-border pt-2">
-						{row(GENERAL, footIcon(SlidersHorizontal), t('通用'), null)}
 						{row(VISION, footIcon(ScanText), t('识别图片'), null)}
 						{row(SEMANTIC, footIcon(ScanSearch), t('按意思搜'), null)}
 						{row(USAGE, footIcon(ChartColumnBig), t('用量'), null)}
@@ -389,24 +348,23 @@ export function ModelsSettings({ host, card, begin, vision, onCheap }: { host: M
 					{agentsSaid.text && <Status id="agents-status" {...agentsSaid} />}
 
 					<section className={pane('opencode')} data-config-pane="opencode" aria-label="OpenCode">
-						<PaneHead icon={<AgentLogo id="opencode" name="OpenCode" />} name="OpenCode" about={ourOwn('opencode').about} standing={standingOf(ourOwn('opencode'))} />
-						{offNotice(ourOwn('opencode'))}
-						<div className="ai-sheet is-in-settings">
-							<OpenCodeSettings
-								connected={(agent, name, said) => {
-									host?.connected(agent, name, said);
-									void loadAgents();
-								}}
-								begin={begin === 'opencode'}
-								onShown={setOpenCode}
-							/>
-						</div>
-						{agentServices('opencode')}
+						{head(ourOwn('opencode'))}
+						{agentServices('opencode', {
+							detail: (
+								<OpenCodeSettings
+									connected={(agent, name, said) => {
+										host?.connected(agent, name, said);
+										void loadAgents();
+									}}
+									begin={begin === 'opencode'}
+									onShown={setOpenCode}
+								/>
+							),
+						})}
 					</section>
 
 					<section className={pane('deepseek')} data-config-pane="deepseek" aria-label="DeepSeek">
-						<PaneHead icon={<AgentLogo id="deepseek-harness" name="DeepSeek" />} name="DeepSeek" badge={ourOwn('deepseek').badge} about={ourOwn('deepseek').about} standing={standingOf(ourOwn('deepseek'))} />
-						{offNotice(ourOwn('deepseek'))}
+						{head(ourOwn('deepseek'))}
 						<div className="ai-sheet is-in-settings">
 							<DeepSeekAccountSettings
 								connected={(agent, name) => {
@@ -420,38 +378,25 @@ export function ModelsSettings({ host, card, begin, vision, onCheap }: { host: M
 					</section>
 
 					<section className={pane('pi')} data-config-pane="pi" aria-label="pi">
-						<PaneHead icon={<AgentLogo id="pi" name="pi" />} name="pi" about={ourOwn('pi').about} standing={standingOf(ourOwn('pi'))} />
-						<div className="grid gap-3" data-testid="models-pi" data-settings-card="pi">
-							{agentServices('pi')}
-						</div>
+						{head(ourOwn('pi'))}
+						{agentServices('pi', { card: 'pi', testId: 'models-pi', said: t('这台电脑上 pi 自己的配置') })}
 					</section>
 
 					<section className={pane('claude')} data-config-pane="claude" aria-label="Claude Code">
-						<PaneHead icon={<AgentLogo id="claude" name="Claude Code" />} name="Claude Code" about={ourOwn('claude').about} standing={standingOf(ourOwn('claude'))} />
-						{offNotice(ourOwn('claude'))}
-						<ClaudeAccount line={claudeLine} accountSaid={accountSaid} onLogin={login} onLook={look} />
-						{agentServices('claude')}
-						<SeeAlso said={t('用 ChatGPT 的订阅？')} label={t('去 Codex 登录')} onGo={() => choose('codex')} />
+						{head(ourOwn('claude'))}
+						{agentServices('claude', accountRow(claudeLine, t('Claude 账号'), 'claude', 'models-claude'))}
 					</section>
 
 					<section className={pane('codex')} data-config-pane="codex" aria-label="Codex">
-						<PaneHead icon={<AgentLogo id="codex" name="Codex" />} name="Codex" about={ourOwn('codex').about} standing={standingOf(ourOwn('codex'))} />
-						{offNotice(ourOwn('codex'))}
-						<AgentPanelCard data-testid="models-codex" data-settings-card="codex" icon={UserRound} title={t('ChatGPT 账号')}>
-							<div className="ai-sheet is-in-settings">
-								<Account line={codexLine} onLogin={login} onLook={look} />
-								<Result said={accountSaid} />
-							</div>
-						</AgentPanelCard>
-						{agentServices('codex')}
-						<SeeAlso said={t('用 Claude 的订阅？')} label={t('去 Claude Code 登录')} onGo={() => choose('claude')} />
+						{head(ourOwn('codex'))}
+						{agentServices('codex', accountRow(codexLine, t('ChatGPT 账号'), 'codex', 'models-codex'))}
 					</section>
 
 					{connected.map((entry) => (
 						<section key={entry.key} className={pane(entry.key)} data-config-pane={entry.key} aria-label={entry.name}>
-							<PaneHead icon={<AgentLogo id={entry.agent} name={entry.name} />} name={entry.name} about={entry.about} standing={standingOf(entry)} />
-							{offNotice(entry)}
-							<AgentPanelCard data-settings-card={entry.key} title={t('从 ACP 官方目录接入')} description={t('它的账号和模型在它自己的程序里设。第一次用它时，会在这台电脑上下载并运行它。')}>
+							{head(entry)}
+							<AgentPanelCard data-settings-card={entry.key} title={t('从 ACP 官方目录接入')}>
+								<p className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('它的账号和模型在它自己的程序里设。第一次用它时，会在这台电脑上下载并运行它。')}</p>
 								{entry.repository && (
 									<a className="text-(length:--retainnote-fs-caption) text-muted-foreground underline underline-offset-2 hover:text-foreground" href={entry.repository} target="_blank" rel="noopener noreferrer">
 										{entry.repository}
@@ -462,53 +407,8 @@ export function ModelsSettings({ host, card, begin, vision, onCheap }: { host: M
 					))}
 
 					<section className={pane(CATALOG)} data-config-pane={CATALOG} aria-label={t('接入更多 AI')}>
-						<PaneHead icon={<Plus className="size-4" aria-hidden />} name={t('接入更多 AI')} about={t('从 ACP 官方目录接入别的编程 AI。点「接入」并确认后，第一次用它时会在这台电脑上下载并运行它；接入后它在左边的列表里，在那里打开或关掉。')} />
+						<PaneHead icon={<Plus className="size-4" aria-hidden />} name={t('接入更多 AI')} about={t('从 ACP 官方目录接入别的编程 AI。点「接入」并确认后，第一次用它时会在这台电脑上下载并运行它；接入后它在左边的列表里。')} />
 						{seen.has(CATALOG) && agents && <AgentCatalog connected={new Set(agents.agents.map((agent) => agent.id))} onConnected={() => void loadAgents()} />}
-					</section>
-
-					<section className={pane(GENERAL)} data-config-pane={GENERAL} aria-label={t('通用')}>
-						<PaneHead icon={<SlidersHorizontal className="size-4" aria-hidden />} name={t('通用')} about={t('所有 AI 都一样的设置。')} />
-						{agents && (
-							<AgentPanelCard
-								id="agents-default"
-								data-settings-card="agents-default"
-								icon={Star}
-								title={t('新对话默认用')}
-								description={t('点「新对话」、第一次打开 AI 面板时用哪个 AI。没选过时：OpenCode 打开着就用它（免费、不用登录），不然用 pi。')}
-								control={
-									<NativeSelect size="sm" className="w-36" aria-label={t('新对话默认用')} value={agents.panelDefault ?? 'pi'} onChange={(event) => void chooseDefault(event.target.value)}>
-										<NativeSelectOption value="pi">pi</NativeSelectOption>
-										{agents.agents.filter((entry) => entry.on).map((entry) => (
-											<NativeSelectOption key={entry.id} value={entry.id}>
-												{entry.name}
-											</NativeSelectOption>
-										))}
-									</NativeSelect>
-								}
-							/>
-						)}
-						{onCheap && seen.has(GENERAL) && (
-							<AgentPanelCard
-								id="agents-cheap-model"
-								data-settings-card="agents-cheap-model"
-								icon={Coins}
-								title={t('便宜的模型')}
-								description={t('RetainNote 自己的后台小活（记忆、对话整理、要点、简报、论文推荐）问的模型。在「自动帮你做」里选：自动、指定服务和模型，或者 AI 面板里的一个 AI。')}
-								control={<CheapModelLine onGo={onCheap} />}
-							/>
-						)}
-						{agents && (
-							<Fold id="agents-more" label={t('更多')} cards={['agents-go-on']}>
-								<AgentPanelCard
-									id="agents-go-on"
-									data-settings-card="agents-go-on"
-									icon={RotateCcw}
-									title={t('重启后接着做')}
-									description={t('RetainNote 重启时 AI 正做到一半：重新打开后让它接着做。会叮嘱它先确认做过的步骤（写文件、提交计算），不要重复做。')}
-									control={<Switch checked={agents.goOnAfterRestart !== false} aria-label={t('重启后接着做')} onCheckedChange={(on) => void goOn(on)} />}
-								/>
-							</Fold>
-						)}
 					</section>
 
 					<section className={pane(VISION)} data-config-pane={VISION} aria-label={t('识别图片')}>
@@ -530,13 +430,7 @@ export function ModelsSettings({ host, card, begin, vision, onCheap }: { host: M
 					</section>
 
 					<section className={pane(USAGE)} data-config-pane={USAGE} aria-label={t('用量')}>
-						<PaneHead icon={<ChartColumnBig className="size-4" aria-hidden />} name={t('用量')} about={
-								<>
-									{t('AI 面板的所有对话一共用了多少：轮数、tokens、花费，按模型、按 AI，和一周里什么时候用得多。只算 AI 自己报的。')}
-									<br />
-									{USAGE_COUNTED()}
-								</>
-							} />
+						<PaneHead icon={<ChartColumnBig className="size-4" aria-hidden />} name={t('用量')} about={`${t('AI 面板的所有对话一共用了多少：轮数、tokens、花费，按模型、按 AI，和一周里什么时候用得多。只算 AI 自己报的。')} ${USAGE_COUNTED()}`} />
 						{seen.has(USAGE) && (
 							<section id="settings-ai-usage" data-settings-card={USAGE} className="rounded-lg">
 								<UsageSettings />

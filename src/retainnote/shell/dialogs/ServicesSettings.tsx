@@ -1,15 +1,15 @@
-import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, ChevronRight, KeyRound, Pencil, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { ArrowLeft, Ellipsis, FlaskConical, Pencil, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
 import { Button } from '@retainnote/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@retainnote/ui/dropdown-menu';
 import { Switch } from '@retainnote/ui/switch';
 import { addAiServiceTo, aiServices, configureAiService, deleteAiService, listAiServiceModels, refreshAiServiceCatalog, testAiServiceModel, updateAiService, useAiService, type AiService, type AiServicesShown, type CodexCatalog, type ServiceCatalog, type ServiceKind, type ServiceModelTest, type ServicePreset, type ServiceProtocol } from '../../api/client';
 import { fuzzyFilter } from '../../common/fuzzy-find';
 import { AgentLogo } from '../../ai/logos/AgentLogo';
 import { LOGOS, type Vendor } from '../../ai/logos/logos';
-import { AgentPanelCard } from './agent-panel-layout';
 import { Field, KeyLink, Result, failure, quiet, type Said } from './models-parts';
 import { Fold, StateIcon, StateLine } from './settings-parts';
 import type { ModelsHost } from './ModelsSettings';
@@ -18,7 +18,8 @@ import { CodexCatalogError, CodexSourceChoice, codexDefaultSource, codexFailureR
 // The services of 设置 › AI, on each AI's own page (2026-12-03: an AI first, then what it runs on — 「Claude Code ·
 // DeepSeek」 — not one page of keys for all): Claude Code's, Codex's, pi's, OpenCode's own setting and the services added
 // for it (server/ai/ai-services.mjs keeps them in one list: a key saved for one AI is offered to the next, 「用已存的
-// key」). 「加一个」: the kinds this AI can drive, as a gallery; then the key (the address filled in), 检查, 保存.
+// key」). 「加一家」: the kinds this AI can drive, as a gallery; then the key (the address filled in), 检查, 保存. One list
+// (2026-12-03 again): the AI's own setting its first row, a radio dot for the one new conversations begin on, ⋯ for the rest.
 
 const PROTOCOLS: ServiceProtocol[] = ['chat', 'responses', 'anthropic'];
 const KINDS: ServiceKind[] = ['pi', 'claude', 'codex', 'opencode'];
@@ -268,7 +269,7 @@ function ServiceForm({ kind, shown, draft, setDraft, onDone, onShown, onCancel }
 			{kept && (
 				<div className="mb-1 flex flex-wrap items-center gap-2 rounded-md border border-border bg-(--retainnote-card) px-2.5 py-2 text-(length:--retainnote-fs-caption)" data-kept-key={kept.id}>
 					<span className="min-w-0 flex-1 text-muted-foreground">{t('{name} 的 key 已经存过（{ais} 在用）', { name: kept.name, ais: kept.usedBy.map(kindName).join('、') || t('没有 AI') })}</span>
-					<button type="button" className="is-primary" disabled={busy} onClick={() => void reuse(kept)}>
+					<button type="button" disabled={busy} onClick={() => void reuse(kept)}>
 						{t('用已存的 key')}
 					</button>
 				</div>
@@ -438,34 +439,67 @@ function ServiceDetails({ service, codexList, busy, protocol, test, onTest, onSo
 	);
 }
 
+
 /** Where a service stands for `kind`, in a word: tried here (it answers, or not), no key, not tried yet. */
 function standingOf(service: AiService, preset: ServicePreset | undefined, test: ServiceModelTest | null): { tone: 'ok' | 'todo' | 'error'; word: string } {
 	if (test) return test.ok ? { tone: 'ok', word: t('测过能用') } : { tone: 'error', word: test.code === 'model_unavailable' ? t('模型用不了') : t('出错') };
 	if (!service.hasKey && preset && !preset.noKey && preset.id !== 'custom') return { tone: 'todo', word: t('没有 key') };
-	if (!service.checked) return { tone: 'todo', word: t('还没测') };
+	if (!service.checked) return { tone: 'todo', word: t('没测过') };
 	return { tone: 'ok', word: t('能用') };
 }
 
-/** 「新对话用它」: the badge on the one new conversations begin on, a button on the others. */
-function UseButton({ chosen, onUse }: { chosen: boolean; onUse(): void }) {
-	return chosen ? (
-		<span className="ai-sheet-badge flex-none" data-chosen>
-			{t('新对话用它')}
-		</span>
-	) : (
-		<Button type="button" size="xs" variant="outline" className="flex-none" onClick={onUse}>
-			{t('新对话用它')}
-		</Button>
+/** A service's address as its row says it: the host alone (the whole of it on hover). */
+const hostOf = (url: string) => {
+	try {
+		return new URL(url).host || url;
+	} catch {
+		return url;
+	}
+};
+
+/**
+ * Which one new conversations begin on, as a radio dot at the head of each row (◉ the one, ○ the others): clicked,
+ * that one. Not a button of its own (「新对话用它」 twice, one of them black, read as the page's main action).
+ */
+function Pick({ chosen, name, disabled, onPick }: { chosen: boolean; name: string; disabled?: boolean; onPick(): void }) {
+	return (
+		<button
+			type="button"
+			role="radio"
+			aria-checked={chosen}
+			aria-label={t('新对话用 {name}', { name })}
+			title={chosen ? t('新对话默认用它') : t('新对话改用它')}
+			disabled={disabled}
+			data-pick
+			className="group grid size-5 flex-none place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-ring/40 disabled:opacity-50"
+			onClick={() => !chosen && onPick()}
+		>
+			<span className={cn('grid size-3.5 place-items-center rounded-full border border-(--retainnote-line-strong) bg-background transition-colors duration-(--retainnote-dur-fast) group-hover:border-foreground/60', chosen && 'border-foreground group-hover:border-foreground')}>
+				{chosen && <span className="size-1.5 rounded-full bg-foreground" />}
+			</span>
+		</button>
 	);
 }
 
+/** The head of the rows: the radio, then a logo (`size-7`), then the words; under them, what is indented to the words. */
+const ROW = 'grid min-w-0 gap-2 px-3 py-2.5';
+const UNDER = 'pl-17';
+
 /**
- * On an AI's page of 设置 › AI: what it runs on — its own setting (the Claude account, Codex's own, ~/.pi, OpenCode's
- * free models), then each service added for it (「Claude Code · DeepSeek」: the AI runs, the service's API behind it),
- * which one its new conversations begin on (each conversation's own in the model menu); 「加一个」: the kinds of service
- * it can drive as a gallery, then the form. `begin`: opened at the gallery (the welcome's 「我有 API key」).
+ * What an AI runs on of its own, as the first row of its list (from ModelsSettings.tsx): its account (Claude Code's,
+ * Codex's ChatGPT account, with their login and ↻), ~/.pi, OpenCode's free models (its program under it). `name`: the
+ * row's (「ChatGPT 账号」) in place of the server's; `card`, `testId`: what 设置 points at and the tests find it by.
  */
-export function AgentServices({ kind, shown, onShown, host, begin = false, failed = '' }: { kind: ServiceKind; shown: AiServicesShown | null; onShown(next: AiServicesShown): void; host: ModelsHost | null; begin?: boolean; failed?: string }) {
+export type OwnRow = { name?: string; said?: ReactNode; actions?: ReactNode; detail?: ReactNode; card?: string; testId?: string };
+
+/**
+ * On an AI's page of 设置 › AI, 「用哪个模型来源」: one list — first its own setting (the account: own), then each service
+ * added for it, ◉ at the head of the one its new conversations begin on (each conversation's own in the model menu); a
+ * service's row its name and host, one line of where it stands, ⋯ for 改, 刷新模型, 测一下, 删掉, opened by a click on it
+ * (its models, Codex's 模型列表来源, 实测). 「＋ 加一家」 the last row: the kinds of service the AI can drive as a gallery,
+ * then the form, in the list's place. `begin`: opened at the gallery (the welcome's 「我有 API key」).
+ */
+export function AgentServices({ kind, shown, onShown, host, own, begin = false, failed = '' }: { kind: ServiceKind; shown: AiServicesShown | null; onShown(next: AiServicesShown): void; host: ModelsHost | null; own?: OwnRow; begin?: boolean; failed?: string }) {
 	const [said, say] = useState(quiet);
 	const [step, setStep] = useState<Step | null>(begin ? { at: 'gallery' } : null);
 	const [open, setOpen] = useState<string | null>(null);
@@ -479,6 +513,8 @@ export function AgentServices({ kind, shown, onShown, host, begin = false, faile
 	const ai = kindName(kind);
 	const presetOf = (id: string) => shown?.presets.find((entry) => entry.id === id);
 	const offered = useMemo(() => (shown ? shown.presets.filter((entry) => drives(kind, entry, shown.speaks)) : []), [shown, kind]);
+	/** The APIs are a choice only for pi and OpenCode: Claude Code and Codex each speak one, a tag of it says nothing. */
+	const tagged = kind === 'pi' || kind === 'opencode';
 
 	function start(preset: string, service?: AiService): void {
 		say(quiet);
@@ -533,14 +569,16 @@ export function AgentServices({ kind, shown, onShown, host, begin = false, faile
 		}
 	}
 
-	/** The model this AI begins on with it, tried by the API it talks to it by. */
-	async function test(service: AiService): Promise<void> {
+	/** The model this AI begins on with it, tried by the API it talks to it by: said in its row (and here, from ⋯). */
+	async function test(service: AiService, tell = false): Promise<void> {
 		const protocol = shown && protocolOf(kind, service, shown.speaks);
 		const model = service.model || service.choices[0];
 		if (!protocol || !model) return;
+		if (tell) say({ text: t('正在测「{name}」的 {model}…', { name: service.name, model }), tone: '' });
 		try {
 			const result = await testAiServiceModel({ id: service.id, protocol, model });
 			setTests((was) => ({ ...was, [service.id]: result }));
+			if (tell) say(result.ok ? { text: t('{model} 能用：回答了「{answer}」', { model, answer: result.answered.slice(0, 30) }), tone: 'ok' } : { text: t('{model} 没测通：{why}', { model, why: result.why }), tone: 'error' });
 		} catch (error) {
 			say(failure(error, t('没能测')));
 		}
@@ -581,32 +619,22 @@ export function AgentServices({ kind, shown, onShown, host, begin = false, faile
 		say(quiet);
 	};
 	const adding = step?.at === 'form' && !step.draft.id;
-	const stepTitle = !step ? '' : step.at === 'gallery' ? t('给 {ai} 加一个：选一家', { ai }) : step.draft.id ? t('改「{name}」', { name: step.draft.name }) : t('给 {ai} 加：{name}', { ai, name: presetOf(step.draft.preset)?.name ?? '' });
+	const stepTitle = !step ? '' : step.at === 'gallery' ? t('给 {ai} 加一家：选一家', { ai }) : step.draft.id ? t('改「{name}」', { name: step.draft.name }) : t('给 {ai} 加：{name}', { ai, name: presetOf(step.draft.preset)?.name ?? '' });
 
 	const services = shown?.services.filter((service) => service.usedBy.includes(kind)) ?? [];
-	const last = shown ? (shown.last[kind]?.service ?? shown.own[kind].id) : '';
+	const ownId = shown?.own[kind].id ?? '';
+	const ownName = own?.name ?? shown?.own[kind].name ?? ai;
+	const last = shown ? (shown.last[kind]?.service ?? ownId) : '';
 	const common = COMMON.map((id) => offered.find((entry) => entry.id === id)).filter((entry): entry is ServicePreset => Boolean(entry)).slice(0, 5);
+	const stepping = Boolean(step && shown);
 
 	return (
-		<AgentPanelCard
-			data-testid={`agent-services-${kind}`}
-			data-settings-card={`agent-services-${kind}`}
-			icon={KeyRound}
-			title={t('用哪家的模型')}
-			description={t('{ai}{speaks}。新对话用标着「新对话用它」的那家；每个对话用哪家、哪个模型，在 AI 面板的模型菜单里换。key 只存在这台电脑上，加给一个 AI 的 key，别的 AI 也能直接用。', { ai, speaks: t('（{speaks}）', { speaks: speaksSaid(kind) }) })}
-			control={
-				!step && (
-					<Button type="button" size="sm" disabled={!shown} onClick={() => setStep({ at: 'gallery' })}>
-						<Plus aria-hidden className="size-3.5" />
-						{t('加一个')}
-					</Button>
-				)
-			}
-		>
+		<section data-testid={`agent-services-${kind}`} data-settings-card={`agent-services-${kind}`} aria-label={t('{ai} 用哪个模型来源', { ai })} className="grid min-w-0 gap-2 rounded-lg">
+			<h4 className="m-0 text-(length:--retainnote-fs-ui) font-medium text-foreground">{t('用哪个模型来源')}</h4>
 			{failed && <Result said={{ text: failed, tone: 'error' }} />}
-			{step && shown ? (
-				<div className="grid gap-3" data-service-step={step.at}>
-					<div className="flex min-w-0 items-center gap-2 border-t border-border pt-3">
+			{step && shown && (
+				<div className="grid gap-3 rounded-lg border border-border bg-card p-3" data-service-step={step.at}>
+					<div className="flex min-w-0 items-center gap-2">
 						<Button type="button" size="icon-xs" variant="ghost" aria-label={t('返回')} title={t('返回')} onClick={() => (adding ? setStep({ at: 'gallery' }) : back())}>
 							<ArrowLeft aria-hidden />
 						</Button>
@@ -635,109 +663,140 @@ export function AgentServices({ kind, shown, onShown, host, begin = false, faile
 						/>
 					)}
 				</div>
-			) : (
-				<>
-					<ul className="grid gap-1.5" aria-label={t('{ai} 用的服务', { ai })}>
-						{shown && (
-							<li data-agent-service={shown.own[kind].id} className={cn('flex min-w-0 items-center gap-2.5 rounded-md border border-border px-2.5 py-2', last === shown.own[kind].id && 'border-foreground/40')}>
-								<AgentLogo id={kind} name={ai} className="flex-none" />
-								<span className="flex min-w-0 flex-1 items-baseline gap-1 text-(length:--retainnote-fs-ui)" title={t('{ai} 自己的设置', { ai })}>
-									<span className="flex-none text-muted-foreground">{ai} ·</span>
-									<strong className="truncate font-medium text-foreground">{shown.own[kind].name}</strong>
-								</span>
-								<UseButton chosen={last === shown.own[kind].id} onUse={() => use(shown.own[kind].id, shown.own[kind].name)} />
-							</li>
-						)}
-						{services.map((service) => {
-							const preset = presetOf(service.preset);
-							const standing = standingOf(service, preset, tests[service.id] ?? null);
-							const hand = service.extraModels.filter((model) => !service.models.includes(model)).length;
-							const others = service.usedBy.filter((each) => each !== kind);
-							const expanded = open === service.id;
-							const speaks = PROTOCOLS.filter((name) => service.protocols[name]);
-							/** Codex's list of it (its page only). */
-							const codexList = codexLists(kind, shown) ? (service.codexCatalog ?? null) : null;
-							return (
-								<li key={service.id} data-agent-service={service.id} data-service={service.id} className={cn('grid min-w-0 gap-2 rounded-md border border-border px-2.5 py-2', last === service.id && 'border-foreground/40')}>
-									<div className="flex min-w-0 items-center gap-2.5">
-										<button type="button" className="flex min-w-0 flex-1 items-center gap-2.5 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-ring/40" aria-expanded={expanded} aria-label={t('展开 {name}', { name: service.name })} onClick={() => setOpen(expanded ? null : service.id)}>
-											<ServiceLogo logo={preset?.logo} name={service.name} />
-											<span className="grid min-w-0 flex-1 gap-0.5">
-												<span className="flex min-w-0 items-baseline gap-1 text-(length:--retainnote-fs-ui)">
-													<span className="flex-none text-muted-foreground">{ai} ·</span>
-													<strong className="truncate font-medium text-foreground">{service.name}</strong>
-													<ChevronRight aria-hidden className={cn('size-3.5 flex-none self-center text-muted-foreground transition-transform duration-(--retainnote-dur)', expanded && 'rotate-90')} />
-												</span>
-												<span className="truncate text-(length:--retainnote-fs-caption) text-muted-foreground" title={service.baseUrl}>
-													{service.baseUrl}
-												</span>
-											</span>
-										</button>
-										<UseButton chosen={last === service.id} onUse={() => use(service.id, service.name)} />
-									</div>
-									<div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 pl-[38px] text-(length:--retainnote-fs-caption) text-muted-foreground">
-										{speaks.map((name) => (
-											<span key={name} data-speaks={name} title={protocolName(name)} className="rounded-sm border border-border px-1.5 leading-[18px]">
-												{protocolTag(name)}
-											</span>
-										))}
-										{codexList ? (
-											<span data-model-count data-codex-summary={codexList.source} title={t('Codex 的模型列表：{summary}', { summary: codexSummary(codexList) })}>
-												{codexSummary(codexList)}
-											</span>
-										) : (
-											<span data-model-count title={t('目录里 {listed} 个，手填 {hand} 个', { listed: service.models.length, hand })}>
-												{hand ? t('目录 {listed} · 手填 {hand}', { listed: service.models.length, hand }) : t('目录 {listed} 个模型', { listed: service.models.length })}
-											</span>
-										)}
-										{codexList?.error && (
-											<span className="flex-none" data-codex-list-error={codexList.error.code}>
-												<StateLine tone="error">{t('列表没更新成：{reason}', { reason: codexFailureReason(codexList.error.code) })}</StateLine>
-											</span>
-										)}
-										<StateLine tone={standing.tone}>{standing.word}</StateLine>
-										{others.length > 0 && <span data-used-by>{t('{names} 也在用', { names: others.map(kindName).join('、') })}</span>}
-										<span className="-my-1 ml-auto flex flex-none items-center">
-											<Button type="button" size="icon-xs" variant="ghost" aria-label={t('改 {name}', { name: service.name })} title={t('改')} onClick={() => start(service.preset, service)}>
-												<Pencil aria-hidden />
-											</Button>
-											<Button type="button" size="icon-xs" variant="ghost" aria-label={t('刷新 {name} 的模型', { name: service.name })} title={t('刷新模型')} onClick={() => void refresh(service)}>
-												<RefreshCw aria-hidden />
-											</Button>
-											<Button type="button" size="icon-xs" variant="ghost" aria-label={t('删掉 {name}', { name: service.name })} title={others.length ? t('{ai} 不用它了', { ai }) : t('删掉')} onClick={() => remove(service)}>
-												<Trash2 aria-hidden />
-											</Button>
-										</span>
-									</div>
-									{expanded && (
-										<div className="ml-[38px] border-t border-border pt-2">
-											<ServiceDetails service={service} codexList={codexList} busy={switching === service.id} protocol={shown ? protocolOf(kind, service, shown.speaks) : null} test={tests[service.id] ?? null} onTest={() => void test(service)} onSource={(source) => void switchSource(service, source)} onShown={onShown} />
-										</div>
-									)}
-								</li>
-							);
-						})}
-					</ul>
-					{shown && !services.length && (
-						<div className="grid gap-2 rounded-md border border-dashed border-border px-3 py-2.5" data-testid="services-empty">
-							<p className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('填一次 key，{ai} 就能用这些家的模型；给别的 AI 加过的 key 不用再填。', { ai })}</p>
-							<div className="flex flex-wrap gap-1.5" role="list" aria-label={t('常用的')}>
-								{common.map((entry) => (
-									<button key={entry.id} type="button" role="listitem" data-quick-pick={entry.id} aria-label={entry.name} className="flex h-7 items-center gap-1.5 rounded-md border border-border bg-background pr-2.5 pl-1 text-(length:--retainnote-fs-caption) text-foreground transition-colors hover:bg-(--retainnote-hover)" onClick={() => start(entry.id)}>
-										<ServiceLogo logo={entry.logo} name={entry.name} className="size-5 border-0 [&_svg]:size-3.5" />
-										{entry.short ?? entry.name}
-									</button>
-								))}
-								<button type="button" className="flex h-7 items-center rounded-md px-2 text-(length:--retainnote-fs-caption) text-muted-foreground transition-colors hover:bg-(--retainnote-hover) hover:text-foreground" onClick={() => setStep({ at: 'gallery' })}>
-									{t('全部…')}
-								</button>
-							</div>
-						</div>
-					)}
-					<Result said={said} />
-				</>
 			)}
-		</AgentPanelCard>
+			{/* The list stays mounted under the form (hidden): what is in it goes on (OpenCode's download), opened rows stay open. */}
+			<div className={cn('grid gap-2', stepping && 'hidden')}>
+				<div role="radiogroup" aria-label={t('{ai} 的新对话用哪个', { ai })} className="grid divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
+					<div data-agent-service={ownId || undefined} data-testid={own?.testId} data-settings-card={own?.card} className={ROW}>
+						<div className="flex min-w-0 items-center gap-2.5">
+							<Pick chosen={Boolean(shown) && last === ownId} name={ownName} disabled={!shown} onPick={() => use(ownId, ownName)} />
+							<span className="grid size-7 flex-none place-items-center rounded-md border border-border bg-background">
+								<AgentLogo id={kind} name={ai} />
+							</span>
+							<span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+								<strong className="truncate text-(length:--retainnote-fs-ui) font-medium text-foreground">{ownName}</strong>
+								{own?.said && <span className="min-w-0 text-(length:--retainnote-fs-caption) text-muted-foreground" data-own-said>{own.said}</span>}
+							</span>
+							{own?.actions && <span className="flex flex-none items-center gap-1">{own.actions}</span>}
+						</div>
+						{own?.detail && <div className={cn('min-w-0', UNDER)}>{own.detail}</div>}
+					</div>
+					{services.map((service) => {
+						const preset = presetOf(service.preset);
+						const standing = standingOf(service, preset, tests[service.id] ?? null);
+						const hand = service.extraModels.filter((model) => !service.models.includes(model)).length;
+						const others = service.usedBy.filter((each) => each !== kind);
+						const expanded = open === service.id;
+						const speaks = PROTOCOLS.filter((name) => service.protocols[name]);
+						/** Codex's list of it (its page only). */
+						const codexList = codexLists(kind, shown) ? (service.codexCatalog ?? null) : null;
+						const protocol = shown ? protocolOf(kind, service, shown.speaks) : null;
+						const model = service.model || service.choices[0] || '';
+						return (
+							<div key={service.id} data-agent-service={service.id} data-service={service.id} className={ROW}>
+								<div className="flex min-w-0 items-center gap-2.5">
+									<Pick chosen={last === service.id} name={service.name} onPick={() => use(service.id, service.name)} />
+									<button type="button" className="flex min-w-0 flex-1 items-center gap-2.5 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-ring/40" aria-expanded={expanded} aria-label={t('展开 {name}', { name: service.name })} onClick={() => setOpen(expanded ? null : service.id)}>
+										<ServiceLogo logo={preset?.logo} name={service.name} />
+										<span className="grid min-w-0 flex-1 gap-0.5">
+											<span className="flex min-w-0 items-baseline gap-2 text-(length:--retainnote-fs-ui)">
+												<strong className="truncate font-medium text-foreground">{service.name}</strong>
+												<span className="min-w-0 truncate text-(length:--retainnote-fs-caption) text-muted-foreground" title={service.baseUrl} data-service-host>
+													{hostOf(service.baseUrl)}
+												</span>
+											</span>
+											<span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-(length:--retainnote-fs-caption) text-muted-foreground" data-service-line>
+												{tagged &&
+													speaks.map((name) => (
+														<span key={name} data-speaks={name} title={protocolName(name)} className="rounded-sm border border-border px-1 leading-4">
+															{protocolTag(name)}
+														</span>
+													))}
+												{codexList ? (
+													<span data-model-count data-codex-summary={codexList.source} title={t('Codex 的模型列表：{summary}', { summary: codexSummary(codexList) })}>
+														{codexSummary(codexList)}
+													</span>
+												) : (
+													<span data-model-count title={t('目录里 {listed} 个，手填 {hand} 个', { listed: service.models.length, hand })}>
+														{hand ? t('目录 {listed} · 手填 {hand}', { listed: service.models.length, hand }) : t('目录 {listed} 个模型', { listed: service.models.length })}
+													</span>
+												)}
+												<StateLine tone={standing.tone}>{standing.word}</StateLine>
+												{codexList?.error && (
+													<span className="flex-none" data-codex-list-error={codexList.error.code}>
+														<StateLine tone="error">{t('列表没更新成：{reason}', { reason: codexFailureReason(codexList.error.code) })}</StateLine>
+													</span>
+												)}
+												{others.length > 0 && <span data-used-by>{t('{names} 也在用', { names: others.map(kindName).join('、') })}</span>}
+											</span>
+										</span>
+									</button>
+									<DropdownMenu>
+										<DropdownMenuTrigger asChild>
+											<Button type="button" size="icon-xs" variant="ghost" className="flex-none" data-service-menu aria-label={t('{name} 的更多操作', { name: service.name })} title={t('更多操作')}>
+												<Ellipsis aria-hidden />
+											</Button>
+										</DropdownMenuTrigger>
+										<DropdownMenuContent align="end" className="min-w-36">
+											<DropdownMenuItem onSelect={() => start(service.preset, service)}>
+												<Pencil aria-hidden />
+												{t('改')}
+											</DropdownMenuItem>
+											<DropdownMenuItem onSelect={() => void refresh(service)}>
+												<RefreshCw aria-hidden />
+												{t('刷新模型')}
+											</DropdownMenuItem>
+											<DropdownMenuItem disabled={!model || !protocol} onSelect={() => void test(service, true)}>
+												<FlaskConical aria-hidden />
+												{t('测一下')}
+											</DropdownMenuItem>
+											<DropdownMenuSeparator />
+											<DropdownMenuItem variant="destructive" onSelect={() => window.setTimeout(() => remove(service))}>
+												<Trash2 aria-hidden />
+												{others.length ? t('{ai} 不用它了', { ai }) : t('删掉')}
+											</DropdownMenuItem>
+										</DropdownMenuContent>
+									</DropdownMenu>
+								</div>
+								{expanded && (
+									<div className="ml-[30px] border-t border-border pt-2">
+										<ServiceDetails service={service} codexList={codexList} busy={switching === service.id} protocol={protocol} test={tests[service.id] ?? null} onTest={() => void test(service)} onSource={(source) => void switchSource(service, source)} onShown={onShown} />
+									</div>
+								)}
+							</div>
+						);
+					})}
+					<div className="grid gap-2 px-3 py-2" data-add-service>
+						<button type="button" className="-mx-1 flex h-7 w-fit items-center gap-2.5 rounded-md px-1 pr-2 text-(length:--retainnote-fs-ui) text-muted-foreground transition-colors hover:bg-(--retainnote-hover) hover:text-foreground disabled:opacity-50" disabled={!shown} onClick={() => setStep({ at: 'gallery' })}>
+							<span className="grid size-5 flex-none place-items-center">
+								<Plus aria-hidden className="size-3.5" />
+							</span>
+							{t('加一家')}
+						</button>
+						{shown && !services.length && (
+							<div className={cn('grid gap-2', 'pl-[30px]')} data-testid="services-empty">
+								<p className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('填一次 key，{ai} 就能用这些家的模型；给别的 AI 加过的 key 不用再填。', { ai })}</p>
+								<div className="flex flex-wrap gap-1.5" role="list" aria-label={t('常用的')}>
+									{common.map((entry) => (
+										<button key={entry.id} type="button" role="listitem" data-quick-pick={entry.id} aria-label={entry.name} className="flex h-7 items-center gap-1.5 rounded-md border border-border bg-background pr-2.5 pl-1 text-(length:--retainnote-fs-caption) text-foreground transition-colors hover:bg-(--retainnote-hover)" onClick={() => start(entry.id)}>
+											<ServiceLogo logo={entry.logo} name={entry.name} className="size-5 border-0 [&_svg]:size-3.5" />
+											{entry.short ?? entry.name}
+										</button>
+									))}
+								</div>
+							</div>
+						)}
+					</div>
+				</div>
+				<p className="flex items-center gap-1.5 text-(length:--retainnote-fs-caption) text-muted-foreground" data-pick-legend>
+					<span aria-hidden className="grid size-3.5 place-items-center rounded-full border border-foreground">
+						<span className="size-1.5 rounded-full bg-foreground" />
+					</span>
+					{t('新对话默认用它；每个对话用哪个，在 AI 面板的模型菜单里换。')}
+				</p>
+			</div>
+			<Result said={said} />
+		</section>
 	);
 }
 

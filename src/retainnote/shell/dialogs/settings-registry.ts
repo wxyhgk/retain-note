@@ -91,9 +91,16 @@ const SERVICE_AIS: Array<[string, string]> = [
 const CARDS_BEFORE: Record<string, string> = { 'ai-services': 'agent-services-pi' };
 export const cardNow = (card: string): string => CARDS_BEFORE[card] ?? card;
 
+/**
+ * Cards on another page than the part they were asked by: what was 设置 › AI › 通用 (新对话默认用, 便宜的模型, 重启后接着做)
+ * is on 设置 › 通用 since 2026-12-03 (openSettings('ai-models', 'agents-go-on') lands there).
+ */
+const CARD_PAGES: Record<string, SettingsPage> = { 'agents-default': 'general', 'agents-cheap-model': 'general', 'agents-go-on': 'general' };
+
 /** Where `section` (a page, or an old part) is: its page, and the card asked for (`card`, else the old part's). */
 export function placeOf(section: SettingsSection, card?: string): { page: SettingsPage; card?: string } {
 	if (card) card = cardNow(card);
+	if (card && CARD_PAGES[card]) return { page: CARD_PAGES[card], card };
 	if ((PAGES as string[]).includes(section)) return { page: section as SettingsPage, ...(card ? { card } : {}) };
 	const old = OLD[section as OldSection] ?? { page: 'general' as const };
 	const pointed = card || old.card;
@@ -107,7 +114,7 @@ export const PAGE_ICONS: Record<SettingsPage, LucideIcon> = { general: Settings2
 export function pageInfo(page: SettingsPage): { label: string; description: string } {
 	switch (page) {
 		case 'general':
-			return { label: t('通用'), description: t('界面语言、外观，和在页面里打字时的帮手。') };
+			return { label: t('通用'), description: t('界面语言、外观、打字时的帮手，和所有 AI 都一样的设置。') };
 		case 'ai':
 			return { label: 'AI', description: t('左边选一个 AI，右边是它的设置。key 和账号只存在这台电脑上。') };
 		case 'auto':
@@ -134,6 +141,9 @@ export function settingsCards(): SettingsCardEntry[] {
 		{ id: 'theme', page: 'general', label: t('外观'), icon: Palette, words: t('theme dark light 暗色 亮色 深色 浅色 黑 白 夜间 外观 主题 字号 字体大小 字大 放大 缩小 font size zoom') },
 		{ id: 'editing', page: 'general', label: t('编辑'), icon: PencilLine, words: t('editing typing 编辑 输入 打字 括号 引号 配对 自动 空格 中英文 pangu markdown 快捷') },
 		{ id: 'files', page: 'general', label: t('打开文件'), icon: FileSymlink, words: t('file open 文件 打开 默认程序 finder vscode 附件 链接 点击') },
+		// What is the same for every AI (AiGeneralSettings.tsx): on 通用, not under the AIs.
+		{ id: 'agents-default', page: 'general', label: t('新对话默认用'), icon: Star, words: t('default 默认 新对话 ai 面板 通用') },
+		{ id: 'agents-go-on', page: 'general', label: t('重启后接着做'), icon: RotateCcw, words: t('restart resume 重启 接着做 继续 通用 ai') },
 
 		{ id: 'opencode', page: 'ai', label: 'OpenCode', icon: Bot, words: t('opencode 免费 free 下载 不用登录') },
 		{ id: 'deepseek', page: 'ai', label: 'DeepSeek', icon: Bot, words: t('deepseek 账号 登录 余额 充值 dsh harness 推荐') },
@@ -141,9 +151,7 @@ export function settingsCards(): SettingsCardEntry[] {
 		{ id: 'claude', page: 'ai', label: 'Claude Code', icon: Bot, words: t('claude anthropic key 账号 登录 订阅 pro max 服务') },
 		{ id: 'codex', page: 'ai', label: 'Codex', icon: Bot, words: t('codex chatgpt openai 账号 登录 订阅 responses') },
 		// What each AI runs on (ServicesSettings.tsx AgentServices): its own setting and the services added for it.
-		...SERVICE_AIS.map(([kind, name]) => ({ id: `agent-services-${kind}`, page: 'ai' as const, label: t('{ai} 用哪家的模型', { ai: name }), icon: KeyRound, words: t('service key api 模型 服务 服务商 供应商 地址 中转 网关 加一个 deepseek kimi 智谱 通义 千问 minimax openrouter openai anthropic gemini 硅基流动 火山 豆包 小米 ollama') })),
-		{ id: 'agents-default', page: 'ai', label: t('新对话默认用'), icon: Star, words: t('default 默认 新对话 ai 面板 通用') },
-		{ id: 'agents-go-on', page: 'ai', label: t('重启后接着做'), icon: RotateCcw, words: t('restart resume 重启 接着做 继续 通用') },
+		...SERVICE_AIS.map(([kind, name]) => ({ id: `agent-services-${kind}`, page: 'ai' as const, label: t('{ai} 用哪个模型来源', { ai: name }), icon: KeyRound, words: t('service key api 模型 服务 服务商 供应商 地址 中转 网关 加一个 加一家 来源 deepseek kimi 智谱 通义 千问 minimax openrouter openai anthropic gemini 硅基流动 火山 豆包 小米 ollama') })),
 		{ id: 'ai-vision', page: 'ai', label: t('识别图片'), icon: ScanText, words: t('ai key claude openai deepseek 识别 图片 公式 ocr 模型 接口 vision') },
 		{ id: 'ai-search', page: 'ai', label: t('按意思搜'), icon: ScanSearch, words: t('semantic embedding 向量 语义 搜索 意思 索引 bge ollama siliconflow 硅基流动 rag 知识库') },
 		{ id: 'ai-usage', page: 'ai', label: t('用量'), icon: ChartColumnBig, words: t('usage cost token 用量 花费 费用 统计 账单 钱 多少') },
