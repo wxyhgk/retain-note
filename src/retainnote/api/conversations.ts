@@ -327,7 +327,19 @@ export type AiServicesShown = {
 export type ServiceTried = { ok: true; answered: string } | { ok: false; why: string; keyRefused?: boolean; unsupported?: boolean };
 export type ServiceChecked = { model: string; models: string[]; listed: boolean; keyStyle: string; protocols: Record<ServiceProtocol, ServiceTried>; usedBy: ServiceKind[] };
 /** A service as typed: a new one without `id`; a key left empty keeps the one saved; `kind`: the AI it is added for. */
-export type AiServiceChange = { kind?: ServiceKind; id?: string; preset?: string; name?: string; baseUrl?: string; anthropicUrl?: string; apiKey?: string; model?: string; fast?: string; extraModels?: string[]; hidden?: string[]; protocols?: Record<ServiceProtocol, boolean> };
+export type AiServiceChange = { kind?: ServiceKind; id?: string; preset?: string; name?: string; baseUrl?: string; anthropicUrl?: string; apiKey?: string; keyStyle?: 'bearer' | 'x-api-key'; model?: string; fast?: string; extraModels?: string[]; hidden?: string[]; protocols?: Record<ServiceProtocol, boolean> };
+type ServiceProbeFailure = {
+	ok: false;
+	protocol: ServiceProtocol;
+	code: 'unauthorized' | 'unsupported' | 'network_error' | 'http_error' | 'invalid_response' | 'response_too_large' | 'model_unavailable' | 'stream_required' | 'response_failed' | 'response_incomplete';
+	why: string;
+	status?: number;
+};
+type ServiceCatalogSuccess = { ok: true; protocol: ServiceProtocol; models: string[] };
+export type ServiceCatalog = ServiceCatalogSuccess | ServiceProbeFailure;
+export type ServiceModelTest = { model: string } & (
+	{ ok: true; protocol: ServiceProtocol; answered: string; keyStyle?: 'bearer' | 'x-api-key' } | ServiceProbeFailure
+);
 /** What the model menu offers an AI: its own setting, each service it can use with the models it offers. */
 export type ServicesForAgent = {
 	own: { id: string; name: string } | null;
@@ -349,6 +361,18 @@ export function checkAiService(change: AiServiceChange): Promise<ServiceChecked>
 	return request('/api/retainnote/ai-services/check', jsonOptions('POST', change));
 }
 
+export function configureAiService(change: AiServiceChange): Promise<AiServicesShown & { saved: string }> {
+	return request('/api/retainnote/ai-services/configure', jsonOptions('POST', change));
+}
+
+export function listAiServiceModels(change: AiServiceChange & { protocol: ServiceProtocol }): Promise<ServiceCatalog> {
+	return request('/api/retainnote/ai-services/models', jsonOptions('POST', change));
+}
+
+export function testAiServiceModel(change: AiServiceChange & { protocol: ServiceProtocol; model: string }): Promise<ServiceModelTest> {
+	return request('/api/retainnote/ai-services/test', jsonOptions('POST', change));
+}
+
 /** What is changed of a service without asking it (its name, models hidden or typed, the APIs it speaks). */
 export function updateAiService(id: string, change: Omit<AiServiceChange, 'id' | 'apiKey' | 'baseUrl' | 'anthropicUrl'>): Promise<AiServicesShown> {
 	return request(`/api/retainnote/ai-services/${encodeURIComponent(id)}/update`, jsonOptions('POST', change));
@@ -357,6 +381,10 @@ export function updateAiService(id: string, change: Omit<AiServiceChange, 'id' |
 /** Its models listed again. */
 export function refreshAiService(id: string): Promise<AiServicesShown & { listed: number }> {
 	return request(`/api/retainnote/ai-services/${encodeURIComponent(id)}/refresh`, jsonOptions('POST', {}));
+}
+
+export function refreshAiServiceCatalog(id: string, protocol: ServiceProtocol): Promise<(AiServicesShown & ServiceCatalogSuccess & { listed: number }) | ServiceProbeFailure> {
+	return request(`/api/retainnote/ai-services/${encodeURIComponent(id)}/refresh`, jsonOptions('POST', { protocol }));
 }
 
 /** One saved (for another AI) given to `agent` too, its key as saved (「用已存的 key」). */

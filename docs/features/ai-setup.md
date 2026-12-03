@@ -79,6 +79,21 @@ AI 面板的输入框和对话显示在 [ai-panel.md](ai-panel.md)。
 - **代码**：`src/retainnote/server/ai/service-probe.mjs`（`modelsOf`、`NOT_CHAT`）；`src/retainnote/server/ai/ai-services.mjs`（`choicesOf`、`refresh`、`update` 的 `hidden`）
 - **测试**：`src/retainnote/server/ai/ai-services.test.mjs`（「its models listed again」）
 
+### 服务设置的独立操作
+
+服务设置可以分别保存配置、获取模型目录和测试指定模型。这组接口沿用 `/api/retainnote/ai-services` 前缀。设置页现有的保存和检查调用仍可用。
+
+| 操作 | POST 路径 | 请求与结果 |
+|---|---|---|
+| 保存配置 | `/configure` | 传服务表单。自定义服务首次保存时提交 `protocols`，预设服务可用预设协议。返回服务列表和 `saved`。保存过程只写本地设置。 |
+| 获取草稿的模型目录 | `/models` | 传服务表单和 `protocol`，可带 `id` 复用已保存的 key。返回 `{ ok, protocol, models }` 或获取目录的失败原因。 |
+| 刷新已保存的目录 | `/:id/refresh` | 传 `{ protocol }`。成功时更新服务目录，返回服务列表和 `listed`。失败时保留上次目录和手填模型。 |
+| 测试指定模型 | `/test` | 传服务表单或 `id`，并指定 `protocol` 和 `model`。返回该模型的试调结果。Anthropic 测试成功时也返回实际使用的 `keyStyle`，表单保存时可以提交。 |
+
+协议值为 `chat`、`responses` 或 `anthropic`。Chat Completions 和 Responses 共用 OpenAI 模型目录。目录查询和单模型试调的上游失败以 `{ ok: false, protocol, code, why, status? }` 返回，请检查 `ok`。例如 `unsupported` 表示接口不可用，`unauthorized` 表示鉴权被拒绝，`model_unavailable` 表示试调时指定模型不可用。配置校验失败仍走 HTTP 错误。
+
+前端可以从 `usedBy` 显示协议上能连接的 Agent，用 `models` 统计目录模型，用 `extraModels` 显示手填模型。指定模型的可用状态来自 `/test`，表单改动后应重新测试。客户端封装在 [conversations.ts](../../src/retainnote/api/conversations.ts)。
+
 ### 哪个 AI 能用哪家服务
 - **怎么用**：看服务说的接口：Claude Code 只说 Anthropic Messages；Codex 只说 Responses；pi 三种都行；OpenCode 要 Chat Completions 或 Anthropic Messages；DeepSeek（DeepSeek Harness）只用 DeepSeek 账号，不用这里的服务。一个 AI 只用给它加了的（而且说得通的）那几家；在它的「用哪家的模型」里点「新对话用它」就是它的新对话用的那家。
 - **怎么交给各个 AI**：

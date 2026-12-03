@@ -2,10 +2,11 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { chmod, readFile, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 
 import { readSettings, updateSettings } from '@blog/kernel/settings-file.mjs';
 import presets from './model-presets.json' with { type: 'json' };
-import { ADDRESS, fail, probeService, PROTOCOLS, trimmed, anthropicAt, listModels } from './service-probe.mjs';
+import { fail, probeService, PROTOCOLS, trimmed, anthropicAt, listModels, listProtocolModels, serviceAddress, testProtocol } from './service-probe.mjs';
 import { t } from '@blog/i18n/index.mjs';
 
 /**
@@ -58,6 +59,15 @@ const text = (value) => (typeof value === 'string' ? value.trim() : '');
 const strings = (value) => [...new Set((Array.isArray(value) ? value : typeof value === 'string' ? value.split(/[\n,，]/u) : []).map(text).filter(Boolean))];
 const object = (value) => (value && typeof value === 'object' && !Array.isArray(value) ? value : {});
 export const presetOf = (id) => SERVICE_PRESETS.find((entry) => entry.id === id) ?? SERVICE_PRESETS.find((entry) => entry.id === 'custom');
+
+function requireProtocol(protocol) {
+	if (!PROTOCOLS.includes(protocol)) throw fail(t('请选择 Chat Completions、Responses 或 Anthropic Messages'));
+	return protocol;
+}
+
+function changedDuringRequest() {
+	return Object.assign(fail(t('服务在请求期间已修改，请刷新后重试'), 409), { code: 'service-changed' });
+}
 
 /** Each AI's own setting, as the page names it. */
 export function ownNames() {
@@ -406,9 +416,10 @@ export class AiServices {
 		const preset = presetOf(change.preset ?? was?.preset);
 		const baseUrl = trimmed(change.baseUrl) || was?.baseUrl || preset.openai;
 		if (!baseUrl) throw fail(t('要填接口地址'));
-		if (!ADDRESS.test(baseUrl)) throw fail(t('接口地址要以 http:// 或 https:// 开头'));
+		if (!serviceAddress(baseUrl)) throw fail(t('接口地址要以 http:// 或 https:// 开头'));
 		const anthropicUrl = change.anthropicUrl !== undefined ? trimmed(change.anthropicUrl) : was ? was.anthropicUrl : preset.anthropic;
-		if (anthropicUrl && !ADDRESS.test(anthropicUrl)) throw fail(t('接口地址要以 http:// 或 https:// 开头'));
+		if (anthropicUrl && !serviceAddress(anthropicUrl)) throw fail(t('接口地址要以 http:// 或 https:// 开头'));
+		if (change.keyStyle !== undefined && !['bearer', 'x-api-key'].includes(change.keyStyle)) throw fail(t('请选择 Bearer 或 x-api-key 鉴权'));
 		const apiKey = text(change.apiKey) || was?.apiKey || '';
 		if (!apiKey && !preset.noKey && preset.id !== 'custom') throw fail(t('要填 API key'));
 		const host = hostOf(baseUrl);
@@ -421,7 +432,7 @@ export class AiServices {
 			baseUrl,
 			anthropicUrl,
 			apiKey,
-			keyStyle: was?.keyStyle ?? (preset.keyStyle === 'x-api-key' ? 'x-api-key' : 'bearer'),
+			keyStyle: change.keyStyle ?? was?.keyStyle ?? (preset.keyStyle === 'x-api-key' ? 'x-api-key' : 'bearer'),
 			model: change.model !== undefined ? text(change.model) : was?.model ?? '',
 			fast: change.fast !== undefined ? text(change.fast) : was?.fast ?? '',
 			extraModels: change.extraModels !== undefined ? strings(change.extraModels) : was?.extraModels ?? [],
@@ -429,6 +440,39 @@ export class AiServices {
 		};
 		const asked = change.protocols && typeof change.protocols === 'object' ? Object.fromEntries(PROTOCOLS.map((name) => [name, change.protocols[name] === true])) : null;
 		return { draft, was, preset, asked };
+	}
+
+	/** Saves the service the user configured. The optional directory lookup and model test have their own actions. */
+	async configure(change) {
+		const { draft, was, preset, asked } = await this.#draft(change);
+		const protocols = asked ?? was?.protocols ?? Object.fromEntries(PROTOCOLS.map((name) => [name, preset.protocols.includes(name)]));
+		if (!PROTOCOLS.some((name) => protocols[name])) throw fail(t('请至少选择一种接口'));
+		const protocolsBy = asked ? 'author' : was?.protocolsBy ?? 'known';
+		const catalogChanged = !was || ['baseUrl', 'anthropicUrl', 'apiKey', 'keyStyle', 'preset'].some((key) => was[key] !== draft[key]) || !isDeepStrictEqual(was.protocols, protocols);
+		const testChanged = catalogChanged || was.model !== draft.model;
+		const service = { ...draft, protocols, protocolsBy, models: catalogChanged ? [] : draft.models, checked: testChanged ? null : draft.checked };
+		await this.#write(({ services, last }) => {
+			const current = services.find((entry) => entry.id === draft.id);
+			if (was ? !isDeepStrictEqual(was, current) : current) throw changedDuringRequest();
+			return { last, services: was ? services.map((entry) => entry.id === draft.id ? service : entry) : [...services, service] };
+		});
+		return { ...(await this.shown()), saved: service.id };
+	}
+
+	/** Reads a directory for the form, including an unsaved service. A saved directory is updated via refresh. */
+	async models(change) {
+		const protocol = requireProtocol(change?.protocol);
+		const { draft } = await this.#draft(change);
+		return { protocol, ...(await listProtocolModels(draft, protocol, this.fetch)) };
+	}
+
+	/** Tests one model on one protocol. The result belongs to this request, including when a draft is being edited. */
+	async testModel(change) {
+		const protocol = requireProtocol(change?.protocol);
+		const { draft } = await this.#draft(change);
+		const model = text(change.model);
+		if (!model) throw fail(t('请选择或填写要测试的模型'));
+		return { protocol, model, ...(await testProtocol(draft, protocol, model, this.fetch)) };
 	}
 
 	/**
@@ -465,6 +509,8 @@ export class AiServices {
 		const service = { ...base, ...(same ? {} : { name: draft.name }), protocols, protocolsBy: asked ? 'author' : 'check', keyStyle: checked.keyStyle, models: checked.models.length ? checked.models : draft.models, model: base.model || draft.model || checked.model, checked: new Date().toISOString(), ...(kinds ? { kinds } : {}) };
 		await this.#write(({ services, last }) => {
 			const at = services.findIndex((entry) => entry.id === service.id);
+			const before = was ?? same;
+			if (before ? !isDeepStrictEqual(before, services[at]) : at >= 0) throw changedDuringRequest();
 			return { last, services: at < 0 ? [...services, service] : services.map((entry, index) => (index === at ? service : entry)) };
 		});
 		return { ...(await this.shown()), saved: service.id, checked: { ...checked, usedBy: kindsAble(service) } };
@@ -515,14 +561,28 @@ export class AiServices {
 	}
 
 	/** Its models listed again (刷新模型): those it lists now, the others kept as they were. */
-	async refresh(id) {
+	async refresh(id, protocol) {
 		const { services } = await this.kept();
 		const service = services.find((entry) => entry.id === id);
 		if (!service) throw fail(t('没有这个服务'), 404);
+		if (protocol !== undefined) {
+			requireProtocol(protocol);
+			if (!serviceAddress(service.baseUrl) || (service.anthropicUrl && !serviceAddress(service.anthropicUrl))) throw fail(t('接口地址要以 http:// 或 https:// 开头'));
+			const catalog = await listProtocolModels(service, protocol, this.fetch);
+			if (!catalog.ok) return { ...catalog, protocol };
+			await this.#write(({ services: all, last }) => {
+				if (!isDeepStrictEqual(service, all.find((entry) => entry.id === id))) throw changedDuringRequest();
+				return { last, services: all.map((entry) => entry.id === id ? { ...entry, models: catalog.models } : entry) };
+			});
+			return { ...(await this.shown()), ...catalog, protocol, listed: catalog.models.length };
+		}
 		const listing = await listModels(service, this.fetch);
 		if (listing.refused) throw fail(t('{name} 不认这个 key（{status}）：{message}', { name: service.name, status: listing.refused.status, message: listing.refused.said }), 502);
 		if (!listing.listed) throw fail(t('{name} 没有列出模型：它不支持 GET /models，在「手填的模型」里填', { name: service.name }), 502);
-		await this.#write(({ services: all, last }) => ({ last, services: all.map((entry) => (entry.id === id ? { ...entry, models: listing.models } : entry)) }));
+		await this.#write(({ services: all, last }) => {
+			if (!isDeepStrictEqual(service, all.find((entry) => entry.id === id))) throw changedDuringRequest();
+			return { last, services: all.map((entry) => entry.id === id ? { ...entry, models: listing.models } : entry) };
+		});
 		return { ...(await this.shown()), listed: listing.models.length };
 	}
 
