@@ -86,6 +86,9 @@ test('an AI’s tasks are steps of its timeline, following each as it goes: the 
 	await expect(paid.locator('.ai-delegate-status')).toHaveText('完成');
 	await expect(paid.locator('.ai-delegate-facts')).toHaveText('1.5K tokens · $0.420');
 	await expect(group(page).locator('.ai-delegate-count')).toHaveText('1 个在跑 · 1 个完成');
+	// The stand-in waits for them (get_delegation_status, going on): said by the group, not a row of its own.
+	await expect(view(page).locator('[data-step-key^="wait-"]')).toHaveCount(0);
+	await expect(view(page).locator('.activity-timeline')).not.toContainText('get_delegation_status');
 
 	// Opened: what was sent to it, and what it said.
 	await paid.locator('.activity-row-toggle').click();
@@ -263,7 +266,8 @@ test('a task that failed says what went wrong and what to do, the service\'s wor
 	const noKey = view(page).locator('li.ai-delegate[data-trouble="no-key"]');
 	await expect(noKey.locator('.ai-delegate-status')).toHaveAttribute('data-tone', 'bad');
 	await expect(noKey.getByRole('button', { name: '去设置' })).toBeVisible();
-	await expect(group(page).locator('.ai-delegate-count')).toHaveText('2 个失败');
+	// (Its wait for the first between them is no step: the three one group.)
+	await expect(group(page).locator('.ai-delegate-count')).toHaveText('3 个失败');
 	await expect(group(page).getByRole('button', { name: '全部重试' })).toBeVisible();
 
 	// 重试: the same task, AI and model again; the step its latest try.
@@ -272,7 +276,7 @@ test('a task that failed says what went wrong and what to do, the service\'s wor
 	await expect(again.locator('.ai-delegate-tries')).toHaveText('第 2 次');
 	await expect(again).toHaveAttribute('data-task', 'completed');
 	await expect(view(page).locator('li.ai-delegate')).toHaveCount(3);
-	await expect(group(page).locator('.ai-delegate-count')).toHaveText('1 个完成 · 1 个失败');
+	await expect(group(page).locator('.ai-delegate-count')).toHaveText('1 个完成 · 2 个失败');
 	await expect(group(page).getByRole('button', { name: '重试失败的' })).toBeVisible();
 
 	// Side by side: the failed one says what went wrong, and can be tried again there.
@@ -290,8 +294,11 @@ test('any AI delegates, not only pi: the Claude stand-in hands a task to the pi 
 	const given = step(page, '比较甲乙方案');
 	await expect(given).toHaveCount(1);
 	await expect(given).toHaveAttribute('data-task', 'completed');
-	// Its call (mcp__retainnote__delegate_to_agent) is the task's step: not a second step of its own.
+	// Its call (mcp__retainnote__delegate_to_agent) is the task's step: not a second step of its own; its wait for the
+	// result (mcp__retainnote__get_delegation_status) no step at all beside it, nor the tool's name anywhere.
 	await expect(view(page).locator('[data-step-key^="delegate-"]')).toHaveCount(1);
+	await expect(view(page).locator('[data-step-key^="wait-"]')).toHaveCount(0);
+	await expect(view(page).locator('.activity-timeline')).not.toContainText('get_delegation_status');
 	await expect(given.locator('.activity-verb')).toHaveText('交给');
 	await expect(given.locator('.ai-delegate-facts')).toHaveText('1.5K tokens · $0.420');
 	// What it said, back in the Claude stand-in's answer (by get_delegation_status).

@@ -14,7 +14,7 @@ import type { ConversationItem, Delegation } from '@blog/agent-protocol/conversa
 import { oneLine, toolDetail } from '../live-title.ts';
 import { commandOf, exitOf } from '../tool-words.ts';
 import { lineCounts } from '../tool-output.ts';
-import { delegationStepStatus } from '../team.ts';
+import { delegationStepStatus, isDelegationWait } from '../team.ts';
 
 type ToolItem = Extract<ConversationItem, { kind: 'tool' }>;
 type PermissionItem = Extract<ConversationItem, { kind: 'permission' }>;
@@ -419,7 +419,10 @@ export function activitySteps(items: ConversationItem[], relative: (path: string
 		else steps.push({ key: item.id, item });
 	}
 	for (const shown of delegations?.extra ?? []) steps.push(delegationStep(shown, null));
-	return steps;
+	// Its waits for them (get_delegation_status), beside the tasks' own steps: not rows of their own (each task's step says
+	// how it is); one that failed is kept, as a failure is.
+	if (!steps.some((step) => step.delegation)) return steps;
+	return steps.filter((step) => !(step.item.kind === 'tool' && !step.delegation && isDelegationWait(step.item) && step.tool?.status !== 'failed'));
 }
 
 /* ---- What the turn did (codeg's summarize.ts) ---- */

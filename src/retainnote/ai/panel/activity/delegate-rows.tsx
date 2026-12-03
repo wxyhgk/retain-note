@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { Ban, Columns3, MessageSquare, RotateCcw, Sparkles, Square } from 'lucide-react';
+import { Ban, Columns3, Hourglass, MessageSquare, RotateCcw, Sparkles, Square } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { Delegation } from '@blog/agent-protocol/conversation.ts';
@@ -9,14 +9,14 @@ import { Markdown, relativeTo, useItems, useTeam } from '../item-base';
 import { Changes } from '../Changes';
 import { lasted } from '../tool-words';
 import { billingWords, OutputFolder, spentDetail, spentWords, statusOf, statusWords, stepShown, TroubleSaid, useNow } from '../TeamCard';
-import { countsWords, delegationTrouble, isActive, isFailed, teamCounts } from '../team';
+import { countsWords, delegationTrouble, isActive, isFailed, teamCounts, waitsLong } from '../team';
 import type { DelegationStep } from '../panel-types';
 import { ActivityMembers, ActivityRow, useGroupPlace } from './activity-row';
 import { DetailBox } from './detail-box';
 import { useDisclosure } from './disclosure-store';
 import { isLiveStatus, type ActivityStep, type DelegationShown, type StepStatus } from './model';
 import { RailIcon } from './rail-icon';
-import { DELEGATE_ICON, kindText, statusText } from './step-visuals';
+import { DELEGATE_ICON, kindText, statusText, ToolFigure } from './step-visuals';
 
 /**
  * A task an AI gave to another AI (delegate_to_agent), a step of its turn's timeline as its other steps are (the
@@ -324,6 +324,24 @@ export const DelegateGroupRow = memo(function DelegateGroupRow({ groupKey, steps
 						</span>
 					))}
 				</span>
+			</span>
+		</ActivityRow>
+	);
+});
+
+/**
+ * A wait for the tasks given out (get_delegation_status) where their own steps are not beside it (after something said
+ * in between, or one that failed): one line in words, 「等子 AI 的结果」 (or 「看子 AI 做得怎样」 when it only asked), not
+ * the tool's name and arguments.
+ */
+export const DelegationWaitRow = memo(function DelegationWaitRow({ step }: { step: ActivityStep }) {
+	const tool = step.tool!;
+	const live = isLiveStatus(tool.status);
+	const waits = step.item.kind === 'tool' && waitsLong(step.item);
+	return (
+		<ActivityRow stepKey={step.key} status={tool.status} attributes={{ 'data-kind': 'delegation-wait', 'data-tool': step.item.id }} marker={<RailIcon icon={Hourglass} status={tool.status} label={`${kindText('delegate')}, ${statusText(tool.status)}`} />} trailing={<ToolFigure tool={tool} />}>
+			<span className="activity-label">
+				<span className={cn('activity-verb', live && 'activity-shimmer')}>{waits ? (live ? t('正在等子 AI 的结果') : t('等子 AI 的结果')) : t('看子 AI 做得怎样')}</span>
 			</span>
 		</ActivityRow>
 	);

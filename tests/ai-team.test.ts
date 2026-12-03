@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { Delegation } from '../packages/agent-protocol/conversation.ts';
-import { countsWords, delegationPlaces, delegationStepStatus, delegationTrouble, firstTryOf, latestTries, teamCounts } from '../src/retainnote/ai/panel/team.ts';
+import { countsWords, delegationPlaces, delegationStepStatus, delegationTrouble, firstTryOf, isDelegationWait, latestTries, teamCounts } from '../src/retainnote/ai/panel/team.ts';
 import { activitySteps, groupActivitySteps, summarizeActivity } from '../src/retainnote/ai/panel/activity/model.ts';
 import type { ConversationItem } from '../packages/agent-protocol/conversation.ts';
 
@@ -118,4 +118,18 @@ test('a task’s step: its status the task’s (at work, waiting for the author,
 	assert.equal(summary.steps, 3);
 	assert.equal(summary.unrecovered, 1);
 	assert.equal(summary.firstUnrecoveredKey, 't2');
+});
+
+test('its waits for the tasks (get_delegation_status, any AI’s spelling) are no step of their own beside the tasks’; one that failed is kept', () => {
+	const wait = (id: string, title: string, input: Record<string, unknown>, status = 'completed') => ({ kind: 'tool', id, title, toolKind: 'other', status, content: [], locations: [], rawInput: input, output: '', exitCode: null }) as ConversationItem;
+	assert.equal(isDelegationWait(wait('w1', 'mcp__retainnote__get_delegation_status', { taskIds: ['a'], waitMs: 5000 }) as never), true);
+	assert.equal(isDelegationWait(wait('w2', 'mcp.retainnote.get_delegation_status', {}) as never), true);
+	// pi's own, titled in words: by its arguments.
+	assert.equal(isDelegationWait(wait('w3', '等子 AI 的结果', { taskIds: ['a'], waitMs: 60000 }) as never), true);
+	assert.equal(isDelegationWait(wait('w4', 'Read a.ts', { path: 'a.ts' }) as never), false);
+	const given = { record: task({ id: 'a', status: 'running' }), tries: 1, first: 'a' };
+	const items = [call('t1', {}), wait('w1', 'mcp__retainnote__get_delegation_status', { taskIds: ['a'], waitMs: 5000 }, 'in_progress'), wait('w2', 'mcp__retainnote__get_delegation_status', { taskIds: ['a'] }, 'failed')];
+	assert.deepEqual(activitySteps(items, undefined, { byCall: new Map([['t1', given]]), extra: [] }).map((step) => step.key), ['t1', 'w2']);
+	// No task's step beside it (after something said in between): kept, drawn in words (DelegationWaitRow).
+	assert.deepEqual(activitySteps(items.slice(1), undefined, { byCall: new Map(), extra: [] }).map((step) => step.key), ['w1', 'w2']);
 });

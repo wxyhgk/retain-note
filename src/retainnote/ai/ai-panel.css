@@ -1605,6 +1605,8 @@ pre.ai-compare-error { margin: 0; color: var(--danger); font-size: var(--retainn
 .ai-agent:not(.is-also) .ai-also-face { width: auto; height: auto; border: 0; border-radius: 0; background: none; overflow: visible; }
 .ai-agent:not(.is-also) .ai-also-face > * { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
 .ai-agent.is-also { max-width: 60%; }
+/* As wide as it needs, never past the window less a margin (the side panel at the window's right: 340px and less). */
+.ai-agent-menu { width: min(19rem, calc(100vw - 24px)); }
 .ai-agent-menu-head { display: flex; flex-direction: column; gap: 2px; }
 .ai-agent-menu-hint { color: rgb(var(--gray)); font-weight: 400; }
 .ai-pick-row { display: flex; align-items: center; gap: 2px; border-radius: var(--retainnote-radius-sm); }

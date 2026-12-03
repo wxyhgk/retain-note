@@ -145,6 +145,14 @@ test('in the narrow side panel: the tabs only (no 并排), one answer at a time'
 	await page.locator('#side-tab-ai').click();
 	const pane = page.locator('#side-ai');
 	await say(pane, '环境 先说一句');
+	// The AI menu, opened at the panel's left, whole inside the window (not cut at its right edge).
+	await pane.locator('.ai-agent').click();
+	const opened = (await menu(page).boundingBox())!;
+	const width = page.viewportSize()!.width;
+	expect(opened.x).toBeGreaterThanOrEqual(0);
+	expect(opened.x + opened.width).toBeLessThanOrEqual(width - 8);
+	expect(await menu(page).evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+	await page.keyboard.press('Escape');
 	await askToo(pane, ['pi']);
 	await expect(pane.locator('.ai-agent-label')).toBeHidden();
 	await expect(pane.locator('.ai-agent .ai-also-face')).toHaveCount(2);

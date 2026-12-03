@@ -13,7 +13,8 @@ import { useLiveElapsed } from './use-live-elapsed';
 import { turnWorked } from '../turn-words';
 import { openDisclosures } from './disclosure-store';
 import { activitySteps, approvalOf, disclosureKeysFor, groupActivitySteps, summarizeActivity, type ActivityItem, type ActivityStep, type StepStatus } from './model';
-import { DelegateGroupRow, DelegateRow } from './delegate-rows';
+import { DelegateGroupRow, DelegateRow, DelegationWaitRow } from './delegate-rows';
+import { isDelegationWait } from '../team';
 import { CommandGroupRow, CommandRow, EditRow, ExploreGroupRow, ExploreRow, GenericRow, HostedRow, NoteRow, PlanRow, SubagentsRow, ThoughtRow, toolText, useRelative } from './rows';
 import { kindText, toolIcon } from './step-visuals';
 import { toolNameOf } from '../tool-words';
@@ -210,6 +211,8 @@ const slotToolOf = (step: ActivityStep): string => (step.delegation ? 'delegate_
 
 /** A tool step as the RetainNote draws it, by its kind. */
 function ToolStepRow({ step }: { step: ToolStep }) {
+	// A wait for the tasks given out: in words, not the tool's name.
+	if (!step.delegation && isDelegationWait(step.item)) return <DelegationWaitRow step={step} />;
 	switch (step.tool.kind) {
 		case 'read':
 		case 'search':

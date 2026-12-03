@@ -68,7 +68,7 @@ export function AgentMenu({ state, actions }: { state: PanelState; actions: Pane
 					<ChevronDown aria-hidden />
 				</button>
 			</DropdownMenuTrigger>
-			<DropdownMenuContent side="top" align="start" className="ai-menu ai-agent-menu w-80">
+			<DropdownMenuContent side="top" align="start" collisionPadding={12} className="ai-menu ai-agent-menu">
 				<DropdownMenuLabel className="ai-menu-label ai-agent-menu-head">
 					<span>{t('用哪个 AI')}</span>
 					{!group && <span className="ai-agent-menu-hint">{t('也问：只读，只对下一句，最多 {count} 个', { count: ALSO_MAX })}</span>}

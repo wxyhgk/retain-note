@@ -210,3 +210,22 @@ export function delegationPlaces(items: readonly ToolLike[], delegations: readon
 	}
 	return { byCall, leftover };
 }
+
+/**
+ * A call that asks how the tasks given out are, or waits for them (get_delegation_status: Claude Code's
+ * `mcp__retainnote__get_delegation_status`, Codex's `mcp.retainnote.get_delegation_status`, pi's 「等子 AI 的结果」): by
+ * its name, or its arguments (the tasks' ids, how long to wait). Not a step of its own beside the tasks' (what they are
+ * doing is said by theirs).
+ */
+export function isDelegationWait(item: ToolLike): boolean {
+	if (item.kind !== 'tool') return false;
+	if (/get_delegation_status/u.test(item.title ?? '')) return true;
+	const input = item.rawInput && typeof item.rawInput === 'object' ? (item.rawInput as Record<string, unknown>) : null;
+	return Boolean(input && Array.isArray(input.taskIds) && Object.keys(input).every((key) => key === 'taskIds' || key === 'waitMs'));
+}
+
+/** Whether a wait for the tasks waited (`waitMs`), or only asked how they are. */
+export const waitsLong = (item: ToolLike): boolean => {
+	const input = item.rawInput && typeof item.rawInput === 'object' ? (item.rawInput as Record<string, unknown>) : null;
+	return Boolean(input && Number(input.waitMs) > 0);
+};
