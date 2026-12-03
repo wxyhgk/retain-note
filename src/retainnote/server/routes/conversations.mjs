@@ -178,7 +178,7 @@ export function conversationRoutes(api, { blogRoot, conversations, answerRenderi
 		const chosenModel = typeof model === 'string' && model ? model : null;
 		let service = null;
 		if (kind && typeof provider === 'string' && provider) {
-			if (!(await aiServices.usable(kind, provider))) throw refuse(404, t('没有这个服务：在「设置 › AI › 服务」里加'));
+			if (!(await aiServices.usable(kind, provider))) throw refuse(404, t('没有这个服务：在「设置 › AI」里这个 AI 的页面加'));
 			await aiServices.use(kind, provider, chosenModel ?? '');
 			service = provider;
 		} else if (kind && agent.id !== session.agent.id) service = (await aiServices.last(kind)).service;
@@ -466,10 +466,10 @@ export function conversationRoutes(api, { blogRoot, conversations, answerRenderi
 	});
 	// Whether the accounts (Claude's, ChatGPT's) are logged in.
 	api.get('/panel-models/accounts', () => accountsLoggedIn(conversations.binFolder));
-	// 设置 › AI › 服务 (ai-services.mjs): the services every AI that speaks what they speak uses, the key of each kept
-	// here (never shown); one tried (its models listed, a word asked by each API) before it is saved; its models listed
-	// again; what is changed of it without asking it; one let go; which one each AI's new conversations begin on; what
-	// the model menu offers an AI.
+	// The services of 设置 › AI (ai-services.mjs), added on an AI's page, the key of each kept here (never shown); one
+	// tried (its models listed, a word asked by each API) before it is saved; one saved given to another AI too; its
+	// models listed again; what is changed of it without asking it; one taken from an AI (let go once none has it); which
+	// one each AI's new conversations begin on; what the model menu offers an AI.
 	api.get('/ai-services', () => aiServices.shown());
 	api.post('/ai-services', async ({ json }) => aiServices.save(await json()));
 	api.post('/ai-services/check', async ({ json }) => aiServices.check(await json()));
@@ -482,8 +482,12 @@ export function conversationRoutes(api, { blogRoot, conversations, answerRenderi
 	});
 	api.get('/ai-services/for/:agent', ({ params }) => aiServices.forAgent(params.agent));
 	api.post('/ai-services/:id/update', async ({ params, json }) => aiServices.update(params.id, await json()));
-	api.post('/ai-services/:id/refresh', async ({ params, json }) => aiServices.refresh(params.id, (await json())?.protocol));
-	api.post('/ai-services/:id/delete', ({ params }) => aiServices.remove(params.id));
+	api.post('/ai-services/:id/refresh', async ({ params, json }) => aiServices.refresh(params.id, (await json().catch(() => ({})))?.protocol));
+	api.post('/ai-services/:id/add', async ({ params, json }) => aiServices.addTo(params.id, String((await json())?.agent ?? '')));
+	api.post('/ai-services/:id/delete', async ({ params, json }) => {
+		const agent = (await json().catch(() => ({})))?.agent;
+		return aiServices.remove(params.id, typeof agent === 'string' ? agent : null);
+	});
 	// 用 DeepSeek 账号登录 (deepseek-account.mjs): whether it is downloaded and signed in; downloading it; signing in (the
 	// DeepSeek page to open, the rest in status); a sign-in let go; signing out. The author's language and time zone go
 	// with a sign-in (DeepSeek's page is in it).

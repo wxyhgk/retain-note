@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ChartColumnBig, Coins, EyeOff, Plus, RotateCcw, ScanSearch, ScanText, Search, Server, SlidersHorizontal, Star, UserRound } from 'lucide-react';
+import { ChartColumnBig, Coins, EyeOff, Plus, RotateCcw, ScanSearch, ScanText, Search, SlidersHorizontal, Star, UserRound } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
@@ -16,7 +16,7 @@ import { AgentPanelCard } from './agent-panel-layout';
 import { DeepSeekAccountSettings } from './DeepSeekAccountSettings';
 import { errorText, Status } from './Frame';
 import { OpenCodeSettings } from './OpenCodeSettings';
-import { AgentServices, ServicesSettings } from './ServicesSettings';
+import { AgentServices } from './ServicesSettings';
 import { SemanticSettings } from './SemanticSettings';
 import { Fold, Hint, StateIcon, usePointed } from './settings-parts';
 import { USAGE_COUNTED, UsageSettings } from './UsageSettings';
@@ -39,25 +39,25 @@ type Entry = { key: string; agent: string; name: string; about: string; badge?: 
 type Standing = { word: string; tone: 'ok' | 'todo' | 'busy' | 'off' };
 
 /**
- * Not AIs, at the foot of the list: what is the same for all of them (通用), the AI settings that are not the panel's
- * (识别图片, 按意思搜, 用量: each its old part's name, `#settings-<it>` as it was), the registry's AIs to connect.
+ * Not AIs: the registry's AIs to connect (under the AIs, one more of them), then at the foot of the list what is the same
+ * for all of them (通用) and the AI settings that are not the panel's (识别图片, 按意思搜, 用量: each its old part's
+ * name, `#settings-<it>` as it was). What an AI runs on (its services) is on its own page, not here (2026-12-03).
  */
 const CATALOG = 'catalog';
-const SERVICES = 'ai-services';
 const GENERAL = 'general';
 const VISION = 'ai-vision';
 const SEMANTIC = 'ai-search';
 const USAGE = 'ai-usage';
-const FOOT = [SERVICES, GENERAL, VISION, SEMANTIC, USAGE, CATALOG];
+const FOOT = [GENERAL, VISION, SEMANTIC, USAGE, CATALOG];
 
 /** RetainNote's own AIs, the easiest first: free with no login, an account in the browser, a key, a subscription's accounts. */
 function builtIns(): Entry[] {
 	return [
 		{ key: 'opencode', agent: 'opencode', name: 'OpenCode', about: t('免费模型：不用登录，不用填 key。RetainNote 自带，第一次用时下载。'), switchable: true },
 		{ key: 'deepseek', agent: 'deepseek-harness', name: 'DeepSeek', badge: t('推荐'), about: t('用你的 DeepSeek 账号登录就能用：不用填 API key，按用量从账号余额里扣钱，价格便宜。'), switchable: true },
-		{ key: 'pi', agent: 'pi', name: 'pi', about: t('RetainNote 自带的 AI，AI 面板默认用它：「服务」里加的每一家它都能用，或者用它在这台电脑上自己的设置。'), switchable: false },
-		{ key: 'claude', agent: 'claude', name: 'Claude Code', about: t('用 Claude 账号，或者「服务」里说 Anthropic 接口的那几家。'), switchable: true },
-		{ key: 'codex', agent: 'codex', name: 'Codex', about: t('用 ChatGPT 账号登录，或者「服务」里说 OpenAI Responses 接口的那几家。'), switchable: true },
+		{ key: 'pi', agent: 'pi', name: 'pi', about: t('RetainNote 自带的 AI，AI 面板默认用它：哪一家的 key 它都能用，或者用它在这台电脑上自己的设置。'), switchable: false },
+		{ key: 'claude', agent: 'claude', name: 'Claude Code', about: t('用 Claude 账号，或者给它加一家说 Anthropic 接口的（DeepSeek、Kimi、智谱……）。'), switchable: true },
+		{ key: 'codex', agent: 'codex', name: 'Codex', about: t('用 ChatGPT 账号登录，或者给它加一家说 OpenAI Responses 接口的。'), switchable: true },
 	];
 }
 
@@ -66,7 +66,7 @@ function builtIns(): Entry[] {
  * taken for its card too; 新对话默认用 and 重启后接着做 are 通用's.
  */
 const keyOf = (card: string | undefined) =>
-	card === 'deepseek-harness' ? 'deepseek' : card === 'agents-default' || card === 'agents-go-on' || card === 'agents-cheap-model' ? GENERAL : card?.startsWith('agent-services-') ? card.slice('agent-services-'.length) : card || '';
+	card === 'deepseek-harness' ? 'deepseek' : card === 'ai-services' ? 'pi' : card === 'agents-default' || card === 'agents-go-on' || card === 'agents-cheap-model' ? GENERAL : card?.startsWith('agent-services-') ? card.slice('agent-services-'.length) : card || '';
 
 /** A standing as a small icon: green when it can answer, amber when something is to be done first, turning while busy. */
 function Dot({ tone }: { tone: Standing['tone'] }) {
@@ -327,7 +327,7 @@ export function ModelsSettings({ host, card, begin, vision, onCheap }: { host: M
 	};
 
 	const row = (key: string, icon: ReactNode, name: string, standing: Standing | null, trailing?: ReactNode, agent?: string) => (
-		<li key={key} data-agent={agent} className={cn('flex min-w-0 items-center gap-1 rounded-sm pr-2 transition-colors hover:bg-(--retainnote-hover)', key === here && 'bg-accent hover:bg-accent')}>
+		<li key={key} data-agent={agent} data-config-row={key} className={cn('flex min-w-0 items-center gap-1 rounded-sm pr-2 transition-colors hover:bg-(--retainnote-hover)', key === here && 'bg-accent hover:bg-accent')}>
 			<button type="button" data-config-key={key} aria-current={key === here ? 'true' : undefined} aria-label={name} aria-describedby={standing ? `config-standing-${key}` : undefined} className="flex min-w-0 flex-1 items-center gap-2.5 px-2 py-1.5 text-left" onClick={() => choose(key)}>
 				{icon}
 				<span className="grid min-w-0 gap-0.5">
@@ -343,13 +343,8 @@ export function ModelsSettings({ host, card, begin, vision, onCheap }: { host: M
 			{trailing}
 		</li>
 	);
-	/** In an AI's settings, the services of 服务 it can use, which one its new conversations begin on. */
-	const agentServices = (kind: ServiceKind) => (
-		<>
-			{servicesFailed && <Result said={{ text: servicesFailed, tone: 'error' }} />}
-			<AgentServices kind={kind} shown={services} onShown={setServices} onAdd={() => choose(SERVICES)} host={host} />
-		</>
-	);
+	/** In an AI's settings, what it runs on: its own setting and the services added for it, which one new conversations use. */
+	const agentServices = (kind: ServiceKind) => <AgentServices kind={kind} shown={services} onShown={setServices} host={host} begin={begin === `agent-services-${kind}`} failed={servicesFailed} />;
 	const footIcon = (Icon: typeof Plus) => (
 		<span className="grid size-4 flex-none place-items-center text-muted-foreground">
 			<Icon className="size-4" aria-hidden />
@@ -379,13 +374,14 @@ export function ModelsSettings({ host, card, begin, vision, onCheap }: { host: M
 						)}
 					</ul>
 					{!listed.length && <p className="px-2 text-(length:--retainnote-fs-caption) text-muted-foreground">{t('没有找到「{query}」', { query: query.trim() })}</p>}
+					<ul id="config-more-agents" className="grid gap-0.5">
+						{row(CATALOG, footIcon(Plus), t('接入更多 AI'), null)}
+					</ul>
 					<ul id="config-foot" className="grid gap-0.5 border-t border-border pt-2">
-						{row(SERVICES, footIcon(Server), t('服务'), services ? { word: services.services.length ? t('{count} 家', { count: services.services.length }) : t('还没有'), tone: services.services.length ? 'ok' : 'todo' } : null)}
-							{row(GENERAL, footIcon(SlidersHorizontal), t('通用'), null)}
+						{row(GENERAL, footIcon(SlidersHorizontal), t('通用'), null)}
 						{row(VISION, footIcon(ScanText), t('识别图片'), null)}
 						{row(SEMANTIC, footIcon(ScanSearch), t('按意思搜'), null)}
 						{row(USAGE, footIcon(ChartColumnBig), t('用量'), null)}
-						{row(CATALOG, footIcon(Plus), t('接入更多 AI'), null)}
 					</ul>
 				</aside>
 
@@ -449,11 +445,6 @@ export function ModelsSettings({ host, card, begin, vision, onCheap }: { host: M
 						</AgentPanelCard>
 						{agentServices('codex')}
 						<SeeAlso said={t('用 Claude 的订阅？')} label={t('去 Claude Code 登录')} onGo={() => choose('claude')} />
-					</section>
-
-					<section className={pane(SERVICES)} data-config-pane={SERVICES} aria-label={t('服务')}>
-						<PaneHead icon={<Server className="size-4" aria-hidden />} name={t('服务')} about={t('模型服务（DeepSeek、Kimi、OpenAI、OpenRouter……）加在这里一次，pi、Claude Code、Codex、OpenCode 里说得通的都能用；每个对话用哪家，在 AI 面板的模型菜单里选。')} />
-						<ServicesSettings shown={services} onShown={setServices} readFailed={servicesFailed} />
 					</section>
 
 					{connected.map((entry) => (

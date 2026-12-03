@@ -226,7 +226,7 @@ export function SettingsDialog({ section, plugins, models = null, why = '', done
 							)}
 							{page === 'auto' && (
 								<AutoPage
-									onKey={() => goTo({ id: 'ai-services', page: 'ai' })}
+									onKey={() => goTo({ id: 'agent-services-pi', page: 'ai' })}
 									onManageMemory={() => {
 										close();
 										openMemory();

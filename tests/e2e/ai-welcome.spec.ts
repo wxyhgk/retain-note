@@ -118,9 +118,10 @@ test('an AI that cannot answer yet (pi on a service deleted since): the ways to 
 	await page.keyboard.press('Escape');
 	// The sign-in given up (it goes on in the server, and a test after this one on the same server begins signed out).
 	expect((await request.post('/api/retainnote/deepseek-account/cancel', { data: {} })).ok()).toBe(true);
-	// 我有 API key: 服务, where a key goes (once, for every AI that can use it).
+	// 我有 API key: where pi's keys go (the AI the welcome is for), the kinds of service shown at once.
 	await welcome(page).getByRole('button', { name: /^我有 API key/u }).click();
-	await expect(page.getByTestId('ai-services')).toHaveClass(/is-pointed/u);
+	await expect(page.getByTestId('agent-services-pi')).toHaveClass(/is-pointed/u);
+	await expect(page.getByTestId('agent-services-pi').getByTestId('service-gallery')).toBeVisible();
 	await page.keyboard.press('Escape');
 	// 用 ChatGPT 或 Claude 账号: Claude Code chosen (its account), Codex one click from there.
 	await welcome(page).getByRole('button', { name: /^用 ChatGPT 或 Claude 账号/u }).click();

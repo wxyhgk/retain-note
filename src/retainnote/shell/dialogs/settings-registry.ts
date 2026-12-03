@@ -7,7 +7,8 @@
  */
 import {
 	Blocks,
-	Bot, Server,
+	Bot,
+	KeyRound,
 	Brain,
 	Bug,
 	ChartColumnBig,
@@ -75,8 +76,24 @@ const OLD: Record<OldSection, { page: SettingsPage; card?: string }> = {
 	'upkeep-errors': { page: 'upkeep', card: 'upkeep-errors' },
 };
 
+/** The AIs that take services, each with a card of what it runs on (`agent-services-<kind>`). */
+const SERVICE_AIS: Array<[string, string]> = [
+	['pi', 'pi'],
+	['claude', 'Claude Code'],
+	['codex', 'Codex'],
+	['opencode', 'OpenCode'],
+];
+
+/**
+ * Cards by the names they had: 服务 (`ai-services`, one page of keys for every AI, 2026-12-01 to 12-03) is each AI's
+ * own now; asked for (an old link, 去填 key), pi's (it takes every kind of service).
+ */
+const CARDS_BEFORE: Record<string, string> = { 'ai-services': 'agent-services-pi' };
+export const cardNow = (card: string): string => CARDS_BEFORE[card] ?? card;
+
 /** Where `section` (a page, or an old part) is: its page, and the card asked for (`card`, else the old part's). */
 export function placeOf(section: SettingsSection, card?: string): { page: SettingsPage; card?: string } {
+	if (card) card = cardNow(card);
 	if ((PAGES as string[]).includes(section)) return { page: section as SettingsPage, ...(card ? { card } : {}) };
 	const old = OLD[section as OldSection] ?? { page: 'general' as const };
 	const pointed = card || old.card;
@@ -120,10 +137,11 @@ export function settingsCards(): SettingsCardEntry[] {
 
 		{ id: 'opencode', page: 'ai', label: 'OpenCode', icon: Bot, words: t('opencode 免费 free 下载 不用登录') },
 		{ id: 'deepseek', page: 'ai', label: 'DeepSeek', icon: Bot, words: t('deepseek 账号 登录 余额 充值 dsh harness 推荐') },
-		{ id: 'ai-services', page: 'ai', label: t('服务'), icon: Server, words: t('service key api 模型 服务 服务商 供应商 地址 中转 网关 deepseek kimi 智谱 通义 千问 minimax openrouter openai anthropic gemini 硅基流动 火山 豆包 小米 ollama') },
 		{ id: 'pi', page: 'ai', label: 'pi', icon: Bot, words: t('pi 自己的设置 本机 ~/.pi 服务') },
 		{ id: 'claude', page: 'ai', label: 'Claude Code', icon: Bot, words: t('claude anthropic key 账号 登录 订阅 pro max 服务') },
 		{ id: 'codex', page: 'ai', label: 'Codex', icon: Bot, words: t('codex chatgpt openai 账号 登录 订阅 responses') },
+		// What each AI runs on (ServicesSettings.tsx AgentServices): its own setting and the services added for it.
+		...SERVICE_AIS.map(([kind, name]) => ({ id: `agent-services-${kind}`, page: 'ai' as const, label: t('{ai} 用哪家的模型', { ai: name }), icon: KeyRound, words: t('service key api 模型 服务 服务商 供应商 地址 中转 网关 加一个 deepseek kimi 智谱 通义 千问 minimax openrouter openai anthropic gemini 硅基流动 火山 豆包 小米 ollama') })),
 		{ id: 'agents-default', page: 'ai', label: t('新对话默认用'), icon: Star, words: t('default 默认 新对话 ai 面板 通用') },
 		{ id: 'agents-go-on', page: 'ai', label: t('重启后接着做'), icon: RotateCcw, words: t('restart resume 重启 接着做 继续 通用') },
 		{ id: 'ai-vision', page: 'ai', label: t('识别图片'), icon: ScanText, words: t('ai key claude openai deepseek 识别 图片 公式 ocr 模型 接口 vision') },

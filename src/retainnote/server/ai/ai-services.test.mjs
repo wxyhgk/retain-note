@@ -165,6 +165,73 @@ test('what each AI is started with on a service, the model wanted or the one use
 	assert.deepEqual(await services.last('pi'), { service: 'pi-own' });
 });
 
+test('added on an AI’s page: that AI’s alone; given to another with the key saved (「用已存的 key」, or the same key typed again: one service); taken from one, the others keep it; the key gone once none has it', async (t) => {
+	const { services, saved } = await settingsAt(t);
+	const both = await stand(t, { chat: true, anthropic: true, key: 'k-both', models: ['b-1'] });
+	const chatOnly = await stand(t, { chat: true, key: 'k-chat', models: ['c-1'] });
+	const { saved: id } = await services.save({ preset: 'custom', name: '两样', baseUrl: both.base, apiKey: 'k-both', kind: 'claude' });
+	assert.deepEqual((await saved()).aiServices.services[0].kinds, ['claude']);
+	assert.deepEqual((await services.shown()).services[0].usedBy, ['claude']);
+	assert.deepEqual((await services.shown()).services[0].able, ['claude', 'pi', 'opencode']);
+	assert.deepEqual((await services.forAgent('pi')).services, []);
+	assert.equal(await services.usable('pi', id), false);
+	await assert.rejects(services.use('pi', id), /pi 没有加「两样」/u);
+	await assert.rejects(services.start('pi', id), /已经删掉了/u);
+	// One Claude Code cannot use: not saved for it, said why.
+	await assert.rejects(services.save({ preset: 'custom', name: '只有 chat', baseUrl: chatOnly.base, apiKey: 'k-chat', kind: 'claude' }), (error) => error.statusCode === 409 && /Claude Code 用不了「只有 chat」：Claude Code 要 Anthropic Messages，它没有/u.test(error.message));
+	assert.equal((await saved()).aiServices.services.length, 1);
+
+	// Given to pi with its key as saved; the same key at the same address typed again for OpenCode: the same service.
+	await services.addTo(id, 'pi');
+	const again = await services.save({ preset: 'custom', name: '又一个', baseUrl: both.base, apiKey: 'k-both', kind: 'opencode' });
+	assert.equal(again.saved, id);
+	assert.equal((await saved()).aiServices.services.length, 1);
+	assert.deepEqual((await saved()).aiServices.services[0].kinds, ['claude', 'pi', 'opencode']);
+	assert.equal((await saved()).aiServices.services[0].name, '两样');
+	await assert.rejects(services.addTo(id, 'codex'), /Codex 用不了「两样」：Codex 要 Responses，它没有/u);
+
+	// Taken from Claude Code: pi and OpenCode keep it; Claude Code's new conversations on its own setting.
+	await services.use('claude', id);
+	const taken = await services.remove(id, 'claude');
+	assert.equal(taken.gone, false);
+	assert.deepEqual(taken.services[0].usedBy, ['pi', 'opencode']);
+	assert.deepEqual(await services.last('claude'), { service: 'claude-account' });
+	await services.remove(id, 'pi');
+	const last = await services.remove(id, 'opencode');
+	assert.equal(last.gone, true);
+	assert.deepEqual((await saved()).aiServices.services, []);
+	assert.doesNotMatch(JSON.stringify(await saved()), /k-both/u);
+});
+
+test('configured on an AI’s page (save only): for that AI, only by an API it speaks; the same key and address again for another AI: the same service, the API added', async (t) => {
+	const { services, saved } = await settingsAt(t);
+	const at = await stand(t, { chat: true, responses: true, key: 'k-cfg', models: ['m'] });
+	await assert.rejects(services.configure({ preset: 'custom', name: '甲', baseUrl: at.base, apiKey: 'k-cfg', protocols: { chat: true }, kind: 'claude' }), (error) => error.statusCode === 409 && /Claude Code 用不了「甲」：Claude Code 要 Anthropic Messages/u.test(error.message));
+	const { saved: id } = await services.configure({ preset: 'custom', name: '甲', baseUrl: at.base, apiKey: 'k-cfg', protocols: { chat: true }, kind: 'opencode' });
+	assert.deepEqual((await saved()).aiServices.services[0].kinds, ['opencode']);
+	// Nothing asked of it (save only).
+	assert.equal(at.log.length, 0);
+	const again = await services.configure({ preset: 'custom', name: '又是甲', baseUrl: at.base, apiKey: 'k-cfg', protocols: { responses: true }, kind: 'codex' });
+	assert.equal(again.saved, id);
+	const [one] = (await saved()).aiServices.services;
+	assert.deepEqual([one.name, one.kinds, one.protocols], ['甲', ['codex', 'opencode'], { chat: true, responses: true, anthropic: false }]);
+	// Changed from Codex's page: its AIs as they were.
+	await services.configure({ id, name: '甲二', kind: 'codex' });
+	assert.deepEqual((await saved()).aiServices.services[0].kinds, ['codex', 'opencode']);
+	assert.equal((await saved()).aiServices.services.length, 1);
+});
+
+test('one saved before AIs were said (no kinds): every AI that can uses it; taken from one, the others still', async (t) => {
+	const any = await stand(t, { chat: true, anthropic: true, key: 'k-any', models: ['m'] });
+	const { services, saved } = await settingsAt(t, { aiServices: { services: [{ id: 'svc-old', preset: 'custom', name: '旧的', baseUrl: any.base, anthropicUrl: any.anthropic, apiKey: 'k-any', protocols: { chat: true, anthropic: true }, models: ['m'] }], last: {} } });
+	assert.deepEqual((await services.shown()).services[0].usedBy, ['claude', 'pi', 'opencode']);
+	// Changed from one AI's page: still every AI's.
+	await services.save({ id: 'svc-old', name: '旧的', kind: 'claude' });
+	assert.equal((await saved()).aiServices.services[0].kinds, undefined);
+	await services.remove('svc-old', 'pi');
+	assert.deepEqual((await saved()).aiServices.services[0].kinds, ['claude', 'opencode']);
+});
+
 test('its models listed again (刷新模型); one that lists none said so', async (t) => {
 	const { services } = await settingsAt(t);
 	const service = await stand(t, { models: ['x-1'] });
