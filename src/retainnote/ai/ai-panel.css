@@ -486,9 +486,7 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .ai-sheet-label { display: block; margin-bottom: 4px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 .ai-sheet-link { display: inline-block; margin-top: 4px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 .ai-sheet-note { margin: 12px 0 0; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); line-height: 1.5; }
-.ai-sheet-keyed[hidden], .ai-sheet-account[hidden], .ai-sheet button[hidden] { display: none; }
-.ai-sheet-account { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
-.ai-sheet-account p { flex: 1 1 100%; margin: 0; font-size: var(--retainnote-fs-ui); }
+.ai-sheet-keyed[hidden], .ai-sheet button[hidden] { display: none; }
 /* Not a switch or a fold's trigger in a form (设置 › AI › 服务): those keep their own look. */
 .ai-sheet button:not([role='switch'], [data-fold-trigger], [data-hint]) { height: var(--retainnote-h-sm); padding: 0 12px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; }
 .ai-sheet button.is-primary { border-color: rgb(var(--black)); background: rgb(var(--black)); color: var(--surface); }
@@ -497,7 +495,6 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .ai-sheet button:disabled { opacity: 0.5; cursor: default; }
 .ai-sheet-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 /* 设置 › AI: each AI a card (shell/dialogs/agent-panel-layout.tsx, codeg's); in a card, its fields with no frame of their own. */
-.ai-sheet-badge { padding: 0 8px; border-radius: var(--retainnote-radius-pill); background: rgb(var(--black)); color: var(--surface); font-size: var(--retainnote-fs-caption); font-weight: 500; line-height: 20px; }
 .ai-sheet-links { display: flex; gap: 12px; }
 .ai-sheet [data-testid] > .ai-sheet-result:first-of-type { margin-top: 0; }
 .ai-sheet [data-testid] .ai-sheet-actions { margin-top: 4px; }

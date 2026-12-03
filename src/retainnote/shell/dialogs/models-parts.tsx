@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 
 import { t } from '@blog/i18n/index.mjs';
 
-// What the forms of 设置 › AI share (ModelsSettings.tsx, PiSettings.tsx): a field with its label, what a
+// What the forms of 设置 › AI share (ModelsSettings.tsx, ServicesSettings.tsx): a field with its label, what a
 // save or a check said, where a key is got, an account's login. Styled by ai-panel.css's .ai-sheet rules.
 
 /** The logins, with the project's own Claude Code and Codex (their commands as the dependencies install them). */
@@ -39,26 +39,5 @@ export function KeyLink({ url }: { url?: string | null }) {
 	);
 }
 
-/** An account's state in words, with its login (`command`, run in the 终端 tab); a plain line while it is looked at. */
+/** An account's state in words, with its login (`command`, run in the 终端 tab); a plain line while it is looked at (ModelsSettings.tsx accountRow). */
 export type Line = { text: string; button: string; command: string; missing: boolean } | string;
-
-/** Whether an account is logged in, with a login (`onLogin`, in the 终端 tab) and ↻ to look again (`onLook`). */
-export function Account({ line, hidden, onLogin, onLook }: { line: Line; hidden?: boolean; onLogin(command: string): void; onLook(): void }) {
-	return (
-		<div className="ai-sheet-account" hidden={hidden}>
-			{typeof line === 'string' ? (
-				line && <p>{line}</p>
-			) : (
-				<>
-					<p>{line.text}</p>
-					<button type="button" disabled={line.missing} onClick={() => onLogin(line.command)}>
-						{line.button}
-					</button>
-					<button type="button" className="ai-sheet-refresh" title={t('重新看是否登录了')} aria-label={t('重新看是否登录了')} onClick={onLook}>
-						↻
-					</button>
-				</>
-			)}
-		</div>
-	);
-}

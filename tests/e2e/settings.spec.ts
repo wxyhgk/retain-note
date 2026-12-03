@@ -51,10 +51,10 @@ test('one 设置 in the workspace menu: six pages in a column, no groups, 诊断
 	await expect(dialog.locator('#settings-search')).toBeFocused();
 	// What each page is, not a line under its title but in ⓘ beside it (shown on hover), and told to a screen reader.
 	const general = dialog.locator('#settings-page-general');
-	await expect(general.locator('[data-slot="dialog-description"]')).toHaveText('界面语言、外观，和在页面里打字时的帮手。');
+	await expect(general.locator('[data-slot="dialog-description"]')).toHaveText('界面语言、外观、打字时的帮手，和所有 AI 都一样的设置。');
 	await expect(general.locator('[data-slot="dialog-description"]')).toHaveClass(/sr-only/u);
 	await general.locator('header').first().locator('[data-hint]').hover();
-	await expect(page.locator('[data-slot="tooltip-content"]:not([data-state="closed"])')).toContainText('界面语言、外观，和在页面里打字时的帮手。');
+	await expect(page.locator('[data-slot="tooltip-content"]:not([data-state="closed"])')).toContainText('界面语言、外观、打字时的帮手，和所有 AI 都一样的设置。');
 	await page.mouse.move(0, 0);
 	// Each card an icon at its head; each setting a short name, what it does in its ⓘ.
 	await expect(general.locator('#settings-theme header svg').first()).toBeVisible();
@@ -100,8 +100,8 @@ test('the search finds cards, not pages: ↵ shows the first one’s page and po
 
 	// By what they are about, not only their names; each says its page.
 	await search.fill('key');
-	// Where each AI's keys go (its page's 用哪家的模型) among them.
-	await expect(results.locator('span:first-of-type')).toHaveText(['Claude Code', 'pi 用哪家的模型', 'Claude Code 用哪家的模型', 'Codex 用哪家的模型', 'OpenCode 用哪家的模型', '识别图片', 'Notion']);
+	// Where each AI's keys go (its page's 用哪个模型来源) among them.
+	await expect(results.locator('span:first-of-type')).toHaveText(['Claude Code', 'pi 用哪个模型来源', 'Claude Code 用哪个模型来源', 'Codex 用哪个模型来源', 'OpenCode 用哪个模型来源', '识别图片', 'Notion']);
 	await expect(results.nth(5)).toContainText('AI');
 	await expect(results.nth(6)).toContainText('连接');
 	await expect(dialog.locator('nav [data-section]')).toHaveCount(0);
@@ -130,10 +130,11 @@ test('the search finds cards, not pages: ↵ shows the first one’s page and po
 	await expect(dialog.locator('#settings-page-plugins')).toBeVisible();
 	await expect(pointedAt(page, 'rule-extensions')).toBeVisible();
 	await expect(pointedAt(page, 'rule-extensions')).toHaveClass(/is-pointed/u);
-	// Clicked, as ↵.
+	// Clicked, as ↵: 重启后接着做, the same for every AI, on 通用 (under its 更多, opened for it).
 	await search.fill('重启');
+	await expect(results.filter({ hasText: '重启后接着做' })).toContainText('通用');
 	await results.filter({ hasText: '重启后接着做' }).click();
-	await expect(dialog.locator('[data-config-key="general"]')).toHaveAttribute('aria-current', 'true');
+	await expect(dialog.locator('#settings-page-general')).toBeVisible();
 	await expect(dialog.getByRole('switch', { name: '重启后接着做' })).toBeVisible();
 	await expect(pointedAt(page, 'agents-go-on')).toHaveClass(/is-pointed/u);
 	// A tab of 诊断.
@@ -159,7 +160,9 @@ test('the parts’ old names still land on their cards: page shown, fold opened,
 		['locale', undefined, 'general', 'locale'],
 		['files', undefined, 'general', 'files'],
 		['ai-models', 'claude', 'ai', 'claude'],
-		['ai-models', 'agents-go-on', 'ai', 'agents-go-on'],
+		// What was 设置 › AI › 通用 (2026-12-03): on 设置 › 通用 now.
+		['ai-models', 'agents-go-on', 'general', 'agents-go-on'],
+		['ai', 'agents-default', 'general', 'agents-default'],
 		['ai-search', undefined, 'ai', 'ai-search'],
 		['ai-usage', undefined, 'ai', 'ai-usage'],
 		['ai-memory', undefined, 'auto', 'ai-memory'],
@@ -210,16 +213,18 @@ test('自动帮你做 says what it needs: a cheap model (自动: DeepSeek’s, b
 	await expect(page.getByTestId('agent-services-pi')).toHaveClass(/is-pointed/u);
 });
 
-test('设置 › AI: the AIs beside pi in the AI panel, each on or off from its row', async ({ page }) => {
+test('设置 › AI: the AIs beside pi in the AI panel, each on or off from the head of its page', async ({ page }) => {
 	await openRetainNote(page);
 	await workspaceMenu(page, 'open-settings');
 	const dialog = page.locator('#settings-dialog');
 	await dialog.locator('nav [data-section="ai"]').click();
 	const rows = dialog.locator('#agents-list li');
 	await expect(rows.locator('strong')).toHaveText(['OpenCode', 'DeepSeek', 'pi', 'Claude Code', 'Codex']);
-	// pi is always there: no switch.
-	await expect(rows.filter({ has: page.locator('[data-config-key="pi"]') }).getByRole('switch')).toHaveCount(0);
+	// No switch in the list (one line each); pi is always there: none on its page either.
+	await expect(rows.locator('[role="switch"]')).toHaveCount(0);
+	await expect(dialog.locator('[data-config-pane="pi"] header [role="switch"]')).toHaveCount(0);
 	// Nothing saved: as the tests start (RETAINNOTE_AGENTS_ON), both on.
+	await dialog.locator('[data-config-key="codex"]').click();
 	const codex = dialog.getByRole('switch', { name: '在 AI 面板里用 Codex' });
 	await expect(codex).toBeChecked();
 	await codex.click();

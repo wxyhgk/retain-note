@@ -189,6 +189,15 @@ export async function openSettings(page: Page, section: SettingsPage | SettingsP
 	return shown;
 }
 
+/**
+ * 设置 › AI, an AI's 「用哪个模型来源」: the ⋯ of the service `name` in its row opened, `item` chosen there (改, 刷新模型,
+ * 测一下, 删掉; 「<AI> 不用它了」 for one other AIs use too).
+ */
+export async function serviceMenu(where: Locator, name: string, item: string | RegExp): Promise<void> {
+	await where.getByRole('button', { name: `${name} 的更多操作` }).click();
+	await where.page().getByRole('menuitem', { name: item }).click();
+}
+
 /** A fold of 设置 (高级, 更多: settings-parts.tsx Fold) opened, if it is not. */
 export async function openFold(page: Page, id: string): Promise<void> {
 	const trigger = page.locator(`#settings-dialog [data-fold-trigger="${id}"]`);

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { expect, test, webkit, type Locator, type Page } from '@playwright/test';
 
-import { openRetainNote, resetFixture } from './retainnote.ts';
+import { openRetainNote, resetFixture, serviceMenu } from './retainnote.ts';
 import { fakeService } from './fake-agents/fake-service.mjs';
 import { mockCodexCatalog } from './codex-catalog-mock.ts';
 
@@ -46,7 +46,7 @@ test('a Codex-native list: said in the row, each model the provider’s; a list 
 		await center.locator('#agents-list li[data-agent="codex"] [data-config-key]').click();
 		const card = center.getByTestId('agent-services-codex');
 
-		await card.getByRole('button', { name: '加一个' }).click();
+		await card.getByRole('button', { name: '加一家' }).click();
 		await card.getByTestId('service-gallery').getByRole('listitem', { name: '其他地址' }).click();
 		const form = card.getByTestId('service-form');
 		await expect(source(form).getByRole('radio', { checked: true })).toHaveText('从供应商获取（默认）');
@@ -67,7 +67,7 @@ test('a Codex-native list: said in the row, each model the provider’s; a list 
 		await expect(details).toContainText('在模型菜单里显示 2/3 个');
 
 		mock.failNext({ code: 'catalog_rejected', why: '检查后没有 Codex 能用的模型' });
-		await row.getByRole('button', { name: '刷新 丙 的模型' }).click();
+		await serviceMenu(row, '丙', '刷新模型');
 		await expect(row.locator('[data-codex-list-error]')).toHaveText('列表没更新成：Codex 用不了这份列表');
 		await expect(details.locator('[data-codex-catalog-error]')).toHaveText('没更新成（Codex 用不了这份列表）：检查后没有 Codex 能用的模型。Codex 还用上次的 3 个。');
 		await expect(row.locator('[data-model-count]')).toHaveText('从供应商获取 · 3 个（Codex 原生目录）');

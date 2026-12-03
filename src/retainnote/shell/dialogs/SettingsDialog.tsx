@@ -6,6 +6,7 @@ import { cn } from '@retainnote/lib/utils';
 import { Button } from '@retainnote/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@retainnote/ui/dialog';
 import type { AiSettingsShown } from '../../api/client';
+import { AiGeneralCard, GoOnCard, useAgentsGeneral } from './AiGeneralSettings';
 import { openMemory } from './ask';
 import { BriefSettings } from './BriefSettings';
 import { ChatTidySettings } from './ChatTidySettings';
@@ -205,12 +206,11 @@ export function SettingsDialog({ section, plugins, models = null, why = '', done
 							<DialogDescription className="sr-only">{info.description}</DialogDescription>
 						</header>
 						<PointedCard value={pointed}>
-							{page === 'general' && <GeneralPage />}
+							{page === 'general' && <GeneralPage models={models} onCheap={() => goTo({ id: 'cheap-model', page: 'auto' })} />}
 							{page === 'ai' && (
 								<div id="settings-ai-models">
 									<ModelsSettings
 										host={models}
-										onCheap={() => goTo({ id: 'cheap-model', page: 'auto' })}
 										card={first.page === 'ai' ? first.card : undefined}
 										begin={first.page === 'ai' && begin ? first.card : undefined}
 										vision={{
@@ -248,8 +248,12 @@ export function SettingsDialog({ section, plugins, models = null, why = '', done
 	);
 }
 
-/** 通用: 语言 in a line; 外观; 编辑; 打开文件 under 更多. */
-function GeneralPage() {
+/**
+ * 通用: 语言 in a line; 外观; 编辑; AI (what is the same for all of them: 新对话默认用, 便宜的模型); 打开文件 and 重启后接着做
+ * under 更多.
+ */
+function GeneralPage({ models, onCheap }: { models: ModelsHost | null; onCheap(): void }) {
+	const agents = useAgentsGeneral(models);
 	return (
 		<div className="grid gap-8">
 			<SettingsCard id="locale">
@@ -272,7 +276,8 @@ function GeneralPage() {
 			>
 				<EditingSettings />
 			</SettingsCard>
-			<Fold id="general-more" label={t('更多')} cards={['files']}>
+			<AiGeneralCard state={agents} onCheap={onCheap} />
+			<Fold id="general-more" label={t('更多')} cards={['files', 'agents-go-on']}>
 				<SettingsCard
 					id="files"
 					icon={cardIcon('files')}
@@ -287,6 +292,7 @@ function GeneralPage() {
 				>
 					<FileOpenSettings />
 				</SettingsCard>
+				<GoOnCard state={agents} />
 			</Fold>
 		</div>
 	);

@@ -34,7 +34,7 @@ test('a service added from the gallery, tried by the three APIs; Claude Code’s
 		const center = page.locator('#settings-ai-models #config-center');
 		await center.locator('#agents-list li[data-agent="claude"] [data-config-key]').click();
 		const card = center.getByTestId('agent-services-claude');
-		await card.getByRole('button', { name: '加一个' }).click();
+		await card.getByRole('button', { name: '加一家' }).click();
 		const gallery = card.getByTestId('service-gallery');
 		// Each tile's name and address inside the tile (WebKit had them spill above and below it, 2026-12-03).
 		const spilled = await gallery.locator('[data-provider]').evaluateAll((tiles) =>

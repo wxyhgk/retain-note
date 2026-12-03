@@ -485,7 +485,7 @@
 - **测试**：`tests/e2e/ai-panel-keep-work.spec.ts`
 
 ### 重启后接着做
-- **怎么用**：AI 做到一半 RetainNote 重启了，重新打开后它接着做被打断的那一轮，对话里写一行说明（设置 › AI › 通用 › 更多里可以关）。这一轮的用时接着算：重启前做了多久（到它最后一步）加上重启后的，停着的那段不算。
+- **怎么用**：AI 做到一半 RetainNote 重启了，重新打开后它接着做被打断的那一轮，对话里写一行说明（设置 › 通用 › 更多里可以关）。这一轮的用时接着算：重启前做了多久（到它最后一步）加上重启后的，停着的那段不算。
 - **代码**：`src/retainnote/ai/panel/Items.tsx`、`src/retainnote/api/conversations.ts`（`saveGoOnAfterRestart`）；用时：`packages/agents/going-on.mjs`（`workedBefore`）、`agent-session.mjs`（`again`）
 - **测试**：`tests/e2e/ai-panel-keep-work.spec.ts`、`tests/e2e/ai-turn-display.spec.ts`；`packages/agents/test/keep-work.test.mjs`、`packages/agents/test/going-on.test.mjs`
 

@@ -3,12 +3,13 @@ import { join } from 'node:path';
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { openRetainNote, workspaceMenu } from './retainnote.ts';
+import { openRetainNote, serviceMenu, workspaceMenu } from './retainnote.ts';
 import { fakeService } from './fake-agents/fake-service.mjs';
 
-// 设置 › AI as one place for the AIs (shell/dialogs/ModelsSettings.tsx): the AIs listed at the left, each
-// with where it stands in a word and its switch; the one chosen set up at the right, what it runs on with it (its own
-// setting, the services added for it: ServicesSettings.tsx, the kinds of service as a gallery). The AIs are the tests' stand-ins (RETAINNOTE_AGENTS_ON: Claude Code and Codex on); no key is
+// 设置 › AI as one place for the AIs (shell/dialogs/ModelsSettings.tsx): the AIs listed at the left, one line each
+// with a small mark of where it stands; the one chosen set up at the right, its switch at its head, then one list of what
+// it runs on (its own setting first, the services added for it, a radio dot for the one new conversations begin on:
+// ServicesSettings.tsx, the kinds of service as a gallery). The AIs are the tests' stand-ins (RETAINNOTE_AGENTS_ON: Claude Code and Codex on); no key is
 // ever sent anywhere: a key saved here only goes to the test server's settings.
 
 const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.retainnote-settings.json');
@@ -35,29 +36,56 @@ async function openCenter(page: Page): Promise<Locator> {
 const row = (center: Locator, agent: string) => center.locator(`#agents-list li[data-agent="${agent}"]`);
 const standing = (center: Locator, agent: string) => row(center, agent).locator('[data-standing]');
 const choose = (center: Locator, agent: string) => row(center, agent).locator('[data-config-key]').click();
+/** The switch at the head of an AI's page (whether the AI panel offers it). */
+const onOff = (center: Locator, pane: string) => center.locator(`[data-config-pane="${pane}"] header`).getByRole('switch');
 
-test('the AIs at the left, each where it stands in a word; one chosen, its settings at the right; turned on and off', async ({ page }) => {
+/**
+ * The buttons of what is shown that are filled black (the page's main action): a switch is not one. At most one on a
+ * page, and none in a list of what an AI runs on (2026-12-03: three black blocks there competed).
+ */
+const blackButtons = (where: Locator) =>
+	where.locator('button:visible:not([role="switch"])').evaluateAll((buttons) =>
+		buttons
+			.filter((button) => {
+				const [r, g, b, a = 1] = (getComputedStyle(button).backgroundColor.match(/[\d.]+/gu) ?? []).map(Number);
+				return a > 0.5 && 0.2126 * r! + 0.7152 * g! + 0.0722 * b! < 80;
+			})
+			.map((button) => button.textContent?.trim() || button.getAttribute('aria-label')),
+	);
+
+test('the AIs at the left, one line each, where it stands a small mark; one chosen, its settings at the right; turned on and off at its head', async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 860 });
 	const center = await openCenter(page);
 	await expect(center.locator('#agents-list > li strong')).toHaveText(['OpenCode', 'DeepSeek', 'pi', 'Claude Code', 'Codex']);
-	// The tests turn on Claude Code and Codex only; pi uses this machine's own settings until a service is chosen.
+	// One line each, no switch in the list (it is at the head of the AI's page).
+	const heights = await center.locator('#agents-list > li').evaluateAll((rows) => rows.map((each) => Math.round(each.getBoundingClientRect().height)));
+	expect(heights.every((height) => height <= 34)).toBe(true);
+	await expect(center.locator('#agents-list [role="switch"]')).toHaveCount(0);
+	// The tests turn on Claude Code and Codex only; pi can answer on this machine's own settings. The words (read aloud,
+	// on hover) are the same few for every AI: 能用, 没打开, 要登录.
 	await expect(standing(center, 'opencode')).toHaveText('没打开');
 	await expect(standing(center, 'deepseek-harness')).toHaveText('没打开');
-	await expect(standing(center, 'pi')).toHaveText('用本机设置');
+	await expect(standing(center, 'pi')).toHaveText('能用');
+	await expect(standing(center, 'pi')).toHaveAttribute('title', '能用');
 	await expect(standing(center, 'claude')).not.toHaveText('');
 	await expect(standing(center, 'codex')).not.toHaveText('');
 	// pi is always in the panel: no switch for it.
-	await expect(row(center, 'pi').getByRole('switch')).toHaveCount(0);
-	// OpenCode first, at the right: off, its own button the one way to use it (no second 「打开」 saying the same).
+	await expect(center.locator('[data-config-pane="pi"] header [role="switch"]')).toHaveCount(0);
+	// OpenCode first, at the right: off, its own button the one way to use it (no second 「打开」 saying the same), what
+	// it is in a line under its name (not ⓘ).
 	const opencode = center.locator('[data-config-pane="opencode"]');
 	await expect(opencode).toBeVisible();
 	await expect(opencode.locator('h3')).toHaveText('OpenCode');
+	await expect(opencode.locator('header [data-about]')).toContainText('免费模型');
+	await expect(opencode.locator('header [data-hint]')).toHaveCount(0);
 	await expect(opencode).not.toContainText('AI 面板里还没有 OpenCode');
 	await expect(opencode.getByRole('button', { name: '在 AI 面板里用它' })).toBeVisible();
+	// Its program under its free models, the first row of its one list.
+	await expect(opencode.getByTestId('agent-services-opencode').locator('[data-agent-service="opencode-own"]').getByTestId('models-opencode')).toBeVisible();
 	if (shots) await page.locator('#settings-dialog').screenshot({ path: join(shots, 'config-center-opencode.png') });
 
-	// On from its row: there (the stand-in), it can answer.
-	await row(center, 'opencode').getByRole('switch', { name: '在 AI 面板里用 OpenCode' }).click();
+	// On from its head: there (the stand-in), it can answer.
+	await onOff(center, 'opencode').click();
 	await expect(standing(center, 'opencode')).toHaveText('能用');
 	await expect(center.locator('#agents-status')).toContainText('已保存');
 	expect(saved().agents.on).toEqual(['claude', 'codex', 'opencode']);
@@ -70,29 +98,38 @@ test('the AIs at the left, each where it stands in a word; one chosen, its setti
 	await expect(row(center, 'deepseek-harness').locator('[data-config-key]')).toHaveAttribute('aria-current', 'true');
 	await expect(deepseek.locator('h3')).toHaveText('DeepSeek推荐');
 	await expect(center.getByTestId('deepseek-account')).toBeVisible();
-	// (Signing in turns it on; here from its row's switch.)
+	// (Signing in turns it on; here from the switch at its head.)
 	await expect(deepseek.getByRole('button', { name: '打开', exact: true })).toHaveCount(0);
-	await row(center, 'deepseek-harness').getByRole('switch').click();
+	await onOff(center, 'deepseek').click();
 	await expect(standing(center, 'deepseek-harness')).toHaveText('要登录');
 	await expect(deepseek.locator('header [data-standing]')).toHaveText('要登录');
-	await expect(row(center, 'deepseek-harness').getByRole('switch')).toBeChecked();
+	await expect(onOff(center, 'deepseek')).toBeChecked();
 
-	// Off from its row: said there and at the right.
+	// Codex: its ChatGPT account the first row of its one list (not a card of its own beside 「Codex 自己的设置」); off at its
+	// head, said there and in the list; nothing of Claude Code on its page.
 	await choose(center, 'codex');
+	const codex = center.locator('[data-config-pane="codex"]');
 	await expect(center.getByTestId('models-codex')).toBeVisible();
-	await row(center, 'codex').getByRole('switch').click();
+	await expect(codex.locator('[data-agent-service] strong')).toHaveText(['ChatGPT 账号']);
+	await expect(codex).not.toContainText('Codex 自己的设置');
+	await expect(codex).not.toContainText('Claude');
+	await onOff(center, 'codex').click();
 	await expect(standing(center, 'codex')).toHaveText('没打开');
-	await expect(center.locator('[data-config-pane="codex"]')).toContainText('AI 面板里还没有 Codex');
+	await expect(codex.locator('header [data-standing]')).toHaveText('没打开');
 	expect(saved().agents.on).toEqual(['claude', 'deepseek-harness', 'opencode']);
 
-	// Under the AIs, 接入更多 AI (the registry); at the foot, what is the same for all of them: 通用 (重启后接着做 under
-	// 更多), 识别图片, 按意思搜, 用量. No page of services: each AI's are on its own page.
+	// Under the AIs, 接入更多 AI (the registry); at the foot, 识别图片, 按意思搜, 用量. No 通用 here (it is the column's
+	// 通用), no page of services (each AI's are on its own page).
 	await expect(center.locator('#config-more-agents [data-config-key] strong')).toHaveText(['接入更多 AI']);
-	await expect(center.locator('#config-foot [data-config-key] strong')).toHaveText(['通用', '识别图片', '按意思搜', '用量']);
+	await expect(center.locator('#config-foot [data-config-key] strong')).toHaveText(['识别图片', '按意思搜', '用量']);
+	await expect(center.locator('[data-config-key="general"]')).toHaveCount(0);
 	await expect(center.locator('[data-config-key="ai-services"]')).toHaveCount(0);
-	await center.locator('[data-config-key="general"]').click();
-	await center.locator('[data-fold-trigger="agents-more"]').click();
-	await expect(center.locator('#agents-go-on').getByRole('switch', { name: '重启后接着做' })).toBeChecked();
+	// At most one black button on an AI's page (DeepSeek's sign-in); none where it lists what it runs on.
+	for (const agent of ['opencode', 'deepseek-harness', 'pi', 'claude', 'codex']) {
+		await choose(center, agent);
+		const black = await blackButtons(page.locator('#settings-dialog'));
+		expect(black.length, `${agent}: ${black.join('、')}`).toBeLessThanOrEqual(agent === 'deepseek-harness' ? 1 : 0);
+	}
 	await center.locator('[data-config-key="ai-vision"]').click();
 	await expect(center.locator('#settings-ai-vision #ai-provider')).toBeVisible();
 	await center.locator('[data-config-key="ai-search"]').click();
@@ -104,7 +141,7 @@ test('the AIs at the left, each where it stands in a word; one chosen, its setti
 	if (shots) await page.locator('#settings-dialog').screenshot({ path: join(shots, 'config-center-catalog.png') });
 });
 
-test('an AI’s services: none yet, a few kinds to pick from; 加一个: the kinds it can drive as a gallery (grouped, found by name, pinyin or English, each tile’s words inside it); one added with its key (never shown back), what it speaks found; the other AIs not given it', async ({ page }) => {
+test('an AI’s services: none yet, a few kinds to pick from; 加一家: the kinds it can drive as a gallery (grouped, found by name, pinyin or English, each tile’s words inside it); one added with its key (never shown back), what it speaks found; the other AIs not given it', async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 860 });
 	const stand = await fakeService({ name: '本机的', models: ['m-1', 'm-2'], key: 'sk-config-center-test' });
 	try {
@@ -115,7 +152,9 @@ test('an AI’s services: none yet, a few kinds to pick from; 加一个: the kin
 		await expect(services.locator('[data-agent-service] strong')).toHaveText(['pi 自己的设置（~/.pi）']);
 		await expect(services.getByTestId('services-empty')).toContainText('填一次 key');
 		await expect(services.locator('[data-quick-pick]')).toHaveCount(5);
-		await services.getByRole('button', { name: '加一个' }).click();
+		// 「＋ 加一家」 the last row of the list, not a black button above it.
+		await expect(services.locator('[data-add-service]')).toBeVisible();
+		await services.getByRole('button', { name: '加一家' }).click();
 		const gallery = services.getByTestId('service-gallery');
 		await expect(gallery.locator('[data-provider-group] h4')).toHaveText(['国内', '国外', '中转', '本机和其他']);
 		await expect(gallery.getByRole('listitem', { name: 'DeepSeek', exact: true })).toBeVisible();
@@ -161,7 +200,7 @@ test('an AI’s services: none yet, a few kinds to pick from; 加一个: the kin
 		await form.getByRole('button', { name: '取消' }).click();
 
 		// Another address (one on this machine): tried and saved; what it speaks found, the models it lists.
-		await services.getByRole('button', { name: '加一个' }).click();
+		await services.getByRole('button', { name: '加一家' }).click();
 		await gallery.getByRole('listitem', { name: '其他地址' }).click();
 		await form.getByLabel('名字').fill('本机的');
 		await form.getByLabel('接口地址').fill(stand.base);
@@ -172,7 +211,7 @@ test('an AI’s services: none yet, a few kinds to pick from; 加一个: the kin
 		await expect(one).toHaveCount(1);
 		await expect(one.locator('[data-speaks]')).toHaveText(['Chat']);
 		await expect(one.locator('[data-model-count]')).toHaveText('目录 2 个模型');
-		await expect(one.locator('span[data-tone]')).toHaveText('还没测');
+		await expect(one.locator('span[data-tone]')).toHaveText('没测过');
 		await expect(services.getByTestId('services-empty')).toHaveCount(0);
 		expect(saved().aiServices.services[0]).toMatchObject({ name: '本机的', apiKey: 'sk-config-center-test', models: ['m-1', 'm-2'], protocols: { chat: true, responses: false, anthropic: false }, kinds: ['pi'] });
 		// Opened: its models (listed by it, none typed), each shown in the menu or not; its model tried there.
@@ -183,20 +222,37 @@ test('an AI’s services: none yet, a few kinds to pick from; 加一个: the kin
 		await one.getByRole('button', { name: '测一下 本机的 的 m-1' }).click();
 		await expect(one.locator('[data-test-result]')).toHaveText('m-1 能用：回答了「好（m-1）」');
 		await expect(one.locator('span[data-tone]')).toHaveText('测过能用');
-		// The key: never on the page; 改 shows it is there.
-		await one.getByRole('button', { name: '改 本机的' }).click();
+		// The key: never on the page; 改 (its ⋯) shows it is there.
+		await serviceMenu(one, '本机的', '改');
 		await expect(form.getByLabel('API key')).toHaveValue('');
 		await expect(form.getByLabel('API key')).toHaveAttribute('placeholder', '已保存（不改就留空）');
 		await form.getByRole('button', { name: '取消' }).click();
 		expect(await page.content()).not.toContain('sk-config-center-test');
 
-		// pi's new conversations on it (a click); Claude Code and OpenCode not given it (added for pi).
+		// pi's new conversations on it: its radio dot clicked (no button for it, no black one on the page); back on its own
+		// setting the same way. Claude Code and OpenCode not given it (added for pi).
 		const piServices = services;
 		await expect(piServices.locator('[data-agent-service] strong')).toHaveText(['pi 自己的设置（~/.pi）', '本机的']);
-		await piServices.locator('[data-agent-service]').nth(1).getByRole('button', { name: '新对话用它' }).click();
-		await expect(piServices.locator('[data-agent-service]').nth(1).locator('.ai-sheet-badge')).toHaveText('新对话用它');
+		expect(await blackButtons(center.locator('[data-config-pane="pi"]'))).toEqual([]);
+		await expect(piServices.getByRole('radio', { name: '新对话用 pi 自己的设置（~/.pi）' })).toHaveAttribute('aria-checked', 'true');
+		await piServices.getByRole('radio', { name: '新对话用 本机的' }).click();
+		await expect(piServices.getByRole('radio', { name: '新对话用 本机的' })).toHaveAttribute('aria-checked', 'true');
+		await expect(piServices.getByRole('radio', { name: '新对话用 pi 自己的设置（~/.pi）' })).toHaveAttribute('aria-checked', 'false');
+		await expect(piServices.locator('[role="radio"][aria-checked="true"]')).toHaveCount(1);
 		await expect(standing(center, 'pi')).toHaveText('能用');
 		expect(saved().aiServices.last.pi).toEqual({ service: saved().aiServices.services[0].id });
+		await piServices.getByRole('radio', { name: '新对话用 pi 自己的设置（~/.pi）' }).click();
+		await expect(piServices.getByRole('radio', { name: '新对话用 pi 自己的设置（~/.pi）' })).toHaveAttribute('aria-checked', 'true');
+		await expect.poll(() => saved().aiServices.last.pi).toEqual({ service: 'pi-own' });
+		await piServices.getByRole('radio', { name: '新对话用 本机的' }).click();
+		await expect.poll(() => saved().aiServices.last.pi).toEqual({ service: saved().aiServices.services[0].id });
+		// Its ⋯: 改, 刷新模型, 测一下, 删掉 (Chat, its one API for pi among three, said as a tag).
+		await one.getByRole('button', { name: '本机的 的更多操作' }).click();
+		await expect(page.getByRole('menuitem')).toHaveText(['改', '刷新模型', '测一下', '删掉']);
+		if (shots) await page.locator('#settings-dialog').screenshot({ path: join(shots, 'config-center-service-menu.png') });
+		await page.keyboard.press('Escape');
+		await expect(page.getByRole('menuitem')).toHaveCount(0);
+		await expect(center).toBeVisible();
 		await choose(center, 'claude');
 		await expect(center.getByTestId('agent-services-claude').locator('[data-agent-service] strong')).toHaveText(['Claude 账号']);
 		await expect(center.getByTestId('agent-services-claude').getByTestId('services-empty')).toBeVisible();
@@ -246,17 +302,15 @@ test('many AIs: found by a search; one connected from the registry shown with wh
 	);
 	const center = await openCenter(page);
 	await expect(center.locator('#agents-list > li strong')).toHaveText(['OpenCode', 'DeepSeek', 'pi', 'Claude Code', 'Codex', 'Gemini CLI', 'Cline']);
-	await expect(standing(center, 'gemini')).toHaveText('已打开');
+	await expect(standing(center, 'gemini')).toHaveText('能用');
 	await expect(standing(center, 'cline')).toHaveText('没打开');
 	const search = center.getByRole('textbox', { name: '搜索 AI' });
 	await search.fill('gem');
 	await expect(center.locator('#agents-list > li strong')).toHaveText(['Gemini CLI']);
 	await choose(center, 'gemini');
 	const gemini = center.locator('[data-config-pane="gemini"]');
-	// What it says of itself, in ⓘ beside its name.
-	await gemini.locator('header [data-hint]').hover();
-	await expect(page.locator('[data-slot="tooltip-content"]:not([data-state="closed"])')).toContainText('Google 的编程 AI（测试）');
-	await page.mouse.move(0, 0);
+	// What it says of itself, in a line under its name.
+	await expect(gemini.locator('header [data-about]')).toHaveText('Google 的编程 AI（测试）');
 	await expect(gemini.getByRole('link', { name: 'https://example.org/gemini' })).toBeVisible();
 	await search.fill('没有这个');
 	await expect(center.locator('#agents-list > li')).toHaveCount(0);
@@ -280,14 +334,18 @@ test('a narrow window: the list above, what is chosen under it', async ({ page }
 	if (shots) await page.screenshot({ path: join(shots, 'config-center-narrow.png'), fullPage: false });
 });
 
-test('通用 › 新对话默认用: those in the panel to choose from; one chosen, kept, and the panel on it now', async ({ page }) => {
-	const center = await openCenter(page);
-	await center.locator('[data-config-key="general"]').click();
-	const picker = center.getByRole('combobox', { name: '新对话默认用' });
+test('设置 › 通用 › AI › 新对话默认用 (no 通用 of its own under the AIs): those in the panel to choose from; one chosen, kept, and the panel on it now', async ({ page }) => {
+	await openCenter(page);
+	const dialog = page.locator('#settings-dialog');
+	await dialog.locator('nav [data-section="general"]').click();
+	const general = dialog.locator('#settings-page-general #settings-ai-general');
+	const picker = general.getByRole('combobox', { name: '新对话默认用' });
 	// The tests turn on Claude Code and Codex, and the default is the first of them (the tests'); pi always there.
 	await expect(picker.locator('option')).toHaveText(['pi', 'Claude', 'Codex']);
+	// 便宜的模型 beside it (chosen in 自动帮你做).
+	await expect(general.locator('#agents-cheap-model #ai-cheap-model-go')).toBeVisible();
 	await picker.selectOption('codex');
-	await expect(center.locator('#agents-status')).toContainText('已保存：新对话默认用 Codex');
+	await expect(general.locator('#agents-status')).toContainText('已保存：新对话默认用 Codex');
 	expect(saved().agents.panelDefault).toBe('codex');
 	await expect(page.locator('.retainnote-toast')).toContainText('新对话默认用 Codex，AI 面板现在用它');
 	await page.keyboard.press('Escape');

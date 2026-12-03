@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { openRetainNote, resetFixture } from './retainnote.ts';
+import { openRetainNote, resetFixture, serviceMenu } from './retainnote.ts';
 import { fakeService } from './fake-agents/fake-service.mjs';
 
 // The services of 设置 › AI (server/ai/ai-services.mjs), added on an AI's own page (「Claude Code · 丙」): what each
@@ -65,7 +65,7 @@ async function openServices(page: Page, kind: Kind = 'pi') {
  * (`protocol`), its model tried first when asked (`test`: that model typed as the default, 测一下); saved unless `stay`.
  */
 async function addService(card: Locator, kind: Kind, service: { name: string; base: string; key: string }, { protocol = '', test = '', stay = false } = {}) {
-	await card.getByRole('button', { name: '加一个' }).click();
+	await card.getByRole('button', { name: '加一家' }).click();
 	await card.getByTestId('service-gallery').getByRole('listitem', { name: '其他地址' }).click();
 	const form = card.getByTestId('service-form');
 	await form.getByLabel('名字').fill(service.name);
@@ -143,7 +143,7 @@ test('three services of three kinds added on the AIs’ pages: the API chosen (a
 
 		// A catalog that fails now: the one before kept, said why.
 		jia.setListing(false);
-		await rows.nth(0).getByRole('button', { name: '刷新 甲 的模型' }).click();
+		await serviceMenu(rows.nth(0), '甲', '刷新模型');
 		await expect(card.locator('.ai-sheet-result').last()).toContainText('「甲」没列出模型，目录还是原来的：');
 		await expect(rows.nth(0).locator('[data-model-count]')).toHaveText('目录 2 个模型');
 		expect(saved().aiServices.services[0].models).toEqual(['jia-small', 'jia-large']);
@@ -151,7 +151,7 @@ test('three services of three kinds added on the AIs’ pages: the API chosen (a
 
 		// Claude Code: Anthropic's API only; 甲 (none) tried, said so; 丙 (its key typed again): the same service.
 		const claudeCard = (await openServices(page, 'claude')).card;
-		await claudeCard.getByRole('button', { name: '加一个' }).click();
+		await claudeCard.getByRole('button', { name: '加一家' }).click();
 		// Its gallery: only the kinds that speak Anthropic's API (and another address).
 		await expect(claudeCard.getByTestId('service-gallery').locator('[data-provider="openai"]')).toHaveCount(0);
 		await expect(claudeCard.getByTestId('service-gallery').locator('[data-provider="deepseek"]')).toHaveCount(1);
@@ -181,9 +181,11 @@ test('three services of three kinds added on the AIs’ pages: the API chosen (a
 		// Codex: its own login is not on the test machine; its new conversations on 乙.
 		await center.locator('#agents-list li[data-agent="codex"] [data-config-key]').click();
 		const codexServices = center.getByTestId('agent-services-codex');
-		await expect(codexServices.locator('[data-agent-service] strong')).toHaveText(['Codex 自己的设置', '乙']);
-		await codexServices.locator('[data-agent-service]').nth(1).getByRole('button', { name: '新对话用它' }).click();
-		await expect(codexServices.locator('[data-agent-service]').nth(1).locator('.ai-sheet-badge')).toHaveText('新对话用它');
+		// Its own setting is its ChatGPT account (the first row); the one new conversations begin on, a radio dot.
+		await expect(codexServices.locator('[data-agent-service] strong')).toHaveText(['ChatGPT 账号', '乙']);
+		await codexServices.getByRole('radio', { name: '新对话用 乙' }).click();
+		await expect(codexServices.getByRole('radio', { name: '新对话用 乙' })).toHaveAttribute('aria-checked', 'true');
+		await expect(codexServices.getByRole('radio', { name: '新对话用 ChatGPT 账号' })).toHaveAttribute('aria-checked', 'false');
 		await page.keyboard.press('Escape');
 
 		// Claude Code: the menu offers its own models and 丙's (the one added for it), not 甲's or 乙's.
@@ -273,7 +275,7 @@ test('a service deleted from the AI it was added for (asked first): the conversa
 
 		await openServices(page, 'claude');
 		page.once('dialog', (dialog) => void dialog.accept());
-		await card.getByRole('button', { name: '删掉 丙' }).click();
+		await serviceMenu(card, '丙', '删掉');
 		await expect(card.locator('.ai-sheet-result').last()).toHaveText('已删掉「丙」');
 		await expect(card.locator('[data-service]')).toHaveCount(0);
 		expect(saved().aiServices).toEqual({ services: [], last: { claude: { service: 'claude-account' } } });
@@ -321,7 +323,7 @@ test('settings of before taken in: Claude Code’s service, pi’s key and Codex
 		// Kept as every AI's that can (none said then): pi's page has all three.
 		const { center, card } = await openServices(page, 'pi');
 		await expect(card.locator('[data-service] strong')).toHaveText(['旧的 Codex 服务', host, 'DeepSeek']);
-		await expect(card.locator('[data-service]').nth(2)).toContainText('还没测');
+		await expect(card.locator('[data-service]').nth(2)).toContainText('没测过');
 		// Written as now, the old shape gone; the keys kept, never on the page.
 		const now = saved();
 		expect(now.panelModels).toBeUndefined();
@@ -330,9 +332,9 @@ test('settings of before taken in: Claude Code’s service, pi’s key and Codex
 		expect(await page.content()).not.toMatch(/sk-old-/u);
 		// Each AI's settings say which its new conversations begin on.
 		await center.locator('#agents-list li[data-agent="codex"] [data-config-key]').click();
-		await expect(center.getByTestId('agent-services-codex').locator('[data-agent-service="codex-0a1b2c3d"] .ai-sheet-badge')).toHaveText('新对话用它');
+		await expect(center.getByTestId('agent-services-codex').locator('[data-agent-service="codex-0a1b2c3d"] [role="radio"]')).toHaveAttribute('aria-checked', 'true');
 		await center.locator('#agents-list li[data-agent="pi"] [data-config-key]').click();
-		await expect(center.getByTestId('agent-services-pi').locator('[data-agent-service="pi-own"] .ai-sheet-badge')).toHaveText('新对话用它');
+		await expect(center.getByTestId('agent-services-pi').locator('[data-agent-service="pi-own"] [role="radio"]')).toHaveAttribute('aria-checked', 'true');
 		await expect(center.getByTestId('agent-services-pi').locator('[data-agent-service] strong')).toHaveText(['pi 自己的设置（~/.pi）', '旧的 Codex 服务', host, 'DeepSeek']);
 	} finally {
 		await clearServices(page).catch(() => {});
