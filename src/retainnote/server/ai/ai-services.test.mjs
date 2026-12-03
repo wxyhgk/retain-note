@@ -176,6 +176,139 @@ test('its models listed again (刷新模型); one that lists none said so', asyn
 	assert.equal((await services.refresh(saved)).listed, 1);
 });
 
+test('configure, catalog lookup and model testing are independent actions', async (t) => {
+	const { services, saved } = await settingsAt(t);
+	const provider = await stand(t, { responses: true, key: 'secret-service-key', models: ['listed-model'] });
+	const draft = {
+		baseUrl: provider.base, apiKey: 'secret-service-key', model: 'gpt-5.5', extraModels: ['gpt-5.5'],
+		protocols: { chat: false, responses: true, anthropic: false },
+	};
+	await assert.rejects(services.configure({ baseUrl: provider.base }), /请至少选择一种接口/u);
+	const catalog = await services.models({ ...draft, protocol: 'responses' });
+	assert.deepEqual(catalog, { ok: true, protocol: 'responses', models: ['listed-model'] });
+	assert.deepEqual(provider.log.splice(0).map(({ method, path }) => [method, path]), [['GET', '/v1/models']]);
+	assert.equal((await saved()).aiServices, undefined);
+
+	const result = await services.configure(draft);
+	const id = result.saved;
+	const [entry] = result.services;
+	assert.equal(provider.log.length, 0);
+	assert.equal(entry.checked, null);
+	assert.equal(entry.protocolsBy, 'author');
+	assert.deepEqual(entry.usedBy, ['codex', 'pi']);
+	assert.deepEqual(entry.models, []);
+	assert.deepEqual(entry.choices, ['gpt-5.5']);
+	assert.doesNotMatch(JSON.stringify(result), /secret-service-key/u);
+
+	const refreshed = await services.refresh(id, 'responses');
+	assert.deepEqual({ models: refreshed.models, listed: refreshed.listed, choices: refreshed.services[0].choices }, { models: ['listed-model'], listed: 1, choices: ['gpt-5.5', 'listed-model'] });
+	assert.deepEqual(provider.log.splice(0).map(({ method, path, auth }) => [method, path, auth]), [['GET', '/v1/models', 'Bearer secret-service-key']]);
+	const before = await saved();
+	const rejected = await services.testModel({ id, protocol: 'responses', model: 'gpt-5.5' });
+	assert.equal(rejected.code, 'model_unavailable');
+	assert.equal(rejected.status, 404);
+	assert.equal(rejected.model, 'gpt-5.5');
+	const works = await services.testModel({ id, protocol: 'responses', model: 'listed-model' });
+	assert.equal(works.ok, true);
+	assert.match(works.answered, /listed-model/u);
+	assert.deepEqual(provider.log.map(({ method, path, model }) => [method, path, model]), [
+		['POST', '/v1/responses', 'gpt-5.5'], ['POST', '/v1/responses', 'listed-model'],
+	]);
+	assert.deepEqual(await saved(), before);
+});
+
+test('a directory failure keeps the last directory and hand-entered models, and credential changes invalidate the old directory', async (t) => {
+	const { file, saved } = await settingsAt(t);
+	let answer = () => Response.json({ data: [{ id: 'listed-model' }] });
+	const asked = [];
+	const services = new AiServices(file, { fetch: async (url, options) => {
+		asked.push([url, options]);
+		return answer();
+	} });
+	const { saved: id } = await services.configure({
+		baseUrl: 'https://service.test/api?tenant=t1', apiKey: 'secret-service-key', extraModels: ['manual'],
+		protocols: { responses: true },
+	});
+
+	// Try the configured URL before the versioned fallback, preserving the tenant and the origin.
+	let first = true;
+	answer = () => {
+		if (!first) return Response.json({ data: [{ id: 'listed-model' }] });
+		first = false;
+		return new Response('Not Found', { status: 404 });
+	};
+	assert.equal((await services.refresh(id, 'responses')).ok, true);
+	assert.deepEqual(asked.splice(0).map(([url]) => url), [
+		'https://service.test/api/models?tenant=t1', 'https://service.test/api/v1/models?tenant=t1',
+	]);
+	const before = await saved();
+	answer = () => Response.json({ error: { message: 'Rejected secret-service-key' } }, { status: 401 });
+	const refused = await services.refresh(id, 'responses');
+	assert.equal(refused.code, 'unauthorized');
+	assert.doesNotMatch(refused.why, /secret-service-key/u);
+	assert.equal(asked.splice(0).length, 1);
+
+	answer = () => new Response('<html>login</html>');
+	assert.equal((await services.refresh(id, 'responses')).code, 'invalid_response');
+	assert.equal(asked.splice(0).length, 1);
+	answer = () => new Response('Not Found', { status: 404 });
+	assert.equal((await services.refresh(id, 'responses')).code, 'unsupported');
+	assert.equal(asked.splice(0).length, 2);
+	answer = () => Response.redirect('https://elsewhere.test/models');
+	assert.equal((await services.refresh(id, 'responses')).code, 'http_error');
+	assert.equal(asked.length, 1);
+	assert.equal(asked.pop()[1].redirect, 'manual');
+	assert.deepEqual(await saved(), before);
+
+	const edited = await services.configure({ id, apiKey: 'another-service-key' });
+	assert.deepEqual(edited.services[0].models, []);
+	assert.deepEqual(edited.services[0].extraModels, ['manual']);
+	assert.equal(edited.services[0].checked, null);
+	assert.equal(asked.length, 0);
+});
+
+test('Anthropic directory and test target its own versioned address with the configured auth', async (t) => {
+	const { file } = await settingsAt(t);
+	const asked = [];
+	const services = new AiServices(file, { fetch: async (url, options) => {
+		asked.push([url, options.headers]);
+		return options.method === 'POST'
+			? Response.json({ content: [{ type: 'text', text: 'good' }] })
+			: Response.json({ data: [{ id: 'claude-test' }] });
+	} });
+	const draft = {
+		preset: 'anthropic', anthropicUrl: 'https://messages.test/api/v1?tenant=t1', apiKey: 'secret-service-key',
+		protocol: 'anthropic', model: 'claude-test',
+	};
+	assert.deepEqual((await services.models(draft)).models, ['claude-test']);
+	assert.deepEqual(await services.testModel(draft), { ok: true, protocol: 'anthropic', model: 'claude-test', answered: 'good', keyStyle: 'x-api-key' });
+	assert.deepEqual(asked.map(([url, headers]) => [url, headers['x-api-key'], headers['anthropic-version']]), [
+		['https://messages.test/api/v1/models?tenant=t1', 'secret-service-key', '2023-06-01'],
+		['https://messages.test/api/v1/messages?tenant=t1', 'secret-service-key', '2023-06-01'],
+	]);
+});
+
+test('Responses must finish its stream before test success, and a refresh cannot write over changed settings', async (t) => {
+	const { file } = await settingsAt(t);
+	const event = (type) => `data: ${JSON.stringify({ type })}\n\n`;
+	const { promise: catalog, resolve: reply } = Promise.withResolvers();
+	const { promise: started, resolve: begin } = Promise.withResolvers();
+	const services = new AiServices(file, { fetch: async (_url, { method }) => {
+		if (method === 'POST') return new Response(event('response.created'), { headers: { 'content-type': 'text/event-stream' } });
+		begin();
+		return catalog;
+	} });
+	const { saved: id } = await services.configure({ baseUrl: 'https://service.test/v1', protocols: { responses: true } });
+	assert.equal((await services.testModel({ id, protocol: 'responses', model: 'm' })).code, 'response_incomplete');
+	const refresh = services.refresh(id, 'responses');
+	const rejected = assert.rejects(refresh, { code: 'service-changed', statusCode: 409 });
+	await started;
+	await services.configure({ id, baseUrl: 'https://other.test/v1' });
+	reply(Response.json({ data: [{ id: 'old-model' }] }));
+	await rejected;
+	assert.deepEqual((await services.shown()).services[0].models, []);
+});
+
 test('a service as pi’s provider: the API pi speaks to it by, its models with what pi’s catalog knows of them, its key taken as it is', async (t) => {
 	const service = { id: 'svc-1', preset: 'deepseek', name: 'DeepSeek', baseUrl: 'https://api.deepseek.com', anthropicUrl: 'https://api.deepseek.com/anthropic', apiKey: 'sk-$HOME', keyStyle: 'x-api-key', protocols: { chat: true, responses: false, anthropic: true }, models: ['deepseek-flash', 'other'], extraModels: [], hidden: [], model: '', fast: '', legacy: [] };
 	const catalog = { deepseek: { 'deepseek-flash': { id: 'deepseek-flash', name: 'DeepSeek Flash', api: 'openai-completions', reasoning: true, input: ['text', 'image'], cost: { input: 1, output: 2, cacheRead: 0, cacheWrite: 0 }, contextWindow: 1_000_000, maxTokens: 384_000, compat: { thinkingFormat: 'deepseek' } } } };
