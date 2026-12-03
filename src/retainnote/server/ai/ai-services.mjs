@@ -9,6 +9,7 @@ import presets from './model-presets.json' with { type: 'json' };
 import { fail, probeService, PROTOCOLS, trimmed, anthropicAt, listModels, listProtocolModels, serviceAddress, testProtocol } from './service-probe.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { CodexServiceCatalog } from './codex-service-catalog.mjs';
+import { matchesPresetEndpoint } from './model-metadata.mjs';
 
 /**
  * The services the AI panel's AIs talk to besides their own setting: added on an AI's own page of 设置 › AI (Claude Code's,
@@ -323,50 +324,62 @@ const PI_APIS = { chat: 'openai-completions', responses: 'openai-responses', ant
 
 /**
  * A service as a provider of pi's (its model runtime's `registerProvider`): its address, its key, the API pi speaks to
- * it by, its models (what pi's catalog knows of each — context window, prices, thinking — where it has the same model
- * for this kind of service, else of any of its services, else a window of 128k).
+ * it by, and its models. Shared metadata supplements pi's native catalog for the same provider.
  * @param {Service} service
  * @param {Record<string, Record<string, any>>} [catalog] pi's (@earendil-works/pi-ai's MODELS)
  */
-export function piProviderOf(service, catalog = {}) {
+export function piProviderOf(service, catalog = {}, metadata = () => undefined) {
 	const protocol = protocolFor('pi', service);
 	if (!protocol) return null;
 	const api = PI_APIS[protocol];
-	const own = catalog[presetOf(service.preset).pi] ?? {};
-	const anywhere = (id) => own[id] ?? Object.values(catalog).map((models) => models?.[id]).find(Boolean);
+	const baseUrl = serviceAddressFor(service, protocol);
+	const preset = presetOf(service.preset);
+	const own = matchesPresetEndpoint(baseUrl, preset, protocol) ? catalog[preset.pi] ?? {} : {};
 	const models = choicesOf(service).map((id) => {
-		const known = anywhere(id);
+		const known = Object.hasOwn(own, id) ? own[id] : undefined;
+		const shared = metadata(id);
 		const same = known && known.api === api;
+		const contextWindow = known?.contextWindow ?? shared?.limit?.context ?? 128_000;
+		const input = shared?.modalities?.input;
+		const cost = shared?.cost;
 		return {
 			id,
-			name: known?.name ?? id,
-			reasoning: known?.reasoning ?? false,
-			input: Array.isArray(known?.input) ? known.input : ['text'],
-			cost: known?.cost ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-			contextWindow: known?.contextWindow ?? 128_000,
-			maxTokens: known?.maxTokens ?? 16_384,
+			name: known?.name ?? shared?.name ?? id,
+			reasoning: known?.reasoning ?? shared?.reasoning ?? false,
+			input: known?.input ?? (input?.includes('image') ? ['text', 'image'] : ['text']),
+			cost: known?.cost ?? { input: cost?.input ?? 0, output: cost?.output ?? 0, cacheRead: cost?.cache_read ?? 0, cacheWrite: cost?.cache_write ?? 0 },
+			contextWindow,
+			maxTokens: known?.maxTokens ?? Math.min(shared?.limit?.output ?? 16_384, contextWindow),
 			...(same && known.thinkingLevelMap ? { thinkingLevelMap: known.thinkingLevelMap } : {}),
 			...(same && known.compat ? { compat: known.compat } : {}),
 		};
 	});
 	return {
 		name: service.name,
-		baseUrl: protocol === 'anthropic' ? anthropicAt(service) : service.baseUrl,
+		baseUrl,
 		api,
 		apiKey: literalForPi(service.apiKey || 'none'),
 		models,
 	};
 }
 
-/** The services pi can use, as pi's providers (by their ids), read from the settings file as they are now. */
-export function piProvidersIn(settingsFile, catalog = {}) {
+const serviceAddressFor = (service, protocol) => protocol === 'anthropic' ? anthropicAt(service) : service.baseUrl;
+
+/** The services pi can use, read from the settings file and registered by the subagent extension. */
+export async function piProvidersIn(settingsFile, catalog = {}, metadata = null) {
 	let settings = {};
 	try {
 		settings = JSON.parse(readFileSync(settingsFile, 'utf8'));
 	} catch {
 		return [];
 	}
-	return servicesIn(settings).services.filter((service) => takes('pi', service)).map((service) => [service.id, piProviderOf(service, catalog)]).filter(([, provider]) => provider && provider.models.length);
+	const services = servicesIn(settings).services.filter((service) => takes('pi', service));
+	const providers = await Promise.all(services.map(async (service) => {
+		const protocol = protocolFor('pi', service);
+		const lookup = await metadata?.forService(serviceAddressFor(service, protocol), presetOf(service.preset), protocol);
+		return [service.id, piProviderOf(service, catalog, lookup)];
+	}));
+	return providers.filter(([, provider]) => provider && provider.models.length);
 }
 
 /**
@@ -376,10 +389,16 @@ export function piProvidersIn(settingsFile, catalog = {}) {
 
 export class AiServices {
 	/** @param {string} settingsFile the RetainNote's settings (.retainnote-settings.json) */
-	constructor(settingsFile, { fetch: fetchImpl = globalThis.fetch, codexCatalog = null } = {}) {
+	constructor(settingsFile, { fetch: fetchImpl = globalThis.fetch, codexCatalog = null, modelMetadata = null } = {}) {
 		this.settingsFile = settingsFile;
 		this.fetch = fetchImpl;
 		this.codexCatalog = typeof codexCatalog === 'string' ? new CodexServiceCatalog(codexCatalog) : codexCatalog;
+		this.modelMetadata = modelMetadata;
+	}
+
+	modelMetadataFor(service, kind) {
+		const protocol = protocolFor(kind, service);
+		return this.modelMetadata?.forService(serviceAddressFor(service, protocol), presetOf(service.preset), protocol);
 	}
 
 	/** The services as kept; those of before taken in and written as now, once. */
@@ -618,6 +637,7 @@ export class AiServices {
 		const { services } = await this.kept();
 		const service = services.find((entry) => entry.id === id);
 		if (!service) throw fail(t('没有这个服务'), 404);
+		if (takes('opencode', service) || takes('pi', service)) void this.modelMetadata?.refresh();
 		if (protocol !== undefined) {
 			requireProtocol(protocol);
 			if (!serviceAddress(service.baseUrl) || (service.anthropicUrl && !serviceAddress(service.anthropicUrl))) throw fail(t('接口地址要以 http:// 或 https:// 开头'));
@@ -791,7 +811,8 @@ export class AiServices {
 			}
 			if (!catalogPath) throw fail(catalogError().why, 409);
 		}
-		return { env: { ...envFor(kind, found, protocol, model, catalogPath), ...(catalogPath ? this.codexCatalog.launchEnv(catalogPath) : {}) }, models };
+		const metadata = kind === 'opencode' ? await this.modelMetadataFor(found, kind) : undefined;
+		return { env: { ...envFor(kind, found, protocol, model, catalogPath, metadata), ...(catalogPath ? this.codexCatalog.launchEnv(catalogPath) : {}) }, models };
 	}
 }
 
@@ -809,7 +830,7 @@ const aiName = (kind) => ({ claude: 'Claude Code', codex: 'Codex', pi: 'pi', ope
  * the service's id and model (its provider registered in pi's runtime by pi-agent.mjs, the key read there from the
  * settings), OpenCode by OPENCODE_CONFIG_CONTENT (its key in a variable of its own).
  */
-function envFor(kind, service, protocol, model, catalogPath = null) {
+function envFor(kind, service, protocol, model, catalogPath = null, metadata = () => undefined) {
 	const apiKey = service.apiKey;
 	if (kind === 'claude') {
 		const preset = presetOf(service.preset);
@@ -845,10 +866,22 @@ function envFor(kind, service, protocol, model, catalogPath = null) {
 				npm: chat ? '@ai-sdk/openai-compatible' : '@ai-sdk/anthropic',
 				name: service.name,
 				options: { baseURL: chat ? service.baseUrl : `${anthropicAt(service)}/v1`, ...(apiKey ? { apiKey: `{env:${OPENCODE_KEY_ENV}}` } : {}) },
-				models: Object.fromEntries(choicesOf(service).map((id) => [id, { name: id }])),
+				models: Object.fromEntries(choicesOf(service).map((id) => [id, openCodeModel(id, metadata(id))])),
 			},
 		},
 		model: valueFor('opencode', service, model),
 	};
 	return { OPENCODE_CONFIG_CONTENT: JSON.stringify(config), ...(apiKey ? { [OPENCODE_KEY_ENV]: apiKey } : {}) };
+}
+
+function openCodeModel(id, metadata) {
+	const model = { name: metadata?.name ?? id };
+	if (!metadata) return model;
+	for (const field of ['reasoning', 'tool_call', 'attachment']) {
+		if (typeof metadata[field] === 'boolean') model[field] = metadata[field];
+	}
+	if (metadata.limit?.context && metadata.limit?.output) model.limit = metadata.limit;
+	if (metadata.modalities?.input && metadata.modalities?.output) model.modalities = metadata.modalities;
+	if (metadata.cost?.input !== undefined && metadata.cost?.output !== undefined) model.cost = metadata.cost;
+	return model;
 }
