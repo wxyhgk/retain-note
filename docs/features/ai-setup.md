@@ -6,12 +6,12 @@ AI 面板的输入框和对话显示在 [ai-panel.md](ai-panel.md)。
 ## 能用哪些 AI
 
 ### 设置 › AI：一页配好所有 AI
-- **怎么用**：「设置 › AI」（AI 面板 ⋯ 菜单里的「设置 › AI」打开的也是它）分两栏。左边列出所有 AI：OpenCode、DeepSeek、pi、Claude Code、Codex，和从「接入更多 AI」接入的；每行是它的图标、名字、一句大白话的情况（能用、要下载、正在下载、要登录、要填 key、没装好、没打开）和一个开关（在 AI 面板里用不用它；pi 没有开关，它一直在）。AI 超过 6 个时上面有搜索框。点一个，右边是它的全部设置；没打开的 AI 右边先说一句，带「打开」按钮。左栏底下依次是「通用」（新对话默认用、便宜的模型用的是哪个；「更多」里是重启后接着做）、「识别图片」「按意思搜」「用量」和「接入更多 AI」（ACP 官方目录）。打开时默认选 OpenCode；从别处带着 AI 打开（欢迎页、出错卡片、`openSettings('ai-models', 卡片)`，旧名字照样认）就选那个 AI，并指一下它的卡片。窗口窄时两栏上下排。布局借鉴 Vibex 的配置中心（只借鉴设计，代码自己写）。
+- **怎么用**：「设置 › AI」（AI 面板 ⋯ 菜单里的「设置 › AI」打开的也是它）分两栏。左边列出所有 AI：OpenCode、DeepSeek、pi、Claude Code、Codex，和从「接入更多 AI」接入的；每行是它的图标、名字、一句大白话的情况（能用、要下载、正在下载、要登录、服务已删掉、没装好、没打开）和一个开关（在 AI 面板里用不用它；pi 没有开关，它一直在）。AI 超过 6 个时上面有搜索框。点一个，右边是它的全部设置；没打开的 AI 右边先说一句，带「打开」按钮。左栏底下依次是「服务」（加模型服务的地方，见下面「服务：加一次，所有 AI 都能用」；旁边写着有几家）、「通用」（新对话默认用、便宜的模型用的是哪个；「更多」里是重启后接着做）、「识别图片」「按意思搜」「用量」和「接入更多 AI」（ACP 官方目录）。打开时默认选 OpenCode；从别处带着 AI 打开（欢迎页、出错卡片、`openSettings('ai-models', 卡片)`，旧名字照样认）就选那个 AI，并指一下它的卡片。窗口窄时两栏上下排。布局借鉴 Vibex 的配置中心（只借鉴设计，代码自己写）。
 - **代码**：`src/retainnote/shell/dialogs/ModelsSettings.tsx`（`ModelsSettings`、`standingOf`）；`src/retainnote/shell/dialogs/SettingsDialog.tsx`；`src/retainnote/shell/dialogs/ask.ts`（`openSettings`）；`src/retainnote/server/ai/agent-settings.mjs`（`AgentSettings.shown`：接入的 AI 带上它的说明和仓库）
 - **测试**：`tests/e2e/ai-config-center.spec.ts`；`tests/e2e/settings.spec.ts`
 
 ### pi（默认）
-- **怎么用**：AI 面板默认就是 pi。在「设置 › AI」里给它选一家模型、填上那家的 key 就能用；没选过别的 AI 时，新对话都用 pi。
+- **怎么用**：AI 面板默认就是 pi。「服务」里加的每一家 pi 都能用（三种接口都行）；也可以用 pi 在这台电脑上自己的设置（~/.pi）。没选过别的 AI 时，新对话都用 pi。
 - **代码**：`src/retainnote/server/ai/agent-settings.mjs`（`AGENT_PRESETS`、`AgentSettings.config`）；`src/retainnote/server/ai/pi-agent.mjs`（`piInProcess`：pi 在 RetainNote 自己的进程里跑，不另开程序）
 - **测试**：`src/retainnote/server/ai/agent-settings.test.mjs`；`src/retainnote/server/ai/pi-agent.test.mjs`
 
@@ -21,17 +21,17 @@ AI 面板的输入框和对话显示在 [ai-panel.md](ai-panel.md)。
 - **测试**：`tests/e2e/deepseek-account.spec.ts`；`src/retainnote/server/ai/deepseek-account.test.mjs`
 
 ### Claude Code
-- **怎么用**：在「设置 › AI」左边它那一行打开，面板里选 AI 的地方就有它。用 Claude 账号登录，或者接一家兼容 Anthropic 接口的服务（DeepSeek、Kimi、智谱、通义千问、MiniMax、别的地址）。
-- **代码**：`src/retainnote/server/ai/agent-settings.mjs`（`claude` 预设）；`src/retainnote/server/ai/panel-models.mjs`（`PanelModels`）
-- **测试**：`tests/e2e/settings.spec.ts`；`src/retainnote/server/ai/panel-models.test.mjs`
+- **怎么用**：在「设置 › AI」左边它那一行打开，面板里选 AI 的地方就有它。用 Claude 账号登录，或者用「服务」里说 Anthropic Messages 接口的那几家（Anthropic、DeepSeek、Kimi、智谱、通义、MiniMax、OpenRouter……）。
+- **代码**：`src/retainnote/server/ai/agent-settings.mjs`（`claude` 预设）；`src/retainnote/server/ai/ai-services.mjs`（`envFor` 的 claude）
+- **测试**：`tests/e2e/settings.spec.ts`；`tests/e2e/ai-services.spec.ts`
 
 ### Codex
-- **怎么用**：在「设置 › AI」左边它那一行打开，用 ChatGPT 账号登录后就能在面板里用；也可以接别家支持 OpenAI Responses 接口的服务（见下面「Codex 接哪几家服务」）。
-- **代码**：`src/retainnote/server/ai/agent-settings.mjs`（`codex` 预设）；`src/retainnote/server/ai/panel-models.mjs`（`accountsLoggedIn`）
-- **测试**：`tests/e2e/settings.spec.ts`
+- **怎么用**：在「设置 › AI」左边它那一行打开，用 ChatGPT 账号登录后就能在面板里用；也可以用「服务」里说 OpenAI Responses 接口的那几家。
+- **代码**：`src/retainnote/server/ai/agent-settings.mjs`（`codex` 预设）；`src/retainnote/server/ai/panel-models.mjs`（`accountsLoggedIn`）；`src/retainnote/server/ai/ai-services.mjs`（`envFor` 的 codex）
+- **测试**：`tests/e2e/settings.spec.ts`；`tests/e2e/ai-services.spec.ts`
 
 ### 还没连上 AI 时的引导
-- **怎么用**：选的 AI 还不能回答（比如 pi 选了一家却没填 key），面板欢迎页先列出几种连法：免费用 OpenCode、用 DeepSeek 账号登录、用 ChatGPT 或 Claude 账号、我有 API key，点了直接打开「设置 › AI」并在左边选好对应的 AI（ChatGPT 或 Claude 账号选 Claude Code，那里一点就到 Codex）。
+- **怎么用**：选的 AI 还不能回答（比如 pi 的新对话用的服务已经删掉了），面板欢迎页先列出几种连法：免费用 OpenCode、用 DeepSeek 账号登录、用 ChatGPT 或 Claude 账号、我有 API key，点了直接打开「设置 › AI」并在左边选好对应的那一项（ChatGPT 或 Claude 账号选 Claude Code，那里一点就到 Codex；我有 API key 选「服务」）。
 - **代码**：`src/retainnote/ai/panel/Welcome.tsx`
 - **测试**：`tests/e2e/ai-welcome.spec.ts`
 
@@ -60,30 +60,52 @@ AI 面板的输入框和对话显示在 [ai-panel.md](ai-panel.md)。
 - **代码**：`src/retainnote/shell/dialogs/DeepSeekAccountSettings.tsx`；`src/retainnote/server/ai/deepseek-account.mjs`（`signOut`）
 - **测试**：`tests/e2e/deepseek-account.spec.ts`
 
-### pi 的模型来源和 key
-- **怎么用**：左边选 pi，右边是各家服务商的图鉴：按「国内」（DeepSeek、Kimi、Kimi Code 会员、智谱 GLM Coding、MiniMax、通义千问、小米 MiMo）、「国外」（OpenAI、Google Gemini、Anthropic、xAI Grok）、「中转」（OpenRouter）、「本机」（pi 自己的设置）分组，每格是图标、名字、网址（pi 正在用的那家写「pi 现在用它」，填过 key 的有钥匙标记）；上面能搜，名字、拼音（zhipu、qianwen）、英文（gemini、moonshot）都行。点一家，下面是填 key 的框：粘贴 key，点「检查」用一句话试一下并列出这家的模型，点「保存」后新开的 pi 对话就用它。有「去哪里拿 key」的链接。只点不保存，pi 还用原来那家。图鉴的布局借鉴 Vibex 的「新建供应商」（只借鉴设计）；图标是 `ai/logos/logos.ts` 里的单色版（lobe-icons），没有图标的用首字母方块。
-- **只放 pi 自带的服务商**：pi 只认它自己目录里的服务商（`@earendil-works/pi-ai` 的 providers，按环境变量给 key）。硅基流动、豆包/火山方舟、ModelScope、本机 Ollama 不在 pi 的目录里，要另写 pi 的 `models.json`（接口地址、模型列表），这里「填一个 key」的做法接不上，所以没有放进图鉴；要用它们，选「pi 自己的设置（~/.pi）」。
-- **代码**：`src/retainnote/shell/dialogs/PiSettings.tsx`（`ProviderGallery`、`PiSettings`）；`src/retainnote/server/ai/panel-models.mjs`（`PiModels`、`PI_PROVIDERS`）；`src/retainnote/server/ai/model-presets.json`（`pi`：`group` 分组、`site` 网址、`words` 搜索用的别名）
-- **测试**：`tests/e2e/ai-config-center.spec.ts`（「pi’s services as a gallery」）；`tests/e2e/ai-panel.spec.ts`（「pi: a service of its catalog and a key」）；`src/retainnote/server/ai/panel-models.test.mjs`
+### 服务：加一次，所有 AI 都能用
+- **怎么用**：「设置 › AI」左栏底下的「服务」：点「加一个服务」，先是各家的图鉴，按「国内」（DeepSeek、Kimi、Kimi Code 会员、智谱 GLM、GLM Coding 套餐、通义千问、千问 Token Plan、MiniMax、硅基流动、火山方舟/豆包、小米 MiMo、MiMo Token Plan）、「国外」（OpenAI、Anthropic、Google Gemini、xAI Grok）、「中转」（OpenRouter）、「本机和其他」（本机 Ollama、其他地址）分组，每格是它的图标（lobe-icons，`ai/logos/logos.ts`，保留各家的颜色）、名字、网址；上面能搜，名字、拼音（zhipu、qianwen）、英文（gemini、moonshot）都行。点一家，下面是表单：名字、接口地址（各家已经填好，可以改）、API key（有「去哪里拿 key」）、手填的模型（只有它不列出模型时才要）；「更多」里是 Anthropic 接口地址、默认模型、快速模型（Claude Code 的小事和子任务）和「它说哪几种接口」的开关。「检查」把它试一遍、不保存；「保存」也先试一遍再存。可以加好几家，同一家也可以加两个（比如两个 key）。每家一行：图标、名字、地址、它说的接口、哪几个 AI 能用、几个模型，「改」「刷新模型」「删掉」（先问），下面「在模型菜单里显示哪些」可以把不想看到的模型关掉。图鉴的布局借鉴 Vibex 的「新建供应商」（只借鉴设计）。
+- **存在哪**：本机的设置文件（`.retainnote-settings.json`，不进 git）的 `aiServices`：`services`（每家的地址、key、接口、模型……）和 `last`（每个 AI 的新对话用哪家）。页面只知道「已保存」，key 从不显示回来。
+- **代码**：`src/retainnote/server/ai/ai-services.mjs`（`AiServices`：`shown`、`check`、`save`、`update`、`refresh`、`remove`、`use`、`forAgent`、`start`）；`src/retainnote/server/ai/model-presets.json`（`services`：各家的地址、接口、建议的模型、图鉴的分组和别名）；`src/retainnote/server/routes/conversations.mjs`（`/ai-services*`）；`src/retainnote/shell/dialogs/ServicesSettings.tsx`（`ServicesSettings`、`PresetGallery`、`ServiceForm`）
+- **测试**：`src/retainnote/server/ai/ai-services.test.mjs`（本机的假服务：`tests/e2e/fake-agents/fake-service.mjs`，三种接口都能装）；`tests/e2e/ai-services.spec.ts`；`tests/e2e/ai-services-webkit.spec.ts`；`tests/e2e/ai-config-center.spec.ts`（「服务: the kinds offered as a gallery」）
 
-### pi 用这台电脑上自己的设置
-- **怎么用**：pi 的模型来源选「pi 自己的设置（~/.pi）」，就用 pi 在这台电脑上已有的登录和配置，模型从输入框下面选。
-- **代码**：`src/retainnote/server/ai/model-presets.json`（`pi-own`）；`src/retainnote/server/ai/panel-models.mjs`
-- **测试**：`src/retainnote/server/ai/panel-models.test.mjs`
+### 服务说哪几种接口：自己查出来
+- **怎么用**：「检查」「保存」时 RetainNote 用三种接口各问它一句很短的话：OpenAI 的 Chat Completions（`POST {地址}/chat/completions`）、OpenAI 的 Responses（`POST {地址}/responses`，像 Codex 那样 stream）、Anthropic 的 Messages（`POST {Anthropic 地址}/v1/messages`，key 先按 `x-api-key` 试，不认再按 Bearer 试，哪种认就记下哪种，Claude Code 就那样拿到 key）。很多国内的服务 Anthropic 接口在另一个地址（DeepSeek 的 `/anthropic`、智谱的 `/api/anthropic`……），各家的预设里写着；「其他地址」就试地址去掉 `/v1` 的那个。结果一行一个：「Chat Completions：能用（模型 回答了「好」）」「Responses：没有这个接口（POST /v1/responses 回答 404）」，再说「能用它的 AI：pi、OpenCode」。三种都不通就不保存，说清每种为什么；key 不对直说「不认这个 key」。查出来不对时，在「更多 › 它说哪几种接口」里手动改（存成作者定的，`protocolsBy: 'author'`）。
+- **代码**：`src/retainnote/server/ai/service-probe.mjs`（`probeService`、`listModels`、`anthropicAt`）
+- **测试**：`src/retainnote/server/ai/ai-services.test.mjs`（「three services of three kinds」「none of the three works」）；`tests/e2e/ai-services.spec.ts`
 
-### Claude Code 接哪家服务
-- **怎么用**：左边选 Claude Code，右边选「Claude 账号（订阅）」，或 Anthropic API key、DeepSeek、Kimi、智谱、通义千问、MiniMax、其他兼容 Anthropic 接口的地址；填 key、主模型、快速模型（小事和子任务用），「检查」试一句，「保存」后新对话用它。
-- **代码**：`src/retainnote/shell/dialogs/ModelsSettings.tsx`（`ClaudeCodeSettings`）；`src/retainnote/server/ai/panel-models.mjs`（`PanelModels.set`、`check`）；`src/retainnote/server/ai/model-presets.json`（`claudeCode`）
-- **测试**：`tests/e2e/ai-panel.spec.ts`（「⚙ 设置 › AI: another service, tried with a word and saved」）；`src/retainnote/server/ai/panel-models.test.mjs`
+### 模型从服务那里列出来，不用手填
+- **怎么用**：「检查」「保存」「刷新模型」时问它的模型列表：OpenAI 那样的 `GET {地址}/models`（Bearer），有 Anthropic 地址的再问 `GET {Anthropic 地址}/v1/models`（`x-api-key` 和 `anthropic-version`），合在一起，去掉向量、语音、画图、视频、重排这些不是用来聊天的（Gemini 的 `models/` 前缀去掉）。不列出模型的服务，在「手填的模型」里填几个（逗号隔开）。默认模型留空时用这家建议的（它列出了才用）或者列出的第一个。不想在菜单里看到的模型在服务那一行下面关掉。
+- **代码**：`src/retainnote/server/ai/service-probe.mjs`（`modelsOf`、`NOT_CHAT`）；`src/retainnote/server/ai/ai-services.mjs`（`choicesOf`、`refresh`、`update` 的 `hidden`）
+- **测试**：`src/retainnote/server/ai/ai-services.test.mjs`（「its models listed again」）
 
-### Codex 接哪几家服务
-- **怎么用**：左边选 Codex，ChatGPT 账号那张卡片下面是「用哪家服务」：第一行是「Codex 自己的设置」（ChatGPT 账号，或者 `~/.codex` 里设的，RetainNote 什么都不改），下面是自己加的服务，可以加好几家。「加一个服务」：选一种（OpenAI API key、OpenRouter、其他地址），填名字、接口地址、key、默认模型（可留空）。「检查」先 `GET {地址}/models` 列出它的模型，再像 Codex 那样 `POST {地址}/responses`（stream）问一句，不保存；「保存」也先这样试一遍，Codex 用得了才存，存下的就是新对话用的那家。这家没有 Responses 接口（比如只有 chat completions）时直说「这家服务不支持 Responses 接口，Codex 用不了」，不会等到对话里才出错；只会整段回答、不会 stream 的也直说。每行有「改」「删掉」（先问）和「新对话用它」。
-  - **每个对话用哪家**：AI 面板的模型菜单里，Codex 的模型按服务列：这个对话那家的模型、别家的模型（后面灰字写着是哪家）、「Codex 自己的设置」的默认模型。选别家的，同一个对话换到那家接着说；新对话用上次用的那家。对话标题旁边写着它用的是哪家（Codex 自己的设置不写），模型按钮的提示里也有。用哪家跟着对话存（对话记录的 `serviceId`），重新打开、RetainNote 重启后还是那家；两个对话可以同时用两家（每个对话各有自己的 Codex 程序）。那家被删了，对话会说「已经删掉了：在模型菜单里换一个」，不会悄悄换到别家。
-  - **模型**：别家的模型是保存时它列出的（`/models`，去掉向量、语音、画图这些）加上填的默认模型，不是 Codex 自带的 OpenAI 模型列表。Codex 只认自己的模型，所以在同一家里换模型时 RetainNote 用新模型重新起 Codex，接着原来的会话（Codex 会提示会话是用别的模型开始的）。
-  - **怎么交给 Codex**：用 codex-acp 的环境变量：`CODEX_CONFIG` 里放一个 RetainNote 自己的 model provider（`retainnote`：名字、`base_url`、`wire_api = "responses"`、`env_key`）和模型，`MODEL_PROVIDER=retainnote` 选它，key 只在 `RETAINNOTE_CODEX_API_KEY` 这个环境变量里，不写进任何文件，不碰 `~/.codex/config.toml` 和 Codex 的登录。没用 ACP 的 `providers/set`：它只能改 OpenAI 那一个 provider，key 要放进请求头，菜单也只按 Codex 自己的模型过滤。
-  - 用别家的服务时「同时问」等地方把 Codex 标成「按量」（看新对话用的那家）。Codex 对 OpenAI 以外的模型会提示「Model metadata … not found」，那是 Codex 自己的话。
-- **代码**：`src/retainnote/server/ai/codex-services.mjs`（`CodexServices`：`check`、`save`、`start`）；`src/retainnote/server/ai/panel-conversations.mjs`（`serviceOf`、`awake`、`chooseModel`）；`src/retainnote/server/routes/conversations.mjs`（`/panel-models/codex*`、`/switch` 的 `model`）；`src/retainnote/shell/dialogs/CodexSettings.tsx`；`src/retainnote/ai/panel/model-choice.ts`、`ModelMenu.tsx`；`src/retainnote/server/ai/model-presets.json`（`codex`）；`packages/agents/agent-session.mjs`（`models.choices`、记录里的 `serviceId`）
-- **测试**：`src/retainnote/server/ai/codex-services.test.mjs`（本机的假 Responses 服务：`tests/e2e/fake-agents/fake-responses.mjs`）；`packages/agents/test/agent-sessions.test.mjs`（「a conversation on a service of its own」）；`tests/e2e/codex-services.spec.ts`（Codex 替身 `tests/e2e/fake-agents/codex-acp` 真的去问那家服务）
+### 哪个 AI 能用哪家服务
+- **怎么用**：看服务说的接口：Claude Code 只说 Anthropic Messages；Codex 只说 Responses；pi 三种都行；OpenCode 要 Chat Completions 或 Anthropic Messages；DeepSeek（DeepSeek Harness）只用 DeepSeek 账号，不用这里的服务。每个 AI 的设置里有一张「用哪家服务」：第一行是它自己的设置，下面是它能用的服务，点「新对话用它」就是它的新对话用的那家；还没有能用的就写着，带「去「服务」加一个」。
+- **怎么交给各个 AI**：
+  - Claude Code：`ANTHROPIC_BASE_URL`（Anthropic 地址）、`ANTHROPIC_API_KEY` 或 `ANTHROPIC_AUTH_TOKEN`（看检查时它认哪种）、`ANTHROPIC_MODEL` 和各档的模型（快速模型给 haiku 和子代理），不碰 Claude 的登录。
+  - Codex：`CODEX_CONFIG` 里一个 RetainNote 自己的 model provider（`retainnote`：名字、`base_url`、`wire_api = "responses"`、`env_key`）和模型，`MODEL_PROVIDER=retainnote`，key 只在 `RETAINNOTE_CODEX_API_KEY` 里；不碰 `~/.codex`。
+  - pi：pi 在 RetainNote 进程里跑，RetainNote 从设置里读出那家服务，注册成 pi 的一个 provider（`registerProvider`：地址、key、用哪种接口——Anthropic 的用 Messages、OpenAI 的用 Responses、别的先用 Chat Completions——和模型；模型的上下文长度、价格、思考档位从 pi 自带目录里同名的模型拿，没有就按 128k），环境里只有服务的 id 和模型（`RETAINNOTE_PI_SERVICE`、`RETAINNOTE_PI_MODEL`），key 不进环境；pi 的子代理（`pi-child.mjs`）用 `pi-services.mjs` 这个扩展同样注册。
+  - OpenCode：`OPENCODE_CONFIG_CONTENT` 里一个 `retainnote` provider（Chat Completions 用 `@ai-sdk/openai-compatible`，Anthropic 用 `@ai-sdk/anthropic`，这两个 OpenCode 2.0.16 自带，不用下载），key 写成 `{env:RETAINNOTE_OPENCODE_API_KEY}`，真正的 key 只在那个环境变量里。
+- **代码**：`src/retainnote/server/ai/ai-services.mjs`（`SPEAKS`、`protocolFor`、`envFor`、`piProviderOf`）；`src/retainnote/server/ai/pi-agent.mjs`（`servePi` 的 `services`）；`src/retainnote/server/ai/pi-services.mjs`；`src/retainnote/server/ai/panel-conversations.mjs`（`kindOf`、`serviceOf`）；`src/retainnote/shell/dialogs/ServicesSettings.tsx`（`AgentServices`）
+- **测试**：`src/retainnote/server/ai/ai-services.test.mjs`（「what each AI is started with on a service」「a service as pi’s provider」）；`src/retainnote/server/ai/pi-agent.test.mjs`（「pi on a service of 设置 › AI › 服务」：真的 pi 经注册的 provider 问假服务）；`tests/e2e/ai-services.spec.ts`
+
+### 每个对话用哪家服务：在模型菜单里选
+- **怎么用**：AI 面板的模型菜单里，Claude Code、Codex、pi、OpenCode 的模型按服务分组：这个对话现在用的那家在最前，然后是它自己的设置的模型（按厂商分），再是它能用的别的服务，每组标题是那家的图标和名字，最后是它自己的设置（「默认模型」）。选别家的模型，同一个对话换到那家接着说（AI 重新启动，接着原来的会话）；在同一家里换模型，Claude Code 和 Codex 重新启动（它们只认自己的模型），pi 和 OpenCode 直接换。用哪家、哪个模型跟着对话存（对话记录的 `serviceId`、`serviceModel`），重新打开、RetainNote 重启后还是那家；两个对话可以同时用两家（每个对话各有自己的 AI 程序）；新对话用这个 AI 上次选的那家和模型（`aiServices.last`）。对话标题旁边写着它用的是哪家（自己的设置不写）。菜单底下有「加一个服务（填 key）」直接去「服务」。
+  - 「同时问」等地方的计费标签看新对话用的那家：用服务就是「按量」。
+- **代码**：`src/retainnote/ai/panel/ModelMenu.tsx`（按服务分组）；`src/retainnote/ai/panel/model-choice.ts`（`OWN_SETTING`、`services`、`switchTo`）；`src/retainnote/server/ai/panel-conversations.mjs`（`awake`、`chooseModel`、`billingOf`）；`src/retainnote/server/routes/conversations.mjs`（`/switch` 的 `provider`、`model`）；`packages/agents/agent-session.mjs`（`models.choices`、`current`，记录里的 `serviceId`、`serviceModel`）
+- **测试**：`tests/e2e/ai-services.spec.ts`（四个对话同时用三家）；`tests/e2e/ai-panel.spec.ts`（「the model menu」「pi: a service of 服务 chosen in the model menu」）；`packages/agents/test/agent-sessions.test.mjs`（「a conversation on a service of 设置 › AI › 服务」）
+
+### 各个 AI 自己的设置
+- **怎么用**：每个 AI 除了「服务」里的那几家，还有它自己的设置，在「用哪家服务」的第一行：Claude Code 是 Claude 账号（订阅，在它的设置里登录）；Codex 是它自己的设置（ChatGPT 账号，或者 `~/.codex` 里设的，RetainNote 什么都不改）；pi 是 pi 自己的设置（这台电脑上 `~/.pi` 的登录和模型）；OpenCode 是它的免费模型。选它就是什么都不给那个 AI。
+- **代码**：`src/retainnote/server/ai/ai-services.mjs`（`OWN`、`ownNames`）
+- **测试**：`src/retainnote/server/ai/ai-services.test.mjs`；`tests/e2e/ai-config-center.spec.ts`
+
+### 以前的设置自动搬过来
+- **怎么用**：2026-12 以前 Claude Code、pi、Codex 各有各的服务设置（`panelModels`：Claude Code 选的一家和它的 key、pi 每家的 key、Codex 的几家服务）。第一次读设置时自动合成一份「服务」：同一个地址、同一个 key 的只留一家；key 都留着；Codex 的服务 id 不变（它的对话认得）；以前的对话、便宜的模型的选择用旧名字（`claude:deepseek`、`pi:openai`）也还找得到（`legacy`）；各 AI 以前选的那家成了它新对话用的那家。合好写成新的样子，旧的 `panelModels` 不再留。搬过来的服务写着「还没检查」，接口按那家已知的算，点「改」再「保存」就重新查一遍。
+- **代码**：`src/retainnote/server/ai/ai-services.mjs`（`migrateSettings`、`fromBefore`、`findService`）
+- **测试**：`src/retainnote/server/ai/ai-services.test.mjs`（「settings of before taken in once」）；`tests/e2e/ai-services.spec.ts`（「settings of before taken in」）；`src/retainnote/server/capabilities/settings.test.mjs`
+
+### 服务删掉以后
+- **怎么用**：删掉一家（先问），它的 key 一起删；新对话原来用它的 AI 改回自己的设置。正在用它的对话不会悄悄换到别家：再启动时说「这个对话用的服务「某某」已经删掉了：在模型菜单里换一个」。
+- **代码**：`src/retainnote/server/ai/ai-services.mjs`（`remove`、`start`）
+- **测试**：`tests/e2e/ai-services.spec.ts`（「a service deleted」）；`src/retainnote/server/ai/ai-services.test.mjs`；`src/retainnote/server/ai/pi-agent.test.mjs`
 
 ### Claude、ChatGPT 账号登录
 - **怎么用**：Claude Code、Codex 的设置里显示登没登录（Claude 还显示订阅），点「登录 Claude 账号」「登录 ChatGPT 账号」会在右边「终端」里开始登录（会打开浏览器），登好点 ↻ 再看。两边底下各有一句「用 ChatGPT 的订阅？去 Codex 登录」「用 Claude 的订阅？去 Claude Code 登录」，一点就换过去。
@@ -91,9 +113,9 @@ AI 面板的输入框和对话显示在 [ai-panel.md](ai-panel.md)。
 - **测试**：无
 
 ### key 只存在这台电脑上
-- **怎么用**：填的 key 存在本机的设置文件里，不进 git；页面只知道「已保存」，从不显示回来。不改就留空。
-- **代码**：`src/retainnote/server/ai/panel-models.mjs`；`src/retainnote/server/ai/ai-settings.mjs`
-- **测试**：`tests/e2e/ai-panel.spec.ts`（「its key never comes back」）；`tests/e2e/codex-services.spec.ts`；`src/retainnote/server/ai/codex-services.test.mjs`；`src/retainnote/server/ai/ai-vision.test.mjs`（「the page sees no key」）
+- **怎么用**：填的 key 存在本机的设置文件里，不进 git；页面只知道「已保存」，从不显示回来。改一家服务时 key 不改就留空。交给 AI 时 key 只在它的环境变量里（pi 的连环境变量也不进，从设置里读），不写进任何文件。
+- **代码**：`src/retainnote/server/ai/ai-services.mjs`（`shown`）；`src/retainnote/server/ai/ai-settings.mjs`
+- **测试**：`tests/e2e/ai-panel.spec.ts`（「its key never comes back」）；`tests/e2e/ai-services.spec.ts`；`src/retainnote/server/ai/ai-services.test.mjs`；`src/retainnote/server/ai/ai-vision.test.mjs`（「the page sees no key」）
 
 ## 打开、关掉、接入更多 AI
 
@@ -137,11 +159,11 @@ ACP 进程启动阶段计时默认关闭。临时诊断时以 `RETAINNOTE_ACP_ST
 ## 选模型和思考强度
 
 ### 模型菜单
-- **怎么用**：输入框下面显示当前模型（厂商图标和名字），点开（或 ⌘/）是按厂商分组的模型列表，能搜索，标着用账号还是 key 付费；没填 key 的服务有「填 key」直接去设置。Codex 的模型后面灰字写着是哪家服务（见「Codex 接哪几家服务」）。
+- **怎么用**：输入框下面显示当前模型（厂商图标和名字），点开（或 ⌘/）是模型列表，能搜索，标着用账号还是 key 付费。AI 自己的模型按厂商分组；「服务」里的按服务分组（见「每个对话用哪家服务」）。
   - 厂商按**模型的制造商**认，不按转发它的网关：`cloudflare-ai-gateway/Muse Spark` 是 Meta 的，`openrouter/meta-llama/…` 是 Meta 的，`opencode/…-free` 看后面的模型名（mimo 是小米、nemotron 是 NVIDIA）；模型名认不出时才看前面的网关（`cloudflare-ai-gateway/Beam` 归 Cloudflare），都认不出（Big Pickle、Ember 1）归「其他」，显示方块。图标是 lobe-icons 的（`ai/logos/logos.ts`，五十多家）。
-  - 名字里带网关的（OpenCode 的 `cloudflare-ai-gateway/Muse Spark`），菜单里只写模型名，网关写在后面、灰一点、太长时先截它；网关就是它所在的那组时不写。
+  - 名字里带网关的（OpenCode 的 `cloudflare-ai-gateway/Muse Spark`），菜单里只写模型名，网关写在后面、灰一点、太长时先截它；网关就是它所在的那组时不写。服务里的模型后面灰字写着是哪家服务。
 - **代码**：`src/retainnote/ai/panel/ModelMenu.tsx`；认厂商、模型名 `src/retainnote/ai/panel/model-vendors.ts`（`VENDORS`、`vendorOf`、`modelName`）；`src/retainnote/ai/panel/model-choice.ts`（`createModelChoice`）
-- **测试**：`tests/ai-model-vendor.test.ts`；`tests/e2e/ai-panel.spec.ts`（「the model menu」「keys: Shift+Tab…⌘/ the model picker」）；`tests/e2e/opencode.spec.ts`（「its models in the menu by their makers」）
+- **测试**：`tests/ai-model-vendor.test.ts`；`tests/e2e/ai-panel.spec.ts`（「the model menu」「keys: Shift+Tab…⌘/ the model picker」）；`tests/e2e/opencode.spec.ts`（「its models in the menu by their makers」）；`tests/e2e/ai-services.spec.ts`
 
 ### 常用模型
 - **怎么用**：模型旁边的星标设为常用，常用的排在菜单最前面；⌥⌘↑↓ 在常用的之间换。
@@ -149,7 +171,7 @@ ACP 进程启动阶段计时默认关闭。临时诊断时以 `RETAINNOTE_ACP_ST
 - **测试**：`tests/e2e/ai-panel.spec.ts`（「a starred model is first in it」）
 
 ### 换模型或换 AI，接着同一个对话
-- **怎么用**：在模型菜单里选另一家服务或另一个 AI，同一个对话由它接着说；新 AI 会拿到之前对话的要点。菜单底下「程序」也能换 AI。Codex 换的服务只算这个对话的（别的对话不变），也成了新对话默认用的那家。
+- **怎么用**：在模型菜单里选另一家服务或另一个 AI，同一个对话由它接着说；新 AI 会拿到之前对话的要点。菜单底下「程序」也能换 AI。换的服务只算这个对话的（别的对话不变），也成了这个 AI 新对话默认用的那家；换到另一个 AI 时用那个 AI 上次用的那家。
 - **代码**：`src/retainnote/server/routes/conversations.mjs`（`/conversations/:id/switch`）；`packages/agents/handoff.mjs`（`handoffOf`）
 - **测试**：`tests/e2e/ai-panel.spec.ts`（「another service or AI goes on with the same conversation」）；`packages/agents/test/handoff.test.mjs`
 
@@ -170,8 +192,8 @@ ACP 进程启动阶段计时默认关闭。临时诊断时以 `RETAINNOTE_ACP_ST
 
 ### RetainNote 自己的小活用便宜的模型
 - **怎么用**：起标题、整理对话、要点、记忆建议、整理记忆、每天简报、论文推荐、AI 面板欢迎页的建议这些 RetainNote 自己的小事，问「便宜的模型」。在「设置 › 自动帮你做」顶上的「便宜的模型」里选（「设置 › AI › 通用」里也写着现在用的是哪个，点 → 过去）：
-  - **自动**（默认）：有 DeepSeek 的 API key（给 Claude Code 或 pi 填的）就用 DeepSeek 的快模型，没有就不做（从不用 Kimi）。
-  - **指定服务和模型**：从填了 key 的服务里选一个（Claude Code 的各家、pi 的各家里知道怎么问的、识别图片用的服务），模型从建议里选或者自己填。Anthropic 接口的问 `/v1/messages`，OpenAI 接口的问 `/chat/completions`（OpenAI 自己的用 `max_completion_tokens`、不传 temperature）。
+  - **自动**（默认）：「服务」里有 DeepSeek（有 key）就用 DeepSeek 的快模型（那家设了快速模型就用它），问它的 Anthropic 接口；没有就不做（从不用 Kimi）。
+  - **指定服务和模型**：从「服务」里说 Chat Completions 或 Anthropic 接口的那几家（和识别图片用的服务）里选一个，模型从建议里选或者自己填。说 Chat Completions 的问 `/chat/completions`（OpenAI 自己的用 `max_completion_tokens`、不传 temperature），只说 Anthropic 的问 `/v1/messages`。以前选的「Claude Code 的某家」「pi 的某家」还认得（它们搬进了「服务」）。
   - **AI 面板里的 AI**：DeepSeek（用 DeepSeek 账号，不用 key）、OpenCode（免费模型）、pi 或别的打开着的 AI，模型可选（点 ↻ 列出它的模型，要先启动它）。每次问都单独开一个一次性的 ACP 会话：只读（`RETAINNOTE_READ_ONLY`，有只读模式的切到 plan / read-only），不给 RetainNote 的 MCP 工具，客户端不给读写文件和终端，它要权限一律拒绝，在一个空的临时文件夹里（不读笔记的 AGENTS.md），不进对话列表、不写 chats/（用量照样记进「用量」）；问完就关，并为同一个 AI 再准备一个，90 秒内的下一次直接用它，省掉启动。超时照问的那件事给的时间，另加 60 秒启动。
   - 选了别家服务或面板里的 AI，选项下面写着「这些后台小活会把对话片段、笔记标题发给它」。「测试一下」问它一句很短的话，显示回答和用时。没有便宜的模型时这些事照旧不做。
 - **代码**：`src/retainnote/server/ai/cheap-model.mjs`（`askCheap(settings, { system, content, maxTokens, timeout, json })`、`cheapReady`、`cheapServices`、`jsonOf`、`askModel`）；`src/retainnote/server/routes/cheap-model.mjs`（`/api/retainnote/cheap-model`、`/test`、`/agent-models`）；`packages/agents/inline-ai.mjs`（`once` 的 `model`、`cwd`、`keepWarm`，`models`）；`src/retainnote/shell/dialogs/CheapModelSettings.tsx`；`src/retainnote/server/ai/model-presets.json`（pi 各家的 `cheap`）
