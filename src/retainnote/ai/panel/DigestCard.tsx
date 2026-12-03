@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import { Copy, RefreshCw } from 'lucide-react';
+import { ChevronDown, Copy, RefreshCw } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { Tip } from '../../ui/tooltip';
@@ -8,13 +8,16 @@ import type { Conversation, ConversationItem } from '@blog/agent-protocol/conver
 import { cn } from '@retainnote/lib/utils';
 import { conversationDigest, makeConversationDigest, type Digest, type DigestShown } from '../../api/digest';
 import { watchDigests } from '../../common/disk-events';
+import { Popover, PopoverContent, PopoverTrigger } from '../../ui/popover';
 
 /**
- * 要点 (server/ai/chat-digest.mjs): what the conversation came to, at its top, so it need not be read again — its
- * conclusions, numbers and parameters, commands, what went wrong and how it was put right, what is still open. A line
- * each, tagged by its kind; clicked, the conversation where it was said. Four lines till 展开; 更新要点 once it was
- * spoken to since, 复制 as Markdown. None yet: a quiet line saying it comes by itself (现在整理), for a conversation
- * with something in it; nothing for a short one, nor when there is no cheap model to make it.
+ * 要点 (server/ai/chat-digest.mjs): what the conversation came to, so it need not be read again — its conclusions,
+ * numbers and parameters, commands, what went wrong and how it was put right, what is still open. A line each, tagged by
+ * its kind; clicked, the conversation where it was said. At the very start of the conversation, scrolled away with it
+ * (Transcript.tsx: the list's head; 2026-12-03, the author: pinned over the conversation it covered what was under it):
+ * four lines till 展开; 更新要点 once it was spoken to since, 复制 as Markdown. Scrolled past it, a chip by the
+ * conversation's title (要点 7, DigestChip) opens the same in a panel. None yet: a quiet line saying it comes by itself
+ * (现在整理), for a conversation with something in it; nothing for a short one, nor when there is no cheap model to make it.
  */
 
 /** The lines shown before 展开. */
@@ -58,18 +61,35 @@ function saidSince(items: ConversationItem[], upTo: string | null): number | nul
 	return items.slice(from + 1).filter((item) => item.kind === 'user' && !item.steer).length;
 }
 
-export function DigestCard({ conversation, items, onGo, onCopy }: { conversation: Conversation; items: ConversationItem[]; onGo(item: string): void; onCopy(markdown: string): void }) {
-	const id = conversation.id;
+/** A conversation's 要点 as read from the server (useDigest): what the card and the chip both show. */
+export type DigestView = {
+	shown: DigestShown | null;
+	digest: Digest | null;
+	lines: Line[];
+	/** Times spoken to since it was made; null, gone back from since. */
+	since: number | null;
+	making: boolean;
+	answering: boolean;
+	error: string;
+	make(): Promise<void>;
+	/** Its card opened past its first lines (展开); kept as the list's head is drawn again (the list made anew). */
+	open: boolean;
+	setOpen(open: boolean): void;
+};
+
+/** The 要点 of `conversation`: read, and read again as it may have changed; made anew (更新要点, 现在整理). */
+export function useDigest(conversation: Conversation | null, items: ConversationItem[]): DigestView {
+	const id = conversation?.id ?? '';
 	/** What the server said, of which conversation (another's not shown while this one's is read). */
 	const [read, setRead] = useState<{ id: string; shown: DigestShown } | null>(null);
 	const shown = read?.id === id ? read.shown : null;
-	const [open, setOpen] = useState(false);
 	const [asking, setAsking] = useState(false);
 	const [error, setError] = useState('');
-	const answering = conversation.state === 'running' || conversation.state === 'starting';
+	const answering = conversation?.state === 'running' || conversation?.state === 'starting';
 
 	// Read again: another conversation, a turn over (now worth one perhaps), the server saying one was begun or made.
 	useEffect(() => {
+		if (!id) return;
 		let gone = false;
 		const ask = () =>
 			void conversationDigest(id).then(
@@ -83,16 +103,17 @@ export function DigestCard({ conversation, items, onGo, onCopy }: { conversation
 			stop();
 		};
 	}, [id, answering]);
+	const [open, setOpen] = useState(false);
 	useEffect(() => {
-		setOpen(false);
 		setError('');
+		setOpen(false);
 	}, [id]);
 
 	const digest = shown?.digest ?? null;
 	const lines = useMemo(() => (digest ? linesOf(digest) : []), [digest]);
 	const since = digest ? saidSince(items, digest.upTo) : 0;
 
-	async function make(): Promise<void> {
+	const make = useCallback(async (): Promise<void> => {
 		setAsking(true);
 		setError('');
 		try {
@@ -102,11 +123,22 @@ export function DigestCard({ conversation, items, onGo, onCopy }: { conversation
 		} finally {
 			setAsking(false);
 		}
-	}
+	}, [id]);
 	const making = asking || Boolean(shown?.making);
+	// The same object while nothing of it changes (the conversation's list draws its head again only then).
+	return useMemo(() => ({ shown, digest, lines, since, making, answering, error, make, open, setOpen }), [shown, digest, lines, since, making, answering, error, make, open]);
+}
+
+/**
+ * The 要点 at the conversation's start (`pop`: in the chip's panel, every line, scrolled in itself), or the quiet line
+ * saying it comes by itself.
+ */
+export function DigestCard({ view, onGo, onCopy, pop = false }: { view: DigestView; onGo(item: string): void; onCopy(markdown: string): void; pop?: boolean }) {
+	const { shown, digest, lines, since, making, answering, error, make, open, setOpen } = view;
 
 	if (!shown) return null;
 	if (!digest) {
+		if (pop) return null;
 		if (making) return <p className="ai-digest-hint">{t('正在整理要点…')}</p>;
 		// No cheap model to make it: nothing over the talk (··· › 整理要点 says where to choose one).
 		if (!shown.worth || answering || !shown.canMake) return null;
@@ -114,7 +146,7 @@ export function DigestCard({ conversation, items, onGo, onCopy }: { conversation
 			<p className="ai-digest-hint">
 				{t('对话停下半小时后会自动整理要点')}
 				<span aria-hidden> · </span>
-				<button type="button" className="ai-digest-link" onClick={() => void make()}>
+				<button type="button" className="ai-digest-link" data-keeps-end="" onClick={() => void make()}>
 					{t('现在整理')}
 				</button>
 				{error && <span className="ai-digest-error">{error}</span>}
@@ -123,10 +155,10 @@ export function DigestCard({ conversation, items, onGo, onCopy }: { conversation
 	}
 
 	const stale = since === null || since > 0;
-	const folded = !open && lines.length > FOLDED;
+	const folded = !pop && !open && lines.length > FOLDED;
 	const visible = folded ? lines.slice(0, FOLDED) : lines;
 	return (
-		<section className={cn('ai-digest', open && 'is-open')} aria-label={t('要点')}>
+		<section className={cn('ai-digest', (open || pop) && 'is-open', pop && 'is-pop')} aria-label={t('要点')}>
 			<header className="ai-digest-head">
 				<span className="ai-digest-title">{t('要点')}</span>
 				{/* When, and what was said since: on a line of its own when the panel is too narrow for both. */}
@@ -138,20 +170,20 @@ export function DigestCard({ conversation, items, onGo, onCopy }: { conversation
 					</span>
 				</span>
 				{stale && !making && shown.canMake && !answering && (
-					<button type="button" className="ai-digest-update" title={t('更新要点')} aria-label={t('更新要点')} onClick={() => void make()}>
+					<button type="button" className="ai-digest-update" title={t('更新要点')} aria-label={t('更新要点')} data-keeps-end="" onClick={() => void make()}>
 						<RefreshCw aria-hidden />
 						{t('更新')}
 					</button>
 				)}
 				{!stale && shown.canMake && (
 					<Tip label={t('更新要点')}>
-						<button type="button" className="ai-digest-icon" aria-label={t('更新要点')} disabled={making || answering} onClick={() => void make()}>
+						<button type="button" className="ai-digest-icon" aria-label={t('更新要点')} data-keeps-end="" disabled={making || answering} onClick={() => void make()}>
 							<RefreshCw aria-hidden className={cn(making && 'is-spinning')} />
 						</button>
 					</Tip>
 				)}
 				<Tip label={t('复制（Markdown）')}>
-					<button type="button" className="ai-digest-icon" aria-label={t('复制要点')} onClick={() => onCopy(shown.markdown)}>
+					<button type="button" className="ai-digest-icon" aria-label={t('复制要点')} data-keeps-end="" onClick={() => onCopy(shown.markdown)}>
 						<Copy aria-hidden />
 					</button>
 				</Tip>
@@ -177,12 +209,45 @@ export function DigestCard({ conversation, items, onGo, onCopy }: { conversation
 			) : (
 				<p className="ai-digest-none">{t('没整理出什么要点')}</p>
 			)}
-			{lines.length > FOLDED && (
+			{!pop && lines.length > FOLDED && (
 				<button type="button" className="ai-digest-more" aria-expanded={open} onClick={() => setOpen(!open)}>
 					{open ? t('收起') : t('展开 · 还有 {count} 条', { count: lines.length - FOLDED })}
 				</button>
 			)}
 			{error && <p className="ai-digest-error">{error}</p>}
 		</section>
+	);
+}
+
+/**
+ * The 要点 scrolled past (its card at the conversation's start out of sight): a small chip by the conversation's title
+ * (要点 7); clicked, the card in a panel under it — a line clicked goes to where it was said (the panel shut), 更新要点,
+ * 复制. Shut by Esc or a click elsewhere (Radix Popover).
+ */
+export function DigestChip({ view, onGo, onCopy }: { view: DigestView; onGo(item: string): void; onCopy(markdown: string): void }) {
+	const [open, setOpen] = useState(false);
+	if (!view.digest) return null;
+	const stale = view.since === null || (view.since ?? 0) > 0;
+	return (
+		<Popover open={open} onOpenChange={setOpen}>
+			<PopoverTrigger asChild>
+				<button type="button" className={cn('ai-digest-chip', stale && 'is-stale')} title={stale ? t('要点（之后又说过话，可以更新）') : t('要点')} aria-label={t('要点：{count} 条', { count: view.lines.length })}>
+					<span className="ai-digest-chip-name">{t('要点')}</span>
+					<span className="ai-digest-chip-count">{view.lines.length}</span>
+					<ChevronDown aria-hidden />
+				</button>
+			</PopoverTrigger>
+			<PopoverContent bare className="ai-digest-pop" align="start" sideOffset={6} collisionPadding={12} onOpenAutoFocus={(event) => event.preventDefault()}>
+				<DigestCard
+					view={view}
+					pop
+					onCopy={onCopy}
+					onGo={(item) => {
+						setOpen(false);
+						onGo(item);
+					}}
+				/>
+			</PopoverContent>
+		</Popover>
 	);
 }

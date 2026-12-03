@@ -36,12 +36,12 @@ export function putBack(stuck: boolean, { left, own }: Scrolled): boolean {
 }
 
 /**
- * `scroller` (the list's scroller; `content`, what grows in it) kept at its end while it is read there; `atEnd`, whether
+ * `scroller` (the list's scroller; `content`, what grows in it; `over`, what is over its rows) kept at its end while it is read there; `atEnd`, whether
  * it begins so (opened at its end, not where it was read); `settle`, whether its rows are many when it is made (a
  * conversation of before opened, not a new one begun: only then does the list move itself as they are drawn). `toEnd` puts it there (react-virtuoso's scrollToIndex: the
  * rows there drawn). Returns what stops it, and what says the reader is taken elsewhere (`leave`).
  */
-export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd, settle }: { atEnd: boolean; settle: boolean }, toEnd: () => void, near: number): { stop(): void; leave(): void } {
+export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd, settle, over = null }: { atEnd: boolean; settle: boolean; over?: HTMLElement | null }, toEnd: () => void, near: number): { stop(): void; leave(): void } {
 	let stuck = atEnd;
 	const made = performance.now();
 	let before = scroller.scrollTop;
@@ -55,9 +55,14 @@ export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd,
 			if (stuck && left() > 1) toEnd();
 		});
 	};
+	/** How tall what is over the rows was at the last scroll: changed since, the move is the list's own (the browser keeping what is read in place). */
+	let overHeight = over?.offsetHeight ?? 0;
 	const scrolled = () => {
 		const at = performance.now();
-		const now: Scrolled = { left: left(), top: scroller.scrollTop, before, own: settle && at - made < SETTLING && !held && at - inputAt >= READING };
+		const height = over?.offsetHeight ?? 0;
+		const shifted = height !== overHeight;
+		overHeight = height;
+		const now: Scrolled = { left: left(), top: scroller.scrollTop, before, own: (shifted || (settle && at - made < SETTLING)) && !held && at - inputAt >= READING };
 		if (putBack(stuck, now)) later();
 		stuck = stuckAfter(stuck, now, near);
 		before = scroller.scrollTop;
@@ -66,8 +71,10 @@ export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd,
 		inputAt = performance.now();
 	};
 	// Clicked in (a step opened, words selected): read there, as a box scrolled in is; what it opens grows down
-	// from where it was clicked, not taken up to the end.
-	const down = () => {
+	// from where it was clicked, not taken up to the end. Not what changes nothing where it is (`data-keeps-end`: the
+	// 要点's 现在整理, 更新, 复制 at the conversation's start).
+	const down = (event: PointerEvent) => {
+		if (event.target instanceof Element && event.target.closest('[data-keeps-end]')) return;
 		held = true;
 		stuck = false;
 		input();
@@ -91,6 +98,14 @@ export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd,
 	window.addEventListener('pointerup', up, { passive: true });
 	// Its border box: react-virtuoso stands for the rows not drawn by the list's padding.
 	grown.observe(content, { box: 'border-box' });
+	// What is over the rows (`over`: the 要点 at the conversation's start, come or grown after them): the rows at the end
+	// drawn already, only moved down; the list taken down with them, to its very end (as react-virtuoso's following does;
+	// its last row aligned to the bottom would leave out what is under it).
+	const above = new ResizeObserver(() => {
+		if (!stuck || left() <= 1) return;
+		scroller.scrollTo({ top: scroller.scrollHeight, behavior: 'instant' });
+	});
+	if (over) above.observe(over, { box: 'border-box' });
 	if (stuck && left() > 1) later();
 	return {
 		stop() {
@@ -101,6 +116,7 @@ export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd,
 			scroller.removeEventListener('pointerdown', down);
 			window.removeEventListener('pointerup', up);
 			grown.disconnect();
+			above.disconnect();
 		},
 		leave() {
 			stuck = false;

@@ -483,6 +483,23 @@ const app = agent({ name: 'fake' })
 		// A turn with work, and what it used (turns' rows, clocks and details): a thought, two reads, a little wait (with
 		// 久一点: a while, for the clock at the end), an answer; its cost said apart, with the model (as Claude Code says
 		// them), its tokens with its answer.
+		// 计算台账 (ai-chat-tidy.spec.ts): a turn that works (a command), changes files, answers at length (bold right after a
+		// Chinese stop: what 关键句 once folded into 「。****」), and says what it used.
+		if (said.startsWith('计算台账')) {
+			await update({ sessionUpdate: 'tool_call', toolCallId: `ledger-run-${state.turns}`, title: 'squeue -u me', kind: 'execute', status: 'completed', rawInput: { command: 'squeue -u me' } });
+			// (Named anew each time: a file left by a test before, written the same, would be no change.)
+			const stamp = `${Date.now()}-${state.turns}`;
+			for (const name of ['ledger.md', 'ledger-notes.md']) writeFileSync(join(process.cwd(), `${stamp}-${name}`), `第 ${state.turns} 轮\n${'一行记录\n'.repeat(6)}`);
+			await update({ sessionUpdate: 'tool_call', toolCallId: `ledger-write-${state.turns}`, title: 'Write ledger.md', kind: 'edit', status: 'completed', locations: [{ path: `${process.cwd()}/${stamp}-ledger.md` }] });
+			await words('agent_message_chunk', [
+				'刚才看到的 **505 nm** 主要来自溶剂响应设置。把同一个二醇结构从平衡切到非平衡，峰位就变了 **66.2 nm**。这说明溶剂模型的选择对激发能影响很大，比几何上的小差别影响大得多。',
+				'',
+				'甲基版各自重新优化的作业 **1477、1478** 仍在跑。**571.9 nm 是固定几何的单点值**，甲基版弛豫后能否维持这个波长，还要看这两项结果。如果弛豫后波长明显移动，就要回头检查基态结构是不是找对了构象。',
+				'',
+				'至少说明在这套几何和溶剂设置下，二醇侧链不是得到约 570 nm 亮跃迁的必要条件。甲基版重新优化的作业仍在运行，所以目前是很好的线索，还不能说完整优化后也能复现 570 nm。刚才优化日志里出现的波长是中间步骤的值，不能当最终结果。',
+			].join('\n'));
+			return { stopReason: 'end_turn', usage: { inputTokens: 1_200_000, outputTokens: 400_000, cachedReadTokens: 10_000_000, cachedWriteTokens: 0, totalTokens: 11_600_000 } };
+		}
 		if (said.startsWith('干点活')) {
 			await update({ sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: '先读两个文件。' }, messageId: `work-thought-${state.turns}` });
 			for (const name of ['a.md', 'b.md']) await update({ sessionUpdate: 'tool_call', toolCallId: `work-read-${state.turns}-${name}`, title: `Read ${name}`, kind: 'read', status: 'completed', locations: [{ path: `${process.cwd()}/${name}` }] });

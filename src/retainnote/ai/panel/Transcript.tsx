@@ -1,4 +1,4 @@
-import { forwardRef, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type HTMLAttributes, type MouseEvent } from 'react';
+import { forwardRef, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type HTMLAttributes, type MouseEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Virtuoso, type ItemProps, type VirtuosoHandle } from 'react-virtuoso';
 import { motion } from 'motion/react';
@@ -19,7 +19,7 @@ import { renderedAnswerStore } from './rendered-answers';
 import { markdownOfSelection, pictureUrl } from '../ai-markdown';
 import { Attachment, Item, itemProps, noteOpened, picturesOf } from './Items';
 import { askedLists, firstLine, type Asked, type AskedLists } from './asked-list';
-import { DigestCard } from './DigestCard';
+import { DigestCard, DigestChip, useDigest } from './DigestCard';
 import { Welcome } from './Welcome';
 import { showCopied } from './copy-button';
 import { writeCopied } from '@blog/editor-kit/clipboard/copied.ts';
@@ -288,7 +288,8 @@ function RowItem({ item, context: _context, children, ...props }: ItemProps<Row>
 const ROW_PARTS = {
 	List: RowList,
 	Item: RowItem,
-	Header: () => <div className="ai-items-start" />,
+	// The conversation's start: its 要点 (DigestCard.tsx), scrolled away with it.
+	Header: ({ context }: { context?: { head?: ReactNode } }) => <div className="ai-items-start">{context?.head}</div>,
 	// While a turn goes on, how long so far; its place kept after (TurnChrome.tsx).
 	Footer: ({ context }: { context?: { since: number | null } }) => <RunningClock since={context?.since ?? null} />,
 };
@@ -501,8 +502,11 @@ function OpeningLines({ over = false }: { over?: boolean }) {
  * What was said in the AI panel's conversation (AiPanel.tsx): its items in a virtual list (each drawn by Items.tsx), a
  * turn's work a reply (its capsule over a timeline of its steps, activity/), the rail of what the author asked, the list of questions, pictures shown large.
  */
-export function Transcript({ state, actions }: { state: PanelState; actions: PanelActions }) {
+export function Transcript({ state, actions, digestHost = null }: { state: PanelState; actions: PanelActions; digestHost?: HTMLElement | null }) {
 	const { conversation, items } = state;
+	/** Its 要点 (DigestCard.tsx): at its start; scrolled past (`pastDigest`), a chip by its title (in `digestHost`). */
+	const digest = useDigest(conversation, items);
+	const [pastDigest, setPastDigest] = useState(false);
 	/** What holds the conversation (its rows come and go as they are scrolled to; this stays): clicks, selections, blocks. */
 	const root = useRef<HTMLDivElement>(null);
 	const virtuoso = useRef<VirtuosoHandle>(null);
@@ -667,7 +671,11 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 	useLayoutEffect(() => {
 		const content = scroller?.querySelector<HTMLElement>('.ai-items') ?? (scroller?.firstElementChild as HTMLElement | null | undefined);
 		if (!scroller || !content) return;
-		const stick = stickToEnd(scroller, content, { atEnd: opensAt.current < 0, settle: rowCount.current > 2 }, () => virtuoso.current?.scrollToIndex({ index: 'LAST', align: 'end' }), NEAR_END);
+		const head = scroller.querySelector<HTMLElement>('.ai-items-start');
+		// To its last row (react-virtuoso's: the rows there drawn), and past it what is under the rows (the clock's place):
+		// the last row aligned to the bottom left the list that much short of its very end.
+		const toEnd = () => virtuoso.current?.scrollToIndex({ index: 'LAST', align: 'end', offset: scroller.querySelector<HTMLElement>('.ai-running-clock')?.offsetHeight ?? 0 });
+		const stick = stickToEnd(scroller, content, { atEnd: opensAt.current < 0, settle: rowCount.current > 2, over: head }, toEnd, NEAR_END);
 		sticking.current = stick;
 		return () => {
 			stick.stop();
@@ -856,6 +864,22 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 		return () => cancelAnimationFrame(frame);
 	}, [scroller, listKey, ready]);
 
+	const copyDigest = useCallback((markdown: string) => void actions.copy(markdown, t('已复制要点')), [actions]);
+	// (Gone to by the rows as they are now; the list's head and foot drawn again only as the 要点 or the clock change.)
+	const goNow = useRef(goToItem);
+	goNow.current = goToItem;
+	const goDigest = useCallback((id: string) => goNow.current(id), []);
+	const listContext = useMemo(() => ({ ...clock, head: conversation ? <DigestCard view={digest} onGo={goDigest} onCopy={copyDigest} /> : null }), [clock, conversation?.id, digest, goDigest, copyDigest]);
+	/** Whether the 要点 at the start is scrolled past (out of sight above): its chip by the title then. */
+	const lookPast = () => {
+		const card = scroller?.querySelector('.ai-items-start .ai-digest');
+		setPastDigest(Boolean(scroller && card && card.getBoundingClientRect().bottom <= scroller.getBoundingClientRect().top + 8));
+	};
+	useEffect(() => {
+		const frame = requestAnimationFrame(lookPast);
+		return () => cancelAnimationFrame(frame);
+	}, [scroller, digest.digest, conversation?.id, rows.length]);
+
 	/*
 	 * Only the rows near the screen are on the page (react-virtuoso, as LobeChat's and Zed's conversations): a long
 	 * conversation is thousands of elements of words, formulas and code, laid out again whole at each step of the
@@ -884,7 +908,7 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 			defaultItemHeight={ROW_GUESS}
 			itemsRendered={firstDrawn}
 			components={ROW_PARTS}
-			context={clock}
+			context={listContext}
 			itemContent={(_, row) =>
 				'reply' in row ? (
 					<ReplyView reply={row.reply} pictures={row.reply.head ? turnPictures(items, row.reply.head.id) : NO_PICTURES} onToggle={(open) => setTurnsOpen((now) => new Map(now).set(row.reply.head!.id, open))} />
@@ -894,7 +918,7 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 					<TeamCard turn={row.team.id} />
 				) : (
 					<>
-						<Item {...itemProps(row.item, state.items, asidesBy, ended)} />
+						<Item {...itemProps(row.item, state.items, asidesBy, ended)} {...(row.changes ? { changes: row.changes } : {})} />
 						{row.attachments && (
 							<div className="ai-answer-files" role="group" aria-label={t('本轮产物')}>
 								{row.attachments.map((item) => <Attachment key={item.id} item={item} />)}
@@ -910,6 +934,7 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 			onScroll={(event) => {
 				const node = event.currentTarget as HTMLElement;
 				keepReadingPlace(node);
+				lookPast();
 				if (node.scrollHeight - node.scrollTop - node.clientHeight > node.clientHeight) setFar((now) => now ?? { at: items.length });
 				else setFar(null);
 				setQuoting(null);
@@ -960,9 +985,8 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 						)}
 					</div>
 				</div>
-			) : (
-				conversation && <DigestCard conversation={conversation} items={items} onGo={goToItem} onCopy={(markdown) => void actions.copy(markdown, t('已复制要点'))} />
-			)}
+			) : null}
+			{pastDigest && digestHost && digest.digest && createPortal(<DigestChip view={digest} onGo={goDigest} onCopy={copyDigest} />, digestHost)}
 			{list}
 			{list && !ready && <OpeningLines over />}
 			<div className="ai-corner">

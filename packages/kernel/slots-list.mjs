@@ -10,14 +10,16 @@ export function slotList() {
 	return [
 		{
 			name: 'ai.answer.actions',
-			where: t('AI 面板里每个回答下面那一排按钮'),
+			where: t('AI 面板里每个回答下面那一行（按钮、折叠层级、谁答的、改了哪些文件）'),
 			props: '{ conversation: string | null, item: string, text: string }',
 			builtins: [
-				{ id: 'ai.answer.insert', what: t('插入到页面') },
 				{ id: 'ai.answer.copy', what: t('复制') },
+				{ id: 'ai.answer.insert', what: t('插入到页面') },
 				{ id: 'ai.answer.fork', what: t('从这里另开对话') },
 				{ id: 'ai.answer.opinion', what: t('让另一个 AI 看看') },
+				{ id: 'ai.answer.fold', what: t('这条回答的折叠层级（全文、关键句……），点开换级、AI 折得更准') },
 				{ id: 'ai.answer.details', what: t('谁答的、用了多久、用了多少') },
+				{ id: 'ai.answer.changes', what: t('这一轮改了哪些文件，点开看、撤销') },
 			],
 		},
 		{

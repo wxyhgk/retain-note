@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { blocks, claimAt, cjkTopicSpan, cutAnswer, firstSentence, fold, isApparatus, ruleRung, sentencesOf, words, worthFolding } from '../fold.ts';
+import { blocks, claimAt, cjkTopicSpan, cutAnswer, firstSentence, fold, FOLDED_MARK, isApparatus, render, ruleLadder, ruleRung, sentencesOf, words, worthFolding } from '../fold.ts';
 
 /**
  * An answer folded by its own sentences (@blog/answer-text/fold.ts). The first part is TextFold's plugins/textfold/tests/fold.test.ts
@@ -332,6 +332,17 @@ describe('what a fold’s blocks stand for (their handles drag and copy it)', ()
 		assert.equal(fold(md, 4).originals!.at(-1)!.original, '```python\nprint(1)\n```');
 		// 一句话: the line stands for the whole answer.
 		assert.equal(fold(md, 5).originals![0]!.original, md);
+	});
+
+	test('a marker given (the panel’s FOLDED_MARK): put where a part was cut short instead of …, there only; the gist’s too', () => {
+		const md = '第一段先说要点。再解释一句。\n\n- **甲**：第一项的要点。细节。\n- **乙**：第二项。\n\n第三段说完了。还有一句。';
+		const cut = cutAnswer(md);
+		const brief = render(cut, ruleLadder(cut), 3, new Set(), { marker: FOLDED_MARK });
+		assert.equal(brief.text, `第一段先说要点。${FOLDED_MARK}\n\n- **甲**：第一项的要点。${FOLDED_MARK}\n- **乙**：第二项。\n\n第三段说完了。${FOLDED_MARK}`);
+		assert.ok(!brief.text.includes('…'));
+		// Its words counted as before: the marker is none of them.
+		assert.equal(brief.shown, fold(md, 3).shown);
+		assert.equal(render(cut, ruleLadder(cut), 5, new Set(), { marker: FOLDED_MARK }).text.split('\n\n')[0], `第一段先说要点。${FOLDED_MARK}`);
 	});
 });
 
