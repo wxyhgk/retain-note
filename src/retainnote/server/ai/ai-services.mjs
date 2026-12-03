@@ -8,6 +8,7 @@ import { readSettings, updateSettings } from '@blog/kernel/settings-file.mjs';
 import presets from './model-presets.json' with { type: 'json' };
 import { fail, probeService, PROTOCOLS, trimmed, anthropicAt, listModels, listProtocolModels, serviceAddress, testProtocol } from './service-probe.mjs';
 import { t } from '@blog/i18n/index.mjs';
+import { CodexServiceCatalog } from './codex-service-catalog.mjs';
 
 /**
  * The services the AI panel's AIs talk to besides their own setting: added on an AI's own page of 设置 › AI (Claude Code's,
@@ -59,6 +60,15 @@ const text = (value) => (typeof value === 'string' ? value.trim() : '');
 const strings = (value) => [...new Set((Array.isArray(value) ? value : typeof value === 'string' ? value.split(/[\n,，]/u) : []).map(text).filter(Boolean))];
 const object = (value) => (value && typeof value === 'object' && !Array.isArray(value) ? value : {});
 export const presetOf = (id) => SERVICE_PRESETS.find((entry) => entry.id === id) ?? SERVICE_PRESETS.find((entry) => entry.id === 'custom');
+const catalogDefault = (service) => service.preset === 'openai' ? 'builtin' : 'provider';
+const catalogSource = (service) => service.codexCatalogSource ?? catalogDefault(service);
+const catalogError = () => ({ code: 'catalog_rejected', why: t('Codex 无法读取这个模型目录，请刷新后重试') });
+
+function catalogChoice(value) {
+	if (value === undefined) return {};
+	if (value !== 'builtin' && value !== 'provider') throw fail(t('请选择 Codex 内置或供应商模型目录'));
+	return { codexCatalogSource: value };
+}
 
 function requireProtocol(protocol) {
 	if (!PROTOCOLS.includes(protocol)) throw fail(t('请选择 Chat Completions、Responses 或 Anthropic Messages'));
@@ -103,6 +113,9 @@ function serviceOf(raw) {
 		fast: text(entry.fast),
 		checked: typeof entry.checked === 'string' ? entry.checked : null,
 		legacy: strings(entry.legacy),
+		...(['builtin', 'provider'].includes(entry.codexCatalogSource) ? { codexCatalogSource: entry.codexCatalogSource } : {}),
+		...(entry.codexPublished && typeof entry.codexPublished === 'object' ? { codexPublished: entry.codexPublished } : {}),
+		...(entry.codexCatalogError && typeof entry.codexCatalogError === 'object' ? { codexCatalogError: entry.codexCatalogError } : {}),
 		...(Array.isArray(entry.kinds) ? { kinds: KINDS.filter((kind) => entry.kinds.includes(kind)) } : {}),
 	};
 }
@@ -363,9 +376,10 @@ export function piProvidersIn(settingsFile, catalog = {}) {
 
 export class AiServices {
 	/** @param {string} settingsFile the RetainNote's settings (.retainnote-settings.json) */
-	constructor(settingsFile, { fetch: fetchImpl = globalThis.fetch } = {}) {
+	constructor(settingsFile, { fetch: fetchImpl = globalThis.fetch, codexCatalog = null } = {}) {
 		this.settingsFile = settingsFile;
 		this.fetch = fetchImpl;
+		this.codexCatalog = typeof codexCatalog === 'string' ? new CodexServiceCatalog(codexCatalog) : codexCatalog;
 	}
 
 	/** The services as kept; those of before taken in and written as now, once. */
@@ -394,13 +408,26 @@ export class AiServices {
 	async shown() {
 		const { services, last } = await this.kept();
 		const own = ownNames();
+		const codexBuiltin = await this.codexCatalog?.builtins().catch(() => []) ?? [];
 		return {
 			presets: SERVICE_PRESETS,
 			own: Object.fromEntries(KINDS.map((kind) => [kind, { id: OWN[kind], name: own[kind] }])),
 			speaks: SPEAKS,
 			// As chosen: one gone since said so (设置 says the AI's service is gone), not its own setting instead.
 			last: Object.fromEntries(KINDS.map((kind) => [kind, last[kind] ?? { service: OWN[kind] }])),
-			services: services.map(({ apiKey, legacy: _legacy, ...service }) => ({ ...service, hasKey: Boolean(apiKey), choices: choicesOf(service), usedBy: kindsFor(service), able: kindsAble(service) })),
+			codexBuiltin,
+			services: services.map(({ apiKey, legacy: _legacy, codexCatalogSource, codexPublished, codexCatalogError, ...service }) => {
+				const source = catalogSource({ ...service, codexCatalogSource });
+				const codexCatalog = protocolFor('codex', service) ? {
+					source,
+					defaultSource: catalogDefault(service),
+					format: source === 'provider' ? codexPublished?.format ?? null : null,
+					models: source === 'provider' ? codexPublished?.models ?? [] : codexBuiltin.map((model) => ({ ...model, from: 'official' })),
+					publishedAt: source === 'provider' ? codexPublished?.publishedAt ?? null : null,
+					error: codexCatalogError ?? null,
+				} : undefined;
+				return { ...service, hasKey: Boolean(apiKey), choices: choicesOf(service), usedBy: kindsFor(service), able: kindsAble(service), ...(codexCatalog ? { codexCatalog } : {}) };
+			}),
 		};
 	}
 
@@ -453,12 +480,13 @@ export class AiServices {
 	async configure(change) {
 		const kind = KINDS.includes(change?.kind) ? change.kind : null;
 		const { draft, was, preset, asked } = await this.#draft(change);
+		const source = catalogChoice(change.codexCatalog);
 		const protocols = asked ?? was?.protocols ?? Object.fromEntries(PROTOCOLS.map((name) => [name, preset.protocols.includes(name)]));
 		if (!PROTOCOLS.some((name) => protocols[name])) throw fail(t('请至少选择一种接口'));
 		if (kind && !protocolFor(kind, { ...draft, protocols })) throw fail(t('{ai} 用不了「{name}」：{ai} 要 {needs}', { ai: aiName(kind), name: draft.name, needs: SPEAKS[kind].map(protocolName).join(t('或')) }), 409);
 		const same = was ? null : (await this.kept()).services.find((entry) => sameService(entry, draft));
 		if (same) {
-			const joined = { ...same, protocols: Object.fromEntries(PROTOCOLS.map((name) => [name, same.protocols[name] || protocols[name]])), ...(same.kinds && kind ? { kinds: withKind(same.kinds, kind) } : {}) };
+			const joined = { ...same, ...source, protocols: Object.fromEntries(PROTOCOLS.map((name) => [name, same.protocols[name] || protocols[name]])), ...(same.kinds && kind ? { kinds: withKind(same.kinds, kind) } : {}) };
 			await this.#write(({ services, last }) => {
 				if (!isDeepStrictEqual(same, services.find((entry) => entry.id === same.id))) throw changedDuringRequest();
 				return { last, services: services.map((entry) => (entry.id === same.id ? joined : entry)) };
@@ -469,7 +497,9 @@ export class AiServices {
 		const catalogChanged = !was || ['baseUrl', 'anthropicUrl', 'apiKey', 'keyStyle', 'preset'].some((key) => was[key] !== draft[key]) || !isDeepStrictEqual(was.protocols, protocols);
 		const testChanged = catalogChanged || was.model !== draft.model;
 		const kinds = was ? (was.kinds && kind ? withKind(was.kinds, kind) : was.kinds) : kind ? [kind] : undefined;
-		const service = { ...draft, protocols, protocolsBy, models: catalogChanged ? [] : draft.models, checked: testChanged ? null : draft.checked, ...(kinds ? { kinds } : {}) };
+		const service = { ...draft, ...source, protocols, protocolsBy, models: catalogChanged ? [] : draft.models, checked: testChanged ? null : draft.checked, ...(kinds ? { kinds } : {}) };
+		if (catalogChanged) delete service.codexPublished;
+		if (catalogChanged || source.codexCatalogSource !== undefined) delete service.codexCatalogError;
 		await this.#write(({ services, last }) => {
 			const current = services.find((entry) => entry.id === draft.id);
 			if (was ? !isDeepStrictEqual(was, current) : current) throw changedDuringRequest();
@@ -482,7 +512,11 @@ export class AiServices {
 	async models(change) {
 		const protocol = requireProtocol(change?.protocol);
 		const { draft } = await this.#draft(change);
-		return { protocol, ...(await listProtocolModels(draft, protocol, this.fetch)) };
+		const runtime = this.codexCatalog && protocol === 'responses' && change.kind === 'codex'
+			? await this.codexCatalog.official().catch(() => null)
+			: null;
+		const { catalog, ...listing } = await listProtocolModels(draft, protocol, this.fetch, { codexVersion: runtime?.version });
+		return { protocol, ...listing, ...(catalog ? { format: catalog.format } : {}) };
 	}
 
 	/** Tests one model on one protocol. The result belongs to this request, including when a draft is being edited. */
@@ -580,13 +614,14 @@ export class AiServices {
 	}
 
 	/** Its models listed again (刷新模型): those it lists now, the others kept as they were. */
-	async refresh(id, protocol) {
+	async refresh(id, protocol, kind) {
 		const { services } = await this.kept();
 		const service = services.find((entry) => entry.id === id);
 		if (!service) throw fail(t('没有这个服务'), 404);
 		if (protocol !== undefined) {
 			requireProtocol(protocol);
 			if (!serviceAddress(service.baseUrl) || (service.anthropicUrl && !serviceAddress(service.anthropicUrl))) throw fail(t('接口地址要以 http:// 或 https:// 开头'));
+			if (kind === 'codex' && protocol === 'responses') return this.#refreshCodex(service, protocol);
 			const catalog = await listProtocolModels(service, protocol, this.fetch);
 			if (!catalog.ok) return { ...catalog, protocol };
 			await this.#write(({ services: all, last }) => {
@@ -603,6 +638,44 @@ export class AiServices {
 			return { last, services: all.map((entry) => entry.id === id ? { ...entry, models: listing.models } : entry) };
 		});
 		return { ...(await this.shown()), listed: listing.models.length };
+	}
+
+	async #refreshCodex(service, protocol) {
+		const write = async (change) => this.#write(({ services, last }) => {
+			if (!isDeepStrictEqual(service, services.find((entry) => entry.id === service.id))) throw changedDuringRequest();
+			return { last, services: services.map((entry) => entry.id === service.id ? change(entry) : entry) };
+		});
+		const failed = async ({ code, why, status }) => {
+			await write((entry) => ({ ...entry, codexCatalogError: { code, why } }));
+			return { ok: false, protocol, code, why, ...(status === undefined ? {} : { status }) };
+		};
+		const runtime = await this.codexCatalog?.official().catch(() => null);
+		if (!runtime) return failed(catalogError());
+		if (catalogSource(service) === 'builtin') {
+			const models = (await this.codexCatalog.builtins()).map(({ slug }) => slug);
+			await write((entry) => ({ ...entry, codexCatalogError: null }));
+			return { ...(await this.shown()), ok: true, protocol, models, listed: models.length };
+		}
+		const listing = await listProtocolModels(service, protocol, this.fetch, { codexVersion: runtime.version });
+		if (!listing.ok) return failed(listing);
+		// Provider metadata is reduced to safe data fields before Codex opens it. Hand-entered IDs get the same templates.
+		const byId = new Map(listing.catalog.entries.map((entry) => [entry.id, entry]));
+		for (const id of [service.model, ...service.extraModels]) if (id && !byId.has(id)) byId.set(id, { id });
+		const published = await this.codexCatalog.publish([...byId.values()], listing.catalog.format, service.apiKey).catch(() => null);
+		if (!published) return failed(catalogError());
+		await write((entry) => ({ ...entry, models: listing.models, codexPublished: published, codexCatalogError: null }));
+		return { ...(await this.shown()), ok: true, protocol, models: listing.models, listed: listing.models.length };
+	}
+
+	async #codexChoices(service) {
+		if (!this.codexCatalog) return choicesOf(service);
+		if (catalogSource(service) === 'provider') {
+			const published = service.codexPublished;
+			if (!published) return choicesOf(service);
+			return choicesOf({ ...service, models: published.models.map(({ slug }) => slug) });
+		}
+		const models = await this.codexCatalog.builtins().catch(() => []);
+		return choicesOf({ ...service, models: models.map(({ slug }) => slug) });
 	}
 
 	/**
@@ -656,14 +729,14 @@ export class AiServices {
 			own: { id: OWN[kind], name: ownNames()[kind] },
 			// As chosen: one gone since is said so (the welcome says the AI cannot answer), not its own setting instead.
 			last: last[kind] ?? { service: OWN[kind] },
-			services: services.filter((service) => takes(kind, service)).map((service) => ({
+			services: await Promise.all(services.filter((service) => takes(kind, service)).map(async (service) => ({
 				id: service.id,
 				name: service.name,
 				preset: service.preset,
 				logo: presetOf(service.preset).logo || '',
 				protocol: protocolFor(kind, service),
-				models: choicesOf(service).map((model) => ({ value: valueFor(kind, service, model), name: model })),
-			})),
+				models: (kind === 'codex' ? await this.#codexChoices(service) : choicesOf(service)).map((model) => ({ value: valueFor(kind, service, model), name: model })),
+			}))),
 		};
 	}
 
@@ -696,13 +769,29 @@ export class AiServices {
 		if (!found) throw fail(named ? t('这个对话用的服务「{name}」已经删掉了：在模型菜单里换一个', { name: named }) : t('这个对话用的服务已经删掉了：在模型菜单里换一个'), 409);
 		const protocol = protocolFor(kind, found);
 		if (!protocol) throw fail(t('「{name}」没有 {ai} 能用的接口：在模型菜单里换一个', { name: found.name, ai: aiName(kind) }), 409);
-		const choices = choicesOf(found);
+		const choices = kind === 'codex' ? await this.#codexChoices(found) : choicesOf(found);
 		const plain = modelOfValue(kind, found.id, wanted);
 		const lastModel = !text(service) || lastChosen.service === found.id ? lastChosen.model : '';
 		const model = (plain && choices.includes(plain) ? plain : '') || (lastModel && choices.includes(lastModel) ? lastModel : '') || found.model || choices[0];
 		if (!model) throw fail(t('服务「{name}」还没有模型：在「设置 › AI › {ai}」里刷新模型，或者手填一个', { name: found.name, ai: aiName(kind) }), 409);
 		const models = { id: found.id, name: found.name, preset: found.preset, choices: choices.map((value) => ({ value: valueFor(kind, found, value), name: value })), current: valueFor(kind, found, model) };
-		return { env: envFor(kind, found, protocol, model), models };
+		let catalogPath = null;
+		if (kind === 'codex' && this.codexCatalog && catalogSource(found) === 'provider') {
+			try {
+				if (found.codexPublished) {
+					const { digest, models: listed } = found.codexPublished;
+					const missing = choices.filter((id) => !listed.some(({ slug }) => slug === id));
+					catalogPath = missing.length ? await this.codexCatalog.extend(digest, missing, found.apiKey) : await this.codexCatalog.verifiedPath(digest);
+				} else {
+					const { digest } = await this.codexCatalog.publish(choices.map((id) => ({ id })), 'openai', found.apiKey);
+					catalogPath = await this.codexCatalog.verifiedPath(digest);
+				}
+			} catch {
+				throw fail(catalogError().why, 409);
+			}
+			if (!catalogPath) throw fail(catalogError().why, 409);
+		}
+		return { env: { ...envFor(kind, found, protocol, model, catalogPath), ...(catalogPath ? this.codexCatalog.launchEnv(catalogPath) : {}) }, models };
 	}
 }
 
@@ -720,7 +809,7 @@ const aiName = (kind) => ({ claude: 'Claude Code', codex: 'Codex', pi: 'pi', ope
  * the service's id and model (its provider registered in pi's runtime by pi-agent.mjs, the key read there from the
  * settings), OpenCode by OPENCODE_CONFIG_CONTENT (its key in a variable of its own).
  */
-function envFor(kind, service, protocol, model) {
+function envFor(kind, service, protocol, model, catalogPath = null) {
 	const apiKey = service.apiKey;
 	if (kind === 'claude') {
 		const preset = presetOf(service.preset);
@@ -742,7 +831,7 @@ function envFor(kind, service, protocol, model) {
 	if (kind === 'codex') {
 		const provider = { name: service.name, base_url: service.baseUrl, wire_api: 'responses', ...(apiKey ? { env_key: CODEX_KEY_ENV } : {}) };
 		return {
-			CODEX_CONFIG: JSON.stringify({ model, model_providers: { [CODEX_PROVIDER]: provider } }),
+			CODEX_CONFIG: JSON.stringify({ model, model_providers: { [CODEX_PROVIDER]: provider }, ...(catalogPath ? { model_catalog_json: catalogPath } : {}) }),
 			MODEL_PROVIDER: CODEX_PROVIDER,
 			...(apiKey ? { [CODEX_KEY_ENV]: apiKey } : {}),
 		};
