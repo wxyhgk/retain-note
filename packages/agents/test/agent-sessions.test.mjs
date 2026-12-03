@@ -206,6 +206,32 @@ test('queued prompts persist across a conversation restore and can be cancelled 
 	assert.throws(() => restored.queuePrompt('busy'), { statusCode: 409 });
 });
 
+test("a conversation on a service of its own (Codex's): that service's models shown, and the service kept with it", async (t) => {
+	const cwd = await mkdtemp(join(tmpdir(), 'agent-own-service-'));
+	t.after(() => rm(cwd, { recursive: true, force: true }));
+	const store = new ChatStore(join(cwd, 'chats'));
+	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, store });
+	t.after(() => sessions.closeAll());
+	const models = { id: 'codex-1234abcd', name: '测试服务', choices: [{ value: 'fake-model-2', name: 'fake-model-2' }, { value: 'fake-model-1', name: 'fake-model-1' }] };
+	const session = await sessions.start({ agent, cwd, env: { PATH: process.env.PATH }, models });
+	const shown = session.summary();
+	assert.equal(shown.service, '测试服务');
+	assert.equal(shown.serviceId, 'codex-1234abcd');
+	assert.deepEqual(shown.configOptions.find((option) => option.category === 'model').options, models.choices);
+	assert.deepEqual(shown.configOptions.find((option) => option.category === 'mode').options.map((choice) => choice.value), ['default', 'plan'], 'its other options as they are');
+
+	await store.save(session.record());
+	const record = await store.read(session.id);
+	assert.equal(record.serviceId, 'codex-1234abcd');
+	const restored = AgentSession.kept(record, null);
+	assert.equal(restored.summary().serviceId, 'codex-1234abcd');
+	assert.equal(restored.summary().service, '测试服务');
+	assert.equal(AgentSession.summaryOf(record).serviceId, 'codex-1234abcd');
+	// None (an AI's own account): none kept.
+	const plain = new AgentSession({ agent: { id: 'codex', name: 'Codex' }, cwd, slug: null, id: 'chat-20261202-120000' });
+	assert.equal('serviceId' in plain.record(), false);
+});
+
 test('stopping the active turn clears queued prompts instead of unexpectedly starting them', async (t) => {
 	const { session, until } = await conversation(t);
 	session.prompt('慢慢');

@@ -382,7 +382,8 @@ test('the input in three rows: the chips and the paperclip; the input; the AI, i
 
 test('an agent whose adapter is missing says so where the answer would be', async ({ page }) => {
 	await openAi(page);
-	// The tests have no Codex stand-in: its adapter is not found.
+	// The tests' Codex stand-in starts only on a service of RetainNote's (fake-agents/codex-acp): on Codex's own
+	// setting, as here, it does not.
 	await chooseAgent(page, 'Codex');
 	await expect(pane(page).locator('.ai-status')).toContainText('Codex 没能启动');
 	await expect(pane(page).locator('.ai-status')).toHaveClass(/is-error/u);

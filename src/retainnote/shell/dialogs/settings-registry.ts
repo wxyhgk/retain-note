@@ -122,7 +122,7 @@ export function settingsCards(): SettingsCardEntry[] {
 		{ id: 'deepseek', page: 'ai', label: 'DeepSeek', icon: Bot, words: t('deepseek 账号 登录 余额 充值 dsh harness 推荐') },
 		{ id: 'pi', page: 'ai', label: 'pi', icon: Bot, words: t('pi key api 模型 服务商 供应商 kimi 智谱 通义 千问 minimax openrouter') },
 		{ id: 'claude', page: 'ai', label: 'Claude Code', icon: Bot, words: t('claude anthropic key 账号 登录 订阅 pro max') },
-		{ id: 'codex', page: 'ai', label: 'Codex', icon: Bot, words: t('codex chatgpt openai 账号 登录 订阅') },
+		{ id: 'codex', page: 'ai', label: 'Codex', icon: Bot, words: t('codex chatgpt openai 账号 登录 订阅 api 服务 responses openrouter 网关') },
 		{ id: 'agents-default', page: 'ai', label: t('新对话默认用'), icon: Star, words: t('default 默认 新对话 ai 面板 通用') },
 		{ id: 'agents-go-on', page: 'ai', label: t('重启后接着做'), icon: RotateCcw, words: t('restart resume 重启 接着做 继续 通用') },
 		{ id: 'ai-vision', page: 'ai', label: t('识别图片'), icon: ScanText, words: t('ai key claude openai deepseek 识别 图片 公式 ocr 模型 接口 vision') },

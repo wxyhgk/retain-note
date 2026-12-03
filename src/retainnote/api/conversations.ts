@@ -64,7 +64,7 @@ export function saveGoOnAfterRestart(on: boolean): Promise<AgentsShown> {
 const conversationApi = (id: string, action = '') => `/api/retainnote/conversations/${encodeURIComponent(id)}${action ? `/${action}` : ''}`;
 
 /** The AIs the panel can talk to, the one chosen first, and the conversations going on. */
-export function listConversations(): Promise<{ agents: Array<{ id: string; name: string; kind?: 'claude' | 'pi' | 'other'; billing?: 'free' | 'metered' | 'account' | null }>; default: string; conversations: Conversation[] }> {
+export function listConversations(): Promise<{ agents: Array<{ id: string; name: string; kind?: 'claude' | 'pi' | 'codex' | 'other'; billing?: 'free' | 'metered' | 'account' | null }>; default: string; conversations: Conversation[] }> {
 	return request('/api/retainnote/conversations');
 }
 
@@ -241,8 +241,11 @@ export async function answerConversation(id: string, permission: string, option:
 	await request(conversationApi(id, `permissions/${encodeURIComponent(permission)}`), jsonOptions('POST', { option }));
 }
 
-/** Gone on with by another service (`provider`: Claude Code's or pi's) or another AI (`agent`), what was said kept. */
-export function switchConversation(id: string, to: { agent?: string; provider?: string }): Promise<Conversation> {
+/**
+ * Gone on with by another service (`provider`: Claude Code's, pi's or Codex's, with the `model` of it for Codex) or
+ * another AI (`agent`), what was said kept.
+ */
+export function switchConversation(id: string, to: { agent?: string; provider?: string; model?: string }): Promise<Conversation> {
 	return request(conversationApi(id, 'switch'), jsonOptions('POST', to));
 }
 
@@ -294,6 +297,43 @@ export function savePiModels(change: { provider: string; apiKey?: string }): Pro
 /** pi asks the service a word with its first model: what it answered, and the service's models in pi's catalog. */
 export function checkPiModels(): Promise<{ ok: true; model: string; answered: string; models: string[] }> {
 	return request('/api/retainnote/panel-models/pi/check', jsonOptions('POST', {}));
+}
+
+/**
+ * A service the panel's Codex can talk to (server/ai/codex-services.mjs), one of OpenAI's Responses API: its address,
+ * the model typed for it and those it listed when saved (`choices`: what the model menu offers of it), whether a key is
+ * saved (never the key).
+ */
+export type CodexService = { id: string; preset: string; name: string; baseUrl: string; model: string; models: string[]; choices: string[]; hasKey: boolean };
+/** A kind of service offered first: its address, where its key is got, a model suggested. */
+export type CodexPreset = { id: string; name: string; baseUrl: string; keyUrl: string; model: string };
+/** Codex's services; the one a new conversation of Codex begins on (`last`: a service's id, or `own`'s). */
+export type CodexServicesShown = { last: string; own: { id: string; name: string }; presets: CodexPreset[]; services: CodexService[] };
+/** A service as typed: a new one without `id`; a key left empty keeps the one saved. */
+export type CodexServiceChange = { id?: string; preset?: string; name?: string; baseUrl?: string; apiKey?: string; model?: string };
+export type CodexChecked = { ok: true; model: string; answered: string; models: string[] };
+
+export function codexServices(): Promise<CodexServicesShown> {
+	return request('/api/retainnote/panel-models/codex');
+}
+
+/** Tried as Codex talks to it (its models listed, a word asked of its Responses API), saved only if Codex can use it. */
+export function saveCodexService(change: CodexServiceChange): Promise<CodexServicesShown & { saved: string; checked: CodexChecked }> {
+	return request('/api/retainnote/panel-models/codex', jsonOptions('POST', change));
+}
+
+/** Tried as Codex talks to it, not saved: what it answered and its models, or why Codex could not use it. */
+export function checkCodexService(change: CodexServiceChange): Promise<CodexChecked> {
+	return request('/api/retainnote/panel-models/codex/check', jsonOptions('POST', change));
+}
+
+/** The service a new conversation of Codex begins on. */
+export function chooseCodexService(id: string): Promise<CodexServicesShown> {
+	return request('/api/retainnote/panel-models/codex/use', jsonOptions('POST', { id }));
+}
+
+export function deleteCodexService(id: string): Promise<CodexServicesShown> {
+	return request(`/api/retainnote/panel-models/codex/${encodeURIComponent(id)}/delete`, jsonOptions('POST', {}));
 }
 
 export function panelAccounts(): Promise<PanelAccounts> {

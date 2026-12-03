@@ -153,8 +153,12 @@ export function ModelMenu({ state, actions }: { state: PanelState; actions: Pane
 	const here = conversation ? actions.currentService(conversation) : null;
 	// Another AI looking at an answer is asked beside the conversation, whatever it is doing.
 	const busy = purpose !== 'opinion' && (conversation?.state === 'running' || conversation?.state === 'starting' || switching);
-	/** How a service is paid for: Claude's account a subscription; one with a key, by use. */
-	const viaOf = (service: string | null): Entry['via'] => (service === 'claude-account' ? 'account' : service && service !== 'pi-own' ? 'key' : null);
+	/** Whether its models are had through services of its own, listed here (Claude Code's, Codex's). */
+	const serviced = kind === 'claude' || kind === 'codex';
+	/** How a service is paid for: Claude's account, Codex's own login a subscription; one with a key, by use. */
+	const viaOf = (service: string | null): Entry['via'] => (service === 'claude-account' || service === 'codex-own' ? 'account' : service && service !== 'pi-own' ? 'key' : null);
+	/** Which of Codex's services a model is had through, beside its name (Codex's own setting: none). */
+	const codexRoute = (service: string | null): string | null => (kind === 'codex' && service && service !== 'codex-own' ? (services.find((entry) => entry.id === service)?.name ?? conversation?.service ?? null) : null);
 
 	/** The service its models are had through, telling whose they are (pi's say so themselves: `deepseek/…`). */
 	const through = kind === 'pi' ? null : here;
@@ -164,15 +168,15 @@ export function ModelMenu({ state, actions }: { state: PanelState; actions: Pane
 		const named = modelName(choice);
 		const provider = kind === 'pi' && choice.value.includes('/') ? choice.value.split('/')[0]! : here;
 		const vendor = vendorOf([choice.value, choice.name, choice.description], through);
-		entries.push({ key: `here:${choice.value}`, choice: { agent: agentId, provider: kind === 'claude' ? here : null, value: choice.value, name: named }, vendor, name: named, route: routeShown(choice.name, vendor), via: viaOf(provider) });
+		entries.push({ key: `here:${choice.value}`, choice: { agent: agentId, provider: serviced ? here : null, value: choice.value, name: named }, vendor, name: named, route: codexRoute(here) ?? routeShown(choice.name, vendor), via: viaOf(provider) });
 	}
 	for (const service of services) {
-		if (!service.usable || service.id === here || kind !== 'claude') continue;
+		if (!service.usable || service.id === here || !serviced) continue;
 		const models = service.models.length ? service.models : [{ value: '', name: t('默认模型') }];
 		for (const choice of models) {
 			const named = choice.value ? modelName(choice) : choice.name;
 			const vendor = vendorOf([choice.value, choice.name], service.id);
-			entries.push({ key: `${service.id}:${choice.value}`, choice: { agent: agentId, provider: service.id, value: choice.value, name: named }, vendor, name: named, route: routeShown(choice.name, vendor), via: viaOf(service.id) });
+			entries.push({ key: `${service.id}:${choice.value}`, choice: { agent: agentId, provider: service.id, value: choice.value, name: named }, vendor, name: named, route: (kind === 'codex' ? service.name : null) ?? routeShown(choice.name, vendor), via: viaOf(service.id) });
 		}
 	}
 	// An answer looked at: by another AI too, with the model it begins with.
@@ -183,7 +187,7 @@ export function ModelMenu({ state, actions }: { state: PanelState; actions: Pane
 		}
 	}
 	const keyless = services.filter((service) => !service.usable);
-	const isCurrent = (choice: ModelChoice) => choice.agent === agentId && choice.value === String(model?.currentValue) && (kind !== 'claude' || (choice.provider ?? here) === here);
+	const isCurrent = (choice: ModelChoice) => choice.agent === agentId && choice.value === String(model?.currentValue) && (!serviced || (choice.provider ?? here) === here);
 
 	// What the picker lists: the starred first, then each maker's; as typed for, those whose names have it.
 	const needle = query.trim().toLowerCase();
@@ -277,7 +281,7 @@ export function ModelMenu({ state, actions }: { state: PanelState; actions: Pane
 	return (
 		<Popover open={open} onOpenChange={(next) => opened(next)}>
 			<PopoverTrigger asChild>
-				<button type="button" className="ai-model" aria-label={t('模型：{name}', { name: label })} title={agent ? t('{model}（{agent} 运行）', { model: current ? modelName(current) : label, agent: agent.name }) : label}>
+				<button type="button" className="ai-model" aria-label={t('模型：{name}', { name: label })} title={agent ? (conversation?.service ? t('{model} · {service}（{agent} 运行）', { model: current ? modelName(current) : label, agent: agent.name, service: conversation.service }) : t('{model}（{agent} 运行）', { model: current ? modelName(current) : label, agent: agent.name })) : label}>
 					<Logo vendor={shownVendor} />
 					<span className="ai-model-label">{label}</span>
 					<ChevronDown aria-hidden />

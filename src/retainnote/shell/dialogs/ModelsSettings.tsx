@@ -6,12 +6,13 @@ import { cn } from '@retainnote/lib/utils';
 import { NativeSelect, NativeSelectOption } from '@retainnote/ui/native-select';
 import { Switch } from '@retainnote/ui/switch';
 import type { AiSettingsShown } from '../../api/client';
-import { checkPanelModels, listAgents, panelAccounts, panelModels, piModels, saveAgents, saveGoOnAfterRestart, savePanelDefault, savePanelModels, type AgentsShown, type DeepSeekAccountShown, type OpenCodeShown, type PanelAccounts, type PanelModelsShown } from '../../api/client';
+import { checkPanelModels, codexServices, listAgents, panelAccounts, panelModels, piModels, saveAgents, saveGoOnAfterRestart, savePanelDefault, savePanelModels, type AgentsShown, type CodexServicesShown, type DeepSeekAccountShown, type OpenCodeShown, type PanelAccounts, type PanelModelsShown } from '../../api/client';
 import { fuzzyFilter } from '../../common/fuzzy-find';
 import { AgentLogo } from '../../ai/logos/AgentLogo';
 import { AgentCatalog } from './AgentCatalog';
 import { AiSettings } from './AiSettings';
 import { CheapModelLine } from './CheapModelSettings';
+import { CodexServicesSettings } from './CodexSettings';
 import { AgentPanelCard } from './agent-panel-layout';
 import { DeepSeekAccountSettings } from './DeepSeekAccountSettings';
 import { errorText, Status } from './Frame';
@@ -26,7 +27,7 @@ import { Account, CLAUDE_LOGIN, CODEX_LOGIN, Field, KeyLink, Result, failure, qu
 export type ModelsHost = {
 	/** Runs a command in the 终端 tab (an account's login, which asks in the browser and the terminal). */
 	runInTerminal(command: string): void;
-	/** A service was saved for `agent` (claude, pi): a conversation begun with it from now on uses it. */
+	/** A service was saved for `agent` (claude, pi, codex): a conversation begun with it from now on uses it. */
 	saved(agent: string, name: string): void;
 	/** Signed in to an account (DeepSeek), or one ready to use (OpenCode): its AI is now among the panel's, and the panel goes on with it; `said` in the toast (else 「已登录…」). */
 	connected(agent: string, name: string, said?: string): void;
@@ -56,7 +57,7 @@ function builtIns(): Entry[] {
 		{ key: 'deepseek', agent: 'deepseek-harness', name: 'DeepSeek', badge: t('推荐'), about: t('用你的 DeepSeek 账号登录就能用：不用填 API key，按用量从账号余额里扣钱，价格便宜。'), switchable: true },
 		{ key: 'pi', agent: 'pi', name: 'pi', about: t('RetainNote 自带的 AI，AI 面板默认用它：选一家模型，填上那家的 API key 就能用。'), switchable: false },
 		{ key: 'claude', agent: 'claude', name: 'Claude Code', about: t('用 Claude 账号，或者说 Anthropic 接口的服务（填 key）。'), switchable: true },
-		{ key: 'codex', agent: 'codex', name: 'Codex', about: t('用 ChatGPT 账号登录。'), switchable: true },
+		{ key: 'codex', agent: 'codex', name: 'Codex', about: t('用 ChatGPT 账号登录，或者接支持 OpenAI Responses 接口的服务（填 key），可以加好几家。'), switchable: true },
 	];
 }
 
@@ -245,6 +246,8 @@ export function ModelsSettings({ host, card, begin, vision, onCheap }: { host: M
 	const [piFailed, setPiFailed] = useState('');
 	const [claude, setClaude] = useState<PanelModelsShown | null>(null);
 	const [claudeFailed, setClaudeFailed] = useState('');
+	const [codex, setCodex] = useState<CodexServicesShown | null>(null);
+	const [codexFailed, setCodexFailed] = useState('');
 	const [accounts, setAccounts] = useState<PanelAccounts | null>(null);
 	const [claudeLine, setClaudeLine] = useState<Line>('');
 	const [codexLine, setCodexLine] = useState<Line>('');
@@ -278,6 +281,7 @@ export function ModelsSettings({ host, card, begin, vision, onCheap }: { host: M
 		void loadAgents();
 		panelModels().then(setClaude, (error: unknown) => setClaudeFailed(errorText(error, t('读不到设置'))));
 		piModels().then(setPi, (error: unknown) => setPiFailed(errorText(error, t('读不到设置'))));
+		codexServices().then(setCodex, (error: unknown) => setCodexFailed(errorText(error, t('读不到设置'))));
 		void lookAtAccounts();
 		const back = () => document.visibilityState === 'visible' && void loadAgents();
 		window.addEventListener('focus', back);
@@ -370,6 +374,8 @@ export function ModelsSettings({ host, card, begin, vision, onCheap }: { host: M
 			case 'codex':
 				if (!agents) return null;
 				if (!on) return off;
+				// On a service of its own (tried before it was saved): it can answer, logged in or not.
+				if (codex && codex.last !== codex.own.id) return ok;
 				if (!accounts) return null;
 				return accounts.codex.missing ? { word: t('没装好'), tone: 'todo' } : accounts.codex.loggedIn ? ok : { word: t('要登录'), tone: 'todo' };
 			default:
@@ -534,6 +540,7 @@ export function ModelsSettings({ host, card, begin, vision, onCheap }: { host: M
 								<Result said={accountSaid} />
 							</div>
 						</AgentPanelCard>
+						<CodexServicesSettings shown={codex} onShown={setCodex} readFailed={codexFailed} host={host} />
 						<SeeAlso said={t('用 Claude 的订阅？')} label={t('去 Claude Code 登录')} onGo={() => choose('claude')} />
 					</section>
 

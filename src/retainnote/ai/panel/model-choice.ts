@@ -5,6 +5,8 @@ import type { Conversation } from '@blog/agent-protocol/conversation.ts';
 import type { Store } from '../../common/create-store.ts';
 
 export const AGENT_KEY = 'retainnote.ai.agent';
+/** Codex as it is set up on this machine (server/ai/codex-services.mjs's CODEX_OWN): its own login, nothing given. */
+export const CODEX_OWN = 'codex-own';
 /** The options the author chose for an AI, given again to each conversation begun with it. */
 export const OPTIONS_KEY = (agent: string) => `retainnote.ai.options.${agent}`;
 
@@ -44,18 +46,25 @@ export type ModelChoiceHost = {
  * conversation, how hard it thinks cycled, the models starred, the services the model menu lists.
  */
 export function createModelChoice({ get, set, say, host, api, remember, remembered, sessionSaid }: ModelChoiceHost) {
-	/** The service a conversation runs for: Claude Code's Claude account, pi's own setting (`pi-own`), when it names none. */
+	/**
+	 * The service a conversation runs for: Claude Code's Claude account, pi's own setting (`pi-own`), Codex's own setting
+	 * (`codex-own`), when it names none.
+	 */
 	function currentService(shown: Conversation): string | null {
 		const kind = get().agents.find((entry) => entry.id === shown.agent.id)?.kind;
-		return shown.serviceId ?? (kind === 'claude' ? 'claude-account' : kind === 'pi' ? 'pi-own' : null);
+		return shown.serviceId ?? (kind === 'claude' ? 'claude-account' : kind === 'pi' ? 'pi-own' : kind === 'codex' ? CODEX_OWN : null);
+	}
+	/** Whether the AI `agent`'s models are had through services of its own the menu lists (Claude Code's, Codex's). */
+	function hasServices(agent: string): boolean {
+		const kind = get().agents.find((entry) => entry.id === agent)?.kind;
+		return kind === 'claude' || kind === 'codex';
 	}
 
 	/** The model it speaks with now, as the model menu has it (a starred one is the same). */
 	function currentChoice(shown: Conversation): ModelChoice | null {
 		const model = shown.configOptions.find((option) => option.category === 'model' && option.type === 'select');
 		if (!model) return null;
-		const kind = get().agents.find((entry) => entry.id === shown.agent.id)?.kind;
-		return { agent: shown.agent.id, provider: kind === 'claude' ? currentService(shown) : null, value: String(model.currentValue), name: '' };
+		return { agent: shown.agent.id, provider: hasServices(shown.agent.id) ? currentService(shown) : null, value: String(model.currentValue), name: '' };
 	}
 
 	/**
@@ -84,7 +93,9 @@ export function createModelChoice({ get, set, say, host, api, remember, remember
 			set({ switching: true });
 			say(t('正在换到 {name}…', { name: choice.name || (get().agents.find((agent) => agent.id === choice.agent)?.name ?? 'AI') }));
 			try {
-				const asked = api.switchConversation(shown.id, { ...(otherAgent ? { agent: choice.agent } : {}), ...(otherService ? { provider: choice.provider! } : {}) });
+				// Codex's: the model of the service with it (Codex is started with it; it takes no other's afterwards).
+				const codex = get().agents.find((entry) => entry.id === choice.agent)?.kind === 'codex';
+				const asked = api.switchConversation(shown.id, { ...(otherAgent ? { agent: choice.agent } : {}), ...(otherService ? { provider: choice.provider! } : {}), ...(codex && otherService && choice.value ? { model: choice.value } : {}) });
 				switching = asked.catch(() => null);
 				now = await asked;
 			} catch (error) {
@@ -128,6 +139,7 @@ export function createModelChoice({ get, set, say, host, api, remember, remember
 	return {
 		currentService,
 		currentChoice,
+		hasServices,
 		switchTo,
 		setOption,
 		/** Resolves once no switch to another AI or service is under way. */
@@ -161,7 +173,7 @@ export function createModelChoice({ get, set, say, host, api, remember, remember
 				remember(FAVORITES_KEY, JSON.stringify(next));
 				set({ favorites: next });
 			},
-			/** The services the model menu lists for `agent` (Claude Code's, pi's; none for another AI). */
+			/** The services the model menu lists for `agent` (Claude Code's, Codex's, pi's; none for another AI). */
 			async services(agent: string): Promise<MenuService[]> {
 				const kind = get().agents.find((entry) => entry.id === agent)?.kind;
 				if (kind === 'claude') {
@@ -172,6 +184,10 @@ export function createModelChoice({ get, set, say, host, api, remember, remember
 						usable: entry.id === 'claude-account' || entry.hasKey,
 						models: entry.main ? [{ value: 'default', name: entry.main }, ...(entry.fast && entry.fast !== entry.main ? [{ value: 'haiku', name: t('{fast}（快）', { fast: entry.fast }) }] : [])] : [],
 					}));
+				}
+				if (kind === 'codex' && api.codexServices) {
+					const shown = await api.codexServices();
+					return [{ id: shown.own.id, name: shown.own.name, usable: true, models: [] }, ...shown.services.map((entry) => ({ id: entry.id, name: entry.name, usable: true, models: entry.choices.map((value) => ({ value, name: value })) }))];
 				}
 				if (kind === 'pi') return (await api.piModels()).providers.filter((entry) => entry.env).map((entry) => ({ id: entry.id, name: entry.name, usable: entry.hasKey, models: [] }));
 				return [];
