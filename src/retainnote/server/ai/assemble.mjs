@@ -38,7 +38,7 @@ import { ChatLibrary, libraryFileOf } from './chat-library.mjs';
 import { ChatSettled } from './chat-settled.mjs';
 import { MemoryDream } from './memory-dream.mjs';
 import { MemorySuggest } from './memory-suggest.mjs';
-import { panelConversations } from './panel-conversations.mjs';
+import { kindOf, panelConversations } from './panel-conversations.mjs';
 import { createDelegationTools } from './delegation-tools.mjs';
 import { DelegationAccess } from './delegation-access.mjs';
 import { AiServices } from './ai-services.mjs';
@@ -248,6 +248,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		aiSettings,
 		embeddingSettings,
 		aiServices,
+		unmanagedModelAgents: async () => (await panel.agents()).filter((agent) => !kindOf(agent)).map(({ id }) => id),
 		pluginsShown: pluginSettings && (async () => {
 			const disabled = new Set(await pluginSettings.disabled());
 			return listPlugins(projectRoot).map(({ id }) => ({ id, enabled: !disabled.has(id) }));

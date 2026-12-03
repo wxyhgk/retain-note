@@ -27,7 +27,7 @@ function choiceLabel(choice) {
  * Uses the same settings services as the desktop routes. `reportChange` hands a change to the host for desktop
  * notices. The desktop can call `undo` with the change ID. Undo records live for this server run.
  */
-export function createSettingsCapability({ localeSettings, appearanceSettings, notifier, aiSettings, embeddingSettings, aiServices, pluginsShown, reportChange }) {
+export function createSettingsCapability({ localeSettings, appearanceSettings, notifier, aiSettings, embeddingSettings, aiServices, unmanagedModelAgents, pluginsShown, reportChange }) {
 	const undoable = new Map();
 
 	async function changed(group, key, label, before, after, restore) {
@@ -99,7 +99,11 @@ export function createSettingsCapability({ localeSettings, appearanceSettings, n
 			...(aiServices && {
 				configure_chat_model: {
 					...chatModelSetup,
-					execute: (input, context) => aiServices.configureModel(input, () => !context?.signal?.aborted && context?.canWriteChatModels?.() === true),
+					async execute(input, context) {
+						const unmanagedAgents = !input.kind && unmanagedModelAgents ? await unmanagedModelAgents() : [];
+						const result = await aiServices.configureModel(input, context?.canWriteChatModels, context?.signal);
+						return { ...result, ...(unmanagedAgents.length ? { unmanagedAgents } : {}) };
+					},
 				},
 			}),
 			read: {

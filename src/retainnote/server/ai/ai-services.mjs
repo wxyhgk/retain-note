@@ -6,7 +6,7 @@ import { isDeepStrictEqual } from 'node:util';
 
 import { readSettings, updateSettings } from '@blog/kernel/settings-file.mjs';
 import presets from './model-presets.json' with { type: 'json' };
-import { fail, probeService, PROTOCOLS, trimmed, anthropicAt, listModels, listProtocolModels, serviceAddress, testProtocol } from './service-probe.mjs';
+import { fail, probeService, PROTOCOLS, trimmed, anthropicAt, chatModelEndpoints, listModels, listProtocolModels, serviceAddress, testProtocol } from './service-probe.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { CodexServiceCatalog } from './codex-service-catalog.mjs';
 import { matchesPresetEndpoint } from './model-metadata.mjs';
@@ -537,29 +537,69 @@ export class AiServices {
 	}
 
 	/** Adds a model from an approved conversation, and optionally selects it, in the same settings write. */
-	async configureModel({ kind, name, baseUrl, apiKey, protocol, model, keyStyle, contextWindow, maxOutputTokens, setDefault }, canWrite) {
-		const endpoint = serviceAddress(text(baseUrl));
+	async configureModel({ kind, name, baseUrl, anthropicUrl, apiKey, protocol, model, keyStyle, contextWindow, maxOutputTokens, setDefault }, canWrite, signal) {
+		const { base, anthropic } = chatModelEndpoints({ baseUrl, anthropicUrl });
 		const label = text(name);
-		const modelId = text(model);
+		let modelId = text(model);
 		const key = text(apiKey);
-		if (!endpoint || endpoint.search || !label || !modelId || /[\p{Cc}\p{Cf}]/u.test(label + modelId + key) ||
-			(key && [label, modelId, endpoint.href].some((value) => value.includes(key)))) throw fail(t('模型服务的名称、地址、模型 ID 或密钥格式不正确'));
-		if (!SPEAKS[kind]?.includes(protocol)) throw fail(t('{ai} 不支持 {protocol} 接口', { ai: aiName(kind), protocol: protocolName(protocol) }));
-		if ((contextWindow || maxOutputTokens) && !['pi', 'opencode'].includes(kind)) throw fail(t('手填上下文和输出上限目前适用于 Pi 或 OpenCode'));
+		const validModel = (id) => id.length > 0 && id.length <= 256 && !/[\p{Cc}\p{Cf}]/u.test(id) && (!key || !id.includes(key));
+		if (!label || (model !== undefined && !validModel(modelId)) || /[\p{Cc}\p{Cf}]/u.test(label + key) ||
+			(key && [label, base.href, anthropic?.href].some((value) => value?.includes(key)))) throw fail(t('模型服务的名称、地址、模型 ID 或密钥格式不正确'));
+		if (kind && !KINDS.includes(kind)) throw fail(t('这个 AI 不用这里的服务'));
+		const targets = kind ? [kind] : KINDS;
+		const candidates = PROTOCOLS.filter((each) => (!protocol || each === protocol) && targets.some((target) => SPEAKS[target].includes(each)));
+		if (!candidates.length) throw fail(t('{ai} 不支持 {protocol} 接口', { ai: aiName(kind), protocol: protocolName(protocol) }));
+		if ((contextWindow || maxOutputTokens) && kind && !['pi', 'opencode'].includes(kind)) throw fail(t('手填上下文和输出上限目前适用于 Pi 或 OpenCode'));
 		if (contextWindow && maxOutputTokens && maxOutputTokens > contextWindow) throw fail(t('输出上限不能大于上下文长度'));
-		const address = trimmed(endpoint.href);
-		const anthropicUrl = protocol === 'anthropic' ? address.replace(/\/v1$/u, '') : '';
+		const address = trimmed(base.href);
+		const anthropicBase = trimmed((anthropic ?? base).href).replace(/\/v1$/u, '');
 		const { draft } = await this.#draft({
-			preset: 'custom', name: label, baseUrl: address, anthropicUrl, apiKey: key, model: modelId,
-			keyStyle: protocol === 'anthropic' ? keyStyle ?? 'x-api-key' : 'bearer',
+			preset: 'custom', name: label, baseUrl: address, anthropicUrl: candidates.includes('anthropic') ? anthropicBase : '',
+			apiKey: key, model: modelId, keyStyle: candidates.includes('anthropic') ? keyStyle ?? 'x-api-key' : 'bearer',
 		});
+		const assertWritable = () => {
+			if (signal?.aborted || canWrite?.() !== true) throw fail(t('当前对话不能配置模型服务'), 403);
+		};
+		assertWritable();
+		const verify = !(kind && protocol && modelId);
+		const checks = {};
+		if (verify) {
+			const budget = AbortSignal.timeout(25_000);
+			const fetchImpl = (url, options) => this.fetch(url, {
+				...options, signal: AbortSignal.any([options.signal, budget, ...(signal ? [signal] : [])]),
+			});
+			if (!modelId) {
+				const catalogProtocols = [candidates.find((each) => each !== 'anthropic'), candidates.includes('anthropic') && 'anthropic'].filter(Boolean);
+				const catalogs = await Promise.all(catalogProtocols.map(async (each) => {
+					const listing = await listProtocolModels(draft, each, fetchImpl);
+					if (each !== 'anthropic' || keyStyle || !key || listing.ok || listing.code !== 'unauthorized') return listing;
+					return listProtocolModels({ ...draft, keyStyle: 'bearer' }, each, fetchImpl);
+				}));
+				modelId = catalogs.flatMap((catalog) => catalog.ok ? catalog.models : []).find(validModel) ?? '';
+				assertWritable();
+				if (!modelId) return { saved: null, code: 'model_required', message: t('服务没有列出可试调的模型，请提供模型 ID 后重试') };
+			}
+			await Promise.all(candidates.map(async (each) => {
+				const result = await testProtocol(draft, each, modelId, fetchImpl);
+				checks[each] = result.ok ? { ok: true } : { ok: false, code: result.code ?? 'test_failed', ...(result.status ? { status: result.status } : {}) };
+				if (each === 'anthropic' && result.ok) draft.keyStyle = result.keyStyle;
+			}));
+			assertWritable();
+		}
+		const protocols = Object.fromEntries(PROTOCOLS.map((each) => [each, candidates.includes(each) && (!verify || checks[each].ok)]));
+		const bindings = Object.fromEntries(targets.map((target) => [target, protocolFor(target, { ...draft, protocols })]).filter(([, selected]) => selected));
+		const kinds = Object.keys(bindings);
+		const skipped = targets.filter((target) => !bindings[target]);
+		if (!kinds.length) return { saved: null, code: 'no_verified_protocol', model: modelId, bindings, skipped, checks };
+		if (!protocols.anthropic) draft.anthropicUrl = '';
 		let saved;
 		await this.#write(({ services, last }) => {
-			if (canWrite?.() !== true) throw fail(t('当前对话不能配置模型服务'), 403);
-			const existing = services.find((entry) => entry.apiKey === key && entry.keyStyle === draft.keyStyle &&
-				protocolFor(kind, entry) === protocol && serviceAddressFor(entry, protocol) === serviceAddressFor(draft, protocol));
-			const service = existing ? { ...existing } : { ...draft, protocols: { ...draft.protocols, [protocol]: true }, protocolsBy: 'author', kinds: [kind] };
-			if (service.kinds) service.kinds = withKind(service.kinds, kind);
+			assertWritable();
+			const existing = services.find((entry) => entry.apiKey === key && trimmed(entry.baseUrl) === address
+				&& trimmed(entry.anthropicUrl) === draft.anthropicUrl && (!protocols.anthropic || entry.keyStyle === draft.keyStyle)
+				&& isDeepStrictEqual(entry.protocols, protocols) && kinds.every((target) => protocolFor(target, entry) === bindings[target]));
+			const service = existing ? { ...existing } : { ...draft, model: modelId, protocols, protocolsBy: verify ? 'check' : 'author', kinds };
+			if (service.kinds) service.kinds = KINDS.filter((target) => service.kinds.includes(target) || kinds.includes(target));
 			service.extraModels = strings([...service.extraModels, modelId]);
 			service.hidden = service.hidden.filter((id) => id !== modelId);
 			if (contextWindow || maxOutputTokens) {
@@ -572,10 +612,10 @@ export class AiServices {
 			saved = service.id;
 			return {
 				services: existing ? services.map((entry) => entry.id === saved ? service : entry) : [...services, service],
-				last: setDefault ? { ...last, [kind]: { service: saved, model: modelId } } : last,
+				last: setDefault ? { ...last, ...Object.fromEntries(kinds.map((target) => [target, { service: saved, model: modelId }])) } : last,
 			};
 		});
-		return { saved, kind, model: modelId, hasKey: Boolean(key), defaultForNewChats: setDefault === true };
+		return { saved, ...(kind ? { kind } : {}), model: modelId, bindings, skipped, checks, hasKey: Boolean(key), defaultForNewChats: setDefault === true };
 	}
 
 	/** Reads a directory for the form, including an unsaved service. A saved directory is updated via refresh. */
