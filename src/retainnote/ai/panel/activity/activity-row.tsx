@@ -6,6 +6,7 @@ import type { Approval, StepStatus } from './model';
 import { ApprovalChip, showsApproval } from './step-visuals';
 import { useActivityRender } from './activity-context';
 import { TimelineFoot } from './timeline-foot';
+import { holdInPlace } from './hold-in-place';
 
 /**
  * One row of a timeline: a marker on the rail (a ring, or a dot), a one-line header (its words at the start, a figure at
@@ -78,7 +79,11 @@ export function ActivityRow({
 		<li className={cn(variant === 'main' ? 'activity-item' : 'activity-child', className)} data-marker={markerKind} data-status={status} data-step-key={stepKey} data-body={open && detail ? '' : undefined} data-open={open || undefined} {...attributes}>
 			<span className={cn('activity-marker', `is-${variant}-${markerKind}`)}>{marker}</span>
 			{expandable ? (
-				<button type="button" className={cn(headClass, 'activity-row-toggle')} aria-expanded={open} aria-controls={open ? detailId : undefined} title={title} onClick={() => onExpandedChange?.(!open)}>
+				<button type="button" className={cn(headClass, 'activity-row-toggle')} aria-expanded={open} aria-controls={open ? detailId : undefined} title={title} onClick={(event) => {
+						// Folded, it stays where it is on the screen (hold-in-place.ts).
+						if (open) holdInPlace(event.currentTarget);
+						onExpandedChange?.(!open);
+					}}>
 					{header}
 				</button>
 			) : (
@@ -127,7 +132,20 @@ export function ActivityMembers({ foot, children }: { foot?: MembersFoot; childr
 	return (
 		<ul role="list" className="activity-children">
 			{children}
-			{foot ? <TimelineFoot variant="child" after={foot.after} working={foot.working} what={foot.what} onFold={() => foot.onFold()} /> : null}
+			{foot ? (
+				<TimelineFoot
+					variant="child"
+					after={foot.after}
+					working={foot.working}
+					what={foot.what}
+					onFold={(control) => {
+						// Folded from its foot: the group's row where the foot was (or under the capsule), not far above.
+						const head = control.closest('.activity-item')?.querySelector<HTMLElement>(':scope > .activity-row-toggle');
+						if (head) holdInPlace(head, control);
+						foot.onFold();
+					}}
+				/>
+			) : null}
 		</ul>
 	);
 }
