@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { openRetainNote, resetFixture } from './retainnote.ts';
+import { openRetainNote, resetFixture, deepSeekStandIn } from './retainnote.ts';
 
 /**
  * 回答折叠 (after TextFold and its reader; AnswerFold.tsx, answer-fold.ts): a long answer has its own bar of the five
@@ -423,8 +423,7 @@ test('with a cheap model: asked only when AI 折得更准 is clicked; what it wr
 	const model = await fakeModel();
 	try {
 		await openRetainNote(page);
-		expect(await put(page, '/api/retainnote/panel-models', { provider: 'deepseek', baseUrl: model.url, apiKey: 'test-key' })).toBe(true);
-		expect(await put(page, '/api/retainnote/panel-models', { provider: 'claude-account' })).toBe(true);
+		deepSeekStandIn(model.url);
 		await page.locator('#side-tab-ai').click();
 		await expect(pane(page).locator('.ai-effort')).toBeVisible();
 		const answer = await sample(page);
@@ -463,7 +462,6 @@ test('with a cheap model: asked only when AI 折得更准 is clicked; what it wr
 	} finally {
 		await model.close();
 		// Its key taken away again: the tests after it on this server (ai-panel.spec.ts's model menu) see no DeepSeek service.
-		await put(page, '/api/retainnote/panel-models', { provider: 'deepseek', apiKey: '' }).catch(() => false);
-		await put(page, '/api/retainnote/panel-models', { provider: 'claude-account' }).catch(() => false);
+		deepSeekStandIn(false);
 	}
 });

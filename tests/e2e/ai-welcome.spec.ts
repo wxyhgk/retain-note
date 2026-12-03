@@ -97,9 +97,9 @@ test('made by the panel’s AI (turned on for the test, a stand-in): its lines i
 	if (shots) await pane(page).screenshot({ path: join(shots, 'welcome-agent.png') });
 });
 
-test('an AI that cannot answer yet (pi with no key for its service): the ways to connect one first, each opening its setting (DeepSeek’s sign-in begun at once)', async ({ page, request, context }) => {
-	// pi set to DeepSeek's service, no key given.
-	expect((await request.put('/api/retainnote/panel-models/pi', { data: { provider: 'deepseek' } })).ok()).toBe(true);
+test('an AI that cannot answer yet (pi on a service deleted since): the ways to connect one first, each opening its setting (DeepSeek’s sign-in begun at once)', async ({ page, request, context }) => {
+	// pi's new conversations on a service deleted since (not there).
+	writeFileSync(settingsFile(), JSON.stringify({ aiServices: { services: [], last: { pi: { service: 'svc-gone' } } } }));
 	await openAi(page);
 	await welcome(page).getByRole('radio', { name: 'pi' }).click();
 	const cards = welcome(page).locator('.ai-welcome-cards.is-connect .ai-welcome-card-title');
@@ -118,9 +118,9 @@ test('an AI that cannot answer yet (pi with no key for its service): the ways to
 	await page.keyboard.press('Escape');
 	// The sign-in given up (it goes on in the server, and a test after this one on the same server begins signed out).
 	expect((await request.post('/api/retainnote/deepseek-account/cancel', { data: {} })).ok()).toBe(true);
-	// 我有 API key: pi's card, where its key goes.
+	// 我有 API key: 服务, where a key goes (once, for every AI that can use it).
 	await welcome(page).getByRole('button', { name: /^我有 API key/u }).click();
-	await expect(page.getByTestId('models-pi')).toHaveClass(/is-pointed/u);
+	await expect(page.getByTestId('ai-services')).toHaveClass(/is-pointed/u);
 	await page.keyboard.press('Escape');
 	// 用 ChatGPT 或 Claude 账号: Claude Code chosen (its account), Codex one click from there.
 	await welcome(page).getByRole('button', { name: /^用 ChatGPT 或 Claude 账号/u }).click();

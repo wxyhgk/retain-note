@@ -55,7 +55,7 @@ noPushEnv(env, { helper });                              // helper 可选：推�
 // changed：(session, event) => void，面板里的对话每一个变化（和跟随它的页面收到的一样，第一个 all 除外）告诉宿主；RetainNote 用它在作者不在电脑前时说 AI 在等他（src/retainnote/server/notify/session-notices.mjs）
 ```
 
-- `inProcess`：RetainNote 在 `src/plugins/retainnote-dev.mjs` 里传 `src/retainnote/server/ai/pi-agent.mjs` 的 `piInProcess`（用到时才载入 pi 的 SDK）。不传的话 `pi-acp` 和别的适配器一样起一个进程，进程内的 pi 才有的东西（`_retainnote/steer` 插话、「作者在看什么」放进系统提示）就没有了。pi-agent.mjs 留在 RetainNote：它给 pi 的工具是 RetainNote 的页面操作（`src/retainnote/ops`），还有文章保护（article-guard.mjs）、模型服务（panel-models.mjs）、子代理（pi-child.mjs）。
+- `inProcess`：RetainNote 在 `src/plugins/retainnote-dev.mjs` 里传 `src/retainnote/server/ai/pi-agent.mjs` 的 `piInProcess`（用到时才载入 pi 的 SDK）。不传的话 `pi-acp` 和别的适配器一样起一个进程，进程内的 pi 才有的东西（`_retainnote/steer` 插话、「作者在看什么」放进系统提示）就没有了。pi-agent.mjs 留在 RetainNote：它给 pi 的工具是 RetainNote 的页面操作（`src/retainnote/ops`），还有文章保护（article-guard.mjs）、模型服务（ai-services.mjs：「设置 › AI › 服务」里的服务注册成 pi 的 provider）、子代理（pi-child.mjs）。
 - 要用 `@blog/agents/<文件>.mjs` 引用；RetainNote 的接口在 `src/retainnote/server/routes/conversations.mjs`。
 
 ## 规矩

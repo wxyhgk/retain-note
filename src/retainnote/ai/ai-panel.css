@@ -480,7 +480,7 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .ai-sheet.is-in-settings { flex: none; padding: 0; overflow: visible; font-size: var(--retainnote-fs-ui); }
 .ai-sheet.is-in-settings h4:first-child { margin-top: 0; }
 .ai-sheet h4 { margin: 16px 0 6px; color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-ui); }
-.ai-sheet select, .ai-sheet input { box-sizing: border-box; width: 100%; height: var(--retainnote-h-md); padding: 0 8px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); background: var(--surface); color: inherit; font: inherit; font-size: var(--retainnote-fs-ui); outline: none; }
+.ai-sheet select, .ai-sheet input:not([data-bare]) { box-sizing: border-box; width: 100%; height: var(--retainnote-h-md); padding: 0 8px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); background: var(--surface); color: inherit; font: inherit; font-size: var(--retainnote-fs-ui); outline: none; }
 .ai-sheet select:focus, .ai-sheet input:focus { border-color: rgb(var(--gray)); }
 .ai-sheet-field { display: block; margin-top: 10px; }
 .ai-sheet-label { display: block; margin-bottom: 4px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
@@ -489,7 +489,8 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .ai-sheet-keyed[hidden], .ai-sheet-account[hidden], .ai-sheet button[hidden] { display: none; }
 .ai-sheet-account { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 .ai-sheet-account p { flex: 1 1 100%; margin: 0; font-size: var(--retainnote-fs-ui); }
-.ai-sheet button { height: var(--retainnote-h-sm); padding: 0 12px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; }
+/* Not a switch or a fold's trigger in a form (设置 › AI › 服务): those keep their own look. */
+.ai-sheet button:not([role='switch'], [data-fold-trigger], [data-hint]) { height: var(--retainnote-h-sm); padding: 0 12px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; }
 .ai-sheet button.is-primary { border-color: rgb(var(--black)); background: rgb(var(--black)); color: var(--surface); }
 .ai-sheet button:disabled { opacity: 0.5; cursor: default; }
 .ai-sheet-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
@@ -818,6 +819,9 @@ details.ai-compaction > summary { cursor: pointer; }
 .ai-picker-search input { flex: 1; min-width: 0; padding: 0; border: 0; background: transparent; color: rgb(var(--black)); font: inherit; font-size: var(--retainnote-fs-ui); outline: none; }
 .ai-picker-list { flex: 1; min-height: 0; padding: 4px; overflow-y: auto; overscroll-behavior: contain; }
 .ai-picker-label { margin: 0; padding: 8px 8px 4px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+/* A service of 设置 › AI › 服务: its maker's logo before its name. */
+.ai-picker-label.is-service { display: flex; align-items: center; gap: 6px; color: rgb(var(--gray-dark)); font-weight: 500; }
+.ai-picker-label.is-service .ai-logo { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); font-size: var(--retainnote-icon-sm); }
 .ai-picker-empty { margin: 0; padding: 16px 8px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); text-align: center; }
 .ai-pick, .ai-picker-keyless { display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--retainnote-h-md); padding: 0 8px; border: 0; border-radius: var(--retainnote-radius-md); background: transparent; color: rgb(var(--black)); font: inherit; font-size: var(--retainnote-fs-ui); text-align: left; cursor: pointer; }
 .ai-pick.is-active { background: var(--retainnote-selected); }

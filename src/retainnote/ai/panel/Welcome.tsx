@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Gift, KeyRound, RotateCw, Sparkles, UserRound, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
-import { deepseekAccount, makeWelcomeIdeas, opencodeStatus, piModels, useOpenCode, welcomeIdeas, type WelcomeIdea } from '../../api/conversations';
+import { deepseekAccount, makeWelcomeIdeas, opencodeStatus, servicesFor, useOpenCode, welcomeIdeas, type WelcomeIdea } from '../../api/conversations';
 import { shell } from '../../shell/shell-state';
 import { OPENCODE_IN_USE } from '../../shell/dialogs/OpenCodeSettings';
 import { openSettings } from '../../shell/dialogs/ask';
@@ -20,13 +20,13 @@ import { SlotItems } from '../../slots/Slot';
  * by their logo).
  */
 
-/** Whether the AI chosen can answer: pi with a key for its service (or pi's own setup), DeepSeek signed in. Others: as they are. */
+/**
+ * Whether the AI chosen can answer: pi on its own setup, or on a service of 设置 › AI › 服务 that is there; DeepSeek
+ * signed in. Others: as they are.
+ */
 function canAnswer(agent: string): Promise<boolean> {
 	if (agent === 'pi') {
-		return piModels().then(({ chosen, providers }) => {
-			const provider = providers.find((entry) => entry.id === chosen);
-			return !provider?.env || provider.hasKey;
-		});
+		return servicesFor('pi').then(({ own, last, services }) => !last || last.service === own?.id || services.some((entry) => entry.id === last.service));
 	}
 	if (agent === 'deepseek-harness') return deepseekAccount().then((account) => account.installed && account.signedIn);
 	if (agent === 'opencode') return opencodeStatus().then((shown) => shown.installed);
@@ -219,7 +219,7 @@ export function Welcome({ agent, agents, page: given = '', ask, choose, takeUp }
 								{ id: 'ai.welcome.opencode', render: (attrs) => <Card {...attrs} icon={Gift} title={t('免费用 OpenCode')} badge={t('推荐')} hint={t('不用登录、不用填 key，点一下就能问')} onClick={() => void useFreeOpenCode(takeUp)} /> },
 								{ id: 'ai.welcome.deepseek', render: (attrs) => <Card {...attrs} icon={Sparkles} title={t('用 DeepSeek 账号登录')} hint={t('在浏览器里登录，不用填 key，便宜')} onClick={() => openSettings('ai-models', 'deepseek', true)} /> },
 								{ id: 'ai.welcome.account', render: (attrs) => <Card {...attrs} icon={UserRound} title={t('用 ChatGPT 或 Claude 账号')} hint={t('已经有订阅的话，用它们的账号登录')} onClick={() => openSettings('ai-models', 'claude')} /> },
-								{ id: 'ai.welcome.key', render: (attrs) => <Card {...attrs} icon={KeyRound} title={t('我有 API key')} hint={t('从模型网站拿到的一串密钥')} onClick={() => openSettings('ai-models', 'pi')} /> },
+								{ id: 'ai.welcome.key', render: (attrs) => <Card {...attrs} icon={KeyRound} title={t('我有 API key')} hint={t('从模型网站拿到的一串密钥')} onClick={() => openSettings('ai-models', 'ai-services')} /> },
 							]}
 						/>
 					</div>

@@ -26,7 +26,7 @@ function choiceLabel(choice) {
  * Uses the same settings services as the desktop routes. `reportChange` hands a change to the host for desktop
  * notices. The desktop can call `undo` with the change ID. Undo records live for this server run.
  */
-export function createSettingsCapability({ localeSettings, appearanceSettings, notifier, aiSettings, embeddingSettings, panelModels, pluginsShown, reportChange }) {
+export function createSettingsCapability({ localeSettings, appearanceSettings, notifier, aiSettings, embeddingSettings, aiServices, pluginsShown, reportChange }) {
 	const undoable = new Map();
 
 	async function changed(group, key, label, before, after, restore) {
@@ -80,7 +80,7 @@ export function createSettingsCapability({ localeSettings, appearanceSettings, n
 			}])),
 			'/settings/image-model': { read: 'read', schema: { type: 'object' }, select: ({ imageModel }) => imageModel },
 			'/settings/embedding-model': { read: 'read', schema: { type: 'object' }, select: ({ embeddings }) => embeddings },
-			...(panelModels && { '/settings/chat-models': { read: 'read', schema: { type: 'object' }, select: ({ chatModels }) => chatModels } }),
+			...(aiServices && { '/settings/chat-models': { read: 'read', schema: { type: 'object' }, select: ({ chatModels }) => chatModels } }),
 			...(pluginsShown && { '/plugins/enabled': { read: 'read', schema: { type: 'array', items: { type: 'object' } }, select: ({ plugins }) => plugins } }),
 			...(appearanceSettings && {
 				'/settings/theme': {
@@ -104,7 +104,7 @@ export function createSettingsCapability({ localeSettings, appearanceSettings, n
 						notifier.settings(),
 						aiSettings.shown(),
 						embeddingSettings.shown(),
-						panelModels?.shown(),
+						aiServices?.shown(),
 						appearanceSettings?.shown(),
 						pluginsShown?.(),
 					]);
@@ -121,7 +121,7 @@ export function createSettingsCapability({ localeSettings, appearanceSettings, n
 						imageModel: { provider: ai.provider, model: ai.model, hasKey: ai.hasKey, keySaved: ai.keySaved },
 						embeddings: { model: embeddings.model, configured: embeddings.configured, keySaved: embeddings.keySaved },
 						...(models && {
-							chatModels: { chosen: models.chosen, providers: models.providers.map(({ id, main, fast, hasKey }) => ({ id, main, fast, hasKey })) },
+							chatModels: { last: models.last, services: models.services.map(({ id, name, preset, protocols, usedBy, model, choices, hasKey }) => ({ id, name, preset, protocols, usedBy, model, models: choices, hasKey })) },
 						}),
 					};
 				},

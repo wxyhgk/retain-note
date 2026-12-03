@@ -11,13 +11,13 @@ import retainnoteGuard from './pi-child-guard.mjs';
 
 const ROOT = resolve(fileURLToPath(import.meta.url), '../../../../..');
 
-test('pi in the RetainNote’s server: pi started again by its extensions is pi-child.mjs, handed the AIs’ environment without the keys', () => {
+test('pi in the RetainNote’s server: pi started again by its extensions is pi-child.mjs, handed the AIs’ environment (no key is in it: services are read from the settings), not whether a session only reads', () => {
 	const [argv, handed] = [process.argv[1], process.env.RETAINNOTE_PI_CHILD_ENV];
 	try {
-		childPi({ ...process.env, DEEPSEEK_API_KEY: 'sk-secret', RETAINNOTE_NOTES_DIR: '/notes', GIT_CONFIG_COUNT: '9' });
+		childPi({ ...process.env, RETAINNOTE_PI_SERVICE: 'svc-1', RETAINNOTE_READ_ONLY: '1', RETAINNOTE_NOTES_DIR: '/notes', GIT_CONFIG_COUNT: '9' });
 		assert.match(process.argv[1], /pi-child\.mjs$/u);
 		const env = JSON.parse(process.env.RETAINNOTE_PI_CHILD_ENV);
-		assert.deepEqual(env, { RETAINNOTE_NOTES_DIR: '/notes', GIT_CONFIG_COUNT: '9' });
+		assert.deepEqual(env, { RETAINNOTE_PI_SERVICE: 'svc-1', RETAINNOTE_NOTES_DIR: '/notes', GIT_CONFIG_COUNT: '9' });
 	} finally {
 		process.argv[1] = argv;
 		if (handed === undefined) delete process.env.RETAINNOTE_PI_CHILD_ENV;

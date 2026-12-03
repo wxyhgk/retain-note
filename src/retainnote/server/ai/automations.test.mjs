@@ -10,7 +10,7 @@ import { ChatStore } from '@blog/agents/chat-store.mjs';
 import { AgentSettings } from './agent-settings.mjs';
 import { agentDispatch } from './automation-dispatch.mjs';
 import { Automations } from './automations.mjs';
-import { PanelModels } from './panel-models.mjs';
+import { AiServices } from './ai-services.mjs';
 import { panelConversations } from './panel-conversations.mjs';
 
 /** A time on this machine's clock. */
@@ -193,7 +193,7 @@ test('dispatched to the AI panel (the stand-in agent): the prompt told it, each 
 	const agentSettings = new AgentSettings(settingsFile, { env: { RETAINNOTE_TERMINAL_AGENT_DIR: standIns, RETAINNOTE_AGENTS_ON: 'claude' } });
 	const conversations = new AgentSessions({ binFolder: join(root, 'none'), env: process.env, store: new ChatStore(join(root, 'chats')) });
 	t.after(() => conversations.closeAll());
-	const panel = panelConversations({ blogRoot, conversations, agentSettings, panelModels: new PanelModels(settingsFile), drive: { root: async () => null }, programEnv: () => ({ PATH: process.env.PATH ?? '' }) });
+	const panel = panelConversations({ blogRoot, conversations, agentSettings, aiServices: new AiServices(settingsFile), drive: { root: async () => null }, programEnv: () => ({ PATH: process.env.PATH ?? '' }) });
 	const automations = new Automations({ file: join(root, 'chats', 'automations.json'), dispatch: agentDispatch({ panel, conversations }) });
 
 	const task = await automations.create({ name: '晨读论文', prompt: '上下文：看看新论文', agent: 'claude', options: { model: 'large' }, rule: { unit: 'daily', hour: 8, minute: 0 } });

@@ -404,7 +404,7 @@ test('a service saved in 设置 for the AI chosen: a conversation begun afresh w
 	await settled();
 	assert.equal(panel.named('startConversation').length, 1);
 	assert.deepEqual(panel.named('closeConversation'), [['closeConversation', 'c1']]);
-	assert.deepEqual(panel.toasts, ['AI 面板的 pi 改用「DeepSeek」']);
+	assert.deepEqual(panel.toasts, ['AI 面板的 pi 新对话改用「DeepSeek」']);
 	assert.equal(panel.state().conversation?.id, 'new');
 });
 

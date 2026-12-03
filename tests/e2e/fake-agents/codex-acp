@@ -1,6 +1,6 @@
 #!/bin/sh
 # A stand-in for Codex's ACP adapter (the AI panel): fake-acp.mjs, as Codex. Only on a service of RetainNote's
-# (CODEX_CONFIG: server/ai/codex-services.mjs): Codex's own setting (its ChatGPT login) is not on the test machine, so
+# (CODEX_CONFIG: server/ai/ai-services.mjs): Codex's own setting (its ChatGPT login) is not on the test machine, so
 # there it does not start, as Codex with no login and no adapter would not.
 if [ -z "$CODEX_CONFIG" ]; then
 	echo "codex-acp (test stand-in): no service given, and Codex's own login is not here" >&2

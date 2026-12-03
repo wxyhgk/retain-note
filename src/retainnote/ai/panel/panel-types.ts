@@ -115,7 +115,7 @@ export type PageInfo = ArticleRef & Pick<ArticleSummary, 'icon' | 'parent' | 'de
 /** What the panel shows (AiPanel.tsx draws it). */
 export type PanelState = {
 	/** `billing`: how it is paid for (同时问's 免费 / 按量 / 账号; none said: not shown). */
-	agents: Array<{ id: string; name: string; kind?: 'claude' | 'pi' | 'codex' | 'other'; billing?: Billing | null }>;
+	agents: Array<{ id: string; name: string; kind?: 'claude' | 'pi' | 'codex' | 'opencode' | 'other'; billing?: Billing | null }>;
 	/** The AI chosen for what is begun next. */
 	agent: string;
 	/** OS shell sandbox preference for the next Pi conversation. */
@@ -217,4 +217,4 @@ export type AlsoPick = { agent: string; name: string; model?: string; modelName?
  */
 export type ModelChoice = { agent: string; provider: string | null; value: string; name: string };
 /** The services the model menu lists for an AI: their models, whether they can be used (a key saved). */
-export type MenuService = { id: string; name: string; usable: boolean; models: Array<{ value: string; name: string }> };
+export type MenuService = { id: string; name: string; usable: boolean; models: Array<{ value: string; name: string }>; logo?: string; own?: boolean };

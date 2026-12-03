@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import { AiSettings } from '../ai/ai-settings.mjs';
-import { PanelModels } from '../ai/panel-models.mjs';
+import { AiServices } from '../ai/ai-services.mjs';
 import { LocaleSettings } from '../locale-settings.mjs';
 import { AppearanceSettings } from '../appearance-settings.mjs';
 import { Notifier } from '../notify/notifier.mjs';
@@ -27,7 +27,7 @@ async function settingsAt(t, { initial = {}, reportChange } = {}) {
 		notifier,
 		aiSettings: new AiSettings(file, { env: { OPENAI_API_KEY: 'test-environment-secret' } }),
 		embeddingSettings: new EmbeddingSettings(file),
-		panelModels: new PanelModels(file),
+		aiServices: new AiServices(file),
 		reportChange,
 	});
 	return { file, capability, operations: capability.operations, localeSettings, appearanceSettings, notifier, undo, hasUndo };
@@ -49,8 +49,9 @@ test('[TREE-01] settings paths retain live values and keep credentials, URLs and
 	assert.equal(result.notifications.quiet, '22:00-08:00');
 	assert.deepEqual(result.imageModel, { provider: 'openai', model: 'vision-test', hasKey: true, keySaved: false });
 	assert.deepEqual(result.embeddings, { model: 'embedding-test', configured: true, keySaved: true });
-	assert.equal(result.chatModels.chosen, 'deepseek');
-	assert.equal(result.chatModels.providers.find(({ id }) => id === 'deepseek').hasKey, true);
+	// Claude Code's service of before, as one of 设置 › AI › 服务 now: chosen for it, its key there, never shown.
+	assert.equal(result.chatModels.last.claude.service, 'svc-deepseek');
+	assert.equal(result.chatModels.services.find(({ id }) => id === 'svc-deepseek').hasKey, true);
 	assert.doesNotMatch(JSON.stringify(result), /secret|hidden\.example/u);
 	const registry = new CapabilityRegistry();
 	registry.register(capability);

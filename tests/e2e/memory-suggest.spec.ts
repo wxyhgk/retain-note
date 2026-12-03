@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { openRetainNote, resetFixture } from './retainnote.ts';
+import { openRetainNote, resetFixture, deepSeekStandIn } from './retainnote.ts';
 
 // 记住这条？: a preference said in the AI panel, found after the turn by a cheap model (here a stand-in speaking
 // Anthropic's API, as DeepSeek's does), offered in a gray card; 记住 writes it into the notes' preferences
@@ -47,9 +47,8 @@ test('a preference said: 记住这条？ after the turn, the author’s words un
 	const model = await fakeModel();
 	try {
 		await openRetainNote(page);
-		// A DeepSeek key (Claude Code's), its address the stand-in's; Claude's account chosen again, as the tests have it.
-		expect(await put(page, '/api/retainnote/panel-models', { provider: 'deepseek', baseUrl: model.url, apiKey: 'test-key' })).toBe(true);
-		expect(await put(page, '/api/retainnote/panel-models', { provider: 'claude-account' })).toBe(true);
+		// A DeepSeek service of 设置 › AI › 服务, its address the stand-in's.
+		deepSeekStandIn(model.url);
 		await page.locator('#side-tab-ai').click();
 		await expect(pane(page).locator('.ai-effort')).toBeVisible();
 
@@ -73,8 +72,7 @@ test('a preference said: 记住这条？ after the turn, the author’s words un
 		await expect(pane(page).locator('.ai-memory.is-kept')).toHaveText('已记住：Python 代码一律用四个空格缩进。');
 		await expect.poll(() => (existsSync(preferences()) ? readFileSync(preferences(), 'utf8') : '')).toMatch(/^# 作者的偏好\n\n- \d{4}-\d\d-\d\d Python 代码一律用四个空格缩进。（来源 [^；]+；已确认）\n$/u);
 	} finally {
-		await put(page, '/api/retainnote/panel-models', { provider: 'deepseek', apiKey: '', baseUrl: '' }).catch(() => {});
-		await put(page, '/api/retainnote/panel-models', { provider: 'claude-account' }).catch(() => {});
+		deepSeekStandIn(false);
 		await model.close();
 	}
 });

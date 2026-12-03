@@ -6,7 +6,6 @@ import {
 	approveDelegation,
 	cancelDelegation,
 	closeConversation,
-	codexServices,
 	conversationChange,
 	conversationSummary,
 	delegateTo,
@@ -18,8 +17,7 @@ import {
 	keepConversationPicture,
 	listConversations,
 	pageConversation,
-	panelModels,
-	piModels,
+	servicesFor,
 	rewindConversation,
 	setConversationGoal,
 	setConversationOption,
@@ -47,7 +45,6 @@ export type ConversationApi = {
 	cancelDelegation: typeof cancelDelegation;
 	closeConversation: typeof closeConversation;
 	/** Codex's services (the model menu lists their models); left out by a stand-in that has none. */
-	codexServices?: typeof codexServices;
 	conversationChange: typeof conversationChange;
 	conversationSummary: typeof conversationSummary;
 	delegateTo: typeof delegateTo;
@@ -60,8 +57,7 @@ export type ConversationApi = {
 	listArticles: typeof listArticles;
 	listConversations: typeof listConversations;
 	pageConversation: typeof pageConversation;
-	panelModels: typeof panelModels;
-	piModels: typeof piModels;
+	servicesFor: typeof servicesFor;
 	rewindConversation: typeof rewindConversation;
 	setConversationGoal: typeof setConversationGoal;
 	setConversationOption: typeof setConversationOption;
@@ -84,7 +80,6 @@ export const serverConversations: ConversationApi = {
 	approveDelegation,
 	cancelDelegation,
 	closeConversation,
-	codexServices,
 	conversationChange,
 	conversationSummary,
 	delegateTo,
@@ -97,8 +92,7 @@ export const serverConversations: ConversationApi = {
 	listArticles,
 	listConversations,
 	pageConversation,
-	panelModels,
-	piModels,
+	servicesFor,
 	rewindConversation,
 	setConversationGoal,
 	setConversationOption,

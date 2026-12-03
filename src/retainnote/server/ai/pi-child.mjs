@@ -2,9 +2,6 @@
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { retainnoteSettingsFile } from '../locale-settings.mjs';
-import { PiModels } from './panel-models.mjs';
-
 /**
  * pi started again as a process of its own by the pi in the RetainNote's server (pi-agent.mjs): what pi's extensions start
  * when they start pi. Its subagent extension runs `process.argv[1]` with pi's options, taking that for pi's own
@@ -12,8 +9,9 @@ import { PiModels } from './panel-models.mjs';
  * which fell over. So pi-agent.mjs names this one there, and this is pi, as the RetainNote's pi is:
  *
  * - the environment the RetainNote gives its AIs (`retainnote` and `retainnote` on PATH, the notes, the drive, git that pushes nowhere: what
- *   pi-agent.mjs leaves in RETAINNOTE_PI_CHILD_ENV), and the key of each service pi may use (.retainnote-settings.json, as
- *   panel-models.mjs reads it; never handed over in the environment, which every program the RetainNote starts sees);
+ *   pi-agent.mjs leaves in RETAINNOTE_PI_CHILD_ENV), and the services of 设置 › AI › 服务 pi may use as its providers
+ *   (pi-services.mjs, their keys read from .retainnote-settings.json; never handed over in the environment, which every
+ *   program the RetainNote starts sees);
  * - what may not be done refused (pi-child-guard.mjs): a subagent has no one to ask, so what the RetainNote's pi asks the
  *   author first (deleting folders, throwing changes away, stopping a server) it may not do at all;
  * - then pi's own command line, with the options it was given.
@@ -22,6 +20,7 @@ import { PiModels } from './panel-models.mjs';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 const CLI = join(ROOT, 'node_modules', '@earendil-works', 'pi-coding-agent', 'dist', 'bundle', 'cli.js');
 const GUARD = join(dirname(fileURLToPath(import.meta.url)), 'pi-child-guard.mjs');
+const SERVICES = join(dirname(fileURLToPath(import.meta.url)), 'pi-services.mjs');
 
 /** The environment the RetainNote's pi runs in, its keys left out (pi-agent.mjs `childEnv`). */
 function handedOver() {
@@ -35,10 +34,5 @@ function handedOver() {
 
 Object.assign(process.env, handedOver());
 delete process.env.RETAINNOTE_PI_CHILD_ENV;
-try {
-	Object.assign(process.env, await new PiModels(retainnoteSettingsFile(ROOT), join(ROOT, 'node_modules', '.bin')).env());
-} catch {
-	// No key filled in for the service chosen: pi says so itself, as it starts.
-}
-process.argv = [process.argv[0], CLI, '--extension', GUARD, ...process.argv.slice(2)];
+process.argv = [process.argv[0], CLI, '--extension', GUARD, '--extension', SERVICES, ...process.argv.slice(2)];
 await import(pathToFileURL(CLI).href);

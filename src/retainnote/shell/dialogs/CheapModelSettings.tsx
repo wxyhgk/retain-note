@@ -142,7 +142,7 @@ export function CheapModelSettings({ onKey }: { onKey(): void }) {
 					id="cheap-model-use-row"
 					icon={Route}
 					title={t('用哪个')}
-					about={t('自动：有 DeepSeek 的 API key（给 Claude Code 或 pi 填的）就用它的快模型。也可以指定一个填了 key 的服务和模型，或者用 AI 面板里的一个 AI（比如用 DeepSeek 账号、OpenCode 的免费模型）：每次单独开一个只读的会话问一句，不给它任何工具，问完就关，不进对话列表。')}
+					about={t('自动：「设置 › AI › 服务」里有 DeepSeek 的 API key 就用它的快模型。也可以指定一个填了 key 的服务和模型，或者用 AI 面板里的一个 AI（比如用 DeepSeek 账号、OpenCode 的免费模型）：每次单独开一个只读的会话问一句，不给它任何工具，问完就关，不进对话列表。')}
 				>
 					<NativeSelect id="cheap-model-use" size="sm" aria-label={t('用哪个')} value={use} onChange={(event) => chooseUse(event.target.value as Use)}>
 						<NativeSelectOption value="auto">{t('自动')}</NativeSelectOption>
@@ -151,7 +151,7 @@ export function CheapModelSettings({ onKey }: { onKey(): void }) {
 					</NativeSelect>
 				</SettingRow>
 				{use === 'service' && !services.length && (
-					<SettingRow icon={KeyRound} title={t('服务')} more={<span className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('还没有填了 key 的服务')}</span>}>
+					<SettingRow icon={KeyRound} title={t('服务')} more={<span className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('「服务」里还没有能用的')}</span>}>
 						<Button type="button" variant="outline" size="sm" className="h-7 gap-1 px-2.5 text-(length:--retainnote-fs-caption)" onClick={onKey}>
 							<KeyRound aria-hidden className="size-(--retainnote-icon-sm)" />
 							{t('去填 key')}
@@ -160,7 +160,7 @@ export function CheapModelSettings({ onKey }: { onKey(): void }) {
 				)}
 				{use === 'service' && services.length > 0 && (
 					<>
-						<SettingRow icon={KeyRound} title={t('服务')} about={t('在「设置 › AI」里填了 key 的服务（Claude Code、pi 的，和识别图片用的），Anthropic 接口、OpenAI 接口的都行。')}>
+						<SettingRow icon={KeyRound} title={t('服务')} about={t('「设置 › AI › 服务」里说 Chat Completions 或 Anthropic 接口的服务，和识别图片用的那个。')}>
 							<NativeSelect id="cheap-model-service" size="sm" className="max-w-56" aria-label={t('服务')} value={service?.id ?? ''} onChange={(event) => save({ use: 'service', service: event.target.value })}>
 								{!service && <NativeSelectOption value="">{t('选一个')}</NativeSelectOption>}
 								{services.map((entry) => (
