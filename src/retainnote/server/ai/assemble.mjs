@@ -38,10 +38,11 @@ import { ChatLibrary, libraryFileOf } from './chat-library.mjs';
 import { ChatSettled } from './chat-settled.mjs';
 import { MemoryDream } from './memory-dream.mjs';
 import { MemorySuggest } from './memory-suggest.mjs';
-import { panelConversations } from './panel-conversations.mjs';
+import { kindOf, panelConversations } from './panel-conversations.mjs';
 import { createDelegationTools } from './delegation-tools.mjs';
 import { DelegationAccess } from './delegation-access.mjs';
 import { AiServices } from './ai-services.mjs';
+import { CHAT_MODEL_SETUP, chatModelApproval, mayConfigureChatModels } from '../capabilities/chat-model-setup.mjs';
 import { ModelMetadata, modelMetadataFile } from './model-metadata.mjs';
 import { DeepSeekAccount } from './deepseek-account.mjs';
 import { OpenCodeProgram } from './opencode-program.mjs';
@@ -161,7 +162,8 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 				try {
 					const session = conversations.get(id);
 					const desktop = desktopTurns.has(session) && !fromQQ.has(id) && !automating.has(id);
-					return { session, desktop, readOnly: !desktop, canWrite: () => desktopTurns.has(session) && !fromQQ.has(id) && !automating.has(id) };
+					const canWrite = () => desktopTurns.has(session) && !fromQQ.has(id) && !automating.has(id);
+					return { session, desktop, readOnly: !desktop, canWrite, canWriteChatModels: () => mayConfigureChatModels(session, canWrite()) };
 				} catch {
 					return null;
 				}
@@ -213,6 +215,10 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		disabled: disabledCapabilities,
 		audit: (event) => capabilityAudit.record(event),
 		approve: ({ id, access, context, args }) => {
+			if (id === CHAT_MODEL_SETUP) {
+				if (context?.canWriteChatModels?.() !== true) return false;
+				return context.requestApproval?.({ title: chatModelApproval(args), kind: 'edit' });
+			}
 			if (id === 'acp-agents.connect') {
 				const mcp = acpCatalogProfile(args.id).supportsMcpServers ? t('同时转发 RetainNote MCP 工具') : t('不转发 RetainNote MCP 工具');
 				const checksum = args.sha256 ? `SHA-256 ${args.sha256}` : t('（ACP 目录未公布 SHA-256）');
@@ -242,6 +248,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		aiSettings,
 		embeddingSettings,
 		aiServices,
+		unmanagedModelAgents: async () => (await panel.agents()).filter((agent) => !kindOf(agent)).map(({ id }) => id),
 		pluginsShown: pluginSettings && (async () => {
 			const disabled = new Set(await pluginSettings.disabled());
 			return listPlugins(projectRoot).map(({ id }) => ({ id, enabled: !disabled.has(id) }));

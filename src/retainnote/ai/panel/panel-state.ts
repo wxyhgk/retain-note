@@ -949,7 +949,8 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		takeUpAgent: (agent: string, said: string) => takeUp(agent, said),
 		chooseAgent(agent: string): void {
 			remember(AGENT_KEY, agent);
-			set({ agent });
+			// The AI the conversation is had with now is no longer one asked too (its other starred models may still be).
+			set({ agent, alsoAsk: get().alsoAsk.filter((pick) => pick.agent !== agent || pick.starred) });
 			if (get().conversation && spokenIn()) void switchTo({ agent, provider: null, value: '', name: '' });
 			else void beginAfresh();
 		},

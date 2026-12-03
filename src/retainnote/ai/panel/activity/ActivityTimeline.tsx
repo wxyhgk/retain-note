@@ -7,12 +7,14 @@ import type { ConversationItem } from '@blog/agent-protocol/conversation.ts';
 import { Item, itemProps } from '../Items';
 import { ItemsContext, type ToolItem } from '../item-base';
 import type { Reply } from '../turn-layout';
-import { ActivityRenderContext, type ActivityRender } from './activity-context';
+import { ActivityRenderContext, DelegationPlacesContext, type ActivityRender } from './activity-context';
 import { ActivityHeader, elapsedLabel, SEPARATOR } from './activity-header';
 import { useLiveElapsed } from './use-live-elapsed';
 import { turnWorked } from '../turn-words';
 import { openDisclosures } from './disclosure-store';
 import { activitySteps, approvalOf, disclosureKeysFor, groupActivitySteps, summarizeActivity, type ActivityItem, type ActivityStep, type StepStatus } from './model';
+import { DelegateGroupRow, DelegateRow, DelegationWaitRow } from './delegate-rows';
+import { isDelegationWait } from '../team';
 import { CommandGroupRow, CommandRow, EditRow, ExploreGroupRow, ExploreRow, GenericRow, HostedRow, NoteRow, PlanRow, SubagentsRow, ThoughtRow, toolText, useRelative } from './rows';
 import { kindText, toolIcon } from './step-visuals';
 import { toolNameOf } from '../tool-words';
@@ -46,12 +48,15 @@ export const ReplyView = memo(function ReplyView({ reply, pictures, onToggle }: 
 	// after it, an interjection, is over, nothing in it 正在, no ring turning at its end).
 	const turnLive = running && reply.live;
 	const live = turnLive && reply.tail;
-	const steps = useMemo(() => activitySteps(reply.items, relative), [reply.items, relative]);
+	// The tasks it gave to other AIs: each the step of the call that gave it, those of no call found at its turn's end.
+	const places = useContext(DelegationPlacesContext);
+	const extra = reply.turn ? places.leftover.get(reply.turn) : undefined;
+	const steps = useMemo(() => activitySteps(reply.items, relative, { byCall: places.byCall, extra: reply.tail ? (extra ?? []) : [] }), [reply.items, relative, places.byCall, extra, reply.tail]);
 	const rows = useMemo(() => groupActivitySteps(steps), [steps]);
 	// What the capsule says is of the whole turn, every stretch of it (not only the one it heads); each stretch its own
 	// rows (the failure to open is found in its own).
 	const stretches = capsuleOf?.stretches;
-	const turnSteps = useMemo(() => (stretches && stretches.length > 1 ? stretches.map((each) => activitySteps(each, relative)) : null), [stretches, relative]);
+	const turnSteps = useMemo(() => (stretches && stretches.length > 1 ? stretches.map((each, at) => activitySteps(each, relative, { byCall: places.byCall, extra: at === stretches.length - 1 ? (extra ?? []) : [] })) : null), [stretches, relative, places.byCall, extra]);
 	const summary = useMemo(() => summarizeActivity(turnSteps ? turnSteps.flat() : steps), [turnSteps, steps]);
 	const turnRows = useMemo(() => (turnSteps ? turnSteps.flatMap((each) => groupActivitySteps(each)) : rows), [turnSteps, rows]);
 	const render = useMemo<ActivityRender>(() => ({ live, recoveredKeys: summary.recoveredKeys, relative }), [live, summary.recoveredKeys, relative]);
@@ -186,7 +191,7 @@ function ActivityItemView({ row, last, live }: { row: ActivityItem; last: boolea
 function GroupView({ steps, groupKey, kind, status, last, live }: { steps: ToolStep[]; groupKey: string; kind: string; status: StepStatus; last: boolean; live: boolean }) {
 	useSlotsVersion();
 	const ui = slotService();
-	const ids = steps.map((step) => `ai.step:${toolNameOf(step.item)}`);
+	const ids = steps.map((step) => `ai.step:${slotToolOf(step)}`);
 	useOnMap('ai.step', [...new Set(ids)]);
 	if (ui && ids.some((id) => ui.hiddenBy(id) || ui.replacementOf(id))) {
 		return (
@@ -199,11 +204,20 @@ function GroupView({ steps, groupKey, kind, status, last, live }: { steps: ToolS
 	}
 	// Something follows the group (a row, or the answer once the reply is done): nothing joins it now.
 	const followed = !last || !live;
+	if (kind === 'delegate') return <DelegateGroupRow groupKey={groupKey} steps={steps as Array<ToolStep & { delegation: NonNullable<ActivityStep['delegation']> }>} status={status} followed={followed} />;
 	return kind === 'explore' ? <ExploreGroupRow groupKey={groupKey} steps={steps} status={status} followed={followed} /> : <CommandGroupRow groupKey={groupKey} steps={steps} status={status} followed={followed} />;
 }
 
+/**
+ * The tool a step is of, as its slot names it (`ai.step:<tool>`): a task given to another AI is `delegate_to_agent`
+ * whichever AI gave it (pi's call is titled 「委派给 codex」, Claude Code's `mcp__retainnote__delegate_to_agent`).
+ */
+const slotToolOf = (step: ActivityStep): string => (step.delegation ? 'delegate_to_agent' : toolNameOf(step.item as ToolItem));
+
 /** A tool step as the RetainNote draws it, by its kind. */
 function ToolStepRow({ step }: { step: ToolStep }) {
+	// A wait for the tasks given out: in words, not the tool's name.
+	if (!step.delegation && isDelegationWait(step.item)) return <DelegationWaitRow step={step} />;
 	switch (step.tool.kind) {
 		case 'read':
 		case 'search':
@@ -218,6 +232,8 @@ function ToolStepRow({ step }: { step: ToolStep }) {
 			return <EditRow step={step} />;
 		case 'subagents':
 			return <SubagentsRow step={step} />;
+		case 'delegate':
+			return step.delegation ? <DelegateRow step={step as ToolStep & { delegation: NonNullable<ActivityStep['delegation']> }} /> : <GenericRow step={step} />;
 		default:
 			return <GenericRow step={step} />;
 	}
@@ -228,7 +244,7 @@ function StepView({ step, last, live }: { step: ActivityStep; last: boolean; liv
 	const { item } = step;
 	if (isTool(step)) {
 		// A slot of one (slots/Slot.tsx): a plugin or 改装 may draw this tool's steps its own way (`ai.step:<tool>`), or hide them.
-		const tool = toolNameOf(step.item);
+		const tool = slotToolOf(step);
 		return (
 			<SlotOne
 				slot="ai.step"

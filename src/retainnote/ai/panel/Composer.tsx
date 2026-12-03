@@ -6,8 +6,8 @@ import { t } from '@blog/i18n/index.mjs';
 import { articleAddress } from '@blog/markdown/articles/rules.mjs';
 import { cn } from '@retainnote/lib/utils';
 import type { Conversation } from '@blog/agent-protocol/conversation.ts';
-import { AgentMenu, EffortMenu, ModelMenu } from './ModelMenu';
-import { AskAlso } from './AskAlso';
+import { EffortMenu, ModelMenu } from './ModelMenu';
+import { AgentMenu } from './AskAlso';
 import { recentPages } from '../../state/recent-pages';
 import { createPromptEditor, inputBlocksThere, type PromptCaret, type PromptEditor, type PromptEditorHost } from './prompt-editor';
 import { blocksReady, observePluginBlocks } from '../../plugins';
@@ -319,8 +319,6 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 	const root = useRef<HTMLDivElement>(null);
 	/** The paperclip's file chooser (hidden: the paperclip opens it). */
 	const fileInput = useRef<HTMLInputElement>(null);
-	/** What goes at the first row's right end: asking several AIs at once (同时问几个 AI, AskAlso.tsx). */
-	const rowEnd: ReactNode[] = [<AskAlso key="also" state={state} actions={actions} />];
 	/**
 	 * ↑ in the input, empty: what was said before, the latest first, as a shell's history (SiYuan's); ↓ back, at last to
 	 * what was being written. Browsing while what it shows is what was put in: typed into, it is the author's.
@@ -835,8 +833,6 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 							}}
 						/>
 					</div>
-					{/* At the row's right end: 同时问几个 AI. */}
-					{rowEnd.length > 0 && <div className="ai-composer-top-end">{rowEnd}</div>}
 				</div>
 				<PromptInput
 					draft={draft}

@@ -206,68 +206,19 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .ai-subagent-output { padding: 8px; border-radius: var(--retainnote-radius-sm); background: var(--retainnote-hover); font-size: var(--retainnote-fs-caption); }
 
 /*
- * 子 AI (TeamCard.tsx): the tasks a turn delegated, a row each on one line, following each as it goes (at work, its
- * latest step as the timeline says it); one waiting for the author amber (去批准, 同意 / 不用), done green; failed, its
- * icon and a word in the colour of what went wrong (amber what passes, red what the author puts right), what went wrong
- * and what to do under it in gray, the service's words in a light red box opened. After codeg's delegation rows
- * (Apache-2.0). Narrow (the side panel): the row's figures fewer (a container query).
+ * 子 AI, wherever they are (TeamCard.tsx's parts): what went wrong with one that failed, its icon and a word in the
+ * colour of what went wrong (amber what passes, red what the author puts right), what went wrong and what to do under
+ * it in gray, the service's words in a light red box opened; waiting for the author, amber (去批准, 同意 / 不用).
  */
-.ai-team { margin: 4px 0 8px; padding: 6px 4px 4px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); background: var(--retainnote-card); container: ai-team / inline-size; }
-.ai-team[data-state='waiting'] { border-color: color-mix(in srgb, var(--warning) 55%, var(--retainnote-line)); }
-.ai-team-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 24px; margin: 0 4px 2px 8px; color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); font-weight: 600; }
-.ai-team-icon { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); color: rgb(var(--gray)); }
-.ai-team-count { color: rgb(var(--gray)); font-weight: 400; }
-.ai-team[data-all-done] .ai-team-count { color: var(--success); }
-.ai-team-spent { margin-left: auto; color: rgb(var(--gray)); font-weight: 400; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: default; }
-.ai-team-head-act { display: inline-flex; flex: none; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-pill); background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-weight: 500; cursor: pointer; }
-.ai-team-head-act:hover { background: var(--retainnote-hover); color: rgb(var(--black)); }
-.ai-team-head-act svg { width: 12px; height: 12px; }
-.ai-team-stop-all svg { width: 10px; height: 10px; fill: currentColor; }
-.ai-team-spent + .ai-team-head-act, .ai-team-count + .ai-team-head-act { margin-left: auto; }
-.ai-team-spent ~ .ai-team-head-act { margin-left: 0; }
-.ai-team-row { border-radius: var(--retainnote-radius-sm); }
-.ai-team-line { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 28px; padding: 0 2px 0 0; font-size: var(--retainnote-fs-caption); }
-.ai-team-main { display: flex; flex: 1 1 auto; align-items: center; gap: 6px; min-width: 0; height: 28px; padding: 0 4px 0 6px; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray-dark)); font: inherit; text-align: left; cursor: pointer; }
-.ai-team-main:hover { background: var(--retainnote-hover); }
-.ai-team-mark { display: grid; flex: none; place-items: center; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); color: rgb(var(--gray)); }
-.ai-team-mark svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
-.ai-team-row[data-status='completed'] .ai-team-mark { color: var(--success); }
-.ai-team-row[data-status='blocked'] .ai-team-mark, .ai-team-row[data-status='approval'] .ai-team-mark { color: var(--warning); }
-.ai-team-row:is([data-status='running'], [data-status='retrying'], [data-status='starting']) .ai-team-mark::after { display: inline-block; width: 8px; height: 8px; border: 1.5px solid var(--retainnote-line); border-top-color: rgb(var(--gray-dark)); border-radius: 50%; animation: ai-spin 0.8s linear infinite; content: ''; }
 .ai-team-trouble-icon { color: var(--danger); }
 .ai-team-trouble-icon[data-tone='wait'] { color: var(--warning); }
 .ai-team-trouble-icon[data-tone='quiet'] { color: rgb(var(--gray)); }
-.ai-team-logo { flex: none; width: 16px; height: 16px; }
-.ai-team-name { flex: none; max-width: 40%; overflow: hidden; color: rgb(var(--black)); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.ai-team-billing, .ai-team-tries { flex: none; padding: 0 5px; border-radius: var(--retainnote-radius-pill); background: var(--retainnote-hover); color: rgb(var(--gray)); font-weight: 500; line-height: 18px; white-space: nowrap; }
-.ai-team-task { flex: 1 1 0; min-width: 0; overflow: hidden; color: rgb(var(--gray-dark)); text-overflow: ellipsis; white-space: nowrap; }
-/* At work: its latest step, the timeline's icon and a few words. */
-.ai-team-step { display: inline-flex; flex: 0 1 auto; align-items: center; gap: 4px; min-width: 0; max-width: 45%; color: rgb(var(--gray)); }
-.ai-team-step svg { flex: none; width: 13px; height: 13px; }
-.ai-team-step-words { min-width: 0; overflow: hidden; font-family: var(--font-mono); text-overflow: ellipsis; white-space: nowrap; }
-.ai-team-status { flex: none; color: rgb(var(--gray)); white-space: nowrap; }
-.ai-team-status[data-status='completed'] { color: var(--success); }
-.ai-team-status[data-tone='bad'] { color: var(--danger); font-weight: 500; }
-.ai-team-status[data-tone='wait'] { color: var(--warning); font-weight: 500; }
-.ai-team-changed { display: inline-flex; flex: none; align-items: center; gap: 4px; height: 22px; padding: 0 6px; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); font: inherit; white-space: nowrap; cursor: pointer; }
-.ai-team-changed:hover, .ai-team-changed[aria-expanded='true'] { background: var(--retainnote-hover); color: rgb(var(--gray-dark)); }
-.ai-team-changed .is-added { color: var(--success); font-weight: 500; }
-.ai-team-changed .is-removed { color: var(--danger); }
-.ai-team-time, .ai-team-facts { flex: none; color: rgb(var(--gray)); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ai-team-facts { cursor: default; }
-.ai-team-acts { display: flex; flex: none; gap: 2px; }
-.ai-team-acts button { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); cursor: pointer; }
-.ai-team-acts button:hover { background: var(--retainnote-hover); color: rgb(var(--black)); }
-.ai-team-acts svg { width: 14px; height: 14px; }
-.ai-team-stop svg { width: 11px; height: 11px; fill: currentColor; }
 .ai-team-attention, .ai-team-approve, .ai-team-decline { flex: none; height: 22px; padding: 0 8px; border: 1px solid color-mix(in srgb, var(--warning) 60%, transparent); border-radius: var(--retainnote-radius-pill); background: color-mix(in srgb, var(--warning) 12%, transparent); color: var(--warning); font: inherit; font-weight: 500; white-space: nowrap; cursor: pointer; }
 .ai-team-decline { border-color: var(--retainnote-line); background: transparent; color: rgb(var(--gray-dark)); }
 .ai-team-attention:hover, .ai-team-approve:hover { background: color-mix(in srgb, var(--warning) 22%, transparent); }
 .ai-team-decline:hover { background: var(--retainnote-hover); }
-.ai-team-below { overflow: hidden; text-overflow: ellipsis; flex-shrink: 1; min-width: 0; }
-.ai-team-approval { display: inline-flex; flex: none; align-items: center; gap: 4px; }
 /* Failed: what went wrong and what to do, in gray under the line, in line with its name; 重试, 去设置, 原话. */
-.ai-team-trouble { display: grid; gap: 4px; margin: 0 6px 6px 50px; font-size: var(--retainnote-fs-caption); }
+.ai-team-trouble { display: grid; gap: 4px; min-width: 0; font-size: var(--retainnote-fs-caption); }
 .ai-team-trouble-line { margin: 0; color: rgb(var(--gray)); line-height: 1.5; }
 .ai-team-trouble-title { margin-right: 6px; color: rgb(var(--gray-dark)); font-weight: 500; }
 .ai-team-trouble-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
@@ -280,37 +231,7 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .ai-team-raw-toggle[aria-expanded='true'] svg { transform: rotate(90deg); }
 .ai-team-raw .activity-box-body { max-height: 160px; }
 .ai-team-raw-text { margin: 0; padding: 8px 12px; border-radius: 0; background: none; color: rgb(var(--gray)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
-.ai-team-changes { margin: 0 6px 6px 50px; }
 .ai-changes.is-bare .ai-changes-body { margin: 0; }
-.ai-team-detail { display: grid; gap: 8px; margin: 2px 8px 8px 50px; font-size: var(--retainnote-fs-caption); }
-.ai-team-given, .ai-team-note, .ai-team-took { margin: 0; color: rgb(var(--gray-dark)); white-space: pre-wrap; }
-.ai-team-note, .ai-team-took { display: flex; align-items: center; gap: 4px; color: rgb(var(--gray)); }
-.ai-team-note svg { width: 12px; height: 12px; }
-.ai-team-sent summary { color: rgb(var(--gray-dark)); cursor: pointer; }
-.ai-team-sent pre { max-height: 200px; margin: 4px 0 0; padding: 8px; overflow: auto; border-radius: var(--retainnote-radius-sm); background: var(--retainnote-hover); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); white-space: pre-wrap; }
-.ai-team-result { padding: 8px; border-radius: var(--retainnote-radius-sm); background: var(--retainnote-hover); font-size: var(--retainnote-fs-caption); }
-.ai-team-result > :first-child { margin-top: 0; }
-.ai-team-result > :last-child { margin-bottom: 0; }
-/* Narrow (the side panel, 340px): the figures on a row fewer, its step and words given the room. */
-@container ai-team (max-width: 440px) {
-	.ai-team-line .ai-team-facts { display: none; }
-	/* Its buttons by their icons (their words on hover: aria-label, title). */
-	.ai-team-head-words { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-	.ai-team-head-act { width: 24px; padding: 0; justify-content: center; }
-	/* At work: its step says more than its task (the task on the row's hover). */
-	.ai-team-line.is-stepping .ai-team-task { display: none; }
-	.ai-team-line.is-stepping .ai-team-main { flex: 0 1 auto; }
-	.ai-team-line.is-stepping .ai-team-name { max-width: none; }
-	.ai-team-line.is-stepping .ai-team-step { flex: 1 1 0; max-width: none; }
-	.ai-team-trouble-hint { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-	.ai-team-name { max-width: 34%; }
-	.ai-team-step { max-width: 42%; }
-	.ai-team-changed > span:first-child { display: none; }
-	.ai-team-trouble, .ai-team-changes, .ai-team-detail { margin-left: 28px; }
-}
-@container ai-team (max-width: 340px) {
-	.ai-team-line .ai-team-time { display: none; }
-}
 /* What the 子 AI of a turn used besides, after what the turn used. */
 .ai-answer-team-spent { flex: none; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* A line saying the 子 AI of a turn are done, a link to their card. */
@@ -460,7 +381,6 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 @keyframes ai-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
 	.ai-subagent[data-status='running'] .ai-subagent-mark::after { animation: none; }
-	.ai-team-row:is([data-status='running'], [data-status='retrying'], [data-status='starting']) .ai-team-mark::after { animation: none; }
 	.ai-user.is-flashed .ai-bubble, .ai-question.is-flashed { animation: none; }
 }
 
@@ -1567,9 +1487,9 @@ html[data-theme='dark'] .ai-fold-thumb { background: rgba(255, 255, 255, 0.14); 
 .ai-compare-column:first-child { border-left: 0; }
 .ai-compare-head { display: flex; flex: none; align-items: center; gap: 6px; min-height: 36px; padding: 0 8px 0 16px; border-bottom: 1px solid var(--retainnote-line); font-size: var(--retainnote-fs-caption); }
 .ai-compare-logo { flex: none; width: 16px; height: 16px; }
-.ai-compare-name { min-width: 0; overflow: hidden; color: rgb(var(--black)); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.ai-compare-name { flex: 0 1 auto; min-width: 3em; overflow: hidden; color: rgb(var(--black)); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .ai-compare-main { flex: none; padding: 0 6px; border-radius: var(--retainnote-radius-pill); background: var(--retainnote-hover); color: rgb(var(--gray-dark)); }
-.ai-compare-facts { flex: 0 1 auto; min-width: 0; margin-left: auto; overflow: hidden; color: rgb(var(--gray)); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
+.ai-compare-facts { flex: 0 100 auto; min-width: 0; margin-left: auto; overflow: hidden; color: rgb(var(--gray)); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
 .ai-compare-head { overflow: hidden; container: ai-compare-head / inline-size; }
 /* A narrow column (many side by side): 接着聊 by its icon, its figures gone. */
 @container ai-compare-head (max-width: 240px) {
@@ -1591,25 +1511,6 @@ pre.ai-compare-error { margin: 0; color: var(--danger); font-size: var(--retainn
 	.ai-compare-column { display: none; border-left: 0; }
 	.ai-compare-column.is-active { display: flex; }
 }
-/* 子 AI 的卡片：都结束了，比较、汇总。 */
-.ai-team-foot { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 8px 4px 8px; padding-top: 6px; border-top: 1px dashed var(--retainnote-line); }
-.ai-team-foot button { display: inline-flex; align-items: center; gap: 4px; height: var(--retainnote-h-xs); padding: 0 10px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-pill); background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); font-weight: 500; cursor: pointer; }
-.ai-team-foot button:hover { background: var(--retainnote-hover); color: rgb(var(--black)); }
-.ai-team-foot svg { width: 14px; height: 14px; }
-/*
- * 同时问几个 AI (AskAlso.tsx), at the input's first row's right end: ＋AI, or the logos of those chosen, one over
- * another (each its own colours).
- */
-.ai-also { display: inline-flex; flex: none; align-items: center; gap: 2px; height: var(--retainnote-h-xs); padding: 0 6px; border: 1px dashed var(--retainnote-line); border-radius: var(--retainnote-radius-pill); background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); font-weight: 500; cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease), color var(--retainnote-dur-fast) var(--retainnote-ease); }
-.ai-also:hover { background: var(--retainnote-hover); color: rgb(var(--gray-dark)); }
-.ai-also.is-on { padding: 0 4px; border-style: solid; background: var(--retainnote-card); }
-.ai-also-plus { width: 12px; height: 12px; }
-.ai-also-stack { display: inline-flex; align-items: center; }
-.ai-also-face { display: grid; place-items: center; width: 18px; height: 18px; margin-left: -5px; border: 1.5px solid var(--surface); border-radius: 50%; background: var(--surface); overflow: hidden; }
-.ai-also-face:first-child { margin-left: 0; }
-.ai-also-face > * { width: 14px; height: 14px; }
-.ai-also-label-icon { display: inline-block; width: 12px; height: 12px; margin-right: 4px; vertical-align: -1px; }
-
 /*
  * A file the conversation names, looked at (FileView.tsx): over the conversation in the column (its own ← and ×), as a
  * column at its right where the panel is wide (AI 问答), the conversation narrower beside it (its padding, set by
@@ -1692,22 +1593,165 @@ pre.ai-compare-error { margin: 0; color: var(--danger); font-size: var(--retainn
 .ai-diff-look:hover, .ai-change-look:hover { background: var(--retainnote-hover); color: rgb(var(--black)); }
 .ai-diff-look svg, .ai-change-look svg { width: 14px; height: 14px; }
 .ai-user-files button.ai-paste-chip { font: inherit; cursor: pointer; }
-/* Its menu: 上次 on top; each AI a row, how it is paid for after its name, the model it is asked with at its right. */
+/*
+ * The AI at the input's bottom left, and those asked too (AskAlso.tsx): its logo (and theirs one over another, each its
+ * own colours), 「Codex + Claude Code」 (the narrow panel: the logos only). Its menu: each AI a row, chosen as the
+ * conversation's own at its left, 也问 ticked at its right with the model it is asked with; 上次 at the foot.
+ */
+.ai-agent-faces { display: inline-flex; flex: none; align-items: center; }
+.ai-also-face { display: grid; place-items: center; width: 18px; height: 18px; margin-left: -6px; border: 1.5px solid var(--surface); border-radius: 50%; background: var(--surface); overflow: hidden; }
+.ai-also-face:first-child { margin-left: 0; }
+.ai-also-face > * { width: 14px; height: 14px; }
+.ai-agent:not(.is-also) .ai-also-face { width: auto; height: auto; border: 0; border-radius: 0; background: none; overflow: visible; }
+.ai-agent:not(.is-also) .ai-also-face > * { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
+.ai-agent.is-also { max-width: 60%; }
+/* As wide as it needs, never past the window less a margin (the side panel at the window's right: 340px and less). */
+.ai-agent-menu { width: min(19rem, calc(100vw - 24px)); }
+.ai-agent-menu-head { display: flex; flex-direction: column; gap: 2px; }
+.ai-agent-menu-hint { color: rgb(var(--gray)); font-weight: 400; }
+.ai-pick-row { display: flex; align-items: center; gap: 2px; border-radius: var(--retainnote-radius-sm); }
+.ai-pick-row.is-also { background: color-mix(in srgb, var(--retainnote-selected) 60%, transparent); }
+.ai-menu .ai-pick-main { flex: 1 1 auto; min-width: 0; }
+.ai-pick-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-pick-also { display: inline-flex; flex: none; align-items: center; gap: 4px; height: 24px; padding: 0 6px; border-radius: var(--retainnote-radius-sm); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); outline: none; cursor: default; user-select: none; }
+.ai-pick-also[data-highlighted] { background: var(--retainnote-hover); color: rgb(var(--black)); }
+.ai-pick-also[data-state='checked'] { color: rgb(var(--black)); font-weight: 500; }
+.ai-pick-also[data-disabled] { opacity: 0.45; pointer-events: none; }
+.ai-pick-box { display: grid; flex: none; place-items: center; width: 14px; height: 14px; border: 1px solid var(--retainnote-line-strong); border-radius: 4px; background: var(--surface); }
+.ai-pick-also[data-state='checked'] .ai-pick-box { border-color: rgb(var(--black)); background: rgb(var(--black)); color: var(--surface); }
+.ai-pick-box svg { width: 10px; height: 10px; stroke-width: 3; }
 .ai-also-last { color: rgb(var(--gray-dark)); }
 .ai-also-last svg { width: 14px; height: 14px; color: rgb(var(--gray)); }
 .ai-also-last-words { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ai-also-row { display: flex; align-items: center; gap: 2px; }
-.ai-menu .ai-also-item { flex: 1 1 auto; min-width: 0; }
-.ai-also-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ai-also-billing { flex: none; padding: 0 5px; border-radius: var(--retainnote-radius-pill); background: var(--retainnote-hover); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-weight: 500; line-height: 18px; }
 .ai-also-billing[data-billing='free'] { background: color-mix(in srgb, var(--success) 12%, transparent); color: var(--success); }
 .ai-also-billing[data-billing='metered'] { background: color-mix(in srgb, var(--warning) 12%, transparent); color: var(--warning); }
-.ai-menu .ai-also-model { flex: none; gap: 2px; max-width: 45%; min-height: var(--retainnote-h-sm); padding: 0 4px 0 8px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
-.ai-also-model[data-disabled] { opacity: 0.5; }
+.ai-menu .ai-also-model { flex: none; gap: 2px; max-width: 30%; min-height: 24px; padding: 0 4px 0 6px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.ai-menu .ai-also-model.is-off { opacity: 0.6; }
+.ai-also-model[data-disabled] { opacity: 0.4; }
 .ai-also-model-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ai-also-models { max-height: 320px; overflow-y: auto; }
 .ai-also-star { width: 12px; height: 12px; margin-left: auto; color: var(--warning); fill: currentColor; }
 .ai-also-models-none { max-width: 220px; margin: 4px 8px 6px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); line-height: 1.5; }
+
+/*
+ * 同时问几个 AI in its turn (AlsoTabs.tsx): tabs over the answer, a dot each (done green, writing a turning ring, failed
+ * red, waiting amber), 并排 at the right where it is wide (the narrow panel: tabs only); the chosen AI's answer under
+ * them, its foot: 接着和它聊, 让 <主 AI> 汇总, what it used.
+ */
+.ai-also-turn { margin: 2px 0 8px; container: ai-also / inline-size; }
+.ai-also-bar { display: flex; align-items: center; gap: 4px; min-width: 0; padding-bottom: 6px; border-bottom: 1px solid var(--retainnote-line); }
+.ai-also-tabs { display: flex; flex: 1 1 auto; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.ai-also-tab { display: inline-flex; flex: none; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 8px; border: 1px solid transparent; border-radius: var(--retainnote-radius-pill); background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease), color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-also-tab:hover { background: var(--retainnote-hover); color: rgb(var(--black)); }
+.ai-also-tab.is-on { border-color: var(--retainnote-line); background: var(--retainnote-card); color: rgb(var(--black)); font-weight: 500; }
+.ai-also-tab:focus-visible { outline: 2px solid rgb(var(--black)); outline-offset: 1px; }
+.ai-also-tab-logo { flex: none; width: 14px; height: 14px; }
+.ai-also-tab-name { max-width: 12em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-also-tab-state { color: rgb(var(--gray)); font-weight: 400; }
+.ai-also-tab[data-state='failed'] .ai-also-tab-state { color: var(--danger); }
+.ai-also-tab[data-state='waiting'] .ai-also-tab-state { color: var(--warning); }
+.ai-also-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--success); }
+.ai-also-dot[data-state='failed'] { background: var(--danger); }
+.ai-also-dot[data-state='waiting'] { background: var(--warning); }
+.ai-also-dot[data-state='stopped'] { background: rgb(var(--gray-light)); }
+.ai-also-dot[data-state='writing'] { box-sizing: border-box; border: 1.5px solid var(--retainnote-line-strong); border-top-color: rgb(var(--gray-dark)); background: transparent; animation: ai-spin 0.8s linear infinite; }
+.ai-also-side, .ai-also-more { display: inline-flex; flex: none; align-items: center; gap: 4px; height: 28px; padding: 0 8px; border: 0; border-radius: var(--retainnote-radius-md); background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); font-weight: 500; cursor: pointer; }
+.ai-also-more { width: 28px; padding: 0; justify-content: center; }
+.ai-also-side:hover:not(:disabled), .ai-also-more:hover, .ai-also-more[data-state='open'] { background: var(--retainnote-hover); color: rgb(var(--black)); }
+.ai-also-side:disabled { opacity: 0.45; cursor: default; }
+.ai-also-side svg, .ai-also-more svg { width: 14px; height: 14px; }
+.ai-also-answer { padding-top: 10px; }
+.ai-also-text > :first-child { margin-top: 0; }
+.ai-also-writing, .ai-also-waiting, .ai-also-none { display: flex; align-items: center; gap: 6px; margin: 4px 0; color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); }
+.ai-also-writing svg { flex: none; width: 14px; height: 14px; }
+.ai-also-step { min-width: 0; overflow: hidden; font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); text-overflow: ellipsis; white-space: nowrap; }
+.ai-also-writing .ai-also-step:only-child { font-family: inherit; font-size: inherit; }
+.ai-also-none .ai-team-retry { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-pill); background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; }
+.ai-also-none .ai-team-retry svg { width: 12px; height: 12px; }
+.ai-also-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.ai-also-foot.is-main { margin: -4px 0 8px; }
+.ai-also-act { display: inline-flex; align-items: center; gap: 4px; height: var(--retainnote-h-xs); padding: 0 10px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-pill); background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); font-weight: 500; cursor: pointer; }
+.ai-also-act:hover { background: var(--retainnote-hover); color: rgb(var(--black)); }
+.ai-also-act svg { width: 13px; height: 13px; }
+.ai-also-facts { min-width: 0; margin-left: auto; overflow: hidden; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; cursor: default; }
+/* The narrow panel: one at a time by the tabs (no 并排), their names cut sooner. */
+@container ai-also (max-width: 520px) {
+	.ai-also-side { display: none; }
+	.ai-also-tab { padding: 0 8px 0 6px; }
+	.ai-also-tab-name { max-width: 7em; }
+	.ai-also-tab.is-on .ai-also-tab-name { max-width: 10em; }
+	/* How each is, by its dot; in words on the chosen one only. */
+	.ai-also-tab:not(.is-on) .ai-also-tab-state { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .ai-also-dot[data-state='writing'] { animation: none; } }
+
+/*
+ * A task the AI gave to another AI, a step of its turn's timeline (activity/delegate-rows.tsx): 「交给 <logo> Codex：
+ * 任务」, at its end how it is, what it changed, how long, what it used; under it while there is something to see or do,
+ * the step it is at (or 去批准, 同意 / 不用, what went wrong). A run of them a group with its acts under its head.
+ */
+.ai-delegate, .ai-delegate-group { container: ai-delegate / inline-size; }
+/* A group's head: its words (「交给 3 个 AI」, the logos) keep their room; how they are, cut at its end if need be. */
+.ai-delegate-group > .activity-head .activity-head-words { flex: none; }
+.ai-delegate-group > .activity-head .activity-figure { flex: 1 1 auto; overflow: hidden; }
+.ai-delegate-count { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ai-delegate-label { align-items: center; gap: 6px; }
+.ai-delegate-logo { flex: none; width: 14px; height: 14px; }
+.ai-delegate-name { flex: none; max-width: 40%; overflow: hidden; color: rgb(var(--black)); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.activity-head.is-child .ai-delegate-name { font-size: var(--retainnote-fs-caption); }
+.ai-delegate-billing, .ai-delegate-tries { flex: none; padding: 0 5px; border-radius: var(--retainnote-radius-pill); background: var(--retainnote-hover); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-weight: 500; line-height: 18px; white-space: nowrap; }
+.ai-delegate-billing { background: color-mix(in srgb, var(--warning) 12%, transparent); color: var(--warning); }
+.ai-delegate-name::after { content: '：'; }
+.ai-delegate-status[data-task='completed'] { color: var(--success); }
+.ai-delegate-status:is([data-task='blocked'], [data-task='approval']) { color: var(--warning); font-weight: 500; }
+.ai-delegate-status[data-tone='bad'] { color: var(--danger); font-weight: 500; }
+.ai-delegate-status[data-tone='wait'] { color: var(--warning); font-weight: 500; }
+.ai-delegate-facts { cursor: default; }
+.ai-delegate-now { display: flex; align-items: center; gap: 6px; min-width: 0; margin: 0 0 4px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.ai-delegate-now.is-waiting { color: var(--warning); }
+.ai-delegate-now.is-trouble { align-items: flex-start; }
+.ai-delegate-now.is-trouble .ai-team-trouble { flex: 1 1 auto; }
+.ai-delegate-now-words { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-delegate-step { display: inline-flex; flex: 1 1 auto; align-items: center; gap: 4px; min-width: 0; }
+.ai-delegate-step svg { flex: none; width: 13px; height: 13px; }
+.ai-delegate-step-words { min-width: 0; overflow: hidden; font-family: var(--font-mono); text-overflow: ellipsis; white-space: nowrap; }
+.ai-delegate-now > .ai-team-attention:first-child, .ai-delegate-now .ai-delegate-now-words { flex: 0 1 auto; }
+.ai-delegate-icon { display: grid; flex: none; place-items: center; width: 22px; height: 22px; margin-left: auto; padding: 0; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); cursor: pointer; }
+.ai-delegate-icon + .ai-delegate-icon { margin-left: 0; }
+.ai-delegate-icon:hover { background: var(--retainnote-hover); color: rgb(var(--black)); }
+.ai-delegate-icon svg { width: 13px; height: 13px; }
+.ai-delegate-stop svg { width: 10px; height: 10px; fill: currentColor; }
+.ai-delegate-detail { display: grid; gap: 8px; min-width: 0; font-size: var(--retainnote-fs-caption); }
+.ai-delegate-given, .ai-delegate-note, .ai-delegate-took { margin: 0; color: rgb(var(--gray-dark)); white-space: pre-wrap; }
+.ai-delegate-note, .ai-delegate-took { display: flex; align-items: center; gap: 4px; color: rgb(var(--gray)); }
+.ai-delegate-note svg { width: 12px; height: 12px; }
+.ai-delegate-sent summary { color: rgb(var(--gray-dark)); cursor: pointer; }
+.ai-delegate-sent pre { max-height: 200px; margin: 4px 0 0; padding: 8px; overflow: auto; border-radius: var(--retainnote-radius-sm); background: var(--retainnote-hover); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); white-space: pre-wrap; }
+.ai-delegate-result { padding: 8px 10px; border-radius: var(--retainnote-radius-sm); background: var(--retainnote-hover); font-size: var(--retainnote-fs-caption); }
+.ai-delegate-result > :first-child { margin-top: 0; }
+.ai-delegate-result > :last-child { margin-bottom: 0; }
+.ai-delegate-acts, .ai-delegate-group-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ai-delegate-acts:empty { display: none; }
+.ai-delegate-group-acts { margin: 0 0 4px; }
+.ai-delegate-act { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-pill); background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); font-weight: 500; cursor: pointer; }
+.ai-delegate-act:hover { background: var(--retainnote-hover); color: rgb(var(--black)); }
+.ai-delegate-act svg { width: 12px; height: 12px; }
+.ai-delegate-act.ai-team-stop-all svg { width: 9px; height: 9px; fill: currentColor; }
+.ai-delegate-faces { display: inline-flex; flex: none; align-items: center; }
+.ai-delegate-face { display: grid; place-items: center; width: 18px; height: 18px; margin-left: -6px; border: 1.5px solid var(--surface); border-radius: 50%; background: var(--surface); overflow: hidden; }
+.ai-delegate-face:first-child { margin-left: 0; }
+.ai-delegate-face > * { width: 13px; height: 13px; }
+.ai-delegate-count { color: var(--activity-secondary); white-space: nowrap; }
+.ai-delegate-group[data-all-done] .ai-delegate-count { color: var(--success); }
+/* Narrow (the side panel): the row's figures fewer, its task given the room. */
+@container ai-delegate (max-width: 420px) {
+	.ai-delegate .activity-figure .ai-delegate-facts, .ai-delegate .activity-figure .ai-delegate-changed, .ai-delegate-group > .activity-head .ai-delegate-facts { display: none; }
+	.ai-delegate-name { max-width: 34%; }
+}
+@container ai-delegate (max-width: 300px) {
+	.ai-delegate .activity-figure .ai-delegate-time { display: none; }
+}
 
 /* 改装的位置（slots/Slot.tsx）：插件和改装放进来的按钮、自己画的东西；样式跟着所在的那一排 */
 .retainnote-slot-drawn { display: contents; }

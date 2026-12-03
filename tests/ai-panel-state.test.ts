@@ -736,6 +736,15 @@ test('同时问几个 AI: what is said goes to the conversation’s AI and, only
 	assert.equal(panel.named('tellConversation').length, 2);
 });
 
+test('同时问几个 AI from the AI menu: the AI chosen as the conversation’s own is no longer asked too (its starred models may be)', async () => {
+	const panel = await shownPanel();
+	panel.actions.toggleAlso({ agent: 'codex', name: 'Codex' });
+	panel.actions.toggleAlso({ agent: 'claude', name: 'Claude Code', model: 'opus', modelName: 'Opus', starred: true });
+	assert.equal(panel.state().alsoAsk.length, 2);
+	panel.actions.chooseAgent('codex');
+	assert.deepEqual(panel.state().alsoAsk.map((pick) => `${pick.agent}:${pick.model ?? ''}`), ['claude:opus']);
+});
+
 test('a conversation opened from the list: shown at once, the list of all not read again; one seen lately drawn at once as it was', async () => {
 	const summaries: string[] = [];
 	const panel = await shownPanel({ items: [said('u1', '你好')], answers: { conversationSummary: async (id: string) => (summaries.push(id), conversation('idle', { id })) } as unknown as Partial<ConversationApi> });

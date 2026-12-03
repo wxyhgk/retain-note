@@ -6,7 +6,7 @@ import { isDeepStrictEqual } from 'node:util';
 
 import { readSettings, updateSettings } from '@blog/kernel/settings-file.mjs';
 import presets from './model-presets.json' with { type: 'json' };
-import { fail, probeService, PROTOCOLS, trimmed, anthropicAt, listModels, listProtocolModels, serviceAddress, testProtocol } from './service-probe.mjs';
+import { fail, probeService, PROTOCOLS, trimmed, anthropicAt, chatModelEndpoints, listModels, listProtocolModels, serviceAddress, testProtocol } from './service-probe.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { CodexServiceCatalog } from './codex-service-catalog.mjs';
 import { matchesPresetEndpoint } from './model-metadata.mjs';
@@ -80,6 +80,13 @@ function changedDuringRequest() {
 	return Object.assign(fail(t('服务在请求期间已修改，请刷新后重试'), 409), { code: 'service-changed' });
 }
 
+function modelLimitsOf(value) {
+	return Object.fromEntries(Object.entries(object(value)).flatMap(([id, limits]) => {
+		const fields = ['contextWindow', 'maxOutputTokens'].filter((key) => Number.isSafeInteger(limits?.[key]) && limits[key] > 0 && limits[key] <= 100_000_000);
+		return fields.length ? [[id, Object.fromEntries(fields.map((key) => [key, limits[key]]))]] : [];
+	}));
+}
+
 /** Each AI's own setting, as the page names it. */
 export function ownNames() {
 	return { claude: t('Claude 账号'), codex: t('Codex 自己的设置'), pi: t('pi 自己的设置（~/.pi）'), opencode: t('OpenCode 免费模型') };
@@ -114,6 +121,7 @@ function serviceOf(raw) {
 		fast: text(entry.fast),
 		checked: typeof entry.checked === 'string' ? entry.checked : null,
 		legacy: strings(entry.legacy),
+		...(entry.modelLimits ? { modelLimits: modelLimitsOf(entry.modelLimits) } : {}),
 		...(['builtin', 'provider'].includes(entry.codexCatalogSource) ? { codexCatalogSource: entry.codexCatalogSource } : {}),
 		...(entry.codexPublished && typeof entry.codexPublished === 'object' ? { codexPublished: entry.codexPublished } : {}),
 		...(entry.codexCatalogError && typeof entry.codexCatalogError === 'object' ? { codexCatalogError: entry.codexCatalogError } : {}),
@@ -339,7 +347,8 @@ export function piProviderOf(service, catalog = {}, metadata = () => undefined) 
 		const known = Object.hasOwn(own, id) ? own[id] : undefined;
 		const shared = metadata(id);
 		const same = known && known.api === api;
-		const contextWindow = known?.contextWindow ?? shared?.limit?.context ?? 128_000;
+		const limits = Object.hasOwn(service.modelLimits ?? {}, id) ? service.modelLimits[id] : {};
+		const contextWindow = limits.contextWindow ?? known?.contextWindow ?? shared?.limit?.context ?? 128_000;
 		const input = shared?.modalities?.input;
 		const cost = shared?.cost;
 		return {
@@ -349,7 +358,7 @@ export function piProviderOf(service, catalog = {}, metadata = () => undefined) 
 			input: known?.input ?? (input?.includes('image') ? ['text', 'image'] : ['text']),
 			cost: known?.cost ?? { input: cost?.input ?? 0, output: cost?.output ?? 0, cacheRead: cost?.cache_read ?? 0, cacheWrite: cost?.cache_write ?? 0 },
 			contextWindow,
-			maxTokens: known?.maxTokens ?? Math.min(shared?.limit?.output ?? 16_384, contextWindow),
+			maxTokens: Math.min(limits.maxOutputTokens ?? known?.maxTokens ?? shared?.limit?.output ?? 16_384, contextWindow),
 			...(same && known.thinkingLevelMap ? { thinkingLevelMap: known.thinkingLevelMap } : {}),
 			...(same && known.compat ? { compat: known.compat } : {}),
 		};
@@ -525,6 +534,88 @@ export class AiServices {
 			return { last, services: was ? services.map((entry) => entry.id === draft.id ? service : entry) : [...services, service] };
 		});
 		return { ...(await this.shown()), saved: service.id };
+	}
+
+	/** Adds a model from an approved conversation, and optionally selects it, in the same settings write. */
+	async configureModel({ kind, name, baseUrl, anthropicUrl, apiKey, protocol, model, keyStyle, contextWindow, maxOutputTokens, setDefault }, canWrite, signal) {
+		const { base, anthropic } = chatModelEndpoints({ baseUrl, anthropicUrl });
+		const label = text(name);
+		let modelId = text(model);
+		const key = text(apiKey);
+		const validModel = (id) => id.length > 0 && id.length <= 256 && !/[\p{Cc}\p{Cf}]/u.test(id) && (!key || !id.includes(key));
+		if (!label || (model !== undefined && !validModel(modelId)) || /[\p{Cc}\p{Cf}]/u.test(label + key) ||
+			(key && [label, base.href, anthropic?.href].some((value) => value?.includes(key)))) throw fail(t('模型服务的名称、地址、模型 ID 或密钥格式不正确'));
+		if (kind && !KINDS.includes(kind)) throw fail(t('这个 AI 不用这里的服务'));
+		const targets = kind ? [kind] : KINDS;
+		const candidates = PROTOCOLS.filter((each) => (!protocol || each === protocol) && targets.some((target) => SPEAKS[target].includes(each)));
+		if (!candidates.length) throw fail(t('{ai} 不支持 {protocol} 接口', { ai: aiName(kind), protocol: protocolName(protocol) }));
+		if ((contextWindow || maxOutputTokens) && kind && !['pi', 'opencode'].includes(kind)) throw fail(t('手填上下文和输出上限目前适用于 Pi 或 OpenCode'));
+		if (contextWindow && maxOutputTokens && maxOutputTokens > contextWindow) throw fail(t('输出上限不能大于上下文长度'));
+		const address = trimmed(base.href);
+		const anthropicBase = trimmed((anthropic ?? base).href).replace(/\/v1$/u, '');
+		const { draft } = await this.#draft({
+			preset: 'custom', name: label, baseUrl: address, anthropicUrl: candidates.includes('anthropic') ? anthropicBase : '',
+			apiKey: key, model: modelId, keyStyle: candidates.includes('anthropic') ? keyStyle ?? 'x-api-key' : 'bearer',
+		});
+		const assertWritable = () => {
+			if (signal?.aborted || canWrite?.() !== true) throw fail(t('当前对话不能配置模型服务'), 403);
+		};
+		assertWritable();
+		const verify = !(kind && protocol && modelId);
+		const checks = {};
+		if (verify) {
+			const budget = AbortSignal.timeout(25_000);
+			const fetchImpl = (url, options) => this.fetch(url, {
+				...options, signal: AbortSignal.any([options.signal, budget, ...(signal ? [signal] : [])]),
+			});
+			if (!modelId) {
+				const catalogProtocols = [candidates.find((each) => each !== 'anthropic'), candidates.includes('anthropic') && 'anthropic'].filter(Boolean);
+				const catalogs = await Promise.all(catalogProtocols.map(async (each) => {
+					const listing = await listProtocolModels(draft, each, fetchImpl);
+					if (each !== 'anthropic' || keyStyle || !key || listing.ok || listing.code !== 'unauthorized') return listing;
+					return listProtocolModels({ ...draft, keyStyle: 'bearer' }, each, fetchImpl);
+				}));
+				modelId = catalogs.flatMap((catalog) => catalog.ok ? catalog.models : []).find(validModel) ?? '';
+				assertWritable();
+				if (!modelId) return { saved: null, code: 'model_required', message: t('服务没有列出可试调的模型，请提供模型 ID 后重试') };
+			}
+			await Promise.all(candidates.map(async (each) => {
+				const result = await testProtocol(draft, each, modelId, fetchImpl);
+				checks[each] = result.ok ? { ok: true } : { ok: false, code: result.code ?? 'test_failed', ...(result.status ? { status: result.status } : {}) };
+				if (each === 'anthropic' && result.ok) draft.keyStyle = result.keyStyle;
+			}));
+			assertWritable();
+		}
+		const protocols = Object.fromEntries(PROTOCOLS.map((each) => [each, candidates.includes(each) && (!verify || checks[each].ok)]));
+		const bindings = Object.fromEntries(targets.map((target) => [target, protocolFor(target, { ...draft, protocols })]).filter(([, selected]) => selected));
+		const kinds = Object.keys(bindings);
+		const skipped = targets.filter((target) => !bindings[target]);
+		if (!kinds.length) return { saved: null, code: 'no_verified_protocol', model: modelId, bindings, skipped, checks };
+		if (!protocols.anthropic) draft.anthropicUrl = '';
+		let saved;
+		await this.#write(({ services, last }) => {
+			assertWritable();
+			const existing = services.find((entry) => entry.apiKey === key && trimmed(entry.baseUrl) === address
+				&& trimmed(entry.anthropicUrl) === draft.anthropicUrl && (!protocols.anthropic || entry.keyStyle === draft.keyStyle)
+				&& isDeepStrictEqual(entry.protocols, protocols) && kinds.every((target) => protocolFor(target, entry) === bindings[target]));
+			const service = existing ? { ...existing } : { ...draft, model: modelId, protocols, protocolsBy: verify ? 'check' : 'author', kinds };
+			if (service.kinds) service.kinds = KINDS.filter((target) => service.kinds.includes(target) || kinds.includes(target));
+			service.extraModels = strings([...service.extraModels, modelId]);
+			service.hidden = service.hidden.filter((id) => id !== modelId);
+			if (contextWindow || maxOutputTokens) {
+				const limits = { ...(Object.hasOwn(service.modelLimits ?? {}, modelId) ? service.modelLimits[modelId] : {}) };
+				if (contextWindow) limits.contextWindow = contextWindow;
+				if (maxOutputTokens) limits.maxOutputTokens = maxOutputTokens;
+				if (limits.contextWindow && limits.maxOutputTokens > limits.contextWindow) throw fail(t('输出上限不能大于上下文长度'));
+				service.modelLimits = { ...service.modelLimits, [modelId]: limits };
+			}
+			saved = service.id;
+			return {
+				services: existing ? services.map((entry) => entry.id === saved ? service : entry) : [...services, service],
+				last: setDefault ? { ...last, ...Object.fromEntries(kinds.map((target) => [target, { service: saved, model: modelId }])) } : last,
+			};
+		});
+		return { saved, ...(kind ? { kind } : {}), model: modelId, bindings, skipped, checks, hasKey: Boolean(key), defaultForNewChats: setDefault === true };
 	}
 
 	/** Reads a directory for the form, including an unsaved service. A saved directory is updated via refresh. */
@@ -866,7 +957,9 @@ function envFor(kind, service, protocol, model, catalogPath = null, metadata = (
 				npm: chat ? '@ai-sdk/openai-compatible' : '@ai-sdk/anthropic',
 				name: service.name,
 				options: { baseURL: chat ? service.baseUrl : `${anthropicAt(service)}/v1`, ...(apiKey ? { apiKey: `{env:${OPENCODE_KEY_ENV}}` } : {}) },
-				models: Object.fromEntries(choicesOf(service).map((id) => [id, openCodeModel(id, metadata(id))])),
+				models: Object.fromEntries(choicesOf(service).map((id) => [
+					id, openCodeModel(id, metadata(id), Object.hasOwn(service.modelLimits ?? {}, id) ? service.modelLimits[id] : undefined),
+				])),
 			},
 		},
 		model: valueFor('opencode', service, model),
@@ -874,13 +967,18 @@ function envFor(kind, service, protocol, model, catalogPath = null, metadata = (
 	return { OPENCODE_CONFIG_CONTENT: JSON.stringify(config), ...(apiKey ? { [OPENCODE_KEY_ENV]: apiKey } : {}) };
 }
 
-function openCodeModel(id, metadata) {
+function openCodeModel(id, metadata, limits) {
 	const model = { name: metadata?.name ?? id };
+	const context = limits?.contextWindow ?? metadata?.limit?.context ?? (limits ? 128_000 : undefined);
+	const output = limits?.maxOutputTokens ?? metadata?.limit?.output ?? (limits ? 16_384 : undefined);
+	if (context && output) {
+		const input = metadata?.limit?.input;
+		model.limit = { context, output: Math.min(output, context), ...(input ? { input: Math.min(input, context) } : {}) };
+	}
 	if (!metadata) return model;
 	for (const field of ['reasoning', 'tool_call', 'attachment']) {
 		if (typeof metadata[field] === 'boolean') model[field] = metadata[field];
 	}
-	if (metadata.limit?.context && metadata.limit?.output) model.limit = metadata.limit;
 	if (metadata.modalities?.input && metadata.modalities?.output) model.modalities = metadata.modalities;
 	if (metadata.cost?.input !== undefined && metadata.cost?.output !== undefined) model.cost = metadata.cost;
 	return model;

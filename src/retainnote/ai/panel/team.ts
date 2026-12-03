@@ -120,3 +120,112 @@ export function delegationTrouble(record: Delegation): TeamTrouble | null {
 	if (known) return { ...known, tone: PASSING.has(known.kind) ? 'wait' : 'bad', word: t('失败') };
 	return { kind: 'other', title: t('{name} 没做完', { name }), hint: '', tone: 'bad', settings: false, word: t('失败') };
 }
+
+/* ---- Where each of a turn's 子 AI is shown ---- */
+
+/**
+ * The author's own (同时问几个 AI: their answers tabs beside the main AI's, AlsoTabs.tsx), and those an AI gave out
+ * (delegate_to_agent: a step each of its turn's timeline, activity/delegate-rows.tsx): by who began them.
+ */
+export const byAuthor = (record: Delegation): boolean => record.origin === 'author';
+
+/** The first try of the task `record` is a try of (its retries' chain followed back): the task's lasting key. */
+export function firstTryOf(record: Delegation, records: readonly Delegation[]): string {
+	const byId = new Map(records.map((each) => [each.id, each]));
+	let first = record;
+	const seen = new Set<string>([record.id]);
+	for (let before = retryOf(first); before && byId.has(before) && !seen.has(before); before = retryOf(first)) {
+		seen.add(before);
+		first = byId.get(before)!;
+	}
+	return first.id;
+}
+
+/** How a task stands, as a step of the timeline says it (activity/model.ts's statuses). */
+export function delegationStepStatus(record: Delegation): 'pending' | 'running' | 'awaiting' | 'succeeded' | 'failed' | 'cancelled' {
+	if (isWaiting(record)) return 'awaiting';
+	if (record.status === 'queued') return 'pending';
+	if (record.status === 'running') return 'running';
+	if (record.status === 'completed') return 'succeeded';
+	if (isFailed(record)) return 'failed';
+	return 'cancelled';
+}
+
+type ToolLike = { kind: string; id: string; title?: string; status?: string; rawInput?: unknown; rawOutput?: unknown; output?: string; content?: unknown };
+
+/** A call of delegate_to_agent (Claude Code's `mcp__retainnote__delegate_to_agent`, pi's 「委派给 codex」): by its name, or its arguments. */
+export function isDelegateCall(item: ToolLike): boolean {
+	if (item.kind !== 'tool') return false;
+	if (/delegate_to_agent/u.test(item.title ?? '')) return true;
+	const input = item.rawInput && typeof item.rawInput === 'object' ? (item.rawInput as Record<string, unknown>) : null;
+	return Boolean(input && typeof input.agentId === 'string' && typeof input.task === 'string' && typeof input.idempotencyKey === 'string');
+}
+
+/** The task id a delegate_to_agent call says it made (its answer: 「…task_id=abc…」, or its structured part). */
+function saidTaskId(item: ToolLike): string | null {
+	const raw = item.rawOutput && typeof item.rawOutput === 'object' ? (item.rawOutput as Record<string, unknown>) : null;
+	const structured = raw?.structuredContent && typeof raw.structuredContent === 'object' ? (raw.structuredContent as Record<string, unknown>) : raw;
+	if (typeof structured?.taskId === 'string') return structured.taskId;
+	const words = [item.output ?? '', JSON.stringify(item.content ?? ''), typeof item.rawOutput === 'string' ? item.rawOutput : JSON.stringify(item.rawOutput ?? '')].join('\n');
+	return /task_id=([A-Za-z0-9._-]+)/u.exec(words)?.[1] ?? null;
+}
+
+/**
+ * Where the tasks an AI gave out are on its turns' timelines: each delegate_to_agent call with the task it made (its
+ * first try's id: what it said it made, else the task given the same AI with the same words, else the next of its
+ * turn's in order), and those no call is found for (said at the end of their turn's timeline). The author's own are
+ * not here (their tabs). Pure.
+ */
+export function delegationPlaces(items: readonly ToolLike[], delegations: readonly Delegation[]): { byCall: Map<string, string>; leftover: Map<string, string[]> } {
+	const byCall = new Map<string, string>();
+	const leftover = new Map<string, string[]>();
+	const agents = delegations.filter((record) => !byAuthor(record) && record.parentItemId);
+	if (!agents.length) return { byCall, leftover };
+	const firsts = agents.filter((record) => firstTryOf(record, agents) === record.id).sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+	const byTurn = new Map<string, Delegation[]>();
+	for (const record of firsts) byTurn.set(record.parentItemId!, [...(byTurn.get(record.parentItemId!) ?? []), record]);
+	let turn: string | null = null;
+	const calls = new Map<string, ToolLike[]>();
+	for (const item of items) {
+		if (item.kind === 'user' && !(item as { steer?: boolean }).steer) turn = item.id;
+		else if (turn && byTurn.has(turn) && isDelegateCall(item) && item.status !== 'failed') calls.set(turn, [...(calls.get(turn) ?? []), item]);
+	}
+	for (const [at, records] of byTurn) {
+		const left = [...records];
+		const take = (record: Delegation | undefined) => (record ? left.splice(left.indexOf(record), 1)[0]!.id : null);
+		const pending: ToolLike[] = [];
+		// What it said it made first, then the same words to the same AI; the rest in order.
+		for (const call of calls.get(at) ?? []) {
+			const said = saidTaskId(call);
+			const input = call.rawInput && typeof call.rawInput === 'object' ? (call.rawInput as Record<string, unknown>) : {};
+			const found = take(left.find((record) => record.id === said) ?? left.find((record) => record.agentId === input.agentId && record.task.trim() === String(input.task ?? '').trim()));
+			if (found) byCall.set(call.id, found);
+			else pending.push(call);
+		}
+		for (const call of pending) {
+			const found = take(left[0]);
+			if (found) byCall.set(call.id, found);
+		}
+		if (left.length) leftover.set(at, left.map((record) => record.id));
+	}
+	return { byCall, leftover };
+}
+
+/**
+ * A call that asks how the tasks given out are, or waits for them (get_delegation_status: Claude Code's
+ * `mcp__retainnote__get_delegation_status`, Codex's `mcp.retainnote.get_delegation_status`, pi's 「等子 AI 的结果」): by
+ * its name, or its arguments (the tasks' ids, how long to wait). Not a step of its own beside the tasks' (what they are
+ * doing is said by theirs).
+ */
+export function isDelegationWait(item: ToolLike): boolean {
+	if (item.kind !== 'tool') return false;
+	if (/get_delegation_status/u.test(item.title ?? '')) return true;
+	const input = item.rawInput && typeof item.rawInput === 'object' ? (item.rawInput as Record<string, unknown>) : null;
+	return Boolean(input && Array.isArray(input.taskIds) && Object.keys(input).every((key) => key === 'taskIds' || key === 'waitMs'));
+}
+
+/** Whether a wait for the tasks waited (`waitMs`), or only asked how they are. */
+export const waitsLong = (item: ToolLike): boolean => {
+	const input = item.rawInput && typeof item.rawInput === 'object' ? (item.rawInput as Record<string, unknown>) : null;
+	return Boolean(input && Number(input.waitMs) > 0);
+};

@@ -10,7 +10,10 @@ import type { ConversationItem, TurnRecord } from '@blog/agent-protocol/conversa
  * turn stopped on a step folds too (the author's call, 2026-12-01: codeg would not, only its capsule being left).
  * A turn something was said in during (插话) folds too (the author's call, 2026-12-03: codeg would not): folded, what was
  * said stays under its capsule, the timeline it split folded into the capsule.
- * Where the AI or its model changed from the turn before, a line saying so.
+ * Where the AI or its model changed from the turn before, a line saying so. A turn the author asked other AIs too
+ * (同时问几个 AI): tabs over its answer, the main AI's first (AlsoTabs.tsx); another's chosen, its answer in the tabs'
+ * row, the main AI's not drawn meanwhile. The tasks its AI gave to other AIs are steps of its timeline
+ * (activity/delegate-rows.tsx): a turn that gave some has a timeline even if it did nothing else.
  */
 
 /** Items that are work toward an answer (thinking, tools, the plan). */
@@ -34,17 +37,29 @@ export type ReplyHead = { id: string; turn: TurnRecord | null; live: boolean; fo
  * is 正在, no ring turns at its end (2026-12-03: 「正在思考」 and a turning ring left above an interjection). `of`: a stretch
  * after the first, the capsule of its turn (its foot folds the whole turn).
  */
-export type Reply = { key: string; head: ReplyHead | null; items: ConversationItem[]; live: boolean; tail: boolean; of?: ReplyHead };
+export type Reply = { key: string; head: ReplyHead | null; items: ConversationItem[]; live: boolean; tail: boolean; turn: string | null; of?: ReplyHead };
 /** A line where the AI or its model changed: before what was said with the new one. */
 export type SwitchLine = { id: string; agent: string; model: string };
 
 type ItemRow = { item: ConversationItem; attachments?: Attachment[] };
-/** The 子 AI given work in a turn (TeamCard.tsx): at the end of the turn begun by `id`. */
-export type TeamLine = { id: string };
-export type Row = ItemRow | { reply: Reply } | { switched: SwitchLine } | { team: TeamLine };
+/**
+ * A turn the author asked other AIs too (AlsoTabs.tsx), begun by `id`: `tabs`, over its answer (and, another AI's tab
+ * chosen, that one's answer); `foot`, under the main AI's answer while its tab is chosen (让主 AI 汇总).
+ */
+export type AlsoLine = { id: string; part: 'tabs' | 'foot' };
+export type Row = ItemRow | { reply: Reply } | { switched: SwitchLine } | { also: AlsoLine };
 
-export const rowKey = (row: Row): string => ('reply' in row ? `reply:${row.reply.key}` : 'item' in row ? row.item.id : 'team' in row ? `team:${row.team.id}` : `switched:${row.switched.id}`);
-const NO_TEAMS: ReadonlySet<string> = new Set();
+export const rowKey = (row: Row): string => ('reply' in row ? `reply:${row.reply.key}` : 'item' in row ? row.item.id : 'also' in row ? `also:${row.also.part}:${row.also.id}` : `switched:${row.switched.id}`);
+
+/**
+ * The turns with 子 AI: `also`, those the author asked other AIs too (their tabs), with the tab chosen in each
+ * (`tabOf`: 'main', the main AI's, unless another's is); `delegated`, those whose AI gave tasks to other AIs (a timeline
+ * for their steps).
+ */
+export type TurnTeams = { also: ReadonlySet<string>; tabOf?: (turn: string) => string; delegated?: ReadonlySet<string> };
+const NO_TEAMS: TurnTeams = { also: new Set() };
+/** The main AI's tab (AlsoTabs.tsx). */
+export const MAIN_TAB = 'main';
 
 /** Whether an item is of a turn's work. */
 const isWork = (item: ConversationItem) => WORK_KINDS.has(item.kind);
@@ -56,14 +71,14 @@ const begins = (item: ConversationItem): item is UserItem => item.kind === 'user
  * The rows: `open(id, otherwise, live)` says whether the turn begun by `id` shows its steps, as the author left it,
  * `otherwise` when they have not (the latest turn open, those before folded: codeg's rounds); `live`, it goes on still.
  */
-export function laidOut(items: ConversationItem[], open: (id: string, otherwise: boolean, live: boolean) => boolean = (_, otherwise) => otherwise, teams: ReadonlySet<string> = NO_TEAMS): Row[] {
+export function laidOut(items: ConversationItem[], open: (id: string, otherwise: boolean, live: boolean) => boolean = (_, otherwise) => otherwise, teams: TurnTeams = NO_TEAMS): Row[] {
 	const rows: Row[] = [];
 	const lastBegun = items.findLast(begins);
 	let before: TurnRecord | null = null;
 	let at = 0;
 	// Said before any turn (a conversation gone on from another): its work as a timeline of its own, open.
 	const first = items.findIndex(begins);
-	layTurn(rows, items.slice(0, first < 0 ? items.length : first), null, open);
+	layTurn(rows, items.slice(0, first < 0 ? items.length : first), null, open, NO_TEAMS);
 	at = first < 0 ? items.length : first;
 	while (at < items.length) {
 		const item = items[at] as UserItem;
@@ -76,25 +91,34 @@ export function laidOut(items: ConversationItem[], open: (id: string, otherwise:
 		}
 		if (turn) before = turn;
 		rows.push({ item });
-		layTurn(rows, items.slice(at + 1, next), { user: item, latest: item === lastBegun }, open);
-		// The 子 AI it gave work to (`teams`: the turns that did), their card at its end.
-		if (teams.has(item.id)) rows.push({ team: { id: item.id } });
+		layTurn(rows, items.slice(at + 1, next), { user: item, latest: item === lastBegun }, open, teams);
 		at = next;
 	}
 	return placeAttachments(rows);
 }
 
 /** A turn's own items laid out: its steps (and what is said among them) a reply's timeline, its answer after. */
-function layTurn(rows: Row[], own: ConversationItem[], begun: { user: UserItem; latest: boolean } | null, open: (id: string, otherwise: boolean, live: boolean) => boolean): void {
-	const lastWork = own.findLastIndex(isWork);
-	if (lastWork < 0) {
-		for (const item of own) rows.push({ item });
-		return;
-	}
+function layTurn(rows: Row[], allOwn: ConversationItem[], begun: { user: UserItem; latest: boolean } | null, open: (id: string, otherwise: boolean, live: boolean) => boolean, teams: TurnTeams): void {
+	const id = begun?.user.id ?? null;
+	const also = Boolean(id && teams.also.has(id));
+	const tab = also ? (teams.tabOf?.(id!) ?? MAIN_TAB) : MAIN_TAB;
+	// Another AI's tab chosen: the main AI's answer (and its files) not drawn, that one's in the tabs' row.
+	const answerShown = (item: ConversationItem) => tab === MAIN_TAB || (item.kind !== 'message' && item.kind !== 'attachment');
+	const own = also ? allOwn.filter((item) => !(item.kind === 'notice' && item.delegations?.turn === id)) : allOwn;
 	const turn = begun?.user.turn ?? null;
 	// Going on: the latest turn, not ended. (An earlier one never ended, cut off by RetainNote going away and not gone on
 	// with, is not going on while a later one is.)
 	const live = Boolean(turn && !turn.endedAt && begun?.latest);
+	const tabs = () => also && rows.push({ also: { id: id!, part: 'tabs' } });
+	const foot = () => also && tab === MAIN_TAB && !live && rows.push({ also: { id: id!, part: 'foot' } });
+	const lastWork = own.findLastIndex(isWork);
+	// A turn whose AI gave tasks to other AIs: their steps on its timeline, even with no other work.
+	if (lastWork < 0 && !(id && teams.delegated?.has(id))) {
+		tabs();
+		for (const item of own) if (answerShown(item)) rows.push({ item });
+		foot();
+		return;
+	}
 	// Going on, all of it is on the timeline (its words after a step may be its answer or one more step: not known
 	// yet); done, its words after its last step are its answer, under the timeline.
 	// (The leave asked for a step, and a question, after its last step: of the timeline still, said on its row.)
@@ -110,7 +134,7 @@ function layTurn(rows: Row[], own: ConversationItem[], begun: { user: UserItem; 
 		// Folded: the capsule (its steps kept with it, to count and to find), what is not of the timeline after it.
 		const items = span.filter((item) => RAIL_KINDS.has(item.kind));
 		stretches.push(items);
-		rows.push({ reply: { key: head!.id, head, items, live, tail: true } });
+		rows.push({ reply: { key: head!.id, head, items, live, tail: true, turn: id } });
 		for (const item of span) if (!RAIL_KINDS.has(item.kind)) rows.push({ item });
 	} else {
 		let segment: Reply | null = null;
@@ -119,7 +143,7 @@ function layTurn(rows: Row[], own: ConversationItem[], begun: { user: UserItem; 
 		for (const item of span) {
 			if (RAIL_KINDS.has(item.kind)) {
 				if (!segment) {
-					segment = { key: headed || !head ? `${item.id}` : head.id, head: headed ? null : head, items: [], live, tail: false, ...(headed && head ? { of: head } : {}) };
+					segment = { key: headed || !head ? `${item.id}` : head.id, head: headed ? null : head, items: [], live, tail: false, turn: id, ...(headed && head ? { of: head } : {}) };
 					headed = true;
 					stretches.push(segment.items);
 					rows.push({ reply: segment });
@@ -132,9 +156,17 @@ function layTurn(rows: Row[], own: ConversationItem[], begun: { user: UserItem; 
 				rows.push({ item });
 			}
 		}
+		// Nothing on it but the tasks given out (their steps are added as it is drawn): a timeline for them.
+		if (!latest && head) {
+			stretches.push([]);
+			latest = { key: head.id, head, items: [], live, tail: true, turn: id };
+			rows.push({ reply: latest });
+		}
 		if (latest) latest.tail = true;
 	}
-	for (const item of after) rows.push({ item });
+	tabs();
+	for (const item of after) if (answerShown(item)) rows.push({ item });
+	foot();
 }
 
 /** Keep live output visible. Once a turn ends, put its files beneath its last answer, when it has one. */
@@ -204,10 +236,15 @@ export function turnsEnded(items: ConversationItem[]): Map<string, { turn: TurnR
  * that began it, to be opened first). -1: in none (said before turns were laid out so).
  */
 export function rowOfItem(rows: Row[], id: string): { index: number; folded: string | null } {
-	// A turn's 子 AI card (`team:<turn>`, `@…` after it asks to be gone to again).
+	// A turn's 子 AI (`team:<turn>`, `@…` after it asks to be gone to again): its tabs, or its timeline (the tasks its
+	// AI gave out are steps of it), opened first when it is folded.
 	if (id.startsWith('team:')) {
 		const turn = id.slice('team:'.length).split('@')[0];
-		return { index: rows.findIndex((row) => 'team' in row && row.team.id === turn), folded: null };
+		const tabs = rows.findIndex((row) => 'also' in row && row.also.id === turn && row.also.part === 'tabs');
+		if (tabs >= 0) return { index: tabs, folded: null };
+		const index = rows.findLastIndex((row) => 'reply' in row && row.reply.turn === turn);
+		const head = index >= 0 ? (rows[index] as { reply: Reply }).reply.head : null;
+		return { index, folded: head && !head.open ? head.id : null };
 	}
 	const index = rows.findIndex((row) => ('item' in row ? row.item.id === id || Boolean(row.attachments?.some((file) => file.id === id)) : 'reply' in row && row.reply.items.some((item) => item.id === id)));
 	const row = rows[index];

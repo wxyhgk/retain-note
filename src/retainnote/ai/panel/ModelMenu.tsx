@@ -9,7 +9,6 @@ import { Popover, PopoverContent, PopoverTrigger } from '@retainnote/ui/popover'
 import { Switch } from '@retainnote/ui/switch';
 import { LOGOS, type Vendor } from '../logos/logos';
 import { modelName, routeOf, shortName, vendorOf, VENDORS } from './model-vendors';
-import { AgentLogo } from '../logos/AgentLogo';
 import type { ConversationOption } from '@blog/agent-protocol/conversation.ts';
 import { levelName, sameChoice, type MenuService, type ModelChoice, type PanelActions, type PanelState } from './panel-state';
 import { OWN_SETTING } from './model-choice';
@@ -92,40 +91,6 @@ function routeShown(name: string, vendor: Vendor | null): string | null {
 	const route = routeOf(name);
 	const routeVendor = route ? vendorOf([], route) : null;
 	return route && !(routeVendor && routeVendor === vendor) ? route : null;
-}
-
-/**
- * Which AI the conversation is had with (Claude Code, Codex, pi…), under the input at the left of its model: its logo
- * and name (its logo alone where the panel is narrow, ai-panel.css), chosen from a menu; another one goes on with the
- * conversation (panel-state.ts chooseAgent). Not while it works.
- */
-export function AgentMenu({ state, actions }: { state: PanelState; actions: PanelActions }) {
-	const { conversation, agents, switching } = state;
-	const agentId = conversation?.agent.id ?? state.agent;
-	const name = agents.find((entry) => entry.id === agentId)?.name ?? conversation?.agent.name ?? 'AI';
-	const busy = conversation?.state === 'running' || conversation?.state === 'starting' || switching;
-	return (
-		<DropdownMenu>
-			<DropdownMenuTrigger asChild>
-				<button type="button" className="ai-agent" disabled={busy} aria-label={t('AI：{name}', { name })} title={busy ? t('{name}（它在做事时不能换）', { name }) : t('{name}（点一下换别的 AI）', { name })}>
-					<AgentLogo id={agentId} name={name} />
-					<span className="ai-agent-label">{name}</span>
-					<ChevronDown aria-hidden />
-				</button>
-			</DropdownMenuTrigger>
-			<DropdownMenuContent side="top" align="start" className="ai-menu w-56">
-				<DropdownMenuLabel className="ai-menu-label">{t('用哪个 AI')}</DropdownMenuLabel>
-				<DropdownMenuRadioGroup value={agentId} onValueChange={(value) => value !== agentId && actions.chooseAgent(value)}>
-					{agents.map((entry) => (
-						<DropdownMenuRadioItem key={entry.id} value={entry.id} className="ai-menu-item">
-							<AgentLogo id={entry.id} name={entry.name} />
-							{entry.name}
-						</DropdownMenuRadioItem>
-					))}
-				</DropdownMenuRadioGroup>
-			</DropdownMenuContent>
-		</DropdownMenu>
-	);
 }
 
 /**

@@ -34,6 +34,16 @@ export function serviceAddress(address) {
 	return null;
 }
 
+/** All model setup probes for one supplied key must use the approved origin. */
+export function chatModelEndpoints({ baseUrl, anthropicUrl }) {
+	const base = serviceAddress(text(baseUrl));
+	const anthropic = anthropicUrl ? serviceAddress(text(anthropicUrl)) : null;
+	if (!base || base.search || (anthropicUrl && (!anthropic || anthropic.search || anthropic.origin !== base.origin))) {
+		throw fail(t('模型服务地址必须为同源且不含凭据、查询参数和片段的 HTTP 或 HTTPS 地址'));
+	}
+	return { base, anthropic };
+}
+
 function endpoint(base, path) {
 	const url = new URL(base);
 	url.pathname = `${url.pathname.replace(/\/+$/u, '')}/${path}`;

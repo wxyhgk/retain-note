@@ -274,7 +274,7 @@ export function apply(ctx) {
 | `ai.panel.header` | AI 面板顶上那一栏 | `{ conversation, title }` | `ai.header.title`、`ai.header.layout`、`ai.header.history`、`ai.header.new`、`ai.header.more` |
 | `ai.welcome.cards`（大卡片） | 还没连上 AI 时欢迎页上的「怎么连上」 | `{ agent }` | `ai.welcome.opencode`、`ai.welcome.deepseek`、`ai.welcome.account`、`ai.welcome.key`；加的卡片可以给 `hint`（标题下面一行字） |
 | `ai.card`（一种一个） | 对话里的卡片 | AI 问你的 `{ conversation, item, message, schema, answered, reply(content), decline() }`（`reply`、`decline` 只在作者刚在改装画的这张卡片里点过时才算，脚本自己调会报错）；出错 `{ …, message, kind, last, retry() }`；提示 `{ …, title, description, severity }`；倒计时 `{ …, why, retry }` | `ai.card.question`、`ai.card.error`、`ai.card.notice`、`ai.card.retry`；只能 `replace`、`hide`，输入框上方停着的那张也跟着换。**`ai.card.permission`（要不要允许）锁着**：不能换、不能藏，也拿不到它的回答，见下面 |
-| `ai.step`（一种一个） | AI 的每一步（一个工具调用） | `{ conversation, tool, title, status, input, output }` | `ai.step:<工具名>`（MCP 工具取 `mcp__服务__` 后面的名字，别的取标题第一个词）；只能 `replace`、`hide`。并成一组的「查看」「命令」行里有被换掉或藏起的工具时，这一组拆成一步一行 |
+| `ai.step`（一种一个） | AI 的每一步（一个工具调用） | `{ conversation, tool, title, status, input, output }` | `ai.step:<工具名>`（MCP 工具取 `mcp__服务__` 后面的名字，别的取标题第一个词；交给别的 AI 的那一步不管哪个 AI 交的都是 `ai.step:delegate_to_agent`）；只能 `replace`、`hide`。并成一组的「查看」「命令」行里有被换掉或藏起的工具时，这一组拆成一步一行 |
 
 - **画在哪**：React 这边是 `src/retainnote/slots/Slot.tsx` 的 `<SlotItems name builtins props>`（一排、一个菜单、一排大卡片）和 `<SlotOne>`（一样东西，比如一步、一张卡片）；每个插件、改装放进来的东西各有一个出错边界。现在开放的是 AI 面板（RetainNote 里的和单独的 AI 窗口里的）；左栏、顶栏、菜单、设置卡片、文件查看、⌘K、编辑器里的块是下一步。
 - **单独的 AI 窗口**（显示方式 › 新窗口）：那里不载入插件，改装另有一个自己的 context（`src/retainnote/windows/window-mods.ts`），`ctx.ui`、`ctx.styles`、`ctx.theme` 照常，`ctx.retainnote` 只有窗口里有的（toast、开着的文章、`editor.insert` 送回 RetainNote、`pages.open`、`api`），要编辑器的会说这里没有。
