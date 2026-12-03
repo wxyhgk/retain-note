@@ -75,7 +75,9 @@ export async function mockCodexCatalog(page: Page): Promise<CodexCatalogMock> {
 			lists.set(id, { ...(was ?? { source: sources.get(id) ?? 'provider', defaultSource: 'provider', format: null, models: [], publishedAt: null }), error: { code: failure.code, why: failure.why } });
 			return route.fulfill({ json: { ok: false, protocol: body.protocol, ...failure } });
 		}
-		const response = await route.fetch();
+		// Codex's refresh made here: the server asked only to list the service's catalog (a server that builds Codex's list
+		// itself, as the test server cannot read Codex's own, would fail it).
+		const response = await route.fetch(refreshing ? { postData: JSON.stringify({ protocol: body.protocol }) } : undefined);
 		if (!response.ok() || !(response.headers()['content-type'] ?? '').includes('json')) return route.fulfill({ response });
 		const shown = await response.json();
 		if (path === '/configure' && typeof shown.saved === 'string' && (body.codexCatalog === 'builtin' || body.codexCatalog === 'provider')) sources.set(shown.saved, body.codexCatalog);
