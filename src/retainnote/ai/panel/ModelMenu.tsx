@@ -12,6 +12,7 @@ import { modelName, routeOf, shortName, vendorOf, VENDORS } from './model-vendor
 import { AgentLogo } from '../logos/AgentLogo';
 import type { ConversationOption } from '@blog/agent-protocol/conversation.ts';
 import { levelName, sameChoice, type MenuService, type ModelChoice, type PanelActions, type PanelState } from './panel-state';
+import { OWN_SETTING } from './model-choice';
 
 /**
  * Names the adapters give in English, said in Chinese as what they let it do without asking (the rest as they come).
@@ -80,7 +81,7 @@ export function Logo({ vendor, color = true }: { vendor: Vendor | null; color?: 
 }
 
 /** A model as the picker lists it: what choosing it does, whose it is, its names, how it is paid for. */
-type Entry = { key: string; choice: ModelChoice; vendor: Vendor | null; name: string; route: string | null; via: 'account' | 'key' | null };
+type Entry = { key: string; choice: ModelChoice; vendor: Vendor | null; name: string; route: string | null; via: 'account' | 'key' | null; group: { key: string; label: string; logo: Vendor | null } | null };
 
 /**
  * The service a model's name says it is had through, shown apart and fainter than the name (which goes without it, so a
@@ -153,49 +154,59 @@ export function ModelMenu({ state, actions }: { state: PanelState; actions: Pane
 	const here = conversation ? actions.currentService(conversation) : null;
 	// Another AI looking at an answer is asked beside the conversation, whatever it is doing.
 	const busy = purpose !== 'opinion' && (conversation?.state === 'running' || conversation?.state === 'starting' || switching);
-	/** Whether its models are had through services of its own, listed here (Claude Code's, Codex's). */
-	const serviced = kind === 'claude' || kind === 'codex';
-	/** How a service is paid for: Claude's account, Codex's own login a subscription; one with a key, by use. */
-	const viaOf = (service: string | null): Entry['via'] => (service === 'claude-account' || service === 'codex-own' ? 'account' : service && service !== 'pi-own' ? 'key' : null);
-	/** Which of Codex's services a model is had through, beside its name (Codex's own setting: none). */
-	const codexRoute = (service: string | null): string | null => (kind === 'codex' && service && service !== 'codex-own' ? (services.find((entry) => entry.id === service)?.name ?? conversation?.service ?? null) : null);
+	/** Whether its models are had through the services of 设置 › AI › 服务, listed here (Claude Code's, Codex's, pi's, OpenCode's). */
+	const serviced = kind === 'claude' || kind === 'codex' || kind === 'pi' || kind === 'opencode';
+	const ownId = serviced ? OWN_SETTING[kind] ?? null : null;
+	/** How a service is paid for: Claude's account, Codex's own login a subscription; a service's key, by use. */
+	const viaOf = (service: string | null): Entry['via'] => (service === 'claude-account' || service === 'codex-own' ? 'account' : service && service !== 'pi-own' && service !== 'opencode-own' ? 'key' : null);
+	const onService = serviced && here !== null && here !== ownId;
+	/** The service the conversation runs on, as the menu lists it (its logo, its name). */
+	const hereService = onService ? services.find((entry) => entry.id === here) : undefined;
+	const hereName = hereService?.name ?? conversation?.service ?? null;
+	const logoOf = (logo: string | undefined): Vendor | null => (logo && logo in LOGOS ? (logo as Vendor) : null);
 
 	/** The service its models are had through, telling whose they are (pi's say so themselves: `deepseek/…`). */
-	const through = kind === 'pi' ? null : here;
-	// Every model it can choose: the conversation's (pi's by their service), the other services' (Claude Code's).
+	const through = kind === 'pi' ? null : hereService?.logo || here;
+	// Every model it can choose: the conversation's (pi's by their service), the other services' (each its group), its own
+	// setting's.
 	const entries: Entry[] = [];
 	for (const choice of choices) {
 		const named = modelName(choice);
-		const provider = kind === 'pi' && choice.value.includes('/') ? choice.value.split('/')[0]! : here;
+		const provider = kind === 'pi' && !onService && choice.value.includes('/') ? choice.value.split('/')[0]! : here;
 		const vendor = vendorOf([choice.value, choice.name, choice.description], through);
-		entries.push({ key: `here:${choice.value}`, choice: { agent: agentId, provider: serviced ? here : null, value: choice.value, name: named }, vendor, name: named, route: codexRoute(here) ?? routeShown(choice.name, vendor), via: viaOf(provider) });
+		const group = onService ? { key: `service:${here}`, label: hereName ?? '', logo: logoOf(hereService?.logo) } : null;
+		entries.push({ key: `here:${choice.value}`, choice: { agent: agentId, provider: serviced ? here : null, value: choice.value, name: named }, vendor, name: named, route: onService ? hereName : routeShown(choice.name, vendor), via: viaOf(provider), group });
 	}
 	for (const service of services) {
 		if (!service.usable || service.id === here || !serviced) continue;
 		const models = service.models.length ? service.models : [{ value: '', name: t('默认模型') }];
+		const group = { key: `service:${service.id}`, label: service.name, logo: service.own ? vendorOf([agentId]) : logoOf(service.logo) };
 		for (const choice of models) {
 			const named = choice.value ? modelName(choice) : choice.name;
-			const vendor = vendorOf([choice.value, choice.name], service.id);
-			entries.push({ key: `${service.id}:${choice.value}`, choice: { agent: agentId, provider: service.id, value: choice.value, name: named }, vendor, name: named, route: (kind === 'codex' ? service.name : null) ?? routeShown(choice.name, vendor), via: viaOf(service.id) });
+			const vendor = service.own ? vendorOf([agentId]) : vendorOf([choice.value, choice.name], service.logo || service.id);
+			entries.push({ key: `${service.id}:${choice.value}`, choice: { agent: agentId, provider: service.id, value: choice.value, name: named }, vendor, name: named, route: service.name, via: viaOf(service.id), group });
 		}
 	}
 	// An answer looked at: by another AI too, with the model it begins with.
 	if (purpose === 'opinion') {
 		for (const other of agents) {
 			if (other.id === agentId) continue;
-			entries.push({ key: `agent:${other.id}`, choice: { agent: other.id, provider: null, value: '', name: other.name }, vendor: vendorOf([other.id, other.name]), name: t('{name}（它的默认模型）', { name: other.name }), route: null, via: null });
+			entries.push({ key: `agent:${other.id}`, choice: { agent: other.id, provider: null, value: '', name: other.name }, vendor: vendorOf([other.id, other.name]), name: t('{name}（它的默认模型）', { name: other.name }), route: null, via: null, group: null });
 		}
 	}
-	const keyless = services.filter((service) => !service.usable);
 	const isCurrent = (choice: ModelChoice) => choice.agent === agentId && choice.value === String(model?.currentValue) && (!serviced || (choice.provider ?? here) === here);
 
-	// What the picker lists: the starred first, then each maker's; as typed for, those whose names have it.
+	// What the picker lists: the starred first; then the conversation's service's, its own setting's by their makers, each
+	// other service's (its logo and name), its own setting's way back; as typed for, those whose names have it.
 	const needle = query.trim().toLowerCase();
-	const matches = (entry: Entry) => !needle || [entry.name, VENDORS.find((vendor) => vendor.id === entry.vendor)?.name, entry.choice.value].join(' ').toLowerCase().includes(needle);
+	const matches = (entry: Entry) => !needle || [entry.name, VENDORS.find((vendor) => vendor.id === entry.vendor)?.name, entry.choice.value, entry.group?.label].join(' ').toLowerCase().includes(needle);
 	const starred: Entry[] = needle
 		? []
-		: favorites.map((choice) => entries.find((entry) => sameChoice(entry.choice, choice)) ?? { key: `star:${choice.agent}:${choice.provider}:${choice.value}`, choice, vendor: vendorOf([choice.value, choice.name], choice.provider), name: choice.name, route: null, via: viaOf(choice.provider) });
-	const groups = [...VENDORS.map((vendor) => vendor.id), null].map((vendor) => ({ vendor, entries: entries.filter((entry) => entry.vendor === vendor && matches(entry)) })).filter((group) => group.entries.length);
+		: favorites.map((choice) => entries.find((entry) => sameChoice(entry.choice, choice)) ?? { key: `star:${choice.agent}:${choice.provider}:${choice.value}`, choice, vendor: vendorOf([choice.value, choice.name], choice.provider), name: choice.name, route: null, via: viaOf(choice.provider), group: null });
+	type Group = { key: string; label: string; logo: Vendor | null; service: boolean; entries: Entry[] };
+	const byService = [...new Map(entries.filter((entry) => entry.group).map((entry) => [entry.group!.key, entry.group!])).values()].map((group): Group => ({ ...group, service: true, entries: entries.filter((entry) => entry.group?.key === group.key && matches(entry)) }));
+	const byMaker = [...VENDORS.map((vendor) => vendor.id), null].map((vendor): Group => ({ key: `vendor:${vendor ?? 'other'}`, label: VENDORS.find((entry) => entry.id === vendor)?.name ?? t('其他'), logo: null, service: false, entries: entries.filter((entry) => !entry.group && entry.vendor === vendor && matches(entry)) }));
+	const groups = [...byService.filter((group) => group.key === `service:${here}`), ...byMaker, ...byService.filter((group) => group.key !== `service:${here}`)].filter((group) => group.entries.length);
 	const rows = [...starred, ...groups.flatMap((group) => group.entries)];
 	const at = Math.min(active, Math.max(0, rows.length - 1));
 
@@ -313,24 +324,27 @@ export function ModelMenu({ state, actions }: { state: PanelState; actions: Pane
 						</>
 					)}
 					{groups.map((group) => (
-						<div key={group.vendor ?? 'other'} role="group" aria-label={VENDORS.find((vendor) => vendor.id === group.vendor)?.name ?? t('其他')}>
-							<p className="ai-picker-label">{VENDORS.find((vendor) => vendor.id === group.vendor)?.name ?? t('其他')}</p>
-							{group.entries.map((entry) => row(entry, true))}
+						<div key={group.key} role="group" aria-label={group.label} data-service-group={group.service ? group.key.slice('service:'.length) : undefined}>
+							<p className={cn('ai-picker-label', group.service && 'is-service')}>
+								{group.service && <Logo vendor={group.logo} />}
+								{group.label}
+							</p>
+							{group.entries.map((entry) => row(entry, !group.service))}
 						</div>
 					))}
 					{!rows.length && <p className="ai-picker-empty">{t('没有匹配的模型')}</p>}
-					{!needle && keyless.length > 0 && (
+					{!needle && serviced && purpose === 'switch' && (
 						<button
 							type="button"
 							className="ai-picker-keyless"
 							onClick={() => {
 								setOpen(false);
-								actions.openModels();
+								actions.openModels('ai-services');
 							}}
 						>
 							<KeyRound aria-hidden />
-							<span className="ai-pick-name">{keyless.map((service) => service.name).join(' · ')}</span>
-							<span className="ai-pick-via">{t('填 key')}</span>
+							<span className="ai-pick-name">{t('加一个服务（填 key）')}</span>
+							<span className="ai-pick-via">{t('设置')}</span>
 						</button>
 					)}
 				</div>

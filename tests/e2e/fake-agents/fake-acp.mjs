@@ -119,27 +119,34 @@ const PROSE_SAMPLE = [
 	'最后一段，收尾。**结论**：排版好了，读起来就顺。',
 ].join('\n');
 // As Codex (fake-agents/codex-acp): OpenAI's models, and the one its config names (CODEX_CONFIG, a service of
-// RetainNote's: server/ai/codex-services.mjs) when that is not one of them; a model it does not know refused, as
+// RetainNote's: server/ai/ai-services.mjs) when that is not one of them; a model it does not know refused, as
 // codex-acp refuses it. Told anything with a service given (MODEL_PROVIDER), it asks the service's Responses API, as
 // Codex does, and says what came back.
 const asCodex = process.env.FAKE_ACP_AS === 'codex';
 const codexConfig = asCodex && process.env.CODEX_CONFIG ? JSON.parse(process.env.CODEX_CONFIG) : null;
 const CODEX_MODELS = [{ value: 'gpt-5.5', name: 'GPT-5.5' }, { value: 'gpt-5.4-mini', name: 'GPT-5.4-Mini' }];
+// As OpenCode on a service of RetainNote's (OPENCODE_CONFIG_CONTENT: server/ai/ai-services.mjs): its free models and the
+// provider's, beginning on the one its config names. As pi on one (RETAINNOTE_PI_SERVICE): beginning on the model named
+// (RETAINNOTE_PI_MODEL), its provider registered there (as pi-agent.mjs does in the RetainNote).
+const opencodeConfig = asOpenCode && process.env.OPENCODE_CONFIG_CONTENT ? JSON.parse(process.env.OPENCODE_CONFIG_CONTENT) : null;
+const opencodeProvider = opencodeConfig?.provider?.retainnote ?? null;
+const OPENCODE_SERVICE = opencodeProvider ? Object.keys(opencodeProvider.models ?? {}).map((id) => ({ value: `retainnote/${id}`, name: id })) : [];
+const PI_SERVICE = asPi && process.env.RETAINNOTE_PI_MODEL ? [{ value: process.env.RETAINNOTE_PI_MODEL, name: process.env.RETAINNOTE_PI_MODEL }] : [];
 const MODELS = asCodex
 	? [...(codexConfig?.model && !CODEX_MODELS.some((model) => model.value === codexConfig.model) ? [{ value: codexConfig.model, name: codexConfig.model }] : []), ...CODEX_MODELS]
 	: asDsh
 	? DSH_GROUPS.flatMap((group) => group.options)
 	: asOpenCode
-		? [{ value: 'opencode/mimo-v2.6-flash-free', name: 'MiMo V2.6 Flash Free' }, { value: 'opencode/big-pickle', name: 'Big Pickle' }, ...OPENCODE_MORE]
+		? [...OPENCODE_SERVICE, { value: 'opencode/mimo-v2.6-flash-free', name: 'MiMo V2.6 Flash Free' }, { value: 'opencode/big-pickle', name: 'Big Pickle' }, ...OPENCODE_MORE]
 		: asPi
-		? [{ value: 'other/one', name: 'other/one' }, { value: 'deepseek/deepseek-flash', name: 'deepseek/deepseek-flash' }, { value: 'deepseek/deepseek-v4-pro', name: 'deepseek/deepseek-v4-pro' }]
+		? [...PI_SERVICE, { value: 'other/one', name: 'other/one' }, { value: 'deepseek/deepseek-flash', name: 'deepseek/deepseek-flash' }, { value: 'deepseek/deepseek-v4-pro', name: 'deepseek/deepseek-v4-pro' }]
 		: [{ value: 'small', name: 'Small' }, { value: 'large', name: 'Large' }];
 const options = () => [
 	{ id: 'mode', name: 'Mode', category: 'mode', type: 'select', currentValue: state.mode, options: [{ value: 'default', name: 'Manual' }, { value: 'plan', name: 'Plan' }] },
 	{ id: 'model', name: 'Model', category: 'model', type: 'select', currentValue: state.model, options: asDsh ? DSH_GROUPS : MODELS },
 	{ id: 'thought_level', name: 'Thinking', category: 'thought_level', type: 'select', currentValue: state.thought_level, options: [{ value: 'low', name: 'Low' }, { value: 'medium', name: 'Medium' }, { value: 'high', name: 'High' }] },
 ];
-const state = { mode: 'default', model: MODELS[0].value, thought_level: 'medium', turns: 0 };
+const state = { mode: 'default', model: opencodeConfig?.model ?? MODELS[0].value, thought_level: 'medium', turns: 0 };
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const recordSession = (method, { cwd, mcpServers }) => {
 	state.mcpServers = mcpServers ?? [];
@@ -273,6 +280,26 @@ const app = agent({ name: 'fake' })
 			const body = await asked.text();
 			const answered = body.split('\n').filter((line) => line.startsWith('data:')).map((line) => JSON.parse(line.slice(5))).filter((event) => event.type === 'response.output_text.delta').map((event) => event.delta).join('');
 			await words('agent_message_chunk', asked.ok ? `${provider.name} 回答：${answered}` : `${provider.name} 出错：${asked.status}`);
+			return { stopReason: 'end_turn' };
+		}
+		// 「问服务」: the service it was started for asked, as the AI asks it (Claude Code: Anthropic's API, by its ANTHROPIC_*
+		// variables; OpenCode: its provider's Chat Completions or Anthropic's), what came back said.
+		if (said.includes('问服务') && (process.env.ANTHROPIC_BASE_URL || opencodeProvider)) {
+			const viaOpenCode = Boolean(opencodeProvider);
+			const keyOf = (value) => (typeof value === 'string' ? value.replace(/\{env:([A-Za-z0-9_]+)\}/gu, (_, name) => process.env[name] ?? '') : '');
+			const chat = viaOpenCode && opencodeProvider.npm === '@ai-sdk/openai-compatible';
+			const key = viaOpenCode ? keyOf(opencodeProvider.options.apiKey) : process.env.ANTHROPIC_AUTH_TOKEN || process.env.ANTHROPIC_API_KEY;
+			const bearer = viaOpenCode ? chat : Boolean(process.env.ANTHROPIC_AUTH_TOKEN);
+			const model = viaOpenCode ? String(state.model).replace(/^retainnote\//u, '') : process.env.ANTHROPIC_MODEL;
+			const url = chat ? `${opencodeProvider.options.baseURL}/chat/completions` : viaOpenCode ? `${opencodeProvider.options.baseURL}/messages` : `${process.env.ANTHROPIC_BASE_URL}/v1/messages`;
+			const asked = await fetch(url, {
+				method: 'POST',
+				headers: { 'content-type': 'application/json', ...(chat ? {} : { 'anthropic-version': '2023-06-01' }), ...(key ? (bearer ? { authorization: `Bearer ${key}` } : { 'x-api-key': key }) : {}) },
+				body: JSON.stringify({ model, max_tokens: 64, messages: [{ role: 'user', content: said }] }),
+			});
+			const body = await asked.json().catch(() => ({}));
+			const answered = chat ? body.choices?.[0]?.message?.content : body.content?.map((block) => block.text ?? '').join('');
+			await words('agent_message_chunk', asked.ok ? `问到：${answered}` : `服务出错：${asked.status}`);
 			return { stopReason: 'end_turn' };
 		}
 		// 「改装工具 mods_write <base64 JSON>」: a mods tool called by the RetainNote MCP (as Claude Code would change the
@@ -997,7 +1024,7 @@ const app = agent({ name: 'fake' })
 				await words('agent_message_chunk', `DeepSeek 模型 ${JSON.parse(state.model).join(' ')} 家 ${process.env.DSH_HOME ? '有' : '无'}`);
 				return { stopReason: 'end_turn' };
 			}
-			await words('agent_message_chunk', asPi ? `pi 模型 ${state.model} DeepSeek key ${process.env.DEEPSEEK_API_KEY ?? '无'}` : `地址 ${process.env.ANTHROPIC_BASE_URL ?? '无'} 模型 ${process.env.ANTHROPIC_MODEL ?? '无'} key ${process.env.ANTHROPIC_AUTH_TOKEN ? '有' : '无'}`);
+			await words('agent_message_chunk', asPi ? `pi 模型 ${state.model} 服务 ${process.env.RETAINNOTE_PI_SERVICE ?? '无'}` : `地址 ${process.env.ANTHROPIC_BASE_URL ?? '无'} 模型 ${process.env.ANTHROPIC_MODEL ?? '无'} key ${process.env.ANTHROPIC_AUTH_TOKEN ? '有' : '无'}`);
 			return { stopReason: 'end_turn' };
 		}
 		// A step whose end is never told (an update lost): the turn over all the same.

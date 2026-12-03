@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { openRetainNote, resetFixture } from './retainnote.ts';
+import { openRetainNote, resetFixture, deepSeekStandIn } from './retainnote.ts';
 
 // 要点: what a conversation of the AI panel came to, in a card at its top, made by a cheap model (here a stand-in
 // speaking Anthropic's API, as DeepSeek's does) when the conversation settles, or at once (现在整理). Each line clicked,
@@ -66,8 +66,7 @@ test('要点: nothing for a short conversation; 现在整理 makes it; its lines
 	const model = await fakeModel();
 	try {
 		await openRetainNote(page);
-		expect(await put(page, '/api/retainnote/panel-models', { provider: 'deepseek', baseUrl: model.url, apiKey: 'test-key' })).toBe(true);
-		expect(await put(page, '/api/retainnote/panel-models', { provider: 'claude-account' })).toBe(true);
+		deepSeekStandIn(model.url);
 		await page.locator('#side-tab-ai').click();
 		await expect(pane(page).locator('.ai-effort')).toBeVisible();
 
@@ -116,8 +115,7 @@ test('要点: nothing for a short conversation; 现在整理 makes it; its lines
 		await expect(page.locator('.ai-pane.is-full .ai-digest .ai-digest-line')).toHaveCount(7);
 		await page.screenshot({ path: test.info().outputPath('digest-full.png') });
 	} finally {
-		await put(page, '/api/retainnote/panel-models', { provider: 'deepseek', apiKey: '', baseUrl: '' }).catch(() => {});
-		await put(page, '/api/retainnote/panel-models', { provider: 'claude-account' }).catch(() => {});
+		deepSeekStandIn(false);
 		await model.close();
 	}
 });

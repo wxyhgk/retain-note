@@ -7,7 +7,7 @@ import { createAgentSession, createBashToolDefinition, DefaultResourceLoader, ge
 
 import { OPERATIONS } from '../../ops/operations.mjs';
 import { createRetainNoteOps } from '../../ops/retainnote-ops.mjs';
-import { PI_PROVIDERS } from './panel-models.mjs';
+import { findService, PI_MODEL_ENV, PI_SERVICE_ENV, piProviderOf } from './ai-services.mjs';
 import { articleGuard } from './article-guard.mjs';
 import { capabilityTools } from './capability-tools.mjs';
 import { toolTextResult } from './tool-result-policy.mjs';
@@ -27,9 +27,11 @@ import { t } from '@blog/i18n/index.mjs';
  * pair of streams in memory.
  *
  * pi's sessions are kept where pi keeps them (~/.pi/agent/sessions, or PI_CODING_AGENT_DIR's), so a conversation
- * goes on with one begun by pi-acp or pi itself. The key of the service chosen (panel-models.mjs: DEEPSEEK_API_KEY…)
- * is given to pi as its own, for these conversations; the shell commands it runs get the environment the RetainNote gives
- * its AIs (`retainnote` and `retainnote` on PATH, the drive).
+ * goes on with one begun by pi-acp or pi itself. A conversation on a service of 设置 › AI › 服务 (ai-services.mjs: its id
+ * in RETAINNOTE_PI_SERVICE) has it registered as a provider of pi's (its address, key, API, models), read from the
+ * settings here (`services`), never put in an environment; it begins on the model RETAINNOTE_PI_MODEL names. On pi's own
+ * setting, pi is as ~/.pi has it. The shell commands it runs get the environment the RetainNote gives its AIs
+ * (`retainnote` on PATH, the drive).
  *
  * In the RetainNote's process, pi gets more than an adapter can give it:
  * - the RetainNote's operations (ops/operations.mjs: read, search, make, move, publish pages…) as tools of its own, done
@@ -200,10 +202,10 @@ function spentSaid(spent) {
 }
 
 /** pi in this process: the stream to speak to it over, and how to stop it (its sessions let go). */
-export function piInProcess(env, { capabilities, capabilityContext, bashSandbox, extraTools = [] } = {}) {
+export function piInProcess(env, { capabilities, capabilityContext, bashSandbox, extraTools = [], services = null } = {}) {
 	const toAgent = new TransformStream();
 	const toClient = new TransformStream();
-	const stop = servePi(ndJsonStream(toClient.writable, toAgent.readable), env, capabilities, capabilityContext, bashSandbox, extraTools);
+	const stop = servePi(ndJsonStream(toClient.writable, toAgent.readable), env, capabilities, capabilityContext, bashSandbox, extraTools, services);
 	return { stream: ndJsonStream(toAgent.writable, toClient.readable), stop };
 }
 
@@ -220,7 +222,7 @@ const PI_CHILD = fileURLToPath(new URL('./pi-child.mjs', import.meta.url));
 export function childPi(env) {
 	process.argv[1] = PI_CHILD;
 	// Nor whether a session only reads: its own (servePi's), not handed to pi started again for another.
-	const keys = new Set([...PI_PROVIDERS.map((provider) => provider.env).filter(Boolean), READ_ONLY_ENV]);
+	const keys = new Set([READ_ONLY_ENV]);
 	process.env.RETAINNOTE_PI_CHILD_ENV = JSON.stringify(Object.fromEntries(Object.entries(env).filter(([name, value]) => !keys.has(name) && typeof value === 'string' && process.env[name] !== value)));
 }
 
@@ -239,7 +241,7 @@ async function compactedIfOver(session) {
 }
 
 /** Serves pi's sessions as ACP on `stream`; returns how to stop. */
-function servePi(stream, env, capabilities, capabilityContext, bashSandbox, extraTools = []) {
+function servePi(stream, env, capabilities, capabilityContext, bashSandbox, extraTools = [], services = null) {
 	childPi({ ...env, ...(bashSandbox ? { RETAINNOTE_PI_BASH_POLICY: JSON.stringify(bashSandbox) } : {}) });
 	const readOnly = env[READ_ONLY_ENV] === '1';
 	const agentDir = env.PI_CODING_AGENT_DIR || undefined;
@@ -249,8 +251,17 @@ function servePi(stream, env, capabilities, capabilityContext, bashSandbox, extr
 	const models = () => {
 		runtime ??= (async () => {
 			const made = await ModelRuntime.create(agentDir ? { authPath: join(agentDir, 'auth.json'), modelsPath: join(agentDir, 'models.json') } : {});
-			for (const provider of PI_PROVIDERS) {
-				if (provider.env && env[provider.env]) await made.setRuntimeApiKey(provider.id, env[provider.env]);
+			// The service of 设置 › AI › 服务 the conversation is on: a provider of pi's, what pi's catalog knows of its
+			// models taken in (their windows, prices, thinking).
+			const chosen = env[PI_SERVICE_ENV];
+			if (chosen && services) {
+				const service = findService((await services.kept()).services, chosen, 'pi');
+				if (!service) throw said(t('这个对话用的服务已经删掉了：在模型菜单里换一个'));
+				const catalog = {};
+				for (const model of made.getModels()) (catalog[model.provider] ??= {})[model.id] = model;
+				const provider = piProviderOf(service, catalog);
+				if (!provider) throw said(t('「{name}」没有 pi 能用的接口：在模型菜单里换一个', { name: service.name }));
+				made.registerProvider(service.id, provider);
 			}
 			return made;
 		})();
@@ -355,6 +366,13 @@ function servePi(stream, env, capabilities, capabilityContext, bashSandbox, extr
 				throw said(error instanceof Error ? error.message : String(error));
 			});
 		const { session } = made;
+		// On a service: the model chosen for it (the one kept in its session, of another service or none, is not).
+		const wanted = env[PI_MODEL_ENV];
+		if (wanted && `${session.model?.provider}/${session.model?.id}` !== wanted) {
+			const at = wanted.indexOf('/');
+			const model = modelRuntime.getModel(wanted.slice(0, at), wanted.slice(at + 1));
+			if (model) await session.setModel(model).catch(() => {});
+		}
 		opened.sessionId = session.sessionId;
 		const entry = { session, cwd, where, cancelled: false, stopping: Promise.resolve(), stop: () => {}, turning: false, spent: null };
 		const send = (update) => void client.notify('session/update', { sessionId: session.sessionId, update }).catch(() => {});

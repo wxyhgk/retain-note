@@ -174,7 +174,7 @@ export class AgentSessions {
 
 	/**
 	 * Starts a conversation with `agent` (its ACP command) in `cwd`; resolves once its adapter has a session.
-	 * `models`: the service it was started for (panel-models.mjs), whose models are shown: Claude Code's tiers by the
+	 * `models`: the service it was started for (the RetainNote's ai-services.mjs), whose models are shown: Claude Code's tiers by the
 	 * names of the models they stand for (`main`, `fast`), or pi's models of one service (`provider`), the first of
 	 * them chosen if another was.
 	 * @param {{ agent: { id: string, name: string, acp: string, nodeRequired?: string, uvRequired?: string }, cwd: string, slug?: string | null, env?: Record<string, string>, models?: { name: string, main?: string, fast?: string, provider?: string } | null, shellSandbox?: boolean, listed?: boolean, mcpServers?: boolean, signal?: AbortSignal }} options

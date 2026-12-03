@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { openRetainNote, openSettings, removeArticle, resetFixture, writeArticle } from './retainnote.ts';
+import { openRetainNote, openSettings, removeArticle, resetFixture, writeArticle, deepSeekStandIn } from './retainnote.ts';
 
 // 记忆, a window of its own (its switches in 设置 › 自动帮你做): the AIs' memory (the tests' copy: <blog>-agents/memory), all in one place (⌘K › 记忆): each entry
 // its day, whether it is confirmed, its source; 确认, 改, 归档 (put back), 删; a file whole as text; 改动记录, each undone;
@@ -202,8 +202,7 @@ test('整理: 现在整理 asks the model with the day’s conversation; only th
 	const model = await fakeModel();
 	try {
 		await openRetainNote(page);
-		expect(await put(page, '/api/retainnote/panel-models', { provider: 'deepseek', baseUrl: model.url, apiKey: 'test-key' })).toBe(true);
-		expect(await put(page, '/api/retainnote/panel-models', { provider: 'claude-account' })).toBe(true);
+		deepSeekStandIn(model.url);
 		await openMemory(page);
 		await expect(page.locator('#memory-proposals')).toHaveCount(0);
 		await expect(page.locator('#memory-last-run')).toHaveText('还没有整理过。');
@@ -232,8 +231,7 @@ test('整理: 现在整理 asks the model with the day’s conversation; only th
 		await expect(latest).toHaveAttribute('data-by', 'tidy');
 		await expect(latest.locator('.memory-chat')).toHaveText(CHAT);
 	} finally {
-		await put(page, '/api/retainnote/panel-models', { provider: 'deepseek', apiKey: '', baseUrl: '' }).catch(() => {});
-		await put(page, '/api/retainnote/panel-models', { provider: 'claude-account' }).catch(() => {});
+		deepSeekStandIn(false);
 		await model.close();
 	}
 });
@@ -248,8 +246,7 @@ test('整理 from a note: the notes changed lately read; its source called by th
 	const model = await fakeModel([fromNote, { ...fromNote, file: 'projects/solvation.md', evidence: '已经全部算完了，下周写论文' }]);
 	try {
 		await openRetainNote(page);
-		expect(await put(page, '/api/retainnote/panel-models', { provider: 'deepseek', baseUrl: model.url, apiKey: 'test-key' })).toBe(true);
-		expect(await put(page, '/api/retainnote/panel-models', { provider: 'claude-account' })).toBe(true);
+		deepSeekStandIn(model.url);
 		// What 整理 reads, said where it is switched on (设置 › 自动帮你做 › 记忆).
 		await openSettings(page, 'ai-memory');
 		await page.locator('#memory-dream [data-hint]').hover();
@@ -283,8 +280,7 @@ test('整理 from a note: the notes changed lately read; its source called by th
 		await page.locator('#memory-tab-history').click();
 		await expect(page.locator('#memory-history .memory-change').first().locator('.memory-note')).toHaveText('笔记「溶剂化自由能」');
 	} finally {
-		await put(page, '/api/retainnote/panel-models', { provider: 'deepseek', apiKey: '', baseUrl: '' }).catch(() => {});
-		await put(page, '/api/retainnote/panel-models', { provider: 'claude-account' }).catch(() => {});
+		deepSeekStandIn(false);
 		await model.close();
 		removeArticle(NOTE_SLUG);
 	}

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
+import { openRetainNote, resetFixture, workspaceMenu, deepSeekStandIn } from './retainnote.ts';
 
 // 设置 › AI › 简报和推荐: 每天简报 and 论文推荐, each turned on, run now against stand-ins on this machine (DeepSeek's
 // and arXiv's: the test server asks no other), how it went said, what it kept read in the page.
@@ -62,8 +62,7 @@ test('简报和推荐: a brief made now from the day’s conversation, read here
 	const stand = await standIns();
 	try {
 		await openRetainNote(page);
-		expect(await put(page, '/api/retainnote/panel-models', { provider: 'deepseek', baseUrl: stand.model, apiKey: 'test-key' })).toBe(true);
-		expect(await put(page, '/api/retainnote/panel-models', { provider: 'claude-account' })).toBe(true);
+		deepSeekStandIn(stand.model);
 		// The test server asks arXiv's stand-in only when the settings name one of this machine.
 		const saved = JSON.parse(readFileSync(settingsFile(), 'utf8'));
 		writeFileSync(settingsFile(), JSON.stringify({ ...saved, interestFinder: { arxivUrl: stand.arxiv } }));
@@ -124,8 +123,7 @@ test('简报和推荐: a brief made now from the day’s conversation, read here
 		await shown.locator('#found-run').click();
 		await expect(shown.locator('#found-last-run')).toContainText('没有没看过的新论文', { timeout: 20_000 });
 	} finally {
-		await put(page, '/api/retainnote/panel-models', { provider: 'deepseek', apiKey: '', baseUrl: '' }).catch(() => {});
-		await put(page, '/api/retainnote/panel-models', { provider: 'claude-account' }).catch(() => {});
+		deepSeekStandIn(false);
 		if (existsSync(settingsFile())) {
 			const { dailyBrief, interestFinder, ...rest } = JSON.parse(readFileSync(settingsFile(), 'utf8'));
 			writeFileSync(settingsFile(), JSON.stringify(rest));

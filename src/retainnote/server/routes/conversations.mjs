@@ -7,7 +7,7 @@ import { InlineAi } from '@blog/agents/inline-ai.mjs';
 import { SessionImport, sessionRoots } from '@blog/agents/session-import.mjs';
 import { CHAT_FILE_LIMIT, openGeneratedFile } from '@blog/agents/attachments.mjs';
 import { accountsLoggedIn } from '../ai/panel-models.mjs';
-import { isClaude, isCodex, isPi } from '../ai/panel-conversations.mjs';
+import { kindOf } from '../ai/panel-conversations.mjs';
 import { AGENT_PRESETS, OPENCODE } from '../ai/agent-settings.mjs';
 import { retainnoteSideSession } from '../ai/retainnote-agents.mjs';
 import { transcriptOf } from '../ai/chat-digest.mjs';
@@ -39,8 +39,8 @@ const INLINE_MEDIA = new Set(['.pdf', '.png', '.jpg', '.jpeg', '.gif', '.webp', 
  * @param {import('../api.mjs').RetainNoteApi} api
  * @param {import('./index.mjs').RetainNote} retainnote
  */
-export function conversationRoutes(api, { blogRoot, conversations, answerRendering = null, delegations = null, groupChats = null, chatLibrary, memory, memorySuggest, agentSettings, panelModels, deepseekAccount, opencode, acpCatalog, opencodeCredentials, panel, articles, articleFolder, markDesktopTurn }) {
-	const { used, agents, piModels, codexServices, startOf, awake, billingOf } = panel;
+export function conversationRoutes(api, { blogRoot, conversations, answerRendering = null, delegations = null, groupChats = null, chatLibrary, memory, memorySuggest, agentSettings, deepseekAccount, opencode, acpCatalog, opencodeCredentials, panel, articles, articleFolder, markDesktopTurn }) {
+	const { used, agents, aiServices, startOf, awake, billingOf } = panel;
 	openCodeProviderRoutes(api, opencodeCredentials);
 
 	api.get('/conversations', async () => {
@@ -49,7 +49,7 @@ export function conversationRoutes(api, { blogRoot, conversations, answerRenderi
 			// pi first, those turned on in 设置 › AI after it; which ones talk to the services of 设置 › AI (their
 			// models listed by service in the model menu).
 			// How each is paid for (同时问's 免费 / 按量 / 账号).
-			agents: await Promise.all(known.listed.map(async (agent) => ({ id: agent.id, name: agent.name, kind: isClaude(agent) ? 'claude' : isPi(agent) ? 'pi' : isCodex(agent) ? 'codex' : 'other', ...(billingOf ? { billing: await billingOf(agent).catch(() => null) } : {}) }))),
+			agents: await Promise.all(known.listed.map(async (agent) => ({ id: agent.id, name: agent.name, kind: kindOf(agent) ?? 'other', ...(billingOf ? { billing: await billingOf(agent).catch(() => null) } : {}) }))),
 			default: known.default,
 			conversations: await conversations.list(),
 		};
@@ -165,30 +165,26 @@ export function conversationRoutes(api, { blogRoot, conversations, answerRenderi
 		const session = await groupChats.create(members, maxRounds);
 		return reply(201, session.summary());
 	});
-	// Gone on with by another service (Claude Code's, pi's, Codex's: with its `model`) or another agent: its agent
-	// started again for it, what was said kept (told to another agent where it is). Codex's service is the
-	// conversation's own, and the one a new conversation of Codex begins on.
+	// Gone on with by another service (of 设置 › AI › 服务, or the AI's own setting: with its `model`) or another agent:
+	// its agent started again for it, what was said kept (told to another agent where it is). The service is the
+	// conversation's own, and the one a new conversation of its AI begins on; another AI begins on the one it used last.
 	api.post('/conversations/:id/switch', async ({ params, json }) => {
 		const { agent: wanted, provider, model } = await json();
 		const session = await conversations.find(params.id);
 		if (session.state === 'running' || session.state === 'starting') throw refuse(409, t('它还在做事：等它做完再换'));
 		const agent = (await agents()).find((candidate) => candidate.id === (typeof wanted === 'string' && wanted ? wanted : session.agent.id));
 		if (!agent) throw refuse(404, t('没有能在面板里用的 AI「{id}」', { id: wanted }));
-		if (typeof provider === 'string' && provider) {
-			if (isClaude(agent)) {
-				if (!(await panelModels.usable(provider))) throw refuse(409, t('这个模型来源还没有 key：在 AI 面板的 ⚙ 里填'));
-				await panelModels.set({ provider });
-			} else if (isPi(agent)) {
-				await piModels.set({ provider });
-			} else if (isCodex(agent)) {
-				if (!(await codexServices.usable(provider))) throw refuse(404, t('没有这个 Codex 服务：在「设置 › AI › Codex」里加'));
-				await codexServices.use(provider);
-			}
-		}
-		const codex = isCodex(agent) ? { service: typeof provider === 'string' && provider ? provider : null, model: typeof model === 'string' && model ? model : null } : {};
+		const kind = kindOf(agent);
+		const chosenModel = typeof model === 'string' && model ? model : null;
+		let service = null;
+		if (kind && typeof provider === 'string' && provider) {
+			if (!(await aiServices.usable(kind, provider))) throw refuse(404, t('没有这个服务：在「设置 › AI › 服务」里加'));
+			await aiServices.use(kind, provider, chosenModel ?? '');
+			service = provider;
+		} else if (kind && agent.id !== session.agent.id) service = (await aiServices.last(kind)).service;
 		session.sleep();
 		if (agent.id !== session.agent.id) session.handTo(agent);
-		return (await awake(params.id, codex)).summary();
+		return (await awake(params.id, kind ? { service, model: chosenModel } : {})).summary();
 	});
 	/**
 	 * The page's account of where the author is, made the agent's: each article by its file from blog/, as it is there,
@@ -468,22 +464,23 @@ export function conversationRoutes(api, { blogRoot, conversations, answerRenderi
 		await chatLibrary?.forget(params.id).catch(() => {});
 		return { id: params.id };
 	});
-	// Which service Claude Code talks to, its key and models; whether the accounts are logged in; the service tried.
-	api.get('/panel-models', () => panelModels.shown());
-	api.put('/panel-models', async ({ json }) => panelModels.set(await json()));
-	api.post('/panel-models/check', () => panelModels.check());
+	// Whether the accounts (Claude's, ChatGPT's) are logged in.
 	api.get('/panel-models/accounts', () => accountsLoggedIn(conversations.binFolder));
-	// Codex's: its services (the key of each kept here, never shown), each tried as Codex talks to it (its Responses API)
-	// before it is saved; one let go; the one a new conversation begins on.
-	api.get('/panel-models/codex', () => codexServices.shown());
-	api.post('/panel-models/codex', async ({ json }) => codexServices.save(await json()));
-	api.post('/panel-models/codex/check', async ({ json }) => codexServices.check(await json()));
-	api.post('/panel-models/codex/use', async ({ json }) => codexServices.use((await json()).id));
-	api.post('/panel-models/codex/:id/delete', ({ params }) => codexServices.remove(params.id));
-	// pi's: the service and its key; tried with a word, its models listed.
-	api.get('/panel-models/pi', () => piModels.shown());
-	api.put('/panel-models/pi', async ({ json }) => piModels.set(await json()));
-	api.post('/panel-models/pi/check', () => piModels.check());
+	// 设置 › AI › 服务 (ai-services.mjs): the services every AI that speaks what they speak uses, the key of each kept
+	// here (never shown); one tried (its models listed, a word asked by each API) before it is saved; its models listed
+	// again; what is changed of it without asking it; one let go; which one each AI's new conversations begin on; what
+	// the model menu offers an AI.
+	api.get('/ai-services', () => aiServices.shown());
+	api.post('/ai-services', async ({ json }) => aiServices.save(await json()));
+	api.post('/ai-services/check', async ({ json }) => aiServices.check(await json()));
+	api.post('/ai-services/use', async ({ json }) => {
+		const { agent, service, model } = await json();
+		return aiServices.use(String(agent ?? ''), String(service ?? ''), typeof model === 'string' ? model : '');
+	});
+	api.get('/ai-services/for/:agent', ({ params }) => aiServices.forAgent(params.agent));
+	api.post('/ai-services/:id/update', async ({ params, json }) => aiServices.update(params.id, await json()));
+	api.post('/ai-services/:id/refresh', ({ params }) => aiServices.refresh(params.id));
+	api.post('/ai-services/:id/delete', ({ params }) => aiServices.remove(params.id));
 	// 用 DeepSeek 账号登录 (deepseek-account.mjs): whether it is downloaded and signed in; downloading it; signing in (the
 	// DeepSeek page to open, the rest in status); a sign-in let go; signing out. The author's language and time zone go
 	// with a sign-in (DeepSeek's page is in it).

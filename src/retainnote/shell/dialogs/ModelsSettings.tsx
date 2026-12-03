@@ -1,33 +1,32 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ChartColumnBig, Coins, EyeOff, Plus, RotateCcw, ScanSearch, ScanText, Search, SlidersHorizontal, Star, UserRound } from 'lucide-react';
+import { ChartColumnBig, Coins, EyeOff, Plus, RotateCcw, ScanSearch, ScanText, Search, Server, SlidersHorizontal, Star, UserRound } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
 import { NativeSelect, NativeSelectOption } from '@retainnote/ui/native-select';
 import { Switch } from '@retainnote/ui/switch';
 import type { AiSettingsShown } from '../../api/client';
-import { checkPanelModels, codexServices, listAgents, panelAccounts, panelModels, piModels, saveAgents, saveGoOnAfterRestart, savePanelDefault, savePanelModels, type AgentsShown, type CodexServicesShown, type DeepSeekAccountShown, type OpenCodeShown, type PanelAccounts, type PanelModelsShown } from '../../api/client';
+import { aiServices, listAgents, panelAccounts, saveAgents, saveGoOnAfterRestart, savePanelDefault, type AgentsShown, type AiServicesShown, type DeepSeekAccountShown, type OpenCodeShown, type PanelAccounts, type ServiceKind } from '../../api/client';
 import { fuzzyFilter } from '../../common/fuzzy-find';
 import { AgentLogo } from '../../ai/logos/AgentLogo';
 import { AgentCatalog } from './AgentCatalog';
 import { AiSettings } from './AiSettings';
 import { CheapModelLine } from './CheapModelSettings';
-import { CodexServicesSettings } from './CodexSettings';
 import { AgentPanelCard } from './agent-panel-layout';
 import { DeepSeekAccountSettings } from './DeepSeekAccountSettings';
 import { errorText, Status } from './Frame';
 import { OpenCodeSettings } from './OpenCodeSettings';
-import { PiSettings, type PiShown } from './PiSettings';
+import { AgentServices, ServicesSettings } from './ServicesSettings';
 import { SemanticSettings } from './SemanticSettings';
 import { Fold, Hint, StateIcon, usePointed } from './settings-parts';
 import { USAGE_COUNTED, UsageSettings } from './UsageSettings';
-import { Account, CLAUDE_LOGIN, CODEX_LOGIN, Field, KeyLink, Result, failure, quiet, type Line, type Said } from './models-parts';
+import { Account, CLAUDE_LOGIN, CODEX_LOGIN, Result, quiet, type Line, type Said } from './models-parts';
 
 /** What 设置 › AI asks of the AI panel (ai/panel/panel-state.ts makes it, wiring/ai-chat.ts gives it, ask.ts keeps it). */
 export type ModelsHost = {
 	/** Runs a command in the 终端 tab (an account's login, which asks in the browser and the terminal). */
 	runInTerminal(command: string): void;
-	/** A service was saved for `agent` (claude, pi, codex): a conversation begun with it from now on uses it. */
+	/** The service `agent` (claude, pi, codex, opencode) begins on was chosen: a conversation begun with it from now on uses it. */
 	saved(agent: string, name: string): void;
 	/** Signed in to an account (DeepSeek), or one ready to use (OpenCode): its AI is now among the panel's, and the panel goes on with it; `said` in the toast (else 「已登录…」). */
 	connected(agent: string, name: string, said?: string): void;
@@ -44,20 +43,21 @@ type Standing = { word: string; tone: 'ok' | 'todo' | 'busy' | 'off' };
  * (识别图片, 按意思搜, 用量: each its old part's name, `#settings-<it>` as it was), the registry's AIs to connect.
  */
 const CATALOG = 'catalog';
+const SERVICES = 'ai-services';
 const GENERAL = 'general';
 const VISION = 'ai-vision';
 const SEMANTIC = 'ai-search';
 const USAGE = 'ai-usage';
-const FOOT = [GENERAL, VISION, SEMANTIC, USAGE, CATALOG];
+const FOOT = [SERVICES, GENERAL, VISION, SEMANTIC, USAGE, CATALOG];
 
 /** RetainNote's own AIs, the easiest first: free with no login, an account in the browser, a key, a subscription's accounts. */
 function builtIns(): Entry[] {
 	return [
 		{ key: 'opencode', agent: 'opencode', name: 'OpenCode', about: t('免费模型：不用登录，不用填 key。RetainNote 自带，第一次用时下载。'), switchable: true },
 		{ key: 'deepseek', agent: 'deepseek-harness', name: 'DeepSeek', badge: t('推荐'), about: t('用你的 DeepSeek 账号登录就能用：不用填 API key，按用量从账号余额里扣钱，价格便宜。'), switchable: true },
-		{ key: 'pi', agent: 'pi', name: 'pi', about: t('RetainNote 自带的 AI，AI 面板默认用它：选一家模型，填上那家的 API key 就能用。'), switchable: false },
-		{ key: 'claude', agent: 'claude', name: 'Claude Code', about: t('用 Claude 账号，或者说 Anthropic 接口的服务（填 key）。'), switchable: true },
-		{ key: 'codex', agent: 'codex', name: 'Codex', about: t('用 ChatGPT 账号登录，或者接支持 OpenAI Responses 接口的服务（填 key），可以加好几家。'), switchable: true },
+		{ key: 'pi', agent: 'pi', name: 'pi', about: t('RetainNote 自带的 AI，AI 面板默认用它：「服务」里加的每一家它都能用，或者用它在这台电脑上自己的设置。'), switchable: false },
+		{ key: 'claude', agent: 'claude', name: 'Claude Code', about: t('用 Claude 账号，或者「服务」里说 Anthropic 接口的那几家。'), switchable: true },
+		{ key: 'codex', agent: 'codex', name: 'Codex', about: t('用 ChatGPT 账号登录，或者「服务」里说 OpenAI Responses 接口的那几家。'), switchable: true },
 	];
 }
 
@@ -65,7 +65,8 @@ function builtIns(): Entry[] {
  * The card asked for (`openSettings('ai', card)`, or found by 设置's search) as what it chooses in the list: an AI's id is
  * taken for its card too; 新对话默认用 and 重启后接着做 are 通用's.
  */
-const keyOf = (card: string | undefined) => (card === 'deepseek-harness' ? 'deepseek' : card === 'agents-default' || card === 'agents-go-on' || card === 'agents-cheap-model' ? GENERAL : card || '');
+const keyOf = (card: string | undefined) =>
+	card === 'deepseek-harness' ? 'deepseek' : card === 'agents-default' || card === 'agents-go-on' || card === 'agents-cheap-model' ? GENERAL : card?.startsWith('agent-services-') ? card.slice('agent-services-'.length) : card || '';
 
 /** A standing as a small icon: green when it can answer, amber when something is to be done first, turning while busy. */
 function Dot({ tone }: { tone: Standing['tone'] }) {
@@ -104,112 +105,13 @@ function SeeAlso({ said, label, onGo }: { said: string; label: string; onGo(): v
 	);
 }
 
-/**
- * Claude Code: the Claude account (with its login), or a service that speaks Anthropic's API (Anthropic with a key,
- * DeepSeek, Kimi, 智谱, 通义千问, MiniMax, another address), its key and models, tried with a word and saved. `shown`,
- * `onShown`: what is saved, kept by the page (its list says from it whether Claude Code can answer).
- */
-function ClaudeCodeSettings({ shown, onShown, line, accountSaid, readFailed, onLogin, onLook, host }: { shown: PanelModelsShown | null; onShown(next: PanelModelsShown): void; line: Line; accountSaid: Said; readFailed: string; onLogin(command: string): void; onLook(): void; host: ModelsHost | null }) {
-	const [provider, setProvider] = useState('');
-	const [fields, setFields] = useState({ baseUrl: '', apiKey: '', main: '', fast: '' });
-	const [said, say] = useState(quiet);
-	const [checking, setChecking] = useState(false);
-	const current = shown?.providers.find((entry) => entry.id === provider);
-	const isAccount = current?.id === 'claude-account';
-
-	/** The fields of the service chosen in the list: as saved (the key never), the preset's suggestions as placeholders. */
-	function choose(id: string, from = shown): void {
-		setProvider(id);
-		const entry = from?.providers.find((candidate) => candidate.id === id);
-		if (entry && entry.id !== 'claude-account') setFields({ baseUrl: entry.baseUrl, apiKey: '', main: entry.main, fast: entry.fast === entry.main ? '' : entry.fast });
-		say(quiet);
-	}
-	useEffect(() => {
-		if (shown && !provider) choose(shown.chosen, shown);
-	}, [shown]);
-	useEffect(() => {
-		if (readFailed) say({ text: readFailed, tone: 'error' });
-	}, [readFailed]);
-
-	/** Saves the service chosen, with what was typed (a key left empty is kept). */
-	async function store(): Promise<boolean> {
-		if (!current) return false;
-		try {
-			const saved = await savePanelModels({
-				provider: current.id,
-				...(isAccount ? {} : { baseUrl: fields.baseUrl, main: fields.main, fast: fields.fast }),
-				...(fields.apiKey.trim() ? { apiKey: fields.apiKey.trim() } : {}),
-			});
-			onShown(saved);
-			choose(current.id, saved);
-			return true;
-		} catch (error) {
-			say(failure(error, t('没能保存')));
-			return false;
-		}
-	}
-
-	const field = (key: keyof typeof fields) => ({ value: fields[key], onChange: (event: { target: { value: string } }) => setFields({ ...fields, [key]: event.target.value }), spellCheck: false });
-
+/** Claude Code's own setting: the Claude account, with its login. */
+function ClaudeAccount({ line, accountSaid, onLogin, onLook }: { line: Line; accountSaid: Said; onLogin(command: string): void; onLook(): void }) {
 	return (
-		<AgentPanelCard data-testid="models-claude" data-settings-card="claude" title={t('模型从哪家来')}>
+		<AgentPanelCard data-testid="models-claude" data-settings-card="claude" icon={UserRound} title={t('Claude 账号（订阅）')}>
 			<div className="ai-sheet is-in-settings">
-				<select className="ai-sheet-provider" aria-label={t('模型来源')} value={provider} onChange={(event) => choose(event.target.value)}>
-					{shown?.providers.map((entry) => (
-						<option key={entry.id} value={entry.id}>
-							{entry.name}
-						</option>
-					))}
-				</select>
-				<Account line={line} hidden={!isAccount} onLogin={onLogin} onLook={onLook} />
-				<div className="ai-sheet-keyed" hidden={isAccount}>
-					<Field label={t('接口地址')}>
-						<input type="url" placeholder={current?.suggested.baseUrl || 'https://…/anthropic'} {...field('baseUrl')} />
-					</Field>
-					<Field label="API key" hint={<KeyLink url={current?.keyUrl} />}>
-						<input type="password" autoComplete="off" placeholder={current?.hasKey ? t('已保存（不改就留空）') : t('粘贴 API key')} {...field('apiKey')} />
-					</Field>
-					<Field label={t('主模型')}>
-						<input placeholder={current?.suggested.main || (current?.id === 'anthropic' ? t('留空：用 Claude 自己的模型列表') : t('模型名'))} {...field('main')} />
-					</Field>
-					<Field label={t('快速模型（小事和子任务）')}>
-						<input placeholder={t('留空：和主模型一样')} {...field('fast')} />
-					</Field>
-				</div>
-				<div className="ai-sheet-actions">
-					<button title={t('模型名各家常改，以它们官网为准；填好点「检查」，用一句话试一下。')}
-						type="button"
-						hidden={isAccount}
-						disabled={checking}
-						onClick={async () => {
-							if (!(await store())) return;
-							say({ text: t('正在问一句…'), tone: '' });
-							setChecking(true);
-							try {
-								const answer = await checkPanelModels();
-								say({ text: t('能用：{model} 回答了「{answer}」', { model: answer.model, answer: answer.answered.slice(0, 40) }), tone: 'ok' });
-							} catch (error) {
-								say(failure(error, t('不能用')));
-							} finally {
-								setChecking(false);
-							}
-						}}
-					>
-						{t('检查')}
-					</button>
-					<button
-						type="button"
-						className="is-primary"
-						onClick={async () => {
-							if (!(await store())) return;
-							say({ text: t('已保存；新开的对话会用它。'), tone: 'ok' });
-							host?.saved('claude', current?.name ?? '');
-						}}
-					>
-						{t('保存')}
-					</button>
-				</div>
-				<Result said={said.text || !isAccount ? said : accountSaid} />
+				<Account line={line} onLogin={onLogin} onLook={onLook} />
+				<Result said={accountSaid} />
 			</div>
 		</AgentPanelCard>
 	);
@@ -242,12 +144,8 @@ export function ModelsSettings({ host, card, begin, vision, onCheap }: { host: M
 	const [agentsSaid, setAgentsSaid] = useState({ text: '', error: false });
 	const [opencode, setOpenCode] = useState<OpenCodeShown | null>(null);
 	const [deepseek, setDeepSeek] = useState<DeepSeekAccountShown | null>(null);
-	const [pi, setPi] = useState<PiShown | null>(null);
-	const [piFailed, setPiFailed] = useState('');
-	const [claude, setClaude] = useState<PanelModelsShown | null>(null);
-	const [claudeFailed, setClaudeFailed] = useState('');
-	const [codex, setCodex] = useState<CodexServicesShown | null>(null);
-	const [codexFailed, setCodexFailed] = useState('');
+	const [services, setServices] = useState<AiServicesShown | null>(null);
+	const [servicesFailed, setServicesFailed] = useState('');
 	const [accounts, setAccounts] = useState<PanelAccounts | null>(null);
 	const [claudeLine, setClaudeLine] = useState<Line>('');
 	const [codexLine, setCodexLine] = useState<Line>('');
@@ -279,9 +177,7 @@ export function ModelsSettings({ host, card, begin, vision, onCheap }: { host: M
 	// Opened: what is saved, the AIs on, whether the accounts are logged in; the AIs again on coming back to the window.
 	useEffect(() => {
 		void loadAgents();
-		panelModels().then(setClaude, (error: unknown) => setClaudeFailed(errorText(error, t('读不到设置'))));
-		piModels().then(setPi, (error: unknown) => setPiFailed(errorText(error, t('读不到设置'))));
-		codexServices().then(setCodex, (error: unknown) => setCodexFailed(errorText(error, t('读不到设置'))));
+		aiServices().then(setServices, (error: unknown) => setServicesFailed(errorText(error, t('读不到设置'))));
 		void lookAtAccounts();
 		const back = () => document.visibilityState === 'visible' && void loadAgents();
 		window.addEventListener('focus', back);
@@ -357,25 +253,25 @@ export function ModelsSettings({ host, card, begin, vision, onCheap }: { host: M
 				return deepseek.signedIn ? ok : { word: t('要登录'), tone: 'todo' };
 			}
 			case 'pi': {
-				const chosen = pi?.providers.find((each) => each.id === pi.chosen);
-				if (!chosen) return null;
-				if (!chosen.env) return { word: t('用本机设置'), tone: 'ok' };
-				return chosen.hasKey ? ok : { word: t('要填 key'), tone: 'todo' };
+				if (!services) return null;
+				const last = services.last.pi.service;
+				if (last === services.own.pi.id) return { word: t('用本机设置'), tone: 'ok' };
+				return services.services.some((each) => each.id === last) ? ok : { word: t('服务已删掉'), tone: 'todo' };
 			}
 			case 'claude': {
-				if (!agents || !claude) return null;
+				if (!agents || !services) return null;
 				if (!on) return off;
-				if (claude.chosen === 'claude-account') {
+				if (services.last.claude.service === services.own.claude.id) {
 					if (!accounts) return null;
 					return accounts.claude.missing ? { word: t('没装好'), tone: 'todo' } : accounts.claude.loggedIn ? ok : { word: t('要登录'), tone: 'todo' };
 				}
-				return claude.providers.find((each) => each.id === claude.chosen)?.hasKey ? ok : { word: t('要填 key'), tone: 'todo' };
+				return services.services.some((each) => each.id === services.last.claude.service) ? ok : { word: t('服务已删掉'), tone: 'todo' };
 			}
 			case 'codex':
-				if (!agents) return null;
+				if (!agents || !services) return null;
 				if (!on) return off;
-				// On a service of its own (tried before it was saved): it can answer, logged in or not.
-				if (codex && codex.last !== codex.own.id) return ok;
+				// On a service (tried before it was saved): it can answer, logged in or not.
+				if (services.last.codex.service !== services.own.codex.id) return services.services.some((each) => each.id === services.last.codex.service) ? ok : { word: t('服务已删掉'), tone: 'todo' };
 				if (!accounts) return null;
 				return accounts.codex.missing ? { word: t('没装好'), tone: 'todo' } : accounts.codex.loggedIn ? ok : { word: t('要登录'), tone: 'todo' };
 			default:
@@ -447,6 +343,13 @@ export function ModelsSettings({ host, card, begin, vision, onCheap }: { host: M
 			{trailing}
 		</li>
 	);
+	/** In an AI's settings, the services of 服务 it can use, which one its new conversations begin on. */
+	const agentServices = (kind: ServiceKind) => (
+		<>
+			{servicesFailed && <Result said={{ text: servicesFailed, tone: 'error' }} />}
+			<AgentServices kind={kind} shown={services} onShown={setServices} onAdd={() => choose(SERVICES)} host={host} />
+		</>
+	);
 	const footIcon = (Icon: typeof Plus) => (
 		<span className="grid size-4 flex-none place-items-center text-muted-foreground">
 			<Icon className="size-4" aria-hidden />
@@ -477,7 +380,8 @@ export function ModelsSettings({ host, card, begin, vision, onCheap }: { host: M
 					</ul>
 					{!listed.length && <p className="px-2 text-(length:--retainnote-fs-caption) text-muted-foreground">{t('没有找到「{query}」', { query: query.trim() })}</p>}
 					<ul id="config-foot" className="grid gap-0.5 border-t border-border pt-2">
-						{row(GENERAL, footIcon(SlidersHorizontal), t('通用'), null)}
+						{row(SERVICES, footIcon(Server), t('服务'), services ? { word: services.services.length ? t('{count} 家', { count: services.services.length }) : t('还没有'), tone: services.services.length ? 'ok' : 'todo' } : null)}
+							{row(GENERAL, footIcon(SlidersHorizontal), t('通用'), null)}
 						{row(VISION, footIcon(ScanText), t('识别图片'), null)}
 						{row(SEMANTIC, footIcon(ScanSearch), t('按意思搜'), null)}
 						{row(USAGE, footIcon(ChartColumnBig), t('用量'), null)}
@@ -501,6 +405,7 @@ export function ModelsSettings({ host, card, begin, vision, onCheap }: { host: M
 								onShown={setOpenCode}
 							/>
 						</div>
+						{agentServices('opencode')}
 					</section>
 
 					<section className={pane('deepseek')} data-config-pane="deepseek" aria-label="DeepSeek">
@@ -520,14 +425,16 @@ export function ModelsSettings({ host, card, begin, vision, onCheap }: { host: M
 
 					<section className={pane('pi')} data-config-pane="pi" aria-label="pi">
 						<PaneHead icon={<AgentLogo id="pi" name="pi" />} name="pi" about={ourOwn('pi').about} standing={standingOf(ourOwn('pi'))} />
-						{piFailed && <Result said={{ text: piFailed, tone: 'error' }} />}
-						<PiSettings shown={pi} onShown={setPi} host={host} />
+						<div className="grid gap-3" data-testid="models-pi" data-settings-card="pi">
+							{agentServices('pi')}
+						</div>
 					</section>
 
 					<section className={pane('claude')} data-config-pane="claude" aria-label="Claude Code">
 						<PaneHead icon={<AgentLogo id="claude" name="Claude Code" />} name="Claude Code" about={ourOwn('claude').about} standing={standingOf(ourOwn('claude'))} />
 						{offNotice(ourOwn('claude'))}
-						<ClaudeCodeSettings shown={claude} onShown={setClaude} line={claudeLine} accountSaid={accountSaid} readFailed={claudeFailed} onLogin={login} onLook={look} host={host} />
+						<ClaudeAccount line={claudeLine} accountSaid={accountSaid} onLogin={login} onLook={look} />
+						{agentServices('claude')}
 						<SeeAlso said={t('用 ChatGPT 的订阅？')} label={t('去 Codex 登录')} onGo={() => choose('codex')} />
 					</section>
 
@@ -540,8 +447,13 @@ export function ModelsSettings({ host, card, begin, vision, onCheap }: { host: M
 								<Result said={accountSaid} />
 							</div>
 						</AgentPanelCard>
-						<CodexServicesSettings shown={codex} onShown={setCodex} readFailed={codexFailed} host={host} />
+						{agentServices('codex')}
 						<SeeAlso said={t('用 Claude 的订阅？')} label={t('去 Claude Code 登录')} onGo={() => choose('claude')} />
+					</section>
+
+					<section className={pane(SERVICES)} data-config-pane={SERVICES} aria-label={t('服务')}>
+						<PaneHead icon={<Server className="size-4" aria-hidden />} name={t('服务')} about={t('模型服务（DeepSeek、Kimi、OpenAI、OpenRouter……）加在这里一次，pi、Claude Code、Codex、OpenCode 里说得通的都能用；每个对话用哪家，在 AI 面板的模型菜单里选。')} />
+						<ServicesSettings shown={services} onShown={setServices} readFailed={servicesFailed} />
 					</section>
 
 					{connected.map((entry) => (

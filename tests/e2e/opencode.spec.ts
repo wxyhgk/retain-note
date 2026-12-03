@@ -1,4 +1,4 @@
-import { rmSync } from 'node:fs';
+import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
@@ -18,8 +18,8 @@ test.beforeEach(() => rmSync(settingsFile(), { force: true }));
 test.afterEach(() => rmSync(settingsFile(), { force: true }));
 
 test('nothing that can answer yet: 免费用 OpenCode, one click, and the panel goes on with it on a free model, no login', async ({ page, request }) => {
-	// pi set to DeepSeek's service, no key given: nothing can answer.
-	expect((await request.put('/api/retainnote/panel-models/pi', { data: { provider: 'deepseek' } })).ok()).toBe(true);
+	// pi's new conversations on a service deleted since (not there): nothing can answer.
+	writeFileSync(settingsFile(), JSON.stringify({ aiServices: { services: [], last: { pi: { service: 'svc-gone' } } } }));
 	await openRetainNote(page);
 	await page.locator('#side-tab-ai').click();
 	await welcome(page).getByRole('radio', { name: 'pi' }).click();
@@ -52,7 +52,7 @@ test('设置 › AI: OpenCode first, found on this machine with its version; wha
 });
 
 test('not on this machine yet: 免费用 OpenCode downloads RetainNote’s own (its progress shown), then the panel is on it', async ({ page, request }) => {
-	expect((await request.put('/api/retainnote/panel-models/pi', { data: { provider: 'deepseek' } })).ok()).toBe(true);
+	writeFileSync(settingsFile(), JSON.stringify({ aiServices: { services: [], last: { pi: { service: 'svc-gone' } } } }));
 	// The server as on a machine with none, downloading it (opencode-program.mjs downloads; its own tests try that):
 	// none, then two looks while it comes, then there. Once there, the stand-in is what runs.
 	let installAsked = false;
@@ -86,7 +86,7 @@ test('not on this machine yet: 免费用 OpenCode downloads RetainNote’s own (
 });
 
 test('its models in the menu by their makers, with their logos: Muse Spark through Cloudflare’s gateway is Meta’s, a name that says no maker’s under 其他', async ({ page, request }) => {
-	expect((await request.put('/api/retainnote/panel-models/pi', { data: { provider: 'deepseek' } })).ok()).toBe(true);
+	writeFileSync(settingsFile(), JSON.stringify({ aiServices: { services: [], last: { pi: { service: 'svc-gone' } } } }));
 	await openRetainNote(page);
 	await page.locator('#side-tab-ai').click();
 	await welcome(page).getByRole('radio', { name: 'pi' }).click();

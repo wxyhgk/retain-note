@@ -100,7 +100,7 @@ test('the search finds cards, not pages: ↵ shows the first one’s page and po
 
 	// By what they are about, not only their names; each says its page.
 	await search.fill('key');
-	await expect(results.locator('span:first-of-type')).toHaveText(['pi', 'Claude Code', '识别图片', 'Notion']);
+	await expect(results.locator('span:first-of-type')).toHaveText(['服务', 'Claude Code', '识别图片', 'Notion']);
 	await expect(results.nth(2)).toContainText('AI');
 	await expect(results.nth(3)).toContainText('连接');
 	await expect(dialog.locator('nav [data-section]')).toHaveCount(0);
@@ -187,7 +187,7 @@ test('the parts’ old names still land on their cards: page shown, fold opened,
 	await expect(pointedAt(page, 'pi')).toHaveClass(/is-pointed/u);
 });
 
-test('自动帮你做 says what it needs: a cheap model (自动: DeepSeek’s, by a key for Claude Code or pi); 去填 key goes there', async ({ page }) => {
+test('自动帮你做 says what it needs: a cheap model (自动: DeepSeek’s, by a DeepSeek service of 设置 › AI › 服务); 去填 key goes there', async ({ page }) => {
 	await openRetainNote(page);
 	const auto = await openSettings(page, 'auto');
 	const note = auto.locator('#cheap-model-line');
@@ -199,7 +199,7 @@ test('自动帮你做 says what it needs: a cheap model (自动: DeepSeek’s, b
 	await page.mouse.move(0, 0);
 	await note.locator('#settings-cheap-model-go').click();
 	await expect(page.locator('#settings-dialog nav [data-section="ai"]')).toHaveAttribute('aria-current', 'page');
-	await expect(page.locator('[data-config-key="pi"]')).toHaveAttribute('aria-current', 'true');
+	await expect(page.locator('[data-config-key="ai-services"]')).toHaveAttribute('aria-current', 'true');
 });
 
 test('设置 › AI: the AIs beside pi in the AI panel, each on or off from its row', async ({ page }) => {

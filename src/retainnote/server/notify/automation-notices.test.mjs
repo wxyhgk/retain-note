@@ -11,7 +11,7 @@ import { splitQuiet } from '@blog/agents/quiet.mjs';
 import { AgentSettings } from '../ai/agent-settings.mjs';
 import { agentDispatch } from '../ai/automation-dispatch.mjs';
 import { Automations } from '../ai/automations.mjs';
-import { PanelModels } from '../ai/panel-models.mjs';
+import { AiServices } from '../ai/ai-services.mjs';
 import { panelConversations } from '../ai/panel-conversations.mjs';
 import { retainnoteTell } from '../ai/retainnote-agents.mjs';
 import { automationNotice } from './automation-notices.mjs';
@@ -40,7 +40,7 @@ async function setUp(t) {
 		notices.stop();
 		notifier.stop();
 	});
-	const panel = panelConversations({ blogRoot, conversations, agentSettings, panelModels: new PanelModels(settingsFile), drive: { root: async () => null }, programEnv: () => ({ PATH: process.env.PATH ?? '' }) });
+	const panel = panelConversations({ blogRoot, conversations, agentSettings, aiServices: new AiServices(settingsFile), drive: { root: async () => null }, programEnv: () => ({ PATH: process.env.PATH ?? '' }) });
 	const sending = [];
 	const automations = new Automations({
 		file: join(root, 'chats', 'automations.json'),

@@ -1,292 +1,389 @@
 {
-	"$comment": "The services and models the RetainNote offers (their names change often: kept here, out of the code). claudeCode: what the AI panel's Claude Code can talk to (server/ai/panel-models.mjs); keyStyle is how the key is sent (bearer: ANTHROPIC_AUTH_TOKEN, x-api-key: ANTHROPIC_API_KEY); main and fast are first suggestions, changed in the panel. checkModel: the model a service is tried with when none is given. pi: the services of pi's own catalog, by the variable pi reads its key from (pi-own: as pi is set up on this machine); group is where 设置 › AI lists it (cn 国内, global 国外, relay 中转, local 本机), short its name there when the whole is long (its group says 国内), site the line under its name, words what else a search finds it by. aiSettings: the model 识图 asks when none is set, by kind of service (server/ai/ai-settings.mjs). codex: the kinds of service the AI panel's Codex can be given besides its own setting (server/ai/codex-services.mjs), each one that speaks OpenAI's Responses API: its address, where its key is got and a model to suggest first; the author adds as many as they like. cheap (of a pi service): how RetainNote's own small jobs ask it with the key saved for pi, when the author chose it for them (server/ai/cheap-model.mjs): api anthropic (/v1/messages) or openai (/chat/completions), its address, keyStyle (anthropic: bearer or x-api-key), models suggested first; a service without it is not offered there.",
-	"claudeCode": [
-		{
-			"id": "claude-account",
-			"name": "Claude 账号（订阅）",
-			"baseUrl": "",
-			"keyStyle": "x-api-key",
-			"main": "",
-			"fast": "",
-			"keyUrl": ""
-		},
-		{
-			"id": "anthropic",
-			"name": "Anthropic API key",
-			"baseUrl": "https://api.anthropic.com",
-			"keyStyle": "x-api-key",
-			"main": "",
-			"fast": "",
-			"keyUrl": "https://platform.claude.com/settings/keys"
-		},
+	"$comment": "The services and models the RetainNote offers (their names change often: kept here, out of the code). services: the kinds of service 设置 › AI › 服务 offers to add (server/ai/ai-services.mjs), the author adding as many as they like, each used by every AI that speaks what it speaks. group is where it is listed (cn 国内, global 国外, relay 中转, local 本机), short its name there when the whole is long, logo its maker (ai/logos/logos.ts), site the line under its name, words what else a search finds it by; openai its address for OpenAI's APIs (GET /models, POST /chat/completions, POST /responses), anthropic its address for Anthropic's (POST /v1/messages, GET /v1/models), keyStyle how the key is sent there (bearer: Authorization, ANTHROPIC_AUTH_TOKEN; x-api-key: ANTHROPIC_API_KEY); protocols what it is known to speak (tried again on 检查: chat, responses, anthropic); pi the provider of pi's own catalog it is (its models' context windows and prices taken from there); model and fast the models suggested first (Claude Code's main and fast tiers), cheap the one RetainNote's own small jobs ask (cheap-model.mjs); noKey: none needed (a model on this machine). checkModel: the model a service of Anthropic's is tried with when none is given. aiSettings: the model 识图 asks when none is set, by kind of service (server/ai/ai-settings.mjs).",
+	"services": [
 		{
 			"id": "deepseek",
 			"name": "DeepSeek",
-			"baseUrl": "https://api.deepseek.com/anthropic",
-			"keyStyle": "x-api-key",
-			"main": "deepseek-v4-pro",
-			"fast": "deepseek-flash",
-			"keyUrl": "https://platform.deepseek.com/api_keys"
-		},
-		{
-			"id": "kimi",
-			"name": "Kimi（月之暗面）",
-			"baseUrl": "https://api.moonshot.cn/anthropic",
-			"keyStyle": "bearer",
-			"main": "kimi-k3",
-			"fast": "kimi-k3",
-			"keyUrl": "https://platform.moonshot.cn/console/api-keys"
-		},
-		{
-			"id": "glm",
-			"name": "智谱 GLM",
-			"baseUrl": "https://open.bigmodel.cn/api/anthropic",
-			"keyStyle": "bearer",
-			"main": "glm-5.1",
-			"fast": "glm-4.5-air",
-			"keyUrl": "https://open.bigmodel.cn/usercenter/apikeys"
-		},
-		{
-			"id": "qwen",
-			"name": "通义千问（阿里云百炼）",
-			"baseUrl": "https://dashscope.aliyuncs.com/apps/anthropic",
-			"keyStyle": "bearer",
-			"main": "qwen3.5-plus",
-			"fast": "qwen3.5-plus",
-			"keyUrl": "https://bailian.console.aliyun.com/?tab=model#/api-key"
-		},
-		{
-			"id": "minimax",
-			"name": "MiniMax",
-			"baseUrl": "https://api.minimaxi.com/anthropic",
-			"keyStyle": "bearer",
-			"main": "MiniMax-M3",
-			"fast": "MiniMax-M3",
-			"keyUrl": "https://platform.minimaxi.com/user-center/basic-information/interface-key"
-		},
-		{
-			"id": "custom",
-			"name": "其他（兼容 Anthropic 接口）",
-			"baseUrl": "",
-			"keyStyle": "bearer",
-			"main": "",
-			"fast": "",
-			"keyUrl": ""
-		}
-	],
-	"checkModel": "claude-haiku-5-5",
-	"pi": [
-		{
-			"id": "pi-own",
-			"name": "pi 自己的设置（~/.pi）",
-			"short": "pi 自己的设置",
-			"env": "",
-			"keyUrl": "",
-			"group": "local",
-			"site": "~/.pi",
-			"words": "pi own local 本机 自己 设置"
-		},
-		{
-			"id": "deepseek",
-			"name": "DeepSeek",
-			"env": "DEEPSEEK_API_KEY",
-			"keyUrl": "https://platform.deepseek.com/api_keys",
 			"group": "cn",
+			"logo": "deepseek",
 			"site": "platform.deepseek.com",
 			"words": "deepseek 深度求索",
-			"cheap": {
-				"api": "anthropic",
-				"baseUrl": "https://api.deepseek.com/anthropic",
-				"keyStyle": "x-api-key",
-				"models": [
-					"deepseek-flash"
-				]
-			}
+			"keyUrl": "https://platform.deepseek.com/api_keys",
+			"openai": "https://api.deepseek.com",
+			"anthropic": "https://api.deepseek.com/anthropic",
+			"keyStyle": "x-api-key",
+			"protocols": [
+				"chat",
+				"anthropic"
+			],
+			"pi": "deepseek",
+			"model": "deepseek-v4-pro",
+			"fast": "deepseek-flash",
+			"cheap": "deepseek-flash"
 		},
 		{
-			"id": "moonshotai-cn",
-			"name": "Kimi（月之暗面，国内）",
+			"id": "moonshot",
+			"name": "Kimi（月之暗面）",
 			"short": "Kimi",
-			"env": "MOONSHOT_API_KEY",
-			"keyUrl": "https://platform.moonshot.cn/console/api-keys",
 			"group": "cn",
+			"logo": "kimi",
 			"site": "platform.moonshot.cn",
 			"words": "kimi moonshot 月之暗面",
-			"cheap": {
-				"api": "anthropic",
-				"baseUrl": "https://api.moonshot.cn/anthropic",
-				"keyStyle": "bearer",
-				"models": [
-					"kimi-k3"
-				]
-			}
+			"keyUrl": "https://platform.moonshot.cn/console/api-keys",
+			"openai": "https://api.moonshot.cn/v1",
+			"anthropic": "https://api.moonshot.cn/anthropic",
+			"keyStyle": "bearer",
+			"protocols": [
+				"chat",
+				"anthropic"
+			],
+			"pi": "moonshotai-cn",
+			"model": "kimi-k3",
+			"fast": "",
+			"cheap": ""
 		},
 		{
 			"id": "kimi-coding",
 			"name": "Kimi Code 会员",
-			"env": "KIMI_API_KEY",
-			"keyUrl": "https://www.kimi.com/code",
 			"group": "cn",
+			"logo": "kimi",
 			"site": "kimi.com/code",
-			"words": "kimi moonshot code 会员 月之暗面"
+			"words": "kimi moonshot code 会员 月之暗面",
+			"keyUrl": "https://www.kimi.com/code",
+			"openai": "https://api.kimi.com/coding/v1",
+			"anthropic": "https://api.kimi.com/coding",
+			"keyStyle": "bearer",
+			"protocols": [
+				"chat",
+				"anthropic"
+			],
+			"pi": "kimi-coding",
+			"model": "",
+			"fast": "",
+			"cheap": ""
 		},
 		{
-			"id": "zai-coding-cn",
-			"name": "智谱 GLM Coding（国内）",
-			"short": "智谱 GLM Coding",
-			"env": "ZAI_CODING_CN_API_KEY",
-			"keyUrl": "https://open.bigmodel.cn/usercenter/apikeys",
+			"id": "zhipu",
+			"name": "智谱 GLM",
 			"group": "cn",
+			"logo": "zhipu",
 			"site": "open.bigmodel.cn",
 			"words": "zhipu glm z.ai zai bigmodel 智谱 清言",
-			"cheap": {
-				"api": "anthropic",
-				"baseUrl": "https://open.bigmodel.cn/api/anthropic",
-				"keyStyle": "bearer",
-				"models": [
-					"glm-4.5-air"
-				]
-			}
+			"keyUrl": "https://open.bigmodel.cn/usercenter/apikeys",
+			"openai": "https://open.bigmodel.cn/api/paas/v4",
+			"anthropic": "https://open.bigmodel.cn/api/anthropic",
+			"keyStyle": "bearer",
+			"protocols": [
+				"chat",
+				"anthropic"
+			],
+			"pi": "",
+			"model": "glm-5.1",
+			"fast": "glm-4.5-air",
+			"cheap": "glm-4.5-air"
 		},
 		{
-			"id": "minimax-cn",
-			"name": "MiniMax（国内）",
-			"short": "MiniMax",
-			"env": "MINIMAX_CN_API_KEY",
-			"keyUrl": "https://platform.minimaxi.com/user-center/basic-information/interface-key",
+			"id": "zhipu-coding",
+			"name": "智谱 GLM Coding 套餐",
+			"short": "GLM Coding",
 			"group": "cn",
+			"logo": "zhipu",
+			"site": "open.bigmodel.cn",
+			"words": "zhipu glm coding z.ai zai bigmodel 智谱 套餐",
+			"keyUrl": "https://open.bigmodel.cn/usercenter/apikeys",
+			"openai": "https://open.bigmodel.cn/api/coding/paas/v4",
+			"anthropic": "https://open.bigmodel.cn/api/anthropic",
+			"keyStyle": "bearer",
+			"protocols": [
+				"chat",
+				"anthropic"
+			],
+			"pi": "zai-coding-cn",
+			"model": "glm-5.1",
+			"fast": "glm-4.5-air",
+			"cheap": ""
+		},
+		{
+			"id": "qwen",
+			"name": "通义千问（阿里云百炼）",
+			"short": "通义千问",
+			"group": "cn",
+			"logo": "qwen",
+			"site": "bailian.console.aliyun.com",
+			"words": "qwen tongyi alibaba aliyun bailian dashscope 通义 千问 阿里 百炼",
+			"keyUrl": "https://bailian.console.aliyun.com/?tab=model#/api-key",
+			"openai": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+			"anthropic": "https://dashscope.aliyuncs.com/apps/anthropic",
+			"keyStyle": "bearer",
+			"protocols": [
+				"chat",
+				"anthropic"
+			],
+			"pi": "",
+			"model": "qwen3.5-plus",
+			"fast": "",
+			"cheap": ""
+		},
+		{
+			"id": "qwen-token-plan",
+			"name": "通义千问 Token Plan",
+			"short": "千问 Token Plan",
+			"group": "cn",
+			"logo": "qwen",
+			"site": "bailian.console.aliyun.com",
+			"words": "qwen tongyi token plan 通义 千问 百炼 套餐",
+			"keyUrl": "https://bailian.console.aliyun.com/",
+			"openai": "https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1",
+			"anthropic": "",
+			"keyStyle": "bearer",
+			"protocols": [
+				"chat"
+			],
+			"pi": "qwen-token-plan-cn",
+			"model": "",
+			"fast": "",
+			"cheap": ""
+		},
+		{
+			"id": "minimax",
+			"name": "MiniMax",
+			"group": "cn",
+			"logo": "minimax",
 			"site": "platform.minimaxi.com",
 			"words": "minimax hailuo 海螺",
-			"cheap": {
-				"api": "anthropic",
-				"baseUrl": "https://api.minimaxi.com/anthropic",
-				"keyStyle": "bearer",
-				"models": [
-					"MiniMax-M3"
-				]
-			}
+			"keyUrl": "https://platform.minimaxi.com/user-center/basic-information/interface-key",
+			"openai": "https://api.minimaxi.com/v1",
+			"anthropic": "https://api.minimaxi.com/anthropic",
+			"keyStyle": "bearer",
+			"protocols": [
+				"chat",
+				"anthropic"
+			],
+			"pi": "minimax-cn",
+			"model": "MiniMax-M3",
+			"fast": "",
+			"cheap": ""
 		},
 		{
-			"id": "qwen-token-plan-cn",
-			"name": "通义千问 Token Plan（国内）",
-			"short": "通义千问 Token Plan",
-			"env": "QWEN_TOKEN_PLAN_CN_API_KEY",
-			"keyUrl": "https://bailian.console.aliyun.com/",
+			"id": "siliconflow",
+			"name": "硅基流动",
 			"group": "cn",
-			"site": "bailian.console.aliyun.com",
-			"words": "qwen tongyi alibaba aliyun bailian 通义 千问 阿里 百炼"
+			"logo": "siliconcloud",
+			"site": "cloud.siliconflow.cn",
+			"words": "siliconflow siliconcloud 硅基 流动",
+			"keyUrl": "https://cloud.siliconflow.cn/account/ak",
+			"openai": "https://api.siliconflow.cn/v1",
+			"anthropic": "https://api.siliconflow.cn",
+			"keyStyle": "bearer",
+			"protocols": [
+				"chat"
+			],
+			"pi": "",
+			"model": "",
+			"fast": "",
+			"cheap": ""
 		},
 		{
-			"id": "xiaomi-token-plan-cn",
-			"name": "小米 MiMo Token Plan（国内）",
-			"short": "小米 MiMo Token Plan",
-			"env": "XIAOMI_TOKEN_PLAN_CN_API_KEY",
-			"keyUrl": "",
+			"id": "volcengine",
+			"name": "火山方舟（豆包）",
+			"short": "火山方舟",
 			"group": "cn",
+			"logo": "doubao",
+			"site": "console.volcengine.com/ark",
+			"words": "volcengine ark doubao bytedance 火山 方舟 豆包 字节",
+			"keyUrl": "https://console.volcengine.com/ark/region:ark+cn-beijing/apiKey",
+			"openai": "https://ark.cn-beijing.volces.com/api/v3",
+			"anthropic": "https://ark.cn-beijing.volces.com/api/compatible",
+			"keyStyle": "bearer",
+			"protocols": [
+				"chat",
+				"responses"
+			],
+			"pi": "",
+			"model": "",
+			"fast": "",
+			"cheap": ""
+		},
+		{
+			"id": "mimo",
+			"name": "小米 MiMo",
+			"group": "cn",
+			"logo": "xiaomi",
+			"site": "platform.xiaomimimo.com",
+			"words": "xiaomi mimo 小米",
+			"keyUrl": "https://platform.xiaomimimo.com/",
+			"openai": "https://api.xiaomimimo.com/v1",
+			"anthropic": "https://api.xiaomimimo.com/anthropic",
+			"keyStyle": "bearer",
+			"protocols": [
+				"chat",
+				"anthropic"
+			],
+			"pi": "xiaomi",
+			"model": "",
+			"fast": "",
+			"cheap": ""
+		},
+		{
+			"id": "mimo-token-plan",
+			"name": "小米 MiMo Token Plan",
+			"short": "MiMo Token Plan",
+			"group": "cn",
+			"logo": "xiaomi",
 			"site": "xiaomimimo.com",
-			"words": "xiaomi mimo 小米"
-		},
-		{
-			"id": "openrouter",
-			"name": "OpenRouter",
-			"env": "OPENROUTER_API_KEY",
-			"keyUrl": "https://openrouter.ai/keys",
-			"group": "relay",
-			"site": "openrouter.ai",
-			"words": "openrouter router 中转",
-			"cheap": {
-				"api": "openai",
-				"baseUrl": "https://openrouter.ai/api/v1",
-				"models": []
-			}
+			"words": "xiaomi mimo token plan 小米 套餐",
+			"keyUrl": "",
+			"openai": "https://token-plan-cn.xiaomimimo.com/v1",
+			"anthropic": "",
+			"keyStyle": "bearer",
+			"protocols": [
+				"chat"
+			],
+			"pi": "xiaomi-token-plan-cn",
+			"model": "",
+			"fast": "",
+			"cheap": ""
 		},
 		{
 			"id": "openai",
 			"name": "OpenAI",
-			"env": "OPENAI_API_KEY",
-			"keyUrl": "https://platform.openai.com/api-keys",
 			"group": "global",
+			"logo": "openai",
 			"site": "platform.openai.com",
 			"words": "openai gpt chatgpt",
-			"cheap": {
-				"api": "openai",
-				"baseUrl": "https://api.openai.com/v1",
-				"models": [
-					"gpt-5-mini"
-				]
-			}
-		},
-		{
-			"id": "google",
-			"name": "Google Gemini",
-			"env": "GEMINI_API_KEY",
-			"keyUrl": "https://aistudio.google.com/apikey",
-			"group": "global",
-			"site": "aistudio.google.com",
-			"words": "google gemini 谷歌",
-			"cheap": {
-				"api": "openai",
-				"baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
-				"models": [
-					"gemini-2.5-flash"
-				]
-			}
+			"keyUrl": "https://platform.openai.com/api-keys",
+			"openai": "https://api.openai.com/v1",
+			"anthropic": "",
+			"keyStyle": "bearer",
+			"protocols": [
+				"chat",
+				"responses"
+			],
+			"pi": "openai",
+			"model": "gpt-5.5",
+			"fast": "",
+			"cheap": "gpt-5-mini"
 		},
 		{
 			"id": "anthropic",
 			"name": "Anthropic",
-			"env": "ANTHROPIC_API_KEY",
-			"keyUrl": "https://platform.claude.com/settings/keys",
 			"group": "global",
+			"logo": "claude",
 			"site": "platform.claude.com",
 			"words": "anthropic claude",
-			"cheap": {
-				"api": "anthropic",
-				"baseUrl": "https://api.anthropic.com",
-				"keyStyle": "x-api-key",
-				"models": [
-					"claude-haiku-5-5"
-				]
-			}
+			"keyUrl": "https://platform.claude.com/settings/keys",
+			"openai": "https://api.anthropic.com/v1",
+			"anthropic": "https://api.anthropic.com",
+			"keyStyle": "x-api-key",
+			"protocols": [
+				"anthropic"
+			],
+			"pi": "anthropic",
+			"model": "",
+			"fast": "",
+			"cheap": "claude-haiku-5-5"
+		},
+		{
+			"id": "gemini",
+			"name": "Google Gemini",
+			"short": "Gemini",
+			"group": "global",
+			"logo": "gemini",
+			"site": "aistudio.google.com",
+			"words": "google gemini 谷歌",
+			"keyUrl": "https://aistudio.google.com/apikey",
+			"openai": "https://generativelanguage.googleapis.com/v1beta/openai",
+			"anthropic": "",
+			"keyStyle": "bearer",
+			"protocols": [
+				"chat"
+			],
+			"pi": "",
+			"model": "",
+			"fast": "",
+			"cheap": "gemini-2.5-flash"
 		},
 		{
 			"id": "xai",
 			"name": "xAI Grok",
-			"env": "XAI_API_KEY",
-			"keyUrl": "https://console.x.ai/",
 			"group": "global",
+			"logo": "grok",
 			"site": "console.x.ai",
 			"words": "xai grok x.ai 马斯克",
-			"cheap": {
-				"api": "openai",
-				"baseUrl": "https://api.x.ai/v1",
-				"models": []
-			}
-		}
-	],
-	"codex": [
-		{
-			"id": "openai",
-			"name": "OpenAI API key",
-			"baseUrl": "https://api.openai.com/v1",
-			"keyUrl": "https://platform.openai.com/api-keys",
-			"model": "gpt-5.5"
+			"keyUrl": "https://console.x.ai/",
+			"openai": "https://api.x.ai/v1",
+			"anthropic": "",
+			"keyStyle": "bearer",
+			"protocols": [
+				"chat",
+				"responses"
+			],
+			"pi": "xai",
+			"model": "",
+			"fast": "",
+			"cheap": ""
 		},
 		{
 			"id": "openrouter",
 			"name": "OpenRouter",
-			"baseUrl": "https://openrouter.ai/api/v1",
+			"group": "relay",
+			"logo": "openrouter",
+			"site": "openrouter.ai",
+			"words": "openrouter router 中转",
 			"keyUrl": "https://openrouter.ai/settings/keys",
-			"model": ""
+			"openai": "https://openrouter.ai/api/v1",
+			"anthropic": "https://openrouter.ai/api",
+			"keyStyle": "bearer",
+			"protocols": [
+				"chat",
+				"responses",
+				"anthropic"
+			],
+			"pi": "openrouter",
+			"model": "",
+			"fast": "",
+			"cheap": ""
+		},
+		{
+			"id": "ollama",
+			"name": "本机 Ollama",
+			"short": "Ollama",
+			"group": "local",
+			"logo": "ollama",
+			"site": "localhost:11434",
+			"words": "ollama local 本机 本地",
+			"keyUrl": "",
+			"openai": "http://localhost:11434/v1",
+			"anthropic": "http://localhost:11434",
+			"keyStyle": "bearer",
+			"protocols": [
+				"chat"
+			],
+			"pi": "",
+			"model": "",
+			"fast": "",
+			"cheap": "",
+			"noKey": true
 		},
 		{
 			"id": "custom",
 			"name": "其他地址",
-			"baseUrl": "",
+			"group": "local",
+			"logo": "",
+			"site": "",
+			"words": "custom other 其他 自定义 地址 中转 网关",
 			"keyUrl": "",
-			"model": ""
+			"openai": "",
+			"anthropic": "",
+			"keyStyle": "bearer",
+			"protocols": [],
+			"pi": "",
+			"model": "",
+			"fast": "",
+			"cheap": ""
 		}
 	],
+	"checkModel": "claude-haiku-5-5",
 	"aiSettings": {
 		"anthropic": "claude-opus-5-5",
 		"openai": ""

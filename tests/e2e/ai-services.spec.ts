@@ -1,0 +1,289 @@
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { expect, test, type Locator, type Page } from '@playwright/test';
+
+import { openRetainNote, resetFixture } from './retainnote.ts';
+import { fakeService } from './fake-agents/fake-service.mjs';
+
+// 设置 › AI › 服务 (server/ai/ai-services.mjs): one list of services, each added once, what it speaks found by asking it
+// (Chat Completions, Responses, Anthropic Messages), its models listed by it; every AI that speaks what it speaks uses it,
+// chosen per conversation in the model menu, several at once. The AIs are stand-ins (fake-agents/: Claude Code and
+// OpenCode ask the service they were started for when told 「问服务」, Codex asks it whatever it is told, pi says the
+// service and model it was started on); the services are on this machine (fake-agents/fake-service.mjs).
+
+const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.retainnote-settings.json');
+const saved = () => JSON.parse(readFileSync(settingsFile(), 'utf8'));
+const pane = (page: Page) => page.locator('#side-ai');
+const input = (page: Page) => pane(page).locator('.ai-input .ProseMirror');
+const modelButton = (page: Page) => pane(page).locator('.ai-model');
+const where = (page: Page) => pane(page).locator('.ai-where');
+const picker = (page: Page) => page.locator('.ai-picker');
+const message = (page: Page) => pane(page).locator('.ai-message').last();
+/** The services' groups the picker lists (their names), and a model in one of them. */
+const serviceGroups = (page: Page) => picker(page).locator('[data-service-group]');
+const pickIn = (page: Page, group: string, model: string) =>
+	picker(page)
+		.getByRole('group', { name: group, exact: true })
+		.locator('.ai-pick', { has: page.locator('.ai-pick-name', { hasText: new RegExp(`^${model}$`, 'iu') }) })
+		.first();
+
+async function tell(page: Page, text: string): Promise<void> {
+	await input(page).fill(text);
+	await input(page).press('Enter');
+}
+
+async function chooseAgent(page: Page, name: string): Promise<void> {
+	await pane(page).locator('.ai-agent').click();
+	await page.getByRole('menuitemradio', { name, exact: true }).click();
+	await expect(pane(page).locator('.ai-agent')).toHaveAttribute('aria-label', `AI：${name}`);
+	// Its conversation started (no longer busy starting), its models under the input.
+	await expect(modelButton(page)).toHaveAttribute('title', new RegExp(`（${name} 运行）$`, 'u'));
+	await expect(pane(page).locator('.ai-agent')).toBeEnabled();
+	await expect(pane(page).locator('.ai-effort')).toBeVisible();
+}
+
+/** ··· › 设置 › AI, 服务 chosen at its left. */
+async function openServices(page: Page) {
+	await pane(page).getByRole('button', { name: '更多', exact: true }).click();
+	await page.getByRole('menuitem', { name: '设置 › AI' }).click();
+	const center = page.locator('#settings-ai-models #config-center');
+	await center.locator('[data-config-key="ai-services"]').click();
+	const card = center.getByTestId('ai-services');
+	await expect(card).toBeVisible();
+	return { center, card };
+}
+
+/** A service of another address added from the gallery: its name, address, key; checked first when asked. */
+async function addService(card: Locator, service: { name: string; base: string; key: string }, { check = false } = {}) {
+	await card.getByRole('button', { name: '加一个服务' }).click();
+	await card.getByTestId('service-gallery').getByRole('listitem', { name: '其他地址' }).click();
+	const form = card.getByTestId('service-form');
+	await form.getByLabel('名字').fill(service.name);
+	await form.getByLabel('接口地址').fill(service.base);
+	await form.getByLabel('API key').fill(service.key);
+	if (check) {
+		await form.getByRole('button', { name: '检查' }).click();
+		await expect(form.getByTestId('service-checked')).toBeVisible();
+		return form;
+	}
+	await form.getByRole('button', { name: '保存' }).click();
+	await expect(card.locator('.ai-sheet-result').last()).toHaveText(`已保存「${service.name}」：能用它的 AI 在模型菜单里就有它。`);
+	return form;
+}
+
+/** The services all let go (through the page's own requests, as 设置 makes them). */
+const clearServices = (page: Page) =>
+	page.evaluate(async () => {
+		const shown = (await (await fetch('/api/retainnote/ai-services')).json()) as { services: Array<{ id: string }> };
+		for (const service of shown.services) await fetch(`/api/retainnote/ai-services/${service.id}/delete`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+	});
+
+const conversations = (page: Page) => page.evaluate(async () => (await (await fetch('/api/retainnote/conversations')).json()).conversations as Array<{ id: string; agent: { id: string }; service: string | null; serviceId?: string }>);
+
+test.beforeEach(() => {
+	resetFixture();
+	rmSync(settingsFile(), { force: true });
+});
+test.afterEach(() => rmSync(settingsFile(), { force: true }));
+
+test('three services of three kinds added once: what each speaks found, its models listed; each AI’s menu offers only those it can use; four conversations on them at once', async ({ page, request }) => {
+	test.setTimeout(240_000);
+	const jia = await fakeService({ name: '甲', key: 'sk-jia-123', models: ['jia-small', 'jia-large'] });
+	const yi = await fakeService({ name: '乙', chat: true, responses: true, key: 'sk-yi-456', models: ['yi-model'] });
+	const bing = await fakeService({ name: '丙', chat: false, anthropic: true, key: 'sk-bing-789', keyStyle: 'x-api-key', models: ['bing-pro', 'bing-mini'] });
+	try {
+		// OpenCode on besides Claude Code and Codex (the tests'), so all four are there.
+		expect((await request.put('/api/retainnote/agents', { data: { on: ['claude', 'codex', 'opencode'] } })).ok()).toBe(true);
+		await openRetainNote(page);
+		await page.locator('#side-tab-ai').click();
+		await expect(modelButton(page)).toHaveAttribute('title', /（Claude 运行）$/u);
+		const { center, card } = await openServices(page);
+
+		// The first tried before it is saved: each API said, the AIs that can use it, the models it lists (no embedding one).
+		const form = await addService(card, { name: '甲', base: jia.base, key: 'sk-jia-123' }, { check: true });
+		const checked = form.getByTestId('service-checked');
+		await expect(checked.locator('[data-protocol="chat"]')).toHaveAttribute('data-ok', 'true');
+		await expect(checked.locator('[data-protocol="chat"]')).toContainText('Chat Completions：能用（jia-small 回答了「好（jia-small）」）');
+		await expect(checked.locator('[data-protocol="responses"]')).toHaveText('✗Responses：没有这个接口（POST /v1/responses 回答 404）');
+		await expect(checked.locator('[data-protocol="anthropic"]')).toHaveAttribute('data-ok', 'false');
+		await expect(checked.locator('[data-used-by]')).toHaveText('能用它的 AI：pi、OpenCode');
+		await expect(checked.locator('[data-models]')).toHaveText('它列出了 2 个模型：jia-small、jia-large');
+		// Its models asked for as OpenAI lists them and as Anthropic does (its address without /v1), with the key.
+		expect(jia.log.filter((entry) => entry.method === 'GET').map((entry) => `${entry.path} ${entry.auth}`)).toEqual(['/v1/models Bearer sk-jia-123', '/v1/models Bearer sk-jia-123']);
+		await form.getByRole('button', { name: '保存' }).click();
+		await expect(card.locator('.ai-sheet-result').last()).toHaveText('已保存「甲」：能用它的 AI 在模型菜单里就有它。');
+		await addService(card, { name: '乙', base: yi.base, key: 'sk-yi-456' });
+		await addService(card, { name: '丙', base: bing.base, key: 'sk-bing-789' });
+		const rows = card.locator('[data-service]');
+		await expect(rows.locator('strong')).toHaveText(['甲', '乙', '丙']);
+		await expect(rows.nth(0).locator('[data-used-by]')).toHaveText('· pi、OpenCode 能用');
+		await expect(rows.nth(1).locator('[data-used-by]')).toHaveText('· Codex、pi、OpenCode 能用');
+		await expect(rows.nth(2).locator('[data-used-by]')).toHaveText('· Claude Code、pi、OpenCode 能用');
+		await expect(rows.nth(2).locator('[data-speaks]')).toHaveText(['Anthropic Messages']);
+		// 丙 took its key as x-api-key only: Claude Code is given it so.
+		expect(saved().aiServices.services.map((service: { keyStyle: string }) => service.keyStyle)).toEqual(['bearer', 'bearer', 'x-api-key']);
+		// The keys stay on the server: never on the page, never in what it is told.
+		expect(await page.content()).not.toMatch(/sk-(jia|yi|bing)-/u);
+		expect(await page.evaluate(async () => (await fetch('/api/retainnote/ai-services')).text())).not.toMatch(/sk-(jia|yi|bing)-/u);
+
+		// Codex: its own login is not on the test machine; its new conversations on 乙 (all it can use).
+		await center.locator('#agents-list li[data-agent="codex"] [data-config-key]').click();
+		const codexServices = center.getByTestId('agent-services-codex');
+		await expect(codexServices.locator('[data-agent-service] strong')).toHaveText(['Codex 自己的设置', '乙']);
+		await codexServices.locator('[data-agent-service]').nth(1).getByRole('button', { name: '新对话用它' }).click();
+		await expect(codexServices.locator('[data-agent-service]').nth(1).locator('.ai-sheet-badge')).toHaveText('新对话用它');
+		await page.keyboard.press('Escape');
+
+		// Claude Code: the menu offers its own models and 丙's (the one with Anthropic's API), not 甲's or 乙's.
+		await modelButton(page).click();
+		await expect(serviceGroups(page)).toHaveCount(1);
+		await expect(serviceGroups(page).locator('.ai-picker-label')).toHaveText(['丙']);
+		await pickIn(page, '丙', 'Bing Pro').click();
+		await expect(where(page)).toHaveText('丙');
+		await tell(page, '问服务');
+		await expect(message(page)).toHaveText('问到：丙 收到（bing-pro）');
+		expect(bing.log.filter((entry) => entry.path === '/v1/messages').at(-1)).toMatchObject({ apiKey: 'sk-bing-789', auth: null, model: 'bing-pro' });
+		const claudeConversation = (await conversations(page)).find((entry) => entry.agent.id === 'claude' && entry.service === '丙')!;
+		expect(claudeConversation).toBeTruthy();
+		// Its other model: Claude Code started again with it, the conversation going on.
+		await modelButton(page).click();
+		await pickIn(page, '丙', 'Bing Mini').click();
+		await tell(page, '问服务');
+		await expect(message(page)).toHaveText('问到：丙 收到（bing-mini）');
+
+		// A new conversation with Claude Code: on the service and model used last.
+		await pane(page).getByRole('button', { name: '新对话', exact: true }).click();
+		await expect(where(page)).toHaveText('丙');
+		await tell(page, '环境');
+		await expect(message(page)).toHaveText(`地址 ${bing.anthropic} 模型 bing-mini key 无`);
+
+		// Codex (another conversation, at the same time): on 乙; its menu has 乙's model and its own setting, nothing else.
+		await pane(page).getByRole('button', { name: '新对话', exact: true }).click();
+		await chooseAgent(page, 'Codex');
+		await expect(where(page)).toHaveText('乙');
+		await tell(page, '你好');
+		await expect(message(page)).toHaveText('乙 回答：好（yi-model）');
+		expect(yi.log.filter((entry) => entry.path === '/v1/responses').at(-1)).toMatchObject({ auth: 'Bearer sk-yi-456', model: 'yi-model' });
+		await modelButton(page).click();
+		await expect(serviceGroups(page).locator('.ai-picker-label')).toHaveText(['乙', 'Codex 自己的设置']);
+		await page.keyboard.press('Escape');
+
+		// OpenCode: its free models, and 甲, 乙, 丙 (Chat Completions or Anthropic's API); 甲's chosen.
+		await pane(page).getByRole('button', { name: '新对话', exact: true }).click();
+		await chooseAgent(page, 'OpenCode');
+		await modelButton(page).click();
+		await expect(serviceGroups(page).locator('.ai-picker-label')).toHaveText(['甲', '乙', '丙']);
+		await pickIn(page, '甲', 'Jia Large').click();
+		await expect(where(page)).toHaveText('甲');
+		await tell(page, '问服务');
+		await expect(message(page)).toHaveText('问到：甲 收到（jia-large）');
+		expect(jia.log.filter((entry) => entry.path === '/v1/chat/completions').at(-1)).toMatchObject({ auth: 'Bearer sk-jia-123', model: 'jia-large' });
+
+		// pi: all three; 乙's chosen, pi started on it (its key read from the settings, not given in its environment).
+		await pane(page).getByRole('button', { name: '新对话', exact: true }).click();
+		await chooseAgent(page, 'pi');
+		await modelButton(page).click();
+		await expect(serviceGroups(page).locator('.ai-picker-label')).toHaveText(['甲', '乙', '丙']);
+		await pickIn(page, '乙', 'Yi Model').click();
+		await expect(where(page)).toHaveText('乙');
+		const yiId = saved().aiServices.services[1].id;
+		await tell(page, '环境');
+		await expect(message(page)).toHaveText(`pi 模型 ${yiId}/yi-model 服务 ${yiId}`);
+
+		// Four conversations, each on its own service, kept with it.
+		const kept = await conversations(page);
+		const services = Object.fromEntries(['claude', 'codex', 'opencode', 'pi'].map((agent) => [agent, [...new Set(kept.filter((entry) => entry.agent.id === agent && entry.service).map((entry) => entry.service))]]));
+		expect(services).toEqual({ claude: ['丙'], codex: ['乙'], opencode: ['甲'], pi: ['乙'] });
+		// The first is on 丙 still, its model the one chosen last, answering.
+		const first = await page.evaluate(async (id) => (await (await fetch(`/api/retainnote/conversations/${id}/summary`)).json()), claudeConversation.id);
+		expect(first).toMatchObject({ service: '丙', serviceId: saved().aiServices.services[2].id });
+		// What each AI's new conversations begin on, kept.
+		expect(saved().aiServices.last).toMatchObject({ claude: { service: saved().aiServices.services[2].id, model: 'bing-mini' }, codex: { service: yiId }, opencode: { service: saved().aiServices.services[0].id, model: 'jia-large' }, pi: { service: yiId, model: 'yi-model' } });
+	} finally {
+		await clearServices(page).catch(() => {});
+		await Promise.all([jia.close(), yi.close(), bing.close()]);
+	}
+});
+
+test('a service deleted (asked first): the conversation on it says so, not put on another; new ones begin on the AI’s own setting', async ({ page }) => {
+	const bing = await fakeService({ name: '丙', chat: false, anthropic: true, key: 'sk-gone-1', models: ['bing-pro', 'bing-mini'] });
+	try {
+		await openRetainNote(page);
+		await page.locator('#side-tab-ai').click();
+		const { card } = await openServices(page);
+		await addService(card, { name: '丙', base: bing.base, key: 'sk-gone-1' });
+		await page.keyboard.press('Escape');
+		await modelButton(page).click();
+		await pickIn(page, '丙', 'Bing Pro').click();
+		await expect(where(page)).toHaveText('丙');
+		await tell(page, '问服务');
+		await expect(message(page)).toHaveText('问到：丙 收到（bing-pro）');
+
+		await openServices(page);
+		page.once('dialog', (dialog) => void dialog.accept());
+		await card.getByRole('button', { name: '删掉 丙' }).click();
+		await expect(card.locator('.ai-sheet-result').last()).toHaveText('已删掉「丙」');
+		await expect(card.locator('[data-service]')).toHaveCount(0);
+		expect(saved().aiServices).toEqual({ services: [], last: { claude: { service: 'claude-account' } } });
+		await page.keyboard.press('Escape');
+
+		// The conversation started again (another of its models): said, not on the Claude account instead.
+		await modelButton(page).click();
+		await pickIn(page, '丙', 'Bing Mini').click();
+		await expect(page.locator('.retainnote-toast')).toContainText('这个对话用的服务「丙」已经删掉了：在模型菜单里换一个');
+		await expect(where(page)).toHaveText('丙');
+		// A new one: on the Claude account.
+		await pane(page).getByRole('button', { name: '新对话', exact: true }).click();
+		await expect(where(page)).toHaveText('');
+		await tell(page, '环境');
+		await expect(message(page)).toHaveText('地址 无 模型 无 key 无');
+	} finally {
+		await clearServices(page).catch(() => {});
+		await bing.close();
+	}
+});
+
+test('settings of before taken in: Claude Code’s service, pi’s key and Codex’s services one list (keys kept, never shown); each AI on what it used', async ({ page }) => {
+	const claudeOld = await fakeService({ name: '旧 Claude', chat: false, anthropic: true, key: 'sk-old-claude', models: ['old-main'] });
+	const codexOld = await fakeService({ name: '旧 Codex', responses: true, key: 'sk-old-codex', models: ['old-codex'] });
+	try {
+		writeFileSync(
+			settingsFile(),
+			JSON.stringify({
+				panelModels: {
+					provider: 'custom',
+					services: { custom: { apiKey: 'sk-old-claude', baseUrl: claudeOld.anthropic, main: 'old-main' } },
+					pi: { provider: 'pi-own', keys: { deepseek: 'sk-old-pi' } },
+					codex: { last: 'codex-0a1b2c3d', services: [{ id: 'codex-0a1b2c3d', preset: 'custom', name: '旧的 Codex 服务', baseUrl: codexOld.base, apiKey: 'sk-old-codex', model: 'old-codex', models: ['old-codex'] }] },
+				},
+			}),
+		);
+		await openRetainNote(page);
+		await page.locator('#side-tab-ai').click();
+		// Claude Code's new conversation: on the service it had.
+		const host = new URL(claudeOld.anthropic).host;
+		await expect(where(page)).toHaveText(host);
+		await tell(page, '环境');
+		await expect(message(page)).toHaveText(`地址 ${claudeOld.anthropic} 模型 old-main key 有`);
+
+		const { center, card } = await openServices(page);
+		await expect(card.locator('[data-service] strong')).toHaveText(['旧的 Codex 服务', host, 'DeepSeek']);
+		await expect(card.locator('[data-service]').nth(2)).toContainText('还没检查');
+		// Written as now, the old shape gone; the keys kept, never on the page.
+		const now = saved();
+		expect(now.panelModels).toBeUndefined();
+		expect(now.aiServices.services.map((service: { id: string; apiKey: string }) => [service.id, service.apiKey])).toEqual([['codex-0a1b2c3d', 'sk-old-codex'], ['svc-custom', 'sk-old-claude'], ['svc-deepseek', 'sk-old-pi']]);
+		expect(now.aiServices.last).toEqual({ codex: { service: 'codex-0a1b2c3d' }, claude: { service: 'svc-custom' }, pi: { service: 'pi-own' } });
+		expect(await page.content()).not.toMatch(/sk-old-/u);
+		// Each AI's settings say which its new conversations begin on.
+		await center.locator('#agents-list li[data-agent="codex"] [data-config-key]').click();
+		await expect(center.getByTestId('agent-services-codex').locator('[data-agent-service="codex-0a1b2c3d"] .ai-sheet-badge')).toHaveText('新对话用它');
+		await center.locator('#agents-list li[data-agent="pi"] [data-config-key]').click();
+		await expect(center.getByTestId('agent-services-pi').locator('[data-agent-service="pi-own"] .ai-sheet-badge')).toHaveText('新对话用它');
+		await expect(center.getByTestId('agent-services-pi').locator('[data-agent-service] strong')).toHaveText(['pi 自己的设置（~/.pi）', '旧的 Codex 服务', host, 'DeepSeek']);
+	} finally {
+		await clearServices(page).catch(() => {});
+		await Promise.all([claudeOld.close(), codexOld.close()]);
+	}
+});

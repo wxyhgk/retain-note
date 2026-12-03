@@ -41,7 +41,7 @@ import { MemorySuggest } from './memory-suggest.mjs';
 import { panelConversations } from './panel-conversations.mjs';
 import { createDelegationTools } from './delegation-tools.mjs';
 import { DelegationAccess } from './delegation-access.mjs';
-import { PanelModels } from './panel-models.mjs';
+import { AiServices } from './ai-services.mjs';
 import { DeepSeekAccount } from './deepseek-account.mjs';
 import { OpenCodeProgram } from './opencode-program.mjs';
 import { retainnoteChatPage, retainnoteTell } from './retainnote-agents.mjs';
@@ -151,6 +151,8 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		};
 		return piInProcess(env, {
 			capabilities,
+			// The services of 设置 › AI › 服务, read here (their keys never in pi's environment).
+			services: aiServices,
 			extraTools: id && delegationManager ? await delegationToolsFor(conversations.get(id), { readOnly: env[READ_ONLY_ENV] === '1' }) : [],
 			bashSandbox: shellSandbox ? bashSandbox : undefined,
 			capabilityContext: () => {
@@ -188,7 +190,8 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		if (desktop) desktopTurns.add(session);
 		else desktopTurns.delete(session);
 	};
-	const panelModels = new PanelModels(settingsFile);
+	// 设置 › AI › 服务: the services the panel's AIs talk to, each used by every AI that speaks what it speaks.
+	const aiServices = new AiServices(settingsFile);
 	const opencodeCredentials = new OpenCodeCredentials();
 	// 用 DeepSeek 账号登录: RetainNote's own DeepSeek Harness, downloaded when wanted (deepseek-account.mjs).
 	// Signed in, it is among the panel's AIs (设置 › AI on).
@@ -234,7 +237,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		notifier,
 		aiSettings,
 		embeddingSettings,
-		panelModels,
+		aiServices,
 		pluginsShown: pluginSettings && (async () => {
 			const disabled = new Set(await pluginSettings.disabled());
 			return listPlugins(projectRoot).map(({ id }) => ({ id, enabled: !disabled.has(id) }));
@@ -360,7 +363,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	});
 	settled.on((session) => chatFiling.settled(session));
 	// How the AI panel's conversations are begun and gone on with: by its routes, and by the scheduled tasks.
-	const panel = panelConversations({ blogRoot, conversations, agentSettings, panelModels, deepseekAccount, opencode, drive, programEnv });
+	const panel = panelConversations({ blogRoot, conversations, agentSettings, aiServices, deepseekAccount, opencode, drive, programEnv });
 	const groupChats = new GroupChatManager({ sessions: conversations, resolveAgent: panel.agentOf, startAgent: (agent) => panel.startOf(agent, { shellSandbox: true }), cwd: blogRoot });
 	// What goes on on its own (a turn cut off by a restart, one a usage limit stopped, once it resets) speaks to the
 	// conversation as the panel does: its agent started again if it is asleep.
@@ -471,7 +474,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	};
 	return {
 		/** What the routes are given (routes/index.mjs). */
-		parts: { aiUsage, conversations, delegations, delegationAccess, delegationToolsFor, groupChats, panelModels, deepseekAccount, opencode, acpCatalog, opencodeCredentials, panel, automations, notifier, inbox, aiMessages, qq, dailyBrief, interestFinder, memory, memoryDream, chatLibrary, chatFiling, chatDigest, answerFolds, settled, memorySuggest, capabilities, capabilityAudit, markDesktopTurn, isDesktopTurn: (session) => desktopTurns.has(session) && !fromQQ.has(session.id) && !automating.has(session.id), undoCapabilitySetting: settingsCapability.undo, hasCapabilitySettingUndo: settingsCapability.hasUndo, onPageStarted },
+		parts: { aiUsage, conversations, delegations, delegationAccess, delegationToolsFor, groupChats, aiServices, deepseekAccount, opencode, acpCatalog, opencodeCredentials, panel, automations, notifier, inbox, aiMessages, qq, dailyBrief, interestFinder, memory, memoryDream, chatLibrary, chatFiling, chatDigest, answerFolds, settled, memorySuggest, capabilities, capabilityAudit, markDesktopTurn, isDesktopTurn: (session) => desktopTurns.has(session) && !fromQQ.has(session.id) && !automating.has(session.id), undoCapabilitySetting: settingsCapability.undo, hasCapabilitySettingUndo: settingsCapability.hasUndo, onPageStarted },
 		/** What runs on its own, begun once the server listens. */
 		start() {
 			if (!testing) memoryDream.start();

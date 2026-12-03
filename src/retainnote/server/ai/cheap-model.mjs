@@ -1,5 +1,7 @@
 import { t } from '@blog/i18n/index.mjs';
 import presets from './model-presets.json' with { type: 'json' };
+import { anthropicAt } from './service-probe.mjs';
+import { choicesOf, findService, presetOf, servicesIn } from './ai-services.mjs';
 import { AGENT_PRESETS } from './agent-settings.mjs';
 import { onThisMachine } from '../on-this-machine.mjs';
 
@@ -10,9 +12,9 @@ import { onThisMachine } from '../on-this-machine.mjs';
  * (welcome-suggestions.mjs).
  *
  * Which one is the author's choice (`cheapModel` of the RetainNote's settings, 设置 › 自动帮你做 › 便宜的模型):
- * - `auto` (the default): DeepSeek's fast one, with the DeepSeek key saved for Claude Code or pi (cheapModel); none, none.
- * - `service`: a service the author saved a key for (Claude Code's, pi's, 识别图片's), a model of it: asked by
- *   Anthropic's API (/v1/messages) or OpenAI's (/chat/completions), as the service speaks.
+ * - `auto` (the default): DeepSeek's fast one, with the key of a DeepSeek service of 设置 › AI › 服务 (cheapModel); none, none.
+ * - `service`: a service of 设置 › AI › 服务 (or 识别图片's), a model of it: asked by Anthropic's API (/v1/messages) or
+ *   OpenAI's (/chat/completions), as the service speaks.
  * - `agent`: one of the AI panel's AIs (DeepSeek Harness on the author's account, OpenCode's free models, pi, …),
  *   asked once in a session begun for it that only reads, never listed nor kept (InlineAi.once, given by the server:
  *   useCheapAgent), closed after.
@@ -55,7 +57,6 @@ const JSON_ONLY = '只回 JSON：不要解释，不要代码围栏，JSON 前后
 const AGENT_NAMES = { 'deepseek-harness': 'DeepSeek Harness', claude: 'Claude Code' };
 
 const text = (value) => (typeof value === 'string' ? value.trim() : '');
-const panelOf = (settings) => (settings?.panelModels && typeof settings.panelModels === 'object' ? settings.panelModels : {});
 
 /** @type {AgentAsker | null} */
 let agentAsker = null;
@@ -73,52 +74,38 @@ export function useCheapAgent(asker) {
 }
 
 /**
- * The cheap model of the services the author has a key for: DeepSeek's fast one, by Anthropic's API (as Claude Code
- * asks it, panel-models.mjs), with the key saved for Claude Code's DeepSeek, else pi's. None: null. What `auto` asks.
+ * The cheap model of the services the author has a key for: DeepSeek's fast one (its `fast` if one was said for the
+ * service, else the one the kind suggests), by Anthropic's API (as Claude Code asks it), with the key of the first
+ * DeepSeek service of 设置 › AI › 服务. None: null. What `auto` asks.
  * @param {Record<string, any>} settings the RetainNote's settings
  * @returns {CheapModel | null}
  */
 export function cheapModel(settings) {
-	const preset = presets.claudeCode.find((entry) => entry.id === 'deepseek');
-	if (!preset) return null;
-	const panel = panelOf(settings);
-	const own = panel.services?.deepseek ?? {};
-	const apiKey = text(own.apiKey) || text(panel.pi?.keys?.deepseek);
-	if (!apiKey) return null;
-	// pi's key is used at the preset's address and model (pi has its own; the service is the same).
-	const fromClaude = Boolean(text(own.apiKey));
-	const model = (fromClaude && text(own.fast)) || preset.fast;
-	const baseUrl = (fromClaude && text(own.baseUrl)) || preset.baseUrl;
+	const preset = presetOf('deepseek');
+	const service = servicesIn(settings ?? {}).services.find((entry) => entry.preset === 'deepseek' && entry.apiKey);
+	if (!service) return null;
+	const model = service.fast || preset.cheap;
 	// Never Kimi (dear), whatever was typed for the fast model.
 	if (!model || /kimi/iu.test(model)) return null;
-	return { name: preset.name, baseUrl, apiKey, keyStyle: preset.keyStyle, model };
+	return { name: preset.name, baseUrl: anthropicAt(service) || preset.anthropic, apiKey: service.apiKey, keyStyle: service.keyStyle, model };
 }
 
 /**
- * The services the author saved a key for that a cheap model can be asked of: Claude Code's (Anthropic's API; not the
- * Claude account, which has no key), pi's (those model-presets.json says how to ask: `cheap`), and 识别图片's (its own
- * kind, a key saved). Each: an id (`claude:<id>`, `pi:<id>`, `vision`), its name, how it is asked, the models it
- * suggests (the first taken when none is chosen).
+ * The services a cheap model can be asked of: those of 设置 › AI › 服务 that speak Chat Completions or Anthropic's API
+ * (asked by the one, else the other), and 识别图片's (its own kind, a key saved). Each: its id (`vision` for 识别图片's),
+ * its name, how it is asked, the models it suggests (the first taken when none is chosen); `legacy`, what it was named
+ * before (a choice made then still finds it).
  * @param {Record<string, any>} settings
- * @returns {Array<{ id: string, name: string, api: 'anthropic' | 'openai', baseUrl: string, keyStyle: string, apiKey: string, models: string[] }>}
+ * @returns {Array<{ id: string, name: string, api: 'anthropic' | 'openai', baseUrl: string, keyStyle: string, apiKey: string, models: string[], legacy?: string[] }>}
  */
 export function cheapServices(settings) {
-	const panel = panelOf(settings);
 	const unique = (models) => [...new Set(models.map(text).filter(Boolean))];
 	const found = [];
-	for (const preset of presets.claudeCode) {
-		if (preset.id === 'claude-account') continue;
-		const own = panel.services?.[preset.id] ?? {};
-		const apiKey = text(own.apiKey);
-		const baseUrl = text(own.baseUrl) || preset.baseUrl;
-		if (!apiKey || !baseUrl) continue;
-		found.push({ id: `claude:${preset.id}`, name: preset.name, api: 'anthropic', baseUrl, keyStyle: preset.keyStyle, apiKey, models: unique([own.fast, preset.fast, own.main, preset.main]) });
-	}
-	for (const preset of presets.pi) {
-		const apiKey = text(panel.pi?.keys?.[preset.id]);
-		if (!apiKey || !preset.cheap) continue;
-		const { api, baseUrl, keyStyle = 'bearer', models = [] } = preset.cheap;
-		found.push({ id: `pi:${preset.id}`, name: `${preset.short ?? preset.name} (pi)`, api, baseUrl, keyStyle, apiKey, models: unique(models) });
+	for (const service of servicesIn(settings ?? {}).services) {
+		const preset = presetOf(service.preset);
+		const models = unique([service.fast, preset.cheap, preset.fast, ...choicesOf(service), preset.model]);
+		if (service.protocols.chat) found.push({ id: service.id, name: service.name, api: 'openai', baseUrl: service.baseUrl, keyStyle: 'bearer', apiKey: service.apiKey, models, legacy: service.legacy });
+		else if (service.protocols.anthropic && anthropicAt(service)) found.push({ id: service.id, name: service.name, api: 'anthropic', baseUrl: anthropicAt(service), keyStyle: service.keyStyle, apiKey: service.apiKey, models, legacy: service.legacy });
 	}
 	const vision = settings?.ai && typeof settings.ai === 'object' ? settings.ai : {};
 	const visionKey = text(vision.apiKey);
@@ -166,7 +153,7 @@ export function cheapReady(settings, { localOnly = false } = {}) {
 		return { ready: true, use: choice.use, via: 'api', name: model.name, model: model.model, label: `${model.name} · ${model.model}`, why: null, target: model };
 	};
 	if (choice.use === 'service') {
-		const service = cheapServices(settings).find((entry) => entry.id === choice.service);
+		const service = findService(cheapServices(settings).map((entry) => ({ legacy: [], ...entry })), choice.service);
 		if (!service) return none('no-key');
 		const model = choice.model || service.models[0] || '';
 		if (!model) return none('no-model', service.name);

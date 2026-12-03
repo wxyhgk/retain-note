@@ -246,7 +246,7 @@ export class AgentSession {
 		session.updated = record.updated ?? record.created;
 		session.configOptions = record.configOptions ?? [];
 		// The service it ran on (its name and id): woken on it again where the AI's services are each conversation's (Codex's).
-		if (typeof record.serviceId === 'string' && record.serviceId) session.models = { id: record.serviceId, name: record.service ?? record.serviceId };
+		if (typeof record.serviceId === 'string' && record.serviceId) session.models = { id: record.serviceId, name: record.service ?? record.serviceId, ...(typeof record.serviceModel === 'string' && record.serviceModel ? { current: record.serviceModel } : {}) };
 		// What was going when it was left (the RetainNote closed or gone mid-turn) is not going now.
 		session.#transcript.reset(keptItems(record.items));
 		session.#acpId = record.acpSessionId ?? null;
@@ -351,6 +351,7 @@ export class AgentSession {
 			updated: this.updated,
 			service: this.models?.name ?? null,
 			...(this.models?.id ? { serviceId: this.models.id } : {}),
+			...(this.models?.id && this.#serviceModel() ? { serviceModel: this.#serviceModel() } : {}),
 			shellSandbox: this.shellSandbox,
 			configOptions: this.configOptions,
 			items,
@@ -483,12 +484,24 @@ export class AgentSession {
 		const { main, fast, provider, providers = [provider], choices } = this.models;
 		return this.configOptions.map((option) => {
 			if (option.category !== 'model' || option.type !== 'select') return option;
-			// The service's own models (Codex's on a service of its own): those it offers, in place of the AI's.
-			if (Array.isArray(choices)) return { ...option, options: choices };
+			// The service's own models (a service of 设置 › AI › 服务): those it offers, in place of the AI's; the one it was
+			// started with while the AI's option names another (Claude Code's `default`).
+			if (Array.isArray(choices)) return { ...option, options: choices, currentValue: this.#serviceModel() ?? option.currentValue };
 			if (provider) return { ...option, options: modelChoices(option).filter((choice) => providers.some((id) => ofProvider(choice.value, id))) };
 			const options = [{ value: 'default', name: main }, ...(fast && fast !== main ? [{ value: 'haiku', name: t('{fast}（快）', { fast }) }] : [])];
 			return { ...option, options, currentValue: option.currentValue === 'haiku' && options.length > 1 ? 'haiku' : 'default' };
 		});
+	}
+
+	/**
+	 * The model of the service it runs on, as its AI's model option names it: the option's when it is one of the
+	 * service's (an AI that changes it itself), else the one it was started with.
+	 */
+	#serviceModel() {
+		const value = this.configOptions.find((option) => option.category === 'model' && option.type === 'select')?.currentValue;
+		const choices = this.models?.choices;
+		if (typeof value === 'string' && Array.isArray(choices) && choices.some((choice) => choice.value === value)) return value;
+		return typeof this.models?.current === 'string' ? this.models.current : null;
 	}
 
 	/**

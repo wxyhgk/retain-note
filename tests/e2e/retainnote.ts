@@ -260,3 +260,17 @@ export { BUILT_MOL, BUILT_XYZ } from './built-molecule.mjs';
 
 /** The stand-in RetainMol's frame in the sheet open (the RetainNote is pointed at fake-retainmol.mjs). */
 export const retainmolFrame = (page: Page) => page.frameLocator('dialog.block-sheet[open] iframe.retainmol-frame');
+
+/** The test server's settings file (the notes' .retainnote-settings.json). */
+const settingsPath = (): string => join(articles(), '.retainnote-settings.json');
+
+/**
+ * A DeepSeek service of 设置 › AI › 服务 at a stand-in's address (its Anthropic API: what RetainNote's own small jobs ask,
+ * cheap-model.mjs), written to the settings as one saved there is; `false`: taken away again (the tests after see none).
+ */
+export function deepSeekStandIn(url: string | false): void {
+	const saved = existsSync(settingsPath()) ? JSON.parse(readFileSync(settingsPath(), 'utf8')) : {};
+	const { aiServices: _gone, ...rest } = saved;
+	const service = { id: 'svc-deepseek-test', preset: 'deepseek', name: 'DeepSeek', baseUrl: url, anthropicUrl: url, apiKey: 'test-key', keyStyle: 'x-api-key', protocols: { chat: false, responses: false, anthropic: true } };
+	writeFileSync(settingsPath(), JSON.stringify(url ? { ...rest, aiServices: { services: [service] } } : rest));
+}

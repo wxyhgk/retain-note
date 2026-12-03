@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { openSettings, openRetainNote, resetFixture, slug } from './retainnote.ts';
+import { openSettings, openRetainNote, resetFixture, slug, deepSeekStandIn } from './retainnote.ts';
 
 // 设置 › AI › 对话整理: its switches kept; 现在整理所有对话 run against DeepSeek's stand-in on this machine (the test
 // server asks no other) over conversations seeded in chats/: each titled, filed into a folder there or a new one, one
@@ -76,8 +76,7 @@ test('对话整理: switches kept; 现在整理所有对话 titles the seeded co
 	const made: string[] = [];
 	try {
 		await openRetainNote(page);
-		await call(page, 'PUT', '/api/retainnote/panel-models', { provider: 'deepseek', baseUrl: stand.url, apiKey: 'test-key' });
-		await call(page, 'PUT', '/api/retainnote/panel-models', { provider: 'claude-account' });
+		deepSeekStandIn(stand.url);
 		const hf = (await call(page, 'POST', '/api/retainnote/library/folders', { name: 'HF 推导' })) as { id: string };
 		made.push(hf.id);
 
@@ -129,8 +128,7 @@ test('对话整理: switches kept; 现在整理所有对话 titles the seeded co
 	} finally {
 		for (const id of SEEDED) await call(page, 'POST', `/api/retainnote/conversations/${id}/delete`).catch(() => {});
 		for (const id of made) await call(page, 'DELETE', `/api/retainnote/library/folders/${id}`).catch(() => {});
-		await call(page, 'PUT', '/api/retainnote/panel-models', { provider: 'deepseek', apiKey: '', baseUrl: '' }).catch(() => {});
-		await call(page, 'PUT', '/api/retainnote/panel-models', { provider: 'claude-account' }).catch(() => {});
+		deepSeekStandIn(false);
 		if (existsSync(settingsFile())) {
 			const { chatTidy, ...rest } = JSON.parse(readFileSync(settingsFile(), 'utf8'));
 			writeFileSync(settingsFile(), JSON.stringify(rest));

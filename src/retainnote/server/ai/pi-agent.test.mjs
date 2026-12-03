@@ -17,6 +17,7 @@ import { AiSettings } from './ai-settings.mjs';
 import { assembleAi } from './assemble.mjs';
 import { retainnoteChatPage, retainnoteTell } from './retainnote-agents.mjs';
 import { piInProcess } from './pi-agent.mjs';
+import { AiServices } from './ai-services.mjs';
 import { READ_ONLY_ENV } from '@blog/agents/inline-ai.mjs';
 import { serverKernel } from '@blog/kernel/node.mjs';
 import { RetainNoteApi } from '../api.mjs';
@@ -884,4 +885,32 @@ test('pi: what each turn used said with its answer (its service’s tokens, the 
 	await until(session, (s) => s.state === 'idle');
 	assert.equal(noted.length, 1);
 	assert.equal(noted[0].output, 60);
+});
+
+test('pi on a service of 设置 › AI › 服务: registered as its provider from the settings (no key in its environment), begun on the model chosen, asked by Chat Completions with its key', async (t) => {
+	process.env.PI_OFFLINE = '1';
+	const cwd = await realpath(await mkdtemp(join(tmpdir(), 'pi-agent-')));
+	t.after(() => rm(cwd, { recursive: true, force: true }));
+	const service = await fakeService(t);
+	// pi's own folder with nothing in it: no model of its own.
+	const own = join(cwd, 'pi');
+	await mkdir(own, { recursive: true });
+	const settingsFile = join(cwd, '.retainnote-settings.json');
+	await writeFile(settingsFile, JSON.stringify({ aiServices: { services: [{ id: 'svc-test', preset: 'custom', name: '测试服务', baseUrl: service.url, apiKey: 'good', protocols: { chat: true }, models: ['m0', 'm1'] }] } }));
+	const services = new AiServices(settingsFile);
+	const started = await services.start('pi', 'svc-test', 'svc-test/m1');
+	assert.doesNotMatch(JSON.stringify(started.env), /good/u);
+	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, inProcess: (env, options) => piInProcess(env, { ...options, services }) });
+	t.after(() => sessions.closeAll());
+	const session = await sessions.start({ agent: { id: 'pi', name: 'pi', acp: 'pi-acp' }, cwd, env: { PATH: process.env.PATH, PI_CODING_AGENT_DIR: own, ...started.env }, models: started.models });
+	const option = session.summary().configOptions.find((entry) => entry.id === 'model');
+	assert.equal(option.currentValue, 'svc-test/m1');
+	assert.deepEqual(option.options.map((entry) => entry.value), ['svc-test/m0', 'svc-test/m1']);
+	session.prompt('你好');
+	await until(session, (s) => s.state === 'idle');
+	assert.match(session.items.at(-1).text, /^收到：你好/u);
+	// The service deleted: pi says so as it starts, not on another.
+	await services.remove('svc-test');
+	const gone = await sessions.start({ agent: { id: 'pi', name: 'pi', acp: 'pi-acp' }, cwd, env: { PATH: process.env.PATH, PI_CODING_AGENT_DIR: own, ...started.env } }).catch((error) => error);
+	assert.match(String(gone?.message ?? gone?.error ?? JSON.stringify(gone?.items?.at?.(-1) ?? '')), /已经删掉/u);
 });

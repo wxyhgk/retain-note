@@ -141,8 +141,10 @@ export type ConversationRecord = {
 	created: string;
 	updated: string;
 	service: string | null;
-	/** The service's id (its name is `service`), for the AIs whose service is each conversation's (Codex's). */
+	/** The service's id (its name is `service`), for the AIs whose service is each conversation's (设置 › AI › 服务). */
 	serviceId?: string;
+	/** The model of that service it runs on, as its AI's model option names it. */
+	serviceModel?: string;
 	shellSandbox?: boolean;
 	configOptions: ConversationOption[];
 	items: ConversationItem[];

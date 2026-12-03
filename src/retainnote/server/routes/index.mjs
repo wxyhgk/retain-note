@@ -106,7 +106,7 @@ import { welcomeRoutes } from './welcome.mjs';
  * @property {import('../notify/daily-brief.mjs').DailyBrief} dailyBrief 每天简报: a short brief each morning, kept in chats/briefs/, sent when away
  * @property {import('../notify/interest-finder.mjs').InterestFinder} interestFinder 论文推荐: new papers near the author's interests, kept in chats/found/
  * @property {import('../ai/memory-suggest.mjs').MemorySuggest} memorySuggest 记住这条？: preferences the author said, offered to be remembered after a turn
- * @property {import('../ai/panel-models.mjs').PanelModels} panelModels the service the panel's Claude Code talks to
+ * @property {import('../ai/ai-services.mjs').AiServices} aiServices the services the panel's AIs talk to (设置 › AI › 服务)
  * @property {ReturnType<typeof import('../ai/acp-agent-catalog.mjs').createAcpAgentCatalogCapability>} acpCatalog the official ACP registry's AIs, searched and connected
  * @property {import('../ai/opencode-credentials.mjs').OpenCodeCredentials} opencodeCredentials reads OpenCode Provider status through its own loopback API
  * @property {import('../ai/deepseek-account.mjs').DeepSeekAccount} deepseekAccount RetainNote's DeepSeek Harness: downloaded, signed in to a DeepSeek account

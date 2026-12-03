@@ -7,7 +7,7 @@
  */
 import {
 	Blocks,
-	Bot,
+	Bot, Server,
 	Brain,
 	Bug,
 	ChartColumnBig,
@@ -120,9 +120,10 @@ export function settingsCards(): SettingsCardEntry[] {
 
 		{ id: 'opencode', page: 'ai', label: 'OpenCode', icon: Bot, words: t('opencode 免费 free 下载 不用登录') },
 		{ id: 'deepseek', page: 'ai', label: 'DeepSeek', icon: Bot, words: t('deepseek 账号 登录 余额 充值 dsh harness 推荐') },
-		{ id: 'pi', page: 'ai', label: 'pi', icon: Bot, words: t('pi key api 模型 服务商 供应商 kimi 智谱 通义 千问 minimax openrouter') },
-		{ id: 'claude', page: 'ai', label: 'Claude Code', icon: Bot, words: t('claude anthropic key 账号 登录 订阅 pro max') },
-		{ id: 'codex', page: 'ai', label: 'Codex', icon: Bot, words: t('codex chatgpt openai 账号 登录 订阅 api 服务 responses openrouter 网关') },
+		{ id: 'ai-services', page: 'ai', label: t('服务'), icon: Server, words: t('service key api 模型 服务 服务商 供应商 地址 中转 网关 deepseek kimi 智谱 通义 千问 minimax openrouter openai anthropic gemini 硅基流动 火山 豆包 小米 ollama') },
+		{ id: 'pi', page: 'ai', label: 'pi', icon: Bot, words: t('pi 自己的设置 本机 ~/.pi 服务') },
+		{ id: 'claude', page: 'ai', label: 'Claude Code', icon: Bot, words: t('claude anthropic key 账号 登录 订阅 pro max 服务') },
+		{ id: 'codex', page: 'ai', label: 'Codex', icon: Bot, words: t('codex chatgpt openai 账号 登录 订阅 responses') },
 		{ id: 'agents-default', page: 'ai', label: t('新对话默认用'), icon: Star, words: t('default 默认 新对话 ai 面板 通用') },
 		{ id: 'agents-go-on', page: 'ai', label: t('重启后接着做'), icon: RotateCcw, words: t('restart resume 重启 接着做 继续 通用') },
 		{ id: 'ai-vision', page: 'ai', label: t('识别图片'), icon: ScanText, words: t('ai key claude openai deepseek 识别 图片 公式 ocr 模型 接口 vision') },

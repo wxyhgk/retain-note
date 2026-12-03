@@ -64,7 +64,7 @@ export function saveGoOnAfterRestart(on: boolean): Promise<AgentsShown> {
 const conversationApi = (id: string, action = '') => `/api/retainnote/conversations/${encodeURIComponent(id)}${action ? `/${action}` : ''}`;
 
 /** The AIs the panel can talk to, the one chosen first, and the conversations going on. */
-export function listConversations(): Promise<{ agents: Array<{ id: string; name: string; kind?: 'claude' | 'pi' | 'codex' | 'other'; billing?: 'free' | 'metered' | 'account' | null }>; default: string; conversations: Conversation[] }> {
+export function listConversations(): Promise<{ agents: Array<{ id: string; name: string; kind?: 'claude' | 'pi' | 'codex' | 'opencode' | 'other'; billing?: 'free' | 'metered' | 'account' | null }>; default: string; conversations: Conversation[] }> {
 	return request('/api/retainnote/conversations');
 }
 
@@ -279,82 +279,93 @@ export function setConversationOption(id: string, configId: string, value: strin
 	return request(conversationApi(id, 'options'), jsonOptions('POST', { configId, value }));
 }
 
-/** A service the panel's Claude Code can talk to (server/ai/panel-models.mjs): its address and models; whether a key is saved. */
-export type PanelProvider = { id: string; name: string; baseUrl: string; keyStyle: string; main: string; fast: string; keyUrl: string; hasKey: boolean; suggested: { baseUrl: string; main: string; fast: string } };
-
-export type PanelModelsShown = { chosen: string; providers: PanelProvider[] };
-
 export type PanelAccounts = { claude: { loggedIn: boolean; plan: string; missing: boolean }; codex: { loggedIn: boolean; how: string; missing: boolean } };
 
-export function panelModels(): Promise<PanelModelsShown> {
-	return request('/api/retainnote/panel-models');
-}
-
-/** Chooses a service, with what is given of it (`apiKey: ''` forgets its key; left out, kept). */
-export function savePanelModels(change: { provider: string; baseUrl?: string; apiKey?: string; main?: string; fast?: string }): Promise<PanelModelsShown> {
-	return request('/api/retainnote/panel-models', jsonOptions('PUT', change));
-}
-
-/** Tries the service chosen with a word: what it answered, or why it did not. */
-export function checkPanelModels(): Promise<{ ok: true; model: string; answered: string }> {
-	return request('/api/retainnote/panel-models/check', jsonOptions('POST', {}));
-}
-
+/** The three APIs a service may speak (server/ai/service-probe.mjs). */
+export type ServiceProtocol = 'chat' | 'responses' | 'anthropic';
+/** The AIs that take the services of 设置 › AI › 服务, by their kind. */
+export type ServiceKind = 'claude' | 'codex' | 'pi' | 'opencode';
 /**
- * A service pi can use (its own catalog of them), by the environment variable it reads the key from; where 设置 › AI
- * lists it (`group`: 国内, 国外, 中转, 本机), its name there when the whole is long (`short`), the line under it (`site`),
- * what else a search finds it by (`words`).
+ * A kind of service offered (model-presets.json `services`): where 设置 lists it (`group`), its name there when the whole
+ * is long (`short`), its maker's logo, the line under it (`site`), what else a search finds it by (`words`), its
+ * addresses, what it is known to speak, the models suggested.
  */
-export type PiProvider = { id: string; name: string; env: string; keyUrl: string; hasKey: boolean; group?: 'cn' | 'global' | 'relay' | 'local'; short?: string; site?: string; words?: string };
-
-export function piModels(): Promise<{ chosen: string; providers: PiProvider[] }> {
-	return request('/api/retainnote/panel-models/pi');
-}
-
-export function savePiModels(change: { provider: string; apiKey?: string }): Promise<{ chosen: string; providers: PiProvider[] }> {
-	return request('/api/retainnote/panel-models/pi', jsonOptions('PUT', change));
-}
-
-/** pi asks the service a word with its first model: what it answered, and the service's models in pi's catalog. */
-export function checkPiModels(): Promise<{ ok: true; model: string; answered: string; models: string[] }> {
-	return request('/api/retainnote/panel-models/pi/check', jsonOptions('POST', {}));
-}
-
-/**
- * A service the panel's Codex can talk to (server/ai/codex-services.mjs), one of OpenAI's Responses API: its address,
- * the model typed for it and those it listed when saved (`choices`: what the model menu offers of it), whether a key is
- * saved (never the key).
- */
-export type CodexService = { id: string; preset: string; name: string; baseUrl: string; model: string; models: string[]; choices: string[]; hasKey: boolean };
-/** A kind of service offered first: its address, where its key is got, a model suggested. */
-export type CodexPreset = { id: string; name: string; baseUrl: string; keyUrl: string; model: string };
-/** Codex's services; the one a new conversation of Codex begins on (`last`: a service's id, or `own`'s). */
-export type CodexServicesShown = { last: string; own: { id: string; name: string }; presets: CodexPreset[]; services: CodexService[] };
+export type ServicePreset = { id: string; name: string; short?: string; group: 'cn' | 'global' | 'relay' | 'local'; logo: string; site: string; words: string; keyUrl: string; openai: string; anthropic: string; keyStyle: string; protocols: ServiceProtocol[]; model: string; fast: string; noKey?: boolean };
+/** A service as saved (never its key: whether there is one), with the models the menu offers of it and the AIs that can use it. */
+export type AiService = {
+	id: string;
+	preset: string;
+	name: string;
+	baseUrl: string;
+	anthropicUrl: string;
+	keyStyle: 'bearer' | 'x-api-key';
+	protocols: Record<ServiceProtocol, boolean>;
+	protocolsBy: 'check' | 'author' | 'known';
+	models: string[];
+	extraModels: string[];
+	hidden: string[];
+	model: string;
+	fast: string;
+	checked: string | null;
+	hasKey: boolean;
+	choices: string[];
+	usedBy: ServiceKind[];
+};
+export type AiServicesShown = {
+	presets: ServicePreset[];
+	own: Record<ServiceKind, { id: string; name: string }>;
+	speaks: Record<ServiceKind, ServiceProtocol[]>;
+	last: Record<ServiceKind, { service: string; model?: string }>;
+	services: AiService[];
+};
+/** How each API did when a service was tried: worked (what it answered), or why not. */
+export type ServiceTried = { ok: true; answered: string } | { ok: false; why: string; keyRefused?: boolean; unsupported?: boolean };
+export type ServiceChecked = { model: string; models: string[]; listed: boolean; keyStyle: string; protocols: Record<ServiceProtocol, ServiceTried>; usedBy: ServiceKind[] };
 /** A service as typed: a new one without `id`; a key left empty keeps the one saved. */
-export type CodexServiceChange = { id?: string; preset?: string; name?: string; baseUrl?: string; apiKey?: string; model?: string };
-export type CodexChecked = { ok: true; model: string; answered: string; models: string[] };
+export type AiServiceChange = { id?: string; preset?: string; name?: string; baseUrl?: string; anthropicUrl?: string; apiKey?: string; model?: string; fast?: string; extraModels?: string[]; hidden?: string[]; protocols?: Record<ServiceProtocol, boolean> };
+/** What the model menu offers an AI: its own setting, each service it can use with the models it offers. */
+export type ServicesForAgent = {
+	own: { id: string; name: string } | null;
+	last: { service: string; model?: string } | null;
+	services: Array<{ id: string; name: string; preset: string; logo: string; protocol: ServiceProtocol; models: Array<{ value: string; name: string }> }>;
+};
 
-export function codexServices(): Promise<CodexServicesShown> {
-	return request('/api/retainnote/panel-models/codex');
+export function aiServices(): Promise<AiServicesShown> {
+	return request('/api/retainnote/ai-services');
 }
 
-/** Tried as Codex talks to it (its models listed, a word asked of its Responses API), saved only if Codex can use it. */
-export function saveCodexService(change: CodexServiceChange): Promise<CodexServicesShown & { saved: string; checked: CodexChecked }> {
-	return request('/api/retainnote/panel-models/codex', jsonOptions('POST', change));
+/** Tried (its models listed, a word asked by each API), saved with what it speaks; not saved when none of the three works. */
+export function saveAiService(change: AiServiceChange): Promise<AiServicesShown & { saved: string; checked: ServiceChecked }> {
+	return request('/api/retainnote/ai-services', jsonOptions('POST', change));
 }
 
-/** Tried as Codex talks to it, not saved: what it answered and its models, or why Codex could not use it. */
-export function checkCodexService(change: CodexServiceChange): Promise<CodexChecked> {
-	return request('/api/retainnote/panel-models/codex/check', jsonOptions('POST', change));
+/** Tried, not saved: what each API said, and its models. */
+export function checkAiService(change: AiServiceChange): Promise<ServiceChecked> {
+	return request('/api/retainnote/ai-services/check', jsonOptions('POST', change));
 }
 
-/** The service a new conversation of Codex begins on. */
-export function chooseCodexService(id: string): Promise<CodexServicesShown> {
-	return request('/api/retainnote/panel-models/codex/use', jsonOptions('POST', { id }));
+/** What is changed of a service without asking it (its name, models hidden or typed, the APIs it speaks). */
+export function updateAiService(id: string, change: Omit<AiServiceChange, 'id' | 'apiKey' | 'baseUrl' | 'anthropicUrl'>): Promise<AiServicesShown> {
+	return request(`/api/retainnote/ai-services/${encodeURIComponent(id)}/update`, jsonOptions('POST', change));
 }
 
-export function deleteCodexService(id: string): Promise<CodexServicesShown> {
-	return request(`/api/retainnote/panel-models/codex/${encodeURIComponent(id)}/delete`, jsonOptions('POST', {}));
+/** Its models listed again. */
+export function refreshAiService(id: string): Promise<AiServicesShown & { listed: number }> {
+	return request(`/api/retainnote/ai-services/${encodeURIComponent(id)}/refresh`, jsonOptions('POST', {}));
+}
+
+export function deleteAiService(id: string): Promise<AiServicesShown> {
+	return request(`/api/retainnote/ai-services/${encodeURIComponent(id)}/delete`, jsonOptions('POST', {}));
+}
+
+/** The service (its own setting's id, or a service's) a new conversation of `agent` begins on. */
+export function useAiService(agent: ServiceKind, service: string): Promise<AiServicesShown> {
+	return request('/api/retainnote/ai-services/use', jsonOptions('POST', { agent, service }));
+}
+
+/** What the model menu offers the AI of kind `agent`. */
+export function servicesFor(agent: ServiceKind): Promise<ServicesForAgent> {
+	return request(`/api/retainnote/ai-services/for/${encodeURIComponent(agent)}`);
 }
 
 export function panelAccounts(): Promise<PanelAccounts> {
