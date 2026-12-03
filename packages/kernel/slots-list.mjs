@@ -99,7 +99,7 @@ export function slotList() {
 		},
 		{
 			name: 'ai.step',
-			where: t('AI 做事的每一步（调用的一个工具）；id 是 ai.step:<工具名>'),
+			where: t('AI 做事的每一步（调用的一个工具）；id 是 ai.step:<工具名>；交给别的 AI 的那一步是 ai.step:delegate_to_agent'),
 			props: '{ conversation: string | null, tool: string, title: string, status: string, input: unknown, output: string }',
 			single: true,
 			builtins: [],

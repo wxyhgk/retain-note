@@ -26,8 +26,11 @@ import { writeCopied } from '@blog/editor-kit/clipboard/copied.ts';
 import { Shimmer } from './Shimmer';
 import { laidOut, rowKey, rowOfItem, turnOf, turnsEnded, type Row } from './turn-layout';
 import { RunningClock, SwitchRow } from './TurnChrome';
-import { TeamCard } from './TeamCard';
+import { AlsoFoot, AlsoTabs } from './AlsoTabs';
 import { TeamCompare } from './TeamCompare';
+import { byAuthor, delegationPlaces, firstTryOf, isActive, latestTries } from './team';
+import { DelegationPlacesContext, type DelegationPlaces } from './activity/activity-context';
+import type { DelegationShown } from './activity/model';
 import { ReplyView } from './activity/ActivityTimeline';
 import { keepPlace, openAt, placeOf, preserveReadingPosition, topRowOf } from './reading-place';
 import { stickToEnd } from './stick-to-end';
@@ -40,6 +43,7 @@ import { FormulaCopy } from './FormulaCopy';
 import { type PanelActions, type PanelState } from './panel-state';
 
 const NO_PICTURES: string[] = [];
+const NO_PLACES: DelegationPlaces = { byCall: new Map(), leftover: new Map() };
 
 /** The pictures a turn's steps looked at (a plot the agent drew, read), the first few: on its row, small. */
 function turnPictures(items: ConversationItem[], begun: string): string[] {
@@ -542,9 +546,51 @@ export function Transcript({ state, actions, digestHost = null }: { state: Panel
 	 */
 	const [armed, setArmed] = useState<string | null>(null);
 	const latestBegun = useMemo(() => items.findLast((item) => item.kind === 'user' && !item.steer)?.id ?? null, [items]);
-	// The turns that gave 子 AI work: their card at each one's end.
-	const teams = useMemo(() => new Set(state.delegations.map((record) => record.parentItemId).filter((id): id is string => Boolean(id))), [state.delegations]);
-	const rows = useMemo(() => laidOut(items, (id, _otherwise, live) => turnsOpen.get(id) ?? (live && id === armed), teams), [items, turnsOpen, armed, teams]);
+	/**
+	 * The turns with 子 AI: those the author asked other AIs too (tabs over the answer, AlsoTabs.tsx; the tab chosen in
+	 * each, the main AI's unless another's is), and those whose AI gave tasks out (steps of its timeline, open while one
+	 * of them is at work or waits for the author: what is to be seen or done is not folded away; one that failed is said
+	 * by its capsule, 「1 次失败」).
+	 */
+	const [alsoTabs, setAlsoTabs] = useState<ReadonlyMap<string, string>>(new Map());
+	const teams = useMemo(() => {
+		const also = new Set<string>();
+		const delegated = new Set<string>();
+		const busy = new Set<string>();
+		for (const record of state.delegations) {
+			if (!record.parentItemId) continue;
+			(byAuthor(record) ? also : delegated).add(record.parentItemId);
+		}
+		for (const { record } of latestTries(state.delegations.filter((record) => !byAuthor(record)))) if (record.parentItemId && isActive(record)) busy.add(record.parentItemId);
+		return { also, delegated, busy };
+	}, [state.delegations]);
+	const rows = useMemo(() => laidOut(items, (id, _otherwise, live) => turnsOpen.get(id) ?? ((live && id === armed) || teams.busy.has(id)), { also: teams.also, delegated: teams.delegated, tabOf: (turn) => alsoTabs.get(turn) ?? 'main' }), [items, turnsOpen, armed, teams, alsoTabs]);
+	// A turn whose 子 AI were at work as it was looked at stays open once they are over (stopped from there, 全部停止:
+	// not folded away under the author's hand); something said anew folds it as it folds all.
+	const wasBusy = useRef<{ id: string | undefined; busy: ReadonlySet<string> }>({ id: conversation?.id, busy: new Set() });
+	useEffect(() => {
+		const before = wasBusy.current;
+		const over = before.id === conversation?.id ? [...before.busy].filter((id) => !teams.busy.has(id)) : [];
+		wasBusy.current = { id: conversation?.id, busy: teams.busy };
+		if (over.length) setTurnsOpen((now) => (over.every((id) => now.has(id)) ? now : new Map([...now, ...over.filter((id) => !now.has(id)).map((id) => [id, true] as const)])));
+	}, [teams.busy, conversation?.id]);
+	const chooseTab = useCallback((turn: string, tab: string) => setAlsoTabs((now) => new Map(now).set(turn, tab)), []);
+	/** Where the tasks the AI gave out are on the timelines: each its call's step (the latest try of it). */
+	const places = useMemo<DelegationPlaces>(() => {
+		const given = state.delegations.filter((record) => !byAuthor(record));
+		if (!given.length) return NO_PLACES;
+		const { byCall, leftover } = delegationPlaces(items, given);
+		const shown = new Map<string, DelegationShown>();
+		for (const { record, tries } of latestTries(given)) {
+			const first = firstTryOf(record, given);
+			shown.set(first, { record, tries, first });
+		}
+		const at = (first: string) => shown.get(first);
+		return {
+			byCall: new Map([...byCall].flatMap(([call, first]) => (at(first) ? [[call, at(first)!] as const] : []))),
+			leftover: new Map([...leftover].map(([turn, firsts]) => [turn, firsts.flatMap((first) => (at(first) ? [at(first)!] : []))] as const)),
+		};
+	}, [items, state.delegations]);
 	const knownRows = useRef<{ id: string | undefined; keys: Set<string> } | null>(null);
 	useMemo(() => noteArrivals(knownRows, conversation?.id, rows), [rows, conversation?.id]);
 	// What was in it as it was opened: its latest answer of those drawn whole, not let out as if just come (Items.tsx).
@@ -914,8 +960,8 @@ export function Transcript({ state, actions, digestHost = null }: { state: Panel
 					<ReplyView reply={row.reply} pictures={row.reply.head ? turnPictures(items, row.reply.head.id) : NO_PICTURES} onToggle={(open) => setTurnsOpen((now) => new Map(now).set(row.reply.head!.id, open))} />
 				) : 'switched' in row ? (
 					<SwitchRow line={row.switched} />
-				) : 'team' in row ? (
-					<TeamCard turn={row.team.id} />
+				) : 'also' in row ? (
+					row.also.part === 'tabs' ? <AlsoTabs turn={row.also.id} tab={alsoTabs.get(row.also.id) ?? 'main'} onTab={chooseTab} /> : <AlsoFoot turn={row.also.id} />
 				) : (
 					<>
 						<Item {...itemProps(row.item, state.items, asidesBy, ended)} {...(row.changes ? { changes: row.changes } : {})} />
@@ -987,7 +1033,7 @@ export function Transcript({ state, actions, digestHost = null }: { state: Panel
 				</div>
 			) : null}
 			{pastDigest && digestHost && digest.digest && createPortal(<DigestChip view={digest} onGo={goDigest} onCopy={copyDigest} />, digestHost)}
-			{list}
+			<DelegationPlacesContext value={places}>{list}</DelegationPlacesContext>
 			{list && !ready && <OpeningLines over />}
 			<div className="ai-corner">
 				{far && (

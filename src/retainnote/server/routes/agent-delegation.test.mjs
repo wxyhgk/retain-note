@@ -3,12 +3,21 @@ import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 
 import { RetainNoteApi } from '../api.mjs';
 import { DelegationAccess } from '../ai/delegation-access.mjs';
 import { createDelegationTools } from '../ai/delegation-tools.mjs';
 import { agentDelegationRoutes } from './agent-delegation.mjs';
+import { chatModelSetupRoutes } from './chat-model-setup.mjs';
+import { AiServices, piProviderOf } from '../ai/ai-services.mjs';
+import { CHAT_MODEL_SETUP, chatModelApproval } from '../capabilities/chat-model-setup.mjs';
+import { CapabilityRegistry } from '../capabilities/registry.mjs';
+import { createSettingsCapability } from '../capabilities/settings.mjs';
+import { fakeService } from '../../../../tests/e2e/fake-agents/fake-service.mjs';
 
 // The delegation tools of an AI that has them by the RetainNote MCP (bin/retainnote-mcp.mjs): the real MCP program,
 // spoken to as an agent does, against the real routes on a server of the test's own; the manager a stand-in.
@@ -19,7 +28,7 @@ const CATALOG = [
 	{ id: 'codex', name: 'Codex', strength: '写代码', paid: false, canDelegate: true },
 ];
 
-async function serve(t) {
+async function serve(t, { fetch: fetchImpl = async () => assert.fail('Explicit model setup must not make a network request') } = {}) {
 	const access = new DelegationAccess();
 	const sessions = new Map([
 		['chat-a', { id: 'chat-a', state: 'running', agent: { id: 'claude', name: 'Claude' }, items: [] }],
@@ -76,6 +85,14 @@ async function serve(t) {
 	const panel = { agents: async () => [{ id: 'pi', name: 'pi' }, { id: 'codex', name: 'Codex' }] };
 	const api = new RetainNoteApi();
 	agentDelegationRoutes(api, { conversations, delegations: manager, panel, delegationAccess: access, delegationToolsFor });
+	const folder = await mkdtemp(join(tmpdir(), 'retainnote-chat-model-setup-'));
+	t.after(() => rm(folder, { recursive: true, force: true }));
+	const aiServices = new AiServices(join(folder, 'settings.json'), { fetch: fetchImpl });
+	const capabilities = new CapabilityRegistry({
+		approve: ({ id, context, args }) => id === CHAT_MODEL_SETUP && context.canWriteChatModels() && context.requestApproval({ title: chatModelApproval(args) }),
+	});
+	capabilities.register(createSettingsCapability({ aiServices, unmanagedModelAgents: async () => ['deepseek-harness'] }).capability);
+	chatModelSetupRoutes(api, { conversations, delegationAccess: access, capabilities, isDesktopTurn: (session) => desktop.has(session.id) });
 	const server = createServer((request, response) => {
 		void api.handle(request, response).then((handled) => {
 			if (!handled) response.writeHead(404).end();
@@ -86,7 +103,7 @@ async function serve(t) {
 		server.close(resolve);
 		server.closeAllConnections();
 	}));
-	return { url: `http://127.0.0.1:${server.address().port}`, access, sessions, desktop, calls, records };
+	return { url: `http://127.0.0.1:${server.address().port}`, access, sessions, desktop, calls, records, aiServices, capabilities };
 }
 
 /** The MCP program started as an agent starts it for a conversation; `ask` sends one request, its answer back. */
@@ -111,7 +128,110 @@ function mcp(t, env) {
 
 const forConversation = (url, access, id, tokenOf = id) => ({ RETAINNOTE_URL: url, RETAINNOTE_CONVERSATION: id, RETAINNOTE_DELEGATION_TOKEN: access.tokenOf(tokenOf) });
 
-test('an AI by the RetainNote MCP has the delegation tools, and only them to act with, listing the AIs to choose from', async (t) => {
+test('a panel Agent configures a model only after its own local confirmation', async (t) => {
+	const { url, access, sessions, desktop, aiServices, capabilities } = await serve(t);
+	assert.equal(capabilities.listControls('/settings/configure-chat-model')[0].id, CHAT_MODEL_SETUP);
+	const { ask, call } = mcp(t, forConversation(url, access, 'chat-a'));
+	assert.ok((await ask('tools/list')).result.tools.some(({ name }) => name === 'configure_chat_model'));
+	const args = {
+		kind: 'pi', name: 'Local Model Relay', baseUrl: 'https://provider.example/v1',
+		protocol: 'chat', model: 'model-x', apiKey: 'fixture-secret', contextWindow: 1_048_576, setDefault: true,
+	};
+	const session = sessions.get('chat-a');
+	const asked = [];
+	session.askAuthor = async ({ title }) => { asked.push(title); return false; };
+	assert.equal((await call('configure_chat_model', args)).isError, true);
+	assert.equal((await aiServices.kept()).services.length, 0);
+	assert.match(asked[0], /model-x.*provider\.example/u);
+	assert.doesNotMatch(asked[0], /fixture-secret/u);
+	session.askAuthor = async () => { desktop.delete(session.id); return true; };
+	assert.equal((await call('configure_chat_model', args)).isError, true);
+	assert.equal((await aiServices.kept()).services.length, 0);
+	desktop.add(session.id);
+	session.askAuthor = async () => true;
+	const saved = await call('configure_chat_model', args);
+	assert.equal(saved.isError, false);
+	const serviceId = saved.structuredContent.saved;
+	assert.deepEqual(await aiServices.last('pi'), { service: serviceId, model: 'model-x' });
+	const [service] = (await aiServices.kept()).services;
+	assert.equal(piProviderOf(service).models[0].contextWindow, 1_048_576);
+	assert.equal(piProviderOf(service).models[0].maxTokens, 16_384);
+	assert.doesNotMatch(JSON.stringify([saved, await aiServices.shown(), capabilities.auditLog()]), /fixture-secret/u);
+	assert.equal((await call('configure_chat_model', { ...args, setDefault: false })).structuredContent.saved, serviceId);
+	const second = await call('configure_chat_model', { ...args, apiKey: 'other-fixture-secret', setDefault: false });
+	assert.notEqual(second.structuredContent.saved, serviceId);
+	assert.deepEqual(await aiServices.last('pi'), { service: serviceId, model: 'model-x' });
+	session.delegatedFrom = { conversationId: 'parent' };
+	assert.equal((await call('configure_chat_model', args)).isError, true);
+	const other = mcp(t, forConversation(url, access, 'chat-a', 'chat-b'));
+	assert.equal((await other.call('configure_chat_model', args)).isError, true);
+	const remote = await fetch(url + '/api/retainnote/chat-model-setup', {
+		method: 'POST',
+		headers: { 'content-type': 'application/json', 'x-retainnote-remote': '1', 'x-retainnote-delegation-token': access.tokenOf('chat-a') },
+		body: JSON.stringify({ conversation: 'chat-a', arguments: args }),
+	});
+	assert.equal(remote.status, 403);
+});
+
+test('one panel approval configures all verified Harnesses from one provider and key', async (t) => {
+	const provider = await fakeService({ chat: true, responses: true, anthropic: true, key: 'fixture-secret', keyStyle: 'bearer', models: ['shared-model'] });
+	t.after(() => provider.close());
+	const { url, access, sessions, aiServices } = await serve(t, { fetch });
+	const { call } = mcp(t, forConversation(url, access, 'chat-a'));
+	const session = sessions.get('chat-a');
+	const args = { name: 'Shared Service', baseUrl: provider.base, apiKey: 'fixture-secret', setDefault: true };
+	const approvals = [];
+	session.askAuthor = async ({ title }) => {
+		approvals.push(title);
+		assert.equal(provider.log.length, 0);
+		assert.equal((await aiServices.kept()).services.length, 0);
+		return true;
+	};
+	const { isError, structuredContent: result } = await call('configure_chat_model', args);
+	assert.equal(isError, false);
+	assert.equal(approvals.length, 1);
+	assert.match(approvals[0], /Pi .*Claude Code .*Codex/u);
+	assert.doesNotMatch(JSON.stringify([approvals, result]), /fixture-secret/u);
+	assert.equal(result.model, 'shared-model');
+	assert.deepEqual(result.bindings, { pi: 'chat', opencode: 'chat', claude: 'anthropic', codex: 'responses' });
+	assert.deepEqual(result.unmanagedAgents, ['deepseek-harness']);
+	assert.equal((await aiServices.kept()).services.length, 1);
+	for (const kind of Object.keys(result.bindings)) assert.deepEqual(await aiServices.last(kind), { service: result.saved, model: 'shared-model' });
+	const claude = await aiServices.start('claude');
+	assert.equal(claude.env.ANTHROPIC_AUTH_TOKEN, args.apiKey);
+	assert.equal(claude.env.ANTHROPIC_MODEL, result.model);
+	assert.equal((await aiServices.start('codex')).env.MODEL_PROVIDER, 'retainnote');
+	assert.equal((await aiServices.start('pi')).env.RETAINNOTE_PI_MODEL, `${result.saved}/shared-model`);
+	assert.equal(JSON.parse((await aiServices.start('opencode')).env.OPENCODE_CONFIG_CONTENT).model, 'retainnote/shared-model');
+});
+
+test('a Chat-only provider binds Pi and OpenCode and leaves the others on their own settings', async (t) => {
+	const provider = await fakeService({ chat: true, models: ['chat-model'] });
+	t.after(() => provider.close());
+	const { url, access, sessions, aiServices } = await serve(t, { fetch });
+	const { call } = mcp(t, forConversation(url, access, 'chat-a'));
+	const args = { name: 'Chat Service', baseUrl: provider.base, model: 'chat-model', setDefault: true };
+	const session = sessions.get('chat-a');
+	session.askAuthor = async () => false;
+	assert.equal((await call('configure_chat_model', args)).isError, true);
+	assert.equal(provider.log.length, 0);
+	session.askAuthor = async () => true;
+	assert.equal((await call('configure_chat_model', { ...args, anthropicUrl: 'https://different-origin.example' })).isError, true);
+	assert.equal(provider.log.length, 0);
+	const { structuredContent: result } = await call('configure_chat_model', args);
+	assert.deepEqual(result.bindings, { pi: 'chat', opencode: 'chat' });
+	assert.deepEqual(result.skipped, ['claude', 'codex']);
+	assert.equal(result.checks.responses.code, 'unsupported');
+	assert.equal((await aiServices.last('codex')).service, 'codex-own');
+	assert.equal((await aiServices.last('claude')).service, 'claude-account');
+	assert.deepEqual(provider.log.map(({ method }) => method), ['POST', 'POST', 'POST']);
+	const failed = await call('configure_chat_model', { ...args, model: 'missing-model' });
+	assert.equal(failed.structuredContent.code, 'no_verified_protocol');
+	assert.equal(failed.structuredContent.saved, null);
+	assert.equal((await aiServices.kept()).services.length, 1);
+});
+
+test('an AI by the RetainNote MCP has the delegation tools and lists the AIs to choose from', async (t) => {
 	const { url, access } = await serve(t);
 	const { ask } = mcp(t, forConversation(url, access, 'chat-a'));
 	const init = (await ask('initialize', { protocolVersion: '2025-06-18' })).result;

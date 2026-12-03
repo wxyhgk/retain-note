@@ -115,6 +115,14 @@ AI 面板的输入框和对话显示在 [ai-panel.md](ai-panel.md)。
 
 前端可以从 `usedBy` 显示协议上能连接的 Agent，用 `models` 统计目录模型，用 `extraModels` 显示手填模型。指定模型的可用状态来自 `/test`，表单改动后应重新测试。客户端封装在 [conversations.ts](../../src/retainnote/api/conversations.ts)。
 
+### 让对话里的 Agent 配置模型
+
+在本机对话里给 Agent 一份接口地址和 API key，就能为 Pi、OpenCode、Claude Code 和 Codex 批量配置。指定模型 ID 可以试指定模型，省略时选用供应商目录里的第一个有效模型。Pi 用 `/settings/configure-chat-model` 找到 `settings.configure_chat_model`，接了 RetainNote MCP 的 Agent 用 `configure_chat_model`。
+
+确认一次后，RetainNote 在同一来源向候选协议发短试调，只给试调通过的 Harness 保存绑定。只有明确要求设为默认时，才一并更新对应 Harness 的新对话默认。结果列出成功绑定、协议失败以及还没有写入适配的 Agent。也可以同时指定目标 Harness、协议和模型，只保存这条已知配置。
+
+地址相同的不同 key 可分别保存。密钥进本地私有设置文件，确认卡、工具结果和能力审计不带密钥。用户发过的对话消息和 Harness 自己的日志按原有机制保存。Pi 和 OpenCode 可指定 `contextWindow` 和 `maxOutputTokens`。只给上下文时沿用已有目录或运行时的缺省输出上限。
+
 ### 哪个 AI 能用哪家服务
 - **怎么用**：看服务说的接口：Claude Code 只说 Anthropic Messages；Codex 只说 Responses；pi 三种都行；OpenCode 要 Chat Completions 或 Anthropic Messages；DeepSeek（DeepSeek Harness）只用 DeepSeek 账号，不用这里的服务。一个 AI 只用给它加了的（而且说得通的）那几家；在它的「用哪个模型来源」里点那一行开头的圆点，就是它的新对话用的那家。
 - **怎么交给各个 AI**：

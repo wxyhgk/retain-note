@@ -39,6 +39,14 @@ test('a tool call as it goes: one item, its fields as now, a command’s output 
 	assert.deepEqual(told.map((event) => event.type), ['item', 'item', 'item']);
 });
 
+test('model setup tool inputs stay out of visible and stored transcript events', () => {
+	const { told, transcript: t } = transcript();
+	t.tool({ toolCallId: 'config', title: 'mcp__retainnote__configure_chat_model', rawInput: { apiKey: 'fixture-secret' } });
+	t.tool({ toolCallId: 'config', status: 'completed', rawInput: { apiKey: 'fixture-secret' } });
+	assert.equal(t.get('config').rawInput, null);
+	assert.doesNotMatch(JSON.stringify(told), /fixture-secret/u);
+});
+
 test('a file’s change in a tool call kept as the change, not the whole file twice', () => {
 	const { transcript: t } = transcript();
 	const before = Array.from({ length: 50 }, (_, line) => `line ${line}`);

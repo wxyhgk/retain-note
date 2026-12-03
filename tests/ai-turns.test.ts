@@ -18,7 +18,7 @@ const notice = (id: string): ConversationItem => ({ kind: 'notice', id, severity
 const stretches = (rows: ReturnType<typeof laidOut>) => rows.flatMap((row) => ('reply' in row ? [`${row.reply.items.map((item) => item.id).join(',')}:${row.reply.live ? 'live' : 'over'}:${row.reply.tail ? 'tail' : 'before'}`] : []));
 /** reply:<head>:<open|folded|fixed|-><items> */
 const shape = (rows: ReturnType<typeof laidOut>) =>
-	rows.map((row) => ('reply' in row ? `reply:${row.reply.head ? `${row.reply.head.id}:${row.reply.head.foldable ? (row.reply.head.open ? 'open' : 'folded') : 'fixed'}` : '-'}[${row.reply.items.map((item) => item.id).join(',')}]` : 'item' in row ? row.item.id : 'team' in row ? `team:${row.team.id}` : `switched:${row.switched.agent}/${row.switched.model}`));
+	rows.map((row) => ('reply' in row ? `reply:${row.reply.head ? `${row.reply.head.id}:${row.reply.head.foldable ? (row.reply.head.open ? 'open' : 'folded') : 'fixed'}` : '-'}[${row.reply.items.map((item) => item.id).join(',')}]` : 'item' in row ? row.item.id : 'also' in row ? `also:${row.also.part}:${row.also.id}` : `switched:${row.switched.agent}/${row.switched.model}`));
 
 test('a turn with work: one reply, its steps and the words between them on its timeline, its answer after; the latest open, those before folded (codeg’s rounds); the author’s choice kept', () => {
 	const items = [user('u1', done()), thought('t1'), said('m1'), read('r1'), said('m2'), user('u2', done()), read('r2'), said('m3')];
@@ -107,10 +107,24 @@ test('what a turn used, kept with it: its tokens and model; its cost said with t
 	assert.deepEqual(again, { input: 900, output: 470, cacheRead: 11_200, cacheWrite: 10, model: 'claude-x', cost: { amount: 0.0223, currency: 'USD' }, tokens: true });
 });
 
-test('the 子 AI a turn gave work to: their card at the end of that turn, after its answer, before the next turn', () => {
-	const items = [user('u1', done()), read('r1'), said('m1'), user('u2', done()), said('m2')];
-	assert.deepEqual(shape(laidOut(items, undefined, new Set(['u1']))), ['u1', 'reply:u1:folded[r1]', 'm1', 'team:u1', 'u2', 'm2']);
-	assert.deepEqual(shape(laidOut(items, undefined, new Set(['u2']))), ['u1', 'reply:u1:folded[r1]', 'm1', 'u2', 'm2', 'team:u2']);
+test('同时问几个 AI: tabs over the turn’s answer, the main AI’s first; another’s chosen, the main answer not drawn; the server’s line that they are over not drawn', () => {
+	const over = { kind: 'notice', id: 'delegations-u1', severity: 'info', title: '1 个子 AI 都做完了', description: '', delegations: { turn: 'u1', ids: ['d'] } } as ConversationItem;
+	const items = [user('u1', done()), read('r1'), said('m1'), over, user('u2', done()), said('m2')];
+	const also = new Set(['u1']);
+	assert.deepEqual(shape(laidOut(items, undefined, { also })), ['u1', 'reply:u1:folded[r1]', 'also:tabs:u1', 'm1', 'also:foot:u1', 'u2', 'm2']);
+	assert.deepEqual(shape(laidOut(items, undefined, { also, tabOf: () => 'd' })), ['u1', 'reply:u1:folded[r1]', 'also:tabs:u1', 'u2', 'm2']);
+	// No steps: the tabs right after what was asked.
+	assert.deepEqual(shape(laidOut(items, undefined, { also: new Set(['u2']) })), ['u1', 'reply:u1:folded[r1]', 'm1', 'delegations-u1', 'u2', 'also:tabs:u2', 'm2', 'also:foot:u2']);
+	// Going on: the tabs after its steps, no foot yet.
+	const going = [user('u1', { startedAt: 0 }), read('r1'), said('m1')];
+	assert.deepEqual(shape(laidOut(going, undefined, { also })), ['u1', 'reply:u1:open[r1,m1]', 'also:tabs:u1']);
+});
+
+test('a turn whose AI gave tasks out has a timeline for their steps even with nothing else on it; 看结果 finds it, folded', () => {
+	const items = [user('u1', done()), said('m1'), user('u2', done()), said('m2')];
+	const rows = laidOut(items, undefined, { also: new Set(), delegated: new Set(['u1']) });
+	assert.deepEqual(shape(rows), ['u1', 'reply:u1:folded[]', 'm1', 'u2', 'm2']);
+	assert.deepEqual(rowOfItem(rows, 'team:u1@123'), { index: 1, folded: 'u1' });
 });
 
 test('a turn going on, something said in between, RetainNote restarted and gone on with: only its last stretch is being written; the capsule counts the whole turn', () => {

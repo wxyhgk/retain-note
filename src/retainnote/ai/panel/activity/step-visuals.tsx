@@ -1,4 +1,4 @@
-import { ArrowRightLeft, Bot, FilePen, FilePlus, FileText, FileX, Globe, Layers, Lightbulb, ListTodo, Search, ShieldCheck, ShieldX, SquareTerminal, Wrench, type LucideIcon } from 'lucide-react';
+import { ArrowRightLeft, Bot, Forward, FilePen, FilePlus, FileText, FileX, Globe, Layers, Lightbulb, ListTodo, Search, ShieldCheck, ShieldX, SquareTerminal, Wrench, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { Approval, ExitMeaning, StepKind, StepStatus, ToolDescriptor } from './model';
@@ -36,6 +36,8 @@ export function toolIcon(tool: ToolDescriptor): LucideIcon {
 			return ArrowRightLeft;
 		case 'subagents':
 			return Bot;
+		case 'delegate':
+			return DELEGATE_ICON;
 		case 'generic':
 			return Wrench;
 	}
@@ -45,6 +47,8 @@ export const THOUGHT_ICON = Lightbulb;
 export const PLAN_ICON = ListTodo;
 /** A run of steps folded into one row (reads, commands). */
 export const GROUP_ICON = Layers;
+/** A task given to another AI (交给 Codex：…), and a run of them. */
+export const DELEGATE_ICON = Forward;
 
 const STATUS_WORDS: Record<StepStatus, string> = { succeeded: t('完成'), running: t('运行中'), pending: t('准备中'), awaiting: t('等你处理'), failed: t('失败'), rejected: t('已拒绝'), cancelled: t('已中断') };
 
@@ -76,6 +80,8 @@ export function kindText(kind: StepKind | 'thought' | 'plan' | 'explore' | 'othe
 			return t('编辑文件');
 		case 'subagents':
 			return t('子代理');
+		case 'delegate':
+			return t('交给别的 AI');
 		case 'plan':
 			return t('计划');
 		case 'generic':

@@ -197,18 +197,39 @@ async function withMcp(work) {
 	}
 }
 
-/** `task` delegated to `agentId` by the RetainNote MCP, waited for (a paid AI waits for the author's yes), what it said back. */
-function delegateByMcp(agentId, task) {
+/**
+ * Each of `tasks` delegated by the RetainNote MCP (as Claude Code would: a delegate_to_agent call each, its answer the
+ * task's id), then waited for (get_delegation_status; a paid AI waits for the author's yes), what each said back.
+ * `step(id, update)`: each call told as a tool call of the turn.
+ */
+function delegateByMcp(tasks, step) {
 	return withMcp(async (call) => {
 		if (!call.tools.some((tool) => tool.name === 'delegate_to_agent')) throw new Error('没有 delegate_to_agent 工具');
-		const started = await call('delegate_to_agent', { agentId, task, idempotencyKey: `fake-${process.pid}-${state.turns}` });
-		const taskId = started.structuredContent?.taskId;
-		for (let round = 0; round < 20 && !state.cancelled; round += 1) {
-			const status = await call('get_delegation_status', { taskIds: [taskId], waitMs: 5000 });
-			const [record] = status.structuredContent.tasks;
-			if (['completed', 'failed', 'cancelled', 'interrupted'].includes(record.status)) return record.status === 'completed' ? `子 AI 说：${record.result}` : `子 AI ${record.status}：${record.error ?? ''}`;
+		const ids = [];
+		for (const [index, { agentId, task }] of tasks.entries()) {
+			const id = `delegate-${state.turns}-${index}`;
+			await step(id, { sessionUpdate: 'tool_call', toolCallId: id, title: 'mcp__retainnote__delegate_to_agent', kind: 'other', status: 'in_progress', rawInput: { agentId, task, idempotencyKey: `fake-${process.pid}-${state.turns}-${index}` } });
+			try {
+				const started = await call('delegate_to_agent', { agentId, task, idempotencyKey: `fake-${process.pid}-${state.turns}-${index}` });
+				ids.push(started.structuredContent?.taskId);
+				await step(id, { sessionUpdate: 'tool_call_update', toolCallId: id, status: 'completed', content: [{ type: 'content', content: { type: 'text', text: started.content?.[0]?.text ?? '' } }] });
+			} catch (error) {
+				await step(id, { sessionUpdate: 'tool_call_update', toolCallId: id, status: 'failed', content: [{ type: 'content', content: { type: 'text', text: error.message } }] });
+				throw error;
+			}
 		}
-		throw new Error('等太久了');
+		const waitId = `wait-${state.turns}`;
+		await step(waitId, { sessionUpdate: 'tool_call', toolCallId: waitId, title: 'mcp__retainnote__get_delegation_status', kind: 'other', status: 'in_progress', rawInput: { taskIds: ids, waitMs: 5000 } });
+		const over = new Map();
+		for (let round = 0; round < 40 && !state.cancelled && over.size < ids.length; round += 1) {
+			const status = await call('get_delegation_status', { taskIds: ids.filter((id) => !over.has(id)), waitMs: 5000 });
+			for (const record of status.structuredContent.tasks) {
+				if (['completed', 'failed', 'cancelled', 'interrupted'].includes(record.status)) over.set(record.taskId ?? record.id, record.status === 'completed' ? `子 AI 说：${record.result}` : `子 AI ${record.status}：${record.error ?? ''}`);
+			}
+		}
+		await step(waitId, { sessionUpdate: 'tool_call_update', toolCallId: waitId, status: over.size === ids.length ? 'completed' : 'failed' });
+		if (over.size < ids.length) throw new Error('等太久了');
+		return ids.map((id) => over.get(id)).join('\n\n');
 	});
 }
 
@@ -342,19 +363,15 @@ const app = agent({ name: 'fake' })
 			await words('agent_message_chunk', told);
 			return { stopReason: 'end_turn' };
 		}
-		// 「派给 pi：…」: by the RetainNote MCP (as Claude Code would), the task delegated, waited for, what it said told.
-		const handOff = /派给 ([a-z0-9._-]+)：([^\n]+)/u.exec(said);
-		if (handOff) {
-			const [, agentId, task] = handOff;
-			await update({ sessionUpdate: 'tool_call', toolCallId: `delegate-${state.turns}`, title: 'mcp__retainnote__delegate_to_agent', kind: 'other', status: 'in_progress', rawInput: { agentId, task } });
+		// 「派给 pi：…」 (a line each, as many as said): by the RetainNote MCP (as Claude Code would), the tasks delegated,
+		// waited for, what each said told.
+		const handOffs = [...said.matchAll(/派给 ([a-z0-9._-]+)：([^\n]+)/gu)].map(([, agentId, task]) => ({ agentId, task }));
+		if (handOffs.length) {
 			let told = '';
 			try {
-				const result = await delegateByMcp(agentId, task);
-				told = result;
-				await update({ sessionUpdate: 'tool_call_update', toolCallId: `delegate-${state.turns}`, status: 'completed' });
+				told = await delegateByMcp(handOffs, (_, change) => update(change));
 			} catch (error) {
 				told = `委派失败：${error.message}`;
-				await update({ sessionUpdate: 'tool_call_update', toolCallId: `delegate-${state.turns}`, status: 'failed' });
 			}
 			await words('agent_message_chunk', told);
 			return { stopReason: 'end_turn' };
