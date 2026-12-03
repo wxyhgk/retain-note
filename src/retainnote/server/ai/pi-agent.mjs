@@ -259,7 +259,7 @@ function servePi(stream, env, capabilities, capabilityContext, bashSandbox, extr
 				if (!service) throw said(t('这个对话用的服务已经删掉了：在模型菜单里换一个'));
 				const catalog = {};
 				for (const model of made.getModels()) (catalog[model.provider] ??= {})[model.id] = model;
-				const provider = piProviderOf(service, catalog);
+				const provider = piProviderOf(service, catalog, await services.modelMetadataFor(service, 'pi'));
 				if (!provider) throw said(t('「{name}」没有 pi 能用的接口：在模型菜单里换一个', { name: service.name }));
 				made.registerProvider(service.id, provider);
 			}

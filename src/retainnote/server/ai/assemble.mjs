@@ -42,6 +42,7 @@ import { panelConversations } from './panel-conversations.mjs';
 import { createDelegationTools } from './delegation-tools.mjs';
 import { DelegationAccess } from './delegation-access.mjs';
 import { AiServices } from './ai-services.mjs';
+import { ModelMetadata, modelMetadataFile } from './model-metadata.mjs';
 import { DeepSeekAccount } from './deepseek-account.mjs';
 import { OpenCodeProgram } from './opencode-program.mjs';
 import { retainnoteChatPage, retainnoteTell } from './retainnote-agents.mjs';
@@ -191,7 +192,10 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		else desktopTurns.delete(session);
 	};
 	// 设置 › AI › 服务: the services the panel's AIs talk to, each used by every AI that speaks what it speaks.
-	const aiServices = new AiServices(settingsFile, { codexCatalog: testing ? null : resolve(dirname(settingsFile), '.retainnote-cache', 'codex-service-catalogs') });
+	const aiServices = new AiServices(settingsFile, {
+		codexCatalog: testing ? null : resolve(dirname(settingsFile), '.retainnote-cache', 'codex-service-catalogs'),
+		modelMetadata: testing ? null : new ModelMetadata(modelMetadataFile(settingsFile)),
+	});
 	const opencodeCredentials = new OpenCodeCredentials();
 	// 用 DeepSeek 账号登录: RetainNote's own DeepSeek Harness, downloaded when wanted (deepseek-account.mjs).
 	// Signed in, it is among the panel's AIs (设置 › AI on).

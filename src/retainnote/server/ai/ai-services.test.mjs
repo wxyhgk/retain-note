@@ -392,7 +392,7 @@ test('a service as pi’s provider: the API pi speaks to it by, its models with 
 
 	const { file, services } = await settingsAt(t, { aiServices: { services: [service] } });
 	await services.kept();
-	assert.deepEqual(piProvidersIn(file).map(([id]) => id), ['svc-1']);
+	assert.deepEqual((await piProvidersIn(file)).map(([id]) => id), ['svc-1']);
 });
 
 test('the settings of before copied once beside them (their keys with them, as private as they are) before they are first written as now; a migration cut off not done twice', async (t) => {

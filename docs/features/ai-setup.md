@@ -83,6 +83,12 @@ AI 面板的输入框和对话显示在 [ai-panel.md](ai-panel.md)。
 - **代码**：`src/retainnote/server/ai/service-probe.mjs`（`modelsOf`、`NOT_CHAT`）；`src/retainnote/server/ai/ai-services.mjs`（`choicesOf`、`refresh`、`update` 的 `hidden`）
 - **测试**：`src/retainnote/server/ai/ai-services.test.mjs`（「its models listed again」）
 
+### OpenCode 与 Pi 的模型参数
+
+- 供应商目录、手填项和默认模型决定当前服务的模型名单。OpenCode 和 Pi 用 [models.dev](https://github.com/anomalyco/models.dev) 补模型名、上下文、输出上限、推理和输入类型等参数。匹配同时考虑服务地址和模型 ID。用预设添加的服务改到中转地址后，仅匹配该中转自己的目录。公开价格仅供估算，实际费用由供应商结算。
+- 后台优先从 OpenCode 的目录镜像更新，失败后尝试 models.dev。成功的缓存一天内复用，失败后十五分钟内不重复下载。刷新期间继续使用本地缓存，无缓存时可使用 Pi 随包提供的匹配数据。
+- OpenCode 通过 `OPENCODE_CONFIG_CONTENT` 读取参数。Pi 优先用自身的同供应商配置，共享目录补缺，子代理读取同一份磁盘缓存。代码和测试在 [model-metadata.mjs](../../src/retainnote/server/ai/model-metadata.mjs) 和 [model-metadata.test.mjs](../../src/retainnote/server/ai/model-metadata.test.mjs)。
+
 ### 服务设置的独立操作
 
 服务设置可以分别保存配置、获取模型目录和测试指定模型。这组接口沿用 `/api/retainnote/ai-services` 前缀。设置页（每个 AI 的「用哪家的模型」）用的就是这几个；旧的保存和检查调用仍可用。
@@ -103,7 +109,7 @@ AI 面板的输入框和对话显示在 [ai-panel.md](ai-panel.md)。
 - **怎么交给各个 AI**：
   - Claude Code：`ANTHROPIC_BASE_URL`（Anthropic 地址）、`ANTHROPIC_API_KEY` 或 `ANTHROPIC_AUTH_TOKEN`（看检查时它认哪种）、`ANTHROPIC_MODEL` 和各档的模型（快速模型给 haiku 和子代理），不碰 Claude 的登录。
   - Codex：`CODEX_CONFIG` 里一个 RetainNote 自己的 model provider（`retainnote`：名字、`base_url`、`wire_api = "responses"`、`env_key`）和模型，`MODEL_PROVIDER=retainnote`，key 只在 `RETAINNOTE_CODEX_API_KEY` 里；不碰 `~/.codex`。
-  - pi：pi 在 RetainNote 进程里跑，RetainNote 从设置里读出那家服务，注册成 pi 的一个 provider（`registerProvider`：地址、key、用哪种接口——Anthropic 的用 Messages、OpenAI 的用 Responses、别的先用 Chat Completions——和模型；模型的上下文长度、价格、思考档位从 pi 自带目录里同名的模型拿，没有就按 128k），环境里只有服务的 id 和模型（`RETAINNOTE_PI_SERVICE`、`RETAINNOTE_PI_MODEL`），key 不进环境；pi 的子代理（`pi-child.mjs`）用 `pi-services.mjs` 这个扩展同样注册。
+  - pi：pi 在 RetainNote 进程里跑，RetainNote 从设置里读出那家服务，注册成 pi 的一个 provider（`registerProvider`：地址、key、接口和模型）。上下文长度优先取同供应商的 Pi 或共享目录参数，缺省按 128k。环境里有服务的 id 和模型（`RETAINNOTE_PI_SERVICE`、`RETAINNOTE_PI_MODEL`），key 从本地设置读取。pi 的子代理（`pi-child.mjs`）用 `pi-services.mjs` 同样注册。
   - OpenCode：`OPENCODE_CONFIG_CONTENT` 里一个 `retainnote` provider（Chat Completions 用 `@ai-sdk/openai-compatible`，Anthropic 用 `@ai-sdk/anthropic`，这两个 OpenCode 2.0.16 自带，不用下载），key 写成 `{env:RETAINNOTE_OPENCODE_API_KEY}`，真正的 key 只在那个环境变量里。
 - **代码**：`src/retainnote/server/ai/ai-services.mjs`（`SPEAKS`、`protocolFor`、`envFor`、`piProviderOf`）；`src/retainnote/server/ai/pi-agent.mjs`（`servePi` 的 `services`）；`src/retainnote/server/ai/pi-services.mjs`；`src/retainnote/server/ai/panel-conversations.mjs`（`kindOf`、`serviceOf`）；`src/retainnote/shell/dialogs/ServicesSettings.tsx`（`AgentServices`）
 - **测试**：`src/retainnote/server/ai/ai-services.test.mjs`（「what each AI is started with on a service」「a service as pi’s provider」）；`src/retainnote/server/ai/pi-agent.test.mjs`（「pi on a service of 设置 › AI › 服务」：真的 pi 经注册的 provider 问假服务）；`tests/e2e/ai-services.spec.ts`
