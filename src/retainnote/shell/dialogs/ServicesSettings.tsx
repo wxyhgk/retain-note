@@ -45,6 +45,8 @@ function groupNames(): Array<[string, string]> {
 }
 
 /** Whether `kind` can drive a kind of service (what it is known to speak; another address: tried to find out). */
+/** Whether this server keeps Codex's own lists (it read Codex's catalog): only then has Codex a 「模型列表来源」. */
+const codexLists = (kind: ServiceKind, shown: AiServicesShown | null | undefined): boolean => kind === 'codex' && Boolean(shown?.codexBuiltin?.length);
 const drives = (kind: ServiceKind, preset: ServicePreset, speaks: AiServicesShown['speaks']) => preset.id === 'custom' || preset.protocols.some((name) => speaks[kind].includes(name));
 
 /** A service's logo (its maker's, in its own colours: logos.ts, lobe-icons'); one with none, its first letter. */
@@ -157,7 +159,7 @@ function ServiceForm({ kind, shown, draft, setDraft, onDone, onShown, onCancel }
 	const preset = shown.presets.find((entry) => entry.id === draft.preset) ?? shown.presets.at(-1)!;
 	const custom = preset.id === 'custom';
 	/** Codex's page, the server saying Codex's list (模型列表来源: codex-catalog-parts.tsx). */
-	const codex = kind === 'codex' && Boolean(shown.codexBuiltin);
+	const codex = codexLists(kind, shown);
 	const editing = draft.id ? shown.services.find((entry) => entry.id === draft.id) : undefined;
 	/** One of this kind saved for other AIs, its key there: offered instead of typing it again. */
 	const kept = !editing && !custom ? shown.services.find((entry) => entry.preset === preset.id && entry.hasKey && !entry.usedBy.includes(kind)) : undefined;
@@ -226,7 +228,7 @@ function ServiceForm({ kind, shown, draft, setDraft, onDone, onShown, onCancel }
 			const refreshed = await refreshAiServiceCatalog(saved.saved, draft.protocol, codex ? kind : undefined).catch((error: unknown) => ({ ok: false as const, code: undefined, why: error instanceof Error ? error.message : '' }));
 			if ('services' in refreshed) onShown(refreshed);
 			const done = t('已保存「{name}」：{ai} 的模型菜单里就有它。', { name, ai: kindName(kind) });
-			const list = refreshed.ok ? refreshed.services.find((entry) => entry.id === saved.saved)?.codexCatalog : undefined;
+			const list = codex && refreshed.ok ? refreshed.services.find((entry) => entry.id === saved.saved)?.codexCatalog : undefined;
 			// Codex's list not published: the failure kept with the service, shown in its row.
 			if (!refreshed.ok && codex) void aiServices().then(onShown, () => undefined);
 			if (refreshed.ok) onDone({ text: list ? `${done}${t('模型列表：{summary}', { summary: codexSummary(list) })}` : done, tone: 'ok' });
@@ -497,7 +499,7 @@ export function AgentServices({ kind, shown, onShown, host, begin = false, faile
 		const protocol = shown && protocolOf(kind, service, shown.speaks);
 		if (!protocol) return;
 		say({ text: t('正在列出「{name}」的模型…', { name: service.name }), tone: '' });
-		const codex = kind === 'codex';
+		const codex = codexLists(kind, shown);
 		try {
 			const next = await refreshAiServiceCatalog(service.id, protocol, codex ? kind : undefined);
 			if (!next.ok && codex) {
@@ -654,7 +656,7 @@ export function AgentServices({ kind, shown, onShown, host, begin = false, faile
 							const expanded = open === service.id;
 							const speaks = PROTOCOLS.filter((name) => service.protocols[name]);
 							/** Codex's list of it (its page only). */
-							const codexList = kind === 'codex' ? (service.codexCatalog ?? null) : null;
+							const codexList = codexLists(kind, shown) ? (service.codexCatalog ?? null) : null;
 							return (
 								<li key={service.id} data-agent-service={service.id} data-service={service.id} className={cn('grid min-w-0 gap-2 rounded-md border border-border px-2.5 py-2', last === service.id && 'border-foreground/40')}>
 									<div className="flex min-w-0 items-center gap-2.5">
