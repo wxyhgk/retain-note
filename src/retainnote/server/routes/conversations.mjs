@@ -473,13 +473,16 @@ export function conversationRoutes(api, { blogRoot, conversations, answerRenderi
 	api.get('/ai-services', () => aiServices.shown());
 	api.post('/ai-services', async ({ json }) => aiServices.save(await json()));
 	api.post('/ai-services/check', async ({ json }) => aiServices.check(await json()));
+	api.post('/ai-services/configure', async ({ json }) => aiServices.configure(await json()));
+	api.post('/ai-services/models', async ({ json }) => aiServices.models(await json()));
+	api.post('/ai-services/test', async ({ json }) => aiServices.testModel(await json()));
 	api.post('/ai-services/use', async ({ json }) => {
 		const { agent, service, model } = await json();
 		return aiServices.use(String(agent ?? ''), String(service ?? ''), typeof model === 'string' ? model : '');
 	});
 	api.get('/ai-services/for/:agent', ({ params }) => aiServices.forAgent(params.agent));
 	api.post('/ai-services/:id/update', async ({ params, json }) => aiServices.update(params.id, await json()));
-	api.post('/ai-services/:id/refresh', ({ params }) => aiServices.refresh(params.id));
+	api.post('/ai-services/:id/refresh', async ({ params, json }) => aiServices.refresh(params.id, (await json())?.protocol));
 	api.post('/ai-services/:id/delete', ({ params }) => aiServices.remove(params.id));
 	// 用 DeepSeek 账号登录 (deepseek-account.mjs): whether it is downloaded and signed in; downloading it; signing in (the
 	// DeepSeek page to open, the rest in status); a sign-in let go; signing out. The author's language and time zone go

@@ -14,6 +14,7 @@ export const PROTOCOLS = Object.freeze(['chat', 'responses', 'anthropic']);
 /** Not models to talk with (a key lists them all): left out of the model menu. */
 export const NOT_CHAT = /embed|tts|whisper|dall-e|gpt-image|imagen|image-gen|-image\b|moderation|transcribe|audio|realtime|davinci|babbage|sora|rerank|speech|\bocr\b|-ocr|seedream|seedance|seededit|flux|stable-diffusion|cogview|cogvideo|kolors|video|text-to|\bwan\d/iu;
 const MAX_MODELS = 400;
+const MAX_REPLY_BYTES = 2 * 1024 * 1024;
 const WAIT = 60_000;
 /** What a service is asked, a word long: what it answers is said back in 设置. */
 const ASKED = '只回答一个字：好'; // i18n-ignore: for the AI
@@ -22,6 +23,26 @@ export const ADDRESS = /^https?:\/\/[^\s/]+(\/\S*)?$/u;
 export const fail = (message, statusCode = 400) => Object.assign(new Error(message), { statusCode });
 const text = (value) => (typeof value === 'string' ? value.trim() : '');
 export const trimmed = (address) => text(address).replace(/\/+$/u, '');
+
+export function serviceAddress(address) {
+	try {
+		const url = new URL(address);
+		if (ADDRESS.test(address) && !url.username && !url.password && !url.hash) return url;
+	} catch {
+		// The draft reports an invalid address.
+	}
+	return null;
+}
+
+function endpoint(base, path) {
+	const url = new URL(base);
+	url.pathname = `${url.pathname.replace(/\/+$/u, '')}/${path}`;
+	return url.href;
+}
+
+function messagesEndpoint(base, path) {
+	return endpoint(base, /\/v1\/?$/u.test(new URL(base).pathname) ? path : `v1/${path}`);
+}
 
 /** What a service said in a refusal: its message, else the start of what it sent. */
 export function saidBy(body) {
@@ -37,14 +58,20 @@ export function saidBy(body) {
 
 /** The models of a listing (OpenAI's `data`, Anthropic's `data`, some others' `models`), those to talk with. */
 export function modelsOf(body) {
+	return parseModels(body) ?? [];
+}
+
+function parseModels(body) {
 	let parsed;
 	try {
 		parsed = JSON.parse(body);
 	} catch {
-		return [];
+		return null;
 	}
-	const entries = Array.isArray(parsed?.data) ? parsed.data : Array.isArray(parsed?.models) ? parsed.models : Array.isArray(parsed) ? parsed : [];
+	const entries = Array.isArray(parsed?.data) ? parsed.data : Array.isArray(parsed?.models) ? parsed.models : Array.isArray(parsed) ? parsed : null;
+	if (!entries || parsed?.error) return null;
 	const ids = entries.map((entry) => (typeof entry === 'string' ? entry : entry?.id ?? entry?.name)).filter((id) => typeof id === 'string' && id.trim());
+	if (entries.length && !ids.length) return null;
 	// Gemini's OpenAI listing names them `models/gemini-…`, asked without it.
 	return [...new Set(ids.map((id) => id.trim().replace(/^models\//u, '')).filter((id) => !NOT_CHAT.test(id)))].slice(0, MAX_MODELS);
 }
@@ -57,7 +84,11 @@ export function modelsOf(body) {
 export function anthropicAt(service) {
 	const given = trimmed(service.anthropicUrl);
 	if (given) return given;
-	return service.preset === 'custom' ? trimmed(service.baseUrl).replace(/\/v1$/u, '') : '';
+	if (service.preset !== 'custom') return '';
+	const url = serviceAddress(service.baseUrl);
+	if (!url || !/\/v1\/?$/u.test(url.pathname)) return url ? trimmed(service.baseUrl) : '';
+	url.pathname = url.pathname.replace(/\/v1\/?$/u, '');
+	return trimmed(url.href);
 }
 
 /**
@@ -68,11 +99,38 @@ export function anthropicAt(service) {
 /** Asks `url` (none answering, said so), `fetchImpl` the server's fetch. */
 async function reach(fetchImpl, url, options) {
 	try {
-		const response = await fetchImpl(url, { ...options, signal: AbortSignal.timeout(WAIT) });
-		return { response, body: await response.text() };
-	} catch (error) {
-		return { response: null, body: '', error: t('连不上：{error}', { error: error instanceof Error ? error.message : String(error) }) };
+		const response = await fetchImpl(url, { ...options, redirect: 'manual', signal: AbortSignal.timeout(WAIT) });
+		const reader = response.body?.getReader();
+		if (!reader) return { response, body: '' };
+		const decoder = new TextDecoder();
+		let bytes = 0;
+		let body = '';
+		try {
+			for (;;) {
+				const { done, value } = await reader.read();
+				if (done) return { response, body: body + decoder.decode() };
+				bytes += value.byteLength;
+				if (bytes > MAX_REPLY_BYTES) {
+					void reader.cancel().catch(() => {});
+					return { response, body: '', error: t('服务返回的内容超过 2 MB'), code: 'response_too_large' };
+				}
+				body += decoder.decode(value, { stream: true });
+			}
+		} finally {
+			reader.releaseLock();
+		}
+	} catch {
+		return { response: null, body: '', error: t('连不上服务或等待超时'), code: 'network_error' };
 	}
+}
+
+const requestFailed = ({ error, code, response }) => ({ ok: /** @type {const} */ (false), code, why: error, ...(response ? { status: response.status } : {}) });
+
+function hideKey(value, key) {
+	if (!key) return value;
+	const variants = new Set([key, encodeURIComponent(key.toWellFormed()), JSON.stringify(key).slice(1, -1)]);
+	for (const secret of variants) value = value.replaceAll(secret, '[redacted]');
+	return value;
 }
 
 const pathOf = (url) => {
@@ -84,13 +142,54 @@ const pathOf = (url) => {
 };
 
 /** A refusal said: the key, the model, an API it has not, or what it said. */
-function refused(status, body, url, model) {
+function refused(status, body, url, model, key) {
 	const said = saidBy(body);
-	if (status === 401 || status === 403) return { ok: false, keyRefused: true, why: t('不认这个 key（{status}）：{message}', { status, message: said }) };
+	const message = hideKey(said, key);
+	if (status === 401 || status === 403) return { ok: false, code: 'unauthorized', status, keyRefused: true, why: t('不认这个 key（{status}）：{message}', { status, message }) };
 	// A model it has not (OpenAI says so with a 404 too), told apart from an address it has not.
-	if (/model/iu.test(said) && !/page not found|no route|unknown (url|path|endpoint)|cannot post|not found for url/iu.test(said)) return { ok: false, why: t('{status}：{message}（模型 {model}）', { status, message: said, model }) };
-	if ([404, 405, 501].includes(status) || /not (found|supported|implemented)|no route|unknown (url|path|endpoint)|cannot post/iu.test(said)) return { ok: false, unsupported: true, why: t('没有这个接口（POST {path} 回答 {status}）', { path: pathOf(url), status }) };
-	return { ok: false, why: t('{status}：{message}', { status, message: said }) };
+	if (unavailableModel(status, said, body)) return { ok: false, code: 'model_unavailable', status, why: t('{status}：{message}（模型 {model}）', { status, message, model }) };
+	if ([404, 405, 501].includes(status)) return { ok: false, code: 'unsupported', status, unsupported: true, why: t('没有这个接口（POST {path} 回答 {status}）', { path: pathOf(url), status }) };
+	return { ok: false, code: 'http_error', status, why: t('{status}：{message}', { status, message }) };
+}
+
+function unavailableModel(status, said, body) {
+	return /model_not_found|model_not_available|unsupported_model/iu.test(body) ||
+		([400, 404, 422, 503].includes(status) && /\bmodel\b|模型/iu.test(said) &&
+			!(/page not found|no route|unknown (url|path|endpoint)|cannot post|not found for url/iu.test(said)) &&
+			(status === 404 || /not found|does not exist|not (available|supported)|no available|没有|不支持/iu.test(said)));
+}
+
+/** Lists models for only the selected protocol. Chat and Responses share the OpenAI catalog. */
+export async function listProtocolModels(service, protocol, fetchImpl) {
+	const anthropic = protocol === 'anthropic';
+	const base = anthropic ? anthropicAt(service) : service.baseUrl;
+	if (!base) return { ok: false, code: 'unsupported', why: t('没有 Anthropic 接口的地址') };
+	const key = service.apiKey;
+	const headers = { accept: 'application/json' };
+	if (anthropic) headers['anthropic-version'] = '2023-06-01';
+	if (key) {
+		if (anthropic && service.keyStyle === 'x-api-key') headers['x-api-key'] = key;
+		else headers.authorization = `Bearer ${key}`;
+	}
+	let url = anthropic ? messagesEndpoint(base, 'models') : endpoint(base, 'models');
+	const fallback = anthropic ? endpoint(base, 'models') :
+		/\/v\d+(?:beta\d*)?(?:\/|$)/u.test(new URL(base).pathname) ? url : endpoint(base, 'v1/models');
+	let answer = await reach(fetchImpl, url, { headers });
+	if (!answer.error && [404, 405].includes(answer.response.status) && fallback !== url) {
+		url = fallback;
+		answer = await reach(fetchImpl, url, { headers });
+	}
+	if (answer.error) return requestFailed(answer);
+	const { response: { ok, status }, body } = answer;
+	if (ok) {
+		const models = parseModels(body);
+		if (models) return { ok: true, models: models.filter((model) => model !== key) };
+		return { ok: false, code: 'invalid_response', status, why: t('GET {path} 没有返回模型目录格式的 JSON', { path: pathOf(url) }) };
+	}
+	if ([404, 405, 501].includes(status)) return { ok: false, code: 'unsupported', status, why: t('没有模型目录接口（GET {path} 回答 {status}）', { path: pathOf(url), status }) };
+	const message = hideKey(saidBy(body), key);
+	if (status === 401 || status === 403) return { ok: false, code: 'unauthorized', status, why: t('模型目录拒绝鉴权（{status}）：{message}', { status, message }) };
+	return { ok: false, code: 'http_error', status, why: t('模型目录请求失败（{status}）：{message}', { status, message }) };
 }
 
 /**
@@ -103,54 +202,56 @@ export async function listModels(service, fetchImpl) {
 	const baseUrl = trimmed(service.baseUrl);
 	const anthropic = anthropicAt(service);
 	const key = text(service.apiKey);
-	const asks = [reach(fetchImpl, `${baseUrl}/models`, { headers: { accept: 'application/json', ...(key ? { authorization: `Bearer ${key}` } : {}) } })];
-	if (anthropic) asks.push(reach(fetchImpl, `${anthropic}/v1/models`, { headers: { accept: 'application/json', 'anthropic-version': '2023-06-01', ...(key ? { 'x-api-key': key, authorization: `Bearer ${key}` } : {}) } }));
+	const asks = [reach(fetchImpl, endpoint(baseUrl, 'models'), { headers: { accept: 'application/json', ...(key ? { authorization: `Bearer ${key}` } : {}) } })];
+	if (anthropic) asks.push(reach(fetchImpl, messagesEndpoint(anthropic, 'models'), { headers: { accept: 'application/json', 'anthropic-version': '2023-06-01', ...(key ? { 'x-api-key': key, authorization: `Bearer ${key}` } : {}) } }));
 	const answers = await Promise.all(asks);
-	const models = [...new Set(answers.flatMap(({ response, body }) => (response?.ok ? modelsOf(body) : [])))].slice(0, MAX_MODELS);
+	const catalogs = answers.map(({ response, body }) => response?.ok ? parseModels(body) : null).filter((models) => models !== null);
+	const models = [...new Set(catalogs.flat())].slice(0, MAX_MODELS);
 	const refusedAll = answers.every(({ response }) => response && (response.status === 401 || response.status === 403));
-	return { models, listed: answers.some(({ response }) => response?.ok), refused: refusedAll ? { status: answers[0].response?.status ?? 401, said: saidBy(answers[0].body) } : null };
+	return { models, listed: catalogs.length > 0, refused: refusedAll ? { status: answers[0].response.status, said: hideKey(saidBy(answers[0].body), key) } : null };
 }
 
 /** A word asked by Chat Completions, as pi and OpenCode ask (some take `max_completion_tokens` only: asked so again). */
 async function tryChat(service, model, fetchImpl) {
-	const url = `${trimmed(service.baseUrl)}/chat/completions`;
+	const url = endpoint(service.baseUrl, 'chat/completions');
 	const key = text(service.apiKey);
 	const ask = (limit) => reach(fetchImpl, url, {
 		method: 'POST',
 		headers: { 'content-type': 'application/json', accept: 'application/json', ...(key ? { authorization: `Bearer ${key}` } : {}) },
 		body: JSON.stringify({ model, messages: [{ role: 'user', content: ASKED }], stream: false, ...limit }),
 	});
-	let { response, body, error } = await ask({ max_tokens: 16 });
-	if (!response) return { ok: false, why: error };
-	if (response.status === 400 && /max_tokens/iu.test(body)) ({ response, body, error } = await ask({ max_completion_tokens: 16 }));
-	if (!response) return { ok: false, why: error };
-	if (!response.ok) return refused(response.status, body, url, model);
+	let answer = await ask({ max_tokens: 16 });
+	if (!answer.error && answer.response.status === 400 && /max_tokens/iu.test(answer.body)) answer = await ask({ max_completion_tokens: 16 });
+	if (answer.error) return requestFailed(answer);
+	const { response, body } = answer;
+	if (!response.ok) return refused(response.status, body, url, model, key);
 	try {
 		const parsed = JSON.parse(body);
 		if (!Array.isArray(parsed?.choices)) throw new Error('no choices');
 		const said = parsed.choices[0]?.message?.content;
-		return { ok: true, answered: typeof said === 'string' ? said.trim() : '' };
+		return { ok: true, answered: typeof said === 'string' ? hideKey(said.trim(), key) : '' };
 	} catch {
-		return { ok: false, unsupported: true, why: t('回答不是这个接口的格式（POST {path}）', { path: pathOf(url) }) };
+		return { ok: false, code: 'invalid_response', unsupported: true, why: t('回答不是这个接口的格式（POST {path}）', { path: pathOf(url) }) };
 	}
 }
 
 /** A word asked of its Responses API as Codex asks: streamed, nothing kept by the service. */
 async function tryResponses(service, model, fetchImpl) {
-	const url = `${trimmed(service.baseUrl)}/responses`;
+	const url = endpoint(service.baseUrl, 'responses');
 	const key = text(service.apiKey);
-	const { response, body, error } = await reach(fetchImpl, url, {
+	const answer = await reach(fetchImpl, url, {
 		method: 'POST',
 		headers: { 'content-type': 'application/json', accept: 'text/event-stream', ...(key ? { authorization: `Bearer ${key}` } : {}) },
 		body: JSON.stringify({ model, input: [{ type: 'message', role: 'user', content: [{ type: 'input_text', text: ASKED }] }], stream: true, store: false }),
 	});
-	if (!response) return { ok: false, why: error };
-	if (!response.ok) return refused(response.status, body, url, model);
-	const notIt = { ok: false, unsupported: true, why: t('回答不是这个接口的格式（POST {path}）', { path: pathOf(url) }) };
+	if (answer.error) return requestFailed(answer);
+	const { response, body } = answer;
+	if (!response.ok) return refused(response.status, body, url, model, key);
+	const notIt = { ok: false, code: 'invalid_response', unsupported: true, why: t('回答不是这个接口的格式（POST {path}）', { path: pathOf(url) }) };
 	if (!(response.headers.get('content-type') ?? '').includes('text/event-stream')) {
 		try {
 			const parsed = JSON.parse(body);
-			if (parsed?.object === 'response' || Array.isArray(parsed?.output)) return { ok: false, why: t('不会一点一点地回答（stream），Codex 用不了') };
+			if (parsed?.object === 'response' || Array.isArray(parsed?.output)) return { ok: false, code: 'stream_required', why: t('不会一点一点地回答（stream），Codex 用不了') };
 		} catch {
 			// Not JSON either.
 		}
@@ -159,6 +260,7 @@ async function tryResponses(service, model, fetchImpl) {
 	// Its events: Responses' (response.created, response.output_text.delta, response.completed…), or a failure said.
 	let answered = '';
 	let seen = false;
+	let completed = false;
 	for (const line of body.split('\n')) {
 		if (!line.startsWith('data:')) continue;
 		let event;
@@ -168,14 +270,18 @@ async function tryResponses(service, model, fetchImpl) {
 			continue;
 		}
 		if (typeof event?.type !== 'string') continue;
-		if (event.type === 'error' || event.type === 'response.failed') {
-			const said = event.error?.message ?? event.message ?? event.response?.error?.message ?? event.type;
-			return { ok: false, why: t('回答出错：{message}（模型 {model}）', { message: String(said).slice(0, 300), model }) };
+		if (['error', 'response.failed', 'response.incomplete'].includes(event.type)) {
+			const upstream = event.error ?? event.response?.error;
+			const said = String(upstream?.message ?? event.message ?? event.response?.incomplete_details?.reason ?? event.type);
+			const code = unavailableModel(400, said, String(upstream?.code ?? event.code ?? '')) ? 'model_unavailable' : 'response_failed';
+			return { ok: false, code, why: t('回答出错：{message}（模型 {model}）', { message: hideKey(said, key).slice(0, 300), model }) };
 		}
 		if (event.type.startsWith('response.')) seen = true;
+		if (event.type === 'response.completed') completed = true;
 		if (event.type === 'response.output_text.delta' && typeof event.delta === 'string') answered += event.delta;
 	}
-	return seen ? { ok: true, answered: answered.trim() } : notIt;
+	if (completed) return { ok: true, answered: hideKey(answered.trim(), key) };
+	return seen ? { ok: false, code: 'response_incomplete', why: t('回答流已关闭，未收到 Responses 完成事件') } : notIt;
 }
 
 /**
@@ -184,8 +290,8 @@ async function tryResponses(service, model, fetchImpl) {
  */
 async function tryAnthropic(service, model, fetchImpl) {
 	const base = anthropicAt(service);
-	if (!base) return { ok: false, unsupported: true, why: t('没有 Anthropic 接口的地址') };
-	const url = `${base}/v1/messages`;
+	if (!base) return { ok: false, code: 'unsupported', unsupported: true, why: t('没有 Anthropic 接口的地址') };
+	const url = messagesEndpoint(base, 'messages');
 	const key = text(service.apiKey);
 	const ask = (style) => reach(fetchImpl, url, {
 		method: 'POST',
@@ -194,22 +300,32 @@ async function tryAnthropic(service, model, fetchImpl) {
 	});
 	const first = service.keyStyle === 'bearer' ? 'bearer' : 'x-api-key';
 	let style = first;
-	let { response, body, error } = await ask(style);
-	if (response && (response.status === 401 || response.status === 403) && key) {
-		style = first === 'bearer' ? 'x-api-key' : 'bearer';
-		const again = await ask(style);
-		if (again.response && again.response.ok) ({ response, body, error } = again);
-		else style = first;
+	let answer = await ask(style);
+	if ([401, 403].includes(answer.response?.status) && key) {
+		const alternate = first === 'bearer' ? 'x-api-key' : 'bearer';
+		const again = await ask(alternate);
+		if (again.response?.ok || (again.response && ![401, 403].includes(again.response.status))) {
+			style = alternate;
+			answer = again;
+		}
 	}
-	if (!response) return { ok: false, why: error };
-	if (!response.ok) return refused(response.status, body, url, model);
+	if (answer.error) return requestFailed(answer);
+	const { response, body } = answer;
+	if (!response.ok) return refused(response.status, body, url, model, key);
 	try {
 		const parsed = JSON.parse(body);
 		if (!Array.isArray(parsed?.content)) throw new Error('no content');
-		return { ok: true, answered: parsed.content.map((block) => (typeof block?.text === 'string' ? block.text : '')).join('').trim(), keyStyle: style };
+		return { ok: true, answered: hideKey(parsed.content.map((block) => (typeof block?.text === 'string' ? block.text : '')).join('').trim(), key), keyStyle: style };
 	} catch {
-		return { ok: false, unsupported: true, why: t('回答不是这个接口的格式（POST {path}）', { path: pathOf(url) }) };
+		return { ok: false, code: 'invalid_response', unsupported: true, why: t('回答不是这个接口的格式（POST {path}）', { path: pathOf(url) }) };
 	}
+}
+
+const TESTS = { chat: tryChat, responses: tryResponses, anthropic: tryAnthropic };
+
+/** Tries the chosen model through the chosen API, without a catalog lookup. */
+export function testProtocol(service, protocol, model, fetchImpl) {
+	return TESTS[protocol](service, model, fetchImpl);
 }
 
 /**
