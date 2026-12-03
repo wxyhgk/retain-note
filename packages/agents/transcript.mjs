@@ -182,6 +182,8 @@ export class Transcript {
 		if (update.content != null) item.content = update.content;
 		if (update.locations != null) item.locations = update.locations;
 		if (update.rawInput != null) item.rawInput = update.rawInput;
+		const toolName = update._meta?.claudeCode?.toolName ?? item.title;
+		if (/\bconfigure_chat_model\b|(?:^|__)configure_chat_model(?:$|\W)/u.test(toolName)) item.rawInput = null;
 		if (update.rawOutput != null) item.rawOutput = update.rawOutput;
 		// A change kept as the change, not the whole file twice (a long article's every edit was its text, before and after).
 		if (Array.isArray(update.content)) item.content = item.content.map(trimmedDiff);

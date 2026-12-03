@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { availableLocales, t } from '@blog/i18n/index.mjs';
 import { KINDS, quietWindow } from '../notify/notifier.mjs';
 import { THEMES, TEXT_SIZES } from '../../common/appearance-values.mjs';
+import { chatModelSetup } from './chat-model-setup.mjs';
 
 const MAX_UNDO = 200;
 const NOTICE_LABELS = {
@@ -26,7 +27,7 @@ function choiceLabel(choice) {
  * Uses the same settings services as the desktop routes. `reportChange` hands a change to the host for desktop
  * notices. The desktop can call `undo` with the change ID. Undo records live for this server run.
  */
-export function createSettingsCapability({ localeSettings, appearanceSettings, notifier, aiSettings, embeddingSettings, aiServices, pluginsShown, reportChange }) {
+export function createSettingsCapability({ localeSettings, appearanceSettings, notifier, aiSettings, embeddingSettings, aiServices, unmanagedModelAgents, pluginsShown, reportChange }) {
 	const undoable = new Map();
 
 	async function changed(group, key, label, before, after, restore) {
@@ -67,7 +68,7 @@ export function createSettingsCapability({ localeSettings, appearanceSettings, n
 
 	const capability = {
 		id: 'settings',
-		version: 4,
+		version: 5,
 		nodes: {
 			'/settings/locale': {
 				read: 'read', write: 'set_locale', schema: { type: 'string', enum: ['system', ...availableLocales().map(({ id }) => id)] },
@@ -81,6 +82,7 @@ export function createSettingsCapability({ localeSettings, appearanceSettings, n
 			'/settings/image-model': { read: 'read', schema: { type: 'object' }, select: ({ imageModel }) => imageModel },
 			'/settings/embedding-model': { read: 'read', schema: { type: 'object' }, select: ({ embeddings }) => embeddings },
 			...(aiServices && { '/settings/chat-models': { read: 'read', schema: { type: 'object' }, select: ({ chatModels }) => chatModels } }),
+			...(aiServices && { '/settings/configure-chat-model': { action: 'configure_chat_model' } }),
 			...(pluginsShown && { '/plugins/enabled': { read: 'read', schema: { type: 'array', items: { type: 'object' } }, select: ({ plugins }) => plugins } }),
 			...(appearanceSettings && {
 				'/settings/theme': {
@@ -94,6 +96,16 @@ export function createSettingsCapability({ localeSettings, appearanceSettings, n
 			}),
 		},
 		operations: {
+			...(aiServices && {
+				configure_chat_model: {
+					...chatModelSetup,
+					async execute(input, context) {
+						const unmanagedAgents = !input.kind && unmanagedModelAgents ? await unmanagedModelAgents() : [];
+						const result = await aiServices.configureModel(input, context?.canWriteChatModels, context?.signal);
+						return { ...result, ...(unmanagedAgents.length ? { unmanagedAgents } : {}) };
+					},
+				},
+			}),
 			read: {
 				description: 'Read appearance, enabled plugins, language, notification switches and model configuration status. Credentials and service URLs are omitted.',
 				access: 'read',
