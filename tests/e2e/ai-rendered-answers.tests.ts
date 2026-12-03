@@ -137,24 +137,23 @@ function watchRequests(page: Page): { asked: string[][]; of: (id: string) => str
 }
 
 /**
- * RetainNote opened at AI 问答 on conversation `id`, its words there: once its plugins have started (the article's
- * molecule drawn), so that an answer's molecule is drawn by its plugin however it is drawn.
+ * Opens a saved conversation in AI 问答, or in the sidebar with the fixture article visible.
  */
 async function openChat(page: Page, id: string, sidebarTitle?: string): Promise<void> {
 	await page.addInitScript(() => {
 		(window as { RETAINNOTE_AUTOSAVE_DELAY?: number }).RETAINNOTE_AUTOSAVE_DELAY = 600_000;
 	});
-	await page.goto(`/retainnote?article=${slug}`);
-	await expect(scienceBlock(page, 'SMILES').locator('.science-block-preview svg').first()).toBeVisible({ timeout: 20_000 });
+	const search = new URLSearchParams({ article: slug });
+	if (!sidebarTitle) search.set('chat', id);
+	await page.goto(`/retainnote?${search}`);
 	if (sidebarTitle) {
+		await expect(scienceBlock(page, 'SMILES').locator('.science-block-preview svg').first()).toBeVisible({ timeout: 20_000 });
 		const panel = page.locator('#side-ai');
 		await page.getByRole('tab', { name: 'AI', exact: true }).click();
 		await panel.getByRole('button', { name: '对话记录' }).click();
 		await page.getByRole('menuitem').filter({ hasText: sidebarTitle }).click();
 		await expect(panel.locator('.ai-answer').first()).toBeVisible({ timeout: 20_000 });
 	} else {
-		await page.getByRole('tab', { name: 'AI 问答' }).click();
-		await page.locator(`#chat-list .chat-row[data-chat="${id}"]`).click();
 		await expect(view(page).locator('.ai-answer').first()).toBeVisible({ timeout: 20_000 });
 	}
 }
@@ -191,6 +190,7 @@ async function copiedBy(page: Page, act: () => Promise<void>): Promise<Record<st
 /** An answer settled as it is drawn: code in colours, the molecule drawn, citations checked, fonts loaded. */
 async function settled(page: Page, answer: Locator): Promise<void> {
 	await expect(answer.locator('.ai-code [class^="tok-"]').first()).toBeVisible();
+	await answer.locator('.ai-preview').first().scrollIntoViewIfNeeded();
 	await expect(answer.locator('.ai-preview svg').first()).toBeVisible();
 	await expect(answer.locator('.ai-cite-unknown', { hasText: '#L9000' })).toHaveCount(1);
 	await page.evaluate(() => document.fonts.ready);
@@ -383,11 +383,13 @@ export function renderedAnswerTests(): void {
 
 	test('drawn by the server, an answer looks as drawn here: the same blocks, words and pixels', async ({ page }) => {
 		await page.setViewportSize({ width: 1280, height: 2600 });
-		const id = seed('看起来一样', [RICH]);
+		const title = `前台渲染 ${round}`;
+		const id = seed(title, [RICH]);
+		const reply = page.locator('#side-ai .ai-answer[data-item="m0"] .ai-message').first();
 		// Drawn here (the server's not had).
 		await page.route(RENDERED, (route) => route.abort());
-		await openChat(page, id);
-		const here = message(page, 'm0');
+		await openChat(page, id, title);
+		const here = reply;
 		await settled(page, here);
 		await expect(here).not.toHaveAttribute('data-rn-answer');
 		const hereBlocks = await blocksOf(here);
@@ -395,8 +397,9 @@ export function renderedAnswerTests(): void {
 		const hereBox = (await here.boundingBox())!;
 
 		await page.unroute(RENDERED);
-		await openChat(page, id);
-		const served_ = message(page, 'm0');
+		const serverTitle = `服务端渲染 ${round}`;
+		await openChat(page, seed(serverTitle, [RICH]), serverTitle);
+		const served_ = reply;
 		await served(served_);
 		await settled(page, served_);
 		const servedBlocks = await blocksOf(served_);
@@ -418,13 +421,13 @@ export function renderedAnswerTests(): void {
 	});
 
 	test('drawn by the server, all it did drawn here works: code, tables, formulas, articles, citations, files, blocks’ handles, selections, its fold', async ({ page, browserName }) => {
-		const id = seed('都能用', [RICH]);
-		await openChat(page, id, '都能用');
+		const title = `都能用 ${round}`;
+		const id = seed(title, [RICH]);
+		await openChat(page, id, title);
 		const panel = page.locator('#side-ai');
 		const row = panel.locator('.ai-answer[data-item="m0"]');
 		const answer = row.locator('.ai-message').first();
 		await served(answer);
-		await answer.locator('.ai-preview').first().scrollIntoViewIfNeeded();
 		await settled(page, answer);
 
 		// Code: in its colours, 复制 copies it.

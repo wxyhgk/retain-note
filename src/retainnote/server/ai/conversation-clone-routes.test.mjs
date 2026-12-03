@@ -1,9 +1,15 @@
 import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 
+import { AgentSessions } from '@blog/agents/agent-sessions.mjs';
+import { ChatStore } from '@blog/agents/chat-store.mjs';
 import { RetainNoteApi } from '../api.mjs';
 import { conversationRoutes } from '../routes/conversations.mjs';
+import { AnswerRendering } from './answer-rendering.mjs';
 
 test('conversation clone routes export and import a wrapped bundle', async (t) => {
 	const bundle = { format: 'retainnote.conversation-clone', version: 1 };
@@ -36,13 +42,28 @@ test('conversation clone routes export and import a wrapped bundle', async (t) =
 	assert.equal(invalid.status, 400);
 });
 
-test('completed answer HTML is served as an optional batch, with incomplete answer IDs rejected', async (t) => {
-	const session = { id: 'chat-answer', state: 'idle', items: [{ kind: 'user', id: 'u1', text: '问' }, { kind: 'message', id: 'm1', text: '答' }] };
+test('the rendered answer route skips an interrupted final turn restored from disk', async (t) => {
+	const root = await mkdtemp(join(tmpdir(), 'retainnote-rendered-answers-'));
+	const store = new ChatStore(join(root, 'chats'));
+	const conversations = new AgentSessions({ binFolder: root, store });
+	t.after(async () => {
+		conversations.closeAll();
+		await rm(root, { force: true, recursive: true });
+	});
+
+	const id = store.newId();
+	const created = new Date().toISOString();
+	const items = [
+		{ kind: 'user', id: 'u1', text: 'First prompt', turn: { startedAt: 1, endedAt: 2, ended: 'failed' } },
+		{ kind: 'message', id: 'm1', text: '$a+b$' },
+		{ kind: 'user', id: 'u2', text: 'Second prompt', turn: { startedAt: 3 } },
+		{ kind: 'message', id: 'm2', text: 'Interrupted answer' },
+	];
+	await store.save({ id, agent: { id: 'claude', name: 'Claude' }, cwd: root, slug: null, title: 'Saved chat', acpSessionId: null, created, updated: created, service: null, configOptions: [], items, pageThrough: 'm1' });
+	const answerRendering = new AnswerRendering({ articles: { async list() { return []; }, async readMacros() { return null; } } });
 	const api = new RetainNoteApi();
 	conversationRoutes(api, {
-		blogRoot: '/notes/blog',
-		conversations: { async find(id) { assert.equal(id, session.id); return session; } },
-		answerRendering: { async renderFor(found, ids) { assert.equal(found, session); return { answers: [{ id: ids?.[0] ?? 'm1', html: '<div>答</div>', htmlVersion: 'r1.rules-a.hash' }] }; } },
+		blogRoot: root, conversations, answerRendering,
 		panel: { used: async () => [], agents: async () => [], startOf: async () => ({}), awake: async () => ({}) },
 	});
 	const server = createServer((request, response) => void api.handle(request, response));
@@ -51,9 +72,18 @@ test('completed answer HTML is served as an optional batch, with incomplete answ
 		server.closeAllConnections();
 		server.close();
 	});
-	const root = `http://127.0.0.1:${server.address().port}/api/retainnote`;
-	const batch = await fetch(`${root}/conversations/${session.id}/rendered-answers?item=m1`);
-	assert.deepEqual(await batch.json(), { answers: [{ id: 'm1', html: '<div>答</div>', htmlVersion: 'r1.rules-a.hash' }] });
-	const fallback = await fetch(`${root}/conversations/${session.id}/rendered-answers`);
-	assert.equal(fallback.status, 200);
+	const url = `http://127.0.0.1:${server.address().port}/api/retainnote/conversations/${id}/rendered-answers`;
+	const latest = await fetch(url);
+	assert.equal(latest.status, 200);
+	const { answers } = await latest.json();
+	assert.deepEqual(answers.map(({ id }) => id), ['m1']);
+	assert.ok(answers[0].macrosHash);
+	assert.ok(answers[0].html.includes(`data-rn-macros="${answers[0].macrosHash}"`));
+	assert.equal((await conversations.find(id)).items[2].turn.endedAt, undefined);
+	const single = await fetch(`${url}?item=m2`);
+	assert.equal(single.status, 200);
+	assert.deepEqual(await single.json(), { answers: [], skipped: [{ id: 'm2', reason: 'not_completed' }] });
+	const mixed = await fetch(`${url}?item=m2&item=m1&item=missing`);
+	assert.equal(mixed.status, 200);
+	assert.deepEqual(await mixed.json(), { answers, skipped: [{ id: 'm2', reason: 'not_completed' }, { id: 'missing', reason: 'not_found' }] });
 });

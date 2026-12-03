@@ -75,19 +75,19 @@ export function conversationSummary(id: string): Promise<Conversation> {
 
 /**
  * An answer the server has drawn already (server/ai/answer-html.mjs): the whole `.ai-message`, sanitized, and the
- * version it was drawn at (`r1.<RULES_VERSION>.<hashText(text)>`), checked against the answer's words before it is used.
+ * version it was drawn at, checked against the answer's words before it is used.
  */
-export type RenderedAnswer = { id: string; html: string; htmlVersion: string };
+export type RenderedAnswer = { id: string; html: string; htmlVersion: string; macrosHash?: string };
+export type SkippedAnswer = { id: string; reason: 'not_completed' | 'not_found' | 'batch_limit' };
+export type RenderedAnswersReply = { answers: RenderedAnswer[]; skipped?: SkippedAnswer[] };
 
 /** Most answers asked for in one request, as the server takes them (server/ai/answer-rendering.mjs). */
 export const RENDERED_ANSWERS_AT_MOST = 16;
 
 /**
- * Finished answers of conversation `id` drawn by the server: those of `items` (answer item ids, 16 at most, each a
- * finished answer: one still being written is refused, 409), or none given, its latest 8. Fewer may come back (4 MiB of
- * HTML at most in one), and none when the server has none (an error).
+ * Finished answers by item ID (up to 16), or the latest 8 by default. Skips are reported per item.
  */
-export function renderedAnswers(id: string, items: readonly string[] = [], { signal }: { signal?: AbortSignal } = {}): Promise<{ answers: RenderedAnswer[] }> {
+export function renderedAnswers(id: string, items: readonly string[] = [], { signal }: { signal?: AbortSignal } = {}): Promise<RenderedAnswersReply> {
 	if (items.length > RENDERED_ANSWERS_AT_MOST) return Promise.reject(new RangeError(`At most ${RENDERED_ANSWERS_AT_MOST} answers in one request`));
 	const query = new URLSearchParams();
 	for (const item of items) query.append('item', item);

@@ -1,59 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { LanguageDescription, type Language } from '@codemirror/language';
 import { languages } from '@codemirror/language-data';
-import { classHighlighter, highlightCode } from '@lezer/highlight';
-
-/**
- * A code block of an answer in its language's colours (ai-streamdown.tsx Code): its language read as the editor reads
- * it (CodeMirror's, @codemirror/language-data, loaded the first time it is met), its tokens Lezer's `tok-*` classes
- * (coloured by ai-prose.css). Plain until the language is there, and for a language not known, or code too long to
- * read again at each word as it streams in.
- */
-
-/** A run of the code and its classes ('' for none). */
-export type CodeToken = [text: string, classes: string];
-
-/** Longer than this, left plain (read again as each word comes in). */
-const MOST = 30_000;
-
-/** Each language as found: null when there is none of that name; a promise while it loads. */
-const found = new Map<string, Language | null | Promise<Language | null>>();
-
-function languageNamed(name: string): Language | null | Promise<Language | null> {
-	const key = name.toLowerCase();
-	const known = found.get(key);
-	if (known !== undefined) return known;
-	const description = LanguageDescription.matchLanguageName(languages, key, false);
-	if (!description) {
-		found.set(key, null);
-		return null;
-	}
-	const loading = description.load().then(
-		(support) => {
-			found.set(key, support.language);
-			return support.language;
-		},
-		() => {
-			found.set(key, null);
-			return null;
-		},
-	);
-	found.set(key, loading);
-	return loading;
-}
-
-/** `code` as runs of its tokens, read by `language`'s parser. */
-export function codeTokens(language: Language, code: string): CodeToken[] {
-	const tokens: CodeToken[] = [];
-	highlightCode(
-		code,
-		language.parser.parse(code),
-		classHighlighter,
-		(text, classes) => tokens.push([text, classes]),
-		() => tokens.push(['\n', '']),
-	);
-	return tokens;
-}
+import { ANSWER_CODE_LIMIT, codeTokens, languageNamed, type CodeToken } from './code-tokens.ts';
 
 /** `code` (in `name`, a fence's language) as its tokens once its language is loaded; null till then, or plain. */
 export function useCodeTokens(name: string, code: string): CodeToken[] | null {
@@ -74,7 +22,7 @@ export function useCodeTokens(name: string, code: string): CodeToken[] | null {
 		};
 	}, [name]);
 	return useMemo(() => {
-		if (!language || !code || code.length > MOST) return null;
+		if (!language || !code || code.length > ANSWER_CODE_LIMIT) return null;
 		try {
 			return codeTokens(language, code);
 		} catch {
@@ -90,7 +38,7 @@ export function useCodeTokens(name: string, code: string): CodeToken[] | null {
  */
 export async function highlightCodeElement(code: HTMLElement, name: string): Promise<boolean> {
 	const words = (code.textContent ?? '').replace(/\n$/u, '');
-	if (!name || !words || words.length > MOST) return false;
+	if (!name || !words || words.length > ANSWER_CODE_LIMIT) return false;
 	const language = await languageNamed(name);
 	if (!language || !code.isConnected) return false;
 	let tokens: CodeToken[];
