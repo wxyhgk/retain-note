@@ -15,6 +15,7 @@ import type { AsideRecord, Conversation, ConversationItem } from '@blog/agent-pr
 import { warmInline } from '../../api/conversations';
 import { Aside } from './Aside';
 import { observePluginBlocks } from '../../plugins';
+import { renderedAnswerStore } from './rendered-answers';
 import { markdownOfSelection, pictureUrl } from '../ai-markdown';
 import { Attachment, Item, itemProps, noteOpened, picturesOf } from './Items';
 import { askedLists, firstLine, type Asked, type AskedLists } from './asked-list';
@@ -176,6 +177,23 @@ function useWidgets(node: React.RefObject<HTMLElement | null>, actions: PanelAct
 			root.removeEventListener(WIDGET_ASK, asked);
 		};
 	}, [conversation]);
+}
+
+/**
+ * The answers the server has drawn (rendered-answers.ts): what the conversation says told it as it changes (which answers
+ * have ended); once its words are here (opened, drawn: never waited for), its latest asked for. The rest as their rows
+ * come near the screen (ServerAnswer.tsx AnswerBody).
+ */
+function useRenderedAnswers(conversation: PanelState['conversation'], items: ConversationItem[], opening: string | null): void {
+	const id = conversation?.id;
+	const state = conversation?.state;
+	useEffect(() => {
+		if (id) renderedAnswerStore.track(id, items, state);
+	}, [id, items, state]);
+	const here = Boolean(id) && items.length > 0 && opening === null;
+	useEffect(() => {
+		if (here && id) renderedAnswerStore.opened(id);
+	}, [here, id]);
 }
 
 /** Within this of its end, the conversation is at its end (kept there as it grows). */
@@ -759,6 +777,7 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 	usePluginBlocks(root);
 	useWidgets(root, actions, conversation?.id ?? '');
 	useLogHeight(root);
+	useRenderedAnswers(conversation, items, state.opening);
 	useEffect(() => {
 		const changed = () => {
 			const selection = document.getSelection();

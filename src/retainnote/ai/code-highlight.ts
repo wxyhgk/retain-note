@@ -83,6 +83,37 @@ export function useCodeTokens(name: string, code: string): CodeToken[] | null {
 	}, [language, code]);
 }
 
+/**
+ * A code element already on the page (an answer the server drew, panel/ServerAnswer.tsx) put in `name`'s colours as
+ * useCodeTokens colours one: its runs the same `tok-*` spans, its last line break dropped as Streamdown's is. Whether it
+ * was (false: a language not known, too long, or the element gone meanwhile).
+ */
+export async function highlightCodeElement(code: HTMLElement, name: string): Promise<boolean> {
+	const words = (code.textContent ?? '').replace(/\n$/u, '');
+	if (!name || !words || words.length > MOST) return false;
+	const language = await languageNamed(name);
+	if (!language || !code.isConnected) return false;
+	let tokens: CodeToken[];
+	try {
+		tokens = codeTokens(language, words);
+	} catch {
+		return false;
+	}
+	const runs = document.createDocumentFragment();
+	for (const [text, classes] of tokens) {
+		if (!classes) {
+			runs.append(text);
+			continue;
+		}
+		const span = document.createElement('span');
+		span.className = classes;
+		span.textContent = text;
+		runs.append(span);
+	}
+	code.replaceChildren(runs);
+	return true;
+}
+
 /** A file longer than this is shown plain (the file view, FileView.tsx: read once, not as it streams in). */
 const FILE_MOST = 400_000;
 

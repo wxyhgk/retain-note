@@ -251,6 +251,11 @@
 - **代码**：`src/retainnote/ai/panel/Transcript.tsx`（`Virtuoso`）、`stick-to-end.ts`
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-turns.spec.ts`
 
+### 回答用服务器画好的
+- **怎么用**：打开以前的对话，回答先照旧在页面里画（不等服务器）；服务器画好的 HTML 到了就悄悄换上，看起来一模一样，所有操作照旧（拖块、块菜单、复制代码 / 表格 / 公式、文章和引用、文件、分子等插件的块、选中后的工具条、回答折叠）。最近 8 条先要，往上翻到更早的回答时再按需要（一次最多 16 条）；正在写的回答不要。换到别的对话再回来，直接用存着的，不再请求。服务器没有、版本对不上、请求失败时，还是页面自己画。只用于「全文」，折叠到别的层级时页面自己画。
+- **代码**：`src/retainnote/ai/panel/rendered-answers.ts`（要哪些、存着、核对版本）、`ServerAnswer.tsx`（换上、接手把手 / 表格 / 代码 / 插件 / 引用）、`Transcript.tsx`（`useRenderedAnswers`）、`src/retainnote/api/conversations.ts`（`renderedAnswers`）；服务器那边和约定见 [backend-render.md](../backend-render.md)
+- **测试**：`tests/ai-rendered-answers.test.ts`、`tests/e2e/ai-rendered-answers.spec.ts`、`tests/e2e/ai-rendered-answers-webkit.spec.ts`
+
 ### 跟到最新、↓ 回到最新
 - **怎么用**：AI 说话时对话一直停在最后；你往上翻了就不再拽回来，右下角出现 ↓，有新内容时带一个点，点它回到最后。
 - **代码**：`src/retainnote/ai/panel/Transcript.tsx`、`stick-to-end.ts`、`follow-end.ts`
@@ -380,7 +385,7 @@
 
 ### 回答按块拖进文章、复制
 - **怎么用**：回答是一块一块的（段落、公式、列表项、代码、表格），鼠标移上去左边有「⋮⋮」：拖到文章里就放在那里；点一下这一块被选中（淡蓝底，和文章里选中的块一样），下面弹出菜单「复制」「插入到页面」（放在光标处）。选中时按 ⌘C 也复制这一块。复制的是它的 Markdown，带着 RetainNote 自己的剪贴板格式：贴进文章还是原来的块（代码带语言、公式是公式）。
-- **代码**：`src/retainnote/ai/ai-streamdown.tsx`（`AnswerBlock`）、`src/retainnote/ai/panel/selection-copy.ts`（`copyAs`）
+- **代码**：`src/retainnote/ai/ai-streamdown.tsx`（`AnswerBlock`）、`src/retainnote/ai/panel/ServerAnswer.tsx`（服务器画的回答）、`src/retainnote/ai/panel/selection-copy.ts`（`copyAs`）
 - **测试**：`tests/e2e/ai-answer-copy.spec.ts`、`tests/e2e/ai-answer-copy-webkit.spec.ts`、`tests/e2e/ai-panel.spec.ts`
 
 ### 复制回答里的公式

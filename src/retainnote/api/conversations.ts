@@ -73,6 +73,27 @@ export function conversationSummary(id: string): Promise<Conversation> {
 	return request(conversationApi(id, 'summary'));
 }
 
+/**
+ * An answer the server has drawn already (server/ai/answer-html.mjs): the whole `.ai-message`, sanitized, and the
+ * version it was drawn at (`r1.<RULES_VERSION>.<hashText(text)>`), checked against the answer's words before it is used.
+ */
+export type RenderedAnswer = { id: string; html: string; htmlVersion: string };
+
+/** Most answers asked for in one request, as the server takes them (server/ai/answer-rendering.mjs). */
+export const RENDERED_ANSWERS_AT_MOST = 16;
+
+/**
+ * Finished answers of conversation `id` drawn by the server: those of `items` (answer item ids, 16 at most, each a
+ * finished answer: one still being written is refused, 409), or none given, its latest 8. Fewer may come back (4 MiB of
+ * HTML at most in one), and none when the server has none (an error).
+ */
+export function renderedAnswers(id: string, items: readonly string[] = [], { signal }: { signal?: AbortSignal } = {}): Promise<{ answers: RenderedAnswer[] }> {
+	if (items.length > RENDERED_ANSWERS_AT_MOST) return Promise.reject(new RangeError(`At most ${RENDERED_ANSWERS_AT_MOST} answers in one request`));
+	const query = new URLSearchParams();
+	for (const item of items) query.append('item', item);
+	return request(`${conversationApi(id, 'rendered-answers')}${items.length ? `?${query}` : ''}`, signal ? { signal } : undefined);
+}
+
 /** Those in memory only, as they are now (at work, waiting for the author): asked again and again by the chat list. */
 export function liveConversations(): Promise<{ conversations: Conversation[] }> {
 	return request('/api/retainnote/conversations/live');

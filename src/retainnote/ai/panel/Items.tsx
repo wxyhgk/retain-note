@@ -25,6 +25,7 @@ import { useArrivedReveal, usePacedText } from './paced-text';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../ui/collapsible';
 import { CopyAct } from './copy-button';
 import { FoldedAnswer } from './AnswerFold';
+import { AnswerBody } from './ServerAnswer';
 import { AnswerDetails } from './TurnChrome';
 import { spentWords } from './TeamCard';
 import { openSettings } from '../../shell/dialogs/ask';
@@ -216,7 +217,7 @@ function QuietAnswer({ item, text }: { item: Extract<ConversationItem, { kind: '
 				</CollapsibleTrigger>
 				{text.trim() && (
 					<CollapsibleContent>
-						<Markdown className="ai-message" text={text} blocks />
+						<AnswerBody id={item.id} text={item.text} drawn={text} live={false} whole />
 					</CollapsibleContent>
 				)}
 			</div>
@@ -294,7 +295,7 @@ function Message({ item, last, latest, asides, turn, worked, begun, rail = false
 		<div className={`ai-answer${latest ? ' is-latest' : ''}${rail ? ' is-note' : ''}`} data-item={item.id}>
 			{item.speaker && <div className="ai-group-speaker">{item.speaker.name}</div>}
 			{/* Read at the level picked (回答折叠, AnswerFold.tsx); a note on the timeline as it is. */}
-			{rail ? <Markdown className="ai-message" text={shown} blocks streaming={streaming || revealing} /> : <FoldedAnswer id={item.id} text={item.text} shown={shown} live={streaming || revealing} />}
+			{rail ? <AnswerBody id={item.id} text={item.text} drawn={shown} live={streaming || revealing} whole /> : <FoldedAnswer id={item.id} text={item.text} shown={shown} live={streaming || revealing} />}
 			{whole && !rail && (
 				// A slot (slots/Slot.tsx): its items by their ids, what plugins and 改装 put in, hid or replaced.
 				<div className="ai-message-actions" data-slot="ai.answer.actions">
