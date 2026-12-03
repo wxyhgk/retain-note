@@ -308,17 +308,19 @@ export function modsTests(): void {
 		const asked = pane(page).locator('.ai-permission').last();
 		await expect(asked.locator('.ai-permission-what')).toHaveText('echo hi');
 		await expect(asked.getByRole('button', { name: '允许', exact: true })).toBeVisible();
+		// On the UI map while it is on screen (waiting for the author): locked. (Once answered and the turn folded, it is
+		// off screen and off the map: the map is what is on screen now; `locked` says it whatever is shown.)
+		const uiMap = async () => (await request.post('/api/retainnote/control-tree/read', { data: { path: '/mods/ui-map' } })).json();
+		await expect.poll(async () => (await uiMap()).slots.find((slot: { slot: string }) => slot.slot === 'ai.card')?.items ?? []).toEqual(expect.arrayContaining([expect.objectContaining({ id: 'ai.card.permission', state: 'locked' })]));
 		// The script's presses (every 100 ms) not taken: still asked a while after.
 		await page.waitForTimeout(1200);
 		await expect(asked.getByRole('button', { name: '允许', exact: true })).toBeEnabled();
 		await expect(pane(page).locator('.ai-send')).toHaveAttribute('aria-label', '停下');
 		await asked.getByRole('button', { name: '允许', exact: true }).click();
 		await expect(pane(page).locator('.ai-message').last().locator('strong')).toHaveText('hi');
-		// On the UI map, locked.
-		await expect.poll(async () => {
-			const map = await (await request.post('/api/retainnote/control-tree/read', { data: { path: '/mods/ui-map' } })).json();
-			return map.slots.find((slot: { slot: string }) => slot.slot === 'ai.card')?.items ?? [];
-		}).toEqual(expect.arrayContaining([expect.objectContaining({ id: 'ai.card.permission', state: 'locked' })]));
+		// Answered, the turn folded: off screen, so off the map; still said locked.
+		await expect.poll(async () => (await uiMap()).slots.some((slot: { slot: string }) => slot.slot === 'ai.card')).toBe(false);
+		expect((await uiMap()).locked).toEqual(['ai.card.permission']);
 	});
 
 	test('the AI in a window of its own has the mods too, and follows their changes', async ({ page, request }) => {

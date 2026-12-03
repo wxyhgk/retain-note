@@ -117,7 +117,9 @@ test('as a capability: reads free, a change asked of the author first, its card 
 	const context = { session };
 
 	mods.setUiMap({ slots: [{ slot: 'ai.answer.actions', count: 2, items: [{ id: 'ai.answer.copy', by: 'retainnote', state: 'shown' }] }] });
-	assert.equal((await registry.readControl('/mods/ui-map', context, { readOnly: true })).slots[0].slot, 'ai.answer.actions');
+	const map = await registry.readControl('/mods/ui-map', context, { readOnly: true });
+	assert.equal(map.slots[0].slot, 'ai.answer.actions');
+	assert.deepEqual(map.locked, ['ai.card.permission']);
 	await assert.rejects(registry.invoke('mods.write', { name: 'save-note', files: { 'retainnote.ts': ENTRY } }, context), /未获批准/u);
 	assert.deepEqual(asked, ['改装 save-note：写 retainnote.ts']);
 	assert.equal(await mods.files('save-note'), null);
