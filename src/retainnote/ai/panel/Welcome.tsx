@@ -219,7 +219,7 @@ export function Welcome({ agent, agents, page: given = '', ask, choose, takeUp }
 								{ id: 'ai.welcome.opencode', render: (attrs) => <Card {...attrs} icon={Gift} title={t('免费用 OpenCode')} badge={t('推荐')} hint={t('不用登录、不用填 key，点一下就能问')} onClick={() => void useFreeOpenCode(takeUp)} /> },
 								{ id: 'ai.welcome.deepseek', render: (attrs) => <Card {...attrs} icon={Sparkles} title={t('用 DeepSeek 账号登录')} hint={t('在浏览器里登录，不用填 key，便宜')} onClick={() => openSettings('ai-models', 'deepseek', true)} /> },
 								{ id: 'ai.welcome.account', render: (attrs) => <Card {...attrs} icon={UserRound} title={t('用 ChatGPT 或 Claude 账号')} hint={t('已经有订阅的话，用它们的账号登录')} onClick={() => openSettings('ai-models', 'claude')} /> },
-								{ id: 'ai.welcome.key', render: (attrs) => <Card {...attrs} icon={KeyRound} title={t('我有 API key')} hint={t('从模型网站拿到的一串密钥')} onClick={() => openSettings('ai-models', 'ai-services')} /> },
+								{ id: 'ai.welcome.key', render: (attrs) => <Card {...attrs} icon={KeyRound} title={t('我有 API key')} hint={t('从模型网站拿到的一串密钥')} onClick={() => openSettings('ai-models', `agent-services-${['claude', 'codex', 'opencode'].includes(agent) ? agent : 'pi'}`, true)} /> },
 							]}
 						/>
 					</div>

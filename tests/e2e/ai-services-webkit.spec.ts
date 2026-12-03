@@ -6,8 +6,9 @@ import { expect, test, webkit, type Page } from '@playwright/test';
 import { openRetainNote, resetFixture } from './retainnote.ts';
 import { fakeService } from './fake-agents/fake-service.mjs';
 
-// 设置 › AI › 服务 in WebKit (the Mac app's): a service added from the gallery, what it speaks found, chosen in Claude Code's
-// model menu, and the conversation going on with it. ai-services.spec.ts has the rest.
+// 设置 › AI › Claude Code in WebKit (the Mac app's): a service added for it from the gallery (its tiles inside their
+// boxes), what it speaks found, chosen in Claude Code's model menu, and the conversation going on with it.
+// ai-services.spec.ts has the rest.
 test.use({ browserName: 'webkit', channel: '', launchOptions: {}, trace: 'off' });
 test.skip(!existsSync(webkit.executablePath()), 'WebKit is not installed (npx playwright install webkit)');
 
@@ -31,10 +32,19 @@ test('a service added from the gallery, tried by the three APIs; Claude Code’s
 		await pane(page).getByRole('button', { name: '更多', exact: true }).click();
 		await page.getByRole('menuitem', { name: '设置 › AI' }).click();
 		const center = page.locator('#settings-ai-models #config-center');
-		await center.locator('[data-config-key="ai-services"]').click();
-		const card = center.getByTestId('ai-services');
-		await card.getByRole('button', { name: '加一个服务' }).click();
+		await center.locator('#agents-list li[data-agent="claude"] [data-config-key]').click();
+		const card = center.getByTestId('agent-services-claude');
+		await card.getByRole('button', { name: '加一个' }).click();
 		const gallery = card.getByTestId('service-gallery');
+		// Each tile's name and address inside the tile (WebKit had them spill above and below it, 2026-12-03).
+		const spilled = await gallery.locator('[data-provider]').evaluateAll((tiles) =>
+			tiles.filter((tile) => {
+				const box = tile.getBoundingClientRect();
+				const text = tile.querySelector('[data-tile-text]')!.getBoundingClientRect();
+				return text.top < box.top || text.bottom > box.bottom || text.right > box.right;
+			}).map((tile) => tile.getAttribute('data-provider')),
+		);
+		expect(spilled).toEqual([]);
 		await gallery.getByRole('textbox', { name: '搜索模型服务商' }).fill('custom');
 		await gallery.getByRole('listitem', { name: '其他地址' }).click();
 		const form = card.getByTestId('service-form');

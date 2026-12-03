@@ -291,7 +291,10 @@ export type ServiceKind = 'claude' | 'codex' | 'pi' | 'opencode';
  * addresses, what it is known to speak, the models suggested.
  */
 export type ServicePreset = { id: string; name: string; short?: string; group: 'cn' | 'global' | 'relay' | 'local'; logo: string; site: string; words: string; keyUrl: string; openai: string; anthropic: string; keyStyle: string; protocols: ServiceProtocol[]; model: string; fast: string; noKey?: boolean };
-/** A service as saved (never its key: whether there is one), with the models the menu offers of it and the AIs that can use it. */
+/**
+ * A service as saved (never its key: whether there is one), with the models the menu offers of it, the AIs it was added
+ * for that can use it (`usedBy`), and those that could (`able`: they speak one of the APIs it speaks).
+ */
 export type AiService = {
 	id: string;
 	preset: string;
@@ -310,6 +313,8 @@ export type AiService = {
 	hasKey: boolean;
 	choices: string[];
 	usedBy: ServiceKind[];
+	able: ServiceKind[];
+	kinds?: ServiceKind[];
 };
 export type AiServicesShown = {
 	presets: ServicePreset[];
@@ -321,8 +326,8 @@ export type AiServicesShown = {
 /** How each API did when a service was tried: worked (what it answered), or why not. */
 export type ServiceTried = { ok: true; answered: string } | { ok: false; why: string; keyRefused?: boolean; unsupported?: boolean };
 export type ServiceChecked = { model: string; models: string[]; listed: boolean; keyStyle: string; protocols: Record<ServiceProtocol, ServiceTried>; usedBy: ServiceKind[] };
-/** A service as typed: a new one without `id`; a key left empty keeps the one saved. */
-export type AiServiceChange = { id?: string; preset?: string; name?: string; baseUrl?: string; anthropicUrl?: string; apiKey?: string; model?: string; fast?: string; extraModels?: string[]; hidden?: string[]; protocols?: Record<ServiceProtocol, boolean> };
+/** A service as typed: a new one without `id`; a key left empty keeps the one saved; `kind`: the AI it is added for. */
+export type AiServiceChange = { kind?: ServiceKind; id?: string; preset?: string; name?: string; baseUrl?: string; anthropicUrl?: string; apiKey?: string; model?: string; fast?: string; extraModels?: string[]; hidden?: string[]; protocols?: Record<ServiceProtocol, boolean> };
 /** What the model menu offers an AI: its own setting, each service it can use with the models it offers. */
 export type ServicesForAgent = {
 	own: { id: string; name: string } | null;
@@ -354,8 +359,14 @@ export function refreshAiService(id: string): Promise<AiServicesShown & { listed
 	return request(`/api/retainnote/ai-services/${encodeURIComponent(id)}/refresh`, jsonOptions('POST', {}));
 }
 
-export function deleteAiService(id: string): Promise<AiServicesShown> {
-	return request(`/api/retainnote/ai-services/${encodeURIComponent(id)}/delete`, jsonOptions('POST', {}));
+/** One saved (for another AI) given to `agent` too, its key as saved (「用已存的 key」). */
+export function addAiServiceTo(id: string, agent: ServiceKind): Promise<AiServicesShown & { saved: string }> {
+	return request(`/api/retainnote/ai-services/${encodeURIComponent(id)}/add`, jsonOptions('POST', { agent }));
+}
+
+/** Taken from `agent` (the other AIs keep it), or from all; `gone`: let go with its key, no AI having it now. */
+export function deleteAiService(id: string, agent?: ServiceKind): Promise<AiServicesShown & { gone: boolean }> {
+	return request(`/api/retainnote/ai-services/${encodeURIComponent(id)}/delete`, jsonOptions('POST', agent ? { agent } : {}));
 }
 
 /** The service (its own setting's id, or a service's) a new conversation of `agent` begins on. */

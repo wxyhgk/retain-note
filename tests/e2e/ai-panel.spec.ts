@@ -71,19 +71,19 @@ async function openAi(page: Page): Promise<void> {
  * ··· › 设置 › AI: 设置 › AI opened, the AIs listed at its left (Claude Code and Codex on in the tests:
  * RETAINNOTE_AGENTS_ON); `ai` chosen there, its settings shown at the right.
  */
-async function openModels(page: Page, ai?: 'pi' | 'claude' | 'ai-services') {
+async function openModels(page: Page, ai?: 'pi' | 'claude') {
 	await pane(page).getByRole('button', { name: '更多', exact: true }).click();
 	await page.getByRole('menuitem', { name: '设置 › AI' }).click();
 	const sheet = page.locator('#settings-ai-models #config-center');
 	await expect(sheet).toBeVisible();
 	if (ai) {
-		await sheet.locator(ai === 'ai-services' ? '[data-config-key="ai-services"]' : `#agents-list li[data-agent="${ai}"] [data-config-key]`).click();
+		await sheet.locator(`#agents-list li[data-agent="${ai}"] [data-config-key]`).click();
 		await expect(sheet.locator(`[data-config-pane="${ai}"]`)).toBeVisible();
 	}
 	return {
 		sheet,
-		// 服务: the services every AI uses (its form, what was said of a save); each AI's own card of which it begins on.
-		services: sheet.getByTestId('ai-services'),
+		// What the AI chosen runs on: its own setting and the services added for it (its form, what was said of a save).
+		services: sheet.getByTestId(`agent-services-${ai ?? 'claude'}`),
 		form: sheet.getByTestId('service-form'),
 	};
 }
@@ -428,7 +428,7 @@ test('the server out of reach: said so in its words (not the browser’s), and w
 	await expect(pane(page).locator('.ai-stop').last()).toContainText('已停止');
 });
 
-test('⚙ 设置 › AI › 服务: a service of Anthropic’s API added (what it speaks found by asking it), Claude Code’s new conversations on it; its key never comes back', async ({ page }) => {
+test('⚙ 设置 › AI › Claude Code: a service of Anthropic’s API added there (what it speaks found by asking it), Claude Code’s new conversations on it; its key never comes back', async ({ page }) => {
 	// A service that speaks Anthropic's API, here: it answers 「好」, and lists no models (one typed by hand).
 	const asked: string[] = [];
 	const service = createServer((request, response) => {
@@ -440,22 +440,22 @@ test('⚙ 设置 › AI › 服务: a service of Anthropic’s API added (what i
 	const address = `http://127.0.0.1:${(service.address() as import('node:net').AddressInfo).port}`;
 	try {
 		await openAi(page);
-		const { sheet, services, form } = await openModels(page, 'ai-services');
-		await services.getByRole('button', { name: '加一个服务' }).click();
+		const { sheet, services, form } = await openModels(page, 'claude');
+		await services.getByRole('button', { name: '加一个' }).click();
 		await services.getByTestId('service-gallery').getByRole('listitem', { name: '其他地址' }).click();
 		await form.getByLabel('名字').fill('本机的 Anthropic');
 		await form.getByLabel('接口地址').fill(address);
 		await form.getByLabel('API key').fill('sk-test');
+		await form.locator('[data-fold-trigger="service-more"]').click();
 		await form.getByLabel('手填的模型（它不列出模型时才要）').fill('fake-main');
 		await form.getByRole('button', { name: '检查' }).click();
 		await expect(form.getByTestId('service-checked').locator('[data-protocol="anthropic"]')).toHaveText('✓Anthropic Messages：能用（fake-main 回答了「好」）');
 		await expect(form.getByTestId('service-checked').locator('[data-used-by]')).toHaveText('能用它的 AI：Claude Code、pi、OpenCode');
 		expect(asked).toContain('POST /v1/messages Bearer sk-test');
 		await form.getByRole('button', { name: '保存' }).click();
-		await expect(services.locator('.ai-sheet-result').last()).toHaveText('已保存「本机的 Anthropic」：能用它的 AI 在模型菜单里就有它。');
+		await expect(services.locator('.ai-sheet-result').last()).toHaveText('已保存「本机的 Anthropic」：Claude Code 的模型菜单里就有它。');
 		// Claude Code's new conversations on it: one begun afresh with it.
-		await sheet.locator('#agents-list li[data-agent="claude"] [data-config-key]').click();
-		await sheet.getByTestId('agent-services-claude').locator('[data-agent-service]').nth(1).getByRole('button', { name: '新对话用它' }).click();
+		await services.locator('[data-agent-service]').nth(1).getByRole('button', { name: '新对话用它' }).click();
 		await expect(page.locator('.retainnote-toast')).toContainText('AI 面板的 Claude Code 新对话改用「本机的 Anthropic」');
 		await page.keyboard.press('Escape');
 		await expect(sheet).toBeHidden();
@@ -464,7 +464,7 @@ test('⚙ 设置 › AI › 服务: a service of Anthropic’s API added (what i
 		await tell(page, '环境');
 		await expect(pane(page).locator('.ai-message')).toHaveText(`地址 ${address} 模型 fake-main key 有`);
 		// The key stays on the server.
-		const again = await openModels(page, 'ai-services');
+		const again = await openModels(page, 'claude');
 		await again.services.getByRole('button', { name: '改 本机的 Anthropic' }).click();
 		await expect(again.form.getByLabel('API key')).toHaveValue('');
 		await expect(again.form.getByLabel('API key')).toHaveAttribute('placeholder', '已保存（不改就留空）');

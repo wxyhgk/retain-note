@@ -9,10 +9,12 @@ import { ADDRESS, fail, probeService, PROTOCOLS, trimmed, anthropicAt, listModel
 import { t } from '@blog/i18n/index.mjs';
 
 /**
- * The services the AI panel's AIs talk to besides their own setting (设置 › AI › 服务): one list, each service added
- * once — its name, its address, its key, the APIs it speaks (found by asking it: service-probe.mjs), its models (listed
- * by it, a few typed by hand where it lists none, some hidden from the menu) — and used by every AI that speaks one of
- * them, several at once:
+ * The services the AI panel's AIs talk to besides their own setting: added on an AI's own page of 设置 › AI (Claude Code's,
+ * Codex's, pi's, OpenCode's: 「加一个」), kept in one list underneath — its name, its address, its key, the APIs it speaks
+ * (found by asking it: service-probe.mjs), its models (listed by it, a few typed by hand where it lists none, some hidden
+ * from the menu), the AIs it was added for (`kinds`; none said, by one saved before 2026-12-03: every AI that can) — one
+ * key given to a second AI is the same service (「用已存的 key」), taken from one AI it stays with the others, the key
+ * going once no AI has it. Each AI talks to it by the API it speaks, several at once:
  *
  * - Claude Code by Anthropic's Messages API (its ANTHROPIC_* environment);
  * - Codex by OpenAI's Responses API (a model provider of RetainNote's own in CODEX_CONFIG, the key in an environment
@@ -28,7 +30,7 @@ import { t } from '@blog/i18n/index.mjs';
  *
  * Kept as `aiServices` in the RetainNote's settings (out of git, readable by the author alone):
  * `{ services: [{ id, preset, name, baseUrl, anthropicUrl, apiKey, keyStyle, protocols, protocolsBy, models, extraModels,
- * hidden, model, fast, checked, legacy }], last: { claude, codex, pi, opencode } }`. The page sees whether a key is there,
+ * hidden, model, fast, checked, legacy, kinds? }], last: { claude, codex, pi, opencode } }`. The page sees whether a key is there,
  * never the key. Settings of before (Claude Code's one service, pi's keys, Codex's services: `panelModels`) are read
  * once, turned into this (the same address and key once), and written so.
  */
@@ -65,7 +67,7 @@ export function ownNames() {
 /**
  * @typedef {'chat' | 'responses' | 'anthropic'} Protocol
  * @typedef {'claude' | 'codex' | 'pi' | 'opencode'} Kind
- * @typedef {{ id: string, preset: string, name: string, baseUrl: string, anthropicUrl: string, apiKey: string, keyStyle: 'bearer' | 'x-api-key', protocols: Record<Protocol, boolean>, protocolsBy: 'check' | 'author' | 'known', models: string[], extraModels: string[], hidden: string[], model: string, fast: string, checked: string | null, legacy: string[] }} Service
+ * @typedef {{ id: string, preset: string, name: string, baseUrl: string, anthropicUrl: string, apiKey: string, keyStyle: 'bearer' | 'x-api-key', protocols: Record<Protocol, boolean>, protocolsBy: 'check' | 'author' | 'known', models: string[], extraModels: string[], hidden: string[], model: string, fast: string, checked: string | null, legacy: string[], kinds?: Kind[] }} Service
  * @typedef {{ service: string, model?: string }} Last
  */
 
@@ -91,6 +93,7 @@ function serviceOf(raw) {
 		fast: text(entry.fast),
 		checked: typeof entry.checked === 'string' ? entry.checked : null,
 		legacy: strings(entry.legacy),
+		...(Array.isArray(entry.kinds) ? { kinds: KINDS.filter((kind) => entry.kinds.includes(kind)) } : {}),
 	};
 }
 
@@ -263,8 +266,14 @@ export function protocolFor(kind, service) {
 	return order.find((name) => speaks.includes(name) && service.protocols[name]) ?? null;
 }
 
-/** The AIs that can use `service`. */
-export const kindsFor = (service) => KINDS.filter((kind) => protocolFor(kind, service));
+/** The AIs that could use `service`: those that speak one of the APIs it speaks. */
+export const kindsAble = (service) => KINDS.filter((kind) => protocolFor(kind, service));
+
+/** Whether `kind` uses `service`: it was added for it (or for every AI, one saved before) and it speaks what it speaks. */
+export const takes = (kind, service) => Boolean(protocolFor(kind, service)) && (!service.kinds || service.kinds.includes(kind));
+
+/** The AIs that use `service`. */
+export const kindsFor = (service) => KINDS.filter((kind) => takes(kind, service));
 
 /** A model of a service as the AI's model option names it (pi's `service/model`, OpenCode's `retainnote/model`). */
 export function valueFor(kind, service, model) {
@@ -331,7 +340,7 @@ export function piProvidersIn(settingsFile, catalog = {}) {
 	} catch {
 		return [];
 	}
-	return servicesIn(settings).services.map((service) => [service.id, piProviderOf(service, catalog)]).filter(([, provider]) => provider && provider.models.length);
+	return servicesIn(settings).services.filter((service) => takes('pi', service)).map((service) => [service.id, piProviderOf(service, catalog)]).filter(([, provider]) => provider && provider.models.length);
 }
 
 /**
@@ -378,7 +387,7 @@ export class AiServices {
 			speaks: SPEAKS,
 			// As chosen: one gone since said so (设置 says the AI's service is gone), not its own setting instead.
 			last: Object.fromEntries(KINDS.map((kind) => [kind, last[kind] ?? { service: OWN[kind] }])),
-			services: services.map(({ apiKey, legacy: _legacy, ...service }) => ({ ...service, hasKey: Boolean(apiKey), choices: choicesOf(service), usedBy: kindsFor(service) })),
+			services: services.map(({ apiKey, legacy: _legacy, ...service }) => ({ ...service, hasKey: Boolean(apiKey), choices: choicesOf(service), usedBy: kindsFor(service), able: kindsAble(service) })),
 		};
 	}
 
@@ -429,27 +438,58 @@ export class AiServices {
 	async check(change) {
 		const { draft, preset } = await this.#draft(change);
 		const checked = await probeService(draft, { fetch: this.fetch, suggested: preset.model });
-		return { ...checked, usedBy: kindsFor({ ...draft, protocols: worked(checked) }) };
+		return { ...checked, usedBy: kindsAble({ ...draft, protocols: worked(checked) }) };
 	}
 
 	/**
 	 * Saves a service (a new one without `id`) once it is tried: the APIs that worked (or those the author said, over
-	 * what was found: `protocols`), how it took the key, the models it listed. Not saved when none of the three works:
-	 * what is wrong said for each.
+	 * what was found: `protocols`), how it took the key, the models it listed. Not saved when none of the three works,
+	 * nor when the AI it is added for (`kind`) speaks none of them: what is wrong said. A new one with the key and the
+	 * address of one saved is that one, now for `kind` too.
 	 */
 	async save(change) {
-		const { draft, asked, preset } = await this.#draft(change);
+		const kind = KINDS.includes(change?.kind) ? change.kind : null;
+		const { draft, was, asked, preset } = await this.#draft(change);
 		const checked = await probeService(draft, { fetch: this.fetch, suggested: preset.model });
 		const found = worked(checked);
 		const protocols = asked ?? found;
-		if (!PROTOCOLS.some((name) => protocols[name])) throw fail(t('{name} 三种接口都用不了，没有保存：{why}', { name: draft.name, why: PROTOCOLS.map((name) => `${protocolName(name)} ${checked.protocols[name].ok ? t('能用') : checked.protocols[name].why}`).join('；') }), 409);
+		const why = () => PROTOCOLS.map((name) => `${protocolName(name)} ${checked.protocols[name].ok ? t('能用') : checked.protocols[name].why}`).join('；');
+		if (!PROTOCOLS.some((name) => protocols[name])) throw fail(t('{name} 三种接口都用不了，没有保存：{why}', { name: draft.name, why: why() }), 409);
+		if (kind && !protocolFor(kind, { ...draft, protocols })) throw fail(t('{ai} 用不了「{name}」：{ai} 要 {needs}，它没有。{why}', { ai: aiName(kind), name: draft.name, needs: SPEAKS[kind].map(protocolName).join(t('或')), why: why() }), 409);
+		const { services: all } = await this.kept();
+		const same = was ? null : all.find((entry) => sameService(entry, draft));
+		const base = same ?? draft;
+		// Its AIs: those it had and `kind`; a new one, `kind`'s alone; one saved before AIs were said (every AI that can), so.
+		const kinds = base.kinds ? [...new Set([...base.kinds, ...(kind ? [kind] : [])])] : !was && !same && kind ? [kind] : undefined;
 		/** @type {Service} */
-		const service = { ...draft, protocols, protocolsBy: asked ? 'author' : 'check', keyStyle: checked.keyStyle, models: checked.models.length ? checked.models : draft.models, model: draft.model || checked.model, checked: new Date().toISOString() };
+		const service = { ...base, ...(same ? {} : { name: draft.name }), protocols, protocolsBy: asked ? 'author' : 'check', keyStyle: checked.keyStyle, models: checked.models.length ? checked.models : draft.models, model: base.model || draft.model || checked.model, checked: new Date().toISOString(), ...(kinds ? { kinds } : {}) };
 		await this.#write(({ services, last }) => {
 			const at = services.findIndex((entry) => entry.id === service.id);
 			return { last, services: at < 0 ? [...services, service] : services.map((entry, index) => (index === at ? service : entry)) };
 		});
-		return { ...(await this.shown()), saved: service.id, checked: { ...checked, usedBy: kindsFor(service) } };
+		return { ...(await this.shown()), saved: service.id, checked: { ...checked, usedBy: kindsAble(service) } };
+	}
+
+	/**
+	 * A service saved (for another AI) given to `kind` too (「用已存的 key」): its key not typed again. Asked again first
+	 * when it does not speak what `kind` speaks as saved (its Anthropic address the kind's own where it had none).
+	 */
+	async addTo(id, kind) {
+		if (!KINDS.includes(kind)) throw fail(t('这个 AI 不用这里的服务'));
+		const { services } = await this.kept();
+		const was = services.find((entry) => entry.id === id);
+		if (!was) throw fail(t('没有这个服务'), 404);
+		let service = { ...was };
+		if (!protocolFor(kind, service)) {
+			const preset = presetOf(service.preset);
+			const draft = { ...service, anthropicUrl: service.anthropicUrl || preset.anthropic };
+			const checked = await probeService(draft, { fetch: this.fetch, suggested: preset.model });
+			service = { ...draft, protocols: worked(checked), protocolsBy: 'check', keyStyle: checked.keyStyle, checked: new Date().toISOString() };
+			if (!protocolFor(kind, service)) throw fail(t('{ai} 用不了「{name}」：{ai} 要 {needs}，它没有', { ai: aiName(kind), name: service.name, needs: SPEAKS[kind].map(protocolName).join(t('或')) }), 409);
+		}
+		if (service.kinds && !service.kinds.includes(kind)) service.kinds = [...service.kinds, kind];
+		await this.#write(({ services: all, last }) => ({ last, services: all.map((entry) => (entry.id === id ? service : entry)) }));
+		return { ...(await this.shown()), saved: id };
 	}
 
 	/**
@@ -486,15 +526,22 @@ export class AiServices {
 		return { ...(await this.shown()), listed: listing.models.length };
 	}
 
-	/** A service let go, its key with it; the AIs whose new conversations began on it begin on their own setting. */
-	async remove(id) {
+	/**
+	 * A service taken from `kind` (the others keep it), or from all (none given); let go, its key with it, once no AI
+	 * has it. The AIs whose new conversations began on it begin on their own setting.
+	 */
+	async remove(id, kind = null) {
 		const { services } = await this.kept();
-		if (!services.some((entry) => entry.id === id)) throw fail(t('没有这个服务'), 404);
+		const was = services.find((entry) => entry.id === id);
+		if (!was) throw fail(t('没有这个服务'), 404);
+		const from = KINDS.includes(kind) ? kind : null;
+		const left = from ? (was.kinds ?? kindsAble(was)).filter((each) => each !== from) : [];
+		const gone = !left.length;
 		await this.#write(({ services: all, last }) => ({
-			services: all.filter((entry) => entry.id !== id),
-			last: Object.fromEntries(Object.entries(last).map(([kind, choice]) => [kind, choice.service === id ? { service: OWN[kind] } : choice])),
+			services: gone ? all.filter((entry) => entry.id !== id) : all.map((entry) => (entry.id === id ? { ...entry, kinds: left } : entry)),
+			last: Object.fromEntries(Object.entries(last).map(([each, choice]) => [each, choice.service === id && (gone || each === from) ? { service: OWN[each] } : choice])),
 		}));
-		return this.shown();
+		return { ...(await this.shown()), gone };
 	}
 
 	/** The service (and model) a new conversation of `kind` begins on, from now on. */
@@ -505,6 +552,7 @@ export class AiServices {
 			const found = services.find((entry) => entry.id === service);
 			if (!found) throw fail(t('没有这个服务'), 404);
 			if (!protocolFor(kind, found)) throw fail(t('「{name}」没有 {ai} 能用的接口', { name: found.name, ai: aiName(kind) }), 409);
+			if (!takes(kind, found)) throw fail(t('{ai} 没有加「{name}」', { name: found.name, ai: aiName(kind) }), 409);
 		}
 		await this.#write(({ services: all, last }) => ({ services: all, last: { ...last, [kind]: { service, ...(text(model) ? { model: modelOfValue(kind, service, model) } : {}) } } }));
 		return this.shown();
@@ -529,7 +577,7 @@ export class AiServices {
 			own: { id: OWN[kind], name: ownNames()[kind] },
 			// As chosen: one gone since is said so (the welcome says the AI cannot answer), not its own setting instead.
 			last: last[kind] ?? { service: OWN[kind] },
-			services: services.filter((service) => protocolFor(kind, service)).map((service) => ({
+			services: services.filter((service) => takes(kind, service)).map((service) => ({
 				id: service.id,
 				name: service.name,
 				preset: service.preset,
@@ -544,7 +592,7 @@ export class AiServices {
 	async usable(kind, service) {
 		if (service === OWN[kind]) return true;
 		const found = findService((await this.kept()).services, service, kind);
-		return Boolean(found && protocolFor(kind, found));
+		return Boolean(found && takes(kind, found));
 	}
 
 	/**
@@ -563,7 +611,9 @@ export class AiServices {
 		const lastChosen = await this.last(kind);
 		const asked = text(service) || lastChosen.service;
 		if (asked === OWN[kind]) return { env: {}, models: null };
-		const found = findService(services, asked, kind);
+		const any = findService(services, asked, kind);
+		// Taken from this AI since (its other AIs keep it): for this one, gone.
+		const found = any && (!any.kinds || any.kinds.includes(kind)) ? any : null;
 		if (!found) throw fail(named ? t('这个对话用的服务「{name}」已经删掉了：在模型菜单里换一个', { name: named }) : t('这个对话用的服务已经删掉了：在模型菜单里换一个'), 409);
 		const protocol = protocolFor(kind, found);
 		if (!protocol) throw fail(t('「{name}」没有 {ai} 能用的接口：在模型菜单里换一个', { name: found.name, ai: aiName(kind) }), 409);
@@ -571,7 +621,7 @@ export class AiServices {
 		const plain = modelOfValue(kind, found.id, wanted);
 		const lastModel = !text(service) || lastChosen.service === found.id ? lastChosen.model : '';
 		const model = (plain && choices.includes(plain) ? plain : '') || (lastModel && choices.includes(lastModel) ? lastModel : '') || found.model || choices[0];
-		if (!model) throw fail(t('服务「{name}」还没有模型：在「设置 › AI › 服务」里刷新模型，或者手填一个', { name: found.name }), 409);
+		if (!model) throw fail(t('服务「{name}」还没有模型：在「设置 › AI › {ai}」里刷新模型，或者手填一个', { name: found.name, ai: aiName(kind) }), 409);
 		const models = { id: found.id, name: found.name, preset: found.preset, choices: choices.map((value) => ({ value: valueFor(kind, found, value), name: value })), current: valueFor(kind, found, model) };
 		return { env: envFor(kind, found, protocol, model), models };
 	}

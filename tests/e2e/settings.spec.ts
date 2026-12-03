@@ -100,14 +100,24 @@ test('the search finds cards, not pages: ↵ shows the first one’s page and po
 
 	// By what they are about, not only their names; each says its page.
 	await search.fill('key');
-	await expect(results.locator('span:first-of-type')).toHaveText(['服务', 'Claude Code', '识别图片', 'Notion']);
-	await expect(results.nth(2)).toContainText('AI');
-	await expect(results.nth(3)).toContainText('连接');
+	// Where each AI's keys go (its page's 用哪家的模型) among them.
+	await expect(results.locator('span:first-of-type')).toHaveText(['Claude Code', 'pi 用哪家的模型', 'Claude Code 用哪家的模型', 'Codex 用哪家的模型', 'OpenCode 用哪家的模型', '识别图片', 'Notion']);
+	await expect(results.nth(5)).toContainText('AI');
+	await expect(results.nth(6)).toContainText('连接');
 	await expect(dialog.locator('nav [data-section]')).toHaveCount(0);
-	// ↓↓ ↵: the third, 识别图片, on the AI page, chosen in its list and pointed at.
+	// ↓ ↵: Claude Code's services, on the AI page, Claude Code chosen in its list, the card pointed at.
 	await search.press('ArrowDown');
 	await search.press('ArrowDown');
 	await expect(results.nth(2)).toHaveAttribute('aria-selected', 'true');
+	await search.press('Enter');
+	await expect(dialog.locator('[data-config-key="claude"]')).toHaveAttribute('aria-current', 'true');
+	await expect(pointedAt(page, 'agent-services-claude')).toHaveClass(/is-pointed/u);
+	// ↓×5 ↵: 识别图片, on the AI page, chosen in its list and pointed at.
+	await search.fill('key');
+	await expect(results).toHaveCount(7);
+	await expect(results.nth(0)).toHaveAttribute('aria-selected', 'true');
+	for (let step = 0; step < 5; step += 1) await search.press('ArrowDown');
+	await expect(results.nth(5)).toHaveAttribute('aria-selected', 'true');
 	await search.press('Enter');
 	await expect(dialog.locator('#settings-page-ai')).toBeVisible();
 	await expect(dialog.locator('[data-config-key="ai-vision"]')).toHaveAttribute('aria-current', 'true');
@@ -187,7 +197,7 @@ test('the parts’ old names still land on their cards: page shown, fold opened,
 	await expect(pointedAt(page, 'pi')).toHaveClass(/is-pointed/u);
 });
 
-test('自动帮你做 says what it needs: a cheap model (自动: DeepSeek’s, by a DeepSeek service of 设置 › AI › 服务); 去填 key goes there', async ({ page }) => {
+test('自动帮你做 says what it needs: a cheap model (自动: DeepSeek’s, by a DeepSeek service of 设置 › AI); 去填 key goes there (pi’s services)', async ({ page }) => {
 	await openRetainNote(page);
 	const auto = await openSettings(page, 'auto');
 	const note = auto.locator('#cheap-model-line');
@@ -199,7 +209,8 @@ test('自动帮你做 says what it needs: a cheap model (自动: DeepSeek’s, b
 	await page.mouse.move(0, 0);
 	await note.locator('#settings-cheap-model-go').click();
 	await expect(page.locator('#settings-dialog nav [data-section="ai"]')).toHaveAttribute('aria-current', 'page');
-	await expect(page.locator('[data-config-key="ai-services"]')).toHaveAttribute('aria-current', 'true');
+	await expect(page.locator('[data-config-key="pi"]')).toHaveAttribute('aria-current', 'true');
+	await expect(page.getByTestId('agent-services-pi')).toHaveClass(/is-pointed/u);
 });
 
 test('设置 › AI: the AIs beside pi in the AI panel, each on or off from its row', async ({ page }) => {
