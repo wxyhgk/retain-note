@@ -50,3 +50,16 @@ export function goneWrongAfter(items, asked) {
 	}
 	return gone;
 }
+
+/**
+ * How long a turn had worked when it is gone on with (TurnRecord.worked): what it had worked before that, and from when
+ * it began to when it ended; cut off by RetainNote going away (never ended), to the last time one of its steps began or
+ * ended (`after`: its items), the time it lay stopped not counted. Nothing known of it: 0.
+ */
+export function workedBefore(turn, after) {
+	if (!turn || !Number.isFinite(turn.startedAt)) return 0;
+	const before = Number.isFinite(turn.worked) ? Math.max(0, turn.worked) : 0;
+	let until = Number.isFinite(turn.endedAt) ? turn.endedAt : 0;
+	if (!until) for (const item of after) for (const at of [item.startedAt, item.endedAt]) if (Number.isFinite(at) && at > until) until = at;
+	return before + (until > turn.startedAt ? until - turn.startedAt : 0);
+}

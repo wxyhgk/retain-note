@@ -5,7 +5,13 @@
  * token-format.ts; Chinese units, no locale seat.
  */
 import { t } from '@blog/i18n/index.mjs';
-import type { TurnUsage } from '@blog/agent-protocol/conversation.ts';
+import type { TurnRecord, TurnUsage } from '@blog/agent-protocol/conversation.ts';
+
+/**
+ * How long a turn has worked (ms): what it worked before it was last gone on with (重试, 继续, RetainNote restarted),
+ * and since, up to its end (or `now`, going on).
+ */
+export const turnWorked = (turn: TurnRecord, now: number): number => Math.max(0, turn.worked ?? 0) + Math.max(0, (turn.endedAt ?? now) - turn.startedAt);
 
 /** A number or a unit of a time written (the numbers in the code font, of even width). */
 export type DurationPart = { text: string; numeric: boolean };

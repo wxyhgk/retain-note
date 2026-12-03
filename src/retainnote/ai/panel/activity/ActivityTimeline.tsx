@@ -10,6 +10,7 @@ import type { Reply } from '../turn-layout';
 import { ActivityRenderContext, type ActivityRender } from './activity-context';
 import { ActivityHeader, elapsedLabel, SEPARATOR } from './activity-header';
 import { useLiveElapsed } from './use-live-elapsed';
+import { turnWorked } from '../turn-words';
 import { openDisclosures } from './disclosure-store';
 import { activitySteps, approvalOf, disclosureKeysFor, groupActivitySteps, summarizeActivity, type ActivityItem, type ActivityStep, type StepStatus } from './model';
 import { CommandGroupRow, CommandRow, EditRow, ExploreGroupRow, ExploreRow, GenericRow, HostedRow, NoteRow, PlanRow, SubagentsRow, ThoughtRow, toolText, useRelative } from './rows';
@@ -33,19 +34,23 @@ import { slotService } from '../../../slots/slot-host';
 type ToolStep = ActivityStep & { item: ToolItem; tool: NonNullable<ActivityStep['tool']> };
 const isTool = (step: ActivityStep): step is ToolStep => Boolean(step.tool);
 
-const begins = (item: ConversationItem) => item.kind === 'user' && !item.steer;
-
 export const ReplyView = memo(function ReplyView({ reply, pictures, onToggle }: { reply: Reply; pictures: string[]; onToggle: (open: boolean) => void }) {
-	const { conversation, items } = useContext(ItemsContext)!;
+	const { conversation } = useContext(ItemsContext)!;
 	const relative = useRelative();
 	const running = conversation?.state === 'running';
 	const head = reply.head;
-	// Still being written: its turn going on (one said in between in: of the latest turn).
-	// (By ids, not by the items themselves: each bit of a thought or of words streamed in is a new item.)
-	const live = running && (head ? head.live : items.findLast(begins)?.id === items.slice(0, items.findIndex((item) => item.id === reply.items[0]!.id)).findLast(begins)?.id);
+	// Its turn going on; and this stretch of its timeline the one being written (its last: one with something said
+	// after it, an interjection, is over, nothing in it 正在, no ring turning at its end).
+	const turnLive = running && reply.live;
+	const live = turnLive && reply.tail;
 	const steps = useMemo(() => activitySteps(reply.items, relative), [reply.items, relative]);
-	const summary = useMemo(() => summarizeActivity(steps), [steps]);
 	const rows = useMemo(() => groupActivitySteps(steps), [steps]);
+	// What the capsule says is of the whole turn, every stretch of it (not only the one it heads); each stretch its own
+	// rows (the failure to open is found in its own).
+	const stretches = head?.stretches;
+	const turnSteps = useMemo(() => (stretches && stretches.length > 1 ? stretches.map((each) => activitySteps(each, relative)) : null), [stretches, relative]);
+	const summary = useMemo(() => summarizeActivity(turnSteps ? turnSteps.flat() : steps), [turnSteps, steps]);
+	const turnRows = useMemo(() => (turnSteps ? turnSteps.flatMap((each) => groupActivitySteps(each)) : rows), [turnSteps, rows]);
 	const render = useMemo<ActivityRender>(() => ({ live, recoveredKeys: summary.recoveredKeys, relative }), [live, summary.recoveredKeys, relative]);
 	const open = head ? head.open : true;
 	const headerRef = useRef<HTMLDivElement>(null);
@@ -53,24 +58,28 @@ export const ReplyView = memo(function ReplyView({ reply, pictures, onToggle }: 
 	const turnRef = useRef<HTMLDivElement>(null);
 	const bodyId = useId();
 	const turn = head?.turn ?? null;
-	// Going on: how long so far, counted each second (the clock that was a line of its own at the conversation's end).
-	const going = useLiveElapsed(`turn:${head?.id ?? ''}`, Boolean(live && turn && !turn.endedAt), turn?.startedAt);
-	const elapsed = turn?.endedAt ? elapsedLabel(Math.max(0, turn.endedAt - turn.startedAt)) : going !== null ? elapsedLabel(going) : null;
+	// Going on: how long so far, counted each second (the clock that was a line of its own at the conversation's end);
+	// what it worked before it was gone on with (RetainNote restarted, 继续) counted in (TurnRecord.worked).
+	const before = Math.max(0, turn?.worked ?? 0);
+	const going = useLiveElapsed(`turn:${head?.id ?? ''}:${turn?.startedAt ?? ''}`, Boolean(turnLive && turn && !turn.endedAt), turn ? turn.startedAt - before : undefined);
+	const elapsed = turn?.endedAt ? elapsedLabel(turnWorked(turn, turn.endedAt)) : going !== null ? elapsedLabel(going) : null;
 	const awaiting = steps.some((step) => step.tool?.status === 'awaiting');
 	const working = live && !awaiting;
 	const failureKey = summary.firstUnrecoveredKey;
-	// The capsule's red 「N 次失败」: the turn opened at the first failure nothing redid (its row, and its group's).
+	// The capsule's red 「N 次失败」: the turn opened at the first failure nothing redid (its row, and its group's; in
+	// whichever stretch of the turn it is).
 	const jumpToFailure = useCallback(() => {
 		if (!failureKey) return;
-		openDisclosures(disclosureKeysFor(rows, failureKey));
+		openDisclosures(disclosureKeysFor(turnRows, failureKey));
 		if (!open) onToggle(true);
 		requestAnimationFrame(() =>
 			requestAnimationFrame(() => {
-				const found = turnRef.current?.querySelectorAll(`[data-step-key="${CSS.escape(failureKey)}"]`);
+				const within = turnRef.current?.closest('.ai-transcript') ?? turnRef.current;
+				const found = within?.querySelectorAll(`[data-step-key="${CSS.escape(failureKey)}"]`);
 				found?.[found.length - 1]?.scrollIntoView({ block: 'center', behavior: 'smooth' });
 			}),
 		);
-	}, [failureKey, rows, open, onToggle]);
+	}, [failureKey, turnRows, open, onToggle]);
 	// Folded from its foot: the capsule brought into view first (it may be far above), then the steps folded under it.
 	const foldBack = useCallback(
 		(control: HTMLButtonElement) => {
@@ -90,7 +99,7 @@ export const ReplyView = memo(function ReplyView({ reply, pictures, onToggle }: 
 	const what = [summary.steps > 0 ? t('{count} 步', { count: summary.steps }) : null, elapsed].filter(Boolean).join(SEPARATOR) || t('执行过程');
 	return (
 		<ActivityRenderContext.Provider value={render}>
-			<div ref={turnRef} className={cn('activity-reply', live && 'is-live')} data-open={open || undefined} data-stuck={stuck || undefined}>
+			<div ref={turnRef} className={cn('activity-reply', turnLive && 'is-live')} data-open={open || undefined} data-stuck={stuck || undefined} data-stretch={turnLive ? (live ? 'going' : 'over') : undefined}>
 				{head ? (
 					// Its bar: what stays at the top while the steps are scrolled through (open), the width of the conversation
 					// covered round the capsule then, so that the steps passing under it do not show beside it.
@@ -98,7 +107,7 @@ export const ReplyView = memo(function ReplyView({ reply, pictures, onToggle }: 
 					<div ref={barRef} className="activity-capsule-bar" data-slot="ai.turn.header">
 						<SlotItems
 							name="ai.turn.header"
-							props={{ conversation: conversation?.id ?? null, turn: head.id, steps: summary.steps, failed: summary.unrecovered, completed: !live, elapsed }}
+							props={{ conversation: conversation?.id ?? null, turn: head.id, steps: summary.steps, failed: summary.unrecovered, completed: !turnLive, elapsed }}
 							builtins={[
 								{
 									id: 'ai.turn.capsule',
@@ -108,8 +117,8 @@ export const ReplyView = memo(function ReplyView({ reply, pictures, onToggle }: 
 											ref={headerRef}
 											turnId={head.id}
 											summary={summary}
-											completed={!live}
-											hasSteps={steps.length > 0}
+											completed={!turnLive}
+											hasSteps={summary.steps > 0 || steps.length > 0}
 											elapsed={elapsed}
 											pictures={pictures}
 											onJumpToFailure={failureKey ? jumpToFailure : undefined}
@@ -126,7 +135,9 @@ export const ReplyView = memo(function ReplyView({ reply, pictures, onToggle }: 
 						{rows.map((row, at) => (
 							<ActivityItemView key={row.key} row={row} last={at === rows.length - 1} live={live} />
 						))}
-						{head && (working || head.foldable) ? <TimelineFoot working={working} what={what} onFold={foldBack} /> : null}
+						{/* The turning ring at the end of the stretch being written (under a capsule or not); a foldable turn done,
+						    the foot that folds it. */}
+						{working || head?.foldable ? <TimelineFoot working={working} what={what} onFold={foldBack} /> : null}
 					</ol>
 				) : null}
 			</div>
@@ -231,7 +242,7 @@ function StepView({ step, last, live }: { step: ActivityStep; last: boolean; liv
 	}
 	switch (item.kind) {
 		case 'thought':
-			return <ThoughtRow step={step} streaming={live && last} />;
+			return <ThoughtRow step={step} last={last} />;
 		case 'plan':
 			return <PlanRow step={step} writing={live} />;
 		case 'message':

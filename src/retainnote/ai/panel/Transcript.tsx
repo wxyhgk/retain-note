@@ -552,7 +552,7 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 	// Its steps' capsule says how long once there is one (进行中 · 4 步 · 48 秒, ActivityTimeline.tsx): the clock at the end
 	// only before (the turn begun, nothing of it shown yet), not a second time.
 	const capsuled = rows.some((row) => 'reply' in row && Boolean(row.reply.head?.live));
-	const clock = useMemo(() => ({ since: since && !since.endedAt && !capsuled ? since.startedAt : null }), [since, capsuled]);
+	const clock = useMemo(() => ({ since: since && !since.endedAt && !capsuled ? since.startedAt - Math.max(0, since.worked ?? 0) : null }), [since, capsuled]);
 	/** 问问 kept, by the answer each was asked of (the same lists while none changes: its rows not drawn again). */
 	const asidesBy = useMemo(() => {
 		const by = new Map<string, AsideRecord[]>();

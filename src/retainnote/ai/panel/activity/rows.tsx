@@ -13,7 +13,7 @@ import { useActivityRender } from './activity-context';
 import { ActivityMembers, ActivityRow, useGroupPlace } from './activity-row';
 import { CopyAction, DetailBox, ResultBody } from './detail-box';
 import { useDisclosure } from './disclosure-store';
-import { isFailureStatus, isLiveStatus, thoughtBodyWithoutTitle, thoughtTitle, type ActivityStep, type StepStatus } from './model';
+import { commandsVerdict, isFailureStatus, isLiveStatus, thoughtBodyWithoutTitle, thoughtShown, thoughtTitle, type ActivityStep, type StepStatus } from './model';
 import { RailDot, RailIcon } from './rail-icon';
 import { GROUP_ICON, kindText, PLAN_ICON, statusText, THOUGHT_ICON, ToolFigure, toolIcon } from './step-visuals';
 import { formatClock, LIVE_CLOCK_AFTER_MS, useLiveElapsed } from './use-live-elapsed';
@@ -53,10 +53,15 @@ export function toolText(item: ToolItem): string {
  * done); open, the thought in muted words, less the heading its row shows. While it is written: 「正在思考」, a light
  * passing over it, and its latest lines in a window under its row (ThinkingWindow.tsx, after Open Vetta's).
  */
-export const ThoughtRow = memo(function ThoughtRow({ step, streaming }: { step: ActivityStep; streaming: boolean }) {
+export const ThoughtRow = memo(function ThoughtRow({ step, last }: { step: ActivityStep; last: boolean }) {
 	const item = step.item as Extract<ConversationItem, { kind: 'thought' }>;
-	const title = useMemo(() => thoughtTitle(item.text, streaming), [item.text, streaming]);
-	const body = useMemo(() => thoughtBodyWithoutTitle(item.text, title).trim(), [item.text, title]);
+	const { live } = useActivityRender();
+	// Being written: the last row of the stretch of timeline being written, and not ended (the server ends a thought as
+	// soon as anything comes after it, an interjection among them: Transcript.thoughtEnds).
+	const streaming = live && last && !item.endedAt;
+	const text = useMemo(() => thoughtShown(item.text), [item.text]);
+	const title = useMemo(() => thoughtTitle(text, streaming), [text, streaming]);
+	const body = useMemo(() => thoughtBodyWithoutTitle(text, title).trim(), [text, title]);
 	const [open, setOpen] = useDisclosure(step.key, { defaultOpen: false });
 	const status: StepStatus = streaming ? 'running' : 'succeeded';
 	return (
@@ -70,7 +75,7 @@ export const ThoughtRow = memo(function ThoughtRow({ step, streaming }: { step: 
 			expanded={open}
 			onExpandedChange={setOpen}
 			title={title ?? undefined}
-			addon={streaming && !open ? <ThinkingWindow text={item.text} /> : null}
+			addon={streaming && !open ? <ThinkingWindow text={text} /> : null}
 			detail={() => (
 				<div className="ai-thought-text activity-thought-body">
 					<Markdown className="ai-thought-markdown" text={body} />
@@ -357,17 +362,17 @@ export const CommandRow = memo(function CommandRow({ step, inGroup = false }: { 
 
 /**
  * 「运行了 2 条命令 · 全部通过」. While the reply is written it lists its commands as they run, and folds once the reply
- * has moved past it; a reply done folds them all. Open, its commands end on a foot (「收起 3 条命令」).
+ * has moved past it; a reply done folds them all. Open, its commands end on a foot (「收起 3 条命令」). 「全部通过」 only
+ * once it is over (commandsVerdict).
  */
 export const CommandGroupRow = memo(function CommandGroupRow({ groupKey, steps, status, followed }: { groupKey: string; steps: ToolStep[]; status: StepStatus; followed: boolean }) {
 	const { live: replyLive } = useActivityRender();
-	const failures = steps.filter((step) => isFailureStatus(step.tool.status));
 	const live = isLiveStatus(status);
 	const ended = followed && !live && status !== 'awaiting';
 	const { current, going } = useGroupPlace(followed);
 	const [open, setOpen] = useDisclosure(`group:${groupKey}`, { defaultOpen: replyLive && !ended });
 	const liveStep = open ? null : current && live ? lastLive(steps) : null;
-	const allSucceeded = steps.every((step) => step.tool.status === 'succeeded');
+	const verdict = commandsVerdict(steps.map((step) => step.tool.status), current);
 	return (
 		<ActivityRow
 			stepKey={groupKey}
@@ -377,7 +382,7 @@ export const CommandGroupRow = memo(function CommandGroupRow({ groupKey, steps, 
 			expandable
 			expanded={open}
 			onExpandedChange={setOpen}
-			trailing={failures.length ? <span className="activity-tone-danger">{t('{count} 条失败', { count: failures.length })}</span> : allSucceeded ? t('全部通过') : null}
+			trailing={verdict === 'passed' ? t('全部通过') : verdict ? <span className="activity-tone-danger">{t('{count} 条失败', { count: verdict.failed })}</span> : null}
 			addon={
 				liveStep ? (
 					<ActivityMembers>

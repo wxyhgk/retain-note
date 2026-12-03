@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import type { ConversationItem, TurnRecord } from '@blog/agent-protocol/conversation.ts';
 import { laidOut, rowKey, rowOfItem, turnOf, turnsEnded } from '../src/retainnote/ai/panel/turn-layout.ts';
-import { cacheHitPercent, costText, durationText, perSecond, shortTokens, wholeTokens } from '../src/retainnote/ai/panel/turn-words.ts';
+import { cacheHitPercent, costText, durationText, perSecond, shortTokens, turnWorked, wholeTokens } from '../src/retainnote/ai/panel/turn-words.ts';
 import { addTurnUsage } from '../packages/agents/usage-meter.mjs';
 
 const done = (fields: Partial<TurnRecord> = {}): TurnRecord => ({ startedAt: 0, endedAt: 63_400, ended: 'done', agent: { id: 'claude', name: 'Claude' }, model: { value: 'small', name: 'Small' }, ...fields });
@@ -12,6 +12,10 @@ const said = (id: string): ConversationItem => ({ kind: 'message', id, text: id 
 const thought = (id: string): ConversationItem => ({ kind: 'thought', id, text: id });
 const read = (id: string): ConversationItem => ({ kind: 'tool', id, title: id, toolKind: 'read', status: 'completed', content: [], locations: [], rawInput: null, output: '', exitCode: null });
 const artifact = (id: string): ConversationItem => ({ kind: 'attachment', id, name: id, size: 12 });
+const run = (id: string, status: Extract<ConversationItem, { kind: 'tool' }>['status'] = 'completed'): ConversationItem => ({ kind: 'tool', id, title: id, toolKind: 'execute', status, content: [], locations: [], rawInput: { command: id }, output: '', exitCode: null });
+const notice = (id: string): ConversationItem => ({ kind: 'notice', id, severity: 'info', title: 'RetainNote 重启了，接着做', description: '' });
+/** Each reply's items, whether its turn goes on, whether it is the stretch being written. */
+const stretches = (rows: ReturnType<typeof laidOut>) => rows.flatMap((row) => ('reply' in row ? [`${row.reply.items.map((item) => item.id).join(',')}:${row.reply.live ? 'live' : 'over'}:${row.reply.tail ? 'tail' : 'before'}`] : []));
 /** reply:<head>:<open|folded|fixed|-><items> */
 const shape = (rows: ReturnType<typeof laidOut>) =>
 	rows.map((row) => ('reply' in row ? `reply:${row.reply.head ? `${row.reply.head.id}:${row.reply.head.foldable ? (row.reply.head.open ? 'open' : 'folded') : 'fixed'}` : '-'}[${row.reply.items.map((item) => item.id).join(',')}]` : 'item' in row ? row.item.id : 'team' in row ? `team:${row.team.id}` : `switched:${row.switched.agent}/${row.switched.model}`));
@@ -107,4 +111,37 @@ test('the 子 AI a turn gave work to: their card at the end of that turn, after 
 	const items = [user('u1', done()), read('r1'), said('m1'), user('u2', done()), said('m2')];
 	assert.deepEqual(shape(laidOut(items, undefined, new Set(['u1']))), ['u1', 'reply:u1:folded[r1]', 'm1', 'team:u1', 'u2', 'm2']);
 	assert.deepEqual(shape(laidOut(items, undefined, new Set(['u2']))), ['u1', 'reply:u1:folded[r1]', 'm1', 'u2', 'm2', 'team:u2']);
+});
+
+test('a turn going on, something said in between, RetainNote restarted and gone on with: only its last stretch is being written; the capsule counts the whole turn', () => {
+	// As 2026-12-03: steps, a thought; the author's interjection; the notice it was gone on with; a thought, words, commands.
+	const items = [user('u1', { startedAt: 0 }), run('c1'), run('c2', 'interrupted'), thought('t1'), user('s', undefined, true), notice('n'), thought('t2'), said('m'), run('c3'), run('c4'), run('c5', 'in_progress')];
+	const rows = laidOut(items);
+	assert.deepEqual(shape(rows), ['u1', 'reply:u1:fixed[c1,c2,t1]', 's', 'reply:-[n,t2,m,c3,c4,c5]']);
+	// The stretch above the interjection is over (nothing 正在 in it, no ring at its end); the last one is written.
+	assert.deepEqual(stretches(rows), ['c1,c2,t1:live:before', 'n,t2,m,c3,c4,c5:live:tail']);
+	// The capsule (over the first) counts every stretch of the turn: 5 commands, not the 2 above the interjection.
+	const head = rows.flatMap((row) => ('reply' in row && row.reply.head ? [row.reply.head] : []))[0]!;
+	assert.deepEqual(head.stretches.map((each) => each.map((item) => item.id)), [['c1', 'c2', 't1'], ['n', 't2', 'm', 'c3', 'c4', 'c5']]);
+	// Interjected just now, nothing after it yet: the stretch above it is still the one being written.
+	assert.deepEqual(stretches(laidOut([user('u1', { startedAt: 0 }), run('c1'), thought('t1'), user('s', undefined, true)])), ['c1,t1:live:tail']);
+	// Done: no stretch going on.
+	assert.deepEqual(stretches(laidOut([user('u1', done()), run('c1'), user('s', undefined, true), run('c2'), said('a')])), ['c1:over:before', 'c2:over:tail']);
+});
+
+test('a turn never ended (cut off by RetainNote going away, not gone on with) is not going on once another has begun', () => {
+	const items = [user('u0', { startedAt: 0 }), run('c0'), said('a0'), user('u1', { startedAt: 10 }), run('c1')];
+	const rows = laidOut(items);
+	assert.deepEqual(stretches(rows), ['c0:over:tail', 'c1:live:tail']);
+	// Its words after its last step are its answer, under its capsule (not one more step of a turn going on).
+	assert.deepEqual(shape(rows), ['u0', 'reply:u0:folded[c0]', 'a0', 'u1', 'reply:u1:open[c1]']);
+	assert.equal(rows.some((row) => 'reply' in row && row.reply.head?.id === 'u0' && row.reply.head.live), false);
+});
+
+test('how long a turn worked: what it worked before it was gone on with, and since (not the time it lay stopped)', () => {
+	assert.equal(turnWorked({ startedAt: 1000, endedAt: 4000 }, 9999), 3000);
+	assert.equal(turnWorked({ startedAt: 1000 }, 36_000), 35_000);
+	// Gone on with after a restart, having worked 17 minutes before: 17 minutes and 35 seconds, not 35 seconds.
+	assert.equal(turnWorked({ startedAt: 1000, worked: 17 * 60_000 }, 36_000), 17 * 60_000 + 35_000);
+	assert.equal(durationText(turnWorked({ startedAt: 1000, worked: 17 * 60_000, endedAt: 36_000 }, 0)), '17分35秒');
 });

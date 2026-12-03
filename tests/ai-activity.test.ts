@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { ConversationItem } from '@blog/agent-protocol/conversation.ts';
-import { activitySteps, describeTool, disclosureKeysFor, groupActivitySteps, summarizeActivity, thoughtBodyWithoutTitle, thoughtTitle, toolStatus } from '../src/retainnote/ai/panel/activity/model.ts';
+import { activitySteps, combineStatuses, commandsVerdict, describeTool, disclosureKeysFor, groupActivitySteps, summarizeActivity, thoughtBodyWithoutTitle, thoughtShown, thoughtTitle, toolStatus, type StepStatus } from '../src/retainnote/ai/panel/activity/model.ts';
+import { findableText } from '../src/retainnote/ai/panel/chat-find.ts';
 
 // A turn's work as its timeline draws it (after codeg's src/lib/activity, Apache-2.0): statuses, what each step acted
 // on, steps folded into rows, what the turn did in all.
@@ -86,4 +87,39 @@ test('what a turn did: its steps, failures and whether a later step redid them, 
 	assert.equal(summary.interrupted, 1);
 	assert.equal(summary.firstUnrecoveredKey, 'c');
 	assert.deepEqual([...summary.recoveredKeys], ['a']);
+});
+
+test('a thought said twice in a row (Codex’s summary parts, the same heading twice): shown once, in its row, its window and its body; what was sent kept', () => {
+	// As Codex sent it (2026-12-03): each part a blank line and its bold heading; two parts the same.
+	const sent = '\n\n**Waiting for logs**\n\n**Waiting for logs**';
+	const shown = thoughtShown(sent);
+	assert.equal(shown, '\n\n**Waiting for logs**');
+	const title = thoughtTitle(shown, false);
+	assert.equal(title, 'Waiting for logs');
+	// Its row says the heading; its body has nothing more to say (no second 「Waiting for logs」 under it).
+	assert.equal(thoughtBodyWithoutTitle(shown, title).trim(), '');
+	// A part with words under it, said twice; parts that differ, each kept; a heading said again later (not right after), kept.
+	assert.equal(thoughtShown('**A**\n\n先读\n\n先读\n\n**B**'), '**A**\n\n先读\n\n**B**');
+	assert.equal(thoughtShown('**A**\n\n**B**\n\n**A**'), '**A**\n\n**B**\n\n**A**');
+	// Inside a fence, a line said twice is the code's own.
+	const fenced = '```\nx = 1\n\nx = 1\n```';
+	assert.equal(thoughtShown(fenced), fenced);
+	assert.equal(thoughtShown('一段'), '一段');
+	// Found as shown (⌘F counts it once).
+	assert.equal(findableText({ kind: 'thought', id: 't', text: sent }).match(/Waiting for logs/gu)?.length, 1);
+});
+
+test('a run of commands says 「全部通过」 only once every one passed and it is over; not with one running or waiting, nor while it may still be joined; its failures always', () => {
+	const passed: StepStatus[] = ['succeeded', 'succeeded', 'succeeded'];
+	assert.equal(commandsVerdict(passed, false), 'passed');
+	// The last row of the stretch being written (its foot turning, a command may join it): not yet.
+	assert.equal(commandsVerdict(passed, true), null);
+	// One still running (an ssh going on), one waiting on the author: never 全部通过, whatever its place.
+	for (const status of ['running', 'pending', 'awaiting', 'cancelled'] as StepStatus[]) {
+		assert.equal(commandsVerdict(['succeeded', 'succeeded', status], false), null, status);
+		assert.equal(commandsVerdict(['succeeded', 'succeeded', status], true), null, status);
+	}
+	assert.deepEqual(commandsVerdict(['succeeded', 'failed', 'running'], true), { failed: 1 });
+	// The group's ring agrees: running while one runs.
+	assert.equal(combineStatuses(['succeeded', 'succeeded', 'running']), 'running');
 });

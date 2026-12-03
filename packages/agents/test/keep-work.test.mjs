@@ -99,6 +99,10 @@ test('a turn RetainNote cut off by going away is gone on with once it is back: t
 	before.closeAll();
 	const kept = await store.read(session.id);
 	assert.equal(kept.items[0].turn.endedAt, undefined);
+	// It had worked 30 seconds when it was cut off (its last step begun then), and lay stopped a minute and a half.
+	const began = Date.now() - 120_000;
+	const slow = kept.items.find((item) => item.id === 'slow');
+	await store.save({ ...kept, items: kept.items.map((item, at) => (at === 0 ? { ...item, turn: { ...item.turn, startedAt: began } } : item === slow ? { ...item, startedAt: began + 30_000, endedAt: undefined } : item)) });
 
 	const after = make();
 	assert.deepEqual(await after.goOnAfterRestart({ restart: false }), [], 'turned off: not gone on with');
@@ -110,6 +114,9 @@ test('a turn RetainNote cut off by going away is gone on with once it is back: t
 	assert.ok(notice, 'said in the conversation');
 	assert.equal(back.items.at(-1).text, '确认过了，接着做完了');
 	assert.equal(back.items[0].turn.ended, 'done');
+	// How long it worked kept: what it worked before, and since it was gone on with (not the time it lay stopped).
+	assert.equal(back.items[0].turn.worked, 30_000);
+	assert.ok(back.items[0].turn.startedAt > began + 60_000, 'begun again when gone on with');
 	assert.equal(back.restarts.length, 1);
 	// Over now: not gone on with again.
 	assert.deepEqual(await after.goOnAfterRestart(), []);
