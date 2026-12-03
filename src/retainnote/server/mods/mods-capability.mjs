@@ -34,7 +34,7 @@ export function modsApi() {
 		"  ctx.ui.text('复制', '拷贝')  界面上的字，按代码里写的中文原文换（ctx.ui.texts({ … }) 一次换几个）", // i18n-ignore: for the AI
 		'位置：', // i18n-ignore: for the AI
 		slots,
-		'  换掉某个工具的步骤卡片：ctx.ui.replace(\'ai.step:<工具名>\', { draw(el, step) { … } })，工具名如 mods_write、Read、Bash。', // i18n-ignore: for the AI
+		'  换掉某个工具的步骤卡片：ctx.ui.replace(\'ai.step:<工具名>\', { draw(el, step) { … } })，工具名如 mods_write、Read、Bash；交给别的 AI 的那一步（不管哪个 AI 交的）是 delegate_to_agent。', // i18n-ignore: for the AI
 		'其它：ctx.styles.add(css)（用 var(--surface)、rgb(var(--gray)) 这些变量，只用黑白灰，字号不小于 12px，字重 400/500/600）、ctx.theme.set({ … })、ctx.retainnote（toast、editor.insert(markdown)、pages.open(slug)、askAI(text)、article()、api.get/post）、ctx.commands.register({ id, label, run, places: [\'page-menu\'] })。', // i18n-ignore: for the AI
 		'出错：draw 或 when 抛错的改装会被关掉，RetainNote 自己的东西照常显示，错误在 mods_check、mods_list 里；run 抛错会提示作者，改装不关。', // i18n-ignore: for the AI
 		'做法：先 mods_ui_map 看屏幕上有哪些位置和 id，mods_list 看已有的改装（给 name 读它的文件），mods_write 写，看它返回的 compile 和 page（页面载入的结果）；不对就改，或 mods_undo。', // i18n-ignore: for the AI

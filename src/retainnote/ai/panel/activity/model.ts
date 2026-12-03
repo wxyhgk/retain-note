@@ -9,11 +9,12 @@
  * `thoughtBodyWithoutTitle`), exit-meaning.ts and describe-tool-call.ts; made for RetainNote's items (ACP's tool
  * kinds) instead of codeg's parts.
  */
-import type { ConversationItem } from '@blog/agent-protocol/conversation.ts';
+import type { ConversationItem, Delegation } from '@blog/agent-protocol/conversation.ts';
 
 import { oneLine, toolDetail } from '../live-title.ts';
 import { commandOf, exitOf } from '../tool-words.ts';
 import { lineCounts } from '../tool-output.ts';
+import { delegationStepStatus } from '../team.ts';
 
 type ToolItem = Extract<ConversationItem, { kind: 'tool' }>;
 type PermissionItem = Extract<ConversationItem, { kind: 'permission' }>;
@@ -26,10 +27,11 @@ export const isLiveStatus = (status: StepStatus): boolean => status === 'pending
 export const isFailureStatus = (status: StepStatus): boolean => status === 'failed';
 
 /** What kind of step a tool call is: its row's icon and layout, and the run it can join. */
-export type StepKind = 'read' | 'search' | 'fetch' | 'web-search' | 'command' | 'edit' | 'delete' | 'move' | 'think' | 'mode' | 'subagents' | 'generic';
+export type StepKind = 'read' | 'search' | 'fetch' | 'web-search' | 'command' | 'edit' | 'delete' | 'move' | 'think' | 'mode' | 'subagents' | 'delegate' | 'generic';
 
 export const EXPLORE_KINDS: ReadonlySet<StepKind> = new Set(['read', 'search', 'fetch', 'web-search']);
 export const COMMAND_KINDS: ReadonlySet<StepKind> = new Set(['command']);
+export const DELEGATE_KINDS: ReadonlySet<StepKind> = new Set(['delegate']);
 
 /** What an exit other than 0 says (codeg's exit-meaning.ts): an answer (a search that found nothing) or a failure it names. */
 export type ExitMeaning = 'noMatch' | 'commandNotFound' | 'notExecutable' | 'timedOut';
@@ -301,10 +303,19 @@ export function thoughtShown(content: string): string {
 
 /* ---- Rows (codeg's group.ts) ---- */
 
-export type GroupKind = 'explore' | 'command';
+export type GroupKind = 'explore' | 'command' | 'delegate';
 
-/** A step of the timeline: an item as it is (a thought, words between the steps, a card), or a tool call with its description. */
-export type ActivityStep = { key: string; item: ConversationItem; tool?: ToolDescriptor };
+/**
+ * A task given to another AI (delegate_to_agent) as its step shows it: the latest try of it, and how many times it has
+ * been tried (2: tried again once).
+ */
+export type DelegationShown = { record: Delegation; tries: number; first: string };
+
+/**
+ * A step of the timeline: an item as it is (a thought, words between the steps, a card), or a tool call with its
+ * description; a call that gave a task to another AI, with that task (`delegation`: the step says the task, not the call).
+ */
+export type ActivityStep = { key: string; item: ConversationItem; tool?: ToolDescriptor; delegation?: DelegationShown };
 /** What the timeline draws: a step, or a run of tool calls of a family as one row (two or more). */
 export type ActivityItem = { type: 'step'; key: string; step: ActivityStep } | { type: 'group'; key: string; kind: GroupKind; steps: ActivityStep[]; status: StepStatus };
 
@@ -312,6 +323,7 @@ function familyOf(step: ActivityStep): GroupKind | null {
 	if (!step.tool) return null;
 	if (EXPLORE_KINDS.has(step.tool.kind)) return 'explore';
 	if (COMMAND_KINDS.has(step.tool.kind)) return 'command';
+	if (DELEGATE_KINDS.has(step.tool.kind)) return 'delegate';
 	return null;
 }
 
@@ -372,20 +384,41 @@ export function groupActivitySteps(steps: ActivityStep[]): ActivityItem[] {
 }
 
 /**
- * The steps of a run of items: a tool call described (with the leave it asked, answered: its approval, as its row's
- * chip says it; the answered leave itself is not a step of its own then); other items as they are.
+ * The tasks given to other AIs a stretch of a timeline shows: by the call that gave each (`byCall`: the call's id, the
+ * task shown), and those no call was found for, at the stretch's end (`extra`: the turn's last stretch only).
  */
-export function activitySteps(items: ConversationItem[], relative: (path: string) => string = (path) => path): ActivityStep[] {
+export type StretchDelegations = { byCall: ReadonlyMap<string, DelegationShown>; extra: readonly DelegationShown[] };
+
+/**
+ * A task given to another AI as a step: its call's own (its description, its status the task's: at work while the task
+ * is, failed if it failed), or one made for a task no call was found for (its id `delegation:<task>`).
+ */
+function delegationStep(shown: DelegationShown, item: ToolItem | null): ActivityStep {
+	const record = shown.record;
+	const made: ToolItem = item ?? { kind: 'tool', id: `delegation:${shown.first}`, title: 'delegate_to_agent', toolKind: 'other', status: 'completed', content: [], locations: [], rawInput: { agentId: record.agentId, task: record.task }, output: '', exitCode: null };
+	const tool: ToolDescriptor = { kind: 'delegate', status: delegationStepStatus(record), target: { text: record.task, full: record.task }, detail: null, command: null, diff: null, exit: null, exitMeaning: null, approval: null };
+	return { key: made.id, item: made, tool, delegation: shown };
+}
+
+/**
+ * The steps of a run of items: a tool call described (with the leave it asked, answered: its approval, as its row's
+ * chip says it; the answered leave itself is not a step of its own then); a call that gave a task to another AI, that
+ * task (`delegations`); other items as they are.
+ */
+export function activitySteps(items: ConversationItem[], relative: (path: string) => string = (path) => path, delegations?: StretchDelegations): ActivityStep[] {
 	const permissions = new Map<string, PermissionItem>();
 	for (const item of items) if (item.kind === 'permission' && item.toolCallId) permissions.set(item.toolCallId, item);
 	const tools = new Set(items.flatMap((item) => (item.kind === 'tool' ? [item.id] : [])));
 	const steps: ActivityStep[] = [];
 	for (const item of items) {
-		if (item.kind === 'tool') steps.push({ key: item.id, item, tool: describeTool(item, permissions.get(item.id), relative) });
+		const given = item.kind === 'tool' ? delegations?.byCall.get(item.id) : undefined;
+		if (given) steps.push(delegationStep(given, item as ToolItem));
+		else if (item.kind === 'tool') steps.push({ key: item.id, item, tool: describeTool(item, permissions.get(item.id), relative) });
 		// Answered, the leave is said on its call's row (codeg's ApprovalChip); waiting, it is a row of its own.
 		else if (item.kind === 'permission' && item.chosen && item.toolCallId && tools.has(item.toolCallId)) continue;
 		else steps.push({ key: item.id, item });
 	}
+	for (const shown of delegations?.extra ?? []) steps.push(delegationStep(shown, null));
 	return steps;
 }
 
