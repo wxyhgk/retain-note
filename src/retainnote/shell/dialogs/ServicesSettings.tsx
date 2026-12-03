@@ -5,7 +5,7 @@ import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
 import { Button } from '@retainnote/ui/button';
 import { Switch } from '@retainnote/ui/switch';
-import { addAiServiceTo, configureAiService, deleteAiService, listAiServiceModels, refreshAiServiceCatalog, testAiServiceModel, updateAiService, useAiService, type AiService, type AiServicesShown, type ServiceCatalog, type ServiceKind, type ServiceModelTest, type ServicePreset, type ServiceProtocol } from '../../api/client';
+import { addAiServiceTo, aiServices, configureAiService, deleteAiService, listAiServiceModels, refreshAiServiceCatalog, testAiServiceModel, updateAiService, useAiService, type AiService, type AiServicesShown, type CodexCatalog, type ServiceCatalog, type ServiceKind, type ServiceModelTest, type ServicePreset, type ServiceProtocol } from '../../api/client';
 import { fuzzyFilter } from '../../common/fuzzy-find';
 import { AgentLogo } from '../../ai/logos/AgentLogo';
 import { LOGOS, type Vendor } from '../../ai/logos/logos';
@@ -13,6 +13,7 @@ import { AgentPanelCard } from './agent-panel-layout';
 import { Field, KeyLink, Result, failure, quiet, type Said } from './models-parts';
 import { Fold, StateIcon, StateLine } from './settings-parts';
 import type { ModelsHost } from './ModelsSettings';
+import { CodexCatalogError, CodexSourceChoice, codexDefaultSource, codexFailureReason, codexModelNote, codexPublished, codexSourceName, codexSummary, type CodexSource } from './codex-catalog-parts';
 
 // The services of 设置 › AI, on each AI's own page (2026-12-03: an AI first, then what it runs on — 「Claude Code ·
 // DeepSeek」 — not one page of keys for all): Claude Code's, Codex's, pi's, OpenCode's own setting and the services added
@@ -44,6 +45,8 @@ function groupNames(): Array<[string, string]> {
 }
 
 /** Whether `kind` can drive a kind of service (what it is known to speak; another address: tried to find out). */
+/** Whether this server keeps Codex's own lists (it read Codex's catalog): only then has Codex a 「模型列表来源」. */
+const codexLists = (kind: ServiceKind, shown: AiServicesShown | null | undefined): boolean => kind === 'codex' && Boolean(shown?.codexBuiltin?.length);
 const drives = (kind: ServiceKind, preset: ServicePreset, speaks: AiServicesShown['speaks']) => preset.id === 'custom' || preset.protocols.some((name) => speaks[kind].includes(name));
 
 /** A service's logo (its maker's, in its own colours: logos.ts, lobe-icons'); one with none, its first letter. */
@@ -134,7 +137,7 @@ function TestLine({ test, stale }: { test: ServiceModelTest; stale: boolean }) {
 }
 
 /** What is typed of a service: a new one (`id` empty) or one saved; `protocol` the API this AI talks to it by. */
-type Draft = { id: string; preset: string; name: string; baseUrl: string; anthropicUrl: string; apiKey: string; keyStyle: '' | 'bearer' | 'x-api-key'; model: string; fast: string; extraModels: string; protocol: ServiceProtocol };
+type Draft = { id: string; preset: string; name: string; baseUrl: string; anthropicUrl: string; apiKey: string; keyStyle: '' | 'bearer' | 'x-api-key'; model: string; fast: string; extraModels: string; protocol: ServiceProtocol; codexCatalog: CodexSource };
 
 /** The step of adding or changing one: the gallery, or the form. */
 type Step = { at: 'gallery' } | { at: 'form'; draft: Draft };
@@ -155,6 +158,8 @@ function ServiceForm({ kind, shown, draft, setDraft, onDone, onShown, onCancel }
 	const [tested, setTested] = useState<{ result: ServiceModelTest; with: string } | null>(null);
 	const preset = shown.presets.find((entry) => entry.id === draft.preset) ?? shown.presets.at(-1)!;
 	const custom = preset.id === 'custom';
+	/** Codex's page, the server saying Codex's list (模型列表来源: codex-catalog-parts.tsx). */
+	const codex = codexLists(kind, shown);
 	const editing = draft.id ? shown.services.find((entry) => entry.id === draft.id) : undefined;
 	/** One of this kind saved for other AIs, its key there: offered instead of typing it again. */
 	const kept = !editing && !custom ? shown.services.find((entry) => entry.preset === preset.id && entry.hasKey && !entry.usedBy.includes(kind)) : undefined;
@@ -173,9 +178,13 @@ function ServiceForm({ kind, shown, draft, setDraft, onDone, onShown, onCancel }
 		extraModels: typed(draft.extraModels),
 		...(draft.apiKey.trim() ? { apiKey: draft.apiKey.trim() } : {}),
 		...(draft.keyStyle ? { keyStyle: draft.keyStyle } : {}),
+		...(codex ? { codexCatalog: draft.codexCatalog } : {}),
 	});
-	const now = JSON.stringify({ ...change(), protocol: draft.protocol });
-	const listed = catalog?.ok ? catalog.models : (editing?.models ?? []);
+	// What the test asked with: where Codex's list comes from is not part of it.
+	const now = JSON.stringify({ ...change(), codexCatalog: undefined, protocol: draft.protocol });
+	/** Codex's list of it: Codex's own (内置), or the service's (as listed here, or as saved). */
+	const builtin = codex && draft.codexCatalog === 'builtin';
+	const listed = builtin ? (shown.codexBuiltin ?? []).map((entry) => entry.slug) : catalog?.ok ? catalog.models : codex && editing?.codexCatalog?.source === 'provider' ? editing.codexCatalog.models.map((entry) => entry.slug) : (editing?.models ?? []);
 	const toTest = draft.model.trim() || listed[0] || typed(draft.extraModels)[0] || '';
 	const stale = Boolean(tested && tested.with !== now);
 
@@ -216,10 +225,15 @@ function ServiceForm({ kind, shown, draft, setDraft, onDone, onShown, onCancel }
 			const saved = await configureAiService({ ...change(), ...(protocols ? { protocols } : {}) });
 			onShown(saved);
 			const name = saved.services.find((entry) => entry.id === saved.saved)?.name ?? draft.name;
-			const refreshed = await refreshAiServiceCatalog(saved.saved, draft.protocol).catch((error: unknown) => ({ ok: false as const, why: error instanceof Error ? error.message : '' }));
+			const refreshed = await refreshAiServiceCatalog(saved.saved, draft.protocol, codex ? kind : undefined).catch((error: unknown) => ({ ok: false as const, code: undefined, why: error instanceof Error ? error.message : '' }));
 			if ('services' in refreshed) onShown(refreshed);
 			const done = t('已保存「{name}」：{ai} 的模型菜单里就有它。', { name, ai: kindName(kind) });
-			onDone(refreshed.ok ? { text: done, tone: 'ok' } : { text: `${done}${t('没能列出它的模型：{why}', { why: refreshed.why })}`, tone: 'error' });
+			const list = codex && refreshed.ok ? refreshed.services.find((entry) => entry.id === saved.saved)?.codexCatalog : undefined;
+			// Codex's list not published: the failure kept with the service, shown in its row.
+			if (!refreshed.ok && codex) void aiServices().then(onShown, () => undefined);
+			if (refreshed.ok) onDone({ text: list ? `${done}${t('模型列表：{summary}', { summary: codexSummary(list) })}` : done, tone: 'ok' });
+			else if (codex && refreshed.code) onDone({ text: `${done}${t('没能更新 Codex 的模型列表（{reason}）：{why}', { reason: codexFailureReason(refreshed.code), why: refreshed.why })}`, tone: 'error' });
+			else onDone({ text: `${done}${t('没能列出它的模型：{why}', { why: refreshed.why })}`, tone: 'error' });
 		} catch (error) {
 			say(failure(error, t('没能保存')));
 			setBusy(false);
@@ -284,15 +298,27 @@ function ServiceForm({ kind, shown, draft, setDraft, onDone, onShown, onCancel }
 			</div>
 
 			<div className="mt-3 grid gap-2 rounded-md border border-border px-2.5 py-2" data-service-models-part>
-				<div className="flex min-w-0 flex-wrap items-center gap-2">
-					<span className="ai-sheet-label m-0">{t('目录')}</span>
-					<span className="min-w-0 flex-1 text-(length:--retainnote-fs-caption) text-muted-foreground" data-catalog={catalog ? (catalog.ok ? 'ok' : catalog.code) : undefined}>
-						{catalog ? (catalog.ok ? t('它列出了 {count} 个模型', { count: catalog.models.length }) : t('没列出来：{why}', { why: catalog.why })) : editing ? t('上次列出 {count} 个', { count: editing.models.length }) : t('还没列')}
-					</span>
-					<button type="button" disabled={busy} onClick={() => void list()}>
-						{t('列出模型')}
-					</button>
-				</div>
+				{codex && <CodexSourceChoice value={draft.codexCatalog} fallback={editing?.codexCatalog?.defaultSource ?? codexDefaultSource(draft.preset)} disabled={busy} onChange={(next) => setDraft({ ...draft, codexCatalog: next })} />}
+				{builtin ? (
+					<div className="flex min-w-0 flex-wrap items-center gap-2">
+						<span className="ai-sheet-label m-0">{t('目录')}</span>
+						<span className="min-w-0 flex-1 text-(length:--retainnote-fs-caption) text-muted-foreground [overflow-wrap:anywhere]" data-catalog="builtin">
+							{listed.length ? t('Codex 自带 {count} 个：{names}', { count: listed.length, names: listed.slice(0, 4).join('、') + (listed.length > 4 ? '…' : '') }) : t('Codex 自带的模型')}
+						</span>
+					</div>
+				) : (
+					<div className="flex min-w-0 flex-wrap items-center gap-2">
+						<span className="ai-sheet-label m-0">{t('目录')}</span>
+						<span className="min-w-0 flex-1 text-(length:--retainnote-fs-caption) text-muted-foreground" data-catalog={catalog ? (catalog.ok ? 'ok' : catalog.code) : editing ? 'saved' : undefined}>
+							{catalog ? (catalog.ok ? t('它列出了 {count} 个模型', { count: catalog.models.length }) : t('没列出来：{why}', { why: catalog.why })) : codex && editing?.codexCatalog?.source === 'provider' ? codexSummary(editing.codexCatalog) : editing ? t('上次列出 {count} 个', { count: editing.models.length }) : t('还没列')}
+						</span>
+						<button type="button" disabled={busy} onClick={() => void list()}>
+							{t('列出模型')}
+						</button>
+					</div>
+				)}
+				{codex && !builtin && catalog?.ok && <span className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('保存后整理成 Codex 的列表。')}</span>}
+				{codex && editing?.codexCatalog && editing.codexCatalog.source === draft.codexCatalog && <CodexCatalogError catalog={editing.codexCatalog} />}
 				<Field label={t('手填的模型（目录里没有的，多个用逗号隔开）')}>
 					<input placeholder={t('比如：my-model-1, my-model-2')} {...field('extraModels')} />
 				</Field>
@@ -341,14 +367,17 @@ function ServiceForm({ kind, shown, draft, setDraft, onDone, onShown, onCancel }
 	);
 }
 
-/** Models as the menu shows them or not (the default always), in a list of their own. */
-function ModelSwitches({ service, models, label, onShown }: { service: AiService; models: string[]; label: string; onShown(next: AiServicesShown): void }) {
+/** Models as the menu shows them or not (the default always), in a list of their own; `note`: a word after each (Codex's: what it is). */
+function ModelSwitches({ service, models, label, note, onShown }: { service: AiService; models: string[]; label: string; note?(model: string): string; onShown(next: AiServicesShown): void }) {
 	const hidden = new Set(service.hidden);
 	return (
 		<ul className="grid max-h-56 gap-1 overflow-auto pr-1" aria-label={label}>
 			{models.map((model) => (
-				<li key={model} className="flex min-h-6 items-center justify-between gap-3 text-(length:--retainnote-fs-caption)">
-					<span className="truncate">{model}</span>
+				<li key={model} data-model={model} className="flex min-h-6 items-center justify-between gap-3 text-(length:--retainnote-fs-caption)">
+					<span className="flex min-w-0 items-baseline gap-1.5">
+						<span className="truncate">{model}</span>
+						{note && <span className="flex-none text-muted-foreground" data-model-note>{note(model)}</span>}
+					</span>
 					<Switch
 						checked={!hidden.has(model) || model === service.model}
 						disabled={model === service.model}
@@ -363,19 +392,36 @@ function ModelSwitches({ service, models, label, onShown }: { service: AiService
 
 /**
  * A saved service opened: its models, those it lists (目录) and those typed by hand (手填) apart, each shown in the model
- * menu or not; and the model `kind` begins on tried (实测), said as it answered or why not.
+ * menu or not; and the model `kind` begins on tried (实测), said as it answered or why not. Codex's (`codexList`): where
+ * its list comes from (模型列表来源, changed here: `onSource`), and that list, what Codex lists, in place of the catalog.
  */
-function ServiceDetails({ service, protocol, test, onTest, onShown }: { service: AiService; protocol: ServiceProtocol | null; test: ServiceModelTest | null; onTest(): void; onShown(next: AiServicesShown): void }) {
-	const listed = [...new Set(service.models)];
+function ServiceDetails({ service, codexList, busy, protocol, test, onTest, onSource, onShown }: { service: AiService; codexList: CodexCatalog | null; busy: boolean; protocol: ServiceProtocol | null; test: ServiceModelTest | null; onTest(): void; onSource(next: CodexSource): void; onShown(next: AiServicesShown): void }) {
+	// Codex's: the list it is given (what it lists), not the service's catalog.
+	const listed = codexList ? [...new Set(codexList.models.map((entry) => entry.slug))] : [...new Set(service.models)];
 	const hand = service.extraModels.filter((model) => !listed.includes(model));
 	const model = service.model || service.choices[0] || '';
 	const shown = [...listed, ...hand].filter((each) => !service.hidden.includes(each) || each === service.model).length;
+	const noteOf = codexList
+		? (slug: string) => {
+				const entry = codexList.models.find((each) => each.slug === slug);
+				return entry ? codexModelNote(entry) : '';
+			}
+		: undefined;
 	return (
 		<div className="grid gap-2.5" data-service-models={service.id}>
+			{codexList && (
+				<div className="grid gap-1.5 border-b border-border pb-2" data-codex-catalog={codexList.source}>
+					<CodexSourceChoice value={codexList.source} fallback={codexList.defaultSource} disabled={busy} onChange={onSource} />
+					<p className="text-(length:--retainnote-fs-caption) text-muted-foreground" data-codex-summary>
+						{codexSummary(codexList)} · {codexPublished(codexList)}
+					</p>
+					<CodexCatalogError catalog={codexList} />
+				</div>
+			)}
 			<p className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('在模型菜单里显示 {shown}/{all} 个', { shown, all: listed.length + hand.length })}</p>
 			<div className="grid gap-1" data-model-part="catalog">
-				<span className="text-(length:--retainnote-fs-caption) font-medium text-foreground">{t('目录（它列出的）· {count}', { count: listed.length })}</span>
-				{listed.length ? <ModelSwitches service={service} models={listed} label={t('{name} 列出的模型', { name: service.name })} onShown={onShown} /> : <p className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('还没列出来：点「刷新模型」')}</p>}
+				<span className="text-(length:--retainnote-fs-caption) font-medium text-foreground">{codexList ? t('Codex 的列表 · {count}', { count: listed.length }) : t('目录（它列出的）· {count}', { count: listed.length })}</span>
+				{listed.length ? <ModelSwitches service={service} models={listed} note={noteOf} label={codexList ? t('Codex 列出的 {name} 的模型', { name: service.name }) : t('{name} 列出的模型', { name: service.name })} onShown={onShown} /> : <p className="text-(length:--retainnote-fs-caption) text-muted-foreground">{codexList ? t('还没有：点「刷新模型」') : t('还没列出来：点「刷新模型」')}</p>}
 			</div>
 			<div className="grid gap-1" data-model-part="typed">
 				<span className="text-(length:--retainnote-fs-caption) font-medium text-foreground">{t('手填 · {count}', { count: hand.length })}</span>
@@ -425,6 +471,8 @@ export function AgentServices({ kind, shown, onShown, host, begin = false, faile
 	const [open, setOpen] = useState<string | null>(null);
 	/** Each service's model tried here (实测), by its id: kept while the page is open, not saved. */
 	const [tests, setTests] = useState<Record<string, ServiceModelTest>>({});
+	/** The service whose Codex list is being changed (模型列表来源), while it is. */
+	const [switching, setSwitching] = useState<string | null>(null);
 	useEffect(() => {
 		if (begin) setStep({ at: 'gallery' });
 	}, [begin]);
@@ -441,8 +489,8 @@ export function AgentServices({ kind, shown, onShown, host, begin = false, faile
 		setStep({
 			at: 'form',
 			draft: service
-				? { id: service.id, preset: service.preset, name: service.name, baseUrl: service.baseUrl, anthropicUrl: service.anthropicUrl, apiKey: '', keyStyle: service.keyStyle, model: service.model, fast: service.fast, extraModels: service.extraModels.join(', '), protocol }
-				: { id: '', preset, name: '', baseUrl: kindOf.openai ?? '', anthropicUrl: kindOf.anthropic ?? '', apiKey: '', keyStyle: '', model: '', fast: '', extraModels: '', protocol },
+				? { id: service.id, preset: service.preset, name: service.name, baseUrl: service.baseUrl, anthropicUrl: service.anthropicUrl, apiKey: '', keyStyle: service.keyStyle, model: service.model, fast: service.fast, extraModels: service.extraModels.join(', '), protocol, codexCatalog: service.codexCatalog?.source ?? codexDefaultSource(service.preset) }
+				: { id: '', preset, name: '', baseUrl: kindOf.openai ?? '', anthropicUrl: kindOf.anthropic ?? '', apiKey: '', keyStyle: '', model: '', fast: '', extraModels: '', protocol, codexCatalog: codexDefaultSource(preset) },
 		});
 	}
 
@@ -451,13 +499,37 @@ export function AgentServices({ kind, shown, onShown, host, begin = false, faile
 		const protocol = shown && protocolOf(kind, service, shown.speaks);
 		if (!protocol) return;
 		say({ text: t('正在列出「{name}」的模型…', { name: service.name }), tone: '' });
+		const codex = codexLists(kind, shown);
 		try {
-			const next = await refreshAiServiceCatalog(service.id, protocol);
+			const next = await refreshAiServiceCatalog(service.id, protocol, codex ? kind : undefined);
+			if (!next.ok && codex) {
+				// The failure is kept with the service (its row says it), the list before still Codex's.
+				void aiServices().then(onShown, () => undefined);
+				return say({ text: t('「{name}」没更新成 Codex 的列表（{reason}），还用原来的：{why}', { name: service.name, reason: codexFailureReason(next.code), why: next.why }), tone: 'error' });
+			}
 			if (!next.ok) return say({ text: t('「{name}」没列出模型，目录还是原来的：{why}', { name: service.name, why: next.why }), tone: 'error' });
 			onShown(next);
+			const list = codex ? next.services.find((entry) => entry.id === service.id)?.codexCatalog : undefined;
+			if (list) return say({ text: t('「{name}」：{summary}', { name: service.name, summary: codexSummary(list) }), tone: list.error ? 'error' : 'ok' });
 			say({ text: t('「{name}」现在列出 {count} 个模型', { name: service.name, count: next.listed }), tone: 'ok' });
 		} catch (error) {
 			say(failure(error, t('没能列出模型')));
+		}
+	}
+
+	/** Codex's list of it taken from the other place (模型列表来源): saved, then built and published again (the one before kept when that fails). */
+	async function switchSource(service: AiService, source: CodexSource): Promise<void> {
+		const protocol = shown && protocolOf(kind, service, shown.speaks);
+		if (!protocol) return;
+		setSwitching(service.id);
+		say({ text: t('正在把「{name}」的模型列表换成{source}…', { name: service.name, source: codexSourceName(source) }), tone: '' });
+		try {
+			onShown(await configureAiService({ kind, id: service.id, codexCatalog: source }));
+			await refresh(service);
+		} catch (error) {
+			say(failure(error, t('没能保存')));
+		} finally {
+			setSwitching(null);
 		}
 	}
 
@@ -583,6 +655,8 @@ export function AgentServices({ kind, shown, onShown, host, begin = false, faile
 							const others = service.usedBy.filter((each) => each !== kind);
 							const expanded = open === service.id;
 							const speaks = PROTOCOLS.filter((name) => service.protocols[name]);
+							/** Codex's list of it (its page only). */
+							const codexList = codexLists(kind, shown) ? (service.codexCatalog ?? null) : null;
 							return (
 								<li key={service.id} data-agent-service={service.id} data-service={service.id} className={cn('grid min-w-0 gap-2 rounded-md border border-border px-2.5 py-2', last === service.id && 'border-foreground/40')}>
 									<div className="flex min-w-0 items-center gap-2.5">
@@ -607,9 +681,20 @@ export function AgentServices({ kind, shown, onShown, host, begin = false, faile
 												{protocolTag(name)}
 											</span>
 										))}
-										<span data-model-count title={t('目录里 {listed} 个，手填 {hand} 个', { listed: service.models.length, hand })}>
-											{hand ? t('目录 {listed} · 手填 {hand}', { listed: service.models.length, hand }) : t('目录 {listed} 个模型', { listed: service.models.length })}
-										</span>
+										{codexList ? (
+											<span data-model-count data-codex-summary={codexList.source} title={t('Codex 的模型列表：{summary}', { summary: codexSummary(codexList) })}>
+												{codexSummary(codexList)}
+											</span>
+										) : (
+											<span data-model-count title={t('目录里 {listed} 个，手填 {hand} 个', { listed: service.models.length, hand })}>
+												{hand ? t('目录 {listed} · 手填 {hand}', { listed: service.models.length, hand }) : t('目录 {listed} 个模型', { listed: service.models.length })}
+											</span>
+										)}
+										{codexList?.error && (
+											<span className="flex-none" data-codex-list-error={codexList.error.code}>
+												<StateLine tone="error">{t('列表没更新成：{reason}', { reason: codexFailureReason(codexList.error.code) })}</StateLine>
+											</span>
+										)}
 										<StateLine tone={standing.tone}>{standing.word}</StateLine>
 										{others.length > 0 && <span data-used-by>{t('{names} 也在用', { names: others.map(kindName).join('、') })}</span>}
 										<span className="-my-1 ml-auto flex flex-none items-center">
@@ -626,7 +711,7 @@ export function AgentServices({ kind, shown, onShown, host, begin = false, faile
 									</div>
 									{expanded && (
 										<div className="ml-[38px] border-t border-border pt-2">
-											<ServiceDetails service={service} protocol={shown ? protocolOf(kind, service, shown.speaks) : null} test={tests[service.id] ?? null} onTest={() => void test(service)} onShown={onShown} />
+											<ServiceDetails service={service} codexList={codexList} busy={switching === service.id} protocol={shown ? protocolOf(kind, service, shown.speaks) : null} test={tests[service.id] ?? null} onTest={() => void test(service)} onSource={(source) => void switchSource(service, source)} onShown={onShown} />
 										</div>
 									)}
 								</li>

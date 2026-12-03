@@ -492,6 +492,8 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 /* Not a switch or a fold's trigger in a form (设置 › AI › 服务): those keep their own look. */
 .ai-sheet button:not([role='switch'], [data-fold-trigger], [data-hint]) { height: var(--retainnote-h-sm); padding: 0 12px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; }
 .ai-sheet button.is-primary { border-color: rgb(var(--black)); background: rgb(var(--black)); color: var(--surface); }
+/* A choice of a pair (接口, 模型列表来源): the one chosen marked, as the rule above makes every button alike. */
+.ai-sheet button[role='radio'][aria-checked='true'] { border-color: rgb(var(--black)); background: var(--retainnote-selected); color: rgb(var(--black)); font-weight: 500; }
 .ai-sheet button:disabled { opacity: 0.5; cursor: default; }
 .ai-sheet-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 /* 设置 › AI: each AI a card (shell/dialogs/agent-panel-layout.tsx, codeg's); in a card, its fields with no frame of their own. */
