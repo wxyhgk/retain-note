@@ -116,8 +116,8 @@ export function firstSentenceEnd(text: string): number {
 		const c = text[i] ?? '';
 		if (CJK_STOP.includes(c)) {
 			let end = i + 1;
-			while (end < text.length && (CJK_STOP.includes(text[end]!) || CLOSERS.includes(text[end]!))) end++;
-			return end;
+			while (end < text.length && CJK_STOP.includes(text[end]!)) end++;
+			return closedBy(text, end);
 		}
 		if (!'.!?'.includes(c)) continue;
 		let end = i + 1;
@@ -130,16 +130,59 @@ export function firstSentenceEnd(text: string): number {
 	return -1;
 }
 
+/** Emphasis marks: a run of them after a stop closes the sentence's emphasis only when one is open before it. */
+const EMPHASIS = '*_~';
+
+/**
+ * Past what closes a sentence after a Chinese stop at `at`: quotes and brackets, and a run of emphasis marks that closes
+ * one left open before it (`**仍在跑。**`) or that opens nothing (words do not follow it: `跑了！**` at the end), not one
+ * that opens the next sentence's (`仍在跑。**571.9 nm**`: that `**` is the next sentence's; taken, the sentence was left
+ * with three and closed again as `。****`, the next one unbolded).
+ */
+function closedBy(text: string, at: number): number {
+	let end = at;
+	while (end < text.length && CLOSERS.includes(text[end]!)) {
+		const mark = text[end]!;
+		if (!EMPHASIS.includes(mark)) {
+			end++;
+			continue;
+		}
+		let run = end;
+		while (run < text.length && text[run] === mark) run++;
+		// Opening the next sentence's: nothing open before it, words straight after it.
+		if (!opened(text.slice(0, end), mark) && run < text.length && /[\p{L}\p{N}$`[]/u.test(text[run]!)) break;
+		end = run;
+	}
+	return end;
+}
+
+/** Whether `head` leaves a run of `mark` (`**`, `~~`) open: an odd number of such runs outside code, formulas and links. */
+function opened(head: string, mark: string): boolean {
+	let runs = 0;
+	for (let i = 0; i < head.length; i++) {
+		const whole = pastWhole(head, i);
+		if (whole > i) {
+			i = whole - 1;
+			continue;
+		}
+		if (head[i] !== mark) continue;
+		runs++;
+		while (head[i + 1] === mark) i++;
+	}
+	return runs % 2 === 1;
+}
+
 /** The text cut at `at`: its head (what it left open closed), whether more follows, the rest (what the cut closed opened again). */
 export function cut(text: string, at: number) {
 	const rest = text.slice(at).trim();
 	return { head: balance(text.slice(0, at).trim()), more: rest.length > 0, rest: reopen(text.slice(0, at), rest) };
 }
 
-/** Closes the bold, strike or code span a cut left open. */
+/** Closes the bold, strike or code span a cut left open (marks inside code are not bold's: `` `**` ``). */
 export function balance(s: string) {
-	if ((s.match(/\*\*/gu) ?? []).length % 2) s += '**';
-	if ((s.match(/~~/gu) ?? []).length % 2) s += '~~';
+	const bare = s.replace(/`+[^`]*`+/gu, '');
+	if ((bare.match(/\*\*/gu) ?? []).length % 2) s += '**';
+	if ((bare.match(/~~/gu) ?? []).length % 2) s += '~~';
 	if ((s.match(/`/gu) ?? []).length % 2) s += '`';
 	return s;
 }

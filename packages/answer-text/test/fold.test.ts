@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { blocks, claimAt, cjkTopicSpan, cutAnswer, firstSentence, fold, isApparatus, ruleRung, words, worthFolding } from '../fold.ts';
+import { blocks, claimAt, cjkTopicSpan, cutAnswer, firstSentence, fold, isApparatus, ruleRung, sentencesOf, words, worthFolding } from '../fold.ts';
 
 /**
  * An answer folded by its own sentences (@blog/answer-text/fold.ts). The first part is TextFold's plugins/textfold/tests/fold.test.ts
@@ -212,6 +212,21 @@ describe('our answers: Chinese, formulas, the plugins’ blocks, callouts, pleas
 		const md = '第一句说了点什么。第二句接着说下去。第三句说完。';
 		assert.equal(fold(md, 2).text, '第一句说了点什么。第二句接着说下去。…');
 		assert.equal(fold(md, 3).text, '第一句说了点什么。…');
+	});
+
+	test('bold that opens the next sentence right after a Chinese stop is the next sentence’s, not closed into `。****`', () => {
+		// As an answer said it (2026-12-03): 关键句 showed 「仍在跑。**** 571.9 nm …」, the number not bold.
+		const said = '甲基版各自重新优化的作业 **1477、1478** 仍在跑。**571.9 nm 是固定几何的单点值**，甲基版弛豫后能否维持这个波长，还要看这两项结果。';
+		assert.deepEqual(sentencesOf(said), ['甲基版各自重新优化的作业 **1477、1478** 仍在跑。', '**571.9 nm 是固定几何的单点值**，甲基版弛豫后能否维持这个波长，还要看这两项结果。']);
+		const key = fold(`${said}后面又说了一句。\n\n${'后面还有一段，说得很长很长。'.repeat(12)}`, 2).text;
+		assert.ok(!key.includes('****'), key);
+		assert.ok(key.startsWith(`${said}…`), key);
+		// Bold closed right after the stop still goes with its sentence; so does strike (and marks that open nothing: rules.test.ts, a closing pleasantry in bold).
+		assert.equal(firstSentence('**仍在跑。**后面。').head, '**仍在跑。**');
+		assert.equal(firstSentence('~~删掉了。~~后面。').head, '~~删掉了。~~');
+		assert.equal(firstSentence('跑完了。~~旧的~~新的。').head, '跑完了。');
+		// A run of marks in code before it is not an open one.
+		assert.equal(firstSentence('用 `**` 加粗。**这句**也是。').head, '用 `**` 加粗。');
 	});
 
 	test('Chinese mixed with English: an English stop before a space ends a sentence, one in a version or a file name does not', () => {
