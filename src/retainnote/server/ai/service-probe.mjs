@@ -70,10 +70,37 @@ function parseModels(body) {
 	}
 	const entries = Array.isArray(parsed?.data) ? parsed.data : Array.isArray(parsed?.models) ? parsed.models : Array.isArray(parsed) ? parsed : null;
 	if (!entries || parsed?.error) return null;
-	const ids = entries.map((entry) => (typeof entry === 'string' ? entry : entry?.id ?? entry?.name)).filter((id) => typeof id === 'string' && id.trim());
+	const ids = entries.map((entry) => (typeof entry === 'string' ? entry : entry?.id ?? entry?.slug ?? entry?.name)).filter((id) => typeof id === 'string' && id.trim());
 	if (entries.length && !ids.length) return null;
 	// Gemini's OpenAI listing names them `models/gemini-…`, asked without it.
 	return [...new Set(ids.map((id) => id.trim().replace(/^models\//u, '')).filter((id) => !NOT_CHAT.test(id)))].slice(0, MAX_MODELS);
+}
+
+function codexEntries(body) {
+	const parsed = JSON.parse(body);
+	const native = Array.isArray(parsed?.models) && parsed.models.length > 0;
+	const list = native ? parsed.models : parsed?.data;
+	if (parsed?.error || !Array.isArray(list) || !list.length) return null;
+	const entries = new Map();
+	const seen = new Set();
+	for (const model of list) {
+		const raw = native ? model?.slug : model?.id;
+		if (typeof raw !== 'string' || !raw.trim()) return null;
+		const id = raw.trim().replace(/^models\//u, '');
+		if (seen.has(id)) {
+			if (native) return null;
+			continue;
+		}
+		seen.add(id);
+		if (NOT_CHAT.test(id)) continue;
+		const contextWindow = [model.context_window, model.context_length, model.max_context_length, model.max_model_len].find((value) => Number.isSafeInteger(value) && value > 0);
+		entries.set(id, {
+			id, contextWindow, native,
+			name: native && typeof model.display_name === 'string' ? model.display_name.trim().slice(0, 256) : '',
+			hidden: native && model.visibility === 'hide',
+		});
+	}
+	return { format: native ? 'native' : 'openai', entries: [...entries.values()].slice(0, MAX_MODELS) };
 }
 
 /**
@@ -160,7 +187,7 @@ function unavailableModel(status, said, body) {
 }
 
 /** Lists models for only the selected protocol. Chat and Responses share the OpenAI catalog. */
-export async function listProtocolModels(service, protocol, fetchImpl) {
+export async function listProtocolModels(service, protocol, fetchImpl, { codexVersion = '' } = {}) {
 	const anthropic = protocol === 'anthropic';
 	const base = anthropic ? anthropicAt(service) : service.baseUrl;
 	if (!base) return { ok: false, code: 'unsupported', why: t('没有 Anthropic 接口的地址') };
@@ -174,14 +201,29 @@ export async function listProtocolModels(service, protocol, fetchImpl) {
 	let url = anthropic ? messagesEndpoint(base, 'models') : endpoint(base, 'models');
 	const fallback = anthropic ? endpoint(base, 'models') :
 		/\/v\d+(?:beta\d*)?(?:\/|$)/u.test(new URL(base).pathname) ? url : endpoint(base, 'v1/models');
-	let answer = await reach(fetchImpl, url, { headers });
+	const ask = (address) => {
+		const target = new URL(address);
+		if (codexVersion) target.searchParams.set('client_version', codexVersion);
+		return reach(fetchImpl, target.href, { headers });
+	};
+	let answer = await ask(url);
 	if (!answer.error && [404, 405].includes(answer.response.status) && fallback !== url) {
 		url = fallback;
-		answer = await reach(fetchImpl, url, { headers });
+		answer = await ask(url);
 	}
 	if (answer.error) return requestFailed(answer);
 	const { response: { ok, status }, body } = answer;
 	if (ok) {
+		if (codexVersion) {
+			let catalog;
+			try {
+				catalog = codexEntries(body);
+			} catch {
+				// The catalog error below also covers invalid JSON.
+			}
+			if (catalog?.entries.length) return { ok: true, models: catalog.entries.filter((model) => !model.hidden && model.id !== key).map((model) => model.id), catalog };
+			return { ok: false, code: 'catalog_rejected', status, why: t('服务没有返回可用的 Codex 模型目录或 OpenAI 模型列表') };
+		}
 		const models = parseModels(body);
 		if (models) return { ok: true, models: models.filter((model) => model !== key) };
 		return { ok: false, code: 'invalid_response', status, why: t('GET {path} 没有返回模型目录格式的 JSON', { path: pathOf(url) }) };
