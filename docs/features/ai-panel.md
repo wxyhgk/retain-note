@@ -221,9 +221,9 @@
 - **测试**：`tests/e2e/ai-panel-turns.spec.ts`、`tests/e2e/ai-thought-folds.spec.ts`、`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-subagents.spec.ts`、`tests/e2e/ai-capsule-sticky.spec.ts`、`tests/e2e/ai-turn-display.spec.ts`（插话、重启后接着做、说两遍的思考、还在跑的命令；WebKit：`ai-turn-display-webkit.spec.ts`）；`tests/ai-turns.test.ts`、`tests/ai-activity.test.ts`
 
 ### 谁答的、用了多少
-- **怎么用**：一轮最后一个回答下面写着哪个 AI、哪个模型、用了多久；「消耗 12.4K」点开是这一轮的 token、缓存命中、花费。
+- **怎么用**：一轮最后一个回答下面那一行里写着哪个 AI、哪个模型、用了多久、用了多少（「Codex · gpt-6.2-sol · 30分41秒 · 11.6M」）；「11.6M」点开是这一轮的 token、缓存命中、花费。这一行放不下时它先让：截短成「…」，全部写在鼠标停上去的提示里，不换行。
 - **代码**：`src/retainnote/ai/panel/TurnChrome.tsx`（`AnswerDetails`、`UsagePill`）
-- **测试**：`tests/e2e/ai-panel-turns.spec.ts`
+- **测试**：`tests/e2e/ai-panel-turns.spec.ts`、`tests/e2e/ai-chat-tidy.spec.ts`
 
 ### 很长的一句话折起来
 - **怎么用**：你说的很长的话只显示前几行，下面「展开」；展开后「收起」。
@@ -231,10 +231,11 @@
 - **测试**：`tests/e2e/ai-panel-details.spec.ts`
 
 ### 回答折叠（照 TextFold）
-- **怎么用**：每条够长的回答下面有一个小的分段层级条（全文 / 关键句 / 简述 / 要点 / 一句话，五个图标，当前级有凸起的滑块），点哪级这条回答就到哪级，也能按住拖着走；旁边写着「335 / 524 字」。折着时点回答里任何一段（段落、列表项、「⋯ 代码 3 行」这种占位行）只这一段原地展开成原文，左边一条淡蓝细线、很淡的底色，再点收回；点标题是这一节展开 / 收起；一句话那级点一下回到简述。拖着选字、双击选词、点链接、公式、文件路径、代码块和表格都照旧，不会展开。鼠标在某条回答上按住 ⌘（Ctrl）滚滚轮、或触控板双指捏合，这条回答在层级之间连续缩放，鼠标所在的那段留在屏幕上原来的位置（下面没有内容可滚时做不到），停下后吸附到近的一级。在面板里按 ⌥1–⌥5 作用于鼠标所在（或最近指过）的那条，没有就最新一条。换级时留下的段落从原位置滑到新位置，新出现的淡入，没了的原地淡出，回答的高度跟着变（照 TextFold「词会移动」，按段落做）；系统设了减少动画时直接换。⋯ 菜单里「新回答默认层级」决定还没手动调过的回答在哪一级（记在本机，默认全文）。⌘F 也搜折掉的原文，跳到那一处时那一段原地展开（一次一段，跳到别处收回）。开头的「好的！下面是……：」、结尾的「希望对你有帮助」这类客套话在全文以下不显示。正在写的回答不折（写完才折），短的不折。复制按钮、插入到页面拿的是全文；拖块的把手、把手菜单的「复制」「插入到页面」拿的是这一块的原文（不带「…」）；选中一部分复制的是看到的那部分。
+- **怎么用**：每条够长的回答下面那一行里写着它现在的层级（「全文 ⌄」「关键句 ⌄」，折着时是蓝的；AI 概括的带一个小星），点开一个小面板：分段层级条（全文 / 关键句 / 简述 / 要点 / 一句话，五个图标，当前级有凸起的滑块，点哪级这条回答就到哪级，也能按住拖着走，← → 一级一级走）、这一级是什么、「335 / 524 字」、「AI 折得更准」；Esc 或点别处关上（2026-12-03 以前这一条单独占回答下面一行）。折掉了内容的那一段，末尾是一个灰色的「⋯」小胶囊（不是「…」：以前读起来像 AI 话没说完），鼠标在这一段上时变蓝，点它和点这一段一样原地展开；它不算字，复制和 ⌘F 都不带它。折着时点回答里任何一段（段落、列表项、「⋯ 代码 3 行」这种占位行）只这一段原地展开成原文，左边一条淡蓝细线、很淡的底色，再点收回；点标题是这一节展开 / 收起；一句话那级点一下回到简述。拖着选字、双击选词、点链接、公式、文件路径、代码块和表格都照旧，不会展开。鼠标在某条回答上按住 ⌘（Ctrl）滚滚轮、或触控板双指捏合，这条回答在层级之间连续缩放，鼠标所在的那段留在屏幕上原来的位置（下面没有内容可滚时做不到），停下后吸附到近的一级。在面板里按 ⌥1–⌥5 作用于鼠标所在（或最近指过）的那条，没有就最新一条。换级时留下的段落从原位置滑到新位置，新出现的淡入，没了的原地淡出，回答的高度跟着变（照 TextFold「词会移动」，按段落做）；系统设了减少动画时直接换。⋯ 菜单里「新回答默认层级」决定还没手动调过的回答在哪一级（记在本机，默认全文）。⌘F 也搜折掉的原文，跳到那一处时那一段原地展开（一次一段，跳到别处收回）。开头的「好的！下面是……：」、结尾的「希望对你有帮助」这类客套话在全文以下不显示。正在写的回答不折（写完才折），短的不折。复制按钮、插入到页面拿的是全文；拖块的把手、把手菜单的「复制」「插入到页面」拿的是这一块的原文（不带「…」）；选中一部分复制的是看到的那部分。
 - **规则和模型**：先一律按规则折，看到的都是 AI 的原话（照 TextFold 的 `fold.ts` 和 `ladder.py` 的 `local`：中文挑「最像结论的一句」、按标点在字数预算内截、主题去掉开头的虚词和序数）。点某条回答下面的「AI 折得更准」，才把这一条送给便宜的模型（「设置 › 自动帮你做」里选的）问一次（照 `ladder.py` 的 `prompt_for`）：关键句是模型挑的原句，简述、要点、一句话是模型写的，那行小字标「AI 概括」；问不成按规则折，按钮变「再让 AI 折」。结果存在对话的 `chats/<对话>/ai/answer-folds.json`，以后打开直接用、不再问。没有便宜的模型时点它打开「设置 › 自动帮你做」的「便宜的模型」卡；设置里 `answerFold.model: false` 时不显示这个按钮。
-- **代码**：`packages/answer-text/fold.ts`（规则）、`fold-model.ts`（问模型的提示词、读回答）、`rules.ts`（客套话）、`src/retainnote/ai/panel/AnswerFold.tsx`、`panel/answer-fold-state.ts`、`panel/chat-find.ts`（`foldedPartOf`）、`panel/FindBar.tsx`、`panel/stick-to-end.ts`（`LEAVE_END`）、`server/ai/answer-folds.mjs`、`server/routes/answer-folds.mjs`
-- **测试**：`packages/answer-text/test/fold.test.ts`、`fold-model.test.ts`、`src/retainnote/server/ai/answer-folds.test.mjs`、`tests/e2e/ai-answer-fold.spec.ts`
+- **句子怎么切**：中文句号后面紧跟着的 `**`（`~~`、`_`）只有在这一句前面有没合上的加粗、或者后面不是字时才算这一句的收尾；是下一句开头的加粗就留给下一句（以前被这一句拿走，关键句里显示成「仍在跑。****」，下一句的数字也不粗了）。代码里的 `**` 不算加粗。
+- **代码**：`packages/answer-text/fold.ts`（规则；`FOLDED_MARK`：面板里折掉内容的地方放的记号）、`sentences.ts`（切句：`closedBy`、`balance`）、`fold-model.ts`（问模型的提示词、读回答）、`rules.ts`（客套话）、`src/retainnote/ai/panel/AnswerFold.tsx`（`useAnswerFold`、`FoldedAnswer`、`FoldPicker`）、`src/retainnote/ai/ai-streamdown.tsx`（`foldMarks`：记号画成「⋯」胶囊）、`panel/answer-fold-state.ts`、`panel/chat-find.ts`（`foldedPartOf`）、`panel/FindBar.tsx`、`panel/stick-to-end.ts`（`LEAVE_END`）、`server/ai/answer-folds.mjs`、`server/routes/answer-folds.mjs`
+- **测试**：`packages/answer-text/test/fold.test.ts`、`fold-model.test.ts`、`src/retainnote/server/ai/answer-folds.test.mjs`、`tests/e2e/ai-answer-fold.spec.ts`、`tests/e2e/ai-chat-tidy.spec.ts`
 
 ### 只想了没说
 - **怎么用**：一轮结束 AI 只想了、什么都没说时，对话里说一声，「接着说」让它把想出来的结论说出来。
@@ -277,9 +278,9 @@
 - **测试**：`tests/e2e/ai-panel.spec.ts`
 
 ### 要点
-- **怎么用**：说过一阵的对话，顶上有一张「要点」卡片：结论、关键数字、用过的命令、踩过的坑、还没解决的；点一条跳到说它的地方，能「更新要点」「复制」。要点由便宜的模型整理（「设置 › 自动帮你做 › 便宜的模型」）；还没整理时顶上一行「对话停下半小时后会自动整理要点 · 现在整理」。没有便宜的模型时顶上什么都不写；「··· › 整理要点」会说还没有便宜的模型，「去选」直接打开那张卡片。
-- **代码**：`src/retainnote/ai/panel/DigestCard.tsx`、`src/retainnote/api/digest.ts`、`src/retainnote/ai/panel/panel-state.ts`（`digestNow`）
-- **测试**：`tests/e2e/chat-digest.spec.ts`
+- **怎么用**：说过一阵的对话，最开头有一张「要点」卡片：结论、关键数字、用过的命令、踩过的坑、还没解决的；前四条，「展开」看全部；点一条跳到说它的地方，能「更新要点」「复制」。卡片是对话的一部分，跟着对话滚走，不钉在顶上（2026-12-03 起；以前钉着，盖住下面的表格）；对话里钉住的只有展开的执行过程胶囊。滚过它以后，对话标题那一行（侧栏面板的顶栏、「AI 问答」整页窗口那一行，标题和服务名后面）出现一个小的「要点 7 ⌄」，点开是同样的卡片（全部几条，自己滚）：点一条跳过去并关上，「更新要点」「复制」照旧；Esc 或点别处关上。要点由便宜的模型整理（「设置 › 自动帮你做 › 便宜的模型」）；还没整理时开头一行「对话停下半小时后会自动整理要点 · 现在整理」。没有便宜的模型时什么都不写；「··· › 整理要点」会说还没有便宜的模型，「去选」直接打开那张卡片。卡片到了、变高了，停在最后的对话还在最后；点它的「现在整理」「更新」「复制」不算往上翻（`data-keeps-end`）。
+- **代码**：`src/retainnote/ai/panel/DigestCard.tsx`（`useDigest`、`DigestCard`、`DigestChip`）、`Transcript.tsx`（卡片放在列表的头 `.ai-items-start`；`lookPast` 看滚没滚过；小标签用 portal 放进标题旁的 `.ai-digest-host`）、`AiPanel.tsx`（`.ai-digest-host`）、`stick-to-end.ts`（`over`：列表头变高时停在最后）、`src/retainnote/api/digest.ts`、`src/retainnote/ai/panel/panel-state.ts`（`digestNow`）
+- **测试**：`tests/e2e/chat-digest.spec.ts`、`tests/e2e/ai-chat-tidy.spec.ts`（侧栏 340px 和整页）
 
 ## AI 做事的过程
 
@@ -348,8 +349,8 @@
 ## 改了哪些文件、回退、另开
 
 ### 这一轮改了哪些文件，撤销
-- **怎么用**：一轮做完，如果笔记里有文件变了，最后有一行「改了 3 个文件 +12 −3」；点开是每个文件，点文件名看改了什么，点后面的放大镜在旁边打开它（这一轮的改动和完整文件，见「点对话里的文件看它」），「撤销」放回这一轮之前的样子，不止一个时有「全部撤销」。图片、大文件放不回去（按钮是灰的）。
-- **代码**：`src/retainnote/ai/panel/Changes.tsx`、`src/retainnote/api/conversations.ts`（`undoConversationChanges`）
+- **怎么用**：一轮做完，如果笔记里有文件变了，它最后那个回答下面那一行的末尾写着「✎ 改了 3 个文件 +12 −3 ›」（没有回答的一轮，单独一行）；点开在那一行下面是每个文件，点文件名看改了什么，点后面的放大镜在旁边打开它（这一轮的改动和完整文件，见「点对话里的文件看它」），「撤销」放回这一轮之前的样子，不止一个时有「全部撤销」。图片、大文件放不回去（按钮是灰的）。
+- **代码**：`src/retainnote/ai/panel/Changes.tsx`（`ChangesHead`、`ChangesFiles`、`Changes`）、`turn-layout.ts`（`placeAttachments`）、`src/retainnote/api/conversations.ts`（`undoConversationChanges`）
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-docks.spec.ts`
 
 ### 改了开着的文章，做完一起过目
@@ -375,9 +376,9 @@
 ## 每条消息的按钮
 
 ### 回答下面的按钮
-- **怎么用**：回答下面有「插入到页面」「复制」「从这里另开对话」「让另一个 AI 看看」；最新的回答一直显示，之前的回答鼠标移上去才显示。复制好了按钮变成一个勾。
-- **代码**：`src/retainnote/ai/panel/Items.tsx`（`Message`）、`copy-button.tsx`
-- **测试**：`tests/e2e/ai-panel-details.spec.ts`
+- **怎么用**：回答下面只有一行：「复制」「插入到页面」「从这里另开对话」「让另一个 AI 看看」四个按钮（插件、改装加的按钮跟在后面），然后是折叠层级（「关键句 ⌄」，见「回答折叠」）、谁答的和用了多少（见「谁答的、用了多少」）、这一轮改了哪些文件（「✎ 改了 12 个文件 +18868 ›」，点开在这一行下面列出文件，见「这一轮改了哪些文件」）。最新的回答一直显示，之前的回答鼠标移上去（或键盘焦点在里面、它的面板开着）才显示。侧栏 340px 也是一行：先截短谁答的，再省掉改了几行的数字、层级的图标，最窄时省掉「改了」两个字。复制好了按钮变成一个勾。（2026-12-03 以前是三行：层级条一行、按钮和谁答的一行、改了哪些文件一行。）
+- **代码**：`src/retainnote/ai/panel/Items.tsx`（`Message`：`ai.answer.actions` 这个位置，`.ai-answer-row`）、`copy-button.tsx`、`turn-layout.ts`（`placeAttachments`：一轮改的文件挂到它最后的回答上）、`ai-panel.css`（`.ai-answer-row`、`@container ai-row`）
+- **测试**：`tests/e2e/ai-panel-details.spec.ts`、`tests/e2e/ai-chat-tidy.spec.ts`
 
 ### 让 AI 改面板自己（改装）
 - **怎么用**：让 AI 改 RetainNote 的界面（「回答下面加个按钮」「这个工具的步骤换个样子显示」），它用 `mods_*` 工具写一个改装：先问你允许，写完马上生效，对话里一张「改了什么」的卡片带「撤销」。回答和你说的话下面的按钮、输入框上面那一排、面板顶上那一栏、每一轮的头、⋯ 菜单、欢迎页的卡片、对话里的卡片（提问、出错、提示；「要不要允许」那张锁着，改装动不了）、每一步的卡片都是位置（slot），RetainNote 自己的每个按钮有固定的 id，改装能加、换、藏、改字。见 [插件 › 改装](plugins.md)。

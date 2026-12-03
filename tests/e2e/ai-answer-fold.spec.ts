@@ -7,8 +7,9 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { openRetainNote, resetFixture, deepSeekStandIn } from './retainnote.ts';
 
 /**
- * 回答折叠 (after TextFold and its reader; AnswerFold.tsx, answer-fold.ts): a long answer has its own bar of the five
- * levels under it, folded by its own sentences; a part clicked opens in place and closes again (not a click that selects
+ * 回答折叠 (after TextFold and its reader; AnswerFold.tsx, answer-fold.ts): a long answer has its level in the row under it
+ * (关键句 ⌄), opened a small panel with the bar of the five levels, folded by its own sentences; what a part leaves out a
+ * ⋯ chip at its end (not a …); a part clicked opens in place and closes again (not a click that selects
  * words, nor one on a link, a formula, a file), a heading its section; ⌥1–⌥5 fold the answer pointed at; ⌘ + the wheel
  * over it moves it through the levels, the part under the pointer kept where it is; ⌘F finds what a fold leaves out,
  * opening its part. Not folded while it is written, nor a short one; copied whole, its blocks' handles giving them as
@@ -20,7 +21,12 @@ import { openRetainNote, resetFixture, deepSeekStandIn } from './retainnote.ts';
 const pane = (page: Page) => page.locator('#side-ai');
 const input = (page: Page) => pane(page).locator('.ai-input .ProseMirror');
 const answers = (page: Page) => pane(page).locator('.ai-answer');
-const bar = (answer: Locator) => answer.locator('.ai-fold-bar');
+/** Its level in the row under it (data-level), opening its panel. */
+const bar = (answer: Locator) => answer.locator('.ai-fold-pick');
+/** The level's panel (over the row, apart from the answer). */
+const panel = (page: Page) => page.locator('.ai-fold-panel');
+/** The ⋯ chips where a fold cut a part short. */
+const chips = (answer: Locator) => answer.locator('.ai-message .ai-fold-more');
 const part = (answer: Locator, words: string) => answer.locator('[data-fold-key]', { hasText: words }).first();
 /** The panel's ⋯ menu, and its 新回答默认层级 (the level set at its right). */
 const more = (page: Page) => pane(page).locator('.ai-toolbar').getByRole('button', { name: '更多' });
@@ -54,11 +60,22 @@ async function sample(page: Page, more = ''): Promise<Locator> {
 	return pane(page).locator(`.ai-answer[data-item="${await answer.getAttribute('data-item')}"]`);
 }
 
-/** An answer to a level, by its bar. */
+/**
+ * An answer to a level, by the bar in its level's panel (shut again after): a click on its stop, or (the panel off the
+ * screen, the conversation moved under it as it settles) its keys, ← →.
+ */
 async function to(answer: Locator, level: string): Promise<void> {
 	const n = LEVELS.indexOf(level) + 1;
-	await bar(answer).locator(`[data-level="${n}"]`).click();
-	await expect(bar(answer)).toHaveAttribute('aria-valuenow', String(n));
+	await bar(answer).click();
+	const slider = panel(answer.page()).locator('.ai-fold-bar');
+	if (await slider.isVisible() && (await slider.evaluate((node) => { const box = node.getBoundingClientRect(); return box.top >= 0 && box.bottom <= innerHeight; }))) await slider.locator(`.ai-fold-stop[data-level="${n}"]`).click();
+	else {
+		const now = Number(await bar(answer).getAttribute('data-level'));
+		for (let at = now; at !== n; at += n > at ? 1 : -1) await slider.press(n > at ? 'ArrowRight' : 'ArrowLeft');
+	}
+	await expect(bar(answer)).toHaveAttribute('data-level', String(n));
+	await answer.page().keyboard.press('Escape');
+	await expect(panel(answer.page())).toHaveCount(0);
 }
 
 /** 新回答默认层级, by the ⋯ menu. */
@@ -126,14 +143,20 @@ test.describe('by the rules', () => {
 		const first = await sample(page);
 		const text = first.locator('.ai-message');
 		// 全文 at first: as written; its bar under it, at 全文; the input's first row as it was.
-		await expect(bar(first)).toHaveAttribute('aria-valuenow', '1');
+		await expect(bar(first)).toHaveAttribute('data-level', '1');
 		await expect(text).toContainText('好的！下面是 Hartree-Fock 方法的简要说明');
 		await expect(pane(page).locator('.ai-composer-top-end').getByText(/全文|关键句|简述|要点|一句话/u)).toHaveCount(0);
 
 		// 关键句: each paragraph's point and the sentence after it, as written; code and the table whole; pleasantries gone.
 		await to(first, '关键句');
-		await expect(first.locator('.ai-fold-line')).toContainText(/\d+ \/ \d+ 字/u);
-		await expect(text).toContainText('因此问题可以化成一组单电子方程。…');
+		await bar(first).click();
+		await expect(panel(page).locator('.ai-fold-count')).toHaveText(/\d+ \/ \d+ 字/u);
+		await expect(panel(page).locator('.ai-fold-what')).toHaveText('关键句每段一两句原话');
+		await page.keyboard.press('Escape');
+		await expect(bar(first)).toHaveText('关键句');
+		// What it leaves out: a ⋯ chip at the part's end, not a … in its words.
+		await expect(part(first, '因此问题可以化成一组单电子方程。').locator('.ai-fold-more')).toHaveAttribute('aria-label', '还有，折起来了');
+		await expect(text).not.toContainText('…');
 		await expect(text).not.toContainText('这是量子化学里最基础的近似');
 		await expect(text).not.toContainText('好的！');
 		await expect(text.locator('.ai-code')).toContainText('from pyscf import gto, scf');
@@ -141,7 +164,8 @@ test.describe('by the rules', () => {
 
 		// 简述: one sentence a paragraph and an item.
 		await to(first, '简述');
-		await expect(text).toContainText('Hartree-Fock（HF）方法把多电子波函数近似成一个 Slater 行列式。…');
+		await expect(text).toContainText('Hartree-Fock（HF）方法把多电子波函数近似成一个 Slater 行列式。');
+		await expect(part(first, 'Hartree-Fock（HF）方法').locator('.ai-fold-more')).toHaveCount(1);
 		await expect(text.locator('li')).toHaveCount(3);
 
 		// A paragraph clicked: as written, in place, marked open; the others folded still. Clicked again: folded.
@@ -198,9 +222,10 @@ test.describe('by the rules', () => {
 
 		// 一句话: the answer's first point and what it is about; clicked, 简述 around it.
 		await to(first, '一句话');
-		await expect(text).toHaveText(/^Hartree-Fock（HF）方法把多电子波函数近似成一个 Slater 行列式。…\s*主题：能量怎么算 · 跑一个例子$/u);
+		await expect(text).toHaveText(/^Hartree-Fock（HF）方法把多电子波函数近似成一个 Slater 行列式。\s*主题：能量怎么算 · 跑一个例子$/u);
+		await expect(chips(first)).toHaveCount(1);
 		await clickPart(part(first, '主题'));
-		await expect(bar(first)).toHaveAttribute('aria-valuenow', '3');
+		await expect(bar(first)).toHaveAttribute('data-level', '3');
 	});
 
 	test('⌥1–⌥5 fold the answer pointed at; a short one has no bar; copied whole; the handle gives the block as written; 新回答默认层级 for those not moved, kept; not folded while written', async ({ page, browserName }) => {
@@ -214,13 +239,13 @@ test.describe('by the rules', () => {
 		// ⌥4 with the pointer on the second: that one; then on the first, ⌥2: that one.
 		await second.locator('.ai-message').hover();
 		await page.keyboard.press('Alt+Digit4');
-		await expect(bar(second)).toHaveAttribute('aria-valuenow', '4');
+		await expect(bar(second)).toHaveAttribute('data-level', '4');
 		await first.scrollIntoViewIfNeeded();
 		await first.locator('.ai-message').hover();
 		await page.keyboard.press('Alt+Digit2');
-		await expect(bar(first)).toHaveAttribute('aria-valuenow', '2');
+		await expect(bar(first)).toHaveAttribute('data-level', '2');
 		await second.scrollIntoViewIfNeeded();
-		await expect(bar(second)).toHaveAttribute('aria-valuenow', '4');
+		await expect(bar(second)).toHaveAttribute('data-level', '4');
 		// Typed in the input, nothing typed (on a Mac ⌥2 types ™).
 		await input(page).click();
 		await page.keyboard.press('Alt+Digit3');
@@ -244,7 +269,8 @@ test.describe('by the rules', () => {
 		await page.keyboard.press('Escape');
 
 		// No cheap model here: AI 折得更准 opens where one is set up.
-		await first.locator('.ai-fold-line').getByRole('button', { name: 'AI 折得更准' }).click();
+		await bar(first).click();
+		await panel(page).getByRole('button', { name: 'AI 折得更准' }).click();
 		const settings = page.getByRole('dialog');
 		await expect(settings.locator('[data-settings-card="cheap-model"]')).toBeVisible();
 		await page.keyboard.press('Escape');
@@ -252,11 +278,11 @@ test.describe('by the rules', () => {
 
 		// 新回答默认层级: kept after a reload; an answer moved by hand stays where it was put till then.
 		await setDefault(page, '要点');
-		await expect(bar(first)).toHaveAttribute('aria-valuenow', '3');
+		await expect(bar(first)).toHaveAttribute('data-level', '3');
 		await page.reload();
 		await page.locator('#side-tab-ai').click();
 		expect(await defaultNow(page)).toBe('要点');
-		await expect(bar(answers(page).first())).toHaveAttribute('aria-valuenow', '4');
+		await expect(bar(answers(page).first())).toHaveAttribute('data-level', '4');
 
 		// While it is written: as written, no bar; once done, at 新回答默认层级.
 		await tell(page, '折叠样张 慢慢');
@@ -265,7 +291,7 @@ test.describe('by the rules', () => {
 		await expect(pane(page).locator('.ai-send')).toHaveAttribute('aria-label', '停下');
 		await expect(bar(live)).toHaveCount(0);
 		await expect(pane(page).locator('.ai-send')).toHaveAttribute('aria-label', '发送', { timeout: 15_000 });
-		await expect(bar(live)).toHaveAttribute('aria-valuenow', '4');
+		await expect(bar(live)).toHaveAttribute('data-level', '4');
 		await expect(live.locator('.ai-message')).not.toContainText('好的！下面是');
 	});
 
@@ -283,16 +309,16 @@ test.describe('by the rules', () => {
 		// A little: half way to 关键句, back to 全文 at rest.
 		await zoomWheel(held, 100);
 		await page.waitForTimeout(400);
-		await expect(bar(first)).toHaveAttribute('aria-valuenow', '1');
+		await expect(bar(first)).toHaveAttribute('data-level', '1');
 		// More: to 简述, the item under the pointer where it was (within a few pixels).
 		await zoomWheel(held, 240, 2);
-		await expect(bar(first)).toHaveAttribute('aria-valuenow', '3');
+		await expect(bar(first)).toHaveAttribute('data-level', '3');
 		await page.waitForTimeout(500);
 		expect(Math.abs((await top()) - before)).toBeLessThan(4);
 		await expect(first.locator('.ai-message')).not.toContainText('实际计算常先用小基组试跑');
 		// Back the other way: 全文.
 		await zoomWheel(held, -240, 2);
-		await expect(bar(first)).toHaveAttribute('aria-valuenow', '1');
+		await expect(bar(first)).toHaveAttribute('data-level', '1');
 
 		// ⌘F: words 简述 leaves out found; gone to, their paragraph opened in place.
 		await to(first, '简述');
@@ -334,9 +360,11 @@ async function shots(page: Page, answer: Locator, width: number): Promise<void> 
 	await both('open');
 	// Half way from 简述 to 要点 (the thumb between them), caught while the wheel holds it there.
 	await zoomWheel(part(answer, '基组'), 100);
-	await answer.locator('.ai-fold-line').screenshot({ path: `${SHOTS}/${width}-bar-moving.png` });
+	await answer.locator('.ai-answer-row').screenshot({ path: `${SHOTS}/${width}-bar-moving.png` });
 	await page.waitForTimeout(400);
-	await both('bar', answer.locator('.ai-fold-line'));
+	await bar(answer).click();
+	await both('bar', panel(page));
+	await page.keyboard.press('Escape');
 	// The ⋯ menu at 新回答默认层级.
 	await more(page).click();
 	await defaultItem(page).click();
@@ -428,16 +456,26 @@ test('with a cheap model: asked only when AI 折得更准 is clicked; what it wr
 		await expect(pane(page).locator('.ai-effort')).toBeVisible();
 		const answer = await sample(page);
 		const text = answer.locator('.ai-message');
-		const line = answer.locator('.ai-fold-line');
+		const line = panel(page);
 		// 全文: nothing asked, nothing to ask.
+		await bar(answer).click();
 		await expect(line.getByRole('button', { name: 'AI 折得更准' })).toHaveCount(0);
+		await page.keyboard.press('Escape');
 		// Folded: by the rules, nothing asked till AI 折得更准 is clicked.
 		await to(answer, '简述');
-		await expect(text).toContainText('Hartree-Fock（HF）方法把多电子波函数近似成一个 Slater 行列式。…');
+		await expect(text).toContainText('Hartree-Fock（HF）方法把多电子波函数近似成一个 Slater 行列式。');
 		expect(model.asked).toHaveLength(0);
+		await bar(answer).click();
 		await line.getByRole('button', { name: 'AI 折得更准' }).click();
+		// The panel shut; opened again, said to be AI 概括, nothing more to ask.
+		await expect(line).toHaveCount(0);
+		await expect(bar(answer).locator('.ai-fold-pick-ai')).toHaveCount(1);
+		await bar(answer).click();
 		await expect(line.locator('.ai-fold-tag')).toHaveText('AI 概括');
 		await expect(line.getByRole('button', { name: 'AI 折得更准' })).toHaveCount(0);
+		await page.keyboard.press('Escape');
+		// Said in the row too: its sparkle by the level.
+		await expect(bar(answer).locator('.ai-fold-pick-ai')).toHaveCount(1);
 		await expect(text).toContainText('HF 把多电子波函数近似成一个行列式。每个电子只感受平均场。');
 		expect(model.asked).toHaveLength(1);
 		// The pleasantries and code not asked about; each paragraph's sentences numbered.
@@ -446,17 +484,24 @@ test('with a cheap model: asked only when AI 折得更准 is clicked; what it wr
 		expect(model.asked[0]).toContain('[U0] paragraph\n  0: Hartree-Fock（HF）方法把多电子波函数近似成一个 Slater 行列式。');
 		await to(answer, '一句话');
 		await expect(text).toContainText('HF 用平均场近似多电子问题，再用自洽场迭代求解。');
+		await bar(answer).click();
 		await expect(line.locator('.ai-fold-tag')).toHaveText('AI 概括');
+		await page.keyboard.press('Escape');
 		// 关键句: the sentence it picked, as written; not said to be its words.
 		await to(answer, '关键句');
-		await expect(text).toContainText('如果把电子之间的相互作用平均化，每个电子就只感受到其他电子的平均场，因此问题可以化成一组单电子方程。…');
+		await expect(text).toContainText('如果把电子之间的相互作用平均化，每个电子就只感受到其他电子的平均场，因此问题可以化成一组单电子方程。');
+		await expect(chips(answer).first()).toBeVisible();
+		await bar(answer).click();
 		await expect(line.locator('.ai-fold-tag')).toHaveCount(0);
+		await page.keyboard.press('Escape');
 		// Kept: after a reload, read from the conversation, not asked again.
 		await page.reload();
 		await page.locator('#side-tab-ai').click();
 		const again = answers(page).first();
 		await to(again, '要点');
-		await expect(again.locator('.ai-fold-tag')).toHaveText('AI 概括');
+		await bar(again).click();
+		await expect(line.locator('.ai-fold-tag')).toHaveText('AI 概括');
+		await page.keyboard.press('Escape');
 		await expect(again.locator('.ai-message')).toContainText('HF 把多电子波函数近似成一个行列式。');
 		expect(model.asked).toHaveLength(1);
 	} finally {

@@ -41,7 +41,9 @@ export type Reply = { key: string; head: ReplyHead | null; items: ConversationIt
 /** A line where the AI or its model changed: before what was said with the new one. */
 export type SwitchLine = { id: string; agent: string; model: string };
 
-type ItemRow = { item: ConversationItem; attachments?: Attachment[] };
+type Changed = Extract<ConversationItem, { kind: 'changes' }>;
+/** An item's row; an answer's, with the files the turn made (`attachments`) and what it changed (`changes`) under it. */
+type ItemRow = { item: ConversationItem; attachments?: Attachment[]; changes?: Changed };
 /**
  * A turn the author asked other AIs too (AlsoTabs.tsx), begun by `id`: `tabs`, over its answer (and, another AI's tab
  * chosen, that one's answer); `foot`, under the main AI's answer while its tab is chosen (让主 AI 汇总).
@@ -169,19 +171,29 @@ function layTurn(rows: Row[], allOwn: ConversationItem[], begun: { user: UserIte
 	foot();
 }
 
-/** Keep live output visible. Once a turn ends, put its files beneath its last answer, when it has one. */
+/**
+ * Keep live output visible. Once a turn ends, put its files beneath its last answer, when it has one; and what it
+ * changed (✎ 改了 3 个文件, come after that answer) at the end of the row under it, not on a line of its own.
+ */
 function placeAttachments(rows: Row[]): Row[] {
 	let turn: UserItem | undefined;
 	let answer: ItemRow | undefined;
 	let files: Attachment[] = [];
-	const moved = new Set<Attachment>();
+	let changed: Changed | undefined;
+	const moved = new Set<ConversationItem>();
 	function finish(historical: boolean): void {
-		if (answer && files.length && (historical || turn?.turn?.endedAt || !turn?.turn)) {
+		const over = historical || Boolean(turn?.turn?.endedAt) || !turn?.turn;
+		if (answer && files.length && over) {
 			answer.attachments = files;
 			for (const file of files) moved.add(file);
 		}
+		if (answer && changed && over) {
+			answer.changes = changed;
+			moved.add(changed);
+		}
 		answer = undefined;
 		files = [];
+		changed = undefined;
 	}
 	for (const row of rows) {
 		if (!('item' in row)) continue;
@@ -189,11 +201,15 @@ function placeAttachments(rows: Row[]): Row[] {
 		if (begins(item)) {
 			finish(true);
 			turn = item;
-		} else if (turn && item.kind === 'message') answer = row;
-		else if (turn && item.kind === 'attachment') files.push(item);
+		} else if (turn && item.kind === 'message') {
+			answer = row;
+			changed = undefined;
+		} else if (turn && item.kind === 'attachment') files.push(item);
+		// What it changed, after its answer (one only: a second one is said on a line of its own).
+		else if (turn && item.kind === 'changes' && answer && !changed) changed = item;
 	}
 	finish(false);
-	return moved.size ? rows.filter((row) => !('item' in row && row.item.kind === 'attachment' && moved.has(row.item))) : rows;
+	return moved.size ? rows.filter((row) => !('item' in row && moved.has(row.item))) : rows;
 }
 
 /** The turn an item is of: what began it (its id), or null (said before any turn). */
@@ -246,7 +262,7 @@ export function rowOfItem(rows: Row[], id: string): { index: number; folded: str
 		const head = index >= 0 ? (rows[index] as { reply: Reply }).reply.head : null;
 		return { index, folded: head && !head.open ? head.id : null };
 	}
-	const index = rows.findIndex((row) => ('item' in row ? row.item.id === id || Boolean(row.attachments?.some((file) => file.id === id)) : 'reply' in row && row.reply.items.some((item) => item.id === id)));
+	const index = rows.findIndex((row) => ('item' in row ? row.item.id === id || row.changes?.id === id || Boolean(row.attachments?.some((file) => file.id === id)) : 'reply' in row && row.reply.items.some((item) => item.id === id)));
 	const row = rows[index];
 	const folded = row && 'reply' in row && row.reply.head && !row.reply.head.open ? row.reply.head.id : null;
 	return { index, folded };

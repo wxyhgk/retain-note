@@ -62,7 +62,8 @@ test('a turn: its clock while it goes; done, its capsule (执行过程 · how ma
 	// Under its answer: who answered, how long (with steps: no rate), what it used.
 	await expect(answer.locator('.ai-answer-meta')).toHaveText('Claude · Small · 3秒');
 	const pill = answer.locator('.ai-usage-pill');
-	await expect(pill).toHaveText('消耗 12.4K');
+	await expect(pill).toHaveText('12.4K');
+	await expect(pill).toHaveAttribute('aria-label', '消耗 12.4K');
 	await pill.click();
 	const panel = page.locator('.ai-usage-panel');
 	await expect(panel).toContainText('12,420');
@@ -108,7 +109,7 @@ test('a turn: its clock while it goes; done, its capsule (执行过程 · how ma
 	await expect(pane(page).locator('.activity-capsule-time')).toHaveText(' · 3 秒');
 	await expect(pane(page).locator('.activity-capsule-label')).toHaveAttribute('aria-expanded', 'false');
 	await expect(pane(page).locator('.ai-switched')).toHaveText('换成了 Claude · Large');
-	await expect(pane(page).locator('.ai-answer', { hasText: '读完了' }).locator('.ai-usage-pill')).toHaveText('消耗 12.4K');
+	await expect(pane(page).locator('.ai-answer', { hasText: '读完了' }).locator('.ai-usage-pill')).toHaveText('12.4K');
 });
 
 test('a turn stopped on a step: folded as it stops (the author’s call: not left open, as codeg leaves it), 已停止 still shown; its capsule opens it, the step cut off there', async ({ page }) => {

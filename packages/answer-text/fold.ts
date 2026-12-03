@@ -491,6 +491,13 @@ export function ruleLadder(cut: Cut): Ladder {
 /** After what was cut short: a space before it after Latin words, none after Chinese. */
 export const more = (head: string) => (CJK_END.test(head) ? '…' : ' …');
 
+/**
+ * What a fold drawn in the panel puts after what it cut short (render's `marker`), in place of `…`: a character no
+ * answer writes (Unicode's private use), that the panel draws as a chip saying the part folds more (ai-streamdown.tsx
+ * rehypeAnswer), so a fold is not read as the AI trailing off.
+ */
+export const FOLDED_MARK = '\uE0F7';
+
 /** What a block that is not a unit is, in a line (要点): code's lines, a table's rows, a formula, a plugin's block. */
 function blockLine(b: Block): string {
 	const lines = b.source.split('\n').length;
@@ -510,9 +517,12 @@ const headingText = (source: string) => plain(source.replace(/^\s{0,3}#{1,6}\s+/
  * `open`: the parts opened in place, as TextFold's reader opens a paragraph clicked (its `localLevel`): each such part
  * as written whatever the level (`u3` a unit, its nested items with it; `b5` a block that is not one: code, a table, a
  * formula; `h2` a heading: its section, every part of it till the next heading as high or higher). Each part shown is in
- * `originals` with its key, whether it is open, and what it stands for as written.
+ * `originals` with its key, whether it is open, and what it stands for as written. `marker`: put after what was cut
+ * short instead of … (the panel's FOLDED_MARK).
  */
-export function render(cut: Cut, ladder: Ladder, level: number, open: ReadonlySet<string> = new Set()): Folded {
+export function render(cut: Cut, ladder: Ladder, level: number, open: ReadonlySet<string> = new Set(), { marker }: { marker?: string } = {}): Folded {
+	/** After what was cut short: `marker` when given, else … (`more`). */
+	const after = (head: string) => marker ?? more(head);
 	const total = words(cut.markdown);
 	const base = { total, source: ladder.source, ...(ladder.model ? { model: ladder.model } : {}) };
 	const out: string[] = [];
@@ -543,7 +553,7 @@ export function render(cut: Cut, ladder: Ladder, level: number, open: ReadonlySe
 		const rung = ladder.rungs[unit.id];
 		if (!rung) return null;
 		const [text, hidden] = level === 2 ? [rung.key, rung.cut.key] : level === 3 ? [rung.brief, rung.cut.brief] : [rung.takeaway, rung.cut.takeaway];
-		return text ? text + (hidden ? more(text) : '') : null;
+		return text ? text + (hidden ? after(text) : '') : null;
 	};
 	if (level <= 1) {
 		// As written; its parts known (what a level's change moves, where a click is).
@@ -556,7 +566,9 @@ export function render(cut: Cut, ladder: Ladder, level: number, open: ReadonlySe
 	}
 	if (level >= 5) {
 		// The answer in a line, and what it is about: each standing for the whole answer.
-		if (ladder.gist) put(ladder.gist, cut.markdown.trim(), 'gist');
+		// (The rules' gist says it was cut short with its own …: the marker for it.)
+		const gist = marker && ladder.source === 'rule' ? ladder.gist.replace(/ ?…$/u, marker) : ladder.gist;
+		if (gist) put(gist, cut.markdown.trim(), 'gist');
 		const headings = cut.blocks.filter((b) => b.kind === 'heading').map((b) => headingText(b.source)).filter(Boolean);
 		const topics = headings.length >= 2 ? headings : cut.units.filter((unit) => unit.depth === 0).map((unit) => ladder.rungs[unit.id]?.topic ?? '').filter(Boolean);
 		const unique = [...new Set(topics)].slice(0, 6);

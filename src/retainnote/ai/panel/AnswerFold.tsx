@@ -1,9 +1,9 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type Dispatch, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type SetStateAction } from 'react';
 
-import { AlignJustify, AlignLeft, Check, List, ListCollapse, Minus, Sparkles, TextQuote, type LucideIcon } from 'lucide-react';
+import { AlignJustify, AlignLeft, Check, ChevronDown, List, ListCollapse, Minus, Sparkles, TextQuote, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
-import { cutAnswer, FOLD_LEVELS, render, ruleLadder, worthFolding, type FoldLevel } from '@blog/answer-text/fold.ts';
+import { cutAnswer, FOLD_LEVELS, FOLDED_MARK, render, ruleLadder, worthFolding, type Folded, type FoldLevel } from '@blog/answer-text/fold.ts';
 import { hashText, modelLadder } from '@blog/answer-text/fold-model.ts';
 import { drawsLanguage } from '../../plugins';
 import { askModelFold, levelHint, levelName, moveAnswer, onMorph, pointAt, setFoldLevel, toggleOpenPart, useAnswerLevel, useFoldLevel, useModelFold, useNoModel, useOpenParts } from './answer-fold-state';
@@ -11,6 +11,7 @@ import { useItems } from './item-base';
 import { AnswerBody } from './ServerAnswer';
 import { LEAVE_END } from './stick-to-end';
 import { DropdownMenuItem, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from '../../ui/dropdown-menu';
+import { Popover, PopoverContent, PopoverTrigger } from '../../ui/popover';
 
 /**
  * 回答折叠 (after TextFold, Apache-2.0: THIRD_PARTY_NOTICES.md; its reader's ways, textfold/web/reader.js, reader.css):
@@ -69,19 +70,45 @@ function hold(box: HTMLElement, anchor: { element: Element | null; key: string |
 
 type Before = { rects: Map<string, DOMRect>; ghosts: Map<string, HTMLElement>; height: number; anchor: { element: Element | null; key: string | null; top: number } | null };
 
-export function FoldedAnswer({ id, text, shown, live }: { id: string; text: string; shown: string; live: boolean }) {
+/**
+ * An answer's fold, as its body (FoldedAnswer) and the row under it (FoldPicker) both read it: its level, the parts
+ * opened, the fold drawn (null: not folded at all: written still, short, or `off`, a note on a turn's timeline); whether
+ * a model wrote it, asking one; a gesture's position between the levels while it goes on.
+ */
+export type AnswerFold = {
+	id: string;
+	level: FoldLevel;
+	folded: Folded | null;
+	byModel: boolean;
+	model: ReturnType<typeof useModelFold>;
+	noModel: ReturnType<typeof useNoModel>;
+	conversation: string | null;
+	position: number | null;
+	setPosition: Dispatch<SetStateAction<number | null>>;
+};
+
+export function useAnswerFold(id: string, text: string, live: boolean, off = false): AnswerFold {
 	const { conversation } = useItems();
 	const level = useAnswerLevel(id);
 	const open = useOpenParts(id);
 	const noModel = useNoModel();
-	const cut = useMemo(() => (live ? null : cutAnswer(text, { picture: drawsLanguage })), [live, text]);
+	const cut = useMemo(() => (live || off ? null : cutAnswer(text, { picture: drawsLanguage })), [live, off, text]);
 	const rule = useMemo(() => (cut ? ruleLadder(cut) : null), [cut]);
-	// Worth a bar at all: long enough, and its 简述 hides enough of it.
+	// Worth folding at all: long enough, and its 简述 hides enough of it.
 	const worthy = useMemo(() => Boolean(cut && rule && worthFolding(text, render(cut, rule, 3).text)), [cut, rule, text]);
 	const model = useModelFold(conversation?.id, id, worthy && level > 1);
 	const hash = useMemo(() => (model.fold ? hashText(text) : ''), [model.fold, text]);
 	const byModel = Boolean(cut && model.fold && model.fold.hash === hash);
-	const folded = useMemo(() => (cut && rule && worthy ? render(cut, byModel ? modelLadder(cut, model.fold!) : rule, level, open) : null), [cut, rule, worthy, byModel, model.fold, level, open]);
+	// What it cut short marked so (FOLDED_MARK), drawn as a chip (ai-streamdown.tsx), not as a … read as the AI trailing off.
+	const folded = useMemo(() => (cut && rule && worthy ? render(cut, byModel ? modelLadder(cut, model.fold!) : rule, level, open, { marker: FOLDED_MARK }) : null), [cut, rule, worthy, byModel, model.fold, level, open]);
+	const [position, setPosition] = useState<number | null>(null);
+	return { id, level, folded, byModel, model, noModel, conversation: conversation?.id ?? null, position, setPosition };
+}
+
+/** An answer read at its level (its fold: useAnswerFold); `shown`, as written (so far). */
+export function FoldedAnswer({ fold, text, shown, live }: { fold: AnswerFold; text: string; shown: string; live: boolean }) {
+	const { id, level, folded, setPosition } = fold;
+	const worthy = folded !== null;
 	const drawn = folded ? folded.text : shown;
 	const holder = useRef<HTMLDivElement>(null);
 
@@ -182,8 +209,7 @@ export function FoldedAnswer({ id, text, shown, live }: { id: string; text: stri
 	};
 	useEffect(() => () => window.clearTimeout(clickTimer.current), []);
 
-	// ——— ⌘ (Ctrl) + the wheel, a pinch: one continuous position, at rest at the nearer level. ———
-	const [position, setPosition] = useState<number | null>(null);
+	// ——— ⌘ (Ctrl) + the wheel, a pinch: one continuous position (its picker's thumb follows it), at rest at the nearer level. ———
 	const gesture = useRef<{ pos: number; start: number; point: { x: number; y: number }; timer: number } | null>(null);
 	const levelNow = useRef(level);
 	levelNow.current = level;
@@ -248,33 +274,86 @@ export function FoldedAnswer({ id, text, shown, live }: { id: string; text: stri
 		};
 	}, [id, worthy]);
 
-	const written = Boolean(folded && byModel && level >= 3);
-	const better = noModel === 'no-model' ? t('设好便宜的模型，就能让 AI 折这条回答') : t('让便宜的模型折这条回答（只问一次，存在对话里）');
 	return (
 		<div ref={outer} className="ai-fold-answer" onPointerEnter={() => pointAt(id)}>
 			<div ref={holder} className="ai-fold-body" data-fold={folded && level > 1 ? level : undefined} onClick={onClick}>
 				{/* The whole answer, finished: as the server drew it, once it has (ServerAnswer.tsx). */}
 				<AnswerBody id={id} text={text} drawn={drawn} live={live} whole={!folded || level === 1} originals={folded?.originals} />
 			</div>
-			{folded && (
-				<div className="ai-fold-line">
-					<FoldBar id={id} level={level} position={position} />
-					{level > 1 && <span className="ai-fold-count">{t('{shown} / {total} 字', { shown: folded.shown, total: folded.total })}</span>}
-					{written && (
-						<span className="ai-fold-tag" title={t('由 {model} 概括，不是 AI 的原话', { model: folded.model ?? '' })}>
-							{t('AI 概括')}
-						</span>
-					)}
-					{model.asking && <span className="ai-fold-wait">{t('正在折…')}</span>}
-					{level > 1 && !byModel && !model.asking && noModel !== 'off' && conversation && (
-						<button type="button" className="ai-unfold ai-fold-better" title={model.why === 'failed' ? t('上次没折成：{error}', { error: model.error ?? '' }) : better} onClick={() => askModelFold(conversation.id, id)}>
-							<Sparkles aria-hidden />
-							{model.why === 'failed' ? t('再让 AI 折') : t('AI 折得更准')}
-						</button>
-					)}
-				</div>
-			)}
 		</div>
+	);
+}
+
+/**
+ * In the row under an answer that folds (Items.tsx, `ai.answer.fold`): its level, said (关键句 ⌄); opened, a small panel
+ * of the rest: the bar of the five levels (dragged, clicked, ← →), what each shows, how much of it is shown, AI 概括 when a
+ * model wrote it, else AI 折得更准. Shut by Esc or a click elsewhere (Radix Popover). A change keeps the picker where it
+ * is on the screen (the answer above it grows or shrinks).
+ */
+export function FoldPicker({ fold, onOpenChange, ...attrs }: { fold: AnswerFold; onOpenChange?(open: boolean): void; 'data-ui-id'?: string }) {
+	const { id, level, folded, byModel, model, noModel, conversation, position } = fold;
+	const trigger = useRef<HTMLButtonElement>(null);
+	const [open, setOpen] = useState(false);
+	if (!folded) return null;
+	const written = byModel && level >= 3;
+	const Icon = ICONS[level];
+	const better = noModel === 'no-model' ? t('设好便宜的模型，就能让 AI 折这条回答') : t('让便宜的模型折这条回答（只问一次，存在对话里）');
+	return (
+		<Popover
+			open={open}
+			onOpenChange={(next) => {
+				setOpen(next);
+				onOpenChange?.(next);
+			}}
+		>
+			<PopoverTrigger asChild>
+				<button
+					{...attrs}
+					ref={trigger}
+					type="button"
+					className={`ai-fold-pick${level > 1 ? ' is-folded' : ''}`}
+					data-level={level}
+					aria-label={t('这条回答的折叠层级：{level}', { level: levelName(level) })}
+					title={written ? t('{level}（由 {model} 概括，不是 AI 的原话）', { level: levelName(level), model: folded.model ?? '' }) : t('{level}：{hint}（⌥1–⌥5）', { level: levelName(level), hint: levelHint(level) })}
+				>
+					<Icon aria-hidden />
+					<span className="ai-fold-pick-name">{levelName(level)}</span>
+					{written && <Sparkles aria-hidden className="ai-fold-pick-ai" />}
+					<ChevronDown aria-hidden className="ai-fold-pick-chevron" />
+				</button>
+			</PopoverTrigger>
+			<PopoverContent bare className="ai-fold-panel" side="top" align="start" sideOffset={6} collisionPadding={8} onOpenAutoFocus={(event) => event.preventDefault()}>
+				<div className="ai-fold-line">
+					<FoldBar id={id} level={level} position={position} anchor={trigger} />
+					{level > 1 && <span className="ai-fold-count">{t('{shown} / {total} 字', { shown: folded.shown, total: folded.total })}</span>}
+				</div>
+				<p className="ai-fold-what">
+					<span className="ai-fold-what-name">{levelName(level)}</span>
+					{levelHint(level)}
+				</p>
+				{(written || model.asking || (level > 1 && !byModel && noModel !== 'off' && conversation)) && (
+					<div className="ai-fold-line ai-fold-extra">
+						{written && (
+							<span className="ai-fold-tag" title={t('由 {model} 概括，不是 AI 的原话', { model: folded.model ?? '' })}>
+								{t('AI 概括')}
+							</span>
+						)}
+						{model.asking && <span className="ai-fold-wait">{t('正在折…')}</span>}
+						{level > 1 && !byModel && !model.asking && noModel !== 'off' && conversation && (
+							<button type="button" className="ai-unfold ai-fold-better" title={model.why === 'failed' ? t('上次没折成：{error}', { error: model.error ?? '' }) : better} onClick={() => {
+									// Shut: the answer folds anew under it (or, no cheap model, where one is chosen opens: 设置).
+									setOpen(false);
+									onOpenChange?.(false);
+									askModelFold(conversation, id);
+								}}>
+								<Sparkles aria-hidden />
+								{model.why === 'failed' ? t('再让 AI 折') : t('AI 折得更准')}
+							</button>
+						)}
+					</div>
+				)}
+			</PopoverContent>
+		</Popover>
 	);
 }
 
@@ -285,7 +364,7 @@ const ICONS: Record<FoldLevel, LucideIcon> = { 1: AlignJustify, 2: TextQuote, 3:
  * raised thumb under its level that follows a drag (the answer moving through the levels as it goes) or a gesture over
  * the answer; let go, at the nearer level. A click jumps; ← → step. Its own place on the screen kept through a change.
  */
-function FoldBar({ id, level, position }: { id: string; level: FoldLevel; position: number | null }) {
+function FoldBar({ id, level, position, anchor }: { id: string; level: FoldLevel; position: number | null; anchor: { current: Element | null } }) {
 	const bar = useRef<HTMLDivElement>(null);
 	const [dragged, setDragged] = useState<number | null>(null);
 	const drag = useRef<{ x: number; moved: boolean } | null>(null);
@@ -296,7 +375,8 @@ function FoldBar({ id, level, position }: { id: string; level: FoldLevel; positi
 		const each = (box.width - 4) / 5;
 		return clampLevel(1 + (x - box.left - 2 - each / 2) / each);
 	};
-	const to = (n: FoldLevel) => moveAnswer(id, n, bar.current);
+	// Held where it is on the screen through the change: the picker in the row (the bar is over it, apart).
+	const to = (n: FoldLevel) => moveAnswer(id, n, anchor.current ?? bar.current);
 	const down = (event: ReactPointerEvent<HTMLDivElement>) => {
 		if (event.button !== 0) return;
 		bar.current!.setPointerCapture(event.pointerId);

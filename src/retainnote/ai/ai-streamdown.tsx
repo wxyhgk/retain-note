@@ -13,6 +13,7 @@ import { citationsInText, linesLabel } from '@blog/document/note-citations.ts';
 import { checkCited } from './cited-lines.ts';
 import { blockClass, displayBlocks, withOriginals } from '@blog/answer-text/display-blocks.ts';
 import { looksLikePath } from '@blog/answer-text/paths.ts';
+import { FOLDED_MARK } from '@blog/answer-text/fold.ts';
 import { chipTitle, indexOf, isLongCell, linkKind, pageAt, pageOfCode, pictureSource, pictureWords, refWords, TITLE_MARKS, widthAfter, type PageIndex, type PageRef } from '@blog/answer-text/references.ts';
 import { cellText, tableRows } from './ai-markdown';
 import { useCopied } from './panel/copy-button';
@@ -146,6 +147,7 @@ function eachElement(node: HastRoot | HastElement, visit: (child: HastElement, p
 function rehypeAnswer(options: { pages?: string } = {}) {
 	return (tree: HastRoot) => {
 		joinWords(tree);
+		foldMarks(tree);
 		eachElement(tree, (node, parent, at) => {
 			// A formula, its TeX kept to be drawn (MathView) and for what is copied of it.
 			if (node.tagName === 'code' && classes(node).includes('language-math')) {
@@ -207,6 +209,21 @@ function rehypeAnswer(options: { pages?: string } = {}) {
 		citeLines(tree, index);
 		linkPages(tree, index);
 	};
+}
+
+/**
+ * Where a fold (回答折叠) cut a part short (fold.ts FOLDED_MARK): a quiet chip, ⋯ drawn by CSS (not copied with a
+ * selection, not found by ⌘F), saying the part folds more and opens clicked, as a part does (AnswerFold.tsx): not a …
+ * read as the AI trailing off.
+ */
+function foldMarks(tree: HastRoot): void {
+	eachWords(tree, (value) => {
+		if (!value.includes(FOLDED_MARK)) return null;
+		return value.split(FOLDED_MARK).flatMap((words, at): ElementContent[] => [
+			...(at > 0 ? [element('span', { className: ['ai-fold-more'], role: 'img', ariaLabel: t('还有，折起来了'), title: t('还有，折起来了：点这一段展开') })] : []),
+			...(words ? [text(words)] : []),
+		]);
+	});
 }
 
 /** Each citation of the notes' lines a chip (CiteChip), as written kept for a copy. */

@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { Database } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { TurnRecord, TurnUsage } from '@blog/agent-protocol/conversation.ts';
@@ -65,10 +64,11 @@ export function SwitchRow({ line }: { line: SwitchLine }) {
 }
 
 /**
- * Under the answer that ends a turn: who answered (the AI, the model), how long it took, how fast it wrote (only for a
- * turn that did nothing but answer: with steps, the time is theirs too); what it used, opened.
+ * Under the answer that ends a turn, in its row: who answered (the AI, the model), how long it took, how fast it wrote
+ * (only for a turn that did nothing but answer: with steps, the time is theirs too), what it used (opened: how). Where
+ * the row is short of room it is what gives way: cut short with …, all of it said on hover (never on lines of its own).
  */
-export function AnswerDetails({ turn, worked, extra = '', ...attrs }: { turn: TurnRecord; worked: boolean; extra?: string; 'data-ui-id'?: string }) {
+export function AnswerDetails({ turn, worked, extra = '', onOpenChange, ...attrs }: { turn: TurnRecord; worked: boolean; extra?: string; onOpenChange?(open: boolean): void; 'data-ui-id'?: string }) {
 	const took = tookOf(turn);
 	const usage = turn.usage;
 	const rate = !worked && took && usage?.tokens && usage.output > 0 ? usage.output / (took / 1000) : null;
@@ -77,9 +77,10 @@ export function AnswerDetails({ turn, worked, extra = '', ...attrs }: { turn: Tu
 		...(took !== null ? [<Duration key="took" parts={durationParts(took)} />] : []),
 		...(rate !== null ? [t('{rate} tok/s', { rate: perSecond(rate) })] : []),
 	];
-	// After the buttons, or on a line of its own under them when the panel is narrow (never squeezed into a few letters).
+	const used = usage && (usage.tokens || usage.cost) ? usedWords(usage) : '';
+	const said = [...[turn.agent?.name, turn.model?.name].filter(Boolean), ...(took !== null ? [durationText(took)] : []), ...(rate !== null ? [t('{rate} tok/s', { rate: perSecond(rate) })] : []), ...(used ? [t('消耗 {used}', { used })] : []), ...(extra ? [extra] : [])].join(' · ');
 	return (
-		<span className="ai-answer-details" {...attrs}>
+		<span className="ai-answer-details" title={said} {...attrs}>
 			<span className="ai-answer-meta">
 				{parts.map((part, at) => (
 					<span key={at}>
@@ -88,23 +89,30 @@ export function AnswerDetails({ turn, worked, extra = '', ...attrs }: { turn: Tu
 					</span>
 				))}
 			</span>
-			{usage && (usage.tokens || usage.cost) && <UsagePill usage={usage} model={turn.model?.name ?? ''} />}
+			{used && parts.length > 0 && (
+				<span className="ai-answer-sep" aria-hidden>
+					·
+				</span>
+			)}
+			{used && <UsagePill usage={usage!} model={turn.model?.name ?? ''} used={used} {...(onOpenChange ? { onOpenChange } : {})} />}
 			{extra && <span className="ai-answer-team-spent">{extra}</span>}
 		</span>
 	);
 }
 
-/** 消耗 12.3K: opened, what the turn used (as its agent said it): the model, the cache hit, each kind of token, the cost. */
-function UsagePill({ usage, model }: { usage: TurnUsage; model: string }) {
+/** What a turn used, short: its tokens (12.4K), else its cost. */
+const usedWords = (usage: TurnUsage) => (usage.tokens ? shortTokens(allTokens(usage)) : costText(usage.cost!));
+
+/** 12.3K (消耗, said on hover): opened, what the turn used (as its agent said it): the model, the cache hit, each kind of token, the cost. */
+function UsagePill({ usage, model, used, onOpenChange }: { usage: TurnUsage; model: string; used: string; onOpenChange?(open: boolean): void }) {
 	const prompt = promptTokens(usage);
 	const hit = usage.tokens ? cacheHitPercent(usage.cacheRead, prompt) : null;
 	const said = usage.model && usage.model !== model ? `${model ? `${model}（${usage.model}）` : usage.model}` : model;
 	return (
-		<Popover>
+		<Popover {...(onOpenChange ? { onOpenChange } : {})}>
 			<PopoverTrigger asChild>
-				<button type="button" className="ai-usage-pill" title={t('这一轮用了多少')}>
-					<Database aria-hidden />
-					{usage.tokens ? t('消耗 {tokens}', { tokens: shortTokens(allTokens(usage)) }) : costText(usage.cost!)}
+				<button type="button" className="ai-usage-pill" title={t('这一轮用了多少')} aria-label={t('消耗 {used}', { used })}>
+					{used}
 				</button>
 			</PopoverTrigger>
 			<PopoverContent align="start" side="top" sideOffset={6} collisionPadding={8} className="ai-usage-panel w-[260px] p-3" onOpenAutoFocus={(event) => event.preventDefault()}>
