@@ -1,5 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { chmod, readFile, stat, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 
 import { readSettings, updateSettings } from '@blog/kernel/settings-file.mjs';
 import presets from './model-presets.json' with { type: 'json' };
@@ -111,7 +113,34 @@ const PI_BEFORE = { deepseek: 'deepseek', 'moonshotai-cn': 'moonshot', 'kimi-cod
 const CODEX_BEFORE = { openai: 'openai', openrouter: 'openrouter', custom: 'custom' };
 
 /** Whether the settings still have those of before (`panelModels`) and none of now. */
-const before = (settings) => !settings.aiServices && Boolean(settings.panelModels && typeof settings.panelModels === 'object');
+const before = (settings) => !settings.aiServices && hasOld(settings);
+/** Whether the settings still have those of before at all (beside those of now: a migration cut off, never done twice). */
+const hasOld = (settings) => Boolean(settings.panelModels && typeof settings.panelModels === 'object');
+
+/**
+ * Where the settings are kept as they were before their services were taken in (`panelModels`, with its keys): beside
+ * them, named as settings are (out of git: `.*-settings.json`; kept from the AIs' commands as the settings are).
+ */
+export const backupFileOf = (settingsFile) => join(dirname(settingsFile), '.retainnote-before-services-settings.json');
+
+/**
+ * The settings file copied as it is, once, before it is first written as now: readable by the author alone, as it is;
+ * never written over (a later run, the settings changed since, leaves the first copy). Not made: the migration is not
+ * done (a key could be lost).
+ */
+export async function backUpBefore(settingsFile) {
+	const backup = backupFileOf(settingsFile);
+	const [text, { mode }] = await Promise.all([readFile(settingsFile, 'utf8'), stat(settingsFile)]);
+	try {
+		await writeFile(backup, text, { mode: 0o600, flag: 'wx' });
+	} catch (error) {
+		if (error?.code === 'EEXIST') return backup;
+		throw error;
+	}
+	// The umask aside: as the settings file's own.
+	await chmod(backup, mode & 0o777);
+	return backup;
+}
 
 /**
  * The services of the settings of before (Claude Code's, pi's, Codex's), as one list: the same address and key once,
@@ -206,8 +235,10 @@ export function servicesIn(settings) {
  * service of before named by the service it is now.
  */
 export function migrateSettings(settings) {
-	if (!before(settings)) return settings;
+	if (!hasOld(settings)) return settings;
 	const { panelModels: _gone, ...rest } = settings;
+	// Both there (written as now, the old not let go): those of now as they are, the old not taken in again.
+	if (settings.aiServices) return rest;
 	const { services, last } = fromBefore(settings);
 	const cheap = object(settings.cheapModel);
 	const named = cheap.use === 'service' ? services.find((entry) => entry.legacy.includes(text(cheap.service))) : null;
@@ -318,8 +349,11 @@ export class AiServices {
 	/** The services as kept; those of before taken in and written as now, once. */
 	async kept() {
 		const settings = await readSettings(this.settingsFile);
-		if (before(settings)) await updateSettings(this.settingsFile, migrateSettings);
-		return servicesIn(before(settings) ? await readSettings(this.settingsFile) : settings);
+		if (!hasOld(settings)) return servicesIn(settings);
+		// Copied first (once), then written as now in one go (the whole file put in place of the old: settings-file.mjs).
+		await backUpBefore(this.settingsFile);
+		await updateSettings(this.settingsFile, migrateSettings);
+		return servicesIn(await readSettings(this.settingsFile));
 	}
 
 	async #write(change) {

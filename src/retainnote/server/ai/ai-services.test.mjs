@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { AiServices, CODEX_KEY_ENV, OPENCODE_KEY_ENV, migrateSettings, piProviderOf, piProvidersIn, servicesIn } from './ai-services.mjs';
+import { AiServices, backupFileOf, CODEX_KEY_ENV, OPENCODE_KEY_ENV, migrateSettings, piProviderOf, piProvidersIn, servicesIn } from './ai-services.mjs';
 import { fakeService } from '../../../../tests/e2e/fake-agents/fake-service.mjs';
 
 // 设置 › AI › 服务 (ai-services.mjs): one list of services, each tried by the three APIs, used by every AI that speaks
@@ -193,4 +193,31 @@ test('a service as pi’s provider: the API pi speaks to it by, its models with 
 	const { file, services } = await settingsAt(t, { aiServices: { services: [service] } });
 	await services.kept();
 	assert.deepEqual(piProvidersIn(file).map(([id]) => id), ['svc-1']);
+});
+
+test('the settings of before copied once beside them (their keys with them, as private as they are) before they are first written as now; a migration cut off not done twice', async (t) => {
+	const before = { panelModels: { provider: 'deepseek', services: { deepseek: { apiKey: 'sk-ds' } }, pi: { keys: { 'moonshotai-cn': 'sk-kimi' } } }, locale: 'zh-CN' };
+	const { file, services, saved } = await settingsAt(t, before);
+	await chmod(file, 0o600);
+	await services.kept();
+	const backup = backupFileOf(file);
+	assert.match(backup, /\/\.retainnote-before-services-settings\.json$/u);
+	assert.deepEqual(JSON.parse(await readFile(backup, 'utf8')), before);
+	assert.equal((await stat(backup)).mode & 0o777, (await stat(file)).mode & 0o777);
+	assert.equal((await stat(backup)).mode & 0o777, 0o600);
+	// Written in one go: the whole file put in place, nothing half-written left beside it.
+	assert.deepEqual((await readdir(join(file, '..'))).filter((name) => name.endsWith('.tmp')), []);
+	assert.equal((await saved()).panelModels, undefined);
+
+	// Old settings again (put back by hand): the copy of the first stays as it was.
+	await writeFile(file, JSON.stringify({ panelModels: { services: { kimi: { apiKey: 'sk-later' } } } }));
+	await services.kept();
+	assert.deepEqual(JSON.parse(await readFile(backup, 'utf8')), before);
+
+	// Both there (a write of now with the old not let go): those of now kept as they are, the old not taken in again.
+	const now = { aiServices: { services: [{ id: 'svc-1', preset: 'deepseek', baseUrl: 'https://api.deepseek.com', apiKey: 'sk-now', protocols: { chat: true } }], last: {} } };
+	await writeFile(file, JSON.stringify({ ...now, panelModels: before.panelModels }));
+	const kept = await services.kept();
+	assert.deepEqual(kept.services.map((entry) => entry.id), ['svc-1']);
+	assert.deepEqual(await saved(), now);
 });

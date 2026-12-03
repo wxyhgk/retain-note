@@ -98,9 +98,9 @@ AI 面板的输入框和对话显示在 [ai-panel.md](ai-panel.md)。
 - **测试**：`src/retainnote/server/ai/ai-services.test.mjs`；`tests/e2e/ai-config-center.spec.ts`
 
 ### 以前的设置自动搬过来
-- **怎么用**：2026-12 以前 Claude Code、pi、Codex 各有各的服务设置（`panelModels`：Claude Code 选的一家和它的 key、pi 每家的 key、Codex 的几家服务）。第一次读设置时自动合成一份「服务」：同一个地址、同一个 key 的只留一家；key 都留着；Codex 的服务 id 不变（它的对话认得）；以前的对话、便宜的模型的选择用旧名字（`claude:deepseek`、`pi:openai`）也还找得到（`legacy`）；各 AI 以前选的那家成了它新对话用的那家。合好写成新的样子，旧的 `panelModels` 不再留。搬过来的服务写着「还没检查」，接口按那家已知的算，点「改」再「保存」就重新查一遍。
-- **代码**：`src/retainnote/server/ai/ai-services.mjs`（`migrateSettings`、`fromBefore`、`findService`）
-- **测试**：`src/retainnote/server/ai/ai-services.test.mjs`（「settings of before taken in once」）；`tests/e2e/ai-services.spec.ts`（「settings of before taken in」）；`src/retainnote/server/capabilities/settings.test.mjs`
+- **怎么用**：2026-12 以前 Claude Code、pi、Codex 各有各的服务设置（`panelModels`：Claude Code 选的一家和它的 key、pi 每家的 key、Codex 的几家服务）。第一次读设置时自动合成一份「服务」：同一个地址、同一个 key 的只留一家；key 都留着；Codex 的服务 id 不变（它的对话认得）；以前的对话、便宜的模型的选择用旧名字（`claude:deepseek`、`pi:openai`）也还找得到（`legacy`）；各 AI 以前选的那家成了它新对话用的那家。合好写成新的样子，旧的 `panelModels` 不再留。改写之前先把原来的设置文件整个复制一份，放在它旁边的 `.retainnote-before-services-settings.json`：**里面有以前的 key**，和设置文件一样只有作者能读（权限照设置文件），名字是 `.*-settings.json`，不进 git、AI 的命令也碰不到；只写一次，以后再搬也不覆盖。复制不成就不搬。改写是整个文件一次换掉（先写临时文件再替换），中途断了也不会留下半个文件；新旧两样都在时（比如改写后旧的又被放回来），按新的算，旧的直接去掉，不会再合一遍。确认 key 都在了，这份可以自己删掉。搬过来的服务写着「还没检查」，接口按那家已知的算，点「改」再「保存」就重新查一遍。
+- **代码**：`src/retainnote/server/ai/ai-services.mjs`（`migrateSettings`、`fromBefore`、`findService`、`backUpBefore`、`backupFileOf`）；`packages/kernel/settings-file.mjs`（`updateSettings`：整个文件一次换掉）
+- **测试**：`src/retainnote/server/ai/ai-services.test.mjs`（「settings of before taken in once」「the settings of before copied once beside them」）；`tests/e2e/ai-services.spec.ts`（「settings of before taken in」）；`src/retainnote/server/capabilities/settings.test.mjs`
 
 ### 服务删掉以后
 - **怎么用**：删掉一家（先问），它的 key 一起删；新对话原来用它的 AI 改回自己的设置。正在用它的对话不会悄悄换到别家：再启动时说「这个对话用的服务「某某」已经删掉了：在模型菜单里换一个」。
