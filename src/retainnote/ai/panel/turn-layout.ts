@@ -8,6 +8,8 @@ import type { ConversationItem, TurnRecord } from '@blog/agent-protocol/conversa
  * it. The turn going on shows its steps; done, or stopped, it is folded to the capsule and the answer (or what it
  * ended with: 已停止, the files it changed), each opened again by its capsule (Transcript.tsx says which is open). A
  * turn stopped on a step folds too (the author's call, 2026-12-01: codeg would not, only its capsule being left).
+ * A turn something was said in during (插话) folds too (the author's call, 2026-12-03: codeg would not): folded, what was
+ * said stays under its capsule, the timeline it split folded into the capsule.
  * Where the AI or its model changed from the turn before, a line saying so. A turn the author asked other AIs too
  * (同时问几个 AI): tabs over its answer, the main AI's first (AlsoTabs.tsx); another's chosen, its answer in the tabs'
  * row, the main AI's not drawn meanwhile. The tasks its AI gave to other AIs are steps of its timeline
@@ -32,9 +34,10 @@ export type ReplyHead = { id: string; turn: TurnRecord | null; live: boolean; fo
  * A reply's steps (its timeline): under a capsule, or, after something said in between, going on from the one above.
  * `live`: its turn goes on (the latest turn, not ended); `tail`: the turn's last stretch, the one being written while it
  * goes on (what comes next joins it). A stretch something was said after is over, whatever its turn does: nothing in it
- * is 正在, no ring turns at its end (2026-12-03: 「正在思考」 and a turning ring left above an interjection).
+ * is 正在, no ring turns at its end (2026-12-03: 「正在思考」 and a turning ring left above an interjection). `of`: a stretch
+ * after the first, the capsule of its turn (its foot folds the whole turn).
  */
-export type Reply = { key: string; head: ReplyHead | null; items: ConversationItem[]; live: boolean; tail: boolean; turn: string | null };
+export type Reply = { key: string; head: ReplyHead | null; items: ConversationItem[]; live: boolean; tail: boolean; turn: string | null; of?: ReplyHead };
 /** A line where the AI or its model changed: before what was said with the new one. */
 export type SwitchLine = { id: string; agent: string; model: string };
 
@@ -125,8 +128,7 @@ function layTurn(rows: Row[], allOwn: ConversationItem[], begun: { user: UserIte
 	const spanEnd = live ? own.length : Math.max(lastWork, lastAsked) + 1;
 	const span = own.slice(0, spanEnd);
 	const after = own.slice(spanEnd);
-	const between = span.some((item) => item.kind === 'user' && item.steer);
-	const foldable = Boolean(begun) && !between;
+	const foldable = Boolean(begun);
 	const isOpen = !foldable || open(begun!.user.id, begun!.latest, live);
 	const stretches: ConversationItem[][] = [];
 	const head: ReplyHead | null = begun ? { id: begun.user.id, turn, live, foldable, open: isOpen, stretches } : null;
@@ -143,7 +145,7 @@ function layTurn(rows: Row[], allOwn: ConversationItem[], begun: { user: UserIte
 		for (const item of span) {
 			if (RAIL_KINDS.has(item.kind)) {
 				if (!segment) {
-					segment = { key: headed || !head ? `${item.id}` : head.id, head: headed ? null : head, items: [], live, tail: false, turn: id };
+					segment = { key: headed || !head ? `${item.id}` : head.id, head: headed ? null : head, items: [], live, tail: false, turn: id, ...(headed && head ? { of: head } : {}) };
 					headed = true;
 					stretches.push(segment.items);
 					rows.push({ reply: segment });

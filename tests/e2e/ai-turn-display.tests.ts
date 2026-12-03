@@ -11,7 +11,7 @@ import { openRetainNote, resetFixture, slug } from './retainnote.ts';
 // it, no ring turning at its end); the ring turns only at the end of the stretch being written; no thought says a line
 // twice in a row; a run of commands says 「全部通过」 only when every one of them passed and nothing turns in it; the capsule
 // counts the whole turn, and its time is all it worked (not only since it was gone on with). Run in Chromium
-// (ai-turn-display.spec.ts) and WebKit, the Mac app's (ai-turn-display-webkit.spec.ts).
+// (ai-turn-display.spec.ts) and WebKit, the Mac app's (ai-turn-display-webkit.spec.ts). Done, it folds like any turn.
 
 const pane = (page: Page) => page.locator('#side-ai');
 const input = (page: Page) => pane(page).locator('.ai-input .ProseMirror');
@@ -141,6 +141,13 @@ export function turnDisplayTests(): void {
 		await pane(page).locator('.ai-send').click();
 		await expect(pane(page).locator('.ai-send')).toHaveAttribute('aria-label', '发送', { timeout: 30_000 });
 		await expect(pane(page).locator('.activity-reply.is-live')).toHaveCount(0);
+		// Stopped, it folds like any turn (2026-12-03: one interjected in could not): the capsule, what was said in between
+		// under it; opened again by its capsule.
+		await expect(pane(page).locator('.activity-reply')).toHaveCount(1);
+		await expect(pane(page).locator('.activity-timeline')).toHaveCount(0);
+		await expect(pane(page).locator('.ai-user', { hasText: '服务器超时了？不会吧？' })).toBeVisible();
+		await capsuleOf(pane(page)).click();
+		await expect(pane(page).locator('.activity-reply')).toHaveCount(2);
 		const done = pane(page).locator('.activity-item[data-group][data-kind="commands"]').last();
 		await expect(done.locator(':scope > .activity-head')).toContainText('全部通过');
 		await expect(capsuleOf(pane(page))).toContainText('5 步');
@@ -165,11 +172,31 @@ export function turnDisplayTests(): void {
 		// Its answer's line says the same time.
 		await expect(view.locator('.ai-answer-meta').last()).toContainText('17分35秒');
 		// The thought whose heading came twice: its row says it, opened its body does not say it again.
+		// Done, it is folded, interjected in or not: the capsule, what was said in between, the answer.
+		await expect(view.locator('.activity-reply')).toHaveCount(1);
+		await expect(view.locator('.activity-timeline')).toHaveCount(0);
+		await expect(view.locator('.ai-user', { hasText: '服务器超时了？不会吧？' })).toBeVisible();
+		await expect(view.locator('.ai-answer', { hasText: '连接已经通了' })).toBeVisible();
+		await shot(page, 'restarted-folded', view);
+		// Opened by its capsule: both stretches; the foot that folds it at the end of the last only, saying the whole turn.
+		await capsule.click();
+		await expect(view.locator('.activity-reply')).toHaveCount(2);
+		const foot = view.locator('.activity-foot');
+		await expect(foot).toHaveCount(1);
+		await expect(view.locator('.activity-reply').last().locator('.activity-foot')).toHaveCount(1);
+		await expect(foot).toContainText('6 步');
+		await expect(foot).toContainText('17 分钟 35 秒');
 		const twice = view.locator('.ai-thought', { hasText: 'Waiting for process logs' });
 		await expect(twice.locator('.activity-verb')).toHaveText('思考');
 		await expect(twice.locator('.activity-row-toggle')).toHaveCount(0);
 		await shot(page, 'restarted', view);
 		expect(await turnTrouble(view, false)).toEqual([]);
+		// Folded again from the foot of the last stretch: the whole turn, its capsule in view.
+		await foot.click();
+		await expect(view.locator('.activity-reply')).toHaveCount(1);
+		await expect(view.locator('.activity-timeline')).toHaveCount(0);
+		await expect(capsule).toBeInViewport();
+		await expect(view.locator('.ai-user', { hasText: '服务器超时了？不会吧？' })).toBeVisible();
 	});
 }
 
