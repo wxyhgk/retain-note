@@ -203,6 +203,24 @@ test('added on an AI’s page: that AI’s alone; given to another with the key 
 	assert.doesNotMatch(JSON.stringify(await saved()), /k-both/u);
 });
 
+test('configured on an AI’s page (save only): for that AI, only by an API it speaks; the same key and address again for another AI: the same service, the API added', async (t) => {
+	const { services, saved } = await settingsAt(t);
+	const at = await stand(t, { chat: true, responses: true, key: 'k-cfg', models: ['m'] });
+	await assert.rejects(services.configure({ preset: 'custom', name: '甲', baseUrl: at.base, apiKey: 'k-cfg', protocols: { chat: true }, kind: 'claude' }), (error) => error.statusCode === 409 && /Claude Code 用不了「甲」：Claude Code 要 Anthropic Messages/u.test(error.message));
+	const { saved: id } = await services.configure({ preset: 'custom', name: '甲', baseUrl: at.base, apiKey: 'k-cfg', protocols: { chat: true }, kind: 'opencode' });
+	assert.deepEqual((await saved()).aiServices.services[0].kinds, ['opencode']);
+	// Nothing asked of it (save only).
+	assert.equal(at.log.length, 0);
+	const again = await services.configure({ preset: 'custom', name: '又是甲', baseUrl: at.base, apiKey: 'k-cfg', protocols: { responses: true }, kind: 'codex' });
+	assert.equal(again.saved, id);
+	const [one] = (await saved()).aiServices.services;
+	assert.deepEqual([one.name, one.kinds, one.protocols], ['甲', ['codex', 'opencode'], { chat: true, responses: true, anthropic: false }]);
+	// Changed from Codex's page: its AIs as they were.
+	await services.configure({ id, name: '甲二', kind: 'codex' });
+	assert.deepEqual((await saved()).aiServices.services[0].kinds, ['codex', 'opencode']);
+	assert.equal((await saved()).aiServices.services.length, 1);
+});
+
 test('one saved before AIs were said (no kinds): every AI that can uses it; taken from one, the others still', async (t) => {
 	const any = await stand(t, { chat: true, anthropic: true, key: 'k-any', models: ['m'] });
 	const { services, saved } = await settingsAt(t, { aiServices: { services: [{ id: 'svc-old', preset: 'custom', name: '旧的', baseUrl: any.base, anthropicUrl: any.anthropic, apiKey: 'k-any', protocols: { chat: true, anthropic: true }, models: ['m'] }], last: {} } });

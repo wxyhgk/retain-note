@@ -4,15 +4,16 @@
 // `GET /v1/models` (`list: false`: it lists none) and, asked as Anthropic asks (with `anthropic-version`), Anthropic's.
 // Each answers 「好（<model>）」, or, asked 「问服务」 (an AI's stand-in asking it), 「<name> 收到（<model>）」. `key`: the key it
 // takes (as a bearer token; asked as Anthropic asks, as `x-api-key` alone where `keyStyle` is it); another refused, 401. What it was asked is kept
-// in `log`. `base`: its OpenAI address (…/v1); `anthropic`: its Anthropic one (without /v1).
+// in `log`; `setListing(false)`: it stops listing its models (a catalog that fails later). `base`: its OpenAI address (…/v1); `anthropic`: its Anthropic one (without /v1).
 import { createServer } from 'node:http';
 
 /**
  * @param {{ name?: string, chat?: boolean, responses?: boolean, anthropic?: boolean, key?: string | null, keyStyle?: 'bearer' | 'x-api-key', models?: string[], list?: boolean }} [options]
- * @returns {Promise<{ base: string, anthropic: string, log: Array<{ method: string, path: string, auth: string | null, apiKey: string | null, model: string | null, said: string | null }>, close(): Promise<void> }>}
+ * @returns {Promise<{ base: string, anthropic: string, log: Array<{ method: string, path: string, auth: string | null, apiKey: string | null, model: string | null, said: string | null }>, setListing(on: boolean): void, close(): Promise<void> }>}
  */
 export function fakeService({ name = '假服务', chat = true, responses = false, anthropic = false, key = null, keyStyle = 'bearer', models = ['fake-model-1', 'fake-model-2'], list = true } = {}) {
 	const log = [];
+	let listing = list;
 	const server = createServer(async (request, response) => {
 		let body = '';
 		for await (const chunk of request) body += chunk;
@@ -42,7 +43,7 @@ export function fakeService({ name = '假服务', chat = true, responses = false
 		const answer = (model) => (said.includes('问服务') ? `${name} 收到（${model}）` : `好（${model}）`);
 		const unknown = () => json(404, { error: { message: `The model \`${asked.model}\` does not exist`, code: 'model_not_found' } });
 		if (request.method === 'GET' && path === '/v1/models') {
-			if (!list) return json(404, { error: { message: 'Not Found' } });
+			if (!listing) return json(404, { error: { message: 'Not Found' } });
 			if (anthropicAsked) return anthropic ? json(200, { data: models.map((id) => ({ type: 'model', id, display_name: id })), has_more: false }) : json(404, { error: { message: 'Not Found' } });
 			return json(200, { object: 'list', data: [...models.map((id) => ({ id, object: 'model' })), { id: 'text-embedding-3-small', object: 'model' }] });
 		}
@@ -81,7 +82,7 @@ export function fakeService({ name = '假服务', chat = true, responses = false
 		server.listen(0, '127.0.0.1', () => {
 			const address = server.address();
 			const port = typeof address === 'object' && address ? address.port : 0;
-			resolve({ base: `http://127.0.0.1:${port}/v1`, anthropic: `http://127.0.0.1:${port}`, log, close: () => new Promise((done) => server.close(() => done())) });
+			resolve({ base: `http://127.0.0.1:${port}/v1`, anthropic: `http://127.0.0.1:${port}`, log, setListing: (on) => (listing = on), close: () => new Promise((done) => server.close(() => done())) });
 		});
 	});
 }

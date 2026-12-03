@@ -282,6 +282,9 @@ export const kindsAble = (service) => KINDS.filter((kind) => protocolFor(kind, s
 /** Whether `kind` uses `service`: it was added for it (or for every AI, one saved before) and it speaks what it speaks. */
 export const takes = (kind, service) => Boolean(protocolFor(kind, service)) && (!service.kinds || service.kinds.includes(kind));
 
+/** `kinds` with `kind` (none: as they are), in the order of KINDS. */
+const withKind = (kinds, kind) => KINDS.filter((each) => kinds.includes(each) || each === kind);
+
 /** The AIs that use `service`. */
 export const kindsFor = (service) => KINDS.filter((kind) => takes(kind, service));
 
@@ -442,15 +445,31 @@ export class AiServices {
 		return { draft, was, preset, asked };
 	}
 
-	/** Saves the service the user configured. The optional directory lookup and model test have their own actions. */
+	/**
+	 * Saves the service the user configured. The optional directory lookup and model test have their own actions. Added
+	 * on an AI's page (`kind`): only one that AI can drive by the APIs chosen, and for it (a new one its alone; the key
+	 * and address of one saved: that one, given to `kind` too).
+	 */
 	async configure(change) {
+		const kind = KINDS.includes(change?.kind) ? change.kind : null;
 		const { draft, was, preset, asked } = await this.#draft(change);
 		const protocols = asked ?? was?.protocols ?? Object.fromEntries(PROTOCOLS.map((name) => [name, preset.protocols.includes(name)]));
 		if (!PROTOCOLS.some((name) => protocols[name])) throw fail(t('请至少选择一种接口'));
+		if (kind && !protocolFor(kind, { ...draft, protocols })) throw fail(t('{ai} 用不了「{name}」：{ai} 要 {needs}', { ai: aiName(kind), name: draft.name, needs: SPEAKS[kind].map(protocolName).join(t('或')) }), 409);
+		const same = was ? null : (await this.kept()).services.find((entry) => sameService(entry, draft));
+		if (same) {
+			const joined = { ...same, protocols: Object.fromEntries(PROTOCOLS.map((name) => [name, same.protocols[name] || protocols[name]])), ...(same.kinds && kind ? { kinds: withKind(same.kinds, kind) } : {}) };
+			await this.#write(({ services, last }) => {
+				if (!isDeepStrictEqual(same, services.find((entry) => entry.id === same.id))) throw changedDuringRequest();
+				return { last, services: services.map((entry) => (entry.id === same.id ? joined : entry)) };
+			});
+			return { ...(await this.shown()), saved: same.id };
+		}
 		const protocolsBy = asked ? 'author' : was?.protocolsBy ?? 'known';
 		const catalogChanged = !was || ['baseUrl', 'anthropicUrl', 'apiKey', 'keyStyle', 'preset'].some((key) => was[key] !== draft[key]) || !isDeepStrictEqual(was.protocols, protocols);
 		const testChanged = catalogChanged || was.model !== draft.model;
-		const service = { ...draft, protocols, protocolsBy, models: catalogChanged ? [] : draft.models, checked: testChanged ? null : draft.checked };
+		const kinds = was ? (was.kinds && kind ? withKind(was.kinds, kind) : was.kinds) : kind ? [kind] : undefined;
+		const service = { ...draft, protocols, protocolsBy, models: catalogChanged ? [] : draft.models, checked: testChanged ? null : draft.checked, ...(kinds ? { kinds } : {}) };
 		await this.#write(({ services, last }) => {
 			const current = services.find((entry) => entry.id === draft.id);
 			if (was ? !isDeepStrictEqual(was, current) : current) throw changedDuringRequest();
@@ -504,7 +523,7 @@ export class AiServices {
 		const same = was ? null : all.find((entry) => sameService(entry, draft));
 		const base = same ?? draft;
 		// Its AIs: those it had and `kind`; a new one, `kind`'s alone; one saved before AIs were said (every AI that can), so.
-		const kinds = base.kinds ? [...new Set([...base.kinds, ...(kind ? [kind] : [])])] : !was && !same && kind ? [kind] : undefined;
+		const kinds = base.kinds ? withKind(base.kinds, kind) : !was && !same && kind ? [kind] : undefined;
 		/** @type {Service} */
 		const service = { ...base, ...(same ? {} : { name: draft.name }), protocols, protocolsBy: asked ? 'author' : 'check', keyStyle: checked.keyStyle, models: checked.models.length ? checked.models : draft.models, model: base.model || draft.model || checked.model, checked: new Date().toISOString(), ...(kinds ? { kinds } : {}) };
 		await this.#write(({ services, last }) => {
@@ -533,7 +552,7 @@ export class AiServices {
 			service = { ...draft, protocols: worked(checked), protocolsBy: 'check', keyStyle: checked.keyStyle, checked: new Date().toISOString() };
 			if (!protocolFor(kind, service)) throw fail(t('{ai} 用不了「{name}」：{ai} 要 {needs}，它没有', { ai: aiName(kind), name: service.name, needs: SPEAKS[kind].map(protocolName).join(t('或')) }), 409);
 		}
-		if (service.kinds && !service.kinds.includes(kind)) service.kinds = [...service.kinds, kind];
+		if (service.kinds && !service.kinds.includes(kind)) service.kinds = withKind(service.kinds, kind);
 		await this.#write(({ services: all, last }) => ({ last, services: all.map((entry) => (entry.id === id ? service : entry)) }));
 		return { ...(await this.shown()), saved: id };
 	}

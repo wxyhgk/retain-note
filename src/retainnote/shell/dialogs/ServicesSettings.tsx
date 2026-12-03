@@ -5,13 +5,13 @@ import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
 import { Button } from '@retainnote/ui/button';
 import { Switch } from '@retainnote/ui/switch';
-import { addAiServiceTo, checkAiService, deleteAiService, refreshAiService, saveAiService, updateAiService, useAiService, type AiService, type AiServicesShown, type ServiceChecked, type ServiceKind, type ServicePreset, type ServiceProtocol } from '../../api/client';
+import { addAiServiceTo, configureAiService, deleteAiService, listAiServiceModels, refreshAiServiceCatalog, testAiServiceModel, updateAiService, useAiService, type AiService, type AiServicesShown, type ServiceCatalog, type ServiceKind, type ServiceModelTest, type ServicePreset, type ServiceProtocol } from '../../api/client';
 import { fuzzyFilter } from '../../common/fuzzy-find';
 import { AgentLogo } from '../../ai/logos/AgentLogo';
 import { LOGOS, type Vendor } from '../../ai/logos/logos';
 import { AgentPanelCard } from './agent-panel-layout';
 import { Field, KeyLink, Result, failure, quiet, type Said } from './models-parts';
-import { Fold, StateLine } from './settings-parts';
+import { Fold, StateIcon, StateLine } from './settings-parts';
 import type { ModelsHost } from './ModelsSettings';
 
 // The services of 设置 › AI, on each AI's own page (2026-12-03: an AI first, then what it runs on — 「Claude Code ·
@@ -114,54 +114,53 @@ function PresetGallery({ presets, onChoose }: { presets: ServicePreset[]; onChoo
 	);
 }
 
-/** What a check found, line by line: whether `kind` can use it, each API (works, or why not), the AIs that could, the models. */
-export function CheckedLines({ checked, kind }: { checked: ServiceChecked; kind?: ServiceKind }) {
-	const some = checked.models.slice(0, 6).join('、') + (checked.models.length > 6 ? '…' : '');
-	const fits = kind ? checked.usedBy.includes(kind) : null;
+/** The API `kind` talks to a service by, as the server picks it (ai-services.mjs protocolFor): its first that it speaks. */
+export function protocolOf(kind: ServiceKind, service: { preset: string; protocols: Record<ServiceProtocol, boolean> }, speaks: AiServicesShown['speaks']): ServiceProtocol | null {
+	const order = kind === 'pi' && service.preset === 'anthropic' ? (['anthropic', 'chat', 'responses'] as ServiceProtocol[]) : kind === 'pi' && service.preset === 'openai' ? (['responses', 'chat', 'anthropic'] as ServiceProtocol[]) : speaks[kind];
+	return order.find((name) => speaks[kind].includes(name) && service.protocols[name]) ?? null;
+}
+
+/** The AIs that speak `protocol` (the one chosen for a service): those it could be given to. */
+const speakersOf = (protocol: ServiceProtocol, speaks: AiServicesShown['speaks']) => KINDS.filter((each) => speaks[each].includes(protocol));
+
+/** A test of one model, said: it answered, or why not (the server's words, its code kept for the page). */
+function TestLine({ test, stale }: { test: ServiceModelTest; stale: boolean }) {
 	return (
-		<ul className="mt-2 grid gap-1 text-(length:--retainnote-fs-caption)" data-testid="service-checked">
-			{kind && (
-				<li data-fits={fits ? 'true' : 'false'} className={cn('font-medium', fits ? 'text-foreground' : 'text-destructive')}>
-					{fits ? t('{ai} 能用它', { ai: kindName(kind) }) : t('{ai} 用不了它：{ai} {speaks}', { ai: kindName(kind), speaks: speaksSaid(kind) })}
-				</li>
-			)}
-			{PROTOCOLS.map((name) => {
-				const tried = checked.protocols[name];
-				return (
-					<li key={name} data-protocol={name} data-ok={tried.ok ? 'true' : 'false'} className={cn('flex gap-1.5', tried.ok ? 'text-foreground' : 'text-muted-foreground')}>
-						<span aria-hidden>{tried.ok ? '✓' : '✗'}</span>
-						<span>{tried.ok ? t('{api}：能用（{model} 回答了「{answer}」）', { api: protocolName(name), model: checked.model, answer: tried.answered.slice(0, 30) }) : t('{api}：{why}', { api: protocolName(name), why: tried.why })}</span>
-					</li>
-				);
-			})}
-			<li data-used-by className="text-muted-foreground">{checked.usedBy.length ? t('能用它的 AI：{names}', { names: checked.usedBy.map(kindName).join('、') }) : t('没有 AI 能用它')}</li>
-			<li data-models className="text-muted-foreground">{checked.models.length ? t('它列出了 {count} 个模型：{some}', { count: checked.models.length, some }) : t('它没有列出模型：用填的那个')}</li>
-		</ul>
+		<p data-test-result={test.ok ? 'ok' : test.code} data-stale={stale ? 'true' : undefined} className={cn('flex min-w-0 items-start gap-1.5 text-(length:--retainnote-fs-caption)', stale ? 'text-muted-foreground line-through decoration-muted-foreground/50' : test.ok ? 'text-foreground' : 'text-destructive')}>
+			<StateIcon tone={stale ? 'off' : test.ok ? 'ok' : 'error'} className="mt-0.5" />
+			<span className="min-w-0 [overflow-wrap:anywhere]">{test.ok ? t('{model} 能用：回答了「{answer}」', { model: test.model, answer: test.answered.slice(0, 30) }) : test.code === 'model_unavailable' ? t('{model} 用不了：这家没有这个模型（{why}）', { model: test.model, why: test.why }) : t('{model} 没测通：{why}', { model: test.model, why: test.why })}</span>
+		</p>
 	);
 }
 
-/** What is typed of a service: a new one (`id` empty) or one saved. */
-type Draft = { id: string; preset: string; name: string; baseUrl: string; anthropicUrl: string; apiKey: string; model: string; fast: string; extraModels: string; protocols: Record<ServiceProtocol, boolean> | null };
+/** What is typed of a service: a new one (`id` empty) or one saved; `protocol` the API this AI talks to it by. */
+type Draft = { id: string; preset: string; name: string; baseUrl: string; anthropicUrl: string; apiKey: string; keyStyle: '' | 'bearer' | 'x-api-key'; model: string; fast: string; extraModels: string; protocol: ServiceProtocol };
 
 /** The step of adding or changing one: the gallery, or the form. */
 type Step = { at: 'gallery' } | { at: 'form'; draft: Draft };
 
+/** The models typed by hand, as a list. */
+const typed = (text: string) => [...new Set(text.split(/[\n,，]/u).map((entry) => entry.trim()).filter(Boolean))];
+
 /**
- * One service added for `kind`, or changed: its key first (the address filled in from its kind), 名字 and the address
- * under 更多 but for another address; the Anthropic address, the default and fast models, the APIs it speaks (found by
- * 检查) under 更多 too. 「检查」 tries it and says what works; 「保存」 tries it too and saves it if `kind` can use it. A
- * key of the same kind saved for another AI: 「用已存的 key」, not typed again.
+ * One service added for `kind`, or changed, in three parts kept apart: which API (and so which AIs could drive it: 协议兼容的
+ * Agent), its models (目录, listed by it; 手填, typed), and whether the model chosen answers (实测, stale once anything is
+ * changed after it). Its key first (the address filled in from its kind; the rest under 更多). 「保存」 saves what is
+ * typed (configure), then lists its models into it. A key of the same kind saved for another AI: 「用已存的 key」.
  */
 function ServiceForm({ kind, shown, draft, setDraft, onDone, onShown, onCancel }: { kind: ServiceKind; shown: AiServicesShown; draft: Draft; setDraft(next: Draft): void; onDone(said: Said): void; onShown(next: AiServicesShown): void; onCancel(): void }) {
 	const [busy, setBusy] = useState(false);
 	const [said, say] = useState(quiet);
-	const [checked, setChecked] = useState<ServiceChecked | null>(null);
+	const [catalog, setCatalog] = useState<ServiceCatalog | null>(null);
+	const [tested, setTested] = useState<{ result: ServiceModelTest; with: string } | null>(null);
 	const preset = shown.presets.find((entry) => entry.id === draft.preset) ?? shown.presets.at(-1)!;
 	const custom = preset.id === 'custom';
 	const editing = draft.id ? shown.services.find((entry) => entry.id === draft.id) : undefined;
 	/** One of this kind saved for other AIs, its key there: offered instead of typing it again. */
 	const kept = !editing && !custom ? shown.services.find((entry) => entry.preset === preset.id && entry.hasKey && !entry.usedBy.includes(kind)) : undefined;
-	const field = (key: Exclude<keyof Draft, 'protocols'>) => ({ value: draft[key], onChange: (event: { target: { value: string } }) => setDraft({ ...draft, [key]: event.target.value }), spellCheck: false, disabled: busy });
+	/** The APIs this AI could talk to it by: those it speaks and this kind of service is known to (another address: any). */
+	const choices = shown.speaks[kind].filter((name) => custom || preset.protocols.includes(name) || editing?.protocols[name]);
+	const field = (key: Exclude<keyof Draft, 'protocol' | 'keyStyle'>) => ({ value: draft[key], onChange: (event: { target: { value: string } }) => setDraft({ ...draft, [key]: event.target.value }), spellCheck: false, disabled: busy });
 	const change = () => ({
 		kind,
 		...(draft.id ? { id: draft.id } : {}),
@@ -171,20 +170,38 @@ function ServiceForm({ kind, shown, draft, setDraft, onDone, onShown, onCancel }
 		anthropicUrl: draft.anthropicUrl,
 		model: draft.model,
 		fast: draft.fast,
-		extraModels: draft.extraModels.split(/[\n,，]/u).map((entry) => entry.trim()).filter(Boolean),
+		extraModels: typed(draft.extraModels),
 		...(draft.apiKey.trim() ? { apiKey: draft.apiKey.trim() } : {}),
-		...(draft.protocols ? { protocols: draft.protocols } : {}),
+		...(draft.keyStyle ? { keyStyle: draft.keyStyle } : {}),
 	});
+	const now = JSON.stringify({ ...change(), protocol: draft.protocol });
+	const listed = catalog?.ok ? catalog.models : (editing?.models ?? []);
+	const toTest = draft.model.trim() || listed[0] || typed(draft.extraModels)[0] || '';
+	const stale = Boolean(tested && tested.with !== now);
 
-	async function tryIt(): Promise<void> {
+	async function list(): Promise<void> {
 		setBusy(true);
-		say({ text: t('正在列出它的模型，用三种接口各问它一句…'), tone: '' });
-		setChecked(null);
+		say(quiet);
 		try {
-			setChecked(await checkAiService(change()));
-			say(quiet);
+			setCatalog(await listAiServiceModels({ ...change(), protocol: draft.protocol }));
 		} catch (error) {
-			say(failure(error, t('没能检查')));
+			say(failure(error, t('没能列出模型')));
+		} finally {
+			setBusy(false);
+		}
+	}
+
+	async function test(): Promise<void> {
+		setBusy(true);
+		say(quiet);
+		try {
+			const result = await testAiServiceModel({ ...change(), protocol: draft.protocol, model: toTest });
+			// Anthropic's: how it took the key, saved with it (and the test still of what is typed).
+			const keyStyle = result.ok && result.keyStyle && result.keyStyle !== draft.keyStyle ? result.keyStyle : null;
+			if (keyStyle) setDraft({ ...draft, keyStyle });
+			setTested({ result, with: keyStyle ? JSON.stringify({ ...change(), keyStyle, protocol: draft.protocol }) : now });
+		} catch (error) {
+			say(failure(error, t('没能测')));
 		} finally {
 			setBusy(false);
 		}
@@ -192,12 +209,17 @@ function ServiceForm({ kind, shown, draft, setDraft, onDone, onShown, onCancel }
 
 	async function keep(): Promise<void> {
 		setBusy(true);
-		say({ text: t('先试一下它说哪几种接口…'), tone: '' });
+		say({ text: t('正在保存…'), tone: '' });
 		try {
-			const saved = await saveAiService(change());
+			// Another address, or an API this kind is not known to speak: the APIs said (with those it had).
+			const protocols = custom || editing || !preset.protocols.includes(draft.protocol) ? { ...(editing?.protocols ?? { chat: false, responses: false, anthropic: false }), [draft.protocol]: true } : undefined;
+			const saved = await configureAiService({ ...change(), ...(protocols ? { protocols } : {}) });
 			onShown(saved);
-			const name = saved.services.find((entry) => entry.id === saved.saved)?.name ?? '';
-			onDone({ text: t('已保存「{name}」：{ai} 的模型菜单里就有它。', { name, ai: kindName(kind) }), tone: 'ok' });
+			const name = saved.services.find((entry) => entry.id === saved.saved)?.name ?? draft.name;
+			const refreshed = await refreshAiServiceCatalog(saved.saved, draft.protocol).catch((error: unknown) => ({ ok: false as const, why: error instanceof Error ? error.message : '' }));
+			if ('services' in refreshed) onShown(refreshed);
+			const done = t('已保存「{name}」：{ai} 的模型菜单里就有它。', { name, ai: kindName(kind) });
+			onDone(refreshed.ok ? { text: done, tone: 'ok' } : { text: `${done}${t('没能列出它的模型：{why}', { why: refreshed.why })}`, tone: 'error' });
 		} catch (error) {
 			say(failure(error, t('没能保存')));
 			setBusy(false);
@@ -216,7 +238,6 @@ function ServiceForm({ kind, shown, draft, setDraft, onDone, onShown, onCancel }
 		}
 	}
 
-	const protocols = draft.protocols ?? (checked ? (Object.fromEntries(PROTOCOLS.map((name) => [name, checked.protocols[name].ok])) as Record<ServiceProtocol, boolean>) : (editing?.protocols ?? null));
 	const nameField = (
 		<Field label={t('名字')}>
 			<input placeholder={custom ? t('比如：公司的网关') : preset.name} {...field('name')} />
@@ -227,6 +248,7 @@ function ServiceForm({ kind, shown, draft, setDraft, onDone, onShown, onCancel }
 			<input type="url" placeholder={preset.openai || 'https://…/v1'} {...field('baseUrl')} />
 		</Field>
 	);
+	const others = speakersOf(draft.protocol, shown.speaks).filter((each) => each !== kind);
 	return (
 		<div className="ai-sheet is-in-settings grid gap-0" data-testid="service-form">
 			{kept && (
@@ -242,6 +264,58 @@ function ServiceForm({ kind, shown, draft, setDraft, onDone, onShown, onCancel }
 			</Field>
 			{custom && nameField}
 			{custom && addressField}
+
+			<div className="mt-3 grid gap-1.5" data-service-protocol>
+				<span className="ai-sheet-label">{t('接口')}</span>
+				{choices.length > 1 ? (
+					<div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={t('接口')}>
+						{choices.map((name) => (
+							<Button key={name} type="button" size="xs" variant={name === draft.protocol ? 'secondary' : 'ghost'} role="radio" aria-checked={name === draft.protocol} disabled={busy} className={cn('border border-border', name === draft.protocol && 'border-foreground/40')} onClick={() => setDraft({ ...draft, protocol: name })}>
+								{protocolName(name)}
+							</Button>
+						))}
+					</div>
+				) : (
+					<span className="text-(length:--retainnote-fs-caption) text-foreground">{protocolName(draft.protocol)}</span>
+				)}
+				<span className="text-(length:--retainnote-fs-caption) text-muted-foreground" data-compatible>
+					{others.length ? t('这个接口 {names} 也能用', { names: others.map(kindName).join('、') }) : t('这个接口只有 {ai} 用', { ai: kindName(kind) })}
+				</span>
+			</div>
+
+			<div className="mt-3 grid gap-2 rounded-md border border-border px-2.5 py-2" data-service-models-part>
+				<div className="flex min-w-0 flex-wrap items-center gap-2">
+					<span className="ai-sheet-label m-0">{t('目录')}</span>
+					<span className="min-w-0 flex-1 text-(length:--retainnote-fs-caption) text-muted-foreground" data-catalog={catalog ? (catalog.ok ? 'ok' : catalog.code) : undefined}>
+						{catalog ? (catalog.ok ? t('它列出了 {count} 个模型', { count: catalog.models.length }) : t('没列出来：{why}', { why: catalog.why })) : editing ? t('上次列出 {count} 个', { count: editing.models.length }) : t('还没列')}
+					</span>
+					<button type="button" disabled={busy} onClick={() => void list()}>
+						{t('列出模型')}
+					</button>
+				</div>
+				<Field label={t('手填的模型（目录里没有的，多个用逗号隔开）')}>
+					<input placeholder={t('比如：my-model-1, my-model-2')} {...field('extraModels')} />
+				</Field>
+				<Field label={t('默认模型')}>
+					<input list={`service-models-${kind}`} placeholder={listed[0] || preset.model || t('留空：用目录里的第一个')} {...field('model')} />
+				</Field>
+				<datalist id={`service-models-${kind}`}>
+					{[...new Set([...listed, ...typed(draft.extraModels)])].map((model) => (
+						<option key={model} value={model} />
+					))}
+				</datalist>
+				<div className="flex min-w-0 flex-wrap items-center gap-2 pt-1">
+					<span className="ai-sheet-label m-0">{t('实测')}</span>
+					<span className="min-w-0 flex-1">
+						{tested ? <TestLine test={tested.result} stale={stale} /> : <span className="text-(length:--retainnote-fs-caption) text-muted-foreground">{toTest ? t('还没测 {model}', { model: toTest }) : t('先列出模型或填一个')}</span>}
+						{stale && <span className="block text-(length:--retainnote-fs-caption) text-muted-foreground">{t('设置改过了，再测一下')}</span>}
+					</span>
+					<button type="button" disabled={busy || !toTest} title={t('用这个接口问 {model} 一句很短的话；不保存。', { model: toTest })} onClick={() => void test()}>
+						{t('测一下')}
+					</button>
+				</div>
+			</div>
+
 			<Fold id="service-more" label={t('更多')} className="mt-2">
 				<div className="grid gap-0">
 					{!custom && nameField}
@@ -249,72 +323,80 @@ function ServiceForm({ kind, shown, draft, setDraft, onDone, onShown, onCancel }
 					<Field label={t('Anthropic 接口地址（Claude Code 用）')}>
 						<input type="url" placeholder={preset.anthropic || t('没有就留空')} {...field('anthropicUrl')} />
 					</Field>
-					<Field label={t('手填的模型（它不列出模型时才要）')}>
-						<input placeholder={t('多个用逗号隔开')} {...field('extraModels')} />
-					</Field>
-					<Field label={t('默认模型')}>
-						<input placeholder={preset.model || t('留空：用它列出的第一个')} {...field('model')} />
-					</Field>
 					<Field label={t('快速模型（Claude Code 的小事和子任务）')}>
 						<input placeholder={preset.fast || t('留空：和主模型一样')} {...field('fast')} />
 					</Field>
-					<div className="mt-2.5 grid gap-1.5" role="group" aria-label={t('它说哪几种接口')}>
-						<span className="ai-sheet-label">{t('它说哪几种接口（「检查」会自己找出来；不对再改）')}</span>
-						{PROTOCOLS.map((name) => (
-							<label key={name} className="flex items-center justify-between gap-3 text-(length:--retainnote-fs-caption)">
-								<span>{protocolName(name)}</span>
-								<Switch checked={Boolean(protocols?.[name])} disabled={busy} aria-label={protocolName(name)} onCheckedChange={(on) => setDraft({ ...draft, protocols: { ...(protocols ?? { chat: false, responses: false, anthropic: false }), [name]: on } })} />
-							</label>
-						))}
-					</div>
 				</div>
 			</Fold>
 			<div className="ai-sheet-actions">
 				<button type="button" disabled={busy} onClick={onCancel}>
 					{t('取消')}
 				</button>
-				<button type="button" disabled={busy} title={t('列出它的模型，用三种接口各问一句；不保存。')} onClick={() => void tryIt()}>
-					{t('检查')}
-				</button>
 				<button type="button" className="is-primary" disabled={busy} onClick={() => void keep()}>
 					{t('保存')}
 				</button>
 			</div>
 			<Result said={said} />
-			{checked && <CheckedLines checked={checked} kind={kind} />}
 		</div>
 	);
 }
 
-/** A saved service's models: each shown in the model menu or not (the default always). */
-function ModelsShown({ service, onShown }: { service: AiService; onShown(next: AiServicesShown): void }) {
-	const all = [...new Set([service.model, ...service.models, ...service.extraModels].filter(Boolean))];
+/** Models as the menu shows them or not (the default always), in a list of their own. */
+function ModelSwitches({ service, models, label, onShown }: { service: AiService; models: string[]; label: string; onShown(next: AiServicesShown): void }) {
 	const hidden = new Set(service.hidden);
-	if (!all.length) return <p className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('它没有列出模型：点「改」，在「更多 › 手填的模型」里填')}</p>;
 	return (
-		<div className="grid gap-1.5" data-service-models={service.id}>
-			<p className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('在模型菜单里显示哪些（{shown}/{all}）', { shown: all.filter((model) => !hidden.has(model) || model === service.model).length, all: all.length })}</p>
-			<ul className="grid max-h-56 gap-1 overflow-auto pr-1" aria-label={t('{name} 的模型', { name: service.name })}>
-				{all.map((model) => (
-					<li key={model} className="flex min-h-6 items-center justify-between gap-3 text-(length:--retainnote-fs-caption)">
-						<span className="truncate">{model}</span>
-						<Switch
-							checked={!hidden.has(model) || model === service.model}
-							disabled={model === service.model}
-							aria-label={t('在模型菜单里显示 {model}', { model })}
-							onCheckedChange={(on) => void updateAiService(service.id, { hidden: on ? service.hidden.filter((entry) => entry !== model) : [...service.hidden, model] }).then(onShown)}
-						/>
-					</li>
-				))}
-			</ul>
+		<ul className="grid max-h-56 gap-1 overflow-auto pr-1" aria-label={label}>
+			{models.map((model) => (
+				<li key={model} className="flex min-h-6 items-center justify-between gap-3 text-(length:--retainnote-fs-caption)">
+					<span className="truncate">{model}</span>
+					<Switch
+						checked={!hidden.has(model) || model === service.model}
+						disabled={model === service.model}
+						aria-label={t('在模型菜单里显示 {model}', { model })}
+						onCheckedChange={(on) => void updateAiService(service.id, { hidden: on ? service.hidden.filter((entry) => entry !== model) : [...service.hidden, model] }).then(onShown)}
+					/>
+				</li>
+			))}
+		</ul>
+	);
+}
+
+/**
+ * A saved service opened: its models, those it lists (目录) and those typed by hand (手填) apart, each shown in the model
+ * menu or not; and the model `kind` begins on tried (实测), said as it answered or why not.
+ */
+function ServiceDetails({ service, protocol, test, onTest, onShown }: { service: AiService; protocol: ServiceProtocol | null; test: ServiceModelTest | null; onTest(): void; onShown(next: AiServicesShown): void }) {
+	const listed = [...new Set(service.models)];
+	const hand = service.extraModels.filter((model) => !listed.includes(model));
+	const model = service.model || service.choices[0] || '';
+	const shown = [...listed, ...hand].filter((each) => !service.hidden.includes(each) || each === service.model).length;
+	return (
+		<div className="grid gap-2.5" data-service-models={service.id}>
+			<p className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('在模型菜单里显示 {shown}/{all} 个', { shown, all: listed.length + hand.length })}</p>
+			<div className="grid gap-1" data-model-part="catalog">
+				<span className="text-(length:--retainnote-fs-caption) font-medium text-foreground">{t('目录（它列出的）· {count}', { count: listed.length })}</span>
+				{listed.length ? <ModelSwitches service={service} models={listed} label={t('{name} 列出的模型', { name: service.name })} onShown={onShown} /> : <p className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('还没列出来：点「刷新模型」')}</p>}
+			</div>
+			<div className="grid gap-1" data-model-part="typed">
+				<span className="text-(length:--retainnote-fs-caption) font-medium text-foreground">{t('手填 · {count}', { count: hand.length })}</span>
+				{hand.length ? <ModelSwitches service={service} models={hand} label={t('{name} 手填的模型', { name: service.name })} onShown={onShown} /> : <p className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('没有：目录里没有的，点「改」填')}</p>}
+			</div>
+			<div className="flex min-w-0 flex-wrap items-center gap-2 border-t border-border pt-2" data-model-part="test">
+				<span className="text-(length:--retainnote-fs-caption) font-medium text-foreground">{t('实测')}</span>
+				<span className="min-w-0 flex-1">{test ? <TestLine test={test} stale={false} /> : <span className="text-(length:--retainnote-fs-caption) text-muted-foreground">{model ? t('还没测 {model}', { model }) : t('没有模型可测')}</span>}</span>
+				<Button type="button" size="xs" variant="outline" disabled={!model || !protocol} onClick={onTest} aria-label={t('测一下 {name} 的 {model}', { name: service.name, model })}>
+					{t('测一下')}
+				</Button>
+			</div>
 		</div>
 	);
 }
 
-/** Where a service stands, in a word: not tried yet, no key where one is wanted, or it works. */
-function standingOf(service: AiService, preset: ServicePreset | undefined): { tone: 'ok' | 'todo'; word: string } {
+/** Where a service stands for `kind`, in a word: tried here (it answers, or not), no key, not tried yet. */
+function standingOf(service: AiService, preset: ServicePreset | undefined, test: ServiceModelTest | null): { tone: 'ok' | 'todo' | 'error'; word: string } {
+	if (test) return test.ok ? { tone: 'ok', word: t('测过能用') } : { tone: 'error', word: test.code === 'model_unavailable' ? t('模型用不了') : t('出错') };
 	if (!service.hasKey && preset && !preset.noKey && preset.id !== 'custom') return { tone: 'todo', word: t('没有 key') };
-	if (!service.checked) return { tone: 'todo', word: t('还没检查') };
+	if (!service.checked) return { tone: 'todo', word: t('还没测') };
 	return { tone: 'ok', word: t('能用') };
 }
 
@@ -341,6 +423,8 @@ export function AgentServices({ kind, shown, onShown, host, begin = false, faile
 	const [said, say] = useState(quiet);
 	const [step, setStep] = useState<Step | null>(begin ? { at: 'gallery' } : null);
 	const [open, setOpen] = useState<string | null>(null);
+	/** Each service's model tried here (实测), by its id: kept while the page is open, not saved. */
+	const [tests, setTests] = useState<Record<string, ServiceModelTest>>({});
 	useEffect(() => {
 		if (begin) setStep({ at: 'gallery' });
 	}, [begin]);
@@ -351,12 +435,43 @@ export function AgentServices({ kind, shown, onShown, host, begin = false, faile
 	function start(preset: string, service?: AiService): void {
 		say(quiet);
 		const kindOf = presetOf(preset);
+		if (!shown || !kindOf) return;
+		const known = Object.fromEntries((['chat', 'responses', 'anthropic'] as ServiceProtocol[]).map((name) => [name, kindOf.id === 'custom' || kindOf.protocols.includes(name)])) as Record<ServiceProtocol, boolean>;
+		const protocol = (service ? protocolOf(kind, service, shown.speaks) : null) ?? protocolOf(kind, { preset, protocols: known }, shown.speaks) ?? shown.speaks[kind][0]!;
 		setStep({
 			at: 'form',
 			draft: service
-				? { id: service.id, preset: service.preset, name: service.name, baseUrl: service.baseUrl, anthropicUrl: service.anthropicUrl, apiKey: '', model: service.model, fast: service.fast, extraModels: service.extraModels.join(', '), protocols: null }
-				: { id: '', preset, name: '', baseUrl: kindOf?.openai ?? '', anthropicUrl: kindOf?.anthropic ?? '', apiKey: '', model: '', fast: '', extraModels: '', protocols: null },
+				? { id: service.id, preset: service.preset, name: service.name, baseUrl: service.baseUrl, anthropicUrl: service.anthropicUrl, apiKey: '', keyStyle: service.keyStyle, model: service.model, fast: service.fast, extraModels: service.extraModels.join(', '), protocol }
+				: { id: '', preset, name: '', baseUrl: kindOf.openai ?? '', anthropicUrl: kindOf.anthropic ?? '', apiKey: '', keyStyle: '', model: '', fast: '', extraModels: '', protocol },
 		});
+	}
+
+	/** Its models listed again by the API this AI talks to it by: the list kept as it was when that fails, said why. */
+	async function refresh(service: AiService): Promise<void> {
+		const protocol = shown && protocolOf(kind, service, shown.speaks);
+		if (!protocol) return;
+		say({ text: t('正在列出「{name}」的模型…', { name: service.name }), tone: '' });
+		try {
+			const next = await refreshAiServiceCatalog(service.id, protocol);
+			if (!next.ok) return say({ text: t('「{name}」没列出模型，目录还是原来的：{why}', { name: service.name, why: next.why }), tone: 'error' });
+			onShown(next);
+			say({ text: t('「{name}」现在列出 {count} 个模型', { name: service.name, count: next.listed }), tone: 'ok' });
+		} catch (error) {
+			say(failure(error, t('没能列出模型')));
+		}
+	}
+
+	/** The model this AI begins on with it, tried by the API it talks to it by. */
+	async function test(service: AiService): Promise<void> {
+		const protocol = shown && protocolOf(kind, service, shown.speaks);
+		const model = service.model || service.choices[0];
+		if (!protocol || !model) return;
+		try {
+			const result = await testAiServiceModel({ id: service.id, protocol, model });
+			setTests((was) => ({ ...was, [service.id]: result }));
+		} catch (error) {
+			say(failure(error, t('没能测')));
+		}
 	}
 
 	async function act(run: () => Promise<AiServicesShown & { listed?: number; gone?: boolean }>, done: (result: AiServicesShown & { listed?: number; gone?: boolean }) => string): Promise<void> {
@@ -463,7 +578,8 @@ export function AgentServices({ kind, shown, onShown, host, begin = false, faile
 						)}
 						{services.map((service) => {
 							const preset = presetOf(service.preset);
-							const standing = standingOf(service, preset);
+							const standing = standingOf(service, preset, tests[service.id] ?? null);
+							const hand = service.extraModels.filter((model) => !service.models.includes(model)).length;
 							const others = service.usedBy.filter((each) => each !== kind);
 							const expanded = open === service.id;
 							const speaks = PROTOCOLS.filter((name) => service.protocols[name]);
@@ -491,14 +607,16 @@ export function AgentServices({ kind, shown, onShown, host, begin = false, faile
 												{protocolTag(name)}
 											</span>
 										))}
-										<span data-model-count>{t('{count} 个模型', { count: service.choices.length })}</span>
+										<span data-model-count title={t('目录里 {listed} 个，手填 {hand} 个', { listed: service.models.length, hand })}>
+											{hand ? t('目录 {listed} · 手填 {hand}', { listed: service.models.length, hand }) : t('目录 {listed} 个模型', { listed: service.models.length })}
+										</span>
 										<StateLine tone={standing.tone}>{standing.word}</StateLine>
 										{others.length > 0 && <span data-used-by>{t('{names} 也在用', { names: others.map(kindName).join('、') })}</span>}
 										<span className="-my-1 ml-auto flex flex-none items-center">
 											<Button type="button" size="icon-xs" variant="ghost" aria-label={t('改 {name}', { name: service.name })} title={t('改')} onClick={() => start(service.preset, service)}>
 												<Pencil aria-hidden />
 											</Button>
-											<Button type="button" size="icon-xs" variant="ghost" aria-label={t('刷新 {name} 的模型', { name: service.name })} title={t('刷新模型')} onClick={() => void act(() => refreshAiService(service.id), (next) => t('「{name}」现在列出 {count} 个模型', { name: service.name, count: next.listed ?? 0 }))}>
+											<Button type="button" size="icon-xs" variant="ghost" aria-label={t('刷新 {name} 的模型', { name: service.name })} title={t('刷新模型')} onClick={() => void refresh(service)}>
 												<RefreshCw aria-hidden />
 											</Button>
 											<Button type="button" size="icon-xs" variant="ghost" aria-label={t('删掉 {name}', { name: service.name })} title={others.length ? t('{ai} 不用它了', { ai }) : t('删掉')} onClick={() => remove(service)}>
@@ -508,7 +626,7 @@ export function AgentServices({ kind, shown, onShown, host, begin = false, faile
 									</div>
 									{expanded && (
 										<div className="ml-[38px] border-t border-border pt-2">
-											<ModelsShown service={service} onShown={onShown} />
+											<ServiceDetails service={service} protocol={shown ? protocolOf(kind, service, shown.speaks) : null} test={tests[service.id] ?? null} onTest={() => void test(service)} onShown={onShown} />
 										</div>
 									)}
 								</li>

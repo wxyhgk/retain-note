@@ -105,19 +105,16 @@ test('the search finds cards, not pages: ↵ shows the first one’s page and po
 	await expect(results.nth(5)).toContainText('AI');
 	await expect(results.nth(6)).toContainText('连接');
 	await expect(dialog.locator('nav [data-section]')).toHaveCount(0);
-	// ↓ ↵: Claude Code's services, on the AI page, Claude Code chosen in its list, the card pointed at.
+	// ↓↓ ↵: Claude Code's services, on the AI page, Claude Code chosen in its list, the card pointed at.
 	await search.press('ArrowDown');
 	await search.press('ArrowDown');
 	await expect(results.nth(2)).toHaveAttribute('aria-selected', 'true');
 	await search.press('Enter');
 	await expect(dialog.locator('[data-config-key="claude"]')).toHaveAttribute('aria-current', 'true');
 	await expect(pointedAt(page, 'agent-services-claude')).toHaveClass(/is-pointed/u);
-	// ↓×5 ↵: 识别图片, on the AI page, chosen in its list and pointed at.
-	await search.fill('key');
-	await expect(results).toHaveCount(7);
-	await expect(results.nth(0)).toHaveAttribute('aria-selected', 'true');
-	for (let step = 0; step < 5; step += 1) await search.press('ArrowDown');
-	await expect(results.nth(5)).toHaveAttribute('aria-selected', 'true');
+	// 识别图片 (one of 设置 › AI's foot), on the AI page, chosen in its list and pointed at.
+	await search.fill('识别图片');
+	await expect(results.locator('span:first-of-type')).toHaveText(['识别图片']);
 	await search.press('Enter');
 	await expect(dialog.locator('#settings-page-ai')).toBeVisible();
 	await expect(dialog.locator('[data-config-key="ai-vision"]')).toHaveAttribute('aria-current', 'true');

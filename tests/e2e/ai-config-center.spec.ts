@@ -171,13 +171,18 @@ test('an AI’s services: none yet, a few kinds to pick from; 加一个: the kin
 		const one = services.locator('[data-service]');
 		await expect(one).toHaveCount(1);
 		await expect(one.locator('[data-speaks]')).toHaveText(['Chat']);
-		await expect(one.locator('[data-model-count]')).toHaveText('2 个模型');
-		await expect(one.locator('[data-tone]')).toHaveText('能用');
+		await expect(one.locator('[data-model-count]')).toHaveText('目录 2 个模型');
+		await expect(one.locator('span[data-tone]')).toHaveText('还没测');
 		await expect(services.getByTestId('services-empty')).toHaveCount(0);
 		expect(saved().aiServices.services[0]).toMatchObject({ name: '本机的', apiKey: 'sk-config-center-test', models: ['m-1', 'm-2'], protocols: { chat: true, responses: false, anthropic: false }, kinds: ['pi'] });
-		// Opened: its models, each shown in the menu or not.
+		// Opened: its models (listed by it, none typed), each shown in the menu or not; its model tried there.
 		await one.getByRole('button', { name: '展开 本机的' }).click();
+		await expect(one.locator('[data-model-part="catalog"]')).toContainText('目录（它列出的）· 2');
+		await expect(one.locator('[data-model-part="typed"]')).toContainText('手填 · 0');
 		await expect(one.getByRole('switch', { name: '在模型菜单里显示 m-2' })).toBeChecked();
+		await one.getByRole('button', { name: '测一下 本机的 的 m-1' }).click();
+		await expect(one.locator('[data-test-result]')).toHaveText('m-1 能用：回答了「好（m-1）」');
+		await expect(one.locator('span[data-tone]')).toHaveText('测过能用');
 		// The key: never on the page; 改 shows it is there.
 		await one.getByRole('button', { name: '改 本机的' }).click();
 		await expect(form.getByLabel('API key')).toHaveValue('');

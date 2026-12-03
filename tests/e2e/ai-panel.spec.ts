@@ -446,14 +446,14 @@ test('⚙ 设置 › AI › Claude Code: a service of Anthropic’s API added th
 		await form.getByLabel('名字').fill('本机的 Anthropic');
 		await form.getByLabel('接口地址').fill(address);
 		await form.getByLabel('API key').fill('sk-test');
-		await form.locator('[data-fold-trigger="service-more"]').click();
-		await form.getByLabel('手填的模型（它不列出模型时才要）').fill('fake-main');
-		await form.getByRole('button', { name: '检查' }).click();
-		await expect(form.getByTestId('service-checked').locator('[data-protocol="anthropic"]')).toHaveText('✓Anthropic Messages：能用（fake-main 回答了「好」）');
-		await expect(form.getByTestId('service-checked').locator('[data-used-by]')).toHaveText('能用它的 AI：Claude Code、pi、OpenCode');
+		// It lists none: a model typed by hand, tried by Anthropic's API.
+		await form.getByLabel('手填的模型（目录里没有的，多个用逗号隔开）').fill('fake-main');
+		await form.getByRole('button', { name: '测一下' }).click();
+		await expect(form.locator('[data-test-result]')).toHaveText('fake-main 能用：回答了「好」');
 		expect(asked).toContain('POST /v1/messages Bearer sk-test');
 		await form.getByRole('button', { name: '保存' }).click();
-		await expect(services.locator('.ai-sheet-result').last()).toHaveText('已保存「本机的 Anthropic」：Claude Code 的模型菜单里就有它。');
+		// Saved; its catalog (none) said so, the model typed kept.
+		await expect(services.locator('.ai-sheet-result').last()).toContainText('已保存「本机的 Anthropic」：Claude Code 的模型菜单里就有它。没能列出它的模型');
 		// Claude Code's new conversations on it: one begun afresh with it.
 		await services.locator('[data-agent-service]').nth(1).getByRole('button', { name: '新对话用它' }).click();
 		await expect(page.locator('.retainnote-toast')).toContainText('AI 面板的 Claude Code 新对话改用「本机的 Anthropic」');

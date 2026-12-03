@@ -60,19 +60,24 @@ async function openServices(page: Page, kind: Kind = 'pi') {
 	return { center, card };
 }
 
-/** A service of another address added for `kind` from the gallery: its name, address, key; checked first when asked. */
-async function addService(card: Locator, kind: Kind, service: { name: string; base: string; key: string }, { check = false } = {}) {
+/**
+ * A service of another address added for `kind` from the gallery: its name, address, key; the API chosen when asked
+ * (`protocol`), its model tried first when asked (`test`: that model typed as the default, 测一下); saved unless `stay`.
+ */
+async function addService(card: Locator, kind: Kind, service: { name: string; base: string; key: string }, { protocol = '', test = '', stay = false } = {}) {
 	await card.getByRole('button', { name: '加一个' }).click();
 	await card.getByTestId('service-gallery').getByRole('listitem', { name: '其他地址' }).click();
 	const form = card.getByTestId('service-form');
 	await form.getByLabel('名字').fill(service.name);
 	await form.getByLabel('接口地址').fill(service.base);
 	await form.getByLabel('API key').fill(service.key);
-	if (check) {
-		await form.getByRole('button', { name: '检查' }).click();
-		await expect(form.getByTestId('service-checked')).toBeVisible();
-		return form;
+	if (protocol) await form.getByRole('radio', { name: protocol }).click();
+	if (test) {
+		await form.getByLabel('默认模型').fill(test);
+		await form.getByRole('button', { name: '测一下' }).click();
+		await expect(form.locator('[data-test-result]')).toBeVisible();
 	}
+	if (stay) return form;
 	await form.getByRole('button', { name: '保存' }).click();
 	await expect(card.locator('.ai-sheet-result').last()).toHaveText(`已保存「${service.name}」：${AI_NAMES[kind]} 的模型菜单里就有它。`);
 	return form;
@@ -93,7 +98,7 @@ test.beforeEach(() => {
 });
 test.afterEach(() => rmSync(settingsFile(), { force: true }));
 
-test('three services of three kinds added on the AIs’ pages: what each speaks found, its models listed; one an AI cannot drive refused; a key typed again for a second AI the same service; each AI’s menu offers those added for it; four conversations on them at once', async ({ page, request }) => {
+test('three services of three kinds added on the AIs’ pages: the API chosen (and the AIs it suits), its catalog listed apart from models typed, a model tried (one it has not said so, a test gone stale after an edit); a key typed again for a second AI the same service; a catalog that fails keeps the old one; each AI’s menu offers those added for it; four conversations on them at once', async ({ page, request }) => {
 	test.setTimeout(240_000);
 	const jia = await fakeService({ name: '甲', key: 'sk-jia-123', models: ['jia-small', 'jia-large'] });
 	const yi = await fakeService({ name: '乙', chat: true, responses: true, key: 'sk-yi-456', models: ['yi-model'] });
@@ -106,44 +111,63 @@ test('three services of three kinds added on the AIs’ pages: what each speaks 
 		await expect(modelButton(page)).toHaveAttribute('title', /（Claude 运行）$/u);
 		const { center, card } = await openServices(page, 'pi');
 
-		// The first tried before it is saved: each API said, the AIs that can use it, the models it lists (no embedding one).
-		const form = await addService(card, 'pi', { name: '甲', base: jia.base, key: 'sk-jia-123' }, { check: true });
-		const checked = form.getByTestId('service-checked');
-		await expect(checked.locator('[data-fits]')).toHaveText('pi 能用它');
-		await expect(checked.locator('[data-protocol="chat"]')).toHaveAttribute('data-ok', 'true');
-		await expect(checked.locator('[data-protocol="chat"]')).toContainText('Chat Completions：能用（jia-small 回答了「好（jia-small）」）');
-		await expect(checked.locator('[data-protocol="responses"]')).toHaveText('✗Responses：没有这个接口（POST /v1/responses 回答 404）');
-		await expect(checked.locator('[data-protocol="anthropic"]')).toHaveAttribute('data-ok', 'false');
-		await expect(checked.locator('[data-used-by]')).toHaveText('能用它的 AI：pi、OpenCode');
-		await expect(checked.locator('[data-models]')).toHaveText('它列出了 2 个模型：jia-small、jia-large');
-		// Its models asked for as OpenAI lists them and as Anthropic does (its address without /v1), with the key.
-		expect(jia.log.filter((entry) => entry.method === 'GET').map((entry) => `${entry.path} ${entry.auth}`)).toEqual(['/v1/models Bearer sk-jia-123', '/v1/models Bearer sk-jia-123']);
+		// The first: its API (Chat Completions, pi's first; OpenCode speaks it too), its catalog listed, a model tried.
+		const form = await addService(card, 'pi', { name: '甲', base: jia.base, key: 'sk-jia-123' }, { stay: true });
+		await expect(form.getByRole('radio', { name: 'Chat Completions' })).toHaveAttribute('aria-checked', 'true');
+		await expect(form.locator('[data-compatible]')).toHaveText('这个接口 OpenCode 也能用');
+		await form.getByRole('button', { name: '列出模型' }).click();
+		await expect(form.locator('[data-catalog]')).toHaveText('它列出了 2 个模型');
+		// Asked as OpenAI lists them (no embedding model), with the key.
+		expect(jia.log.filter((entry) => entry.method === 'GET').map((entry) => `${entry.path} ${entry.auth}`)).toEqual(['/v1/models Bearer sk-jia-123']);
+		await form.getByRole('button', { name: '测一下' }).click();
+		await expect(form.locator('[data-test-result]')).toHaveText('jia-small 能用：回答了「好（jia-small）」');
+		// A model it has not (as gpt-5.5 was): said so for that model; the test before it stale once the model is changed.
+		await form.getByLabel('默认模型').fill('gpt-5.5');
+		await expect(form.locator('[data-test-result]')).toHaveAttribute('data-stale', 'true');
+		await expect(form).toContainText('设置改过了，再测一下');
+		await form.getByRole('button', { name: '测一下' }).click();
+		await expect(form.locator('[data-test-result]')).toHaveAttribute('data-test-result', 'model_unavailable');
+		await expect(form.locator('[data-test-result]')).toContainText('gpt-5.5 用不了：这家没有这个模型');
+		await expect(form.locator('[data-test-result]')).not.toHaveAttribute('data-stale', 'true');
+		await form.getByLabel('默认模型').fill('');
 		await form.getByRole('button', { name: '保存' }).click();
 		await expect(card.locator('.ai-sheet-result').last()).toHaveText('已保存「甲」：pi 的模型菜单里就有它。');
 		await addService(card, 'pi', { name: '乙', base: yi.base, key: 'sk-yi-456' });
-		await addService(card, 'pi', { name: '丙', base: bing.base, key: 'sk-bing-789' });
+		// 丙: Anthropic's API (its key taken as x-api-key, found by trying it).
+		await addService(card, 'pi', { name: '丙', base: bing.base, key: 'sk-bing-789' }, { protocol: 'Anthropic Messages', test: 'bing-pro' });
 		const rows = card.locator('[data-service]');
 		await expect(rows.locator('strong')).toHaveText(['甲', '乙', '丙']);
 		await expect(rows.nth(2).locator('[data-speaks]')).toHaveText(['Anthropic']);
+		await expect(rows.locator('[data-model-count]')).toHaveText(['目录 2 个模型', '目录 1 个模型', '目录 2 个模型']);
 		await expect(rows.locator('[data-used-by]')).toHaveCount(0);
 
-		// Claude Code: 甲 refused (it has no Anthropic API), said why; 丙 (its key typed again): the same service.
+		// A catalog that fails now: the one before kept, said why.
+		jia.setListing(false);
+		await rows.nth(0).getByRole('button', { name: '刷新 甲 的模型' }).click();
+		await expect(card.locator('.ai-sheet-result').last()).toContainText('「甲」没列出模型，目录还是原来的：');
+		await expect(rows.nth(0).locator('[data-model-count]')).toHaveText('目录 2 个模型');
+		expect(saved().aiServices.services[0].models).toEqual(['jia-small', 'jia-large']);
+		jia.setListing(true);
+
+		// Claude Code: Anthropic's API only; 甲 (none) tried, said so; 丙 (its key typed again): the same service.
 		const claudeCard = (await openServices(page, 'claude')).card;
 		await claudeCard.getByRole('button', { name: '加一个' }).click();
 		// Its gallery: only the kinds that speak Anthropic's API (and another address).
 		await expect(claudeCard.getByTestId('service-gallery').locator('[data-provider="openai"]')).toHaveCount(0);
 		await expect(claudeCard.getByTestId('service-gallery').locator('[data-provider="deepseek"]')).toHaveCount(1);
 		await claudeCard.getByRole('button', { name: '返回' }).click();
-		const refused = await addService(claudeCard, 'claude', { name: '甲', base: jia.base, key: 'sk-jia-123' }, { check: true });
-		await expect(refused.getByTestId('service-checked').locator('[data-fits]')).toHaveText('Claude Code 用不了它：Claude Code 要 Anthropic Messages 接口');
-		await refused.getByRole('button', { name: '保存' }).click();
-		await expect(refused.locator('.ai-sheet-result')).toContainText('Claude Code 用不了「甲」');
+		const refused = await addService(claudeCard, 'claude', { name: '甲', base: jia.base, key: 'sk-jia-123' }, { test: 'jia-small', stay: true });
+		await expect(refused.getByRole('radio')).toHaveCount(0);
+		await expect(refused.locator('[data-service-protocol]')).toContainText('Anthropic Messages');
+		await expect(refused.locator('[data-test-result]')).toHaveAttribute('data-test-result', 'unsupported');
 		await refused.getByRole('button', { name: '取消' }).click();
 		await addService(claudeCard, 'claude', { name: '丙', base: bing.base, key: 'sk-bing-789' });
 		await expect(claudeCard.locator('[data-service] strong')).toHaveText(['丙']);
 		await expect(claudeCard.locator('[data-service] [data-used-by]')).toHaveText('pi 也在用');
 		// Codex: 乙; OpenCode: 甲.
 		await addService((await openServices(page, 'codex')).card, 'codex', { name: '乙', base: yi.base, key: 'sk-yi-456' });
+		// The same service now speaks Responses too (chosen for Codex).
+		expect(saved().aiServices.services[1].protocols).toEqual({ chat: true, responses: true, anthropic: false });
 		await addService((await openServices(page, 'opencode')).card, 'opencode', { name: '甲', base: jia.base, key: 'sk-jia-123' });
 		expect(saved().aiServices.services.map((service: { name: string; kinds: string[] }) => [service.name, service.kinds])).toEqual([['甲', ['pi', 'opencode']], ['乙', ['codex', 'pi']], ['丙', ['claude', 'pi']]]);
 		await openServices(page, 'pi');
@@ -297,7 +321,7 @@ test('settings of before taken in: Claude Code’s service, pi’s key and Codex
 		// Kept as every AI's that can (none said then): pi's page has all three.
 		const { center, card } = await openServices(page, 'pi');
 		await expect(card.locator('[data-service] strong')).toHaveText(['旧的 Codex 服务', host, 'DeepSeek']);
-		await expect(card.locator('[data-service]').nth(2)).toContainText('还没检查');
+		await expect(card.locator('[data-service]').nth(2)).toContainText('还没测');
 		// Written as now, the old shape gone; the keys kept, never on the page.
 		const now = saved();
 		expect(now.panelModels).toBeUndefined();
