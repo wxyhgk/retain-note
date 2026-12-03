@@ -887,7 +887,7 @@ export function Transcript({ state, actions }: { state: PanelState; actions: Pan
 			context={clock}
 			itemContent={(_, row) =>
 				'reply' in row ? (
-					<ReplyView reply={row.reply} pictures={row.reply.head ? turnPictures(items, row.reply.head.id) : NO_PICTURES} onToggle={(open) => setTurnsOpen((now) => new Map(now).set(row.reply.head!.id, open))} />
+					<ReplyView reply={row.reply} pictures={row.reply.head ? turnPictures(items, row.reply.head.id) : NO_PICTURES} onToggle={(open) => setTurnsOpen((now) => new Map(now).set((row.reply.head ?? row.reply.of)!.id, open))} />
 				) : 'switched' in row ? (
 					<SwitchRow line={row.switched} />
 				) : 'team' in row ? (

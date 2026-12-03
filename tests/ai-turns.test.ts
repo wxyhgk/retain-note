@@ -50,9 +50,16 @@ test('generated files sit under the final answer and stay visible without an ans
 	assert.deepEqual(answer.attachments, files);
 });
 
-test('foldable when stopped on a step too (the author’s call), not when something was said in between; a turn of before turns were kept, its capsule with no record; the leave asked after the last step on its timeline', () => {
+test('foldable when stopped on a step too, and when something was said in between (the author’s calls); a turn of before turns were kept, its capsule with no record; the leave asked after the last step on its timeline', () => {
 	const stopped = [user('u1', done({ ended: 'stopped' })), read('r1'), user('u2', done()), read('r2'), user('s', undefined, true), read('r3'), said('m')];
-	assert.deepEqual(shape(laidOut(stopped, () => false)), ['u1', 'reply:u1:folded[r1]', 'u2', 'reply:u2:fixed[r2]', 's', 'reply:-[r3]', 'm']);
+	// Folded, what was said in between stays, under the capsule; the timeline it split, all in the capsule.
+	assert.deepEqual(shape(laidOut(stopped, () => false)), ['u1', 'reply:u1:folded[r1]', 'u2', 'reply:u2:folded[r2,r3]', 's', 'm']);
+	// Open, the stretch after it is of the same turn: its capsule, to fold the whole turn from its foot.
+	const open = laidOut(stopped, () => true);
+	assert.deepEqual(shape(open), ['u1', 'reply:u1:open[r1]', 'u2', 'reply:u2:open[r2]', 's', 'reply:-[r3]', 'm']);
+	const after = open.find((row) => 'reply' in row && row.reply.items[0]?.id === 'r3');
+	assert.equal(after && 'reply' in after ? after.reply.of?.id : null, 'u2');
+	assert.equal(after && 'reply' in after ? after.reply.tail : null, true);
 	const plain = [user('u1', done()), said('m1'), user('u2'), read('r1'), said('m2')];
 	const rows = laidOut(plain);
 	assert.deepEqual(shape(rows), ['u1', 'm1', 'u2', 'reply:u2:open[r1]', 'm2']);
@@ -117,7 +124,7 @@ test('a turn going on, something said in between, RetainNote restarted and gone 
 	// As 2026-12-03: steps, a thought; the author's interjection; the notice it was gone on with; a thought, words, commands.
 	const items = [user('u1', { startedAt: 0 }), run('c1'), run('c2', 'interrupted'), thought('t1'), user('s', undefined, true), notice('n'), thought('t2'), said('m'), run('c3'), run('c4'), run('c5', 'in_progress')];
 	const rows = laidOut(items);
-	assert.deepEqual(shape(rows), ['u1', 'reply:u1:fixed[c1,c2,t1]', 's', 'reply:-[n,t2,m,c3,c4,c5]']);
+	assert.deepEqual(shape(rows), ['u1', 'reply:u1:open[c1,c2,t1]', 's', 'reply:-[n,t2,m,c3,c4,c5]']);
 	// The stretch above the interjection is over (nothing 正在 in it, no ring at its end); the last one is written.
 	assert.deepEqual(stretches(rows), ['c1,c2,t1:live:before', 'n,t2,m,c3,c4,c5:live:tail']);
 	// The capsule (over the first) counts every stretch of the turn: 5 commands, not the 2 above the interjection.

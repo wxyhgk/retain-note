@@ -39,6 +39,9 @@ export const ReplyView = memo(function ReplyView({ reply, pictures, onToggle }: 
 	const relative = useRelative();
 	const running = conversation?.state === 'running';
 	const head = reply.head;
+	// The capsule of the turn this stretch is of: its own, or, after something said in between, the first stretch's
+	// (what its foot says is of the whole turn).
+	const capsuleOf = head ?? reply.of ?? null;
 	// Its turn going on; and this stretch of its timeline the one being written (its last: one with something said
 	// after it, an interjection, is over, nothing in it 正在, no ring turning at its end).
 	const turnLive = running && reply.live;
@@ -47,7 +50,7 @@ export const ReplyView = memo(function ReplyView({ reply, pictures, onToggle }: 
 	const rows = useMemo(() => groupActivitySteps(steps), [steps]);
 	// What the capsule says is of the whole turn, every stretch of it (not only the one it heads); each stretch its own
 	// rows (the failure to open is found in its own).
-	const stretches = head?.stretches;
+	const stretches = capsuleOf?.stretches;
 	const turnSteps = useMemo(() => (stretches && stretches.length > 1 ? stretches.map((each) => activitySteps(each, relative)) : null), [stretches, relative]);
 	const summary = useMemo(() => summarizeActivity(turnSteps ? turnSteps.flat() : steps), [turnSteps, steps]);
 	const turnRows = useMemo(() => (turnSteps ? turnSteps.flatMap((each) => groupActivitySteps(each)) : rows), [turnSteps, rows]);
@@ -57,11 +60,11 @@ export const ReplyView = memo(function ReplyView({ reply, pictures, onToggle }: 
 	const barRef = useRef<HTMLDivElement>(null);
 	const turnRef = useRef<HTMLDivElement>(null);
 	const bodyId = useId();
-	const turn = head?.turn ?? null;
+	const turn = capsuleOf?.turn ?? null;
 	// Going on: how long so far, counted each second (the clock that was a line of its own at the conversation's end);
 	// what it worked before it was gone on with (RetainNote restarted, 继续) counted in (TurnRecord.worked).
 	const before = Math.max(0, turn?.worked ?? 0);
-	const going = useLiveElapsed(`turn:${head?.id ?? ''}:${turn?.startedAt ?? ''}`, Boolean(turnLive && turn && !turn.endedAt), turn ? turn.startedAt - before : undefined);
+	const going = useLiveElapsed(`turn:${capsuleOf?.id ?? ''}:${turn?.startedAt ?? ''}`, Boolean(turnLive && head && turn && !turn.endedAt), turn ? turn.startedAt - before : undefined);
 	const elapsed = turn?.endedAt ? elapsedLabel(turnWorked(turn, turn.endedAt)) : going !== null ? elapsedLabel(going) : null;
 	const awaiting = steps.some((step) => step.tool?.status === 'awaiting');
 	const working = live && !awaiting;
@@ -86,14 +89,16 @@ export const ReplyView = memo(function ReplyView({ reply, pictures, onToggle }: 
 			const focused = control.ownerDocument.activeElement === control;
 			// Held at the top (sticky), the capsule is in view where it is held, not where it is in the turn: the turn's
 			// top brought there when it is above it.
-			const turn = turnRef.current;
-			const scroller = turn?.closest('.ai-transcript');
+			// A stretch after something said in between: the capsule is the first stretch's, above.
+			const scroller = turnRef.current?.closest('.ai-transcript');
+			const capsule = headerRef.current ?? (capsuleOf ? scroller?.querySelector<HTMLElement>(`.activity-capsule[data-turn="${CSS.escape(capsuleOf.id)}"]`) : null) ?? null;
+			const turn = head ? turnRef.current : (capsule?.closest<HTMLElement>('.activity-reply') ?? null);
 			if (turn && scroller && turn.getBoundingClientRect().top < scroller.getBoundingClientRect().top) turn.scrollIntoView({ block: 'start' });
-			else headerRef.current?.scrollIntoView({ block: 'nearest' });
+			else capsule?.scrollIntoView({ block: 'nearest' });
 			onToggle(false);
-			if (focused) headerRef.current?.querySelector<HTMLElement>('button[aria-expanded]')?.focus({ preventScroll: true });
+			if (focused) capsule?.querySelector<HTMLElement>('button[aria-expanded]')?.focus({ preventScroll: true });
 		},
-		[onToggle],
+		[onToggle, head, capsuleOf],
 	);
 	const stuck = useStuck(barRef, open && Boolean(head));
 	const what = [summary.steps > 0 ? t('{count} 步', { count: summary.steps }) : null, elapsed].filter(Boolean).join(SEPARATOR) || t('执行过程');
@@ -136,8 +141,8 @@ export const ReplyView = memo(function ReplyView({ reply, pictures, onToggle }: 
 							<ActivityItemView key={row.key} row={row} last={at === rows.length - 1} live={live} />
 						))}
 						{/* The turning ring at the end of the stretch being written (under a capsule or not); a foldable turn done,
-						    the foot that folds it. */}
-						{working || head?.foldable ? <TimelineFoot working={working} what={what} onFold={foldBack} /> : null}
+						    the foot that folds it, at the end of its last stretch (one, unless something was said in between). */}
+						{working || (reply.tail && capsuleOf?.foldable) ? <TimelineFoot working={working} what={what} onFold={foldBack} /> : null}
 					</ol>
 				) : null}
 			</div>
