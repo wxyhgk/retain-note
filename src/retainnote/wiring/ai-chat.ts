@@ -8,7 +8,8 @@ import { keepText, keptText } from '../common/kept';
 import { layoutMenu, type Layout } from '../common/layout-menu';
 import { showToast } from '../common/toast';
 import { systemNotice } from '../common/system-notice';
-import { watchChatLibrary } from '../common/disk-events';
+import { watchChatLibrary, watchConversationList } from '../common/disk-events';
+import { conversationSummary } from '../api/conversations';
 import { sourceLinesOf } from '@blog/document/source-lines.ts';
 import { goToLines } from './go-to-lines';
 import { createNoteBeside } from './note-beside-chat';
@@ -343,6 +344,27 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 	void chatList.refresh();
 	// The folders changed elsewhere (the AI that files them, another window): listed anew.
 	watchChatLibrary(() => void chatList.refreshLibrary());
+	// The conversations changed, here or on another device (begun, renamed, deleted): listed anew; the one shown deleted
+	// elsewhere, said so and another shown in its place (not left as if it could be gone on with).
+	watchConversationList(() => void chatList.refresh().then(() => lookForGone()));
+	let looking = false;
+	async function lookForGone(): Promise<void> {
+		const shown = aiPanel.current();
+		if (!shown || chatList.entry(shown) || looking) return;
+		looking = true;
+		try {
+			// Not listed: one begun and not yet spoken in is not, and is there; asked, the server says whether it is.
+			await conversationSummary(shown);
+		} catch (error) {
+			if (aiPanel.current() === shown && (error as { status?: number }).status === 404) {
+				showToast(t('这个对话在别处删掉了'));
+				if (shell.dataset.view === 'chat') await openLatestChat();
+				else await aiPanel.newChat();
+			}
+		} finally {
+			looking = false;
+		}
+	}
 
 	/**
 	 * The conversation shown in the address (?chat=…), to be shown again on reload; and 对话管理 while it is open

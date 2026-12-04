@@ -103,6 +103,16 @@ export function watchDigests(onChange: (id: string) => void): () => void {
 	return () => news().removeEventListener('chat-digest', heard as EventListener);
 }
 
+/**
+ * Listens for the conversations themselves changed (one begun, renamed, deleted or moved: here, or on another device
+ * of the author's, 其他设备访问), and for the line back after a loss (the server says it then too: what was missed).
+ */
+export function watchConversationList(onChange: () => void): () => void {
+	const heard = () => onChange();
+	news().addEventListener('conversation-list', heard);
+	return () => news().removeEventListener('conversation-list', heard);
+}
+
 /** Listens for the conversations' folders changed (对话的整理: by the author here or elsewhere, or by the AI). */
 export function watchChatLibrary(onChange: () => void): () => void {
 	const heard = () => onChange();
