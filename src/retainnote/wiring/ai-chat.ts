@@ -11,6 +11,7 @@ import { systemNotice } from '../common/system-notice';
 import { watchChatLibrary } from '../common/disk-events';
 import { sourceLinesOf } from '@blog/document/source-lines.ts';
 import { goToLines } from './go-to-lines';
+import { createNoteBeside } from './note-beside-chat';
 import { createChatList } from '../shell/chat-list';
 import { placeKey, placeOfKey } from '../shell/chat-shelf';
 import { shell as shellStore } from '../shell/shell-state';
@@ -84,11 +85,14 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 			return aiArticles.named;
 		},
 		openArticle(slug) {
+			// In AI 问答: beside the conversation, which stays (as the page: the conversation would go to the side).
+			if (shell.dataset.view === 'chat') return void noteBeside.show(slug);
 			retainnote.showView('editor');
 			void retainnote.session.open(slug);
 		},
 		newPage: (title, body) => newPage(title, body),
 		openLines(slug, from, to) {
+			if (shell.dataset.view === 'chat') return void noteBeside.show(slug).then(() => goToLines(retainnote, slug, from, to, { beside: true }));
 			void goToLines(retainnote, slug, from, to);
 		},
 		...(openArticleFile ? { openArticleFile } : {}),
@@ -114,6 +118,13 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 		// What it changed in the article open, held while it worked: looked over now, all at once.
 		turnOver: () => lookOverHeld(),
 		attention: (what) => wanted(what),
+	});
+	const noteBeside = createNoteBeside({
+		shell,
+		open: async (slug) => {
+			if (retainnote.session.slug !== slug) await retainnote.session.open(slug);
+		},
+		showPage: () => retainnote.showView('editor'),
 	});
 	function updateCurrentContext(): void {
 		const currentArticle = article();
@@ -449,6 +460,8 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 			aiPanel.setFull(false);
 			home();
 		}
+		// Left for the page (or another view): the note no longer beside it.
+		if (!on) noteBeside.close();
 		const shown = on ? aiPanel.current() : null;
 		chatList.select(shown);
 		showChatAddress(shown);
@@ -494,6 +507,8 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 		manageChats,
 		managedFromAddress,
 		showChat,
+		/** A note beside the conversation (AI 问答), and whether one is. */
+		noteBeside,
 		hold,
 		showAi,
 		attachText(text: string): void {

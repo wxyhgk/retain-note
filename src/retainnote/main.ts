@@ -180,7 +180,7 @@ const reading = createReading({
 	scroller: editorScroll,
 	rail: shell.querySelector<HTMLElement>('#editor-outline')!,
 	outline,
-	showing: () => (shell.dataset.view ?? 'editor') === 'editor',
+	showing: () => (shell.dataset.view ?? 'editor') === 'editor' || chat.noteBeside.showing(),
 	title: (slug) => articleList.articles().find((entry) => entry.slug === slug)?.title ?? null,
 	open(slug) {
 		showView('editor');
@@ -772,6 +772,9 @@ function showView(view: View, folder?: string): void {
 		else showView('chat');
 		// 对话管理 as it was left (the conversation behind it as it was).
 		if (managed !== null) chat.manageChats({ place: managed });
+		// The note that was beside it (`?note=`), there again.
+		const note = address.get('note');
+		if (note && shell.dataset.view === 'chat') void chat.noteBeside.show(note);
 	}
 }
 
@@ -779,7 +782,7 @@ bindPageKeys(session, {
 	find: () => quickFind.open(),
 	go: (by) => pages.visited.step(by),
 	// In the article beside it when the keys were last there.
-	findInArticle: () => (shell.dataset.view ?? 'editor') === 'editor' && (side.wantsFind() ? side.find() : findBar.open()),
+	findInArticle: () => ((shell.dataset.view ?? 'editor') === 'editor' ? (side.wantsFind() ? side.find() : findBar.open()) : chat.noteBeside.showing() && Boolean(document.activeElement?.closest('.article-columns')) && findBar.open()),
 	findEverywhere: () => {
 		const view = editor.view();
 		const selected = view && !view.state.selection.empty ? view.state.doc.textBetween(view.state.selection.from, view.state.selection.to, ' ') : '';
