@@ -22,7 +22,7 @@ src/
     ai/               AI 面板、AI 回答的显示、模型选择、编辑器里的 AI
     files/            文章的文件、资料库、文件面板（panel/、drive/，两者共用的改名框、拖放、状态行在 shared/）
     panels/           右栏、终端、后台任务、小程序
-    common/           提示条、右键菜单、时间、磁盘上的改动；存在浏览器里的设置（kept.ts）、悬浮框的拖动和缩放（floating-box.ts）、「显示方式」菜单（layout-menu.ts）
+    common/           提示条、右键菜单、时间、磁盘上的改动；存在浏览器里的设置（kept.ts）、跟人走（各台设备一样、存在服务器上）的设置（shared-prefs.ts，对话的草稿 chat-drafts.ts）、悬浮框的拖动和缩放（floating-box.ts）、「显示方式」菜单（layout-menu.ts）
     state/            打开的文章：保存、自动保存、审阅、和磁盘上的改动合并（三方合并在 packages/document/three-way-merge.ts）
     api/              和后端说话：按领域分（http.ts 是请求和出错，events.ts 跟随服务器的事件，其余的和 server/routes/ 大致一一对应）；client.ts 把它们全部转出，给还没改引用的代码
     server/           RetainNote 的后端：api.mjs 是路由和安全检查，routes/ 是各个接口；模块按领域分：

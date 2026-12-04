@@ -7,6 +7,8 @@
 import './locale';
 import { followTheme } from './common/theme';
 import { followAppearance } from './common/appearance';
+import { followPrefs } from './common/shared-prefs';
+import { followDrafts } from './common/chat-drafts';
 import { followTextSize } from './common/text-size';
 import { createHeadingFolds } from './pages/heading-folds';
 import { showHeadingNumbers } from '@blog/editor-kit/blocks/heading-numbers.ts';
@@ -146,6 +148,9 @@ const editorScroll = shell.querySelector<HTMLElement>('.editor-scroll')!;
 followTheme();
 followTextSize();
 followAppearance();
+// What follows the author from device to device: the starred models, the left column, the unsent words.
+followPrefs();
+followDrafts();
 const readingPlace = createReadingPlace(editorScroll, () => madeEditor?.bookStart() ?? null);
 // The headings folded in each article, folded again when it is opened (heading-folds.ts).
 const headingFolds = createHeadingFolds(() => madeEditor?.view() ?? null);

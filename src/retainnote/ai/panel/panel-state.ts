@@ -13,7 +13,7 @@ import { mentionsIn, organizeAsk, pageAbout, transcriptOf, turnAnswer } from './
 import type { AiPanelHost, AlsoPick, ArticleRef, ChatRef, ChoiceStorage, ModelChoice, NoteSelection, PanelServices, PanelState, Said } from './panel-types.ts';
 import { keepDrafts } from './panel-drafts.ts';
 import { formAnswer, ownWordsField } from './asked-list.ts';
-import { AGENT_KEY, createModelChoice, OPTIONS_KEY, readFavorites } from './model-choice.ts';
+import { AGENT_KEY, createModelChoice, FAVORITES_KEY, OPTIONS_KEY, readFavorites } from './model-choice.ts';
 import { settingsCardOf } from './troubles.ts';
 import { latestTries } from './team.ts';
 import { conversationDigest, makeConversationDigest } from '../../api/digest.ts';
@@ -172,6 +172,8 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 	const set = store.set;
 	// Each conversation its own draft (kept as another is opened, back when it is opened again).
 	keepDrafts(store);
+	// The models starred, changed on another device of the author's (where storage follows them: ai-panel.ts).
+	services.storage.watch?.(FAVORITES_KEY, () => set({ favorites: readFavorites(services.storage) }));
 
 	let unfollow: (() => void) | null = null;
 	let starting: Promise<Conversation | null> | null = null;

@@ -1,5 +1,5 @@
 import type { Store } from '../../common/create-store.ts';
-import { draftWords, keepDraft } from '../../common/chat-drafts.ts';
+import { draftShown, draftWords, flushDraft, keepDraft, onDraftTaken } from '../../common/chat-drafts.ts';
 import type { PanelState } from './panel-types.ts';
 
 /** What is written and not sent: the words, and what goes with them. */
@@ -14,8 +14,9 @@ const more = (draft: Draft) => Boolean(draft.note) || draft.pictures.length + dr
 /**
  * Each conversation its own draft (after t3code's per-thread composer drafts, the idea only): what is written to one
  * kept as another is opened, and back when it is opened again; its words kept in this browser too (they are there after
- * a reload: common/chat-drafts.ts), what goes with them for this visit. Written to a new conversation and it is begun
- * (what is said begins it), what was written goes on in it. Returns the function that stops.
+ * a reload) and on the server, where the author's other devices take them (common/chat-drafts.ts); what goes with them
+ * for this visit. Written to a new conversation and it is begun (what is said begins it), what was written goes on in
+ * it. Words taken from another device: shown at once in the conversation shown. Returns the function that stops.
  */
 export function keepDrafts(store: Store<PanelState>): () => void {
 	/** What goes with the words (pictures, files…), by conversation: this visit only. */
@@ -29,13 +30,31 @@ export function keepDrafts(store: Store<PanelState>): () => void {
 		keepDraft(id, draft.draft, more(draft));
 	}
 
-	return store.subscribe(() => {
+	draftShown(key);
+	const stopTaking = onDraftTaken((id, text) => {
+		const own = kept.get(id);
+		if (id !== key) {
+			if (own) kept.set(id, { ...own, draft: text });
+			return;
+		}
+		last = { ...last, draft: text };
+		if (text.trim() || more(last)) kept.set(id, last);
+		else kept.delete(id);
+		store.set({ draft: text });
+	});
+
+	const stopFollowing = store.subscribe(() => {
 		const state = store.get();
 		const next = state.conversation?.id ?? null;
 		if (next !== key) {
 			const was = key;
+			if (was) {
+				save(was, last);
+				flushDraft(was);
+			}
+			// Told before it is the one shown: the server's words for it, taken, are what is read below.
+			draftShown(next);
 			key = next;
-			if (was) save(was, last);
 			const own = next ? kept.get(next) : undefined;
 			const words = next ? draftWords(next) : '';
 			// From a new conversation to the one it became (or one opened with nothing written to it): what is written stays.
@@ -54,4 +73,8 @@ export function keepDrafts(store: Store<PanelState>): () => void {
 		last = now;
 		if (key) save(key, now);
 	});
+	return () => {
+		stopTaking();
+		stopFollowing();
+	};
 }

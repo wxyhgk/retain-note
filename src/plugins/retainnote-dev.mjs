@@ -54,6 +54,7 @@ import { AiSettings } from '../retainnote/server/ai/ai-settings.mjs';
 import { EmbeddingSettings } from '../retainnote/server/semantic/embedding-settings.mjs';
 import { CapabilitySettings } from '../retainnote/server/capabilities/package-settings.mjs';
 import { AppearanceSettings } from '../retainnote/server/appearance-settings.mjs';
+import { AuthorPrefs } from '../retainnote/server/author-prefs.mjs';
 import { SemanticIndex, semanticIndexFile } from '../retainnote/server/semantic/semantic-index.mjs';
 import { decodePathComponent, sendFile, sendJson } from '../retainnote/server/api.mjs';
 import { retainnoteApi } from '../retainnote/server/routes/index.mjs';
@@ -227,6 +228,8 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 			// The AI: the panel's conversations and all around them (server/ai/assemble.mjs), begun once the server listens.
 			const localeSettings = new LocaleSettings(settingsFile);
 			const appearanceSettings = new AppearanceSettings(settingsFile);
+			// What follows the author from device to device: the starred models, the left column, each conversation's unsent words.
+			const authorPrefs = new AuthorPrefs({ settingsFile, draftsFile: resolve(chatsRootOf(blogRoot), 'drafts.json') });
 			const embeddingSettings = new EmbeddingSettings(settingsFile);
 			const capabilitySettings = new CapabilitySettings(settingsFile);
 			const disabledCapabilities = await capabilitySettings.disabled();
@@ -441,6 +444,7 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 				pluginSettings,
 				localeSettings,
 				appearanceSettings,
+				authorPrefs,
 				readingBookmarks,
 				aiSettings,
 				agentSettings,

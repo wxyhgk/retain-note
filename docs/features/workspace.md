@@ -147,9 +147,9 @@
 - **测试**：`tests/e2e/favorites.spec.ts`、`tests/e2e/sidebar-layout.spec.ts`
 
 ### 自定义侧栏和 ⊞ 菜单
-- **怎么用**：「全部页面」「资料库」「小程序」「待看」和插件的命令默认收在左下角 ⊞ 菜单里；「自定义侧栏」里打开开关就把它固定成左栏的一行，↑↓ 排顺序，「恢复默认」全部收回。固定的行右键可以「从侧栏移除」。
+- **怎么用**：「全部页面」「资料库」「小程序」「待看」和插件的命令默认收在左下角 ⊞ 菜单里；「自定义侧栏」里打开开关就把它固定成左栏的一行，↑↓ 排顺序，「恢复默认」全部收回。固定的行右键可以「从侧栏移除」。跟人走：存在服务器上，各台设备一样，一台改了别的马上跟着变。
 - **代码**：`src/retainnote/shell/sidebar-layout.ts`、`src/retainnote/shell/dialogs/SidebarCustomDialog.tsx`、`src/retainnote/shell/Sidebar.tsx`（`MoreMenu`、`PinnedRows`）
-- **测试**：`tests/e2e/sidebar-layout.spec.ts`
+- **测试**：`tests/e2e/sidebar-layout.spec.ts`、`tests/e2e/author-prefs.spec.ts`
 
 ### 工作区菜单
 - **怎么用**：左栏最下面点工作区名字，菜单里有导入 Markdown 文件 / 文件夹、从 Notion 导入、剪藏网页、回收站、博客首页、设置。
@@ -452,7 +452,7 @@
 ### 别的电脑和 iPad 用这台 Mac 上的 RetainNote
 - **怎么用**：Mac 上设置 › 连接 › 其他设备访问，打开开关，下面列出局域网和 Tailscale 的地址；「配对一台设备」出二维码和配对码（几分钟内有效，只能用一次）。别的电脑浏览器打开地址、核对证书指纹、输配对码；iPad 用 RetainNote 的 App 扫码。配对过的设备列在下面，可以「移除」；开关、配对、移除只能在 Mac 上做。
 - **对话同步接口**：各设备打开同一个对话 ID，`GET /api/retainnote/conversations/:id/events` 在每次连接时先发一份完整快照，再推后续消息。页面共用的 `GET /api/retainnote/events` 在连接时及对话新增、改名、删除或重排时发 `conversation-list`，前端收到后可重新读取对话列表。主机保存和运行会话，配对设备需要连到这台主机。
-- **两台设备同时开着**：对话的内容、一轮进行中的样子、等你批准的卡片在哪台上点都行（另一台上的卡片随之消失）；一台上新建、改名、删掉对话，另一台的列表跟着变（页面收到 `conversation-list` 就重读列表）；正开着的对话在别处删掉了，这台上说「这个对话在别处删掉了」并换到最近的对话（整页时）或新对话。笔记：一台保存后另一台马上合进来；两台同时改同一页，走和 AI 改了开着的页面一样的合并（碰在同一处时让你选）。各台自己存的（本机浏览器里）：输入框里没发的字、常用模型、面板布局和宽度。测试：`tests/e2e/multi-device.spec.ts`。
+- **两台设备同时开着**：对话的内容、一轮进行中的样子、等你批准的卡片在哪台上点都行（另一台上的卡片随之消失）；一台上新建、改名、删掉对话，另一台的列表跟着变（页面收到 `conversation-list` 就重读列表）；正开着的对话在别处删掉了，这台上说「这个对话在别处删掉了」并换到最近的对话（整页时）或新对话。笔记：一台保存后另一台马上合进来；两台同时改同一页，走和 AI 改了开着的页面一样的合并（碰在同一处时让你选）。跟人走、存在服务器上的（`src/retainnote/server/author-prefs.mjs`：常用模型、自定义侧栏在设置文件的 `authorPrefs` 里，没发的字在 `chats/drafts.json`；页面共用的事件流发 `prefs`、`chat-draft`，`src/retainnote/common/shared-prefs.ts`、`chat-drafts.ts` 跟着改，本机浏览器里也留一份，第一次打开时浏览器里有、服务器上没有的送上去）：常用模型、自定义侧栏、输入框里没发的字（规则见 [ai-panel.md](ai-panel.md)「每个对话自己的草稿」）。各台自己存的（本机浏览器里）：面板布局和宽度、页面的常用（顶栏的 ☆）。测试：`tests/e2e/multi-device.spec.ts`、`tests/e2e/author-prefs.spec.ts`。
 - **代码**：`src/retainnote/shell/dialogs/RemoteSettings.tsx`、`src/retainnote/server/remote/remote-access.mjs`、`src/retainnote/server/remote/pairing-page.mjs`
 - **测试**：`tests/e2e/remote-access.spec.ts`；`src/retainnote/server/remote/remote-access.test.mjs`
 

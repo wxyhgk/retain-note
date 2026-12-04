@@ -19,6 +19,8 @@ import { bridgeError, retainnoteLine } from './retainnote-line';
 import { followTheme } from '../common/theme';
 import { followTextSize } from '../common/text-size';
 import { followAppearance } from '../common/appearance';
+import { followPrefs } from '../common/shared-prefs';
+import { followDrafts } from '../common/chat-drafts';
 import { desktopBridge } from '../common/desktop-bridge';
 
 /**
@@ -37,6 +39,9 @@ flushSync(() =>
 followTheme();
 followTextSize();
 followAppearance();
+// What follows the author from device to device: the starred models, the left column, the unsent words.
+followPrefs();
+followDrafts();
 
 const asked = new URLSearchParams(location.search);
 const appId = asked.get('app');

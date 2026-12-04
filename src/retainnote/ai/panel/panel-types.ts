@@ -65,6 +65,8 @@ export type ChoiceStorage = {
 	get(key: string): string | null;
 	/** null: let go. */
 	set(key: string, value: string | null): void;
+	/** Told when `key` is changed elsewhere (another device of the author's); returns the function that stops. */
+	watch?(key: string, listener: () => void): () => void;
 };
 
 /**
