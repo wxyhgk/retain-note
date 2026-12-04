@@ -31,6 +31,11 @@ export function createMergeReview(root: HTMLElement) {
 	root.querySelector('#review-bar')?.after(panel);
 
 	let pending: { choices: (Choice | null)[]; finish: (choices: Choice[]) => void } | null = null;
+	/** Whose the other side is: the disk's, or another device's or window's (「iPad 上」), as resolve() was told. */
+	let theirs: string | null = null;
+	const theirsName = () => (theirs ? t('{who}的', { who: theirs }) : t('磁盘上的'));
+	/** `words` after `lead`, a space between when one is Chinese and the other a Latin letter or digit (用 iPad 上的). */
+	const joined = (lead: string, words: string) => (/^[A-Za-z0-9]/u.test(words) ? `${lead} ${words}` : `${lead}${words}`);
 
 	function button(label: string, className: string): HTMLButtonElement {
 		const element = document.createElement('button');
@@ -62,7 +67,7 @@ export function createMergeReview(root: HTMLElement) {
 		if (!pending) return;
 		const left = pending.choices.filter((choice) => !choice).length;
 		const all = pending.choices.length;
-		count.textContent = left === all ? t('你的改动和磁盘上的改动碰在 {count} 处', { count: all }) : t('已选 {chosen} 处，还剩 {left} 处', { chosen: all - left, left });
+		count.textContent = left === all ? (theirs ? t('你的改动和{who}的改动碰在 {count} 处', { who: joined('', theirs), count: all }) : t('你的改动和磁盘上的改动碰在 {count} 处', { count: all })) : t('已选 {chosen} 处，还剩 {left} 处', { chosen: all - left, left });
 	}
 
 	function finish(fill: Choice | null): void {
@@ -84,9 +89,11 @@ export function createMergeReview(root: HTMLElement) {
 
 	return {
 		/** Shows the conflicts; resolves with a choice for each, in order, once all are made (or stop()). */
-		resolve(conflicts: Conflict[]): Promise<Choice[]> {
+		resolve(conflicts: Conflict[], from: string | null = null): Promise<Choice[]> {
 			// One shown already (an earlier change on disk): over, both kept, this one in its place.
 			finish('both');
+			theirs = from;
+			allTheirs.textContent = joined(t('全部用'), theirsName());
 			return new Promise((resolve) => {
 				const open = { choices: conflicts.map((): Choice | null => null), finish: resolve };
 				pending = open;
@@ -97,12 +104,12 @@ export function createMergeReview(root: HTMLElement) {
 						item.className = 'merge-conflict';
 						const both = document.createElement('div');
 						both.className = 'merge-sides';
-						both.append(side(t('你的'), 'merge-mine', sides.a, t('（你删掉了这里）')), side(t('磁盘上的'), 'merge-theirs', sides.b, t('（磁盘上删掉了这里）')));
+						both.append(side(t('你的'), 'merge-mine', sides.a, t('（你删掉了这里）')), side(theirsName(), 'merge-theirs', sides.b, from ? t('（{who}删掉了这里）', { who: from }) : t('（磁盘上删掉了这里）')));
 						const actions = document.createElement('div');
 						actions.className = 'merge-actions';
 						const choices: Array<[Choice, string]> = [
 							['mine', t('用你的')],
-							['theirs', t('用磁盘上的')],
+							['theirs', joined(t('用'), theirsName())],
 							['both', t('两个都留')],
 						];
 						for (const [choice, label] of choices) {

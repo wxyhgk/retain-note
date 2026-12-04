@@ -219,7 +219,8 @@ export class RemoteAccess {
 	async #handle(request, response) {
 		const path = (request.url ?? '/').split('?', 1)[0];
 		if (request.method === 'POST' && path === '/pair') return this.#pair(request, response);
-		if (!(await this.#device(request))) {
+		const device = await this.#device(request);
+		if (!device) {
 			// A browser's page: where it is paired. What else is asked (its scripts, the app's calls): refused.
 			if (request.method === 'GET' && /text\/html/u.test(request.headers.accept ?? '')) {
 				const { html, headers } = pairingPage({ mac: hostname().replace(/\.local$/u, '') });
@@ -231,7 +232,7 @@ export class RemoteAccess {
 		const port = this.target();
 		if (!port) return send(response, 503, { error: t('RetainNote 还没有启动完') });
 		// `localhost`, not 127.0.0.1: the RetainNote's server listens on `localhost`, which may be ::1 only (as on macOS); Node tries both.
-		const upstream = httpRequest({ host: 'localhost', port, autoSelectFamily: true, method: request.method, path: request.url, headers: passedOn(request.headers, port) }, (answer) => {
+		const upstream = httpRequest({ host: 'localhost', port, autoSelectFamily: true, method: request.method, path: request.url, headers: passedOn(request.headers, port, device) }, (answer) => {
 			const headers = { ...answer.headers };
 			// What the RetainNote sends to itself (its own address in full): to this door's.
 			if (typeof headers.location === 'string') headers.location = headers.location.replace(new RegExp(`^https?://(?:localhost|127\\.0\\.0\\.1):${port}`, 'u'), `https://${request.headers.host}`);
@@ -265,12 +266,13 @@ export class RemoteAccess {
 	/** A WebSocket (the terminal, Vite's line to the page): let through as the RetainNote's own page's, once the device is known. */
 	async #upgrade(request, socket, head) {
 		const port = this.target();
-		if (!port || !(await this.#device(request))) {
+		const device = port ? await this.#device(request) : null;
+		if (!port || !device) {
 			socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');
 			return;
 		}
 		const upstream = connect({ port, host: 'localhost', autoSelectFamily: true }, () => {
-			const headers = passedOn(request.headers, port);
+			const headers = passedOn(request.headers, port, device);
 			const lines = [`${request.method} ${request.url} HTTP/1.1`, ...Object.entries(headers).flatMap(([name, value]) => [value].flat().map((each) => `${name}: ${each}`))];
 			upstream.write(`${lines.join('\r\n')}\r\n\r\n`);
 			if (head?.length) upstream.write(head);
@@ -304,10 +306,15 @@ export function compressionFor(request, answer) {
 	return /\bbr\b/u.test(accepted) ? 'br' : /\bgzip\b/u.test(accepted) ? 'gzip' : null;
 }
 
-/** A request's headers as the RetainNote is to see them: asked of itself (its address, its origin), from another device. */
-function passedOn(headers, port) {
+/**
+ * A request's headers as the RetainNote is to see them: asked of itself (its address, its origin), from another device,
+ * which one (`x-retainnote-device`, its name as paired, URI-encoded: who changed a page, said on the others).
+ */
+export function passedOn(headers, port, device = null) {
 	const local = `localhost:${port}`;
 	const passed = { ...headers, host: local, 'x-retainnote-remote': '1' };
+	delete passed['x-retainnote-device'];
+	if (device?.name) passed['x-retainnote-device'] = encodeURIComponent(device.name);
 	if (passed.origin) passed.origin = `http://${local}`;
 	if (passed.referer) passed.referer = passed.referer.replace(/^https?:\/\/[^/]+/u, `http://${local}`);
 	// The device's key is this door's, not the RetainNote's.

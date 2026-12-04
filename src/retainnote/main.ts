@@ -17,6 +17,7 @@ import {
 	gitStatus,
 	listArticleFiles,
 	saveArticle,
+	THIS_PAGE,
 	saveMoleculeView,
 	RetainNoteApiError,
 	uploadArticleFile,
@@ -447,7 +448,7 @@ const filePanel = createFilePanel(shell.querySelector<HTMLElement>('#side-files'
 const testDelay = (window as { RETAINNOTE_AUTOSAVE_DELAY?: number }).RETAINNOTE_AUTOSAVE_DELAY;
 // A database row's text written in its side peek: an editor of its own (wiring/peek-editor.ts).
 const peekEditor = createPeekEditor({
-	api: { getArticle, saveArticle, saveMoleculeView, isConflict: (error) => error instanceof RetainNoteApiError && error.status === 409, keepVersion },
+	api: { getArticle, saveArticle, saveMoleculeView, isConflict: (error) => error instanceof RetainNoteApiError && error.status === 409, keepVersion, page: THIS_PAGE },
 	hostFor: (slugOf, own) => editorHost(slugOf, own),
 	whole(slug) {
 		showView('editor');
@@ -553,6 +554,7 @@ const session = new ArticleSession(
 		saveMoleculeView,
 		isConflict: (error) => error instanceof RetainNoteApiError && error.status === 409,
 		keepVersion,
+		page: THIS_PAGE,
 	},
 	{
 		async mount(article, body, again) {
@@ -589,9 +591,9 @@ const session = new ArticleSession(
 			return editor.review(body);
 		},
 		apply: (body, options) => editor.apply(body, options),
-		resolve(article, conflicts) {
+		resolve(article, conflicts, from) {
 			useArticleContext(article);
-			return mergeReview.resolve(conflicts);
+			return mergeReview.resolve(conflicts, from ?? null);
 		},
 		stopResolving: () => mergeReview.stop(),
 		settle: () => editor.settle(),

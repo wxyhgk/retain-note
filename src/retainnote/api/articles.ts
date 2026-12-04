@@ -143,11 +143,15 @@ export function restoreArticle(trashed: string): Promise<{ slug: string }> {
 	return request('/api/retainnote/restored-articles', jsonOptions('POST', { trashed }));
 }
 
+/**
+ * This page's id, sent with what it saves (`x-retainnote-client`): the server tells who wrote a version (last-writers.mjs),
+ * so that this page knows its own from another window's or another device's.
+ */
+export const THIS_PAGE = globalThis.crypto?.randomUUID?.() ?? `page-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+
 export function saveArticle(slug: string, source: string, expectedRevision: string): Promise<{ revision: string; problems: string[] }> {
-	return request<{ revision?: string; problems?: string[] }>(
-		`/api/retainnote/articles/${encodeURIComponent(slug)}`,
-		jsonOptions('PUT', { source, expectedRevision }),
-	).then((result) => ({ revision: result.revision ?? '', problems: result.problems ?? [] }));
+	const options = jsonOptions('PUT', { source, expectedRevision });
+	return request<{ revision?: string; problems?: string[] }>(`/api/retainnote/articles/${encodeURIComponent(slug)}`, { ...options, headers: { ...(options.headers as Record<string, string>), 'x-retainnote-client': THIS_PAGE } }).then((result) => ({ revision: result.revision ?? '', problems: result.problems ?? [] }));
 }
 
 export function saveMoleculeView(

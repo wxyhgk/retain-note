@@ -39,6 +39,8 @@ export type SessionApi = {
 	): Promise<{ revision: string; chemistryViews: MoleculeViews }>;
 	/** Whether this failure means the article changed on disk since it was loaded. */
 	isConflict(error: unknown): boolean;
+	/** This page's id, as it saves (api/articles.ts THIS_PAGE): a version another page wrote is told from its own. */
+	page?: string;
 	/** Keeps a version of the article in its ai/history, to go back to. */
 	keepVersion(slug: string, source: string, reason: HistoryReason): Promise<void>;
 };
@@ -67,7 +69,7 @@ export type SessionHost = {
 	 * The places both the author's unsaved edits and the change on disk changed, each to choose on (the author's, the
 	 * disk's, or both); resolves with the choices, in order, once every one is made, or once stopResolving() is called.
 	 */
-	resolve(article: ArticlePayload, conflicts: Conflict[]): Promise<Choice[]>;
+	resolve(article: ArticlePayload, conflicts: Conflict[], from?: string | null): Promise<Choice[]>;
 	/** The choosing under way is over: what is not chosen yet keeps both. */
 	stopResolving(): void;
 	/**
@@ -562,6 +564,7 @@ export class ArticleSession {
 		// meanwhile, taking over this one.
 		void this.#merge(article, current.article.source, this.#store.current.source, ++this.#sequence, {
 			lookOver,
+			from: writtenElsewhere(article, this.#api.page),
 			// Against what was saved: properties typed and not yet saved are the author's, not the disk's.
 			properties: changedProperties(current.article.properties, article.properties),
 		});
@@ -573,7 +576,7 @@ export class ArticleSession {
 	 * (查看: what it was), which properties changed on disk, and, when something of theirs was not kept, that it is in
 	 * the history.
 	 */
-	async #merge(article: ArticlePayload, base: string, mine: string, sequence: number, told: { lookOver: boolean; properties: string[] }): Promise<void> {
+	async #merge(article: ArticlePayload, base: string, mine: string, sequence: number, told: { lookOver: boolean; from?: string | null; properties: string[] }): Promise<void> {
 		const merge = mergeSources(base, mine, article.source);
 		// Conflicts of a change before, still to choose on: this one takes over (the author's side of them is in `mine`).
 		this.#host.stopResolving();
@@ -602,7 +605,7 @@ export class ArticleSession {
 				if (merged !== shown) this.editBody(await this.#host.apply(merged));
 				if (sequence !== this.#sequence) return;
 				const applied = bodyNow();
-				choices = await this.#host.resolve(article, merge.conflicts);
+				choices = await this.#host.resolve(article, merge.conflicts, told.from ?? null);
 				if (sequence !== this.#sequence) return;
 				this.#host.settle();
 				const now = bodyNow();
@@ -624,9 +627,10 @@ export class ArticleSession {
 		}
 		this.#setState({ kind: this.#store.current.dirty ? 'dirty' : 'saved' });
 		this.#noteEdit();
-		// What came in, with what came in before and was not looked at yet (an AI writing on, bit by bit): together.
+		// What came in, with what came in before and was not looked at yet (an AI writing on, bit by bit): together. Not
+		// another window's or device's (the author's own, elsewhere): merged, said, nothing to look over.
 		const before = this.#incoming;
-		if (merge.incoming) {
+		if (merge.incoming && !told.from) {
 			const without = merge.withoutIncoming(choices);
 			this.#incoming = {
 				body: bodyNow(),
@@ -636,10 +640,12 @@ export class ArticleSession {
 		}
 		const lost = merge.properties === 'theirs-over-mine' || choices.includes('theirs');
 		const notes = [
-			...(told.properties.length ? [t('磁盘上改了{properties}', { properties: told.properties.join('、') })] : []),
+			...(told.properties.length ? [told.from ? t('{who}改了{properties}', { who: told.from, properties: told.properties.join('、') }) : t('磁盘上改了{properties}', { properties: told.properties.join('、') })] : []),
 			...(lost ? [t('你没保存的版本已存进「历史版本」')] : []),
 		];
-		if (merge.incoming && told.lookOver) {
+		if (merge.incoming && told.from) {
+			this.#host.toast([t('{who}改了这一页，已合进来', { who: told.from }), ...notes].join('；'));
+		} else if (merge.incoming && told.lookOver) {
 			if (notes.length) this.#host.toast(notes.join('；'));
 			await this.reviewIncoming();
 		} else if (merge.incoming) {
@@ -652,4 +658,15 @@ export class ArticleSession {
 		this.#state = state.kind;
 		this.#host.saveState(state);
 	}
+}
+
+/**
+ * Who wrote `article` as it is now, when it was another RetainNote page than `page` (server/articles/last-writers.mjs):
+ * another device's name (「iPad 」), or another window here; null when it was this page, or something outside (an AI,
+ * the terminal, Finder), or the server cannot tell.
+ */
+export function writtenElsewhere(article: ArticlePayload, page: string | undefined): string | null {
+	const writer = article.writer;
+	if (!writer || !page || !writer.client || writer.client === page) return null;
+	return writer.device ? t('{device} 上', { device: writer.device }) : t('另一个窗口里');
 }
