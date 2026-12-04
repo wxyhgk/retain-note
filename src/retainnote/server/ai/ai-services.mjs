@@ -635,7 +635,13 @@ export class AiServices {
 		const { draft } = await this.#draft(change);
 		const model = text(change.model);
 		if (!model) throw fail(t('请选择或填写要测试的模型'));
-		return { protocol, model, ...(await testProtocol(draft, protocol, model, this.fetch)) };
+		const result = { protocol, model, ...(await testProtocol(draft, protocol, model, this.fetch)) };
+		// A saved one tried as it is (nothing else given): that it answers kept with it, its row no longer 「没测过」.
+		const asSaved = change.id && Object.keys(change).every((key) => ['id', 'protocol', 'model', 'kind'].includes(key));
+		if (result.ok && asSaved) {
+			await this.#write(({ services, last }) => ({ last, services: services.map((entry) => (entry.id === change.id ? { ...entry, checked: new Date().toISOString() } : entry)) })).catch(() => undefined);
+		}
+		return result;
 	}
 
 	/**

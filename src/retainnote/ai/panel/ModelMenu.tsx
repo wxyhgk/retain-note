@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
-import { Box, Check, ChevronDown, KeyRound, Search, Star } from 'lucide-react';
+import { Box, Check, ChevronDown, Plus, Search, Star } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
@@ -107,6 +107,8 @@ export function ModelMenu({ state, actions }: { state: PanelState; actions: Pane
 	const [query, setQuery] = useState('');
 	const [active, setActive] = useState(0);
 	const [services, setServices] = useState<MenuService[]>([]);
+	/** The source whose models are listed (its tab among the sources): the one the conversation runs on, until another is chosen. */
+	const [viewed, setViewed] = useState<string | null>(null);
 	const list = useRef<HTMLDivElement>(null);
 	const agentId = conversation?.agent.id ?? state.agent;
 	const agent = agents.find((entry) => entry.id === agentId);
@@ -171,7 +173,14 @@ export function ModelMenu({ state, actions }: { state: PanelState; actions: Pane
 	type Group = { key: string; label: string; logo: Vendor | null; service: boolean; entries: Entry[] };
 	const byService = [...new Map(entries.filter((entry) => entry.group).map((entry) => [entry.group!.key, entry.group!])).values()].map((group): Group => ({ ...group, service: true, entries: entries.filter((entry) => entry.group?.key === group.key && matches(entry)) }));
 	const byMaker = [...VENDORS.map((vendor) => vendor.id), null].map((vendor): Group => ({ key: `vendor:${vendor ?? 'other'}`, label: VENDORS.find((entry) => entry.id === vendor)?.name ?? t('其他'), logo: null, service: false, entries: entries.filter((entry) => !entry.group && entry.vendor === vendor && matches(entry)) }));
-	const groups = [...byService.filter((group) => group.key === `service:${here}`), ...byMaker, ...byService.filter((group) => group.key !== `service:${here}`)].filter((group) => group.entries.length);
+	// Where its models come from, a tab each (2026-12-04, 「切换中转不顺」: every service's models in one long list, the
+	// same model under each): its own setting and the services added for it, in the order of 设置; the models of the one
+	// chosen listed (all of them, as typed for, when searching). Not while another AI is asked to look (its own list).
+	const sources = serviced && purpose !== 'opinion' ? services.filter((service) => service.usable) : [];
+	const tabbed = sources.length > 0 && !needle;
+	const shownSource = viewed && sources.some((service) => service.id === viewed) ? viewed : here;
+	const ofShown = (group: { key: string; service: boolean }) => (!tabbed ? true : shownSource === here ? !group.service || group.key === `service:${here}` : group.key === `service:${shownSource}`);
+	const groups = [...byService.filter((group) => group.key === `service:${here}`), ...byMaker, ...byService.filter((group) => group.key !== `service:${here}`)].filter((group) => group.entries.length && ofShown(group));
 	const rows = [...starred, ...groups.flatMap((group) => group.entries)];
 	const at = Math.min(active, Math.max(0, rows.length - 1));
 
@@ -188,12 +197,26 @@ export function ModelMenu({ state, actions }: { state: PanelState; actions: Pane
 		} else actions.switchTo(entry.choice);
 	}
 
+	/**
+	 * A source's tab: its models listed; to switch (the conversation not at work), the conversation gone on with on it at
+	 * once — the model it is on now if that one has it, else its first — the menu left open on its models.
+	 */
+	function pickSource(service: MenuService): void {
+		setViewed(service.id);
+		setActive(0);
+		if (purpose !== 'switch' || busy || service.id === here) return;
+		const same = current && service.models.find((model) => model.value === current.value);
+		const model = same ?? service.models[0];
+		actions.switchTo({ agent: agentId, provider: service.id, value: model?.value ?? '', name: model ? modelName(model) : service.name });
+	}
+
 	function opened(next: boolean, why: 'switch' | 'retry' | 'opinion' = 'switch'): void {
 		setOpen(next);
 		if (!next) return;
 		setPurpose(why);
 		setQuery('');
 		setActive(0);
+		setViewed(null);
 		actions.services(agentId).then(setServices, () => setServices([]));
 	}
 
@@ -281,6 +304,39 @@ export function ModelMenu({ state, actions }: { state: PanelState; actions: Pane
 						onKeyDown={keyDown}
 					/>
 				</div>
+				{sources.length > 0 && !needle && (
+					<div className="ai-picker-sources" role="tablist" aria-label={t('模型从哪来')}>
+						{sources.map((service) => (
+							<button
+								key={service.id}
+								type="button"
+								role="tab"
+								aria-selected={service.id === shownSource}
+								data-source={service.id}
+								className={cn('ai-picker-source', service.id === here && 'is-current')}
+								title={service.id === here ? t('{name}（这个对话在用）', { name: service.name }) : purpose === 'switch' && !busy ? t('换到 {name}', { name: service.name }) : service.name}
+								onClick={() => pickSource(service)}
+							>
+								<Logo vendor={service.own ? vendorOf([agentId]) : logoOf(service.logo)} />
+								<span className="ai-picker-source-name">{service.own ? ownShort(kind, service.name) : service.name}</span>
+							</button>
+						))}
+						{purpose === 'switch' && (
+							<button
+								type="button"
+								className="ai-picker-source is-add"
+								aria-label={t('加一家（中转或厂商的 key）')}
+								title={t('加一家（中转或厂商的 key）')}
+								onClick={() => {
+									setOpen(false);
+									actions.openModels(`agent-services-${kind}`, true);
+								}}
+							>
+								<Plus aria-hidden />
+							</button>
+						)}
+					</div>
+				)}
 				<div ref={list} className="ai-picker-list" role="listbox" aria-label={t('模型')}>
 					{starred.length > 0 && (
 						<>
@@ -298,20 +354,6 @@ export function ModelMenu({ state, actions }: { state: PanelState; actions: Pane
 						</div>
 					))}
 					{!rows.length && <p className="ai-picker-empty">{t('没有匹配的模型')}</p>}
-					{!needle && serviced && purpose === 'switch' && (
-						<button
-							type="button"
-							className="ai-picker-keyless"
-							onClick={() => {
-								setOpen(false);
-								actions.openModels(`agent-services-${kind}`);
-							}}
-						>
-							<KeyRound aria-hidden />
-							<span className="ai-pick-name">{t('加一个服务（填 key）')}</span>
-							<span className="ai-pick-via">{t('设置')}</span>
-						</button>
-					)}
 				</div>
 				{/* Which AI runs it is a menu of its own beside this one (AgentMenu); here what else it is run with. */}
 				<div className="ai-picker-foot" hidden={purpose === 'opinion' || (!mode && kind !== 'pi')}>
@@ -341,6 +383,9 @@ export function ModelMenu({ state, actions }: { state: PanelState; actions: Pane
 		</Popover>
 	);
 }
+
+/** An AI's own setting as its tab says it, short: Claude's account, what Codex, pi are set up with, OpenCode's free models. */
+const ownShort = (kind: string, name: string): string => ({ claude: t('Claude 账号'), codex: t('Codex 自带'), pi: t('pi 自带'), opencode: t('OpenCode 免费') })[kind] ?? name;
 
 /** One of the picker's foot: what it is and what it is now, its choices in a menu over it. */
 function FootMenu({ label, value, disabled = false, children }: { label: string; value: string; disabled?: boolean; children: ReactNode }) {

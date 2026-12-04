@@ -497,13 +497,16 @@ test('pi: a service of 服务 chosen in the model menu (its models under its nam
 		await addServiceByApi(page, { name: '本机的', baseUrl: stand.base, apiKey: 'sk-pi-test' });
 		await chooseAgent(page, 'pi');
 		await expect(pane(page).locator('.ai-where')).toHaveText('');
-		// Its own models by their makers; the service's under its name, its makers' logos, paid for by a key.
+		// Its own models by their makers; the service a tab of its own (its models, found by its name, under its name, its
+		// makers' logos, paid for by a key).
 		await modelButton(page).click();
+		await expect(picker(page).locator('.ai-picker-source[data-source]')).toHaveText(['pi 自带', '本机的']);
+		await picker(page).getByRole('textbox', { name: '搜索模型' }).fill('本机的');
 		const group = picker(page).getByRole('group', { name: '本机的', exact: true });
 		await expect(group.locator('.ai-pick .ai-pick-name')).toHaveText(['Kimi K3', 'GLM 5.1']);
 		await expect(group.locator('.ai-pick .ai-pick-via')).toHaveText(['key', 'key']);
 		await expect(group.locator('.ai-pick .ai-logo svg')).toHaveCount(2);
-		await expect(picker(page).locator('.ai-picker-keyless')).toContainText('加一个服务');
+		await expect(picker(page).getByRole('button', { name: '加一家（中转或厂商的 key）' })).toHaveCount(0);
 		// Found by typing.
 		await picker(page).getByRole('textbox', { name: '搜索模型' }).fill('glm');
 		await expect(picker(page).locator('.ai-pick .ai-pick-name')).toHaveText(['GLM 5.1']);
@@ -512,10 +515,11 @@ test('pi: a service of 服务 chosen in the model menu (its models under its nam
 		await expect(pane(page).locator('.ai-where')).toHaveText('本机的');
 		await tell(page, '环境');
 		await expect(pane(page).locator('.ai-message').last()).toHaveText(/^pi 模型 svc-[0-9a-f]{8}\/glm-5\.1 服务 svc-[0-9a-f]{8}$/u);
-		// Its own setting: 默认模型 under pi's own.
+		// Its own setting: its tab.
 		await modelButton(page).click();
-		await picker(page).getByRole('group', { name: 'pi 自己的设置（~/.pi）', exact: true }).locator('.ai-pick').first().click();
+		await picker(page).getByRole('tab', { name: 'pi 自带' }).click();
 		await expect(pane(page).locator('.ai-where')).toHaveText('');
+		await page.keyboard.press('Escape');
 		await tell(page, '环境');
 		await expect(pane(page).locator('.ai-message').last()).toHaveText('pi 模型 other/one 服务 无');
 	} finally {
@@ -529,20 +533,23 @@ test('the model menu: another service or AI goes on with the same conversation; 
 	// A service of Anthropic's API (here, on this machine): the conversation goes on with it from the menu.
 	const stand = await fakeService({ name: '本机的', chat: false, anthropic: true, key: 'sk-test', models: ['fake-main'] });
 	await addServiceByApi(page, { name: '本机的', baseUrl: stand.base, apiKey: 'sk-test' });
+	// Its tab: the conversation on it at once (its first model).
 	await modelButton(page).click();
-	await picker(page).getByRole('group', { name: '本机的', exact: true }).locator('.ai-pick').first().click();
+	await picker(page).getByRole('tab', { name: '本机的' }).click();
 	await expect(modelButton(page)).toHaveAttribute('aria-label', '模型：Fake Main');
+	await page.keyboard.press('Escape');
 	await tell(page, '环境');
 	await expect(pane(page).locator('.ai-message').last()).toHaveText(`地址 ${stand.anthropic} 模型 fake-main key 有`);
 
 	// The Claude account, another service: the same conversation, its agent started again for it.
 	await modelButton(page).click();
-	// The service's (its name), then the Claude account's, paid for by the account.
-	await expect(picker(page).locator('.ai-picker-label')).toHaveText(['本机的', 'Claude 账号']);
-	await expect(pick(page, '默认模型').locator('.ai-pick-via')).toHaveText('账号');
-	await pick(page, '默认模型').click();
+	// The service's models listed (its tab chosen); the Claude account's tab, paid for by the account.
+	await expect(picker(page).locator('.ai-picker-label')).toHaveText(['本机的']);
+	await picker(page).getByRole('tab', { name: 'Claude 账号' }).click();
 	await expect(modelButton(page)).toHaveAttribute('aria-label', '模型：Small');
 	await expect(pane(page).locator('.ai-where')).toHaveText('');
+	await expect(pick(page, 'Small').locator('.ai-pick-via')).toHaveText('账号');
+	await page.keyboard.press('Escape');
 	await tell(page, '环境');
 	await expect(pane(page).locator('.ai-message').last()).toHaveText('地址 无 模型 无 key 无');
 	await expect(pane(page).locator('.ai-user .ai-bubble')).toHaveText(['环境', '环境']);

@@ -21,13 +21,17 @@ const modelButton = (page: Page) => pane(page).locator('.ai-model');
 const where = (page: Page) => pane(page).locator('.ai-where');
 const picker = (page: Page) => page.locator('.ai-picker');
 const message = (page: Page) => pane(page).locator('.ai-message').last();
-/** The services' groups the picker lists (their names), and a model in one of them. */
-const serviceGroups = (page: Page) => picker(page).locator('[data-service-group]');
-const pickIn = (page: Page, group: string, model: string) =>
-	picker(page)
+/** The tabs of where the models come from (the AI's own setting, the services added for it), by their names. */
+const sources = (page: Page) => picker(page).locator('.ai-picker-source[data-source]');
+/** A model of a service chosen in the picker: found by its name (all the services' then), clicked under the service's name. */
+async function pickIn(page: Page, group: string, model: string): Promise<void> {
+	await picker(page).getByRole('textbox', { name: '搜索模型' }).fill(model);
+	await picker(page)
 		.getByRole('group', { name: group, exact: true })
 		.locator('.ai-pick', { has: page.locator('.ai-pick-name', { hasText: new RegExp(`^${model}$`, 'iu') }) })
-		.first();
+		.first()
+		.click();
+}
 
 async function tell(page: Page, text: string): Promise<void> {
 	await input(page).fill(text);
@@ -190,9 +194,8 @@ test('three services of three kinds added on the AIs’ pages: the API chosen (a
 
 		// Claude Code: the menu offers its own models and 丙's (the one added for it), not 甲's or 乙's.
 		await modelButton(page).click();
-		await expect(serviceGroups(page)).toHaveCount(1);
-		await expect(serviceGroups(page).locator('.ai-picker-label')).toHaveText(['丙']);
-		await pickIn(page, '丙', 'Bing Pro').click();
+		await expect(sources(page)).toHaveText(['Claude 账号', '丙']);
+		await pickIn(page, '丙', 'Bing Pro');
 		await expect(where(page)).toHaveText('丙');
 		await tell(page, '问服务');
 		await expect(message(page)).toHaveText('问到：丙 收到（bing-pro）');
@@ -201,7 +204,7 @@ test('three services of three kinds added on the AIs’ pages: the API chosen (a
 		expect(claudeConversation).toBeTruthy();
 		// Its other model: Claude Code started again with it, the conversation going on.
 		await modelButton(page).click();
-		await pickIn(page, '丙', 'Bing Mini').click();
+		await pickIn(page, '丙', 'Bing Mini');
 		await tell(page, '问服务');
 		await expect(message(page)).toHaveText('问到：丙 收到（bing-mini）');
 
@@ -219,15 +222,15 @@ test('three services of three kinds added on the AIs’ pages: the API chosen (a
 		await expect(message(page)).toHaveText('乙 回答：好（yi-model）');
 		expect(yi.log.filter((entry) => entry.path === '/v1/responses').at(-1)).toMatchObject({ auth: 'Bearer sk-yi-456', model: 'yi-model' });
 		await modelButton(page).click();
-		await expect(serviceGroups(page).locator('.ai-picker-label')).toHaveText(['乙', 'Codex 自己的设置']);
+		await expect(sources(page)).toHaveText(['Codex 自带', '乙']);
 		await page.keyboard.press('Escape');
 
 		// OpenCode: its free models, and 甲 (the one added for it); 甲's chosen.
 		await pane(page).getByRole('button', { name: '新对话', exact: true }).click();
 		await chooseAgent(page, 'OpenCode');
 		await modelButton(page).click();
-		await expect(serviceGroups(page).locator('.ai-picker-label')).toHaveText(['甲']);
-		await pickIn(page, '甲', 'Jia Large').click();
+		await expect(sources(page)).toHaveText(['OpenCode 免费', '甲']);
+		await pickIn(page, '甲', 'Jia Large');
 		await expect(where(page)).toHaveText('甲');
 		await tell(page, '问服务');
 		await expect(message(page)).toHaveText('问到：甲 收到（jia-large）');
@@ -237,8 +240,8 @@ test('three services of three kinds added on the AIs’ pages: the API chosen (a
 		await pane(page).getByRole('button', { name: '新对话', exact: true }).click();
 		await chooseAgent(page, 'pi');
 		await modelButton(page).click();
-		await expect(serviceGroups(page).locator('.ai-picker-label')).toHaveText(['甲', '乙', '丙']);
-		await pickIn(page, '乙', 'Yi Model').click();
+		await expect(sources(page)).toHaveText(['pi 自带', '甲', '乙', '丙']);
+		await pickIn(page, '乙', 'Yi Model');
 		await expect(where(page)).toHaveText('乙');
 		const yiId = saved().aiServices.services[1].id;
 		await tell(page, '环境');
@@ -259,6 +262,55 @@ test('three services of three kinds added on the AIs’ pages: the API chosen (a
 	}
 });
 
+test('two relays for Claude Code: a tab each in the model menu; a tab clicked, the conversation on that one at once, the model kept; ＋ opens 设置 at the kinds to add', async ({ page }) => {
+	const bing = await fakeService({ name: '丙', chat: false, anthropic: true, key: 'sk-tab-1', models: ['bing-pro', 'bing-mini'] });
+	const ding = await fakeService({ name: '丁', chat: false, anthropic: true, key: 'sk-tab-2', models: ['bing-pro', 'ding-only'] });
+	try {
+		await openRetainNote(page);
+		await page.locator('#side-tab-ai').click();
+		const { card } = await openServices(page, 'claude');
+		await addService(card, 'claude', { name: '丙', base: bing.base, key: 'sk-tab-1' });
+		// Saved: tried at once, its row says it answers (not 「没测过」).
+		await expect(card.locator('[data-service]').first()).toContainText('测过能用');
+		await addService(card, 'claude', { name: '丁', base: ding.base, key: 'sk-tab-2' });
+		await page.keyboard.press('Escape');
+
+		// On the account: its models listed, the others' not (their tabs).
+		await modelButton(page).click();
+		await expect(sources(page)).toHaveText(['Claude 账号', '丙', '丁']);
+		await expect(picker(page).getByRole('tab', { name: 'Claude 账号' })).toHaveAttribute('aria-selected', 'true');
+		await expect(picker(page).locator('[data-service-group]')).toHaveCount(0);
+		// 丙's tab: the conversation on 丙 at once, its first model; the menu open on its models.
+		await picker(page).getByRole('tab', { name: '丙' }).click();
+		await expect(where(page)).toHaveText('丙');
+		await expect(picker(page).getByRole('tab', { name: '丙' })).toHaveAttribute('aria-selected', 'true');
+		await expect(picker(page).locator('.ai-pick .ai-pick-name')).toHaveText(['Bing Pro', 'Bing Mini']);
+		await expect(picker(page).locator('.ai-pick.is-current .ai-pick-name')).toHaveText('Bing Pro');
+		// 丁's: the same model, kept.
+		await picker(page).getByRole('tab', { name: '丁' }).click();
+		await expect(where(page)).toHaveText('丁');
+		await expect(picker(page).locator('.ai-pick.is-current .ai-pick-name')).toHaveText('Bing Pro');
+		await page.keyboard.press('Escape');
+		await tell(page, '问服务');
+		await expect(message(page)).toHaveText('问到：丁 收到（bing-pro）');
+		// Back on the account.
+		await modelButton(page).click();
+		await picker(page).getByRole('tab', { name: 'Claude 账号' }).click();
+		await expect(where(page)).toHaveText('');
+		// Searched: every source's models.
+		await picker(page).getByRole('textbox', { name: '搜索模型' }).fill('only');
+		await expect(sources(page)).toHaveCount(0);
+		await expect(picker(page).locator('.ai-pick .ai-pick-name')).toHaveText(['Ding Only']);
+		// ＋: 设置 › AI, Claude Code's page, at the kinds to add.
+		await picker(page).getByRole('textbox', { name: '搜索模型' }).fill('');
+		await picker(page).getByRole('button', { name: '加一家（中转或厂商的 key）' }).click();
+		await expect(card.getByTestId('service-gallery')).toBeVisible();
+	} finally {
+		await clearServices(page).catch(() => {});
+		await Promise.all([bing.close(), ding.close()]);
+	}
+});
+
 test('a service deleted from the AI it was added for (asked first): the conversation on it says so, not put on another; new ones begin on the AI’s own setting', async ({ page }) => {
 	const bing = await fakeService({ name: '丙', chat: false, anthropic: true, key: 'sk-gone-1', models: ['bing-pro', 'bing-mini'] });
 	try {
@@ -268,7 +320,7 @@ test('a service deleted from the AI it was added for (asked first): the conversa
 		await addService(card, 'claude', { name: '丙', base: bing.base, key: 'sk-gone-1' });
 		await page.keyboard.press('Escape');
 		await modelButton(page).click();
-		await pickIn(page, '丙', 'Bing Pro').click();
+		await pickIn(page, '丙', 'Bing Pro');
 		await expect(where(page)).toHaveText('丙');
 		await tell(page, '问服务');
 		await expect(message(page)).toHaveText('问到：丙 收到（bing-pro）');
@@ -283,7 +335,7 @@ test('a service deleted from the AI it was added for (asked first): the conversa
 
 		// The conversation started again (another of its models): said, not on the Claude account instead.
 		await modelButton(page).click();
-		await pickIn(page, '丙', 'Bing Mini').click();
+		await pickIn(page, '丙', 'Bing Mini');
 		await expect(page.locator('.retainnote-toast')).toContainText('这个对话用的服务「丙」已经删掉了：在模型菜单里换一个');
 		await expect(where(page)).toHaveText('丙');
 		// A new one: on the Claude account.
