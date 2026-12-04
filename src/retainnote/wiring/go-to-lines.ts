@@ -7,8 +7,9 @@ import type { RetainNote } from './retainnote';
  * read (its line numbers); the editor's blocks are lined up with its blocks (RetainNoteEditor.blocksAtLines). Lines it
  * cannot place so (its properties, a block much changed): the first block whose words hold the line's.
  */
-export async function goToLines(retainnote: RetainNote, slug: string, from: number, to: number): Promise<void> {
-	retainnote.showView('editor');
+export async function goToLines(retainnote: RetainNote, slug: string, from: number, to: number, { beside = false }: { beside?: boolean } = {}): Promise<void> {
+	// `beside`: opened beside the conversation (AI 问答, wiring/note-beside-chat.ts), not as the page.
+	if (!beside) retainnote.showView('editor');
 	if (retainnote.session.slug !== slug) await retainnote.session.open(slug);
 	if (retainnote.session.slug !== slug) return;
 	const source = retainnote.session.current.article?.source ?? retainnote.session.current.source;

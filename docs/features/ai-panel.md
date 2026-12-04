@@ -16,6 +16,11 @@
 - **代码**：`src/retainnote/shell/Sidebar.tsx`、`src/retainnote/wiring/ai-chat.ts`（`openWhole`、`place`）、`src/retainnote/ai/panel/panel-state.ts`（`toggleWhole`）；一行头：`src/retainnote/shell/TopBar.tsx`（`#chat-bar-title`、`#chat-bar-actions` 两个空位）、`src/retainnote/ai/panel/AiPanel.tsx`（`windowBar`：整页时把标题和按钮用 portal 放进这两个空位）
 - **测试**：`tests/e2e/chat-page.spec.ts`
 
+### AI 问答里点笔记：在右边打开
+- **怎么用**：AI 问答（整页）里点对话中提到的笔记（回答里的《标题》链接、引用的行 `[slug#L12]`、提醒里的「打开」），笔记在右边一栏打开，对话留在左边不动（像 Notion 的侧边预览；2026-12-04 作者：「在 AI 对话里面点击笔记，不能在侧边栏打开，逻辑感觉很难受」，以前是整页切到笔记、对话挤回右边）。右边就是正文的编辑器，能直接改，⌘F 在光标在那一栏时查这篇；点引用的行会滚到那几行并标出来。拖它的左边调宽窄（双击恢复一半），右上角「⤢ 整页打开」把笔记变成整页（对话回到右边），「×」关掉。地址里带 `?note=…`，刷新后还在。回到「页面」时这一栏自动收起。
+- **代码**：`src/retainnote/wiring/note-beside-chat.ts`、`src/retainnote/wiring/ai-chat.ts`（`openArticle`、`openLines`）、`src/retainnote/page/retainnote-page.css`（`data-note-beside`）
+- **测试**：`tests/e2e/ai-note-beside.spec.ts`
+
 ### 单独的 AI 窗口
 - **怎么用**：「显示方式 › 新窗口」后，AI 在自己的窗口里接着这个对话；它改了 RetainNote 里开着的文章，改动先留着，这一轮做完再在 RetainNote 里让你过目。窗口里的「显示方式」能把它放回去。输入框第一行也有 RetainNote 里开着的那篇的标签，点一下附上，和侧栏一样。
 - **代码**：`src/retainnote/windows/window-main.ts`、`src/retainnote/windows/retainnote-line.ts`

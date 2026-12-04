@@ -557,3 +557,19 @@ html .milkdown .milkdown-table-block .selectedCell::after { background-color: va
 .terminal-ask { position: absolute; right: 16px; z-index: 5; height: 24px; padding: 0 10px; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: var(--retainnote-radius-sm); background: #2a2e36; color: #e6e8ec; font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); }
 .terminal-ask:hover { background: #3a3f49; }
 .terminal-ask[hidden] { display: none; }
+
+/* A note beside the conversation (AI 问答, wiring/note-beside-chat.ts): the conversation at the left, the article open in
+   a column at the right (as Notion's side peek), the bar over both; its left edge dragged, ⤢ and × at its top right. */
+.retainnote-shell[data-view='chat'][data-note-beside] .workspace-main { display: grid; grid-template-columns: minmax(0, 1fr) var(--note-beside-width, 50%); grid-template-rows: auto minmax(0, 1fr); }
+.retainnote-shell[data-view='chat'][data-note-beside] .workspace-main > .retainnote-bar { grid-column: 1 / -1; }
+.retainnote-shell[data-view='chat'][data-note-beside] .workspace-main > :is(.chat-view, .chat-manager) { grid-column: 1; grid-row: 2; min-width: 0; }
+.retainnote-shell[data-view='chat'][data-note-beside] .article-columns { display: flex; grid-column: 2; grid-row: 2; border-left: 1px solid var(--retainnote-line); }
+.retainnote-shell[data-view='chat'][data-note-beside] .editor-panel { display: flex; --retainnote-editor-padding: clamp(28px, 7%, 56px); }
+/* The column beside an article (在旁边打开) not in it: one column here. */
+.retainnote-shell[data-view='chat'][data-note-beside] .article-columns > :not(.editor-panel, .note-beside-bar, .note-beside-edge) { display: none; }
+.note-beside-bar, .note-beside-edge { display: none; }
+.retainnote-shell[data-view='chat'][data-note-beside] .note-beside-bar { position: absolute; top: 6px; right: 8px; z-index: 14; display: flex; gap: 2px; padding: 2px; border-radius: var(--retainnote-radius-md); background: var(--surface); }
+.note-beside-bar button { display: grid; width: 28px; height: 28px; place-items: center; padding: 0; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray-dark)); cursor: pointer; }
+.note-beside-bar button:hover { background: var(--retainnote-hover); color: rgb(var(--black)); }
+.retainnote-shell[data-view='chat'][data-note-beside] .note-beside-edge { position: absolute; top: 0; bottom: 0; left: -3px; z-index: 14; display: block; width: 6px; cursor: col-resize; touch-action: none; }
+.note-beside-edge:hover, .article-columns.is-resizing .note-beside-edge { background: var(--retainnote-select-edge); }
