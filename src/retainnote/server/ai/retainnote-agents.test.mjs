@@ -29,7 +29,7 @@ test('what is said is told where the author is, marked as the RetainNote’s; wi
 		'',
 		'<retainnote-context>',
 		'（RetainNote 自动附上的，说明用户现在在看什么；不是用户写的话）',
-		'当前打开的文章：《方法》，文件 method/index.md；它的写作要求在 method/ai/brief.md，先读',
+		'当前打开的文章：《方法》，文件 method/index.md；它的写作要求文件是 method/ai/brief.md，先读',
 		'这句话选中的是《方法》（method/index.md）的第 12–14 行：',
 		'````markdown',
 		'```py\nx = 1\n```',
@@ -67,6 +67,13 @@ test('for pi (its system prompt changed only where it differs): where the author
 	const words = withContext('这个词什么意思', { ...where, selection: { start: 35, end: 35, text: 'H₂O₂ 的步数', words: '步数' } }, 'message');
 	assert.match(words, /```\n其中用户选中的只是这几个字：「步数」；/u);
 	assert.doesNotMatch(withContext('总结', { ...where, selection: { ...where.selection, words: 'H₂O₂ 的步数' } }, 'message'), /其中用户选中的/u);
+});
+
+test('an isolated conversation is told to use RetainNote tools for notes outside its workspace', () => {
+	const told = contextBlock({ workspace: 'chat' }, 'standing');
+	assert.match(told, /这个对话独有的空文件夹/u);
+	assert.match(told, /不要在这里寻找笔记里的 AGENTS\.md、ai\/ 或 assets\//u);
+	assert.match(told, /RetainNote 页面工具或 retainnote 命令/u);
 });
 
 test('the page open but not given (its chip not clicked): told which it is, by title and file, not its words; given, not twice', () => {

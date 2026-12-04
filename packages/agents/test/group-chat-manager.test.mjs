@@ -46,3 +46,25 @@ test('a group may only include unique enabled Agent IDs within the member and ro
 	await assert.rejects(manager.create(['pi', 'codex'], 11), /maxRounds/u);
 	manager.closeAll();
 });
+
+test('a group can allocate a private workspace per room and starts its child Agents in that same room workspace', async (t) => {
+	const root = await mkdtemp(join(tmpdir(), 'group-chat-workspace-'));
+	t.after(() => rm(root, { recursive: true, force: true }));
+	const sessions = new AgentSessions({ binFolder: join(root, 'none'), env: process.env, store: new ChatStore(join(root, 'chats')) });
+	t.after(() => sessions.closeAll());
+	const definitions = new Map(['pi', 'codex'].map((id) => [id, { id, name: id, acp: fakeAgent }]));
+	let next = 0;
+	const manager = new GroupChatManager({
+		sessions,
+		cwd: async () => mkdtemp(join(root, `room-${++next}-`)),
+		resolveAgent: (id) => definitions.get(id),
+		startAgent: async (agent) => ({ agent, cwd: root, env: { PATH: process.env.PATH }, shellSandbox: true }),
+	});
+	t.after(() => manager.closeAll());
+	const first = await manager.create(['pi', 'codex'], 1);
+	const second = await manager.create(['pi', 'codex'], 1);
+	assert.notEqual(first.cwd, second.cwd);
+	const { running } = await manager.say(first.id, 'Say hello to the room.');
+	await running;
+	assert.deepEqual(first.items.filter((item) => item.kind === 'message').map((item) => item.speaker.id), ['pi', 'codex']);
+});

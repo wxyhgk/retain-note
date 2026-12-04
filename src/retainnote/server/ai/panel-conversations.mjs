@@ -2,6 +2,7 @@ import { join } from 'node:path';
 
 import { noPushEnv } from '@blog/agents/risky-commands.mjs';
 import { t } from '@blog/i18n/index.mjs';
+import { createChatWorkspace, removeChatWorkspace } from './chat-workspaces.mjs';
 import { modelOfValue, OWN } from './ai-services.mjs';
 import { NO_PUSH_HELPER } from './retainnote-agents.mjs';
 import { DEEPSEEK, OPENCODE, profileOf } from './agent-settings.mjs';
@@ -45,6 +46,7 @@ export function currentModelOf(session) {
  * @param {Pick<import('../routes/index.mjs').RetainNote, 'blogRoot' | 'conversations' | 'agentSettings' | 'aiServices' | 'deepseekAccount' | 'drive' | 'programEnv'> & { opencode?: any }} retainnote
  */
 export function panelConversations({ blogRoot, conversations, agentSettings, aiServices, deepseekAccount, opencode = null, drive, programEnv }) {
+	const prepared = new Map();
 	/** The AIs of the conversations kept: those of 设置 › AI on for an author who has not said (agent-settings.mjs). */
 	const used = async () => (await conversations.list()).map((entry) => entry.agent?.id).filter(Boolean);
 	/** All the AIs, to go on with a conversation had with one off the panel now; the panel lists those `listed`. */
@@ -88,12 +90,12 @@ export function panelConversations({ blogRoot, conversations, agentSettings, aiS
 		return kind === 'opencode' ? 'free' : kind === 'pi' ? 'metered' : 'account';
 	};
 	/** What `agent` is started with: in blog/, the drive named, git pushing left to the author, its service's. */
-	const startOf = async (agent, { shellSandbox = false, service: chosen = null, model = null, named = null } = {}) => {
+	const startOf = async (agent, { shellSandbox = false, service: chosen = null, model = null, named = null, slug = null } = {}) => {
 		const service = await serviceOf(agent, { service: chosen, model, named });
 		return {
 			agent,
 			env: {
-				...programEnv(null, await drive.root()),
+				...programEnv(slug, await drive.root()),
 				...noPushEnv(process.env, { helper: NO_PUSH_HELPER }),
 				...service.env,
 			},
@@ -111,11 +113,41 @@ export function panelConversations({ blogRoot, conversations, agentSettings, aiS
 		serviceOf,
 		billingOf,
 		startOf,
-		/** How a conversation with the AI `id` is begun (refused, 404, if there is no such AI): on the service it used last. */
+		/** How a conversation with the AI `id` is begun: a reserved fresh workspace, or its own new one. */
 		async begun(id, options) {
 			const agent = await agentOf(id);
 			if (!agent) throw Object.assign(new Error(t('没有能在面板里用的 AI「{id}」', { id })), { statusCode: 404 });
-			return { ...(await startOf(agent, options)), cwd: blogRoot };
+			const reservation = options?.cwd ? null : prepared.get(id);
+			if (reservation) {
+				clearTimeout(reservation.timer);
+				prepared.delete(id);
+			}
+			const cwd = options?.cwd ?? reservation?.cwd ?? await createChatWorkspace(blogRoot);
+			return { ...(await startOf(agent, { ...options, slug: options?.slug ?? reservation?.slug ?? null })), cwd };
+		},
+		/** Prepares a distinct folder and warm Agent for the next ordinary conversation. */
+		async prepareNext(id, options) {
+			const previous = prepared.get(id);
+			if (previous) {
+				clearTimeout(previous.timer);
+				await removeChatWorkspace(blogRoot, previous.cwd).catch(() => false);
+			}
+			const begun = await this.begun(id, { ...options, cwd: await createChatWorkspace(blogRoot) });
+			const reservation = { cwd: begun.cwd, slug: options?.slug ?? null, timer: null };
+			reservation.timer = setTimeout(() => {
+				if (prepared.get(id) !== reservation) return;
+				prepared.delete(id);
+				void removeChatWorkspace(blogRoot, reservation.cwd).catch(() => false);
+			}, 90_100);
+			reservation.timer.unref?.();
+			prepared.set(id, reservation);
+			conversations.prepare(begun);
+		},
+		async close() {
+			const reservations = [...prepared.values()];
+			prepared.clear();
+			for (const reservation of reservations) clearTimeout(reservation.timer);
+			await Promise.all(reservations.map(({ cwd }) => removeChatWorkspace(blogRoot, cwd).catch(() => false)));
 		},
 		/**
 		 * A conversation to speak to: one over (kept in chats/, its agent gone) gone on with, its agent started again; on

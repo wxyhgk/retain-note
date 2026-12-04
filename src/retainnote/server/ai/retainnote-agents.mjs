@@ -38,20 +38,21 @@ export const CITE_RULE = '回答里说的内容取自作者的笔记时，在那
 export const TELL_RULE = '要主动告诉作者一件事时用 tell_author 工具（没有这个工具就在终端跑 `retainnote tell "一句话标题" --body "几行细节"`）：它放进 RetainNote 的「消息」，作者不在电脑前时发到作者的 QQ。只在这些时候用：作者让你做完或有结果时告诉他；一个长任务做完了、出错了或卡住要作者来定。普通的回答不要用，作者在看着对话。'; // i18n-ignore: for the AI
 
 /** Whether an article has its ai/brief.md (blog/AGENTS.md: read it first), said, so that one not there is not tried for. */
-function briefOf({ brief }) {
+function briefOf({ brief, briefFile }) {
 	if (brief === undefined) return '';
-	return brief ? `；它的写作要求在 ${brief}，先读` : '（没有 ai/brief.md，不用找）'; // i18n-ignore: for the AI
+	return brief ? `；它的写作要求文件是 ${briefFile ?? brief}，先读` : '（没有 ai/brief.md，不用找）'; // i18n-ignore: for the AI
 }
 
 /**
  * Where the author is, as the RetainNote tells the agent (withContext puts it after what was said; pi in this process
  * takes it into its system prompt instead): empty when there is nothing to tell.
  */
-export function contextBlock({ article, open, selection, mentions = [], files = [], history, handoff, widgets = [], web, goal, memory, rules = [], cite = false, notices = [], opinions = [] } = {}, part = 'all') {
+export function contextBlock({ article, open, selection, mentions = [], files = [], history, handoff, widgets = [], web, goal, memory, rules = [], cite = false, notices = [], opinions = [], workspace } = {}, part = 'all') {
 	// `standing`: where the author is (for a system prompt); `message`: what goes with this one thing said.
 	const standing = part !== 'message';
 	const message = part !== 'standing';
 	const lines = [];
+	if (standing && workspace === 'chat') lines.push('你的工作目录是这个对话独有的空文件夹。笔记不在当前目录，不要在这里寻找笔记里的 AGENTS.md、ai/ 或 assets/。需要读写笔记时使用 RetainNote 页面工具或 retainnote 命令。'); // i18n-ignore: for the AI
 	// The conversation's goal (/goal), first: pi has it in its system prompt each run, another agent after each thing said.
 	if (standing && goal) lines.push(goalSaid(goal));
 	if (standing && memory) lines.push(...memoryLines(memory));
