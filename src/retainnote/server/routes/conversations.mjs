@@ -8,6 +8,7 @@ import { SessionImport, sessionRoots } from '@blog/agents/session-import.mjs';
 import { CHAT_FILE_LIMIT, openGeneratedFile } from '@blog/agents/attachments.mjs';
 import { accountsLoggedIn } from '../ai/panel-models.mjs';
 import { kindOf } from '../ai/panel-conversations.mjs';
+import { isChatWorkspace, removeChatWorkspace, resolveChatWorkspace } from '../ai/chat-workspaces.mjs';
 import { AGENT_PRESETS, OPENCODE } from '../ai/agent-settings.mjs';
 import { retainnoteSideSession } from '../ai/retainnote-agents.mjs';
 import { transcriptOf } from '../ai/chat-digest.mjs';
@@ -39,7 +40,7 @@ const INLINE_MEDIA = new Set(['.pdf', '.png', '.jpg', '.jpeg', '.gif', '.webp', 
  * @param {import('../api.mjs').RetainNoteApi} api
  * @param {import('./index.mjs').RetainNote} retainnote
  */
-export function conversationRoutes(api, { blogRoot, conversations, answerRendering = null, delegations = null, groupChats = null, chatLibrary, memory, memorySuggest, agentSettings, deepseekAccount, opencode, acpCatalog, opencodeCredentials, panel, articles, articleFolder, markDesktopTurn }) {
+export function conversationRoutes(api, { blogRoot, conversations, answerRendering = null, delegations = null, groupChats = null, chatLibrary, memory, memorySuggest, agentSettings, deepseekAccount, opencode, acpCatalog, opencodeCredentials, panel, articles, articleFolder, repositories, markDesktopTurn }) {
 	const { used, agents, aiServices, startOf, awake, billingOf } = panel;
 	openCodeProviderRoutes(api, opencodeCredentials);
 
@@ -143,16 +144,18 @@ export function conversationRoutes(api, { blogRoot, conversations, answerRenderi
 		if (request.headers['x-retainnote-remote']) throw Object.assign(new Error(t('只能在这台电脑上接入 AI')), { statusCode: 403 });
 		return acpCatalog.operations.connect.execute(await json(), { desktop: true });
 	});
-	// A conversation goes on in blog/ whatever article is open (blog/AGENTS.md read there): each thing said is told
-	// which one is, with the lines selected and the articles named with @ (contextOf).
+	// A conversation gets its own empty folder by default. Its notes are reachable through RetainNote tools; an explicitly
+	// chosen article or registered code repository becomes its working directory.
 	api.post('/conversations', async ({ json }) => {
-		const { agent: wanted, page, shellSandbox = false } = await json();
+		const { agent: wanted, page, shellSandbox = false, workspace } = await json();
 		if (typeof shellSandbox !== 'boolean') throw refuse(400, t('沙盒设置无效'));
-		const begun = await panel.begun(wanted, { shellSandbox });
+		const cwd = workspace === undefined ? undefined : await resolveChatWorkspace({ blogRoot, workspace, articles, articleFolder, repositories });
+		const slug = workspace?.type === 'article' ? workspace.slug : null;
+		const begun = await panel.begun(wanted, { shellSandbox, ...(cwd ? { cwd } : {}), ...(slug ? { slug } : {}) });
 		const session = await conversations.start(begun);
 		if (page === true) await conversations.makePage(session);
-		// The next one begun with this AI made ready meanwhile (its agent takes seconds to start).
-		conversations.prepare(begun);
+		// The next ordinary chat gets a separate empty folder as well, so its warm Agent cannot inherit this one's files.
+		if ((workspace === undefined || workspace?.type === 'chat') && typeof panel.prepareNext === 'function') await panel.prepareNext(wanted, { shellSandbox });
 		return reply(201, session.summary());
 	});
 	api.post('/group-chats', async ({ json }) => {
@@ -200,7 +203,7 @@ export function conversationRoutes(api, { blogRoot, conversations, answerRenderi
 			if (!found) return null;
 			const brief = join(articleFolder(slug), 'ai', 'brief.md');
 			const hasBrief = await access(brief).then(() => true, () => false);
-			return { slug, title: found.title || slug, path: relative(blogRoot, join(articleFolder(slug), 'index.md')), brief: hasBrief ? relative(blogRoot, brief) : null };
+			return { slug, title: found.title || slug, path: relative(blogRoot, join(articleFolder(slug), 'index.md')), brief: hasBrief ? relative(blogRoot, brief) : null, briefFile: hasBrief ? brief : null };
 		};
 		const open = await article(asked.article);
 		// The page open, given or not (its chip not clicked): told which it is, by its title and file, not its words.
@@ -282,7 +285,7 @@ export function conversationRoutes(api, { blogRoot, conversations, answerRenderi
 		else {
 			// Other conversations named with @ (or dragged in): each what was said in it, a file given with what is said.
 			const given = [...(Array.isArray(files) ? files : []), ...(await chatFiles(session, chats, params.id))];
-			const where = { ...(await contextOf(context)), cite: true };
+			const where = { ...(await contextOf(context)), ...(isChatWorkspace(blogRoot, session.cwd) ? { workspace: 'chat' } : {}), cite: true };
 			const with_ = { pictures: Array.isArray(pictures) ? pictures : [], files: given, quotes: Array.isArray(quotes) ? quotes : [], pastes: Array.isArray(pastes) ? pastes : [] };
 			if (queue === true && (session.state === 'running' || session.state === 'starting')) {
 				const queued = session.queuePrompt(text, where, with_, { desktop });
@@ -459,7 +462,9 @@ export function conversationRoutes(api, { blogRoot, conversations, answerRenderi
 	// A conversation gone: its folder of chats/ too.
 	api.post('/conversations/:id/delete', async ({ params }) => {
 		groupChats?.close(params.id);
+		const session = await conversations.find(params.id).catch(() => null);
 		await conversations.remove(params.id);
+		await removeChatWorkspace(blogRoot, session?.cwd).catch(() => false);
 		// Its place among the folders, and its 要点, forgotten with it.
 		await chatLibrary?.forget(params.id).catch(() => {});
 		return { id: params.id };

@@ -10,7 +10,7 @@ export class GroupChatManager {
 	#closed = false;
 
 	constructor({ sessions, resolveAgent, startAgent, cwd }) {
-		if (!sessions || typeof resolveAgent !== 'function' || typeof startAgent !== 'function' || typeof cwd !== 'string' || !cwd) {
+		if (!sessions || typeof resolveAgent !== 'function' || typeof startAgent !== 'function' || !(typeof cwd === 'string' && cwd || typeof cwd === 'function')) {
 			throw new TypeError('GroupChatManager needs conversations, Agent resolver, launcher and working directory');
 		}
 		this.sessions = sessions;
@@ -33,7 +33,8 @@ export class GroupChatManager {
 			if (!agent) throw Object.assign(new Error(`Agent ${id} is unavailable`), { statusCode: 404 });
 			return { id: agent.id, name: agent.name };
 		}));
-		const host = await this.sessions.startGroupHost({ agent: members[0], cwd: this.cwd, members, maxRounds });
+		const cwd = typeof this.cwd === 'function' ? await this.cwd() : this.cwd;
+		const host = await this.sessions.startGroupHost({ agent: members[0], cwd, members, maxRounds });
 		this.#runner(host);
 		return host;
 	}
@@ -85,7 +86,7 @@ export class GroupChatManager {
 				const launch = await this.startAgent(agent);
 				return this.sessions.start({
 					...launch,
-					cwd: this.cwd,
+					cwd: session.cwd,
 					listed: false,
 					mcpServers: true,
 					shellSandbox: Boolean(launch.shellSandbox),

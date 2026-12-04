@@ -99,10 +99,11 @@ export function liveConversations(): Promise<{ conversations: Conversation[] }> 
 	return request('/api/retainnote/conversations/live');
 }
 
-/** Begins a conversation with `agent`, in blog/ (each thing said is told where the author is); resolves once it is ready. */
+/** Begins a conversation with `agent` in an isolated folder by default, or an explicitly selected workspace. */
 /** A conversation begun with `agent`; `page`: to be opened in the editor, its page in chats/ made at once. */
-export function startConversation(agent: string, { page = false, shellSandbox = false }: { page?: boolean; shellSandbox?: boolean } = {}): Promise<Conversation> {
-	return request('/api/retainnote/conversations', jsonOptions('POST', { agent, page, shellSandbox }));
+export type ConversationWorkspace = { type: 'chat' } | { type: 'article'; slug: string } | { type: 'repo'; id: string };
+export function startConversation(agent: string, { page = false, shellSandbox = false, workspace }: { page?: boolean; shellSandbox?: boolean; workspace?: ConversationWorkspace } = {}): Promise<Conversation> {
+	return request('/api/retainnote/conversations', jsonOptions('POST', { agent, page, shellSandbox, ...(workspace ? { workspace } : {}) }));
 }
 
 /** Begins a shared room in which the selected AIs answer in sequence and see earlier replies. */

@@ -100,7 +100,7 @@ const operationNames = () => ({
  * conversation's (which it is, the RetainNote's address: tell_author's defaults).
  */
 function retainnoteTools(cwd, env = {}) {
-	const root = basename(cwd) === 'blog' ? dirname(cwd) : cwd;
+	const root = env.RETAINNOTE_NOTES_DIR || (basename(cwd) === 'blog' ? dirname(cwd) : cwd);
 	let ops = null;
 	const names = operationNames();
 	const operations = OPERATIONS.map((operation) => ({

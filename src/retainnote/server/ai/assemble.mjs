@@ -42,6 +42,7 @@ import { kindOf, panelConversations } from './panel-conversations.mjs';
 import { createDelegationTools } from './delegation-tools.mjs';
 import { DelegationAccess } from './delegation-access.mjs';
 import { AiServices } from './ai-services.mjs';
+import { createChatWorkspace } from './chat-workspaces.mjs';
 import { CHAT_MODEL_SETUP, chatModelApproval, mayConfigureChatModels } from '../capabilities/chat-model-setup.mjs';
 import { ModelMetadata, modelMetadataFile } from './model-metadata.mjs';
 import { DeepSeekAccount } from './deepseek-account.mjs';
@@ -375,7 +376,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	settled.on((session) => chatFiling.settled(session));
 	// How the AI panel's conversations are begun and gone on with: by its routes, and by the scheduled tasks.
 	const panel = panelConversations({ blogRoot, conversations, agentSettings, aiServices, deepseekAccount, opencode, drive, programEnv });
-	const groupChats = new GroupChatManager({ sessions: conversations, resolveAgent: panel.agentOf, startAgent: (agent) => panel.startOf(agent, { shellSandbox: true }), cwd: blogRoot });
+	const groupChats = new GroupChatManager({ sessions: conversations, resolveAgent: panel.agentOf, startAgent: (agent) => panel.startOf(agent, { shellSandbox: true }), cwd: () => createChatWorkspace(blogRoot) });
 	// What goes on on its own (a turn cut off by a restart, one a usage limit stopped, once it resets) speaks to the
 	// conversation as the panel does: its agent started again if it is asleep.
 	conversations.awake = (id) => panel.awake(id);
@@ -528,6 +529,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 			qq.stop();
 			sessionNotices.stop();
 			conversations.closeAll();
+			void panel.close().catch((error) => warn(`chat workspace cleanup: ${said(error)}`));
 		},
 	};
 }
