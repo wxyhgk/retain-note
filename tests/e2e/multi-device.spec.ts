@@ -7,12 +7,13 @@ import { resetFixture, slug } from './retainnote.ts';
 // the list of conversations (begun, renamed, deleted), a note's edit; the conversation shown deleted on the other, said
 // so there and another shown in its place.
 
-async function device(browser: Browser): Promise<Page> {
-	const context = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+/** A device: its own browser; `named`, one come in by 其他设备访问 (the door's marks on what it asks: remote, its name). */
+async function device(browser: Browser, named = '', { autosave = 800 } = {}): Promise<Page> {
+	const context = await browser.newContext({ viewport: { width: 1280, height: 860 }, ...(named ? { extraHTTPHeaders: { 'x-retainnote-remote': '1', 'x-retainnote-device': encodeURIComponent(named) } } : {}) });
 	const page = await context.newPage();
-	await page.addInitScript(() => {
-		(window as { RETAINNOTE_AUTOSAVE_DELAY?: number }).RETAINNOTE_AUTOSAVE_DELAY = 800;
-	});
+	await page.addInitScript((delay) => {
+		(window as { RETAINNOTE_AUTOSAVE_DELAY?: number }).RETAINNOTE_AUTOSAVE_DELAY = delay;
+	}, autosave);
 	return page;
 }
 
@@ -82,4 +83,44 @@ test('a note open on two devices: saved on one, there on the other as it is now'
 	await expect(mac.locator('#save-status')).toHaveText('已保存', { timeout: 10_000 });
 	await expect(editor(ipad)).toContainText('在 Mac 上写的');
 	await expect(ipad.locator('#save-status')).toHaveText('已保存');
+});
+
+test('a note written on two devices at once: the other’s edit merged in quietly, said as that device’s (nothing to look over); the same line changed on both, the choice names the device', async ({ browser }) => {
+	// The Mac saves only when told (⌘S): what it has typed is unsaved while the iPad saves, as it would be mid-sentence.
+	const mac = await device(browser, '', { autosave: 600_000 });
+	const ipad = await device(browser, '我的 iPad');
+	for (const page of [mac, ipad]) {
+		await page.goto(`/retainnote?article=${slug}`);
+		await expect(page.locator('#save-status')).toHaveText('已载入', { timeout: 20_000 });
+	}
+	const editor = (page: Page) => page.locator('#crepe-editor .ProseMirror');
+	// Typing on the Mac, not yet saved; the iPad saves another paragraph meanwhile.
+	await editor(mac).locator('p', { hasText: '开头段落' }).click({ position: { x: 2, y: 8 } });
+	await mac.keyboard.type('Mac 正在写');
+	await editor(ipad).locator('p', { hasText: '结尾段落' }).click({ position: { x: 2, y: 8 } });
+	await ipad.keyboard.type('iPad 写的');
+	await expect(ipad.locator('#save-status')).toHaveText('已保存', { timeout: 10_000 });
+	// On the Mac: merged in, said as the iPad's; both kept; no review.
+	await expect(mac.locator('.retainnote-toast', { hasText: '我的 iPad 上改了这一页，已合进来' })).toBeVisible({ timeout: 10_000 });
+	await expect(editor(mac)).toContainText('iPad 写的');
+	await expect(editor(mac)).toContainText('Mac 正在写');
+	await expect(mac.locator('#review-bar')).toBeHidden();
+	await mac.keyboard.press('Meta+s');
+	await expect(mac.locator('#save-status')).toHaveText('已保存', { timeout: 10_000 });
+	// And back on the iPad.
+	await expect(editor(ipad)).toContainText('Mac 正在写');
+
+	// The same line changed on both: the Mac chooses, the other side named as the iPad's.
+	await editor(mac).locator('p', { hasText: '结尾段落' }).click({ position: { x: 2, y: 8 } });
+	await mac.keyboard.type('甲');
+	await editor(ipad).locator('p', { hasText: '结尾段落' }).click({ position: { x: 2, y: 8 } });
+	await ipad.keyboard.type('乙');
+	await expect(ipad.locator('#save-status')).toHaveText('已保存', { timeout: 10_000 });
+	const choose = mac.locator('#merge-review');
+	await expect(choose).toBeVisible({ timeout: 10_000 });
+	await expect(choose.locator('#merge-count')).toHaveText('你的改动和我的 iPad 上的改动碰在 1 处');
+	await expect(choose.locator('.merge-theirs .merge-side-name')).toHaveText('我的 iPad 上的');
+	await expect(choose.getByRole('button', { name: '用我的 iPad 上的', exact: true })).toBeVisible();
+	await choose.getByRole('button', { name: '两个都留', exact: true }).click();
+	await expect(choose).toBeHidden();
 });

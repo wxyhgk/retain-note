@@ -245,6 +245,10 @@ test('a device not paired is let in to nothing; paired by the code shown, once, 
 	assert.match(seen.headers.host, /^localhost:\d+$/u);
 	assert.equal(seen.headers.origin, `http://${seen.headers.host}`);
 	assert.equal(seen.headers['x-retainnote-remote'], '1');
+	// Which device, by its name as paired (who changed a page, said on the others); one it says itself is not taken.
+	assert.equal(decodeURIComponent(seen.headers['x-retainnote-device']), '我的 iPad');
+	const claimed = JSON.parse((await ask(remote, { path: '/api/retainnote/articles', headers: { Cookie: `retainnote_device=${key}`, 'x-retainnote-device': 'someone' } })).text);
+	assert.equal(decodeURIComponent(claimed.headers['x-retainnote-device']), '我的 iPad');
 	assert.equal(seen.headers.cookie, 'theme=dark');
 	// Where the RetainNote sends itself (its own address in full): this door's.
 	const moved = await ask(remote, { path: '/go', headers: { Cookie: `retainnote_device=${key}`, Host: 'mac.tail.ts.net:4343' } });

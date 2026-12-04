@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { articleFileUrl } from '../src/retainnote/api/client.ts';
-import { ArticleSession, changedProperties, type SaveState, type SessionApi, type SessionHost } from '../src/retainnote/state/article-session.ts';
+import { ArticleSession, changedProperties, writtenElsewhere, type SaveState, type SessionApi, type SessionHost } from '../src/retainnote/state/article-session.ts';
 import type { ArticlePayload, ArticleProperties } from '../src/retainnote/types.ts';
 import type { Choice, Conflict as MergeConflict } from '../packages/document/three-way-merge.ts';
 import { filterArticles } from '../src/retainnote/pages/tree/page-tree.ts';
@@ -17,7 +17,7 @@ class Conflict extends Error {}
 
 /** The server: articles on a disk the test can change, and saves it can hold back or fail. */
 function fakeApi(source = SOURCE) {
-	const disk = { source, revision: 'r1' };
+	const disk: { source: string; revision: string; writer?: ArticlePayload['writer'] } = { source, revision: 'r1' };
 	let revisions = 1;
 	const saves: string[] = [];
 	/** What was kept in the article's history, with why. */
@@ -25,7 +25,7 @@ function fakeApi(source = SOURCE) {
 	let hold: Promise<void> | null = null;
 	let holdReads: Promise<void> | null = null;
 	let failNext: Error | null = null;
-	const article = (slug: string): ArticlePayload => ({ slug, source: disk.source, revision: disk.revision, properties: PROPERTIES, chemistryViews: {} });
+	const article = (slug: string): ArticlePayload => ({ slug, source: disk.source, revision: disk.revision, properties: PROPERTIES, chemistryViews: {}, ...(disk.writer ? { writer: disk.writer } : {}) });
 	const api: SessionApi = {
 		getArticle: async (slug) => {
 			if (holdReads) await holdReads;
@@ -42,10 +42,12 @@ function fakeApi(source = SOURCE) {
 			if (expected !== disk.revision) throw new Conflict('changed on disk');
 			disk.source = next;
 			disk.revision = `r${++revisions}`;
+			disk.writer = { client: 'this-page-id', device: null };
 			return { revision: disk.revision };
 		},
 		saveMoleculeView: async () => ({ revision: disk.revision, chemistryViews: {} }),
 		isConflict: (error) => error instanceof Conflict,
+		page: 'this-page-id',
 		keepVersion: async (_slug, kept_source, reason) => {
 			kept.push([kept_source, reason]);
 		},
@@ -55,10 +57,11 @@ function fakeApi(source = SOURCE) {
 		disk,
 		saves,
 		kept,
-		/** Someone else writes the article. */
-		write(next: string) {
+		/** Someone else writes the article (`writer`: another RetainNote page, here or on another device; none: from outside). */
+		write(next: string, writer?: ArticlePayload['writer']) {
 			disk.source = next;
 			disk.revision = `r${++revisions}`;
+			disk.writer = writer;
 		},
 		holdSaves() {
 			let release!: () => void;
@@ -89,6 +92,8 @@ function fakeHost(
 	/** Bodies put in the editor in place of what it showed (a merge, the body without what came in). */
 	const applied: string[] = [];
 	const conflicts: MergeConflict[][] = [];
+	/** Whose the other side of each choice was said to be (null: the disk's). */
+	const from: (string | null)[] = [];
 	let stopped: (() => void) | null = null;
 	let roundtrip: boolean | null = null;
 	let title = '';
@@ -110,8 +115,9 @@ function fakeHost(
 			mounted.push(body);
 			return body;
 		},
-		resolve: (_article, shown) => {
+		resolve: (_article, shown, who) => {
 			conflicts.push(shown);
+			from.push(who ?? null);
 			return new Promise((resolve) => {
 				stopped = () => resolve(shown.map(() => 'both'));
 				void Promise.resolve(choose(shown)).then(resolve);
@@ -139,7 +145,7 @@ function fakeHost(
 		saved: (_slug, properties) => { saved.push(properties); },
 	};
 	return {
-		host, states, asked, toasts, mounted, reviews, saved, applied, conflicts,
+		host, states, asked, toasts, mounted, reviews, saved, applied, conflicts, from,
 		roundtrip: () => roundtrip,
 		title: () => title,
 		/** The editor holds an edit it reports later, or when asked to settle. */
@@ -267,6 +273,39 @@ test('a save that meets a change on disk elsewhere asks nothing: both are merged
 	assert.ok(page.toasts.includes('已合并磁盘上的改动（1 处）'));
 	assert.match(api.disk.source, /终端改的。\n\n我的改动\n$/u);
 	assert.equal(page.states.at(-1), '已保存');
+});
+
+test('a change saved on another device: merged in as the disk’s is, said as that device’s, nothing to look over; where both changed one block, the choice names it', async () => {
+	const { session, api, page } = await opened();
+	api.write(SOURCE.replace('第二段。', 'iPad 上改的。'), { client: 'other-page-id', device: '我的 iPad' });
+	session.changedOnDisk(['index.md']);
+	await settle();
+	assert.deepEqual(page.applied, [body(api.disk.source)]);
+	assert.deepEqual(page.toasts, ['我的 iPad 上改了这一页，已合进来']);
+	assert.equal(page.states.at(-1), '已保存');
+	// Nothing to look over: 查看 has nothing.
+	await session.reviewIncoming();
+	assert.equal(page.reviews.length, 0);
+
+	// Another window here (no device): said so. Both changed one block: the choice names the other side.
+	session.editBody(body(api.disk.source).replace('iPad 上改的。', '这边改的。'));
+	api.write(api.disk.source.replace('iPad 上改的。', '另一个窗口改的。'), { client: 'third-page-id', device: null });
+	session.changedOnDisk(['index.md']);
+	await eventually(() => page.conflicts.length === 1);
+	assert.deepEqual(page.from, ['另一个窗口里']);
+});
+
+test('a change this page saved itself, or one from outside (no RetainNote page wrote it), is not said as another device’s', async () => {
+	const { session, api, page } = await opened();
+	api.write(SOURCE.replace('第二段。', '终端改的。'));
+	session.changedOnDisk(['index.md']);
+	await settle();
+	assert.deepEqual(page.toasts, ['已合并磁盘上的改动（1 处）']);
+	// Its own save: no one else's.
+	const own = { slug: 'note', source: '', revision: 'r9', properties: PROPERTIES, chemistryViews: {} };
+	assert.equal(writtenElsewhere({ ...own, writer: { client: 'this-page-id', device: '我的 iPad' } }, 'this-page-id'), null);
+	assert.equal(writtenElsewhere({ ...own, writer: { client: 'other', device: '我的 iPad' } }, 'this-page-id'), '我的 iPad 上');
+	assert.equal(writtenElsewhere(own, 'this-page-id'), null);
 });
 
 test('a change on disk with nothing unsaved comes into the editor where it is, as one edit; 查看 reviews what came in', async () => {

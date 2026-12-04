@@ -114,4 +114,9 @@ export type ArticlePayload = {
 	macros?: Record<string, string>;
 	/** How large its pictures (from its folder) are, by their `src` as written: `[width, height]`. */
 	pictures?: Record<string, [number, number]>;
+	/**
+	 * Who wrote this version, when a RetainNote page did (server/articles/last-writers.mjs): the page's id, and the
+	 * device's name when it was another device of the author's (null: this machine). None: from outside (an AI, the terminal).
+	 */
+	writer?: { client: string | null; device: string | null };
 };

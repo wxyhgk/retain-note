@@ -1,5 +1,6 @@
 import { checkArticle } from '../articles/article-check.mjs';
 import { pageVersion } from '../articles/page-version.mjs';
+import { LastWriters, writerOf } from '../articles/last-writers.mjs';
 import { refuse, reply, sendEvents, sendFile } from '../api.mjs';
 import { ArticleExport } from '../articles/article-export.mjs';
 import { ArticleImport } from '../articles/article-import.mjs';
@@ -18,6 +19,8 @@ import { articleGlance, headingAnchors } from '@blog/markdown/articles/heading-a
  * @param {import('./index.mjs').RetainNote} retainnote
  */
 export function articleRoutes(api, { site, blogRoot, articles, articleFilesText, history, manager, articleGit, library, codeFiles, watcher, appChanges, notesIndex, templates, semantic, conversations, chatDigest, chatLibrary, inbox, toReview, appearanceSettings, openPage, mods }) {
+	/** Who wrote each page's last version through the RetainNote (its page here or on another device). */
+	const writers = new LastWriters();
 	// What changes in blog/, as server-sent events: `data: [{"slug":"note","paths":["index.md"]}]`; a page app's
 	// files changed, `event: app-changed` (`data: {"id":"…"}`); how far 按意思搜's indexing is, `event: semantic-index`
 	// (`data: {"state":"indexing","done":3,"total":40}`); the conversations' folders changed (by the author, or the AI that
@@ -164,9 +167,18 @@ export function articleRoutes(api, { site, blogRoot, articles, articleFilesText,
 	api.get('/notes/images', async () => ({ items: await notesIndex.images() }));
 	api.get('/notes/pictures/:slug/*path', async ({ params, response }) => sendFile(response, await notesIndex.picture(params.slug, params.path)), { streams: true });
 
-	api.get('/articles/:slug', ({ params }) => articles.read(params.slug));
+	// With who wrote the version it is now, when it was the RetainNote's page here or on another device (last-writers.mjs).
+	api.get('/articles/:slug', async ({ params }) => {
+		const article = await articles.read(params.slug);
+		const writer = writers.of(params.slug, article?.revision);
+		return writer ? { ...article, writer } : article;
+	});
 	// What was written kept as a version every while (as Notion keeps a page's history).
-	api.put('/articles/:slug', async ({ params, json }) => articles.save(params.slug, await json(), { site, before: (current) => history.keepWritten(params.slug, current) }));
+	api.put('/articles/:slug', async ({ params, json, request }) => {
+		const saved = await articles.save(params.slug, await json(), { site, before: (current) => history.keepWritten(params.slug, current) });
+		writers.mark(params.slug, saved?.revision, writerOf(request.headers));
+		return saved;
+	});
 	// To the trash, from where it can be put back.
 	api.delete('/articles/:slug', ({ params }) => articles.exclusive(params.slug, () => manager.trashArticle(params.slug)));
 	api.post('/restored-articles', async ({ json }) => manager.restoreArticle((await json()).trashed));
