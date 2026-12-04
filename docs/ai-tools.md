@@ -98,7 +98,7 @@ MCP 工具名和命令一一对应（下划线换成连字符）。参数后面�
 | `read_page` | `retainnote read-page` | `slug` | 读一个页面：完整的 Markdown（含开头的属性）、属性、属性里的问题。 |
 | `search_pages` | `retainnote search-pages` | `query`、`limit`? | 找标题或正文里有这些字的页面（空格隔开的几个词都要有），标题里有的在前，每篇带上出现的几行。查的是 RetainNote 存下的各页文字（笔记文件夹的 `.retainnote-cache/text-index.json`），只重读改过的页面。 |
 | `search_passages` | `retainnote search-passages` | `query`、`limit`?、`scope`? | 按词找段落：问题拆成词（中文两个字一组），按 BM25 给每页标题下的每一块打分，少见的词、几个词在一起的在前；不要向量模型。每段带上页面、标题、行号和开头几行；`scope` 只找某页和它下面的页面。 |
-| `semantic_search` | `retainnote semantic-search` | `query`、`limit`?、`kinds`? | 按意思找：页面、资料库文件的文字和 AI 对话里和 query 意思相近的段落（不要求字面一样），每段带上在哪（页面和它的标题、资料库路径、对话的页面）。要在 RetainNote 的「设置 › AI › 按意思搜」里设好向量模型；索引由开着的 RetainNote 在后台建，这个命令只搜。 |
+| `semantic_search` | `retainnote semantic-search` | `query`、`limit`?、`kinds`? | 按意思找：默认只查笔记页面和资料库文件。只有明确传 `kinds: ["chat"]` 才查 AI 对话，也可传 `page`、`drive`、`chat` 的组合。每段带来源和正文。要在 RetainNote 的「设置 › AI › 按意思搜」里设好向量模型；索引由开着的 RetainNote 在后台建，这个命令只搜。 |
 | `backlinks` | `retainnote backlinks` | `slug` | 哪些页面链接到这一页，每处带上前后的话。 |
 | `create_page` | `retainnote create-page` | `title`、`parent`?、`body`?、`slug`?、`props`?、`database`? | 新建一个草稿页面。给了 parent 就放在那个页面下面；给了 body 就以它为正文（正文里用到的上级的 ./img/、./assets/ 文件会复制过来）；上级页面有数据库时，`props` 是这一行的值（命令行写 JSON），它就成了那个数据库的一行（属性里写上 `database: <id>`）；上级有几个数据库时用 `database` 说是哪个。文件夹名自动起，发布时按标题改成可读的网址；也可以用 slug 指定。 |
 | `update_page` | `retainnote update-page` | `slug`、`body`?、`title`?、`description`?、`tags`?、`icon`?、`props`? | 改一个页面：body 换掉整个正文；title、description、tags、icon 改属性；`props` 改它在数据库里那一行的值（只改给出的列，`null` 去掉）（改了 title，别的文章里文字是旧标题、指向它的链接跟着改成新标题）。改之前的版本存进它的历史版本；RetainNote 里开着这篇时，作者会看到改动并逐处接受或拒绝。 |

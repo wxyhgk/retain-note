@@ -179,7 +179,7 @@
 - **测试**：`tests/e2e/drive.spec.ts`；`src/retainnote/server/articles/article-files-text.test.mjs`、`src/retainnote/server/drive/drive-text.test.mjs`
 
 ### ⌘K 按意思搜
-- **怎么用**：⌘K 里按 Tab 换成「按意思」，问一个问题或描述要找的内容，找意思相近的段落（笔记、资料库、AI 对话），回车打开到那个标题。没设向量模型时提示去「设置 › AI › 按意思搜」。
+- **怎么用**：⌘K 里按 Tab 换成「按意思」，问一个问题或描述要找的内容，默认在笔记和资料库里找意思相近的段落，回车打开到那个标题。没设向量模型时提示去「设置 › AI › 按意思搜」。
 - **代码**：`src/retainnote/shell/dialogs/QuickFindDialog.tsx`（`toggleMeaning`）
 - **测试**：`tests/e2e/semantic-search.spec.ts`
 
@@ -421,7 +421,7 @@
 - **测试**：`tests/e2e/disk.spec.ts`
 
 ### 建立索引的进度
-- **怎么用**：「按意思搜」在后台给笔记、资料库和 AI 对话建索引超过一会儿时，左栏搜索框下面出一条进度「建立索引 12/80」，建完就消失。
+- **怎么用**：「按意思搜」在后台给笔记、资料库和 AI 对话建索引超过一会儿时，左栏搜索框下面出一条进度「建立索引 12/80」，建完就消失。对话只会在 Agent 明确指定搜索范围时出现在结果里。
 - **代码**：`src/retainnote/wiring/indexing-progress.ts`（`showIndexingProgress`）、`src/retainnote/shell/Sidebar.tsx`
 - **测试**：无
 

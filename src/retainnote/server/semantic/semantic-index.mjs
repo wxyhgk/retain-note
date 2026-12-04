@@ -280,11 +280,12 @@ export class SemanticIndex {
 
 	/**
 	 * The passages nearest in meaning to `query`, the nearest first: each with where it is (a page's folder name and
-	 * heading, a drive file's path, a conversation's id) and its words. `kinds`: only pages, drive files or chats.
+	 * heading, a drive file's path, a conversation's id) and its words. By default, searches pages and drive files; pass
+	 * `['chat']` to search conversations explicitly, or a list of kinds to search another combination.
 	 * @param {string} query
 	 * @param {{ limit?: number, kinds?: string[] | null }} [options]
 	 */
-	async search(query, { limit = 20, kinds = null } = {}) {
+	async search(query, { limit = 20, kinds = ['page', 'drive'] } = {}) {
 		const config = await this.settings.config();
 		const asked = String(query ?? '').trim();
 		const about = () => ({ configured: config.configured, indexing: this.progress.state === 'indexing', done: this.progress.done, total: this.progress.total });
@@ -300,7 +301,7 @@ export class SemanticIndex {
 		});
 		let hits;
 		try {
-			hits = store.search(vectors[0], { limit, kinds: kinds?.length ? kinds : null });
+			hits = store.search(vectors[0], { limit, kinds: kinds?.length ? kinds : ['page', 'drive'] });
 		} catch (error) {
 			if (error?.code !== 'DIMS') throw error;
 			throw Object.assign(new Error(t('索引是用另一个向量模型建的：在 设置 › AI › 按意思搜 里点「重建索引」')), { statusCode: 409 });
