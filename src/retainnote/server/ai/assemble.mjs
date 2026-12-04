@@ -331,7 +331,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 			void memorySuggest.afterTurn(session, turn);
 			if (!automating.has(session.id) && !fromQQ.has(session.id)) void chatFiling.titleAfterTurn(session, turn);
 		},
-		// What the memory tells; the notices put in the conversation since it last spoke (QQ's: qq-link.mjs), told once.
+		// What the memory tells; the notices put in the conversation since it last spoke (the 助手's: assistant.mjs), told once.
 		beforeTurn: async (session) => {
 			turnBegan.set(session.id, Date.now());
 			return { ...(await memory.beforeTurn(session)), ...untoldNotices(session) };
@@ -466,9 +466,10 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	});
 	// QQ (设置 › 连接 › QQ 和主动消息): the author's bot, a channel of the notices and a way to talk to the AI from the
 	// phone; connected once the server listens. The browser tests' speaks only to a stand-in on this machine.
-	// Its conversation pinned in the sidebar with a QQ mark (chatLibrary).
-	// 助手: the one conversation the author speaks to from their phone; QQ one of the places they do (WeChat, Telegram… later).
-	const assistant = new Assistant({ settingsFile, notifier, conversations, panel, agentSettings, chatLibrary, asking: fromQQ });
+	// 助手: the one conversation the author speaks to from their phone (QQ one of the places they do; WeChat, Telegram…
+	// later) or from its page in the left column; every notice of 消息 put in it as it comes (inbox). Marked in the
+	// chat library (chatLibrary), listed apart.
+	const assistant = new Assistant({ settingsFile, notifier, conversations, panel, agentSettings, chatLibrary, inbox, asking: fromQQ });
 	const qq = new QQLink({ settingsFile, assistant, localOnly: testing });
 	capabilities.register(conversationFilesCapability({ delivery: files ? { files, qq, inbox } : undefined }));
 	// 每天简报 and 论文推荐: each morning (or week), of the cheap model, sent by the notifier when the author is
@@ -530,6 +531,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 			groupChats.closeAll();
 			chatFiling.stop();
 			qq.stop();
+			assistant.stop();
 			sessionNotices.stop();
 			conversations.closeAll();
 			void panel.close().catch((error) => warn(`chat workspace cleanup: ${said(error)}`));

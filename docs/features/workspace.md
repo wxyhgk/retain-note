@@ -137,7 +137,7 @@
 ## 左栏
 
 ### 左栏的样子：页面和 AI 问答
-- **怎么用**：左栏顶上是消息和新建页面，下面搜索框（⌘K），再下面两个图标标签「页面」「AI 问答」，切换时两个列表左右滑动；在列表上两指左右滑也能切换。顶栏最左的按钮收起或展开左栏。
+- **怎么用**：左栏顶上是新建页面，下面搜索框（⌘K），搜索框下面一行「助手」，再下面两个图标标签「页面」「AI 问答」，切换时两个列表左右滑动；在列表上两指左右滑也能切换。顶栏最左的按钮收起或展开左栏。
 - **代码**：`src/retainnote/shell/Sidebar.tsx`（`Sidebar`、`useSwipe`）、`src/retainnote/shell/TopBar.tsx`
 - **测试**：`tests/e2e/sidebar-layout.spec.ts`
 
@@ -156,10 +156,10 @@
 - **代码**：`src/retainnote/shell/Sidebar.tsx`（`WorkspaceMenu`）
 - **测试**：`tests/e2e/settings.spec.ts`、`tests/e2e/export-import.spec.ts`
 
-### 消息
-- **怎么用**：左栏顶上的铃铛，数字是没读的条数；点开是 RetainNote 告诉你的事（定时任务的结果、简报、AI 发来的话等），最新的在前，点一条打开它说的东西，「全部已读」。新消息来时底部弹提示，窗口在后面时还发 Mac 的通知。
-- **代码**：`src/retainnote/shell/Inbox.tsx`、`src/retainnote/common/inbox.ts`
-- **测试**：`tests/e2e/reach.spec.ts`、`tests/e2e/sidebar-layout.spec.ts`
+### 助手（含消息）
+- **怎么用**：左栏搜索框下面的「助手」，右边的数字是没读的通知条数。点开是一个很长的对话（在 AI 问答里打开，不在 AI 问答的列表里）：你说的话（手机 QQ 上说的下面小字写「来自手机 QQ」，在这里打的什么都不写）、AI 的回答、它主动发来的，还有 RetainNote 告诉你的每一件事（计算完成、AI 做完或在等你、定时任务的结果、简报、推荐、AI 发来的话、设置改动），按来的先后排在对话里。通知卡片写着是哪一类、发没发到 QQ（「已发到 QQ」「免打扰后发到 QQ」），没读的有个小点，按钮「打开对话」「打开页面」，AI 改的设置可以「撤销设置修改」。打开助手就把通知都标成已读（只在这台 Mac 上），开着时新来的也一样。最下面的输入框直接和它说话，用默认的 AI；顶上写「助手」和每个渠道连没连上（「QQ 已连接」「QQ 未连接」，没连上的点了打开 QQ 的设置）。⌘K 里 `>打开：助手`。新通知来时底部弹提示（助手开在前面时不弹），窗口在后面时还发 Mac 的通知。2026-12-04 以前是左栏顶上的铃铛「消息」，合进了助手。
+- **代码**：`src/retainnote/shell/AssistantRow.tsx`、`src/retainnote/common/assistant.ts`、`src/retainnote/common/inbox.ts`、`src/retainnote/ai/panel/NotifiedCard.tsx`、`src/retainnote/ai/panel/AiPanel.tsx`（`AssistantTitle`）、`src/retainnote/server/notify/assistant.mjs`、`src/retainnote/server/routes/assistant.mjs`
+- **测试**：`tests/e2e/assistant.spec.ts`、`tests/e2e/reach.spec.ts`、`tests/e2e/sidebar-layout.spec.ts`、`src/retainnote/server/notify/assistant.test.mjs`
 
 ### 待看
 - **怎么用**：AI 新建或改过、你还没看的页面会列在「待看」里（只在有的时候出现，在 ⊞ 菜单或 ⌘K 里），写着谁改的、改了哪些文件；点一页打开，或「看过了」放掉。
@@ -184,7 +184,7 @@
 - **测试**：`tests/e2e/semantic-search.spec.ts`
 
 ### ⌘K 里的命令（>）
-- **怎么用**：⌘K 里先打 `>`，按名字找命令：用模板新建、新建数据库、打开全部页面 / 资料库 / 小程序 / 消息 / 待看、自定义侧栏、在全部页面里查找替换、切换亮色 / 暗色、导入、剪藏网页、把网络图片存到本页、中英文之间加空格、书签和专注模式、插件和小程序的命令。
+- **怎么用**：⌘K 里先打 `>`，按名字找命令：用模板新建、新建数据库、打开全部页面 / 资料库 / 小程序 / 助手 / 待看、自定义侧栏、在全部页面里查找替换、切换亮色 / 暗色、导入、剪藏网页、把网络图片存到本页、中英文之间加空格、书签和专注模式、插件和小程序的命令。
 - **代码**：`src/retainnote/wiring/quick-commands.ts`
 - **测试**：`tests/e2e/templates.spec.ts`、`tests/e2e/theme.spec.ts`
 
@@ -389,8 +389,8 @@
 - **测试**：`tests/e2e/locale.spec.ts`
 
 ### QQ 和主动消息
-- **怎么用**：在「设置 › 连接 › QQ 和主动消息」扫码或填 AppID 绑定机器人。在 QQ 主动发问会收到回复。计算、普通 AI 对话和定时任务的提醒在 RetainNote 消息里查看。QQ 主动推送由独立的「帮我留意」任务发送。[配置与部署](../interest-worker.md)
-- **助手**：手机上说的话都进同一个对话（现在叫「QQ 上的对话」），由和平台无关的「助手」管：排队、交给 AI、答完发回原来那个平台；每句话记着从哪来（`via: 'qq'`，没有就是在 RetainNote 里打的）。QQ 只负责收和发，以后接 Telegram、微信只要再写一个收发的部分（`assistant.addChannel`）。「帮我留意」的发现先交给开着的 RetainNote（`POST /api/retainnote/notify/found`，只收本机的，5 分钟一条、一天 12 条），进「消息」和助手对话再发到手机；RetainNote 没开或它的 QQ 没连上时才直接发 QQ。
+- **怎么用**：在「设置 › 连接 › QQ 和主动消息」扫码或填 AppID 绑定机器人。在 QQ 主动发问会收到回复。计算、普通 AI 对话和定时任务的提醒在 RetainNote 的「助手」里查看。QQ 主动推送由独立的「帮我留意」任务发送。[配置与部署](../interest-worker.md)
+- **助手**：手机上说的话都进同一个对话「助手」（2026-12-04 以前叫「QQ 上的对话」，标记 `channel: 'qq'`；看到旧的就改标成 `assistant`，没改过名的改叫「助手」），由和平台无关的「助手」管：排队、交给 AI、答完发回原来那个平台；每句话记着从哪来（`via: 'qq'`，没有就是在 RetainNote 里打的，答完不发回 QQ）。RetainNote 里在左栏「助手」打开它（`POST /api/retainnote/assistant/open`，没有就新建；`GET /api/retainnote/assistant` 给对话和各渠道连没连上）。「消息」里记下的每条通知都放进这个对话（`notified`，带 `inbox`、`outcome`），关于它自己的（它自己这一轮做完）不放；还没有对话时先攒着，新建时放进去，并带上「消息」里最近的几条（不再告诉 AI）。每轮只告诉 AI 最近 10 条没告诉过的通知，更早的只标成告诉过。QQ 里「新对话」：之前的改名「助手（12-04 之前）」，回到 AI 问答的列表里。QQ 只负责收和发，以后接 Telegram、微信只要再写一个收发的部分（`assistant.addChannel`）。「帮我留意」的发现先交给开着的 RetainNote（`POST /api/retainnote/notify/found`，只收本机的，5 分钟一条、一天 12 条），进「消息」和助手对话再发到手机；RetainNote 没开或它的 QQ 没连上时才直接发 QQ。
 - **代码**：`src/retainnote/shell/dialogs/ReachSettings.tsx`、`src/retainnote/wiring/presence.ts`、`src/retainnote/server/notify/`（`assistant.mjs` 助手，`qq-link.mjs` QQ 的收发）
 - **测试**：`tests/e2e/reach.spec.ts`
 

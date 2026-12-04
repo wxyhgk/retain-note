@@ -121,7 +121,7 @@ async function made(t, { standIn = {}, saved = {}, session = {} } = {}) {
 	};
 	const panel = { used: () => [], begun: async (agent) => ({ agent }), awake: async (id) => conversations.get(id) };
 	const agentSettings = { config: async () => ({ default: 'pi' }) };
-	// The sidebar's library: where 「QQ 上的对话」 is pinned and marked.
+	// The chat library: where the 助手's conversation is marked (listed apart in the left column).
 	const placed = {};
 	const chatLibrary = {
 		placed: async (id) => placed[id] ?? {},
@@ -132,7 +132,7 @@ async function made(t, { standIn = {}, saved = {}, session = {} } = {}) {
 		},
 		place: async (ids, change) => ids.forEach((id) => (placed[id] = { ...(placed[id] ?? {}), ...change })),
 	};
-	const link = new QQLink({ settingsFile, notifier, conversations, panel, agentSettings, chatLibrary, localOnly: true, backoff: [20], pollEvery: 10 });
+	const link = new QQLink({ settingsFile, notifier, conversations, panel, agentSettings, chatLibrary, inbox, localOnly: true, backoff: [20], pollEvery: 10 });
 	t.after(async () => {
 		link.stop();
 		notifier.stop();
@@ -304,7 +304,7 @@ test('pairing: the code from the settings binds who sent it; a stranger is told 
 	assert.equal(link.channel().ready(), false);
 });
 
-test('words from QQ go to 「QQ 上的对话」; the answer comes back once, with the key the turn-over notices have', async (t) => {
+test('words from QQ go to the 助手’s conversation; the answer comes back once, with the key the turn-over notices have', async (t) => {
 	const { qq, link, notifier, sessions, conversations, settings } = await made(t, { saved: { on: true, owner: 'owner' } });
 	await link.start();
 	await until(() => link.channel().ready(), 'ready');
@@ -315,7 +315,7 @@ test('words from QQ go to 「QQ 上的对话」; the answer comes back once, wit
 	qq.say('owner', '算一下 1+1');
 	await until(() => qq.state.sent.length === 1, 'the answer');
 	const conversation = [...sessions.values()][0];
-	assert.equal(conversation.title, 'QQ 上的对话');
+	assert.equal(conversation.title, '助手');
 	// Kept as said from the phone's QQ.
 	assert.equal(conversation.items[0].via, 'qq');
 	assert.deepEqual(conversations.started, [{ agent: 'pi' }]);
@@ -323,7 +323,7 @@ test('words from QQ go to 「QQ 上的对话」; the answer comes back once, wit
 	assert.equal(sent[0].key, `ai-done:${conversation.id}:user-0`);
 	assert.equal(sent[0].force, true);
 	assert.match(qq.state.sent[0].text, /答：算一下 1\+1/u);
-	assert.match(qq.state.sent[0].text, /对话：QQ 上的对话/u);
+	assert.match(qq.state.sent[0].text, /对话：助手/u);
 	// A passive reply to what the author wrote.
 	assert.equal(qq.state.sent[0].msg_id, 'message-1');
 	// The same turn told over by the RetainNote too (another notice of it): not sent again.
@@ -393,10 +393,10 @@ test('ordinary notices stay in the RetainNote inbox while direct QQ conversation
 	qq.say('owner', '你好');
 	await until(() => qq.state.sent.length === 1, 'the answer');
 	const mine = [...sessions.values()][0];
-	assert.equal(mine.title, 'QQ 上的对话');
+	assert.equal(mine.title, '助手');
 	assert.equal((await settings()).conversation, mine.id);
-	// Pinned in the sidebar, marked QQ.
-	assert.deepEqual(placed[mine.id], { channel: 'qq', pinned: true });
+	// Marked the assistant's (listed apart in the left column), not pinned.
+	assert.deepEqual(placed[mine.id], { channel: 'assistant' });
 
 	const other = await another(conversations, sessions, { title: '算能垒' });
 	const kinds = ['job', 'ai-done', 'ai-waiting', 'automation', 'brief', 'found', 'ai-message'];
@@ -406,7 +406,9 @@ test('ordinary notices stay in the RetainNote inbox while direct QQ conversation
 	const notices = (await inbox.list()).items.filter(({ key }) => key?.startsWith('ordinary:'));
 	assert.deepEqual(new Set(notices.map(({ kind }) => kind)), new Set(kinds));
 	assert.equal(qq.state.sent.length, 1);
-	assert.equal(mine.items.some((item) => item.kind === 'notified'), false);
+	// Each put in the assistant's conversation (its 助手 page), as not sent to QQ.
+	await until(() => mine.items.filter((item) => item.kind === 'notified').length === kinds.length, 'put in the conversation');
+	assert.deepEqual(new Set(mine.items.filter((item) => item.kind === 'notified').map((item) => item.outcome)), new Set(['nowhere']));
 
 	qq.say('owner', '这个结果怎么样');
 	await until(() => qq.state.sent.length === 2, 'the second answer');
@@ -428,7 +430,7 @@ test('帮我留意’s findings pushed through the assistant: to QQ whatever the
 	assert.match(qq.state.sent[1].text, /帮你留意到的发现/u);
 	assert.match(qq.state.sent[1].text, /Water and barriers/u);
 	assert.ok((await inbox.list()).items.some((item) => item.kind === 'found' && item.key === 'found:watch:1'));
-	assert.ok(mine.items.some((item) => item.kind === 'notified' && item.title === '帮你留意到的发现'));
+	await until(() => mine.items.some((item) => item.kind === 'notified' && item.title === '帮你留意到的发现' && item.outcome === 'sent'), 'put in the conversation');
 	// Too soon after: refused, nothing sent.
 	await assert.rejects(link.assistant.push({ title: '又一个', key: 'found:watch:2' }), { statusCode: 429 });
 	await assert.rejects(link.assistant.push({ title: ' ' }), { statusCode: 400 });
@@ -444,7 +446,7 @@ test('approval in a conversation started in RetainNote stays in RetainNote', asy
 	assert.equal(await notifier.send({ kind: 'ai-waiting', key: `ai-waiting:${other.id}:leave`, conversation: other.id, title: 'AI 在等你允许', urgent: true }), 'nowhere');
 	assert.equal(qq.state.sent.length, 0);
 	qq.say('owner', '先别急，跟我说说');
-	await until(() => sessions.size === 2 && [...sessions.values()].some((each) => each.title === 'QQ 上的对话' && each.told.length === 1), 'said in QQ’s');
+	await until(() => sessions.size === 2 && [...sessions.values()].some((each) => each.title === '助手' && each.told.length === 1), 'said in the assistant’s');
 	assert.equal(other.items[1].chosen, null);
 	assert.deepEqual(other.told, []);
 });
@@ -469,23 +471,23 @@ test('busy: what is said is queued (排上了) and said once it is free, togethe
 	assert.equal(qq.state.sent.filter((each) => /排上了/u.test(each.text)).length, 3);
 });
 
-test('新对话: a new 「QQ 上的对话」 from now on, the one before kept and named for the day; deleted, made again', async (t) => {
+test('新对话: a new conversation of the 助手 from now on, the one before kept and named for the day; deleted, made again', async (t) => {
 	const { qq, sessions, placed, settings } = await ready(t);
 	qq.say('owner', '旧的');
 	await until(() => qq.state.sent.length === 1, 'the answer');
 	const before = [...sessions.values()][0];
 	qq.say('owner', '新对话');
 	await until(() => qq.state.sent.length === 2, 'told');
-	assert.match(qq.state.sent[1].text, /开了一个新的「QQ 上的对话」/u);
+	assert.match(qq.state.sent[1].text, /开了一个新的「助手」对话/u);
 	const now = new Date();
-	assert.equal(before.title, `QQ 上的对话（${now.getMonth() + 1}-${now.getDate()} 之前）`);
+	assert.equal(before.title, `助手（${now.getMonth() + 1}-${now.getDate()} 之前）`);
 	assert.deepEqual(placed[before.id], { pinned: false });
 	const fresh = [...sessions.values()][1];
-	assert.equal(fresh.title, 'QQ 上的对话');
+	assert.equal(fresh.title, '助手');
 	assert.equal((await settings()).conversation, fresh.id);
 	qq.say('owner', '接着说');
 	await until(() => qq.state.sent.length === 3, 'answered in the new one');
-	assert.deepEqual(placed[fresh.id], { channel: 'qq', pinned: true });
+	assert.deepEqual(placed[fresh.id], { channel: 'assistant' });
 	assert.deepEqual(fresh.told, ['接着说']);
 	assert.deepEqual(before.told, ['旧的']);
 

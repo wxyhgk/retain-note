@@ -279,7 +279,7 @@ ACP 进程启动阶段计时默认关闭。临时诊断时以 `RETAINNOTE_ACP_ST
 - **测试**：`src/retainnote/server/ai/pi-agent.test.mjs`（「binds approval and execution to its RetainNote session」）
 
 ### AI 改设置，能撤销
-- **怎么用**：可以让 pi 改界面语言、外观、通知开关；改了会在「消息」里告诉你，能撤销，key 和服务地址它读不到。
+- **怎么用**：可以让 pi 改界面语言、外观、通知开关；改了会在「助手」里告诉你，能撤销，key 和服务地址它读不到。
 - **代码**：`src/retainnote/server/capabilities/settings.mjs`（`createSettingsCapability`）
 - **测试**：`src/retainnote/server/capabilities/settings.test.mjs`；`tests/e2e/ai-capability-settings.spec.ts`（要单独的 pi 测试环境才跑）
 
@@ -338,7 +338,7 @@ ACP 进程启动阶段计时默认关闭。临时诊断时以 `RETAINNOTE_ACP_ST
 - **测试**：`src/retainnote/ops/idempotency-ledger.test.mjs`；`src/retainnote/ops/mcp-audit.test.mjs`
 
 ### AI 主动告诉你、读别的对话
-- **怎么用**：AI 用 `retainnote tell`（`tell_author`）把一件事放进 RetainNote 的「消息」，你不在电脑前时发到 QQ；用 `read_conversation` 读另一个 AI 对话最近几轮。
+- **怎么用**：AI 用 `retainnote tell`（`tell_author`）把一件事放进 RetainNote 的「助手」，你不在电脑前时发到 QQ；用 `read_conversation` 读另一个 AI 对话最近几轮。
 - **代码**：`src/retainnote/ops/operations.mjs`（`tell_author`、`read_conversation`）
 - **测试**：`tests/e2e/reach.spec.ts`（「an AI tells the author」）；`tests/retainnote-ops.test.ts`
 

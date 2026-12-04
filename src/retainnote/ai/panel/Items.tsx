@@ -1,6 +1,6 @@
 import { memo, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
-import { BellRing, ChevronDown, CircleAlert, CircleStop, Download, Eye, File, FilePlus2, GitBranch, KeyRound, MessageCircleQuestion, Paperclip, PencilLine, RotateCcw, ServerOff, ShieldAlert, Timer, Undo2, Users, Wallet, WifiOff, type LucideIcon } from 'lucide-react';
+import { ChevronDown, CircleAlert, CircleStop, Download, Eye, File, FilePlus2, GitBranch, KeyRound, MessageCircleQuestion, Paperclip, PencilLine, RotateCcw, ServerOff, ShieldAlert, Timer, Undo2, Users, Wallet, WifiOff, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { splitQuiet } from '@blog/agents/quiet.mjs';
@@ -8,7 +8,6 @@ import type { AsideRecord, ConversationItem, TurnRecord } from '@blog/agent-prot
 import { fileSize } from '@blog/ui/file-size.mjs';
 import { conversationAttachmentUrl } from '../../api/conversations';
 import { canPreviewChatFile, openChatFilePreview } from '../../files/file-preview';
-import { noticeKindName } from '../../common/inbox';
 import { pictureUrl } from '../ai-markdown';
 import { mentionsIn } from './panel-state';
 import { commandOf, tookOf } from './tool-words';
@@ -33,6 +32,7 @@ import { settingsCardOf, troubleOf } from './troubles';
 import { SlotItems, SlotOne, useOnMap, type UiAttrs } from '../../slots/Slot';
 import type { SlotProps } from '@blog/kernel/slots.ts';
 import { ModChange } from './ModChange';
+import { Notified } from './NotifiedCard';
 
 export { commandOf, tookOf };
 export { ItemsContext, Markdown, PageChip, PanelContext, relativeTo, type ToolItem } from './item-base';
@@ -181,6 +181,8 @@ function User({ item }: { item: Extract<ConversationItem, { kind: 'user' }> }) {
 				/>
 			</div>
 			{item.steer && <div className="ai-user-context">{t('插话')}</div>}
+			{/* Said from the phone (the 助手's channels: server/notify/assistant.mjs); typed here, nothing. */}
+			{item.via && <div className="ai-user-context ai-user-via" data-via={item.via}>{item.via === 'qq' ? t('来自手机 QQ') : t('来自 {via}', { via: item.via })}</div>}
 			{named.length > 0 && (
 				<div className="ai-user-context">
 					{named.map(({ label, page }, at) => (
@@ -419,32 +421,6 @@ function Compaction({ item }: { item: Extract<ConversationItem, { kind: 'compact
 			<summary>{said}</summary>
 			<Markdown className="ai-tool-text ai-compaction-summary" text={item.summary} />
 		</details>
-	);
-}
-
-/**
- * A notice the RetainNote sent the author's phone, put in 「QQ 上的对话」 as it came (server/notify/qq-link.mjs): the
- * RetainNote's, a quiet card apart from what was said, so that what the author says after it is read as about it.
- */
-function Notified({ item }: { item: Extract<ConversationItem, { kind: 'notified' }> }) {
-	const { actions } = useItems();
-	const at = new Date(item.at);
-	const time = `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
-	return (
-		<div className="ai-notified" data-notice={item.notice}>
-			<p className="ai-notified-head">
-				<BellRing aria-hidden />
-				<span className="ai-notified-kind">{t('发到 QQ 的通知 · {kind}', { kind: noticeKindName(item.notice) })}</span>
-				<time dateTime={at.toISOString()}>{time}</time>
-			</p>
-			<p className="ai-notified-title">{item.title}</p>
-			{item.body ? <Markdown text={item.body} className="ai-notified-body" /> : null}
-			{item.page ? (
-				<button type="button" className="ai-status-fix ai-notified-open" onClick={() => actions.openArticle(item.page!)}>
-					{t('打开页面')}
-				</button>
-			) : null}
-		</div>
 	);
 }
 

@@ -83,8 +83,9 @@ test('扫码登录: a QR code shown; scanned with phone QQ, the bot connected an
 	expect(JSON.parse(readFileSync(settingsFile(), 'utf8')).qqBot).toMatchObject({ on: true, appId: qq.appId, owner: 'the-scanner' });
 });
 
-// 消息: what the RetainNote tells the author, kept in the left column's bell; an AI telling the author itself (tell_author,
-// `retainnote tell`); QQ's words all in one conversation. The AI is a stand-in (fake-agents/fake-acp.mjs).
+// 消息: what the RetainNote tells the author, read on the 助手 page (one long conversation, every notice put in it as it
+// came; how many unread on its row in the left column); an AI telling the author itself (tell_author, `retainnote
+// tell`); QQ's words in the same conversation. The AI is a stand-in (fake-agents/fake-acp.mjs).
 
 const view = (page: Page) => page.locator('#chat-view');
 const get = (page: Page, path: string) => page.evaluate((path) => fetch(`/api/retainnote/${path}`).then((response) => response.json()), path);
@@ -112,12 +113,12 @@ async function conversation(page: Page, text: string): Promise<string> {
 	return new URL(page.url()).searchParams.get('chat')!;
 }
 
-test('消息: a notice told at the Mac comes at once (a message at the bottom, the count on the bell); opened, its conversation; all read', async ({ page }) => {
+test('消息: a notice told at the Mac comes at once (a message at the bottom, the count on 助手); its page shows them and reads them; opened, its conversation', async ({ page }) => {
 	// Its own words: the server's inbox is kept from test to test.
 	const done = `优化跑完了 ${Date.now().toString(36)}`;
 	await openRetainNote(page);
 	await post(page, 'notices/read', {});
-	await expect(page.locator('#inbox-unread')).toHaveCount(0);
+	await expect(page.locator('#assistant-unread')).toHaveCount(0);
 	const id = await conversation(page, '你好');
 	await page.getByRole('tab', { name: '页面' }).click();
 	await expect(view(page)).toBeHidden();
@@ -126,37 +127,51 @@ test('消息: a notice told at the Mac comes at once (a message at the bottom, t
 	const told = await post(page, 'notify/tell', { title: done, body: '能垒 **12.3** kcal/mol\n- 收敛了，没有虚频', conversation: id });
 	expect(told.result).toBe('here');
 	await expect(page.locator('.retainnote-toast')).toContainText(`AI 的消息：${done}`);
-	await expect(page.locator('#inbox-unread')).toHaveText('1');
+	await expect(page.locator('#assistant-unread')).toHaveText('1');
 	// A test notice: about nothing to open.
 	await post(page, 'notify/test', {});
-	await expect(page.locator('#inbox-unread')).toHaveText('2');
+	await expect(page.locator('#assistant-unread')).toHaveText('2');
 
-	await page.locator('#open-inbox').click();
-	const rows = page.locator('#inbox .inbox-item');
-	await expect(rows.first()).toContainText('RetainNote 测试消息');
-	const message = rows.filter({ hasText: done });
-	await expect(message).toHaveAttribute('data-unread', '');
+	// The 助手 page: each of them in its conversation, as it came; read once it is shown.
+	await page.locator('#open-assistant').click();
+	await expect(view(page)).toBeVisible();
+	await expect(page.locator('#open-assistant')).toHaveAttribute('aria-pressed', 'true');
+	const assistantId = (await get(page, 'assistant')).conversation as string;
+	await expect.poll(() => new URL(page.url()).searchParams.get('chat')).toBe(assistantId);
+	await expect(page.locator('#chat-bar-title')).toContainText('助手');
+	const message = view(page).locator('.ai-notified[data-notice="ai-message"]').filter({ hasText: done });
 	await expect(message).toContainText('能垒 12.3 kcal/mol');
 	await expect(message.locator('strong')).toHaveText('12.3');
-	await expect(message).toContainText('· 收敛了，没有虚频');
-	// Opened: its conversation, read.
-	await message.click();
-	await expect(view(page)).toBeVisible();
-	await expect.poll(() => new URL(page.url()).searchParams.get('chat')).toBe(id);
-	await expect(page.locator('#inbox')).toBeHidden();
-	await expect(page.locator('#inbox-unread')).toHaveText('1');
+	await expect(message).toContainText('收敛了，没有虚频');
+	await expect(message.locator('.ai-notified-kind')).toHaveText('AI 的消息');
+	await expect(view(page).locator('.ai-notified[data-notice="test"]').last()).toContainText('RetainNote 测试消息');
+	await expect(page.locator('#assistant-unread')).toHaveCount(0);
+	await expect.poll(async () => (await get(page, 'notices')).unread).toBe(0);
+	await expect(view(page).locator('.ai-notified[data-unread]')).toHaveCount(0);
+	// Not listed among AI 问答's conversations: its own row.
+	await expect(page.locator(`#chat-list .chat-row[data-chat="${assistantId}"]`)).toHaveCount(0);
 
-	// Kept: there again once reloaded; 全部已读.
+	// One that comes while it is shown: there at once, read.
+	await post(page, 'notify/test', {});
+	const latest = (await get(page, 'notices')).items[0].id as string;
+	await expect(view(page).locator(`.ai-notified[data-inbox="${latest}"]`)).toBeVisible();
+	await expect.poll(async () => (await get(page, 'notices')).unread).toBe(0);
+	await expect(page.locator('#assistant-unread')).toHaveCount(0);
+
+	// Opened: its conversation.
+	await message.getByRole('button', { name: '打开对话' }).click();
+	await expect.poll(() => new URL(page.url()).searchParams.get('chat')).toBe(id);
+	await expect(page.locator('#open-assistant')).toHaveAttribute('aria-pressed', 'false');
+
+	// Kept: there again once reloaded, read.
 	await page.reload();
-	await expect(page.locator('#inbox-unread')).toHaveText('1');
-	await page.locator('#open-inbox').click();
-	await expect(page.locator('#inbox .inbox-item').filter({ hasText: done })).not.toHaveAttribute('data-unread', '');
-	await page.locator('#inbox-read-all').click();
-	await expect(page.locator('#inbox-unread')).toHaveCount(0);
-	await expect(page.locator('#inbox [data-unread]')).toHaveCount(0);
+	await expect(page.locator('#open-assistant')).toBeVisible();
+	await expect(page.locator('#assistant-unread')).toHaveCount(0);
+	await page.locator('#open-assistant').click();
+	await expect(view(page).locator('.ai-notified').filter({ hasText: done })).toBeVisible();
 });
 
-test('ordinary AI notices stay in the RetainNote inbox and direct QQ chat still works', async ({ page }) => {
+test('ordinary AI notices are not sent to QQ but are on the 助手 page; QQ’s words are said there too, from the phone', async ({ page }) => {
 	// Its own words: the server's inbox is kept from test to test.
 	const done = `频率算完了 ${Date.now().toString(36)}`;
 	// The bot made and bound already.
@@ -169,7 +184,7 @@ test('ordinary AI notices stay in the RetainNote inbox and direct QQ chat still 
 	await post(page, 'notify', { always: true }, 'PUT');
 	await post(page, 'notices/read', {});
 
-	// The author on QQ: 「QQ 上的对话」 made for it, the answer sent back.
+	// The author on QQ: the 助手's conversation made for it, the answer sent back.
 	qq.say('the-author', '几块');
 	await expect.poll(() => qq.state.sent.map((each) => each.text).join('\n'), { timeout: 20_000 }).toContain('能量和质量的关系');
 	// The assistant's conversation (notify/assistant.mjs), what was said there kept as from QQ.
@@ -180,25 +195,27 @@ test('ordinary AI notices stay in the RetainNote inbox and direct QQ chat still 
 	const other = await conversation(page, `告诉作者：${done}｜没有虚频，ZPE 0.021`);
 	expect(other).not.toBe(qqId);
 	await expect(view(page).locator('.ai-message').last()).toContainText('告诉了：已告诉作者');
-	await expect(page.locator('#inbox-unread')).toBeVisible();
-	await page.locator('#open-inbox').click();
-	const row = page.locator('#inbox .inbox-item[data-kind="ai-message"]').filter({ hasText: done });
-	await expect(row).toBeVisible();
-	await expect(row).not.toContainText('已发到 QQ');
+	await expect(page.locator('#assistant-unread')).toBeVisible();
 	expect(qq.state.sent.some((each) => each.text.includes(done))).toBe(false);
-	await page.keyboard.press('Escape');
 
-	// The QQ conversation is still pinned and marked.
-	const qqRow = page.locator(`#chat-list .chat-row[data-chat="${qqId}"]`);
-	await expect(qqRow.locator('.chat-row-title')).toHaveText('QQ 上的对话');
-	await expect(qqRow.locator('.chat-row-qq')).toHaveText('QQ');
-	expect((await get(page, 'library')).chats[qqId]).toMatchObject({ pinned: true, channel: 'qq' });
-	await qqRow.click();
-	await expect(view(page).locator('.ai-user .ai-bubble').first()).toHaveText('几块');
+	// Not among AI 问答's conversations; marked the assistant's.
+	await expect(page.locator(`#chat-list .chat-row[data-chat="${qqId}"]`)).toHaveCount(0);
+	expect((await get(page, 'library')).chats[qqId]).toMatchObject({ channel: 'assistant' });
+
+	// Its page: the header with QQ connected; what was said from the phone said so; the notice, not sent to QQ.
+	await page.locator('#open-assistant').click();
+	await expect.poll(() => new URL(page.url()).searchParams.get('chat')).toBe(qqId);
+	await expect(page.locator('#chat-bar-title')).toContainText('助手');
+	await expect(page.locator('#chat-bar-title .ai-assistant-channel[data-channel="qq"]')).toHaveText('QQ 已连接');
+	const first = view(page).locator('.ai-user').first();
+	await expect(first.locator('.ai-bubble')).toHaveText('几块');
+	await expect(first.locator('.ai-user-via')).toHaveText('来自手机 QQ');
 	const record = join(`${process.env.RETAINNOTE_BLOG_DIR}-chats`, qqId, 'ai', 'conversation.json');
 	await expect.poll(() => existsSync(record) && JSON.parse(readFileSync(record, 'utf8')).items.find((item: { kind: string }) => item.kind === 'user')).toMatchObject({ text: '几块', via: 'qq' });
 	const notified = view(page).locator('.ai-notified[data-notice="ai-message"]').filter({ hasText: done });
-	await expect(notified).toHaveCount(0);
+	await expect(notified).toBeVisible();
+	await expect(notified).not.toContainText('已发到 QQ');
+	await expect(notified.getByRole('button', { name: '打开对话' })).toBeVisible();
 
 	// The next QQ message still reaches the same conversation and gets a reply.
 	const sent = qq.state.sent.length;
@@ -207,11 +224,11 @@ test('ordinary AI notices stay in the RetainNote inbox and direct QQ chat still 
 	await expect.poll(() => qq.state.sent.length).toBe(sent + 1);
 	expect(qq.state.sent.at(-1)?.text).toContain('能量和质量的关系');
 
-	// What 帮我留意 found (bin/retainnote-interest-worker.mjs), through the RetainNote: to QQ, into 消息 and the conversation.
+	// What 帮我留意 found (bin/retainnote-interest-worker.mjs), through the RetainNote: to QQ, and on the 助手 page.
 	const found = `帮你留意到的发现 ${Date.now().toString(36)}`;
 	expect((await post(page, 'notify/found', { title: found, body: 'Water and barriers', key: `found:watch:${found}` })).result).toBe('sent');
 	await expect.poll(() => qq.state.sent.some((each) => each.text.includes(found))).toBe(true);
-	await expect(view(page).locator('.ai-notified[data-notice="found"]').filter({ hasText: found })).toBeVisible();
-	await page.locator('#open-inbox').click();
-	await expect(page.locator('#inbox .inbox-item[data-kind="found"]').filter({ hasText: found })).toBeVisible();
+	const card = view(page).locator('.ai-notified[data-notice="found"]').filter({ hasText: found });
+	await expect(card).toBeVisible();
+	await expect(card.locator('.ai-notified-kind')).toHaveText('推荐 · 已发到 QQ');
 });

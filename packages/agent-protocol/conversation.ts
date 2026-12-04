@@ -229,11 +229,13 @@ export type ConversationItem =
 	 */
 	| { kind: 'remembered'; id: string; changes: RememberedFile[]; undone?: true; kept?: string[] }
 	/**
-	 * A notice the RetainNote sent the author (to their phone: src/retainnote/server/notify/qq-link.mjs), put in 「QQ 上的对话」
-	 * as it came (the host's, not the author's words): `notice` its kind (job, ai-done…), what it is about (another
-	 * conversation, a page); `told` once its AI has been told of it (with what was said next).
+	 * A notice the RetainNote told the author (its 消息), put in the 助手's conversation as it came
+	 * (src/retainnote/server/notify/assistant.mjs; the host's, not the author's words): `notice` its kind (job,
+	 * ai-done…), what it is about (another conversation, a page); `inbox` its item in 消息 (read or not there),
+	 * `outcome` what became of it (`sent` to the phone, `held` for 免打扰, `here` said at the Mac, `nowhere`; none: one
+	 * of before 2026-12-04, all sent to QQ); `told` once its AI has been told of it (with what was said next).
 	 */
-	| { kind: 'notified'; id: string; notice: string; title: string; body: string; at: number; conversation?: string | null; page?: string | null; told?: boolean }
+	| { kind: 'notified'; id: string; notice: string; title: string; body: string; at: number; conversation?: string | null; page?: string | null; inbox?: string; outcome?: string; told?: boolean }
 	/**
 	 * A 改装 (mod: a change to the RetainNote itself, src/retainnote/server/mods/) the AI made or undid (the host's, after
 	 * its tool): which mod, its version now and the one before (null: none, it was made), the files changed; `undone`

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import { openRetainNote, removeArticle, resetFixture, slug, writeArticle } from './retainnote.ts';
 
-// The left column as Notion's: the inbox and 新建页面 at the top, the search box, two icon tabs (页面, AI 问答), 常用 as
+// The left column as Notion's: 新建页面 at the top, the search box, 助手, two icon tabs (页面, AI 问答), 常用 as
 // rows (dragged into an order), nothing pinned until the author pins it (自定义侧栏), the other functions in the ⊞
 // menu at the foot; the two lists sliding, a sideways swipe going from one to the other.
 
@@ -19,7 +19,7 @@ const pin = async (page: import('@playwright/test').Page, name: string) => {
 
 test('nothing is pinned at first: the functions are in the ⊞ menu; one pinned is a row, taken off by its menu, kept across a reload; 恢复默认 takes all off', async ({ page }) => {
 	await openRetainNote(page);
-	for (const id of ['#open-inbox', '#new-article-secondary', '#open-search', '#sidebar-pages', '#sidebar-chats', '#open-apps-menu']) await expect(page.locator(id)).toBeVisible();
+	for (const id of ['#open-assistant', '#new-article-secondary', '#open-search', '#sidebar-pages', '#sidebar-chats', '#open-apps-menu']) await expect(page.locator(id)).toBeVisible();
 	for (const id of ['#open-table', '#open-drive', '#open-apps']) await expect(page.locator(id)).toHaveCount(0);
 	await expect(page.locator('#favorites')).toHaveCount(0);
 

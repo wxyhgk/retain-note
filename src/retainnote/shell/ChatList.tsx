@@ -10,6 +10,7 @@ import { acceptSuggestion, dismissSuggestion } from '../api/chat-tidy';
 import { showContextMenu } from '../common/context-menu';
 import { useStore } from '../common/store';
 import { hasDraft } from '../common/chat-drafts';
+import { assistant, isAssistantChat } from '../common/assistant';
 import { AgentLogo } from '../ai/logos/AgentLogo';
 import { ChatFolderPicker } from './ChatFolderPicker';
 import { ROOT_PLACE, chatKey, countLive, dropPlan, filterShelf, folderKey, homeOf, placeKey, placeOfKey, rangeOf, rowShowing, shelve, sidebarSections, type ChatRow, type FolderRow } from './chat-shelf';
@@ -46,8 +47,11 @@ const ICON_BUTTON = 'grid size-7 flex-none place-items-center rounded-md text-mu
  * them as listed; the one shown counts as chosen when the first is added): dragged together, their menu for all of them,
  * ⌫ deletes them (撤销 under the list), Escape lets go of them. A plain click still opens the one clicked.
  */
-export function ChatList({ chats, chosen: shown, library, hidden, looking }: { chats: Conversation[] | null; chosen: string | null; library: ChatLibraryShown | null; hidden?: boolean; looking?: { onPointerOver(event: { target: EventTarget | null }): void; onPointerLeave(): void } }) {
+export function ChatList({ chats: all, chosen: shown, library, hidden, looking }: { chats: Conversation[] | null; chosen: string | null; library: ChatLibraryShown | null; hidden?: boolean; looking?: { onPointerOver(event: { target: EventTarget | null }): void; onPointerLeave(): void } }) {
 	const act = useActions();
+	// The 助手's conversation not among them: its own row above (AssistantRow.tsx).
+	const { conversation: assistantChat } = useStore(assistant);
+	const chats = useMemo(() => all?.filter((chat) => !isAssistantChat(chat.id, library?.chats[chat.id])) ?? null, [all, library, assistantChat]);
 	const { chatManage, chatUndo } = useShell();
 	const { dragged } = useStore(chatDrag);
 	const [query, setQuery] = useState('');
@@ -408,12 +412,6 @@ export function ChatList({ chats, chosen: shown, library, hidden, looking }: { c
 						<NameInput initial={chat.title || t('新对话')} label={t('对话的新名字')} className="chat-row-rename" onDone={(name) => renamed(row, name)} />
 					) : (
 						<span className="chat-row-title min-w-0 flex-1 truncate">{chat.title || t('新对话')}</span>
-					)}
-					{/* The conversation words from the author's phone go to (server/notify/qq-link.mjs). */}
-					{placed?.channel === 'qq' && !naming && (
-						<span className="chat-row-qq flex-none rounded-xs border border-border px-1 text-(length:--retainnote-fs-caption) leading-4 font-medium text-muted-foreground" title={t('在手机 QQ 上和机器人说的话都发到这个对话')}>
-							QQ
-						</span>
 					)}
 					{byAi && !naming && (
 						<span className="chat-row-ai flex-none rounded-xs bg-accent px-1 text-(length:--retainnote-fs-caption) leading-4 text-muted-foreground" title={t('AI 放到这里的。右键可以撤销')}>

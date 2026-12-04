@@ -37,14 +37,17 @@ export function Item({ icon: Icon, href, count, end, children, className, ...pro
 	);
 }
 
-/** A button of the top row (消息, 新建页面) or the foot (⊞): 28px, 8px round, no box until it is pointed at, filled while its popover is open. */
+/** A button of the top row (新建页面) or the foot (⊞): 28px, 8px round, no box until it is pointed at, filled while its popover is open. */
 export const ICON_BUTTON =
 	'group/icon relative grid size-7 flex-none place-items-center rounded-md border-0 bg-transparent p-0 text-muted-foreground outline-none transition-colors hover:bg-(--retainnote-hover) hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 aria-pressed:bg-accent data-[state=open]:bg-accent data-[state=open]:text-foreground';
 
-/** How many, in a button's top-right corner: 16px high, a black dot with the number. */
-export function CountBadge({ children, ...props }: { children: ReactNode } & ComponentProps<'span'>) {
+/**
+ * How many, in a button's top-right corner: 16px high, a black dot with the number. `inline`: at the end of a row of
+ * the left column (助手), in its line.
+ */
+export function CountBadge({ children, inline = false, ...props }: { children: ReactNode; inline?: boolean } & ComponentProps<'span'>) {
 	return (
-		<span {...props} className="pointer-events-none absolute -top-0.5 -right-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-foreground px-1 text-(length:--retainnote-fs-caption) leading-none font-medium text-background tabular-nums">
+		<span {...props} className={cn('pointer-events-none grid h-4 min-w-4 place-items-center rounded-full bg-foreground px-1 text-(length:--retainnote-fs-caption) leading-none font-medium text-background tabular-nums', inline ? 'flex-none' : 'absolute -top-0.5 -right-0.5')}>
 			{children}
 		</span>
 	);

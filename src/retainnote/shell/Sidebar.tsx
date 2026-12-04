@@ -14,7 +14,7 @@ import { toReview } from '../common/to-review';
 import { useStore } from '../common/store';
 import { ChatList } from './ChatList';
 import { lookAhead } from './chat-look-ahead';
-import { Inbox } from './Inbox';
+import { AssistantRow } from './AssistantRow';
 import { ICON_BUTTON, Item, PluginIcon, ROW, functionMenu } from './SidebarButtons';
 import { openCustom, pinnedKeys, sidebarLayout, sidebarPlugins } from './sidebar-layout';
 import { ToReviewItem } from './ToReview';
@@ -372,7 +372,7 @@ function PinnedRows() {
 }
 
 /**
- * The left column, as Notion's: the inbox and 新建页面 at the top, the search box, the two icon tabs (页面, AI 问答);
+ * The left column, as Notion's: 新建页面 at the top, the search box, 助手 (shell/AssistantRow.tsx), the two icon tabs (页面, AI 问答);
  * what the author pinned (自定义侧栏), the pages starred, then the pages (the tree, article-list.ts draws it) or the
  * conversations of AI 问答; 自定义侧栏, and at the foot the workspace's menu and ⊞ (the other functions).
  */
@@ -390,9 +390,8 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 	const pinnedReview = pinnedKeys(layout, list.map((entry) => entry.key)).includes('review');
 	return (
 		<>
-			{/* The top row: 消息 (common/inbox.ts) and 新建页面, at its right, as Notion's. */}
+			{/* The top row: 新建页面, at its right, as Notion's. */}
 			<div className="flex items-center justify-end gap-0.5 px-2 pt-2">
-				<Inbox />
 				<Tip label={t('新建页面')} side="bottom">
 					<button id="new-article-secondary" type="button" className={ICON_BUTTON} aria-label={t('新建页面')} onClick={act.newPage}>
 						<SquarePen aria-hidden className="size-4" strokeWidth={1.75} />
@@ -415,6 +414,8 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 					<span className="tabular-nums">{t('建立索引 {done}/{total}', { done: indexing.done, total: indexing.total })}</span>
 				</div>
 			)}
+			{/* 助手: its page (what the author said to it, its answers, every notice), how many notices are not read. */}
+			<AssistantRow />
 			{/* 页面 / AI 问答: the two spaces. */}
 			<div className="flex gap-0.5 px-2 pt-2" role="tablist" aria-orientation="horizontal" aria-label={t('侧边栏')}>
 				<Mode id="sidebar-pages" icon={House} label={t('页面')} selected={!chatting} onClick={() => act.showView('editor')} />
