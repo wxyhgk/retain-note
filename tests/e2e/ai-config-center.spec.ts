@@ -211,7 +211,8 @@ test('an AI’s services: none yet, a few kinds to pick from; 加一家: the kin
 		await expect(one).toHaveCount(1);
 		await expect(one.locator('[data-speaks]')).toHaveText(['Chat']);
 		await expect(one.locator('[data-model-count]')).toHaveText('目录 2 个模型');
-		await expect(one.locator('span[data-tone]')).toHaveText('没测过');
+		// Tried at once once saved: it answers.
+		await expect(one.locator('span[data-tone]')).toHaveText('测过能用');
 		await expect(services.getByTestId('services-empty')).toHaveCount(0);
 		expect(saved().aiServices.services[0]).toMatchObject({ name: '本机的', apiKey: 'sk-config-center-test', models: ['m-1', 'm-2'], protocols: { chat: true, responses: false, anthropic: false }, kinds: ['pi'] });
 		// Opened: its models (listed by it, none typed), each shown in the menu or not; its model tried there.

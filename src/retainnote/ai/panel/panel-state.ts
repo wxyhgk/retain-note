@@ -917,7 +917,12 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		say,
 		/** ⚙: 设置 › AI. */
 		// From the panel with no AI named: the one the panel is on, chosen in the list.
-		openModels: (card?: string) => services.openModels(card ?? settingsCardOf(get().conversation?.agent.id ?? get().agent)),
+		openModels: (card?: string, begin?: boolean) => {
+			const place = card ?? settingsCardOf(get().conversation?.agent.id ?? get().agent);
+			// `begin`: at the kinds to add (the model menu's ＋).
+			if (begin) services.openModels(place, true);
+			else services.openModels(place);
+		},
 		openMemory: (path?: string, line?: string) => services.openMemory(path, line),
 		/** `queue`: while it works, said once it is done (⌘Enter), not as words in between. */
 		submit: (queue = false) => void submit(queue),

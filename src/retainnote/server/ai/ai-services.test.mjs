@@ -281,7 +281,10 @@ test('configure, catalog lookup and model testing are independent actions', asyn
 	assert.deepEqual(provider.log.map(({ method, path, model }) => [method, path, model]), [
 		['POST', '/v1/responses', 'gpt-5.5'], ['POST', '/v1/responses', 'listed-model'],
 	]);
-	assert.deepEqual(await saved(), before);
+	// A saved one tried as it is and answering: that kept with it (its row no longer 「没测过」), nothing else changed.
+	const after = await saved();
+	assert.match(after.aiServices.services[0].checked, /^\d{4}-/u);
+	assert.deepEqual({ ...after, aiServices: { ...after.aiServices, services: after.aiServices.services.map((entry) => ({ ...entry, checked: null })) } }, before);
 });
 
 test('a directory failure keeps the last directory and hand-entered models, and credential changes invalidate the old directory', async (t) => {

@@ -152,7 +152,7 @@ const typed = (text: string) => [...new Set(text.split(/[\n,，]/u).map((entry) 
  * changed after it). Its key first (the address filled in from its kind; the rest under 更多). 「保存」 saves what is
  * typed (configure), then lists its models into it. A key of the same kind saved for another AI: 「用已存的 key」.
  */
-function ServiceForm({ kind, shown, draft, setDraft, onDone, onShown, onCancel }: { kind: ServiceKind; shown: AiServicesShown; draft: Draft; setDraft(next: Draft): void; onDone(said: Said): void; onShown(next: AiServicesShown): void; onCancel(): void }) {
+function ServiceForm({ kind, shown, draft, setDraft, onDone, onShown, onCancel }: { kind: ServiceKind; shown: AiServicesShown; draft: Draft; setDraft(next: Draft): void; onDone(said: Said, saved?: string): void; onShown(next: AiServicesShown): void; onCancel(): void }) {
 	const [busy, setBusy] = useState(false);
 	const [said, say] = useState(quiet);
 	const [catalog, setCatalog] = useState<ServiceCatalog | null>(null);
@@ -171,7 +171,8 @@ function ServiceForm({ kind, shown, draft, setDraft, onDone, onShown, onCancel }
 		kind,
 		...(draft.id ? { id: draft.id } : {}),
 		preset: draft.preset,
-		name: draft.name,
+		// Another address not named: named by its host (relay.example.com), as its row says it.
+		name: draft.name.trim() || (custom && draft.baseUrl.trim() ? hostOf(draft.baseUrl.trim()) : draft.name),
 		baseUrl: draft.baseUrl,
 		anthropicUrl: draft.anthropicUrl,
 		model: draft.model,
@@ -232,9 +233,9 @@ function ServiceForm({ kind, shown, draft, setDraft, onDone, onShown, onCancel }
 			const list = codex && refreshed.ok ? refreshed.services.find((entry) => entry.id === saved.saved)?.codexCatalog : undefined;
 			// Codex's list not published: the failure kept with the service, shown in its row.
 			if (!refreshed.ok && codex) void aiServices().then(onShown, () => undefined);
-			if (refreshed.ok) onDone({ text: list ? `${done}${t('模型列表：{summary}', { summary: codexSummary(list) })}` : done, tone: 'ok' });
-			else if (codex && refreshed.code) onDone({ text: `${done}${t('没能更新 Codex 的模型列表（{reason}）：{why}', { reason: codexFailureReason(refreshed.code), why: refreshed.why })}`, tone: 'error' });
-			else onDone({ text: `${done}${t('没能列出它的模型：{why}', { why: refreshed.why })}`, tone: 'error' });
+			if (refreshed.ok) onDone({ text: list ? `${done}${t('模型列表：{summary}', { summary: codexSummary(list) })}` : done, tone: 'ok' }, saved.saved);
+			else if (codex && refreshed.code) onDone({ text: `${done}${t('没能更新 Codex 的模型列表（{reason}）：{why}', { reason: codexFailureReason(refreshed.code), why: refreshed.why })}`, tone: 'error' }, saved.saved);
+			else onDone({ text: `${done}${t('没能列出它的模型：{why}', { why: refreshed.why })}`, tone: 'error' }, saved.saved);
 		} catch (error) {
 			say(failure(error, t('没能保存')));
 			setBusy(false);
@@ -255,12 +256,12 @@ function ServiceForm({ kind, shown, draft, setDraft, onDone, onShown, onCancel }
 
 	const nameField = (
 		<Field label={t('名字')}>
-			<input placeholder={custom ? t('比如：公司的网关') : preset.name} {...field('name')} />
+			<input placeholder={custom ? (draft.baseUrl.trim() ? hostOf(draft.baseUrl.trim()) : t('不填就用地址里的域名')) : preset.name} {...field('name')} />
 		</Field>
 	);
 	const addressField = (
 		<Field label={t('接口地址')} hint={custom ? <span className="ai-sheet-link">{t('OpenAI 兼容的地址，一般以 /v1 结尾')}</span> : undefined}>
-			<input type="url" placeholder={preset.openai || 'https://…/v1'} {...field('baseUrl')} />
+			<input type="url" autoFocus={custom && !editing} placeholder={preset.openai || 'https://…/v1'} {...field('baseUrl')} />
 		</Field>
 	);
 	const others = speakersOf(draft.protocol, shown.speaks).filter((each) => each !== kind);
@@ -274,11 +275,12 @@ function ServiceForm({ kind, shown, draft, setDraft, onDone, onShown, onCancel }
 					</button>
 				</div>
 			)}
+			{/* Another address (a relay): where first, then its key; its name may be left to its host. */}
+			{custom && addressField}
 			<Field label="API key" hint={<KeyLink url={preset.keyUrl} />}>
 				<input type="password" autoComplete="off" autoFocus={!custom} placeholder={editing?.hasKey ? t('已保存（不改就留空）') : preset.noKey ? t('不用填') : t('粘贴 API key')} {...field('apiKey')} />
 			</Field>
 			{custom && nameField}
-			{custom && addressField}
 
 			<div className="mt-3 grid gap-1.5" data-service-protocol>
 				<span className="ai-sheet-label">{t('接口')}</span>
@@ -355,7 +357,8 @@ function ServiceForm({ kind, shown, draft, setDraft, onDone, onShown, onCancel }
 					</Field>
 				</div>
 			</Fold>
-			<div className="ai-sheet-actions">
+			{/* Held at the foot of the page while the form is scrolled: 保存 always in reach. */}
+			<div className="ai-sheet-actions sticky bottom-0 z-[1] border-t border-border bg-background py-2">
 				<button type="button" disabled={busy} onClick={onCancel}>
 					{t('取消')}
 				</button>
@@ -507,6 +510,8 @@ export function AgentServices({ kind, shown, onShown, host, own, begin = false, 
 	const [tests, setTests] = useState<Record<string, ServiceModelTest>>({});
 	/** The service whose Codex list is being changed (模型列表来源), while it is. */
 	const [switching, setSwitching] = useState<string | null>(null);
+	/** A service just saved: its model tried once it is in the list (its row then says whether it answers, not that it is untried). */
+	const [toTry, setToTry] = useState<string | null>(null);
 	useEffect(() => {
 		if (begin) setStep({ at: 'gallery' });
 	}, [begin]);
@@ -584,6 +589,13 @@ export function AgentServices({ kind, shown, onShown, host, own, begin = false, 
 		}
 	}
 
+	useEffect(() => {
+		const service = toTry ? shown?.services.find((entry) => entry.id === toTry) : undefined;
+		if (!service) return;
+		setToTry(null);
+		void test(service);
+	}, [toTry, shown]);
+
 	async function act(run: () => Promise<AiServicesShown & { listed?: number; gone?: boolean }>, done: (result: AiServicesShown & { listed?: number; gone?: boolean }) => string): Promise<void> {
 		say({ text: t('正在做…'), tone: '' });
 		try {
@@ -656,9 +668,10 @@ export function AgentServices({ kind, shown, onShown, host, own, begin = false, 
 							setDraft={(draft) => setStep({ at: 'form', draft })}
 							onShown={onShown}
 							onCancel={back}
-							onDone={(next) => {
+							onDone={(next, saved) => {
 								setStep(null);
 								say(next);
+								if (saved) setToTry(saved);
 							}}
 						/>
 					)}

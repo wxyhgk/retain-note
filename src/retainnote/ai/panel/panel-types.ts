@@ -89,7 +89,7 @@ export type PanelServices = {
 	/** 导入其他 AI 的对话 (shell/dialogs/ask.ts importChats): `done` given the conversations imported, why the others were not. */
 	importChats(done: (ids: string[], failed: string[]) => void): void;
 	/** 设置 › AI; that AI chosen in its list, at the card that sets it up (`data-settings-card`: pi, claude, codex, deepseek, opencode), pointed at. */
-	openModels(card?: string): void;
+	openModels(card?: string, begin?: boolean): void;
 	/** 设置 › 自动帮你做 › 便宜的模型 (what makes 要点), pointed at. */
 	openCheapModel?(): void;
 	/** 设置 › AI › 记忆 (shell/dialogs/ask.ts openMemory): the AIs' memory, at the file `path` and its entry `line`. */

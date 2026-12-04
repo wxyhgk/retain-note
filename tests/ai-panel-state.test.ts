@@ -697,6 +697,9 @@ test('设置 › AI opened from the panel with no AI named: the one the panel is
 	assert.deepEqual(panel.named('openModels').at(-1), ['openModels', 'pi']);
 	panel.actions.openModels('deepseek');
 	assert.deepEqual(panel.named('openModels').at(-1), ['openModels', 'deepseek']);
+	// The model menu's ＋: at the kinds to add.
+	panel.actions.openModels('agent-services-claude', true);
+	assert.deepEqual(panel.named('openModels').at(-1), ['openModels', 'agent-services-claude', true]);
 });
 
 test('同时问几个 AI: what is said goes to the conversation’s AI and, only reading, to the 1–3 chosen; chosen for one message', async () => {
