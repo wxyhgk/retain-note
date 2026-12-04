@@ -265,7 +265,7 @@ export async function caretAfter(page: Page, text: string): Promise<void> {
 }
 
 /** What the stand-in RetainMol (fake-retainmol.mjs) sends back as built. */
-export { BUILT_MOL, BUILT_XYZ } from './built-molecule.mjs';
+export { BUILT_MOL, BUILT_SDF, BUILT_XYZ } from './built-molecule.mjs';
 
 /** The stand-in RetainMol's frame in the sheet open (the RetainNote is pointed at fake-retainmol.mjs). */
 export const retainmolFrame = (page: Page) => page.frameLocator('dialog.block-sheet[open] iframe.retainmol-frame');

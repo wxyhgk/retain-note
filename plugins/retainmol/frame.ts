@@ -11,7 +11,11 @@ import './frame.css';
  * which takes a structure and tells every change to it:
  *
  *     page → frame   { protocol: 'retainmol-embed', type: 'load', text, report? }
- *     frame → page   ready · changed { mol, xyz, atoms, formula } · loaded · error · save
+ *     frame → page   ready · changed { mol, sdf, xyz, atoms, formula, atomGroups } · loaded · error · save
+ *
+ * Atom groups (named, coloured sets of atoms) are kept in `sdf`, in its
+ * `RetainMol.atomGroups` data field; RetainMol reads them back from that text.
+ * So `sdf` is handed on only when there are groups: without them it is `mol`.
  *
  * One frame for the page, loaded once (soon after the RetainNote opens) and
  * kept in the sheet's kept layer: a sheet that shows RetainMol puts it over
@@ -76,7 +80,7 @@ function sharedFrame(): Promise<{ frame: HTMLIFrameElement; origin: string }> {
 		frame.src = `${address}/?embed=1&parent=${encodeURIComponent(location.origin)}&theme=${theme()}`;
 		const listen = (event: MessageEvent) => {
 			if (event.origin !== origin || event.source !== frame.contentWindow) return;
-			const message = event.data as ({ protocol?: string; type?: string; message?: string } & Partial<BuiltMolecule>) | null;
+			const message = event.data as ({ protocol?: string; type?: string; message?: string; atomGroups?: unknown } & Partial<BuiltMolecule>) | null;
 			if (message?.protocol !== PROTOCOL) return;
 			if (message.type === 'ready') {
 				ready = true;
@@ -85,7 +89,14 @@ function sharedFrame(): Promise<{ frame: HTMLIFrameElement; origin: string }> {
 					deliver(attached);
 				}
 			} else if (message.type === 'changed' && typeof message.mol === 'string' && typeof message.xyz === 'string') {
-				attached?.changed({ mol: message.mol, xyz: message.xyz, atoms: Number(message.atoms) || 0, formula: String(message.formula ?? '') });
+				const grouped = Array.isArray(message.atomGroups) && message.atomGroups.length > 0 && typeof message.sdf === 'string';
+				attached?.changed({
+					mol: message.mol,
+					xyz: message.xyz,
+					atoms: Number(message.atoms) || 0,
+					formula: String(message.formula ?? ''),
+					...(grouped ? { sdf: message.sdf } : {}),
+				});
 			} else if (message.type === 'error') {
 				attached?.failed?.(message.message ?? t('RetainMol 读不了这个结构'));
 			} else if (message.type === 'save') {

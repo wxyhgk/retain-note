@@ -10,3 +10,7 @@ export const BUILT_MOL = [
 	'  1  2  1  0  0  0  0',
 	'M  END',
 ].join('\n');
+
+// The same, with an atom group (RetainMol keeps them in an SDF data field; 建组 in fake-retainmol.mjs sends it).
+export const BUILT_GROUPS = [{ name: '甲基', color: '#f97316', visible: true, atoms: [1] }];
+export const BUILT_SDF = `${BUILT_MOL}\n> <RetainMol.atomGroups>\n${JSON.stringify(BUILT_GROUPS)}\n\n$$$$\n`;
