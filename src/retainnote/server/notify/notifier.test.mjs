@@ -72,3 +72,22 @@ test('免打扰: a window, across midnight too; refused when not one', async (t)
 	await assert.rejects(notifier.set({ quiet: '晚上' }), { statusCode: 400 });
 	await assert.rejects(notifier.set({ awayAfter: 0 }), { statusCode: 400 });
 });
+
+test('every channel failing: refused when each said so plainly (the key free to try again), else failed (not sent again)', async (t) => {
+	const root = await mkdtemp(join(tmpdir(), 'notifier-'));
+	t.after(() => rm(root, { recursive: true, force: true }));
+	const notifier = new Notifier({ settingsFile: join(root, 'settings.json'), sentFile: join(root, 'sent.json') });
+	let failing = null;
+	notifier.addChannel({ name: 'qq', ready: () => true, send: async () => {
+		if (failing) throw failing;
+	} });
+	failing = Object.assign(new Error('not allowed'), { refused: true });
+	assert.equal(await notifier.send({ kind: 'found', title: '发现', key: 'found:1', force: true }), 'refused');
+	failing = null;
+	assert.equal(await notifier.send({ kind: 'found', title: '发现', key: 'found:1', force: true }), 'sent');
+	failing = new Error('timed out');
+	assert.equal(await notifier.send({ kind: 'found', title: '又一个', key: 'found:2', force: true }), 'failed');
+	failing = null;
+	assert.equal(await notifier.send({ kind: 'found', title: '又一个', key: 'found:2', force: true }), 'again');
+	notifier.stop();
+});

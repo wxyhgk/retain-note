@@ -189,8 +189,9 @@ export type ConversationItem =
 	 * `checkpoint`: the notes as they were just before it was said (it can be gone back to, its files too). `turn`: the
 	 * turn it began (not one said in between, `steer`): when, by whom, how it ended, what it used. None in conversations
 	 * kept before 2026-11-25.
+	 * `via`: where the author said it when not in the RetainNote (`qq`: from the phone; none: typed here).
 	 */
-	| { kind: 'user'; id: string; text: string; context?: { article: string | null; selection: string | null; selectionText?: string; selectionTextCut?: boolean; mentions: string[]; articleSlug?: string | null; mentionSlugs?: string[]; widgets?: string[]; opinions?: string[] }; steer?: boolean; quotes?: string[]; pictures?: string[]; files?: string[]; pastes?: string[]; checkpoint?: string; turn?: TurnRecord }
+	| { kind: 'user'; id: string; text: string; context?: { article: string | null; selection: string | null; selectionText?: string; selectionTextCut?: boolean; mentions: string[]; articleSlug?: string | null; mentionSlugs?: string[]; widgets?: string[]; opinions?: string[] }; steer?: boolean; quotes?: string[]; pictures?: string[]; files?: string[]; pastes?: string[]; checkpoint?: string; turn?: TurnRecord; via?: string }
 	/** `quiet`: a scheduled task's answer begun with [quiet] (nothing worth telling), when its turn ended (ms). */
 	| { kind: 'message'; id: string; text: string; messageId?: string | null; quiet?: number; speaker?: { id: string; name: string } }
 	/** A file the agent published for download, stored beside the conversation. */

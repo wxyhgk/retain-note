@@ -39,6 +39,7 @@ import { atomicWriteText } from '../files/atomic-write.mjs';
  * @property {boolean} [urgent] said in 免打扰 hours too (the AI waiting on a permission the author set it to ask)
  * @property {boolean} [force] sent whatever the settings (away or not, the kind off, 免打扰): an answer to what the
  *   author asked from the channel itself (QQ), which they are waiting for there; still once per key
+ * @property {boolean} [push] meant for the phone (帮我留意's findings: assistant.mjs `push`), taken by every channel
  * @property {boolean} [recorded] in the inbox already (one held for 免打扰, sent when they end)
  */
 
@@ -161,9 +162,10 @@ export class Notifier {
 	/**
 	 * A notice for the author: kept in the inbox (but a kind turned off, or one sent before); sent to the ready channels
 	 * when they are away (or `always`), the kind on, not in 免打扰 hours (held till they end, unless `urgent`), and its
-	 * key not sent before. Never throws.
+	 * key not sent before. Never throws. Every channel failing: `refused` when each said plainly it would not take it
+	 * (the key free again, to try later), else `failed` (it may have got there).
 	 * @param {Notice} notice
-	 * @returns {Promise<'sent' | 'here' | 'off' | 'held' | 'again' | 'nowhere'>} what became of it (for tests and logs)
+	 * @returns {Promise<'sent' | 'here' | 'off' | 'held' | 'again' | 'nowhere' | 'failed' | 'refused'>} what became of it
 	 */
 	async send(notice) {
 		try {
@@ -185,8 +187,16 @@ export class Notifier {
 			if (outcome === 'held') this.#hold(notice, until);
 			if (outcome !== 'sent') return outcome;
 			if (notice.key) await this.#mark(notice.key);
-			await Promise.all(channels.map((channel) => channel.send(notice).catch((error) => console.warn(`[retainnote] ${channel.name}: ${error instanceof Error ? error.message : error}`))));
-			return 'sent';
+			const sent = await Promise.allSettled(channels.map((channel) => channel.send(notice).catch((error) => {
+				console.warn(`[retainnote] ${channel.name}: ${error instanceof Error ? error.message : error}`);
+				throw error;
+			})));
+			if (sent.some((each) => each.status === 'fulfilled')) return 'sent';
+			if (sent.every((each) => each.status === 'rejected' && each.reason?.refused === true)) {
+				if (notice.key) await this.#unmark(notice.key);
+				return 'refused';
+			}
+			return 'failed';
 		} catch (error) {
 			console.warn(`[retainnote] notice: ${error instanceof Error ? error.message : error}`);
 			return 'nowhere';
@@ -235,6 +245,20 @@ export class Notifier {
 		const writing = this.#writing.then(async () => {
 			const kept = [...(await this.#sent()), key].slice(-SENT_MAX);
 			await mkdir(dirname(this.sentFile), { recursive: true });
+			await atomicWriteText(this.sentFile, `${JSON.stringify(kept)}\n`);
+		});
+		this.#writing = writing.catch(() => {});
+		await writing;
+	}
+
+	/** The key sent no more (it was refused): it may be sent again. */
+	async #unmark(key) {
+		if (!this.sentFile) {
+			this.memorySent = (this.memorySent ?? []).filter((each) => each !== key);
+			return;
+		}
+		const writing = this.#writing.then(async () => {
+			const kept = (await this.#sent()).filter((each) => each !== key);
 			await atomicWriteText(this.sentFile, `${JSON.stringify(kept)}\n`);
 		});
 		this.#writing = writing.catch(() => {});

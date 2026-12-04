@@ -24,7 +24,8 @@ import { DailyBrief, scheduledToday, waitingIn } from '../notify/daily-brief.mjs
 import { InterestFinder } from '../notify/interest-finder.mjs';
 import { NoticeInbox } from '../notify/notice-inbox.mjs';
 import { Notifier } from '../notify/notifier.mjs';
-import { QQLink, untoldNotices } from '../notify/qq-link.mjs';
+import { Assistant, untoldNotices } from '../notify/assistant.mjs';
+import { QQLink } from '../notify/qq-link.mjs';
 import { SessionNotices } from '../notify/session-notices.mjs';
 import { retainnoteEnv, ownEnv } from '../own-names.mjs';
 import { AgentMemory } from './agent-memory.mjs';
@@ -187,7 +188,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	// Of the AI panel's conversations: a turn over, the AI waiting for leave or an answer (session-notices.mjs); the
 	// conversations a scheduled task's run goes on in are told of by the task.
 	const automating = new Set();
-	// The conversations whose turn was asked from QQ: its end told there by QQLink, not again here.
+	// The conversations whose turn was asked from the phone (QQ: assistant.mjs): its end told there, not again here.
 	const fromQQ = new Set();
 	const desktopTurns = new WeakSet();
 	const markDesktopTurn = (session, desktop) => {
@@ -466,7 +467,9 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	// QQ (设置 › 连接 › QQ 和主动消息): the author's bot, a channel of the notices and a way to talk to the AI from the
 	// phone; connected once the server listens. The browser tests' speaks only to a stand-in on this machine.
 	// Its conversation pinned in the sidebar with a QQ mark (chatLibrary).
-	const qq = new QQLink({ settingsFile, notifier, conversations, panel, agentSettings, chatLibrary, asking: fromQQ, localOnly: testing });
+	// 助手: the one conversation the author speaks to from their phone; QQ one of the places they do (WeChat, Telegram… later).
+	const assistant = new Assistant({ settingsFile, notifier, conversations, panel, agentSettings, chatLibrary, asking: fromQQ });
+	const qq = new QQLink({ settingsFile, assistant, localOnly: testing });
 	capabilities.register(conversationFilesCapability({ delivery: files ? { files, qq, inbox } : undefined }));
 	// 每天简报 and 论文推荐: each morning (or week), of the cheap model, sent by the notifier when the author is
 	// away; kept beside the conversations (chats/briefs/, chats/found/, their state in chats/*.json: out of git). Not
@@ -486,7 +489,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	};
 	return {
 		/** What the routes are given (routes/index.mjs). */
-		parts: { aiUsage, conversations, delegations, delegationAccess, delegationToolsFor, groupChats, aiServices, deepseekAccount, opencode, acpCatalog, opencodeCredentials, panel, automations, notifier, inbox, aiMessages, qq, dailyBrief, interestFinder, memory, memoryDream, chatLibrary, chatFiling, chatDigest, answerFolds, settled, memorySuggest, capabilities, capabilityAudit, markDesktopTurn, isDesktopTurn: (session) => desktopTurns.has(session) && !fromQQ.has(session.id) && !automating.has(session.id), undoCapabilitySetting: settingsCapability.undo, hasCapabilitySettingUndo: settingsCapability.hasUndo, onPageStarted },
+		parts: { aiUsage, conversations, delegations, delegationAccess, delegationToolsFor, groupChats, aiServices, deepseekAccount, opencode, acpCatalog, opencodeCredentials, panel, automations, notifier, inbox, aiMessages, assistant, qq, dailyBrief, interestFinder, memory, memoryDream, chatLibrary, chatFiling, chatDigest, answerFolds, settled, memorySuggest, capabilities, capabilityAudit, markDesktopTurn, isDesktopTurn: (session) => desktopTurns.has(session) && !fromQQ.has(session.id) && !automating.has(session.id), undoCapabilitySetting: settingsCapability.undo, hasCapabilitySettingUndo: settingsCapability.hasUndo, onPageStarted },
 		/** What runs on its own, begun once the server listens. */
 		start() {
 			if (!testing) memoryDream.start();

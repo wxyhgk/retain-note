@@ -49,10 +49,10 @@ class FakeSession {
 	ready() {
 		return Promise.resolve();
 	}
-	prompt(text) {
+	prompt(text, _context = {}, { via = null } = {}) {
 		this.told.push(text);
 		this.state = 'running';
-		this.items.push({ kind: 'user', id: `user-${this.items.length}`, text });
+		this.items.push({ kind: 'user', id: `user-${this.items.length}`, text, ...(via ? { via } : {}) });
 		if (this.ask) {
 			this.items.push({ kind: 'permission', id: 'leave', title: this.ask, options: [{ optionId: 'yes', name: '允许', kind: 'allow_once' }, { optionId: 'no', name: '拒绝', kind: 'reject_once' }], chosen: null });
 			this.tell();
@@ -139,7 +139,11 @@ async function made(t, { standIn = {}, saved = {}, session = {} } = {}) {
 		await qq.close();
 		await rm(root, { recursive: true, force: true });
 	});
-	return { qq, link, notifier, inbox, sessions, conversations, placed, settingsFile, settings: async () => JSON.parse(await readFile(settingsFile, 'utf8')).qqBot };
+	return { qq, link, notifier, inbox, sessions, conversations, placed, settingsFile, settings: async () => {
+		const kept = JSON.parse(await readFile(settingsFile, 'utf8'));
+		// The assistant's conversation kept apart from the bot's settings (assistant.mjs).
+		return { ...kept.qqBot, ...(kept.assistant ? { conversation: kept.assistant.conversation } : {}) };
+	} };
 }
 
 test('the bot: a token asked once and again before it ends; identified, heartbeats acked, a message heard', async (t) => {
@@ -312,6 +316,8 @@ test('words from QQ go to 「QQ 上的对话」; the answer comes back once, wit
 	await until(() => qq.state.sent.length === 1, 'the answer');
 	const conversation = [...sessions.values()][0];
 	assert.equal(conversation.title, 'QQ 上的对话');
+	// Kept as said from the phone's QQ.
+	assert.equal(conversation.items[0].via, 'qq');
 	assert.deepEqual(conversations.started, [{ agent: 'pi' }]);
 	assert.equal((await settings()).conversation, conversation.id);
 	assert.equal(sent[0].key, `ai-done:${conversation.id}:user-0`);
@@ -407,6 +413,27 @@ test('ordinary notices stay in the RetainNote inbox while direct QQ conversation
 	assert.deepEqual(mine.told, ['你好', '这个结果怎么样']);
 	assert.deepEqual(other.told, []);
 	assert.equal(sessions.size, 2);
+});
+
+test('帮我留意’s findings pushed through the assistant: to QQ whatever the settings, kept in 消息 and put in its conversation; too many refused', async (t) => {
+	const { qq, link, notifier, inbox, sessions } = await ready(t);
+	qq.say('owner', '你好');
+	await until(() => qq.state.sent.length === 1, 'the answer');
+	const mine = [...sessions.values()][0];
+	// At the Mac, ordinary notices not sent: this one is.
+	await notifier.set({ always: false });
+	notifier.seen();
+	assert.equal(await link.assistant.push({ title: '帮你留意到的发现', body: 'Water and barriers\nhttps://arxiv.org/abs/2612.00001', key: 'found:watch:1' }), 'sent');
+	assert.equal(qq.state.sent.length, 2);
+	assert.match(qq.state.sent[1].text, /帮你留意到的发现/u);
+	assert.match(qq.state.sent[1].text, /Water and barriers/u);
+	assert.ok((await inbox.list()).items.some((item) => item.kind === 'found' && item.key === 'found:watch:1'));
+	assert.ok(mine.items.some((item) => item.kind === 'notified' && item.title === '帮你留意到的发现'));
+	// Too soon after: refused, nothing sent.
+	await assert.rejects(link.assistant.push({ title: '又一个', key: 'found:watch:2' }), { statusCode: 429 });
+	await assert.rejects(link.assistant.push({ title: ' ' }), { statusCode: 400 });
+	assert.equal(qq.state.sent.length, 2);
+	assert.deepEqual(link.assistant.channels(), [{ name: 'qq', ready: true }]);
 });
 
 test('approval in a conversation started in RetainNote stays in RetainNote', async (t) => {
