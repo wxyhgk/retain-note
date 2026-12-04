@@ -12,6 +12,7 @@ import { ActivityHeader, elapsedLabel, SEPARATOR } from './activity-header';
 import { useLiveElapsed } from './use-live-elapsed';
 import { turnWorked } from '../turn-words';
 import { openDisclosures } from './disclosure-store';
+import { holdAt } from './hold-in-place';
 import { activitySteps, approvalOf, disclosureKeysFor, groupActivitySteps, summarizeActivity, type ActivityItem, type ActivityStep, type StepStatus } from './model';
 import { DelegateGroupRow, DelegateRow, DelegationWaitRow } from './delegate-rows';
 import { isDelegationWait } from '../team';
@@ -35,6 +36,14 @@ import { slotService } from '../../../slots/slot-host';
 
 type ToolStep = ActivityStep & { item: ToolItem; tool: NonNullable<ActivityStep['tool']> };
 const isTool = (step: ActivityStep): step is ToolStep => Boolean(step.tool);
+
+/** A turn's timeline where it is now in the conversation (the list draws it anew when it folds): by its capsule. */
+const turnFound = (scroller: HTMLElement, id: string) => () => scroller.querySelector<HTMLElement>(`.activity-capsule[data-turn="${CSS.escape(id)}"]`)?.closest<HTMLElement>('.activity-reply') ?? null;
+
+/** `then` after `count` frames drawn. */
+const afterFrames = (count: number, then: () => void): void => {
+	requestAnimationFrame(() => (count > 1 ? afterFrames(count - 1, then) : then()));
+};
 
 export const ReplyView = memo(function ReplyView({ reply, pictures, onToggle }: { reply: Reply; pictures: string[]; onToggle: (open: boolean) => void }) {
 	const { conversation } = useContext(ItemsContext)!;
@@ -95,16 +104,39 @@ export const ReplyView = memo(function ReplyView({ reply, pictures, onToggle }: 
 			// Held at the top (sticky), the capsule is in view where it is held, not where it is in the turn: the turn's
 			// top brought there when it is above it.
 			// A stretch after something said in between: the capsule is the first stretch's, above.
-			const scroller = turnRef.current?.closest('.ai-transcript');
+			const scroller = turnRef.current?.closest<HTMLElement>('.ai-transcript');
 			const capsule = headerRef.current ?? (capsuleOf ? scroller?.querySelector<HTMLElement>(`.activity-capsule[data-turn="${CSS.escape(capsuleOf.id)}"]`) : null) ?? null;
 			const turn = head ? turnRef.current : (capsule?.closest<HTMLElement>('.activity-reply') ?? null);
 			if (turn && scroller && turn.getBoundingClientRect().top < scroller.getBoundingClientRect().top) turn.scrollIntoView({ block: 'start' });
 			else capsule?.scrollIntoView({ block: 'nearest' });
-			onToggle(false);
-			if (focused) capsule?.querySelector<HTMLElement>('button[aria-expanded]')?.focus({ preventScroll: true });
+			// As from the capsule (toggleFromCapsule): folded once the list has seen where it is.
+			afterFrames(2, () => {
+				onToggle(false);
+				if (turn && scroller && capsuleOf) holdAt(turn, turn.getBoundingClientRect().top - scroller.getBoundingClientRect().top, turnFound(scroller, capsuleOf.id));
+				if (focused) capsule?.querySelector<HTMLElement>('button[aria-expanded]')?.focus({ preventScroll: true });
+			});
 		},
 		[onToggle, head, capsuleOf],
 	);
+	// Folded from its capsule held at the top (2026-12-04): the steps read far down, the turn shorter by all of them —
+	// the conversation where it was left the turn behind, the screen on the turns after it (or, the list keeping what
+	// was under it, those before). The turn's top brought to where the capsule was held, and kept there while the list
+	// measures.
+	const toggleFromCapsule = useCallback(() => {
+		const turn = turnRef.current;
+		const scroller = turn?.closest<HTMLElement>('.ai-transcript');
+		if (open && turn && scroller && turn.getBoundingClientRect().top < scroller.getBoundingClientRect().top) {
+			turn.scrollIntoView({ block: 'start' });
+			// Folded once the list has seen it scrolled there (folded the same frame, the list took the turn as above the
+			// screen and kept what came after it in place: the screen on the turns before, by all the height lost).
+			afterFrames(2, () => {
+				onToggle(false);
+				if (head) holdAt(turn, turn.getBoundingClientRect().top - scroller.getBoundingClientRect().top, turnFound(scroller, head.id));
+			});
+			return;
+		}
+		onToggle(!open);
+	}, [open, onToggle, head]);
 	const stuck = useStuck(barRef, open && Boolean(head));
 	const what = [summary.steps > 0 ? t('{count} 步', { count: summary.steps }) : null, elapsed].filter(Boolean).join(SEPARATOR) || t('执行过程');
 	return (
@@ -132,7 +164,7 @@ export const ReplyView = memo(function ReplyView({ reply, pictures, onToggle }: 
 											elapsed={elapsed}
 											pictures={pictures}
 											onJumpToFailure={failureKey ? jumpToFailure : undefined}
-											toggle={head.foldable ? { open, onToggle: () => onToggle(!open), controls: bodyId } : undefined}
+											toggle={head.foldable ? { open, onToggle: toggleFromCapsule, controls: bodyId } : undefined}
 										/>
 									),
 								},

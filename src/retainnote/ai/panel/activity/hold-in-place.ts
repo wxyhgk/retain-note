@@ -9,10 +9,20 @@
 export function holdInPlace(row: HTMLElement, from: HTMLElement = row): void {
 	const scroller = row.closest<HTMLElement>('.ai-transcript');
 	if (!scroller) return;
-	const top = () => scroller.getBoundingClientRect().top;
+	const top = scroller.getBoundingClientRect().top;
 	const bar = row.closest('.activity-reply')?.querySelector(':scope > .activity-capsule-bar');
-	const under = bar ? bar.getBoundingClientRect().bottom - top() + 4 : -Infinity;
-	const was = Math.max(from.getBoundingClientRect().top - top(), under);
+	const under = bar ? bar.getBoundingClientRect().bottom - top + 4 : -Infinity;
+	holdAt(row, Math.max(from.getBoundingClientRect().top - top, under));
+}
+
+/**
+ * `row` held `was` from the top of the conversation's scroller (as holdInPlace: each frame the list moves it, a while).
+ * `find`: where it is now — a turn folded is drawn anew by the list (another element), found again by its turn.
+ */
+export function holdAt(row: HTMLElement, was: number, find: () => HTMLElement | null = () => (row.isConnected ? row : null)): void {
+	const scroller = row.closest<HTMLElement>('.ai-transcript');
+	if (!scroller) return;
+	const top = () => scroller.getBoundingClientRect().top;
 	const until = performance.now() + HOLD_MS;
 	let held = true;
 	const release = () => {
@@ -20,11 +30,17 @@ export function holdInPlace(row: HTMLElement, from: HTMLElement = row): void {
 		for (const kind of AUTHOR_SCROLLS) scroller.removeEventListener(kind, release);
 	};
 	for (const kind of AUTHOR_SCROLLS) scroller.addEventListener(kind, release, { passive: true, once: true });
+	// Where the conversation is scrolled to with it there: nothing above it changes as it folds, so this holds while it
+	// is not drawn (the list, moving the screen away, let it go: put back there, it is drawn again, and held by itself).
+	let at = scroller.scrollTop + (row.getBoundingClientRect().top - top() - was);
 	const hold = () => {
-		if (!held || !row.isConnected) return release();
-		const off = row.getBoundingClientRect().top - top() - was;
-		if (Math.abs(off) >= 1) scroller.scrollTop += off;
-		if (performance.now() < until) requestAnimationFrame(hold);
+		const now = held ? find() : null;
+		if (now) {
+			const off = now.getBoundingClientRect().top - top() - was;
+			if (Math.abs(off) >= 1) scroller.scrollTop += off;
+			at = scroller.scrollTop;
+		} else if (held && Math.abs(scroller.scrollTop - at) >= 1) scroller.scrollTop = at;
+		if (held && performance.now() < until) requestAnimationFrame(hold);
 		else release();
 	};
 	requestAnimationFrame(hold);
