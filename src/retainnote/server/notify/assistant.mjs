@@ -312,19 +312,29 @@ export class Assistant {
 		await this.#keep(session.id);
 		const unput = this.#unput.splice(0);
 		const had = new Set(unput.map((item) => item.inbox));
-		const before = this.inbox && !fresh
-			? (await this.inbox.list().catch(() => ({ items: [] }))).items
-				.filter((entry) => !had.has(entry.id) && !this.#put.has(entry.id))
-				.slice(0, Math.max(0, UNPUT_MAX - unput.length))
-				.reverse()
-				.map((entry) => ({ ...notifiedOf(entry), told: true }))
-			: [];
+		const before = fresh ? [] : (await this.#earlier(session, UNPUT_MAX - unput.length)).filter((item) => !had.has(item.inbox));
 		for (const item of [...before, ...unput]) {
 			if (item.inbox) this.#put.add(item.inbox);
 			session.addItem(item, session.items.at(-1)?.id ?? null);
 		}
 		await this.#mark(session.id);
 		return session;
+	}
+
+	/**
+	 * The latest of 消息 (at most `count`, oldest first) not in `session` yet, as its items, told its AI already: not
+	 * one put in it already (by its inbox item, or — those of before 2026-12-04, sent to QQ — by its title, within a
+	 * minute), nor one about the conversation itself.
+	 */
+	async #earlier(session, count) {
+		if (!this.inbox || count <= 0) return [];
+		const had = session.items.filter((each) => each.kind === 'notified');
+		const inside = (entry) => had.some((each) => each.inbox === entry.id || (!each.inbox && each.title === entry.title && Math.abs(each.at - entry.at) < 60_000));
+		return (await this.inbox.list().catch(() => ({ items: [] }))).items
+			.filter((entry) => entry.conversation !== session.id && !this.#put.has(entry.id) && !inside(entry))
+			.slice(0, count)
+			.reverse()
+			.map((entry) => ({ ...notifiedOf(entry), told: true }));
 	}
 
 	/**
@@ -340,6 +350,13 @@ export class Assistant {
 			if (placed.channel === OLD_MARK) {
 				const session = await this.conversations.find(id).catch(() => null);
 				if (session?.summary().title === OLD_TITLE()) await this.conversations.rename(id, TITLE()).catch(() => {});
+				// 消息 is in it now: what was in 消息 before, put in it once (at its end, as told its AI already).
+				if (session) {
+					for (const item of await this.#earlier(session, UNPUT_MAX)) {
+						this.#put.add(item.inbox);
+						session.addItem(item, session.items.at(-1)?.id ?? null);
+					}
+				}
 			}
 		} catch (error) {
 			console.warn(`[retainnote] assistant: ${error instanceof Error ? error.message : error}`);

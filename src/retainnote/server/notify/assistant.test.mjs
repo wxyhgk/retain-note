@@ -174,14 +174,26 @@ test('the AI is told at most the latest 10 notices not told yet; the older ones 
 });
 
 test('a conversation marked as QQ’s (before 2026-12-04) is the assistant’s: marked anew, 「QQ 上的对话」 renamed 「助手」', async (t) => {
-	const { assistant, sessions, placed } = await made(t, { settings: { qqBot: { conversation: 'c0' } }, placed: { c0: { channel: 'qq', pinned: true } } });
+	// What was in 消息 before: one sent to QQ (put in the conversation then, with no inbox item), two not.
+	const inbox = new NoticeInbox();
+	await inbox.add({ kind: 'found', title: '帮你留意到的发现', key: 'found:1' }, 'sent');
+	await inbox.add({ kind: 'job', title: '计算完成：opt', key: 'job:1' }, 'here');
+	await inbox.add({ kind: 'ai-done', title: 'AI 回答了', key: 'ai-done:1' }, 'here');
+	const { assistant, sessions, placed } = await made(t, { settings: { qqBot: { conversation: 'c0' } }, placed: { c0: { channel: 'qq', pinned: true } }, inbox });
 	const old = new Session('c0');
 	old.title = 'QQ 上的对话';
+	const [, , sentBefore] = (await inbox.list()).items;
+	old.addItem({ kind: 'notified', id: 'n0', notice: 'found', title: '帮你留意到的发现', body: '', at: sentBefore.at + 2000 });
 	sessions.set('c0', old);
 	assert.equal(await assistant.open(), 'c0');
 	assert.equal(placed.c0.channel, 'assistant');
 	assert.equal(old.title, '助手');
 	assert.equal(sessions.size, 1);
+	// 消息 is in it now: those not in it yet put at its end, oldest first, as told its AI; the one sent to QQ not twice.
+	const put = () => old.items.filter((item) => item.kind === 'notified').map((item) => [item.title, item.told === true]);
+	assert.deepEqual(put(), [['帮你留意到的发现', false], ['计算完成：opt', true], ['AI 回答了', true]]);
+	assert.equal(await assistant.open(), 'c0');
+	assert.equal(put().length, 3);
 	// One the author renamed: kept as they named it.
 	const { assistant: second, sessions: others } = await made(t, { settings: { assistant: { conversation: 'c9' } }, placed: { c9: { channel: 'qq' } } });
 	const named = new Session('c9');
