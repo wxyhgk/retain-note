@@ -120,6 +120,38 @@ export function watchChatLibrary(onChange: () => void): () => void {
 	return () => news().removeEventListener('chat-library', heard);
 }
 
+/** A preference that follows the author set (`prefs`: server/author-prefs.mjs), by the page `from`. */
+export type PrefEvent = { key: string; value: unknown; from: string };
+/** A conversation's unsent words changed (`chat-draft`), by the page `from`; '' when sent or cleared. */
+export type DraftEvent = { id: string; text: string; at: number; from: string };
+
+/** Listens for `name`'s events (JSON), and for the line back after a loss (`back`: what was missed is to be read again). */
+function listen<T>(name: string, onEvent: (event: T) => void, back: () => void): () => void {
+	const heard = (event: MessageEvent) => {
+		try {
+			onEvent(JSON.parse(event.data) as T);
+		} catch {
+			// Not news of this.
+		}
+	};
+	news().addEventListener(name, heard as EventListener);
+	news().addEventListener('open', back);
+	return () => {
+		news().removeEventListener(name, heard as EventListener);
+		news().removeEventListener('open', back);
+	};
+}
+
+/** Listens for a preference that follows the author set (the starred models, the left column), here or on another device. */
+export function watchPrefs(onEvent: (event: PrefEvent) => void, back: () => void): () => void {
+	return listen('prefs', onEvent, back);
+}
+
+/** Listens for a conversation's unsent words changed, here or on another device. */
+export function watchDrafts(onEvent: (event: DraftEvent) => void, back: () => void): () => void {
+	return listen('chat-draft', onEvent, back);
+}
+
 /** Listens for 待看: a page an AI changed, or one let go (`review`: server/articles/to-review.mjs). */
 export function watchReview(onEvent: (event: ReviewEvent) => void): () => void {
 	const heard = (event: MessageEvent) => {

@@ -136,8 +136,9 @@
 
 ### 每个对话自己的草稿
 - **怎么用**：写了一半去看别的对话，回来还在；刷新后文字也还在。左边列表里有没发的话的对话标着「草稿」。
-- **代码**：`src/retainnote/ai/panel/panel-drafts.ts`、`src/retainnote/common/chat-drafts.ts`
-- **测试**：`tests/e2e/chat-list-status.spec.ts`
+- **跟人走**：没发的字（只是文字；图片、文件、引用只留在这台设备这一次）也存在服务器上（笔记文件夹的 `chats/drafts.json`），换一台设备打开这个对话就在。停手约 1 秒、离开这个对话、关页面时送上去；发出去或清空马上送。别处改了：这台的输入框没在打字（没有焦点，或里面还是空的），而且这台从上次和服务器一致以来没改过，就跟着换；正在这台上打的字从不被盖掉，松开焦点后再对一遍。一处发出去，别处没改过的跟着清空。服务器最多留 100 个对话、每个 2 万字、30 天没动的丢掉。
+- **代码**：`src/retainnote/ai/panel/panel-drafts.ts`、`src/retainnote/common/chat-drafts.ts`；服务器 `src/retainnote/server/author-prefs.mjs`、`routes/prefs.mjs`（`GET /api/retainnote/prefs/drafts`、`PUT /api/retainnote/prefs/drafts/:id`，事件 `chat-draft`）
+- **测试**：`tests/e2e/chat-list-status.spec.ts`、`tests/e2e/author-prefs.spec.ts`（两台设备）、`src/retainnote/server/author-prefs.test.mjs`
 
 ### 随手打字进输入框
 - **怎么用**：点了一下对话里的字（不是按钮、输入框）以后直接打字或粘贴，字进到输入框里，不用先点输入框。
@@ -189,9 +190,9 @@
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-ask-several.spec.ts`
 
 ### 模型菜单
-- **怎么用**：输入框第三行、AI 右边点模型名（或按 ⌘/），打字搜，Enter 选定；换模型、换同一个 AI 的另一家服务都是接着这个对话说。点 ☆ 设为常用，常用的排在前面，⌥⌘↓/⌥⌘↑ 在常用模型之间换。菜单底部是「权限」（pi 还有命令沙盒的开关）；选 AI 不在这里，见「选 AI」。
+- **怎么用**：输入框第三行、AI 右边点模型名（或按 ⌘/），打字搜，Enter 选定；换模型、换同一个 AI 的另一家服务都是接着这个对话说。点 ☆ 设为常用，常用的排在前面，⌥⌘↓/⌥⌘↑ 在常用模型之间换；常用模型存在服务器上，各台设备一样，一台改了别的马上跟着变（`common/shared-prefs.ts`）。菜单底部是「权限」（pi 还有命令沙盒的开关）；选 AI 不在这里，见「选 AI」。
 - **代码**：`src/retainnote/ai/panel/ModelMenu.tsx`（`ModelMenu`）、`model-choice.ts`
-- **测试**：`tests/e2e/ai-panel.spec.ts`
+- **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/author-prefs.spec.ts`
 
 ### 换了 AI 或模型的那条线
 - **怎么用**：换了 AI 或模型以后说的第一句话上面，有一条细线「换成了 某某」。

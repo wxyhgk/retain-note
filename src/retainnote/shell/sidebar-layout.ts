@@ -1,14 +1,13 @@
 import { t } from '@blog/i18n/index.mjs';
-import { keep, forget, kept } from '../common/kept';
 import { createStore } from '../common/store';
+import { onPref, prefValue, setPref } from '../common/shared-prefs';
 
 /**
  * Which of the functions the author pinned as rows under the two tabs of the left column (全部页面, 资料库, 小程序,
- * 待看, the plugins' commands), and in what order: their choice, kept on this machine (`retainnote.sidebar.layout`).
- * Nothing is pinned at first, as Notion's column is; what is not pinned is in the ⊞ menu at the foot, and in ⌘K.
+ * 待看, the plugins' commands), and in what order: their choice, following them from device to device
+ * (common/shared-prefs.ts; kept in this browser too, `retainnote.sidebar.layout`). Nothing is pinned at first, as
+ * Notion's column is; what is not pinned is in the ⊞ menu at the foot, and in ⌘K.
  */
-
-const KEY = 'retainnote.sidebar.layout';
 
 /** The RetainNote's own functions, in the order the menu lists them. */
 export const FUNCTIONS = ['table', 'drive', 'apps', 'review'] as const;
@@ -24,14 +23,16 @@ export const FUNCTION_NAMES: Record<FunctionKey, () => string> = {
 
 export type SidebarLayout = { pinned: string[] };
 
-/** The layout kept, or none (what an older RetainNote kept, or the author changed by hand, read as far as it goes). */
-function read(): SidebarLayout {
-	const stored = kept<Record<string, unknown>>(KEY, {}, (value) => typeof value === 'object' && !Array.isArray(value));
-	const pinned = Array.isArray(stored.pinned) ? stored.pinned.filter((entry): entry is string => typeof entry === 'string') : [];
+/** A layout as kept, or none (what an older RetainNote kept, or the author changed by hand, read as far as it goes). */
+function layoutOf(stored: unknown): SidebarLayout {
+	const value = typeof stored === 'object' && stored !== null && !Array.isArray(stored) ? (stored as Record<string, unknown>) : {};
+	const pinned = Array.isArray(value.pinned) ? value.pinned.filter((entry): entry is string => typeof entry === 'string') : [];
 	return { pinned: [...new Set(pinned)] };
 }
 
-export const sidebarLayout = createStore<SidebarLayout>(read());
+export const sidebarLayout = createStore<SidebarLayout>(layoutOf(prefValue<unknown>('sidebarLayout', {})));
+// Changed on another device of the author's.
+onPref('sidebarLayout', (value) => sidebarLayout.set(layoutOf(value)));
 
 /** A plugin's command shown in the left column (`places: ['sidebar']`): plugin-ui.ts tells, with how to run it. */
 export type SidebarPlugin = { key: string; label: string; icon?: string; run(): void };
@@ -58,8 +59,7 @@ export function isPinned(key: string, layout: SidebarLayout = sidebarLayout.get(
 
 function change(next: SidebarLayout): void {
 	sidebarLayout.set(next);
-	if (!next.pinned.length) forget(KEY);
-	else keep(KEY, next);
+	setPref('sidebarLayout', next);
 }
 
 /** Pinned (at the end), or taken off the column. */

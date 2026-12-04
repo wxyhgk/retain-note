@@ -39,6 +39,20 @@ export function resetFixture(): void {
 	// The server may still be writing in it (a version kept as the last test saved, in ai/history): tried again a moment later.
 	rmSync(target, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
 	cpSync(fixture, target, { recursive: true });
+	resetAuthorPrefs();
+}
+
+/**
+ * What follows the author from device to device (server/author-prefs.mjs: the starred models, the left column, the
+ * unsent words) let go, as a test before may have left them: kept by the server, not in the test's own browser.
+ */
+export function resetAuthorPrefs(): void {
+	rmSync(`${articles()}-chats/drafts.json`, { force: true });
+	if (!existsSync(settingsPath())) return;
+	const saved = JSON.parse(readFileSync(settingsPath(), 'utf8'));
+	if (!saved.authorPrefs) return;
+	delete saved.authorPrefs;
+	writeFileSync(settingsPath(), JSON.stringify(saved));
 }
 
 /** Whether the copy of blog/ has an article in this folder. */

@@ -9,6 +9,7 @@ import type { Conversation } from '@blog/agent-protocol/conversation.ts';
 import { EffortMenu, ModelMenu } from './ModelMenu';
 import { AgentMenu } from './AskAlso';
 import { recentPages } from '../../state/recent-pages';
+import { composerFocused } from '../../common/chat-drafts';
 import { createPromptEditor, inputBlocksThere, type PromptCaret, type PromptEditor, type PromptEditorHost } from './prompt-editor';
 import { blocksReady, observePluginBlocks } from '../../plugins';
 import type { SlashEntry } from '@blog/kernel/retainnote.ts';
@@ -164,6 +165,8 @@ function PromptInput({ draft, placeholder, editor, handlers, onReady }: { draft:
 			unobserve();
 			made?.destroy();
 			editor.current = null;
+			// Gone while it had the keys: no longer typed in.
+			if (focused) composerFocused(false);
 		};
 	}, []);
 	useEffect(() => editor.current?.set(draft), [draft]);
@@ -605,7 +608,11 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 			void actions.addFiles(given);
 			return true;
 		},
-		focused: (focus) => setMentionsClosed(!focus),
+		focused: (focus) => {
+			setMentionsClosed(!focus);
+			// Being typed in: another device's words for this conversation wait (common/chat-drafts.ts).
+			composerFocused(focus);
+		},
 	};
 
 	const effort = conversation?.configOptions.find((option) => option.type === 'select' && option.category === 'thought_level');
