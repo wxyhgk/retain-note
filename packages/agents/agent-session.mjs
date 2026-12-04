@@ -710,11 +710,12 @@ export class AgentSession {
 	 * the turn going on by itself. The conversation shows what the author said, and the context as what it names.
 	 * @param {string} text
 	 * @param {import('./telling.mjs').PromptContext} [context]
-	 * @param {{ pictures?: string[], files?: string[], quotes?: string[], pastes?: string[] }} [with_] pictures sent with it
+	 * @param {{ pictures?: string[], files?: string[], quotes?: string[], pastes?: string[], via?: string | null }} [with_] pictures sent with it
 	 *   (keepPicture's paths), files given with it (keepFile's), what was quoted of the conversation (Markdown), put
-	 *   before it, and what was pasted at length, after it
+	 *   before it, and what was pasted at length, after it; `via`: where the author said it, when not in the RetainNote
+	 *   (`qq`: from the phone, notify/assistant.mjs), kept with what was said
 	 */
-	prompt(text, context = {}, { pictures = [], files = [], quotes = [], pastes = [] } = {}) {
+	prompt(text, context = {}, { pictures = [], files = [], quotes = [], pastes = [], via = null } = {}) {
 		if (this.state !== 'idle') throw Object.assign(new Error(this.state === 'running' ? t('它还在做上一件事：等它做完，或者先停下') : t('这个对话已经结束了')), { statusCode: 409 });
 		if (typeof text !== 'string' || (!text.trim() && !pastes.some((paste) => typeof paste === 'string' && paste.trim()))) throw Object.assign(new Error(t('要说点什么')), { statusCode: 400 });
 		const named = {
@@ -751,7 +752,7 @@ export class AgentSession {
 		// Gone on with by an agent that does not remember it (another AI, or its own session not loaded again): its gist,
 		// from what was said before this (handoff.mjs).
 		const handoff = this.#forgot && !command ? handoffOf(this.items, this.page ? relative(this.cwd, this.page) : '') : '';
-		const asked = { kind: 'user', id: randomUUID(), text, context: command ? { article: null, selection: null, mentions: [] } : named, ...(quoted.length ? { quotes: quoted } : {}), ...(pasted.length ? { pastes: pasted } : {}), ...(shown.length ? { pictures: shown.map((picture) => picture.path) } : {}), ...(attached.length ? { files: attached } : {}), turn: this.#turnBegins() };
+		const asked = { kind: 'user', id: randomUUID(), text, context: command ? { article: null, selection: null, mentions: [] } : named, ...(quoted.length ? { quotes: quoted } : {}), ...(pasted.length ? { pastes: pasted } : {}), ...(shown.length ? { pictures: shown.map((picture) => picture.path) } : {}), ...(attached.length ? { files: attached } : {}), ...(typeof via === 'string' && via ? { via } : {}), turn: this.#turnBegins() };
 		this.#add(asked);
 		const where = command ? {} : { ...context, ...(attached.length ? { files: attached } : {}), ...(opinions.length ? { opinions } : {}), ...(handoff ? { handoff } : this.#forgot && this.page ? { history: relative(this.cwd, this.page) } : {}), ...(this.goal ? { goal: this.goal } : {}) };
 		if (!command) this.#forgot = false;

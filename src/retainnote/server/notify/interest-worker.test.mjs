@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { monitorInterests, qqInterestSender, runInterestWorker, watchSettings } from './interest-worker.mjs';
+import { monitorInterests, qqInterestSender, retainnoteInterestSender, runInterestWorker, watchSettings } from './interest-worker.mjs';
 import { QQError } from './qq-bot.mjs';
 
 const noon = new Date(2026, 11, 1, 12).getTime();
@@ -186,4 +186,58 @@ test('watch settings reject invalid dates and duplicate topic names', () => {
 	assert.throws(() => watchSettings({ topics: [{ ...topic, until: '2026-02-31' }] }));
 	assert.throws(() => watchSettings({ topics: [topic, topic] }));
 	assert.throws(() => watchSettings({ topics: [topic], quiet: '10:60-12:00' }));
+});
+
+test('through the RetainNote: no channel tried again later, the same key; sent; the channels failing not known; too many tried again', async (t) => {
+	const { run, state } = await fixture(t);
+	const asked = [];
+	let answer = { result: 'nowhere' };
+	let status = 200;
+	const send = retainnoteInterestSender({ url: async () => 'http://localhost:4999/', fetch: async (url, options) => {
+		asked.push({ url: String(url), body: JSON.parse(options.body) });
+		return Response.json(answer, { status });
+	} });
+	assert.equal((await run({ send })).status, 'pending');
+	assert.equal(asked[0].url, 'http://localhost:4999/api/retainnote/notify/found');
+	assert.equal(asked[0].body.title, '帮你留意到的发现');
+	assert.match(asked[0].body.body, /Water and barriers/u);
+	assert.match(asked[0].body.key, /^found:watch:\d+$/u);
+	answer = { error: '发得太勤了' };
+	status = 429;
+	assert.equal((await run({ send, now: noon + 3_600_000 })).status, 'pending');
+	answer = { result: 'sent' };
+	status = 200;
+	assert.equal((await run({ send, now: noon + 2 * 3_600_000 })).status, 'sent');
+	assert.deepEqual(new Set(asked.map(({ body }) => body.key)).size, 1);
+	assert.equal((await state()).notice.status, 'sent');
+
+	const other = await fixture(t);
+	const failed = retainnoteInterestSender({ url: async () => 'http://localhost:4999/', fetch: async () => Response.json({ result: 'failed' }) });
+	assert.equal((await other.run({ send: failed })).status, 'unconfirmed');
+});
+
+test('the RetainNote not running: straight to QQ when the bot is given, else tried again later', async (t) => {
+	const refused = async () => {
+		throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNREFUSED' } });
+	};
+	const viaQQ = [];
+	const { run } = await fixture(t);
+	assert.equal((await run({ send: retainnoteInterestSender({ url: async () => 'http://localhost:4999/', fetch: refused, fallback: async (content) => void viaQQ.push(content) }) })).status, 'sent');
+	assert.equal(viaQQ.length, 1);
+	assert.match(viaQQ[0], /^帮你留意到的发现\n\nWater and barriers/u);
+
+	// Running, its QQ off: straight to QQ too.
+	const off = await fixture(t);
+	assert.equal((await off.run({ send: retainnoteInterestSender({ url: async () => 'http://localhost:4999/', fetch: async () => Response.json({ result: 'nowhere' }), fallback: async (content) => void viaQQ.push(content) }) })).status, 'sent');
+	assert.equal(viaQQ.length, 2);
+
+	const alone = await fixture(t);
+	assert.equal((await alone.run({ send: retainnoteInterestSender({ url: async () => null }) })).status, 'pending');
+	// A timeout (not known whether it got there): never sent again by itself.
+	const timedOut = await fixture(t);
+	const slow = retainnoteInterestSender({ url: async () => 'http://localhost:4999/', fetch: async () => {
+		throw new DOMException('timed out', 'TimeoutError');
+	}, fallback: async (content) => void viaQQ.push(content) });
+	assert.equal((await timedOut.run({ send: slow })).status, 'unconfirmed');
+	assert.equal(viaQQ.length, 2);
 });

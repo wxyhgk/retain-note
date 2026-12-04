@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFile, realpath } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { monitorInterests, qqInterestSender, runInterestWorker } from '../src/retainnote/server/notify/interest-worker.mjs';
+import { monitorInterests, qqInterestSender, retainnoteInterestSender, runInterestWorker } from '../src/retainnote/server/notify/interest-worker.mjs';
 
 const usage = 'node bin/retainnote-interest-worker.mjs --config PATH [--preview | --watch]';
 
@@ -27,11 +27,21 @@ try {
 		if (!url || url.protocol !== 'https:' || url.username || url.password || url.search || url.hash || !apiKey || !model) {
 			throw new Error('Set RETAINNOTE_INTEREST_MODEL_URL (HTTPS base URL), RETAINNOTE_INTEREST_MODEL_KEY and RETAINNOTE_INTEREST_MODEL.');
 		}
-		if (!values.preview && (!appId || !secret || !owner)) {
-			throw new Error('Set RETAINNOTE_INTEREST_QQ_APP_ID, RETAINNOTE_INTEREST_QQ_SECRET and RETAINNOTE_INTEREST_QQ_OWNER.');
+		// Through the RetainNote running on this machine (its 消息, then the phone: notify/assistant.mjs); straight to QQ
+		// when it is not, if the bot is given. Its address: RETAINNOTE_URL, else what it says in .retainnote-cache/server.json.
+		const qq = appId && secret && owner ? qqInterestSender({ appId, secret, owner }) : null;
+		const here = async () => {
+			const said = process.env.RETAINNOTE_URL || await readFile(new URL('../.retainnote-cache/server.json', import.meta.url), 'utf8').then((text) => JSON.parse(text).url, () => null);
+			if (!said) return null;
+			const address = new URL(said);
+			if (address.protocol !== 'http:' || !['localhost', '127.0.0.1', '[::1]'].includes(address.hostname)) throw new Error('RETAINNOTE_URL must be this machine (http://localhost:…).');
+			return address.href;
+		};
+		if (!values.preview && !qq && !(await here())) {
+			throw new Error('Set RETAINNOTE_URL (or run the RetainNote here), or RETAINNOTE_INTEREST_QQ_APP_ID, RETAINNOTE_INTEREST_QQ_SECRET and RETAINNOTE_INTEREST_QQ_OWNER.');
 		}
-		const send = values.preview ? undefined : qqInterestSender({ appId, secret, owner });
-		const recipient = values.preview ? null : createHash('sha256').update(JSON.stringify([appId, owner])).digest('hex');
+		const send = values.preview ? undefined : retainnoteInterestSender({ url: here, fallback: qq });
+		const recipient = values.preview ? null : qq ? createHash('sha256').update(JSON.stringify([appId, owner])).digest('hex') : 'retainnote';
 		const tick = async () => runInterestWorker({
 			config: { ...JSON.parse(await readFile(path, 'utf8')), ...(values.watch ? { mode: 'discovery' } : {}) },
 			directory: `${path}.state`,
@@ -53,6 +63,6 @@ try {
 	// Provider errors can contain private material. Only emit errors generated here or a stable code.
 	if (error instanceof SyntaxError) console.error('Invalid JSON in the configuration, state, or provider response.');
 	else if (error.code) console.error(String(error.code));
-	else console.error(error.message.startsWith('Set RETAINNOTE_') || error.message === usage ? error.message : 'Interest worker failed. Check configuration and provider availability.');
+	else console.error(error.message.startsWith('Set RETAINNOTE_') || error.message.startsWith('RETAINNOTE_URL') || error.message === usage ? error.message : 'Interest worker failed. Check configuration and provider availability.');
 	process.exitCode = 1;
 }

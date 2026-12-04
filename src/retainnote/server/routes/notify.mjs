@@ -5,10 +5,11 @@ import { refuse } from '../api.mjs';
  * 主动告诉你 (notify/notifier.mjs): the page saying the author is using it (so not away); the settings (away after
  * how long, always, 免打扰, which kinds); a test notice to the channels. 消息 (notify/notice-inbox.mjs): what was told,
  * read or not, all read. What an AI writes to the author (notify/ai-messages.mjs: tell_author, `retainnote tell`).
+ * What 帮我留意 found, for the phone (notify/assistant.mjs `push`).
  * @param {import('../api.mjs').RetainNoteApi} api
  * @param {import('./index.mjs').RetainNote} retainnote
  */
-export function notifyRoutes(api, { notifier, inbox, aiMessages, undoCapabilitySetting, hasCapabilitySettingUndo }) {
+export function notifyRoutes(api, { notifier, inbox, aiMessages, assistant, undoCapabilitySetting, hasCapabilitySettingUndo }) {
 	const pendingUndos = new Map();
 	const canUndo = (request) => Boolean(undoCapabilitySetting) && !request.headers['x-retainnote-remote'];
 	api.post('/presence', () => {
@@ -20,6 +21,13 @@ export function notifyRoutes(api, { notifier, inbox, aiMessages, undoCapabilityS
 	api.post('/notify/test', async () => ({ result: await notifier.send({ kind: 'test', title: t('RetainNote 测试消息'), body: t('收到这条，说明 RetainNote 能主动找到你了。') }) }));
 	// { title, body?, urgent?, conversation? }: the conversation of the AI that writes, if it is known.
 	api.post('/notify/tell', async ({ json }) => aiMessages.tell((await json()) ?? {}));
+	// { title, body?, key? }: what 帮我留意 found (bin/retainnote-interest-worker.mjs), for the phone; from this machine only.
+	api.post('/notify/found', async ({ request, json }) => {
+		if (request.headers['x-retainnote-remote']) throw refuse(403, t('只能从这台电脑发'));
+		if (!assistant) throw refuse(503, t('RetainNote 还没准备好'));
+		const { title, body, key } = (await json()) ?? {};
+		return { result: await assistant.push({ kind: 'found', title, body, key }) };
+	});
 	api.get('/notices', async ({ request }) => {
 		const { items, unread } = await inbox.list();
 		return {

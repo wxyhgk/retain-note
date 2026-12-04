@@ -26,6 +26,7 @@ test.afterEach(async ({ page }) => {
 	await qq.close();
 	const kept = JSON.parse(readFileSync(settingsFile(), 'utf8'));
 	delete kept.qqBot;
+	delete kept.assistant;
 	delete kept.notify;
 	writeFileSync(settingsFile(), JSON.stringify(kept));
 });
@@ -171,7 +172,8 @@ test('ordinary AI notices stay in the RetainNote inbox and direct QQ chat still 
 	// The author on QQ: 「QQ 上的对话」 made for it, the answer sent back.
 	qq.say('the-author', '几块');
 	await expect.poll(() => qq.state.sent.map((each) => each.text).join('\n'), { timeout: 20_000 }).toContain('能量和质量的关系');
-	const qqId = JSON.parse(readFileSync(settingsFile(), 'utf8')).qqBot.conversation as string;
+	// The assistant's conversation (notify/assistant.mjs), what was said there kept as from QQ.
+	const qqId = JSON.parse(readFileSync(settingsFile(), 'utf8')).assistant.conversation as string;
 	expect(qqId).toMatch(/^chat-/u);
 
 	// An AI in another conversation tells the author, from its shell.
@@ -193,6 +195,8 @@ test('ordinary AI notices stay in the RetainNote inbox and direct QQ chat still 
 	expect((await get(page, 'library')).chats[qqId]).toMatchObject({ pinned: true, channel: 'qq' });
 	await qqRow.click();
 	await expect(view(page).locator('.ai-user .ai-bubble').first()).toHaveText('几块');
+	const record = join(`${process.env.RETAINNOTE_BLOG_DIR}-chats`, qqId, 'ai', 'conversation.json');
+	await expect.poll(() => existsSync(record) && JSON.parse(readFileSync(record, 'utf8')).items.find((item: { kind: string }) => item.kind === 'user')).toMatchObject({ text: '几块', via: 'qq' });
 	const notified = view(page).locator('.ai-notified[data-notice="ai-message"]').filter({ hasText: done });
 	await expect(notified).toHaveCount(0);
 
@@ -202,4 +206,12 @@ test('ordinary AI notices stay in the RetainNote inbox and direct QQ chat still 
 	await expect(view(page).locator('.ai-user .ai-bubble')).toHaveCount(2);
 	await expect.poll(() => qq.state.sent.length).toBe(sent + 1);
 	expect(qq.state.sent.at(-1)?.text).toContain('能量和质量的关系');
+
+	// What 帮我留意 found (bin/retainnote-interest-worker.mjs), through the RetainNote: to QQ, into 消息 and the conversation.
+	const found = `帮你留意到的发现 ${Date.now().toString(36)}`;
+	expect((await post(page, 'notify/found', { title: found, body: 'Water and barriers', key: `found:watch:${found}` })).result).toBe('sent');
+	await expect.poll(() => qq.state.sent.some((each) => each.text.includes(found))).toBe(true);
+	await expect(view(page).locator('.ai-notified[data-notice="found"]').filter({ hasText: found })).toBeVisible();
+	await page.locator('#open-inbox').click();
+	await expect(page.locator('#inbox .inbox-item[data-kind="found"]').filter({ hasText: found })).toBeVisible();
 });

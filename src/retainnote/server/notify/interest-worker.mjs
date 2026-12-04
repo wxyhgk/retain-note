@@ -138,6 +138,51 @@ export function qqInterestSender({ appId, secret, owner, fetch }) {
 	};
 }
 
+/** Not sent, for sure (tried again in an hour): QQ said no plainly (4xx), or the RetainNote did. */
+const rejection = (message, status = 0) => Object.assign(new Error(message), { rejected: true, status, code: 0 });
+
+/**
+ * Through the RetainNote running (its 助手: notify/assistant.mjs `push`, POST /api/retainnote/notify/found): kept in its
+ * 消息 and sent to the phone by whichever channels it has (QQ now). Not running (nothing listens at `url`), or no
+ * channel of it ready, and `fallback` given: straight to QQ by it. What it said: sent (or sent before: its `key`); no channel ready, refused,
+ * too many: not sent (rejected); the channels failing: not known.
+ * @param {{ url: () => Promise<string | null>, fallback?: ((content: string) => Promise<void>) | null, fetch?: typeof fetch }} options
+ */
+export function retainnoteInterestSender({ url, fallback = null, fetch = globalThis.fetch }) {
+	return async (content, notice) => {
+		const address = await url();
+		const [title, ...rest] = content.split('\n');
+		let response = null;
+		if (address) {
+			response = await fetch(new URL('/api/retainnote/notify/found', address), {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ title, body: rest.join('\n').trim(), key: `found:watch:${notice?.createdAt ?? Date.now()}` }),
+				redirect: 'error',
+				signal: AbortSignal.timeout(60_000),
+			}).catch((error) => {
+				// Nothing listening: not sent; anything else (a timeout…) may have been.
+				if (error?.cause?.code === 'ECONNREFUSED') return null;
+				throw error;
+			});
+		}
+		if (!response) {
+			if (fallback) return fallback(content);
+			throw rejection(t('RetainNote 没有开着'));
+		}
+		const answer = await response.json().catch(() => ({}));
+		if (!response.ok) {
+			if (response.status >= 400 && response.status < 500 && response.status !== 408) throw rejection(String(answer.error ?? response.status), response.status);
+			throw new Error(String(answer.error ?? response.status));
+		}
+		if (answer.result === 'sent' || answer.result === 'again') return;
+		if (answer.result === 'failed') throw new Error(t('发送结果不明'));
+		// It has no channel ready (its QQ off): not sent there, so straight to QQ, if given.
+		if (answer.result === 'nowhere' && fallback) return fallback(content);
+		throw rejection(answer.result === 'nowhere' ? t('RetainNote 没有能发到手机的渠道') : t('没有发出去'));
+	};
+}
+
 async function stateOf(file) {
 	try {
 		const saved = JSON.parse(await readFile(file, 'utf8'));
@@ -162,10 +207,10 @@ async function deliver(state, save, send, quiet, now) {
 	notice.status = 'sending';
 	await save();
 	try {
-		await send(notice.message);
+		await send(notice.message, notice);
 	} catch (error) {
 		// 4xx is an explicit rejection. A timeout, 5xx or malformed receipt has unknown delivery.
-		const rejected = error instanceof QQError && error.status >= 400 && error.status < 500 && error.status !== 408;
+		const rejected = error?.rejected === true || (error instanceof QQError && error.status >= 400 && error.status < 500 && error.status !== 408);
 		notice.status = rejected ? 'pending' : 'unconfirmed';
 		notice.retryAt = rejected ? now + RETRY_AFTER : null;
 		notice.error = rejected ? { status: error.status, code: Number(error.code) || 0 } : null;

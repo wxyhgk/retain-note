@@ -390,7 +390,8 @@
 
 ### QQ 和主动消息
 - **怎么用**：在「设置 › 连接 › QQ 和主动消息」扫码或填 AppID 绑定机器人。在 QQ 主动发问会收到回复。计算、普通 AI 对话和定时任务的提醒在 RetainNote 消息里查看。QQ 主动推送由独立的「帮我留意」任务发送。[配置与部署](../interest-worker.md)
-- **代码**：`src/retainnote/shell/dialogs/ReachSettings.tsx`、`src/retainnote/wiring/presence.ts`、`src/retainnote/server/notify/`
+- **助手**：手机上说的话都进同一个对话（现在叫「QQ 上的对话」），由和平台无关的「助手」管：排队、交给 AI、答完发回原来那个平台；每句话记着从哪来（`via: 'qq'`，没有就是在 RetainNote 里打的）。QQ 只负责收和发，以后接 Telegram、微信只要再写一个收发的部分（`assistant.addChannel`）。「帮我留意」的发现先交给开着的 RetainNote（`POST /api/retainnote/notify/found`，只收本机的，5 分钟一条、一天 12 条），进「消息」和助手对话再发到手机；RetainNote 没开或它的 QQ 没连上时才直接发 QQ。
+- **代码**：`src/retainnote/shell/dialogs/ReachSettings.tsx`、`src/retainnote/wiring/presence.ts`、`src/retainnote/server/notify/`（`assistant.mjs` 助手，`qq-link.mjs` QQ 的收发）
 - **测试**：`tests/e2e/reach.spec.ts`
 
 ### 出错记录
