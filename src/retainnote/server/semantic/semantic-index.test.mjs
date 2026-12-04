@@ -95,6 +95,8 @@ test('indexed, searched by meaning; each hit says where it is: a page and its he
 	const chat = (await index.search('溶剂模型 SMD', { kinds: ['chat'] })).results;
 	assert.deepEqual(chat.map((hit) => [hit.kind, hit.chat, hit.title]), [['chat', 'chat-20261101-101010', '问溶剂模型']]);
 	assert.match(chat[0].passage, /^SMD 和 PCM/u, "the author's question, out of its fence");
+	const defaultMeaning = (await index.search('溶剂模型 SMD')).results;
+	assert.ok(defaultMeaning.every((hit) => hit.kind === 'page' || hit.kind === 'drive'), 'conversations require an explicit chat scope');
 
 	const drive = (await index.search('分子动力学 恒温器', { kinds: ['drive'] })).results;
 	assert.equal(drive[0].path, '文献/分子动力学.txt');

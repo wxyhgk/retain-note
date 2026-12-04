@@ -404,7 +404,7 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 						: ask.mode === 'mention'
 							? t('插入页面或文件…（这篇的文件、页面、资料库）')
 							: meaning
-								? t('按意思搜笔记、资料库和 AI 对话…（问一个问题也行）')
+								? t('按意思搜笔记和资料库…（问一个问题也行）')
 								: t('搜索页面和资料库…（输入 > 找命令）')
 			}
 			needle={meaning ? '' : undefined}

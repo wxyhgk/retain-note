@@ -79,13 +79,13 @@ export const OPERATIONS = [
 	},
 	{
 		name: 'semantic_search',
-		description: '按意思找：在页面、资料库的文件（PDF 等的文字）和 AI 对话里找和 query 意思相近的段落，不要求字面一样（问「怎么确认过渡态」也能找到写「只有一个虚频」的那段）。每条给出在哪（页面的文件夹名和标题、资料库里的路径、对话的页面）和那一段的文字，最相近的在前。要作者在 RetainNote 的设置里设好向量模型；按字找用 search_pages。', // i18n-ignore: for the AI
+		description: '按意思找：默认在笔记页面和资料库文件（PDF 等的文字）里找和 query 意思相近的段落，不要求字面一样（问「怎么确认过渡态」也能找到写「只有一个虚频」的那段）。每条给出来源和段落，最相近的在前。只有明确传 kinds: ["chat"] 才搜索 AI 对话；也可传 page、drive、chat 的组合。要作者在 RetainNote 的设置里设好向量模型；按字找用 search_pages。', // i18n-ignore: for the AI
 		input: {
 			type: 'object',
 			properties: {
 				query: text('要找的意思：一个问题或一句描述'), // i18n-ignore: for the AI
 				limit: { type: 'number', description: '最多几段，默认 10' }, // i18n-ignore: for the AI
-				kinds: { type: 'array', items: { type: 'string', enum: ['page', 'drive', 'chat'] }, description: '只在这几种里找：page 页面，drive 资料库，chat AI 对话；默认都找' }, // i18n-ignore: for the AI
+				kinds: { type: 'array', items: { type: 'string', enum: ['page', 'drive', 'chat'] }, description: '指定搜索范围：page 笔记页面，drive 资料库，chat AI 对话；默认 page 和 drive。要搜对话时明确传 ["chat"]' }, // i18n-ignore: for the AI
 			},
 			required: ['query'],
 		},

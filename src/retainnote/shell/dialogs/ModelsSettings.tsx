@@ -421,7 +421,7 @@ export function ModelsSettings({ host, card, begin, vision }: { host: ModelsHost
 					</section>
 
 					<section className={pane(SEMANTIC)} data-config-pane={SEMANTIC} aria-label={t('按意思搜')}>
-						<PaneHead icon={<ScanSearch className="size-4" aria-hidden />} name={t('按意思搜')} about={t('用向量模型（OpenAI 兼容的 /embeddings，比如本机 Ollama 的 bge-m3、硅基流动）给笔记、资料库的文字和 AI 对话建立索引，在 ⌘K 里按意思搜，AI 也能用。索引存在这台电脑上，改了笔记会在后台更新；key 只存在这台电脑上。')} />
+						<PaneHead icon={<ScanSearch className="size-4" aria-hidden />} name={t('按意思搜')} about={t('用向量模型（OpenAI 兼容的 /embeddings，比如本机 Ollama 的 bge-m3、硅基流动）给笔记、资料库和 AI 对话建立索引。⌘K 默认搜索笔记和资料库；AI 对话只在 Agent 明确指定时搜索。索引存在这台电脑上，改了笔记会在后台更新；key 只存在这台电脑上。')} />
 						{seen.has(SEMANTIC) && (
 							<section id="settings-ai-search" data-settings-card={SEMANTIC} className="rounded-lg">
 								<SemanticSettings />

@@ -382,7 +382,7 @@ ACP 进程启动阶段计时默认关闭。临时诊断时以 `RETAINNOTE_ACP_ST
 - **测试**：`tests/e2e/ai-panel.spec.ts`（「设置 › AI › 用量」）；`src/retainnote/server/ai/ai-usage.test.mjs`；`packages/agents/test/usage-meter.test.mjs`
 
 ### 按意思搜
-- **怎么用**：「设置 › AI」左栏底下的「按意思搜」：向量模型和索引。
+- **怎么用**：「设置 › AI」左栏底下的「按意思搜」：向量模型和索引。普通语义搜索默认查笔记和资料库；AI 对话仍建立索引，但 Agent 需要明确指定 `chat` 才会检索。
 - **代码**：`src/retainnote/shell/dialogs/SemanticSettings.tsx`
 - **测试**：`tests/e2e/semantic-search.spec.ts`
 
