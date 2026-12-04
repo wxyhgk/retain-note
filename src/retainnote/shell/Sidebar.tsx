@@ -18,6 +18,7 @@ import { Inbox } from './Inbox';
 import { ICON_BUTTON, Item, PluginIcon, ROW, functionMenu } from './SidebarButtons';
 import { openCustom, pinnedKeys, sidebarLayout, sidebarPlugins } from './sidebar-layout';
 import { ToReviewItem } from './ToReview';
+import { DevicesHere } from './DevicesHere';
 import { useActions, useShell } from './shell-state';
 
 /** A heading over a group of the left column (常用, the pages, the conversations); with ＋ to make one, where there is. */
@@ -433,6 +434,8 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 					<ChatList chats={chats} chosen={chat} library={chatLibrary} hidden={!chatting && settled} looking={looking} />
 				</Pane>
 			</div>
+			{/* The others with the RetainNote open (another device, another window): what each looks at, opened here on a click. */}
+			<DevicesHere />
 			{/* 自定义侧栏, as Notion's: which functions are pinned here, and in what order. */}
 			<div className="px-2 pb-1">
 				<Item id="open-sidebar-custom" icon={SlidersHorizontal} className="text-muted-foreground" onClick={openCustom}>

@@ -55,6 +55,7 @@ import { EmbeddingSettings } from '../retainnote/server/semantic/embedding-setti
 import { CapabilitySettings } from '../retainnote/server/capabilities/package-settings.mjs';
 import { AppearanceSettings } from '../retainnote/server/appearance-settings.mjs';
 import { AuthorPrefs } from '../retainnote/server/author-prefs.mjs';
+import { DevicesHere } from '../retainnote/server/devices-here.mjs';
 import { SemanticIndex, semanticIndexFile } from '../retainnote/server/semantic/semantic-index.mjs';
 import { decodePathComponent, sendFile, sendJson } from '../retainnote/server/api.mjs';
 import { retainnoteApi } from '../retainnote/server/routes/index.mjs';
@@ -230,6 +231,8 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 			const appearanceSettings = new AppearanceSettings(settingsFile);
 			// What follows the author from device to device: the starred models, the left column, each conversation's unsent words.
 			const authorPrefs = new AuthorPrefs({ settingsFile, draftsFile: resolve(chatsRootOf(blogRoot), 'drafts.json') });
+			// Who has the RetainNote open now (this machine's windows, other devices) and what each looks at.
+			const devicesHere = new DevicesHere();
 			const embeddingSettings = new EmbeddingSettings(settingsFile);
 			const capabilitySettings = new CapabilitySettings(settingsFile);
 			const disabledCapabilities = await capabilitySettings.disabled();
@@ -445,6 +448,7 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 				localeSettings,
 				appearanceSettings,
 				authorPrefs,
+				devicesHere,
 				readingBookmarks,
 				aiSettings,
 				agentSettings,

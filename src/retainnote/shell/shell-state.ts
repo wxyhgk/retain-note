@@ -16,6 +16,9 @@ export type SideTab = { key: string; label: string; id: string; controls: string
  * What the shell (the parts React draws: the left column, the bar above the editor, the right column's tabs) shows.
  * The rest of the RetainNote sets it (`shell.set`); the shell is drawn again from it.
  */
+/** Another page with the RetainNote open (server/devices-here.mjs): its device (null: this machine's other window), what it looks at, whether it is in front. */
+export type PageElsewhere = { client: string; device: string | null; /** Who it is, as this page says it (wiring/devices-here.ts). */ label?: string; view: { kind: 'article'; slug: string; title: string } | { kind: 'chat'; id: string; title: string } | { kind: 'other'; title: string }; active: boolean; seen: number };
+
 export type ShellState = {
 	view: View;
 	sidebarCollapsed: boolean;
@@ -45,6 +48,8 @@ export type ShellState = {
 	tab: string;
 	/** The conversations of AI 问答, the latest first (null: not read yet), and the one shown. */
 	chats: Conversation[] | null;
+	/** The other pages that have the RetainNote open (another device's, another window here), what each looks at (wiring/devices-here.ts). */
+	elsewhere: PageElsewhere[];
 	chat: string | null;
 	/** 对话的整理: the conversations' folders and where each is (null: not read yet). */
 	chatLibrary: ChatLibraryShown | null;
@@ -142,6 +147,7 @@ function initialState(): ShellState {
 		].map((tab) => ({ ...tab, id: `side-tab-${tab.key}`, controls: `side-${tab.key}` })),
 		tab: 'files',
 		chats: null,
+		elsewhere: [],
 		chat: null,
 		chatLibrary: null,
 		chatUndo: null,
