@@ -33,6 +33,7 @@ import { bindTitleFocus } from './editor/block-menu';
 import { usePictureSizes } from './editor/figure-block';
 import { createRetainNoteEditor, type RetainNoteEditor } from './editor/retainnote-editor';
 import { createPeekEditor } from './wiring/peek-editor';
+import { followDevicesHere } from './wiring/devices-here';
 import { wireDatabases } from './wiring/databases';
 import { editorHosts } from './wiring/editor-host';
 import { WIDGET_ASK, WIDGET_START, type WidgetAsk, type WidgetStart } from '@blog/kernel/widget-events.ts';
@@ -695,6 +696,15 @@ const backlinks = createBacklinks(shell.querySelector<HTMLElement>('#page-backli
 
 // Something changed in blog/: the terminal, Finder or another editor (wiring/disk-changes.ts).
 followDisk(retainnote, { miniApps, windows, snapshot, backlinks, chat, library, refreshGit });
+// Who else has the RetainNote open, and what each looks at (wiring/devices-here.ts): this page's view said to them.
+followDevicesHere(() => {
+	if (shell.dataset.view === 'chat') {
+		const id = chat.aiPanel.current();
+		return id ? { kind: 'chat', id, title: chat.chatList.entry(id)?.title ?? '' } : { kind: 'other', title: '' };
+	}
+	if ((shell.dataset.view ?? 'editor') === 'editor' && session.slug) return { kind: 'article', slug: session.slug, title: openTitle };
+	return { kind: 'other', title: '' };
+});
 
 // 按意思搜 indexing in the background, under the search in the left column (wiring/indexing-progress.ts).
 showIndexingProgress();

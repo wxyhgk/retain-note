@@ -18,7 +18,7 @@ import { articleGlance, headingAnchors } from '@blog/markdown/articles/heading-a
  * @param {import('../api.mjs').RetainNoteApi} api
  * @param {import('./index.mjs').RetainNote} retainnote
  */
-export function articleRoutes(api, { site, blogRoot, articles, articleFilesText, history, manager, articleGit, library, codeFiles, watcher, appChanges, notesIndex, templates, semantic, conversations, chatDigest, chatLibrary, inbox, toReview, appearanceSettings, authorPrefs, openPage, mods }) {
+export function articleRoutes(api, { site, blogRoot, articles, articleFilesText, history, manager, articleGit, library, codeFiles, watcher, appChanges, notesIndex, templates, semantic, conversations, chatDigest, chatLibrary, inbox, toReview, appearanceSettings, authorPrefs, devicesHere, openPage, mods }) {
 	/** Who wrote each page's last version through the RetainNote (its page here or on another device). */
 	const writers = new LastWriters();
 	// What changes in blog/, as server-sent events: `data: [{"slug":"note","paths":["index.md"]}]`; a page app's
@@ -41,6 +41,8 @@ export function articleRoutes(api, { site, blogRoot, articles, articleFilesText,
 			// What follows the author (author-prefs.mjs): a preference set, `event: prefs` (`{"key":"favorites","value":[…],"from":"…"}`);
 			// a conversation's unsent words, `event: chat-draft` (`{"id":"…","text":"…","at":…,"from":"…"}`).
 			if (authorPrefs) stops.push(authorPrefs.subscribe(({ kind, ...event }) => send(event, kind === 'draft' ? 'chat-draft' : 'prefs')));
+			// Who has the RetainNote open and what each looks at (devices-here.mjs), `event: devices` (`{"pages":[…]}`).
+			if (devicesHere) stops.push(devicesHere.subscribe((pages) => send({ pages }, 'devices')));
 			// 待看 (articles/to-review.mjs), `event: review`: a page to look at, changed (`{"type":"page","slug":"…","page":{…}}`) or let go (`page: null`).
 			if (toReview) stops.push(toReview.subscribe((event) => send(event, 'review')));
 			// 改装 (mods/mods.mjs), `event: mods`: some changed, turned on or off (`{"names":["save-note"]}`): the page loads them again.

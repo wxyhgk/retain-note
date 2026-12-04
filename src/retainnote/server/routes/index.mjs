@@ -22,6 +22,7 @@ import { notionRoutes } from './notion.mjs';
 import { reachRoutes } from './reach.mjs';
 import { pluginRoutes } from './plugins.mjs';
 import { prefRoutes } from './prefs.mjs';
+import { deviceRoutes } from './devices.mjs';
 import { modsRoutes } from './mods.mjs';
 import { ruleExtensionRoutes } from './rule-extensions.mjs';
 import { qqRoutes } from './qq.mjs';
@@ -73,6 +74,7 @@ import { welcomeRoutes } from './welcome.mjs';
  * @property {import('../plugin-settings.mjs').PluginSettings} pluginSettings
  * @property {import('../locale-settings.mjs').LocaleSettings} localeSettings the language the RetainNote speaks
  * @property {import('../appearance-settings.mjs').AppearanceSettings} appearanceSettings
+ * @property {import('../devices-here.mjs').DevicesHere} [devicesHere] who has the RetainNote open (this machine's windows, other devices) and what each looks at
  * @property {import('../author-prefs.mjs').AuthorPrefs} authorPrefs what follows the author from device to device: the starred models, the left column, the unsent words
  * @property {import('../articles/reading-bookmarks.mjs').ReadingBookmarks} readingBookmarks 书签 in the margin: places in the articles, kept out of them
  * @property {import('../ai/ai-settings.mjs').AiSettings} aiSettings
@@ -154,6 +156,7 @@ export function retainnoteApi(retainnote) {
 	ruleExtensionRoutes(api, retainnote.ruleExtensions, retainnote.desktopReview, retainnote.startupReady?.ruleExtensions);
 	settingRoutes(api, retainnote);
 	prefRoutes(api, retainnote);
+	deviceRoutes(api, retainnote);
 	repoRoutes(api, retainnote);
 	notionRoutes(api, retainnote);
 	webRoutes(api, retainnote);

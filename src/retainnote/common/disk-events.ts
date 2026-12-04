@@ -147,6 +147,11 @@ export function watchPrefs(onEvent: (event: PrefEvent) => void, back: () => void
 	return listen('prefs', onEvent, back);
 }
 
+/** Listens for who has the RetainNote open and what each looks at (`devices`: server/devices-here.mjs); `back`, the line back after a loss. */
+export function watchDevicesHere(onEvent: (event: { pages: unknown[] }) => void, back: () => void): () => void {
+	return listen('devices', onEvent, back);
+}
+
 /** Listens for a conversation's unsent words changed, here or on another device. */
 export function watchDrafts(onEvent: (event: DraftEvent) => void, back: () => void): () => void {
 	return listen('chat-draft', onEvent, back);
