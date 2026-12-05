@@ -29,7 +29,7 @@ export function watchAppearance(onUpdate: (value: unknown) => void, refresh: () 
  * Listens to the server for changes in `blog/`, from the terminal, Finder
  * or anything else.
  */
-export function watchDisk(onChange: (changes: DiskChange[]) => void): () => void {
+export function watchDisk(onChange: (changes: DiskChange[]) => void, onReset: () => void): () => void {
 	const heard = (event: MessageEvent) => {
 		let changes: DiskChange[];
 		try {
@@ -39,8 +39,13 @@ export function watchDisk(onChange: (changes: DiskChange[]) => void): () => void
 		}
 		onChange(changes);
 	};
-	news().addEventListener('message', heard);
-	return () => news().removeEventListener('message', heard);
+	const source = news();
+	source.addEventListener('message', heard);
+	source.addEventListener('disk-reset', onReset);
+	return () => {
+		source.removeEventListener('message', heard);
+		source.removeEventListener('disk-reset', onReset);
+	};
 }
 
 /** Listens for a page app's files changed (its windows load it again), by the app's id. */

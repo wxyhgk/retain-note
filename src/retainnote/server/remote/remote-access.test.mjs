@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { connect as tlsConnect } from 'node:tls';
@@ -12,6 +12,8 @@ import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import { AgentSessions } from '@blog/agents/agent-sessions.mjs';
 import { ChatStore } from '@blog/agents/chat-store.mjs';
 import { RetainNoteApi } from '../api.mjs';
+import { BlogWatcher } from '../articles/blog-watcher.mjs';
+import { atomicWriteText } from '../files/atomic-write.mjs';
 import { articleRoutes } from '../routes/articles.mjs';
 import { conversationRoutes } from '../routes/conversations.mjs';
 import { reachableAddresses, RemoteAccess } from './remote-access.mjs';
@@ -104,13 +106,16 @@ async function follow(t, remote, path, headers) {
 		close: () => response.destroy(),
 		async next(matches) {
 			let name = '';
+			let id = '';
 			for (let next = await lines.next(); !next.done; next = await lines.next()) {
 				const line = next.value;
 				if (line.startsWith('event: ')) name = line.slice(7);
+				if (line.startsWith('id: ')) id = line.slice(4);
 				if (line.startsWith('data: ')) {
 					const data = JSON.parse(line.slice(6));
-					if (matches(data, name)) return data;
+					if (matches(data, name, id)) return data;
 					name = '';
+					id = '';
 				}
 			}
 			assert.fail('Event stream ended before the expected event');
@@ -201,6 +206,54 @@ test('paired devices share a conversation and catch up after reconnecting', { ti
 	assert.equal(deleted.status, 200, deleted.text);
 	await reconnectedList.next(listChanged);
 	assert.deepEqual(JSON.parse((await ask(remote, { path: `${root}/conversations`, headers: b })).text).conversations, []);
+});
+
+test('the paired device stream replays missed article changes and resets an expired cursor', { timeout: 15_000 }, async (t) => {
+	let blogRoot;
+	const { remote } = await fixture(t, async (t, folder) => {
+		blogRoot = join(folder, 'blog');
+		await mkdir(join(blogRoot, 'note'), { recursive: true });
+		await writeFile(join(blogRoot, 'note', 'index.md'), 'Before');
+		const api = new RetainNoteApi();
+		const watcher = new BlogWatcher(blogRoot);
+		const stop = watcher.subscribe(() => {}); // The text index keeps watching when every device disconnects.
+		articleRoutes(api, { blogRoot, articles: { list: async () => [] }, watcher, appChanges: { subscribe: () => () => {} } });
+		const server = createServer((request, response) => void api.handle(request, response));
+		await new Promise((done) => server.listen(0, '::1', done));
+		t.after(() => {
+			stop();
+			server.closeAllConnections();
+			server.close();
+		});
+		return server.address().port;
+	});
+	await remote.setEnabled(true);
+	const { code } = await remote.pairingCode();
+	const { key } = JSON.parse((await pair(remote, code)).text);
+	const headers = { Cookie: `retainnote_device=${key}` };
+	const path = '/api/retainnote/events';
+	const device = await follow(t, remote, path, headers);
+	let cursor;
+	await device.next((_data, name, id) => {
+		if (name !== 'disk-cursor') return false;
+		cursor = id;
+		return true;
+	});
+	assert.ok(cursor);
+	device.close();
+
+	const otherDevice = await follow(t, remote, path, headers);
+	await atomicWriteText(join(blogRoot, 'note', 'index.md'), 'After');
+	const changedNote = (event) => Array.isArray(event) && event.some(({ slug, paths }) => slug === 'note' && paths.includes('index.md'));
+	const live = await otherDevice.next(changedNote);
+	otherDevice.close();
+
+	const reconnected = await follow(t, remote, path, { ...headers, 'Last-Event-ID': cursor });
+	assert.deepEqual(await reconnected.next(changedNote), live);
+	reconnected.close();
+	const expired = await follow(t, remote, path, { ...headers, 'Last-Event-ID': 'previous-server:20' });
+	await expired.next((_data, name, id) => name === 'disk-reset' && Boolean(id) && id !== cursor);
+	expired.close();
 });
 
 test('off until turned on; on, it shows where it is, and its certificate’s fingerprint', async (t) => {
