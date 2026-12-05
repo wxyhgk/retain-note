@@ -6,7 +6,10 @@ import { cn } from '@retainnote/lib/utils';
 import { Button } from '@retainnote/ui/button';
 import { showContextMenu } from '../common/context-menu';
 import { timeAgo } from '../common/time-ago';
-import { shell, useActions, useShell, type View } from './shell-state';
+import { useActions, useShell, type View } from './shell-state';
+import { toggleSidebar } from './sidebar-edge';
+import { SIDEBAR_KEY } from './sidebar-sizes';
+import { keyHint } from '@blog/editor-kit/key-hint.ts';
 
 /** What the bar calls a view other than the article's. */
 function viewName(view: Exclude<View, 'editor'>): string {
@@ -46,8 +49,9 @@ export function TopBar({ siteTitle }: { siteTitle: string }) {
 				<IconButton
 					id="toggle-sidebar"
 					aria-label={sidebarCollapsed ? t('展开侧边栏') : t('收起侧边栏')}
+					title={`${sidebarCollapsed ? t('展开侧边栏') : t('收起侧边栏')} (${keyHint(SIDEBAR_KEY)})`}
 					aria-pressed={sidebarCollapsed}
-					onClick={() => shell.set({ sidebarCollapsed: !sidebarCollapsed })}
+					onClick={toggleSidebar}
 				>
 					<PanelLeft aria-hidden />
 				</IconButton>

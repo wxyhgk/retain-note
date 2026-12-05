@@ -32,6 +32,8 @@ export type ArticleListHost = {
 	moveTo(slugs: string[]): void;
 	/** Several pages to the trash, with the pages under them. */
 	removeMany(articles: ArticleSummary[]): void;
+	/** A page's title, typed in the list (double-click, F2), as if typed in its header. */
+	rename?(article: ArticleSummary, title: string): void;
 	/** 常用: whether a page is starred; starred, or no longer. */
 	isFavorite?(slug: string): boolean;
 	toggleFavorite?(slug: string): void;

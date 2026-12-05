@@ -30,7 +30,7 @@
 - **测试**：`tests/e2e/page-tree.spec.ts`
 
 ### 用键盘操作页面树
-- **怎么用**：焦点在页面树上时，↑↓ 换页，→ 展开或进到第一个子页面，← 收起或回到上级，回车打开，⌫ 删除，菜单键（或 ⇧F10）打开右键菜单。
+- **怎么用**：焦点在页面树上时，↑↓ 换页，→ 展开或进到第一个子页面，← 收起或回到上级，回车打开，F2 改标题，⌫ 删除，菜单键（或 ⇧F10）打开右键菜单。
 - **代码**：`src/retainnote/pages/tree/PageTree.tsx`（`keyDown`）
 - **测试**：`tests/e2e/page-tree.spec.ts`
 
@@ -58,6 +58,11 @@
 - **怎么用**：页面树里右键子页面 →「并入上级页面…」：它的内容作为一节回到上级，替换指向它的链接，图片和文件一起回去（重名的自动改名），它的子页面挂到上级下面，它自己进回收站；上级改之前的样子存进历史版本。
 - **代码**：`src/retainnote/pages/article-actions.ts`（`merge`）
 - **测试**：`tests/e2e/split-page.spec.ts`
+
+### 在页面树里改标题
+- **怎么用**：页面树里双击一页（或右键「重命名」、焦点在那一行时按 F2），标题变成输入框，选中原来的字；↩ 或点别处保存，Esc 不改。和在页头改标题一样：别的页面里文字和旧标题一样、指向它的链接跟着改，文件夹名（网址）不变。双击的第一下照常打开这一页（只打开一次），单击打开、拖动移动都不受影响。照 Ramet 的 `PageTree.tsx`。
+- **代码**：`src/retainnote/pages/tree/PageTree.tsx`（`naming`、`NameInput`）、`src/retainnote/wiring/pages.ts`（`retitle`：开着的那页经页头 `setTitle` 保存，别的页用同一个 `updateRetainNoteFrontmatter` 写进文件，走 `PUT /articles/:slug`）
+- **测试**：`tests/e2e/ramet-nav.spec.ts`
 
 ### 改标题和页面网址
 - **怎么用**：直接改页面顶上的标题；别的页面里文字和旧标题一样、指向它的链接会跟着改。页面的文件夹名是自动起的，发布时按标题换成可读的网址（中文转拼音），已经发布的不再改。
@@ -151,6 +156,11 @@
 - **代码**：`src/retainnote/shell/Sidebar.tsx`（`Sidebar`、`useSwipe`）、`src/retainnote/shell/TopBar.tsx`
 - **测试**：`tests/e2e/sidebar-layout.spec.ts`
 
+### 左栏宽度、收起和从边上滑出
+- **怎么用**：拖左栏右边缘改宽窄（180–480px，记在这台电脑的浏览器里，下次打开还是这么宽；双击边缘恢复默认，焦点在边缘上时 ← → 一次 24px）。⌘\（别的系统 Ctrl+\）或顶栏最左的按钮收起、展开左栏。收起后鼠标移到窗口最左边（顶栏下面），左栏以浮层滑出来，能照常点页面、右键；鼠标离开就滑回去（右键菜单开着、正在改名时不回去）；用 ⌘\ 收起时鼠标正在左边缘，要先离开再回来才滑出。窗口窄于 720px 时左栏是抽屉，不能拖、不滑出。照 Ramet 的 `App.tsx`、`sidebar.css`。
+- **代码**：`src/retainnote/shell/sidebar-edge.ts`（`sidebarEdge`、`toggleSidebar`）、`src/retainnote/shell/sidebar-sizes.ts`、`src/retainnote/page/retainnote-page.css`（`.sidebar-resizer`、`.sidebar-zone`、`.sidebar-peek`）、`src/retainnote/page/render.tsx`（打开前先按记下的宽度排好）、`src/retainnote/wiring/keys.ts`
+- **测试**：`tests/e2e/ramet-nav.spec.ts`、`tests/recent-pages.test.ts`（宽度上下限）
+
 ### 常用
 - **怎么用**：顶栏的 ☆ 或页面菜单「加入常用」，这一页就出现在左栏「常用」下面；拖动调整顺序，右键「移出常用」。只记在这台电脑的浏览器里。
 - **代码**：`src/retainnote/pages/favorites.ts`、`src/retainnote/shell/Sidebar.tsx`（`Favorites`）
@@ -179,9 +189,9 @@
 ## ⌘K 搜索和命令
 
 ### ⌘K 搜页面
-- **怎么用**：⌘K（或 ⌘P，或点左栏搜索框）打开搜索：先列标题对上的页面（拼音全拼、首字母、打一半都行），再列正文里有这些字的页面（带上那一行），AI 对话也在里面；回车打开。编辑器里选中文字时 ⌘K 是加链接。
-- **代码**：`src/retainnote/shell/dialogs/QuickFindDialog.tsx`、`src/retainnote/shell/dialogs/Finder.tsx`、`src/retainnote/common/fuzzy-find.ts`、`src/retainnote/wiring/keys.ts`
-- **测试**：`tests/e2e/navigation.spec.ts`、`tests/fuzzy-find.test.ts`
+- **怎么用**：⌘K（或 ⌘P，或点左栏搜索框）打开搜索：什么都没打时，先列「最近打开」（这台电脑上最近打开过的页面，最新的在前，最多 8 个，不含正开着的和已经删掉的），再列「页面」；打字后先列标题对上的页面（拼音全拼、首字母、打一半都行），再列正文里有这些字的页面（带上那一行），AI 对话也在里面；回车打开。编辑器里选中文字时 ⌘K 是加链接。
+- **代码**：`src/retainnote/shell/dialogs/QuickFindDialog.tsx`、`src/retainnote/shell/dialogs/Finder.tsx`（`group`：分组的小标题）、`src/retainnote/state/recent-pages.ts`（`recentAmong`；页面换了文件夹名时 `renameRecent` 跟着改）、`src/retainnote/common/fuzzy-find.ts`、`src/retainnote/wiring/keys.ts`
+- **测试**：`tests/e2e/navigation.spec.ts`、`tests/e2e/ramet-nav.spec.ts`、`tests/fuzzy-find.test.ts`、`tests/recent-pages.test.ts`
 
 ### ⌘K 搜附件和资料库里的文字
 - **怎么用**：⌘K 里按文件里面的字找：页面 img/、assets/ 里的 Word、PowerPoint、Excel、PDF、文本文件，和资料库里的文件；选中就打开那一页或资料库里的那个文件。还没读完时会写「结果可能不全」。
@@ -199,7 +209,7 @@
 - **测试**：`tests/e2e/templates.spec.ts`、`tests/e2e/theme.spec.ts`
 
 ### 全局快捷键
-- **怎么用**：⌘K / ⌘P 搜索，⌘S 保存，⌘[ / ⌘] 后退前进，⌘F 在这篇里查找，⌘⇧F 在全部页面里查找替换；Mac 应用里还有 ⌘= ⌘- ⌘0 缩放、⌘W 关窗、⌘Q 退出。快捷键不能自己改。
+- **怎么用**：⌘K / ⌘P 搜索，⌘S 保存，⌘[ / ⌘] 后退前进，⌘F 在这篇里查找，⌘⇧F 在全部页面里查找替换，⌘\ 收起、展开左栏；Mac 应用里还有 ⌘= ⌘- ⌘0 缩放、⌘W 关窗、⌘Q 退出。快捷键不能自己改。
 - **代码**：`src/retainnote/wiring/keys.ts`（`bindPageKeys`），键的名字在 `src/retainnote/common/shortcuts.ts`（`APP_KEYS`）
 
 ### 快捷键列表

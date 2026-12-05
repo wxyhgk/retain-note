@@ -9,9 +9,10 @@ import { GlyphIcon } from '@retainnote/ui/glyph-icon';
 
 /**
  * A line of a finder: an icon, a title, a line under it; what was typed marked in both, or where `marks` and
- * `snippetMarks` say ([start, end) in the title, the line under it: a title found by its pinyin, `zb` in 周报).
+ * `snippetMarks` say ([start, end) in the title, the line under it: a title found by its pinyin, `zb` in 周报). `group`:
+ * the heading it is listed under (最近打开), written over the first line of each.
  */
-export type FinderRow = { key: string; icon: string; title: string; where?: string; snippet?: string; drive?: boolean; long?: boolean; marks?: Array<[number, number]>; snippetMarks?: Array<[number, number]> };
+export type FinderRow = { key: string; icon: string; title: string; where?: string; snippet?: string; drive?: boolean; long?: boolean; marks?: Array<[number, number]>; snippetMarks?: Array<[number, number]>; group?: string };
 
 /** `text` with each word of `needle` in it marked, or the ranges given. */
 function Marked({ text, needle, ranges }: { text: string; needle: string; ranges?: Array<[number, number]> }) {
@@ -132,7 +133,12 @@ export function Finder({
 						{aside}
 					</label>
 					<CommandList id={`${id}-results`} className="max-h-[min(60vh,520px)] p-1.5">
-						{rows.map((row) => (
+						{rows.map((row, at) => [
+							row.group && row.group !== rows[at - 1]?.group && (
+								<div key={`group:${row.group}:${at}`} role="presentation" className="quick-find-group px-2.5 pt-2 pb-1 text-(length:--retainnote-fs-caption) font-medium text-muted-foreground">
+									{row.group}
+								</div>
+							),
 							<CommandItem key={row.key} value={row.key} className="quick-find-item items-start gap-2.5 rounded-sm px-2.5 py-2" onSelect={() => onChoose(row.key)}>
 								<span className={cn('quick-find-icon w-5 flex-none text-center text-muted-foreground', row.drive && 'is-drive')} title={row.drive ? t('资料库') : undefined}>
 									<GlyphIcon icon={row.icon || '▤'} />
@@ -148,8 +154,8 @@ export function Finder({
 										</span>
 									)}
 								</span>
-							</CommandItem>
-						))}
+							</CommandItem>,
+						])}
 						{!rows.length && <CommandPrimitive.Empty className="quick-find-empty px-2.5 py-[18px] text-center text-(length:--retainnote-fs-ui) text-muted-foreground">{empty}</CommandPrimitive.Empty>}
 					</CommandList>
 				</Command>

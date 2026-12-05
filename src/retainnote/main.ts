@@ -70,6 +70,7 @@ import { createMiniApps } from './panels/mini-apps';
 import { showToast } from './common/toast';
 import { createTopBar } from './shell/top-bar';
 import { mountShell } from './shell/mount';
+import { toggleSidebar } from './shell/sidebar-edge';
 import { shell as shellState, type View } from './shell/shell-state';
 import { openDialog } from './shell/dialogs/Dialogs';
 import { confirmPublish, createQuickFind, openSettings, provideMemory, providePageOpener, providePlugins, searchChats } from './shell/dialogs/ask';
@@ -280,6 +281,7 @@ const articleList = createArticleList(shell.querySelector<HTMLElement>('.article
 	createChild: (article) => void pages.newPage(article.slug),
 	createDatabase: (article) => void pages.newDatabase(article.slug),
 	merge: (article) => void articleActions.merge(article),
+	rename: (article, title) => void pages.retitle(article.slug, title),
 	// On disk, the open article too (saved first): what changes is its properties alone, which it takes in quietly.
 	move: (slugs, parent, place) => void pages.movePages(slugs, parent, place),
 	moveTo: (slugs) => {
@@ -729,6 +731,8 @@ showIndexingProgress();
 
 const quickFind = createQuickFind({
 	articles: () => articleList.articles(),
+	// Not among 最近打开: the page open.
+	current: () => session.slug,
 	// The `#` of 链接到页面: a page's headings, with the blog's ids for them.
 	headings: async (slug) => (await articleGlance(slug)).headings,
 	open: (slug, text) => pages.openAt(slug, text),
@@ -823,6 +827,7 @@ bindPageKeys(session, {
 		const selected = view && !view.state.selection.empty ? view.state.doc.textBetween(view.state.selection.from, view.state.selection.to, ' ') : '';
 		findEverywhere(selected.includes('\n') ? '' : selected);
 	},
+	toggleSidebar,
 });
 
 function showInitialArticleError(error: unknown): void {

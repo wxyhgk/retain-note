@@ -4,6 +4,7 @@ import { t } from '@blog/i18n/index.mjs';
 import { blockActionItems } from '@blog/editor-kit/blocks/block-actions.ts';
 import { INLINE_MARKS } from '@blog/editor-kit/inline-marks.ts';
 import { INLINE_FORMULA_KEY } from '@blog/editor-kit/math/inline-math.ts';
+import { SIDEBAR_KEY } from '../shell/sidebar-sizes';
 
 /**
  * The RetainNote's keys, and the list of them in 设置 › 通用 › 快捷键 (ShortcutSettings.tsx), from the same names: keys
@@ -25,6 +26,8 @@ export const APP_KEYS = {
 	save: ['Mod-s', 'Mod-Enter'],
 	/** 对话管理 (wiring/ai-chat.ts). */
 	manageChats: 'Mod-Shift-o',
+	/** The left column folded or unfolded (shell/sidebar-edge.ts), as Notion's and Ramet's ⌘\. */
+	toggleSidebar: SIDEBAR_KEY,
 } as const;
 
 /** The editor's, bound by the RetainNote (editor/block-key-plugins.ts, retainnote-editor.ts). */
@@ -96,6 +99,7 @@ export function shortcutGroups(commands: readonly KeyedCommand[] = []): Shortcut
 				{ label: t('在这一页里查找替换'), keys: [APP_KEYS.findInArticle] },
 				{ label: t('在全部页面里查找替换'), keys: [APP_KEYS.findEverywhere] },
 				{ label: t('对话管理'), keys: [APP_KEYS.manageChats] },
+				{ label: t('收起、展开左边栏'), keys: [APP_KEYS.toggleSidebar] },
 			],
 		},
 		{

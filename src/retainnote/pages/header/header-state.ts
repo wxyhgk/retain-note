@@ -123,6 +123,8 @@ export function createHeaderState(host: PageHeaderHost) {
 		setWide: (value: boolean): boolean => edit({ wide: value }, false),
 		/** The page's headings numbered, or not; false when the properties cannot be saved now. */
 		setNumbered: (value: boolean): boolean => edit({ numbered: value }, false),
+		/** A title given elsewhere (the page tree's, double-clicked): as if typed here; false when it cannot be saved now. */
+		setTitle: (title: string): boolean => edit({ title }, false),
 		/** The caret at the end of the title, from the start of the body. */
 		focusTitle(): void {
 			const title = document.querySelector<HTMLTextAreaElement>('#article-title-input');
