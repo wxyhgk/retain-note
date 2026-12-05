@@ -312,7 +312,7 @@ export function conversationRoutes(api, { blogRoot, conversations, answerRenderi
 	});
 	// The last turn, gone wrong or stopped, gone on with where it was (重试, 继续): nothing said again.
 	api.post('/conversations/:id/again', async ({ params, request }) => {
-		const session = await awake(params.id);
+		const session = await awake(params.id, { retry: true });
 		session.again();
 		markDesktopTurn?.(session, !request.headers['x-retainnote-remote']);
 		return reply(202, { id: params.id });
