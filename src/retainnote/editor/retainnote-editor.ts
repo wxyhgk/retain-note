@@ -20,7 +20,9 @@ import { Fragment, Slice, type Node as ProseNode } from '@milkdown/prose/model';
 import { EditorState, Plugin, PluginKey, TextSelection, type Transaction } from '@milkdown/prose/state';
 import { Decoration, DecorationSet, type EditorView } from '@milkdown/prose/view';
 import { $prose, callCommand, insert } from '@milkdown/utils';
-import { closeHistory } from '@milkdown/prose/history';
+import { undoBoundary } from '@blog/editor-kit/undo-boundary.ts';
+import { bindCollab, isBound, unbindCollab, type CollabBind } from './collab-binding';
+import { undoPlugins } from './undo';
 import { languages as codeMirrorLanguages } from '@codemirror/language-data';
 import { codeIndentByContent } from './code-indent';
 import '@milkdown/crepe/theme/common/style.css';
@@ -141,7 +143,15 @@ export type RetainNoteEditor = {
 	 */
 	/** Shows a body (book-window.ts for a book's); `again`: the article open, shown anew where it was. Resolves with its Markdown. */
 	/** `key`: which article it is (its slug): one shown before, unchanged since, comes back with its undo history (⌘Z). */
-	mount(body: string, again?: boolean, options?: { windowed?: boolean; from?: number; key?: string }): Promise<string>;
+	/**
+	 * `collab`: 实时协同, asked for the shared document to bind the body to (null: none, shown as written), while
+	 * nothing is reported yet; not for a book's window. The body then shows the shared document, all of it at once.
+	 */
+	mount(body: string, again?: boolean, options?: { windowed?: boolean; from?: number; key?: string; collab?: () => Promise<CollabBind | null> }): Promise<string>;
+	/** Whether the body shown is bound to a shared document (实时协同). */
+	shared(): boolean;
+	/** The body no longer bound to a shared document: what it shows stays, as this page's own. */
+	unshare(): void;
 	/** A book's: where its window starts in it (characters before it); null for an article held whole. */
 	bookStart(): number | null;
 	/** A book's headings, all of them (the outline's); null for an article held whole. */
@@ -208,6 +218,9 @@ const LINK_COPY = {
 	copyButton:
 		'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>',
 };
+
+/** The fork's: Crepe made without its own undo (`history: false`); spread, the npm types not knowing it. */
+const WITHOUT_HISTORY = { history: false };
 
 const writers = new WeakMap<Crepe, (doc: ProseNode) => string>();
 
@@ -665,7 +678,10 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 	 * Made once, and again only when they change: the other articles are shown in it (showDocument).
 	 */
 	async function make(blocks: Awaited<ReturnType<typeof pluginBlocks>>, commands: Awaited<ReturnType<typeof pluginSlashCommands>>, opening: string): Promise<void> {
-		if (crepe) await crepe.destroy();
+		if (crepe) {
+			unshare();
+			await crepe.destroy();
+		}
 		// States of another editor: not to be given to this one.
 		keptStates.clear();
 		madeWith = null;
@@ -742,6 +758,8 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 		crepe = new Crepe({
 			root,
 			defaultValue: opening,
+			// Undo is the RetainNote's (undo.ts): ProseMirror's, or Yjs's on a page of 实时协同.
+			...WITHOUT_HISTORY,
 			features: {
 				[CrepeFeature.TopBar]: false,
 				[CrepeFeature.AI]: false,
@@ -841,6 +859,7 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 				} as never,
 			},
 		});
+		crepe.editor.use(undoPlugins);
 		for (const block of blocks) if (block.milkdown) crepe.editor.use(block.milkdown as never);
 		// A heading's section folded away, or shown alone (heading-fold.ts): ahead of the margin's box-select, its arrow
 		// being in the margin; and of the keys, for Esc.
@@ -1011,11 +1030,12 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 	 * `from` (an offset in it), unless `windowed` is false (to be reviewed, all of it). Resolves with the Markdown the
 	 * editor writes for all of the body.
 	 */
-	async function mount(fullBody: string, again = false, { windowed = true, from = 0, key }: { windowed?: boolean; from?: number; key?: string } = {}): Promise<string> {
+	async function mount(fullBody: string, again = false, { windowed = true, from = 0, key, collab }: { windowed?: boolean; from?: number; key?: string; collab?: () => Promise<CollabBind | null> } = {}): Promise<string> {
 		const opened = windowed && isBook(fullBody) ? BookText.open(fullBody, again && book ? book.start : from) : null;
 		const shownBook = (book = opened?.book ?? null);
 		const body = opened?.window ?? fullBody;
-		const markdown = await mountShown(body, again, opened ? undefined : key);
+		// A book's window is never shared (实时协同): its text round the window is not in the editor.
+		const markdown = await mountShown(body, again, opened ? undefined : key, opened ? undefined : collab);
 		// A book's window: its formulas drawn near the screen only at once (near-screen.ts), the rest a few at a frame.
 		const element = root.querySelector<HTMLElement>('.ProseMirror');
 		if (element && book === shownBook) setReach(element, book ? BOOK_REACH : null);
@@ -1024,7 +1044,7 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 		return shownBook ? shownBook.full(markdown) : markdown;
 	}
 
-	async function mountShown(body: string, whole: boolean, key?: string): Promise<string> {
+	async function mountShown(body: string, wholeAsked: boolean, key?: string, collab?: () => Promise<CollabBind | null>): Promise<string> {
 		mounting = true;
 		const showing = ++shownCount;
 		// What was being done for the article before (left while it was put in) is over.
@@ -1033,6 +1053,16 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 		let mounted: Crepe;
 		/** Where the first part ends, as shown: the next goes there. */
 		let firstEnd = 0;
+		// The article shown before kept with its undo (keptStates), before its body is let go of a shared document.
+		if (crepe && madeWith) keepShown(crepe);
+		shownKeepable = false;
+		// The article before no longer shared (its plugins off before another state is made with them).
+		unshare();
+		// 实时协同: the shared document joined first (nothing reported meanwhile: `mounting`), then shown all at once.
+		const shared = collab ? await collab().catch(() => null) : null;
+		// Another article shown meanwhile: it is the one being shown (and `mounting` is its own).
+		if (showing !== shownCount) return body;
+		const whole = wholeAsked || shared !== null;
 		// Browser tests show short articles a part at a time too, in small parts.
 		const sizes = { from: IN_PARTS, first: FIRST_PART, rest: PART, ...(window as { RETAINNOTE_PARTS?: object }).RETAINNOTE_PARTS };
 		const parts = !whole && body.length > sizes.from ? bodyParts(body, sizes.first, sizes.rest) : null;
@@ -1053,14 +1083,16 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 			// drawing: made with it, its blocks were made outside it (the editor is made over a few moments).
 			if (!same) await make(blocks, commands, host.drawing ? '' : opening);
 			if (same || host.drawing) {
-				if (same) keepShown(crepe!);
 				const doc = readDocument(crepe!, opening);
-				const kept = inParts || !same ? null : keptFor(key, doc);
+				const kept = inParts || !same || shared ? null : keptFor(key, doc);
 				if (kept) showKept(crepe!, kept);
 				else showDocument(crepe!, doc);
 			}
+			// Shared: the body bound to the shared document, which it then shows (filled from what is shown, if this
+			// page seeds it). Not kept with its undo when left (its undo is Yjs's, over the others' edits too).
+			if (shared) crepe!.editor.action((ctx) => bindCollab(ctx, shared));
 			shownKey = key ?? null;
-			shownKeepable = !inParts && !book;
+			shownKeepable = !inParts && !book && !shared;
 			mounted = crepe!;
 			applyLibrary();
 			mounted.editor.action((ctx) => {
@@ -1293,7 +1325,7 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 				if (!reached(tr.doc)) tr = view.state.tr.replaceWith(0, doc.content.size, next.content);
 			}
 			// A step of its own to undo, not joined to what was typed just before.
-			if (undoable) closeHistory(tr);
+			if (undoable) undoBoundary(view.state, tr);
 			else tr.setMeta('addToHistory', false);
 			tr.setMeta(OWN_CHANGE, true);
 			stayingPut(view, () => view.dispatch(tr));
@@ -1397,6 +1429,11 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 	/** The whole body as the editor holds it now, a book's window and all. */
 	const wholeNow = (): string => (crepe ? whole(markdownOf(crepe)) : '');
 
+	/** The body no longer bound to a shared document (实时协同), what it shows kept. */
+	function unshare(): void {
+		crepe?.editor.action((ctx) => unbindCollab(ctx));
+	}
+
 	return {
 		bookStart: () => book?.start ?? null,
 		bookHeadings: () => (book ? bookHeadings(wholeNow()) : null),
@@ -1446,6 +1483,14 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 			applyLibrary();
 		},
 		mount,
+		shared() {
+			try {
+				return crepe?.editor.action((ctx) => isBound(ctx.get(editorViewCtx))) ?? false;
+			} catch {
+				return false;
+			}
+		},
+		unshare,
 		focusStart,
 		startNewBlock,
 		settle: report,

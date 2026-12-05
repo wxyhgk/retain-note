@@ -7,7 +7,8 @@ import { refuse } from './api.mjs';
 
 /**
  * What follows the author, not the device (其他设备访问: the Mac, an iPad, another browser all talk to this server): the
- * models starred in the AI panel (`favorites`), the left column as it was customized (`sidebarLayout`), kept in the
+ * models starred in the AI panel (`favorites`), the left column as it was customized (`sidebarLayout`), 实时协同 on or off
+ * (`liveCollab`), kept in the
  * settings file under `authorPrefs`; and the words written to each conversation and not sent (its draft), kept beside
  * the conversations (`chats/drafts.json`). Every device may change them (they are the author). Whoever follows (the
  * page, by /api/retainnote/events) is told of each change, with the device that made it (`from`), so that it can let
@@ -32,6 +33,8 @@ const PREFS = {
 	/** The left column's pinned functions, in order: `{ pinned: [key] }` (shell/sidebar-layout.ts). */
 	sidebarLayout: (value) =>
 		Boolean(value) && typeof value === 'object' && !Array.isArray(value) && Array.isArray(value.pinned) && value.pinned.length <= LIST_MAX && value.pinned.every(shortString),
+	/** 实时协同（试验）: pages open in several places edited together (server/collab/, wiring/live-collab.ts). */
+	liveCollab: (value) => typeof value === 'boolean',
 };
 
 export const PREF_KEYS = Object.keys(PREFS);

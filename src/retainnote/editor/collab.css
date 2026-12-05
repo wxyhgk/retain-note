@@ -1,0 +1,26 @@
+/*
+ * 实时协同: another window's or device's caret in the article, in its colour (collab/live-page.ts), its name over it;
+ * what it has selected, tinted the same (y-prosemirror's `ProseMirror-yjs-selection`, its colour set inline).
+ */
+.ProseMirror .ProseMirror-yjs-cursor {
+	position: relative;
+	margin-left: -1px;
+	margin-right: -1px;
+	border-left: 2px solid;
+	word-break: normal;
+	pointer-events: none;
+}
+.ProseMirror .ProseMirror-yjs-cursor > .retainnote-peer-name {
+	position: absolute;
+	left: -2px;
+	bottom: 100%;
+	padding: 1px 5px;
+	border-radius: var(--retainnote-radius-xs, 3px) var(--retainnote-radius-xs, 3px) var(--retainnote-radius-xs, 3px) 0;
+	color: #fff;
+	font: 500 var(--retainnote-fs-caption, 12px) / 1.4 var(--font-text, system-ui);
+	font-style: normal;
+	letter-spacing: 0;
+	white-space: nowrap;
+	user-select: none;
+	-webkit-user-select: none;
+}

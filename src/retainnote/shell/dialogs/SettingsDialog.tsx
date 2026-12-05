@@ -268,7 +268,7 @@ function GeneralPage({ models, onCheap }: { models: ModelsHost | null; onCheap()
 				title={t('编辑')}
 				about={
 					<>
-						{t('在页面里打字时的帮手：括号和引号自动配对、中英文之间自动加空格。存在这个浏览器里，马上生效')}
+						{t('在页面里打字时的帮手：括号和引号自动配对、中英文之间自动加空格（存在这个浏览器里，马上生效）；和别的窗口、设备一起写同一页（实时协同，试验）')}
 						<br />
 						{ALWAYS_TYPED()}
 					</>

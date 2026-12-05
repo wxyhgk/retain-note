@@ -16,6 +16,7 @@ export type { PrefKey };
 export const PREF_LOCAL: Record<PrefKey, string> = {
 	favorites: 'retainnote.ai.favorites',
 	sidebarLayout: 'retainnote.sidebar.layout',
+	liveCollab: 'retainnote.live-collab',
 };
 const KEYS = Object.keys(PREF_LOCAL) as PrefKey[];
 
