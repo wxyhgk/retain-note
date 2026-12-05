@@ -60,3 +60,9 @@
 #article-list .article-list-empty { margin: 28px 12px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); line-height: var(--retainnote-lh-text); text-align: center; }
 /* Until the editor has the article (page-snapshot.ts), as the editor's: no empty list. */
 .retainnote-shell:not([data-ready]) #article-list { visibility: hidden; }
+/* A page's title typed in place (pages/tree/PageTree.tsx: double-click, F2, 重命名): a field over the row's words, the row's buttons away meanwhile. */
+#article-list .page-row.is-naming { box-sizing: border-box; cursor: default; }
+#article-list .page-item.is-naming .page-row { padding-right: 8px; }
+#article-list .page-item.is-naming .page-add, #article-list .page-item.is-naming .page-more { display: none; }
+#article-list .page-rename { grid-column: 2 / -1; min-width: 0; height: 24px; margin: 0; padding: 0 6px; border: 0; border-radius: var(--retainnote-radius-xs); background: var(--surface); box-shadow: inset 0 0 0 1px var(--retainnote-line-strong); color: rgb(var(--black)); font: inherit; font-size: var(--retainnote-fs-body); font-weight: 400; outline: none; }
+#article-list .page-rename:focus { box-shadow: inset 0 0 0 1px rgb(var(--gray-dark)); }

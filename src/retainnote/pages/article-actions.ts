@@ -7,6 +7,7 @@ import { showToast } from '../common/toast.ts';
 import { openDialog } from '../shell/dialogs/Dialogs';
 import type { DeletePageChoice } from '../shell/dialogs/AskDialogs';
 import { renameFavorite } from './favorites';
+import { renameRecent } from '../state/recent-pages.ts';
 
 /** An article deleted just before the page went empty, to offer back once it is shown again. */
 const PENDING_UNDO = 'retainnote-deleted-article';
@@ -111,6 +112,8 @@ export function createArticleActions(host: ArticleActionsHost) {
 			}
 			// Still starred (常用), by its new name.
 			renameFavorite(article.slug, to);
+			// And among the pages opened last (⌘K's 最近打开), by it.
+			renameRecent(article.slug, to);
 			await host.reload();
 			if (open) await host.open(to);
 			return { relinked };

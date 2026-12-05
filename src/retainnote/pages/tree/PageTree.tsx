@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react';
 
-import { ArrowUpToLine, ChevronRight, Columns2, Copy, Ellipsis, FileText, FolderInput, GitCommitHorizontal, Merge, Plus, Star, Table2, Trash2 } from 'lucide-react';
+import { ArrowUpToLine, ChevronRight, Columns2, Copy, Ellipsis, FileText, FolderInput, GitCommitHorizontal, Merge, PencilLine, Plus, Star, Table2, Trash2 } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { showContextMenu, type MenuItem } from '../../common/context-menu';
@@ -14,6 +14,7 @@ type DropZone = 'before' | 'into' | 'after';
 /** What a page dragged in the list carries: its folder name. */
 import { PAGE_DRAG_TYPE as DRAGGED_TYPE, PAGES_DRAG_TYPE } from '../../common/page-drag';
 import { arriveNew } from '../../ui/arrive';
+import { NameInput } from '../../shell/chat-ui';
 
 /** A page being dragged, and the pages that go with it (the pages chosen, when it is one of them). */
 type Drag = { slug: string; group: string[] };
@@ -62,6 +63,21 @@ const Row = memo(function Row({ article, depth, state, actions, drag, setDrag, d
 	const holdsOpen = isFolded && under.length > 0 && Boolean(state.selected) && state.selected !== article.slug && within(articles, state.selected!, article.slug);
 	const uncommitted = git?.changed[article.slug];
 	const committable = Boolean(git?.available && (uncommitted || git.vanished.length));
+	// From Ramet: packages/web/src/PageTree.tsx (renamingId, rename-input; AGPL). Its title typed in place (double-click,
+	// F2, 重命名): Enter or leaving keeps it, Esc gives it up. Kept as a title typed in its header is (host.rename:
+	// wiring/pages.ts retitle).
+	const [naming, setNaming] = useState(false);
+	const rename = host.rename;
+	const startNaming = () => rename && setNaming(true);
+	function named(title: string | null): void {
+		setNaming(false);
+		const typed = title?.trim() ?? '';
+		if (rename && typed && (typed !== article.title || article.untitled)) rename(article, typed);
+		// Given up or kept from the keys: the keys back on its row (not when another place was clicked: that one has them).
+		requestAnimationFrame(() => {
+			if (document.activeElement === document.body || !document.activeElement) actions.focusRow(article.slug);
+		});
+	}
 
 	/** What can be done to it (or, one of several chosen, to them all), from the right button, the menu key or ⋯. */
 	function menu(at: { x: number; y: number } | HTMLElement): void {
@@ -79,6 +95,7 @@ const Row = memo(function Row({ article, depth, state, actions, drag, setDrag, d
 		const items: MenuItem[] = [
 			...(host.openBeside ? [{ label: t('在旁边打开'), icon: Columns2, action: () => host.openBeside!(article.slug) }, 'separator' as const] : []),
 			...(committable ? [{ label: t('提交到 git…'), icon: GitCommitHorizontal, action: () => host.commit(article) }, 'separator' as const] : []),
+			...(rename ? [{ label: t('重命名'), icon: PencilLine, hint: 'F2', action: startNaming }] : []),
 			{ label: isDatabase ? t('新建一行') : t('在下面新建页面'), icon: Plus, action: () => host.createChild(article) },
 			...(host.createDatabase && !isDatabase ? [{ label: t('在下面新建数据库'), icon: Table2, action: () => host.createDatabase!(article) }] : []),
 			...(host.toggleFavorite ? [{ label: host.isFavorite?.(article.slug) ? t('移出常用') : t('加入常用'), icon: Star, action: () => host.toggleFavorite!(article.slug) }] : []),
@@ -96,6 +113,11 @@ const Row = memo(function Row({ article, depth, state, actions, drag, setDrag, d
 		if (event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)) {
 			event.preventDefault();
 			menu(event.currentTarget);
+			return;
+		}
+		if (event.key === 'F2' && rename && !event.altKey && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
+			event.preventDefault();
+			startNaming();
 			return;
 		}
 		if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
@@ -139,11 +161,12 @@ const Row = memo(function Row({ article, depth, state, actions, drag, setDrag, d
 	return (
 		<div className="page-branch">
 			<div
-				className={`page-item${active ? ' active' : ''}${chosen.has(article.slug) ? ' is-chosen' : ''}${under.length ? ' has-children' : ''}${isDatabase ? ' is-database' : ''}${holdsOpen ? ' holds-open' : ''}${marked}`}
+				className={`page-item${active ? ' active' : ''}${chosen.has(article.slug) ? ' is-chosen' : ''}${under.length ? ' has-children' : ''}${isDatabase ? ' is-database' : ''}${holdsOpen ? ' holds-open' : ''}${naming ? ' is-naming' : ''}${marked}`}
 				data-slug={article.slug}
 				data-draft={article.draft !== false ? '' : undefined}
 				style={{ '--depth': String(depth) } as CSSProperties}
-				draggable
+				// Not while its title is typed: the words in the field are selected by dragging.
+				draggable={!naming}
 				onDragStart={(event) => {
 					const several = chosen.has(article.slug) && chosen.size > 1;
 					setDrag({ slug: article.slug, group: several ? actions.topmost(chosen) : [article.slug] });
@@ -205,13 +228,25 @@ const Row = memo(function Row({ article, depth, state, actions, drag, setDrag, d
 				) : (
 					<button type="button" className="page-toggle" tabIndex={-1} aria-hidden disabled />
 				)}
+				{naming ? (
+					<div className={`page-row is-naming${active ? ' active' : ''}`}>
+						<span className={`page-icon${article.icon ? ' is-emoji' : ''}`}>{article.icon || (isDatabase ? <Table2 aria-hidden /> : <FileText aria-hidden />)}</span>
+						<NameInput initial={article.untitled ? '' : article.title} label={t('页面的新标题')} className="page-rename" onDone={named} />
+					</div>
+				) : (
 				<button
 					type="button"
 					className={`page-row${active ? ' active' : ''}`}
 					aria-current={active ? 'page' : 'false'}
 					onClick={(event: MouseEvent) => {
+						// The second click of a double-click (which names it): the page opened by the first already.
+						if (event.detail > 1) return;
 						if (actions.choose(article.slug, event)) return;
 						actions.open(article.slug);
+					}}
+					onDoubleClick={(event: MouseEvent) => {
+						if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+						startNaming();
 					}}
 					onContextMenu={(event) => {
 						event.preventDefault();
@@ -235,6 +270,7 @@ const Row = memo(function Row({ article, depth, state, actions, drag, setDrag, d
 						</span>
 					)}
 				</button>
+				)}
 				{/* A new page under it, at once, and what else can be done to it: shown on hover, as in Notion. */}
 				<button type="button" className="page-add" title={t('在下面新建页面')} aria-label={t('在「{title}」下面新建页面', { title: article.title })} onClick={() => host.createChild(article)}>
 					<Plus aria-hidden />

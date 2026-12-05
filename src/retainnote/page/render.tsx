@@ -18,6 +18,7 @@ import { PageHeader } from '../pages/header/PageHeader';
 import { createFilePanelState } from '../files/panel/file-panel-state';
 import { FilePanel } from '../files/panel/FilePanel';
 import { STORED } from '../common/kept';
+import { SIDEBAR_WIDTH } from '../shell/sidebar-sizes';
 // KaTeX draws nothing until its fonts are in: the ones most formulas use, asked for with the page.
 import katexMain from 'katex/dist/fonts/KaTeX_Main-Regular.woff2?url';
 import katexMath from 'katex/dist/fonts/KaTeX_Math-Italic.woff2?url';
@@ -140,6 +141,7 @@ export async function renderRetainNotePage({ root, acceptLanguage }: { root: str
 		sidePanel: t('AI、文件与终端'),
 		resize: t('调整面板宽度'),
 		resizeHint: t('拖动调整宽度，双击恢复'),
+		resizeSidebar: t('调整侧边栏宽度'),
 		sideTabs: t('右侧面板'),
 		terminalFolder: t('终端启动目录'),
 		repoRoot: t('仓库根目录'),
@@ -162,6 +164,9 @@ export async function renderRetainNotePage({ root, acceptLanguage }: { root: str
 		<main class="retainnote-shell">
 			<!-- The shell, drawn by React (shell/): here as the server draws it, then by the page's script (mount.tsx). -->
 			<aside class="article-sidebar" data-ui>${html(<Sidebar siteTitle={SITE_TITLE} />)}</aside>
+			<!-- The left column's edge, to drag it wider; folded, the window's left edge, to slide it out (shell/sidebar-edge.ts). -->
+			<div class="sidebar-resizer" role="separator" aria-orientation="vertical" aria-label="${say.resizeSidebar}" tabindex="0" title="${say.resizeHint}"></div>
+			<div class="sidebar-zone" aria-hidden="true"></div>
 
 			<section class="workspace-main">
 				<header class="retainnote-bar" data-ui>${html(<TopBar siteTitle={SITE_TITLE} />)}</header>
@@ -241,6 +246,12 @@ export async function renderRetainNotePage({ root, acceptLanguage }: { root: str
 					const layout = JSON.parse(localStorage.getItem(${stored('sidePanel')}) ?? 'null');
 					if (layout?.open === false) shell.classList.add('panel-collapsed');
 					if (typeof layout?.width === 'number') shell.style.setProperty('--panel-width', \`\${Math.min(720, Math.max(260, Math.round(layout.width)))}px\`);
+					// The left column as wide as it was dragged (shell/sidebar-edge.ts).
+					const sidebarWidth = JSON.parse(localStorage.getItem(${stored('sidebarWidth')}) ?? 'null');
+					if (typeof sidebarWidth === 'number' && Number.isFinite(sidebarWidth)) {
+						shell.style.setProperty('--retainnote-sidebar-width', \`\${Math.min(${SIDEBAR_WIDTH.max}, Math.max(${SIDEBAR_WIDTH.min}, Math.round(sidebarWidth)))}px\`);
+						shell.classList.add('sidebar-sized');
+					}
 					// The article main.ts opens (wiring/pages.ts): the address's, the one open last, or the first.
 					const address = new URLSearchParams(window.location.search);
 					const last = localStorage.getItem(${stored('lastArticle')});

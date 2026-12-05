@@ -82,7 +82,7 @@ function picture(shell: HTMLElement): string {
 		else if (field.type !== 'file' && field.type !== 'password') twin.setAttribute('value', field.value);
 	});
 	// The sidebar comes back open; frames, the terminal and menus are drawn by the page that runs them.
-	copy.classList.remove('sidebar-collapsed', 'is-resizing');
+	copy.classList.remove('sidebar-collapsed', 'sidebar-peek', 'sidebar-peek-out', 'is-resizing', 'is-resizing-sidebar');
 	const embedded = 'iframe, object, embed, video, audio';
 	const frames = copy.querySelectorAll<HTMLElement>(embedded);
 	shell.querySelectorAll<HTMLElement>(embedded).forEach((live, index) => {

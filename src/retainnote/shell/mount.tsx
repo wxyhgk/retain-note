@@ -12,6 +12,7 @@ import { Sidebar } from './Sidebar';
 import { Toast } from './Toast';
 import { TopBar } from './TopBar';
 import { columnsMotion } from '../panels/columns-motion';
+import { sidebarEdge } from './sidebar-edge';
 
 /**
  * The shell drawn by React from here on (page/render.tsx has the server's drawing of it until then): the left column,
@@ -46,4 +47,6 @@ export function mountShell(root: HTMLElement, actions: ShellActions): void {
 		columnsMotion(root).change(() => root.classList.toggle('sidebar-collapsed', collapsed), sidebar ? { element: sidebar, shown: !collapsed } : undefined);
 	});
 	if (window.matchMedia('(max-width: 720px)').matches) shell.set({ sidebarCollapsed: true });
+	// Its edge: dragged wider; folded, slid out from the window's left edge (sidebar-edge.ts).
+	sidebarEdge(root);
 }

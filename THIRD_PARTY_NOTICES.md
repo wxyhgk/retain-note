@@ -655,3 +655,7 @@ shares or publishes that content is responsible for respecting those licenses.
 | `packages/editor-kit/blocks/toc-block.ts`（`[TOC]` 目录块） | `packages/web/src/editor/toc.ts` |
 | `plugins/embed/embed.mjs`（`embedTarget`：链接是网页、网站的播放器还是音视频文件） | `packages/web/src/editor/embed-url.ts`、`packages/web/src/editor/embed.ts` |
 | `src/retainnote/common/shortcuts.ts`（快捷键列表和绑定用同一份名字） | `packages/web/src/editor/shortcuts.ts`（只借做法） |
+| `src/retainnote/shell/sidebar-edge.ts`、`shell/sidebar-sizes.ts`、`page/retainnote-page.css` 的 `.sidebar-resizer`、`.sidebar-zone`、`.sidebar-peek`（左栏拖动改宽、折起后从左边缘滑出、⌘\） | `packages/web/src/App.tsx`（`SIDEBAR_WIDTH_KEY`、`startSidebarResize`、悬停预览）、`packages/web/src/styles/sidebar.css` |
+| `src/retainnote/state/recent-pages.ts` 的 `recentAmong`、`renameRecent`，`shell/dialogs/QuickFindDialog.tsx` 的「最近打开」 | `packages/web/src/recent-pages.ts`、`packages/web/src/editor/mention-sources.ts` |
+| `src/retainnote/pages/tree/PageTree.tsx` 的双击改名 | `packages/web/src/PageTree.tsx`（`renamingId`、`rename-input`；只借做法，改名走 RetainNote 改页头标题的那条路） |
+| 点最后一块下面接着写（RetainNote 已有：`packages/editor-kit/blocks/block-keys.ts` 的 `writeAtEnd`） | `packages/web/src/editor/blank-click.ts`（对照过，没有搬代码） |

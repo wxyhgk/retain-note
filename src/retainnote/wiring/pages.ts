@@ -2,13 +2,14 @@
 import { Copy, Download, FolderSearch, Globe, ImageDown, ListOrdered, MessageCircleQuestion, Newspaper, Space, TextQuote, Upload, History, LayoutTemplate, Link, MoveHorizontal, Send, Star, Trash2 } from 'lucide-react';
 import { t } from '@blog/i18n/index.mjs';
 import { articleAddress } from '@blog/markdown/articles/rules.mjs';
-import { articleGlance, clipWebPage, createArticle, createDatabase, importFromNotion, importMarkdown as importPages, notionLink, notionSending, renderTemplate, revealArticleFile, saveAsTemplate, saveWebPicture, sendToNotion, setArticleParent, RetainNoteApiError, type NotionFound, type PagePlace } from '../api/client';
+import { articleGlance, clipWebPage, createArticle, createDatabase, getArticle, importFromNotion, importMarkdown as importPages, notionLink, notionSending, renderTemplate, revealArticleFile, saveArticle, saveAsTemplate, saveWebPicture, sendToNotion, setArticleParent, RetainNoteApiError, type NotionFound, type PagePlace } from '../api/client';
 import { showContextMenu } from '../common/context-menu';
 import { keepText, keptText, STORED } from '../common/kept';
 import { showToast } from '../common/toast';
 import { favoriteSlugs, moveFavorite, toggleFavorite } from '../pages/favorites';
 import { chooseMarkdown, packForImport } from '../pages/import-markdown';
 import { autoSlug, freeSlug, isAutoSlug, readableSlug } from '@blog/document/page-names.ts';
+import { updateRetainNoteFrontmatter } from '@blog/document/index.ts';
 import { runCommand } from '../plugin-ui';
 import { pluginCommands } from '../plugins';
 import { openDialog } from '../shell/dialogs/Dialogs';
@@ -392,6 +393,30 @@ export function createPages(retainnote: RetainNote, askNote: (selected: boolean)
 		if (moved.length > 1) showToast(t('已移动 {count} 个页面', { count: moved.length }));
 	}
 
+	/**
+	 * A page given another title from the list (double-clicked, F2: pages/tree/PageTree.tsx), the way a title typed in
+	 * its header is: the page open, through its header, saved at once; another, its properties written into its file
+	 * the same way (updateRetainNoteFrontmatter) and saved as the page is (`PUT /articles/:slug`). Either way the server
+	 * has the links to it whose words were its title follow (article-repository.mjs, #titleChanged), and its folder name
+	 * (its address) is kept, as a title typed in the header keeps it.
+	 */
+	async function retitle(slug: string, title: string): Promise<void> {
+		if (slug === session.slug) {
+			if (properties.setTitle(title)) await session.flush();
+			return;
+		}
+		try {
+			const article = await getArticle(slug);
+			const next = { ...article.properties, title };
+			await trackWrite(() => saveArticle(slug, updateRetainNoteFrontmatter(article.source, next), article.revision));
+			articleList.saved(slug, next);
+		} catch (error) {
+			showToast(error instanceof Error ? t('改名失败：{error}', { error: error.message }) : t('改名失败'), true);
+		}
+		await articleList.load();
+		showPath();
+	}
+
 	/** The pages the open one is under, in the bar, with their icons and its own; 常用, at the top of the left column; how many there are. */
 	function showPath(): void {
 		const articles = articleList.articles();
@@ -619,5 +644,5 @@ export function createPages(retainnote: RetainNote, askNote: (selected: boolean)
 		], pageMenu);
 	}
 
-	return { visited, keepWebPictures, spaceOut, importMarkdown, importNotion, clipWeb, openFromList, newPage, newWith, newDatabase, newFromTemplate, enterNewPage, makeLinkedPage, makePage, subPage, movePages, showPath, starPage, moveStar, publishAndName, openAt, openHeading, showPageMenu };
+	return { visited, keepWebPictures, spaceOut, importMarkdown, importNotion, clipWeb, openFromList, newPage, newWith, newDatabase, newFromTemplate, enterNewPage, makeLinkedPage, makePage, subPage, movePages, retitle, showPath, starPage, moveStar, publishAndName, openAt, openHeading, showPageMenu };
 }

@@ -138,9 +138,9 @@
 - **测试**：`tests/e2e/block-drag.spec.ts`、`tests/e2e/block-drop.spec.ts`、`tests/e2e/block-drop-more.spec.ts`
 
 ### 块边上的 ⌫ ↩ ↑↓
-- **怎么用**：代码、公式后面按 ⌫ 不会把字并进去；标题开头 ⌫ 一下变正文；引用开头 ⌫ 把第一行移出来；引用中间的空行 ↩ 不拆成两个引用；↑↓ 经过公式、图片、折叠块、代码块时一步步走（进代码块停在差不多的列；化学块、计算块这类整块画出来的只整块选中，不打开）；第一行按 ↑ 到标题；点最后一块下面接着写一行（不写就不改文件）；写到底部时光标下面留着空。
+- **怎么用**：代码、公式后面按 ⌫ 不会把字并进去；标题开头 ⌫ 一下变正文；引用开头 ⌫ 把第一行移出来；引用中间的空行 ↩ 不拆成两个引用；↑↓ 经过公式、图片、折叠块、代码块时一步步走（进代码块停在差不多的列；化学块、计算块这类整块画出来的只整块选中，不打开）；第一行按 ↑ 到标题；点最后一块下面接着写一行（最后是图片、代码块、公式、数据库、嵌入这些块时也行；最后已经是空行就进那一行，不再加；不写就不改文件，和 Ramet 的 `blank-click.ts` 一样）；写到底部时光标下面留着空。
 - **代码**：`packages/editor-kit/blocks/block-edges.ts`（`blockEdgePlugin`）、`packages/editor-kit/blocks/block-keys.ts`、`src/retainnote/editor/retainnote-editor.ts`（`scrollMargin`）
-- **测试**：`tests/e2e/block-edges.spec.ts`、`tests/e2e/block-later.spec.ts`、`tests/e2e/block-keys.spec.ts`、`tests/e2e/editor-caret.spec.ts`
+- **测试**：`tests/e2e/block-edges.spec.ts`、`tests/e2e/block-later.spec.ts`、`tests/e2e/block-keys.spec.ts`、`tests/e2e/editor-caret.spec.ts`、`tests/e2e/ramet-nav.spec.ts`（最后是各种块）
 
 ## 标题、列表、引用、提示块、折叠块、分栏
 
@@ -315,7 +315,7 @@
 ## 链接、引用文献、@
 
 ### `[[` 链接到另一页
-- **怎么用**：打 `[[` 或 `【【`（或斜杠菜单「链接到页面」）弹出找页面的框，选一篇插入它的链接；打一个还没有的标题就新建一个子页面；`页面名#` 列出那页的标题，链到某个标题，只打 `#` 是这一页的标题；不选了两个括号照样留着。
+- **怎么用**：打 `[[` 或 `【【`（或斜杠菜单「链接到页面」）弹出找页面的框（什么都没打时先列「最近打开」），选一篇插入它的链接；打一个还没有的标题就新建一个子页面；`页面名#` 列出那页的标题，链到某个标题，只打 `#` 是这一页的标题；不选了两个括号照样留着。
 - **代码**：`src/retainnote/editor/article-links.ts`（`linkArticleAt`）
 - **测试**：`tests/e2e/blocks.spec.ts`、`tests/e2e/link-glance.spec.ts`、`tests/e2e/split-page.spec.ts`
 
@@ -350,7 +350,7 @@
 - **测试**：`tests/e2e/citations.spec.ts`
 
 ### `@` 插入文件、页面、日期
-- **怎么用**：句子里打 `@`，先列这篇的文件，再列页面，打字筛选，也能找资料库里的文件（复制进这篇再链接）；打 `今天`、`mt`、`yesterday` 这类还给出日期，插入成 `2026-11-22`。Esc 不插，`@` 照样留着；邮箱里的 `@` 不弹。
+- **怎么用**：句子里打 `@`，什么都没打时先列「最近打开」的页面，再列这篇的文件，再列页面，打字筛选，也能找资料库里的文件（复制进这篇再链接）；打 `今天`、`mt`、`yesterday` 这类还给出日期，插入成 `2026-11-22`。Esc 不插，`@` 照样留着；邮箱里的 `@` 不弹。
 - **代码**：`src/retainnote/editor/article-links.ts`（`mentionAt`）、`src/retainnote/editor/mention-dates.ts`、`src/retainnote/shell/dialogs/QuickFindDialog.tsx`
 - **测试**：`tests/e2e/mention.spec.ts`、`tests/e2e/editor-input.spec.ts`、`tests/mention-dates.test.ts`
 

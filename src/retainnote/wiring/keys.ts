@@ -8,8 +8,12 @@ const FIND_KEY = comboKey(APP_KEYS.findInArticle);
 const BACK = comboKey(APP_KEYS.back);
 const FORWARD = comboKey(APP_KEYS.forward);
 const SAVE = APP_KEYS.save.map(comboKey);
+const SIDEBAR = comboKey(APP_KEYS.toggleSidebar);
 
-export function bindPageKeys(session: ArticleSession, { find, go, findInArticle, findEverywhere }: { find(): void; go(by: -1 | 1): void; findInArticle(): void; findEverywhere(): void }): void {
+export function bindPageKeys(
+	session: ArticleSession,
+	{ find, go, findInArticle, findEverywhere, toggleSidebar }: { find(): void; go(by: -1 | 1): void; findInArticle(): void; findEverywhere(): void; toggleSidebar(): void },
+): void {
 	// ⌘K or ⌘P (Ctrl elsewhere) finds an article, from anywhere; ⌘K on text selected in the editor links it instead.
 	document.addEventListener('keydown', (event) => {
 		if (event.defaultPrevented || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || !FIND.includes(event.key.toLowerCase())) return;
@@ -39,6 +43,14 @@ export function bindPageKeys(session: ArticleSession, { find, go, findInArticle,
 		if (event.button !== 3 && event.button !== 4) return;
 		event.preventDefault();
 		go(event.button === 3 ? -1 : 1);
+	});
+
+	// ⌘\ (Ctrl+\ elsewhere) folds or unfolds the left column, from anywhere (as in Notion and Ramet); by the key's place
+	// too, for a keyboard whose \ is typed otherwise.
+	document.addEventListener('keydown', (event) => {
+		if (event.defaultPrevented || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || (event.key !== SIDEBAR && event.code !== 'Backslash')) return;
+		event.preventDefault();
+		toggleSidebar();
 	});
 
 	// Saving is automatic; ⌘S (or ⌘↩) saves at once (in a plugin's frame too, through its `ctx.retainnote.save`).

@@ -18,6 +18,8 @@ export const STORED = {
 	theme: 'theme',
 	/** The right column: open, its tab and width (JSON). panels/side-panel.ts. */
 	sidePanel: 'retainnote.side-panel',
+	/** The left column's width, dragged (JSON: a number). shell/sidebar-edge.ts. */
+	sidebarWidth: 'retainnote.sidebar-width',
 	/** The article open last (plain words: its folder name). wiring/pages.ts. */
 	lastArticle: 'retainnote.lastArticle',
 	/** The page as it was left (JSON). pages/page-snapshot.ts. */

@@ -9,6 +9,7 @@ import { fuzzyFilter, fuzzyMarks, prepareFuzzy } from '../../common/fuzzy-find';
 import { fileSize } from '@blog/markdown/files/file-kinds.mjs';
 import { Finder, type FinderRow } from './Finder';
 import { mentionDates } from '../../editor/mention-dates';
+import { recentAmong } from '../../state/recent-pages';
 import type { HeadingAnchor } from '@blog/markdown/articles/heading-anchors.mjs';
 
 /** What the quick find needs from the RetainNote around it. */
@@ -31,6 +32,8 @@ export type QuickFindHost = {
 	commands(): Promise<QuickCommand[]>;
 	/** A page's headings, with the blog's ids for them (`页面#标题` when linking). */
 	headings?(slug: string): Promise<HeadingAnchor[]>;
+	/** The page open: not among those opened last (最近打开) offered before anything is typed. */
+	current?(): string | null;
 };
 
 /** A command ⌘K runs: what it says, its mark, its keys (if it has some). */
@@ -207,10 +210,18 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 		}
 		if (ask.mode === 'pick' && headingMark(query) >= 0) return headingRows(query);
 		const allArticles = host.articles();
-		const found = filterArticles(allArticles, query).map((entry) => {
+		const row = (entry: ArticleSummary) => {
 			const duplicates = allArticles.filter((candidate) => candidate.title === entry.title);
 			return article(entry, query, duplicates.length > 1 ? pathOf(entry.slug) || entry.slug : undefined);
-		});
+		};
+		// From Ramet: packages/web/src/editor/mention-sources.ts (`recent`; AGPL). Nothing typed: the pages opened last on
+		// this machine first, under 最近打开, then the others, under 页面 (and, for `@`, the open page's files between).
+		const recent = query ? [] : recentAmong(allArticles, { except: host.current?.() ?? (ask.mode === 'pick' ? ask.current : null) ?? null });
+		const recentSlugs = new Set(recent.map((entry) => entry.slug));
+		const recentRows: Row[] = recent.map((entry) => ({ ...row(entry), group: t('最近打开') }));
+		const found = filterArticles(allArticles, query)
+			.filter((entry) => !recentSlugs.has(entry.slug))
+			.map((entry): Row => (recent.length ? { ...row(entry), group: t('页面') } : row(entry)));
 		// `@`: the open article's files first (those named so, typed), then the pages.
 		if (ask.mode === 'mention') {
 			const name = (path: string) => path.split('/').pop() ?? path;
@@ -218,9 +229,9 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 				.map((entry): Row => ({ key: `f:${entry.path}`, slug: '', file: entry.path, title: name(entry.path), ...(query ? { marks: fuzzyMarks(query, name(entry.path)) } : {}), icon: '▢', snippet: entry.size === undefined ? t('这篇的文件') : t('这篇的文件 · {size}', { size: fileSize(entry.size) }) }));
 			// 今天, 明天, 昨天 (`@jt`, `@today`): first, once typed.
 			const dates = mentionDates(new Date(), query).map((day): Row => ({ key: `t:${day.date}`, slug: '', date: day.date, title: day.label, icon: '▦', snippet: day.date }));
-			return [...dates, ...files, ...found];
+			return [...dates, ...recentRows, ...(recent.length ? files.map((entry) => ({ ...entry, group: t('这篇的文件') })) : files), ...found];
 		}
-		if (ask.mode !== 'pick' || !query || found.some((row) => row.title === query)) return found;
+		if (ask.mode !== 'pick' || !query || found.some((entry) => entry.title === query)) return [...recentRows, ...found];
 		return [...found, { key: 'c:', slug: '', title: t('新建子页面「{query}」', { query }), icon: '＋', create: query }];
 	}
 

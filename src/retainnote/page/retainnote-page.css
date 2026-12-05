@@ -303,7 +303,26 @@ html .milkdown .milkdown-table-block .selectedCell::after { background-color: va
 .side-panel { position: relative; display: flex; min-height: 0; flex-direction: column; border-left: 1px solid var(--retainnote-line); background: var(--surface); }
 .retainnote-shell.panel-collapsed .side-panel { opacity: 0; pointer-events: none; }
 .side-panel-resizer { position: absolute; z-index: 5; top: 0; bottom: 0; left: -3px; width: 6px; cursor: col-resize; }
-.side-panel-resizer:hover, .side-panel-resizer:focus-visible, .retainnote-shell.is-resizing .side-panel-resizer { background: color-mix(in srgb, var(--accent) 45%, transparent); outline: none; }
+.side-panel-resizer:hover, .side-panel-resizer:focus-visible, .retainnote-shell.is-resizing:not(.is-resizing-sidebar) .side-panel-resizer { background: color-mix(in srgb, var(--accent) 45%, transparent); outline: none; }
+/* From Ramet: packages/web/src/styles/sidebar.css (.sidebar-resizer, .sidebar-zone, .sidebar-peek; AGPL).
+   The left column's edge (shell/sidebar-edge.ts): dragged to make it wider or
+   narrower, double-clicked back. Folded, a strip at the window's left edge (under the bar, its button kept clear) slides
+   the column out over the page, as a card, till the pointer leaves it. */
+.sidebar-resizer { position: fixed; z-index: 6; top: 0; bottom: 0; left: calc(var(--sidebar) - 3px); width: 6px; cursor: col-resize; touch-action: none; }
+.sidebar-resizer:hover, .sidebar-resizer:focus-visible, .retainnote-shell.is-resizing-sidebar .sidebar-resizer { background: color-mix(in srgb, var(--accent) 45%, transparent); outline: none; }
+.retainnote-shell.sidebar-collapsed .sidebar-resizer { display: none; }
+.sidebar-zone { display: none; position: fixed; z-index: 44; top: 48px; bottom: 0; left: 0; width: 12px; }
+.retainnote-shell.sidebar-collapsed .sidebar-zone { display: block; }
+.retainnote-shell.sidebar-collapsed.sidebar-peek .article-sidebar { position: fixed; z-index: 45; top: 52px; bottom: 12px; left: 0; width: var(--retainnote-sidebar-width); border-radius: 0 var(--retainnote-radius-lg) var(--retainnote-radius-lg) 0; box-shadow: var(--retainnote-shadow-modal); opacity: 1; pointer-events: auto; animation: sidebar-peek-in 0.18s cubic-bezier(0.16, 1, 0.3, 1); }
+/* Out of the grid while it lies over the page: the others kept in their columns, not moved up into its place. */
+.retainnote-shell.sidebar-peek > .workspace-main { grid-column: 2; grid-row: 1; }
+.retainnote-shell.sidebar-peek > .side-panel { grid-column: 3; grid-row: 1; }
+.retainnote-shell.sidebar-collapsed.sidebar-peek.sidebar-peek-out .article-sidebar { pointer-events: none; animation: sidebar-peek-out 0.16s ease-in forwards; }
+@keyframes sidebar-peek-in { from { opacity: 0; transform: translateX(-100%); } }
+@keyframes sidebar-peek-out { to { opacity: 0; transform: translateX(-100%); } }
+@media (prefers-reduced-motion: reduce) {
+	.retainnote-shell.sidebar-peek .article-sidebar { animation: none !important; }
+}
 .side-tabs { display: flex; flex: none; align-items: center; gap: 2px; height: 46px; padding: 0 8px 0 10px; border-bottom: 1px solid transparent; background: var(--surface); }
 .side-pane { display: flex; flex: 1; min-height: 0; flex-direction: column; }
 .side-pane[hidden] { display: none; }
@@ -495,6 +514,8 @@ html .milkdown .milkdown-table-block .selectedCell::after { background-color: va
 .terminal-screen .xterm-viewport { background: #16181d !important; }
 @media (max-width: 1100px) {
 	.retainnote-shell { --sidebar: 220px; grid-template-columns: var(--sidebar) minmax(0, 1fr); }
+	/* Dragged wider or narrower (shell/sidebar-edge.ts): as wide as it was left here too. */
+	.retainnote-shell.sidebar-sized:not(.sidebar-collapsed) { --sidebar: var(--retainnote-sidebar-width); }
 	.side-panel { position: fixed; z-index: 30; top: 0; right: 0; width: min(380px, 88vw); height: 100vh; box-shadow: var(--retainnote-shadow-modal); }
 	.side-panel-resizer { display: none; }
 	/* Room still for a block's ＋ and handle left of the text (they are 50px wide), as Notion keeps it. */
@@ -502,6 +523,8 @@ html .milkdown .milkdown-table-block .selectedCell::after { background-color: va
 }
 @media (max-width: 720px) {
 	.retainnote-shell { grid-template-columns: minmax(0, 1fr); }
+	/* A drawer here: not dragged, not slid out from the edge. */
+	.sidebar-resizer, .sidebar-zone { display: none !important; }
 	.article-sidebar { position: fixed; z-index: 40; top: 0; bottom: 0; left: 0; width: min(280px, 86vw); box-shadow: var(--retainnote-shadow-modal); }
 	.retainnote-shell.sidebar-collapsed .article-sidebar { transform: translateX(-100%); }
 	#roundtrip-status { display: none; }
