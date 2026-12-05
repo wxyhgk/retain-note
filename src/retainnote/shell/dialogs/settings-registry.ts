@@ -139,7 +139,7 @@ export function settingsCards(): SettingsCardEntry[] {
 	return [
 		{ id: 'locale', page: 'general', label: t('语言'), icon: Languages, words: t('language locale 界面 中文 english') },
 		{ id: 'theme', page: 'general', label: t('外观'), icon: Palette, words: t('theme dark light 暗色 亮色 深色 浅色 黑 白 夜间 外观 主题 字号 字体大小 字大 放大 缩小 font size zoom') },
-		{ id: 'editing', page: 'general', label: t('编辑'), icon: PencilLine, words: t('editing typing 编辑 输入 打字 括号 引号 配对 自动 空格 中英文 pangu markdown 快捷') },
+		{ id: 'editing', page: 'general', label: t('编辑'), icon: PencilLine, words: t('editing typing 编辑 输入 打字 括号 引号 配对 自动 空格 中英文 pangu markdown 快捷 实时协同 协作 多人 同步 光标 collab collaboration') },
 		{ id: 'files', page: 'general', label: t('打开文件'), icon: FileSymlink, words: t('file open 文件 打开 默认程序 finder vscode 附件 链接 点击') },
 		// What is the same for every AI (AiGeneralSettings.tsx): on 通用, not under the AIs.
 		{ id: 'agents-default', page: 'general', label: t('新对话默认用'), icon: Star, words: t('default 默认 新对话 ai 面板 通用') },

@@ -52,6 +52,7 @@ import { welcomeRoutes } from './welcome.mjs';
  * @property {(slug: string | null, driveRoot: string | null) => Record<string, string>} programEnv
  * @property {import('../articles/article-repository.mjs').ArticleRepository} articles
  * @property {import('../articles/open-page.mjs').OpenPage} [openPage] the page the author has open, as the RetainNote's page says
+ * @property {import('../collab/live-articles.mjs').LiveArticles} [liveArticles] 实时协同's shared documents (told the scribe's writes)
  * @property {import('../articles/article-history.mjs').ArticleHistory} history
  * @property {import('../articles/templates.mjs').ArticleTemplates} templates page templates (templates/)
  * @property {import('../files/file-repository.mjs').FileRepository} files

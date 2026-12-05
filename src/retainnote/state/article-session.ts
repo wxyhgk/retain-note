@@ -28,7 +28,8 @@ type MoleculeViews = ArticlePayload['chemistryViews'];
 /** The server, as far as an open article needs it. */
 export type SessionApi = {
 	getArticle(slug: string): Promise<ArticlePayload>;
-	saveArticle(slug: string, source: string, expectedRevision: string): Promise<{ revision: string; problems?: string[] }>;
+	/** `collab`: written by the scribe of a page of 实时协同 (what the pages open on it wrote together). */
+	saveArticle(slug: string, source: string, expectedRevision: string, options?: { collab?: boolean }): Promise<{ revision: string; problems?: string[] }>;
 	saveMoleculeView(
 		slug: string,
 		key: string,
@@ -158,6 +159,12 @@ export class ArticleSession {
 	#incoming: { body: string; without: string; count: number } | null = null;
 	/** The conflicts of a change on disk being chosen on, and what is done once they are: saving waits for it. */
 	#deciding: Promise<void> | null = null;
+	/**
+	 * 实时协同: the body is shared with the other pages open on it (collab/, wiring/live-collab.ts), kept by the server
+	 * while they are; null when it is not. `scribe`: this page writes the body back, when the server asks (collabStore).
+	 * The others save only the properties typed in them: the body as on disk, theirs.
+	 */
+	#collab: { scribe: boolean } | null = null;
 
 	constructor(api: SessionApi, host: SessionHost, autosave: Omit<AutosaveOptions, 'save'> = {}) {
 		this.#api = api;
@@ -238,7 +245,7 @@ export class ArticleSession {
 		await this.#present(article, sequence, false);
 	}
 
-	/** The editor's Markdown, after an edit. */
+	/** The editor's Markdown, after an edit (on a page of 实时协同, the others' too: the body as it is shared). */
 	editBody(markdown: string): void {
 		const { article, source } = this.#store.current;
 		if (!article) return;
@@ -246,7 +253,25 @@ export class ArticleSession {
 		const next = replaceRetainNoteDocumentBody(parseRetainNoteDocument(source), merged.body);
 		this.#store.updateSource(next);
 		this.#host.roundtrip(article.source === next);
-		this.#noteEdit();
+		this.#noteEdit('body');
+	}
+
+	/** 实时协同 on this page (`scribe`: this page writes the body back), or off (null): saved as any page from then on. */
+	setCollab(collab: { scribe: boolean } | null): void {
+		const was = this.#collab;
+		this.#collab = collab;
+		if (!collab && was && this.#store.current.dirty) this.#noteEdit('body');
+	}
+
+	get collab(): { scribe: boolean } | null {
+		return this.#collab;
+	}
+
+	/** The scribe told to write the body back (the server's `store`, a while after the edits stopped). Whether it is. */
+	collabStore(): Promise<boolean> {
+		if (!this.#collab?.scribe) return Promise.resolve(true);
+		this.#host.settle();
+		return this.#autosave.flush();
 	}
 
 	/**
@@ -261,7 +286,9 @@ export class ArticleSession {
 		this.#host.settle();
 		const body = parseRetainNoteDocument(this.#store.current.source).body.raw;
 		try {
-			await this.#host.mount(article, body, true);
+			const markdown = await this.#host.mount(article, body, true);
+			// Shared (实时协同, maybe joined just now): what the editor shows is the shared body.
+			if (this.#collab && sequence === this.#sequence) this.editBody(markdown);
 		} catch (error) {
 			if (sequence !== this.#sequence) return;
 			this.#setState({ kind: 'unshown', message: t('编辑器没能显示正文：{error}', { error: error instanceof Error ? error.message : String(error) }) });
@@ -285,7 +312,7 @@ export class ArticleSession {
 		this.#propertiesValid = true;
 		this.#propertiesError = null;
 		this.#host.retitled(properties.title || article.slug);
-		this.#noteEdit();
+		this.#noteEdit('properties');
 		return null;
 	}
 
@@ -295,10 +322,19 @@ export class ArticleSession {
 		return this.#autosave.flush();
 	}
 
-	/** Whether there are edits not yet saved, including the ones just typed. */
+	/**
+	 * Whether there are edits not yet saved, including the ones just typed. On a page of 实时协同 the body is kept by the
+	 * server meanwhile: only the scribe's is this page's to write, the others' only their properties.
+	 */
 	hasUnsavedEdits(): boolean {
 		this.#host.settle();
-		return this.#store.current.dirty;
+		return this.#unsaved();
+	}
+
+	#unsaved(): boolean {
+		const { article, source, dirty } = this.#store.current;
+		if (!this.#collab || !dirty || !article) return dirty;
+		return this.#collab.scribe || withBodyOf(source, article.source) !== article.source;
 	}
 
 	/** Before the author leaves this article: saves it, or asks to let the edits go if it cannot. */
@@ -357,6 +393,10 @@ export class ArticleSession {
 			return;
 		}
 		if (!(await this.#keep(article.slug, [[now, 'before-restore']]))) return;
+		if (this.#collab) {
+			await this.#applyShared(body);
+			return;
+		}
 		const sequence = ++this.#sequence;
 		this.#autosave.cancel();
 		this.#setState({ kind: 'reviewing' });
@@ -379,6 +419,10 @@ export class ArticleSession {
 			this.#host.toast(t('AI 写的和原来一样'));
 			return;
 		}
+		if (this.#collab) {
+			await this.#applyShared(body);
+			return;
+		}
 		const sequence = ++this.#sequence;
 		this.#autosave.cancel();
 		this.#setState({ kind: 'reviewing' });
@@ -396,6 +440,16 @@ export class ArticleSession {
 		const slug = this.slug;
 		if (!slug || !paths.some((path) => ARTICLE_TEXT_FILES.includes(path))) return;
 		this.#checkDisk(slug, undefined, lookOver);
+	}
+
+	/**
+	 * A body put in on a page of 实时协同, as one edit (⌘Z takes it back), not reviewed change by change: a review takes
+	 * the differences out of the editor while it is open (Milkdown's diff holds back every other change meanwhile, the
+	 * others' too), and the editor's body is shared.
+	 */
+	async #applyShared(body: string): Promise<void> {
+		this.editBody(await this.#host.apply(body));
+		this.#host.toast(t('实时协同的页面不逐处审阅：已改好，⌘Z 能撤回'));
 	}
 
 	/**
@@ -466,13 +520,22 @@ export class ArticleSession {
 		const normalized = replaceRetainNoteDocumentBody(original, mergeMarkdownBody(original.body.raw, markdown).body);
 		this.#host.roundtrip(source === normalized);
 		this.#setState({ kind: 'loaded' });
-		this.#noteEdit();
+		// Shared (实时协同): what the editor shows is the shared body, which may hold edits not written yet.
+		if (this.#collab) this.editBody(markdown);
+		else this.#noteEdit();
 	}
 
-	/** After an edit: unsaved text is saved shortly, by itself. */
-	#noteEdit(): void {
+	/**
+	 * After an edit: unsaved text is saved shortly, by itself. On a page of 实时协同 the body is not: the scribe writes it
+	 * when the server asks (collabStore); the properties typed are saved as ever.
+	 */
+	#noteEdit(kind: 'body' | 'properties' = 'body'): void {
 		// Conflicts being chosen on: under review till they are, saved after.
 		if (this.#deciding) return;
+		if (this.#collab && kind === 'body') {
+			if (this.#state === 'dirty' && !this.#unsaved()) this.#setState({ kind: 'saved' });
+			return;
+		}
 		if (this.#store.current.dirty) {
 			if (this.#state !== 'saving') {
 				if (!this.#propertiesValid) this.#setState({ kind: 'blocked', message: this.#propertiesError ?? t('页面属性无效') });
@@ -486,18 +549,25 @@ export class ArticleSession {
 
 	/** One save, as autosave runs it. */
 	async #save(): Promise<SaveOutcome> {
-		const { article, source, revision, dirty } = this.#store.current;
+		const { article, revision, dirty } = this.#store.current;
+		let { source } = this.#store.current;
 		if (!article || !dirty) return 'saved';
 		// Conflicts with the disk being chosen on: saved once they are.
 		if (!this.#propertiesValid || this.#deciding) return 'held';
+		const collab = this.#collab;
+		// 实时协同, not the scribe: the properties typed here, on the body as on disk (the shared body is the scribe's to write).
+		if (collab && !collab.scribe) {
+			source = withBodyOf(source, article.source);
+			if (source === article.source) return 'saved';
+		}
 		const properties = this.#properties ?? article.properties;
 		this.#setState({ kind: 'saving' });
 		try {
-			const result = await trackWrite(() => this.#api.saveArticle(article.slug, source, revision));
+			const result = await trackWrite(() => this.#api.saveArticle(article.slug, source, revision, collab?.scribe ? { collab: true } : undefined));
 			if (this.slug !== article.slug) return 'saved';
 			this.#store.markSaved(result.revision, source, properties);
 			this.#host.saved(article.slug, properties, result.problems ?? []);
-			if (this.#store.current.dirty) {
+			if (this.#unsaved()) {
 				this.#setState({ kind: 'dirty' });
 				return 'more';
 			}
@@ -556,6 +626,12 @@ export class ArticleSession {
 		const article = await this.#api.getArticle(slug);
 		const current = this.#store.current;
 		if (sequence !== this.#sequence || this.slug !== slug || article.revision === current.revision || !current.article) return;
+		// 实时协同: the shared body written back by a scribe (it is in the editor already), or, on a page that is not the
+		// scribe, anything: the scribe merges a change from outside into the shared body, which brings it here.
+		if (this.#collab && (article.writer?.collab || !this.#collab.scribe)) {
+			this.#followShared(article);
+			return;
+		}
 		const kept: [string, HistoryReason][] = [[current.article.source, 'before-change']];
 		if (current.dirty) kept.push([current.source, 'unsaved']);
 		await this.#keep(slug, kept, article.source);
@@ -568,6 +644,25 @@ export class ArticleSession {
 			// Against what was saved: properties typed and not yet saved are the author's, not the disk's.
 			properties: changedProperties(current.article.properties, article.properties),
 		});
+	}
+
+	/**
+	 * 实时协同: the page on disk taken as the one saved, the body kept as the editor shows it (the shared one), the
+	 * properties typed here and not saved yet kept too; those changed on disk shown.
+	 */
+	#followShared(article: ArticlePayload): void {
+		const current = this.#store.current;
+		const typed = current.article !== null && withBodyOf(current.source, current.article.source) !== current.article.source;
+		const before = this.#properties ?? current.article?.properties ?? article.properties;
+		this.#store.load(article);
+		const body = parseRetainNoteDocument(current.source).body.raw;
+		this.#store.updateSource(replaceRetainNoteDocumentBody(parseRetainNoteDocument(typed ? current.source : article.source), body));
+		if (!typed) {
+			this.#properties = article.properties;
+			if (changedProperties(before, article.properties).length) this.#host.opened({ article, properties: article.properties });
+		}
+		this.#setState({ kind: this.#unsaved() ? 'dirty' : 'saved' });
+		if (typed) this.#autosave.changed();
 	}
 
 	/**
@@ -630,7 +725,9 @@ export class ArticleSession {
 		// What came in, with what came in before and was not looked at yet (an AI writing on, bit by bit): together. Not
 		// another window's or device's (the author's own, elsewhere): merged, said, nothing to look over.
 		const before = this.#incoming;
-		if (merge.incoming && !told.from) {
+		// Shared (实时协同): not looked over change by change (a review takes them out of the shared body meanwhile).
+		const shared = this.#collab !== null;
+		if (merge.incoming && !told.from && !shared) {
 			const without = merge.withoutIncoming(choices);
 			this.#incoming = {
 				body: bodyNow(),
@@ -645,6 +742,8 @@ export class ArticleSession {
 		];
 		if (merge.incoming && told.from) {
 			this.#host.toast([t('{who}改了这一页，已合进来', { who: told.from }), ...notes].join('；'));
+		} else if (merge.incoming && shared) {
+			this.#host.toast([t('已合并磁盘上的改动（{count} 处）', { count: merge.incoming }), ...notes].join('；'));
 		} else if (merge.incoming && told.lookOver) {
 			if (notes.length) this.#host.toast(notes.join('；'));
 			await this.reviewIncoming();
@@ -658,6 +757,11 @@ export class ArticleSession {
 		this.#state = state.kind;
 		this.#host.saveState(state);
 	}
+}
+
+/** `source` with the body of `bodyFrom` (its properties, another's body). */
+function withBodyOf(source: string, bodyFrom: string): string {
+	return replaceRetainNoteDocumentBody(parseRetainNoteDocument(source), parseRetainNoteDocument(bodyFrom).body.raw);
 }
 
 /**

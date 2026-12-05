@@ -18,7 +18,7 @@ import { articleGlance, headingAnchors } from '@blog/markdown/articles/heading-a
  * @param {import('../api.mjs').RetainNoteApi} api
  * @param {import('./index.mjs').RetainNote} retainnote
  */
-export function articleRoutes(api, { site, blogRoot, articles, articleFilesText, history, manager, articleGit, library, codeFiles, watcher, appChanges, notesIndex, templates, semantic, conversations, chatDigest, chatLibrary, inbox, toReview, appearanceSettings, authorPrefs, devicesHere, openPage, mods }) {
+export function articleRoutes(api, { site, blogRoot, articles, articleFilesText, history, manager, articleGit, library, codeFiles, watcher, appChanges, notesIndex, templates, semantic, conversations, chatDigest, chatLibrary, inbox, toReview, appearanceSettings, authorPrefs, devicesHere, openPage, mods, liveArticles }) {
 	/** Who wrote each page's last version through the RetainNote (its page here or on another device). */
 	const writers = new LastWriters();
 	// What changes in blog/, as server-sent events: `data: [{"slug":"note","paths":["index.md"]}]`; a page app's
@@ -178,10 +178,14 @@ export function articleRoutes(api, { site, blogRoot, articles, articleFilesText,
 		const writer = writers.of(params.slug, article?.revision);
 		return writer ? { ...article, writer } : article;
 	});
-	// What was written kept as a version every while (as Notion keeps a page's history).
+	// What was written kept as a version every while (as Notion keeps a page's history). Written by the scribe of a page
+	// of 实时协同 (`x-retainnote-collab`): its shared document told the revision it now stands on (server/collab/).
 	api.put('/articles/:slug', async ({ params, json, request }) => {
-		const saved = await articles.save(params.slug, await json(), { site, before: (current) => history.keepWritten(params.slug, current) });
-		writers.mark(params.slug, saved?.revision, writerOf(request.headers));
+		const change = await json();
+		const saved = await articles.save(params.slug, change, { site, before: (current) => history.keepWritten(params.slug, current) });
+		const writer = writerOf(request.headers);
+		writers.mark(params.slug, saved?.revision, writer);
+		if (writer.collab && saved?.revision) await liveArticles?.written(params.slug, saved.revision, change.source);
 		return saved;
 	});
 	// To the trash, from where it can be put back.

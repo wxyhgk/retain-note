@@ -6,7 +6,7 @@
  * for that version only (a later write from outside, an AI's, the terminal's, is no one's).
  */
 export class LastWriters {
-	/** @type {Map<string, { revision: string, client: string | null, device: string | null }>} */
+	/** @type {Map<string, { revision: string, client: string | null, device: string | null, collab: boolean }>} */
 	#bySlug = new Map();
 
 	/** The page `slug` written as `revision` by `writer`. */
@@ -15,7 +15,7 @@ export class LastWriters {
 			this.#bySlug.delete(slug);
 			return;
 		}
-		this.#bySlug.set(slug, { revision, client: writer.client, device: writer.device });
+		this.#bySlug.set(slug, { revision, client: writer.client, device: writer.device, collab: Boolean(writer.collab) });
 		// A few hundred pages at most are written in a session; the oldest let go past that.
 		if (this.#bySlug.size > 500) this.#bySlug.delete(this.#bySlug.keys().next().value);
 	}
@@ -23,11 +23,15 @@ export class LastWriters {
 	/** Who wrote `revision` of `slug`, if it was written through the RetainNote; null otherwise. */
 	of(slug, revision) {
 		const kept = this.#bySlug.get(slug);
-		return kept && kept.revision === revision ? { client: kept.client, device: kept.device } : null;
+		if (!kept || kept.revision !== revision) return null;
+		return kept.collab ? { client: kept.client, device: kept.device, collab: true } : { client: kept.client, device: kept.device };
 	}
 }
 
-/** Who a request comes from: the page's id, and the device's name when it is another device's. */
+/**
+ * Who a request comes from: the page's id, and the device's name when it is another device's; `collab` when it writes
+ * a page of 实时协同 as its scribe (`x-retainnote-collab`: what all the pages open on it wrote together, server/collab/).
+ */
 export function writerOf(headers) {
 	const client = /^[\w-]{8,64}$/u.test(String(headers['x-retainnote-client'] ?? '')) ? String(headers['x-retainnote-client']) : null;
 	let device = null;
@@ -38,5 +42,5 @@ export function writerOf(headers) {
 			device = null;
 		}
 	}
-	return { client, device };
+	return headers['x-retainnote-collab'] === '1' ? { client, device, collab: true } : { client, device };
 }

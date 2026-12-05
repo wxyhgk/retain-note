@@ -17,3 +17,13 @@ test('who wrote a page’s version: said for that version only; a page’s id an
 	writers.mark('note', 'r4', { client: null, device: null });
 	assert.equal(writers.of('note', 'r2'), null);
 });
+
+test('a version written by the scribe of a page of 实时协同 is said so (what the pages on it wrote together)', () => {
+	const writers = new LastWriters();
+	const scribe = writerOf({ 'x-retainnote-client': 'page-cccccccc', 'x-retainnote-collab': '1' });
+	assert.deepEqual(scribe, { client: 'page-cccccccc', device: null, collab: true });
+	writers.mark('note', 'r5', scribe);
+	assert.deepEqual(writers.of('note', 'r5'), { client: 'page-cccccccc', device: null, collab: true });
+	// Any other value of the header is not one.
+	assert.deepEqual(writerOf({ 'x-retainnote-client': 'page-cccccccc', 'x-retainnote-collab': 'yes' }), { client: 'page-cccccccc', device: null });
+});

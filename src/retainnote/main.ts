@@ -96,6 +96,7 @@ import { createReading } from './wiring/reading';
 import { createReadingPlace } from './pages/reading-place';
 import { createFindBar } from './editor/find-in-article';
 import { createSideArticle } from './wiring/side-article';
+import { createLiveCollab } from './wiring/live-collab';
 
 const shell = document.querySelector<HTMLElement>('.retainnote-shell')!;
 // 设置 › 插件: how each is doing here, and turning one off or on at once.
@@ -582,7 +583,9 @@ const session = new ArticleSession(
 			reading.leave();
 			// Shown again (changed on disk): all at once, to be where it was.
 			// By its slug: an article shown before, unchanged since, comes back with its ⌘Z (keptStates).
-			const markdown = await editor.mount(body, again, { from: readingPlace.start(), key: article.slug });
+			// 实时协同: bound to the page's shared document when it is on (wiring/live-collab.ts).
+			const markdown = await editor.mount(body, again, { from: readingPlace.start(), key: article.slug, collab: liveCollab.joiner(article) });
+			liveCollab.shown(article);
 			headingFolds.show();
 			// Its 书签 found again, once all of it is there.
 			void reading.opened(article.slug, editor.bookStart() === null);
@@ -659,6 +662,8 @@ const session = new ArticleSession(
 	},
 	testDelay ? { delay: testDelay, maxWait: testDelay } : {},
 );
+// 实时协同（试验）: the page open edited together with the other windows and devices that have it open (wiring/live-collab.ts).
+const liveCollab = createLiveCollab({ editor, session: () => session, toast: (message) => showToast(message) });
 chat.startContextTracking();
 // Not while an article is being shown: its files are read once it is (a book's take a while).
 session.subscribe(() => saveState !== 'loading' && filePanel.sourceChanged());

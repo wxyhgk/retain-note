@@ -1,8 +1,8 @@
-import { closeHistory } from '@milkdown/prose/history';
 import { TextSelection, type EditorState, type Transaction } from '@milkdown/prose/state';
 import type { EditorView } from '@milkdown/prose/view';
 
 import type { LatexEdit } from '../latex-assist.ts';
+import { undoBoundary } from '../../undo-boundary.ts';
 import { readMathSource, type FormulaSource } from './source.ts';
 import { liveMathKey, mathPendingMarkName, type LiveRange } from './state.ts';
 import { planExpandInlineMath } from './typing.ts';
@@ -69,7 +69,7 @@ export function closeTypedFormula(view: EditorView, plan: { from: number; to: nu
 	const committed = collapseMath(view.state, { from: plan.from, to: plan.to + 1, value: plan.value, cursor: plan.from + 1 });
 	// Without a formula, the `$` stays as typed.
 	if (!committed) return true;
-	closeHistory(committed);
+	undoBoundary(view.state, committed);
 	view.dispatch(armNext ? committed.setMeta(liveMathKey, { arm: committed.selection.from, live: null }) : committed);
 	return true;
 }

@@ -6,7 +6,7 @@ import { jsonOptions, request } from './http.ts';
  * it lets its own change pass when the server tells of it.
  */
 
-export type PrefKey = 'favorites' | 'sidebarLayout';
+export type PrefKey = 'favorites' | 'sidebarLayout' | 'liveCollab';
 export type KeptDraft = { text: string; at: number };
 
 export function authorPrefs(): Promise<{ prefs: Partial<Record<PrefKey, unknown>> }> {
