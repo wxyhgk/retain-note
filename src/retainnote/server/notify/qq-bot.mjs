@@ -1,5 +1,6 @@
 import { t } from '@blog/i18n/index.mjs';
 import { onThisMachine } from '../on-this-machine.mjs';
+import { plainOf } from './assistant-messages.mjs';
 
 /**
  * QQ 机器人 (QQ's official bot platform, bot.q.qq.com): how the RetainNote talks to the author on their phone. The bot is
@@ -48,18 +49,8 @@ export class QQError extends Error {
 const PROACTIVE_OFF = new Set([40034025, 40034028]);
 const FILE_REPLY_EXPIRED = new Set([304103, 40034005, 40034128]);
 
-/** Markdown as plain text (what text messages show): marks taken off, the words kept. */
-export function plainOf(markdown) {
-	return String(markdown ?? '')
-		.replace(/```[^\n]*\n([\s\S]*?)```/gu, '$1')
-		.replace(/\*\*(.+?)\*\*/gu, '$1')
-		.replace(/__(.+?)__/gu, '$1')
-		.replace(/`([^`\n]+)`/gu, '$1')
-		.replace(/^#{1,6}\s+/gmu, '')
-		.replace(/\[([^\]\n]+)\]\((?:[^)\n]+)\)/gu, '$1')
-		.replace(/^>\s?/gmu, '')
-		.trim();
-}
+/** Markdown as plain text (assistant-messages.mjs; said here before 2026-12-05). */
+export { plainOf };
 
 export class QQBot {
 	/** The token and when it ends. */

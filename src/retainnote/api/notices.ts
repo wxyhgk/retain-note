@@ -2,7 +2,7 @@ import { jsonOptions, request } from './http.ts';
 
 /**
  * 消息 (server/notify/notice-inbox.mjs): every notice the RetainNote told the author of, kept to read in the RetainNote,
- * whatever became of it (`outcome`: `here` at the Mac, `sent` to QQ, `held` for 免打扰, `nowhere`).
+ * whatever became of it (`outcome`: `here` at the Mac, `sent` to the phone (`channels`: QQ, Telegram), `held` for 免打扰, `nowhere`).
  */
 export type InboxItem = {
 	id: string;
@@ -18,6 +18,8 @@ export type InboxItem = {
 	conversation: string | null;
 	/** The page (an article's folder) it is about. */
 	page: string | null;
+	/** Where it was sent (or is held for): `qq`, `telegram`; none in those of before 2026-12-05 (QQ). */
+	channels?: string[];
 	settingUndo?: 'undone' | 'unavailable';
 };
 

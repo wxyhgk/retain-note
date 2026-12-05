@@ -120,7 +120,7 @@ export function pageInfo(page: SettingsPage): { label: string; description: stri
 		case 'auto':
 			return { label: t('自动帮你做'), description: t('RetainNote 用便宜的模型替你做的事：记忆、对话整理、简报和论文推荐。') };
 		case 'connect':
-			return { label: t('连接'), description: t('QQ、别的设备和 Notion：RetainNote 和外面连起来。') };
+			return { label: t('连接'), description: t('QQ、Telegram、别的设备和 Notion：RetainNote 和外面连起来。') };
 		case 'plugins':
 			return { label: t('插件'), description: t('plugins/ 里的插件，关掉只影响 RetainNote，马上生效。') };
 		case 'upkeep':
@@ -163,7 +163,7 @@ export function settingsCards(): SettingsCardEntry[] {
 		{ id: 'ai-brief', page: 'auto', label: t('每天简报'), icon: Newspaper, words: t('brief 简报 早报 日报 每天 手机 qq 推送') },
 		{ id: 'found', page: 'auto', label: t('论文推荐'), icon: Telescope, words: t('推荐 论文 arxiv 感兴趣 关注 方向 订阅 每周 found paper') },
 
-		{ id: 'reach', page: 'connect', label: t('QQ 和主动消息'), icon: MessageCircle, words: t('qq 机器人 bot 手机 通知 提醒 消息 推送 主动 免打扰 扫码 绑定 appid notify') },
+		{ id: 'reach', page: 'connect', label: t('QQ、Telegram 和主动消息'), icon: MessageCircle, words: t('qq telegram tg 电报 机器人 bot botfather token 手机 通知 提醒 消息 推送 主动 免打扰 扫码 绑定 appid notify') },
 		{ id: 'remote', page: 'connect', label: t('其他设备访问'), icon: MonitorSmartphone, words: t('ipad iphone 远程 remote tailscale 局域网 配对 扫码 二维码 手机 平板 浏览器 电脑 browser 网页') },
 		{ id: 'notion', page: 'connect', label: 'Notion', icon: Table2, words: t('notion 连接 集成 导入 发送 同步 密钥 key 连接器') },
 

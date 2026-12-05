@@ -26,6 +26,7 @@ import { NoticeInbox } from '../notify/notice-inbox.mjs';
 import { Notifier } from '../notify/notifier.mjs';
 import { Assistant, untoldNotices } from '../notify/assistant.mjs';
 import { QQLink } from '../notify/qq-link.mjs';
+import { TelegramLink } from '../notify/telegram-link.mjs';
 import { SessionNotices } from '../notify/session-notices.mjs';
 import { retainnoteEnv, ownEnv } from '../own-names.mjs';
 import { AgentMemory } from './agent-memory.mjs';
@@ -91,7 +92,8 @@ function resolveDelegationContextRefs(refs, parentSession) {
  *   one spoken in again comes out of the archive;
  * - `automating`: the conversations a scheduled task's run goes on in (agentDispatch adds them): told of by the task,
  *   not again by session-notices;
- * - `fromQQ`: the conversations whose turn was asked from QQ (QQLink adds them): their end told there, not again here.
+ * - `fromQQ`: the conversations whose turn was asked from the phone (QQ, Telegram: the assistant adds them): their end
+ *   told there, not again here.
  *
  * Made with nothing running: `start()` once the server listens (the browser tests' `testing`: only QQ, to its stand-in,
  * and the scheduled tasks when a test asks for them), `stop()` as it closes.
@@ -514,13 +516,15 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 			if (notice) void notifier.send(notice);
 		},
 	});
-	// QQ (设置 › 连接 › QQ 和主动消息): the author's bot, a channel of the notices and a way to talk to the AI from the
-	// phone; connected once the server listens. The browser tests' speaks only to a stand-in on this machine.
-	// 助手: the one conversation the author speaks to from their phone (QQ one of the places they do; WeChat, Telegram…
-	// later) or from its page in the left column; every notice of 消息 put in it as it comes (inbox). Marked in the
-	// chat library (chatLibrary), listed apart.
+	// QQ and Telegram (设置 › 连接 › QQ、Telegram 和主动消息): the author's bots, each a channel of the notices and a way to
+	// talk to the AI from the phone; connected once the server listens. The browser tests' speak only to stand-ins on
+	// this machine.
+	// 助手: the one conversation the author speaks to from their phone (QQ, Telegram; WeChat… later) or from its page in
+	// the left column; every notice of 消息 put in it as it comes (inbox). Marked in the chat library (chatLibrary),
+	// listed apart.
 	const assistant = new Assistant({ settingsFile, notifier, conversations, panel, agentSettings, chatLibrary, inbox, asking: fromQQ });
 	const qq = new QQLink({ settingsFile, assistant, localOnly: testing });
+	const telegram = new TelegramLink({ settingsFile, assistant, localOnly: testing });
 	capabilities.register(conversationFilesCapability({ delivery: files ? { files, qq, inbox } : undefined }));
 	// 每天简报 and 论文推荐: each morning (or week), of the cheap model, sent by the notifier when the author is
 	// away; kept beside the conversations (chats/briefs/, chats/found/, their state in chats/*.json: out of git). Not
@@ -540,12 +544,13 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	};
 	return {
 		/** What the routes are given (routes/index.mjs). */
-		parts: { aiUsage, conversations, delegations, delegationAccess, delegationToolsFor: conversationToolsFor, groupChats, aiServices, deepseekAccount, opencode, acpCatalog, opencodeCredentials, panel, automations, notifier, inbox, aiMessages, assistant, qq, dailyBrief, interestFinder, memory, memoryDream, chatLibrary, chatFiling, chatDigest, answerFolds, settled, memorySuggest, capabilities, capabilityAudit, markDesktopTurn, isDesktopTurn: (session) => desktopTurns.has(session) && !fromQQ.has(session.id) && !automating.has(session.id), undoCapabilitySetting: settingsCapability.undo, hasCapabilitySettingUndo: settingsCapability.hasUndo, onPageStarted },
+		parts: { aiUsage, conversations, delegations, delegationAccess, delegationToolsFor: conversationToolsFor, groupChats, aiServices, deepseekAccount, opencode, acpCatalog, opencodeCredentials, panel, automations, notifier, inbox, aiMessages, assistant, qq, telegram, dailyBrief, interestFinder, memory, memoryDream, chatLibrary, chatFiling, chatDigest, answerFolds, settled, memorySuggest, capabilities, capabilityAudit, markDesktopTurn, isDesktopTurn: (session) => desktopTurns.has(session) && !fromQQ.has(session.id) && !automating.has(session.id), undoCapabilitySetting: settingsCapability.undo, hasCapabilitySettingUndo: settingsCapability.hasUndo, onPageStarted },
 		/** What runs on its own, begun once the server listens. */
 		start() {
 			if (!testing) memoryDream.start();
 			if (!testing) chatFiling.start();
 			void qq.start().catch((error) => warn(`qq: ${said(error)}`));
+			void telegram.start().catch((error) => warn(`telegram: ${said(error)}`));
 			if (!testing || ownEnv('TERMINAL_AGENT_DIR')) void automations.start().catch((error) => warn(said(error)));
 			// Back after going away: the turns it cut off gone on with (unless turned off in 设置 › AI; not an archived
 			// conversation's), and those a usage limit stopped waited on. Not in the browser tests, whose chats are made up.
@@ -583,6 +588,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 			groupChats.closeAll();
 			chatFiling.stop();
 			qq.stop();
+			telegram.stop();
 			assistant.stop();
 			sessionNotices.stop();
 			conversations.closeAll();

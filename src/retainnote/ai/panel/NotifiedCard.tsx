@@ -39,7 +39,7 @@ function UndoSetting({ id }: { id: string }) {
 /**
  * A notice the RetainNote told the author (its 消息), put in the 助手's conversation as it came
  * (server/notify/assistant.mjs): the RetainNote's, a quiet card apart from what was said, so that what the author says
- * after it is read as about it. Its kind and whether it went to QQ; a dot while it is not read in 消息; what it is
+ * after it is read as about it. Its kind and where it went (QQ, Telegram); a dot while it is not read in 消息; what it is
  * about opened (its conversation, its page: beside the conversation); a settings change undone here.
  */
 export function Notified({ item }: { item: Extract<ConversationItem, { kind: 'notified' }> }) {
@@ -47,7 +47,7 @@ export function Notified({ item }: { item: Extract<ConversationItem, { kind: 'no
 	const { items, canUndoSettings } = useStore(inbox);
 	const kept = item.inbox ? items.find((each) => each.id === item.inbox) : undefined;
 	const Icon = ICONS[item.notice] ?? Bell;
-	const where = whereText(item.outcome);
+	const where = whereText(item.outcome, item.channels);
 	const unread = kept ? !kept.read : false;
 	const undone = kept?.settingUndo === 'undone' ? t('已撤销') : kept?.settingUndo === 'unavailable' ? t('无法撤销') : '';
 	const undo = canUndoSettings && kept?.kind === 'settings-change' && kept.key && !kept.settingUndo;

@@ -122,7 +122,7 @@ test('the search finds cards, not pages: ↵ shows the first one’s page and po
 
 	// A card under a fold: the fold opened, the card pointed at.
 	await search.fill('免打扰');
-	await expect(results.locator('span:first-of-type')).toHaveText(['QQ 和主动消息']);
+	await expect(results.locator('span:first-of-type')).toHaveText(['QQ、Telegram 和主动消息']);
 	await search.press('Enter');
 	await expect(pointedAt(page, 'reach')).toHaveClass(/is-pointed/u);
 	await search.fill('csv');

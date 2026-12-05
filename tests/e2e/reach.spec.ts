@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { qqStandIn } from '../../src/retainnote/server/notify/qq-stand-in.mjs';
 import { openSettings, openRetainNote, resetFixture } from './retainnote.ts';
 
-// 设置 › 连接 › QQ 和主动消息: the author's QQ bot, made by scanning a code or by its AppID and AppSecret typed, bound to
+// 设置 › 连接 › QQ、Telegram 和主动消息: the author's QQ bot, made by scanning a code or by its AppID and AppSecret typed, bound to
 // the author's QQ, a test message sent. QQ is a stand-in on this machine (qq-stand-in.mjs), its addresses in the
 // RetainNote's settings; the test server speaks to nothing else (localOnly).
 

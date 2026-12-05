@@ -170,7 +170,7 @@ function User({ item }: { item: Extract<ConversationItem, { kind: 'user' }> }) {
 				</details>
 			))}
 			{/* Said from the phone (the 助手's channels: server/notify/assistant.mjs); typed here, nothing. Right under what was said, before the actions shown on hover. */}
-			{item.via && <div className="ai-user-context ai-user-via" data-via={item.via}>{item.via === 'qq' ? t('来自手机 QQ') : t('来自 {via}', { via: item.via })}</div>}
+			{item.via && <div className="ai-user-context ai-user-via" data-via={item.via}>{item.via === 'qq' ? t('来自手机 QQ') : item.via === 'telegram' ? t('来自 Telegram') : t('来自 {via}', { via: item.via })}</div>}
 			{/* Copied; or the conversation gone back to before it, it put back in the input to be changed and said again (a word said while it worked, only put back). */}
 			<div className="ai-message-actions ai-user-actions" data-slot="ai.user.actions">
 				<SlotItems

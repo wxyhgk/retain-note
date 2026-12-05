@@ -1,11 +1,13 @@
 import { t } from '@blog/i18n/index.mjs';
 
 /**
- * What goes to QQ and what comes from it, in words (qq-link.mjs does it): a notice made short for a phone; what the
- * AI is waiting for in a conversation and how a reply from QQ answers it; the commands; the AI's answer of a turn.
+ * What goes to the author's phone and what comes from it, in words, whichever channel it is (QQ: qq-link.mjs; Telegram:
+ * telegram-link.mjs; the 助手: assistant.mjs): a notice made short for a phone; what the AI is waiting for in a
+ * conversation and how a reply answers it; the commands; the AI's answer of a turn; Markdown as plain text, cut in
+ * pieces a channel takes. (qq-messages.mjs before 2026-12-05.)
  */
 
-/** How long a message to QQ may be (QQ takes more; a phone screen less). */
+/** How long a message to the phone may be (QQ, Telegram take more; a phone screen less). */
 export const MESSAGE_MAX = 1500;
 
 /** `text` cut to `max` characters, said to be cut. */
@@ -89,29 +91,70 @@ export function answerOf(text, waiting) {
 	return said ? { response: { action: 'accept', content: { [form.name]: said } }, name: said } : null;
 }
 
-/** A command the author wrote to the bot: 帮助, 停, 状态, 新对话 <text>, 绑定 <code>; null for words to the AI. */
+/**
+ * A command the author wrote to the bot: 帮助, 停, 状态, 新对话 <text>, 绑定 <code>; null for words to the AI. Said as
+ * Telegram's commands too (`/help`, `/stop`, `/status`, `/new <text>`, `/start <code>`: its deep link binds; a bare
+ * `/start` is 帮助), with or without the bot's name (`/help@SomeBot`).
+ */
 export function commandOf(text) {
-	const said = String(text ?? '').trim();
+	const said = String(text ?? '').trim().replace(/^\/([a-z]+)(?:@\w+)?(?=\s|$)/iu, '$1');
+	if (/^start$/iu.test(said)) return { name: 'help' };
 	if (/^(帮助|help|\?|？)$/iu.test(said)) return { name: 'help' }; // i18n-ignore
 	if (/^(停|停下|停止|stop)$/iu.test(said)) return { name: 'stop' }; // i18n-ignore
 	if (/^(状态|status)$/iu.test(said)) return { name: 'status' }; // i18n-ignore
 	const begun = /^(?:新对话|new)(?:\s+|[:：]\s*|$)([\s\S]*)$/iu.exec(said); // i18n-ignore
 	if (begun) return { name: 'new', text: begun[1].trim() };
-	const bind = /^绑定\s*(\d{6})$/u.exec(said); // i18n-ignore
+	const bind = /^(?:绑定|start)\s*(\d{6})$/iu.exec(said); // i18n-ignore
 	if (bind) return { name: 'bind', code: bind[1] };
 	return null;
 }
 
-/** What the bot can be told, for 帮助. */
-export function helpText() {
+/** What the bot can be told, for 帮助, on the channel `via` (`qq`, `telegram`: its commands with a slash). */
+export function helpText(via = 'qq') {
+	const telegram = via === 'telegram';
 	return [
-		`**${t('在 QQ 里用 RetainNote')}**`,
+		`**${telegram ? t('在 Telegram 里用 RetainNote') : t('在 QQ 里用 RetainNote')}**`,
 		t('直接发一句话：交给 RetainNote 里「助手」对话的 AI，做完把回答发回来；它在忙就排上，做完接着做'),
-		t('新对话 <要说的话>：给「助手」换一个新的对话（之前的留着）'),
-		t('停：停下最近提醒你的那个对话'),
-		t('状态：哪些对话在做事、在等你'),
+		telegram ? t('/new <要说的话>：给「助手」换一个新的对话（之前的留着）') : t('新对话 <要说的话>：给「助手」换一个新的对话（之前的留着）'),
+		telegram ? t('/stop：停下最近提醒你的那个对话') : t('停：停下最近提醒你的那个对话'),
+		telegram ? t('/status：哪些对话在做事、在等你') : t('状态：哪些对话在做事、在等你'),
 		t('AI 在等你允许时：回复 1 允许 / 2 拒绝'),
 	].join('\n');
+}
+
+/** Markdown as plain text (what a phone's text message shows): marks taken off, the words kept. */
+export function plainOf(markdown) {
+	return String(markdown ?? '')
+		.replace(/```[^\n]*\n([\s\S]*?)```/gu, '$1')
+		.replace(/\*\*(.+?)\*\*/gu, '$1')
+		.replace(/__(.+?)__/gu, '$1')
+		.replace(/`([^`\n]+)`/gu, '$1')
+		.replace(/^#{1,6}\s+/gmu, '')
+		.replace(/\[([^\]\n]+)\]\((?:[^)\n]+)\)/gu, '$1')
+		.replace(/^>\s?/gmu, '')
+		.trim();
+}
+
+/**
+ * `text` in pieces of at most `max` (UTF-16 units, as Telegram counts): cut at a blank line, else a line's end, else a
+ * space, in the latter half of a piece; else where it must be (never inside a surrogate pair).
+ */
+export function pieces(text, max) {
+	const out = [];
+	let rest = String(text ?? '').trim();
+	while (rest.length > max) {
+		const window = rest.slice(0, max);
+		let at = ['\n\n', '\n', ' '].map((mark) => window.lastIndexOf(mark)).find((found) => found >= max / 2) ?? -1;
+		if (at < 0) {
+			at = max;
+			const code = rest.charCodeAt(at - 1);
+			if (code >= 0xd800 && code <= 0xdbff) at -= 1;
+		}
+		out.push(rest.slice(0, at).trimEnd());
+		rest = rest.slice(at).trimStart();
+	}
+	if (rest) out.push(rest);
+	return out;
 }
 
 /**
