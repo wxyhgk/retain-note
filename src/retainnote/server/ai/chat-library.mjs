@@ -37,7 +37,7 @@ import { atomicWriteText } from '../files/atomic-write.mjs';
  * @property {Suggestion | null} [suggest] where the AI that files them would put it, waiting for the author (先问我)
  * @property {number} [tidied] when that AI last went over it (titled, filed or not): 现在整理 passes it by
  * @property {boolean} [declined] its suggestion said no to (不用): none offered for it again
- * @property {'qq'} [channel] the conversation words from the author's phone go to (QQ: notify/qq-link.mjs), marked so
+ * @property {'assistant' | 'qq'} [channel] the 助手's conversation (notify/assistant.mjs; `qq` before 2026-12-04), listed apart
  */
 
 /**
@@ -237,7 +237,7 @@ export class ChatLibrary {
 
 	/**
 	 * What the AI that files them noted of a conversation, beside its place (`suggest`, `tidied`, `declined`; null:
-	 * taken out), or the channel it is the conversation of (`channel`: QQ's); its place itself is changed only by place().
+	 * taken out), or whose conversation it is (`channel`: the 助手's); its place itself is changed only by place().
 	 */
 	async note(id, fields) {
 		return this.#change((kept) => {

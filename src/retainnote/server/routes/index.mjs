@@ -2,6 +2,7 @@ import { RetainNoteApi } from '../api.mjs';
 import { controlTreeRoutes } from './control-tree.mjs';
 import { capabilityGovernanceRoutes } from './capability-governance.mjs';
 import { aiRoutes } from './ai.mjs';
+import { assistantRoutes } from './assistant.mjs';
 import { articleFileRoutes } from './article-files.mjs';
 import { articleRoutes } from './articles.mjs';
 import { automationRoutes } from './automations.mjs';
@@ -100,7 +101,7 @@ import { welcomeRoutes } from './welcome.mjs';
  * @property {(session: import('@blog/agents/agent-session.mjs').AgentSession, desktop: boolean) => void} [markDesktopTurn]
  * @property {import('../articles/to-review.mjs').ToReview} toReview 待看: the pages an AI made or changed that the author has not looked at (chats/to-review.json)
  * @property {import('../notify/ai-messages.mjs').AiMessages} aiMessages what an AI writes to the author (tell_author), kept from being too many
- * @property {import('../notify/assistant.mjs').Assistant} assistant 助手: the conversation talked to from the phone, and what goes back there
+ * @property {import('../notify/assistant.mjs').Assistant} assistant 助手: the conversation talked to from the phone or its page, every notice put in it, and what goes back to the phone
  * @property {import('../notify/qq-link.mjs').QQLink} qq the author's QQ bot: one of the assistant's channels
  * @property {import('../ai/chat-library.mjs').ChatLibrary} chatLibrary 对话的整理: folders of the conversations, each placed (chats/library.json)
  * @property {import('../ai/chat-filing.mjs').ChatFiling} chatFiling 对话整理: conversations titled and filed by a cheap model, old ones archived
@@ -149,6 +150,7 @@ export function retainnoteApi(retainnote) {
 	digestRoutes(api, retainnote);
 	answerFoldRoutes(api, retainnote);
 	notifyRoutes(api, retainnote);
+	assistantRoutes(api, retainnote);
 	qqRoutes(api, retainnote);
 	reachRoutes(api, retainnote);
 	automationRoutes(api, retainnote);

@@ -5,6 +5,8 @@ import { Ellipsis, History, ListChecks, Maximize2, NotebookPen, PanelRight, Pict
 
 import { t } from '@blog/i18n/index.mjs';
 import { useStore, type Store } from '../../common/store';
+import { assistant, loadAssistant } from '../../common/assistant';
+import { openSettings } from '../../shell/dialogs/ask';
 import { ItemsContext, PanelContext } from './Items';
 import { TeamContext } from './item-base';
 import { CitePeek } from './CitePeek';
@@ -21,8 +23,45 @@ import { layoutItems } from '../../common/layout-menu';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '../../ui/dropdown-menu';
 import { SlotItems, SlotOne, useSlotsVersion, type UiAttrs } from '../../slots/Slot';
 
+/** A channel's name as the author knows it. */
+const CHANNEL_NAMES: Record<string, string> = { qq: 'QQ' };
+
+/**
+ * The 助手's (common/assistant.ts) title: 助手, and each place it is spoken to from, connected or not, quietly; one not
+ * connected opens its settings.
+ */
+function AssistantTitle() {
+	const { channels } = useStore(assistant);
+	// Shown: whether each is connected read anew.
+	useEffect(() => void loadAssistant(), []);
+	return (
+		<>
+			<span className="ai-title" title={t('助手')}>
+				{t('助手')}
+			</span>
+			<span className="ai-assistant-channels">
+				{channels.map((channel) => {
+					const name = CHANNEL_NAMES[channel.name] ?? channel.name;
+					const text = channel.ready ? t('{name} 已连接', { name }) : t('{name} 未连接', { name });
+					return channel.ready ? (
+						<span key={channel.name} className="ai-assistant-channel" data-channel={channel.name} data-ready="" title={t('在 {name} 上说的话也到这里，回答发回 {name}', { name })}>
+							{text}
+						</span>
+					) : (
+						<button key={channel.name} type="button" className="ai-assistant-channel" data-channel={channel.name} title={t('去设置')} onClick={() => openSettings('reach')}>
+							{text}
+						</button>
+					);
+				})}
+			</span>
+		</>
+	);
+}
+
 /** The conversation's title (the whole of it on hover), and the AI it is with. */
 function Title({ state }: { state: PanelState }) {
+	const { conversation: assistantChat } = useStore(assistant);
+	if (state.conversation && state.conversation.id === assistantChat) return <AssistantTitle />;
 	// One of before being opened, not yet read: not 新对话 meanwhile (its title comes with it).
 	const title = state.conversation?.title || (state.opening ? '' : t('新对话'));
 	return (

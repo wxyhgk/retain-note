@@ -329,7 +329,7 @@ export const OPERATIONS = [
 	},
 	{
 		name: 'read_conversation',
-		description: '读 RetainNote 里的一个 AI 对话（chats/<id>/）最近几轮：作者说的话、AI 的回答（每轮最后说的那段），还有对话里记下的通知。QQ 上的对话里通知说「关于对话 chat-…」时，用它看那个对话做了什么。只读。', // i18n-ignore: for the AI
+		description: '读 RetainNote 里的一个 AI 对话（chats/<id>/）最近几轮：作者说的话、AI 的回答（每轮最后说的那段），还有对话里记下的通知。「助手」对话里的通知说「关于对话 chat-…」时，用它看那个对话做了什么。只读。', // i18n-ignore: for the AI
 		input: {
 			type: 'object',
 			properties: {

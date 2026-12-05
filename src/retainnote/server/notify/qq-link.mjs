@@ -46,13 +46,14 @@ export class QQLink {
 	 *   conversations?: import('@blog/agents/agent-sessions.mjs').AgentSessions,
 	 *   panel?: ReturnType<typeof import('../ai/panel-conversations.mjs').panelConversations>,
 	 *   agentSettings?: import('../ai/agent-settings.mjs').AgentSettings, chatLibrary?: import('../ai/chat-library.mjs').ChatLibrary | null,
-	 *   asking?: Set<string>, localOnly?: boolean, fetch?: typeof fetch, WebSocket?: typeof WebSocket, now?: () => number,
+	 *   inbox?: import('./notice-inbox.mjs').NoticeInbox | null, asking?: Set<string>, localOnly?: boolean, fetch?: typeof fetch, WebSocket?: typeof WebSocket, now?: () => number,
 	 *   backoff?: number[], pollEvery?: number }} options `assistant`: the one it is a channel of (none: one made of the
 	 *   notifier, conversations… given)
 	 */
-	constructor({ settingsFile, assistant, notifier, conversations, panel, agentSettings, chatLibrary = null, asking, localOnly = false, fetch: fetchImpl = globalThis.fetch, WebSocket: Socket = globalThis.WebSocket, now = Date.now, backoff, pollEvery }) {
+	constructor({ settingsFile, assistant, notifier, conversations, panel, agentSettings, chatLibrary = null, inbox = null, asking, localOnly = false, fetch: fetchImpl = globalThis.fetch, WebSocket: Socket = globalThis.WebSocket, now = Date.now, backoff, pollEvery }) {
 		this.settingsFile = settingsFile;
-		this.assistant = assistant ?? new Assistant({ settingsFile, notifier, conversations, panel, agentSettings, chatLibrary, asking, now });
+		this.assistant = assistant ?? new Assistant({ settingsFile, notifier, conversations, panel, agentSettings, chatLibrary, inbox, asking, now });
+		this.ownAssistant = !assistant;
 		this.localOnly = localOnly;
 		this.fetch = fetchImpl;
 		this.Socket = Socket;
@@ -105,6 +106,7 @@ export class QQLink {
 
 	stop() {
 		this.#stopped = true;
+		if (this.ownAssistant) this.assistant.stop();
 		this.#login?.stop();
 		this.#bot?.stop();
 		this.#bot = null;

@@ -1,0 +1,128 @@
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, test, type Page } from '@playwright/test';
+
+import { qqStandIn } from '../../src/retainnote/server/notify/qq-stand-in.mjs';
+import { openRetainNote, resetFixture } from './retainnote.ts';
+
+// 助手: a row of the left column under the search box (how many notices are not read at its end), its page one long
+// conversation: what the author said (typed here, or from the phone's QQ: said so), the AI's answers, every notice as
+// it came (消息 is read there). QQ is a stand-in on this machine (qq-stand-in.mjs); the AI a stand-in too
+// (fake-agents/fake-acp.mjs).
+
+const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.retainnote-settings.json');
+const view = (page: Page) => page.locator('#chat-view');
+const get = (page: Page, path: string) => page.evaluate((path) => fetch(`/api/retainnote/${path}`).then((response) => response.json()), path);
+const post = (page: Page, path: string, body: unknown, method = 'POST') =>
+	page.evaluate(([path, body, method]) => fetch(`/api/retainnote/${path}`, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((response) => response.json()), [path, body, method] as const);
+let qq: Awaited<ReturnType<typeof qqStandIn>>;
+
+test.beforeEach(async () => {
+	resetFixture();
+	qq = await qqStandIn();
+	const kept = existsSync(settingsFile()) ? JSON.parse(readFileSync(settingsFile(), 'utf8')) : {};
+	delete kept.assistant;
+	writeFileSync(settingsFile(), JSON.stringify({ ...kept, qqBot: { tokenBase: qq.base, apiBase: qq.base, portalBase: qq.base } }));
+});
+
+/** The bot let go, the settings as they were: the next test begins with no conversation of the 助手's. */
+test.afterEach(async ({ page }) => {
+	await page.evaluate(() => fetch('/api/retainnote/qq', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on: false }) }));
+	await qq.close();
+	const kept = JSON.parse(readFileSync(settingsFile(), 'utf8'));
+	delete kept.qqBot;
+	delete kept.assistant;
+	delete kept.notify;
+	writeFileSync(settingsFile(), JSON.stringify(kept));
+});
+
+test('助手: its row counts the notices not read; its page shows them as they came and reads them; typed to, it answers; QQ not connected, said so', async ({ page }) => {
+	await openRetainNote(page);
+	await post(page, 'notices/read', {});
+	const row = page.locator('#open-assistant');
+	await expect(row).toBeVisible();
+	await expect(page.locator('#assistant-unread')).toHaveCount(0);
+	expect((await get(page, 'assistant')).conversation).toBeNull();
+
+	// Two notices (connection tests: of nothing, not refused as too many, as an AI's messages would be): counted at the row.
+	await post(page, 'notify/test', {});
+	await post(page, 'notify/test', {});
+	await expect(page.locator('#assistant-unread')).toHaveText('2');
+	await expect(row).toHaveAttribute('aria-label', '助手（2 条未读）');
+	// The server's inbox is kept from test to test: these two by their items.
+	const [second, first] = (await get(page, 'notices')).items as Array<{ id: string }>;
+
+	// Opened: its conversation made, in AI 问答; the notices in it in the order they came; read.
+	await row.click();
+	await expect(view(page)).toBeVisible();
+	const id = (await get(page, 'assistant')).conversation as string;
+	expect(id).toMatch(/^chat-/u);
+	await expect.poll(() => new URL(page.url()).searchParams.get('chat')).toBe(id);
+	await expect(row).toHaveAttribute('aria-pressed', 'true');
+	const cards = view(page).locator('.ai-notified');
+	await expect(cards.last()).toHaveAttribute('data-inbox', second!.id);
+	await expect(cards.last()).toContainText('RetainNote 测试消息');
+	await expect(cards.last().locator('.ai-notified-kind')).toHaveText('测试');
+	expect(await cards.evaluateAll((all) => all.map((card) => (card as HTMLElement).dataset.inbox).slice(-2))).toEqual([first!.id, second!.id]);
+	await expect(page.locator('#assistant-unread')).toHaveCount(0);
+	await expect.poll(async () => (await get(page, 'notices')).unread).toBe(0);
+	// Its header: 助手, QQ not connected; clicked, QQ's settings.
+	await expect(page.locator('#chat-bar-title .ai-title')).toHaveText('助手');
+	const channel = page.locator('#chat-bar-title .ai-assistant-channel[data-channel="qq"]');
+	await expect(channel).toHaveText('QQ 未连接');
+	// Not among AI 问答's conversations.
+	await expect(page.locator(`#chat-list .chat-row[data-chat="${id}"]`)).toHaveCount(0);
+
+	// Typed to here: answered; said here, nothing said of where it came from.
+	const input = view(page).locator('.ai-input .ProseMirror');
+	await input.fill('几块');
+	await input.press('Enter');
+	await expect(view(page).locator('.ai-user .ai-bubble').last()).toHaveText('几块');
+	await expect(view(page).locator('.ai-message').last()).toContainText('能量和质量的关系');
+	await expect(view(page).locator('.ai-send.is-stop')).toHaveCount(0);
+	await expect(view(page).locator('.ai-user-via')).toHaveCount(0);
+	// Its own turn over is not put in it as a notice.
+	await expect(view(page).locator('.ai-notified[data-notice="ai-done"]')).toHaveCount(0);
+
+	// Another page, and back by ⌘K: the same conversation.
+	await page.getByRole('tab', { name: '页面' }).click();
+	await expect(row).toHaveAttribute('aria-pressed', 'false');
+	await page.keyboard.press('ControlOrMeta+k');
+	await page.locator('#quick-find-input').fill('>打开：助手');
+	await page.locator('#quick-find-dialog .quick-find-item', { hasText: '打开：助手' }).first().click();
+	await expect.poll(() => new URL(page.url()).searchParams.get('chat')).toBe(id);
+	await expect(row).toHaveAttribute('aria-pressed', 'true');
+	expect((await get(page, 'assistant')).conversation).toBe(id);
+
+	await channel.click();
+	await expect(page.locator('#settings-reach')).toBeVisible();
+});
+
+test('助手: what is said from the phone’s QQ is in its conversation, said to have come from there; QQ connected in its header', async ({ page }) => {
+	const kept = JSON.parse(readFileSync(settingsFile(), 'utf8'));
+	writeFileSync(settingsFile(), JSON.stringify({ ...kept, qqBot: { ...kept.qqBot, appId: qq.appId, secret: qq.secret, owner: 'the-author' } }));
+	await openRetainNote(page);
+	await post(page, 'qq', { on: true }, 'PUT');
+	await expect.poll(async () => (await get(page, 'qq')).state).toBe('connected');
+
+	// Shown before the phone speaks: what it says comes in as it is said.
+	await page.locator('#open-assistant').click();
+	await expect(view(page)).toBeVisible();
+	await expect(page.locator('#chat-bar-title .ai-assistant-channel[data-channel="qq"]')).toHaveText('QQ 已连接');
+	qq.say('the-author', '几块');
+	const said = view(page).locator('.ai-user').filter({ hasText: '几块' });
+	await expect(said.locator('.ai-user-via')).toHaveText('来自手机 QQ');
+	await expect(view(page).locator('.ai-message').last()).toContainText('能量和质量的关系');
+	await expect.poll(() => qq.state.sent.map((each) => each.text).join('\n'), { timeout: 20_000 }).toContain('能量和质量的关系');
+
+	// Typed here meanwhile: answered here, not sent to QQ.
+	const sent = qq.state.sent.length;
+	const input = view(page).locator('.ai-input .ProseMirror');
+	await input.fill('几块');
+	await input.press('Enter');
+	await expect(view(page).locator('.ai-message')).toHaveCount(2);
+	await expect(view(page).locator('.ai-send.is-stop')).toHaveCount(0);
+	await expect(view(page).locator('.ai-user').last().locator('.ai-user-via')).toHaveCount(0);
+	await page.waitForTimeout(500);
+	expect(qq.state.sent.length).toBe(sent);
+});

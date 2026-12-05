@@ -231,6 +231,8 @@ const conversationItemSchema: z.ZodType<ConversationItem> = z.discriminatedUnion
 		at: z.number(),
 		conversation: stringOrNull.optional(),
 		page: stringOrNull.optional(),
+		inbox: z.string().optional(),
+		outcome: z.string().optional(),
 		told: z.boolean().optional(),
 	}).passthrough(),
 ]);

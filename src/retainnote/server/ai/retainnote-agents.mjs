@@ -138,18 +138,18 @@ function webLines(web) {
 }
 
 /**
- * The notices the RetainNote sent the author (QQ) since the conversation last spoke, put in it as they came
- * (qq-link.mjs): what the author's next words may be about.
- * @param {Array<{ title: string, body?: string, at: number, kind?: string, conversation?: string | null, page?: string | null }>} notices
+ * The notices the RetainNote told the author since the conversation last spoke, put in it as they came (the 助手's:
+ * notify/assistant.mjs), some sent to their phone (`outcome` `sent`): what the author's next words may be about.
+ * @param {Array<{ title: string, body?: string, at: number, kind?: string, conversation?: string | null, page?: string | null, outcome?: string }>} notices
  */
 export function noticeLines(notices) {
 	const time = (at) => {
 		const date = new Date(at);
 		return `${date.getMonth() + 1}-${date.getDate()} ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
 	};
-	const lines = ['自从上次说话，RetainNote 发给作者（QQ）的通知（作者说「这个结果」「刚才那个」多半说的是它们；要看相关对话的细节用 read_conversation）：']; // i18n-ignore: for the AI
+	const lines = ['自从上次说话，RetainNote 告诉作者的通知（作者说「这个结果」「刚才那个」多半说的是它们；要看相关对话的细节用 read_conversation）：']; // i18n-ignore: for the AI
 	for (const notice of notices) {
-		const about = [notice.conversation ? `对话 ${notice.conversation}` : '', notice.page ? `页面 ${notice.page}` : ''].filter(Boolean).join('，'); // i18n-ignore: for the AI
+		const about = [notice.conversation ? `对话 ${notice.conversation}` : '', notice.page ? `页面 ${notice.page}` : '', notice.outcome === 'sent' ? '已发到作者手机' : ''].filter(Boolean).join('，'); // i18n-ignore: for the AI
 		lines.push(`- ${time(notice.at)} ${notice.title}${about ? `（${about}）` : ''}`);
 		const body = String(notice.body ?? '').trim();
 		if (body) lines.push(...body.split('\n').slice(0, 12).map((line) => `  ${line}`));

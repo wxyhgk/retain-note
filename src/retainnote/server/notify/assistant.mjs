@@ -20,18 +20,26 @@ import { answerOf, answerOfTurn, commandOf, cut, helpText, noticeText, waitingOf
  *   `ai-done:<conversation>:<user item>`, as the notices of each turn over have, so it goes once).
  *
  * Each channel is one of the Notifier's: it takes a connection test, the answers and the AI's waiting of what was
- * asked from it, and what is meant for the phone (`push`: 帮我留意's findings); the RetainNote's ordinary
- * notices stay in its 消息. What it sends of another conversation is put in the assistant's too (`notified`), for its
- * AI to know what 「刚才那个」 is (`untoldNotices`).
+ * asked from it, and what is meant for the phone (`push`: 帮我留意's findings); the RetainNote's ordinary notices are
+ * not sent there. Every notice kept in 消息 (notice-inbox.mjs: whatever became of it) is put in the conversation as it
+ * comes (`notified`, with its inbox item and what became of it): the 助手 page (the conversation, opened from the
+ * left column) is where the author reads them, and its AI knows what 「刚才那个」 is (`untoldNotices`). Not those of
+ * the conversation itself (its own turns over).
  */
 
 /** The conversation last told of is gone on with from the phone within this. */
 const ABOUT_FOR = 2 * 60 * 60_000;
 /** Notices kept for the conversation while there is none yet (put in it once it is made). */
 const UNPUT_MAX = 20;
-/** What the conversation is called, and how it is marked in the sidebar (shell/ChatList.tsx). */
-const TITLE = () => t('QQ 上的对话');
-const MARK = 'qq';
+/**
+ * What the conversation is called, and how it is marked in the chat library (the left column lists it apart:
+ * shell/AssistantRow.tsx, not among AI 问答's). Before 2026-12-04 it was 「QQ 上的对话」, marked `qq`: one so marked is
+ * the assistant's, marked anew when seen (`#mark`).
+ */
+const TITLE = () => t('助手');
+const OLD_TITLE = () => t('QQ 上的对话');
+const MARK = 'assistant';
+const OLD_MARK = 'qq';
 /**
  * What is pushed to the phone from outside (`push`), kept from being too many: anything on this machine can ask it
  * (an AI too), and it goes whatever the settings. One in this long, `PUSH_PER_DAY` a day (counted in memory).
@@ -58,8 +66,10 @@ export class Assistant {
 	#working = false;
 	/** Notices for the conversation while there is none (put in it once made). */
 	#unput = [];
-	/** Notices put in the conversation already (one sent to several channels is put once). */
-	#put = new WeakSet();
+	/** The inbox items put in the conversation (or kept for it) already: each put once. */
+	#put = new Set();
+	/** Stops following the inbox. */
+	#unsubscribe = () => {};
 	/** @type {Map<string, AssistantChannel>} */
 	#channels = new Map();
 	/** What was pushed: when last, and how many the day (`push`). */
@@ -70,18 +80,31 @@ export class Assistant {
 	 *   conversations: import('@blog/agents/agent-sessions.mjs').AgentSessions,
 	 *   panel: ReturnType<typeof import('../ai/panel-conversations.mjs').panelConversations>,
 	 *   agentSettings: import('../ai/agent-settings.mjs').AgentSettings, chatLibrary?: import('../ai/chat-library.mjs').ChatLibrary | null,
-	 *   asking?: Set<string>, now?: () => number }} options `asking`: the conversations a turn asked from a channel is
-	 *   going on in (their end told there, not again by session-notices.mjs; not the author's at the desk)
+	 *   inbox?: import('./notice-inbox.mjs').NoticeInbox | null, asking?: Set<string>, now?: () => number }} options
+	 *   `inbox`: 消息, each notice kept there put in the conversation; `asking`: the conversations a turn asked from a
+	 *   channel is going on in (their end told there, not again by session-notices.mjs; not the author's at the desk)
 	 */
-	constructor({ settingsFile, notifier, conversations, panel, agentSettings, chatLibrary = null, asking = new Set(), now = Date.now }) {
+	constructor({ settingsFile, notifier, conversations, panel, agentSettings, chatLibrary = null, inbox = null, asking = new Set(), now = Date.now }) {
 		this.settingsFile = settingsFile;
 		this.notifier = notifier;
 		this.conversations = conversations;
 		this.panel = panel;
 		this.agentSettings = agentSettings;
 		this.chatLibrary = chatLibrary;
+		this.inbox = inbox;
 		this.asking = asking;
 		this.now = now;
+		if (inbox) {
+			this.#unsubscribe = inbox.subscribe((event) => {
+				if (event.type !== 'added') return;
+				void this.#putNotice(event.item).catch((error) => console.warn(`[retainnote] assistant: ${error instanceof Error ? error.message : error}`));
+			});
+		}
+	}
+
+	/** No longer following the inbox. */
+	stop() {
+		this.#unsubscribe();
 	}
 
 	/** The conversation kept (said in `qqBot` before 2026-12-04). */
@@ -125,11 +148,6 @@ export class Assistant {
 					if (answer) shown = { ...notice, body: answer };
 				}
 				await channel.send(noticeText(shown, { conversationTitle: session?.summary().title ?? null, waiting: waitingOf(session) }));
-				// What it is about, for the AI of the assistant's conversation (not what is of that conversation itself, nor a test).
-				if (notice.kind === 'test' || this.#put.has(notice)) return;
-				this.#put.add(notice);
-				const conversation = await this.conversationId();
-				if (!notice.conversation || notice.conversation !== conversation) await this.#putNotice(notice, conversation);
 			},
 		};
 		this.notifier.addChannel(notifierChannel);
@@ -159,14 +177,41 @@ export class Assistant {
 		return /** @type {any} */ (result);
 	}
 
-	/** A notice put in the conversation (`id`), as the RetainNote's; kept till it is made, if there is none. */
-	async #putNotice(notice, id) {
-		const item = { kind: 'notified', id: randomUUID(), notice: notice.kind, title: String(notice.title ?? ''), body: cut(String(notice.body ?? ''), 1200), at: this.now(), conversation: notice.conversation ?? null, page: notice.page ?? null };
+	/** The public face of the conversation: its id (null: none yet), and each channel and whether it can be sent to. */
+	async shown() {
+		return { conversation: await this.conversationId(), channels: this.channels() };
+	}
+
+	/**
+	 * The conversation opened in the RetainNote (the 助手 page): the one kept, or one made if there is none (or it was
+	 * deleted); marked. Not woken: the page goes on with it as with any other. Its id.
+	 */
+	async open() {
+		const kept = await this.conversationId();
+		const found = kept ? await this.conversations.find(kept).catch(() => null) : null;
+		const session = found ?? (await this.#begin());
+		await this.#mark(session.id);
+		return session.id;
+	}
+
+	/**
+	 * An inbox item (notice-inbox.mjs) put in the conversation as the RetainNote's (`notified`): what it was, what became
+	 * of it (`outcome`), what it is about; once per item. Not one about the conversation itself (its own turn over, what
+	 * it waits on). Kept till the conversation is made, if there is none.
+	 * @param {import('./notice-inbox.mjs').InboxItem} entry
+	 */
+	async #putNotice(entry) {
+		if (this.#put.has(entry.id)) return;
+		this.#put.add(entry.id);
+		const id = await this.conversationId();
+		if (id && entry.conversation === id) return;
+		const item = notifiedOf(entry);
 		const session = id ? await this.conversations.find(id).catch(() => null) : null;
 		if (!session) {
 			this.#unput = [...this.#unput, item].slice(-UNPUT_MAX);
 			return;
 		}
+		if (session.items.some((each) => each.kind === 'notified' && each.inbox === entry.id)) return;
 		session.addItem(item, session.items.at(-1)?.id ?? null);
 	}
 
@@ -256,25 +301,63 @@ export class Assistant {
 		return this.#begin();
 	}
 
-	/** A new conversation: begun, named, kept as the one; the notices kept for it put in it. Pinned and marked once spoken in. */
-	async #begin() {
+	/**
+	 * A new conversation: begun, named, kept as the one, marked; the notices kept for it put in it, and (but for
+	 * 新对话, `fresh`) before them the latest of 消息 not put in one yet (as told its AI already: what was before it).
+	 */
+	async #begin({ fresh = false } = {}) {
 		const agent = (await this.agentSettings.config(this.panel.used)).default;
 		const session = await this.conversations.start(await this.panel.begun(agent));
 		await this.conversations.rename(session.id, TITLE());
 		await this.#keep(session.id);
 		const unput = this.#unput.splice(0);
-		for (const item of unput) session.addItem(item, session.items.at(-1)?.id ?? null);
+		const had = new Set(unput.map((item) => item.inbox));
+		const before = fresh ? [] : (await this.#earlier(session, UNPUT_MAX - unput.length)).filter((item) => !had.has(item.inbox));
+		for (const item of [...before, ...unput]) {
+			if (item.inbox) this.#put.add(item.inbox);
+			session.addItem(item, session.items.at(-1)?.id ?? null);
+		}
+		await this.#mark(session.id);
 		return session;
 	}
 
-	/** The conversation marked in the sidebar, pinned the first time (unpinned by the author after, it stays so). */
+	/**
+	 * The latest of 消息 (at most `count`, oldest first) not in `session` yet, as its items, told its AI already: not
+	 * one put in it already (by its inbox item, or — those of before 2026-12-04, sent to QQ — by its title, within a
+	 * minute), nor one about the conversation itself.
+	 */
+	async #earlier(session, count) {
+		if (!this.inbox || count <= 0) return [];
+		const had = session.items.filter((each) => each.kind === 'notified');
+		const inside = (entry) => had.some((each) => each.inbox === entry.id || (!each.inbox && each.title === entry.title && Math.abs(each.at - entry.at) < 60_000));
+		return (await this.inbox.list().catch(() => ({ items: [] }))).items
+			.filter((entry) => entry.conversation !== session.id && !this.#put.has(entry.id) && !inside(entry))
+			.slice(0, count)
+			.reverse()
+			.map((entry) => ({ ...notifiedOf(entry), told: true }));
+	}
+
+	/**
+	 * The conversation marked in the chat library (the left column lists it apart). One marked `qq` (before
+	 * 2026-12-04) marked anew, its old name 「QQ 上的对话」 now 「助手」 (one the author renamed kept).
+	 */
 	async #mark(id) {
 		if (!this.chatLibrary) return;
 		try {
 			const placed = await this.chatLibrary.placed(id);
 			if (placed.channel === MARK) return;
 			await this.chatLibrary.note(id, { channel: MARK });
-			await this.chatLibrary.place([id], { pinned: true });
+			if (placed.channel === OLD_MARK) {
+				const session = await this.conversations.find(id).catch(() => null);
+				if (session?.summary().title === OLD_TITLE()) await this.conversations.rename(id, TITLE()).catch(() => {});
+				// 消息 is in it now: what was in 消息 before, put in it once (at its end, as told its AI already).
+				if (session) {
+					for (const item of await this.#earlier(session, UNPUT_MAX)) {
+						this.#put.add(item.inbox);
+						session.addItem(item, session.items.at(-1)?.id ?? null);
+					}
+				}
+			}
 		} catch (error) {
 			console.warn(`[retainnote] assistant: ${error instanceof Error ? error.message : error}`);
 		}
@@ -282,23 +365,24 @@ export class Assistant {
 
 	/**
 	 * 新对话: a new conversation from now on (what is said with it, said in it); the one before kept as it is, named for
-	 * the day (「QQ 上的对话（11-23 之前）」), no longer pinned or marked.
+	 * the day (「助手（11-23 之前）」), no longer marked (nor pinned, as those of before 2026-12-04 were): listed among
+	 * the others.
 	 */
 	async #fresh(via, text, reply) {
 		const before = await this.conversationId();
 		if (before) {
 			const date = new Date(this.now());
 			const kept = await this.conversations
-				.rename(before, t('QQ 上的对话（{date} 之前）', { date: `${date.getMonth() + 1}-${date.getDate()}` }))
+				.rename(before, t('助手（{date} 之前）', { date: `${date.getMonth() + 1}-${date.getDate()}` }))
 				.then(() => true, () => false);
 			if (kept && this.chatLibrary) {
 				await this.chatLibrary.note(before, { channel: null }).catch(() => {});
 				await this.chatLibrary.place([before], { pinned: false }).catch(() => {});
 			}
 		}
-		await this.#begin();
+		await this.#begin({ fresh: true });
 		if (text.trim()) return this.#ask(via, text, reply);
-		return reply(t('开了一个新的「QQ 上的对话」，之后在这里说的话都发到它那里。'));
+		return reply(t('开了一个新的「助手」对话，之后在这里说的话都发到它那里。'));
 	}
 
 	/** Whether the conversation is doing something now. */
@@ -354,7 +438,7 @@ export class Assistant {
 		session.prompt(text, {}, { via });
 		const user = session.items.slice(from).find((item) => item.kind === 'user');
 		if (!user) return;
-		// Spoken in, so listed: marked in the sidebar (the first time).
+		// Marked (made before 2026-12-04, it may not be yet).
 		await this.#mark(session.id);
 		const key = `ai-done:${session.id}:${user.id}`;
 		this.#asked.set(key, { item: user.id, via });
@@ -377,9 +461,31 @@ export class Assistant {
 	}
 }
 
+/** The conversation's item of an inbox item: the RetainNote's notice, what became of it, what it is about. */
+function notifiedOf(entry) {
+	return {
+		kind: 'notified',
+		id: randomUUID(),
+		notice: String(entry.kind),
+		title: String(entry.title ?? ''),
+		body: cut(String(entry.body ?? ''), 1200),
+		at: typeof entry.at === 'number' ? entry.at : Date.now(),
+		inbox: entry.id,
+		outcome: String(entry.outcome ?? ''),
+		conversation: entry.conversation ?? null,
+		page: entry.page ?? null,
+		// A connection test: shown, not told its AI.
+		...(entry.kind === 'test' ? { told: true } : {}),
+	};
+}
+
+/** The notices told the AI at most at a time: the latest; those before them only marked told. */
+export const NOTICES_TOLD = 10;
+
 /**
- * The notices put in `session` since its agent was last told (`notified` items not `told`): marked told, given to
- * tell it with what is said now (AgentSessions' `beforeTurn`: PromptContext `notices`). None: nothing.
+ * The notices put in `session` since its agent was last told (`notified` items not `told`): marked told, the latest
+ * `NOTICES_TOLD` given to tell it with what is said now (AgentSessions' `beforeTurn`: PromptContext `notices`), so
+ * that a day of them does not fill what it is told. None: nothing.
  * @param {{ items: Array<Record<string, any>>, putItem(item: Record<string, any>): void }} session
  */
 export function untoldNotices(session) {
@@ -392,7 +498,7 @@ export function untoldNotices(session) {
 			// Gone meanwhile.
 		}
 	}
-	return { notices: untold.map((item) => ({ kind: item.notice, title: item.title, body: item.body ?? '', at: item.at, conversation: item.conversation ?? null, page: item.page ?? null })) };
+	return { notices: untold.slice(-NOTICES_TOLD).map((item) => ({ kind: item.notice, title: item.title, body: item.body ?? '', at: item.at, conversation: item.conversation ?? null, page: item.page ?? null, ...(item.outcome ? { outcome: item.outcome } : {}) })) };
 }
 
 /** Once the turn going on in `session` is over: what went wrong, if something did. */

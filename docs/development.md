@@ -209,7 +209,7 @@ RetainNote 的前端通过 `/api/retainnote/*` 和后端说话，这些接口只
 
 能力注册表在 `src/retainnote/server/capabilities/registry.mjs`。注册时声明包的 `id`、整数 `version` 和 `operations`。每项操作声明 `description`、`access`、JSON Schema 格式的 `inputSchema` 和处理函数 `execute(args, context)`。需要单次确认时使用 `permission: 'confirm'`，由宿主提供确认。只读操作默认允许，写操作默认确认。Pi 每轮读取当前已启用的操作，执行前再次校验。
 
-Pi 的控制面使用固定的 `list_capabilities`、`read_control`、`write_control` 和 `invoke_capability`。比如先列出 `/settings`，再读写 `/settings/theme` 或 `/settings/text-size`。路径写入和按 ID 调用走同一权限检查。注册表记录请求 ID、操作 ID、版本和结果状态。常规外观操作从本机「消息」撤销，按字段修订号保护后续编辑。
+Pi 的控制面使用固定的 `list_capabilities`、`read_control`、`write_control` 和 `invoke_capability`。比如先列出 `/settings`，再读写 `/settings/theme` 或 `/settings/text-size`。路径写入和按 ID 调用走同一权限检查。注册表记录请求 ID、操作 ID、版本和结果状态。常规外观操作从本机「助手」里那条通知撤销，按字段修订号保护后续编辑。
 
 可信服务端插件可在 `server.mjs` 导出 `capabilityPackages`。包的 `nodes` 把绝对路径映射到包内操作。状态节点用 `read`、`schema` 和 `select` 公开类型与值，增加 `write` 和 `input` 可接受写入。动作节点用 `action` 指向操作名，例如 `{ '/example/status': { action: 'status' } }`。
 

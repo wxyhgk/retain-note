@@ -8,15 +8,17 @@ import { showToast } from './toast.ts';
 
 /**
  * 消息: the notices the RetainNote told the author of (server/notify/notice-inbox.mjs), followed as they come
- * (`event: notice`), for the left column's 消息 (shell/Inbox.tsx): the latest first, how many are not read, whether it
- * is open. A new one of a kind the page does not say by itself (a scheduled task's result, 简报, 推荐, an AI's message)
- * is said as it comes: a message at the bottom, and the Mac's notification with the window behind another; a
- * calculation, the AI done or waiting are said already by the page (job-watch.ts, wiring/ai-chat.ts), once.
+ * (`event: notice`): the latest first, how many are not read. They are read on the 助手 page (each put in its
+ * conversation by the server: ai/panel/NotifiedCard.tsx shows it, read or not); its row in the left column has how many
+ * are not read (shell/AssistantRow.tsx). A new one of a kind the page does not say by itself (a scheduled task's
+ * result, 简报, 推荐, an AI's message) is said as it comes: a message at the bottom, and the Mac's notification with
+ * the window behind another; a calculation, the AI done or waiting are said already by the page (job-watch.ts,
+ * wiring/ai-chat.ts), once. Not while the 助手 page is in front: it shows it there.
  */
 
-export type InboxState = { items: InboxItem[]; unread: number; canUndoSettings: boolean; canMarkRead: boolean; loaded: boolean; open: boolean };
+export type InboxState = { items: InboxItem[]; unread: number; canUndoSettings: boolean; canMarkRead: boolean; loaded: boolean };
 
-export const inbox = createStore<InboxState>({ items: [], unread: 0, canUndoSettings: false, canMarkRead: false, loaded: false, open: false });
+export const inbox = createStore<InboxState>({ items: [], unread: 0, canUndoSettings: false, canMarkRead: false, loaded: false });
 
 /** Kinds the page says by itself as they happen: kept in the inbox quietly. */
 const SAID_BY_THE_PAGE = new Set(['job', 'ai-done', 'ai-waiting']);
@@ -38,20 +40,35 @@ export function noticeKindName(kind: string): string {
 	return names[kind]?.() ?? kind;
 }
 
-/** How the page opens what a notice is about: the RetainNote's (main.ts). */
-type InboxHost = { openChat(id: string): void; openPage(slug: string): void };
+/**
+ * Where a notice went besides here, said quietly: to QQ, or to QQ once 免打扰 was over. `outcome` none: one put in
+ * the 助手's conversation before 2026-12-04, when only those sent to QQ were.
+ */
+export function whereText(outcome: string | undefined): string {
+	if (outcome === 'sent' || outcome === undefined) return t('已发到 QQ');
+	if (outcome === 'held') return t('免打扰后发到 QQ');
+	return '';
+}
+
+/**
+ * How the page opens what a notice is about, and the 助手 page (main.ts); `quiet`: the 助手 page in front, where a
+ * new one shows as it comes.
+ */
+type InboxHost = { openChat(id: string): void; openPage(slug: string): void; openAssistant(): void; quiet(): boolean };
 let host: InboxHost | null = null;
 
-/** A notice gone to: read, and what it is about opened (its conversation, its page); about nothing, the inbox opened at it. */
+/** The conversation a notice is about, opened in AI 问答 (from its card on the 助手 page). */
+export function openNoticeConversation(id: string): void {
+	host?.openChat(id);
+}
+
+/** A notice gone to: read, and what it is about opened (its conversation, its page); about nothing, the 助手 page. */
 export function goTo(item: InboxItem): void {
-	markRead([item.id]);
-	if (item.conversation && host) {
-		inbox.set({ open: false });
-		host.openChat(item.conversation);
-	} else if (item.page && host) {
-		inbox.set({ open: false });
-		host.openPage(item.page);
-	} else inbox.set({ open: true });
+	if (inbox.get().canMarkRead) void markRead([item.id]);
+	if (!host) return;
+	if (item.conversation) host.openChat(item.conversation);
+	else if (item.page) host.openPage(item.page);
+	else host.openAssistant();
 }
 
 /** Read (these; none: all), here at once and on the server. */
@@ -84,7 +101,7 @@ export async function undoSettingNotice(id: string): Promise<void> {
 
 /** A new one, said if the page does not say it itself. */
 function announce(item: InboxItem): void {
-	if (SAID_BY_THE_PAGE.has(item.kind)) return;
+	if (SAID_BY_THE_PAGE.has(item.kind) || host?.quiet()) return;
 	if (item.kind === 'settings-change' && inbox.get().canUndoSettings && item.key) {
 		showToast(item.body || item.title, { action: { label: t('撤销'), run: () => void undoSettingNotice(item.id) } });
 		return;

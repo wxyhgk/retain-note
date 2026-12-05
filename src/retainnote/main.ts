@@ -86,6 +86,7 @@ import { createAiChat } from './wiring/ai-chat';
 import { watchMemoryDream } from './wiring/memory-notice';
 import { watchPresence } from './wiring/presence';
 import { watchInbox } from './common/inbox';
+import { assistantShown, openAssistant, watchAssistant } from './common/assistant';
 import { reviewing, watchToReview } from './common/to-review';
 import { createDrive } from './wiring/drive';
 import { createLibrary } from './wiring/library';
@@ -376,13 +377,17 @@ watchToReview({
 	},
 	title: (slug) => articleList.articles().find((entry) => entry.slug === slug)?.title ?? null,
 });
-// 消息: the notices told the author, followed; what each is about opened from it.
+// 助手: its conversation and channels followed; its page (the left column's row, ⌘K) opened in AI 问答.
+watchAssistant({ openChat: (id) => chat.openChat(id) });
+// 消息: the notices told the author, followed (read on the 助手 page); what each is about opened from it.
 watchInbox({
 	openChat: (id) => chat.openChat(id),
 	openPage: (slug) => {
 		showView('editor');
 		void session.open(slug);
 	},
+	openAssistant: () => void openAssistant(),
+	quiet: () => assistantShown() && document.hasFocus(),
 });
 
 const sidePanel = createSidePanel(shell, { shown: (tab) => tab === 'ai' && chat.aiPanel.shown() });

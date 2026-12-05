@@ -3,7 +3,7 @@
 import { t } from '@blog/i18n/index.mjs';
 import { listMiniApps, listTemplates } from '../api/client';
 import { changeAppearance } from '../common/appearance';
-import { inbox } from '../common/inbox';
+import { openAssistant } from '../common/assistant';
 import { toReview } from '../common/to-review';
 import type { createMiniApps } from '../panels/mini-apps';
 import { pluginCommands } from '../plugins';
@@ -57,7 +57,7 @@ export function quickCommands(retainnote: RetainNote, { pages, miniApps, reading
 			{ key: 'retainnote:go-table', label: t('打开：全部页面'), icon: '▦', run: () => showView('table') },
 			{ key: 'retainnote:go-drive', label: t('打开：资料库'), icon: '▢', run: () => showView('drive') },
 			{ key: 'retainnote:go-apps', label: t('打开：小程序'), icon: '▣', run: () => showView('apps') },
-			{ key: 'retainnote:go-inbox', label: t('打开：消息'), icon: '◔', run: () => inbox.set({ open: true }) },
+			{ key: 'retainnote:go-assistant', label: t('打开：助手'), icon: '◔', hint: t('和助手说话，看全部通知'), run: () => void openAssistant() },
 			...(toReview.get().pages.length ? [{ key: 'retainnote:go-review', label: t('打开：待看'), icon: '◉', run: () => toReview.set({ open: true }) }] : []),
 			{ key: 'retainnote:sidebar-custom', label: t('自定义侧栏…'), icon: '⚙', hint: t('左栏底部的图标：要哪些、什么顺序'), run: () => openCustom() },
 		];

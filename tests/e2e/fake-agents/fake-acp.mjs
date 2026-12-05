@@ -1015,9 +1015,9 @@ const app = agent({ name: 'fake' })
 			await words('agent_message_chunk', `告诉了：${JSON.parse(out.startsWith('出错') ? '{}' : out).said ?? out}`);
 			return { stopReason: 'end_turn' };
 		}
-		// 这个结果怎么样 — about the notice the RetainNote told it of (sent to the author's phone, put in 「QQ 上的对话」).
+		// 这个结果怎么样 — about the notice the RetainNote told it of (put in the 助手's conversation, notify/assistant.mjs).
 		if (said.startsWith('这个结果怎么样')) {
-			const told = /发给作者（QQ）的通知[\s\S]*?\n- [\d-]+ [\d:]+ ([^（\n]+)/u.exec(said)?.[1]?.trim();
+			const told = /告诉作者的通知[\s\S]*?\n- [\d-]+ [\d:]+ ([^（\n]+)/u.exec(said)?.[1]?.trim();
 			await words('agent_message_chunk', told ? `你说的是刚才那条「${told}」吧：没有虚频，结构是极小点，可以接着算 IRC。` : '不知道你说的是哪个结果。');
 			return { stopReason: 'end_turn' };
 		}
