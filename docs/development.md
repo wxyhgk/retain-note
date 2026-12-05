@@ -34,7 +34,7 @@ src/
       web/            读网页：剪藏网页（文章转成 Markdown）、给 AI 的 web_fetch / web_search、AI 面板里单独发一个链接时先读好；不读本机和内网的地址
       semantic/       按意思搜：笔记、资料库的文字和 AI 对话按标题切段（chunker.mjs）、交给向量模型（OpenAI 兼容的 /embeddings）、存进笔记文件夹的 .retainnote-cache/semantic-index.sqlite（node:sqlite），改了只重算变了的段；普通搜索默认只查笔记和资料库，Agent 明确指定 chat 才查对话；测试用 fake-embeddings.mjs，不调真的服务
       system/         终端、在 Finder 中显示、选文件夹
-      collab/         实时协同：每页一份 Yjs 文档（Hocuspocus），存在笔记文件夹的 .retainnote-cache/collab/
+      collab/         实时协同：每页一份 Yjs 文档（Hocuspocus），先追加 .updates 增量日志，再压成 .yjs 快照；都存在笔记文件夹的 .retainnote-cache/collab/
     ops/              给大模型用的页面操作（见 docs/ai-tools.md）
   retainnote/serve.mjs         RetainNote 自己的服务器（Vite）：页面在 retainnote/page/（render.tsx 画出 /retainnote、/retainnote/window）
   plugins/retainnote-dev.mjs   组装后端（一个 Vite 插件），接口在 retainnote/server/routes/
@@ -172,7 +172,7 @@ RetainNote 的前端通过 `/api/retainnote/*` 和后端说话，这些接口只
 - **服务器**：`src/retainnote/server/collab/live-articles.mjs`（`LiveArticles`），`@hocuspocus/server` 挂在 RetainNote 自己的端口上，WebSocket 的路径 `/api/retainnote/collab`（`retainnote-dev.mjs` 的 `upgrade`；Vite 的 HMR、小程序的转发各认各的）。WebSocket 不受 CORS 管，所以和接口一样查：只听本机、`Origin` 是自己、`Sec-Fetch-Site` 不是别的网站，`Host` 也要是本机的名字（Vite 的 host 检查看不到升级请求）；其他设备从 `remote-access.mjs` 的入口进来（它先认设备、把请求改成本机页面的，带上 `x-retainnote-device`），光标上写设备名（`writerOf`）。文档名 `article:<slug>`，只有正文（`prosemirror` 片段），属性照旧走文件。
 - **Markdown ⇄ Y 在页面里转**（插件的块、忠实的序列化只在浏览器里有）：服务器上没有存着的，让第一个连上的页面填（`seed`：把编辑器按文件显示的正文 `prosemirrorToYXmlFragment` 进去），别的等 `ready`；填好马上存，不然下次加载会再长一份。编辑器的绑定在 `editor/collab-binding.ts`（y-prosemirror 的三个插件加到 view 上、换文章前拿掉），`retainnote-editor.ts` 的 `mount` 在 `mounting` 里先连上再显示（连的时候什么都不报给 session）。
 - **写回**：服务器挑一页当 scribe（作者最后用的那页，`active`；它走了换一页），Hocuspocus 的 `onStoreDocument`（停手 2 秒，最多 10 秒）叫它 `store`：它等自己的改动到了服务器，再按原来的 `PUT /articles/:slug` 存（`expectedRevision` 照旧，加 `x-retainnote-collab`）；`last-writers.mjs` 记成 `collab`，路由把新的 revision 告诉 `LiveArticles.written()`。别的页不自动保存正文（`ArticleSession` 的 `#collab`），只存自己改的属性；它们收到磁盘的改动时只把磁盘上的当成已保存的那版，不合并。终端、AI 改的由 scribe 照旧三方合并，合进编辑器也就进了共用的文档。
-- **存着的**：笔记文件夹的 `.retainnote-cache/collab/<slug>.yjs`（整份状态）和 `<slug>.json`（`{ revision, body, epoch }`：写回或填的时候文件的 revision 和正文），不进 git（`.retainnote-cache/.gitignore`）、不发布（不在 `blog/` 里）。打开时文件的 revision 和存的不一样（关着时被改过），丢掉重填（第二阶段再合并）。`epoch` 是这份文档的「代」：重新填过的文档拒绝拿着旧 epoch 回来的页面（`stale`，不然旧状态并进来正文会重一遍），那一页按磁盘上的重新打开。服务器只在有文档开着时跟着磁盘（`BlogWatcher`），scribe 自己写的（revision 对得上）不算外面的改动。
+- **存着的**：笔记文件夹的 `.retainnote-cache/collab/<slug>.yjs`（整份状态）、`<slug>.updates`（长度前缀的 Yjs 增量日志）和 `<slug>.json`（`{ revision, body, epoch }`：写回或填的时候文件的 revision 和正文），不进 git（`.retainnote-cache/.gitignore`）、不发布（不在 `blog/` 里）。每次增量先追加到日志，再由快照定时压缩；重启时从快照重放剩余日志，末尾不完整的记录会忽略。打开时文件的 revision 和存的不一样（关着时被改过），丢掉重填（第二阶段再合并）。`epoch` 是这份文档的「代」：重新填过的文档拒绝拿着旧 epoch 回来的页面（`stale`，不然旧状态并进来正文会重一遍），那一页按磁盘上的重新打开。服务器只在有文档开着时跟着磁盘（`BlogWatcher`），scribe 自己写的（revision 对得上）不算外面的改动。
 - **撤销**：Crepe 不再自带撤销（fork 的 `history: false`），RetainNote 自己装（`editor/undo.ts`）：平时 ProseMirror 的，共用的页面换成 y-prosemirror 的 `yUndoPlugin`（只撤自己的）。要「这一步单独撤销」的地方用 `undoBoundary(state, tr)`（`packages/editor-kit/undo-boundary.ts`），两种都认。
 - **不在共用页面上做的**：Milkdown 的逐处审阅（plugin-diff）开着时挡住一切改文档的事务（别人的改动也挡），「查看」还会先把改动从正文里拿掉，所以 AI 的改动、恢复历史版本、磁盘上的改动在共用页面上直接改好、不审阅；书（`isBook`）不用；每篇自己的撤销（`KEPT_STATES`）不留。
 - **测试**：`src/retainnote/server/collab/collab-server.test.mjs`（Node 里的 provider）、`tests/e2e/collab.spec.ts`。
