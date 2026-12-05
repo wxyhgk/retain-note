@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 
 import { noPushEnv } from '@blog/agents/risky-commands.mjs';
+import { troubleKindOf } from '@blog/agents/trouble-kinds.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { createChatWorkspace, removeChatWorkspace } from './chat-workspaces.mjs';
 import { modelOfValue, OWN } from './ai-services.mjs';
@@ -37,6 +38,14 @@ export function currentModelOf(session) {
 	const choices = session.models?.choices;
 	if (typeof value === 'string' && (!Array.isArray(choices) || choices.some((choice) => choice.value === value))) return value;
 	return typeof session.models?.current === 'string' ? session.models.current : typeof value === 'string' ? value : null;
+}
+
+/** Only recover from the relay's explicit rejection of the latest Codex turn. */
+function codexConflict(session) {
+	if (!isCodex(session.agent)) return false;
+	const from = session.items.findLastIndex((item) => item.kind === 'user' && !item.steer);
+	const error = from < 0 ? null : session.items.slice(from + 1).findLast((item) => item.kind === 'error');
+	return troubleKindOf(error?.message) === 'codex-session-conflict';
 }
 
 /**
@@ -154,8 +163,10 @@ export function panelConversations({ blogRoot, conversations, agentSettings, aiS
 		 * the service it ran on (`service`: another; none kept: its AI's own setting), with the model it had (`model`:
 		 * another of the service's).
 		 */
-		async awake(id, { service = null, model = null } = {}) {
+		async awake(id, { service = null, model = null, retry = false } = {}) {
 			const session = await conversations.find(id);
+			const reconnect = retry && !session.handoffPending && codexConflict(session);
+			if (reconnect) session.sleep();
 			// Its agent being started (another AI or model just chosen): spoken to once it is, not refused meanwhile.
 			if (session.state === 'starting') await session.ready();
 			if (!['saved', 'closed', 'failed'].includes(session.state)) return session;
@@ -168,6 +179,7 @@ export function panelConversations({ blogRoot, conversations, agentSettings, aiS
 			const other = Boolean(service && service !== kept);
 			const serviced = kind ? { service: service ?? kept ?? OWN[kind], model: model ?? (other ? null : currentModelOf(session)), named: other ? null : session.models?.name ?? null } : {};
 			const begun = await startOf(agent, { shellSandbox, ...serviced });
+			if (reconnect || (kind === 'codex' && other && service !== (kept ?? OWN.codex))) session.forgetNativeSession();
 			// Begun on another service, or on a model asked for: not put back on the model it had (as its other options are).
 			if (kind && (model || other)) session.configOptions = session.configOptions.filter((option) => option.category !== 'model');
 			return conversations.wake(session, begun);

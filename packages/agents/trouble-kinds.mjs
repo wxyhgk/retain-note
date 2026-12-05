@@ -5,12 +5,13 @@
  *
  * Those the author has to put right (no money, a key) come before those that pass (too many requests, the service
  * down, the network): services answer a spent balance with a 429 too.
- * @typedef {'no-balance' | 'no-key' | 'bad-key' | 'no-model' | 'rate' | 'busy' | 'network'} TroubleKind
+ * @typedef {'codex-session-conflict' | 'no-balance' | 'no-key' | 'bad-key' | 'no-model' | 'rate' | 'busy' | 'network'} TroubleKind
  */
 
 // The services' words (English, Chinese), matched as they come: not the RetainNote's to translate.
 /** @type {ReadonlyArray<readonly [TroubleKind, RegExp]>} */
 export const TROUBLE_PATTERNS = Object.freeze([
+	['codex-session-conflict', /\bcodex_session_identity_conflict\b/u],
 	['no-balance', /\b402\b|insufficient[ _]?(balance|quota|funds|credit)|credit balance is too low|balance is (too low|not enough)|余额不足|欠费|arrear/iu], // i18n-ignore: a service's words
 	['no-key', /no api key|api[ _-]?key (is )?(not set|missing|required|not provided|not found)|missing (an )?api[ _-]?key|还没有填.{0,24}key|未配置.{0,12}(key|密钥)|没有填.{0,12}(key|密钥)/iu], // i18n-ignore: a service's words
 	['bad-key', /\b40[13]\b|invalid[ _-]?(x-)?api[ _-]?key|incorrect api key|api key.{0,40}(is )?invalid|authentication[ _]?(fails|failed|error)|unauthori[sz]ed|permission[ _]denied|please run \/login|not logged in|密钥无效|鉴权失败|认证失败/iu], // i18n-ignore: a service's words

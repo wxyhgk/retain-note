@@ -11,7 +11,7 @@ import { TROUBLE_PATTERNS } from '@blog/agents/trouble-kinds.mjs';
  * A usage limit (usage-limits.mjs: `limit` on the item) and a conversation too long (context-budget.mjs) are said
  * elsewhere already, in words of their own.
  */
-export type TroubleKind = 'no-balance' | 'no-key' | 'bad-key' | 'no-model' | 'rate' | 'busy' | 'network';
+export type TroubleKind = import('@blog/agents/trouble-kinds.mjs').TroubleKind;
 
 export type Trouble = {
 	kind: TroubleKind;
@@ -27,6 +27,7 @@ export type Trouble = {
 const KINDS = TROUBLE_PATTERNS as ReadonlyArray<readonly [TroubleKind, RegExp]>;
 
 const SAID: Record<TroubleKind, Omit<Trouble, 'kind'>> = {
+	'codex-session-conflict': { title: t('服务拒绝了 Codex 会话标识'), hint: t('点「重试」会在当前对话中重新连接 Codex，保留聊天记录。如果新的连接仍报错，可以换一个模型来源。'), settings: false },
 	'no-balance': { title: t('账户没钱了'), hint: t('到这家 AI 服务的网站充值；或者在「设置 › AI」里换一家。'), settings: true },
 	'no-key': { title: t('还没填这家 AI 的钥匙（API key）'), hint: t('在「设置 › AI」里填上。不想弄 key 的话，换成免费的 OpenCode，不用登录。'), settings: true },
 	'bad-key': { title: t('钥匙不对，或者没有权限'), hint: t('多半是复制时少了几个字，或者这把 key 已经删掉了。到「设置 › AI」重新粘贴一遍；用账号登录的，重新登录一次。'), settings: true },

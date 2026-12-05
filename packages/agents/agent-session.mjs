@@ -289,10 +289,20 @@ export class AgentSession {
 	 * said before is.
 	 */
 	handTo(agent) {
-		if (!ASLEEP.has(this.state)) throw Object.assign(new Error(t('它还在做事：等它做完再换')), { statusCode: 409 });
+		this.forgetNativeSession();
 		this.agent = { id: agent.id, name: agent.name };
-		this.#acpId = null;
 		this.configOptions = [];
+	}
+
+	/** Continue the RetainNote conversation in a fresh native session on the next wake. */
+	forgetNativeSession() {
+		if (!ASLEEP.has(this.state)) throw Object.assign(new Error(t('它还在做事：等它做完再换')), { statusCode: 409 });
+		this.#acpId = null;
+	}
+
+	/** A fresh native session still needs the previous conversation handed over. */
+	get handoffPending() {
+		return this.#forgot;
 	}
 
 	/** The items since the last put on its page. */
@@ -891,9 +901,16 @@ export class AgentSession {
 			const last = this.items[asked];
 			const handoff = handoffOf(this.items.slice(0, asked), this.page ? relative(this.cwd, this.page) : '');
 			const said = saidWhole({ text: last.text, quotes: last.quotes ?? [], pastes: last.pastes ?? [] });
-			const text = withContext(why === 'restart' ? afterRestartSaid(said) : said, { ...(handoff ? { handoff } : {}), ...(this.goal ? { goal: this.goal } : {}) }, 'all', this.tell);
 			this.#forgot = false;
-			return this.#follow(this.#kept(null, () => this.#connection.agent.request('session/prompt', { sessionId: this.#acpId, prompt: [{ type: 'text', text }] })));
+			return this.#follow(this.#kept(null, () => {
+				const pictures = picturesOf(this.page, [...(last.pictures ?? []), ...(last.files ?? [])]);
+				const files = filesOf(this.page, last.files);
+				if (this.#seesPictures === false) files.push(...pictures.map(({ path }) => path));
+				const images = this.#seesPictures === false ? [] : pictures.map(({ data, mimeType }) => ({ type: /** @type {const} */ ('image'), data, mimeType }));
+				const text = withContext(why === 'restart' ? afterRestartSaid(said) : said, { handoff, files, ...(this.goal ? { goal: this.goal } : {}) }, 'all', this.tell);
+				const prompt = text ? [{ type: /** @type {const} */ ('text'), text }, ...images] : images;
+				return this.#requestPrompt({ sessionId: this.#acpId, prompt });
+			}));
 		}
 		this.#follow(
 			this.#kept(null, () =>
