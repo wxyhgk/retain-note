@@ -490,6 +490,16 @@
 - **代码**：`src/retainnote/shell/dialogs/RemoteSettings.tsx`、`src/retainnote/server/remote/remote-access.mjs`、`src/retainnote/server/remote/pairing-page.mjs`
 - **测试**：`tests/e2e/remote-access.spec.ts`；`src/retainnote/server/remote/remote-access.test.mjs`
 
+### iPad 和手机上的界面
+- **怎么用**：触屏上，鼠标悬停才出现的按钮一直显示（淡一些）：页面树每页的 ＋ ⋯ 和折叠三角（三角在图标前面）、页头的「添加图标」「添加封面」、封面的按钮、代码块的语言和复制、图片的工具、文件卡片的 ⋯、数据库的行把手、打开、计算、看板列的按钮、AI 面板里消息的按钮、回答块的把手、复制；按钮和菜单行至少 40px 高，输入框 16px 字（iOS 不会放大页面）。屏幕键盘弹出时页面高度减掉键盘（`--kb`），光标、AI 输入框、菜单留在键盘上面；电脑上不变。窄于 720px（手机）左栏是抽屉：顶栏按钮打开，点旁边的灰色区域、向左滑或打开一页就收起；设置窗口变成一列（分类在上面横着滑），选图标、选封面、⌘K 不超出屏幕，整页不会左右滚。
+- **代码**：`src/retainnote/page/touch.css`、`src/retainnote/common/keyboard-inset.ts`（`trackKeyboardInset`）、`src/retainnote/shell/narrow-drawer.ts`、`src/retainnote/editor/database/database.css`（末尾）、`src/retainnote/shell/dialogs/SettingsDialog.tsx`；照 Ramet 的 `mobile.css`、`viewport.ts` 改写
+- **测试**：`tests/e2e/touch.spec.ts`、`tests/touch.test.ts`
+
+### 添加到主屏幕
+- **怎么用**：iPad、手机的浏览器里「添加到主屏幕」，图标是 Mac 应用的图标，名字 RetainNote，打开后没有浏览器的地址栏。没有 service worker，什么都不缓存在设备上：每次都从这台 Mac 上的 RetainNote 取，不会用到旧代码；离线打不开。iOS 上主屏幕的网页和 Safari 不共用 cookie，第一次打开要再配对一次。
+- **代码**：`public/retainnote.webmanifest`、`public/apple-touch-icon.png`、`public/retainnote-192.png`、`public/retainnote-512.png`、`src/retainnote/page/render.tsx`（`HOME_SCREEN`）
+- **测试**：`tests/e2e/touch.spec.ts`（页面带着 manifest）
+
 ### iPad App
 - **怎么用**：用 Xcode 把 `tools/retainnote-ipad/` 装到 iPad，扫 Mac 上的配对二维码，以后直接打开；只认二维码里那张证书，局域网里也不会被别人看到或改掉。
 - **代码**：`tools/retainnote-ipad/RetainNote.swiftpm/App/`

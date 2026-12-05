@@ -374,3 +374,22 @@
 .db-pop .db-ai-model-go { display: inline-flex; flex: none; align-items: center; gap: 4px; height: 24px; margin-left: auto; padding: 0 8px; border: 1px solid var(--retainnote-line-strong) !important; border-radius: var(--retainnote-radius-sm); color: rgb(var(--black)); font-size: var(--retainnote-fs-caption); font-weight: 500; }
 .db-pop .db-ai-model-go svg { width: 13px; height: 13px; }
 .db-pop .db-ai-model-go:hover { background: var(--retainnote-hover); }
+
+/* A touch screen (an iPad, a phone; page/touch.css says the rest): what a row, a column or a lane shows on hover is
+   there all the time, quieter, and a finger's size. From Ramet: packages/web/src/styles/collection.css (`hover: none`). */
+@media (hover: none) {
+	.db .db-heading-open, .db .db-row-box, .db .db-row-handle, .db .db-calc-button.is-none, .db .db-lane-head .db-icon-button, .db-pop .db-option-more { opacity: 0.6; }
+	.db .db-open, .db .db-url-open, .db .db-ai-again { display: flex; opacity: 0.8; }
+	.db .db-resize::after { opacity: 0.25; }
+}
+@media (pointer: coarse) {
+	/* Rows as tall as a finger: the row's grip and box in a gutter as tall. */
+	.db .db-td, .db .db-cell, .db .db-title-cell { min-height: 40px; }
+	.db .db-row-gutter { height: 40px; }
+	.db .db-row-handle { width: 28px; height: 40px; }
+	.db .db-resize { right: -10px; width: 19px; }
+	.db .db-open { height: 32px; }
+	.db .db-url-open, .db .db-ai-again { width: 32px; height: 32px; }
+	.db .db-lane-head .db-icon-button, .db-pop .db-option-more { width: 40px; height: 40px; }
+	.db .db-th-button, .db .db-calc-button { height: 40px; }
+}

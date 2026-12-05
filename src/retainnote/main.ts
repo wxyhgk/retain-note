@@ -10,6 +10,7 @@ import { followAppearance } from './common/appearance';
 import { followPrefs } from './common/shared-prefs';
 import { followDrafts } from './common/chat-drafts';
 import { followTextSize } from './common/text-size';
+import { trackKeyboardInset } from './common/keyboard-inset';
 import { createHeadingFolds } from './pages/heading-folds';
 import { showHeadingNumbers } from '@blog/editor-kit/blocks/heading-numbers.ts';
 import {
@@ -154,6 +155,8 @@ const editorScroll = shell.querySelector<HTMLElement>('.editor-scroll')!;
 // Light or dark: as chosen (设置 › 外观), or as the system is, followed as it changes.
 followTheme();
 followTextSize();
+// The on-screen keyboard of an iPad or a phone left out of the page's height (keyboard-inset.ts, page/touch.css).
+trackKeyboardInset();
 followAppearance();
 // What follows the author from device to device: the starred models, the left column, the unsent words.
 followPrefs();

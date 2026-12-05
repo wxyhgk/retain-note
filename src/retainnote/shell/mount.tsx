@@ -12,6 +12,7 @@ import { Sidebar } from './Sidebar';
 import { Toast } from './Toast';
 import { TopBar } from './TopBar';
 import { columnsMotion } from '../panels/columns-motion';
+import { narrowDrawer } from './narrow-drawer';
 import { sidebarEdge } from './sidebar-edge';
 
 /**
@@ -49,4 +50,6 @@ export function mountShell(root: HTMLElement, actions: ShellActions): void {
 	if (window.matchMedia('(max-width: 720px)').matches) shell.set({ sidebarCollapsed: true });
 	// Its edge: dragged wider; folded, slid out from the window's left edge (sidebar-edge.ts).
 	sidebarEdge(root);
+	// A drawer on a narrow window: away by a tap beside it, a swipe, a page opened (narrow-drawer.ts).
+	narrowDrawer(root);
 }

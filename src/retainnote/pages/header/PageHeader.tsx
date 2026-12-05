@@ -23,6 +23,8 @@ function Picker({ anchor, className, onClose, children }: { anchor: RefObject<HT
 			<PopoverContent
 				role="dialog"
 				align="start"
+				// Kept off the window's edges (a phone is hardly wider than the pickers).
+				collisionPadding={8}
 				className={`page-popover ${className} w-auto p-2`}
 				onInteractOutside={(event) => {
 					// Its own button again: that click closes it (or opens it again), not this.

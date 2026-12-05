@@ -46,6 +46,7 @@ import { setBlockClipboards } from '@blog/editor-kit/clipboard/blocks.ts';
 import { articleFileDrop, replaceSlashImageItem, type ArticleFileDropHost } from './file-drop';
 import { filesInSlice, pasteFilesPlugin, type PasteFilesHost } from './paste-files';
 import { holdBlocks, movedBlocksPlugins, pageBlockDropPlugins, putBack, takeOut, type HeldBlocks, type PageBlockDrop } from './move-blocks';
+import { isTouchScreen, touchHandlePlugins } from './touch-handles';
 import { articleLinkPlugins, refreshPageLines, type ArticleLinkHost } from './article-links';
 import { blockToLink, linkTargets, replaceBlock } from './link-embeds';
 import { smartPastePlugins } from './smart-paste';
@@ -713,7 +714,8 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 		const blockEdit: ForkBlockEditFeatureConfig = {
 			// A block in a column has its handle close by, in the gap between the columns; others, in the margin; a heading
 			// that folds, past its arrow (heading-fold.ts).
-			blockHandle: { getOffset: ({ active }) => (active.$pos.parent.type.name === 'column' ? 2 : active.$pos.parent.type.name === 'doc' && active.node.type.name === 'heading' ? 28 : 16) },
+			// On a touch screen, close to the block: the handle is larger there (touch.css), the margin as narrow.
+			blockHandle: { getOffset: ({ active }) => (active.$pos.parent.type.name === 'column' ? 2 : isTouchScreen() ? 4 : active.$pos.parent.type.name === 'doc' && active.node.type.name === 'heading' ? 28 : 16) },
 			buildBlockMenu: (builder, target) =>
 				buildBlockMenu(builder, target, {
 					saveAsFile: { can: canSaveAsFile, run: (view, pos) => void saveAsFile(view, pos) },
@@ -909,6 +911,8 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 		// 移到…: blocks held to be moved followed as the page changes; dropped on a page block, into its page (move-blocks.ts).
 		crepe.editor.use(movedBlocksPlugins);
 		if (host.moveBlocks) crepe.editor.use(pageBlockDropPlugins(host.moveBlocks));
+		// A block's handle with a finger: tapped, its menu; held, the block dragged (touch-handles.ts).
+		crepe.editor.use(touchHandlePlugins);
 		// ```database: the pages under this one as a table or a board (database/).
 		crepe.editor.use(databasePlugins);
 		// ⌘F in the article: the places found marked (find-in-article.ts).
