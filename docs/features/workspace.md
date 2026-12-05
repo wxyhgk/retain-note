@@ -19,6 +19,11 @@
 - **代码**：`src/retainnote/pages/tree/PageTree.tsx`（`zoneAt`、拖放）、`src/retainnote/wiring/pages.ts`（`movePages`）
 - **测试**：`tests/e2e/page-tree.spec.ts`
 
+### 把正文里的块拖到一页上
+- **怎么用**：正文里的块（拖手柄，或选中的几块）拖到页面树的一页上，那一页整行框起来，松手就挪到那一页末尾；和拖页面本身分开，拖页面照旧是排序、放进去。块所在的页、块里页面块的那些页和它们下面的页不接收。详见 [editor.md](editor.md)「把块移到另一页」。
+- **代码**：`src/retainnote/pages/tree/PageTree.tsx`（`blockDropOn`）、`src/retainnote/common/block-drop.ts`、`src/retainnote/wiring/move-blocks.ts`
+- **测试**：`tests/e2e/move-blocks.spec.ts`
+
 ### 移到…
 - **怎么用**：右键一页 →「移到…」，搜索要放到哪个页面下面（每个结果带路径，第一行是「最上层」）；有上级的页面还有「移到最上层」。
 - **代码**：`src/retainnote/pages/tree/PageTree.tsx`（`menu`）、`src/retainnote/shell/dialogs/QuickFindDialog.tsx`（`place` 模式）

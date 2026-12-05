@@ -44,7 +44,8 @@ import { displayMathPlugins } from '@blog/editor-kit/math/display-math.ts';
 import { formulaCopyPlugins } from '@blog/editor-kit/math/formula-copy.ts';
 import { setBlockClipboards } from '@blog/editor-kit/clipboard/blocks.ts';
 import { articleFileDrop, replaceSlashImageItem, type ArticleFileDropHost } from './file-drop';
-import { pasteFilesPlugin, type PasteFilesHost } from './paste-files';
+import { filesInSlice, pasteFilesPlugin, type PasteFilesHost } from './paste-files';
+import { holdBlocks, movedBlocksPlugins, pageBlockDropPlugins, putBack, takeOut, type HeldBlocks, type PageBlockDrop } from './move-blocks';
 import { articleLinkPlugins, refreshPageLines, type ArticleLinkHost } from './article-links';
 import { blockToLink, linkTargets, replaceBlock } from './link-embeds';
 import { smartPastePlugins } from './smart-paste';
@@ -123,6 +124,11 @@ export type RetainNoteEditorHost = {
 	 * article's files it names; whether it was made.
 	 */
 	subPage: { plan(): string | null; make(slug: string, title: string, body: string, files: string[]): Promise<boolean> };
+	/**
+	 * 移到…: blocks of the page moved to another (wiring/move-blocks.ts): dropped on a page block of it, or the block
+	 * menu's「移到…」(`choose`, which asks which page). The open article's editor only.
+	 */
+	moveBlocks?: PageBlockDrop & { choose(): void };
 	/** The main editor's reading plugins (书签 in the margin, 专注模式: wiring/reading.ts); none in another editor. */
 	reading?: readonly unknown[];
 	/**
@@ -205,6 +211,12 @@ export type RetainNoteEditor = {
 	insertMarkdown(markdown: string, where?: 'caret' | 'end' | { after: number }, options?: { focus?: boolean }): HTMLElement | null;
 	/** The ProseMirror view of the article shown; null before one is. */
 	view(): EditorView | null;
+	/** 移到…: the blocks selected (by their handle, or as blocks), held to be moved (move-blocks.ts); null when none are. */
+	holdBlocks(): HeldBlocks | null;
+	/** Those blocks taken out of the page shown, one step to undo; false when they are no longer there as they were. */
+	takeOut(blocks: HeldBlocks): boolean;
+	/** Those blocks put back in the page shown (theirs), where they were; whether they are. */
+	putBack(blocks: HeldBlocks): boolean;
 	/** The article's files listed anew (their sizes known): the file cards drawn again. */
 	filesListed(): void;
 	/** The previews of the article's file `path` drawn again: it was changed (edited, saved). */
@@ -707,6 +719,7 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 					saveAsFile: { can: canSaveAsFile, run: (view, pos) => void saveAsFile(view, pos) },
 					ask: () => host.askAI(),
 					split: (view, pos) => void splitToPage(view, pos),
+					...(host.moveBlocks ? { moveTo: () => host.moveBlocks!.choose() } : {}),
 					foldAt: (pos) => crepe!.editor.action((ctx) => foldAt(ctx.get(editorViewCtx).state, pos)),
 					recognize: (view, pos) => host.recognize(view, pos),
 					ocr: (view, pos, path) => host.ocrPdf(view, pos, path),
@@ -893,6 +906,9 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 		// A task checked springs, a table's column snaps to as wide as the next (ArcMD's touches: touches.ts).
 		crepe.editor.use(touchPlugins());
 		crepe.editor.use(articleLinkPlugins(host));
+		// 移到…: blocks held to be moved followed as the page changes; dropped on a page block, into its page (move-blocks.ts).
+		crepe.editor.use(movedBlocksPlugins);
+		if (host.moveBlocks) crepe.editor.use(pageBlockDropPlugins(host.moveBlocks));
 		// ```database: the pages under this one as a table or a board (database/).
 		crepe.editor.use(databasePlugins);
 		// ⌘F in the article: the places found marked (find-in-article.ts).
@@ -1454,6 +1470,18 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 				if (!(selection instanceof BlockRangeSelection)) return null;
 				return { text: ctx.get(serializerCtx)(doc.cut(from, to)).trim(), wholeBlocks: true };
 			}) ?? null,
+		holdBlocks: () =>
+			(!mounting &&
+				crepe?.editor.action((ctx) =>
+					holdBlocks(
+						ctx.get(editorViewCtx),
+						(page) => withoutTrailingEmptyLines(ctx.get(serializerCtx)(page)),
+						(slice, markdown) => [...new Set([...filesInSlice(slice), ...filesNamed(markdown)])],
+					),
+				)) ||
+			null,
+		takeOut: (blocks) => (!mounting && crepe?.editor.action((ctx) => takeOut(ctx.get(editorViewCtx), blocks))) || false,
+		putBack: (blocks) => (!mounting && crepe?.editor.action((ctx) => putBack(ctx.get(editorViewCtx), blocks, (markdown) => ctx.get(parserCtx)(markdown)))) || false,
 		insertMarkdown(markdown, where = 'caret', { focus = false } = {}) {
 			const placed = putMarkdown(markdown, where);
 			if (placed && focus) crepe?.editor.action((ctx) => ctx.get(editorViewCtx).focus());

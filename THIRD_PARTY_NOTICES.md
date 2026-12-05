@@ -667,6 +667,7 @@ shares or publishes that content is responsible for respecting those licenses.
 | `src/retainnote/pages/tree/PageTree.tsx` 的双击改名 | `packages/web/src/PageTree.tsx`（`renamingId`、`rename-input`；只借做法，改名走 RetainNote 改页头标题的那条路） |
 | `src/retainnote/server/articles/ai-columns.mjs`（数据库的 AI 列：告诉 AI 的话、给它一行的哪些东西、回答压成一行、模型拒绝时不再问后面的行） | `packages/server/src/ai-prop.ts` |
 | `src/retainnote/editor/database/database-ai.tsx` 的 `AiColumnSettings`（AI 列的设置：要求、填空白行、全部重新生成、自动更新） | `packages/web/src/collection/ai-prop-settings.tsx` |
+| `src/retainnote/editor/move-blocks.ts`（把块移到另一页：先写进那一页、再从这一页拿走；页面块不进它自己的页；落点的页面块框起来）、`src/retainnote/wiring/move-blocks.ts`（`createBlockMoves`）、`src/retainnote/common/block-drop.ts`（页面树问有没有块在拖、那一页收不收） | `packages/web/src/editor/page-drop.ts`（`moveBlockToPage`、`blockDragTarget`、`setPageRefHighlight`；Ramet 搬的是 Yjs 文档里的节点，这里搬的是 Markdown，连同用到的文件） |
 | 点最后一块下面接着写（RetainNote 已有：`packages/editor-kit/blocks/block-keys.ts` 的 `writeAtEnd`） | `packages/web/src/editor/blank-click.ts`（对照过，没有搬代码） |
 
 封面图（`src/retainnote/pages/header/covers/`）：照片来自 Wikimedia Commons（最初发布在 Unsplash），作者以 CC0 1.0 Universal（<https://creativecommons.org/publicdomain/zero/1.0/>）放弃了权利；Ramet 缩放并转成了 WebP。每张的作者和原图地址在同一文件夹的 `NOTICE.txt` 里。

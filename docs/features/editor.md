@@ -103,7 +103,7 @@
 - **测试**：`tests/e2e/block-handle.spec.ts`、`tests/e2e/block-drop-more.spec.ts`、`tests/e2e/block-click.spec.ts`
 
 ### 块菜单
-- **怎么用**：手柄或右键打开：创建副本（⌘D）、上移、下移、删除、转换成……；标题有「折叠这一节」「只看这一节」「转成子页面」，表格有「行列互换」「列宽平均分」，代码块有「另存为文件」，单独一行的链接能转成视频或书签。菜单里写着每项的快捷键，键盘也能操作。
+- **怎么用**：手柄或右键打开：创建副本（⌘D）、上移、下移、移到…（另一页，见「把块移到另一页」）、删除、转换成……；标题有「折叠这一节」「只看这一节」「转成子页面」，表格有「行列互换」「列宽平均分」，代码块有「另存为文件」，单独一行的链接能转成视频或书签。菜单里写着每项的快捷键，键盘也能操作。
 - **代码**：`src/retainnote/editor/block-menu.ts`（`buildBlockMenu`）、`packages/editor-kit/blocks/block-actions.ts`（`blockActionItems`）
 - **测试**：`tests/e2e/block-menu.spec.ts`
 
@@ -136,6 +136,11 @@
 - **怎么用**：拖手柄移动，选中的几块按住其中任何一块一起拖走；中间一条线显示放在哪；拖到另一块的左右边缘就并排成分栏，按住 ⌥ 是复制；贴近底边自动滚动；放下后光标在它末尾，不留高亮。有序列表的项拖出去还带着编号，段落不会被放进表格的行之间。
 - **代码**：`packages/editor-kit/blocks/block-range-drag.ts`、`packages/editor-kit/blocks/columns-block.ts`、`src/retainnote/editor/block-key-plugins.ts`（`dropCaret`）
 - **测试**：`tests/e2e/block-drag.spec.ts`、`tests/e2e/block-drop.spec.ts`、`tests/e2e/block-drop-more.spec.ts`
+
+### 把块移到另一页
+- **怎么用**：拖手柄（或选中的几块）到本页的页面块中间，或拖到左栏页面树里的一页上，这些块就挪到那一页的末尾；落点的页面块、那一行会框起来。块菜单的「移到…」用搜索框选页面，不用拖。提示条「已移到《某页》」上点「撤销」两边都回到原样。块里的公式、代码、表格、提示块、嵌套列表原样带过去；它们用到的图片和文件（`img/`、`assets/`）复制到那一页的文件夹，重名但内容不同的另起名字，链接跟着改，原页的文件留着。页面块不能移进它自己那一页或那一页下面的页；移走的是本页的子页面块时，那个子页面在页面树里跟着挪到新的页面下面。数据库页面不接收块。那一页开在另一个窗口里（实时协同开着也一样）会跟着变。拖到页面块的上下边缘还是普通的移动。
+- **代码**：`src/retainnote/editor/move-blocks.ts`（`holdBlocks`、`takeOut`、`putBack`、`pageBlockDropPlugins`）、`src/retainnote/wiring/move-blocks.ts`（`createBlockMoves`）、`src/retainnote/common/block-drop.ts`、`src/retainnote/pages/tree/PageTree.tsx`；照 Ramet 的 `page-drop.ts` 改写
+- **测试**：`tests/e2e/move-blocks.spec.ts`、`tests/move-blocks.test.ts`
 
 ### 块边上的 ⌫ ↩ ↑↓
 - **怎么用**：代码、公式后面按 ⌫ 不会把字并进去；标题开头 ⌫ 一下变正文；引用开头 ⌫ 把第一行移出来；引用中间的空行 ↩ 不拆成两个引用；↑↓ 经过公式、图片、折叠块、代码块时一步步走（进代码块停在差不多的列；化学块、计算块这类整块画出来的只整块选中，不打开）；第一行按 ↑ 到标题；点最后一块下面接着写一行（最后是图片、代码块、公式、数据库、嵌入这些块时也行；最后已经是空行就进那一行，不再加；不写就不改文件，和 Ramet 的 `blank-click.ts` 一样）；写到底部时光标下面留着空。

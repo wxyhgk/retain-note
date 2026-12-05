@@ -47,13 +47,13 @@ export type Mentioned = { slug: string } | { file: string } | { drive: string } 
 
 /**
  * ⌘K, as Notion's search (`find`); or asked which article (`pick`: to link, a new one made by its title), or where pages
- * go (`place`: a page's folder name, '' for the top; not `excluded`, the pages moved and those under them). `done` hears
+ * go (`place`: a page's folder name, '' for the top unless `top` is false; not `excluded`, the pages moved and those under them). `done` hears
  * what was taken, or null when given up.
  */
 export type QuickFindAsk = { round: number; host: QuickFindHost } & (
 	| { mode: 'find' }
 	| { mode: 'pick'; current?: string | null; done(picked: Picked | null): void }
-	| { mode: 'place'; excluded: Set<string>; placeholder: string; done(parent: string | null): void }
+	| { mode: 'place'; excluded: Set<string>; placeholder: string; top?: boolean; done(parent: string | null): void }
 	| { mode: 'mention'; files: Array<{ path: string; size?: number }>; done(picked: Mentioned | null): void }
 );
 
@@ -204,7 +204,8 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 			}));
 		}
 		if (ask.mode === 'place') {
-			const top: Row[] = query ? [] : [{ key: 'p:', slug: '', title: t('最上层'), icon: '⇱', place: '', snippet: t('不放在任何页面下面') }];
+			// `top` false (blocks moved to a page: 移到…): no 最上层, which is no page.
+			const top: Row[] = query || ask.top === false ? [] : [{ key: 'p:', slug: '', title: t('最上层'), icon: '⇱', place: '', snippet: t('不放在任何页面下面') }];
 			const pages = filterArticles(host.articles(), query).filter((entry) => !ask.excluded.has(entry.slug));
 			return [...top, ...pages.map((entry) => ({ ...article(entry, query), key: `p:${entry.slug}`, place: entry.slug, snippet: pathOf(entry.slug) || undefined }))];
 		}
