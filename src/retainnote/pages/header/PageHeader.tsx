@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 
 import { AlignLeft, Calendar, CircleDashed, Plus, Shapes, Tags } from 'lucide-react';
 
@@ -7,7 +7,9 @@ import { Popover, PopoverAnchor, PopoverContent } from '@retainnote/ui/popover';
 import { showContextMenu } from '../../common/context-menu';
 import { useStore, type Store } from '../../common/store';
 import type { HeaderActions, HeaderState } from './header-state';
-import { ICONS, parseTags } from './tags';
+import { parseTags } from './tags';
+import { firstEmoji } from './emoji-search';
+import { CoverPicker, PageCover } from './PageCover';
 import { RowProperties } from './RowProperties';
 
 /**
@@ -37,6 +39,13 @@ function Picker({ anchor, className, onClose, children }: { anchor: RefObject<HT
 	);
 }
 
+/** The emoji picker (emoji-mart and its data): loaded only when the icon's picker is first opened. */
+const EmojiPicker = lazy(() => import('./EmojiPicker'));
+
+/**
+ * The page's icon: an emoji typed or pasted (Enter), or picked from the emoji picker under it (searched in English or
+ * Chinese, by category, 最近使用 first); 移除 takes it off.
+ */
 function IconPicker({ current, onPick }: { current: string; onPick(icon: string): void }) {
 	const [own, setOwn] = useState('');
 	return (
@@ -44,15 +53,16 @@ function IconPicker({ current, onPick }: { current: string; onPick(icon: string)
 			<div className="icon-picker-top">
 				<input
 					type="text"
-					autoFocus
 					placeholder={t('输入或粘贴一个 emoji，回车')}
 					aria-label={t('自己的图标')}
 					value={own}
 					onChange={(event) => setOwn(event.target.value)}
 					onKeyDown={(event) => {
-						if (event.key !== 'Enter' || event.nativeEvent.isComposing || !own.trim()) return;
+						if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+						const emoji = firstEmoji(own);
+						if (!emoji) return;
 						event.preventDefault();
-						onPick([...own.trim()].slice(0, 4).join(''));
+						onPick(emoji);
 					}}
 				/>
 				{current && (
@@ -61,54 +71,9 @@ function IconPicker({ current, onPick }: { current: string; onPick(icon: string)
 					</button>
 				)}
 			</div>
-			<div className="icon-picker-grid">
-				{ICONS.map((choice) => (
-					<button key={choice} type="button" aria-label={t('图标 {choice}', { choice })} onClick={() => onPick(choice)}>
-						{choice}
-					</button>
-				))}
-			</div>
-		</>
-	);
-}
-
-function CoverPicker({ actions, onPick }: { actions: HeaderActions; onPick(cover: string): void }) {
-	const [pictures, setPictures] = useState<string[] | null>(null);
-	const [failed, setFailed] = useState(false);
-	const [upload, setUpload] = useState<{ busy: boolean; error: string }>({ busy: false, error: '' });
-	const file = useRef<HTMLInputElement>(null);
-	useEffect(() => {
-		actions.host.pictures().then(setPictures, () => setFailed(true));
-	}, []);
-	return (
-		<>
-			<button type="button" className="cover-picker-upload" disabled={upload.busy} onClick={() => file.current?.click()}>
-				{upload.busy ? t('正在上传…') : upload.error ? t('上传失败：{error}', { error: upload.error }) : t('上传图片…')}
-			</button>
-			<input
-				ref={file}
-				type="file"
-				accept="image/*"
-				hidden
-				onChange={async (event) => {
-					const picked = event.target.files?.[0];
-					if (!picked) return;
-					setUpload({ busy: true, error: '' });
-					try {
-						onPick(await actions.host.upload(picked));
-					} catch (error) {
-						setUpload({ busy: false, error: error instanceof Error ? error.message : '' });
-					}
-				}}
-			/>
-			<p className="cover-picker-note">{failed ? t('读不到页面的图片') : pictures && !pictures.length ? t('页面的 img/ 里还没有图片。') : t('或者用页面 img/ 里的图片：')}</p>
-			<div className="cover-picker-grid">
-				{pictures?.map((picture) => (
-					<button key={picture} type="button" title={picture} aria-label={t('封面 {picture}', { picture })} onClick={() => onPick(picture)}>
-						<img src={actions.host.fileUrl(picture)} alt="" />
-					</button>
-				))}
-			</div>
+			<Suspense fallback={<p className="icon-picker-loading">{t('正在载入表情…')}</p>}>
+				<EmojiPicker onPick={onPick} />
+			</Suspense>
 		</>
 	);
 }
@@ -256,25 +221,17 @@ export function PageHeader({ store, actions, root }: { store: Store<HeaderState>
 	const error = state.typedError ?? state.problems.join('；');
 	return (
 		<>
-			<div id="page-cover" className="page-cover" hidden={!cover}>
-				<img alt="" src={cover ? actions.host.fileUrl(cover) : undefined} />
-				<div className="page-cover-actions">
-					<button
-						ref={coverButton}
-						id="change-cover"
-						type="button"
-						onClick={() => {
-							setCoverFrom(coverButton);
-							setPicking(picking === 'cover' ? null : 'cover');
-						}}
-					>
-						{t('更换封面')}
-					</button>
-					<button id="remove-cover" type="button" onClick={() => actions.edit({ cover: '' })}>
-						{t('移除')}
-					</button>
-				</div>
-			</div>
+			<PageCover
+				cover={cover}
+				y={shown?.coverY ?? 50}
+				shownAt={state.shownAt}
+				actions={actions}
+				changeButton={coverButton}
+				onChange={() => {
+					setCoverFrom(coverButton);
+					setPicking(picking === 'cover' ? null : 'cover');
+				}}
+			/>
 			<div className="page-head">
 				<button ref={iconButton} id="page-icon" className="page-emoji" type="button" aria-label={t('更换图标')} hidden={!icon} onClick={() => setPicking(picking === 'icon' ? null : 'icon')}>
 					{icon}
@@ -432,7 +389,8 @@ export function PageHeader({ store, actions, root }: { store: Store<HeaderState>
 					<CoverPicker
 						actions={actions}
 						onPick={(value) => {
-							actions.edit({ cover: value });
+							// Another picture: shown from its middle again.
+							actions.edit({ cover: value, coverY: 50 });
 							setPicking(null);
 						}}
 					/>

@@ -39,6 +39,11 @@ export type ArticleProperties = {
 	icon?: string;
 	/** The cover picture as written (`heroImage: ./img/cover.jpg`); empty for none. Left out: not changed. */
 	cover?: string;
+	/**
+	 * Which part of the cover shows, from its top (0) to its bottom (100), as it was dragged (调整位置):
+	 * `heroImagePosition: 30`; 50, the middle, is not written. Left out: not changed.
+	 */
+	coverY?: number;
 	/** Where the blog lists it. Left out: not changed. */
 	kind?: 'post' | 'wiki';
 	/** The page uses the full width. Left out: not changed. */

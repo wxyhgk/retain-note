@@ -60,7 +60,7 @@ function encodedValue(key: string, value: unknown): string {
 	if (key === 'draft') return value ? 'true' : 'false';
 	// A map (a database row's values): JSON on one line, spaced, which YAML reads as it is.
 	if (key === 'props' || key === 'retainpdf') return JSON.stringify(value, null, 1).replace(/\n\s*/gu, ' ');
-	if (key === 'order') return String(value);
+	if (key === 'order' || key === 'heroImagePosition') return String(value);
 	if (key === 'tags') return `[${(value as string[]).map((tag) => JSON.stringify(tag)).join(', ')}]`;
 	return JSON.stringify(value);
 }
@@ -86,10 +86,18 @@ function removeYamlField(yaml: string, key: string): string {
 	return `${yaml.slice(0, lines[fieldIndex]!.start)}${yaml.slice(fieldEnd(lines, fieldIndex, yaml.length))}`;
 }
 
-function replaceYamlField(yaml: string, key: string, value: unknown, defaultEol: string): string {
+/** A field set; a new one written after the field `after` when there is one (where the cover's position goes), else last. */
+function replaceYamlField(yaml: string, key: string, value: unknown, defaultEol: string, after?: string): string {
 	const lines = readLines(yaml);
 	const fieldIndex = lines.findIndex((line) => topLevelKey(line) === key);
 	const replacementValue = encodedValue(key, value);
+	const afterIndex = after === undefined ? -1 : lines.findIndex((line) => topLevelKey(line) === after);
+	if (fieldIndex < 0 && afterIndex >= 0) {
+		const end = fieldEnd(lines, afterIndex, yaml.length);
+		const eol = lines[afterIndex]!.eol || defaultEol;
+		const before = yaml.slice(0, end);
+		return `${before}${before.endsWith('\n') || before.endsWith('\r') ? '' : eol}${key}: ${replacementValue}${eol}${yaml.slice(end)}`;
+	}
 	if (fieldIndex < 0) {
 		const separator = yaml.length > 0 && !yaml.endsWith('\n') && !yaml.endsWith('\r') ? defaultEol : '';
 		return `${yaml}${separator}${key}: ${replacementValue}${defaultEol}`;
@@ -170,6 +178,14 @@ export function updateRetainNoteFrontmatter(source: string, properties: ArticleP
 		// A post is what an article is unless it says otherwise: no `kind: post` is written for it.
 		const empty = !value || (property === 'kind' && value === 'post' && !present);
 		yaml = empty ? removeYamlField(yaml, key) : replaceYamlField(yaml, key, value, defaultEol);
+	}
+	// Where the cover is shown from (a number, 0 the top; 0 is a value, not none): the middle (50), or no cover, none.
+	if (properties.coverY !== undefined) {
+		const y = Math.round(Math.min(100, Math.max(0, Number(properties.coverY) || 0)) * 10) / 10;
+		const none = properties.cover === '' || !Number.isFinite(Number(properties.coverY)) || y === 50;
+		yaml = none ? removeYamlField(yaml, 'heroImagePosition') : replaceYamlField(yaml, 'heroImagePosition', y, defaultEol, 'heroImage');
+	} else if (properties.cover === '') {
+		yaml = removeYamlField(yaml, 'heroImagePosition');
 	}
 	if (properties.props !== undefined) {
 		const kept = Object.fromEntries(Object.entries(properties.props).filter(([, value]) => value !== null && value !== undefined && value !== '' && value !== false && !(Array.isArray(value) && !value.length)));

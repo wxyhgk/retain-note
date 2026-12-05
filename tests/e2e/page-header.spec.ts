@@ -19,7 +19,9 @@ test('an icon is picked above the title, shown in the list, and removed again', 
 	await openRetainNote(page);
 	await page.locator('.page-head').hover();
 	await page.locator('#add-icon').click();
-	await page.getByRole('button', { name: '图标 🧪' }).click();
+	// Typed (or pasted) and Enter: the emoji picker under it is page-look.spec.ts's.
+	await page.getByRole('textbox', { name: '自己的图标' }).fill('🧪');
+	await page.getByRole('textbox', { name: '自己的图标' }).press('Enter');
 	await expect(page.locator('#page-icon')).toHaveText('🧪');
 	await expect(page.locator('#add-icon')).toBeHidden();
 	expect(await save(page)).toMatch(/^icon: "🧪"$/mu);
@@ -36,6 +38,7 @@ test('a cover is one of the article’s pictures, or one uploaded, and is its he
 	await openRetainNote(page);
 	await page.locator('.page-head').hover();
 	await page.locator('#add-cover').click();
+	await page.getByRole('tab', { name: '本页图片' }).click();
 	await page.getByRole('button', { name: '封面 ./img/cover.png' }).click();
 	const cover = page.locator('#page-cover img');
 	await expect(cover).toBeVisible();
@@ -45,6 +48,7 @@ test('a cover is one of the article’s pictures, or one uploaded, and is its he
 
 	await page.locator('#page-cover').hover();
 	await page.locator('#change-cover').click();
+	await page.getByRole('tab', { name: '本页图片' }).click();
 	await page.locator('.cover-picker input[type=file]').setInputFiles({ name: 'New Cover.png', mimeType: 'image/png', buffer: PLOT });
 	await expect(page.locator('.cover-picker')).toHaveCount(0);
 	expect(await save(page)).toMatch(/^heroImage: "\.\/img\/New-Cover\.png"$/mu);

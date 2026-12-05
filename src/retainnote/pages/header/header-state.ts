@@ -21,6 +21,8 @@ export type PageHeaderHost = {
 	pictures(): Promise<string[]>;
 	/** Puts a picture into the article's img/; how the article names it. */
 	upload(file: File): Promise<string>;
+	/** Downloads a picture on the web (its address) into the article's img/; how the article names it. */
+	webPicture(url: string): Promise<string>;
 	/** A choice more for a column of the database `database` (its page); its settings now. */
 	addDatabaseOption?(database: string, column: string, option: string): Promise<DatabaseConfig>;
 };
@@ -89,7 +91,7 @@ export function createHeaderState(host: PageHeaderHost) {
 		/** An article's properties, ready to edit, and what is wrong with them as saved. */
 		show(properties: ArticleProperties, saved: string[] = []): void {
 			store.set({
-				properties: { title: properties.title, description: properties.description, pubDate: properties.pubDate, tags: [...properties.tags], draft: properties.draft, icon: properties.icon ?? '', cover: properties.cover ?? '', kind: properties.kind ?? 'post', wide: properties.wide ?? false, numbered: properties.numbered ?? false, props: { ...(properties.props ?? {}) }, ...(properties.type ? { type: properties.type } : {}) },
+				properties: { title: properties.title, description: properties.description, pubDate: properties.pubDate, tags: [...properties.tags], draft: properties.draft, icon: properties.icon ?? '', cover: properties.cover ?? '', coverY: properties.coverY ?? 50, kind: properties.kind ?? 'post', wide: properties.wide ?? false, numbered: properties.numbered ?? false, props: { ...(properties.props ?? {}) }, ...(properties.type ? { type: properties.type } : {}) },
 				problems: saved,
 				// Which database it is a row of: told next (showDatabase), once read.
 				database: null,

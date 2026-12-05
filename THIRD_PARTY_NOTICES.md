@@ -655,3 +655,16 @@ shares or publishes that content is responsible for respecting those licenses.
 | `packages/editor-kit/blocks/toc-block.ts`（`[TOC]` 目录块） | `packages/web/src/editor/toc.ts` |
 | `plugins/embed/embed.mjs`（`embedTarget`：链接是网页、网站的播放器还是音视频文件） | `packages/web/src/editor/embed-url.ts`、`packages/web/src/editor/embed.ts` |
 | `src/retainnote/common/shortcuts.ts`（快捷键列表和绑定用同一份名字） | `packages/web/src/editor/shortcuts.ts`（只借做法） |
+| `src/retainnote/pages/header/PageCover.tsx`（封面：图库 / 本页图片 / 链接，调整位置、保存位置）、`src/retainnote/pages/header/cover-position.ts`（`draggedY`） | `packages/web/src/PageCover.tsx` |
+| `src/retainnote/pages/header/covers.ts`（图库的名字） | `packages/web/src/covers.ts` |
+| `src/retainnote/pages/header/covers/`（12 张封面和缩略图，原样复制；`NOTICE.txt` 写着每张的作者和出处，都是 CC0 1.0，见下） | `packages/web/public/covers/` |
+| `src/retainnote/pages/header/EmojiPicker.tsx`（emoji-mart 选择器：按需载入、颜色跟着弹层；改用系统 emoji 字体，不用 Twemoji 的图） | `packages/web/src/EmojiPicker.tsx` |
+| `src/retainnote/pages/header/emoji-search.ts`（`hexKey`、`suffixes`、`addZhKeywords`：中文搜 emoji） | `packages/web/src/emoji-search.ts` |
+| `src/retainnote/pages/header/emoji-zh.json`（emoji 的中文名和标签，原样复制，见下） | `packages/web/src/emoji-zh.json`（Ramet 的 `scripts/build-emoji-zh.mjs` 从 emojibase-data 17.0.0 的 `zh/compact.json` 生成） |
+| `tests/page-look.test.ts` 的中文搜索部分 | `packages/web/src/emoji-search.test.ts` |
+
+封面图（`src/retainnote/pages/header/covers/`）：照片来自 Wikimedia Commons（最初发布在 Unsplash），作者以 CC0 1.0 Universal（<https://creativecommons.org/publicdomain/zero/1.0/>）放弃了权利；Ramet 缩放并转成了 WebP。每张的作者和原图地址在同一文件夹的 `NOTICE.txt` 里。
+
+emoji 的中文词（`src/retainnote/pages/header/emoji-zh.json`）取自 emojibase-data（<https://github.com/milesj/emojibase>，MIT License，Copyright (c) Miles Johnson），它的中文名和标签来自 Unicode CLDR（Unicode License v3，<https://www.unicode.org/license.txt>）。
+
+emoji 选择器用 npm 包 emoji-mart 5.6.0 和 @emoji-mart/data 1.2.1（<https://github.com/missive/emoji-mart>，MIT License，Copyright (c) Missive），随 RetainNote 安装，不从网上取；emoji 用系统字体画，没有用 Twemoji 的图。

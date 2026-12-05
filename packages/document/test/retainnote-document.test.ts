@@ -240,6 +240,22 @@ test('a page goes without the properties it may lack: set, they are written; emp
 	assert.doesNotMatch(plain, /kind:/u, 'no kind: post where none was');
 });
 
+test('where the cover shows from: written after it, 0 kept, the middle (50) or no cover taken out', () => {
+	const base = { title: 'T', description: '', pubDate: '2026-10-17', tags: [], draft: true };
+	const source = "---\ntitle: T\ndescription: ''\npubDate: 2026-10-17\ntags: []\ndraft: true\nheroImage: ./img/a.png # 封面\nkind: wiki\n---\nBody\n";
+
+	const moved = updateRetainNoteFrontmatter(source, { ...base, cover: './img/a.png', coverY: 33.333 });
+	assert.match(moved, /^heroImage: "\.\/img\/a\.png" # 封面\nheroImagePosition: 33\.3\nkind: wiki$/mu);
+	const top = updateRetainNoteFrontmatter(moved, { ...base, cover: './img/a.png', coverY: 0 });
+	assert.match(top, /^heroImagePosition: 0$/mu, '0 is the top, not none');
+	assert.equal(top.match(/heroImagePosition/gu)?.length, 1);
+	assert.doesNotMatch(updateRetainNoteFrontmatter(top, { ...base, cover: './img/a.png', coverY: 50 }), /heroImagePosition/u);
+	assert.doesNotMatch(updateRetainNoteFrontmatter(top, { ...base, cover: '' }), /heroImagePosition|heroImage/u, 'no cover, no position');
+	assert.match(updateRetainNoteFrontmatter(top, base), /^heroImagePosition: 0$/mu, 'not given: left as it is');
+	// No cover line to follow (written by hand without one): last.
+	assert.match(updateRetainNoteFrontmatter('---\ntitle: T\n---\n', { ...base, coverY: 10 }), /heroImagePosition: 10\n---/u);
+});
+
 test('empty lines the editor leaves at the end are not written; those between blocks are', () => {
 	assert.equal(withoutTrailingEmptyLines('正文。\n\n<br />\n'), '正文。\n');
 	assert.equal(withoutTrailingEmptyLines('正文。\n\n<br />\n\n<br>\n\n'), '正文。\n');

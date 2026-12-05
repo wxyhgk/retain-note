@@ -105,6 +105,7 @@ const PROPERTY_NAMES: Record<keyof ArticleProperties, string> = {
 	draft: t('状态'),
 	icon: t('图标'),
 	cover: t('封面'),
+	coverY: t('封面位置'),
 	kind: t('类型'),
 	wide: t('全宽'),
 	numbered: t('标题编号'),
@@ -116,7 +117,7 @@ const PROPERTY_NAMES: Record<keyof ArticleProperties, string> = {
 /** A property as it counts: left out, empty and (for `wide`, `numbered`) off are all none. */
 function propertyValue(properties: ArticleProperties, key: keyof ArticleProperties): string {
 	const value = properties[key];
-	const none = value === undefined || value === '' || ((key === 'wide' || key === 'numbered') && value === false) || (key === 'props' && Object.keys(value as object).length === 0);
+	const none = value === undefined || value === '' || ((key === 'wide' || key === 'numbered') && value === false) || (key === 'coverY' && value === 50) || (key === 'props' && Object.keys(value as object).length === 0);
 	return JSON.stringify(none ? null : value);
 }
 

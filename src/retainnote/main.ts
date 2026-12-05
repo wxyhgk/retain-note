@@ -23,6 +23,7 @@ import {
 	saveMoleculeView,
 	RetainNoteApiError,
 	uploadArticleFile,
+	saveWebPicture,
 	keepVersion,
 	databaseConfig,
 	addDatabaseOption,
@@ -333,6 +334,13 @@ const properties = createPageHeader(shell.querySelector<HTMLElement>('.document-
 		const slug = session.slug;
 		if (!slug) throw new Error(t('页面尚未载入'));
 		const { path } = await uploadArticleFile(slug, 'img', file);
+		void filePanel.refresh();
+		return `./${path}`;
+	},
+	async webPicture(url) {
+		const slug = session.slug;
+		if (!slug) throw new Error(t('页面尚未载入'));
+		const { path } = await saveWebPicture(slug, url);
 		void filePanel.refresh();
 		return `./${path}`;
 	},

@@ -111,7 +111,7 @@ export async function renderRetainNotePage({ root, acceptLanguage }: { root: str
 	const blogRoot = retainnoteBlogRoot(root);
 	const articles = await new ArticleRepository(blogRoot).list().catch(() => []);
 	// The page header as it is before an article is shown (its fields waiting); the page's script draws it from then on.
-	const header = createHeaderState({ changed: () => null, mayPublish: async () => false, publish() {}, leaveTitle() {}, fileUrl: (src) => src, pictures: async () => [], upload: async () => '' });
+	const header = createHeaderState({ changed: () => null, mayPublish: async () => false, publish() {}, leaveTitle() {}, fileUrl: (src) => src, pictures: async () => [], upload: async () => '', webPicture: async () => '' });
 	// The 文件 tab as it is with no article open; the page's script draws it from then on.
 	const files = createFilePanelState({ source: () => '', revision: () => '', settle: async () => {}, moved: async () => {}, insertMarkdown() {}, viewOffice() {}, editFile() {}, openFile() {}, fileHistory() {}, sheetRows: async () => [], ocr() {} });
 	// The mark of what the page shows with each article open (page-snapshot.ts); the address, which picks the article, is the browser's to read.
