@@ -25,7 +25,8 @@ RetainNote 里 Milkdown 编辑器的部件里，**不认识 RetainNote 的那些
 | `math/math.css` | 上面这些的样式。在编辑器外面那个元素上加 `math-editor` 类才生效；用网站的颜色变量 |
 | `syntax.ts` | 文章的 Markdown 语法给编辑器用（和 `@blog/markdown/syntax.mjs` 一致）：`syntaxPlugins`（`\(…\)` 公式、中文标点旁的 `**粗体**`、`<sub>` `<mark>` 这类行内标记）、`tableBreaksRemark`（表格单元格里的 `<br>`，最后加）、`setArticleSyntax(ctx)`（GFM 选项）。每个编辑器都用它，不要自己再拼一份 |
 | `typing/smart-typing.ts` | 打字时的帮手（照 ArcMD）：`**粗**` `*斜*` `***都***` `~~删~~` `` `码` `` 打完收尾就变，`--` 变 —（贴着英文字母、数字的不变，`--gfn` 变回来），`...` 变 …，单独一行 `---` 分割线；括号、引号（中文的也算）自动配对，光标所在的一对画成浅色胶囊、右上角 ⇥，Tab 跳出；刚变完（含别的输入规则 `# ` `- `）按 ⌫ 变回原来打的字。规则在 `typing/smart-input.ts`（只算字符串），管道行回车变表格在 `typing/pipe-table.ts`。样式在 `blocks/blocks.css` |
-| `inline-marks.ts` | 高亮、下划线、上标、下标、按键：写成 HTML 标签的行内标记，它们的快捷键和选中文字工具栏上的按钮（`buildToolbarMarks`） |
+| `inline-marks.ts` | 高亮、下划线、上标、下标、按键、文字颜色：写成 HTML 标签的行内标记，它们的快捷键和选中文字工具栏上的按钮（`buildToolbarMarks`）；高亮和文字颜色带颜色名（`<mark data-color>`、`<span data-color>`），`==高亮==` 读进来的写回去还是 `==` |
+| `color-marks.ts` | 工具栏上的「颜色」：文字颜色、背景颜色的面板（`colorToolbarItem`、`setColor`、`colorInSelection`）；颜色名和写进 Markdown 的色值在 `@blog/markdown/plugins/note-colors.mjs`，显示用 `@blog/ui/global.css` 的 `--note-<颜色>`（暗色另一套）。照 Ramet 的 `color-marks.ts` |
 | `key-hint.ts` | `keyHint`：快捷键写成菜单里显示的样子（Mac 上 `⇧⌘↑`，别处 `Ctrl+Shift+↑`） |
 | `near-screen.ts` | 长文章只画屏幕附近的公式、引用这类块 |
 | `changed-range.ts` | 一次编辑改了文档的哪一段，块只在改动附近重画 |
@@ -43,6 +44,7 @@ RetainNote 里 Milkdown 编辑器的部件里，**不认识 RetainNote 的那些
 | `blocks/toggle-block.ts` | 折叠块（`<details>`）：标题在原处打，三角折叠；`wrapInToggle` |
 | `blocks/columns-block.ts` | 分栏（`<div class="columns">`）：拖到块的左右边放在旁边、拖中缝改宽度、＋ 加一栏；`insertColumns` |
 | `blocks/heading-fold.ts` | 标题折叠和「只看这一节」（只是看的方式，不写进文章）；`foldedHeadings`、`foldHeadings` 让外面记住哪些折着 |
+| `blocks/toc-block.ts` | 页面里的目录：单独一行的 `[TOC]` 读成一块（`remarkToc`），列出这一页的标题，点一条跳过去，写回 `[TOC]`；`insertToc`（斜杠菜单「目录」）。照 Ramet 的 `toc.ts` |
 | `blocks/heading-numbers.ts` | 标题编号（只显示，不写进文章）：`showHeadingNumbers(view, on)` |
 | `blocks/heading-sections.ts` | 一节（标题和下面到同级或更高级标题为止的内容）整个搬走、升降级，小标题跟着升降，一步（一次撤销）：`moveSection`；目录里拖到哪儿算什么位置、什么级：`planOutlineDrop`、`outlineParents`、`sectionEnd`（目录在 `src/retainnote/pages/outline.ts`、`OutlineTree.tsx`） |
 | `blocks/touches.ts` | 一点小动作（照 ArcMD 的做法和数值）：待办勾上时框弹一下、勾从左画出来（`taskCheckSpring`，动画在 `blocks.css`）；拖表格的列边、分栏的中缝到两边差不多一样宽时吸过去，上面一个 `50% · 50%` 小标签（`snapSplit`、`snapWidth`、`tableColumnSnap`）；每栏至少 48px。`prefers-reduced-motion` 时不动 |

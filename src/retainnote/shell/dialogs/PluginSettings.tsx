@@ -20,6 +20,8 @@ export type PluginsHost = {
 	setEnabled(id: string, enabled: boolean): Promise<void>;
 	/** 改装 (mods.ts): the changes to the RetainNote itself, shown apart. */
 	mods?: ModsHost;
+	/** The plugins' commands (`ctx.commands`): those with keys listed in 设置 › 通用 › 快捷键. */
+	commands?(): Array<{ label: string; keys?: string | string[] }>;
 };
 
 const ENVIRONMENTS: Record<PluginEntry['entries'][number], string> = { 'build.mjs': t('构建'), 'page.ts': t('博客页面'), 'retainnote.ts': 'RetainNote', 'server.mjs': t('开发服务器') };

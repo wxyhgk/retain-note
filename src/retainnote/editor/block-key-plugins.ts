@@ -11,6 +11,8 @@ import { $prose } from '@milkdown/utils';
 
 import { typingRulePlugins } from './typing-rules.ts';
 import { smartTyping } from './smart-typing.ts';
+import { BLOCK_KEYS } from '@blog/editor-kit/blocks/block-actions.ts';
+import { comboKey, EDITOR_KEYS } from '../common/shortcuts.ts';
 import { duplicateBlocks, growIntoBlocks, linkInputRule, moveBlocks, selectBlockInHand, selectTextblock, todoInputRule, unlistAtStart, type Dispatch } from '@blog/editor-kit/blocks/block-keys.ts';
 
 /** ⌘ on a Mac, Ctrl elsewhere. */
@@ -67,15 +69,16 @@ const blockKeysPlugin = (host: BlockKeysHost) => $prose(
 					}
 					if (!modifier(event) || event.altKey) return false;
 					const key = event.key.toLowerCase();
-					if (event.shiftKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) return run((state, dispatch) => moveBlocks(state, event.key === 'ArrowUp' ? -1 : 1, dispatch));
+					if (event.shiftKey && (event.key === comboKey(BLOCK_KEYS.moveUp) || event.key === comboKey(BLOCK_KEYS.moveDown))) return run((state, dispatch) => moveBlocks(state, event.key === comboKey(BLOCK_KEYS.moveUp) ? -1 : 1, dispatch));
 					if (event.shiftKey) return false;
-					if (key === 'a') return run(selectTextblock);
-					if (key === 'd') return run(duplicateBlocks);
-					if (key === 'j') {
+					// Their names in common/shortcuts.ts and block-actions.ts (BLOCK_KEYS), where 设置 › 快捷键 lists them.
+					if (key === comboKey(EDITOR_KEYS.selectAll)) return run(selectTextblock);
+					if (key === comboKey(BLOCK_KEYS.duplicate)) return run(duplicateBlocks);
+					if (key === comboKey(EDITOR_KEYS.askAI)) {
 						host.askAI();
 						return true;
 					}
-					if (key === 'k') {
+					if (key === comboKey(EDITOR_KEYS.link)) {
 						const { selection } = view.state;
 						if (!(selection instanceof TextSelection) || selection.empty) return false;
 						return ctx.get(commandsCtx).call(toggleLinkCommand.key);

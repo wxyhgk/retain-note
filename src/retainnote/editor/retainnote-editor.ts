@@ -74,6 +74,8 @@ import { SELECTION_END, SELECTION_START, shownBlocksOf } from '@blog/document/so
 import { parseRetainNoteDocument } from '@blog/document/parse.ts';
 import { togglePlugins } from '@blog/editor-kit/blocks/toggle-block.ts';
 import { columnsPlugins } from '@blog/editor-kit/blocks/columns-block.ts';
+import { TOC_TYPE, tocPlugins } from '@blog/editor-kit/blocks/toc-block.ts';
+import { EDITOR_KEYS } from '../common/shortcuts.ts';
 import { touchPlugins } from '@blog/editor-kit/blocks/touches.ts';
 import { popCopyButtons } from './editor-touches';
 import { sourcePlugins } from './retainpdf-source';
@@ -886,6 +888,8 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 		crepe.editor.use(officeCardPlugins(host.fileUrl));
 		crepe.editor.use(togglePlugins());
 		crepe.editor.use(columnsPlugins());
+		// 目录 in the page, `[TOC]` in the file (toc-block.ts).
+		crepe.editor.use(tocPlugins);
 		// A task checked springs, a table's column snaps to as wide as the next (ArcMD's touches: touches.ts).
 		crepe.editor.use(touchPlugins());
 		crepe.editor.use(articleLinkPlugins(host));
@@ -912,10 +916,10 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 					return next.doc ? { ...next, doc: withHeadingIds(ctx, next.doc) } : next;
 				});
 				// Notion's key for strikethrough; the toolbar's tooltip follows it.
-				ctx.set(strikethroughKeymap.key, { ToggleStrikethrough: { shortcuts: 'Mod-Shift-s' } });
+				ctx.set(strikethroughKeymap.key, { ToggleStrikethrough: { shortcuts: EDITOR_KEYS.strike } });
 				// In a table, Tab and ⇧Tab go from cell to cell; ⌘[ ⌘] stay the RetainNote's back and forward (keys.ts), not taken
 				// as other ways to the next cell, which left the reader in the table with the page never gone back to.
-				ctx.update(tableKeymap.key, (prev) => ({ ...prev, NextCell: { ...prev.NextCell, shortcuts: 'Tab' }, PrevCell: { ...prev.PrevCell, shortcuts: 'Shift-Tab' }, ExitTable: { ...prev.ExitTable, shortcuts: 'Mod-Enter' } }));
+				ctx.update(tableKeymap.key, (prev) => ({ ...prev, NextCell: { ...prev.NextCell, shortcuts: 'Tab' }, PrevCell: { ...prev.PrevCell, shortcuts: 'Shift-Tab' }, ExitTable: { ...prev.ExitTable, shortcuts: EDITOR_KEYS.tableExit } }));
 				// Line breaks in a table's cell are the author's (written `<br>`): Milkdown leaves none in a table, a cell being one line.
 				ctx.set(hardbreakFilterNodes.key, ['code_block']);
 				ctx.update(diffConfig.key, (prev) => ({ ...prev, ignoreAttrs: { heading: ['id'] } }));
@@ -932,7 +936,7 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 					acceptLabel: t('接受'),
 					rejectLabel: t('拒绝'),
 					// Blocks drawn by their own views: a change inside one replaces it whole.
-					customBlockTypes: ['table', 'image-block', FIGURE_TYPE, DATABASE_TYPE, 'code_block', ...blocks.flatMap((block) => block.drawnWhole ?? [])],
+					customBlockTypes: ['table', 'image-block', FIGURE_TYPE, DATABASE_TYPE, TOC_TYPE, 'code_block', ...blocks.flatMap((block) => block.drawnWhole ?? [])],
 				}));
 			})
 			.use(diff)

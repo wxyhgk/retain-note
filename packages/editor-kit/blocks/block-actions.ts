@@ -72,6 +72,9 @@ const HOLDERS = new Set(['blockquote', 'bullet_list', 'ordered_list']);
 /** A keymap's name for keys as a menu shows it (../key-hint.ts). */
 export { keyHint } from '../key-hint.ts';
 
+/** The keys of the block menu's actions, bound by the RetainNote's block-key-plugins.ts and listed in 设置 › 快捷键. */
+export const BLOCK_KEYS = { duplicate: 'Mod-d', moveUp: 'Mod-Shift-ArrowUp', moveDown: 'Mod-Shift-ArrowDown' } as const;
+
 type KindSource = {
 	type: { name: string };
 	attrs: Record<string, unknown>;
@@ -100,10 +103,10 @@ export function blockActionItems(node: KindSource): BlockMenuItem[] {
 			current: false,
 			danger: false,
 			action: { type: 'duplicate' },
-			shortcut: 'Mod-d',
+			shortcut: BLOCK_KEYS.duplicate,
 		},
-		{ section: '操作', id: 'move-up', label: t('上移'), current: false, danger: false, action: { type: 'move', direction: -1 }, shortcut: 'Mod-Shift-ArrowUp' }, // i18n-ignore: group key
-		{ section: '操作', id: 'move-down', label: t('下移'), current: false, danger: false, action: { type: 'move', direction: 1 }, shortcut: 'Mod-Shift-ArrowDown' }, // i18n-ignore: group key
+		{ section: '操作', id: 'move-up', label: t('上移'), current: false, danger: false, action: { type: 'move', direction: -1 }, shortcut: BLOCK_KEYS.moveUp }, // i18n-ignore: group key
+		{ section: '操作', id: 'move-down', label: t('下移'), current: false, danger: false, action: { type: 'move', direction: 1 }, shortcut: BLOCK_KEYS.moveDown }, // i18n-ignore: group key
 	];
 	for (const turn of turns()) {
 		items.push({

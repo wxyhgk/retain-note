@@ -190,7 +190,12 @@
 
 ### 全局快捷键
 - **怎么用**：⌘K / ⌘P 搜索，⌘S 保存，⌘[ / ⌘] 后退前进，⌘F 在这篇里查找，⌘⇧F 在全部页面里查找替换；Mac 应用里还有 ⌘= ⌘- ⌘0 缩放、⌘W 关窗、⌘Q 退出。快捷键不能自己改。
-- **代码**：`src/retainnote/wiring/keys.ts`（`bindPageKeys`）
+- **代码**：`src/retainnote/wiring/keys.ts`（`bindPageKeys`），键的名字在 `src/retainnote/common/shortcuts.ts`（`APP_KEYS`）
+
+### 快捷键列表
+- **怎么用**：设置 › 通用 › 快捷键（折着，点开；设置里搜「快捷键」也能找到）：全局、文字格式、块、编辑、AI、阅读、插件给命令挂的键、Mac 应用的键，一组一组列出来，Mac 上写 ⌘，别处写 Ctrl。只能看，不能改。
+- **代码**：`src/retainnote/common/shortcuts.ts`（`shortcutGroups`、`APP_KEYS`、`EDITOR_KEYS`、`READING_KEYS`：绑定这些键的地方也从这里读名字；高亮、上标这些从 `inline-marks.ts` 的 `INLINE_MARKS`，块菜单的从 `block-actions.ts` 的 `BLOCK_KEYS`，插件的从 `ctx.commands`）、`src/retainnote/shell/dialogs/ShortcutSettings.tsx`；照 Ramet 的 `shortcuts.ts`
+- **测试**：`tests/e2e/ramet-editor.spec.ts`
 - **测试**：`tests/e2e/navigation.spec.ts`、`tests/e2e/autosave.spec.ts`、`tests/e2e/find-replace.spec.ts`
 
 ## 模板、导入导出

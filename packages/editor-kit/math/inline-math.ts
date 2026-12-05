@@ -26,6 +26,7 @@ import { inlineMathViewPlugin } from './inline/view.ts';
  */
 
 export { insertInlineFormula } from './inline/edits.ts';
+export { INLINE_FORMULA_KEY } from './inline/keys.ts';
 export { expandInlineMathSlice, splitInlineMath, type InlineMathPiece } from './inline/paste.ts';
 export { formulaSourceAt, mathCommandSpans, openMathAround, readMathSource } from './inline/source.ts';
 export { literalDollarMarkName, mathPendingMarkName } from './inline/state.ts';

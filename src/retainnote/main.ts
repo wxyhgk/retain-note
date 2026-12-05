@@ -49,7 +49,7 @@ import { firstSheetRows } from '@blog/office/render.ts';
 import { openOfficeFile } from '@blog/office/viewer.ts';
 import { createFilePanel } from './files/file-panel';
 import { isImage } from './files/article-files';
-import { setRetainNotePluginEnabled, retainnotePluginInfo, retainnotePlugins } from './plugins';
+import { pluginCommands, setRetainNotePluginEnabled, retainnotePluginInfo, retainnotePlugins } from './plugins';
 import { modsListed, refreshMods, statusOf as modStatus, watchModsHere } from './mods';
 import { safeModeNow, showSafeModeBar, startFinished } from './safe-mode';
 import { createOutline } from './pages/outline';
@@ -100,7 +100,7 @@ import { createLiveCollab } from './wiring/live-collab';
 
 const shell = document.querySelector<HTMLElement>('.retainnote-shell')!;
 // 设置 › 插件: how each is doing here, and turning one off or on at once.
-providePlugins({ info: retainnotePluginInfo, setEnabled: setRetainNotePluginEnabled, mods: { list: modsListed, watch: watchModsHere, status: modStatus, refresh: refreshMods } });
+providePlugins({ info: retainnotePluginInfo, setEnabled: setRetainNotePluginEnabled, mods: { list: modsListed, watch: watchModsHere, status: modStatus, refresh: refreshMods }, commands: () => pluginCommands()?.list() ?? [] });
 // The left column, the bar above and the right column's tabs, drawn by React (shell/), before anything looks in them.
 mountShell(shell, {
 	search: () => quickFind.open(),

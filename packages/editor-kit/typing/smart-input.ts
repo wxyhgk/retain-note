@@ -48,7 +48,7 @@ export function findInlineOpener(s: string, delim: string): number {
 }
 
 /** The marks of Markdown's inline delimiters, by the editor's names. */
-export type InlineMarkName = 'strong' | 'emphasis' | 'inlineCode' | 'strike_through';
+export type InlineMarkName = 'strong' | 'emphasis' | 'inlineCode' | 'strike_through' | 'highlight';
 
 /**
  * A delimited run the typed character closes: the opening delimiter at `open` (an offset into the line), the text
@@ -58,8 +58,8 @@ export type InlineMarkName = 'strong' | 'emphasis' | 'inlineCode' | 'strike_thro
 export type InlinePlan = { delim: string; marks: InlineMarkName[]; open: number; from: number; to: number };
 
 /**
- * What typing `char` (`*`, `~` or a backtick) at the end of `line` closes, if anything: `*斜*`, `**粗**`, `***both***`,
- * `~~删~~` (two tildes, as the articles are read) and `` `code` ``. Nothing after a backslash, nothing whose text starts
+ * What typing `char` (`*`, `~`, `=` or a backtick) at the end of `line` closes, if anything: `*斜*`, `**粗**`, `***both***`,
+ * `~~删~~` (two tildes, as the articles are read), `==高亮==` and `` `code` ``. Nothing after a backslash, nothing whose text starts
  * or ends with a space (code may), nothing round an inline node.
  */
 export function planInlineMarkdown(line: string, char: string): InlinePlan | null {
@@ -87,6 +87,12 @@ export function planInlineMarkdown(line: string, char: string): InlinePlan | nul
 		if (line.endsWith('~') && !line.endsWith('~~')) {
 			open = findInlineOpener(line.slice(0, -1), '~~');
 			[delim, marks, already] = ['~~', ['strike_through'], 1];
+		}
+	} else if (char === '=') {
+		// Obsidian's `==highlight==` (as Ramet types it: packages/web/src/editor/color-marks.ts `highlightInputRule`).
+		if (line.endsWith('=') && !line.endsWith('==')) {
+			open = findInlineOpener(line.slice(0, -1), '==');
+			[delim, marks, already] = ['==', ['highlight'], 1];
 		}
 	}
 	if (open < 0 || !delim) return null;

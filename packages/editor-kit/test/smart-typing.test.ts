@@ -25,6 +25,11 @@ test('the closing delimiter typed takes the run: bold, italic, both, strikethrou
 	assert.deepEqual(planInlineMarkdown('***都**', '*'), { delim: '***', marks: ['strong', 'emphasis'], open: 0, from: 3, to: 4 });
 	assert.deepEqual(planInlineMarkdown('~~删~', '~'), { delim: '~~', marks: ['strike_through'], open: 0, from: 2, to: 3 });
 	assert.deepEqual(planInlineMarkdown('`x = 1', '`'), { delim: '`', marks: ['inlineCode'], open: 0, from: 1, to: 6 });
+	// Obsidian's ==highlight==; not a comparison (`a == b`), nor `==` alone.
+	assert.deepEqual(planInlineMarkdown('是 ==重点=', '='), { delim: '==', marks: ['highlight'], open: 2, from: 4, to: 6 });
+	assert.equal(planInlineMarkdown('a == b =', '='), null);
+	assert.equal(planInlineMarkdown('==', '='), null);
+	assert.equal(planInlineMarkdown('x ==', '='), null);
 });
 
 test('what is not taken: escaped, a space inside the delimiters, empty, one tilde, an inline node inside', () => {

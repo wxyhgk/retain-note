@@ -201,5 +201,6 @@ export function inlineMathKeyDown(view: EditorView, event: KeyboardEvent, latexK
 	return false;
 }
 
-/** ⌘⇧E (Ctrl elsewhere): an inline formula where the caret is. */
-export const inlineMathKeys = $prose(() => keymap({ 'Mod-Shift-e': (_state, _dispatch, view) => (view ? insertInlineFormula(view) : false) }));
+/** ⌘⇧E (Ctrl elsewhere): an inline formula where the caret is. Listed in 设置 › 快捷键 from here. */
+export const INLINE_FORMULA_KEY = 'Mod-Shift-e';
+export const inlineMathKeys = $prose(() => keymap({ [INLINE_FORMULA_KEY]: (_state, _dispatch, view) => (view ? insertInlineFormula(view) : false) }));

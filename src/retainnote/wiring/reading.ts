@@ -7,6 +7,7 @@ import { createBookmarks } from '../reading/bookmarks';
 import { createFocusMode } from '../reading/focus-mode';
 import { glidingCaret, glidingCaretOn, setGlidingCaret } from '../reading/gliding-caret';
 import { openDialog } from '../shell/dialogs/Dialogs';
+import { comboCode, READING_KEYS, shownKey } from '../common/shortcuts';
 import '../reading/reading.css';
 
 /**
@@ -17,8 +18,9 @@ import '../reading/reading.css';
  * - ⌥⌘F turns focus mode on or off (Esc leaves it too).
  */
 
-export const BOOKMARK_KEYS = '⇧⌘D';
-export const FOCUS_KEYS = '⌥⌘F';
+/** As 设置 › 快捷键 lists them (common/shortcuts.ts). */
+export const BOOKMARK_KEYS = shownKey(READING_KEYS.bookmark);
+export const FOCUS_KEYS = shownKey(READING_KEYS.focus);
 
 type ReadingParts = {
 	/** The editor's panel, the box that scrolls the editor, the outline at its right edge. */
@@ -70,7 +72,7 @@ export function createReading(parts: ReadingParts) {
 		if (event.defaultPrevented || event.isComposing || !parts.showing() || elsewhere(event.target)) return;
 		const mod = event.metaKey || event.ctrlKey;
 		// ⇧⌘D (Ctrl+Shift+D elsewhere).
-		if (mod && event.shiftKey && !event.altKey && event.code === 'KeyD') {
+		if (mod && event.shiftKey && !event.altKey && event.code === comboCode(READING_KEYS.bookmark)) {
 			if (bookmarks.toggleAtCaret()) event.preventDefault();
 			return;
 		}
@@ -80,7 +82,7 @@ export function createReading(parts: ReadingParts) {
 			return;
 		}
 		// ⌥⌘F (Ctrl+Alt+F elsewhere): its key, not the letter ⌥ makes of it.
-		if (mod && event.altKey && !event.shiftKey && event.code === 'KeyF') {
+		if (mod && event.altKey && !event.shiftKey && event.code === comboCode(READING_KEYS.focus)) {
 			event.preventDefault();
 			focus.toggle();
 		}

@@ -21,6 +21,26 @@
 	--code-text: #f4f4f4;
 	/* The one color besides them: what failed, what deletes. */
 	--danger: #b42318;
+	/* Words in a colour, or on one (`<span data-color>`, `<mark data-color>`: @blog/markdown/plugins/note-colors.mjs): the
+	   author's, not the page's, so not black and white; Notion's nine. */
+	--note-gray: #787774;
+	--note-brown: #9f6b53;
+	--note-orange: #d9730d;
+	--note-yellow: #cb912f;
+	--note-green: #448361;
+	--note-blue: #337ea9;
+	--note-purple: #9065b0;
+	--note-pink: #c14c8a;
+	--note-red: #d44c47;
+	--note-gray-wash: #f1f1ef;
+	--note-brown-wash: #f4eeee;
+	--note-orange-wash: #fbecdd;
+	--note-yellow-wash: #fbf3db;
+	--note-green-wash: #edf3ec;
+	--note-blue-wash: #e7f3f8;
+	--note-purple-wash: #f6f3f9;
+	--note-pink-wash: #faf1f5;
+	--note-red-wash: #fdebec;
 	/* The fonts: text, and code (design tokens, @blog/kernel/theme.ts). */
 	--font-text: var(--font-atkinson), -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC", sans-serif;
 	--font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -45,7 +65,38 @@ html[data-theme='dark'] {
 	--code-text: #e9e9e9;
 	--danger: #ff7b72;
 	--box-shadow: 0 12px 38px rgba(0, 0, 0, 0.34);
+	--note-gray: #9b9b9b;
+	--note-brown: #ba856f;
+	--note-orange: #c77d48;
+	--note-yellow: #ca9849;
+	--note-green: #529e72;
+	--note-blue: #5e87c9;
+	--note-purple: #9d68d3;
+	--note-pink: #d15796;
+	--note-red: #df5452;
+	--note-gray-wash: #2f2f2f;
+	--note-brown-wash: #4a3228;
+	--note-orange-wash: #5c3b23;
+	--note-yellow-wash: #564328;
+	--note-green-wash: #243d30;
+	--note-blue-wash: #143a4e;
+	--note-purple-wash: #3c2d49;
+	--note-pink-wash: #4e2c3c;
+	--note-red-wash: #522e2a;
 }
+/* Words in a colour, or on one: drawn from the page's colours, a dark page's too; over the light hex written in the
+   Markdown for other readers (its inline `style`), hence !important. */
+:is(span, mark)[data-color='gray'] { --note-ink: var(--note-gray); --note-wash: var(--note-gray-wash); }
+:is(span, mark)[data-color='brown'] { --note-ink: var(--note-brown); --note-wash: var(--note-brown-wash); }
+:is(span, mark)[data-color='orange'] { --note-ink: var(--note-orange); --note-wash: var(--note-orange-wash); }
+:is(span, mark)[data-color='yellow'] { --note-ink: var(--note-yellow); --note-wash: var(--note-yellow-wash); }
+:is(span, mark)[data-color='green'] { --note-ink: var(--note-green); --note-wash: var(--note-green-wash); }
+:is(span, mark)[data-color='blue'] { --note-ink: var(--note-blue); --note-wash: var(--note-blue-wash); }
+:is(span, mark)[data-color='purple'] { --note-ink: var(--note-purple); --note-wash: var(--note-purple-wash); }
+:is(span, mark)[data-color='pink'] { --note-ink: var(--note-pink); --note-wash: var(--note-pink-wash); }
+:is(span, mark)[data-color='red'] { --note-ink: var(--note-red); --note-wash: var(--note-red-wash); }
+span[data-color] { color: var(--note-ink) !important; }
+mark[data-color] { background: var(--note-wash) !important; color: inherit; }
 body {
 	font-family: var(--font-text);
 	margin: 0;

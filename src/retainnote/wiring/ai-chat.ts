@@ -22,6 +22,7 @@ import { reportOpenPage } from '../api/articles';
 import type { ArticleSummary } from '../types';
 import type { RetainNote } from './retainnote';
 import type { answerWindows } from '../windows/retainnote-line';
+import { APP_KEYS, comboCode } from '../common/shortcuts';
 
 export function createAiChat(retainnote: RetainNote, { withArticlePictures, newPage, openArticleFile }: { withArticlePictures(markdown: string): Promise<string>; newPage(title: string, body: string): Promise<void>; openArticleFile?(slug: string, path: string): void }) {
 	// Made before the parts it reaches (the right column asks at once whether its tab is shown): each read when used.
@@ -426,7 +427,7 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 	}
 	// ⌘⇧O (Ctrl+Shift+O elsewhere): 对话管理 opened, or closed again (by its key, not the letter a layout makes of it).
 	document.addEventListener('keydown', (event) => {
-		if (event.defaultPrevented || event.isComposing || !(event.metaKey || event.ctrlKey) || !event.shiftKey || event.altKey || event.code !== 'KeyO') return;
+		if (event.defaultPrevented || event.isComposing || !(event.metaKey || event.ctrlKey) || !event.shiftKey || event.altKey || event.code !== comboCode(APP_KEYS.manageChats)) return;
 		event.preventDefault();
 		if (shellStore.get().chatManage && shell.dataset.view === 'chat') manageChats(null);
 		else manageChats({});

@@ -1,10 +1,18 @@
 // What the whole page does on its keys (⌘K, ⌘S, ⌫ where nothing takes it) and on leaving.
 import type { ArticleSession } from '../state/article-session';
+import { APP_KEYS, comboKey } from '../common/shortcuts';
+
+/** The keys' names (common/shortcuts.ts, where 设置 › 快捷键 lists them too), as `KeyboardEvent.key` has them. */
+const FIND = APP_KEYS.find.map(comboKey);
+const FIND_KEY = comboKey(APP_KEYS.findInArticle);
+const BACK = comboKey(APP_KEYS.back);
+const FORWARD = comboKey(APP_KEYS.forward);
+const SAVE = APP_KEYS.save.map(comboKey);
 
 export function bindPageKeys(session: ArticleSession, { find, go, findInArticle, findEverywhere }: { find(): void; go(by: -1 | 1): void; findInArticle(): void; findEverywhere(): void }): void {
 	// ⌘K or ⌘P (Ctrl elsewhere) finds an article, from anywhere; ⌘K on text selected in the editor links it instead.
 	document.addEventListener('keydown', (event) => {
-		if (event.defaultPrevented || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || !['k', 'p'].includes(event.key.toLowerCase())) return;
+		if (event.defaultPrevented || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || !FIND.includes(event.key.toLowerCase())) return;
 		event.preventDefault();
 		find();
 	});
@@ -12,7 +20,7 @@ export function bindPageKeys(session: ArticleSession, { find, go, findInArticle,
 	// ⌘F finds in the article open, ⌘⇧F in all of them (查找替换); where nothing took it first (a code block's own ⌘F,
 	// a dialog's).
 	document.addEventListener('keydown', (event) => {
-		if (event.defaultPrevented || !(event.metaKey || event.ctrlKey) || event.altKey || event.key.toLowerCase() !== 'f') return;
+		if (event.defaultPrevented || !(event.metaKey || event.ctrlKey) || event.altKey || event.key.toLowerCase() !== FIND_KEY) return;
 		// A dialog showing has the keys (the hidden ones the page keeps, AI's box say, do not count).
 		if ([...document.querySelectorAll<HTMLElement>('dialog[open], [role="dialog"]')].some((element) => !element.closest('[hidden]') && element.getClientRects().length > 0)) return;
 		event.preventDefault();
@@ -23,9 +31,9 @@ export function bindPageKeys(session: ArticleSession, { find, go, findInArticle,
 	// ⌘[ and ⌘] go back and forward among the pages opened, as ‹ › do (as in Notion), where nothing took them (in a list,
 	// the editor's: out and in a level); so do the mouse's side buttons.
 	document.addEventListener('keydown', (event) => {
-		if (event.defaultPrevented || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || (event.key !== '[' && event.key !== ']')) return;
+		if (event.defaultPrevented || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || (event.key !== BACK && event.key !== FORWARD)) return;
 		event.preventDefault();
-		go(event.key === '[' ? -1 : 1);
+		go(event.key === BACK ? -1 : 1);
 	});
 	window.addEventListener('mouseup', (event) => {
 		if (event.button !== 3 && event.button !== 4) return;
@@ -35,7 +43,7 @@ export function bindPageKeys(session: ArticleSession, { find, go, findInArticle,
 
 	// Saving is automatic; ⌘S (or ⌘↩) saves at once (in a plugin's frame too, through its `ctx.retainnote.save`).
 	document.addEventListener('keydown', (event) => {
-		if (!(event.metaKey || event.ctrlKey) || event.altKey || (event.key !== 'Enter' && event.key.toLowerCase() !== 's')) return;
+		if (!(event.metaKey || event.ctrlKey) || event.altKey || !SAVE.includes(event.key.length === 1 ? event.key.toLowerCase() : event.key)) return;
 		event.preventDefault();
 		void session.flush();
 	});

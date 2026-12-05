@@ -156,6 +156,11 @@ export function smartInput(state: EditorState, from: number, to: number, text: s
 		return undoable(state.tr.insertText('…', start, from), from, from, '.', from + 1);
 	}
 	if (DELIMITERS.has(text)) return inAddress(line.before) ? null : inlineMarkdown(state, from, line, text);
+	// `==高亮==` (no rule of the editor's takes `=`, so one that closes nothing goes on to the others).
+	if (text === '=') {
+		const tr = inAddress(line.before) ? null : inlineMarkdown(state, from, line, text);
+		if (tr) return tr;
+	}
 	if (options.autoSpace?.() && wantsAutoSpace(line.before[line.before.length - 1], text)) {
 		return undoable(state.tr.insertText(` ${text}`, from), from, from, text, from + text.length);
 	}
