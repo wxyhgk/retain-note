@@ -9,7 +9,7 @@ import { onThisMachine } from '../on-this-machine.mjs';
  * The cheap model the RetainNote asks for its own small jobs, the author's AIs aside: 记住这条？ (memory-suggest.mjs), 要点
  * (chat-digest.mjs), 对话整理 (chat-filing.mjs), 整理记忆 (memory-dream.mjs), 每天简报 (daily-brief.mjs), 论文推荐
  * (interest-finder.mjs), the scheduled runs (scheduled-run.mjs), the AI panel's welcome's suggestions
- * (welcome-suggestions.mjs).
+ * (welcome-suggestions.mjs), a database's AI 列 (articles/ai-columns.mjs).
  *
  * Which one is the author's choice (`cheapModel` of the RetainNote's settings, 设置 › 自动帮你做 › 便宜的模型):
  * - `auto` (the default): DeepSeek's fast one, with the key of a DeepSeek service of 设置 › AI › 服务 (cheapModel); none, none.
@@ -196,12 +196,13 @@ export const cheapWhy = (ready) => (ready.ready ? null : ready.why === 'not-loca
  * thinking left out); `json`: told to answer JSON only, and the JSON in what it said, parsed (none: rejects). None to
  * ask: rejects (statusCode 409, `why` as cheapReady's); a service that refuses: rejects saying the service and its
  * status; no answer within `timeout` (an AI of the panel: besides the time it takes to start): rejects. `maxTokens`: a
- * service's most (an AI of the panel has its own). `localOnly`: as cheapReady's; `fetch`: for tests.
+ * service's most (an AI of the panel has its own). `signal`: given up when it aborts (a service's request stopped; an
+ * AI of the panel's answer not waited for). `localOnly`: as cheapReady's; `fetch`: for tests.
  * @param {Record<string, any>} settings the RetainNote's settings
- * @param {{ system: string, content: string, maxTokens?: number, timeout?: number, json?: boolean, localOnly?: boolean, fetch?: typeof fetch }} asked
+ * @param {{ system: string, content: string, maxTokens?: number, timeout?: number, json?: boolean, localOnly?: boolean, signal?: AbortSignal, fetch?: typeof fetch }} asked
  * @returns {Promise<any>} its words (a string), or with `json` what the JSON in them is
  */
-export async function askCheap(settings, { system, content, maxTokens = 1024, timeout = 60_000, json = false, localOnly = false, fetch: fetchImpl = globalThis.fetch }) {
+export async function askCheap(settings, { system, content, maxTokens = 1024, timeout = 60_000, json = false, localOnly = false, signal, fetch: fetchImpl = globalThis.fetch }) {
 	const ready = cheapReady(settings, { localOnly });
 	if (!ready.ready || !ready.target) throw Object.assign(new Error(t('还没有便宜的模型：在「设置 › 自动帮你做」里选一个')), { statusCode: 409, why: ready.why });
 	const told = json ? `${system}\n\n${JSON_ONLY}` : system;
@@ -209,9 +210,9 @@ export async function askCheap(settings, { system, content, maxTokens = 1024, ti
 	if (ready.via === 'agent') {
 		const { agent, model } = /** @type {{ agent: string, model: string }} */ (ready.target);
 		const asker = /** @type {AgentAsker} */ (agentAsker);
-		answer = await withDeadline(asker(agent, { prompt: `${told}\n\n${content}\n\n${AGENT_TAIL}`, model, timeout }), timeout + AGENT_START, ready.name);
+		answer = await withDeadline(asker(agent, { prompt: `${told}\n\n${content}\n\n${AGENT_TAIL}`, model, timeout }), timeout + AGENT_START, ready.name, signal);
 	} else {
-		answer = await askModel(/** @type {CheapModel} */ (ready.target), { system: told, content, maxTokens, timeout, fetch: fetchImpl });
+		answer = await askModel(/** @type {CheapModel} */ (ready.target), { system: told, content, maxTokens, timeout, signal, fetch: fetchImpl });
 	}
 	if (!json) return answer;
 	const parsed = jsonOf(answer);
@@ -219,14 +220,23 @@ export async function askCheap(settings, { system, content, maxTokens = 1024, ti
 	return parsed;
 }
 
-/** `promise`, or a rejection once `ms` have gone by. */
-function withDeadline(promise, ms, name) {
+/** `promise`, or a rejection once `ms` have gone by (or `signal` aborts: its reason). */
+function withDeadline(promise, ms, name, signal) {
 	let timer;
+	let stop = () => {};
 	const late = new Promise((_, reject) => {
 		timer = setTimeout(() => reject(Object.assign(new Error(t('{name} 太久没有回答', { name })), { statusCode: 504 })), ms);
 		timer.unref?.();
+		if (!signal) return;
+		const abort = () => reject(signal.reason);
+		if (signal.aborted) abort();
+		signal.addEventListener('abort', abort, { once: true });
+		stop = () => signal.removeEventListener('abort', abort);
 	});
-	return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+	return Promise.race([promise, late]).finally(() => {
+		clearTimeout(timer);
+		stop();
+	});
 }
 
 /**
@@ -285,7 +295,7 @@ function closingOf(said, from) {
  * @param {CheapModel} model
  * @param {{ system: string, content: string, maxTokens: number, timeout: number, fetch?: typeof fetch }} asked
  */
-export async function askModel(model, { system, content, maxTokens, timeout, fetch: fetchImpl = globalThis.fetch }) {
+export async function askModel(model, { system, content, maxTokens, timeout, signal, fetch: fetchImpl = globalThis.fetch }) {
 	const base = model.baseUrl.replace(/\/+$/u, '');
 	if (model.api === 'openai') {
 		// OpenAI's own takes max_completion_tokens (and its reasoning models no temperature); the others (DeepSeek, 通义,
@@ -293,13 +303,13 @@ export async function askModel(model, { system, content, maxTokens, timeout, fet
 		const official = /(^|\.)openai\.com$/u.test(hostOf(base));
 		const messages = [...(system ? [{ role: 'system', content: system }] : []), { role: 'user', content }];
 		const limits = official ? { max_completion_tokens: maxTokens } : { max_tokens: maxTokens, temperature: 0 };
-		const body = await request(model, fetchImpl, `${base}/chat/completions`, { 'content-type': 'application/json', authorization: `Bearer ${model.apiKey}` }, { model: model.model, messages, ...limits }, timeout);
+		const body = await request(model, fetchImpl, `${base}/chat/completions`, { 'content-type': 'application/json', authorization: `Bearer ${model.apiKey}` }, { model: model.model, messages, ...limits }, timeout, signal);
 		const said = body.choices?.[0]?.message?.content;
 		if (Array.isArray(said)) return said.map((part) => (part?.type === 'text' ? part.text : '')).join('');
 		return typeof said === 'string' ? said : '';
 	}
 	const headers = { 'content-type': 'application/json', 'anthropic-version': '2023-06-01', ...(model.keyStyle === 'bearer' ? { authorization: `Bearer ${model.apiKey}` } : { 'x-api-key': model.apiKey }) };
-	const body = await request(model, fetchImpl, `${base}/v1/messages`, headers, { model: model.model, max_tokens: maxTokens, temperature: 0, system, messages: [{ role: 'user', content }] }, timeout);
+	const body = await request(model, fetchImpl, `${base}/v1/messages`, headers, { model: model.model, max_tokens: maxTokens, temperature: 0, system, messages: [{ role: 'user', content }] }, timeout, signal);
 	return (body.content ?? []).map((block) => (block?.type === 'text' ? block.text : '')).join('');
 }
 
@@ -311,9 +321,10 @@ const hostOf = (address) => {
 	}
 };
 
-/** One request of a model's API: its answer, parsed. Refused: an error saying the service and status. */
-async function request(model, fetchImpl, url, headers, body, timeout) {
-	const response = await fetchImpl(url, { method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(timeout) });
+/** One request of a model's API: its answer, parsed. Refused: an error saying the service and status. Stopped by `signal` too. */
+async function request(model, fetchImpl, url, headers, body, timeout, signal) {
+	const late = AbortSignal.timeout(timeout);
+	const response = await fetchImpl(url, { method: 'POST', headers, body: JSON.stringify(body), signal: signal ? AbortSignal.any([late, signal]) : late });
 	const said = await response.text();
 	if (!response.ok) throw new Error(`${model.name} ${response.status}: ${said.slice(0, 200)}`);
 	return JSON.parse(said);

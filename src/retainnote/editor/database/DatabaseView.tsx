@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronDown, Copy, Ellipsis, LayoutGrid, Maximize2, PencilLine, Plus, Search, SquareKanban, Table2, Trash2, X } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
-import type { DatabaseColumnsChange } from '@retainnote/api/client';
+import type { AiCellEvent, AiColumnStatus, DatabaseColumnsChange } from '@retainnote/api/client';
 import { cn } from '@retainnote/lib/utils';
 import {
 	DropdownMenu,
@@ -75,7 +75,21 @@ export type DatabaseHost = {
 	writeRow?: { show(into: HTMLElement, slug: string): Promise<void>; leave(): Promise<void> };
 	templates(): Promise<Array<{ id: string; name: string }>>;
 	toast(message: string, error?: boolean): void;
+	/** The AI columns' (server/articles/ai-columns.mjs): their cells filled by the cheap model on the server. None: not here. */
+	ai?: {
+		status(): Promise<AiColumnStatus>;
+		/** A column filled (empty cells, all, some rows): how many rows; null when there is no model (said so, with the way to one). */
+		fill(asked: { column: string; prompt?: string; scope: 'empty' | 'all' | 'rows'; rows?: string[] }): Promise<{ count: number; more: number } | null>;
+		cancel(column: string): Promise<void>;
+		/** This database's cells as they are filled; `again`: the server's news back after a loss. The function that stops. */
+		watch(onEvent: (event: AiCellEvent) => void, again: () => void): () => void;
+		/** 设置 › 自动帮你做 › 便宜的模型, to choose one (去填 key). */
+		chooseModel(): void;
+	};
 };
+
+/** An AI column's cell as the server is filling it: by its column and row. */
+const aiKey = (column: string, row: string) => `${column}\u0000${row}`;
 
 /** A cell of the table: its row, its column's name (标题 for the title). */
 export type Spot = { slug: string; column: string };
@@ -107,9 +121,51 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 	const [menuFor, setMenuFor] = useState<string | null>(null);
 	/** The filter whose chip is open (one just added: to be filled in). */
 	const [openFilter, setOpenFilter] = useState<number | null>(null);
-	// The settings as they are now, for what finishes later (a write answered) not to put back older ones.
+	// The settings as they are now, for what finishes later (a write answered) not to put back older ones; changed here,
+	// at once (two changes one after another: the second on the first).
 	const now = useRef(config);
 	now.current = config;
+	const changeNow = (next: DatabaseConfig) => {
+		now.current = next;
+		change(next);
+	};
+	/** AI 列: the cells being filled or that failed (by aiKey), whether there is a model, how much of a row's text is read. */
+	const [aiCells, setAiCells] = useState<ReadonlyMap<string, { state: AiCellEvent['state']; error?: string }>>(new Map());
+	const [aiStatus, setAiStatus] = useState<Pick<AiColumnStatus, 'model' | 'bodyMost'> | null>(null);
+	const hasAi = config.columns.some((column) => column.type === 'ai');
+	const readAi = () =>
+		host.ai?.status().then(
+			(status) => {
+				setAiStatus({ model: status.model, bodyMost: status.bodyMost });
+				setAiCells(new Map(status.cells.map((cell) => [aiKey(cell.column, cell.row), { state: cell.state, ...(cell.error ? { error: cell.error } : {}) }])));
+			},
+			() => {},
+		);
+	useEffect(() => {
+		if (!hasAi || !host.ai) return;
+		void readAi();
+		return host.ai.watch(
+			(event) => {
+				const key = aiKey(event.column, event.row);
+				if (event.state === 'done') {
+					setRows((before) =>
+						before?.map((row) => {
+							if (row.slug !== event.row) return row;
+							const { [event.column]: _, ...rest } = row.props;
+							return { ...row, props: event.value === null || event.value === undefined ? rest : { ...rest, [event.column]: event.value } };
+						}) ?? before,
+					);
+				}
+				setAiCells((before) => {
+					const next = new Map(before);
+					if (event.state === 'done' || event.state === 'idle') next.delete(key);
+					else next.set(key, { state: event.state, ...(event.error ? { error: event.error } : {}) });
+					return next;
+				});
+			},
+			() => void readAi(),
+		);
+	}, [hasAi]);
 	const load = () =>
 		host.rows().then(
 			(next) => {
@@ -138,7 +194,7 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 	};
 	const columnsChanged = (asked: DatabaseColumnsChange) => host.changeColumns(asked).then(load, failed);
 	const replaceColumn = (name: string, next: Column, extra: Partial<DatabaseConfig> = {}) =>
-		change({
+		changeNow({
 			...now.current,
 			...extra,
 			columns: now.current.columns.map((each) => (each.name === name ? next : each)),
@@ -214,8 +270,56 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 		openFilter,
 		setOpenFilter,
 
+		/** AI 列: a cell as the server is filling it (none: not being filled, nothing failed). */
+		aiCell(row: string, column: string) {
+			return aiCells.get(aiKey(column, row)) ?? null;
+		},
+		/** How many cells of the AI column `column` are being filled, or wait to be. */
+		aiBusy(column: string): number {
+			let count = 0;
+			for (const [key, cell] of aiCells) if (key.startsWith(`${column}\u0000`) && (cell.state === 'queued' || cell.state === 'running')) count += 1;
+			return count;
+		},
+		/** Whether there is a model to ask (null: not known yet). */
+		aiModel: aiStatus?.model ?? null,
+		aiBodyMost: aiStatus?.bodyMost ?? null,
+		readAi: () => readAi() ?? Promise.resolve(),
+		/** An AI column filled: its empty cells, all of them, or `rows`'; `prompt`, as typed now (its own, else). */
+		async fillAi(column: Column, scope: 'empty' | 'all' | 'rows', prompt?: string, rows?: string[]): Promise<void> {
+			if (!host.ai) return;
+			try {
+				const out = await host.ai.fill({ column: column.name, prompt: prompt ?? current(column).prompt ?? '', scope, ...(rows ? { rows } : {}) });
+				if (!out || scope === 'rows') return;
+				if (!out.count) host.toast(t('没有要填的行'));
+				else if (out.more) host.toast(t('开始填 {count} 行，填好的会陆续出现；一次最多填这么多，还有 {more} 行，填完再点一次', { count: out.count, more: out.more }));
+				else host.toast(t('开始填 {count} 行，填好的会陆续出现', { count: out.count }));
+			} catch (error) {
+				host.toast(said(error), true);
+			}
+		},
+		async cancelAi(column: Column): Promise<void> {
+			await host.ai?.cancel(column.name).catch((error: unknown) => host.toast(said(error), true));
+		},
+		/** An AI column's instruction, as typed (kept only when it changed). */
+		setAiPrompt(name: string, prompt: string): void {
+			const had = now.current.columns.find((each) => each.name === name);
+			const next = prompt.trim();
+			if (!had || had.type !== 'ai' || (had.prompt ?? '') === next) return;
+			const { prompt: _, ...rest } = had;
+			replaceColumn(name, next ? { ...rest, prompt: next } : rest);
+		},
+		/** An AI column's 自动更新 turned on or off. */
+		setAiAuto(name: string, auto: boolean): void {
+			const had = now.current.columns.find((each) => each.name === name);
+			if (!had || had.type !== 'ai') return;
+			const { auto: _, ...rest } = had;
+			replaceColumn(name, auto ? { ...rest, auto: true } : rest);
+		},
+
 		/** A value changed: shown at once, written to its page; on failure, the rows as they are. */
 		async setValue(row: Row, column: Column, value: unknown): Promise<void> {
+			// Typed over by hand: what failed of it before forgotten.
+			if (column.type === 'ai') setAiCells((before) => (before.has(aiKey(column.name, row.slug)) ? new Map([...before].filter(([key]) => key !== aiKey(column.name, row.slug))) : before));
 			patch(row.slug, (each) => ({
 				...each,
 				props: { ...each.props, [column.name]: value },

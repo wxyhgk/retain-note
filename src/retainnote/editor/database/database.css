@@ -346,3 +346,31 @@
 .db-peek .db-peek-writing { margin-top: 10px; }
 .db-peek .db-peek-editor { font-size: var(--retainnote-editor-font-size); line-height: var(--retainnote-editor-line-height); }
 .db-peek .db-peek-editor .milkdown .ProseMirror { width: 100%; min-height: 240px; padding: 4px 0 160px; }
+
+/* An AI column (database-ai.tsx): its cell being filled (a turning mark, a light shimmer over what it had), failed (why,
+ * in red), ↻ on hover; its settings in its menu (the instruction typed, what is sent, the model, 填空白行…). */
+.db .db-ai-cell { position: relative; }
+.db .db-ai-spin { width: 14px; height: 14px; color: rgb(var(--gray)); animation: db-ai-turn 0.9s linear infinite; }
+.db .db-ai-cell.is-ai-busy .db-cell-text { color: rgb(var(--gray)); }
+.db .db-ai-cell.is-ai-busy::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 0%, var(--retainnote-hover) 45%, transparent 90%); background-size: 200% 100%; animation: db-ai-shimmer 1.4s ease-in-out infinite; pointer-events: none; }
+.db .db-ai-error-text { min-width: 0; overflow: hidden; color: var(--danger); font-size: var(--retainnote-fs-ui); text-overflow: ellipsis; white-space: nowrap; }
+.db .db-ai-error-mark { display: grid; flex: none; place-items: center; color: var(--danger); }
+.db .db-ai-error-mark svg { width: 14px; height: 14px; }
+.db .db-ai-again { display: none; flex: none; place-items: center; width: 22px; height: 22px; margin-left: auto; border: 1px solid var(--retainnote-line-strong) !important; border-radius: var(--retainnote-radius-sm); background: var(--surface) !important; color: rgb(var(--gray)); }
+.db .db-ai-again svg { width: 13px; height: 13px; }
+.db .db-ai-again:hover { color: rgb(var(--black)); }
+.db .db-ai-cell:hover .db-ai-again { display: grid; }
+@keyframes db-ai-turn { to { transform: rotate(360deg); } }
+@keyframes db-ai-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) {
+	.db .db-ai-spin, .db .db-ai-cell.is-ai-busy::before { animation: none; }
+}
+.db-pop .db-ai-settings { display: flex; flex-direction: column; }
+.db-pop .db-ai-prompt { flex: none; width: calc(100% - 8px); min-height: 66px; margin: 0 4px 2px; padding: 6px 9px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); background: var(--retainnote-hover); outline: none; font: inherit; font-size: var(--retainnote-fs-body); line-height: 1.5; resize: vertical; }
+.db-pop .db-ai-prompt:focus { border-color: var(--retainnote-select-edge); box-shadow: 0 0 0 3px var(--retainnote-select); }
+.db-pop .db-ai-note { margin: 0; padding: 4px 8px 6px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); line-height: 1.5; }
+.db-pop .db-ai-model { overflow: hidden; padding: 0 8px 6px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); text-overflow: ellipsis; white-space: nowrap; }
+.db-pop .db-ai-model.is-missing { display: flex; align-items: center; gap: 8px; color: var(--danger); white-space: normal; }
+.db-pop .db-ai-model-go { display: inline-flex; flex: none; align-items: center; gap: 4px; height: 24px; margin-left: auto; padding: 0 8px; border: 1px solid var(--retainnote-line-strong) !important; border-radius: var(--retainnote-radius-sm); color: rgb(var(--black)); font-size: var(--retainnote-fs-caption); font-weight: 500; }
+.db-pop .db-ai-model-go svg { width: 13px; height: 13px; }
+.db-pop .db-ai-model-go:hover { background: var(--retainnote-hover); }

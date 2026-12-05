@@ -1,6 +1,7 @@
 import type { SemanticProgress } from '../api/semantic.ts';
 import type { InboxEvent } from '../api/notices.ts';
 import type { ReviewEvent } from '../api/to-review.ts';
+import type { AiCellEvent } from '../api/databases.ts';
 
 /** Something changed in this article's folder: `paths` relative to it, `''` for the folder itself. */
 export type DiskChange = { slug: string; paths: string[] };
@@ -186,4 +187,24 @@ export function watchNotices(onEvent: (event: InboxEvent) => void): () => void {
 	};
 	news().addEventListener('notice', heard as EventListener);
 	return () => news().removeEventListener('notice', heard as EventListener);
+}
+
+/**
+ * Listens for the cells of the databases' AI columns being filled (server/articles/ai-columns.mjs, `event: ai-column`),
+ * and for the line back after a loss (`again`: what was missed asked anew).
+ */
+export function watchAiColumns(onEvent: (event: AiCellEvent) => void, again: () => void): () => void {
+	const heard = (event: MessageEvent) => {
+		try {
+			onEvent(JSON.parse(event.data) as AiCellEvent);
+		} catch {
+			// Not news of a cell.
+		}
+	};
+	news().addEventListener('ai-column', heard as EventListener);
+	news().addEventListener('open', again);
+	return () => {
+		news().removeEventListener('ai-column', heard as EventListener);
+		news().removeEventListener('open', again);
+	};
 }

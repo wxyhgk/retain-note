@@ -54,6 +54,8 @@ import { welcomeRoutes } from './welcome.mjs';
  * @property {import('../articles/open-page.mjs').OpenPage} [openPage] the page the author has open, as the RetainNote's page says
  * @property {import('../collab/live-articles.mjs').LiveArticles} [liveArticles] 实时协同's shared documents (told the scribe's writes)
  * @property {import('../articles/article-history.mjs').ArticleHistory} history
+ * @property {import('../articles/databases.mjs').Databases} [databases] 数据库: the rows' values written one after another per page
+ * @property {import('../articles/ai-columns.mjs').AiColumns} [aiColumns] AI 列: a database's column whose cells the cheap model fills
  * @property {import('../articles/templates.mjs').ArticleTemplates} templates page templates (templates/)
  * @property {import('../files/file-repository.mjs').FileRepository} files
  * @property {import('../articles/code-file-previews.mjs').CodeFilePreviews} codeFiles

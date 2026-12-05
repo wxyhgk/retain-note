@@ -27,7 +27,8 @@
 import { t } from '@blog/i18n/index.mjs';
 import { DATABASE_ID } from './blocks.mjs';
 
-export type ColumnType = 'text' | 'number' | 'select' | 'multi' | 'date' | 'checkbox' | 'url';
+/** `ai`: words an AI writes for each row (as Ramet's AI 属性), kept as a text column keeps them; typed over by hand too. */
+export type ColumnType = 'text' | 'number' | 'select' | 'multi' | 'date' | 'checkbox' | 'url' | 'ai';
 export type Column = {
 	name: string;
 	type: ColumnType;
@@ -39,6 +40,10 @@ export type Column = {
 	hidden?: boolean;
 	/** Its values in the table on as many lines as they take (else one, cut short). */
 	wrap?: boolean;
+	/** An AI column's: what the AI is asked to fill each row's cell with (「用一句话总结这篇文献的结论」). */
+	prompt?: string;
+	/** An AI column's: a row's cell filled again by itself once the row is added or its other values change (自动更新). */
+	auto?: boolean;
 };
 export type Sort = { column: string; dir: 'asc' | 'desc' };
 /**
@@ -150,13 +155,23 @@ export type Row = {
 /** The title column: every row's own, not among `columns`. */
 export const TITLE = '标题'; // i18n-ignore: a column's name, as it is written into the article
 
-export const COLUMN_TYPES: ColumnType[] = ['text', 'number', 'select', 'multi', 'date', 'checkbox', 'url'];
+export const COLUMN_TYPES: ColumnType[] = ['text', 'number', 'select', 'multi', 'date', 'checkbox', 'url', 'ai'];
+/** How long an AI column's instruction may be. */
+export const AI_PROMPT_MOST = 2000;
 export const DEFAULT_WIDTH = 180;
 export const TITLE_WIDTH = 280;
 const OPS: FilterOp[] = ['contains', 'not-contains', 'is', 'is-not', 'gt', 'lt', 'ge', 'le', 'before', 'after', 'any', 'none', 'checked', 'empty', 'not-empty'];
 
 const isType = (type: unknown): type is ColumnType => COLUMN_TYPES.includes(type as ColumnType);
 export const hasOptions = (type: ColumnType) => type === 'select' || type === 'multi';
+
+/**
+ * What of a column is the database's (the same in every view): its name, kind, choices, an AI column's instruction and
+ * 自动更新; not its width, hidden, wrap (each view's own).
+ */
+export function ownColumn({ name, type, options, prompt, auto }: Column): Column {
+	return { name, type, ...(options ? { options } : {}), ...(type === 'ai' && prompt ? { prompt } : {}), ...(type === 'ai' && auto ? { auto: true } : {}) };
+}
 
 /** What `op`s a column of `type` is filtered by, the first the one a new filter starts with. */
 export function filterOps(type: ColumnType | 'title'): FilterOp[] {
@@ -194,10 +209,12 @@ export function readConfig(text: string): DatabaseConfig {
 					...(typeof column.width === 'number' && column.width >= 60 ? { width: Math.round(Math.min(column.width, 1200)) } : {}),
 					...(column.hidden === true ? { hidden: true } : {}),
 					...(column.wrap === true ? { wrap: true } : {}),
+					...(column.type === 'ai' && typeof column.prompt === 'string' && column.prompt.trim() ? { prompt: column.prompt.trim().slice(0, AI_PROMPT_MOST) } : {}),
+					...(column.type === 'ai' && column.auto === true ? { auto: true } : {}),
 				}))
 		: [];
 	const unique = columns.filter((column, index) => columns.findIndex((other) => other.name === column.name) === index);
-	const shared = unique.map(({ name, type, options }) => ({ name, type, ...(options ? { options } : {}) }));
+	const shared = unique.map(ownColumn);
 	const several = Array.isArray(raw.views) && raw.views.some((each) => each && typeof each === 'object');
 	/** The settings at the top (as written with one view; a view's, handed around as `DatabaseConfig`) as a view's. */
 	const atTop = (view: Record<string, unknown>) =>
@@ -287,13 +304,11 @@ export function showView(config: Pick<DatabaseConfig, 'id' | 'title' | 'columns'
 		id: config.id,
 		title: config.title,
 		template: config.template,
-		columns: config.columns.map(({ name, type, options }) => ({
-			name,
-			type,
-			...(options ? { options } : {}),
-			...(view.widths[name] ? { width: view.widths[name] } : {}),
-			...(view.hidden.includes(name) ? { hidden: true } : {}),
-			...(view.wrap.includes(name) ? { wrap: true } : {}),
+		columns: config.columns.map((column) => ({
+			...ownColumn(column),
+			...(view.widths[column.name] ? { width: view.widths[column.name] } : {}),
+			...(view.hidden.includes(column.name) ? { hidden: true } : {}),
+			...(view.wrap.includes(column.name) ? { wrap: true } : {}),
 		})),
 		view: view.type,
 		sorts: view.sorts,
@@ -332,7 +347,7 @@ export function keptViews(config: DatabaseConfig): ViewSettings[] {
 		cover: config.cover ?? 'page',
 		cardSize: config.cardSize ?? 'medium',
 	};
-	const shared = columns.map(({ name, type, options }) => ({ name, type, ...(options ? { options } : {}) }));
+	const shared = columns.map(ownColumn);
 	const views = config.views.length ? config.views : [shownView];
 	return views.map((view, index) => (index === config.viewIndex ? shownView : readView(view as unknown as Record<string, unknown>, shared)));
 }
@@ -424,7 +439,7 @@ export function writeConfig(config: DatabaseConfig): string {
 		if (shown.cardSize !== 'medium') kept.cardSize = shown.cardSize;
 		return JSON.stringify(kept, null, 2);
 	}
-	kept.columns = config.columns.map(({ name, type, options }) => ({ name, type, ...(options ? { options } : {}) }));
+	kept.columns = config.columns.map(ownColumn);
 	if (config.template) kept.template = config.template;
 	const ids: ViewSettings[] = [];
 	kept.views = views.map((view) => {

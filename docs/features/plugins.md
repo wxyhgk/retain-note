@@ -251,8 +251,8 @@
 - **代码**：`src/retainnote/editor/block-slash-menu.ts`、`src/retainnote/editor/database/database-block.ts`（`insertDatabase`）、`src/retainnote/server/articles/databases.mjs`、`src/retainnote/pages/tree/PageTree.tsx`、`src/retainnote/wiring/quick-commands.ts`
 - **测试**：`tests/e2e/database-block.spec.ts`；`src/retainnote/server/articles/databases.test.mjs`
 
-### 列：七种类型
-- **怎么用**：表头最右边的 `+` 加一列：文字、数字、单选、多选、日期、勾选、网址；点列名可以改名、换类型、筛选、排序、隐藏、插入、删除，单选/多选的选项能改名、删除（每一行跟着改）。拖右边缘改列宽，「换行显示」让长内容显示全。
+### 列：八种类型
+- **怎么用**：表头最右边的 `+` 加一列：文字、数字、单选、多选、日期、勾选、网址、AI（见下面「AI 列」）；点列名可以改名、换类型、筛选、排序、隐藏、插入、删除，单选/多选的选项能改名、删除（每一行跟着改）。拖右边缘改列宽，「换行显示」让长内容显示全。
 - **代码**：`packages/database/config.ts`（`COLUMN_TYPES`、`coerceValue`）、`src/retainnote/editor/database/DatabaseTable.tsx`、`src/retainnote/editor/database/database-parts.tsx`
 - **测试**：`tests/e2e/database-block.spec.ts`；`packages/database/test/config.test.ts`
 
@@ -290,6 +290,11 @@
 - **怎么用**：AI 能读一个数据库的列、视图和各行（`read_database`，可按视图或条件筛），改各行的值（`set_row_props`，按列的类型检查），加、改、删列和加、删行（`edit_database`），和你在表格里改一样存历史；开着的数据库跟着重读。详见 [ai-setup.md](ai-setup.md)「AI 读、改数据库」。
 - **代码**：`src/retainnote/server/articles/database-tools.mjs`；`src/retainnote/ops/retainnote-ops.mjs`（`readDatabase`、`setRowProps`、`editDatabase`）
 - **测试**：`src/retainnote/server/articles/database-tools.test.mjs`；`tests/e2e/database-block.spec.ts`
+
+### AI 列
+- **怎么用**：加一列「AI」，点列名，在「要 AI 填什么」里写要求（比如「用一句话总结这篇文献的结论」）。「填空白行」让 AI 只填空着的格子，「全部重新生成」先问一下再把每一行重写（手改过的也会）；格子上悬停有 ↻，只重新生成这一格。AI 读这一行的标题、其他属性（别的 AI 列不读）和页面正文（正文只读前 4000 字），只把这些发给模型，写回一句话。正在填的格子转圈、带一层微光，失败的格子用红字写出原因；菜单里显示正在填几行，可以「停止」。打开「自动更新」：新加一行、或一行的标题和其他属性改了，停手几秒后重新生成这一格；AI 自己写的、手改这一格、改正文都不会触发。格子照样能手改。值和文字列一样存在各行页面的 `props:` 里（改之前存历史版本，别的窗口跟着变），没有 AI 时数据库照常打开、值都在。用「设置 › 自动帮你做 › 便宜的模型」（比如「设置 › AI › 服务」里 DeepSeek 的 key）；没有时菜单里和点按钮时都提示「去填 key」。服务器上同时最多问 3 行，一次最多填 200 行。借鉴 Ramet 的 AI 属性（`ai-prop.ts`、`ai-prop-settings.tsx`）。
+- **代码**：`src/retainnote/server/articles/ai-columns.mjs`（`AiColumns`：`fill`、`cancel`、`status`、`watch` 自动更新）、`src/retainnote/server/routes/articles.mjs`（`/databases/:slug/ai-columns…`，事件 `ai-column`）、`src/retainnote/server/ai/cheap-model.mjs`（`askCheap` 的 `signal`）、`src/retainnote/editor/database/database-ai.tsx`（`AiColumnSettings`、`AiCell`）、`src/retainnote/editor/database/DatabaseView.tsx`（`fillAi`、`aiCell`）、`src/retainnote/wiring/databases.ts`、`packages/database/config.ts`（`ai` 列的 `prompt`、`auto`，`ownColumn`）
+- **测试**：`src/retainnote/server/articles/ai-columns.test.mjs`；`packages/database/test/config.test.ts`；`tests/e2e/database-ai-column.spec.ts`
 
 ### 在别的页面显示一个数据库
 - **怎么用**：一个 ```` ```database ```` 块写 `{"source": "<数据库的文件夹名>"}`，就在这一页显示那个数据库（像 Notion 的链接数据库），上面是它的名字和图标，点了打开它；它被删了时块里会说。以前写在普通页面里的旧式数据库块，打开时自动变成一个数据库页面。

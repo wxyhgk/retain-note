@@ -71,3 +71,31 @@ export type DatabaseColumnsChange = {
 export function changeDatabaseColumns(database: string, change: DatabaseColumnsChange): Promise<{ changed: string[] }> {
 	return request(databaseUrl(database, '/columns'), jsonOptions('POST', change));
 }
+
+/** A cell of an AI column as the server is filling it (server/articles/ai-columns.mjs). */
+export type AiCellState = 'queued' | 'running' | 'done' | 'error' | 'idle';
+/** What the server says of a cell (its news, `event: ai-column`): `value` once written, `error` once failed. */
+export type AiCellEvent = { database: string; column: string; row: string; state: AiCellState; value?: unknown; error?: string };
+/** A database's AI columns: the cells being filled or that failed; whether there is a model to ask; how much of a row's text it reads. */
+export type AiColumnStatus = {
+	model: { ready: boolean; label: string; why: string | null };
+	cells: Array<{ column: string; row: string; state: 'queued' | 'running' | 'error'; error?: string }>;
+	bodyMost: number;
+};
+
+export function aiColumnStatus(slug: string): Promise<AiColumnStatus> {
+	return request(databaseUrl(slug, '/ai-columns'));
+}
+
+/**
+ * An AI column filled: the empty cells (填空白行), all of them (全部重新生成), or those of `rows`; `prompt`, its instruction
+ * as typed now. How many rows it will fill (`more`: past the most a run fills).
+ */
+export function fillAiColumn(slug: string, asked: { column: string; prompt?: string; scope: 'empty' | 'all' | 'rows'; rows?: string[] }): Promise<{ count: number; more: number }> {
+	return request(databaseUrl(slug, '/ai-columns/fill'), jsonOptions('POST', asked));
+}
+
+/** An AI column's filling stopped (the rows not begun dropped). */
+export function cancelAiColumn(slug: string, column: string): Promise<{ cancelled: number }> {
+	return request(databaseUrl(slug, '/ai-columns/cancel'), jsonOptions('POST', { column }));
+}

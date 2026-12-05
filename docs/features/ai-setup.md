@@ -238,7 +238,7 @@ ACP 进程启动阶段计时默认关闭。临时诊断时以 `RETAINNOTE_ACP_ST
 - **测试**：`tests/ai-panel-state.test.ts`（「another AI: … the choice kept」）
 
 ### RetainNote 自己的小活用便宜的模型
-- **怎么用**：起标题、整理对话、要点、记忆建议、整理记忆、每天简报、论文推荐、AI 面板欢迎页的建议这些 RetainNote 自己的小事，问「便宜的模型」。在「设置 › 自动帮你做」顶上的「便宜的模型」里选（「设置 › 通用 › AI」里也写着现在用的是哪个，点 → 过去）：
+- **怎么用**：起标题、整理对话、要点、记忆建议、整理记忆、每天简报、论文推荐、AI 面板欢迎页的建议、数据库的 AI 列（见 [plugins.md](plugins.md)「AI 列」）这些 RetainNote 自己的小事，问「便宜的模型」。在「设置 › 自动帮你做」顶上的「便宜的模型」里选（「设置 › 通用 › AI」里也写着现在用的是哪个，点 → 过去）：
   - **自动**（默认）：给哪个 AI 加过 DeepSeek（有 key）就用 DeepSeek 的快模型（那家设了快速模型就用它），问它的 Anthropic 接口；没有就不做（从不用 Kimi）。
   - **指定服务和模型**：从加过的服务里说 Chat Completions 或 Anthropic 接口的那几家（和识别图片用的服务）里选一个，模型从建议里选或者自己填。说 Chat Completions 的问 `/chat/completions`（OpenAI 自己的用 `max_completion_tokens`、不传 temperature），只说 Anthropic 的问 `/v1/messages`。以前选的「Claude Code 的某家」「pi 的某家」还认得（它们搬进了「服务」）。
   - **AI 面板里的 AI**：DeepSeek（用 DeepSeek 账号，不用 key）、OpenCode（免费模型）、pi 或别的打开着的 AI，模型可选（点 ↻ 列出它的模型，要先启动它）。每次问都单独开一个一次性的 ACP 会话：只读（`RETAINNOTE_READ_ONLY`，有只读模式的切到 plan / read-only），不给 RetainNote 的 MCP 工具，客户端不给读写文件和终端，它要权限一律拒绝，在一个空的临时文件夹里（不读笔记的 AGENTS.md），不进对话列表、不写 chats/（用量照样记进「用量」）；问完就关，并为同一个 AI 再准备一个，90 秒内的下一次直接用它，省掉启动。超时照问的那件事给的时间，另加 60 秒启动。
