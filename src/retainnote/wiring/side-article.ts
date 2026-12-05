@@ -335,13 +335,16 @@ export function createSideArticle(parts: SideArticleParts) {
 		// changed alone: the formulas drawn from now on draw with them; those drawn stay as they are till it is opened again.)
 		await editor.apply(body, { undoable: false });
 	}
-	watchDisk((changes) => {
-		const change = slug ? changes.find((entry) => entry.slug === slug) : undefined;
-		if (!change || !change.paths.some((path) => ARTICLE_TEXT_FILES.includes(path))) return;
+	function refreshFromDisk() {
+		if (!slug) return;
 		// Once the changes stop a moment (the article in the middle saved as it is typed in, an AI writing).
 		window.clearTimeout(reloading);
 		reloading = window.setTimeout(() => void reload(), 300);
-	});
+	}
+	watchDisk((changes) => {
+		const change = changes.find((entry) => entry.slug === slug);
+		if (change?.paths.some((path) => ARTICLE_TEXT_FILES.includes(path))) refreshFromDisk();
+	}, refreshFromDisk);
 
 	/** The column closed: the article open alone again, the address without it. */
 	function close(): void {

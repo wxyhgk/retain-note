@@ -221,7 +221,11 @@ export function sendEvents(request, response, subscribe) {
 	response.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
 	response.write('retry: 2000\n\n');
 	// Named (`event: …`), or the page's plain messages.
-	const stop = subscribe((data, event) => response.write(`${event ? `event: ${event}\n` : ''}data: ${JSON.stringify(data)}\n\n`));
+	const stop = subscribe((data, event, id) => {
+		const name = event ? `event: ${event}\n` : '';
+		const cursor = id ? `id: ${id}\n` : '';
+		return response.write(`${name}${cursor}data: ${JSON.stringify(data)}\n\n`);
+	});
 	// A comment now and then keeps the connection from looking idle.
 	const keepAlive = setInterval(() => response.write(': keep-alive\n\n'), 25_000);
 	// The connection holds the server up while it is open; this timer alone never does.

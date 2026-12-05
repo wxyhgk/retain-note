@@ -27,7 +27,13 @@ export function articleRoutes(api, { site, blogRoot, articles, articleFilesText,
 	// files them), `event: chat-library`: one line for the page, which may keep only a few open.
 	api.get('/events', ({ request, response }) =>
 		sendEvents(request, response, (send) => {
-			const stops = [watcher.subscribe(send), appChanges.subscribe((id) => send({ id }, 'app-changed'))];
+			const stops = [watcher.subscribe((changes) => send(changes, undefined, watcher.cursor))];
+			const since = request.headers['last-event-id'];
+			const missed = since ? watcher.changesSince(since) : [];
+			if (missed === null) send({}, 'disk-reset', watcher.cursor);
+			else if (missed.length) send(missed, undefined, watcher.cursor);
+			else send({}, 'disk-cursor', watcher.cursor);
+			stops.push(appChanges.subscribe((id) => send({ id }, 'app-changed')));
 			if (semantic) stops.push(semantic.subscribe((progress) => send(progress, 'semantic-index')));
 			// A conversation's 要点 begun or made (ai/chat-digest.mjs), `event: chat-digest` (`data: {"id":"…"}`).
 			if (chatDigest) stops.push(chatDigest.subscribe((id) => send({ id }, 'chat-digest')));
