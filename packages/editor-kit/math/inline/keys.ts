@@ -1,8 +1,8 @@
 import type { Node as ProseMirrorNode } from '@milkdown/prose/model';
 import { TextSelection } from '@milkdown/prose/state';
 import type { EditorView } from '@milkdown/prose/view';
-import { closeHistory } from '@milkdown/prose/history';
 import { keymap } from '@milkdown/prose/keymap';
+import { undoBoundary } from '../../undo-boundary.ts';
 import { $prose } from '@milkdown/utils';
 
 import { displayFenceDollar, planDisplayParagraph, planFormulaFromParagraph, rememberPromotion } from '../display-fence.ts';
@@ -48,7 +48,7 @@ export function inlineMathTextInput(view: EditorView, from: number, to: number, 
 			});
 			if (committed) {
 				// A step of its own: undo gives back the source as typed.
-				closeHistory(committed);
+				undoBoundary(view.state, committed);
 				view.dispatch(committed.setMeta(liveMathKey, { arm: committed.selection.from, live: null }));
 				return true;
 			}

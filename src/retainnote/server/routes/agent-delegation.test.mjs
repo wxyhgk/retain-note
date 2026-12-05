@@ -237,8 +237,8 @@ test('an AI by the RetainNote MCP has the delegation tools and lists the AIs to 
 	const init = (await ask('initialize', { protocolVersion: '2025-06-18' })).result;
 	assert.match(init.instructions, /delegate_to_agent/u);
 	const names = (await ask('tools/list')).result.tools.map((tool) => tool.name);
-	for (const name of ['delegate_to_agent', 'get_delegation_status', 'cancel_delegation', 'search_pages', 'read_page']) assert.ok(names.includes(name), name);
-	for (const name of ['control_write', 'create_page', 'notes.create', 'notes.update']) assert.equal(names.includes(name), false, name);
+	for (const name of ['delegate_to_agent', 'get_delegation_status', 'cancel_delegation', 'search_pages', 'read_page', 'read_database']) assert.ok(names.includes(name), name);
+	for (const name of ['control_write', 'create_page', 'set_row_props', 'edit_database', 'notes.create', 'notes.update']) assert.equal(names.includes(name), false, name);
 	const delegate = (await ask('tools/list')).result.tools.find((tool) => tool.name === 'delegate_to_agent');
 	assert.match(delegate.description, /- pi（pi）：读写笔记；按量计费，作者同意后才开始/u);
 	assert.match(delegate.description, /- codex（Codex）：写代码；不另外花钱/u);
@@ -332,4 +332,53 @@ test('retry: the old task given again by the manager, with its AI and parent; on
 	assert.equal(target.parentSession, sessions.get('chat-a'));
 	const missing = await fetch(`${url}/api/retainnote/conversations/chat-b/delegations/task-1/retry`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
 	assert.equal(missing.status, 404);
+});
+
+test('an AI’s own timers by the MCP: set in its conversation (a 定时任务), listed, cancelled; not while the conversation is not at work', async (t) => {
+	const { Automations } = await import('../ai/automations.mjs');
+	const { createTimerTools } = await import('../ai/timer-tools.mjs');
+	const folder = await mkdtemp(join(tmpdir(), 'retainnote-mcp-timers-'));
+	t.after(() => rm(folder, { recursive: true, force: true }));
+	const automations = new Automations({ file: join(folder, 'automations.json'), dispatch: async () => ({ status: 'succeeded' }) });
+	const access = new DelegationAccess();
+	const sessions = new Map([['chat-a', { id: 'chat-a', state: 'running', agent: { id: 'claude', name: 'Claude' }, items: [] }]]);
+	const conversations = {
+		get(id) {
+			const session = sessions.get(id);
+			if (!session) throw Object.assign(new Error('没有这个对话'), { statusCode: 404 });
+			return session;
+		},
+	};
+	const api = new RetainNoteApi();
+	agentDelegationRoutes(api, { conversations, delegations: {}, panel: { agents: async () => [] }, delegationAccess: access, delegationToolsFor: async (session) => createTimerTools({ automations, session }) });
+	const server = createServer((request, response) => void api.handle(request, response).then((handled) => handled || response.writeHead(404).end()));
+	await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+	t.after(() => new Promise((resolve) => {
+		server.close(resolve);
+		server.closeAllConnections();
+	}));
+	const url = `http://127.0.0.1:${server.address().port}`;
+	const { ask, call } = mcp(t, forConversation(url, access, 'chat-a'));
+	const names = (await ask('tools/list')).result.tools.map((tool) => tool.name);
+	for (const name of ['set_timer', 'list_timers', 'cancel_timer']) assert.ok(names.includes(name), name);
+
+	const set = await call('set_timer', { name: '看计算', instruction: '看看计算算完没有', schedule: { kind: 'once', in_minutes: 30 } });
+	assert.equal(set.isError, false, JSON.stringify(set));
+	const { id } = set.structuredContent.timer;
+	const task = await automations.get(id);
+	assert.equal(task.timer.conversation, 'chat-a');
+	assert.equal(task.agent, 'claude');
+	assert.equal((await call('list_timers', {})).structuredContent.timers[0].id, id);
+	assert.equal((await call('cancel_timer', { id })).isError, false);
+	assert.deepEqual((await automations.list()).tasks, []);
+
+	// Not at work: refused, nothing set.
+	sessions.get('chat-a').state = 'idle';
+	const refused = await call('set_timer', { name: '看计算', instruction: '看看', schedule: { kind: 'once', in_minutes: 30 } });
+	assert.equal(refused.isError, true);
+	assert.match(refused.structuredContent.error.message, /没有在做事/u);
+	assert.deepEqual((await automations.list()).tasks, []);
+	// Another conversation's token: no timer tools at all.
+	const other = mcp(t, forConversation(url, access, 'chat-a', 'chat-x'));
+	assert.match((await other.ask('tools/call', { name: 'list_timers', arguments: {} })).error.message, /没有这个工具/u);
 });

@@ -3,12 +3,12 @@ import { randomUUID } from 'node:crypto';
 import { readSettings, updateSettings } from '@blog/kernel/settings-file.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { redacted } from '@blog/agents/redact.mjs';
-import { answerOf, answerOfTurn, commandOf, cut, helpText, noticeText, waitingOf } from './qq-messages.mjs';
+import { answerOf, answerOfTurn, commandOf, cut, helpText, noticeText, waitingOf } from './assistant-messages.mjs';
 
 /**
- * 助手: the one conversation the author talks to the RetainNote in from wherever they are (their phone's QQ now;
- * WeChat, Telegram… later), and what goes back there. Each place is a channel (`addChannel`): it only hears and sends
- * (QQ: qq-link.mjs); who may speak to it (its owner, bound) it sees to itself. Here, for whichever it came from:
+ * 助手: the one conversation the author talks to the RetainNote in from wherever they are (their phone's QQ, Telegram;
+ * WeChat… later), and what goes back there. Each place is a channel (`addChannel`): it only hears and sends
+ * (QQ: qq-link.mjs; Telegram: telegram-link.mjs); who may speak to it (its owner, bound) it sees to itself. Here, for whichever it came from:
  *
  * - an answer to what the AI waits on in the conversation last told of, or in the assistant's own (a permission: 1
  *   允许 / 2 拒绝; a question): to that conversation;
@@ -49,8 +49,9 @@ const PUSH_PER_DAY = 12;
 
 /**
  * @typedef {object} AssistantChannel where the author speaks to the assistant from
- * @property {string} name `qq`, kept as the `via` of what is said from it
+ * @property {string} name `qq`, `telegram`: kept as the `via` of what is said from it
  * @property {() => boolean} ready connected, and someone bound to send to
+ * @property {() => boolean} [listed] whether the 助手 page shows it (set up, or on; none: always)
  * @property {(markdown: string) => Promise<void>} send to its owner
  */
 
@@ -118,9 +119,9 @@ export class Assistant {
 		await updateSettings(this.settingsFile, (settings) => ({ ...settings, assistant: { ...(settings.assistant ?? {}), conversation } }));
 	}
 
-	/** The channels, each whether it can be sent to now. */
+	/** The channels (those set up: `listed`), each whether it can be sent to now. */
 	channels() {
-		return [...this.#channels.values()].map((channel) => ({ name: channel.name, ready: channel.ready() }));
+		return [...this.#channels.values()].filter((channel) => channel.listed?.() ?? true).map((channel) => ({ name: channel.name, ready: channel.ready() }));
 	}
 
 	/**
@@ -223,7 +224,7 @@ export class Assistant {
 	async heard({ via, text, reply }) {
 		try {
 			const command = commandOf(text);
-			if (command?.name === 'help') return await reply(helpText());
+			if (command?.name === 'help') return await reply(helpText(via));
 			if (command?.name === 'status') return await reply(await this.#status());
 			if (command?.name === 'stop') return await reply(await this.#stop());
 			if (command?.name === 'new') return await this.#fresh(via, command.text, reply);
@@ -474,6 +475,8 @@ function notifiedOf(entry) {
 		outcome: String(entry.outcome ?? ''),
 		conversation: entry.conversation ?? null,
 		page: entry.page ?? null,
+		// Where it went (none: one of before 2026-12-05, QQ).
+		...(Array.isArray(entry.channels) && entry.channels.length ? { channels: entry.channels.map(String) } : {}),
 		// A connection test: shown, not told its AI.
 		...(entry.kind === 'test' ? { told: true } : {}),
 	};

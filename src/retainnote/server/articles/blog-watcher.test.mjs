@@ -41,6 +41,37 @@ test('changes come together, per article, without hidden and temporary files', a
 	assert.equal(fake.watcher.closed, true, 'nobody listening, nothing watched');
 });
 
+test('a recent cursor catches up once, and a forgotten cursor needs a refresh', { timeout: 5_000 }, async (t) => {
+	const fake = fakeWatch();
+	const watcher = new BlogWatcher('/blog', { delay: 0, historyLimit: 2, watchImpl: fake.watchImpl });
+	const stop = watcher.subscribe(() => {});
+	t.after(stop);
+	async function change(...paths) {
+		for (const path of paths) fake.change(path);
+		await new Promise((done) => setTimeout(done, 10));
+	}
+
+	const start = watcher.cursor;
+	assert.deepEqual(watcher.changesSince(start), []);
+	await change('note/index.md', 'gone');
+	const afterFirst = watcher.cursor;
+	await change('note/index.md', 'note/img/photo.png');
+	assert.deepEqual(watcher.changesSince(start), [
+		{ slug: 'note', paths: ['img/photo.png', 'index.md'] },
+		{ slug: 'gone', paths: [''] },
+	]);
+	await change('new/index.md');
+	assert.deepEqual(watcher.changesSince(afterFirst), [
+		{ slug: 'note', paths: ['img/photo.png', 'index.md'] },
+		{ slug: 'new', paths: ['index.md'] },
+	]);
+	assert.equal(watcher.changesSince(start), null);
+	assert.equal(watcher.changesSince(`${watcher.cursor}:extra`), null);
+	const beforeClose = watcher.cursor;
+	stop();
+	assert.equal(watcher.changesSince(beforeClose), null);
+});
+
 test('a real folder reports what was written in it', { timeout: 5000 }, async (t) => {
 	const blog = await mkdtemp(join(tmpdir(), 'retainnote-watch-'));
 	t.after(() => rm(blog, { recursive: true, force: true }));

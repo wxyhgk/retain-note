@@ -8,7 +8,7 @@ import { Notifier } from './notifier.mjs';
 import { QQBot } from './qq-bot.mjs';
 import { QQLink } from './qq-link.mjs';
 import { NoticeInbox } from './notice-inbox.mjs';
-import { answerOf, commandOf, cut, noticeText, waitingOf } from './qq-messages.mjs';
+import { answerOf, commandOf, cut, noticeText, waitingOf } from './assistant-messages.mjs';
 import { qqStandIn } from './qq-stand-in.mjs';
 
 // Only ever the stand-in on this machine (qq-stand-in.mjs): never QQ, never a model.

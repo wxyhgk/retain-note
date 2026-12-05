@@ -40,13 +40,22 @@ export function noticeKindName(kind: string): string {
 	return names[kind]?.() ?? kind;
 }
 
+/** A channel's name as the author knows it (`qq`, `telegram`: server/notify/assistant.mjs). */
+export function channelName(name: string): string {
+	if (name === 'qq') return 'QQ';
+	if (name === 'telegram') return 'Telegram';
+	return name;
+}
+
 /**
- * Where a notice went besides here, said quietly: to QQ, or to QQ once 免打扰 was over. `outcome` none: one put in
- * the 助手's conversation before 2026-12-04, when only those sent to QQ were.
+ * Where a notice went besides here, said quietly: to QQ, Telegram or both (`channels`), or there once 免打扰 was over.
+ * `channels` none: one of before 2026-12-05, when QQ was the only one; `outcome` none: one put in the 助手's
+ * conversation before 2026-12-04, when only those sent to QQ were.
  */
-export function whereText(outcome: string | undefined): string {
-	if (outcome === 'sent' || outcome === undefined) return t('已发到 QQ');
-	if (outcome === 'held') return t('免打扰后发到 QQ');
+export function whereText(outcome: string | undefined, channels?: string[]): string {
+	const where = channels?.length ? channels.map(channelName).join(t('、')) : 'QQ';
+	if (outcome === 'sent' || outcome === undefined) return t('已发到 {where}', { where });
+	if (outcome === 'held') return t('免打扰后发到 {where}', { where });
 	return '';
 }
 

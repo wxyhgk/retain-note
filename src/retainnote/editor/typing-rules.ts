@@ -1,10 +1,10 @@
 import { schemaCtx } from '@milkdown/kit/core';
-import { closeHistory } from '@milkdown/prose/history';
 import { InputRule, inputRules, textblockTypeInputRule, wrappingInputRule } from '@milkdown/prose/inputrules';
 import { Plugin, PluginKey, type Transaction } from '@milkdown/prose/state';
 import { $prose } from '@milkdown/utils';
 
 import { todoInputRule } from '@blog/editor-kit/blocks/block-keys.ts';
+import { undoBoundary } from '@blog/editor-kit/undo-boundary.ts';
 
 /**
  * The Markdown shortcuts as a Chinese input method types them (as SiYuan
@@ -43,7 +43,7 @@ export const ruleStepApart = $prose(
 				apply: (tr, after, _old, state) => (tr.docChanged ? byInputRule(tr, state.plugins) : after),
 			},
 			filterTransaction(tr, state) {
-				if (tr.docChanged && (apartKey.getState(state) || byInputRule(tr, state.plugins))) closeHistory(tr);
+				if (tr.docChanged && (apartKey.getState(state) || byInputRule(tr, state.plugins))) undoBoundary(state, tr);
 				return true;
 			},
 		}),

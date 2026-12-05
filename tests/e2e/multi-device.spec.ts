@@ -1,6 +1,7 @@
+import { createServer, request, type ServerResponse } from 'node:http';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
-import { resetFixture, slug } from './retainnote.ts';
+import { removeArticle, resetFixture, slug } from './retainnote.ts';
 
 // The RetainNote open on two devices at once (其他设备访问: the Mac's, an iPad's; here two browsers of their own, each its
 // own storage): what one does, the other sees — a conversation's words and its turn as it goes, a leave given on either,
@@ -83,6 +84,93 @@ test('a note open on two devices: saved on one, there on the other as it is now'
 	await expect(mac.locator('#save-status')).toHaveText('已保存', { timeout: 10_000 });
 	await expect(editor(ipad)).toContainText('在 Mac 上写的');
 	await expect(ipad.locator('#save-status')).toHaveText('已保存');
+});
+
+test('a reconnected device catches up with the page tree and merges the open note', async ({ browser }) => {
+	const added = 'retainnote-reconnect-page';
+	const mac = await device(browser);
+	const ipad = await device(browser, 'iPad', { autosave: 600_000 });
+	let resume!: () => void;
+	const disconnected = new Promise<void>((done) => { resume = done; });
+	let original: ServerResponse | undefined;
+	let cursor = '';
+	let resumedFrom: string | undefined;
+	let upstream: URL;
+	// A test-only proxy that can cut the iPad's event stream while both pages stay open.
+	const proxy = createServer(async (incoming, response) => {
+		const events = incoming.url === '/api/retainnote/events';
+		if (events) {
+			if (original) {
+				resumedFrom = incoming.headers['last-event-id'];
+				await disconnected;
+			} else {
+				original = response;
+			}
+		}
+		if (response.destroyed) return;
+		const forward = request(new URL(incoming.url!, upstream), { method: incoming.method, headers: incoming.headers }, (stream) => {
+			response.writeHead(stream.statusCode!, stream.headers);
+			if (response === original) stream.on('data', (chunk) => {
+				cursor ||= /id: ([^\n]+)\n/u.exec(String(chunk))?.[1] ?? '';
+			});
+			stream.pipe(response);
+		});
+		forward.on('error', () => response.destroy());
+		response.on('close', () => forward.destroy());
+		incoming.pipe(forward);
+	});
+	await new Promise<void>((done) => proxy.listen(0, '127.0.0.1', done));
+	try {
+		await mac.goto(`/retainnote?article=${slug}`);
+		upstream = new URL(mac.url());
+		const address = proxy.address();
+		if (!address || typeof address === 'string') throw new Error('The test event proxy has no port');
+		await ipad.addInitScript(() => {
+			const NativeEventSource = window.EventSource;
+			window.EventSource = class extends NativeEventSource {
+				constructor(url: string | URL, options?: EventSourceInit) {
+					super(url, options);
+					if (!this.url.endsWith('/api/retainnote/events')) return;
+					this.addEventListener('disk-cursor', () => { document.documentElement.dataset.testDiskStream = 'ready'; });
+					this.addEventListener('error', () => { document.documentElement.dataset.testDiskStream = 'disconnected'; });
+				}
+			};
+		});
+		await ipad.goto(`http://127.0.0.1:${address.port}/retainnote?article=${slug}`);
+		for (const page of [mac, ipad]) {
+			await expect(page.locator('#save-status')).toHaveText('已载入', { timeout: 20_000 });
+		}
+		const editor = (page: Page) => page.locator('#crepe-editor .ProseMirror');
+		await expect(ipad.locator('html')).toHaveAttribute('data-test-disk-stream', 'ready');
+		expect(cursor).toBeTruthy();
+		original?.destroy();
+		await expect(ipad.locator('html')).toHaveAttribute('data-test-disk-stream', 'disconnected');
+		await editor(ipad).locator('p', { hasText: '结尾段落' }).click({ position: { x: 2, y: 8 } });
+		await ipad.keyboard.type('平板的未保存改动');
+		await editor(mac).locator('p', { hasText: '开头段落' }).click({ position: { x: 2, y: 8 } });
+		await mac.keyboard.type('电脑断线期间的改动');
+		await expect(mac.locator('#save-status')).toHaveText('已保存');
+		const made = await mac.request.post(new URL('/api/retainnote/articles', mac.url()).href, {
+			data: { slug: added, title: '重连时补到的页面', body: '正文' },
+		});
+		expect(made.ok()).toBe(true);
+		await expect(listed(mac)).toContainText('重连时补到的页面');
+		await expect(listed(ipad)).not.toContainText('重连时补到的页面');
+		await expect(editor(ipad)).not.toContainText('电脑断线期间的改动');
+
+		resume();
+		await expect.poll(() => resumedFrom).toBe(cursor);
+		await expect(listed(ipad)).toContainText('重连时补到的页面');
+		await expect(editor(ipad)).toContainText('电脑断线期间的改动');
+		await expect(editor(ipad)).toContainText('平板的未保存改动');
+	} finally {
+		resume();
+		await ipad.context().close();
+		await mac.context().close();
+		proxy.closeAllConnections();
+		proxy.close();
+		removeArticle(added);
+	}
 });
 
 test('a note written on two devices at once: the other’s edit merged in quietly, said as that device’s (nothing to look over); the same line changed on both, the choice names the device', async ({ browser }) => {

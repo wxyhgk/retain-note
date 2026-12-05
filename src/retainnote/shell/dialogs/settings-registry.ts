@@ -121,7 +121,7 @@ export function pageInfo(page: SettingsPage): { label: string; description: stri
 		case 'auto':
 			return { label: t('自动帮你做'), description: t('RetainNote 用便宜的模型替你做的事：记忆、对话整理、简报和论文推荐。') };
 		case 'connect':
-			return { label: t('连接'), description: t('QQ、别的设备和 Notion：RetainNote 和外面连起来。') };
+			return { label: t('连接'), description: t('QQ、Telegram、别的设备和 Notion：RetainNote 和外面连起来。') };
 		case 'plugins':
 			return { label: t('插件'), description: t('plugins/ 里的插件，关掉只影响 RetainNote，马上生效。') };
 		case 'upkeep':
@@ -140,7 +140,7 @@ export function settingsCards(): SettingsCardEntry[] {
 	return [
 		{ id: 'locale', page: 'general', label: t('语言'), icon: Languages, words: t('language locale 界面 中文 english') },
 		{ id: 'theme', page: 'general', label: t('外观'), icon: Palette, words: t('theme dark light 暗色 亮色 深色 浅色 黑 白 夜间 外观 主题 字号 字体大小 字大 放大 缩小 font size zoom') },
-		{ id: 'editing', page: 'general', label: t('编辑'), icon: PencilLine, words: t('editing typing 编辑 输入 打字 括号 引号 配对 自动 空格 中英文 pangu markdown 快捷') },
+		{ id: 'editing', page: 'general', label: t('编辑'), icon: PencilLine, words: t('editing typing 编辑 输入 打字 括号 引号 配对 自动 空格 中英文 pangu markdown 快捷 实时协同 协作 多人 同步 光标 collab collaboration') },
 		{ id: 'shortcuts', page: 'general', label: t('快捷键'), icon: Keyboard, words: t('shortcut 快捷键 按键 热键 键盘 组合键 cmd ctrl') },
 		{ id: 'files', page: 'general', label: t('打开文件'), icon: FileSymlink, words: t('file open 文件 打开 默认程序 finder vscode 附件 链接 点击') },
 		// What is the same for every AI (AiGeneralSettings.tsx): on 通用, not under the AIs.
@@ -165,7 +165,7 @@ export function settingsCards(): SettingsCardEntry[] {
 		{ id: 'ai-brief', page: 'auto', label: t('每天简报'), icon: Newspaper, words: t('brief 简报 早报 日报 每天 手机 qq 推送') },
 		{ id: 'found', page: 'auto', label: t('论文推荐'), icon: Telescope, words: t('推荐 论文 arxiv 感兴趣 关注 方向 订阅 每周 found paper') },
 
-		{ id: 'reach', page: 'connect', label: t('QQ 和主动消息'), icon: MessageCircle, words: t('qq 机器人 bot 手机 通知 提醒 消息 推送 主动 免打扰 扫码 绑定 appid notify') },
+		{ id: 'reach', page: 'connect', label: t('QQ、Telegram 和主动消息'), icon: MessageCircle, words: t('qq telegram tg 电报 机器人 bot botfather token 手机 通知 提醒 消息 推送 主动 免打扰 扫码 绑定 appid notify') },
 		{ id: 'remote', page: 'connect', label: t('其他设备访问'), icon: MonitorSmartphone, words: t('ipad iphone 远程 remote tailscale 局域网 配对 扫码 二维码 手机 平板 浏览器 电脑 browser 网页') },
 		{ id: 'notion', page: 'connect', label: 'Notion', icon: Table2, words: t('notion 连接 集成 导入 发送 同步 密钥 key 连接器') },
 

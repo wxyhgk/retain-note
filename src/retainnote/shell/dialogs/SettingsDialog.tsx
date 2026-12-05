@@ -269,7 +269,7 @@ function GeneralPage({ models, plugins, onCheap }: { models: ModelsHost | null; 
 				title={t('编辑')}
 				about={
 					<>
-						{t('在页面里打字时的帮手：括号和引号自动配对、中英文之间自动加空格。存在这个浏览器里，马上生效')}
+						{t('在页面里打字时的帮手：括号和引号自动配对、中英文之间自动加空格（存在这个浏览器里，马上生效）；和别的窗口、设备一起写同一页（实时协同，试验）')}
 						<br />
 						{ALWAYS_TYPED()}
 					</>
@@ -327,11 +327,11 @@ function AutoPage({ onKey, onManageMemory }: { onKey(): void; onManageMemory(): 
 	);
 }
 
-/** 连接: QQ and what is told there, other devices, Notion. */
+/** 连接: QQ, Telegram and what is told there, other devices, Notion. */
 function ConnectPage() {
 	return (
 		<div className="grid gap-8">
-			<SettingsCard id="reach" icon={cardIcon('reach')} title={t('QQ 和主动消息')} about={t('离开电脑时，计算跑完、AI 做完或在等你，RetainNote 发到你的 QQ；在 QQ 里也能回它、和 AI 说话。')}>
+			<SettingsCard id="reach" icon={cardIcon('reach')} title={t('QQ、Telegram 和主动消息')} about={t('离开电脑时，计算跑完、AI 做完或在等你，RetainNote 发到你的 QQ 或 Telegram；在那里也能回它、和 AI 说话。')}>
 				<ReachSettings />
 			</SettingsCard>
 			<SettingsCard id="remote" icon={cardIcon('remote')} title={t('其他设备访问')} about={t('让配对过的别的电脑（浏览器）或 iPad 经局域网或 Tailscale 用这台 Mac 上的 RetainNote：页面、AI、终端都在 Mac 上跑。默认关着')}>

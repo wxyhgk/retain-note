@@ -131,10 +131,13 @@ test('a completed ACP turn publishes an AI title to conversation subscribers', {
 
 test('put together: each part the routes are given, the conversations @blog/agents’ told as the RetainNote tells', async (t) => {
 	const { ai } = await assembled(t);
-	assert.deepEqual(Object.keys(ai.parts).sort(), ['acpCatalog', 'aiMessages', 'aiUsage', 'answerFolds', 'assistant', 'automations', 'capabilities', 'capabilityAudit', 'chatDigest', 'chatFiling', 'chatLibrary', 'conversations', 'dailyBrief', 'deepseekAccount', 'delegationAccess', 'delegationToolsFor', 'delegations', 'groupChats', 'inbox', 'interestFinder', 'isDesktopTurn', 'markDesktopTurn', 'memory', 'memoryDream', 'memorySuggest', 'notifier', 'onPageStarted', 'opencode', 'opencodeCredentials', 'aiServices', 'panel', 'qq', 'settled', 'undoCapabilitySetting', 'hasCapabilitySettingUndo'].sort());
+	assert.deepEqual(Object.keys(ai.parts).sort(), ['acpCatalog', 'aiMessages', 'aiUsage', 'answerFolds', 'assistant', 'automations', 'capabilities', 'capabilityAudit', 'chatDigest', 'chatFiling', 'chatLibrary', 'conversations', 'dailyBrief', 'deepseekAccount', 'delegationAccess', 'delegationToolsFor', 'delegations', 'groupChats', 'inbox', 'interestFinder', 'isDesktopTurn', 'markDesktopTurn', 'memory', 'memoryDream', 'memorySuggest', 'notifier', 'onPageStarted', 'opencode', 'opencodeCredentials', 'aiServices', 'panel', 'qq', 'settled', 'telegram', 'undoCapabilitySetting', 'hasCapabilitySettingUndo'].sort());
 	for (const [name, part] of Object.entries(ai.parts)) assert.ok(part, name);
 	assert.ok(ai.parts.conversations instanceof AgentSessions);
 	assert.deepEqual(ai.parts.capabilities.packages().map(({ id }) => id), ['acp-agents', 'files', 'settings']);
+	// A conversation's own tools beyond the notes' (pi's, and the others' by the MCP): delegating, and its timers.
+	const tools = (await ai.parts.delegationToolsFor({ id: 'chat-test', agent: { id: 'pi', name: 'pi' } })).map((tool) => tool.name);
+	for (const name of ['delegate_to_agent', 'get_delegation_status', 'cancel_delegation', 'set_timer', 'list_timers', 'cancel_timer']) assert.ok(tools.includes(name), name);
 	ai.stop();
 });
 

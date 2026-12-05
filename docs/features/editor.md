@@ -495,14 +495,19 @@
 - **测试**：`tests/e2e/autosave.spec.ts`、`tests/retainnote-autosave.test.ts`
 
 ### 每篇自己的撤销
-- **怎么用**：切到别的页面再回来，⌘Z 还能撤回离开前的改动（最近 12 篇）；离开期间文件在别处被改过，就按新文件重读、之前的撤销不再有；分段打开的长文章不留。
-- **代码**：`src/retainnote/editor/retainnote-editor.ts`（`keepShown`、`keptFor`、`KEPT_STATES`）
+- **怎么用**：切到别的页面再回来，⌘Z 还能撤回离开前的改动（最近 12 篇）；离开期间文件在别处被改过，就按新文件重读、之前的撤销不再有；分段打开的长文章、实时协同的页面不留。撤销是 RetainNote 自己装的（`editor/undo.ts`：ProseMirror 的撤销，实时协同的页面换成 Yjs 的；Crepe 自带的用 fork 的 `history: false` 关掉）。
+- **代码**：`src/retainnote/editor/retainnote-editor.ts`（`keepShown`、`keptFor`、`KEPT_STATES`）、`src/retainnote/editor/undo.ts`、`packages/editor-kit/undo-boundary.ts`（`undoBoundary`：「这一步单独撤销」两种撤销都认）
 - **测试**：`tests/e2e/article-undo.spec.ts`、`tests/e2e/switch-articles.spec.ts`
 
 ### 磁盘上的改动自动合进来
 - **怎么用**：终端、Finder、AI 改了打开着的文章，改动自动出现在原处；你正在改另一段时两边自动合并，光标不动，⌘Z 能一步撤回进来的改动；顶部一条「查看」逐处标出来，可以一处处或全部接受、拒绝（拒绝就写回原样）。RetainNote 自己的保存不算外面的改动；AI 边做边改时等它这一轮做完再一起合进来。
 - **代码**：`src/retainnote/wiring/disk-changes.ts`（`followDisk`）、`src/retainnote/pages/review-bar.ts`、`src/retainnote/state/article-session.ts`、`src/retainnote/state/writes.ts`
 - **测试**：`tests/e2e/disk.spec.ts`
+
+### 实时协同（试验）
+- **怎么用**：「设置 › 通用 › 编辑」打开「实时协同（试验）」（默认关着；跟人走，各台设备一样，打开马上生效）。同一页在这台电脑的几个窗口、或配对过的设备（其他设备访问）上同时开着时，边打边同步：看得到对方的光标、选中的字和名字（这台电脑上的另一个窗口写「另一个窗口」，别的设备写它配对时的名字，在 iPad 上看这台 Mac 写 Mac 的名字）；同一段一起写也不用选哪一版；⌘Z 只撤回自己打的。改动先在 RetainNote 的服务器上合在一起，停手约 2 秒（一直在打最多 10 秒）后由其中一页（作者最后用的那页）写回文件，文件还是唯一的正文；页头的属性（标题、标签……）照旧各自保存。终端、AI 改了文件：写回的那页像以前一样合进来（碰到同一块照样让它选），再传给别的窗口。实时协同的页面上 AI 在编辑器里的改动、恢复历史版本不逐处审阅，直接改好（⌘Z 撤回）。书（特别长、一次只放一段的文章）不用它；4 秒内没连上服务器，这一页照常保存。
+- **代码**：`src/retainnote/wiring/live-collab.ts`、`src/retainnote/collab/live-page.ts`、`src/retainnote/editor/collab-binding.ts`、`src/retainnote/server/collab/live-articles.mjs`、`src/retainnote/state/article-session.ts`（`setCollab`、`collabStore`）、`src/retainnote/common/live-collab-setting.ts`；做法见 [development.md](../development.md)「实时协同」
+- **测试**：`tests/e2e/collab.spec.ts`、`src/retainnote/server/collab/collab-server.test.mjs`
 
 ### 两边改了同一块时选哪一版
 - **怎么用**：你没保存的改动和磁盘上的改动碰到同一块时，正文上方列出这些块的「你的」和「磁盘上的」两版，逐字标出不同，选一版或两版都留；选完之前不保存，选错了「历史版本」能找回。

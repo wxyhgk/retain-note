@@ -56,6 +56,7 @@ import { CapabilitySettings } from '../retainnote/server/capabilities/package-se
 import { AppearanceSettings } from '../retainnote/server/appearance-settings.mjs';
 import { AuthorPrefs } from '../retainnote/server/author-prefs.mjs';
 import { DevicesHere } from '../retainnote/server/devices-here.mjs';
+import { LiveArticles } from '../retainnote/server/collab/live-articles.mjs';
 import { SemanticIndex, semanticIndexFile } from '../retainnote/server/semantic/semantic-index.mjs';
 import { decodePathComponent, sendFile, sendJson } from '../retainnote/server/api.mjs';
 import { retainnoteApi } from '../retainnote/server/routes/index.mjs';
@@ -251,6 +252,9 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 			const ruleExtensions = new RuleExtensions(ai.parts.capabilities, resolve(privateRoot, '.retainnote-rule-extensions'));
 			const restoreExtensions = () => ruleExtensions.restore().catch((error) => server.config.logger.warn(`[retainnote] ${error.message}`));
 			server.httpServer?.once('listening', () => ai.start());
+			// An AI's watch_page (timer-tools.mjs): told of the pages changed, whoever changed them.
+			const unwatchForAi = watcher.subscribe((changes) => void ai.pagesChanged(changes, () => articles.list()).catch((error) => server.config.logger.warn(`[retainnote] ${error instanceof Error ? error.message : error}`)));
+			server.httpServer?.on('close', () => unwatchForAi());
 			server.httpServer?.once('listening', () => {
 				void restoreExtensions().finally(() => extensionsDeferred.resolve());
 				void Promise.all([miniApps.list(), appPackages.list()]).then(([apps, packages]) => {
@@ -412,6 +416,17 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 				semantic.close();
 			});
 
+			// 实时协同（试验）: the pages open with it on share one document per page (server/collab/), by a WebSocket on this
+			// port; kept in the notes' .retainnote-cache/collab (the browser tests': beside their blog/).
+			const liveArticles = new LiveArticles({
+				folder: resolve(privateRoot, '.retainnote-cache', 'collab'),
+				snapshot: (slug) => articles.snapshot(slug),
+				watcher,
+				log: (message) => server.config.logger.warn(message),
+			});
+			server.httpServer?.on('upgrade', (request, socket, head) => liveArticles.upgrade(request, socket, head));
+			server.httpServer?.on('close', () => void liveArticles.close());
+
 			const api = retainnoteApi({
 				startupReady,
 				site,
@@ -464,6 +479,7 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 				remote,
 				semantic,
 				mods,
+				liveArticles,
 			});
 
 			server.middlewares.use(async (request, response, next) => {

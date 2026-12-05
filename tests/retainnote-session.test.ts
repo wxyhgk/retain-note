@@ -602,3 +602,92 @@ test('when the body cannot be shown, the properties shown are still the new arti
 	await settle();
 	assert.match(api.disk.source, /title: "改过"/u);
 });
+
+// 实时协同: the body shared with the other pages open on it (state/article-session.ts #collab), the file written back by
+// one of them, the scribe, when the server asks.
+
+/** Opened, then shared: `scribe` or not. What each save was asked to be (written by the scribe: `collab`). */
+async function shared(scribe: boolean) {
+	const api = fakeApi();
+	const asked: boolean[] = [];
+	const save = api.api.saveArticle;
+	api.api.saveArticle = (slug, next, expected, options) => {
+		asked.push(options?.collab === true);
+		return save(slug, next, expected, options);
+	};
+	const page = fakeHost();
+	const session = new ArticleSession(api.api, page.host, QUICK);
+	await session.open('note');
+	session.setCollab({ scribe });
+	return { session, api, page, asked };
+}
+
+test('shared, the scribe: the body typed (here or by the others) is written when the server asks, marked as the scribe’s', async () => {
+	const { session, api, asked } = await shared(true);
+	session.editBody(`${body(SOURCE)}\n一起写的。\n`);
+	await settle();
+	// Not saved as typed: the server keeps the shared body meanwhile.
+	assert.equal(api.saves.length, 0);
+	assert.equal(session.hasUnsavedEdits(), true);
+	assert.equal(await session.collabStore(), true);
+	assert.equal(api.disk.source, `${SOURCE}\n一起写的。\n`);
+	assert.deepEqual(asked, [true]);
+	assert.equal(session.hasUnsavedEdits(), false);
+});
+
+test('shared, not the scribe: the body is never written here; the properties typed are, on the body as on disk', async () => {
+	const { session, api, asked } = await shared(false);
+	session.editBody(`${body(SOURCE)}\n别处一起写的。\n`);
+	await settle();
+	assert.equal(api.saves.length, 0);
+	// Nothing of this page's own to lose: the body is the shared one.
+	assert.equal(session.hasUnsavedEdits(), false);
+	assert.equal(await session.collabStore(), true);
+	assert.equal(api.saves.length, 0);
+	assert.equal(session.editProperties({ ...PROPERTIES, title: '新标题' }), null);
+	assert.equal(session.hasUnsavedEdits(), true);
+	await eventually(() => api.saves.length === 1);
+	assert.match(api.disk.source, /^---\ntitle: "新标题"\n/u);
+	assert.equal(body(api.disk.source), body(SOURCE));
+	assert.deepEqual(asked, [false]);
+});
+
+test('shared: the scribe’s write on disk is taken as saved, not merged in; a page not the scribe does not merge one from outside either', async () => {
+	const { session, api, page } = await shared(false);
+	const sharedBody = `${body(SOURCE)}\n一起写的。\n`;
+	session.editBody(sharedBody);
+	// Another page, the scribe, writes the shared body.
+	api.write(`${SOURCE}\n一起写的。\n`, { client: 'scribe-page', device: null, collab: true });
+	session.changedOnDisk(['index.md']);
+	await settle();
+	assert.deepEqual(page.applied, []);
+	assert.deepEqual(page.toasts, []);
+	assert.equal(session.current.revision, api.disk.revision);
+	assert.equal(session.current.dirty, false);
+	// From outside (the terminal): the scribe merges it into the shared body, which brings it here; not merged here.
+	api.write(`${SOURCE}\n一起写的。\n终端加的。\n`);
+	session.changedOnDisk(['index.md']);
+	await settle();
+	assert.deepEqual(page.applied, []);
+	assert.equal(session.current.revision, api.disk.revision);
+	assert.equal(body(session.current.source), sharedBody);
+});
+
+test('shared: what the AI in the editor proposes is put in as one edit, not reviewed change by change', async () => {
+	const { session, page } = await shared(true);
+	await session.reviewProposal(`${body(SOURCE)}\nAI 写的。\n`);
+	assert.deepEqual(page.reviews, []);
+	assert.deepEqual(page.applied, [`${body(SOURCE)}\nAI 写的。\n`]);
+	assert.match(page.toasts.at(-1)!, /不逐处审阅/u);
+	assert.equal(session.current.dirty, true);
+});
+
+test('no longer shared: what is not written is saved by itself as any edit', async () => {
+	const { session, api } = await shared(false);
+	session.editBody(`${body(SOURCE)}\n留在这里的。\n`);
+	await settle();
+	assert.equal(api.saves.length, 0);
+	session.setCollab(null);
+	await eventually(() => api.saves.length === 1);
+	assert.equal(api.disk.source, `${SOURCE}\n留在这里的。\n`);
+});
