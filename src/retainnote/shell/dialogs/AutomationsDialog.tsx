@@ -118,7 +118,7 @@ export function AutomationsDialog({ open, chosen, agents, models, onClose }: Aut
 		<Frame
 			id="automations-dialog"
 			title={t('定时任务')}
-			description={t('到时间就让 AI 做一件事，比如每天早上看看 ChemRxiv、arXiv 上的新论文。RetainNote 关着时错过的，下次打开时补跑一次，不会每错过一次就跑一次。')}
+			description={t('到时间就让 AI 做一件事，比如每天早上看看 ChemRxiv、arXiv 上的新论文。RetainNote 关着时错过的，下次打开时补跑一次，不会每错过一次就跑一次。AI 在对话里给自己设的定时也在这里，标着「AI 自己设的」。')}
 			className="sm:max-w-[640px]"
 			onClose={onClose}
 		>
@@ -134,9 +134,10 @@ export function AutomationsDialog({ open, chosen, agents, models, onClose }: Aut
 									<span className="flex items-baseline gap-2">
 										<span className="automation-name truncate text-(length:--retainnote-fs-ui) font-medium text-accent-foreground">{task.name}</span>
 										<span className="flex-none text-(length:--retainnote-fs-caption) text-muted-foreground">{`${describeRule(task.rule)} · ${agentName(task.agent)}${model}`}</span>
+										{task.timer && <span className="automation-by-ai flex-none rounded-sm border border-border px-1 text-(length:--retainnote-fs-caption) text-muted-foreground">{t('AI 自己设的')}</span>}
 									</span>
 									<span className="automation-when truncate text-(length:--retainnote-fs-caption) text-muted-foreground">
-										{task.enabled ? t('下次：{time}', { time: at(task.nextRunAt) }) : t('已暂停')}
+										{task.enabled ? (task.nextRunAt !== null ? t('下次：{time}', { time: at(task.nextRunAt) }) : task.timer?.watch ? t('盯着 {page}，等它有改动', { page: task.timer.watch.slug }) : t('不会再运行')) : t('已暂停')}
 										{last && ` · ${t('上次：{time} {status}', { time: at(last.started), status: STATUS[last.status]() })}`}
 									</span>
 								</button>
@@ -147,9 +148,15 @@ export function AutomationsDialog({ open, chosen, agents, models, onClose }: Aut
 									<Button type="button" variant="ghost" size="sm" className="automation-pause h-7 px-2 text-(length:--retainnote-fs-caption)" onClick={() => void act(() => pauseAutomation(task.id, task.enabled))}>
 										{task.enabled ? t('暂停') : t('继续')}
 									</Button>
-									<Button type="button" variant="ghost" size="sm" className="automation-edit h-7 px-2 text-(length:--retainnote-fs-caption)" onClick={() => setEditing({ id: task.id, asked: { name: task.name, prompt: task.prompt, agent: task.agent, options: task.options, rule: task.rule, reuse: task.reuse } })}>
-										{t('改')}
-									</Button>
+									{task.timer ? (
+										<Button type="button" variant="ghost" size="sm" className="automation-open-timer-chat h-7 px-2 text-(length:--retainnote-fs-caption)" title={t('这个定时是那个对话里的 AI 设的，到点在那个对话里提醒它')} onClick={() => (onClose(), open(task.timer!.conversation))}>
+											{t('打开对话')}
+										</Button>
+									) : (
+										<Button type="button" variant="ghost" size="sm" className="automation-edit h-7 px-2 text-(length:--retainnote-fs-caption)" onClick={() => setEditing({ id: task.id, asked: { name: task.name, prompt: task.prompt, agent: task.agent, options: task.options, rule: task.rule, reuse: task.reuse } })}>
+											{t('改')}
+										</Button>
+									)}
 									<Button
 										type="button"
 										variant="ghost"

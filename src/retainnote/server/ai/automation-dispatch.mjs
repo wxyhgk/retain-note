@@ -20,8 +20,9 @@ const QUIET_RULE = `这是定时任务按时自己跑的一次，作者多半不
  * the task, not as the AI done: session-notices.mjs)
  * @returns {import('./automations.mjs').Dispatch}
  */
-export function agentDispatch({ panel, conversations, running = new Set() }) {
-	return async (task, _run, started) => {
+export function agentDispatch({ panel, conversations, running = new Set(), idleWait = TIMER_IDLE_WAIT }) {
+	return async (task, run, started) => {
+		if (task.timer) return timerDispatch({ panel, running, idleWait }, task, run, started);
 		let session = null;
 		if (task.reuse && task.conversationId) {
 			try {
@@ -49,6 +50,77 @@ export function agentDispatch({ panel, conversations, running = new Set() }) {
 			running.delete(session.id);
 		}
 	};
+}
+
+/**
+ * Told an AI when its own timer (set_timer: timer-tools.mjs) is due: that it set it, and that, as a scheduled task's,
+ * a turn of nothing worth telling begins with [quiet].
+ */
+const TIMER_RULE = `这是你自己之前用 set_timer 设的定时（或用 watch_page 盯着的页面有了改动），RetainNote 在你的对话里替你发了这条提醒；作者多半不在看。照提醒里写的去做。如果这次没有新东西、没有值得作者注意的事，回答的第一行以 ${QUIET_MARKER} 开头，后面用一句话说查了什么；有值得说的，就照常回答，不要写 ${QUIET_MARKER}。还要再提醒自己，就再用 set_timer 设一个（有次数限制），不要在这一轮里干等。`; // i18n-ignore: for the AI
+
+/** How long a timer that is due waits for its conversation to finish what it is doing (the author talking in it). */
+export const TIMER_IDLE_WAIT = 30 * 60_000;
+
+/** What the conversation is told when an AI's timer is due: the reminder, as the AI wrote it. */
+export function timerPrompt(task, run) {
+	const set = new Date(task.timer.setAt);
+	const pad = (value) => String(value).padStart(2, '0');
+	const when = `${set.getFullYear()}-${pad(set.getMonth() + 1)}-${pad(set.getDate())} ${pad(set.getHours())}:${pad(set.getMinutes())}`;
+	const late = run?.missed ? '（RetainNote 那时关着，现在补上）' : ''; // i18n-ignore: for the AI
+	const watch = task.timer.watch;
+	if (watch) {
+		const changed = watch.pending?.length ? `这些页面改了：${watch.pending.join('、')}` : '这次是作者手动运行的，不一定有改动'; // i18n-ignore: for the AI
+		return `[页面有改动] 你在 ${when} 用 watch_page 盯着的「${task.name}」（页面 ${watch.slug}${watch.subtree ? ' 和它下面的页面' : ''}，id: ${task.id}）：${changed}，已经停手 ${watch.quiet} 分钟了${late}。用 read_page、read_database、list_history 看改了什么。要做的事：\n\n${task.prompt}`; // i18n-ignore: for the AI
+	}
+	return `[定时提醒] 你在 ${when} 设的定时「${task.name}」到点了${late}（id: ${task.id}）：\n\n${task.prompt}`; // i18n-ignore: for the AI
+}
+
+/**
+ * An AI's own timer, due: told in the conversation it was set in (none other: that one deleted, the timer paused, not
+ * run in a new one), once it is idle (the author talking in it: waited on up to `idleWait`, then skipped).
+ */
+async function timerDispatch({ panel, running, idleWait }, task, run, started) {
+	let session;
+	try {
+		session = await panel.awake(task.timer.conversation);
+	} catch (error) {
+		if (error?.statusCode !== 404) throw error;
+		return { status: 'failed', error: t('设它的对话已经不在了：这个定时停用了'), pause: true };
+	}
+	await started(session.id);
+	if (session.state !== 'idle' && !(await idle(session, idleWait))) return { status: 'skipped', error: t('这个对话一直在做别的事，这一次跳过了') };
+	const asked = session.items.length;
+	running.add(session.id);
+	try {
+		session.prompt(timerPrompt(task, run), { rules: [TIMER_RULE] });
+		const outcome = await turnOver(session, asked);
+		return { ...outcome, ...answerOf(session, asked) };
+	} finally {
+		running.delete(session.id);
+	}
+}
+
+/** Whether `session` is idle within `wait` ms (false: still busy, or failed or closed meanwhile). */
+function idle(session, wait) {
+	return new Promise((resolve) => {
+		let done = false;
+		let stop = null;
+		const finish = (value) => {
+			if (done) return;
+			done = true;
+			clearTimeout(timer);
+			stop?.();
+			resolve(value);
+		};
+		const timer = setTimeout(() => finish(false), wait);
+		const check = () => {
+			if (session.state === 'idle') finish(true);
+			else if (session.state === 'failed' || session.state === 'closed') finish(false);
+		};
+		stop = session.subscribe(check);
+		if (done) stop();
+		else check();
+	});
 }
 
 /**

@@ -11,7 +11,7 @@ AI 可以通过 MCP 和命令行使用同一套笔记操作（`src/retainnote/op
 
 ## MCP 服务
 
-AI 面板启动或恢复支持 MCP 的 ACP 会话时，会登记只读的 `retainnote` 服务。可用 `search_pages` 找笔记，用 `list_pages` 或 `page_tree` 浏览，再用 `read_page` 读正文。随消息附上的文章会带上标题、slug 和相对于 `blog/` 的文件路径；没附上时也告诉 AI 作者开着哪篇（只有标题和路径）。需要创建、修改或发布笔记时，用 `retainnote` 命令。
+AI 面板启动或恢复支持 MCP 的 ACP 会话时，会登记只读的 `retainnote` 服务。可用 `search_pages` 找笔记，用 `list_pages` 或 `page_tree` 浏览，再用 `read_page` 读正文，`read_database` 读数据库。它还带着这个对话自己的委派工具和定时工具（`set_timer`、`watch_page`、`list_timers`、`cancel_timer`，见下面）。随消息附上的文章会带上标题、slug 和相对于 `blog/` 的文件路径；没附上时也告诉 AI 作者开着哪篇（只有标题和路径）。需要创建、修改或发布笔记时，用 `retainnote` 命令。
 
 控制树通过 `control_list`、`control_read` 和 `control_invoke` 访问。从根路径 `/` 查看当前能力。作者现在开着哪篇、选中了哪几行，读 `/pages/open`（标题、slug、相对于 `blog/` 的路径、选中的行；没开就是 `{ open: false }`），由页面在换文章、改选中时告诉服务器。MCP 与进程内 Pi 查询同一个宿主注册表，MCP 控制面使用只读权限。外部 MCP 客户端可用 `RETAINNOTE_URL` 指向指定的本机实例。
 
@@ -102,6 +102,10 @@ MCP 工具名和命令一一对应（下划线换成连字符）。参数后面�
 | `backlinks` | `retainnote backlinks` | `slug` | 哪些页面链接到这一页，每处带上前后的话。 |
 | `create_page` | `retainnote create-page` | `title`、`parent`?、`body`?、`slug`?、`props`?、`database`? | 新建一个草稿页面。给了 parent 就放在那个页面下面；给了 body 就以它为正文（正文里用到的上级的 ./img/、./assets/ 文件会复制过来）；上级页面有数据库时，`props` 是这一行的值（命令行写 JSON），它就成了那个数据库的一行（属性里写上 `database: <id>`）；上级有几个数据库时用 `database` 说是哪个。文件夹名自动起，发布时按标题改成可读的网址；也可以用 slug 指定。 |
 | `update_page` | `retainnote update-page` | `slug`、`body`?、`title`?、`description`?、`tags`?、`icon`?、`props`? | 改一个页面：body 换掉整个正文；title、description、tags、icon 改属性；`props` 改它在数据库里那一行的值（只改给出的列，`null` 去掉）（改了 title，别的文章里文字是旧标题、指向它的链接跟着改成新标题）。改之前的版本存进它的历史版本；RetainNote 里开着这篇时，作者会看到改动并逐处接受或拒绝。 |
+| `create_database` | `retainnote create-database` | `title`、`parent`?、`columns`?、`show`? | 新建一个数据库：它自己是一页（`type: database`），下面的页面是各行；`columns` 是列（`{"name", "type", "options"}`）。给了 parent 就在那一页末尾放一个显示它的块（`show: false` 不放）。 |
+| `read_database` | `retainnote read-database` | `database`、`view`?、`where`?、`sort`?、`query`?、`offset`?、`limit`? | 读一个数据库：列、视图、各行（slug、标题、`props`）。`view` 按那个视图的筛选和排序；`where` 是条件列表（`{"column", "op", "value"}`，op 用 contains、is、gt、before、any、checked、empty……或 `= != > <`），`sort` 换掉排序，`query` 在标题和值里找字；默认 50 行，带 `next`。给只显示了一个数据库的页面也行。 |
+| `set_row_props` | `retainnote set-row-props` | `rows`、`props`?、`title`? | 改同一个数据库里一行或几行（最多 100）的值：按列的类型检查（数字、勾选 true/false、日期 YYYY-MM-DD、单选一个、多选列表），一个不对就都不改；`null` 清空；单选、多选的新选项加进列里。`title` 只在改一行时给。和表格里改一格一样写（存历史）。 |
+| `edit_database` | `retainnote edit-database` | `database`、`ops` | 按顺序做几步：`add_column`、`rename_column`、`remove_column`、`set_type`、`add_options`、`rename`（数据库的名字）、`add_row`、`remove_row`（进回收站）；一步不行就全部不改。改列名时视图的设置和各行的值跟着改。命令行的 `--ops` 写 JSON。 |
 | `move_page` | `retainnote move-page` | `slug`、`parent`?、`before`?、`after`? | 把页面放到另一个页面下面（parent），或放到最上层（parent 为空）；给了 before 或 after（同一个上级下面的页面）就排在它前面或后面。不能放到它自己或它下面的页面下面。 |
 | `rename_page` | `retainnote rename-page` | `slug`、`to` | 改页面的文件夹名（也就是网址）；别的页面里指向它的链接跟着改。已经发布的页面改名后旧网址会失效。 |
 | `split_page` | `retainnote split-page` | `slug`、`heading` | 转成子页面：把某个标题开始的一节（到下一个同级或更高级的标题为止）变成这一页下面的新页面，标题作新页面的标题，用到的图片数据一起复制，原处留一条指向它的链接。 |
@@ -130,6 +134,17 @@ MCP 工具名和命令一一对应（下划线换成连字符）。参数后面�
 | `clip_url` | `retainnote clip-url` | `url`、`parent`?、`link`?、`link_after`? | 剪藏网页：把网址上的文章（正文转成 Markdown，图片保留为链接，公式保留）存成一个新的草稿页面，属性里记下 `source`（来源网址）和 `site`（网站）。正文太短（要运行 JavaScript 的网页）先用后台浏览器打开再读，还读不到就说明原因。约 2.4 万字以上截断。 |
 | `web_fetch` | `retainnote web-fetch` | `url`、`offset`?、`limit`? | 读一个网页：HTML 转成可读的 Markdown，别的文字照原样；一次一部分（默认 2.4 万字），带 `next`。 |
 | `web_search` | `retainnote web-search` | `query`、`limit`?、`allowed_domains`?、`blocked_domains`? | 网上搜索：明确的 GitHub/开源项目查询优先搜 GitHub 仓库，其他查询用 DuckDuckGo；可配置 SearXNG 备用。返回标题、网址、摘要；可以只要或不要某些网站的结果。 |
+
+MCP 服务里只给 AI 面板里的 AI（凭对话的令牌，只在那个对话做事时能用）、pi 直接有的工具，命令行里没有：
+
+| 工具 | 参数 | 做什么 |
+|---|---|---|
+| `set_timer` | `name`、`instruction`、`schedule` | 给自己设定时：`{"kind": "once", "in_minutes": 30}` 或 `{"kind": "once", "at": "YYYY-MM-DDTHH:MM"}`（本机时间）、`{"kind": "daily", "time": "09:00"}`、`{"kind": "weekly", "days": [1, 3], "time": "09:00"}`（1 是周一）、`{"kind": "every", "minutes": 120}`（最少 60）。到点在这个对话里发「[定时提醒] …」和 instruction。是一个定时任务，作者在「对话记录 › 定时任务」里看得到、能删。 |
+| `watch_page` | `page`、`subtree`?、`quiet_minutes`?、`instruction`?、`name`? | 盯着一页（默认连下面的页面）：有改动、停手 `quiet_minutes`（默认 10）分钟后在这个对话里发「[页面有改动] …」，写着哪些页面改了；这个对话自己做事时改的不算。 |
+| `list_timers` | — | 这个对话设的定时和盯着的页面，带现在的时间。 |
+| `cancel_timer` | `id` | 取消这个对话的一个定时或盯着的页面。 |
+
+限制：一个对话同时最多 5 个没到点的定时、盯 5 处，所有对话加起来 40 个没到点的，一天最多设 20 个；最早 1 分钟以后、最远 90 天；只读的对话和委派出去的子 AI 不能设。
 
 `RETAINNOTE_GITHUB_TOKEN` 可选。GitHub 搜索不填 token 也能用，填公开只读 token 可提高 API 限额。DuckDuckGo 出错或没有匹配结果时，可用 `RETAINNOTE_WEB_SEARCH_FALLBACK_URL` 指向启用了 JSON 格式的 SearXNG 搜索接口（通常是 `https://searx.example/search`）；RetainNote 会请求 `?q=...&format=json`。未配置时不请求备用服务。`RETAINNOTE_WEB_SEARCH_URL` 仍可覆盖 DuckDuckGo HTML 搜索页地址。
 

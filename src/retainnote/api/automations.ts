@@ -35,6 +35,8 @@ export type Automation = {
 	updated: number;
 	nextRunAt: number | null;
 	lastRunAt: number | null;
+	/** An AI's own timer (set_timer): set in the conversation `conversation`, run there; `watch`: a page it watches (watch_page). */
+	timer?: { conversation: string; setAt: number; watch?: { slug: string; subtree: boolean; quiet: number; pending?: string[] } };
 	running: boolean;
 	/** The latest first. */
 	runs: AutomationRun[];

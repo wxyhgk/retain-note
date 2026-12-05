@@ -3,11 +3,13 @@ import { retainnoteFileUrl } from '@blog/document/file-url.mjs';
 import { BIBLIOGRAPHY_PATH } from '@blog/markdown/references/bibtex.mjs';
 import { officeFilesChanged } from '@blog/office/card.ts';
 import { watchDisk } from '../common/disk-events';
+import { databasesTouched } from '../editor/database/database-changes';
 import type { createBacklinks } from '../pages/backlinks';
 import type { createPageSnapshot } from '../pages/page-snapshot';
 import type { createMiniApps } from '../panels/mini-apps';
 import { retainnotePlugins } from '../plugins';
 import { ARTICLE_TEXT_FILES } from '../state/article-session';
+import { wroteJustNow } from '../state/writes';
 import type { createAiChat } from './ai-chat';
 import type { createLibrary } from './library';
 import type { RetainNote } from './retainnote';
@@ -35,6 +37,9 @@ export function followDisk(retainnote: RetainNote, { miniApps, windows, snapshot
 		refreshGit();
 		// Every article's, for the plugins that follow more than the open one (a calculation that ended on another page).
 		retainnotePlugins.emit('retainnote/disk-changed', changes);
+		// A database's rows or settings changed (an AI's set_row_props, edit_database): the views showing it read them
+		// again (DatabaseView.tsx, DatabaseLinked.tsx); not for the RetainNote's own writes (the view wrote them itself).
+		if (!wroteJustNow()) for (const database of databasesTouched(articleList.articles(), changes)) window.dispatchEvent(new CustomEvent('retainnote:database-rows', { detail: database }));
 		const change = changes.find((entry) => entry.slug === session.slug);
 		if (!change) return;
 		void filePanel.refresh();

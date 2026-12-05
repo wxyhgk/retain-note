@@ -9,12 +9,15 @@ import { t } from '@blog/i18n/index.mjs';
  * - `hourly`: every hour, at `minute`;
  * - `daily`: every day at `hour`:`minute`;
  * - `weekly`: on the `weekdays` (0 Sunday … 6 Saturday) at `hour`:`minute`;
- * - `monthly`: on the `monthDays` at `hour`:`minute`; a day a month has not (31 in April, 30 in February) is its last.
+ * - `monthly`: on the `monthDays` at `hour`:`minute`; a day a month has not (31 in April, 30 in February) is its last;
+ * - `once`: once, at `at` (milliseconds), then never again (an AI's own timer, set_timer: timer-tools.mjs);
+ * - `watch`: never by the clock: when a page it watches has changed and been left alone a while (watch_page:
+ *   timer-tools.mjs; its next time set by Automations.noted).
  *
- * @typedef {{ unit: 'minute' | 'hourly' | 'daily' | 'weekly' | 'monthly', interval: number, hour: number, minute: number, weekdays: number[] | null, monthDays: number[] | null }} ScheduleRule
+ * @typedef {{ unit: 'minute' | 'hourly' | 'daily' | 'weekly' | 'monthly' | 'once' | 'watch', interval: number, hour: number, minute: number, weekdays: number[] | null, monthDays: number[] | null, at?: number }} ScheduleRule
  */
 
-export const UNITS = Object.freeze(['minute', 'hourly', 'daily', 'weekly', 'monthly']);
+export const UNITS = Object.freeze(['minute', 'hourly', 'daily', 'weekly', 'monthly', 'once', 'watch']);
 
 const MINUTES_A_DAY = 24 * 60;
 
@@ -41,6 +44,14 @@ export function ruleOf(asked) {
 	const minute = whole(asked.minute ?? 0, 0, 59);
 	if (hour === null || minute === null) throw refuse(t('时间要在 00:00 到 23:59 之间'));
 	switch (asked.unit) {
+		case 'watch':
+			return { unit: 'watch', interval: 1, hour: 0, minute: 0, weekdays: null, monthDays: null };
+		case 'once': {
+			const at = Number(asked.at);
+			if (!Number.isSafeInteger(at) || at <= 0) throw refuse(t('只运行一次的要说什么时候'));
+			const when = new Date(at);
+			return { unit: 'once', interval: 1, hour: when.getHours(), minute: when.getMinutes(), weekdays: null, monthDays: null, at };
+		}
 		case 'minute': {
 			const interval = whole(asked.interval, 1, MINUTES_A_DAY);
 			if (interval === null) throw refuse(t('每隔几分钟要在 1 到 1440 之间'));
@@ -65,11 +76,15 @@ export function ruleOf(asked) {
 
 /**
  * The first time after `after` (milliseconds, not it) that `rule` runs, in milliseconds. Days and months are counted
- * by this machine's calendar, so 08:00 stays 08:00 across a change of summer time.
+ * by this machine's calendar, so 08:00 stays 08:00 across a change of summer time. Once (`once`) and past, or not by the
+ * clock (`watch`): null.
  * @param {ScheduleRule} rule
  * @param {number} after
+ * @returns {number | null}
  */
 export function nextRun(rule, after) {
+	if (rule.unit === 'once') return rule.at > after ? rule.at : null;
+	if (rule.unit === 'watch') return null;
 	const from = new Date(after);
 	const year = from.getFullYear();
 	const month = from.getMonth();

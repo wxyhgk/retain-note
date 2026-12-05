@@ -20,10 +20,13 @@ const PROMPT_MAX = 20_000;
 
 /**
  * @typedef {'running' | 'succeeded' | 'failed' | 'stopped' | 'skipped'} RunStatus
- * @typedef {{ id: string, name: string, prompt: string, agent: string, options: Record<string, string>, rule: import('./schedule.mjs').ScheduleRule, reuse: boolean, enabled: boolean, conversationId: string | null, created: number, updated: number, nextRunAt: number | null, lastRunAt: number | null }} Automation
+ * @typedef {{ id: string, name: string, prompt: string, agent: string, options: Record<string, string>, rule: import('./schedule.mjs').ScheduleRule, reuse: boolean, enabled: boolean, conversationId: string | null, created: number, updated: number, nextRunAt: number | null, lastRunAt: number | null, timer?: { conversation: string, setAt: number, watch?: { slug: string, subtree: boolean, quiet: number, pending: string[] } } }} Automation
+ *   `timer`: an AI's own (set_timer), run in the conversation it was set in; `timer.watch`: a page it watches
+ *   (watch_page), `pending` the pages changed since its last run
  * @typedef {{ id: string, task: string, trigger: 'schedule' | 'manual', due: number | null, missed: boolean, started: number, ended: number | null, status: RunStatus, error: string, conversationId: string | null, owner: string, pid: number, quiet?: boolean }} AutomationRun
- * @typedef {{ status: RunStatus, error?: string, answer?: string, quiet?: boolean }} RunOutcome what the AI answered, and
- *   whether that said there was nothing worth telling ([quiet]: automation-dispatch.mjs)
+ * @typedef {{ status: RunStatus, error?: string, answer?: string, quiet?: boolean, pause?: boolean }} RunOutcome what the AI
+ *   answered, and whether that said there was nothing worth telling ([quiet]: automation-dispatch.mjs); `pause`: the
+ *   task not to be run again as it is (paused)
  * @typedef {(task: Automation, run: AutomationRun, started: (conversationId: string) => Promise<void>) => Promise<RunOutcome>} Dispatch
  *   tells the AI the task's prompt (in its conversation, or a new one), saying which conversation it is (`started`)
  *   once it is begun; resolves when the AI's turn is over, with how it went
@@ -83,12 +86,19 @@ export class Automations {
 		return shown(task, runs);
 	}
 
-	/** A new task, on (its first run the next time its rule says). */
-	async create(asked) {
+	/**
+	 * A new task, on (its first run the next time its rule says). `timer`: an AI's own (set_timer, timer-tools.mjs), run
+	 * in its conversation (`timer.conversation`); `admit`: checked under the file's lock with the tasks there (the
+	 * limits on an AI's timers), throwing to refuse it.
+	 * @param {any} asked
+	 * @param {{ timer?: Automation['timer'] | null, admit?: ((tasks: Automation[]) => void) | null }} [own]
+	 */
+	async create(asked, { timer = null, admit = null } = {}) {
 		const now = this.now();
-		const task = { id: `auto-${now.toString(36)}-${randomUUID().slice(0, 8)}`, ...fieldsOf(asked), enabled: true, conversationId: null, created: now, updated: now, nextRunAt: null, lastRunAt: null };
+		const task = { id: `${timer ? 'timer' : 'auto'}-${now.toString(36)}-${randomUUID().slice(0, 8)}`, ...fieldsOf(asked), enabled: true, conversationId: timer ? timer.conversation : null, created: now, updated: now, nextRunAt: null, lastRunAt: null, ...(timer ? { timer } : {}) };
 		task.nextRunAt = nextRun(task.rule, now);
 		await this.#change((data) => {
+			admit?.(data.tasks);
 			data.tasks.push(task);
 		});
 		return this.get(task.id);
@@ -100,10 +110,49 @@ export class Automations {
 		await this.#change((data) => {
 			const task = taskIn(data, id);
 			const fields = fieldsOf({ ...task, ...asked });
-			if (fields.agent !== task.agent || !fields.reuse) task.conversationId = null;
+			// An AI's timer stays its conversation's.
+			if (!task.timer && (fields.agent !== task.agent || !fields.reuse)) task.conversationId = null;
 			Object.assign(task, fields, { updated: now, nextRunAt: task.enabled ? nextRun(fields.rule, now) : null });
 		});
 		return this.get(id);
+	}
+
+	/**
+	 * Pages changed (the blog watcher's `[{ slug }]`): each watch (an AI's watch_page: `timer.watch`, on) of one of them
+	 * (or, `subtree`, of a page above one: `pages`, the pages with their parents) told it, due once they have been left
+	 * alone its `quiet` minutes (every change puts that off again), unless its conversation is `busy` (its own turn:
+	 * what it writes itself is not news to it). The watches told.
+	 * @param {Array<{ slug: string }>} changes
+	 * @param {{ pages: () => Promise<Array<{ slug: string, parent?: string }>>, busy?: (conversationId: string) => boolean }} how
+	 */
+	async noted(changes, { pages, busy = () => false }) {
+		if (!changes.length) return [];
+		const watches = (await this.#read()).tasks.filter((task) => task.enabled && task.timer?.watch && !busy(task.timer.conversation));
+		if (!watches.length) return [];
+		const parents = new Map((await pages()).map((page) => [page.slug, page.parent ?? '']));
+		const above = (slug) => {
+			const found = [];
+			for (let at = parents.get(slug); at && !found.includes(at); at = parents.get(at)) found.push(at);
+			return found;
+		};
+		const hits = new Map();
+		for (const task of watches) {
+			const { slug, subtree } = task.timer.watch;
+			const slugs = [...new Set(changes.map((change) => change.slug))].filter((changed) => changed === slug || (subtree && above(changed).includes(slug)));
+			if (slugs.length) hits.set(task.id, slugs);
+		}
+		if (!hits.size) return [];
+		const now = this.now();
+		await this.#change((data) => {
+			for (const task of data.tasks) {
+				const slugs = hits.get(task.id);
+				if (!slugs || !task.enabled || !task.timer?.watch) continue;
+				const watch = task.timer.watch;
+				watch.pending = [...new Set([...(watch.pending ?? []), ...slugs])].slice(-50);
+				task.nextRunAt = now + watch.quiet * 60_000;
+			}
+		});
+		return [...hits.keys()];
 	}
 
 	/** Paused (no runs till it is resumed), or resumed: its next time from now, the times passed meanwhile not run. */
@@ -185,7 +234,10 @@ export class Automations {
 					Object.assign(run, { status: 'skipped', ended: now, error: t('上一次还没做完，这一次跳过了') });
 					continue;
 				}
-				due.push({ task: { ...task }, run: this.#begin(data, task, 'schedule', dueAt) });
+				// A watch's pages changed, told this run; gathered anew for the next.
+				const told = structuredClone(task);
+				if (task.timer?.watch) task.timer.watch.pending = [];
+				due.push({ task: told, run: this.#begin(data, task, 'schedule', dueAt) });
 			}
 			return due;
 		});
@@ -232,6 +284,9 @@ export class Automations {
 				const kept = data.runs.find((entry) => entry.id === run.id);
 				// Stopped meanwhile (another server started, thinking it left behind): as it ended after all.
 				if (kept) Object.assign(kept, { status: outcome.status, error: outcome.error ?? '', ended: this.now(), ...(outcome.quiet ? { quiet: true } : {}) });
+				// Not to be run again as it is (an AI's timer whose conversation is gone): paused.
+				const own = outcome.pause ? data.tasks.find((entry) => entry.id === task.id) : null;
+				if (own) Object.assign(own, { enabled: false, nextRunAt: null, updated: this.now() });
 				return { ...run, ...kept };
 			});
 			try {

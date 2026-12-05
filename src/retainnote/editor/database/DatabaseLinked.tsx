@@ -27,7 +27,7 @@ export type DatabaseSpace = {
 /**
  * A database shown in another page than its own (its block names it: `{"source": "<folder>"}`), as Notion's inline and
  * linked databases: its settings read from its page and written back there, its name and icon above it, its page
- * opened from them. Read again when the window is come back to (changed in its own page, by an AI).
+ * opened from them. Read again when the window is come back to, and when its page changes on disk (by an AI).
  */
 export function LinkedDatabase({ slug, space }: { slug: string; space: DatabaseSpace }) {
 	const [info, setInfo] = useState<{ config: DatabaseConfig; title: string; icon: string } | null | undefined>(undefined);
@@ -39,9 +39,16 @@ export function LinkedDatabase({ slug, space }: { slug: string; space: DatabaseS
 		void read();
 		const again = () => document.visibilityState === 'visible' && void read();
 		window.addEventListener('focus', again);
+		// Its page changed on disk (an AI's edit_database: disk-changes.ts): read again.
+		const changed = (event: Event) => {
+			const database = (event as CustomEvent<string | null>).detail;
+			if (!database || database === slug) void read();
+		};
+		window.addEventListener('retainnote:database-rows', changed);
 		return () => {
 			current = false;
 			window.removeEventListener('focus', again);
+			window.removeEventListener('retainnote:database-rows', changed);
 		};
 	}, [slug]);
 

@@ -1,4 +1,6 @@
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
@@ -922,5 +924,41 @@ test('a page of only a database: opened, not framed as chosen (the editor chose 
 		await expect.poll(framed).not.toBe('none');
 	} finally {
 		removeArticle('db-host');
+	}
+});
+
+test('an AI’s set_row_props and edit_database (the retainnote command, from outside): the database shown reads its rows and columns again when told its pages changed, the window not left', async ({ page: p }) => {
+	database({ columns: [{ name: '能量', type: 'number' }, { name: '方法', type: 'select', options: ['B3LYP'] }] });
+	row('db-row-a', 'H2O', '{ "能量": -76.4, "方法": "B3LYP" }', 1);
+	row('db-row-b', 'NH3', '{ "能量": -56.5 }', 2);
+	await openRetainNote(p);
+	await expect(block(p).locator('.database-row')).toHaveCount(2);
+	const cell = (slug: string, column: string) => block(p).locator(`[data-row="${slug}"] [data-column="${column}"]`);
+	await expect(cell('db-row-a', '能量')).toContainText('-76.4');
+	// What the page does when the blog watcher says the rows' pages changed (wiring/disk-changes.ts: databasesTouched,
+	// tests/database-changes.test.ts); said here directly, the watcher not being what is tested.
+	const told = (database: string | null) => p.evaluate((detail) => window.dispatchEvent(new CustomEvent('retainnote:database-rows', { detail })), database);
+
+	// As an AI runs it, on the test's notes (never the author's).
+	const notes = mkdtempSync(join(tmpdir(), 'retainnote-e2e-notes-'));
+	const retainnote = (...args: string[]) => execFileSync(process.execPath, [join(process.cwd(), 'bin', 'retainnote.mjs'), ...args], { env: { ...process.env, RETAINNOTE_NOTES_DIR: notes }, encoding: 'utf8' });
+	try {
+		retainnote('set-row-props', '--rows', 'db-row-a,db-row-b', '--props', '{"方法": "PBE0"}');
+		expect(page('db-row-b')).toContain('"方法": "PBE0"');
+		await told(DB);
+		await expect(cell('db-row-a', '方法')).toContainText('PBE0');
+		await expect(cell('db-row-b', '方法')).toContainText('PBE0');
+
+		retainnote('edit-database', '--database', DB, '--ops', '[{"op": "rename_column", "column": "能量", "name": "E"}, {"op": "add_column", "name": "收敛", "type": "checkbox"}, {"op": "add_row", "title": "CH4", "props": {"E": -40.5}}]');
+		expect(page('db-row-a')).toContain('"E": -76.4');
+		await told(null);
+		await expect(block(p).locator('[data-column-head="E"]')).toBeVisible();
+		await expect(block(p).locator('[data-column-head="收敛"]')).toBeVisible();
+		await expect(block(p).locator('[data-column-head="能量"]')).toHaveCount(0);
+		await expect(block(p).locator('.database-row')).toHaveCount(3);
+		await expect(block(p).locator('.database-title', { hasText: 'CH4' })).toBeVisible();
+		await expect(cell('db-row-a', 'E')).toContainText('-76.4');
+	} finally {
+		rmSync(notes, { recursive: true, force: true });
 	}
 });

@@ -191,6 +191,53 @@ export const OPERATIONS = [
 		},
 		run: (ops, args) => ops.createDatabase(args),
 	},
+	// The three below take their shape from Ramet's read_collection, set_props, edit_collection
+	// (third_party/Ramet: packages/server/src/mcp/tools/collections.mjs).
+	{
+		name: 'read_database',
+		description: '读一个数据库：它的列（名字、类型、单选/多选的选项）、视图（各自的筛选、排序、分组），和各行（每行是数据库下面的一个页面：文件夹名 slug、标题、props 里各列的值）。不给 view 就读全部行、按页面树的顺序；给 view 按那个视图的筛选和排序读。也可以临时筛选：where 是条件列表（同时满足），每条 {"column": 列名, "op": 运算, "value": 值}，列名可以是「标题」；op 用 contains、not-contains、is、is-not、gt、lt、ge、le（数字）、before、after（日期）、any、none（单选/多选里有没有其中一个，value 写列表）、checked（勾选，value 写 true/false）、empty、not-empty，也可以写 = != > < >= <= 包含 不包含 为空 不为空；sort 是 [{"column": 列名, "dir": "asc" 或 "desc"}]，换掉视图的排序；query 是在标题和各列的值里找的字。默认最多 50 行（最多 200），还有更多时带 next，传给 offset 接着读。数据库大时用条件筛，不要一页页翻。每行的正文用 read_page 读；改值用 set_row_props，改列、加删行用 edit_database。', // i18n-ignore: for the AI
+		input: {
+			type: 'object',
+			properties: {
+				database: text('数据库页面的文件夹名（type: database 的页面）；给一个只显示了一个数据库的页面也行'), // i18n-ignore: for the AI
+				view: text('按哪个视图读：视图的名字或 id；不给就读全部行'), // i18n-ignore: for the AI
+				where: { type: 'array', description: '临时条件（同时满足），叠加在视图的筛选上', items: { type: 'object', properties: { column: { type: 'string' }, op: { type: 'string' }, value: {} }, required: ['column'] } }, // i18n-ignore: for the AI
+				sort: { type: 'array', description: '临时排序，换掉视图的排序', items: { type: 'object', properties: { column: { type: 'string' }, dir: { type: 'string', enum: ['asc', 'desc'] } }, required: ['column'] } }, // i18n-ignore: for the AI
+				query: text('在标题和各列的值里找的字（不分大小写）'), // i18n-ignore: for the AI
+				offset: { type: 'integer', minimum: 0, description: '从第几行开始（上一次给的 next）' }, // i18n-ignore: for the AI
+				limit: { type: 'integer', minimum: 1, maximum: 200, description: '最多几行，默认 50' }, // i18n-ignore: for the AI
+			},
+			required: ['database'],
+		},
+		run: (ops, args) => ops.readDatabase(args),
+	},
+	{
+		name: 'set_row_props',
+		description: '改数据库里一行或几行的值（同一个数据库，一次最多 100 行），也可以改一行的标题（只改一行时给 title）。props 的键是列名（read_database 给出的），值按列的类型写：数字写数，勾选写 true/false，日期写 YYYY-MM-DD，单选写一个选项名，多选写选项名的列表，文字和网址写字；写 null 或空字符串清空这一列的值。单选/多选写了还没有的选项，会把它加成这一列的选项。有一个值不对（没有这一列、数字列写了字、日期格式不对……）就一行都不改，并说明原因。和作者在表格里改一格一样写进页面（改之前的版本存进历史），RetainNote 里开着的数据库跟着更新。只改 props 里写到的列，别的列不动。', // i18n-ignore: for the AI
+		input: {
+			type: 'object',
+			properties: {
+				rows: { type: 'array', minItems: 1, maxItems: 100, items: { type: 'string' }, description: '要改的行：行的页面文件夹名（read_database 给出的 slug）' }, // i18n-ignore: for the AI
+				props: { type: 'object', description: '列名 → 新的值；null 清空' }, // i18n-ignore: for the AI
+				title: text('新标题；只能在改一行时给'), // i18n-ignore: for the AI
+			},
+			required: ['rows'],
+		},
+		run: (ops, args) => ops.setRowProps(args),
+	},
+	{
+		name: 'edit_database',
+		description: '改一个数据库的结构，也能加行、删行（只改值用 set_row_props）。ops 是按顺序做的步骤（后面的步骤看得到前面刚加的列），有一步不行就整批不改，并说是第几步、为什么：{"op": "add_column", "name": 列名, "type": text|number|select|multi|date|checkbox|url, "options": [单选/多选的选项], "after": 放在哪一列后面} 加列；{"op": "rename_column", "column": 原名, "name": 新名} 改列名（视图里的筛选、排序、分组跟着改，各行的值跟着搬）；{"op": "remove_column", "column": 列名} 删列（各行这一列的值也删掉，可以从页面的历史版本找回）；{"op": "set_type", "column": 列名, "type": 新类型, "options"?: [...]} 改列的类型（各行的值换成新类型，换不了的清空；改成单选/多选时各行已有的值成为选项）；{"op": "add_options", "column": 列名, "options": [...]} 给单选/多选加选项；{"op": "rename", "title": 新名字} 改数据库的名字；{"op": "add_row", "title": 标题, "props": {列名: 值}} 加一行（排在最后，值的写法同 set_row_props）；{"op": "remove_row", "row": 行的文件夹名} 删一行（移到回收站，30 天内能用 restore_page 恢复）。和作者在表格里改一样写进页面（改之前的版本存进历史），RetainNote 里开着的数据库跟着更新。', // i18n-ignore: for the AI
+		input: {
+			type: 'object',
+			properties: {
+				database: text('数据库页面的文件夹名；给一个只显示了一个数据库的页面也行'), // i18n-ignore: for the AI
+				ops: { type: 'array', minItems: 1, maxItems: 100, description: '按顺序做的步骤，见工具说明', items: { type: 'object', properties: { op: { type: 'string', enum: ['add_column', 'rename_column', 'remove_column', 'set_type', 'add_options', 'rename', 'add_row', 'remove_row'] } }, required: ['op'] } }, // i18n-ignore: for the AI
+			},
+			required: ['database', 'ops'],
+		},
+		run: (ops, args) => ops.editDatabase(args),
+	},
 	{
 		name: 'update_page',
 		description: '改一个页面：body 换掉整个正文；title、description、tags、icon 改属性；props 改它在数据库里那一行的值。改之前的版本存进它的历史版本；RetainNote 里开着这篇时，作者会看到改动并逐处接受或拒绝。', // i18n-ignore: for the AI

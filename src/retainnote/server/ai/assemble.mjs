@@ -42,6 +42,7 @@ import { MemoryDream } from './memory-dream.mjs';
 import { MemorySuggest } from './memory-suggest.mjs';
 import { kindOf, panelConversations } from './panel-conversations.mjs';
 import { createDelegationTools } from './delegation-tools.mjs';
+import { createTimerTools } from './timer-tools.mjs';
 import { DelegationAccess } from './delegation-access.mjs';
 import { AiServices } from './ai-services.mjs';
 import { createChatWorkspace } from './chat-workspaces.mjs';
@@ -54,6 +55,9 @@ import { filesByPage } from '../articles/to-review.mjs';
 import { acpCatalogProfile, DEEPSEEK, profileOf } from './agent-settings.mjs';
 import { ACCOUNT_PROVIDER } from './deepseek-account.mjs';
 import { modsApprovalTitle, modsLeave } from '../mods/mods-capability.mjs';
+
+/** How long after a conversation's turn the pages it changed are still taken for its own (watch_page: not told it). */
+const WATCH_OWN_WRITES = 10_000;
 
 /** What each AI is good at, a line for another AI choosing whom to delegate to. */
 const STRENGTHS = {
@@ -159,7 +163,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 			capabilities,
 			// The services of 设置 › AI › 服务, read here (their keys never in pi's environment).
 			services: aiServices,
-			extraTools: id && delegationManager ? await delegationToolsFor(conversations.get(id), { readOnly: env[READ_ONLY_ENV] === '1' }) : [],
+			extraTools: id && delegationManager ? await conversationToolsFor(conversations.get(id), { readOnly: env[READ_ONLY_ENV] === '1' }) : [],
 			bashSandbox: shellSandbox ? bashSandbox : undefined,
 			capabilityContext: () => {
 				if (!id) return null;
@@ -328,6 +332,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 			}];
 		},
 		afterTurn: (session, turn) => {
+			turnEnded.set(session.id, Date.now());
 			const answerIds = turn.filter((item) => item.kind === 'message').map((item) => item.id);
 			if (answerRendering && answerIds.length) void answerRendering.renderFor(session, answerIds).catch((error) => warn(`answer html: ${error instanceof Error ? error.message : error}`));
 			void memorySuggest.afterTurn(session, turn);
@@ -454,6 +459,51 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 			readOnly: readOnly || session.readOnly === true,
 		});
 	}
+	/** When each conversation set its own timers (set_timer: at most so many a day), as long as this server runs. */
+	const timerSets = new Map();
+	/**
+	 * The timer tools of `session` (timer-tools.mjs: set_timer, watch_page, list_timers, cancel_timer), its own reminders kept as
+	 * 定时任务; none set by a conversation that only reads, nor by a 子 AI (its conversation is its task's).
+	 */
+	function timerToolsFor(session, { readOnly = false } = {}) {
+		return createTimerTools({
+			automations,
+			session,
+			readOnly: readOnly || session.readOnly === true,
+			sets: timerSets,
+			pageOf: async (slug) => {
+				try {
+					return (await articleTitle(slug)) || slug;
+				} catch {
+					return null;
+				}
+			},
+			mayNot: async (asking) => ((await delegations.store.list()).some((record) => record.childConversationId === asking.id) ? t('委派出去的子任务不能设定时：让派你来的 AI 设') : null),
+		});
+	}
+	/** When each conversation's last turn ended: what it wrote then may be told by the blog watcher a moment after. */
+	const turnEnded = new Map();
+	/**
+	 * Pages changed (the blog watcher's): told the watches of them (watch_page), but not those of a conversation at a
+	 * turn, or just done with one (its own writes).
+	 */
+	const pagesChanged = (changes, pages) =>
+		automations.noted(changes, {
+			pages,
+			busy: (id) => {
+				let state = null;
+				try {
+					state = conversations.get(id).state;
+				} catch {
+					// Not loaded now: not at a turn.
+				}
+				return state === 'running' || state === 'starting' || Date.now() - (turnEnded.get(id) ?? 0) < WATCH_OWN_WRITES;
+			},
+		});
+	/** What a conversation's AI has beyond the notes' operations: its delegation tools and its timers (pi's here, the others' by the MCP). */
+	async function conversationToolsFor(session, options = {}) {
+		return [...(await delegationToolsFor(session, options)), ...timerToolsFor(session, options)];
+	}
 	// 定时任务: kept beside the conversations they go on in (chats/automations.json: the author's, out of the
 	// public repository's git, as chats/ is), not in .retainnote-cache (the code's, thrown away with it). Looked for
 	// once the server listens; the browser tests' only with their stand-in AIs, never a real one.
@@ -494,7 +544,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	};
 	return {
 		/** What the routes are given (routes/index.mjs). */
-		parts: { aiUsage, conversations, delegations, delegationAccess, delegationToolsFor, groupChats, aiServices, deepseekAccount, opencode, acpCatalog, opencodeCredentials, panel, automations, notifier, inbox, aiMessages, assistant, qq, telegram, dailyBrief, interestFinder, memory, memoryDream, chatLibrary, chatFiling, chatDigest, answerFolds, settled, memorySuggest, capabilities, capabilityAudit, markDesktopTurn, isDesktopTurn: (session) => desktopTurns.has(session) && !fromQQ.has(session.id) && !automating.has(session.id), undoCapabilitySetting: settingsCapability.undo, hasCapabilitySettingUndo: settingsCapability.hasUndo, onPageStarted },
+		parts: { aiUsage, conversations, delegations, delegationAccess, delegationToolsFor: conversationToolsFor, groupChats, aiServices, deepseekAccount, opencode, acpCatalog, opencodeCredentials, panel, automations, notifier, inbox, aiMessages, assistant, qq, telegram, dailyBrief, interestFinder, memory, memoryDream, chatLibrary, chatFiling, chatDigest, answerFolds, settled, memorySuggest, capabilities, capabilityAudit, markDesktopTurn, isDesktopTurn: (session) => desktopTurns.has(session) && !fromQQ.has(session.id) && !automating.has(session.id), undoCapabilitySetting: settingsCapability.undo, hasCapabilitySettingUndo: settingsCapability.hasUndo, onPageStarted },
 		/** What runs on its own, begun once the server listens. */
 		start() {
 			if (!testing) memoryDream.start();
@@ -521,6 +571,8 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		},
 		/** The first AI turn takes its own snapshot; warm the checkpoint repository after the page is visible. */
 		onPageStarted,
+		/** Pages changed on disk (the blog watcher's `[{ slug, paths }]`; `pages`: the pages with their parents): the AIs' watches told. */
+		pagesChanged,
 		/** All of it stopped, the conversations closed (an AI left alone would go on writing). */
 		stop() {
 			stopped = true;

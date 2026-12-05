@@ -323,7 +323,7 @@ ACP 进程启动阶段计时默认关闭。临时诊断时以 `RETAINNOTE_ACP_ST
 - **测试**：`tests/retainnote-ops.test.ts`
 
 ### 面板里的 Claude Code、Codex 自动拿到 RetainNote 的工具
-- **怎么用**：支持 MCP 的 ACP 会话新建或恢复时自动拿到笔记搜索、列表、读取和只读控制树工具。写笔记用 `retainnote` 命令。随消息附上的文章会提供标题、slug 和文件路径。
+- **怎么用**：支持 MCP 的 ACP 会话新建或恢复时自动拿到笔记搜索、列表、读取、读数据库（`read_database`）和只读控制树工具，以及凭这个对话的令牌用的委派工具和定时工具（`set_timer`、`watch_page`、`list_timers`、`cancel_timer`）。写笔记、改数据库用 `retainnote` 命令。随消息附上的文章会提供标题、slug 和文件路径。
 - **代码**：`src/retainnote/server/ai/assemble.mjs`（`mcpServersOf`）；`bin/retainnote-mcp.mjs`（`RETAINNOTE_MCP_PANEL_READ_ONLY`）；`src/retainnote/server/routes/control-tree.mjs`
 - **测试**：`src/retainnote/server/ai/assemble.test.mjs`；`tests/retainnote-ops.test.ts`
 
@@ -336,6 +336,16 @@ ACP 进程启动阶段计时默认关闭。临时诊断时以 `RETAINNOTE_ACP_ST
 - **怎么用**：`notes.create`、`notes.update` 要带幂等 key，重试同一请求不会建出两篇；每次成功、失败记进笔记缓存里的审计日志（不记正文和标题）。
 - **代码**：`src/retainnote/ops/idempotency-ledger.mjs`；`src/retainnote/ops/mcp-audit.mjs`；`bin/retainnote-mcp.mjs`
 - **测试**：`src/retainnote/ops/idempotency-ledger.test.mjs`；`src/retainnote/ops/mcp-audit.test.mjs`
+
+### AI 读、改数据库
+- **怎么用**：AI 用 `read_database` 读一个数据库：列（名字、类型、选项）、视图、各行的值；可以按视图读，也可以临时给条件（`where`）、排序、找字，大的一次读一部分。`set_row_props` 改一行或几行（同一个数据库，最多 100 行）的值，也能改一行的标题：每个值先按列的类型检查（数字、日期 YYYY-MM-DD、勾选……），有一个不对就一行都不改并说原因；单选、多选写了还没有的选项，就加成那一列的选项。`edit_database` 按顺序做几步：加列、改列名（视图里的筛选、排序、分组和各行的值跟着改）、删列、改类型、加选项、改数据库的名字、加一行、删一行（进回收站）；有一步不行就全部不改，说是第几步。写法和作者在表格里改一样（`Databases` 的 `setValues`、`setConfig`、`changeColumns`、`addRow`），改之前的版本存进历史；RetainNote 里开着的数据库跟着重读。pi 直接有这三个工具；面板里的 Claude Code、Codex 经 MCP 有 `read_database`，改用 `retainnote set-row-props`、`retainnote edit-database`。借鉴 Ramet 的 `read_collection`、`set_props`、`edit_collection`。
+- **代码**：`src/retainnote/server/articles/database-tools.mjs`（`pickedRows`、`checkedValue`、`plannedEdits`）；`src/retainnote/ops/retainnote-ops.mjs`（`readDatabase`、`setRowProps`、`editDatabase`）；`src/retainnote/ops/operations.mjs`；`src/retainnote/editor/database/database-changes.ts`、`src/retainnote/wiring/disk-changes.ts`、`src/retainnote/editor/database/DatabaseLinked.tsx`（开着的数据库重读）
+- **测试**：`src/retainnote/server/articles/database-tools.test.mjs`；`tests/database-changes.test.ts`；`tests/e2e/database-block.spec.ts`（「an AI’s set_row_props and edit_database」）；`src/retainnote/server/routes/agent-delegation.test.mjs`
+
+### AI 给自己设定时、盯着页面
+- **怎么用**：对话里的 AI 用 `set_timer` 给自己设一个定时：过多少分钟、某个时间一次，或每天、每周、每隔几小时；到点时 RetainNote 在设它的那个对话里发一条「[定时提醒] …」叫它接着做（对话正忙就等它做完，最多半小时）。`watch_page` 盯着一页（默认连下面的页面，比如数据库的各行）：有改动、停手几分钟后在对话里发「[页面有改动] …」，写着哪些页面改了；这个对话自己做事时改的不算。`list_timers` 列出、`cancel_timer` 取消（只能动自己对话的）。它们都在「对话记录 › 定时任务」里，标着「AI 自己设的」，能立即运行、暂停、删除、打开那个对话；结果和别的定时任务一样告诉你（没新东西的 `[quiet]` 不打扰）。防止停不下来：一个对话同时最多 5 个没到点的定时、盯 5 处，所有对话加起来 40 个，一个对话一天最多设 20 个；最早 1 分钟后、最远 90 天，重复的最多每小时一次；只读的对话、委派出去的子 AI 不能设；设它的对话删了，定时停用。pi 直接有这些工具，面板里的 Claude Code、Codex 经 RetainNote 的 MCP（和委派工具一样凭这个对话的令牌，只在它做事时能用）。借鉴 Ramet 的 `set_timer`、`watch_page`。
+- **代码**：`src/retainnote/server/ai/timer-tools.mjs`（`createTimerTools`、`timerRule`、`TIMER_LIMITS`）；`src/retainnote/server/ai/automations.mjs`（`create` 的 `timer`、`noted`）；`src/retainnote/server/ai/schedule.mjs`（`once`、`watch`）；`src/retainnote/server/ai/automation-dispatch.mjs`（`timerDispatch`、`timerPrompt`）；`src/retainnote/server/ai/assemble.mjs`（`timerToolsFor`、`pagesChanged`）；`src/plugins/retainnote-dev.mjs`（页面改动告诉盯着的）；`src/retainnote/shell/dialogs/AutomationsDialog.tsx`
+- **测试**：`src/retainnote/server/ai/timer-tools.test.mjs`；`src/retainnote/server/routes/agent-delegation.test.mjs`（「an AI’s own timers by the MCP」）；`src/retainnote/server/ai/assemble.test.mjs`；`tests/e2e/automations.spec.ts`（「an AI’s own timer and watched page」）
 
 ### AI 主动告诉你、读别的对话
 - **怎么用**：AI 用 `retainnote tell`（`tell_author`）把一件事放进 RetainNote 的「助手」，你不在电脑前时发到 QQ 或 Telegram；用 `read_conversation` 读另一个 AI 对话最近几轮。

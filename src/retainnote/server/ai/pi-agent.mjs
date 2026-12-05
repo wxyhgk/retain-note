@@ -80,10 +80,10 @@ const thinkingNames = () => ({ off: t('不思考'), minimal: t('最少'), low: t
 /** What each of pi's tools does, as ACP says it; the RetainNote's operations too. */
 const KINDS = {
 	read: 'read', ls: 'read', write: 'edit', edit: 'edit', bash: 'execute', grep: 'search', find: 'search',
-	list_pages: 'read', page_tree: 'read', read_page: 'read', list_trash: 'read', list_history: 'read', read_history: 'read', git_status: 'read', check_page: 'read', preview_page: 'read', check_widgets: 'read', list_apps: 'read', app_status: 'read', list_repos: 'read', show_picture: 'read',
+	list_pages: 'read', page_tree: 'read', read_page: 'read', list_trash: 'read', list_history: 'read', read_history: 'read', git_status: 'read', check_page: 'read', preview_page: 'read', check_widgets: 'read', list_apps: 'read', app_status: 'read', list_repos: 'read', show_picture: 'read', read_database: 'read',
 	search_pages: 'search', search_passages: 'search', semantic_search: 'search', backlinks: 'search', search_drive: 'search', web_search: 'search', web_fetch: 'fetch',
 	read_conversation: 'read', tell_author: 'other',
-	create_page: 'edit', clip_url: 'edit', add_repo: 'edit', create_repo: 'edit', remove_repo: 'edit', update_page: 'edit', move_page: 'edit', rename_page: 'edit', split_page: 'edit', merge_page: 'edit', restore_page: 'edit',
+	create_page: 'edit', clip_url: 'edit', add_repo: 'edit', create_repo: 'edit', remove_repo: 'edit', update_page: 'edit', create_database: 'edit', set_row_props: 'edit', edit_database: 'edit', move_page: 'edit', rename_page: 'edit', split_page: 'edit', merge_page: 'edit', restore_page: 'edit',
 };
 /** The kinds of tool a session that only reads may use. */
 const LOOKING = new Set(['read', 'search', 'fetch']);
@@ -93,7 +93,7 @@ const operationNames = () => ({
 	update_page: t('改页面'), move_page: t('移动页面'), rename_page: t('改页面的文件夹名'), split_page: t('拆出子页面'), merge_page: t('并入上级页面'), delete_page: t('删页面'),
 	list_trash: t('看回收站'), restore_page: t('恢复页面'), check_page: t('检查页面'), preview_page: t('看页面怎么显示'), check_widgets: t('运行交互模块看看'), list_apps: t('列出小程序'), app_status: t('看小程序的状态'), list_repos: t('列出代码仓库'), add_repo: t('添加代码仓库'), create_repo: t('新建代码仓库'), remove_repo: t('从代码仓库移除'), publish_page: t('发布页面'), unpublish_page: t('取消发布'), commit_page: t('提交页面'),
 	git_status: t('看 git 状态'), list_history: t('看历史版本'), read_history: t('读历史版本'), search_drive: t('搜资料库'), show_picture: t('给作者看图'),
-	clip_url: t('剪藏网页'), web_fetch: t('读网页'), web_search: t('搜网页'), read_conversation: t('读对话'), tell_author: t('告诉作者'),
+	clip_url: t('剪藏网页'), create_database: t('新建数据库'), read_database: t('读数据库'), set_row_props: t('改数据库的值'), edit_database: t('改数据库'), web_fetch: t('读网页'), web_search: t('搜网页'), read_conversation: t('读对话'), tell_author: t('告诉作者'),
 });
 /**
  * The RetainNote's operations as pi's tools, on the project `cwd` (blog/) is in; and show_picture. `env`: its

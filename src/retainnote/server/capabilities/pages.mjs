@@ -5,8 +5,8 @@ import { OPERATIONS } from '../../ops/operations.mjs';
 const MAX_PAGES = 50;
 const MAX_TEXT = 50_000;
 
-const READS = ['page_tree', 'search_pages', 'backlinks', 'list_trash', 'check_page', 'list_history', 'read_history'];
-const WRITES = ['create_page', 'edit_page', 'update_page', 'move_page', 'rename_page', 'split_page', 'merge_page', 'delete_page', 'restore_page', 'create_database', 'publish_page', 'unpublish_page', 'commit_page'];
+const READS = ['page_tree', 'search_pages', 'backlinks', 'list_trash', 'check_page', 'list_history', 'read_history', 'read_database'];
+const WRITES = ['create_page', 'edit_page', 'update_page', 'move_page', 'rename_page', 'split_page', 'merge_page', 'delete_page', 'restore_page', 'create_database', 'set_row_props', 'edit_database', 'publish_page', 'unpublish_page', 'commit_page'];
 
 /**
  * `openPage` (open-page.mjs): what the author has open now, a state to read (/pages/open), for an AI to know what

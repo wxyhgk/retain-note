@@ -593,9 +593,9 @@
 - **测试**：`tests/e2e/memory-suggest.spec.ts`
 
 ### 定时任务
-- **怎么用**：「对话记录 › 定时任务…」新建一个到点就发给 AI 的话（比如每天早上看新论文），能立即运行、暂停、看运行记录；没找到新东西的回答只留一行灰字「查过了，没有新东西」。
+- **怎么用**：「对话记录 › 定时任务…」新建一个到点就发给 AI 的话（比如每天早上看新论文），能立即运行、暂停、看运行记录；没找到新东西的回答只留一行灰字「查过了，没有新东西」。AI 在对话里给自己设的定时、盯着的页面（`set_timer`、`watch_page`，见 [ai-setup.md](ai-setup.md)）也列在这里，标着「AI 自己设的」，「打开对话」到设它的那个对话，不能在表单里改。
 - **代码**：`src/retainnote/shell/dialogs/AutomationsDialog.tsx`、`src/retainnote/ai/automations/schedule-rules.ts`、`src/retainnote/ai/panel/Items.tsx`（`QuietAnswer`）
-- **测试**：`tests/e2e/automations.spec.ts`
+- **测试**：`tests/e2e/automations.spec.ts`；`src/retainnote/server/ai/automations.test.mjs`；`src/retainnote/server/ai/timer-tools.test.mjs`
 
 ## 别处的「问 AI」
 
