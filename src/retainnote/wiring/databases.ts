@@ -1,7 +1,10 @@
 import { parseRetainNoteDocument } from '@blog/document/parse.ts';
 import { t } from '@blog/i18n/index.mjs';
-import { addDatabaseRow, articleFileUrl, changeDatabaseColumns, createDatabase, databaseInfo, databaseRows, detachDatabase, getArticle, listTemplates, setArticleParent, setDatabaseConfig, setDatabaseTitle, setDatabaseValue, setDatabaseValues } from '../api/client';
+import { addDatabaseRow, aiColumnStatus, articleFileUrl, cancelAiColumn, changeDatabaseColumns, fillAiColumn, createDatabase, databaseInfo, databaseRows, detachDatabase, getArticle, listTemplates, setArticleParent, setDatabaseConfig, setDatabaseTitle, setDatabaseValue, setDatabaseValues } from '../api/client';
 import { showToast } from '../common/toast';
+import { watchAiColumns } from '../common/disk-events';
+import { RetainNoteApiError } from '../api/http';
+import { openSettings } from '../shell/dialogs/ask';
 import { setDatabaseSpace } from '../editor/database/database-block';
 import { setDatabaseDrop } from '../editor/database/database-drop';
 import { within } from '../pages/tree/page-tree';
@@ -79,6 +82,22 @@ export function wireDatabases(retainnote: RetainNote, peekEditor: ReturnType<typ
 			rowBody: async (row) => parseRetainNoteDocument((await getArticle(row)).source).body.raw,
 			fileUrl: (row, src) => articleFileUrl(row, src),
 			writeRow: peekEditor,
+			// AI 列 (server/articles/ai-columns.mjs): filled on the server by the cheap model; none chosen, said so with the way to one.
+			ai: {
+				status: () => aiColumnStatus(slug),
+				async fill(asked) {
+					try {
+						return await fillAiColumn(slug, asked);
+					} catch (error) {
+						if (!(error instanceof RetainNoteApiError) || error.code !== 'no-model') throw error;
+						showToast(error.message, { error: true, action: { label: t('去填 key'), run: () => openSettings('auto', 'cheap-model') } });
+						return null;
+					}
+				},
+				cancel: async (column) => void (await cancelAiColumn(slug, column)),
+				watch: (onEvent, again) => watchAiColumns((event) => event.database === slug && onEvent(event), again),
+				chooseModel: () => openSettings('auto', 'cheap-model'),
+			},
 		}),
 		info: (slug) => databaseInfo(slug),
 		saveConfig: async (slug, config) => void (await trackWrite(() => setDatabaseConfig(slug, config))),

@@ -6,6 +6,7 @@ import { cn } from '@retainnote/lib/utils';
 import { boardLists, calcKinds, calcName, calculate, DEFAULT_WIDTH, filterOps, shown, TITLE, TITLE_WIDTH, type Column, type Row } from '@blog/database/config.ts';
 import { CellField, DatePicker, DateText, MenuLine, MenuRow, OptionPicker, Pill, Pop, TYPE_ICONS, TypeList, typeName } from './database-parts';
 import type { Database, Spot } from './DatabaseView';
+import { AiCell, AiColumnSettings } from './database-ai';
 import { cellsOf, copiedText, pastedValue, tableText } from '@blog/database/clipboard.ts';
 
 /** What a row or a column being dragged carries (its folder name, its name). */
@@ -316,7 +317,7 @@ function ColumnHead({ column, database, resize, width }: { column: Column; datab
 			<Pop
 				open={open}
 				onOpenChange={(next) => database.setMenuFor(next ? column.name : null)}
-				width={240}
+				width={column.type === 'ai' ? 300 : 240}
 				trigger={
 					<button type="button" className="db-th-button" data-column-head={column.name}>
 						<Icon aria-hidden />
@@ -338,8 +339,16 @@ function ColumnMenu({ column, database, close }: { column: Column; database: Dat
 	const typed = useRef(name);
 	typed.current = name;
 	const field = useRef<HTMLInputElement>(null);
-	// Closed with a name typed and not yet kept: kept.
-	useEffect(() => () => void (typed.current.trim() && typed.current.trim() !== column.name && database.renameColumn(column, typed.current)), []);
+	/** An AI column's instruction typed and not yet kept (AiColumnSettings). */
+	const prompt = useRef<string | null>(null);
+	// Closed with a name or an instruction typed and not yet kept: kept (the instruction first, under the name it had).
+	useEffect(
+		() => () => {
+			if (prompt.current !== null) database.setAiPrompt(column.name, prompt.current);
+			if (typed.current.trim() && typed.current.trim() !== column.name) database.renameColumn(column, typed.current);
+		},
+		[],
+	);
 	useEffect(() => field.current?.select(), []);
 	const at = database.config.columns.findIndex((each) => each.name === column.name);
 	const Icon = TYPE_ICONS[column.type];
@@ -395,6 +404,20 @@ function ColumnMenu({ column, database, close }: { column: Column; database: Dat
 			>
 				{t('类型')}
 			</MenuRow>
+			{column.type === 'ai' && (
+				<>
+					<MenuLine />
+					<AiColumnSettings
+						column={column}
+						database={database}
+						draft={prompt}
+						commitName={() => {
+							const to = typed.current.trim();
+							return to && to !== column.name && database.renameColumn(column, to) ? to : column.name;
+						}}
+					/>
+				</>
+			)}
 			<MenuLine />
 			<SortAndFilter database={database} name={column.name} close={close} />
 			<MenuRow icon={WrapText} onClick={() => database.wrapColumn(column, !column.wrap)} note={column.wrap ? <Check aria-hidden /> : null} data-database-wrap={column.name}>
@@ -661,6 +684,7 @@ export function Cell({ row, column, database }: { row: Row; column: Column; data
 			</div>
 		);
 	}
+	if (column.type === 'ai') return <AiCell row={row} column={column} database={database} />;
 	return (
 		<div role="button" tabIndex={-1} className={cn('db-cell', column.type === 'number' && 'is-number')} data-database-cell onClick={() => database.setEditing({ slug: row.slug, column: column.name })}>
 			{column.type === 'url' && typeof value === 'string' && value ? (
@@ -710,7 +734,7 @@ function useTableKeys(database: Database, rows: Row[], columns: Column[]) {
 		const column = columnNamed(spot.column);
 		const row = rows.find((each) => each.slug === spot.slug);
 		if (!row) return;
-		if (!column || column.type === 'text' || column.type === 'number' || column.type === 'url') database.setEditing({ ...spot, ...(initial !== undefined ? { initial } : {}) });
+		if (!column || column.type === 'text' || column.type === 'number' || column.type === 'url' || column.type === 'ai') database.setEditing({ ...spot, ...(initial !== undefined ? { initial } : {}) });
 		else if (column.type === 'checkbox') {
 			if (initial === undefined || initial === ' ') void database.setValue(row, column, row.props[column.name] !== true);
 		} else if (initial === undefined) database.setPicking(spot);
@@ -838,7 +862,7 @@ function useTableKeys(database: Database, rows: Row[], columns: Column[]) {
 			} else if (event.key.length === 1) {
 				// A key typed on a cell of words: typed in, beginning with it.
 				const column = columnNamed(spot.column);
-				if (column && column.type !== 'text' && column.type !== 'number' && column.type !== 'url') return;
+				if (column && column.type !== 'text' && column.type !== 'number' && column.type !== 'url' && column.type !== 'ai') return;
 				event.preventDefault();
 				begin(spot, event.key);
 			}

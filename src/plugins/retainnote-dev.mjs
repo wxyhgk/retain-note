@@ -12,6 +12,8 @@ import { NotesIndex } from '../retainnote/server/articles/notes-index.mjs';
 import { Repositories } from '../retainnote/server/repos/repositories.mjs';
 import { RemoteAccess } from '../retainnote/server/remote/remote-access.mjs';
 import { BlogWatcher } from '../retainnote/server/articles/blog-watcher.mjs';
+import { Databases } from '../retainnote/server/articles/databases.mjs';
+import { AiColumns } from '../retainnote/server/articles/ai-columns.mjs';
 import { textIndexFile } from '../retainnote/server/articles/text-index.mjs';
 import { DiskBackups } from '../retainnote/server/articles/disk-backups.mjs';
 import { ToReview } from '../retainnote/server/articles/to-review.mjs';
@@ -427,6 +429,13 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 			server.httpServer?.on('upgrade', (request, socket, head) => liveArticles.upgrade(request, socket, head));
 			server.httpServer?.on('close', () => void liveArticles.close());
 
+			// 数据库 (databases.mjs), one for the routes and AI 列 (ai-columns.mjs: a column whose cells the cheap model fills,
+			// again by itself once a row changes; the browser tests' only of a model on this machine).
+			const databases = new Databases({ articles, history, site });
+			const aiColumns = new AiColumns({ databases, articles, settingsFile, localOnly: Boolean(testBlogRoot) });
+			const unwatchAiColumns = aiColumns.watch(watcher);
+			server.httpServer?.on('close', () => unwatchAiColumns());
+
 			const api = retainnoteApi({
 				startupReady,
 				site,
@@ -480,6 +489,8 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 				semantic,
 				mods,
 				liveArticles,
+				databases,
+				aiColumns,
 			});
 
 			server.middlewares.use(async (request, response, next) => {

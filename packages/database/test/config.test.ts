@@ -164,3 +164,16 @@ test('a gallery: its cover (the page’s picture, a 网址 column’s, none) and
 	// Its cover column renamed with the column.
 	assert.deepEqual(renamedInViews([{ ...gallery, cover: { column: '图' } }], '图', '结构图')[0]!.cover, { column: '结构图' });
 });
+
+test('an AI column keeps its instruction and 自动更新 (the database’s, in one view or several); other kinds have none', () => {
+	const one = readConfig(JSON.stringify({ columns: [{ name: '结论', type: 'ai', prompt: '  用一句话总结  ', auto: true, width: 300 }, { name: '备注', type: 'text', prompt: '不算', auto: true }, { name: '空的', type: 'ai', prompt: ' ', auto: 'yes' }] }));
+	assert.deepEqual(one.columns, [{ name: '结论', type: 'ai', prompt: '用一句话总结', auto: true, width: 300 }, { name: '备注', type: 'text' }, { name: '空的', type: 'ai' }]);
+	const again = readConfig(writeConfig(one));
+	assert.deepEqual(again.columns, one.columns);
+	// Several views: the instruction kept with the column, the width with its view.
+	const two = readConfig(writeConfig({ ...one, views: [...one.views, newView(one, 'gallery', '画廊')] }));
+	assert.equal(two.views.length, 2);
+	assert.deepEqual(two.columns[0], { name: '结论', type: 'ai', prompt: '用一句话总结', auto: true, width: 300 });
+	assert.deepEqual(switchView(two, 1).columns[0], { name: '结论', type: 'ai', prompt: '用一句话总结', auto: true });
+	assert.ok(readConfig(JSON.stringify({ columns: [{ name: 'x', type: 'ai', prompt: 'a'.repeat(3000) }] })).columns[0]!.prompt!.length === 2000);
+});

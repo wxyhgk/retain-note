@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Calendar, ChevronLeft, ChevronRight, CircleChevronDown, Ellipsis, GripVertical, Hash, Link as LinkIcon, SquareCheck, Tags, Trash2, Type, X, type LucideIcon } from 'lucide-react';
+import { Calendar, ChevronLeft, ChevronRight, CircleChevronDown, Ellipsis, GripVertical, Hash, Link as LinkIcon, Sparkles, SquareCheck, Tags, Trash2, Type, X, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
@@ -17,6 +17,7 @@ export const TYPE_ICONS: Record<ColumnType | 'title', LucideIcon> = {
 	date: Calendar,
 	checkbox: SquareCheck,
 	url: LinkIcon,
+	ai: Sparkles,
 };
 
 export function typeName(type: ColumnType): string {
@@ -28,6 +29,7 @@ export function typeName(type: ColumnType): string {
 		date: t('日期'),
 		checkbox: t('勾选'),
 		url: t('网址'),
+		ai: t('AI'),
 	}[type];
 }
 

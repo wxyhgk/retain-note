@@ -1,4 +1,4 @@
-import { COLUMN_TYPES, filterOps, hasOptions, keptViews, readConfig, renamedInViews, showView, TITLE, viewName, visibleRows, writeConfig } from '@blog/database/config.ts';
+import { COLUMN_TYPES, filterOps, hasOptions, keptViews, ownColumn, readConfig, renamedInViews, showView, TITLE, viewName, visibleRows, writeConfig } from '@blog/database/config.ts';
 import { t } from '@blog/i18n/index.mjs';
 
 /**
@@ -83,7 +83,8 @@ function viewIndex(config, asked) {
 /** What read_database says of a database's columns and views. */
 export function described(config) {
 	return {
-		columns: config.columns.map(({ name, type, options }) => ({ name, type, ...(options ? { options } : {}) })),
+		// An AI column's instruction and 自动更新 too (ownColumn).
+		columns: config.columns.map(ownColumn),
 		views: keptViews(config).map((view) => ({
 			...(view.id ? { id: view.id } : {}),
 			name: viewName(view),
@@ -246,7 +247,7 @@ function existing(config, asked) {
 export function plannedEdits(config, rows, steps) {
 	if (!Array.isArray(steps) || !steps.length) throw refuse(t('ops 要写成步骤的列表，至少一步'));
 	if (steps.length > CHANGED_MAX) throw refuse(t('一次最多 {count} 步', { count: CHANGED_MAX }));
-	const original = config.columns.map(({ name, type, options }) => ({ name, type, ...(options ? { options } : {}) }));
+	const original = config.columns.map(ownColumn);
 	let columns = original;
 	let views = keptViews(config);
 	/** What each column now was called before these steps (null: one added by them). */

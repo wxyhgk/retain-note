@@ -18,7 +18,7 @@ import { articleGlance, headingAnchors } from '@blog/markdown/articles/heading-a
  * @param {import('../api.mjs').RetainNoteApi} api
  * @param {import('./index.mjs').RetainNote} retainnote
  */
-export function articleRoutes(api, { site, blogRoot, articles, articleFilesText, history, manager, articleGit, library, codeFiles, watcher, appChanges, notesIndex, templates, semantic, conversations, chatDigest, chatLibrary, inbox, toReview, appearanceSettings, authorPrefs, devicesHere, openPage, mods, liveArticles }) {
+export function articleRoutes(api, { site, blogRoot, articles, databases: sharedDatabases, aiColumns, articleFilesText, history, manager, articleGit, library, codeFiles, watcher, appChanges, notesIndex, templates, semantic, conversations, chatDigest, chatLibrary, inbox, toReview, appearanceSettings, authorPrefs, devicesHere, openPage, mods, liveArticles }) {
 	/** Who wrote each page's last version through the RetainNote (its page here or on another device). */
 	const writers = new LastWriters();
 	// What changes in blog/, as server-sent events: `data: [{"slug":"note","paths":["index.md"]}]`; a page app's
@@ -53,6 +53,8 @@ export function articleRoutes(api, { site, blogRoot, articles, articleFilesText,
 			if (toReview) stops.push(toReview.subscribe((event) => send(event, 'review')));
 			// 改装 (mods/mods.mjs), `event: mods`: some changed, turned on or off (`{"names":["save-note"]}`): the page loads them again.
 			if (mods) stops.push(mods.subscribe((event) => send(event, 'mods')));
+			// AI 列 (articles/ai-columns.mjs), `event: ai-column`: a cell being filled, filled (`value`), failed (`error`), let go.
+			if (aiColumns) stops.push(aiColumns.subscribe((event) => send(event, 'ai-column')));
 			return () => stops.forEach((stop) => stop());
 		}), { streams: true });
 
@@ -112,7 +114,8 @@ export function articleRoutes(api, { site, blogRoot, articles, articleFilesText,
 	// settings, title and icon (asked by a block showing it in another page), its settings changed there; its rows, one
 	// value or title set, a row made, columns renamed, taken away, of another kind, a choice renamed or taken away, in
 	// every row; a block from before databases were pages made one (`detach`), all of them as the server starts.
-	const databases = new Databases({ articles, history, site });
+	// The server's own when given (AI 列 writes through it too: one queue of writes per page).
+	const databases = sharedDatabases ?? new Databases({ articles, history, site });
 	const migrated = databases.migrate().catch((error) => console.error(t('没能把旧的数据库块改成数据库页面：{error}', { error: error instanceof Error ? error.message : String(error) })));
 	api.post('/databases', async ({ json }) => {
 		const asked = await json();
@@ -143,6 +146,25 @@ export function articleRoutes(api, { site, blogRoot, articles, articleFilesText,
 		const slug = freeSlug(new Set((await articles.list()).map((article) => article.slug)));
 		const made = asked.template ? await templates.render(String(asked.template), { title: String(asked.title ?? '') }) : null;
 		return reply(201, await databases.addRow(params.slug, { slug, title: made?.title ?? String(asked.title ?? ''), props: asked.props ?? {}, body: made?.body ?? '' }));
+	});
+	// AI 列 (ai-columns.mjs): what is being filled and whether there is a model; a column filled (its empty cells, all of
+	// them, some rows); its filling stopped.
+	const noAiColumns = () => refuse(503, t('这个服务器上不能用 AI 列'));
+	api.get('/databases/:slug/ai-columns', async ({ params }) => {
+		if (!aiColumns) throw noAiColumns();
+		return aiColumns.status(params.slug);
+	});
+	api.post('/databases/:slug/ai-columns/fill', async ({ params, json }) => {
+		if (!aiColumns) throw noAiColumns();
+		const asked = (await json()) ?? {};
+		const scope = asked.scope === 'all' || asked.scope === 'rows' ? asked.scope : 'empty';
+		const rows = Array.isArray(asked.rows) ? asked.rows.filter((row) => typeof row === 'string') : [];
+		return aiColumns.fill(params.slug, { column: String(asked.column ?? ''), ...(typeof asked.prompt === 'string' ? { prompt: asked.prompt } : {}), scope, rows });
+	});
+	api.post('/databases/:slug/ai-columns/cancel', async ({ params, json }) => {
+		if (!aiColumns) throw noAiColumns();
+		const asked = (await json()) ?? {};
+		return aiColumns.cancel(params.slug, typeof asked.column === 'string' && asked.column ? asked.column : null);
 	});
 	api.post('/databases/:slug/columns', async ({ params, json }) => {
 		const asked = await json();
