@@ -19,12 +19,16 @@ function plainFileName(name) {
 	return basename(String(name ?? '')).replace(/[\u0000-\u001f/\\:]/gu, '_').trim();
 }
 
-/** The pictures kept for it (keepPicture), read to be sent: those not of its folder left out. */
-export function picturesOf(page, paths) {
-const folder = page ? join(dirname(page), 'ai', 'pictures') : null;
+/** Picture uploads belonging to this conversation. */
+export function picturePathsOf(page, paths) {
+	const folder = page ? join(dirname(page), 'ai', 'pictures') : null;
 	if (!folder || !Array.isArray(paths)) return [];
-	return paths
-		.filter((path) => typeof path === 'string' && dirname(path) === folder)
+	return paths.filter((path) => typeof path === 'string' && dirname(path) === folder && Object.hasOwn(PICTURE_TYPES, path.split('.').pop()));
+}
+
+/** The pictures kept for it (keepPicture), read to be sent. */
+export function picturesOf(page, paths) {
+	return picturePathsOf(page, paths)
 		.map((path) => ({ path, data: readFileSync(path).toString('base64'), mimeType: PICTURE_TYPES[path.split('.').pop()] ?? 'image/png' }));
 }
 

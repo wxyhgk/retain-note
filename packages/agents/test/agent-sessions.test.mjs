@@ -13,6 +13,28 @@ import { TurnCheckpoints } from '../turn-checkpoints.mjs';
 const standIn = fileURLToPath(new URL('../../../tests/e2e/fake-agents/claude-agent-acp', import.meta.url));
 const agent = { id: 'claude', name: 'Claude', acp: standIn };
 
+test('an attachment-only prompt reaches ACP and is kept in the transcript', { timeout: 10_000 }, async (t) => {
+	const cwd = await mkdtemp(join(tmpdir(), 'agent-attachment-prompt-'));
+	const sessions = new AgentSessions({ binFolder: cwd, store: new ChatStore(join(cwd, 'chats')) });
+	t.after(async () => {
+		sessions.closeAll();
+		await rm(cwd, { recursive: true, force: true });
+	});
+	const session = await sessions.start({ agent, cwd });
+	const image = session.keepPicture(await readFile(new URL('../../../tests/e2e/fixtures/plot.png', import.meta.url)), 'image/png');
+	assert.throws(() => session.prompt('', {}, { pictures: [join(cwd, 'foreign.png')] }), { statusCode: 400 });
+	session.prompt('', {}, { pictures: [image] });
+	await new Promise((done) => {
+		const stop = session.subscribe((event) => {
+			if (event.type !== 'session' || session.state !== 'idle') return;
+			stop();
+			done();
+		});
+	});
+	assert.deepEqual(session.items.find((item) => item.kind === 'user')?.pictures, [image]);
+	assert.match(session.items.find((item) => item.kind === 'message')?.text ?? '', /看到 1 张图/u);
+});
+
 test('a conversation keeps its Pi shell sandbox choice in its record and summary', async (t) => {
 	const cwd = await mkdtemp(join(tmpdir(), 'agent-sandbox-choice-'));
 	t.after(() => rm(cwd, { recursive: true, force: true }));

@@ -126,3 +126,23 @@ test('助手: what is said from the phone’s QQ is in its conversation, said to
 	await page.waitForTimeout(500);
 	expect(qq.state.sent.length).toBe(sent);
 });
+
+test('助手 sends an image and a file without requiring a caption', async ({ page }) => {
+	await openRetainNote(page);
+	await page.locator('#open-assistant').click();
+	const chat = view(page);
+	const attach = async (name: string, mimeType: string, buffer: Buffer) => {
+		const chooser = page.waitForEvent('filechooser');
+		await chat.getByRole('button', { name: '附上文件', exact: true }).click();
+		await (await chooser).setFiles({ name, mimeType, buffer });
+		await expect(chat.locator('.ai-context').locator(mimeType.startsWith('image/') ? '.ai-picture-chip' : '.ai-paste-chip').last()).toBeVisible();
+		await chat.getByRole('button', { name: '发送', exact: true }).click();
+	};
+	const image = readFileSync(new URL('./fixtures/plot.png', import.meta.url));
+	await attach('plot.png', 'image/png', image);
+	await expect(chat.locator('.ai-message').last()).toContainText('看到 1 张图（image/png）');
+	await expect.poll(() => chat.locator('.ai-user-picture').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+	await expect(chat.locator('.ai-send.is-stop')).toHaveCount(0);
+	await attach('input.txt', 'text/plain', Buffer.from('fixture attachment'));
+	await expect(chat.locator('.ai-message').last()).toContainText('读到 input.txt：fixture attachment');
+});

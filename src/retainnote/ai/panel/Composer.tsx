@@ -316,7 +316,7 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 	const [dismissedSelection, setDismissedSelection] = useState<string | null>(null);
 	const running = conversation?.state === 'running';
 	/** Something to send: words, or what goes with them. */
-	const typed = draft.trim().length > 0 || pastes.length > 0;
+	const typed = Boolean(draft.trim() || pastes.length || pictures.length || files.length);
 	/** What the AI waits for the author to answer above the input: what is typed goes to it (panel-state.ts answerTyped). */
 	const asking = waitingAsk(conversation, state.items);
 	const root = useRef<HTMLDivElement>(null);

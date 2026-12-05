@@ -515,7 +515,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 	async function submit(queue = false): Promise<void> {
 		const { draft, pictures, files, quotes, pastes, chats, note } = get();
 		const text = draft.trim();
-		if (!text && !pastes.length) return;
+		if (!text && !pastes.length && !pictures.length && !files.length) return;
 		// /goal: the RetainNote's, not the AI's (its goal set, shown, paused…), whether or not it is at work.
 		const goalAsked = /^\/goal(?:\s+([\s\S]*))?$/u.exec(text);
 		if (goalAsked) {
