@@ -70,9 +70,19 @@
 - **测试**：`tests/e2e/page-tree.spec.ts`、`tests/e2e/layout.spec.ts`、`tests/e2e/autosave.spec.ts`
 
 ### 页头：图标、封面、标签、简介
-- **怎么用**：标题上方「添加图标」（emoji）、「添加封面」（用页面 img/ 里的图或上传），下面有标签（回车或逗号加一个）、简介；已发布的页面还有发布日期、类型（博客 / 维基）、状态和「撤回」。图标也显示在页面树和常用里。
+- **怎么用**：标题上方「添加图标」「添加封面」，下面有标签（回车或逗号加一个）、简介；已发布的页面还有发布日期、类型（博客 / 维基）、状态和「撤回」。图标也显示在页面树、顶栏的上级路径、⌘K 和常用里。图标和封面怎么选见下面两条。
 - **代码**：`src/retainnote/pages/header/PageHeader.tsx`、`src/retainnote/pages/header/tags.ts`
 - **测试**：`tests/e2e/page-header.spec.ts`、`tests/e2e/properties.spec.ts`
+
+### 选图标：搜 emoji
+- **怎么用**：点「添加图标」（或已有的图标）弹出 emoji 选择器（emoji-mart）：分类、「最近使用」（记在这个浏览器里）、搜索，英文和中文都能搜（「箭」找到 🚀，「显微镜」「microscope」都找到 🔬），能选肤色；上面一行也能直接输入或粘贴一个 emoji 回车（只取第一个，👨‍👩‍👧 这样几个码点拼成的算一个），「移除」去掉图标。选择器和它的数据在第一次打开时才载入，不拖慢开页面；数据随 RetainNote 一起装好，没有网也能用。emoji 用系统自带的字体画，和页面树、顶栏、⌘K、博客里一样。写进属性的是 `icon: "🚀"`。从 Ramet 搬来（2026-12-05）。
+- **代码**：`src/retainnote/pages/header/EmojiPicker.tsx`（按需载入）、`emoji-search.ts`（`addZhKeywords` 把 `emoji-zh.json` 的中文词并进去，`firstEmoji`）、`PageHeader.tsx`（`IconPicker`）
+- **测试**：`tests/e2e/page-look.spec.ts`、`tests/page-look.test.ts`
+
+### 选封面：图库、本页图片、链接，调整位置
+- **怎么用**：「添加封面」或封面上的「更换封面」，三栏：**图库**是随 RetainNote 带的 12 张风景照（CC0），点一张就复制进页面的 `img/cover-<名字>.webp`（已经有就用那一份）；**本页图片**是上传，或用页面 `img/` 里已有的图；**链接**粘贴一个 http(s) 图片地址，下载进页面的 `img/` 再用。封面总是页面自己的文件：没有网也看得到，博客也找得到。封面上「调整位置」后上下拖图片选要显示的部分，「保存位置」记下（「取消」或 Esc 还原）；写在属性 `heroImage` 下面一行 `heroImagePosition: 30`（0 是图片顶端、100 是底端；正中 50 不写，以前的页面没有这一行就是正中）。换一张封面回到正中，移除封面时这一行一起去掉。从 Ramet 搬来（2026-12-05）。
+- **代码**：`src/retainnote/pages/header/PageCover.tsx`（`PageCover`、`CoverPicker`）、`covers.ts`（图库，图在 `covers/`，出处 `covers/NOTICE.txt`）、`cover-position.ts`（`draggedY`）；属性读写 `packages/document/frontmatter.ts`（`coverY` ⇄ `heroImagePosition`）、`src/articles/schemas.mjs`；链接下载用 `POST /articles/:slug/web-picture`
+- **测试**：`tests/e2e/page-look.spec.ts`、`tests/e2e/page-header.spec.ts`、`tests/page-look.test.ts`、`packages/document/test/retainnote-document.test.ts`
 
 ### 反向链接
 - **怎么用**：页头下面一行「↗ N 个页面链接到这里」，点开看是哪几页和链接前后的字。

@@ -12,6 +12,9 @@ export function createArticleFrontmatterSchema(image = null) {
 		pubDate: z.coerce.date(),
 		updatedDate: z.coerce.date().optional(),
 		heroImage: heroImage.optional(),
+		// Which part of the cover shows, from its top (0) to its bottom (100), as dragged in the RetainNote (调整位置): the
+		// cover's `object-position: center <it>%`. None: the middle.
+		heroImagePosition: z.number().min(0).max(100).optional(),
 		// The page's icon: an emoji, shown above the title and in the lists.
 		icon: z.string().trim().min(1).max(16).optional(),
 		// The page uses the full width (tables, long formulas), on the blog and in the RetainNote.
@@ -102,6 +105,8 @@ export function articleProperties(source, fallbackSlug = '') {
 		icon: typeof frontmatter.icon === 'string' ? frontmatter.icon.trim() : '',
 		// The cover, as written: `./img/cover.jpg`.
 		cover: typeof frontmatter.heroImage === 'string' ? frontmatter.heroImage.trim() : '',
+		// Which part of it shows (0 its top, 100 its bottom); none written: the middle.
+		...(typeof frontmatter.heroImagePosition === 'number' && Number.isFinite(frontmatter.heroImagePosition) ? { coverY: Math.min(100, Math.max(0, frontmatter.heroImagePosition)) } : {}),
 		kind: frontmatter.kind === 'wiki' ? 'wiki' : 'post',
 		wide: frontmatter.wide === true,
 		...(frontmatter.numbered === true ? { numbered: true } : {}),
@@ -132,6 +137,7 @@ const PROPERTY_PROBLEMS = Object.freeze({
 	pubDate: '发布日期（pubDate）无效，应写成 2026-10-16',
 	updatedDate: '更新日期（updatedDate）无效，应写成 2026-10-16',
 	heroImage: '封面图（heroImage）应是图片路径',
+	heroImagePosition: '封面位置（heroImagePosition）应是 0 到 100 的数，0 是图片顶端',
 	icon: '图标（icon）应是一个 emoji',
 	tags: '标签（tags）应是列表，如 [DFT, 激发态]',
 	draft: 'draft 只能是 true 或 false',

@@ -7,9 +7,14 @@
 /* The cover spans the page, as on the blog. */
 .page-cover { position: relative; height: 30vh; max-height: 280px; min-height: 160px; overflow: hidden; background: var(--surface-soft); }
 .page-cover[hidden] { display: none; }
-.page-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.page-cover img { width: 100%; height: 100%; object-fit: cover; display: block; user-select: none; }
+/* 调整位置: the picture dragged up and down, its buttons kept in sight, a word on what to do across it. */
+.page-cover.is-moving { cursor: grab; touch-action: none; }
+.page-cover.is-moving:active { cursor: grabbing; }
+.page-cover-hint { position: absolute; top: 50%; left: 50%; padding: 5px 12px; border-radius: var(--retainnote-radius-md); background: rgba(0, 0, 0, 0.55); color: #fff; font-size: var(--retainnote-fs-caption); white-space: nowrap; pointer-events: none; transform: translate(-50%, -50%); }
 .page-cover-actions { position: absolute; right: max(24px, calc(50% - 400px)); bottom: 12px; display: flex; gap: 0; overflow: hidden; border-radius: var(--retainnote-radius-md); background: rgba(255, 255, 255, 0.92); box-shadow: var(--retainnote-shadow-sm); opacity: 0; transition: opacity var(--retainnote-dur-fast) var(--retainnote-ease); }
-.page-cover:hover .page-cover-actions, .page-cover:focus-within .page-cover-actions { opacity: 1; }
+.page-cover:hover .page-cover-actions, .page-cover:focus-within .page-cover-actions, .page-cover.is-moving .page-cover-actions { opacity: 1; }
+html[data-theme='dark'] .page-cover-actions { background: rgba(32, 32, 32, 0.92); }
 .page-cover-actions button { padding: 5px 10px; border: 0; background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; }
 .page-cover-actions button + button { border-left: 1px solid var(--retainnote-line); }
 .page-cover-actions button:hover { background: var(--retainnote-hover); }
@@ -72,19 +77,35 @@ input[type='date'].property-value:hover::-webkit-calendar-picker-indicator, inpu
 .page-backlinks .backlinks-draft { padding: 0 5px; border-radius: var(--retainnote-radius-sm); background: var(--retainnote-selected); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-weight: 400; }
 #property-error[hidden] { display: none; }
 /* The pickers float over the page (a popover: shell/ui). */
-.icon-picker { width: 336px; }
+.icon-picker { width: 352px; }
 .icon-picker-top { display: flex; gap: 6px; margin-bottom: 8px; }
 .icon-picker-top input { flex: 1; min-width: 0; padding: 5px 8px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); outline: none; }
 .icon-picker-top button, .cover-picker-upload { padding: 4px 9px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; }
-.icon-picker-grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 2px; }
-.icon-picker-grid button { width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; font-size: 20px; cursor: pointer; }
-.icon-picker-grid button:hover, .icon-picker-top button:hover, .cover-picker-upload:hover { background: var(--retainnote-hover); }
+/* emoji-mart (EmojiPicker.tsx): its own shadow DOM, styled through its variables; its colours set from the popover's. */
+.icon-picker-host { height: 340px; margin: 0 -8px -8px; }
+.icon-picker-host em-emoji-picker { height: 100%; min-height: 0; --font-family: var(--font-text); --font-size: 13px; --shadow: none; --border-radius: 0; --category-icon-size: 16px; }
+.icon-picker-loading, .icon-picker-error { margin: 8px 0 2px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.icon-picker-error { color: var(--danger); }
+.icon-picker-top button:hover, .cover-picker-upload:hover, .cover-picker-link button:hover:not(:disabled) { background: var(--retainnote-hover); }
 .cover-picker { width: 360px; }
 .cover-picker-note { margin: 10px 0 6px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 .cover-picker-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; max-height: 240px; overflow-y: auto; }
 .cover-picker-grid button { height: 64px; padding: 0; overflow: hidden; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); background: var(--retainnote-card); cursor: pointer; }
 .cover-picker-grid button:hover { outline: 2px solid var(--accent); }
 .cover-picker-grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cover-picker-grid button:disabled { cursor: wait; opacity: 0.6; }
+.cover-picker-gallery { max-height: 300px; }
+.cover-picker-gallery button { height: 58px; }
+.cover-picker-tabs { display: flex; gap: 2px; margin: -2px 0 8px; border-bottom: 1px solid var(--retainnote-line); }
+.cover-picker-tabs button { margin-bottom: -1px; padding: 5px 9px 7px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; }
+.cover-picker-tabs button:hover { color: rgb(var(--gray-dark)); }
+.cover-picker-tabs button[aria-selected='true'] { border-bottom-color: rgb(var(--gray-dark)); color: rgb(var(--gray-dark)); font-weight: 500; }
+.cover-picker-link { display: flex; gap: 6px; }
+.cover-picker-link input { flex: 1; min-width: 0; padding: 5px 8px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); outline: none; }
+.cover-picker-link button { padding: 4px 10px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; }
+.cover-picker-link button:disabled { cursor: default; opacity: 0.5; }
+.cover-picker-status { margin: 8px 0 0; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.cover-picker-status.is-error { color: var(--danger); }
 @media (max-width: 1100px) {
 	.page-head { padding-inline: 64px; }
 }
