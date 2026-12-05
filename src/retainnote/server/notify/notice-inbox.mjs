@@ -23,7 +23,9 @@ import { atomicWriteText } from '../files/atomic-write.mjs';
  * @property {string} body Markdown, short
  * @property {number} at when it came
  * @property {boolean} read
- * @property {string} outcome what the notifier did with it: `sent` (to QQ), `here` (the author at the Mac), `held`, `nowhere`
+ * @property {string} outcome what the notifier did with it: `sent` (to the phone), `here` (the author at the Mac), `held`, `nowhere`
+ * @property {string[]} [channels] where it was sent (or is held for): `qq`, `telegram`; none in those of before
+ *   2026-12-05 (all sent to QQ)
  * @property {string | null} key
  * @property {string | null} conversation the AI panel's conversation it is about
  * @property {string | null} page the page (an article's folder) it is about
@@ -96,13 +98,14 @@ export class NoticeInbox {
 
 	/**
 	 * A notice kept (and followers told), as the notifier handled it (`outcome`); one with a key kept already is not
-	 * kept again (null then). `read`: kept as read (said to the author already, by the page they are at).
+	 * kept again (null then). `read`: kept as read (said to the author already, by the page they are at); `channels`:
+	 * where it is sent.
 	 * @param {import('./notifier.mjs').Notice | { kind: 'settings-change', title: string, body: string, key: string, conversation?: string | null, page?: string | null }} notice
 	 * @param {string} outcome
 	 * @param {{ read?: boolean }} [options]
 	 * @returns {Promise<InboxItem | null>}
 	 */
-	async add(notice, outcome, { read = false } = {}) {
+	async add(notice, outcome, { read = false, channels = [] } = {}) {
 		const item = {
 			id: randomUUID(),
 			kind: String(notice.kind),
@@ -114,6 +117,7 @@ export class NoticeInbox {
 			key: notice.key ?? null,
 			conversation: notice.conversation ?? null,
 			page: notice.page ?? null,
+			...(channels.length ? { channels: channels.map(String) } : {}),
 		};
 		const added = await this.#change((items) => {
 			if (item.key && items.some((each) => each.key === item.key)) return null;

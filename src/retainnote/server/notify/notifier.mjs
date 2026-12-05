@@ -9,7 +9,7 @@ import { atomicWriteText } from '../files/atomic-write.mjs';
  * 主动告诉你: what the RetainNote tells the author of itself, where they are: a calculation over, the AI done or waiting
  * for them, a scheduled task that found something, the morning's 简报, what was found for them. At the Mac, the page
  * says it (its own notices and the Mac's); away from it (no sign of them in the RetainNote for a while), it goes to the
- * channels the author set up (QQ: qq-bot.mjs), each a `send(message)`.
+ * channels the author set up (QQ: qq-link.mjs; Telegram: telegram-link.mjs), each a `send(message)`.
  *
  * - Away: the page tells the server it is being used (`seen`, POST /presence, while it has the focus); none for
  *   `awayAfter` minutes, away. `always`: sent to the channels at the Mac too.
@@ -40,6 +40,7 @@ import { atomicWriteText } from '../files/atomic-write.mjs';
  * @property {boolean} [force] sent whatever the settings (away or not, the kind off, 免打扰): an answer to what the
  *   author asked from the channel itself (QQ), which they are waiting for there; still once per key
  * @property {boolean} [push] meant for the phone (帮我留意's findings: assistant.mjs `push`), taken by every channel
+ * @property {string} [only] sent to this channel alone (a connection test from its settings: `qq`, `telegram`)
  * @property {boolean} [recorded] in the inbox already (one held for 免打扰, sent when they end)
  */
 
@@ -177,13 +178,13 @@ export class Notifier {
 			let until = null;
 			if (!asked && !settings.always && !(await this.away())) outcome = 'here';
 			else {
-				channels = [...this.#channels.values()].filter((channel) => channel.ready() && (channel.accepts?.(notice) ?? true));
+				channels = [...this.#channels.values()].filter((channel) => (!notice.only || channel.name === notice.only) && channel.ready() && (channel.accepts?.(notice) ?? true));
 				until = notice.urgent || asked ? null : inQuiet(quietWindow(settings.quiet), this.now());
 				if (!channels.length) outcome = 'nowhere';
 				else if (notice.key && (await this.#sent()).includes(notice.key)) outcome = 'again';
 				else if (until) outcome = 'held';
 			}
-			if (outcome !== 'again' && !notice.recorded) await this.#record(notice, outcome);
+			if (outcome !== 'again' && !notice.recorded) await this.#record(notice, outcome, outcome === 'sent' || outcome === 'held' ? channels.map((channel) => channel.name) : []);
 			if (outcome === 'held') this.#hold(notice, until);
 			if (outcome !== 'sent') return outcome;
 			if (notice.key) await this.#mark(notice.key);
@@ -203,11 +204,11 @@ export class Notifier {
 		}
 	}
 
-	/** Kept in the inbox, if there is one; never in the way of sending it. */
-	async #record(notice, outcome) {
+	/** Kept in the inbox, if there is one, with the channels it goes to; never in the way of sending it. */
+	async #record(notice, outcome, channels) {
 		if (!this.inbox) return;
 		try {
-			await this.inbox.add(notice, outcome, { read: outcome === 'here' && SAID_BY_THE_PAGE.has(notice.kind) });
+			await this.inbox.add(notice, outcome, { read: outcome === 'here' && SAID_BY_THE_PAGE.has(notice.kind), channels });
 		} catch (error) {
 			console.warn(`[retainnote] inbox: ${error instanceof Error ? error.message : error}`);
 		}

@@ -27,6 +27,7 @@ import { deviceRoutes } from './devices.mjs';
 import { modsRoutes } from './mods.mjs';
 import { ruleExtensionRoutes } from './rule-extensions.mjs';
 import { qqRoutes } from './qq.mjs';
+import { telegramRoutes } from './telegram.mjs';
 import { repoRoutes } from './repos.mjs';
 import { semanticRoutes } from './semantic.mjs';
 import { settingRoutes } from './settings.mjs';
@@ -103,6 +104,7 @@ import { welcomeRoutes } from './welcome.mjs';
  * @property {import('../notify/ai-messages.mjs').AiMessages} aiMessages what an AI writes to the author (tell_author), kept from being too many
  * @property {import('../notify/assistant.mjs').Assistant} assistant 助手: the conversation talked to from the phone or its page, every notice put in it, and what goes back to the phone
  * @property {import('../notify/qq-link.mjs').QQLink} qq the author's QQ bot: one of the assistant's channels
+ * @property {import('../notify/telegram-link.mjs').TelegramLink} telegram the author's Telegram bot: another of them
  * @property {import('../ai/chat-library.mjs').ChatLibrary} chatLibrary 对话的整理: folders of the conversations, each placed (chats/library.json)
  * @property {import('../ai/chat-filing.mjs').ChatFiling} chatFiling 对话整理: conversations titled and filed by a cheap model, old ones archived
  * @property {import('../ai/chat-digest.mjs').ChatDigest} chatDigest 要点: what each conversation came to, made once it settles (kept in chats/library.json)
@@ -152,6 +154,7 @@ export function retainnoteApi(retainnote) {
 	notifyRoutes(api, retainnote);
 	assistantRoutes(api, retainnote);
 	qqRoutes(api, retainnote);
+	telegramRoutes(api, retainnote);
 	reachRoutes(api, retainnote);
 	automationRoutes(api, retainnote);
 	pluginRoutes(api, retainnote);

@@ -249,8 +249,8 @@ ACP 进程启动阶段计时默认关闭。临时诊断时以 `RETAINNOTE_ACP_ST
 ## AI 能做什么、要先问你
 
 ### 做之前问你
-- **怎么用**：AI 要运行命令、改文件时（看权限模式），对话里出现请求，选允许、总是允许、拒绝（有哪些选项由那个 AI 给）；不在电脑前时也能在 QQ 里回「允许」「总是允许」「不要」。
-- **代码**：`packages/agents/agent-session.mjs`（`#askLeave`、`answer`）；`src/retainnote/server/notify/qq-messages.mjs`；`src/retainnote/ai/panel/AskingItems.tsx`
+- **怎么用**：AI 要运行命令、改文件时（看权限模式），对话里出现请求，选允许、总是允许、拒绝（有哪些选项由那个 AI 给）；不在电脑前时也能在 QQ 或 Telegram 里回「允许」「总是允许」「不要」。
+- **代码**：`packages/agents/agent-session.mjs`（`#askLeave`、`answer`）；`src/retainnote/server/notify/assistant-messages.mjs`；`src/retainnote/ai/panel/AskingItems.tsx`
 - **测试**：`tests/e2e/ai-panel.spec.ts`（「asks leave to run a command, runs it once allowed」「leave to change a file shows the change」）；`src/retainnote/server/notify/session-notices.test.mjs`
 
 ### pi 的 OS 命令沙盒
@@ -338,7 +338,7 @@ ACP 进程启动阶段计时默认关闭。临时诊断时以 `RETAINNOTE_ACP_ST
 - **测试**：`src/retainnote/ops/idempotency-ledger.test.mjs`；`src/retainnote/ops/mcp-audit.test.mjs`
 
 ### AI 主动告诉你、读别的对话
-- **怎么用**：AI 用 `retainnote tell`（`tell_author`）把一件事放进 RetainNote 的「助手」，你不在电脑前时发到 QQ；用 `read_conversation` 读另一个 AI 对话最近几轮。
+- **怎么用**：AI 用 `retainnote tell`（`tell_author`）把一件事放进 RetainNote 的「助手」，你不在电脑前时发到 QQ 或 Telegram；用 `read_conversation` 读另一个 AI 对话最近几轮。
 - **代码**：`src/retainnote/ops/operations.mjs`（`tell_author`、`read_conversation`）
 - **测试**：`tests/e2e/reach.spec.ts`（「an AI tells the author」）；`tests/retainnote-ops.test.ts`
 

@@ -31,9 +31,9 @@ export function saveNotify(change: Partial<Pick<NotifyShown, 'awayAfter' | 'alwa
 	return request('/api/retainnote/notify', jsonOptions('PUT', change));
 }
 
-/** A test notice to the channels ready: what became of it ('sent', 'nowhere'…). */
-export async function sendTestNotice(): Promise<string> {
-	return (await request<{ result: string }>('/api/retainnote/notify/test', jsonOptions('POST', {}))).result;
+/** A test notice to the channels ready (`channel`: to that one alone): what became of it ('sent', 'nowhere'…). */
+export async function sendTestNotice(channel?: 'qq' | 'telegram'): Promise<string> {
+	return (await request<{ result: string }>('/api/retainnote/notify/test', jsonOptions('POST', channel ? { channel } : {}))).result;
 }
 
 export function qqShown(): Promise<QQShown> {
@@ -61,6 +61,43 @@ export function stopQQLogin(): Promise<QQShown> {
 
 export function unbindQQ(): Promise<QQShown> {
 	return request('/api/retainnote/qq/unbind', jsonOptions('POST', {}));
+}
+
+/** The author's Telegram bot (server/notify/telegram-link.mjs): never its token, only whether one is kept. */
+export type TelegramShown = {
+	on: boolean;
+	tokenSet: boolean;
+	/** The bot's username (its link t.me/<username>), once it answered. */
+	username: string;
+	state: 'unset' | 'off' | 'stopped' | 'connecting' | 'connected' | 'error';
+	error: string;
+	owner: boolean;
+	pairing: { code: string; expires: number } | null;
+	/** The Bot API's address when not api.telegram.org (a reverse proxy); '' for Telegram's own. */
+	apiBase: string;
+};
+
+export function telegramShown(): Promise<TelegramShown> {
+	return request('/api/retainnote/telegram');
+}
+
+/** On or off, the token (blank: the one kept), the API's address (blank: Telegram's own). */
+export function saveTelegram(change: { on?: boolean; token?: string; apiBase?: string }): Promise<TelegramShown> {
+	return request('/api/retainnote/telegram', jsonOptions('PUT', change));
+}
+
+/** A code to bind the owner with (10 minutes). */
+export function telegramPairingCode(): Promise<TelegramShown> {
+	return request('/api/retainnote/telegram/pair', jsonOptions('POST', {}));
+}
+
+export function unbindTelegram(): Promise<TelegramShown> {
+	return request('/api/retainnote/telegram/unbind', jsonOptions('POST', {}));
+}
+
+/** A test notice to Telegram alone: what became of it. */
+export async function sendTelegramTest(): Promise<string> {
+	return (await request<{ result: string }>('/api/retainnote/telegram/test', jsonOptions('POST', {}))).result;
 }
 
 /**

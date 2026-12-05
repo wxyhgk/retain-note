@@ -11,6 +11,7 @@ import { notifyShown, qqLogin, qqPairingCode, qqShown, saveNotify, saveQQ, sendT
 import { Field } from './AiSettings';
 import { errorText, Status } from './Frame';
 import { Fold, Hint, SettingRow, SettingsGroup, StateLine, type Tone } from './settings-parts';
+import { TelegramSettings } from './TelegramSettings';
 
 /** The kinds of notices, as the author turns them on or off. */
 const kinds = (): Array<{ id: keyof NotifyShown['kinds']; label: string }> => [
@@ -47,8 +48,9 @@ function stateTone(shown: QQShown): Tone {
 }
 
 /**
- * 设置 › 连接 › QQ 和主动消息: the author's QQ bot (made by scanning a code with phone QQ, or its AppID and AppSecret
- * typed; the secret never read back), on or off, how it is connected, the author's QQ bound to it, a test message; and
+ * 设置 › 连接 › QQ、Telegram 和主动消息: the author's QQ bot (made by scanning a code with phone QQ, or its AppID and
+ * AppSecret typed; the secret never read back), on or off, how it is connected, the author's QQ bound to it, a test
+ * message (to QQ alone); the Telegram bot likewise (TelegramSettings.tsx); and
  * 主动告诉你: when the RetainNote tells them of itself (away from the Mac only, or always); under 更多, of what (seven
  * kinds), how long away is away, 免打扰 hours.
  */
@@ -56,6 +58,7 @@ export function ReachSettings() {
 	return (
 		<div className="grid gap-5">
 			<QQSettings />
+			<TelegramSettings />
 			<NotifySettings />
 		</div>
 	);
@@ -166,7 +169,7 @@ function QQSettings() {
 						{set ? t('重新扫码登录') : t('扫码登录')}
 					</Button>
 					{set && (
-						<Button id="qq-test" type="button" size="sm" variant="outline" className="gap-1.5" onClick={() => void sendTestNotice().then((result) => say(testText(result), result !== 'sent'), failed(t('没能发出')))}>
+						<Button id="qq-test" type="button" size="sm" variant="outline" className="gap-1.5" onClick={() => void sendTestNotice('qq').then((result) => say(testText(result), result !== 'sent'), failed(t('没能发出')))}>
 							<Send aria-hidden className="size-(--retainnote-icon-sm)" />
 							{t('发一条测试')}
 						</Button>
@@ -237,7 +240,7 @@ function NotifySettings() {
 	return (
 		<section className="grid gap-3">
 			<SettingsGroup>
-				<SettingRow icon={Bell} title={t('主动告诉你')} about={t('在电脑前时 RetainNote 自己提醒你；离开了，发到上面连好的 QQ。')}>
+				<SettingRow icon={Bell} title={t('主动告诉你')} about={t('在电脑前时 RetainNote 自己提醒你；离开了，发到上面连好的 QQ 或 Telegram。')}>
 					<div className="flex gap-1" role="radiogroup" aria-label={t('什么时候发')}>
 						{modes.map((mode) => (
 							<button

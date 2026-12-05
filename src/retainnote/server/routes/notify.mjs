@@ -18,7 +18,12 @@ export function notifyRoutes(api, { notifier, inbox, aiMessages, assistant, undo
 	});
 	api.get('/notify', () => notifier.shown());
 	api.put('/notify', async ({ json }) => notifier.set(await json()));
-	api.post('/notify/test', async () => ({ result: await notifier.send({ kind: 'test', title: t('RetainNote 测试消息'), body: t('收到这条，说明 RetainNote 能主动找到你了。') }) }));
+	// { channel? }: to that one alone (`qq`, `telegram`: the test of its settings), else to every channel ready.
+	api.post('/notify/test', async ({ json }) => {
+		const { channel } = (await json().catch(() => null)) ?? {};
+		const only = typeof channel === 'string' && channel ? { only: channel } : {};
+		return { result: await notifier.send({ kind: 'test', ...only, title: t('RetainNote 测试消息'), body: t('收到这条，说明 RetainNote 能主动找到你了。') }) };
+	});
 	// { title, body?, urgent?, conversation? }: the conversation of the AI that writes, if it is known.
 	api.post('/notify/tell', async ({ json }) => aiMessages.tell((await json()) ?? {}));
 	// { title, body?, key? }: what 帮我留意 found (bin/retainnote-interest-worker.mjs), for the phone; from this machine only.
