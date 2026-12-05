@@ -61,12 +61,15 @@ export class ArticleRepository {
 	#retitling = new Set();
 	/** Per article, the page it is under as last seen (`followParents`); null till first looked at. */
 	#parents = null;
+	#parentsLoading = null;
 	/**
 	 * Per article, the links in its text as last read (`{ source, site, links }`): each article opened asks what
 	 * links to it, and reading every article's Markdown again each time took most of a second (two OCR'd books),
 	 * with what was clicked next waiting behind it.
 	 */
 	#links = new Map();
+	/** Simultaneous startup work (database migration, parent index and article list) shares one disk scan. */
+	#sourcesPending = null;
 	/** The pages' words, for search (made when first searched). */
 	#textIndex = null;
 
@@ -125,6 +128,42 @@ export class ArticleRepository {
 		return articles;
 	}
 
+	/** Every page's Markdown and modification time, shared with concurrent startup consumers. */
+	sources() {
+		return this.#sources();
+	}
+
+	/**
+	 * A database's row pages: read only the children recorded in the parent index, not every page in the notes.
+	 * The first call builds the index from disk; it is normally already populated by followParents during startup.
+	 */
+	async children(slug) {
+		await this.#loadParents();
+		const slugs = [...this.#parents].filter(([, parent]) => parent === slug).map(([child]) => child);
+		return Promise.all(slugs.map(async (child) => {
+			const markdown = articleBundlePaths(this.blogRoot, child).markdown;
+			try {
+				const [source, info] = await Promise.all([readFile(markdown, 'utf8'), stat(markdown)]);
+				return { slug: child, source, modified: info.mtimeMs };
+			} catch (error) {
+				if (error?.code !== 'ENOENT') throw error;
+				this.#parents.delete(child);
+				return null;
+			}
+		})).then((rows) => rows.filter(Boolean));
+	}
+
+	async exists(slug) {
+		assertArticleSlug(slug);
+		try {
+			await stat(articleBundlePaths(this.blogRoot, slug).markdown);
+			return true;
+		} catch (error) {
+			if (error?.code === 'ENOENT') return false;
+			throw error;
+		}
+	}
+
 	/**
 	 * The articles that link to `slug` (findArticleLinks), each with where and
 	 * in what words; `site` is the blog's address, for links written in full.
@@ -156,7 +195,22 @@ export class ArticleRepository {
 	}
 
 	/** Each article's folder name, its `index.md`, and when that last changed. */
-	async #sources() {
+	#sources() {
+		if (this.#sourcesPending) return this.#sourcesPending;
+		const reading = this.#readSources();
+		this.#sourcesPending = reading;
+		void reading.then(
+			() => {
+				if (this.#sourcesPending === reading) this.#sourcesPending = null;
+			},
+			() => {
+				if (this.#sourcesPending === reading) this.#sourcesPending = null;
+			},
+		);
+		return reading;
+	}
+
+	async #readSources() {
 		let entries;
 		try {
 			entries = await readdir(this.blogRoot, { withFileTypes: true });
@@ -229,6 +283,7 @@ export class ArticleRepository {
 			await rm(paths.directory, { recursive: true, force: true }).catch(() => {});
 			throw error;
 		}
+		this.#parents?.set(slug, parent);
 		// Its link's words its title, or 无标题 till it has one (they follow it as it is typed: #titleChanged).
 		if (link && parent) await this.#rewrite(parent, (source) => withPageBlock(source, slug, String(title ?? '').trim() || '无标题'), { keep: true }); // i18n-ignore: the words of the link to it
 		return { slug };
@@ -278,6 +333,12 @@ export class ArticleRepository {
 		// Kept outside it, and not worth undoing the rename for.
 		await Promise.resolve(this.renamed?.(slug, to)).catch((error) => console.warn(`[retainnote] ${error instanceof Error ? error.message : error}`));
 		for (const child of await this.#children(slug)) await this.#rewrite(child, (source) => withFields(source, { parent: to }));
+		if (this.#parents?.has(slug)) {
+			const parent = this.#parents.get(slug);
+			this.#parents.delete(slug);
+			this.#parents.set(to, parent);
+			for (const [child, place] of this.#parents) if (place === slug) this.#parents.set(child, to);
+		}
 		// The links to it in the articles (its own too) follow it to its new address.
 		let relinked = 0;
 		for (const { slug: page, source } of await this.#sources()) {
@@ -349,11 +410,8 @@ export class ArticleRepository {
 	 * (with none) learns where every page is.
 	 */
 	async followParents(slugs = []) {
-		if (!this.#parents) {
-			this.#parents = new Map();
-			for (const { slug, source } of await this.#sources()) this.#parents.set(slug, articleSummary(source, slug).parent ?? '');
-			return;
-		}
+		await this.#loadParents();
+		if (!slugs.length) return;
 		for (const slug of new Set(slugs)) {
 			let source;
 			try {
@@ -369,6 +427,26 @@ export class ArticleRepository {
 			if (from === undefined || from === parent) continue;
 			if (from) await this.#rewrite(from, (text) => withoutPageBlock(text, slug));
 			if (parent) await this.#rewrite(parent, (text) => withPageBlock(text, slug, title || '无标题')); // i18n-ignore: the words of the link to it
+		}
+	}
+
+	async #loadParents() {
+		if (!this.#parents) {
+			this.#parents = new Map();
+			this.#parentsLoading = this.#sources().then((sources) => {
+				for (const { slug, source } of sources) this.#parents.set(slug, articleSummary(source, slug).parent ?? '');
+			}).catch((error) => {
+				this.#parents = null;
+				throw error;
+			});
+		}
+		if (this.#parentsLoading) {
+			const loading = this.#parentsLoading;
+			try {
+				await loading;
+			} finally {
+				if (this.#parentsLoading === loading) this.#parentsLoading = null;
+			}
 		}
 	}
 
