@@ -67,6 +67,11 @@ html.is-finger-dragging, html.is-finger-dragging * { user-select: none !importan
 
 /* ---- Tapped with a finger: 40px at least. ---- */
 @media (pointer: coarse) {
+	/* Not the browser's square over what was tapped (Chrome's is blue, and stays painted where the drawer opened over
+	   its button); pressed, a button is dimmed itself while the finger is on it (iOS gives :active only with a touch
+	   listener on the page: main.ts). */
+	html { -webkit-tap-highlight-color: transparent; }
+	:is(button, a[href], [role='button'], [role='menuitem'], [role='option'], [role='tab'], summary, .operation-item):active:not(:disabled) { opacity: 0.6; }
 	/* Fields at 16px: smaller, iOS zooms the page in as they are focused. */
 	input:not([type='checkbox'], [type='radio'], [type='file'], [type='range'], [type='color']), textarea, select { font-size: max(16px, 1em); }
 	/* The bar above the page and the left column: their buttons a finger's size (their icons as they were). */

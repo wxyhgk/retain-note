@@ -157,6 +157,8 @@ followTheme();
 followTextSize();
 // The on-screen keyboard of an iPad or a phone left out of the page's height (keyboard-inset.ts, page/touch.css).
 trackKeyboardInset();
+// iOS shows what a finger presses (:active, page/touch.css) only when the page listens to touches.
+document.addEventListener('touchstart', () => undefined, { passive: true });
 followAppearance();
 // What follows the author from device to device: the starred models, the left column, the unsent words.
 followPrefs();
