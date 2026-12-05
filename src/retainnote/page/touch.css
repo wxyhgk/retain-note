@@ -1,0 +1,127 @@
+/*
+ * The RetainNote on a touch screen (an iPad, a phone) and on a narrow one; the last of the page's own stylesheets
+ * (page-styles.mjs). Nothing here changes it with a mouse on a computer:
+ * - `(hover: none)`: what is shown only while the pointer is over it is shown all the time, quieter;
+ * - `(pointer: coarse)`: what is tapped is at least 40px, its look as it was where it can (the room round it grows);
+ * - `--kb`: what the on-screen keyboard covers (common/keyboard-inset.ts; never set on a computer), left out of the
+ *   page's height, so the caret and what is at the bottom stay above it.
+ * The database's own stylesheet (loaded after this one, by its script) says the same for its tables and boards.
+ *
+ * From Ramet: packages/web/src/styles/mobile.css (the height less --kb; 16px in fields, or iOS zooms the page in;
+ * the hit areas grown, not the icons; dialogs as wide as a phone) and the `(hover: none)` rules of its stylesheets.
+ */
+
+/* The page as tall as what is seen of it: less the keyboard (Safari on iOS), or the window's own (Chrome on Android). */
+body.retainnote-body, .retainnote-shell { height: calc(100vh - var(--kb, 0px)); height: calc(100dvh - var(--kb, 0px)); }
+html { -webkit-text-size-adjust: 100%; }
+/* The right column over the page on a narrower window (retainnote-page.css): as tall as what is seen too, its AI input above the keyboard. */
+@media (max-width: 1100px) {
+	.side-panel { height: calc(100vh - var(--kb, 0px)); height: calc(100dvh - var(--kb, 0px)); }
+}
+/* The shade beside the drawer: a narrow window's only (below). */
+.sidebar-shade { display: none; }
+
+/* ---- The block's handle with a finger (editor/touch-handles.ts): tapped, its menu; held, the block dragged. ---- */
+@media (hover: none) and (pointer: coarse) {
+	/* Larger, near the block (the offset is in retainnote-editor.ts); no system menu nor text selected on a long press,
+	   no scrolling from it (the finger's moves are the drag's). */
+	.crepe-host .milkdown .milkdown-block-handle { margin-left: 0; touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+	.crepe-host .milkdown .milkdown-block-handle .operation-item { display: grid; place-items: center; width: 36px; height: 40px; padding: 0; }
+	.crepe-host .milkdown .milkdown-block-handle .operation-item svg { width: 20px; height: 20px; }
+	/* The heading's fold arrow, under the handle now: folded and unfolded from the block's menu. */
+	.block-editor .milkdown .ProseMirror > :is(h1, h2, h3, h4, h5, h6):not(.is-folded)::after { display: none; }
+}
+/* What is under the finger while blocks are dragged by it: a copy of them, lifted. */
+.touch-drag-ghost { position: fixed; top: 0; left: 0; z-index: 1000; max-height: 40vh; overflow: hidden; padding: 4px 8px; border-radius: var(--retainnote-radius-md); background: var(--surface-raised, var(--surface)); box-shadow: var(--retainnote-shadow-pop); opacity: 0.85; pointer-events: none; will-change: transform; }
+.touch-drag-ghost .ProseMirror { padding: 0 !important; min-height: 0 !important; width: auto !important; }
+.touch-drag-ghost .ProseMirror > * { margin-top: 0; margin-bottom: 0; }
+html.is-finger-dragging, html.is-finger-dragging * { user-select: none !important; -webkit-user-select: none !important; }
+
+/* ---- Shown only on hover with a mouse: always, quieter, with a finger. ---- */
+@media (hover: none) {
+	/* The page tree: ＋ and ⋯ of each page, at its end; the triangle of one with pages under it before its icon (not in
+	   its place, as on hover); its git dot. Every row positioned for them, as on hover (sidebar-hosts.css). */
+	#article-list .page-item { position: relative; }
+	#article-list .page-item:not(.is-naming) :is(.page-add, .page-more) { display: grid; opacity: 0.6; }
+	#article-list .page-item.has-children .page-toggle { display: grid; opacity: 0.6; }
+	#article-list .page-item .page-row { padding-left: calc(28px + var(--indent)); }
+	#article-list .page-item.has-children:hover .page-icon { visibility: visible; }
+	#article-list .page-item .page-git { opacity: 1; }
+	/* The page's header: 添加图标, 添加封面; the cover's own buttons. */
+	.page-head-actions, .page-cover-actions { opacity: 0.7; }
+	/* A file card's ⋯, a picture's tools and its caption's place, the columns' ＋. */
+	.pm-file-card-more { opacity: 0.6; }
+	.crepe-host .pm-figure-tools { opacity: 0.85; pointer-events: auto; }
+	.crepe-host .pm-figure-handle { opacity: 0.6; }
+	.block-editor .milkdown .ProseMirror .columns-add { opacity: 0.6; }
+	/* A code block's language and its buttons (Crepe's). */
+	.milkdown .milkdown-code-block .tools .language-button, .milkdown .milkdown-code-block .tools .tools-button-group > button { opacity: 0.75; }
+	/* The files tab's row buttons. */
+	.file-tree .file-row-actions button { opacity: 0.6; }
+	/* The AI panel: a message's buttons, a block's handle (tapped: into the article), copy on code and tables, 展开输入框. */
+	.ai-user-actions, .ai-table-copy, .ai-copy, .ai-input-expand { opacity: 0.7; }
+	.ai-block-handle { opacity: 0.5; }
+	/* The folded left column is not slid out by a finger at the window's edge (shell/sidebar-edge.ts): its button opens it. */
+	.sidebar-zone { display: none !important; }
+}
+
+/* ---- Tapped with a finger: 40px at least. ---- */
+@media (pointer: coarse) {
+	/* Not the browser's square over what was tapped (Chrome's is blue, and stays painted where the drawer opened over
+	   its button); pressed, a button is dimmed itself while the finger is on it (iOS gives :active only with a touch
+	   listener on the page: main.ts). */
+	html { -webkit-tap-highlight-color: transparent; }
+	:is(button, a[href], [role='button'], [role='menuitem'], [role='option'], [role='tab'], summary, .operation-item):active:not(:disabled) { opacity: 0.6; }
+	/* Fields at 16px: smaller, iOS zooms the page in as they are focused. */
+	input:not([type='checkbox'], [type='radio'], [type='file'], [type='range'], [type='color']), textarea, select { font-size: max(16px, 1em); }
+	/* The bar above the page and the left column: their buttons a finger's size (their icons as they were). */
+	.retainnote-bar :is(button, a[href]), .article-sidebar button { min-width: 40px; min-height: 40px; }
+	/* The page tree's rows, and their buttons. */
+	#article-list .page-row { min-height: 40px; }
+	#article-list .page-more, #article-list .page-add { width: 32px; height: 40px; }
+	#article-list .page-more { right: 0; }
+	#article-list .page-add { right: 32px; }
+	#article-list .page-toggle { width: 24px; height: 40px; }
+	#article-list .page-item .page-row, #article-list .page-item:hover .page-row { padding-right: 68px; }
+	/* The menus' rows (the editor's block menu and slash menu, the shell's menus). */
+	.crepe-host .milkdown :is(.milkdown-block-menu, .milkdown-slash-menu) li, [data-ui] [role='menuitem'], [data-ui] [role='option'] { min-height: 40px; }
+	/* The slash menu no taller than what the keyboard leaves of the page (it opens above or below the caret, where there is more room), no wider than a phone. */
+	.crepe-host .milkdown .milkdown-slash-menu .menu-groups { width: min(320px, calc(100vw - 24px)); max-height: min(384px, calc((100dvh - var(--kb, 0px)) * 0.42)); }
+	/* The selection's toolbar: its buttons as tall as a finger, the bar scrolled sideways when the phone is too narrow for it. */
+	.crepe-host .milkdown .milkdown-toolbar { max-width: calc(100vw - 16px); overflow-x: auto; scrollbar-width: none; }
+	.crepe-host .milkdown .milkdown-toolbar .toolbar-item { min-width: 40px; min-height: 40px; }
+	/* A table's handles (Crepe's): the grip of a row or a column larger to the finger than it looks. */
+	.milkdown .milkdown-table-block .cell-handle::before { content: ''; position: absolute; inset: -12px; }
+	.milkdown .milkdown-table-block .cell-handle .button-group button { min-width: 40px; min-height: 40px; margin: 2px; }
+	/* The page's header: 添加图标, 添加封面; the cover's 换封面, 调整位置, 移除. */
+	.page-head-actions button, .page-cover-actions button { min-height: 40px; }
+	/* The AI panel's small buttons. */
+	.ai-user-actions { height: auto; }
+	.ai-user-actions button, .ai-table-copy, .ai-copy, .ai-input-expand { min-width: 40px; min-height: 40px; }
+	/* A picture's tools. */
+	.crepe-host .pm-figure-tool { width: 40px; height: 40px; }
+	/* A code block's buttons. */
+	.milkdown .milkdown-code-block .tools .tools-button-group > button, .milkdown .milkdown-code-block .tools .language-button { min-height: 40px; }
+}
+
+/* ---- A narrow window (a phone): one column; the left one a drawer over it. ---- */
+@media (max-width: 720px) {
+	/* The page beside the drawer shaded: a tap there puts it away (shell/narrow-drawer.ts). */
+	.sidebar-shade { position: fixed; inset: 0; z-index: 39; display: none; background: rgb(0 0 0 / 28%); }
+	.retainnote-shell:not(.sidebar-collapsed) > .sidebar-shade { display: block; }
+	/* Swiped left to be put away: its sideways moves are the page's, not the browser's. */
+	.article-sidebar { touch-action: pan-y; }
+	/* Nothing wider than the window. */
+	html, body.retainnote-body { overflow-x: hidden; }
+	.crepe-host .milkdown .ProseMirror { max-width: 100vw; }
+}
+/* Room left of the text for the handle where the margin is narrower (retainnote-page.css: 64px below 1100px). */
+@media (max-width: 1100px) and (min-width: 721px) and (hover: none) and (pointer: coarse) {
+	.crepe-host .milkdown .ProseMirror, .page-head { padding-inline: 84px; }
+}
+@media (max-width: 720px) and (hover: none) and (pointer: coarse) {
+	/* The handle's grip alone (its ＋ is the slash menu's: type /), in a margin a finger reaches, kept off the screen's edge (the system's back swipe). */
+	.crepe-host .milkdown .milkdown-block-handle .operation-item:first-child { display: none; }
+	.crepe-host .milkdown .ProseMirror { padding-left: 48px; padding-right: 20px; }
+	.page-head { padding-left: 48px; padding-right: 20px; }
+}

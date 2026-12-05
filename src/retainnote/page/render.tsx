@@ -88,12 +88,23 @@ function watch(where: 'retainnote' | 'window'): string {
 	return `<script>(${earlyWatch.toString()})(${JSON.stringify(options).replace(/</gu, '\\u003c')});</script>`;
 }
 
+/**
+ * Added to the home screen of an iPad or a phone (其他设备访问): its name and icon (public/retainnote.webmanifest, the
+ * Mac app's icon), opened as an app of its own. No service worker: the pages and scripts always come from the
+ * RetainNote, never a copy kept on the device, so none can be older than the RetainNote that serves it. The manifest is
+ * asked for with the cookie (`use-credentials`): through 其他设备访问 only paired devices get anything.
+ */
+const HOME_SCREEN = `<link rel="manifest" href="/retainnote.webmanifest" crossorigin="use-credentials" />
+		<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+		<meta name="apple-mobile-web-app-title" content="RetainNote" />`;
+
 /** What every page of the RetainNote has in its head: as the blog's (BaseHead.astro), light or dark chosen before it draws. */
 function head(title: string, description: string, where: 'retainnote' | 'window'): string {
 	return `<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width,initial-scale=1" />
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 		<link rel="icon" href="/favicon.ico" />
+		${where === 'retainnote' ? HOME_SCREEN : ''}
 		<meta name="color-scheme" content="light dark" />
 		<title>${escape(title)}</title>
 		<meta name="description" content="${escape(description)}" />

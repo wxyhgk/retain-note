@@ -38,6 +38,8 @@ const CSS = {
 	retainnotePageCss: './retainnote-page.css',
 	// 在旁边打开: the article open and another beside it (wiring/side-article.ts).
 	sideArticleCss: './side-article.css',
+	// The page on a touch screen and a narrow one (an iPad, a phone): last, over the rest.
+	touchCss: './touch.css',
 	windowPageCss: './window-page.css',
 };
 
@@ -49,7 +51,7 @@ const CSS = {
 export const PAGES = {
 	retainnote: {
 		entry: '/src/retainnote/main.ts',
-		styles: [CSS.globalCss, CSS.katexCss, CSS.crepeCommonCss, CSS.crepeClassicCss, CSS.mathCss, CSS.calloutsCss, CSS.codeFilesCss, CSS.figuresCss, CSS.referencesCss, CSS.fileCardsCss, CSS.officeCss, CSS.xtermCss, CSS.tokensCss, CSS.interCss, CSS.interItalicCss, CSS.designCss, CSS.shellCss, CSS.pageHeaderCss, CSS.filePanelCss, CSS.sidebarHostsCss, CSS.driveCss, CSS.articleTableCss, CSS.aiPanelCss, CSS.aiProseCss, CSS.blockSheetCss, CSS.filePreviewCss, CSS.blocksCss, CSS.retainnotePageCss, CSS.sideArticleCss],
+		styles: [CSS.globalCss, CSS.katexCss, CSS.crepeCommonCss, CSS.crepeClassicCss, CSS.mathCss, CSS.calloutsCss, CSS.codeFilesCss, CSS.figuresCss, CSS.referencesCss, CSS.fileCardsCss, CSS.officeCss, CSS.xtermCss, CSS.tokensCss, CSS.interCss, CSS.interItalicCss, CSS.designCss, CSS.shellCss, CSS.pageHeaderCss, CSS.filePanelCss, CSS.sidebarHostsCss, CSS.driveCss, CSS.articleTableCss, CSS.aiPanelCss, CSS.aiProseCss, CSS.blockSheetCss, CSS.filePreviewCss, CSS.blocksCss, CSS.retainnotePageCss, CSS.sideArticleCss, CSS.touchCss],
 	},
 	window: {
 		entry: '/src/retainnote/windows/window-main.ts',

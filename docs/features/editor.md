@@ -98,7 +98,7 @@
 ## 块：手柄、菜单、选中、移动
 
 ### 块的手柄
-- **怎么用**：鼠标放到一块上，左边出现手柄；引用里的块、提示块的第一行也有自己的手柄。点手柄（或右键）打开块菜单，按住拖动移动这一块；正在用鼠标选字时不出手柄。
+- **怎么用**：鼠标放到一块上，左边出现手柄（触屏上点一下块，见「用手指操作块」）；引用里的块、提示块的第一行也有自己的手柄。点手柄（或右键）打开块菜单，按住拖动移动这一块；正在用鼠标选字时不出手柄。
 - **代码**：`third_party/milkdown`（Crepe 的 BlockEdit）、`src/retainnote/editor/block-menu.ts`（`blockFeelPlugins`）、`packages/editor-kit/blocks/block-range.ts`（`selectBlockForHandle`）
 - **测试**：`tests/e2e/block-handle.spec.ts`、`tests/e2e/block-drop-more.spec.ts`、`tests/e2e/block-click.spec.ts`
 
@@ -141,6 +141,11 @@
 - **怎么用**：拖手柄（或选中的几块）到本页的页面块中间，或拖到左栏页面树里的一页上，这些块就挪到那一页的末尾；落点的页面块、那一行会框起来。块菜单的「移到…」用搜索框选页面，不用拖。提示条「已移到《某页》」上点「撤销」两边都回到原样。块里的公式、代码、表格、提示块、嵌套列表原样带过去；它们用到的图片和文件（`img/`、`assets/`）复制到那一页的文件夹，重名但内容不同的另起名字，链接跟着改，原页的文件留着。页面块不能移进它自己那一页或那一页下面的页；移走的是本页的子页面块时，那个子页面在页面树里跟着挪到新的页面下面。数据库页面不接收块。那一页开在另一个窗口里（实时协同开着也一样）会跟着变。拖到页面块的上下边缘还是普通的移动。
 - **代码**：`src/retainnote/editor/move-blocks.ts`（`holdBlocks`、`takeOut`、`putBack`、`pageBlockDropPlugins`）、`src/retainnote/wiring/move-blocks.ts`（`createBlockMoves`）、`src/retainnote/common/block-drop.ts`、`src/retainnote/pages/tree/PageTree.tsx`；照 Ramet 的 `page-drop.ts` 改写
 - **测试**：`tests/e2e/move-blocks.spec.ts`、`tests/move-blocks.test.ts`
+
+### 用手指操作块（iPad、手机）
+- **怎么用**：触屏上（没有悬停、手指点）点一下块，手柄出现在它左边，比鼠标用的大（至少 40px），手机上只有拖动的那一格（＋ 用 `/` 代替）。点手柄打开块菜单；按住手柄约半秒、块浮起来后拖动，和鼠标拖一样：中间一条线显示放在哪，拖到本页的页面块或左栏页面树的一页上就移到那一页（「把块移到另一页」），贴近上下边自动滚动；按住前手指先动了算滚动，不算拖。表格点一个格子，行、列的把手就出来。标题左边的折叠箭头在触屏上让给手柄（折起来的还显示），用块菜单的「折叠这一节」。iPad 接了鼠标、触控板时照旧用浏览器自己的拖动。
+- **代码**：`src/retainnote/editor/touch-handles.ts`（`touchHandlePlugins`：长按后用手指的 pointer 事件造出 dragstart / dragover / drop / dragend，交给原来的拖放；`tableTaps`）、`src/retainnote/common/touch-gestures.ts`、`src/retainnote/page/touch.css`；照 Ramet 的 `block-touch.ts` 改写
+- **测试**：`tests/e2e/touch.spec.ts`、`tests/touch.test.ts`
 
 ### 块边上的 ⌫ ↩ ↑↓
 - **怎么用**：代码、公式后面按 ⌫ 不会把字并进去；标题开头 ⌫ 一下变正文；引用开头 ⌫ 把第一行移出来；引用中间的空行 ↩ 不拆成两个引用；↑↓ 经过公式、图片、折叠块、代码块时一步步走（进代码块停在差不多的列；化学块、计算块这类整块画出来的只整块选中，不打开）；第一行按 ↑ 到标题；点最后一块下面接着写一行（最后是图片、代码块、公式、数据库、嵌入这些块时也行；最后已经是空行就进那一行，不再加；不写就不改文件，和 Ramet 的 `blank-click.ts` 一样）；写到底部时光标下面留着空。

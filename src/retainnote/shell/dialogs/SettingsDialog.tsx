@@ -113,7 +113,7 @@ export function SettingsDialog({ section, plugins, models = null, why = '', done
 		<Dialog open onOpenChange={(open) => !open && close()}>
 			<DialogContent
 				id="settings-dialog"
-				className="grid h-[min(680px,calc(100vh-2rem))] max-w-[calc(100vw-2rem)] grid-cols-[208px_minmax(0,1fr)] gap-0 overflow-hidden p-0 sm:max-w-[900px]"
+				className="grid h-[min(680px,calc(100dvh-2rem-var(--kb,0px)))] max-w-[calc(100vw-2rem)] grid-cols-[208px_minmax(0,1fr)] gap-0 overflow-hidden p-0 sm:max-w-[900px] max-[720px]:max-w-[calc(100vw-1rem)] max-[720px]:grid-cols-1 max-[720px]:grid-rows-[auto_minmax(0,1fr)]"
 				onOpenAutoFocus={(event) => {
 					// Opened for an AI setting: the caret goes to the field wanting it (AiSettings), not the search.
 					if (why) event.preventDefault();
@@ -126,7 +126,8 @@ export function SettingsDialog({ section, plugins, models = null, why = '', done
 					}
 				}}
 			>
-				<nav className="flex min-h-0 flex-col gap-3 overflow-y-auto bg-(--retainnote-sidebar) p-2" aria-label={t('设置')}>
+				{/* On a phone: above the page, its pages in a row scrolled sideways. */}
+				<nav className="flex min-h-0 flex-col gap-3 overflow-y-auto bg-(--retainnote-sidebar) p-2 max-[720px]:max-h-[40dvh] max-[720px]:gap-2 max-[720px]:pr-12" aria-label={t('设置')}>
 					<label className="flex h-8 flex-none items-center gap-2 rounded-md border border-input bg-background px-2.5 text-(length:--retainnote-fs-ui) text-muted-foreground focus-within:border-ring">
 						<Search aria-hidden className="size-3.5 flex-none" />
 						<input
@@ -171,7 +172,7 @@ export function SettingsDialog({ section, plugins, models = null, why = '', done
 							{!found.length && <p className="px-2 text-(length:--retainnote-fs-caption) text-muted-foreground">{t('没有找到「{query}」', { query: query.trim() })}</p>}
 						</div>
 					) : (
-						<div className="flex min-h-0 flex-1 flex-col gap-0.5">
+						<div className="flex min-h-0 flex-1 flex-col gap-0.5 max-[720px]:flex-row max-[720px]:overflow-x-auto">
 							{PAGES.map((each) => {
 								const Icon = PAGE_ICONS[each];
 								return (
@@ -184,7 +185,7 @@ export function SettingsDialog({ section, plugins, models = null, why = '', done
 											'flex h-8 flex-none items-center gap-2.5 rounded-sm px-2 text-left text-(length:--retainnote-fs-ui) text-foreground transition-colors duration-(--retainnote-dur-fast) hover:bg-(--retainnote-hover)',
 											each === page && 'bg-accent font-medium text-accent-foreground hover:bg-accent',
 											// 诊断, not a setting: at the foot.
-											each === 'upkeep' && 'mt-auto',
+											each === 'upkeep' && 'mt-auto max-[720px]:mt-0',
 										)}
 										onClick={() => show(each)}
 									>
@@ -197,7 +198,7 @@ export function SettingsDialog({ section, plugins, models = null, why = '', done
 					)}
 				</nav>
 				{/* The AI page is two columns of its own (ModelsSettings.tsx): given the width the others leave as margins. */}
-				<section id={`settings-page-${page}`} data-page={page} className={cn('min-h-0 overflow-y-auto pt-8 pb-10', page === 'ai' ? 'px-6' : 'px-6 sm:px-12')}>
+				<section id={`settings-page-${page}`} data-page={page} className={cn('min-h-0 overflow-y-auto pt-8 pb-10 max-[720px]:px-4 max-[720px]:pt-4', page === 'ai' ? 'px-6' : 'px-6 sm:px-12')}>
 					<div className={cn('mx-auto grid gap-6', page === 'ai' ? 'max-w-[720px]' : 'max-w-[560px]')}>
 						{/* The page's name, what it is in ⓘ beside it (and told to a screen reader), not a line under it. */}
 						<header className="flex items-center gap-2 pr-6">
