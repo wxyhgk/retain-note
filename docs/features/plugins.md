@@ -214,6 +214,11 @@
 - **代码**：`plugins/video/video-block.ts`（`makeCover`）、`plugins/video/retainnote.ts`（`files`）
 - **测试**：`tests/e2e/video.spec.ts`
 
+### 嵌入：任何网页、音频、视频（embed）
+- **怎么用**：斜杠菜单「嵌入」贴一个链接：网页（Figma、CodePen、Vimeo、Loom、地图……）放进页面里的沙盒框，音频、视频文件（mp3、m4a、wav、mp4、webm……）用浏览器自己的播放器放；B 站、YouTube 也行（同视频块的播放器）。右上角「调高度」（每次高 300 像素，到 1200 回到 300）、「打开」、「改链接」，下面可写说明。音视频文件、Figma 这类的链接单独贴在一行时，弹出的小菜单第一项是「嵌入」。本机和内网的地址（localhost、127.0.0.1、192.168.x、Tailscale……）和 RetainNote 自己的页面不嵌入。文件里是 ```` ```embed ```` 代码块（第一行链接，后面 `height:`、`caption:`），别的 Markdown 软件里就是一个写着链接的代码块；博客上也画成同样的框和播放器。
+- **代码**：`plugins/embed/`（`embed.mjs` 的 `embedTarget`、`privateHost`、`EMBED_SANDBOX`；`embed-block.ts`、`retainnote.ts`、`build.mjs`）；照 Ramet 的 `embed.ts`、`embed-url.ts`
+- **测试**：`tests/e2e/ramet-editor.spec.ts`、`plugins/embed/test/embed.test.ts`
+
 ### 交互模块（widget）
 - **怎么用**：斜杠菜单「交互模块」插入一段 HTML（滑块、画布、脚本），在沙盒框里运行，高度自动适应，右上角能放大；大的可以写成 `@file ./assets/….html`，还能读文章发布的文件，文件一改就重新开始。出错时块下面写出哪一行出了什么错。博客上一样能用。
 - **代码**：`plugins/widget/retainnote.ts`、`plugins/widget/widget-block.ts`、`plugins/widget/widget-host.ts`、`plugins/widget/build.mjs`

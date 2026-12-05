@@ -24,6 +24,7 @@ import { LocaleSettings } from './LocaleSettings';
 import { NotionSettings } from './NotionSettings';
 import { PluginSettings, type PluginsHost } from './PluginSettings';
 import { ReachSettings } from './ReachSettings';
+import { ShortcutSettings } from './ShortcutSettings';
 import { Fold, Hint, PointedCard, SettingsCard, SettingsTabs, usePointed, type Pointed } from './settings-parts';
 import { cardIcon, findCards, PAGE_ICONS, pageInfo, PAGES, placeOf, type SettingsCardEntry, type SettingsPage, type SettingsSection } from './settings-registry';
 
@@ -206,7 +207,7 @@ export function SettingsDialog({ section, plugins, models = null, why = '', done
 							<DialogDescription className="sr-only">{info.description}</DialogDescription>
 						</header>
 						<PointedCard value={pointed}>
-							{page === 'general' && <GeneralPage models={models} onCheap={() => goTo({ id: 'cheap-model', page: 'auto' })} />}
+							{page === 'general' && <GeneralPage models={models} plugins={plugins} onCheap={() => goTo({ id: 'cheap-model', page: 'auto' })} />}
 							{page === 'ai' && (
 								<div id="settings-ai-models">
 									<ModelsSettings
@@ -249,10 +250,10 @@ export function SettingsDialog({ section, plugins, models = null, why = '', done
 }
 
 /**
- * 通用: 语言 in a line; 外观; 编辑; AI (what is the same for all of them: 新对话默认用, 便宜的模型); 打开文件 and 重启后接着做
- * under 更多.
+ * 通用: 语言 in a line; 外观; 编辑; AI (what is the same for all of them: 新对话默认用, 便宜的模型); 快捷键 folded; 打开文件 and
+ * 重启后接着做 under 更多.
  */
-function GeneralPage({ models, onCheap }: { models: ModelsHost | null; onCheap(): void }) {
+function GeneralPage({ models, plugins, onCheap }: { models: ModelsHost | null; plugins: PluginsHost | null; onCheap(): void }) {
 	const agents = useAgentsGeneral(models);
 	return (
 		<div className="grid gap-8">
@@ -277,6 +278,11 @@ function GeneralPage({ models, onCheap }: { models: ModelsHost | null; onCheap()
 				<EditingSettings />
 			</SettingsCard>
 			<AiGeneralCard state={agents} onCheap={onCheap} />
+			<Fold id="general-keys" label={t('快捷键')} cards={['shortcuts']}>
+				<SettingsCard id="shortcuts" icon={cardIcon('shortcuts')} title={t('快捷键')} about={t('RetainNote 里所有的快捷键（Mac 上 ⌘，别处 Ctrl），和插件给命令挂的键。不能自己改。')}>
+					<ShortcutSettings commands={plugins?.commands?.() ?? []} />
+				</SettingsCard>
+			</Fold>
 			<Fold id="general-more" label={t('更多')} cards={['files', 'agents-go-on']}>
 				<SettingsCard
 					id="files"

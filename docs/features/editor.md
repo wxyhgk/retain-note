@@ -54,14 +54,19 @@
 ## 选中文字的工具条和行内样式
 
 ### 选中文字的工具条
-- **怎么用**：选中一段字，上面弹出一横条（像 Notion）：「AI 改写」、这一块现在是什么（「正文 ⌄」，点开换类型）、粗体、斜体、删除线（⌘⇧S）、下划线、高亮、上标、下标、按键、行内代码、公式、链接、手绘标注、复制（和 ⌘C 一样，点了变「已复制」一会儿）、清除格式。用鼠标拖着选时等松手才出来。
+- **怎么用**：选中一段字，上面弹出一横条（像 Notion）：「AI 改写」、这一块现在是什么（「正文 ⌄」，点开换类型）、粗体、斜体、删除线（⌘⇧S）、下划线、高亮、颜色、上标、下标、按键、行内代码、公式、链接、手绘标注、复制（和 ⌘C 一样，点了变「已复制」一会儿）、清除格式。用鼠标拖着选时等松手才出来。
 - **代码**：`src/retainnote/editor/retainnote-editor.ts`（Crepe 的 Toolbar 配置）、`src/retainnote/editor/block-menu.ts`（`buildToolbarTurn`、`buildToolbarCopy`、`buildToolbarClear`、`buildToolbarAsk`）
 - **测试**：`tests/e2e/block-menu.spec.ts`、`tests/e2e/typing-cn.spec.ts`、`tests/e2e/ai-answer-copy.spec.ts`
 
 ### 下划线、高亮、上标、下标、按键
-- **怎么用**：⌘U 下划线、⇧⌘H 高亮、⇧⌘. 上标、⇧⌘, 下标，或点工具条；文件里写成 `<u>`、`<mark>`、`<sup>`、`<sub>`、`<kbd>`，打开时照样显示，没改的段落原样写回。按键画成小键帽。
-- **代码**：`packages/editor-kit/inline-marks.ts`（`buildToolbarMarks`）、`packages/editor-kit/syntax.ts`
-- **测试**：`tests/e2e/inline-marks.spec.ts`、`tests/e2e/editor-touches.spec.ts`
+- **怎么用**：⌘U 下划线、⇧⌘H 高亮、⇧⌘. 上标、⇧⌘, 下标，或点工具条；文件里写成 `<u>`、`<mark>`、`<sup>`、`<sub>`、`<kbd>`，打开时照样显示，没改的段落原样写回。按键画成小键帽。Obsidian 的 `==重点==` 也读成高亮，打完 `==重点==` 马上变高亮（刚变完按 ⌫ 变回去），存回去还是 `==重点==`。
+- **代码**：`packages/editor-kit/inline-marks.ts`（`buildToolbarMarks`）、`packages/editor-kit/syntax.ts`、`packages/markdown/plugins/remark-inline-marks.mjs`（`pairEquals`）、`packages/editor-kit/typing/smart-input.ts`（`planInlineMarkdown` 的 `==`）
+- **测试**：`tests/e2e/inline-marks.spec.ts`、`tests/e2e/editor-touches.spec.ts`、`tests/e2e/ramet-editor.spec.ts`、`packages/markdown/test/inline-marks.test.ts`
+
+### 文字颜色、背景颜色
+- **怎么用**：选中文字，工具条上「颜色」（高亮旁边）打开一个面板：文字颜色（默认和九种：灰、棕、橙、黄、绿、蓝、紫、粉、红）、背景颜色（无和同样九种），点一种就上色，再点「默认颜色」「无背景」去掉；清除格式也去掉。颜色跟着亮色、暗色主题变。文件里写成 `<span data-color="red" style="color: #d44c47">红字</span>`、`<mark data-color="blue" style="background: #e7f3f8">蓝底</mark>`：GitHub、Typora、Obsidian、博客不认名字也按 `style` 显示浅色主题的颜色。
+- **代码**：`packages/editor-kit/color-marks.ts`（`colorToolbarItem`、`setColor`）、`packages/editor-kit/inline-marks.ts`（`text_color`，高亮的 `color`）、`packages/markdown/plugins/note-colors.mjs`、`packages/ui/global.css`（`--note-<颜色>`、`--note-<颜色>-wash`）；照 Ramet 的 `color-marks.ts`
+- **测试**：`tests/e2e/ramet-editor.spec.ts`、`packages/markdown/test/inline-marks.test.ts`
 
 ### 清除格式
 - **怎么用**：选中后点工具条最后的「清除格式」，去掉粗体、斜体、删除线、代码这些样式，链接留着。
@@ -86,7 +91,7 @@
 - **测试**：`tests/e2e/slash-menu.spec.ts`、`tests/e2e/slash-menu-empty.spec.ts`、`tests/slash-search.test.ts`、`tests/e2e/block-later.spec.ts`
 
 ### 斜杠菜单里能插的块
-- **怎么用**：正文、标题 1–3、引用、分割线、无序 / 有序列表、待办、图片、代码、表格、公式、行内公式；「块」一组里有页面（新建子页面）、模板、提示块、折叠块、两栏、三栏、链接到页面，以及插件的块（数据库、化学、计算……见 [plugins.md](plugins.md)）。
+- **怎么用**：正文、标题 1–3、引用、分割线、无序 / 有序列表、待办、图片、代码、表格、公式、行内公式；「块」一组里有页面（新建子页面）、模板、提示块、折叠块、两栏、三栏、目录、链接到页面，以及插件的块（数据库、化学、计算、视频、书签、嵌入……见 [plugins.md](plugins.md)）。
 - **代码**：`src/retainnote/editor/block-slash-menu.ts`（`buildBlockSlashMenu`、`addInlineFormulaItem`、`buildCommandSlashMenu`）
 - **测试**：`tests/e2e/slash-menu.spec.ts`、`tests/e2e/blocks.spec.ts`、`tests/e2e/page-block.spec.ts`、`tests/e2e/templates.spec.ts`
 
@@ -422,6 +427,11 @@
 - **怎么用**：编辑器右边一列小横线，每条是一个标题，当前的深一点，鼠标放上去显示标题，点一下跳过去；跟着编辑更新；书签也列在这里。
 - **代码**：`src/retainnote/pages/outline.ts`、`src/retainnote/pages/OutlineTree.tsx`
 - **测试**：`tests/e2e/outline-drag.spec.ts`、`tests/e2e/long-article-webkit.spec.ts`
+
+### 页面里的目录（`[TOC]`）
+- **怎么用**：斜杠菜单「目录」（`/toc`、`/mulu`），或在文件里单独一行写 `[TOC]`：在那里列出这一页的标题（折叠块、分栏里的也算），按级缩进，跟着编辑更新；点一条跳到那个标题（折起来的一节先打开）。存成 `[TOC]`，Typora、GitLab 这些也认；不认的地方就是 `[TOC]` 几个字。和右边的目录不同，它在正文里，放在作者想放的地方。特别长的「书」只列出编辑器里已经放进来的那一段的标题。
+- **代码**：`packages/editor-kit/blocks/toc-block.ts`（`tocPlugins`、`insertToc`、`remarkToc`）、`src/retainnote/editor/block-slash-menu.ts`；照 Ramet 的 `toc.ts`
+- **测试**：`tests/e2e/ramet-editor.spec.ts`、`packages/editor-kit/test/toc.test.ts`
 
 ### 在目录里拖标题
 - **怎么用**：在目录里拖一个标题，它下面的一节跟着搬走；拖到两个标题之间放在那一级，拖到一个标题上变成它下面一级；目录里的菜单能把标题升一级、降一级。每次一步就能 ⌘Z 撤回。

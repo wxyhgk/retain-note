@@ -641,3 +641,17 @@ The license covers TextFold's source code only. Papers read with TextFold, and t
 translations and pages made from them, remain under the licenses their authors chose. Whoever stores,
 shares or publishes that content is responsible for respecting those licenses.
 ```
+
+## Ramet
+
+<https://github.com/nsjsv/Ramet>（2026-11-12 的 main，`abdad24`），GNU Affero General Public License v3.0（<https://www.gnu.org/licenses/agpl-3.0.html>）。作者允许把它的代码拿进 RetainNote。下面这些是照它的代码改写的（每个文件、函数旁写着 `From Ramet: <它里面的路径>`），按 RetainNote 的编辑器、Markdown 读写和界面重写。
+
+| RetainNote 里的文件 | Ramet 里的来源 |
+|---|---|
+| `packages/markdown/plugins/note-colors.mjs`（九种颜色、写进 Markdown 的浅色色值） | `packages/shared/src/md-dialect/colors.ts` |
+| `packages/markdown/plugins/remark-inline-marks.mjs` 的 `==…==`（`splitEquals`、`pairEquals`） | `packages/shared/src/md-dialect/inline.ts`（`pairEqualsHighlight`） |
+| `packages/editor-kit/color-marks.ts`、`inline-marks.ts` 的 `text_color`（文字颜色、背景颜色） | `packages/web/src/editor/color-marks.ts` |
+| `packages/editor-kit/typing/smart-input.ts` 的 `==` | `packages/web/src/editor/color-marks.ts`（`highlightInputRule`） |
+| `packages/editor-kit/blocks/toc-block.ts`（`[TOC]` 目录块） | `packages/web/src/editor/toc.ts` |
+| `plugins/embed/embed.mjs`（`embedTarget`：链接是网页、网站的播放器还是音视频文件） | `packages/web/src/editor/embed-url.ts`、`packages/web/src/editor/embed.ts` |
+| `src/retainnote/common/shortcuts.ts`（快捷键列表和绑定用同一份名字） | `packages/web/src/editor/shortcuts.ts`（只借做法） |
