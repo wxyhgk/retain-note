@@ -106,24 +106,24 @@ export class Databases {
 
 	/** The rows of the database `slug`: the pages under it, in the tree's order, with their values. */
 	async rows(slug) {
-		const all = await this.articles.list();
-		if (!all.some((article) => article.slug === slug)) throw new DatabaseError(t('页面不存在'), 404);
-		const rows = [];
-		for (const article of all.filter((each) => each.parent === slug)) {
-			const { source } = await this.articles.read(article.slug);
+		if (!(await this.articles.exists(slug))) throw new DatabaseError(t('页面不存在'), 404);
+		const rows = await Promise.all((await this.articles.children(slug)).map(async ({ slug: child, source, modified }) => {
 			const parsed = parseArticleSource(source);
-			const props = parsed.frontmatter?.props;
-			const cover = typeof parsed.frontmatter?.heroImage === 'string' && parsed.frontmatter.heroImage.trim() ? parsed.frontmatter.heroImage.trim() : firstPicture(parsed.content ?? '');
-			rows.push({
-				slug: article.slug,
-				title: article.untitled ? '' : article.title,
-				icon: article.icon ?? '',
-				order: article.order ?? null,
-				modified: article.modified ?? null,
+			const frontmatter = parsed.frontmatter ?? {};
+			const props = frontmatter.props;
+			const cover = typeof frontmatter.heroImage === 'string' && frontmatter.heroImage.trim() ? frontmatter.heroImage.trim() : firstPicture(parsed.content ?? '');
+			const title = typeof frontmatter.title === 'string' ? frontmatter.title.trim() : '';
+			return {
+				slug: child,
+				title,
+				untitled: !title,
+				icon: typeof frontmatter.icon === 'string' ? frontmatter.icon.trim() : '',
+				order: typeof frontmatter.order === 'number' && Number.isFinite(frontmatter.order) ? frontmatter.order : null,
+				modified,
 				props: props && typeof props === 'object' && !Array.isArray(props) ? props : {},
 				...(cover ? { cover } : {}),
-			});
-		}
+			};
+		}));
 		return rows.sort((left, right) => (left.order ?? Infinity) - (right.order ?? Infinity) || left.title.localeCompare(right.title, 'zh-CN', { numeric: true }));
 	}
 
@@ -246,17 +246,16 @@ export class Databases {
 	 */
 	async migrate() {
 		const made = {};
-		for (const page of await this.articles.list()) {
-			if (page.type === 'database') continue;
-			const { source } = await this.articles.read(page.slug);
+		for (const { slug, source } of await this.articles.sources()) {
+			if (articleSummary(source, slug).type === 'database') continue;
 			const blocks = databaseBlocks(source);
 			if (!blocks.some((block) => !block.source)) continue;
 			// As before ids: the first block naming no id had the pages under the page naming no database as its rows.
 			const firstUnnamed = blocks.findIndex((block) => !block.source && !block.id);
 			const slugs = [];
-			for (const [at, block] of blocks.entries()) slugs.push(block.source ? null : (await this.detach(page.slug, block.text, { unnamed: at === firstUnnamed })).slug);
-			await this.#rewrite(page.slug, (current) => mapDatabaseBlocks(current, (inner, at) => (!sourceOf(inner) && slugs[at] ? referenceText(slugs[at]) : undefined)));
-			made[page.slug] = slugs.filter(Boolean);
+			for (const [at, block] of blocks.entries()) slugs.push(block.source ? null : (await this.detach(slug, block.text, { unnamed: at === firstUnnamed })).slug);
+			await this.#rewrite(slug, (current) => mapDatabaseBlocks(current, (inner, at) => (!sourceOf(inner) && slugs[at] ? referenceText(slugs[at]) : undefined)));
+			made[slug] = slugs.filter(Boolean);
 		}
 		return made;
 	}
