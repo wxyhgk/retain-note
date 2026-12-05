@@ -189,7 +189,7 @@ export type ConversationItem =
 	 * `checkpoint`: the notes as they were just before it was said (it can be gone back to, its files too). `turn`: the
 	 * turn it began (not one said in between, `steer`): when, by whom, how it ended, what it used. None in conversations
 	 * kept before 2026-11-25.
-	 * `via`: where the author said it when not in the RetainNote (`qq`: from the phone; none: typed here).
+	 * `via`: where the author said it when not in the RetainNote (`qq`, `telegram`: from the phone; none: typed here).
 	 */
 	| { kind: 'user'; id: string; text: string; context?: { article: string | null; selection: string | null; selectionText?: string; selectionTextCut?: boolean; mentions: string[]; articleSlug?: string | null; mentionSlugs?: string[]; widgets?: string[]; opinions?: string[] }; steer?: boolean; quotes?: string[]; pictures?: string[]; files?: string[]; pastes?: string[]; checkpoint?: string; turn?: TurnRecord; via?: string }
 	/** `quiet`: a scheduled task's answer begun with [quiet] (nothing worth telling), when its turn ended (ms). */
@@ -233,9 +233,10 @@ export type ConversationItem =
 	 * (src/retainnote/server/notify/assistant.mjs; the host's, not the author's words): `notice` its kind (job,
 	 * ai-done…), what it is about (another conversation, a page); `inbox` its item in 消息 (read or not there),
 	 * `outcome` what became of it (`sent` to the phone, `held` for 免打扰, `here` said at the Mac, `nowhere`; none: one
-	 * of before 2026-12-04, all sent to QQ); `told` once its AI has been told of it (with what was said next).
+	 * of before 2026-12-04, all sent to QQ), `channels` where it went (`qq`, `telegram`; none: of before 2026-12-05,
+	 * QQ); `told` once its AI has been told of it (with what was said next).
 	 */
-	| { kind: 'notified'; id: string; notice: string; title: string; body: string; at: number; conversation?: string | null; page?: string | null; inbox?: string; outcome?: string; told?: boolean }
+	| { kind: 'notified'; id: string; notice: string; title: string; body: string; at: number; conversation?: string | null; page?: string | null; inbox?: string; outcome?: string; channels?: string[]; told?: boolean }
 	/**
 	 * A 改装 (mod: a change to the RetainNote itself, src/retainnote/server/mods/) the AI made or undid (the host's, after
 	 * its tool): which mod, its version now and the one before (null: none, it was made), the files changed; `undone`

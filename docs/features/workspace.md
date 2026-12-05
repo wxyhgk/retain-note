@@ -157,7 +157,7 @@
 - **测试**：`tests/e2e/settings.spec.ts`、`tests/e2e/export-import.spec.ts`
 
 ### 助手（含消息）
-- **怎么用**：左栏搜索框下面的「助手」，右边的数字是没读的通知条数。点开是一个很长的对话（在 AI 问答里打开，不在 AI 问答的列表里）：你说的话（手机 QQ 上说的下面小字写「来自手机 QQ」，在这里打的什么都不写）、AI 的回答、它主动发来的，还有 RetainNote 告诉你的每一件事（计算完成、AI 做完或在等你、定时任务的结果、简报、推荐、AI 发来的话、设置改动），按来的先后排在对话里。通知卡片写着是哪一类、发没发到 QQ（「已发到 QQ」「免打扰后发到 QQ」），没读的有个小点，按钮「打开对话」「打开页面」，AI 改的设置可以「撤销设置修改」。打开助手就把通知都标成已读（只在这台 Mac 上），开着时新来的也一样。最下面的输入框直接和它说话，用默认的 AI；顶上写「助手」和每个渠道连没连上（「QQ 已连接」「QQ 未连接」，没连上的点了打开 QQ 的设置）。⌘K 里 `>打开：助手`。新通知来时底部弹提示（助手开在前面时不弹），窗口在后面时还发 Mac 的通知。2026-12-04 以前是左栏顶上的铃铛「消息」，合进了助手。
+- **怎么用**：左栏搜索框下面的「助手」，右边的数字是没读的通知条数。点开是一个很长的对话（在 AI 问答里打开，不在 AI 问答的列表里）：你说的话（手机 QQ 上说的下面小字写「来自手机 QQ」，Telegram 上说的写「来自 Telegram」，在这里打的什么都不写）、AI 的回答、它主动发来的，还有 RetainNote 告诉你的每一件事（计算完成、AI 做完或在等你、定时任务的结果、简报、推荐、AI 发来的话、设置改动），按来的先后排在对话里。通知卡片写着是哪一类、发到了哪里（「已发到 QQ」「已发到 Telegram」「已发到 QQ、Telegram」「免打扰后发到 QQ」；2026-12-05 以前的只写 QQ），没读的有个小点，按钮「打开对话」「打开页面」，AI 改的设置可以「撤销设置修改」。打开助手就把通知都标成已读（只在这台 Mac 上），开着时新来的也一样。最下面的输入框直接和它说话，用默认的 AI；顶上写「助手」和每个渠道连没连上（「QQ 已连接」「QQ 未连接」「Telegram 已连接」，Telegram 只在填了 token 或开着时显示；没连上的点了打开它的设置）。⌘K 里 `>打开：助手`。新通知来时底部弹提示（助手开在前面时不弹），窗口在后面时还发 Mac 的通知。2026-12-04 以前是左栏顶上的铃铛「消息」，合进了助手。
 - **代码**：`src/retainnote/shell/AssistantRow.tsx`、`src/retainnote/common/assistant.ts`、`src/retainnote/common/inbox.ts`、`src/retainnote/ai/panel/NotifiedCard.tsx`、`src/retainnote/ai/panel/AiPanel.tsx`（`AssistantTitle`）、`src/retainnote/server/notify/assistant.mjs`、`src/retainnote/server/routes/assistant.mjs`
 - **测试**：`tests/e2e/assistant.spec.ts`、`tests/e2e/reach.spec.ts`、`tests/e2e/sidebar-layout.spec.ts`、`src/retainnote/server/notify/assistant.test.mjs`
 
@@ -355,7 +355,7 @@
   - **通用**：语言（一行）、外观（三个缩略图：跟随系统、亮色、暗色；正文字号的每个数字用它自己的大小写）、编辑；「更多」里是打开文件。
   - **AI**：左边列出各个 AI，底下是通用（新对话默认用、便宜的模型现在用的是哪个和去「自动帮你做」选的箭头；「更多」里是重启后接着做）、识别图片、按意思搜、用量、接入更多 AI。
   - **自动帮你做**：顶上是「便宜的模型」：现在用的是哪个（还没有时「去填 key」）、「测试一下」，用哪个（自动：有 DeepSeek 的 API key 就用它；指定服务和模型；AI 面板里的 AI 和它的模型），下面是记忆的三个开关和「管理记忆…」、对话整理、简报和论文推荐。
-  - **连接**：QQ 和主动消息（几类提醒、离开多久、免打扰在「更多」里）、其他设备访问、Notion。
+  - **连接**：QQ、Telegram 和主动消息（几类提醒、离开多久、免打扰在「更多」里）、其他设备访问、Notion。
   - **插件**：插件开关；「高级」里是 AI 能力包、CSV 规则扩展、能力授权与审计。
   - **诊断**：文件检查、存储占用、出错记录三个标签。
 - **搜索**：顶上的搜索找的是一张张卡片（「免打扰」「重启后接着做」「CSV」……，中英文关键词都行），↑↓ 选、回车跳过去：换到那一页，收着的打开，那张卡片外面亮一圈淡蓝，过一会儿淡掉。Esc 清空搜索。
@@ -388,10 +388,11 @@
 - **代码**：`src/retainnote/shell/dialogs/LocaleSettings.tsx`、`src/retainnote/server/locale-settings.mjs`、`src/retainnote/locale.ts`、`packages/i18n/`
 - **测试**：`tests/e2e/locale.spec.ts`
 
-### QQ 和主动消息
-- **怎么用**：在「设置 › 连接 › QQ 和主动消息」扫码或填 AppID 绑定机器人。在 QQ 主动发问会收到回复。计算、普通 AI 对话和定时任务的提醒在 RetainNote 的「助手」里查看。QQ 主动推送由独立的「帮我留意」任务发送。[配置与部署](../interest-worker.md)
-- **助手**：手机上说的话都进同一个对话「助手」（2026-12-04 以前叫「QQ 上的对话」，标记 `channel: 'qq'`；看到旧的就改标成 `assistant`，没改过名的改叫「助手」），由和平台无关的「助手」管：排队、交给 AI、答完发回原来那个平台；每句话记着从哪来（`via: 'qq'`，没有就是在 RetainNote 里打的，答完不发回 QQ）。RetainNote 里在左栏「助手」打开它（`POST /api/retainnote/assistant/open`，没有就新建；`GET /api/retainnote/assistant` 给对话和各渠道连没连上）。「消息」里记下的每条通知都放进这个对话（`notified`，带 `inbox`、`outcome`），关于它自己的（它自己这一轮做完）不放；还没有对话时先攒着，新建时放进去，并带上「消息」里最近的几条（不再告诉 AI）。每轮只告诉 AI 最近 10 条没告诉过的通知，更早的只标成告诉过。QQ 里「新对话」：之前的改名「助手（12-04 之前）」，回到 AI 问答的列表里。QQ 只负责收和发，以后接 Telegram、微信只要再写一个收发的部分（`assistant.addChannel`）。「帮我留意」的发现先交给开着的 RetainNote（`POST /api/retainnote/notify/found`，只收本机的，5 分钟一条、一天 12 条），进「消息」和助手对话再发到手机；RetainNote 没开或它的 QQ 没连上时才直接发 QQ。
-- **代码**：`src/retainnote/shell/dialogs/ReachSettings.tsx`、`src/retainnote/wiring/presence.ts`、`src/retainnote/server/notify/`（`assistant.mjs` 助手，`qq-link.mjs` QQ 的收发）
+### QQ、Telegram 和主动消息
+- **怎么用**：在「设置 › 连接 › QQ、Telegram 和主动消息」扫码或填 AppID 绑定 QQ 机器人。在 QQ 主动发问会收到回复。「发一条测试」只发 QQ。
+- **Telegram**：同一张卡片里的 Telegram 机器人：在 Telegram 里找 @BotFather 发 /newbot 建一个机器人，把它给的 token 填进「填机器人的 token」，保存就开始收消息（长轮询 `getUpdates`，不用公网地址）；点「拿绑定码」，打开显示的 `t.me/<机器人>?start=<码>` 按「开始」（或者发 `/start <码>`、「绑定 <码>」），这个私聊就是主人（10 分钟内有效；群里的消息不理）。命令 `/help` `/stop` `/status` `/new <话>`，和 QQ 的「帮助」「停」「状态」「新对话」一样；只认文字，图片、语音回一句收不了。发过去的是纯文字（Markdown 记号去掉），超过 4096 字分几条；Telegram 说 429 就按它说的等一次再发；明确拒绝（4xx，除了 408、429）算没发出去，「帮我留意」过一会儿再试。连不上 api.telegram.org 时，在「API 地址」填自己的反向代理（只能 https，本机的可以 http）。token 只存在笔记文件夹的设置里（`telegramBot`），页面上只显示「已设置」。「发测试消息」只发 Telegram。测试服务器只连本机的替身（`telegram-stand-in.mjs`），不连真的 Telegram。计算、普通 AI 对话和定时任务的提醒在 RetainNote 的「助手」里查看。QQ 主动推送由独立的「帮我留意」任务发送。[配置与部署](../interest-worker.md)
+- **助手**：手机上说的话都进同一个对话「助手」（2026-12-04 以前叫「QQ 上的对话」，标记 `channel: 'qq'`；看到旧的就改标成 `assistant`，没改过名的改叫「助手」），由和平台无关的「助手」管：排队、交给 AI、答完发回原来那个平台；每句话记着从哪来（`via: 'qq'`，没有就是在 RetainNote 里打的，答完不发回 QQ）。RetainNote 里在左栏「助手」打开它（`POST /api/retainnote/assistant/open`，没有就新建；`GET /api/retainnote/assistant` 给对话和各渠道连没连上）。「消息」里记下的每条通知都放进这个对话（`notified`，带 `inbox`、`outcome`），关于它自己的（它自己这一轮做完）不放；还没有对话时先攒着，新建时放进去，并带上「消息」里最近的几条（不再告诉 AI）。每轮只告诉 AI 最近 10 条没告诉过的通知，更早的只标成告诉过。QQ 里「新对话」（Telegram 里 `/new`）：之前的改名「助手（12-04 之前）」，回到 AI 问答的列表里。QQ、Telegram 只负责收和发（`assistant.addChannel`，`via: 'qq'` / `'telegram'`），在哪个平台问的答完只发回那个平台；以后接微信再写一个收发的部分。连接测试、「帮我留意」的发现发到每个连好的平台；「消息」里记下发到了哪些（`channels`）。「帮我留意」的发现先交给开着的 RetainNote（`POST /api/retainnote/notify/found`，只收本机的，5 分钟一条、一天 12 条），进「消息」和助手对话再发到手机；RetainNote 没开或它的 QQ 没连上时才直接发 QQ。
+- **代码**：`src/retainnote/shell/dialogs/ReachSettings.tsx`、`TelegramSettings.tsx`、`src/retainnote/wiring/presence.ts`、`src/retainnote/server/notify/`（`assistant.mjs` 助手，`assistant-messages.mjs` 发到手机的文字和命令，`qq-link.mjs` QQ 的收发，`telegram-link.mjs`、`telegram-bot.mjs` Telegram 的收发），`src/retainnote/server/routes/telegram.mjs`
 - **测试**：`tests/e2e/reach.spec.ts`
 
 ### 出错记录
