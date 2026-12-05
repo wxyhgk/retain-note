@@ -13,6 +13,7 @@ import type { TreeActions, TreeState } from './tree-state';
 type DropZone = 'before' | 'into' | 'after';
 /** What a page dragged in the list carries: its folder name. */
 import { PAGE_DRAG_TYPE as DRAGGED_TYPE, PAGES_DRAG_TYPE } from '../../common/page-drag';
+import { blockDropOn } from '../../common/block-drop';
 import { arriveNew } from '../../ui/arrive';
 import { NameInput } from '../../shell/chat-ui';
 
@@ -181,6 +182,16 @@ const Row = memo(function Row({ article, depth, state, actions, drag, setDrag, d
 					setDrop(null);
 				}}
 				onDragOver={(event) => {
+					// Blocks of the open page dragged here (not a page of the list): into this page, the whole row marked.
+					if (!drag) {
+						if (!blockDropOn(article.slug)) return;
+						event.preventDefault();
+						event.stopPropagation();
+						event.dataTransfer.dropEffect = 'move';
+						overPage();
+						if (drop?.slug !== article.slug || drop.zone !== 'into') setDrop({ slug: article.slug, zone: 'into' });
+						return;
+					}
 					const zone = zoneAt(event);
 					if (!zone) return;
 					event.preventDefault();
@@ -195,6 +206,14 @@ const Row = memo(function Row({ article, depth, state, actions, drag, setDrag, d
 				}}
 				onDrop={(event) => {
 					setDrop(null);
+					if (!drag) {
+						const into = blockDropOn(article.slug);
+						if (!into) return;
+						event.preventDefault();
+						event.stopPropagation();
+						into();
+						return;
+					}
 					const zone = zoneAt(event);
 					if (!zone || !drag) return;
 					event.preventDefault();
@@ -304,6 +323,18 @@ export function PageTree({ store, actions, root }: { store: Store<TreeState>; ac
 	const rowsSeen = useRef<Set<string> | null>(null);
 	useLayoutEffect(() => arriveNew(root, '.page-item > .page-row', (row) => row.parentElement?.dataset.slug, rowsSeen));
 
+	// Blocks dragged over a page and let go of elsewhere (or the drag given up): no page left marked.
+	useEffect(() => {
+		const over = () => {
+			if (!drag) setDrop(null);
+		};
+		document.addEventListener('dragend', over, true);
+		document.addEventListener('drop', over, true);
+		return () => {
+			document.removeEventListener('dragend', over, true);
+			document.removeEventListener('drop', over, true);
+		};
+	}, [drag]);
 	useEffect(() => {
 		root.classList.toggle('is-dragging-page', Boolean(drag));
 		root.classList.toggle('is-drop-top', dropTop);

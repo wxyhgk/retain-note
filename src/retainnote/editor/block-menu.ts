@@ -92,6 +92,8 @@ export type BlockMenuHost = {
 	ask?: () => void;
 	/** 转成子页面: the heading at `pos` and its section made a page under the article. */
 	split?: (view: EditorView, pos: number) => void;
+	/** 移到…: the block (or the blocks selected with it) moved to another page, asked which (move-blocks.ts). */
+	moveTo?: () => void;
 	/** Whether the heading at `pos` can be folded (heading-fold.ts), and is; null: it cannot. */
 	foldAt?: (pos: number) => 'folded' | 'open' | null;
 	/** 识别…: the picture at `pos` read by a large model (a formula, text, a table…), what is read put under it. */
@@ -152,6 +154,8 @@ function entriesFor(node: ProseNode, pos: number, host: BlockMenuHost): MenuEntr
 	if (split && node.type.name === 'heading') {
 		entries.push({ key: 'split', label: t('转成子页面'), current: false, danger: false, turn: false, run: (view) => split(view, pos) });
 	}
+	const moveTo = host.moveTo;
+	if (moveTo) entries.push({ key: 'move-to', label: t('移到…'), current: false, danger: false, turn: false, run: () => moveTo() });
 	const recognize = host.recognize;
 	if (recognize && PICTURES.includes(node.type.name) && node.attrs.src) {
 		entries.push({ key: 'recognize', label: t('识别…'), current: false, danger: false, turn: false, run: (view) => recognize(view, pos) });

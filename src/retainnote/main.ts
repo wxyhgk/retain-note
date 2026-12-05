@@ -83,6 +83,7 @@ import { followDisk } from './wiring/disk-changes';
 import { showIndexingProgress } from './wiring/indexing-progress';
 import { quickCommands } from './wiring/quick-commands';
 import { createPages } from './wiring/pages';
+import { createBlockMoves } from './wiring/move-blocks';
 import { createEditorAi } from './wiring/editor-ai';
 import { createAiChat } from './wiring/ai-chat';
 import { watchMemoryDream } from './wiring/memory-notice';
@@ -511,6 +512,12 @@ const editor = createRetainNoteEditor(
 			plan: () => pages.subPage.plan(),
 			make: (slug, title, body, files) => pages.subPage.make(slug, title, body, files),
 		},
+		// 移到…: blocks of the open article moved to another page (wiring/move-blocks.ts).
+		moveBlocks: {
+			accepts: (slug) => blockMoves.accepts(slug),
+			drop: (slug) => blockMoves.drop(slug),
+			choose: () => void blockMoves.choose(),
+		},
 		editFile: (path) => articleFiles.edit(path),
 		reading: reading.plugins,
 		openFile: (path, click) => articleFiles.open(path, click),
@@ -750,6 +757,9 @@ const quickFind = createQuickFind({
 	// `> …`: what can be done by name (wiring/quick-commands.ts).
 	commands: quickCommands(retainnote, { pages, miniApps, reading, findEverywhere: () => findEverywhere() }),
 });
+
+// 移到…: blocks of the open article moved to the end of another page, dropped on it or chosen (wiring/move-blocks.ts).
+const blockMoves = createBlockMoves(retainnote, { quickFind });
 
 const drive = createDrive(retainnote);
 
