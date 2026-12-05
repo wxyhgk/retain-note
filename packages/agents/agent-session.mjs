@@ -11,7 +11,7 @@ import { goalAfter } from './goal.mjs';
 import { liveConversationSummary } from './conversation-summary.ts';
 import { handoffOf } from './handoff.mjs';
 import { titleFrom } from './item-text.mjs';
-import { filesOf, keepFile, keepPicture, picturesOf } from './attachments.mjs';
+import { filesOf, keepFile, keepPicture, picturePathsOf, picturesOf } from './attachments.mjs';
 import { afterRestartSaid, goneWrongAfter, goOnNotice, goOnWords, workedBefore } from './going-on.mjs';
 import { cutOff, delegatedFromOf, forkOriginOf, goalOf, keptItems, saidKey, spokenTo, summaryOf } from './session-record.mjs';
 import { Transcript } from './transcript.mjs';
@@ -395,7 +395,8 @@ export class AgentSession {
 		if (this.state !== 'running' && this.state !== 'starting') throw Object.assign(new Error(t('对话现在没有正在进行的一轮，直接发送即可')), { statusCode: 409 });
 		const pastes = Array.isArray(with_?.pastes) ? with_.pastes : [];
 		if (!context || typeof context !== 'object' || Array.isArray(context)) throw Object.assign(new Error(t('排队消息的上下文格式无效')), { statusCode: 400 });
-		if (typeof text !== 'string' || (!text.trim() && !pastes.some((paste) => typeof paste === 'string' && paste.trim()))) {
+		const hasAttachment = picturePathsOf(this.page, with_?.pictures).length || filesOf(this.page, with_?.files).length;
+		if (typeof text !== 'string' || (!text.trim() && !hasAttachment && !pastes.some((paste) => typeof paste === 'string' && paste.trim()))) {
 			throw Object.assign(new Error(t('要说点什么')), { statusCode: 400 });
 		}
 		if (this.#queuedPrompts.length >= PROMPT_QUEUE_LIMIT) throw Object.assign(new Error(t('排队消息已满，请等当前消息发出后再添加')), { statusCode: 429 });
@@ -727,7 +728,7 @@ export class AgentSession {
 	 */
 	prompt(text, context = {}, { pictures = [], files = [], quotes = [], pastes = [], via = null } = {}) {
 		if (this.state !== 'idle') throw Object.assign(new Error(this.state === 'running' ? t('它还在做上一件事：等它做完，或者先停下') : t('这个对话已经结束了')), { statusCode: 409 });
-		if (typeof text !== 'string' || (!text.trim() && !pastes.some((paste) => typeof paste === 'string' && paste.trim()))) throw Object.assign(new Error(t('要说点什么')), { statusCode: 400 });
+		if (typeof text !== 'string') throw Object.assign(new Error(t('要说点什么')), { statusCode: 400 });
 		const named = {
 			article: context.article?.title ?? null,
 			selection: context.selection ? lineRange(context.selection) : null,
@@ -745,6 +746,9 @@ export class AgentSession {
 		// The agent runs on this machine and reads files: what it is given is a file it is told of, a picture too when it
 		// takes none (it can still work on it, with a program).
 		const attached = filesOf(this.page, files);
+		if (!text.trim() && !shown.length && !attached.length && !pastes.some((paste) => typeof paste === 'string' && paste.trim())) {
+			throw Object.assign(new Error(t('要说点什么')), { statusCode: 400 });
+		}
 		if (shown.length && this.#seesPictures === false) {
 			attached.push(...shown.map((picture) => picture.path));
 			shown = [];
@@ -753,7 +757,7 @@ export class AgentSession {
 		const pasted = pastes.filter((paste) => typeof paste === 'string' && paste.trim());
 		const said = saidWhole({ text, quotes: quoted, pastes: pasted });
 		// A slash command (/compact) as it is: what the RetainNote adds after it would be taken for its arguments.
-		const command = /^\/\S/u.test(text) && !quoted.length && !pasted.length;
+		const command = /^\/\S/u.test(text) && !quoted.length && !pasted.length && !shown.length && !attached.length;
 		// What other AIs said of its answers since it was last told (让另一个 AI 看看), told with this, once.
 		const opinions = command ? [] : this.#opinions();
 		if (opinions.length) named.opinions = opinions.map((opinion) => opinion.by);
@@ -794,9 +798,9 @@ export class AgentSession {
 						if (open && open === this.#openTold) delete told.open;
 						this.#openTold = open;
 					}
-					return this.#here
-						? this.#requestPrompt({ sessionId: this.#acpId, prompt: [{ type: 'text', text: withContext(said, told, 'message', this.tell) }, ...images], _meta: { retainnoteContext: this.tell.context(told, 'standing') } })
-						: this.#requestPrompt({ sessionId: this.#acpId, prompt: [{ type: 'text', text: withContext(said, told, 'all', this.tell) }, ...images] });
+					const text = withContext(said, told, this.#here ? 'message' : 'all', this.tell);
+					const prompt = text ? [{ type: /** @type {const} */ ('text'), text }, ...images] : images;
+					return this.#requestPrompt({ sessionId: this.#acpId, prompt, ...(this.#here ? { _meta: { retainnoteContext: this.tell.context(told, 'standing') } } : {}) });
 				},
 				before,
 			),
