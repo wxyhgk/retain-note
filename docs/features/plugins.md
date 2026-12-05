@@ -281,6 +281,11 @@
 - **代码**：`src/retainnote/editor/database/database-drop.ts`、`src/retainnote/wiring/databases.ts`
 - **测试**：`tests/e2e/database-block.spec.ts`；`tests/database-drop.test.ts`
 
+### AI 读、改数据库
+- **怎么用**：AI 能读一个数据库的列、视图和各行（`read_database`，可按视图或条件筛），改各行的值（`set_row_props`，按列的类型检查），加、改、删列和加、删行（`edit_database`），和你在表格里改一样存历史；开着的数据库跟着重读。详见 [ai-setup.md](ai-setup.md)「AI 读、改数据库」。
+- **代码**：`src/retainnote/server/articles/database-tools.mjs`；`src/retainnote/ops/retainnote-ops.mjs`（`readDatabase`、`setRowProps`、`editDatabase`）
+- **测试**：`src/retainnote/server/articles/database-tools.test.mjs`；`tests/e2e/database-block.spec.ts`
+
 ### 在别的页面显示一个数据库
 - **怎么用**：一个 ```` ```database ```` 块写 `{"source": "<数据库的文件夹名>"}`，就在这一页显示那个数据库（像 Notion 的链接数据库），上面是它的名字和图标，点了打开它；它被删了时块里会说。以前写在普通页面里的旧式数据库块，打开时自动变成一个数据库页面。
 - **代码**：`src/retainnote/editor/database/DatabaseLinked.tsx`、`packages/database/blocks.mjs`（`sourceOf`、`relinkDatabases`）

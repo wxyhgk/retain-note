@@ -1,4 +1,4 @@
-import { rmSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 
 import { expect, test, type Page } from '@playwright/test';
 
@@ -89,4 +89,38 @@ test('a run that found nothing new ([quiet]): its answer one gray line with when
 	await expect(pane(page)).not.toContainText('[quiet]');
 	await quiet.click();
 	await expect(pane(page).locator('.ai-quiet .ai-message')).toHaveText('查过了 ChemRxiv，没有新的。');
+});
+
+test('an AI’s own timer and watched page (set_timer, watch_page): listed with the tasks, marked as the AI’s, its conversation to open, not edited in the form', async ({ page }) => {
+	const now = Date.now();
+	const rule = (unit: string, extra = {}) => ({ unit, interval: 1, hour: 0, minute: 0, weekdays: null, monthDays: null, ...extra });
+	const timer = (id: string, name: string, more: Record<string, unknown>) => ({ id, name, prompt: '看看计算算完没有', agent: 'claude', options: {}, reuse: true, enabled: true, conversationId: 'chat-timer', created: now, updated: now, lastRunAt: null, ...more });
+	mkdirSync(`${process.env.RETAINNOTE_BLOG_DIR}-chats`, { recursive: true });
+	writeFileSync(`${process.env.RETAINNOTE_BLOG_DIR}-chats/automations.json`, JSON.stringify({
+		tasks: [
+			timer('timer-a', '看计算', { rule: rule('once', { at: now + 3_600_000 }), nextRunAt: now + 3_600_000, timer: { conversation: 'chat-timer', setAt: now } }),
+			timer('timer-b', '盯着 项目', { rule: rule('watch'), nextRunAt: null, timer: { conversation: 'chat-timer', setAt: now, watch: { slug: 'project', subtree: true, quiet: 10, pending: [] } } }),
+		],
+		runs: [],
+	}));
+	await openRetainNote(page);
+	await page.locator('#side-tab-ai').click();
+	await expect(pane(page).locator('.ai-effort')).toBeVisible();
+	await pane(page).getByRole('button', { name: '对话记录' }).click();
+	await page.getByRole('menuitem', { name: '定时任务…' }).click();
+
+	const once = dialog(page).locator('.automation', { hasText: '看计算' });
+	await expect(once).toContainText(/一次：\d+-\d+ \d\d:\d\d/u);
+	await expect(once.locator('.automation-by-ai')).toHaveText('AI 自己设的');
+	await expect(once.locator('.automation-when')).toContainText('下次：');
+	await expect(once.locator('.automation-edit')).toHaveCount(0);
+	await expect(once.locator('.automation-open-timer-chat')).toBeVisible();
+
+	const watch = dialog(page).locator('.automation', { hasText: '盯着 项目' });
+	await expect(watch).toContainText('页面有改动时');
+	await expect(watch.locator('.automation-when')).toContainText('盯着 project，等它有改动');
+	// Deleted as any task (asked first).
+	page.once('dialog', (asked) => void asked.accept());
+	await watch.locator('.automation-delete').click();
+	await expect(dialog(page).locator('.automation')).toHaveCount(1);
 });

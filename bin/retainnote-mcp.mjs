@@ -105,14 +105,15 @@ const notesTools = [
 		run: (ops, args) => ledgerFor(ops).run(args.idempotencyKey, 'notes.update', args, () => ops.updateNote(args)),
 	},
 ];
-const panelNoteOperations = new Set(['list_pages', 'page_tree', 'search_pages', 'read_page']);
+const panelNoteOperations = new Set(['list_pages', 'page_tree', 'search_pages', 'read_page', 'read_database']);
 const tools = panelReadOnly ? [...controls.filter(({ name }) => name !== 'control_write'), ...OPERATIONS.filter(({ name }) => panelNoteOperations.has(name))]
 	: controlsOnly ? controls
 		: notesOnly ? notesTools : [...OPERATIONS, ...controls, ...notesTools];
 const hasResources = !controlsOnly && !panelReadOnly;
 // The AI panel's AIs: besides reading, their delegation tools (delegate_to_agent, get_delegation_status,
-// cancel_delegation: the same as pi's, src/retainnote/server/ai/delegation-tools.mjs), called on the RetainNote server
-// for the conversation it was started for, with that conversation's token (delegation-access.mjs). Nothing else writes.
+// cancel_delegation: the same as pi's, src/retainnote/server/ai/delegation-tools.mjs) and their own timers (set_timer,
+// list_timers, cancel_timer: timer-tools.mjs), called on the RetainNote server for the conversation it was started
+// for, with that conversation's token (delegation-access.mjs). Nothing else writes.
 const delegationToken = ownEnv('DELEGATION_TOKEN');
 const delegationConversation = ownEnv('CONVERSATION');
 const delegates = panelReadOnly && Boolean(delegationToken && delegationConversation);
@@ -254,7 +255,7 @@ async function handle(message) {
 				protocolVersion: VERSIONS.includes(asked) ? asked : VERSIONS[0],
 				capabilities: { tools: {}, ...(hasResources ? { resources: { subscribe: false, listChanged: false } } : {}) },
 				serverInfo: { name: 'retainnote', version: packageVersion },
-				instructions: panelReadOnly ? `Read-only RetainNote note and control tools. Start with search_pages for a title or phrase, list_pages with fields ["slug","title","description"] for a compact catalog, or control_list for live controls. Which note the author has open now in RetainNote (and the lines selected): control_read /pages/open — read it when they say "this page" / 「当前」「这篇」, instead of looking at the screen.${delegates ? ' Use delegate_to_agent, get_delegation_status and cancel_delegation to hand independent sub-tasks to other AIs of RetainNote. Use configure_chat_model when the author asks to add a model service. It requires local confirmation.' : ''}${modding ? ' To change RetainNote itself (a button, a card, its words, its look) when the author asks: mods_* tools (改装): mods_ui_map shows the slots on screen and their ids, mods_write writes a mod (the author is asked first), mods_check and mods_list say how it loaded, mods_undo undoes it. Never edit RetainNote\'s own code for that.' : ''}` : INSTRUCTIONS,
+				instructions: panelReadOnly ? `Read-only RetainNote note and control tools. Start with search_pages for a title or phrase, list_pages with fields ["slug","title","description"] for a compact catalog, or control_list for live controls. Which note the author has open now in RetainNote (and the lines selected): control_read /pages/open — read it when they say "this page" / 「当前」「这篇」, instead of looking at the screen.${delegates ? ' Use delegate_to_agent, get_delegation_status and cancel_delegation to hand independent sub-tasks to other AIs of RetainNote. Use set_timer (list_timers, cancel_timer) to be reminded in this conversation later, instead of waiting in a turn. Use configure_chat_model when the author asks to add a model service. It requires local confirmation.' : ''} A database (数据库) is read with read_database; its values are changed with the retainnote command (retainnote set-row-props, retainnote edit-database).${modding ? ' To change RetainNote itself (a button, a card, its words, its look) when the author asks: mods_* tools (改装): mods_ui_map shows the slots on screen and their ids, mods_write writes a mod (the author is asked first), mods_check and mods_list say how it loaded, mods_undo undoes it. Never edit RetainNote\'s own code for that.' : ''}` : INSTRUCTIONS,
 			});
 		}
 		case 'ping':

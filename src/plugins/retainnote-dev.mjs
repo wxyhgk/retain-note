@@ -251,6 +251,9 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 			const ruleExtensions = new RuleExtensions(ai.parts.capabilities, resolve(privateRoot, '.retainnote-rule-extensions'));
 			const restoreExtensions = () => ruleExtensions.restore().catch((error) => server.config.logger.warn(`[retainnote] ${error.message}`));
 			server.httpServer?.once('listening', () => ai.start());
+			// An AI's watch_page (timer-tools.mjs): told of the pages changed, whoever changed them.
+			const unwatchForAi = watcher.subscribe((changes) => void ai.pagesChanged(changes, () => articles.list()).catch((error) => server.config.logger.warn(`[retainnote] ${error instanceof Error ? error.message : error}`)));
+			server.httpServer?.on('close', () => unwatchForAi());
 			server.httpServer?.once('listening', () => {
 				void restoreExtensions().finally(() => extensionsDeferred.resolve());
 				void Promise.all([miniApps.list(), appPackages.list()]).then(([apps, packages]) => {

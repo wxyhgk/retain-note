@@ -12,7 +12,7 @@ import { parseArticleSource } from '../../articles/schemas.mjs';
 import { parseRetainNoteDocument } from '@blog/document/parse.ts';
 import { replaceRetainNoteDocumentBody } from '@blog/document/serialize.ts';
 import { setFrontmatterField, setFrontmatterProps, updateRetainNoteFrontmatter } from '@blog/document/frontmatter.ts';
-import { referenceText } from '@blog/database/blocks.mjs';
+import { databaseBlocks, referenceText } from '@blog/database/blocks.mjs';
 import { pageLinkLine, withLinkAt } from './page-link.mjs';
 import { LIST_PAGE_FIELDS } from './operations.mjs';
 import { checkArticle } from '../server/articles/article-check.mjs';
@@ -25,6 +25,8 @@ import { textIndexFile } from '../server/articles/text-index.mjs';
 import { searchPassages } from '../server/articles/passage-search.mjs';
 import { ReadingBookmarks } from '../server/articles/reading-bookmarks.mjs';
 import { Databases } from '../server/articles/databases.mjs';
+import { CHANGED_MAX, checkedValues, described, pickedRows, plannedEdits } from '../server/articles/database-tools.mjs';
+import { writeConfig } from '@blog/database/config.ts';
 import { MiniApps } from '../server/apps/mini-apps.mjs';
 import { Repositories } from '../server/repos/repositories.mjs';
 import { articleBundlePaths, chatsRootOf, reposRootOf } from '../../articles/bundle-paths.mjs';
@@ -151,6 +153,23 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 		const page = (await pages()).find((entry) => entry.slug === slug);
 		if (!page) throw new RetainNoteOpsError(t('没有文件夹名为 {slug} 的页面', { slug }));
 		return page;
+	};
+	/**
+	 * The database named `asked`: its page (type: database), or a page showing just one (its ```database block naming
+	 * it); its folder name and settings. Not one: said which there are in that page.
+	 */
+	const databaseNamed = async (asked) => {
+		const slug = typeof asked === 'string' ? asked.trim() : '';
+		if (!slug) throw new RetainNoteOpsError(t('要给数据库页面的文件夹名（database）'));
+		await find(slug);
+		const info = await databases.info(slug);
+		if (info) return { slug, info };
+		const shown = [...new Set(databaseBlocks((await articles.read(slug)).source).map((block) => block.source).filter(Boolean))];
+		if (shown.length === 1) {
+			const found = await databases.info(shown[0]);
+			if (found) return { slug: shown[0], info: found };
+		}
+		throw new RetainNoteOpsError(shown.length ? t('{slug} 不是数据库页面；它显示了几个数据库：{shown}，给其中一个', { slug, shown: shown.join(t('、')) }) : t('{slug} 不是数据库页面（type: database）', { slug }));
 	};
 	const noteIdOf = (source) => {
 		const id = parseArticleSource(source).frontmatter?.retainnoteId;
@@ -502,6 +521,79 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 				await write(parent, `${source.replace(/\s*$/u, '')}\n\n\`\`\`database\n${referenceText(slug)}\n\`\`\`\n`);
 			}
 			return { slug, address: `/blog/${slug}/`, parent, columns: (await databases.config(slug))?.columns ?? [] };
+		},
+
+		/**
+		 * The database `database` (its page's folder name, or that of a page showing one database): its columns, views
+		 * and rows with their values, as the view `view` shows them, or picked out by `where`, ordered by `sort`, found
+		 * by `query`; `offset`, `limit` of them (database-tools.mjs).
+		 * @param {{ database: string, view?: string, where?: unknown[], sort?: unknown[], query?: string, offset?: number, limit?: number }} args
+		 */
+		async readDatabase({ database, ...asked }) {
+			const { slug, info } = await databaseNamed(database);
+			const rows = await databases.rows(slug);
+			return { database: slug, title: info.title, ...described(info.config), ...pickedRows(rows, info.config, asked) };
+		},
+
+		/**
+		 * Values set in rows of one database (`rows`: their folder names, up to CHANGED_MAX; `props`: column → value, null
+		 * taking one away), each checked against its column's kind first (a wrong one: nothing written); a choice not
+		 * among a column's yet made one of them. `title`: one row's title. Written as the table writes a cell
+		 * (Databases.setValues, setTitle: the text before kept in the page's history).
+		 * @param {{ rows: string[] | string, props?: Record<string, unknown>, title?: string }} args
+		 */
+		async setRowProps({ rows, props, title }) {
+			const slugs = [...new Set((Array.isArray(rows) ? rows : typeof rows === 'string' ? [rows] : []).map((row) => String(row).trim()).filter(Boolean))];
+			if (!slugs.length) throw new RetainNoteOpsError(t('rows 要写成行的文件夹名的列表'));
+			if (slugs.length > CHANGED_MAX) throw new RetainNoteOpsError(t('一次最多改 {count} 行', { count: CHANGED_MAX }));
+			if (props === undefined && title === undefined) throw new RetainNoteOpsError(t('要给 props 或 title'));
+			if (title !== undefined && (typeof title !== 'string' || !title.trim())) throw new RetainNoteOpsError(t('title 不能为空'));
+			if (title !== undefined && slugs.length > 1) throw new RetainNoteOpsError(t('title 只能在改一行时给'));
+			const all = await pages();
+			const parents = new Set();
+			for (const slug of slugs) {
+				const page = all.find((entry) => entry.slug === slug);
+				if (!page) throw new RetainNoteOpsError(t('没有文件夹名为 {slug} 的页面', { slug }));
+				parents.add(page.parent ?? '');
+			}
+			if (parents.size > 1) throw new RetainNoteOpsError(t('这些行不在同一个数据库里：一次只改一个数据库的行'));
+			const [database] = parents;
+			const config = database ? await databases.config(database) : null;
+			if (!config) throw new RetainNoteOpsError(t('{slug} 不是数据库的行（它的上级不是数据库页面）', { slug: slugs[0] }));
+			const { entries, added } = props === undefined ? { entries: [], added: {} } : checkedValues(config, props);
+			for (const [column, options] of Object.entries(added)) for (const option of options) await databases.addOption(database, column, option);
+			for (const slug of slugs) {
+				if (entries.length) await databases.setValues(slug, entries);
+				if (title !== undefined) await databases.setTitle(slug, title.trim());
+			}
+			return { database, rows: slugs, changed: entries.map(({ column, value }) => ({ column, value })), ...(title !== undefined ? { title: title.trim() } : {}), ...(Object.keys(added).length ? { optionsAdded: added } : {}) };
+		},
+
+		/**
+		 * The database `database` changed by `ops`, in order (database-tools.mjs's plannedEdits): columns added, renamed,
+		 * taken away, of another kind, choices added; its name; rows added and taken away (to the trash). All worked out
+		 * first: one step not right, nothing written. Then written as the table writes them: its settings
+		 * (Databases.setConfig), every row's values (changeColumns), each kept in its page's history first; rows made as
+		 * its 新建 makes them (addRow, last), taken away as a page is deleted.
+		 * @param {{ database: string, ops: unknown[] }} args
+		 */
+		async editDatabase({ database, ops: steps }) {
+			const { slug, info } = await databaseNamed(database);
+			const plan = plannedEdits(info.config, await databases.rows(slug), steps);
+			await databases.setConfig(slug, JSON.parse(writeConfig(plan.config)));
+			if (plan.removed.length) await databases.changeColumns(slug, { removed: plan.removed });
+			if (Object.keys(plan.renames).length || Object.keys(plan.types).length) await databases.changeColumns(slug, { renames: plan.renames, types: plan.types });
+			if (plan.title) await databases.setTitle(slug, plan.title);
+			const added = [];
+			for (const row of plan.adds) {
+				const made = freeSlug(autoSlug(), (await pages()).map((page) => page.slug));
+				await databases.addRow(slug, { slug: made, title: row.title, props: row.props });
+				added.push(made);
+			}
+			const removed = [];
+			for (const row of plan.removes) removed.push(...(await this.deletePage({ slug: row })).trashed);
+			const config = (await databases.config(slug)) ?? plan.config;
+			return { database: slug, done: plan.said, columns: described(config).columns, ...(added.length ? { rowsAdded: added } : {}), ...(removed.length ? { trashed: removed } : {}) };
 		},
 
 		/**

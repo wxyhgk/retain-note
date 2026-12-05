@@ -135,6 +135,9 @@ test('put together: each part the routes are given, the conversations @blog/agen
 	for (const [name, part] of Object.entries(ai.parts)) assert.ok(part, name);
 	assert.ok(ai.parts.conversations instanceof AgentSessions);
 	assert.deepEqual(ai.parts.capabilities.packages().map(({ id }) => id), ['acp-agents', 'files', 'settings']);
+	// A conversation's own tools beyond the notes' (pi's, and the others' by the MCP): delegating, and its timers.
+	const tools = (await ai.parts.delegationToolsFor({ id: 'chat-test', agent: { id: 'pi', name: 'pi' } })).map((tool) => tool.name);
+	for (const name of ['delegate_to_agent', 'get_delegation_status', 'cancel_delegation', 'set_timer', 'list_timers', 'cancel_timer']) assert.ok(tools.includes(name), name);
 	ai.stop();
 });
 
