@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { Blocks } from './blocks.mjs';
+import { Checks } from './checks.mjs';
 import { applyPlugins, Context, pluginProblems, pluginStatus, syncPlugins } from './index.mjs';
 import { Routes } from './routes.mjs';
 import { Capabilities } from './server.mjs';
@@ -48,7 +49,7 @@ export async function pluginModules(root, entry, { patience = LOAD_PATIENCE, rev
 }
 
 /**
- * The blog's build: `ctx.blocks`, filled by every plugin's build.mjs. What
+ * The blog's build: `ctx.blocks` and `ctx.checks`, filled by every plugin's build.mjs. What
  * went wrong is in `problems`; `warn` is told of it too.
  * @param {string} root the project
  * @param {{ warn?: (message: string) => void }} [options]
@@ -56,10 +57,11 @@ export async function pluginModules(root, entry, { patience = LOAD_PATIENCE, rev
 export async function buildKernel(root, { warn = (message) => console.warn(`[plugins] ${message}`) } = {}) {
 	const ctx = new Context();
 	await ctx.plugin(Blocks);
+	await ctx.plugin(Checks);
 	const results = await applyPlugins(ctx, await pluginModules(root, 'build.mjs'));
 	const problems = pluginProblems(results);
 	problems.forEach(warn);
-	return { ctx, blocks: ctx.blocks, problems };
+	return { ctx, blocks: ctx.blocks, checks: ctx.checks, problems };
 }
 
 /** The plugin folders of this project, by name, with the environments they take part in (the entries they have). */

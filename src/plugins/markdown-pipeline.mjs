@@ -9,7 +9,8 @@ import { macrosFor } from '@blog/math/macros.mjs';
  * runs them too. Formulas use the site's macros (@blog/math/macros.json);
  * the blocks are those of the project's plugins (plugins/*\/build.mjs).
  */
-const { blocks } = await buildKernel(fileURLToPath(new URL('../..', import.meta.url)));
+const { blocks, checks } = await buildKernel(fileURLToPath(new URL('../..', import.meta.url)));
+export const publishChecks = checks;
 
 /** The fences the plugins claim: Shiki leaves them to their plugins (a molecule is drawn in the page from its text). */
 export const blockFences = blocks.fences();

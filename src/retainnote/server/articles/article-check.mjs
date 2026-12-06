@@ -3,7 +3,9 @@ import { lstat } from 'node:fs/promises';
 import { PUBLISHED_FOLDERS, articleAddress } from '@blog/markdown/articles/rules.mjs';
 import { findArticleLinks } from '@blog/markdown/articles/article-links.mjs';
 import { findArticleReferences } from '@blog/markdown/articles/article-references.mjs';
+import { publishChecks } from '../../../plugins/markdown-pipeline.mjs';
 import { ArticleRepository } from './article-repository.mjs';
+import { parentIssue, unusedBibliographyIssue } from './article-content-checks.mjs';
 import { runArticlePipeline } from './article-pipeline.mjs';
 import { articleBundlePaths, resolveInside } from '../../../articles/bundle-paths.mjs';
 import { articleProblems } from '../../../articles/schemas.mjs';
@@ -16,11 +18,12 @@ import { t } from '@blog/i18n/index.mjs';
  * - `warning`: the page shows it broken (a link or `@file` to a missing
  *   file, a file that is not published, a formula KaTeX rejects, a
  *   reference to an equation no label names, a link to an article that
- *   is not there, not published, or under the other address).
+ *   is not there, not published, or under the other address), or an issue with
+ *   the article's parent or library.
  * What the page would show is found by running the blog's own Markdown
  * plugins (`markdown-pipeline.mjs`) and taking what they report.
  *
- * @typedef {{ severity: 'error' | 'warning', message: string, line?: number }} ArticleIssue
+ * @typedef {{ severity: 'error' | 'warning', message: string, line?: number, check?: string }} ArticleIssue
  */
 
 /**
@@ -32,11 +35,17 @@ import { t } from '@blog/i18n/index.mjs';
  */
 export async function checkArticle(blogRoot, slug, source, { pipeline } = {}) {
 	const paths = articleBundlePaths(blogRoot, slug);
+	const file = pipeline === undefined ? await runArticlePipeline(paths.markdown, source) : pipeline;
+	const frontmatter = file?.data.astro?.frontmatter ?? null;
+	const citations = file?.data.articleCitations;
 	const issues = [
 		...articleProblems(source).map((message) => ({ severity: 'error', message })),
 		...(await referenceIssues(paths.directory, source)),
 		...(await articleLinkIssues(blogRoot, slug, source)),
-		...pipelineIssues(pipeline === undefined ? await runArticlePipeline(paths.markdown, source) : pipeline),
+		...pipelineIssues(file),
+		...(await parentIssue(blogRoot, slug, frontmatter)),
+		...(citations ? unusedBibliographyIssue(citations.references, citations.entries) : []),
+		...(await publishChecks.run({ blogRoot, slug, source, frontmatter })),
 	];
 	const rank = (issue) => (issue.severity === 'error' ? 0 : 1);
 	return issues.sort((left, right) => rank(left) - rank(right) || (left.line ?? 0) - (right.line ?? 0));
