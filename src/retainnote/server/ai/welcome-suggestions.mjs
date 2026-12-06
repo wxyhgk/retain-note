@@ -6,7 +6,7 @@ import { readSettings } from '@blog/kernel/settings-file.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { articleAddress } from '@blog/markdown/articles/rules.mjs';
 import { atomicWriteText } from '../files/atomic-write.mjs';
-import { cut, dayOf } from '../notify/scheduled-run.mjs';
+import { cut, dayOf } from '../day-and-cut.mjs';
 import { askCheap, cheapReady } from './cheap-model.mjs';
 
 /**

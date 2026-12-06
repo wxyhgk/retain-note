@@ -11,6 +11,7 @@ import { TurnCheckpoints } from '@blog/agents/turn-checkpoints.mjs';
 import { LocaleSettings } from '../locale-settings.mjs';
 import { EmbeddingSettings } from '../semantic/embedding-settings.mjs';
 import { assembleAi } from './assemble.mjs';
+import { assembleNotify } from '../notify/assemble.mjs';
 import { AGENT_PRESETS, AgentSettings } from './agent-settings.mjs';
 import { AiSettings } from './ai-settings.mjs';
 
@@ -46,6 +47,7 @@ async function assembled(t, programEnv = () => ({})) {
 		programEnv: () => programEnv(root),
 		articleTitle: async () => null,
 		warn: (message) => warned.push(message),
+		notices: (shared) => assembleNotify({ projectRoot: root, blogRoot, settingsFile, testing: true, warn: (message) => warned.push(message), ...shared }),
 	});
 	return { ai, root, warned };
 }

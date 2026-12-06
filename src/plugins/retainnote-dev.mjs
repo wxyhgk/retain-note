@@ -49,6 +49,7 @@ import { createRuntimeStatusCapability } from '../retainnote/server/capabilities
 import { Mods, modsRoot } from '../retainnote/server/mods/mods.mjs';
 import { createModsCapability } from '../retainnote/server/mods/mods-capability.mjs';
 import { assembleAi } from '../retainnote/server/ai/assemble.mjs';
+import { assembleNotify } from '../retainnote/server/notify/assemble.mjs';
 import { LocaleSettings, retainnoteSettingsFile } from '../retainnote/server/locale-settings.mjs';
 import { notesRoot } from '../retainnote/server/notes-root.mjs';
 import { PluginSettings } from '../retainnote/server/plugin-settings.mjs';
@@ -242,7 +243,10 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 			const appsDeferred = deferred();
 			const extensionsDeferred = deferred();
 			const startupReady = { tasks: tasksReady, apps: appsDeferred.promise, ruleExtensions: extensionsDeferred.promise };
-			const ai = assembleAi({ projectRoot: server.config.root, blogRoot, settingsFile, testing: Boolean(testBlogRoot), agentSettings, aiSettings, localeSettings, appearanceSettings, pluginSettings, embeddingSettings, files, disabledCapabilities, drive, programEnv, articleTitle, answerRendering, toReview, warn: (message) => server.config.logger.warn(`[retainnote] ${message}`) });
+			const warnAi = (message) => server.config.logger.warn(`[retainnote] ${message}`);
+			// 消息, QQ, Telegram, the 助手, the briefs (server/notify/assemble.mjs): made for the AI, told of its conversations.
+			const notices = (shared) => assembleNotify({ projectRoot: server.config.root, blogRoot, settingsFile, testing: Boolean(testBlogRoot), warn: warnAi, ...shared });
+			const ai = assembleAi({ projectRoot: server.config.root, blogRoot, settingsFile, testing: Boolean(testBlogRoot), agentSettings, aiSettings, localeSettings, appearanceSettings, pluginSettings, embeddingSettings, files, disabledCapabilities, drive, programEnv, articleTitle, answerRendering, toReview, notices, warn: warnAi });
 			const appCapabilities = new AppCapabilities(ai.parts.capabilities, { miniApps, projectApps, appData });
 			const syncApp = (id, app) => {
 				try {
@@ -364,7 +368,7 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 			// The code and pictures scattered in the notes, gathered (retainnote.notes.* of the 小程序); the fences plugins claim
 			// (molecules, jobs: not code) as the blog's build has them, once that is loaded (never in the way of starting).
 			let blockFences = [];
-			import('./markdown-pipeline.mjs').then((pipeline) => { blockFences = pipeline.blockFences; }, () => {});
+			import('../retainnote/server/articles/markdown-pipeline.mjs').then((pipeline) => { blockFences = pipeline.blockFences; }, () => {});
 			const notesIndex = new NotesIndex(blogRoot, { fences: () => blockFences });
 			// 代码仓库: the RetainNote's own (repos/ beside blog/) and those of this machine added; the browser tests' own,
 			// and no home of the author's looked through for them.

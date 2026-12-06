@@ -7,7 +7,7 @@ import { applyPlugins } from '@blog/kernel/index.mjs';
 import { checkArticle } from './article-check.mjs';
 import { ArticleRepository } from './article-repository.mjs';
 import { articleBundlePaths } from '../../../articles/bundle-paths.mjs';
-import { publishChecks } from '../../../plugins/markdown-pipeline.mjs';
+import { publishChecks } from './markdown-pipeline.mjs';
 
 const PROPERTIES = "---\ntitle: Note\ndescription: ''\npubDate: 2026-10-16\n---\n";
 

@@ -5,6 +5,9 @@ import { readSettings } from '@blog/kernel/settings-file.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { atomicWriteText } from '../files/atomic-write.mjs';
 import { cheapReady, noCheapSaid } from '../ai/cheap-model.mjs';
+import { cut, dayOf } from '../day-and-cut.mjs';
+
+export { cut, dayOf };
 
 /**
  * What 每天简报 (daily-brief.mjs) and 论文推荐 (interest-finder.mjs) share: run once a day (or a week) at a time
@@ -28,12 +31,6 @@ export function timeOf(text) {
 	return hour < 24 && minute < 60 ? { hour, minute } : null;
 }
 
-/** A day as the files are named (2026-11-22), in this machine's time. */
-export const dayOf = (ms) => {
-	const date = new Date(ms);
-	return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-};
-
 /**
  * The last time a run was due, at `now` or before: today's `at` (yesterday's, before it), or, `every` week, the last
  * `weekday` (0 Sunday … 6 Saturday) at `at`.
@@ -47,12 +44,6 @@ export function lastDue(now, { at, every = 'day', weekday = 1 }) {
 	if (due > now) due = new Date(date.getFullYear(), date.getMonth(), date.getDate() - back - (every === 'week' ? 7 : 1), at.hour, at.minute).getTime();
 	return due;
 }
-
-/** `text` at most `most` characters, … where it was cut. */
-export const cut = (text, most) => {
-	const value = String(text ?? '').trim();
-	return value.length > most ? `${value.slice(0, most - 1).trimEnd()}…` : value;
-};
 
 /**
  * @typedef {{ started: number, ended: number | null, trigger: 'schedule' | 'manual', status: string, error: string, [more: string]: unknown }} Run

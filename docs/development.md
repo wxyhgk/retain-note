@@ -27,9 +27,10 @@ src/
     collab/           实时协同（试验）：一页和服务器上共用的文档连着（live-page.ts），见下面「实时协同」
     api/              和后端说话：按领域分（http.ts 是请求和出错，events.ts 跟随服务器的事件，其余的和 server/routes/ 大致一一对应）；client.ts 把它们全部转出，给还没改引用的代码
     server/           RetainNote 的后端：api.mjs 是路由和安全检查，routes/ 是各个接口；模块按领域分：
-      articles/       文章：读写、文件、发布前检查、git、历史版本、文献库、磁盘监视、全文索引（text-index.mjs）和按词找段落（passage-search.mjs）
+      articles/       文章：读写、文件、发布前检查（markdown-pipeline.mjs：和博客一样的 Markdown 插件）、git、历史版本、文献库、磁盘监视、全文索引（text-index.mjs）和按词找段落（passage-search.mjs）
       files/ drive/   文章的文件（含回收站）；资料库和它的全文
-      ai/             RetainNote 里的 pi（pi-agent.mjs，交给 @blog/agents 的对话用）、交给 @blog/agents 的 RetainNote 约定（retainnote-agents.mjs：告诉 AI 的话、对话页面的格式、推送 helper）、面板里有哪些 AI（agent-settings.mjs）和 AI 设置、识图、定时任务（automations.mjs：到时间把一段话发给 AI，存在 chats/automations.json）；对话本身在 packages/agents
+      ai/             RetainNote 里的 pi（pi-agent.mjs，交给 @blog/agents 的对话用）、交给 @blog/agents 的 RetainNote 约定（retainnote-agents.mjs：告诉 AI 的话、对话页面的格式、推送 helper）、面板里有哪些 AI（agent-settings.mjs）和 AI 设置、识图、定时任务（automations.mjs：到时间把一段话发给 AI，存在 chats/automations.json）；对话本身在 packages/agents；ai/assemble.mjs 组装这些
+      notify/         消息、主动通知、助手、QQ、Telegram、每天简报、论文推荐；notify/assemble.mjs 组装，retainnote-dev.mjs 把它交给 ai/assemble.mjs 的 `notices`（形状 `Notices` 由 ai 定）：notify 可以用 ai 的模块，ai 不 import notify
       tasks/ apps/    后台任务和 PDF 识别；小程序
       web/            读网页：剪藏网页（文章转成 Markdown）、给 AI 的 web_fetch / web_search、AI 面板里单独发一个链接时先读好；不读本机和内网的地址
       semantic/       按意思搜：笔记、资料库的文字和 AI 对话按标题切段（chunker.mjs）、交给向量模型（OpenAI 兼容的 /embeddings）、存进笔记文件夹的 .retainnote-cache/semantic-index.sqlite（node:sqlite），改了只重算变了的段；普通搜索默认只查笔记和资料库，Agent 明确指定 chat 才查对话；测试用 fake-embeddings.mjs，不调真的服务

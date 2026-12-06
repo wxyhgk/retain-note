@@ -19,16 +19,6 @@ import { conversationFilesCapability } from '../capabilities/files.mjs';
 import { createAcpAgentCatalogCapability } from './acp-agent-catalog.mjs';
 import { OpenCodeCredentials } from './opencode-credentials.mjs';
 import { ShellAudit } from '../system/shell-audit.mjs';
-import { AiMessages } from '../notify/ai-messages.mjs';
-import { automationNotice } from '../notify/automation-notices.mjs';
-import { DailyBrief, scheduledToday, waitingIn } from '../notify/daily-brief.mjs';
-import { InterestFinder } from '../notify/interest-finder.mjs';
-import { NoticeInbox } from '../notify/notice-inbox.mjs';
-import { Notifier } from '../notify/notifier.mjs';
-import { Assistant, untoldNotices } from '../notify/assistant.mjs';
-import { QQLink } from '../notify/qq-link.mjs';
-import { TelegramLink } from '../notify/telegram-link.mjs';
-import { SessionNotices } from '../notify/session-notices.mjs';
 import { retainnoteEnv, ownEnv } from '../own-names.mjs';
 import { AgentMemory } from './agent-memory.mjs';
 import { AiUsage } from './ai-usage.mjs';
@@ -96,6 +86,9 @@ function resolveDelegationContextRefs(refs, parentSession) {
  * - `fromQQ`: the conversations whose turn was asked from the phone (QQ, Telegram: the assistant adds them): their end
  *   told there, not again here.
  *
+ * The notices (消息, QQ, Telegram, the 助手, 每天简报, 论文推荐) are not made here: `notices` makes them (notify/assemble.mjs,
+ * given by src/plugins/retainnote-dev.mjs), told of the conversations through `Notices` below, so the AI does not know them.
+ *
  * Made with nothing running: `start()` once the server listens (the browser tests' `testing`: only QQ, to its stand-in,
  * and the scheduled tasks when a test asks for them), `stop()` as it closes.
  *
@@ -117,9 +110,10 @@ function resolveDelegationContextRefs(refs, parentSession) {
  *   articleTitle: (slug: string) => Promise<string | null>,
  *   warn: (message: string) => void,
  *   toReview?: import('../articles/to-review.mjs').ToReview | null,
+ *   notices: (shared: { automating: Set<string>, fromPhone: Set<string> }) => Notices,
  * }} where
  */
-export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agentSettings, aiSettings, localeSettings, appearanceSettings, pluginSettings, embeddingSettings, files, disabledCapabilities, drive, programEnv, articleTitle, warn, answerRendering = null, toReview = null }) {
+export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agentSettings, aiSettings, localeSettings, appearanceSettings, pluginSettings, embeddingSettings, files, disabledCapabilities, drive, programEnv, articleTitle, warn, answerRendering = null, toReview = null, notices: makeNotices }) {
 	// The AI panel's conversations, with the agents' ACP adapters of the project's dependencies.
 	// Kept in chats/ beside blog/ (out of git), each a page (written as an article's draft: retainnote-agents.mjs);
 	// the browser tests' beside their copy of blog/.
@@ -182,21 +176,12 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	// The agents told where the author is as the RetainNote says it (retainnote-agents.mjs: the article open, its ai/brief.md).
 	// What each of their turns used, as the agent says it (设置 › AI › 用量), in the RetainNote's cache (out of git).
 	const aiUsage = new AiUsage(resolve(projectRoot, '.retainnote-cache', 'ai-usage.jsonl'));
-	// 记住这条？: after a turn, a preference the author said offered to be remembered in .agents/memory/preferences.md (memory-suggest.mjs).
-	// The browser tests' asks only a stand-in on this machine: a key a test typed for DeepSeek is never tried on DeepSeek.
-	// 主动告诉你: what the RetainNote tells the author of itself, at the Mac by the page, away by their channels (QQ);
-	// what was sent kept (its keys) in the RetainNote's cache, so a restart does not say it again.
-	// 消息: each of them kept for the author to read in the RetainNote, beside the conversations (chats/notices.json, out
-	// of git), followed by the page (/events).
-	const inbox = new NoticeInbox({ file: resolve(chatsRootOf(blogRoot), 'notices.json') });
-	const notifier = new Notifier({ settingsFile, sentFile: resolve(projectRoot, '.retainnote-cache', 'notify-sent.json'), inbox });
-	// What an AI writes to the author itself (tell_author), kept from being too many.
-	const aiMessages = new AiMessages({ notifier });
-	// Of the AI panel's conversations: a turn over, the AI waiting for leave or an answer (session-notices.mjs); the
-	// conversations a scheduled task's run goes on in are told of by the task.
+	// The conversations a scheduled task's run goes on in (agentDispatch adds them): told of by the task, not by the notices.
 	const automating = new Set();
-	// The conversations whose turn was asked from the phone (QQ: assistant.mjs): its end told there, not again here.
+	// The conversations whose turn was asked from the phone (QQ, Telegram: the 助手 adds them): its end told there, not again here.
 	const fromQQ = new Set();
+	// 消息 and all that tells the author (notify/assemble.mjs): told of the conversations as they go.
+	const notices = makeNotices({ automating, fromPhone: fromQQ });
 	const desktopTurns = new WeakSet();
 	const markDesktopTurn = (session, desktop) => {
 		if (desktop) desktopTurns.add(session);
@@ -254,7 +239,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	const settingsCapability = createSettingsCapability({
 		localeSettings,
 		appearanceSettings,
-		notifier,
+		notifier: notices.notifier,
 		aiSettings,
 		embeddingSettings,
 		aiServices,
@@ -269,7 +254,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 			const disabled = new Set(await pluginSettings.disabled());
 			return listPlugins(projectRoot).map(({ id }) => ({ id, enabled: !disabled.has(id) }));
 		}),
-		reportChange: ({ id, title, body }) => inbox.add({ kind: 'settings-change', title, body, key: id }, 'here'),
+		reportChange: ({ id, title, body }) => notices.inbox.add({ kind: 'settings-change', title, body, key: id }, 'here'),
 	});
 	capabilities.register(settingsCapability.capability);
 	// The official ACP registry's AIs: connected by an AI (its capability) or from 设置 › AI (routes/conversations.mjs).
@@ -282,7 +267,8 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	});
 	capabilities.register(acpCatalog);
 	const shellAudit = new ShellAudit(resolve(projectRoot, '.retainnote-cache', 'shell-audit.jsonl'), { warn });
-	const sessionNotices = new SessionNotices({ notifier, automating, fromQQ });
+	// 记住这条？: after a turn, a preference the author said offered to be remembered in .agents/memory/preferences.md (memory-suggest.mjs).
+	// The browser tests' asks only a stand-in on this machine: a key a test typed for DeepSeek is never tried on DeepSeek.
 	// 记忆: what the AIs remember across conversations, beside the preferences (agent-memory.mjs): told as each turn
 	// begins, what a turn wrote into it shown after it (记下了, to be undone); each change kept in 改动记录, beside the
 	// conversations (chats/memory-history.json: out of git).
@@ -349,14 +335,14 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		// What the memory tells; the notices put in the conversation since it last spoke (the 助手's: assistant.mjs), told once.
 		beforeTurn: async (session) => {
 			turnBegan.set(session.id, Date.now());
-			return { ...(await memory.beforeTurn(session)), ...untoldNotices(session) };
+			return { ...(await memory.beforeTurn(session)), ...notices.beforeTurn(session) };
 		},
 		// Which conversation an agent's program is of (tell_author's, `retainnote tell`'s, by default).
 		envOf: (session) => retainnoteEnv({ CONVERSATION: session.id }),
 		turnOver: (session) => {
 			desktopTurns.delete(session);
 			void memory.turnOver(session);
-			sessionNotices.turnOver(session);
+			notices.turnOver(session);
 			settled.turnOver(session);
 			// Spoken in again: an archived conversation is in use, so out of the archive (kept as whoever archived it).
 			void chatLibrary
@@ -368,7 +354,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		prepareQueuedPrompt: (session) => conversations.saveNow(session),
 		changed: (session, event) => {
 			shellAudit.observe(session, event);
-			sessionNotices.changed(session, event);
+			notices.changed(session, event);
 			reviewed(session, event);
 		},
 	});
@@ -515,30 +501,15 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	// 定时任务: kept beside the conversations they go on in (chats/automations.json: the author's, out of the
 	// public repository's git, as chats/ is), not in .retainnote-cache (the code's, thrown away with it). Looked for
 	// once the server listens; the browser tests' only with their stand-in AIs, never a real one.
-	// A run that found something, or failed, told the author where they are ([quiet]: not; automation-notices.mjs).
+	// A run that found something, or failed, told the author where they are (the notices').
 	const automations = new Automations({
 		file: resolve(chatsRootOf(blogRoot), 'automations.json'),
 		dispatch: agentDispatch({ panel, conversations, running: automating }),
-		ended: (task, run, outcome) => {
-			const notice = automationNotice(task, run, outcome);
-			if (notice) void notifier.send(notice);
-		},
+		ended: (task, run, outcome) => notices.automationEnded(task, run, outcome),
 	});
-	// QQ and Telegram (设置 › 连接 › QQ、Telegram 和主动消息): the author's bots, each a channel of the notices and a way to
-	// talk to the AI from the phone; connected once the server listens. The browser tests' speak only to stand-ins on
-	// this machine.
-	// 助手: the one conversation the author speaks to from their phone (QQ, Telegram; WeChat… later) or from its page in
-	// the left column; every notice of 消息 put in it as it comes (inbox). Marked in the chat library (chatLibrary),
-	// listed apart.
-	const assistant = new Assistant({ settingsFile, notifier, conversations, panel, agentSettings, chatLibrary, inbox, asking: fromQQ });
-	const qq = new QQLink({ settingsFile, assistant, localOnly: testing });
-	const telegram = new TelegramLink({ settingsFile, assistant, localOnly: testing });
-	capabilities.register(conversationFilesCapability({ delivery: files ? { files, qq, inbox } : undefined }));
-	// 每天简报 and 论文推荐: each morning (or week), of the cheap model, sent by the notifier when the author is
-	// away; kept beside the conversations (chats/briefs/, chats/found/, their state in chats/*.json: out of git). Not
-	// on their own in the browser tests (by hand only, of stand-ins on this machine).
-	const dailyBrief = new DailyBrief({ settingsFile, chatsRoot: chatsRootOf(blogRoot), blogRoot, memory, notifier, waiting: () => waitingIn(conversations), scheduled: (now) => scheduledToday(automations, now), localOnly: testing });
-	const interestFinder = new InterestFinder({ settingsFile, chatsRoot: chatsRootOf(blogRoot), blogRoot, memory, notifier, localOnly: testing });
+	// The notices' part that needs the conversations (the 助手, QQ, Telegram, 每天简报, 论文推荐: notify/assemble.mjs).
+	const connected = notices.connect({ conversations, panel, agentSettings, chatLibrary, memory, automations });
+	capabilities.register(conversationFilesCapability({ delivery: files ? { files, ...connected.delivery } : undefined }));
 
 	const said = (error) => (error instanceof Error ? error.message : String(error));
 	const onPageStarted = () => {
@@ -552,13 +523,12 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	};
 	return {
 		/** What the routes are given (routes/index.mjs). */
-		parts: { aiUsage, conversations, delegations, delegationAccess, delegationToolsFor: conversationToolsFor, groupChats, aiServices, deepseekAccount, opencode, acpCatalog, opencodeCredentials, panel, automations, notifier, inbox, aiMessages, assistant, qq, telegram, dailyBrief, interestFinder, memory, memoryDream, chatLibrary, chatFiling, chatDigest, answerFolds, settled, memorySuggest, capabilities, capabilityAudit, markDesktopTurn, isDesktopTurn: (session) => desktopTurns.has(session) && !fromQQ.has(session.id) && !automating.has(session.id), undoCapabilitySetting: settingsCapability.undo, hasCapabilitySettingUndo: settingsCapability.hasUndo, onPageStarted },
+		parts: { aiUsage, conversations, delegations, delegationAccess, delegationToolsFor: conversationToolsFor, groupChats, aiServices, deepseekAccount, opencode, acpCatalog, opencodeCredentials, panel, automations, ...connected.parts, memory, memoryDream, chatLibrary, chatFiling, chatDigest, answerFolds, settled, memorySuggest, capabilities, capabilityAudit, markDesktopTurn, isDesktopTurn: (session) => desktopTurns.has(session) && !fromQQ.has(session.id) && !automating.has(session.id), undoCapabilitySetting: settingsCapability.undo, hasCapabilitySettingUndo: settingsCapability.hasUndo, onPageStarted },
 		/** What runs on its own, begun once the server listens. */
 		start() {
 			if (!testing) memoryDream.start();
 			if (!testing) chatFiling.start();
-			void qq.start().catch((error) => warn(`qq: ${said(error)}`));
-			void telegram.start().catch((error) => warn(`telegram: ${said(error)}`));
+			connected.start();
 			if (!testing || ownEnv('TERMINAL_AGENT_DIR')) void automations.start().catch((error) => warn(said(error)));
 			// Back after going away: the turns it cut off gone on with (unless turned off in 设置 › AI; not an archived
 			// conversation's), and those a usage limit stopped waited on. Not in the browser tests, whose chats are made up.
@@ -572,10 +542,6 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 					})
 					.catch((error) => warn(`restart: ${said(error)}`));
 			}
-			if (!testing) {
-				dailyBrief.start();
-				interestFinder.start();
-			}
 		},
 		/** The first AI turn takes its own snapshot; warm the checkpoint repository after the page is visible. */
 		onPageStarted,
@@ -588,19 +554,28 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 			initialCheckpoint = null;
 			automations.stop();
 			memoryDream.stop();
-			dailyBrief.stop();
-			interestFinder.stop();
-			notifier.stop();
+			connected.stop();
 			settled.stop();
 			delegations.close();
 			groupChats.closeAll();
 			chatFiling.stop();
-			qq.stop();
-			telegram.stop();
-			assistant.stop();
-			sessionNotices.stop();
 			conversations.closeAll();
 			void panel.close().catch((error) => warn(`chat workspace cleanup: ${said(error)}`));
 		},
 	};
 }
+
+/**
+ * What tells the author of the AI's conversations (made by notify/assemble.mjs; the AI knows only this shape).
+ * @typedef {object} Notices
+ * @property {{ send(notice: object): Promise<unknown>, settings(): Promise<any>, set(...args: any[]): Promise<any>, stop(): void }} notifier
+ *   what is sent to the author where they are (设置 › 连接's kinds, read and changed by the settings capability)
+ * @property {{ add(notice: object, where?: string): unknown }} inbox 消息
+ * @property {(session: any) => Record<string, unknown>} beforeTurn what to tell the conversation with its next turn
+ * @property {(session: any) => void} turnOver
+ * @property {(session: any, event: any) => void} changed
+ * @property {(task: any, run: any, outcome: any) => void} automationEnded a 定时任务's run ended
+ * @property {(ai: { conversations: AgentSessions, panel: any, agentSettings: any, chatLibrary: any, memory: any, automations: any }) => {
+ *   parts: Record<string, unknown>, delivery: Record<string, unknown>, start(): void, stop(): void,
+ * }} connect the part that needs the conversations, made once they are: its parts given to the routes
+ */
