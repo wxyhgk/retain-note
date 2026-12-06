@@ -34,7 +34,7 @@ test('a video link pasted alone on its line offers its player first; ↩ takes i
 	await openRetainNote(page);
 	await newLine(page);
 	await paste(page, { text: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42' });
-	await expect(offered(page).getByRole('menuitem')).toHaveText(['视频', '网页书签', '保持链接']);
+	await expect(offered(page).getByRole('menuitem')).toHaveText(['视频', '网页书签', '提及', '保持链接']);
 	await expect(offered(page).getByRole('menuitem').first()).toHaveClass(/is-active/u);
 	await page.keyboard.press('Enter');
 	await expect(offered(page)).toHaveCount(0);
@@ -42,11 +42,11 @@ test('a video link pasted alone on its line offers its player first; ↩ takes i
 	expect(await save(page)).toContain('结尾段落。\n\n```video\nhttps://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42\n```\n');
 });
 
-test('any page’s link pasted alone becomes its card, the page read; ↓ ↩ chooses another', async ({ page }) => {
+test('any page’s link pasted alone becomes its card, the page read; ↑ ↩ chooses another (the last, 保持链接)', async ({ page }) => {
 	await openRetainNote(page);
 	await newLine(page);
 	await paste(page, { text: 'https://example.com/paper' });
-	await expect(offered(page).getByRole('menuitem')).toHaveText(['网页书签', '保持链接']);
+	await expect(offered(page).getByRole('menuitem')).toHaveText(['网页书签', '提及', '保持链接']);
 	await page.keyboard.press('Enter');
 	await expect(editor(page).locator('.bookmark-block .note-bookmark-title')).toHaveText('一篇论文');
 	expect(await save(page)).toContain('结尾段落。\n\n```bookmark\nhttps://example.com/paper\ntitle: 一篇论文\ndescription: 讲了什么\nsite: Example\n```\n');
@@ -56,7 +56,7 @@ test('any page’s link pasted alone becomes its card, the page read; ↓ ↩ ch
 	await page.keyboard.press('ArrowDown');
 	await page.keyboard.press('Enter');
 	await paste(page, { text: 'https://example.com/other' });
-	await page.keyboard.press('ArrowDown');
+	await page.keyboard.press('ArrowUp');
 	await page.keyboard.press('Enter');
 	await expect(offered(page)).toHaveCount(0);
 	await expect(editor(page).locator('a[href="https://example.com/other"]')).toHaveText('https://example.com/other');

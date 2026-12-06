@@ -132,6 +132,20 @@ test.describe('on an iPad', () => {
 		await expect.poll(savedMarkdown).toMatch(/第二段乙。\n\n第三段丙。\n\n第一段甲。/u);
 	});
 
+	test('a block held and moved onto the middle of a list item’s line goes under it, as with the mouse (list-drop.ts)', async ({ page: tab }) => {
+		appendToFixture('\n- 列表甲\n- 列表乙\n');
+		await openRetainNote(tab, { autosaveDelay: 300 });
+		const item = editor(tab).locator('li p', { hasText: /^列表甲$/u });
+		const finger = await holdAndDrag(tab, block(tab, '第二段乙。'), async () => {
+			const words = (await item.boundingBox())!;
+			return { x: words.x + 30, y: words.y + words.height / 2 };
+		}, true);
+		await expect(tab.locator('.list-drop-line')).toHaveAttribute('data-mode', 'child');
+		await finger.up();
+		await expect(tab.locator('.touch-drag-ghost')).toHaveCount(0);
+		await expect.poll(savedMarkdown).toContain('- 列表甲\n  - 第二段乙。\n- 列表乙\n');
+	});
+
 	test('a press that moves before it is held is not a drag; one held and let go where it was moves nothing', async ({ page: tab }) => {
 		await openRetainNote(tab);
 		const before = await order(tab);

@@ -141,7 +141,7 @@ test('嵌入: any page in a sandboxed frame, an audio file in its player; never 
 	await page.keyboard.press('End');
 	await page.keyboard.press('Enter');
 	await paste(page, { text: 'https://example.com/talk.mp3' });
-	await expect(page.locator('.link-paste-menu').getByRole('menuitem')).toHaveText(['嵌入', '网页书签', '保持链接']);
+	await expect(page.locator('.link-paste-menu').getByRole('menuitem')).toHaveText(['嵌入', '网页书签', '提及', '保持链接']);
 	await page.keyboard.press('Enter');
 	await expect(editor(page).locator('.embed-block audio')).toHaveAttribute('src', 'https://example.com/talk.mp3');
 	expect(await save(page)).toContain('```embed\nhttps://example.com/talk.mp3\n```');

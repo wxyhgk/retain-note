@@ -5,6 +5,7 @@ import type { RetainNoteBlock } from '@blog/kernel/retainnote.ts';
 import { BOOKMARK_LANGUAGE, parseBookmark, webAddress, type Bookmark } from './bookmark.mjs';
 import cardCss from './bookmark.css?raw';
 import { BOOKMARK_TYPE, bookmarkBlockPlugins, bookmarkMarkdown, bookmarkPreview, insertBookmark, setBookmarkHost } from './bookmark-block.ts';
+import { LINK_MENTION_TYPE, MENTION_CSS, linkMentionPlugins, mentionMarkdown, setMentionHost, type LinkMeta } from './link-mention.ts';
 
 const ICON =
 	'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>';
@@ -26,13 +27,20 @@ const EDITOR_CSS = `
 /**
  * The RetainNote: ```bookmark blocks (bookmark-block.ts), in the slash menu as
  * 网页书签; what they show of the page is read by the dev server (server.mjs).
+ * And link mentions (link-mention.ts): a page named in a sentence by its icon
+ * and title, `[标题](https://… "mention")`, offered as 提及 for an address
+ * pasted alone on its line.
  */
 export const name = 'block-bookmark';
-export const description = t('网页书签（```bookmark）：贴一个网址或 DOI，显示成带标题、简介和图片的卡片；网页只在 RetainNote 里读一次，写进页面。');
+export const description = t('网页书签（```bookmark）：贴一个网址或 DOI，显示成带标题、简介和图片的卡片；网页只在 RetainNote 里读一次，写进页面。提及：句子里的网页显示成站点图标加标题，文件里是普通链接。');
 export const inject = ['retainnote', 'blocks', 'styles'];
 
 export function apply(ctx: Context): void {
-	ctx.styles.add(cardCss + EDITOR_CSS);
+	ctx.styles.add(cardCss + EDITOR_CSS + MENTION_CSS);
+	ctx.effect(() => {
+		setMentionHost({ meta: async (url) => (await ctx.retainnote.api.get<{ meta: LinkMeta }>(`/bookmark/meta?url=${encodeURIComponent(url)}`)).meta });
+		return () => setMentionHost(null);
+	}, 'link mention host');
 	ctx.effect(() => {
 		setBookmarkHost({
 			preview: async (url) => (await ctx.retainnote.api.get<{ bookmark: Bookmark }>(`/bookmark/preview?url=${encodeURIComponent(url)}`)).bookmark,
@@ -67,5 +75,12 @@ export function apply(ctx: Context): void {
 			keywords: ['bookmark', 'link', 'url', 'web', 'doi', 'shuqian', 'wangye'],
 			insert: insertBookmark,
 		},
+	} satisfies RetainNoteBlock);
+	// A page named in a sentence: no fence of its own; offered after the card for any page's address.
+	ctx.blocks.register({
+		name: 'link-mention',
+		fence: [],
+		milkdown: linkMentionPlugins(),
+		links: { label: t('提及'), matches: (url) => Boolean(webAddress(url)), markdown: mentionMarkdown, node: LINK_MENTION_TYPE },
 	} satisfies RetainNoteBlock);
 }

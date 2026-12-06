@@ -37,10 +37,11 @@ RetainNote 里 Milkdown 编辑器的部件里，**不认识 RetainNote 的那些
 | `blocks/cjk-spacing.ts` | 中英文之间加空格（`spaceOutCjk`），代码和公式不动 |
 | `blocks/block-at.ts` | `blockAt(doc, pos)`：某个位置所在的顶层块（块菜单、化学块用） |
 | `blocks/block-range-drag.ts` | 拖着选块（`blockRangePlugin(options)`）：从页边拖出框选、在块里从一块拖进另一块就变成整块选中、选中的块一起拖走、右键开它们的菜单、⇧点选到那一块。`options.scroller` 是滚动编辑器的那个盒子（按下、贴边自动滚、画框都在它里面），`options.ignore` 是它里面不算页边的地方（比如页头）。`blockAtPoint(view, x, y)`：屏幕上某一点下面最深的那一块 |
+| `blocks/list-drop.ts` | 拖块经过列表项那一行时分三份（`listDropPlugin`）：上三分之一放在前面、下三分之一放在后面、中间放进下一级；自己画一条线，放进下一级时往里缩 |
 | `blocks/block-edges.ts` | 块边上的 ⌫ ⌦ ↩ ↑↓（`blockEdgePlugin`）：文字不并进非文字块、标题一下变正文、引用和提示块开头 ⌫ 移出来、中间空行 ↩ 不拆开、↑↓ 进代码块停在同一列 |
 | `blocks/block-actions.ts` | 块菜单的操作（不含菜单本身）：复制、删除、上下移、转换成（`planBlockEdit`、`planTurn`）、标题里回车（`headingEnter`） |
 | `blocks/containers.ts` | 「容器块」登记表（`registerContainer`）：装着别的块的块（提示块、折叠块、分栏和每一栏）各自登记，拖着选块、块边的键、转换成都问它，不认节点名。插件的块也可以登记 |
-| `blocks/callout-block.ts` | 提示块（`> [!TIP]`）：点图标换种类；`wrapInCallout` |
+| `blocks/callout-block.ts` | 提示块（`> [!TIP]`、Obsidian 的 `> [!faq]- 标题`）：点图标的菜单换种类、加标题、设折叠，标题在原处改；在屏幕上折起来不写进文章（`calloutFolds`、`foldCallouts` 让外面记住）；`wrapInCallout` |
 | `blocks/toggle-block.ts` | 折叠块（`<details>`）：标题在原处打，三角折叠；`wrapInToggle` |
 | `blocks/columns-block.ts` | 分栏（`<div class="columns">`）：拖到块的左右边放在旁边、拖中缝改宽度、＋ 加一栏；`insertColumns` |
 | `blocks/heading-fold.ts` | 标题折叠和「只看这一节」（只是看的方式，不写进文章）；`foldedHeadings`、`foldHeadings` 让外面记住哪些折着 |

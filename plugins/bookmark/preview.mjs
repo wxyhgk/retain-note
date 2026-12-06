@@ -1,4 +1,5 @@
 import { t } from '@blog/i18n/index.mjs';
+import { privateHost } from '../embed/embed.mjs';
 import { hostOf, webAddress } from './bookmark.mjs';
 
 /**
@@ -29,6 +30,8 @@ const DOI = /^https?:\/\/(?:dx\.)?doi\.org\/(10\.\d{4,9}\/\S+)$/iu;
 export async function previewPage(address, fetchPage = globalThis.fetch) {
 	const url = webAddress(address);
 	if (!url) throw new PreviewError(t('网址要以 http:// 或 https:// 开头'), 400);
+	// Never this machine or its network (as the address is written; a link mention's reading looks further: createLinkMeta).
+	if (privateHost(new URL(url).hostname)) throw new PreviewError(t('不读本机和内网的地址：{host}', { host: new URL(url).hostname }), 400);
 	const doi = DOI.exec(url);
 	if (doi) return { url, ...(await previewDoi(decodeURIComponent(doi[1]), fetchPage)) };
 	let response;
@@ -159,5 +162,137 @@ async function previewDoi(doi, fetchPage) {
 		description: [byline, [journal, year].filter(Boolean).join(' ')].filter(Boolean).join(' · '),
 		image: '',
 		site: journal || 'doi.org',
+	};
+}
+
+// From Ramet: packages/server/src/link-preview.ts (`pickIcon`; the cache, kept longer for what was read than for what
+// was not; each redirect looked at anew)
+
+/** How long what a page says of itself is kept (a link mention's title and icon), and what could not be read. */
+const META_KEPT = 24 * 3600_000;
+const META_FAILED_KEPT = 10 * 60_000;
+const META_MOST = 500;
+const META_REDIRECTS = 5;
+/** An icon bigger than this is not taken (it goes in the answer, as a `data:` address). */
+const ICON_MOST = 64 * 1024;
+
+/**
+ * The icon a page names (`<link rel="icon">`: the largest, an SVG or `sizes="any"` first; else its
+ * `apple-touch-icon`), absolute; else the site's `/favicon.ico`.
+ */
+export function pageIcon(html, base) {
+	const head = html.split(/<\/head>/iu)[0] ?? html;
+	const links = [...head.matchAll(/<link\b[^>]*>/giu)].map(([tag]) => attributes(tag));
+	const rels = (link) => (link.rel ?? '').toLowerCase().split(/\s+/u);
+	const size = (link) => (/any/iu.test(link.sizes ?? '') || /svg/iu.test(link.type ?? '') ? 1e6 : Number(/(\d+)x\d+/iu.exec(link.sizes ?? '')?.[1] ?? 16));
+	const icons = links.filter((link) => link.href && rels(link).includes('icon')).sort((a, b) => size(b) - size(a));
+	const apple = links.find((link) => link.href && rels(link).some((rel) => rel.startsWith('apple-touch-icon')));
+	for (const href of [icons[0]?.href, apple?.href, '/favicon.ico']) {
+		if (!href) continue;
+		try {
+			const url = webAddress(new URL(href, base).href);
+			if (url) return url;
+		} catch {
+			// Not an address: the next.
+		}
+	}
+	return '';
+}
+
+/**
+ * Makes what reads a page's title, site and icon for a link mention (`[标题](https://… "mention")`): never of this
+ * machine or its network (the embed plugin's `privateHost`, for the address as written, what its name leads to, and
+ * each redirect), the icon read too and given as a `data:` address (the page asks no other site for it); kept a day
+ * (what could not be read, ten minutes). `resolve` looks a name up (`dns.lookup`, all its addresses).
+ * @param {{ fetchPage?: typeof fetch; resolve?: (host: string) => Promise<Array<{ address: string }>>; now?: () => number }} [deps]
+ */
+export function createLinkMeta({ fetchPage = globalThis.fetch, resolve, now = Date.now } = {}) {
+	/** @type {Map<string, { at: number; kept: number; meta: Promise<{ url: string; title: string; site: string; icon: string }> }>} */
+	const cache = new Map();
+
+	/** Refused unless the address, and what its name leads to, is on the web. */
+	async function checked(url) {
+		const host = url.hostname.replace(/^\[|\]$/gu, '');
+		if (url.username || url.password || privateHost(host)) throw new PreviewError(t('不读本机和内网的地址：{host}', { host }), 400);
+		if (!resolve || /^[\d.]+$/u.test(host) || host.includes(':')) return;
+		let found;
+		try {
+			found = await resolve(host);
+		} catch {
+			throw new PreviewError(t('连不上 {host}，检查一下网络', { host: hostOf(url.href) || host }));
+		}
+		if (found.some((entry) => privateHost(entry.address))) throw new PreviewError(t('不读本机和内网的地址：{host}', { host }), 400);
+	}
+
+	/** The answer to `address`, after its redirects, each looked at as it comes. */
+	async function fetchChecked(address, accept, signal) {
+		let url = new URL(address);
+		for (let hops = 0; ; hops += 1) {
+			await checked(url);
+			let response;
+			try {
+				response = await fetchPage(url.href, { headers: { Accept: accept, 'User-Agent': 'Mozilla/5.0 (compatible; blog-retainnote bookmark)' }, redirect: 'manual', signal });
+			} catch {
+				throw new PreviewError(t('连不上 {host}，检查一下网络', { host: hostOf(url.href) }));
+			}
+			const location = response.status >= 300 && response.status < 400 ? response.headers.get('location') : null;
+			if (!location) return { response, url };
+			await response.body?.cancel().catch(() => {});
+			const next = webAddress(new URL(location, url).href);
+			if (!next || hops >= META_REDIRECTS) throw new PreviewError(t('{host} 没有给出这个页面（{status}）', { host: hostOf(url.href), status: response.status }));
+			url = new URL(next);
+		}
+	}
+
+	/** The icon at `address` as a `data:` address; '' when there is none to take. */
+	async function iconData(address, signal) {
+		try {
+			const { response } = await fetchChecked(address, 'image/*', signal);
+			const type = (response.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
+			if (!response.ok || !/^image\/(png|x-icon|vnd\.microsoft\.icon|svg\+xml|gif|jpeg|webp)$/u.test(type)) {
+				await response.body?.cancel().catch(() => {});
+				return '';
+			}
+			const bytes = new Uint8Array(await response.arrayBuffer());
+			return bytes.length && bytes.length <= ICON_MOST ? `data:${type};base64,${Buffer.from(bytes).toString('base64')}` : '';
+		} catch {
+			return '';
+		}
+	}
+
+	async function read(url) {
+		const signal = AbortSignal.timeout(12_000);
+		const { response, url: landed } = await fetchChecked(url, 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5', signal);
+		if (!response.ok) {
+			await response.body?.cancel().catch(() => {});
+			throw new PreviewError(t('{host} 没有给出这个页面（{status}）', { host: hostOf(url), status: response.status }));
+		}
+		const type = response.headers.get('content-type') ?? '';
+		if (type && !/html|xml/iu.test(type)) {
+			await response.body?.cancel().catch(() => {});
+			return { url, title: '', site: hostOf(url), icon: await iconData(new URL('/favicon.ico', landed).href, signal) };
+		}
+		const html = await readHead(response, type);
+		const { title, site } = describePage(html, landed.href);
+		const icon = pageIcon(html, landed.href);
+		return { url, title, site, icon: icon ? await iconData(icon, signal) : '' };
+	}
+
+	/**
+	 * What the page at `address` says of itself: `{ url, title, site, icon }` (icon a `data:` address, or '').
+	 * @param {string} address
+	 */
+	return function linkMeta(address) {
+		const url = webAddress(address);
+		if (!url) return Promise.reject(new PreviewError(t('网址要以 http:// 或 https:// 开头'), 400));
+		const known = cache.get(url);
+		if (known && now() - known.at < known.kept) return known.meta;
+		const entry = { at: now(), kept: META_KEPT, meta: read(url) };
+		entry.meta.catch(() => (entry.kept = META_FAILED_KEPT));
+		cache.delete(url);
+		cache.set(url, entry);
+		// The oldest let go first.
+		while (cache.size > META_MOST) cache.delete(cache.keys().next().value);
+		return entry.meta;
 	};
 }
