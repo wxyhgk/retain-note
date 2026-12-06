@@ -95,9 +95,9 @@
 - **测试**：`tests/e2e/page-look.spec.ts`、`tests/e2e/page-header.spec.ts`、`tests/page-look.test.ts`、`packages/document/test/retainnote-document.test.ts`
 
 ### 反向链接
-- **怎么用**：页头下面一行「↗ N 个页面链接到这里」，点开看是哪几页和链接前后的字。
-- **代码**：`src/retainnote/pages/backlinks.ts`
-- **测试**：`tests/e2e/database.spec.ts`
+- **怎么用**：页头下面一行「↗ N 个页面链接到这里」，点开看是哪几页和链接前后的字。AI 用 `backlinks` 传 `summary: true`（命令行 `retainnote backlinks --slug <页面> --summary true`）还能看到链接到这个页面的已发布页数、草稿页数和链接总次数。
+- **代码**：`src/retainnote/pages/backlinks.ts`、`src/retainnote/ops/retainnote-ops.mjs`（`backlinks`）
+- **测试**：`tests/e2e/database.spec.ts`、`tests/retainnote-ops.test.ts`
 
 ### 页面右边的目录
 - **怎么用**：正文右边一列短线，一条一个标题；鼠标移上去出标题列表，点一个跳过去。

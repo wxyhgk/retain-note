@@ -157,6 +157,11 @@ export function searchPassages(pages, query, { limit = 10 } = {}) {
 	const tokens = searchTokens(query);
 	if (!tokens.length) return [];
 	const phrase = plain(query).toLowerCase().trim();
+	// A short, uninterrupted Han query has its entire phrase as the first token
+	// and bigrams after it. An isolated prefix is weak evidence for such a query.
+	const minimumMatches = /^\p{Script=Han}{3,6}$/u.test(phrase) && tokens[0] === phrase
+		? Math.ceil((tokens.length - 1) * 2 / 3)
+		: 0;
 	const terms = queryTerms(query);
 	const documents = pages.map((page) => ({ page, low: page.body.toLowerCase(), titleLow: `${page.title} ${page.slug}`.toLowerCase() }));
 	const frequency = new Map(tokens.map((token) => [token, 0]));
@@ -189,6 +194,7 @@ export function searchPassages(pages, query, { limit = 10 } = {}) {
 				if (times) score += rarity * ((times * 2.2) / (times + 1.2 * (0.35 + 0.65 * (length / 120)))) * weight(token);
 				if (inSection) score += rarity * 0.9 * weight(token);
 			}
+			if (matched < minimumMatches) continue;
 			if ([...phrase].length >= 2 && bodyLow.includes(phrase)) score += 4.5;
 			if (terms.length > 1) {
 				const together = terms.filter((term) => bodyLow.includes(term) || sectionLow.includes(term) || titleLow.includes(term)).length;

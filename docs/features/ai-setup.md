@@ -357,6 +357,11 @@ ACP 进程启动阶段计时默认关闭。临时诊断时以 `RETAINNOTE_ACP_ST
 - **代码**：`src/retainnote/ops/operations.mjs`（`tell_author`、`read_conversation`）
 - **测试**：`tests/e2e/reach.spec.ts`（「an AI tells the author」）；`tests/retainnote-ops.test.ts`
 
+### 按词找笔记段落
+- **怎么用**：AI 用 `search_passages` 搜笔记段落，可限定在一个页面及其子树。查询「一次性找全」时会滤掉只包含「一次性」的段落。面板里的 AI 也能通过只读 MCP 使用 `search_passages` 和 `backlinks`。
+- **代码**：`src/retainnote/server/articles/passage-search.mjs`（`searchPassages`）
+- **测试**：`src/retainnote/server/articles/passage-search.test.mjs`、`tests/retainnote-ops.test.ts`
+
 ### 读网页和搜索
 - **怎么用**：AI 能读一个网页（转成 Markdown，分段给）、网上搜索（开源项目先搜 GitHub，其余 DuckDuckGo）、把网页剪藏成草稿页；不读本机和内网地址。
 - **代码**：`src/retainnote/ops/operations.mjs`（`web_fetch`、`web_search`、`clip_url`）；`src/retainnote/server/capabilities/browser.mjs`

@@ -12,9 +12,9 @@ import { markdownSection } from '../src/retainnote/ops/markdown-section.mjs';
 import { withLinkAt } from '../src/retainnote/ops/page-link.mjs';
 import { createRetainNoteOps } from '../src/retainnote/ops/retainnote-ops.mjs';
 import { RetainNoteApi } from '../src/retainnote/server/api.mjs';
+import { ArticleRepository } from '../src/retainnote/server/articles/article-repository.mjs';
 import { CapabilityRegistry } from '../src/retainnote/server/capabilities/registry.mjs';
 import { createPagesCapability } from '../src/retainnote/server/capabilities/pages.mjs';
-import { ArticleRepository } from '../src/retainnote/server/articles/article-repository.mjs';
 import { controlTreeRoutes } from '../src/retainnote/server/routes/control-tree.mjs';
 
 // The pages' operations for an AI: the core (retainnote-ops.mjs), the command line (bin/retainnote.mjs) and the
@@ -441,6 +441,8 @@ test('panel MCP searches and reads notes but rejects write tools', async (t) => 
 		{ method: 'tools/call', params: { name: 'read_page', arguments: { slug: note.slug } } },
 		{ method: 'tools/call', params: { name: 'create_page', arguments: { title: 'Unexpected write' } } },
 		{ method: 'resources/list' },
+		{ method: 'tools/call', params: { name: 'search_passages', arguments: { query: 'Panel search fixture', limit: 1 } } },
+		{ method: 'tools/call', params: { name: 'backlinks', arguments: { slug: note.slug, summary: true } } },
 	];
 	const output = execFileSync(process.execPath, [join(root, 'bin/retainnote-mcp.mjs')], {
 		encoding: 'utf8',
@@ -455,7 +457,7 @@ test('panel MCP searches and reads notes but rejects write tools', async (t) => 
 	assert.deepEqual(replies.get(0)?.result.capabilities, { tools: {} });
 	const tools = replies.get(1)?.result.tools;
 	assert.deepEqual(tools.map(({ name }: { name: string }) => name).sort(),
-		['control_invoke', 'control_list', 'control_read', 'list_pages', 'page_tree', 'read_database', 'read_page', 'search_pages']);
+		['backlinks', 'control_invoke', 'control_list', 'control_read', 'list_pages', 'page_tree', 'read_database', 'read_page', 'search_pages', 'search_passages']);
 	const schema = tools.find(({ name }: { name: string }) => name === 'list_pages').inputSchema;
 	assert.equal(schema.properties.limit.minimum, 1);
 	assert.ok(schema.properties.fields.items.enum.includes('slug'));
@@ -464,6 +466,10 @@ test('panel MCP searches and reads notes but rejects write tools', async (t) => 
 	assert.match(replies.get(4)?.result.structuredContent.source, /Panel search fixture/u);
 	assert.equal(replies.get(5)?.error.code, -32602);
 	assert.equal(replies.get(6)?.error.code, -32601);
+	assert.equal(replies.get(7)?.result.structuredContent.passages[0].slug, note.slug);
+	assert.deepEqual(replies.get(8)?.result.structuredContent, {
+		slug: note.slug, referringPages: 0, publishedPages: 0, draftPages: 0, mentionCount: 0, backlinks: [],
+	});
 	assert.equal((await ops.listPages()).length, 1);
 });
 
@@ -779,6 +785,33 @@ test('search_pages (every word, from the words kept) and search_passages (the bl
 	assert.deepEqual(under.passages.map((passage) => passage.slug), [ts.slug]);
 	assert.match(String(((await ops.searchPassages({ query: '没有的东西' })) as { note?: string }).note), /search_pages/u);
 	await assert.rejects(ops.searchPassages({ query: '虚频', scope: 'no-such-page' }), /no-such-page/u);
+
+	const registry = new CapabilityRegistry();
+	registry.register(createPagesCapability(new ArticleRepository(blog), ops));
+	assert.deepEqual(await registry.invoke('pages.search_passages', { query: '虚频', scope: project.slug }, {}, { readOnly: true }), under);
+});
+
+test('backlinks optionally counts published and draft referring pages and every mention', async (t) => {
+	temporaryBlog(t);
+	const ops = createRetainNoteOps({ root });
+	const { slug } = await ops.createPage({ slug: 'target', title: '目标', body: '[自己](/blog/target/)' });
+	const draft = await ops.createPage({ slug: 'draft-reader', title: '手记', body: '先看 [目标](/blog/target/)。\n\n再看 [小节](/blog/target/#detail)。' });
+	const published = await ops.createPage({ slug: 'public-reader', title: '公开', body: '文中引用 [目标](/blog/target/)。' });
+	await ops.publishPage({ slug: published.slug });
+
+	const backlinks = await ops.backlinks({ slug });
+	assert.ok(Array.isArray(backlinks));
+	assert.equal(backlinks.length, 2);
+	assert.deepEqual(Object.fromEntries(backlinks.map((page) => [page.slug, [page.draft, page.mentions.length]])), {
+		[draft.slug]: [true, 2],
+		[published.slug]: [false, 1],
+	});
+	assert.ok(backlinks.every((page) => page.mentions.every((mention) => mention.line > 0 && mention.text && mention.context)));
+	const stdout = execFileSync(process.execPath, [join(root, 'bin', 'retainnote.mjs'), 'backlinks', '--slug', slug, '--summary', 'true'], { env: process.env, encoding: 'utf8' });
+	assert.deepEqual(JSON.parse(stdout), { slug, referringPages: 2, publishedPages: 1, draftPages: 1, mentionCount: 3, backlinks });
+	assert.deepEqual(await ops.backlinks({ slug: draft.slug, summary: true }), {
+		slug: draft.slug, referringPages: 0, publishedPages: 0, draftPages: 0, mentionCount: 0, backlinks: [],
+	});
 });
 
 test('tell_author: what the AI tells the author, given to the RetainNote running (its conversation by default); `retainnote tell "标题"`; read_conversation', async (t) => {
