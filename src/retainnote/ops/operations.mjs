@@ -65,7 +65,7 @@ export const OPERATIONS = [
 	},
 	{
 		name: 'search_passages',
-		description: '按词找段落：把问题拆成词（中文按两个字一组），在页面里找最能回答它的几段（每段是标题下的一块），少见的词、几个词在一起的段落排在前面；不要向量模型，也不要求原样的字。每段给出页面、所在的标题、第几行到第几行和开头几行。scope 给一个页面的文件夹名时只找它和它下面的页面。要原样的字用 search_pages，按意思找用 semantic_search。', // i18n-ignore: for the AI
+		description: '按词找段落：把问题拆成词（中文按两个字一组），在页面里找最能回答它的几段（每段是标题下的一块），少见的词、几个词在一起的段落排在前面。短中文词组要求覆盖大部分相邻字对，过滤只重合零碎字词的段落。每段给出页面、所在的标题、第几行到第几行和开头几行。scope 给一个页面的文件夹名时只找它和它下面的页面。要原样的字用 search_pages，按意思找用 semantic_search。', // i18n-ignore: for the AI
 		input: {
 			type: 'object',
 			properties: {
@@ -93,8 +93,15 @@ export const OPERATIONS = [
 	},
 	{
 		name: 'backlinks',
-		description: '哪些页面链接到这一页，每处带上前后的话。', // i18n-ignore: for the AI
-		input: { type: 'object', properties: { slug }, required: ['slug'] },
+		description: '哪些页面链接到这一页，每处带上行号和前后的话。summary: true 同时给出引用页面总数、已发布数、草稿数和链接总次数，方便审查改动影响。', // i18n-ignore: for the AI
+		input: {
+			type: 'object',
+			properties: {
+				slug,
+				summary: { type: 'boolean', description: '返回计数和逐页反向链接；默认只返回逐页列表' }, // i18n-ignore: for the AI
+			},
+			required: ['slug'],
+		},
 		run: (ops, args) => ops.backlinks(args),
 	},
 	{

@@ -28,3 +28,13 @@ test('passages: the block that answers best, under its heading, with its lines; 
 	// A fence of code is one block.
 	assert.ok(searchPassages(pages, '脚本').some((passage) => passage.text === '```sh\n# 过渡态的脚本\n```'));
 });
+
+test('a short Chinese phrase discounts fragment matches and still finds its words in another order', () => {
+	const sand = { slug: 'sand', title: '第四章', body: '一次性快速把一半细沙移开。' };
+	const links = { slug: 'links', title: '反向链接', body: '如何一次性找全所有引用。' };
+	assert.deepEqual(searchPassages([sand], '一次性找全'), []);
+	assert.deepEqual(searchPassages([sand, links], '一次性找全').map(({ slug }) => slug), ['links']);
+
+	const term = { slug: 'analysis', title: '统计', body: '分析这些频率的峰值。' };
+	assert.equal(searchPassages([term], '频率分析')[0]?.slug, 'analysis');
+});

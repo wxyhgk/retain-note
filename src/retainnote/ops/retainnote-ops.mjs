@@ -429,9 +429,21 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 			return { ...(driveRoot ? { driveRoot } : {}), results, ...(said ? { note: said } : {}) };
 		},
 
-		/** The pages that link to it, with the words around each link. */
-		backlinks({ slug }) {
-			return articles.backlinks(slug, { site });
+		/** The linking pages and their mentions, optionally with impact counts. */
+		/** @param {{ slug: string, summary?: boolean }} args */
+		async backlinks({ slug, summary = false }) {
+			const backlinks = await articles.backlinks(slug, { site });
+			if (!summary) return backlinks;
+			const referringPages = backlinks.length;
+			const draftPages = backlinks.filter(({ draft }) => draft).length;
+			return {
+				slug,
+				referringPages,
+				publishedPages: referringPages - draftPages,
+				draftPages,
+				mentionCount: backlinks.reduce((count, page) => count + page.mentions.length, 0),
+				backlinks,
+			};
 		},
 
 		/**
