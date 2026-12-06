@@ -2,7 +2,7 @@ import { cp, lstat, mkdir, readdir, readFile, realpath, rename, rm, stat, writeF
 import { basename, dirname, extname, join, resolve, sep } from 'node:path';
 import { setFrontmatterField, updateRetainNoteFrontmatter } from '@blog/document/frontmatter.ts';
 import { comparePages } from '../../../articles/page-order.mjs';
-import { atomicWriteText, contentRevision, toldMade, toldWritten } from '../files/atomic-write.mjs';
+import { atomicWriteText, contentRevision, toldMade, toldWritten, watchWrites } from '../files/atomic-write.mjs';
 import { pictureSizes } from './picture-sizes.mjs';
 import { DEFAULT_ARTICLE_VIEWS, readMoleculeViews, writeMoleculeView } from '../../../articles/article-views.mjs';
 import { articleBundlePaths, assertArticleSlug, resolveInside, RetainNotePathError } from '../../../articles/bundle-paths.mjs';
@@ -62,6 +62,13 @@ export class ArticleRepository {
 	/** Per article, the page it is under as last seen (`followParents`); null till first looked at. */
 	#parents = null;
 	#parentsLoading = null;
+	/**
+	 * The page each article this process wrote is under, by what it wrote, till `followParents` has caught up with it
+	 * (the watcher tells it later, or never when the Mac runs out of watches): a database's rows (`children`) are
+	 * right at once — a row just moved in is there, one moved out is gone — and the index still sees each move itself.
+	 */
+	#written = new Map();
+	#stopWrites = null;
 	/**
 	 * Per article, the links in its text as last read (`{ source, site, links }`): each article opened asks what
 	 * links to it, and reading every article's Markdown again each time took most of a second (two OCR'd books),
@@ -139,7 +146,8 @@ export class ArticleRepository {
 	 */
 	async children(slug) {
 		await this.#loadParents();
-		const slugs = [...this.#parents].filter(([, parent]) => parent === slug).map(([child]) => child);
+		const under = (child) => (this.#written.has(child) ? this.#written.get(child) : this.#parents.get(child));
+		const slugs = [...new Set([...this.#parents.keys(), ...this.#written.keys()])].filter((child) => under(child) === slug);
 		return Promise.all(slugs.map(async (child) => {
 			const markdown = articleBundlePaths(this.blogRoot, child).markdown;
 			try {
@@ -148,6 +156,7 @@ export class ArticleRepository {
 			} catch (error) {
 				if (error?.code !== 'ENOENT') throw error;
 				this.#parents.delete(child);
+				this.#written.delete(child);
 				return null;
 			}
 		})).then((rows) => rows.filter(Boolean));
@@ -413,6 +422,7 @@ export class ArticleRepository {
 		await this.#loadParents();
 		if (!slugs.length) return;
 		for (const slug of new Set(slugs)) {
+			this.#written.delete(slug);
 			let source;
 			try {
 				source = await readFile(articleBundlePaths(this.blogRoot, slug).markdown, 'utf8');
@@ -432,6 +442,11 @@ export class ArticleRepository {
 
 	async #loadParents() {
 		if (!this.#parents) {
+			this.#stopWrites ??= watchWrites((path, content) => {
+				const relative = path.startsWith(this.blogRoot + sep) ? path.slice(this.blogRoot.length + 1).split(sep) : [];
+				if (relative.length !== 2 || relative[1] !== 'index.md') return;
+				this.#written.set(relative[0], articleSummary(content, relative[0]).parent ?? '');
+			});
 			this.#parents = new Map();
 			this.#parentsLoading = this.#sources().then((sources) => {
 				for (const { slug, source } of sources) this.#parents.set(slug, articleSummary(source, slug).parent ?? '');
