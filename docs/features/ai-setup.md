@@ -322,6 +322,11 @@ ACP 进程启动阶段计时默认关闭。临时诊断时以 `RETAINNOTE_ACP_ST
 - **代码**：`bin/retainnote-mcp.mjs`；`src/retainnote/ops/operations.mjs`
 - **测试**：`tests/retainnote-ops.test.ts`
 
+### AI 浏览页面树
+- **怎么用**：`page_tree` 或 `retainnote page-tree` 显示修改时间、子页数、上级和区分同名页的显示标题。无标题数据库显示日期标签。可在同级按修改时间或反链页面数排序，也可只展开指定层数和省略空分支。
+- **代码**：`src/retainnote/ops/page-tree.mjs`；`src/retainnote/server/articles/article-repository.mjs`（`referenceCounts`）
+- **测试**：`tests/retainnote-ops.test.ts`
+
 ### 面板里的 Claude Code、Codex 自动拿到 RetainNote 的工具
 - **怎么用**：支持 MCP 的 ACP 会话新建或恢复时自动拿到笔记搜索、列表、读取、读数据库（`read_database`）和只读控制树工具，以及凭这个对话的令牌用的委派工具和定时工具（`set_timer`、`watch_page`、`list_timers`、`cancel_timer`）。写笔记、改数据库用 `retainnote` 命令。随消息附上的文章会提供标题、slug 和文件路径。
 - **代码**：`src/retainnote/server/ai/assemble.mjs`（`mcpServersOf`）；`bin/retainnote-mcp.mjs`（`RETAINNOTE_MCP_PANEL_READ_ONLY`）；`src/retainnote/server/routes/control-tree.mjs`

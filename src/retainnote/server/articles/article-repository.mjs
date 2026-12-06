@@ -133,6 +133,19 @@ export class ArticleRepository {
 		return this.#sources();
 	}
 
+	/** How many distinct other pages link to each page, from one scan of the notes. */
+	async referenceCounts({ site } = {}) {
+		const sources = await this.#sources();
+		const counts = new Map();
+		for (const { slug, source } of sources) {
+			const targets = new Set(this.#linksIn(slug, source, site).map((link) => link.slug));
+			targets.delete(slug);
+			for (const target of targets) counts.set(target, (counts.get(target) ?? 0) + 1);
+		}
+		this.#forgetMissingLinks(sources);
+		return counts;
+	}
+
 	/**
 	 * A database's row pages: read only the children recorded in the parent index, not every page in the notes.
 	 * The first call builds the index from disk; it is normally already populated by followParents during startup.
@@ -179,10 +192,13 @@ export class ArticleRepository {
 			const { title, icon, draft } = articleSummary(source, from);
 			found.push({ slug: from, title, icon, draft, mentions: mentions.map(({ line, text, context }) => ({ line, text, context })) });
 		}
-		// Those gone from disk are forgotten.
-		const there = new Set(sources.map((entry) => entry.slug));
-		for (const page of this.#links.keys()) if (!there.has(page)) this.#links.delete(page);
+		this.#forgetMissingLinks(sources);
 		return found.sort((a, b) => a.title.localeCompare(b.title, 'zh-CN'));
+	}
+
+	#forgetMissingLinks(sources) {
+		const there = new Set(sources.map(({ slug }) => slug));
+		for (const page of this.#links.keys()) if (!there.has(page)) this.#links.delete(page);
 	}
 
 	/** The links in `page`'s text: read again only when the text is not what was read before. */

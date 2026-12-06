@@ -7,14 +7,14 @@ import { readFile } from 'node:fs/promises';
 import { relative, resolve } from 'node:path';
 
 import { articleAddress } from '@blog/markdown/articles/rules.mjs';
-import { comparePages } from '../../articles/page-order.mjs';
 import { parseArticleSource } from '../../articles/schemas.mjs';
 import { parseRetainNoteDocument } from '@blog/document/parse.ts';
 import { replaceRetainNoteDocumentBody } from '@blog/document/serialize.ts';
 import { setFrontmatterField, setFrontmatterProps, updateRetainNoteFrontmatter } from '@blog/document/frontmatter.ts';
 import { databaseBlocks, referenceText } from '@blog/database/blocks.mjs';
 import { pageLinkLine, withLinkAt } from './page-link.mjs';
-import { LIST_PAGE_FIELDS } from './operations.mjs';
+import { LIST_PAGE_FIELDS, PAGE_TREE_SORTS } from './operations.mjs';
+import { describePageTree } from './page-tree.mjs';
 import { checkArticle } from '../server/articles/article-check.mjs';
 import { previewArticle } from '../server/articles/article-preview.mjs';
 import { checkWidgets } from '../server/articles/widget-check.mjs';
@@ -258,13 +258,22 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 			});
 		},
 
-		/** The pages as a tree, each with those under it, in the order the RetainNote shows them. */
-		async pageTree() {
-			const all = await pages();
-			const known = new Set(all.map((page) => page.slug));
-			const node = (page) => ({ slug: page.slug, title: page.title, draft: page.draft, ...(page.type ? { type: page.type } : {}), address: address(page), children: childrenOf(page.slug) });
-			const childrenOf = (slug) => all.filter((page) => page.parent === slug && page.slug !== slug).sort(comparePages).map(node);
-			return all.filter((page) => !page.parent || !known.has(page.parent)).sort(comparePages).map(node);
+		/** @param {{ sort?: string, references?: boolean, depth?: number, compact?: boolean }} [options] */
+		async pageTree({ sort = 'sidebar', references = false, depth, compact = false } = {}) {
+			if (!PAGE_TREE_SORTS.includes(sort)) {
+				throw Object.assign(new RetainNoteOpsError(t('sort 要用 sidebar、modified 或 references')), { code: 'INVALID_ARGUMENTS', statusCode: 400 });
+			}
+			if (depth !== undefined && (!Number.isSafeInteger(depth) || depth < 1)) {
+				throw Object.assign(new RetainNoteOpsError(t('depth 必须是正整数')), { code: 'INVALID_ARGUMENTS', statusCode: 400 });
+			}
+			if (typeof references !== 'boolean' || typeof compact !== 'boolean') {
+				throw Object.assign(new RetainNoteOpsError(t('references 和 compact 必须是布尔值')), { code: 'INVALID_ARGUMENTS', statusCode: 400 });
+			}
+			const [all, referenceCounts] = await Promise.all([
+				pages(),
+				references || sort === 'references' ? articles.referenceCounts({ site }) : undefined,
+			]);
+			return describePageTree(all, { sort, depth: depth ?? Infinity, compact, referenceCounts });
 		},
 
 		/**
