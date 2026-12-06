@@ -24,6 +24,11 @@ figure.code-file pre.astro-code code {
 	color: inherit;
 	font-size: inherit;
 }
+/* `wrap` on the fence (the editor's 换行): long lines wrapped, not scrolled sideways. */
+figure.code-file.is-wrapped pre {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
 figure.code-file .code-file-actions a,
 figure.code-file .code-file-actions a:hover {
 	color: #c9d1d9;

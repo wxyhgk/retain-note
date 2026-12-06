@@ -25,6 +25,7 @@ import { bindCollab, isBound, unbindCollab, type CollabBind } from './collab-bin
 import { undoPlugins } from './undo';
 import { languages as codeMirrorLanguages } from '@codemirror/language-data';
 import { codeIndentByContent } from './code-indent';
+import { codeWrapPlugin, codeWrapToggle } from './code-wrap';
 import '@milkdown/crepe/theme/common/style.css';
 import '@milkdown/crepe/theme/classic.css';
 import 'katex/contrib/mhchem';
@@ -60,6 +61,7 @@ import type { BibEntry } from '@blog/markdown/references/bibtex.mjs';
 import { FIGURE_TYPE, figurePlugins } from './figure-block';
 import { inlineMathPlugins } from '@blog/editor-kit/math/inline-math.ts';
 import { tableCellBreaks } from '@blog/editor-kit/blocks/table-breaks.ts';
+import { tableEdgePlugins } from '@blog/editor-kit/blocks/table-edges.ts';
 import { buildToolbarMarks } from '@blog/editor-kit/inline-marks.ts';
 import { annotationPlugins, buildToolbarAnnotate } from '../reading/annotations/index.ts';
 import { setArticleSyntax, syntaxPlugins, tableBreaksRemark } from '@blog/editor-kit/syntax.ts';
@@ -789,8 +791,8 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 				[CrepeFeature.CodeMirror]: {
 					// The plugins' code blocks first (```widget is HTML), then code files', then CodeMirror's.
 					languages: [...(codeBlocks.flatMap((code) => code.languages ?? []) as typeof codeMirrorLanguages), ...codeFileLanguageDescriptions, ...codeMirrorLanguages],
-					// Tab and ⇧Tab by the indent the code already uses (four spaces in Python written so).
-					extensions: [codeIndentByContent()],
+					// Tab and ⇧Tab by the indent the code already uses (four spaces in Python written so); 换行 in its bar (code-wrap.ts).
+					extensions: [codeIndentByContent(), codeWrapToggle()],
 					copyText: t('复制'),
 					previewLabel: t('预览'),
 					previewLoading: t('正在渲染…'),
@@ -895,6 +897,11 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 		// 手绘标注: their spans read and written, drawn over the text (reading/annotations/).
 		crepe.editor.use(annotationPlugins);
 		crepe.editor.use(tableCellBreaks);
+		// Wide tables scrolled in a box out to the pane's edges; the「+」bars at each table's bottom and right; Tab in the
+		// last cell adds a row (table-edges.ts, table-grow.ts).
+		crepe.editor.use(tableEdgePlugins({ pane: scroller }));
+		// A code block's 换行: `wrap` on its fence, its lines wrapped (code-wrap.ts).
+		crepe.editor.use(codeWrapPlugin);
 		crepe.editor.use(figurePlugins({ fileUrl: host.fileUrl, upload: (files) => host.files.upload(files), ...(host.pictureSizes ? { pictureSizes: host.pictureSizes } : {}) }));
 		crepe.editor.use(calloutPlugins());
 		crepe.editor.use(citationPlugins(host));

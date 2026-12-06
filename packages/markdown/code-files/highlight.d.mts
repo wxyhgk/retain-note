@@ -12,6 +12,8 @@ export type FenceMeta = {
 	/** `from=` … `to=`: the stretches between lines holding these. */
 	from: string[] | null;
 	to: string[] | null;
+	/** `wrap`: long lines wrapped, not scrolled sideways. */
+	wrap: boolean;
 	/** `last`: only the last match or stretch. */
 	last: boolean;
 	/** `hl=`: line numbers that stand out. */
@@ -24,6 +26,7 @@ export declare const TOKEN_COLORS: Readonly<Record<string, string>>;
 export declare function tokenStyle(name: string | null): string;
 export declare function highlightLines(language: string, source: string, keep?: (lineNumber: number) => boolean): (Token[] | null)[];
 export declare function parseFenceMeta(meta: unknown): FenceMeta;
+export declare function withFenceFlag(meta: unknown, flag: string, on: boolean): string;
 export declare function holdsAny(line: string, texts: string[] | null): boolean;
 export declare function isMarked(meta: FenceMeta, number: number, line: string): boolean;
 export declare const FOLD_AFTER: number;

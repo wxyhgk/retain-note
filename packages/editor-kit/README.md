@@ -49,6 +49,8 @@ RetainNote 里 Milkdown 编辑器的部件里，**不认识 RetainNote 的那些
 | `blocks/heading-sections.ts` | 一节（标题和下面到同级或更高级标题为止的内容）整个搬走、升降级，小标题跟着升降，一步（一次撤销）：`moveSection`；目录里拖到哪儿算什么位置、什么级：`planOutlineDrop`、`outlineParents`、`sectionEnd`（目录在 `src/retainnote/pages/outline.ts`、`OutlineTree.tsx`） |
 | `blocks/touches.ts` | 一点小动作（照 ArcMD 的做法和数值）：待办勾上时框弹一下、勾从左画出来（`taskCheckSpring`，动画在 `blocks.css`）；拖表格的列边、分栏的中缝到两边差不多一样宽时吸过去，上面一个 `50% · 50%` 小标签（`snapSplit`、`snapWidth`、`tableColumnSnap`）；每栏至少 48px。`prefers-reduced-motion` 时不动 |
 | `blocks/table-breaks.ts` | 表格单元格里 ↩、⇧↩ 是换行（`tableCellBreaks`） |
+| `blocks/table-grow.ts` | 表格底边、右边的「+」条（`tableGrowBars`：点一下加一行 / 一列，拖动加多行 / 多列，往回收末尾的空行空列）和它们的命令（`growRows`、`growCols`、`shrinkableRows`、`shrinkableCols`）；最后一格按 Tab 加一行（`tabAtLastCell`）。照 Ramet |
+| `blocks/table-edges.ts` | 给每张表格装上上面的「+」条；比正文宽的表格，滚动层伸到编辑区（`pane`）两边、表格左边和正文对齐（`tableEdgePlugins`）。照 Ramet |
 | `blocks/blocks.css` | 上面这些块的样式。在编辑器外面那个元素上加 `block-editor` 类才生效（拖着选块时，`scroller` 那个盒子会带上 `pm-block-dragging`）；用网站的颜色变量（`--gray`、`--gray-dark`、`--gray-light`、`--surface`、`--surface-soft`）和 RetainNote 的选中色、编辑器尺寸（`--retainnote-select`、`--retainnote-select-edge`、`--retainnote-editor-width`、`--retainnote-editor-padding`、`--retainnote-fs-caption`、`--retainnote-radius-xs`）。提示块的样子在 `@blog/markdown/callouts/callouts.css` |
 
 块柄、块菜单（`block-menu.ts`）、块的按键绑定（`block-key-plugins.ts`）、斜杠菜单还在 RetainNote 里（`src/retainnote/editor/`）：它们接着 RetainNote 的 AI、子页面、插件的块、文件这些。

@@ -100,6 +100,33 @@
    it saying how the two share the width. */
 .block-editor .milkdown .ProseMirror .columns-block.is-snapped > .columns-resize-line { opacity: 0.9; }
 .milkdown .milkdown-table-block .column-width-handle[data-snapped]::after { background: rgb(var(--gray-dark)); opacity: 1; }
+/* A table wider than the text (table-edges.ts): its scrolling box reaches out to the pane's edges, the table pushed
+   back in by as much padding, so its left edge stays where the text starts; room under it for the「+」bar. */
+.milkdown .ProseMirror .milkdown-table-block.is-bleeding .table-wrapper { overflow-x: auto; overscroll-behavior-x: contain; margin-right: calc(-1 * var(--bleed-r, 0px)); margin-left: calc(-1 * var(--bleed-l, 0px)); padding: 0 var(--bleed-r, 0px) 16px var(--bleed-l, 0px); }
+/* Its「+」bars (table-grow.ts): along the bottom and the right edge, placed from a line of no height at the block's foot;
+   seen faintly while the pointer is over the table, plainly over the bar. Not in a read-only editor. */
+.milkdown .milkdown-table-block .table-grow-anchor { position: relative; height: 0; }
+.milkdown .milkdown-table-block .table-grow-bar { position: absolute; z-index: 3; display: grid; place-items: center; box-sizing: border-box; color: rgb(var(--gray)); cursor: pointer; opacity: 0; touch-action: none; user-select: none; -webkit-user-select: none; transition: opacity var(--retainnote-dur-fast, 120ms) var(--retainnote-ease, ease); }
+.milkdown .milkdown-table-block .table-grow-bar.is-row { height: 16px; }
+.milkdown .milkdown-table-block .table-grow-bar[hidden] { display: none; }
+.milkdown .milkdown-table-block .table-grow-bar::before { content: ''; position: absolute; inset: 4px 0 0; border-radius: var(--retainnote-radius-xs, 3px); background: var(--retainnote-hover, var(--surface-soft)); }
+.milkdown .milkdown-table-block .table-grow-bar.is-col::before { inset: 0 0 0 4px; }
+.milkdown .milkdown-table-block .table-grow-bar > svg { position: relative; fill: none; stroke: currentColor; }
+.milkdown .milkdown-table-block:hover .table-grow-bar { opacity: 0.6; }
+.milkdown .milkdown-table-block .table-grow-bar:hover, .milkdown .milkdown-table-block .table-grow-bar.is-dragging { color: rgb(var(--gray-dark)); opacity: 1; }
+.milkdown .milkdown-table-block .table-grow-bar:hover::before, .milkdown .milkdown-table-block .table-grow-bar.is-dragging::before { background: var(--retainnote-pressed, var(--surface-soft)); }
+.milkdown .milkdown-table-block.is-growing .table-grow-bar { opacity: 0; }
+.milkdown .ProseMirror[contenteditable='false'] .table-grow-bar { display: none; }
+/* Dragging a bar: dashed cells for what is added (a line every new row or column), in red what would go; the bar at
+   the new edge; how many rows and columns by the pointer. */
+.table-grow-ghost { position: fixed; z-index: 59; box-sizing: border-box; border: 1px dashed var(--retainnote-select-edge, rgb(var(--gray))); border-radius: 2px; background-color: var(--retainnote-select, transparent); pointer-events: none; }
+.table-grow-ghost.is-row { background-image: repeating-linear-gradient(to bottom, transparent 0 calc(var(--step) - 1px), var(--retainnote-line, rgb(var(--gray-light))) calc(var(--step) - 1px) var(--step)); }
+.table-grow-ghost.is-col { background-image: repeating-linear-gradient(to right, transparent 0 calc(var(--step) - 1px), var(--retainnote-line, rgb(var(--gray-light))) calc(var(--step) - 1px) var(--step)); }
+.table-grow-ghost.is-remove { border: 1px solid color-mix(in srgb, var(--danger, #d92d20) 45%, transparent); background: color-mix(in srgb, var(--danger, #d92d20) 10%, transparent); }
+.table-grow-handle { position: fixed; z-index: 60; display: grid; place-items: center; border-radius: var(--retainnote-radius-xs, 3px); background: var(--retainnote-pressed, var(--surface-soft)); color: rgb(var(--gray-dark)); pointer-events: none; }
+.table-grow-handle.is-row { height: 12px; margin-top: 4px; }
+.table-grow-handle.is-col { width: 12px; margin-left: 4px; }
+.table-grow-label { position: fixed; z-index: 61; padding: 2px 8px; border-radius: var(--retainnote-radius-sm, 4px); background: rgb(var(--gray-dark)); color: var(--surface); box-shadow: var(--retainnote-shadow-sm); font: 500 var(--retainnote-fs-caption, 12px)/20px var(--font-text, system-ui); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
 .split-pill { position: fixed; z-index: 60; box-sizing: border-box; height: 22px; padding: 0 7px; transform: translateX(-50%); border-radius: var(--retainnote-radius-pill, 6px); background: rgb(var(--gray-dark)); color: var(--surface); font: 600 var(--retainnote-fs-caption, 12px)/22px var(--font-text, system-ui); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; box-shadow: var(--retainnote-shadow-sm); }
 .split-pill[data-snapped] { box-shadow: 0 0 0 1px var(--surface), 0 0 0 2px rgb(var(--gray-dark)); }
 @media (prefers-reduced-motion: reduce) {

@@ -96,7 +96,7 @@ export function codeFileFigure({ language, meta, source, file }) {
 		const end = parts.length ? parts[parts.length - 1].start + parts[parts.length - 1].lines.length - 1 : total;
 		if (picked && end < total) skipped(end + 1, total);
 		const fold = foldFor(lines.length, meta);
-		return h('figure', figureProperties(name, fold, ['has-line-numbers']), [
+		return h('figure', figureProperties(name, fold, meta.wrap ? ['has-line-numbers', 'is-wrapped'] : ['has-line-numbers']), [
 			codeFileBar({ language: name, title: meta.title, path: file.path, href: file.href, total }),
 			pre(name, lines),
 		]);
@@ -104,7 +104,7 @@ export function codeFileFigure({ language, meta, source, file }) {
 	const tokens = highlightLines(name, source);
 	const written = source.split('\n');
 	tokens.forEach((line, index) => lines.push(lineElement(line ?? [], undefined, isMarked(meta, index + 1, written[index] ?? ''))));
-	return h('figure', figureProperties(name, foldFor(tokens.length, meta)), [
+	return h('figure', figureProperties(name, foldFor(tokens.length, meta), meta.wrap ? ['is-wrapped'] : []), [
 		codeFileBar({ language: name, title: meta.title }),
 		pre(name, lines),
 	]);
