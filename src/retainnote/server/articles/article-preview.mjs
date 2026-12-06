@@ -1,27 +1,31 @@
 import { lstat, readFile } from 'node:fs/promises';
-import { parseFrontmatter } from '@astrojs/markdown-remark';
 
 import { parseArticle } from '@blog/markdown/syntax.mjs';
 import { ARTICLE_ADDRESS, PUBLISHED_FOLDERS } from '@blog/markdown/articles/rules.mjs';
-import { articleBundlePaths, resolveInside } from '../../../articles/bundle-paths.mjs';
+import { articleBundlePaths } from '../../../articles/bundle-paths.mjs';
+import { existingEntry } from '../files/safe-fs.mjs';
 import { ArticleRepository } from './article-repository.mjs';
 import { checkArticle } from './article-check.mjs';
+import { runArticlePipeline } from './article-pipeline.mjs';
 
 /**
  * How an article shows, said in words for an AI that cannot look at it: block by block, what each is drawn as (a
  * page link with its icon, a widget's frame and the file it runs, a figure and its number…), with the publishing
- * check's findings. Read off the Markdown as the blog reads it, no browser: what a widget's script does when it
- * runs is not known here (widget-check.mjs runs it).
+ * check's findings. Citations and formula diagnostics come from the publishing pipeline. A widget's script runs
+ * only in widget-check.mjs.
  */
 
 /** A ```widget block's fence (plugins/widget): its options, and `@file` when it is a file of the article. */
 const WIDGET = 'widget';
 const WIDGET_HEIGHT = 240;
 
-/** The words of a node, as read. */
-function toString(node) {
-	if (typeof node.value === 'string' && node.type !== 'html') return node.value;
-	return (node.children ?? []).map(toString).join('');
+/** The words of a node, with citations replaced when the publishing transform saw the same text. */
+function wordsOf(node, renderedText) {
+	if (typeof node.value === 'string' && node.type !== 'html') {
+		const citation = node.type === 'text' && renderedText?.get(node.position?.start.offset);
+		return citation && citation.original === node.value ? citation.rendered : node.value;
+	}
+	return (node.children ?? []).map((child) => wordsOf(child, renderedText)).join('');
 }
 
 /** Blocks said at most, from where asked: a long article is said in parts. */
@@ -67,10 +71,11 @@ const shortened = (text) => {
 	return flat.length > QUOTED ? `${flat.slice(0, QUOTED)}…` : flat;
 };
 
-async function sizeOf(directory, path) {
+async function fileOf(directory, path) {
 	try {
-		const info = await lstat(resolveInside(directory, ...path.split('/')));
-		return info.isFile() ? info.size : null;
+		const file = await existingEntry(directory, path.split('/'));
+		const info = await lstat(file);
+		return info.isFile() ? { file, size: info.size } : null;
 	} catch {
 		return null;
 	}
@@ -90,21 +95,23 @@ function under(node, type, found = []) {
  * @param {{ from?: number }} [options] said from this line on
  */
 export async function previewArticle(blogRoot, slug, source, { from = 1 } = {}) {
-	const { directory } = articleBundlePaths(blogRoot, slug);
-	// Blank lines in place of the properties, so lines count as in the file.
-	let content = source;
-	try {
-		content = parseFrontmatter(source, { frontmatter: 'empty-with-lines' }).content;
-	} catch {
-		// Properties that cannot be read: the check says so.
-	}
+	const { directory, markdown } = articleBundlePaths(blogRoot, slug);
+	// Each slice needs the whole article's preceding citations, equation labels and macro definitions.
+	const pipeline = await runArticlePipeline(markdown, source);
+	const tree = parseArticle(pipeline ? String(pipeline.value) : source);
 	const articles = new Map((await new ArticleRepository(blogRoot).list()).map((article) => [article.slug, article]));
-	const tree = parseArticle(content);
+	const { occurrences = [], renderedText } = pipeline?.data.articleCitations ?? {};
+	const citationsByBlock = Map.groupBy(occurrences, (citation) => citation.block);
+	const mathWarnings = (pipeline?.messages ?? [])
+		.filter((message) => message.source === 'rehype-katex-mhchem' && Number.isInteger(message.line))
+		.map(({ ruleId, line, reason }) => ({ rule: ruleId, line, message: reason }))
+		.sort((left, right) => left.line - right.line);
+	const words = (node) => wordsOf(node, renderedText);
 
 	const articleLink = (link) => {
 		const target = ARTICLE_ADDRESS.exec(link.url)?.[2];
 		const found = articles.get(target);
-		const text = shortened(toString(link));
+		const text = shortened(words(link));
 		const state = !found ? SAY.missing : `${found.title === text ? '' : SAY.titled(found.title)}${found.draft ? SAY.draft : SAY.published}`;
 		return SAY.article(text, target, state);
 	};
@@ -124,25 +131,25 @@ export async function previewArticle(blogRoot, slug, source, { from = 1 } = {}) 
 	const describe = async (node) => {
 		switch (node.type) {
 			case 'heading':
-				return [SAY.heading(node.depth, shortened(toString(node))), ...inside(node)];
+				return [SAY.heading(node.depth, shortened(words(node))), ...inside(node)];
 			case 'paragraph': {
-				const words = node.children.filter((child) => !(child.type === 'text' && !child.value.trim()));
+				const children = node.children.filter((child) => !(child.type === 'text' && !child.value.trim()));
 				// A line that is one link to an article: a page.
-				if (words.length === 1 && words[0].type === 'link' && isArticle(words[0])) return [SAY.pageLine(articleLink(words[0]))];
+				if (children.length === 1 && children[0].type === 'link' && isArticle(children[0])) return [SAY.pageLine(articleLink(children[0]))];
 				// A picture alone (its `{width=…}` after it): a numbered figure.
-				const image = words[0]?.type === 'image' && words.every((child, index) => index === 0 || (child.type === 'text' && /^\s*\{[^}]*\}\s*$/u.test(child.value))) ? words[0] : null;
+				const image = children[0]?.type === 'image' && children.every((child, index) => index === 0 || (child.type === 'text' && /^\s*\{[^}]*\}\s*$/u.test(child.value))) ? children[0] : null;
 				if (image) {
 					figures += 1;
-					const width = /width\s*=\s*([^\s}]+)/u.exec(words[1]?.value ?? '')?.[1] ?? null;
+					const width = /width\s*=\s*([^\s}]+)/u.exec(children[1]?.value ?? '')?.[1] ?? null;
 					const path = image.url.replace(/^\.\//u, '');
-					return [SAY.figure(figures, image.alt ?? '', `./${path}`, width, (await sizeOf(directory, path)) !== null)];
+					return [SAY.figure(figures, image.alt ?? '', `./${path}`, width, (await fileOf(directory, path)) !== null)];
 				}
-				return [SAY.paragraph(shortened(toString(node))), ...inside(node)];
+				return [SAY.paragraph(shortened(words(node))), ...inside(node)];
 			}
 			case 'list':
 				return [SAY.list(node.ordered, node.children.length), ...inside(node)];
 			case 'blockquote':
-				return [SAY.quote(shortened(toString(node))), ...inside(node)];
+				return [SAY.quote(shortened(words(node))), ...inside(node)];
 			case 'table':
 				return [SAY.table(node.children.length, node.children[0]?.children.length ?? 0), ...inside(node)];
 			case 'math':
@@ -161,7 +168,7 @@ export async function previewArticle(blogRoot, slug, source, { from = 1 } = {}) 
 		const lines = node.value ? node.value.split('\n').length : 0;
 		const named = /^\s*@file[ \t]+(\S+)\s*$/u.exec(node.value)?.[1]?.replace(/^\.\//u, '');
 		if ((node.lang ?? '').toLowerCase() !== WIDGET) {
-			return [SAY.code(node.lang ?? '', lines), ...(named ? [SAY.codeFile(named, (await sizeOf(directory, named)) !== null)] : [])];
+			return [SAY.code(node.lang ?? '', lines), ...(named ? [SAY.codeFile(named, (await fileOf(directory, named)) !== null)] : [])];
 		}
 		const meta = node.meta ?? '';
 		const title = /\btitle=(?:"([^"]*)"|'([^']*)'|(\S+))/u.exec(meta)?.slice(1).find((value) => value !== undefined) ?? '';
@@ -171,10 +178,10 @@ export async function previewArticle(blogRoot, slug, source, { from = 1 } = {}) 
 		if (named) {
 			const path = named;
 			if (!PUBLISHED_FOLDERS.includes(path.split('/', 1)[0])) return [...said, SAY.widgetUnpublished(named)];
-			const size = await sizeOf(directory, path);
-			if (size === null) return [...said, SAY.widgetNoFile(path)];
-			said.push(SAY.widgetFile(path, size));
-			html = await readFile(resolveInside(directory, ...path.split('/')), 'utf8');
+			const target = await fileOf(directory, path);
+			if (!target) return [...said, SAY.widgetNoFile(path)];
+			said.push(SAY.widgetFile(path, target.size));
+			html = await readFile(target.file, 'utf8');
 		} else {
 			said.push(SAY.widgetInline(lines));
 		}
@@ -190,6 +197,7 @@ export async function previewArticle(blogRoot, slug, source, { from = 1 } = {}) 
 	const blocks = [];
 	let next = null;
 	let widgets = 0;
+	let warningIndex = 0;
 	for (const node of tree.children) {
 		const line = node.position?.start.line ?? 0;
 		if (node.type === 'code' && (node.lang ?? '').toLowerCase() === WIDGET) widgets += 1;
@@ -203,9 +211,21 @@ export async function previewArticle(blogRoot, slug, source, { from = 1 } = {}) 
 			break;
 		}
 		const [shows, ...has] = await describe(node);
-		blocks.push(has.length ? { line, shows, has } : { line, shows });
+		const citations = citationsByBlock.get(line)?.map(({ label, keys }) => ({ label, keys }));
+		const end = node.position?.end.line ?? line;
+		const warnings = [];
+		while (warningIndex < mathWarnings.length && mathWarnings[warningIndex].line <= end) {
+			const warning = mathWarnings[warningIndex++];
+			if (warning.line >= line) warnings.push(warning);
+		}
+		blocks.push({
+			line, shows,
+			...(has.length ? { has } : {}),
+			...(citations?.length ? { citations } : {}),
+			...(warnings.length ? { mathWarnings: warnings } : {}),
+		});
 	}
-	const issues = from <= 1 ? await checkArticle(blogRoot, slug, source) : undefined;
+	const issues = from <= 1 ? await checkArticle(blogRoot, slug, source, { pipeline }) : undefined;
 	return {
 		slug,
 		blocks,

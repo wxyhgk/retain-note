@@ -105,7 +105,10 @@ const notesTools = [
 		run: (ops, args) => ledgerFor(ops).run(args.idempotencyKey, 'notes.update', args, () => ops.updateNote(args)),
 	},
 ];
-const panelNoteOperations = new Set(['list_pages', 'page_tree', 'search_pages', 'read_page', 'read_database']);
+const panelNoteOperations = new Set([
+	'list_pages', 'page_tree', 'search_pages', 'read_page', 'read_database',
+	'preview_page',
+]);
 const tools = panelReadOnly ? [...controls.filter(({ name }) => name !== 'control_write'), ...OPERATIONS.filter(({ name }) => panelNoteOperations.has(name))]
 	: controlsOnly ? controls
 		: notesOnly ? notesTools : [...OPERATIONS, ...controls, ...notesTools];

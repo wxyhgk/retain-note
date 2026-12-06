@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { SKIP, visit } from 'unist-util-visit';
+import { SKIP, visitParents } from 'unist-util-visit-parents';
 
 import { BIBLIOGRAPHY_PATH, CITATION, numberRanges, parseBibtex, parseCitation, referencePieces } from '../references/bibtex.mjs';
 import { t } from '@blog/i18n/index.mjs';
@@ -32,19 +32,22 @@ export default function remarkCitations() {
 	return (tree, file) => {
 		const article = file.path ? dirname(file.path) : null;
 		const bibPath = article ? join(article, ...BIBLIOGRAPHY_PATH.split('/')) : null;
-		let entries = null;
+		let entries;
 		const library = () => {
-			if (entries) return entries;
+			if (entries !== undefined) return entries;
 			entries = bibPath && existsSync(bibPath) ? parseBibtex(readFileSync(bibPath, 'utf8')) : null;
 			return entries;
 		};
 		/** Keys in the order they are first cited; a key's number is its place here, from 1. */
 		const cited = [];
+		const occurrences = [];
+		const renderedText = new Map();
 		const missing = new Set();
 		let withoutLibrary = false;
 
-		visit(tree, 'text', (node, index, parent) => {
-			if (!parent || index === undefined || SKIPPED_PARENTS.has(parent.type) || !node.value.includes('[@')) return;
+		visitParents(tree, 'text', (node, parents) => {
+			const parent = parents.at(-1);
+			if (!parent || SKIPPED_PARENTS.has(parent.type) || !node.value.includes('[@')) return;
 			const pieces = [];
 			let last = 0;
 			for (const match of node.value.matchAll(CITATION)) {
@@ -67,21 +70,28 @@ export default function remarkCitations() {
 					titles.push(locator ? `${key}, ${locator}` : key);
 				}
 				const label = numbers.length ? numberRanges(numbers) : '?';
+				const value = `[${label}]`;
+				const block = parents[1]?.position?.start.line;
+				if (block !== undefined) occurrences.push({ block, label: value, keys: items.map(({ key }) => key) });
 				pieces.push({
 					type: 'citation',
+					value,
 					data: {
 						hName: 'sup',
 						hProperties: { className: ['citation'] },
 						hChildren: [
 							numbers.length
-								? element('a', { href: `#ref-${Math.min(...numbers)}`, title: titles.join('; ') }, [text(`[${label}]`)])
-								: element('span', { className: ['citation-missing'], title: items.map((item) => `@${item.key}`).join('; ') }, [text('[?]')]),
+								? element('a', { href: `#ref-${Math.min(...numbers)}`, title: titles.join('; ') }, [text(value)])
+								: element('span', { className: ['citation-missing'], title: items.map((item) => `@${item.key}`).join('; ') }, [text(value)]),
 						],
 					},
 				});
 			}
 			if (!pieces.length) return;
 			if (last < node.value.length) pieces.push(text(node.value.slice(last)));
+			const offset = node.position?.start.offset;
+			if (offset !== undefined) renderedText.set(offset, { original: node.value, rendered: pieces.map((piece) => piece.value).join('') });
+			const index = parent.children.indexOf(node);
 			parent.children.splice(index, 1, ...pieces);
 			return [SKIP, index + pieces.length];
 		});
@@ -89,7 +99,7 @@ export default function remarkCitations() {
 		if (withoutLibrary) {
 			file.message(t('页面引用了文献，但没有 {file}', { file: BIBLIOGRAPHY_PATH }), { ruleId: 'citation', source: 'remark-citations' });
 		}
-		file.data.articleCitations = { references: cited };
+		file.data.articleCitations = { references: cited, occurrences, renderedText };
 		if (!cited.length) return;
 		tree.children.push(
 			{ type: 'heading', depth: 2, children: [text('参考文献')] }, // i18n-ignore: rendered into the blog
