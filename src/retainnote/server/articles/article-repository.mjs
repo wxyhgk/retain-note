@@ -629,6 +629,10 @@ export class ArticleRepository {
 	 * articles), as Notion's links to a page do; `site` is the blog's address,
 	 * for links written in full. `before` is given the text as it was, before
 	 * it is written over (to keep it as a version).
+	 * A synchronous transform, instead of a prepared change, reads and edits
+	 * the latest source inside this page's write queue.
+	 * @param {string} slug
+	 * @param {{ source: string, expectedRevision?: string } | ((current: string) => string)} change
 	 */
 	async save(slug, change, { site, before } = {}) {
 		const { retitle, ...saved } = await this.exclusive(slug, () => this.#save(slug, change, { before }));
@@ -637,15 +641,18 @@ export class ArticleRepository {
 		return retitled ? { ...saved, retitled } : saved;
 	}
 
-	async #save(slug, { source: nextSource, expectedRevision }, { before }) {
-		if (typeof nextSource !== 'string') throw new ArticleValidationError(t('页面内容必须是文本'));
+	async #save(slug, change, { before }) {
+		const transform = typeof change === 'function';
+		if (!transform && typeof change.source !== 'string') throw new ArticleValidationError(t('页面内容必须是文本'));
 		const paths = articleBundlePaths(this.blogRoot, slug);
 		await assertReadableBundle(paths);
 		const [current, viewsSource] = await Promise.all([readFile(paths.markdown, 'utf8'), readViewsSource(paths.views)]);
 		const currentRevision = bundleRevision(current, viewsSource);
+		const nextSource = transform ? change(current) : change.source;
+		if (typeof nextSource !== 'string') throw new ArticleValidationError(t('页面内容必须是文本'));
 		// Already so: a save sent again (its answer lost on the way) is the same save, not someone else's change.
 		if (current === nextSource) return { revision: currentRevision, problems: articleProblems(current) };
-		const expected = expectedRevision;
+		const expected = transform ? undefined : change.expectedRevision;
 		if (expected && currentRevision !== expected) {
 			throw new ArticleConflictError(t('文件已被其他程序修改，请重新载入后再保存'));
 		}
@@ -656,7 +663,7 @@ export class ArticleRepository {
 			console.warn(`[retainnote] 没能存下 ${slug} 的历史版本：${error instanceof Error ? error.message : error}`); // i18n-ignore: developer log
 		}
 		// Another program (the CLI, an AI) may have written it meanwhile: it is not in this queue.
-		if (expected && (await readFile(paths.markdown, 'utf8')) !== current) {
+		if ((expected || transform) && (await readFile(paths.markdown, 'utf8')) !== current) {
 			throw new ArticleConflictError(t('文件已被其他程序修改，请重新载入后再保存'));
 		}
 		// Saved even when the properties are wrong, so nothing typed is lost; `problems` says what to fix.

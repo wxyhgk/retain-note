@@ -511,6 +511,13 @@ test('a version that cannot be kept does not stop a save; a write by another pro
 		ArticleConflictError,
 	);
 	assert.match(await readFile(markdown, 'utf8'), /别人。/u);
+	await assert.rejects(
+		repository.save('note', (source) => source.replace('一。', '三。'), { before: (source) => writeFile(markdown, `${source}\n外部改动。\n`) }),
+		ArticleConflictError,
+	);
+	const external = await readFile(markdown, 'utf8');
+	assert.match(external, /一。\n[\s\S]*外部改动。/u);
+	assert.doesNotMatch(external, /三。/u);
 });
 
 test('a title typed a letter at a time is followed once it stays, from what it was; the pages changed keep a version', async (t) => {

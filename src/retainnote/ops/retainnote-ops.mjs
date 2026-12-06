@@ -14,7 +14,7 @@ import { replaceRetainNoteDocumentBody } from '@blog/document/serialize.ts';
 import { setFrontmatterField, setFrontmatterProps, updateRetainNoteFrontmatter } from '@blog/document/frontmatter.ts';
 import { databaseBlocks, referenceText } from '@blog/database/blocks.mjs';
 import { pageLinkLine, withLinkAt } from './page-link.mjs';
-import { LIST_PAGE_FIELDS } from './operations.mjs';
+import { LIST_PAGE_FIELDS, MAX_PAGE_EDITS } from './operations.mjs';
 import { checkArticle } from '../server/articles/article-check.mjs';
 import { previewArticle } from '../server/articles/article-preview.mjs';
 import { checkWidgets } from '../server/articles/widget-check.mjs';
@@ -72,6 +72,41 @@ export class RetainNoteOpsError extends Error {
 		super(message);
 		this.name = 'RetainNoteOpsError';
 	}
+}
+
+/** @typedef {{ old: string, new: string, all?: boolean }} PageReplacement */
+
+/** Match every edit before changing the text, so a later edit cannot match text added by an earlier one. */
+function planPageEdits(source, edits) {
+	const document = parseRetainNoteDocument(source);
+	const { raw: body, start: bodyStart } = document.body;
+	const spans = [];
+	const changes = edits.map(({ old, new: replacement, all }, index) => {
+		const first = body.indexOf(old);
+		let count = 0;
+		for (let start = first; start !== -1; start = body.indexOf(old, start + old.length)) {
+			spans.push({ start, end: start + old.length, replacement, edit: index + 1 });
+			count += 1;
+		}
+		if (!count) throw new RetainNoteOpsError(t('正文里没有这段（要和正文一字不差，属性里的不算）：{old}', { old: old.slice(0, 120) }));
+		if (count > 1 && !all) throw new RetainNoteOpsError(t('正文里有 {count} 处这段：多带几句前后文让它只有一处，或者给 all 全部改', { count }));
+		const line = source.slice(0, bodyStart + first).split(/\r\n|\n|\r/u).length;
+		const excerpt = (text) => text.length > 120 ? text.slice(0, 120) + '…' : text;
+		return { edit: index + 1, line, count, before: excerpt(old), after: excerpt(replacement) };
+	});
+
+	spans.sort((left, right) => left.start - right.start);
+	const parts = [];
+	let end = 0;
+	for (const [index, span] of spans.entries()) {
+		if (span.start < end) {
+			throw new RetainNoteOpsError(t('第 {first} 条和第 {second} 条修改的范围重叠', { first: spans[index - 1].edit, second: span.edit }));
+		}
+		parts.push(body.slice(end, span.start), span.replacement);
+		end = span.end;
+	}
+	parts.push(body.slice(end));
+	return { changes, source: replaceRetainNoteDocumentBody(document, parts.join('')) };
 }
 
 /**
@@ -215,10 +250,11 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 		}
 	};
 	const address = (page) => articleAddress(page.kind, page.slug);
+	const keepBeforeChange = (slug) => ({ before: (source) => history.keep(slug, source, 'before-change') });
 	/** A change written by these operations: what was there kept in the page's history first, as the RetainNote keeps it. */
 	const write = async (slug, next, original) => {
 		const { revision } = original ?? await articles.read(slug);
-		await articles.save(slug, { source: next, expectedRevision: revision }, { before: (source) => history.keep(slug, source, 'before-change') });
+		await articles.save(slug, { source: next, expectedRevision: revision }, keepBeforeChange(slug));
 	};
 
 	return {
@@ -483,26 +519,27 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 			return (await web()).webSearch(args ?? {});
 		},
 
-		/**
-		 * A passage of a page's text changed (only the text after its properties): `old`, as it is in it, put as `new`;
-		 * once (it is to be there once: more words around it make it so), or everywhere with `all`. What was there kept in
-		 * the page's history first; the RetainNote, the page open in it, shows the change to be accepted or rejected. Where it
-		 * was (its line), and what is wrong with the page now (its properties as the blog reads them).
-		 */
-		/** @param {{ slug: string, old: string, new: string, all?: boolean }} args */
-		async editPage({ slug, old, new: replacement = '', all = false }) {
-			if (typeof old !== 'string' || !old) throw new RetainNoteOpsError(t('old 不能为空：写正文里要改的那段原文'));
-			if (typeof replacement !== 'string') throw new RetainNoteOpsError(t('new 要是文字'));
-			const { source } = await articles.read(slug);
-			const document = parseRetainNoteDocument(source);
-			const body = document.body.raw;
-			const count = body.split(old).length - 1;
-			if (!count) throw new RetainNoteOpsError(t('正文里没有这段（要和正文一字不差，属性里的不算）：{old}', { old: old.slice(0, 120) }));
-			if (count > 1 && !all) throw new RetainNoteOpsError(t('正文里有 {count} 处这段：多带几句前后文让它只有一处，或者给 all 全部改', { count }));
-			const next = all ? body.split(old).join(replacement) : body.replace(old, () => replacement);
-			await write(slug, replaceRetainNoteDocumentBody(document, next));
-			const line = source.slice(0, source.length - body.length + body.indexOf(old)).split('\n').length;
-			return { slug, changed: all ? count : 1, line, problems: (await articles.read(slug)).problems };
+		/** @param {{ slug: string, edits?: PageReplacement[], old?: string, new?: string, all?: boolean }} args */
+		async editPage({ slug, edits, old, new: replacement, all }) {
+			const batch = edits !== undefined;
+			if (batch && (!Array.isArray(edits) || !edits.length || edits.length > MAX_PAGE_EDITS || old !== undefined || replacement !== undefined || all !== undefined)) {
+				throw new RetainNoteOpsError(t('edits 要给 1 到 {limit} 条替换，不能同时给旧的单处参数', { limit: MAX_PAGE_EDITS }));
+			}
+			const replacements = batch ? edits : [{ old, new: replacement, all }];
+			for (const edit of replacements) {
+				if (typeof edit?.old !== 'string' || !edit.old) throw new RetainNoteOpsError(t('old 不能为空：写正文里要改的那段原文'));
+				if (typeof edit.new !== 'string') throw new RetainNoteOpsError(t('new 要是文字'));
+				if (edit.all !== undefined && typeof edit.all !== 'boolean') throw new RetainNoteOpsError(t('all 要是布尔值'));
+			}
+			let changes;
+			const { problems, revision } = await articles.save(slug, (source) => {
+				const plan = planPageEdits(source, replacements);
+				changes = plan.changes;
+				return plan.source;
+			}, keepBeforeChange(slug));
+			const changed = changes.reduce((total, edit) => total + edit.count, 0);
+			const result = { slug, changed, line: changes[0].line, problems };
+			return batch ? { ...result, changes, revision } : result;
 		},
 
 		/**

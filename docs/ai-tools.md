@@ -75,6 +75,9 @@ retainnote create-page --title 基组的选择 --parent "$RETAINNOTE_ARTICLE" --
 # 正文从标准输入来
 echo '先算一遍。' | retainnote update-page --slug note-20261021-120000 --body -
 
+# 同一页的几处正文一起改
+retainnote edit-page --slug hf-project --edits '[{"old":"基组 A","new":"基组 B"},{"old":"能量待补","new":"能量为 −76.41 Hartree"}]'
+
 # 排在另一页后面
 retainnote move-page --slug note-20261021-120000 --parent hf-project --after note-20261021-115900
 
@@ -102,6 +105,7 @@ MCP 工具名和命令一一对应（下划线换成连字符）。参数后面�
 | `backlinks` | `retainnote backlinks` | `slug` | 哪些页面链接到这一页，每处带上前后的话。 |
 | `create_page` | `retainnote create-page` | `title`、`parent`?、`body`?、`slug`?、`props`?、`database`? | 新建一个草稿页面。给了 parent 就放在那个页面下面；给了 body 就以它为正文（正文里用到的上级的 ./img/、./assets/ 文件会复制过来）；上级页面有数据库时，`props` 是这一行的值（命令行写 JSON），它就成了那个数据库的一行（属性里写上 `database: <id>`）；上级有几个数据库时用 `database` 说是哪个。文件夹名自动起，发布时按标题改成可读的网址；也可以用 slug 指定。 |
 | `update_page` | `retainnote update-page` | `slug`、`body`?、`title`?、`description`?、`tags`?、`icon`?、`props`? | 改一个页面：body 换掉整个正文；title、description、tags、icon 改属性；`props` 改它在数据库里那一行的值（只改给出的列，`null` 去掉）（改了 title，别的文章里文字是旧标题、指向它的链接跟着改成新标题）。改之前的版本存进它的历史版本；RetainNote 里开着这篇时，作者会看到改动并逐处接受或拒绝。 |
+| `edit_page` | `retainnote edit-page` | `slug`，以及 `edits` 或 `old`、`new`、`all`? | 局部改正文。`edits` 最多 100 条（CLI 用 JSON 数组），每条填 `old`、`new`，可选 `all`。每条都按同一份原文匹配。找不到、匹配多处（除非指定 `all`）或范围重叠时整批取消。一次保存并保留修改前的历史，返回原文行号、匹配次数、修改前后片段和保存后的 `revision`。 |
 | `create_database` | `retainnote create-database` | `title`、`parent`?、`columns`?、`show`? | 新建一个数据库：它自己是一页（`type: database`），下面的页面是各行；`columns` 是列（`{"name", "type", "options"}`）。给了 parent 就在那一页末尾放一个显示它的块（`show: false` 不放）。 |
 | `read_database` | `retainnote read-database` | `database`、`view`?、`where`?、`sort`?、`query`?、`offset`?、`limit`? | 读一个数据库：列、视图、各行（slug、标题、`props`）。`view` 按那个视图的筛选和排序；`where` 是条件列表（`{"column", "op", "value"}`，op 用 contains、is、gt、before、any、checked、empty……或 `= != > <`），`sort` 换掉排序，`query` 在标题和值里找字；默认 50 行，带 `next`。给只显示了一个数据库的页面也行。 |
 | `set_row_props` | `retainnote set-row-props` | `rows`、`props`?、`title`? | 改同一个数据库里一行或几行（最多 100）的值：按列的类型检查（数字、勾选 true/false、日期 YYYY-MM-DD、单选一个、多选列表），一个不对就都不改；`null` 清空；单选、多选的新选项加进列里。`title` 只在改一行时给。和表格里改一格一样写（存历史）。 |
