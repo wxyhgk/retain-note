@@ -58,6 +58,10 @@
 .block-editor .milkdown .ProseMirror .columns-block.is-resizing > .columns-resize-line { opacity: 0.45; }
 /* A block dragged to the side of another: an upright line where it goes, instead of the one between blocks. */
 .columns-drop-line { position: fixed; z-index: 50; width: 3px; border-radius: var(--retainnote-radius-pill, 2px); background: rgb(var(--gray-dark)); opacity: 0.4; pointer-events: none; }
+/* A block dragged over a list item's line (list-drop.ts): before it, after it, or under it (moved in); its own line. */
+.list-drop-line { position: fixed; z-index: 50; height: 3px; border-radius: var(--retainnote-radius-pill, 2px); background: rgb(var(--gray-dark)); opacity: 0.4; pointer-events: none; }
+.list-drop-line[data-mode='child']::before { content: ''; position: absolute; top: -3px; left: -5px; width: 9px; height: 9px; border-radius: 50%; background: inherit; }
+.block-editor .milkdown.list-zone-drop .crepe-drop-cursor { display: none !important; }
 /* The indicator shows itself with an inline style. */
 .block-editor .milkdown.columns-side-drop .crepe-drop-cursor { display: none !important; }
 .block-editor .milkdown .ProseMirror .column { min-width: 0; }

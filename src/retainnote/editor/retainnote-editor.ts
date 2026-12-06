@@ -76,6 +76,7 @@ import { SELECTION_END, SELECTION_START, shownBlocksOf } from '@blog/document/so
 import { parseRetainNoteDocument } from '@blog/document/parse.ts';
 import { togglePlugins } from '@blog/editor-kit/blocks/toggle-block.ts';
 import { columnsPlugins } from '@blog/editor-kit/blocks/columns-block.ts';
+import { listDropPlugin } from '@blog/editor-kit/blocks/list-drop.ts';
 import { TOC_TYPE, tocPlugins } from '@blog/editor-kit/blocks/toc-block.ts';
 import { EDITOR_KEYS } from '../common/shortcuts.ts';
 import { touchPlugins } from '@blog/editor-kit/blocks/touches.ts';
@@ -903,6 +904,8 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 		crepe.editor.use(officeCardPlugins(host.fileUrl));
 		crepe.editor.use(togglePlugins());
 		crepe.editor.use(columnsPlugins());
+		// After columns: a drop beside a block is theirs; one on a list item's line, in three, this one's.
+		crepe.editor.use(listDropPlugin);
 		// 目录 in the page, `[TOC]` in the file (toc-block.ts).
 		crepe.editor.use(tocPlugins);
 		// A task checked springs, a table's column snaps to as wide as the next (ArcMD's touches: touches.ts).

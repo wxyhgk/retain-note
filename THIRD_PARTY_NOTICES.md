@@ -674,6 +674,7 @@ shares or publishes that content is responsible for respecting those licenses.
 | `public/retainnote.webmanifest`（添加到主屏幕；没有照搬它的 `sw.js`） | `packages/web/public/manifest.webmanifest` |
 | `packages/markdown/callouts/callouts.mjs`（Obsidian 的提示块种类和别名、`+` / `-` 折叠标记、标记那一行的标题）、`packages/editor-kit/blocks/callout-block.ts`（提示块的头：图标换种类、标题在原处改、能折叠的箭头；折叠只在本机）、`packages/markdown/plugins/remark-callouts.mjs` | `packages/web/src/editor/callout.ts`、`packages/web/src/editor/fold-state.ts`（Ramet 按块 id 记在 localStorage；RetainNote 的块没有 id，按种类和标题记，和标题折叠记在一处） |
 | `plugins/bookmark/link-mention.ts`（提及：行内的网站图标加标题、一次访问里只问一次、粘贴网址时的「提及」）、`plugins/bookmark/preview.mjs` 的 `createLinkMeta`、`pageIcon`（读网页的图标、读到的存一天读不到的存十分钟、每次跳转重新查地址） | `packages/web/src/editor/link-mention.ts`、`link-meta.ts`、`link-paste.ts`，`packages/server/src/link-preview.ts`（Ramet 存的是 `<a data-mention>`，这里是带 title 的普通 Markdown 链接，标题写进链接的字；图标由服务器读成 `data:` 地址） |
+| `packages/editor-kit/blocks/list-drop.ts`（拖到列表项那一行：上三分之一前面、下三分之一后面、中间下一级；自己的线，下一级时缩进；一步撤销） | `packages/web/src/editor/list-drag.ts`（Ramet 的列表顶层每项一块；这里是普通的 Markdown 列表，图片这类块放进那一项自己的内容） |
 | 点最后一块下面接着写（RetainNote 已有：`packages/editor-kit/blocks/block-keys.ts` 的 `writeAtEnd`） | `packages/web/src/editor/blank-click.ts`（对照过，没有搬代码） |
 
 封面图（`src/retainnote/pages/header/covers/`）：照片来自 Wikimedia Commons（最初发布在 Unsplash），作者以 CC0 1.0 Universal（<https://creativecommons.org/publicdomain/zero/1.0/>）放弃了权利；Ramet 缩放并转成了 WebP。每张的作者和原图地址在同一文件夹的 `NOTICE.txt` 里。

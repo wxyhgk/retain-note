@@ -137,6 +137,11 @@
 - **代码**：`packages/editor-kit/blocks/block-range-drag.ts`、`packages/editor-kit/blocks/columns-block.ts`、`src/retainnote/editor/block-key-plugins.ts`（`dropCaret`）
 - **测试**：`tests/e2e/block-drag.spec.ts`、`tests/e2e/block-drop.spec.ts`、`tests/e2e/block-drop-more.spec.ts`
 
+### 拖到列表项上：前面、后面、下一级
+- **怎么用**：拖块（手柄、选中的几块、触屏长按都一样）经过列表项那一行时，那一行分三份：上三分之一放在这一项前面，下三分之一放在它后面（连同它下面的子项），中间三分之一放进它下面一级，那条线往里缩进一格、左头有个圆点。段落、列表项、整个列表进来都成为列表项（放进下一级时排在它子列表的最前面，没有子列表就按这个列表的种类新建一个）；图片、代码、标题这类块只能放进中间，成为这一项自己的块（文件里是 `- 说明\n\n  ![](…)`），拖到前后三分之一照旧由编辑器自己的线决定（放在列表外面）。⌥ 是复制；一次放下一步撤销；拖到页面块、页面树还是移到那一页。
+- **代码**：`packages/editor-kit/blocks/list-drop.ts`（`listDropPlugin`、`listDropAt`、`listDropStep`）；照 Ramet 的 `list-drag.ts`
+- **测试**：`tests/e2e/list-drag.spec.ts`、`tests/e2e/touch.spec.ts`、`packages/editor-kit/test/list-drop.test.ts`
+
 ### 把块移到另一页
 - **怎么用**：拖手柄（或选中的几块）到本页的页面块中间，或拖到左栏页面树里的一页上，这些块就挪到那一页的末尾；落点的页面块、那一行会框起来。块菜单的「移到…」用搜索框选页面，不用拖。提示条「已移到《某页》」上点「撤销」两边都回到原样。块里的公式、代码、表格、提示块、嵌套列表原样带过去；它们用到的图片和文件（`img/`、`assets/`）复制到那一页的文件夹，重名但内容不同的另起名字，链接跟着改，原页的文件留着。页面块不能移进它自己那一页或那一页下面的页；移走的是本页的子页面块时，那个子页面在页面树里跟着挪到新的页面下面。数据库页面不接收块。那一页开在另一个窗口里（实时协同开着也一样）会跟着变。拖到页面块的上下边缘还是普通的移动。
 - **代码**：`src/retainnote/editor/move-blocks.ts`（`holdBlocks`、`takeOut`、`putBack`、`pageBlockDropPlugins`）、`src/retainnote/wiring/move-blocks.ts`（`createBlockMoves`）、`src/retainnote/common/block-drop.ts`、`src/retainnote/pages/tree/PageTree.tsx`；照 Ramet 的 `page-drop.ts` 改写
