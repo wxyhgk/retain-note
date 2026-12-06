@@ -1,6 +1,7 @@
 import { t } from '@blog/i18n/index.mjs';
 import { KINDS, PROTOCOLS, protocolName } from '../ai/ai-services.mjs';
 import { chatModelEndpoints } from '../ai/service-probe.mjs';
+import { agentModelTools } from '../ai/agent-model-settings.mjs';
 
 export const CHAT_MODEL_SETUP = 'settings.configure_chat_model';
 export const CHAT_MODEL_TOOL = 'configure_chat_model';
@@ -31,29 +32,18 @@ export const chatModelSetup = {
 	},
 };
 
+const [agentListTool, agentSetTool] = agentModelTools;
 export const agentModelList = {
-	description: 'List model services for unmanaged ACP agents. Results omit API keys and include each agent native config file and provider path.',
+	description: agentListTool.description,
 	access: 'read',
-	inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+	inputSchema: agentListTool.inputSchema,
 };
 
 export const agentModelSet = {
-	description: 'Verify and configure a model endpoint for an unmanaged ACP agent using its declared native settings writer. The local approval happens before the API is tested or the config is written. Qwen Code is currently supported.',
+	description: agentSetTool.description,
 	access: 'write',
 	permission: 'confirm',
-	inputSchema: {
-		type: 'object',
-		properties: {
-			agentId: { type: 'string', enum: ['qwen-code'] },
-			name: { type: 'string', maxLength: 120 },
-			baseUrl: { type: 'string', minLength: 1, maxLength: 2048 },
-			apiKey: { type: 'string', minLength: 1, maxLength: 4096 },
-			protocol: { type: 'string', enum: ['chat', 'responses'] },
-			model: { type: 'string', minLength: 1, maxLength: 256 },
-		},
-		required: ['agentId', 'baseUrl', 'model'],
-		additionalProperties: false,
-	},
+	inputSchema: agentSetTool.inputSchema,
 };
 
 export function agentModelApproval(args) {
