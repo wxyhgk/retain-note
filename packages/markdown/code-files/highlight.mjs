@@ -102,6 +102,7 @@ function alternatives(text) {
  *   a line holding the one to the next holding the other;
  * - `last`: only the last of these (the last geometry of an optimization).
  * Lines to stand out: `hl=12,40-45` by number, `mark="E(RB3LYP)"` by text.
+ * `wrap`: long lines wrapped, not scrolled sideways (the editor's 换行 on a code block, withFenceFlag).
  */
 export function parseFenceMeta(meta) {
 	const result = {
@@ -109,6 +110,7 @@ export function parseFenceMeta(meta) {
 		lines: null,
 		open: false,
 		fold: false,
+		wrap: false,
 		match: null,
 		context: 0,
 		from: null,
@@ -125,6 +127,7 @@ export function parseFenceMeta(meta) {
 			if (key === 'open') result.open = true;
 			else if (key === 'fold') result.fold = true;
 			else if (key === 'last') result.last = true;
+			else if (key === 'wrap') result.wrap = true;
 			continue;
 		}
 		if (key === 'title') result.title = value;
@@ -137,6 +140,28 @@ export function parseFenceMeta(meta) {
 		else if (key === 'mark') result.mark = alternatives(value);
 	}
 	return result;
+}
+
+/**
+ * A fence's meta with a bare word (`wrap`) put in or taken out, the rest as written: `title="a.py" wrap`. Other
+ * Markdown apps read the first word of a fence's line as its language and leave the rest alone, so a flag there is
+ * kept and never shown.
+ * @param {unknown} meta
+ * @param {string} flag
+ * @param {boolean} on
+ * @returns {string}
+ */
+export function withFenceFlag(meta, flag, on) {
+	let text = String(meta ?? '');
+	const pattern = /([\w-]+)(?:=(?:"[^"]*"|'[^']*'|\S+))?/g;
+	// Taken out from the end, so the places found before stay where they are.
+	for (const match of [...text.matchAll(pattern)].reverse()) {
+		if (match[0].toLowerCase() !== flag) continue;
+		const end = match.index + match[0].length;
+		text = `${text.slice(0, match.index).trimEnd()} ${text.slice(end).trimStart()}`;
+	}
+	text = text.trim();
+	return on ? (text ? `${text} ${flag}` : flag) : text;
 }
 
 /** Whether a line holds one of these texts. */

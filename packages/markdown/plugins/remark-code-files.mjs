@@ -15,7 +15,8 @@ import { parseScienceResourceRef } from '@blog/science/parsers/resource-referenc
  *   copy or download them;
  * - a block whose only line is `@file ./assets/opt.log` shows that file of
  *   the article, its head and tail when long, or the lines `lines=a-b` names;
- * - any block with a `title="…"` gets the bar, and a long one folds.
+ * - any block with a `title="…"` gets the bar, and a long one folds;
+ * - a block with `wrap` (the editor's 换行) has its long lines wrapped.
  *
  * `skip` lists the fences other plugins draw (molecules); they are left alone.
  * @param {{ skip?: readonly string[] }} [options]
@@ -82,13 +83,15 @@ export default function remarkCodeFiles({ skip = [] } = {}) {
 			}
 			const lineCount = node.value.split('\n').length;
 			const fold = foldFor(lineCount, meta);
-			if (!meta.title && !reference && !fold) return;
+			if (!meta.title && !reference && !fold && !meta.wrap) return;
 			const bar = meta.title || reference
 				? [hast(codeFileBar({ language, title: meta.title, path: reference ?? '', href }))]
 				: [];
+			// `wrap` (the editor's 换行): its long lines wrapped in the page too (code-files.css).
+			const extra = [...(bar.length ? [] : ['is-bare']), ...(meta.wrap ? ['is-wrapped'] : [])];
 			parent.children[index] = {
 				type: 'codeFileFrame',
-				data: { hName: 'figure', hProperties: figureProperties(language, fold, bar.length ? [] : ['is-bare']) },
+				data: { hName: 'figure', hProperties: figureProperties(language, fold, extra) },
 				children: [...bar, node],
 			};
 		});

@@ -171,6 +171,10 @@ html .milkdown .milkdown-table-block .selectedCell::after { background-color: va
 .crepe-host .milkdown .milkdown-code-block .language-button { margin-bottom: 0; padding: 2px 2px 2px 6px; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-weight: 500; opacity: 1; transition: opacity var(--retainnote-dur) var(--retainnote-ease); }
 .crepe-host .milkdown .milkdown-code-block .language-button:hover { background: var(--retainnote-hover); color: rgb(var(--gray-dark)); }
 .crepe-host .milkdown .milkdown-code-block .tools-button-group > button { border-radius: var(--retainnote-radius-sm); background: var(--surface); box-shadow: 0 0 0 1px var(--retainnote-line); font-size: var(--retainnote-fs-caption); transition: opacity var(--retainnote-dur) var(--retainnote-ease); }
+/* 换行 (code-wrap.ts): its lucide icon drawn in lines; on, in the accent; not on a block showing only its preview. */
+.crepe-host .milkdown .milkdown-code-block .tools-button-group > button.wrap-button svg { fill: none; stroke: currentColor; }
+.crepe-host .milkdown .milkdown-code-block .tools-button-group > button.wrap-button.is-on { color: var(--accent); }
+.crepe-host .milkdown .milkdown-code-block.preview-only .wrap-button { display: none; }
 .crepe-host .milkdown .milkdown-code-block.selected { outline: none; box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
 .crepe-host .milkdown .milkdown-code-block .cm-activeLineGutter { background: transparent; color: rgb(var(--gray-dark)); }
 .crepe-host .milkdown .milkdown-code-block .cm-activeLine { background: transparent; }

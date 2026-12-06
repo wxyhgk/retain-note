@@ -93,6 +93,8 @@ html.is-finger-dragging, html.is-finger-dragging * { user-select: none !importan
 	/* A table's handles (Crepe's): the grip of a row or a column larger to the finger than it looks. */
 	.milkdown .milkdown-table-block .cell-handle::before { content: ''; position: absolute; inset: -12px; }
 	.milkdown .milkdown-table-block .cell-handle .button-group button { min-width: 40px; min-height: 40px; margin: 2px; }
+	/* A table's「+」bars (table-grow.ts): always there, quieter. */
+	.milkdown .milkdown-table-block .table-grow-bar { opacity: 0.6; }
 	/* The page's header: 添加图标, 添加封面; the cover's 换封面, 调整位置, 移除. */
 	.page-head-actions button, .page-cover-actions button { min-height: 40px; }
 	/* The AI panel's small buttons. */
@@ -102,6 +104,14 @@ html.is-finger-dragging, html.is-finger-dragging * { user-select: none !importan
 	.crepe-host .pm-figure-tool { width: 40px; height: 40px; }
 	/* A code block's buttons. */
 	.milkdown .milkdown-code-block .tools .tools-button-group > button, .milkdown .milkdown-code-block .tools .language-button { min-height: 40px; }
+}
+
+/* A table's「+」bars as wide as a finger (the right one's width is table-grow.ts' barSize), room kept under the table
+   for the bottom one. */
+@media (pointer: coarse) {
+	.milkdown .milkdown-table-block .table-grow-bar.is-row { height: 28px; }
+	.crepe-host .milkdown .ProseMirror > .milkdown-table-block { margin-bottom: calc(1em + 14px); }
+	.milkdown .ProseMirror .milkdown-table-block.is-bleeding .table-wrapper { padding-bottom: 28px; }
 }
 
 /* ---- A narrow window (a phone): one column; the left one a drawer over it. ---- */

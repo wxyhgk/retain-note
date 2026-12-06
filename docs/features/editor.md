@@ -254,14 +254,24 @@
 - **测试**：`tests/e2e/editor-input.spec.ts`
 
 ### 在格子里写
-- **怎么用**：点格子光标就在点的地方，不会把原来的字整格替换；↩ 或 ⇧↩ 在格子里换行（存成 `<br>`），Tab / ⇧Tab 换格，⌘↩ 离开表格在下面接着写。
-- **代码**：`packages/editor-kit/blocks/table-breaks.ts`（`tableCellBreaks`）、`src/retainnote/editor/retainnote-editor.ts`（`tableKeymap`）
+- **怎么用**：点格子光标就在点的地方，不会把原来的字整格替换；↩ 或 ⇧↩ 在格子里换行（存成 `<br>`），Tab / ⇧Tab 换格（最后一格按 Tab 加一行，光标在新行第一格），⌘↩ 离开表格在下面接着写。
+- **代码**：`packages/editor-kit/blocks/table-breaks.ts`（`tableCellBreaks`）、`src/retainnote/editor/retainnote-editor.ts`（`tableKeymap`）、`packages/editor-kit/blocks/table-grow.ts`（`tabAtLastCell`）
 - **测试**：`tests/e2e/table-lines.spec.ts`
 
 ### 行、列的把手和整张表的操作
 - **怎么用**：鼠标放到格子上，行左边、列上边各有小把手：上方 / 下方插入行、左侧 / 右侧插入列、左中右对齐、删除；两行两列之间的「+」也能插。整张表的块菜单有「行列互换」，拖过列宽的表还有「列宽平均分」。
 - **代码**：`third_party/milkdown`（Crepe 的 Table，按钮文字在 `src/retainnote/editor/retainnote-editor.ts`）、`packages/editor-kit/blocks/table-actions.ts`
 - **测试**：`tests/e2e/table-lines.spec.ts`
+
+### 从表格边上加行、加列
+- **怎么用**：表格底边、右边各有一条细的「+」条（鼠标在表格上时淡淡地出现，触屏上一直在、手指够得着）。点一下加一行 / 一列；按住往外拖加好几行 / 列，拖的时候虚线格子画出要加的、指针旁写着「5 行 × 3 列」，松手才改，一步撤销；往回拖收掉末尾的空行 / 空列，有字的不收（表头、第一行、第一列总留着）。新列和旁边那列一样对齐；加到每列不到 120px 时表格改成定宽（写进 `<!-- colwidths -->`），伸出正文横着滑，并滑到新加的列。
+- **代码**：`packages/editor-kit/blocks/table-grow.ts`（`tableGrowBars`、`growRows`、`growCols`、`shrinkableRows`、`shrinkableCols`）、`packages/editor-kit/blocks/table-edges.ts`（`tableEdgePlugins`）；照 Ramet 的 `table-grow.ts`、`table-ops.ts`、`table-nav.ts`
+- **测试**：`tests/e2e/tables-code.spec.ts`、`packages/editor-kit/test/table-grow.test.ts`
+
+### 宽表格伸出正文
+- **怎么用**：比正文宽的表格（拖过列宽、列加多了），左右滑动的那一层伸到编辑区两边，表格左边还和正文对齐；滑动时格子滑进两边的空白，不在正文边上截断，滑到头表格右边和正文右边对齐。窄的表格不变。左栏、右栏开着关着、窗口变宽变窄、手机上都跟着编辑区。只有文章最外层的表格这样，列表、引用、提示块里的在自己的宽度里滑。
+- **代码**：`packages/editor-kit/blocks/table-edges.ts`（`TableEdges`：量出 `--bleed-l`、`--bleed-r`）、`packages/editor-kit/blocks/blocks.css`（`.is-bleeding`）；照 Ramet 的 `bleed.ts`、`table-scroll.ts`
+- **测试**：`tests/e2e/tables-code.spec.ts`
 
 ### 拖动列宽
 - **怎么用**：鼠标移到两列之间的竖线上拖，改左边那列的宽；接近下一列的宽度时吸过去并显示 `50% · 50%`；宽度记在表格前一行看不见的注释里（`<!-- colwidths: … -->`），删掉注释就回到平分。
@@ -279,6 +289,11 @@
 - **怎么用**：```` ``` ````、`···` 或斜杠菜单「代码」；右上角选语言（可搜）、复制（按钮会弹一下）；点代码块的任何地方（顶栏、行号、两边）光标都进到代码里。↑↓ 进出代码块停在差不多的列。
 - **代码**：`third_party/milkdown`（Crepe 的 CodeMirror）、`src/retainnote/editor/code-block-clicks.ts`、`src/retainnote/editor/editor-touches.ts`（`popCopyButtons`）
 - **测试**：`tests/e2e/code-block-box.spec.ts`、`tests/e2e/block-later.spec.ts`、`tests/e2e/editor-touches.spec.ts`
+
+### 长行换行
+- **怎么用**：代码块右上角「复制」左边的「换行」：打开后长行折到下一行，不再左右滑动，再点关掉（只读的页面上只改这一眼，不写回）。存在 Markdown 里是围栏那一行语言后面的 `wrap`（```` ```python wrap ````，和 `title=`、`open` 一样），别的 Markdown 软件只把第一个词当语言，照常显示；没写语言的代码块记成 `text wrap`。博客上也折行。
+- **代码**：`src/retainnote/editor/code-wrap.ts`（`codeWrapPlugin`、`codeWrapToggle`、`wrapAttrs`）、`packages/markdown/code-files/highlight.mjs`（`parseFenceMeta` 的 `wrap`、`withFenceFlag`）、`packages/markdown/plugins/remark-code-files.mjs`；照 Ramet 的 `code-view.ts`
+- **测试**：`tests/e2e/tables-code.spec.ts`、`packages/markdown/test/code-wrap.test.ts`
 
 ### 缩进跟着代码走
 - **怎么用**：代码块里 Tab / ⇧Tab 按这段代码已经用的缩进来（四个空格写的 Python 就是四个），还没有缩进时按语言定。

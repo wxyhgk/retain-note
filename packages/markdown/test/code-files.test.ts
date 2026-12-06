@@ -85,6 +85,7 @@ test('fence meta: title, a range of lines, open and fold', () => {
 		lines: { start: 10, end: 20 },
 		open: true,
 		fold: false,
+		wrap: false,
 		match: null,
 		context: 0,
 		from: null,
