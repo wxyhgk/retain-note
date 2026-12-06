@@ -20,7 +20,7 @@ export type EditorHostParts = {
 	readonly quickFind: ReturnType<typeof createQuickFind>;
 	readonly pages: ReturnType<typeof createPages>;
 	readonly library: ReturnType<typeof createLibrary>;
-	insertTemplate(view: EditorView): Promise<void>;
+	insertTemplate(view: EditorView): void;
 	/** 在旁边打开: a page in the column beside the article open (wiring/side-article.ts), read only; at a heading of it. */
 	openBeside(slug: string, heading?: string): void;
 };
@@ -77,7 +77,7 @@ export function editorHosts(retainnote: RetainNote, parts: EditorHostParts): (sl
 				return slug ? codeFileFigure(slug, reference, language, meta) : Promise.reject(new Error(t('页面尚未载入')));
 			},
 			fileSize: (path) => listed().find((entry) => entry.path === path)?.size ?? null,
-			insertTemplate: (view) => void parts.insertTemplate(view),
+			insertTemplate: (view) => parts.insertTemplate(view),
 			async pickArticle() {
 				const open = slugOf();
 				const picked = await parts.quickFind.pick(open);

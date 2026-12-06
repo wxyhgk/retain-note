@@ -5,7 +5,7 @@
 ## 页面和页面树
 
 ### 新建页面
-- **怎么用**：左栏顶上的「新建页面」或「页面」标题旁的 ＋ 新建一篇放在最上层；鼠标放到某一页上点它右边的 ＋（或右键「在下面新建页面」）建在它下面。新页面马上打开，标题选中，直接打字；不起名就叫「无标题」。
+- **怎么用**：左栏顶上的「新建页面」或「页面」标题旁的 ＋ 新建一篇放在最上层（右键它们、或点旁边的模板按钮：从模板新建，见下面「用模板新建」）；鼠标放到某一页上点它右边的 ＋（或右键「在下面新建页面」）建在它下面。新页面马上打开，标题选中，直接打字；不起名就叫「无标题」。
 - **代码**：`src/retainnote/wiring/pages.ts`（`newPage`、`enterNewPage`）、`src/retainnote/pages/tree/PageTree.tsx`（`page-add`）
 - **测试**：`tests/e2e/page-tree.spec.ts`、`tests/e2e/page-title.spec.ts`
 
@@ -209,7 +209,7 @@
 - **测试**：`tests/e2e/semantic-search.spec.ts`
 
 ### ⌘K 里的命令（>）
-- **怎么用**：⌘K 里先打 `>`，按名字找命令：用模板新建、新建数据库、打开全部页面 / 资料库 / 小程序 / 助手 / 待看、自定义侧栏、在全部页面里查找替换、切换亮色 / 暗色、导入、剪藏网页、把网络图片存到本页、中英文之间加空格、书签和专注模式、插件和小程序的命令。
+- **怎么用**：⌘K 里先打 `>`，按名字找命令：从模板新建…、用模板新建、新建数据库、打开全部页面 / 资料库 / 小程序 / 助手 / 待看、自定义侧栏、在全部页面里查找替换、切换亮色 / 暗色、导入、剪藏网页、把网络图片存到本页、中英文之间加空格、书签和专注模式、插件和小程序的命令。
 - **代码**：`src/retainnote/wiring/quick-commands.ts`
 - **测试**：`tests/e2e/templates.spec.ts`、`tests/e2e/theme.spec.ts`
 
@@ -225,15 +225,16 @@
 
 ## 模板、导入导出
 
-### 用模板新建
-- **怎么用**：⌘K 打 `>` 和模板名，选「新建：计算记录」这样的一项，就按模板建一页；模板里的 `{{date}}`、`{{title}}` 等在新建时填好。模板是笔记文件夹 `templates/` 里的 `.md`。
-- **代码**：`src/retainnote/wiring/quick-commands.ts`、`src/retainnote/wiring/pages.ts`（`newFromTemplate`）、`src/retainnote/server/articles/templates.mjs`
-- **测试**：`tests/e2e/templates.spec.ts`；`src/retainnote/server/articles/templates.test.mjs`
+### 用模板新建（从模板新建）
+- **怎么用**：左栏顶上「新建页面」左边的模板按钮，或右键（触屏长按）「新建页面」、「页面」旁的 ＋，或 ⌘K `>从模板新建…`，打开「从模板新建」：左边按名字（拼音、首字母也行）找，分「我的模板」「内置模板」两组，每个有名字和一句说明；右边（手机上在下面）是选中那个按现在填好的样子；回车、点一下就新建一页（手机上第一下看预览，再点一下新建）。⌘K 打 `>` 和模板名直接选「新建：计算记录」这样的一项也行。模板里的 `{{date}}`、`{{time}}`、`{{datetime}}`、`{{year}}`、`{{month}}`、`{{day}}`、`{{weekday}}`、`{{title}}` 在新建时填好，模板头上的 `tags:` 成了新页面的标签。我的模板是笔记文件夹 `templates/` 里的 `.md`。
+- **内置模板**：实验/计算记录、文献笔记、组会记录、周报、读书笔记、项目计划（写给做计算化学、物理的人：待办、提示块、公式、日期和标签），跟着 RetainNote 走、只读，不写进笔记文件夹；选中一个点「复制为我的模板」，原样（`{{…}}` 不填）复制成 `templates/<名字>.md`，在那里改。周报、读书笔记、项目计划和这个选择框照 Ramet 的 `templates-builtin.ts`、`TemplatePicker.tsx`。
+- **代码**：`src/retainnote/shell/dialogs/TemplatePicker.tsx`、`template-preview.ts`（预览）、`src/retainnote/wiring/templates.ts`（`newFromTemplate`）、`src/retainnote/wiring/quick-commands.ts`、`src/retainnote/wiring/pages.ts`（`newFromTemplate`）、`src/retainnote/server/articles/templates.mjs`、`src/retainnote/server/articles/builtin-templates/`
+- **测试**：`tests/e2e/template-picker.spec.ts`、`tests/e2e/templates.spec.ts`；`src/retainnote/server/articles/templates.test.mjs`
 
 ### 存为模板和插入模板
-- **怎么用**：页面 ⋯ →「存为模板…」起个名字，这篇的正文存成模板（图片和文件不带）；正文里打 `/模板` 选一个，内容放到光标处。
+- **怎么用**：页面 ⋯ →「存为模板…」起个名字，这篇的正文存成模板（图片和文件不带）；正文里打 `/模板`，在「插入模板」里选一个（和「从模板新建」同一个框，`{{title}}` 是这一页的标题），内容放到光标处。
 - **代码**：`src/retainnote/wiring/templates.ts`（`insertTemplate`）、`src/retainnote/wiring/pages.ts`（`keepAsTemplate`）
-- **测试**：`tests/e2e/templates.spec.ts`
+- **测试**：`tests/e2e/templates.spec.ts`、`tests/e2e/template-picker.spec.ts`
 
 ### 导入 Markdown
 - **怎么用**：工作区菜单 →「导入 Markdown 文件…」或「…文件夹…」，或页面 ⋯ →「导入 Markdown 到这页下面…」：可以选 `.md`（连同图片）、Notion 或 Obsidian 导出的 `.zip`、整个文件夹。每个 `.md` 变成一页，文件夹变成父页面，图片和文件复制进来、链接跟着改，互相之间的链接改成指向导入的页面。

@@ -78,7 +78,7 @@ import { confirmPublish, createQuickFind, openSettings, provideMemory, providePa
 import { trackWrite } from './state/writes';
 import type { RetainNote } from './wiring/retainnote';
 import { createArticleFiles } from './wiring/article-files';
-import { insertTemplate } from './wiring/templates';
+import { insertTemplate, newFromTemplate } from './wiring/templates';
 import { connectWindows } from './wiring/windows';
 import { followDisk } from './wiring/disk-changes';
 import { showIndexingProgress } from './wiring/indexing-progress';
@@ -110,6 +110,7 @@ mountShell(shell, {
 	search: () => quickFind.open(),
 	showView: (view) => view === 'editor' ? showEditor() : showView(view),
 	newPage: () => void pages.newPage(),
+	newFromTemplate: () => newFromTemplate(pages),
 	importMarkdown: (kind) => void pages.importMarkdown(kind),
 	importNotion: () => pages.importNotion(),
 	clipWeb: () => void pages.clipWeb(),
@@ -760,7 +761,7 @@ const quickFind = createQuickFind({
 	openChat: (id) => chat.openChat(id),
 	openSearchSettings: () => openSettings('ai-search'),
 	// `> …`: what can be done by name (wiring/quick-commands.ts).
-	commands: quickCommands(retainnote, { pages, miniApps, reading, findEverywhere: () => findEverywhere() }),
+	commands: quickCommands(retainnote, { pages, miniApps, reading, findEverywhere: () => findEverywhere(), fromTemplate: () => newFromTemplate(pages) }),
 });
 
 // 移到…: blocks of the open article moved to the end of another page, dropped on it or chosen (wiring/move-blocks.ts).

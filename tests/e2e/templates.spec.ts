@@ -59,6 +59,6 @@ test('a page kept as a template (⋯ › 存为模板…), then put in another p
 	await expect(page.locator('.milkdown-slash-menu .menu-groups [data-index] .menu-item-label').first()).toHaveText('模板');
 	await page.waitForTimeout(100);
 	await page.keyboard.press('Enter');
-	await page.getByRole('menuitem', { name: '计算记录' }).click();
+	await page.locator('#template-picker [data-template="calculation"]').click();
 	await expect(editor(page).locator('p', { hasText: '放进来的一段。' })).toBeVisible();
 });

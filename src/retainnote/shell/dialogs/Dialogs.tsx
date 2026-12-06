@@ -13,6 +13,7 @@ import { OrganizeDialog, type OrganizeAsk } from './OrganizeDialog';
 import { QuickFindDialog, type QuickFindAsk } from './QuickFindDialog';
 import { ReplaceDialog, type ReplaceAsk } from './ReplaceDialog';
 import { SettingsDialog, type SettingsAsk } from './SettingsDialog';
+import { TemplatePicker, type TemplatePickerAsk } from './TemplatePicker';
 import { customizing } from '../sidebar-layout';
 import { SidebarCustomDialog } from './SidebarCustomDialog';
 import { TrashDialog, type TrashHost } from './TrashDialog';
@@ -36,6 +37,7 @@ type Asks = {
 	automations: AutomationsAsk;
 	importChats: ImportChatsAsk;
 	bookmarks: BookmarksAsk;
+	templates: TemplatePickerAsk;
 };
 
 /** The dialogs open: one at a time of each kind. */
@@ -72,6 +74,7 @@ export function Dialogs() {
 			{asks.automations && <AutomationsDialog {...asks.automations} onClose={closer('automations')} />}
 			{asks.importChats && <ImportChatsDialog {...asks.importChats} onClose={closer('importChats')} />}
 			{asks.bookmarks && <BookmarksDialog key={asks.bookmarks.round} ask={asks.bookmarks} onClose={closer('bookmarks')} />}
+			{asks.templates && <TemplatePicker key={asks.templates.round} ask={asks.templates} onClose={closer('templates')} />}
 			{custom.open && <SidebarCustomDialog onClose={() => customizing.set({ open: false })} />}
 			{/* Asked again while open (another file, the proposals): a new one, there. */}
 			{asks.memory && <MemoryDialog key={asks.memory.round} {...asks.memory} onClose={closer('memory')} />}

@@ -1,30 +1,25 @@
-// 页面模板 (templates/ in the notes): /模板 in the editor puts one where the caret is.
-import { t } from '@blog/i18n/index.mjs';
+// 页面模板 (templates/ in the notes, and the RetainNote's own): 从模板新建 (the left column's button, ⌘K) makes a page
+// from one; /模板 in the editor puts one where the caret is. Both choose it in shell/dialogs/TemplatePicker.tsx.
 import type { EditorView } from '@milkdown/prose/view';
-import { LayoutTemplate } from 'lucide-react';
-import { listTemplates, renderTemplate } from '../api/client';
-import { showContextMenu } from '../common/context-menu';
-import { showToast } from '../common/toast';
+import { renderTemplate } from '../api/client';
+import { openTemplatePicker } from '../shell/dialogs/ask';
+import type { createPages } from './pages';
 import type { RetainNote } from './retainnote';
 
-/** /模板: the templates listed where the caret is; the one chosen, filled in (with the open article's title), put there. */
-export async function insertTemplate(retainnote: RetainNote, view: EditorView): Promise<void> {
-	const { templates } = await listTemplates().catch(() => ({ templates: [] }));
-	if (!templates.length) {
-		showToast(t('还没有模板：在页面的 ⋯ 里「存为模板…」，或在仓库的 templates/ 里放一个 .md'));
-		return;
-	}
-	const caret = view.coordsAtPos(view.state.selection.from);
-	showContextMenu(
-		templates.map((template) => ({
-			label: template.name,
-			icon: LayoutTemplate,
-			action: () =>
-				void renderTemplate(template.id, retainnote.title()).then(
-					({ body }) => retainnote.editor.insertMarkdown(body),
-					(error: unknown) => showToast(error instanceof Error ? error.message : String(error), true),
-				),
-		})),
-		{ x: caret.left, y: caret.bottom + 4 },
-	);
+/** 从模板新建: a page made from the template chosen (under `parent` when given), opened. */
+export function newFromTemplate(pages: Pick<ReturnType<typeof createPages>, 'newFromTemplate'>, parent = ''): void {
+	openTemplatePicker({ mode: 'new', title: '', choose: (id) => pages.newFromTemplate(id, parent) });
+}
+
+/** /模板: the template chosen, filled in (with the open article's title), put where the caret was. */
+export function insertTemplate(retainnote: RetainNote, view: EditorView): void {
+	openTemplatePicker({
+		mode: 'insert',
+		title: retainnote.title(),
+		choose: async (id) => {
+			const { body } = await renderTemplate(id, retainnote.title());
+			view.focus();
+			retainnote.editor.insertMarkdown(body);
+		},
+	});
 }

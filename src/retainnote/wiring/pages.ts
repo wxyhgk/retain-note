@@ -122,8 +122,8 @@ export function createPages(retainnote: RetainNote, askNote: (selected: boolean)
 		if (!(await session.saveBeforeLeaving())) return;
 		const slug = freeSlug(autoSlug(), slugs());
 		try {
-			const { title, body } = await renderTemplate(id);
-			await trackWrite(() => createArticle(slug, title, parent, { body, link: true }));
+			const { title, body, tags } = await renderTemplate(id);
+			await trackWrite(() => createArticle(slug, title, parent, { body, link: true, ...(tags?.length ? { tags } : {}) }));
 		} catch (error) {
 			showToast(error instanceof Error ? error.message : t('新建失败'), true);
 			return;

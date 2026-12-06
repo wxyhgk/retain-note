@@ -1,4 +1,5 @@
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 
 import { resolveInside } from '../../../articles/bundle-paths.mjs';
 import { t } from '@blog/i18n/index.mjs';
@@ -11,13 +12,23 @@ import { t } from '@blog/i18n/index.mjs';
  *     name: 计算记录
  *     description: 体系、方法、输入、结果、问题
  *     title: '{{date}} 计算记录'
+ *     tags: [计算记录]
  *     ---
  *
  * In it (the body and the title) `{{date}}` (2026-10-29), `{{time}}` (14:03), `{{datetime}}`, `{{year}}`, `{{month}}`,
- * `{{day}}`, `{{weekday}}` (星期四) and `{{title}}` (the new page's) are filled in.
+ * `{{day}}`, `{{weekday}}` (星期四) and `{{title}}` (the new page's) are filled in; `tags` are the new page's.
+ *
+ * Besides the author's, the RetainNote's own (内置模板, `builtin-templates/`, for a researcher's notes): read-only,
+ * listed after the author's with `builtin: true` and an id `builtin:<name>`, never written into the notes unless one is
+ * copied there to be changed (复制为我的模板). From Ramet: packages/web/src/templates-builtin.ts (its built-in
+ * templates beside a space's own; 周报、读书笔记、项目计划 after its, the rest written here).
  */
 
 const ID = /^[a-z0-9][a-z0-9-]{0,63}$/u;
+const BUILTIN = 'builtin:';
+/** The RetainNote's own templates, in the order they are listed. */
+const BUILTINS = ['experiment', 'literature', 'group-meeting', 'weekly', 'reading', 'project'];
+const BUILTIN_FOLDER = fileURLToPath(new URL('./builtin-templates/', import.meta.url));
 const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六']; // i18n-ignore: written into the page
 
 class TemplateError extends Error {
@@ -36,7 +47,13 @@ export function parseTemplate(source) {
 		const field = /^([a-z]+):\s*(.*)$/u.exec(line.trim());
 		if (field) fields[field[1]] = field[2].replace(/^(['"])(.*)\1$/u, '$2');
 	}
-	return { name: fields.name ?? '', description: fields.description ?? '', title: fields.title ?? '', body: match ? text.slice(match[0].length) : text };
+	// `tags: [组会, 周报]` (or without the brackets): each a word.
+	const tags = (fields.tags ?? '')
+		.replace(/^\[(.*)\]$/u, '$1')
+		.split(/[,，]/u)
+		.map((tag) => tag.trim().replace(/^(['"])(.*)\1$/u, '$2'))
+		.filter(Boolean);
+	return { name: fields.name ?? '', description: fields.description ?? '', title: fields.title ?? '', tags, body: match ? text.slice(match[0].length) : text };
 }
 
 /** `text` with its `{{…}}` filled in, for a page made at `now` called `title`. */
@@ -58,7 +75,7 @@ export function fillTemplate(text, { now = new Date(), title = '' } = {}) {
 }
 
 export class ArticleTemplates {
-	/** @param {string} folder where the templates are (`templates/`) */
+	/** @param {string} folder where the author's templates are (`templates/`) */
 	constructor(folder) {
 		this.folder = folder;
 	}
@@ -68,37 +85,66 @@ export class ArticleTemplates {
 		return resolveInside(this.folder, `${id}.md`);
 	}
 
-	/** Every template: `{ id, name, description, title }`, by name. */
+	/** A template's text: the author's (`templates/<id>.md`) or the RetainNote's own (`builtin:<name>`). */
+	async #source(id) {
+		const builtin = typeof id === 'string' && id.startsWith(BUILTIN) ? id.slice(BUILTIN.length) : null;
+		if (builtin !== null && !BUILTINS.includes(builtin)) throw new TemplateError(t('没有模板「{id}」', { id }), 404);
+		try {
+			return await readFile(builtin === null ? this.#file(id) : resolveInside(BUILTIN_FOLDER, `${builtin}.md`), 'utf8');
+		} catch (error) {
+			if (error?.code === 'ENOENT') throw new TemplateError(t('没有模板「{id}」', { id }), 404);
+			throw error;
+		}
+	}
+
+	/**
+	 * Every template: `{ id, name, description, title, builtin }`, the author's by name, then the RetainNote's own in
+	 * their order.
+	 */
 	async list() {
-		let names;
+		let names = [];
 		try {
 			names = await readdir(this.folder);
 		} catch (error) {
-			if (error?.code === 'ENOENT') return [];
-			throw error;
+			if (error?.code !== 'ENOENT') throw error;
 		}
 		const found = [];
 		for (const name of names) {
 			const id = name.replace(/\.md$/u, '');
 			if (id === name || !ID.test(id)) continue;
 			const { name: shown, description, title } = parseTemplate(await readFile(this.#file(id), 'utf8'));
-			found.push({ id, name: shown || id, description, title });
+			found.push({ id, name: shown || id, description, title, builtin: false });
 		}
-		return found.sort((left, right) => left.name.localeCompare(right.name, 'zh-CN'));
+		found.sort((left, right) => left.name.localeCompare(right.name, 'zh-CN') || left.id.localeCompare(right.id));
+		for (const name of BUILTINS) {
+			const id = `${BUILTIN}${name}`;
+			const { name: shown, description, title } = parseTemplate(await this.#source(id));
+			found.push({ id, name: shown || name, description, title, builtin: true });
+		}
+		return found;
 	}
 
-	/** One template, filled in for a page made now: its title (the one given, else the template's) and its body. */
+	/** One template, filled in for a page made now: its title (the one given, else the template's), its tags and its body. */
 	async render(id, { title = '', now = new Date() } = {}) {
-		let source;
-		try {
-			source = await readFile(this.#file(id), 'utf8');
-		} catch (error) {
-			if (error?.code === 'ENOENT') throw new TemplateError(t('没有模板「{id}」', { id }), 404);
-			throw error;
-		}
-		const template = parseTemplate(source);
+		const template = parseTemplate(await this.#source(id));
 		const filledTitle = title || fillTemplate(template.title, { now });
-		return { id, name: template.name || id, title: filledTitle, body: fillTemplate(template.body, { now, title: filledTitle }) };
+		return { id, name: template.name || id, title: filledTitle, tags: template.tags, body: fillTemplate(template.body, { now, title: filledTitle }) };
+	}
+
+	/**
+	 * 复制为我的模板: one of the RetainNote's own copied, as it is (its `{{…}}` not filled in), into the author's
+	 * templates/ to be changed there; a new file named after it (`weekly.md`, `weekly-1.md`…), never one written over.
+	 */
+	async copy(id) {
+		if (typeof id !== 'string' || !id.startsWith(BUILTIN)) throw new TemplateError(t('只能复制内置模板'));
+		const source = await this.#source(id);
+		const base = id.slice(BUILTIN.length);
+		await mkdir(this.folder, { recursive: true });
+		const existing = new Set((await readdir(this.folder)).map((file) => file.replace(/\.md$/u, '')));
+		let copied = base;
+		for (let number = 1; existing.has(copied); number += 1) copied = `${base}-${number}`;
+		await writeFile(this.#file(copied), source, { flag: 'wx' });
+		return { id: copied, name: parseTemplate(source).name || copied };
 	}
 
 	/**
