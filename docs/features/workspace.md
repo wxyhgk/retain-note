@@ -145,7 +145,7 @@
 - **测试**：`tests/e2e/articles.spec.ts`；`src/retainnote/server/articles/article-git.test.mjs`
 
 ### 发布到博客
-- **怎么用**：⋯ →「发布到博客…」先做发布前检查（会让博客构建失败的问题拦下来，只是显示不好的可以照样发），再改成已发布；发布后变成「撤回发布」。还有「复制博客链接」、顶栏的「在博客上打开」、工作区菜单的「博客首页」（笔记文件夹没有博客时会说没有）。
+- **怎么用**：⋯ →「发布到博客…」先做发布前检查：会让博客构建失败的问题拦下来，显示异常的可以照样发；也会提示错误上级页面、未引用的文献和代码插件注册的内容检查，再改成已发布。还有「复制博客链接」、顶栏的「在博客上打开」、工作区菜单的「博客首页」（笔记文件夹没有博客时会说没有）。
 - **代码**：`src/retainnote/wiring/pages.ts`（`showPageMenu` 的 `publish`）、`src/retainnote/server/articles/article-check.mjs`
 - **测试**：`tests/e2e/properties.spec.ts`、`tests/e2e/page-tree.spec.ts`、`tests/e2e/blog-preview.spec.ts`
 

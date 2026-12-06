@@ -333,7 +333,7 @@ export const OPERATIONS = [
 	},
 	{
 		name: 'check_page',
-		description: '发布前检查：照现在的样子发布，哪些会让博客构建失败（error），哪些会在页面上显示出错（warning）。ok 为 true 就是能发布（没有 error）；issues 是查出的每一处。', // i18n-ignore: for the AI
+		description: '发布前检查：查属性和图片、页面链接、公式、文献双向引用、widget 的 @file、上级页面，以及可信构建插件注册的静态规则。error 会阻止发布，warning 会显示提醒；ok 为 true 就是能发布（没有 error）。', // i18n-ignore: for the AI
 		input: { type: 'object', properties: { slug }, required: ['slug'] },
 		run: (ops, args) => ops.checkPage(args),
 	},

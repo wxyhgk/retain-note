@@ -89,6 +89,7 @@ export default function remarkCitations() {
 		if (withoutLibrary) {
 			file.message(t('页面引用了文献，但没有 {file}', { file: BIBLIOGRAPHY_PATH }), { ruleId: 'citation', source: 'remark-citations' });
 		}
+		file.data.articleCitations = { references: cited, entries: library() ? [...library().keys()] : null };
 		if (!cited.length) return;
 		tree.children.push(
 			{ type: 'heading', depth: 2, children: [text('参考文献')] }, // i18n-ignore: rendered into the blog

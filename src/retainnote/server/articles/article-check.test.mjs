@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { applyPlugins } from '@blog/kernel/index.mjs';
 import { checkArticle } from './article-check.mjs';
 import { ArticleRepository } from './article-repository.mjs';
 import { articleBundlePaths } from '../../../articles/bundle-paths.mjs';
+import { publishChecks } from '../../../plugins/markdown-pipeline.mjs';
 
 const PROPERTIES = "---\ntitle: Note\ndescription: ''\npubDate: 2026-10-16\n---\n";
 
@@ -17,7 +19,7 @@ async function article(t) {
 	await writeFile(join(paths.img, 'plot.png'), 'png');
 	await writeFile(join(paths.assets, 'opt.log'), 'SCF Done\n');
 	await writeFile(join(paths.ai, 'notes.md'), 'notes');
-	return (source) => checkArticle(blogRoot, 'note', source);
+	return Object.assign((source) => checkArticle(blogRoot, 'note', source), { blogRoot, paths });
 }
 
 test('an article whose files are there and formulas sound has nothing to fix', async (t) => {
@@ -131,4 +133,60 @@ test('a citation of a work the library has not, or without a library, is a warni
 	assert.deepEqual(await check(`${PROPERTIES}\n见 [@becke1993]。\n`), [
 		{ severity: 'warning', message: '页面引用了文献，但没有 assets/refs.bib' },
 	]);
+});
+
+test('a parent must be an article, and a draft parent is allowed', async (t) => {
+	const check = await article(t);
+	const { blogRoot, paths } = check;
+	await new ArticleRepository(blogRoot).create({ slug: 'actual-parent', title: 'Parent' });
+	await mkdir(join(blogRoot, 'empty'));
+	await symlink(paths.directory, join(blogRoot, 'link-parent'), 'dir');
+	const source = (parent) => PROPERTIES.replace('pubDate:', `parent: "${parent}"\npubDate:`);
+	assert.deepEqual(await check(source('actual-parent')), []);
+	for (const [parent, message] of [
+		['empty', '上级页面 empty 不存在'],
+		['link-parent', '上级页面 link-parent 不存在'],
+		['../outside', '上级页面的文件夹名 ../outside 无效'],
+		['note', '页面不能把自己设为上级页面'],
+	]) {
+		assert.deepEqual(await check(source(parent)), [{ check: 'article-parent', severity: 'warning', message }]);
+	}
+});
+
+test('bibliography checks follow citations used in the published body in both directions', async (t) => {
+	const check = await article(t);
+	await writeFile(join(check.paths.assets, 'refs.bib'), '@article{alpha, title={Alpha}}\n@article{beta, title={Beta}}\n@article{example, title={Example}}\n');
+	const source = `${PROPERTIES}\n见 **[@alpha; @beta, p. 21]** 和 [@missing]。\n\n写法示例：\`[@example]\`。\n`;
+	assert.deepEqual(await check(source), [
+		{ check: 'bibliography-unused', severity: 'warning', message: 'assets/refs.bib 里有 1 条文献没有被正文引用：example' },
+		{ severity: 'warning', message: '找不到文献 @missing：assets/refs.bib 里没有这个 key', line: 7 },
+	]);
+	assert.deepEqual(await check(`${PROPERTIES}\n这里没有引用。\n`), [
+		{ check: 'bibliography-unused', severity: 'warning', message: 'assets/refs.bib 里有 3 条文献没有被正文引用：alpha, beta, example' },
+	]);
+	assert.deepEqual(await check(`${PROPERTIES}\n见 [@alpha; @beta; @example]。\n`), []);
+});
+
+test('publishing checks report a missing widget entry file at the directive', async (t) => {
+	const check = await article(t);
+	assert.deepEqual(await check(`${PROPERTIES}\n\`\`\`widget\n@file ./assets/view.html\n\`\`\`\n`), [
+		{ severity: 'warning', message: '找不到文件 ./assets/view.html，页面上的链接会失效', line: 8 },
+	]);
+});
+
+test('trusted build plugins can report publishing findings and dispose their checks', async (t) => {
+	const check = await article(t);
+	const [plugin] = await applyPlugins(publishChecks.ctx, [{ id: 'example', module: { inject: ['checks'], apply(ctx) {
+		ctx.checks.register({ id: 'example.title', run: ({ slug, frontmatter }) =>
+			slug === 'note' && frontmatter?.title === 'Note' ? [{ severity: 'error', message: 'Set a title', line: 2 }] : [] });
+		ctx.checks.register({ id: 'example.fails', run() { throw new Error('test failure'); } });
+	} } }]);
+	t.after(() => plugin.fiber?.dispose());
+	assert.equal(plugin.state, 'active');
+	assert.deepEqual(await check(PROPERTIES), [
+		{ check: 'example.title', severity: 'error', message: 'Set a title', line: 2 },
+		{ check: 'example.fails', severity: 'warning', message: '发布检查 example.fails 未能完成' },
+	]);
+	await plugin.fiber.dispose();
+	assert.deepEqual(await check(PROPERTIES), []);
 });

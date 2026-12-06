@@ -117,7 +117,7 @@ MCP 工具名和命令一一对应（下划线换成连字符）。参数后面�
 | `delete_page` | `retainnote delete-page` | `slug`、`children`? | 把页面移到回收站（30 天内能用 restore_page 恢复）。children 为 delete（默认）时连同它下面的页面一起；为 lift 时只删这一页，下面的页面挂到它的上级下面。 |
 | `list_trash` | `retainnote list-trash` | — | 回收站里的页面。 |
 | `restore_page` | `retainnote restore-page` | `trashed` | 从回收站恢复一个页面。 |
-| `check_page` | `retainnote check-page` | `slug` | 发布前检查：照现在的样子发布，哪些会让博客构建失败（error），哪些会在页面上显示出错（warning）。 |
+| `check_page` | `retainnote check-page` | `slug` | 发布前检查属性、图片、页面链接、公式、文献双向引用、widget 的 `@file`、上级页面和可信构建插件的静态规则。error 阻止发布，warning 提醒但可以发布。 |
 | `list_apps` | `retainnote list-apps` | — | 作者的小程序：名字、文件夹、一页网页还是项目（项目代码在哪）、它给文章的块。 |
 | `app_status` | `retainnote app-status` | `id` | 查看小程序页面是否已连上桥接（`pageOpen`）、最近桥接调用和页面错误，以及开发服务器状态与输出。单页应用的 `state` 为 `not-required`（要 RetainNote 开着）。 |
 | `list_repos` | `retainnote list-repos` | — | 「代码仓库」里的仓库：RetainNote 自己的（`repos/`）和作者添加的本机仓库，各自的路径、说明、分支、最近提交、没提交的改动、语言。 |

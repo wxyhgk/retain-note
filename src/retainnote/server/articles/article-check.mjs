@@ -1,15 +1,12 @@
 import { lstat } from 'node:fs/promises';
-import { parseFrontmatter } from '@astrojs/markdown-remark';
-import remarkParse from 'remark-parse';
-import remarkRehype from 'remark-rehype';
-import { unified } from 'unified';
-import { VFile } from 'vfile';
 
 import { PUBLISHED_FOLDERS, articleAddress } from '@blog/markdown/articles/rules.mjs';
 import { findArticleLinks } from '@blog/markdown/articles/article-links.mjs';
-import { rehypePlugins, remarkPlugins } from '../../../plugins/markdown-pipeline.mjs';
 import { findArticleReferences } from '@blog/markdown/articles/article-references.mjs';
+import { publishChecks } from '../../../plugins/markdown-pipeline.mjs';
 import { ArticleRepository } from './article-repository.mjs';
+import { parentIssue, unusedBibliographyIssue } from './article-content-checks.mjs';
+import { runArticlePipeline } from './article-pipeline.mjs';
 import { articleBundlePaths, resolveInside } from '../../../articles/bundle-paths.mjs';
 import { articleProblems } from '../../../articles/schemas.mjs';
 import { t } from '@blog/i18n/index.mjs';
@@ -21,26 +18,34 @@ import { t } from '@blog/i18n/index.mjs';
  * - `warning`: the page shows it broken (a link or `@file` to a missing
  *   file, a file that is not published, a formula KaTeX rejects, a
  *   reference to an equation no label names, a link to an article that
- *   is not there, not published, or under the other address).
+ *   is not there, not published, or under the other address), or an issue with
+ *   the article's parent or library.
  * What the page would show is found by running the blog's own Markdown
  * plugins (`markdown-pipeline.mjs`) and taking what they report.
  *
- * @typedef {{ severity: 'error' | 'warning', message: string, line?: number }} ArticleIssue
+ * @typedef {{ severity: 'error' | 'warning', message: string, line?: number, check?: string }} ArticleIssue
  */
 
 /**
  * @param {string} blogRoot
  * @param {string} slug
  * @param {string} source the article's `index.md` as it is to be published
+ * @param {{ pipeline?: import('vfile').VFile | null }} [options] an existing render for the same source
  * @returns {Promise<ArticleIssue[]>}
  */
-export async function checkArticle(blogRoot, slug, source) {
+export async function checkArticle(blogRoot, slug, source, { pipeline } = {}) {
 	const paths = articleBundlePaths(blogRoot, slug);
+	const file = pipeline === undefined ? await runArticlePipeline(paths.markdown, source) : pipeline;
+	const frontmatter = file?.data.astro?.frontmatter ?? null;
+	const citations = file?.data.articleCitations;
 	const issues = [
 		...articleProblems(source).map((message) => ({ severity: 'error', message })),
 		...(await referenceIssues(paths.directory, source)),
 		...(await articleLinkIssues(blogRoot, slug, source)),
-		...(await pipelineIssues(paths.markdown, source)),
+		...pipelineIssues(file),
+		...(await parentIssue(blogRoot, slug, frontmatter)),
+		...(citations ? unusedBibliographyIssue(citations.references, citations.entries) : []),
+		...(await publishChecks.run({ blogRoot, slug, source, frontmatter })),
 	];
 	const rank = (issue) => (issue.severity === 'error' ? 0 : 1);
 	return issues.sort((left, right) => rank(left) - rank(right) || (left.line ?? 0) - (right.line ?? 0));
@@ -101,19 +106,8 @@ async function articleLinkIssues(blogRoot, slug, source) {
 }
 
 /** What the blog's Markdown plugins report while making the page. */
-async function pipelineIssues(markdownPath, source) {
-	let parsed;
-	try {
-		// Blank lines in place of the properties, so lines count as in the file.
-		parsed = parseFrontmatter(source, { frontmatter: 'empty-with-lines' });
-	} catch {
-		// Properties that cannot be read are an error already.
-		return [];
-	}
-	const file = new VFile({ path: markdownPath, value: parsed.content, data: { astro: { frontmatter: parsed.frontmatter } } });
-	const processor = unified().use(remarkParse).use(remarkPlugins).use(remarkRehype, { allowDangerousHtml: true }).use(rehypePlugins);
-	await processor.run(processor.parse(file), file);
-	return file.messages
+function pipelineIssues(file) {
+	return (file?.messages ?? [])
 		// A missing `@file` is named with the other missing files.
 		.filter((message) => message.ruleId !== 'missing-file')
 		.map((message) => ({ severity: 'warning', message: message.reason, ...(message.line ? { line: message.line } : {}) }));
