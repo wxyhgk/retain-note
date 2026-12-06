@@ -64,6 +64,12 @@ export class ArticleRepository {
 	#parents = null;
 	#parentsLoading = null;
 	/**
+	 * When each article's `index.md` had last changed as the parent index last read it: before a database's rows are
+	 * listed (`children`), the pages changed since — by the RetainNote itself, or by something else while the watcher
+	 * is slow, or tells nothing at all (a Mac out of watches) — are read again, and only those.
+	 */
+	#parentsSeen = new Map();
+	/**
 	 * Per article, the links in its text as last read (`{ source, site, links }`): each article opened asks what
 	 * links to it, and reading every article's Markdown again each time took most of a second (two OCR'd books),
 	 * with what was clicked next waiting behind it.
@@ -153,6 +159,7 @@ export class ArticleRepository {
 	 */
 	async children(slug) {
 		await this.#loadParents();
+		await this.#catchUpParents();
 		const slugs = [...this.#parents].filter(([, parent]) => parent === slug).map(([child]) => child);
 		return Promise.all(slugs.map(async (child) => {
 			const markdown = articleBundlePaths(this.blogRoot, child).markdown;
@@ -450,11 +457,43 @@ export class ArticleRepository {
 		}
 	}
 
+	/** The pages whose `index.md` changed (or came, or went) since the parent index read them, followed (`followParents`). */
+	async #catchUpParents() {
+		let entries;
+		try {
+			entries = await readdir(this.blogRoot, { withFileTypes: true });
+		} catch (error) {
+			if (error?.code === 'ENOENT') return;
+			throw error;
+		}
+		const changed = [];
+		const there = new Set();
+		await Promise.all(entries.map(async (entry) => {
+			if (!entry.isDirectory() || entry.isSymbolicLink() || !SLUG_PATTERN.test(entry.name)) return;
+			try {
+				const { mtimeMs } = await stat(articleBundlePaths(this.blogRoot, entry.name).markdown);
+				there.add(entry.name);
+				if (this.#parentsSeen.get(entry.name) !== mtimeMs) {
+					changed.push(entry.name);
+					this.#parentsSeen.set(entry.name, mtimeMs);
+				}
+			} catch (error) {
+				if (error?.code !== 'ENOENT') throw error;
+			}
+		}));
+		for (const slug of this.#parents.keys()) if (!there.has(slug)) changed.push(slug);
+		for (const slug of [...this.#parentsSeen.keys()]) if (!there.has(slug)) this.#parentsSeen.delete(slug);
+		if (changed.length) await this.followParents(changed);
+	}
+
 	async #loadParents() {
 		if (!this.#parents) {
 			this.#parents = new Map();
 			this.#parentsLoading = this.#sources().then((sources) => {
-				for (const { slug, source } of sources) this.#parents.set(slug, articleSummary(source, slug).parent ?? '');
+				for (const { slug, source, modified } of sources) {
+					this.#parents.set(slug, articleSummary(source, slug).parent ?? '');
+					this.#parentsSeen.set(slug, modified);
+				}
 			}).catch((error) => {
 				this.#parents = null;
 				throw error;

@@ -1,6 +1,6 @@
 import { setFrontmatterDatabase, setFrontmatterField, setFrontmatterProps } from '@blog/document/frontmatter.ts';
 import { coerceValue, COLUMN_TYPES, readConfig, writeConfig } from '@blog/database/config.ts';
-import { parseArticleSource } from '../../../articles/schemas.mjs';
+import { articleSummary, parseArticleSource } from '../../../articles/schemas.mjs';
 import { databaseBlocks, definitionText, mapDatabaseBlocks, referenceText, sourceOf, withDefinitionText } from '@blog/database/blocks.mjs';
 import { autoSlug, freeSlug } from '@blog/document/page-names.ts';
 import { t } from '@blog/i18n/index.mjs';
