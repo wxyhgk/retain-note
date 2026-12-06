@@ -6,6 +6,21 @@ const slug = { type: 'string', description: '页面的文件夹名（blog/<文�
 /** A row's values, when the page above is a database. */
 const props = { type: 'object', description: '数据库里这一行的值（数据库是一个 type: database 的页面，它下面的页面就是各行）：仅接受实际存在的数据库列名；页面简介 description 和标签 tags 放在顶层；数字写成数，勾选写 true/false，日期写 YYYY-MM-DD，多选写列表' }; // i18n-ignore: for the AI
 const text = (description) => ({ type: 'string', description });
+const createPageFields = {
+	title: { ...text('标题；用了模板可以省略'), minLength: 1 }, // i18n-ignore: for the AI
+	template: { ...text('模板 ID，先用 list_templates 查可用的模板；未提供标题时用模板标题或模板名'), minLength: 1 }, // i18n-ignore: for the AI
+	description: text('页面简介'), // i18n-ignore: for the AI
+	tags: { type: 'array', items: { type: 'string' }, description: '页面标签；填写后覆盖模板标签' }, // i18n-ignore: for the AI
+	parent: text('上级页面的文件夹名；不给就放在最上层'), // i18n-ignore: for the AI
+	body: text('正文 Markdown（属性之后的全部内容）；填写后覆盖模板正文'), // i18n-ignore: for the AI
+	slug: text('指定文件夹名（小写字母、数字、连字符）；一般不用给'), // i18n-ignore: for the AI
+	order: { type: 'number', description: '同级页面顺序，数字越小越靠前' }, // i18n-ignore: for the AI
+	icon: text('页面图标，例如 🧪'), // i18n-ignore: for the AI
+	heroImage: text('封面图路径，例如 ./img/cover.webp；父页有此文件时会复制到新页'), // i18n-ignore: for the AI
+	props, // i18n-ignore: for the AI
+	link: { type: 'boolean', description: '在上级页面里放链到新页面的链接；默认 true' }, // i18n-ignore: for the AI
+	link_after: text('链接放在上级页面的哪里：一个标题（放在那一节末尾）或一句话里的几个字（放在那一段后面）；不给就放在末尾'), // i18n-ignore: for the AI
+};
 export const LIST_PAGE_FIELDS = ['slug', 'title', 'description', 'parent', 'order', 'draft', 'kind', 'tags', 'address', 'type', 'database', 'icon', 'untitled', 'pubDate', 'modified'];
 
 /**
@@ -14,7 +29,7 @@ export const LIST_PAGE_FIELDS = ['slug', 'title', 'description', 'parent', 'orde
  * @property {string} [alias] another name on the command line (`retainnote tell` for tell_author)
  * @property {string} [positional] the parameter a word without --name gives on the command line (`retainnote tell "标题"`)
  * @property {string} description
- * @property {{ type: 'object', properties: Record<string, any>, required?: string[] }} input
+ * @property {{ type: 'object', properties: Record<string, any>, required?: string[], anyOf?: object[], oneOf?: object[] }} input
  * @property {(ops: ReturnType<typeof import('./retainnote-ops.mjs').createRetainNoteOps>, args: any) => Promise<unknown>} run
  */
 
@@ -98,22 +113,18 @@ export const OPERATIONS = [
 		run: (ops, args) => ops.backlinks(args),
 	},
 	{
+		name: 'list_templates',
+		description: '列出可用于 create_page 的个人模板和内置模板：ID、名称、简介、默认标题。', // i18n-ignore: for the AI
+		input: { type: 'object', properties: {} },
+		run: (ops) => ops.listTemplates(),
+	},
+	{
 		name: 'create_page',
-		description: '新建一个草稿页面。给了 parent 就放在那个页面下面，并在上级页面里放一行链到它的页面链接（像 Notion 的子页面块）：默认放在上级正文末尾，link_after 写上级里的一个标题或一句话，就放在那一节末尾或那一段后面；link: false 不放。给了 body 就以它为正文（正文里用到的上级的 ./img/、./assets/ 文件会复制过来）。parent 是数据库（type: database）时，新页面就是它的一行（不放链接），用 props 写这一行的值。文件夹名自动起，发布时按标题改成可读的网址；也可以用 slug 指定。', // i18n-ignore: for the AI
+		description: '新建一个草稿页面。至少给 title 或 template；通过 list_templates 查模板 ID，模板提供标题、正文、标签，显式参数可覆盖。可同时给 order、icon 和 heroImage。给了 parent 就放在那个页面下面，并在上级页面里放链接：默认放在正文末尾，link_after 写上级里的一个标题或一句话；link: false 不放。正文和封面引用的父页文件会复制过来。parent 是数据库（type: database）时，新页面就是它的一行（不放链接），用 props 写这一行的值。文件夹名自动起，也可用 slug 指定。', // i18n-ignore: for the AI
 		input: {
 			type: 'object',
-			properties: {
-				title: text('标题'), // i18n-ignore: for the AI
-				description: text('页面简介'), // i18n-ignore: for the AI
-				tags: { type: 'array', items: { type: 'string' }, description: '页面标签' }, // i18n-ignore: for the AI
-				parent: text('上级页面的文件夹名；不给就放在最上层'), // i18n-ignore: for the AI
-				body: text('正文 Markdown（属性之后的全部内容）'), // i18n-ignore: for the AI
-				slug: text('指定文件夹名（小写字母、数字、连字符）；一般不用给'), // i18n-ignore: for the AI
-				props, // i18n-ignore: for the AI
-				link: { type: 'boolean', description: '在上级页面里放链到新页面的链接；默认 true' }, // i18n-ignore: for the AI
-				link_after: text('链接放在上级页面的哪里：一个标题（放在那一节末尾）或一句话里的几个字（放在那一段后面）；不给就放在末尾'), // i18n-ignore: for the AI
-			},
-			required: ['title'],
+			properties: createPageFields,
+			oneOf: ['title', 'template'].map((field) => ({ type: 'object', properties: createPageFields, required: [field], additionalProperties: false })),
 		},
 		run: (ops, args) => ops.createPage(args),
 	},

@@ -21,6 +21,7 @@ import { checkWidgets } from '../server/articles/widget-check.mjs';
 import { ArticleGit } from '../server/articles/article-git.mjs';
 import { ArticleHistory } from '../server/articles/article-history.mjs';
 import { ArticleRepository } from '../server/articles/article-repository.mjs';
+import { ArticleTemplates } from '../server/articles/templates.mjs';
 import { textIndexFile } from '../server/articles/text-index.mjs';
 import { searchPassages } from '../server/articles/passage-search.mjs';
 import { ReadingBookmarks } from '../server/articles/reading-bookmarks.mjs';
@@ -123,6 +124,7 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 	const testBlog = ownEnv('BLOG_DIR') ? resolve(ownEnv('BLOG_DIR')) : null;
 	const blogRoot = testBlog ?? retainnoteBlogRoot(projectRoot);
 	const history = new ArticleHistory(blogRoot);
+	const templates = ArticleTemplates.forNotes(notes, testBlog);
 	// One command and done: links follow a new title at once.
 	const settingsPath = settingsFile(testBlog ?? notes);
 	// An article renamed: its 书签 in the margin follow it (reading-bookmarks.mjs).
@@ -434,15 +436,26 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 			return articles.backlinks(slug, { site });
 		},
 
+		async listTemplates() {
+			return { templates: await templates.list() };
+		},
+
 		/**
 		 * A new page, a draft: `title`, under `parent` (a folder name) when given,
 		 * its text `body` (Markdown) when given. Its folder name is made up
 		 * (`note-…`) unless `slug` is given; it gets one read from its title when
 		 * it is published. Files of the parent its body names (`./img/…`) are copied in.
 		 */
-		/** @param {{ title: string, parent?: string, body?: string, slug?: string, description?: string, tags?: string[], props?: Record<string, unknown>, link?: boolean, link_after?: string }} args */
-		async createPage({ title, parent = '', body = '', slug, description, tags, props, link = true, link_after: after = '' }) {
-			if (!title?.trim()) throw new RetainNoteOpsError(t('标题不能为空'));
+		/** @param {{ title?: string, template?: string, parent?: string, body?: string, slug?: string, description?: string, tags?: string[], props?: Record<string, unknown>, link?: boolean, link_after?: string, order?: number, icon?: string, heroImage?: string }} args */
+		async createPage({ title, template, parent = '', body, slug, description, tags, props, link = true, link_after: after = '', order, icon, heroImage }) {
+			const caption = typeof title === 'string' ? title.trim() : '';
+			if ((template === undefined || title !== undefined) && !caption) {
+				throw Object.assign(new RetainNoteOpsError(t('标题不能为空，请填写 title 或选择模板')), { statusCode: 400, code: 'INVALID_ARGUMENTS' });
+			}
+			const rendered = template === undefined ? null : await templates.render(template, { title: caption, useNameAsTitle: true });
+			const pageTitle = rendered?.title ?? caption;
+			const pageBody = body === undefined ? rendered?.body ?? '' : body;
+			const pageTags = tags === undefined ? rendered?.tags : tags;
 			const all = await pages();
 			const above = parent ? all.find((page) => page.slug === parent) : null;
 			if (parent && !above) throw new RetainNoteOpsError(t('上级页面 {parent} 不存在', { parent }));
@@ -450,11 +463,11 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 			const values = props === undefined ? undefined : await rowValues(databases, parent, {}, props);
 			const folder = slug || freeSlug(autoSlug(), all.map((page) => page.slug));
 			// Where the page above links to it, found before it is made (words of it not there: nothing made).
-			const linked = parent && link !== false && above?.type !== 'database' ? linkedFrom(await articles.read(parent), folder, title.trim(), after) : null;
-			await articles.create({ slug: folder, title: title.trim(), parent, body, description, tags, props: values, files: parent ? filesNamed(body) : [] });
+			const linked = parent && link !== false && above?.type !== 'database' ? linkedFrom(await articles.read(parent), folder, pageTitle, after) : null;
+			await articles.create({ slug: folder, title: pageTitle, parent, body: pageBody, description, tags: pageTags, props: values, files: parent && typeof pageBody === 'string' ? filesNamed(pageBody) : [], order, icon, heroImage });
 			// Linked from the page above, as Notion's page block (a database's rows are not: its table lists them).
 			if (linked) await write(parent, linked);
-			return { slug: folder, address: `/blog/${folder}/`, parent, ...(linked ? { linked: true } : {}) };
+			return { slug: folder, address: `/blog/${folder}/`, parent, ...(rendered ? { title: pageTitle, template: rendered.id } : {}), ...(linked ? { linked: true } : {}) };
 		},
 
 		/**

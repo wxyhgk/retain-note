@@ -49,6 +49,7 @@ export function createArticleFrontmatterSchema(image = null) {
 }
 
 export const retainnoteArticleFrontmatterSchema = createArticleFrontmatterSchema();
+const creationFields = retainnoteArticleFrontmatterSchema.pick({ order: true, icon: true, heroImage: true });
 
 export function parseArticleSource(source) {
 	if (typeof source !== 'string') throw new TypeError('文章内容必须是文本');
@@ -185,9 +186,15 @@ export function localDay(date = new Date()) {
  * a page is unless it says otherwise). Given no text it is empty: the editor shows what to do there, greyed, the file
  * holds none of it.
  */
-export function createArticleSource({ title = '', parent = '', body = '', type = '', kind = '', date = new Date(), description = '', tags = [], props }) {
+export function createArticleSource({ title = '', parent = '', body = '', type = '', kind = '', date = new Date(), description = '', tags = [], props, order, icon, heroImage }) {
 	if (typeof title !== 'string') throw new ArticleValidationError('文章标题应是文字');
 	if (typeof description !== 'string' || !Array.isArray(tags) || tags.some((tag) => typeof tag !== 'string')) throw new ArticleValidationError('无效的页面简介或标签'); // i18n-ignore: schema error
+	const fields = creationFields.safeParse({ order, icon, heroImage: typeof heroImage === 'string' ? heroImage.trim() : heroImage });
+	if (!fields.success) throw new ArticleValidationError(PROPERTY_PROBLEMS[fields.error.issues[0].path[0]]);
+	const metadata = Object.entries(fields.data)
+		.filter(([, value]) => value !== undefined && value !== '')
+		.map(([key, value]) => `${key}: ${JSON.stringify(value)}\n`)
+		.join('');
 	const escapedTitle = title.trim().replaceAll("'", "''");
 	const publicationDate = localDay(date);
 	// Under another page: its folder name (checked as one by the caller).
@@ -197,7 +204,7 @@ export function createArticleSource({ title = '', parent = '', body = '', type =
 	const wiki = kind === 'wiki' ? 'kind: wiki\n' : '';
 	// What it starts with: the text given (a section of its parent, 转成子页面), or nothing.
 	const text = body.trim() ? `${body.trim()}\n` : '';
-	const source = `---\ntitle: '${escapedTitle}'\ndescription: ${description ? JSON.stringify(description) : "''"}\npubDate: '${publicationDate}'\ntags: ${JSON.stringify(tags)}\ndraft: true\n${wiki}${database}${under}---\n\n${text}`;
+	const source = `---\ntitle: '${escapedTitle}'\ndescription: ${description ? JSON.stringify(description) : "''"}\npubDate: '${publicationDate}'\ntags: ${JSON.stringify(tags)}\ndraft: true\n${wiki}${database}${under}${metadata}---\n\n${text}`;
 	return props && Object.keys(props).length ? setFrontmatterProps(source, props) : source;
 }
 

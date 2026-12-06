@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile, execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -13,6 +13,8 @@ import { withLinkAt } from '../src/retainnote/ops/page-link.mjs';
 import { createRetainNoteOps } from '../src/retainnote/ops/retainnote-ops.mjs';
 import { RetainNoteApi } from '../src/retainnote/server/api.mjs';
 import { CapabilityRegistry } from '../src/retainnote/server/capabilities/registry.mjs';
+import { createPagesCapability } from '../src/retainnote/server/capabilities/pages.mjs';
+import { ArticleRepository } from '../src/retainnote/server/articles/article-repository.mjs';
 import { controlTreeRoutes } from '../src/retainnote/server/routes/control-tree.mjs';
 
 // The pages' operations for an AI: the core (retainnote-ops.mjs), the command line (bin/retainnote.mjs) and the
@@ -262,7 +264,12 @@ test('[CLIENT-01] MCP uses the live registry for discovery, reads and write deni
 	server.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })}\n`);
 	const tools = (await ask(2, 'tools/list')).result.tools;
 	const create = tools.find((tool: { name: string }) => tool.name === 'create_page');
-	assert.deepEqual(create.inputSchema.required, ['title']);
+	assert.ok(create.inputSchema.oneOf.some((entry: { required?: string[] }) => entry.required?.includes('title')));
+	assert.ok(create.inputSchema.oneOf.some((entry: { required?: string[] }) => entry.required?.includes('template')));
+	assert.ok(create.inputSchema.properties.template);
+	assert.ok(create.inputSchema.properties.order);
+	assert.ok(create.inputSchema.properties.heroImage);
+	assert.ok(tools.some((tool: { name: string }) => tool.name === 'list_templates'));
 	const notesCreate = tools.find((tool: { name: string }) => tool.name === 'notes.create');
 	assert.deepEqual(notesCreate.inputSchema.required, ['title', 'idempotencyKey']);
 	assert.deepEqual(notesCreate.outputSchema.required, ['uri', 'id', 'slug', 'title', 'body', 'properties', 'problems']);
@@ -391,7 +398,7 @@ test('panel MCP searches and reads notes but rejects write tools', async (t) => 
 	assert.deepEqual(replies.get(0)?.result.capabilities, { tools: {} });
 	const tools = replies.get(1)?.result.tools;
 	assert.deepEqual(tools.map(({ name }: { name: string }) => name).sort(),
-		['control_invoke', 'control_list', 'control_read', 'list_pages', 'page_tree', 'read_database', 'read_page', 'search_pages']);
+		['control_invoke', 'control_list', 'control_read', 'list_pages', 'list_templates', 'page_tree', 'read_database', 'read_page', 'search_pages']);
 	const schema = tools.find(({ name }: { name: string }) => name === 'list_pages').inputSchema;
 	assert.equal(schema.properties.limit.minimum, 1);
 	assert.ok(schema.properties.fields.items.enum.includes('slug'));
@@ -616,6 +623,47 @@ test('a page made under another is linked from it (where asked); a database’s 
 	// From the command line, the new text empty: taken away.
 	execFileSync(process.execPath, [join(root, 'bin', 'retainnote.mjs'), 'edit-page', '--slug', project, '--old', '用 B3LYP。', '--new', ''], { env: process.env, encoding: 'utf8' });
 	assert.doesNotMatch(page(project), /用 B3LYP/u);
+});
+
+test('templates are discoverable and create_page can apply a template with frontmatter overrides', async (t) => {
+	const blog = temporaryBlog(t);
+	mkdirSync(join(blog, '.retainnote-templates'), { recursive: true });
+	writeFileSync(join(blog, '.retainnote-templates', 'lab-note.md'), [
+		'---', 'name: 实验记录', 'description: 体系和结果', "title: '{{date}} 实验记录'", 'tags: [实验]', '---',
+		'', '# {{title}}', '', '## 体系', '',
+	].join('\n'));
+	const ops = createRetainNoteOps({ root });
+	const templates = await ops.listTemplates();
+	assert.ok(templates.templates.some((entry: { id: string }) => entry.id === 'lab-note'));
+	const registry = new CapabilityRegistry();
+	registry.register(createPagesCapability(new ArticleRepository(blog), ops));
+	assert.ok(registry.listControls('/pages', { readOnly: true }).some((entry) => entry.path === '/pages/list-templates'));
+	assert.ok((await registry.invoke('pages.list_templates') as { templates: Array<{ id: string }> }).templates.some(({ id }) => id === 'lab-note'));
+
+	const parent = await ops.createPage({ title: '项目' });
+	mkdirSync(join(blog, parent.slug, 'img'), { recursive: true });
+	writeFileSync(join(blog, parent.slug, 'img', 'cover.webp'), 'fixture cover');
+	const page = await ops.createPage({
+		template: 'lab-note', parent: parent.slug, title: '手工标题', body: '## 覆盖正文\n',
+		tags: ['手工标签'], order: 20, icon: '🧪', heroImage: './img/cover.webp',
+	});
+	assert.equal(page.title, '手工标题');
+	assert.equal(page.template, 'lab-note');
+	const source = readFileSync(join(blog, page.slug, 'index.md'), 'utf8');
+	assert.match(source, /title: '手工标题'/u);
+	assert.match(source, /tags: \["手工标签"\]/u);
+	assert.match(source, /order: 20/u);
+	assert.match(source, /icon: "🧪"/u);
+	assert.match(source, /heroImage: "\.\/img\/cover\.webp"/u);
+	assert.match(source, /## 覆盖正文/u);
+	assert.doesNotMatch(source, /## 体系/u);
+	assert.equal(readFileSync(join(blog, page.slug, 'img', 'cover.webp'), 'utf8'), 'fixture cover');
+
+	const builtin = await ops.createPage({ template: 'builtin:literature' });
+	assert.match(readFileSync(join(blog, builtin.slug, 'index.md'), 'utf8'), /title: '文献笔记'/u);
+	assert.match(readFileSync(join(blog, builtin.slug, 'index.md'), 'utf8'), /## 方法/u);
+	await assert.rejects(ops.createPage({ template: 'missing' }), /没有模板/u);
+	await assert.rejects(ops.createPage({}), /title 或选择模板/u);
 });
 
 test('semantic_search: what the RetainNote indexed, searched by meaning; with no model set, said how to set one', async (t) => {

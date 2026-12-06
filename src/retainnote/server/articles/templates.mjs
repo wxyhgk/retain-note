@@ -1,4 +1,6 @@
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { mkdir, open, readdir, writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { resolveInside } from '../../../articles/bundle-paths.mjs';
@@ -75,6 +77,10 @@ export function fillTemplate(text, { now = new Date(), title = '' } = {}) {
 }
 
 export class ArticleTemplates {
+	static forNotes(notesRoot, testBlogRoot = null) {
+		return new ArticleTemplates(testBlogRoot ? resolve(testBlogRoot, '.retainnote-templates') : resolve(notesRoot, 'templates'));
+	}
+
 	/** @param {string} folder where the author's templates are (`templates/`) */
 	constructor(folder) {
 		this.folder = folder;
@@ -90,9 +96,16 @@ export class ArticleTemplates {
 		const builtin = typeof id === 'string' && id.startsWith(BUILTIN) ? id.slice(BUILTIN.length) : null;
 		if (builtin !== null && !BUILTINS.includes(builtin)) throw new TemplateError(t('没有模板「{id}」', { id }), 404);
 		try {
-			return await readFile(builtin === null ? this.#file(id) : resolveInside(BUILTIN_FOLDER, `${builtin}.md`), 'utf8');
+			const path = builtin === null ? this.#file(id) : resolveInside(BUILTIN_FOLDER, `${builtin}.md`);
+			const handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+			try {
+				if (!(await handle.stat()).isFile()) throw new TemplateError(t('没有模板「{id}」', { id }), 404);
+				return await handle.readFile('utf8');
+			} finally {
+				await handle.close();
+			}
 		} catch (error) {
-			if (error?.code === 'ENOENT') throw new TemplateError(t('没有模板「{id}」', { id }), 404);
+			if (error?.code === 'ENOENT' || error?.code === 'ELOOP') throw new TemplateError(t('没有模板「{id}」', { id }), 404);
 			throw error;
 		}
 	}
@@ -104,16 +117,22 @@ export class ArticleTemplates {
 	async list() {
 		let names = [];
 		try {
-			names = await readdir(this.folder);
+			names = await readdir(this.folder, { withFileTypes: true });
 		} catch (error) {
 			if (error?.code !== 'ENOENT') throw error;
 		}
 		const found = [];
-		for (const name of names) {
+		for (const entry of names) {
+			if (!entry.isFile()) continue;
+			const { name } = entry;
 			const id = name.replace(/\.md$/u, '');
 			if (id === name || !ID.test(id)) continue;
-			const { name: shown, description, title } = parseTemplate(await readFile(this.#file(id), 'utf8'));
-			found.push({ id, name: shown || id, description, title, builtin: false });
+			try {
+				const { name: shown, description, title } = parseTemplate(await this.#source(id));
+				found.push({ id, name: shown || id, description, title, builtin: false });
+			} catch (error) {
+				if (!(error instanceof TemplateError && error.statusCode === 404)) throw error;
+			}
 		}
 		found.sort((left, right) => left.name.localeCompare(right.name, 'zh-CN') || left.id.localeCompare(right.id));
 		for (const name of BUILTINS) {
@@ -125,9 +144,9 @@ export class ArticleTemplates {
 	}
 
 	/** One template, filled in for a page made now: its title (the one given, else the template's), its tags and its body. */
-	async render(id, { title = '', now = new Date() } = {}) {
+	async render(id, { title = '', now = new Date(), useNameAsTitle = false } = {}) {
 		const template = parseTemplate(await this.#source(id));
-		const filledTitle = title || fillTemplate(template.title, { now });
+		const filledTitle = title || fillTemplate(template.title, { now }) || (useNameAsTitle ? template.name || id : '');
 		return { id, name: template.name || id, title: filledTitle, tags: template.tags, body: fillTemplate(template.body, { now, title: filledTitle }) };
 	}
 
