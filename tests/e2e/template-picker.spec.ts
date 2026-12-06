@@ -161,6 +161,8 @@ test.describe('on a phone', () => {
 		await page.locator('#quick-find-input').fill('>从模板新建');
 		await page.locator('#quick-find-dialog .quick-find-item', { hasText: '从模板新建…' }).click();
 		await expect(picker(page)).toBeVisible();
+		// Measured once the dialog has finished zooming in: while it does, everything in it is drawn a little smaller.
+		await picker(page).evaluate((dialog) => Promise.all(dialog.getAnimations({ subtree: true }).map((each) => each.finished)));
 		const box = (await picker(page).boundingBox())!;
 		expect(box.x).toBeGreaterThanOrEqual(0);
 		expect(box.x + box.width).toBeLessThanOrEqual(390);
