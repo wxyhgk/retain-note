@@ -342,6 +342,11 @@ ACP 进程启动阶段计时默认关闭。临时诊断时以 `RETAINNOTE_ACP_ST
 - **代码**：`src/retainnote/ops/idempotency-ledger.mjs`；`src/retainnote/ops/mcp-audit.mjs`；`bin/retainnote-mcp.mjs`
 - **测试**：`src/retainnote/ops/idempotency-ledger.test.mjs`；`src/retainnote/ops/mcp-audit.test.mjs`
 
+### AI 预览页面里的文献和公式
+- **怎么用**：用 `preview_page`、`retainnote preview-page` 或控制树的 `/pages/preview-page` 逐块看页面。能看到文献实际显示的编号，以及每个块的 KaTeX 和公式标签诊断。长文继续按行查看时，编号、公式标签和宏按整篇文章处理。
+- **代码**：`src/retainnote/server/articles/article-preview.mjs`；`packages/markdown/plugins/remark-citations.mjs`
+- **测试**：`src/retainnote/server/articles/article-preview.test.mjs`
+
 ### AI 读、改数据库
 - **怎么用**：AI 用 `read_database` 读一个数据库：列（名字、类型、选项）、视图、各行的值；可以按视图读，也可以临时给条件（`where`）、排序、找字，大的一次读一部分。`set_row_props` 改一行或几行（同一个数据库，最多 100 行）的值，也能改一行的标题：每个值先按列的类型检查（数字、日期 YYYY-MM-DD、勾选……），有一个不对就一行都不改并说原因；单选、多选写了还没有的选项，就加成那一列的选项。`edit_database` 按顺序做几步：加列、改列名（视图里的筛选、排序、分组和各行的值跟着改）、删列、改类型、加选项、改数据库的名字、加一行、删一行（进回收站）；有一步不行就全部不改，说是第几步。写法和作者在表格里改一样（`Databases` 的 `setValues`、`setConfig`、`changeColumns`、`addRow`），改之前的版本存进历史；RetainNote 里开着的数据库跟着重读。pi 直接有这三个工具；面板里的 Claude Code、Codex 经 MCP 有 `read_database`，改用 `retainnote set-row-props`、`retainnote edit-database`。借鉴 Ramet 的 `read_collection`、`set_props`、`edit_collection`。
 - **代码**：`src/retainnote/server/articles/database-tools.mjs`（`pickedRows`、`checkedValue`、`plannedEdits`）；`src/retainnote/ops/retainnote-ops.mjs`（`readDatabase`、`setRowProps`、`editDatabase`）；`src/retainnote/ops/operations.mjs`；`src/retainnote/editor/database/database-changes.ts`、`src/retainnote/wiring/disk-changes.ts`、`src/retainnote/editor/database/DatabaseLinked.tsx`（开着的数据库重读）

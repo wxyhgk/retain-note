@@ -339,7 +339,7 @@ export const OPERATIONS = [
 	},
 	{
 		name: 'preview_page',
-		description: '看一个页面显示出来是什么样（你看不到页面时用它，不要自己开浏览器、截图）：逐块说它显示成什么，第几行开始：标题、段落、页面链接（单独一行的、句子里的，各链到哪篇、那篇在不在、是不是草稿）、图（编号、文件在不在）、公式、表格、代码块、交互模块（框多高、运行哪个文件、加载哪些脚本、读哪些数据）。从头看时附上发布前检查查出的问题（issues）。交互模块的脚本运行起来对不对这里看不出，用 check_widgets。长页面一次给 200 块，带 next（下次从第几行看，传给 from）。', // i18n-ignore: for the AI
+		description: '用文字预览页面：逐块给出开始的行号、标题、段落、页面链接、图、公式、表格、代码块和交互模块。citations 列出该块实际显示的文献编号和对应引用键，编号按整篇文章计算。mathWarnings 给出 KaTeX 和公式标签问题的位置。第一页另带全篇发布检查的 issues。长页面一次给 200 块，带 next（下次传给 from 的起始行）。用 check_widgets 验证交互模块实际运行。', // i18n-ignore: for the AI
 		input: { type: 'object', properties: { slug, from: { type: 'integer', description: '从这一行开始看（上次给的 next）' } }, required: ['slug'] }, // i18n-ignore: for the AI
 		run: (ops, args) => ops.previewPage(args),
 	},

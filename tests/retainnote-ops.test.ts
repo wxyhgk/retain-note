@@ -457,7 +457,7 @@ test('panel MCP searches and reads notes but rejects write tools', async (t) => 
 	assert.deepEqual(replies.get(0)?.result.capabilities, { tools: {} });
 	const tools = replies.get(1)?.result.tools;
 	assert.deepEqual(tools.map(({ name }: { name: string }) => name).sort(),
-		['backlinks', 'control_invoke', 'control_list', 'control_read', 'list_pages', 'page_tree', 'read_database', 'read_page', 'search_pages', 'search_passages']);
+		['backlinks', 'control_invoke', 'control_list', 'control_read', 'list_pages', 'page_tree', 'preview_page', 'read_database', 'read_page', 'search_pages', 'search_passages']);
 	const schema = tools.find(({ name }: { name: string }) => name === 'list_pages').inputSchema;
 	assert.equal(schema.properties.limit.minimum, 1);
 	assert.ok(schema.properties.fields.items.enum.includes('slug'));
