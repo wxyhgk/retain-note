@@ -171,7 +171,7 @@ test('消息: a notice told at the Mac comes at once (a message at the bottom, t
 	await expect(view(page).locator('.ai-notified').filter({ hasText: done })).toBeVisible();
 });
 
-test('ordinary AI notices are not sent to QQ but are on the 助手 page; QQ’s words are said there too, from the phone', async ({ page }) => {
+test('ordinary AI notices reach QQ and the 助手 page; QQ’s words are said there too, from the phone', async ({ page }) => {
 	// Its own words: the server's inbox is kept from test to test.
 	const done = `频率算完了 ${Date.now().toString(36)}`;
 	// The bot made and bound already.
@@ -196,13 +196,13 @@ test('ordinary AI notices are not sent to QQ but are on the 助手 page; QQ’s 
 	expect(other).not.toBe(qqId);
 	await expect(view(page).locator('.ai-message').last()).toContainText('告诉了：已告诉作者');
 	await expect(page.locator('#assistant-unread')).toBeVisible();
-	expect(qq.state.sent.some((each) => each.text.includes(done))).toBe(false);
+	await expect.poll(() => qq.state.sent.some((each) => each.text.includes(done) && each.text.includes('没有虚频'))).toBe(true);
 
 	// Not among AI 问答's conversations; marked the assistant's.
 	await expect(page.locator(`#chat-list .chat-row[data-chat="${qqId}"]`)).toHaveCount(0);
 	expect((await get(page, 'library')).chats[qqId]).toMatchObject({ channel: 'assistant' });
 
-	// Its page: the header with QQ connected; what was said from the phone said so; the notice, not sent to QQ.
+	// Its page shows that QQ is connected, who sent the message, and where the notice went.
 	await page.locator('#open-assistant').click();
 	await expect.poll(() => new URL(page.url()).searchParams.get('chat')).toBe(qqId);
 	await expect(page.locator('#chat-bar-title')).toContainText('助手');
@@ -214,10 +214,11 @@ test('ordinary AI notices are not sent to QQ but are on the 助手 page; QQ’s 
 	await expect.poll(() => existsSync(record) && JSON.parse(readFileSync(record, 'utf8')).items.find((item: { kind: string }) => item.kind === 'user')).toMatchObject({ text: '几块', via: 'qq' });
 	const notified = view(page).locator('.ai-notified[data-notice="ai-message"]').filter({ hasText: done });
 	await expect(notified).toBeVisible();
-	await expect(notified).not.toContainText('已发到 QQ');
+	await expect(notified).toContainText('已发到 QQ');
 	await expect(notified.getByRole('button', { name: '打开对话' })).toBeVisible();
 
 	// The next QQ message still reaches the same conversation and gets a reply.
+	await expect.poll(() => qq.state.sent.some((each) => each.text.startsWith('AI 回答完了：'))).toBe(true);
 	const sent = qq.state.sent.length;
 	qq.say('the-author', '几块');
 	await expect(view(page).locator('.ai-user .ai-bubble')).toHaveCount(2);

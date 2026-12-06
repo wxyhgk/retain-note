@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { Notifier } from './notifier.mjs';
+import { KINDS, Notifier } from './notifier.mjs';
 import { QQBot } from './qq-bot.mjs';
 import { QQLink } from './qq-link.mjs';
 import { NoticeInbox } from './notice-inbox.mjs';
@@ -388,7 +388,7 @@ async function another(conversations, sessions, options = {}) {
 	return other;
 }
 
-test('ordinary notices stay in the RetainNote inbox while direct QQ conversations still work', async (t) => {
+test('all configured notice kinds reach QQ and are kept in the inbox', async (t) => {
 	const { qq, notifier, inbox, sessions, conversations, placed, settings } = await ready(t);
 	qq.say('owner', '你好');
 	await until(() => qq.state.sent.length === 1, 'the answer');
@@ -399,19 +399,23 @@ test('ordinary notices stay in the RetainNote inbox while direct QQ conversation
 	assert.deepEqual(placed[mine.id], { channel: 'assistant' });
 
 	const other = await another(conversations, sessions, { title: '算能垒' });
-	const kinds = ['job', 'ai-done', 'ai-waiting', 'automation', 'brief', 'found', 'ai-message'];
-	for (const kind of kinds) {
-		assert.equal(await notifier.send({ kind, title: kind, key: `ordinary:${kind}`, conversation: other.id, urgent: true }), 'nowhere');
+	for (const kind of KINDS) {
+		assert.equal(await notifier.send({ kind, title: kind, key: `ordinary:${kind}`, conversation: other.id }), 'sent');
 	}
 	const notices = (await inbox.list()).items.filter(({ key }) => key?.startsWith('ordinary:'));
-	assert.deepEqual(new Set(notices.map(({ kind }) => kind)), new Set(kinds));
-	assert.equal(qq.state.sent.length, 1);
-	// Each put in the assistant's conversation (its 助手 page), as not sent to QQ.
-	await until(() => mine.items.filter((item) => item.kind === 'notified').length === kinds.length, 'put in the conversation');
-	assert.deepEqual(new Set(mine.items.filter((item) => item.kind === 'notified').map((item) => item.outcome)), new Set(['nowhere']));
+	assert.deepEqual(new Set(notices.map(({ kind }) => kind)), new Set(KINDS));
+	assert.ok(notices.every(({ channels }) => channels.length === 1 && channels[0] === 'qq'));
+	assert.equal(qq.state.sent.length, 1 + KINDS.length);
+	await until(() => mine.items.filter((item) => item.kind === 'notified').length === KINDS.length, 'put in the conversation');
+	assert.ok(mine.items.filter((item) => item.kind === 'notified').every((item) => item.outcome === 'sent'));
 
+	await notifier.set({ kinds: { job: false } });
+	assert.equal(await notifier.send({ kind: 'job', title: '计算完成' }), 'off');
+	await notifier.set({ always: false });
+	notifier.seen();
+	assert.equal(await notifier.send({ kind: 'automation', title: '定时任务完成' }), 'here');
 	qq.say('owner', '这个结果怎么样');
-	await until(() => qq.state.sent.length === 2, 'the second answer');
+	await until(() => qq.state.sent.length === 2 + KINDS.length, 'the second answer');
 	assert.deepEqual(mine.told, ['你好', '这个结果怎么样']);
 	assert.deepEqual(other.told, []);
 	assert.equal(sessions.size, 2);
@@ -438,17 +442,28 @@ test('帮我留意’s findings pushed through the assistant: to QQ whatever the
 	assert.deepEqual(link.assistant.channels(), [{ name: 'qq', ready: true }]);
 });
 
-test('approval in a conversation started in RetainNote stays in RetainNote', async (t) => {
-	const { qq, notifier, sessions, conversations } = await ready(t);
+test('QQ receives a desktop approval reminder and leaves the decision in RetainNote', async (t) => {
+	const { qq, link, notifier, sessions, conversations } = await ready(t);
 	const other = await another(conversations, sessions, { title: '清理' });
 	other.state = 'running';
 	other.items.push({ kind: 'user', id: 'u', text: '清理一下' }, { kind: 'permission', id: 'leave', title: '运行 rm -rf build', options: [{ optionId: 'yes', name: '允许', kind: 'allow_once' }, { optionId: 'no', name: '拒绝', kind: 'reject_once' }], chosen: null });
-	assert.equal(await notifier.send({ kind: 'ai-waiting', key: `ai-waiting:${other.id}:leave`, conversation: other.id, title: 'AI 在等你允许', urgent: true }), 'nowhere');
-	assert.equal(qq.state.sent.length, 0);
-	qq.say('owner', '先别急，跟我说说');
+	assert.equal(await notifier.send({ kind: 'ai-waiting', key: `ai-waiting:${other.id}:leave`, conversation: other.id, title: 'AI 在等你允许', body: '1 允许 / 2 拒绝', urgent: true }), 'sent');
+	assert.deepEqual(qq.state.sent.map((entry) => entry.text), ['AI 在等你允许\n这个问题要在 RetainNote 里回答。']);
+	qq.say('owner', '1');
 	await until(() => sessions.size === 2 && [...sessions.values()].some((each) => each.title === '助手' && each.told.length === 1), 'said in the assistant’s');
 	assert.equal(other.items[1].chosen, null);
 	assert.deepEqual(other.told, []);
+
+	// A desktop turn in the assistant itself is also reported without accepting an approval from QQ.
+	const assistant = sessions.get(await link.assistant.open());
+	await until(() => assistant.state === 'idle' && qq.state.sent.length === 2, 'the assistant answered');
+	assistant.ask = '操作确认';
+	assistant.prompt('电脑上发起的任务');
+	assert.equal(await notifier.send({ kind: 'ai-waiting', key: `ai-waiting:${assistant.id}:leave`, conversation: assistant.id, title: 'AI 在等你允许', urgent: true }), 'sent');
+	qq.say('owner', '1');
+	await until(() => qq.state.sent.length === 4, 'the reply about desktop approval');
+	assert.equal(qq.state.sent.at(-1).text, '这个问题要在 RetainNote 里回答。');
+	assert.equal(assistant.items.find((item) => item.id === 'leave').chosen, null);
 });
 
 test('busy: what is said is queued (排上了) and said once it is free, together; the author’s own turn in the RetainNote waited for too', async (t) => {

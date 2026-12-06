@@ -115,7 +115,8 @@ test('助手: what is said from the phone’s QQ is in its conversation, said to
 	await expect(view(page).locator('.ai-message').last()).toContainText('能量和质量的关系');
 	await expect.poll(() => qq.state.sent.map((each) => each.text).join('\n'), { timeout: 20_000 }).toContain('能量和质量的关系');
 
-	// Typed here meanwhile: answered here, not sent to QQ.
+	// Typed here: the answer stays here and QQ receives the completion title.
+	await post(page, 'notify', { always: true }, 'PUT');
 	const sent = qq.state.sent.length;
 	const input = view(page).locator('.ai-input .ProseMirror');
 	await input.fill('几块');
@@ -123,8 +124,7 @@ test('助手: what is said from the phone’s QQ is in its conversation, said to
 	await expect(view(page).locator('.ai-message')).toHaveCount(2);
 	await expect(view(page).locator('.ai-send.is-stop')).toHaveCount(0);
 	await expect(view(page).locator('.ai-user').last().locator('.ai-user-via')).toHaveCount(0);
-	await page.waitForTimeout(500);
-	expect(qq.state.sent.length).toBe(sent);
+	await expect.poll(() => qq.state.sent.slice(sent).map((each) => each.text)).toEqual(['AI 回答完了：助手']);
 });
 
 test('助手 sends an image and a file without requiring a caption', async ({ page }) => {
