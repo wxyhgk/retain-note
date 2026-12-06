@@ -1,0 +1,16 @@
+{
+  "qwen-code": {
+    "configFile": "~/.qwen/settings.json",
+    "providersPath": "modelProviders.openai",
+    "providerIdField": "id",
+    "providerNameField": "name",
+    "baseUrlField": "baseUrl",
+    "protocolField": "wireApi",
+    "keyReferenceField": "envKey",
+    "keyValuesPath": "env",
+    "protocols": {
+      "chat": "chat-completions",
+      "responses": "responses"
+    }
+  }
+}
