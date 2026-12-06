@@ -104,8 +104,9 @@ export function itemLineAt(view: EditorView, x: number, y: number): { pos: numbe
 					const text = first.getBoundingClientRect();
 					const bottom = under instanceof HTMLElement ? under.getBoundingClientRect().top : box.bottom;
 					if (y >= box.top && y <= bottom) {
-						// Under it is where its own blocks begin (its text), or one step in from its line.
-						const indent = Math.max(16, Math.min(text.left - box.left + 24, box.width - 16));
+						// Under it: one step in from its words (as far as a list under it is in, when it has one).
+						const inner = under instanceof HTMLElement ? under.querySelector('p')?.getBoundingClientRect().left : undefined;
+						const indent = Math.max(16, Math.min(inner ? inner - text.left : 28, box.right - text.left - 16));
 						found = { pos, node, line: new DOMRect(text.left, box.top, Math.max(16, box.right - text.left), Math.max(1, bottom - box.top)), indent };
 						return;
 					}

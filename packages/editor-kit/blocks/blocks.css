@@ -26,7 +26,7 @@
 .block-editor .callout.has-head > .callout-main > .callout-head { display: flex; }
 .block-editor .callout-head .callout-title { flex: 1; min-width: 0; padding: 0; border: 0; background: transparent; font: inherit; font-weight: 600; color: var(--callout-ink); outline: none; }
 .block-editor .callout-head .callout-title::placeholder { color: var(--callout-ink); opacity: 0.55; }
-.block-editor .callout-fold { width: 24px; height: 24px; flex: none; padding: 0; border: 0; border-radius: var(--retainnote-radius-sm, 4px); background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-body, 14px); line-height: 24px; cursor: pointer; transition: transform var(--retainnote-dur-fast, 120ms) var(--retainnote-ease, ease); transform: rotate(90deg); }
+.block-editor .callout-fold { display: inline-grid; place-items: center; width: 24px; height: 24px; flex: none; padding: 0; border: 0; border-radius: var(--retainnote-radius-sm, 4px); background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-body, 14px); line-height: 24px; cursor: pointer; transition: transform var(--retainnote-dur-fast, 120ms) var(--retainnote-ease, ease); transform: rotate(90deg); }
 .block-editor .callout-fold[hidden] { display: none; }
 .block-editor .callout.is-folded > .callout-main > .callout-head .callout-fold { transform: none; }
 .block-editor .callout-fold:hover { background: rgba(var(--gray), 0.12); }
