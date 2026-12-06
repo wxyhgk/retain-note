@@ -197,7 +197,15 @@ export async function startRetainNote({ root = process.cwd(), port = 4321, host 
 			// The articles, the conversations, the repositories: the RetainNote follows them itself (blog-watcher.mjs), they are
 			// no module of its; what the blog builds is the blog's.
 			// 改装 (.retainnote-mods/) are no module of Vite's either: the server follows them (mods.mjs), the page imports them compiled.
-			watch: { ignored: ['**/blog/**', '**/chats/**', '**/repos/**', '**/dist/**', '**/.astro/**', '**/.retainnote-trash/**', '**/.retainnote-mods/**'] },
+			// Nor are the projects kept to look at (third_party/, all but the editor's own fork), the server's caches and the
+			// tests' leftovers: thousands of folders, and watching each of them ran this Mac out of watches (EMFILE) at start.
+			watch: {
+				ignored: [
+					'**/blog/**', '**/chats/**', '**/repos/**', '**/dist/**', '**/.astro/**', '**/.retainnote-trash/**', '**/.retainnote-mods/**',
+					/[\\/]third_party[\\/](?!milkdown[\\/])[^\\/]+[\\/]/u, /[\\/]third_party[\\/]milkdown[\\/](?:node_modules|docs|e2e|\.git)[\\/]/u,
+					'**/.retainnote-cache/**', '**/test-results/**', '**/playwright-report/**',
+				],
+			},
 		},
 		// Dev mode crawls the UI tree for optimized dependencies. The built client bundle has no such requests.
 		optimizeDeps: clientOptimizeDeps(client),
