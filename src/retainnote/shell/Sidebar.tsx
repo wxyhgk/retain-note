@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { motion } from 'motion/react';
-import { Blocks, ChevronDown, Eye, FolderUp, Newspaper, Upload, FileText, Globe, House, LayoutGrid, Library, MessageCircle, Plus, Settings, SlidersHorizontal, SquarePen, StarOff, Table2, Trash2, type LucideIcon } from 'lucide-react';
+import { Blocks, ChevronDown, Eye, FolderUp, Newspaper, Upload, FileText, Globe, House, LayoutGrid, LayoutTemplate, Library, MessageCircle, Plus, Settings, SlidersHorizontal, SquarePen, StarOff, Table2, Trash2, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
@@ -22,12 +22,28 @@ import { DevicesHere } from './DevicesHere';
 import { useActions, useShell } from './shell-state';
 
 /** A heading over a group of the left column (常用, the pages, the conversations); with ＋ to make one, where there is. */
-function Heading({ title, add, label, onAdd, hidden }: { title: string; add?: string; label?: string; onAdd?(): void; hidden: boolean }) {
+function Heading({ title, add, label, onAdd, onAddMore, hidden }: { title: string; add?: string; label?: string; onAdd?(): void; onAddMore?(): void; hidden: boolean }) {
 	return (
 		<div className="flex min-h-8 items-center justify-between pt-2 pr-2 pl-4" hidden={hidden}>
 			<h2 className="text-(length:--retainnote-fs-caption) font-medium text-muted-foreground">{title}</h2>
 			{onAdd && (
-				<Button id={add} type="button" variant="ghost" size="icon-xs" className="text-muted-foreground hover:text-foreground" title={label} aria-label={label} onClick={onAdd}>
+				<Button
+					id={add}
+					type="button"
+					variant="ghost"
+					size="icon-xs"
+					className="text-muted-foreground hover:text-foreground"
+					title={label}
+					aria-label={label}
+					onClick={onAdd}
+					onContextMenu={
+						onAddMore &&
+						((event) => {
+							event.preventDefault();
+							onAddMore();
+						})
+					}
+				>
 					<Plus aria-hidden className="size-3.5" />
 				</Button>
 			)}
@@ -390,10 +406,25 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 	const pinnedReview = pinnedKeys(layout, list.map((entry) => entry.key)).includes('review');
 	return (
 		<>
-			{/* The top row: 新建页面, at its right, as Notion's. */}
+			{/* The top row: 从模板新建 and 新建页面, at its right, as Notion's; 新建页面's right click (a long press) chooses a template too. */}
 			<div className="flex items-center justify-end gap-0.5 px-2 pt-2">
+				<Tip label={t('从模板新建')} side="bottom">
+					<button id="new-from-template" type="button" className={ICON_BUTTON} aria-label={t('从模板新建')} onClick={act.newFromTemplate}>
+						<LayoutTemplate aria-hidden className="size-4" strokeWidth={1.75} />
+					</button>
+				</Tip>
 				<Tip label={t('新建页面')} side="bottom">
-					<button id="new-article-secondary" type="button" className={ICON_BUTTON} aria-label={t('新建页面')} onClick={act.newPage}>
+					<button
+						id="new-article-secondary"
+						type="button"
+						className={ICON_BUTTON}
+						aria-label={t('新建页面')}
+						onClick={act.newPage}
+						onContextMenu={(event) => {
+							event.preventDefault();
+							act.newFromTemplate();
+						}}
+					>
 						<SquarePen aria-hidden className="size-4" strokeWidth={1.75} />
 					</button>
 				</Tip>
@@ -426,7 +457,7 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 			<div ref={lists} className="relative mt-1 min-h-0 flex-1 overflow-hidden">
 				<Pane shown={!chatting} from="left" hide={chatting && settled}>
 					<Favorites />
-					<Heading title={t('页面')} add="new-article" label={t('新建页面')} onAdd={act.newPage} hidden={chatting && settled} />
+					<Heading title={t('页面')} add="new-article" label={t('新建页面')} onAdd={act.newPage} onAddMore={act.newFromTemplate} hidden={chatting && settled} />
 					{/* The pages, as a tree: article-list.ts draws it. */}
 					<nav id="article-list" aria-label={t('页面列表')} data-host hidden={chatting && settled} />
 				</Pane>

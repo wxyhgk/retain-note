@@ -79,9 +79,11 @@ export function articleRoutes(api, { site, blogRoot, articles, databases: shared
 		return { articles: await articles.list() };
 	});
 	api.post('/articles', async ({ json }) => reply(201, await articles.create(await json())));
-	// Page templates (templates/): the list, one filled in for a page made now, a page's body kept as one (存为模板).
+	// Page templates (templates/, and the RetainNote's own): the list, one filled in for a page made now, one of the
+	// RetainNote's own copied into templates/ (复制为我的模板), a page's body kept as one (存为模板).
 	api.get('/templates', async () => ({ templates: await templates.list() }));
 	api.post('/templates/:id/render', async ({ params, json }) => templates.render(params.id, { title: String((await json()).title ?? '') }));
+	api.post('/templates/:id/copy', async ({ params }) => reply(201, await templates.copy(params.id)));
 	api.post('/templates', async ({ json }) => {
 		const { name, slug } = await json();
 		const { source } = await articles.read(String(slug ?? ''));

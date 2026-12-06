@@ -664,6 +664,8 @@ shares or publishes that content is responsible for respecting those licenses.
 | `tests/page-look.test.ts` 的中文搜索部分 | `packages/web/src/emoji-search.test.ts` |
 | `src/retainnote/shell/sidebar-edge.ts`、`shell/sidebar-sizes.ts`、`page/retainnote-page.css` 的 `.sidebar-resizer`、`.sidebar-zone`、`.sidebar-peek`（左栏拖动改宽、折起后从左边缘滑出、⌘\） | `packages/web/src/App.tsx`（`SIDEBAR_WIDTH_KEY`、`startSidebarResize`、悬停预览）、`packages/web/src/styles/sidebar.css` |
 | `src/retainnote/state/recent-pages.ts` 的 `recentAmong`、`renameRecent`，`shell/dialogs/QuickFindDialog.tsx` 的「最近打开」 | `packages/web/src/recent-pages.ts`、`packages/web/src/editor/mention-sources.ts` |
+| `src/retainnote/shell/dialogs/TemplatePicker.tsx`（从模板新建：「我的模板」「内置模板」两组，每行名字和一句说明，忙着时别的行不能点，出错写在下面；搜索、预览、复制为我的模板是 RetainNote 加的） | `packages/web/src/TemplatePicker.tsx` |
+| `src/retainnote/server/articles/templates.mjs` 的内置模板、`builtin-templates/`（周报、读书笔记、项目计划照它改写，其余三个是 RetainNote 写的） | `packages/web/src/templates-builtin.ts` |
 | `src/retainnote/pages/tree/PageTree.tsx` 的双击改名 | `packages/web/src/PageTree.tsx`（`renamingId`、`rename-input`；只借做法，改名走 RetainNote 改页头标题的那条路） |
 | `src/retainnote/server/articles/ai-columns.mjs`（数据库的 AI 列：告诉 AI 的话、给它一行的哪些东西、回答压成一行、模型拒绝时不再问后面的行） | `packages/server/src/ai-prop.ts` |
 | `src/retainnote/editor/database/database-ai.tsx` 的 `AiColumnSettings`（AI 列的设置：要求、填空白行、全部重新生成、自动更新） | `packages/web/src/collection/ai-prop-settings.tsx` |

@@ -19,9 +19,11 @@ type Parts = {
 	reading: ReturnType<typeof createReading>;
 	/** 查找替换 in all the pages. */
 	findEverywhere(): void;
+	/** 从模板新建: the templates shown to choose from (wiring/templates.ts). */
+	fromTemplate(): void;
 };
 
-export function quickCommands(retainnote: RetainNote, { pages, miniApps, reading, findEverywhere }: Parts) {
+export function quickCommands(retainnote: RetainNote, { pages, miniApps, reading, findEverywhere, fromTemplate }: Parts) {
 	return async function commands() {
 		const { session, showView } = retainnote;
 		const plugin = (pluginCommands()?.list() ?? []).map((command) => ({
@@ -31,10 +33,11 @@ export function quickCommands(retainnote: RetainNote, { pages, miniApps, reading
 			hint: command.keys,
 			run: () => void command.run({ from: 'call' }),
 		}));
-		// A database, and a page from each template (templates/).
+		// A database, the templates to choose from, and a page from each template (templates/, the RetainNote's own).
 		const templates = (await listTemplates().catch(() => ({ templates: [] }))).templates;
 		const fromTemplates = [
 			{ key: 'retainnote:new-database', label: t('新建数据库'), icon: '▦', hint: t('一个整页的数据库，它下面的页面就是各行'), run: () => void pages.newDatabase() },
+			{ key: 'retainnote:from-template', label: t('从模板新建…'), icon: '＋', hint: t('看着预览选一个模板'), run: () => fromTemplate() },
 			...templates.map((template) => ({ key: `template:${template.id}`, label: t('新建：{name}', { name: template.name }), icon: '＋', hint: template.description, run: () => void pages.newFromTemplate(template.id) })),
 		];
 		const apps = (await listMiniApps().catch(() => [])).filter((app) => !app.problem);

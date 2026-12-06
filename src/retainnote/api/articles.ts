@@ -46,20 +46,28 @@ export function clipWebPage(url: string, parent = ''): Promise<{ slug: string; t
 }
 
 /** A new page; `link`: the page it is under links to it at its end (as Notion's page block). */
-export function createArticle(slug: string, title: string, parent = '', made: { body?: string; files?: string[]; link?: boolean } = {}): Promise<{ slug: string }> {
+export function createArticle(slug: string, title: string, parent = '', made: { body?: string; files?: string[]; link?: boolean; tags?: string[] } = {}): Promise<{ slug: string }> {
 	return request('/api/retainnote/articles', jsonOptions('POST', { slug, title, parent, ...made }));
 }
 
-/** A page template (templates/<id>.md): its name, what it is for, the title it gives a page (`{{date}}`… not filled in). */
-export type PageTemplate = { id: string; name: string; description: string; title: string };
+/**
+ * A page template (templates/<id>.md, or one of the RetainNote's own: `builtin`, `builtin:<name>`): its name, what it is
+ * for, the title it gives a page (`{{date}}`… not filled in).
+ */
+export type PageTemplate = { id: string; name: string; description: string; title: string; builtin?: boolean };
 
 export function listTemplates(): Promise<{ templates: PageTemplate[] }> {
 	return request('/api/retainnote/templates');
 }
 
-/** A template filled in for a page made now: its title (`title` when given) and its body. */
-export function renderTemplate(id: string, title = ''): Promise<{ id: string; name: string; title: string; body: string }> {
+/** A template filled in for a page made now: its title (`title` when given), its tags and its body. */
+export function renderTemplate(id: string, title = ''): Promise<{ id: string; name: string; title: string; tags?: string[]; body: string }> {
 	return request(`/api/retainnote/templates/${encodeURIComponent(id)}/render`, jsonOptions('POST', { title }));
+}
+
+/** 复制为我的模板: one of the RetainNote's own templates copied into templates/, to be changed there. */
+export function copyTemplate(id: string): Promise<{ id: string; name: string }> {
+	return request(`/api/retainnote/templates/${encodeURIComponent(id)}/copy`, jsonOptions('POST', {}));
 }
 
 /** 存为模板: the article's body kept as a template called `name`. */

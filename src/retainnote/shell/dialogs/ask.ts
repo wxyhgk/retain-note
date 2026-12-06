@@ -12,6 +12,7 @@ import type { OrganizeStyle } from '../../ai/panel/panel-state';
 import type { PluginsHost } from './PluginSettings';
 import type { SettingsSection } from './settings-registry';
 import type { Mentioned, Picked, QuickFindHost } from './QuickFindDialog';
+import type { TemplatePickerAsk } from './TemplatePicker';
 
 // What the rest of the RetainNote asks through the dialogs: each opened with what it shows, answering when it is closed.
 
@@ -125,6 +126,12 @@ export function memoryHost(): { openChat: ((id: string) => void) | null; openArt
 let memoryRound = 0;
 export function openMemory(focus: MemoryFocus = {}): void {
 	openDialog('memory', { focus, round: ++memoryRound });
+}
+
+/** 从模板新建 / 插入模板 (shell/dialogs/TemplatePicker.tsx): a new one each time it is asked for. */
+let templatesRound = 0;
+export function openTemplatePicker(ask: Omit<TemplatePickerAsk, 'round'>): void {
+	openDialog('templates', { ...ask, round: ++templatesRound });
 }
 
 /** The finder asked last (one at a time): given up when another is asked for. */

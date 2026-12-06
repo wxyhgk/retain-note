@@ -70,6 +70,8 @@ export type ShellActions = {
 	search(): void;
 	showView(view: View): void;
 	newPage(): void;
+	/** 从模板新建: a template chosen (shell/dialogs/TemplatePicker.tsx), a page made from it. */
+	newFromTemplate(): void;
 	/** 导入 Markdown: files (.md, .zip) or a folder, chosen in the system's dialog. */
 	importMarkdown(kind: 'files' | 'folder'): void;
 	/** 从 Notion 导入: a page or database shared with the RetainNote's Notion integration, chosen. */
@@ -170,6 +172,7 @@ export const ActionsContext = createContext<ShellActions>({
 	search: nothing,
 	showView: nothing,
 	newPage: nothing,
+	newFromTemplate: nothing,
 	importMarkdown: nothing,
 	importNotion: nothing,
 	clipWeb: nothing,
