@@ -14,7 +14,8 @@ import { createDelegationTools } from '../ai/delegation-tools.mjs';
 import { agentDelegationRoutes } from './agent-delegation.mjs';
 import { chatModelSetupRoutes } from './chat-model-setup.mjs';
 import { AiServices, piProviderOf } from '../ai/ai-services.mjs';
-import { CHAT_MODEL_SETUP, chatModelApproval } from '../capabilities/chat-model-setup.mjs';
+import { AgentModelSettings } from '../ai/agent-model-settings.mjs';
+import { AGENT_MODEL_SET, CHAT_MODEL_SETUP, agentModelApproval, chatModelApproval } from '../capabilities/chat-model-setup.mjs';
 import { CapabilityRegistry } from '../capabilities/registry.mjs';
 import { createSettingsCapability } from '../capabilities/settings.mjs';
 import { fakeService } from '../../../../tests/e2e/fake-agents/fake-service.mjs';
@@ -88,10 +89,13 @@ async function serve(t, { fetch: fetchImpl = async () => assert.fail('Explicit m
 	const folder = await mkdtemp(join(tmpdir(), 'retainnote-chat-model-setup-'));
 	t.after(() => rm(folder, { recursive: true, force: true }));
 	const aiServices = new AiServices(join(folder, 'settings.json'), { fetch: fetchImpl });
+	const agentModelSettings = new AgentModelSettings({ home: folder, fetch: fetchImpl });
 	const capabilities = new CapabilityRegistry({
-		approve: ({ id, context, args }) => id === CHAT_MODEL_SETUP && context.canWriteChatModels() && context.requestApproval({ title: chatModelApproval(args) }),
+		approve: ({ id, context, args }) => [CHAT_MODEL_SETUP, AGENT_MODEL_SET].includes(id)
+			&& context.canWriteChatModels()
+			&& context.requestApproval({ title: id === CHAT_MODEL_SETUP ? chatModelApproval(args) : agentModelApproval(args) }),
 	});
-	capabilities.register(createSettingsCapability({ aiServices, unmanagedModelAgents: async () => ['deepseek-harness'] }).capability);
+	capabilities.register(createSettingsCapability({ aiServices, agentModelSettings, unmanagedModelAgents: async () => [{ id: 'deepseek-harness', name: 'DeepSeek', why: '由 ACP agent 自己的设置管理', useInstead: 'agents.set_model' }] }).capability);
 	chatModelSetupRoutes(api, { conversations, delegationAccess: access, capabilities, isDesktopTurn: (session) => desktop.has(session.id) });
 	const server = createServer((request, response) => {
 		void api.handle(request, response).then((handled) => {
@@ -194,7 +198,7 @@ test('one panel approval configures all verified Harnesses from one provider and
 	assert.doesNotMatch(JSON.stringify([approvals, result]), /fixture-secret/u);
 	assert.equal(result.model, 'shared-model');
 	assert.deepEqual(result.bindings, { pi: 'chat', opencode: 'chat', claude: 'anthropic', codex: 'responses' });
-	assert.deepEqual(result.unmanagedAgents, ['deepseek-harness']);
+	assert.deepEqual(result.unmanagedAgents, [{ id: 'deepseek-harness', name: 'DeepSeek', why: '由 ACP agent 自己的设置管理', useInstead: 'agents.set_model' }]);
 	assert.equal((await aiServices.kept()).services.length, 1);
 	for (const kind of Object.keys(result.bindings)) assert.deepEqual(await aiServices.last(kind), { service: result.saved, model: 'shared-model' });
 	const claude = await aiServices.start('claude');
@@ -203,6 +207,39 @@ test('one panel approval configures all verified Harnesses from one provider and
 	assert.equal((await aiServices.start('codex')).env.MODEL_PROVIDER, 'retainnote');
 	assert.equal((await aiServices.start('pi')).env.RETAINNOTE_PI_MODEL, `${result.saved}/shared-model`);
 	assert.equal(JSON.parse((await aiServices.start('opencode')).env.OPENCODE_CONFIG_CONTENT).model, 'retainnote/shared-model');
+});
+
+test('agents.list describes unmanaged model config and agents.set_model requires approval, verifies then writes once', async (t) => {
+	const provider = await fakeService({ chat: true, key: 'qwen-secret', models: ['qwen-model'] });
+	t.after(() => provider.close());
+	const { url, access, sessions, capabilities } = await serve(t, { fetch: async (...args) => {
+		const response = await fetch(...args);
+		return response;
+	} });
+	const { ask, call } = mcp(t, forConversation(url, access, 'chat-a'));
+	const tools = (await ask('tools/list')).result.tools;
+	assert.ok(tools.some(({ name }) => name === 'agents.list'));
+	assert.ok(tools.some(({ name }) => name === 'agents.set_model'));
+	assert.equal((await call('agents.list', {})).structuredContent.agents[0].id, 'qwen-code');
+
+	const session = sessions.get('chat-a');
+	const approvals = [];
+	session.askAuthor = async ({ title }) => (approvals.push(title), false);
+	const args = { agentId: 'qwen-code', name: 'laoyou', baseUrl: provider.base, apiKey: 'qwen-secret', model: 'qwen-model' };
+	assert.equal((await call('agents.set_model', args)).isError, true);
+	assert.equal(provider.log.length, 0);
+	assert.equal(approvals.length, 1);
+	assert.doesNotMatch(approvals[0], /qwen-secret/u);
+
+	session.askAuthor = async ({ title }) => (approvals.push(title), true);
+	const configured = await call('agents.set_model', args);
+	assert.equal(configured.isError, false);
+	assert.equal(configured.structuredContent.verified, true);
+	assert.equal(configured.structuredContent.protocol, 'chat');
+	assert.doesNotMatch(JSON.stringify([configured, await call('agents.list', {}).then(({ structuredContent }) => structuredContent)]), /qwen-secret/u);
+	assert.deepEqual(provider.log.map(({ path }) => path), ['/v1/chat/completions', '/v1/responses']);
+	assert.equal((await call('agents.list', {})).structuredContent.agents[0].services[0].default, true);
+	assert.equal(capabilities.auditLog().at(-1)?.outcome, 'ok');
 });
 
 test('a Chat-only provider binds Pi and OpenCode and leaves the others on their own settings', async (t) => {

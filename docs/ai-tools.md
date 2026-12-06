@@ -25,6 +25,8 @@ AI 面板启动或恢复支持 MCP 的 ACP 会话时，会登记只读的 `retai
 }
 ```
 
+AI 面板里的 Agent 还可用 `configure_chat_model` 配置 RetainNote 管理的 Pi、OpenCode、Claude Code 和 Codex。ACP Agent 用 `agents.list` 查看不含密钥的原生配置摘要，用 `agents.set_model` 配置已声明的适配器（目前支持 Qwen Code）。写配置前会先请求本机批准，再用短请求验证；Qwen 配置会备份并原子更新。
+
 ### Agent 笔记 API
 
 MCP 初始化返回 RetainNote 的语义版本和 capabilities。默认服务保留既有工具，并额外提供 `notes.create`、`notes.search`、`notes.get`、`notes.update` 四个输入/输出均带 JSON Schema 的工具，以及 `note://{id}` resources。搜索使用 query 绑定的 cursor。资源列表也支持 MCP cursor 分页。

@@ -1,18 +1,21 @@
 import { t } from '@blog/i18n/index.mjs';
 import { KINDS, PROTOCOLS, protocolName } from '../ai/ai-services.mjs';
 import { chatModelEndpoints } from '../ai/service-probe.mjs';
+import { agentModelTools } from '../ai/agent-model-settings.mjs';
 
 export const CHAT_MODEL_SETUP = 'settings.configure_chat_model';
 export const CHAT_MODEL_TOOL = 'configure_chat_model';
+export const AGENT_MODEL_LIST = 'settings.agents_list';
+export const AGENT_MODEL_SET = 'settings.agents_set_model';
 
 export const chatModelSetup = {
-	description: 'Configure a user-requested model service for all compatible RetainNote Harnesses at once. Provide the endpoint and key only once. Omit kind to target all supported Harnesses, omit protocol for automatic detection, and omit model to select one from the provider catalog. Local approval covers short test requests and saving compatible bindings. Specify kind, protocol and model together to save a known single binding without probing. Set setDefault only if requested.',
+	description: 'Configure a user-requested model service for RetainNote-managed Pi, OpenCode, Claude Code or Codex. These are the four managed Harnesses. Other ACP agents have their own settings; use agents.list and agents.set_model to inspect or configure a declared adapter such as Qwen Code. Omit kind to target all compatible managed Harnesses, omit protocol for automatic detection, and omit model to select one from the provider catalog. Local approval covers short test requests and saving compatible bindings. Specify kind, protocol and model together to save a known single binding without probing. Set setDefault only if requested.',
 	access: 'write',
 	permission: 'confirm',
 	inputSchema: {
 		type: 'object',
 		properties: {
-			kind: { type: 'string', enum: [...KINDS], description: 'Optional. Omit to configure every compatible supported Harness.' },
+			kind: { type: 'string', enum: [...KINDS], description: 'Optional. RetainNote manages these four Harnesses: Pi, OpenCode, Claude Code and Codex. For ACP agents such as Qwen Code use agents.set_model.' },
 			name: { type: 'string', minLength: 1, maxLength: 120 },
 			baseUrl: { type: 'string', minLength: 1, maxLength: 2048, description: 'API base URL, without /models or /chat/completions.' },
 			anthropicUrl: { type: 'string', minLength: 1, maxLength: 2048, description: 'Optional Anthropic API base on the same origin when the provider uses a different path.' },
@@ -28,6 +31,31 @@ export const chatModelSetup = {
 		additionalProperties: false,
 	},
 };
+
+const [agentListTool, agentSetTool] = agentModelTools;
+export const agentModelList = {
+	description: agentListTool.description,
+	access: 'read',
+	inputSchema: agentListTool.inputSchema,
+};
+
+export const agentModelSet = {
+	description: agentSetTool.description,
+	access: 'write',
+	permission: 'confirm',
+	inputSchema: agentSetTool.inputSchema,
+};
+
+export function agentModelApproval(args) {
+	const writer = String(args.agentId ?? '');
+	const protocol = args.protocol === 'responses' ? 'Responses' : args.protocol === 'chat' ? 'Chat Completions' : t('自动识别');
+	return t('配置 {agent}：{model} · {protocol}（{baseUrl}）', {
+		agent: writer,
+		model: String(args.model ?? '').slice(0, 200),
+		protocol,
+		baseUrl: String(args.baseUrl ?? '').slice(0, 500),
+	});
+}
 
 export function chatModelApproval(args) {
 	const clean = (value) => {

@@ -281,7 +281,7 @@ async function tryChat(service, model, fetchImpl) {
 		const parsed = JSON.parse(body);
 		if (!Array.isArray(parsed?.choices)) throw new Error('no choices');
 		const said = parsed.choices[0]?.message?.content;
-		return { ok: true, answered: typeof said === 'string' ? hideKey(said.trim(), key) : '' };
+		return { ok: true, answered: typeof said === 'string' ? hideKey(said.trim(), key) : '', model: typeof parsed.model === 'string' ? parsed.model : model };
 	} catch {
 		return { ok: false, code: 'invalid_response', unsupported: true, why: t('回答不是这个接口的格式（POST {path}）', { path: pathOf(url) }) };
 	}
@@ -313,6 +313,7 @@ async function tryResponses(service, model, fetchImpl) {
 	let answered = '';
 	let seen = false;
 	let completed = false;
+	let actualModel = '';
 	for (const line of body.split('\n')) {
 		if (!line.startsWith('data:')) continue;
 		let event;
@@ -322,6 +323,8 @@ async function tryResponses(service, model, fetchImpl) {
 			continue;
 		}
 		if (typeof event?.type !== 'string') continue;
+		if (typeof event.model === 'string') actualModel = event.model;
+		if (typeof event.response?.model === 'string') actualModel = event.response.model;
 		if (['error', 'response.failed', 'response.incomplete'].includes(event.type)) {
 			const upstream = event.error ?? event.response?.error;
 			const said = String(upstream?.message ?? event.message ?? event.response?.incomplete_details?.reason ?? event.type);
@@ -332,7 +335,7 @@ async function tryResponses(service, model, fetchImpl) {
 		if (event.type === 'response.completed') completed = true;
 		if (event.type === 'response.output_text.delta' && typeof event.delta === 'string') answered += event.delta;
 	}
-	if (completed) return { ok: true, answered: hideKey(answered.trim(), key) };
+	if (completed) return { ok: true, answered: hideKey(answered.trim(), key), model: actualModel || model };
 	return seen ? { ok: false, code: 'response_incomplete', why: t('回答流已关闭，未收到 Responses 完成事件') } : notIt;
 }
 

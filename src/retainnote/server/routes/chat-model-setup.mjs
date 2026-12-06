@@ -1,6 +1,6 @@
 import { t } from '@blog/i18n/index.mjs';
 import { refuse } from '../api.mjs';
-import { CHAT_MODEL_SETUP, mayConfigureChatModels } from '../capabilities/chat-model-setup.mjs';
+import { AGENT_MODEL_LIST, AGENT_MODEL_SET, CHAT_MODEL_SETUP, CHAT_MODEL_TOOL, mayConfigureChatModels } from '../capabilities/chat-model-setup.mjs';
 import { CapabilityError } from '../capabilities/registry.mjs';
 
 /** ACP Agents get just this confirmed write; the ordinary MCP control tree remains read-only. */
@@ -11,14 +11,19 @@ export function chatModelSetupRoutes(api, { conversations, delegationAccess, cap
 		const token = request.headers['x-retainnote-delegation-token'];
 		if (!delegationAccess?.verify(body?.conversation, token)) throw refuse(403, t('对话的令牌不对，或者不是这个对话的'));
 		const session = conversations.get(body.conversation);
+		const operation = (body.name ?? CHAT_MODEL_TOOL) === CHAT_MODEL_TOOL ? CHAT_MODEL_SETUP
+			: body.name === 'agents.list' ? AGENT_MODEL_LIST
+				: body.name === 'agents.set_model' ? AGENT_MODEL_SET
+					: null;
+		if (!operation) throw refuse(404, t('没有这个模型配置操作'));
 		const canWriteChatModels = () => mayConfigureChatModels(session, isDesktopTurn?.(session));
-		if (!canWriteChatModels()) throw refuse(403, t('当前对话不能配置模型服务'));
+		if (operation !== AGENT_MODEL_LIST && !canWriteChatModels()) throw refuse(403, t('当前对话不能配置模型服务'));
 		const gone = new AbortController();
 		response.once('close', () => {
 			if (!response.writableEnded) gone.abort();
 		});
 		try {
-			return await capabilities.invoke(CHAT_MODEL_SETUP, body.arguments ?? {}, {
+			return await capabilities.invoke(operation, body.arguments ?? {}, {
 				session,
 				signal: gone.signal,
 				canWrite: canWriteChatModels,

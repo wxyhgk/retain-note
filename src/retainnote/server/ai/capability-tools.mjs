@@ -106,7 +106,7 @@ export function capabilityTools(registry, { context, readOnly, requestApproval }
 				? 'When asked to add an AI agent, search the ACP Agent catalog and connect a result using its exact ID and version. For npx or uvx include the exact distribution and pinned package. For a binary include distribution "binary" plus the platform, archive URL and command path from the result, and include SHA-256 when the catalog provides one. The desktop approval names the artifact and whether a checksum is available. Keep RetainNote MCP forwarding off unless the user explicitly asks for it. '
 				: '';
 			const modelSetup = entries.some(({ id }) => id === 'settings.configure_chat_model')
-				? ' If asked to configure a chat model, discover /settings/configure-chat-model and invoke settings.configure_chat_model once for the service. Omit kind to configure all compatible Harnesses and omit protocol to detect compatible APIs. Pass the key only if the user gave it for that endpoint and do not repeat it in your reply.'
+				? ' If asked to configure Pi, OpenCode, Claude Code or Codex, discover /settings/configure-chat-model and invoke settings.configure_chat_model once for the service. These are the four Harnesses RetainNote manages. For another ACP agent, use agents.list to inspect its native config and agents.set_model to configure a declared writer such as Qwen Code. Pass a key only if the user gave it for that endpoint. Both write operations require local approval. Never repeat a key in your reply.'
 				: '';
 			return controlSaid + (operations ? `Enabled RetainNote capabilities for this turn: ${operations}. Use list_capabilities with an exact ID to read an action’s argument schema.` : '') + agentRegistry + modelSetup + delivery;
 		},

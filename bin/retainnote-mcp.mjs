@@ -136,9 +136,13 @@ const modsTools = modding ? [
 	['mods_ui_map', 'ui_map'], ['mods_list', 'list'], ['mods_check', 'check'], ['mods_write', 'write'], ['mods_undo', 'undo'], ['mods_toggle', 'toggle'],
 ].map(([name, operation]) => ({ name, description: MODS_OPERATIONS[operation].description, input: MODS_OPERATIONS[operation].inputSchema, mods: true })) : [];
 
-const modelSetupTool = delegates ? await import('../src/retainnote/server/capabilities/chat-model-setup.mjs').then(({ CHAT_MODEL_TOOL, chatModelSetup }) => ({
-	name: CHAT_MODEL_TOOL, description: chatModelSetup.description, input: chatModelSetup.inputSchema,
-})) : null;
+const modelSetupTools = delegates ? await Promise.all([
+	import('../src/retainnote/server/capabilities/chat-model-setup.mjs'),
+	import('../src/retainnote/server/ai/agent-model-settings.mjs'),
+]).then(([setup, agents]) => [
+		{ name: setup.CHAT_MODEL_TOOL, description: setup.chatModelSetup.description, input: setup.chatModelSetup.inputSchema },
+		...agents.agentModelTools.map(({ name, description, inputSchema }) => ({ name, description, input: inputSchema })),
+	]) : [];
 
 async function approvedSessionRequest(path, body) {
 	const address = ownEnv('URL');
@@ -257,13 +261,13 @@ async function handle(message) {
 				protocolVersion: VERSIONS.includes(asked) ? asked : VERSIONS[0],
 				capabilities: { tools: {}, ...(hasResources ? { resources: { subscribe: false, listChanged: false } } : {}) },
 				serverInfo: { name: 'retainnote', version: packageVersion },
-				instructions: panelReadOnly ? `Read-only RetainNote note and control tools. Start with search_pages for a title or phrase, list_pages with fields ["slug","title","description"] for a compact catalog, or control_list for live controls. Which note the author has open now in RetainNote (and the lines selected): control_read /pages/open — read it when they say "this page" / 「当前」「这篇」, instead of looking at the screen.${delegates ? ' Use delegate_to_agent, get_delegation_status and cancel_delegation to hand independent sub-tasks to other AIs of RetainNote. Use set_timer (list_timers, cancel_timer) to be reminded in this conversation later, instead of waiting in a turn. Use configure_chat_model when the author asks to add a model service. It requires local confirmation.' : ''} A database (数据库) is read with read_database; its values are changed with the retainnote command (retainnote set-row-props, retainnote edit-database).${modding ? ' To change RetainNote itself (a button, a card, its words, its look) when the author asks: mods_* tools (改装): mods_ui_map shows the slots on screen and their ids, mods_write writes a mod (the author is asked first), mods_check and mods_list say how it loaded, mods_undo undoes it. Never edit RetainNote\'s own code for that.' : ''}` : INSTRUCTIONS,
+				instructions: panelReadOnly ? `Read-only RetainNote note and control tools. Start with search_pages for a title or phrase, list_pages with fields ["slug","title","description"] for a compact catalog, or control_list for live controls. Which note the author has open now in RetainNote (and the lines selected): control_read /pages/open — read it when they say "this page" / 「当前」「这篇」, instead of looking at the screen.${delegates ? ' Use delegate_to_agent, get_delegation_status and cancel_delegation to hand independent sub-tasks to other AIs of RetainNote. Use set_timer (list_timers, cancel_timer) to be reminded in this conversation later, instead of waiting in a turn. Use configure_chat_model for Pi, OpenCode, Claude Code or Codex. For an ACP agent such as Qwen Code, use agents.list and agents.set_model. Configuration writes require local confirmation.' : ''} A database (数据库) is read with read_database; its values are changed with the retainnote command (retainnote set-row-props, retainnote edit-database).${modding ? ' To change RetainNote itself (a button, a card, its words, its look) when the author asks: mods_* tools (改装): mods_ui_map shows the slots on screen and their ids, mods_write writes a mod (the author is asked first), mods_check and mods_list say how it loaded, mods_undo undoes it. Never edit RetainNote\'s own code for that.' : ''}` : INSTRUCTIONS,
 			});
 		}
 		case 'ping':
 			return reply(id, {});
 		case 'tools/list':
-			return reply(id, { tools: [...tools, ...modsTools, ...(modelSetupTool ? [modelSetupTool] : []), ...(await listDelegationTools())].map((operation) => ({
+			return reply(id, { tools: [...tools, ...modsTools, ...modelSetupTools, ...(await listDelegationTools())].map((operation) => ({
 				name: operation.name,
 				description: operation.description,
 				inputSchema: operation.input,
@@ -298,7 +302,8 @@ async function handle(message) {
 				}
 			}
 			const modsTool = modsTools.find((entry) => entry.name === params?.name);
-			if (modsTool || (modelSetupTool && modelSetupTool.name === params?.name)) {
+			const modelSetupTool = modelSetupTools.find((entry) => entry.name === params?.name);
+			if (modsTool || modelSetupTool) {
 				try {
 					const result = await approvedSessionRequest(modsTool ? 'mods-tools/call' : 'chat-model-setup', { name: params.name, arguments: params.arguments ?? {} });
 					const structured = result && typeof result === 'object' && !Array.isArray(result) ? result : { result };

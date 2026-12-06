@@ -13,6 +13,7 @@ import { listPlugins } from '@blog/kernel/node.mjs';
 import { chatsRootOf, preferencesFileOf } from '../../../articles/bundle-paths.mjs';
 import { CapabilityRegistry } from '../capabilities/registry.mjs';
 import { createSettingsCapability } from '../capabilities/settings.mjs';
+import { AgentModelSettings } from './agent-model-settings.mjs';
 import { CapabilityAudit } from '../capabilities/audit.mjs';
 import { conversationFilesCapability } from '../capabilities/files.mjs';
 import { createAcpAgentCatalogCapability } from './acp-agent-catalog.mjs';
@@ -206,6 +207,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		codexCatalog: testing ? null : resolve(dirname(settingsFile), '.retainnote-cache', 'codex-service-catalogs'),
 		modelMetadata: testing ? null : new ModelMetadata(modelMetadataFile(settingsFile)),
 	});
+	const agentModelSettings = new AgentModelSettings();
 	const opencodeCredentials = new OpenCodeCredentials();
 	// 用 DeepSeek 账号登录: RetainNote's own DeepSeek Harness, downloaded when wanted (deepseek-account.mjs).
 	// Signed in, it is among the panel's AIs (设置 › AI on).
@@ -256,7 +258,13 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		aiSettings,
 		embeddingSettings,
 		aiServices,
-		unmanagedModelAgents: async () => (await panel.agents()).filter((agent) => !kindOf(agent)).map(({ id }) => id),
+		agentModelSettings,
+		unmanagedModelAgents: async () => (await panel.agents()).filter((agent) => !kindOf(agent) && agent.id !== DEEPSEEK).map(({ id, name }) => ({
+			id,
+			name,
+			why: agentModelSettings.supports(id) ? t('RetainNote 有这个 Agent 的原生配置写入器') : t('这个 ACP Agent 使用自己的模型配置，RetainNote 尚无对应写入器'),
+			...(agentModelSettings.supports(id) ? { useInstead: 'agents.set_model' } : {}),
+		})),
 		pluginsShown: pluginSettings && (async () => {
 			const disabled = new Set(await pluginSettings.disabled());
 			return listPlugins(projectRoot).map(({ id }) => ({ id, enabled: !disabled.has(id) }));

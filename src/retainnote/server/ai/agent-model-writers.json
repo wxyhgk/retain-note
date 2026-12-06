@@ -1,0 +1,21 @@
+{
+  "qwen-code": {
+    "name": "Qwen Code",
+    "configFile": "~/.qwen/settings.json",
+    "providersPath": "modelProviders.openai",
+    "providerIdField": "id",
+    "providerNameField": "name",
+    "baseUrlField": "baseUrl",
+    "protocolField": "wireApi",
+    "keyReferenceField": "envKey",
+    "keyValuesPath": "env",
+    "keyNamePrefix": "QWEN_CUSTOM_API_KEY_OPENAI_",
+    "selectedModelPath": "model",
+    "selectedModelNameField": "name",
+    "selectedModelBaseUrlField": "baseUrl",
+    "protocols": {
+      "chat": "chat-completions",
+      "responses": "responses"
+    }
+  }
+}
