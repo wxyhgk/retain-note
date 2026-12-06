@@ -1,17 +1,38 @@
-/* Callouts (`> [!TIP]`) as Notion draws them, on the blog and in the RetainNote: gray, the icon telling the kinds apart. */
+/*
+ * Callouts (`> [!TIP]`) as Notion draws them, on the blog and in the RetainNote: a box washed in its kind's colour, the
+ * icon telling the kinds apart. The colours are the notes' nine (`--note-<colour>`, `--note-<colour>-wash` in
+ * @blog/ui/global.css, a dark page's too), with the light page's for a page without them.
+ */
 .callout {
-	--callout-tint: 120, 119, 116;
+	--callout-ink: var(--note-gray, #787774);
+	--callout-wash: var(--note-gray-wash, #f1f1ef);
 	display: flex;
 	gap: 10px;
 	margin: 1em 0;
 	padding: 14px 16px 14px 12px;
 	border-radius: var(--retainnote-radius-md, 6px);
-	background: rgba(var(--callout-tint), 0.09);
+	background: var(--callout-wash);
 }
+.callout-note, .callout-abstract, .callout-info, .callout-todo { --callout-ink: var(--note-blue, #337ea9); --callout-wash: var(--note-blue-wash, #e7f3f8); }
+.callout-tip, .callout-success { --callout-ink: var(--note-green, #448361); --callout-wash: var(--note-green-wash, #edf3ec); }
+.callout-important, .callout-example { --callout-ink: var(--note-purple, #9065b0); --callout-wash: var(--note-purple-wash, #f6f3f9); }
+.callout-warning { --callout-ink: var(--note-yellow, #cb912f); --callout-wash: var(--note-yellow-wash, #fbf3db); }
+.callout-question { --callout-ink: var(--note-orange, #d9730d); --callout-wash: var(--note-orange-wash, #fbecdd); }
+.callout-caution, .callout-failure, .callout-danger, .callout-bug { --callout-ink: var(--note-red, #d44c47); --callout-wash: var(--note-red-wash, #fdebec); }
 .callout-icon { flex: none; width: 24px; font-size: 18px; line-height: 1.6; text-align: center; user-select: none; }
 .callout-body { flex: 1; min-width: 0; }
 .callout-body > :first-child { margin-top: 0; }
 .callout-body > :last-child { margin-bottom: 0; }
+/* A title (`> [!TIP] 标题`): the first line, in the kind's colour. */
+.callout-title { margin: 0 0 4px; color: var(--callout-ink); font-weight: 600; line-height: 1.6; }
+/* One that folds (`> [!TIP]-`): its title opens and shuts it, an arrow after it. */
+.callout details.callout-fold { margin: 0; padding-left: 0; }
+.callout details.callout-fold > summary { margin-left: 0; cursor: pointer; list-style: none; }
+.callout details.callout-fold > summary::-webkit-details-marker { display: none; }
+.callout details.callout-fold > summary::before { content: none; }
+.callout details.callout-fold > summary::after { content: '▸'; display: inline-block; margin-left: 6px; color: rgb(var(--gray, 120, 119, 116)); font-weight: 400; transition: transform var(--retainnote-dur-fast, 120ms) var(--retainnote-ease, ease); }
+.callout details.callout-fold[open] > summary::after { transform: rotate(90deg); }
+.callout details.callout-fold:not([open]) > summary { margin-bottom: 0; }
 /* Toggles (`<details>`), as Notion's: a triangle that opens what is under it, indented beneath its title. */
 .notion-prose details { margin: 0.6em 0; padding-left: 1.4em; }
 .notion-prose details > summary { margin-left: -1.4em; cursor: pointer; list-style: none; font-weight: 500; }

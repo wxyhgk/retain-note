@@ -17,6 +17,31 @@
 .block-editor .toggle-summary::placeholder { color: rgb(var(--gray)); opacity: 0.6; }
 .block-editor .toggle-body { padding-left: 26px; }
 .block-editor .toggle-block.is-folded > .toggle-body { display: none; }
+/* Callouts (callout-block.ts): the icon opens their menu; a head over the blocks with the title typed in place and, for
+   one that folds, its arrow; shown when there is a title, it folds, or a title is being typed. */
+.block-editor .callout-icon { cursor: pointer; border-radius: var(--retainnote-radius-sm, 4px); }
+.block-editor .callout-icon:hover { background: rgba(var(--gray), 0.12); }
+.block-editor .callout-main { flex: 1; min-width: 0; }
+.block-editor .callout-head { display: none; align-items: center; gap: 4px; }
+.block-editor .callout.has-head > .callout-main > .callout-head { display: flex; }
+.block-editor .callout-head .callout-title { flex: 1; min-width: 0; padding: 0; border: 0; background: transparent; font: inherit; font-weight: 600; color: var(--callout-ink); outline: none; }
+.block-editor .callout-head .callout-title::placeholder { color: var(--callout-ink); opacity: 0.55; }
+.block-editor .callout-fold { width: 24px; height: 24px; flex: none; padding: 0; border: 0; border-radius: var(--retainnote-radius-sm, 4px); background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-body, 14px); line-height: 24px; cursor: pointer; transition: transform var(--retainnote-dur-fast, 120ms) var(--retainnote-ease, ease); transform: rotate(90deg); }
+.block-editor .callout-fold[hidden] { display: none; }
+.block-editor .callout.is-folded > .callout-main > .callout-head .callout-fold { transform: none; }
+.block-editor .callout-fold:hover { background: rgba(var(--gray), 0.12); }
+.block-editor .callout.is-folded > .callout-main > .callout-head .callout-title { margin-bottom: 0; }
+.block-editor .callout.is-folded > .callout-main > .callout-body { display: none; }
+/* The menu of a callout's icon: its kind, whether it folds, a title. */
+.callout-menu { position: fixed; z-index: 70; box-sizing: border-box; width: 300px; padding: 4px 8px 8px; border-radius: var(--retainnote-radius-lg, 10px); background: var(--surface-raised, var(--surface)); box-shadow: var(--retainnote-shadow-pop, var(--box-shadow)); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption, 12px); }
+.callout-menu-heading { margin: 8px 4px 4px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption, 12px); font-weight: 500; }
+.callout-menu-kinds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
+.callout-menu-folds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
+.callout-menu-item { display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 2px 6px; border: 0; border-radius: var(--retainnote-radius-sm, 4px); background: transparent; color: inherit; font: inherit; font-size: var(--retainnote-fs-caption, 12px); text-align: left; cursor: pointer; }
+.callout-menu-item:hover { background: var(--retainnote-hover, var(--surface-soft)); }
+.callout-menu-item[aria-pressed='true'] { background: var(--retainnote-select, rgba(var(--gray), 0.12)); font-weight: 500; }
+.callout-menu-icon { width: 18px; flex: none; font-size: 14px; text-align: center; }
+.callout-menu-title { width: 100%; margin-top: 6px; }
 /* Columns: side by side, as many as there are; nothing drawn around them, as in Notion. */
 .block-editor .milkdown .ProseMirror .columns-block { position: relative; margin: 4px 0; }
 /* The gap holds the handle (＋ and ⠿) of a block in the column on its right, with room either side. */

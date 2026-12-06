@@ -18,7 +18,7 @@ test.beforeEach(() => {
 });
 test.afterAll(() => removeArticle(OTHER));
 
-test('a callout shows as a box with its icon; a click on the icon changes its kind', async ({ page }) => {
+test('a callout shows as a box with its icon; a click on the icon opens the menu that changes its kind', async ({ page }) => {
 	appendToFixture('\n> [!TIP]\n> 先用小基组跑通。\n\n> [!WARNING]\n> 不动的提示块原样保留。\n');
 	await openRetainNote(page);
 	const tip = editor(page).locator('aside.callout').first();
@@ -27,6 +27,7 @@ test('a callout shows as a box with its icon; a click on the icon changes its ki
 	await expect(tip.locator('.callout-body')).toHaveText('先用小基组跑通。');
 
 	await tip.locator('.callout-icon').click();
+	await page.locator('.callout-menu .callout-menu-item[data-kind="important"]').click();
 	await expect(tip).toHaveClass(/callout-important/);
 	const saved = await save(page);
 	expect(saved).toContain('> [!IMPORTANT]\n> 先用小基组跑通。\n');

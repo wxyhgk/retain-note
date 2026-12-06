@@ -1,15 +1,18 @@
 import type { EditorView } from '@milkdown/prose/view';
 import { foldedHeadings, foldHeadings } from '@blog/editor-kit/blocks/heading-fold.ts';
+import { calloutFolds, foldCallouts } from '@blog/editor-kit/blocks/callout-block.ts';
 import { keep, kept } from '../common/kept';
 
 /**
  * Which headings of each article are folded (heading-fold.ts), as SiYuan keeps them: the article opened again shows
  * them folded still. Never in the article: kept in this browser, by the headings' words, for the last `KEPT` articles.
+ * So are the callouts that fold (`> [!TIP]-`, callout-block.ts) folded or opened the other way than their mark says, by
+ * their kind and title: how one starts is the file's, how it was left is this browser's.
  */
 const KEY = 'retainnote.headingFolds';
 const KEPT = 200;
 
-type Kept = Record<string, { headings: string[]; at: number }>;
+type Kept = Record<string, { headings: string[]; callouts?: Record<string, boolean>; at: number }>;
 
 function read(): Kept {
 	return kept<Kept>(KEY, {}, (value) => typeof value === 'object');
@@ -17,7 +20,7 @@ function read(): Kept {
 
 function write(kept: Kept): void {
 	const newest = Object.entries(kept)
-		.filter(([, entry]) => entry.headings.length)
+		.filter(([, entry]) => entry.headings.length || Object.keys(entry.callouts ?? {}).length)
 		.sort(([, left], [, right]) => right.at - left.at)
 		.slice(0, KEPT);
 	// Not kept (a private window): unfolded next time.
@@ -33,8 +36,9 @@ export function createHeadingFolds(view: () => EditorView | null) {
 		if (!slug || !shown) return;
 		const kept = read();
 		const headings = foldedHeadings(shown.state);
-		if (!headings.length && !kept[slug]) return;
-		kept[slug] = { headings, at: Date.now() };
+		const callouts = calloutFolds(shown.state);
+		if (!headings.length && !Object.keys(callouts).length && !kept[slug]) return;
+		kept[slug] = { headings, callouts, at: Date.now() };
 		write(kept);
 	}
 
@@ -56,7 +60,10 @@ export function createHeadingFolds(view: () => EditorView | null) {
 		/** It is shown: its headings kept folded, folded again. */
 		show(): void {
 			const shown = view();
-			if (slug && shown) foldHeadings(shown, read()[slug]?.headings ?? []);
+			if (!slug || !shown) return;
+			const entry = read()[slug];
+			foldHeadings(shown, entry?.headings ?? []);
+			foldCallouts(shown, entry?.callouts && typeof entry.callouts === 'object' ? entry.callouts : {});
 		},
 	};
 }

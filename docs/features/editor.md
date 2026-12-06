@@ -190,9 +190,9 @@
 - **测试**：`tests/e2e/block-edges.spec.ts`
 
 ### 提示块
-- **怎么用**：斜杠菜单「提示块」或「转换成」，一个带图标的框；点图标换种类（说明、提示、重要、警告、小心）。文件里写成 `> [!TIP]`，和 GitHub、博客一样。
-- **代码**：`packages/editor-kit/blocks/callout-block.ts`（`wrapInCallout`）、`packages/markdown/callouts/callouts.mjs`
-- **测试**：`tests/e2e/blocks.spec.ts`、`tests/e2e/block-menu.spec.ts`
+- **怎么用**：斜杠菜单「提示块」或「转换成」，一个按种类上色、带图标的框。点图标打开菜单：换种类（GitHub 的说明、提示、重要、警告、小心，和 Obsidian 的摘要、信息、待办、成功、问题、失败、危险、缺陷、示例、引述）、「添加标题」、折叠（不折叠 / 默认展开 / 默认收起，写进文件）。标题在框顶上直接改，↩ 进正文。能折叠的右边有箭头，点了收起、展开：只记在这台设备的浏览器里（按文章、提示块的种类和标题），不改文件；文件里只写「能不能折、一开始收着还是开着」。文件里写成 `> [!TIP]`、`> [!faq]- 标题`（Obsidian 的写法：`+` 默认展开、`-` 默认收起），GitHub 的写法原样不动；Obsidian 的别名（hint、attention、summary、tldr、check、done、help、faq、fail、missing、error、cite）和不认识的词也认（不认识的画成说明），写回时词照原样。博客上一样：标题在第一行，能折叠的是 `<details>`，`-` 的一开始收着。
+- **代码**：`packages/editor-kit/blocks/callout-block.ts`（`CalloutView`、`calloutFolds`、`foldCallouts`、`wrapInCallout`）、`packages/markdown/callouts/callouts.mjs`（`takeCallout`、`groupCallouts`、`writeCallout`）、`packages/markdown/plugins/remark-callouts.mjs`（博客）、`src/retainnote/pages/heading-folds.ts`（记住折叠）；照 Ramet 的 `callout.ts`、`fold-state.ts`
+- **测试**：`tests/e2e/callouts.spec.ts`、`tests/e2e/blocks.spec.ts`、`tests/e2e/block-menu.spec.ts`、`packages/markdown/test/callouts.test.ts`
 
 ### 折叠块
 - **怎么用**：斜杠菜单「折叠块」，标题在原处打，点三角收起或展开下面的内容；文件里是 `<details>`，标题里有 HTML 或没有标题的也原样写回。
