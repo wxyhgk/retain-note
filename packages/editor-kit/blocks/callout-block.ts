@@ -331,7 +331,9 @@ class CalloutView implements NodeView {
 		const fold = foldOf(this.node);
 		const title = titleOf(this.node);
 		const name = calloutName(kind);
-		this.dom.className = `callout callout-${kind}`;
+		// Classes the editor puts on it (a decoration's: blocks selected) are left as they are: only its kind's changed.
+		for (const name of [...this.dom.classList]) if (name.startsWith('callout-') && name !== `callout-${kind}`) this.dom.classList.remove(name);
+		this.dom.classList.add('callout', `callout-${kind}`);
 		this.dom.classList.toggle('is-folded', this.folded);
 		this.dom.classList.toggle('has-head', Boolean(title || fold || this.titleWanted || document.activeElement === this.title));
 		this.dom.dataset.kind = String(this.node.attrs.kind);
