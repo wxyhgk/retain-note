@@ -55,14 +55,18 @@ export function blockAddress(node: ProseNode): string | null {
 	return /^https?:\/\/\S+$/iu.test(first) ? first : null;
 }
 
-/** Puts `markdown`'s blocks in place of the block at `pos`; one drawn whole (a card, a player) is selected. */
+/**
+ * Puts `markdown`'s blocks in place of the block at `pos`; one drawn whole (a card, a player) is selected, a line (a
+ * link mention in it) has the caret at its end, to write on.
+ */
 export function replaceBlock(view: EditorView, pos: number, markdown: string, parse: ParseMarkdown): boolean {
 	const node = view.state.doc.nodeAt(pos);
 	const parsed = parse(markdown);
 	if (!node || !parsed || parsed.childCount === 0) return false;
 	const tr = view.state.tr.replaceWith(pos, pos + node.nodeSize, parsed.content);
 	const first = tr.doc.nodeAt(pos);
-	tr.setSelection(first && NodeSelection.isSelectable(first) && first.isAtom ? NodeSelection.create(tr.doc, pos) : Selection.near(tr.doc.resolve(pos + 1)));
+	if (first?.isTextblock) tr.setSelection(TextSelection.create(tr.doc, pos + first.nodeSize - 1));
+	else tr.setSelection(first && NodeSelection.isSelectable(first) && first.isAtom ? NodeSelection.create(tr.doc, pos) : Selection.near(tr.doc.resolve(pos + 1)));
 	view.dispatch(tr.scrollIntoView());
 	view.focus();
 	return true;

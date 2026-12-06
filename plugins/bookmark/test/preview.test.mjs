@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { describePage, previewPage } from '../preview.mjs';
+import { createLinkMeta, describePage, pageIcon, previewPage } from '../preview.mjs';
 
 /** A fetch that answers each address with this response (a function of the request, or the body to send). */
 function fakeFetch(answers) {
@@ -62,4 +62,63 @@ test('what goes wrong is said, with the status a route answers', async () => {
 	// Not a page: only its address and site.
 	const pdf = fakeFetch({ 'https://a.org/p.pdf': () => new Response('%PDF', { headers: { 'content-type': 'application/pdf' } }) });
 	assert.deepEqual(await previewPage('https://a.org/p.pdf', pdf.fetch), { url: 'https://a.org/p.pdf', title: '', description: '', image: '', site: 'a.org' });
+});
+
+test('a bookmark is never read of this machine or its network', async () => {
+	const { fetch, asked } = fakeFetch({});
+	for (const address of ['http://localhost:4321/', 'http://127.0.0.1/', 'http://192.168.1.2/a', 'http://[::1]/', 'http://router/']) {
+		await assert.rejects(previewPage(address, fetch), { statusCode: 400 }, address);
+	}
+	assert.equal(asked.length, 0);
+});
+
+test('the icon a page names: the largest, an SVG first; else its apple-touch-icon; else /favicon.ico', () => {
+	const head = '<link rel="icon" sizes="16x16" href="/s.png"><link rel="shortcut icon" sizes="64x64" href="/l.png"><link rel="apple-touch-icon" href="/apple.png">';
+	assert.equal(pageIcon(head, 'https://a.org/x/y'), 'https://a.org/l.png');
+	assert.equal(pageIcon('<link rel="icon" type="image/svg+xml" href="i.svg"><link rel="icon" sizes="64x64" href="/l.png">', 'https://a.org/x/'), 'https://a.org/x/i.svg');
+	assert.equal(pageIcon('<link rel="apple-touch-icon" href="/apple.png">', 'https://a.org/'), 'https://a.org/apple.png');
+	assert.equal(pageIcon('<title>none</title>', 'https://a.org/p'), 'https://a.org/favicon.ico');
+});
+
+/** A name looked up: every one a public address, but those listed here. */
+const lookups = (names = {}) => async (host) => [{ address: names[host] ?? '93.184.216.34' }];
+
+test('a link mention’s page: its title, its site, its icon as a data: address; asked once', async () => {
+	const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
+	const { fetch, asked } = fakeFetch({
+		'https://example.com/a': () => new Response('<html><head><title>Example &amp; Co</title><meta property="og:site_name" content="Example"><link rel="icon" href="/i.png"></head></html>', { headers: { 'content-type': 'text/html' } }),
+		'https://example.com/i.png': () => new Response(png, { headers: { 'content-type': 'image/png' } }),
+	});
+	const linkMeta = createLinkMeta({ fetchPage: fetch, resolve: lookups() });
+	const meta = await linkMeta('https://example.com/a');
+	assert.deepEqual(meta, { url: 'https://example.com/a', title: 'Example & Co', site: 'Example', icon: `data:image/png;base64,${Buffer.from(png).toString('base64')}` });
+	assert.equal(asked[0].init.redirect, 'manual');
+	await linkMeta('https://example.com/a');
+	assert.equal(asked.length, 2, 'kept: not asked again');
+});
+
+test('a link mention is never read of this machine or its network: as written, by what its name leads to, after a redirect', async () => {
+	const { fetch, asked } = fakeFetch({
+		'https://jump.example/': () => new Response(null, { status: 302, headers: { location: 'http://127.0.0.1:4321/api' } }),
+	});
+	const linkMeta = createLinkMeta({ fetchPage: fetch, resolve: lookups({ 'inside.example': '10.0.0.7' }) });
+	for (const address of ['http://localhost:4321/', 'http://127.0.0.1/', 'http://10.1.2.3/', 'http://[::1]/', 'http://printer.local/', 'https://inside.example/']) {
+		await assert.rejects(linkMeta(address), { statusCode: 400 }, address);
+	}
+	assert.equal(asked.length, 0, 'none of them asked');
+	await assert.rejects(linkMeta('https://jump.example/'), { statusCode: 400 });
+	assert.deepEqual(asked.map((each) => each.url), ['https://jump.example/']);
+	await assert.rejects(linkMeta('file:///etc/passwd'), { statusCode: 400 });
+});
+
+test('a link mention’s page not read (offline): said so, and not asked again for ten minutes', async () => {
+	let now = 0;
+	const { fetch, asked } = fakeFetch({});
+	const linkMeta = createLinkMeta({ fetchPage: fetch, resolve: lookups(), now: () => now });
+	await assert.rejects(linkMeta('https://offline.example/'), { message: '连不上 offline.example，检查一下网络' });
+	await assert.rejects(linkMeta('https://offline.example/'));
+	assert.equal(asked.length, 1);
+	now += 11 * 60_000;
+	await assert.rejects(linkMeta('https://offline.example/'));
+	assert.equal(asked.length, 2);
 });

@@ -350,7 +350,7 @@
 - **测试**：`tests/e2e/block-keys.spec.ts`、`tests/e2e/typing.spec.ts`
 
 ### 粘贴网址
-- **怎么用**：网址粘在选中的文字上，文字变成链接；单独粘贴是一个链接；博客文章的地址变成以文章标题为字的链接。空的一行里单独粘一个网址，下面弹出小菜单（视频播放器、网页书签、保持链接，见 [plugins.md](plugins.md)），↩ 选、Esc 或接着打字保持链接；单独一行的链接在块菜单「转换成」里也能变。
+- **怎么用**：网址粘在选中的文字上，文字变成链接；单独粘贴是一个链接；博客文章的地址变成以文章标题为字的链接。空的一行里单独粘一个网址，下面弹出小菜单（视频播放器、嵌入、网页书签、提及、保持链接，见 [plugins.md](plugins.md)），↩ 选、Esc 或接着打字保持链接；单独一行的链接在块菜单「转换成」里也能变。
 - **代码**：`src/retainnote/editor/smart-paste.ts`（`ownArticlePath`）、`src/retainnote/editor/link-embeds.ts`
 - **测试**：`tests/e2e/paste.spec.ts`、`tests/e2e/link-embeds.spec.ts`
 

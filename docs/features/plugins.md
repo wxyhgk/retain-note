@@ -200,9 +200,14 @@
 ## 其他块和工具
 
 ### 网页书签（bookmark）
-- **怎么用**：斜杠菜单「网页书签」，填一个网址或 DOI，RetainNote 读一次网页（DOI 问 doi.org），显示成带标题、简介、图片的卡片，读到的写进文章；「改网址」换一个。也可以把网址单独贴在一行，在弹出的小菜单里选「网页书签」。
+- **怎么用**：斜杠菜单「网页书签」，填一个网址或 DOI，RetainNote 读一次网页（DOI 问 doi.org；本机和内网的地址不读），显示成带标题、简介、图片的卡片，读到的写进文章；「改网址」换一个。也可以把网址单独贴在一行，在弹出的小菜单里选「网页书签」。
 - **代码**：`plugins/bookmark/retainnote.ts`、`plugins/bookmark/bookmark-block.ts`、`plugins/bookmark/bookmark.mjs`、`plugins/bookmark/server.mjs`、`plugins/bookmark/preview.mjs`
 - **测试**：`tests/e2e/bookmark.spec.ts`、`tests/e2e/link-embeds.spec.ts`；`plugins/bookmark/test/bookmark.test.ts`、`plugins/bookmark/test/preview.test.mjs`
+
+### 提及：句子里的网页（bookmark）
+- **怎么用**：把网址单独贴在一行，弹出的小菜单里选「提及」（在「网页书签」后面），变成行内的一小块：网站的图标加网页标题，光标停在它后面接着写；只有一个链接的一行，块菜单「转换成」里也有「提及」。点它在浏览器里打开。文件里是普通的 Markdown 链接，链接的 title 写着 `mention`：`[网页标题](https://… "mention")`，别的软件里就是一个链接；博客上也是普通链接（去掉了这个 title）。标题在做成提及时读一次、写进链接的字；图标每次显示时问 RetainNote 的服务器（读网页的 `<link rel="icon">`，转成 `data:` 地址，存一天，读不到的十分钟内不再问），浏览器不直接连那个网站。本机和内网的地址（localhost、127.0.0.1、192.168.x、10.x、Tailscale……，名字解析到这些的、跳转过去的也算）不读。没网时字是网站的域名，图标是一个地球。
+- **代码**：`plugins/bookmark/link-mention.ts`（`mentionSchema`、`MentionView`、`mentionMarkdown`）、`plugins/bookmark/preview.mjs`（`createLinkMeta`、`pageIcon`）、`plugins/bookmark/server.mjs`（`GET /bookmark/meta`）、`packages/markdown/plugins/remark-link-mentions.mjs`（博客）、`src/retainnote/editor/link-embeds.ts`；照 Ramet 的 `link-mention.ts`、`link-meta.ts`、`link-paste.ts`、`server/src/link-preview.ts`
+- **测试**：`tests/e2e/link-mention.spec.ts`、`tests/e2e/link-embeds.spec.ts`；`plugins/bookmark/test/link-mention.test.ts`、`plugins/bookmark/test/preview.test.mjs`
 
 ### 视频：B 站、YouTube（video）
 - **怎么用**：斜杠菜单「视频」贴一个 B 站或 YouTube 链接（b23.tv 短链接也行），显示成它们的播放器；把视频链接单独贴在一行，弹出的小菜单第一项就是视频，回车即可。一行只有链接时，块菜单「转换成」也能在链接、视频、书签之间换。
