@@ -165,12 +165,21 @@ test('the AI is told at most the latest 10 notices not told yet; the older ones 
 	const session = new Session('c');
 	for (let at = 0; at < 14; at += 1) session.addItem({ kind: 'notified', id: `n${at}`, notice: 'job', title: `计算 ${at}`, body: '', at, inbox: `i${at}`, outcome: at % 2 ? 'sent' : 'here' });
 	session.addItem({ kind: 'notified', id: 'old', notice: 'job', title: '早就说过', body: '', at: 0, told: true });
+	session.addItem({ kind: 'notified', id: 'done', notice: 'ai-done', title: 'AI 做完了：另一条对话', body: '任务完成', at: 14, conversation: 'other' });
 	const { notices } = untoldNotices(session);
 	assert.equal(notices.length, NOTICES_TOLD);
 	assert.deepEqual(notices.map((notice) => notice.title), Array.from({ length: 10 }, (_, at) => `计算 ${at + 4}`));
 	assert.equal(notices[1].outcome, 'sent');
 	assert.ok(session.items.every((item) => item.told === true));
 	assert.deepEqual(untoldNotices(session), {});
+});
+
+test('AI turn-end cards stay in the timeline without being sent as prompt context', () => {
+	const session = new Session('c');
+	const done = { kind: 'notified', id: 'done', notice: 'ai-done', title: 'AI 回答完了：另一条对话', body: '回答摘要', at: 1, conversation: 'other' };
+	session.addItem(done);
+	assert.deepEqual(untoldNotices(session), {});
+	assert.deepEqual(session.items, [{ ...done, told: true }]);
 });
 
 test('a conversation marked as QQ’s (before 2026-12-04) is the assistant’s: marked anew, 「QQ 上的对话」 renamed 「助手」', async (t) => {

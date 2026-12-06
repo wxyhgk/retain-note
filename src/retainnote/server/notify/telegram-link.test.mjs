@@ -283,6 +283,22 @@ test('the owner’s words go to the 助手 from Telegram, the answer back to Tel
 	await until(() => tg.state.sent.slice(now).some((each) => /只认文字/u.test(each.text)), 'told');
 });
 
+test('AI completion reminders use Telegram and carry only the title', async (t) => {
+	const { tg, qq, qqLink, notifier, inbox, sessions } = await bound(t, { qq: true });
+	await qqLink.start();
+	await until(() => qqLink.channel().ready(), 'QQ ready');
+	const notice = { kind: 'ai-done', title: 'AI 做完了：查资料', body: '回答摘要', key: 'ai-done:c1:u1', conversation: 'c1' };
+	assert.equal(await notifier.send(notice), 'sent');
+	assert.deepEqual(tg.state.sent.map(({ chat_id, text }) => [chat_id, text]), [['42', notice.title]]);
+	assert.equal(qq.state.sent.length, 0);
+	assert.equal(sessions.size, 0);
+	assert.deepEqual((await inbox.list()).items[0].channels, ['telegram']);
+
+	await notifier.set({ kinds: { 'ai-done': false } });
+	assert.equal(await notifier.send({ ...notice, key: 'ai-done:c1:u2' }), 'off');
+	assert.equal(tg.state.sent.length, 1);
+});
+
 test('a test from the settings goes to Telegram only; notices say where they went', async (t) => {
 	const { tg, qq, qqLink, notifier, inbox, sessions } = await bound(t, { qq: true });
 	await qqLink.start();

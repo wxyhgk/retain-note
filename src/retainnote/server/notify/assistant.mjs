@@ -20,11 +20,9 @@ import { answerOf, answerOfTurn, commandOf, cut, helpText, noticeText, waitingOf
  *   `ai-done:<conversation>:<user item>`, as the notices of each turn over have, so it goes once).
  *
  * Each channel is one of the Notifier's: it takes a connection test, the answers and the AI's waiting of what was
- * asked from it, and what is meant for the phone (`push`: 帮我留意's findings); the RetainNote's ordinary notices are
- * not sent there. Every notice kept in 消息 (notice-inbox.mjs: whatever became of it) is put in the conversation as it
- * comes (`notified`, with its inbox item and what became of it): the 助手 page (the conversation, opened from the
- * left column) is where the author reads them, and its AI knows what 「刚才那个」 is (`untoldNotices`). Not those of
- * the conversation itself (its own turns over).
+ * asked from it, and what is meant for the phone (`push`: 帮我留意's findings). Telegram also takes a title-only
+ * reminder when an AI turn ends. Notices kept in 消息 (notice-inbox.mjs) are shown in the 助手 timeline as
+ * `notified` cards, excluding notices about the 助手 conversation itself. `untoldNotices` supplies context for later turns.
  */
 
 /** The conversation last told of is gone on with from the phone within this. */
@@ -130,14 +128,21 @@ export class Assistant {
 	 */
 	addChannel(channel) {
 		this.#channels.set(channel.name, channel);
+		/** @param {import('./notifier.mjs').Notice} notice */
+		const completionReminder = (notice) => channel.name === 'telegram' && notice.kind === 'ai-done' && notice.force !== true;
 		const notifierChannel = {
 			name: channel.name,
 			ready: () => channel.ready(),
 			accepts: (notice) => notice.kind === 'test'
 				|| notice.push === true
+				|| completionReminder(notice)
 				|| (notice.kind === 'ai-done' && notice.force === true && this.#asked.get(notice.key)?.via === channel.name)
 				|| (notice.kind === 'ai-waiting' && this.#askedFrom.get(notice.conversation) === channel.name),
 			send: async (notice) => {
+				if (completionReminder(notice)) {
+					await channel.send(notice.title);
+					return;
+				}
 				if (notice.conversation) this.#about = { id: notice.conversation, at: this.now() };
 				const session = notice.conversation ? await this.conversations.find(notice.conversation).catch(() => null) : null;
 				let shown = notice;
@@ -487,8 +492,8 @@ export const NOTICES_TOLD = 10;
 
 /**
  * The notices put in `session` since its agent was last told (`notified` items not `told`): marked told, the latest
- * `NOTICES_TOLD` given to tell it with what is said now (AgentSessions' `beforeTurn`: PromptContext `notices`), so
- * that a day of them does not fill what it is told. None: nothing.
+ * `NOTICES_TOLD` given with what is said now (AgentSessions' `beforeTurn`: PromptContext `notices`).
+ * AI turn-end cards are for the timeline and do not count toward that limit.
  * @param {{ items: Array<Record<string, any>>, putItem(item: Record<string, any>): void }} session
  */
 export function untoldNotices(session) {
@@ -501,7 +506,9 @@ export function untoldNotices(session) {
 			// Gone meanwhile.
 		}
 	}
-	return { notices: untold.slice(-NOTICES_TOLD).map((item) => ({ kind: item.notice, title: item.title, body: item.body ?? '', at: item.at, conversation: item.conversation ?? null, page: item.page ?? null, ...(item.outcome ? { outcome: item.outcome } : {}) })) };
+	const context = untold.filter((item) => item.notice !== 'ai-done').slice(-NOTICES_TOLD);
+	if (!context.length) return {};
+	return { notices: context.map((item) => ({ kind: item.notice, title: item.title, body: item.body ?? '', at: item.at, conversation: item.conversation ?? null, page: item.page ?? null, ...(item.outcome ? { outcome: item.outcome } : {}) })) };
 }
 
 /** Once the turn going on in `session` is over: what went wrong, if something did. */
