@@ -20,8 +20,9 @@ import { answerOf, answerOfTurn, commandOf, cut, helpText, noticeText, waitingOf
  *   `ai-done:<conversation>:<user item>`, as the notices of each turn over have, so it goes once).
  *
  * Each channel is one of the Notifier's: it takes a connection test, the answers and the AI's waiting of what was
- * asked from it, and what is meant for the phone (`push`: 帮我留意's findings). Telegram also takes a title-only
- * reminder when an AI turn ends. Notices kept in 消息 (notice-inbox.mjs) are shown in the 助手 timeline as
+ * asked from it, and what is meant for the phone (`push`: 帮我留意's findings). QQ also takes regular notifications
+ * under the author's notification settings. Both channels receive title-only AI completion reminders. Notices kept
+ * in 消息 (notice-inbox.mjs) are shown in the 助手 timeline as
  * `notified` cards, excluding notices about the 助手 conversation itself. `untoldNotices` supplies context for later turns.
  */
 
@@ -129,25 +130,32 @@ export class Assistant {
 	addChannel(channel) {
 		this.#channels.set(channel.name, channel);
 		/** @param {import('./notifier.mjs').Notice} notice */
-		const completionReminder = (notice) => channel.name === 'telegram' && notice.kind === 'ai-done' && notice.force !== true;
+		const completionReminder = (notice) => notice.kind === 'ai-done' && notice.force !== true;
 		const notifierChannel = {
 			name: channel.name,
 			ready: () => channel.ready(),
-			accepts: (notice) => notice.kind === 'test'
-				|| notice.push === true
-				|| completionReminder(notice)
-				|| (notice.kind === 'ai-done' && notice.force === true && this.#asked.get(notice.key)?.via === channel.name)
-				|| (notice.kind === 'ai-waiting' && this.#askedFrom.get(notice.conversation) === channel.name),
+			accepts: (notice) => {
+				if (notice.kind === 'test' || notice.push === true) return true;
+				if (notice.kind === 'ai-done' && notice.force === true) return this.#asked.get(notice.key)?.via === channel.name;
+				const source = notice.kind === 'ai-waiting' ? this.#askedFrom.get(notice.conversation) : null;
+				if (source) return source === channel.name;
+				return channel.name === 'qq' || (channel.name === 'telegram' && completionReminder(notice));
+			},
 			send: async (notice) => {
 				if (completionReminder(notice)) {
 					await channel.send(notice.title);
 					return;
 				}
-				if (notice.conversation) this.#about = { id: notice.conversation, at: this.now() };
+				const asked = notice.key ? this.#asked.get(notice.key) : null;
+				const waitingHere = notice.kind === 'ai-waiting' && this.#askedFrom.get(notice.conversation) === channel.name;
+				if (notice.kind === 'ai-waiting' && !waitingHere) {
+					await channel.send(`${notice.title}\n${t('这个问题要在 RetainNote 里回答。')}`);
+					return;
+				}
+				if (notice.conversation && (waitingHere || asked?.via === channel.name)) this.#about = { id: notice.conversation, at: this.now() };
 				const session = notice.conversation ? await this.conversations.find(notice.conversation).catch(() => null) : null;
 				let shown = notice;
 				// The answer to what was asked from there: whole (cut), whoever told of the turn being over.
-				const asked = notice.key ? this.#asked.get(notice.key) : null;
 				if (asked && session) {
 					this.#asked.delete(notice.key);
 					const answer = answerOfTurn(session.items, asked.item);
@@ -239,7 +247,7 @@ export class Assistant {
 				const waiting = waitingOf(this.#live(about));
 				if (!waiting) continue;
 				const answer = answerOf(text, waiting);
-				if (answer?.retainnote) return await reply(t('这个问题要在 RetainNote 里回答。'));
+				if (answer && (answer.retainnote || !this.#askedFrom.has(about))) return await reply(t('这个问题要在 RetainNote 里回答。'));
 				if (answer) return await reply(this.#answer(about, waiting, answer));
 				break;
 			}
