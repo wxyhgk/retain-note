@@ -172,7 +172,17 @@ const calloutFoldPlugin = new Plugin<DecorationSet>({
 		},
 	},
 	props: {
-		decorations: (state) => calloutFoldKey.getState(state),
+		// Besides the folds: the callouts the caret is in (`has-caret`), whose empty blocks are shown to be written in.
+		decorations: (state) => {
+			const folds = calloutFoldKey.getState(state) ?? DecorationSet.empty;
+			const { $head } = state.selection;
+			const holding: Decoration[] = [];
+			for (let depth = $head.depth; depth > 0; depth -= 1) {
+				const node = $head.node(depth);
+				if (node.type.name === CALLOUT_TYPE) holding.push(Decoration.node($head.before(depth), $head.after(depth), { class: 'has-caret' }));
+			}
+			return holding.length ? folds.add(state.doc, holding) : folds;
+		},
 	},
 });
 
@@ -295,6 +305,19 @@ class CalloutView implements NodeView {
 		this.contentDOM.className = 'callout-body';
 		main.append(this.head, this.contentDOM);
 		this.dom.append(this.icon, main);
+		// A titled one with nothing in it yet shows its title only: a press on it, off the title, the icon and the
+		// arrow (its edge, below the title), puts the caret in it to write.
+		this.dom.addEventListener('mousedown', (event) => {
+			const target = event.target as Element | null;
+			if (!this.dom.classList.contains('is-empty-body') || this.dom.classList.contains('has-caret') || !this.view.editable) return;
+			if (!target || target.closest('input, button, .callout-icon') || this.contentDOM.contains(target)) return;
+			const pos = this.getPos();
+			if (pos === undefined) return;
+			event.preventDefault();
+			const { state } = this.view;
+			this.view.dispatch(state.tr.setSelection(TextSelection.near(state.doc.resolve(pos + 1), 1)));
+			this.view.focus();
+		});
 		this.draw();
 	}
 
@@ -335,6 +358,8 @@ class CalloutView implements NodeView {
 		for (const name of [...this.dom.classList]) if (name.startsWith('callout-') && name !== `callout-${kind}`) this.dom.classList.remove(name);
 		this.dom.classList.add('callout', `callout-${kind}`);
 		this.dom.classList.toggle('is-folded', this.folded);
+		const first = this.node.firstChild;
+		this.dom.classList.toggle('is-empty-body', this.node.childCount === 1 && Boolean(first?.isTextblock) && first!.content.size === 0);
 		this.dom.classList.toggle('has-head', Boolean(title || fold || this.titleWanted || document.activeElement === this.title));
 		this.dom.dataset.kind = String(this.node.attrs.kind);
 		this.dom.dataset.fold = fold;

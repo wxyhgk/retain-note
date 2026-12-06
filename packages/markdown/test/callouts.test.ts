@@ -67,6 +67,8 @@ test('callouts read by the editor are written back exactly: GitHub’s, Obsidian
 		'> [!NOTE] 标题里有 a\\*b 和 [链接](https://example.com)\n> 内容。\n',
 		'> [!caution]-\n> 只有折叠标记。\n',
 		'> [!TIP]\n',
+		'> [!success] 成功\n> 下一行\n',
+		'> [!NOTE]\n> 下一行\n> 再一行\n',
 		'- 列表里\n\n  > [!TIP] 标题\n  > 内容\n',
 		'> [!NOTE] 外层\n> 外层内容。\n>\n> > [!bug]- 里层\n> > 里层内容。\n',
 		'> 普通引用。\n',
@@ -116,4 +118,20 @@ test('takeCalloutMarker (Notion): the kind, an alias as its kind; a title kept a
 	const quote = (unified().use(remarkParse).parse('> [!error] 出错了\n> 看日志。\n') as unknown as { children: Array<{ children: Node[] }> }).children[0]!;
 	assert.equal(takeCalloutMarker(quote as never), 'danger');
 	assert.deepEqual(quote.children.map((child) => child.children!.map((inline) => inline.type)), [['strong'], ['text']]);
+});
+
+test('the title is the rest of the marker’s own line: the paragraph’s next lines begin what the callout holds', async () => {
+	const [titled] = read('> [!success] 成功\n> 下一行\n> 再一行\n').children!;
+	assert.equal(titled!.title, '成功');
+	assert.deepEqual(titled!.children!.map((child) => child.type), ['paragraph']);
+	assert.equal(titled!.children![0]!.children![0]!.value, '下一行\n再一行');
+	const [untitled] = read('> [!NOTE]\n> 下一行\n').children!;
+	assert.equal(untitled!.title, '');
+	assert.equal(untitled!.children![0]!.children![0]!.value, '下一行');
+	// On the blog too: the title, then the next line as the first paragraph.
+	assert.equal(
+		(await render('> [!success] 成功\n> 下一行\n')).replace(/\n/gu, ''),
+		'<aside class="callout callout-success" role="note" aria-label="成功"><span class="callout-icon" aria-hidden="true">✅</span><div class="callout-body"><div class="callout-title">成功</div><p>下一行</p></div></aside>',
+	);
+	assert.match((await render('> [!NOTE]\n> 下一行\n')).replace(/\n/gu, ''), /<div class="callout-body"><p>下一行<\/p><\/div>/u);
 });

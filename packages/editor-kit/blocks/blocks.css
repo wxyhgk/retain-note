@@ -32,6 +32,10 @@
 .block-editor .callout-fold:hover { background: rgba(var(--gray), 0.12); }
 .block-editor .callout.is-folded > .callout-main > .callout-head .callout-title { margin-bottom: 0; }
 .block-editor .callout.is-folded > .callout-main > .callout-body { display: none; }
+/* A titled one with nothing under its title (`> [!danger] 危险`): the title only, till the caret goes in (a press on it, ↩ in the title). */
+.block-editor .callout.has-head.is-empty-body:not(.has-caret) > .callout-main > .callout-body { height: 0; overflow: hidden; }
+.block-editor .callout.has-head.is-empty-body:not(.has-caret) > .callout-main > .callout-head .callout-title { margin-bottom: 0; }
+.block-editor .callout.has-head.is-empty-body:not(.has-caret) { cursor: text; }
 /* The menu of a callout's icon: its kind, whether it folds, a title. */
 .callout-menu { position: fixed; z-index: 70; box-sizing: border-box; width: 300px; padding: 4px 8px 8px; border-radius: var(--retainnote-radius-lg, 10px); background: var(--surface-raised, var(--surface)); box-shadow: var(--retainnote-shadow-pop, var(--box-shadow)); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption, 12px); }
 .callout-menu-heading { margin: 8px 4px 4px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption, 12px); font-weight: 500; }

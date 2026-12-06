@@ -117,3 +117,25 @@ test('folded or opened on this screen is kept in this browser, not in the articl
 	await expect(editor(page).locator('aside.callout').nth(1)).not.toHaveClass(/is-folded/);
 	expect(savedMarkdown()).toContain('> [!TIP]+ 会折起来\n> 折起来的内容。\n\n> [!NOTE]- 会打开\n> 打开的内容。\n');
 });
+
+test('a titled callout with nothing under its title shows the title only; a press below it, or ↩ in the title, writes in it', async ({ page }) => {
+	appendToFixture('\n> [!danger] 危险\n\n> [!success] 成功\n> 下一行就是正文。\n');
+	await openRetainNote(page);
+	const danger = editor(page).locator('aside.callout').first();
+	const success = editor(page).locator('aside.callout').nth(1);
+	await expect(success.locator('.callout-title')).toHaveValue('成功');
+	await expect(success.locator('.callout-body')).toHaveText('下一行就是正文。');
+	await expect(danger).toHaveClass(/is-empty-body/);
+	expect((await danger.locator('.callout-body').boundingBox())?.height ?? 0).toBeLessThan(2);
+	// Only the title's line and the box round it.
+	expect((await danger.boundingBox())!.height).toBeLessThan((await success.boundingBox())!.height - 10);
+
+	await danger.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+	const box = (await danger.boundingBox())!;
+	await page.mouse.click(box.x + box.width / 2, box.y + box.height - 4);
+	await expect(danger).toHaveClass(/has-caret/);
+	await page.keyboard.type('别碰。');
+	await expect(danger.locator('.callout-body')).toHaveText('别碰。');
+	await expect(danger).not.toHaveClass(/is-empty-body/);
+	expect(await save(page)).toContain('> [!danger] 危险\n> 别碰。\n\n> [!success] 成功\n> 下一行就是正文。\n');
+});
