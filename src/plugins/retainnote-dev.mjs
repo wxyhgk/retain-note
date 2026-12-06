@@ -137,7 +137,7 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 			});
 			const articleFiles = new ArticleFiles(articles, manager);
 			// Page templates: the notes' templates/; the browser tests' beside their copy of blog/.
-			const templates = new ArticleTemplates(testBlogRoot ? resolve(testBlogRoot, '.retainnote-templates') : resolve(notes, 'templates'));
+			const templates = ArticleTemplates.forNotes(notes, testBlogRoot);
 			const articleGit = new ArticleGit(blogRoot);
 			const library = new ArticleLibrary(blogRoot, articles);
 			const watcher = new BlogWatcher(blogRoot);

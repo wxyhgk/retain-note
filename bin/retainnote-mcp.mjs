@@ -106,7 +106,7 @@ const notesTools = [
 	},
 ];
 const panelNoteOperations = new Set([
-	'list_pages', 'page_tree', 'search_pages', 'search_passages', 'backlinks', 'read_page', 'read_database', 'preview_page',
+	'list_pages', 'page_tree', 'search_pages', 'search_passages', 'backlinks', 'read_page', 'read_database', 'preview_page', 'list_templates',
 ]);
 const tools = panelReadOnly ? [...controls.filter(({ name }) => name !== 'control_write'), ...OPERATIONS.filter(({ name }) => panelNoteOperations.has(name))]
 	: controlsOnly ? controls

@@ -226,7 +226,7 @@
 ## 模板、导入导出
 
 ### 用模板新建（从模板新建）
-- **怎么用**：左栏顶上「新建页面」左边的模板按钮，或右键（触屏长按）「新建页面」、「页面」旁的 ＋，或 ⌘K `>从模板新建…`，打开「从模板新建」：左边按名字（拼音、首字母也行）找，分「我的模板」「内置模板」两组，每个有名字和一句说明；右边（手机上在下面）是选中那个按现在填好的样子；回车、点一下就新建一页（手机上第一下看预览，再点一下新建）。⌘K 打 `>` 和模板名直接选「新建：计算记录」这样的一项也行。模板里的 `{{date}}`、`{{time}}`、`{{datetime}}`、`{{year}}`、`{{month}}`、`{{day}}`、`{{weekday}}`、`{{title}}` 在新建时填好，模板头上的 `tags:` 成了新页面的标签。我的模板是笔记文件夹 `templates/` 里的 `.md`。
+- **怎么用**：左栏顶上「新建页面」左边的模板按钮，或右键（触屏长按）「新建页面」、「页面」旁的 ＋，或 ⌘K `>从模板新建…`，打开「从模板新建」：左边按名字（拼音、首字母也行）找，分「我的模板」「内置模板」两组，每个有名字和一句说明；右边（手机上在下面）是选中那个按现在填好的样子；回车、点一下就新建一页（手机上第一下看预览，再点一下新建）。⌘K 打 `>` 和模板名直接选「新建：计算记录」这样的一项也行。模板里的 `{{date}}`、`{{time}}`、`{{datetime}}`、`{{year}}`、`{{month}}`、`{{day}}`、`{{weekday}}`、`{{title}}` 在新建时填好，模板头上的 `tags:` 成了新页面的标签。AI 也可用 `list_templates` 查模板，再用 `create_page` 的 `template` 参数按模板建页，并显式覆盖标题、正文和标签。我的模板是笔记文件夹 `templates/` 里的 `.md`。
 - **内置模板**：实验/计算记录、文献笔记、组会记录、周报、读书笔记、项目计划（写给做计算化学、物理的人：待办、提示块、公式、日期和标签），跟着 RetainNote 走、只读，不写进笔记文件夹；选中一个点「复制为我的模板」，原样（`{{…}}` 不填）复制成 `templates/<名字>.md`，在那里改。周报、读书笔记、项目计划和这个选择框照 Ramet 的 `templates-builtin.ts`、`TemplatePicker.tsx`。
 - **代码**：`src/retainnote/shell/dialogs/TemplatePicker.tsx`、`template-preview.ts`（预览）、`src/retainnote/wiring/templates.ts`（`newFromTemplate`）、`src/retainnote/wiring/quick-commands.ts`、`src/retainnote/wiring/pages.ts`（`newFromTemplate`）、`src/retainnote/server/articles/templates.mjs`、`src/retainnote/server/articles/builtin-templates/`
 - **测试**：`tests/e2e/template-picker.spec.ts`、`tests/e2e/templates.spec.ts`；`src/retainnote/server/articles/templates.test.mjs`

@@ -8,6 +8,7 @@ import { DEFAULT_ARTICLE_VIEWS, readMoleculeViews, writeMoleculeView } from '../
 import { articleBundlePaths, assertArticleSlug, resolveInside, RetainNotePathError } from '../../../articles/bundle-paths.mjs';
 import { ARTICLE_FOLDERS, SLUG_PATTERN } from '@blog/markdown/articles/rules.mjs';
 import { findArticleLinks, relinkArticle, retitleArticleLinks } from '@blog/markdown/articles/article-links.mjs';
+import { articlePath } from '@blog/markdown/articles/article-references.mjs';
 import { relinkDatabases } from '@blog/database/blocks.mjs';
 import { parseBibtex } from '@blog/markdown/references/bibtex.mjs';
 import { ArticleValidationError, articleMacros, articleProblems, articleProperties, articleSummary, createArticleSource, localDay } from '../../../articles/schemas.mjs';
@@ -272,12 +273,12 @@ export class ArticleRepository {
 	 * page it is under links to it at its end (as Notion's page block; a
 	 * database's rows not: its table lists them), what that page was kept first.
 	 */
-	async create({ slug, title, parent = '', body = '', files = [], type = '', kind = '', link = false, description, tags, props }) {
+	async create({ slug, title, parent = '', body = '', files = [], type = '', kind = '', link = false, description, tags, props, order, icon, heroImage }) {
 		assertArticleSlug(slug);
 		if (parent) assertArticleSlug(parent);
 		if (typeof body !== 'string' || !Array.isArray(files)) throw new ArticleValidationError(t('新页面的内容无效'));
 		const paths = articleBundlePaths(this.blogRoot, slug);
-		const source = createArticleSource({ title, parent, body, type, kind, description, tags, props });
+		const source = createArticleSource({ title, parent, body, type, kind, description, tags, props, order, icon, heroImage });
 		// Making the folder is taking the name: two made at once, one of them is refused.
 		try {
 			await mkdir(paths.directory);
@@ -293,7 +294,10 @@ export class ArticleRepository {
 			]);
 			// The RetainNote's own page (disk-backups.mjs: not one made outside it).
 			toldWritten(paths.markdown, source);
-			if (parent) await this.#copyParentFiles(parent, paths.directory, body, files);
+			if (parent) {
+				const cover = heroImage ? articlePath(heroImage) : null;
+				await this.#copyParentFiles(parent, paths.directory, body, cover ? [...files, cover] : files);
+			}
 		} catch (error) {
 			// Not half an article.
 			await rm(paths.directory, { recursive: true, force: true }).catch(() => {});

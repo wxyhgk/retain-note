@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -36,6 +36,18 @@ test('templates listed by name; one rendered for a page made now; none there, an
 	assert.equal((await templates.render('journal', { now: at, title: '自己起的' })).title, '自己起的');
 	await assert.rejects(templates.render('none'), /没有模板/u);
 	await assert.rejects(templates.render('../x'), /无效/u);
+});
+
+test('lists only regular user templates and never follows symbolic links', async (t) => {
+	const { folder, templates } = await fixture(t);
+	await mkdir(join(folder, 'templates'));
+	await writeFile(join(folder, 'templates', 'good.md'), '正文');
+	await writeFile(join(folder, 'outside.md'), '外部');
+	await symlink(join(folder, 'outside.md'), join(folder, 'templates', 'linked.md'));
+	await symlink(join(folder, 'outside.md'), join(folder, 'templates', 'loop.md'));
+	assert.deepEqual((await templates.list()).filter(({ builtin }) => !builtin).map(({ id }) => id), ['good']);
+	await assert.rejects(templates.render('linked'), /没有模板/u);
+	await assert.rejects(templates.render('loop'), /没有模板/u);
 });
 
 test('a page kept as a template: a new file each time, its pictures left out', async (t) => {
