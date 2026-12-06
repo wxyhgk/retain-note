@@ -297,6 +297,8 @@ export async function monitorInterests(path, tick, report, { signal } = {}) {
 		changed = true;
 		wake?.();
 	});
+	// Out of watches (EMFILE) or the folder gone: it still checks on its own times, just not woken by an edit.
+	watcher.on('error', () => watcher.close());
 	const stop = () => wake?.();
 	signal?.addEventListener('abort', stop, { once: true });
 	try {

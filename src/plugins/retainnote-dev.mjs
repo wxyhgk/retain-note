@@ -296,6 +296,11 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 				try {
 					const appsWatcher = watch(folder, { recursive: true }, (_event, name) => refreshApp(String(name ?? '').split(sep, 1)[0]));
 					appsWatcher.unref?.();
+					// The folder gone, or the Mac out of watches (EMFILE): the apps no longer followed, the server kept going.
+					appsWatcher.on('error', (error) => {
+						appsWatcher.close();
+						server.config.logger.warn(String(error));
+					});
 					appsWatchers.push(appsWatcher);
 					return true;
 				} catch (error) {
@@ -314,6 +319,7 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 					}).catch((error) => server.config.logger.warn(String(error)));
 				});
 				parent.unref?.();
+				parent.on('error', () => parent.close());
 				appsWatchers.push(parent);
 			}
 			// A project app's development server's live line (its HMR), under its address.
