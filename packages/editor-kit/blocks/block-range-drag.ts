@@ -576,9 +576,11 @@ const blockRangeProse = (setup: Setup) => $prose(
 				// blocks kept. A block drawn by its own view (a chart, a code block, a calculation) holds no caret, and the
 				// browser's is wherever focus left it (the page's first line, the menu closed with Esc): read, it let go of the
 				// blocks, and ⌘C copied that first line instead.
-				createSelectionBetween(view) {
+				// Only for the browser's selection read back: a drop or a paste asks this too, for the document it changed,
+				// where the blocks selected before are not (the selection would not fit it: the drop threw, nothing dropped).
+				createSelectionBetween(view, $anchor) {
 					const { selection } = view.state;
-					if (!(selection instanceof BlockRangeSelection)) return null;
+					if (!(selection instanceof BlockRangeSelection) || $anchor.doc !== view.state.doc) return null;
 					const now = Date.now();
 					return now - pressedAt > 600 && now - movedAt > 600 ? selection : null;
 				},
