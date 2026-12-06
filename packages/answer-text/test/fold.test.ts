@@ -374,3 +374,49 @@ describe('parts opened in place (as TextFold’s reader opens a paragraph clicke
 		assert.deepEqual(fold(md, 1, {}, new Set()).originals!.map((each) => each.key), ['h0', 'u0', 'u1', 'u3', 'b3', 'h4', 'u4']);
 	});
 });
+
+describe('an answer in many short paragraphs and lists (as Qwen writes: each folded by its sentences, nothing went)', () => {
+	const md = [
+		'## 问题原因',
+		'启动时报错是因为 databases.mjs 里用了 articleSummary，但没有导入它。',
+		'这个函数在迁移旧数据库时才会被调用，所以平时不容易发现。',
+		'## 修改内容',
+		'- 在文件开头补上导入。\n- 给迁移函数加了一个单元测试。\n- 删掉了一个没有用到的变量。\n- 改了一处注释。\n- 更新了文档。',
+		'## 验证结果',
+		'单元测试全部通过，一共 989 个。',
+		'重启服务器以后，日志里不再出现这条错误。',
+		'如果还有别的地方报错，可以把日志发给我。',
+	].join('\n\n');
+	const cut = cutAnswer(md);
+
+	test('worth folding now: 简述 keeps a run’s first paragraph, the rest folded into it, and three of a list’s items', () => {
+		const brief = render(cut, ruleLadder(cut), 3, new Set(), { marker: FOLDED_MARK });
+		assert.ok(worthFolding(md, brief.text), brief.text);
+		assert.ok(brief.text.includes(`但没有导入它。${FOLDED_MARK}`), brief.text);
+		assert.ok(!brief.text.includes('平时不容易发现'));
+		assert.ok(brief.text.includes(`- 删掉了一个没有用到的变量。${FOLDED_MARK}`), brief.text);
+		assert.ok(!brief.text.includes('更新了文档'));
+		// What the last kept stands for: it and those folded into it, as written.
+		assert.equal(brief.originals!.find((each) => each.folded.startsWith('单元测试'))!.original, '单元测试全部通过，一共 989 个。\n\n重启服务器以后，日志里不再出现这条错误。\n\n如果还有别的地方报错，可以把日志发给我。');
+	});
+
+	test('关键句 keeps two of a run; 要点 two of a list’s items', () => {
+		const key = render(cut, ruleLadder(cut), 2).text;
+		assert.ok(key.includes('重启服务器以后') && !key.includes('把日志发给我'), key);
+		assert.ok(key.includes('更新了文档'), 'a list whole at 关键句');
+		const points = render(cut, ruleLadder(cut), 4).text;
+		assert.ok(points.includes('- 给迁移函数加了一个单元测试。…') && !points.includes('删掉了'), points);
+	});
+
+	test('the one standing for the rest opened: the run as it was', () => {
+		const key = `u${cut.units.find((unit) => unit.sentences[0]?.startsWith('单元测试'))!.id}`;
+		const opened = render(cut, ruleLadder(cut), 3, new Set([key])).text;
+		assert.ok(opened.includes('单元测试全部通过，一共 989 个。\n\n重启服务器以后，日志里不再出现这条错误。\n\n如果还有别的地方报错，可以把日志发给我。'), opened);
+	});
+
+	test('a paragraph of several sentences begins a run, not joins one: long paragraphs fold as they did', () => {
+		const long = '第一段先说要点。再解释一句。\n\n第二段也有两句。这是第二句。';
+		const folded = fold(long, 3);
+		assert.ok(folded.text.includes('第一段先说要点。…') && folded.text.includes('第二段也有两句。…'), folded.text);
+	});
+});

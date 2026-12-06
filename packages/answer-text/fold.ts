@@ -507,6 +507,41 @@ function blockLine(b: Block): string {
 	return t('⋯ 公式');
 }
 
+/**
+ * An answer written in many short paragraphs, a sentence each, and short lists (as some models write, Qwen's: 2026-12-06,
+ * its answers folded by their sentences kept 80–100% of them at 简述, and so were never folded): what a level keeps of a
+ * run of such paragraphs (关键句 two, 简述 and 要点 the first) and of a list's items (简述 three, 要点 two), the last
+ * kept standing for the rest. Folded only when at least this many go (one paragraph; two items: one item hidden behind a
+ * mark is no shorter to read).
+ */
+const KEEP_PARAS: Partial<Record<number, number>> = { 2: 2, 3: 1, 4: 1 };
+const KEEP_ITEMS: Partial<Record<number, number>> = { 3: 3, 4: 2 };
+const MIN_FOLDED_ITEMS = 2;
+
+/** A paragraph of one sentence, said whole. */
+const oneSentence = (unit: Unit) => unit.kind === 'para' && unit.sentences.length === 1 && !unit.more;
+
+/**
+ * The runs of paragraphs one after another (nothing between them but the kept lines at the end: a heading, a list, code,
+ * a rule ends one), every one after the first a sentence alone: by each paragraph's block, the units of its run.
+ */
+function paraRuns(cut: Cut, byBlock: Map<number, Unit[]>): Map<number, Unit[]> {
+	const runs = new Map<number, Unit[]>();
+	let run: Unit[] | null = null;
+	cut.blocks.forEach((b, at) => {
+		if (b.kind === 'kept') return;
+		const unit = b.kind === 'para' ? byBlock.get(at)?.[0] : undefined;
+		if (!unit) {
+			run = null;
+			return;
+		}
+		if (run && oneSentence(unit)) run.push(unit);
+		else run = [unit];
+		runs.set(at, run);
+	});
+	return runs;
+}
+
 const headingText = (source: string) => plain(source.replace(/^\s{0,3}#{1,6}\s+/u, '').replace(/\s+#+\s*$/u, '').split('\n')[0] ?? '').trim();
 
 /**
@@ -549,12 +584,16 @@ export function render(cut: Cut, ladder: Ladder, level: number, open: ReadonlySe
 		opened.add(`b${at}`);
 		for (const unit of byBlock.get(at) ?? []) opened.add(`u${unit.id}`);
 	});
-	const said = (unit: Unit): string | null => {
+	/** A unit at the level; `more`: what follows it is folded into it (marked so, as its own words cut short are). */
+	const said = (unit: Unit, more = false): string | null => {
 		const rung = ladder.rungs[unit.id];
 		if (!rung) return null;
 		const [text, hidden] = level === 2 ? [rung.key, rung.cut.key] : level === 3 ? [rung.brief, rung.cut.brief] : [rung.takeaway, rung.cut.takeaway];
-		return text ? text + (hidden ? after(text) : '') : null;
+		return text ? text + (hidden || more ? after(text) : '') : null;
 	};
+	const runs = paraRuns(cut, byBlock);
+	const keepParas = KEEP_PARAS[level] ?? Infinity;
+	const keepItems = KEEP_ITEMS[level] ?? Infinity;
 	if (level <= 1) {
 		// As written; its parts known (what a level's change moves, where a click is).
 		cut.blocks.forEach((b, at) => {
@@ -594,9 +633,23 @@ export function render(cut: Cut, ladder: Ladder, level: number, open: ReadonlySe
 				case 'list': {
 					const units = byBlock.get(at) ?? [];
 					const lines: string[] = [];
+					// A long list: its first items, the last of them standing for the rest (opened, all of them).
+					const tops = units.filter((unit) => !unit.depth);
+					const trimmed = tops.length - keepItems >= MIN_FOLDED_ITEMS && !tops.some((unit) => opened.has(`u${unit.id}`));
 					units.forEach((unit, place) => {
 						if (unit.depth) return;
 						const key = `u${unit.id}`;
+						const rank = tops.indexOf(unit);
+						if (trimmed && rank >= keepItems) return;
+						if (trimmed && rank === keepItems - 1) {
+							const words = said(unit, true);
+							if (words !== null) {
+								const line = `${unit.marker} ${words}`;
+								lines.push(line);
+								originals.push({ folded: line, original: units.slice(place).map((each) => each.source).join('\n'), key });
+							}
+							return;
+						}
 						if (opened.has(key)) {
 							// Opened: the item as written, what is nested in it too (its own lines, its marker as it is).
 							lines.push(unit.source);
@@ -629,8 +682,18 @@ export function render(cut: Cut, ladder: Ladder, level: number, open: ReadonlySe
 						put(unit.source, unit.source, key, true);
 						break;
 					}
-					const words = said(unit);
+					// One of a run of short paragraphs: its first (two, at 关键句) standing for the rest, unless one is open.
+					const run = b.kind === 'para' ? runs.get(at) : undefined;
+					const rank = run ? run.indexOf(unit) : -1;
+					const trimmed = run !== undefined && run.length - keepParas >= 1 && !run.some((each) => opened.has(`u${each.id}`));
+					if (trimmed && rank >= keepParas) break;
+					const last = trimmed && rank === keepParas - 1;
+					const words = said(unit, last);
 					if (!words) break;
+					if (last) {
+						put(words, run!.slice(rank).map((each) => each.source).join('\n\n'), key);
+						break;
+					}
 					put(unit.kind === 'quote' ? (unit.callout ? `> ${unit.callout}\n> ${words}` : `> ${words}`) : words, unit.source, key);
 					break;
 				}
