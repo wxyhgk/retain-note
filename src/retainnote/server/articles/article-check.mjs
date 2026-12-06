@@ -1,15 +1,10 @@
 import { lstat } from 'node:fs/promises';
-import { parseFrontmatter } from '@astrojs/markdown-remark';
-import remarkParse from 'remark-parse';
-import remarkRehype from 'remark-rehype';
-import { unified } from 'unified';
-import { VFile } from 'vfile';
 
 import { PUBLISHED_FOLDERS, articleAddress } from '@blog/markdown/articles/rules.mjs';
 import { findArticleLinks } from '@blog/markdown/articles/article-links.mjs';
-import { rehypePlugins, remarkPlugins } from '../../../plugins/markdown-pipeline.mjs';
 import { findArticleReferences } from '@blog/markdown/articles/article-references.mjs';
 import { ArticleRepository } from './article-repository.mjs';
+import { runArticlePipeline } from './article-pipeline.mjs';
 import { articleBundlePaths, resolveInside } from '../../../articles/bundle-paths.mjs';
 import { articleProblems } from '../../../articles/schemas.mjs';
 import { t } from '@blog/i18n/index.mjs';
@@ -32,15 +27,16 @@ import { t } from '@blog/i18n/index.mjs';
  * @param {string} blogRoot
  * @param {string} slug
  * @param {string} source the article's `index.md` as it is to be published
+ * @param {{ pipeline?: import('vfile').VFile | null }} [options] an existing render for the same source
  * @returns {Promise<ArticleIssue[]>}
  */
-export async function checkArticle(blogRoot, slug, source) {
+export async function checkArticle(blogRoot, slug, source, { pipeline } = {}) {
 	const paths = articleBundlePaths(blogRoot, slug);
 	const issues = [
 		...articleProblems(source).map((message) => ({ severity: 'error', message })),
 		...(await referenceIssues(paths.directory, source)),
 		...(await articleLinkIssues(blogRoot, slug, source)),
-		...(await pipelineIssues(paths.markdown, source)),
+		...pipelineIssues(pipeline === undefined ? await runArticlePipeline(paths.markdown, source) : pipeline),
 	];
 	const rank = (issue) => (issue.severity === 'error' ? 0 : 1);
 	return issues.sort((left, right) => rank(left) - rank(right) || (left.line ?? 0) - (right.line ?? 0));
@@ -101,19 +97,8 @@ async function articleLinkIssues(blogRoot, slug, source) {
 }
 
 /** What the blog's Markdown plugins report while making the page. */
-async function pipelineIssues(markdownPath, source) {
-	let parsed;
-	try {
-		// Blank lines in place of the properties, so lines count as in the file.
-		parsed = parseFrontmatter(source, { frontmatter: 'empty-with-lines' });
-	} catch {
-		// Properties that cannot be read are an error already.
-		return [];
-	}
-	const file = new VFile({ path: markdownPath, value: parsed.content, data: { astro: { frontmatter: parsed.frontmatter } } });
-	const processor = unified().use(remarkParse).use(remarkPlugins).use(remarkRehype, { allowDangerousHtml: true }).use(rehypePlugins);
-	await processor.run(processor.parse(file), file);
-	return file.messages
+function pipelineIssues(file) {
+	return (file?.messages ?? [])
 		// A missing `@file` is named with the other missing files.
 		.filter((message) => message.ruleId !== 'missing-file')
 		.map((message) => ({ severity: 'warning', message: message.reason, ...(message.line ? { line: message.line } : {}) }));
