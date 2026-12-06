@@ -7,6 +7,16 @@ const slug = { type: 'string', description: '页面的文件夹名（blog/<文�
 const props = { type: 'object', description: '数据库里这一行的值（数据库是一个 type: database 的页面，它下面的页面就是各行）：仅接受实际存在的数据库列名；页面简介 description 和标签 tags 放在顶层；数字写成数，勾选写 true/false，日期写 YYYY-MM-DD，多选写列表' }; // i18n-ignore: for the AI
 const text = (description) => ({ type: 'string', description });
 export const LIST_PAGE_FIELDS = ['slug', 'title', 'description', 'parent', 'order', 'draft', 'kind', 'tags', 'address', 'type', 'database', 'icon', 'untitled', 'pubDate', 'modified'];
+export const MAX_PAGE_EDITS = 100;
+const pageReplacement = {
+	old: { type: 'string', minLength: 1, description: '正文里要改的原文' }, // i18n-ignore: for the AI
+	new: text('改成的文字；空字符串是删掉'), // i18n-ignore: for the AI
+	all: { type: 'boolean', description: '每一处都改（默认只许有一处）' }, // i18n-ignore: for the AI
+};
+const pageEdits = {
+	type: 'array', minItems: 1, maxItems: MAX_PAGE_EDITS,
+	items: { type: 'object', properties: pageReplacement, required: ['old', 'new'], additionalProperties: false },
+};
 
 /**
  * @typedef {object} Operation
@@ -14,7 +24,7 @@ export const LIST_PAGE_FIELDS = ['slug', 'title', 'description', 'parent', 'orde
  * @property {string} [alias] another name on the command line (`retainnote tell` for tell_author)
  * @property {string} [positional] the parameter a word without --name gives on the command line (`retainnote tell "标题"`)
  * @property {string} description
- * @property {{ type: 'object', properties: Record<string, any>, required?: string[] }} input
+ * @property {{ type: 'object', properties: Record<string, any>, required?: string[], oneOf?: object[] }} input
  * @property {(ops: ReturnType<typeof import('./retainnote-ops.mjs').createRetainNoteOps>, args: any) => Promise<unknown>} run
  */
 
@@ -163,16 +173,19 @@ export const OPERATIONS = [
 	},
 	{
 		name: 'edit_page',
-		description: '改一篇正文里的一段：old 是正文里的原文（一字不差，要只出现一次，不够就多带几句前后文），new 是改成的样子（空字符串就是删掉）；all: true 把每一处都改。只改属性之后的正文，属性用 update_page 改。改之前的版本存进历史；RetainNote 里开着这篇时作者会逐处接受或拒绝。返回改在第几行和改完后页面的问题。在命令行里、或手边没有编辑工具时改正文用它；有编辑工具的，直接编辑 index.md 的正文也行（属性不能这样改）。', // i18n-ignore: for the AI
+		description: '改一篇页面的正文。一次改多处，用 edits: [{old, new, all?}]（最多 100 条）；一次改一处也可直接给 old 和 new。old 必须与正文完全一致且只出现一次，all: true 可改所有匹配处；new 为空字符串表示删除。整批匹配同一份原文，找不到、有歧义或范围相交就整批取消。一次写入并保留修改前的历史版本，返回改动摘要。属性用 update_page 改。', // i18n-ignore: for the AI
 		input: {
 			type: 'object',
 			properties: {
 				slug,
-				old: text('正文里要改的原文'), // i18n-ignore: for the AI
-				new: text('改成的文字；空字符串是删掉'), // i18n-ignore: for the AI
-				all: { type: 'boolean', description: '每一处都改（默认只许有一处）' }, // i18n-ignore: for the AI
+				...pageReplacement,
+				edits: pageEdits,
 			},
-			required: ['slug', 'old', 'new'],
+			required: ['slug'],
+			oneOf: [
+				{ type: 'object', properties: { slug, ...pageReplacement }, required: ['slug', 'old', 'new'], additionalProperties: false },
+				{ type: 'object', properties: { slug, edits: pageEdits }, required: ['slug', 'edits'], additionalProperties: false },
+			],
 		},
 		run: (ops, args) => ops.editPage(args),
 	},

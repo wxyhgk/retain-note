@@ -37,6 +37,8 @@ export const CITE_RULE = '回答里说的内容取自作者的笔记时，在那
  */
 export const TELL_RULE = '要主动告诉作者一件事时用 tell_author 工具（没有这个工具就在终端跑 `retainnote tell "一句话标题" --body "几行细节"`）：它放进 RetainNote 的「消息」，作者不在电脑前时发到作者的 QQ。只在这些时候用：作者让你做完或有结果时告诉他；一个长任务做完了、出错了或卡住要作者来定。普通的回答不要用，作者在看着对话。'; // i18n-ignore: for the AI
 
+const EDIT_RULE = '用户要求改同一篇笔记的几处正文时，从同一次读取取得原文，在一次 edit_page 调用里交出 edits 数组。只提供终端时，用 retainnote edit-page --slug 页面 --edits JSON数组。属性用 update_page 修改。'; // i18n-ignore: for the AI
+
 /** Whether an article has its ai/brief.md (blog/AGENTS.md: read it first), said, so that one not there is not tried for. */
 function briefOf({ brief, briefFile }) {
 	if (brief === undefined) return '';
@@ -88,7 +90,7 @@ export function contextBlock({ article, open, selection, mentions = [], files = 
 	if (message) lines.push(...rules);
 	if ((standing && (article || open)) || (message && mentions.length)) lines.push('回答里说到这些或别的文章时，写出标题并用《》括起来：RetainNote 会把它变成能点开的链接'); // i18n-ignore: for the AI
 	// Where in the notes it comes from: said with each conversation's every turn (the RetainNote's panel asks it: `cite`).
-	if (standing && cite) lines.push(CITE_RULE, TELL_RULE);
+	if (standing && cite) lines.push(CITE_RULE, TELL_RULE, EDIT_RULE);
 	if (!lines.length) return '';
 	return `<retainnote-context>\n（RetainNote 自动附上的，说明用户现在在看什么；不是用户写的话）\n${lines.join('\n')}\n</retainnote-context>`; // i18n-ignore: for the AI
 }

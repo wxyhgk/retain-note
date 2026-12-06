@@ -13,6 +13,8 @@ import { withLinkAt } from '../src/retainnote/ops/page-link.mjs';
 import { createRetainNoteOps } from '../src/retainnote/ops/retainnote-ops.mjs';
 import { RetainNoteApi } from '../src/retainnote/server/api.mjs';
 import { CapabilityRegistry } from '../src/retainnote/server/capabilities/registry.mjs';
+import { createPagesCapability } from '../src/retainnote/server/capabilities/pages.mjs';
+import { ArticleRepository } from '../src/retainnote/server/articles/article-repository.mjs';
 import { controlTreeRoutes } from '../src/retainnote/server/routes/control-tree.mjs';
 
 // The pages' operations for an AI: the core (retainnote-ops.mjs), the command line (bin/retainnote.mjs) and the
@@ -267,9 +269,14 @@ test('[CLIENT-01] MCP uses the live registry for discovery, reads and write deni
 	assert.deepEqual(notesCreate.inputSchema.required, ['title', 'idempotencyKey']);
 	assert.deepEqual(notesCreate.outputSchema.required, ['uri', 'id', 'slug', 'title', 'body', 'properties', 'problems']);
 	assert.equal(tools.find((tool: { name: string }) => tool.name === 'notes.update').inputSchema.properties.idempotencyKey.type, 'string');
-	const made = (await ask(3, 'tools/call', { name: 'create_page', arguments: { title: '从 MCP 建的' } })).result;
+	const made = (await ask(3, 'tools/call', { name: 'create_page', arguments: { title: '从 MCP 建的', body: '甲：旧\n乙：旧' } })).result;
 	assert.equal(made.isError, false);
 	assert.match(made.structuredContent.slug, /^note-/u);
+	const edited = (await ask(40, 'tools/call', { name: 'edit_page', arguments: {
+		slug: made.structuredContent.slug, edits: [{ old: '甲：旧', new: '甲：新' }, { old: '乙：旧', new: '乙：新' }],
+	} })).result;
+	assert.equal(edited.isError, false);
+	assert.equal(edited.structuredContent.changed, 2);
 	const wrong = (await ask(4, 'tools/call', { name: 'read_page', arguments: {} })).result;
 	assert.equal(wrong.isError, true);
 	assert.equal((await ask(5, 'no/such')).error.code, -32601);
@@ -616,6 +623,60 @@ test('a page made under another is linked from it (where asked); a database’s 
 	// From the command line, the new text empty: taken away.
 	execFileSync(process.execPath, [join(root, 'bin', 'retainnote.mjs'), 'edit-page', '--slug', project, '--old', '用 B3LYP。', '--new', ''], { env: process.env, encoding: 'utf8' });
 	assert.doesNotMatch(page(project), /用 B3LYP/u);
+});
+
+test('edit_page checks all replacements against the original body and saves the batch as one version', async (t) => {
+	const blog = temporaryBlog(t);
+	const ops = createRetainNoteOps({ root });
+	const { slug } = await ops.createPage({ title: '方法', body: '甲 乙\n乙 丙' });
+	const page = join(blog, slug, 'index.md');
+	const original = readFileSync(page, 'utf8');
+	const good = { old: '甲', new: '乙' };
+	for (const [invalid, error] of [
+		[{ old: '不存在', new: '' }, /正文里没有这段/u],
+		[{ old: '乙', new: '丁' }, /有 2 处/u],
+		[{ old: '甲 乙', new: '' }, /范围重叠/u],
+	] as const) {
+		await assert.rejects(ops.editPage({ slug, edits: [good, invalid] }), error);
+		assert.equal(readFileSync(page, 'utf8'), original);
+		assert.deepEqual(await ops.listHistory({ slug }), []);
+	}
+
+	const result = await ops.editPage({ slug, edits: [good, { old: '乙', new: '丁', all: true }, { old: ' 丙', new: '' }] });
+	assert.equal(result.changed, 4);
+	const line = original.slice(0, original.indexOf('甲')).split('\n').length;
+	assert.deepEqual(result.changes, [
+		{ edit: 1, line, count: 1, before: '甲', after: '乙' },
+		{ edit: 2, line, count: 2, before: '乙', after: '丁' },
+		{ edit: 3, line: line + 1, count: 1, before: ' 丙', after: '' },
+	]);
+	const history = await ops.listHistory({ slug });
+	assert.equal(history.length, 1);
+	assert.equal((await ops.readHistory({ slug, name: history[0].name })).source, original);
+	assert.equal(readFileSync(page, 'utf8'), original.replace('甲 乙\n乙 丙', '乙 丁\n丁'));
+	assert.equal(result.revision, (await new ArticleRepository(blog).read(slug)).revision);
+
+	const stdout = execFileSync(process.execPath, [join(root, 'bin', 'retainnote.mjs'), 'edit-page', '--slug', slug, '--edits', JSON.stringify([
+		{ old: '乙 丁', new: '甲 乙' }, { old: '\n丁', new: '\n戊' },
+	])], { env: process.env, encoding: 'utf8' });
+	assert.equal(JSON.parse(stdout).changed, 2);
+	assert.match(readFileSync(page, 'utf8'), /甲 乙\n戊/u);
+});
+
+test('concurrent control-tree edits to separate passages of the same page both apply', async (t) => {
+	const blog = temporaryBlog(t);
+	const ops = createRetainNoteOps({ root });
+	const { slug } = await ops.createPage({ title: '并发修改', body: 'XX YY ZZ' });
+	const registry = new CapabilityRegistry({ approve: async () => true });
+	registry.register(createPagesCapability(new ArticleRepository(blog), ops));
+	const edit = (args: object) => registry.invoke('pages.edit_page', { slug, ...args });
+	await assert.rejects(edit({}), { code: 'invalid_input' });
+	await assert.rejects(edit({ old: 'XX', new: 'X', edits: [{ old: 'YY', new: 'Y' }] }), { code: 'invalid_input' });
+	await Promise.all([
+		edit({ edits: [{ old: 'XX', new: 'X' }, { old: 'YY', new: 'Y' }] }),
+		edit({ old: 'ZZ', new: 'Z' }),
+	]);
+	assert.match(readFileSync(join(blog, slug, 'index.md'), 'utf8'), /\nX Y Z\n$/u);
 });
 
 test('semantic_search: what the RetainNote indexed, searched by meaning; with no model set, said how to set one', async (t) => {
