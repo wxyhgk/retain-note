@@ -62,8 +62,8 @@ retainnote <命令> [--参数 值 …]
 例子：
 
 ```sh
-# 看页面树
-retainnote page-tree
+# 看页面树，只展开两层，最近改过的同级页面排在前
+retainnote page-tree --sort modified --depth 2 --compact true
 
 # 按关键词找笔记，或只看目录的前 10 条
 retainnote search-pages --query "计算方法" --limit 5
@@ -97,7 +97,7 @@ MCP 工具名和命令一一对应（下划线换成连字符）。参数后面�
 | MCP 工具 | 命令 | 参数 | 做什么 |
 |---|---|---|---|
 | `list_pages` | `retainnote list-pages` | `parent`?、`kind`?、`draft`?、`limit`?、`fields`? | 按标题列出页面。用 `limit` 限制条数，用 `fields` 指定字段（CLI 用逗号分隔，MCP 用数组）。 |
-| `page_tree` | `retainnote page-tree` | — | 页面树：每个页面和它下面的页面，按 RetainNote 侧边栏的顺序。 |
+| `page_tree` | `retainnote page-tree` | `sort`?、`references`?、`depth`?、`compact`? | 页面树。默认按侧栏排序，`modified` 和 `references` 可按修改时间或反链页面数排列同级页面。每页带 `modified`（毫秒时间戳）、`childCount` 和有上级时的 `parent`、`parentTitle`。有同名页或数据库无标题时给 `displayTitle`，原来的 `title` 和 `slug` 保留。按反链数排序或指定 `references: true` 时，`referenceCount` 表示链接到此页的不同页面数。`depth: 1` 只看顶层，`compact: true` 省略地址和空的 `children`。 |
 | `read_page` | `retainnote read-page` | `slug` | 读一个页面：完整的 Markdown（含开头的属性）、属性、属性里的问题。 |
 | `search_pages` | `retainnote search-pages` | `query`、`limit`? | 找标题或正文里有这些字的页面（空格隔开的几个词都要有），标题里有的在前，每篇带上出现的几行。查的是 RetainNote 存下的各页文字（笔记文件夹的 `.retainnote-cache/text-index.json`），只重读改过的页面。 |
 | `search_passages` | `retainnote search-passages` | `query`、`limit`?、`scope`? | 按词找段落：问题拆成词（中文两个字一组），按 BM25 给每页标题下的每一块打分，少见的词、几个词在一起的在前；不要向量模型。每段带上页面、标题、行号和开头几行；`scope` 只找某页和它下面的页面。 |

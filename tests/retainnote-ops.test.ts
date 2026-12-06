@@ -113,6 +113,63 @@ test('notes API returns a stable URI across rename, supports query-bound cursors
 	await assert.rejects(ops.searchNotes({ query: 'different query', limit: 1, cursor: first.nextCursor! }), /游标无效/u);
 });
 
+test('page_tree distinguishes draft titles, sorts siblings and can return a compact selection', async (t) => {
+	const { mkdirSync, utimesSync, writeFileSync } = await import('node:fs');
+	const blog = temporaryBlog(t);
+	const ops = createRetainNoteOps({ root, site: 'https://blog.example' });
+	const fixture = (slug: string, attributes: string, modified: number, body = '') => {
+		const directory = join(blog, slug);
+		mkdirSync(directory);
+		const path = join(directory, 'index.md');
+		const source = `---\ndraft: true\npubDate: 2026-10-31\n${attributes}\n---\n\n${body}\n`;
+		writeFileSync(path, source);
+		utimesSync(path, modified, modified);
+		return source;
+	};
+	fixture('physics', 'title: Physics\norder: 1', 100, '[Chemistry](/blog/chemistry/) and [again](/blog/chemistry/#more)');
+	fixture('chemistry', 'title: Chemistry\norder: 2', 200, '[Self](/blog/chemistry/)');
+	fixture('physics-guide', 'title: Guide\nparent: physics', 150, '[Chemistry](https://blog.example/blog/chemistry/)');
+	fixture('chemistry-guide', 'title: Guide\nparent: chemistry', 180);
+	const untitled = fixture('lab-db', "title: ''\ntype: database\nparent: chemistry", 190);
+	fixture('legacy-db', 'title: 无标题\ntype: database\nparent: chemistry', 170);
+
+	const [physics, chemistry] = await ops.pageTree();
+	assert.deepEqual([physics.slug, chemistry.slug], ['physics', 'chemistry']);
+	assert.equal(physics.modified, 100_000);
+	assert.equal(physics.childCount, 1);
+	assert.equal(chemistry.childCount, 3);
+	assert.equal(physics.referenceCount, undefined);
+	const guide = physics.children[0];
+	assert.equal(guide.title, 'Guide');
+	assert.equal(guide.displayTitle, 'Guide（Physics / physics-guide）');
+	assert.equal(guide.parent, 'physics');
+	assert.equal(guide.parentTitle, 'Physics');
+	assert.deepEqual(guide.children, []);
+	assert.equal(guide.address, '/blog/physics-guide/');
+	const db = chemistry.children.find((child) => child.slug === 'lab-db');
+	assert.equal(db.displayTitle, '数据库 2026-10-31（Chemistry / lab-db）');
+	assert.equal(chemistry.children.find((child) => child.slug === 'legacy-db').displayTitle, '数据库 2026-10-31（Chemistry / legacy-db）');
+	assert.equal(readFileSync(join(blog, 'lab-db', 'index.md'), 'utf8'), untitled);
+
+	const recent = await ops.pageTree({ sort: 'modified', references: true, depth: 2 });
+	assert.deepEqual(recent.map((page) => page.slug), ['chemistry', 'physics']);
+	assert.deepEqual(recent[0].children.map((page) => page.slug), ['lab-db', 'chemistry-guide', 'legacy-db']);
+	assert.deepEqual(recent.map((page) => page.referenceCount), [2, 0]);
+
+	const mostReferenced = await ops.pageTree({ sort: 'references', depth: 1, compact: true });
+	assert.deepEqual(mostReferenced.map((page) => [page.slug, page.referenceCount]), [['chemistry', 2], ['physics', 0]]);
+	assert.equal(mostReferenced[0].childCount, 3);
+	assert.ok(!Object.hasOwn(mostReferenced[0], 'children'));
+	assert.ok(!Object.hasOwn(mostReferenced[0], 'address'));
+	await assert.rejects(ops.pageTree({ depth: 0 }), { code: 'INVALID_ARGUMENTS' });
+	await assert.rejects(ops.pageTree({ sort: 'alphabetical' }), { code: 'INVALID_ARGUMENTS' });
+
+	const stdout = execFileSync(process.execPath, [join(root, 'bin/retainnote.mjs'), 'page-tree', '--sort', 'modified', '--depth', '1', '--compact', 'true'], { env: process.env, encoding: 'utf8' });
+	const cli = JSON.parse(stdout);
+	assert.deepEqual(cli.map((page) => page.slug), ['chemistry', 'physics']);
+	assert.ok(!Object.hasOwn(cli[0], 'children'));
+});
+
 test('a long page read in parts, by its outline, or a section; pages listed by what they are; a check that says it passed', async (t) => {
 	temporaryBlog(t);
 	const ops = createRetainNoteOps({ root });

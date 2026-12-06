@@ -17,6 +17,7 @@ const pageEdits = {
 	type: 'array', minItems: 1, maxItems: MAX_PAGE_EDITS,
 	items: { type: 'object', properties: pageReplacement, required: ['old', 'new'], additionalProperties: false },
 };
+export const PAGE_TREE_SORTS = ['sidebar', 'modified', 'references'];
 
 /**
  * @typedef {object} Operation
@@ -47,9 +48,17 @@ export const OPERATIONS = [
 	},
 	{
 		name: 'page_tree',
-		description: '页面树：每个页面和它下面的页面，按 RetainNote 侧边栏的顺序。', // i18n-ignore: for the AI
-		input: { type: 'object', properties: {} },
-		run: (ops) => ops.pageTree(),
+		description: '页面树：带最近修改时间、子页数、上级和区分同名页的显示标题。默认按 RetainNote 侧边栏排；也可按修改时间或反链页面数排列同级页面。', // i18n-ignore: for the AI
+		input: {
+			type: 'object',
+			properties: {
+				sort: { type: 'string', enum: PAGE_TREE_SORTS, description: 'sidebar（默认）、modified（最近修改在前）或 references（被引用最多在前）' }, // i18n-ignore: for the AI
+				references: { type: 'boolean', description: '返回有多少其他页面链接到该页；按 references 排序时总是返回' }, // i18n-ignore: for the AI
+				depth: { type: 'integer', minimum: 1, description: '最多展开几层；1 只返回顶层，仍给子页数' }, // i18n-ignore: for the AI
+				compact: { type: 'boolean', description: '省略地址和空的 children' }, // i18n-ignore: for the AI
+			},
+		},
+		run: (ops, args) => ops.pageTree(args),
 	},
 	{
 		name: 'read_page',
