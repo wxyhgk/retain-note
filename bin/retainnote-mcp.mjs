@@ -137,7 +137,7 @@ const modsTools = modding ? [
 ].map(([name, operation]) => ({ name, description: MODS_OPERATIONS[operation].description, input: MODS_OPERATIONS[operation].inputSchema, mods: true })) : [];
 
 const modelSetupTools = delegates ? await Promise.all([
-	import('../src/retainnote/server/capabilities/chat-model-setup.mjs'),
+	import('../src/retainnote/server/ai/chat-model-setup.mjs'),
 	import('../src/retainnote/server/ai/agent-model-settings.mjs'),
 ]).then(([setup, agents]) => [
 		{ name: setup.CHAT_MODEL_TOOL, description: setup.chatModelSetup.description, input: setup.chatModelSetup.inputSchema },

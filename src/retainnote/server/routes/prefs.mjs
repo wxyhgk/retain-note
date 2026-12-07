@@ -3,7 +3,7 @@
  * conversation's unsent words. Any device may change them, one let in by 其他设备访问 too (it is the author's); each
  * change is told on /api/retainnote/events (`prefs`, `chat-draft`).
  * @param {import('../api.mjs').RetainNoteApi} api
- * @param {import('./index.mjs').RetainNote} retainnote
+ * @param {Pick<import('./index.mjs').RetainNote, 'authorPrefs'>} retainnote
  */
 export function prefRoutes(api, { authorPrefs }) {
 	api.get('/prefs', async () => ({ prefs: await authorPrefs.shown() }));

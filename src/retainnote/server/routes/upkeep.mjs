@@ -13,7 +13,7 @@ import { storageUse } from '../system/storage-use.mjs';
  * what they point at that is not there (moved to the trash by the article files' own route, one at a time). 存储占用:
  * the space the notes and what is kept beside them take.
  * @param {import('../api.mjs').RetainNoteApi} api
- * @param {import('./index.mjs').RetainNote} retainnote
+ * @param {Pick<import('./index.mjs').RetainNote, 'blogRoot' | 'notesRoot' | 'projectRoot' | 'testing' | 'manager' | 'drive'>} retainnote
  */
 export function upkeepRoutes(api, { blogRoot, notesRoot, projectRoot, testing, manager, drive }) {
 	const privateRoot = testing.blog ? blogRoot : notesRoot;

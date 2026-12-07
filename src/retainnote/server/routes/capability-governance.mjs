@@ -2,6 +2,10 @@ import { t } from '@blog/i18n/index.mjs';
 import { refuse } from '../api.mjs';
 import { CapabilityError } from '../capabilities/registry.mjs';
 
+/**
+ * @param {import('../api.mjs').RetainNoteApi} api
+ * @param {Pick<import('./index.mjs').RetainNote, 'capabilities' | 'capabilityAudit' | 'desktopReview'>} retainnote
+ */
 export function capabilityGovernanceRoutes(api, { capabilities, capabilityAudit, desktopReview }) {
 	const local = (request) => {
 		if (request.headers['x-retainnote-remote']) throw refuse(403, t('请在 RetainNote.app 的主窗口操作'));

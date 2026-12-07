@@ -6,7 +6,7 @@ import { refuse } from '../api.mjs';
  * address (a reverse proxy the author runs, or blank for api.telegram.org); on or off; a code to bind the owner with;
  * unbound; a connection test sent there alone.
  * @param {import('../api.mjs').RetainNoteApi} api
- * @param {import('./index.mjs').RetainNote} retainnote
+ * @param {Pick<import('./index.mjs').RetainNote, 'telegram' | 'notifier'>} retainnote
  */
 export function telegramRoutes(api, { telegram, notifier }) {
 	// The bot's token and its owner: changed on this Mac only, never by a device let in by 其他设备访问.

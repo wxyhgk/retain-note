@@ -5,7 +5,7 @@ import { refuse } from '../api.mjs';
  * QQ (notify/qq-link.mjs): how the connection is; 扫码登录 begun or given up; the bot's AppID and AppSecret kept
  * (the secret never sent back); on or off; a code to bind the owner with; unbound.
  * @param {import('../api.mjs').RetainNoteApi} api
- * @param {import('./index.mjs').RetainNote} retainnote
+ * @param {Pick<import('./index.mjs').RetainNote, 'qq'>} retainnote
  */
 export function qqRoutes(api, { qq }) {
 	// The bot's keys and its owner: changed on this Mac only, never by a device let in by 其他设备访问.

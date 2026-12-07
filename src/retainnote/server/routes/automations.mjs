@@ -3,7 +3,7 @@ import { reply } from '../api.mjs';
 /**
  * 定时任务 (ai/automations.mjs): the list, each with its runs; one made, changed, paused or resumed, run now, removed.
  * @param {import('../api.mjs').RetainNoteApi} api
- * @param {import('./index.mjs').RetainNote} retainnote
+ * @param {Pick<import('./index.mjs').RetainNote, 'automations'>} retainnote
  */
 export function automationRoutes(api, { automations }) {
 	api.get('/automations', () => automations.list());

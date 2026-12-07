@@ -38,7 +38,7 @@ const INLINE_MEDIA = new Set(['.pdf', '.png', '.jpg', '.jpeg', '.gif', '.webp', 
  * the leave it asks answered, its options (model, mode, effort) set; followed as events; closed.
  * Returns the AI in the editor's sessions (InlineAi), which other routes ask the panel's AI once with.
  * @param {import('../api.mjs').RetainNoteApi} api
- * @param {import('./index.mjs').RetainNote} retainnote
+ * @param {Pick<import('./index.mjs').RetainNote, 'blogRoot' | 'conversations' | 'answerRendering' | 'delegations' | 'groupChats' | 'chatLibrary' | 'memory' | 'memorySuggest' | 'agentSettings' | 'deepseekAccount' | 'opencode' | 'acpCatalog' | 'opencodeCredentials' | 'panel' | 'articles' | 'articleFolder' | 'repositories' | 'markDesktopTurn'>} retainnote
  */
 export function conversationRoutes(api, { blogRoot, conversations, answerRendering = null, delegations = null, groupChats = null, chatLibrary, memory, memorySuggest, agentSettings, deepseekAccount, opencode, acpCatalog, opencodeCredentials, panel, articles, articleFolder, repositories, markDesktopTurn }) {
 	const { used, agents, aiServices, startOf, awake, billingOf } = panel;

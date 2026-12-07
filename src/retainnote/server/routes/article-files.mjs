@@ -11,7 +11,7 @@ import { t } from '@blog/i18n/index.mjs';
  * from the drive, moved, put in the trash and back, shown in Finder; and the
  * trash itself.
  * @param {import('../api.mjs').RetainNoteApi} api
- * @param {import('./index.mjs').RetainNote} retainnote
+ * @param {Pick<import('./index.mjs').RetainNote, 'files' | 'manager' | 'articleFiles' | 'drive' | 'testing' | 'blogRoot'>} retainnote
  */
 export function articleFileRoutes(api, { files, manager, articleFiles, drive, testing, blogRoot }) {
 	api.get('/articles/:slug/files/:root/*path', async ({ params, request, response }) => {

@@ -1,7 +1,11 @@
 import { t } from '@blog/i18n/index.mjs';
 import { refuse } from '../api.mjs';
 
-/** Import, export and serve third-party static app packages. */
+/**
+ * Import, export and serve third-party static app packages.
+ * @param {import('../api.mjs').RetainNoteApi} api
+ * @param {Pick<import('./index.mjs').RetainNote, 'appPackages' | 'miniApps' | 'appCapabilities' | 'startupReady'> & { appsReady?: Promise<unknown> }} retainnote
+ */
 export function appPackageRoutes(api, { appPackages, miniApps, appCapabilities, startupReady, appsReady = startupReady?.apps ?? Promise.resolve() }) {
 	api.post('/apps/packages', async ({ json }) => {
 		await appsReady;

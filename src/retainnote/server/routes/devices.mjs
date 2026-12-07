@@ -9,7 +9,7 @@ const clientOf = (value) => (typeof value === 'string' && /^[\w-]{8,64}$/u.test(
  * Who has the RetainNote open, and what each looks at (devices-here.mjs): each page says so (and its device, by the
  * door of 其他设备访问: `x-retainnote-device`); every page is told the list (`event: devices`).
  * @param {import('../api.mjs').RetainNoteApi} api
- * @param {import('./index.mjs').RetainNote} retainnote
+ * @param {Pick<import('./index.mjs').RetainNote, 'devicesHere'>} retainnote
  */
 export function deviceRoutes(api, { devicesHere }) {
 	if (!devicesHere) return;

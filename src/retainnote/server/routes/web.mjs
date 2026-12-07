@@ -9,7 +9,7 @@ import { t } from '@blog/i18n/index.mjs';
  * made in the tree is), its properties saying where it is from. What went wrong is said as the author is told it:
  * the address refused, the site not reached or saying no, a page made by its JavaScript with nothing to read.
  * @param {import('../api.mjs').RetainNoteApi} api
- * @param {import('./index.mjs').RetainNote} retainnote
+ * @param {Pick<import('./index.mjs').RetainNote, 'articles'>} retainnote
  */
 export function webRoutes(api, { articles }) {
 	api.post('/clip', async ({ json }) => {

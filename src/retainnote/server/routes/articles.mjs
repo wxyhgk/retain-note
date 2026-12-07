@@ -16,7 +16,7 @@ import { articleGlance, headingAnchors } from '@blog/markdown/articles/heading-a
  * its place in the tree of pages, its other names, its history, its library,
  * what links to it, what would be wrong with it once published, and git.
  * @param {import('../api.mjs').RetainNoteApi} api
- * @param {import('./index.mjs').RetainNote} retainnote
+ * @param {Pick<import('./index.mjs').RetainNote, 'site' | 'blogRoot' | 'articles' | 'databases' | 'aiColumns' | 'articleFilesText' | 'history' | 'manager' | 'articleGit' | 'library' | 'codeFiles' | 'watcher' | 'appChanges' | 'notesIndex' | 'templates' | 'semantic' | 'conversations' | 'chatDigest' | 'chatLibrary' | 'inbox' | 'toReview' | 'appearanceSettings' | 'authorPrefs' | 'devicesHere' | 'openPage' | 'mods' | 'liveArticles'>} retainnote
  */
 export function articleRoutes(api, { site, blogRoot, articles, databases: sharedDatabases, aiColumns, articleFilesText, history, manager, articleGit, library, codeFiles, watcher, appChanges, notesIndex, templates, semantic, conversations, chatDigest, chatLibrary, inbox, toReview, appearanceSettings, authorPrefs, devicesHere, openPage, mods, liveArticles }) {
 	/** Who wrote each page's last version through the RetainNote (its page here or on another device). */

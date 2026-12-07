@@ -1,7 +1,13 @@
 import { t } from '@blog/i18n/index.mjs';
-import { KINDS, PROTOCOLS, protocolName } from '../ai/ai-services.mjs';
-import { chatModelEndpoints } from '../ai/service-probe.mjs';
-import { agentModelTools } from '../ai/agent-model-settings.mjs';
+import { KINDS, PROTOCOLS, protocolName } from './ai-services.mjs';
+import { chatModelEndpoints } from './service-probe.mjs';
+import { agentModelTools } from './agent-model-settings.mjs';
+
+/**
+ * Setting models up by an AI: the settings capability's operations for it (configure_chat_model, agents.list,
+ * agents.set_model), how each is asked of the author, and who may. Given to the settings capability
+ * (capabilities/settings.mjs's `modelSetup`) by ai/assemble.mjs; the MCP's tools take their descriptions from here too.
+ */
 
 export const CHAT_MODEL_SETUP = 'settings.configure_chat_model';
 export const CHAT_MODEL_TOOL = 'configure_chat_model';
@@ -80,6 +86,51 @@ export function chatModelApproval(args) {
 	return args.setDefault
 		? t('为 {agent} 保存并设为新对话默认：{service} · {model}（{protocol}，{address}）', details)
 		: t('为 {agent} 保存模型服务：{service} · {model}（{protocol}，{address}）', details);
+}
+
+/**
+ * The settings capability's nodes and operations that set models up (capabilities/settings.mjs's `modelSetup`): the
+ * services' (`aiServices`: 设置 › AI › 服务), and the ACP agents' own (`agentModelSettings`); either left out, its none.
+ * @param {{
+ *   aiServices?: import('./ai-services.mjs').AiServices | null,
+ *   agentModelSettings?: import('./agent-model-settings.mjs').AgentModelSettings | null,
+ *   unmanagedModelAgents?: (() => Promise<object[]>) | null,
+ * }} services
+ */
+export function modelSetupOperations({ aiServices = null, agentModelSettings = null, unmanagedModelAgents = null }) {
+	return {
+		nodes: {
+			...(aiServices && { '/settings/configure-chat-model': { action: 'configure_chat_model' } }),
+			...(agentModelSettings && { '/settings/agents': { action: 'agents_list' }, '/settings/agent-model': { action: 'agents_set_model' } }),
+		},
+		operations: {
+			...(aiServices && {
+				configure_chat_model: {
+					...chatModelSetup,
+					async execute(input, context) {
+						const unmanagedAgents = !input.kind && unmanagedModelAgents ? await unmanagedModelAgents() : [];
+						const result = await aiServices.configureModel(input, context?.canWriteChatModels, context?.signal);
+						return { ...result, ...(unmanagedAgents.length ? { unmanagedAgents } : {}) };
+					},
+				},
+			}),
+			...(agentModelSettings ? {
+				agents_list: {
+					...agentModelList,
+					async execute() {
+						return { agents: await agentModelSettings.list() };
+					},
+				},
+				agents_set_model: {
+					...agentModelSet,
+					async execute(input, context) {
+						if (context?.canWriteChatModels?.() !== true) throw Object.assign(new Error(t('当前对话不能配置模型服务')), { statusCode: 403 });
+						return agentModelSettings.setModel(input, { signal: context?.signal });
+					},
+				},
+			} : {}),
+		},
+	};
 }
 
 export function mayConfigureChatModels(session, desktop) {

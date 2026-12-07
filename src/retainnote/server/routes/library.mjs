@@ -2,7 +2,7 @@
  * 对话的整理 (ai/chat-library.mjs): the folders of the AI panel's conversations, and how each is placed (folder,
  * pinned, archived); made, changed, taken out; conversations put somewhere (several at once), what the AI did undone.
  * @param {import('../api.mjs').RetainNoteApi} api
- * @param {import('./index.mjs').RetainNote} retainnote
+ * @param {Pick<import('./index.mjs').RetainNote, 'chatLibrary'>} retainnote
  */
 export function libraryRoutes(api, { chatLibrary: library }) {
 	api.get('/library', () => library.shown());

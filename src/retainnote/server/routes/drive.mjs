@@ -8,7 +8,7 @@ import { t } from '@blog/i18n/index.mjs';
  * The drive (资料库): which folder it is, choosing it, what is in it, its
  * words searched, and changing what is in it.
  * @param {import('../api.mjs').RetainNoteApi} api
- * @param {import('./index.mjs').RetainNote} retainnote
+ * @param {Pick<import('./index.mjs').RetainNote, 'drive' | 'driveText' | 'testing' | 'semantic'>} retainnote
  */
 export function driveRoutes(api, { drive, driveText, testing, semantic }) {
 	// Read for its words, then (按意思搜) for their meaning.

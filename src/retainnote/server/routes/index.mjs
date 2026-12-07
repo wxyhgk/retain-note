@@ -47,6 +47,7 @@ import { welcomeRoutes } from './welcome.mjs';
  * @property {string} notesRoot the author's notes: blog/, apps/, chats/, templates/, settings (notes-root.mjs)
  * @property {string} blogRoot
  * @property {{ tasks: Promise<unknown>, apps: Promise<unknown>, ruleExtensions: Promise<unknown> }} [startupReady]
+ * @property {() => void} onPageStarted the RetainNote's page started (the AI's first snapshot taken a while after)
  * @property {{ blog: boolean, drive: boolean }} testing browser tests' own blog/ and drive: no windows opened
  * @property {(slug: string) => string} articleFolder
  * @property {(slug: string | null, driveRoot: string | null) => Record<string, string>} programEnv
@@ -120,6 +121,7 @@ import { welcomeRoutes } from './welcome.mjs';
  * @property {import('../ai/memory-suggest.mjs').MemorySuggest} memorySuggest 记住这条？: preferences the author said, offered to be remembered after a turn
  * @property {import('../ai/ai-services.mjs').AiServices} aiServices the services the panel's AIs talk to (设置 › AI › 服务)
  * @property {ReturnType<typeof import('../ai/acp-agent-catalog.mjs').createAcpAgentCatalogCapability>} acpCatalog the official ACP registry's AIs, searched and connected
+ * @property {import('../ai/opencode-program.mjs').OpenCodeProgram} opencode OpenCode on its free models: RetainNote's own, else the one on this machine
  * @property {import('../ai/opencode-credentials.mjs').OpenCodeCredentials} opencodeCredentials reads OpenCode Provider status through its own loopback API
  * @property {import('../ai/deepseek-account.mjs').DeepSeekAccount} deepseekAccount RetainNote's DeepSeek Harness: downloaded, signed in to a DeepSeek account
  * @property {Promise<any>} plugins the plugins' kernel on this server

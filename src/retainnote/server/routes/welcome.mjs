@@ -9,7 +9,7 @@ import { retainnoteSettingsFile } from '../locale-settings.mjs';
  * from the titles), and made by a model (the cheap one, or the panel's AI asked once through `inline`, the editor's
  * AI's sessions), the page waiting on it in the background.
  * @param {import('../api.mjs').RetainNoteApi} api
- * @param {import('./index.mjs').RetainNote} retainnote
+ * @param {Pick<import('./index.mjs').RetainNote, 'projectRoot' | 'blogRoot' | 'testing' | 'articles' | 'conversations' | 'chatLibrary'>} retainnote
  * @param {import('@blog/agents/inline-ai.mjs').InlineAi} inline
  */
 export function welcomeRoutes(api, { projectRoot, blogRoot, testing, articles, conversations, chatLibrary }, inline) {

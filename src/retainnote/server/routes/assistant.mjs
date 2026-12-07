@@ -6,7 +6,7 @@ import { refuse } from '../api.mjs';
  * conversation opened (made, if there is none). Other devices may open it too, as they chat: what is said there is
  * typed in the RetainNote (the conversation's own prompt route), not from a channel.
  * @param {import('../api.mjs').RetainNoteApi} api
- * @param {import('./index.mjs').RetainNote} retainnote
+ * @param {Pick<import('./index.mjs').RetainNote, 'assistant'>} retainnote
  */
 export function assistantRoutes(api, { assistant }) {
 	const ready = () => {

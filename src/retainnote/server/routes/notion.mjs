@@ -9,7 +9,7 @@ import { t } from '@blog/i18n/index.mjs';
  * 连接 Notion (notion/notion-connector.mjs): its key kept, whom it lets in, the pages and databases shared with it
  * found, one brought in as pages here, a page here sent there.
  * @param {import('../api.mjs').RetainNoteApi} api
- * @param {import('./index.mjs').RetainNote} retainnote
+ * @param {Pick<import('./index.mjs').RetainNote, 'projectRoot' | 'blogRoot' | 'articles' | 'history' | 'manager' | 'site'>} retainnote
  */
 export function notionRoutes(api, { projectRoot, blogRoot, articles, history, manager, site }) {
 	const notion = new NotionConnector({
