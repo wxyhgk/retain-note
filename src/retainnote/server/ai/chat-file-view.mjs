@@ -2,11 +2,12 @@ import { open, readdir, realpath, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, extname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { t } from '@blog/i18n/index.mjs';
+import { officeKind } from '@blog/office/kinds.mjs';
 
 /**
  * A file a conversation of the AI panel names (a step read or changed, a path in what it said or printed), read to be
- * looked at in the panel (ai/panel/FileView.tsx): its text (the first 512 KB), a folder's entries, a picture or a PDF
- * by its bytes. Only read, never written.
+ * looked at in the panel (ai/panel/FileView.tsx): its text (the first 512 KB), a folder's entries, a picture, a PDF, a
+ * Word or Excel file, a CSV by its bytes (the panel draws them itself). Only read, never written.
  *
  * What may be read (the API itself only answers this machine's own RetainNote pages, never another site's: api.mjs):
  * - a file of the notes (the notes' folder, blog/, chats/), wherever it is said: the AI works there, the author's own;
@@ -33,6 +34,20 @@ export const RAW_TYPES = {
 	'.bmp': 'image/bmp',
 	'.svg': 'image/svg+xml',
 	'.pdf': 'application/pdf',
+};
+
+/**
+ * What else is sent by its bytes, to be drawn in the page (a Word document, a workbook: @blog/office; a CSV as a table):
+ * the same files that may be read, only whole.
+ */
+export const DRAWN_TYPES = {
+	'.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+	'.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+	'.xlsm': 'application/vnd.ms-excel.sheet.macroEnabled.12',
+	'.xls': 'application/vnd.ms-excel',
+	'.ods': 'application/vnd.oasis.opendocument.spreadsheet',
+	'.csv': 'text/csv; charset=utf-8',
+	'.tsv': 'text/tab-separated-values; charset=utf-8',
 };
 
 /**
@@ -160,6 +175,9 @@ export function chatFileView({ notesRoot, blogRoot, chatsRoot, home = homedir() 
 		if (!info.isFile()) throw refused(415, t('{path} 不是文件', { path: base.shown }));
 		const type = RAW_TYPES[extname(where).toLowerCase()];
 		if (type) return { ...base, kind: type === 'application/pdf' ? 'pdf' : 'image' };
+		// A Word document, a workbook: drawn by the panel from its bytes (raw); a PowerPoint, an old `.doc` are not.
+		const office = officeKind(where);
+		if (office === 'document' || office === 'sheet') return { ...base, kind: 'office', office };
 		if (OPAQUE.test(where)) return { ...base, kind: 'binary' };
 		const handle = await open(where, 'r');
 		try {
@@ -177,11 +195,12 @@ export function chatFileView({ notesRoot, blogRoot, chatsRoot, home = homedir() 
 		}
 	}
 
-	/** A picture or a PDF to be sent as itself: where it is and its type (others refused). */
+	/** A picture, a PDF, a Word or Excel file, a CSV to be sent as itself: where it is and its type (others refused). */
 	async function raw(session, written, options) {
 		const { real: where } = await locate(session, written, options);
-		const type = RAW_TYPES[extname(where).toLowerCase()];
-		if (!type) throw refused(415, t('只发送图片和 PDF'));
+		const extension = extname(where).toLowerCase();
+		const type = RAW_TYPES[extension] ?? DRAWN_TYPES[extension];
+		if (!type) throw refused(415, t('只发送图片、PDF、Word 和表格'));
 		const info = await stat(where);
 		if (!info.isFile()) throw refused(415, t('不是文件'));
 		return { path: where, type, size: info.size };

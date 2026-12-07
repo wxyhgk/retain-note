@@ -533,6 +533,45 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .page-peek-description { display: -webkit-box; margin-top: 4px; overflow: hidden; color: rgb(var(--gray)); -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
 .page-peek-facts { margin-top: 8px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 
+/* A file the panel names, the pointer resting on it (FilePeek.tsx; after Kettu's file-hover-preview.tsx): its head, then
+   a stretch of its text (numbered, the lines named marked), a picture, a folder's files, or what it is. */
+.file-peek { z-index: 60; display: flex; width: min(520px, 42vw, calc(100vw - 24px)); min-width: min(280px, calc(100vw - 24px)); max-height: min(400px, 48vh, calc(100vh - 32px)); overflow: hidden; flex-direction: column; border-radius: var(--retainnote-radius-lg); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-pop); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-ui); line-height: 1.5; }
+.file-peek-inner { display: flex; min-height: 0; flex: 1; flex-direction: column; }
+.file-peek-head { display: flex; flex: none; align-items: center; gap: 8px; padding: 8px 8px 8px 12px; border-bottom: 1px solid var(--retainnote-line); }
+.file-peek-icon { flex: none; width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); color: rgb(var(--gray)); }
+.file-peek-path { display: flex; flex: 1; min-width: 0; align-items: baseline; gap: 6px; overflow: hidden; white-space: nowrap; }
+.file-peek-name { flex: none; max-width: 100%; overflow: hidden; color: rgb(var(--black)); font-weight: 500; text-overflow: ellipsis; }
+.file-peek-folder { min-width: 0; overflow: hidden; color: rgb(var(--gray)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); text-overflow: ellipsis; }
+.file-peek-lines { flex: none; padding: 0 6px; border-radius: var(--retainnote-radius-pill); background: color-mix(in srgb, var(--warning) 16%, transparent); color: rgb(var(--black)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); line-height: 20px; }
+.file-peek-open { display: inline-flex; flex: none; align-items: center; gap: 2px; height: 24px; padding: 0 6px; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); font-weight: 500; cursor: pointer; }
+.file-peek-open:hover { background: var(--retainnote-hover); color: rgb(var(--black)); }
+.file-peek-open svg { width: 13px; height: 13px; }
+.file-peek-code { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 6px 0; background: var(--retainnote-card); color: rgb(var(--gray-dark)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); line-height: 1.6; user-select: text; }
+.file-peek-line { display: grid; min-width: max-content; grid-template-columns: calc(var(--line-digits, 2) * 1ch + 20px) max-content; }
+.file-peek-number { position: sticky; left: 0; padding: 0 10px 0 6px; background: var(--surface-raised); color: rgb(var(--gray)); text-align: right; font-variant-numeric: tabular-nums; user-select: none; }
+.file-peek-text { padding-right: 12px; white-space: pre; }
+.file-peek-line.is-marked { background: color-mix(in srgb, var(--warning) 13%, transparent); }
+.file-peek-line.is-marked .file-peek-number { background: color-mix(in srgb, var(--warning) 22%, var(--surface-raised)); color: rgb(var(--black)); box-shadow: inset 2px 0 0 var(--warning); }
+.file-peek-foot { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 12px; border-top: 1px solid var(--retainnote-line); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; }
+.file-peek-link { flex: none; padding: 0; border: 0; background: none; color: rgb(var(--gray-dark)); font: inherit; font-weight: 500; cursor: pointer; }
+.file-peek-link:hover { color: rgb(var(--black)); text-decoration: underline; text-underline-offset: 2px; }
+.file-peek-note { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; padding: 12px 14px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); overflow-wrap: anywhere; }
+.file-peek-note.is-failed { color: rgb(var(--gray-dark)); }
+.file-peek-note svg { flex: none; width: 14px; height: 14px; color: var(--warning); }
+.file-peek-picture { display: flex; min-height: 0; flex-direction: column; gap: 6px; padding: 10px; }
+.file-peek-picture img { display: block; max-width: 100%; max-height: 240px; margin: 0 auto; object-fit: contain; border-radius: var(--retainnote-radius-sm); }
+.file-peek-facts { color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; }
+.file-peek-entries { flex: 1; min-height: 0; margin: 0; padding: 4px 6px; overflow: auto; overscroll-behavior: contain; list-style: none; }
+.file-peek-entries li { display: flex; align-items: center; gap: 8px; min-height: 24px; padding: 0 6px; }
+.file-peek-entries svg { flex: none; width: 14px; height: 14px; color: rgb(var(--gray)); }
+.file-peek-entry-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-peek-more { color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.file-peek-loading { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; }
+.file-peek-loading span { height: 10px; border-radius: var(--retainnote-radius-xs); background: var(--retainnote-fill-2); }
+.file-peek-loading span:nth-child(1) { width: 75%; }
+.file-peek-loading span:nth-child(2) { width: 90%; }
+.file-peek-loading span:nth-child(3) { width: 60%; }
+
 /* Where in the notes what the AI says comes from (`[slug#L12-L18]`, ai-markdown.ts, CitePeek.tsx): a small gray chip,
    its article's short title and the lines, after ArcMD's sources (chip look after Kokonut UI's ai-citations). */
 .ai-cites { white-space: nowrap; }
@@ -1657,6 +1696,32 @@ pre.ai-compare-error { margin: 0; color: var(--danger); font-size: var(--retainn
 .ai-file-picture.is-whole { place-items: start; }
 .ai-file-picture.is-whole img { max-width: none; max-height: none; cursor: zoom-out; }
 .ai-file-pdf { display: block; width: 100%; height: 100%; border: 0; background: var(--retainnote-card); }
+/* A Word document's pages and a workbook's grid (WordView.tsx, SheetView.tsx; after Kettu's word-viewer.css and
+   sheet-viewer.css): each scrolls itself, filling the body. */
+.ai-file-body.is-fill { position: relative; }
+.ai-word, .ai-book { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.ai-word-scroll { position: absolute; inset: 0; overflow: auto; overscroll-behavior: contain; outline: none; background: var(--retainnote-card); }
+.ai-word-scroll:focus-visible, .ai-book-scroll:focus-visible { outline: 2px solid var(--retainnote-select-edge); outline-offset: -2px; }
+.ai-word-wait { position: absolute; inset: 0; margin: 0; background: var(--surface); }
+.ai-book-tabs { display: flex; flex: none; gap: 2px; overflow-x: auto; padding: 4px 8px; border-bottom: 1px solid var(--retainnote-line); scrollbar-width: none; }
+.ai-book-tab { flex: none; height: 24px; max-width: 180px; overflow: hidden; padding: 0 10px; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.ai-book-tab:hover { background: var(--retainnote-hover); color: rgb(var(--black)); }
+.ai-book-tab.is-on { background: var(--retainnote-selected); color: rgb(var(--black)); font-weight: 500; }
+.ai-book-stage { position: relative; flex: 1; min-height: 0; }
+.ai-book-scroll { --sheet-head: color-mix(in srgb, rgb(var(--gray-dark)) 5%, var(--surface)); --sheet-line: color-mix(in srgb, rgb(var(--gray-dark)) 13%, var(--surface)); position: absolute; inset: 0; overflow: auto; overscroll-behavior: contain; outline: none; background: var(--surface); color: rgb(var(--black)); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; }
+.ai-book-sizer { position: relative; }
+.ai-book-cells { position: absolute; inset: 0; }
+.ai-book-cell { position: absolute; box-sizing: border-box; padding: 0 6px; overflow: hidden; border-right: 1px solid var(--sheet-line); border-bottom: 1px solid var(--sheet-line); line-height: 19px; text-overflow: ellipsis; white-space: pre; user-select: text; }
+.ai-book-cell.is-merged { background: var(--surface); }
+.ai-book-cell[data-kind='1'] { text-align: right; }
+.ai-book-cell[data-kind='2'] { text-align: center; }
+/* The labels stick to the edges from zero-sized bars, whose children lie at their own places. */
+.ai-book-bar { position: sticky; z-index: 2; height: 0; }
+.ai-book-bar.is-top { top: 0; }
+.ai-book-bar.is-left { left: 0; }
+.ai-book-head { position: absolute; top: 0; display: flex; box-sizing: border-box; align-items: center; justify-content: center; overflow: hidden; border-right: 1px solid var(--sheet-line); border-bottom: 1px solid var(--sheet-line); background: var(--sheet-head); color: rgb(var(--gray)); user-select: none; }
+.ai-book-head.is-row { left: 0; }
+.ai-book-corner { position: sticky; z-index: 3; top: 0; left: 0; box-sizing: border-box; border-right: 1px solid var(--sheet-line); border-bottom: 1px solid var(--sheet-line); background: var(--sheet-head); }
 /* What the panel cannot show (a PowerPoint, a Keynote): what it is, in the middle; open it with its app, or in Finder. */
 .ai-file-unshown { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 40px 16px; text-align: center; }
 .ai-file-unshown-icon { width: 40px; height: 40px; margin-bottom: 8px; color: rgb(var(--gray)); stroke-width: 1.5; }

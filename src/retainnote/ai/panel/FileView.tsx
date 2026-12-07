@@ -11,6 +11,9 @@ import { useStore, type Store } from '../../common/store';
 import { chatFileRawUrl, chatFileRoots, openChatFile, readChatFile, revealChatFile, type ChatFile } from '../../api/chat-files';
 import { RetainNoteApiError } from '../../api/http';
 import { useFileLines } from '../code-highlight';
+import { OFFICE_PREVIEW_LIMIT, type DocumentFailure } from '@blog/office/bytes.ts';
+import { SheetView } from './SheetView';
+import { WordView } from './WordView';
 import { Diff, Markdown, useItems } from './item-base';
 import { backFileView, closeFileView, fileRoots, fileView, isOutside, openFileView, parseFileRef, shownPath, type FileLines, type FileRequest } from './file-view-state';
 import type { PanelState } from './panel-state';
@@ -21,8 +24,9 @@ import type { PanelState } from './panel-state';
  * given with what was said), it opens over the conversation in the 340px column (← back to it) and as a column at its
  * right where the panel is wide (AI 问答). A text in its language's colours with its lines numbered, the lines read
  * marked and scrolled to; a change as its diff (and the whole file); a picture, a PDF as themselves; a Markdown page
- * drawn; a folder's files; what it cannot show (a PowerPoint, a Keynote, an archive) as a card: open it with its own app,
- * show it in Finder. Its head: the path from the notes (whole on hover; 笔记文件夹外 for one outside them), copy it, open
+ * drawn; a Word document as its pages, a workbook or a CSV as a grid of its cells (WordView.tsx, SheetView.tsx); a
+ * folder's files; what it cannot show (a PowerPoint, a Keynote, an archive) as a card: open it with its own app, show it
+ * in Finder. Its head: the path from the notes (whole on hover; 笔记文件夹外 for one outside them), copy it, open
  * it in the editor (a page, a page's file), show it in Finder.
  *
  * After codeg's src/components/files/file-viewer-drawer.tsx and file-document-view.tsx (Apache-2.0,
@@ -37,7 +41,10 @@ const SIDE_BY_SIDE = 760;
 /** Past this many lines, the rest of a file is said, not drawn (the page would crawl). */
 const LINES_SHOWN = 20_000;
 
-type Mode = 'diff' | 'file' | 'drawn';
+type Mode = 'diff' | 'file' | 'drawn' | 'sheet';
+
+/** A CSV or TSV: shown as a table (its delimiter), or as its text. */
+const delimiterOf = (path: string): string | undefined => (/\.csv$/iu.test(path) ? ',' : /\.tsv$/iu.test(path) ? '\t' : undefined);
 
 /** Where a 子 AI writes (delegation-tools.mjs): ai/delegations/<id>/. */
 const DELEGATION_FOLDER = /(?:^|\/)ai\/delegations\/[^/]+\/?$/u;
@@ -60,7 +67,7 @@ export function useFileRoots() {
 }
 
 /** Its icon, by what it is. */
-function iconOf(path: string, kind: ChatFile['kind'] | null): LucideIcon {
+export function iconOf(path: string, kind: ChatFile['kind'] | null): LucideIcon {
 	if (kind === 'folder' || path.endsWith('/')) return Folder;
 	if (kind === 'image') return FileImage;
 	if (/\.(?:pptx?|key|odp)$/iu.test(path)) return Presentation;
@@ -89,14 +96,9 @@ function useFileLinks(pane: HTMLElement, store: Store<PanelState>) {
 		const go = (target: HTMLElement) => {
 			const { conversation, items } = store.get();
 			if (!conversation) return;
-			const written = parseFileRef(target.dataset.filePath ?? '');
-			const lines = target.dataset.fileLines ? linesOf(target.dataset.fileLines) : written.lines;
-			// A 子 AI's (its card): its conversation's, where the server finds where it works (the parent's, as it starts
-			// them; its cwd here only says the path before the server has).
-			const of = target.closest<HTMLElement>('[data-file-of]')?.dataset.fileOf;
-			const request: FileRequest = of && of !== conversation.id ? { conversation: of, askedIn: conversation.id, cwd: conversation.cwd, path: written.path, lines } : { conversation: conversation.id, cwd: conversation.cwd, path: written.path, lines };
+			const request = requestFor(target, conversation);
 			const tool = target.dataset.fileTool ? items.find((item) => item.id === target.dataset.fileTool) : undefined;
-			const diff = tool?.kind === 'tool' ? diffOf(tool, written.path, conversation.cwd) : null;
+			const diff = tool?.kind === 'tool' ? diffOf(tool, request.path, conversation.cwd) : null;
 			if (diff) request.diff = diff;
 			if (target.dataset.fileChanges) request.changes = target.dataset.fileChanges;
 			if (target.dataset.fileChangesOf) request.changesOf = target.dataset.fileChangesOf;
@@ -126,6 +128,18 @@ function useFileLinks(pane: HTMLElement, store: Store<PanelState>) {
 			document.removeEventListener('keydown', key, true);
 		};
 	}, [pane, store]);
+}
+
+/**
+ * The file an element with `data-file-path` names (FileView, FilePeek): the path as written, its lines (`data-file-lines`
+ * or written after it); in an element with `data-file-of` (a 子 AI's row on its card), that conversation's, where the
+ * server finds where it works (the parent's, as it starts them; its cwd here only says the path before the server has).
+ */
+export function requestFor(target: HTMLElement, conversation: { id: string; cwd: string }): FileRequest {
+	const written = parseFileRef(target.dataset.filePath ?? '');
+	const lines = target.dataset.fileLines ? linesOf(target.dataset.fileLines) : written.lines;
+	const of = target.closest<HTMLElement>('[data-file-of]')?.dataset.fileOf;
+	return of && of !== conversation.id ? { conversation: of, askedIn: conversation.id, cwd: conversation.cwd, path: written.path, lines } : { conversation: conversation.id, cwd: conversation.cwd, path: written.path, lines };
 }
 
 function linesOf(written: string): FileLines | null {
@@ -205,6 +219,8 @@ const FileBody = memo(function FileBody({ request, depth, roots }: { request: Fi
 				setFile(found);
 				// A page's Markdown drawn as the page is (its words), unless lines were asked for.
 				if (!canDiff && found.kind === 'text' && /\.(?:md|markdown)$/iu.test(found.path) && !request.lines && found.page?.path === 'index.md') setMode('drawn');
+				// A CSV as a table, unless lines were asked for.
+				if (!canDiff && found.kind === 'text' && delimiterOf(found.path) && !request.lines) setMode('sheet');
 			},
 			(error: unknown) => {
 				if (!live) return;
@@ -239,6 +255,9 @@ const FileBody = memo(function FileBody({ request, depth, roots }: { request: Fi
 	const Icon = iconOf(said, file?.kind ?? null);
 	const page = file?.page ?? null;
 	const markdown = file?.kind === 'text' && /\.(?:md|markdown)$/iu.test(path);
+	const table = file?.kind === 'text' && Boolean(delimiterOf(path));
+	// A grid or pages: they scroll themselves, filling the body.
+	const fills = (file?.kind === 'office' && file.size <= OFFICE_PREVIEW_LIMIT) || (table && mode === 'sheet');
 	const openInEditor = page ? (page.path === 'index.md' ? () => (request.lines ? actions.openLines(page.slug, request.lines.from, request.lines.to) : actions.openArticle(page.slug)) : actions.openArticleFile ? () => actions.openArticleFile!(page.slug, page.path) : null) : null;
 
 	const keyDown = (event: ReactKeyboardEvent) => {
@@ -256,7 +275,7 @@ const FileBody = memo(function FileBody({ request, depth, roots }: { request: Fi
 	};
 	const reveal = () => void revealChatFile(request.conversation, request.path).catch((error: unknown) => setFailed(error instanceof Error ? error.message : String(error)));
 
-	const modes: Array<{ mode: Mode; label: string }> = [...(canDiff ? [{ mode: 'diff' as const, label: t('改动') }] : []), { mode: 'file', label: canDiff ? t('完整文件') : t('源码') }, ...(markdown ? [{ mode: 'drawn' as const, label: t('渲染') }] : [])];
+	const modes: Array<{ mode: Mode; label: string }> = [...(canDiff ? [{ mode: 'diff' as const, label: t('改动') }] : []), { mode: 'file', label: canDiff ? t('完整文件') : t('源码') }, ...(markdown ? [{ mode: 'drawn' as const, label: t('渲染') }] : []), ...(table ? [{ mode: 'sheet' as const, label: t('表格') }] : [])];
 	return (
 		<div ref={root} className="ai-file-view-inner" tabIndex={-1} onKeyDown={keyDown}>
 			<header className="ai-file-head">
@@ -317,7 +336,7 @@ const FileBody = memo(function FileBody({ request, depth, roots }: { request: Fi
 					{file && file.kind !== 'folder' && <span className="ai-file-size">{fileSize(file.size)}</span>}
 				</div>
 			)}
-			<div className="ai-file-body">
+			<div className={cn('ai-file-body', fills && !failed && 'is-fill')}>
 				{mode === 'diff' ? (
 					texts ? (
 						<div className="ai-file-diff">
@@ -347,7 +366,9 @@ function FileContent({ file, request, mode, reveal, onFailed }: { file: ChatFile
 	if (file.kind === 'image') return <Picture src={chatFileRawUrl(request.conversation, request.path)} alt={file.shown} />;
 	if (file.kind === 'pdf') return <iframe className="ai-file-pdf" src={chatFileRawUrl(request.conversation, request.path)} title={file.shown} />;
 	if (file.kind === 'binary') return <Unshown file={file} request={request} reveal={reveal} onFailed={onFailed} />;
+	if (file.kind === 'office') return <Office file={file} request={request} reveal={reveal} onFailed={onFailed} />;
 	if (file.kind === 'folder') return <FolderList file={file} request={request} />;
+	if (mode === 'sheet' && delimiterOf(file.path)) return <TableText file={file} request={request} />;
 	if (mode === 'drawn')
 		return (
 			<div className="ai-file-drawn">
@@ -362,12 +383,46 @@ function FileContent({ file, request, mode, reveal, onFailed }: { file: ChatFile
 	);
 }
 
+/** Why a Word or Excel file was not drawn, said on its card. */
+function failureNote(reason: DocumentFailure, message?: string): string {
+	if (reason === 'encrypted') return t('这个文件有密码，这里打不开');
+	if (reason === 'invalid') return t('读不懂这个文件，可能已损坏或不是它的格式');
+	return message ?? t('读不到这个文件');
+}
+
 /**
- * What the panel cannot show (a PowerPoint, a Keynote, an archive): what it is (its name, size, when it was changed)
- * and two ways on: open it with its own app, show it in Finder. Asked from another device, no opening (it would open
- * on the Mac, not there).
+ * A Word document (its pages) or a workbook (its sheets); too large, or not drawn (a password, broken), its card
+ * (Unshown) saying why.
  */
-function Unshown({ file, request, reveal, onFailed }: { file: Extract<ChatFile, { kind: 'binary' }>; request: FileRequest; reveal: () => void; onFailed: (message: string) => void }) {
+function Office({ file, request, reveal, onFailed }: { file: Extract<ChatFile, { kind: 'office' }>; request: FileRequest; reveal: () => void; onFailed: (message: string) => void }) {
+	const [failure, setFailure] = useState<string | null>(null);
+	const name = file.path.replace(/\/$/u, '').split('/').pop() ?? file.shown;
+	const url = chatFileRawUrl(request.conversation, request.path);
+	const failed = (reason: DocumentFailure, message?: string) => setFailure(failureNote(reason, message));
+	if (file.size > OFFICE_PREVIEW_LIMIT) return <Unshown file={file} request={request} reveal={reveal} onFailed={onFailed} note={t('文件太大，这里不显示')} />;
+	if (failure) return <Unshown file={file} request={request} reveal={reveal} onFailed={onFailed} note={failure} />;
+	return file.office === 'document' ? <WordView url={url} name={name} onFailed={failed} /> : <SheetView url={url} name={name} onFailed={failed} />;
+}
+
+/** A CSV or TSV as a table: the whole file (its text here may be only its start), read as a workbook is. */
+function TableText({ file, request }: { file: Extract<ChatFile, { kind: 'text' }>; request: FileRequest }) {
+	const [failure, setFailure] = useState<string | null>(null);
+	if (failure)
+		return (
+			<p className="ai-file-note is-failed" role="alert">
+				<TriangleAlert aria-hidden />
+				{failure}
+			</p>
+		);
+	return <SheetView url={chatFileRawUrl(request.conversation, request.path)} name={file.shown} delimiter={delimiterOf(file.path)} onFailed={(reason, message) => setFailure(failureNote(reason, message))} />;
+}
+
+/**
+ * What the panel cannot show (a PowerPoint, a Keynote, an archive; a Word or Excel file it could not draw: `note` says
+ * why): what it is (its name, size, when it was changed) and two ways on: open it with its own app, show it in Finder.
+ * Asked from another device, no opening (it would open on the Mac, not there).
+ */
+function Unshown({ file, request, reveal, onFailed, note }: { file: Extract<ChatFile, { kind: 'binary' | 'office' }>; request: FileRequest; reveal: () => void; onFailed: (message: string) => void; note?: string }) {
 	const name = file.path.replace(/\/$/u, '').split('/').pop() ?? file.shown;
 	const Icon = iconOf(name, null);
 	const [opening, setOpening] = useState(false);
@@ -391,7 +446,7 @@ function Unshown({ file, request, reveal, onFailed }: { file: Extract<ChatFile, 
 				<span>{fileSize(file.size)}</span>
 				<span>{t('修改于 {time}', { time: changed })}</span>
 			</p>
-			<p className="ai-file-unshown-note">{t('这里看不了这种文件')}</p>
+			<p className="ai-file-unshown-note">{note ?? t('这里看不了这种文件')}</p>
 			<div className="ai-file-unshown-actions">
 				{file.opens && (
 					<button type="button" className="ai-file-unshown-button is-primary" disabled={opening} onClick={openIt}>

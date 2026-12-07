@@ -706,5 +706,9 @@ emoji 选择器用 npm 包 emoji-mart 5.6.0 和 @emoji-mart/data 1.2.1（<https:
 | `src/retainnote/shell/dialogs/VisitsDialog.tsx`（全部历史：› 能去的、现在这页、‹ 能去的，打字筛） | `src/renderer/src/features/shell/history-dialog.tsx` |
 | `src/retainnote/shell/dialogs/ShortcutsDialog.tsx`、`src/retainnote/common/shortcuts.ts` 的 `filterShortcuts`（快捷键一览：分组排成几栏，按名字或按键筛；表是 RetainNote 自己的 `shortcutGroups`，键是 ⇧⌘/） | `src/renderer/src/features/shell/shortcuts-dialog.tsx`、`src/renderer/src/features/shell/shortcuts.ts` |
 | `src/retainnote/common/attention-notices.ts`（`clipMergedTitle`、`withNotice`、`attentionContent`：几个对话的提醒并成一条，名字按宽度截短）、`src/retainnote/wiring/ai-chat.ts` 的 `tell` | `src/renderer/src/app/attention-notices.ts` |
+| `packages/office/bytes.ts`（认出 OLE2、有密码的 Office 文件） | `src/renderer/src/features/files/office-bytes.ts` |
+| `packages/office/sheet-data.ts`、`sheet-layout.ts`、`sheet-parse.ts`、`sheet-worker.ts`（表格在 worker 里读成紧凑的数组；合并单元格、列宽行高、隐藏的表）、`src/retainnote/ai/panel/SheetView.tsx`（只画看得见的行列的表格、工作表的页签） | `src/renderer/src/features/files/sheet-data.ts`、`sheet-layout.ts`、`sheet-worker.ts`、`sheet-viewer.tsx`、`sheet-viewer.css`（图表没有搬；CSV、TSV 按 UTF-8 文本读是这里加的） |
+| `packages/office/word.ts`（Word 画进 shadow root、字体的退路、文档里的链接）、`src/retainnote/ai/panel/WordView.tsx`（适应宽度、⌘ 加滚轮缩放） | `src/renderer/src/features/files/word-viewer.tsx`、`word-viewer.css`、`word-document.css`（缩放按钮没有搬） |
+| `src/retainnote/ai/panel/file-peek-model.ts`（悬停卡片显示文件的哪一段、滚到哪里、读过的留一会儿）、`src/retainnote/ai/panel/FilePeek.tsx`（悬停在路径上的卡片） | `src/renderer/src/features/files/file-hover-model.ts`、`file-hover-cache.ts`、`file-hover-preview.tsx`（用 RetainNote 的 AnchoredCard 和代码着色；文件夹列出里面的文件是这里加的） |
 
 `word-diff.ts` 用 npm 包 diff 8.0.4（jsdiff，<https://github.com/kpdecker/jsdiff>，BSD 3-Clause License，Copyright (c) 2009-2015, Kevin Decker）的 `diffArrays` 比较两行的词。

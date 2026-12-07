@@ -151,22 +151,22 @@
  * The code's colours (code-highlight.ts: Lezer's tags as `tok-*` classes): GitHub's, light and dark (the dark ones
  * those the blog's code is drawn in, code-files/highlight.mjs TOKEN_COLORS), so the code reads as it does there.
  */
-:is(.ai-code, .ai-file-code) { --tok-comment: #6e7781; --tok-keyword: #cf222e; --tok-string: #0a3069; --tok-string2: #116329; --tok-number: #0550ae; --tok-type: #953800; --tok-name: #8250df; --tok-property: #0550ae; --tok-meta: #953800; --tok-inserted: #116329; --tok-deleted: #82071e; }
-html[data-theme='dark'] :is(.ai-code, .ai-file-code) { --tok-comment: #8b949e; --tok-keyword: #f97583; --tok-string: #9ecbff; --tok-string2: #85e89d; --tok-number: #79b8ff; --tok-type: #ffab70; --tok-name: #b392f0; --tok-property: #79b8ff; --tok-meta: #ffab70; --tok-inserted: #85e89d; --tok-deleted: #fdaeb7; }
-:is(.ai-code, .ai-file-code) .tok-comment { color: var(--tok-comment); }
-:is(.ai-code, .ai-file-code) :is(.tok-keyword, .tok-operator) { color: var(--tok-keyword); }
-:is(.ai-code, .ai-file-code) .tok-string { color: var(--tok-string); }
-:is(.ai-code, .ai-file-code) .tok-string2 { color: var(--tok-string2); }
-:is(.ai-code, .ai-file-code) :is(.tok-number, .tok-bool, .tok-atom, .tok-literal, .tok-variableName2) { color: var(--tok-number); }
-:is(.ai-code, .ai-file-code) :is(.tok-typeName, .tok-className, .tok-namespace) { color: var(--tok-type); }
-:is(.ai-code, .ai-file-code) :is(.tok-definition, .tok-macroName, .tok-labelName) { color: var(--tok-name); }
-:is(.ai-code, .ai-file-code) .tok-propertyName { color: var(--tok-property); }
-:is(.ai-code, .ai-file-code) :is(.tok-meta, .tok-heading) { color: var(--tok-meta); }
-:is(.ai-code, .ai-file-code) .tok-inserted { color: var(--tok-inserted); }
-:is(.ai-code, .ai-file-code) :is(.tok-deleted, .tok-invalid) { color: var(--tok-deleted); }
-:is(.ai-code, .ai-file-code) .tok-strong { font-weight: 600; }
-:is(.ai-code, .ai-file-code) .tok-emphasis { font-style: italic; }
-:is(.ai-code, .ai-file-code) .tok-link { text-decoration: underline; }
+:is(.ai-code, .ai-file-code, .file-peek-code) { --tok-comment: #6e7781; --tok-keyword: #cf222e; --tok-string: #0a3069; --tok-string2: #116329; --tok-number: #0550ae; --tok-type: #953800; --tok-name: #8250df; --tok-property: #0550ae; --tok-meta: #953800; --tok-inserted: #116329; --tok-deleted: #82071e; }
+html[data-theme='dark'] :is(.ai-code, .ai-file-code, .file-peek-code) { --tok-comment: #8b949e; --tok-keyword: #f97583; --tok-string: #9ecbff; --tok-string2: #85e89d; --tok-number: #79b8ff; --tok-type: #ffab70; --tok-name: #b392f0; --tok-property: #79b8ff; --tok-meta: #ffab70; --tok-inserted: #85e89d; --tok-deleted: #fdaeb7; }
+:is(.ai-code, .ai-file-code, .file-peek-code) .tok-comment { color: var(--tok-comment); }
+:is(.ai-code, .ai-file-code, .file-peek-code) :is(.tok-keyword, .tok-operator) { color: var(--tok-keyword); }
+:is(.ai-code, .ai-file-code, .file-peek-code) .tok-string { color: var(--tok-string); }
+:is(.ai-code, .ai-file-code, .file-peek-code) .tok-string2 { color: var(--tok-string2); }
+:is(.ai-code, .ai-file-code, .file-peek-code) :is(.tok-number, .tok-bool, .tok-atom, .tok-literal, .tok-variableName2) { color: var(--tok-number); }
+:is(.ai-code, .ai-file-code, .file-peek-code) :is(.tok-typeName, .tok-className, .tok-namespace) { color: var(--tok-type); }
+:is(.ai-code, .ai-file-code, .file-peek-code) :is(.tok-definition, .tok-macroName, .tok-labelName) { color: var(--tok-name); }
+:is(.ai-code, .ai-file-code, .file-peek-code) .tok-propertyName { color: var(--tok-property); }
+:is(.ai-code, .ai-file-code, .file-peek-code) :is(.tok-meta, .tok-heading) { color: var(--tok-meta); }
+:is(.ai-code, .ai-file-code, .file-peek-code) .tok-inserted { color: var(--tok-inserted); }
+:is(.ai-code, .ai-file-code, .file-peek-code) :is(.tok-deleted, .tok-invalid) { color: var(--tok-deleted); }
+:is(.ai-code, .ai-file-code, .file-peek-code) .tok-strong { font-weight: 600; }
+:is(.ai-code, .ai-file-code, .file-peek-code) .tok-emphasis { font-style: italic; }
+:is(.ai-code, .ai-file-code, .file-peek-code) .tok-link { text-decoration: underline; }
 
 /* ---- Tables: one rounded card, scrolled across when wider than the answer; its head on a tint, a line between rows ---- */
 .ai-message .ai-table { position: relative; }

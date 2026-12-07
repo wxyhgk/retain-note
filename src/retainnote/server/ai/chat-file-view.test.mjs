@@ -107,6 +107,33 @@ test('a document the panel cannot show (PowerPoint, Keynote): bytes, to be opene
 	}
 });
 
+test('a Word document and a workbook: drawn by the panel from their bytes (raw); a CSV sent whole too; the same files only', async () => {
+	const { top, home, view, session } = await place();
+	try {
+		const zip = Buffer.from([0x50, 0x4b, 0x03, 0x04]);
+		await writeFile(join(home, '报告.docx'), zip);
+		await writeFile(join(home, 'data.xlsx'), zip);
+		await writeFile(join(home, 'old.xls'), zip);
+		await writeFile(join(home, 'rows.csv'), 'a,b\n1,2\n');
+		const word = await view.look(session(), join(home, '报告.docx'));
+		assert.equal(word.kind, 'office');
+		assert.equal(word.office, 'document');
+		assert.equal((await view.look(session(), join(home, 'data.xlsx'))).office, 'sheet');
+		assert.equal((await view.look(session(), join(home, 'old.xls'))).office, 'sheet');
+		assert.equal((await view.look(session(), join(home, 'rows.csv'))).kind, 'text');
+		assert.match((await view.raw(session(), join(home, '报告.docx'))).type, /wordprocessingml/u);
+		assert.match((await view.raw(session(), join(home, 'data.xlsx'))).type, /spreadsheetml/u);
+		assert.match((await view.raw(session(), join(home, 'rows.csv'))).type, /^text\/csv/u);
+		// A PowerPoint is still not drawn, nor sent.
+		assert.equal((await view.look(session(), join(home, '报告.pptx'))).kind, 'binary');
+		await assert.rejects(view.raw(session(), join(home, '报告.pptx')), (error) => error.statusCode === 415);
+		// Who may read them is as for any file: not from another device, outside the notes.
+		await assert.rejects(view.raw(session(), join(home, 'data.xlsx'), { remote: true }), (error) => error.statusCode === 403);
+	} finally {
+		await rm(top, { recursive: true, force: true });
+	}
+});
+
 test('files that keep keys are never shown, even named; bytes are not sent as text; a large text is cut', async () => {
 	const { top, home, notes, view, session } = await place();
 	try {
