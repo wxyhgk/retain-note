@@ -11,6 +11,13 @@ import { cacheFolder } from './own-names.mjs';
  */
 export const agentHostFile = (privateRoot) => cacheFolder(privateRoot, 'agent-host.json');
 
+/**
+ * Written by the main side as RetainNote.app quits (its stdin, a pipe from the app, closed): the AI's process goes too.
+ * The main side gone without it is being started again (stopped by a signal, by hand or by Vite: its server.json is
+ * gone either way), and the AI's process waits for the next one.
+ */
+export const agentHostQuitFile = (privateRoot) => cacheFolder(privateRoot, 'agent-host.quit');
+
 /** What it says, or null (none, unreadable). */
 export function readAgentHostFile(privateRoot) {
 	try {
