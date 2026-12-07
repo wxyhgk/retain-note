@@ -11,6 +11,7 @@ import { TurnCheckpoints } from '@blog/agents/turn-checkpoints.mjs';
 import { LocaleSettings } from '../locale-settings.mjs';
 import { EmbeddingSettings } from '../semantic/embedding-settings.mjs';
 import { assembleAi } from './assemble.mjs';
+import { CapabilityRegistry } from '../capabilities/registry.mjs';
 import { assembleNotify } from '../notify/assemble.mjs';
 import { AGENT_PRESETS, AgentSettings } from './agent-settings.mjs';
 import { AiSettings } from './ai-settings.mjs';
@@ -34,6 +35,8 @@ async function assembled(t, programEnv = () => ({})) {
 	await mkdir(blogRoot);
 	const settingsFile = join(root, '.retainnote-settings.json');
 	const warned = [];
+	// The main side's registry, as src/plugins/retainnote-dev.mjs makes it: whether a capability may be used, asked of the AI.
+	const capabilities = new CapabilityRegistry({ approve: (request) => ai.approveCapability(request) });
 	const ai = assembleAi({
 		projectRoot: root,
 		blogRoot,
@@ -43,13 +46,11 @@ async function assembled(t, programEnv = () => ({})) {
 		aiSettings: new AiSettings(settingsFile, { env: {} }),
 		localeSettings: new LocaleSettings(settingsFile),
 		embeddingSettings: new EmbeddingSettings(settingsFile),
-		drive: /** @type {any} */ ({ root: async () => null }),
-		programEnv: () => programEnv(root),
-		articleTitle: async () => null,
+		main: { capabilities, articles: { list: async () => [], read: async () => null, readMacros: async () => ({}) }, drive: /** @type {any} */ ({ root: async () => null }), programEnv: () => programEnv(root) },
 		warn: (message) => warned.push(message),
 		notices: (shared) => assembleNotify({ projectRoot: root, blogRoot, settingsFile, testing: true, warn: (message) => warned.push(message), ...shared }),
 	});
-	return { ai, root, warned };
+	return { ai, root, warned, capabilities };
 }
 
 test('ACP starts and restores compatible panel sessions with the RetainNote MCP configuration', async (t) => {
@@ -132,11 +133,11 @@ test('a completed ACP turn publishes an AI title to conversation subscribers', {
 });
 
 test('put together: each part the routes are given, the conversations @blog/agents’ told as the RetainNote tells', async (t) => {
-	const { ai } = await assembled(t);
-	assert.deepEqual(Object.keys(ai.parts).sort(), ['acpCatalog', 'aiMessages', 'aiUsage', 'answerFolds', 'assistant', 'automations', 'capabilities', 'capabilityAudit', 'chatDigest', 'chatFiling', 'chatLibrary', 'conversations', 'dailyBrief', 'deepseekAccount', 'delegationAccess', 'delegationToolsFor', 'delegations', 'groupChats', 'inbox', 'interestFinder', 'isDesktopTurn', 'markDesktopTurn', 'memory', 'memoryDream', 'memorySuggest', 'notifier', 'onPageStarted', 'opencode', 'opencodeCredentials', 'aiServices', 'panel', 'qq', 'settled', 'telegram', 'undoCapabilitySetting', 'hasCapabilitySettingUndo'].sort());
+	const { ai, capabilities } = await assembled(t);
+	assert.deepEqual(Object.keys(ai.parts).sort(), ['acpCatalog', 'aiMessages', 'aiUsage', 'answerFolds', 'answerRendering', 'assistant', 'automations', 'chatDigest', 'chatFiling', 'chatLibrary', 'conversations', 'dailyBrief', 'deepseekAccount', 'delegationAccess', 'delegationToolsFor', 'delegations', 'groupChats', 'inbox', 'interestFinder', 'isDesktopTurn', 'markDesktopTurn', 'memory', 'memoryDream', 'memorySuggest', 'notifier', 'onPageStarted', 'opencode', 'opencodeCredentials', 'aiServices', 'panel', 'qq', 'settled', 'telegram', 'undoCapabilitySetting', 'hasCapabilitySettingUndo'].sort());
 	for (const [name, part] of Object.entries(ai.parts)) assert.ok(part, name);
 	assert.ok(ai.parts.conversations instanceof AgentSessions);
-	assert.deepEqual(ai.parts.capabilities.packages().map(({ id }) => id), ['acp-agents', 'files', 'settings']);
+	assert.deepEqual(capabilities.packages().map(({ id }) => id), ['acp-agents', 'files', 'settings']);
 	// A conversation's own tools beyond the notes' (pi's, and the others' by the MCP): delegating, and its timers.
 	const tools = (await ai.parts.delegationToolsFor({ id: 'chat-test', agent: { id: 'pi', name: 'pi' } })).map((tool) => tool.name);
 	for (const name of ['delegate_to_agent', 'get_delegation_status', 'cancel_delegation', 'set_timer', 'list_timers', 'cancel_timer']) assert.ok(tools.includes(name), name);

@@ -10,11 +10,12 @@ import { READ_ONLY_ENV } from '@blog/agents/inline-ai.mjs';
 import { GroupChatManager } from '../../../../packages/agents/group-chat-manager.mjs';
 import { TurnCheckpoints } from '@blog/agents/turn-checkpoints.mjs';
 import { listPlugins } from '@blog/kernel/node.mjs';
-import { chatsRootOf, preferencesFileOf } from '../../../articles/bundle-paths.mjs';
-import { CapabilityRegistry } from '../capabilities/registry.mjs';
+import { articleBundlePaths, chatsRootOf, preferencesFileOf } from '../../../articles/bundle-paths.mjs';
+import { articleSummary } from '../../../articles/schemas.mjs';
+import { FileRepository } from '../files/file-repository.mjs';
+import { AnswerRendering } from './answer-rendering.mjs';
 import { createSettingsCapability } from '../capabilities/settings.mjs';
 import { AgentModelSettings } from './agent-model-settings.mjs';
-import { CapabilityAudit } from '../capabilities/audit.mjs';
 import { conversationFilesCapability } from '../capabilities/files.mjs';
 import { createAcpAgentCatalogCapability } from './acp-agent-catalog.mjs';
 import { OpenCodeCredentials } from './opencode-credentials.mjs';
@@ -103,17 +104,19 @@ function resolveDelegationContextRefs(refs, parentSession) {
  *   appearanceSettings?: import('../appearance-settings.mjs').AppearanceSettings,
  *   pluginSettings?: import('../plugin-settings.mjs').PluginSettings,
  *   embeddingSettings: import('../semantic/embedding-settings.mjs').EmbeddingSettings,
- *   files?: import('../files/file-repository.mjs').FileRepository,
- *   disabledCapabilities?: string[],
- *   drive: import('../drive/drive.mjs').Drive,
- *   programEnv: (slug: string | null, driveRoot: string | null) => Record<string, string>,
- *   articleTitle: (slug: string) => Promise<string | null>,
  *   warn: (message: string) => void,
- *   toReview?: import('../articles/to-review.mjs').ToReview | null,
  *   notices: (shared: { automating: Set<string>, fromPhone: Set<string> }) => Notices,
+ *   main: MainSide,
  * }} where
  */
-export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agentSettings, aiSettings, localeSettings, appearanceSettings, pluginSettings, embeddingSettings, files, disabledCapabilities, drive, programEnv, articleTitle, warn, answerRendering = null, toReview = null, notices: makeNotices }) {
+export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agentSettings, aiSettings, localeSettings, appearanceSettings, pluginSettings, embeddingSettings, warn, notices: makeNotices, main }) {
+	const { capabilities, programEnv, articles, toReview = null, drive } = main;
+	// The pages' attached files (a conversation's file sent on): read from disk, as the rest of the RetainNote does.
+	const files = new FileRepository(blogRoot);
+	// The title of a page, as its page says it (a conversation filed by what it was about; a timer's page).
+	const articleTitle = async (slug) => articleSummary(await readFile(articleBundlePaths(blogRoot, slug).markdown, 'utf8'), '').title || null;
+	// A finished answer as HTML (its macros, its links to pages), kept in the RetainNote's cache.
+	const answerRendering = new AnswerRendering({ articles, cacheDirectory: resolve(projectRoot, '.retainnote-cache', 'answers') });
 	// The AI panel's conversations, with the agents' ACP adapters of the project's dependencies.
 	// Kept in chats/ beside blog/ (out of git), each a page (written as an article's draft: retainnote-agents.mjs);
 	// the browser tests' beside their copy of blog/.
@@ -205,37 +208,36 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	// OpenCode on its free models, no login: RetainNote's own (downloaded on first use), else the one on this machine
 	// (opencode-program.mjs).
 	const opencode = new OpenCodeProgram(resolve(projectRoot, '.retainnote-cache', 'opencode'));
-	const capabilityAudit = new CapabilityAudit(resolve(dirname(settingsFile), '.retainnote-cache', 'capability-audit.jsonl'));
-	const capabilities = new CapabilityRegistry({
-		disabled: disabledCapabilities,
-		audit: (event) => capabilityAudit.record(event),
-		approve: ({ id, access, context, args }) => {
-			if (id === CHAT_MODEL_SETUP) {
-				if (context?.canWriteChatModels?.() !== true) return false;
-				return context.requestApproval?.({ title: chatModelApproval(args), kind: 'edit' });
-			}
-			if (id === 'acp-agents.connect') {
-				const mcp = acpCatalogProfile(args.id).supportsMcpServers ? t('同时转发 RetainNote MCP 工具') : t('不转发 RetainNote MCP 工具');
-				const checksum = args.sha256 ? `SHA-256 ${args.sha256}` : t('（ACP 目录未公布 SHA-256）');
-				const artifact = args.distribution === 'binary'
-					? `${args.platform}: ${args.archive} ${checksum}`
-					: `${args.distribution}: ${args.package}`;
-				const detail = `${args.id} ${args.version} (${artifact}; ${mcp})`;
-				return context?.requestApproval?.({ title: t('接入 ACP Agent：{agent}', { agent: detail }), kind: 'edit' });
-			}
-			if (id === 'files.send_to_qq') {
-				const name = args.attachmentId
-					? context?.session?.items.find((item) => item.kind === 'attachment' && item.id === args.attachmentId)?.name
-					: typeof args.slug === 'string' && typeof args.path === 'string' && `${args.slug}/${args.path}`;
-				if (!context?.desktop || !name) return false;
-				const shown = [...name.replace(/[\p{Cc}\p{Cf}]/gu, ' ')].slice(0, 220).join('');
-				return context.requestApproval?.({ title: t('发送到已绑定的 QQ：{name}', { name: shown }), kind: 'edit' });
-			}
-			// 改装: which mod, what of it (mods-capability.mjs).
-			if (id.startsWith('mods.')) return context?.requestApproval?.({ title: modsApprovalTitle(id, args), kind: 'edit' });
-			return context?.requestApproval?.({ title: id, kind: access === 'write' ? 'edit' : 'read' });
-		},
-	});
+	/**
+	 * Whether the author lets a capability be used (the registry's, the main side's, asks this): the conversation's
+	 * 允许/拒绝 card, worded for what is asked. `context` is the conversation's (`session`, `desktop`, `requestApproval`).
+	 */
+	const approveCapability = ({ id, access, context, args }) => {
+		if (id === CHAT_MODEL_SETUP) {
+			if (context?.canWriteChatModels?.() !== true) return false;
+			return context.requestApproval?.({ title: chatModelApproval(args), kind: 'edit' });
+		}
+		if (id === 'acp-agents.connect') {
+			const mcp = acpCatalogProfile(args.id).supportsMcpServers ? t('同时转发 RetainNote MCP 工具') : t('不转发 RetainNote MCP 工具');
+			const checksum = args.sha256 ? `SHA-256 ${args.sha256}` : t('（ACP 目录未公布 SHA-256）');
+			const artifact = args.distribution === 'binary'
+				? `${args.platform}: ${args.archive} ${checksum}`
+				: `${args.distribution}: ${args.package}`;
+			const detail = `${args.id} ${args.version} (${artifact}; ${mcp})`;
+			return context?.requestApproval?.({ title: t('接入 ACP Agent：{agent}', { agent: detail }), kind: 'edit' });
+		}
+		if (id === 'files.send_to_qq') {
+			const name = args.attachmentId
+				? context?.session?.items.find((item) => item.kind === 'attachment' && item.id === args.attachmentId)?.name
+				: typeof args.slug === 'string' && typeof args.path === 'string' && `${args.slug}/${args.path}`;
+			if (!context?.desktop || !name) return false;
+			const shown = [...name.replace(/[\p{Cc}\p{Cf}]/gu, ' ')].slice(0, 220).join('');
+			return context.requestApproval?.({ title: t('发送到已绑定的 QQ：{name}', { name: shown }), kind: 'edit' });
+		}
+		// 改装: which mod, what of it (mods-capability.mjs).
+		if (id.startsWith('mods.')) return context?.requestApproval?.({ title: modsApprovalTitle(id, args), kind: 'edit' });
+		return context?.requestApproval?.({ title: id, kind: access === 'write' ? 'edit' : 'read' });
+	};
 	const settingsCapability = createSettingsCapability({
 		localeSettings,
 		appearanceSettings,
@@ -331,7 +333,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		afterTurn: (session, turn) => {
 			turnEnded.set(session.id, Date.now());
 			const answerIds = turn.filter((item) => item.kind === 'message').map((item) => item.id);
-			if (answerRendering && answerIds.length) void answerRendering.renderFor(session, answerIds).catch((error) => warn(`answer html: ${error instanceof Error ? error.message : error}`));
+			if (answerIds.length) void answerRendering.renderFor(session, answerIds).catch((error) => warn(`answer html: ${error instanceof Error ? error.message : error}`));
 			void memorySuggest.afterTurn(session, turn);
 			if (!automating.has(session.id) && !fromQQ.has(session.id)) void chatFiling.titleAfterTurn(session, turn);
 		},
@@ -512,7 +514,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	});
 	// The notices' part that needs the conversations (the 助手, QQ, Telegram, 每天简报, 论文推荐: notify/assemble.mjs).
 	const connected = notices.connect({ conversations, panel, agentSettings, chatLibrary, memory, automations });
-	capabilities.register(conversationFilesCapability({ delivery: files ? { files, ...connected.delivery } : undefined }));
+	capabilities.register(conversationFilesCapability({ delivery: { files, ...connected.delivery } }));
 
 	const said = (error) => (error instanceof Error ? error.message : String(error));
 	const onPageStarted = () => {
@@ -526,7 +528,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	};
 	return {
 		/** What the routes are given (routes/index.mjs). */
-		parts: { aiUsage, conversations, delegations, delegationAccess, delegationToolsFor: conversationToolsFor, groupChats, aiServices, deepseekAccount, opencode, acpCatalog, opencodeCredentials, panel, automations, ...connected.parts, memory, memoryDream, chatLibrary, chatFiling, chatDigest, answerFolds, settled, memorySuggest, capabilities, capabilityAudit, markDesktopTurn, isDesktopTurn: (session) => desktopTurns.has(session) && !fromQQ.has(session.id) && !automating.has(session.id), undoCapabilitySetting: settingsCapability.undo, hasCapabilitySettingUndo: settingsCapability.hasUndo, onPageStarted },
+		parts: { aiUsage, answerRendering, conversations, delegations, delegationAccess, delegationToolsFor: conversationToolsFor, groupChats, aiServices, deepseekAccount, opencode, acpCatalog, opencodeCredentials, panel, automations, ...connected.parts, memory, memoryDream, chatLibrary, chatFiling, chatDigest, answerFolds, settled, memorySuggest, markDesktopTurn, isDesktopTurn: (session) => desktopTurns.has(session) && !fromQQ.has(session.id) && !automating.has(session.id), undoCapabilitySetting: settingsCapability.undo, hasCapabilitySettingUndo: settingsCapability.hasUndo, onPageStarted },
 		/** What runs on its own, begun once the server listens. */
 		start() {
 			if (!testing) memoryDream.start();
@@ -546,6 +548,8 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 					.catch((error) => warn(`restart: ${said(error)}`));
 			}
 		},
+		/** Whether the author lets a capability be used: the registry (the main side's) asks this. */
+		approveCapability,
 		/** The first AI turn takes its own snapshot; warm the checkpoint repository after the page is visible. */
 		onPageStarted,
 		/** Pages changed on disk (the blog watcher's `[{ slug, paths }]`; `pages`: the pages with their parents): the AIs' watches told. */
@@ -581,4 +585,21 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
  * @property {(ai: { conversations: AgentSessions, panel: any, agentSettings: any, chatLibrary: any, memory: any, automations: any }) => {
  *   parts: Record<string, unknown>, delivery: Record<string, unknown>, start(): void, stop(): void,
  * }} connect the part that needs the conversations, made once they are: its parts given to the routes
+ */
+
+/**
+ * What the AI uses of the rest of the RetainNote (the main side; one process now, two later: docs/plans/agent-process.md).
+ * Only this: what the AI needs of the main side goes through here, so that it can be asked across processes.
+ * @typedef {object} MainSide
+ * @property {import('../capabilities/registry.mjs').CapabilityRegistry} capabilities the registry: the AI's own capabilities
+ *   registered into it; whether one may be used, asked of the AI (`approveCapability`)
+ * @property {(slug: string | null, driveRoot: string | null) => Record<string, string>} programEnv the environment of a
+ *   program run for an AI (the RetainNote's address, the notes, the page open)
+ * @property {{ list(): Promise<any[]>, read(slug: string): Promise<any>, readMacros(slug: string): Promise<any> }} articles
+ *   the pages, read only
+ * @property {(slug: string) => string} [articleFolder] where a page's files are
+ * @property {{ list(): Promise<any[]> }} [repositories] 代码仓库, read only
+ * @property {{ touched(slug: string, change: object): Promise<unknown>, undone(slug: string, paths: string[]): Promise<unknown> } | null} [toReview]
+ *   待看: the pages a turn changed, and those it put back
+ * @property {import('../drive/drive.mjs').Drive} drive 资料库 (to be made by the AI's process itself, of the same settings, once it has one)
  */
