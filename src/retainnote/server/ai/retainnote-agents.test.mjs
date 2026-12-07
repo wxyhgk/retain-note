@@ -117,7 +117,7 @@ test('a conversation given the RetainNote’s tell is told where the author is s
 	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, tell: retainnoteTell });
 	t.after(async () => {
 		sessions.closeAll();
-		await rm(cwd, { recursive: true, force: true });
+		await rm(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
 	});
 	const session = await sessions.start({ agent, cwd, env: { PATH: process.env.PATH } });
 	const where = { article: { title: '方法', path: 'method/index.md', brief: null } };
@@ -154,7 +154,7 @@ test('a conversation’s goal (/goal): told with each thing said, paused told so
 	let sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, store, tell: retainnoteTell });
 	t.after(async () => {
 		sessions.closeAll();
-		await rm(cwd, { recursive: true, force: true });
+		await rm(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
 	});
 	const answered = (session) =>
 		new Promise((resolve) => {
@@ -172,8 +172,12 @@ test('a conversation’s goal (/goal): told with each thing said, paused told so
 	assert.match(await heard, /：已暂停\n[\s\S]*不要接着做它/u);
 	// What the author said is shown as they said it.
 	assert.equal(session.items.filter((item) => item.kind === 'user').at(-1).text, '上下文');
-	await new Promise((resolve) => setTimeout(resolve, 600));
-	// Kept with the conversation: read back after a restart, paused as it was.
+	// Kept with the conversation: read back after a restart, paused as it was. Written a moment after each change (once
+	// written, then restarted: a fixed wait was too short for a busy machine, the whole suite at once).
+	for (const until = Date.now() + 5000; (await store.read(session.id).catch(() => null))?.goal?.status !== 'paused';) {
+		assert.ok(Date.now() < until, 'the paused goal written to chats/');
+		await new Promise((resolve) => setTimeout(resolve, 50));
+	}
 	sessions.closeAll();
 	sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, store, tell: retainnoteTell });
 	const kept = await sessions.find(session.id);
@@ -193,7 +197,7 @@ test('the AI in the editor is told it helps change a note of 计算化学手记,
 
 test('a conversation’s page as an article’s draft: what the author said in ```ask blocks, the pictures after, the answers as they came', async (t) => {
 	const root = await mkdtemp(join(tmpdir(), 'retainnote-agents-'));
-	t.after(() => rm(root, { recursive: true, force: true }));
+	t.after(() => rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
 	const store = new ChatStore(join(root, 'chats'), { page: retainnoteChatPage });
 	const record = { id: store.newId(), title: '几块', created: '2026-11-20T10:00:00.000Z' };
 	await store.append(record, [

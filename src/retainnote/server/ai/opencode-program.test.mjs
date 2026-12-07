@@ -132,8 +132,12 @@ async function registry(root, { target = "darwin-arm64", integrity = null } = {}
 	};
 	return { fetchImpl, asked, size: bytes.length };
 }
-const until = async (ok) => {
-	for (let tries = 0; tries < 200 && !(await ok()); tries++) await new Promise((done) => setTimeout(done, 10));
+/** Once `ok()` holds; failing after a while (200 tries of 10 ms were too few for a download unpacked by tar on a busy
+ * machine, the whole suite at once, and the test went on to fail further down, saying less). */
+const until = async (ok, within = 10_000) => {
+	for (const end = Date.now() + within; !(await ok()); await new Promise((done) => setTimeout(done, 10))) {
+		if (Date.now() > end) throw new Error(`等不到：${ok}`);
+	}
 };
 
 test('downloaded: the version tried, for this platform, from the mirror; checked against its sha512; only its program kept', async (t) => {
@@ -142,7 +146,11 @@ test('downloaded: the version tried, for this platform, from the mirror; checked
 	const { fetchImpl, asked, size } = await registry(root);
 	const opencode = new OpenCodeProgram(own, { env: { PATH: '' }, home: join(root, 'home'), fetchImpl, run: said('2.0.16'), target: 'darwin-arm64', registries: [{ id: 'npmmirror', url: 'https://registry.npmmirror.test' }] });
 	assert.equal((await opencode.install()).installing.phase, 'downloading');
-	await until(async () => (await opencode.status()).installed);
+	// The program in place, then the download said over (the rename seen on disk a moment before it is through).
+	await until(async () => {
+		const { installed, installing } = await opencode.status();
+		return installed && !installing;
+	});
 	const shown = await opencode.status();
 	assert.deepEqual([shown.installed, shown.source, shown.installing], [true, 'retainnote', null]);
 	assert.ok(asked.includes(`https://registry.npmmirror.test/@opencode%2fcli-darwin-arm64/${OPENCODE_VERSION}`));

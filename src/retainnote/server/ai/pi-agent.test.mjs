@@ -131,6 +131,14 @@ async function fakeService(t, picturePath = '') {
 	return { url: `http://127.0.0.1:${server.address().port}/v1`, asked, toolsets };
 }
 
+/**
+ * A test's folder removed, once its conversations are closed (pi still writing its session there made the removal fail),
+ * tried again a few times and never failing: node:test runs a test's cleanups in turn and skips the rest after one that
+ * throws, and the test's model service left listening kept this file's process, and the whole run of the server's tests,
+ * from ever ending.
+ */
+const removed = (folder) => rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }).catch((error) => console.warn(`[test] ${folder}: ${error.message}`));
+
 /** pi's own folder for the test: the service above its only model (with `model`'s fields), chosen. */
 async function piFolder(cwd, url, key, model = {}) {
 	const folder = join(cwd, 'pi');
@@ -155,7 +163,6 @@ const until = (session, holds) =>
 test('pi discovers live capabilities and binds approval and execution to its RetainNote session', async (t) => {
 	process.env.PI_OFFLINE = '1';
 	const cwd = await realpath(await mkdtemp(join(tmpdir(), 'pi-capabilities-')));
-	t.after(() => rm(cwd, { recursive: true, force: true }));
 	const service = await fakeService(t);
 	const env = { PATH: process.env.PATH, PI_CODING_AGENT_DIR: await piFolder(cwd, service.url, 'good') };
 	const agent = { id: 'pi', name: 'pi', acp: 'pi-acp' };
@@ -195,7 +202,10 @@ test('pi discovers live capabilities and binds approval and execution to its Ret
 		env: process.env,
 		inProcess: (environment) => piInProcess(environment, { capabilities, capabilityContext: () => session && { session } }),
 	});
-	t.after(() => sessions.closeAll());
+	t.after(async () => {
+		sessions.closeAll();
+		await removed(cwd);
+	});
 	session = await sessions.start({ agent, cwd, env });
 	const tell = async (text) => {
 		session.prompt(text);
@@ -262,7 +272,7 @@ test('[HOT-01] a server plugin changes runtime controls while Pi keeps its tool 
 		await writeFile(gate, '');
 		sessions.closeAll();
 		await kernel.dispose();
-		await rm(cwd, { recursive: true, force: true });
+		await removed(cwd);
 	});
 	const start = async () => {
 		const session = await sessions.start({ agent: { id: 'pi', name: 'pi', acp: 'pi-acp' }, cwd, env });
@@ -383,7 +393,7 @@ test('[AUTH-01] [AUTH-02] [FILE-01] assembled Pi serves settings and a file work
 	});
 	t.after(async () => {
 		ai.stop();
-		await rm(root, { recursive: true, force: true, maxRetries: 5 });
+		await removed(root);
 	});
 	const { conversations, inbox, undoCapabilitySetting } = ai.parts;
 	assert.ok(capabilities.list().some(({ id }) => id === 'settings.read'));
@@ -568,7 +578,12 @@ test('[AUTH-01] [AUTH-02] [FILE-01] assembled Pi serves settings and a file work
 test('pi in this process: no process started; words and a command (in the RetainNote’s environment) as an adapter’s; gone on with after a restart; a service that refuses, said', async (t) => {
 	process.env.PI_OFFLINE = '1';
 	const cwd = await realpath(await mkdtemp(join(tmpdir(), 'pi-agent-')));
-	t.after(() => rm(cwd, { recursive: true, force: true }));
+	// Its conversations, each closed before the folder they write in is removed.
+	const opened = [];
+	t.after(async () => {
+		for (const sessions of opened) sessions.closeAll();
+		await removed(cwd);
+	});
 	await mkdir(join(cwd, 'blog', 'note-a'), { recursive: true });
 	await writeFile(join(cwd, 'blog', 'note-a', 'index.md'), "---\ntitle: '甲'\npubDate: '2026-10-20'\ndraft: true\n---\n\n甲的正文。\n");
 	const picturePath = join(cwd, 'plot.png');
@@ -579,6 +594,7 @@ test('pi in this process: no process started; words and a command (in the Retain
 	const store = new ChatStore(join(cwd, 'chats'), { page: retainnoteChatPage });
 	// No adapter there to start: binFolder has none. Told where the author is as the RetainNote tells it (retainnote-agents.mjs).
 	const first = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, inProcess: piInProcess, store, tell: retainnoteTell });
+	opened.push(first);
 	const session = await first.start({ agent, cwd, env });
 	assert.equal(session.state, 'idle');
 	assert.deepEqual(session.summary().configOptions.find((option) => option.id === 'model').currentValue, 'fake/m1');
@@ -630,7 +646,7 @@ test('pi in this process: no process started; words and a command (in the Retain
 
 	// After a restart: woken, pi's own session of before loaded, what was said there.
 	const second = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, inProcess: piInProcess, store, tell: retainnoteTell });
-	t.after(() => second.closeAll());
+	opened.push(second);
 	const back = await second.find(session.id);
 	await second.wake(back, { agent, env });
 	back.prompt('还在吗');
@@ -641,7 +657,7 @@ test('pi in this process: no process started; words and a command (in the Retain
 
 	// A key the service refuses: said where the answer would be.
 	const refused = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, inProcess: piInProcess });
-	t.after(() => refused.closeAll());
+	opened.push(refused);
 	const wrong = await refused.start({ agent, cwd, env: { ...env, PI_CODING_AGENT_DIR: await piFolder(join(cwd, 'wrong'), service.url, 'bad') } });
 	wrong.prompt('你好');
 	await until(wrong, (s) => s.state === 'idle');
@@ -651,12 +667,14 @@ test('pi in this process: no process started; words and a command (in the Retain
 test('pi with a model said to hold a million: used by 272k at most; past 200k, a 400 is taken for too long — compacted, tried again once', async (t) => {
 	process.env.PI_OFFLINE = '1';
 	const cwd = await realpath(await mkdtemp(join(tmpdir(), 'pi-budget-')));
-	t.after(() => rm(cwd, { recursive: true, force: true }));
 	const service = await fakeService(t);
 	const agent = { id: 'pi', name: 'pi', acp: 'pi-acp' };
 	const env = { PATH: process.env.PATH, PI_CODING_AGENT_DIR: await piFolder(cwd, service.url, 'good', { contextWindow: 1_048_576 }) };
 	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, inProcess: piInProcess });
-	t.after(() => sessions.closeAll());
+	t.after(async () => {
+		sessions.closeAll();
+		await removed(cwd);
+	});
 	const session = await sessions.start({ agent, cwd, env });
 
 	session.prompt('说得很长');
@@ -720,13 +738,15 @@ export default function (pi) {
 test('pi’s subagents (its subagent extension): each shown apart as it goes, what it is doing, its steps, how much; done or failed', async (t) => {
 	process.env.PI_OFFLINE = '1';
 	const cwd = await realpath(await mkdtemp(join(tmpdir(), 'pi-subagents-')));
-	t.after(() => rm(cwd, { recursive: true, force: true }));
 	const service = await fakeService(t);
 	const folder = await piFolder(cwd, service.url, 'good');
 	await mkdir(join(folder, 'extensions'), { recursive: true });
 	await writeFile(join(folder, 'extensions', 'fake-subagent.js'), FAKE_SUBAGENT);
 	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, inProcess: piInProcess, store: new ChatStore(join(cwd, 'chats')) });
-	t.after(() => sessions.closeAll());
+	t.after(async () => {
+		sessions.closeAll();
+		await removed(cwd);
+	});
 	const session = await sessions.start({ agent: { id: 'pi', name: 'pi', acp: 'pi-acp' }, cwd, env: { PATH: process.env.PATH, PI_CODING_AGENT_DIR: folder } });
 	const seen = [];
 	const stop = session.subscribe(() => {
@@ -758,12 +778,14 @@ test('pi’s subagents (its subagent extension): each shown apart as it goes, wh
 test('pi conversations run shell and file tools unrestricted unless the OS sandbox was selected', async (t) => {
 	process.env.PI_OFFLINE = '1';
 	const cwd = await realpath(await mkdtemp(join(tmpdir(), 'pi-risky-')));
-	t.after(() => rm(cwd, { recursive: true, force: true }));
 	await mkdir(join(cwd, 'old-notes'));
 	const service = await fakeService(t);
 	const folder = await piFolder(cwd, service.url, 'good');
 	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, inProcess: piInProcess, store: new ChatStore(join(cwd, 'chats')) });
-	t.after(() => sessions.closeAll());
+	t.after(async () => {
+		sessions.closeAll();
+		await removed(cwd);
+	});
 	const session = await sessions.start({ agent: { id: 'pi', name: 'pi', acp: 'pi-acp' }, cwd, env: { PATH: process.env.PATH, PI_CODING_AGENT_DIR: folder } });
 
 	// A push command runs. It fails here because this fixture is not a git repository, not because RetainNote blocked it.
@@ -784,12 +806,14 @@ test('pi conversations run shell and file tools unrestricted unless the OS sandb
 test('pi that only reads (another AI looking at an answer): reading done; commands refused (deleting a folder too), nothing asked', async (t) => {
 	process.env.PI_OFFLINE = '1';
 	const cwd = await realpath(await mkdtemp(join(tmpdir(), 'pi-read-only-')));
-	t.after(() => rm(cwd, { recursive: true, force: true }));
 	await mkdir(join(cwd, 'old-notes'));
 	const service = await fakeService(t);
 	const folder = await piFolder(cwd, service.url, 'good');
 	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, inProcess: piInProcess });
-	t.after(() => sessions.closeAll());
+	t.after(async () => {
+		sessions.closeAll();
+		await removed(cwd);
+	});
 	const session = await sessions.start({ agent: { id: 'pi', name: 'pi', acp: 'pi-acp' }, cwd, env: { PATH: process.env.PATH, PI_CODING_AGENT_DIR: folder, [READ_ONLY_ENV]: '1' } });
 
 	for (const [said, tool] of [['删掉旧的', 'rm -rf'], ['运行', 'echo']]) {
@@ -811,10 +835,12 @@ test('pi that only reads (another AI looking at an answer): reading done; comman
 test('pi: a turn gone wrong, gone on with where it broke (重试): its broken answer not sent again, what was asked not said again', async (t) => {
 	process.env.PI_OFFLINE = '1';
 	const cwd = await realpath(await mkdtemp(join(tmpdir(), 'pi-agent-')));
-	t.after(() => rm(cwd, { recursive: true, force: true }));
 	const service = await fakeService(t);
 	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, inProcess: piInProcess });
-	t.after(() => sessions.closeAll());
+	t.after(async () => {
+		sessions.closeAll();
+		await removed(cwd);
+	});
 	const session = await sessions.start({ agent: { id: 'pi', name: 'pi', acp: 'pi-acp' }, cwd, env: { PATH: process.env.PATH, PI_CODING_AGENT_DIR: await piFolder(cwd, service.url, 'good') } });
 
 	session.prompt('服务坏了吗');
@@ -835,10 +861,12 @@ test('pi: a turn gone wrong, gone on with where it broke (重试): its broken an
 test('pi: gone back to before something said (回退): its session goes back along its tree, what came after not sent again', async (t) => {
 	process.env.PI_OFFLINE = '1';
 	const cwd = await realpath(await mkdtemp(join(tmpdir(), 'pi-agent-')));
-	t.after(() => rm(cwd, { recursive: true, force: true }));
 	const service = await fakeService(t);
 	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, inProcess: piInProcess });
-	t.after(() => sessions.closeAll());
+	t.after(async () => {
+		sessions.closeAll();
+		await removed(cwd);
+	});
 	const session = await sessions.start({ agent: { id: 'pi', name: 'pi', acp: 'pi-acp' }, cwd, env: { PATH: process.env.PATH, PI_CODING_AGENT_DIR: await piFolder(cwd, service.url, 'good') } });
 	for (const said of ['第一句', '第二句', '第三句']) {
 		session.prompt(said);
@@ -861,14 +889,16 @@ test('pi: gone back to before something said (回退): its session goes back alo
 test('pi: what each turn used said with its answer (its service’s tokens, the cost pi reckons from the model’s prices), noted for 用量', async (t) => {
 	process.env.PI_OFFLINE = '1';
 	const cwd = await realpath(await mkdtemp(join(tmpdir(), 'pi-agent-')));
-	t.after(() => rm(cwd, { recursive: true, force: true }));
 	const service = await fakeService(t);
 	const agent = { id: 'pi', name: 'pi', acp: 'pi-acp' };
 	// $1 a million tokens in, $2 out.
 	const env = { PATH: process.env.PATH, PI_CODING_AGENT_DIR: await piFolder(cwd, service.url, 'good', { cost: { input: 1, output: 2, cacheRead: 0, cacheWrite: 0 } }) };
 	const noted = [];
 	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, inProcess: piInProcess, usage: { record: (entry) => noted.push(entry) } });
-	t.after(() => sessions.closeAll());
+	t.after(async () => {
+		sessions.closeAll();
+		await removed(cwd);
+	});
 	const session = await sessions.start({ agent, cwd, env });
 	session.prompt('你好');
 	await until(session, (s) => s.state === 'idle');
@@ -891,7 +921,6 @@ test('pi: what each turn used said with its answer (its service’s tokens, the 
 test('pi on a service of 设置 › AI › 服务: registered as its provider from the settings (no key in its environment), begun on the model chosen, asked by Chat Completions with its key', async (t) => {
 	process.env.PI_OFFLINE = '1';
 	const cwd = await realpath(await mkdtemp(join(tmpdir(), 'pi-agent-')));
-	t.after(() => rm(cwd, { recursive: true, force: true }));
 	const service = await fakeService(t);
 	// pi's own folder with nothing in it: no model of its own.
 	const own = join(cwd, 'pi');
@@ -902,7 +931,10 @@ test('pi on a service of 设置 › AI › 服务: registered as its provider fr
 	const started = await services.start('pi', 'svc-test', 'svc-test/m1');
 	assert.doesNotMatch(JSON.stringify(started.env), /good/u);
 	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, inProcess: (env, options) => piInProcess(env, { ...options, services }) });
-	t.after(() => sessions.closeAll());
+	t.after(async () => {
+		sessions.closeAll();
+		await removed(cwd);
+	});
 	const session = await sessions.start({ agent: { id: 'pi', name: 'pi', acp: 'pi-acp' }, cwd, env: { PATH: process.env.PATH, PI_CODING_AGENT_DIR: own, ...started.env }, models: started.models });
 	const option = session.summary().configOptions.find((entry) => entry.id === 'model');
 	assert.equal(option.currentValue, 'svc-test/m1');

@@ -13,12 +13,19 @@ import { TurnCheckpoints } from '../turn-checkpoints.mjs';
 const standIn = fileURLToPath(new URL('../../../tests/e2e/fake-agents/claude-agent-acp', import.meta.url));
 const agent = { id: 'claude', name: 'Claude', acp: standIn };
 
+/**
+ * A test's folder removed, tried again a few times and never failing: a conversation's record saved a moment after a
+ * change may still be being written as the test ends (ENOTEMPTY), and node:test skips a test's cleanups after one that
+ * throws (they run in turn), leaving its conversations going.
+ */
+const removed = (folder) => rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }).catch((error) => console.warn(`[test] ${folder}: ${error.message}`));
+
 test('an attachment-only prompt reaches ACP and is kept in the transcript', { timeout: 10_000 }, async (t) => {
 	const cwd = await mkdtemp(join(tmpdir(), 'agent-attachment-prompt-'));
 	const sessions = new AgentSessions({ binFolder: cwd, store: new ChatStore(join(cwd, 'chats')) });
 	t.after(async () => {
 		sessions.closeAll();
-		await rm(cwd, { recursive: true, force: true });
+		await removed(cwd);
 	});
 	const session = await sessions.start({ agent, cwd });
 	const image = session.keepPicture(await readFile(new URL('../../../tests/e2e/fixtures/plot.png', import.meta.url)), 'image/png');
@@ -37,7 +44,7 @@ test('an attachment-only prompt reaches ACP and is kept in the transcript', { ti
 
 test('a conversation keeps its Pi shell sandbox choice in its record and summary', async (t) => {
 	const cwd = await mkdtemp(join(tmpdir(), 'agent-sandbox-choice-'));
-	t.after(() => rm(cwd, { recursive: true, force: true }));
+	t.after(() => removed(cwd));
 	const store = new ChatStore(join(cwd, 'chats'));
 	const session = new AgentSession({ agent: { id: 'pi', name: 'pi' }, cwd, slug: null, shellSandbox: true, id: 'chat-20261128-120000' });
 	assert.equal(session.summary().shellSandbox, true);
@@ -49,7 +56,7 @@ test('a conversation keeps its Pi shell sandbox choice in its record and summary
 
 test('a shared group host is persisted as a conversation without starting an Agent process', async (t) => {
 	const cwd = await mkdtemp(join(tmpdir(), 'agent-group-host-'));
-	t.after(() => rm(cwd, { recursive: true, force: true }));
+	t.after(() => removed(cwd));
 	const store = new ChatStore(join(cwd, 'chats'));
 	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, store });
 	t.after(() => sessions.closeAll());
@@ -67,7 +74,7 @@ test('a shared group host is persisted as a conversation without starting an Age
 
 test('session updates sent before session/new responds are replayed only for the created session', async (t) => {
 	const cwd = await mkdtemp(join(tmpdir(), 'agent-early-session-updates-'));
-	t.after(() => rm(cwd, { recursive: true, force: true }));
+	t.after(() => removed(cwd));
 	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env });
 	t.after(() => sessions.closeAll());
 	const adapter = fileURLToPath(new URL('./fixtures/early-session-updates-acp.mjs', import.meta.url));
@@ -83,7 +90,7 @@ test('session updates sent before session/new responds are replayed only for the
 
 test('a declared runtime floor is shown as a warning and does not block ACP startup', async (t) => {
 	const cwd = await mkdtemp(join(tmpdir(), 'agent-runtime-preflight-'));
-	t.after(() => rm(cwd, { recursive: true, force: true }));
+	t.after(() => removed(cwd));
 	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env });
 	t.after(() => sessions.closeAll());
 	const session = await sessions.start({
@@ -97,7 +104,7 @@ test('a declared runtime floor is shown as a warning and does not block ACP star
 
 test('agents without trusted runtime metadata keep the normal startup behavior', async (t) => {
 	const cwd = await mkdtemp(join(tmpdir(), 'agent-runtime-no-preflight-'));
-	t.after(() => rm(cwd, { recursive: true, force: true }));
+	t.after(() => removed(cwd));
 	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env });
 	t.after(() => sessions.closeAll());
 	const session = await sessions.start({ agent, cwd, env: { PATH: process.env.PATH } });
@@ -111,7 +118,7 @@ async function conversation(t, startupTiming = null) {
 	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, startupTiming });
 	t.after(async () => {
 		sessions.closeAll();
-		await rm(cwd, { recursive: true, force: true });
+		await removed(cwd);
 	});
 	const session = await sessions.start({ agent, cwd, env: { PATH: process.env.PATH } });
 	const events = [];
@@ -213,7 +220,7 @@ test('a busy conversation queues prompts by ID and sends them in order after the
 
 test('queued prompts persist across a conversation restore and can be cancelled without delivery', async (t) => {
 	const cwd = await mkdtemp(join(tmpdir(), 'agent-prompt-queue-'));
-	t.after(() => rm(cwd, { recursive: true, force: true }));
+	t.after(() => removed(cwd));
 	const store = new ChatStore(join(cwd, 'chats'));
 	const session = new AgentSession({ agent: { id: 'claude', name: 'Claude' }, cwd, slug: null, id: 'chat-20261130-120000' });
 	session.state = 'running';
@@ -230,7 +237,7 @@ test('queued prompts persist across a conversation restore and can be cancelled 
 
 test("a conversation on a service of 设置 › AI › 服务: that service's models shown, the one it was started with chosen, and the service and model kept with it", async (t) => {
 	const cwd = await mkdtemp(join(tmpdir(), 'agent-own-service-'));
-	t.after(() => rm(cwd, { recursive: true, force: true }));
+	t.after(() => removed(cwd));
 	const store = new ChatStore(join(cwd, 'chats'));
 	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, store });
 	t.after(() => sessions.closeAll());
@@ -332,7 +339,7 @@ test('leave refused, a turn stopped, an agent that exits: each said', async (t) 
 
 test('an adapter that is not there: the conversation fails, saying so', async (t) => {
 	const cwd = await mkdtemp(join(tmpdir(), 'agent-sessions-'));
-	t.after(() => rm(cwd, { recursive: true, force: true }));
+	t.after(() => removed(cwd));
 	const sessions = new AgentSessions({ binFolder: join(cwd, 'none') });
 	await assert.rejects(sessions.start({ agent: { ...agent, acp: join(cwd, 'missing-acp') }, cwd, env: { PATH: '/usr/bin:/bin' } }), /Claude 没能启动：.*ENOENT/u);
 	// Never spoken to: not in the list.
@@ -354,7 +361,7 @@ function until(session, holds) {
 
 test('kept in chats/ as a page; read back after the RetainNote restarts, as it was; gone on with, its agent’s session loaded again', async (t) => {
 	const cwd = await realpath(await mkdtemp(join(tmpdir(), 'agent-sessions-')));
-	t.after(() => rm(cwd, { recursive: true, force: true }));
+	t.after(() => removed(cwd));
 	const store = new ChatStore(join(cwd, 'chats'));
 	const restarted = () => {
 		const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, store });
@@ -420,7 +427,7 @@ test('kept in chats/ as a page; read back after the RetainNote restarts, as it w
 
 test('an older conversation record reads back with newer defaults and keeps its imported-session metadata', async (t) => {
 	const cwd = await realpath(await mkdtemp(join(tmpdir(), 'agent-sessions-')));
-	t.after(() => rm(cwd, { recursive: true, force: true }));
+	t.after(() => removed(cwd));
 	const id = 'chat-20261101-120000';
 	const created = '2026-11-01T12:00:00.000Z';
 	const oldItems = [
@@ -456,7 +463,7 @@ test('renaming an unopened older conversation fills in the current record metada
 	const sessions = new AgentSessions({ binFolder: cwd, store });
 	t.after(async () => {
 		sessions.closeAll();
-		await rm(cwd, { recursive: true, force: true });
+		await removed(cwd);
 	});
 	const id = 'chat-20261101-120000';
 	const created = '2026-11-01T12:00:00.000Z';
@@ -481,7 +488,7 @@ async function notes(t) {
 	const sessions = new AgentSessions({ binFolder: join(root, 'none'), env: process.env, store: new ChatStore(join(root, 'chats')), checkpoints: new TurnCheckpoints(cwd, join(root, 'cache')) });
 	t.after(async () => {
 		sessions.closeAll();
-		await rm(root, { recursive: true, force: true });
+		await removed(root);
 	});
 	const env = { PATH: process.env.PATH };
 	const say = async (session, text) => {
@@ -583,7 +590,7 @@ test('gone back to before something said (回退): it and what came after taken 
 
 test('what goes with what is said is told as the host’s tell says; none given, plainly', async (t) => {
 	const cwd = await mkdtemp(join(tmpdir(), 'agent-sessions-'));
-	t.after(() => rm(cwd, { recursive: true, force: true }));
+	t.after(() => removed(cwd));
 	const where = { article: { title: '方法', path: 'method/index.md', brief: null }, selection: { start: 3, end: 4, text: '两行' } };
 	const told = async (sessions) => {
 		t.after(() => sessions.closeAll());
@@ -621,7 +628,7 @@ test('the page open but not given is told an agent that keeps its session once, 
 	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env });
 	t.after(async () => {
 		sessions.closeAll();
-		await rm(cwd, { recursive: true, force: true });
+		await removed(cwd);
 	});
 	const session = await sessions.start({ agent, cwd, env: { PATH: process.env.PATH } });
 	const method = { slug: 'method', title: '方法', path: 'method/index.md' };
@@ -651,7 +658,7 @@ test('the page open but not given is told an agent that keeps its session once, 
 
 test('one made ready is taken by the next begun with the same (no adapter started then); the idle beyond the latest few are put to sleep, woken when spoken to', async (t) => {
 	const cwd = await realpath(await mkdtemp(join(tmpdir(), 'agent-sessions-')));
-	t.after(() => rm(cwd, { recursive: true, force: true }));
+	t.after(() => removed(cwd));
 	const log = join(cwd, 'adapters.log');
 	const started = async () => (await readFile(log, 'utf8').catch(() => '')).trim().split('\n').filter(Boolean).length;
 	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, store: new ChatStore(join(cwd, 'chats')) });
@@ -694,7 +701,7 @@ test('two Harnesses can prewarm independently with exact sandbox and article sco
 	const sessions = new AgentSessions({ binFolder: cwd, processes: async () => [] });
 	t.after(async () => {
 		sessions.closeAll();
-		await rm(cwd, { recursive: true, force: true });
+		await removed(cwd);
 	});
 	const log = join(cwd, 'starts.log');
 	const count = async () => (await readFile(log, 'utf8')).trim().split('\n').length;
@@ -723,7 +730,7 @@ test('a spare that expires before initialization cannot start an adapter', async
 	const sessions = new AgentSessions({ binFolder: cwd });
 	t.after(async () => {
 		sessions.closeAll();
-		await rm(cwd, { recursive: true, force: true });
+		await removed(cwd);
 	});
 	const log = join(cwd, 'starts.log');
 	const options = { agent, cwd, env: { PATH: process.env.PATH, FAKE_ACP_LOG: log } };
@@ -761,7 +768,7 @@ test('spare RSS over budget is reclaimed and the next request can cold start', a
 	});
 	t.after(async () => {
 		sessions.closeAll();
-		await rm(cwd, { recursive: true, force: true });
+		await removed(cwd);
 	});
 	const options = { agent, cwd, env: { PATH: process.env.PATH, FAKE_ACP_LOG: log } };
 	sessions.prepare(options);
@@ -781,7 +788,7 @@ test('a startup cancelled during ACP initialize closes the adapter promptly', as
 	const sessions = new AgentSessions({ binFolder: cwd });
 	t.after(async () => {
 		sessions.closeAll();
-		await rm(cwd, { recursive: true, force: true });
+		await removed(cwd);
 	});
 	const log = join(cwd, 'starts.log');
 	const abort = new AbortController();
@@ -801,7 +808,7 @@ test('a startup cancelled during ACP initialize closes the adapter promptly', as
 
 test('sleep force-stops an ACP process group when a descendant ignores SIGTERM', async (t) => {
 	const cwd = await realpath(await mkdtemp(join(tmpdir(), 'agent-child-cleanup-')));
-	t.after(() => rm(cwd, { recursive: true, force: true }));
+	t.after(() => removed(cwd));
 	const pidFile = join(cwd, 'stubborn.pid');
 	const wrapper = join(cwd, 'adapter.mjs');
 	const fakeAcp = new URL('../../../tests/e2e/fake-agents/fake-acp.mjs', import.meta.url).href;
@@ -865,7 +872,7 @@ test('a step still going when its turn is over is cut off, not left turning: its
 
 test('read back after the RetainNote went mid-turn: what was going is cut off, a subagent too', async (t) => {
 	const cwd = await realpath(await mkdtemp(join(tmpdir(), 'agent-sessions-')));
-	t.after(() => rm(cwd, { recursive: true, force: true }));
+	t.after(() => removed(cwd));
 	const store = new ChatStore(join(cwd, 'chats'));
 	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, store });
 	t.after(() => sessions.closeAll());
@@ -917,7 +924,7 @@ test('spoken to while its agent is being started again (another model just chose
 	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env });
 	t.after(async () => {
 		sessions.closeAll();
-		await rm(cwd, { recursive: true, force: true });
+		await removed(cwd);
 	});
 	const env = { PATH: process.env.PATH };
 	const session = await sessions.start({ agent, cwd, env });
@@ -939,7 +946,7 @@ test('woken after it was put to sleep: the model and effort chosen before, not i
 	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env });
 	t.after(async () => {
 		sessions.closeAll();
-		await rm(cwd, { recursive: true, force: true });
+		await removed(cwd);
 	});
 	const env = { PATH: process.env.PATH };
 	const session = await sessions.start({ agent, cwd, env });
@@ -962,7 +969,7 @@ test('woken twice at once (a word said just as another model is chosen): one age
 	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env });
 	t.after(async () => {
 		sessions.closeAll();
-		await rm(cwd, { recursive: true, force: true });
+		await removed(cwd);
 	});
 	const env = { PATH: process.env.PATH };
 	const session = await sessions.start({ agent, cwd, env });
@@ -985,7 +992,7 @@ test('what each turn used, as its agent says it, noted for 用量: its tokens wi
 	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, usage: { record: (entry) => noted.push(entry) } });
 	t.after(async () => {
 		sessions.closeAll();
-		await rm(cwd, { recursive: true, force: true });
+		await removed(cwd);
 	});
 	const session = await sessions.start({ agent, cwd, env: { PATH: process.env.PATH } });
 	const idle = () => new Promise((resolve) => {
@@ -1015,7 +1022,7 @@ test('what each turn used, as its agent says it, noted for 用量: its tokens wi
 
 test('the host’s before and after each turn: what it tells with it (the memory told once to an agent that keeps its session, again when it changes), told of each turn over however it ended', async (t) => {
 	const cwd = await mkdtemp(join(tmpdir(), 'agent-sessions-'));
-	t.after(() => rm(cwd, { recursive: true, force: true }));
+	t.after(() => removed(cwd));
 	let key = 'k1';
 	const over = [];
 	const tell = {
@@ -1044,7 +1051,7 @@ test('the host’s before and after each turn: what it tells with it (the memory
 
 test('how to cite the notes is told once to an agent that keeps its session, not with each thing said', async (t) => {
 	const cwd = await mkdtemp(join(tmpdir(), 'agent-sessions-'));
-	t.after(() => rm(cwd, { recursive: true, force: true }));
+	t.after(() => removed(cwd));
 	const tell = {
 		context: (context) => (context.cite ? '[cite]' : ''),
 		untold: (text) => text.split('[')[0],
@@ -1064,7 +1071,7 @@ test('how to cite the notes is told once to an agent that keeps its session, not
 
 test('opened, woken, its model chosen: when it was last spoken in stays as it was (the list keeps its order); spoken to: now', async (t) => {
 	const cwd = await realpath(await mkdtemp(join(tmpdir(), 'agent-sessions-')));
-	t.after(() => rm(cwd, { recursive: true, force: true }));
+	t.after(() => removed(cwd));
 	const store = new ChatStore(join(cwd, 'chats'));
 	const env = { PATH: process.env.PATH };
 	const first = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, store });
@@ -1095,7 +1102,7 @@ test('opened, woken, its model chosen: when it was last spoken in stays as it wa
 
 test('listed while one is read back (opened just then): it is in the list, once', async (t) => {
 	const cwd = await realpath(await mkdtemp(join(tmpdir(), 'agent-sessions-')));
-	t.after(() => rm(cwd, { recursive: true, force: true }));
+	t.after(() => removed(cwd));
 	const store = new ChatStore(join(cwd, 'chats'));
 	const env = { PATH: process.env.PATH };
 	const first = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, store });
@@ -1114,7 +1121,7 @@ test('listed while one is read back (opened just then): it is in the list, once'
 
 test('each turn kept with what was said to begin it: when, by which AI and model, how it ended, what it used as its agent said it; kept in chats/ and read back; a conversation of before, none', async (t) => {
 	const cwd = await realpath(await mkdtemp(join(tmpdir(), 'agent-sessions-')));
-	t.after(() => rm(cwd, { recursive: true, force: true }));
+	t.after(() => removed(cwd));
 	const store = new ChatStore(join(cwd, 'chats'));
 	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, store });
 	t.after(() => sessions.closeAll());

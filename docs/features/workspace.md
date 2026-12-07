@@ -363,7 +363,7 @@
 - **测试**：`tests/layout-menu.test.ts`、`tests/e2e/mini-apps.spec.ts`、`tests/e2e/chat-page.spec.ts`
 
 ### 提示条和撤销
-- **怎么用**：做完一件事底部弹一条提示（删了、移了、导入了），有的带「撤销」「打开」「查看」；出错的是红的。AI 的提醒几条并成一条，里面的名字各自能点（见 ai-panel.md「它在等你、做完了的提醒」）。
+- **怎么用**：做完一件事底部弹一条提示（删了、移了、导入了），有的带「撤销」「打开」「查看」；出错的是红的。一次只显示一条：带按钮的那条不会被普通的提示挤掉（普通的排在它后面），被另一条带按钮的盖住时，等那条关了再出来（比如「整理好了」的「打开」被「已合并磁盘上的改动」的「查看」盖住）。AI 的提醒几条并成一条，里面的名字各自能点（见 ai-panel.md「它在等你、做完了的提醒」）。
 - **代码**：`src/retainnote/common/toast.ts`、`src/retainnote/shell/Toast.tsx`
 - **测试**：`tests/retainnote-toast.test.ts`
 

@@ -28,7 +28,7 @@ async function setUp(t) {
 		sessions.closeAll();
 		notices.stop();
 		notifier.stop();
-		await rm(folder, { recursive: true, force: true });
+		await rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
 	});
 	const start = (options = {}) => sessions.start({ agent, cwd: folder, env: { PATH: process.env.PATH }, ...options });
 	return { got, automating, start };
@@ -52,13 +52,26 @@ function until(session, check, what) {
 const idle = (session) => until(session, () => session.state === 'idle', 'this turn to end');
 /** A little longer than the notices wait for what is asked to be answered, and for a send to be done. */
 const settle = (ms = 150) => new Promise((resolve) => setTimeout(resolve, ms));
+/**
+ * Once `count` notices have come, and a little after (one more that should not come, seen): a notice is sent after the
+ * notifier has read its settings and what it sent before from disk, which a busy machine (the whole suite at once) can
+ * take longer than any fixed wait to do.
+ */
+async function told(got, count) {
+	const until = Date.now() + 5000;
+	while (got.length < count) {
+		if (Date.now() > until) throw new Error(`等不到第 ${count} 条通知：只有 ${got.map((notice) => notice.kind).join('、') || '没有'}`);
+		await settle(20);
+	}
+	await settle();
+}
 
 test('a turn over: ai-done with the conversation, the start of its answer, keyed by the user item that began it', async (t) => {
 	const { got, start } = await setUp(t);
 	const session = await start();
 	session.prompt('你好');
 	await idle(session);
-	await settle();
+	await told(got, 1);
 	const asked = session.items.find((item) => item.kind === 'user');
 	assert.equal(got.length, 1);
 	assert.equal(got[0].kind, 'ai-done');
@@ -73,7 +86,7 @@ test('leave asked: ai-waiting, urgent, what it asks with its options numbered; a
 	const session = await start();
 	session.prompt('跑个命令');
 	await until(session, () => session.items.some((item) => item.kind === 'permission'), 'leave asked');
-	await settle();
+	await told(got, 1);
 	const permission = session.items.find((item) => item.kind === 'permission');
 	assert.equal(got.length, 1);
 	assert.equal(got[0].kind, 'ai-waiting');
@@ -83,7 +96,7 @@ test('leave asked: ai-waiting, urgent, what it asks with its options numbered; a
 	assert.match(got[0].body, /1 允许 \/ 2 总是允许 \/ 3 拒绝/u);
 	session.answer(permission.id, 'yes');
 	await idle(session);
-	await settle();
+	await told(got, 2);
 	assert.deepEqual(got.map((notice) => notice.kind), ['ai-waiting', 'ai-done']);
 	assert.match(got[1].body, /hi/u);
 });
@@ -93,7 +106,7 @@ test('a question asked: ai-waiting with its choices; leave answered at once (by 
 	const session = await start();
 	session.prompt('问我');
 	await until(session, () => session.items.some((item) => item.kind === 'question'), 'the question');
-	await settle();
+	await told(got, 1);
 	const question = session.items.find((item) => item.kind === 'question');
 	assert.equal(got[0].kind, 'ai-waiting');
 	assert.equal(got[0].key, `ai-waiting:${session.id}:${question.id}`);
@@ -101,7 +114,7 @@ test('a question asked: ai-waiting with its choices; leave answered at once (by 
 	assert.doesNotMatch(got[0].body, /Other/u);
 	session.reply(question.id, { action: 'accept', content: { question_0: 'def2-SVP' } });
 	await idle(session);
-	await settle();
+	await told(got, 2);
 
 	got.length = 0;
 	const unsub = session.subscribe((event) => {
@@ -110,7 +123,7 @@ test('a question asked: ai-waiting with its choices; leave answered at once (by 
 	session.prompt('再跑一个');
 	await idle(session);
 	unsub();
-	await settle();
+	await told(got, 1);
 	assert.deepEqual(got.map((notice) => notice.kind), ['ai-done']);
 });
 
@@ -119,7 +132,7 @@ test('a turn that failed: said so with why, under a key of its own; tried again,
 	const session = await start();
 	session.prompt('出错');
 	await idle(session);
-	await settle();
+	await told(got, 1);
 	const error = session.items.find((item) => item.kind === 'error');
 	assert.equal(got.length, 1);
 	assert.equal(got[0].kind, 'ai-done');
@@ -128,7 +141,7 @@ test('a turn that failed: said so with why, under a key of its own; tried again,
 	assert.equal(got[0].key, `ai-failed:${session.id}:${error.id}`);
 	session.again();
 	await idle(session);
-	await settle();
+	await told(got, 2);
 	const asked = session.items.find((item) => item.kind === 'user');
 	assert.equal(got.length, 2);
 	assert.equal(got[1].key, `ai-done:${session.id}:${asked.id}`);

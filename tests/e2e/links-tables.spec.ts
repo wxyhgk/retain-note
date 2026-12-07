@@ -27,7 +27,8 @@ test('a link opens with a click: a web address in a new window (the browser), an
 
 	const opened = page.waitForEvent('popup');
 	await web.click();
-	expect((await opened).url()).toBe('https://example.com/page');
+	// Opened with `noopener`: the window is there before it has gone anywhere (its address still empty).
+	await (await opened).waitForURL('https://example.com/page');
 
 	await page.mouse.move(5, 500);
 	await editor(page).locator('a', { hasText: '另一篇' }).click();

@@ -275,8 +275,11 @@ test('what was kept for a file changed since is let go: seeded again from the fi
 	await until(() => mac.said('ready').length, 'ready');
 	const { epoch } = mac.said('ready')[0];
 	mac.destroy();
+	// The last page gone, the first server keeps the document as it lets it go (the store on unload): done before the
+	// file is changed and another server opens it, or what it keeps comes after that one let the old go (a fixed wait was
+	// too short for a busy machine, the whole suite at once).
+	await until(() => first.live.hocuspocus.getDocumentsCount() === 0, 'the first server letting the document go');
 	await first.live.drainWrites();
-	await sleep(50);
 	// An AI changed the file meanwhile.
 	disk.write('---\ntitle: 共享\n---\nAI 改的\n', 'r2');
 	const second = await start(disk);

@@ -13,7 +13,9 @@ const fakeAgent = fileURLToPath(new URL('../../../tests/e2e/fake-agents/claude-a
 
 test('a group conversation persists and speaks through enabled read-only child sessions', async (t) => {
 	const cwd = await mkdtemp(join(tmpdir(), 'group-chat-manager-'));
-	t.after(() => rm(cwd, { recursive: true, force: true }));
+	// Never failing (something of the test's may still be writing there; node:test skips the cleanups after one
+	// that throws, and what they close would keep the file's process going).
+	t.after(() => rm(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }).catch((error) => console.warn(`[test] ${error.message}`)));
 	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, store: new ChatStore(join(cwd, 'chats')) });
 	t.after(() => sessions.closeAll());
 	const definitions = new Map(['pi', 'codex'].map((id) => [id, { id, name: id, acp: fakeAgent }]));
@@ -38,7 +40,9 @@ test('a group conversation persists and speaks through enabled read-only child s
 
 test('a group may only include unique enabled Agent IDs within the member and round limits', async (t) => {
 	const cwd = await mkdtemp(join(tmpdir(), 'group-chat-limits-'));
-	t.after(() => rm(cwd, { recursive: true, force: true }));
+	// Never failing (something of the test's may still be writing there; node:test skips the cleanups after one
+	// that throws, and what they close would keep the file's process going).
+	t.after(() => rm(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }).catch((error) => console.warn(`[test] ${error.message}`)));
 	const sessions = { startGroupHost() { throw new Error('must validate before host creation'); } };
 	const manager = new GroupChatManager({ sessions, cwd, resolveAgent: (id) => ({ id, name: id }), startAgent: async () => ({}) });
 	await assert.rejects(manager.create(['pi']), /2 to 4/u);
@@ -49,7 +53,9 @@ test('a group may only include unique enabled Agent IDs within the member and ro
 
 test('a group can allocate a private workspace per room and starts its child Agents in that same room workspace', async (t) => {
 	const root = await mkdtemp(join(tmpdir(), 'group-chat-workspace-'));
-	t.after(() => rm(root, { recursive: true, force: true }));
+	// Never failing (something of the test's may still be writing there; node:test skips the cleanups after one
+	// that throws, and what they close would keep the file's process going).
+	t.after(() => rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }).catch((error) => console.warn(`[test] ${error.message}`)));
 	const sessions = new AgentSessions({ binFolder: join(root, 'none'), env: process.env, store: new ChatStore(join(root, 'chats')) });
 	t.after(() => sessions.closeAll());
 	const definitions = new Map(['pi', 'codex'].map((id) => [id, { id, name: id, acp: fakeAgent }]));

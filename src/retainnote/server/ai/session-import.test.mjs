@@ -48,7 +48,9 @@ const until = (session, holds) =>
 test('a session of pi’s imported goes on as it was: pi loads it where it was had, what was said there in what pi is told', async (t) => {
 	process.env.PI_OFFLINE = '1';
 	const home = await realpath(await mkdtemp(join(tmpdir(), 'pi-import-')));
-	t.after(() => rm(home, { recursive: true, force: true }));
+	// Never failing (something of the test's may still be writing there; node:test skips the cleanups after one
+	// that throws, and what they close would keep the file's process going).
+	t.after(() => rm(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }).catch((error) => console.warn(`[test] ${error.message}`)));
 	const project = join(home, 'project');
 	await mkdir(project);
 	const service = await fakeService(t);

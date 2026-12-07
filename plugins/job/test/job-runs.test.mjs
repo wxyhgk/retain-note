@@ -64,15 +64,27 @@ pid=$(cat "$FAKE_SLURM/jobs/$id" 2>/dev/null) || exit 0
 kill -0 "$pid" 2>/dev/null && echo RUNNING
 true
 `;
+// The whole job stopped, as Slurm stops it: not its script alone, the program it started left writing in its folder.
 const FAKE_SCANCEL = `#!/bin/bash
-kill "$(cat "$FAKE_SLURM/jobs/$1")"
+stop() { for child in $(pgrep -P "$1"); do stop "$child"; done; kill -TERM "$1" 2>/dev/null; }
+stop "$(cat "$FAKE_SLURM/jobs/$1")"
+true
 `;
 
 const WATER = '3\nwater\nO 0 0 0.1173\nH 0 0.7572 -0.4692\nH 0 -0.7572 -0.4692\n';
 
 async function fixture(t) {
 	const project = await mkdtemp(join(tmpdir(), 'retainnote-jobs-'));
-	t.after(() => rm(project, { recursive: true, force: true }));
+	// Its runs closed (no longer following their programs) before the folder they write in is removed: node:test runs a
+	// test's cleanups in turn and skips the rest after one that throws, and a removal while a run still wrote there
+	// failed (ENOTEMPTY), leaving the runs going and the fake programs first in PATH.
+	const opened = [];
+	let previous = null;
+	t.after(async () => {
+		for (const runs of opened) runs.close();
+		if (previous) Object.assign(process.env, previous);
+		await rm(project, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+	});
 	const blogRoot = join(project, 'blog');
 	await mkdir(blogRoot);
 	await new ArticleRepository(blogRoot).create({ slug: 'note', title: 'Note' });
@@ -82,10 +94,9 @@ async function fixture(t) {
 		await writeFile(join(bin, name), text);
 		await chmod(join(bin, name), 0o755);
 	}
-	const previous = { PATH: process.env.PATH, FAKE_SLURM: process.env.FAKE_SLURM };
+	previous = { PATH: process.env.PATH, FAKE_SLURM: process.env.FAKE_SLURM };
 	process.env.PATH = `${bin}:${process.env.PATH}`;
 	process.env.FAKE_SLURM = join(project, 'slurm');
-	t.after(() => Object.assign(process.env, previous));
 	const hosts = new ComputeHosts(join(project, '.retainnote-settings.json'));
 	const programs = { xtb: join(bin, 'xtb') };
 	await hosts.save([
@@ -97,9 +108,9 @@ async function fixture(t) {
 	const shellFor = (host) => new JobShell(host, { ssh: join(bin, 'ssh') });
 	const stateFile = join(project, '.retainnote-jobs.json');
 	const runs = new JobRuns(filesOf(blogRoot), { programs: jobPrograms, hosts, stateFile, shellFor, intervals: { local: 30, ssh: 30, slurm: 30 }, limits: { live: 20_000, tail: 4_000, result: 50_000 } });
-	t.after(() => runs.close());
+	opened.push(runs);
 	const article = join(blogRoot, 'note');
-	return { project, blogRoot, hosts, shellFor, stateFile, runs, article };
+	return { project, blogRoot, hosts, shellFor, stateFile, runs, article, opened };
 }
 
 const record = async (article, id, run) => JSON.parse(await readFile(join(article, 'assets', 'jobs', id, run, 'run.json'), 'utf8'));
@@ -189,12 +200,12 @@ test('a run handed to Slurm: queued, then run, then done; and stopped with scanc
 });
 
 test('the RetainNote stopped and started again: a run still going is taken up; one whose process went is lost', async (t) => {
-	const { runs, article, blogRoot, hosts, shellFor, stateFile, project } = await fixture(t);
+	const { runs, article, blogRoot, hosts, shellFor, stateFile, project, opened } = await fixture(t);
 	const started = await runs.start('note', { id: 'resumed', program: 'xtb', args: '--steps 12 --sleep 0.05', host: 'local', body: WATER });
 	await until(() => record(article, 'resumed', started.run), (value) => value.state === 'running');
 	runs.close();
 	const again = new JobRuns(filesOf(blogRoot), { programs: jobPrograms, hosts, stateFile, shellFor, intervals: { local: 30 } });
-	t.after(() => again.close());
+	opened.push(again);
 	await again.resume();
 	const done = await until(() => record(article, 'resumed', started.run), (value) => value.state === 'done');
 	assert.match(await readFile(join(article, 'assets/jobs/resumed', started.run, 'xtb.out'), 'utf8'), /CYCLE {4}12/u);
@@ -290,7 +301,7 @@ test('a run goes on with its article renamed meanwhile (published, renamed by th
 });
 
 test('told when a run ends, once, with what its output says; not of one that ended while the RetainNote was closed', async (t) => {
-	const { runs, article, blogRoot, hosts, shellFor, stateFile, project } = await fixture(t);
+	const { runs, article, blogRoot, hosts, shellFor, stateFile, project, opened } = await fixture(t);
 	runs.close();
 	const told = [];
 	const watching = () => {

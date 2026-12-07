@@ -21,7 +21,6 @@ import { SessionNotices } from './session-notices.mjs';
 /** Scheduled tasks told the AI panel's stand-in agent, their runs and turns told a notifier (always: at the Mac too). */
 async function setUp(t) {
 	const root = await mkdtemp(join(tmpdir(), 'automation-notices-'));
-	t.after(() => rm(root, { recursive: true, force: true }));
 	const blogRoot = join(root, 'blog');
 	await mkdir(blogRoot);
 	const settingsFile = join(root, '.retainnote-settings.json');
@@ -35,10 +34,14 @@ async function setUp(t) {
 	const standIns = fileURLToPath(new URL('../../../../tests/e2e/fake-agents', import.meta.url));
 	const agentSettings = new AgentSettings(settingsFile, { env: { RETAINNOTE_TERMINAL_AGENT_DIR: standIns, RETAINNOTE_AGENTS_ON: 'claude' } });
 	const conversations = new AgentSessions({ binFolder: join(root, 'none'), env: process.env, store: new ChatStore(join(root, 'chats')), tell: retainnoteTell, turnOver: (session) => notices.turnOver(session), changed: (session, event) => notices.changed(session, event) });
-	t.after(() => {
+	// Its conversations closed before their folder is removed: removed while one still wrote there, the removal failed
+	// (ENOTEMPTY), node:test skipped the cleanups after it, and the stand-in agent left running kept the file's process,
+	// and the whole run of the server's tests, from ending.
+	t.after(async () => {
 		conversations.closeAll();
 		notices.stop();
 		notifier.stop();
+		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }).catch((error) => console.warn(`[test] ${error.message}`));
 	});
 	const panel = panelConversations({ blogRoot, conversations, agentSettings, aiServices: new AiServices(settingsFile), drive: { root: async () => null }, programEnv: () => ({ PATH: process.env.PATH ?? '' }) });
 	const sending = [];

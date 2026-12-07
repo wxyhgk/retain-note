@@ -12,7 +12,7 @@ import { fileWorkspace, keepGeneratedFile, openGeneratedFile } from '../attachme
 test('a portable conversation clone imports as a fresh unopened session with verified local attachments and handoff', async (t) => {
 	const sourceRoot = await mkdtemp(join(tmpdir(), 'conversation-clone-source-'));
 	const targetRoot = await mkdtemp(join(tmpdir(), 'conversation-clone-target-'));
-	t.after(async () => Promise.all([rm(sourceRoot, { recursive: true, force: true }), rm(targetRoot, { recursive: true, force: true })]));
+	t.after(async () => Promise.all([rm(sourceRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }), rm(targetRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })]));
 	const sourceStore = new ChatStore(join(sourceRoot, 'chats'));
 	const targetStore = new ChatStore(join(targetRoot, 'chats'));
 	const sourceSessions = new AgentSessions({ binFolder: sourceRoot, store: sourceStore });
@@ -66,7 +66,9 @@ test('a portable conversation clone imports as a fresh unopened session with ver
 
 test('clone import rejects a corrupted attachment before creating any destination conversation', async (t) => {
 	const root = await mkdtemp(join(tmpdir(), 'conversation-clone-corrupt-'));
-	t.after(() => rm(root, { recursive: true, force: true }));
+	// Never failing (something of the test's may still be writing there; node:test skips the cleanups after one
+	// that throws, and what they close would keep the file's process going).
+	t.after(() => rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }).catch((error) => console.warn(`[test] ${error.message}`)));
 	const store = new ChatStore(join(root, 'chats'));
 	const sessions = new AgentSessions({ binFolder: root, store });
 	t.after(() => sessions.closeAll());

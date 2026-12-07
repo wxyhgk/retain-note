@@ -16,7 +16,7 @@ for (const switchService of [false, true]) {
 		const sessions = new AgentSessions({ binFolder: cwd, store: new ChatStore(join(cwd, 'chats')) });
 		t.after(async () => {
 			sessions.closeAll();
-			await rm(cwd, { recursive: true, force: true });
+			await rm(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
 		});
 		const adapter = fileURLToPath(new URL('../../../../tests/e2e/fake-agents/codex-acp', import.meta.url));
 		const agent = { id: 'codex', name: 'Codex', acp: JSON.stringify(adapter) };

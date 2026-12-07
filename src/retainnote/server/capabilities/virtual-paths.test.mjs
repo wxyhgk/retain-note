@@ -33,8 +33,8 @@ test('[VFS-01] discovers live settings and reads their typed values', async () =
 	assert.deepEqual(registry.listControls(), [{ path: '/settings', kind: 'directory' }]);
 	const appearance = registry.listControls('/settings').filter(({ path }) => ['/settings/text-size', '/settings/theme'].includes(path));
 	assert.deepEqual(appearance.map(({ path, schema, version, writable }) => [path, schema.type, version, writable]), [
-		['/settings/text-size', 'integer', 4, true],
-		['/settings/theme', 'string', 4, true],
+		['/settings/text-size', 'integer', 5, true],
+		['/settings/theme', 'string', 5, true],
 	]);
 	assert.deepEqual(registry.listControls('/settings/text-size'), [appearance[0]]);
 	assert.ok(registry.listControls('/settings', { readOnly: true }).every((node) => !node.writable));

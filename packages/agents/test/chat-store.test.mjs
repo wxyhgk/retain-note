@@ -16,7 +16,7 @@ const turn = [
 
 test('a conversation’s page written as the host’s page format says: begun by its front, each turn by what it makes of it', async (t) => {
 	const root = await mkdtemp(join(tmpdir(), 'chat-store-'));
-	t.after(() => rm(root, { recursive: true, force: true }));
+	t.after(() => rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
 	const fronts = [];
 	const page = {
 		front: (begun) => {
@@ -40,7 +40,7 @@ test('a conversation’s page written as the host’s page format says: begun by
 
 test('none given: the plain page, a title and the day it began, the author’s words quoted, the answers as they came', async (t) => {
 	const root = await mkdtemp(join(tmpdir(), 'chat-store-'));
-	t.after(() => rm(root, { recursive: true, force: true }));
+	t.after(() => rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
 	const store = new ChatStore(join(root, 'chats'));
 	assert.equal(store.format, plainPage);
 	const kept = record(store, '一段对话');
@@ -50,7 +50,7 @@ test('none given: the plain page, a title and the day it began, the author’s w
 
 test('stored records are validated on read; older metadata stays optional and unknown fields survive', async (t) => {
 	const root = await mkdtemp(join(tmpdir(), 'chat-store-'));
-	t.after(() => rm(root, { recursive: true, force: true }));
+	t.after(() => rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
 	const store = new ChatStore(join(root, 'chats'));
 	const oldId = 'chat-20261101-120000';
 	const invalidId = 'chat-20261101-120001';
@@ -85,7 +85,7 @@ test('stored records are validated on read; older metadata stays optional and un
 
 test('a save validates the serialized record before replacing it, during autosave and on shutdown', async (t) => {
 	const root = await mkdtemp(join(tmpdir(), 'chat-store-'));
-	t.after(() => rm(root, { recursive: true, force: true }));
+	t.after(() => rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
 	const store = new ChatStore(join(root, 'chats'));
 	const saved = {
 		...record(store, '已保存'),

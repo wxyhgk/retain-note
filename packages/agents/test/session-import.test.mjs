@@ -253,7 +253,7 @@ test('OpenCode: its folders (subagents left out), and its SQLite of both generat
 			await db.close();
 		}
 	} finally {
-		await rm(folder, { recursive: true, force: true });
+		await rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
 	}
 });
 
@@ -271,7 +271,7 @@ test('all found under the roots, the latest first; the files read whole lines at
 		assert.equal(await nodeImportFs.readText(join(folder, 'none')), null);
 		assert.deepEqual(await nodeImportFs.listDir(join(folder, 'none')), []);
 	} finally {
-		await rm(folder, { recursive: true, force: true });
+		await rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
 	}
 });
 
@@ -339,13 +339,13 @@ test('imported: a conversation of chats/ with an id of where it came from, linke
 		sessions.found.get('pi:66666666-aaaa-bbbb-cccc-000000000006').createdAt = '2030-01-01T00:00:00.000Z';
 		assert.deepEqual((await sessions.import([picked[0]])).conversations, [{ id: pi, title: record.title, imported: false }]);
 	} finally {
-		await rm(notes, { recursive: true, force: true });
+		await rm(notes, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
 	}
 });
 
 test('a failed page write can be retried from the saved record after reopening the importer', async (t) => {
 	const notes = await mkdtemp(join(tmpdir(), 'session-import-'));
-	t.after(() => rm(notes, { recursive: true, force: true }));
+	t.after(() => rm(notes, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
 	const store = new ChatStore(join(notes, 'chats'));
 	const agents = { pi: { id: 'pi', name: 'pi', own: true } };
 	const makeImporter = () => new SessionImport({ store, roots, agents, cwd: notes });
@@ -405,6 +405,6 @@ test('imported where the folder it was had in is there: linked to its agent’s 
 		assert.deepEqual(some.conversations.map((entry) => entry.imported), [false]);
 		assert.deepEqual(some.failed.map((entry) => entry.key), ['pi:none']);
 	} finally {
-		await rm(home, { recursive: true, force: true });
+		await rm(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
 	}
 });

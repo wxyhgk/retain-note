@@ -311,8 +311,11 @@ test('the events stream reports changes on disk until the page goes away', { tim
 	await new Promise((resolve) => setTimeout(resolve, 100));
 	await writeFile(join(middleware.paths.assets, 'new.xyz'), '1\n');
 	await reported;
+	// An event's lines: its `id: …` (the watcher's cursor, for the page to catch up from after reconnecting), its `data: …`.
 	const event = written.find((chunk) => chunk.includes('"assets/new.xyz"'));
-	assert.ok(JSON.parse(event.replace(/^data: /u, '')).some((change) => change.slug === 'api-note'));
+	assert.match(event, /^id: \S+\n/mu);
+	const data = /^data: (.*)$/mu.exec(event)[1];
+	assert.ok(JSON.parse(data).some((change) => change.slug === 'api-note'));
 
 	request.emit('close');
 	request.removeAllListeners('close');

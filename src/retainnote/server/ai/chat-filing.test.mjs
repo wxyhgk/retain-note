@@ -73,7 +73,7 @@ async function setUp(t, { model = null, records = [], settings = {}, key = true,
 	t.after(async () => {
 		filing.stop();
 		conversations.closeAll();
-		await rm(folder, { recursive: true, force: true });
+		await rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
 	});
 	return { folder, settingsFile, store, conversations, library, filing };
 }

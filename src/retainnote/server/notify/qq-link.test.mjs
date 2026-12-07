@@ -147,7 +147,9 @@ async function made(t, { standIn = {}, saved = {}, session = {} } = {}) {
 }
 
 test('the bot: a token asked once and again before it ends; identified, heartbeats acked, a message heard', async (t) => {
-	const qq = await qqStandIn({ heartbeat: 30, expiresIn: 61 });
+	// Heartbeats often, but not so often that a busy machine (the whole suite at once) is late with an ack: the bot takes
+	// a heartbeat not acked by the next for a dead line and connects again, and a message said meanwhile is lost.
+	const qq = await qqStandIn({ heartbeat: 250, expiresIn: 61 });
 	t.after(() => qq.close());
 	const heard = [];
 	let now = Date.now();

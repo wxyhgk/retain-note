@@ -176,8 +176,8 @@ test('one of the panel’s AIs: asked once in a session of its own that only rea
 	const sessions = new AgentSessions({ binFolder: join(root, 'none'), env: process.env });
 	t.after(async () => {
 		sessions.closeAll();
-		await rm(root, { recursive: true, force: true });
-		await rm(empty, { recursive: true, force: true });
+		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+		await rm(empty, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
 	});
 	let started = 0;
 	const inline = new InlineAi({

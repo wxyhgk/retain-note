@@ -43,7 +43,7 @@ async function place(t, { processes } = {}) {
 	};
 	t.after(async () => {
 		for (const each of made) each.closeAll();
-		await rm(cwd, { recursive: true, force: true });
+		await rm(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
 	});
 	return { cwd, store, sessions };
 }

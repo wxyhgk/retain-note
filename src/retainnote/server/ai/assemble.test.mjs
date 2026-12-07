@@ -30,7 +30,6 @@ async function exists(path) {
 /** The AI put together in a folder of its own, as a browser test's server has it (`testing`). */
 async function assembled(t, programEnv = () => ({})) {
 	const root = await mkdtemp(join(tmpdir(), 'assemble-ai-'));
-	t.after(() => rm(root, { recursive: true, force: true }));
 	const blogRoot = join(root, 'blog');
 	await mkdir(blogRoot);
 	const settingsFile = join(root, '.retainnote-settings.json');
@@ -50,13 +49,19 @@ async function assembled(t, programEnv = () => ({})) {
 		warn: (message) => warned.push(message),
 		notices: (shared) => assembleNotify({ projectRoot: root, blogRoot, settingsFile, testing: true, warn: (message) => warned.push(message), ...shared }),
 	});
+	// Its conversations closed before its folder is removed: removed while one was still writing there, the removal
+	// failed, and node:test skips a test's cleanups after one that throws (they run in turn): the model service a test
+	// started was left listening and kept this file's process, and the whole run of the server's tests, from ending.
+	t.after(async () => {
+		ai.stop();
+		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }).catch((error) => console.warn(`[test] ${root}: ${error.message}`));
+	});
 	return { ai, root, warned, capabilities };
 }
 
 test('ACP starts and restores compatible panel sessions with the RetainNote MCP configuration', async (t) => {
 	const url = 'http://127.0.0.1:4400';
 	const { ai, root } = await assembled(t, (notes) => ({ RETAINNOTE_URL: url, RETAINNOTE_NOTES_DIR: notes }));
-	t.after(() => ai.stop());
 	const { conversations } = ai.parts;
 	const blog = join(root, 'blog');
 	const log = join(root, 'acp-sessions.jsonl');
@@ -99,7 +104,6 @@ test('ACP starts and restores compatible panel sessions with the RetainNote MCP 
 
 test('a completed ACP turn publishes an AI title to conversation subscribers', { timeout: 15_000 }, async (t) => {
 	const { ai, root } = await assembled(t);
-	t.after(() => ai.stop());
 	const model = createServer(async (request, response) => {
 		const chunks = [];
 		for await (const chunk of request) chunks.push(chunk);
