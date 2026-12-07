@@ -18,7 +18,9 @@ import { Drive } from './server/drive/drive.mjs';
 import { LocaleSettings, retainnoteSettingsFile } from './server/locale-settings.mjs';
 import { notesRoot } from './server/notes-root.mjs';
 import { assembleNotify } from './server/notify/assemble.mjs';
-import { ownEnv } from './server/own-names.mjs';
+import { trackRequest, watchLoop } from './server/loop-delay.mjs';
+import { cpuSampler } from './server/loop-profile.mjs';
+import { cacheFolder, ownEnv } from './server/own-names.mjs';
 import { PluginSettings } from './server/plugin-settings.mjs';
 import { aiSideRoutes } from './server/routes/ai-index.mjs';
 import { RPC_HEADER, rpcClient, rpcServer, sameToken } from './server/rpc.mjs';
@@ -89,6 +91,14 @@ ai = assembleAi({
 	main: mainSide,
 });
 
+// How long this process's event loop is held up, and by what (loop-delay.mjs): `npm run retainnote:loop-delay`.
+const loop = watchLoop({
+	name: 'ai',
+	file: cacheFolder(privateRoot, 'loop-delay-ai.jsonl'),
+	profile: ownEnv('LOOP_PROFILE') === '1' ? cpuSampler({ root: projectRoot }) : null,
+	context: () => ({ answering: ai.parts.conversations.live().filter((summary) => summary.state === 'running').length }),
+});
+
 // The AI's addresses, as the main side passes them on (with this process's token).
 const api = new RetainNoteApi();
 aiSideRoutes(api, /** @type {any} */ ({
@@ -116,6 +126,8 @@ function shutdown(why) {
 	} catch {
 		// Not there, or another's.
 	}
+	loop.flush();
+	loop.stop();
 	try {
 		ai.stop();
 	} catch (error) {
@@ -136,6 +148,7 @@ const rpc = rpcServer({
 			await registry.registerAgain();
 			return { pid: process.pid, version };
 		},
+		loop: () => loop.describe(),
 		health: () => ({ pid: process.pid, version, mainPid: mainAt?.pid ?? null, live: ai.parts.conversations.live().length }),
 		shutdown: (why) => {
 			setImmediate(() => shutdown(why ?? 'asked'));
@@ -146,6 +159,7 @@ const rpc = rpcServer({
 });
 
 const server = createServer((request, response) => {
+	trackRequest(loop, request, response);
 	void (async () => {
 		if (await rpc(request, response)) return;
 		// The AI's addresses: only as the main side passes them on.

@@ -44,3 +44,11 @@ test('[TREE-03] task status follows work finishing and keeps private result fiel
 	assert.doesNotMatch(JSON.stringify(await registry.readControl('/settings/vector-index')), /private/u);
 	second.resolve();
 });
+
+test('each process’s event loop, as it measures it, read at /runtime/event-loop', async () => {
+	const registry = new CapabilityRegistry();
+	const measured = [{ name: 'main', minutes: [], stalls: [] }, { name: 'ai', minutes: [], stalls: [{ ms: 320, busy: ['POST /rpc/capability.execute'] }] }];
+	registry.register(createRuntimeStatusCapability({ tasks: new Tasks(), semantic: { describe: () => ({}) }, loops: async () => measured }));
+	assert.deepEqual(await registry.readControl('/runtime/event-loop'), measured);
+	assert.ok(registry.listControls('/runtime').some(({ path }) => path === '/runtime/event-loop'));
+});

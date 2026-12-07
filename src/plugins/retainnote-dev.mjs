@@ -68,7 +68,9 @@ import { SemanticIndex, semanticIndexFile } from '../retainnote/server/semantic/
 import { decodePathComponent, sendFile, sendJson } from '../retainnote/server/api.mjs';
 import { retainnoteApi } from '../retainnote/server/routes/index.mjs';
 import { t } from '@blog/i18n/index.mjs';
-import { ownEnv } from '../retainnote/server/own-names.mjs';
+import { cacheFolder, ownEnv } from '../retainnote/server/own-names.mjs';
+import { trackRequest, watchLoop } from '../retainnote/server/loop-delay.mjs';
+import { cpuSampler } from '../retainnote/server/loop-profile.mjs';
 
 /**
  * The RetainNote on its server (src/retainnote/serve.mjs): its parts put together, the
@@ -218,6 +220,20 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 				warn: (message) => server.config.logger.warn(`[retainnote] ${message}`),
 			});
 			const tasksReady = tasks.ready;
+			// How long this process's event loop is held up, and by what (loop-delay.mjs): `npm run retainnote:loop-delay`.
+			// The AI's own process measures its own; here, the AI too when it runs here.
+			// Not without a server of its own (Vite in middleware mode, a test of the routes): nothing would stop it.
+			let aiHereToo = null;
+			const loop = server.httpServer ? watchLoop({
+				name: 'main',
+				file: cacheFolder(privateRoot, 'loop-delay-main.jsonl'),
+				// RETAINNOTE_LOOP_PROFILE=1: each stall put down to the functions it was spent in too (loop-profile.mjs).
+				profile: ownEnv('LOOP_PROFILE') === '1' ? cpuSampler({ root: server.config.root }) : null,
+				context: () => ({
+					tasks: tasks.list().filter((task) => task.state === 'running').length,
+					...(aiHereToo ? { answering: aiHereToo() } : {}),
+				}),
+			}) : null;
 			/** Where this server is, once it listens. */
 			const ownUrl = () => {
 				const address = server.httpServer?.address();
@@ -282,6 +298,7 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 				warn: warnAi,
 			});
 			const ai = inProcess ?? aiProcess.aiSide;
+			if (inProcess) aiHereToo = () => inProcess.parts.conversations.live().filter((summary) => summary.state === 'running').length;
 			// RetainNote.app quitting (it started this server, `desktopReview`, its stdin a pipe from it, now closed): the AI's
 			// process goes too. Stopped any other way (by hand, to start it again), it stays, and the next server goes on with it.
 			if (aiProcess && desktopReview && isFifo(0)) process.stdin.once('end', () => aiProcess.quitting());
@@ -382,6 +399,8 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 				terminals.close();
 				if (inProcess) inProcess.stop();
 				else aiProcess.stop();
+				loop?.flush();
+				loop?.stop();
 				// What runs in the background stops with the server (an AI left alone would go on writing).
 				for (const task of tasks.list()) if (task.state === 'running') tasks.cancel(task.id);
 				void tasks.flush();
@@ -441,7 +460,11 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 			// The page the author has open, as the RetainNote's page says (an AI asks it by /pages/open).
 			const openPage = new OpenPage({ articles, blogRoot, articleFolder: (slug) => articleBundlePaths(blogRoot, slug).directory });
 			capabilities.register(createPagesCapability(articles, createRetainNoteOps({ root: server.config.root, site }), openPage));
-			capabilities.register(createRuntimeStatusCapability({ semantic, tasks }));
+			capabilities.register(createRuntimeStatusCapability({
+				semantic,
+				tasks,
+				loops: async () => [loop?.describe(), ...(aiProcess ? [await aiProcess.loop()] : [])].filter(Boolean),
+			}));
 			// 改装: changes to the RetainNote itself (by an AI of its panel, or by hand), kept beside its code, out of git
 			// (RETAINNOTE_MODS_DIR elsewhere: the browser tests' are their own root's); each change a version, undoable.
 			const mods = new Mods({ root: modsRoot(server.config.root), warn: (message) => server.config.logger.warn(`[retainnote] ${message}`) });
@@ -545,6 +568,7 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 			});
 
 			server.middlewares.use(async (request, response, next) => {
+				trackRequest(loop, request, response);
 				// The AI's process: its calls to the main side, and the AI's addresses, passed on to it.
 				if (aiProcess && (await aiProcess.handle(request, response))) return;
 				const rawPathname = (request.url ?? '/').split('?', 1)[0];
