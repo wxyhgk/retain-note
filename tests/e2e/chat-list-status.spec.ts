@@ -48,16 +48,17 @@ test.afterEach(async ({ request }) => {
 });
 
 test('the list says where each is: 等你批准 while it asks, 在做, then 做完了没看 till it is opened; none once seen', async ({ page }) => {
+	// Said by OpenChamber's marks (a shield, the turning mark, a green check), named in words for the eye that cannot see them.
 	await openChats(page);
 	const asking = await begin(page, '跑一下 列表');
-	await expect(row(page, asking).locator('.chat-row-status')).toHaveText('等你批准');
+	await expect(row(page, asking).locator('.chat-row-status')).toHaveAttribute('aria-label', '等你批准');
 	const working = await begin(page, '干点活 久一点');
 	// Another shown meanwhile: the one at work said so, then done and not seen.
 	await row(page, asking).click();
 	await expect.poll(() => shown(page)).toBe(asking);
-	await expect(row(page, working).locator('.chat-row-status')).toHaveText('在做');
-	await expect(row(page, working).locator('.chat-row-status')).toHaveText('做完了没看', { timeout: 15_000 });
-	await expect(row(page, asking).locator('.chat-row-status')).toHaveText('等你批准');
+	await expect(row(page, working).locator('.chat-row-status')).toHaveAttribute('aria-label', '在做');
+	await expect(row(page, working).locator('.chat-row-status')).toHaveAttribute('aria-label', '做完了没看', { timeout: 15_000 });
+	await expect(row(page, asking).locator('.chat-row-status')).toHaveAttribute('aria-label', '等你批准');
 	// Opened: seen.
 	await row(page, working).click();
 	await expect(row(page, working).locator('.chat-row-status')).toHaveCount(0);

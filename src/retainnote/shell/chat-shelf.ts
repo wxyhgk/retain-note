@@ -300,12 +300,33 @@ export function foldersAbove(shelf: Shelf, place: Place): string[] {
 		.map((folder) => folder.id);
 }
 
+/** A pinned folder opened in the left column: how many of its conversations show before 「显示更多」, and how many more each time. */
+export const FOLDER_REVEAL = 10;
+
+/** A row of the column's 置顶, with how deep it is: a pinned folder opened shows what is in it a level in (OpenChamber's folders). */
+export type SideFolderRow = FolderRow & { depth: number; open: boolean; kids: boolean };
+export type SideChatRow = ChatRow & { depth: number };
+/** 「显示更多」 at the end of an opened folder (`folder`) or of 最近 (null): those not shown yet. */
+export type SideReveal = { kind: 'reveal'; key: string; depth: number; folder: string | null; hidden: Conversation[] };
+export type SideRow = SideFolderRow | SideChatRow;
+
 /**
  * The left column's short list: 要你处理 (every conversation waiting for the author, at work, failed or done unseen, the
  * most urgent first; a 子 AI's by the one it was delegated from), 置顶 (the folders and conversations pinned, anywhere), 最近 (the latest `recent` of those left, in
  * any folder). Each conversation listed once; those archived not at all (but in 要你处理).
+ *
+ * A pinned folder `opened` (by id) lists what is in it under it, as OpenChamber's session folders do
+ * (components/session/SessionFolderItem.tsx): its folders (those not pinned themselves: they are at the top already), each
+ * opened in turn when it is, then its conversations not listed above, the first FOLDER_REVEAL (or `reveal`'s count for it)
+ * and a 「显示更多」 for the rest. What is in an opened folder is its own: none of it in 最近 (OpenChamber's folders own
+ * their sessions). 最近 shows `reveal`'s count for `recent` when more were asked for; `recentHidden`, those after them.
  */
-export function sidebarSections(shelf: Shelf, statusOf: (chat: Conversation) => ChatStatus, recent = SIDEBAR_RECENT): { attention: ChatRow[]; pinned: Row[]; recent: ChatRow[] } {
+export function sidebarSections(
+	shelf: Shelf,
+	statusOf: (chat: Conversation) => ChatStatus,
+	recent = SIDEBAR_RECENT,
+	{ opened = new Set<string>(), reveal = new Map<string, number>() }: { opened?: ReadonlySet<string>; reveal?: ReadonlyMap<string, number> } = {},
+): { attention: ChatRow[]; pinned: Array<SideRow | SideReveal>; recent: ChatRow[]; recentHidden: Conversation[] } {
 	const live = liveIn(shelf);
 	const attention = needingYouListed(shelf, statusOf).map((chat) => chatRow(shelf, chat, pathOf(shelf, chat)));
 	const listed = new Set(attention.map((row) => row.chat.id));
@@ -315,8 +336,31 @@ export function sidebarSections(shelf: Shelf, statusOf: (chat: Conversation) => 
 		.sort(busiestFirst);
 	const pinnedChats = shelf.roots.filter((chat) => live(chat) && shelf.placed(chat.id).pinned && !listed.has(chat.id)).map((chat) => chatRow(shelf, chat, pathOf(shelf, chat)));
 	for (const row of pinnedChats) listed.add(row.chat.id);
-	const latest = shelf.roots.filter((chat) => live(chat) && !listed.has(chat.id)).slice(0, recent).map((chat) => chatRow(shelf, chat, pathOf(shelf, chat)));
-	return { attention, pinned: [...pinnedFolders, ...pinnedChats], recent: latest };
+	const pinned: Array<SideRow | SideReveal> = [];
+	const seen = new Set<string>();
+	const kidsOf = (id: string) => ({
+		folders: (shelf.subfolders.get(id) ?? []).filter((folder) => !folder.archived && !folder.pinned).sort((a, b) => byName(a.name, b.name)),
+		chats: (shelf.inFolder.get(id) ?? []).filter((chat) => !shelf.placed(chat.id).archived && !listed.has(chat.id)),
+	});
+	const visit = (row: FolderRow, depth: number) => {
+		if (seen.has(row.folder.id) || depth > DEPTH_MAX + 1) return;
+		seen.add(row.folder.id);
+		const kids = kidsOf(row.folder.id);
+		const open = opened.has(row.folder.id);
+		pinned.push({ ...row, depth, open, kids: kids.folders.length + kids.chats.length > 0 });
+		if (!open) return;
+		for (const folder of kids.folders) visit(folderRow(shelf, folder), depth + 1);
+		const shown = reveal.get(row.folder.id) ?? FOLDER_REVEAL;
+		for (const chat of kids.chats.slice(0, shown)) pinned.push({ ...chatRow(shelf, chat), depth: depth + 1 });
+		if (kids.chats.length > shown) pinned.push({ kind: 'reveal', key: `reveal:${row.folder.id}`, depth: depth + 1, folder: row.folder.id, hidden: kids.chats.slice(shown) });
+		for (const chat of kids.chats) listed.add(chat.id);
+	};
+	for (const row of pinnedFolders) visit(row, 0);
+	pinned.push(...pinnedChats.map((row) => ({ ...row, depth: 0 })));
+	const left = shelf.roots.filter((chat) => live(chat) && !listed.has(chat.id));
+	const count = reveal.get('recent') ?? recent;
+	const latest = left.slice(0, count).map((chat) => chatRow(shelf, chat, pathOf(shelf, chat)));
+	return { attention, pinned, recent: latest, recentHidden: left.slice(count) };
 }
 
 /** How many conversations are listed (the 子 AI's not, those archived not). */
