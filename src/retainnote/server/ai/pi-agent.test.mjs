@@ -15,6 +15,7 @@ import { EmbeddingSettings } from '../semantic/embedding-settings.mjs';
 import { AgentSettings } from './agent-settings.mjs';
 import { AiSettings } from './ai-settings.mjs';
 import { assembleAi } from './assemble.mjs';
+import { assembleNotify } from '../notify/assemble.mjs';
 import { retainnoteChatPage, retainnoteTell } from './retainnote-agents.mjs';
 import { piInProcess } from './pi-agent.mjs';
 import { AiServices } from './ai-services.mjs';
@@ -379,6 +380,7 @@ test('[AUTH-01] [AUTH-02] [FILE-01] assembled Pi serves settings and a file work
 		programEnv: () => ({}),
 		articleTitle: async () => null,
 		warn: (message) => assert.fail(message),
+		notices: (shared) => assembleNotify({ projectRoot: root, blogRoot, settingsFile, testing: true, warn: (message) => assert.fail(message), ...shared }),
 	});
 	t.after(async () => {
 		ai.stop();

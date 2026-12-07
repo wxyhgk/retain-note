@@ -3,7 +3,7 @@ import remarkParse from 'remark-parse';
 import remarkRehype from 'remark-rehype';
 import { unified } from 'unified';
 import { VFile } from 'vfile';
-import { rehypePlugins, remarkPlugins } from '../../../plugins/markdown-pipeline.mjs';
+import { rehypePlugins, remarkPlugins } from './markdown-pipeline.mjs';
 
 /** Run the same Markdown pipeline the blog runs when publishing the article. */
 export async function runArticlePipeline(markdownPath, source) {

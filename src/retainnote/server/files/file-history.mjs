@@ -2,7 +2,7 @@ import { copyFile, lstat, mkdir, readdir, readFile, rm, rmdir } from 'node:fs/pr
 import { dirname } from 'node:path';
 
 import { articleBundlePaths, resolveInside } from '../../../articles/bundle-paths.mjs';
-import { stamp, stampTime } from '../articles/article-history.mjs';
+import { stamp, stampTime } from './history-stamp.mjs';
 import { t } from '@blog/i18n/index.mjs';
 
 /**
