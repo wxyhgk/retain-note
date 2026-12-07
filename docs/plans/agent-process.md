@@ -101,6 +101,13 @@ Claude Code、Codex 这些 AI 本身已经是子进程（ACP 适配器），但�
 
 **做完的标准**：行为不变，全部测试照旧通过；`ai/`、`notify/`、`packages/agents` 里不再 import 主进程独有的模块，反过来也一样（加一个检查依赖方向的测试）。这一期做完，第 2 期就是把 `MainSide`、`AiSide` 的进程内实现换成 HTTP 实现。
 
+**做到哪了**（分支 `refactor/ai-boundary`，设置文件的锁在 `fix/settings-cross-process-lock`）：
+
+- `MainSide`（`ai/assemble.mjs` 末尾的 typedef）：能力注册表、`programEnv`、只读的页面（`list`、`read`、`readMacros`）、`articleFolder`、代码仓库、待看、资料库。`FileRepository`、回答渲染、页面标题由 AI 自己造。资料库（`drive`）暂时还由主进程造好给过来，第 2 期 AI 进程按同样的设置自己造。
+- `AiSide`（`assembleAi` 返回的）：`approveCapability`（B5）、`events`（B2）、`notify`（B4）、`conversation(id)` 和 `turnOf(id, token)`（B6）、`pagesChanged`（B3）、`onPageStarted`（B7）、`start`、`stop`；路由由 `routes/ai-index.mjs` 登记（B1），地址前缀写在 `AI_PREFIXES`。
+- **对话句柄**（`ai/conversation-handle.mjs`）：主进程的能力（改装的卡片、规则扩展读 CSV）和路由只经它碰对话：`id`、`page`、`item`、`uploaded`、`addItem`、`putItem`，都是 promise。能力调用的上下文里是 `context.conversation`；`context.session` 只给 AI 自己的能力用（设置、ACP 目录、对话文件）。第 2 期跨进程时，主进程的句柄换成 HTTP 版，AI 的能力按对话 id 在 AI 进程里找回 `session`。
+- 守着边界的测试：`server/ai-boundary.test.mjs`（两边互相 import 什么，例外各写了理由）、`routes/ai-index.test.mjs`（地址前缀不混；主进程的路由不拿 AI 的部件）。
+
 ### 第 2 期：拆出进程
 
 1. AI 进程的入口：自己造设置、`assembleAi`、自己的 `RetainNoteApi`（只挂 AI 的路由），HTTP 版的 `MainSide`。
