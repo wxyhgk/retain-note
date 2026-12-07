@@ -1,6 +1,6 @@
 import { z } from 'astro/zod';
 import { parseDelimited } from '../../files/table-text.ts';
-import { refuse } from '../api.mjs';
+import { refuse } from '../refusal.mjs';
 import { t } from '@blog/i18n/index.mjs';
 
 export const CSV_LIMIT = 512 * 1024;

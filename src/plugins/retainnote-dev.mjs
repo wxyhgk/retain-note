@@ -49,6 +49,7 @@ import { createRuntimeStatusCapability } from '../retainnote/server/capabilities
 import { Mods, modsRoot } from '../retainnote/server/mods/mods.mjs';
 import { createModsCapability } from '../retainnote/server/mods/mods-capability.mjs';
 import { assembleAi } from '../retainnote/server/ai/assemble.mjs';
+import { askCheap, cheapReady, noCheapSaid } from '../retainnote/server/ai/cheap-model.mjs';
 import { assembleNotify } from '../retainnote/server/notify/assemble.mjs';
 import { LocaleSettings, retainnoteSettingsFile } from '../retainnote/server/locale-settings.mjs';
 import { notesRoot } from '../retainnote/server/notes-root.mjs';
@@ -442,7 +443,7 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 			// 数据库 (databases.mjs), one for the routes and AI 列 (ai-columns.mjs: a column whose cells the cheap model fills,
 			// again by itself once a row changes; the browser tests' only of a model on this machine).
 			const databases = new Databases({ articles, history, site });
-			const aiColumns = new AiColumns({ databases, articles, settingsFile, localOnly: Boolean(testBlogRoot) });
+			const aiColumns = new AiColumns({ databases, articles, settingsFile, localOnly: Boolean(testBlogRoot), cheap: { ask: askCheap, ready: cheapReady, noneSaid: noCheapSaid } });
 			const unwatchAiColumns = aiColumns.watch(watcher);
 			server.httpServer?.on('close', () => unwatchAiColumns());
 

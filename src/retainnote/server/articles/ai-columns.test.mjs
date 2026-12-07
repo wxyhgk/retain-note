@@ -10,7 +10,7 @@ import { ArticleRepository } from './article-repository.mjs';
 import { BlogWatcher } from './blog-watcher.mjs';
 import { Databases } from './databases.mjs';
 import { AiColumns, BODY_MOST, cellOf } from './ai-columns.mjs';
-import { askCheap } from '../ai/cheap-model.mjs';
+import { askCheap, cheapReady, noCheapSaid } from '../ai/cheap-model.mjs';
 
 // AI 列: a database's column whose cells the cheap model fills (ai-columns.mjs), on a blog of the test's own; the model a
 // stand-in (`ask`), never a real service.
@@ -48,10 +48,13 @@ async function papers(t, { answer = (content) => `结论：${/标题：(.*)/u.ex
 		settingsFile,
 		wait,
 		...(atOnce ? { atOnce } : {}),
-		ready: () => (ready ? { ready: true, label: '假模型 · fake', why: null } : { ready: false, label: '', why: 'no-key' }),
-		ask: async (_settings, { system, content, signal }) => {
-			asked.push({ system, content });
-			return answer(content, signal);
+		cheap: {
+			ready: () => (ready ? { ready: true, label: '假模型 · fake', why: null } : { ready: false, label: '', why: 'no-key' }),
+			ask: async (_settings, { system, content, signal }) => {
+				asked.push({ system, content });
+				return answer(content, signal);
+			},
+			noneSaid: noCheapSaid,
 		},
 	});
 	aiColumns.subscribe((event) => events.push(event));
@@ -112,7 +115,7 @@ test('refused before anything is asked: no model (去填 key), no instruction, n
 test('the cheap model asked for real (askCheap): no model chosen says where to choose one', async (t) => {
 	const { databases, articles, blogRoot } = await papers(t);
 	const settingsFile = join(blogRoot, '..', 'settings.json');
-	const aiColumns = new AiColumns({ databases, articles, settingsFile, ask: askCheap, fetch: () => assert.fail('no service is asked') });
+	const aiColumns = new AiColumns({ databases, articles, settingsFile, cheap: { ask: askCheap, ready: cheapReady, noneSaid: noCheapSaid }, fetch: () => assert.fail('no service is asked') });
 	await assert.rejects(aiColumns.fill('papers', { column: '结论' }), /设置 › 自动帮你做 › 便宜的模型/u);
 });
 

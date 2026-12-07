@@ -4,7 +4,6 @@ import { readSettings } from '@blog/kernel/settings-file.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { shown, TITLE } from '@blog/database/config.ts';
 import { parseArticleSource } from '../../../articles/schemas.mjs';
-import { askCheap, cheapReady, noCheapSaid } from '../ai/cheap-model.mjs';
 
 // From Ramet: packages/server/src/ai-prop.ts (AGPL): what the AI is told (SYSTEM), what of a row it is given (its title,
 // the other columns' values, its page's text cut short), its answer made one line; a cell not asked twice at once, a run
@@ -105,6 +104,17 @@ export function cellOf(answer) {
 
 const keyOf = (database, column, row) => `${database}\u0000${column}\u0000${row}`;
 
+/**
+ * The cheap model as AI 列 asks it (ai/cheap-model.mjs askCheap, cheapReady, noCheapSaid, given by
+ * src/plugins/retainnote-dev.mjs): `ask` answers with its words; `ready` says whether there is one, and why not
+ * (`not-local`: the browser tests' server); `noneSaid` says there is none, and what to do then.
+ * @typedef {{
+ *   ask: (settings: Record<string, any>, asked: { system: string, content: string, maxTokens?: number, timeout?: number, localOnly?: boolean, signal?: AbortSignal, fetch?: typeof fetch }) => Promise<any>,
+ *   ready: (settings: Record<string, any>, options?: { localOnly?: boolean }) => { ready: boolean, why: string | null, label?: string },
+ *   noneSaid: (then?: string) => string,
+ * }} CheapModel
+ */
+
 export class AiColumns {
 	/**
 	 * @param {{
@@ -112,20 +122,21 @@ export class AiColumns {
 	 *   articles: import('./article-repository.mjs').ArticleRepository,
 	 *   settingsFile: string,
 	 *   localOnly?: boolean,
-	 *   ask?: typeof askCheap,
-	 *   ready?: typeof cheapReady,
+	 *   cheap: CheapModel,
 	 *   fetch?: typeof fetch,
 	 *   atOnce?: number,
 	 *   wait?: number,
-	 * }} options `localOnly`: the browser tests' server (a model only at an address of this machine); `ask`, `ready`, `fetch`: for tests
+	 * }} options `localOnly`: the browser tests' server (a model only at an address of this machine); `cheap`: the cheap
+	 * model (CheapModel above); `fetch`: for tests
 	 */
-	constructor({ databases, articles, settingsFile, localOnly = false, ask = askCheap, ready = cheapReady, fetch, atOnce = AT_ONCE, wait = AUTO_WAIT }) {
+	constructor({ databases, articles, settingsFile, localOnly = false, cheap: { ask, ready, noneSaid }, fetch, atOnce = AT_ONCE, wait = AUTO_WAIT }) {
 		this.databases = databases;
 		this.articles = articles;
 		this.settingsFile = settingsFile;
 		this.localOnly = localOnly;
 		this.ask = ask;
 		this.ready = ready;
+		this.noneSaid = noneSaid;
 		this.fetch = fetch;
 		this.atOnce = atOnce;
 		this.wait = wait;
@@ -210,7 +221,7 @@ export class AiColumns {
 		const instruction = (typeof prompt === 'string' ? prompt : (stored?.prompt ?? '')).trim().slice(0, 2000);
 		if (!instruction) throw new AiColumnError(t('先写上要 AI 填什么'));
 		const { ready } = await this.#model();
-		if (!ready.ready) throw new AiColumnError(ready.why === 'not-local' ? t('测试服务器只问本机的模型') : noCheapSaid(t('才能填 AI 列')), 409, { code: 'no-model', why: ready.why });
+		if (!ready.ready) throw new AiColumnError(ready.why === 'not-local' ? t('测试服务器只问本机的模型') : this.noneSaid(t('才能填 AI 列')), 409, { code: 'no-model', why: ready.why });
 		const all = await this.databases.rows(database);
 		const wanted = scope === 'rows' ? all.filter((row) => named.includes(row.slug)) : scope === 'all' ? all : all.filter((row) => emptyValue(row.props[column]));
 		const picked = wanted.slice(0, FILL_MOST);

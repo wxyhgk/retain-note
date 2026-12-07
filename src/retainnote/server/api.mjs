@@ -2,6 +2,7 @@ import { pipeline } from 'node:stream/promises';
 import { inRequestLocale } from '@blog/i18n/server.mjs';
 import { RetainNotePathError } from '../../articles/bundle-paths.mjs';
 import { t } from '@blog/i18n/index.mjs';
+import { refuse } from './refusal.mjs';
 
 /**
  * The RetainNote API, `/api/retainnote/…`: each part registers its
@@ -134,10 +135,8 @@ export function reply(status, value) {
 	return { [REPLY]: status, value };
 }
 
-/** An error the API answers with `status`. */
-export function refuse(status, message) {
-	return Object.assign(new Error(message), { statusCode: status });
-}
+/** An error the API answers with `status` (refusal.mjs, where the parts it asks take it from). */
+export { refuse };
 
 function readReply(answer) {
 	return answer && typeof answer === 'object' && REPLY in answer ? { status: answer[REPLY], value: answer.value } : { status: 200, value: answer };

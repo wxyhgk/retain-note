@@ -5,7 +5,7 @@ import { basename, extname, join } from 'node:path';
 import { t } from '@blog/i18n/index.mjs';
 import { fileWorkspace, keepGeneratedFile, openGeneratedFile } from '@blog/agents/attachments.mjs';
 import { articleBundlePaths } from '../../../articles/bundle-paths.mjs';
-import { refuse } from '../api.mjs';
+import { refuse } from '../refusal.mjs';
 import { validateResourcePath } from '../files/file-repository.mjs';
 import { QQ_DIRECT_FILE_LIMIT } from '../notify/qq-bot.mjs';
 

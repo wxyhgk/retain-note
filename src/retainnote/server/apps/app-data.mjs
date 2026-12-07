@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 
 import { t } from '@blog/i18n/index.mjs';
-import { refuse } from '../api.mjs';
+import { refuse } from '../refusal.mjs';
 import { contentRevision } from '../files/atomic-write.mjs';
 
 const MAX_JSON = 1024 * 1024;

@@ -1,5 +1,5 @@
 import { t } from '@blog/i18n/index.mjs';
-import { refuse } from '../api.mjs';
+import { refuse } from '../refusal.mjs';
 import { OPERATIONS } from '../../ops/operations.mjs';
 
 const MAX_PAGES = 50;

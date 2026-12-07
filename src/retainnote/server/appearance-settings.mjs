@@ -1,7 +1,7 @@
 import { t } from '@blog/i18n/index.mjs';
 import { readSettings, updateSettings } from '@blog/kernel/settings-file.mjs';
 import { DEFAULT_TEXT_SIZE, isTheme, isTextSize } from '../common/appearance-values.mjs';
-import { refuse } from './api.mjs';
+import { refuse } from './refusal.mjs';
 
 const EMPTY = { theme: 'system', textSize: DEFAULT_TEXT_SIZE, revision: 0 };
 
