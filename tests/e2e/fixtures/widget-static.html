@@ -1,0 +1,21 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>表</title>
+<style>
+:root { --accent: rgb(10, 120, 60); }
+body { margin: 0; }
+html[data-theme="dark"] .card { border-color: rgb(200, 200, 200); }
+.card { border: 1px solid rgb(0, 0, 0); padding: 8px 12px; border-radius: 8px; color: var(--ink); }
+.accent { color: var(--accent); }
+.own-bg { background: rgb(255, 250, 200); color: rgb(40, 40, 40); padding: 4px 8px; }
+table { border-collapse: collapse; } td, th { border: 1px solid var(--line); padding: 2px 8px; }
+</style></head>
+<body>
+<div class="card"><p id="words">静态的表格 Static table</p>
+<table><tr><th>基组</th><th>能量 / Hartree</th></tr><tr><td>STO-3G</td><td>-1.117</td></tr><tr><td>cc-pVDZ</td><td>-1.129</td></tr></table>
+<p class="accent">强调</p><p class="own-bg">自己的背景</p>
+<p><a id="hash" href="#">空</a> <a id="sub" href="sub.html">子页</a> <a id="query" href="?x=1">查询</a> <a id="far" href="#far-section">远处</a> <a id="web" href="https://example.com/static-link">外面</a></p>
+<form id="f"><input name="n" value="3"> <button id="send">提交</button></form>
+</div>
+<div style="height: 1600px"></div>
+<h2 id="far-section">远处的一节</h2>
+</body></html>

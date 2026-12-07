@@ -225,9 +225,15 @@
 - **测试**：`tests/e2e/ramet-editor.spec.ts`、`plugins/embed/test/embed.test.ts`
 
 ### 交互模块（widget）
-- **怎么用**：斜杠菜单「交互模块」插入一段 HTML（滑块、画布、脚本），在沙盒框里运行，高度自动适应，右上角能放大；大的可以写成 `@file ./assets/….html`，还能读文章发布的文件，文件一改就重新开始。出错时块下面写出哪一行出了什么错。博客上一样能用。
+- **怎么用**：斜杠菜单「交互模块」插入一段 HTML（滑块、画布、脚本），有脚本的在沙盒框里运行，没有脚本的直接画在页面里（见下面），高度自动适应，右上角能放大；大的可以写成 `@file ./assets/….html`，还能读文章发布的文件，文件一改就重新开始。出错时块下面写出哪一行出了什么错。博客上一样能用。
 - **代码**：`plugins/widget/retainnote.ts`、`plugins/widget/widget-block.ts`、`plugins/widget/widget-host.ts`、`plugins/widget/build.mjs`
 - **测试**：`tests/e2e/widgets.spec.ts`；`plugins/widget/test/widgets.test.ts`
+
+### 没有脚本的交互模块直接画在页面里
+- **怎么用**：交互模块里没有能跑的东西时，不用沙盒框，直接画在页面里（Shadow DOM）：表格、卡片、排版、`<details>` 这类。「没有能跑的东西」是：没有 `<script>`；标签里没有 `on…=`；标签里没有 `javascript:`（`j&#97;vascript&colon;` 这类写法也算）；也没有 `<iframe>`、`<frame>`、`<object>`、`<embed>`、`<base>`、`<meta http-equiv>`。字和正文一样（正文的字体、颜色，能选中复制），样式是模块自己的：整页写法取 `<head>` 里的样式和 `<body>` 的内容；`html`、`:root` 的规则作用在模块本身（`html.x` 成了 `:host(.x)`），`body` 的规则作用在代替它的那一层（`body` 的 class、style 也留着）；`var(--ink)` 这些和框里一样，跟着亮暗切换，`html[data-theme="dark"]` 写的暗色规则也认；自己设的背景保留。高度就是内容的高度（`height=` 只在画好之前占位）。链接和框里一样处理（`#` 不改页面的地址，`#某一节` 在模块里滚过去，外面的网页在新标签页打开），表单不提交。相对地址和在框里一样按页面的地址读。文章（编辑、只读）、AI 回答（放大也是）、博客（`<template shadowrootmode>` 写在页面里）、页面快照都这样画。「检查交互模块」（`widget-check.mjs`）仍然都在框里跑：它查的是脚本出错和画出来的样子。
+- **有脚本的**还在框里，但看起来像页面的一部分：框透明、无边框；字体用页面正文的（页面自己带的字体文件交给框，框没有来源，自己取不到）；亮暗和页面一样（框的 color-scheme 跟着主题，不会画成不透明的一块）；高度跟着内容变，框里不出滚动条。
+- **代码**：`packages/markdown/widgets/widgets.mjs`（`widgetIsStatic`、`scopeWidgetSelector`、`scopeWidgetCss`、`staticWidgetShadow`）、`plugins/widget/widget-host.ts`（`staticView`、`guardStatic`、`present`、`tellFonts`）、`plugins/widget/build.mjs`
+- **测试**：`tests/e2e/widget-native.spec.ts`；`plugins/widget/test/widgets.test.ts`
 
 ### 交互模块里的链接和表单
 - **怎么用**：交互模块（文章里、AI 回答里、博客上）里的链接和表单不会让框跳走：`#某一节` 滚到那一节，`#`、`?x=1`、`page.html` 这类相对地址什么也不做（以前会在框里打开 RetainNote 自己），`https://`、`mailto:` 在新标签页（App 里是系统浏览器）打开；`<form onsubmit>` 交给模块自己的脚本，不提交到哪里。模块的脚本自己用 `location.href = …` 跳走的，框重新显示这个模块（一直跳就停下）。

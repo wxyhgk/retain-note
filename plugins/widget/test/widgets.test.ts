@@ -14,7 +14,7 @@ import { buildBlocks } from '@blog/kernel/testing.mjs';
 import { markdownPlugins } from '@blog/markdown/pipeline.mjs';
 
 import * as widget from '../build.mjs';
-import { publicArticlePath, unpinnedScripts, widgetDocument, widgetFile, widgetLinkAction, widgetOptions, widgetReads } from '@blog/markdown/widgets/widgets.mjs';
+import { publicArticlePath, scopeWidgetCss, scopeWidgetSelector, staticWidgetShadow, unpinnedScripts, widgetDocument, widgetFile, widgetIsStatic, widgetLinkAction, widgetOptions, widgetReads } from '@blog/markdown/widgets/widgets.mjs';
 
 const { remarkPlugins, rehypePlugins } = markdownPlugins({ blocks: await buildBlocks(widget) });
 const render = async (markdown: string, path?: string) => {
@@ -111,6 +111,109 @@ test('the bridge in the frame classifies links as widgetLinkAction does: the sam
 	assert.equal(Number(errorLine), page.slice(0, page.indexOf('<body>')).split('\n').length - 1);
 });
 
+test('a widget with nothing that runs is drawn in the page; one with a script, a handler, a javascript: address, in a frame', () => {
+	for (const source of [
+		'<table><tr><td>1</td></tr></table>',
+		'<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0}</style></head><body><p>hi</p></body></html>',
+		'<details><summary>more</summary><p>JavaScript: a language; onclick= in words</p></details>',
+		'<a href="https://example.com">x</a> <a href="#top">top</a> <form><input name="n"></form>',
+		'<svg viewBox="0 0 10 10"><circle r="4" fill="var(--ink)"/></svg> <img src="img/plot.png" alt="">',
+		'<p data-onion="1" class="online">on…= only as an attribute of its own</p>',
+	]) assert.equal(widgetIsStatic(source), true, source);
+	for (const source of [
+		'<p>x</p><script>1</script>',
+		'<SCRIPT src="x.js"></SCRIPT>',
+		'<img src="x" onerror="alert(1)">',
+		'<button ONCLICK = "go()">go</button>',
+		'<svg><circle onload="x()"/></svg>',
+		'<div/onmouseover="x()">',
+		'<a href="javascript:void 0">x</a>',
+		'<a href=" JavaScript:go()">x</a>',
+		'<a href="j&#97;vascript&colon;go()">x</a>',
+		'<a href="java&#x0A;script:go()">x</a>',
+		'<svg><a xlink:href="javascript:go()">x</a></svg>',
+		'<iframe src="https://example.com"></iframe>',
+		'<object data="x.swf"></object>',
+		'<embed src="x">',
+		'<base href="https://example.com/">',
+		'<meta http-equiv="refresh" content="0;url=/">',
+	]) assert.equal(widgetIsStatic(source), false, source);
+});
+
+test('a static widget’s selectors read in its shadow root: html and :root its host, body what stands for it', () => {
+	assert.equal(scopeWidgetSelector('html'), ':host');
+	assert.equal(scopeWidgetSelector(':root'), ':host');
+	assert.equal(scopeWidgetSelector('body'), '.note-widget-body');
+	assert.equal(scopeWidgetSelector('html, body'), ':host, .note-widget-body');
+	assert.equal(scopeWidgetSelector('html > body > .x'), ':host > .note-widget-body > .x');
+	assert.equal(scopeWidgetSelector('html body p:first-child'), ':host .note-widget-body p:first-child');
+	assert.equal(scopeWidgetSelector('html[data-theme="dark"] .card'), ':host([data-theme="dark"]) .card');
+	assert.equal(scopeWidgetSelector(':root.dark:hover'), ':host(.dark:hover)');
+	assert.equal(scopeWidgetSelector('html::before'), ':host::before');
+	assert.equal(scopeWidgetSelector('body.wide::after'), '.note-widget-body.wide::after');
+	assert.equal(scopeWidgetSelector('div:not(body) > p'), 'div:not(.note-widget-body) > p');
+	// Not the words html, body elsewhere: a class, an id, an attribute's value, a longer name.
+	assert.equal(scopeWidgetSelector('.body, #html, [title="body html"], bodyx, html-card, x-body'), '.body, #html, [title="body html"], bodyx, html-card, x-body');
+	assert.equal(scopeWidgetSelector('table td'), 'table td');
+});
+
+test('a static widget’s stylesheet: its rules’ selectors read anew, in @media too; declarations and other at-rules as they are', () => {
+	const css = [
+		'/* body { here } */',
+		':root { --accent: red; }',
+		'html, body { margin: 0; background: #fff; }',
+		'@media (prefers-color-scheme: dark) { body { background: #111; } html .x { color: white; } }',
+		'@supports (display: grid) { @media (min-width: 1px) { body > div { display: grid; } } }',
+		'@keyframes body { from { opacity: 0; } to { opacity: 1; } }',
+		'@font-face { font-family: body; src: url("body.woff2"); }',
+		'@import url("html.css");',
+		'.card::after { content: "body { }"; }',
+		'p { background: url(body.png); }',
+	].join('\n');
+	assert.equal(
+		scopeWidgetCss(css),
+		[
+			'/* body { here } */',
+			':host { --accent: red; }',
+			':host, .note-widget-body { margin: 0; background: #fff; }',
+			'@media (prefers-color-scheme: dark) { .note-widget-body { background: #111; } :host .x { color: white; } }',
+			'@supports (display: grid) { @media (min-width: 1px) { .note-widget-body > div { display: grid; } } }',
+			'@keyframes body { from { opacity: 0; } to { opacity: 1; } }',
+			'@font-face { font-family: body; src: url("body.woff2"); }',
+			'@import url("html.css");',
+			'.card::after { content: "body { }"; }',
+			'p { background: url(body.png); }',
+		].join('\n'),
+	);
+});
+
+test('a static widget’s shadow root: its own style, a whole page’s head styles and body, its body’s class and style kept', () => {
+	const shadow = staticWidgetShadow(
+		'<!doctype html><html lang="zh"><head><meta charset="utf-8"><title>表</title><style>body { color: red }</style><link rel="stylesheet" href="https://cdn.example.com/a@1.0.0/a.css"><link rel="icon" href="x.png"></head>' +
+			'<body class="wide" style="padding: 4px"><style>html .x { color: blue }</style><p class="x">hi</p></body></html>',
+	);
+	assert.match(shadow, /^<style>\n:host \{/u);
+	assert.match(shadow, /<\/style><style>\.note-widget-body \{ color: red \}<\/style><link rel="stylesheet" href="https:\/\/cdn\.example\.com\/a@1\.0\.0\/a\.css"><div class="note-widget-body wide" style="padding: 4px"><style>:host \.x \{ color: blue \}<\/style><p class="x">hi<\/p><\/div>$/u);
+	assert.doesNotMatch(shadow, /<title>|<meta|rel="icon"|<!doctype|<html|<head|<body/u);
+	// A fragment: as it is, in what stands for <body>.
+	assert.match(staticWidgetShadow('<table><tr><td>1</td></tr></table>'), /<div class="note-widget-body"><table><tr><td>1<\/td><\/tr><\/table><\/div>$/u);
+});
+
+test('the blog draws a static widget in the page, its shadow root declared; one with a script, in its frame', async () => {
+	const { html } = await render('```widget title="表"\n<style>body { color: red }</style><table><tr><td>1</td></tr></table>\n```\n');
+	assert.match(html, /^<figure class="note-widget"><div class="note-widget-static" role="group" aria-label="表"><template shadowrootmode="open"><style>/u);
+	assert.match(html, /<div class="note-widget-body"><style>\.note-widget-body \{ color: red \}<\/style><table><tbody><tr><td>1<\/td><\/tr><\/tbody><\/table><\/div><\/template><\/div><figcaption>表<\/figcaption><\/figure>$/u);
+	assert.ok(!html.includes('<iframe'));
+	assert.ok(!html.includes('data-widget'));
+	assert.match((await render(WIDGET)).html, /<iframe class="note-widget-frame"/u);
+});
+
+test('a frame is given the page’s light or dark from the start (its color-scheme as its frame’s)', () => {
+	assert.match(widgetDocument('<p>hi</p>', {}, { theme: 'dark' }), /window\.__noteGiven = \{"canAsk":false,"state":null,"theme":"dark"\}/u);
+	assert.doesNotMatch(widgetDocument('<p>hi</p>', {}, { theme: 'purple' as never }), /__noteGiven = /u);
+	assert.match(widgetDocument('<p>hi</p>', { font: "'Inter Variable', sans-serif" }), /--font: 'Inter Variable', sans-serif;/u);
+});
+
 test('fence options', () => {
 	assert.deepEqual(widgetOptions('title="势能 面" height=420'), { title: '势能 面', height: 420 });
 	assert.deepEqual(widgetOptions(''), { title: '', height: 240 });
@@ -158,7 +261,8 @@ test('a widget that is a file of the article is read in at build time', async (t
 test('a widget file that is not there, or a read of what is not published, is reported', async (t) => {
 	const index = articleWith(t, { 'assets/reads.html': '<script>note.file("assets/gone.log"); note.file("ai/notes.md")</script>' });
 	const missing = await render('```widget\n@file ./assets/nowhere.html\n```\n', index);
-	assert.match(/srcdoc="([^"]*)"/u.exec(missing.html)?.[1] ?? '', /找不到交互模块文件 \.\/assets\/nowhere\.html/u);
+	// Said in the page (nothing in it runs: no frame).
+	assert.match(missing.html, /<template shadowrootmode="open">.*找不到交互模块文件 \.\/assets\/nowhere\.html/su);
 	assert.deepEqual(missing.messages.map((message) => message.ruleId), ['missing-file']);
 
 	const reads = await render('```widget\n@file ./assets/reads.html\n```\n', index);

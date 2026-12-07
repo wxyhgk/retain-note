@@ -1069,6 +1069,12 @@ const app = agent({ name: 'fake' })
 		}
 		// A widget that speaks to it (note.ask, note.tell), written slowly: the panel waits for it whole.
 		// A widget of links and a form (tests/e2e/widget-links.spec.ts): none of them may take its frame anywhere.
+		// A widget with nothing that runs (tests/e2e/widget-native.spec.ts): drawn in the page, not in a frame.
+		if (said.startsWith('静态模块')) {
+			const source = readFileSync(new URL('../fixtures/widget-static.html', import.meta.url), 'utf8').trim();
+			await words('agent_message_chunk', `一张表：\n\n\`\`\`widget title="静态"\n${source}\n\`\`\`\n`);
+			return { stopReason: 'end_turn' };
+		}
 		if (said.startsWith('链接模块')) {
 			const source = readFileSync(new URL('../fixtures/widget-links.html', import.meta.url), 'utf8').trim();
 			await words('agent_message_chunk', `点一点：\n\n\`\`\`widget title="链接"\n${source}\n\`\`\`\n`);

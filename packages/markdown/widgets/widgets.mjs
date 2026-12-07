@@ -62,11 +62,15 @@ export function widgetOptions(meta) {
 	return options;
 }
 
+// The frame's page, as the page around draws its text: its colors, its fonts (--font, and the font files the page has,
+// sent it: widget-host.ts), its light or dark (as its frame's, widgets.css: else an iframe of the other is drawn opaque).
 const STYLE = `
+:root { color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root { color-scheme: dark; } }
 html, body { margin: 0; background: transparent; }
 body {
 	color: var(--ink);
-	font: 15px/1.6 -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans SC', sans-serif;
+	font: 15px/1.6 var(--font, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans SC', sans-serif);
 	overflow-wrap: anywhere;
 }
 canvas, svg, img, video { max-width: 100%; }
@@ -134,13 +138,14 @@ const BRIDGE = `
 	const given = window.__noteGiven || {};
 	delete window.__noteGiven;
 	const note = {
-		theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
+		theme: given.theme === 'dark' || given.theme === 'light' ? given.theme : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
 		onTheme(listener) { listeners.push(listener); },
 		color(name) { return getComputedStyle(root).getPropertyValue('--' + name).trim(); },
 		canAsk: given.canAsk === true,
 		state: given.state ?? null,
 	};
 	root.dataset.theme = note.theme;
+	root.style.colorScheme = note.theme;
 	if (note.canAsk) root.dataset.canAsk = '';
 	window.note = note;
 	// Said for the reader, on what they did (a click, a key): not by a widget on its own, nor over and over.
@@ -168,8 +173,12 @@ const BRIDGE = `
 		ask(asked, String(path));
 	});
 	let sent = 0;
+	// As tall as what it holds (the page around makes it so): no scrollbar of its own, even for a moment; one larger than
+	// the page lets it be, or made to fill a room (shown large), scrolls.
+	let fills = false;
 	const tell = () => {
 		const height = Math.ceil(root.getBoundingClientRect().height);
+		root.style.overflowY = fills || height > 4000 ? '' : 'hidden';
 		if (height === sent) return;
 		sent = height;
 		parent.postMessage({ kind: KIND, type: 'height', height }, '*');
@@ -188,14 +197,26 @@ const BRIDGE = `
 			if (answer) typeof data.text === 'string' ? answer.resolve(data.text) : answer.reject(new Error(data.error));
 			return;
 		}
+		if (data.type === 'fonts') {
+			// The page's own font files, for its text's font (--font): not fetched from here, which has no origin to.
+			for (const face of data.faces ?? []) {
+				try {
+					document.fonts.add(new FontFace(face.family, face.data, face.descriptors));
+				} catch {
+					// A font it cannot read: the next in --font.
+				}
+			}
+			return;
+		}
 		if (data.type !== 'theme') return;
+		fills = data.fills === true;
 		// The page's colors as they are now (its tokens, light or dark, as a plugin may have set them).
 		for (const [name, value] of Object.entries(data.colors ?? {})) root.style.setProperty('--' + name, value);
 		// The page may have come after what was said: say the height again, ask for the files again.
 		sent = 0;
 		for (const [id, { path }] of answers) ask(id, path);
 		if (data.theme !== note.theme) {
-			note.theme = root.dataset.theme = data.theme;
+			note.theme = root.dataset.theme = root.style.colorScheme = data.theme;
 			for (const listener of listeners) listener(note.theme);
 		}
 		tell();
@@ -273,11 +294,13 @@ const BRIDGE = `
 /**
  * The page a widget's frame shows: its source, with the bridge and the page's colors (`colors`: --ink, --muted…, as
  * widget-host.ts reads them from the page, which the frame cannot) put in its head. `given`: whether there is an AI to
- * ask, and what the widget told of itself before (`note.canAsk`, `note.state`).
+ * ask, and what the widget told of itself before (`note.canAsk`, `note.state`); the page's light or dark (`theme`), its
+ * own from the start (`note.theme`, its color-scheme: as its frame's, else the frame is drawn opaque).
  */
 export function widgetDocument(source, colors = {}, given = {}) {
 	const tokens = Object.entries(colors).map(([name, value]) => `--${name}: ${value};`).join(' ');
-	const told = given.canAsk || given.state !== undefined ? `<script>window.__noteGiven = ${JSON.stringify({ canAsk: given.canAsk === true, state: given.state ?? null }).replace(/</gu, '\\u003c')};</script>` : '';
+	const theme = given.theme === 'dark' || given.theme === 'light' ? given.theme : undefined;
+	const told = given.canAsk || given.state !== undefined || theme ? `<script>window.__noteGiven = ${JSON.stringify({ canAsk: given.canAsk === true, state: given.state ?? null, ...(theme && { theme }) }).replace(/</gu, '\\u003c')};</script>` : '';
 	const made = `<meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>:root { ${tokens} }${STYLE}</style>${told}<script>${BRIDGE}</script>`;
 	// How many lines the head adds before the widget's own (its errors' lines said as its source counts them).
 	const head = made.replace('LINES = 0', `LINES = ${made.split('\n').length - 1}`);
@@ -286,6 +309,253 @@ export function widgetDocument(source, colors = {}, given = {}) {
 	if (/<head[\s>]/i.test(text)) return text.replace(/<head(\s[^>]*)?>/i, (tag) => tag + head);
 	if (/<html[\s>]/i.test(text)) return text.replace(/<html(\s[^>]*)?>/i, (tag) => `${tag}<head>${head}</head>`);
 	return `<!doctype html><html><head>${head}</head><body>${text}</body></html>`;
+}
+
+/**
+ * Whether a widget is drawn in the page itself (a shadow root: staticWidgetShadow), not in a frame: one with nothing
+ * that runs. Not one with a <script>, an `on…=` handler in a tag, a `javascript:` address in a tag (written plainly
+ * or with entities: `j&#97;vascript&colon;`), nor what would show a page in it or change how its addresses are read (<iframe>,
+ * <frame>, <object>, <embed>, <base>, <meta http-equiv>). A table, cards, a layout, <details>: in the page, its words
+ * as the article's.
+ *
+ * @param {string | null | undefined} source
+ */
+export function widgetIsStatic(source) {
+	const text = String(source ?? '');
+	if (/<script[\s>/]/iu.test(text)) return false;
+	// An attribute `on…=` in a tag.
+	if (/<[a-z][^>]*?[\s/"']on[a-z]+\s*=/iu.test(text)) return false;
+	// Its characters as an address reads them (`&#97;`, `&colon;`, tabs and line breaks between).
+	const read = text
+		.replace(/&#x([\da-f]+);?/giu, (_, code) => String.fromCodePoint(Math.min(Number.parseInt(code, 16), 0x10ffff)))
+		.replace(/&#(\d+);?/gu, (_, code) => String.fromCodePoint(Math.min(Number(code), 0x10ffff)))
+		.replace(/&colon;/giu, ':')
+		.replace(/&(?:tab|newline);/giu, '');
+	// In a tag (an address); `JavaScript:` in its words is words.
+	if (/<[a-z][^>]*j\s*a\s*v\s*a\s*s\s*c\s*r\s*i\s*p\s*t\s*:/iu.test(read)) return false;
+	if (/<(?:iframe|frame|frameset|object|embed|base|portal)[\s>/]/iu.test(text)) return false;
+	return !/<meta\b[^>]*http-equiv/iu.test(text);
+}
+
+/** What stands for a widget's <body> in its shadow root (its <html> and :root are the shadow's host). */
+export const STATIC_BODY = 'note-widget-body';
+
+/** Where a compound selector that started at `at` ends: at a space, a combinator, a comma or a ")" of its own depth. */
+function compoundEnd(selector, at) {
+	let depth = 0;
+	let index = at;
+	while (index < selector.length) {
+		const char = selector[index];
+		if (char === '"' || char === "'") {
+			const close = selector.indexOf(char, index + 1);
+			index = close < 0 ? selector.length : close + 1;
+			continue;
+		}
+		if (char === '(' || char === '[') depth += 1;
+		else if (char === ')' || char === ']') {
+			if (depth === 0) break;
+			depth -= 1;
+		} else if (depth === 0 && /[\s>+~,]/u.test(char)) break;
+		index += 1;
+	}
+	return index;
+}
+
+/**
+ * A selector of a widget's page as its shadow root reads it: `html` and `:root` the shadow's host (`html.dark` →
+ * `:host(.dark)`, `:root::before` → `:host::before`), `body` what stands for it (`.note-widget-body`); the rest as it is.
+ *
+ * @param {string} selector
+ */
+export function scopeWidgetSelector(selector) {
+	let out = '';
+	let index = 0;
+	// Where a compound begins: a type selector there is one.
+	let begins = true;
+	while (index < selector.length) {
+		const char = selector[index];
+		if (begins) {
+			const match = /^(?:(html|body)|(:root))(?![\w-])/iu.exec(selector.slice(index));
+			if (match) {
+				const from = index + match[0].length;
+				index = compoundEnd(selector, from);
+				const rest = selector.slice(from, index);
+				if (match[1]?.toLowerCase() === 'body') out += `.${STATIC_BODY}${rest}`;
+				else {
+					const element = rest.indexOf('::');
+					const compound = element < 0 ? rest : rest.slice(0, element);
+					out += (compound ? `:host(${compound})` : ':host') + (element < 0 ? '' : rest.slice(element));
+				}
+				begins = false;
+				continue;
+			}
+		}
+		if (char === '/' && selector[index + 1] === '*') {
+			const close = selector.indexOf('*/', index + 2);
+			const end = close < 0 ? selector.length : close + 2;
+			out += selector.slice(index, end);
+			index = end;
+			continue;
+		}
+		if (char === '"' || char === "'" || char === '[') {
+			const close = char === '[' ? compoundEnd(selector, index + 1) : selector.indexOf(char, index + 1);
+			const end = close < 0 ? selector.length : close + 1;
+			out += selector.slice(index, end);
+			index = end;
+			begins = false;
+			continue;
+		}
+		out += char;
+		index += 1;
+		begins = /[\s>+~(,]/u.test(char);
+	}
+	return out;
+}
+
+/** Where what begins at `at` (a string, a comment, a block) ends: past its `}` (`at` just past its `{`). */
+function blockEnd(css, at) {
+	let depth = 1;
+	let index = at;
+	while (index < css.length && depth > 0) {
+		const char = css[index];
+		if (char === '/' && css[index + 1] === '*') {
+			const close = css.indexOf('*/', index + 2);
+			index = close < 0 ? css.length : close + 2;
+			continue;
+		}
+		if (char === '"' || char === "'") {
+			const close = css.indexOf(char, index + 1);
+			index = close < 0 ? css.length : close + 1;
+			continue;
+		}
+		if (char === '{') depth += 1;
+		else if (char === '}') depth -= 1;
+		index += 1;
+	}
+	return index;
+}
+
+/** At-rules holding rules (their selectors read anew); the others' blocks are kept as they are (@keyframes, @font-face…). */
+const GROUP_RULES = /^@(?:media|supports|container|layer|scope|document|-moz-document|starting-style)\b/iu;
+
+/**
+ * A widget's stylesheet as its shadow root reads it: each rule's selectors (in @media, @supports… too) through
+ * scopeWidgetSelector; declarations, comments and the other at-rules as they are.
+ *
+ * @param {string | null | undefined} css
+ */
+export function scopeWidgetCss(css) {
+	const text = String(css ?? '');
+	let out = '';
+	let index = 0;
+	let prelude = '';
+	while (index < text.length) {
+		const char = text[index];
+		if (char === '/' && text[index + 1] === '*') {
+			const close = text.indexOf('*/', index + 2);
+			const end = close < 0 ? text.length : close + 2;
+			prelude += text.slice(index, end);
+			index = end;
+			continue;
+		}
+		if (char === '"' || char === "'") {
+			const close = text.indexOf(char, index + 1);
+			const end = close < 0 ? text.length : close + 1;
+			prelude += text.slice(index, end);
+			index = end;
+			continue;
+		}
+		if (char === ';' || char === '}') {
+			// A statement (@import, @charset), or the end of a group: as it is.
+			out += prelude + char;
+			prelude = '';
+			index += 1;
+			continue;
+		}
+		if (char === '{') {
+			const head = prelude.trim();
+			if (head.startsWith('@')) {
+				out += prelude + char;
+				prelude = '';
+				index += 1;
+				if (!GROUP_RULES.test(head)) {
+					const end = blockEnd(text, index);
+					out += text.slice(index, end);
+					index = end;
+				}
+				// A group's rules are read on: its `}` closes it.
+				continue;
+			}
+			out += scopeWidgetSelector(prelude) + char;
+			prelude = '';
+			const end = blockEnd(text, index + 1);
+			out += text.slice(index + 1, end);
+			index = end;
+			continue;
+		}
+		prelude += char;
+		index += 1;
+	}
+	return out + prelude;
+}
+
+// A widget in the page: its words as the article's (its font and color passed down from it), the notes' tokens as in
+// a frame (`var(--ink)` …), the frame's look of its controls; a background only if it sets one.
+const STATIC_STYLE = `
+:host {
+	display: block;
+	--ink: rgb(var(--gray-dark, 55, 53, 47)); --muted: rgb(var(--gray, 120, 119, 116)); --line: rgb(var(--gray-light, 225, 224, 221)); --soft: var(--surface-soft);
+	white-space: normal; text-align: start; text-indent: 0; overflow-wrap: anywhere;
+	color-scheme: light;
+}
+/* Its controls light or dark as the page's theme (widget-host.ts sets data-theme), not as the system's. */
+:host([data-theme='dark']) { color-scheme: dark; }
+.${STATIC_BODY} { display: flow-root; }
+canvas, svg, img, video { max-width: 100%; }
+a { color: inherit; text-underline-offset: 2px; }
+input, button, select, textarea { font: inherit; color: inherit; accent-color: var(--ink); }
+button, select {
+	padding: 2px 10px; border: 1px solid var(--line); border-radius: 6px;
+	background: var(--surface); cursor: pointer;
+}
+button:hover { background: var(--soft); }
+:focus-visible { outline: 2px solid var(--muted); outline-offset: 2px; }
+`;
+
+/** An attribute's value in a tag's attributes as written (`class="a b"`, `style='…'`, `class=a`); '' if it has none. */
+function attributeOf(attributes, name) {
+	const match = new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'iu').exec(attributes);
+	return match ? (match[1] ?? match[2] ?? match[3]) : '';
+}
+
+/**
+ * What a widget with nothing that runs (widgetIsStatic) puts in its shadow root: the shadow's own style, the
+ * widget's (from its <head> and its body, each through scopeWidgetCss; its stylesheets linked), and its body in what
+ * stands for <body> (its class and style kept). A whole page (<html><head>…) gives its head's styles and its body; its
+ * <title>, <meta> are left out. Its addresses are read as in a frame: against the page's.
+ *
+ * @param {string | null | undefined} source
+ */
+export function staticWidgetShadow(source) {
+	let text = String(source ?? '');
+	let head = '';
+	let bodyAttributes = '';
+	if (/<(?:html|head|body)[\s>]/iu.test(text)) {
+		head = /<head(?:\s[^>]*)?>([\s\S]*?)<\/head>/iu.exec(text)?.[1] ?? '';
+		const body = /<body(\s[^>]*)?>([\s\S]*?)(?:<\/body>|$)/iu.exec(text);
+		bodyAttributes = body?.[1] ?? '';
+		text = body ? body[2] : text.replace(/<head(?:\s[^>]*)?>[\s\S]*?<\/head>/iu, '');
+		text = text.replace(/<!doctype[^>]*>|<\/?html(?:\s[^>]*)?>/giu, '');
+	}
+	const scoped = (part) => part.replace(/(<style\b[^>]*>)([\s\S]*?)(<\/style>)/giu, (_, open, css, close) => open + scopeWidgetCss(css) + close);
+	const styles = [...head.matchAll(/<style\b[^>]*>[\s\S]*?<\/style>|<link\b[^>]*>/giu)]
+		.map((match) => match[0])
+		.filter((tag) => !/^<link/iu.test(tag) || /\brel\s*=\s*["']?stylesheet/iu.test(tag));
+	const body = scoped(text).replace(/<meta\b[^>]*>|<title\b[^>]*>[\s\S]*?<\/title>/giu, '');
+	const classes = [STATIC_BODY, attributeOf(bodyAttributes, 'class')].filter(Boolean).join(' ');
+	const style = attributeOf(bodyAttributes, 'style');
+	const quoted = (value) => value.replace(/&/gu, '&amp;').replace(/"/gu, '&quot;');
+	return `<style>${STATIC_STYLE}</style>${scoped(styles.join(''))}<div class="${quoted(classes)}"${style ? ` style="${quoted(style)}"` : ''}>${body}</div>`;
 }
 
 /**
