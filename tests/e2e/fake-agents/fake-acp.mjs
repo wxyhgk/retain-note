@@ -2,7 +2,7 @@
 // will do, asks leave to run a command, runs it (or not) and says how it went, with a plan; told 「慢」 it goes on
 // until it is stopped (or, as Claude Code, told something in between); told 「退出」 it exits; told 「环境」 it says the
 // service it was started for; told 「问我」 it asks a question (a form); told 「写文件 a.md：…」 it writes the file
-// in the notes; given pictures, it counts them; a slash command it says back; asked to make a note of a
+// where it works; given pictures, it counts them; a slash command it says back; asked to make a note of a
 // conversation (整理成笔记), it writes one; told 「整段」, its answer in one piece; told 「花点钱」 (a 子 AI's task), it says what it cost;
 // told 「派给 <AI>：<任务>」, it delegates the task by the RetainNote MCP it was given (delegate_to_agent), waits for it
 // (get_delegation_status) and says what came back; told 「改装工具 mods_write <base64 JSON>」, it calls that tool of the
@@ -14,6 +14,10 @@ import { dirname, join, resolve } from 'node:path';
 import { Readable, Writable } from 'node:stream';
 
 const require = createRequire(new URL('../../../package.json', import.meta.url));
+// Where its file tools write a note's file, as an agent told the notes' folder does (its conversation works in an empty
+// folder of its own since 4ee4fd75: what it wrote there was never in the notes). Only a browser test's notes
+// (RETAINNOTE_BLOG_DIR), never found any other way (the author's); where it works when there are none.
+const inNotes = (name) => join(process.env.RETAINNOTE_BLOG_DIR || process.cwd(), name);
 const { agent, ndJsonStream, PROTOCOL_VERSION, RequestError } = await import(require.resolve('@agentclientprotocol/sdk'));
 
 // As pi (pi-acp): models of several services, `service/model`. As DeepSeek Harness (started as `dsh --profile acp`:
@@ -173,11 +177,6 @@ const options = () => [
 ];
 const state = { mode: 'default', model: opencodeConfig?.model ?? MODELS[0].value, thought_level: 'medium', turns: 0 };
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-/**
- * The notes' articles (the test server's blog/): what an AI changes there is what a turn lists (改了 N 个文件). Not where
- * it works: an ordinary conversation has an empty folder of its own (chat-workspaces.mjs).
- */
-const notesFolder = () => process.env.RETAINNOTE_BLOG_DIR || process.cwd();
 const recordSession = (method, { cwd, mcpServers }) => {
 	state.mcpServers = mcpServers ?? [];
 	if (process.env.FAKE_ACP_SESSION_LOG) {
@@ -536,9 +535,8 @@ const app = agent({ name: 'fake' })
 			await update({ sessionUpdate: 'tool_call', toolCallId: `ledger-run-${state.turns}`, title: 'squeue -u me', kind: 'execute', status: 'completed', rawInput: { command: 'squeue -u me' } });
 			// (Named anew each time: a file left by a test before, written the same, would be no change.)
 			const stamp = `${Date.now()}-${state.turns}`;
-			// (In the notes: what the turn changed there is what is listed.)
-			for (const name of ['ledger.md', 'ledger-notes.md']) writeFileSync(join(notesFolder(), `${stamp}-${name}`), `第 ${state.turns} 轮\n${'一行记录\n'.repeat(6)}`);
-			await update({ sessionUpdate: 'tool_call', toolCallId: `ledger-write-${state.turns}`, title: 'Write ledger.md', kind: 'edit', status: 'completed', locations: [{ path: join(notesFolder(), `${stamp}-ledger.md`) }] });
+			for (const name of ['ledger.md', 'ledger-notes.md']) writeFileSync(inNotes(`${stamp}-${name}`), `第 ${state.turns} 轮\n${'一行记录\n'.repeat(6)}`);
+			await update({ sessionUpdate: 'tool_call', toolCallId: `ledger-write-${state.turns}`, title: 'Write ledger.md', kind: 'edit', status: 'completed', locations: [{ path: inNotes(`${stamp}-ledger.md`) }] });
 			await words('agent_message_chunk', [
 				'刚才看到的 **505 nm** 主要来自溶剂响应设置。把同一个二醇结构从平衡切到非平衡，峰位就变了 **66.2 nm**。这说明溶剂模型的选择对激发能影响很大，比几何上的小差别影响大得多。',
 				'',
@@ -740,11 +738,10 @@ const app = agent({ name: 'fake' })
 			await words('agent_message_chunk', `旁支回答：${question}${told ? `（看到了 ${told} 句作者的话，选中「${selected}」${before ? `，之前问过 ${before} 次` : ''}）` : ''}`);
 			return { stopReason: 'end_turn' };
 		}
-		// A file of the notes written (「写文件 a.md：words」, the path from blog/), as its tools would: what the turn changed.
-		// (Not where it works: an ordinary conversation's is a folder of its own, and only the notes' changes are listed.)
+		// A file of the notes written (「写文件 a.md：words」), as its tools would: what the turn changed.
 		if (said.startsWith('写文件')) {
 			const [, name, text] = /^写文件 (\S+)：(.*)$/mu.exec(said) ?? [];
-			if (name) writeFileSync(join(notesFolder(), name), `${text}\n`);
+			if (name) writeFileSync(inNotes(name), `${text}\n`);
 			await words('agent_message_chunk', `写好了 ${name}`);
 			return { stopReason: 'end_turn' };
 		}
@@ -885,7 +882,7 @@ const app = agent({ name: 'fake' })
 		if (said.startsWith('看文件')) {
 			const { tmpdir } = await import('node:os');
 			const demo = join(process.cwd(), 'view-demo.ts');
-			const edited = join(notesFolder(), 'view-edit.md');
+			const edited = inNotes('view-edit.md');
 			const folder = join(process.cwd(), 'view-out');
 			const outside = join(tmpdir(), `retainnote-outside-${process.pid}`, 'deep', 'nested', 'folder', 'preferences.md');
 			const plot = new URL('../fixtures/plot.png', import.meta.url).pathname;
@@ -1103,11 +1100,11 @@ const app = agent({ name: 'fake' })
 			await update({ sessionUpdate: 'usage_update', used: 13900, size: 200000 });
 			throw new RequestError(-32603, failing[1].trim());
 		}
-		// 子任务写文件 name：text — written where it works (its +N), said done.
+		// 子任务写文件 name：text — written in the notes (its +N), said done.
 		const writing = /子任务写文件 (\S+)：(.*)$/mu.exec(said);
 		if (writing) {
 			const [, name, text] = writing;
-			const path = join(process.cwd(), name);
+			const path = inNotes(name);
 			await update({ sessionUpdate: 'tool_call', toolCallId: `write-${state.turns}`, title: `Write ${name}`, kind: 'edit', status: 'in_progress', locations: [{ path }], content: [{ type: 'diff', path, oldText: null, newText: text }] });
 			writeFileSync(path, `${text}\n第二行\n`);
 			await update({ sessionUpdate: 'tool_call_update', toolCallId: `write-${state.turns}`, status: 'completed' });
