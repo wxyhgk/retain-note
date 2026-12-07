@@ -14,8 +14,13 @@
  *     @file ./assets/opt-progress.html
  *     ```
  *
- * The frame may run scripts but has no origin of its own
- * (`sandbox="allow-scripts"`), so a widget cannot reach the page around it.
+ * The frame may run scripts and send forms but has no origin of its own
+ * (WIDGET_SANDBOX), so a widget cannot reach the page around it. Nor does it
+ * leave its page: a link to a place in it goes there, one to a web page or a
+ * mail is opened by the page around (a new tab; the system's browser in the
+ * app), a form is sent only to the widget's own handler (widgetLinkAction).
+ * What gets past that (`location.href = …`) is told the page, which shows the
+ * widget again.
  * The page tells it the theme and learns its height by messages; inside, a
  * widget has the notes' black-and-white tokens (`var(--ink)` …) and `note`:
  * `note.theme`, `note.onTheme(fn)`, `note.color('ink')`, and
@@ -38,6 +43,9 @@ export const WIDGET_LANGUAGE = 'widget';
 
 /** Messages between a widget and the page around it carry this. */
 export const WIDGET_MESSAGE = 'note-widget';
+
+/** What a widget's frame may do: run scripts, and forms (their submit event: a page of its own never sent to, see BRIDGE). */
+export const WIDGET_SANDBOX = 'allow-scripts allow-forms';
 
 /** How tall a widget is drawn before it says how tall it is (and without scripts). */
 export const DEFAULT_WIDGET_HEIGHT = 240;
@@ -71,10 +79,55 @@ button:hover { background: var(--soft); }
 :focus-visible { outline: 2px solid var(--muted); outline-offset: 2px; }
 `;
 
+/**
+ * What a click on a link in a widget does, from its `href` as written. A widget's page is a srcdoc, which reads `#`,
+ * `?x=1`, `page.html` against the address of the page around it (the RetainNote, a page of the blog), which would then
+ * load in the frame: so no link takes the frame anywhere.
+ *
+ * - `fragment`: a place in the widget, `id` ('' for `#` and an empty href: nowhere);
+ * - `open`: a web page or a mail (`url`, whole), opened by the page around, not in the frame;
+ * - `pass`: left to the browser (a script; a file made in the widget, to download);
+ * - `stay`: nothing (an address of the page around, or of a kind not opened).
+ *
+ * `base`: the address relative ones are read against (`document.baseURI`), `own` when it is the widget's own (its
+ * <base href>, not the page around's); `download`: the link has `download`. Run in the frame as it is (BRIDGE): it
+ * uses nothing from outside itself.
+ *
+ * @param {string | null | undefined} href
+ * @param {{ base?: string | null; own?: boolean; download?: boolean }} [options]
+ * @returns {{ type: 'fragment'; id: string } | { type: 'open'; url: string } | { type: 'pass' } | { type: 'stay' }}
+ */
+export function widgetLinkAction(href, { base = null, own = false, download = false } = {}) {
+	// As an address is read: tabs and line breaks anywhere, spaces and controls at the ends, are not there.
+	const written = String(href ?? '').replace(/[\t\n\r]/gu, '').replace(/^[\0- ]+|[\0- ]+$/gu, '');
+	if (written === '' || written.startsWith('#')) {
+		let id = written.slice(1);
+		try {
+			id = decodeURIComponent(id);
+		} catch {
+			// As written.
+		}
+		return { type: 'fragment', id };
+	}
+	const scheme = /^([a-z][a-z\d+.-]*):/iu.exec(written)?.[1].toLowerCase() ?? null;
+	if (scheme === 'javascript' || (download && (scheme === 'blob' || scheme === 'data'))) return { type: 'pass' };
+	let url = null;
+	try {
+		// Without a scheme, only `//host/…` is elsewhere (or anything, under the widget's own <base href>).
+		if (scheme) url = new URL(written);
+		else if (base && (own || written.startsWith('//'))) url = new URL(written, base);
+	} catch {
+		url = null;
+	}
+	return url && ['http:', 'https:', 'mailto:'].includes(url.protocol) ? { type: 'open', url: url.href } : { type: 'stay' };
+}
+
 // Runs in the frame: tells the page its height, takes the theme from it; what is asked of the AI, and told it.
 const BRIDGE = `
 (() => {
 	const KIND = ${JSON.stringify(WIDGET_MESSAGE)};
+	// What this page calls itself: the page around knows it by it as it leaves (no longer the frame's).
+	const self = Math.random().toString(36).slice(2) + Date.now().toString(36);
 	const LINES = 0;
 	const root = document.documentElement;
 	const listeners = [];
@@ -155,13 +208,65 @@ const BRIDGE = `
 		else failed(event.error?.message ?? event.message, event.filename && !event.filename.startsWith('about:') ? 0 : event.lineno);
 	}, true);
 	addEventListener('unhandledrejection', (event) => failed(event.reason?.message ?? event.reason, 0));
+	// Links and forms: the widget's page is not left (widgetLinkAction). The widget's own handlers first, which may do
+	// what they want themselves (preventDefault, \`return false\`); what they leave, done here, last.
+	const linkAction = ${widgetLinkAction};
+	const XLINK = 'http://www.w3.org/1999/xlink';
+	const lastly = (event, then) => {
+		// Stopped short of the window by the widget: had by it, and not gone anywhere.
+		for (const name of ['stopPropagation', 'stopImmediatePropagation']) {
+			const own = event[name];
+			event[name] = function () {
+				event.preventDefault();
+				return own.call(this);
+			};
+		}
+		const last = (seen) => {
+			if (seen !== event) return;
+			removeEventListener(event.type, last);
+			if (event.defaultPrevented) return;
+			event.preventDefault();
+			then();
+		};
+		// Added now, it comes after the widget's own (on the window too).
+		addEventListener(event.type, last);
+		setTimeout(() => removeEventListener(event.type, last));
+	};
+	addEventListener('click', (event) => {
+		const link = event.composedPath().find((node) => node instanceof Element && (node.localName === 'a' || node.localName === 'area') && (node.hasAttribute('href') || node.hasAttributeNS(XLINK, 'href')));
+		if (!link) return;
+		const action = linkAction(link.getAttribute('href') ?? link.getAttributeNS(XLINK, 'href'), { base: document.baseURI, own: Boolean(document.querySelector('base[href]')), download: link.hasAttribute('download') });
+		if (action.type === 'pass') return;
+		lastly(event, () => {
+			if (action.type === 'fragment') {
+				const place = action.id && (document.getElementById(action.id) ?? document.getElementsByName(action.id)[0]);
+				place?.scrollIntoView();
+			} else if (action.type === 'open') {
+				// As a page opens one: on what the reader did, not by a widget on its own.
+				const activation = navigator.userActivation;
+				if (!activation || activation.isActive) parent.postMessage({ kind: KIND, type: 'open', url: action.url }, '*');
+			}
+		});
+	}, true);
+	// A form is the widget's own (its submit handler, \`onsubmit\`): never sent to a page. One in a <dialog> closing it is left be.
+	addEventListener('submit', (event) => {
+		const method = event.submitter?.getAttribute('formmethod') ?? event.target.getAttribute?.('method');
+		if (String(method).toLowerCase() !== 'dialog') lastly(event, () => {});
+	}, true);
+	// Sent without its event (form.submit()): nowhere, as before forms were let in.
+	const send = HTMLFormElement.prototype.submit;
+	HTMLFormElement.prototype.submit = function () {
+		if (this.method === 'dialog') send.call(this);
+	};
+	// Leaving all the same (\`location.href = …\`, history): the page shows it again.
+	addEventListener('pagehide', () => parent.postMessage({ kind: KIND, type: 'leaving', self }, '*'));
 	// Escape not used by the widget: the page's (a widget shown large is closed by it).
 	addEventListener('keydown', (event) => {
 		if (event.key === 'Escape' && !event.defaultPrevented) parent.postMessage({ kind: KIND, type: 'escape' }, '*');
 	});
 	new ResizeObserver(tell).observe(root);
 	addEventListener('load', tell);
-	parent.postMessage({ kind: KIND, type: 'ready' }, '*');
+	parent.postMessage({ kind: KIND, type: 'ready', self }, '*');
 })();
 `;
 

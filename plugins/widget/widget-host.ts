@@ -1,6 +1,6 @@
 import { t } from '@blog/i18n/index.mjs';
 import { WIDGET_ASK, WIDGET_START, WIDGET_STATE, type WidgetAsk, type WidgetStart, type WidgetTold } from '@blog/kernel/widget-events.ts';
-import { WIDGET_MESSAGE, publicArticlePath, widgetDocument, widgetOptions } from '@blog/markdown/widgets/widgets.mjs';
+import { WIDGET_MESSAGE, WIDGET_SANDBOX, publicArticlePath, widgetDocument, widgetLinkAction, widgetOptions } from '@blog/markdown/widgets/widgets.mjs';
 
 /**
  * The page's side of the widgets (widgets.mjs): each frame says how tall it
@@ -24,6 +24,17 @@ const STATE_LENGTH = 20_000;
 const speaksFor = new WeakMap<HTMLIFrameElement, HTMLElement>();
 /** By frame: when it last asked. */
 const lastAsked = new WeakMap<HTMLIFrameElement, number>();
+/** By frame: when it last had a link opened. */
+const lastOpened = new WeakMap<HTMLIFrameElement, number>();
+/** Frames given a page here, till it says it is ready: the one before leaving is not the widget leaving its page. */
+const renewing = new WeakSet<HTMLIFrameElement>();
+/** By frame: what its page calls itself (BRIDGE's `self`): told as it leaves, when the frame no longer is its source. */
+const selves = new WeakMap<HTMLIFrameElement, string>();
+/** By frame: when it left its page, lately (shown again each time; not for good). */
+const leaves = new WeakMap<HTMLIFrameElement, number[]>();
+/** How many times in LEAVE_SPAN a widget is shown again for leaving its page, before it is stopped. */
+const LEAVES = 5;
+const LEAVE_SPAN = 10_000;
 
 const theme = (): 'dark' | 'light' => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
 
@@ -47,6 +58,36 @@ const reads = new WeakMap<HTMLIFrameElement, Set<string>>();
 /** Sets where the article's files are fetched from, for `note.file()` and widgets that are files. */
 export function setWidgetFiles(url: ((path: string, at?: Element) => string) | null): void {
 	fileUrl = url;
+}
+
+/** Gives a frame its page (again, as it was: `frame.srcdoc`). */
+function show(frame: HTMLIFrameElement, page: string): void {
+	renewing.add(frame);
+	frame.srcdoc = page;
+}
+
+/**
+ * A widget left its page all the same (BRIDGE keeps its links and forms from it; `location.href = …` it cannot): an
+ * address of the page around, read against it, would show the RetainNote in the frame. Shown again as it was; one
+ * that keeps leaving, stopped.
+ */
+function leftPage(frame: HTMLIFrameElement): void {
+	if (renewing.has(frame)) return;
+	const now = Date.now();
+	const lately = [...(leaves.get(frame) ?? []).filter((at) => now - at < LEAVE_SPAN), now];
+	leaves.set(frame, lately);
+	if (lately.length > LEAVES) show(frame, widgetDocument(`<p style="color: var(--muted)">${t('这个交互模块一直在离开自己的页面，已经停下')}</p>`, colors()));
+	else show(frame, frame.srcdoc);
+}
+
+/** A link in a widget to a web page or a mail (widgetLinkAction): opened as the page opens one, not in the frame; one a second. */
+function openLink(frame: HTMLIFrameElement, url: unknown): void {
+	const action = widgetLinkAction(typeof url === 'string' ? url : '');
+	const now = Date.now();
+	if (action.type !== 'open' || now - (lastOpened.get(frame) ?? 0) < 1000) return;
+	lastOpened.set(frame, now);
+	// A new tab; in the app, the system's browser (its window.open, as a link of an answer).
+	window.open(action.url, '_blank', 'noopener,noreferrer');
 }
 
 function post(frame: HTMLIFrameElement, message: Record<string, unknown>): void {
@@ -115,11 +156,15 @@ export function connectWidgets(): void {
 	if (connected) return;
 	connected = true;
 	window.addEventListener('message', (event) => {
-		const data = event.data as { kind?: unknown; type?: unknown; height?: unknown; id?: unknown; path?: unknown; text?: unknown; message?: unknown; line?: unknown; missing?: unknown } | null;
+		const data = event.data as { kind?: unknown; type?: unknown; height?: unknown; id?: unknown; path?: unknown; text?: unknown; message?: unknown; line?: unknown; missing?: unknown; url?: unknown; self?: unknown } | null;
 		if (!data || data.kind !== WIDGET_MESSAGE) return;
-		const frame = [...document.querySelectorAll<HTMLIFrameElement>(FRAMES)].find((candidate) => candidate.contentWindow === event.source);
+		const frames = [...document.querySelectorAll<HTMLIFrameElement>(FRAMES)];
+		// Leaving for a page of another process (the RetainNote's), it is no longer the source of what it said: known by its name.
+		const frame = frames.find((candidate) => candidate.contentWindow === event.source) ?? (data.type === 'leaving' && typeof data.self === 'string' ? frames.find((candidate) => selves.get(candidate) === data.self) : undefined);
 		if (!frame) return;
 		if (data.type === 'ready') {
+			renewing.delete(frame);
+			if (typeof data.self === 'string') selves.set(frame, data.self);
 			// Started (again): what went wrong before is not known of this one.
 			figureOf(frame)?.querySelector(':scope > .note-widget-error')?.remove();
 			tellTheme(frame);
@@ -129,6 +174,8 @@ export function connectWidgets(): void {
 			if (!frame.dataset.fills) frame.style.height = `${Math.max(24, Math.min(4000, Math.ceil(data.height)))}px`;
 		} else if (data.type === 'file') void answerFile(frame, data.id, data.path);
 		else if (data.type === 'ask') post(frame, { type: 'asked', id: data.id, said: asked(frame, data.text) });
+		else if (data.type === 'open') openLink(frame, data.url);
+		else if (data.type === 'leaving') leftPage(frame);
 		else if (data.type === 'escape') frame.closest<HTMLDialogElement>('dialog.note-widget-dialog')?.close();
 		else if (data.type === 'state' && typeof data.text === 'string' && data.text.length <= STATE_LENGTH) {
 			let state: unknown;
@@ -177,10 +224,10 @@ function startOf(figure: HTMLElement, title: string): WidgetStart {
 /** Shows a widget that is a file of the article, as it is now. */
 async function loadFile(frame: HTMLIFrameElement, path: string, given: WidgetStart = { title: '', canAsk: false }): Promise<void> {
 	try {
-		frame.srcdoc = widgetDocument(await fetchText(path, frame), colors(), given);
+		show(frame, widgetDocument(await fetchText(path, frame), colors(), given));
 	} catch (error) {
 		const message = (error instanceof Error ? error.message : String(error)).replace(/[<&]/gu, '');
-		frame.srcdoc = widgetDocument(`<p style="color: var(--muted)">${message}</p>`, colors());
+		show(frame, widgetDocument(`<p style="color: var(--muted)">${message}</p>`, colors()));
 	}
 }
 
@@ -205,7 +252,7 @@ export function widgetFilesChanged(paths: string[]): void {
 		} else if ([...(reads.get(frame) ?? [])].some((path) => changed.has(path))) {
 			reads.delete(frame);
 			// Setting it again, even as it was, loads the page again.
-			frame.srcdoc = frame.srcdoc;
+			show(frame, frame.srcdoc);
 		}
 	}
 }
@@ -228,7 +275,7 @@ export function createWidget(widget: { source: string } | { file: string }, meta
 	figure.className = 'note-widget';
 	const frame = document.createElement('iframe');
 	frame.className = 'note-widget-frame';
-	frame.setAttribute('sandbox', 'allow-scripts');
+	frame.setAttribute('sandbox', WIDGET_SANDBOX);
 	frame.title = title || t('交互模块');
 	frame.style.height = `${height}px`;
 	if ('file' in widget) frame.dataset.widgetFile = widget.file;
@@ -236,7 +283,7 @@ export function createWidget(widget: { source: string } | { file: string }, meta
 		const given = startOf(figure, frame.title);
 		if (given.expand) addExpand(figure, widget, frame.title);
 		if ('file' in widget) void loadFile(frame, widget.file, given);
-		else frame.srcdoc = widgetDocument(widget.source, colors(), given);
+		else show(frame, widgetDocument(widget.source, colors(), given));
 	};
 	restarts.set(figure, start);
 	if (later) starts.set(figure, start);
@@ -287,7 +334,7 @@ export function expandWidget(figure: HTMLElement, widget: { source: string } | {
 	bar.append(name, close);
 	const frame = document.createElement('iframe');
 	frame.className = 'note-widget-frame';
-	frame.setAttribute('sandbox', 'allow-scripts');
+	frame.setAttribute('sandbox', WIDGET_SANDBOX);
 	frame.title = title || t('交互模块');
 	frame.dataset.fills = '';
 	speaksFor.set(frame, figure);
@@ -295,7 +342,7 @@ export function expandWidget(figure: HTMLElement, widget: { source: string } | {
 	document.body.append(dialog);
 	const given = startOf(figure, frame.title);
 	if ('file' in widget) void loadFile(frame, widget.file, given);
-	else frame.srcdoc = widgetDocument(widget.source, colors(), given);
+	else show(frame, widgetDocument(widget.source, colors(), given));
 	dialog.addEventListener('close', () => {
 		dialog.remove();
 		restarts.get(figure)?.();

@@ -229,6 +229,11 @@
 - **代码**：`plugins/widget/retainnote.ts`、`plugins/widget/widget-block.ts`、`plugins/widget/widget-host.ts`、`plugins/widget/build.mjs`
 - **测试**：`tests/e2e/widgets.spec.ts`；`plugins/widget/test/widgets.test.ts`
 
+### 交互模块里的链接和表单
+- **怎么用**：交互模块（文章里、AI 回答里、博客上）里的链接和表单不会让框跳走：`#某一节` 滚到那一节，`#`、`?x=1`、`page.html` 这类相对地址什么也不做（以前会在框里打开 RetainNote 自己），`https://`、`mailto:` 在新标签页（App 里是系统浏览器）打开；`<form onsubmit>` 交给模块自己的脚本，不提交到哪里。模块的脚本自己用 `location.href = …` 跳走的，框重新显示这个模块（一直跳就停下）。
+- **代码**：`packages/markdown/widgets/widgets.mjs`（`widgetLinkAction`、框里的 `BRIDGE`、`WIDGET_SANDBOX`）、`plugins/widget/widget-host.ts`（`openLink`、`leftPage`）
+- **测试**：`tests/e2e/widget-links.spec.ts`；`plugins/widget/test/widgets.test.ts`
+
 ### 交互模块问 AI
 - **怎么用**：交互模块里的脚本可以用 `note.ask` 向 AI 提问：在文章里，问题放进 AI 面板的输入框等作者发送；在 AI 的回答里，它还能把自己的值告诉 AI，并放大显示。AI 改文章里的交互模块时，它马上重画。
 - **代码**：`plugins/widget/widget-host.ts`（`asked`）

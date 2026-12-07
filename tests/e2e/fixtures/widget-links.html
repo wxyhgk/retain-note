@@ -1,0 +1,14 @@
+<p id="out">链接</p>
+<p>
+<a id="hash" href="#">空</a>
+<a id="query" href="?x=1">查询</a>
+<a id="sub" href="sub.html">子页</a>
+<a id="root" href="/retainnote">根</a>
+<a id="far" href="#far-section">远处</a>
+<a id="web" href="https://example.com/widget-link">外面</a>
+<a id="tab" href="#far-section" onclick="document.querySelector('#out').textContent = '标签 2'; return false">标签</a>
+</p>
+<form id="calc" onsubmit="document.querySelector('#out').textContent = '算了 ' + this.n.value"><input name="n" value="3"> <button id="send">算</button></form>
+<button id="leave" onclick="location.href = '#x'">走开</button>
+<div style="height: 1600px"></div>
+<h2 id="far-section">远处的一节</h2>

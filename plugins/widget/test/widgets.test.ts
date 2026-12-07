@@ -14,7 +14,7 @@ import { buildBlocks } from '@blog/kernel/testing.mjs';
 import { markdownPlugins } from '@blog/markdown/pipeline.mjs';
 
 import * as widget from '../build.mjs';
-import { publicArticlePath, unpinnedScripts, widgetDocument, widgetFile, widgetOptions, widgetReads } from '@blog/markdown/widgets/widgets.mjs';
+import { publicArticlePath, unpinnedScripts, widgetDocument, widgetFile, widgetLinkAction, widgetOptions, widgetReads } from '@blog/markdown/widgets/widgets.mjs';
 
 const { remarkPlugins, rehypePlugins } = markdownPlugins({ blocks: await buildBlocks(widget) });
 const render = async (markdown: string, path?: string) => {
@@ -33,7 +33,7 @@ const WIDGET = '```widget title="Morse 势能" height=300\n<b id="x">hi</b>\n<sc
 
 test('a widget fence becomes a sandboxed frame showing its page, with its title under it', async () => {
 	const { html } = await render(WIDGET);
-	assert.match(html, /^<figure class="note-widget"><iframe class="note-widget-frame" sandbox="allow-scripts" loading="lazy" title="Morse 势能" style="height:300px" srcdoc="/u);
+	assert.match(html, /^<figure class="note-widget"><iframe class="note-widget-frame" sandbox="allow-scripts allow-forms" loading="lazy" title="Morse 势能" style="height:300px" srcdoc="/u);
 	assert.match(html, /<\/iframe><figcaption>Morse 势能<\/figcaption><\/figure>$/u);
 	assert.ok(!html.includes('data-widget'));
 	// The page is all in srcdoc (quoted, so its tags are text there): the script runs in the frame, not in the article.
@@ -66,6 +66,49 @@ test('what the frame is given: whether there is an AI to ask, what it told befor
 	assert.match(given, /window\.__noteGiven = \{"canAsk":true,"state":\{"a":7,"note":"\\u003c\/script>\\u003cb>"\}\};<\/script><script>/u);
 	// Given before the bridge reads it.
 	assert.ok(given.indexOf('__noteGiven =') < given.indexOf('window.note = note'));
+});
+
+test('a link in a widget never takes its frame anywhere: a place in it, a page opened outside, or nothing', () => {
+	// The page around (a srcdoc reads relative addresses against it).
+	const around = { base: 'http://localhost:4321/retainnote' };
+	assert.deepEqual(widgetLinkAction('#', around), { type: 'fragment', id: '' });
+	assert.deepEqual(widgetLinkAction('', around), { type: 'fragment', id: '' });
+	assert.deepEqual(widgetLinkAction(null, around), { type: 'fragment', id: '' });
+	assert.deepEqual(widgetLinkAction(' #results ', around), { type: 'fragment', id: 'results' });
+	assert.deepEqual(widgetLinkAction('#%E7%BB%93%E6%9E%9C', around), { type: 'fragment', id: '结果' });
+	assert.deepEqual(widgetLinkAction('#100%', around), { type: 'fragment', id: '100%' });
+	// The page around's addresses: nothing.
+	for (const href of ['?x=1', 'sub.html', './sub.html', '../x', '/retainnote', '/', 'about:blank', 'file:///etc/hosts', 'ftp://example.com/', 'data:text/html,<p>x', 'blob:http://localhost/1']) {
+		assert.deepEqual(widgetLinkAction(href, around), { type: 'stay' }, href);
+	}
+	// Elsewhere: opened by the page around.
+	assert.deepEqual(widgetLinkAction('https://example.com/a?b=1#c', around), { type: 'open', url: 'https://example.com/a?b=1#c' });
+	assert.deepEqual(widgetLinkAction('HTTP://Example.com', around), { type: 'open', url: 'http://example.com/' });
+	assert.deepEqual(widgetLinkAction('mailto:a@example.com', around), { type: 'open', url: 'mailto:a@example.com' });
+	assert.deepEqual(widgetLinkAction('//example.com/x', around), { type: 'open', url: 'http://example.com/x' });
+	assert.deepEqual(widgetLinkAction('\thttps://exa\nmple.com', around), { type: 'open', url: 'https://example.com/' });
+	assert.deepEqual(widgetLinkAction('http://', around), { type: 'stay' });
+	// Under the widget's own <base href>, a relative one is there.
+	assert.deepEqual(widgetLinkAction('docs/a.html', { base: 'https://example.com/lib/', own: true }), { type: 'open', url: 'https://example.com/lib/docs/a.html' });
+	assert.deepEqual(widgetLinkAction('#top', { base: 'https://example.com/lib/', own: true }), { type: 'fragment', id: 'top' });
+	// Left to the browser: a script, a file made in the widget to download.
+	assert.deepEqual(widgetLinkAction('javascript:void 0', around), { type: 'pass' });
+	assert.deepEqual(widgetLinkAction(' JavaScript:go()', around), { type: 'pass' });
+	assert.deepEqual(widgetLinkAction('blob:null/1234', { ...around, download: true }), { type: 'pass' });
+	assert.deepEqual(widgetLinkAction('data:text/csv,a,b', { ...around, download: true }), { type: 'pass' });
+	assert.deepEqual(widgetLinkAction('data.csv', { ...around, download: true }), { type: 'stay' });
+	// The page around checks what it is asked to open the same way: a whole address of a page or a mail, nothing else.
+	assert.equal(widgetLinkAction('https://example.com').type, 'open');
+	assert.equal(widgetLinkAction('/retainnote').type, 'stay');
+	assert.equal(widgetLinkAction('javascript:alert(1)').type, 'pass');
+});
+
+test('the bridge in the frame classifies links as widgetLinkAction does: the same function, put in as it is', () => {
+	const page = widgetDocument('<a href="#">x</a>');
+	assert.ok(page.includes(`const linkAction = ${widgetLinkAction};`));
+	// The page's line numbers still count the widget's own (the head grew).
+	const errorLine = /const LINES = (\d+);/u.exec(page)?.[1];
+	assert.equal(Number(errorLine), page.slice(0, page.indexOf('<body>')).split('\n').length - 1);
 });
 
 test('fence options', () => {

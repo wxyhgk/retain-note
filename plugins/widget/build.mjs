@@ -7,6 +7,7 @@ import { siteColors } from '@blog/ui/palette.mjs';
 import {
 	DEFAULT_WIDGET_HEIGHT,
 	WIDGET_LANGUAGE,
+	WIDGET_SANDBOX,
 	publicArticlePath,
 	unpinnedScripts,
 	widgetDocument,
@@ -76,7 +77,7 @@ export function widgetFigure(node, file) {
 		tagName: 'iframe',
 		properties: {
 			className: ['note-widget-frame'],
-			sandbox: 'allow-scripts',
+			sandbox: WIDGET_SANDBOX,
 			loading: 'lazy',
 			title: title || '交互模块', // i18n-ignore: the blog's page
 			style: `height:${height || DEFAULT_WIDGET_HEIGHT}px`,
@@ -91,13 +92,13 @@ export function widgetFigure(node, file) {
 
 /**
  * After the article HTML policy: the frames widgetFigure drew get their page,
- * `data-widget` becoming `srcdoc`, and are sandboxed to scripts only, whoever wrote them.
+ * `data-widget` becoming `srcdoc`, and are sandboxed (WIDGET_SANDBOX: scripts and forms only), whoever wrote them.
  */
 export function widgetFrames(tree) {
 	visit(tree, 'element', (node) => {
 		if (node.tagName !== 'iframe' || typeof node.properties?.dataWidget !== 'string') return;
 		node.properties.srcDoc = node.properties.dataWidget;
 		delete node.properties.dataWidget;
-		node.properties.sandbox = 'allow-scripts';
+		node.properties.sandbox = WIDGET_SANDBOX;
 	});
 }

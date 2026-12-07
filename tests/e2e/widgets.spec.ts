@@ -18,7 +18,7 @@ test('the slash menu makes a widget; it runs in its own frame, sized to it, and 
 	await page.keyboard.press('Enter');
 
 	const frame = editor(page).locator('iframe.note-widget-frame');
-	await expect(frame).toHaveAttribute('sandbox', 'allow-scripts');
+	await expect(frame).toHaveAttribute('sandbox', 'allow-scripts allow-forms');
 	const widget = page.frameLocator('iframe.note-widget-frame');
 	await expect(widget.locator('#depth')).toBeVisible();
 	// The frame takes the height of what it holds.

@@ -8,7 +8,7 @@
 // (get_delegation_status) and says what came back; told 「改装工具 mods_write <base64 JSON>」, it calls that tool of the
 // RetainNote MCP (改装) and says what it gave back. Its options: a mode, a model and how hard it thinks; its commands: /compact, /review.
 import { spawn } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { Readable, Writable } from 'node:stream';
@@ -1068,6 +1068,12 @@ const app = agent({ name: 'fake' })
 			return { stopReason: 'end_turn' };
 		}
 		// A widget that speaks to it (note.ask, note.tell), written slowly: the panel waits for it whole.
+		// A widget of links and a form (tests/e2e/widget-links.spec.ts): none of them may take its frame anywhere.
+		if (said.startsWith('链接模块')) {
+			const source = readFileSync(new URL('../fixtures/widget-links.html', import.meta.url), 'utf8').trim();
+			await words('agent_message_chunk', `点一点：\n\n\`\`\`widget title="链接"\n${source}\n\`\`\`\n`);
+			return { stopReason: 'end_turn' };
+		}
 		if (said.startsWith('小模块')) {
 			const widget = [
 				'```widget title="参数" height=140',

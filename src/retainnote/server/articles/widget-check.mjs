@@ -6,7 +6,7 @@ import { t } from '@blog/i18n/index.mjs';
 import { resolveInside } from '../../../articles/bundle-paths.mjs';
 import { launchHeadless } from '../system/headless-browser.mjs';
 // The widget's own page and bridge, as the editor and the blog run it (the widget plugin's too).
-import { publicArticlePath, WIDGET_LANGUAGE, WIDGET_MESSAGE, widgetDocument, widgetFile, widgetOptions } from '@blog/markdown/widgets/widgets.mjs';
+import { publicArticlePath, WIDGET_LANGUAGE, WIDGET_MESSAGE, WIDGET_SANDBOX, widgetDocument, widgetFile, widgetOptions } from '@blog/markdown/widgets/widgets.mjs';
 
 /**
  * An article's widgets run for an AI, which cannot see them: each in a headless browser, as the article shows it
@@ -125,7 +125,7 @@ const HOST_URL = 'http://widget-check.invalid/';
 /** The page around a widget in the browser: its frame, and the page's half of the bridge (its files, its height, its errors). */
 function hostPage(document) {
 	return `<!doctype html><html><head><meta charset="utf-8"><style>body { margin: 0; background: #fff; } iframe { display: block; width: ${WIDTH}px; height: 240px; border: 0; }</style></head><body>
-<iframe sandbox="allow-scripts" id="widget"></iframe>
+<iframe sandbox="${WIDGET_SANDBOX}" id="widget"></iframe>
 <script>
 const KIND = ${JSON.stringify(WIDGET_MESSAGE)};
 const frame = document.getElementById('widget');
