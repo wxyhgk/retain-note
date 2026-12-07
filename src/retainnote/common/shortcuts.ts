@@ -28,6 +28,11 @@ export const APP_KEYS = {
 	manageChats: 'Mod-Shift-o',
 	/** The left column folded or unfolded (shell/sidebar-edge.ts), as Notion's and Ramet's ⌘\. */
 	toggleSidebar: SIDEBAR_KEY,
+	/**
+	 * This list over the page (shell/dialogs/ShortcutsDialog.tsx), from anywhere. Not Kettu's ⌘/: the AI panel's ⌘/
+	 * opens its model picker, and a code block's (CodeMirror's) comments a line; ⇧⌘/ (⌘?) is nobody's.
+	 */
+	shortcuts: 'Mod-Shift-/',
 } as const;
 
 /** The editor's, bound by the RetainNote (editor/block-key-plugins.ts, retainnote-editor.ts). */
@@ -96,10 +101,12 @@ export function shortcutGroups(commands: readonly KeyedCommand[] = []): Shortcut
 				{ label: t('搜索页面、命令（输入 > 找命令）'), keys: [...APP_KEYS.find] },
 				{ label: t('立刻保存（平时自动保存）'), keys: [...APP_KEYS.save] },
 				{ label: t('后退、前进'), keys: [APP_KEYS.back, APP_KEYS.forward] },
+				{ label: t('按住或右键 ‹ ›：最近去过的页面、全部历史'), keys: [] },
 				{ label: t('在这一页里查找替换'), keys: [APP_KEYS.findInArticle] },
 				{ label: t('在全部页面里查找替换'), keys: [APP_KEYS.findEverywhere] },
 				{ label: t('对话管理'), keys: [APP_KEYS.manageChats] },
 				{ label: t('收起、展开左边栏'), keys: [APP_KEYS.toggleSidebar] },
+				{ label: t('快捷键一览'), keys: [APP_KEYS.shortcuts] },
 			],
 		},
 		{
@@ -173,4 +180,21 @@ export function shortcutGroups(commands: readonly KeyedCommand[] = []): Shortcut
 		});
 	}
 	return groups;
+}
+
+// From Kettu: src/renderer/src/features/shell/shortcuts-dialog.tsx (the rows narrowed by their names or their key caps).
+/**
+ * The groups with only the rows whose name, or keys as shown (`shown`: ⇧⌘F, Ctrl+Shift+F), have every word of `query`
+ * (any case); groups left empty, left out. An empty query keeps them all.
+ */
+export function filterShortcuts(groups: readonly ShortcutGroup[], query: string, shown: (key: string) => string = shownKey): ShortcutGroup[] {
+	const words = query.trim().toLocaleLowerCase('zh-CN').split(/\s+/u).filter(Boolean);
+	if (!words.length) return [...groups];
+	return groups.flatMap((group) => {
+		const rows = group.rows.filter((row) => {
+			const text = [group.title, row.label, ...row.keys.map(shown)].join(' ').toLocaleLowerCase('zh-CN');
+			return words.every((word) => text.includes(word));
+		});
+		return rows.length ? [{ ...group, rows }] : [];
+	});
 }

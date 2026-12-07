@@ -1,12 +1,13 @@
-import { useEffect, useState, type ComponentProps } from 'react';
-import { ChevronLeft, ChevronRight, Ellipsis, ExternalLink, FileText, PanelLeft, PanelRight, Star } from 'lucide-react';
+import { useEffect, useRef, useState, type ComponentProps } from 'react';
+import { ChevronLeft, ChevronRight, Ellipsis, ExternalLink, FileText, History, PanelLeft, PanelRight, Star } from 'lucide-react';
 
 import { locale, t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
 import { Button } from '@retainnote/ui/button';
 import { showContextMenu } from '../common/context-menu';
 import { timeAgo } from '../common/time-ago';
-import { useActions, useShell, type View } from './shell-state';
+import { useActions, useShell, type ShellActions, type View, type VisitShown } from './shell-state';
+import { APP_KEYS } from '../common/shortcuts';
 import { toggleSidebar } from './sidebar-edge';
 import { SIDEBAR_KEY } from './sidebar-sizes';
 import { keyHint } from '@blog/editor-kit/key-hint.ts';
@@ -26,6 +27,80 @@ function PageIcon({ icon }: { icon?: string }) {
 	return icon ? <span className="grid size-4 flex-none place-items-center text-(length:--retainnote-fs-body) leading-none">{icon}</span> : <FileText aria-hidden className="size-4 flex-none text-muted-foreground" />;
 }
 
+// From Kettu: src/renderer/src/features/shell/back-forward.tsx (adapted): ‹ and › step as they did; held down (as a
+// browser's), right-clicked or ↓ on them, they list the pages they can go to, nearest first, then 全部历史….
+
+/** How long ‹ or › is held before it lists its pages, as a browser's does. */
+const HOLD_MS = 450;
+/** How many pages its list names; 全部历史 has the rest. */
+const MENU_PLACES = 12;
+
+/** ‹'s or ›'s pages, under it: each its icon, its title as it is now, when it was left; then 全部历史…. */
+function showPlaces(places: VisitShown[], act: ShellActions, anchor: HTMLElement): void {
+	showContextMenu(
+		[
+			...places.slice(0, MENU_PLACES).map((place) => ({ label: place.title, icon: place.icon || FileText, hint: timeAgo(place.at), action: () => act.goToPlace(place) })),
+			'separator' as const,
+			{ label: t('全部历史…'), icon: History, action: act.showVisits },
+		],
+		anchor,
+	);
+}
+
+/** ‹ or ›: a click steps; held, right-clicked or ↓, its pages listed. */
+function HistoryButton({ direction }: { direction: 'back' | 'forward' }) {
+	const { nav, visits } = useShell();
+	const act = useActions();
+	const hold = useRef<number | undefined>(undefined);
+	/** Set when holding listed the pages, so that letting go does not step too. */
+	const held = useRef(false);
+	useEffect(() => () => window.clearTimeout(hold.current), []);
+	const release = () => window.clearTimeout(hold.current);
+	const back = direction === 'back';
+	const label = back ? t('后退') : t('前进');
+	const next = visits[direction][0];
+	const keys = keyHint(back ? APP_KEYS.back : APP_KEYS.forward);
+	return (
+		<IconButton
+			id={back ? 'go-back' : 'go-forward'}
+			aria-label={label}
+			aria-haspopup="menu"
+			title={`${next ? (back ? t('后退到「{title}」', { title: next.title }) : t('前进到「{title}」', { title: next.title })) : label} (${keys})\n${t('按住或右键：最近去过的页面')}`}
+			disabled={!nav[direction]}
+			className={back ? undefined : 'mr-1'}
+			onPointerDown={(event) => {
+				held.current = false;
+				if (event.button !== 0) return;
+				const anchor = event.currentTarget;
+				release();
+				hold.current = window.setTimeout(() => {
+					held.current = true;
+					showPlaces(visits[direction], act, anchor);
+				}, HOLD_MS);
+			}}
+			onPointerUp={release}
+			onPointerLeave={release}
+			onClick={() => {
+				if (held.current) held.current = false;
+				else if (back) act.back();
+				else act.forward();
+			}}
+			onContextMenu={(event) => {
+				event.preventDefault();
+				release();
+				showPlaces(visits[direction], act, event.currentTarget);
+			}}
+			onKeyDown={(event) => {
+				if (event.key !== 'ArrowDown') return;
+				event.preventDefault();
+				showPlaces(visits[direction], act, event.currentTarget);
+			}}
+		>
+			{back ? <ChevronLeft aria-hidden /> : <ChevronRight aria-hidden />}
+		</IconButton>
+	);
+}
+
 /** Drawn again every `ms`, for what says how long ago something was. */
 function useTicking(ms: number): void {
 	const [, tick] = useState(0);
@@ -37,7 +112,7 @@ function useTicking(ms: number): void {
 
 /** The bar above the middle: the sidebar's toggle, where one is, when the article was edited and saved, its menu, the right column's toggle. */
 export function TopBar({ siteTitle }: { siteTitle: string }) {
-	const { view, sidebarCollapsed, title, icon, status, edited, articleHref, panelOpen, nav, path, favorite, chatManage } = useShell();
+	const { view, sidebarCollapsed, title, icon, status, edited, articleHref, panelOpen, path, favorite, chatManage } = useShell();
 	/** 对话管理 in place of the conversation: its name here, not the conversation's (nor its buttons). */
 	const managing = view === 'chat' && Boolean(chatManage);
 	const act = useActions();
@@ -55,12 +130,8 @@ export function TopBar({ siteTitle }: { siteTitle: string }) {
 				>
 					<PanelLeft aria-hidden />
 				</IconButton>
-				<IconButton id="go-back" aria-label={t('后退')} title={t('后退')} disabled={!nav.back} onClick={act.back}>
-					<ChevronLeft aria-hidden />
-				</IconButton>
-				<IconButton id="go-forward" aria-label={t('前进')} title={t('前进')} disabled={!nav.forward} onClick={act.forward} className="mr-1">
-					<ChevronRight aria-hidden />
-				</IconButton>
+				<HistoryButton direction="back" />
+				<HistoryButton direction="forward" />
 				{/* The pages the open one is under, as Notion's path, each with its icon; the › after each, a menu of the pages under it (as SiYuan's). */}
 				{article &&
 					path.map((page) => [

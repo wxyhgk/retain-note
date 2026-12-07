@@ -37,9 +37,9 @@
 - **测试**：`tests/e2e/ai-panel.spec.ts`
 
 ### 它在等你、做完了的提醒
-- **怎么用**：面板不在眼前时，AI 要你批准、问你问题或做完了，AI 页签上出一个黑点，窗口标题前加「● 」，下面弹一句「AI 在等你：…」/「AI 做完了：…」，点「去看看」回到面板；RetainNote.app 在后台时还发到 Mac 的通知中心。
-- **代码**：`src/retainnote/wiring/ai-chat.ts`
-- **测试**：`tests/e2e/ai-subagents.spec.ts`
+- **怎么用**：面板不在眼前时，AI 要你批准、问你问题或做完了，AI 页签上出一个黑点，窗口标题前加「● 」，下面弹一句「AI 在等你：…」/「AI 做完了：…」，点「去看看」回到面板；RetainNote.app 在后台时还发到 Mac 的通知中心。面板里没开着的别的对话（左栏对话列表每几秒问一次它们怎么样了）做完、出错或开始等你，也这样说。几个对话差不多同时做完或等你时并成一条：「3 个 AI 对话做完了：」后面是它们的名字（最新的在前，最多三个，其余「其余 N 个…」打开对话管理），点名字去那个对话；正在眼前的对话不提醒。照 Kettu 的 `attention-notices.ts`。
+- **代码**：`src/retainnote/wiring/ai-chat.ts`（`wanted`、`tell`、`goToChat`）、`src/retainnote/common/attention-notices.ts`（`attentionChanges`、`attentionContent`、`withNotice`、`clipMergedTitle`）、`src/retainnote/common/toast.ts`（`merge`、`links`）
+- **测试**：`tests/e2e/ai-subagents.spec.ts`、`tests/e2e/shell-nav.spec.ts`、`tests/attention-notices.test.ts`
 
 ## 欢迎页
 

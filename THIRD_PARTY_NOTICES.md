@@ -687,3 +687,15 @@ shares or publishes that content is responsible for respecting those licenses.
 emoji 的中文词（`src/retainnote/pages/header/emoji-zh.json`）取自 emojibase-data（<https://github.com/milesj/emojibase>，MIT License，Copyright (c) Miles Johnson），它的中文名和标签来自 Unicode CLDR（Unicode License v3，<https://www.unicode.org/license.txt>）。
 
 emoji 选择器用 npm 包 emoji-mart 5.6.0 和 @emoji-mart/data 1.2.1（<https://github.com/missive/emoji-mart>，MIT License，Copyright (c) Missive），随 RetainNote 安装，不从网上取；emoji 用系统字体画，没有用 Twemoji 的图。
+
+## Kettu
+
+<https://github.com/KettuAI/Kettu>（2026-12-05 的 main，`c60518f7`），GNU Affero General Public License v3.0（<https://www.gnu.org/licenses/agpl-3.0.html>）。作者允许把它的代码拿进 RetainNote。下面这些是照它的代码改写的（每个文件、函数旁写着 `From Kettu: <它里面的路径>`），按 RetainNote 的外壳（自己的 ui/ 组件、lucide 图标、自己的 store）重写；没有用它 `components/affect/` 里的任何东西。
+
+| RetainNote 里的文件 | Kettu 里的来源 |
+|---|---|
+| `src/retainnote/pages/visits.ts`（‹ › 能去的页面、最近的在前、删掉的跳过，一步跳到列表里的一页）、`src/retainnote/wiring/pages.ts` 的 `visited`（按页面现在的名字列出） | `src/renderer/src/app/history.ts`（`historyPlaces`、`goToPlace`）、`src/renderer/src/features/shell/place-title.ts`（名字跟着改名变：这里跟着页面列表） |
+| `src/retainnote/shell/TopBar.tsx` 的 `HistoryButton`、`showPlaces`（按住约半秒、右键或 ↓ 列出页面，最后「全部历史…」；松手不再多走一步） | `src/renderer/src/features/shell/back-forward.tsx` |
+| `src/retainnote/shell/dialogs/VisitsDialog.tsx`（全部历史：› 能去的、现在这页、‹ 能去的，打字筛） | `src/renderer/src/features/shell/history-dialog.tsx` |
+| `src/retainnote/shell/dialogs/ShortcutsDialog.tsx`、`src/retainnote/common/shortcuts.ts` 的 `filterShortcuts`（快捷键一览：分组排成几栏，按名字或按键筛；表是 RetainNote 自己的 `shortcutGroups`，键是 ⇧⌘/） | `src/renderer/src/features/shell/shortcuts-dialog.tsx`、`src/renderer/src/features/shell/shortcuts.ts` |
+| `src/retainnote/common/attention-notices.ts`（`clipMergedTitle`、`withNotice`、`attentionContent`：几个对话的提醒并成一条，名字按宽度截短）、`src/retainnote/wiring/ai-chat.ts` 的 `tell` | `src/renderer/src/app/attention-notices.ts` |

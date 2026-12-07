@@ -4,7 +4,7 @@ import type { DreamRun } from '../../api/memory';
 import type { ArticleIssue } from '../../types';
 import type { AutomationsAsk } from './AutomationsDialog';
 import type { CiteHost } from './CiteDialog';
-import { openDialog } from './Dialogs';
+import { closeDialog, dialogOpen, openDialog } from './Dialogs';
 import type { MemoryFocus } from './MemorySettings';
 import type { ModelsHost } from './ModelsSettings';
 import type { OrganizeAsk } from './OrganizeDialog';
@@ -132,6 +132,22 @@ export function openMemory(focus: MemoryFocus = {}): void {
 let templatesRound = 0;
 export function openTemplatePicker(ask: Omit<TemplatePickerAsk, 'round'>): void {
 	openDialog('templates', { ...ask, round: ++templatesRound });
+}
+
+/**
+ * 快捷键一览 (ShortcutsDialog.tsx) over the page, the plugins' commands with keys listed too (as 设置 lists them); asked
+ * again while open (its key pressed again), closed.
+ */
+let shortcutsRound = 0;
+export function toggleShortcuts(): void {
+	if (dialogOpen('shortcuts')) return closeDialog('shortcuts');
+	openDialog('shortcuts', { round: ++shortcutsRound, commands: plugins?.commands?.() ?? [] });
+}
+
+/** 全部历史… (VisitsDialog.tsx): every page ‹ and › can go to, the one open among them. */
+let visitsRound = 0;
+export function openVisits(): void {
+	openDialog('visits', { round: ++visitsRound });
 }
 
 /** The finder asked last (one at a time): given up when another is asked for. */

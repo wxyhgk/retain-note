@@ -17,6 +17,8 @@ import { TemplatePicker, type TemplatePickerAsk } from './TemplatePicker';
 import { customizing } from '../sidebar-layout';
 import { SidebarCustomDialog } from './SidebarCustomDialog';
 import { TrashDialog, type TrashHost } from './TrashDialog';
+import { ShortcutsDialog, type ShortcutsAsk } from './ShortcutsDialog';
+import { VisitsDialog, type VisitsAsk } from './VisitsDialog';
 
 /** The RetainNote's dialogs, each with what it is opened with. */
 type Asks = {
@@ -38,6 +40,8 @@ type Asks = {
 	importChats: ImportChatsAsk;
 	bookmarks: BookmarksAsk;
 	templates: TemplatePickerAsk;
+	visits: VisitsAsk;
+	shortcuts: ShortcutsAsk;
 };
 
 /** The dialogs open: one at a time of each kind. */
@@ -49,6 +53,10 @@ export function openDialog<K extends keyof Asks>(kind: K, ask: Asks[K]): void {
 }
 
 const closer = (kind: keyof Asks) => () => open.set({ [kind]: undefined });
+
+/** Whether a dialog of that kind is open; closed (a key that opens it closes it again). */
+export const dialogOpen = (kind: keyof Asks): boolean => open.get()[kind] !== undefined;
+export const closeDialog = (kind: keyof Asks): void => closer(kind)();
 
 /** The dialogs open, drawn over the page (in #ui-layer, mount.tsx). */
 export function Dialogs() {
@@ -75,6 +83,8 @@ export function Dialogs() {
 			{asks.importChats && <ImportChatsDialog {...asks.importChats} onClose={closer('importChats')} />}
 			{asks.bookmarks && <BookmarksDialog key={asks.bookmarks.round} ask={asks.bookmarks} onClose={closer('bookmarks')} />}
 			{asks.templates && <TemplatePicker key={asks.templates.round} ask={asks.templates} onClose={closer('templates')} />}
+			{asks.visits && <VisitsDialog key={asks.visits.round} ask={asks.visits} onClose={closer('visits')} />}
+			{asks.shortcuts && <ShortcutsDialog key={asks.shortcuts.round} ask={asks.shortcuts} onClose={closer('shortcuts')} />}
 			{custom.open && <SidebarCustomDialog onClose={() => customizing.set({ open: false })} />}
 			{/* Asked again while open (another file, the proposals): a new one, there. */}
 			{asks.memory && <MemoryDialog key={asks.memory.round} {...asks.memory} onClose={closer('memory')} />}
