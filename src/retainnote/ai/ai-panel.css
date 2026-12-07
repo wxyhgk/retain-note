@@ -1114,6 +1114,11 @@ html[data-theme='dark'] .ai-input.math-editor .milkdown .ProseMirror .pm-math-pr
 .ai-diff-line.is-added { background: var(--retainnote-selected); color: rgb(var(--black)); }
 .ai-diff-line.is-added .ai-diff-sign { color: rgb(var(--black)); }
 .ai-diff-line.is-removed { background: var(--retainnote-card); color: rgb(var(--gray)); }
+/* The words changed inside a line changed into another (word-diff.ts), in a tint of green or red: the line's own mark,
+   + or −, and its gray stay; these only say where in it. In the ink, to stand out of a gray line taken away. */
+.ai-diff-word { padding: 0; border-radius: 2px; background: none; color: rgb(var(--black)); }
+.ai-diff-line.is-added .ai-diff-word { background: color-mix(in srgb, var(--success) 24%, transparent); }
+.ai-diff-line.is-removed .ai-diff-word { background: color-mix(in srgb, var(--danger) 18%, transparent); }
 .ai-diff-skip, .ai-diff-none { margin: 0; padding: 1px 8px; color: rgb(var(--gray)); font-family: var(--font-sans, inherit); font-size: var(--retainnote-fs-caption); }
 .ai-diff-skip { background: var(--retainnote-hover); }
 
@@ -1424,6 +1429,20 @@ html[data-theme='dark'] .agent-logo-dark + .agent-logo-light { display: none; }
 .activity-prompt { color: rgb(var(--gray)); user-select: none; }
 .activity-output a { color: inherit; text-decoration: underline; text-decoration-color: var(--retainnote-line-strong); text-underline-offset: 2px; }
 .activity-no-output { margin: 0; padding: 12px 16px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+/* A command's colours (rows.tsx Printed, after Kettu's shell-block.tsx): red, green and yellow the theme's own, blue,
+   magenta and cyan muted to read on white and on #191919 alike; bold at 600, dim the gray. Black and white are not
+   kept (the page's ink is what reads in either theme), nor backgrounds. */
+:root { --ai-ansi-blue: rgb(35, 112, 196); --ai-ansi-magenta: rgb(157, 52, 160); --ai-ansi-cyan: rgb(15, 123, 138); }
+html[data-theme='dark'] { --ai-ansi-blue: rgb(110, 168, 236); --ai-ansi-magenta: rgb(214, 132, 214); --ai-ansi-cyan: rgb(90, 196, 206); }
+/* In this order: a colour over bold's ink and dim's gray. */
+.ai-ansi-bold { color: rgb(var(--black)); font-weight: 600; }
+.ai-ansi-dim { color: rgb(var(--gray)); }
+.ai-ansi-red { color: var(--danger); }
+.ai-ansi-green { color: var(--success); }
+.ai-ansi-yellow { color: var(--warning); }
+.ai-ansi-blue { color: var(--ai-ansi-blue); }
+.ai-ansi-magenta { color: var(--ai-ansi-magenta); }
+.ai-ansi-cyan { color: var(--ai-ansi-cyan); }
 
 /* The foot: a row like a step's, which folds the list away (its words darken with its ring as it is pointed at). */
 .activity-foot { position: static; display: flex; align-items: baseline; gap: 8px; width: fit-content; max-width: calc(100% + 32px); min-width: 0; margin-inline-start: -32px; padding: 2px 0 2px 32px; border: 0; border-radius: var(--retainnote-radius-xs); background: none; color: var(--activity-secondary); font: inherit; font-size: var(--retainnote-fs-ui); line-height: 24px; text-align: start; cursor: pointer; }

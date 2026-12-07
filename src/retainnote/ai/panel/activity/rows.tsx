@@ -6,7 +6,7 @@ import type { ConversationItem } from '@blog/agent-protocol/conversation.ts';
 import { cn } from '@retainnote/lib/utils';
 import { pictureUrl } from '../../ai-markdown';
 import { Diff, Markdown, relativeTo, useItems, type ToolItem } from '../item-base';
-import { fencedOutput, stripAnsi } from '../tool-output';
+import { ansiRuns, fencedOutput, stripAnsi } from '../tool-output';
 import { Linked, Plan, picturesOf, Subagents } from '../ToolItems';
 import { ThinkingWindow } from '../ThinkingWindow';
 import { useActivityRender } from './activity-context';
@@ -34,16 +34,47 @@ import { fileRoots } from '../file-view-state';
 
 type ToolStep = ActivityStep & { item: ToolItem; tool: NonNullable<ActivityStep['tool']> };
 
-/** What a tool call said and printed, as text: a command's printing without colour codes, a fenced block's inside. */
-export function toolText(item: ToolItem): string {
+/**
+ * What a tool call said and printed, as it printed it (its colour codes in: a command's panel shows them, Printed): its
+ * printing (the last of a long one), else a fenced block's inside, else what it said.
+ */
+export function toolPrinted(item: ToolItem): string {
 	const said = item.content.flatMap((content) => (content.type === 'content' && content.content.type === 'text' && content.content.text ? [content.content.text] : []));
-	const printed = item.output ? stripAnsi(item.output.length > 20_000 ? `…${item.output.slice(-20_000)}` : item.output) : '';
-	if (printed) return printed;
+	const output = item.output ?? '';
+	const printed = output.length > 20_000 ? `…${output.slice(-20_000)}` : output;
+	// Only colour codes printed: as nothing printed.
+	if (printed && stripAnsi(printed)) return printed;
 	if (said.length === 1) {
 		const fenced = fencedOutput(said[0]!);
-		if (fenced !== null) return stripAnsi(fenced);
+		if (fenced !== null) return fenced;
 	}
-	return stripAnsi(said.join('\n\n'));
+	return said.join('\n\n');
+}
+
+/** What a tool call said and printed, as text (copied, searched, given to plugins): toolPrinted without colour codes. */
+export function toolText(item: ToolItem): string {
+	return stripAnsi(toolPrinted(item));
+}
+
+const ANSI_CLASS: Record<string, string> = { red: 'ai-ansi-red', green: 'ai-ansi-green', yellow: 'ai-ansi-yellow', blue: 'ai-ansi-blue', magenta: 'ai-ansi-magenta', cyan: 'ai-ansi-cyan' };
+
+// From Kettu: src/renderer/src/features/session/entries/shell-block.tsx (adapted)
+/**
+ * What a command printed in the colours, bold and dim it set (tool-output.ts ansiRuns; after Kettu's
+ * src/renderer/src/features/session/entries/shell-block.tsx `Printed`), in the theme's colours (ai-panel.css
+ * .ai-ansi-…), its addresses and paths links (Linked). Spans of text only: selected and copied, it is plain text.
+ */
+export function Printed({ text }: { text: string }) {
+	const runs = useMemo(() => ansiRuns(text), [text]);
+	return runs.map((run, at) =>
+		run.colour || run.bold || run.dim ? (
+			<span key={at} className={cn(run.colour && ANSI_CLASS[run.colour], run.bold && 'ai-ansi-bold', run.dim && 'ai-ansi-dim')}>
+				<Linked text={run.text} />
+			</span>
+		) : (
+			<Linked key={at} text={run.text} />
+		),
+	);
 }
 
 /* ---- A thought ---- */
@@ -294,7 +325,9 @@ function CommandLabel({ step }: { step: ToolStep }) {
 export const CommandRow = memo(function CommandRow({ step, inGroup = false }: { step: ToolStep; inGroup?: boolean }) {
 	const { tool, item } = step;
 	const command = tool.command!;
-	const output = useMemo(() => toolText(item).replace(/\n+$/u, ''), [item]);
+	// As printed (its colours shown), and as text (copied, counted, its last lines while it runs).
+	const printed = useMemo(() => toolPrinted(item).replace(/\n+$/u, ''), [item]);
+	const output = useMemo(() => stripAnsi(printed).replace(/\n+$/u, ''), [printed]);
 	const live = isLiveStatus(tool.status);
 	const failed = isFailureStatus(tool.status);
 	const [open, setOpen] = useDisclosure(step.key, { defaultOpen: false, showing: tool.status === 'awaiting' });
@@ -347,7 +380,7 @@ export const CommandRow = memo(function CommandRow({ step, inGroup = false }: { 
 					) : null}
 					{output ? (
 						<pre className="activity-output" dir="ltr">
-							<Linked text={output} />
+							<Printed text={printed} />
 						</pre>
 					) : (
 						<p className="activity-no-output">{t('无输出')}</p>
