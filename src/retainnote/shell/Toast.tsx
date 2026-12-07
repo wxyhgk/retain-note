@@ -8,9 +8,9 @@ function Message({ shown }: { shown: ToastShown }) {
 	// Long enough to change one's mind when there is something to undo.
 	useEffect(() => {
 		if (shown.ongoing) return;
-		const timer = window.setTimeout(() => dismissToast(shown.round), shown.error || shown.action ? 8000 : 3500);
+		const timer = window.setTimeout(() => dismissToast(shown.round), shown.error || shown.action || shown.links?.length ? 8000 : 3500);
 		return () => window.clearTimeout(timer);
-	}, [shown.ongoing]);
+	}, [shown.ongoing, shown.version]);
 	return (
 		<div
 			role={shown.error ? 'alert' : 'status'}
@@ -20,6 +20,20 @@ function Message({ shown }: { shown: ToastShown }) {
 			)}
 		>
 			<span>{shown.message}</span>
+			{/* What it names, each to go to (the conversations that finished together). */}
+			{shown.links?.map((link, at) => (
+				<button
+					key={`${at}:${link.label}`}
+					type="button"
+					className="retainnote-toast-link max-w-[180px] min-w-0 flex-none truncate rounded-sm px-1 font-medium underline decoration-current/40 underline-offset-2 hover:bg-current/10 hover:decoration-current"
+					onClick={() => {
+						dismissToast(shown.round);
+						link.run();
+					}}
+				>
+					{link.label}
+				</button>
+			))}
 			{shown.action && (
 				<button
 					type="button"

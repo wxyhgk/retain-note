@@ -7,7 +7,9 @@ import { openAssistant } from '../common/assistant';
 import { toReview } from '../common/to-review';
 import type { createMiniApps } from '../panels/mini-apps';
 import { pluginCommands } from '../plugins';
-import { openMemory } from '../shell/dialogs/ask';
+import { openMemory, openVisits, toggleShortcuts } from '../shell/dialogs/ask';
+import { keyHint } from '@blog/editor-kit/key-hint.ts';
+import { APP_KEYS } from '../common/shortcuts';
 import { openCustom } from '../shell/sidebar-layout';
 import type { createPages } from './pages';
 import type { createReading } from './reading';
@@ -64,8 +66,11 @@ export function quickCommands(retainnote: RetainNote, { pages, miniApps, reading
 			...(toReview.get().pages.length ? [{ key: 'retainnote:go-review', label: t('打开：待看'), icon: '◉', run: () => toReview.set({ open: true }) }] : []),
 			{ key: 'retainnote:sidebar-custom', label: t('自定义侧栏…'), icon: '⚙', hint: t('左栏底部的图标：要哪些、什么顺序'), run: () => openCustom() },
 		];
+		// The keys, over the page (as ⇧⌘/ shows them); the pages ‹ › can go to, all of them.
+		const keys = { key: 'retainnote:shortcuts', label: t('快捷键'), icon: '⌨', hint: keyHint(APP_KEYS.shortcuts), run: () => toggleShortcuts() };
+		const visits = { key: 'retainnote:history', label: t('全部历史…'), icon: '↺', hint: t('后退、前进能去的页面'), run: () => openVisits() };
 		const memory = { key: 'retainnote:memory', label: t('记忆'), icon: '◎', hint: t('AI 跨对话记住的东西，和夜里整理的建议'), run: () => openMemory() };
 		const open = Boolean(session.slug);
-		return [...fromTemplates, ...places, finding, memory, ...(open ? [pictures, spacing] : []), ...reading.commands(open), theme, ...imports, ...plugin, ...fromApps, { key: 'retainnote:new-app', label: t('新建小程序…'), icon: '＋', run: () => miniApps.create() }];
+		return [...fromTemplates, ...places, finding, keys, visits, memory, ...(open ? [pictures, spacing] : []), ...reading.commands(open), theme, ...imports, ...plugin, ...fromApps, { key: 'retainnote:new-app', label: t('新建小程序…'), icon: '＋', run: () => miniApps.create() }];
 	};
 }

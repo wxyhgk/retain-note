@@ -6,7 +6,9 @@ import { aiFloatingBox } from '../ai/ai-float';
 import { createAiPanel } from '../ai/ai-panel';
 import { keepText, keptText } from '../common/kept';
 import { layoutMenu, type Layout } from '../common/layout-menu';
-import { showToast } from '../common/toast';
+import { gathering, showToast } from '../common/toast';
+import { attentionChanges, attentionContent, noticeDetail, withNotice, type AttentionNotice } from '../common/attention-notices';
+import type { Conversation } from '@blog/agent-protocol/conversation.ts';
 import { systemNotice } from '../common/system-notice';
 import { watchChatLibrary, watchConversationList } from '../common/disk-events';
 import { conversationSummary } from '../api/conversations';
@@ -179,9 +181,8 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 
 	/**
 	 * The AI wants the author (it waits for leave, or is done) while its panel is out of sight (another tab, the panel
-	 * shut, the window behind another): a dot on its tab and in the window's title, and for what waits a message
-	 * to go to it; all gone once the panel is in sight. With the window behind another app's, a notification of the
-	 * Mac's as well (RetainNote.app).
+	 * shut, the window behind another): a dot on its tab and in the window's title, and a message to go to it (tell);
+	 * all gone once the panel is in sight.
 	 */
 	let calledFor = '';
 	const aiTab = () => document.getElementById('side-tab-ai');
@@ -195,12 +196,60 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 		calledFor = said;
 		aiTab()?.setAttribute('data-attention', what.kind);
 		if (!document.title.startsWith('● ')) document.title = `● ${document.title}`;
-		const title = what.title.split('\n')[0].slice(0, 60);
-		if (what.kind === 'asking') showToast(t('AI 在等你：{title}', { title }), { action: { label: t('去看看'), run: showAi } });
-		else showToast(t('AI 做完了：{title}', { title }), { action: { label: t('去看看'), run: showAi } });
-		// The RetainNote behind another app's window (or shut): the Mac's own notification too, in RetainNote.app.
-		if (!document.hasFocus()) systemNotice(what.kind === 'asking' ? t('AI 在等你') : t('AI 做完了'), title);
+		const id = aiPanel.current();
+		const name = (id && chatList.entry(id)?.title) || (what.kind === 'done' ? what.title : '') || t('新对话');
+		tell({ id: id ?? '', kind: what.kind, detail: noticeDetail(what.title), name });
 	}
+
+	/**
+	 * A conversation wanting the author, said in a toast (with those said while it shows: one toast naming them, each to
+	 * go to; common/attention-notices.ts); with the window behind another app's (or shut), the Mac's own notification
+	 * too, in RetainNote.app. The same turn heard twice (the panel's own word, then the list's reading) is said once.
+	 */
+	const ATTENTION = 'ai-attention';
+	let notices: { round: number; list: AttentionNotice[] } | null = null;
+	const toldAt = new Map<string, number>();
+	function tell(notice: AttentionNotice): void {
+		const key = `${notice.kind}:${notice.id}`;
+		const now = Date.now();
+		if (notice.id && now - (toldAt.get(key) ?? 0) < 10_000) return;
+		toldAt.set(key, now);
+		const showing = gathering(ATTENTION);
+		const list = showing && notices?.round === showing.round ? withNotice(notices.list, notice) : [notice];
+		const { message, error, named, more } = attentionContent(list);
+		const latest = list.at(-1)!;
+		showToast(message, {
+			error,
+			merge: ATTENTION,
+			...(named.length ? {} : { action: { label: t('去看看'), run: () => goToChat(latest.id) } }),
+			links: [...named.map((each) => ({ label: each.name, run: () => goToChat(each.id) })), ...(more ? [{ label: t('其余 {count} 个…', { count: more }), run: () => manageChats({}) }] : [])],
+		});
+		notices = { round: gathering(ATTENTION)?.round ?? -1, list };
+		if (!document.hasFocus()) systemNotice(notice.kind === 'asking' ? t('AI 在等你') : notice.kind === 'failed' ? t('AI 出错了') : t('AI 做完了'), notice.kind === 'asking' ? notice.detail : notice.name);
+	}
+
+	/** A conversation of a toast gone to: the panel's own, the panel shown; another, in the panel where it is. */
+	function goToChat(id: string): void {
+		if (!id || id === aiPanel.current()) return showAi();
+		if (inWindow || shell.dataset.view === 'chat') return openChat(id);
+		showAi();
+		void aiPanel.open(id).then(() => aiPanel.focus());
+	}
+
+	/**
+	 * The other conversations (not the panel's: it says its own, `wanted`), as the list reads how each is (chat-list.ts,
+	 * every few seconds while one works): one that came to want the author said too, so that several finishing together
+	 * are one toast naming them.
+	 */
+	let listedBefore: Conversation[] | null = null;
+	shellStore.subscribe(() => {
+		const listed = shellStore.get().chats;
+		if (listed === listedBefore) return;
+		const before = listedBefore;
+		listedBefore = listed;
+		if (!before || !listed) return;
+		for (const notice of attentionChanges(before, listed)) if (notice.id !== aiPanel.current()) tell(notice);
+	});
 	function seen(): void {
 		if (!inSight() || !calledFor) return;
 		calledFor = '';

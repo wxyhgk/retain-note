@@ -212,6 +212,15 @@ export function createTreeState(host: ArticleListHost) {
 		load,
 		/** The articles as last read. */
 		articles: (): ArticleSummary[] => get().articles,
+		/** Told when the articles change (read anew, retitled as typed, saved): what names pages elsewhere follows them. */
+		follow(listener: () => void): () => void {
+			let seen = get().articles;
+			return store.subscribe(() => {
+				if (get().articles === seen) return;
+				seen = get().articles;
+				listener();
+			});
+		},
 		/** What git says has not been committed. */
 		showGit(status: GitStatus): void {
 			store.set({ git: status });

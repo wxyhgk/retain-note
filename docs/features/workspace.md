@@ -209,18 +209,23 @@
 - **测试**：`tests/e2e/semantic-search.spec.ts`
 
 ### ⌘K 里的命令（>）
-- **怎么用**：⌘K 里先打 `>`，按名字找命令：从模板新建…、用模板新建、新建数据库、打开全部页面 / 资料库 / 小程序 / 助手 / 待看、自定义侧栏、在全部页面里查找替换、切换亮色 / 暗色、导入、剪藏网页、把网络图片存到本页、中英文之间加空格、书签和专注模式、插件和小程序的命令。
+- **怎么用**：⌘K 里先打 `>`，按名字找命令：从模板新建…、用模板新建、新建数据库、打开全部页面 / 资料库 / 小程序 / 助手 / 待看、自定义侧栏、在全部页面里查找替换、快捷键、全部历史…、切换亮色 / 暗色、导入、剪藏网页、把网络图片存到本页、中英文之间加空格、书签和专注模式、插件和小程序的命令。
 - **代码**：`src/retainnote/wiring/quick-commands.ts`
 - **测试**：`tests/e2e/templates.spec.ts`、`tests/e2e/theme.spec.ts`
 
 ### 全局快捷键
-- **怎么用**：⌘K / ⌘P 搜索，⌘S 保存，⌘[ / ⌘] 后退前进，⌘F 在这篇里查找，⌘⇧F 在全部页面里查找替换，⌘\ 收起、展开左栏；Mac 应用里还有 ⌘= ⌘- ⌘0 缩放、⌘W 关窗、⌘Q 退出。快捷键不能自己改。
+- **怎么用**：⌘K / ⌘P 搜索，⌘S 保存，⌘[ / ⌘] 后退前进，⌘F 在这篇里查找，⌘⇧F 在全部页面里查找替换，⌘\ 收起、展开左栏，⇧⌘/ 快捷键一览；Mac 应用里还有 ⌘= ⌘- ⌘0 缩放、⌘W 关窗、⌘Q 退出。快捷键不能自己改。
 - **代码**：`src/retainnote/wiring/keys.ts`（`bindPageKeys`），键的名字在 `src/retainnote/common/shortcuts.ts`（`APP_KEYS`）
 
 ### 快捷键列表
 - **怎么用**：设置 › 通用 › 快捷键（折着，点开；设置里搜「快捷键」也能找到）：全局、文字格式、块、编辑、AI、阅读、插件给命令挂的键、Mac 应用的键，一组一组列出来，Mac 上写 ⌘，别处写 Ctrl。只能看，不能改。
 - **代码**：`src/retainnote/common/shortcuts.ts`（`shortcutGroups`、`APP_KEYS`、`EDITOR_KEYS`、`READING_KEYS`：绑定这些键的地方也从这里读名字；高亮、上标这些从 `inline-marks.ts` 的 `INLINE_MARKS`，块菜单的从 `block-actions.ts` 的 `BLOCK_KEYS`，插件的从 `ctx.commands`）、`src/retainnote/shell/dialogs/ShortcutSettings.tsx`；照 Ramet 的 `shortcuts.ts`
 - **测试**：`tests/e2e/ramet-editor.spec.ts`
+
+### 快捷键一览（⇧⌘/）
+- **怎么用**：在哪儿都能按 ⇧⌘/（别处 Ctrl+Shift+/）弹出全部快捷键，一组一组排成几栏，上面的框打字按「做什么」或按键（⌘F、Shift）筛；再按一次或 Esc 关掉。⌘K 的 `>快捷键` 也能打开。和「设置 › 通用 › 快捷键」是同一张表。不用 Kettu 的 ⌘/：AI 面板里 ⌘/ 是换模型，代码块里 ⌘/ 是注释一行。照 Kettu 的 `shortcuts-dialog.tsx`。
+- **代码**：`src/retainnote/shell/dialogs/ShortcutsDialog.tsx`、`src/retainnote/common/shortcuts.ts`（`APP_KEYS.shortcuts`、`filterShortcuts`）、`src/retainnote/wiring/keys.ts`、`src/retainnote/shell/dialogs/ask.ts`（`toggleShortcuts`）、`src/retainnote/wiring/quick-commands.ts`
+- **测试**：`tests/e2e/shell-nav.spec.ts`
 - **测试**：`tests/e2e/navigation.spec.ts`、`tests/e2e/autosave.spec.ts`、`tests/e2e/find-replace.spec.ts`
 
 ## 模板、导入导出
@@ -358,16 +363,21 @@
 - **测试**：`tests/layout-menu.test.ts`、`tests/e2e/mini-apps.spec.ts`、`tests/e2e/chat-page.spec.ts`
 
 ### 提示条和撤销
-- **怎么用**：做完一件事底部弹一条提示（删了、移了、导入了），有的带「撤销」「打开」「查看」；出错的是红的。
+- **怎么用**：做完一件事底部弹一条提示（删了、移了、导入了），有的带「撤销」「打开」「查看」；出错的是红的。AI 的提醒几条并成一条，里面的名字各自能点（见 ai-panel.md「它在等你、做完了的提醒」）。
 - **代码**：`src/retainnote/common/toast.ts`、`src/retainnote/shell/Toast.tsx`
 - **测试**：`tests/retainnote-toast.test.ts`
 
 ## 在页面之间走
 
 ### 后退和前进
-- **怎么用**：顶栏的 ‹ › 在打开过的页面之间后退、前进，⌘[ / ⌘] 和鼠标侧键也行。
-- **代码**：`src/retainnote/shell/TopBar.tsx`、`src/retainnote/wiring/keys.ts`
-- **测试**：`tests/e2e/navigation.spec.ts`
+- **怎么用**：顶栏的 ‹ › 在打开过的页面之间后退、前进，⌘[ / ⌘] 和鼠标侧键也行；删掉的页面跳过。鼠标停在上面说会去哪一页。
+- **代码**：`src/retainnote/shell/TopBar.tsx`（`HistoryButton`）、`src/retainnote/pages/visits.ts`（`createVisits`）、`src/retainnote/wiring/pages.ts`（`visited`）、`src/retainnote/wiring/keys.ts`
+- **测试**：`tests/e2e/navigation.spec.ts`、`tests/visits.test.ts`
+
+### 后退、前进的页面列表和全部历史
+- **怎么用**：按住 ‹ 或 ›（约半秒）、右键它、或它有焦点时按 ↓，列出这个方向能去的页面（最近的在前，最多 12 个，每个写多久前离开的），点一个直接跳过去，中间的不用一步步走；名字是页面现在的名字（改了名跟着变）。列表最后「全部历史…」打开一个能搜的框：› 能去的、现在这页、‹ 能去的，打字筛，↵ 跳过去。⌘K 的 `>全部历史…` 也能打开。照 Kettu 的 `back-forward.tsx`、`history-dialog.tsx`。
+- **代码**：`src/retainnote/shell/TopBar.tsx`（`showPlaces`）、`src/retainnote/shell/dialogs/VisitsDialog.tsx`、`src/retainnote/pages/visits.ts`（`places`、`goTo`）、`src/retainnote/wiring/pages.ts`（`visited`：页面列表一变就重新起名）
+- **测试**：`tests/e2e/shell-nav.spec.ts`、`tests/visits.test.ts`
 
 ### 回到上次看到的地方
 - **怎么用**：回到一篇（点页面树、‹ ›、链接，或重开 RetainNote）时停在上次离开的位置，不是从头开始；记在这个浏览器里，最近 200 篇。

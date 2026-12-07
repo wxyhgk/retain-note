@@ -13,7 +13,8 @@ import { updateRetainNoteFrontmatter } from '@blog/document/index.ts';
 import { runCommand } from '../plugin-ui';
 import { pluginCommands } from '../plugins';
 import { openDialog } from '../shell/dialogs/Dialogs';
-import { shell as shellState } from '../shell/shell-state';
+import { shell as shellState, type VisitShown } from '../shell/shell-state';
+import { createVisits, type VisitPlace } from '../pages/visits';
 import { trackWrite } from '../state/writes';
 import type { ArticleSummary } from '../types';
 import type { RetainNote } from './retainnote';
@@ -40,36 +41,53 @@ export function createPages(retainnote: RetainNote, askNote: (selected: boolean)
 	const { session, articleList, articleActions, properties, editorScroll } = retainnote;
 	const slugs = () => articleList.articles().map((article) => article.slug);
 
-	/** The pages opened, in order, for ‹ and › in the bar (as Notion's). */
+	/**
+	 * The pages opened, in order, for ‹ and › in the bar (as Notion's; pages/visits.ts); the places each can go to, named
+	 * as the pages are now (renamed, their titles follow), for their lists (held down) and 全部历史. From Kettu:
+	 * src/renderer/src/features/shell/place-title.ts (`usePlaceTitle`; adapted): there a place's name is read from the
+	 * stores as they are now, here from the page list each time it changes.
+	 */
 	const visited = (() => {
-		const opened: string[] = [];
-		let at = -1;
-		/** Where ‹ or › is taking the page, till it is shown. */
-		let going: number | null = null;
-		const tell = () => shellState.set({ nav: { back: at > 0, forward: at < opened.length - 1 } });
+		const visits = createVisits();
+		const exists = () => {
+			const have = new Set(slugs());
+			return (slug: string) => have.has(slug);
+		};
+		let told = '';
+		function tell(): void {
+			const bySlug = new Map(articleList.articles().map((article) => [article.slug, article]));
+			const named = (place: VisitPlace): VisitShown => {
+				const page = bySlug.get(place.slug);
+				return { ...place, title: page?.title || t('无标题'), ...(page?.icon ? { icon: page.icon } : {}) };
+			};
+			const has = exists();
+			const now = visits.current();
+			const shown = { back: visits.places('back', has).map(named), forward: visits.places('forward', has).map(named), now: now ? named({ ...now, index: -1 }) : null };
+			// The list read anew, the tree's pages unfolded, chosen: told only when what they show changed.
+			const said = JSON.stringify(shown);
+			if (said === told) return;
+			told = said;
+			shellState.set({ nav: { back: shown.back.length > 0, forward: shown.forward.length > 0 }, visits: shown });
+		}
+		articleList.follow(tell);
+		function open(slug: string | null): void {
+			if (!slug) return;
+			retainnote.showView('editor');
+			void session.open(slug);
+		}
 		return {
 			shown(slug: string): void {
 				rememberOpened(slug);
-				if (going !== null && opened[going] === slug) at = going;
-				else if (opened[at] !== slug) {
-					opened.splice(at + 1, Infinity, slug);
-					at = opened.length - 1;
-				}
-				going = null;
+				visits.shown(slug);
 				tell();
 			},
-			/**
-			 * One page back (-1) or forward (1), past those deleted since: from the one being gone to, if it is not
-			 * shown yet (‹ then › at once is back where it was, not left on the page before).
-			 */
-			step(by: number): void {
-				const exists = new Set(slugs());
-				let to = (going ?? at) + by;
-				while (opened[to] !== undefined && !exists.has(opened[to])) to += by;
-				if (opened[to] === undefined) return;
-				going = to;
-				retainnote.showView('editor');
-				void session.open(opened[to]);
+			/** One page back (-1) or forward (1), past those deleted since. */
+			step(by: -1 | 1): void {
+				open(visits.step(by, exists()));
+			},
+			/** A page of ‹'s or ›'s list gone to in one step. */
+			goTo(place: VisitPlace): void {
+				open(visits.goTo(place));
 			},
 		};
 	})();

@@ -4,6 +4,7 @@ import { t } from '@blog/i18n/index.mjs';
 import type { Conversation } from '@blog/agent-protocol/conversation.ts';
 import type { ChatFolder, ChatLibraryShown, PlaceChange } from '../api/library.ts';
 import { createStore, useStore } from '../common/store.ts';
+import type { VisitPlace } from '../pages/visits.ts';
 
 /** What the middle shows: the article, the drive, the table of all articles, AI 问答, or the 小程序. */
 export type View = 'editor' | 'drive' | 'table' | 'chat' | 'apps';
@@ -18,6 +19,9 @@ export type SideTab = { key: string; label: string; id: string; controls: string
  */
 /** Another page with the RetainNote open (server/devices-here.mjs): its device (null: this machine's other window), what it looks at, whether it is in front. */
 export type PageElsewhere = { client: string; device: string | null; /** Who it is, as this page says it (wiring/devices-here.ts). */ label?: string; view: { kind: 'article'; slug: string; title: string } | { kind: 'chat'; id: string; title: string } | { kind: 'other'; title: string }; active: boolean; seen: number };
+
+/** A page ‹ or › can go to (pages/visits.ts), named as it is now: its title and icon follow renames. */
+export type VisitShown = VisitPlace & { title: string; icon?: string };
 
 export type ShellState = {
 	view: View;
@@ -42,6 +46,8 @@ export type ShellState = {
 	count: number;
 	/** Whether there is a page to go back to, or forward to. */
 	nav: { back: boolean; forward: boolean };
+	/** The pages ‹ and › can go to, nearest first, and the one open (wiring/pages.ts): their lists, held down, and 全部历史. */
+	visits: { back: VisitShown[]; forward: VisitShown[]; now: VisitShown | null };
 	panelOpen: boolean;
 	/** The right column's tabs not lent elsewhere, in order, and the one shown. */
 	tabs: SideTab[];
@@ -119,6 +125,10 @@ export type ShellActions = {
 	/** 常用's tile dragged: this page now before that one (at the end for none). */
 	moveFavorite(slug: string, before: string | null): void;
 	forward(): void;
+	/** A page of ‹'s or ›'s list (held down, 全部历史) gone to in one step. */
+	goToPlace(place: VisitPlace): void;
+	/** 全部历史…: every page ‹ and › can go to, to find one among them. */
+	showVisits(): void;
 	chooseTab(key: string): void;
 	togglePanel(): void;
 	closePanel(): void;
@@ -134,6 +144,7 @@ function initialState(): ShellState {
 		edited: null,
 		articleHref: '/blog',
 		nav: { back: false, forward: false },
+		visits: { back: [], forward: [], now: null },
 		path: [],
 		favorites: [],
 		favorite: false,
@@ -199,6 +210,8 @@ export const ActionsContext = createContext<ShellActions>({
 	moveFavorite: nothing,
 	pagesUnder: () => [],
 	forward: nothing,
+	goToPlace: nothing,
+	showVisits: nothing,
 	chooseTab: nothing,
 	togglePanel: nothing,
 	closePanel: nothing,

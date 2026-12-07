@@ -74,7 +74,7 @@ import { mountShell } from './shell/mount';
 import { toggleSidebar } from './shell/sidebar-edge';
 import { shell as shellState, type View } from './shell/shell-state';
 import { openDialog } from './shell/dialogs/Dialogs';
-import { confirmPublish, createQuickFind, openSettings, provideMemory, providePageOpener, providePlugins, searchChats } from './shell/dialogs/ask';
+import { confirmPublish, createQuickFind, openSettings, openVisits, toggleShortcuts, provideMemory, providePageOpener, providePlugins, searchChats } from './shell/dialogs/ask';
 import { trackWrite } from './state/writes';
 import type { RetainNote } from './wiring/retainnote';
 import { createArticleFiles } from './wiring/article-files';
@@ -148,6 +148,8 @@ mountShell(shell, {
 	toggleFavorite: (slug) => pages.starPage(slug ?? session.slug),
 	moveFavorite: (slug, before) => pages.moveStar(slug, before),
 	forward: () => pages.visited.step(1),
+	goToPlace: (place) => pages.visited.goTo(place),
+	showVisits: () => openVisits(),
 	chooseTab: (tab) => sidePanel.choose(tab),
 	togglePanel: () => sidePanel.toggle(),
 	closePanel: () => sidePanel.close(),
@@ -844,6 +846,7 @@ bindPageKeys(session, {
 		findEverywhere(selected.includes('\n') ? '' : selected);
 	},
 	toggleSidebar,
+	shortcuts: toggleShortcuts,
 });
 
 function showInitialArticleError(error: unknown): void {

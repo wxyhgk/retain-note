@@ -701,5 +701,10 @@ emoji 选择器用 npm 包 emoji-mart 5.6.0 和 @emoji-mart/data 1.2.1（<https:
 | `packages/answer-text/inline-svg.ts`（直接写的 `<svg>` 变成代码块，边收边改） | `src/renderer/src/features/session/markdown/inline-svg.ts`、`code-fence.ts` |
 | `src/retainnote/ai/drawings/svg-picture.ts`、`Drawings.tsx` 的 `SvgBlock`（SVG 画成 `<img>`、暗色下的白纸） | `src/renderer/src/features/session/markdown/svg-block.tsx` |
 | `src/retainnote/ai/drawings/mermaid-render.ts`、`Drawings.tsx` 的 `MermaidBlock`（按需加载、strict、颜色、一张一张画、有上限的缓存、写到一半的占位、画不出时显示源码） | `src/renderer/src/features/session/markdown/mermaid-render.ts`、`mermaid-block.tsx`，分派照 `code-frame.tsx`（Kettu 用 `@streamdown/mermaid`，这里直接用 mermaid） |
+| `src/retainnote/pages/visits.ts`（‹ › 能去的页面、最近的在前、删掉的跳过，一步跳到列表里的一页）、`src/retainnote/wiring/pages.ts` 的 `visited`（按页面现在的名字列出） | `src/renderer/src/app/history.ts`（`historyPlaces`、`goToPlace`）、`src/renderer/src/features/shell/place-title.ts`（名字跟着改名变：这里跟着页面列表） |
+| `src/retainnote/shell/TopBar.tsx` 的 `HistoryButton`、`showPlaces`（按住约半秒、右键或 ↓ 列出页面，最后「全部历史…」；松手不再多走一步） | `src/renderer/src/features/shell/back-forward.tsx` |
+| `src/retainnote/shell/dialogs/VisitsDialog.tsx`（全部历史：› 能去的、现在这页、‹ 能去的，打字筛） | `src/renderer/src/features/shell/history-dialog.tsx` |
+| `src/retainnote/shell/dialogs/ShortcutsDialog.tsx`、`src/retainnote/common/shortcuts.ts` 的 `filterShortcuts`（快捷键一览：分组排成几栏，按名字或按键筛；表是 RetainNote 自己的 `shortcutGroups`，键是 ⇧⌘/） | `src/renderer/src/features/shell/shortcuts-dialog.tsx`、`src/renderer/src/features/shell/shortcuts.ts` |
+| `src/retainnote/common/attention-notices.ts`（`clipMergedTitle`、`withNotice`、`attentionContent`：几个对话的提醒并成一条，名字按宽度截短）、`src/retainnote/wiring/ai-chat.ts` 的 `tell` | `src/renderer/src/app/attention-notices.ts` |
 
 `word-diff.ts` 用 npm 包 diff 8.0.4（jsdiff，<https://github.com/kpdecker/jsdiff>，BSD 3-Clause License，Copyright (c) 2009-2015, Kevin Decker）的 `diffArrays` 比较两行的词。
