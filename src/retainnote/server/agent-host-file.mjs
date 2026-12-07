@@ -1,0 +1,61 @@
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+import { cacheFolder } from './own-names.mjs';
+
+/**
+ * Where the AI's process says where it is (`{ pid, url, token, version }`): in the cache of the notes it works on (a
+ * browser test's, of its own copy), so a main side started again finds it and goes on with it
+ * (docs/plans/agent-process.md).
+ */
+export const agentHostFile = (privateRoot) => cacheFolder(privateRoot, 'agent-host.json');
+
+/** What it says, or null (none, unreadable). */
+export function readAgentHostFile(privateRoot) {
+	try {
+		const found = JSON.parse(readFileSync(agentHostFile(privateRoot), 'utf8'));
+		return found && Number.isInteger(found.pid) && typeof found.url === 'string' && typeof found.token === 'string' ? found : null;
+	} catch {
+		return null;
+	}
+}
+
+/** Whether the program `pid` runs. */
+export function running(pid) {
+	if (!Number.isInteger(pid) || pid <= 0) return false;
+	try {
+		process.kill(pid, 0);
+		return true;
+	} catch (error) {
+		return error?.code === 'EPERM';
+	}
+}
+
+/** The code the AI's process runs, by what is in its files: one started on other code says so (its version differs). */
+const AI_CODE = [
+	'src/retainnote/agent-host.mjs', 'src/retainnote/server/ai', 'src/retainnote/server/notify', 'src/retainnote/server/routes',
+	'src/retainnote/server/capabilities', 'src/retainnote/server/rpc.mjs', 'packages/agents', 'packages/agent-protocol',
+];
+
+export function aiCodeVersion(projectRoot) {
+	const hash = createHash('sha256');
+	const add = (path) => {
+		let info;
+		try {
+			info = statSync(path);
+		} catch {
+			return;
+		}
+		if (info.isDirectory()) {
+			for (const name of readdirSync(path).sort()) {
+				if (name === 'node_modules' || name === 'test' || name.startsWith('.')) continue;
+				add(join(path, name));
+			}
+		} else if (/\.(?:mjs|ts|json)$/u.test(path) && !/\.test\.[a-z]+$/u.test(path)) {
+			hash.update(path.slice(projectRoot.length)).update('\0').update(readFileSync(path)).update('\0');
+		}
+	};
+	for (const part of AI_CODE) add(resolve(projectRoot, part));
+	return hash.digest('hex').slice(0, 16);
+}

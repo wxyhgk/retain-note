@@ -1,6 +1,6 @@
 import { watch } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { delimiter, dirname, resolve, sep } from 'node:path';
+import { dirname, resolve, sep } from 'node:path';
 import { ArticleFiles } from '../retainnote/server/articles/article-files.mjs';
 import { ArticleGit } from '../retainnote/server/articles/article-git.mjs';
 import { ArticleHistory } from '../retainnote/server/articles/article-history.mjs';
@@ -19,7 +19,7 @@ import { DiskBackups } from '../retainnote/server/articles/disk-backups.mjs';
 import { ToReview } from '../retainnote/server/articles/to-review.mjs';
 import { CodeFilePreviews } from '../retainnote/server/articles/code-file-previews.mjs';
 import { Drive } from '../retainnote/server/drive/drive.mjs';
-import { DriveText, TEXT_FOLDER } from '../retainnote/server/drive/drive-text.mjs';
+import { DriveText } from '../retainnote/server/drive/drive-text.mjs';
 import { ArticleFilesText, articleFilesTextFolder } from '../retainnote/server/articles/article-files-text.mjs';
 import { articleSummary } from '../articles/schemas.mjs';
 import { articleBundlePaths, chatsRootOf, reposRootOf, resolveInside } from '../articles/bundle-paths.mjs';
@@ -50,10 +50,12 @@ import { createRuntimeStatusCapability } from '../retainnote/server/capabilities
 import { Mods, modsRoot } from '../retainnote/server/mods/mods.mjs';
 import { createModsCapability } from '../retainnote/server/mods/mods-capability.mjs';
 import { assembleAi } from '../retainnote/server/ai/assemble.mjs';
+import { agentProcess } from '../retainnote/server/agent-process/launcher.mjs';
 import { askCheap, cheapReady, noCheapSaid } from '../retainnote/server/ai/cheap-model.mjs';
 import { assembleNotify } from '../retainnote/server/notify/assemble.mjs';
 import { LocaleSettings, retainnoteSettingsFile } from '../retainnote/server/locale-settings.mjs';
 import { notesRoot } from '../retainnote/server/notes-root.mjs';
+import { programEnvOf } from '../retainnote/server/program-env.mjs';
 import { PluginSettings } from '../retainnote/server/plugin-settings.mjs';
 import { AiSettings } from '../retainnote/server/ai/ai-settings.mjs';
 import { EmbeddingSettings } from '../retainnote/server/semantic/embedding-settings.mjs';
@@ -66,7 +68,7 @@ import { SemanticIndex, semanticIndexFile } from '../retainnote/server/semantic/
 import { decodePathComponent, sendFile, sendJson } from '../retainnote/server/api.mjs';
 import { retainnoteApi } from '../retainnote/server/routes/index.mjs';
 import { t } from '@blog/i18n/index.mjs';
-import { retainnoteEnv, ownEnv } from '../retainnote/server/own-names.mjs';
+import { ownEnv } from '../retainnote/server/own-names.mjs';
 
 /**
  * The RetainNote on its server (src/retainnote/serve.mjs): its parts put together, the
@@ -214,21 +216,8 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 				const host = address.family === 'IPv6' ? `[${address.address === '::' ? '::1' : address.address}]` : address.address === '0.0.0.0' ? '127.0.0.1' : address.address;
 				return `http://${host}:${address.port}/`;
 			};
-			/**
-			 * The environment of a program the RetainNote runs for an AI (a terminal's shell, an agent of the AI panel):
-			 * The retainnote command on PATH, plus RETAINNOTE_ variables for the open article and the drive.
-			 */
-			const programEnv = (slug, driveRoot) => ({
-				PATH: `${resolve(server.config.root, 'bin')}${delimiter}${process.env.PATH ?? ''}`,
-				...retainnoteEnv({
-					NOTES_DIR: notes,
-					// This server, for what only a running RetainNote does (tell_author, app_status): not another's
-					// server.json found by the code's folder (a test server's programs would find the author's).
-					...(ownUrl() ? { URL: ownUrl() } : {}),
-					...(slug ? { ARTICLE: slug, ARTICLE_DIR: articleBundlePaths(blogRoot, slug).directory, ARTICLE_FILE: articleBundlePaths(blogRoot, slug).markdown } : {}),
-					...(driveRoot ? { DRIVE_DIR: driveRoot, DRIVE_TEXT: resolve(driveRoot, TEXT_FOLDER) } : {}),
-				}),
-			});
+			// The environment of a program the RetainNote runs for an AI (program-env.mjs).
+			const programEnv = programEnvOf({ projectRoot: server.config.root, notes, blogRoot, url: ownUrl });
 			// The AI: the panel's conversations and all around them (server/ai/assemble.mjs), begun once the server listens.
 			const localeSettings = new LocaleSettings(settingsFile);
 			const appearanceSettings = new AppearanceSettings(settingsFile);
@@ -269,7 +258,23 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 				toReview,
 				drive,
 			};
-			const ai = assembleAi({ projectRoot: server.config.root, blogRoot, settingsFile, testing: Boolean(testBlogRoot), agentSettings, aiSettings, localeSettings, appearanceSettings, pluginSettings, embeddingSettings, notices, warn: warnAi, main: mainSide });
+			// The AI: in a process of its own (agent-process/launcher.mjs: the main side started again, its conversations go
+			// on), unless RETAINNOTE_AI_PROCESS=0, or there is no HTTP server (Vite in middleware mode, a test of the
+			// routes): here, as before (ai/assemble.mjs). Either way the main side has only its AiSide (`ai`): the same
+			// calls, asked across processes or not.
+			const aiHere = ownEnv('AI_PROCESS') === '0' || !server.httpServer;
+			const inProcess = aiHere ? assembleAi({ projectRoot: server.config.root, blogRoot, settingsFile, testing: Boolean(testBlogRoot), agentSettings, aiSettings, localeSettings, appearanceSettings, pluginSettings, embeddingSettings, notices, warn: warnAi, main: mainSide }) : null;
+			const aiProcess = aiHere ? null : agentProcess({
+				projectRoot: server.config.root,
+				privateRoot,
+				testing: Boolean(testBlogRoot),
+				mainUrl: ownUrl,
+				// The file that says this server runs: gone (RetainNote.app quit, or it ended on its own), the AI's process goes too.
+				lifeline: testBlogRoot ? null : resolve(server.config.root, '.retainnote-cache', 'server.json'),
+				main: { capabilities, articles, repositories, toReview },
+				warn: warnAi,
+			});
+			const ai = inProcess ?? aiProcess.aiSide;
 			approveCapability = ai.approveCapability;
 			const appCapabilities = new AppCapabilities(capabilities, { miniApps, projectApps, appData });
 			const syncApp = (id, app) => {
@@ -281,9 +286,9 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 			};
 			const ruleExtensions = new RuleExtensions(capabilities, resolve(privateRoot, '.retainnote-rule-extensions'));
 			const restoreExtensions = () => ruleExtensions.restore().catch((error) => server.config.logger.warn(`[retainnote] ${error.message}`));
-			server.httpServer?.once('listening', () => ai.start());
+			server.httpServer?.once('listening', () => void (inProcess ? inProcess.start() : aiProcess.start()));
 			// An AI's watch_page (timer-tools.mjs): told of the pages changed, whoever changed them.
-			const unwatchForAi = watcher.subscribe((changes) => void ai.pagesChanged(changes, () => articles.list()).catch((error) => server.config.logger.warn(`[retainnote] ${error instanceof Error ? error.message : error}`)));
+			const unwatchForAi = watcher.subscribe((changes) => void Promise.resolve(ai.pagesChanged(changes, () => articles.list())).catch((error) => server.config.logger.warn(`[retainnote] ${error instanceof Error ? error.message : error}`)));
 			server.httpServer?.on('close', () => unwatchForAi());
 			server.httpServer?.once('listening', () => {
 				void restoreExtensions().finally(() => extensionsDeferred.resolve());
@@ -365,7 +370,8 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 				appPackages.close();
 				watcher.close();
 				terminals.close();
-				ai.stop();
+				if (inProcess) inProcess.stop();
+				else aiProcess.stop();
 				// What runs in the background stops with the server (an AI left alone would go on writing).
 				for (const task of tasks.list()) if (task.state === 'running') tasks.cancel(task.id);
 				void tasks.flush();
@@ -507,7 +513,8 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 				readingBookmarks,
 				aiSettings,
 				agentSettings,
-				...ai.parts,
+				// The AI's own parts for its routes, when it is here; in its own process, its routes are its (passed on to it).
+				...(inProcess ? { ...inProcess.parts, aiRoutesHere: true } : { onPageStarted: ai.onPageStarted, aiRoutesHere: false }),
 				aiEvents: ai.events,
 				aiSide: ai,
 				capabilities,
@@ -528,6 +535,8 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 			});
 
 			server.middlewares.use(async (request, response, next) => {
+				// The AI's process: its calls to the main side, and the AI's addresses, passed on to it.
+				if (aiProcess && (await aiProcess.handle(request, response))) return;
 				const rawPathname = (request.url ?? '/').split('?', 1)[0];
 				// A 小程序's files, for its frame: the RetainNote's own origin, not sandboxed (the author's own tools).
 				const appFileMatch = rawPathname.match(/^\/retainnote-apps\/([^/]+)\/(.*)$/u);

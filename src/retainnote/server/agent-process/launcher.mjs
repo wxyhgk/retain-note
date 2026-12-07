@@ -1,0 +1,220 @@
+import { randomUUID } from 'node:crypto';
+import { mkdirSync, openSync } from 'node:fs';
+import { request as httpRequest } from 'node:http';
+import { spawn } from 'node:child_process';
+import { resolve } from 'node:path';
+
+import { aiCodeVersion, agentHostFile, readAgentHostFile, running } from '../agent-host-file.mjs';
+import { reviveCapabilityError } from '../capabilities/remote-package.mjs';
+import { cacheFolder } from '../own-names.mjs';
+import { AI_PREFIXES } from '../routes/ai-prefixes.mjs';
+import { RPC_HEADER, rpcClient, rpcServer } from '../rpc.mjs';
+import { aiSideClient } from './ai-side-client.mjs';
+import { mainSideMethods } from './main-side-rpc.mjs';
+
+/**
+ * The AI's process, as the main side keeps it (docs/plans/agent-process.md): started (src/retainnote/agent-host.mjs), or
+ * the one already running gone on with (a main side started again: its conversations were never cut off); started
+ * again if it ends; the AI's addresses (routes/ai-index.mjs's AI_PREFIXES) passed on to it as they are; its calls
+ * answered (agent-process/main-side-rpc.mjs, at /rpc/…, with the main side's token).
+ *
+ * A browser test's (`testing`) goes with its server: not on its own, stopped as the server stops. The author's is on its
+ * own (`detached`): it outlives the main side being started again, and goes once RetainNote.app quits (agent-host.mjs).
+ */
+
+/** Waited for at the start: a process that takes longer has failed. */
+const START_PATIENCE = 60_000;
+/** Started again at most this often in RESTART_WINDOW: one that ends at once each time is not started forever. */
+const RESTARTS_MAX = 3;
+const RESTART_WINDOW = 5 * 60_000;
+const LOOK_EVERY = 3000;
+
+const API = '/api/retainnote/';
+const prefixes = new Set(AI_PREFIXES);
+
+/** Whether `pathname` is one of the AI's addresses. */
+export function isAiAddress(pathname) {
+	if (!pathname.startsWith(API)) return false;
+	return prefixes.has(pathname.slice(API.length).split('/', 1)[0]);
+}
+
+/**
+ * @param {{
+ *   projectRoot: string, privateRoot: string, testing: boolean,
+ *   mainUrl: () => string | null,
+ *   lifeline: string | null,
+ *   main: Omit<Parameters<typeof mainSideMethods>[0], 'ai'>,
+ *   warn: (message: string) => void,
+ * }} options
+ */
+export function agentProcess({ projectRoot, privateRoot, testing, mainUrl, lifeline, main, warn }) {
+	const mainToken = randomUUID();
+	/** The AI's process now (`{ pid, url, token, version }`), once it is there. */
+	let host = null;
+	let ready = Promise.withResolvers();
+	let stopped = false;
+	let child = null;
+	const restarts = [];
+	const ai = rpcClient(() => host, { patience: 30_000, revive: reviveCapabilityError });
+	const served = rpcServer({ token: mainToken, methods: mainSideMethods({ ...main, ai }) });
+	const here = () => ({ url: mainUrl(), token: mainToken, pid: process.pid, lifeline });
+
+	/**
+	 * The one running, if it answers and its main side is gone (this one started again): told where the main side is now.
+	 * One whose main side still runs is another server's on the same notes: not taken from it (`'taken'`), nor another
+	 * started beside it (two would write the same conversations).
+	 */
+	async function attach(found) {
+		if (!found || !running(found.pid)) return false;
+		try {
+			const { mainPid } = await rpcClient(() => found).call('health');
+			if (mainPid && mainPid !== process.pid && running(mainPid)) {
+				warn(`这份笔记的 AI 进程（pid ${found.pid}）属于另一个开着的 RetainNote 服务器（pid ${mainPid}）；这个服务器不带 AI`); // i18n-ignore: developer log
+				return 'taken';
+			}
+		} catch {
+			return false;
+		}
+		host = found;
+		try {
+			const { version } = await rpcClient(() => found).call('hello', here());
+			const wanted = aiCodeVersion(projectRoot);
+			if (version !== wanted) warn(`AI 进程（pid ${found.pid}）跑的是旧代码；重启它生效：npm run retainnote:restart-ai`); // i18n-ignore: developer log
+			return true;
+		} catch (error) {
+			warn(`AI 进程（pid ${found.pid}）没有回应：${error instanceof Error ? error.message : error}`); // i18n-ignore: developer log
+			host = null;
+			return false;
+		}
+	}
+
+	/** A new one started, and waited for till it says where it is. */
+	async function startOne() {
+		mkdirSync(cacheFolder(privateRoot), { recursive: true });
+		const log = openSync(cacheFolder(privateRoot, 'agent-host.log'), 'a');
+		child = spawn(process.execPath, [resolve(projectRoot, 'src/retainnote/agent-host.mjs')], {
+			cwd: projectRoot,
+			detached: !testing,
+			stdio: ['ignore', log, log],
+			env: { ...process.env, RETAINNOTE_AGENT_HOST_ROOT: projectRoot, RETAINNOTE_AGENT_HOST_MAIN: JSON.stringify(here()) },
+		});
+		if (!testing) child.unref();
+		const started = child;
+		const until = Date.now() + START_PATIENCE;
+		while (Date.now() < until && !stopped) {
+			const found = readAgentHostFile(privateRoot);
+			if (found?.pid === started.pid) {
+				host = found;
+				return true;
+			}
+			if (started.exitCode !== null || started.signalCode) break;
+			await new Promise((done) => setTimeout(done, 100));
+		}
+		warn(`AI 进程没有起来；看 ${cacheFolder(privateRoot, 'agent-host.log')}`); // i18n-ignore: developer log
+		return false;
+	}
+
+	/** Another server's AI on the same notes: this one goes without (its AI addresses answered 503). */
+	let without = false;
+	async function bringUp() {
+		if (stopped) return;
+		const attached = await attach(readAgentHostFile(privateRoot));
+		if (attached === 'taken') {
+			without = true;
+			return ready.resolve();
+		}
+		const ok = attached || (await startOne());
+		if (ok) ready.resolve();
+	}
+
+	let watching = null;
+	return {
+		/** The AI side, asked of the process (aiSideClient). */
+		aiSide: aiSideClient(ai),
+		/** Started, or gone on with, once the main side listens (its address known). */
+		async start() {
+			await bringUp();
+			watching = setInterval(() => {
+				if (stopped || without || !host || running(host.pid)) return;
+				const now = Date.now();
+				while (restarts.length && now - restarts[0] > RESTART_WINDOW) restarts.shift();
+				if (restarts.length >= RESTARTS_MAX) return;
+				restarts.push(now);
+				warn(`AI 进程（pid ${host.pid}）没了，再起一个`); // i18n-ignore: developer log
+				host = null;
+				ready = Promise.withResolvers();
+				void bringUp();
+			}, LOOK_EVERY);
+			watching.unref();
+		},
+		/**
+		 * Answers `request` if it is the AI's (true): the AI process's calls to the main side (/rpc/…), the AI's addresses
+		 * passed on to it.
+		 */
+		async handle(request, response) {
+			if (await served(request, response)) return true;
+			const pathname = (request.url ?? '/').split('?', 1)[0];
+			if (!isAiAddress(pathname)) return false;
+			const waited = await Promise.race([ready.promise.then(() => true), new Promise((done) => setTimeout(() => done(false), START_PATIENCE).unref())]);
+			if (!waited || !host) {
+				response.writeHead(503, { 'Content-Type': 'application/json; charset=utf-8' });
+				response.end(JSON.stringify({ error: 'RetainNote 的 AI 部分还没起来' })); // i18n-ignore: rare
+				return true;
+			}
+			passOn(request, response, host);
+			return true;
+		},
+		/**
+		 * The main side ending. A browser test's AI goes with it; the author's stays (RetainNote.app's quitting ends it:
+		 * agent-host.mjs), unless `withAi`.
+		 */
+		stop({ withAi = testing } = {}) {
+			stopped = true;
+			clearInterval(watching);
+			if (!withAi || !host) return;
+			void ai.call('shutdown', 'the main side stopped').catch(() => {});
+			if (child && child.exitCode === null) setTimeout(() => child?.kill('SIGTERM'), 2000).unref();
+		},
+		/** Ended and started again (its code changed): what its conversations were at gone on with (goOnAfterRestart). */
+		async restart() {
+			const old = host;
+			host = null;
+			ready = Promise.withResolvers();
+			if (old) await rpcClient(() => old).call('shutdown', 'restart asked').catch(() => {});
+			for (let tries = 0; old && running(old.pid) && tries < 100; tries += 1) await new Promise((done) => setTimeout(done, 100));
+			await startOne();
+			ready.resolve();
+		},
+		/** Where it is now, for the runtime status. */
+		where: () => (host ? { pid: host.pid, version: host.version } : null),
+		file: () => agentHostFile(privateRoot),
+	};
+}
+
+/** Said of one connection, not passed on (Node's own say how each side's body goes). */
+const HOP = new Set(['connection', 'keep-alive', 'transfer-encoding', 'upgrade', 'proxy-connection']);
+const passed = (headers) => Object.fromEntries(Object.entries(headers).filter(([name]) => !HOP.has(name.toLowerCase())));
+
+/** `request` passed on to the AI's process as it is (its headers, its body, an answer that streams), with its token. */
+function passOn(request, response, host) {
+	const target = new URL(request.url ?? '/', host.url);
+	const upstream = httpRequest(target, {
+		method: request.method,
+		headers: { ...passed(request.headers), [RPC_HEADER]: host.token },
+	}, (answer) => {
+		response.writeHead(answer.statusCode ?? 502, passed(answer.headers));
+		response.flushHeaders?.();
+		answer.pipe(response);
+	});
+	upstream.on('error', (error) => {
+		if (!response.headersSent) {
+			response.writeHead(502, { 'Content-Type': 'application/json; charset=utf-8' });
+			response.end(JSON.stringify({ error: `RetainNote 的 AI 部分没有回应：${error.message}` })); // i18n-ignore: rare
+		} else response.destroy(error);
+	});
+	// The page gone (an event stream closed): what was asked of the AI's process let go too.
+	response.once('close', () => {
+		if (!response.writableFinished) upstream.destroy();
+	});
+	request.pipe(upstream);
+}

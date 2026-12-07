@@ -5,9 +5,18 @@ const INVOKE = 'invoke_capability';
 const READ = 'read_control';
 const WRITE = 'write_control';
 
-/** Pi's entry points into the registry. The host supplies the session and approval callback. */
+/**
+ * Pi's entry points into the registry. The host supplies the session and approval callback. The registry may be the
+ * main side's, asked across processes (ai/remote-registry.mjs): each of its answers waited for.
+ */
 export function capabilityTools(registry, { context, readOnly, requestApproval }) {
-	const listed = (current) => registry.list().filter((operation) => !(readOnly || current?.readOnly) || operation.access === 'read');
+	/** The operations last listed: what a tool call's row is titled by (`activity`, which cannot wait). */
+	let lastListed = [];
+	const readable = (operations, current) => operations.filter((operation) => !(readOnly || current?.readOnly) || operation.access === 'read');
+	const listed = async (current) => {
+		lastListed = await registry.list();
+		return readable(lastListed, current);
+	};
 	const allowed = async () => {
 		const current = await context?.();
 		if (!current) throw new Error(t('当前对话无法使用这项能力'));
@@ -28,14 +37,14 @@ export function capabilityTools(registry, { context, readOnly, requestApproval }
 			parameters: { type: 'object', properties: { path: pathParameter, id: { type: 'string', description: 'Operation ID, e.g. settings.read. Omit to list operations without state paths.' } }, additionalProperties: false },
 			async execute(_call, { id, path }) {
 				const current = await allowed();
-				if (path !== undefined) return toolResult(registry.listControls(path, options(current)));
-				const entries = listed(current);
+				if (path !== undefined) return toolResult(await registry.listControls(path, options(current)));
+				const entries = await listed(current);
 				if (id !== undefined) {
 					const operation = entries.find((entry) => entry.id === id);
 					if (!operation) throw new Error(t('这项能力当前不可用'));
 					return toolResult(operation);
 				}
-				const mapped = registry.controlStateOperations();
+				const mapped = await registry.controlStateOperations();
 				return toolResult(entries.filter(({ id }) => !mapped.has(id)).map(({ id, version, access, permission, description }) => ({ id, version, access, permission, description })));
 			},
 		},
@@ -91,14 +100,14 @@ export function capabilityTools(registry, { context, readOnly, requestApproval }
 		async prompt() {
 			const current = await context?.();
 			if (!current) return '';
-			const entries = listed(current);
+			const entries = await listed(current);
 			if (entries.length === 0) return '';
-			const mapped = registry.controlStateOperations();
+			const mapped = await registry.controlStateOperations();
 			const operations = entries.filter(({ id }) => !mapped.has(id)).map(({ id, access }) => `${id} (${access})`).join(', ');
 			const delivery = entries.some(({ id }) => id === 'files.workspace') && entries.some(({ id }) => id === 'files.show')
 				? ' When generating files for the user (such as PDF, CSV, or ZIP), call files.workspace first, write the requested files in that directory, then call files.show with { "path": "<file name>" } once for each finished file. Deliver the files before your final answer so the user can open or download them in the chat.'
 				: '';
-			const controls = registry.listControls('/', options(current));
+			const controls = await registry.listControls('/', options(current));
 			const controlSaid = controls.length
 				? 'For application state and settings, discover paths with list_capabilities. Start at {"path":"/settings"} for application settings, or {"path":"/"} for other controls. Use read_control and write_control for state paths. Use invoke_capability for action nodes. '
 				: '';
@@ -115,7 +124,7 @@ export function capabilityTools(registry, { context, readOnly, requestApproval }
 			if (name === LIST || name === READ) return { title: t('查看可用能力'), kind: 'read' };
 			if (name === WRITE) return { title: t('调用能力'), kind: 'edit' };
 			if (name !== INVOKE) return null;
-			const entry = listed().find((operation) => operation.id === args?.id);
+			const entry = readable(lastListed).find((operation) => operation.id === args?.id);
 			return { title: entry?.id ?? t('调用能力'), kind: entry?.access === 'read' ? 'read' : entry ? 'edit' : 'other' };
 		},
 	};
