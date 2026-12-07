@@ -4,7 +4,7 @@
 // service it was started for; told 「问我」 it asks a question (a form); told 「写文件 a.md：…」 it writes the file
 // where it works; given pictures, it counts them; a slash command it says back; asked to make a note of a
 // conversation (整理成笔记), it writes one; told 「整段」, its answer in one piece; told 「花点钱」 (a 子 AI's task), it says what it cost;
-// told 「派给 <AI>：<任务>」, it delegates the task by the RetainNote MCP it was given (delegate_to_agent), waits for it
+// told 「两处写文件 <where it works> <in the notes>：…」 it writes both; told 「派给 <AI>：<任务>」, it delegates the task by the RetainNote MCP it was given (delegate_to_agent), waits for it
 // (get_delegation_status) and says what came back; told 「改装工具 mods_write <base64 JSON>」, it calls that tool of the
 // RetainNote MCP (改装) and says what it gave back. Its options: a mode, a model and how hard it thinks; its commands: /compact, /review.
 import { spawn } from 'node:child_process';
@@ -754,6 +754,21 @@ const app = agent({ name: 'fake' })
 			const [, name, text] = /^写文件 (\S+)：(.*)$/mu.exec(said) ?? [];
 			if (name) writeFileSync(inNotes(name), `${text}\n`);
 			await words('agent_message_chunk', `写好了 ${name}`);
+			return { stopReason: 'end_turn' };
+		}
+		// A file where it works (its conversation's own folder) and one of the notes written (「两处写文件 out/r.txt note.md：
+		// words」), as its tools would: the turn's changes list both, the folder's under 对话文件夹 (ai-workspace-changes.spec.ts).
+		if (said.startsWith('两处写文件')) {
+			const [, own, note, text] = /^两处写文件 (\S+) (\S+)：(.*)$/mu.exec(said) ?? [];
+			if (own && note) {
+				const here = join(process.cwd(), own);
+				mkdirSync(dirname(here), { recursive: true });
+				writeFileSync(here, `${text}\n`);
+				await update({ sessionUpdate: 'tool_call', toolCallId: `own-write-${state.turns}`, title: `Write ${own}`, kind: 'edit', status: 'completed', locations: [{ path: here }] });
+				writeFileSync(inNotes(note), `${text}\n`);
+				await update({ sessionUpdate: 'tool_call', toolCallId: `note-write-${state.turns}`, title: `Write ${note}`, kind: 'edit', status: 'completed', locations: [{ path: inNotes(note) }] });
+			}
+			await words('agent_message_chunk', `写好了 ${own} 和 ${note}`);
 			return { stopReason: 'end_turn' };
 		}
 		// Something remembered (「记一条 words」), as an agent told of its memory would: a line added to the index of the

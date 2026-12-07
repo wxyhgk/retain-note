@@ -190,13 +190,14 @@ export type Subagent = { id: string; name: string; task: string; status: 'waitin
 /** What a conversation is made of, in order. */
 export type ConversationItem =
 	/**
-	 * `checkpoint`: the notes as they were just before it was said (it can be gone back to, its files too). `turn`: the
+	 * `checkpoint`: the notes as they were just before it was said (it can be gone back to, its files too);
+	 * `workspaceCheckpoint`: the conversation's own working folder then, when it is kept. `turn`: the
 	 * turn it began (not one said in between, `steer`): when, by whom, how it ended, what it used. None in conversations
 	 * kept before 2026-11-25.
 	 * `via`: where the author said it when not in the RetainNote (`qq`, `telegram`: from the phone; none: typed here);
  * `automation`: not the author, a scheduled task's run or an AI's own timer (automation-dispatch.mjs).
 	 */
-	| { kind: 'user'; id: string; text: string; context?: { article: string | null; selection: string | null; selectionText?: string; selectionTextCut?: boolean; mentions: string[]; articleSlug?: string | null; mentionSlugs?: string[]; widgets?: string[]; opinions?: string[] }; steer?: boolean; quotes?: string[]; pictures?: string[]; files?: string[]; pastes?: string[]; checkpoint?: string; turn?: TurnRecord; via?: string }
+	| { kind: 'user'; id: string; text: string; context?: { article: string | null; selection: string | null; selectionText?: string; selectionTextCut?: boolean; mentions: string[]; articleSlug?: string | null; mentionSlugs?: string[]; widgets?: string[]; opinions?: string[] }; steer?: boolean; quotes?: string[]; pictures?: string[]; files?: string[]; pastes?: string[]; checkpoint?: string; workspaceCheckpoint?: string; turn?: TurnRecord; via?: string }
 	/** `quiet`: a scheduled task's answer begun with [quiet] (nothing worth telling), when its turn ended (ms). */
 	| { kind: 'message'; id: string; text: string; messageId?: string | null; quiet?: number; speaker?: { id: string; name: string } }
 	/** A file the agent published for download, stored beside the conversation. */
@@ -220,8 +221,12 @@ export type ConversationItem =
 	 * was reached (UsageLimit).
 	 */
 	| { kind: 'error'; id: string; message: string; refused?: true; limit?: UsageLimit }
-	/** The files a turn changed, at its end (`undone`: those put back since). */
-	| { kind: 'changes'; id: string; from: string; to: string; files: ChangedFile[]; undone?: string[] }
+	/**
+	 * The files a turn changed, at its end (`undone`: those put back since): of the notes (`files`, from blog/), and of
+	 * the conversation's own working folder (`workspace`, its paths from that folder; a 子 AI's: its parent's), when it
+	 * changed any there.
+	 */
+	| { kind: 'changes'; id: string; from: string; to: string; files: ChangedFile[]; undone?: string[]; workspace?: WorkspaceChanges }
 	/**
 	 * A preference the author said in the turn before, offered to be remembered (the host's, never told the AI): `text`
 	 * the entry, `quote` the author's own words it is from; `kept` once remembered (不用: taken out).
@@ -270,6 +275,9 @@ export type RememberedFile = { path: string; before: string | null; after: strin
 
 /** A file a turn changed: its lines added and taken away (text), whether how it was before is kept (`copied`). */
 export type ChangedFile = { path: string; status: 'added' | 'changed' | 'deleted'; added?: number; removed?: number; copied: boolean };
+
+/** What a turn changed in the conversation's own working folder: its snapshots before and after, its files, those put back. */
+export type WorkspaceChanges = { from: string; to: string; files: ChangedFile[]; undone?: string[] };
 
 /** A conversation found by its words: where they are (the author's, or the AI's). */
 export type FoundConversation = { id: string; title: string; agent: { id: string; name: string }; updated: string; hits: Array<{ kind: 'user' | 'message'; text: string }> };

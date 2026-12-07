@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readFile, rm, utimes, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, mkdtemp, readFile, rm, symlink, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -93,4 +93,72 @@ test('a checkpoint kept before the rename still describes files omitted from its
 	assert.deepEqual(await checkpoints.changes(previous, await checkpoints.take()), [
 		{ path: 'plot.png', status: 'changed', copied: false },
 	]);
+});
+
+test('a conversation’s own folder, within limits: keys never copied, a virtualenv not looked into, a budget of bytes newly copied, too many files not kept; never put back through a link', async (t) => {
+	const root = await mkdtemp(join(tmpdir(), 'turn-checkpoint-workspace-'));
+	t.after(() => rm(root, { recursive: true, force: true }));
+	const folder = join(root, 'chat-1');
+	const outside = join(root, 'outside');
+	await mkdir(join(folder, 'out'), { recursive: true });
+	await mkdir(outside);
+	const limits = { budget: 10, maxFiles: 5, skipFolders: ['.venv'], secret: (path) => /(?:^|\/)\.env$/u.test(path) };
+	const checkpoints = new TurnCheckpoints(folder, join(root, 'cache'), limits);
+	const git = (args) => execFileSync('git', ['--git-dir', checkpoints.gitDir, ...args], { encoding: 'utf8' });
+	const before = await checkpoints.take();
+
+	// The turn: a key file, a virtualenv, a result in a folder, and two files of which only the first fits the budget.
+	await writeFile(join(folder, '.env'), 'TOKEN=secret\n');
+	await mkdir(join(folder, '.venv', 'lib'), { recursive: true });
+	await writeFile(join(folder, '.venv', 'lib', 'site.py'), 'x\n');
+	await writeFile(join(folder, 'a.txt'), 'aaaaaaa\n');
+	await writeFile(join(folder, 'b.txt'), 'bbbbbbb\n');
+	const after = await checkpoints.take();
+	assert.deepEqual(await checkpoints.changes(before, after), [
+		{ path: '.env', status: 'added', copied: true },
+		{ path: 'a.txt', status: 'added', copied: true, added: 1, removed: 0 },
+		{ path: 'b.txt', status: 'added', copied: true },
+	]);
+	const kept = git(['ls-tree', '-r', '--name-only', after]).split('\n').filter(Boolean);
+	assert.deepEqual(kept.sort(), ['.retainnote-not-copied.json', 'a.txt'], 'the key and the file past the budget not copied; the virtualenv not looked at');
+	assert.doesNotMatch(git(['cat-file', 'blob', `${after}:.retainnote-not-copied.json`]), /secret/u);
+	assert.deepEqual(await checkpoints.texts(before, after, '.env'), { path: '.env', before: null, after: null });
+	// Nothing changed: the same snapshot (what was not copied stays not copied, nothing seems changed).
+	assert.equal(await checkpoints.take(), after);
+
+	// Changed: a.txt (copied before) can be put back; b.txt (noted) only taken away, as it was made in the turn.
+	await writeFile(join(folder, 'a.txt'), 'AAAAAAA\n');
+	const changed = await checkpoints.take();
+	assert.deepEqual(await checkpoints.changes(after, changed), [{ path: 'a.txt', status: 'changed', copied: true, added: 1, removed: 1 }]);
+	assert.deepEqual((await checkpoints.restore(after, ['a.txt'])).restored, ['a.txt']);
+	assert.equal(await readFile(join(folder, 'a.txt'), 'utf8'), 'aaaaaaa\n');
+	const undone = await checkpoints.restore(before, ['.env', 'a.txt', 'b.txt']);
+	assert.deepEqual(undone.restored.sort(), ['.env', 'a.txt', 'b.txt']);
+	assert.equal(existsSync(join(folder, '.env')), false);
+	assert.equal(existsSync(join(folder, 'b.txt')), false);
+
+	// A result deleted is written again; its folder made a link out of the folder since: not written through it.
+	await writeFile(join(folder, 'out', 'r.txt'), 'r\n');
+	const withResult = await checkpoints.take();
+	await rm(join(folder, 'out'), { recursive: true });
+	await symlink(outside, join(folder, 'out'));
+	const through = await checkpoints.restore(withResult, ['out/r.txt']);
+	assert.deepEqual(through.restored, []);
+	assert.deepEqual(through.failed.map((entry) => entry.path), ['out/r.txt']);
+	assert.equal(existsSync(join(outside, 'r.txt')), false);
+	// A file made a link out of it: the link taken away, the file written in its place, what it pointed at left.
+	await rm(join(folder, 'out'));
+	await writeFile(join(outside, 'target.txt'), 'theirs\n');
+	await writeFile(join(folder, 'a.txt'), 'mine\n');
+	const mine = await checkpoints.take();
+	await rm(join(folder, 'a.txt'));
+	await symlink(join(outside, 'target.txt'), join(folder, 'a.txt'));
+	assert.deepEqual((await checkpoints.restore(mine, ['a.txt'])).restored, ['a.txt']);
+	assert.equal(await readFile(join(folder, 'a.txt'), 'utf8'), 'mine\n');
+	assert.equal(await readFile(join(outside, 'target.txt'), 'utf8'), 'theirs\n');
+	assert.equal((await lstat(join(folder, 'a.txt'))).isSymbolicLink(), false);
+
+	// More files than it keeps: no snapshot.
+	for (const name of ['1', '2', '3', '4', '5']) await writeFile(join(folder, `${name}.txt`), name);
+	await assert.rejects(checkpoints.take(), { code: 'TOO_MANY_FILES' });
 });

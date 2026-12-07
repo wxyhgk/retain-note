@@ -3,7 +3,9 @@ import { parseGoalCommand, type GoalCommand } from '@blog/agents/goal.mjs';
 import { AUTOMATION_VIA, splitQuiet } from '@blog/agents/quiet.mjs';
 import type { ConversationApi } from './conversation-api.ts';
 import { followedAfter } from './panel-events.ts';
-import type { AsideRecord, Conversation, ConversationEvent, ConversationItem, Delegation } from '@blog/agent-protocol/conversation.ts';
+import type { AsideRecord, ChangedFile, Conversation, ConversationEvent, ConversationItem, Delegation } from '@blog/agent-protocol/conversation.ts';
+import type { ChangesPicked, ChangeWhere } from '../../api/conversations.ts';
+import { failedPath, inWorkspace } from './changes-where.ts';
 import type { AsideAsk } from './Aside.tsx';
 import type { MenuItem } from '../../common/context-menu.ts';
 import { keepText, keptText, forget } from '../../common/kept.ts';
@@ -704,15 +706,18 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		const at = items.findIndex((entry) => entry.id === item);
 		if (at < 0) return;
 		const since = items.slice(at);
-		const files = [...new Set(since.flatMap((entry) => (entry.kind === 'changes' ? entry.files.filter((file) => !(entry.undone ?? []).includes(file.path)).map((file) => file.path) : [])))];
+		const left = (files: ChangedFile[], undone: string[] | undefined) => files.filter((file) => !(undone ?? []).includes(file.path)).map((file) => file.path);
+		// The notes' by their paths, the conversation's own folder's said to be there.
+		const files = [...new Set(since.flatMap((entry) => (entry.kind === 'changes' ? [...left(entry.files, entry.undone), ...(entry.workspace ? left(entry.workspace.files, entry.workspace.undone).map(inWorkspace) : [])] : [])))];
 		const turns = since.filter((entry) => entry.kind === 'user' && !entry.steer).length;
 		const choice = await services.askRewind(turns, files);
 		if (!choice) return;
 		try {
 			const back = await api.rewindConversation(shown.id, item, choice === 'files');
 			set({ draft: back.text, quotes: back.quotes, focusAsked: get().focusAsked + 1 });
-			if (back.failed.length) host.toast(t('有 {count} 个文件放不回去：{paths}', { count: back.failed.length, paths: back.failed.map((entry) => entry.path).join('、') }));
-			else if (back.restored.length) host.toast(t('已退回 {count} 个文件', { count: back.restored.length }));
+			const restored = back.restored.length + (back.workspace?.restored.length ?? 0);
+			if (back.failed.length) host.toast(t('有 {count} 个文件放不回去：{paths}', { count: back.failed.length, paths: back.failed.map(failedPath).join('、') }));
+			else if (restored) host.toast(t('已退回 {count} 个文件', { count: restored }));
 		} catch (error) {
 			host.toast(error instanceof Error ? error.message : t('没能回退'));
 		}
@@ -746,18 +751,23 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		}
 	}
 
-	/** What a turn changed put back (`paths`, or all of it); those changed again since, asked about first. */
-	async function undoChanges(item: string, paths: string[] | null, of?: string): Promise<void> {
+	/**
+	 * What a turn changed put back (`picked`: the notes' and its own folder's, or all of it); those changed again since,
+	 * asked about first.
+	 */
+	async function undoChanges(item: string, picked: ChangesPicked, of?: string): Promise<void> {
 		const shown = of ? { id: of } : get().conversation;
 		if (!shown) return;
 		try {
-			let done = await api.undoConversationChanges(shown.id, item, paths);
-			if (done.changedSince.length) {
-				if (!services.confirm(t('这些文件在这一轮之后又改过：\n{paths}\n撤销会把之后的改动也一起去掉。还是撤销？', { paths: done.changedSince.join('\n') }))) return;
-				done = await api.undoConversationChanges(shown.id, item, paths, true);
+			let done = await api.undoConversationChanges(shown.id, item, picked);
+			const since = [...done.changedSince, ...(done.workspace?.changedSince ?? []).map(inWorkspace)];
+			if (since.length) {
+				if (!services.confirm(t('这些文件在这一轮之后又改过：\n{paths}\n撤销会把之后的改动也一起去掉。还是撤销？', { paths: since.join('\n') }))) return;
+				done = await api.undoConversationChanges(shown.id, item, picked, true);
 			}
-			if (done.failed.length) host.toast(t('有 {count} 个文件放不回去：{paths}', { count: done.failed.length, paths: done.failed.map((entry) => entry.path).join('、') }));
-			else if (done.restored.length) host.toast(t('已撤销 {count} 个文件的改动', { count: done.restored.length }));
+			const restored = done.restored.length + (done.workspace?.restored.length ?? 0);
+			if (done.failed.length) host.toast(t('有 {count} 个文件放不回去：{paths}', { count: done.failed.length, paths: done.failed.map(failedPath).join('、') }));
+			else if (restored) host.toast(t('已撤销 {count} 个文件的改动', { count: restored }));
 		} catch (error) {
 			host.toast(error instanceof Error ? error.message : t('没能撤销'));
 		}
@@ -1155,13 +1165,13 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 				host.toast(error instanceof Error ? error.message : t('没能同意'));
 			}
 		},
-		/** What a turn changed put back: some files, or all (null). */
+		/** What a turn changed put back: some files (the notes' and its own folder's), or all (null). */
 		/** `of`: another conversation's (a 子 AI's, on its card), not the one shown. */
-		undoChanges: (item: string, paths: string[] | null, of?: string) => void undoChanges(item, paths, of),
-		/** A file a turn changed, before and after (`of`: another conversation's). */
-		changeOf: (item: string, path: string, of?: string) => {
+		undoChanges: (item: string, picked: ChangesPicked, of?: string) => void undoChanges(item, picked, of),
+		/** A file a turn changed, before and after (`of`: another conversation's; `where`: the notes, or its own folder). */
+		changeOf: (item: string, path: string, of?: string, where: ChangeWhere = 'notes') => {
 			const shown = of ?? get().conversation?.id;
-			return shown ? api.conversationChange(shown, item, path) : Promise.reject(new Error(t('没有对话')));
+			return shown ? api.conversationChange(shown, item, path, where) : Promise.reject(new Error(t('没有对话')));
 		},
 		/** 搜索对话. */
 		search,

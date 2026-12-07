@@ -194,7 +194,7 @@ export function setLimitAuto(id: string, item: string, auto: boolean): Promise<{
  * Gone back to before what was said in `item` (回退): it and all after it taken out (the AI forgets them too);
  * `files`, what the turns since changed put back. What was said there, given back to be changed and said again.
  */
-export function rewindConversation(id: string, item: string, files: boolean): Promise<{ text: string; quotes: string[]; restored: string[]; failed: Array<{ path: string; why: string }> }> {
+export function rewindConversation(id: string, item: string, files: boolean): Promise<{ text: string; quotes: string[]; restored: string[]; failed: FailedChange[]; workspace?: { restored: string[] } }> {
 	return request(conversationApi(id, 'rewind'), jsonOptions('POST', { item, files }));
 }
 
@@ -203,14 +203,29 @@ export function forkConversation(id: string, item: string): Promise<Conversation
 	return request(conversationApi(id, 'fork'), jsonOptions('POST', { item }));
 }
 
-/** A file a turn changed (its `changes` item), before and after (null: not there then, or not text). */
-export function conversationChange(id: string, item: string, path: string): Promise<{ path: string; before: string | null; after: string | null }> {
-	return request(`${conversationApi(id, `changes/${encodeURIComponent(item)}`)}?path=${encodeURIComponent(path)}`);
+/** Where a file a turn changed is: in the notes (its path from blog/), or the conversation's own folder (from there). */
+export type ChangeWhere = 'notes' | 'workspace';
+
+/** A file a turn changed that could not be put back, and why (`where`: of the conversation's own folder). */
+export type FailedChange = { path: string; why: string; where?: 'workspace' };
+
+/**
+ * A file a turn changed (its `changes` item), before and after (null: not there then, or not text); `where`
+ * 'workspace': one of the conversation's own folder (the item's `workspace`).
+ */
+export function conversationChange(id: string, item: string, path: string, where: ChangeWhere = 'notes'): Promise<{ path: string; before: string | null; after: string | null }> {
+	return request(`${conversationApi(id, `changes/${encodeURIComponent(item)}`)}?path=${encodeURIComponent(path)}${where === 'workspace' ? '&where=workspace' : ''}`);
 }
 
-/** What a turn changed put back (`paths`, or all): those changed again since named, not put back, unless `force`. */
-export function undoConversationChanges(id: string, item: string, paths: string[] | null, force = false): Promise<{ changedSince: string[]; restored: string[]; failed: Array<{ path: string; why: string }> }> {
-	return request(`${conversationApi(id, `changes/${encodeURIComponent(item)}`)}/undo`, jsonOptions('POST', { paths, force }));
+/** Which files of a turn's changes: the notes' (`paths`) and the conversation's own folder's (`workspace`); null: all. */
+export type ChangesPicked = { paths: string[]; workspace: string[] } | null;
+
+/**
+ * What a turn changed put back (`picked`, or all): those changed again since named, not put back, unless `force`
+ * (`workspace`: those of the conversation's own folder, when the turn changed any there).
+ */
+export function undoConversationChanges(id: string, item: string, picked: ChangesPicked, force = false): Promise<{ changedSince: string[]; restored: string[]; failed: FailedChange[]; workspace?: { changedSince: string[]; restored: string[] } }> {
+	return request(`${conversationApi(id, `changes/${encodeURIComponent(item)}`)}/undo`, jsonOptions('POST', { paths: picked?.paths ?? null, ...(picked ? { workspace: picked.workspace } : {}), force }));
 }
 
 /** The conversations with all these words in them (搜索对话), the latest first. */

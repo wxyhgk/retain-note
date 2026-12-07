@@ -534,6 +534,67 @@ test('what a turn changed listed at its end; each file looked at, put back; one 
 	assert.deepEqual(session.items.slice(-5).map((item) => item.kind), ['user', 'message', 'changes', 'user', 'message']);
 });
 
+test('working in a folder of its own: what a turn changed there listed with the notes’ (its `workspace`), looked at, put back, gone back to; the notes’ as before', async (t) => {
+	const root = await realpath(await mkdtemp(join(tmpdir(), 'agent-own-folder-')));
+	const blog = join(root, 'blog');
+	const own = join(root, 'chat-1');
+	await mkdir(blog);
+	await mkdir(own);
+	const ownCheckpoints = new TurnCheckpoints(own, join(root, 'cache-own'));
+	const sessions = new AgentSessions({
+		binFolder: join(root, 'none'),
+		env: process.env,
+		store: new ChatStore(join(root, 'chats')),
+		checkpoints: new TurnCheckpoints(blog, join(root, 'cache')),
+		// Only the conversation's own folder kept (as the RetainNote keeps only those: workspace-checkpoints.mjs).
+		workspaceCheckpoints: (cwd) => (cwd === own ? ownCheckpoints : null),
+	});
+	t.after(async () => {
+		sessions.closeAll();
+		await removed(root);
+	});
+	// The stand-in's notes are these (RETAINNOTE_BLOG_DIR); where it works, its own folder.
+	const env = { PATH: process.env.PATH, RETAINNOTE_BLOG_DIR: blog };
+	const say = async (session, text) => {
+		session.prompt(text);
+		await until(session, (s) => s.state === 'idle');
+		await session.changesListed();
+	};
+	const session = await sessions.start({ agent, cwd: own, env });
+	await say(session, '两处写文件 out/r.txt n.md：一');
+	await say(session, '两处写文件 out/r.txt n.md：二');
+	const [said] = session.items.filter((item) => item.kind === 'user');
+	assert.match(said.workspaceCheckpoint, /^[0-9a-f]{40}$/u);
+	const [made, changed] = session.items.filter((item) => item.kind === 'changes');
+	// The notes' as they always were; its own folder's beside them.
+	assert.deepEqual(made.files, [{ path: 'n.md', status: 'added', copied: true, added: 1, removed: 0 }]);
+	assert.deepEqual(made.workspace.files, [{ path: 'out/r.txt', status: 'added', copied: true, added: 1, removed: 0 }]);
+	assert.deepEqual(made.workspace.undone, []);
+	assert.deepEqual(changed.workspace.files, [{ path: 'out/r.txt', status: 'changed', copied: true, added: 1, removed: 1 }]);
+	assert.deepEqual(await session.changeOf(changed.id, 'out/r.txt', { where: 'workspace' }), { path: 'out/r.txt', before: '一\n', after: '二\n' });
+	await assert.rejects(session.changeOf(changed.id, 'n.md', { where: 'workspace' }), /没有这些改动/u);
+	assert.deepEqual(await session.changeOf(changed.id, 'n.md'), { path: 'n.md', before: '一\n', after: '二\n' });
+
+	// Its own folder's file alone put back: the note's left.
+	assert.deepEqual(await session.undo(changed.id, [], { workspace: ['out/r.txt'] }), { changedSince: [], restored: [], failed: [], workspace: { changedSince: [], restored: ['out/r.txt'] } });
+	assert.equal(await readFile(join(own, 'out', 'r.txt'), 'utf8'), '一\n');
+	assert.equal(await readFile(join(blog, 'n.md'), 'utf8'), '二\n');
+	assert.deepEqual(session.items.find((item) => item.id === changed.id).workspace.undone, ['out/r.txt']);
+	assert.deepEqual(session.items.find((item) => item.id === changed.id).undone, []);
+	// Changed since the first turn (its file by hand, the note by the second turn): named first, each where it is.
+	await writeFile(join(own, 'out', 'r.txt'), '我改的\n');
+	assert.deepEqual(await session.undo(made.id), { changedSince: ['n.md'], restored: [], failed: [], workspace: { changedSince: ['out/r.txt'], restored: [] } });
+	assert.equal(await readFile(join(own, 'out', 'r.txt'), 'utf8'), '我改的\n');
+
+	// Gone back to before the first thing said, its files too: the one it made in its folder taken away, the note's too.
+	await writeFile(join(own, 'out', 'r.txt'), '二\n');
+	const back = await sessions.rewind(session.id, said.id, { files: true });
+	assert.deepEqual(back, { text: '两处写文件 out/r.txt n.md：一', quotes: [], restored: ['n.md'], failed: [], workspace: { restored: ['out/r.txt'] } });
+	await assert.rejects(stat(join(own, 'out', 'r.txt')), /ENOENT/u);
+	await assert.rejects(stat(join(blog, 'n.md')), /ENOENT/u);
+	assert.deepEqual(session.items, []);
+});
+
 test('gone back to before something said (回退): it and what came after taken out, its files put back, the agent told only what is left; another conversation from a turn (另开对话); found by its words', async (t) => {
 	const { root, cwd, sessions, env, say } = await notes(t);
 	const session = await sessions.start({ agent, cwd, env });

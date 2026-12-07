@@ -27,6 +27,8 @@ export type FileRequest = {
 	changes?: string | null;
 	/** The conversation that turn is of, when not this one (a 子 AI's, on its card). */
 	changesOf?: string | null;
+	/** That change is of the conversation's own working folder (对话文件夹), not of the notes. */
+	changesWhere?: 'workspace' | null;
 };
 
 /** The file shown on top; those under it, gone back to with ←. */

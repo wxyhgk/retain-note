@@ -71,6 +71,12 @@ export class AgentSessions {
 	#removed = new WeakSet();
 	/** The notes before and after each turn (turn-checkpoints.mjs); none: turns not kept. */
 	checkpoints = null;
+	/**
+	 * A conversation's working folder before and after each turn, by its cwd (turn-checkpoints.mjs): null for one not
+	 * kept (only a conversation's own folder is); none: only the notes kept.
+	 * @type {((cwd: string) => import('./turn-checkpoints.mjs').TurnCheckpoints | null) | null}
+	 */
+	workspaceCheckpoints = null;
 	/** Spare sessions, oldest first, with at most one per Agent. */
 	#spares = new Map();
 	/** Spares already claimed by a caller and still being initialized. */
@@ -134,7 +140,7 @@ export class AgentSessions {
 	startupTiming = null;
 
 	/**
-	 * @param {{ binFolder: string, shell?: string, env?: NodeJS.ProcessEnv, store?: import('./chat-store.mjs').ChatStore | null, checkpoints?: import('./turn-checkpoints.mjs').TurnCheckpoints | null, inProcess?: import('./agent-session.mjs').InProcess | null, tell?: import('./telling.mjs').Tell, usage?: import('./agent-session.mjs').UsageLog | null, afterTurn?: ((session: AgentSession, turn: import('@blog/agent-protocol/conversation.ts').ConversationItem[]) => void) | null, beforeTurn?: ((session: AgentSession) => Promise<Record<string, unknown>> | Record<string, unknown>) | null, turnOver?: ((session: AgentSession) => void) | null, queuedPromptStarted?: ((session: AgentSession, desktop: boolean) => void) | null, prepareQueuedPrompt?: ((session: AgentSession) => Promise<void> | void) | null, changed?: ((session: AgentSession, event: Exclude<import('@blog/agent-protocol/conversation.ts').ServerConversationEvent, { type: 'all' }>) => void) | null, envOf?: ((session: AgentSession) => Record<string, string>) | null, startupTiming?: ((event: { traceId: string, agentId: string, stage: string, durationMs: number, outcome: string }) => void) | null }} options
+	 * @param {{ binFolder: string, shell?: string, env?: NodeJS.ProcessEnv, store?: import('./chat-store.mjs').ChatStore | null, checkpoints?: import('./turn-checkpoints.mjs').TurnCheckpoints | null, workspaceCheckpoints?: ((cwd: string) => import('./turn-checkpoints.mjs').TurnCheckpoints | null) | null, inProcess?: import('./agent-session.mjs').InProcess | null, tell?: import('./telling.mjs').Tell, usage?: import('./agent-session.mjs').UsageLog | null, afterTurn?: ((session: AgentSession, turn: import('@blog/agent-protocol/conversation.ts').ConversationItem[]) => void) | null, beforeTurn?: ((session: AgentSession) => Promise<Record<string, unknown>> | Record<string, unknown>) | null, turnOver?: ((session: AgentSession) => void) | null, queuedPromptStarted?: ((session: AgentSession, desktop: boolean) => void) | null, prepareQueuedPrompt?: ((session: AgentSession) => Promise<void> | void) | null, changed?: ((session: AgentSession, event: Exclude<import('@blog/agent-protocol/conversation.ts').ServerConversationEvent, { type: 'all' }>) => void) | null, envOf?: ((session: AgentSession) => Record<string, string>) | null, startupTiming?: ((event: { traceId: string, agentId: string, stage: string, durationMs: number, outcome: string }) => void) | null }} options
 	 * `binFolder`: the project's node_modules/.bin, where the adapters are, put first on their PATH; `store`: where
 	 * the conversations are kept (none: forgotten when the server stops); `checkpoints`: where the notes are kept as
 	 * they were before and after each turn (none: what a turn changed not listed, nor gone back to); `inProcess`: pi
@@ -144,7 +150,7 @@ export class AgentSessions {
 	 * `beforeTurn`: asked what more to tell as each turn begins; `turnOver`: told of each turn over, however it ended;
 	 * `changed`: told each change of a listed conversation; `envOf`: what more goes in a conversation's agent's environment
 	 */
-	constructor({ binFolder, shell = process.env.SHELL || '/bin/zsh', env = process.env, store = null, checkpoints = null, inProcess = null, tell = plainTell, usage = null, leaveGiven = null, afterTurn = null, beforeTurn = null, turnOver = null, queuedPromptStarted = null, prepareQueuedPrompt = null, changed = null, envOf = null, startupTiming = null, mcpServersOf = null, processes = listProcesses }) {
+	constructor({ binFolder, shell = process.env.SHELL || '/bin/zsh', env = process.env, store = null, checkpoints = null, workspaceCheckpoints = null, inProcess = null, tell = plainTell, usage = null, leaveGiven = null, afterTurn = null, beforeTurn = null, turnOver = null, queuedPromptStarted = null, prepareQueuedPrompt = null, changed = null, envOf = null, startupTiming = null, mcpServersOf = null, processes = listProcesses }) {
 		this.#processes = processes;
 		this.envOf = envOf;
 		this.startupTiming = startupTiming;
@@ -165,6 +171,7 @@ export class AgentSessions {
 		this.env = env;
 		this.store = store;
 		this.checkpoints = checkpoints;
+		this.workspaceCheckpoints = workspaceCheckpoints;
 		this.#tidying = setInterval(() => {
 			void this.#tidy();
 			void this.#trimSpareMemory();
@@ -324,6 +331,7 @@ export class AgentSessions {
 	/** A conversation among those listed, kept in chats/ once spoken to. */
 	#list(session) {
 		session.checkpoints = this.checkpoints;
+		session.workspaceCheckpointsOf = this.workspaceCheckpoints;
 		this.#hooks(session);
 		this.#sessions.set(session.id, session);
 		this.#forgetOld();
@@ -530,6 +538,7 @@ export class AgentSessions {
 		if (this.#sessions.has(id)) return this.#sessions.get(id);
 		const session = AgentSession.kept(record, this.store.page(id), this.tell);
 		session.checkpoints = this.checkpoints;
+		session.workspaceCheckpointsOf = this.workspaceCheckpoints;
 		this.#hooks(session);
 		this.#sessions.set(id, session);
 		this.#forgetOld();

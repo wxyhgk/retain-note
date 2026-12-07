@@ -1,8 +1,8 @@
 import { execFile, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { lstat, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
-import { dirname, isAbsolute, join, normalize, sep } from 'node:path';
+import { lstat, mkdir, readdir, realpath, rm, writeFile } from 'node:fs/promises';
+import { dirname, isAbsolute, join, normalize, relative, sep } from 'node:path';
 import { promisify } from 'node:util';
 
 import { t } from '@blog/i18n/index.mjs';
@@ -20,6 +20,14 @@ const run = promisify(execFile);
  * videos, PDFs, archives and files over 1 MB are not copied: their size and when they changed are kept instead
  * (`SKIPPED_FILE` in the tree), so a turn that changed one says so, and one it made can be taken away, but one it
  * changed cannot be put back.
+ *
+ * The same, of a conversation's own working folder (chat-workspaces.mjs; a 子 AI's: its parent's), given `limits`: a
+ * folder that may hold a computation's output, so more is left out (`WORKSPACE_LIMITS` in
+ * src/retainnote/server/ai/workspace-checkpoints.mjs): files that keep keys never copied (noted by their size and
+ * time only, never read), tools' folders of their own (a virtualenv) not looked into, at most `budget` bytes newly
+ * copied in a snapshot (more noted), and a folder of more than `maxFiles` files not kept at all (that snapshot
+ * refused: the turn not listed).
+ * Nothing is followed out of the folder: links are left out, and a file is never put back through one.
  */
 
 /** Files larger than this are not copied, only noted. */
@@ -43,14 +51,29 @@ const isMetadata = (path) => /^\.[a-z][a-z0-9-]*-not-copied\.json$/u.test(path);
  * before is kept (one added can always be taken away)
  */
 
+/**
+ * @typedef {{ budget?: number, maxFiles?: number, skipFolders?: Iterable<string>, secret?: ((path: string) => boolean) | null }} Limits
+ * what a snapshot leaves out besides pictures and large files: `budget`, bytes newly copied in one (files not copied
+ * before; past it, noted); `maxFiles`, more files than this and no snapshot (it throws, `code` 'TOO_MANY_FILES');
+ * `skipFolders`, folders not looked into; `secret`, files never read (a path from the root): noted only
+ */
+
+/** Where the repository of a root's snapshots is, in `folder`. */
+export const checkpointsGitDir = (root, folder) => join(folder, `${createHash('sha1').update(root).digest('hex').slice(0, 12)}.git`);
+
 export class TurnCheckpoints {
+	/** Files as last seen (path → `size:mtime`): one not changed since is not counted against `budget` again. */
+	#seen = new Map();
+
 	/**
 	 * @param {string} root the folder whose files are kept (blog/)
 	 * @param {string} folder where the repository goes (the RetainNote's cache); one for each root, by its path
+	 * @param {Limits} [limits] none: the notes' (all but pictures and large files)
 	 */
-	constructor(root, folder) {
+	constructor(root, folder, { budget = Infinity, maxFiles = Infinity, skipFolders = [], secret = null } = {}) {
 		this.root = root;
-		this.gitDir = join(folder, `${createHash('sha1').update(root).digest('hex').slice(0, 12)}.git`);
+		this.gitDir = checkpointsGitDir(root, folder);
+		this.limits = { budget, maxFiles, skipFolders: new Set(skipFolders), secret };
 		/** One thing at a time on the index. */
 		this.queue = Promise.resolve();
 		this.ready = null;
@@ -99,15 +122,43 @@ export class TurnCheckpoints {
 	take() {
 		return this.#then(async () => {
 			await this.#ready();
+			const { budget, maxFiles, skipFolders, secret } = this.limits;
+			const files = await walk(this.root, { skip: skipFolders, limit: maxFiles });
+			const indexed = (await this.#git(['ls-files', '-z'])).toString('utf8').split('\0').filter(Boolean);
 			const copied = [];
 			/** @type {Record<string, [number, number]>} */
 			const noted = {};
-			for (const [path, info] of await walk(this.root)) {
-				if (info.size > LARGEST || NOT_COPIED.has(extensionOf(path))) noted[path] = [info.size, Math.round(info.mtimeMs)];
-				else copied.push(path);
+			if (budget === Infinity && !secret) {
+				for (const [path, info] of files) {
+					if (info.size > LARGEST || NOT_COPIED.has(extensionOf(path))) noted[path] = [info.size, Math.round(info.mtimeMs)];
+					else copied.push(path);
+				}
+			} else {
+				// Decided once: one copied before stays copied, one noted (and not changed since) stays noted, so that
+				// nothing seems changed for being copied one time and not the next. Only the others (new, or changed) are
+				// counted against the budget, in order.
+				const before = new Set(indexed);
+				const notedBefore = await this.#notedInIndex();
+				// Just begun (none seen yet): those copied before taken as they were.
+				const fresh = this.#seen.size === 0;
+				let left = budget;
+				for (const [path, info] of [...files].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+					const mtime = Math.round(info.mtimeMs);
+					const stamp = `${info.size}:${mtime}`;
+					const was = notedBefore[path];
+					const same = fresh || this.#seen.get(path) === stamp;
+					this.#seen.set(path, stamp);
+					if (info.size > LARGEST || NOT_COPIED.has(extensionOf(path)) || secret?.(path)) noted[path] = [info.size, mtime];
+					else if (was && was[0] === info.size && was[1] === mtime) noted[path] = was;
+					else if (before.has(path) && same) copied.push(path);
+					else if (info.size <= left) {
+						copied.push(path);
+						left -= info.size;
+					} else noted[path] = [info.size, mtime];
+				}
+				for (const path of this.#seen.keys()) if (!files.has(path)) this.#seen.delete(path);
 			}
 			const wanted = new Set(copied);
-			const indexed = (await this.#git(['ls-files', '-z'])).toString('utf8').split('\0').filter(Boolean);
 			// Those copied before that are no more (gone, or grown past LARGEST): out of the index.
 			const left = indexed.filter((path) => !wanted.has(path) && path !== SKIPPED_FILE);
 			if (left.length) await this.#git(['update-index', '--force-remove', '-z', '--stdin'], nulled(left));
@@ -117,6 +168,15 @@ export class TurnCheckpoints {
 			await this.#git(['update-index', '--add', '--cacheinfo', `100644,${blob},${SKIPPED_FILE}`]);
 			return (await this.#git(['write-tree'])).toString('utf8').trim();
 		});
+	}
+
+	/** The files noted (not copied) in the last snapshot, as its index has them (none: no snapshot yet). */
+	async #notedInIndex() {
+		try {
+			return JSON.parse((await this.#git(['cat-file', 'blob', `:${SKIPPED_FILE}`])).toString('utf8'));
+		} catch {
+			return {};
+		}
 	}
 
 	/** What changed from the snapshot `from` to `to`, by path. @returns {Promise<Changed[]>} */
@@ -189,9 +249,17 @@ export class TurnCheckpoints {
 			for (const path of names) {
 				const file = join(this.root, path);
 				try {
+					// Never through a link out of the folder (one made since in its place).
+					if (!(await within(this.root, file))) {
+						failed.push({ path, why: t('它所在的文件夹是指向别处的链接，不放回去') });
+						continue;
+					}
 					if (kept.has(path)) {
 						const content = await this.#git(['cat-file', 'blob', `${tree}:${path}`]);
 						await mkdir(dirname(file), { recursive: true });
+						if (!(await within(this.root, file))) throw new Error(t('它所在的文件夹是指向别处的链接，不放回去'));
+						// A link in its place taken away, not written through.
+						if ((await lstat(file).catch(() => null))?.isSymbolicLink()) await rm(file, { force: true });
 						await writeFile(file, content);
 						restored.push(path);
 					} else if (noted[path]) {
@@ -245,24 +313,51 @@ function safePath(path) {
 	return name;
 }
 
-/** The files under `root` (paths relative to it, `/` between folders) and their size and time; links left out. */
-async function walk(root, under = '', found = new Map()) {
+/**
+ * The files under `root` (paths relative to it, `/` between folders) and their size and time; links left out (a link
+ * to a folder not followed). `skip`: folders not looked into besides SKIPPED_FOLDERS; more than `limit` files: thrown.
+ */
+async function walk(root, { skip = new Set(), limit = Infinity } = {}, under = '', found = new Map()) {
 	const entries = await readdir(join(root, under), { withFileTypes: true }).catch(() => []);
 	const files = [];
 	for (const entry of entries) {
 		if (entry.name === '.DS_Store' || SKIPPED_FOLDERS.has(entry.name)) continue;
-		if (entry.isDirectory() && /^\..+-cache$/u.test(entry.name)) continue;
+		if (entry.isDirectory() && (/^\..+-cache$/u.test(entry.name) || skip.has(entry.name))) continue;
 		const path = under ? `${under}/${entry.name}` : entry.name;
 		// The RetainNote's own copies of a page's files (ai/history), and of its versions.
 		if (entry.isDirectory()) {
 			if (entry.name === 'history' && under.split('/').at(-1) === 'ai') continue;
-			await walk(root, path, found);
+			await walk(root, { skip, limit }, path, found);
 		} else if (entry.isFile() && !isMetadata(path)) {
 			files.push(path);
 		}
 	}
+	if (found.size + files.length > limit) throw Object.assign(new Error(t('文件太多（超过 {count} 个），不留底', { count: limit })), { code: 'TOO_MANY_FILES' });
 	// A folder's files looked at all at once (thousands of notes: a tenth of a second, not one after another).
 	const infos = await Promise.all(files.map((path) => lstat(join(root, path)).catch(() => null)));
 	files.forEach((path, at) => infos[at]?.isFile() && found.set(path, infos[at]));
 	return found;
+}
+
+/**
+ * Whether `file` (under `root`) can be written or taken away without going out of `root`: the nearest folder on the way
+ * to it that is there now is really in it (not reached through a link out). A link in the file's own place is taken
+ * away by `restore`, never written through.
+ */
+async function within(root, file) {
+	const top = await realpath(root);
+	let folder = dirname(file);
+	// Its nearest folder there now: where it really is must be in the root (mkdir would make the rest through it).
+	for (;;) {
+		const real = await realpath(folder).catch(() => null);
+		if (real) {
+			const tail = relative(top, real);
+			if (tail === '..' || tail.startsWith(`..${sep}`) || isAbsolute(tail)) return false;
+			break;
+		}
+		const up = dirname(folder);
+		if (up === folder) return false;
+		folder = up;
+	}
+	return true;
 }

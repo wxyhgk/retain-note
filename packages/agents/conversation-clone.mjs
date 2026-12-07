@@ -71,7 +71,7 @@ function itemIds(record) {
 function stripRuntimeState(record) {
 	const items = record.items.filter((item) => ['user', 'message', 'attachment'].includes(item.kind)).map((item) => {
 		if (item.kind !== 'user') return structuredClone(item);
-		const { checkpoint: _checkpoint, turn: _turn, ...user } = item;
+		const { checkpoint: _checkpoint, workspaceCheckpoint: _workspaceCheckpoint, turn: _turn, ...user } = item;
 		return structuredClone(user);
 	});
 	const included = new Set(items.map((item) => item.id));
