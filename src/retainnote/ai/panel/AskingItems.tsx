@@ -1,16 +1,17 @@
 import { useContext, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 
 
-import { ShieldCheck, ShieldX } from 'lucide-react';
+import { Check, CircleHelp, ClipboardList, Loader2, ShieldCheck, ShieldX, SquareTerminal, X } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { ConversationItem } from '@blog/agent-protocol/conversation.ts';
 import { answerWords, formAnswer } from './asked-list';
 import { commandOf } from './tool-words';
 import { Diff, ItemsContext, Markdown, useItems, type ToolItem } from './item-base';
-import { PlanApproval, PlanSettled } from './PlanCard';
+import { PlanApproval, PlanSettled, planTitle } from './PlanCard';
 import { planHistory } from './plan-diff';
 import { compositionGuard, permissionKey, questionKey, recommended, type QuestionKeyZone } from './question-keys';
+import { DockPanel } from './Docks';
 
 /**
  * What the AI asks the author, as items of the AI panel: leave to do something, a question with its choices. Answered
@@ -79,9 +80,11 @@ function useAlive() {
 
 const PERMISSION_NAMES: Record<string, string> = { allow_once: t('允许'), allow_always: t('总是允许'), reject_once: t('拒绝'), reject_always: t('总是拒绝') };
 const PERMISSION_CHOSEN: Record<string, string> = { allow_once: t('已允许'), allow_always: t('已总是允许'), reject_once: t('已拒绝'), reject_always: t('已总是拒绝') };
-export function Permission({ item, tool, docked = false }: { item: Extract<ConversationItem, { kind: 'permission' }>; tool: ToolItem | undefined; docked?: boolean }) {
+export function Permission({ item, tool, docked = false, place }: { item: Extract<ConversationItem, { kind: 'permission' }>; tool: ToolItem | undefined; docked?: boolean; place?: string }) {
 	const { actions, conversation } = useItems();
 	const [answered, setAnswered] = useState(false);
+	/** Folded to its header (the dock's ⌃/⌄); its keys still its while focused. */
+	const [folded, setFolded] = useState(false);
 	const card = useRef<HTMLDivElement>(null);
 	const alive = useAlive();
 	const { guard, handlers } = useComposition();
@@ -121,10 +124,13 @@ export function Permission({ item, tool, docked = false }: { item: Extract<Conve
 	// Answered (or left unanswered, stopped): what became of it, in a line.
 	if (asked && !docked) return <PlanSettled item={item} asked={asked} />;
 	if (asked && !item.chosen) {
+		// Over the input, in the dock's panel (OpenChamber's PermissionDock): the plan card inside it.
 		return (
-			<div ref={card} className="ai-permission is-plan" data-asking={docked ? item.id : undefined} tabIndex={-1} onKeyDown={onKeyDown} {...handlers}>
-				<PlanApproval item={item} asked={asked} answered={answered} send={send} />
-			</div>
+			<DockPanel ref={card} className="ai-permission is-plan" aria-label={t('批准计划')} data-asking={docked ? item.id : undefined} tabIndex={-1} onKeyDown={onKeyDown} {...handlers} mark={<ClipboardList className="is-mark" aria-hidden />} title={planTitle(asked.version)} titleClassName="ai-plan-card-title" count={place ?? t('等你批准')} folded={folded} onFold={() => setFolded(!folded)}>
+				<div className="oc-floating-panel-body">
+					<PlanApproval item={item} asked={asked} answered={answered} send={send} docked />
+				</div>
+			</DockPanel>
 		);
 	}
 	const chosen = item.chosen ? item.options.find((entry) => entry.optionId === item.chosen) : undefined;
@@ -149,6 +155,69 @@ export function Permission({ item, tool, docked = false }: { item: Extract<Conve
 	const diffs = tool?.content.flatMap((content) => (content.type === 'diff' ? [content] : [])) ?? [];
 	const plan = (tool?.rawInput as { plan?: unknown } | null)?.plan;
 	const texts = tool?.content.flatMap((content) => (content.type === 'content' && content.content.type === 'text' && content.content.text && content.content.text !== what ? [content.content.text] : [])) ?? [];
+	// Over the input (OpenChamber's PermissionDock and PermissionCard): 需要权限, the tool at the header's end; what it
+	// would do in a code tile, its change, what it says of it; 拒绝 at the left, 总是允许 and 允许 at the right.
+	if (docked && !item.chosen) {
+		const allow = item.options.find((option) => option.kind === 'allow_once') ?? item.options.find((option) => option.kind.startsWith('allow'));
+		const always = item.options.find((option) => option.kind === 'allow_always');
+		const rejects = item.options.filter((option) => option.kind.startsWith('reject'));
+		const others = item.options.filter((option) => option !== allow && option !== always && !rejects.includes(option));
+		const choice = (option: (typeof item.options)[number], look: string, icon?: React.ReactNode) => (
+			<button key={option.optionId} type="button" className={`oc-button ${look} ${option.kind.startsWith('allow') ? 'is-allow' : 'is-reject'}`} title={option.name} disabled={answered} onClick={(event) => event.nativeEvent.isTrusted && send(option.optionId)}>
+				{answered && option === allow ? <Loader2 className="animate-spin" aria-hidden /> : icon}
+				<span className="oc-button-words">{PERMISSION_NAMES[option.kind] ?? option.name}</span>
+			</button>
+		);
+		return (
+			<DockPanel
+				ref={card}
+				className="ai-permission"
+				aria-label={t('需要权限')}
+				data-asking={item.id}
+				tabIndex={-1}
+				onKeyDown={onKeyDown}
+				{...handlers}
+				mark={<CircleHelp className="is-mark" aria-hidden />}
+				title={t('需要权限')}
+				count={place}
+				folded={folded}
+				onFold={() => setFolded(!folded)}
+				end={
+					<span className="oc-floating-panel-tool">
+						<SquareTerminal aria-hidden />
+						<span>{tool?.title || item.title || t('这一步')}</span>
+					</span>
+				}
+			>
+				<div className="oc-floating-panel-body">
+					<p className="ai-permission-ask">{t('要允许它这么做吗？')}</p>
+					<code className="ai-permission-what">{what}</code>
+					{(diffs.length > 0 || typeof plan === 'string' || texts.length > 0) && (
+						<div className="ai-permission-detail">
+							{diffs.map((diff, at) => (
+								<Diff key={at} path={diff.path} before={diff.oldText ?? ''} after={diff.newText} line={diff.line} />
+							))}
+							{typeof plan === 'string' ? <Markdown className="ai-tool-text" text={plan} /> : texts.map((text, at) => <Markdown key={at} className="ai-tool-text" text={text} />)}
+						</div>
+					)}
+					{/* What 总是 means here, as the agent words it (for this command, for this folder…). */}
+					<ul className="ai-permission-notes">
+						{item.options.filter((option) => option.kind.endsWith('_always') && option.name && option.name !== PERMISSION_NAMES[option.kind]).map((option) => (
+							<li key={option.optionId}>{`${PERMISSION_NAMES[option.kind]}：${option.name}`}</li>
+						))}
+					</ul>
+				</div>
+				<div className="oc-floating-panel-actions ai-permission-choices">
+					{rejects.map((option) => choice(option, 'is-danger', <X aria-hidden />))}
+					<span className="ai-keys-hint">{t('回车允许 · Esc 拒绝')}</span>
+					<span className="oc-spacer" />
+					{others.map((option) => choice(option, 'is-outline'))}
+					{always && choice(always, 'is-outline', <ShieldCheck aria-hidden />)}
+					{allow && choice(allow, 'is-primary', <Check aria-hidden />)}
+				</div>
+			</DockPanel>
+		);
+	}
 	return (
 		<div ref={card} className={`ai-permission${item.chosen ? ' is-answered' : ''}`} data-asking={docked ? item.id : undefined} tabIndex={-1} onKeyDown={onKeyDown} {...handlers}>
 			<p className="ai-permission-ask">{t('要允许它这么做吗？')}</p>
@@ -191,9 +260,11 @@ type Choice = { const: string; title?: string; description?: string };
  * A question it asks (Claude Code's AskUserQuestion, as an ACP form): each field a row of choices (one, or several), or
  * words; a field `…_custom` the words of one's own for the question before it. Answered, what was chosen, in a line.
  */
-export function Question({ item, docked = false }: { item: Extract<ConversationItem, { kind: 'question' }>; docked?: boolean }) {
+export function Question({ item, docked = false, place }: { item: Extract<ConversationItem, { kind: 'question' }>; docked?: boolean; place?: string }) {
 	const { conversation, actions } = useItems();
 	const [values, setValues] = useState<Record<string, unknown>>({});
+	/** Folded to its header (the dock's ⌃/⌄). */
+	const [folded, setFolded] = useState(false);
 	const [sent, setSent] = useState(false);
 	const card = useRef<HTMLDivElement>(null);
 	const alive = useAlive();
@@ -283,8 +354,8 @@ export function Question({ item, docked = false }: { item: Extract<ConversationI
 			}
 		}
 	};
-	return (
-		<div ref={card} className="ai-question" role="group" aria-label={item.message} data-asked={docked ? undefined : item.id} data-asking={docked ? item.id : undefined} tabIndex={-1} onKeyDown={onKeyDown} {...handlers}>
+	const body = (
+		<>
 			<p className="ai-question-ask">{item.message}</p>
 			{fields.map(([key, field]) => {
 				const choices: Choice[] = field.oneOf ?? field.items?.anyOf ?? [];
@@ -316,6 +387,8 @@ export function Question({ item, docked = false }: { item: Extract<ConversationI
 											}}
 										>
 											<span className="ai-question-choice">
+												{/* A radio, or a box where several are chosen (FormFieldControl.tsx). */}
+												<span className={`ai-question-radio${several ? ' is-box' : ''}`} aria-hidden />
 												{at < 9 && <kbd className="ai-question-key">{at + 1}</kbd>}
 												{shown.label}
 												{shown.recommended && <span className="ai-question-tag">{t('推荐')}</span>}
@@ -341,6 +414,47 @@ export function Question({ item, docked = false }: { item: Extract<ConversationI
 					</div>
 				);
 			})}
+		</>
+	);
+	if (docked) {
+		// Over the input (OpenChamber's FormDock): AI 问你 and how many questions; the fields; 跳过 at the left, 回答 at the right.
+		const count = fields.filter(([key]) => !own(key)).length;
+		return (
+			<DockPanel
+				ref={card}
+				className="ai-question"
+				role="group"
+				aria-label={item.message}
+				data-asking={item.id}
+				tabIndex={-1}
+				onKeyDown={onKeyDown}
+				{...handlers}
+				mark={<CircleHelp className="is-mark is-question" aria-hidden />}
+				title={t('AI 问你')}
+				count={place ?? (count > 1 ? t('{count} 个问题', { count }) : undefined)}
+				folded={folded}
+				onFold={() => setFolded(!folded)}
+			>
+				<div className="oc-floating-panel-body">{body}</div>
+				<div className="oc-floating-panel-actions ai-question-actions">
+					<button type="button" className="oc-button" disabled={!waiting} onClick={() => answer({ action: 'decline' })}>
+						{t('跳过')}
+					</button>
+					{/* Why 回答 cannot be pressed yet: an empty answer reaches the AI as `undefined`. */}
+					{waiting && !ready && <span className="ai-question-need">{t('先选一个，或者自己写一句')}</span>}
+					<span className="ai-keys-hint">{t('数字选 · ↑↓ 移动 · 回车确定 · ⌘↩ 回答 · Esc 跳过')}</span>
+					<span className="oc-spacer" />
+					<button type="button" className="oc-button is-primary is-answer" disabled={!waiting || !ready} title={ready ? undefined : t('先选一个，或者自己写一句')} onClick={() => ready && answer({ action: 'accept', content: ready })}>
+						{sent ? <Loader2 className="animate-spin" aria-hidden /> : <Check aria-hidden />}
+						{t('回答')}
+					</button>
+				</div>
+			</DockPanel>
+		);
+	}
+	return (
+		<div ref={card} className="ai-question" role="group" aria-label={item.message} data-asked={item.id} tabIndex={-1} onKeyDown={onKeyDown} {...handlers}>
+			{body}
 			<div className="ai-question-actions">
 				<button type="button" className="is-answer" disabled={!waiting || !ready} title={ready ? undefined : t('先选一个，或者自己写一句')} onClick={() => ready && answer({ action: 'accept', content: ready })}>
 					{t('回答')}

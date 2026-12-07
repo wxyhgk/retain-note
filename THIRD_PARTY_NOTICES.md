@@ -729,7 +729,7 @@ emoji 选择器用 npm 包 emoji-mart 5.6.0 和 @emoji-mart/data 1.2.1（<https:
 
 ## OpenChamber
 
-<https://github.com/openchamber/openchamber>（2026-12-07 的 main，`90d5c41`），MIT License，Copyright (c) 2025 Bohdan Triapitsyn。AI 部分（左栏的对话列表、面板里的对话）照它的 `packages/ui/src/components/session`、`components/chat` 画（2026-12-08，作者：「前端的 AI 部分直接抄 … openchamber」）：搬它组件的结构、Tailwind 类（换成 RetainNote 的 CSS 和颜色）、交互和小的纯函数，数据仍是 RetainNote 自己的（`@blog/agent-protocol/conversation.ts`），没有搬它的 OpenCode 客户端、store 和服务器。图标是 lucide 里最接近的。旁边写着 `From OpenChamber: packages/ui/src/<路径>`。
+<https://github.com/openchamber/openchamber>（2026-12-07 的 main，`90d5c41`），MIT License，Copyright (c) 2025 Bohdan Triapitsyn。AI 部分（左栏的对话列表、面板里的对话、输入框和上方的卡片、面板顶栏）照它的 `packages/ui/src/components/session`、`components/chat` 画（2026-12-08，作者：「前端的 AI 部分直接抄 … openchamber」）：搬它组件的结构、Tailwind 类（换成 RetainNote 的 CSS 和颜色）、交互和小的纯函数，数据仍是 RetainNote 自己的（`@blog/agent-protocol/conversation.ts`），没有搬它的 OpenCode 客户端、store 和服务器。图标是 lucide 里最接近的。旁边写着 `From OpenChamber: packages/ui/src/<路径>`。
 
 | RetainNote 里的文件 | OpenChamber 里的来源 |
 |---|---|
@@ -747,6 +747,12 @@ emoji 选择器用 npm 包 emoji-mart 5.6.0 和 @emoji-mart/data 1.2.1（<https:
 | `src/retainnote/ai/panel/PromptNavigator.tsx`（`PromptNavigatorRail` 右上角的跳转、`ScrollToBottomButton` ↓ 胶囊）、`ai-panel.css` 的 `.ai-rail*`、`.ai-latest*` | `components/chat/components/PromptNavigatorRail.tsx`、`components/ScrollToBottomButton.tsx`、`styles/typography.css`（`.oc-prompt-navigator`） |
 | `src/retainnote/ai/panel/TurnChrome.tsx` 的 `RunningClock`（状态胶囊）、`AnswerDetails`（回答下面先说谁答的） | `components/chat/StatusRow.tsx`、`message/parts/WorkingPlaceholder.tsx`、`message/body/AssistantTurnFooter.tsx` |
 | `src/retainnote/ai/panel/Items.tsx` 的 `User`、`SaidAt`（你说的话：右边的气泡，下面时间、回退、复制）、`Failed`（出错的卡片）、`Compaction` 和提示、停下的那一行；`ai-panel.css` 的 `.ai-bubble`、`.ai-user-actions`、`.ai-failed`、`.ai-notice`、`.ai-stop`、`.ai-compaction` | `components/chat/ChatMessage.tsx`、`message/body/UserMessageBody.tsx`、`SessionErrorNotice.tsx`、`engine/native/rows/timelineNotice.ts` |
+| `src/retainnote/ai/panel/Composer.tsx`、`composer.css`（AI 面板的输入框：一个凸起的框，框顶的行（状态、目标、排队），附带的东西（标签、引用），输入，底栏左边附件、右边 AI / 模型 / 思考强度和圆形发送键；@ 和 / 的列表） | `components/chat/ChatInput.tsx`、`chat/composer/input/renderComposerForm.tsx`、`chat/composer/ui/ComposerFooter.tsx`、`ComposerActionButtons.tsx`、`ComposerAttachmentControls.tsx`、`ComposerContextRows.tsx`、`ComposerFloatingPanel.tsx`、`GlassPopupMotion.tsx`、`chat/ComposerStatusStrip.tsx`、`QueuedMessagesStrip.tsx`、`SessionGoalRow.tsx`、`CommandAutocomplete.tsx`、`FileMentionAutocomplete.tsx`、`FileAttachment.tsx`（`ActiveEditorFileSuggestion`）；样式照 `styles/design-system.css`（`.oc-surface-floating`、`.oc-composer-surface`、`.oc-action-disc`、`.oc-glass-popover`、`.oc-composer-row`、`.oc-tile`） |
+| `src/retainnote/ai/panel/Docks.tsx`（`DockPanel`）、`AskingItems.tsx`（输入框上方的「需要权限」「AI 问你」）、`PlanCard.tsx`（放进它的面板） | `components/chat/PermissionDock.tsx`、`PermissionCard.tsx`（`PermissionActions`）、`FormDock.tsx`、`FormFieldControl.tsx`、`chat/composer/ui/ComposerFloatingPanel.tsx` |
+| `src/retainnote/ai/panel/ModelMenu.tsx`（`EffortMenu`、模型按钮和选模型的框）、`AskAlso.tsx`（选 AI 的按钮） | `components/chat/ModelControls.tsx`、`components/model-picker/ModelPickerList.tsx` |
+| `src/retainnote/ai/panel/AiPanel.tsx`（面板顶栏：标题和下面一行灰字、右边的图标按钮、用了多少上下文的圆圈） | `components/layout/Header.tsx`、`HeaderSessionActionsMenuItems.tsx`、`HeaderContextUsage.tsx`、`headerIconButtonClass.ts` |
+| `src/retainnote/ai/panel/Welcome.tsx`（还没说话时） | `components/chat/ChatEmptyState.tsx`、`DraftPresetChips.tsx` |
+| `src/retainnote/ai/panel/RetryNotice.tsx`（等待重试） | `components/chat/StatusRow.tsx`、`message/parts/WorkingPlaceholder.tsx` 的重试那一行 |
 
 ```
 MIT License

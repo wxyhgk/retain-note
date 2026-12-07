@@ -4,6 +4,8 @@ import { createPortal } from 'react-dom';
 import { Ellipsis, History, ListChecks, Maximize2, NotebookPen, PanelRight, PictureInPicture2, Settings2, SquarePen, UsersRound, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
+import { cn } from '@retainnote/lib/utils';
+import type { Conversation } from '@blog/agent-protocol/conversation.ts';
 import { useStore, type Store } from '../../common/store';
 import { assistant, loadAssistant } from '../../common/assistant';
 import { channelName } from '../../common/inbox';
@@ -58,14 +60,17 @@ function AssistantTitle() {
 	);
 }
 
-/** The conversation's title (the whole of it on hover), and the AI it is with. */
+/**
+ * The conversation's title (the whole of it on hover), and under it, small and muted, what it runs on (as OpenChamber's
+ * header has its session's title over its project).
+ */
 function Title({ state }: { state: PanelState }) {
 	const { conversation: assistantChat } = useStore(assistant);
 	if (state.conversation && state.conversation.id === assistantChat) return <AssistantTitle />;
 	// One of before being opened, not yet read: not 新对话 meanwhile (its title comes with it).
 	const title = state.conversation?.title || (state.opening ? '' : t('新对话'));
 	return (
-		<>
+		<span className="ai-head-names">
 			<span className="ai-title" title={title}>
 				{title}
 			</span>
@@ -76,14 +81,48 @@ function Title({ state }: { state: PanelState }) {
 						: t('群聊 · {count} 个 AI', { count: state.conversation.groupChat.members.length })
 					: state.conversation?.service ?? ''}
 			</span>
-		</>
+		</span>
+	);
+}
+
+/** How full its context is getting near: past this, it is said, with /compact (where it has it) to make room. */
+const NEARLY_FULL = 0.8;
+/** Past this, the ring amber (HeaderContextUsage.tsx's tones: muted, then amber, then red). */
+const FILLING = 0.6;
+
+/**
+ * How much of its context is used, as a ring and a percentage in the panel's bar; the numbers (and what it cost) said
+ * as the pointer rests on it. Nearly full, the ring red and, clicked, /compact in the input.
+ */
+// From OpenChamber: packages/ui/src/components/layout/HeaderContextUsage.tsx (adapted: the RetainNote's usage, /compact).
+function Usage({ used, canCompact, onCompact, ...attrs }: UiAttrs & { used: NonNullable<Conversation['usage']>; canCompact: boolean; onCompact(): void }) {
+	const share = Math.min(1, used.used / used.size);
+	const full = share >= NEARLY_FULL;
+	const size = (tokens: number) => (tokens >= 1_000_000 ? `${+(tokens / 1_000_000).toFixed(1)}M` : `${Math.round(tokens / 1000)}k`);
+	const detail = [
+		t('上下文用了 {used} / {size}（{share}%）', { used: size(used.used), size: size(used.size), share: Math.round(share * 100) }),
+		used.cost ? t('这次对话花了 ${amount}', { amount: used.cost.amount.toFixed(2) }) : '',
+		full ? (canCompact ? t('快满了：点一下用 /compact 压缩') : t('快满了：可以新开一个对话')) : '',
+	].filter(Boolean).join('\n');
+	const ring = 2 * Math.PI * 6;
+	return (
+		<button {...attrs} type="button" className={cn('ai-usage-ring', full && 'is-full')} data-tone={full ? 'critical' : share >= FILLING ? 'warn' : 'safe'} title={detail} aria-label={detail} onClick={() => full && canCompact && onCompact()}>
+			<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden>
+				<circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeOpacity="0.2" strokeWidth="2" />
+				<circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray={`${share * ring} ${ring}`} transform="rotate(-90 8 8)" strokeLinecap="round" />
+			</svg>
+			<span>{Math.round(share * 100)}%</span>
+		</button>
 	);
 }
 
 /**
- * As Notion's AI: where it is shown, its conversations, a new one; the rest under ···. Whole in the middle (`whole`):
+ * The bar's actions, as OpenChamber's header has them (layout/Header.tsx: quiet 24px icons at its end): how full the
+ * context is, where it is shown, its conversations, a new one; the rest under ···. Whole in the middle (`whole`):
  * where it is shown under ··· (显示方式 ›), the bar being the window's.
  */
+// From OpenChamber: packages/ui/src/components/layout/Header.tsx, HeaderSessionActionsMenuItems.tsx (adapted: the
+// RetainNote's actions and menu, in slots).
 function Actions({ state, actions, whole = false }: { state: PanelState; actions: PanelActions; whole?: boolean }) {
 	const [groupMembers, setGroupMembers] = useState<string[]>([]);
 	const button = (attrs: UiAttrs, label: string, Icon: LucideIcon, onClick: (event: MouseEvent<HTMLButtonElement>) => void, hint = label) => (
@@ -92,6 +131,8 @@ function Actions({ state, actions, whole = false }: { state: PanelState; actions
 		</button>
 	);
 	const said = state.items.some((item) => item.kind === 'user');
+	const used = state.conversation?.usage;
+	const canCompact = Boolean(state.conversation?.commands.some((entry) => entry.name === 'compact'));
 	return (
 		// A slot (slots/Slot.tsx): the panel's buttons by their ids, what plugins and 改装 put beside them, hid or replaced.
 		<div className="pane-actions" data-slot="ai.panel.header">
@@ -99,6 +140,7 @@ function Actions({ state, actions, whole = false }: { state: PanelState; actions
 				name="ai.panel.header"
 				props={{ conversation: state.conversation?.id ?? null, title: state.conversation?.title ?? '' }}
 				builtins={[
+					...(used && used.size > 0 ? [{ id: 'ai.header.usage', order: 10, render: (attrs: UiAttrs) => <Usage {...attrs} used={used} canCompact={canCompact} onCompact={() => actions.ask('/compact')} /> }] : []),
 					...(!whole ? [{ id: 'ai.header.layout', order: 20, render: (attrs: UiAttrs) => button(attrs, t('显示方式'), state.full ? Maximize2 : state.floating ? PictureInPicture2 : PanelRight, (event) => actions.layout(event.currentTarget), t('显示方式：侧栏、悬浮、全屏')) }] : []),
 					{ id: 'ai.header.history', order: 30, render: (attrs: UiAttrs) => button(attrs, t('对话记录'), History, (event) => actions.history(event.currentTarget)) },
 					{ id: 'ai.header.new', order: 40, render: (attrs: UiAttrs) => button(attrs, t('新对话'), SquarePen, actions.newConversation) },

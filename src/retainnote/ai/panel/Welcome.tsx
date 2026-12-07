@@ -11,7 +11,8 @@ import { chosenAI } from './panel-state';
 import { SlotItems } from '../../slots/Slot';
 
 /**
- * The AI panel with nothing said yet, after codeg's welcome (spacering-net/codeg, Apache-2.0: its WelcomeHero, quick
+ * The AI panel with nothing said yet, as OpenChamber's empty chat (packages/ui/src/components/chat/ChatEmptyState.tsx,
+ * DraftPresetChips.tsx; MIT, Copyright (c) 2025 Bohdan Triapitsyn), before that after codeg's welcome (spacering-net/codeg, Apache-2.0: its WelcomeHero, quick
  * actions' cards and agent pills; see THIRD_PARTY_NOTICES.md), in the RetainNote's black, white and grey, and kept
  * short: a greeting of the time of day; when the AI chosen cannot answer yet (pi with no key for its service, DeepSeek
  * not signed in), the ways to connect one; else three or four lines of what to ask, made for the author from their own
@@ -199,12 +200,20 @@ function Ideas({ ideas, making, ask, again }: { ideas: WelcomeIdea[]; making: bo
 	);
 }
 
+// From OpenChamber: packages/ui/src/components/chat/ChatEmptyState.tsx, DraftPresetChips.tsx (adapted: the RetainNote's
+// greeting, ideas and AIs; its look in composer.css).
 export function Welcome({ agent, agents, page: given = '', ask, choose, takeUp }: { agent: string; agents: Array<{ id: string; name: string }>; page?: string; ask(text: string): void; choose(agent: string): void; takeUp(agent: string, said: string): void }) {
 	const connected = useConnected(agent);
 	const page = usePage(given);
 	const { ideas, making, again } = useIdeas(agent, page, connected === true);
+	const named = agents.find((entry) => entry.id === agent);
 	return (
+		// OpenChamber's empty chat (ChatEmptyState.tsx: in the middle, its logo over a line, `gap-6`) with its draft's
+		// heading (`text-2xl font-normal`) and preset chips: here the AI's own logo, in its colours.
 		<div className="ai-welcome">
+			<span className="ai-welcome-mark" aria-hidden>
+				<AgentLogo id={agent} name={named?.name ?? agent} />
+			</span>
 			<h2 className="ai-welcome-title">{greeting()}</h2>
 			{connected === false ? (
 				<>
