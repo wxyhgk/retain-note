@@ -11,7 +11,9 @@ import { assistantRoutes } from '../routes/assistant.mjs';
 
 test('a push that did not reach the phone uses none of the day’s: tried again soon after, it is not refused', async (t) => {
 	const directory = await mkdtemp(join(tmpdir(), 'retainnote-assistant-'));
-	t.after(() => rm(directory, { recursive: true, force: true }));
+	// Never failing (something of the test's may still be writing there; node:test skips the cleanups after one
+	// that throws, and what they close would keep the file's process going).
+	t.after(() => rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }).catch((error) => console.warn(`[test] ${error.message}`)));
 	const results = ['nowhere', 'again', 'refused', 'sent', 'sent'];
 	const sent = [];
 	const notifier = { addChannel() {}, send: async (notice) => (sent.push(notice), results.shift()) };
@@ -53,7 +55,9 @@ class Session {
 /** The assistant with the inbox, a notifier recording there, conversations kept in memory, the chat library's marks. */
 async function made(t, { settings = {}, placed = {}, inbox = new NoticeInbox() } = {}) {
 	const directory = await mkdtemp(join(tmpdir(), 'retainnote-assistant-'));
-	t.after(() => rm(directory, { recursive: true, force: true }));
+	// Never failing (something of the test's may still be writing there; node:test skips the cleanups after one
+	// that throws, and what they close would keep the file's process going).
+	t.after(() => rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }).catch((error) => console.warn(`[test] ${error.message}`)));
 	const settingsFile = join(directory, 'settings.json');
 	await writeFile(settingsFile, JSON.stringify(settings));
 	const notifier = new Notifier({ settingsFile, inbox });

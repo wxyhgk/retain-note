@@ -58,7 +58,9 @@ test('rule extension routes wait for startup restore before listing', async (t) 
 
 test('[EXT-04] desktop approval hot-mounts reviewed bytes, reloads them and remembers revocation', async (t) => {
 	const root = await mkdtemp(join(tmpdir(), 'retainnote-rule-extension-'));
-	t.after(() => rm(root, { recursive: true, force: true }));
+	// Never failing (something of the test's may still be writing there; node:test skips the cleanups after one
+	// that throws, and what they close would keep the file's process going).
+	t.after(() => rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }).catch((error) => console.warn(`[test] ${error.message}`)));
 	const folder = join(root, 'rules');
 	const page = join(root, 'chats', 'a-conversation', 'index.md');
 	await mkdir(join(root, 'chats'), { recursive: true });

@@ -12,7 +12,9 @@ test('[SHELL-01] Pi bash can write its workspace while protected files and local
 	const { errors } = await SandboxManager.checkDependenciesAsync();
 	if (errors.length) return t.skip(errors.join(', '));
 	const root = await mkdtemp(join(tmpdir(), 'retainnote-shell-test-'));
-	t.after(() => rm(root, { recursive: true, force: true }));
+	// Never failing (something of the test's may still be writing there; node:test skips the cleanups after one
+	// that throws, and what they close would keep the file's process going).
+	t.after(() => rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }).catch((error) => console.warn(`[test] ${error.message}`)));
 	t.after(() => SandboxManager.reset());
 	const work = join(root, 'work');
 	await mkdir(work);

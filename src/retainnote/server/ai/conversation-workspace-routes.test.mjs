@@ -10,7 +10,9 @@ import { conversationRoutes } from '../routes/conversations.mjs';
 
 test('conversation creation accepts an article or registered repo workspace and defaults to the panel workspace policy', async (t) => {
 	const root = await mkdtemp(join(tmpdir(), 'retainnote-conversation-workspace-route-'));
-	t.after(() => rm(root, { recursive: true, force: true }));
+	// Never failing (something of the test's may still be writing there; node:test skips the cleanups after one
+	// that throws, and what they close would keep the file's process going).
+	t.after(() => rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }).catch((error) => console.warn(`[test] ${error.message}`)));
 	const blogRoot = join(root, 'blog');
 	const article = join(blogRoot, 'note-one');
 	const repo = join(root, 'repo');

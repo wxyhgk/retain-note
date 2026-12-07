@@ -56,7 +56,9 @@ async function retainnoteStandIn(t) {
 
 async function fixture(t, start = retainnoteStandIn) {
 	const folder = await mkdtemp(join(tmpdir(), 'retainnote-remote-'));
-	t.after(() => rm(folder, { recursive: true, force: true }));
+	// Never failing (something of the test's may still be writing there; node:test skips the cleanups after one
+	// that throws, and what they close would keep the file's process going).
+	t.after(() => rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }).catch((error) => console.warn(`[test] ${error.message}`)));
 	const retainnote = await start(t, folder);
 	const remote = new RemoteAccess({ settingsFile: join(folder, 'settings.json'), folder: join(folder, 'remote'), target: () => retainnote, port: 0, listenHost: '127.0.0.1' });
 	t.after(() => remote.stop());

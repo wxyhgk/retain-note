@@ -52,7 +52,9 @@ test('without Rust the terminal says how to get it', async () => {
 test('a terminal program that says something else first, or exits at once, is an error, not the server’s end', async (t) => {
 	const { mkdtemp, writeFile, chmod, rm } = await import('node:fs/promises');
 	const folder = await mkdtemp(join(tmpdir(), 'retainnote-terminal-'));
-	t.after(() => rm(folder, { recursive: true, force: true }));
+	// Never failing (something of the test's may still be writing there; node:test skips the cleanups after one
+	// that throws, and what they close would keep the file's process going).
+	t.after(() => rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }).catch((error) => console.warn(`[test] ${error.message}`)));
 	const chatty = join(folder, 'chatty');
 	await writeFile(chatty, '#!/bin/sh\necho "warning: something"\nsleep 5\n');
 	await chmod(chatty, 0o755);

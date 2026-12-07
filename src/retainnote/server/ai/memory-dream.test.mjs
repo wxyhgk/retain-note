@@ -332,7 +332,9 @@ async function writeNote(root, slug, text, ago = 0) {
 test('a run reads the notes changed since (the first time, a fortnight), the newest first, capped; huge ones only their start', async (t) => {
 	const model = await fakeModel(t, { proposals: [aboutMe, { ...aboutMe, file: 'projects/x.md', evidence: '这句笔记里没有' }] });
 	const root = await mkdtemp(join(tmpdir(), 'memory-dream-notes-'));
-	t.after(() => rm(root, { recursive: true, force: true }));
+	// Never failing (something of the test's may still be writing there; node:test skips the cleanups after one
+	// that throws, and what they close would keep the file's process going).
+	t.after(() => rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }).catch((error) => console.warn(`[test] ${error.message}`)));
 	const day = 24 * 60 * 60_000;
 	await writeNote(root, 'solvation', `---\ntitle: "溶剂化自由能"\ntags: [计算, 溶剂]\n---\n\n${NOTE_TEXT.split('\n\n').slice(1).join('\n\n')}\n`, 60_000);
 	await writeNote(root, 'old-note', '---\ntitle: "一个月前的"\n---\n\n很早以前写的。\n', 30 * day);

@@ -25,7 +25,9 @@ function fakeWatcher() {
 
 async function blog(t) {
 	const root = await mkdtemp(join(tmpdir(), 'retainnote-backups-'));
-	t.after(() => rm(root, { recursive: true, force: true }));
+	// Never failing (something of the test's may still be writing there; node:test skips the cleanups after one
+	// that throws, and what they close would keep the file's process going).
+	t.after(() => rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }).catch((error) => console.warn(`[test] ${error.message}`)));
 	for (const slug of ['shut', 'other']) {
 		await mkdir(join(root, slug));
 		await writeFile(join(root, slug, 'index.md'), `---\ntitle: ${slug}\n---\n\n作者写的原文。\n`);
@@ -81,7 +83,9 @@ test('a new article, or one gone, keeps nothing', async (t) => {
 
 test('with the blog’s own watcher: a file an AI writes is noticed, and what was there kept', async (t) => {
 	const root = await mkdtemp(join(tmpdir(), 'retainnote-backups-'));
-	t.after(() => rm(root, { recursive: true, force: true }));
+	// Never failing (something of the test's may still be writing there; node:test skips the cleanups after one
+	// that throws, and what they close would keep the file's process going).
+	t.after(() => rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }).catch((error) => console.warn(`[test] ${error.message}`)));
 	await mkdir(join(root, 'page'));
 	await writeFile(join(root, 'page', 'index.md'), '原文\n');
 	const history = new ArticleHistory(root);

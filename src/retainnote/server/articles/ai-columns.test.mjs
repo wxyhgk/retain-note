@@ -28,7 +28,9 @@ const COLUMNS = [
  */
 async function papers(t, { answer = (content) => `结论：${/标题：(.*)/u.exec(content)?.[1]}`, ready = true, columns = COLUMNS, wait = 20, atOnce } = {}) {
 	const project = await mkdtemp(join(tmpdir(), 'retainnote-ai-columns-'));
-	t.after(() => rm(project, { recursive: true, force: true }));
+	// Never failing (something of the test's may still be writing there; node:test skips the cleanups after one
+	// that throws, and what they close would keep the file's process going).
+	t.after(() => rm(project, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }).catch((error) => console.warn(`[test] ${error.message}`)));
 	const blogRoot = join(project, 'blog');
 	await mkdir(blogRoot);
 	const settingsFile = join(project, 'settings.json');

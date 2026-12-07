@@ -11,7 +11,9 @@ import { CapabilityRegistry } from './registry.mjs';
 
 test('[AUTH-03] [AUDIT-01] desktop grants can expire or be revoked and audit metadata survives restart', async (t) => {
 	const folder = await mkdtemp(join(tmpdir(), 'retainnote-capability-audit-'));
-	t.after(() => rm(folder, { recursive: true, force: true }));
+	// Never failing (something of the test's may still be writing there; node:test skips the cleanups after one
+	// that throws, and what they close would keep the file's process going).
+	t.after(() => rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }).catch((error) => console.warn(`[test] ${error.message}`)));
 	const file = join(folder, 'audit.jsonl');
 	const capabilityAudit = new CapabilityAudit(file);
 	let now = Date.now();

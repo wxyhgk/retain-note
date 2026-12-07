@@ -74,7 +74,9 @@ test('a recent cursor catches up once, and a forgotten cursor needs a refresh', 
 
 test('a real folder reports what was written in it', { timeout: 5000 }, async (t) => {
 	const blog = await mkdtemp(join(tmpdir(), 'retainnote-watch-'));
-	t.after(() => rm(blog, { recursive: true, force: true }));
+	// Never failing (something of the test's may still be writing there; node:test skips the cleanups after one
+	// that throws, and what they close would keep the file's process going).
+	t.after(() => rm(blog, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }).catch((error) => console.warn(`[test] ${error.message}`)));
 	await mkdir(join(blog, 'note', 'assets'), { recursive: true });
 	const watcher = new BlogWatcher(blog, { delay: 50 });
 	t.after(() => watcher.close());
