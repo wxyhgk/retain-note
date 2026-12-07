@@ -4,7 +4,9 @@ import { request as httpRequest } from 'node:http';
 import { spawn } from 'node:child_process';
 import { resolve } from 'node:path';
 
-import { aiCodeVersion, agentHostFile, readAgentHostFile, running } from '../agent-host-file.mjs';
+import { rmSync, writeFileSync } from 'node:fs';
+
+import { aiCodeVersion, agentHostFile, agentHostQuitFile, readAgentHostFile, running } from '../agent-host-file.mjs';
 import { reviveCapabilityError } from '../capabilities/remote-package.mjs';
 import { cacheFolder } from '../own-names.mjs';
 import { AI_PREFIXES } from '../routes/ai-prefixes.mjs';
@@ -19,7 +21,7 @@ import { mainSideMethods } from './main-side-rpc.mjs';
  * answered (agent-process/main-side-rpc.mjs, at /rpc/…, with the main side's token).
  *
  * A browser test's (`testing`) goes with its server: not on its own, stopped as the server stops. The author's is on its
- * own (`detached`): it outlives the main side being started again, and goes once RetainNote.app quits (agent-host.mjs).
+ * own (`detached`): it outlives the main side being started again, and goes once RetainNote.app quits (`quitting`).
  */
 
 /** Waited for at the start: a process that takes longer has failed. */
@@ -42,12 +44,11 @@ export function isAiAddress(pathname) {
  * @param {{
  *   projectRoot: string, privateRoot: string, testing: boolean,
  *   mainUrl: () => string | null,
- *   lifeline: string | null,
  *   main: Omit<Parameters<typeof mainSideMethods>[0], 'ai'>,
  *   warn: (message: string) => void,
  * }} options
  */
-export function agentProcess({ projectRoot, privateRoot, testing, mainUrl, lifeline, main, warn }) {
+export function agentProcess({ projectRoot, privateRoot, testing, mainUrl, main, warn }) {
 	const mainToken = randomUUID();
 	/** The AI's process now (`{ pid, url, token, version }`), once it is there. */
 	let host = null;
@@ -57,7 +58,8 @@ export function agentProcess({ projectRoot, privateRoot, testing, mainUrl, lifel
 	const restarts = [];
 	const ai = rpcClient(() => host, { patience: 30_000, revive: reviveCapabilityError });
 	const served = rpcServer({ token: mainToken, methods: mainSideMethods({ ...main, ai }) });
-	const here = () => ({ url: mainUrl(), token: mainToken, pid: process.pid, lifeline });
+	const quitFile = agentHostQuitFile(privateRoot);
+	const here = () => ({ url: mainUrl(), token: mainToken, pid: process.pid, quitFile: testing ? null : quitFile });
 
 	/**
 	 * The one running, if it answers and its main side is gone (this one started again): told where the main side is now.
@@ -133,6 +135,8 @@ export function agentProcess({ projectRoot, privateRoot, testing, mainUrl, lifel
 		aiSide: aiSideClient(ai),
 		/** Started, or gone on with, once the main side listens (its address known). */
 		async start() {
+			// Said by a RetainNote.app that quit before: done with (the AI then went, or there was none).
+			rmSync(quitFile, { force: true });
 			await bringUp();
 			watching = setInterval(() => {
 				if (stopped || without || !host || running(host.pid)) return;
@@ -174,6 +178,18 @@ export function agentProcess({ projectRoot, privateRoot, testing, mainUrl, lifel
 			if (!withAi || !host) return;
 			void ai.call('shutdown', 'the main side stopped').catch(() => {});
 			if (child && child.exitCode === null) setTimeout(() => child?.kill('SIGTERM'), 2000).unref();
+		},
+		/**
+		 * RetainNote.app quitting (this server's stdin closed): the AI's process told to go too, once this is gone. Written
+		 * at once (the server is about to end), read by the AI's process (agent-host.mjs).
+		 */
+		quitting() {
+			if (testing) return;
+			try {
+				writeFileSync(quitFile, String(process.pid));
+			} catch {
+				// The cache folder gone: the AI's process goes once the main side has been away too long.
+			}
 		},
 		/** Ended and started again (its code changed): what its conversations were at gone on with (goOnAfterRestart). */
 		async restart() {

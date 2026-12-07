@@ -32,7 +32,6 @@ async function mainSide(t, privateRoot) {
 		privateRoot,
 		testing: true,
 		mainUrl: () => url,
-		lifeline: null,
 		main: { capabilities, articles: { list: async () => [], read: async () => null, readMacros: async () => ({ macros: {} }) }, repositories: { list: async () => [] }, toReview: null },
 		warn: () => {},
 	});

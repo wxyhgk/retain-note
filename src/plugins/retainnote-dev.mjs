@@ -1,4 +1,4 @@
-import { watch } from 'node:fs';
+import { fstatSync, watch } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { dirname, resolve, sep } from 'node:path';
 import { ArticleFiles } from '../retainnote/server/articles/article-files.mjs';
@@ -95,6 +95,15 @@ function sayWhyItEnds() {
 	process.stdin.prependListener?.('end', () => say('stdin 关了（RetainNote.app 退出了？）')); // i18n-ignore: developer log
 	process.on('uncaughtExceptionMonitor', (error) => say(`没接住的错误：${error?.stack ?? error}`)); // i18n-ignore: developer log
 	process.once('exit', (code) => say(`退出码 ${code}`)); // i18n-ignore: developer log
+}
+
+/** Whether the file descriptor `fd` is a pipe (RetainNote.app's stdin, not a terminal's or /dev/null). */
+function isFifo(fd) {
+	try {
+		return fstatSync(fd).isFIFO();
+	} catch {
+		return false;
+	}
 }
 
 function deferred() {
@@ -269,12 +278,13 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 				privateRoot,
 				testing: Boolean(testBlogRoot),
 				mainUrl: ownUrl,
-				// The file that says this server runs: gone (RetainNote.app quit, or it ended on its own), the AI's process goes too.
-				lifeline: testBlogRoot ? null : resolve(server.config.root, '.retainnote-cache', 'server.json'),
 				main: { capabilities, articles, repositories, toReview },
 				warn: warnAi,
 			});
 			const ai = inProcess ?? aiProcess.aiSide;
+			// RetainNote.app quitting (it started this server, `desktopReview`, its stdin a pipe from it, now closed): the AI's
+			// process goes too. Stopped any other way (by hand, to start it again), it stays, and the next server goes on with it.
+			if (aiProcess && desktopReview && isFifo(0)) process.stdin.once('end', () => aiProcess.quitting());
 			approveCapability = ai.approveCapability;
 			const appCapabilities = new AppCapabilities(capabilities, { miniApps, projectApps, appData });
 			const syncApp = (id, app) => {

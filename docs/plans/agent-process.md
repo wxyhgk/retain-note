@@ -124,7 +124,7 @@ Claude Code、Codex 这些 AI 本身已经是子进程（ACP 适配器），但�
 - AI 进程：`src/retainnote/agent-host.mjs`。自己造设置、资料库、`assembleAi`、只挂 AI 路由的 `RetainNoteApi`；`MainSide` 是 HTTP 版的（`ai/main-side-client.mjs`），给主进程调的在 `ai/ai-side-rpc.mjs`。
 - 主进程：`server/agent-process/launcher.mjs` 起 AI 进程或接上已有的（`agent-host.json`），每 3 秒看一眼，没了就再起（5 分钟内最多 3 次）；`AI_PREFIXES` 下的请求原样转过去（流式的也是），给 AI 调的方法在 `agent-process/main-side-rpc.mjs`，`AiSide` 是 HTTP 版的（`agent-process/ai-side-client.mjs`）。`RETAINNOTE_AI_PROCESS=0` 时还在一个进程里。
 - 能力：注册表在主进程。AI 的三项能力以「远程包」注册（`capabilities/remote-package.mjs`：描述过去，执行和控制节点的映射调回 AI 进程）；为此注册表里映射和 `canWrite` 改成可以是 promise。调用的上下文不过进程：AI 那边留着，主进程拿到的是描述和引用（`ai/remote-registry.mjs` 的 `callContexts`），要批准、要判断还能不能写，凭引用回 AI 进程问。主进程自己起的上下文（改装的 MCP 工具），AI 那边按对话 id 重新造。
-- 生命周期：浏览器测试的 AI 进程跟着服务器停；作者的是独立的（`detached`），服务器重启时留着，`server.json` 没了（app 退出）就退，服务器没了又一直不回来，10 分钟后退（有对话在答就一直等）。代码版本（AI 一侧文件的哈希）对不上时，服务器在日志里说；`npm run retainnote:restart-ai` 重启 AI 进程。
+- 生命周期：浏览器测试的 AI 进程跟着服务器停；作者的是独立的（`detached`），服务器重启时留着；RetainNote.app 退出时（服务器带 `--desktop-review` 起、标准输入是 App 的管道，管道一关）服务器写下 `agent-host.quit`，AI 进程看到就退；服务器没了又一直不回来，10 分钟后退（有对话在答就一直等）。起初用「`server.json` 还在不在」来分，不行：Vite 收到 SIGTERM 也是正常退出、删掉 `server.json`，重启也被当成了 app 退出（合进 main 后重启 4321 时发现）。代码版本（AI 一侧文件的哈希）对不上时，服务器在日志里说；`npm run retainnote:restart-ai` 重启 AI 进程。
 - 测：`agent-process/agent-process.test.mjs`：对话正在回答时把主进程换一个，接上的是同一个 AI 进程、AI 的能力重新注册进新的注册表、回答完整收到、没有「被打断」的提示；最后 AI 进程跟着测试服务器停。`rpc.test.mjs` 测通信。
 
 ### 第 3 期：量了再说

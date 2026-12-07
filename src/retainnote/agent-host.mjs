@@ -31,16 +31,17 @@ import { EmbeddingSettings } from './server/semantic/embedding-settings.mjs';
  *
  *     node src/retainnote/agent-host.mjs
  *
- * with RETAINNOTE_AGENT_HOST_ROOT (the code's folder) and RETAINNOTE_AGENT_HOST_MAIN (`{ url, token, pid, lifeline }`:
- * where the main side is, and the file that says it runs: server.json, none for a browser test's).
+ * with RETAINNOTE_AGENT_HOST_ROOT (the code's folder) and RETAINNOTE_AGENT_HOST_MAIN (`{ url, token, pid, quitFile }`:
+ * where the main side is, and the file it writes as RetainNote.app quits: none for a browser test's, whose AI goes with
+ * its server).
  *
  * It answers the AI's addresses (routes/ai-index.mjs) as the main side passes them on, and the main side's calls
- * (ai/ai-side-rpc.mjs), each with its token; it says where it is in agent-host.json. The main side gone: if its file is
- * gone too (RetainNote.app quit, or it ended on its own), this goes too; if its file is there (it is being started
- * again), this waits for the next one, a while.
+ * (ai/ai-side-rpc.mjs), each with its token; it says where it is in agent-host.json. The main side gone: if it said
+ * RetainNote.app quit (its quit file), this goes too; else it is being started again, and this waits for the next one,
+ * a while (as long as a conversation is at work).
  */
 
-/** The main side gone with its file still there: waited for this long, longer while a conversation is at work. */
+/** The main side gone without saying RetainNote.app quit: waited for this long, longer while a conversation is at work. */
 const MAIN_AWAY = 10 * 60_000;
 /** How often the main side is looked at. */
 const LOOK_EVERY = 2000;
@@ -170,7 +171,7 @@ server.listen(0, '127.0.0.1', () => {
 	console.log(`RetainNote AI: http://127.0.0.1:${port}/ (pid ${process.pid})`);
 });
 
-// The main side looked at: gone with its file, or gone too long, this goes too.
+// The main side looked at: gone as RetainNote.app quit, or gone too long, this goes too.
 let awaySince = null;
 setInterval(() => {
 	if (stopping || !mainAt) return;
@@ -178,7 +179,12 @@ setInterval(() => {
 		awaySince = null;
 		return;
 	}
-	if (!mainAt.lifeline || !existsSync(mainAt.lifeline)) return shutdown('the main side ended');
+	// A browser test's: it goes with its server.
+	if (!mainAt.quitFile) return shutdown('the main side ended');
+	if (existsSync(mainAt.quitFile)) {
+		rmSync(mainAt.quitFile, { force: true });
+		return shutdown('RetainNote.app quit');
+	}
 	awaySince ??= Date.now();
 	const atWork = ai.parts.conversations.live().some((summary) => summary.state === 'running' || summary.state === 'starting');
 	if (!atWork && Date.now() - awaySince > MAIN_AWAY) shutdown('the main side has been away too long');

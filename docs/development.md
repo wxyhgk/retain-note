@@ -175,7 +175,7 @@ RetainNote 的前端通过 `/api/retainnote/*` 和后端说话，这些接口只
 **AI 进程**：AI 这一侧默认跑在单独的进程里（`src/retainnote/agent-host.mjs`），由服务器起（`server/agent-process/launcher.mjs`）：
 - 重启服务器（4321）不打断 AI 对话：新起的服务器找到还在跑的 AI 进程（笔记文件夹的 `.retainnote-cache/agent-host.json`），接着用。
 - 改了 AI 一侧的代码（`server/ai/`、`server/notify/`、`packages/agents/`、AI 的路由……），要重启 AI 进程才生效：`npm run retainnote:restart-ai`。没答完的照旧由「重启后接着做」补上。服务器发现 AI 进程跑的是旧代码，会在日志里说。
-- RetainNote.app 退出（`server.json` 没了）时 AI 进程跟着退；只是服务器重启（`server.json` 还在）时它等新的服务器，最多 10 分钟（有对话在答就一直等）。
+- RetainNote.app 退出时 AI 进程跟着退：服务器的标准输入（App 接过来的管道）一关，它写下 `.retainnote-cache/agent-host.quit`，AI 进程看到就退。别的方式停掉服务器（`kill`、Ctrl-C，都会经 Vite 正常退出、删掉 `server.json`），都当是重启：AI 进程等新的服务器，最多 10 分钟（有对话在答就一直等）。
 - 浏览器测试的服务器带着自己的 AI 进程，跟着它起、跟着它停。
 - 两边怎么互相调用：`server/rpc.mjs`（本机 HTTP，带令牌，不设超时）。AI 的地址（`AI_PREFIXES`）由服务器原样转给 AI 进程；能力注册表在服务器，AI 自己的三项能力以「远程包」注册进去（`capabilities/remote-package.mjs`）。
 - 设 `RETAINNOTE_AI_PROCESS=0`：AI 跟以前一样跑在服务器里（查问题时用）。
