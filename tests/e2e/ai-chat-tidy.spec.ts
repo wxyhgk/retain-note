@@ -123,8 +123,8 @@ async function walk(page: Page, where: Where, prefix: string): Promise<void> {
 	await scroller.evaluate((node) => node.scrollTo({ top: node.scrollHeight, behavior: 'instant' }));
 	const latest = view.locator('.ai-answer.is-latest');
 	const row = latest.locator('.ai-answer-row');
-	await expect(row.locator('[data-ui-id]')).toHaveCount(7);
-	expect(await row.locator(':scope > [data-ui-id]').evaluateAll((items) => items.map((item) => (item as HTMLElement).dataset.uiId))).toEqual(['ai.answer.copy', 'ai.answer.insert', 'ai.answer.fork', 'ai.answer.opinion', 'ai.answer.fold', 'ai.answer.details', 'ai.answer.changes']);
+	await expect(row.locator('[data-ui-id]')).toHaveCount(8);
+	expect(await row.locator(':scope > [data-ui-id]').evaluateAll((items) => items.map((item) => (item as HTMLElement).dataset.uiId))).toEqual(['ai.answer.copy', 'ai.answer.time', 'ai.answer.insert', 'ai.answer.fork', 'ai.answer.opinion', 'ai.answer.fold', 'ai.answer.details', 'ai.answer.changes']);
 	expect((await row.boundingBox())!.height).toBeLessThanOrEqual(26);
 	await expect(row.locator('.ai-usage-pill')).toHaveText('11.6M');
 	await expect(row.locator('.ai-answer-details')).toHaveAttribute('title', /消耗 11\.6M/u);

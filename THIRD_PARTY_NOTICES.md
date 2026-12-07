@@ -687,3 +687,15 @@ shares or publishes that content is responsible for respecting those licenses.
 emoji 的中文词（`src/retainnote/pages/header/emoji-zh.json`）取自 emojibase-data（<https://github.com/milesj/emojibase>，MIT License，Copyright (c) Miles Johnson），它的中文名和标签来自 Unicode CLDR（Unicode License v3，<https://www.unicode.org/license.txt>）。
 
 emoji 选择器用 npm 包 emoji-mart 5.6.0 和 @emoji-mart/data 1.2.1（<https://github.com/missive/emoji-mart>，MIT License，Copyright (c) Missive），随 RetainNote 安装，不从网上取；emoji 用系统字体画，没有用 Twemoji 的图。
+
+## Kettu
+
+<https://github.com/KettuAI/Kettu>（2026-12-06 拿来的 `c60518f7`），GNU Affero General Public License v3.0（<https://www.gnu.org/licenses/agpl-3.0.html>），Copyright (C) 2026 Amigoer。作者允许把它的代码拿进 RetainNote。下面这些是照它的代码改写的（每个文件、函数旁写着 `From Kettu: <它里面的路径>`），按 RetainNote 的界面重写；没有用 `src/renderer/src/components/affect/` 里的任何东西（affectUI 的文件，不在 AGPL 下），样子是 RetainNote 自己画的。
+
+| RetainNote 里的文件 | Kettu 里的来源 |
+|---|---|
+| `src/retainnote/ai/panel/queue-undo.ts`（排队的话 × 删掉后几秒内能撤销、⌘Z 也行、放回原来的位置；过了时间才放掉它的图片） | `src/renderer/src/features/session/queue-undo.ts`（Kettu 的队列在主机上，这里在面板里） |
+| `src/retainnote/ai/panel/ComposerGrip.tsx`、`composer-size.ts`（拖输入框上沿改高度、↑↓ 一步、Home 或双击恢复自动、记在浏览器里；和「展开」一起用） | `src/renderer/src/features/session/composer/resize-grip.tsx`、`composer/box-height.ts`、`src/renderer/src/stores/composer-height.ts` |
+| `src/retainnote/ai/panel/ColumnGrips.tsx`、`column-width.ts`、`ai-panel.css` 的 `.ai-column-grip`（AI 问答里对话那一栏两边的把手，拖一边另一边对称跟着，双击恢复，记在浏览器里） | `src/renderer/src/features/session/thread-width-grips.tsx`、`src/renderer/src/stores/thread-width.ts`、`src/renderer/src/styles/session.css` 开头 |
+| `src/retainnote/ai/panel/message-time.ts`（说话的时间：刚刚、12 分钟前、10月3日 14:05；一个每半分钟走一次的钟） | `src/renderer/src/features/session/entries/message-actions.tsx`（`Came`，只借了想法）、`src/renderer/src/lib/use-now.ts`（`makeClock`） |
+| `src/retainnote/ai/panel/plan-diff.ts` 的 `planDiff`（两版计划逐行比，没改的行数一数）、`PlanCard.tsx`（批准计划的卡片：先看改了什么、整个计划、复制、按 AI 给的选项走） | `src/renderer/src/features/session/entries/plan-diff.ts`（原样）、`entries/plan-card.tsx`（逻辑；卡片的样子没用 affectUI 的 ApprovalCard） |

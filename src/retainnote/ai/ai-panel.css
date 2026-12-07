@@ -60,7 +60,7 @@ button.ai-assistant-channel:hover { background: var(--retainnote-hover); color: 
 .ai-skeleton { display: flex; flex: 1; flex-direction: column; justify-content: flex-end; min-height: 0; }
 .ai-skeleton.is-over { position: absolute; inset: 0; z-index: 1; background: var(--ai-log-bg, var(--surface)); }
 .ai-skeleton-lines { box-sizing: border-box; display: flex; flex-direction: column; gap: 28px; width: 100%; padding: 16px 16px 24px; }
-.ai-pane.is-full .ai-skeleton-lines { width: min(100%, 820px); margin-right: auto; margin-left: auto; }
+.ai-pane.is-full .ai-skeleton-lines { width: min(100%, var(--ai-column)); margin-right: auto; margin-left: auto; }
 .ai-skeleton-turn { display: flex; flex-direction: column; gap: 10px; }
 .ai-skeleton-said, .ai-skeleton-line { display: block; height: 12px; border-radius: var(--retainnote-radius-pill); background: var(--retainnote-hover); animation: ai-skeleton-glow 1.4s ease-in-out infinite; }
 .ai-skeleton-said { align-self: flex-end; width: 38%; height: 34px; margin-bottom: 6px; border-radius: var(--retainnote-radius-lg); background: var(--retainnote-selected); }
@@ -177,6 +177,12 @@ button.ai-assistant-channel:hover { background: var(--retainnote-hover); color: 
 .ai-user-actions button { width: var(--retainnote-h-xs); height: var(--retainnote-h-xs); }
 .ai-user-actions button svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
 .ai-user:hover .ai-user-actions, .ai-user-actions:focus-within { opacity: 1; }
+/* When it was said (Items.tsx SaidAt), by Copy: quiet; under an answer only as the pointer is on it (its row is always
+   there under the latest). The whole date and time on hover. */
+.ai-message-time { display: inline-flex; flex: none; align-items: center; height: var(--retainnote-h-xs); padding: 0 6px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: default; }
+/* Hidden, out of the row altogether: no gap by Copy under the latest answer, and the row's own width (what its
+   container queries cut short at 340px) as it was. */
+.ai-answer:not(:hover) .ai-answer-row:not(:focus-within) .ai-message-time { display: none; }
 .ai-math-display { margin: 8px 0; overflow-x: auto; overflow-y: hidden; }
 
 /* A kind of step's icon in a row of words (a subagent's steps, a leave answered). */
@@ -332,6 +338,16 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .ai-status.is-error { color: var(--danger); }
 .ai-composer-box { position: relative; display: flex; flex-direction: column; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-lg); background: var(--surface); transition: border-color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-composer-box:focus-within { border-color: rgb(var(--gray)); }
+/*
+ * The grip on its top edge (ComposerGrip.tsx, after Kettu's prompt grip): dragged, the input's height; a short bar on
+ * the edge as it is pointed at, focused or dragged.
+ */
+.ai-composer-grip { position: absolute; z-index: 2; top: -4px; right: 24px; left: 24px; display: flex; height: 9px; align-items: center; justify-content: center; outline: none; cursor: row-resize; touch-action: none; user-select: none; }
+.ai-composer-grip::before { width: 40px; height: 3px; border-radius: var(--retainnote-radius-pill); background: rgb(var(--gray)); content: ''; opacity: 0; transform: scaleX(0.6); transition: opacity 200ms var(--retainnote-ease), transform 240ms var(--retainnote-ease); }
+.ai-composer-grip:hover::before { opacity: 0.5; transform: none; transition-delay: 90ms; }
+.ai-composer-grip:focus-visible::before { opacity: 0.6; transform: none; }
+.ai-composer-grip[data-dragging]::before { background: rgb(var(--gray-dark)); opacity: 0.9; transform: scale(1.08, 1.33); transition-delay: 0ms; }
+@media (prefers-reduced-motion: reduce) { .ai-composer-grip::before { transition: none; } }
 /* The first row: the chips, the paperclip and 插入 after them; at its right end, room for what is to come there (同时问
    几个 AI, .ai-composer-top-end). */
 .ai-composer-top { display: flex; align-items: flex-start; gap: 4px; padding: 8px 8px 0; }
@@ -501,7 +517,24 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .inline-ai-choice.is-current { background: var(--retainnote-selected); }
 
 /* Whole, in the middle (AI 问答): the same panel as in the side, its conversation at a reading width. */
-.ai-pane.is-full .ai-items, .ai-pane.is-full .ai-empty, .ai-pane.is-full .ai-composer, .ai-pane.is-full .ai-running-clock { box-sizing: border-box; width: min(100%, 820px); margin-right: auto; margin-left: auto; }
+/* Its width as its edges were dragged (ColumnGrips.tsx, `--ai-column-set` on the pane), else 820px. */
+.ai-pane { --ai-column: var(--ai-column-set, 820px); }
+.ai-pane.is-full .ai-items, .ai-pane.is-full .ai-empty, .ai-pane.is-full .ai-composer, .ai-pane.is-full .ai-running-clock { box-sizing: border-box; width: min(100%, var(--ai-column)); margin-right: auto; margin-left: auto; }
+/*
+ * The column's edges (ColumnGrips.tsx), after Kettu's thread width handles (styles/session.css): a box where the column
+ * lies, over the conversation and the input, a grip on each of its sides in the margin; a small bar rising into view
+ * only as one is pointed at (after a moment, so a pointer only crossing leaves no flicker), focused or dragged.
+ */
+.ai-column-grips { position: absolute; z-index: 5; top: 0; bottom: 0; left: 0; right: 0; pointer-events: none; }
+.ai-column-box { position: relative; box-sizing: border-box; width: min(100%, var(--ai-column)); height: 100%; margin: 0 auto; }
+.ai-column-grip { position: absolute; top: 0; bottom: 0; display: flex; width: 14px; align-items: center; justify-content: center; outline: none; cursor: col-resize; pointer-events: auto; touch-action: none; user-select: none; }
+.ai-column-grip[data-side="left"] { left: 0; translate: -50% 0; }
+.ai-column-grip[data-side="right"] { right: 0; translate: 50% 0; }
+.ai-column-grip::before { width: 3px; height: 40px; border-radius: var(--retainnote-radius-pill); background: rgb(var(--gray)); content: ''; opacity: 0; transform: scaleY(0.6); transition: opacity 200ms var(--retainnote-ease), transform 240ms var(--retainnote-ease), background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-column-grip:hover::before { opacity: 0.5; transform: none; transition-delay: 90ms; }
+.ai-column-grip:focus-visible::before { opacity: 0.6; transform: none; }
+.ai-column-grip[data-dragging]::before { background: rgb(var(--gray-dark)); opacity: 0.9; transform: scale(1.33, 1.08); transition-delay: 0ms; }
+@media (prefers-reduced-motion: reduce) { .ai-column-grip::before { transition: none; } }
 
 /* The panel's colour where it is: the right column's (soft); a window, a floating one, a page's (--surface). */
 .side-panel { --ai-log-bg: var(--surface-soft); }
@@ -879,7 +912,7 @@ html[data-theme='dark'] .ai-input.math-editor .milkdown .ProseMirror .pm-math-pr
 
 /* 要点 (panel/DigestCard.tsx): what the conversation came to, above it; a line each, tagged by its kind, clicked to go there. */
 .ai-digest { flex: none; margin: 12px 16px 4px; padding: 8px 8px 8px 12px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); background: var(--retainnote-card); font-size: var(--retainnote-fs-caption); }
-.ai-pane.is-full .ai-digest, .ai-pane.is-full .ai-digest-hint { box-sizing: border-box; width: min(calc(100% - 32px), 788px); margin-right: auto; margin-left: auto; }
+.ai-pane.is-full .ai-digest, .ai-pane.is-full .ai-digest-hint { box-sizing: border-box; width: min(calc(100% - 32px), calc(var(--ai-column) - 32px)); margin-right: auto; margin-left: auto; }
 .ai-digest-head { display: flex; align-items: center; gap: 8px; min-height: 24px; }
 .ai-digest-title { flex: none; color: rgb(var(--black)); font-weight: 600; }
 /* Its parts a dot between them; one that wraps begins its line with none (the dot falls in the margin cut off). */
@@ -1122,6 +1155,42 @@ html[data-theme='dark'] .ai-input.math-editor .milkdown .ProseMirror .pm-math-pr
 .ai-dock { display: flex; flex-direction: column; gap: 8px; max-height: 55vh; margin: 0 0 8px; overflow: auto; overscroll-behavior: contain; }
 .ai-dock > .ai-permission, .ai-dock > .ai-question { flex: none; }
 .ai-permission-notes { margin: 8px 0 0; padding: 0; list-style: none; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+/*
+ * A plan to approve (PlanCard.tsx): its name and that it waits; a bar with what changed / the whole plan (where there
+ * was one before) and 复制; the plan, or the lines changed (+ green, − red, the rest counted); the ways on.
+ */
+.ai-plan-card-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.ai-plan-card-icon { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); color: rgb(var(--gray)); }
+.ai-plan-card-title { color: rgb(var(--black)); font-weight: 600; }
+.ai-plan-card-ask { color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.ai-plan-card-bar { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.ai-plan-views { display: inline-flex; padding: 2px; border-radius: var(--retainnote-radius-md); background: var(--retainnote-hover); }
+.ai-plan-views button { height: 22px; padding: 0 8px; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; }
+.ai-plan-views button[aria-pressed="true"] { background: var(--surface); color: rgb(var(--black)); box-shadow: 0 0 0 1px var(--retainnote-line); }
+.ai-plan-card-copy { margin-left: auto; }
+.ai-plan-card-copy button { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 6px; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; }
+.ai-plan-card-copy button:hover { background: var(--retainnote-hover); color: rgb(var(--gray-dark)); }
+.ai-plan-card-copy button.is-copied { color: rgb(var(--black)); }
+.ai-plan-card-copy svg { width: 14px; height: 14px; }
+.ai-plan-card-body { max-height: min(320px, 40vh); margin-top: 6px; padding: 4px 10px; overflow: auto; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); background: var(--surface); }
+.ai-plan-changes { margin: 4px 0; padding: 0; list-style: none; font-size: var(--retainnote-fs-ui); line-height: 1.6; }
+.ai-plan-changes li { display: flex; gap: 8px; padding: 1px 6px; border-radius: var(--retainnote-radius-xs); }
+.ai-plan-changes li[data-kind="same"] { color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.ai-plan-changes li[data-kind="added"] { background: color-mix(in srgb, var(--success) 10%, transparent); color: rgb(var(--black)); }
+.ai-plan-changes li[data-kind="removed"] { background: color-mix(in srgb, var(--danger) 7%, transparent); color: rgb(var(--gray)); text-decoration: line-through; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); }
+.ai-plan-change-sign { flex: none; width: 1ch; font-family: var(--font-mono); text-decoration: none; }
+li[data-kind="added"] > .ai-plan-change-sign { color: var(--success); }
+li[data-kind="removed"] > .ai-plan-change-sign { color: var(--danger); }
+.ai-plan-change-text { min-width: 0; overflow-wrap: anywhere; }
+.ai-plan-changes-none { margin: 6px 0; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.ai-plan-choices button.is-allow:not(:first-child) { color: rgb(var(--black)); }
+/* Answered, a line; 看计划 opens the plan under it. */
+.ai-plan-settled-toggle { display: inline-flex; flex: none; align-items: center; gap: 2px; height: 22px; margin-left: 4px; padding: 0 6px; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; }
+.ai-plan-settled-toggle:hover { background: var(--retainnote-hover); color: rgb(var(--gray-dark)); }
+.ai-plan-settled-toggle svg { width: 14px; height: 14px; transition: transform var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-plan-settled.is-open .ai-plan-settled-toggle svg { transform: rotate(180deg); }
+.ai-plan-settled-body { padding: 0 4px 6px 30px; }
+.ai-permission .ai-plan-settled-title { font-family: inherit; font-size: inherit; }
 /* In the conversation while it waits: a line saying where it is. */
 .ai-asking-note { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 4px 8px; border: 1px dashed var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); text-align: left; cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-asking-note:hover { background: var(--retainnote-hover); }

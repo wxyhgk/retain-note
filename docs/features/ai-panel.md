@@ -11,6 +11,11 @@
 - **代码**：`src/retainnote/common/layout-menu.ts`（`layoutItems`）、`src/retainnote/ai/ai-float.ts`（`aiFloatingBox`）、`src/retainnote/wiring/ai-chat.ts`、`src/retainnote/windows/window-main.ts`
 - **测试**：`tests/e2e/chat-page.spec.ts`
 
+### AI 问答里调对话那一栏的宽窄
+- **怎么用**：AI 问答（整页）里对话和输入框是中间一栏（默认 820px 宽）。鼠标移到这一栏左右两边的空白处，边上浮出一根细竖条，拖它把这一栏拉宽或收窄，另一边对称跟着走（这一栏一直在正中）；最窄 480px，最宽到窗口放得下为止。双击竖条（或焦点在上面按 Home）回到 820px；焦点在上面按 ← → 一步 48px（⇧ 四步）。拖好的宽度记在这个浏览器里，每个对话一样。（照 Kettu 的 thread-width-grips，2026-12-07。）
+- **代码**：`src/retainnote/ai/panel/ColumnGrips.tsx`、`column-width.ts`、`ai-panel.css`（`--ai-column`、`.ai-column-grip`）
+- **测试**：`tests/e2e/ai-composer-bits.spec.ts`
+
 ### AI 问答（整页）
 - **怎么用**：左边栏上方在「页面」和「AI 问答」之间切换：AI 面板本身挪到中间、放宽，左边列出所有对话；切回「页面」，面板回到右边。地址里带着 `?chat=…`，刷新后还是这个对话。整页时顶上只有一行（像 ChatGPT、Claude 网页版）：窗口那一行的标题位置写对话标题（鼠标停上去看全名），右边是「对话记录」「新对话」「···」，再右是右栏开关；面板自己那行不画。「显示方式」在「··· › 显示方式」里（侧栏、悬浮、全屏 ✓、新窗口）。
 - **代码**：`src/retainnote/shell/Sidebar.tsx`、`src/retainnote/wiring/ai-chat.ts`（`openWhole`、`place`）、`src/retainnote/ai/panel/panel-state.ts`（`toggleWhole`）；一行头：`src/retainnote/shell/TopBar.tsx`（`#chat-bar-title`、`#chat-bar-actions` 两个空位）、`src/retainnote/ai/panel/AiPanel.tsx`（`windowBar`：整页时把标题和按钮用 portal 放进这两个空位）
@@ -71,6 +76,11 @@
 - **怎么用**：输入框右上角的展开按钮把它放大到面板的大半，写长一点的内容；再点收起；发出去以后自动变回小的。
 - **代码**：`src/retainnote/ai/panel/Composer.tsx`（`PromptInput`）
 - **测试**：`tests/e2e/input-experience.spec.ts`
+
+### 拖输入框的上沿改高度
+- **怎么用**：鼠标移到输入框的上沿，浮出一根细横条，上下拖它改写字那块的高度（最多窗口高度的七成；拖到比空着时还矮就是自动：随字变高）。双击横条（或焦点在上面按 Home）回到自动；焦点在上面按 ↑ ↓ 一步 24px（⇧ 四步）。高度记在这个浏览器里，每个对话一样。「展开」开着时盖过它，收起后回到拖的高度；展开时拖一下就从当时的高度接着拖、展开关掉。（照 Kettu 的 resize-grip，2026-12-07。）
+- **代码**：`src/retainnote/ai/panel/ComposerGrip.tsx`、`composer-size.ts`、`Composer.tsx`（`PromptInput`）
+- **测试**：`tests/e2e/ai-composer-bits.spec.ts`
 
 ### @ 提到页面
 - **怎么用**：输入 `@`，列出最近打开的页面，接着打字就搜；↑↓ 选，Enter 或 Tab 定下，变成一个页面链接，跟着这句话告诉 AI；⌫ 一下删掉整个链接。
@@ -168,9 +178,9 @@
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`
 
 ### 排队要说的话
-- **怎么用**：不能插话的 AI，或者按 ⌘Enter，或者带着图片、文件、选中内容时，这句话排在输入框上方，这一轮做完再发；排着的可以点一下拿回输入框改、「插话」、「立刻发」（停下它先说这句）或 × 取回。你按停下（■、Esc）时排着的不自动发，见「停下和继续」。
-- **代码**：`src/retainnote/ai/panel/Composer.tsx`（排队那一块）、`panel-state.ts`
-- **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`、`tests/e2e/ai-waiting.spec.ts`
+- **怎么用**：不能插话的 AI，或者按 ⌘Enter，或者带着图片、文件、选中内容时，这句话排在输入框上方，这一轮做完再发；排着的可以点一下拿回输入框改、「插话」、「立刻发」（停下它先说这句）或 × 删掉。删掉后底下的提示条有「撤销」（8 秒），点它或在输入框外按 ⌘Z，这句放回原来的位置（它前面的发出去了就排到最前）；停着时放回来的等你点「发出」。你按停下（■、Esc）时排着的不自动发，见「停下和继续」。（撤销照 Kettu 的 queue-undo，2026-12-07；以前 × 是把它拿回空着的输入框，输入框里有字时就直接没了。）
+- **代码**：`src/retainnote/ai/panel/Composer.tsx`（排队那一块）、`panel-state.ts`（`removeQueued`）、`queue-undo.ts`
+- **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`、`tests/e2e/ai-waiting.spec.ts`、`tests/e2e/ai-composer-bits.spec.ts`
 
 ### 卡片在等时打字
 - **怎么用**：输入框上方有卡片在等你回答时，输入框的占位字说先回答它。AI 问你的问题能自己写回答（有「或者自己写…」）时，在输入框里写的话按 Enter 就是这张表单的回答；要不要允许的卡片（和只能选、不能写的问题），按 Enter 不发出去，字留在输入框里，状态行说「AI 在等你点上面的「允许」或「拒绝」；你打的字留着，回答完再发」，卡片闪一下、滚到看得见。回答完以后 Enter 照常插话、排队或发送。
@@ -347,6 +357,11 @@
 - **代码**：`src/retainnote/ai/panel/AskingItems.tsx`、`Docks.tsx`、`question-keys.ts`
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-docks.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`
 
+### 批准计划
+- **怎么用**：AI 写好计划、问你要不要照着做时（Claude Code 的 plan 模式），输入框上方是一张计划卡片：「计划」（这段对话里第二份起写「计划（第 2 版）」）、计划本身（太长在卡片里滚动）、右上角「复制」（复制计划的 Markdown）。之前有过计划时先显示「改了什么」：删掉的行红底划线、加的行绿底，没改的折成「⋯ 没改的 2 行」；点「整个计划」看全文。下面是 AI 给的几条路，用中文写（鼠标停上去看它原来的英文）：「清空上下文后开始做（自动模式）」「开始做（自动接受修改）」「开始做（修改逐个确认）」「继续计划」；别的 AI 的选项照它的原话。焦点在卡片上时回车选第一个、Esc 继续计划。对话的时间线上这一步是「计划（第 2 版） 等你批准」，答完写「已批准 · 开始做（…）」或「没批准，继续计划」，点开看那份计划（或改了什么）。（逻辑照 Kettu 的 plan-card、plan-diff，2026-12-07；样子是自己画的。）
+- **代码**：`src/retainnote/ai/panel/PlanCard.tsx`（`PlanApproval`、`PlanToolRow`）、`plan-diff.ts`（`planDiff`、`planHistory`、`planOptionWords`）、`AskingItems.tsx`（`Permission`）、`activity/ActivityTimeline.tsx`
+- **测试**：`tests/e2e/ai-composer-bits.spec.ts`、`tests/ai-composer-bits.test.ts`
+
 ### AI 问你选哪个
 - **怎么用**：AI 问你问题时是一张带选项的表单，也能「自己写…」；能用键盘答：数字选第几个、↑↓ 移动、回车确定、⌘↩ 回答、Esc 跳过。AI 推荐的选项带「推荐」小标签。什么都没选、也没写字时「回答」按不了，旁边写着「先选一个，或者自己写一句」（空的回答 AI 收到的是 undefined）；不想答就「跳过」。也能直接在输入框里写回答，见「卡片在等时打字」。
 - **代码**：`src/retainnote/ai/panel/AskingItems.tsx`、`question-keys.ts`、`asked-list.ts`（`formAnswer`、`answerWords`）
@@ -383,7 +398,8 @@
 
 ### 回答下面的按钮
 - **怎么用**：回答下面只有一行：「复制」「插入到页面」「从这里另开对话」「让另一个 AI 看看」四个按钮（插件、改装加的按钮跟在后面），然后是折叠层级（「关键句 ⌄」，见「回答折叠」）、谁答的和用了多少（见「谁答的、用了多少」）、这一轮改了哪些文件（「✎ 改了 12 个文件 +18868 ›」，点开在这一行下面列出文件，见「这一轮改了哪些文件」）。最新的回答一直显示，之前的回答鼠标移上去（或键盘焦点在里面、它的面板开着）才显示。侧栏 340px 也是一行：先截短谁答的，再省掉改了几行的数字、层级的图标，最窄时省掉「改了」两个字。复制好了按钮变成一个勾。（2026-12-03 以前是三行：层级条一行、按钮和谁答的一行、改了哪些文件一行。）
-- **代码**：`src/retainnote/ai/panel/Items.tsx`（`Message`：`ai.answer.actions` 这个位置，`.ai-answer-row`）、`copy-button.tsx`、`turn-layout.ts`（`placeAttachments`：一轮改的文件挂到它最后的回答上）、`ai-panel.css`（`.ai-answer-row`、`@container ai-row`）
+- **说话的时间**：鼠标移到回答上，「复制」右边出现它什么时候答的（「刚刚」「12 分钟前」、今天的写「14:05」、更早的「10月3日 14:05」，去年以前带年份），停在上面看完整的日期和时间。没有单独存每句话的时间，用这一轮的：一轮最后的回答是这一轮结束的时间，中间的回答是开始的时间；还在写的回答不显示。你说的话也一样（在「复制」左边），是这一轮开始的时间。（照 Kettu 的 message-actions，2026-12-07。）
+- **代码**：`src/retainnote/ai/panel/Items.tsx`（`Message`：`ai.answer.actions` 这个位置，`.ai-answer-row`；`SaidAt`）、`message-time.ts`、`copy-button.tsx`、`turn-layout.ts`（`placeAttachments`：一轮改的文件挂到它最后的回答上）、`ai-panel.css`（`.ai-answer-row`、`@container ai-row`）
 - **测试**：`tests/e2e/ai-panel-details.spec.ts`、`tests/e2e/ai-chat-tidy.spec.ts`
 
 ### 让 AI 改面板自己（改装）
@@ -392,7 +408,7 @@
 - **测试**：`tests/e2e/mods.spec.ts`、`tests/e2e/mods-webkit.spec.ts`
 
 ### 你说的话下面的按钮
-- **怎么用**：你说的话下面有「复制」和「回到这里，改一改再问」；还写着这句话带上了哪些页面、选中内容、文件。
+- **怎么用**：你说的话下面有说的时间（见「回答下面的按钮」）、「复制」和「回到这里，改一改再问」；还写着这句话带上了哪些页面、选中内容、文件。
 - **代码**：`src/retainnote/ai/panel/Items.tsx`（`User`）
 - **测试**：`tests/e2e/ai-panel.spec.ts`
 

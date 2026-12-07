@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 
 
 import { ShieldCheck, ShieldX } from 'lucide-react';
@@ -7,7 +7,9 @@ import { t } from '@blog/i18n/index.mjs';
 import type { ConversationItem } from '@blog/agent-protocol/conversation.ts';
 import { answerWords, formAnswer } from './asked-list';
 import { commandOf } from './tool-words';
-import { Diff, Markdown, useItems, type ToolItem } from './item-base';
+import { Diff, ItemsContext, Markdown, useItems, type ToolItem } from './item-base';
+import { PlanApproval, PlanSettled } from './PlanCard';
+import { planHistory } from './plan-diff';
 import { compositionGuard, permissionKey, questionKey, recommended, type QuestionKeyZone } from './question-keys';
 
 /**
@@ -85,6 +87,10 @@ export function Permission({ item, tool, docked = false }: { item: Extract<Conve
 	const { guard, handlers } = useComposition();
 	const what = (tool && commandOf(tool)) || item.title || t('这一步');
 	const live = !item.chosen && conversation?.state === 'running';
+	// A plan to approve before it builds (ExitPlanMode's plan): its own card (PlanCard.tsx), which version it is and
+	// the one before it read from the conversation.
+	const items = useContext(ItemsContext)?.items;
+	const asked = useMemo(() => (items ? planHistory(items, item.toolCallId) : null), [items, item.toolCallId]);
 	// Asked with nothing else focused: the card focused, Enter and Esc its.
 	useEffect(() => {
 		if (live && nothingFocused()) card.current?.focus({ preventScroll: true });
@@ -105,12 +111,22 @@ export function Permission({ item, tool, docked = false }: { item: Extract<Conve
 		event.stopPropagation();
 		// The author's own key, not one sent by a script (a 改装 runs in this page: it may not give the leave itself).
 		if (guard.guards(event.nativeEvent) || answered || !event.nativeEvent.isTrusted) return;
+		// A plan: Enter the way on it shows first (the agent's first), Esc keeps planning.
 		const kinds = said === 'allow' ? ['allow_once', 'allow_always'] : ['reject_once', 'reject_always'];
-		const option = kinds.map((kind) => item.options.find((entry) => entry.kind === kind)).find(Boolean);
+		const option = asked && said === 'allow' ? item.options.find((entry) => entry.kind.startsWith('allow')) : kinds.map((kind) => item.options.find((entry) => entry.kind === kind)).find(Boolean);
 		if (option) send(option.optionId);
 	};
 	// Waiting, in the conversation: a line (the card is above the input).
-	if (live && !docked) return <AskedBelow asked={item.id} what={t('要允许它{what}吗？', { what })} />;
+	if (live && !docked) return <AskedBelow asked={item.id} what={asked ? t('它写好了计划，等你批准') : t('要允许它{what}吗？', { what })} />;
+	// Answered (or left unanswered, stopped): what became of it, in a line.
+	if (asked && !docked) return <PlanSettled item={item} asked={asked} />;
+	if (asked && !item.chosen) {
+		return (
+			<div ref={card} className="ai-permission is-plan" data-asking={docked ? item.id : undefined} tabIndex={-1} onKeyDown={onKeyDown} {...handlers}>
+				<PlanApproval item={item} asked={asked} answered={answered} send={send} />
+			</div>
+		);
+	}
 	const chosen = item.chosen ? item.options.find((entry) => entry.optionId === item.chosen) : undefined;
 	const answer = item.chosen ? (chosen ? (PERMISSION_CHOSEN[chosen.kind] ?? t('已{choice}', { choice: chosen.name })) : t('没有回答（已停止）')) : '';
 	// Answered, in the conversation: a step's row, not a card (as the steps around it): what it was for, the answer.

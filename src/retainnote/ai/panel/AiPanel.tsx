@@ -23,6 +23,7 @@ import { type PanelActions, type PanelState } from './panel-state';
 import { layoutItems } from '../../common/layout-menu';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '../../ui/dropdown-menu';
 import { SlotItems, SlotOne, useSlotsVersion, type UiAttrs } from '../../slots/Slot';
+import { ColumnGrips } from './ColumnGrips';
 
 /**
  * The 助手's (common/assistant.ts) title: 助手, and each place it is spoken to from (QQ; Telegram once set up),
@@ -318,6 +319,8 @@ export function AiPanel({ store, actions, pane }: { store: Store<PanelState>; ac
 				)}
 				<Transcript state={state} actions={actions} digestHost={digestHost} />
 				<Composer state={state} actions={actions} />
+				{/* AI 问答: the column's edges, dragged wider or narrower (ColumnGrips.tsx). */}
+				{state.full && <ColumnGrips pane={pane} />}
 				{/* A file the conversation names, clicked: over it, or beside it where there is room (FileView.tsx). */}
 				<FileView pane={pane} store={store} />
 			</TeamContext>

@@ -20,6 +20,8 @@ import { CommandGroupRow, CommandRow, EditRow, ExploreGroupRow, ExploreRow, Gene
 import { kindText, toolIcon } from './step-visuals';
 import { toolNameOf } from '../tool-words';
 import { TimelineFoot } from './timeline-foot';
+import { PlanToolRow } from '../PlanCard';
+import { planOf } from '../plan-diff';
 import { SlotItems, SlotOne, useOnMap, useSlotsVersion } from '../../../slots/Slot';
 import { slotService } from '../../../slots/slot-host';
 
@@ -250,6 +252,8 @@ const slotToolOf = (step: ActivityStep): string => (step.delegation ? 'delegate_
 function ToolStepRow({ step }: { step: ToolStep }) {
 	// A wait for the tasks given out: in words, not the tool's name.
 	if (!step.delegation && isDelegationWait(step.item)) return <DelegationWaitRow step={step} />;
+	// A plan asked to be approved (ExitPlanMode): what became of it, the plan opened (PlanCard.tsx).
+	if (planOf(step.item)) return <PlanToolRow step={step} />;
 	switch (step.tool.kind) {
 		case 'read':
 		case 'search':

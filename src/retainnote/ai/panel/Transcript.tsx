@@ -25,6 +25,7 @@ import { showCopied } from './copy-button';
 import { writeCopied } from '@blog/editor-kit/clipboard/copied.ts';
 import { Shimmer } from './Shimmer';
 import { laidOut, rowKey, rowOfItem, turnOf, turnsEnded, type Row } from './turn-layout';
+import { messageTimes } from './message-time';
 import { RunningClock, SwitchRow } from './TurnChrome';
 import { AlsoFoot, AlsoTabs } from './AlsoTabs';
 import { TeamCompare } from './TeamCompare';
@@ -597,6 +598,8 @@ export function Transcript({ state, actions, digestHost = null }: { state: Panel
 	noteOpened(conversation?.id, items);
 	/** The answers that end turns: who answered, how long, what it used, under each. */
 	const ended = useMemo(() => turnsEnded(items), [items]);
+	// When each was said (message-time.ts), by Copy as the pointer is on it.
+	const times = useMemo(() => messageTimes(items), [items]);
 	/** While a turn goes on: when it began (the clock at the end). */
 	const since = conversation?.state === 'running' ? (items.findLast((item): item is Extract<ConversationItem, { kind: 'user' }> => item.kind === 'user' && !item.steer)?.turn ?? null) : null;
 	// Its steps' capsule says how long once there is one (进行中 · 4 步 · 48 秒, ActivityTimeline.tsx): the clock at the end
@@ -964,7 +967,7 @@ export function Transcript({ state, actions, digestHost = null }: { state: Panel
 					row.also.part === 'tabs' ? <AlsoTabs turn={row.also.id} tab={alsoTabs.get(row.also.id) ?? 'main'} onTab={chooseTab} /> : <AlsoFoot turn={row.also.id} />
 				) : (
 					<>
-						<Item {...itemProps(row.item, state.items, asidesBy, ended)} {...(row.changes ? { changes: row.changes } : {})} />
+						<Item {...itemProps(row.item, state.items, asidesBy, ended, times)} {...(row.changes ? { changes: row.changes } : {})} />
 						{row.attachments && (
 							<div className="ai-answer-files" role="group" aria-label={t('本轮产物')}>
 								{row.attachments.map((item) => <Attachment key={item.id} item={item} />)}
