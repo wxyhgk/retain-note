@@ -310,6 +310,7 @@ test('any AI delegates, not only pi: the Claude stand-in hands a task to the pi 
 test('a 子 AI that may write, done: its output folder (ai/delegations/<id>/) opened in the file view; none written yet, said so; its change looked at beside', async ({ page }) => {
 	const name = `out-${randomUUID().slice(0, 8)}.md`;
 	const blog = process.env.RETAINNOTE_BLOG_DIR as string;
+	let output = '';
 	try {
 		await openChats(page);
 		const parent = await handOut(page, [`pi：子任务写文件 ${name}：乙方案更好`]);
@@ -331,9 +332,14 @@ test('a 子 AI that may write, done: its output folder (ai/delegations/<id>/) op
 		const fileView = page.locator('.ai-file-view');
 		await expect(fileView.locator('.ai-file-note')).toHaveText('还没写任何文件');
 		await page.keyboard.press('Escape');
-		// Written there: listed, and a file of it opened.
-		mkdirSync(join(blog, 'ai', 'delegations', id), { recursive: true });
-		writeFileSync(join(blog, 'ai', 'delegations', id, 'report.md'), '# 报告\n\n乙方案更好。\n');
+		// Written there (from where it works: its conversation's folder, the one it was given work from: 4ee4fd75), listed,
+		// and a file of it opened.
+		const record = join(`${blog}-chats`, child, 'ai', 'conversation.json');
+		await expect.poll(() => (existsSync(record) ? (JSON.parse(readFileSync(record, 'utf8')) as { cwd?: string }).cwd ?? '' : '')).not.toBe('');
+		const works = (JSON.parse(readFileSync(record, 'utf8')) as { cwd: string }).cwd;
+		output = join(works, 'ai');
+		mkdirSync(join(works, 'ai', 'delegations', id), { recursive: true });
+		writeFileSync(join(works, 'ai', 'delegations', id, 'report.md'), '# 报告\n\n乙方案更好。\n');
 		await folder.click();
 		await expect(fileView.locator('.ai-file-entry-name')).toHaveText(['report.md']);
 		await fileView.locator('.ai-file-entry').click();
@@ -346,6 +352,6 @@ test('a 子 AI that may write, done: its output folder (ai/delegations/<id>/) op
 		await expect(fileView.locator('.ai-diff-line.is-added').first()).toContainText('乙方案更好');
 	} finally {
 		rmSync(join(blog, name), { force: true });
-		rmSync(join(blog, 'ai'), { recursive: true, force: true });
+		if (output) rmSync(output, { recursive: true, force: true });
 	}
 });
