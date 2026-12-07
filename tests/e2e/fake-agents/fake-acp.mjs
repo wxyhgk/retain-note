@@ -15,6 +15,10 @@ import { Readable, Writable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 
 const require = createRequire(new URL('../../../package.json', import.meta.url));
+// Where its file tools write a note's file, as an agent told the notes' folder does (its conversation works in an empty
+// folder of its own since 4ee4fd75: what it wrote there was never in the notes). Only a browser test's notes
+// (RETAINNOTE_BLOG_DIR), never found any other way (the author's); where it works when there are none.
+const inNotes = (name) => join(process.env.RETAINNOTE_BLOG_DIR || process.cwd(), name);
 const { agent, ndJsonStream, PROTOCOL_VERSION, RequestError } = await import(require.resolve('@agentclientprotocol/sdk'));
 
 // As pi (pi-acp): models of several services, `service/model`. As DeepSeek Harness (started as `dsh --profile acp`:
@@ -542,8 +546,8 @@ const app = agent({ name: 'fake' })
 			await update({ sessionUpdate: 'tool_call', toolCallId: `ledger-run-${state.turns}`, title: 'squeue -u me', kind: 'execute', status: 'completed', rawInput: { command: 'squeue -u me' } });
 			// (Named anew each time: a file left by a test before, written the same, would be no change.)
 			const stamp = `${Date.now()}-${state.turns}`;
-			for (const name of ['ledger.md', 'ledger-notes.md']) writeFileSync(join(process.cwd(), `${stamp}-${name}`), `第 ${state.turns} 轮\n${'一行记录\n'.repeat(6)}`);
-			await update({ sessionUpdate: 'tool_call', toolCallId: `ledger-write-${state.turns}`, title: 'Write ledger.md', kind: 'edit', status: 'completed', locations: [{ path: `${process.cwd()}/${stamp}-ledger.md` }] });
+			for (const name of ['ledger.md', 'ledger-notes.md']) writeFileSync(inNotes(`${stamp}-${name}`), `第 ${state.turns} 轮\n${'一行记录\n'.repeat(6)}`);
+			await update({ sessionUpdate: 'tool_call', toolCallId: `ledger-write-${state.turns}`, title: 'Write ledger.md', kind: 'edit', status: 'completed', locations: [{ path: inNotes(`${stamp}-ledger.md`) }] });
 			await words('agent_message_chunk', [
 				'刚才看到的 **505 nm** 主要来自溶剂响应设置。把同一个二醇结构从平衡切到非平衡，峰位就变了 **66.2 nm**。这说明溶剂模型的选择对激发能影响很大，比几何上的小差别影响大得多。',
 				'',
@@ -745,10 +749,10 @@ const app = agent({ name: 'fake' })
 			await words('agent_message_chunk', `旁支回答：${question}${told ? `（看到了 ${told} 句作者的话，选中「${selected}」${before ? `，之前问过 ${before} 次` : ''}）` : ''}`);
 			return { stopReason: 'end_turn' };
 		}
-		// A file written where it works (「写文件 a.md：words」), as its tools would: what the turn changed.
+		// A file of the notes written (「写文件 a.md：words」), as its tools would: what the turn changed.
 		if (said.startsWith('写文件')) {
 			const [, name, text] = /^写文件 (\S+)：(.*)$/mu.exec(said) ?? [];
-			if (name) writeFileSync(join(process.cwd(), name), `${text}\n`);
+			if (name) writeFileSync(inNotes(name), `${text}\n`);
 			await words('agent_message_chunk', `写好了 ${name}`);
 			return { stopReason: 'end_turn' };
 		}
@@ -1106,11 +1110,11 @@ const app = agent({ name: 'fake' })
 			await update({ sessionUpdate: 'usage_update', used: 13900, size: 200000 });
 			throw new RequestError(-32603, failing[1].trim());
 		}
-		// 子任务写文件 name：text — written where it works (its +N), said done.
+		// 子任务写文件 name：text — written in the notes (its +N), said done.
 		const writing = /子任务写文件 (\S+)：(.*)$/mu.exec(said);
 		if (writing) {
 			const [, name, text] = writing;
-			const path = join(process.cwd(), name);
+			const path = inNotes(name);
 			await update({ sessionUpdate: 'tool_call', toolCallId: `write-${state.turns}`, title: `Write ${name}`, kind: 'edit', status: 'in_progress', locations: [{ path }], content: [{ type: 'diff', path, oldText: null, newText: text }] });
 			writeFileSync(path, `${text}\n第二行\n`);
 			await update({ sessionUpdate: 'tool_call_update', toolCallId: `write-${state.turns}`, status: 'completed' });
