@@ -17,18 +17,7 @@ import { reachRoutes } from './reach.mjs';
 import { telegramRoutes } from './telegram.mjs';
 import { welcomeRoutes } from './welcome.mjs';
 
-/**
- * The first part of each address the AI side answers (under /api/retainnote): the AI panel's conversations and all
- * around them, the notices (消息, QQ, Telegram, the 助手, briefs), 设置 › AI. None is the main side's, so that once the AI
- * has a process of its own the main side passes on whatever starts so, as it is (docs/plans/agent-process.md).
- * ai-index.test.mjs keeps the two apart.
- */
-export const AI_PREFIXES = Object.freeze([
-	'agent-delegation', 'agents', 'ai', 'ai-services', 'asides', 'assistant', 'automations', 'brief', 'chat-files',
-	'chat-model-setup', 'chat-tidy', 'cheap-model', 'conversations', 'deepseek-account', 'found', 'group-chats', 'inline',
-	'library', 'memory', 'memory-suggest', 'notices', 'notify', 'opencode', 'panel-models', 'presence', 'qq', 'telegram',
-	'welcome',
-]);
+export { AI_PREFIXES } from './ai-prefixes.mjs';
 
 /**
  * The AI side's routes (routes/index.mjs puts them with the main side's).

@@ -16,6 +16,7 @@
     "milkdown:setup": "git submodule update --init third_party/milkdown && pnpm --dir third_party/milkdown install --frozen-lockfile && pnpm --dir third_party/milkdown --filter @milkdown/prose build",
     "retainnote": "node bin/retainnote.mjs",
     "retainnote:serve": "node src/retainnote/serve.mjs",
+    "retainnote:restart-ai": "node src/retainnote/restart-ai.mjs",
     "i18n:strings": "node packages/i18n/strings.mjs"
   },
   "dependencies": {

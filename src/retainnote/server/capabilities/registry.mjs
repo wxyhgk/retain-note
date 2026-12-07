@@ -197,8 +197,9 @@ export class CapabilityRegistry {
 
 	async readControl(path, context, options) {
 		const node = this.#control(path);
-		return this.#invoke(node.read.id, {}, context, options, undefined, (result) => {
-			const json = JSON_VALUE.safeParse(node.select(result), PARSE);
+		// The mapping may be the AI process's (a remote package: remote-package.mjs), so it is waited for.
+		return this.#invoke(node.read.id, {}, context, options, undefined, async (result) => {
+			const json = JSON_VALUE.safeParse(await node.select(result), PARSE);
 			if (!json.success || !node.validate.safeParse(json.data, PARSE).success) {
 				throw new Error(t('控制节点返回的值不符合声明'));
 			}
@@ -210,7 +211,7 @@ export class CapabilityRegistry {
 		const node = this.#control(path);
 		if (!node.write) throw new CapabilityError('denied', t('这项控制只读'));
 		const accepts = (input) => node.validate.safeParse(input, PARSE).success;
-		return this.#invoke(node.write.id, value, context, options, (input) => {
+		return this.#invoke(node.write.id, value, context, options, async (input) => {
 			const json = JSON_VALUE.safeParse(input, PARSE);
 			if (json.success && accepts(json.data)) return node.input(json.data);
 			// Some models return a JSON-encoded value in a string. Keep valid literal strings as given.
@@ -321,7 +322,7 @@ export class CapabilityRegistry {
 			const { metadata } = operation;
 			if (readOnly && metadata.access === 'write') throw new CapabilityError('denied', t('只读对话不能调用这项能力'));
 			if (context?.signal?.aborted) throw new CapabilityError('aborted', t('能力调用已取消'));
-			const json = JSON_VALUE.safeParse(mapInput ? mapInput(args) : args, PARSE);
+			const json = JSON_VALUE.safeParse(mapInput ? await mapInput(args) : args, PARSE);
 			if (!json.success || !operation.validate.safeParse(json.data, PARSE).success) throw new CapabilityError('invalid_input', t('能力调用的参数不符合要求'));
 			const input = freezeJson(json.data);
 			if (metadata.permission === 'grant' && !this.granted(id)) throw new CapabilityError('denied', t('这项能力没有有效授权'));
@@ -330,7 +331,8 @@ export class CapabilityRegistry {
 				const approved = await this.#approve?.({ ...metadata, args: input, context, requestId });
 				if (approved !== true) throw new CapabilityError('denied', t('这次能力调用未获批准'));
 				if (context?.signal?.aborted) throw new CapabilityError('aborted', t('能力调用已取消'));
-				if (metadata.access === 'write' && context?.canWrite?.() === false) throw new CapabilityError('denied', t('只读对话不能调用这项能力'));
+				// Asked of the conversation's side, maybe across processes: waited for.
+				if (metadata.access === 'write' && (await context?.canWrite?.()) === false) throw new CapabilityError('denied', t('只读对话不能调用这项能力'));
 				if (this.#operation(id) !== operation || this.#packages.get(metadata.packageId)?.activation !== activation) {
 					throw new CapabilityError('unavailable', t('这项能力在等待批准时已发生变化'));
 				}
@@ -340,7 +342,7 @@ export class CapabilityRegistry {
 			entry.running.add(work.promise);
 			try {
 				const result = await operation.execute(input, context);
-				return mapResult ? mapResult(result) : result;
+				return mapResult ? await mapResult(result) : result;
 			} finally {
 				work.resolve();
 				entry.running.delete(work.promise);

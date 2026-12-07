@@ -86,12 +86,12 @@ export function modsRoutes(api, { mods = null, capabilities, aiSide }) {
 		const body = (await json()) ?? {};
 		const token = request.headers['x-retainnote-delegation-token'];
 		const id = body.conversation;
-		const turn = aiSide.turnOf(id, typeof token === 'string' ? token : '');
+		const turn = await aiSide.turnOf(id, typeof token === 'string' ? token : '');
 		if (!turn) throw refuse(403, t('对话的令牌不对，或者不是这个对话的'));
 		const operation = MODS_TOOLS[body.name];
 		if (!operation) throw refuse(404, t('没有这个改装工具：{name}', { name: String(body.name ?? '') }));
 		const writes = ['mods.write', 'mods.undo', 'mods.toggle'].includes(operation);
-		if (writes && !turn.atDesk()) throw refuse(409, t('只有作者在这台 Mac 上开始的、正在做的一轮能改装'));
+		if (writes && !(await turn.atDesk())) throw refuse(409, t('只有作者在这台 Mac 上开始的、正在做的一轮能改装'));
 		const gone = new AbortController();
 		response.once('close', () => {
 			if (!response.writableEnded) gone.abort();

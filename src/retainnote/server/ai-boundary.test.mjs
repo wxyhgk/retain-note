@@ -14,8 +14,9 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(fileURLToPath(new URL('../../..', import.meta.url)));
 const server = 'src/retainnote/server';
 
-/** The AI routes (routes/ai-index.mjs lists them). */
+/** The AI routes (routes/ai-index.mjs lists them), and the addresses they answer. */
 const aiRoutes = new Set([
+	`${server}/routes/ai-prefixes.mjs`,
 	...[...readFileSync(join(root, server, 'routes/ai-index.mjs'), 'utf8').matchAll(/from '\.\/([a-z-]+\.mjs)'/gu)].map((match) => `${server}/routes/${match[1]}`),
 	`${server}/routes/ai-index.mjs`,
 ]);
@@ -30,6 +31,9 @@ function isAi(path) {
 const SHARED_FOR_AI = new Map([
 	[`${server}/api.mjs`, 'the API router and its helpers, each process its own'],
 	[`${server}/refusal.mjs`, 'an error with its HTTP status'],
+	[`${server}/rpc.mjs`, 'how the two processes ask each other'],
+	[`${server}/program-env.mjs`, 'the environment of a program run for an AI, the same on both sides'],
+	[`${server}/capabilities/remote-package.mjs`, 'a package described as data, run where it was registered'],
 	[`${server}/routes/index.mjs`, 'the RetainNote typedef only (JSDoc)'],
 	[`${server}/capabilities/registry.mjs`, 'CapabilityError, and the registry’s type (JSDoc); the registry itself is the main side’s, given in MainSide'],
 	[`${server}/files/atomic-write.mjs`, 'writing a file whole'],
@@ -54,6 +58,8 @@ const SHARED_FOR_AI = new Map([
 const SHARED_FOR_MAIN = new Map([
 	['packages/agents/attachments.mjs', 'a conversation’s files opened from its folder on disk'],
 	[`${server}/ai/ai-vision.mjs`, 'a picture read by the model of 设置 › AI (routes/ai.mjs), no state'],
+	[`${server}/ai/conversation-handle.mjs`, 'the shape of a conversation as the main side sees it (JSDoc)'],
+	[`${server}/routes/ai-prefixes.mjs`, 'the AI’s addresses, to pass them on to its process'],
 ]);
 
 /** Where the two are put together: only these import the AI side as a whole. */

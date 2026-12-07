@@ -68,6 +68,7 @@ import { webRoutes } from './web.mjs';
  * @property {import('../author-prefs.mjs').AuthorPrefs} authorPrefs what follows the author from device to device: the starred models, the left column, the unsent words
  * @property {import('../articles/reading-bookmarks.mjs').ReadingBookmarks} readingBookmarks 书签 in the margin: places in the articles, kept out of them
  * @property {import('../ai/ai-settings.mjs').AiSettings} aiSettings
+ * @property {boolean} [aiRoutesHere] whether the AI's routes are answered here (not when the AI has a process of its own)
  * @property {Pick<ReturnType<typeof import('../ai/assemble.mjs').assembleAi>, 'conversation' | 'turnOf'>} aiSide the AI side, as the main side's routes use it (改装's)
  * @property {{ subscribe(listener: (data: object, name: string) => void): () => void }} [aiEvents] what the AI side tells the page among /events (ai/assemble.mjs's `events`)
  * @property {import('../ai/ai-usage.mjs').AiUsage} aiUsage what the AI panel's conversations used (设置 › AI › 用量)
@@ -131,8 +132,9 @@ export function retainnoteApi(retainnote) {
 	taskRoutes(api, retainnote);
 	appDataRoutes(api, retainnote);
 	appPackageRoutes(api, retainnote);
-	// The AI side's (ai-index.mjs): its own addresses, none of them the main side's.
-	aiSideRoutes(api, retainnote);
+	// The AI side's (ai-index.mjs): its own addresses, none of them the main side's. In a process of its own, answered
+	// there (passed on to it: agent-process/launcher.mjs).
+	if (retainnote.aiRoutesHere !== false) aiSideRoutes(api, retainnote);
 	pluginRoutes(api, retainnote);
 	modsRoutes(api, retainnote);
 	ruleExtensionRoutes(api, retainnote.ruleExtensions, retainnote.desktopReview, retainnote.startupReady?.ruleExtensions);
