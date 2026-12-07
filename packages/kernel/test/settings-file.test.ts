@@ -1,10 +1,35 @@
 import assert from 'node:assert/strict';
-import { chmod, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { chmod, mkdtemp, readdir, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 
-import { readSettings, updateSettings } from '../settings-file.mjs';
+import { readSettings, STALE_LOCK, updateSettings } from '../settings-file.mjs';
+
+const module = fileURLToPath(new URL('../settings-file.mjs', import.meta.url));
+
+/** Another program changing the settings: `count` changes, each adding its own key. */
+function otherProgram(path: string, name: string, count: number) {
+	const code = `const { updateSettings } = await import(${JSON.stringify(module)});
+for (let index = 0; index < ${count}; index += 1) await updateSettings(${JSON.stringify(path)}, (settings) => ({ ...settings, [${JSON.stringify(name)} + index]: index }));`;
+	return new Promise<void>((resolve, reject) => {
+		const child = spawn(process.execPath, ['--input-type=module', '-e', code], { stdio: ['ignore', 'ignore', 'pipe'] });
+		let said = '';
+		child.stderr.on('data', (text) => { said += text; });
+		child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(said))));
+	});
+}
+
+/** A pid no program has (one that ran and is gone). */
+function gonePid() {
+	return new Promise<number>((resolve) => {
+		const child = spawn(process.execPath, ['-e', '']);
+		child.on('exit', () => resolve(child.pid!));
+	});
+}
 
 async function file(t: { after(fn: () => unknown): void }) {
 	const folder = await mkdtemp(join(tmpdir(), 'retainnote-settings-'));
@@ -37,4 +62,42 @@ test('a file that cannot be read is not written over; read, it is nothing', asyn
 	await rm(path);
 	await updateSettings(path, () => ({ agents: {} }));
 	assert.deepEqual(await readSettings(path, { strict: true }), { agents: {} });
+});
+
+test('changes by programs of their own at once each keep the others’', async (t) => {
+	const path = await file(t);
+	await writeFile(path, JSON.stringify({ ai: { apiKey: 'k' } }));
+	await Promise.all([otherProgram(path, 'a', 25), otherProgram(path, 'b', 25), otherProgram(path, 'c', 25)]);
+	const settings = JSON.parse(await readFile(path, 'utf8'));
+	assert.equal(settings.ai.apiKey, 'k');
+	for (const name of ['a', 'b', 'c']) for (let index = 0; index < 25; index += 1) assert.equal(settings[name + index], index, name + index);
+	// No lock, and nothing half-written, left beside it.
+	assert.deepEqual(await readdir(dirname(path)), ['.retainnote-settings.json']);
+});
+
+test('a change waits for another program’s, and goes on once it is over', async (t) => {
+	const path = await file(t);
+	// Held by a program that runs (this one), just now.
+	await writeFile(`${path}.lock`, `${process.pid} other\n`);
+	let done = false;
+	const change = updateSettings(path, () => ({ driveRoot: '/d' })).then(() => { done = true; });
+	await new Promise((resolve) => setTimeout(resolve, 150));
+	assert.equal(done, false);
+	await rm(`${path}.lock`);
+	await change;
+	assert.deepEqual(await readSettings(path), { driveRoot: '/d' });
+});
+
+test('a lock left behind (its program gone, or long ago) is taken away', async (t) => {
+	const path = await file(t);
+	await writeFile(`${path}.lock`, `${await gonePid()} gone\n`);
+	await updateSettings(path, () => ({ driveRoot: '/d' }));
+	assert.equal(existsSync(`${path}.lock`), false);
+	// Of a program that runs, but older than any change takes.
+	await writeFile(`${path}.lock`, `${process.pid} stuck\n`);
+	const long = (Date.now() - STALE_LOCK - 1000) / 1000;
+	await utimes(`${path}.lock`, long, long);
+	await updateSettings(path, (settings) => ({ ...settings, agents: {} }));
+	assert.deepEqual(await readSettings(path), { driveRoot: '/d', agents: {} });
+	assert.equal(existsSync(`${path}.lock`), false);
 });

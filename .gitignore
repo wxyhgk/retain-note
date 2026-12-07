@@ -46,5 +46,6 @@ apps/*/app.local.json
 /.retainnote-rule-extensions/
 .*-trash/
 .*-settings.json
+.*-settings.json.*
 .*-jobs.json
 .agents/memory/
