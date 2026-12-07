@@ -201,6 +201,8 @@ export function agentProcess({ projectRoot, privateRoot, testing, mainUrl, main,
 			await startOne();
 			ready.resolve();
 		},
+		/** How long its event loop is held up (loop-delay.mjs's describe()), for the runtime status; null if it does not answer. */
+		loop: async () => (host && !without ? ai.call('loop').catch(() => null) : null),
 		/** Where it is now, for the runtime status. */
 		where: () => (host ? { pid: host.pid, version: host.version } : null),
 		file: () => agentHostFile(privateRoot),

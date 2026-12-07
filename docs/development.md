@@ -181,6 +181,12 @@ RetainNote 的前端通过 `/api/retainnote/*` 和后端说话，这些接口只
 - 设 `RETAINNOTE_AI_PROCESS=0`：AI 跟以前一样跑在服务器里（查问题时用）。
 - AI 进程的输出在笔记文件夹的 `.retainnote-cache/agent-host.log`。
 
+**卡不卡**（`server/loop-delay.mjs`）：服务器和 AI 进程各自量自己的事件循环被卡住多久。
+- 每分钟一行（延迟的 p50/p99/最长、循环忙的比例、GC），每次卡住 ≥100 ms 一行（多久、当时在处理哪些请求、几个对话在答、几个后台任务），写在笔记文件夹的 `.retainnote-cache/loop-delay-main.jsonl`、`loop-delay-ai.jsonl`。
+- 看：`npm run retainnote:loop-delay`（最近 24 小时；`-- --hours 3` 看最近 3 小时）。AI 也能读：控制树的 `/runtime/event-loop`。
+- 计时器晚了但循环闲着（机器忙，或 macOS 推迟后台程序的计时器）不算卡顿，只记个数（`lateIdle`）。
+- 起服务器时带 `RETAINNOTE_LOOP_PROFILE=1`：再采样 CPU，每次卡顿记下花在哪些函数、哪些依赖包里（每分钟写一次）。它本身让循环多忙 10% 左右，只在找卡顿出在哪时开。
+
 ## 实时协同（试验）
 
 设置里打开后（`liveCollab`，跟人走），同一页开在几个窗口、设备上时共用一份 Yjs 文档。Markdown 文件还是唯一的正文，Y.Doc 只在页面开着时用。借鉴（AGPL，作者允许照抄）Ramet 的 `packages/server/src/collab.ts`、`packages/server/src/index.ts`（升级）、`packages/web/src/editor/editor-session.ts`、`collab-url.ts`（abdad24），照抄的文件开头写着出处。

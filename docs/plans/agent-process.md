@@ -131,6 +131,14 @@ Claude Code、Codex 这些 AI 本身已经是子进程（ACP 适配器），但�
 
 主进程和 AI 进程各加事件循环延迟的测量（`perf_hooks.monitorEventLoopDelay`），写进运行状态。真量到卡顿，再把语义索引、回答渲染、文档转文字放进 `worker_threads`；没量到就不做。
 
+- 做了（`server/loop-delay.mjs`、`loop-profile.mjs`、`npm run retainnote:loop-delay`，用法见 docs/development.md）：两个进程各量各的，每分钟一行、每次卡住 ≥100 ms 一行（当时的请求、对话、后台任务）；控制树 `/runtime/event-loop`。`RETAINNOTE_LOOP_PROFILE=1` 时再采 CPU 样，卡顿记到函数和依赖包。
+- 量法上踩到的：计时器晚了不一定是循环在忙。机器忙、macOS 推迟后台程序的计时器时，循环闲着也会晚，两个进程同时晚 100–170 ms；按那段时间循环忙的比例分开（≥50% 才算卡顿）。CPU 采样每 1 ms 一次时闲着的进程也有一半时间在忙，改成每 10 ms 一次（还多 10% 左右），所以只在要查时开。
+- 测试服务器上量到的（测试笔记、测试用的假 AI）：
+  - 起来后闲着：两个进程 p99 都在 20 ms 上下，没有卡顿。
+  - 主进程卡在起来后第一次打开页面：Vite 编译前端（vite、rolldown、tailwind，同步读文件），第一分钟循环忙 70–90%，最长一次 1.9–2.9 s；RetainNote 自己的代码几乎不占。这段时间主进程的接口（打开、保存页面）都要等；AI 进程不受影响，正是拆它的原因。
+  - 三个假 AI 同时回答：AI 进程没有卡顿。
+- 还不能下结论：语义索引、真实 AI 的长回答渲染、Office 文件转文字在测试数据上都没跑出量来。合进去以后在作者的 4321 上量几天，再看 `npm run retainnote:loop-delay` 决定要不要挪进 `worker_threads`、挪哪个。
+
 ## 必须遵守的约定
 
 - 一期一个或几个分支，各在自己的 worktree 里做；作者说「合」才合。

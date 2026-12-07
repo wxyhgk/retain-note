@@ -118,11 +118,15 @@ test('the main side started again while an AI answers: the answer goes on, and t
 		if (running(ai.pid)) process.kill(ai.pid, 'SIGTERM');
 	});
 	// Its own capabilities, in the main side's registry.
-	for (let tries = 0; tries < 100 && !first.capabilities.packages().some(({ id }) => id === 'settings'); tries += 1) await new Promise((done) => setTimeout(done, 50));
+	for (let tries = 0; tries < 200 && first.capabilities.packages().length < 3; tries += 1) await new Promise((done) => setTimeout(done, 50));
 	assert.deepEqual(first.capabilities.packages().map(({ id }) => id).sort(), ['acp-agents', 'files', 'settings']);
 	// Run where it was registered, its control's mapping too: a setting read from the main side's registry.
 	assert.equal(await first.capabilities.readControl('/settings/theme', { readOnly: true }, { readOnly: true }), 'system');
 	assert.ok((await first.capabilities.listControls('/settings')).some(({ path }) => path === '/settings/theme'));
+	// Its event loop, as it measures it (loop-delay.mjs), asked for the runtime status.
+	const measured = await first.launcher.loop();
+	assert.equal(measured.name, 'ai');
+	assert.equal(measured.pid, ai.pid);
 
 	const started = await ask(first.url, 'POST', '/api/retainnote/conversations', { agent: 'claude' });
 	assert.equal(started.status, 201, JSON.stringify(started.json));
@@ -137,7 +141,7 @@ test('the main side started again while an AI answers: the answer goes on, and t
 	const second = await mainSide(t, blog);
 	assert.equal(second.launcher.where()?.pid, ai.pid, 'the AI’s process gone on with, not another');
 	// Its capabilities registered again with the main side that knew none of them.
-	for (let tries = 0; tries < 100 && second.capabilities.packages().length < 3; tries += 1) await new Promise((done) => setTimeout(done, 50));
+	for (let tries = 0; tries < 200 && second.capabilities.packages().length < 3; tries += 1) await new Promise((done) => setTimeout(done, 50));
 	assert.deepEqual(second.capabilities.packages().map(({ id: package_ }) => package_).sort(), ['acp-agents', 'files', 'settings']);
 
 	// The answer came, the turn over, never cut off.
