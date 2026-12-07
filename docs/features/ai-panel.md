@@ -216,6 +216,16 @@
 - **代码**：`src/retainnote/ai/panel/paced-text.ts`、`Items.tsx`（`Message`）、`src/retainnote/ai/ai-streamdown.tsx`
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`、`tests/e2e/ai-panel-turns.spec.ts`（打开长对话）
 
+### 回答里的链接停在中文前面
+- **怎么用**：AI 直接写的网址（没用 `[字](地址)`）到中文标点就结束：「见https://a.com/x。然后…」里链接只到 `x`，句号和后面的字不算进去；两个网址中间夹一个汉字（`https://a.com/x和https://b.com/y`）是两个链接；`**https://a.com**打开` 的链接不带 `**`。路径里的汉字照旧算（`https://zh.wikipedia.org/wiki/首页`）。只用于 AI 的回答（面板画的和服务器画的一样）；笔记、博客不变，因为编辑器读 Markdown 不按这条（以后编辑器也这样时再一起改 `@blog/markdown/syntax.mjs`）。单个 `~` 不算删除线、中文旁的加粗照旧。
+- **代码**：`packages/answer-text/cjk-links.ts`（`remarkCjkLinks`、`answerLinkSyntax`）、`packages/answer-text/cjk-autolink.ts`（改 remark-gfm 认网址的规则，照 Kettu）；用在 `src/retainnote/ai/ai-streamdown.tsx`（`REMARK_PLUGINS`）和 `src/retainnote/server/ai/answer-html.mjs`（`parseAnswer`）
+- **测试**：`packages/answer-text/test/cjk-links.test.ts`、`tests/e2e/ai-drawings.spec.ts`
+
+### 回答里的 SVG 和 Mermaid 画成图
+- **怎么用**：AI 回答里的 ```` ```svg ```` 代码块（和它直接写的一段 `<svg>…</svg>`）显示成图，```` ```mermaid ```` 显示成流程图这类图。图是一张 `<img>`（SVG 里的脚本不会跑、不会去载别的东西），点它和回答里别的图片一样放大看；鼠标移上去右上角有「看源码」「复制」，源码那边「看图」回来。暗色下，黑线画在透明底上的 SVG 自动垫一张白纸（按钮「浅色底」开关）。Mermaid 图用 RetainNote 的颜色（亮色、暗色各一套，切换时重画），框是平的；第一次遇到 Mermaid 图才加载 Mermaid（不拖慢启动），画好的图记着，再打开对话直接显示；离屏幕远的等滚近了再画。还在写的图先占一个虚线框「正在写图…」，可以「看源码」；画不出来的 Mermaid 显示「这张图画不出来：原因」和它的源码。太宽的图（横着的流程图）在面板里缩小，但不小于原来的七成，再宽就左右滚。有插件画同一种代码块时用插件的。
+- **代码**：`src/retainnote/ai/drawings/Drawings.tsx`（`SvgBlock`、`MermaidBlock`）、`svg-picture.ts`（读成图、要不要白纸）、`mermaid-render.ts`（按需加载、`securityLevel: 'strict'`、颜色、一张一张画、缓存）；`src/retainnote/ai/ai-streamdown.tsx`（`Code` 交给它）、`src/retainnote/ai/panel/ServerAnswer.tsx`（服务器画的回答里接手：`drawingPlaces`）；直接写的 `<svg>` 变代码块：`packages/answer-text/inline-svg.ts`；样式 `src/retainnote/ai/ai-prose.css`（`.ai-drawing`）。照 Kettu（AGPL-3.0，见 THIRD_PARTY_NOTICES.md）
+- **测试**：`tests/ai-drawings.test.ts`、`packages/answer-text/test/inline-svg.test.ts`、`tests/e2e/ai-drawings.spec.ts`
+
 ### 思考
 - **怎么用**：AI 的思考是执行过程时间线上的一行：灯泡图标、灰字「思考」、它在想什么（第一个标题或第一句，一行放不下就 …），点开看全文。正在思考时写「正在思考」（光扫过），圆环在转，下面一个三行高的小窗滚动显示最新的几行、上下渐隐。后面来了别的东西（下一步、你的插话）它就想完了，不再写「正在思考」。连着说了两遍的同一段（Codex 有时给两段一样的小标题）只显示一遍，存下的原文不变。
 - **代码**：`src/retainnote/ai/panel/activity/rows.tsx`（`ThoughtRow`，照 codeg 的 thought-row）、`activity/model.ts`（`thoughtTitle`、`thoughtShown`）、`ThinkingWindow.tsx`（照 Open Vetta 的 LiveThinkingView）；想了多久由服务器记在思考上（`packages/agents/transcript.mjs` 的 `thoughtEnds`）

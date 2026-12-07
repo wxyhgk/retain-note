@@ -14,6 +14,8 @@ import { checkCited } from './cited-lines.ts';
 import { blockClass, displayBlocks, withOriginals } from '@blog/answer-text/display-blocks.ts';
 import { looksLikePath } from '@blog/answer-text/paths.ts';
 import { FOLDED_MARK } from '@blog/answer-text/fold.ts';
+import { answerLinkSyntax } from '@blog/answer-text/cjk-links.ts';
+import { fenceInlineSvgIncremental, type InlineSvgState } from '@blog/answer-text/inline-svg.ts';
 import { chipTitle, indexOf, isLongCell, linkKind, pageAt, pageOfCode, pictureSource, pictureWords, refWords, TITLE_MARKS, widthAfter, type PageIndex, type PageRef } from '@blog/answer-text/references.ts';
 import { cellText, tableRows } from './ai-markdown';
 import { useCopied } from './panel/copy-button';
@@ -22,6 +24,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { RETAINNOTE_MARKDOWN_DRAG_TYPE } from '../files/article-files';
 import { codeBlockPreview, drawsLanguage } from '../plugins';
 import { useCodeTokens } from './code-highlight';
+import { COPY_ICON, copyWords } from './copy-icon';
+import { Drawing, drawsPicture } from './drawings/Drawings';
 
 /**
  * What an AI says in the AI panel, drawn by Streamdown (Vercel's, Apache-2.0: as words stream in, only the blocks that
@@ -86,7 +90,8 @@ function remarkDropHtml() {
 /** What is closed of what is not yet: not a `$$` (a formula's block runs on to the end, as before). */
 const REMEND = { katex: false };
 
-const REMARK_PLUGINS: PluggableList = [...(articleSyntax as PluggableList), defaultRemarkPlugins.codeMeta as Pluggable, remarkDropHtml];
+/** Read as articles are, its bare links ending where Chinese begins (cjk-links.ts: the server's answer-html.mjs too). */
+const REMARK_PLUGINS: PluggableList = [...(articleSyntax as PluggableList), ...(answerLinkSyntax as PluggableList), defaultRemarkPlugins.codeMeta as Pluggable, remarkDropHtml];
 
 const element = (tagName: string, properties: HastElement['properties'], children: ElementContent[] = []): HastElement => ({ type: 'element', tagName, properties, children });
 const text = (value: string): ElementContent => ({ type: 'text', value });
@@ -328,9 +333,7 @@ function PluginPreview({ language, code, meta, drawn }: { language: string; code
 	return <div ref={holder} className="ai-preview" data-source={`\`\`\`${language}${meta ? ` ${meta}` : ''}\n${code}\n\`\`\``} />;
 }
 
-export const COPY_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>';
-/** The words beside an answer's code's copy icon (copy-button.tsx showCopied makes them 已复制 a moment). */
-export const copyWords = () => `<span class="ai-copy-words">${t('复制')}</span>`;
+export { COPY_ICON, copyWords } from './copy-icon';
 
 type CodeProps = { node?: HastElement; className?: string; children?: ReactNode; 'data-block'?: string; 'data-file-path'?: string };
 
@@ -349,10 +352,13 @@ function Code({ node, className, children, ...props }: CodeProps) {
 	const code = typeof children === 'string' ? children.replace(/\n$/u, '') : '';
 	const meta = String(node?.properties?.metastring ?? '');
 	const plugin = block && language !== '' && drawsLanguage(language);
+	// An SVG, a Mermaid diagram: drawn as a picture in an answer (drawings/), unless a plugin draws its language.
+	const picture = block && answer && !plugin && drawsPicture(language);
 	const drawn = useMemo(() => (plugin && !incomplete ? codeBlockPreview(language, code, meta) : null), [plugin, incomplete, language, code, meta]);
-	const tokens = useCodeTokens(block && answer && !plugin ? language : '', code);
+	const tokens = useCodeTokens(block && answer && !plugin && !picture ? language : '', code);
 	// A path, as rehypeAnswer marked it: clicked, looked at (ai/panel/FileView.tsx).
 	if (!block) return props['data-file-path'] ? <code className={className} data-file-path={props['data-file-path']} role="link" tabIndex={0}>{children}</code> : <code className={className}>{children}</code>;
+	if (picture) return <Drawing language={language} code={code} incomplete={incomplete} />;
 	if (plugin && incomplete) {
 		const height = /(?:^|\s)height=["']?(\d+)/u.exec(meta)?.[1];
 		return (
@@ -572,6 +578,10 @@ const ANIMATED: AnimateOptions = { animation: 'fadeIn', duration: 150, easing: '
  */
 export function AnswerMarkdown({ text: markdown, className, pages, blocks = false, streaming = false, insert, copy, originals }: { text: string; className: string; pages: PageRef[]; blocks?: boolean; streaming?: boolean; insert(markdown: string): void; copy(text: string): Promise<boolean>; originals?: { folded: string; original: string; key?: string }[] }) {
 	const key = pagesKey(pages);
+	// An `<svg>` written as HTML made an ```svg block (inline-svg.ts), only the new words scanned as they come.
+	const svgScan = useRef<InlineSvgState | undefined>(undefined);
+	svgScan.current = fenceInlineSvgIncremental(markdown, streaming, svgScan.current);
+	const shown = svgScan.current.output;
 	const rehypePlugins = useMemo((): PluggableList => [[rehypeAnswer, { pages: key }]], [key]);
 	const metas = useRef<Meta[]>([]);
 	const folds = useRef(originals);
@@ -588,8 +598,8 @@ export function AnswerMarkdown({ text: markdown, className, pages, blocks = fals
 	// A fold's parts known anew (opened, another level) with the same words: its blocks told again (Streamdown keeps a
 	// block drawn while its words are the same; a new context draws its blocks again).
 	useMemo(() => {
-		if (originals?.length) metas.current = withOriginals(splitBlocks(markdown, blocks).metas, originals);
-	}, [markdown, originals, blocks]);
+		if (originals?.length) metas.current = withOriginals(splitBlocks(shown, blocks).metas, originals);
+	}, [shown, originals, blocks]);
 	const context = useMemo(() => ({ metas, insert, copy, answer: blocks, originals }), [insert, copy, blocks, originals]);
 	return (
 		<BlocksContext.Provider value={context}>
@@ -612,7 +622,7 @@ export function AnswerMarkdown({ text: markdown, className, pages, blocks = fals
 				parseMarkdownIntoBlocksFn={split}
 				BlockComponent={blocks ? AnswerBlock : Block}
 			>
-				{markdown}
+				{shown}
 			</Streamdown>
 		</BlocksContext.Provider>
 	);

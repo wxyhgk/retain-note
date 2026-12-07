@@ -42,6 +42,31 @@ const OPENCODE_MORE = [
 	{ value: 'openrouter/meta-llama/llama-4-maverick', name: 'openrouter/Llama 4 Maverick' },
 ];
 // 排版样张: an answer with one of each thing an answer is drawn with (what the AI says).
+/** An answer with drawings (画示意图): `<<pause>>` is where it stops a while when asked to be slow. */
+const DRAWINGS = [
+	'见https://example.com/a。然后看https://example.com/b和https://example.org/c。',
+	'',
+	'```svg',
+	'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 80"><title>两个圆</title><circle cx="40" cy="40" r="28" fill="none" stroke="#222" stroke-width="4"/><path d="M80 40 H140" stroke="#111" stroke-width="4"/></svg>',
+	'```',
+	'',
+	'流程：',
+	'',
+	'```mermaid',
+	'graph LR',
+	'  A[输入] --> B{收敛?}<<pause>>',
+	'  B -- 是 --> C[输出]',
+	'  B -- 否 --> A',
+	'```',
+	'',
+	'```mermaid',
+	'graph LR',
+	'  A[没关上 --> -->',
+	'```',
+	'',
+	'画完了。',
+].join('\n');
+
 const PROSE_SAMPLE = [
 	'# 排版样张：一级标题',
 	'',
@@ -885,7 +910,16 @@ const app = agent({ name: 'fake' })
 			await words('agent_message_chunk', `图画好了：\n\n![势能曲线](${plot})`);
 			return { stopReason: 'end_turn' };
 		}
-				// A plugin's block in what it says (an energy diagram): drawn as the editor draws it.
+				// Drawings in what it says (ai/drawings/, ai-drawings.spec.ts): bare links glued to Chinese, an SVG in dark ink, a
+		// Mermaid diagram and one Mermaid cannot read. `慢`: it stops a while inside the diagram, still being written.
+		if (said.startsWith('画示意图')) {
+			const [before, after] = DRAWINGS.split('<<pause>>');
+			await words('agent_message_chunk', before);
+			if (said.includes('慢')) await pause(1500);
+			await words('agent_message_chunk', after);
+			return { stopReason: 'end_turn' };
+		}
+		// A plugin's block in what it says (an energy diagram): drawn as the editor draws it.
 		if (said.startsWith('能量图')) {
 			await words('agent_message_chunk', '路径如下：\n\n```energy\n反应物 0\nTS1 12.3\n产物 -15.2\n```');
 			return { stopReason: 'end_turn' };

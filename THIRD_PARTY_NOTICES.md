@@ -696,5 +696,10 @@ emoji 选择器用 npm 包 emoji-mart 5.6.0 和 @emoji-mart/data 1.2.1（<https:
 |---|---|
 | `src/retainnote/ai/panel/tool-output.ts` 的 `ansiRuns`（命令输出按颜色分段：六种颜色、粗、暗，别的转义丢掉）、`src/retainnote/ai/panel/activity/rows.tsx` 的 `Printed`（按段画成主题里的颜色） | `src/renderer/src/features/session/entries/shell.ts`（`ansiRuns`；Kettu 只留红、绿、暗、粗）、`entries/shell-block.tsx`（`Printed`） |
 | `src/retainnote/ai/panel/word-diff.ts`（改动里一行改成另一行时标出改了的词） | 照 `src/renderer/src/features/session/markdown/diff-impl.tsx` 的样子（它用 @pierre/diffs 的 `lineDiffType: 'word'`）；配对和标记是 RetainNote 自己写的，没有搬代码 |
+| `packages/answer-text/cjk-autolink.ts`（网址后面的 `**`、`)`、`~~` 在中文前面不算网址的） | `src/renderer/src/features/session/markdown/cjk-autolink.ts`（它又改自 micromark-extension-gfm-autolink-literal，MIT License，Copyright (c) 2020 Titus Wormer，许可写在文件开头） |
+| `packages/answer-text/cjk-links.ts`（网址到中文标点、到粘着下一个网址的汉字断开；`trimLink`） | `src/renderer/src/features/session/markdown/glued-links.ts`、`cjk-plugin.ts` 的做法，`composer/chips.ts` 的 `trimLink`、`linkParts`（Kettu 到中文标点断开靠 `@streamdown/cjk`，这里没用它，自己断） |
+| `packages/answer-text/inline-svg.ts`（直接写的 `<svg>` 变成代码块，边收边改） | `src/renderer/src/features/session/markdown/inline-svg.ts`、`code-fence.ts` |
+| `src/retainnote/ai/drawings/svg-picture.ts`、`Drawings.tsx` 的 `SvgBlock`（SVG 画成 `<img>`、暗色下的白纸） | `src/renderer/src/features/session/markdown/svg-block.tsx` |
+| `src/retainnote/ai/drawings/mermaid-render.ts`、`Drawings.tsx` 的 `MermaidBlock`（按需加载、strict、颜色、一张一张画、有上限的缓存、写到一半的占位、画不出时显示源码） | `src/renderer/src/features/session/markdown/mermaid-render.ts`、`mermaid-block.tsx`，分派照 `code-frame.tsx`（Kettu 用 `@streamdown/mermaid`，这里直接用 mermaid） |
 
 `word-diff.ts` 用 npm 包 diff 8.0.4（jsdiff，<https://github.com/kpdecker/jsdiff>，BSD 3-Clause License，Copyright (c) 2009-2015, Kevin Decker）的 `diffArrays` 比较两行的词。

@@ -12,6 +12,8 @@ AI 的一条回答，字面上怎么读：AI 面板（浏览器）和服务器�
 | `paths.ts` | 回答里的代码是不是一个文件的路径（`looksLikePath`），路径后面的行号怎么读（`parseFileRef`） |
 | `references.ts` | 回答里指向别处的东西：博客文章（`pageAt`、`pageOfCode`、《标题》的 `TITLE_MARKS`）、这台电脑上的图片（`pictureSource`、`pictureUrl`、宽度 `widthAfter`）、链接去哪（`linkKind`）、引用笔记行的写法（`refWords`、`chipTitle`）、表格里长格子（`isLongCell`）。引用本身在 `@blog/document/note-citations.ts`（`citationsInText`） |
 | `hash.ts` | `hashText`：一段字的短 hash（FNV-1a 加长度） |
+| `cjk-links.ts`、`cjk-autolink.ts` | 回答里直接写的网址停在中文前面：到中文标点、到粘着下一个网址的汉字就断开（`remarkCjkLinks`、`cutAddress`），`**https://a.com**打开` 不带 `**`（`remarkCjkAutolinkBoundary`，改 remark-gfm 的分词）；`answerLinkSyntax` 接在 `articleSyntax` 后面，面板和服务器都用。照 Kettu（AGPL-3.0）和 micromark-extension-gfm-autolink-literal（MIT） |
+| `inline-svg.ts` | AI 直接写的 `<svg>…</svg>`（原样的 HTML 会被丢掉）在读之前改成 ```` ```svg ```` 代码块（`fenceInlineSvg`；边收边改用 `fenceInlineSvgIncremental`） |
 | `rendered-answers.ts` | `finishedAnswers` 返回已结束轮次的回答 ID，`answerHtmlVersion` 计算预渲染 HTML 的版本 |
 
 规矩：

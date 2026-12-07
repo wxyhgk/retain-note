@@ -7,6 +7,7 @@ import { t } from '@blog/i18n/index.mjs';
 import { COPY_ICON, copyWords, isWhole, TableCopy, wholeOf } from '../ai-streamdown';
 import { checkCited } from '../cited-lines';
 import { highlightCodeElement } from '../code-highlight';
+import { Drawing, drawsPicture } from '../drawings/Drawings';
 import { RETAINNOTE_MARKDOWN_DRAG_TYPE } from '../../files/article-files';
 import { blocksReady, codeBlockPreview, drawsLanguage } from '../../plugins';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../ui/dropdown-menu';
@@ -18,8 +19,8 @@ import { copyAs, htmlOfSelection } from './selection-copy';
  * An answer as the server drew it (rendered-answers.ts, docs/backend-render.md), put in the page as it is, then taken
  * over where Streamdown's drawing (ai-streamdown.tsx) has React of its own: each block's handle (dragged into the
  * article; clicked, the block picked and its menu: 复制, 插入到页面) by events on the whole answer and one menu for it;
- * a table's copy button; code in its language's colours; the plugins' blocks drawn (or, a language no plugin draws here,
- * a code card); citations of lines no longer there, and links to articles no longer there, as words. The rest was
+ * a table's copy button; code in its language's colours; an SVG, a Mermaid diagram drawn as its picture; the plugins'
+ * blocks drawn (or, a language no plugin draws here, a code card); citations of lines no longer there, and links to articles no longer there, as words. The rest was
  * delegated already, on the conversation (copying code and formulas, pictures, articles, citations, files, selections).
  */
 
@@ -124,6 +125,23 @@ function takeReferences(root: HTMLElement, pages: { slug: string }[], live: { on
 	}
 }
 
+type DrawingPlace = { host: HTMLElement; language: string; code: string };
+
+/**
+ * Its SVGs and Mermaid diagrams (the server gives them as code cards): each card made a place their picture is drawn
+ * in (drawings/Drawings.tsx), as Streamdown's Code draws them; not one of a language a plugin here draws.
+ */
+function drawingPlaces(root: HTMLElement): DrawingPlace[] {
+	return [...root.querySelectorAll<HTMLElement>('.ai-code[data-rn-block="code"]')].flatMap((card) => {
+		const language = card.dataset.rnLang ?? '';
+		if (!drawsPicture(language) || drawsLanguage(language)) return [];
+		const host = document.createElement('div');
+		host.className = 'ai-drawing-host';
+		card.replaceWith(host);
+		return [{ host, language, code: codeIn(card) }];
+	});
+}
+
 /** Each table's copy button's place (Streamdown's: after its scroller), for TableCopy. */
 function tablePlaces(root: HTMLElement): { host: HTMLElement; table: HTMLElement }[] {
 	return [...root.querySelectorAll<HTMLElement>('.ai-table[data-rn-block="table"]')].map((table) => {
@@ -140,6 +158,7 @@ export function ServerAnswer({ kept }: { kept: KeptAnswer }) {
 	const { actions } = useItems();
 	const root = useRef<HTMLDivElement>(null);
 	const [tables, setTables] = useState<{ host: HTMLElement; table: HTMLElement }[]>([]);
+	const [drawings, setDrawings] = useState<DrawingPlace[]>([]);
 	const [menu, setMenu] = useState<BlockMenu | null>(null);
 	const [picked, setPicked] = useState<HTMLElement | null>(null);
 	const copy = useCallback((words: string) => actions.copy(words, null), [actions]);
@@ -151,6 +170,7 @@ export function ServerAnswer({ kept }: { kept: KeptAnswer }) {
 		const live = { on: true };
 		// A handle dragged (the server's says `draggable` without a value: not one by the browser's rule).
 		for (const handle of node.querySelectorAll('.ai-block-handle')) handle.setAttribute('draggable', 'true');
+		setDrawings(drawingPlaces(node));
 		takeCode(node, live);
 		takeReferences(node, actions.articles(), live);
 		const places = tablePlaces(node);
@@ -232,6 +252,7 @@ export function ServerAnswer({ kept }: { kept: KeptAnswer }) {
 				onMouseUp={(event) => handleOf(event) && event.stopPropagation()}
 			/>
 			{tables.map(({ host, table }, at) => createPortal(<TableCopy table={() => table.querySelector('table')} copy={copy} />, host, String(at)))}
+			{drawings.map(({ host, language, code }, at) => createPortal(<Drawing language={language} code={code} />, host, `drawing-${at}`))}
 			{menu &&
 				createPortal(
 					<DropdownMenu open onOpenChange={(open) => !open && setMenu(null)} modal={false}>

@@ -70,8 +70,8 @@ const sourceOf = (markdown: string, node: Positioned): string => {
 	return start?.offset === undefined || end?.offset === undefined ? '' : markdown.slice(start.offset, end.offset);
 };
 
-/** What else the panel draws as a picture, not as code: a formula's fence. */
-const PICTURE_FENCES = new Set(['math', 'latex', 'katex']);
+/** What else the panel draws as a picture, not as code: a formula's fence, an SVG, a Mermaid diagram (ai/drawings/). */
+const PICTURE_FENCES = new Set(['math', 'latex', 'katex', 'svg', 'mermaid']);
 
 export type FoldOptions = {
 	/** Whether a fence of this language is drawn as a picture (a plugin's block: ```smiles, ```energy, ```widget…). */
