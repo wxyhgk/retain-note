@@ -58,7 +58,7 @@ export function childSummary(items) {
 	return {
 		step: last ? stepOf(last) : null,
 		steps: items.filter((item) => item.kind === 'tool').length,
-		changes: items.filter((item) => item.kind === 'changes').map((item) => ({ kind: 'changes', id: item.id, from: item.from, to: item.to, files: item.files, ...(item.undone ? { undone: item.undone } : {}) })),
+		changes: items.filter((item) => item.kind === 'changes').map((item) => ({ kind: 'changes', id: item.id, from: item.from, to: item.to, files: item.files, ...(item.undone ? { undone: item.undone } : {}), ...(item.workspace ? { workspace: item.workspace } : {}) })),
 	};
 }
 

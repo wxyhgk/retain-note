@@ -340,12 +340,14 @@ export function conversationRoutes(api, { blogRoot, conversations, answerRenderi
 		if (typeof item !== 'string') throw refuse(400, t('要说从哪一条另开'));
 		return reply(201, await conversations.fork(params.id, item));
 	});
-	// What a turn changed (its `changes` item): a file of it, before and after; put back (some, or all), those changed
-	// again since named first unless `force`.
-	api.get('/conversations/:id/changes/:item', async ({ params, query }) => (await conversations.find(params.id)).changeOf(params.item, query.get('path') ?? ''));
+	// What a turn changed (its `changes` item): a file of it, before and after (`where=workspace`: of the conversation's
+	// own folder); put back (some, or all), those changed again since named first unless `force`. `paths`: the notes',
+	// `workspace`: its own folder's; neither: all of both.
+	api.get('/conversations/:id/changes/:item', async ({ params, query }) => (await conversations.find(params.id)).changeOf(params.item, query.get('path') ?? '', { where: query.get('where') === 'workspace' ? 'workspace' : 'notes' }));
 	api.post('/conversations/:id/changes/:item/undo', async ({ params, json }) => {
-		const { paths, force } = await json();
-		return (await conversations.find(params.id)).undo(params.item, Array.isArray(paths) ? paths.filter((path) => typeof path === 'string') : null, { force: force === true });
+		const { paths, workspace, force } = await json();
+		const strings = (list) => (Array.isArray(list) ? list.filter((path) => typeof path === 'string') : null);
+		return (await conversations.find(params.id)).undo(params.item, strings(paths), { force: force === true, workspace: strings(workspace) });
 	});
 	api.post('/conversations/:id/cancel', ({ params }) => {
 		const session = conversations.get(params.id);

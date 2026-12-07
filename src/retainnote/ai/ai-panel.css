@@ -896,6 +896,9 @@ html[data-theme='dark'] .ai-input.math-editor .milkdown .ProseMirror .pm-math-pr
 .ai-changes-head[aria-expanded='true'] .ai-changes-chevron { transform: rotate(90deg); }
 .ai-changes-body { margin: 4px 0 0; padding: 8px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); background: var(--retainnote-card); }
 .ai-changes-body ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+/* The notes' files and the conversation's own folder's (对话文件夹), each under a quiet label when there are both. */
+.ai-changes-group { margin: 0 0 2px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-weight: 500; }
+.ai-changes-body ul + .ai-changes-group { margin-top: 8px; }
 .ai-change-row { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto auto auto; align-items: center; gap: 8px; min-height: var(--retainnote-h-xs); font-size: var(--retainnote-fs-caption); }
 .ai-change-mark { color: rgb(var(--gray)); text-align: center; }
 .ai-change-path { min-width: 0; overflow: hidden; padding: 1px 0; border: 0; background: none; color: rgb(var(--gray-dark)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); text-align: left; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }

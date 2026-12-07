@@ -1,6 +1,8 @@
+import { lstatSync, realpathSync } from 'node:fs';
 import { mkdir, mkdtemp, realpath, rm, stat } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 
+import { checkpointsGitDir } from '@blog/agents/turn-checkpoints.mjs';
 import { t } from '@blog/i18n/index.mjs';
 
 const workspaceCache = (blogRoot) => resolve(dirname(blogRoot), '.retainnote-cache', 'conversation-workspaces');
@@ -11,6 +13,12 @@ const workspaceCache = (blogRoot) => resolve(dirname(blogRoot), '.retainnote-cac
  * folder, not in the notes folder.
  */
 export const chatWorkspacesRoot = (blogRoot) => workspaceCache(blogRoot);
+
+/**
+ * Where each conversation's own folder is kept as it was before and after each turn (turn-checkpoints.mjs, a repository
+ * for each folder): beside the folders, out of them (never seen by the AI working there).
+ */
+export const chatCheckpointsFolder = (blogRoot) => resolve(dirname(blogRoot), '.retainnote-cache', 'conversation-checkpoints');
 
 /** A conversation's own empty working folder, outside the articles and their local instructions. */
 export async function createChatWorkspace(blogRoot) {
@@ -28,6 +36,8 @@ export async function removeChatWorkspace(blogRoot, cwd) {
 	const fromRoot = relative(root, target);
 	if (!fromRoot || fromRoot.startsWith(`..${sep}`) || fromRoot === '..' || fromRoot.includes(sep) || !basename(fromRoot).startsWith('chat-')) return false;
 	await rm(target, { recursive: true, force: true });
+	// Its turns kept as they were, with it.
+	await rm(checkpointsGitDir(target, chatCheckpointsFolder(blogRoot)), { recursive: true, force: true }).catch(() => {});
 	return true;
 }
 
@@ -36,6 +46,30 @@ export function isChatWorkspace(blogRoot, cwd) {
 	if (typeof cwd !== 'string' || !cwd) return false;
 	const fromRoot = relative(workspaceCache(blogRoot), resolve(cwd));
 	return Boolean(fromRoot && fromRoot !== '..' && !fromRoot.startsWith(`..${sep}`) && !fromRoot.includes(sep) && basename(fromRoot).startsWith('chat-'));
+}
+
+/**
+ * `cwd`, where it really is, if it is one of the conversations' own folders (a folder, not a link to one, directly in
+ * their root, which may itself be reached by a link: /var is /private/var on a Mac); else null.
+ */
+export function chatWorkspaceOf(blogRoot, cwd) {
+	if (typeof cwd !== 'string' || !cwd) return null;
+	const root = workspaceCache(blogRoot);
+	let realRoot = root;
+	try {
+		realRoot = realpathSync(root);
+	} catch {
+		return null;
+	}
+	const folder = resolve(cwd);
+	const fromRoot = [root, realRoot].map((each) => relative(each, folder)).find((tail) => tail && tail !== '..' && !tail.startsWith(`..${sep}`) && !tail.includes(sep));
+	if (!fromRoot || !fromRoot.startsWith('chat-')) return null;
+	try {
+		if (!lstatSync(folder).isDirectory()) return null;
+		return realpathSync(folder);
+	} catch {
+		return null;
+	}
 }
 
 /** Resolve an explicitly selected article or registered repository to its working directory. */

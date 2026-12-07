@@ -183,7 +183,8 @@ export function opinionPrompt(items, item, question, before = []) {
 	const turn = at >= 0 ? items.slice(from, next >= 0 ? next : items.length) : [];
 	const answer = turn.filter((entry) => entry.kind === 'message').map((entry) => entry.text.trim()).filter(Boolean).join('\n\n');
 	const steps = turn.flatMap((entry) => (entry.kind === 'tool' && entry.title ? [`- ${String(entry.title).split('\n')[0].slice(0, 200)}`] : []));
-	const files = [...new Set(turn.flatMap((entry) => (entry.kind === 'changes' ? entry.files.map((file) => file.path) : [])))];
+	// The notes' (from the notes), and its own folder's (from where it works: the current folder).
+	const files = [...new Set(turn.flatMap((entry) => (entry.kind === 'changes' ? [...entry.files, ...(entry.workspace?.files ?? [])].map((file) => file.path) : [])))];
 	const asked = before.filter((each) => each.answer.trim()).map((each) => `问：${each.question}\n答：${each.answer}`); // i18n-ignore: for the AI
 	return [
 		'作者在和另一个 AI 对话，想请你独立地复核其中一个回答：你只看不改。下面先是那段对话的全文：', // i18n-ignore: for the AI

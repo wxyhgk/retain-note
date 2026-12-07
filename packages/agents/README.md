@@ -18,7 +18,7 @@
 | `chat-store.mjs` | `ChatStore`：对话存在 `chats/<id>/`：`ai/conversation.json` 是全部，`index.md` 是能当页面看的记录，格式由宿主注入（`ChatPage`），默认 `plainPage` |
 | `conversation-record.ts` | 生成当前存盘格式，并统一可选元数据的省略规则 |
 | `conversation-validation.ts` | 运行时校验存盘记录、外部导入结果和转换后的会话条目；保留未知字段 |
-| `turn-checkpoints.mjs` | `TurnCheckpoints`：每一轮前后笔记的快照（RetainNote 缓存里一个自己的 git 仓库），列出改了哪些文件、放回去 |
+| `turn-checkpoints.mjs` | `TurnCheckpoints`：每一轮前后笔记的快照（RetainNote 缓存里一个自己的 git 仓库），列出改了哪些文件、放回去；对话自己的文件夹也这样记，多几条限制（`Limits`：密钥不读、新存的字节数、文件数） |
 | `goal.mjs` | 对话的目标（`/goal`）：`parseGoalCommand`（`/goal` 后面的话是什么命令）、`goalAfter`（设定、暂停、继续、清除后的目标）、`goalSaid`（每一轮怎么告诉 AI：`tell.context` 的 standing 部分）。改自 ReinAgent（MIT） |
 | `handoff.mjs` | `handoffOf`：换了一个 AI（或接不上原来的会话）时，告诉新 AI 之前说了什么的要点 |
 | `inline-ai.mjs` | `InlineAi`：编辑器里的 AI（选中改写、空行写），每次一问，会话预先备好；`promptFor`（第一行由 `tell.editing` 说）；`once`：宿主自己一次性问一句（只读的会话，用完就关；欢迎页的建议） |
@@ -42,6 +42,7 @@ const conversations = new AgentSessions({
 	binFolder,       // 适配器在哪（node_modules/.bin），放在它们 PATH 的最前面
 	store,           // new ChatStore(chats 文件夹)；不给就不存，服务器停了就没了
 	checkpoints,     // new TurnCheckpoints(笔记文件夹, 快照放哪)；不给就不记每一轮改了什么
+	workspaceCheckpoints, // 可选：(cwd) => TurnCheckpoints | null，对话自己的文件夹也记（RetainNote 只记对话的空文件夹）
 	inProcess,       // 可选：(env) => { stream, stop }，命令是 `pi-acp` 的 AI 改在这个进程里跑
 	tell,            // 可选：怎么告诉 AI 作者在哪里（Tell）；不给就是 plainTell
 });

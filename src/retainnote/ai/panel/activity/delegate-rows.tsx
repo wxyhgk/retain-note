@@ -38,8 +38,9 @@ const whoOf = (record: Delegation) => {
 
 /** What a task changed (one that only reads changes nothing: what another changed in the same folder meanwhile is not its). */
 function changesOf(record: Delegation, doing: DelegationStep | undefined) {
-	const changes = record.readOnly ? [] : (doing?.changes ?? []).filter((item) => item.files.length);
-	const files = changes.flatMap((item) => item.files);
+	const changes = record.readOnly ? [] : (doing?.changes ?? []).filter((item) => item.files.length || item.workspace?.files.length);
+	// The notes' and the folder's it works in (its parent's).
+	const files = changes.flatMap((item) => [...item.files, ...(item.workspace?.files ?? [])]);
 	return { changes, files: files.length, added: files.reduce((sum, file) => sum + (file.added ?? 0), 0), removed: files.reduce((sum, file) => sum + (file.removed ?? 0), 0) };
 }
 

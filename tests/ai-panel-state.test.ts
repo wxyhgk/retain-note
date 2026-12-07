@@ -246,6 +246,30 @@ test('回到这里: asked with the files changed since; conversation and files g
 	assert.deepEqual(panel.toasts, ['已退回 1 个文件']);
 });
 
+test('回到这里 and 撤销 with files of the conversation’s own folder: asked about under 对话文件夹, counted with the notes’', async () => {
+	const items: ConversationItem[] = [
+		said('u1', '改一下'),
+		answered('m1', '改好了'),
+		{ kind: 'changes', id: 'ch1', from: 'x', to: 'y', files: [{ path: 'a/index.md', status: 'changed', copied: true }], workspace: { from: 'p', to: 'q', files: [{ path: 'out/r.txt', status: 'added', copied: true }, { path: 'gone.txt', status: 'changed', copied: true }], undone: ['gone.txt'] } },
+	];
+	const panel = await shownPanel({
+		items,
+		answers: {
+			rewindConversation: async () => ({ text: '改一下', quotes: [], restored: ['a/index.md'], failed: [], workspace: { restored: ['out/r.txt'] } }),
+			undoConversationChanges: async (_id: string, _item: string, _picked: unknown, force?: boolean) =>
+				force ? { changedSince: [], restored: [], failed: [{ path: 'out/r.txt', why: '不行', where: 'workspace' as const }], workspace: { changedSince: [], restored: [] } } : { changedSince: ['a/index.md'], restored: [], failed: [], workspace: { changedSince: ['out/r.txt'], restored: [] } },
+		} as Partial<ConversationApi>,
+	});
+	panel.actions.rewind('u1');
+	await settled();
+	assert.deepEqual(panel.named('askRewind'), [['askRewind', 1, ['a/index.md', '对话文件夹/out/r.txt']]]);
+	assert.deepEqual(panel.toasts, ['已退回 2 个文件']);
+
+	panel.actions.undoChanges('ch1', { paths: [], workspace: ['out/r.txt'] });
+	await settled();
+	assert.deepEqual(panel.toasts.at(-1), '有 1 个文件放不回去：对话文件夹/out/r.txt');
+});
+
 test('回到这里, only what was said: the files stay', async () => {
 	const panel = await shownPanel({ items: turnWithChanges, rewind: 'talk' });
 	panel.actions.rewind('u2');

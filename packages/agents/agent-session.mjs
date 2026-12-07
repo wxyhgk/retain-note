@@ -40,7 +40,8 @@ import { t } from '@blog/i18n/index.mjs';
  *
  * What the author said is kept with the notes as they were just before (`checkpoint` of a user item), so that the
  * conversation can go back to before it (回退), its files too; what a turn changed (turn-checkpoints.mjs) is its
- * `changes` item, at its end.
+ * `changes` item, at its end. Working in a folder of its own (a conversation's, chat-workspaces.mjs; a 子 AI in its
+ * parent's), that folder is kept the same way beside the notes (`workspaceCheckpoint`, the item's `workspace`).
  *
  * Given a store (chat-store.mjs), each conversation is kept in `chats/` as it goes, and is there after the RetainNote
  * restarts: shown as it was (state `saved`, no adapter running), and gone on with when it is next spoken to, the
@@ -148,8 +149,16 @@ export class AgentSession {
 	#forgot = false;
 	/** The notes before and after each turn (turn-checkpoints.mjs), given by AgentSessions; none: not kept. */
 	checkpoints = null;
+	/**
+	 * Its working folder before and after each turn, when it is one kept (a conversation's own: AgentSessions'
+	 * `workspaceCheckpoints`, by its cwd); none: only the notes kept.
+	 * @type {((cwd: string) => import('./turn-checkpoints.mjs').TurnCheckpoints | null) | null}
+	 */
+	workspaceCheckpointsOf = null;
 	/** The notes as they were when the turn going on began (a snapshot), to say what it changed once it is over. */
 	#turnFrom = null;
+	/** Its working folder then (a snapshot), when it is kept. */
+	#workspaceFrom = null;
 	/** Stopped while the notes were being kept, before the agent was told anything: not told then. */
 	#stoppedEarly = false;
 	/**
@@ -841,8 +850,12 @@ export class AgentSession {
 			told = resolve;
 		});
 		try {
-			this.#turnFrom = this.checkpoints ? await this.checkpoints.take().catch(() => null) : null;
-			if (this.#turnFrom && asked && this.#transcript.has(asked.id)) this.#put({ ...this.#transcript.get(asked.id), checkpoint: this.#turnFrom }, true);
+			const workspace = this.#workspace();
+			[this.#turnFrom, this.#workspaceFrom] = await Promise.all([
+				this.checkpoints ? this.checkpoints.take().catch(() => null) : null,
+				workspace ? workspace.take().catch(() => null) : null,
+			]);
+			if (this.#turnFrom && asked && this.#transcript.has(asked.id)) this.#put({ ...this.#transcript.get(asked.id), checkpoint: this.#turnFrom, ...(this.#workspaceFrom ? { workspaceCheckpoint: this.#workspaceFrom } : {}) }, true);
 			if (this.#stoppedEarly) return { stopReason: 'cancelled' };
 			// What the host tells with it (the memory), asked of it once the notes are kept: never in the way of the turn.
 			const host = await Promise.resolve(this.beforeTurn?.()).catch(() => null);
@@ -861,18 +874,32 @@ export class AgentSession {
 	 */
 	#changed() {
 		const from = this.#turnFrom;
+		const workspaceFrom = this.#workspaceFrom;
 		this.#turnFrom = null;
+		this.#workspaceFrom = null;
 		const after = this.items.at(-1)?.id ?? null;
 		if (!from || !this.checkpoints) return;
+		const workspace = workspaceFrom ? this.#workspace() : null;
 		this.#listing = (async () => {
 			try {
-				const to = await this.checkpoints.take();
+				// Its own folder's too, if kept: not listed if that fails, the notes' all the same.
+				const [to, kept] = await Promise.all([
+					this.checkpoints.take(),
+					workspace
+						? workspace.take().then(async (wTo) => ({ from: workspaceFrom, to: wTo, files: await workspace.changes(workspaceFrom, wTo), undone: [] }), () => null)
+						: null,
+				]);
 				const files = await this.checkpoints.changes(from, to);
-				if (files.length) this.#addAfter(after, { kind: 'changes', id: randomUUID(), from, to, files, undone: [] });
+				if (files.length || kept?.files.length) this.#addAfter(after, { kind: 'changes', id: randomUUID(), from, to, files, undone: [], ...(kept?.files.length ? { workspace: kept } : {}) });
 			} catch {
 				// Not listed.
 			}
 		})();
+	}
+
+	/** Its working folder's snapshots (turn-checkpoints.mjs), when it is one kept (a conversation's own folder). */
+	#workspace() {
+		return this.workspaceCheckpointsOf?.(this.cwd) ?? null;
 	}
 
 	/** Once what the last turn changed is listed (if it changed anything). */
@@ -941,11 +968,23 @@ export class AgentSession {
 		const said = this.items[at];
 		const since = this.items.slice(at);
 		let put = { restored: [], failed: [] };
+		/** @type {{ restored: string[] } | null} */
+		let workspacePut = null;
 		if (files && this.checkpoints) {
 			const changes = since.filter((entry) => entry.kind === 'changes');
 			const paths = [...new Set(changes.flatMap((entry) => entry.files.map((file) => file.path)))];
 			const from = said.checkpoint ?? changes[0]?.from;
 			if (paths.length && from) put = await this.checkpoints.restore(from, paths);
+			// Its own folder's too, as it was then.
+			const workspace = this.#workspace();
+			const inWorkspace = changes.filter((entry) => entry.workspace?.files.length);
+			const workspacePaths = [...new Set(inWorkspace.flatMap((entry) => entry.workspace.files.map((file) => file.path)))];
+			const workspaceFrom = said.workspaceCheckpoint ?? inWorkspace[0]?.workspace.from;
+			if (workspace && workspacePaths.length && workspaceFrom) {
+				const done = await workspace.restore(workspaceFrom, workspacePaths);
+				workspacePut = { restored: done.restored };
+				put = { ...put, failed: [...put.failed, ...done.failed.map((entry) => ({ ...entry, where: 'workspace' }))] };
+			}
 		}
 		const keep = this.items.slice(0, at).filter((entry) => entry.kind === 'user').length;
 		this.#drop(since);
@@ -960,32 +999,62 @@ export class AgentSession {
 			this.#forgot = false;
 		}
 		this.#events.session(this.summary());
-		return { text: said.text, quotes: said.quotes ?? [], restored: put.restored, failed: put.failed };
+		return { text: said.text, quotes: said.quotes ?? [], restored: put.restored, failed: put.failed, ...(workspacePut ? { workspace: workspacePut } : {}) };
 	}
 
 	/**
 	 * What a turn changed put back (`paths`, or all of it), as it was before it (its `changes` item): those changed
-	 * again since are named first, not put back, unless `force`.
+	 * again since are named first, not put back, unless `force`. `workspace`: those of its own folder's (the item's
+	 * `workspace`) to put back; with `paths` null and none given, all of both.
+	 * @param {string} item
+	 * @param {string[] | null} [paths]
+	 * @param {{ force?: boolean, workspace?: string[] | null }} [options]
 	 */
-	async undo(item, paths = null, { force = false } = {}) {
+	async undo(item, paths = null, { force = false, workspace: workspacePaths = null } = {}) {
 		const changes = this.#transcript.get(item);
 		if (changes?.kind !== 'changes' || !this.checkpoints) throw Object.assign(new Error(t('没有这些改动')), { statusCode: 404 });
 		if (this.state === 'running' || this.state === 'starting') throw Object.assign(new Error(t('它还在做事：等它做完，或者先停下')), { statusCode: 409 });
+		const all = paths === null && workspacePaths === null;
 		const undone = new Set(changes.undone ?? []);
 		const listed = new Set(changes.files.map((file) => file.path));
-		const wanted = (Array.isArray(paths) ? paths : [...listed]).filter((path) => listed.has(path) && !undone.has(path));
+		const wanted = (all ? [...listed] : (paths ?? [])).filter((path) => listed.has(path) && !undone.has(path));
+		// Its own folder's: only when it listed some (and that folder is still kept).
+		const kept = changes.workspace?.files.length ? changes.workspace : null;
+		const workspace = kept ? this.#workspace() : null;
+		if (kept && !workspace && workspacePaths?.length) throw Object.assign(new Error(t('对话文件夹的改动没有留底')), { statusCode: 404 });
+		const workspaceUndone = new Set(kept?.undone ?? []);
+		const workspaceListed = new Set(kept?.files.map((file) => file.path) ?? []);
+		const workspaceWanted = workspace ? (all ? [...workspaceListed] : (workspacePaths ?? [])).filter((path) => workspaceListed.has(path) && !workspaceUndone.has(path)) : [];
 		if (!force) {
-			const since = await this.checkpoints.changedSince(changes.to, wanted);
-			if (since.length) return { changedSince: since, restored: [], failed: [] };
+			const [since, workspaceSince] = await Promise.all([
+				wanted.length ? this.checkpoints.changedSince(changes.to, wanted) : [],
+				workspaceWanted.length ? workspace.changedSince(kept.to, workspaceWanted) : [],
+			]);
+			if (since.length || workspaceSince.length) return { changedSince: since, restored: [], failed: [], ...(kept ? { workspace: { changedSince: workspaceSince, restored: [] } } : {}) };
 		}
-		const put = await this.checkpoints.restore(changes.from, wanted);
-		this.#put({ ...this.#transcript.get(item), undone: [...undone, ...put.restored] }, true);
-		return { changedSince: [], restored: put.restored, failed: put.failed };
+		const put = wanted.length || !kept ? await this.checkpoints.restore(changes.from, wanted) : { restored: [], failed: [] };
+		const workspacePut = workspaceWanted.length ? await workspace.restore(kept.from, workspaceWanted) : { restored: [], failed: [] };
+		const now = this.#transcript.get(item);
+		this.#put({ ...now, undone: [...undone, ...put.restored], ...(kept ? { workspace: { ...now.workspace, undone: [...workspaceUndone, ...workspacePut.restored] } } : {}) }, true);
+		return {
+			changedSince: [],
+			restored: put.restored,
+			failed: [...put.failed, ...workspacePut.failed.map((entry) => ({ ...entry, where: 'workspace' }))],
+			...(kept ? { workspace: { changedSince: [], restored: workspacePut.restored } } : {}),
+		};
 	}
 
-	/** A file a turn changed, before and after it (text; null where it was not, or is not text). */
-	async changeOf(item, path) {
+	/**
+	 * A file a turn changed, before and after it (text; null where it was not, or is not text); `where` 'workspace': one
+	 * of its own folder's.
+	 */
+	async changeOf(item, path, { where = 'notes' } = {}) {
 		const changes = this.#transcript.get(item);
+		if (where === 'workspace') {
+			const workspace = changes?.kind === 'changes' && changes.workspace?.files.some((file) => file.path === path) ? this.#workspace() : null;
+			if (!workspace) throw Object.assign(new Error(t('没有这些改动')), { statusCode: 404 });
+			return workspace.texts(changes.workspace.from, changes.workspace.to, path);
+		}
 		if (changes?.kind !== 'changes' || !this.checkpoints || !changes.files.some((file) => file.path === path)) throw Object.assign(new Error(t('没有这些改动')), { statusCode: 404 });
 		return this.checkpoints.texts(changes.from, changes.to, path);
 	}

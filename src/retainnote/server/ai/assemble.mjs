@@ -39,6 +39,7 @@ import { createTimerTools } from './timer-tools.mjs';
 import { DelegationAccess } from './delegation-access.mjs';
 import { AiServices } from './ai-services.mjs';
 import { createChatWorkspace } from './chat-workspaces.mjs';
+import { workspaceCheckpoints } from './workspace-checkpoints.mjs';
 import { CHAT_MODEL_SETUP, chatModelApproval, mayConfigureChatModels, modelSetupOperations } from './chat-model-setup.mjs';
 import { ModelMetadata, modelMetadataFile } from './model-metadata.mjs';
 import { DeepSeekAccount } from './deepseek-account.mjs';
@@ -128,6 +129,8 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	const settled = new ChatSettled();
 	// The notes before and after each of their turns (what a turn changed, put back), in the RetainNote's cache (out of git).
 	const checkpoints = new TurnCheckpoints(blogRoot, resolve(projectRoot, '.retainnote-cache', 'turn-checkpoints'));
+	// A conversation's own working folder (a 子 AI's: its parent's) kept the same way, within limits (workspace-checkpoints.mjs).
+	const ownFolders = workspaceCheckpoints(blogRoot);
 	// The notes kept once, soon after it starts: the first turn then waits for what changed since, not for all of them.
 	let initialCheckpoint = null;
 	let initialCheckpointTaken = false;
@@ -308,6 +311,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		startupTiming,
 		store: chats,
 		checkpoints,
+		workspaceCheckpoints: ownFolders,
 		inProcess,
 		tell: retainnoteTell,
 		usage: aiUsage,

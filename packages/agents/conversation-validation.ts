@@ -101,6 +101,14 @@ const turnRecordSchema: z.ZodType<TurnRecord> = z
 	})
 	.passthrough();
 
+const changedFilesSchema = z.array(z.object({
+	path: z.string(),
+	status: z.enum(['added', 'changed', 'deleted']),
+	added: z.number().optional(),
+	removed: z.number().optional(),
+	copied: z.boolean(),
+}).passthrough());
+
 const conversationItemSchema: z.ZodType<ConversationItem> = z.discriminatedUnion('kind', [
 	z.object({
 		kind: z.literal('user'),
@@ -126,6 +134,7 @@ const conversationItemSchema: z.ZodType<ConversationItem> = z.discriminatedUnion
 		files: stringArray.optional(),
 		pastes: stringArray.optional(),
 		checkpoint: z.string().optional(),
+		workspaceCheckpoint: z.string().optional(),
 		turn: turnRecordSchema.optional(),
 	}).passthrough(),
 	z.object({ kind: z.literal('message'), id: z.string(), text: z.string(), messageId: stringOrNull.optional(), quiet: z.number().optional(), speaker: z.object({ id: z.string(), name: z.string() }).optional() }).passthrough(),
@@ -197,14 +206,9 @@ const conversationItemSchema: z.ZodType<ConversationItem> = z.discriminatedUnion
 		id: z.string(),
 		from: z.string(),
 		to: z.string(),
-		files: z.array(z.object({
-			path: z.string(),
-			status: z.enum(['added', 'changed', 'deleted']),
-			added: z.number().optional(),
-			removed: z.number().optional(),
-			copied: z.boolean(),
-		}).passthrough()),
+		files: changedFilesSchema,
 		undone: stringArray.optional(),
+		workspace: z.object({ from: z.string(), to: z.string(), files: changedFilesSchema, undone: stringArray.optional() }).passthrough().optional(),
 	}).passthrough(),
 	z.object({ kind: z.literal('memory'), id: z.string(), text: z.string(), quote: z.string(), kept: z.literal(true).optional() }).passthrough(),
 	z.object({
