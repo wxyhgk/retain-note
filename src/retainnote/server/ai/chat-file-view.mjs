@@ -3,6 +3,7 @@ import { homedir } from 'node:os';
 import { basename, extname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { t } from '@blog/i18n/index.mjs';
 import { officeKind } from '@blog/office/kinds.mjs';
+import { chatWorkspacesRoot } from './chat-workspaces.mjs';
 
 /**
  * A file a conversation of the AI panel names (a step read or changed, a path in what it said or printed), read to be
@@ -108,7 +109,9 @@ const refused = (status, message, code) => Object.assign(new Error(message), { s
  * @param {{ notesRoot: string, blogRoot: string, chatsRoot: string, home?: string }} roots
  */
 export function chatFileView({ notesRoot, blogRoot, chatsRoot, home = homedir() }) {
-	const roots = [notesRoot, blogRoot, chatsRoot].map((root) => resolve(root));
+	// The conversations' own folders too (chat-workspaces.mjs): in the notes folder, but not under notesRoot when blog/ is
+	// put elsewhere (RETAINNOTE_BLOG_DIR: the test servers).
+	const roots = [notesRoot, blogRoot, chatsRoot, chatWorkspacesRoot(blogRoot)].map((root) => resolve(root));
 	/** The roots where they really are (/var is /private/var on a Mac), found once. */
 	let real = null;
 	const realRoots = () => (real ??= Promise.all(roots.map((root) => realpath(root).catch(() => root))));

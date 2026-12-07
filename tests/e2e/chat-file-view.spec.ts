@@ -34,8 +34,9 @@ async function openSteps(page: Page): Promise<void> {
 
 test.beforeEach(() => {
 	resetFixture();
-	// What an earlier test's 「看文件」 wrote, taken away: this turn makes them anew (改了 N 个文件 lists them).
-	for (const name of ['view-demo.ts', 'view-edit.md', 'view-out']) rmSync(join(process.env.RETAINNOTE_BLOG_DIR as string, name), { recursive: true, force: true });
+	// The note an earlier test's 「看文件」 changed, taken away: this turn makes it anew (改了 N 个文件 lists it). (The others
+	// it writes where it works: a folder of each conversation's own.)
+	rmSync(join(process.env.RETAINNOTE_BLOG_DIR as string, 'view-edit.md'), { force: true });
 });
 
 test('a file read, clicked: looked at over the conversation, the lines read marked and in sight; Esc back to the conversation', async ({ page }) => {

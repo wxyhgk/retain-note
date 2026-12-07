@@ -2,7 +2,7 @@
 // will do, asks leave to run a command, runs it (or not) and says how it went, with a plan; told 「慢」 it goes on
 // until it is stopped (or, as Claude Code, told something in between); told 「退出」 it exits; told 「环境」 it says the
 // service it was started for; told 「问我」 it asks a question (a form); told 「写文件 a.md：…」 it writes the file
-// where it works; given pictures, it counts them; a slash command it says back; asked to make a note of a
+// in the notes; given pictures, it counts them; a slash command it says back; asked to make a note of a
 // conversation (整理成笔记), it writes one; told 「整段」, its answer in one piece; told 「花点钱」 (a 子 AI's task), it says what it cost;
 // told 「派给 <AI>：<任务>」, it delegates the task by the RetainNote MCP it was given (delegate_to_agent), waits for it
 // (get_delegation_status) and says what came back; told 「改装工具 mods_write <base64 JSON>」, it calls that tool of the
@@ -173,6 +173,11 @@ const options = () => [
 ];
 const state = { mode: 'default', model: opencodeConfig?.model ?? MODELS[0].value, thought_level: 'medium', turns: 0 };
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+/**
+ * The notes' articles (the test server's blog/): what an AI changes there is what a turn lists (改了 N 个文件). Not where
+ * it works: an ordinary conversation has an empty folder of its own (chat-workspaces.mjs).
+ */
+const notesFolder = () => process.env.RETAINNOTE_BLOG_DIR || process.cwd();
 const recordSession = (method, { cwd, mcpServers }) => {
 	state.mcpServers = mcpServers ?? [];
 	if (process.env.FAKE_ACP_SESSION_LOG) {
@@ -531,8 +536,9 @@ const app = agent({ name: 'fake' })
 			await update({ sessionUpdate: 'tool_call', toolCallId: `ledger-run-${state.turns}`, title: 'squeue -u me', kind: 'execute', status: 'completed', rawInput: { command: 'squeue -u me' } });
 			// (Named anew each time: a file left by a test before, written the same, would be no change.)
 			const stamp = `${Date.now()}-${state.turns}`;
-			for (const name of ['ledger.md', 'ledger-notes.md']) writeFileSync(join(process.cwd(), `${stamp}-${name}`), `第 ${state.turns} 轮\n${'一行记录\n'.repeat(6)}`);
-			await update({ sessionUpdate: 'tool_call', toolCallId: `ledger-write-${state.turns}`, title: 'Write ledger.md', kind: 'edit', status: 'completed', locations: [{ path: `${process.cwd()}/${stamp}-ledger.md` }] });
+			// (In the notes: what the turn changed there is what is listed.)
+			for (const name of ['ledger.md', 'ledger-notes.md']) writeFileSync(join(notesFolder(), `${stamp}-${name}`), `第 ${state.turns} 轮\n${'一行记录\n'.repeat(6)}`);
+			await update({ sessionUpdate: 'tool_call', toolCallId: `ledger-write-${state.turns}`, title: 'Write ledger.md', kind: 'edit', status: 'completed', locations: [{ path: join(notesFolder(), `${stamp}-ledger.md`) }] });
 			await words('agent_message_chunk', [
 				'刚才看到的 **505 nm** 主要来自溶剂响应设置。把同一个二醇结构从平衡切到非平衡，峰位就变了 **66.2 nm**。这说明溶剂模型的选择对激发能影响很大，比几何上的小差别影响大得多。',
 				'',
@@ -734,10 +740,11 @@ const app = agent({ name: 'fake' })
 			await words('agent_message_chunk', `旁支回答：${question}${told ? `（看到了 ${told} 句作者的话，选中「${selected}」${before ? `，之前问过 ${before} 次` : ''}）` : ''}`);
 			return { stopReason: 'end_turn' };
 		}
-		// A file written where it works (「写文件 a.md：words」), as its tools would: what the turn changed.
+		// A file of the notes written (「写文件 a.md：words」, the path from blog/), as its tools would: what the turn changed.
+		// (Not where it works: an ordinary conversation's is a folder of its own, and only the notes' changes are listed.)
 		if (said.startsWith('写文件')) {
 			const [, name, text] = /^写文件 (\S+)：(.*)$/mu.exec(said) ?? [];
-			if (name) writeFileSync(join(process.cwd(), name), `${text}\n`);
+			if (name) writeFileSync(join(notesFolder(), name), `${text}\n`);
 			await words('agent_message_chunk', `写好了 ${name}`);
 			return { stopReason: 'end_turn' };
 		}
@@ -872,12 +879,13 @@ const app = agent({ name: 'fake' })
 			return { stopReason: 'end_turn' };
 		}
 		// Files to look at (the AI panel's file view, chat-file-view.spec.ts): a file read at lines 10–40, one outside the
-		// notes (an absolute path), a picture read, a file changed (its change), a command whose output names files; the
-		// answer names them in code and by a link, and a folder of a 子 AI's output.
+		// notes (an absolute path), a picture read, a file of the notes changed (its change, listed as the turn's: by its
+		// whole path, where it works being a folder of its own), a command whose output names files; the answer names them
+		// in code and by a link, and a folder of a 子 AI's output.
 		if (said.startsWith('看文件')) {
 			const { tmpdir } = await import('node:os');
 			const demo = join(process.cwd(), 'view-demo.ts');
-			const edited = join(process.cwd(), 'view-edit.md');
+			const edited = join(notesFolder(), 'view-edit.md');
 			const folder = join(process.cwd(), 'view-out');
 			const outside = join(tmpdir(), `retainnote-outside-${process.pid}`, 'deep', 'nested', 'folder', 'preferences.md');
 			const plot = new URL('../fixtures/plot.png', import.meta.url).pathname;
@@ -901,7 +909,7 @@ const app = agent({ name: 'fake' })
 			writeFileSync(edited, after);
 			await update({ sessionUpdate: 'tool_call', toolCallId: `view-edit-${state.turns}`, title: 'Edit view-edit.md', kind: 'edit', status: 'completed', locations: [{ path: edited }], content: [{ type: 'diff', path: edited, oldText: before, newText: after }] });
 			await update({ sessionUpdate: 'tool_call', toolCallId: `view-grep-${state.turns}`, title: 'grep -n line12 view-demo.ts', kind: 'execute', status: 'completed', rawInput: { command: 'grep -n line12 view-demo.ts' }, content: text(`view-demo.ts:12:14: export const line12 = 12;\n${outside}`) });
-			await words('agent_message_chunk', `看了 \`view-demo.ts:12\`，改了 [编辑后的文件](view-edit.md)，偏好在 \`${outside}\`，幻灯片在 \`${slides}\`，子 AI 的输出在 \`view-out/\`。`);
+			await words('agent_message_chunk', `看了 \`view-demo.ts:12\`，改了 [编辑后的文件](${edited})，偏好在 \`${outside}\`，幻灯片在 \`${slides}\`，子 AI 的输出在 \`view-out/\`。`);
 			return { stopReason: 'end_turn' };
 		}
 		// A Word document, a workbook (two sheets shown, one hidden), a long CSV: drawn in the file view (FileView.tsx).

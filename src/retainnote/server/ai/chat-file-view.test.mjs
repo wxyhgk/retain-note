@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { chatFileView, TEXT_LIMIT } from './chat-file-view.mjs';
+import { createChatWorkspace } from './chat-workspaces.mjs';
 
 async function place() {
 	const top = await realpath(await mkdtemp(join(tmpdir(), 'chat-file-view-')));
@@ -149,6 +150,24 @@ test('files that keep keys are never shown, even named; bytes are not sent as te
 		assert.ok(Buffer.byteLength(big.text) <= TEXT_LIMIT);
 		assert.ok(big.text.endsWith('一行字'));
 		await assert.rejects(view.raw(said, join(home, 'big.log')), (error) => error.statusCode === 415);
+	} finally {
+		await rm(top, { recursive: true, force: true });
+	}
+});
+
+test('a conversation’s own folder counts as the notes’ even when blog/ is elsewhere (RETAINNOTE_BLOG_DIR): another device may look in it', async () => {
+	const top = await realpath(await mkdtemp(join(tmpdir(), 'chat-file-view-')));
+	try {
+		const notes = join(top, 'notes');
+		const blog = join(top, 'elsewhere', 'blog');
+		await mkdir(join(notes, 'chats'), { recursive: true });
+		await mkdir(blog, { recursive: true });
+		const cwd = await createChatWorkspace(blog);
+		await writeFile(join(cwd, 'made.ts'), 'export {};\n');
+		const view = chatFileView({ notesRoot: notes, blogRoot: blog, chatsRoot: join(notes, 'chats'), home: join(top, 'home') });
+		const found = await view.look({ cwd, items: [] }, 'made.ts', { remote: true });
+		assert.equal(found.where, 'notes');
+		assert.equal(found.shown, 'made.ts');
 	} finally {
 		await rm(top, { recursive: true, force: true });
 	}

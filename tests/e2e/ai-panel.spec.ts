@@ -608,7 +608,8 @@ test('a note and its selection are sent only when attached; switching notes pres
 		for (const _ of '@另一') await input(page).press('Backspace');
 		await input(page).press('Enter');
 		const answer = pane(page).locator('.ai-message').last();
-		await expect(answer).toContainText('《RetainNote 测试夹具》，文件 retainnote-fixture/index.md（slug: retainnote-fixture，文件路径相对于笔记的 blog/ 目录）；它的写作要求在 retainnote-fixture/ai/brief.md，先读');
+		// Its brief by its whole path: an ordinary conversation works in a folder of its own, not in blog/ (4ee4fd75).
+		await expect(answer).toContainText(`《RetainNote 测试夹具》，文件 retainnote-fixture/index.md（slug: retainnote-fixture，文件路径相对于笔记的 blog/ 目录）；它的写作要求文件是 ${join(process.env.RETAINNOTE_BLOG_DIR as string, 'retainnote-fixture', 'ai', 'brief.md')}，先读`);
 		await expect(answer).toContainText('这句话选中的是《RetainNote 测试夹具》（retainnote-fixture/index.md）的第');
 		await expect(answer).toContainText('结尾段落。');
 		// The whole paragraph selected: no words of it said apart.
@@ -800,14 +801,15 @@ test('the articles a conversation names are links to them, as Notion’s page me
 		await expect(chips).toHaveText('另一篇笔记');
 		await expect(page.locator('#article-title-input')).toHaveValue('另一篇笔记');
 
-		// What was told with what was said too: from AI 问答 whole, back in the editor.
+		// What was told with what was said too: from AI 问答 whole, opened beside the conversation, which stays (1ba5c823).
 		await pane(page).getByRole('button', { name: '显示方式' }).click();
 		await page.getByRole('menuitem', { name: /^全屏/u }).click();
 		await expect(page.locator('#chat-view')).toBeVisible();
 		await pane(page).locator('.ai-user-context').getByRole('button', { name: 'RetainNote 测试夹具' }).click();
 		await expect(chips).toHaveText('RetainNote 测试夹具');
 		await expect(page.locator('#article-title-input')).toHaveValue('RetainNote 测试夹具');
-		await expect(page.locator('#chat-view')).toBeHidden();
+		await expect(page.locator('.retainnote-shell')).toHaveAttribute('data-note-beside', '');
+		await expect(page.locator('#chat-view')).toBeVisible();
 	} finally {
 		removeArticle('other-note');
 	}

@@ -5,6 +5,13 @@ import { t } from '@blog/i18n/index.mjs';
 
 const workspaceCache = (blogRoot) => resolve(dirname(blogRoot), '.retainnote-cache', 'conversation-workspaces');
 
+/**
+ * Where the conversations' own folders are: the notes folder's private cache (beside blog/). Counted as the notes' (what
+ * another device may look at, chat-file-view.mjs) wherever blog/ is: a test server's blog/ is in the system's temporary
+ * folder, not in the notes folder.
+ */
+export const chatWorkspacesRoot = (blogRoot) => workspaceCache(blogRoot);
+
 /** A conversation's own empty working folder, outside the articles and their local instructions. */
 export async function createChatWorkspace(blogRoot) {
 	const root = workspaceCache(blogRoot);

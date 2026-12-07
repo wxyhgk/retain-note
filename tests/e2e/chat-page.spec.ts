@@ -242,7 +242,8 @@ test('显示方式 › 新窗口: the AI answers in a window of its own with the
 	await side.getByRole('button', { name: '显示方式' }).click();
 	await page.getByRole('menuitem', { name: /^新窗口/u }).click();
 	const own = await popup;
-	expect(new URL(own.url()).pathname).toBe('/retainnote/window');
+	// (Its address waited for: the popup is given as it opens, still empty, before it goes there.)
+	await expect(own).toHaveURL((url) => url.pathname === '/retainnote/window');
 	// Gone from the RetainNote meanwhile; the same conversation there.
 	await expect(page.locator('#side-tab-ai')).toBeHidden();
 	await expect(side).toBeHidden();
