@@ -31,6 +31,8 @@ export type AiPanelHost = {
 	openArticleFile?(slug: string, path: string): void;
 	/** `action`: a button in it (打开). */
 	toast(message: string, action?: { label: string; run(): void }): void;
+	/** The toast with a button (撤销) closed, its button done another way (⌘Z); none shown, nothing. */
+	untoast?(): void;
 	/** Runs a command in the 终端 tab (an account's login). */
 	runInTerminal(command: string): void;
 	/** Puts Markdown in the article open, where its caret is, as blocks; false when no article is open. */

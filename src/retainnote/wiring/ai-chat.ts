@@ -6,7 +6,7 @@ import { aiFloatingBox } from '../ai/ai-float';
 import { createAiPanel } from '../ai/ai-panel';
 import { keepText, keptText } from '../common/kept';
 import { layoutMenu, type Layout } from '../common/layout-menu';
-import { gathering, showToast } from '../common/toast';
+import { dismissToast, gathering, showToast, toasts } from '../common/toast';
 import { attentionChanges, attentionContent, noticeDetail, withNotice, type AttentionNotice } from '../common/attention-notices';
 import type { Conversation } from '@blog/agent-protocol/conversation.ts';
 import { systemNotice } from '../common/system-notice';
@@ -101,6 +101,10 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 		},
 		...(openArticleFile ? { openArticleFile } : {}),
 		toast: (message, action) => showToast(message, action ? { action } : false),
+		untoast() {
+			const shown = toasts.get().shown;
+			if (shown?.action) dismissToast(shown.round);
+		},
 		runInTerminal,
 		insert,
 		// ⤢ / ⤡: the panel whole in the middle (AI 问答), or back where it was (in the side, or floating).

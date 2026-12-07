@@ -21,6 +21,9 @@ import { troubleOf } from './troubles';
 import { Popover, PopoverContent, PopoverTrigger } from '../../ui/popover';
 import { fuzzyFilter } from '../../common/fuzzy-find';
 import { Docks } from './Docks';
+import { ComposerGrip } from './ComposerGrip';
+import { composerSize, setComposerExpanded } from './composer-size';
+import { useStore } from '../../common/store';
 import { shell } from '../../shell/shell-state';
 import type { ChatRef } from './panel-types';
 import { pasteLabel } from './paste-label.ts';
@@ -170,14 +173,16 @@ function PromptInput({ draft, placeholder, editor, handlers, onReady }: { draft:
 		};
 	}, []);
 	useEffect(() => editor.current?.set(draft), [draft]);
-	// Made larger for a long piece (most of the panel), smaller again; back to small once it is sent (emptied).
-	const [expanded, setExpanded] = useState(false);
+	// Made larger for a long piece (most of the panel), smaller again; back to small once it is sent (emptied). Its
+	// height dragged by the grip on the box's edge (ComposerGrip.tsx) stays, under 展开 while that is on.
+	const { expanded, height } = useStore(composerSize);
+	const setExpanded = setComposerExpanded;
 	useEffect(() => {
 		if (!draft.trim()) setExpanded(false);
 	}, [draft]);
 	return (
 		<div className={cn('ai-input math-editor', expanded && 'is-expanded')}>
-			<div ref={root} className="ai-input-editor" data-host />
+			<div ref={root} className="ai-input-editor" data-host style={height !== null && !expanded ? { height, maxHeight: height } : undefined} />
 			{!draft.trim() && (
 				<div className="ai-input-placeholder" aria-hidden="true">
 					{placeholder}
@@ -676,7 +681,7 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 			{/*
 			 * Said while it worked, to be said once it is done: each clicked, back in the input to be changed; said in
 			 * between (插话, to one that takes words while it works: what it does goes on); said now (what it does
-			 * stopped); taken back.
+			 * stopped); taken out (×, undone from the toast).
 			 */}
 			{queued.length > 0 && (
 				<div className="ai-queue" aria-label={t('排队要说的话')}>
@@ -705,7 +710,8 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 							<button type="button" title={running ? t('停下它正在做的事，先说这句') : t('现在就发这句')} onClick={() => actions.sayNow(said.id)}>
 								{t('立刻发')}
 							</button>
-							<button type="button" className="ai-chip-remove" aria-label={t('取回这句')} title={t('取回这句')} onClick={() => actions.unqueue(said.id)}>
+							{/* Not said: gone, 撤销 in the toast (or ⌘Z) a few seconds to put it back where it was. */}
+							<button type="button" className="ai-chip-remove" aria-label={t('删掉这句')} title={t('删掉这句（可撤销）')} onClick={() => actions.removeQueued(said.id)}>
 								<X aria-hidden />
 							</button>
 						</div>
@@ -781,6 +787,8 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 			 * at the right how full its context is and 发送.
 			 */}
 			<div className="ai-composer-box">
+				{/* Its top edge: dragged, the input's height (double-click: automatic again). */}
+				<ComposerGrip />
 				<div className="ai-composer-top">
 					{/* What is attached or currently available as context: small chips, then the ways to add more. */}
 					<div className="ai-context" data-slot="ai.composer.buttons">

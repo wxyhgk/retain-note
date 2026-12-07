@@ -774,6 +774,27 @@ const app = agent({ name: 'fake' })
 			await words('agent_message_chunk', '这次回应了。');
 			return { stopReason: 'end_turn' };
 		}
+		// A plan to approve before it builds, as Claude Code asks it (ExitPlanMode, claude-agent-acp's options): 写计划 its
+		// first, 改计划 another with a step changed and one added.
+		if (said.startsWith('写计划') || said.startsWith('改计划')) {
+			const plan = said.startsWith('写计划') ? '# 计划\n\n1. 读 index.md\n2. 改 **标题**\n3. 跑测试' : '# 计划\n\n1. 读 index.md\n2. 改标题和摘要\n3. 跑测试\n4. 写进更新日志';
+			const id = `plan-${state.turns}`;
+			await update({ sessionUpdate: 'tool_call', toolCallId: id, title: 'Ready to code?', kind: 'switch_mode', status: 'pending', rawInput: { plan } });
+			const leave = await client.request('session/request_permission', {
+				sessionId,
+				toolCall: { toolCallId: id, title: 'Ready to code?', kind: 'switch_mode' },
+				options: [
+					{ optionId: 'exit-plan-clear-auto', name: 'Yes, clear context (12% used) and use auto mode', kind: 'allow_always' },
+					{ optionId: 'exit-plan-accept-edits', name: 'Yes, auto-accept edits', kind: 'allow_always' },
+					{ optionId: 'exit-plan-default', name: 'Yes, manually approve edits', kind: 'allow_once' },
+					{ optionId: 'plan', name: 'No, keep planning', kind: 'reject_once' },
+				],
+			});
+			const chosen = leave.outcome.outcome === 'selected' ? leave.outcome.optionId : 'none';
+			await update({ sessionUpdate: 'tool_call_update', toolCallId: id, status: chosen === 'plan' ? 'failed' : 'completed' });
+			await words('agent_message_chunk', chosen === 'plan' ? '好，接着计划。' : `开始做（${chosen}）。`);
+			return { stopReason: 'end_turn' };
+		}
 		// Leave asked to change a file: the change in the asking.
 		if (said.startsWith('改文件')) {
 			const diff = { type: 'diff', path: '/tmp/note.md', oldText: '旧的一行', newText: '新的一行' };

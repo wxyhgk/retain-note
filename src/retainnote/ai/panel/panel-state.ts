@@ -16,6 +16,7 @@ import { formAnswer, ownWordsField } from './asked-list.ts';
 import { AGENT_KEY, createModelChoice, FAVORITES_KEY, OPTIONS_KEY, readFavorites } from './model-choice.ts';
 import { settingsCardOf } from './troubles.ts';
 import { latestTries } from './team.ts';
+import { createQueueUndo, putBack as putBackQueued, takeOut } from './queue-undo.ts';
 import { conversationDigest, makeConversationDigest } from '../../api/digest.ts';
 import type { Layout } from '../../common/layout-menu.ts';
 
@@ -916,6 +917,21 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		return told.map(([, { title, state }]) => ({ title, state }));
 	}
 
+	/** A word taken out of the queue (×), held a few seconds to be put back where it was (queue-undo.ts). */
+	const queueUndo = createQueueUndo<Said>({
+		// Back after it stopped (nothing to send it by itself then): held, 发出 there to say it.
+		restore: (taken) => {
+			set({ queued: putBackQueued(get().queued, taken), ...(get().conversation?.state === 'running' ? {} : { queueHeld: true }) });
+			// Put back by ⌘Z: its 撤销 gone too (by 撤销, closed already).
+			host.untoast?.();
+		},
+		// Gone for good: its pictures' previews let go.
+		settle: (said) => {
+			for (const picture of said.pictures) URL.revokeObjectURL(picture.url);
+		},
+		keys: typeof window === 'undefined' ? null : window,
+	});
+
 	const actions = {
 		say,
 		/** ⚙: 设置 › AI. */
@@ -1235,6 +1251,19 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			set({ queued: rest, ...(rest.length ? {} : { queueHeld: false }) });
 			if (!get().draft.trim()) unsay(said);
 		},
+		/**
+		 * Taken out of the queue, not said (×): 已删掉, with 撤销 (or ⌘Z) a few seconds to put it back where it was
+		 * (queue-undo.ts, after Kettu's). To be changed, it is clicked instead (editQueued).
+		 */
+		removeQueued(id: string): void {
+			const out = takeOut(get().queued, id);
+			if (!out) return;
+			set({ queued: out.rest, ...(out.rest.length ? {} : { queueHeld: false }) });
+			queueUndo.hold(out.taken);
+			host.toast(t('已删掉排队的这句'), { label: t('撤销'), run: () => queueUndo.undo() });
+		},
+		/** The word taken out last put back (撤销, ⌘Z): false, none held any more. */
+		undoRemoveQueued: (): boolean => queueUndo.undo(),
 		/** Taken back from the queue into the input to be changed (only into an empty one: what is typed there kept). */
 		editQueued(id: string): void {
 			if (get().draft.trim()) return host.toast(t('输入框里还有话：先发出去或清空，再拿回来改'));

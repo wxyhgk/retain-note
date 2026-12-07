@@ -26,6 +26,7 @@ import { CopyAct } from './copy-button';
 import { FoldedAnswer, FoldPicker, useAnswerFold } from './AnswerFold';
 import { AnswerBody } from './ServerAnswer';
 import { AnswerDetails } from './TurnChrome';
+import { fullTime, timeWords, useNow } from './message-time';
 import { spentWords } from './TeamCard';
 import { openSettings } from '../../shell/dialogs/ask';
 import { settingsCardOf, troubleOf } from './troubles';
@@ -112,9 +113,20 @@ function UserText({ id, text }: { id: string; text: string }) {
 	);
 }
 
+/** When something was said (message-time.ts): 刚刚, 12 分钟前, 10月3日 14:05; the whole date and time on hover. */
+function SaidAt({ at, ...attrs }: { at: number; 'data-ui-id'?: string }) {
+	const now = useNow();
+	const whole = fullTime(at);
+	return (
+		<time className="ai-message-time" dateTime={new Date(at).toISOString()} title={whole} aria-label={whole} {...attrs}>
+			{timeWords(at, now)}
+		</time>
+	);
+}
+
 const STOP_NAMES: Record<string, string> = { cancelled: t('已停止'), max_tokens: t('回答太长，停在这里了'), max_turn_requests: t('步数到了上限，停在这里了'), refusal: t('它拒绝了这个请求') };
 
-function User({ item }: { item: Extract<ConversationItem, { kind: 'user' }> }) {
+function User({ item, at }: { item: Extract<ConversationItem, { kind: 'user' }>; at?: number }) {
 	const { actions, conversation } = useItems();
 	const told = item.context;
 	const pages = actions.articles();
@@ -177,8 +189,10 @@ function User({ item }: { item: Extract<ConversationItem, { kind: 'user' }> }) {
 					name="ai.user.actions"
 					props={{ conversation: conversation?.id ?? null, item: item.id, text: item.text }}
 					builtins={[
-						{ id: 'ai.user.copy', render: (attrs) => <CopyAct {...attrs} copy={() => actions.copy(item.text, null)} /> },
-						{ id: 'ai.user.edit', render: (attrs) => (item.steer ? <Act {...attrs} icon={PencilLine} label={t('改一改再问')} onClick={() => actions.ask(item.text)} /> : <Act {...attrs} icon={PencilLine} label={t('回到这里，改一改再问')} onClick={() => actions.rewind(item.id)} />) },
+						// When it was said, left of Copy (the row is at the right).
+						...(at !== undefined ? [{ id: 'ai.user.time', order: 5, render: (attrs: UiAttrs) => <SaidAt {...attrs} at={at} /> }] : []),
+						{ id: 'ai.user.copy', order: 10, render: (attrs) => <CopyAct {...attrs} copy={() => actions.copy(item.text, null)} /> },
+						{ id: 'ai.user.edit', order: 20, render: (attrs) => (item.steer ? <Act {...attrs} icon={PencilLine} label={t('改一改再问')} onClick={() => actions.ask(item.text)} /> : <Act {...attrs} icon={PencilLine} label={t('回到这里，改一改再问')} onClick={() => actions.rewind(item.id)} />) },
 					]}
 				/>
 			</div>
@@ -275,7 +289,7 @@ const ofBefore = (conversation: { id: string } | null | undefined, item: string)
  * What the AI said. `rail`: words it said between its steps, on its turn's timeline (activity/rows.tsx NoteRow): the
  * words only, its actions under its answer.
  */
-function Message({ item, last, latest, asides, turn, worked, begun, rail = false, changes }: { item: Extract<ConversationItem, { kind: 'message' }>; last: boolean; latest?: boolean; asides?: AsideRecord[]; turn?: TurnRecord; worked?: boolean; begun?: string; rail?: boolean; changes?: Extract<ConversationItem, { kind: 'changes' }> }) {
+function Message({ item, last, latest, asides, turn, worked, begun, rail = false, changes, at }: { item: Extract<ConversationItem, { kind: 'message' }>; last: boolean; latest?: boolean; asides?: AsideRecord[]; turn?: TurnRecord; worked?: boolean; begun?: string; rail?: boolean; changes?: Extract<ConversationItem, { kind: 'changes' }>; at?: number }) {
 	const { actions, conversation, delegations } = useItems();
 	// What the 子 AI given work in this turn used besides (子 AI 另花 …), said with what it used.
 	const team = begun ? delegations.filter((record) => record.parentItemId === begun) : [];
@@ -308,8 +322,10 @@ function Message({ item, last, latest, asides, turn, worked, begun, rail = false
 				props={{ conversation: conversation?.id ?? null, item: item.id, text: whole }}
 				builtins={[
 					// The whole turn's answer, its pieces between the steps too.
-					{ id: 'ai.answer.copy', render: (attrs) => <CopyAct {...attrs} copy={() => actions.copyTurn(item.id, null)} /> },
-					{ id: 'ai.answer.insert', render: (attrs) => <Act {...attrs} icon={FilePlus2} label={t('插入到页面')} onClick={() => actions.insert(whole)} /> },
+					{ id: 'ai.answer.copy', order: 10, render: (attrs) => <CopyAct {...attrs} copy={() => actions.copyTurn(item.id, null)} /> },
+					// When it came, by Copy, as the pointer is on the answer.
+					...(at !== undefined ? [{ id: 'ai.answer.time', order: 15, render: (attrs: UiAttrs) => <SaidAt {...attrs} at={at} /> }] : []),
+					{ id: 'ai.answer.insert', order: 20, render: (attrs) => <Act {...attrs} icon={FilePlus2} label={t('插入到页面')} onClick={() => actions.insert(whole)} /> },
 					...(!(last && conversation?.state === 'running')
 						? [
 								{ id: 'ai.answer.fork', order: 30, render: (attrs: UiAttrs) => <Act {...attrs} icon={GitBranch} label={t('从这里另开对话')} onClick={() => actions.fork(item.id)} /> },
@@ -495,7 +511,7 @@ function refusedSince(at: number, items: ConversationItem[]): Said | undefined {
  * notice before it it says in its card (`tried`); that notice, that it is said there (`inCard`); a refusal, what to go
  * back to before (`goBack`).
  */
-export function itemProps(item: ConversationItem, items: ConversationItem[], asidesBy?: Map<string, AsideRecord[]>, ended?: Map<string, { turn: TurnRecord; worked: boolean; begun?: string }>): { item: ConversationItem; last: boolean; latest?: boolean; tool?: ToolItem; tried?: string; inCard?: boolean; asides?: AsideRecord[]; goBack?: Said; turn?: TurnRecord; worked?: boolean; begun?: string } {
+export function itemProps(item: ConversationItem, items: ConversationItem[], asidesBy?: Map<string, AsideRecord[]>, ended?: Map<string, { turn: TurnRecord; worked: boolean; begun?: string }>, times?: Map<string, number>): { item: ConversationItem; last: boolean; latest?: boolean; tool?: ToolItem; tried?: string; inCard?: boolean; asides?: AsideRecord[]; goBack?: Said; turn?: TurnRecord; worked?: boolean; begun?: string; at?: number } {
 	const asides = item.kind === 'message' ? asidesBy?.get(item.id) : undefined;
 	const tool = item.kind === 'permission' ? items.find((entry): entry is ToolItem => entry.kind === 'tool' && entry.id === item.toolCallId) : undefined;
 	const at = item.kind === 'error' || item.kind === 'notice' ? items.findIndex((entry) => entry.id === item.id) : -1;
@@ -513,7 +529,9 @@ export function itemProps(item: ConversationItem, items: ConversationItem[], asi
 	const latest = item.kind === 'message' && items.findLast((entry) => entry.kind === 'message')?.id === item.id;
 	// The answer that ends a turn: its record (the same object while the turn is not changed: the row not drawn again).
 	const turn = item.kind === 'message' ? ended?.get(item.id) : undefined;
-	return { item, last: isEnd, ...(latest ? { latest } : {}), ...(turn ? { turn: turn.turn, worked: turn.worked, ...(turn.begun ? { begun: turn.begun } : {}) } : {}), ...(asides ? { asides } : {}), ...(tool ? { tool } : {}), ...(toldWith(before) ? { tried: before.title } : {}), ...(inCard ? { inCard } : {}), ...(goBack ? { goBack } : {}) };
+	// When it was said (message-time.ts), by Copy as the pointer is on it.
+	const said = times?.get(item.id);
+	return { item, last: isEnd, ...(latest ? { latest } : {}), ...(said !== undefined ? { at: said } : {}), ...(turn ? { turn: turn.turn, worked: turn.worked, ...(turn.begun ? { begun: turn.begun } : {}) } : {}), ...(asides ? { asides } : {}), ...(tool ? { tool } : {}), ...(toldWith(before) ? { tried: before.title } : {}), ...(inCard ? { inCard } : {}), ...(goBack ? { goBack } : {}) };
 }
 
 /**
@@ -682,13 +700,13 @@ export function QuestionCard({ item, docked = false }: { item: Extract<Conversat
 }
 
 /** An item of the conversation as the panel shows it (a turn's work is shown by its reply's timeline, activity/). */
-export const Item = memo(function Item({ item, last, latest, tool, tried, inCard, asides, goBack, turn, worked, begun, rail, changes }: { item: ConversationItem; last: boolean; latest?: boolean; tool?: ToolItem; tried?: string; inCard?: boolean; asides?: AsideRecord[]; goBack?: Said; turn?: TurnRecord; worked?: boolean; begun?: string; rail?: boolean; changes?: Extract<ConversationItem, { kind: 'changes' }> }) {
+export const Item = memo(function Item({ item, last, latest, tool, tried, inCard, asides, goBack, turn, worked, begun, rail, changes, at }: { item: ConversationItem; last: boolean; latest?: boolean; tool?: ToolItem; tried?: string; inCard?: boolean; asides?: AsideRecord[]; goBack?: Said; turn?: TurnRecord; worked?: boolean; begun?: string; rail?: boolean; changes?: Extract<ConversationItem, { kind: 'changes' }>; at?: number }) {
 	const { actions, conversation } = useItems();
 	switch (item.kind) {
 		case 'user':
-			return <User item={item} />;
+			return <User item={item} at={at} />;
 		case 'message':
-			return <Message item={item} last={last} latest={latest ?? false} asides={asides} turn={turn} worked={worked} begun={begun} rail={rail ?? false} changes={changes} />;
+			return <Message item={item} last={last} latest={latest ?? false} asides={asides} turn={turn} worked={worked} begun={begun} rail={rail ?? false} changes={changes} at={at} />;
 		case 'attachment':
 			return <Attachment item={item} />;
 		// Thoughts and tool calls are rows of their turn's timeline (activity/ActivityTimeline.tsx).

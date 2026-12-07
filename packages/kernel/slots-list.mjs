@@ -14,6 +14,7 @@ export function slotList() {
 			props: '{ conversation: string | null, item: string, text: string }',
 			builtins: [
 				{ id: 'ai.answer.copy', what: t('复制') },
+				{ id: 'ai.answer.time', what: t('什么时候答的（鼠标在回答上时显示）') },
 				{ id: 'ai.answer.insert', what: t('插入到页面') },
 				{ id: 'ai.answer.fork', what: t('从这里另开对话') },
 				{ id: 'ai.answer.opinion', what: t('让另一个 AI 看看') },
@@ -27,6 +28,7 @@ export function slotList() {
 			where: t('AI 面板里你说的每句话下面那一排按钮'),
 			props: '{ conversation: string | null, item: string, text: string }',
 			builtins: [
+				{ id: 'ai.user.time', what: t('什么时候说的') },
 				{ id: 'ai.user.copy', what: t('复制') },
 				{ id: 'ai.user.edit', what: t('回到这里，改一改再问（插话的：改一改再问）') },
 			],

@@ -138,7 +138,7 @@ export function modsTests(): void {
 		await expect(pane(page).locator('.ai-message').last()).toContainText('"state":"active"');
 		// Put in without the page loaded again: under the answer, among the RetainNote's own, by their ids.
 		await expect(saveButton(page).last()).toBeVisible();
-		expect(await actions(page).last().locator(':scope > [data-ui-id]').evaluateAll((items) => items.map((item) => (item as HTMLElement).dataset.uiId))).toEqual(['ai.answer.copy', 'ai.answer.insert', 'ai.answer.fork', 'ai.answer.opinion', 'save-note.save', 'ai.answer.details']);
+		expect(await actions(page).last().locator(':scope > [data-ui-id]').evaluateAll((items) => items.map((item) => (item as HTMLElement).dataset.uiId))).toEqual(['ai.answer.copy', 'ai.answer.time', 'ai.answer.insert', 'ai.answer.fork', 'ai.answer.opinion', 'save-note.save', 'ai.answer.details']);
 		await saveButton(page).last().click();
 		await expect(page.locator('.retainnote-toast', { hasText: '存进笔记：改装工具回答' })).toBeVisible();
 		// The tool's step, drawn by the mod (`ai.step:mods_write`), once the turn is opened.

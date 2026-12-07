@@ -719,5 +719,10 @@ emoji 选择器用 npm 包 emoji-mart 5.6.0 和 @emoji-mart/data 1.2.1（<https:
 | `src/retainnote/shell/dialogs/usage/export.ts`（导出 CSV、JSON，CSV 的转义和防公式注入；Kettu 用桌面的保存框，这里由浏览器下载） | `src/renderer/src/features/usage/export.ts` |
 | `src/retainnote/shell/dialogs/usage/usage.css`（图、图例、热力图、小时图的样式，换成 RetainNote 的颜色和尺寸） | `src/renderer/src/features/usage/usage.css` |
 | `tests/usage-charts.test.ts` | 照上面这些写的测试（Kettu 不测界面） |
+| `src/retainnote/ai/panel/queue-undo.ts`（排队的话 × 删掉后几秒内能撤销、⌘Z 也行、放回原来的位置；过了时间才放掉它的图片） | `src/renderer/src/features/session/queue-undo.ts`（Kettu 的队列在主机上，这里在面板里） |
+| `src/retainnote/ai/panel/ComposerGrip.tsx`、`composer-size.ts`（拖输入框上沿改高度、↑↓ 一步、Home 或双击恢复自动、记在浏览器里；和「展开」一起用） | `src/renderer/src/features/session/composer/resize-grip.tsx`、`composer/box-height.ts`、`src/renderer/src/stores/composer-height.ts` |
+| `src/retainnote/ai/panel/ColumnGrips.tsx`、`column-width.ts`、`ai-panel.css` 的 `.ai-column-grip`（AI 问答里对话那一栏两边的把手，拖一边另一边对称跟着，双击恢复，记在浏览器里） | `src/renderer/src/features/session/thread-width-grips.tsx`、`src/renderer/src/stores/thread-width.ts`、`src/renderer/src/styles/session.css` 开头 |
+| `src/retainnote/ai/panel/message-time.ts`（说话的时间：刚刚、12 分钟前、10月3日 14:05；一个每半分钟走一次的钟） | `src/renderer/src/features/session/entries/message-actions.tsx`（`Came`，只借了想法）、`src/renderer/src/lib/use-now.ts`（`makeClock`） |
+| `src/retainnote/ai/panel/plan-diff.ts` 的 `planDiff`（两版计划逐行比，没改的行数一数）、`PlanCard.tsx`（批准计划的卡片：先看改了什么、整个计划、复制、按 AI 给的选项走） | `src/renderer/src/features/session/entries/plan-diff.ts`（原样）、`entries/plan-card.tsx`（逻辑；卡片的样子没用 affectUI 的 ApprovalCard） |
 
 `word-diff.ts` 用 npm 包 diff 8.0.4（jsdiff，<https://github.com/kpdecker/jsdiff>，BSD 3-Clause License，Copyright (c) 2009-2015, Kevin Decker）的 `diffArrays` 比较两行的词。

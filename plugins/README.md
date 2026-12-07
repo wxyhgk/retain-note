@@ -268,8 +268,8 @@ export function apply(ctx) {
 
 | 位置 | 在哪里 | props | RetainNote 自己的 id |
 |---|---|---|---|
-| `ai.answer.actions` | 每个回答下面那一行：按钮，然后是折叠层级（关键句 ⌄）、谁答的和用了多少、改了哪些文件（✎ 改了 3 个文件 ›） | `{ conversation, item, text }` | `ai.answer.copy`、`ai.answer.insert`、`ai.answer.fork`、`ai.answer.opinion`、`ai.answer.fold`（100000）、`ai.answer.details`（1000000）、`ai.answer.changes`（1000010）；加的按钮不写 `order` 时在四个按钮后面、折叠层级前面 |
-| `ai.user.actions` | 你说的每句话下面那一排 | `{ conversation, item, text }` | `ai.user.copy`、`ai.user.edit` |
+| `ai.answer.actions` | 每个回答下面那一行：按钮，然后是折叠层级（关键句 ⌄）、谁答的和用了多少、改了哪些文件（✎ 改了 3 个文件 ›） | `{ conversation, item, text }` | `ai.answer.copy`、`ai.answer.time`（15，什么时候答的）、`ai.answer.insert`、`ai.answer.fork`、`ai.answer.opinion`、`ai.answer.fold`（100000）、`ai.answer.details`（1000000）、`ai.answer.changes`（1000010）；加的按钮不写 `order` 时在四个按钮后面、折叠层级前面 |
+| `ai.user.actions` | 你说的每句话下面那一排 | `{ conversation, item, text }` | `ai.user.time`（5，什么时候说的）、`ai.user.copy`、`ai.user.edit` |
 | `ai.composer.buttons` | 输入框上面那一排 | `{ conversation, running }` | `ai.composer.attach`、`ai.composer.insert` |
 | `ai.turn.header` | 每一轮的头 | `{ conversation, turn, steps, failed, completed, elapsed }` | `ai.turn.capsule` |
 | `ai.panel.menu`（菜单） | AI 面板右上角 ⋯ | `{ conversation }` | `ai.menu.group-chat`、`ai.menu.organize`、`ai.menu.digest`、`ai.menu.fold`、`ai.menu.layout`、`ai.menu.settings` |
