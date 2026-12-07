@@ -465,12 +465,14 @@ export function conversationRoutes(api, { blogRoot, conversations, answerRenderi
 	// Named by the author; the order they dragged them into.
 	api.post('/conversations/:id/title', async ({ params, json }) => conversations.rename(params.id, (await json()).title));
 	api.put('/conversations/order', async ({ json }) => conversations.reorder((await json()).ids));
-	// A conversation gone: its folder of chats/ too.
+	// A conversation gone: its folder of chats/ too, and its own working folder (with its turns kept), unless another
+	// conversation still works there (one made from it, 另开对话; it made from another; a 子 AI in its parent's).
 	api.post('/conversations/:id/delete', async ({ params }) => {
 		groupChats?.close(params.id);
 		const session = await conversations.find(params.id).catch(() => null);
 		await conversations.remove(params.id);
-		await removeChatWorkspace(blogRoot, session?.cwd).catch(() => false);
+		const shared = session?.cwd ? await conversations.folderInUse(session.cwd, { except: params.id }).catch(() => true) : false;
+		if (!shared) await removeChatWorkspace(blogRoot, session?.cwd).catch(() => false);
 		// Its place among the folders, and its 要点, forgotten with it.
 		await chatLibrary?.forget(params.id).catch(() => {});
 		return { id: params.id };

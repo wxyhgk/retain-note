@@ -83,7 +83,7 @@ export function iconOf(path: string, kind: ChatFile['kind'] | null): LucideIcon 
 /**
  * Where a click on a file in the conversation goes: an element with `data-file-path` (the path as written, its place
  * after it maybe), `data-file-lines` (`10-40`), `data-file-tool` (the step that changed it: its diff), `data-file-changes`
- * (a turn's changes; `data-file-changes-where` 'workspace': of the conversation's own folder); in an element with `data-file-of` (a 子 AI's row on its card, its column side by side), the path is
+ * (a turn's changes; `data-file-changes-where`: of the notes, its path from them, or of the conversation's own folder); in an element with `data-file-of` (a 子 AI's row on its card, its column side by side), the path is
  * that conversation's (from where its AI works). Heard first (capture), so that the row it is in does not open as well.
  */
 function useFileLinks(pane: HTMLElement, store: Store<PanelState>) {
@@ -93,7 +93,7 @@ function useFileLinks(pane: HTMLElement, store: Store<PanelState>) {
 			if (!target || target.closest('.ai-page-link, a[data-page]')) return null;
 			return pane.contains(target) || target.closest('.ai-aside') ? target : null;
 		};
-		const go = (target: HTMLElement) => {
+		const go = async (target: HTMLElement) => {
 			const { conversation, items } = store.get();
 			if (!conversation) return;
 			const request = requestFor(target, conversation);
@@ -102,7 +102,18 @@ function useFileLinks(pane: HTMLElement, store: Store<PanelState>) {
 			if (diff) request.diff = diff;
 			if (target.dataset.fileChanges) request.changes = target.dataset.fileChanges;
 			if (target.dataset.fileChangesOf) request.changesOf = target.dataset.fileChangesOf;
-			if (target.dataset.fileChangesWhere === 'workspace') request.changesWhere = 'workspace';
+			const where = target.dataset.fileChangesWhere;
+			if (where === 'workspace' || where === 'notes') request.changesWhere = where;
+			// A file of the notes a turn changed: its path is from the notes (blog/), not from where the AI works (its own
+			// folder, since 4ee4fd75): read there; its change asked by the path it is listed by.
+			if (where === 'notes' && !request.path.startsWith('/')) {
+				const roots = fileRoots.get().roots ?? (await chatFileRoots().catch(() => null));
+				if (roots) {
+					fileRoots.set({ roots });
+					request.changesPath = request.path;
+					request.path = `${roots.blog.replace(/\/+$/u, '')}/${request.path}`;
+				}
+			}
 			openFileView(request, { push: Boolean(target.closest('.ai-file-view')) });
 		};
 		const click = (event: MouseEvent) => {
@@ -112,7 +123,7 @@ function useFileLinks(pane: HTMLElement, store: Store<PanelState>) {
 			if (!document.getSelection()?.isCollapsed && target.contains(document.getSelection()?.anchorNode ?? null)) return;
 			event.preventDefault();
 			event.stopPropagation();
-			go(target);
+			void go(target);
 		};
 		const key = (event: KeyboardEvent) => {
 			if (event.key !== 'Enter' || event.isComposing) return;
@@ -120,7 +131,7 @@ function useFileLinks(pane: HTMLElement, store: Store<PanelState>) {
 			if (!target || event.target !== target) return;
 			event.preventDefault();
 			event.stopPropagation();
-			go(target);
+			void go(target);
 		};
 		document.addEventListener('click', click, true);
 		document.addEventListener('keydown', key, true);
@@ -231,7 +242,7 @@ const FileBody = memo(function FileBody({ request, depth, roots }: { request: Fi
 			},
 		);
 		if (request.changes)
-			actions.changeOf(request.changes, request.path, request.changesOf ?? undefined, request.changesWhere ?? 'notes').then(
+			actions.changeOf(request.changes, request.changesPath ?? request.path, request.changesOf ?? undefined, request.changesWhere ?? 'notes').then(
 				(change) => {
 					if (!live) return;
 					setChangeRead(true);
