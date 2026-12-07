@@ -1,6 +1,6 @@
 import { t } from '@blog/i18n/index.mjs';
 import { WIDGET_ASK, WIDGET_START, WIDGET_STATE, type WidgetAsk, type WidgetStart, type WidgetTold } from '@blog/kernel/widget-events.ts';
-import { WIDGET_MESSAGE, WIDGET_SANDBOX, publicArticlePath, widgetDocument, widgetLinkAction, widgetOptions } from '@blog/markdown/widgets/widgets.mjs';
+import { WIDGET_MESSAGE, WIDGET_SANDBOX, publicArticlePath, staticWidgetShadow, widgetDocument, widgetIsStatic, widgetLinkAction, widgetOptions } from '@blog/markdown/widgets/widgets.mjs';
 
 /**
  * The page's side of the widgets (widgets.mjs): each frame says how tall it
@@ -14,18 +14,22 @@ import { WIDGET_MESSAGE, WIDGET_SANDBOX, publicArticlePath, widgetDocument, widg
  */
 
 const FRAMES = 'iframe.note-widget-frame';
+/** A widget with nothing that runs (widgetIsStatic): drawn in the page, in a shadow root of this. */
+const STATIC_VIEW = 'note-widget-static';
+/** What shows a widget: its frame, or its shadow root's host. */
+const VIEWS = `${FRAMES}, .${STATIC_VIEW}`;
 
 /** How long a widget waits between two things it asks. */
 const ASK_GAP = 2000;
 /** How much a widget may tell of itself (its JSON). */
 const STATE_LENGTH = 20_000;
 
-/** By frame: the figure it speaks for (the frame's own, or, made larger, the one it was made from). */
-const speaksFor = new WeakMap<HTMLIFrameElement, HTMLElement>();
+/** By view: the figure it speaks for (the view's own, or, made larger, the one it was made from). */
+const speaksFor = new WeakMap<HTMLElement, HTMLElement>();
 /** By frame: when it last asked. */
 const lastAsked = new WeakMap<HTMLIFrameElement, number>();
-/** By frame: when it last had a link opened. */
-const lastOpened = new WeakMap<HTMLIFrameElement, number>();
+/** By view: when it last had a link opened. */
+const lastOpened = new WeakMap<HTMLElement, number>();
 /** Frames given a page here, till it says it is ready: the one before leaving is not the widget leaving its page. */
 const renewing = new WeakSet<HTMLIFrameElement>();
 /** By frame: what its page calls itself (BRIDGE's `self`): told as it leaves, when the frame no longer is its source. */
@@ -38,12 +42,72 @@ const LEAVE_SPAN = 10_000;
 
 const theme = (): 'dark' | 'light' => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
 
-/** The page's colors now (global.css's tokens, light or dark, as a plugin may have set them), for a frame, which cannot read them. */
-function colors(): Record<string, string> {
+/**
+ * The page's colors now (global.css's tokens, light or dark, as a plugin may have set them), for a frame, which cannot
+ * read them; and the font of the text where the frame `at` is (--font).
+ */
+function colors(at?: Element): Record<string, string> {
 	const style = getComputedStyle(document.documentElement);
 	const token = (name: string) => style.getPropertyValue(name).trim();
+	const font = at?.isConnected ? getComputedStyle(at).fontFamily : '';
 	// The grays are kept as "r, g, b" (rgb(var(--gray))).
-	return { ink: `rgb(${token('--gray-dark')})`, muted: `rgb(${token('--gray')})`, line: `rgb(${token('--gray-light')})`, soft: token('--surface-soft'), surface: token('--surface'), danger: token('--danger') };
+	return { ink: `rgb(${token('--gray-dark')})`, muted: `rgb(${token('--gray')})`, line: `rgb(${token('--gray-light')})`, soft: token('--surface-soft'), surface: token('--surface'), danger: token('--danger'), ...(font && { font }) };
+}
+
+type Face = { family: string; data: ArrayBuffer; descriptors: FontFaceDescriptors };
+
+/** The page's font files, by address: fetched once. */
+const fontFiles = new Map<string, Promise<ArrayBuffer | null>>();
+
+/** Whether a face's `unicode-range` (none: all) has the Latin letters (`a`). */
+function hasLatin(range: string): boolean {
+	if (!range.trim()) return true;
+	return range.split(',').some((part) => {
+		const [from, to] = part.trim().replace(/^u\+/iu, '').split('-');
+		if (!from) return false;
+		const low = Number.parseInt(from.replace(/\?/gu, '0'), 16);
+		const high = Number.parseInt((to ?? from).replace(/\?/gu, 'f'), 16);
+		return low <= 0x61 && 0x61 <= high;
+	});
+}
+
+/**
+ * The page's own font files for the families of `stack` (its @font-face, the Latin ones: other letters come from the
+ * fonts after it, as in the page), for a frame, which has no origin to fetch them with.
+ */
+async function pageFaces(stack: string): Promise<Face[]> {
+	const families = new Set(stack.split(',').map((name) => name.trim().replace(/^["']|["']$/gu, '').toLowerCase()));
+	const found: Array<Promise<Face | null>> = [];
+	const walk = (rules: CSSRuleList, base: string) => {
+		for (const rule of rules) {
+			if (rule instanceof CSSFontFaceRule) {
+				const family = rule.style.getPropertyValue('font-family').trim().replace(/^["']|["']$/gu, '');
+				const range = rule.style.getPropertyValue('unicode-range');
+				const written = /url\(\s*(["']?)([^"')]+)\1\s*\)/u.exec(rule.style.getPropertyValue('src'))?.[2];
+				if (!families.has(family.toLowerCase()) || !hasLatin(range) || !written) continue;
+				const url = new URL(written, base).href;
+				if (!fontFiles.has(url)) fontFiles.set(url, fetch(url).then((response) => (response.ok ? response.arrayBuffer() : null), () => null));
+				const descriptors: FontFaceDescriptors = { style: rule.style.getPropertyValue('font-style') || 'normal', weight: rule.style.getPropertyValue('font-weight') || 'normal', ...(range && { unicodeRange: range }) };
+				found.push(fontFiles.get(url)!.then((data) => (data ? { family, data, descriptors } : null)));
+			} else if ('cssRules' in rule) walk((rule as CSSGroupingRule).cssRules, base);
+		}
+	};
+	for (const sheet of document.styleSheets) {
+		try {
+			walk(sheet.cssRules, sheet.href ?? document.baseURI);
+		} catch {
+			// Another site's stylesheet: not read.
+		}
+	}
+	return (await Promise.all(found)).filter((face): face is Face => face !== null);
+}
+
+/** Sends a frame the page's font files for its text's font (BRIDGE adds them). */
+async function tellFonts(frame: HTMLIFrameElement): Promise<void> {
+	const stack = colors(frame).font;
+	if (!stack) return;
+	const faces = await pageFaces(stack);
+	if (faces.length) post(frame, { type: 'fonts', faces });
 }
 
 /**
@@ -81,11 +145,11 @@ function leftPage(frame: HTMLIFrameElement): void {
 }
 
 /** A link in a widget to a web page or a mail (widgetLinkAction): opened as the page opens one, not in the frame; one a second. */
-function openLink(frame: HTMLIFrameElement, url: unknown): void {
+function openLink(view: HTMLElement, url: unknown): void {
 	const action = widgetLinkAction(typeof url === 'string' ? url : '');
 	const now = Date.now();
-	if (action.type !== 'open' || now - (lastOpened.get(frame) ?? 0) < 1000) return;
-	lastOpened.set(frame, now);
+	if (action.type !== 'open' || now - (lastOpened.get(view) ?? 0) < 1000) return;
+	lastOpened.set(view, now);
 	// A new tab; in the app, the system's browser (its window.open, as a link of an answer).
 	window.open(action.url, '_blank', 'noopener,noreferrer');
 }
@@ -96,7 +160,89 @@ function post(frame: HTMLIFrameElement, message: Record<string, unknown>): void 
 }
 
 function tellTheme(frame: HTMLIFrameElement): void {
-	post(frame, { type: 'theme', theme: theme(), colors: colors() });
+	post(frame, { type: 'theme', theme: theme(), colors: colors(frame), fills: Boolean(frame.dataset.fills) });
+}
+
+/**
+ * A widget drawn in the page (widgetIsStatic: nothing in it runs), in a shadow root: its words the article's, its look
+ * the widget's (staticWidgetShadow). Its links never take the page anywhere (widgetLinkAction: a place in it scrolled
+ * to, a web page opened outside, `#` and the page's addresses nothing); its forms are sent nowhere.
+ */
+function staticView(title: string): HTMLElement {
+	const view = document.createElement('div');
+	view.className = STATIC_VIEW;
+	view.setAttribute('role', 'group');
+	view.setAttribute('aria-label', title);
+	view.title = title;
+	view.attachShadow({ mode: 'open' });
+	guardStatic(view);
+	return view;
+}
+
+const guarded = new WeakSet<ShadowRoot>();
+const XLINK = 'http://www.w3.org/1999/xlink';
+
+/** Keeps a widget drawn in the page (its shadow root: the RetainNote's, or the blog's, written in its page) from leaving it. */
+function guardStatic(view: HTMLElement): void {
+	const root = view.shadowRoot;
+	if (!root || guarded.has(root)) return;
+	guarded.add(root);
+	const follow = (event: MouseEvent) => {
+		const link = event.composedPath().find((node): node is Element => node instanceof Element && (node.localName === 'a' || node.localName === 'area') && (node.hasAttribute('href') || node.hasAttributeNS(XLINK, 'href')));
+		if (!link || event.defaultPrevented) return;
+		const action = widgetLinkAction(link.getAttribute('href') ?? link.getAttributeNS(XLINK, 'href'), { base: document.baseURI, download: link.hasAttribute('download') });
+		// A file it makes, to download, as written; a script never (there is none: widgetIsStatic).
+		if (action.type === 'pass' && link.hasAttribute('download')) return;
+		// The middle button: a web page opened in a tab, as the browser does; nothing else.
+		if (event.type === 'auxclick') {
+			if (action.type !== 'open') event.preventDefault();
+			return;
+		}
+		event.preventDefault();
+		if (action.type === 'fragment' && action.id) (root.getElementById(action.id) ?? root.querySelector(`[name="${CSS.escape(action.id)}"]`))?.scrollIntoView();
+		else if (action.type === 'open') openLink(view, action.url);
+	};
+	root.addEventListener('click', (event) => follow(event as MouseEvent));
+	root.addEventListener('auxclick', (event) => follow(event as MouseEvent));
+	root.addEventListener('submit', (event) => event.preventDefault());
+}
+
+/** Draws a widget with nothing that runs in its view (staticView). */
+function drawStatic(view: HTMLElement, text: string): void {
+	view.shadowRoot!.innerHTML = staticWidgetShadow(text);
+	view.dataset.theme = theme();
+	view.style.minHeight = '';
+	// Nothing in it runs: what went wrong before (in a frame, the file as it was) is not so now.
+	figureOf(view)?.querySelector(':scope > .note-widget-error')?.remove();
+}
+
+/** A frame for a widget's page, `height` tall till it says how tall it is. */
+function frameView(title: string, height = 0): HTMLIFrameElement {
+	const frame = document.createElement('iframe');
+	frame.className = 'note-widget-frame';
+	frame.setAttribute('sandbox', WIDGET_SANDBOX);
+	frame.title = title;
+	if (height) frame.style.height = `${height}px`;
+	return frame;
+}
+
+/**
+ * Shows a widget's page (`text`) in `view`: in the page when nothing in it runs (widgetIsStatic), else in a frame; a
+ * view of the other kind put in its place first (a file of the article, changed). The view showing it.
+ */
+function present(view: HTMLElement, text: string, given: WidgetStart): HTMLElement {
+	const still = widgetIsStatic(text);
+	let shown = view;
+	if (still !== view.classList.contains(STATIC_VIEW)) {
+		shown = still ? staticView(view.title) : frameView(view.title, view.offsetHeight);
+		Object.assign(shown.dataset, view.dataset);
+		const figure = speaksFor.get(view);
+		if (figure) speaksFor.set(shown, figure);
+		view.replaceWith(shown);
+	}
+	if (still) drawStatic(shown, text);
+	else show(shown as HTMLIFrameElement, widgetDocument(text, colors(shown), { ...given, theme: theme() }));
+	return shown;
 }
 
 /** The text of a published file of the article. */
@@ -168,6 +314,7 @@ export function connectWidgets(): void {
 			// Started (again): what went wrong before is not known of this one.
 			figureOf(frame)?.querySelector(':scope > .note-widget-error')?.remove();
 			tellTheme(frame);
+			void tellFonts(frame);
 		} else if (data.type === 'error') sayError(frame, typeof data.missing === 'string' ? t('没加载到 {src}', { src: data.missing }) : data.message, data.line);
 		else if (data.type === 'height' && typeof data.height === 'number' && Number.isFinite(data.height)) {
 			// Made larger, it fills its room.
@@ -187,7 +334,14 @@ export function connectWidgets(): void {
 			figureOf(frame)?.dispatchEvent(new CustomEvent<WidgetTold>(WIDGET_STATE, { bubbles: true, detail: { state, title: frame.title } }));
 		}
 	});
-	const tellAll = () => document.querySelectorAll<HTMLIFrameElement>(FRAMES).forEach(tellTheme);
+	const tellAll = () => {
+		document.querySelectorAll<HTMLIFrameElement>(FRAMES).forEach(tellTheme);
+		// Drawn in the page (the blog's written in it, with their shadow roots): light or dark as it is (`html[data-theme]` in their styles).
+		for (const view of document.querySelectorAll<HTMLElement>(`.${STATIC_VIEW}`)) {
+			guardStatic(view);
+			view.dataset.theme = theme();
+		}
+	};
 	new MutationObserver(tellAll).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 	// Frames that loaded before this ran said they were ready to no one: tell them now, and any frame as it loads.
 	tellAll();
@@ -200,8 +354,8 @@ export function connectWidgets(): void {
 	);
 }
 
-function figureOf(frame: HTMLIFrameElement): HTMLElement | null {
-	return speaksFor.get(frame) ?? frame.parentElement;
+function figureOf(view: HTMLElement): HTMLElement | null {
+	return speaksFor.get(view) ?? view.parentElement;
 }
 
 /** What a widget asks, said if what it is in takes it: not more than once in ASK_GAP. */
@@ -221,14 +375,15 @@ function startOf(figure: HTMLElement, title: string): WidgetStart {
 	return detail;
 }
 
-/** Shows a widget that is a file of the article, as it is now. */
-async function loadFile(frame: HTMLIFrameElement, path: string, given: WidgetStart = { title: '', canAsk: false }): Promise<void> {
+/** Shows a widget that is a file of the article, as it is now, in `view` (or one of the other kind in its place: present). */
+async function loadFile(view: HTMLElement, path: string, given: WidgetStart = { title: '', canAsk: false }): Promise<void> {
+	let text: string;
 	try {
-		show(frame, widgetDocument(await fetchText(path, frame), colors(), given));
+		text = await fetchText(path, view);
 	} catch (error) {
-		const message = (error instanceof Error ? error.message : String(error)).replace(/[<&]/gu, '');
-		show(frame, widgetDocument(`<p style="color: var(--muted)">${message}</p>`, colors()));
+		text = `<p style="color: var(--muted)">${(error instanceof Error ? error.message : String(error)).replace(/[<&]/gu, '')}</p>`;
 	}
+	present(view, text, given);
 }
 
 /** By widget (its figure): what starts it, made `later`. */
@@ -242,14 +397,18 @@ const restarts = new WeakMap<Element, () => void>();
  */
 export function widgetFilesChanged(paths: string[]): void {
 	const changed = new Set(paths);
-	for (const frame of document.querySelectorAll<HTMLIFrameElement>(FRAMES)) {
+	for (const view of document.querySelectorAll<HTMLElement>(VIEWS)) {
 		// Not started yet (not near the screen): it reads them as they are when it starts.
-		if (frame.parentElement && starts.has(frame.parentElement)) continue;
-		const file = frame.dataset.widgetFile;
+		if (view.parentElement && starts.has(view.parentElement)) continue;
+		const file = view.dataset.widgetFile;
 		if (file && changed.has(file)) {
-			reads.delete(frame);
-			void loadFile(frame, file);
-		} else if ([...(reads.get(frame) ?? [])].some((path) => changed.has(path))) {
+			if (view instanceof HTMLIFrameElement) reads.delete(view);
+			void loadFile(view, file);
+			continue;
+		}
+		if (!(view instanceof HTMLIFrameElement)) continue;
+		const frame = view;
+		if ([...(reads.get(frame) ?? [])].some((path) => changed.has(path))) {
 			reads.delete(frame);
 			// Setting it again, even as it was, loads the page again.
 			show(frame, frame.srcdoc);
@@ -273,22 +432,22 @@ export function createWidget(widget: { source: string } | { file: string }, meta
 	const { title, height } = widgetOptions(meta);
 	const figure = document.createElement('figure');
 	figure.className = 'note-widget';
-	const frame = document.createElement('iframe');
-	frame.className = 'note-widget-frame';
-	frame.setAttribute('sandbox', WIDGET_SANDBOX);
-	frame.title = title || t('交互模块');
-	frame.style.height = `${height}px`;
-	if ('file' in widget) frame.dataset.widgetFile = widget.file;
+	const name = title || t('交互模块');
+	// In the page if nothing in it runs (a file of the article: known once read), else in a frame; its room till then.
+	let view: HTMLElement = 'source' in widget && widgetIsStatic(widget.source) ? staticView(name) : frameView(name, height);
+	if (view.classList.contains(STATIC_VIEW)) view.style.minHeight = `${height}px`;
+	if ('file' in widget) view.dataset.widgetFile = widget.file;
+	figure.append(view);
 	const start = () => {
-		const given = startOf(figure, frame.title);
-		if (given.expand) addExpand(figure, widget, frame.title);
-		if ('file' in widget) void loadFile(frame, widget.file, given);
-		else show(frame, widgetDocument(widget.source, colors(), given));
+		view = figure.querySelector<HTMLElement>(`:scope > :is(${VIEWS})`) ?? view;
+		const given = startOf(figure, name);
+		if (given.expand) addExpand(figure, widget, name);
+		if ('file' in widget) void loadFile(view, widget.file, given);
+		else view = present(view, widget.source, given);
 	};
 	restarts.set(figure, start);
 	if (later) starts.set(figure, start);
 	else start();
-	figure.append(frame);
 	if (title) {
 		const caption = document.createElement('figcaption');
 		caption.textContent = title;
@@ -332,17 +491,14 @@ export function expandWidget(figure: HTMLElement, widget: { source: string } | {
 	close.setAttribute('aria-label', t('关闭'));
 	close.addEventListener('click', () => dialog.close());
 	bar.append(name, close);
-	const frame = document.createElement('iframe');
-	frame.className = 'note-widget-frame';
-	frame.setAttribute('sandbox', WIDGET_SANDBOX);
-	frame.title = title || t('交互模块');
-	frame.dataset.fills = '';
-	speaksFor.set(frame, figure);
-	dialog.append(bar, frame);
+	const view = frameView(title || t('交互模块'));
+	view.dataset.fills = '';
+	speaksFor.set(view, figure);
+	dialog.append(bar, view);
 	document.body.append(dialog);
-	const given = startOf(figure, frame.title);
-	if ('file' in widget) void loadFile(frame, widget.file, given);
-	else show(frame, widgetDocument(widget.source, colors(), given));
+	const given = startOf(figure, view.title);
+	if ('file' in widget) void loadFile(view, widget.file, given);
+	else present(view, widget.source, given);
 	dialog.addEventListener('close', () => {
 		dialog.remove();
 		restarts.get(figure)?.();

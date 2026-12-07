@@ -90,6 +90,11 @@ function picture(shell: HTMLElement): string {
 		room.style.height = `${live.offsetHeight}px`;
 		frames[index].replaceWith(room);
 	});
+	// Drawn in the page in a shadow root (a widget with nothing that runs), which a copy does not take: written in it, declared.
+	const shadowed = copy.querySelectorAll<HTMLElement>('.note-widget-static');
+	shell.querySelectorAll<HTMLElement>('.note-widget-static').forEach((live, index) => {
+		if (live.shadowRoot && shadowed[index]) shadowed[index].innerHTML = `<template shadowrootmode="open">${live.shadowRoot.innerHTML}</template>`;
+	});
 	copy.querySelector('#terminal-screen')?.replaceChildren();
 	for (const mark of copy.querySelectorAll('.search-flash')) mark.remove();
 	for (const shown of copy.querySelectorAll('[data-show="true"]')) shown.setAttribute('data-show', 'false');

@@ -279,9 +279,11 @@ export async function renderRetainNotePage({ root, acceptLanguage }: { root: str
 						if (!currentSlug || selectedSlug() !== currentSlug || !version || navigator.webdriver) return;
 						const kept = JSON.parse(localStorage.getItem(${stored('snapshot')}) ?? 'null');
 						if (kept?.slug !== currentSlug || kept.version !== version || kept.locale !== document.documentElement.lang) return;
-						const template = document.createElement('template');
-						template.innerHTML = kept.html;
-						const picture = template.content.firstElementChild;
+						// setHTMLUnsafe: its widgets drawn in the page keep their shadow roots (<template shadowrootmode>).
+						const box = document.createElement('div');
+						if (box.setHTMLUnsafe) box.setHTMLUnsafe(kept.html);
+						else box.innerHTML = kept.html;
+						const picture = box.firstElementChild;
 						if (!picture) return;
 						picture.classList.add('retainnote-snapshot');
 						picture.inert = true;

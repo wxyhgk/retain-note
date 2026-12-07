@@ -17,7 +17,7 @@ const ICON =
  * menu as 交互模块.
  */
 export const name = 'block-widget';
-export const description = t('交互模块（```widget）：一小段 HTML（滑块、画布、脚本）在沙盒框里运行，博客和 RetainNote 里一样；大的可以是页面里的一个文件（@file ./assets/….html）。');
+export const description = t('交互模块（```widget）：一小段 HTML（滑块、画布、脚本），有脚本的在沙盒框里运行，没有的直接画在页面里，博客和 RetainNote 里一样；大的可以是页面里的一个文件（@file ./assets/….html）。');
 export const inject = ['retainnote', 'blocks', 'styles'];
 
 export function apply(ctx: Context): void {

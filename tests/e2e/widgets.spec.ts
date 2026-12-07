@@ -58,17 +58,19 @@ test('a widget that is a file of the article reads the article’s data, and sta
 	// The data changes on disk (another program, the terminal): the widget reads it again.
 	writeFixtureFile('assets/energies.txt', '-76.52\n');
 	await expect(widget.locator('#out')).toHaveText('读到 -76.52');
-	// The widget itself changes: it is drawn again.
+	// The widget itself changes: it is drawn again (nothing in it runs now: in the page, not in a frame).
 	writeFixtureFile('assets/reader.html', '<p id="out">新版本</p>');
-	await expect(widget.locator('#out')).toHaveText('新版本');
+	await expect(editor(page).locator('.note-widget-static[data-widget-file="assets/reader.html"] #out')).toHaveText('新版本');
+	await expect(frame).toHaveCount(0);
 });
 
 test('while the AI is at work, a widget it changes is drawn again at once; the article’s text waits to be looked over', async ({ page }) => {
 	writeFixtureFile('assets/plot.html', '<p id="out">第一版</p>');
 	appendToFixture('\n```widget title="AI 写的"\n@file ./assets/plot.html\n```\n');
 	await openRetainNote(page);
-	const widget = page.frameLocator('iframe.note-widget-frame[data-widget-file="assets/plot.html"]');
-	await editor(page).locator('iframe.note-widget-frame[data-widget-file="assets/plot.html"]').scrollIntoViewIfNeeded();
+	// Nothing in it runs: drawn in the page.
+	const widget = editor(page).locator('.note-widget-static[data-widget-file="assets/plot.html"]');
+	await widget.scrollIntoViewIfNeeded();
 	await expect(widget.locator('#out')).toHaveText('第一版');
 	// The AI at work (the stand-in's long command).
 	await page.locator('#side-tab-ai').click();
@@ -93,7 +95,8 @@ test('what goes wrong in a widget is said under it, with its line; started again
 	const said = editor(page).locator('.note-widget-error');
 	await expect(said).toHaveText(/^交互模块出错了：第 4 行：.*T is not a function/u);
 	writeFixtureFile('assets/broken.html', '<p id="out">好了</p>');
-	await expect(page.frameLocator('iframe.note-widget-frame[data-widget-file="assets/broken.html"]').locator('#out')).toHaveText('好了');
+	// Nothing in it runs now: drawn in the page.
+	await expect(editor(page).locator('.note-widget-static[data-widget-file="assets/broken.html"] #out')).toHaveText('好了');
 	await expect(said).toHaveCount(0);
 });
 

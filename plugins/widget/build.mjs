@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { fromHtmlIsomorphic } from 'hast-util-from-html-isomorphic';
 import { visit } from 'unist-util-visit';
 import { t } from '@blog/i18n/index.mjs';
 import { siteColors } from '@blog/ui/palette.mjs';
@@ -9,9 +10,11 @@ import {
 	WIDGET_LANGUAGE,
 	WIDGET_SANDBOX,
 	publicArticlePath,
+	staticWidgetShadow,
 	unpinnedScripts,
 	widgetDocument,
 	widgetFile,
+	widgetIsStatic,
 	widgetOptions,
 	widgetReads,
 } from '@blog/markdown/widgets/widgets.mjs';
@@ -72,6 +75,12 @@ export function widgetFigure(node, file) {
 	for (const url of unpinnedScripts(source)) {
 		file.message(t('交互模块加载的 {url} 没写版本号，以后它一变，模块可能就打不开了', { url }), { ...place, ruleId: 'widget-script' });
 	}
+	const caption = title ? [{ type: 'element', tagName: 'figcaption', properties: {}, children: [{ type: 'text', value: title }] }] : [];
+	if (widgetIsStatic(source)) {
+		// Nothing in it runs: in the page, in a shadow root written in it (its words the article's; widget-host.ts keeps its links in it).
+		const view = { type: 'element', tagName: 'div', properties: { className: ['note-widget-static'], role: 'group', ariaLabel: title || '交互模块', dataWidgetStatic: staticWidgetShadow(source) }, children: [] }; // i18n-ignore: the blog's page
+		return { type: 'widget', data: { hName: 'figure', hProperties: { className: ['note-widget'] }, hChildren: [view, ...caption] } };
+	}
 	const frame = {
 		type: 'element',
 		tagName: 'iframe',
@@ -86,16 +95,21 @@ export function widgetFigure(node, file) {
 		},
 		children: [],
 	};
-	const caption = title ? [{ type: 'element', tagName: 'figcaption', properties: {}, children: [{ type: 'text', value: title }] }] : [];
 	return { type: 'widget', data: { hName: 'figure', hProperties: { className: ['note-widget'] }, hChildren: [frame, ...caption] } };
 }
 
 /**
- * After the article HTML policy: the frames widgetFigure drew get their page,
+ * After the article HTML policy: the frames widgetFigure drew get their page (and the widgets drawn in the page, theirs),
  * `data-widget` becoming `srcdoc`, and are sandboxed (WIDGET_SANDBOX: scripts and forms only), whoever wrote them.
  */
 export function widgetFrames(tree) {
 	visit(tree, 'element', (node) => {
+		// One drawn in the page: its shadow root, declared (<template shadowrootmode>), made of what widgetFigure left.
+		if (node.tagName === 'div' && typeof node.properties?.dataWidgetStatic === 'string') {
+			node.children = fromHtmlIsomorphic(`<template shadowrootmode="open">${node.properties.dataWidgetStatic}</template>`, { fragment: true }).children;
+			delete node.properties.dataWidgetStatic;
+			return 'skip';
+		}
 		if (node.tagName !== 'iframe' || typeof node.properties?.dataWidget !== 'string') return;
 		node.properties.srcDoc = node.properties.dataWidget;
 		delete node.properties.dataWidget;

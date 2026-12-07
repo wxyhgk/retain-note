@@ -1,6 +1,10 @@
 /* Interactive widgets (```widget): a frame as wide as the text, as tall as what it holds. */
 .note-widget { position: relative; margin: 1.4em 0; }
-.note-widget-frame { display: block; width: 100%; border: 0; background: transparent; }
+.note-widget-frame { display: block; width: 100%; border: 0; background: transparent; color-scheme: light; }
+/* Light or dark as the page (the frame's page takes it as its own, widgets.mjs): an iframe of the other is drawn opaque. */
+html[data-theme='dark'] .note-widget-frame { color-scheme: dark; }
+/* One with nothing that runs, in the page (widget-host.ts staticView): as tall as it is, its words the article's. */
+.note-widget-static { display: block; }
 .note-widget > figcaption { margin-top: 6px; color: rgb(var(--gray, 120, 119, 116)); font-size: 0.875em; text-align: center; }
 /* Shown large (widget-host.ts expandWidget): a button over it where it is narrow, and the widget over everything. */
 .note-widget-expand { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 1px solid var(--retainnote-line-strong, rgb(var(--gray-light, 225, 224, 221))); border-radius: var(--retainnote-radius-md, 6px); background: var(--surface, #fff); color: rgb(var(--gray, 120, 119, 116)); cursor: pointer; opacity: 0; transition: opacity var(--retainnote-dur-fast, 120ms) var(--retainnote-ease, ease); }
@@ -15,3 +19,4 @@
 .note-widget-dialog-close { width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--retainnote-radius-md, 6px); background: transparent; color: rgb(var(--gray, 120, 119, 116)); font-size: 20px; line-height: 1; cursor: pointer; }
 .note-widget-dialog-close:hover { background: var(--retainnote-hover, var(--surface-soft, rgb(0 0 0 / 0.05))); color: rgb(var(--gray-dark, 55, 53, 47)); }
 .note-widget-dialog > .note-widget-frame { flex: 1; height: auto; min-height: 0; padding: 16px; box-sizing: border-box; }
+.note-widget-dialog > .note-widget-static { flex: 1; min-height: 0; padding: 16px; overflow: auto; }
