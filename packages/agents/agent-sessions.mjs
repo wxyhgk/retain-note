@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { addAbortListener } from 'node:events';
 import { realpath } from 'node:fs/promises';
-import { delimiter } from 'node:path';
+import { delimiter, resolve } from 'node:path';
 
 import { commandWords, loginShell } from '@blog/process/tasks.mjs';
 import { AgentSession, ASLEEP, spokenTo } from './agent-session.mjs';
@@ -720,6 +720,24 @@ export class AgentSessions {
 			if (found.length >= limit) break;
 		}
 		return found;
+	}
+
+	/**
+	 * Whether a conversation (going on, or kept in chats/, spoken to or not) works in `cwd`, other than `except`: a
+	 * folder shared (a conversation from another, 另开对话; a 子 AI in its parent's) is never taken away while one
+	 * still works there. Compared where they really are.
+	 */
+	async folderInUse(cwd, { except = null } = {}) {
+		if (typeof cwd !== 'string' || !cwd) return false;
+		const real = async (path) => realpath(path).catch(() => resolve(path));
+		const folder = await real(cwd);
+		const records = this.store ? await this.store.list() : [];
+		const cwds = [
+			...[...this.#sessions.values(), ...this.#unlisted].filter((session) => session.id !== except).map((session) => session.cwd),
+			...records.filter((record) => record.id !== except).map((record) => record.cwd),
+		].filter((each) => typeof each === 'string' && each);
+		for (const each of new Set(cwds)) if (each === cwd || (await real(each)) === folder) return true;
+		return false;
 	}
 
 	/** A conversation gone: stopped, and its folder of chats/ removed. */

@@ -123,7 +123,7 @@ function ChangedList({ item, files, undone, where, working, of }: { item: Change
 							data-file-path={file.path}
 							data-file-changes={item.id}
 							data-file-changes-of={of}
-							data-file-changes-where={where === 'workspace' ? where : undefined}
+							data-file-changes-where={where}
 						>
 							<FileSearch aria-hidden />
 						</button>

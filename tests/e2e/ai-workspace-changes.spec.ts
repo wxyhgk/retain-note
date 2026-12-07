@@ -67,6 +67,14 @@ test('a file written in its own folder: listed under 对话文件夹 beside the 
 	await expect(view.locator('.ai-file-line')).toHaveText(['1第二版']);
 	await view.getByRole('button', { name: '关上' }).click();
 	await expect(view).toHaveCount(0);
+	// The note's, opened the same way: found in the notes (its path is from them), not in the conversation's folder.
+	await second.locator('ul[data-changes-where="notes"]').getByRole('button', { name: `查看 ${note}` }).click();
+	await expect(view.locator('.ai-diff-line.is-added')).toHaveText([/第二版/u]);
+	await view.getByRole('tab', { name: '完整文件' }).click();
+	await expect(view.locator('.ai-file-line')).toHaveText(['1第二版']);
+	await expect(view.locator('.ai-file-path')).toHaveAttribute('title', new RegExp(`/${note.replace(/\./gu, '\\.')}$`, 'u'));
+	await view.getByRole('button', { name: '关上' }).click();
+	await expect(view).toHaveCount(0);
 
 	// Undone alone: the folder's file as it was before the turn, the note left.
 	await folder.getByRole('button', { name: '撤销', exact: true }).click();

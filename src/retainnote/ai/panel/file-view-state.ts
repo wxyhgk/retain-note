@@ -27,8 +27,13 @@ export type FileRequest = {
 	changes?: string | null;
 	/** The conversation that turn is of, when not this one (a 子 AI's, on its card). */
 	changesOf?: string | null;
-	/** That change is of the conversation's own working folder (对话文件夹), not of the notes. */
-	changesWhere?: 'workspace' | null;
+	/**
+	 * Where that change is: of the notes (`path` then made whole from them: listed by its path from blog/), or of the
+	 * conversation's own working folder (对话文件夹, from where it works). None: a step's (its path as the step has it).
+	 */
+	changesWhere?: 'notes' | 'workspace' | null;
+	/** The file's path as the turn's changes list it, when `path` is not that (a note's made whole). */
+	changesPath?: string | null;
 };
 
 /** The file shown on top; those under it, gone back to with ←. */
