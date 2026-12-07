@@ -46,8 +46,8 @@ test('AI 问答: a conversation whole in the middle, listed on the left; there a
 
 	// Drawn as the AI tab draws it: what was asked, the answer's blocks, a plugin's block as the editor draws it.
 	await say(page, '几块');
-	// Listed once spoken to.
-	await expect(page.locator('#chat-list .chat-row')).toHaveCount(before + 1);
+	// Listed once spoken to (by itself: the column lists only the latest few, b6fcaf95, so after many it is no more rows).
+	await expect(page.locator(`#chat-list .chat-row[data-chat="${id}"]`)).toHaveCount(1);
 	await expect(page.locator('#chat-list .chat-row.active')).toHaveAttribute('data-chat', id);
 	await expect(view(page).locator('.ai-user .ai-bubble')).toHaveText('几块');
 	await expect(view(page).locator('.ai-message .ai-block')).toHaveCount(4);
