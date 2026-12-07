@@ -46,6 +46,8 @@ export function followedAfter(now: Followed, event: ConversationEvent): Partial<
 			return { items: now.items.filter((item) => !gone.has(item.id)), asides: now.asides.filter((aside) => !gone.has(aside.item)) };
 		}
 		case 'session':
+		// Caught up after losing the connection (what was missed came before it): the conversation as it now is.
+		case 'resumed':
 			return { conversation: event.session };
 		default:
 			return null;

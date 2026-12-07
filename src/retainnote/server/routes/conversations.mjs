@@ -248,11 +248,15 @@ export function conversationRoutes(api, { blogRoot, conversations, answerRenderi
 		}
 		return paths;
 	}
-	api.get('/conversations/:id/events', async ({ params, request, response }) => {
+	api.get('/conversations/:id/events', async ({ params, query, request, response }) => {
 		// One kept in chats/ is read back, shown as it was left.
 		const session = await conversations.find(params.id);
+		// Back after losing its connection: the last event it had (the browser's own retry says it, Last-Event-ID; a
+		// stream opened again by the page, `since`), so only what it missed is sent (conversation-events.ts).
+		const since = String(request.headers['last-event-id'] ?? '') || query.get('since') || null;
 		sendEvents(request, response, (send) => {
-			const stop = session.subscribe(send);
+			// Each event with its cursor as its id: what the browser says it had when it comes back.
+			const stop = session.subscribe((event, cursor) => send(event, undefined, cursor), { since });
 			// Its 子 AI with it (their card), not in a stream of their own: a browser keeps only six to a server.
 			// What each is doing (its latest step, the files it changed): from its own conversation, here too.
 			const stopTasks = delegations ? followTasks(delegations, params.id, send, conversations) : () => {};
@@ -556,7 +560,8 @@ export function conversationRoutes(api, { blogRoot, conversations, answerRenderi
 	});
 	api.get('/asides/:id/events', ({ params, request, response }) => {
 		if (!asides.has(params.id)) throw refuse(404, t('这个小窗已经关了'));
-		sendEvents(request, response, (send) => asides.follow(params.id, send));
+		// Only the event: what follows it (its cursor) is not the stream's event name.
+		sendEvents(request, response, (send) => asides.follow(params.id, (event) => send(event)));
 	}, { streams: true });
 	api.post('/asides/:id/cancel', ({ params }) => {
 		asides.cancel(params.id);

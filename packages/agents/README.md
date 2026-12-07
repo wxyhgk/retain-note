@@ -2,7 +2,7 @@
 
 服务器上 AI 对话的核心：AI 面板里的对话（Claude Code、Codex、pi，经 Agent Client Protocol 和它们的适配器说话，一段对话一个适配器进程），对话记进 `chats/`、重启后接着说，每一轮前后的笔记快照（这一轮改了什么、能退回去），换 AI 时交接，编辑器里的 AI，对话旁边的「问问」，AI 自己不能做的命令。
 
-对话的条目、事件和摘要共用 [`@blog/agent-protocol`](../agent-protocol/README.md) 的类型。`conversation-events.ts` 负责构造和发送会话事件，`transcript.mjs` 用 `@ts-check` 检查从 ACP 更新生成的条目和流式事件。
+对话的条目、事件和摘要共用 [`@blog/agent-protocol`](../agent-protocol/README.md) 的类型。`conversation-events.ts` 负责构造和发送会话事件：每个事件带编号（`<epoch>.<seq>`，读回一次对话或服务器重启就换 epoch），最近的事件（2000 条、一百万字符以内）按发出时的样子留着；跟随者断线回来时带上它最后收到的编号（`subscribe(listener, { since })`），只补发漏掉的再发 `resumed`，补不上（换了 epoch、太旧）就照旧发 `all`。`transcript.mjs` 用 `@ts-check` 检查从 ACP 更新生成的条目和流式事件。
 
 | 文件 | 内容 |
 |---|---|

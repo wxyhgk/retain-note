@@ -516,11 +516,14 @@ export class AgentSession {
 	}
 
 	/**
-	 * Follows the conversation: told it whole at once, then each change. Returns how to stop.
+	 * Follows the conversation: told it whole at once, then each change, each with its cursor. Returns how to stop.
+	 * `since`: the cursor of the last event a follower had before it lost its connection; told only what it missed then,
+	 * and `resumed`, when those are all still kept (conversation-events.ts), else whole again.
 	 * @param {import('./conversation-events.ts').ConversationListener} listener
+	 * @param {{ since?: string | null }} [options]
 	 */
-	subscribe(listener) {
-		return this.#events.subscribe(listener, this.summary(), this.items, this.asides);
+	subscribe(listener, { since = null } = {}) {
+		return this.#events.subscribe(listener, this.summary(), this.items, this.asides, { since });
 	}
 
 	/**
