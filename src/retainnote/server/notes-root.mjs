@@ -14,13 +14,23 @@ export const LOCAL_FILE = '.retainnote-local.json';
  * @param {string} codeRoot the RetainNote's code (where package.json is)
  */
 export function notesRoot(codeRoot) {
-	if (ownEnv('NOTES_DIR')) return resolve(ownEnv('NOTES_DIR'));
+	return notesRootFrom(codeRoot).path;
+}
+
+/**
+ * The notes' folder (notesRoot) and what said it: `env` (RETAINNOTE_NOTES_DIR), `local-file` (.retainnote-local.json),
+ * `code` (neither: the code's own folder), for a mistake to say where to look (bin/retainnote.mjs).
+ * @param {string} codeRoot
+ * @returns {{ path: string, from: 'env' | 'local-file' | 'code' }}
+ */
+export function notesRootFrom(codeRoot) {
+	if (ownEnv('NOTES_DIR')) return { path: resolve(ownEnv('NOTES_DIR')), from: 'env' };
 	try {
 		const file = realpathSync(resolve(codeRoot, LOCAL_FILE));
 		const { notes } = JSON.parse(readFileSync(file, 'utf8'));
-		if (typeof notes === 'string' && notes.trim()) return isAbsolute(notes) ? notes : resolve(dirname(file), notes);
+		if (typeof notes === 'string' && notes.trim()) return { path: isAbsolute(notes) ? notes : resolve(dirname(file), notes), from: 'local-file' };
 	} catch {
 		// Missing or unreadable configuration: use the code folder.
 	}
-	return resolve(codeRoot);
+	return { path: resolve(codeRoot), from: 'code' };
 }
