@@ -5,6 +5,7 @@ import type { ConversationApi } from './conversation-api.ts';
 import { followedAfter } from './panel-events.ts';
 import type { AsideRecord, ChangedFile, Conversation, ConversationEvent, ConversationItem, Delegation } from '@blog/agent-protocol/conversation.ts';
 import type { ChangesPicked, ChangeWhere } from '../../api/conversations.ts';
+import { aiAway } from '../../api/http.ts';
 import { failedPath, inWorkspace } from './changes-where.ts';
 import type { AsideAsk } from './Aside.tsx';
 import type { MenuItem } from '../../common/context-menu.ts';
@@ -257,6 +258,8 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 
 	/** Its connection to the server gone (followConversation follows it again): said until it is back. */
 	let lost = false;
+	/** How long before the AIs and conversations are read again, the AI's part of the server away (started, replaced). */
+	let readAgain = 2000;
 
 
 	function load(): Promise<void> {
@@ -279,11 +282,20 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			const kept = known.conversations.find((entry) => entry.id === remembered(CONVERSATION_KEY));
 			// Spoken to while the list was read, or one asked for (open, newChat): that one is the one.
 			if (get().conversation || starting || asked) return;
+			readAgain = 2000;
 			if (kept) follow(kept);
 			else void begin();
 		} catch (error) {
 			loading = null;
 			say(error instanceof Error ? error.message : t('读不到 AI 列表'));
+			// The AI's part away a moment (being started, being replaced): read again by itself till it answers.
+			if (aiAway(error)) {
+				const stop = services.every(() => {
+					stop();
+					if (!loading) void load();
+				}, readAgain);
+				readAgain = Math.min(readAgain * 2, 15_000);
+			}
 		}
 	}
 
@@ -308,7 +320,8 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 					starting = null;
 					set({ starting: false });
 				}
-				say(error instanceof Error ? error.message : t('没能启动'), true, 'start');
+				// The AI's part away a moment: said gently (nothing wrong with the AI), 重试 offered all the same.
+				say(error instanceof Error ? error.message : t('没能启动'), !aiAway(error), 'start', aiAway(error));
 				return null;
 			},
 		);
@@ -494,7 +507,8 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			ticking();
 			ticking = null;
 		}
-		if (lost) return say(t('和 RetainNote 服务器断开了，正在重新连上…'), true, undefined, true);
+		// Gone on with by itself once it is back (the AI's part being replaced, say): said gently, nothing taken away.
+		if (lost) return say(t('和 RetainNote 服务器断开了，正在重新连上…'), false, undefined, true);
 		if (conversation?.state === 'starting' && items.length) say(t('正在接上之前的对话（启动 {name}）…', { name: conversation.agent.name }));
 		else if (conversation?.state === 'starting' || (!conversation && starting)) {
 			// Said by begin().
@@ -680,7 +694,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			}
 		} catch (error) {
 			putBack(said);
-			say(error instanceof Error ? error.message : t('没发出去'), true, 'send');
+			say(error instanceof Error ? error.message : t('没发出去'), !aiAway(error), 'send', aiAway(error));
 		}
 	}
 
@@ -691,7 +705,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		try {
 			await api.againConversation(shown.id);
 		} catch (error) {
-			say(error instanceof Error ? error.message : t('没能重试'), true);
+			say(error instanceof Error ? error.message : t('没能重试'), !aiAway(error), undefined, aiAway(error));
 		}
 	}
 
@@ -1567,7 +1581,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 					}
 				} catch (error) {
 					if (get().opening === id && !get().conversation) set({ opening: null });
-					say(error instanceof Error ? error.message : t('读不到对话'), true, undefined, true);
+					say(error instanceof Error ? error.message : t('读不到对话'), !aiAway(error), undefined, true);
 				}
 			})();
 			return showing;

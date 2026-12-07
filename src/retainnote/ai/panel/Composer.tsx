@@ -660,7 +660,8 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 				) : (
 					status.text
 				)}
-				{status.error && status.retry && (
+				{/* Offered also when said gently (the AI's part of the server away a moment: panel-state.ts). */}
+				{status.retry && (
 					<>
 						{' '}
 						<button type="button" className="ai-status-fix" onClick={actions.retryStatus}>
