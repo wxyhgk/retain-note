@@ -1,6 +1,6 @@
 import { t } from '@blog/i18n/index.mjs';
 import { parseGoalCommand, type GoalCommand } from '@blog/agents/goal.mjs';
-import { splitQuiet } from '@blog/agents/quiet.mjs';
+import { AUTOMATION_VIA, splitQuiet } from '@blog/agents/quiet.mjs';
 import type { ConversationApi } from './conversation-api.ts';
 import { followedAfter } from './panel-events.ts';
 import type { AsideRecord, Conversation, ConversationEvent, ConversationItem, Delegation } from '@blog/agent-protocol/conversation.ts';
@@ -436,10 +436,13 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 				if (before?.state === 'running' && event.session.state !== 'running') {
 					runningSince = null;
 					host.turnOver?.();
-					// A scheduled task's run that found nothing ([quiet]): not called for.
+					// A scheduled task's run that found nothing ([quiet]): not called for; one that found something, told of by the
+					// task (消息: server/notify/automation-notices.mjs), not twice.
 					const answer = get().items.findLast((item) => item.kind === 'message');
 					const quiet = answer?.kind === 'message' && splitQuiet(answer.text).quiet;
-					if ((event.session.state === 'idle' || event.session.state === 'saved') && !quiet) host.attention?.({ kind: 'done', title: event.session.title || t('AI 做完了') });
+					const asked = get().items.findLast((item) => item.kind === 'user' && !item.steer);
+					const automated = asked?.kind === 'user' && asked.via === AUTOMATION_VIA;
+					if ((event.session.state === 'idle' || event.session.state === 'saved') && !quiet && !automated) host.attention?.({ kind: 'done', title: event.session.title || t('AI 做完了') });
 					// Its turn over: what was said meanwhile, said now; stopped by the author (■, Esc), it waits for them
 					// (they stopped it to have it stop, not to go on with the next thing), until 发出 or taken back.
 					const held = stopAsked;

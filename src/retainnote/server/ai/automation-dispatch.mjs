@@ -1,5 +1,5 @@
 import { configured } from '@blog/agents/inline-ai.mjs';
-import { QUIET_MARKER, splitQuiet } from '@blog/agents/quiet.mjs';
+import { AUTOMATION_VIA, QUIET_MARKER, splitQuiet } from '@blog/agents/quiet.mjs';
 import { t } from '@blog/i18n/index.mjs';
 
 /**
@@ -43,7 +43,8 @@ export function agentDispatch({ panel, conversations, running = new Set(), idleW
 		const asked = session.items.length;
 		running.add(session.id);
 		try {
-			session.prompt(task.prompt, { rules: [QUIET_RULE] });
+			// Marked as the task's (`via`), not the author's: the page calls the author for it only as the task tells them.
+			session.prompt(task.prompt, { rules: [QUIET_RULE] }, { via: AUTOMATION_VIA });
 			const outcome = await turnOver(session, asked);
 			return { ...outcome, ...answerOf(session, asked) };
 		} finally {
@@ -92,7 +93,7 @@ async function timerDispatch({ panel, running, idleWait }, task, run, started) {
 	const asked = session.items.length;
 	running.add(session.id);
 	try {
-		session.prompt(timerPrompt(task, run), { rules: [TIMER_RULE] });
+		session.prompt(timerPrompt(task, run), { rules: [TIMER_RULE] }, { via: AUTOMATION_VIA });
 		const outcome = await turnOver(session, asked);
 		return { ...outcome, ...answerOf(session, asked) };
 	} finally {

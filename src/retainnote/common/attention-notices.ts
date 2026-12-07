@@ -85,9 +85,17 @@ export function attentionContent(notices: readonly AttentionNotice[]): { message
 export const noticeDetail = (text: string): string => text.split('\n')[0]!.slice(0, 60);
 
 /**
+ * Whether a turn that ended is not the page's to call the author for: one whose answer was of nothing worth telling
+ * ([quiet]), and one a scheduled task (or an AI's own timer) began, which the task tells of itself, as 消息, when it
+ * found something or failed (server/notify/automation-notices.mjs), so that it is not said twice.
+ */
+export const toldElsewhere = (turn: Conversation['lastTurn']): boolean => Boolean(turn?.quiet || turn?.automated);
+
+/**
  * The conversations of the list that came to want the author between two readings of it (`before`, `after`: the
- * server's word on each, chat-list.ts): one that began to wait for leave or an answer, one whose last turn ended done
- * or failed (stopped by the author: they know). Those not in the reading before (just listed) are not news.
+ * server's word on each, chat-list.ts): one that began to wait for leave or an answer (a scheduled task's run too:
+ * only the author can answer), one whose last turn ended done or failed (stopped by the author: they know; one told of
+ * elsewhere, or of nothing: `toldElsewhere`). Those not in the reading before (just listed) are not news.
  */
 export function attentionChanges(before: readonly Conversation[], after: readonly Conversation[]): AttentionNotice[] {
 	const was = new Map(before.map((chat) => [chat.id, chat]));
@@ -99,7 +107,7 @@ export function attentionChanges(before: readonly Conversation[], after: readonl
 		const notice = (kind: AttentionKind, detail = name): AttentionNotice => ({ id: chat.id, kind, detail: noticeDetail(detail), name });
 		if (chat.state === 'running' && chat.waiting && chat.waiting !== prior.waiting) found.push(notice('asking'));
 		const ended = chat.lastTurn;
-		if (ended?.endedAt && ended.endedAt !== prior.lastTurn?.endedAt && (ended.ended === 'done' || ended.ended === 'failed') && chat.state !== 'running') found.push(notice(ended.ended));
+		if (ended?.endedAt && ended.endedAt !== prior.lastTurn?.endedAt && (ended.ended === 'done' || ended.ended === 'failed') && chat.state !== 'running' && !toldElsewhere(ended)) found.push(notice(ended.ended));
 	}
 	return found;
 }

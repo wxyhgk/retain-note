@@ -23,3 +23,27 @@ test('where a conversation is: what it waits for while it works, how its last tu
 	assert.deepEqual(progressOf([{ kind: 'user', id: 'old', text: '旧' }]), { waiting: null, lastTurn: null });
 	assert.deepEqual(progressOf([]), { waiting: null, lastTurn: null });
 });
+
+test("a turn begun by a scheduled task or an AI's own timer, and one whose answer was [quiet], said so; others not", () => {
+	const turn = { startedAt: 1, endedAt: 5, ended: 'done' };
+	const ran = (answer, extra = {}) => [
+		{ kind: 'user', id: 'u', text: '看看新论文', via: 'automation', turn },
+		{ kind: 'thought', id: 't', text: '……' },
+		{ kind: 'message', id: 'm', text: answer, ...extra },
+		{ kind: 'message', id: 'empty', text: '  ' },
+		{ kind: 'changes', id: 'c', files: [] },
+	];
+	assert.deepEqual(progressOf(ran('[quiet] 都看过了，没有新的')).lastTurn, { ended: 'done', endedAt: 5, automated: true, quiet: true });
+	// Marked quiet by the dispatch (its text kept as the AI said it), or in any case.
+	assert.equal(progressOf(ran('都看过了', { quiet: 9 })).lastTurn.quiet, true);
+	assert.equal(progressOf(ran('  [QUIET]: 没有新的')).lastTurn.quiet, true);
+	assert.deepEqual(progressOf(ran('找到两篇新论文')).lastTurn, { ended: 'done', endedAt: 5, automated: true });
+	// Only the turn's last words count: a quiet one before something said is not quiet.
+	const said = [...ran('[quiet] 先看一遍'), { kind: 'message', id: 'm2', text: '又找到一篇' }];
+	assert.equal(progressOf(said).lastTurn.quiet, undefined);
+	// The author's own, from here or the phone: neither.
+	assert.deepEqual(progressOf([{ kind: 'user', id: 'u', text: '你好', turn }, { kind: 'message', id: 'm', text: '你好！' }]).lastTurn, { ended: 'done', endedAt: 5 });
+	assert.deepEqual(progressOf([{ kind: 'user', id: 'u', text: '你好', via: 'qq', turn }]).lastTurn, { ended: 'done', endedAt: 5 });
+	// A quiet answer of a turn before is not looked at.
+	assert.deepEqual(progressOf([...ran('[quiet] 没有'), { kind: 'user', id: 'u2', text: '再说说', turn }]).lastTurn, { ended: 'done', endedAt: 5 });
+});

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { Conversation } from '../packages/agent-protocol/conversation.ts';
-import { attentionChanges, attentionContent, clipMergedTitle, MAX_MERGED_TITLES, withNotice, type AttentionNotice } from '../src/retainnote/common/attention-notices.ts';
+import { attentionChanges, attentionContent, clipMergedTitle, MAX_MERGED_TITLES, toldElsewhere, withNotice, type AttentionNotice } from '../src/retainnote/common/attention-notices.ts';
 import { dismissToast, gathering, showToast, toasts } from '../src/retainnote/common/toast.ts';
 
 const notice = (id: string, kind: AttentionNotice['kind'] = 'done', name = `对话 ${id}`): AttentionNotice => ({ id, kind, detail: name, name });
@@ -50,6 +50,21 @@ test('between two readings of the list: those that came to wait, or whose turn e
 	assert.deepEqual(attentionChanges(before, after).map((each) => [each.id, each.kind]), [['a', 'done'], ['b', 'asking'], ['d', 'failed']]);
 	// Read again unchanged: nothing new.
 	assert.deepEqual(attentionChanges(after, after), []);
+});
+
+test("a scheduled task's run is not called for as done or failed (the task tells of it, as 消息), nor any turn of nothing worth telling; waiting still is", () => {
+	const before = ['quiet', 'found', 'failed', 'asking', 'mine'].map((id) => chat(id, { state: 'running' }));
+	const after = [
+		chat('quiet', { lastTurn: { ended: 'done', endedAt: 10, automated: true, quiet: true } }),
+		chat('found', { lastTurn: { ended: 'done', endedAt: 11, automated: true } }),
+		chat('failed', { state: 'failed', lastTurn: { ended: 'failed', endedAt: 12, automated: true } }),
+		chat('asking', { state: 'running', waiting: 'question' }),
+		// The author's own turn whose answer began with [quiet]: nothing to call them for either.
+		chat('mine', { lastTurn: { ended: 'done', endedAt: 13, quiet: true } }),
+	];
+	assert.deepEqual(attentionChanges(before, after).map((each) => [each.id, each.kind]), [['asking', 'asking']]);
+	assert.equal(toldElsewhere({ ended: 'done', endedAt: 1 }), false);
+	assert.equal(toldElsewhere(null), false);
 });
 
 test('a toast that gathers is changed in place while it shows, its time counted again; gone, a new one', () => {

@@ -53,8 +53,12 @@ export type Conversation = {
 	goal?: ConversationGoal | null;
 	/** What it waits for the author to answer while it works (@blog/agents/progress.mjs); none kept before 2026-11-25. */
 	waiting?: 'permission' | 'question' | null;
-	/** How its last turn ended and when (ms), as its turn record says (none for turns kept before 2026-11-25). */
-	lastTurn?: { ended: 'done' | 'stopped' | 'failed' | null; endedAt: number | null } | null;
+	/**
+	 * How its last turn ended and when (ms), as its turn record says (none for turns kept before 2026-11-25);
+	 * `automated`: begun by a scheduled task or an AI's own timer, told of by the task; `quiet`: its answer one of
+	 * nothing worth telling ([quiet]). Each only when so (@blog/agents/progress.mjs).
+	 */
+	lastTurn?: { ended: 'done' | 'stopped' | 'failed' | null; endedAt: number | null; automated?: true; quiet?: true } | null;
 	/** User prompts accepted for delivery after the active turn; content excludes attached files and context. */
 	queuedPrompts?: Array<{ id: string; text: string; createdAt: number }>;
 	forkOrigin?: ForkOrigin;
@@ -189,7 +193,8 @@ export type ConversationItem =
 	 * `checkpoint`: the notes as they were just before it was said (it can be gone back to, its files too). `turn`: the
 	 * turn it began (not one said in between, `steer`): when, by whom, how it ended, what it used. None in conversations
 	 * kept before 2026-11-25.
-	 * `via`: where the author said it when not in the RetainNote (`qq`, `telegram`: from the phone; none: typed here).
+	 * `via`: where the author said it when not in the RetainNote (`qq`, `telegram`: from the phone; none: typed here);
+ * `automation`: not the author, a scheduled task's run or an AI's own timer (automation-dispatch.mjs).
 	 */
 	| { kind: 'user'; id: string; text: string; context?: { article: string | null; selection: string | null; selectionText?: string; selectionTextCut?: boolean; mentions: string[]; articleSlug?: string | null; mentionSlugs?: string[]; widgets?: string[]; opinions?: string[] }; steer?: boolean; quotes?: string[]; pictures?: string[]; files?: string[]; pastes?: string[]; checkpoint?: string; turn?: TurnRecord; via?: string }
 	/** `quiet`: a scheduled task's answer begun with [quiet] (nothing worth telling), when its turn ended (ms). */

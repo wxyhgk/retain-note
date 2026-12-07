@@ -11,6 +11,13 @@
 export const QUIET_MARKER = '[quiet]';
 
 /**
+ * What the user item of a turn begun by work in the background (a scheduled task's run, an AI's own timer:
+ * automation-dispatch.mjs) says it came by (`via`): not the author, so that the page does not call them for it as for
+ * their own (progress.mjs `automated`); the task tells them of it when it found something.
+ */
+export const AUTOMATION_VIA = 'automation';
+
+/**
  * Whether `text` begins with the marker, and the text without it: `[quiet] 都看过了` → `{ quiet: true, text: '都看过了' }`;
  * anything else as it is.
  * @param {string} text

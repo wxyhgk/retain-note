@@ -42,9 +42,9 @@
 - **测试**：`tests/e2e/ai-panel.spec.ts`
 
 ### 它在等你、做完了的提醒
-- **怎么用**：面板不在眼前时，AI 要你批准、问你问题或做完了，AI 页签上出一个黑点，窗口标题前加「● 」，下面弹一句「AI 在等你：…」/「AI 做完了：…」，点「去看看」回到面板；RetainNote.app 在后台时还发到 Mac 的通知中心。面板里没开着的别的对话（左栏对话列表每几秒问一次它们怎么样了）做完、出错或开始等你，也这样说。几个对话差不多同时做完或等你时并成一条：「3 个 AI 对话做完了：」后面是它们的名字（最新的在前，最多三个，其余「其余 N 个…」打开对话管理），点名字去那个对话；正在眼前的对话不提醒。照 Kettu 的 `attention-notices.ts`。
-- **代码**：`src/retainnote/wiring/ai-chat.ts`（`wanted`、`tell`、`goToChat`）、`src/retainnote/common/attention-notices.ts`（`attentionChanges`、`attentionContent`、`withNotice`、`clipMergedTitle`）、`src/retainnote/common/toast.ts`（`merge`、`links`）
-- **测试**：`tests/e2e/ai-subagents.spec.ts`、`tests/e2e/shell-nav.spec.ts`、`tests/attention-notices.test.ts`
+- **怎么用**：面板不在眼前时，AI 要你批准、问你问题或做完了，AI 页签上出一个黑点，窗口标题前加「● 」，下面弹一句「AI 在等你：…」/「AI 做完了：…」，点「去看看」回到面板；RetainNote.app 在后台时还发到 Mac 的通知中心。面板里没开着的别的对话（左栏对话列表每几秒问一次它们怎么样了）做完、出错或开始等你，也这样说。几个对话差不多同时做完或等你时并成一条：「3 个 AI 对话做完了：」后面是它们的名字（最新的在前，最多三个，其余「其余 N 个…」打开对话管理），点名字去那个对话；正在眼前的对话不提醒。定时任务和 AI 自己设的定时跑的那一轮不说「做完了」「出错了」：没找到新东西的（回答以 `[quiet]` 开头）什么都不说，找到了或没做成的由定时任务自己发一条「定时任务：…」（进「消息」，底部弹一次），不再说第二遍；它跑着时要你批准、回答，照样说「在等你」。别的对话回答以 `[quiet]` 开头的也不说做完了。照 Kettu 的 `attention-notices.ts`。
+- **代码**：`src/retainnote/wiring/ai-chat.ts`（`wanted`、`tell`、`goToChat`）、`src/retainnote/common/attention-notices.ts`（`attentionChanges`、`toldElsewhere`、`attentionContent`、`withNotice`、`clipMergedTitle`）、`src/retainnote/common/toast.ts`（`merge`、`links`）；对话列表里每个对话最后一轮的 `lastTurn.automated`（那一轮的话 `via: 'automation'`，`automation-dispatch.mjs` 发的）、`lastTurn.quiet`：`packages/agents/progress.mjs`；面板自己的对话：`src/retainnote/ai/panel/panel-state.ts`
+- **测试**：`tests/e2e/ai-subagents.spec.ts`、`tests/e2e/shell-nav.spec.ts`、`tests/e2e/automations.spec.ts`（「a run in a conversation not on screen」）、`tests/attention-notices.test.ts`、`packages/agents/test/progress.test.mjs`
 
 ## 欢迎页
 
@@ -624,7 +624,7 @@
 - **测试**：`tests/e2e/memory-suggest.spec.ts`
 
 ### 定时任务
-- **怎么用**：「对话记录 › 定时任务…」新建一个到点就发给 AI 的话（比如每天早上看新论文），能立即运行、暂停、看运行记录；没找到新东西的回答只留一行灰字「查过了，没有新东西」。AI 在对话里给自己设的定时、盯着的页面（`set_timer`、`watch_page`，见 [ai-setup.md](ai-setup.md)）也列在这里，标着「AI 自己设的」，「打开对话」到设它的那个对话，不能在表单里改。
+- **怎么用**：「对话记录 › 定时任务…」新建一个到点就发给 AI 的话（比如每天早上看新论文），能立即运行、暂停、看运行记录；没找到新东西的回答只留一行灰字「查过了，没有新东西」，也不提醒你；找到了或没做成的发一条「定时任务：…」，不再另说「AI 做完了」（见「它在等你、做完了的提醒」）。AI 在对话里给自己设的定时、盯着的页面（`set_timer`、`watch_page`，见 [ai-setup.md](ai-setup.md)）也列在这里，标着「AI 自己设的」，「打开对话」到设它的那个对话，不能在表单里改。
 - **代码**：`src/retainnote/shell/dialogs/AutomationsDialog.tsx`、`src/retainnote/ai/automations/schedule-rules.ts`、`src/retainnote/ai/panel/Items.tsx`（`QuietAnswer`）
 - **测试**：`tests/e2e/automations.spec.ts`；`src/retainnote/server/ai/automations.test.mjs`；`src/retainnote/server/ai/timer-tools.test.mjs`
 
