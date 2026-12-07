@@ -102,12 +102,12 @@ export function createModsCapability({ mods }) {
 		};
 	};
 	/** The card in the conversation: which mod, what changed, 撤销. */
-	const card = (context, { name, version, before, changed, action, note = '' }) => {
-		const session = context?.session;
-		if (!session?.addItem || version === null || !changed?.length) return null;
+	const card = async (context, { name, version, before, changed, action, note = '' }) => {
+		const conversation = context?.conversation;
+		if (!conversation?.addItem || version === null || !changed?.length) return null;
 		const id = randomUUID();
 		try {
-			session.addItem({ kind: 'mod-change', id, mod: name, action, version, before, files: changed, note });
+			await conversation.addItem({ kind: 'mod-change', id, mod: name, action, version, before, files: changed, note });
 		} catch {
 			return null;
 		}
@@ -173,7 +173,7 @@ export function createModsCapability({ mods }) {
 					const result = await mods.write(name, files, { replace, by: 'ai', note });
 					const enabled = !(await mods.disabled()).includes(name);
 					const state = result.compile?.ok && enabled ? await loaded(name, result.compile.hash, since) : { page: null, errors: [] };
-					const item = result.unchanged ? null : card(context, { name, version: result.version, before: result.before, changed: result.changed, action: 'write', note });
+					const item = result.unchanged ? null : await card(context, { name, version: result.version, before: result.before, changed: result.changed, action: 'write', note });
 					return { ...summary(result), enabled, ...state, checked: CHECKED, card: item, undo: result.before === null ? t('mods_undo 会去掉这个改装') : t('mods_undo 会回到第 {n} 版', { n: result.before }) };
 				},
 			},
@@ -185,7 +185,7 @@ export function createModsCapability({ mods }) {
 					const since = new Date().toISOString();
 					const result = version === undefined ? await mods.undo(name, { by: 'ai' }) : await mods.restore(name, version, { by: 'ai' });
 					const state = result.compile?.ok ? await loaded(name, result.compile.hash, since) : { page: null, errors: [] };
-					const item = card(context, { name, version: result.version, before: result.before, changed: result.changed, action: 'undo' });
+					const item = await card(context, { name, version: result.version, before: result.before, changed: result.changed, action: 'undo' });
 					return { ...summary(result), restored: result.restored, ...state, card: item };
 				},
 			},

@@ -1,6 +1,6 @@
 import { watch } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { delimiter, resolve, sep } from 'node:path';
+import { delimiter, dirname, resolve, sep } from 'node:path';
 import { ArticleFiles } from '../retainnote/server/articles/article-files.mjs';
 import { ArticleGit } from '../retainnote/server/articles/article-git.mjs';
 import { ArticleHistory } from '../retainnote/server/articles/article-history.mjs';
@@ -21,13 +21,12 @@ import { CodeFilePreviews } from '../retainnote/server/articles/code-file-previe
 import { Drive } from '../retainnote/server/drive/drive.mjs';
 import { DriveText, TEXT_FOLDER } from '../retainnote/server/drive/drive-text.mjs';
 import { ArticleFilesText, articleFilesTextFolder } from '../retainnote/server/articles/article-files-text.mjs';
+import { articleSummary } from '../articles/schemas.mjs';
 import { articleBundlePaths, chatsRootOf, reposRootOf, resolveInside } from '../articles/bundle-paths.mjs';
 import { ArticleFileManager, TRASH_FOLDER } from '../retainnote/server/files/file-manager.mjs';
 import { FileRepository } from '../retainnote/server/files/file-repository.mjs';
 import { TerminalHost } from '../retainnote/server/system/terminal-host.mjs';
 import { AgentSettings } from '../retainnote/server/ai/agent-settings.mjs';
-import { AnswerRendering } from '../retainnote/server/ai/answer-rendering.mjs';
-import { articleSummary } from '../articles/schemas.mjs';
 import { AppCapabilities } from '../retainnote/server/apps/app-capabilities.mjs';
 import { MiniApps } from '../retainnote/server/apps/mini-apps.mjs';
 import { AppData } from '../retainnote/server/apps/app-data.mjs';
@@ -40,6 +39,8 @@ import { retainnoteBlogRoot } from '../retainnote/server/articles/page-version.m
 import { atomicWriteText } from '../retainnote/server/files/atomic-write.mjs';
 import { serverKernel } from '@blog/kernel/node.mjs';
 import { RuleExtensions } from '../retainnote/server/capabilities/rule-extensions.mjs';
+import { CapabilityRegistry } from '../retainnote/server/capabilities/registry.mjs';
+import { CapabilityAudit } from '../retainnote/server/capabilities/audit.mjs';
 import { createBrowserCapability } from '../retainnote/server/capabilities/browser.mjs';
 import { createElectronBrowserCapability } from '../retainnote/server/capabilities/electron-browser.mjs';
 import { createPagesCapability } from '../retainnote/server/capabilities/pages.mjs';
@@ -228,9 +229,6 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 					...(driveRoot ? { DRIVE_DIR: driveRoot, DRIVE_TEXT: resolve(driveRoot, TEXT_FOLDER) } : {}),
 				}),
 			});
-			// The title of an article, as its page says it (a conversation filed by what it was about; a plugin's notice).
-			const articleTitle = async (slug) => articleSummary(await readFile(articleBundlePaths(blogRoot, slug).markdown, 'utf8'), '').title || null;
-			const answerRendering = new AnswerRendering({ articles, cacheDirectory: resolve(server.config.root, '.retainnote-cache', 'answers') });
 			// The AI: the panel's conversations and all around them (server/ai/assemble.mjs), begun once the server listens.
 			const localeSettings = new LocaleSettings(settingsFile);
 			const appearanceSettings = new AppearanceSettings(settingsFile);
@@ -247,8 +245,33 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 			const warnAi = (message) => server.config.logger.warn(`[retainnote] ${message}`);
 			// 消息, QQ, Telegram, the 助手, the briefs (server/notify/assemble.mjs): made for the AI, told of its conversations.
 			const notices = (shared) => assembleNotify({ projectRoot: server.config.root, blogRoot, settingsFile, testing: Boolean(testBlogRoot), warn: warnAi, ...shared });
-			const ai = assembleAi({ projectRoot: server.config.root, blogRoot, settingsFile, testing: Boolean(testBlogRoot), agentSettings, aiSettings, localeSettings, appearanceSettings, pluginSettings, embeddingSettings, files, disabledCapabilities, drive, programEnv, articleTitle, answerRendering, toReview, notices, warn: warnAi });
-			const appCapabilities = new AppCapabilities(ai.parts.capabilities, { miniApps, projectApps, appData });
+			// The title of an article, as its page says it (a plugin's notice).
+			const articleTitle = async (slug) => articleSummary(await readFile(articleBundlePaths(blogRoot, slug).markdown, 'utf8'), '').title || null;
+			// 代码仓库: the RetainNote's own (repos/ beside blog/) and those of this machine added; the browser tests' own,
+			// and no home of the author's looked through for them.
+			const repositories = new Repositories({ ownRoot: reposRootOf(blogRoot), settingsFile, home: testBlogRoot ? `${blogRoot}-home` : undefined });
+			// What the AIs (and the 小程序, plugins, MCP) may use of the RetainNote, each use kept in the audit; whether the
+			// author lets one be used, asked of the AI (its conversation's 允许/拒绝 card), once it is made.
+			const capabilityAudit = new CapabilityAudit(resolve(dirname(settingsFile), '.retainnote-cache', 'capability-audit.jsonl'));
+			let approveCapability = () => false;
+			const capabilities = new CapabilityRegistry({
+				disabled: disabledCapabilities,
+				audit: (event) => capabilityAudit.record(event),
+				approve: (request) => approveCapability(request),
+			});
+			// What the AI uses of the rest (ai/assemble.mjs's MainSide): only this, so that it can be asked across processes.
+			const mainSide = {
+				capabilities,
+				programEnv,
+				articles,
+				articleFolder: (slug) => articleBundlePaths(blogRoot, slug).directory,
+				repositories,
+				toReview,
+				drive,
+			};
+			const ai = assembleAi({ projectRoot: server.config.root, blogRoot, settingsFile, testing: Boolean(testBlogRoot), agentSettings, aiSettings, localeSettings, appearanceSettings, pluginSettings, embeddingSettings, notices, warn: warnAi, main: mainSide });
+			approveCapability = ai.approveCapability;
+			const appCapabilities = new AppCapabilities(capabilities, { miniApps, projectApps, appData });
 			const syncApp = (id, app) => {
 				try {
 					appCapabilities.sync(id, app);
@@ -256,7 +279,7 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 					server.config.logger.warn(`[retainnote] ${error instanceof Error ? error.message : error}`);
 				}
 			};
-			const ruleExtensions = new RuleExtensions(ai.parts.capabilities, resolve(privateRoot, '.retainnote-rule-extensions'));
+			const ruleExtensions = new RuleExtensions(capabilities, resolve(privateRoot, '.retainnote-rule-extensions'));
 			const restoreExtensions = () => ruleExtensions.restore().catch((error) => server.config.logger.warn(`[retainnote] ${error.message}`));
 			server.httpServer?.once('listening', () => ai.start());
 			// An AI's watch_page (timer-tools.mjs): told of the pages changed, whoever changed them.
@@ -278,9 +301,9 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 				files: { articleFolder: (slug) => articleBundlePaths(blogRoot, slug).directory, inside: resolveInside, writeText: atomicWriteText },
 				logger: server.config.logger,
 				// What a plugin tells the author of itself (a calculation over: plugins/job), as the RetainNote's other notices.
-				notify: (notice) => ai.parts.notifier.send(notice),
+				notify: (notice) => ai.notify(notice),
 				articleTitle,
-			}, { warn: (message) => server.config.logger.warn(`[retainnote] ${message}`), disabled, capabilities: ai.parts.capabilities }));
+			}, { warn: (message) => server.config.logger.warn(`[retainnote] ${message}`), disabled, capabilities: capabilities }));
 			// A page app's file changed: its windows load it again (a project app's own server does that for it).
 			const changedApps = new Map();
 			const appListeners = new Set();
@@ -371,8 +394,6 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 			let blockFences = [];
 			import('../retainnote/server/articles/markdown-pipeline.mjs').then((pipeline) => { blockFences = pipeline.blockFences; }, () => {});
 			const notesIndex = new NotesIndex(blogRoot, { fences: () => blockFences });
-			// 代码仓库: the RetainNote's own (repos/ beside blog/) and those of this machine added; the browser tests' own,
-			// and no home of the author's looked through for them.
 			// 其他设备访问: a door of its own for the author's other devices, off unless turned on (remote-access.mjs). The browser
 			// tests' on a port the system gives and on this machine only.
 			const remote = new RemoteAccess({
@@ -384,7 +405,6 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 				...(testBlogRoot ? { port: 0, listenHost: '127.0.0.1' } : {}),
 			});
 			server.httpServer?.once('listening', () => void remote.resume().catch((error) => server.config.logger.warn(`[retainnote] ${error instanceof Error ? error.message : error}`)));
-			const repositories = new Repositories({ ownRoot: reposRootOf(blogRoot), settingsFile, home: testBlogRoot ? `${blogRoot}-home` : undefined });
 			// 按意思搜: the notes, the drive's words and the conversations, given vectors by the model of 设置 › AI › 按意思搜 (none
 			// set: nothing done), in the background, kept in the notes' .retainnote-cache/ (the browser tests' beside their blog/).
 			const semantic = new SemanticIndex({
@@ -398,18 +418,18 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 			const browserBridgeUrl = ownEnv('BROWSER_BRIDGE_URL');
 			const browserBridgeToken = ownEnv('BROWSER_BRIDGE_TOKEN');
 			if (browserBridgeUrl && browserBridgeToken) {
-				ai.parts.capabilities.register(createElectronBrowserCapability({ url: browserBridgeUrl, token: browserBridgeToken }));
+				capabilities.register(createElectronBrowserCapability({ url: browserBridgeUrl, token: browserBridgeToken }));
 			} else {
-				ai.parts.capabilities.register(createBrowserCapability());
+				capabilities.register(createBrowserCapability());
 			}
 			// The page the author has open, as the RetainNote's page says (an AI asks it by /pages/open).
 			const openPage = new OpenPage({ articles, blogRoot, articleFolder: (slug) => articleBundlePaths(blogRoot, slug).directory });
-			ai.parts.capabilities.register(createPagesCapability(articles, createRetainNoteOps({ root: server.config.root, site }), openPage));
-			ai.parts.capabilities.register(createRuntimeStatusCapability({ semantic, tasks }));
+			capabilities.register(createPagesCapability(articles, createRetainNoteOps({ root: server.config.root, site }), openPage));
+			capabilities.register(createRuntimeStatusCapability({ semantic, tasks }));
 			// 改装: changes to the RetainNote itself (by an AI of its panel, or by hand), kept beside its code, out of git
 			// (RETAINNOTE_MODS_DIR elsewhere: the browser tests' are their own root's); each change a version, undoable.
 			const mods = new Mods({ root: modsRoot(server.config.root), warn: (message) => server.config.logger.warn(`[retainnote] ${message}`) });
-			ai.parts.capabilities.register(createModsCapability({ mods }));
+			capabilities.register(createModsCapability({ mods }));
 			const unfollowMods = mods.follow();
 			server.httpServer?.on('close', () => void unfollowMods.then((stop) => stop()));
 			// After an edit (a page, a conversation), once it has stayed a moment; as it starts, once it has settled.
@@ -487,8 +507,11 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 				readingBookmarks,
 				aiSettings,
 				agentSettings,
-				answerRendering,
 				...ai.parts,
+				aiEvents: ai.events,
+				aiSide: ai,
+				capabilities,
+				capabilityAudit,
 				capabilitySettings,
 				ruleExtensions,
 				desktopReview,

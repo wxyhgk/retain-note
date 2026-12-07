@@ -113,8 +113,9 @@ test('as a capability: reads free, a change asked of the author first, its card 
 	const registry = new CapabilityRegistry({ approve: ({ id, args }) => (asked.push(modsApprovalTitle(id, args)), allow) });
 	registry.register(createModsCapability({ mods }));
 	const items = [];
-	const session = { addItem: (item) => items.push(item) };
-	const context = { session };
+	// The conversation as the main side sees it (ai/conversation-handle.mjs).
+	const conversation = { addItem: async (item) => { items.push(item); } };
+	const context = { conversation };
 
 	mods.setUiMap({ slots: [{ slot: 'ai.answer.actions', count: 2, items: [{ id: 'ai.answer.copy', by: 'retainnote', state: 'shown' }] }] });
 	const map = await registry.readControl('/mods/ui-map', context, { readOnly: true });

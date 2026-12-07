@@ -166,6 +166,12 @@ RetainNote 的前端通过 `/api/retainnote/*` 和后端说话，这些接口只
 
 `src/plugins/retainnote-dev.mjs` 只负责把各个后端模块组装起来，再把请求交给这个路由。
 
+**AI 一侧和主进程一侧**（为了以后把 AI 放进单独的进程：[docs/plans/agent-process.md](plans/agent-process.md)）：
+- AI 一侧是 `server/ai/`、`server/notify/`、`packages/agents/`、`routes/ai-index.mjs` 登记的那些路由（地址前缀写在 `AI_PREFIXES`，主进程的路由不能用这些前缀）。
+- AI 用主进程的东西只经 `MainSide`（`ai/assemble.mjs` 末尾）：能力注册表、只读的页面、待看等；主进程碰 AI 只经 `assembleAi` 返回的东西（`aiSide`、`aiEvents`、`approveCapability`、`notify`……）。
+- 主进程的能力和路由碰对话只经对话句柄（`ai/conversation-handle.mjs`，能力的上下文里是 `context.conversation`）。
+- `server/ai-boundary.test.mjs` 和 `routes/ai-index.test.mjs` 守着这些：两边互相 import 了什么（例外写在里面，带理由），路由用了谁的部件。加新模块时，它们报错就按报的改。
+
 ## 实时协同（试验）
 
 设置里打开后（`liveCollab`，跟人走），同一页开在几个窗口、设备上时共用一份 Yjs 文档。Markdown 文件还是唯一的正文，Y.Doc 只在页面开着时用。借鉴（AGPL，作者允许照抄）Ramet 的 `packages/server/src/collab.ts`、`packages/server/src/index.ts`（升级）、`packages/web/src/editor/editor-session.ts`、`collab-url.ts`（abdad24），照抄的文件开头写着出处。

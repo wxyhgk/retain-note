@@ -366,6 +366,7 @@ test('[AUTH-01] [AUTH-02] [FILE-01] assembled Pi serves settings and a file work
 		embeddings: { model: 'fixture-embedding', baseUrl: 'https://hidden.example', apiKey: secret },
 	}));
 	const service = await fakeService(t);
+	const capabilities = new CapabilityRegistry({ approve: (request) => ai.approveCapability(request) });
 	const ai = assembleAi({
 		projectRoot: root,
 		blogRoot,
@@ -376,9 +377,7 @@ test('[AUTH-01] [AUTH-02] [FILE-01] assembled Pi serves settings and a file work
 		localeSettings: new LocaleSettings(settingsFile),
 		appearanceSettings: new AppearanceSettings(settingsFile),
 		embeddingSettings: new EmbeddingSettings(settingsFile),
-		drive: { root: async () => null },
-		programEnv: () => ({}),
-		articleTitle: async () => null,
+		main: { capabilities, articles: { list: async () => [], read: async () => null, readMacros: async () => ({}) }, drive: { root: async () => null }, programEnv: () => ({}) },
 		warn: (message) => assert.fail(message),
 		notices: (shared) => assembleNotify({ projectRoot: root, blogRoot, settingsFile, testing: true, warn: (message) => assert.fail(message), ...shared }),
 	});
@@ -386,7 +385,7 @@ test('[AUTH-01] [AUTH-02] [FILE-01] assembled Pi serves settings and a file work
 		ai.stop();
 		await rm(root, { recursive: true, force: true, maxRetries: 5 });
 	});
-	const { conversations, capabilities, inbox, undoCapabilitySetting } = ai.parts;
+	const { conversations, inbox, undoCapabilitySetting } = ai.parts;
 	assert.ok(capabilities.list().some(({ id }) => id === 'settings.read'));
 	const env = {
 		PATH: process.env.PATH,

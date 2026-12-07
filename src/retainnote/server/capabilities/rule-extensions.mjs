@@ -24,15 +24,15 @@ async function readBytes(handle, limit, message) {
 	throw refuse(413, message);
 }
 
-async function readCsv(session, attachment) {
-	const item = session?.item(attachment);
-	const uploaded = session?.items.some((entry) => entry.kind === 'user' && entry.files?.includes(attachment));
-	if (!session?.page || (item?.kind !== 'attachment' && !uploaded)) {
+async function readCsv(conversation, attachment) {
+	const item = await conversation?.item(attachment);
+	const uploaded = await conversation?.uploaded(attachment);
+	if (!conversation?.page || (item?.kind !== 'attachment' && !uploaded)) {
 		throw refuse(404, t('请选择当前对话中已经附上的 CSV 文件'));
 	}
 	const generated = item?.kind === 'attachment';
 	if (extname(generated ? item.name : attachment).toLowerCase() !== '.csv') throw refuse(415, t('请选择 CSV 文件'));
-	const { handle } = await (generated ? openGeneratedFile(session.page, item) : openUploadedFile(session.page, attachment));
+	const { handle } = await (generated ? openGeneratedFile(conversation.page, item) : openUploadedFile(conversation.page, attachment));
 	try {
 		const bytes = await readBytes(handle, CSV_LIMIT, t('CSV 超过 512 KiB'));
 		try {
@@ -249,7 +249,7 @@ export class RuleExtensions {
 					execute: async ({ attachment }, context) => {
 						if (!context?.desktop) throw refuse(403, t('请在桌面对话中运行扩展'));
 						const verified = await this.#verified(digest);
-						return checkCsv(verified, await readCsv(context.session, attachment));
+						return checkCsv(verified, await readCsv(context.conversation, attachment));
 					},
 				},
 			},

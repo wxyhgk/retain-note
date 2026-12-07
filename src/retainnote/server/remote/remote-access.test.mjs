@@ -131,7 +131,9 @@ test('paired devices share a conversation and catch up after reconnecting', { ti
 		room = await conversations.startGroupHost({ agent: members[0], cwd: folder, members, maxRounds: 1 });
 		const api = new RetainNoteApi();
 		const emptySource = { subscribe: () => () => {} };
-		articleRoutes(api, { blogRoot: folder, articles: { list: async () => [] }, appChanges: emptySource, watcher: emptySource, conversations });
+		// The AI side's events among /events (ai/assemble.mjs's `events`): here only the conversation list's.
+		const aiEvents = { subscribe: (listener) => conversations.subscribeList(() => listener({}, 'conversation-list')) };
+		articleRoutes(api, { blogRoot: folder, articles: { list: async () => [] }, appChanges: emptySource, watcher: emptySource, aiEvents });
 		conversationRoutes(api, {
 			conversations, blogRoot: folder, panel: {},
 			agentSettings: { config: async () => ({ listed: members }) },
