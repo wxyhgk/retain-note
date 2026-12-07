@@ -23,7 +23,9 @@ function endedUnseen(chat: Conversation, seenAt: number | null): boolean {
 /**
  * Its line's status. What it waits for comes first (a question before a permission is never both: one at a time); at
  * work; a turn that failed while it was not looked at (one looked at since settles, as t3code's); done unseen. One
- * stopped by the author is never unseen. `seenAt` null: nothing to date it by, so nothing unseen.
+ * stopped by the author is never unseen, nor one whose answer was of nothing worth telling (`lastTurn.quiet`: a
+ * scheduled task's run that found nothing, @blog/agents/progress.mjs); a run that found something is, till it is
+ * looked at. `seenAt` null: nothing to date it by, so nothing unseen.
  */
 export function chatStatus(chat: Conversation, seenAt: number | null): ChatStatus {
 	if (chat.state === 'running' && chat.waiting === 'permission') return 'approval';
@@ -32,7 +34,7 @@ export function chatStatus(chat: Conversation, seenAt: number | null): ChatStatu
 	const ended = chat.lastTurn?.ended ?? null;
 	if (chat.state === 'failed') return 'failed';
 	if (ended === 'failed') return endedUnseen(chat, seenAt) ? 'failed' : null;
-	if (ended === 'done' && endedUnseen(chat, seenAt)) return 'unseen';
+	if (ended === 'done' && !chat.lastTurn?.quiet && endedUnseen(chat, seenAt)) return 'unseen';
 	return null;
 }
 
@@ -57,7 +59,7 @@ export function mergeLive(listed: readonly Conversation[], live: readonly Conver
 		const now = byId.get(chat.id);
 		if (!now) return chat;
 		byId.delete(chat.id);
-		if (now.state === chat.state && now.waiting === chat.waiting && now.lastTurn?.endedAt === chat.lastTurn?.endedAt && now.lastTurn?.ended === chat.lastTurn?.ended && now.title === chat.title && now.updated === chat.updated) return chat;
+		if (now.state === chat.state && now.waiting === chat.waiting && now.lastTurn?.endedAt === chat.lastTurn?.endedAt && now.lastTurn?.ended === chat.lastTurn?.ended && now.lastTurn?.quiet === chat.lastTurn?.quiet && now.title === chat.title && now.updated === chat.updated) return chat;
 		changed = true;
 		return { ...chat, ...now };
 	});

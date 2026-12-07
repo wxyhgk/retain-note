@@ -1,6 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 
 import { openRetainNote, resetFixture } from './retainnote.ts';
 
@@ -123,4 +123,54 @@ test('an AI’s own timer and watched page (set_timer, watch_page): listed with 
 	page.once('dialog', (asked) => void asked.accept());
 	await watch.locator('.automation-delete').click();
 	await expect(dialog(page).locator('.automation')).toHaveCount(1);
+});
+
+test.describe('a run in a conversation not on screen', () => {
+	test.setTimeout(90_000);
+
+	/** Every toast shown from now on (one goes in a few seconds: looked for at the end, it would be missed), its words. */
+	async function heard(page: Page): Promise<() => Promise<string[]>> {
+		await page.evaluate(() => {
+			const said: string[] = [];
+			(window as unknown as { toastsSaid: string[] }).toastsSaid = said;
+			const note = () => {
+				for (const toast of document.querySelectorAll('.retainnote-toast')) {
+					const text = toast.textContent ?? '';
+					if (said.at(-1) !== text) said.push(text);
+				}
+			};
+			new MutationObserver(note).observe(document.body, { childList: true, subtree: true, characterData: true });
+		});
+		return () => page.evaluate(() => [...(window as unknown as { toastsSaid: string[] }).toastsSaid]);
+	}
+
+	/** A task of `prompt` made, run twice in its one conversation (the list knows it by the second); the list read since. */
+	async function ranTwice(page: Page, request: APIRequestContext, name: string, prompt: string): Promise<void> {
+		const task = (await (await request.post('/api/retainnote/automations', { data: { name, prompt, agent: 'claude', options: {}, rule: { unit: 'daily', hour: 8, minute: 0 }, reuse: true } })).json()) as { id: string };
+		const runs = async () => ((await (await request.get('/api/retainnote/automations')).json()) as { tasks: Array<{ id: string; runs: Array<{ status: string }> }> }).tasks.find((each) => each.id === task.id)!;
+		for (const count of [1, 2]) {
+			await request.post(`/api/retainnote/automations/${encodeURIComponent(task.id)}/run`, { data: {} });
+			await expect.poll(async () => (await runs()).runs.filter((run) => run.status === 'succeeded').length, { timeout: 15_000 }).toBe(count);
+			// The list read again since (the first reading maybe asked before the run was over): it knows the conversation,
+			// and, the second time, how its turn ended: what would be said of it, said by now.
+			for (const _ of [1, 2]) await page.waitForResponse((response) => response.url().endsWith('/api/retainnote/conversations/live'), { timeout: 30_000 });
+		}
+		await page.waitForTimeout(1000);
+	}
+
+	test('one that found nothing new ([quiet]): no toast at all', async ({ page, request }) => {
+		await openRetainNote(page);
+		const toasts = await heard(page);
+		await ranTwice(page, request, '看新论文', '看看有没有新的论文');
+		expect(await toasts()).toEqual([]);
+	});
+
+	test('one that found something: said by the task (消息), not again as the AI done', async ({ page, request }) => {
+		await openRetainNote(page);
+		const toasts = await heard(page);
+		await ranTwice(page, request, '晨读新论文', '上下文：扫一下 ChemRxiv 上新的论文');
+		const said = await toasts();
+		expect(said.some((text) => text.includes('定时任务：晨读新论文'))).toBe(true);
+		expect(said.filter((text) => text.includes('做完了'))).toEqual([]);
+	});
 });

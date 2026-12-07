@@ -208,6 +208,10 @@ test('dispatched to the AI panel (the stand-in agent): the prompt told it, each 
 	assert.equal(session.configOptions.find((option) => option.id === 'model').currentValue, 'large');
 	const answers = () => session.items.filter((item) => item.kind === 'message').map((item) => item.text);
 	assert.match(answers()[0], /看看新论文/u);
+	// Begun by the task, not the author: said so in the list (progress.mjs), so the page leaves it to the task's notice.
+	assert.equal(session.items.find((item) => item.kind === 'user').via, 'automation');
+	assert.equal(session.summary().lastTurn.automated, true);
+	assert.equal(session.summary().lastTurn.quiet, undefined);
 
 	// Again: the same conversation goes on.
 	await automations.runNow(task.id);

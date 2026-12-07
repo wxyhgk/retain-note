@@ -38,8 +38,8 @@ function conversation(id, answer = '算完了，能量 -76.4') {
 			session.state = state;
 			for (const listener of [...listeners]) listener();
 		},
-		prompt(text, options) {
-			told.push({ text, rules: options?.rules ?? [] });
+		prompt(text, options, with_) {
+			told.push({ text, rules: options?.rules ?? [], via: with_?.via ?? null });
 			session.items.push({ kind: 'user', text });
 			session.set('running');
 			setTimeout(() => {
@@ -130,6 +130,8 @@ test('set_timer: a 定时任务 of its conversation, run there once when due, it
 	assert.match(session.told[0].text, /^\[定时提醒\] 你在 2026-12-05 14:00 设的定时「看计算」到点了/u);
 	assert.match(session.told[0].text, /看看 H2O 的计算/u);
 	assert.match(session.told[0].rules[0], /set_timer/u);
+	// Said as the timer's, not the author's (progress.mjs `automated`: the page does not call them for it).
+	assert.equal(session.told[0].via, 'automation');
 	const done = await automations.get(id);
 	assert.equal(done.runs[0].status, 'succeeded');
 	assert.equal(done.runs[0].conversationId, 'chat-a');
