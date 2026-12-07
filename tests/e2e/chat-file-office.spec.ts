@@ -1,0 +1,153 @@
+import { rmSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { expect, test, type Page } from '@playwright/test';
+
+import { openRetainNote, resetFixture } from './retainnote.ts';
+
+// Word and Excel files in the AI panel's file view (WordView.tsx, SheetView.tsx: @blog/office, the workbook read in a
+// worker, its grid drawing only what is in view), and the card a file named in the conversation shows while the pointer
+// rests on it (FilePeek.tsx). The stand-in AI's 「看表格」 and 「看文件」: tests/e2e/fake-agents/fake-acp.mjs; the files
+// are tests/e2e/fixtures/office's.
+
+const pane = (page: Page) => page.locator('#side-ai');
+const input = (page: Page) => pane(page).locator('.ai-input .ProseMirror');
+const view = (page: Page) => page.locator('.ai-file-view');
+const peek = (page: Page) => page.locator('.file-peek');
+
+async function say(page: Page, words: string, answered: string): Promise<void> {
+	await openRetainNote(page);
+	await page.locator('#side-tab-ai').click();
+	await expect(pane(page).locator('.ai-effort')).toBeVisible();
+	await input(page).fill(words);
+	await input(page).press('Enter');
+	await expect(pane(page).locator('.ai-message').last()).toContainText(answered);
+}
+
+const fileRef = (page: Page, text: string) => pane(page).locator('.ai-message').last().locator('code.ai-file-ref', { hasText: text });
+
+test.beforeEach(() => {
+	resetFixture();
+	for (const name of ['view-office', 'view-demo.ts', 'view-edit.md', 'view-out']) rmSync(join(process.env.RETAINNOTE_BLOG_DIR as string, name), { recursive: true, force: true });
+});
+
+test('a Word document: its pages, drawn apart from the page (a shadow root), fitted to the view', async ({ page }) => {
+	await say(page, '看表格', '报告在');
+	await fileRef(page, 'report.docx').click();
+	await expect(view(page).locator('.ai-file-name')).toHaveText('report.docx');
+	const pages = view(page).locator('.ai-word-host section.docx');
+	await expect(pages.first()).toContainText('水分子的几何优化报告');
+	// In its own shadow root: none of its styles in the page.
+	expect(await view(page).locator('.ai-word-host').evaluate((host) => host.shadowRoot !== null && document.querySelectorAll('section.docx').length === 0)).toBe(true);
+	// Fitted to the column (340px): the page drawn narrower than the view.
+	const scroller = view(page).locator('.ai-word-scroll');
+	const box = (await scroller.boundingBox())!;
+	const drawn = (await pages.first().boundingBox())!;
+	expect(drawn.width).toBeLessThanOrEqual(box.width);
+	await expect(view(page).locator('.ai-file-unshown')).toHaveCount(0);
+});
+
+test('a workbook: its visible sheets as tabs, merges and widths kept; a long CSV as a table, only what is in view drawn, its text a tab away', async ({ page }) => {
+	await say(page, '看表格', '报告在');
+	await fileRef(page, 'sheets.xlsx').click();
+	const tabs = view(page).locator('.ai-book-tab');
+	// The hidden sheet (草稿) not among them.
+	await expect(tabs).toHaveText(['能量', '频率']);
+	await expect(tabs.first()).toHaveAttribute('aria-selected', 'true');
+	const merged = view(page).locator('.ai-book-cell.is-merged');
+	await expect(merged).toHaveText('水分子的能量');
+	// Across its three columns (90 + 110 + 70 px).
+	expect(Math.round((await merged.boundingBox())!.width)).toBe(270);
+	await expect(view(page).locator('.ai-book-cell', { hasText: '-76.4089' })).toBeVisible();
+	await expect(view(page).locator('.ai-book-head', { hasText: /^C$/u })).toBeVisible();
+	await tabs.nth(1).click();
+	await expect(view(page).locator('.ai-book-cell', { hasText: '3657' })).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(view(page)).toHaveCount(0);
+
+	// 50,000 rows: shown as a table at once, a few hundred cells drawn, its last row reached by scrolling.
+	await fileRef(page, 'rows.csv').click();
+	await expect(view(page).getByRole('tab', { name: '表格' })).toHaveAttribute('aria-selected', 'true');
+	await expect(view(page).locator('.ai-book-cell', { hasText: '第1行' })).toBeVisible();
+	expect(await view(page).locator('.ai-book-cell').count()).toBeLessThan(2000);
+	await view(page).locator('.ai-book-scroll').evaluate((scroller) => {
+		scroller.scrollTop = scroller.scrollHeight;
+	});
+	await expect(view(page).locator('.ai-book-cell', { hasText: /^第50000行$/u })).toBeVisible();
+	await expect(view(page).locator('.ai-book-head.is-row', { hasText: /^50001$/u })).toBeVisible();
+	expect(await view(page).locator('.ai-book-cell').count()).toBeLessThan(2000);
+	// A CSV has no tabs of sheets; its text a tab away.
+	await expect(view(page).locator('.ai-book-tabs')).toHaveCount(0);
+	await view(page).getByRole('tab', { name: '源码' }).click();
+	await expect(view(page).locator('.ai-file-line').first()).toContainText('名字,值');
+});
+
+test('a path the pointer rests on: a card of it (the lines named marked, a folder\'s files, a picture), opened from it', async ({ page }) => {
+	await say(page, '看文件', '子 AI 的输出');
+	// Passing over it shows nothing; resting on it, its card.
+	await fileRef(page, 'view-demo.ts:12').hover();
+	await expect(peek(page)).toBeVisible();
+	await expect(peek(page).locator('.file-peek-name')).toHaveText('view-demo.ts');
+	await expect(peek(page).locator('.file-peek-lines')).toHaveText('L12');
+	await expect(peek(page).locator('.file-peek-line.is-marked')).toHaveAttribute('data-peek-line', '12');
+	await expect(peek(page).locator('.file-peek-line.is-marked')).toContainText('line12 = 12');
+	await expect(peek(page).locator('.file-peek-line')).toHaveCount(60);
+	// In its language's colours.
+	await expect(peek(page).locator('.file-peek-code [class^="tok-"]').first()).toBeVisible();
+	// Into the card and out of both: it goes.
+	await peek(page).hover();
+	await expect(peek(page)).toBeVisible();
+	await page.mouse.move(5, 5);
+	await expect(peek(page)).toHaveCount(0);
+
+	// A folder: its files.
+	await fileRef(page, 'view-out/').hover();
+	await expect(peek(page).locator('.file-peek-entry-name')).toHaveText(['data.csv', 'report.md']);
+	await page.mouse.move(5, 5);
+	await expect(peek(page)).toHaveCount(0);
+
+	// A picture a step read.
+	const capsule = pane(page).locator('.activity-capsule-label').last();
+	if ((await capsule.count()) && (await capsule.getAttribute('aria-expanded')) === 'false') await capsule.click();
+	const group = pane(page).locator('[data-kind="explore"] > .activity-row-toggle').last();
+	if ((await group.getAttribute('aria-expanded')) === 'false') await group.click();
+	await pane(page).locator('[data-kind="read"] .activity-path.is-file', { hasText: 'plot.png' }).hover();
+	const picture = peek(page).locator('.file-peek-picture img');
+	await expect(picture).toBeVisible();
+	await expect.poll(() => picture.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+	await page.mouse.move(5, 5);
+	await expect(peek(page)).toHaveCount(0);
+
+	// Opened from its card: the file view, at the lines named.
+	await fileRef(page, 'view-demo.ts:12').hover();
+	await peek(page).getByRole('button', { name: '打开 view-demo.ts' }).click();
+	await expect(peek(page)).toHaveCount(0);
+	await expect(view(page).locator('.ai-file-name')).toHaveText('view-demo.ts');
+	await expect(view(page).locator('.ai-file-line.is-marked')).toHaveAttribute('data-line', '12');
+	await page.keyboard.press('Escape');
+
+	// Clicked, then the file view closed over a pointer at rest on it: no card till the pointer moves (it would cover
+	// the next line, as the pointer goes on to it).
+	await fileRef(page, 'view-demo.ts:12').click();
+	await expect(view(page)).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(view(page)).toHaveCount(0);
+	await page.waitForTimeout(800);
+	await expect(peek(page)).toHaveCount(0);
+});
+
+test('a file not there, or one that keeps keys: the card says so (what may be read is the file view\'s)', async ({ page }) => {
+	await say(page, '看文件', '子 AI 的输出');
+	await fileRef(page, 'view-demo.ts:12').evaluate((code) => {
+		code.dataset.filePath = 'nothing-here.md';
+	});
+	await fileRef(page, 'view-demo.ts:12').hover();
+	await expect(peek(page).locator('.file-peek-note.is-failed')).toContainText('没有这个文件');
+	await page.mouse.move(5, 5);
+	await expect(peek(page)).toHaveCount(0);
+	await fileRef(page, 'view-out/').evaluate((code) => {
+		code.dataset.filePath = '.env';
+	});
+	await fileRef(page, 'view-out/').hover();
+	await expect(peek(page).locator('.file-peek-note.is-failed')).toContainText('密钥');
+});

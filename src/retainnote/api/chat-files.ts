@@ -2,8 +2,8 @@ import { jsonOptions, request } from './http.ts';
 
 /**
  * The files a conversation of the AI panel names, looked at in the panel (server/routes/chat-files.mjs; what may be read:
- * server/ai/chat-file-view.mjs): where the notes are, a file's text or a folder's entries, a picture or a PDF, Finder, its
- * own app.
+ * server/ai/chat-file-view.mjs): where the notes are, a file's text or a folder's entries, a picture, a PDF, a Word or
+ * Excel file, Finder, its own app.
  */
 
 /** Where the notes are on this machine (paths said from them), and the home folder (`~/…`). */
@@ -26,6 +26,8 @@ export type ChatFile =
 	| (ChatFileBase & { kind: 'folder'; entries: Array<{ name: string; folder: boolean; size: number | null }>; more: number })
 	| (ChatFileBase & { kind: 'image' })
 	| (ChatFileBase & { kind: 'pdf' })
+	/** A Word document or a workbook, drawn in the panel from its bytes (`chatFileRawUrl`). */
+	| (ChatFileBase & { kind: 'office'; office: 'document' | 'sheet' })
 	| (ChatFileBase & { kind: 'binary' });
 
 const fileApi = (id: string, action: string, path: string) => `/api/retainnote/conversations/${encodeURIComponent(id)}/${action}?path=${encodeURIComponent(path)}`;
@@ -39,7 +41,7 @@ export function readChatFile(id: string, path: string): Promise<ChatFile> {
 	return request(fileApi(id, 'file', path));
 }
 
-/** A picture or a PDF the conversation names, as itself. */
+/** A picture, a PDF, a Word or Excel file, a CSV the conversation names, as itself. */
 export function chatFileRawUrl(id: string, path: string): string {
 	return fileApi(id, 'file/raw', path);
 }

@@ -858,6 +858,16 @@ const app = agent({ name: 'fake' })
 			await words('agent_message_chunk', `看了 \`view-demo.ts:12\`，改了 [编辑后的文件](view-edit.md)，偏好在 \`${outside}\`，幻灯片在 \`${slides}\`，子 AI 的输出在 \`view-out/\`。`);
 			return { stopReason: 'end_turn' };
 		}
+		// A Word document, a workbook (two sheets shown, one hidden), a long CSV: drawn in the file view (FileView.tsx).
+		if (said.startsWith('看表格')) {
+			const { copyFileSync } = await import('node:fs');
+			const folder = join(process.cwd(), 'view-office');
+			mkdirSync(folder, { recursive: true });
+			for (const name of ['report.docx', 'sheets.xlsx']) copyFileSync(new URL(`../fixtures/office/${name}`, import.meta.url), join(folder, name));
+			writeFileSync(join(folder, 'rows.csv'), `名字,值\n${Array.from({ length: 50_000 }, (_, at) => `第${at + 1}行,${at + 1}`).join('\n')}\n`);
+			await words('agent_message_chunk', '报告在 `view-office/report.docx`，表格在 `view-office/sheets.xlsx`，数据在 `view-office/rows.csv`。');
+			return { stopReason: 'end_turn' };
+		}
 				// A picture it looked at with its read tool (seen only by it), and one it sends as an attachment.
 		if (said.startsWith('看图')) {
 			const plot = new URL('../fixtures/plot.png', import.meta.url).pathname;

@@ -687,3 +687,14 @@ shares or publishes that content is responsible for respecting those licenses.
 emoji 的中文词（`src/retainnote/pages/header/emoji-zh.json`）取自 emojibase-data（<https://github.com/milesj/emojibase>，MIT License，Copyright (c) Miles Johnson），它的中文名和标签来自 Unicode CLDR（Unicode License v3，<https://www.unicode.org/license.txt>）。
 
 emoji 选择器用 npm 包 emoji-mart 5.6.0 和 @emoji-mart/data 1.2.1（<https://github.com/missive/emoji-mart>，MIT License，Copyright (c) Missive），随 RetainNote 安装，不从网上取；emoji 用系统字体画，没有用 Twemoji 的图。
+
+## Kettu
+
+<https://github.com/KettuAI/Kettu>（2026-12-05 的 `c60518f7`），GNU Affero General Public License v3.0（<https://www.gnu.org/licenses/agpl-3.0.html>）。作者允许把它的代码拿进 RetainNote（`src/renderer/src/components/affect/` 不是这个许可，没有用）。下面这些是照它的代码改写的（文件里写着 `From Kettu: <它里面的路径>`）。
+
+| RetainNote 里的文件 | Kettu 里的来源 |
+|---|---|
+| `packages/office/bytes.ts`（认出 OLE2、有密码的 Office 文件） | `src/renderer/src/features/files/office-bytes.ts` |
+| `packages/office/sheet-data.ts`、`sheet-layout.ts`、`sheet-parse.ts`、`sheet-worker.ts`（表格在 worker 里读成紧凑的数组；合并单元格、列宽行高、隐藏的表）、`src/retainnote/ai/panel/SheetView.tsx`（只画看得见的行列的表格、工作表的页签） | `src/renderer/src/features/files/sheet-data.ts`、`sheet-layout.ts`、`sheet-worker.ts`、`sheet-viewer.tsx`、`sheet-viewer.css`（图表没有搬；CSV、TSV 按 UTF-8 文本读是这里加的） |
+| `packages/office/word.ts`（Word 画进 shadow root、字体的退路、文档里的链接）、`src/retainnote/ai/panel/WordView.tsx`（适应宽度、⌘ 加滚轮缩放） | `src/renderer/src/features/files/word-viewer.tsx`、`word-viewer.css`、`word-document.css`（缩放按钮没有搬） |
+| `src/retainnote/ai/panel/file-peek-model.ts`（悬停卡片显示文件的哪一段、滚到哪里、读过的留一会儿）、`src/retainnote/ai/panel/FilePeek.tsx`（悬停在路径上的卡片） | `src/renderer/src/features/files/file-hover-model.ts`、`file-hover-cache.ts`、`file-hover-preview.tsx`（用 RetainNote 的 AnchoredCard 和代码着色；文件夹列出里面的文件是这里加的） |

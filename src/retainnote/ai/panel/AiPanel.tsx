@@ -14,6 +14,7 @@ import { CitePeek } from './CitePeek';
 import { Composer } from './Composer';
 import { Transcript } from './Transcript';
 import { PagePeek } from './PagePeek';
+import { FilePeek } from './FilePeek';
 import { FileView } from './FileView';
 import { typeToInput } from './type-to-input';
 import { moveAnswer, pointedAnswer } from './answer-fold-state';
@@ -302,6 +303,8 @@ export function AiPanel({ store, actions, pane }: { store: Store<PanelState>; ac
 			<TeamContext value={team}>
 				<PagePeek root={pane} pages={actions.articles} open={actions.openArticle} />
 				<CitePeek open={actions.openLines} />
+				{/* A file the conversation names, the pointer resting on it: a card of it (FilePeek.tsx). */}
+				<FilePeek pane={pane} store={store} />
 				{bar ? (
 					<>
 						{createPortal(
