@@ -65,7 +65,7 @@ AI 面板现在拿到的是模型的原话，切块、整理、控速、画都�
 服务器给 `.ai-message` 里面的内容：
 
 ```html
-<div class="ai-message" data-host="" data-rn-answer data-rn-html-version="r2.rules-xxxx.hash">
+<div class="ai-message" data-host="" data-rn-answer data-rn-html-version="r3.rules-xxxx.hash">
   …每块…
 </div>
 ```
@@ -112,6 +112,7 @@ AI 面板现在拿到的是模型的原话，切块、整理、控速、画都�
 | 任务列表 | `<li><input type="checkbox" disabled> …` | 无 | 一样 | 无 |
 | 脚注 | GFM 的 `<sup><a href="#user-content-fn-1" id="user-content-fnref-1">` 和 `<section data-footnotes class="footnotes">` | 无 | 一样（`id` 带 `user-content-` 前缀） | 无 |
 | 代码块（回答里） | `<div class="ai-code is-headed" data-language="py"><div class="ai-code-head"><span class="ai-code-language">py</span><button class="ai-copy" data-copy="源码" title="复制代码" aria-label="复制代码">svg<span class="ai-copy-words">复制</span></button></div><pre><code class="language-py">…</code></pre></div>`；上色是 Lezer 的 `tok-*` class（`code-highlight.ts`，CodeMirror 的语言包，第一次用到才加载）；没写语言时显示「代码」 | 语言、源码 | 同样的 DOM，加 `data-rn-block="code" data-rn-lang="py"`；服务器能上色就直接给 `<span class="tok-keyword">…`（`@lezer/highlight` 的 `classHighlighter` 和 `@codemirror/language-data` 在 Node 里也能用），不能就给纯文字加 `data-rn-highlight="none"` | 复制：`.ai-copy[data-copy]` 已经是委托的，不用接手；`data-rn-highlight="none"` 的前台再上色 |
+| SVG、Mermaid 的代码块 | 画成图（`src/retainnote/ai/drawings/`）；AI 直接写的 `<svg>` 先变成 ```` ```svg ```` 块（`@blog/answer-text/inline-svg.ts`） | 语言、源码 | 和普通代码块一样给代码卡（`data-rn-lang="svg"` / `"mermaid"`） | `ServerAnswer.tsx` 的 `drawingPlaces` 把卡换成一个位置，在里面画图（有插件画这种语言时不换） |
 | 插件的块 | `drawsLanguage(语言)` 为真的代码块：`<div class="ai-preview" data-source="```energy height=300\n…\n```">插件画的元素</div>`；写到一半（流式、还没关上）是 `<div class="ai-preview ai-preview-pending" style="min-height:…">正在写 energy…</div>`；画完以后插件的 `observe(root)` 再画 3D、frame（`Transcript` 的 `observePluginBlocks`） | 语言、源码、fence 后面的选项（`meta`）；哪些语言归插件 | `<div class="ai-preview" data-rn-block="plugin" data-rn-lang="energy" data-rn-meta="height=300" data-source="…"><pre data-rn-fallback><code class="language-energy">源码</code></pre></div>`；`meta` 里有 `height` 时给 `style="min-height:…px"`（最多 600），免得接手时跳 | 前台对每个 `[data-rn-block="plugin"]` 调 `codeBlockPreview(lang, code, meta)`，换掉 fallback，再照旧 `observePluginBlocks`。现在的插件：`energy`（能量图）、分子（`smiles`、`sdf`、`mol`、`xyz`、`gjf`、`com`、`cube`，和 `-2d`、`-3d` 的写法：`@blog/science/parsers/molecule-block.ts`）、`widget`（交互模块，`figure.note-widget`，按它在回答里的序号记状态，顺序不能变）、`bookmark`、`compare`、小程序登记的块（`app.json` 的 `blocks[].fence`）。服务器不知道哪些语言归插件时，把每个代码块都当普通代码给，前台见 `drawsLanguage(lang)` 为真就升级（会先闪一下代码，见第 6 节） |
 | 公式（行内） | `<span class="ai-math" data-tex="E=mc^2">KaTeX 的 HTML 和 MathML</span>`；画不出时显示 TeX 原文并在 `title` 里给出错误 | TeX 和回答所属轮次的宏（第 6 节） | 调用 `@blog/math/render.ts` 的 `renderMathHtml(tex, false, undefined, { mathml: true, macros })`，加 `data-rn-macros="<宏的 hash>"` | `FormulaCopy` 委托读取 `data-tex`。宏的 hash 和该回答应使用的宏不同时，前台用该回答的宏重画这个公式 |
 | 公式（块） | `<div class="ai-math-display" data-tex="…">…</div>`（替掉 `<pre>`） | 同上 | 同上，`display` 为真 | 同上 |
@@ -165,7 +166,7 @@ htmlVersion = <画法的版本>.<RULES_VERSION>.<hashText(原文)>
 2026-12-03 起前台用服务器画好的回答（`src/retainnote/ai/panel/rendered-answers.ts`、`ServerAnswer.tsx`）。
 
 - **什么时候要**：对话的字到了（`all` 之后）才要，从不等它：先照旧用 Streamdown 画，HTML 来了再换上。第一次打开不带 `item`（最近 8 条）；之后、以及更早的回答滚到屏幕附近时（react-virtuoso 只画屏幕附近的行），按 id 要，一次最多 16 条，一个对话同时只发一个请求。只要已经结束的轮里的回答（调用共用的 `finishedAnswers`）；正在写的、这一次在页面上写完的（写完时不换，下次画这一行时才要）都不要。
-- **对不对得上**：前台按原文算 `r2.${RULES_VERSION}.${hashText(text)}`，`htmlVersion` 和根上的 `data-rn-html-version` 都要等于它，根必须是唯一一个 `div.ai-message[data-rn-answer]`；不然不用，也不为同一个版本再要。请求失败（连不上、503）就 30 秒内不再要这个对话的，回答照旧 Streamdown 画。`batch_limit` 的回答会重试一次，其余被跳过的回答继续显示原文。
+- **对不对得上**：前台按原文算 `r3.${RULES_VERSION}.${hashText(text)}`，`htmlVersion` 和根上的 `data-rn-html-version` 都要等于它，根必须是唯一一个 `div.ai-message[data-rn-answer]`；不然不用，也不为同一个版本再要。请求失败（连不上、503）就 30 秒内不再要这个对话的，回答照旧 Streamdown 画。`batch_limit` 的回答会重试一次，其余被跳过的回答继续显示原文。
 - **存多少**：按对话存在页面内存里（最近用的 12 个对话、共 1600 万字以内），再打开这个对话直接用，不再请求。
 - **什么时候换**：只换「全文」：折叠到别的层级时还是前台画，回到全文立刻用存着的。HTML 来时作者正选着这条回答里的字、开着它的块菜单，或者它里面插件画的块已经在屏幕上超过 2 秒（交互模块、3D 分子有自己的状态），就先不换，等下次画这一行。
 - **接手了什么**：

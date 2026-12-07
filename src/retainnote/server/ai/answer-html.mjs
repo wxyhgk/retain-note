@@ -3,18 +3,21 @@ import { sanitize } from 'hast-util-sanitize';
 import { defaultHandlers } from 'mdast-util-to-hast';
 import { normalizeUri } from 'micromark-util-sanitize-uri';
 import rehypeStringify from 'rehype-stringify';
+import remarkParse from 'remark-parse';
 import remarkRehype from 'remark-rehype';
 import { unified } from 'unified';
 
 import { splitQuiet } from '@blog/agents/quiet.mjs';
+import { answerLinkSyntax } from '@blog/answer-text/cjk-links.ts';
 import { blockClass, displayBlocks, withOriginals } from '@blog/answer-text/display-blocks.ts';
 import { cutAnswer, render } from '@blog/answer-text/fold.ts';
 import { hashText } from '@blog/answer-text/hash.ts';
+import { fenceInlineSvg } from '@blog/answer-text/inline-svg.ts';
 import { looksLikePath } from '@blog/answer-text/paths.ts';
 import { chipTitle, indexOf, isLongCell, linkKind, pageAt, pageOfCode, pictureSource, pictureWords, refWords, TITLE_MARKS, widthAfter } from '@blog/answer-text/references.ts';
 import { citationsInText, linesLabel } from '@blog/document/note-citations.ts';
 import { t } from '@blog/i18n/index.mjs';
-import { parseArticle } from '@blog/markdown/syntax.mjs';
+import { articleSyntax } from '@blog/markdown/syntax.mjs';
 import { macrosFor } from '@blog/math/macros.mjs';
 import { renderMathHtml } from '@blog/math/render.ts';
 import { MOLECULE_LANGUAGES } from '@blog/science/parsers/molecule-block.ts';
@@ -68,6 +71,9 @@ const text = (value) => ({ type: 'text', value });
 const wordsOf = (node) => node.type === 'text' ? node.value : (node.children ?? []).map(wordsOf).join('');
 const classes = (node) => node.properties.className ?? [];
 const renderer = unified().use(rehypeStringify).freeze();
+/** An answer read as the panel reads it (ai-streamdown.tsx): as an article, its bare links ending where Chinese begins. */
+const answerParser = unified().use(remarkParse).use([...articleSyntax, ...answerLinkSyntax]).freeze();
+const parseAnswer = (source) => answerParser.runSync(answerParser.parse(source));
 const convert = (tree, options) => unified().use(remarkRehype, options).runSync(tree);
 const COPY_ICON = element('svg', { viewBox: '0 0 24 24', width: '14', height: '14', fill: 'none', stroke: 'currentColor', strokeWidth: '2', strokeLinecap: 'round', strokeLinejoin: 'round', ariaHidden: 'true' }, [
 	element('rect', { x: '8', y: '8', width: '14', height: '14', rx: '2' }),
@@ -84,7 +90,7 @@ function parsedAnswer(markdown, isPlugin) {
 	const cut = cutAnswer(markdown, { picture: isPlugin });
 	const { originals } = render(cut, { source: 'rule', rungs: [], gist: '' }, 1);
 	const blocks = withOriginals(displayBlocks(markdown, true), originals);
-	const tree = parseArticle(markdown);
+	const tree = parseAnswer(markdown);
 	const footnoteSuffix = tree.children.filter(({ type }) => type === 'footnoteDefinition')
 		.map(({ position }) => markdown.slice(position.start.offset, position.end.offset)).join('\n\n');
 	const references = new Map();
@@ -102,7 +108,7 @@ function parsedAnswer(markdown, isPlugin) {
 	};
 	visit(tree);
 	const blocksTree = { type: 'root', children: blocks.flatMap((block, index) => {
-		const parsed = parseArticle(footnoteSuffix ? `${block.content}\n\n${footnoteSuffix}` : block.content);
+		const parsed = parseAnswer(footnoteSuffix ? `${block.content}\n\n${footnoteSuffix}` : block.content);
 		parsed.children = parsed.children.filter(({ type }) => type !== 'definition' && type !== 'footnoteDefinition');
 		dropRawHtml(parsed);
 		if (parsed.children.length === 0) return [];
@@ -305,7 +311,7 @@ function prepare(node, context, { references = true } = {}) {
 
 /** Render a completed reply using the same display blocks and Markdown syntax as the AI panel. */
 export async function renderAnswerHtml(source, { macros = macrosFor(null), macrosHash, pages, htmlVersion, pluginLanguages = [], answerId } = {}) {
-	const markdown = splitQuiet(source).text;
+	const markdown = fenceInlineSvg(splitQuiet(source).text, false);
 	if (typeof macros !== 'object' || macros === null || Array.isArray(macros)) macros = macrosFor(null);
 	const knownFences = new Set([...PLUGIN_LANGUAGES, ...pluginLanguages]);
 	const isPlugin = (language) => knownFences.has(language.toLowerCase());

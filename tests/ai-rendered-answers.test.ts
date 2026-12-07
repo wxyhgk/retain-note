@@ -44,7 +44,7 @@ function store(items: ConversationItem[], answer: (asked: readonly string[]) => 
 }
 
 test('the version expected of an answer includes the renderer, rules and text', () => {
-	assert.equal(htmlVersionOf('答'), `r2.${RULES_VERSION}.${hashText('答')}`);
+	assert.equal(htmlVersionOf('答'), `r3.${RULES_VERSION}.${hashText('答')}`);
 });
 
 test('only the answers of turns that ended are asked for (as the server takes them)', () => {

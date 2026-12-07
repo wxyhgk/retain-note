@@ -687,3 +687,15 @@ shares or publishes that content is responsible for respecting those licenses.
 emoji 的中文词（`src/retainnote/pages/header/emoji-zh.json`）取自 emojibase-data（<https://github.com/milesj/emojibase>，MIT License，Copyright (c) Miles Johnson），它的中文名和标签来自 Unicode CLDR（Unicode License v3，<https://www.unicode.org/license.txt>）。
 
 emoji 选择器用 npm 包 emoji-mart 5.6.0 和 @emoji-mart/data 1.2.1（<https://github.com/missive/emoji-mart>，MIT License，Copyright (c) Missive），随 RetainNote 安装，不从网上取；emoji 用系统字体画，没有用 Twemoji 的图。
+
+## Kettu
+
+<https://github.com/KettuAI/Kettu>（2026-12-05 的 main，`c60518f7`），GNU Affero General Public License v3.0（<https://www.gnu.org/licenses/agpl-3.0.html>）。作者允许把它的代码拿进 RetainNote。下面这些是照它的代码改写的（每个文件旁写着 `From Kettu: <它里面的路径>`），按 RetainNote 的界面（lucide 的图标、自己的代码卡和颜色）重写；没有用它 `components/affect/` 里的东西。
+
+| RetainNote 里的文件 | Kettu 里的来源 |
+|---|---|
+| `packages/answer-text/cjk-autolink.ts`（网址后面的 `**`、`)`、`~~` 在中文前面不算网址的） | `src/renderer/src/features/session/markdown/cjk-autolink.ts`（它又改自 micromark-extension-gfm-autolink-literal，MIT License，Copyright (c) 2020 Titus Wormer，许可写在文件开头） |
+| `packages/answer-text/cjk-links.ts`（网址到中文标点、到粘着下一个网址的汉字断开；`trimLink`） | `src/renderer/src/features/session/markdown/glued-links.ts`、`cjk-plugin.ts` 的做法，`composer/chips.ts` 的 `trimLink`、`linkParts`（Kettu 到中文标点断开靠 `@streamdown/cjk`，这里没用它，自己断） |
+| `packages/answer-text/inline-svg.ts`（直接写的 `<svg>` 变成代码块，边收边改） | `src/renderer/src/features/session/markdown/inline-svg.ts`、`code-fence.ts` |
+| `src/retainnote/ai/drawings/svg-picture.ts`、`Drawings.tsx` 的 `SvgBlock`（SVG 画成 `<img>`、暗色下的白纸） | `src/renderer/src/features/session/markdown/svg-block.tsx` |
+| `src/retainnote/ai/drawings/mermaid-render.ts`、`Drawings.tsx` 的 `MermaidBlock`（按需加载、strict、颜色、一张一张画、有上限的缓存、写到一半的占位、画不出时显示源码） | `src/renderer/src/features/session/markdown/mermaid-render.ts`、`mermaid-block.tsx`，分派照 `code-frame.tsx`（Kettu 用 `@streamdown/mermaid`，这里直接用 mermaid） |
