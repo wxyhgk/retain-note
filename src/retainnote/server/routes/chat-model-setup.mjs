@@ -1,9 +1,13 @@
 import { t } from '@blog/i18n/index.mjs';
 import { refuse } from '../api.mjs';
-import { AGENT_MODEL_LIST, AGENT_MODEL_SET, CHAT_MODEL_SETUP, CHAT_MODEL_TOOL, mayConfigureChatModels } from '../capabilities/chat-model-setup.mjs';
+import { AGENT_MODEL_LIST, AGENT_MODEL_SET, CHAT_MODEL_SETUP, CHAT_MODEL_TOOL, mayConfigureChatModels } from '../ai/chat-model-setup.mjs';
 import { CapabilityError } from '../capabilities/registry.mjs';
 
-/** ACP Agents get just this confirmed write; the ordinary MCP control tree remains read-only. */
+/**
+ * ACP Agents get just this confirmed write; the ordinary MCP control tree remains read-only.
+ * @param {import('../api.mjs').RetainNoteApi} api
+ * @param {Pick<import('./index.mjs').RetainNote, 'conversations' | 'delegationAccess' | 'capabilities' | 'isDesktopTurn'>} retainnote
+ */
 export function chatModelSetupRoutes(api, { conversations, delegationAccess, capabilities, isDesktopTurn }) {
 	api.post('/chat-model-setup', async ({ request, response, json }) => {
 		if (request.headers['x-retainnote-remote']) throw refuse(403, t('只能从本机对话配置模型服务'));

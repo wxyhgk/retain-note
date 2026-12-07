@@ -3,7 +3,7 @@
  * settings, how the last run went, the latest kept; a run now (begun, not waited for: the page asks again till it is
  * over).
  * @param {import('../api.mjs').RetainNoteApi} api
- * @param {import('./index.mjs').RetainNote} retainnote
+ * @param {Pick<import('./index.mjs').RetainNote, 'dailyBrief' | 'interestFinder'>} retainnote
  */
 export function reachRoutes(api, { dailyBrief, interestFinder }) {
 	api.get('/brief', () => dailyBrief.shown());

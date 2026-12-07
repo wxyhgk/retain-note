@@ -9,7 +9,7 @@ import { t } from '@blog/i18n/index.mjs';
  * is on, how its server side is doing; one turned on or off. And their API
  * (plugins/*\/server.mjs), under /api/retainnote/plugins/, after the same checks.
  * @param {import('../api.mjs').RetainNoteApi} api
- * @param {import('./index.mjs').RetainNote} retainnote
+ * @param {Pick<import('./index.mjs').RetainNote, 'projectRoot' | 'plugins' | 'pluginSettings' | 'capabilities' | 'capabilitySettings'>} retainnote
  */
 export function pluginRoutes(api, { projectRoot, plugins, pluginSettings, capabilities, capabilitySettings }) {
 	const canManage = (request) => !request.headers['x-retainnote-remote'];

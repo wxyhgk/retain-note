@@ -10,7 +10,7 @@ export const MODS_TOOLS = { mods_ui_map: 'mods.ui_map', mods_list: 'mods.list', 
  * written, undone, turned on or off from 设置 › 插件, or by a card's 撤销), and the RetainNote MCP's mods_* tools (their
  * conversation named, with its token, as the delegation tools: an AI's change asked of the author first).
  * @param {import('../api.mjs').RetainNoteApi} api
- * @param {import('./index.mjs').RetainNote & { mods?: import('../mods/mods.mjs').Mods | null, isDesktopTurn?: (session: any) => boolean }} retainnote
+ * @param {Pick<import('./index.mjs').RetainNote, 'mods' | 'capabilities' | 'conversations' | 'delegationAccess' | 'isDesktopTurn'>} retainnote
  */
 export function modsRoutes(api, { mods = null, capabilities, conversations, delegationAccess = null, isDesktopTurn = () => true }) {
 	if (!mods) return;

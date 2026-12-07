@@ -6,7 +6,7 @@ const KINDS = ['page', 'drive', 'chat'];
  * 按意思搜 (semantic/semantic-index.mjs): its settings (设置 › AI › 按意思搜: the vector model, its key kept here),
  * how far indexing is, the index made again, and a search.
  * @param {import('../api.mjs').RetainNoteApi} api
- * @param {import('./index.mjs').RetainNote} retainnote
+ * @param {Pick<import('./index.mjs').RetainNote, 'semantic'>} retainnote
  */
 export function semanticRoutes(api, { semantic }) {
 	const settings = semantic.settings;

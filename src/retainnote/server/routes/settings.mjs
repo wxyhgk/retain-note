@@ -11,7 +11,7 @@ import { refuse } from '../api.mjs';
  * page says so once its article is shown, which RetainNote.app waits for (a RetainNote that does not get there was broken by an
  * edit: it offers the last good version), and the code's commit is kept as that version (last-good.mjs).
  * @param {import('../api.mjs').RetainNoteApi} api
- * @param {import('./index.mjs').RetainNote} retainnote
+ * @param {Pick<import('./index.mjs').RetainNote, 'localeSettings' | 'appearanceSettings' | 'projectRoot' | 'remote' | 'onPageStarted'>} retainnote
  */
 export function settingRoutes(api, { localeSettings, appearanceSettings, projectRoot, remote, onPageStarted = () => {} }) {
 	// 其他设备访问 (remote/remote-access.mjs): seen and changed on this machine only, never from a device let in by it.

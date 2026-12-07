@@ -12,7 +12,7 @@ import { t } from '@blog/i18n/index.mjs';
  * with its own app (one the panel cannot show: a PowerPoint, a Keynote; only from this machine: it opens on the Mac, not
  * on the phone that asked). What may be read: chat-file-view.mjs.
  * @param {import('../api.mjs').RetainNoteApi} api
- * @param {import('./index.mjs').RetainNote} retainnote
+ * @param {Pick<import('./index.mjs').RetainNote, 'notesRoot' | 'blogRoot' | 'conversations' | 'testing'>} retainnote
  */
 export function chatFileRoutes(api, { notesRoot, blogRoot, conversations, testing }) {
 	const files = chatFileView({ notesRoot, blogRoot, chatsRoot: chatsRootOf(blogRoot) });

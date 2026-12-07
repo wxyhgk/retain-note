@@ -4,7 +4,7 @@ import { sendFile } from '../api.mjs';
  * 代码仓库 (src/retainnote/server/repos/repositories.mjs): the list, those on this machine to add, one added, made, taken
  * off; a folder of one (with its README), a file, a file as it is (a picture). For the 小程序 (`retainnote.repos.*`).
  * @param {import('../api.mjs').RetainNoteApi} api
- * @param {import('./index.mjs').RetainNote} retainnote
+ * @param {Pick<import('./index.mjs').RetainNote, 'repositories'>} retainnote
  */
 export function repoRoutes(api, { repositories }) {
 	api.get('/repos', async () => ({ repositories: await repositories.list() }));

@@ -15,7 +15,7 @@ import { agentDelegationRoutes } from './agent-delegation.mjs';
 import { chatModelSetupRoutes } from './chat-model-setup.mjs';
 import { AiServices, piProviderOf } from '../ai/ai-services.mjs';
 import { AgentModelSettings } from '../ai/agent-model-settings.mjs';
-import { AGENT_MODEL_SET, CHAT_MODEL_SETUP, agentModelApproval, chatModelApproval } from '../capabilities/chat-model-setup.mjs';
+import { AGENT_MODEL_SET, CHAT_MODEL_SETUP, agentModelApproval, chatModelApproval, modelSetupOperations } from '../ai/chat-model-setup.mjs';
 import { CapabilityRegistry } from '../capabilities/registry.mjs';
 import { createSettingsCapability } from '../capabilities/settings.mjs';
 import { fakeService } from '../../../../tests/e2e/fake-agents/fake-service.mjs';
@@ -95,7 +95,7 @@ async function serve(t, { fetch: fetchImpl = async () => assert.fail('Explicit m
 			&& context.canWriteChatModels()
 			&& context.requestApproval({ title: id === CHAT_MODEL_SETUP ? chatModelApproval(args) : agentModelApproval(args) }),
 	});
-	capabilities.register(createSettingsCapability({ aiServices, agentModelSettings, unmanagedModelAgents: async () => [{ id: 'deepseek-harness', name: 'DeepSeek', why: '由 ACP agent 自己的设置管理', useInstead: 'agents.set_model' }] }).capability);
+	capabilities.register(createSettingsCapability({ aiServices, modelSetup: modelSetupOperations({ aiServices, agentModelSettings, unmanagedModelAgents: async () => [{ id: 'deepseek-harness', name: 'DeepSeek', why: '由 ACP agent 自己的设置管理', useInstead: 'agents.set_model' }] }) }).capability);
 	chatModelSetupRoutes(api, { conversations, delegationAccess: access, capabilities, isDesktopTurn: (session) => desktop.has(session.id) });
 	const server = createServer((request, response) => {
 		void api.handle(request, response).then((handled) => {

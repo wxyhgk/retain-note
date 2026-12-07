@@ -7,7 +7,7 @@ import { refuse } from '../api.mjs';
  * read or not, all read. What an AI writes to the author (notify/ai-messages.mjs: tell_author, `retainnote tell`).
  * What 帮我留意 found, for the phone (notify/assistant.mjs `push`).
  * @param {import('../api.mjs').RetainNoteApi} api
- * @param {import('./index.mjs').RetainNote} retainnote
+ * @param {Pick<import('./index.mjs').RetainNote, 'notifier' | 'inbox' | 'aiMessages' | 'assistant' | 'undoCapabilitySetting' | 'hasCapabilitySettingUndo'>} retainnote
  */
 export function notifyRoutes(api, { notifier, inbox, aiMessages, assistant, undoCapabilitySetting, hasCapabilitySettingUndo }) {
 	const pendingUndos = new Map();

@@ -22,7 +22,7 @@ const MODEL_MOST = 200;
  * closed after; one made ready after it for the next, a while), in an empty folder of its own (not the notes: what is
  * asked is all it is given; an agent there reads no AGENTS.md of the notes either).
  * @param {import('../api.mjs').RetainNoteApi} api
- * @param {import('./index.mjs').RetainNote} retainnote
+ * @param {Pick<import('./index.mjs').RetainNote, 'projectRoot' | 'testing' | 'agentSettings' | 'panel'>} retainnote
  * @param {import('@blog/agents/inline-ai.mjs').InlineAi} inline
  */
 export function cheapModelRoutes(api, { projectRoot, testing, agentSettings, panel }, inline) {

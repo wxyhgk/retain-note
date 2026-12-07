@@ -11,7 +11,7 @@ import { ownEnv } from '../own-names.mjs';
  * model it asks (设置 › AI › 识别图片), a shell for the 终端 tab, a PDF read
  * into a page, a picture read by the model and what it read put under it.
  * @param {import('../api.mjs').RetainNoteApi} api
- * @param {import('./index.mjs').RetainNote} retainnote
+ * @param {Pick<import('./index.mjs').RetainNote, 'notesRoot' | 'blogRoot' | 'articles' | 'files' | 'history' | 'manager' | 'drive' | 'driveText' | 'terminals' | 'tasks' | 'aiSettings' | 'aiUsage' | 'programEnv' | 'articleFolder'>} retainnote
  */
 export function aiRoutes(api, { notesRoot, blogRoot, articles, files, history, manager, drive, driveText, terminals, tasks, aiSettings, aiUsage, programEnv, articleFolder }) {
 	// AI 设置: the page sees no key, only whether there is one.

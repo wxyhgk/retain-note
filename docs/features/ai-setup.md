@@ -127,7 +127,7 @@ AI 面板的输入框和对话显示在 [ai-panel.md](ai-panel.md)。
 
 RetainNote 管理的四个 Harness 用 `configure_chat_model`。其他 ACP Agent 的模型配置由它们自己的设置文件管理。当前内置写入器支持 Qwen Code：Agent 可用 `agents.list` 查看不含密钥的供应商摘要，用 `agents.set_model` 传 API 地址、模型和可选协议。RetainNote 会先请求本机确认，再发短请求试调；通过后备份并原子更新 `~/.qwen/settings.json`。同一 API 地址会更新原供应商条目，保留其他供应商和 Qwen 的其他设置。密钥写进 Qwen 的 `env`，provider 通过 `envKey` 引用；工具结果不返回密钥。此操作不会改 RetainNote 内置 Harness 的模型默认值。
 
-- **代码**：`src/retainnote/server/ai/agent-model-writers.json`；`src/retainnote/server/ai/agent-model-settings.mjs`；`src/retainnote/server/capabilities/chat-model-setup.mjs`
+- **代码**：`src/retainnote/server/ai/agent-model-writers.json`；`src/retainnote/server/ai/agent-model-settings.mjs`；`src/retainnote/server/ai/chat-model-setup.mjs`
 - **测试**：`src/retainnote/server/ai/agent-model-settings.test.mjs`；`src/retainnote/server/routes/agent-delegation.test.mjs`
 
 ### 哪个 AI 能用哪家服务

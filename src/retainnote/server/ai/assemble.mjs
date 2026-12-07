@@ -37,7 +37,7 @@ import { createTimerTools } from './timer-tools.mjs';
 import { DelegationAccess } from './delegation-access.mjs';
 import { AiServices } from './ai-services.mjs';
 import { createChatWorkspace } from './chat-workspaces.mjs';
-import { CHAT_MODEL_SETUP, chatModelApproval, mayConfigureChatModels } from '../capabilities/chat-model-setup.mjs';
+import { CHAT_MODEL_SETUP, chatModelApproval, mayConfigureChatModels, modelSetupOperations } from './chat-model-setup.mjs';
 import { ModelMetadata, modelMetadataFile } from './model-metadata.mjs';
 import { DeepSeekAccount } from './deepseek-account.mjs';
 import { OpenCodeProgram } from './opencode-program.mjs';
@@ -243,13 +243,16 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		aiSettings,
 		embeddingSettings,
 		aiServices,
-		agentModelSettings,
-		unmanagedModelAgents: async () => (await panel.agents()).filter((agent) => !kindOf(agent) && agent.id !== DEEPSEEK).map(({ id, name }) => ({
-			id,
-			name,
-			why: agentModelSettings.supports(id) ? t('RetainNote 有这个 Agent 的原生配置写入器') : t('这个 ACP Agent 使用自己的模型配置，RetainNote 尚无对应写入器'),
-			...(agentModelSettings.supports(id) ? { useInstead: 'agents.set_model' } : {}),
-		})),
+		modelSetup: modelSetupOperations({
+			aiServices,
+			agentModelSettings,
+			unmanagedModelAgents: async () => (await panel.agents()).filter((agent) => !kindOf(agent) && agent.id !== DEEPSEEK).map(({ id, name }) => ({
+				id,
+				name,
+				why: agentModelSettings.supports(id) ? t('RetainNote 有这个 Agent 的原生配置写入器') : t('这个 ACP Agent 使用自己的模型配置，RetainNote 尚无对应写入器'),
+				...(agentModelSettings.supports(id) ? { useInstead: 'agents.set_model' } : {}),
+			})),
+		}),
 		pluginsShown: pluginSettings && (async () => {
 			const disabled = new Set(await pluginSettings.disabled());
 			return listPlugins(projectRoot).map(({ id }) => ({ id, enabled: !disabled.has(id) }));

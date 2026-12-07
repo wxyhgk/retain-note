@@ -2,7 +2,7 @@
  * 记忆 (agent-memory.mjs): the folder the AIs remember in across conversations, shown and changed by the author in the
  * 记忆 window: its files, one read, written (with the text it was read as: changed meanwhile, refused), taken out.
  * @param {import('../api.mjs').RetainNoteApi} api
- * @param {import('./index.mjs').RetainNote} retainnote
+ * @param {Pick<import('./index.mjs').RetainNote, 'memory' | 'memoryDream'>} retainnote
  */
 export function memoryRoutes(api, { memory, memoryDream }) {
 	api.get('/memory/files', async () => ({ files: await memory.files() }));

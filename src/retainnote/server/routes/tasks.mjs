@@ -11,7 +11,7 @@ import { t } from '@blog/i18n/index.mjs';
  * go; one cancelled), and the 小程序 (the list; what one may do beyond its
  * frame, if its app.json asks for it: net, run).
  * @param {import('../api.mjs').RetainNoteApi} api
- * @param {import('./index.mjs').RetainNote} retainnote
+ * @param {Pick<import('./index.mjs').RetainNote, 'notesRoot' | 'tasks' | 'startupReady' | 'miniApps' | 'appPackages' | 'projectApps' | 'appCapabilities' | 'appCheckpoints' | 'programEnv' | 'articleFolder' | 'testing'> & { tasksReady?: Promise<unknown>, appsReady?: Promise<unknown> }} retainnote
  */
 export function taskRoutes(api, { notesRoot, tasks, startupReady, tasksReady = startupReady?.tasks ?? tasks.ready ?? Promise.resolve(), appsReady = startupReady?.apps ?? Promise.resolve(), miniApps, appPackages, projectApps, appCapabilities, appCheckpoints, programEnv, articleFolder, testing }) {
 	api.get('/tasks/events', async ({ request, response }) => {
