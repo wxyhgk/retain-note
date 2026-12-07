@@ -49,6 +49,8 @@ npm run retainnote -- <命令> [--参数 值 …]
 retainnote <命令> [--参数 值 …]
 ```
 
+装到 PATH 上：`ln -s <配好笔记的那份代码>/bin/retainnote ~/.local/bin/retainnote`（`bin/retainnote` 认得符号链接，跑的是链接指向的那份代码）。用 `.retainnote-local.json` 指向笔记的那份代码；别的 worktree 没有这个文件，在那里跑会说找不到笔记（`NOTES_NOT_FOUND`，说明笔记文件夹是从哪来的、怎么配）。
+
 - `retainnote help`：列出全部命令；`retainnote help <命令>`：看它的参数。
 - `retainnote <命令> --help` 与 `retainnote --version`：查看命令帮助和版本；`retainnote commands --json`：输出机器可读的命令清单及 JSON Schema。
 - 参数写成 `--名字 值` 或 `--名字=值`。
@@ -56,7 +58,7 @@ retainnote <命令> [--参数 值 …]
 - `create-page --idempotency-key <key>`：安全重试同一条创建请求，重复请求返回原结果；重试时必须保持其他参数相同。
 - `tell-author` 默认只输出预览，不会发送消息或 QQ 通知。确认发送时显式添加 `--yes`。
 - `export-conversation --id <ID> --output <文件>`：把对话导出为便携会话包；目标文件已存在时拒绝覆盖。`import-conversation --input <文件>`：在另一台 RetainNote 导入并创建新对话。两条命令只连接本机 HTTP Loopback 服务，可用 `--url` 或 `RETAINNOTE_URL` 指定地址；文件和导入请求上限为 4 MiB。
-- 标签这类列表：用逗号分开，或者把参数写几次。
+- 标签这类列表：用逗号分开（`--tags 量子化学,基组`，中文逗号也行），或者把参数写几次（`--tags 量子化学 --tags 基组`），或者写 JSON 列表（`--tags '["量子化学","基组"]'`）。空格不分开，一个标签里可以有空格。`retainnote help <命令>` 里也写着。
 - 成功时结果（JSON）打在标准输出，退出码 0；出错时 `{"error":"…","code":"…","hint":"…"}` 打在标准错误。未知命令退出码 2，其他错误退出码 1。
 
 `bin/retainnote` 可执行脚本支持软链接安装，并通过当前 `PATH` 查找 Node.js。由 GUI 或受限进程启动且找不到 Node 时，可设置 `RETAINNOTE_NODE` 指向 Node 可执行文件。

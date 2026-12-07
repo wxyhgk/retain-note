@@ -13,12 +13,17 @@ import { fileURLToPath } from 'node:url';
 import { commandName, OPERATIONS } from '../src/retainnote/ops/operations.mjs';
 import { IdempotencyLedger, idempotencyUuid } from '../src/retainnote/ops/idempotency-ledger.mjs';
 import { cacheFolder } from '../src/retainnote/server/own-names.mjs';
+import { LOCAL_FILE, notesRootFrom } from '../src/retainnote/server/notes-root.mjs';
+import { retainnoteBlogRoot } from '../src/retainnote/server/articles/page-version.mjs';
 
 const CLONE_BUNDLE_MAX_BYTES = 4 * 1024 * 1024;
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
-/** `--key value` pairs; a value `-` is stdin, `@path` that file's text; an array (tags) by commas or the flag again. */
+/**
+ * `--key value` pairs; a value `-` is stdin, `@path` that file's text; a list of words (tags) by commas, the flag again,
+ * or a JSON list (`listOf`).
+ */
 function parseArguments(words, operation) {
 	const args = {};
 	for (let index = 0; index < words.length; index += 1) {
@@ -63,7 +68,7 @@ function parseArguments(words, operation) {
 			} catch {
 				throw new Error(`--${key} 要写成 JSON 列表，比如 '[{"name": "方法", "type": "select"}]'`);
 			}
-		} else if (schema.type === 'array') args[key] = [...(args[key] ?? []), ...value.split(/[,，]/u).map((item) => item.trim()).filter(Boolean)];
+		} else if (schema.type === 'array') args[key] = [...(args[key] ?? []), ...listOf(key, value)];
 		else if (schema.type === 'boolean') {
 			if (/^(?:true|yes|1|是)$/iu.test(value.trim())) args[key] = true;
 			else if (/^(?:false|no|0|否)$/iu.test(value.trim())) args[key] = false;
@@ -75,6 +80,47 @@ function parseArguments(words, operation) {
 		if (args[required] === undefined) throw cliError(`${commandName(operation.name)} 需要 --${required}`, 'MISSING_REQUIRED', `retainnote help ${commandName(operation.name)}`);
 	}
 	return args;
+}
+
+/**
+ * A list of words as given to one flag: a JSON list (`'["量子化学","基组"]'`), else split at commas (`量子化学,基组`, the
+ * Chinese comma too). Not at spaces: one tag may have them (`machine learning`).
+ */
+function listOf(key, value) {
+	if (value.trim().startsWith('[')) {
+		let list;
+		try {
+			list = JSON.parse(value);
+		} catch {
+			throw cliError(`--${key} 写成 JSON 列表时要是合法的 JSON，比如 '["量子化学","基组"]'`, 'INVALID_LIST');
+		}
+		if (!Array.isArray(list) || !list.every((item) => typeof item === 'string')) throw cliError(`--${key} 的 JSON 列表里只能是字符串`, 'INVALID_LIST');
+		return list.map((item) => item.trim()).filter(Boolean);
+	}
+	return value.split(/[,，]/u).map((item) => item.trim()).filter(Boolean);
+}
+
+/** How a list of words is written (help): the three ways, one example each. */
+const listHint = (key) => `多个值：逗号分隔 --${key} 量子化学,基组；或写多次 --${key} 量子化学 --${key} 基组；或 JSON 列表 --${key} '["量子化学","基组"]'。空格不分开（一个值里可以有空格）`;
+
+/**
+ * The notes are there (their blog/), before an operation looks in them: when not (this copy of the code has no
+ * .retainnote-local.json, say a second checkout), said so plainly, and how to set it, not as the first folder missing.
+ */
+function assertNotes(codeRoot) {
+	const blog = retainnoteBlogRoot(codeRoot);
+	if (existsSync(blog)) return;
+	const { path, from } = notesRootFrom(codeRoot);
+	const how = {
+		env: `由环境变量 RETAINNOTE_NOTES_DIR 指定`,
+		'local-file': `由 ${codeRoot}${LOCAL_FILE} 指定`,
+		code: `这份代码（${codeRoot}）没有 ${LOCAL_FILE}，所以当成了笔记文件夹`,
+	}[from];
+	throw cliError(
+		`找不到笔记：${blog} 不存在。笔记文件夹是 ${path}（${how}）。`,
+		'NOTES_NOT_FOUND',
+		`在 ${codeRoot}${LOCAL_FILE} 里写 {"notes": "笔记文件夹的路径"}，或者设 RETAINNOTE_NOTES_DIR；也可以用已经配好笔记的那份代码里的 bin/retainnote`,
+	);
 }
 
 function cliError(message, code, hint) {
@@ -160,6 +206,7 @@ function help(name) {
 		for (const [key, schema] of Object.entries(operation.input.properties)) {
 			const required = operation.input.required?.includes(key) ? '（必填）' : '';
 			lines.push(`  --${key}${required}  ${schema.description ?? ''}${schema.enum ? `（${schema.enum.join(' / ')}）` : ''}`);
+			if (schema.type === 'array' && schema.items?.type !== 'object') lines.push(`      ${listHint(key)}`);
 		}
 		if (operation.name === 'create_page') lines.push('  --idempotency-key  同一创建请求重试时复用的 key');
 		return lines.join('\n');
@@ -209,6 +256,8 @@ try {
 		process.exit(0);
 	}
 	delete args.yes;
+	// Telling the author goes through the RetainNote that is open: no notes read here.
+	if (operation.name !== 'tell_author') assertNotes(root);
 	const { createRetainNoteOps } = await import('../src/retainnote/ops/retainnote-ops.mjs');
 	const ops = createRetainNoteOps({ root });
 	let result;

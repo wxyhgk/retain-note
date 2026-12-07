@@ -271,6 +271,47 @@ test('the command line: one operation per command, JSON out, its mistakes said o
 	await new Promise<void>((resolve, reject) => execFile(link, ['--version'], { env: process.env, encoding: 'utf8' }, (error, stdout) => error ? reject(error) : (assert.match(stdout.trim(), /^\d+\.\d+\.\d+/u), resolve())));
 });
 
+test('the command line: a list (tags) by commas, the flag again, or JSON; how, in its help; notes not found, said so', async (t) => {
+	temporaryBlog(t);
+	const run = (args: string[], env: NodeJS.ProcessEnv = process.env) =>
+		new Promise<string>((resolve, reject) => {
+			const child = execFile(process.execPath, [join(root, 'bin/retainnote.mjs'), ...args], { env, encoding: 'utf8' }, (error, stdout, stderr) =>
+				error ? reject(Object.assign(error, { stderr })) : resolve(stdout),
+			);
+			child.stdin?.end();
+		});
+	const tagsOf = async (...flags: string[]) => {
+		const made = JSON.parse(await run(['create-page', '--title', `标签 ${flags.join(' ')}`, ...flags]));
+		const listed = JSON.parse(await run(['list-pages', '--fields', 'slug,tags']));
+		return listed.find((page: { slug: string }) => page.slug === made.slug).tags;
+	};
+	// One after another: pages made in the same instant would be given the same folder.
+	const commas = await tagsOf('--tags', '量子化学,基组，计算');
+	const again = await tagsOf('--tags', '量子化学', '--tags', '基组');
+	const json = await tagsOf('--tags', '["量子化学", "基组"]');
+	const spaced = await tagsOf('--tags', 'machine learning');
+	assert.deepEqual(commas, ['量子化学', '基组', '计算']);
+	assert.deepEqual(again, ['量子化学', '基组']);
+	assert.deepEqual(json, ['量子化学', '基组']);
+	assert.deepEqual(spaced, ['machine learning']);
+	const wrong = (error: { stderr: string }) => JSON.parse(error.stderr).code === 'INVALID_LIST';
+	await assert.rejects(run(['create-page', '--title', 'x', '--tags', '["量子化学",']), wrong);
+	await assert.rejects(run(['create-page', '--title', 'x', '--tags', '[1, 2]']), wrong);
+	assert.match(await run(['help', 'create-page']), /--tags 量子化学,基组.*--tags 量子化学 --tags 基组.*--tags '\["量子化学","基组"\]'/u);
+
+	// A copy of the code whose notes are not there (no .retainnote-local.json): said so, and how to set it.
+	const empty = mkdtempSync(join(tmpdir(), 'retainnote-no-notes-'));
+	t.after(() => rmSync(empty, { recursive: true, force: true }));
+	const { RETAINNOTE_BLOG_DIR: _blog, ...env } = process.env;
+	await assert.rejects(run(['create-page', '--title', 'x'], { ...env, RETAINNOTE_NOTES_DIR: empty }), (error: { stderr: string }) => {
+		const said = JSON.parse(error.stderr);
+		assert.equal(said.code, 'NOTES_NOT_FOUND');
+		assert.match(said.error, /找不到笔记：.*blog 不存在.*RETAINNOTE_NOTES_DIR/u);
+		assert.match(said.hint, /\.retainnote-local\.json/u);
+		return true;
+	});
+});
+
 test('[CLIENT-01] MCP uses the live registry for discovery, reads and write denials', async (t) => {
 	const blog = temporaryBlog(t);
 	const registry = new CapabilityRegistry();
