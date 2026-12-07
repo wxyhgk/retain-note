@@ -59,12 +59,18 @@ test('placed by the author or the AI: the AI never moves what the author placed,
 	assert.equal(await library.digest('chat-1'), null);
 });
 
-test('settled: told once its last turn has been over a while; spoken to again meanwhile, waited on anew', async () => {
+test('settled: told once its last turn has been over a while; spoken to again meanwhile, waited on anew', async (t) => {
+	// The clock moved by the test: real pauses of 100 and 150 ms came to more than 200 on a busy machine (the whole suite).
+	t.mock.timers.enable({ apis: ['setTimeout'] });
 	const settled = new ChatSettled({ quiet: 200 });
 	const told = [];
 	settled.on((session) => told.push(session.id));
 	const session = { id: 'chat-1', state: 'idle' };
-	const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+	const pause = async (ms) => {
+		t.mock.timers.tick(ms);
+		// What is told, told (a promise away).
+		await new Promise((resolve) => setImmediate(resolve));
+	};
 	settled.turnOver(session);
 	await pause(100);
 	settled.turnOver(session);
