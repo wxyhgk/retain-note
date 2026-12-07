@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
-import { Box, Check, ChevronDown, Plus, Search, Star } from 'lucide-react';
+import { Box, Brain, Check, ChevronDown, Plus, Search, Star } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
@@ -33,32 +33,32 @@ type Choice = { value: string; name: string; description?: string | null };
 
 const choicesOf = (option: ConversationOption | undefined): Choice[] => (option?.options ?? []).flatMap((entry) => ('options' in entry ? entry.options : [entry]));
 
-/** How hard it thinks, as bars: as many filled as the level is high among those it has. */
-function Bars({ level, of }: { level: number; of: number }) {
-	const filled = of > 1 ? Math.max(1, Math.round(((level + 1) / of) * 4)) : 4;
-	return (
-		<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden>
-			{[0, 1, 2, 3].map((at) => (
-				<rect key={at} x={1 + at * 4} y={12 - at * 3} width="2.4" height={3 + at * 3} rx="1" fill="currentColor" opacity={at < filled ? 1 : 0.25} />
-			))}
-		</svg>
-	);
-}
-
-/** How hard it thinks (the conversation's thought_level option): bars, a level chosen from a menu. */
+/**
+ * How hard it thinks (the conversation's thought_level option), as OpenChamber's variant control: its icon, a slash,
+ * the level (the higher ones in amber and red); a level chosen from a menu, Shift+Tab the next.
+ */
+// From OpenChamber: packages/ui/src/components/chat/ModelControls.tsx renderVariantSelector (adapted).
 export function EffortMenu({ option, onChange }: { option: ConversationOption; onChange(value: string): void }) {
 	const choices = choicesOf(option);
 	const at = Math.max(0, choices.findIndex((choice) => choice.value === String(option.currentValue)));
 	const named = levelName;
 	const label = choices[at] ? t('思考：{level}', { level: named(choices[at]) }) : option.name;
+	// Its tone: the top level red, the one under it amber, the rest the words' own (getEffortTone).
+	const tone = choices.length > 2 && at === choices.length - 1 ? 'max' : choices.length > 2 && at === choices.length - 2 ? 'high' : 'default';
 	return (
 		<DropdownMenu>
 			<DropdownMenuTrigger asChild>
-				<button type="button" className="ai-effort" title={t('{label}（Shift+Tab 换）', { label })} aria-label={label}>
-					<Bars level={at} of={choices.length} />
+				<button type="button" className="ai-effort" data-level={tone} title={t('{label}（Shift+Tab 换）', { label })} aria-label={label}>
+					<Brain aria-hidden />
+					<span className="ai-effort-slash" aria-hidden>
+						/
+					</span>
+					<span className="ai-effort-level" aria-hidden>
+						{choices[at] ? named(choices[at]) : ''}
+					</span>
 				</button>
 			</DropdownMenuTrigger>
-			<DropdownMenuContent side="top" align="end" className="ai-menu w-40">
+			<DropdownMenuContent side="top" align="end" className="ai-menu oc-glass-popover w-40">
 				<DropdownMenuLabel className="ai-menu-label">{t('思考强度')}</DropdownMenuLabel>
 				<DropdownMenuRadioGroup value={String(option.currentValue)} onValueChange={onChange}>
 					{choices.map((choice) => (
@@ -67,6 +67,7 @@ export function EffortMenu({ option, onChange }: { option: ConversationOption; o
 						</DropdownMenuRadioItem>
 					))}
 				</DropdownMenuRadioGroup>
+				<div className="ai-menu-keys">{t('↑↓ 选 · Shift+Tab 换')}</div>
 			</DropdownMenuContent>
 		</DropdownMenu>
 	);
@@ -283,11 +284,10 @@ export function ModelMenu({ state, actions }: { state: PanelState; actions: Pane
 				<button type="button" className="ai-model" aria-label={t('模型：{name}', { name: label })} title={agent ? (conversation?.service ? t('{model} · {service}（{agent} 运行）', { model: current ? modelName(current) : label, agent: agent.name, service: conversation.service }) : t('{model}（{agent} 运行）', { model: current ? modelName(current) : label, agent: agent.name })) : label}>
 					<Logo vendor={shownVendor} />
 					<span className="ai-model-label">{label}</span>
-					<ChevronDown aria-hidden />
 				</button>
 			</PopoverTrigger>
 			{/* Gone at once when closed (no fading out): while it faded it still took Esc, which then did not stop the AI. */}
-			<PopoverContent side="top" align="end" className="ai-picker" style={open ? undefined : { animation: 'none' }} onOpenAutoFocus={(event) => event.preventDefault()}>
+			<PopoverContent side="top" align="end" className="ai-picker oc-glass-popover" style={open ? undefined : { animation: 'none' }} onOpenAutoFocus={(event) => event.preventDefault()}>
 				{purpose === 'retry' && <p className="ai-picker-purpose">{t('换个模型重试：选一个模型，从断的地方接着做')}</p>}
 				{purpose === 'opinion' && <p className="ai-picker-purpose">{t('让另一个 AI 看看：选谁来看这条回答（只看不改）。换个模型更能看出问题')}</p>}
 				<div className="ai-picker-search">

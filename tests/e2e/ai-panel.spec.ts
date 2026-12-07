@@ -176,10 +176,10 @@ test('the agent thinks, asks leave to run a command, runs it once allowed, chang
 	await expect(pane(page).locator('.ai-user .ai-bubble')).toHaveText('跑一下');
 	await expect(pane(page).locator('.ai-empty')).toBeHidden();
 
-	// Leave asked: the command shown, three answers.
+	// Leave asked: the command shown, three answers (OpenChamber's dock: 拒绝 at the left, 总是允许 and 允许 at the right).
 	const asked = pane(page).locator('.ai-permission');
 	await expect(asked.locator('.ai-permission-what')).toHaveText('echo hi');
-	await expect(asked.locator('button')).toHaveText(['允许', '总是允许', '拒绝']);
+	await expect(asked.locator('.ai-permission-choices button')).toHaveText(['拒绝', '总是允许', '允许']);
 	await expect(pane(page).locator('.ai-send')).toHaveAttribute('aria-label', '停下');
 	await asked.getByRole('button', { name: '允许', exact: true }).click();
 
@@ -342,27 +342,31 @@ test('a turn is stopped from the send button; ＋ begins another conversation, t
 	await expect(pane(page).locator('.ai-user .ai-bubble')).toHaveText('慢慢来');
 });
 
-test('the input in three rows: the chips and the paperclip; the input; the AI, its model, how hard it thinks and 发送 (a narrow panel too); the AI chosen from its own button', async ({ page }) => {
+test('the input as OpenChamber\'s: the chips over the input; its footer the paperclip at the left, the AI, its model, how hard it thinks and 发送 at the right (a narrow panel too); the AI chosen from its own button', async ({ page }) => {
 	await openAi(page);
 	const box = pane(page).locator('.ai-composer-box');
 	const top = box.locator('.ai-composer-top');
 	const bar = box.locator('.ai-composer-bar');
 	const at = async (selector: string) => (await box.locator(selector).first().boundingBox())!;
-	// First row: the article open (a chip), the paperclip after it. Second: the input. Third: AI, model, effort; 发送 at the right.
+	// Over the input: the article open (a chip). Under it, the footer: the paperclip at its left; AI, model, effort and
+	// 发送 at its right.
 	await expect(top.locator('.ai-article-chip')).toBeVisible();
-	await expect(top.getByRole('button', { name: '附上文件', exact: true })).toBeVisible();
+	const attach = bar.getByRole('button', { name: '附上文件', exact: true });
+	await expect(attach).toBeVisible();
 	for (const control of ['.ai-agent', '.ai-model', '.ai-effort', '.ai-send']) await expect(bar.locator(control)).toBeVisible();
 	await expect(bar.locator('.ai-agent')).toHaveAttribute('aria-label', 'AI：Claude');
 	expect((await at('.ai-composer-top')).y).toBeLessThan((await at('.ai-input')).y);
 	expect((await at('.ai-input')).y).toBeLessThan((await at('.ai-composer-bar')).y);
 	const [agent, model, effort, send] = await Promise.all(['.ai-agent', '.ai-model', '.ai-effort', '.ai-send'].map(at));
+	const clip = (await attach.boundingBox())!;
+	expect(clip.x + clip.width).toBeLessThan(agent.x);
 	expect(agent.x).toBeLessThan(model.x);
 	expect(model.x).toBeLessThan(effort.x);
 	expect(effort.x + effort.width).toBeLessThan(send.x);
-	// 发送 at the box's right, the AI at its left.
+	// 发送 at the box's right, the paperclip at its left.
 	const whole = (await box.boundingBox())!;
 	expect(whole.x + whole.width - (send.x + send.width)).toBeLessThan(12);
-	expect(agent.x - whole.x).toBeLessThan(12);
+	expect(clip.x - whole.x).toBeLessThan(16);
 
 	// The paperclip: a file chosen, a chip of it in the first row.
 	await box.locator('.ai-attach-file').setInputFiles({ name: 'results.csv', mimeType: 'text/csv', buffer: Buffer.from('a,b\n1,2\n') });
@@ -762,14 +766,14 @@ test('@ offers recently opened pages in order, including the latest title of a r
 		await input(page).fill('@');
 		const menu = pane(page).locator('.ai-mention-menu');
 		await expect(menu.locator('.ai-mention-heading')).toHaveText('最近');
-		await expect(menu.locator('.ai-mention > span:first-child').nth(0)).toHaveText('另一篇笔记');
-		await expect(menu.locator('.ai-mention > span:first-child').nth(1)).toHaveText('第三篇笔记');
-		await expect(menu.locator('.ai-mention > span:first-child').nth(2)).toHaveText('改过名的夹具');
+		await expect(menu.locator('.ai-mention .ai-mention-name').nth(0)).toHaveText('另一篇笔记');
+		await expect(menu.locator('.ai-mention .ai-mention-name').nth(1)).toHaveText('第三篇笔记');
+		await expect(menu.locator('.ai-mention .ai-mention-name').nth(2)).toHaveText('改过名的夹具');
 		// Words typed: those that have them, the heading gone.
 		await input(page).pressSequentially('笔记');
 		await expect(menu.locator('.ai-mention-heading')).toHaveCount(0);
 		// The pages (other conversations, if their titles have the words, after them).
-		await expect(menu.locator('.ai-mention:not(.ai-mention-chat) > span:first-child')).toHaveText(['另一篇笔记', '第三篇笔记']);
+		await expect(menu.locator('.ai-mention:not(.ai-mention-chat) .ai-mention-name')).toHaveText(['另一篇笔记', '第三篇笔记']);
 	} finally {
 		removeArticle('other-note');
 		removeArticle('third-note');

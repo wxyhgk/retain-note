@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 
-import { ArrowUp, ClipboardList, Goal, Hexagon, Maximize2, MessageCircle, Minimize2, Paperclip, Plus, Square, X } from 'lucide-react';
+import { AlertCircle, ArrowUp, ChevronDown, ChevronUp, ClipboardList, Clock, FileText, Goal, Hexagon, Info, Maximize2, MessageCircle, Minimize2, Paperclip, Pause, Play, Plus, Quote, Send, Square, X } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { articleAddress } from '@blog/markdown/articles/rules.mjs';
@@ -29,36 +29,20 @@ import type { ChatRef } from './panel-types';
 import { pasteLabel } from './paste-label.ts';
 import { ownWordsField } from './asked-list';
 import { mentionsIn, PASTE_CHARACTERS, PASTE_LINES, steerable, waitingAsk, type PageInfo, type PanelActions, type PanelState } from './panel-state';
+import './composer.css';
+
+/**
+ * The AI panel's input, as OpenChamber's composer (MIT, Copyright (c) 2025 Bohdan Triapitsyn; THIRD_PARTY_NOTICES.md):
+ * what waits for an answer over it (Docks.tsx), then one raised box: its top rows (the status, the goal, what is
+ * queued), what goes with what is said (chips, quotes), the input, and its footer (the ways to add to what is said at
+ * the left; the AI, its model, how hard it thinks and a round 发送 at the right). Its look is composer.css.
+ */
+// From OpenChamber: packages/ui/src/components/chat/ChatInput.tsx, chat/composer/input/renderComposerForm.tsx,
+// chat/composer/ui/ComposerFooter.tsx, ComposerActionButtons.tsx, ComposerAttachmentControls.tsx, ComposerContextRows.tsx
+// (adapted: RetainNote's prompt editor, panel-state.ts's state and actions, its chips and menus).
 
 /** The RetainNote's own slash commands, offered before its agent's (panel-state.ts takes them, not the agent). */
 const RETAINNOTE_COMMANDS: Conversation['commands'] = [{ name: 'goal', description: t('给这段对话定一个目标，每一轮都提醒 AI（pause、resume、clear）') }];
-/** How full its context is getting near: past this, it is said, with /compact (where it has it) to make room. */
-const NEARLY_FULL = 0.8;
-
-/**
- * How much of its context is used, as a ring and a percentage; the numbers (and what it cost) said as the pointer
- * rests on it. Nearly full, the ring dark and, clicked, /compact in the input.
- */
-function Usage({ used, canCompact, onCompact }: { used: NonNullable<Conversation['usage']>; canCompact: boolean; onCompact(): void }) {
-	const share = Math.min(1, used.used / used.size);
-	const full = share >= NEARLY_FULL;
-	const size = (tokens: number) => (tokens >= 1_000_000 ? `${+(tokens / 1_000_000).toFixed(1)}M` : `${Math.round(tokens / 1000)}k`);
-	const detail = [
-		t('上下文用了 {used} / {size}（{share}%）', { used: size(used.used), size: size(used.size), share: Math.round(share * 100) }),
-		used.cost ? t('这次对话花了 ${amount}', { amount: used.cost.amount.toFixed(2) }) : '',
-		full ? (canCompact ? t('快满了：点一下用 /compact 压缩') : t('快满了：可以新开一个对话')) : '',
-	].filter(Boolean).join('\n');
-	const ring = 2 * Math.PI * 6;
-	return (
-		<button type="button" className={cn('ai-usage-ring', full && 'is-full')} title={detail} aria-label={detail} onClick={() => full && canCompact && onCompact()}>
-			<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden>
-				<circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeOpacity="0.2" strokeWidth="2" />
-				<circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray={`${share * ring} ${ring}`} transform="rotate(-90 8 8)" strokeLinecap="round" />
-			</svg>
-			<span>{Math.round(share * 100)}%</span>
-		</button>
-	);
-}
 
 /** What follows an @ before the caret, if the author is naming an article. */
 function naming(draft: string, caret: number): { from: number; query: string } | null {
@@ -69,10 +53,12 @@ function naming(draft: string, caret: number): { from: number; query: string } |
 
 /**
  * An article given with what is said, above the input. Two looks, so the author can tell whether it goes: not attached
- * (the article open, only shown: dashed and dim, clicked to attach it, `onAttach`), and attached (solid, a paperclip,
- * its title a link to it; × leaves it out, back to the first look). The paperclip at its left is one toggle in both
- * (aria-pressed), so a screen reader, and a test, tell the two apart by it.
+ * (the article open, only shown: OpenChamber's active-editor suggestion, dashed and muted with a round + at its start,
+ * clicked to attach it, `onAttach`), and attached (a reference chip, a paperclip, its title a link to it; × leaves it
+ * out, back to the first look). The + / paperclip at its left is one toggle in both (aria-pressed), so a screen reader,
+ * and a test, tell the two apart by it.
  */
+// From OpenChamber: packages/ui/src/components/chat/FileAttachment.tsx ActiveEditorFileSuggestion (adapted).
 function ArticleChip({ label, page, attached, alsoSelection = false, onAttach, onLeaveOut, onHide }: { label: string; page?: PageInfo; attached: boolean; alsoSelection?: boolean; onAttach?: () => void; onLeaveOut(): void; onHide?: () => void }) {
 	const toggleName = t('附上「{title}」', { title: label });
 	if (!attached) {
@@ -264,20 +250,180 @@ function PasteChip({ paste, onSave, onInline, onRemove }: { paste: string; onSav
 	);
 }
 
-/** The goal of the conversation (/goal), a gray line over the input: paused or going on, paused or gone on with, cleared. */
+/**
+ * The status (what went wrong, what it waits for), as a row at the box's top: an icon and the line, wrapped (it says
+ * what to do), 重试 / the settings after it. Always there (empty and hidden when there is nothing to say).
+ */
+// From OpenChamber: packages/ui/src/components/chat/ComposerStatusStrip.tsx (adapted: wrapped, its buttons).
+function StatusStrip({ state, actions }: { state: PanelState; actions: PanelActions }) {
+	const { status, conversation } = state;
+	/** The status line's error, in words anyone follows (troubles.ts). */
+	const trouble = status.error ? troubleOf(status.text) : null;
+	const Icon = status.error ? AlertCircle : Info;
+	return (
+		<p className={cn('ai-status', status.error && 'is-error', !status.text && 'is-empty')} role="status" title={trouble ? status.text : undefined}>
+			{status.text && <Icon aria-hidden />}
+			{status.text && (
+				<span className="ai-status-words">
+					{/* What went wrong in words anyone follows (troubles.ts); the service's own on the pointer. */}
+					{trouble ? (
+						<>
+							<strong className="ai-status-trouble">{trouble.title}</strong> {trouble.hint}
+						</>
+					) : (
+						status.text
+					)}
+					{/* Offered also when said gently (the AI's part of the server away a moment: panel-state.ts). */}
+					{status.retry && (
+						<button type="button" className="ai-status-fix" onClick={actions.retryStatus}>
+							{t('重试')}
+						</button>
+					)}
+					{/* Offered for what a login or a key may mend: the troubles that say so, the AI's own failures; not the panel's own. */}
+					{status.error && !status.plain && (trouble ? trouble.settings : true) && (
+						<>
+							{' '}
+							<SettingsFix agent={conversation?.agent.id ?? state.agent} />
+						</>
+					)}
+				</span>
+			)}
+		</p>
+	);
+}
+
+/** The goal of the conversation (/goal), a row at the box's top: paused or going on, paused or gone on with, cleared. */
+// From OpenChamber: packages/ui/src/components/chat/SessionGoalRow.tsx (adapted).
 function GoalLine({ goal, actions }: { goal: NonNullable<Conversation['goal']>; actions: PanelActions }) {
 	const paused = goal.status === 'paused';
 	return (
-		<div className={cn('ai-goal', paused && 'is-paused')} title={goal.objective}>
+		<div className={cn('ai-goal oc-composer-row', paused && 'is-paused')} role="group" aria-label={t('对话的目标')} title={goal.objective}>
 			<Goal aria-hidden />
-			<span className="ai-goal-text">
+			<span className="oc-composer-row-text ai-goal-text">
 				{paused ? t('目标（已暂停）：') : t('目标：')}
 				{goal.objective}
 			</span>
-			<button type="button" onClick={() => actions.goal(paused ? 'resume' : 'pause')}>
+			<button type="button" className="oc-row-action" onMouseDown={(event) => event.preventDefault()} onClick={() => actions.goal(paused ? 'resume' : 'pause')}>
+				{paused ? <Play aria-hidden /> : <Pause aria-hidden />}
 				{paused ? t('继续') : t('暂停')}
 			</button>
 			<button type="button" className="ai-chip-remove" aria-label={t('清除目标')} title={t('清除目标')} onClick={() => actions.goal('clear')}>
+				<X aria-hidden />
+			</button>
+		</div>
+	);
+}
+
+/**
+ * Said while it worked, to be said once it is done (QueuedMessagesStrip.tsx): one, a row; more, a row with how many
+ * that opens them. Each clicked, back in the input to be changed; said in between (插话, to one that takes words while
+ * it works: what it does goes on); said now (what it does stopped); taken out (×, undone from the toast). Stopped by
+ * the author: what is queued waits for them (发出, 全部删掉), not said by itself (panel-state.ts queueHeld).
+ */
+// From OpenChamber: packages/ui/src/components/chat/QueuedMessagesStrip.tsx (adapted: no reordering by dragging).
+function QueueStrip({ state, actions }: { state: PanelState; actions: PanelActions }) {
+	const { queued, conversation } = state;
+	const running = conversation?.state === 'running';
+	const [expanded, setExpanded] = useState(true);
+	if (!queued.length) return null;
+	const row = (said: PanelState['queued'][number], lead: ReactNode) => {
+		const attached = said.pictures.length + said.files.length;
+		return (
+			<div key={said.id} className="ai-queued oc-composer-row">
+				{lead}
+				<button type="button" className="ai-queued-text" title={t('拿回输入框改一改：{text}', { text: said.text })} onClick={() => actions.editQueued(said.id)}>
+					{said.text || t('（空）')}
+				</button>
+				{attached > 0 && <span className="oc-composer-row-meta">{t('+{count} 个文件', { count: attached })}</span>}
+				{conversation?.canSteer && running && steerable(said) && (
+					<button type="button" className="oc-row-action" title={t('现在就告诉它，不打断它正在做的事')} onMouseDown={(event) => event.preventDefault()} onClick={() => void actions.steerQueued(said.id)}>
+						<MessageCircle aria-hidden />
+						{t('插话')}
+					</button>
+				)}
+				<button type="button" className="oc-row-action" title={running ? t('停下它正在做的事，先说这句') : t('现在就发这句')} onMouseDown={(event) => event.preventDefault()} onClick={() => actions.sayNow(said.id)}>
+					<Send aria-hidden />
+					{t('立刻发')}
+				</button>
+				{/* Not said: gone, 撤销 in the toast (or ⌘Z) a few seconds to put it back where it was. */}
+				<button type="button" className="oc-row-action is-icon ai-queued-remove" aria-label={t('删掉这句')} title={t('删掉这句（可撤销）')} onMouseDown={(event) => event.preventDefault()} onClick={() => actions.removeQueued(said.id)}>
+					<X aria-hidden />
+				</button>
+			</div>
+		);
+	};
+	return (
+		<div className="ai-queue" role="group" aria-label={t('排队要说的话')}>
+			{state.queueHeld && !running && (
+				<div className="ai-queue-held oc-composer-row" role="status">
+					<Pause aria-hidden />
+					<span className="oc-composer-row-text ai-queue-held-text">{t('已停下：排队的话还没发')}</span>
+					<button type="button" className="oc-row-action" title={t('按顺序发出排队的话')} onClick={actions.releaseQueue}>
+						{t('发出')}
+					</button>
+					<button type="button" className="oc-row-action" title={t('删掉排队的话，一句都不发')} onClick={actions.dropQueue}>
+						{t('全部删掉')}
+					</button>
+				</div>
+			)}
+			{queued.length === 1 ? (
+				row(queued[0]!, <Clock aria-hidden />)
+			) : (
+				<>
+					<div className="oc-composer-row ai-queue-row">
+						<button type="button" className="ai-queue-head" aria-expanded={expanded} title={expanded ? t('收起排队的话') : t('看排队的话')} onMouseDown={(event) => event.preventDefault()} onClick={() => setExpanded(!expanded)}>
+							<Clock aria-hidden />
+							<span>{t('排队要说的话 {count}', { count: queued.length })}</span>
+							{expanded ? <ChevronUp aria-hidden /> : <ChevronDown aria-hidden />}
+						</button>
+					</div>
+					{expanded && <div className="ai-queue-list">{queued.map((said) => row(said, <span className="ai-queued-dot" aria-hidden />))}</div>}
+				</>
+			)}
+		</div>
+	);
+}
+
+/**
+ * A quote of the conversation, said before what is said next (ComposerContextRows.tsx's row): a bar, its words in a
+ * line; clicked, all of it in a tile; × takes it out.
+ */
+// From OpenChamber: packages/ui/src/components/chat/composer/ui/ComposerContextRows.tsx (adapted).
+function QuoteRow({ quote, onRemove }: { quote: string; onRemove(): void }) {
+	const [open, setOpen] = useState(false);
+	return (
+		<div
+			className={cn('ai-quote-row', open && 'is-open')}
+			role="button"
+			tabIndex={0}
+			aria-expanded={open}
+			// Its own name (not its words and its ×'s): opened or shut by it.
+			aria-label={open ? t('收起这段') : t('看这段全部')}
+			title={open ? undefined : t('点一下看全部')}
+			onClick={(event) => {
+				// A link in it (a page, cited lines) is its own.
+				if ((event.target as HTMLElement).closest('a, button')) return;
+				setOpen(!open);
+			}}
+			onKeyDown={(event) => {
+				if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return;
+				event.preventDefault();
+				setOpen(!open);
+			}}
+		>
+			<span className="ai-quote-bar" aria-hidden />
+			<Quote aria-hidden />
+			<Markdown className="ai-quote" text={quote} />
+			<button
+				type="button"
+				className="ai-chip-remove"
+				aria-label={t('不引用这段')}
+				title={t('不引用这段')}
+				onClick={(event) => {
+					event.stopPropagation();
+					onRemove();
+				}}
+			>
 				<X aria-hidden />
 			</button>
 		</div>
@@ -302,14 +448,15 @@ function chatsDragged(transfer: DataTransfer | null): ChatRef[] {
 type Choice = { kind: 'page'; entry: PageInfo } | { kind: 'chat'; chat: ChatRef };
 const choiceKey = (choice: Choice) => (choice.kind === 'page' ? `page:${choice.entry.slug}` : `chat:${choice.chat.id}`);
 
+/** The keys of the @ and / lists, at their foot (CommandAutocomplete.tsx's `chat.autocomplete.keyboardHint`). */
+const KEYS_HINT = () => t('↑↓ 选 · Enter 选定 · Esc 关闭');
+
 /**
  * Where the author writes to the AI (AiPanel.tsx): the prompt with its chips (the article, the selection, pages named,
- * pictures, files, quotes), the model and effort menus, the goal, what is queued, how much of the context is used.
+ * pictures, files, quotes), the model and effort menus, the goal, what is queued.
  */
 export function Composer({ state, actions }: { state: PanelState; actions: PanelActions }) {
-	const { conversation, note, draft, status, pictures, files, quotes, pastes, queued, chats: chatsNamed } = state;
-	/** The status line's error, in words anyone follows (troubles.ts). */
-	const trouble = status.error ? troubleOf(status.text) : null;
+	const { conversation, note, draft, pictures, files, quotes, pastes, chats: chatsNamed } = state;
 	const editor = useRef<PromptEditor | null>(null);
 	/** The blocks the input takes (its insert menu), once it is made with them. */
 	const [insertables, setInsertables] = useState<SlashEntry[]>([]);
@@ -332,6 +479,7 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 	 * what was being written. Browsing while what it shows is what was put in: typed into, it is the author's.
 	 */
 	const recall = useRef<{ at: number; kept: string; shown: string } | null>(null);
+	const list = useRef<HTMLDivElement>(null);
 
 	// Asked to take the keys (focus, ask).
 	useEffect(() => {
@@ -344,9 +492,10 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 		const card = root.current?.querySelector<HTMLElement>('.ai-dock [data-asking]');
 		if (!card) return;
 		card.scrollIntoView({ block: 'nearest' });
-		card.classList.remove('is-flashed');
-		void card.offsetWidth;
-		card.classList.add('is-flashed');
+		const flashed = card.closest<HTMLElement>('.oc-floating-panel') ?? card;
+		flashed.classList.remove('is-flashed');
+		void flashed.offsetWidth;
+		flashed.classList.add('is-flashed');
 	}, [state.nudged]);
 
 	const open = note?.article;
@@ -426,8 +575,8 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 
 	for (const attachment of files) {
 		chips.push(
-			<span key={attachment.id} className="ai-chip ai-paste-chip" title={t('随这句话交给 AI 的文件：它在本机读')}>
-				<Paperclip aria-hidden />
+			<span key={attachment.id} className="ai-chip ai-paste-chip ai-file-chip" title={t('随这句话交给 AI 的文件：它在本机读')}>
+				<FileText aria-hidden />
 				<span className="ai-chip-label">{attachment.file.name}</span>
 				<button type="button" className="ai-chip-remove" aria-label={t('不带上 {name}', { name: attachment.file.name })} onClick={() => actions.removeFile(attachment.id)}>
 					<X aria-hidden />
@@ -484,6 +633,10 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 	const commands = slash ? [...RETAINNOTE_COMMANDS, ...(conversation?.commands ?? []).filter((command) => !RETAINNOTE_COMMANDS.some((own) => own.name === command.name))].filter((command) => command.name.toLowerCase().startsWith(slash[1]!.toLowerCase())).slice(0, 12) : [];
 	const listed = choices.length || commands.length;
 	const current = Math.min(mentionAt, Math.max(0, (choices.length || commands.length) - 1));
+	// The row chosen by the keys kept in sight (useAutocompleteSelectionScroll.ts).
+	useEffect(() => {
+		list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+	}, [current, listed]);
 
 	/** The command `name` written at the start, what to write after it to follow. */
 	function command(name: string): void {
@@ -491,7 +644,6 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 		setMentionAt(0);
 	}
 
-	/** Pictures among what is pasted or dropped: given with what is said next. */
 	/** The files of a paste or drop: pictures, and any other (a PDF, a table, an output). */
 	function filesIn(transfer: DataTransfer): File[] {
 		return [...transfer.files];
@@ -621,7 +773,7 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 	};
 
 	const effort = conversation?.configOptions.find((option) => option.type === 'select' && option.category === 'thought_level');
-	const used = conversation?.usage;
+	const steerHere = Boolean(conversation?.canSteer);
 	return (
 		<div
 			ref={root}
@@ -651,258 +803,220 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 				void actions.addFiles(given);
 			}}
 		>
-			<p className={cn('ai-status', status.error && 'is-error')} role="status" title={trouble ? status.text : undefined}>
-				{/* What went wrong in words anyone follows (troubles.ts); the service's own on the pointer. */}
-				{trouble ? (
-					<>
-						<strong className="ai-status-trouble">{trouble.title}</strong> {trouble.hint}
-					</>
-				) : (
-					status.text
-				)}
-				{/* Offered also when said gently (the AI's part of the server away a moment: panel-state.ts). */}
-				{status.retry && (
-					<>
-						{' '}
-						<button type="button" className="ai-status-fix" onClick={actions.retryStatus}>
-							{t('重试')}
-						</button>
-					</>
-				)}
-				{/* Offered for what a login or a key may mend: the troubles that say so, the AI's own failures; not the panel's own. */}
-				{status.error && !status.plain && (trouble ? trouble.settings : true) && (
-					<>
-						{' '}
-						<SettingsFix agent={conversation?.agent.id ?? state.agent} />
-					</>
-				)}
-			</p>
-			{/* What the AI waits for the author to answer, and its plan in a line: above the input, not scrolled away. */}
+			{/* What the AI waits for the author to answer, and its plan in a line: over the box, not scrolled away. */}
 			<Docks />
-			{/*
-			 * Said while it worked, to be said once it is done: each clicked, back in the input to be changed; said in
-			 * between (插话, to one that takes words while it works: what it does goes on); said now (what it does
-			 * stopped); taken out (×, undone from the toast).
-			 */}
-			{queued.length > 0 && (
-				<div className="ai-queue" aria-label={t('排队要说的话')}>
-					{/* Stopped by the author: what is queued waits for them, not said by itself (panel-state.ts queueHeld). */}
-					{state.queueHeld && !running && (
-						<div className="ai-queue-held" role="status">
-							<span className="ai-queue-held-text">{t('已停下：排队的话还没发')}</span>
-							<button type="button" title={t('按顺序发出排队的话')} onClick={actions.releaseQueue}>
-								{t('发出')}
-							</button>
-							<button type="button" title={t('删掉排队的话，一句都不发')} onClick={actions.dropQueue}>
-								{t('全部删掉')}
-							</button>
+			<div className="ai-composer-frame">
+				{/* A slash command (CommandAutocomplete.tsx): its name, what it does, whose it is. */}
+				{commands.length > 0 && !choices.length && (
+					<div className="ai-mention-menu oc-glass-popover oc-popup-motion" role="presentation">
+						<div ref={list} className="ai-mention-list" role="listbox" aria-label={t('命令')}>
+							{commands.map((entry, index) => (
+								<button
+									key={entry.name}
+									type="button"
+									role="option"
+									aria-selected={index === current}
+									className={cn('ai-mention ai-command', index === current && 'is-current')}
+									onMouseMove={() => index !== current && setMentionAt(index)}
+									onMouseDown={(event) => {
+										event.preventDefault();
+										command(entry.name);
+									}}
+								>
+									<span className="ai-mention-name">/{entry.name}</span>
+									<span className="ai-mention-slug">{entry.description || entry.hint}</span>
+									<span className="ai-mention-scope">{RETAINNOTE_COMMANDS.some((own) => own.name === entry.name) ? 'RetainNote' : (conversation?.agent.name ?? 'AI')}</span>
+								</button>
+							))}
+						</div>
+						<div className="ai-mention-keys">{KEYS_HINT()}</div>
+					</div>
+				)}
+				{/* @ (FileMentionAutocomplete.tsx, its files here our pages, its sessions our other conversations). */}
+				{choices.length > 0 && (
+					<div className="ai-mention-menu oc-glass-popover oc-popup-motion" role="presentation">
+						<div ref={list} className="ai-mention-list" role="listbox" aria-label={needle ? t('页面') : t('最近')}>
+							{!needle && pageChoices.length > 0 && <div className="ai-mention-heading">{t('最近')}</div>}
+							{choices.map((choice, index) => (
+								<Fragment key={choiceKey(choice)}>
+									{choice.kind === 'chat' && index === pageChoices.length && pageChoices.length > 0 && <div className="ai-mention-sep" aria-hidden />}
+									<button
+										type="button"
+										role="option"
+										aria-selected={index === current}
+										data-kind={choice.kind}
+										className={cn('ai-mention', choice.kind === 'chat' && 'ai-mention-chat', index === current && 'is-current')}
+										onMouseMove={() => index !== current && setMentionAt(index)}
+										// Chosen before the input loses its caret.
+										onMouseDown={(event) => {
+											event.preventDefault();
+											mention(choice);
+										}}
+									>
+										{choice.kind === 'page' ? (
+											<>
+												{choice.entry.icon ? <PageIcon page={choice.entry} /> : <FileText aria-hidden />}
+												<span className="ai-mention-name">{choice.entry.title}</span>
+												<span className="ai-mention-slug">{choice.entry.slug}</span>
+											</>
+										) : (
+											<>
+												<MessageCircle aria-hidden />
+												<span className="ai-mention-name">{choice.chat.title || t('新对话')}</span>
+												<span className="ai-mention-slug">{t('对话')}</span>
+											</>
+										)}
+									</button>
+								</Fragment>
+							))}
+						</div>
+						<div className="ai-mention-keys">{KEYS_HINT()}</div>
+					</div>
+				)}
+				<div className="ai-composer-box" data-dropping={dropping || undefined}>
+					{/* Its top edge: dragged, the input's height (double-click: automatic again). */}
+					<ComposerGrip />
+					{dropping && (
+						<div className="ai-composer-drop" aria-hidden>
+							<Paperclip />
+							<span>{t('松开就附上（文件、图片、对话）')}</span>
 						</div>
 					)}
-					{queued.map((said) => (
-						<div key={said.id} className="ai-queued">
-							<button type="button" className="ai-queued-text" title={t('拿回输入框改一改：{text}', { text: said.text })} onClick={() => actions.editQueued(said.id)}>
-								{said.text}
-							</button>
-							{conversation?.canSteer && conversation.state === 'running' && steerable(said) && (
-								<button type="button" title={t('现在就告诉它，不打断它正在做的事')} onClick={() => void actions.steerQueued(said.id)}>
-									{t('插话')}
-								</button>
-							)}
-							<button type="button" title={running ? t('停下它正在做的事，先说这句') : t('现在就发这句')} onClick={() => actions.sayNow(said.id)}>
-								{t('立刻发')}
-							</button>
-							{/* Not said: gone, 撤销 in the toast (or ⌘Z) a few seconds to put it back where it was. */}
-							<button type="button" className="ai-chip-remove" aria-label={t('删掉这句')} title={t('删掉这句（可撤销）')} onClick={() => actions.removeQueued(said.id)}>
-								<X aria-hidden />
-							</button>
+					<div className="ai-composer-inner">
+						{/* Its top rows (useComposerRows.tsx): the status, the conversation's goal (/goal), what is queued. */}
+						<StatusStrip state={state} actions={actions} />
+						{conversation?.goal && <GoalLine goal={conversation.goal} actions={actions} />}
+						<QueueStrip state={state} actions={actions} />
+						{/* What goes with what is said: the chips, then the quotes (its context rows). */}
+						<div className="ai-composer-top">
+							{chips.length > 0 && <div className="ai-context">{chips}</div>}
+							{quotes.map((quote, at) => (
+								<QuoteRow key={at} quote={quote} onRemove={() => actions.unquote(at)} />
+							))}
 						</div>
-					))}
-				</div>
-			)}
-			{/* What was quoted of the conversation, said before what is said next. */}
-			{quotes.map((quote, at) => (
-				<div key={at} className="ai-quote-row">
-					<Markdown className="ai-quote" text={quote} />
-					<button type="button" className="ai-chip-remove" aria-label={t('不引用这段')} onClick={() => actions.unquote(at)}>
-						<X aria-hidden />
-					</button>
-				</div>
-			))}
-			{/* The conversation's goal (/goal), told the AI each turn: quiet, with how to pause or clear it. */}
-			{conversation?.goal && <GoalLine goal={conversation.goal} actions={actions} />}
-			{commands.length > 0 && !choices.length && (
-				<div className="ai-mention-menu" role="listbox" aria-label={t('命令')}>
-					{commands.map((entry, index) => (
-						<button
-							key={entry.name}
-							type="button"
-							role="option"
-							aria-selected={index === current}
-							className={cn('ai-mention ai-command', index === current && 'is-current')}
-							onMouseDown={(event) => {
-								event.preventDefault();
-								command(entry.name);
-							}}
-						>
-							<span>/{entry.name}</span>
-							<span className="ai-mention-slug">{entry.description || entry.hint}</span>
-						</button>
-					))}
-				</div>
-			)}
-			{choices.length > 0 && (
-				<div className="ai-mention-menu" role="listbox" aria-label={needle ? t('页面') : t('最近')}>
-					{!needle && <div className="ai-mention-heading">{t('最近')}</div>}
-					{choices.map((choice, index) => (
-						<button
-							key={choiceKey(choice)}
-							type="button"
-							role="option"
-							aria-selected={index === current}
-							data-kind={choice.kind}
-							className={cn('ai-mention', choice.kind === 'chat' && 'ai-mention-chat', index === current && 'is-current')}
-							// Chosen before the input loses its caret.
-							onMouseDown={(event) => {
-								event.preventDefault();
-								mention(choice);
-							}}
-						>
-							{choice.kind === 'page' ? (
-								<>
-									<span>{choice.entry.title}</span>
-									<span className="ai-mention-slug">{choice.entry.slug}</span>
-								</>
-							) : (
-								<>
-									<span>{choice.chat.title || t('新对话')}</span>
-									<span className="ai-mention-slug">{t('对话')}</span>
-								</>
-							)}
-						</button>
-					))}
-				</div>
-			)}
-			{/*
-			 * One box of three rows (the author's: 「文章+附件+多 agent／输入框／agent 选择，模型选择，思考强度选择，发送按钮」):
-			 * what goes with what is said and the ways to add to it; the input; which AI, its model, how hard it thinks, and
-			 * at the right how full its context is and 发送.
-			 */}
-			<div className="ai-composer-box">
-				{/* Its top edge: dragged, the input's height (double-click: automatic again). */}
-				<ComposerGrip />
-				<div className="ai-composer-top">
-					{/* What is attached or currently available as context: small chips, then the ways to add more. */}
-					<div className="ai-context" data-slot="ai.composer.buttons">
-						{chips}
-						{/* A slot (slots/Slot.tsx): attach, insert, and what plugins and 改装 put here. */}
-						<SlotItems
-							name="ai.composer.buttons"
-							props={{ conversation: conversation?.id ?? null, running }}
-							builtins={[
-								{
-									id: 'ai.composer.attach',
-									render: (attrs) => (
-										<button {...attrs} type="button" className="ai-attach" title={t('附上文件或图片（也可以粘贴、拖进来）')} aria-label={t('附上文件')} onClick={() => fileInput.current?.click()}>
-											<Paperclip aria-hidden />
-										</button>
-									),
-								},
-								// A block put in what is said (a molecule, drawn as in an article): the plugins' blocks the input takes.
-								...(insertables.length > 0
-									? [
-											{
-												id: 'ai.composer.insert',
-												render: (attrs: UiAttrs) => (
-													<DropdownMenu>
-														<DropdownMenuTrigger asChild>
-															<button {...attrs} type="button" className="ai-insert" title={t('插入分子等')} aria-label={t('插入')}>
-																<Hexagon aria-hidden />
-															</button>
-														</DropdownMenuTrigger>
-														<DropdownMenuContent side="top" align="start" className="ai-menu">
-															<DropdownMenuLabel>{t('插入分子')}</DropdownMenuLabel>
-															{insertables.map((entry) => (
-																<DropdownMenuItem key={entry.key} className="ai-menu-item" onSelect={() => editor.current?.insert(entry)}>
-																	<span>{entry.label}</span>
-																	{entry.hint && <span className="ai-menu-hint">{entry.hint.replace(/^```/u, '')}</span>}
-																</DropdownMenuItem>
-															))}
-														</DropdownMenuContent>
-													</DropdownMenu>
-												),
-											},
-										]
-									: []),
-							]}
+						<PromptInput
+							draft={draft}
+							editor={editor}
+							handlers={handlers}
+							onReady={(made) => setInsertables(made.insertables)}
+							// While it works: to one that can take it, a word in between (Enter); else, or with something selected in the
+							// article (a word in between goes alone), said once it is done.
+							// A card waiting above it: that answered first (a question that takes words: what is written here is its answer).
+							placeholder={
+								asking
+									? asking.kind === 'question' && ownWordsField(asking.schema)
+										? t('先回答上面的问题：可以在这里写你的回答（Enter）')
+										: asking.kind === 'question'
+											? t('先回答上面的问题，再说别的')
+											: t('先回答上面的卡片：点「允许」或「拒绝」')
+									: running
+										? steerHere && !note
+											? t('插话：它会尽快看到（Enter）')
+											: t('排队：它做完这一轮就发（Enter）')
+										: t('问点什么…')
+							}
 						/>
-						<input
-							ref={fileInput}
-							type="file"
-							multiple
-							className="ai-attach-file"
-							tabIndex={-1}
-							aria-hidden
-							onChange={(event) => {
-								const given = [...(event.currentTarget.files ?? [])];
-								event.currentTarget.value = '';
-								if (given.length) void actions.addFiles(given);
-							}}
-						/>
-					</div>
-				</div>
-				<PromptInput
-					draft={draft}
-					editor={editor}
-					handlers={handlers}
-					onReady={(made) => setInsertables(made.insertables)}
-					// While it works: to one that can take it, a word in between (Enter); else, or with something selected in the
-					// article (a word in between goes alone), said once it is done.
-					// A card waiting above it: that answered first (a question that takes words: what is written here is its answer).
-					placeholder={
-						asking
-							? asking.kind === 'question' && ownWordsField(asking.schema)
-								? t('先回答上面的问题：可以在这里写你的回答（Enter）')
-								: asking.kind === 'question'
-									? t('先回答上面的问题，再说别的')
-									: t('先回答上面的卡片：点「允许」或「拒绝」')
-							: running
-								? conversation?.canSteer && !note
-									? t('插话：它会尽快看到（Enter）')
-									: t('排队：它做完这一轮就发（Enter）')
-								: t('问点什么…')
-					}
-				/>
-				<div className="ai-composer-bar">
-					<div className="ai-composer-choices">
-						{conversation?.groupChat ? <span className="ai-agent-label">{t('群聊')}</span> : <>
-							<AgentMenu state={state} actions={actions} />
-							<ModelMenu state={state} actions={actions} />
-							{effort && <EffortMenu key={`${conversation?.id}:${String(effort.currentValue)}`} option={effort} onChange={(value) => actions.setOption(effort.id, value)} />}
-						</>}
-					</div>
-					<div className="ai-composer-end">
-						{used && used.size > 0 && <Usage used={used} canCompact={Boolean(conversation?.commands.some((entry) => entry.name === 'compact'))} onCompact={() => actions.ask('/compact')} />}
-						{/*
-						 * While it works, something typed: the round button sends it (插话, or said once it is done), not ■ —
-						 * pressed to send, it stopped the turn (the author's report). ■ beside it, small, to stop.
-						 */}
-						{running && typed ? (
-							<>
-								<button type="button" className="ai-stop-small" title={t('停下')} aria-label={t('停下')} onClick={actions.stop}>
-									<Square aria-hidden />
-								</button>
-								<button type="button" className="ai-send" title={conversation?.canSteer ? t('插话：它会尽快看到，不打断它正在做的事（Enter）') : t('等它做完这一轮再发（Enter）')} aria-label={conversation?.canSteer ? t('插话') : t('排队发送')} onClick={() => actions.submit()}>
-									<ArrowUp aria-hidden />
-								</button>
-							</>
-						) : (
-							<button type="button" className={cn('ai-send', running && 'is-stop')} title={running ? t('停下') : t('发送（Enter；换行用 Shift+Enter）')} aria-label={running ? t('停下') : t('发送')} onClick={actions.sendOrStop}>
-								{running ? <Square aria-hidden /> : <ArrowUp aria-hidden />}
-							</button>
-						)}
+						<div className="ai-composer-bar" data-chat-input-footer="">
+							{/* At its left the ways to add to what is said (ComposerAttachmentControls.tsx): a slot (slots/Slot.tsx), what plugins and 改装 put here too. */}
+							<div className="ai-composer-start" data-slot="ai.composer.buttons">
+								<SlotItems
+									name="ai.composer.buttons"
+									props={{ conversation: conversation?.id ?? null, running }}
+									builtins={[
+										{
+											id: 'ai.composer.attach',
+											render: (attrs) => (
+												<button {...attrs} type="button" className="ai-attach" title={t('附上文件或图片（也可以粘贴、拖进来）')} aria-label={t('附上文件')} onClick={() => fileInput.current?.click()}>
+													<Paperclip aria-hidden />
+												</button>
+											),
+										},
+										// A block put in what is said (a molecule, drawn as in an article): the plugins' blocks the input takes.
+										...(insertables.length > 0
+											? [
+													{
+														id: 'ai.composer.insert',
+														render: (attrs: UiAttrs) => (
+															<DropdownMenu>
+																<DropdownMenuTrigger asChild>
+																	<button {...attrs} type="button" className="ai-insert" title={t('插入分子等')} aria-label={t('插入')}>
+																		<Hexagon aria-hidden />
+																	</button>
+																</DropdownMenuTrigger>
+																<DropdownMenuContent side="top" align="start" className="ai-menu oc-glass-popover">
+																	<DropdownMenuLabel>{t('插入分子')}</DropdownMenuLabel>
+																	{insertables.map((entry) => (
+																		<DropdownMenuItem key={entry.key} className="ai-menu-item" onSelect={() => editor.current?.insert(entry)}>
+																			<span>{entry.label}</span>
+																			{entry.hint && <span className="ai-menu-hint">{entry.hint.replace(/^```/u, '')}</span>}
+																		</DropdownMenuItem>
+																	))}
+																</DropdownMenuContent>
+															</DropdownMenu>
+														),
+													},
+												]
+											: []),
+									]}
+								/>
+								<input
+									ref={fileInput}
+									type="file"
+									multiple
+									className="ai-attach-file"
+									tabIndex={-1}
+									aria-hidden
+									onChange={(event) => {
+										const given = [...(event.currentTarget.files ?? [])];
+										event.currentTarget.value = '';
+										if (given.length) void actions.addFiles(given);
+									}}
+								/>
+							</div>
+							{/* At its right (ModelControls.tsx): which AI, its model, how hard it thinks; then 发送. */}
+							<div className="ai-composer-end">
+								<div className="ai-composer-choices">
+									{conversation?.groupChat ? <span className="ai-agent-label ai-agent-label-group">{t('群聊')}</span> : <>
+										<AgentMenu state={state} actions={actions} />
+										<ModelMenu state={state} actions={actions} />
+										{effort && <EffortMenu key={`${conversation?.id}:${String(effort.currentValue)}`} option={effort} onChange={(value) => actions.setOption(effort.id, value)} />}
+									</>}
+								</div>
+								<SendButtons running={running} typed={typed} steer={steerHere} actions={actions} />
+							</div>
+						</div>
 					</div>
 				</div>
 			</div>
 		</div>
+	);
+}
+
+/**
+ * 发送 and 停下 (ComposerActionButtons.tsx): a disc of the composer's text colour, the arrow cut out of it; nothing to
+ * send, a quiet disc. While it works and nothing is typed, the disc stops it (its square red); something typed, the
+ * disc sends it (插话, or said once it is done) and a ■ beside it stops it — pressed to send, a stop there stopped the
+ * turn (the author's report).
+ */
+// From OpenChamber: packages/ui/src/components/chat/composer/ui/ComposerActionButtons.tsx (adapted).
+function SendButtons({ running, typed, steer, actions }: { running: boolean; typed: boolean; steer: boolean; actions: PanelActions }) {
+	if (running && typed) {
+		return (
+			<>
+				<button type="button" className="ai-stop-small" title={t('停下（Esc）')} aria-label={t('停下')} onClick={actions.stop}>
+					<Square aria-hidden />
+				</button>
+				<button type="button" className="ai-send" title={steer ? t('插话：它会尽快看到，不打断它正在做的事（Enter）') : t('等它做完这一轮再发（Enter）')} aria-label={steer ? t('插话') : t('排队发送')} onClick={() => actions.submit()}>
+					<span className="oc-action-disc">{steer ? <ArrowUp aria-hidden /> : <Clock aria-hidden />}</span>
+				</button>
+			</>
+		);
+	}
+	return (
+		<button type="button" className={cn('ai-send', running && 'is-stop')} title={running ? t('停下（Esc）') : t('发送（Enter；换行用 Shift+Enter）')} aria-label={running ? t('停下') : t('发送')} onClick={actions.sendOrStop}>
+			<span className="oc-action-disc" data-idle={running || !typed ? '' : undefined}>
+				{running ? <Square aria-hidden /> : <ArrowUp aria-hidden />}
+			</span>
+		</button>
 	);
 }

@@ -26,7 +26,7 @@ type ToolStep = ActivityStep & { item: ToolItem; tool: NonNullable<ActivityStep[
 type Permission = Extract<ConversationItem, { kind: 'permission' }>;
 export type PlanAsked = { plan: string; version: number; previous: string | null };
 
-const planTitle = (version: number) => (version > 1 ? t('计划（第 {version} 版）', { version }) : t('计划'));
+export const planTitle = (version: number) => (version > 1 ? t('计划（第 {version} 版）', { version }) : t('计划'));
 
 /** What changed since the plan before: the removed and added lines, the unchanged ones counted. */
 function PlanChanges({ previous, plan }: { previous: string; plan: string }) {
@@ -78,18 +78,23 @@ function PlanBody({ asked }: { asked: PlanAsked }) {
 	);
 }
 
-/** Waiting for the author, above the input (Docks.tsx): the plan and the ways on. `send` answers with an option. */
-export function PlanApproval({ item, asked, answered, send }: { item: Permission; asked: PlanAsked; answered: boolean; send(optionId: string): void }) {
+/**
+ * Waiting for the author, above the input (Docks.tsx): the plan and the ways on. `send` answers with an option. In the
+ * dock's panel (`docked`), its title is the panel's header (AskingItems.tsx), not a head of its own.
+ */
+export function PlanApproval({ item, asked, answered, send, docked = false }: { item: Permission; asked: PlanAsked; answered: boolean; send(optionId: string): void; docked?: boolean }) {
 	const allows = item.options.filter((option) => option.kind.startsWith('allow'));
 	const keep = item.options.find((option) => option.kind.startsWith('reject'));
 	const first = allows.length > 0;
 	return (
 		<>
-			<div className="ai-plan-card-head">
-				<ClipboardList className="ai-plan-card-icon" aria-hidden />
-				<span className="ai-plan-card-title">{planTitle(asked.version)}</span>
-				<span className="ai-plan-card-ask">{t('等你批准')}</span>
-			</div>
+			{!docked && (
+				<div className="ai-plan-card-head">
+					<ClipboardList className="ai-plan-card-icon" aria-hidden />
+					<span className="ai-plan-card-title">{planTitle(asked.version)}</span>
+					<span className="ai-plan-card-ask">{t('等你批准')}</span>
+				</div>
+			)}
 			<PlanBody asked={asked} />
 			<div className="ai-permission-choices ai-plan-choices">
 				{[...allows, ...(keep ? [keep] : [])].map((option) => {

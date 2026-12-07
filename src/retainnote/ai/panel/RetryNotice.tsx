@@ -18,6 +18,8 @@ function secondsTo(deadline: number): number {
  * 「等待重试（2/5）· 8 秒」, a quarter of a second at a time; opened, after how long and why. The time counted from when
  * it is first drawn here (where pi runs and where this is seen may keep different clocks: the iPad).
  */
+// From OpenChamber: packages/ui/src/components/chat/message/parts/WorkingPlaceholder.tsx's retry line, in its StatusRow
+// pill (adapted: the RetainNote's count and its details opened under it; its look in composer.css).
 export function RetryNotice({ retry, why }: { retry: NoticeRetry; why: string }) {
 	const deadline = useMemo(() => Date.now() + retry.delayMs, [retry.delayMs, retry.at]);
 	const [seconds, setSeconds] = useState(() => secondsTo(deadline));

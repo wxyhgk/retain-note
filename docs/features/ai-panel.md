@@ -32,8 +32,8 @@
 - **测试**：`tests/e2e/chat-page.spec.ts`
 
 ### 顶栏
-- **怎么用**：面板顶上写着对话标题；右边是「显示方式」「对话记录」「新对话」和「···」（「整理成笔记」「整理要点」「设置 › AI」）。「AI 问答」整页时这一行并进窗口的那一行（见上面），「显示方式」挪进「···」。
-- **代码**：`src/retainnote/ai/panel/AiPanel.tsx`（`Toolbar`、`Title`、`Actions`）
+- **怎么用**：照 OpenChamber 的顶栏（2026-12-08）：左边是对话标题，下面一行小灰字写它在用的服务（群聊写第几轮、谁在说）；右边是一排安静的小图标：用了多少上下文（圆圈和百分比，见「用了多少上下文」）、「显示方式」「对话记录」「新对话」和「···」（「整理成笔记」「整理要点」「设置 › AI」）。「AI 问答」整页时这一行并进窗口的那一行（见上面），「显示方式」挪进「···」。
+- **代码**：`src/retainnote/ai/panel/AiPanel.tsx`（`Toolbar`、`Title`、`Actions`、`Usage`）、`src/retainnote/ai/panel/composer.css`（照 OpenChamber 的 `layout/Header.tsx`、`HeaderContextUsage.tsx`）
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/chat-page.spec.ts`
 
 ### 新对话，空的不留
@@ -49,7 +49,7 @@
 ## 欢迎页
 
 ### 欢迎页和建议
-- **怎么用**：还没说话的对话只显示一句问候（按时间：早上好 / 下午好 / 晚上好）、四条「可以问什么」（2×2 的卡片，每张最多两行）和能换的 AI（都是它们自己的颜色）。点一张卡片把完整的一句放进输入框（不发），里面提到的页面变成和 @ 一样的链接；卡片下面「↻ 换一批」。输入框的占位只写「问点什么…」。
+- **怎么用**：还没说话的对话照 OpenChamber 的空对话（2026-12-08）放在正中：上面是现在用的 AI 的 logo（它自己的颜色），一句大字问候（按时间：早上好 / 下午好 / 晚上好）、四条「可以问什么」（淡底的卡片，2×2，每张最多两行）和能换的 AI（圆角的小按钮，都是它们自己的颜色）。点一张卡片把完整的一句放进输入框（不发），里面提到的页面变成和 @ 一样的链接；卡片下面「↻ 换一批」。输入框的占位只写「问点什么…」。
 - **建议怎么来**：按你自己的笔记生成，只用标题、不发正文：每天一批（最近改过的页面标题、最近对话的标题，各有上限），开着某一页时再按这页的标题和小标题生成两三条（页面的标题、小标题变了才重新生成）。存在对话旁边的 `chats/welcome-suggestions.json`（不进 git），当天再打开直接用。生成在后台进行：先显示存着的或从标题拼出来的，生成好了再换上。用哪个模型，按顺序：有便宜的模型时用它（「设置 › 自动帮你做 › 便宜的模型」选的，默认是有 DeepSeek key 时 DeepSeek 的快模型；选了面板里的 AI 时给它的时间和问面板的 AI 一样长）；没有就用面板当前选的 AI 一次性问一句（单独的只读会话，和编辑器里 ⌘J 一样，不进对话列表；设置里 `welcomeSuggestions.agent: false` 可以关掉）——但按页的那几条只在它不花钱时才问它（OpenCode 的免费模型），Claude Code、Codex 这类只生成每天那一批，按页的用标题拼，免得每开一页都花额度；都没有、出错或回答不是要的 JSON，就不调模型，用标题直接拼（「总结《当前页》」「继续写《最近改的页》」「接着聊「最近的对话」」……），永远不空着。出错后半小时内不再重试，↻ 随时强制重新生成。
 - 选的 AI 还不能回答（pi 没填 key、DeepSeek 没登录）时，先给几种连法：「免费用 OpenCode」（排第一，点一下就换成它，不用登录；没装就打开设置告诉你去哪装）、「用 DeepSeek 账号登录」点一下就打开设置、指着 DeepSeek 卡片并开始登录（没装会先下载）；「我有 API key」在「设置 › AI」里选好 pi、指着它填 key 的地方；「用 ChatGPT 或 Claude 账号」选好 Claude Code（那里一点到 Codex）。
 - **代码**：`src/retainnote/ai/panel/Welcome.tsx`；`src/retainnote/server/ai/welcome-suggestions.mjs`（`WelcomeSuggestions`）、`src/retainnote/server/routes/welcome.mjs`；面板的 AI 一次性问一句：`packages/agents/inline-ai.mjs`（`InlineAi.once`）
@@ -62,10 +62,10 @@
 
 ## 输入框
 
-### 三行的输入框
-- **怎么用**：输入框是一个框里的三行。第一行：这一句要带上的东西——当前文章的标签（附上、没附上两种样子）、选中的内容、图片、文件、长粘贴、别的对话——后面是回形针（选文件附上）和插入分子的按钮；这一行的右端留给以后的「同时问几个 AI」。第二行是写字的地方（右上角展开、收起）。第三行左边是选 AI（它的 logo 和名字）、选模型、思考强度，右边是用了多少上下文的小圆圈和发送键。面板窄（默认的 340px）时 AI 只剩 logo，模型名放不下就截短，什么都不会挤出框外。
-- **代码**：`src/retainnote/ai/panel/Composer.tsx`（`Composer`：`.ai-composer-top`、`PromptInput`、`.ai-composer-bar`；以后在第一行右端加东西放进 `rowEnd`）、`ModelMenu.tsx`（`AgentMenu`、`ModelMenu`、`EffortMenu`）、`src/retainnote/ai/ai-panel.css`（`.ai-composer-box`，窄的时候靠 `@container ai-composer-bar`）
-- **测试**：`tests/e2e/ai-panel.spec.ts`（the input in three rows）
+### 输入框（照 OpenChamber）
+- **怎么用**：2026-12-08 起照 OpenChamber 的输入框：一个凸起的框（没有边线，一圈细光边和很淡的影子；暗色里比底色亮一点）。框里从上到下：顶上的几行（状态、对话的目标、排队的话，每行 32px，下面一条细线）；这一句要带上的东西——当前文章的标签（没附上是虚线、灰字、前面一个圆的 +；附上了是实线的小标签）、选中的内容、图片（小方块缩略图，鼠标停上去右上角出 ×）、文件、长粘贴、别的对话——和引用（见「引用回答里的一段」）；写字的地方（右上角展开、收起）；最下面一行，左边是回形针（选文件附上）和插入分子，右边是选 AI（它的 logo 和名字）、选模型（logo 和名字）、思考强度（大脑图标 / 档位，最高一档红、次高一档黄）和圆形的发送键（没东西可发时是淡的）。这些按钮都没有底色，鼠标停上去变淡。面板窄（默认的 340px）时 AI 只剩 logo，再窄连模型的 logo、思考的档位字也省掉，什么都不会挤出框外。拖文件进来时框上蒙一层「松开就附上」。
+- **代码**：`src/retainnote/ai/panel/Composer.tsx`（`Composer`：`.ai-composer-box`、顶上的行 `StatusStrip`、`GoalLine`、`QueueStrip`，`.ai-composer-top`、`PromptInput`、`.ai-composer-bar`、`SendButtons`）、`ModelMenu.tsx`（`ModelMenu`、`EffortMenu`）、`AskAlso.tsx`（`AgentMenu`）、`src/retainnote/ai/panel/composer.css`（`.oc-action-disc`、`.oc-composer-row`，窄的时候靠 `@container ai-composer-bar`）
+- **测试**：`tests/e2e/ai-panel.spec.ts`（the input as OpenChamber's）、`tests/e2e/ai-oc-composer.spec.ts`
 
 ### 像文章一样写的输入框
 - **怎么用**：输入框和文章编辑器一样认 Markdown：`$…$` 写的公式当场画出来，加粗、链接照常显示，发出去是原来写的样子。
@@ -83,7 +83,7 @@
 - **测试**：`tests/e2e/ai-composer-bits.spec.ts`
 
 ### @ 提到页面
-- **怎么用**：输入 `@`，列出最近打开的页面，接着打字就搜；↑↓ 选，Enter 或 Tab 定下，变成一个页面链接，跟着这句话告诉 AI；⌫ 一下删掉整个链接。
+- **怎么用**：输入 `@`，输入框上方浮出一个半透明的列表（照 OpenChamber 的 @ 列表，最底下一行写着键怎么用），列出最近打开的页面，接着打字就搜；↑↓ 或鼠标选，Enter 或 Tab 定下，变成一个页面链接，跟着这句话告诉 AI；⌫ 一下删掉整个链接。
 - **代码**：`src/retainnote/ai/panel/Composer.tsx`（`naming`、`mention`）、`prompt-editor.ts`
 - **测试**：`tests/e2e/ai-panel.spec.ts`
 
@@ -130,12 +130,12 @@
 - **测试**：`tests/e2e/input-experience.spec.ts`
 
 ### / 命令
-- **怎么用**：在开头输入 `/`，列出这个 AI 提供的命令（比如 `/compact`）和 RetainNote 自己的 `/goal`，选一个照原样发出去。
+- **怎么用**：在开头输入 `/`，输入框上方浮出命令列表（照 OpenChamber 的命令列表：名字、做什么、右边一个小标写是谁的命令——RetainNote 还是这个 AI），列出这个 AI 提供的命令（比如 `/compact`）和 RetainNote 自己的 `/goal`，选一个照原样发出去。
 - **代码**：`src/retainnote/ai/panel/Composer.tsx`（`RETAINNOTE_COMMANDS`、`command`）
 - **测试**：`tests/e2e/ai-panel.spec.ts`
 
 ### 对话的目标（/goal）
-- **怎么用**：写 `/goal 把推导写完整` 给这段对话定个目标，之后每一轮都提醒 AI；输入框上方一行灰字「目标：……」，旁边能暂停、继续、×清除。`/goal pause`、`/goal resume`、`/goal clear` 也行。
+- **怎么用**：写 `/goal 把推导写完整` 给这段对话定个目标，之后每一轮都提醒 AI；输入框的框顶多一行「目标：……」（照 OpenChamber 的目标行：靶子图标，进行中绿、暂停了黄），右边能暂停、继续、×清除。`/goal pause`、`/goal resume`、`/goal clear` 也行。
 - **代码**：`src/retainnote/ai/panel/Composer.tsx`（`GoalLine`）、`src/retainnote/api/conversations.ts`（`setConversationGoal`）
 - **测试**：`tests/e2e/ai-goal-organize.spec.ts`
 
@@ -156,8 +156,8 @@
 - **测试**：`tests/e2e/chat-list-status.spec.ts`
 
 ### 用了多少上下文
-- **怎么用**：输入框第三行右边、发送键旁边一个小圆圈和百分比（面板太窄时只有圆圈），鼠标停上去看用了多少、这次对话花了多少钱；快满时圆圈变深，点一下用 `/compact` 压缩（AI 有这个命令时）。
-- **代码**：`src/retainnote/ai/panel/Composer.tsx`（`Usage`）
+- **怎么用**：面板顶栏右边一个小圆圈和百分比（照 OpenChamber 顶栏的上下文用量；顶栏太窄时只有圆圈），鼠标停上去看用了多少、这次对话花了多少钱；过六成圆圈变黄，快满时变红，点一下用 `/compact` 压缩（AI 有这个命令时）。整页「AI 问答」时它在窗口那一行的按钮里。
+- **代码**：`src/retainnote/ai/panel/AiPanel.tsx`（`Usage`，插槽里的 `ai.header.usage`）
 - **测试**：`tests/e2e/ai-panel.spec.ts`
 
 ## 发送、停下、排队
@@ -168,7 +168,7 @@
 - **测试**：`tests/e2e/ai-panel.spec.ts`
 
 ### 停下和继续
-- **怎么用**：AI 在做时发送键变成 ■，点它或按 Esc 让它停下；停下以后「已停止」后面有「继续」，点了从停下的地方接着做。停下时有排着队的话，它们不自动发出去（停下就是想让它停），队列上方写「已停下：排队的话还没发」，点「发出」按顺序发、点「全部删掉」一句都不发；每句的「立刻发」只发这一句。一轮自己做完（不是你按的停）时，排着的照旧自动发。
+- **怎么用**：AI 在做时发送键变成里面一个红方块的圆，点它或按 Esc 让它停下（打了字时圆是「插话 / 排队发送」，旁边另有一个红 ■ 停下）；停下以后「已停止」后面有「继续」，点了从停下的地方接着做。停下时有排着队的话，它们不自动发出去（停下就是想让它停），队列上方写「已停下：排队的话还没发」，点「发出」按顺序发、点「全部删掉」一句都不发；每句的「立刻发」只发这一句。一轮自己做完（不是你按的停）时，排着的照旧自动发。
 - **代码**：`src/retainnote/ai/panel/Composer.tsx`、`AiPanel.tsx`（Esc）、`Items.tsx`、`panel-state.ts`（`stopAsked`、`queueHeld`）
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-waiting.spec.ts`、`tests/ai-panel-state.test.ts`
 
@@ -178,7 +178,7 @@
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`
 
 ### 排队要说的话
-- **怎么用**：不能插话的 AI，或者按 ⌘Enter，或者带着图片、文件、选中内容时，这句话排在输入框上方，这一轮做完再发；排着的可以点一下拿回输入框改、「插话」、「立刻发」（停下它先说这句）或 × 删掉。删掉后底下的提示条有「撤销」（8 秒），点它或在输入框外按 ⌘Z，这句放回原来的位置（它前面的发出去了就排到最前）；停着时放回来的等你点「发出」。你按停下（■、Esc）时排着的不自动发，见「停下和继续」。（撤销照 Kettu 的 queue-undo，2026-12-07；以前 × 是把它拿回空着的输入框，输入框里有字时就直接没了。）
+- **怎么用**：不能插话的 AI，或者按 ⌘Enter，或者带着图片、文件、选中内容时，这句话排在输入框的框顶（照 OpenChamber 的排队条：一句是一行，前面一个钟；两句以上先是一行「排队要说的话 N」，点它收起、展开），这一轮做完再发；排着的可以点一下拿回输入框改、「插话」、「立刻发」（停下它先说这句）或 × 删掉。删掉后底下的提示条有「撤销」（8 秒），点它或在输入框外按 ⌘Z，这句放回原来的位置（它前面的发出去了就排到最前）；停着时放回来的等你点「发出」。你按停下（■、Esc）时排着的不自动发，见「停下和继续」。（撤销照 Kettu 的 queue-undo，2026-12-07；以前 × 是把它拿回空着的输入框，输入框里有字时就直接没了。）
 - **代码**：`src/retainnote/ai/panel/Composer.tsx`（排队那一块）、`panel-state.ts`（`removeQueued`）、`queue-undo.ts`
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`、`tests/e2e/ai-waiting.spec.ts`、`tests/e2e/ai-composer-bits.spec.ts`
 
@@ -188,7 +188,7 @@
 - **测试**：`tests/e2e/ai-waiting.spec.ts`、`tests/ai-panel-state.test.ts`
 
 ### 输入框下面的状态
-- **怎么用**：连不上 RetainNote 服务器等情况在输入框上方用一句话说明，有「重试」或去设置的按钮；没发出去的话放回输入框，可以再发。
+- **怎么用**：连不上 RetainNote 服务器等情况在输入框的框顶用一行说明（照 OpenChamber 的状态行：前面一个图标，出错是红字；话长就折行），后面有「重试」或去设置的按钮；没发出去的话放回输入框，可以再发。
 - **代码**：`src/retainnote/ai/panel/Composer.tsx`、`Items.tsx`（`SettingsFix`）
 - **测试**：`tests/e2e/ai-panel.spec.ts`
 
@@ -210,7 +210,7 @@
 - **测试**：`tests/e2e/ai-panel-turns.spec.ts`
 
 ### 思考强度
-- **怎么用**：输入框第三行、模型右边的「思考」菜单（几根竖条）选低、中、高；Shift+Tab 在几档之间换，换了会提示一下。
+- **怎么用**：输入框底栏、模型右边的「思考」菜单（照 OpenChamber：大脑图标 / 现在的档位，最高一档红字、次高一档黄字）选低、中、高；Shift+Tab 在几档之间换，换了会提示一下。
 - **代码**：`src/retainnote/ai/panel/ModelMenu.tsx`（`EffortMenu`）、`Composer.tsx`
 - **测试**：`tests/e2e/ai-panel.spec.ts`
 
@@ -363,17 +363,17 @@
 ## AI 问你的
 
 ### 要不要允许
-- **怎么用**：AI 要做需要你同意的事时，输入框正上方出一张卡片，写着要运行的命令（改文件的先显示改动），「允许 / 总是允许 / 拒绝」；对话的时间线上那一步圆环变黄、写「等你处理」，下面留一行「在输入框上方等你回答」。回答过后那一步右边写「已批准一次」「总是允许」或「已拒绝」。焦点在卡片上时，回车允许、Esc 拒绝；在输入框里打字按 Enter 不会越过它发出去，见「卡片在等时打字」。
+- **怎么用**：AI 要做需要你同意的事时，输入框正上方出一张半透明的卡片（照 OpenChamber 的权限卡：顶上一行「需要权限」、右边是哪一步，点这一行能收起成一行、再点展开；几张同时等时写「1/2」），写着要运行的命令（改文件的先显示改动），下面左边「拒绝」、右边「总是允许」「允许」；对话的时间线上那一步圆环变黄、写「等你处理」，下面留一行「在输入框上方等你回答」。回答过后那一步右边写「已批准一次」「总是允许」或「已拒绝」。焦点在卡片上时，回车允许、Esc 拒绝；在输入框里打字按 Enter 不会越过它发出去，见「卡片在等时打字」。
 - **代码**：`src/retainnote/ai/panel/AskingItems.tsx`、`Docks.tsx`、`question-keys.ts`
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-docks.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`
 
 ### 批准计划
-- **怎么用**：AI 写好计划、问你要不要照着做时（Claude Code 的 plan 模式），输入框上方是一张计划卡片：「计划」（这段对话里第二份起写「计划（第 2 版）」）、计划本身（太长在卡片里滚动）、右上角「复制」（复制计划的 Markdown）。之前有过计划时先显示「改了什么」：删掉的行红底划线、加的行绿底，没改的折成「⋯ 没改的 2 行」；点「整个计划」看全文。下面是 AI 给的几条路，用中文写（鼠标停上去看它原来的英文）：「清空上下文后开始做（自动模式）」「开始做（自动接受修改）」「开始做（修改逐个确认）」「继续计划」；别的 AI 的选项照它的原话。焦点在卡片上时回车选第一个、Esc 继续计划。对话的时间线上这一步是「计划（第 2 版） 等你批准」，答完写「已批准 · 开始做（…）」或「没批准，继续计划」，点开看那份计划（或改了什么）。（逻辑照 Kettu 的 plan-card、plan-diff，2026-12-07；样子是自己画的。）
+- **怎么用**：AI 写好计划、问你要不要照着做时（Claude Code 的 plan 模式），输入框上方是一张计划卡片（放在和权限卡一样的半透明卡片里，顶上一行写「计划」「等你批准」，能收起）：「计划」（这段对话里第二份起写「计划（第 2 版）」）、计划本身（太长在卡片里滚动）、右上角「复制」（复制计划的 Markdown）。之前有过计划时先显示「改了什么」：删掉的行红底划线、加的行绿底，没改的折成「⋯ 没改的 2 行」；点「整个计划」看全文。下面是 AI 给的几条路，用中文写（鼠标停上去看它原来的英文）：「清空上下文后开始做（自动模式）」「开始做（自动接受修改）」「开始做（修改逐个确认）」「继续计划」；别的 AI 的选项照它的原话。焦点在卡片上时回车选第一个、Esc 继续计划。对话的时间线上这一步是「计划（第 2 版） 等你批准」，答完写「已批准 · 开始做（…）」或「没批准，继续计划」，点开看那份计划（或改了什么）。（逻辑照 Kettu 的 plan-card、plan-diff，2026-12-07；样子是自己画的。）
 - **代码**：`src/retainnote/ai/panel/PlanCard.tsx`（`PlanApproval`、`PlanToolRow`）、`plan-diff.ts`（`planDiff`、`planHistory`、`planOptionWords`）、`AskingItems.tsx`（`Permission`）、`activity/ActivityTimeline.tsx`
 - **测试**：`tests/e2e/ai-composer-bits.spec.ts`、`tests/ai-composer-bits.test.ts`
 
 ### AI 问你选哪个
-- **怎么用**：AI 问你问题时是一张带选项的表单，也能「自己写…」；能用键盘答：数字选第几个、↑↓ 移动、回车确定、⌘↩ 回答、Esc 跳过。AI 推荐的选项带「推荐」小标签。什么都没选、也没写字时「回答」按不了，旁边写着「先选一个，或者自己写一句」（空的回答 AI 收到的是 undefined）；不想答就「跳过」。也能直接在输入框里写回答，见「卡片在等时打字」。
+- **怎么用**：AI 问你问题时，输入框上方是一张半透明的表单（照 OpenChamber 的问题卡：顶上一行「AI 问你」、几个问题，能收起；选项是一行一行的单选圈或多选框，选中的有底色；左边「跳过」、右边「回答」），也能「自己写…」；能用键盘答：数字选第几个、↑↓ 移动、回车确定、⌘↩ 回答、Esc 跳过。AI 推荐的选项带「推荐」小标签。什么都没选、也没写字时「回答」按不了，旁边写着「先选一个，或者自己写一句」（空的回答 AI 收到的是 undefined）；不想答就「跳过」。也能直接在输入框里写回答，见「卡片在等时打字」。
 - **代码**：`src/retainnote/ai/panel/AskingItems.tsx`、`question-keys.ts`、`asked-list.ts`（`formAnswer`、`answerWords`）
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-docks.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`、`tests/e2e/ai-waiting.spec.ts`
 
@@ -439,8 +439,8 @@
 - **测试**：`tests/e2e/ai-answer-copy.spec.ts`、`tests/e2e/ai-panel-find.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`、`tests/e2e/ai-panel.spec.ts`
 
 ### 引用回答里的一段
-- **怎么用**：在回答里选中几个字，上面出「复制」「引用」和「问问」；点「引用」，它放在输入框上方，和你下一句话一起发，× 去掉。
-- **代码**：`src/retainnote/ai/panel/Transcript.tsx`（`offerQuote`）、`Composer.tsx`（引用）
+- **怎么用**：在回答里选中几个字，上面出「复制」「引用」和「问问」；点「引用」，它放在输入框里、写字的地方上面（照 OpenChamber 的附带行：左边一根短竖条，只显示一行，点一下展开看全部、再点收起），和你下一句话一起发，× 去掉。
+- **代码**：`src/retainnote/ai/panel/Transcript.tsx`（`offerQuote`）、`Composer.tsx`（`QuoteRow`）
 - **测试**：`tests/e2e/ai-panel.spec.ts`
 
 ## 回答里的内容
@@ -520,12 +520,12 @@
 - **测试**：`tests/ai-panel-state.test.ts`、`tests/e2e/ai-troubles.spec.ts`
 
 ### 等待重试
-- **怎么用**：模型没回应、自动重试时显示黄色沙漏和「等待重试（2/5）· 8 秒」，一秒一秒往下数，点开看要等多久和为什么；它回应了这一行就不见了。
+- **怎么用**：模型没回应、自动重试时显示一个小圆角条（照 OpenChamber 的工作状态条）：黄色沙漏和「等待重试（2/5）· 8 秒」，一秒一秒往下数，点开看要等多久和为什么；它回应了这一行就不见了。
 - **代码**：`src/retainnote/ai/panel/RetryNotice.tsx`
 - **测试**：`tests/e2e/ai-panel-docks.spec.ts`、`tests/e2e/ai-panel.spec.ts`
 
 ### 额度用完
-- **怎么用**：订阅或服务额度用完时，输入框上方一张卡片「额度用完了 · 14:00 恢复」，「到点自动接着做」默认勾着，到点自己接着做；「换个模型」马上换一个接着做。
+- **怎么用**：订阅或服务额度用完时，输入框上方一张半透明的卡片（和权限卡一个样子）「额度用完了 · 14:00 恢复」，「到点自动接着做」默认勾着，到点自己接着做；「换个模型」马上换一个接着做。
 - **代码**：`src/retainnote/ai/panel/Docks.tsx`、`src/retainnote/api/conversations.ts`（`setLimitAuto`）
 - **测试**：`tests/e2e/ai-panel-keep-work.spec.ts`
 

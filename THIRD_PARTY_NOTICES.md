@@ -726,3 +726,42 @@ emoji 选择器用 npm 包 emoji-mart 5.6.0 和 @emoji-mart/data 1.2.1（<https:
 | `src/retainnote/ai/panel/plan-diff.ts` 的 `planDiff`（两版计划逐行比，没改的行数一数）、`PlanCard.tsx`（批准计划的卡片：先看改了什么、整个计划、复制、按 AI 给的选项走） | `src/renderer/src/features/session/entries/plan-diff.ts`（原样）、`entries/plan-card.tsx`（逻辑；卡片的样子没用 affectUI 的 ApprovalCard） |
 
 `word-diff.ts` 用 npm 包 diff 8.0.4（jsdiff，<https://github.com/kpdecker/jsdiff>，BSD 3-Clause License，Copyright (c) 2009-2015, Kevin Decker）的 `diffArrays` 比较两行的词。
+
+## OpenChamber
+
+<https://github.com/openchamber/openchamber>（`third_party/openchamber`），MIT License：
+
+```
+MIT License
+
+Copyright (c) 2025 Bohdan Triapitsyn
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+下面这些是照它的代码改写的（旁边写着 `From OpenChamber: packages/ui/src/<它里面的路径>`）：
+
+| RetainNote 里的文件 | OpenChamber 里的来源 |
+| --- | --- |
+| `src/retainnote/ai/panel/Composer.tsx`、`composer.css`（AI 面板的输入框：一个凸起的框，框顶的行（状态、目标、排队），附带的东西（标签、引用），输入，底栏左边附件、右边 AI / 模型 / 思考强度和圆形发送键；@ 和 / 的列表） | `components/chat/ChatInput.tsx`、`chat/composer/input/renderComposerForm.tsx`、`chat/composer/ui/ComposerFooter.tsx`、`ComposerActionButtons.tsx`、`ComposerAttachmentControls.tsx`、`ComposerContextRows.tsx`、`ComposerFloatingPanel.tsx`、`GlassPopupMotion.tsx`、`chat/ComposerStatusStrip.tsx`、`QueuedMessagesStrip.tsx`、`SessionGoalRow.tsx`、`CommandAutocomplete.tsx`、`FileMentionAutocomplete.tsx`、`FileAttachment.tsx`（`ActiveEditorFileSuggestion`）；样式照 `styles/design-system.css`（`.oc-surface-floating`、`.oc-composer-surface`、`.oc-action-disc`、`.oc-glass-popover`、`.oc-composer-row`、`.oc-tile`） |
+| `src/retainnote/ai/panel/Docks.tsx`（`DockPanel`）、`AskingItems.tsx`（输入框上方的「需要权限」「AI 问你」）、`PlanCard.tsx`（放进它的面板） | `components/chat/PermissionDock.tsx`、`PermissionCard.tsx`（`PermissionActions`）、`FormDock.tsx`、`FormFieldControl.tsx`、`chat/composer/ui/ComposerFloatingPanel.tsx` |
+| `src/retainnote/ai/panel/ModelMenu.tsx`（`EffortMenu`、模型按钮和选模型的框）、`AskAlso.tsx`（选 AI 的按钮） | `components/chat/ModelControls.tsx`、`components/model-picker/ModelPickerList.tsx` |
+| `src/retainnote/ai/panel/AiPanel.tsx`（面板顶栏：标题和下面一行灰字、右边的图标按钮、用了多少上下文的圆圈） | `components/layout/Header.tsx`、`HeaderSessionActionsMenuItems.tsx`、`HeaderContextUsage.tsx`、`headerIconButtonClass.ts` |
+| `src/retainnote/ai/panel/Welcome.tsx`（还没说话时） | `components/chat/ChatEmptyState.tsx`、`DraftPresetChips.tsx` |
+| `src/retainnote/ai/panel/RetryNotice.tsx`（等待重试） | `components/chat/StatusRow.tsx`、`message/parts/WorkingPlaceholder.tsx` 的重试那一行 |

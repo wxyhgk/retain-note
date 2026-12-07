@@ -689,12 +689,12 @@ export function CardSlot({ id, props, children, gate }: { id: string; props: Slo
 }
 
 /** A question's card in its slot (`ai.card.question`), answered by a plugin's drawing only as the author presses in it. */
-export function QuestionCard({ item, docked = false }: { item: Extract<ConversationItem, { kind: 'question' }>; docked?: boolean }) {
+export function QuestionCard({ item, docked = false, place }: { item: Extract<ConversationItem, { kind: 'question' }>; docked?: boolean; place?: string }) {
 	const { actions, conversation } = useItems();
 	const gate = useRef(trustedGate()).current;
 	return (
 		<CardSlot id="ai.card.question" gate={gate} props={questionProps(item, conversation?.id ?? null, actions, gate)}>
-			<Question item={item} docked={docked} />
+			<Question item={item} docked={docked} place={place} />
 		</CardSlot>
 	);
 }
