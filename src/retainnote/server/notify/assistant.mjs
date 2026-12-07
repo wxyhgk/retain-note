@@ -68,6 +68,8 @@ export class Assistant {
 	#unput = [];
 	/** The inbox items put in the conversation (or kept for it) already: each put once. */
 	#put = new Set();
+	/** What came to 消息 being put in the conversation now. */
+	#putting = new Set();
 	/** Stops following the inbox. */
 	#unsubscribe = () => {};
 	/** @type {Map<string, AssistantChannel>} */
@@ -97,7 +99,10 @@ export class Assistant {
 		if (inbox) {
 			this.#unsubscribe = inbox.subscribe((event) => {
 				if (event.type !== 'added') return;
-				void this.#putNotice(event.item).catch((error) => console.warn(`[retainnote] assistant: ${error instanceof Error ? error.message : error}`));
+				const putting = this.#putNotice(event.item)
+					.catch((error) => console.warn(`[retainnote] assistant: ${error instanceof Error ? error.message : error}`))
+					.finally(() => this.#putting.delete(putting));
+				this.#putting.add(putting);
 			});
 		}
 	}
@@ -105,6 +110,11 @@ export class Assistant {
 	/** No longer following the inbox. */
 	stop() {
 		this.#unsubscribe();
+	}
+
+	/** Once what has come to 消息 so far is put in the conversation, or kept for it (each reads the settings first). */
+	async settled() {
+		while (this.#putting.size) await Promise.all(this.#putting);
 	}
 
 	/** The conversation kept (said in `qqBot` before 2026-12-04). */

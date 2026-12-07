@@ -29,6 +29,12 @@ export function showToast(message: string, options: boolean | ToastOptions = fal
 	}
 	if (error) queued = null;
 	const inPlace = Boolean((ongoing && now?.ongoing === ongoing) || (merge && now?.merge === merge));
+	// One with a button put aside by another with a button (整理好了… 打开, then the page open merged with what the AI
+	// wrote in it, 查看): shown again after it, not lost.
+	if (!error && !inPlace && (action || links?.length) && (now?.action || now?.links?.length)) {
+		const { round: _round, version: _version, ...aside } = now;
+		queued = aside;
+	}
 	toasts.set({ shown: { round: inPlace ? now!.round : ++round, message, error, action, ongoing, ...(links?.length ? { links } : {}), ...(merge ? { merge, version: inPlace ? (now!.version ?? 0) + 1 : 0 } : {}) } });
 }
 

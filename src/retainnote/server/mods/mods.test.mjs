@@ -127,8 +127,15 @@ test('as a capability: reads free, a change asked of the author first, its card 
 
 	allow = true;
 	const written = registry.invoke('mods.write', { name: 'save-note', files: { 'retainnote.ts': ENTRY, 'look.css': '' }, note: '加按钮' }, context);
-	// The page says how it loaded it.
-	setTimeout(async () => mods.report({ name: 'save-note', hash: (await mods.list())[0].hash, state: 'active' }), 50);
+	// The page says how it loaded it, once it is there: its files all written and kept as a version, which a busy machine
+	// (the whole suite at once) can take longer than a fixed wait to do (reported before, the report threw, or named the
+	// files half written, and the write waited in vain).
+	void (async () => {
+		for (const until = Date.now() + 10_000; Date.now() < until; await new Promise((resolve) => setTimeout(resolve, 20))) {
+			const [mod] = await mods.list();
+			if (mod?.version) return mods.report({ name: 'save-note', hash: mod.hash, state: 'active' });
+		}
+	})();
 	const result = await written;
 	assert.equal(result.version, 1);
 	assert.equal(result.page.state, 'active');

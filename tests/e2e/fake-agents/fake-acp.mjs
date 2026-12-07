@@ -12,6 +12,7 @@ import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { Readable, Writable } from 'node:stream';
+import { fileURLToPath } from 'node:url';
 
 const require = createRequire(new URL('../../../package.json', import.meta.url));
 const { agent, ndJsonStream, PROTOCOL_VERSION, RequestError } = await import(require.resolve('@agentclientprotocol/sdk'));
@@ -401,13 +402,23 @@ const app = agent({ name: 'fake' })
 			await words('agent_message_chunk', told);
 			return { stopReason: 'end_turn' };
 		}
-		// 整理成笔记: the note made where it works (blog/), under the page it was told (as create_page would), the
-		// conversation it was given counted.
+		// 整理成笔记: the note made as it was told, by the `retainnote` command (the panel's RetainNote MCP only reads; an
+		// AI's conversation works in its own empty folder, not in blog/), under the page it was told, the conversation it
+		// was given counted. This repository's command, and only into a browser test's notes (RETAINNOTE_BLOG_DIR): a test
+		// of the conversations alone has none, and the command would find the author's.
 		if (said.includes('整理成一篇笔记')) {
 			const parent = /parent 是 (\S+?)（/u.exec(said)?.[1];
-			const { mkdirSync } = await import('node:fs');
-			mkdirSync(join(process.cwd(), 'organized-note'), { recursive: true });
-			writeFileSync(join(process.cwd(), 'organized-note', 'index.md'), `---\ntitle: 'HF 推导笔记'\n${parent ? `parent: ${parent}\n` : ''}draft: true\n---\n\n## 问题\n\n整理了 ${(said.match(/^【作者】/gmu) ?? []).length} 句话。\n`);
+			const body = `## 问题\n\n整理了 ${(said.match(/^【作者】/gmu) ?? []).length} 句话。\n`;
+			if (process.env.RETAINNOTE_BLOG_DIR) {
+				const { execFile } = await import('node:child_process');
+				const command = fileURLToPath(new URL('../../../bin/retainnote', import.meta.url));
+				const args = ['create-page', '--title', 'HF 推导笔记', '--slug', 'organized-note', '--body', body, ...(parent ? ['--parent', parent] : [])];
+				const failed = await new Promise((resolve) => execFile(command, args, { env: process.env, encoding: 'utf8' }, (error, _stdout, stderr) => resolve(error ? stderr || error.message : '')));
+				if (failed) {
+					await words('agent_message_chunk', `出错：${failed}`);
+					return { stopReason: 'end_turn' };
+				}
+			}
 			await words('agent_message_chunk', '新页面是《HF 推导笔记》。');
 			return { stopReason: 'end_turn' };
 		}
