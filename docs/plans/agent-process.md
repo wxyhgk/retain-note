@@ -53,7 +53,7 @@ Claude Code、Codex 这些 AI 本身已经是子进程（ACP 适配器），但�
 | A4 | 会话关联页面：`articles.list()`、`articleFolder()`、`repositories` | `routes/conversations.mjs` | 同 A3 |
 | A5 | 页面标题 `articleTitle(slug)` | 主进程注入 | 本来就是读文件，AI 进程自己读 |
 | A6 | 程序的环境 `programEnv`（含 `RETAINNOTE_URL`） | 主进程注入 | AI 进程启动时拿到主进程地址，自己拼 |
-| A7 | 对话文件的投递：`files`（`FileRepository`）、`drive` | `ai/assemble.mjs` → `conversationFilesCapability` | 这两个是读写磁盘的类，AI 进程自己造一份；**要核对**它们有没有进程内的状态或缓存 |
+| A7 | 对话文件的投递：`files`（`FileRepository`）、`drive` | `ai/assemble.mjs` → `conversationFilesCapability`、`panelConversations` | 这两个是读写磁盘的类，没有进程内的状态或缓存（已核对），AI 进程自己造一份 |
 | A8 | 设置：`AgentSettings`、`AiSettings`、`LocaleSettings`、`AppearanceSettings`、`PluginSettings`、`EmbeddingSettings` | 主进程造好注入 | AI 进程自己造。这些类每次都读文件、不缓存，可以两边各一份；但写要加跨进程锁（见下「共享的文件」） |
 
 ### 主进程 → AI 进程
@@ -74,7 +74,10 @@ Claude Code、Codex 这些 AI 本身已经是子进程（ACP 适配器），但�
 ## 共享的文件
 
 - **设置文件**（笔记文件夹里的 `.retainnote-settings.json`）：`packages/kernel/settings-file.mjs` 的 `updateSettings` 是「读 → 改 → 写临时文件 → 改名」，排队只在本进程里排。两个进程同时改，后写的会盖掉先写的改动。`retainnote` 命令本来就是另一个进程，这个问题现在就有，只是少见。**第 1 期先加跨进程锁**（锁文件，`O_EXCL` 建、写完删，进程死了留下的旧锁按 pid 判断清掉）。
-- **`chats/` 下的文件**：每个文件只有一边写就没事，**要逐个核对**：`drafts.json`（`author-prefs`，主进程）、`to-review.json`（主进程）、`library.json`、`chat-filing.json`、`delegations.json`、`automations.json` 和各对话（AI 进程）。
+- **`chats/` 下的文件**：每个文件只有一边写（已核对）：
+  - 主进程：`drafts.json`（`author-prefs`）、`to-review.json`。
+  - AI 进程：各对话的 `conversation.json`、`index.md` 和 `order.json`（`ChatStore`），`library.json`、`chat-filing.json`、`delegations.json`、`automations.json`、`notices.json`、`memory-history.json`、`answer-folds.json`、`welcome-suggestions.json`，以及简报、论文推荐、记忆整理各自的文件夹。
+  - 简报、论文推荐、记忆整理会读页面（`blog/*/index.md`），但不写页面，不用跨进程。
 - **`.retainnote-cache/` 下**：`turn-checkpoints/`、`ai-usage.jsonl`、`acp-agents/`、`answers/` 归 AI 进程；`app-checkpoints/`、`tasks.json`、`remote/`、`collab/` 归主进程。
 
 ## AI 进程怎么起、怎么活
