@@ -28,7 +28,7 @@ test('asked, it answers with the Markdown alone, in a session of its own, anothe
 	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env });
 	t.after(async () => {
 		sessions.closeAll();
-		await rm(cwd, { recursive: true, force: true });
+		await rm(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
 	});
 	let started = 0;
 	// Told what it helps change as the sessions' tell says (the host's), unless given its own.
@@ -58,7 +58,7 @@ test('once: asked in a session of its own that only reads, closed after; what it
 	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env });
 	t.after(async () => {
 		sessions.closeAll();
-		await rm(cwd, { recursive: true, force: true });
+		await rm(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
 	});
 	const envs = [];
 	const inline = new InlineAi({

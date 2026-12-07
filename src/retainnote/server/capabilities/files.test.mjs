@@ -18,7 +18,7 @@ import { CapabilityRegistry } from './registry.mjs';
 
 async function fixture(t) {
 	const root = await mkdtemp(join(tmpdir(), 'retainnote-attachment-'));
-	t.after(() => rm(root, { recursive: true, force: true }));
+	t.after(() => rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
 	const page = join(root, 'chats', 'chat-20261127-120000', 'index.md');
 	const items = [];
 	const session = { page, addItem: (item) => items.push(item) };
@@ -133,7 +133,7 @@ test('[FILE-02] the attachment route resolves only registered files in the reque
 		conversations.closeAll();
 		server.closeAllConnections();
 		await new Promise((resolve) => server.close(resolve));
-		await rm(root, { recursive: true, force: true });
+		await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
 	});
 
 	async function saved(step) {

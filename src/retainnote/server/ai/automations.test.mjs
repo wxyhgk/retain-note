@@ -18,7 +18,7 @@ const at = (year, month, day, hour = 0, minute = 0) => new Date(year, month - 1,
 
 async function folder(t) {
 	const root = await mkdtemp(join(tmpdir(), 'automations-'));
-	t.after(() => rm(root, { recursive: true, force: true }));
+	t.after(() => rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
 	return root;
 }
 

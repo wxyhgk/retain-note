@@ -117,7 +117,7 @@ test('a conversation given the RetainNote’s tell is told where the author is s
 	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, tell: retainnoteTell });
 	t.after(async () => {
 		sessions.closeAll();
-		await rm(cwd, { recursive: true, force: true });
+		await rm(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
 	});
 	const session = await sessions.start({ agent, cwd, env: { PATH: process.env.PATH } });
 	const where = { article: { title: '方法', path: 'method/index.md', brief: null } };
@@ -154,7 +154,7 @@ test('a conversation’s goal (/goal): told with each thing said, paused told so
 	let sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, store, tell: retainnoteTell });
 	t.after(async () => {
 		sessions.closeAll();
-		await rm(cwd, { recursive: true, force: true });
+		await rm(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
 	});
 	const answered = (session) =>
 		new Promise((resolve) => {
@@ -197,7 +197,7 @@ test('the AI in the editor is told it helps change a note of 计算化学手记,
 
 test('a conversation’s page as an article’s draft: what the author said in ```ask blocks, the pictures after, the answers as they came', async (t) => {
 	const root = await mkdtemp(join(tmpdir(), 'retainnote-agents-'));
-	t.after(() => rm(root, { recursive: true, force: true }));
+	t.after(() => rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
 	const store = new ChatStore(join(root, 'chats'), { page: retainnoteChatPage });
 	const record = { id: store.newId(), title: '几块', created: '2026-11-20T10:00:00.000Z' };
 	await store.append(record, [

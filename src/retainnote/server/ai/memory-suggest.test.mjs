@@ -54,7 +54,7 @@ async function setUp(t, { settings = {}, minInterval } = {}) {
 	const sessions = new AgentSessions({ binFolder: join(folder, 'none'), env: process.env, afterTurn: (session, turn) => finding.push(memory.afterTurn(session, turn)) });
 	t.after(async () => {
 		sessions.closeAll();
-		await rm(folder, { recursive: true, force: true });
+		await rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
 	});
 	/** `text` said in `session` (a new conversation if none): the suggestions found after it. */
 	const say = async (text, session = null) => {

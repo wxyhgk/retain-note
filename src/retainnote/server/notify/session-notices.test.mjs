@@ -28,7 +28,7 @@ async function setUp(t) {
 		sessions.closeAll();
 		notices.stop();
 		notifier.stop();
-		await rm(folder, { recursive: true, force: true });
+		await rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
 	});
 	const start = (options = {}) => sessions.start({ agent, cwd: folder, env: { PATH: process.env.PATH }, ...options });
 	return { got, automating, start };

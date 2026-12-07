@@ -293,8 +293,8 @@ test('clip_url: the article made a draft page under its parent, linked from it, 
 		delete process.env.RETAINNOTE_BLOG_DIR;
 		delete process.env.RETAINNOTE_NOTES_DIR;
 		delete process.env.RETAINNOTE_WEB_ALLOW_LOCAL;
-		await rm(blog, { recursive: true, force: true });
-		await rm(notes, { recursive: true, force: true });
+		await rm(blog, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+		await rm(notes, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
 	});
 	await new ArticleRepository(blog).create({ slug: 'reading', title: '读过的' });
 	const ops = createRetainNoteOps({ root: blog });
@@ -350,7 +350,7 @@ test('in a conversation, a link said alone is read before the agent is told it, 
 	t.after(async () => {
 		delete process.env.RETAINNOTE_WEB_ALLOW_LOCAL;
 		sessions.closeAll();
-		await rm(cwd, { recursive: true, force: true });
+		await rm(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
 	});
 	// The stand-in for Claude Code: says back what it was told.
 	const agent = { id: 'claude', name: 'Claude', acp: fileURLToPath(new URL('../../../../tests/e2e/fake-agents/claude-agent-acp', import.meta.url)) };

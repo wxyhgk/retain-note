@@ -35,7 +35,7 @@ test('问问: a question beside a conversation, told the whole of it and the wor
 	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env });
 	t.after(async () => {
 		sessions.closeAll();
-		await rm(cwd, { recursive: true, force: true });
+		await rm(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
 	});
 	const env = { PATH: process.env.PATH };
 	const main = await sessions.start({ agent, cwd, env });
@@ -115,7 +115,7 @@ test('让另一个 AI 看看: an answer looked at in a session that only reads, 
 	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env });
 	t.after(async () => {
 		sessions.closeAll();
-		await rm(cwd, { recursive: true, force: true });
+		await rm(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
 	});
 	const env = { PATH: process.env.PATH };
 	const main = await sessions.start({ agent, cwd, env });
