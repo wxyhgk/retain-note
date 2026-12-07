@@ -1,0 +1,84 @@
+/*
+ * 设置 › AI › 用量's charts (usage/: Trend, Activity, TimeOfDay). From Kettu's usage.css (src/renderer/src/features/usage/
+ * usage.css: the plot, the legend, the heatmap, the hours), set in the RetainNote's scale (design.css): its lines,
+ * fills, corners and type (nothing under 12px), its series and heat colours. Light and dark alike from the tokens.
+ */
+.rn-usage-card { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-lg); }
+.rn-usage-empty { display: grid; place-items: center; min-height: 96px; margin: 0; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+
+/* The legend: each series a swatch, its name and its total; pressed off, faded. */
+.rn-usage-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; min-width: 0; }
+.rn-usage-legend-item { display: inline-flex; flex: none; align-items: center; gap: 6px; max-width: 100%; height: var(--retainnote-h-xs); margin: 0 -6px; padding: 0 6px; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); white-space: nowrap; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease), opacity var(--retainnote-dur-fast) var(--retainnote-ease); }
+button.rn-usage-legend-item { cursor: pointer; }
+button.rn-usage-legend-item:hover { background: var(--retainnote-hover); }
+.rn-usage-legend-item:focus-visible { outline: 2px solid var(--retainnote-select-edge); outline-offset: 1px; }
+.rn-usage-legend-item > i { flex: none; width: 8px; height: 8px; border-radius: 2px; }
+.rn-usage-legend-item > b { font-weight: 500; color: rgb(var(--black)); font-variant-numeric: tabular-nums; }
+.rn-usage-legend-item[aria-pressed='false'] { opacity: 0.45; }
+.rn-usage-legend-average { display: inline-flex; flex: none; align-items: center; gap: 6px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); white-space: nowrap; }
+.rn-usage-legend-average > i { width: 12px; border-top: 1.5px dashed rgb(var(--gray-dark)); opacity: 0.6; }
+
+/* The trend's plot: the SVG fills it, drawn as it is measured. */
+.rn-usage-plot { position: relative; height: 208px; border-radius: var(--retainnote-radius-sm); outline: none; }
+.rn-usage-plot:focus-visible { box-shadow: 0 0 0 2px var(--retainnote-select-edge); }
+.rn-usage-plot > svg { position: absolute; inset: 0; overflow: visible; }
+.rn-usage-weekend { fill: var(--retainnote-card); }
+.rn-usage-base { stroke: var(--retainnote-line-strong); }
+.rn-usage-grid { stroke: var(--retainnote-line); }
+.rn-usage-label { fill: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; }
+.rn-usage-hover { fill: var(--retainnote-hover); }
+.rn-usage-average { fill: none; stroke: rgb(var(--gray-dark)); stroke-width: 1.5; stroke-dasharray: 4 3; opacity: 0.55; pointer-events: none; }
+.rn-usage-now { pointer-events: none; }
+.rn-usage-now line { stroke: rgb(var(--gray)); stroke-dasharray: 2 3; }
+.rn-usage-now text { fill: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.rn-usage-peak { fill: rgb(var(--black)); font-size: var(--retainnote-fs-caption); font-weight: 600; font-variant-numeric: tabular-nums; pointer-events: none; }
+
+/* Under a chart: what it comes to, a line of short facts. */
+.rn-usage-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.rn-usage-foot b { font-weight: 500; color: rgb(var(--gray-dark)); font-variant-numeric: tabular-nums; }
+.rn-usage-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
+.rn-usage-swatch[data-weekend] { background: var(--retainnote-card); box-shadow: inset 0 0 0 1px var(--retainnote-line-strong); }
+.rn-usage-swatch[data-band] { background: var(--retainnote-fill-2); }
+
+/* The year: 53 week columns, the months above, three weekdays beside. */
+.rn-usage-heat-legend { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.rn-usage-heat-legend i { width: 10px; height: 10px; border-radius: 2px; }
+.rn-usage-heat-legend i:first-of-type { margin-left: 3px; }
+.rn-usage-heat-legend i:last-of-type { margin-right: 3px; }
+.rn-usage-heat { display: grid; grid-template-columns: 24px minmax(0, 1fr); grid-template-rows: 18px auto; width: 100%; }
+.rn-usage-heat-months { display: grid; grid-row: 1; grid-column: 2; grid-template-columns: repeat(var(--weeks), minmax(0, 1fr)); column-gap: 2px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); line-height: 14px; }
+.rn-usage-heat-months > span { white-space: nowrap; }
+.rn-usage-heat-days { display: grid; grid-row: 2; grid-column: 1; grid-template-rows: repeat(7, minmax(0, 1fr)); row-gap: 2px; align-items: center; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); line-height: 1; }
+.rn-usage-heat-grid { display: grid; grid-row: 2; grid-column: 2; grid-auto-flow: column; grid-template-columns: repeat(var(--weeks), minmax(0, 1fr)); grid-template-rows: repeat(7, auto); gap: 2px; min-width: 0; border-radius: 2px; outline: none; }
+.rn-usage-heat-grid:focus-visible { box-shadow: 0 0 0 2px var(--retainnote-select-edge); }
+.rn-usage-heat-grid i, .rn-usage-heat-legend i { display: block; aspect-ratio: 1; border-radius: 1.5px; background: var(--retainnote-fill-2); }
+.rn-usage-heat-grid i[data-v='1'], .rn-usage-heat-legend i[data-v='1'] { background: var(--retainnote-heat-1); }
+.rn-usage-heat-grid i[data-v='2'], .rn-usage-heat-legend i[data-v='2'] { background: var(--retainnote-heat-2); }
+.rn-usage-heat-grid i[data-v='3'], .rn-usage-heat-legend i[data-v='3'] { background: var(--retainnote-heat-3); }
+.rn-usage-heat-grid i[data-v='4'], .rn-usage-heat-legend i[data-v='4'] { background: var(--retainnote-heat-4); }
+/* A day outside the range keeps its step, in the ink's gray. */
+.rn-usage-heat-grid i[data-out][data-v='1'] { background: rgba(var(--gray), 0.25); }
+.rn-usage-heat-grid i[data-out][data-v='2'] { background: rgba(var(--gray), 0.45); }
+.rn-usage-heat-grid i[data-out][data-v='3'] { background: rgba(var(--gray), 0.65); }
+.rn-usage-heat-grid i[data-out][data-v='4'] { background: rgba(var(--gray), 0.9); }
+.rn-usage-heat-grid i[data-today] { outline: 1px solid rgb(var(--gray-dark)); outline-offset: 1px; }
+.rn-usage-heat-grid i[data-on] { outline: 1.5px solid var(--retainnote-select-edge); outline-offset: 1px; }
+.rn-usage-heat-grid i[data-later] { background: none; box-shadow: inset 0 0 0 1px var(--retainnote-line); }
+
+/* Five facts in rows of three (the settings' column is narrow; Kettu's in one row with lines between). */
+.rn-usage-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 12px; margin: 0; font-size: var(--retainnote-fs-caption); }
+.rn-usage-stats > div { min-width: 0; }
+.rn-usage-stats dt { overflow: hidden; color: rgb(var(--gray)); white-space: nowrap; text-overflow: ellipsis; }
+.rn-usage-stats dd { margin: 2px 0 0; overflow: hidden; color: rgb(var(--black)); font-size: var(--retainnote-fs-ui); font-weight: 600; white-space: nowrap; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.rn-usage-stats small { margin-left: 4px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-weight: 400; }
+
+/* The hours of the day: the busiest nine shaded behind the bars, the busiest in the first series' colour. */
+.rn-usage-hours { display: flex; flex-direction: column; }
+.rn-usage-hours-bars { position: relative; display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); align-items: end; height: 104px; border-bottom: 1px solid var(--retainnote-line-strong); }
+.rn-usage-hours-band { position: absolute; top: 0; bottom: 0; background: var(--retainnote-fill); pointer-events: none; }
+.rn-usage-hours-bar { position: relative; display: flex; align-items: flex-end; justify-content: center; height: 100%; }
+.rn-usage-hours-bar > i { display: block; width: calc(100% - 3px); border-radius: 3px 3px 0 0; background: rgba(var(--gray), 0.55); transition: opacity var(--retainnote-dur-fast) var(--retainnote-ease); }
+.rn-usage-hours-bar[data-peak] > i { background: var(--retainnote-series-1); }
+.rn-usage-hours-bar[data-on] > i { opacity: 0.7; }
+.rn-usage-hours-axis { position: relative; height: 20px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.rn-usage-hours-axis > span { position: absolute; top: 4px; white-space: nowrap; }

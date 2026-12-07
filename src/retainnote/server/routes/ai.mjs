@@ -17,8 +17,10 @@ export function aiRoutes(api, { notesRoot, blogRoot, articles, files, history, m
 	// AI 设置: the page sees no key, only whether there is one.
 	api.get('/ai/settings', () => aiSettings.shown());
 	api.put('/ai/settings', async ({ json }) => aiSettings.set(await json()));
-	// 设置 › AI › 用量: what the conversations used in the last 7 or 30 days (`range`: 7d, 30d), or ever (all).
+	// 设置 › AI › 用量: what the conversations used in the last 7, 30 or 90 days (`range`: 7d, 30d, 90d), or ever (all);
+	// and all of it by the hour, AI and model, for its charts.
 	api.get('/ai/usage', ({ query }) => aiUsage.query(query.get('range') ?? '7d'));
+	api.get('/ai/usage/series', () => aiUsage.series());
 
 	// A shell for the 终端 tab: in the notes' folder, the open article's folder, or the drive.
 	api.post('/terminal', async ({ json }) => {

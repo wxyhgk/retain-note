@@ -409,9 +409,13 @@ ACP 进程启动阶段计时默认关闭。临时诊断时以 `RETAINNOTE_ACP_ST
 ## 设置 › AI 底下的其他几项，和「自动帮你做」
 
 ### 用量
-- **怎么用**：「设置 › AI」左栏底下的「用量」看所有对话一共用了多少：轮数、tokens、花费，按模型、按 AI 分，和一周里什么时候用得多；只算 AI 自己报的。
-- **代码**：`src/retainnote/shell/dialogs/UsageSettings.tsx`；`src/retainnote/server/ai/ai-usage.mjs`；`packages/agents/usage-meter.mjs`
-- **测试**：`tests/e2e/ai-panel.spec.ts`（「设置 › AI › 用量」）；`src/retainnote/server/ai/ai-usage.test.mjs`；`packages/agents/test/usage-meter.test.mjs`
+- **怎么用**：「设置 › AI」左栏底下的「用量」看所有对话一共用了多少：轮数、tokens、花费，按模型、按 AI 分；只算 AI 自己报的。范围 7 天、30 天、90 天、全部，都是整天、今天算最后一天（2026-12-07 起；以前 7 天是到现在为止的 7×24 小时）。右上角选图里算什么（Tokens、轮、花费；花费按用得最多的那种货币算，一般是美元），旁边「导出」。
+  - **趋势**（2026-12-07 起，照 Kettu 的用量页搬来）：按 AI 或按模型叠起来的柱子，每根一小时、一天、一周或一个月（7 天内能按小时，按小时时有「现在」那条线、还没到的小时空着；默认 92 天内按天、两年内按周）。图例写每个 AI / 模型这段时间一共多少，点一下藏起它（至少留一个）；虚线是有用量的那些柱子的平均；按天时周末底色浅一点。悬停或聚焦后用方向键看每根柱子：每个 AI / 模型多少、合计。颜色跟着 AI / 模型走（按它们有史以来的 tokens 排，换范围、换算法颜色不变），8 种以上的并成「其他」（灰色）。手写的 SVG，没用图表库。
+  - **一天里什么时候用**：这段时间按一天里的小时分的柱子，最多的那个小时是蓝色，最多的连续 9 小时底下一块浅灰，下面写最多、最少的小时。替代了以前「周几 × 几点」的格子（周几在下面「这一年」里看）。
+  - **这一年**：近 53 周每天一格（GitHub 那样），颜色按有用量的那些天的四分位分深浅；所选范围以外的日子是灰色的同一档；今天框起来。下面：用过的天、平均每天（按用过的天）、连着用了几天（今天还没用不算断）、最长连续、用得最多的星期几。
+  - **导出**：CSV（表格：合计、每个模型、每个 AI、每个时段一行，每种货币一列花费；防公式注入）或 JSON（再加一天 24 小时的分布），浏览器下载到「下载」文件夹。
+- **代码**：`src/retainnote/shell/dialogs/UsageSettings.tsx`；`src/retainnote/shell/dialogs/usage/`（`model.ts` 分桶、连续天数等纯计算，`Trend.tsx`、`Activity.tsx`、`TimeOfDay.tsx`、`chart.tsx` 悬停框，`export.ts`，`usage.css`）；颜色在 `src/retainnote/design.css`（`--retainnote-series-*`、`--retainnote-heat-*`）；`src/retainnote/server/ai/ai-usage.mjs`（`query` 一段时间的合计，`series` 按服务器本地的小时、AI、模型分好的全部用量：`/api/retainnote/ai/usage/series`）；`packages/agents/usage-meter.mjs`
+- **测试**：`tests/e2e/ai-usage-charts.spec.ts`（写进测试服务器自己的 `.retainnote-cache/ai-usage.jsonl`）；`tests/e2e/ai-panel.spec.ts`（「设置 › AI › 用量」）；`tests/usage-charts.test.ts`；`src/retainnote/server/ai/ai-usage.test.mjs`；`packages/agents/test/usage-meter.test.mjs`
 
 ### 按意思搜
 - **怎么用**：「设置 › AI」左栏底下的「按意思搜」：向量模型和索引。普通语义搜索默认查笔记和资料库；AI 对话仍建立索引，但 Agent 需要明确指定 `chat` 才会检索。

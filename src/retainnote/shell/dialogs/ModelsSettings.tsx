@@ -430,7 +430,7 @@ export function ModelsSettings({ host, card, begin, vision }: { host: ModelsHost
 					</section>
 
 					<section className={pane(USAGE)} data-config-pane={USAGE} aria-label={t('用量')}>
-						<PaneHead icon={<ChartColumnBig className="size-4" aria-hidden />} name={t('用量')} about={`${t('AI 面板的所有对话一共用了多少：轮数、tokens、花费，按模型、按 AI，和一周里什么时候用得多。只算 AI 自己报的。')} ${USAGE_COUNTED()}`} />
+						<PaneHead icon={<ChartColumnBig className="size-4" aria-hidden />} name={t('用量')} about={`${t('AI 面板的所有对话一共用了多少：轮数、tokens、花费，随时间的趋势，按模型、按 AI，一天里什么时候用得多，这一年每天用了多少；能导出成 CSV、JSON。只算 AI 自己报的。')} ${USAGE_COUNTED()}`} />
 						{seen.has(USAGE) && (
 							<section id="settings-ai-usage" data-settings-card={USAGE} className="rounded-lg">
 								<UsageSettings />

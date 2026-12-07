@@ -13,9 +13,8 @@ import { t } from '@blog/i18n/index.mjs';
  * Read whole when asked: a line is about 250 bytes, a few hundred turns a week a few MB a year.
  */
 
-/** The ranges asked for, in days (`all`: since the first line). */
-const RANGES = { '7d': 7, '30d': 30, all: null };
-const DAY = 24 * 3600 * 1000;
+/** The ranges asked for, in local days with today the last (`all`: since the first line). */
+const RANGES = { '7d': 7, '30d': 30, '90d': 90, all: null };
 const COUNTS = ['input', 'output', 'cacheRead', 'cacheWrite'];
 
 /**
@@ -55,18 +54,21 @@ export class AiUsage {
 	}
 
 	/**
-	 * What was used in the last 7 or 30 days, or ever (`all`): the sums, those of the range before (null for `all`), per
+	 * What was used in the last 7, 30 or 90 days, or ever (`all`): the sums, those of the range before (null for `all`), per
 	 * model and per AI (the most tokens first), and the turns by day of the week (Monday first) and hour, in the server's
-	 * time (the author's: the RetainNote runs on their Mac).
+	 * time (the author's: the RetainNote runs on their Mac). The days are whole local days, today the last (since
+	 * 2026-12-07: before, the 7 × 24 hours up to now), so that the sums are those of the trend's bars (UsageSettings.tsx),
+	 * which are days.
 	 * @param {string} range
 	 */
 	async query(range) {
-		if (!Object.hasOwn(RANGES, range)) throw Object.assign(new Error(t('用量的范围只能是 7d、30d 或 all')), { statusCode: 400 });
+		if (!Object.hasOwn(RANGES, range)) throw Object.assign(new Error(t('用量的范围只能是 7d、30d、90d 或 all')), { statusCode: 400 });
 		await this.#writing;
 		const days = RANGES[range];
-		const to = this.now().getTime();
-		const from = days === null ? -Infinity : to - days * DAY;
-		const before = days === null ? null : from - days * DAY;
+		const now = this.now();
+		const to = now.getTime();
+		const from = days === null ? -Infinity : new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1 - days).getTime();
+		const before = days === null ? null : new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1 - 2 * days).getTime();
 		const total = empty();
 		const previous = before === null ? null : empty();
 		const models = new Map();
@@ -75,8 +77,8 @@ export class AiUsage {
 		for (const line of await this.#lines()) {
 			const at = Date.parse(line.at);
 			if (!Number.isFinite(at) || at > to) continue;
-			if (at <= from) {
-				if (previous && at > before) add(previous, line);
+			if (at < from) {
+				if (previous && at >= before) add(previous, line);
 				continue;
 			}
 			add(total, line);
@@ -90,6 +92,32 @@ export class AiUsage {
 		}
 		const listed = (groups) => [...groups.values()].map(finish).sort((a, b) => b.tokens - a.tokens || b.turns - a.turns);
 		return { range, from: Number.isFinite(from) ? new Date(from).toISOString() : null, to: new Date(to).toISOString(), total: finish(total), previous: previous && finish(previous), models: listed(models), agents: listed(agents), hours };
+	}
+
+	/**
+	 * Everything ever used, by the hour (the server's local hour: the browser on the same Mac sums its days from them),
+	 * AI and model: what the trend, the year's days and the hours of the day are drawn from (UsageSettings.tsx), whatever
+	 * the range, so asked once. A few hundred hours a month of a few AIs: far less than the lines.
+	 * @returns {Promise<{ now: string, hours: Array<{ at: number, agent: string, agentName: string, model: string } & Omit<UsageTotal, 'conversations'>> }>}
+	 */
+	async series() {
+		await this.#writing;
+		const to = this.now().getTime();
+		const hours = new Map();
+		for (const line of await this.#lines()) {
+			const at = Date.parse(line.at);
+			if (!Number.isFinite(at) || at > to) continue;
+			// The local hour's start, from the minutes past it (not setMinutes(0): an hour the clocks repeat would land on
+			// the first of the two).
+			const when = new Date(at);
+			const hour = at - (when.getMinutes() * 60_000 + when.getSeconds() * 1000 + when.getMilliseconds());
+			const agent = String(line.agent ?? '');
+			const model = String(line.model ?? '');
+			const sum = group(hours, `${hour}\n${agent}\n${model}`, { at: hour, agent, agentName: String(line.agentName || agent || '?'), model });
+			add(sum, line);
+		}
+		const listed = [...hours.values()].map(finish).map(({ conversations, ...hour }) => hour).sort((a, b) => a.at - b.at);
+		return { now: new Date(to).toISOString(), hours: listed };
 	}
 
 	async #lines() {

@@ -687,3 +687,19 @@ shares or publishes that content is responsible for respecting those licenses.
 emoji 的中文词（`src/retainnote/pages/header/emoji-zh.json`）取自 emojibase-data（<https://github.com/milesj/emojibase>，MIT License，Copyright (c) Miles Johnson），它的中文名和标签来自 Unicode CLDR（Unicode License v3，<https://www.unicode.org/license.txt>）。
 
 emoji 选择器用 npm 包 emoji-mart 5.6.0 和 @emoji-mart/data 1.2.1（<https://github.com/missive/emoji-mart>，MIT License，Copyright (c) Missive），随 RetainNote 安装，不从网上取；emoji 用系统字体画，没有用 Twemoji 的图。
+
+## Kettu
+
+<https://github.com/KettuAI/Kettu>（2026-12-05 的 main，`c60518f7`），GNU Affero General Public License v3.0（<https://www.gnu.org/licenses/agpl-3.0.html>）。作者允许把它的代码拿进 RetainNote。下面这些是照它的代码改写的（每个文件开头写着 `From Kettu: <它里面的路径>`），按 RetainNote 的界面、数据和组件重写；没有拿 `src/renderer/src/components/affect/`（affectUI，另有许可）里的任何东西。
+
+| RetainNote 里的文件 | Kettu 里的来源 |
+|---|---|
+| `src/retainnote/shell/dialogs/usage/model.ts`（本地的天、小时、周、月；趋势的柱子按 AI / 模型叠起来；热力图的四分位、连续天数、最多的星期几；一天里的小时、最忙的 9 小时） | `src/renderer/src/features/usage/model.ts`、`series.ts`（Kettu 按天汇总主机的行，这里用服务器按小时分好的用量） |
+| `src/retainnote/shell/dialogs/usage/Trend.tsx`（趋势图：手写 SVG、图例开关、平均线、周末底色、「现在」线、悬停和方向键） | `src/renderer/src/features/usage/trend.tsx` |
+| `src/retainnote/shell/dialogs/usage/plot.ts`、`chart.tsx`（量尺寸、刻度、圆顶的柱子；悬停框：Kettu 用 Base UI 的 Tooltip，这里是自己的固定定位框） | `src/renderer/src/features/usage/plot.ts`、`chart.tsx` |
+| `src/retainnote/shell/dialogs/usage/Activity.tsx`（近 53 周的热力图和下面的几项） | `src/renderer/src/features/usage/activity.tsx` |
+| `src/retainnote/shell/dialogs/usage/TimeOfDay.tsx`（一天里各小时的柱子） | `src/renderer/src/features/usage/time-of-day.tsx` |
+| `src/retainnote/shell/dialogs/usage/text.ts`（时段、日子、小时的说法） | `src/renderer/src/features/usage/text.ts` |
+| `src/retainnote/shell/dialogs/usage/export.ts`（导出 CSV、JSON，CSV 的转义和防公式注入；Kettu 用桌面的保存框，这里由浏览器下载） | `src/renderer/src/features/usage/export.ts` |
+| `src/retainnote/shell/dialogs/usage/usage.css`（图、图例、热力图、小时图的样式，换成 RetainNote 的颜色和尺寸） | `src/renderer/src/features/usage/usage.css` |
+| `tests/usage-charts.test.ts` | 照上面这些写的测试（Kettu 不测界面） |

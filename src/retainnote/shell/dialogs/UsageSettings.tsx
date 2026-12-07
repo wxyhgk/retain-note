@@ -1,29 +1,22 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Download } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
-import { aiUsage, type UsageRange, type UsageShown, type UsageTotal } from '../../api/client';
+import { Button } from '@retainnote/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@retainnote/ui/dropdown-menu';
+import { aiUsage, aiUsageSeries, type UsageHour, type UsageRange, type UsageShown, type UsageTotal } from '../../api/client';
+import { showToast } from '../../common/toast';
 import { errorText, Status } from './Frame';
-import { Hint } from './settings-parts';
+import { Activity } from './usage/Activity';
+import { downloadUsage, type UsageExportFormat } from './usage/export';
+import { dayCount, dayOf, defaultUnit, mainCurrency, OTHER, periodStarts, rangeOf, seriesOrder, trendBars, trendUnits, type GroupBy, type Metric, type TrendUnit } from './usage/model';
+import { costText, firstDayOfWeek, tokenCount } from './usage/text';
+import { TimeOfDay } from './usage/TimeOfDay';
+import { Trend } from './usage/Trend';
+import './usage/usage.css';
 
-/** Tokens as a Chinese reader counts them: 8,400; 12.3 万; 1.2 亿. */
-export function tokenCount(count: number): string {
-	if (count >= 1e8) return t('{count} 亿', { count: (count / 1e8).toFixed(1) });
-	if (count >= 1e4) return t('{count} 万', { count: (count / 1e4).toFixed(1) });
-	return count.toLocaleString('en-US');
-}
-
-/** What it cost, each currency (US dollars as $); a dash when no agent said. */
-export function costText(cost: Record<string, number>): string {
-	const said = Object.entries(cost).filter(([, amount]) => amount > 0);
-	if (!said.length) return '—';
-	return said
-		.map(([currency, amount]) => {
-			const shown = amount < 0.01 ? '< 0.01' : amount.toFixed(2);
-			return currency === 'USD' ? (amount < 0.01 ? '< $0.01' : `$${shown}`) : `${shown} ${currency}`;
-		})
-		.join(' + ');
-}
+export { costText, tokenCount };
 
 /** How it changed since the range before: ↑ 12%, ↓ 5%; none when there is nothing to compare. */
 function change(now: number, before: number | undefined): string {
@@ -35,53 +28,106 @@ function change(now: number, before: number | undefined): string {
 }
 
 const usd = (total: UsageTotal) => total.cost.USD ?? 0;
-const DAYS = () => [t('一'), t('二'), t('三'), t('四'), t('五'), t('六'), t('日')];
+/** The ranges' days (`all`: since the first hour used). */
+const RANGE_DAYS: Record<UsageRange, number | null> = { '7d': 7, '30d': 30, '90d': 90, all: null };
 
 /** What 用量 counts and where it is kept: said in its ⓘ (ModelsSettings.tsx). */
 export const USAGE_COUNTED = () => t('只算 AI 自己报了用量的轮次，没报的不估。花费是 AI 报的：Claude Code 报它算的；pi 按模型的价格算（没有价格的模型不算）；Codex 不报。记录在 RetainNote 的缓存里（.retainnote-cache/ai-usage.jsonl），不进 git。');
 
 /**
- * 设置 › AI › 用量: what the AI panel's conversations used across them all (server/ai/ai-usage.mjs), in the last 7 or
- * 30 days or ever: the sums against the range before, per model and per AI, and when in the week the AI is asked.
- * Only what the agents said: a turn of one that says nothing is not counted.
+ * 设置 › AI › 用量: what the AI panel's conversations used across them all (server/ai/ai-usage.mjs), in the last 7, 30
+ * or 90 days or ever: the sums against the range before; the trend, stacked by AI or model, by the hour, day, week or
+ * month, in tokens, turns or cost (usage/Trend.tsx); the hours of the day (usage/TimeOfDay.tsx); per model and per AI;
+ * and the year's days (usage/Activity.tsx). The charts are drawn from the server's hours (`aiUsageSeries`), the sums
+ * and tables from its sums for the range. 导出 downloads the range as CSV or JSON (usage/export.ts). Only what the
+ * agents said: a turn of one that says nothing is not counted. After Kettu's usage page (THIRD_PARTY_NOTICES.md).
  */
 export function UsageSettings() {
 	const [range, setRange] = useState<UsageRange>('7d');
 	const [shown, setShown] = useState<UsageShown | null>(null);
+	const [hours, setHours] = useState<UsageHour[] | null>(null);
+	const [metric, setMetric] = useState<Metric>('tokens');
+	const [groupBy, setGroupBy] = useState<GroupBy>('agent');
+	const [chosenUnit, setChosenUnit] = useState<TrendUnit | null>(null);
 	const [status, setStatus] = useState({ text: '', error: false });
 	useEffect(() => {
 		let current = true;
-		aiUsage(range).then(
-			(usage) => current && setShown(usage),
-			(error: unknown) => current && setStatus({ text: errorText(error, t('读不到用量')), error: true }),
-		);
+		const failed = (error: unknown) => current && setStatus({ text: errorText(error, t('读不到用量')), error: true });
+		aiUsage(range).then((usage) => current && setShown(usage), failed);
+		// Again with the range: what was said since it was opened is in.
+		aiUsageSeries().then((series) => current && setHours(series.hours), failed);
 		return () => {
 			current = false;
 		};
 	}, [range]);
+
+	const now = Date.now();
+	const today = dayOf(now);
+	const firstDay = firstDayOfWeek();
+	const dayRange = useMemo(() => rangeOf(RANGE_DAYS[range], today, hours?.[0]?.at ?? null), [range, today, hours]);
+	const units = trendUnits(dayCount(dayRange));
+	const unit = chosenUnit && units.includes(chosenUnit) ? chosenUnit : units.includes(defaultUnit(dayCount(dayRange))) ? defaultUnit(dayCount(dayRange)) : units[0]!;
+	const currency = useMemo(() => mainCurrency(hours ?? []), [hours]);
+	const order = useMemo(() => seriesOrder(hours ?? [], groupBy), [hours, groupBy]);
+	const bars = useMemo(() => trendBars(hours ?? [], periodStarts(dayRange, unit, firstDay), metric, currency, order.of), [hours, dayRange, unit, firstDay, metric, currency, order]);
+	const colorOf = (key: string) => (key === OTHER ? 'var(--retainnote-series-other)' : `var(--retainnote-series-${order.keys.indexOf(key) + 1})`);
+	const nameOf = (key: string) => (key === OTHER ? t('其他') : groupBy === 'agent' ? (order.names.get(key) ?? key) || '?' : key || t('（没说模型）'));
+	const exportAs = (format: UsageExportFormat) => {
+		if (!hours) return;
+		const name = downloadUsage(format, { hours, range: dayRange, unit, firstDay, unknownModel: t('（没说模型）') });
+		showToast(t('已导出 {name}，放在「下载」文件夹里', { name }));
+	};
+
 	const ranges: Array<{ id: UsageRange; label: string }> = [
 		{ id: '7d', label: t('7 天') },
 		{ id: '30d', label: t('30 天') },
+		{ id: '90d', label: t('90 天') },
 		{ id: 'all', label: t('全部') },
 	];
+	const metrics: Array<{ id: Metric; label: string }> = [
+		{ id: 'tokens', label: 'Tokens' },
+		{ id: 'turns', label: t('轮') },
+		{ id: 'cost', label: t('花费') },
+	];
+	const unitNames: Record<TrendUnit, string> = { hour: t('时'), day: t('日'), week: t('周'), month: t('月') };
 	const before = shown?.previous ?? null;
-	const most = shown ? Math.max(1, ...shown.hours.flat()) : 1;
 	return (
 		<div id="usage-settings" className="flex flex-col gap-6">
-			<div className="flex gap-1.5" role="radiogroup" aria-label={t('范围')}>
-				{ranges.map((each) => (
-					<button
-						key={each.id}
-						type="button"
-						role="radio"
-						data-range={each.id}
-						aria-checked={range === each.id}
-						className={cn('h-8 min-w-16 rounded-md border border-input px-3 text-(length:--retainnote-fs-ui) text-muted-foreground transition-colors hover:bg-(--retainnote-hover)', range === each.id && 'border-foreground font-medium text-foreground')}
-						onClick={() => setRange(each.id)}
-					>
-						{each.label}
-					</button>
-				))}
+			<div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+				<div className="flex gap-1.5" role="radiogroup" aria-label={t('范围')}>
+					{ranges.map((each) => (
+						<button
+							key={each.id}
+							type="button"
+							role="radio"
+							data-range={each.id}
+							aria-checked={range === each.id}
+							className={cn('h-8 min-w-14 rounded-md border border-input px-3 text-(length:--retainnote-fs-ui) text-muted-foreground transition-colors hover:bg-(--retainnote-hover)', range === each.id && 'border-foreground font-medium text-foreground')}
+							onClick={() => setRange(each.id)}
+						>
+							{each.label}
+						</button>
+					))}
+				</div>
+				<div className="ml-auto flex items-center gap-2">
+					<Choice<Metric> label={t('图里算什么')} name="metric" choices={metrics} chosen={metric} onChoose={setMetric} />
+					<DropdownMenu>
+						<DropdownMenuTrigger asChild>
+							<Button type="button" variant="outline" size="sm" id="usage-export" disabled={!hours}>
+								<Download aria-hidden />
+								{t('导出')}
+							</Button>
+						</DropdownMenuTrigger>
+						<DropdownMenuContent align="end" className="min-w-44">
+							<DropdownMenuItem data-export="csv" onSelect={() => exportAs('csv')}>
+								{t('导出 CSV（表格）')}
+							</DropdownMenuItem>
+							<DropdownMenuItem data-export="json" onSelect={() => exportAs('json')}>
+								{t('导出 JSON（完整统计）')}
+							</DropdownMenuItem>
+						</DropdownMenuContent>
+					</DropdownMenu>
+				</div>
 			</div>
 			{shown && (
 				<>
@@ -106,6 +152,41 @@ export function UsageSettings() {
 							{t('输入 {input} · 输出 {output} · 缓存读 {cacheRead} · 缓存写 {cacheWrite}', { input: tokenCount(shown.total.input), output: tokenCount(shown.total.output), cacheRead: tokenCount(shown.total.cacheRead), cacheWrite: tokenCount(shown.total.cacheWrite) })}
 						</p>
 					)}
+				</>
+			)}
+			{hours && (
+				<>
+					<Trend
+						unit={unit}
+						bars={bars}
+						order={order.keys}
+						nameOf={nameOf}
+						colorOf={colorOf}
+						metric={metric}
+						currency={currency}
+						now={now}
+						firstDay={firstDay}
+						controls={
+							<>
+								<Choice<GroupBy>
+									label={t('按什么分')}
+									name="group"
+									choices={[
+										{ id: 'agent', label: t('按 AI') },
+										{ id: 'model', label: t('按模型') },
+									]}
+									chosen={groupBy}
+									onChoose={setGroupBy}
+								/>
+								<Choice<TrendUnit> label={t('每根柱子')} name="unit" choices={units.map((id) => ({ id, label: unitNames[id] }))} chosen={unit} onChoose={setChosenUnit} />
+							</>
+						}
+					/>
+					<TimeOfDay hours={hours} metric={metric} currency={currency} range={dayRange} />
+				</>
+			)}
+			{shown && (
+				<>
 					<UsageTable
 						id="usage-models"
 						title={t('按模型')}
@@ -113,37 +194,31 @@ export function UsageSettings() {
 						rows={shown.models.map((each) => ({ key: `${each.agent}/${each.name}`, name: each.name, note: each.agent, total: each }))}
 					/>
 					<UsageTable id="usage-agents" title={t('按 AI')} column="AI" rows={shown.agents.map((each) => ({ key: each.name, name: each.name, note: '', total: each }))} />
-					<section className="flex flex-col gap-2">
-						<h3 className="flex items-center gap-1 text-(length:--retainnote-fs-ui) font-medium text-foreground">
-							{t('什么时候用')}
-							<Hint text={t('每格一小时，颜色越深轮数越多')} />
-						</h3>
-						<div id="usage-hours" className="grid grid-cols-[1.25rem_repeat(24,minmax(0,1fr))] gap-[2px] text-(length:--retainnote-fs-caption) text-muted-foreground">
-							<span />
-							{Array.from({ length: 24 }, (_, hour) => (
-								<span key={hour} className="text-center whitespace-nowrap tabular-nums">
-									{hour % 6 === 0 ? hour : ''}
-								</span>
-							))}
-							{shown.hours.map((row, day) => [
-								<span key={`day-${day}`} className="leading-[14px]">
-									{DAYS()[day]}
-								</span>,
-								...row.map((count, hour) => (
-									<span
-										key={`${day}-${hour}`}
-										data-count={count}
-										className="h-3.5 rounded-xs text-foreground"
-										title={t('周{day} {hour} 时：{count} 轮', { day: DAYS()[day], hour, count })}
-										style={{ background: count ? `color-mix(in srgb, currentColor ${Math.round(15 + (85 * count) / most)}%, transparent)` : 'var(--retainnote-hover)' }}
-									/>
-								)),
-							])}
-						</div>
-					</section>
 				</>
 			)}
+			{hours && <Activity hours={hours} metric={metric} currency={currency} range={dayRange} today={today} firstDay={firstDay} />}
 			<Status id="usage-status" {...status} />
+		</div>
+	);
+}
+
+/** A few choices side by side, one chosen (a radio group): what the charts count, what the bars are stacked by and per. */
+function Choice<T extends string>({ label, name, choices, chosen, onChoose }: { label: string; name: string; choices: Array<{ id: T; label: ReactNode }>; chosen: T; onChoose(id: T): void }) {
+	return (
+		<div role="radiogroup" aria-label={label} data-choice={name} className="inline-flex h-7 items-center gap-0.5 rounded-md border border-input p-0.5">
+			{choices.map((each) => (
+				<button
+					key={each.id}
+					type="button"
+					role="radio"
+					data-value={each.id}
+					aria-checked={chosen === each.id}
+					className={cn('h-full min-w-8 rounded-sm px-2 text-(length:--retainnote-fs-caption) whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground', chosen === each.id && 'bg-(--retainnote-selected) font-medium text-foreground')}
+					onClick={() => onChoose(each.id)}
+				>
+					{each.label}
+				</button>
+			))}
 		</div>
 	);
 }
