@@ -587,9 +587,9 @@
 - **测试**：`tests/e2e/chat-manager.spec.ts`、`tests/e2e/chat-multiselect.spec.ts`（多选、框选，WebKit 里也跑：`chat-multiselect-webkit.spec.ts`）、`tests/chat-shelf.test.ts`
 
 ### 每个对话现在怎样
-- **怎么用**：左边列表和对话管理里，每个对话写着「等你批准」「等你回答」「在做」「失败」「做完了没看」，别的时候写最后说话的时间（找到的结果写它在哪个文件夹）；文件夹的小点是里面最要紧的那个；这些对话都在「要你处理」里，最要紧的在上。
-- **代码**：`src/retainnote/shell/chat-status.ts`、`chat-seen.ts`、`chat-ui.tsx`（`StatusWords`、`Dot`）
-- **测试**：`tests/e2e/chat-list-status.spec.ts`
+- **怎么用**：左边列表和对话管理里，每个对话写着「等你批准」「等你回答」「在做」「失败」「做完了没看」，别的时候写最后说话的时间（找到的结果写它在哪个文件夹）；定时任务没找到新东西的那一轮（回答以 `[quiet]` 开头）不算「做完了没看」，找到了的照样算，直到你打开它；文件夹的小点是里面最要紧的那个；这些对话都在「要你处理」里，最要紧的在上。
+- **代码**：`src/retainnote/shell/chat-status.ts`（`lastTurn.quiet`：`packages/agents/progress.mjs`）、`chat-seen.ts`、`chat-ui.tsx`（`StatusWords`、`Dot`）
+- **测试**：`tests/e2e/chat-list-status.spec.ts`、`tests/chat-status.test.ts`
 
 ### 改名、置顶、归档、删除
 - **怎么用**：左边列表里右键：重命名（也可以 F2、双击）、置顶、移到…、归档、在对话管理中显示、删除；左边列表和对话管理里都能一次对选中的好几个做（见上）。删除和归档后下面有「撤销」，过一会儿才真删（一起删的几个一起撤销）。置顶的在左边「置顶」里；归档的只在对话管理的「已归档」里（归档的文件夹点进去看里面的）。

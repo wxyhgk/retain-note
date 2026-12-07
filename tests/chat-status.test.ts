@@ -28,6 +28,12 @@ test('a conversation’s line: what it waits for first, then at work; a failure 
 	assert.equal(chatStatus(chat({ state: 'failed' }), 3000), 'failed');
 	// Kept before turns were (no record): nothing to date it by.
 	assert.equal(chatStatus(chat({ state: 'saved', lastTurn: null }), 0), null);
+	// A scheduled task's run that found nothing ([quiet]): not unseen; one that found something still is till looked at.
+	assert.equal(chatStatus(chat({ state: 'idle', lastTurn: { ended: 'done', endedAt: 2000, automated: true, quiet: true } }), 1000), null);
+	assert.equal(chatStatus(chat({ state: 'idle', lastTurn: { ended: 'done', endedAt: 2000, quiet: true } }), 1000), null);
+	assert.equal(chatStatus(chat({ state: 'idle', lastTurn: { ended: 'done', endedAt: 2000, automated: true } }), 1000), 'unseen');
+	assert.equal(chatStatus(chat({ state: 'idle', lastTurn: { ended: 'done', endedAt: 2000, automated: true } }), 3000), null);
+	assert.equal(chatStatus(chat({ state: 'idle', lastTurn: { ended: 'failed', endedAt: 2000, automated: true } }), 1000), 'failed');
 });
 
 test('a folder’s dot: the most urgent of those in it', () => {
@@ -50,6 +56,11 @@ test('those in memory put over those listed: the same list when nothing changed;
 	assert.equal(running.chats[0], listed[0]);
 	assert.equal(mergeLive(listed, [chat({ id: 'new', onPage: true })]).unknown, true);
 	assert.equal(mergeLive(listed, [chat({ id: 'new', onPage: false })]).unknown, false);
+	// Its turn found quiet once its answer was marked so: the line changes too.
+	const ended = [chat({ id: 'q', state: 'idle', lastTurn: { ended: 'done', endedAt: 5 } })];
+	const quiet = mergeLive(ended, [chat({ id: 'q', state: 'idle', lastTurn: { ended: 'done', endedAt: 5, quiet: true } })]);
+	assert.equal(quiet.changed, true);
+	assert.equal(quiet.chats[0]!.lastTurn?.quiet, true);
 });
 
 test('opened again where it was read: the row it was left at, when it is there and nothing came since', () => {
