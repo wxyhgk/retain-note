@@ -301,7 +301,7 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 				files: { articleFolder: (slug) => articleBundlePaths(blogRoot, slug).directory, inside: resolveInside, writeText: atomicWriteText },
 				logger: server.config.logger,
 				// What a plugin tells the author of itself (a calculation over: plugins/job), as the RetainNote's other notices.
-				notify: (notice) => ai.parts.notifier.send(notice),
+				notify: (notice) => ai.notify(notice),
 				articleTitle,
 			}, { warn: (message) => server.config.logger.warn(`[retainnote] ${message}`), disabled, capabilities: capabilities }));
 			// A page app's file changed: its windows load it again (a project app's own server does that for it).
@@ -508,6 +508,8 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 				aiSettings,
 				agentSettings,
 				...ai.parts,
+				aiEvents: ai.events,
+				aiSide: ai,
 				capabilities,
 				capabilityAudit,
 				capabilitySettings,

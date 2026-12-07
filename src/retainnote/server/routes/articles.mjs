@@ -16,9 +16,9 @@ import { articleGlance, headingAnchors } from '@blog/markdown/articles/heading-a
  * its place in the tree of pages, its other names, its history, its library,
  * what links to it, what would be wrong with it once published, and git.
  * @param {import('../api.mjs').RetainNoteApi} api
- * @param {Pick<import('./index.mjs').RetainNote, 'site' | 'blogRoot' | 'articles' | 'databases' | 'aiColumns' | 'articleFilesText' | 'history' | 'manager' | 'articleGit' | 'library' | 'codeFiles' | 'watcher' | 'appChanges' | 'notesIndex' | 'templates' | 'semantic' | 'conversations' | 'chatDigest' | 'chatLibrary' | 'inbox' | 'toReview' | 'appearanceSettings' | 'authorPrefs' | 'devicesHere' | 'openPage' | 'mods' | 'liveArticles'>} retainnote
+ * @param {Pick<import('./index.mjs').RetainNote, 'site' | 'blogRoot' | 'articles' | 'databases' | 'aiColumns' | 'articleFilesText' | 'history' | 'manager' | 'articleGit' | 'library' | 'codeFiles' | 'watcher' | 'appChanges' | 'notesIndex' | 'templates' | 'semantic' | 'aiEvents' | 'toReview' | 'appearanceSettings' | 'authorPrefs' | 'devicesHere' | 'openPage' | 'mods' | 'liveArticles'>} retainnote
  */
-export function articleRoutes(api, { site, blogRoot, articles, databases: sharedDatabases, aiColumns, articleFilesText, history, manager, articleGit, library, codeFiles, watcher, appChanges, notesIndex, templates, semantic, conversations, chatDigest, chatLibrary, inbox, toReview, appearanceSettings, authorPrefs, devicesHere, openPage, mods, liveArticles }) {
+export function articleRoutes(api, { site, blogRoot, articles, databases: sharedDatabases, aiColumns, articleFilesText, history, manager, articleGit, library, codeFiles, watcher, appChanges, notesIndex, templates, semantic, aiEvents, toReview, appearanceSettings, authorPrefs, devicesHere, openPage, mods, liveArticles }) {
 	/** Who wrote each page's last version through the RetainNote (its page here or on another device). */
 	const writers = new LastWriters();
 	// What changes in blog/, as server-sent events: `data: [{"slug":"note","paths":["index.md"]}]`; a page app's
@@ -35,14 +35,9 @@ export function articleRoutes(api, { site, blogRoot, articles, databases: shared
 			else send({}, 'disk-cursor', watcher.cursor);
 			stops.push(appChanges.subscribe((id) => send({ id }, 'app-changed')));
 			if (semantic) stops.push(semantic.subscribe((progress) => send(progress, 'semantic-index')));
-			// A conversation's 要点 begun or made (ai/chat-digest.mjs), `event: chat-digest` (`data: {"id":"…"}`).
-			if (chatDigest) stops.push(chatDigest.subscribe((id) => send({ id }, 'chat-digest')));
-			// The conversations' folders changed (ai/chat-library.mjs), `event: chat-library`: the sidebar lists them anew.
-			if (chatLibrary) stops.push(chatLibrary.subscribe(() => send({}, 'chat-library')));
-			// A fresh subscription also invalidates the list, including any changes missed during a disconnect.
-			if (conversations) stops.push(conversations.subscribeList(() => send({}, 'conversation-list')));
-			// 消息 (notify/notice-inbox.mjs), `event: notice`: one added (`{"type":"added","item":{…},"unread":3}`) or read.
-			if (inbox) stops.push(inbox.subscribe((event) => send(event, 'notice')));
+			// The AI side's (ai/assemble.mjs's `events`): `chat-digest`, `chat-library`, `conversation-list` (at once too: the
+			// list may have changed while this page was away), `notice` (消息).
+			if (aiEvents) stops.push(aiEvents.subscribe((data, name) => send(data, name)));
 			if (appearanceSettings) stops.push(appearanceSettings.subscribe((value) => send(value, 'appearance')));
 			// What follows the author (author-prefs.mjs): a preference set, `event: prefs` (`{"key":"favorites","value":[…],"from":"…"}`);
 			// a conversation's unsent words, `event: chat-draft` (`{"id":"…","text":"…","at":…,"from":"…"}`).

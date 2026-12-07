@@ -66,8 +66,9 @@ test('[EXT-04] desktop approval hot-mounts reviewed bytes, reloads them and reme
 	await writeFile(join(workspace, 'results.csv'), fixture.examples[0].csv);
 	const generated = await keepGeneratedFile(page, 'results.csv');
 	const upload = keepFile(page, 'uploaded.csv', fixture.examples[1].csv);
-	const session = { page, item: (id) => id === generated.id ? generated : null, items: [{ kind: 'user', files: [upload] }, generated] };
-	const context = { desktop: true, session };
+	// The conversation as the main side sees it (ai/conversation-handle.mjs).
+	const conversation = { page, item: async (id) => (id === generated.id ? generated : null), uploaded: async (path) => path === upload };
+	const context = { desktop: true, conversation };
 	const registry = new CapabilityRegistry();
 	const extensions = new RuleExtensions(registry, folder);
 	const tools = capabilityTools(registry, { context: () => context, readOnly: false });
@@ -126,7 +127,7 @@ test('[EXT-04] desktop approval hot-mounts reviewed bytes, reloads them and reme
 	assert.throws(() => forged.listControls(path), { code: 'unavailable' });
 	await writeFile(manifest, signed);
 	await assert.rejects(run(join(workspace, 'results.csv')), { statusCode: 404 });
-	await assert.rejects(registry.invoke(operation, { attachment: generated.id }, { session }), { statusCode: 403 });
+	await assert.rejects(registry.invoke(operation, { attachment: generated.id }, { conversation }), { statusCode: 403 });
 
 	const version3 = await propose({ ...fixture, version: 3 });
 	const proposedFile = join(folder, version3.digest + '.json');

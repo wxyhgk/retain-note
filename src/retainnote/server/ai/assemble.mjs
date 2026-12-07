@@ -14,6 +14,7 @@ import { articleBundlePaths, chatsRootOf, preferencesFileOf } from '../../../art
 import { articleSummary } from '../../../articles/schemas.mjs';
 import { FileRepository } from '../files/file-repository.mjs';
 import { AnswerRendering } from './answer-rendering.mjs';
+import { conversationHandle } from './conversation-handle.mjs';
 import { createSettingsCapability } from '../capabilities/settings.mjs';
 import { AgentModelSettings } from './agent-model-settings.mjs';
 import { conversationFilesCapability } from '../capabilities/files.mjs';
@@ -169,7 +170,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 					const session = conversations.get(id);
 					const desktop = desktopTurns.has(session) && !fromQQ.has(id) && !automating.has(id);
 					const canWrite = () => desktopTurns.has(session) && !fromQQ.has(id) && !automating.has(id);
-					return { session, desktop, readOnly: !desktop, canWrite, canWriteChatModels: () => mayConfigureChatModels(session, canWrite()) };
+					return { session, conversation: conversationHandle(session), desktop, readOnly: !desktop, canWrite, canWriteChatModels: () => mayConfigureChatModels(session, canWrite()) };
 				} catch {
 					return null;
 				}
@@ -550,6 +551,50 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		},
 		/** Whether the author lets a capability be used: the registry (the main side's) asks this. */
 		approveCapability,
+		/** Tells the author something (a plugin's notice: plugins/job's calculation over), as the RetainNote's notices do. */
+		notify: (notice) => notices.notifier.send(notice),
+		/**
+		 * A conversation as the main side's routes see it (改装's 撤销): its handle (conversation-handle.mjs). Not one
+		 * going on: 404.
+		 * @param {string} id
+		 */
+		conversation: (id) => conversationHandle(conversations.get(id)),
+		/**
+		 * A conversation's turn, for what the main side does in it at its AI's asking (the RetainNote MCP's mods_* tools),
+		 * the conversation named with its token: null when the token is not its own. `atDesk`: at work in a turn the
+		 * author began here; `askAuthor`: its 允许/拒绝 card.
+		 * @param {string} id
+		 * @param {string} token
+		 */
+		turnOf(id, token) {
+			if (!delegationAccess.verify(id, token)) return null;
+			const session = conversations.get(id);
+			return {
+				conversation: conversationHandle(session),
+				atDesk: () => session.state === 'running' && desktopTurns.has(session) && !fromQQ.has(id) && !automating.has(id),
+				askAuthor: (asked, signal) => session.askAuthor(asked, signal),
+			};
+		},
+		/**
+		 * What the AI side tells the page among the main side's events (routes/articles.mjs's /events): each `(data, name)`.
+		 * A follower is told `conversation-list` as it begins (the list may have changed while it was away): each one,
+		 * once these are passed on from another process too.
+		 */
+		events: {
+			/** @param {(data: object, name: string) => void} listener */
+			subscribe(listener) {
+				const stops = [
+					// A conversation's 要点 begun or made (chat-digest.mjs): `{ id }`.
+					chatDigest.subscribe((id) => listener({ id }, 'chat-digest')),
+					// The conversations' folders changed (chat-library.mjs): the sidebar lists them anew.
+					chatLibrary.subscribe(() => listener({}, 'chat-library')),
+					conversations.subscribeList(() => listener({}, 'conversation-list')),
+					// 消息 (notify/notice-inbox.mjs): one added (`{"type":"added","item":{…},"unread":3}`) or read.
+					notices.inbox.subscribe((event) => listener(event, 'notice')),
+				];
+				return () => stops.forEach((stop) => stop());
+			},
+		},
 		/** The first AI turn takes its own snapshot; warm the checkpoint repository after the page is visible. */
 		onPageStarted,
 		/** Pages changed on disk (the blog watcher's `[{ slug, paths }]`; `pages`: the pages with their parents): the AIs' watches told. */
@@ -577,7 +622,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
  * @typedef {object} Notices
  * @property {{ send(notice: object): Promise<unknown>, settings(): Promise<any>, set(...args: any[]): Promise<any>, stop(): void }} notifier
  *   what is sent to the author where they are (设置 › 连接's kinds, read and changed by the settings capability)
- * @property {{ add(notice: object, where?: string): unknown }} inbox 消息
+ * @property {{ add(notice: object, where?: string): unknown, subscribe(listener: (event: object) => void): () => void }} inbox 消息
  * @property {(session: any) => Record<string, unknown>} beforeTurn what to tell the conversation with its next turn
  * @property {(session: any) => void} turnOver
  * @property {(session: any, event: any) => void} changed

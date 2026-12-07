@@ -7,21 +7,14 @@ import { t } from '@blog/i18n/index.mjs';
 import { ownEnv } from '../own-names.mjs';
 
 /**
- * What an AI does in the RetainNote beside the AI panel (conversations.mjs): the
- * model it asks (设置 › AI › 识别图片), a shell for the 终端 tab, a PDF read
- * into a page, a picture read by the model and what it read put under it.
+ * What an AI does in the RetainNote beside the AI panel (conversations.mjs), on the
+ * pages and files (the main side's): a shell for the 终端 tab, a PDF read into a page,
+ * a picture read by the model (设置 › AI › 识别图片) and what it read put under it.
+ * The AI's own settings and usage: ai-settings.mjs.
  * @param {import('../api.mjs').RetainNoteApi} api
- * @param {Pick<import('./index.mjs').RetainNote, 'notesRoot' | 'blogRoot' | 'articles' | 'files' | 'history' | 'manager' | 'drive' | 'driveText' | 'terminals' | 'tasks' | 'aiSettings' | 'aiUsage' | 'programEnv' | 'articleFolder'>} retainnote
+ * @param {Pick<import('./index.mjs').RetainNote, 'notesRoot' | 'blogRoot' | 'articles' | 'files' | 'history' | 'manager' | 'drive' | 'driveText' | 'terminals' | 'tasks' | 'aiSettings' | 'programEnv' | 'articleFolder'>} retainnote
  */
-export function aiRoutes(api, { notesRoot, blogRoot, articles, files, history, manager, drive, driveText, terminals, tasks, aiSettings, aiUsage, programEnv, articleFolder }) {
-	// AI 设置: the page sees no key, only whether there is one.
-	api.get('/ai/settings', () => aiSettings.shown());
-	api.put('/ai/settings', async ({ json }) => aiSettings.set(await json()));
-	// 设置 › AI › 用量: what the conversations used in the last 7, 30 or 90 days (`range`: 7d, 30d, 90d), or ever (all);
-	// and all of it by the hour, AI and model, for its charts.
-	api.get('/ai/usage', ({ query }) => aiUsage.query(query.get('range') ?? '7d'));
-	api.get('/ai/usage/series', () => aiUsage.series());
-
+export function aiRoutes(api, { notesRoot, blogRoot, articles, files, history, manager, drive, driveText, terminals, tasks, aiSettings, programEnv, articleFolder }) {
 	// A shell for the 终端 tab: in the notes' folder, the open article's folder, or the drive.
 	api.post('/terminal', async ({ json }) => {
 		const { cwd, slug } = await json();

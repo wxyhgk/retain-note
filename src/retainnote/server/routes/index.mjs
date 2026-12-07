@@ -2,32 +2,17 @@ import { RetainNoteApi } from '../api.mjs';
 import { controlTreeRoutes } from './control-tree.mjs';
 import { capabilityGovernanceRoutes } from './capability-governance.mjs';
 import { aiRoutes } from './ai.mjs';
-import { assistantRoutes } from './assistant.mjs';
+import { aiSideRoutes } from './ai-index.mjs';
 import { articleFileRoutes } from './article-files.mjs';
 import { articleRoutes } from './articles.mjs';
-import { automationRoutes } from './automations.mjs';
 import { bookmarkRoutes } from './bookmarks.mjs';
-import { chatFileRoutes } from './chat-files.mjs';
-import { chatModelSetupRoutes } from './chat-model-setup.mjs';
-import { chatTidyRoutes } from './chat-tidy.mjs';
-import { cheapModelRoutes } from './cheap-model.mjs';
-import { conversationRoutes } from './conversations.mjs';
-import { agentDelegationRoutes } from './agent-delegation.mjs';
-import { digestRoutes } from './digest.mjs';
-import { answerFoldRoutes } from './answer-folds.mjs';
 import { driveRoutes } from './drive.mjs';
-import { libraryRoutes } from './library.mjs';
-import { memoryRoutes } from './memory.mjs';
-import { notifyRoutes } from './notify.mjs';
 import { notionRoutes } from './notion.mjs';
-import { reachRoutes } from './reach.mjs';
 import { pluginRoutes } from './plugins.mjs';
 import { prefRoutes } from './prefs.mjs';
 import { deviceRoutes } from './devices.mjs';
 import { modsRoutes } from './mods.mjs';
 import { ruleExtensionRoutes } from './rule-extensions.mjs';
-import { qqRoutes } from './qq.mjs';
-import { telegramRoutes } from './telegram.mjs';
 import { repoRoutes } from './repos.mjs';
 import { semanticRoutes } from './semantic.mjs';
 import { settingRoutes } from './settings.mjs';
@@ -36,7 +21,6 @@ import { appPackageRoutes } from './app-packages.mjs';
 import { taskRoutes } from './tasks.mjs';
 import { upkeepRoutes } from './upkeep.mjs';
 import { webRoutes } from './web.mjs';
-import { welcomeRoutes } from './welcome.mjs';
 
 /**
  * What the RetainNote's server is made of, as the routes use it (put together in
@@ -84,6 +68,8 @@ import { welcomeRoutes } from './welcome.mjs';
  * @property {import('../author-prefs.mjs').AuthorPrefs} authorPrefs what follows the author from device to device: the starred models, the left column, the unsent words
  * @property {import('../articles/reading-bookmarks.mjs').ReadingBookmarks} readingBookmarks 书签 in the margin: places in the articles, kept out of them
  * @property {import('../ai/ai-settings.mjs').AiSettings} aiSettings
+ * @property {Pick<ReturnType<typeof import('../ai/assemble.mjs').assembleAi>, 'conversation' | 'turnOf'>} aiSide the AI side, as the main side's routes use it (改装's)
+ * @property {{ subscribe(listener: (data: object, name: string) => void): () => void }} [aiEvents] what the AI side tells the page among /events (ai/assemble.mjs's `events`)
  * @property {import('../ai/ai-usage.mjs').AiUsage} aiUsage what the AI panel's conversations used (设置 › AI › 用量)
  * @property {import('../ai/agent-settings.mjs').AgentSettings} agentSettings
  * @property {import('@blog/agents/agent-sessions.mjs').AgentSessions} conversations the AI panel's
@@ -145,23 +131,8 @@ export function retainnoteApi(retainnote) {
 	taskRoutes(api, retainnote);
 	appDataRoutes(api, retainnote);
 	appPackageRoutes(api, retainnote);
-	const { inline } = conversationRoutes(api, retainnote);
-	agentDelegationRoutes(api, retainnote);
-	chatModelSetupRoutes(api, retainnote);
-	chatFileRoutes(api, retainnote);
-	welcomeRoutes(api, retainnote, inline);
-	cheapModelRoutes(api, retainnote, inline);
-	memoryRoutes(api, retainnote);
-	libraryRoutes(api, retainnote);
-	chatTidyRoutes(api, retainnote);
-	digestRoutes(api, retainnote);
-	answerFoldRoutes(api, retainnote);
-	notifyRoutes(api, retainnote);
-	assistantRoutes(api, retainnote);
-	qqRoutes(api, retainnote);
-	telegramRoutes(api, retainnote);
-	reachRoutes(api, retainnote);
-	automationRoutes(api, retainnote);
+	// The AI side's (ai-index.mjs): its own addresses, none of them the main side's.
+	aiSideRoutes(api, retainnote);
 	pluginRoutes(api, retainnote);
 	modsRoutes(api, retainnote);
 	ruleExtensionRoutes(api, retainnote.ruleExtensions, retainnote.desktopReview, retainnote.startupReady?.ruleExtensions);

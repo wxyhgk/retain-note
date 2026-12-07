@@ -10,9 +10,9 @@ export const MODS_TOOLS = { mods_ui_map: 'mods.ui_map', mods_list: 'mods.list', 
  * written, undone, turned on or off from 设置 › 插件, or by a card's 撤销), and the RetainNote MCP's mods_* tools (their
  * conversation named, with its token, as the delegation tools: an AI's change asked of the author first).
  * @param {import('../api.mjs').RetainNoteApi} api
- * @param {Pick<import('./index.mjs').RetainNote, 'mods' | 'capabilities' | 'conversations' | 'delegationAccess' | 'isDesktopTurn'>} retainnote
+ * @param {Pick<import('./index.mjs').RetainNote, 'mods' | 'capabilities' | 'aiSide'>} retainnote
  */
-export function modsRoutes(api, { mods = null, capabilities, conversations, delegationAccess = null, isDesktopTurn = () => true }) {
+export function modsRoutes(api, { mods = null, capabilities, aiSide }) {
 	if (!mods) return;
 	/** Changes only from this Mac, not another device's page. */
 	const here = (request) => {
@@ -28,12 +28,12 @@ export function modsRoutes(api, { mods = null, capabilities, conversations, dele
 	api.post('/mods/changes/undo', async ({ request, json }) => {
 		here(request);
 		const { conversation, item: itemId } = (await json()) ?? {};
-		const session = conversations.get(String(conversation ?? ''));
-		const item = session.item(String(itemId ?? ''));
+		const handle = aiSide.conversation(String(conversation ?? ''));
+		const item = await handle.item(String(itemId ?? ''));
 		if (item?.kind !== 'mod-change') throw refuse(404, t('没有这条改装记录'));
 		if (item.undone) throw refuse(409, t('已经撤销过了'));
 		const result = await mods.restore(item.mod, item.before ?? 0, { by: 'author', note: t('撤销了对话里的这次改动（第 {n} 版）', { n: item.version }) });
-		session.putItem({ ...item, undone: true });
+		await handle.putItem({ ...item, undone: true });
 		return { ...result, compile: result.compile ? { ok: result.compile.ok, errors: result.compile.errors } : null };
 	});
 
@@ -86,24 +86,23 @@ export function modsRoutes(api, { mods = null, capabilities, conversations, dele
 		const body = (await json()) ?? {};
 		const token = request.headers['x-retainnote-delegation-token'];
 		const id = body.conversation;
-		if (!delegationAccess?.verify(id, typeof token === 'string' ? token : '')) throw refuse(403, t('对话的令牌不对，或者不是这个对话的'));
+		const turn = aiSide.turnOf(id, typeof token === 'string' ? token : '');
+		if (!turn) throw refuse(403, t('对话的令牌不对，或者不是这个对话的'));
 		const operation = MODS_TOOLS[body.name];
 		if (!operation) throw refuse(404, t('没有这个改装工具：{name}', { name: String(body.name ?? '') }));
-		const session = conversations.get(id);
 		const writes = ['mods.write', 'mods.undo', 'mods.toggle'].includes(operation);
-		const desk = () => session.state === 'running' && isDesktopTurn(session);
-		if (writes && !desk()) throw refuse(409, t('只有作者在这台 Mac 上开始的、正在做的一轮能改装'));
+		if (writes && !turn.atDesk()) throw refuse(409, t('只有作者在这台 Mac 上开始的、正在做的一轮能改装'));
 		const gone = new AbortController();
 		response.once('close', () => {
 			if (!response.writableEnded) gone.abort();
 		});
 		return capabilities.invoke(operation, body.arguments ?? {}, {
-			session,
+			conversation: turn.conversation,
 			desktop: true,
 			readOnly: false,
 			signal: gone.signal,
-			canWrite: desk,
-			requestApproval: (asked) => session.askAuthor(asked, gone.signal),
+			canWrite: turn.atDesk,
+			requestApproval: (asked) => turn.askAuthor(asked, gone.signal),
 		});
 	});
 }

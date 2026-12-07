@@ -1,3 +1,4 @@
+import { conversationHandle } from '../ai/conversation-handle.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { refuse } from '../api.mjs';
 import { AGENT_MODEL_LIST, AGENT_MODEL_SET, CHAT_MODEL_SETUP, CHAT_MODEL_TOOL, mayConfigureChatModels } from '../ai/chat-model-setup.mjs';
@@ -29,6 +30,7 @@ export function chatModelSetupRoutes(api, { conversations, delegationAccess, cap
 		try {
 			return await capabilities.invoke(operation, body.arguments ?? {}, {
 				session,
+				conversation: conversationHandle(session),
 				signal: gone.signal,
 				canWrite: canWriteChatModels,
 				canWriteChatModels,
