@@ -1697,6 +1697,9 @@ test('what a turn changed listed under it, looked at, undone; gone back to befor
 	const blog = process.env.RETAINNOTE_BLOG_DIR as string;
 	const searchKey = `turn-${randomUUID().slice(0, 8)}`;
 	const filename = `${searchKey}.md`;
+	// Named anew each time too: one left in blog/ by a run before (its turn over after it failed), written the same,
+	// would be no change.
+	const other = `${searchKey}-b.md`;
 	const made = (name: string) => join(blog, name);
 	await openAi(page);
 	await tell(page, `写文件 ${filename}：第一版`);
@@ -1720,18 +1723,18 @@ test('what a turn changed listed under it, looked at, undone; gone back to befor
 
 	// Gone back to before the second thing said: it and what came after taken out, the file made since taken away,
 	// what was said there back in the input.
-	await tell(page, '写文件 turn-b.md：别的');
+	await tell(page, `写文件 ${other}：别的`);
 	await expect(changes).toHaveCount(3);
 	const said = pane(page).locator('.ai-user');
 	await said.nth(1).getByRole('button', { name: '回到这里，改一改再问' }).click();
 	const dialog = page.locator('#rewind-dialog');
 	await expect(dialog).toContainText('这句话和它之后的 1 轮都会从对话里去掉');
-	await expect(dialog.locator('#rewind-files li')).toHaveText(['turn-b.md']);
+	await expect(dialog.locator('#rewind-files li')).toHaveText([other]);
 	await dialog.getByRole('button', { name: '对话和文件一起退回' }).click();
 	await expect(said).toHaveCount(1);
 	await expect(changes).toHaveCount(1);
 	await expect(input(page)).toHaveText(`写文件 ${filename}：第二版`);
-	expect(existsSync(made('turn-b.md'))).toBe(false);
+	expect(existsSync(made(other))).toBe(false);
 	expect(readFileSync(made(filename), 'utf8')).toBe('第一版\n');
 	await input(page).fill('');
 
