@@ -51,6 +51,17 @@ export function folderDot(statuses: readonly ChatStatus[]): FolderDot {
 	return null;
 }
 
+/**
+ * What a group of conversations shows while it is folded away (a zone of the left column folded, a folder shut, a
+ * 「显示更多」 of those not shown): the most urgent of theirs, as OpenChamber's collapsed indicator orders it
+ * (components/session/sidebar/sessions/collapsedActivityState.ts, MIT): waiting for a permission, then for an answer, at
+ * work, failed, done unseen.
+ */
+export function activityOf(statuses: readonly ChatStatus[]): ChatStatus {
+	for (const status of ['approval', 'input', 'working', 'failed', 'unseen'] as const) if (statuses.includes(status)) return status;
+	return null;
+}
+
 /** Live summaries (in memory: their state now) put over those listed, by id; those not listed yet, said so. */
 export function mergeLive(listed: readonly Conversation[], live: readonly Conversation[]): { chats: Conversation[]; unknown: boolean; changed: boolean } {
 	const byId = new Map(live.map((chat) => [chat.id, chat]));

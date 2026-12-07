@@ -726,3 +726,41 @@ emoji 选择器用 npm 包 emoji-mart 5.6.0 和 @emoji-mart/data 1.2.1（<https:
 | `src/retainnote/ai/panel/plan-diff.ts` 的 `planDiff`（两版计划逐行比，没改的行数一数）、`PlanCard.tsx`（批准计划的卡片：先看改了什么、整个计划、复制、按 AI 给的选项走） | `src/renderer/src/features/session/entries/plan-diff.ts`（原样）、`entries/plan-card.tsx`（逻辑；卡片的样子没用 affectUI 的 ApprovalCard） |
 
 `word-diff.ts` 用 npm 包 diff 8.0.4（jsdiff，<https://github.com/kpdecker/jsdiff>，BSD 3-Clause License，Copyright (c) 2009-2015, Kevin Decker）的 `diffArrays` 比较两行的词。
+
+## OpenChamber
+
+<https://github.com/openchamber/openchamber>，MIT License。AI 部分的界面照它的 `packages/ui/src` 改写（每段代码上面写着 `// From OpenChamber: …`）：
+
+| RetainNote 里的文件 | OpenChamber 里的来源 |
+|---|---|
+| `src/retainnote/shell/ChatList.tsx`（左栏的对话列表：搜索框、＋、「…」显示方式；会折叠的分区和它们的标题、一行的样子、悬停时的「归档」（按住 ⇧ 是「删除」）、等你的标记放在悬停按钮旁边、选中的描边；置顶的文件夹就地展开、「显示更多」；空的时候） | `components/session/SessionSidebar.tsx`、`session/sidebar/SessionSidebarRows.tsx`、`sidebar/sessions/SessionNodeItem.tsx`、`SessionTimelineRowBody.tsx`、`SessionRowActions.tsx`、`sessionRowLayout.ts`、`components/session/SessionFolderItem.tsx`、`sidebar/shell/SidebarHeader.tsx`、`SidebarSearchEmptyState.tsx`、`sidebar/projects/SessionGroupSection.tsx`（Show more）（项目、工作树、GitHub、空间、定时任务这些 RetainNote 没有，没有搬；虚拟滚动没有搬，列表本来就短） |
+| `src/retainnote/shell/chat-row-parts.tsx`（在做、失败、做完了没看的标记，等你批准、等你回答的标记，置顶的图钉，做了多久，快速归档，分区标题，日期标题，「显示更多」，搜索框） | `components/session/SessionActivityIndicator.tsx`、`SessionActivityDuration.tsx`、`SessionSearchInput.tsx`、`sidebar/sessions/sessionRowMarks.tsx`、`QuickSessionAction.tsx`、`collapsedActivityIndicator.tsx`、`sidebar/sessionSidebarHeaderPresentation.tsx`、`hooks/useShiftKeyHeld.ts`、`hooks/useDurationTicker.ts` |
+| `src/retainnote/shell/chat-days.ts`（今天、昨天、日期的标题；几分钟前、几小时前；做了几分几秒） | `components/session/sidebar/timelineDates.ts`、`sidebar/utils.tsx`（`formatSessionCompactDateLabel`）、`components/session/sessionActivityDurationFormat.ts` |
+| `src/retainnote/shell/chat-status.ts` 的 `activityOf`（折起来时显示最要紧的那个） | `components/session/sidebar/sessions/collapsedActivityState.ts` |
+| `src/retainnote/shell/chat-seen.ts` 的 `markUnseen`、`chat-ui.tsx` 的「标为已读 / 标为未读」 | `components/session/SessionReadMenuItem.tsx`、`sessionReadActions.ts` |
+| `src/retainnote/shell/shell.css` 的 `oc-actions-mask`、`oc-title-rest`、`oc-group-label` | `src/index.css` |
+| `tests/chat-days.test.ts` | 照上面这些写的测试 |
+
+```
+MIT License
+
+Copyright (c) 2025 Bohdan Triapitsyn
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

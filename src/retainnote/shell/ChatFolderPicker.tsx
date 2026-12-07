@@ -37,7 +37,10 @@ export function ChatFolderPicker({ ids, folders = [], at, library, onClose, onPi
 		return [...(inOne && !name ? [{ kind: 'out' } as Choice] : []), ...found, ...(name && !exact ? [{ kind: 'new', name } as Choice] : [])];
 	}, [library, query, inOne, folders.join()]);
 	useEffect(() => setIndex(0), [query]);
-	useEffect(() => list.current?.querySelector('[data-active]')?.scrollIntoView({ block: 'nearest' }), [index]);
+	// In braces: newer Chromium's scrollIntoView gives a promise, which React would take for the effect's clean-up.
+	useEffect(() => {
+		list.current?.querySelector('[data-active]')?.scrollIntoView({ block: 'nearest' });
+	}, [index]);
 
 	async function pick(choice: Choice | undefined): Promise<void> {
 		if (!choice) return;

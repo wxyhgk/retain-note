@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react';
-import { Archive, ArchiveRestore, BellDot, Clock, FolderInput, FolderOpen, FolderSearch, MessageSquare, PencilLine, Pin, PinOff, Plus, Trash2, Undo2, type LucideIcon } from 'lucide-react';
+import { Archive, ArchiveRestore, BellDot, CheckCheck, CircleDot, Clock, FolderInput, FolderOpen, FolderSearch, MessageSquare, PencilLine, Pin, PinOff, Plus, Trash2, Undo2, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { Conversation } from '@blog/agent-protocol/conversation.ts';
@@ -270,9 +270,10 @@ export function applyDrop(act: ShellActions, library: ChatLibraryShown | null, d
 
 /**
  * The menu of conversations and folders chosen (one, or several): 打开, 重命名, 置顶, 移到…, 归档, 删除, and the like.
- * `open`: what 打开 does (none: not offered); `rename`, `move`, `reveal`, `newIn`, `newFolderIn`: offered when given.
+ * `open`: what 打开 does (none: not offered); `rename`, `move`, `reveal`, `newIn`, `newFolderIn`: offered when given;
+ * `read`: 标为已读 or 标为未读 by whether it is unseen (OpenChamber's SessionReadMenuItem), after its name.
  */
-export function selectionMenu({ chats, folders, library, act, open, rename, move, reveal, newIn, newFolderIn, done }: { chats: Conversation[]; folders: ChatFolder[]; library: ChatLibraryShown | null; act: ShellActions; open?(): void; rename?(): void; move(): void; reveal?(): void; newIn?(): void; newFolderIn?(): void; done?(): void }): MenuItem[] {
+export function selectionMenu({ chats, folders, library, act, open, rename, read, move, reveal, newIn, newFolderIn, done }: { chats: Conversation[]; folders: ChatFolder[]; library: ChatLibraryShown | null; act: ShellActions; open?(): void; rename?(): void; read?: { unseen: boolean; toggle(): void }; move(): void; reveal?(): void; newIn?(): void; newFolderIn?(): void; done?(): void }): MenuItem[] {
 	const count = chats.length + folders.length;
 	const several = count > 1;
 	const placed = (id: string) => library?.chats[id];
@@ -302,6 +303,7 @@ export function selectionMenu({ chats, folders, library, act, open, rename, move
 		...(reveal && lone ? [{ label: t('在对话管理中显示'), icon: FolderSearch, action: reveal }] : []),
 		...(open || reveal || newIn ? (['separator'] as MenuItem[]) : []),
 		...(rename && !several ? [{ label: t('重命名'), icon: PencilLine, action: rename }] : []),
+		...(read && !several ? [{ label: read.unseen ? t('标为已读') : t('标为未读'), icon: read.unseen ? CheckCheck : CircleDot, action: read.toggle }] : []),
 		{ label: n(allPinned ? t('取消置顶') : t('置顶')), icon: allPinned ? PinOff : Pin, action: pin },
 		{ label: n(t('移到…')), icon: FolderInput, action: move },
 		{ label: n(allArchived ? t('取消归档') : t('归档')), icon: allArchived ? ArchiveRestore : Archive, action: archive },

@@ -40,6 +40,19 @@ export function markSeen(id: string, at = Date.now()): void {
 	for (const listener of listeners) listener();
 }
 
+/**
+ * `id` taken as not looked at since `before` (ms; its last turn's end): 做完了没看 again, as OpenChamber's 「标为未读」
+ * (components/session/SessionReadMenuItem.tsx). Kept as a time just before it, so that the next look settles it.
+ */
+export function markUnseen(id: string, before: number): void {
+	const seen = read();
+	const at = Math.max(0, before - 1);
+	if ((seen.at[id] ?? seen.since) <= at) return;
+	memory = { since: seen.since, at: { ...seen.at, [id]: at } };
+	keep(KEY, memory);
+	for (const listener of listeners) listener();
+}
+
 /** Told when what was seen changes; returns the function that stops. */
 export function onSeen(listener: () => void): () => void {
 	listeners.add(listener);

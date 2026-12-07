@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import type { Conversation } from '../packages/agent-protocol/conversation.ts';
 import type { ChatFolder, ChatLibraryShown } from '../src/retainnote/api/library.ts';
-import { MANAGER_RECENT, SIDEBAR_RECENT, boxBetween, countLive, edgeScroll, gridHits, lassoChoose, listHits, crumbsOf, dropPlan, filterShelf, folderChoices, folderDepth, folderPath, foldersAbove, foundRows, gridWindow, homeOf, needingYou, offsetsOf, parentOf, placeKey, placeOfKey, placeRows, rangeOf, rowShowing, shelve, sidebarSections, sortRows, treeRows, windowOf, type Row } from '../src/retainnote/shell/chat-shelf.ts';
+import { FOLDER_REVEAL, MANAGER_RECENT, SIDEBAR_RECENT, boxBetween, countLive, edgeScroll, gridHits, lassoChoose, listHits, crumbsOf, dropPlan, filterShelf, folderChoices, folderDepth, folderPath, foldersAbove, foundRows, gridWindow, homeOf, needingYou, offsetsOf, parentOf, placeKey, placeOfKey, placeRows, rangeOf, rowShowing, shelve, sidebarSections, sortRows, treeRows, windowOf, type Row } from '../src/retainnote/shell/chat-shelf.ts';
 import type { ChatStatus } from '../src/retainnote/shell/chat-status.ts';
 
 const NOW = Date.parse('2026-11-22T12:00:00Z');
@@ -102,6 +102,36 @@ test('the left column’s short list: 要你处理, 置顶 (folders and conversa
 	assert.deepEqual(calm.pinned.map((row) => row.key), ['folder:pf', 'chat:n0']);
 	assert.equal(calm.recent.some((row) => row.key === 'chat:n0'), false);
 	assert.equal((calm.pinned[1] as Extract<Row, { kind: 'chat' }>).path, 'F');
+});
+
+test('the left column, as OpenChamber’s folders: a pinned folder opened lists what is in it a level in, its own (none of it in 最近); 显示更多', () => {
+	const many = Array.from({ length: 30 }, (_, at) => chat(`m${at}`, at + 1));
+	const placedIn = Object.fromEntries(many.slice(0, 14).map((each) => [each.id, { folder: 'pf' }]));
+	const lib: ChatLibraryShown = { folders: [folder('pf', '常看', null, { pinned: true }), folder('sub', '下层', 'pf'), folder('pinsub', '也置顶', 'pf', { pinned: true })], chats: { ...placedIn, m1: { folder: 'pf', pinned: true }, m20: { folder: 'sub' } } };
+	const shelf = shelve(many, lib);
+	// Shut: the folder alone, what is in it still in 最近.
+	const shut = sidebarSections(shelf, () => null);
+	assert.deepEqual(shut.pinned.map((row) => row.key), ['folder:pf', 'folder:pinsub', 'chat:m1'], 'the busiest folder first, then the conversations');
+	const pf = shut.pinned.find((row) => row.key === 'folder:pf') as Extract<ReturnType<typeof sidebarSections>['pinned'][number], { kind: 'folder' }>;
+	assert.equal(pf.open, false);
+	assert.equal(pf.kids, true);
+	assert.equal(shut.recent.some((row) => row.key === 'chat:m0'), true);
+	// Opened: its folder (not the pinned one: that is at the top), then its conversations (not the pinned m1), the first ten, then 显示更多.
+	const open = sidebarSections(shelf, () => null, SIDEBAR_RECENT, { opened: new Set(['pf']) });
+	const at = open.pinned.findIndex((row) => row.key === 'folder:pf');
+	const under = open.pinned.slice(at + 1, at + 1 + 1 + FOLDER_REVEAL + 1);
+	assert.deepEqual(under.map((row) => [row.key, 'depth' in row ? row.depth : null]).slice(0, 3), [['folder:sub', 1], ['chat:m0', 1], ['chat:m2', 1]]);
+	assert.equal(under.at(-1)?.kind, 'reveal');
+	assert.deepEqual((under.at(-1) as Extract<typeof under[number], { kind: 'reveal' }>).hidden.map((each) => each.id), ['m11', 'm12', 'm13']);
+	assert.equal(open.pinned.filter((row) => row.key === 'chat:m1').length, 1, 'the pinned conversation once, at the top level');
+	// What is in it, its own: none in 最近 (m20, in the shut folder under it, still is).
+	assert.equal(open.recent.some((row) => ['chat:m0', 'chat:m11', 'chat:m13'].includes(row.key)), false);
+	assert.equal(open.recent.some((row) => row.key === 'chat:m20'), true);
+	// 显示更多: as many as asked for.
+	const more = sidebarSections(shelf, () => null, SIDEBAR_RECENT, { opened: new Set(['pf']), reveal: new Map([['pf', 20], ['recent', 12]]) });
+	assert.equal(more.pinned.some((row) => row.kind === 'reveal'), false);
+	assert.equal(more.recent.length, 12);
+	assert.equal(more.recentHidden.length, open.recent.length + open.recentHidden.length - 12);
 });
 
 test('the tree of folders: by name, those inside only under an open one; archived ones not; the folders above a place', () => {
