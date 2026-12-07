@@ -207,7 +207,8 @@ test('the plugins\' blocks beside it are its own: a widget\'s file from its fold
 	await expect(editor(page).locator('.note-compare')).toHaveAttribute('data-compare-slug', slug);
 	await expect(sideEditor(page).locator('.note-compare')).toHaveAttribute('data-compare-slug', OTHER);
 	await sideEditor(page).locator('.note-widget').scrollIntoViewIfNeeded();
-	await expect(page.frameLocator('.side-article iframe.note-widget-frame').locator('#out')).toHaveText('右边的模块');
+	// Nothing in it runs: drawn in the page (widget-native.spec.ts), each from its own article's folder.
+	await expect(sideEditor(page).locator('.note-widget-static #out')).toHaveText('右边的模块');
 	await editor(page).locator('.note-widget').scrollIntoViewIfNeeded();
-	await expect(page.frameLocator('#crepe-editor iframe.note-widget-frame').locator('#out')).toHaveText('左边的模块');
+	await expect(editor(page).locator('.note-widget-static #out')).toHaveText('左边的模块');
 });

@@ -13,7 +13,7 @@ const FILLER = Array.from({ length: 120 }, (_, index) => `填充的第 ${index +
 
 test('a picture and a widget far down the article are not fetched till scrolled to; the picture’s room is kept', async ({ page }) => {
 	writeFixtureFile('img/far.png', readFileSync(new URL('./fixtures/plot.png', import.meta.url)));
-	appendToFixture(`\n\n${FILLER}\n\n![远处的图](./img/far.png)\n\n\`\`\`widget title="远处的模块" height=200\n<p id="far">远处的模块</p>\n\`\`\`\n`);
+	appendToFixture(`\n\n${FILLER}\n\n![远处的图](./img/far.png)\n\n\`\`\`widget title="远处的模块" height=200\n<p id="far">远处的模块</p>\n<script>document.body.dataset.ran = '1';</script>\n\`\`\`\n`);
 	const asked: string[] = [];
 	page.on('request', (request) => {
 		if (request.url().includes('far.png')) asked.push(request.url());
