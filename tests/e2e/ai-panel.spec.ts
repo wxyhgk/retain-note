@@ -1162,7 +1162,7 @@ test('the plugins’ blocks in an answer are drawn as in the editor, and put in 
 	await tell(page, '组件');
 	const blocks = pane(page).locator('.ai-message .ai-block');
 	await expect(blocks).toHaveCount(6);
-	// A molecule in 2D and in 3D, an energy diagram, a widget's frame, a bookmark's card.
+	// A molecule in 2D and in 3D, an energy diagram, a widget (nothing in it runs: drawn in the page), a bookmark's card.
 	// (Drawn as they come in sight, as in the editor.)
 	await blocks.nth(1).scrollIntoViewIfNeeded();
 	await expect(blocks.nth(1).locator('.ai-preview svg').first()).toBeVisible();
@@ -1170,7 +1170,8 @@ test('the plugins’ blocks in an answer are drawn as in the editor, and put in 
 	await expect(blocks.nth(2).locator('.ai-preview canvas')).toHaveCount(1);
 	await expect(blocks.nth(2).getByRole('button', { name: '保存视角到页面' })).toBeHidden();
 	await expect(blocks.nth(3).locator('.note-energy')).toHaveCount(1);
-	await expect(blocks.nth(4).locator('iframe')).toHaveCount(1);
+	await expect(blocks.nth(4).locator('.note-widget-static #hello')).toHaveText('你好，交互模块');
+	await expect(blocks.nth(4).locator('iframe')).toHaveCount(0);
 	await expect(blocks.nth(5).locator('.note-bookmark')).toContainText('例子网页');
 	// The 3D molecule dragged in: a block of the article.
 	const molecules = await scienceBlock(page, 'XYZ').count();

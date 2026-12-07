@@ -9,7 +9,8 @@ import { appendToFixture, editFixture, editor, openRetainNote, resetFixture, wri
 
 test.beforeEach(() => resetFixture());
 
-const WIDGET = '```widget title="高的模块" height=300\n<div style="height: 520px">一个高的模块</div>\n```\n';
+// Its script keeps it in a frame of its own (one with nothing that runs is drawn in the page: widget-native.spec.ts).
+const WIDGET = '```widget title="高的模块" height=300\n<div style="height: 520px">一个高的模块</div>\n<script>document.body.dataset.ran = "1";</script>\n```\n';
 const PARAGRAPHS = Array.from({ length: 80 }, (_, i) => `第 ${i + 1} 段，用来把文章撑长。`).join('\n\n');
 
 /** The fixture with a widget and a long run of paragraphs after it, scrolled to the middle of those. */
