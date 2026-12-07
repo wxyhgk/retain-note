@@ -87,3 +87,44 @@ test('nothing noted yet: all zero, no file needed', async (t) => {
 	assert.deepEqual(week.models, []);
 	assert.equal(week.hours.flat().reduce((sum, count) => sum + count, 0), 0);
 });
+
+test('ranges are whole local days, today the last: the first moment of the first day in, the last of the day before out', async (t) => {
+	const file = join(await folder(t), 'ai-usage.jsonl');
+	const now = new Date(2026, 10, 18, 9, 30);
+	const firstDay = new Date(2026, 10, 12).getTime();
+	const lines = [
+		{ at: new Date(firstDay).toISOString(), conversation: 'a', agent: 'pi', input: 1, turn: true },
+		{ at: new Date(firstDay - 1).toISOString(), conversation: 'b', agent: 'pi', input: 10, turn: true },
+		// Seven days before that: the range before.
+		{ at: new Date(2026, 10, 5).toISOString(), conversation: 'c', agent: 'pi', input: 100, turn: true },
+		{ at: new Date(2026, 10, 4, 23, 59).toISOString(), conversation: 'd', agent: 'pi', input: 1000, turn: true },
+	];
+	await appendFile(file, lines.map((line) => JSON.stringify(line)).join('\n') + '\n');
+	const usage = new AiUsage(file, { now: () => now });
+	const week = await usage.query('7d');
+	assert.equal(week.from, new Date(firstDay).toISOString());
+	assert.equal(week.total.tokens, 1);
+	assert.equal(week.previous.tokens, 110);
+	assert.equal((await usage.query('90d')).total.tokens, 1111);
+});
+
+test('the series: everything by local hour, AI and model, old lines (no agentName, no model) too, the hours in order', async (t) => {
+	const file = join(await folder(t), 'ai-usage.jsonl');
+	const now = new Date(2026, 10, 18, 15, 0);
+	const lines = [
+		{ at: new Date(2026, 10, 18, 14, 50).toISOString(), conversation: 'a', agent: 'pi', agentName: 'pi', model: 'm', input: 10, output: 5, cost: 0.5, currency: 'USD', turn: true },
+		{ at: new Date(2026, 10, 18, 14, 5).toISOString(), conversation: 'b', agent: 'pi', agentName: 'pi', model: 'm', cacheRead: 100, turn: true },
+		{ at: new Date(2026, 10, 18, 14, 6).toISOString(), conversation: 'b', agent: 'pi', agentName: 'pi', model: 'm', cost: 2, currency: 'CNY' },
+		// A line from before agentName and model were written.
+		{ at: new Date(2026, 10, 17, 9, 0).toISOString(), conversation: 'c', agent: 'codex', input: 7, turn: true },
+		// After now (a clock set back): left out.
+		{ at: new Date(2026, 10, 18, 16, 0).toISOString(), conversation: 'd', agent: 'pi', input: 1, turn: true },
+	];
+	await appendFile(file, lines.map((line) => JSON.stringify(line)).join('\n') + '\n');
+	const { hours, now: said } = await new AiUsage(file, { now: () => now }).series();
+	assert.equal(said, now.toISOString());
+	assert.deepEqual(hours, [
+		{ at: new Date(2026, 10, 17, 9).getTime(), agent: 'codex', agentName: 'codex', model: '', turns: 1, input: 7, output: 0, cacheRead: 0, cacheWrite: 0, tokens: 7, cost: {} },
+		{ at: new Date(2026, 10, 18, 14).getTime(), agent: 'pi', agentName: 'pi', model: 'm', turns: 2, input: 10, output: 5, cacheRead: 100, cacheWrite: 0, tokens: 115, cost: { USD: 0.5, CNY: 2 } },
+	]);
+});

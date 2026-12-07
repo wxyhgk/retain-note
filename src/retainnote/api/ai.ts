@@ -46,10 +46,18 @@ export type UsageShown = {
 	/** Turns by day of the week (Monday first) and hour. */
 	hours: number[][];
 };
-export type UsageRange = '7d' | '30d' | 'all';
+export type UsageRange = '7d' | '30d' | '90d' | 'all';
 
 export function aiUsage(range: UsageRange): Promise<UsageShown> {
 	return request(`/api/retainnote/ai/usage?range=${range}`);
+}
+
+/** What was used in an hour (its start, the server's local time) by an AI with a model; `model` '' when it said none. */
+export type UsageHour = Omit<UsageTotal, 'conversations'> & { at: number; agent: string; agentName: string; model: string };
+
+/** Everything ever used, by the hour, AI and model: what 用量's charts are drawn from. */
+export function aiUsageSeries(): Promise<{ now: string; hours: UsageHour[] }> {
+	return request('/api/retainnote/ai/usage/series');
 }
 
 /** Changes the AI settings; `apiKey: ''` forgets a saved key, and leaving it out keeps it. */

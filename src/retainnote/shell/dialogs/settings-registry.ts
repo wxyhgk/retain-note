@@ -156,7 +156,7 @@ export function settingsCards(): SettingsCardEntry[] {
 		...SERVICE_AIS.map(([kind, name]) => ({ id: `agent-services-${kind}`, page: 'ai' as const, label: t('{ai} 用哪个模型来源', { ai: name }), icon: KeyRound, words: t('service key api 模型 服务 服务商 供应商 地址 中转 网关 加一个 加一家 来源 deepseek kimi 智谱 通义 千问 minimax openrouter openai anthropic gemini 硅基流动 火山 豆包 小米 ollama') })),
 		{ id: 'ai-vision', page: 'ai', label: t('识别图片'), icon: ScanText, words: t('ai key claude openai deepseek 识别 图片 公式 ocr 模型 接口 vision') },
 		{ id: 'ai-search', page: 'ai', label: t('按意思搜'), icon: ScanSearch, words: t('semantic embedding 向量 语义 搜索 意思 索引 bge ollama siliconflow 硅基流动 rag 知识库') },
-		{ id: 'ai-usage', page: 'ai', label: t('用量'), icon: ChartColumnBig, words: t('usage cost token 用量 花费 费用 统计 账单 钱 多少') },
+		{ id: 'ai-usage', page: 'ai', label: t('用量'), icon: ChartColumnBig, words: t('usage cost token 用量 花费 费用 统计 账单 钱 多少 趋势 热力图 导出 export csv json') },
 		{ id: 'catalog', page: 'ai', label: t('接入更多 AI'), icon: Plus, words: t('acp agent registry 目录 接入 更多 gemini cline kimi grok cursor') },
 
 		{ id: 'cheap-model', page: 'auto', label: t('便宜的模型'), icon: Coins, words: t('cheap model 便宜 模型 后台 小活 自动 deepseek harness opencode 免费 测试 openai anthropic') },

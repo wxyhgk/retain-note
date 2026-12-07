@@ -1330,9 +1330,10 @@ test('设置 › AI › 用量: what the conversations used, across them, from w
 	await expect(model).toContainText('Claude');
 	await expect(model.locator('td').last()).toHaveText(/^\$\d+\.\d\d$/u);
 	await expect(usage.locator('#usage-agents tr[data-row="Claude"]')).toBeVisible();
-	// When: this hour of today has a turn.
-	const now = await page.evaluate(() => ({ day: (new Date().getDay() + 6) % 7, hour: new Date().getHours() }));
-	await expect(usage.locator('#usage-hours [data-count]').nth(now.day * 24 + now.hour)).not.toHaveAttribute('data-count', '0');
+	// When: this hour of the day has some; today's day of the year too.
+	const hour = await page.evaluate(() => new Date().getHours());
+	await expect(usage.locator(`#usage-hours [data-hour="${hour}"]`)).not.toHaveAttribute('data-value', '0');
+	await expect(usage.locator('#usage-heatmap [data-today]')).not.toHaveAttribute('data-v', '0');
 	// Ever: the same turn there too.
 	await usage.locator('[data-range="all"]').click();
 	await expect(usage.locator('[data-range="all"]')).toHaveAttribute('aria-checked', 'true');

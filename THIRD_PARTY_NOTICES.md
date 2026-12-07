@@ -710,5 +710,14 @@ emoji 选择器用 npm 包 emoji-mart 5.6.0 和 @emoji-mart/data 1.2.1（<https:
 | `packages/office/sheet-data.ts`、`sheet-layout.ts`、`sheet-parse.ts`、`sheet-worker.ts`（表格在 worker 里读成紧凑的数组；合并单元格、列宽行高、隐藏的表）、`src/retainnote/ai/panel/SheetView.tsx`（只画看得见的行列的表格、工作表的页签） | `src/renderer/src/features/files/sheet-data.ts`、`sheet-layout.ts`、`sheet-worker.ts`、`sheet-viewer.tsx`、`sheet-viewer.css`（图表没有搬；CSV、TSV 按 UTF-8 文本读是这里加的） |
 | `packages/office/word.ts`（Word 画进 shadow root、字体的退路、文档里的链接）、`src/retainnote/ai/panel/WordView.tsx`（适应宽度、⌘ 加滚轮缩放） | `src/renderer/src/features/files/word-viewer.tsx`、`word-viewer.css`、`word-document.css`（缩放按钮没有搬） |
 | `src/retainnote/ai/panel/file-peek-model.ts`（悬停卡片显示文件的哪一段、滚到哪里、读过的留一会儿）、`src/retainnote/ai/panel/FilePeek.tsx`（悬停在路径上的卡片） | `src/renderer/src/features/files/file-hover-model.ts`、`file-hover-cache.ts`、`file-hover-preview.tsx`（用 RetainNote 的 AnchoredCard 和代码着色；文件夹列出里面的文件是这里加的） |
+| `src/retainnote/shell/dialogs/usage/model.ts`（本地的天、小时、周、月；趋势的柱子按 AI / 模型叠起来；热力图的四分位、连续天数、最多的星期几；一天里的小时、最忙的 9 小时） | `src/renderer/src/features/usage/model.ts`、`series.ts`（Kettu 按天汇总主机的行，这里用服务器按小时分好的用量） |
+| `src/retainnote/shell/dialogs/usage/Trend.tsx`（趋势图：手写 SVG、图例开关、平均线、周末底色、「现在」线、悬停和方向键） | `src/renderer/src/features/usage/trend.tsx` |
+| `src/retainnote/shell/dialogs/usage/plot.ts`、`chart.tsx`（量尺寸、刻度、圆顶的柱子；悬停框：Kettu 用 Base UI 的 Tooltip，这里是自己的固定定位框） | `src/renderer/src/features/usage/plot.ts`、`chart.tsx` |
+| `src/retainnote/shell/dialogs/usage/Activity.tsx`（近 53 周的热力图和下面的几项） | `src/renderer/src/features/usage/activity.tsx` |
+| `src/retainnote/shell/dialogs/usage/TimeOfDay.tsx`（一天里各小时的柱子） | `src/renderer/src/features/usage/time-of-day.tsx` |
+| `src/retainnote/shell/dialogs/usage/text.ts`（时段、日子、小时的说法） | `src/renderer/src/features/usage/text.ts` |
+| `src/retainnote/shell/dialogs/usage/export.ts`（导出 CSV、JSON，CSV 的转义和防公式注入；Kettu 用桌面的保存框，这里由浏览器下载） | `src/renderer/src/features/usage/export.ts` |
+| `src/retainnote/shell/dialogs/usage/usage.css`（图、图例、热力图、小时图的样式，换成 RetainNote 的颜色和尺寸） | `src/renderer/src/features/usage/usage.css` |
+| `tests/usage-charts.test.ts` | 照上面这些写的测试（Kettu 不测界面） |
 
 `word-diff.ts` 用 npm 包 diff 8.0.4（jsdiff，<https://github.com/kpdecker/jsdiff>，BSD 3-Clause License，Copyright (c) 2009-2015, Kevin Decker）的 `diffArrays` 比较两行的词。
