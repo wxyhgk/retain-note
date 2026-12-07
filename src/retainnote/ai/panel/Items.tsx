@@ -1,6 +1,6 @@
 import { memo, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
-import { ChevronDown, CircleAlert, CircleStop, Download, Eye, File, FilePlus2, GitBranch, KeyRound, MessageCircleQuestion, Paperclip, PencilLine, RotateCcw, ServerOff, ShieldAlert, Timer, Undo2, Users, Wallet, WifiOff, type LucideIcon } from 'lucide-react';
+import { ChevronDown, CircleAlert, CircleStop, Clock, Download, Eye, File, FilePlus2, GitBranch, Info, KeyRound, MessageCircleQuestion, Paperclip, PencilLine, RotateCcw, Scissors, ServerOff, ShieldAlert, Timer, Undo2, Users, Wallet, WifiOff, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { splitQuiet } from '@blog/agents/quiet.mjs';
@@ -113,12 +113,16 @@ function UserText({ id, text }: { id: string; text: string }) {
 	);
 }
 
-/** When something was said (message-time.ts): 刚刚, 12 分钟前, 10月3日 14:05; the whole date and time on hover. */
-function SaidAt({ at, ...attrs }: { at: number; 'data-ui-id'?: string }) {
+/**
+ * When something was said (message-time.ts): 刚刚, 12 分钟前, 10月3日 14:05; the whole date and time on hover. By what the
+ * author said, a clock before it (OpenChamber's UserMessageBody: `typography-meta tabular-nums` and its time icon).
+ */
+function SaidAt({ at, clock = false, ...attrs }: { at: number; clock?: boolean; 'data-ui-id'?: string }) {
 	const now = useNow();
 	const whole = fullTime(at);
 	return (
 		<time className="ai-message-time" dateTime={new Date(at).toISOString()} title={whole} aria-label={whole} {...attrs}>
+			{clock && <Clock className="ai-message-time-icon" aria-hidden />}
 			{timeWords(at, now)}
 		</time>
 	);
@@ -126,6 +130,12 @@ function SaidAt({ at, ...attrs }: { at: number; 'data-ui-id'?: string }) {
 
 const STOP_NAMES: Record<string, string> = { cancelled: t('已停止'), max_tokens: t('回答太长，停在这里了'), max_turn_requests: t('步数到了上限，停在这里了'), refusal: t('它拒绝了这个请求') };
 
+// From OpenChamber: packages/ui/src/components/chat/ChatMessage.tsx, message/body/UserMessageBody.tsx (adapted)
+/**
+ * What the author said, as OpenChamber draws a prompt: a bubble at the right (ai-panel.css `.ai-bubble`), what went with
+ * it above and under it (RetainNote's: quotes, pictures, files, pages, the words selected), its actions under it as the
+ * pointer rests on it (when, 回到这里, 复制; ai-panel.css orders them as OpenChamber's: time, revert, copy).
+ */
 function User({ item, at }: { item: Extract<ConversationItem, { kind: 'user' }>; at?: number }) {
 	const { actions, conversation } = useItems();
 	const told = item.context;
@@ -190,7 +200,7 @@ function User({ item, at }: { item: Extract<ConversationItem, { kind: 'user' }>;
 					props={{ conversation: conversation?.id ?? null, item: item.id, text: item.text }}
 					builtins={[
 						// When it was said, left of Copy (the row is at the right).
-						...(at !== undefined ? [{ id: 'ai.user.time', order: 5, render: (attrs: UiAttrs) => <SaidAt {...attrs} at={at} /> }] : []),
+						...(at !== undefined ? [{ id: 'ai.user.time', order: 5, render: (attrs: UiAttrs) => <SaidAt {...attrs} at={at} clock /> }] : []),
 						{ id: 'ai.user.copy', order: 10, render: (attrs) => <CopyAct {...attrs} copy={() => actions.copy(item.text, null)} /> },
 						{ id: 'ai.user.edit', order: 20, render: (attrs) => (item.steer ? <Act {...attrs} icon={PencilLine} label={t('改一改再问')} onClick={() => actions.ask(item.text)} /> : <Act {...attrs} icon={PencilLine} label={t('回到这里，改一改再问')} onClick={() => actions.rewind(item.id)} />) },
 					]}
@@ -427,14 +437,25 @@ function Opinion({ aside }: { aside: AsideRecord }) {
 	);
 }
 
-/** Its context compacted: a line across; the summary it keeps of what was said before, opened from it. */
+// From OpenChamber: packages/ui/src/components/chat/engine/native/rows/timelineNotice.ts (adapted)
+/** Its context compacted: a notice line (scissors, quiet words); the summary it keeps of what was said before, opened from it. */
 function Compaction({ item }: { item: Extract<ConversationItem, { kind: 'compaction' }> }) {
 	const statuses: Partial<Record<string, string>> = { in_progress: t('正在压缩上下文…'), completed: t('上下文已压缩'), failed: t('压缩上下文失败：{error}', { error: item.error }), cancelled: t('压缩上下文停下了') };
 	const said = statuses[item.status];
-	if (!item.summary.trim()) return <div className={`ai-compaction is-${item.status}`}>{said}</div>;
+	// A line as OpenChamber's notice rows (engine/native/rows/timelineNotice.ts): scissors, its words in the rows' quiet colour.
+	if (!item.summary.trim())
+		return (
+			<div className={`ai-compaction is-${item.status}`}>
+				<Scissors className="ai-notice-glyph" aria-hidden />
+				{said}
+			</div>
+		);
 	return (
 		<details className={`ai-compaction is-${item.status}`}>
-			<summary>{said}</summary>
+			<summary>
+				<Scissors className="ai-notice-glyph" aria-hidden />
+				{said}
+			</summary>
 			<Markdown className="ai-tool-text ai-compaction-summary" text={item.summary} />
 		</details>
 	);
@@ -534,8 +555,10 @@ export function itemProps(item: ConversationItem, items: ConversationItem[], asi
 	return { item, last: isEnd, ...(latest ? { latest } : {}), ...(said !== undefined ? { at: said } : {}), ...(turn ? { turn: turn.turn, worked: turn.worked, ...(turn.begun ? { begun: turn.begun } : {}) } : {}), ...(asides ? { asides } : {}), ...(tool ? { tool } : {}), ...(toldWith(before) ? { tried: before.title } : {}), ...(inCard ? { inCard } : {}), ...(goBack ? { goBack } : {}) };
 }
 
+// From OpenChamber: packages/ui/src/components/chat/SessionErrorNotice.tsx (adapted)
 /**
- * A turn gone wrong: what went wrong (the service's words), and, while it is the last thing in the conversation, the
+ * A turn gone wrong, on its error's colours as OpenChamber's notice (`data-tone`: what passes amber, a limit plain;
+ * ai-panel.css): what went wrong (the service's words), and, while it is the last thing in the conversation, the
  * ways on: tried again where it broke (nothing said again), by another model, or the key and login looked at.
  */
 function Failed({ item, tried, last, goBack }: { item: Extract<ConversationItem, { kind: 'error' }>; tried?: string; last: boolean; goBack?: Said }) {
@@ -545,7 +568,7 @@ function Failed({ item, tried, last, goBack }: { item: Extract<ConversationItem,
 	// service may take it: 换个模型重试).
 	if (item.refused) {
 		return (
-			<div className="ai-failed">
+			<div className="ai-failed" data-tone="bad">
 				<p className="ai-failed-title">
 					<TroubleIcon icon={ShieldAlert} />
 					{t('被服务的内容审核拦下了')}
@@ -572,7 +595,7 @@ function Failed({ item, tried, last, goBack }: { item: Extract<ConversationItem,
 	// (Docks.tsx LimitCard), not twice.
 	if (item.limit) {
 		return (
-			<div className="ai-failed is-limit">
+			<div className="ai-failed is-limit" data-tone="quiet">
 				<p className="ai-failed-title">
 					<TroubleIcon kind="limit" icon={Timer} />
 					{t('额度用完了')}
@@ -584,7 +607,7 @@ function Failed({ item, tried, last, goBack }: { item: Extract<ConversationItem,
 	// Said in words anyone follows, what to do about it under; the service's own words folded (troubles.ts).
 	const trouble = troubleOf(item.message);
 	return (
-		<div className="ai-failed" data-trouble={trouble?.kind}>
+		<div className="ai-failed" data-trouble={trouble?.kind} data-tone={trouble && PASSING_TROUBLES.has(trouble.kind) ? 'wait' : 'bad'}>
 			<p className="ai-failed-title">
 				<TroubleIcon kind={trouble?.kind} />
 				{trouble?.title ?? tried ?? t('这一轮没做完')}
@@ -737,7 +760,7 @@ export const Item = memo(function Item({ item, last, latest, tool, tried, inCard
 			return (
 				<CardSlot id="ai.card.notice" props={{ conversation: conversation?.id ?? null, item: item.id, title: item.title, description: item.description, severity: item.severity }}>
 				<div className={`ai-notice is-${item.severity}${item.delegations ? ' is-team' : ''}`} title={item.passing ? item.description : undefined}>
-					{item.delegations && <Users className="ai-notice-icon" aria-hidden />}
+					{item.delegations ? <Users className="ai-notice-icon" aria-hidden /> : <Info className="ai-notice-icon" aria-hidden />}
 					<strong>{item.title}</strong>
 					{/* The 子 AI it says are done: to their card, at the end of the turn they were given in. */}
 					{item.delegations?.turn && (

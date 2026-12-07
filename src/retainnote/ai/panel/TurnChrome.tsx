@@ -4,6 +4,7 @@ import { t } from '@blog/i18n/index.mjs';
 import type { TurnRecord, TurnUsage } from '@blog/agent-protocol/conversation.ts';
 import { Popover, PopoverContent, PopoverTrigger } from '@retainnote/ui/popover';
 import { Shimmer } from './Shimmer';
+import { AgentLogo } from '../logos/AgentLogo';
 import type { SwitchLine } from './turn-layout';
 import { allTokens, cacheHitPercent, costText, durationParts, durationText, perSecond, promptTokens, shortTokens, turnWorked, wholeTokens, type DurationPart } from './turn-words';
 
@@ -31,11 +32,13 @@ function Duration({ parts }: { parts: DurationPart[] }) {
 /** How long a turn took (none when it was begun before it was kept, or is going on). */
 const tookOf = (turn: TurnRecord) => (turn.endedAt ? Math.max(1000, turnWorked(turn, turn.endedAt)) : null);
 
+// From OpenChamber: packages/ui/src/components/chat/StatusRow.tsx, message/parts/WorkingPlaceholder.tsx (adapted)
 /**
- * At the end, while a turn goes on: how long so far, in whole seconds (a timer of its own, the conversation not drawn
- * again each second). Its place kept when it is over (empty), so nothing under it moves as the turn ends.
+ * At the end, while a turn goes on: OpenChamber's status pill (its AI's logo, what it is doing, 13px and quiet), saying
+ * how long so far in whole seconds (a timer of its own, the conversation not drawn again each second). Its place kept
+ * when it is over (empty), so nothing under it moves as the turn ends.
  */
-export function RunningClock({ since }: { since: number | null }) {
+export function RunningClock({ since, agent }: { since: number | null; agent?: { id: string; name: string } | undefined }) {
 	const [now, setNow] = useState(Date.now);
 	useEffect(() => {
 		if (since === null) return;
@@ -46,9 +49,10 @@ export function RunningClock({ since }: { since: number | null }) {
 	return (
 		<div className="ai-running-clock" aria-hidden={since === null || undefined}>
 			{since !== null && (
-				<>
+				<span className="ai-status-pill" role="status">
+					{agent && <AgentLogo id={agent.id} name={agent.name} className="ai-status-pill-logo" />}
 					<Shimmer className="ai-running-clock-words" text={t('正在做 · {time}', { time: durationText(Math.max(0, now - since)) })} active />
-				</>
+				</span>
 			)}
 		</div>
 	);
@@ -63,8 +67,10 @@ export function SwitchRow({ line }: { line: SwitchLine }) {
 	);
 }
 
+// From OpenChamber: packages/ui/src/components/chat/message/body/AssistantTurnFooter.tsx (adapted: its facts)
 /**
- * Under the answer that ends a turn, in its row: who answered (the AI, the model), how long it took, how fast it wrote
+ * Under the answer that ends a turn, first in its row (ai-panel.css), as OpenChamber's footer facts: its AI's logo, who
+ * answered (the AI, the model), how long it took, how fast it wrote
  * (only for a turn that did nothing but answer: with steps, the time is theirs too), what it used (opened: how). Where
  * the row is short of room it is what gives way: cut short with …, all of it said on hover (never on lines of its own).
  */
@@ -81,6 +87,8 @@ export function AnswerDetails({ turn, worked, extra = '', onOpenChange, ...attrs
 	const said = [...[turn.agent?.name, turn.model?.name].filter(Boolean), ...(took !== null ? [durationText(took)] : []), ...(rate !== null ? [t('{rate} tok/s', { rate: perSecond(rate) })] : []), ...(used ? [t('消耗 {used}', { used })] : []), ...(extra ? [extra] : [])].join(' · ');
 	return (
 		<span className="ai-answer-details" title={said} {...attrs}>
+			{/* Who answered by its logo first (OpenChamber's footer facts: the provider's logo, then the model). */}
+			{turn.agent && <AgentLogo id={turn.agent.id} name={turn.agent.name} className="ai-answer-logo" />}
 			<span className="ai-answer-meta">
 				{parts.map((part, at) => (
 					<span key={at}>

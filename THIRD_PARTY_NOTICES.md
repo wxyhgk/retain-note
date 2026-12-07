@@ -729,7 +729,7 @@ emoji 选择器用 npm 包 emoji-mart 5.6.0 和 @emoji-mart/data 1.2.1（<https:
 
 ## OpenChamber
 
-<https://github.com/openchamber/openchamber>，MIT License。AI 部分的界面照它的 `packages/ui/src` 改写（每段代码上面写着 `// From OpenChamber: …`）：
+<https://github.com/openchamber/openchamber>（2026-12-07 的 main，`90d5c41`），MIT License，Copyright (c) 2025 Bohdan Triapitsyn。AI 部分（左栏的对话列表、面板里的对话）照它的 `packages/ui/src/components/session`、`components/chat` 画（2026-12-08，作者：「前端的 AI 部分直接抄 … openchamber」）：搬它组件的结构、Tailwind 类（换成 RetainNote 的 CSS 和颜色）、交互和小的纯函数，数据仍是 RetainNote 自己的（`@blog/agent-protocol/conversation.ts`），没有搬它的 OpenCode 客户端、store 和服务器。图标是 lucide 里最接近的。旁边写着 `From OpenChamber: packages/ui/src/<路径>`。
 
 | RetainNote 里的文件 | OpenChamber 里的来源 |
 |---|---|
@@ -740,6 +740,13 @@ emoji 选择器用 npm 包 emoji-mart 5.6.0 和 @emoji-mart/data 1.2.1（<https:
 | `src/retainnote/shell/chat-seen.ts` 的 `markUnseen`、`chat-ui.tsx` 的「标为已读 / 标为未读」 | `components/session/SessionReadMenuItem.tsx`、`sessionReadActions.ts` |
 | `src/retainnote/shell/shell.css` 的 `oc-actions-mask`、`oc-title-rest`、`oc-group-label` | `src/index.css` |
 | `tests/chat-days.test.ts` | 照上面这些写的测试 |
+| `src/retainnote/ai/panel/activity/activity-row.tsx`（一步一行：图标的位置鼠标移上去换成 ›、展开的那块左边一条能收起的细竖线）、`activity/rail-icon.tsx` 的 `RailIcon`、`activity/step-visuals.tsx`（各类步骤的图标）、`ai-panel.css` 的 `.activity-*` | `components/chat/message/parts/toolRow/ToolPartContent.tsx`、`toolRow/toolRowStyles.ts`、`message/parts/BlockLine.tsx`、`message/parts/toolPresentation.tsx`（`getToolIconName`）、`lib/theme/cssGenerator.ts` 的 tools 颜色 |
+| `src/retainnote/ai/panel/activity/rail-icon.tsx` 的 `BusyDots` | `components/ui/busy-dots.tsx`、`busyDotPhase.ts` |
+| `src/retainnote/ai/panel/activity/activity-header.tsx`（一轮的那一行）、`activity/timeline-foot.tsx`（还在做时的转圈） | `components/chat/engine/native/rows/turnFold.ts`、`rows/foldLine.ts` |
+| `src/retainnote/ai/panel/activity/rows.tsx` 的 `ThoughtRow`（思考那一行） | `components/chat/message/parts/ReasoningPart.tsx`、`ReasoningBody.tsx` |
+| `src/retainnote/ai/panel/PromptNavigator.tsx`（`PromptNavigatorRail` 右上角的跳转、`ScrollToBottomButton` ↓ 胶囊）、`ai-panel.css` 的 `.ai-rail*`、`.ai-latest*` | `components/chat/components/PromptNavigatorRail.tsx`、`components/ScrollToBottomButton.tsx`、`styles/typography.css`（`.oc-prompt-navigator`） |
+| `src/retainnote/ai/panel/TurnChrome.tsx` 的 `RunningClock`（状态胶囊）、`AnswerDetails`（回答下面先说谁答的） | `components/chat/StatusRow.tsx`、`message/parts/WorkingPlaceholder.tsx`、`message/body/AssistantTurnFooter.tsx` |
+| `src/retainnote/ai/panel/Items.tsx` 的 `User`、`SaidAt`（你说的话：右边的气泡，下面时间、回退、复制）、`Failed`（出错的卡片）、`Compaction` 和提示、停下的那一行；`ai-panel.css` 的 `.ai-bubble`、`.ai-user-actions`、`.ai-failed`、`.ai-notice`、`.ai-stop`、`.ai-compaction` | `components/chat/ChatMessage.tsx`、`message/body/UserMessageBody.tsx`、`SessionErrorNotice.tsx`、`engine/native/rows/timelineNotice.ts` |
 
 ```
 MIT License

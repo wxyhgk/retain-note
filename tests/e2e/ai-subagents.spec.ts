@@ -21,7 +21,7 @@ test('subagents at work: a row each, what it is doing, how much, how long; done 
 
 	const card = pane(page).locator('.ai-subagents');
 	await expect(card.locator('.ai-subagents-title')).toContainText('2 个子代理并行');
-	// On its turn's timeline as the card it is (codeg's hosted row): a ring with the bot in it, the card beside it.
+	// On its turn's timeline as the card it is (codeg's hosted row): the bot for its icon, the card beside it.
 	const hosted = pane(page).locator('.activity-item[data-kind="subagents"]');
 	await expect(hosted.locator('.ai-subagents')).toHaveCount(1);
 	await expect(hosted.locator('> .activity-marker .rail-glyph')).toHaveClass(/lucide-bot/u);
@@ -70,10 +70,10 @@ test('a step still going when its turn is over (its end never told) says it was 
 	await expect(step).toHaveAttribute('data-status', 'cancelled');
 	await expect(step.locator('.activity-figure')).toHaveText('已中断');
 	await expect(pane(page).locator('.activity-capsule-summary')).toHaveText('1 步 · 1 次中断');
-	// Gray, not the red of a failure, and not turning (its ring dashed, still).
+	// Gray, not the red of a failure, and not going on (its words not shining, its icon faded).
 	expect(await step.locator('.activity-figure span').evaluate((node) => getComputedStyle(node).color)).not.toMatch(/rgb\(2\d\d, \d{1,2}, \d{1,2}\)/u);
-	await expect(step.locator('.rail-arc')).toHaveCount(0);
-	expect(await step.locator('.rail-ring').evaluate((node) => getComputedStyle(node).borderStyle)).toBe('dashed');
+	await expect(step.locator('.activity-shimmer')).toHaveCount(0);
+	expect(Number(await step.locator('.rail-glyph').evaluate((node) => getComputedStyle(node).opacity))).toBeLessThan(1);
 });
 
 test('done while its panel is out of sight: a dot on its tab and in the window’s title, a message to go to it; gone once it is seen', async ({ page }) => {

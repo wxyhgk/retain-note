@@ -113,7 +113,7 @@ test('reads and searches one after another as one row (codeg’s 查看): what t
 	await expect(reads).toHaveCount(1);
 	// a.ts read twice: counted once; four files and a search.
 	await expect(reads.locator('> .activity-head .activity-label')).toHaveText('查看4 个文件，1 次搜索');
-	await expect(reads.locator('> .activity-marker .rail-glyph')).toHaveClass(/lucide-layers/u);
+	await expect(reads.locator('> .activity-head > .activity-marker .rail-glyph')).toHaveClass(/lucide-layers/u);
 	await reads.locator('> .activity-head').click();
 	const members = reads.locator('.activity-child[data-tool]');
 	await expect(members).toHaveCount(6);

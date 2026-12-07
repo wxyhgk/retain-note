@@ -65,8 +65,8 @@ test('a long turn’s capsule stays at the top while its steps are scrolled thro
 	const label = reply.locator('.activity-capsule-label');
 	await heldAtTop(page, reply);
 	await expect(reply).toHaveAttribute('data-stuck', 'true');
-	// Not see-through: what is under it is covered (its background is not transparent).
-	expect(await reply.locator('.activity-capsule').evaluate((node) => getComputedStyle(node).backgroundImage)).toContain('gradient');
+	// Not see-through: what is under it is covered (the strip it is held in, the conversation's ground).
+	expect(await reply.locator('.activity-capsule-bar').evaluate((node) => getComputedStyle(node, '::before').backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
 	await label.click();
 	await expect(label).toHaveAttribute('aria-expanded', 'false');
 	await expect(reply.locator('.activity-timeline')).toHaveCount(0);

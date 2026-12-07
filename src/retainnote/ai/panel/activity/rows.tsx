@@ -14,7 +14,7 @@ import { ActivityMembers, ActivityRow, useGroupPlace } from './activity-row';
 import { CopyAction, DetailBox, ResultBody } from './detail-box';
 import { useDisclosure } from './disclosure-store';
 import { commandsVerdict, isFailureStatus, isLiveStatus, thoughtBodyWithoutTitle, thoughtShown, thoughtTitle, type ActivityStep, type StepStatus } from './model';
-import { RailDot, RailIcon } from './rail-icon';
+import { BusyDots, RailIcon } from './rail-icon';
 import { GROUP_ICON, kindText, PLAN_ICON, statusText, THOUGHT_ICON, ToolFigure, toolIcon } from './step-visuals';
 import { formatClock, LIVE_CLOCK_AFTER_MS, useLiveElapsed } from './use-live-elapsed';
 import { elapsedLabel } from './activity-header';
@@ -29,7 +29,9 @@ import { fileRoots } from '../file-view-state';
  *
  * After codeg's src/components/message/activity/rows/ (Apache-2.0; THIRD_PARTY_NOTICES.md): thought-row.tsx,
  * hosted-row.tsx (`HostedRow`, `NoteRow`), explore-rows.tsx, command-rows.tsx, edit-row.tsx, generic-row.tsx,
- * plan-row.tsx; their words and layout, made for RetainNote's items.
+ * plan-row.tsx; their words, made for RetainNote's items. Drawn as OpenChamber draws its tool rows and reasoning
+ * (activity-row.tsx; message/parts/ReasoningPart.tsx for a thought): a title in the rows' quiet colour, what the step is
+ * about in their strong one.
  */
 
 type ToolStep = ActivityStep & { item: ToolItem; tool: NonNullable<ActivityStep['tool']> };
@@ -79,10 +81,13 @@ export function Printed({ text }: { text: string }) {
 
 /* ---- A thought ---- */
 
+// From OpenChamber: packages/ui/src/components/chat/message/parts/ReasoningPart.tsx (adapted)
 /**
- * 「思考 · 读一下配置」: folded (opening a thought is the reader's call, and it never closes itself once the thought is
- * done); open, the thought in muted words, less the heading its row shows. While it is written: 「正在思考」, a light
- * passing over it, and its latest lines in a window under its row (ThinkingWindow.tsx, after Open Vetta's).
+ * 「思考 读一下配置」, as OpenChamber's reasoning line (a brain for its icon, its title and what it is about both quiet):
+ * folded (opening a thought is the reader's call, and it never closes itself once the thought is done); open, the
+ * thought in muted words, less the heading its row shows, in a block with a line down its left. While it is written:
+ * 「正在思考」 and OpenChamber's busy dots, its latest lines in a window under its row (ThinkingWindow.tsx, after Open
+ * Vetta's).
  */
 export const ThoughtRow = memo(function ThoughtRow({ step, last }: { step: ActivityStep; last: boolean }) {
 	const item = step.item as Extract<ConversationItem, { kind: 'thought' }>;
@@ -115,6 +120,7 @@ export const ThoughtRow = memo(function ThoughtRow({ step, last }: { step: Activ
 		>
 			<span className="activity-label ai-thought-head-words">
 				<span className={cn('activity-verb', streaming && 'activity-shimmer')}>{streaming ? t('正在思考') : t('思考')}</span>
+				{streaming && !title ? <BusyDots /> : null}
 				{title ? (
 					<span className="activity-words" dir="auto">
 						{title}
@@ -127,11 +133,11 @@ export const ThoughtRow = memo(function ThoughtRow({ step, last }: { step: Activ
 
 /* ---- Cards on the rail, words between the steps ---- */
 
-/** A step whose body is a card of its own (subagents, a question, a leave waiting), hosted on the rail as it is. */
+/** A step whose body is a card of its own (subagents, a question, a leave waiting): its icon at its left, the card beside it. */
 export const HostedRow = memo(function HostedRow({ stepKey, icon, status, kindLabel, inset = true, children, kind }: { stepKey: string; icon: LucideIcon; status: StepStatus; kindLabel: string; inset?: boolean; children: ReactNode; kind?: string }) {
 	return (
-		<li className="activity-item" data-marker="ring" data-status={status} data-step-key={stepKey} data-kind={kind} data-body="">
-			<span className="activity-marker is-main-ring">
+		<li className="activity-item is-hosted" data-marker="ring" data-status={status} data-step-key={stepKey} data-kind={kind} data-body="">
+			<span className="activity-marker">
 				<RailIcon icon={icon} status={status} label={`${kindLabel}, ${statusText(status)}`} />
 			</span>
 			<div className={cn('activity-hosted', inset && 'is-inset')}>{children}</div>
@@ -139,13 +145,10 @@ export const HostedRow = memo(function HostedRow({ stepKey, icon, status, kindLa
 	);
 });
 
-/** Words the agent wrote between the steps, on the rail as a dot. */
+/** Words the agent wrote between the steps: as an answer's, between the rows (OpenChamber draws them so too). */
 export const NoteRow = memo(function NoteRow({ stepKey, children }: { stepKey: string; children: ReactNode }) {
 	return (
 		<li className="activity-item" data-marker="dot" data-step-key={stepKey} data-kind="note" data-body="">
-			<span className="activity-marker is-main-dot">
-				<RailDot />
-			</span>
 			<div className="activity-note" dir="auto">
 				{children}
 			</div>
@@ -158,8 +161,8 @@ export const NoteRow = memo(function NoteRow({ stepKey, children }: { stepKey: s
 const STEP_VERBS: Record<string, string> = { read: t('读取'), search: t('搜索'), fetch: t('抓取'), 'web-search': t('联网搜索') };
 
 /**
- * One read, search or page looked up: 「读取 src/a.ts」, 「抓取 linux.do/t/topic/3」. Inside a group a child row on a dot;
- * on its own a row with its own ring. A failure nothing redid opens by itself, its error in a red box.
+ * One read, search or page looked up: 「读取 src/a.ts」, 「抓取 linux.do/t/topic/3」; inside a group a row a size
+ * smaller. A failure nothing redid opens by itself, its error in a red box.
  */
 export const ExploreRow = memo(function ExploreRow({ step, standalone = false }: { step: ToolStep; standalone?: boolean }) {
 	const { recoveredKeys } = useActivityRender();
@@ -177,9 +180,8 @@ export const ExploreRow = memo(function ExploreRow({ step, standalone = false }:
 			stepKey={step.key}
 			status={tool.status}
 			variant={standalone ? 'main' : 'child'}
-			markerKind={standalone ? 'ring' : 'dot'}
 			attributes={{ 'data-kind': item.toolKind, 'data-tool': item.id }}
-			marker={standalone ? <RailIcon icon={toolIcon(tool)} status={tool.status} label={`${kindText(tool.kind)}, ${statusText(tool.status)}`} /> : <RailDot className={cn(failed && 'is-failed', live && 'is-live')} />}
+			marker={<RailIcon icon={toolIcon(tool)} status={tool.status} size={standalone ? 'md' : 'sm'} label={`${kindText(tool.kind)}, ${statusText(tool.status)}`} />}
 			expandable={expandable}
 			expanded={open}
 			onExpandedChange={setOpen}
@@ -211,7 +213,7 @@ export const ExploreRow = memo(function ExploreRow({ step, standalone = false }:
 			}
 		>
 			<span className="activity-label">
-				{STEP_VERBS[tool.kind] ? <span className="activity-verb">{STEP_VERBS[tool.kind]}</span> : null}
+				{STEP_VERBS[tool.kind] ? <span className={cn('activity-verb', live && 'activity-shimmer')}>{STEP_VERBS[tool.kind]}</span> : null}
 				<span className="activity-target" dir="ltr">
 					{readFile ? <PathLabel path={tool.target!.text} file={readFile} /> : (tool.target?.text ?? '')}
 				</span>

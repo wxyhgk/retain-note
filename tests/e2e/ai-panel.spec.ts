@@ -280,7 +280,7 @@ test('a turn’s timeline, as codeg draws it: thoughts by what they are about, a
 	await expect(rows).toHaveCount(11);
 	await expect(rows.nth(0)).toHaveAttribute('data-kind', 'thought');
 	await expect(rows.nth(0).locator('.activity-label')).toHaveText('思考用户想让我看看一个链接：https://linux.do/t/topic/3102523/6');
-	await expect(rows.nth(0).locator('.rail-glyph')).toHaveClass(/lucide-lightbulb/u);
+	await expect(rows.nth(0).locator('.rail-glyph')).toHaveClass(/lucide-brain/u);
 	// A tool: its name in the code face, its argument after it, a wrench in its ring.
 	await expect(rows.nth(1).locator('.activity-name')).toHaveText('ToolSearch: select:web_fetch');
 	await expect(rows.nth(1).locator('.activity-words')).toHaveText('select:web_fetch');
@@ -910,7 +910,7 @@ test('a command that ran and exited other than 0 (grep finding nothing) is said 
 	await expect(missing.locator('.activity-output')).toContainText('command not found: mail');
 });
 
-test('going on, a thought’s latest lines in a window under its row and the step going on by what it acted on, its ring turning; done, the thought said by what it was about; a large piece of the answer shown a slice at a time', async ({ page }) => {
+test('going on, a thought’s latest lines in a window under its row and the step going on by what it acted on, its words shining; done, the thought said by what it was about; a large piece of the answer shown a slice at a time', async ({ page }) => {
 	await openAi(page);
 	// Each length the answer is shown at, as it comes; what the thought's window shows, and each step going on (whether a
 	// light passes over it). Watched as they come, not looked for: each is there for about 0.7 s (the fake AI's pauses),
@@ -928,7 +928,7 @@ test('going on, a thought’s latest lines in a window under its row and the ste
 			const step = document.querySelector('#side-ai .activity-reply.is-live .activity-item[data-status="running"]');
 			const words = step?.querySelector('.activity-target')?.textContent;
 			if (!step || !words) return;
-			const light = Boolean(step.querySelector('.rail-arc'));
+			const light = Boolean(step.querySelector('.activity-shimmer'));
 			if (going.at(-1)?.words === words) going.at(-1)!.light ||= light;
 			else going.push({ words, light });
 		}).observe(document.body, { subtree: true, childList: true, characterData: true });
@@ -948,7 +948,7 @@ test('going on, a thought’s latest lines in a window under its row and the ste
 	expect(lengths.filter((length) => length > 0 && length < answer.length).length).toBeGreaterThanOrEqual(1);
 	// Done: nothing turning, no light over anything; folded to its capsule, opened from it: the thought by its heading;
 	// clicked, all of it.
-	await expect(pane(page).locator('.activity-shimmer, .rail-arc')).toHaveCount(0);
+	await expect(pane(page).locator('.activity-shimmer, .activity-working')).toHaveCount(0);
 	await expect(pane(page).locator('.activity-capsule-label')).toHaveAttribute('aria-expanded', 'false');
 	await pane(page).locator('.activity-capsule-label').click();
 	await expect(pane(page).locator('.activity-item[data-kind="read"] .activity-label')).toHaveText('读取config.json');
@@ -1023,6 +1023,8 @@ test('a conversation of before turns were kept, opened again: each turn’s step
 
 test('steps going on: each row as it comes, the conversation kept at its end, unless scrolled up', async ({ page }) => {
 	await openAi(page);
+	// Short: its rows (OpenChamber's, 28px each) more than a screen of it before it is scrolled up.
+	await page.setViewportSize({ width: 1280, height: 520 });
 	await tell(page, '查很多慢慢');
 	const reply = pane(page).locator('.activity-reply.is-live');
 	await expect(reply).toBeVisible();
@@ -1032,8 +1034,8 @@ test('steps going on: each row as it comes, the conversation kept at its end, un
 	// (Enough of them to be scrolled in.)
 	await expect.poll(() => rows.count()).toBeGreaterThan(20);
 	await expect.poll(left).toBeLessThan(5);
-	// The foot: the turning ring of an agent at work.
-	await expect(reply.locator('.activity-item[data-marker="working"] .turning-ring')).toHaveCount(1);
+	// The foot: the loader of an agent at work (OpenChamber's).
+	await expect(reply.locator('.activity-item[data-marker="working"] .activity-working')).toHaveCount(1);
 	// Scrolled up (by the wheel): left there as more come.
 	await scroller.evaluate((element) => {
 		element.dispatchEvent(new WheelEvent('wheel', { deltaY: -400, bubbles: true }));
@@ -1940,7 +1942,7 @@ test('↑ in the empty input brings back what was said before, the latest first;
 	await expect(input(page)).toHaveText('写了一半');
 });
 
-test('a long conversation’s rail: a mark for each thing said, its words as the pointer rests on it; clicked, the conversation there', async ({ page }) => {
+test('a long conversation’s navigator: ticks at the top right, pointed at the list of what was said; a line clicked, the conversation there', async ({ page }) => {
 	await openAi(page);
 	await expect(pane(page).locator('.ai-rail')).toHaveCount(0);
 	// Each once the one before is answered (said while it works, it would be a word in between).
@@ -1949,10 +1951,11 @@ test('a long conversation’s rail: a mark for each thing said, its words as the
 		await expect(pane(page).locator('.ai-message')).toHaveCount(at + 1);
 		await expect(pane(page).locator('.ai-send')).toHaveAttribute('aria-label', '发送');
 	}
+	await expect(pane(page).locator('.ai-rail-tick')).toHaveCount(3);
+	await pane(page).locator('.ai-rail-ticks').hover();
 	const marks = pane(page).locator('.ai-rail-mark');
 	await expect(marks).toHaveCount(3);
-	await expect(marks.first()).toHaveAttribute('aria-label', '你好 第一句');
-	await marks.first().hover();
+	await expect(marks.first()).toHaveText('你好 第一句');
 	await marks.first().click();
 	await expect(pane(page).locator('.ai-user[data-said].is-flashed')).toHaveText(/第一句/u);
 });

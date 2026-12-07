@@ -1,4 +1,4 @@
-import { ArrowRightLeft, Bot, Forward, FilePen, FilePlus, FileText, FileX, Globe, Layers, Lightbulb, ListTodo, Search, ShieldCheck, ShieldX, SquareTerminal, Wrench, type LucideIcon } from 'lucide-react';
+import { ArrowRightLeft, Bot, Brain, Forward, FilePlus, FileText, FileX, Globe, Layers, ListChecks, Pencil, ShieldCheck, ShieldX, SquareTerminal, TextSearch, Wrench, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { Approval, ExitMeaning, StepKind, StepStatus, ToolDescriptor } from './model';
@@ -10,7 +10,8 @@ import type { Approval, ExitMeaning, StepKind, StepStatus, ToolDescriptor } from
  * leave was answered.
  *
  * After codeg's src/components/message/activity/step-visuals.tsx (`toolIcon`, `StatusFigure`, `ToolFigure`,
- * `DiffFigure`, `useStatusText`) and approval-chip.tsx (`ApprovalChip`), Apache-2.0; THIRD_PARTY_NOTICES.md.
+ * `DiffFigure`, `useStatusText`) and approval-chip.tsx (`ApprovalChip`), Apache-2.0; THIRD_PARTY_NOTICES.md. The glyphs
+ * OpenChamber's (message/parts/toolPresentation.tsx getToolIconName, its Remix icons as lucide's nearest).
  */
 
 export function toolIcon(tool: ToolDescriptor): LucideIcon {
@@ -18,20 +19,20 @@ export function toolIcon(tool: ToolDescriptor): LucideIcon {
 		case 'read':
 			return FileText;
 		case 'search':
-			return Search;
+			return TextSearch;
 		case 'fetch':
 		case 'web-search':
 			return Globe;
 		case 'command':
 			return SquareTerminal;
 		case 'edit':
-			return tool.diff?.made ? FilePlus : tool.diff?.deleted ? FileX : FilePen;
+			return tool.diff?.made ? FilePlus : tool.diff?.deleted ? FileX : Pencil;
 		case 'delete':
 			return FileX;
 		case 'move':
 			return ArrowRightLeft;
 		case 'think':
-			return Lightbulb;
+			return Brain;
 		case 'mode':
 			return ArrowRightLeft;
 		case 'subagents':
@@ -43,8 +44,8 @@ export function toolIcon(tool: ToolDescriptor): LucideIcon {
 	}
 }
 
-export const THOUGHT_ICON = Lightbulb;
-export const PLAN_ICON = ListTodo;
+export const THOUGHT_ICON = Brain;
+export const PLAN_ICON = ListChecks;
 /** A run of steps folded into one row (reads, commands). */
 export const GROUP_ICON = Layers;
 /** A task given to another AI (交给 Codex：…), and a run of them. */
@@ -163,5 +164,5 @@ export function ApprovalChip({ approval }: { approval: Approval }) {
 
 /** The icon of a kind of tool call as ACP names it (a subagent's steps, which come as kind and title only). */
 export function iconOfAcpKind(kind: string): LucideIcon {
-	return ({ read: FileText, edit: FilePen, delete: FileX, move: ArrowRightLeft, execute: SquareTerminal, search: Search, fetch: Globe, think: Lightbulb, switch_mode: ArrowRightLeft } as Record<string, LucideIcon>)[kind] ?? Wrench;
+	return ({ read: FileText, edit: Pencil, delete: FileX, move: ArrowRightLeft, execute: SquareTerminal, search: TextSearch, fetch: Globe, think: Brain, switch_mode: ArrowRightLeft } as Record<string, LucideIcon>)[kind] ?? Wrench;
 }

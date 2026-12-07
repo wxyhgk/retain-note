@@ -8,16 +8,17 @@ import { useActivityRender } from './activity-context';
 import { TimelineFoot } from './timeline-foot';
 import { holdInPlace } from './hold-in-place';
 
+// From OpenChamber: packages/ui/src/components/chat/message/parts/toolRow/ToolPartContent.tsx, BlockLine.tsx (adapted)
 /**
- * One row of a timeline: a marker on the rail (a ring, or a dot), a one-line header (its words at the start, a figure at
- * the end, a faint dashed line between), and a panel under it the header opens. The header never moves as the row
- * opens or closes (the panel only grows below it); the chevron after its words always keeps its room, shown as the row
- * is pointed at or open, so nothing shifts as it appears. `variant="child"`: a row inside an opened group, a smaller
- * marker on a dashed rail of its own.
+ * One row of a turn's work, as OpenChamber draws a tool call: a line of its kind's icon (a chevron in its place as the
+ * row is pointed at, pointing down while it is open), its title, what it is about, its figure after them; opened, its
+ * panel under it, set in from the icon with a thin line down its left that folds it again (BlockBody). The header never
+ * moves as the row opens or closes (the panel only grows below it). `variant="child"`: a row of an opened group, the
+ * same line a size smaller.
  *
- * After codeg's src/components/message/activity/activity-row.tsx (`ActivityRow`, `RowChevron`, `RowFigure`,
- * `ActivityMembers`, `useGroupPlace`), Apache-2.0; THIRD_PARTY_NOTICES.md. No window of the rows drawn (codeg's
- * use-timeline-window): RetainNote's conversation list draws only the replies near the screen already.
+ * What a row says and when it opens by itself is RetainNote's (after codeg's activity-row.tsx, Apache-2.0:
+ * `useGroupPlace`, the foot an open group ends on); THIRD_PARTY_NOTICES.md. RetainNote's conversation list draws only
+ * the replies near the screen already, so no window of the rows here.
  */
 export function ActivityRow({
 	stepKey,
@@ -62,9 +63,13 @@ export function ActivityRow({
 	const chip = status && showsApproval(approval, status) ? <ApprovalChip approval={approval} /> : null;
 	const header = (
 		<>
+			{/* Its kind's icon; a chevron in its place as the row is pointed at (or open), not beside its words: nothing moves. */}
+			<span className={cn('activity-marker', variant === 'child' && 'is-child', expandable && 'is-toggle', open && 'is-open')}>
+				{marker}
+				{expandable ? <RowChevron open={open} /> : null}
+			</span>
 			<span className="activity-head-words">
 				<span className="activity-head-label">{children}</span>
-				{expandable ? <RowChevron open={open} /> : null}
 			</span>
 			{trailing || chip ? (
 				<RowFigure>
@@ -75,15 +80,27 @@ export function ActivityRow({
 		</>
 	);
 	const headClass = cn('activity-head', variant === 'child' && 'is-child');
+	/** Folded from the line down its panel: it stays where it is on the screen (hold-in-place.ts). */
+	const foldFromLine = (line: HTMLElement) => {
+		const head = line.closest('li')?.querySelector<HTMLElement>(':scope > .activity-head');
+		if (head) holdInPlace(head);
+		onExpandedChange?.(false);
+	};
 	return (
 		<li className={cn(variant === 'main' ? 'activity-item' : 'activity-child', className)} data-marker={markerKind} data-status={status} data-step-key={stepKey} data-body={open && detail ? '' : undefined} data-open={open || undefined} {...attributes}>
-			<span className={cn('activity-marker', `is-${variant}-${markerKind}`)}>{marker}</span>
 			{expandable ? (
-				<button type="button" className={cn(headClass, 'activity-row-toggle')} aria-expanded={open} aria-controls={open ? detailId : undefined} title={title} onClick={(event) => {
+				<button
+					type="button"
+					className={cn(headClass, 'activity-row-toggle')}
+					aria-expanded={open}
+					aria-controls={open ? detailId : undefined}
+					title={title}
+					onClick={(event) => {
 						// Folded, it stays where it is on the screen (hold-in-place.ts).
 						if (open) holdInPlace(event.currentTarget);
 						onExpandedChange?.(!open);
-					}}>
+					}}
+				>
 					{header}
 				</button>
 			) : (
@@ -93,30 +110,49 @@ export function ActivityRow({
 			)}
 			{addon}
 			{open && detail ? (
-				<div id={detailId} className="activity-detail">
+				<BlockBody id={detailId} onFold={foldFromLine}>
 					{detail()}
-				</div>
+				</BlockBody>
 			) : null}
 		</li>
 	);
 }
 
-/** The chevron after a row's words: its room always kept, shown as the row is pointed at or focused, or open. */
+// From OpenChamber: packages/ui/src/components/chat/message/parts/BlockLine.tsx (adapted)
+/**
+ * What a row opened shows, set in under its icon with a thin line down its left; the line (a 12px strip round it) folds
+ * the row, as OpenChamber's BlockLine does.
+ */
+export function BlockBody({ id, onFold, className, children }: { id?: string; onFold?: (line: HTMLElement) => void; className?: string; children: ReactNode }) {
+	return (
+		<div id={id} className={cn('activity-detail', className)}>
+			<span
+				aria-hidden="true"
+				className={cn('activity-detail-line', onFold && 'is-folding')}
+				onClick={(event) => {
+					if (!onFold) return;
+					event.stopPropagation();
+					onFold(event.currentTarget);
+				}}
+			/>
+			{children}
+		</div>
+	);
+}
+
+/** The chevron in a row's icon's place: shown as the row is pointed at or focused, pointing down while it is open. */
 export function RowChevron({ open, always = false, className }: { open: boolean; always?: boolean; className?: string }) {
 	return <ChevronRight aria-hidden="true" className={cn('activity-chevron', always && 'is-always', open && 'is-open', className)} />;
 }
 
-/**
- * A row's end column: its figure, its status word, its time; it takes the line's room past the words, a faint dashed
- * line across it up to the figure, so a figure at the far end of a wide row still reads as its words'.
- */
+/** A row's figure, after its words (as OpenChamber's duration, +N −M, a failure's reason): how it went, its time. */
 export function RowFigure({ children }: { children: ReactNode }) {
 	return <span className="activity-figure">{children}</span>;
 }
 
 /**
  * Where a group stands in its reply: `current`, the reply is still written with the group its last row (a step may join
- * it); `going`, its foot turns.
+ * it); `going`, its foot shows it at work.
  */
 export function useGroupPlace(followed: boolean): { current: boolean; going: boolean } {
 	const { live } = useActivityRender();
@@ -127,7 +163,7 @@ export function useGroupPlace(followed: boolean): { current: boolean; going: boo
 /** The foot an open group's members end on. */
 export type MembersFoot = { working: boolean; after: 'ring' | 'dot'; what: string; onFold: () => void };
 
-/** An opened group's members, on a dashed rail of their own, ending on a foot (the turning ring, then a row that folds it). */
+/** An opened group's members, a row each, ending on a foot (busy dots while more may come, then a row that folds it). */
 export function ActivityMembers({ foot, children }: { foot?: MembersFoot; children: ReactNode }) {
 	return (
 		<ul role="list" className="activity-children">
@@ -139,7 +175,7 @@ export function ActivityMembers({ foot, children }: { foot?: MembersFoot; childr
 					working={foot.working}
 					what={foot.what}
 					onFold={(control) => {
-						// Folded from its foot: the group's row where the foot was (or under the capsule), not far above.
+						// Folded from its foot: the group's row where the foot was (or under the turn's line), not far above.
 						const head = control.closest('.activity-item')?.querySelector<HTMLElement>(':scope > .activity-row-toggle');
 						if (head) holdInPlace(head, control);
 						foot.onFold();
