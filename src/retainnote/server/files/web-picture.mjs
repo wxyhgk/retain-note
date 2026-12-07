@@ -1,6 +1,6 @@
 import { Readable } from 'node:stream';
 import { extname } from 'node:path';
-import { refuse } from '../api.mjs';
+import { refuse } from '../refusal.mjs';
 import { t } from '@blog/i18n/index.mjs';
 
 /** The extension a picture's type is written with, for an address that names none (`…/photo?id=3`). */

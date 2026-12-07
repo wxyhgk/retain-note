@@ -5,7 +5,7 @@ import { extname, join } from 'node:path';
 
 import { openGeneratedFile, openUploadedFile } from '@blog/agents/attachments.mjs';
 import { t } from '@blog/i18n/index.mjs';
-import { refuse } from '../api.mjs';
+import { refuse } from '../refusal.mjs';
 import { atomicWriteText, contentRevision } from '../files/atomic-write.mjs';
 import { checkCsv, csvRuleSchema, CSV_LIMIT, RULE_LIMIT, validateRulePack } from './csv-rules.mjs';
 

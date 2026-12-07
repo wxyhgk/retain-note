@@ -4,7 +4,7 @@ import { lstat, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/
 import { extname, join } from 'node:path';
 
 import { t } from '@blog/i18n/index.mjs';
-import { refuse } from '../api.mjs';
+import { refuse } from '../refusal.mjs';
 import { appAsset, pagesOf, validControlNodes } from './mini-apps.mjs';
 
 const MAX_PACKAGE = 4 * 1024 * 1024;

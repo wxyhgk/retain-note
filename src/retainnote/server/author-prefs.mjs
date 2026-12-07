@@ -3,7 +3,7 @@ import { dirname } from 'node:path';
 import { t } from '@blog/i18n/index.mjs';
 import { readSettings, updateSettings } from '@blog/kernel/settings-file.mjs';
 import { atomicWriteText } from './files/atomic-write.mjs';
-import { refuse } from './api.mjs';
+import { refuse } from './refusal.mjs';
 
 /**
  * What follows the author, not the device (其他设备访问: the Mac, an iPad, another browser all talk to this server): the

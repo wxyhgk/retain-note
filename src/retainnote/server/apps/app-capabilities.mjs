@@ -1,7 +1,7 @@
 import { z } from 'astro/zod';
 import { t } from '@blog/i18n/index.mjs';
 
-import { refuse } from '../api.mjs';
+import { refuse } from '../refusal.mjs';
 import { checkCsv } from '../capabilities/csv-rules.mjs';
 
 const OWNER = Symbol('RetainNote mini app capabilities');

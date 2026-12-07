@@ -52,7 +52,16 @@ function codexConflict(session) {
  * How the AI panel's conversations are begun and gone on with, as the panel's routes (routes/conversations.mjs) and the
  * scheduled tasks (automations.mjs) both do: the AIs there are, the service each talks to, and the environment it is
  * started in (the notes, the drive, no pushing).
- * @param {Pick<import('../routes/index.mjs').RetainNote, 'blogRoot' | 'conversations' | 'agentSettings' | 'aiServices' | 'deepseekAccount' | 'drive' | 'programEnv'> & { opencode?: any }} retainnote
+ * @param {{
+ *   blogRoot: string,
+ *   conversations: import('@blog/agents/agent-sessions.mjs').AgentSessions,
+ *   agentSettings: import('./agent-settings.mjs').AgentSettings,
+ *   aiServices: import('./ai-services.mjs').AiServices,
+ *   deepseekAccount: import('./deepseek-account.mjs').DeepSeekAccount,
+ *   opencode?: import('./opencode-program.mjs').OpenCodeProgram | null,
+ *   drive: import('../drive/drive.mjs').Drive,
+ *   programEnv: (slug: string | null, driveRoot: string | null) => Record<string, string>,
+ * }} where
  */
 export function panelConversations({ blogRoot, conversations, agentSettings, aiServices, deepseekAccount, opencode = null, drive, programEnv }) {
 	const prepared = new Map();
