@@ -118,8 +118,8 @@ export function tellGroupChat(id: string, text: string): Promise<void> {
 
 /** Follows a conversation: all of it first, then each change. Returns the function that stops. */
 export function followConversation(id: string, listener: (event: ConversationEvent) => void): () => void {
-	// Lost: said (until it comes back, as `all`), and followed again.
-	return follow(conversationApi(id, 'events'), listener, { reconnect: true, onLost: () => listener({ type: 'lost' }) });
+	// Lost: said (until it comes back, as `all`, or what was missed then `resumed`), and followed again.
+	return follow(conversationApi(id, 'events'), listener, { reconnect: true, resume: true, onLost: () => listener({ type: 'lost' }) });
 }
 
 /** Where the author is, told with what they say: the article open, the lines selected in it, the articles named with @. */

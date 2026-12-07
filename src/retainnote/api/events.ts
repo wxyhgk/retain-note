@@ -8,6 +8,11 @@ export type FollowOptions = {
 	reconnect?: boolean;
 	/** Told each time the connection is lost (before it is followed again, or closed). */
 	onLost?: () => void;
+	/**
+	 * Gone on from where it was when opened again here (`since`: the id of the last event had), as the browser's own
+	 * retry does (Last-Event-ID): a conversation's stream then sends only what was missed (conversation-events.ts).
+	 */
+	resume?: boolean;
 };
 
 const FIRST_WAIT = 1000;
@@ -18,16 +23,18 @@ const LONGEST_WAIT = 15_000;
  * background tasks. Returns the function that stops. The page's one line of news (`/api/retainnote/events`, many
  * listeners on one connection, never closed) is common/disk-events.ts.
  */
-export function follow<T>(url: string, listener: (event: T) => void, { reconnect = false, onLost }: FollowOptions = {}): () => void {
+export function follow<T>(url: string, listener: (event: T) => void, { reconnect = false, onLost, resume = false }: FollowOptions = {}): () => void {
 	let source: EventSource | null = null;
 	let over = false;
 	let timer = 0;
 	let wait = FIRST_WAIT;
+	let last = '';
 	const open = () => {
-		const opened = new EventSource(url);
+		const opened = new EventSource(resume && last ? `${url}${url.includes('?') ? '&' : '?'}since=${encodeURIComponent(last)}` : url);
 		source = opened;
 		opened.addEventListener('message', (event) => {
 			wait = FIRST_WAIT;
+			if (event.lastEventId) last = event.lastEventId;
 			listener(JSON.parse(event.data) as T);
 		});
 		opened.addEventListener('error', () => {

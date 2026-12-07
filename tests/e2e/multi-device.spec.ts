@@ -173,6 +173,76 @@ test('a reconnected device catches up with the page tree and merges the open not
 	}
 });
 
+test('a device whose conversation stream was cut catches up from where it was: only what it missed, not all of it again', async ({ browser }) => {
+	test.setTimeout(120_000);
+	const mac = await device(browser);
+	const ipad = await device(browser, 'iPad');
+	let resume!: () => void;
+	const disconnected = new Promise<void>((done) => { resume = done; });
+	let original: ServerResponse | undefined;
+	let cursor = '';
+	let resumedFrom: string | undefined;
+	let firstAfter = '';
+	let upstream: URL;
+	// A test-only proxy that can cut the iPad's stream of the conversation while both pages stay open.
+	const proxy = createServer(async (incoming, response) => {
+		const followed = /^\/api\/retainnote\/conversations\/[^/]+\/events(?:\?|$)/u.test(incoming.url ?? '');
+		const again = followed && Boolean(original);
+		if (again) {
+			resumedFrom = incoming.headers['last-event-id'] as string | undefined;
+			await disconnected;
+		} else if (followed) original = response;
+		if (response.destroyed) return;
+		const forward = request(new URL(incoming.url!, upstream), { method: incoming.method, headers: incoming.headers }, (stream) => {
+			response.writeHead(stream.statusCode!, stream.headers);
+			if (followed) stream.on('data', (chunk) => {
+				const text = String(chunk);
+				if (response === original) for (const found of text.matchAll(/^id: ([^\n]+)$/gmu)) cursor = found[1]!;
+				if (again && !firstAfter) firstAfter = /^data: (\{.*\})$/mu.exec(text)?.[1] ?? '';
+			});
+			stream.pipe(response);
+		});
+		forward.on('error', () => response.destroy());
+		response.on('close', () => forward.destroy());
+		incoming.pipe(forward);
+	});
+	await new Promise<void>((done) => proxy.listen(0, '127.0.0.1', done));
+	try {
+		await mac.goto('/retainnote?chat=');
+		upstream = new URL(mac.url());
+		await expect(input(mac)).toBeVisible({ timeout: 20_000 });
+		await tell(mac, '你好 第一句');
+		await expect(mac.locator('#chat-view .ai-message')).toHaveCount(1, { timeout: 15_000 });
+		const id = new URL(mac.url()).searchParams.get('chat')!;
+		const address = proxy.address();
+		if (!address || typeof address === 'string') throw new Error('The test event proxy has no port');
+		await ipad.goto(`http://127.0.0.1:${address.port}/retainnote?chat=${id}`);
+		await expect(said(ipad, '你好 第一句')).toBeVisible({ timeout: 20_000 });
+		await expect.poll(() => cursor).toBeTruthy();
+
+		// Cut: said on the Mac meanwhile, not seen on the iPad, which says it lost the server.
+		original?.destroy();
+		await expect(ipad.getByText('和 RetainNote 服务器断开了，正在重新连上…')).toBeVisible();
+		await tell(mac, '你好 断线期间');
+		await expect(mac.locator('#chat-view .ai-message')).toHaveCount(2, { timeout: 15_000 });
+		await expect(said(ipad, '你好 断线期间')).toHaveCount(0);
+
+		// Back: the browser says the last it had; it is sent what it missed, not the whole conversation again.
+		resume();
+		await expect.poll(() => resumedFrom).toBe(cursor);
+		await expect(said(ipad, '你好 断线期间')).toBeVisible();
+		await expect(ipad.locator('#chat-view .ai-message')).toHaveCount(2);
+		await expect(ipad.getByText('和 RetainNote 服务器断开了，正在重新连上…')).toHaveCount(0);
+		expect(JSON.parse(firstAfter).type).not.toBe('all');
+	} finally {
+		resume();
+		await ipad.context().close();
+		await mac.context().close();
+		proxy.closeAllConnections();
+		proxy.close();
+	}
+});
+
 test('a note written on two devices at once: the other’s edit merged in quietly, said as that device’s (nothing to look over); the same line changed on both, the choice names the device', async ({ browser }) => {
 	// The Mac saves only when told (⌘S): what it has typed is unsaved while the iPad saves, as it would be mid-sentence.
 	const mac = await device(browser, '', { autosave: 600_000 });

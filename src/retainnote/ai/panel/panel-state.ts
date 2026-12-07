@@ -404,6 +404,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		if (change) set(event.type === 'all' ? { ...change, opening: null } : change);
 		switch (event.type) {
 			case 'all':
+			case 'resumed':
 				lost = false;
 				break;
 			case 'lost':

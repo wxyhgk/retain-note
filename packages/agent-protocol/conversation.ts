@@ -289,13 +289,18 @@ export type ServerConversationEvent =
 	| { type: 'gone'; ids: string[] }
 	/** A title-only update has already been saved by the rename operation. */
 	| { type: 'session'; session: Conversation; titled?: true }
+	/**
+	 * Followed again from where it was (the stream's last event id, conversation-events.ts): what was missed came
+	 * before this, as it was sent; this says it is caught up, with the conversation as it now is.
+	 */
+	| { type: 'resumed'; session: Conversation }
 	/** Its 子 AI (tasks delegated from it): all of them, then each as it changes. */
 	| DelegationEvent
 	| DelegationStepEvent;
 
 export type ConversationEvent =
 	| ServerConversationEvent
-	/** Its connection to the server gone; followed again (it comes back as `all`). */
+	/** Its connection to the server gone; followed again (it comes back as `all`, or what was missed then `resumed`). */
 	| { type: 'lost' };
 
 /** The fields of a question an AI asks: a JSON Schema's, each a choice of one (`oneOf`), of several (`items.anyOf`) or words. */
