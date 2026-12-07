@@ -687,3 +687,14 @@ shares or publishes that content is responsible for respecting those licenses.
 emoji 的中文词（`src/retainnote/pages/header/emoji-zh.json`）取自 emojibase-data（<https://github.com/milesj/emojibase>，MIT License，Copyright (c) Miles Johnson），它的中文名和标签来自 Unicode CLDR（Unicode License v3，<https://www.unicode.org/license.txt>）。
 
 emoji 选择器用 npm 包 emoji-mart 5.6.0 和 @emoji-mart/data 1.2.1（<https://github.com/missive/emoji-mart>，MIT License，Copyright (c) Missive），随 RetainNote 安装，不从网上取；emoji 用系统字体画，没有用 Twemoji 的图。
+
+## Kettu
+
+<https://github.com/KettuAI/Kettu>（2026-12-05 的 main，`c60518f7`），Copyright (C) 2026 Amigoer，GNU Affero General Public License v3.0（<https://www.gnu.org/licenses/agpl-3.0.html>）。作者允许把它的代码拿进 RetainNote（它 `src/renderer/src/components/affect/` 下的 affectUI 另有许可，没有拿）。下面这些是照它的代码改写的（旁边写着 `From Kettu: <它里面的路径>`）。
+
+| RetainNote 里的文件 | Kettu 里的来源 |
+|---|---|
+| `src/retainnote/ai/panel/tool-output.ts` 的 `ansiRuns`（命令输出按颜色分段：六种颜色、粗、暗，别的转义丢掉）、`src/retainnote/ai/panel/activity/rows.tsx` 的 `Printed`（按段画成主题里的颜色） | `src/renderer/src/features/session/entries/shell.ts`（`ansiRuns`；Kettu 只留红、绿、暗、粗）、`entries/shell-block.tsx`（`Printed`） |
+| `src/retainnote/ai/panel/word-diff.ts`（改动里一行改成另一行时标出改了的词） | 照 `src/renderer/src/features/session/markdown/diff-impl.tsx` 的样子（它用 @pierre/diffs 的 `lineDiffType: 'word'`）；配对和标记是 RetainNote 自己写的，没有搬代码 |
+
+`word-diff.ts` 用 npm 包 diff 8.0.4（jsdiff，<https://github.com/kpdecker/jsdiff>，BSD 3-Clause License，Copyright (c) 2009-2015, Kevin Decker）的 `diffArrays` 比较两行的词。

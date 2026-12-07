@@ -8,7 +8,8 @@ import { AnswerMarkdown } from '../ai-streamdown';
 import { PageIcon } from './PagePeek';
 import { type PageInfo, type PanelActions } from './panel-state';
 import type { DelegationStep, PanelState } from './panel-types';
-import { fileDiff } from './tool-output';
+import { fileDiff, type DiffLine } from './tool-output';
+import { pairedWords, type WordSpan } from './word-diff';
 import { fileRoots, shownPath } from './file-view-state';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../ui/collapsible';
 
@@ -81,7 +82,8 @@ const DIFF_LINES = 400;
  * own, tool-output.ts fileDiff): its folder dim and its name, what it did beside them (+N −M, 新建, 删除); opened (on its
  * own, its head staying at the top of the box it scrolls in), each stretch of changes with a line around it, the lines
  * between left out and counted, the old and the new line numbers at its left. Black and white: taken away and put in by
- * − and + and two shades of gray.
+ * − and + and two shades of gray; inside a line changed into another, the words that changed marked in a tint of red and
+ * green (word-diff.ts: a paragraph is one line, one word changed in it not lighting all of it).
  */
 export function Diff({ path, before, after, line = 1, open: openAtFirst = true, bare = false, look }: { path: string; before: string; after: string; line?: number; open?: boolean; bare?: boolean; look?: { tool?: string; changes?: string } }) {
 	const { conversation } = useItems();
@@ -89,11 +91,24 @@ export function Diff({ path, before, after, line = 1, open: openAtFirst = true, 
 	const [opened, setOpen] = useState(openAtFirst);
 	const open = bare || opened;
 	const change = useMemo(() => fileDiff(before, after), [before, after]);
+	// The lines shown (DIFF_LINES at most), and the words changed in each: only those looked into, once it is open.
+	const shownHunks = useMemo(() => {
+		let left = DIFF_LINES;
+		const hunks: Array<{ skipped: number; lines: DiffLine[] }> = [];
+		for (const hunk of change.hunks) {
+			if (left <= 0) break;
+			const lines = hunk.lines.slice(0, left);
+			left -= lines.length;
+			hunks.push({ skipped: hunk.skipped, lines });
+		}
+		const marks = open ? pairedWords(hunks.flatMap((hunk) => hunk.lines)) : [];
+		let at = 0;
+		return { hunks: hunks.map((hunk) => ({ ...hunk, words: hunk.lines.map(() => marks[at++] ?? null) })), cut: change.hunks.reduce((count, hunk) => count + hunk.lines.length, 0) > DIFF_LINES };
+	}, [change, open]);
 	// Kept as the change and a few lines around it (item-text.mjs trimmedDiff): its first line the file's `line`.
 	const offset = Math.max(0, line - 1);
 	const shown = relativeTo(conversation, path);
 	const cut = shown.lastIndexOf('/');
-	let left = DIFF_LINES;
 	return (
 		<Collapsible asChild open={open} onOpenChange={setOpen}>
 			<div className={`ai-diff${open ? ' is-open' : ''}`}>
@@ -116,27 +131,27 @@ export function Diff({ path, before, after, line = 1, open: openAtFirst = true, 
 				</div>}
 				<CollapsibleContent className="ai-diff-body" role="table" aria-label={t('{path} 的改动', { path: shown })}>
 					{!change.hunks.length && <p className="ai-diff-none">{t('（没有改动）')}</p>}
-					{change.hunks.map((hunk, at) => {
-						if (left <= 0) return null;
-						const lines = hunk.lines.slice(0, left);
-						left -= lines.length;
-						return (
-							<Fragment key={at}>
-								{hunk.skipped + (at === 0 ? offset : 0) > 0 && <div className="ai-diff-skip" role="row">{t('⋯ 没改的 {count} 行', { count: hunk.skipped + (at === 0 ? offset : 0) })}</div>}
-								{lines.map((each, index) => (
-									<div key={index} className={`ai-diff-line is-${each.kind}`} role="row">
-										<span className="ai-diff-number" aria-hidden>{each.old ? each.old + offset : ''}</span>
-										<span className="ai-diff-number" aria-hidden>{each.new ? each.new + offset : ''}</span>
-										<span className="ai-diff-sign" aria-label={each.kind === 'added' ? t('加了') : each.kind === 'removed' ? t('删了') : undefined}>{each.kind === 'added' ? '+' : each.kind === 'removed' ? '−' : ' '}</span>
-										<span className="ai-diff-text">{each.text || ' '}</span>
-									</div>
-								))}
-							</Fragment>
-						);
-					})}
-					{left <= 0 && <div className="ai-diff-skip" role="row">{t('⋯ 后面还有改动，没全显示')}</div>}
+					{shownHunks.hunks.map((hunk, at) => (
+						<Fragment key={at}>
+							{hunk.skipped + (at === 0 ? offset : 0) > 0 && <div className="ai-diff-skip" role="row">{t('⋯ 没改的 {count} 行', { count: hunk.skipped + (at === 0 ? offset : 0) })}</div>}
+							{hunk.lines.map((each, index) => (
+								<div key={index} className={`ai-diff-line is-${each.kind}`} role="row">
+									<span className="ai-diff-number" aria-hidden>{each.old ? each.old + offset : ''}</span>
+									<span className="ai-diff-number" aria-hidden>{each.new ? each.new + offset : ''}</span>
+									<span className="ai-diff-sign" aria-label={each.kind === 'added' ? t('加了') : each.kind === 'removed' ? t('删了') : undefined}>{each.kind === 'added' ? '+' : each.kind === 'removed' ? '−' : ' '}</span>
+									<span className="ai-diff-text">{hunk.words[index] ? <Words spans={hunk.words[index]!} /> : each.text || ' '}</span>
+								</div>
+							))}
+						</Fragment>
+					))}
+					{shownHunks.cut && <div className="ai-diff-skip" role="row">{t('⋯ 后面还有改动，没全显示')}</div>}
 				</CollapsibleContent>
 			</div>
 		</Collapsible>
 	);
+}
+
+/** A line's words, those changed marked (word-diff.ts); its text as it is, copied whole. */
+function Words({ spans }: { spans: WordSpan[] }) {
+	return spans.map((span, at) => (span.changed ? <mark key={at} className="ai-diff-word">{span.text}</mark> : <Fragment key={at}>{span.text}</Fragment>));
 }

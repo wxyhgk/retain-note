@@ -1,7 +1,8 @@
 /**
  * What the AI panel shows of a tool call's output, and of the changes it made: pure. Terminal colour codes taken out
  * (the pattern from ansi-regex 6.3.0, MIT, Copyright (c) Sindre Sorhus, as opencode's
- * packages/session-ui/src/tools/ansi.ts has it), links found in it (opencode's link-segments.ts, MIT, Copyright (c)
+ * packages/session-ui/src/tools/ansi.ts has it) or read into runs of colour (ansiRuns, after Kettu's: AGPL-3.0, the
+ * author allows it), links found in it (opencode's link-segments.ts, MIT, Copyright (c)
  * 2025 opencode), an edit's lines in hunks with one line around each (as opencode's
  * packages/session-ui/src/timeline-next/tools/patch.tsx shows them; the diff itself our own), and what a plan's update changed (DeepSeek Harness's
  * packages/client/ui-tool/src/client/tool/models/todo-diff-model.ts, MIT, Copyright (c) 2026 DeepSeek). See
@@ -19,6 +20,85 @@ const ANSI = new RegExp(`(?:${ESC}\\][^${BEL}${ESC}${ST}]*(?:${BEL}|${ESC}\\\\|$
 /** `text` without terminal colour codes and the like. */
 export function stripAnsi(text: string): string {
 	return text.replace(ANSI, '');
+}
+
+/** A colour a command's printing keeps: the terminal's six, as the theme's own (ai-panel.css .ai-ansi-…). */
+export type AnsiColour = 'red' | 'green' | 'yellow' | 'blue' | 'magenta' | 'cyan';
+/** A run of what a command printed in one look: its colour, bold, dim (none of them: plain). */
+export type AnsiRun = { text: string; colour?: AnsiColour; bold?: boolean; dim?: boolean };
+
+const COLOURS: AnsiColour[] = ['red', 'green', 'yellow', 'blue', 'magenta', 'cyan'];
+
+/**
+ * The colour of a terminal's colour number (30–37 and 90–97 less 30 or 90; of the 256, the first 16): black and white
+ * none, the page's ink in either theme being the one that reads; gray (bright black) dim.
+ */
+function colourOf(index: number): AnsiColour | 'dim' | null {
+	if (index === 8) return 'dim';
+	const base = index % 8;
+	return index < 16 && base >= 1 && base <= 6 ? COLOURS[base - 1]! : null;
+}
+
+// From Kettu: src/renderer/src/features/session/entries/shell.ts (adapted)
+/**
+ * What a command printed in runs of the colours, bold and dim it set (Kettu's
+ * src/renderer/src/features/session/entries/shell.ts `ansiRuns`, adapted: all six colours, not only red and green, bold
+ * and dim apart from a colour, colours by number of the 256 too); backgrounds, true colours and every other escape
+ * (cursor moves, titles, links) dropped. The runs' text joined is stripAnsi's.
+ */
+export function ansiRuns(text: string): AnsiRun[] {
+	if (!text) return [];
+	if (!text.includes(ESC) && !text.includes(CSI)) return [{ text }];
+	const runs: AnsiRun[] = [];
+	let look: Omit<AnsiRun, 'text'> = {};
+	let at = 0;
+	const push = (part: string) => {
+		if (!part) return;
+		const last = runs[runs.length - 1];
+		if (last && last.colour === look.colour && last.bold === look.bold && last.dim === look.dim) last.text += part;
+		else runs.push({ text: part, ...look });
+	};
+	for (const match of text.matchAll(ANSI)) {
+		push(text.slice(at, match.index));
+		at = match.index + match[0].length;
+		// Only SGR (ESC [ … m) sets a look.
+		const sgr = /^(?:\x1b\[|\x9b)([\d;:]*)m$/u.exec(match[0]);
+		if (!sgr) continue;
+		const codes = (sgr[1] || '0').split(/[;:]/u).map((code) => Number(code || 0));
+		const next = { ...look };
+		for (let i = 0; i < codes.length; i += 1) {
+			const code = codes[i]!;
+			if (code === 38 || code === 48 || code === 58) {
+				// A colour by number (5;n) or by value (2;r;g;b): a foreground's of the 16 kept, any other plain; a
+				// background's or an underline's skipped.
+				if (code === 38) {
+					const colour = codes[i + 1] === 5 ? colourOf(codes[i + 2] ?? -1) : null;
+					if (colour === 'dim') next.dim = true;
+					else if (colour) next.colour = colour;
+					else delete next.colour;
+				}
+				i += codes[i + 1] === 5 ? 2 : codes[i + 1] === 2 ? 4 : 0;
+			} else if (code === 0) {
+				delete next.colour;
+				delete next.bold;
+				delete next.dim;
+			} else if (code === 1) next.bold = true;
+			else if (code === 2) next.dim = true;
+			else if (code === 22) {
+				delete next.bold;
+				delete next.dim;
+			} else if (code === 39) delete next.colour;
+			else if ((code >= 30 && code <= 37) || (code >= 90 && code <= 97)) {
+				const colour = colourOf(code >= 90 ? code - 90 + 8 : code - 30);
+				if (colour === 'dim') next.dim = true;
+				else if (colour) next.colour = colour;
+				else delete next.colour;
+			}
+		}
+		look = next;
+	}
+	push(text.slice(at));
+	return runs;
 }
 
 /** Whether `href` is an address (URL.canParse, which older WebKit lacks). */
