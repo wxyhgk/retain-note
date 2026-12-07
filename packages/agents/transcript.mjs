@@ -198,8 +198,36 @@ export class Transcript {
 		// When it began and ended: how long a command took, said beside it (as vibex says it, of the long ones only).
 		item.startedAt ??= Date.now();
 		if (['completed', 'failed', 'interrupted'].includes(item.status)) item.endedAt ??= Date.now();
+		// Only more printed: followers told what was added (`output`), not the call whole again with all it printed so far
+		// (a long command's every line was all of its output again; after Kettu's `entry.appendOutput`).
+		if (known?.kind === 'tool' && typeof printed === 'string' && printed && onlyOutputGrew(known, item)) return this.grow(item, printed);
 		this.put(item, Boolean(known));
 	}
+
+	/** `item` (a tool call already here) in its place, followers told only the text added to its output.
+	 * @param {ToolItem} item
+	 * @param {string} text
+	 */
+	grow(item, text) {
+		const at = this.items.findIndex((entry) => entry.id === item.id);
+		if (at < 0) return this.add(item);
+		this.items[at] = item;
+		this.#byId.set(item.id, item);
+		this.tell({ type: 'output', id: item.id, text });
+	}
+}
+
+/**
+ * Whether `after` is `before` with only more of its output: every other field the same (the same value, or the same
+ * array, not changed by the update).
+ * @param {ToolItem} before
+ * @param {ToolItem} after
+ */
+function onlyOutputGrew(before, after) {
+	if (after.output.length <= before.output.length || !after.output.startsWith(before.output)) return false;
+	const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
+	for (const key of keys) if (key !== 'output' && /** @type {any} */ (before)[key] !== /** @type {any} */ (after)[key]) return false;
+	return true;
 }
 
 /**

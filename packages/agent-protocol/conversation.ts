@@ -178,6 +178,19 @@ export type QueuedPrompt = {
 export type ConversationRecordRead = Pick<ConversationRecord, 'id' | 'agent' | 'cwd' | 'title' | 'created' | 'items'> &
 	Partial<Omit<ConversationRecord, 'id' | 'agent' | 'cwd' | 'title' | 'created' | 'items'>>;
 
+/**
+ * What of a tool call was left out for a page that asked for digests (`digests`: conversation-pages.ts), each long
+ * output and input: how long it was (UTF-8 bytes), its lines; a change, the lines it added and removed (null: too long to
+ * count). The fields it stood in for are empty (`output` '', `rawInput` null, a content's text ''); the item whole is
+ * read with GET /conversations/:id/items/:item.
+ */
+export type ToolDigest = {
+	output?: { bytes: number; lines: number };
+	content?: Array<{ at: number; of: 'text'; bytes: number; lines: number } | { at: number; of: 'diff'; path: string; bytes: number; added: number | null; removed: number | null }>;
+	rawInput?: { bytes: number; lines: number };
+	rawOutput?: { bytes: number };
+};
+
 /** A tool call's content: words, a change to a file, or a terminal. */
 export type ToolContent = { type: 'content'; content: { type: string; text?: string } } | { type: 'diff'; path: string; oldText?: string | null; newText: string; line?: number } | { type: 'terminal'; terminalId: string };
 
@@ -204,7 +217,7 @@ export type ConversationItem =
 	| { kind: 'attachment'; id: string; name: string; size: number }
 	// When it began and was over (ms; said since 2026-11-30): how long it thought.
 	| { kind: 'thought'; id: string; text: string; messageId?: string | null; startedAt?: number; endedAt?: number }
-	| { kind: 'tool'; id: string; title: string; toolKind: string; status: 'pending' | 'in_progress' | 'completed' | 'failed' | 'interrupted'; content: ToolContent[]; locations: Array<{ path: string; line?: number | null }>; rawInput: unknown; rawOutput?: unknown; output: string; exitCode: number | null; subagents?: Subagent[]; startedAt?: number; endedAt?: number }
+	| { kind: 'tool'; id: string; title: string; toolKind: string; status: 'pending' | 'in_progress' | 'completed' | 'failed' | 'interrupted'; content: ToolContent[]; locations: Array<{ path: string; line?: number | null }>; rawInput: unknown; rawOutput?: unknown; output: string; exitCode: number | null; subagents?: Subagent[]; startedAt?: number; endedAt?: number; digest?: ToolDigest }
 	| { kind: 'plan'; id: string; entries: Array<{ content: string; priority: string; status: 'pending' | 'in_progress' | 'completed' }> }
 	/** Its context compacted. ACP permits adapter-specific statuses alongside the standard ones. */
 	| { kind: 'compaction'; id: string; status: string; error: string; summary: string }
@@ -292,12 +305,21 @@ export type AsideRecord = { id: string; item: string; selected: string; created:
 export type OpinionBy = { agentId: string; agent: string; value: string; model: string };
 
 export type ServerConversationEvent =
-	| { type: 'all'; session: Conversation; items: ConversationItem[]; asides?: AsideRecord[] }
+	/**
+	 * `older`: to a page that asked for pages (`pages`), only the latest page of the items: the id of the first, earlier
+	 * ones there are (read with GET /conversations/:id/items?before=<it>); null, or none, when these are all of them.
+	 */
+	| { type: 'all'; session: Conversation; items: ConversationItem[]; asides?: AsideRecord[]; older?: string | null }
 	/** A 问问 asked beside it, kept (asked again: in its place). */
 	| { type: 'aside'; aside: AsideRecord }
 	/** `after`: a new one put after that one, not at the end (what a turn changed, listed once something was said after it). */
 	| { type: 'item'; item: ConversationItem; after?: string }
 	| { type: 'append'; id: string; text: string }
+	/**
+	 * What a command printed, added to its tool call's `output` (nothing else of it changed), to a page that asked for it
+	 * (`output`); another is told the tool call whole (`item`). One not held (on a page not read) is let be.
+	 */
+	| { type: 'output'; id: string; text: string }
 	/** Items taken out: what said a turn went wrong, the turn gone on with (againConversation). */
 	| { type: 'gone'; ids: string[] }
 	/** A title-only update has already been saved by the rename operation. */
