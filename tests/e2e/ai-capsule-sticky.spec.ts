@@ -47,10 +47,13 @@ async function heldAtTop(page: Page, reply: Locator): Promise<{ top: number; cap
 	return held;
 }
 
-/** What is drawn at (x, y): the capsule's bar (its strip), or a step under it. */
+/**
+ * What is drawn at (x, y): the capsule's bar (its strip), or a step under it. Not the column's edges (ColumnGrips.tsx,
+ * 7633f98d): over the conversation's edge, they draw nothing until pointed at.
+ */
 const drawnAt = (page: Page, x: number, y: number) =>
 	page.evaluate(([x, y]) => {
-		const found = document.elementFromPoint(x, y);
+		const found = document.elementsFromPoint(x, y).find((element) => !element.closest('.ai-column-grips'));
 		return found?.closest('.activity-capsule-bar') ? 'bar' : found?.closest('.activity-item') ? 'step' : (found?.className ?? '');
 	}, [x, y] as const);
 

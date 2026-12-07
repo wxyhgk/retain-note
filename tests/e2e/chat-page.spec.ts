@@ -46,8 +46,8 @@ test('AI 问答: a conversation whole in the middle, listed on the left; there a
 
 	// Drawn as the AI tab draws it: what was asked, the answer's blocks, a plugin's block as the editor draws it.
 	await say(page, '几块');
-	// Listed once spoken to.
-	await expect(page.locator('#chat-list .chat-row')).toHaveCount(before + 1);
+	// Listed once spoken to (by itself: the column lists only the latest few, b6fcaf95, so after many it is no more rows).
+	await expect(page.locator(`#chat-list .chat-row[data-chat="${id}"]`)).toHaveCount(1);
 	await expect(page.locator('#chat-list .chat-row.active')).toHaveAttribute('data-chat', id);
 	await expect(view(page).locator('.ai-user .ai-bubble')).toHaveText('几块');
 	await expect(view(page).locator('.ai-message .ai-block')).toHaveCount(4);
@@ -242,7 +242,8 @@ test('显示方式 › 新窗口: the AI answers in a window of its own with the
 	await side.getByRole('button', { name: '显示方式' }).click();
 	await page.getByRole('menuitem', { name: /^新窗口/u }).click();
 	const own = await popup;
-	expect(new URL(own.url()).pathname).toBe('/retainnote/window');
+	// (Its address waited for: the popup is given as it opens, still empty, before it goes there.)
+	await expect(own).toHaveURL((url) => url.pathname === '/retainnote/window');
 	// Gone from the RetainNote meanwhile; the same conversation there.
 	await expect(page.locator('#side-tab-ai')).toBeHidden();
 	await expect(side).toBeHidden();

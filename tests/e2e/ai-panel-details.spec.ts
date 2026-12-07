@@ -87,6 +87,9 @@ test('a question answered by keys: a number picks, ⌘↩ answers; ↓ and Enter
 	await page.keyboard.press('ArrowDown');
 	await expect(card.locator('.ai-question-choices button').nth(1)).toBeFocused();
 	await page.keyboard.press('Enter');
+	// This answer's, not the one before's (the same words): else what is told next goes to this question, still
+	// waiting here while its answer is on its way (answerTyped), and is refused, already answered.
+	await expect(pane(page).locator('.ai-message')).toHaveCount(2);
 	await expect(pane(page).locator('.ai-message').last()).toHaveText('就用 def2-TZVP');
 
 	await tell(page, '问我');

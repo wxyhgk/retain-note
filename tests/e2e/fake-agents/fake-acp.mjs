@@ -887,12 +887,13 @@ const app = agent({ name: 'fake' })
 			return { stopReason: 'end_turn' };
 		}
 		// Files to look at (the AI panel's file view, chat-file-view.spec.ts): a file read at lines 10–40, one outside the
-		// notes (an absolute path), a picture read, a file changed (its change), a command whose output names files; the
-		// answer names them in code and by a link, and a folder of a 子 AI's output.
+		// notes (an absolute path), a picture read, a file of the notes changed (its change, listed as the turn's: by its
+		// whole path, where it works being a folder of its own), a command whose output names files; the answer names them
+		// in code and by a link, and a folder of a 子 AI's output.
 		if (said.startsWith('看文件')) {
 			const { tmpdir } = await import('node:os');
 			const demo = join(process.cwd(), 'view-demo.ts');
-			const edited = join(process.cwd(), 'view-edit.md');
+			const edited = inNotes('view-edit.md');
 			const folder = join(process.cwd(), 'view-out');
 			const outside = join(tmpdir(), `retainnote-outside-${process.pid}`, 'deep', 'nested', 'folder', 'preferences.md');
 			const plot = new URL('../fixtures/plot.png', import.meta.url).pathname;
@@ -916,7 +917,7 @@ const app = agent({ name: 'fake' })
 			writeFileSync(edited, after);
 			await update({ sessionUpdate: 'tool_call', toolCallId: `view-edit-${state.turns}`, title: 'Edit view-edit.md', kind: 'edit', status: 'completed', locations: [{ path: edited }], content: [{ type: 'diff', path: edited, oldText: before, newText: after }] });
 			await update({ sessionUpdate: 'tool_call', toolCallId: `view-grep-${state.turns}`, title: 'grep -n line12 view-demo.ts', kind: 'execute', status: 'completed', rawInput: { command: 'grep -n line12 view-demo.ts' }, content: text(`view-demo.ts:12:14: export const line12 = 12;\n${outside}`) });
-			await words('agent_message_chunk', `看了 \`view-demo.ts:12\`，改了 [编辑后的文件](view-edit.md)，偏好在 \`${outside}\`，幻灯片在 \`${slides}\`，子 AI 的输出在 \`view-out/\`。`);
+			await words('agent_message_chunk', `看了 \`view-demo.ts:12\`，改了 [编辑后的文件](${edited})，偏好在 \`${outside}\`，幻灯片在 \`${slides}\`，子 AI 的输出在 \`view-out/\`。`);
 			return { stopReason: 'end_turn' };
 		}
 		// A Word document, a workbook (two sheets shown, one hidden), a long CSV: drawn in the file view (FileView.tsx).

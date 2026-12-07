@@ -57,11 +57,18 @@ export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd,
 	};
 	/** How tall what is over the rows was at the last scroll: changed since, the move is the list's own (the browser keeping what is read in place). */
 	let overHeight = over?.offsetHeight ?? 0;
+	/**
+	 * How tall the whole list was at the last scroll: changed since (an answer coming in below while a turn's steps fold
+	 * above it), a move up with it is the browser's (its scroll anchoring keeping a row in place), not the reader's: the
+	 * list was left a few pixels up and then not followed, the answer coming in below it out of sight.
+	 */
+	let listHeight = scroller.scrollHeight;
 	const scrolled = () => {
 		const at = performance.now();
 		const height = over?.offsetHeight ?? 0;
-		const shifted = height !== overHeight;
+		const shifted = height !== overHeight || scroller.scrollHeight !== listHeight;
 		overHeight = height;
+		listHeight = scroller.scrollHeight;
 		const now: Scrolled = { left: left(), top: scroller.scrollTop, before, own: (shifted || (settle && at - made < SETTLING)) && !held && at - inputAt >= READING };
 		if (putBack(stuck, now)) later();
 		stuck = stuckAfter(stuck, now, near);
