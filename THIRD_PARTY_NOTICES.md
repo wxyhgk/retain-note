@@ -726,3 +726,41 @@ emoji 选择器用 npm 包 emoji-mart 5.6.0 和 @emoji-mart/data 1.2.1（<https:
 | `src/retainnote/ai/panel/plan-diff.ts` 的 `planDiff`（两版计划逐行比，没改的行数一数）、`PlanCard.tsx`（批准计划的卡片：先看改了什么、整个计划、复制、按 AI 给的选项走） | `src/renderer/src/features/session/entries/plan-diff.ts`（原样）、`entries/plan-card.tsx`（逻辑；卡片的样子没用 affectUI 的 ApprovalCard） |
 
 `word-diff.ts` 用 npm 包 diff 8.0.4（jsdiff，<https://github.com/kpdecker/jsdiff>，BSD 3-Clause License，Copyright (c) 2009-2015, Kevin Decker）的 `diffArrays` 比较两行的词。
+
+## OpenChamber
+
+<https://github.com/openchamber/openchamber>（2026-12-07 的 main，`90d5c41`），MIT License，Copyright (c) 2025 Bohdan Triapitsyn。AI 面板的对话照它的 `packages/ui/src/components/chat` 画（2026-12-08，作者：「前端的 AI 部分直接抄 … openchamber」）：搬它组件的结构、Tailwind 类（换成 RetainNote 的 CSS 和颜色）、交互和小的纯函数，数据仍是 RetainNote 自己的（`@blog/agent-protocol/conversation.ts`），没有搬它的 OpenCode 客户端、store 和服务器。图标是 lucide 里最接近的。旁边写着 `From OpenChamber: packages/ui/src/<路径>`。
+
+| RetainNote 里的文件 | OpenChamber 里的来源 |
+|---|---|
+| `src/retainnote/ai/panel/activity/activity-row.tsx`（一步一行：图标的位置鼠标移上去换成 ›、展开的那块左边一条能收起的细竖线）、`activity/rail-icon.tsx` 的 `RailIcon`、`activity/step-visuals.tsx`（各类步骤的图标）、`ai-panel.css` 的 `.activity-*` | `components/chat/message/parts/toolRow/ToolPartContent.tsx`、`toolRow/toolRowStyles.ts`、`message/parts/BlockLine.tsx`、`message/parts/toolPresentation.tsx`（`getToolIconName`）、`lib/theme/cssGenerator.ts` 的 tools 颜色 |
+| `src/retainnote/ai/panel/activity/rail-icon.tsx` 的 `BusyDots` | `components/ui/busy-dots.tsx`、`busyDotPhase.ts` |
+| `src/retainnote/ai/panel/activity/activity-header.tsx`（一轮的那一行）、`activity/timeline-foot.tsx`（还在做时的转圈） | `components/chat/engine/native/rows/turnFold.ts`、`rows/foldLine.ts` |
+| `src/retainnote/ai/panel/activity/rows.tsx` 的 `ThoughtRow`（思考那一行） | `components/chat/message/parts/ReasoningPart.tsx`、`ReasoningBody.tsx` |
+| `src/retainnote/ai/panel/PromptNavigator.tsx`（`PromptNavigatorRail` 右上角的跳转、`ScrollToBottomButton` ↓ 胶囊）、`ai-panel.css` 的 `.ai-rail*`、`.ai-latest*` | `components/chat/components/PromptNavigatorRail.tsx`、`components/ScrollToBottomButton.tsx`、`styles/typography.css`（`.oc-prompt-navigator`） |
+| `src/retainnote/ai/panel/TurnChrome.tsx` 的 `RunningClock`（状态胶囊）、`AnswerDetails`（回答下面先说谁答的） | `components/chat/StatusRow.tsx`、`message/parts/WorkingPlaceholder.tsx`、`message/body/AssistantTurnFooter.tsx` |
+| `src/retainnote/ai/panel/Items.tsx` 的 `User`、`SaidAt`（你说的话：右边的气泡，下面时间、回退、复制）、`Failed`（出错的卡片）、`Compaction` 和提示、停下的那一行；`ai-panel.css` 的 `.ai-bubble`、`.ai-user-actions`、`.ai-failed`、`.ai-notice`、`.ai-stop`、`.ai-compaction` | `components/chat/ChatMessage.tsx`、`message/body/UserMessageBody.tsx`、`SessionErrorNotice.tsx`、`engine/native/rows/timelineNotice.ts` |
+
+```
+MIT License
+
+Copyright (c) 2025 Bohdan Triapitsyn
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

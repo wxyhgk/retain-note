@@ -237,17 +237,17 @@
 - **测试**：`tests/ai-drawings.test.ts`、`packages/answer-text/test/inline-svg.test.ts`、`tests/e2e/ai-drawings.spec.ts`
 
 ### 思考
-- **怎么用**：AI 的思考是执行过程时间线上的一行：灯泡图标、灰字「思考」、它在想什么（第一个标题或第一句，一行放不下就 …），点开看全文。正在思考时写「正在思考」（光扫过），圆环在转，下面一个三行高的小窗滚动显示最新的几行、上下渐隐。后面来了别的东西（下一步、你的插话）它就想完了，不再写「正在思考」。连着说了两遍的同一段（Codex 有时给两段一样的小标题）只显示一遍，存下的原文不变。
-- **代码**：`src/retainnote/ai/panel/activity/rows.tsx`（`ThoughtRow`，照 codeg 的 thought-row）、`activity/model.ts`（`thoughtTitle`、`thoughtShown`）、`ThinkingWindow.tsx`（照 Open Vetta 的 LiveThinkingView）；想了多久由服务器记在思考上（`packages/agents/transcript.mjs` 的 `thoughtEnds`）
+- **怎么用**：AI 的思考是执行过程里的一行（照 OpenChamber 的 reasoning 行，2026-12-08）：脑袋图标、灰字「思考」、它在想什么（第一个标题或第一句，一行放不下就 …），点开看全文（在一块左边有细竖线的地方，最高是对话高度的五分之二，自己滚；点那条竖线也收起）。正在思考时写「正在思考」（光扫过；还没有标题时后面跳着 OpenChamber 的三个点），下面一个三行高的小窗滚动显示最新的几行、上下渐隐。后面来了别的东西（下一步、你的插话）它就想完了，不再写「正在思考」。连着说了两遍的同一段（Codex 有时给两段一样的小标题）只显示一遍，存下的原文不变。
+- **代码**：`src/retainnote/ai/panel/activity/rows.tsx`（`ThoughtRow`，照 codeg 的 thought-row）、`activity/model.ts`（`thoughtTitle`、`thoughtShown`）、`ThinkingWindow.tsx`（照 Open Vetta 的 LiveThinkingView）；样子照 OpenChamber 的 `message/parts/ReasoningPart.tsx`；想了多久由服务器记在思考上（`packages/agents/transcript.mjs` 的 `thoughtEnds`）
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-thinking-steady.spec.ts`；`tests/ai-activity.test.ts`
 
 ### 每一轮的执行过程（照 codeg）
-- **怎么用**：AI 一轮里干的活放在一个圆角胶囊下：「执行过程 12 步 · 1 次失败 · 1 分钟 4 秒 ⌄」（失败的红字，点它展开到第一个失败的步骤；后来重做成功的写灰色「N 次失败，已恢复」；有中断的写「N 次中断」；你拒绝的步骤不算失败，灰字「已拒绝」）；还在做时写「进行中 N 步」（光扫过）。胶囊数的是整轮：中间插了话，插话后面的步骤也算；用时是它一共做了多久，重启、「继续」前做的也算（`TurnRecord.worked`），停着的那段不算。胶囊下面是一条竖线串起来的时间线，最后是转圈的圆环，做完换成「收起 12 步 · 1 分钟 4 秒」。中间插了话时时间线断成几段，插话上面那段已经过去了：里面不写「正在」、末尾不转圈，圆环只在正在写的最后一段末尾转。你看着它做的那一轮做的时候开着，做完就收成胶囊、只露出回答（作者：思考完就该折叠；codeg 是等你再说一句才收）；你点开的几轮，再说一句话时又都收起；重新打开的对话各轮都收着；点胶囊再展开。步骤后面没有回答的一轮（停在一步上）不能收。2026-11-25 以前的对话也一样，只是不写用时。收起时胶囊后面带它看过的小图。对话最后还有一行「正在做 · 12秒」。展开着往下滚时，胶囊钉在对话顶上，随时能点它收起；钉住时它所在那一横条（对话整个宽度，从顶上到胶囊下面一点、再淡出）是实心的底，滚过去的步骤不从它上下左右透出来，点这一条不会收起；没钉住时周围什么都不盖。
-- **代码**：`src/retainnote/ai/panel/activity/ActivityTimeline.tsx`（`ReplyView`；`useStuck` 看胶囊是不是钉住了，`.activity-capsule-bar`）、`activity/activity-header.tsx`、`activity/timeline-foot.tsx`、`turn-layout.ts`、`Transcript.tsx`（做完就收起，说话时收起以前打开的）、`TurnChrome.tsx`（`RunningClock`）
+- **怎么用**：AI 一轮里干的活收成一行（照 OpenChamber 的 turn fold，2026-12-08；以前是 codeg 的圆角胶囊）：一叠图层的图标（鼠标移上去换成 ›，展开时是 ⌄），「执行过程 12 步 · 1 次失败 · 1 分钟 4 秒」（「执行过程」深一点，其余灰；失败的红字，点它展开到第一个失败的步骤；后来重做成功的写灰色「N 次失败，已恢复」；有中断的写「N 次中断」；你拒绝的步骤不算失败，灰字「已拒绝」）；还在做时写「进行中 N 步」（光扫过）。这一行数的是整轮：中间插了话，插话后面的步骤也算；用时是它一共做了多久，重启、「继续」前做的也算（`TurnRecord.worked`），停着的那段不算。展开后下面是一步一行（见「每一步一行」），还在做时最后一行是 OpenChamber 的转圈（loader），做完换成「⌃ 收起 12 步 · 1 分钟 4 秒」。中间插了话时步骤断成几段，插话上面那段已经过去了：里面不写「正在」、末尾不转圈，转圈只在正在写的最后一段末尾。你看着它做的那一轮做的时候开着，做完就收成一行、只露出回答（作者：思考完就该折叠；codeg 是等你再说一句才收）；你点开的几轮，再说一句话时又都收起；重新打开的对话各轮都收着；点这一行再展开。步骤后面没有回答的一轮（停在一步上）不能收。2026-11-25 以前的对话也一样，只是不写用时。收起时这一行后面带它看过的小图。还没有步骤时，对话最后是 OpenChamber 的状态胶囊「（AI 的 logo）正在做 · 12秒」。展开着往下滚时，这一行钉在对话顶上，随时能点它收起；钉住时它所在那一横条（对话整个宽度，从顶上到它下面一点、再淡出）是实心的底，滚过去的步骤不从它上下左右透出来，点这一条不会收起；没钉住时周围什么都不盖。
+- **代码**：`src/retainnote/ai/panel/activity/ActivityTimeline.tsx`（`ReplyView`；`useStuck` 看这一行是不是钉住了，`.activity-capsule-bar`）、`activity/activity-header.tsx`（照 OpenChamber 的 `engine/native/rows/turnFold.ts`、`foldLine.ts`）、`activity/timeline-foot.tsx`、`turn-layout.ts`、`Transcript.tsx`（做完就收起，说话时收起以前打开的）、`TurnChrome.tsx`（`RunningClock`：照 OpenChamber 的 `StatusRow.tsx`、`WorkingPlaceholder.tsx`）
 - **测试**：`tests/e2e/ai-panel-turns.spec.ts`、`tests/e2e/ai-thought-folds.spec.ts`、`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-subagents.spec.ts`、`tests/e2e/ai-capsule-sticky.spec.ts`、`tests/e2e/ai-turn-display.spec.ts`（插话、重启后接着做、说两遍的思考、还在跑的命令；WebKit：`ai-turn-display-webkit.spec.ts`）；`tests/ai-turns.test.ts`、`tests/ai-activity.test.ts`
 
 ### 谁答的、用了多少
-- **怎么用**：一轮最后一个回答下面那一行里写着哪个 AI、哪个模型、用了多久、用了多少（「Codex · gpt-6.2-sol · 30分41秒 · 11.6M」）；「11.6M」点开是这一轮的 token、缓存命中、花费。这一行放不下时它先让：截短成「…」，全部写在鼠标停上去的提示里，不换行。
+- **怎么用**：一轮最后一个回答下面那一行的最前面（照 OpenChamber 回答下面的 facts：先说谁答的，再是按钮）写着 AI 的 logo、哪个 AI、哪个模型、用了多久、用了多少（「Codex · gpt-6.2-sol · 30分41秒 · 11.6M」）；「11.6M」点开是这一轮的 token、缓存命中、花费。这一行放不下时它先让：截短成「…」，全部写在鼠标停上去的提示里，不换行。
 - **代码**：`src/retainnote/ai/panel/TurnChrome.tsx`（`AnswerDetails`、`UsagePill`）
 - **测试**：`tests/e2e/ai-panel-turns.spec.ts`、`tests/e2e/ai-chat-tidy.spec.ts`
 
@@ -269,7 +269,7 @@
 - **测试**：`tests/e2e/ai-panel.spec.ts`
 
 ### 压缩上下文
-- **怎么用**：AI 压缩之前的内容时，对话里一行「正在压缩上下文…」，压完是「上下文已压缩」。
+- **怎么用**：AI 压缩之前的内容时，对话里一行（照 OpenChamber 的提示行：剪刀图标、灰字）「正在压缩上下文…」，压完是「上下文已压缩」，点开看它留下的摘要。停下、提示也是这样一行（图标、灰字）。
 - **代码**：`src/retainnote/ai/panel/Items.tsx`（`Compaction`）
 - **测试**：`tests/e2e/ai-panel.spec.ts`
 
@@ -284,8 +284,8 @@
 - **测试**：`tests/ai-rendered-answers.test.ts`、`tests/e2e/ai-rendered-answers.spec.ts`、`tests/e2e/ai-rendered-answers-webkit.spec.ts`
 
 ### 跟到最新、↓ 回到最新
-- **怎么用**：AI 说话时对话一直停在最后；你往上翻了就不再拽回来，右下角出现 ↓，有新内容时带一个点，点它回到最后。
-- **代码**：`src/retainnote/ai/panel/Transcript.tsx`、`stick-to-end.ts`、`follow-end.ts`
+- **怎么用**：AI 说话时对话一直停在最后；你往上翻了就不再拽回来，对话这一栏底部正中出现 OpenChamber 的 ↓ 胶囊（AI 在做事时胶囊里还写着「正在做…」），有新内容时带一个点，点它回到最后。
+- **代码**：`src/retainnote/ai/panel/Transcript.tsx`、`stick-to-end.ts`、`PromptNavigator.tsx`（`ScrollToBottomButton`，照 OpenChamber 的 `components/ScrollToBottomButton.tsx`）、`follow-end.ts`
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-turns.spec.ts`
 
 ### 再打开停在读到的地方
@@ -293,10 +293,10 @@
 - **代码**：`src/retainnote/ai/panel/reading-place.ts`
 - **测试**：`tests/e2e/chat-list-status.spec.ts`
 
-### 右边的跳转条
-- **怎么用**：对话右边每句你说的话一道短线，鼠标停上去看那句话，点一下跳过去；⌘⌥[ 和 ⌘⌥] 跳到上一句、下一句。
-- **代码**：`src/retainnote/ai/panel/Transcript.tsx`（`ai-rail`）
-- **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`
+### 右上角的跳转（照 OpenChamber 的 prompt navigator）
+- **怎么用**：说过三句以上的对话，右上角（AI 问答整页时在对话那一栏的右边）几道短横（最多五道，再长也是五道），深的那道是现在读到的位置；鼠标停上去一下（或点一下）展开你说过的每句话的列表，现在这句标出来、在列表中间；点一句跳过去；列表里 ↑↓ Home End 移动、回车跳过去、Esc 关上；鼠标离开一会儿就收起。⌘⌥[ 和 ⌘⌥] 跳到上一句、下一句。（2026-12-08 以前是右边每句一道线、悬停看字。）
+- **代码**：`src/retainnote/ai/panel/PromptNavigator.tsx`（`PromptNavigatorRail`，照 OpenChamber 的 `components/PromptNavigatorRail.tsx`）、`Transcript.tsx`（`marks`、⌘⌥[ ⌘⌥]）
+- **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`、`tests/e2e/ai-oc-transcript.spec.ts`
 
 ### 这段对话里的提问
 - **怎么用**：右下角一个按钮，打开是这段对话里「我问的」「问问」「AI 问我的」三栏，点一条跳到那里。
@@ -310,14 +310,14 @@
 
 ## AI 做事的过程
 
-### 每一步一行（照 codeg）
-- **怎么用**：每一步一行，左边是竖线上的圆环，里面是表示类型的图标（灯泡思考、文件读取、放大镜搜索、地球抓取网页、>_ 命令、笔改文件、扳手其他工具、清单计划、机器人子代理）；后面是灰字的动作和它对着什么：「读取 src/a.ts」「抓取 linux.do/t/…」（等宽）、「命令 跑一下测试」（AI 自己的说明，没有就是命令本身）、「编辑 src/panel.ts」；其他工具是粗一点的等宽名字加参数。右边一条虚线拉到小字：+3 −1（绿红）、跑久了的用时、「已批准一次」、没顺利做完的一个词（红「失败」、红「命令不存在」、灰「无匹配」「已中断」、黄「等你处理」）。圆环：做完淡灰、在做一段弧在转、失败红圈、等你黄圈。AI 在步骤之间说的话也在时间线上，竖线上一个小灰点，正文颜色。
-- **代码**：`src/retainnote/ai/panel/activity/`（`rows.tsx`、`activity-row.tsx`、`rail-icon.tsx`、`step-visuals.tsx`、`model.ts`）、`ai-panel.css` 的 `.activity-*`
-- **测试**：`tests/e2e/ai-panel.spec.ts`；`tests/ai-activity.test.ts`
+### 每一步一行（照 OpenChamber）
+- **怎么用**：每一步一行（照 OpenChamber 的工具行，2026-12-08；以前是 codeg 的竖线和圆环）：最左边 14px 的类型图标（脑袋思考、文件读取、放大镜搜索、地球抓取网页、>_ 命令、笔改文件、扳手其他工具、清单计划、机器人子代理），鼠标移上去换成 ›、展开时是 ⌄；后面是灰字的动作和它对着什么（深一点的字）：「读取 src/a.ts」「抓取 linux.do/t/…」、「命令 跑一下测试」（AI 自己的说明，没有就是命令本身，等宽）、「编辑 src/panel.ts」；其他工具是深一点的名字加参数。紧跟在后面的小字：+3 −1（绿红）、跑久了的用时、「已批准一次」、没顺利做完的一个词（红「失败」、红「命令不存在」、灰「无匹配」「已中断」、黄「等你处理」）。图标：失败红、等你黄、中断变淡；在做的那一步动作的字上有光扫过。AI 在步骤之间说的话夹在步骤中间，和回答一样的字。
+- **代码**：`src/retainnote/ai/panel/activity/`（`rows.tsx`、`activity-row.tsx`、`rail-icon.tsx`、`step-visuals.tsx`、`model.ts`）、`ai-panel.css` 的 `.activity-*`；照 OpenChamber 的 `message/parts/toolRow/ToolPartContent.tsx`、`toolRowStyles.ts`、`toolPresentation.tsx`（图标）
+- **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-oc-transcript.spec.ts`；`tests/ai-activity.test.ts`
 
 ### 点开一步看细节
-- **怎么用**：点一行（鼠标移上去才出现 ›）在它下面展开一个圆角框：命令先写 `$ 命令`（命令短的直接是输出），再是输出（网址能点；命令自己的颜色留着：红、绿、黄、蓝、紫、青，粗体，暗的灰色，换成浅色、深色主题里都看得清的颜色，黑白和底色不留；复制出来是纯文字），底下「N 行」和「复制命令」「复制输出」；改文件看加了和删了的行（一行改成另一行时，里面改了的词标出来：删掉的淡红底、加上的淡绿底；中文按词分，一段话改一个词只标那个词，不是整段；行前的 − + 照旧；很长的行、太多的行不逐词比）；其他工具看参数和结果；读的图。失败的步骤自己展开，框是浅红的，里面是错误原文（后来重做成功的不自己展开）；等你允许过的那一步也一直开着。正在运行的命令折着时下面露出最后三行，跑过 10 秒右边一个走着的钟。
-- **代码**：`src/retainnote/ai/panel/activity/rows.tsx`（`Printed`：命令输出的颜色）、`activity/detail-box.tsx`、`activity/disclosure-store.ts`（开着关着记在外面，滚走再回来不变）、`tool-output.ts`（`ansiRuns`）、`item-base.tsx`（`Diff`）、`word-diff.ts`（改了的词）、`tool-words.ts`；借鉴 Kettu（AGPL，作者允许）
+- **怎么用**：点一行（鼠标移上去图标换成 ›）在它下面展开，往里缩一点、左边一条细竖线（照 OpenChamber 的 BlockBody、BlockLine；点竖线也收起）：命令先写 `$ 命令`（命令短的直接是输出），再是输出（网址能点；命令自己的颜色留着：红、绿、黄、蓝、紫、青，粗体，暗的灰色，换成浅色、深色主题里都看得清的颜色，黑白和底色不留；复制出来是纯文字），底下「N 行」和「复制命令」「复制输出」；改文件看加了和删了的行（一行改成另一行时，里面改了的词标出来：删掉的淡红底、加上的淡绿底；中文按词分，一段话改一个词只标那个词，不是整段；行前的 − + 照旧；很长的行、太多的行不逐词比）；其他工具看参数和结果；读的图。失败的步骤自己展开，错误原文在一个浅红框里（OpenChamber 出错的颜色）（后来重做成功的不自己展开）；等你允许过的那一步也一直开着。正在运行的命令折着时下面露出最后三行，跑过 10 秒右边一个走着的钟。
+- **代码**：`src/retainnote/ai/panel/activity/rows.tsx`（`Printed`：命令输出的颜色）、`activity/detail-box.tsx`、`activity/activity-row.tsx`（`BlockBody`）、`activity/disclosure-store.ts`（开着关着记在外面，滚走再回来不变）、`tool-output.ts`（`ansiRuns`）、`item-base.tsx`（`Diff`）、`word-diff.ts`（改了的词）、`tool-words.ts`；借鉴 Kettu（AGPL，作者允许）
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`、`tests/e2e/ai-diff-ansi.spec.ts`；`tests/ai-diff-words.test.ts`
 
 ### 连着的同类步骤并成一行（照 codeg）
@@ -356,7 +356,7 @@
 - **测试**：`tests/ai-panel-state.test.ts`、`tests/ai-turns.test.ts`；`tests/e2e/ai-ask-several.spec.ts`
 
 ### 没做完的步骤标「已中断」
-- **怎么用**：一轮结束时还没做完的步骤（停下了、出错了）右边写灰色的「已中断」，圆环变成虚线、不再转；胶囊上写「N 次中断」；停下的那一轮最后一行是「⊙ 已停止 · 继续」。
+- **怎么用**：一轮结束时还没做完的步骤（停下了、出错了）后面写灰色的「已中断」，图标变淡；胶囊上写「N 次中断」；停下的那一轮最后一行是「⊙ 已停止 · 继续」。
 - **代码**：`src/retainnote/ai/panel/activity/model.ts`（`toolStatus`）、`activity/step-visuals.tsx`
 - **测试**：`tests/e2e/ai-subagents.spec.ts`
 
@@ -408,7 +408,7 @@
 ## 每条消息的按钮
 
 ### 回答下面的按钮
-- **怎么用**：回答下面只有一行：「复制」「插入到页面」「从这里另开对话」「让另一个 AI 看看」四个按钮（插件、改装加的按钮跟在后面），然后是折叠层级（「关键句 ⌄」，见「回答折叠」）、谁答的和用了多少（见「谁答的、用了多少」）、这一轮改了哪些文件（「✎ 改了 12 个文件 +18868 ›」，点开在这一行下面列出文件，见「这一轮改了哪些文件」）。最新的回答一直显示，之前的回答鼠标移上去（或键盘焦点在里面、它的面板开着）才显示。侧栏 340px 也是一行：先截短谁答的，再省掉改了几行的数字、层级的图标，最窄时省掉「改了」两个字。复制好了按钮变成一个勾。（2026-12-03 以前是三行：层级条一行、按钮和谁答的一行、改了哪些文件一行。）
+- **怎么用**：回答下面只有一行（照 OpenChamber 的 AssistantTurnFooter：先说谁答的，再是 26px 的图标按钮）：谁答的和用了多少（见「谁答的、用了多少」），「复制」「插入到页面」「从这里另开对话」「让另一个 AI 看看」四个按钮（插件、改装加的按钮跟在后面），然后是折叠层级（「关键句 ⌄」，见「回答折叠」）、这一轮改了哪些文件（「✎ 改了 12 个文件 +18868 ›」，点开在这一行下面列出文件，见「这一轮改了哪些文件」）。最新的回答一直显示，之前的回答鼠标移上去（或键盘焦点在里面、它的面板开着）才显示。侧栏 340px 也是一行：先截短谁答的，再省掉改了几行的数字、层级的图标，最窄时省掉「改了」两个字。复制好了按钮变成一个勾。（2026-12-03 以前是三行：层级条一行、按钮和谁答的一行、改了哪些文件一行。）
 - **说话的时间**：鼠标移到回答上，「复制」右边出现它什么时候答的（「刚刚」「12 分钟前」、今天的写「14:05」、更早的「10月3日 14:05」，去年以前带年份），停在上面看完整的日期和时间。没有单独存每句话的时间，用这一轮的：一轮最后的回答是这一轮结束的时间，中间的回答是开始的时间；还在写的回答不显示。你说的话也一样（在「复制」左边），是这一轮开始的时间。（照 Kettu 的 message-actions，2026-12-07。）
 - **代码**：`src/retainnote/ai/panel/Items.tsx`（`Message`：`ai.answer.actions` 这个位置，`.ai-answer-row`；`SaidAt`）、`message-time.ts`、`copy-button.tsx`、`turn-layout.ts`（`placeAttachments`：一轮改的文件挂到它最后的回答上）、`ai-panel.css`（`.ai-answer-row`、`@container ai-row`）
 - **测试**：`tests/e2e/ai-panel-details.spec.ts`、`tests/e2e/ai-chat-tidy.spec.ts`
@@ -419,7 +419,7 @@
 - **测试**：`tests/e2e/mods.spec.ts`、`tests/e2e/mods-webkit.spec.ts`
 
 ### 你说的话下面的按钮
-- **怎么用**：你说的话下面有说的时间（见「回答下面的按钮」）、「复制」和「回到这里，改一改再问」；还写着这句话带上了哪些页面、选中内容、文件。
+- **怎么用**：你说的话是右边的气泡（照 OpenChamber：最宽 85%，右下角不那么圆），鼠标移上去下面出现说的时间（前面一个钟）、「回到这里，改一改再问」、「复制」（照 OpenChamber 的顺序：时间、回退、复制）；还写着这句话带上了哪些页面、选中内容、文件。
 - **代码**：`src/retainnote/ai/panel/Items.tsx`（`User`）
 - **测试**：`tests/e2e/ai-panel.spec.ts`
 
@@ -510,7 +510,7 @@
 ## 出错、重试、额度
 
 ### 出错的卡片
-- **怎么用**：没做完时显示一张卡片（不是红块：标题前一个图标说是哪类错，要你去改的红、会过去的黄；服务原话是灰字）。常见的错先说成大白话和该怎么办：没填钥匙、钥匙不对、账户没钱了、请求太频繁、服务那边出错、连不上网、模型用不了；服务原来的报错收在「查看原始报错」里。下面「重试」（从断的地方接着做，不重发你的话）、「换个模型重试」、「设置 › AI」（打开设置、在左边选好这家 AI 并指着它的卡片；钥匙、没钱这类要去设置的，这个按钮排第一）。被服务的内容审核拦下时，提供「回退到「…」之前」。
+- **怎么用**：没做完时显示一张卡片（照 OpenChamber 的 SessionErrorNotice：出错的浅红底和边框，会过去的错浅黄，额度用完是灰的；标题前一个图标说是哪类错，服务原话是灰字）。常见的错先说成大白话和该怎么办：没填钥匙、钥匙不对、账户没钱了、请求太频繁、服务那边出错、连不上网、模型用不了；服务原来的报错收在「查看原始报错」里。下面「重试」（从断的地方接着做，不重发你的话）、「换个模型重试」、「设置 › AI」（打开设置、在左边选好这家 AI 并指着它的卡片；钥匙、没钱这类要去设置的，这个按钮排第一）。被服务的内容审核拦下时，提供「回退到「…」之前」。
 - **代码**：`src/retainnote/ai/panel/Items.tsx`（`Failed`、`SettingsFix`）、`src/retainnote/ai/panel/troubles.ts`（`troubleOf`）、`src/retainnote/shell/dialogs/SettingsDialog.tsx`（`usePointedCard`）
 - **测试**：`tests/e2e/ai-troubles.spec.ts`、`tests/e2e/ai-panel.spec.ts`；`tests/ai-troubles.test.ts`
 

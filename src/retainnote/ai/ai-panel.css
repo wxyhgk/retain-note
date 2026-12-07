@@ -118,8 +118,13 @@ button.ai-assistant-channel:hover { background: var(--retainnote-hover); color: 
 .ai-items-start > .ai-digest { margin-top: 12px; margin-bottom: 12px; }
 .ai-items-start > .ai-digest-hint { margin-top: 12px; margin-bottom: 8px; }
 
-.ai-user { display: flex; justify-content: flex-end; }
-.ai-bubble { max-width: 88%; padding: 8px 12px; border-radius: var(--retainnote-radius-lg); background: var(--retainnote-selected); font-size: var(--retainnote-fs-body); line-height: var(--retainnote-lh-text); overflow-wrap: anywhere; }
+/* What the author said, as OpenChamber draws a prompt (ChatMessage.tsx, message/body/UserMessageBody.tsx; MIT,
+   THIRD_PARTY_NOTICES.md): a bubble at the right, 85% wide at most, rounded but for its corner at the bottom right, a
+   faint edge; 16px above it (pt-4); its actions under it on hover, in a row 32px high. The bubble the ink's fill (their
+   --chat-user-message-bg, the theme's elevated surface), not a colour. */
+.ai-user { display: flex; justify-content: flex-end; padding-top: 12px; }
+.ai-bubble { max-width: 85%; padding: 10px 16px; border: 1px solid rgba(var(--black), 0.05); border-radius: var(--retainnote-radius-xl) var(--retainnote-radius-xl) var(--retainnote-radius-sm) var(--retainnote-radius-xl); background: var(--retainnote-selected); color: rgba(var(--gray-dark), 0.9); font-size: var(--retainnote-fs-body); line-height: 1.625; overflow-wrap: anywhere; }
+.ai-pane.is-full .ai-bubble { padding: 12px 20px; }
 /* What was said, drawn from its Markdown: its lines as they were written. */
 .ai-bubble p { margin: 0; white-space: pre-wrap; }
 /* Not `> * + *`: a rule whose last part is `* + *` makes the browser style again, whenever anything anywhere is put in
@@ -170,16 +175,26 @@ button.ai-assistant-channel:hover { background: var(--retainnote-hover); color: 
 /* Under what the AI said, always there (found without a pointer); under what the author said, as the pointer rests on it. */
 .ai-message-actions { display: flex; gap: 2px; margin-top: 4px; }
 .ai-group-speaker { margin-bottom: 3px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-weight: 600; }
-.ai-message-actions button { display: grid; place-items: center; width: var(--retainnote-h-xs); height: var(--retainnote-h-xs); padding: 0; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease), color var(--retainnote-dur-fast) var(--retainnote-ease); }
-.ai-message-actions button svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
-.ai-message-actions button:hover { background: var(--retainnote-hover); color: rgb(var(--gray-dark)); }
-.ai-user-actions { height: var(--retainnote-h-xs); margin-top: 0; opacity: 0; transition: opacity var(--retainnote-dur-fast) var(--retainnote-ease); }
-.ai-user-actions button { width: var(--retainnote-h-xs); height: var(--retainnote-h-xs); }
-.ai-user-actions button svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
+/* A message's buttons (OpenChamber's ghost icon buttons: 26px, 13px icons, the muted colour, the text's as pointed at,
+   no fill; a ring for the keys). */
+.ai-message-actions button { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); cursor: pointer; transition: color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-message-actions button svg { width: 13px; height: 13px; }
+.ai-message-actions button:hover { color: rgb(var(--gray-dark)); }
+.ai-message-actions button:focus-visible { outline: 2px solid rgb(var(--gray)); outline-offset: -2px; }
+/* Under the bubble (OpenChamber's `h-8 pt-2`, its buttons `gap-1.5`): when, 回到这里, 复制 — in that order, as theirs
+   (when, revert, copy); what plugins and 改装 put in after them. */
+.ai-user-actions { box-sizing: border-box; align-items: flex-start; gap: 6px; height: 32px; margin-top: -4px; padding-top: 8px; opacity: 0; transition: opacity 150ms var(--retainnote-ease); }
+.ai-user-actions > * { order: 3; }
+.ai-user-actions > [data-ui-id='ai.user.time'] { order: 0; }
+.ai-user-actions > [data-ui-id='ai.user.edit'] { order: 1; }
+.ai-user-actions > [data-ui-id='ai.user.copy'] { order: 2; }
 .ai-user:hover .ai-user-actions, .ai-user-actions:focus-within { opacity: 1; }
+@media (hover: none) { .ai-user-actions { opacity: 1; } }
 /* When it was said (Items.tsx SaidAt), by Copy: quiet; under an answer only as the pointer is on it (its row is always
    there under the latest). The whole date and time on hover. */
-.ai-message-time { display: inline-flex; flex: none; align-items: center; height: var(--retainnote-h-xs); padding: 0 6px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: default; }
+.ai-message-time { display: inline-flex; flex: none; align-items: center; gap: 4px; height: 26px; padding: 0 6px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: default; }
+.ai-user-actions .ai-message-time { margin-right: 4px; padding: 0; }
+.ai-message-time-icon { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
 /* Hidden, out of the row altogether: no gap by Copy under the latest answer, and the row's own width (what its
    container queries cut short at 340px) as it was. */
 .ai-answer:not(:hover) .ai-answer-row:not(:focus-within) .ai-message-time { display: none; }
@@ -263,8 +278,11 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 /* What the 子 AI of a turn used besides, after what the turn used. */
 .ai-answer-team-spent { flex: none; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* A line saying the 子 AI of a turn are done, a link to their card. */
-.ai-notice.is-team { display: flex; align-items: center; gap: 6px; color: rgb(var(--gray-dark)); }
-.ai-notice-icon { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); color: var(--success); }
+.ai-notice.is-team { color: rgb(var(--gray-dark)); }
+.ai-notice-icon { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); color: var(--oc-tools-icon, rgb(var(--gray))); }
+.ai-notice.is-team > .ai-notice-icon { color: var(--success); }
+.ai-notice.is-warning > .ai-notice-icon { color: var(--warning); }
+.ai-notice.is-error > .ai-notice-icon { color: var(--danger); }
 /* A 子 AI's conversation: where it was delegated from, the way back. */
 .ai-delegated-from { display: flex; flex: none; align-items: center; gap: 6px; padding: 6px 16px; border-bottom: 1px solid var(--retainnote-line); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); }
 .ai-delegated-from svg { flex: none; width: 14px; height: 14px; color: rgb(var(--gray)); }
@@ -296,23 +314,31 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .ai-permission.is-line .ai-permission-what { flex: 0 1 auto; min-width: 0; max-height: none; padding: 0; overflow: hidden; background: none; color: rgb(var(--gray-dark)); text-overflow: ellipsis; white-space: nowrap; }
 .ai-permission.is-line .ai-permission-answer { flex: none; margin: 0 0 0 auto; color: rgb(var(--gray)); }
 
-.ai-notice { color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
-.ai-stop { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); text-align: center; }
-.ai-stop-icon { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
+/* A notice, a stop, the context compacted: a line as OpenChamber's notice rows (engine/native/rows/timelineNotice.ts:
+   `flex items-center gap-1.5 py-1 ps-px typography-meta`, a 14px icon in the rows' icon colour, the words quiet). */
+.ai-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; padding: 4px 0 4px 1px; color: var(--oc-tools-description, rgb(var(--gray))); font-size: var(--retainnote-fs-ui); line-height: 20px; }
+.ai-notice > strong { font-weight: 400; }
+.ai-stop { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 0 4px 1px; color: var(--oc-tools-description, rgb(var(--gray))); font-size: var(--retainnote-fs-ui); line-height: 20px; }
+.ai-stop-icon { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); color: var(--oc-tools-icon, rgb(var(--gray))); }
 /* A scheduled task's answer with nothing new ([quiet]): one gray line, opened to what it said. */
 .ai-quiet-line { padding: 0; border: 0; background: none; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; }
 .ai-quiet-line:hover { color: rgb(var(--gray-dark)); }
 .ai-quiet .ai-message { margin-top: 4px; color: rgb(var(--gray-dark)); }
 .ai-error { margin: 0; color: var(--danger); font-size: var(--retainnote-fs-caption); overflow-wrap: anywhere; }
 /* A turn gone wrong: one card, what went wrong and the ways on (重试, 换个模型重试, 设置 › AI). */
-.ai-failed { padding: 12px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-lg); background: var(--retainnote-card); }
-.ai-failed-title { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-ui); font-weight: 600; }
+/* As OpenChamber's SessionErrorNotice: on its error's colours (`rounded-lg border px-3 py-2`, the status error border and
+   background), a 14px icon and its title (`typography-meta font-medium`), the rest set in 22px under it, quiet. What
+   passes (too many requests, the service down, the network) on the warning's; a limit reached plain. */
+.ai-failed { margin-top: 8px; padding: 8px 12px; border: 1px solid var(--oc-status-error-border); border-radius: var(--retainnote-radius-md); background: var(--oc-status-error-background); font-size: var(--retainnote-fs-ui); }
+.ai-failed[data-tone='wait'] { border-color: var(--oc-status-warning-border); background: var(--oc-status-warning-background); }
+.ai-failed[data-tone='quiet'] { border-color: var(--retainnote-line); background: var(--retainnote-card); }
+.ai-failed-title { display: flex; align-items: center; gap: 8px; margin: 0 0 2px; color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-ui); font-weight: 500; }
 /* What went wrong by an icon (after Open Vetta's ErrorBlock): what passes in amber, what to put right in red. Its words
    under it, in line with the title's; the service's own, gray (not a red block). */
-.ai-failed-icon { flex: none; width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); color: var(--danger); }
+.ai-failed-icon { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); color: var(--danger); }
 .ai-failed-icon[data-tone='wait'] { color: var(--warning); }
 .ai-failed-icon[data-tone='quiet'] { color: rgb(var(--gray)); }
-.ai-failed > :not(.ai-failed-title) { margin-left: 24px; }
+.ai-failed > :not(.ai-failed-title) { margin-left: 22px; }
 .ai-failed .ai-error { color: rgb(var(--gray)); font-family: var(--font-mono); white-space: pre-wrap; }
 .ai-failed-why { margin: 0 0 4px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); line-height: 1.5; }
 .ai-failed-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
@@ -710,13 +736,24 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .ai-question.is-answered { gap: 2px; border-color: var(--retainnote-line); background: transparent; }
 .ai-question-answer { margin: 0; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 
-/* Away from the end: ↓ back to it, a dot when something came meanwhile. */
-/* Back to the latest: at the log's right corner, not over the middle of what is being read. */
-/* At the bottom right of the conversation: back to the latest, and what was asked in it (AiPanel.tsx AskedList). */
+/* At the bottom right of the conversation: what was asked in it (Transcript.tsx AskedList), a round floating button as
+   OpenChamber's floating surfaces (opaque: nothing blurred under it as words stream past). */
 .ai-corner { position: absolute; right: 20px; bottom: 12px; z-index: 3; display: flex; gap: 8px; align-items: center; }
-.ai-latest, .ai-asked-button { position: relative; display: grid; place-items: center; width: var(--retainnote-h-sm); height: var(--retainnote-h-sm); padding: 0; border: 0; border-radius: var(--retainnote-radius-pill); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-pop); color: rgb(var(--gray-dark)); cursor: pointer; transition: color var(--retainnote-dur-fast) var(--retainnote-ease); }
-.ai-latest svg, .ai-asked-button svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); }
-.ai-asked-button:hover, .ai-asked-button.is-open, .ai-latest:hover { color: rgb(var(--black)); }
+.ai-asked-button { position: relative; display: grid; place-items: center; width: var(--retainnote-h-sm); height: var(--retainnote-h-sm); padding: 0; border: 1px solid rgba(var(--black), 0.06); border-radius: var(--retainnote-radius-pill); background: var(--surface-raised); box-shadow: 0 2px 6px -2px rgba(0, 0, 0, 0.1); color: rgb(var(--gray)); cursor: pointer; transition: color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-asked-button svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
+.ai-asked-button:hover, .ai-asked-button.is-open { color: rgb(var(--black)); }
+/* Away from the end (OpenChamber's ScrollToBottomButton): a pill over the column's foot, centred in it, its arrow in a
+   28px circle's place, what the AI is doing beside it while it works (13px, quiet); a dot when something came. */
+.ai-latest-place { position: absolute; right: 0; bottom: 12px; left: 0; z-index: 3; display: flex; justify-content: center; padding: 0 16px; pointer-events: none; }
+.ai-pane.is-full .ai-latest-place { box-sizing: border-box; width: min(100%, var(--ai-column)); margin: 0 auto; }
+.ai-latest-pill { display: inline-flex; max-width: 100%; border-radius: var(--retainnote-radius-pill); box-shadow: 0 2px 6px -2px rgba(0, 0, 0, 0.1); pointer-events: auto; }
+html[data-theme='dark'] .ai-latest-pill { box-shadow: 0 2px 6px -2px rgba(0, 0, 0, 0.35); }
+.ai-latest { position: relative; display: inline-flex; align-items: center; max-width: 100%; min-height: 28px; padding: 0; border: 1px solid rgba(var(--black), 0.06); border-radius: var(--retainnote-radius-pill); background: var(--surface-raised); color: rgb(var(--gray)); font: inherit; text-align: start; cursor: pointer; transition: color var(--retainnote-dur-fast) var(--retainnote-ease); }
+html[data-theme='dark'] .ai-latest, html[data-theme='dark'] .ai-asked-button { border-color: rgba(255, 255, 255, 0.08); }
+.ai-latest:hover { color: rgb(var(--black)); }
+.ai-latest-arrow { display: flex; flex: none; align-items: center; justify-content: center; width: 26px; height: 26px; }
+.ai-latest-arrow svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); }
+.ai-latest-status { min-width: 0; margin-left: -1px; padding-right: 8px; overflow: hidden; font-size: var(--retainnote-fs-ui); line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
 .ai-asked { z-index: 60; display: flex; flex-direction: column; width: min(340px, var(--radix-popover-content-available-width)); max-height: min(420px, var(--radix-popover-content-available-height)); border-radius: var(--retainnote-radius-lg); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-pop); }
 .ai-asked-body, .ai-asked-panel { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .ai-asked-tabs { display: flex; gap: 2px; padding: 4px 4px 0; border-bottom: 1px solid var(--retainnote-line); }
@@ -731,26 +768,23 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .ai-asked-detail { overflow: hidden; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); text-overflow: ellipsis; white-space: nowrap; }
 .ai-asked-none { margin: 0; padding: 12px 16px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 .ai-question.is-flashed { animation: ai-said-flash 1.5s ease-out; }
-.ai-latest.is-fresh::after { content: ''; position: absolute; top: 2px; right: 2px; width: 8px; height: 8px; border-radius: var(--retainnote-radius-pill); background: rgb(var(--black)); }
-/* The rail of what was said (AiPanel.tsx SaidRail): marks down the right side, the text beside the one pointed at. */
-/* The rail of what was said (Transcript.tsx SaidRail): marks 10px apart, centred down the side; more than fit, it
-   scrolls in itself, no scrollbar, faded at an end it can scroll to (after DeepSeek Harness's turn rail). */
-.ai-rail { position: absolute; top: 24px; right: 4px; bottom: 56px; z-index: 2; display: flex; align-items: center; width: 14px; pointer-events: none; }
-.ai-rail-scroll { width: 14px; max-height: 100%; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; pointer-events: auto; }
-.ai-rail-scroll::-webkit-scrollbar { display: none; }
-.ai-rail-scroll.is-fade-top { mask-image: linear-gradient(to bottom, transparent 0, #000 24px, #000 100%); }
-.ai-rail-scroll.is-fade-bottom { mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 24px), transparent 100%); }
-.ai-rail-scroll.is-fade-top.is-fade-bottom { mask-image: linear-gradient(to bottom, transparent 0, #000 24px, #000 calc(100% - 24px), transparent 100%); }
-.ai-rail-marks { position: relative; }
-.ai-rail-mark { position: absolute; right: 0; width: 14px; height: 10px; padding: 0; border: 0; background: transparent; cursor: pointer; }
-.ai-rail-mark::before { content: ''; position: absolute; top: 4px; right: 2px; width: 6px; height: 1.5px; border-radius: 1px; background: var(--retainnote-line-strong); transition: width var(--retainnote-dur-fast) var(--retainnote-ease), background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
-.ai-rail-mark.is-here::before { width: 10px; background: rgb(var(--gray-dark)); }
-.ai-rail-mark:hover::before, .ai-rail-mark:focus-visible::before { width: 12px; background: rgb(var(--black)); }
-.ai-rail-mark:focus-visible { outline: none; }
-.ai-rail-tip { position: absolute; right: 18px; max-width: 260px; padding: 4px 8px; overflow: hidden; border-radius: var(--retainnote-radius-sm); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-pop); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; transform: translateY(-50%); pointer-events: none; }
-@media (prefers-reduced-motion: reduce) {
-	.ai-rail-mark::before { transition: none; }
-}
+.ai-latest.is-fresh::after { content: ''; position: absolute; top: -1px; right: -1px; width: 8px; height: 8px; border-radius: var(--retainnote-radius-pill); background: rgb(var(--black)); }
+/* Where one is in a long conversation (OpenChamber's PromptNavigatorRail): at the top right (`inset-y-3 inset-e-3`, only
+   its ticks and its list taking the pointer), five ticks at most, 1.5px by 12px, 3px apart, on a backing of the
+   conversation's ground (no blur under streaming words), the one where one is darker; opened, the list of what was
+   said, 320px at most, 24rem high at most, each a line (the current one filled, the one under the keys strong, the rest
+   between the text's colour and the quiet one). */
+.ai-rail { position: absolute; top: 12px; right: 12px; bottom: 12px; z-index: 4; display: flex; flex-direction: column; align-items: flex-end; width: min(320px, calc(100% - 24px)); pointer-events: none; }
+.ai-pane.is-full .ai-rail { right: max(12px, calc((100% - var(--ai-column)) / 2)); }
+.ai-rail-ticks { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; padding: 4px; border: 0; border-radius: var(--retainnote-radius-sm); background: color-mix(in srgb, var(--ai-log-bg, var(--surface)) 85%, transparent); cursor: pointer; pointer-events: auto; }
+.ai-rail-tick { display: block; width: 12px; height: 1.5px; border-radius: var(--retainnote-radius-pill); background: rgba(var(--gray), 0.4); }
+.ai-rail-tick.is-here { background: rgb(var(--gray)); }
+.ai-rail-ticks:hover .ai-rail-tick.is-here { background: rgb(var(--gray-dark)); }
+.ai-rail-panel { display: flex; flex-direction: column; width: 100%; max-height: min(100%, 24rem); overflow: hidden; border-radius: var(--retainnote-radius-lg); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-pop); pointer-events: auto; }
+.ai-rail-list { position: relative; min-height: 0; padding: 4px; overflow-y: auto; overscroll-behavior: contain; outline: none; scrollbar-width: thin; }
+.ai-rail-mark { padding: 6px 8px; overflow: hidden; border-radius: var(--retainnote-radius-md); color: color-mix(in oklab, rgb(var(--gray-dark)) 50%, rgb(var(--gray))); font-size: var(--retainnote-fs-caption); line-height: 18px; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.ai-rail-mark.is-highlighted { color: rgb(var(--black)); }
+.ai-rail-mark.is-here { background: var(--retainnote-selected); color: rgb(var(--black)); }
 .ai-user.is-flashed .ai-bubble { animation: ai-said-flash 1.5s ease-out; }
 @keyframes ai-said-flash { from { box-shadow: 0 0 0 2px rgb(var(--gray-dark)); } to { box-shadow: 0 0 0 2px transparent; } }
 
@@ -800,12 +834,14 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .ai-remembered-more { color: rgb(var(--gray)); }
 .ai-remembered.is-undone { padding: 0; border: 0; }
 
-/* Its context compacted: a line across, the summary opened from it. */
-.ai-compaction { display: flex; flex-direction: column; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); text-align: center; }
-.ai-compaction > summary, div.ai-compaction { display: flex; align-items: center; gap: 8px; cursor: default; list-style: none; }
+/* Its context compacted: a notice line with scissors (OpenChamber's), the summary opened from it as a line opens. */
+.ai-compaction { display: flex; flex-direction: column; color: var(--oc-tools-description, rgb(var(--gray))); font-size: var(--retainnote-fs-ui); line-height: 20px; }
+.ai-compaction > summary, div.ai-compaction { display: flex; flex-direction: row; align-items: center; gap: 6px; width: fit-content; padding: 4px 8px 4px 1px; border-radius: var(--retainnote-radius-lg); cursor: default; list-style: none; }
+.ai-compaction > summary::-webkit-details-marker { display: none; }
 details.ai-compaction > summary { cursor: pointer; }
-.ai-compaction > summary::before, .ai-compaction > summary::after, div.ai-compaction::before, div.ai-compaction::after { content: ''; flex: 1; height: 1px; background: var(--retainnote-line); }
-.ai-compaction-summary { margin-top: 8px; text-align: left; }
+details.ai-compaction > summary:hover { color: var(--oc-tools-title, rgb(var(--gray-dark))); }
+.ai-notice-glyph { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); color: var(--oc-tools-icon, rgb(var(--gray))); }
+.ai-compaction-summary { margin: 0 0 0 8px; padding: 4px 0 8px 12px; border-left: 1px solid var(--oc-tools-border, var(--retainnote-line-strong)); }
 
 /* Code: a copy button as the pointer rests on it. (Formulas none: selecting in them is for quoting.) */
 .ai-code { position: relative; }
@@ -1114,9 +1150,13 @@ html[data-theme='dark'] .ai-input.math-editor .milkdown .ProseMirror .pm-math-pr
 /* Numbers of a time or a count: of even width (they do not jump as they tick). */
 .ai-turn-number { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 
-/* At the end, while a turn goes on: how long so far. Its height kept after, empty. */
-.ai-running-clock { display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: var(--retainnote-h-sm); padding: 4px 16px 0; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
-.ai-running-clock-words { min-width: 0; max-width: 100%; }
+/* At the end, while a turn goes on: OpenChamber's status pill (StatusRow.tsx: `inline-flex h-7 rounded-full ps-1.5
+   pe-2`, an opaque floating surface; WorkingPlaceholder: its AI's logo, 13px quiet words). Its height kept after, empty. */
+.ai-running-clock { display: flex; align-items: center; box-sizing: border-box; height: 36px; padding: 4px 16px 4px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); }
+.ai-status-pill { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; height: 28px; padding: 0 8px 0 6px; border: 1px solid rgba(var(--black), 0.06); border-radius: var(--retainnote-radius-pill); background: var(--surface-raised); box-shadow: 0 2px 6px -2px rgba(0, 0, 0, 0.1); white-space: nowrap; }
+html[data-theme='dark'] .ai-status-pill { border-color: rgba(255, 255, 255, 0.08); box-shadow: 0 2px 6px -2px rgba(0, 0, 0, 0.35); }
+.agent-logo.ai-status-pill-logo { width: 16px; height: 16px; padding: 1.3px; }
+.ai-running-clock-words { min-width: 0; max-width: 100%; line-height: 16px; }
 
 /* Where the AI or its model changed: a thin line, what it is now in it. */
 .ai-switched { display: flex; align-items: center; gap: 8px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
@@ -1130,6 +1170,11 @@ html[data-theme='dark'] .ai-input.math-editor .milkdown .ProseMirror .pm-math-pr
    the changed lines' counts and the level's icon (narrow: the side panel). */
 .ai-answer-row { container: ai-row / inline-size; flex-wrap: nowrap; }
 .ai-answer-row > * { flex: none; }
+/* Who answered and what it used first, as OpenChamber's footer facts, its buttons after (`gap-3`); the turn's changed
+   files last. (Its order in the slot stays as it was: plugins and 改装 place theirs by it.) */
+.ai-answer-row { gap: 6px; margin-top: 8px; margin-bottom: 4px; }
+.ai-answer-row > [data-ui-id='ai.answer.details'] { order: -1; margin-left: 0; margin-right: 6px; }
+.agent-logo.ai-answer-logo { flex: none; width: 13px; height: 13px; }
 .ai-answer-details { display: inline-flex; flex: 0 1 auto; align-items: center; gap: 4px; min-width: 0; max-width: 100%; margin-left: 6px; }
 .ai-answer-row > .ai-answer-details { flex: 0 1 auto; overflow: hidden; }
 .ai-answer-meta { min-width: 0; overflow: hidden; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); text-overflow: ellipsis; white-space: pre; }
@@ -1381,165 +1426,150 @@ html[data-theme='dark'] .agent-logo-dark + .agent-logo-light { display: none; }
 .ai-queue-held > button { flex: none; height: var(--retainnote-h-xs); padding: 0 8px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-sm); background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-queue-held > button:hover { background: var(--retainnote-hover); }
 
-/* ===== A reply's timeline (activity/: 执行过程, its steps on a rail), after codeg's components/message/activity and
-   its app/globals.css 「Activity timeline」 (Apache-2.0; THIRD_PARTY_NOTICES.md): its geometry, rail, rings, figures and
-   panels, in RetainNote's tokens.
-   Left rail: a 32px column with a 1px line down it and a 20px status ring per row. The line is drawn as segments
-   between the rings (each row's ::before runs from under its ring to above the next row's), so nothing paints a ground
-   under the rings. A row's first line is 24px high with 2px above it: its ring's middle (and the line's) 14px down.
-   A row of words between the steps carries a 6px dot on the line instead of a ring. ===== */
+/* ===== A reply's work (activity/: 执行过程 and its steps), as OpenChamber draws a turn (MIT; THIRD_PARTY_NOTICES.md):
+   packages/ui/src/components/chat/engine/native/rows/turnFold.ts and foldLine.ts (the turn's line),
+   message/parts/toolRow/ToolPartContent.tsx and toolRowStyles.ts (a step's line), BlockLine.tsx (what a line opens),
+   ReasoningPart.tsx (a thought), its theme's tools colours (lib/theme/cssGenerator.ts) as RetainNote's ink.
+   A line: a 14px icon (a chevron in its place as it is pointed at), its title in the quiet colour, what it is about in the
+   strong one, its figure after them; 13px on a 20px line, 4px above and below. Opened: set in 8px, 12px from a 1px line
+   down its left that folds it. No rail, no rings: what is going on shines, what failed is red, what waits amber. ===== */
 :root {
-	--activity-rail: rgba(var(--black), 0.12);
-	--activity-ring: rgba(var(--black), 0.45);
-	--activity-ring-done: rgba(var(--black), 0.22);
-	--activity-ring-live: rgb(var(--black));
+	--oc-tools-icon: rgb(var(--gray));
+	--oc-tools-title: rgb(var(--gray-dark));
+	--oc-tools-description: rgb(var(--gray));
+	--oc-tools-border: var(--retainnote-line-strong);
+	--oc-status-error-background: color-mix(in oklab, var(--danger) 7%, var(--surface));
+	--oc-status-error-border: color-mix(in oklab, var(--danger) 22%, transparent);
+	--oc-status-warning-background: color-mix(in oklab, var(--warning) 8%, var(--surface));
+	--oc-status-warning-border: color-mix(in oklab, var(--warning) 26%, transparent);
+	/* (The rest of the panel's names for these, kept: the 子 AI's rows read them.) */
+	--activity-rail: var(--oc-tools-border);
+	--activity-secondary: var(--oc-tools-description);
+	--activity-muted-strong: var(--oc-tools-description);
 	--activity-accent: rgb(var(--black));
-	--activity-secondary: rgb(var(--gray));
-	--activity-muted-strong: color-mix(in oklab, rgb(var(--gray)) 75%, rgb(var(--gray-dark)));
 	--activity-surface: var(--retainnote-fill);
-	--activity-capsule: var(--retainnote-selected);
-	--activity-capsule-hover: var(--retainnote-pressed);
-	--activity-danger-surface: color-mix(in oklab, var(--danger) 8%, var(--surface));
-	--activity-gap: 8px;
+	--activity-danger-surface: var(--oc-status-error-background);
 }
 .activity-reply { display: flex; flex-direction: column; min-width: 0; }
-.activity-timeline { position: relative; margin: 0; padding: 0; list-style: none; }
+.activity-timeline, .activity-children { position: relative; margin: 0; padding: 0; list-style: none; }
 .activity-timeline:empty { display: none; }
-.activity-item { position: relative; padding-inline-start: 32px; text-align: start; list-style: none; }
-.activity-item:not(:first-child) { margin-top: var(--activity-gap); }
-.activity-item::before { content: ''; position: absolute; left: 9.5px; top: 26px; bottom: calc(-1 * (var(--activity-gap) + 2px)); width: 1px; background: var(--activity-rail); }
-.activity-item[data-marker='dot']::before { top: 18px; }
-.activity-item:last-child::before { bottom: 4px; }
-.activity-item[data-marker='dot']:last-child::before { bottom: 7px; }
-.activity-item:last-child:not([data-body])::before { content: none; }
-.activity-item[data-marker='dot']:not(:first-child)::after,
-.activity-timeline[data-headed] > .activity-item[data-marker='dot']:first-child::after { content: ''; position: absolute; left: 9.5px; top: 2px; height: 8px; width: 1px; background: var(--activity-rail); }
-/* Under its capsule: the list starts a row's gap (and 4px) below it, the rail running up to it. */
-.activity-timeline[data-headed] { padding-top: calc(var(--activity-gap) + 4px); }
-.activity-timeline[data-headed]::before { content: ''; position: absolute; left: 9.5px; top: 0; height: calc(var(--activity-gap) + 6px); width: 1px; background: var(--activity-rail); }
-/* An opened group's members: indented into the words' column, a dashed rail of their own, smaller markers. */
-.activity-children { position: relative; margin: 2px 0 0; padding: 0; list-style: none; }
-.activity-child { position: relative; padding-inline-start: 28px; text-align: start; list-style: none; }
-.activity-child:not(:first-child) { margin-top: var(--activity-gap); }
-.activity-child[data-after='dot']:not(:first-child) { margin-top: calc(var(--activity-gap) + 5px); }
-.activity-child::before { content: ''; position: absolute; left: 7.5px; border-left: 1px dashed var(--activity-rail); }
-.activity-child[data-marker='ring']::before { top: 24px; bottom: calc(-1 * (var(--activity-gap) + 4px)); }
-.activity-child[data-marker='dot']::before { top: 19px; bottom: calc(-1 * (var(--activity-gap) + 9px)); }
-.activity-child[data-marker='ring']:last-child::before { bottom: 5px; }
-.activity-child[data-marker='dot']:last-child::before { bottom: 10px; }
-.activity-child:last-child:not([data-body])::before { content: none; }
-.activity-item.is-working, .activity-child.is-working { height: 28px; }
+.activity-item, .activity-child { position: relative; min-width: 0; text-align: start; list-style: none; }
+/* A card (subagents, a question, a leave waiting): its icon at its left, the card beside it. */
+.activity-item.is-hosted { display: flex; align-items: flex-start; gap: 6px; padding: 4px 0 4px 1px; }
+.activity-item.is-hosted > .activity-marker { margin-top: 2px; }
+.activity-item.is-working, .activity-child.is-working { display: flex; align-items: center; height: 28px; padding-inline-start: 1px; color: var(--oc-tools-description); font-size: var(--retainnote-fs-ui); }
 
-/* Where a row's marker sits on the rail. */
-.activity-marker { position: absolute; display: flex; align-items: center; justify-content: center; }
-.activity-marker.is-main-ring { left: 0; top: 4px; width: 20px; height: 20px; }
-.activity-marker.is-main-dot { left: 7px; top: 11px; width: 6px; height: 6px; }
-.activity-marker.is-child-ring { left: 0; top: 6px; width: 16px; height: 16px; }
-.activity-marker.is-child-dot { left: 5px; top: 11px; width: 6px; height: 6px; }
-
-/* The ring: its kind's glyph in it; a finished step's faint, a failure red, a step waiting on the author amber, one going
-   on an arc turning over a light track, one not begun a dashed ring turning slowly. */
-.rail-icon { position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center; width: 20px; height: 20px; }
-.rail-icon.is-sm { width: 16px; height: 16px; }
-.rail-ring { position: absolute; inset: 0; border: 0.5px solid var(--activity-ring); border-radius: 50%; transition: border-color 0.5s; }
-.rail-icon[data-status='succeeded'] > .rail-ring { border-color: var(--activity-ring-done); }
-.rail-icon[data-status='cancelled'] > .rail-ring { border-style: dashed; border-color: var(--activity-ring-done); }
-.rail-icon[data-status='pending'] > .rail-ring { border-style: dashed; animation: ai-spin 2.4s linear infinite; }
-.rail-icon[data-status='awaiting'] > .rail-ring { border-color: var(--warning); }
-.rail-icon[data-status='failed'] > .rail-ring { border-color: var(--danger); }
-.rail-arc { position: absolute; inset: 0; border: 1.25px solid transparent; border-top-color: var(--activity-ring-live); border-radius: 50%; animation: ai-spin 1.5s linear infinite; }
-.rail-glyph { position: absolute; inset: 0; width: 100%; height: 100%; color: rgb(var(--gray)); stroke-width: var(--retainnote-icon-stroke); }
-.rail-icon[data-status='running'] > .rail-glyph { color: rgba(var(--gray-dark), 0.8); }
-.rail-icon[data-status='cancelled'] > .rail-glyph { color: rgba(var(--gray), 0.7); }
+/* A line: OpenChamber's `group/tool flex gap-1.5 pe-2 ps-px py-1 rounded-xl`, its text 13px on 20px. */
+.activity-head { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; padding: 4px 8px 4px 1px; border: 0; border-radius: var(--retainnote-radius-lg); background: none; color: var(--oc-tools-description); font: inherit; font-size: var(--retainnote-fs-ui); line-height: 20px; text-align: start; }
+.activity-head.is-child { font-size: var(--retainnote-fs-caption); }
+.activity-row-toggle { cursor: pointer; }
+.activity-row-toggle:focus-visible { outline: 2px solid rgb(var(--black)); outline-offset: -2px; }
+/* Its icon's place: the icon, or the chevron over it. */
+.activity-marker { position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center; width: 14px; height: 20px; color: var(--oc-tools-icon); }
+.rail-icon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 14px; height: 14px; transition: opacity var(--retainnote-dur-fast) var(--retainnote-ease); }
+.rail-icon.is-sm { width: 13px; height: 13px; }
+.rail-glyph { width: 100%; height: 100%; color: var(--oc-tools-icon); stroke-width: var(--retainnote-icon-stroke); }
+.rail-icon[data-status='cancelled'] > .rail-glyph { opacity: 0.6; }
 .rail-icon[data-status='awaiting'] > .rail-glyph { color: var(--warning); }
 .rail-icon[data-status='failed'] > .rail-glyph { color: var(--danger); }
-.rail-dot { display: inline-block; flex: none; width: 6px; height: 6px; border-radius: 50%; background: rgba(var(--gray), 0.5); }
-.rail-dot.is-failed { background: var(--danger); }
-.rail-dot.is-live { background: rgba(var(--gray-dark), 0.6); animation: activity-pulse 2s ease-in-out infinite; }
-@keyframes activity-pulse { 50% { opacity: 0.5; } }
-.turning-ring { position: absolute; left: 2px; display: block; }
-.turning-ring.is-main { top: 4px; width: 16px; height: 16px; }
-.turning-ring.is-child { top: 6px; width: 12px; height: 12px; }
-.turning-ring-track { position: absolute; inset: 0; border: 0.5px solid var(--activity-ring); border-radius: 50%; }
-.turning-ring-arc { position: absolute; inset: 0; border: 1.25px solid transparent; border-top-color: var(--activity-ring-live); border-radius: 50%; animation: ai-spin 1s linear infinite; }
-
-/* A row's header: its words at the start, its figure at the end; 14px on a 24px line (a group's members 13px). */
-.activity-head { display: flex; align-items: flex-start; width: 100%; min-width: 0; padding: 2px 0; border: 0; background: none; color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-ui); line-height: 24px; text-align: start; }
-.activity-head.is-child { font-size: var(--retainnote-fs-caption); }
-.activity-row-toggle { border-radius: var(--retainnote-radius-xs); cursor: pointer; }
-.activity-row-toggle:focus-visible { outline: 2px solid rgb(var(--black)); outline-offset: 1px; }
-.activity-head-words { display: flex; flex: 0 1 auto; align-items: flex-start; gap: 4px; min-width: 0; }
-.activity-head-label { min-width: 0; }
-.activity-label { display: flex; align-items: baseline; gap: 8px; min-width: 0; overflow: hidden; }
-.activity-verb { flex: none; color: var(--activity-secondary); font-weight: 500; white-space: nowrap; }
-.activity-words { min-width: 0; overflow: hidden; color: var(--activity-secondary); text-overflow: ellipsis; white-space: nowrap; }
-.activity-words.is-fixed { flex: none; }
-.activity-target { min-width: 0; overflow: hidden; color: var(--activity-secondary); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); text-overflow: ellipsis; white-space: nowrap; }
-.activity-name { flex: none; min-width: 0; max-width: 100%; overflow: hidden; color: rgb(var(--black)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
-.activity-name.is-danger { color: var(--danger); }
-.activity-path { display: flex; min-width: 0; align-items: baseline; color: var(--activity-secondary); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); white-space: nowrap; }
-.activity-path-dir { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.activity-path-name { flex: none; }
-.activity-chevron { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); margin-top: 5px; color: rgb(var(--gray)); transition: opacity var(--retainnote-dur-fast) var(--retainnote-ease), transform var(--retainnote-dur-fast) var(--retainnote-ease); }
-@media (hover: hover) {
-	.activity-chevron:not(.is-always):not(.is-open) { opacity: 0; }
-	.activity-row-toggle:hover .activity-chevron, .activity-row-toggle:focus-visible .activity-chevron { opacity: 1; }
-	/* Pointed at: its gray words darken (codeg's activity-row-toggle). */
-	.activity-row-toggle:hover :is(.activity-verb, .activity-words, .activity-target, .activity-path, .activity-figure) { color: rgb(var(--gray-dark)); }
-}
+.activity-chevron { position: absolute; top: 3px; left: 0; width: 14px; height: 14px; color: var(--oc-tools-icon); opacity: 0; transition: opacity var(--retainnote-dur-fast) var(--retainnote-ease); }
 .activity-chevron.is-open { transform: rotate(90deg); }
-/* The end column: what tells how it went, a faint dashed line running up to it from the words. */
-.activity-figure { display: flex; flex: 1 0 auto; align-items: center; justify-content: flex-end; gap: 12px; min-width: 0; padding-inline-start: 12px; color: var(--activity-secondary); font-size: var(--retainnote-fs-caption); line-height: 24px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.activity-figure::before { content: ''; flex: 1 1 0; min-width: 0; border-top: 1px dashed var(--activity-rail); }
-.activity-figure:empty::before { display: none; }
+.activity-marker.is-open > .rail-icon { opacity: 0; }
+.activity-chevron.is-open, .activity-chevron.is-always { opacity: 1; }
+@media (hover: hover) {
+	:is(.activity-row-toggle, .activity-capsule.is-toggle):hover .activity-marker > .rail-icon, :is(.activity-row-toggle, .activity-capsule.is-toggle):focus-visible .activity-marker > .rail-icon { opacity: 0; }
+	:is(.activity-row-toggle, .activity-capsule.is-toggle):hover .activity-chevron, :is(.activity-row-toggle, .activity-capsule.is-toggle):focus-visible .activity-chevron { opacity: 1; }
+	.activity-row-toggle:hover :is(.activity-verb, .activity-words, .activity-figure) { color: color-mix(in oklab, var(--oc-tools-description) 60%, var(--oc-tools-title)); }
+}
+@media (hover: none) {
+	.activity-chevron { opacity: 1; }
+	.activity-marker.is-toggle > .rail-icon { opacity: 0; }
+}
+.activity-head-words { display: flex; flex: 0 1 auto; align-items: center; min-width: 0; }
+.activity-head-label { display: flex; min-width: 0; }
+.activity-label { display: flex; align-items: baseline; gap: 6px; min-width: 0; overflow: hidden; }
+/* Its title (OpenChamber's TOOL_ROW_TITLE_CLASS, in --tools-description), and what it is about (in --tools-title);
+   the words the agent gave of it, quiet (its justification). */
+.activity-verb { flex: none; color: var(--oc-tools-description); font-weight: 400; white-space: nowrap; }
+.activity-words { min-width: 0; overflow: hidden; color: var(--oc-tools-description); text-overflow: ellipsis; white-space: nowrap; }
+.activity-words.is-fixed { flex: none; }
+.activity-target { min-width: 0; overflow: hidden; color: var(--oc-tools-title); text-overflow: ellipsis; white-space: nowrap; }
+.activity-item[data-kind='execute'] .activity-target, .activity-child[data-kind='execute'] .activity-target { font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); }
+.activity-name { flex: none; min-width: 0; max-width: 100%; overflow: hidden; color: var(--oc-tools-title); text-overflow: ellipsis; white-space: nowrap; }
+.activity-name.is-danger { color: var(--danger); }
+/* What failed: its title red too (OpenChamber's TOOL_ERROR_TITLE_STYLE). */
+:is(.activity-item, .activity-child)[data-status='failed'] > .activity-head .activity-verb { color: var(--danger); }
+/* A path: its folder quiet, cut first; its name strong (OpenChamber's renderReadFilePath). */
+.activity-path { display: flex; min-width: 0; align-items: baseline; white-space: nowrap; }
+.activity-path-dir { min-width: 0; overflow: hidden; color: var(--oc-tools-description); text-overflow: ellipsis; }
+.activity-path-name { flex: none; color: var(--oc-tools-title); }
+/* What it came to, after its words: a duration, +N −M, a failure's word. */
+.activity-figure { display: inline-flex; flex: none; align-items: center; gap: 6px; min-width: 0; color: var(--oc-tools-description); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .activity-tone-danger { color: var(--danger); }
 .activity-tone-warning { color: var(--warning); }
 .activity-tone-success { color: var(--success); }
 .activity-reduced-only { display: none; }
 @media (prefers-reduced-motion: reduce) { .activity-reduced-only { display: inline; } }
-.activity-diff-figure { display: inline-flex; gap: 6px; font-family: var(--font-mono); }
+.activity-diff-figure { display: inline-flex; gap: 4px; font-variant-numeric: tabular-nums; }
 .activity-approval { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .activity-approval svg { width: 12px; height: 12px; color: var(--warning); }
 .activity-approval[data-decision='rejected'] svg { color: rgb(var(--gray)); }
 .activity-thumb { flex: none; width: 24px; height: 18px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-xs); object-fit: cover; }
-/* A running step's words: muted, a light sweeping across them in the ink. */
-.activity-shimmer { background-image: linear-gradient(90deg, rgb(var(--gray)) 0%, rgb(var(--gray)) 40%, var(--activity-accent) 50%, rgb(var(--gray)) 60%, rgb(var(--gray)) 100%); background-size: 250% 100%; background-position: 100% 0; -webkit-background-clip: text; background-clip: text; color: transparent; animation: activity-shimmer 1.6s linear infinite; }
+/* A running step's words: quiet, a light sweeping across them in the ink. */
+.activity-shimmer { background-image: linear-gradient(90deg, var(--oc-tools-description) 0%, var(--oc-tools-description) 40%, var(--activity-accent) 50%, var(--oc-tools-description) 60%, var(--oc-tools-description) 100%); background-size: 250% 100%; background-position: 100% 0; -webkit-background-clip: text; background-clip: text; color: transparent; animation: activity-shimmer 1.6s linear infinite; }
 @keyframes activity-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+.oc-busy-dots { display: inline-flex; color: var(--oc-tools-description); }
+/* The foot while the steps go on: OpenChamber's loader turning in the icons' column. */
+.activity-working { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 20px; color: var(--oc-tools-icon); }
+.activity-working > svg { width: 14px; height: 14px; animation: ai-spin 1s linear infinite; }
+.activity-child .activity-working > svg { width: 13px; height: 13px; }
+.oc-busy-dots > .is-hidden { visibility: hidden; }
 
-/* A row's panel, and what goes in it. */
-.activity-detail { margin: 4px 0 6px; min-width: 0; }
+/* What a line opens (OpenChamber's BlockBody: ms-2 ps-3 pt-1 pb-2), the line down its left folding it (BlockLine). */
+.activity-detail { position: relative; min-width: 0; margin-inline-start: 8px; padding: 4px 0 8px 12px; }
+.activity-detail-line { position: absolute; top: 0; bottom: 0; left: -6px; width: 12px; }
+.activity-detail-line.is-folding { cursor: pointer; }
+.activity-detail-line::before { content: ''; position: absolute; top: 0; bottom: 0; left: 6px; width: 1px; background: var(--oc-tools-border); }
 .activity-stack { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.activity-hosted { min-width: 0; }
-.activity-hosted.is-inset { padding-top: 2px; }
-.activity-note { min-width: 0; padding: 2px 0; }
+.activity-hosted { flex: 1 1 auto; min-width: 0; }
+/* Words said between the steps: as the answer's (OpenChamber's text parts between its tools). */
+.activity-note { min-width: 0; padding: 4px 0 6px; }
 .activity-note .ai-answer { margin: 0; }
-.activity-thought-body { max-width: 65ch; max-height: max(160px, calc(var(--ai-log-h, 640px) * 0.4)); overflow-y: auto; color: rgb(var(--gray)); scrollbar-width: thin; }
-.activity-thought-body .ai-thought-markdown { color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); line-height: var(--retainnote-lh-text); }
-.activity-live-tail { margin: 2px 0 0; overflow: hidden; color: rgba(var(--gray), 0.7); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); line-height: 16px; white-space: pre-wrap; word-break: break-all; }
-.activity-item .ai-thinking { margin-left: 0; padding-left: 0; border-left: 0; }
-.activity-box { overflow: hidden; border-radius: var(--retainnote-radius-lg); background: var(--activity-surface); }
-.activity-box[data-tone='danger'] { background: var(--activity-danger-surface); }
-.activity-box-head { display: flex; align-items: center; gap: 12px; min-height: 32px; padding: 0 16px; border-bottom: 1px solid var(--retainnote-line); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+/* (A height of its own: two-fifths of the conversation's, as before; OpenChamber's is a fixed max-h-80.) */
+.activity-thought-body { max-width: 65ch; max-height: max(160px, calc(var(--ai-log-h, 640px) * 0.4)); overflow-y: auto; color: var(--oc-tools-description); scrollbar-width: thin; }
+.activity-thought-body .ai-thought-markdown { color: var(--oc-tools-description); font-size: var(--retainnote-fs-caption); line-height: var(--retainnote-lh-text); }
+/* A command going on, its last lines; a thought being written, its window: set in under the line, as what it opens. */
+.activity-live-tail { margin: 0 0 4px 8px; padding: 0 0 0 12px; overflow: hidden; border-left: 1px solid var(--oc-tools-border); color: var(--oc-tools-description); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); line-height: 16px; white-space: pre-wrap; word-break: break-all; }
+.activity-item .ai-thinking { margin: 0 0 4px 8px; padding: 0 0 0 12px; border-left: 1px solid var(--oc-tools-border); }
+/* A folded group's step going on, and a task's line of what it is doing now: under the words, as what a line opens. */
+:is(.activity-item, .activity-child) > .activity-children { margin: 0 0 4px 8px; padding-left: 12px; border-left: 1px solid var(--oc-tools-border); }
+.activity-item > :is(.ai-delegate-now, .ai-delegate-group-acts), .activity-child > .ai-delegate-now { margin-left: 20px; }
+/* What a step printed (OpenChamber's tool-output-surface: the code face, quiet, scrolling past a height, faded at an
+   edge with more beyond it); a failure's on its error colours (its SessionErrorNotice's). */
+.activity-box { overflow: hidden; border-radius: var(--retainnote-radius-md); background: none; }
+.activity-box[data-tone='danger'] { border: 1px solid var(--oc-status-error-border); background: var(--oc-status-error-background); }
+.activity-box-head { display: flex; align-items: center; gap: 12px; min-height: 28px; padding: 0 2px; color: var(--oc-tools-description); font-size: var(--retainnote-fs-caption); }
 .activity-box-body { max-height: 288px; overflow: auto; scrollbar-width: thin; }
 .activity-box-body[data-overflow='end'] { mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); }
 .activity-box-body[data-overflow='start'] { mask-image: linear-gradient(to top, #000 calc(100% - 24px), transparent); }
 .activity-box-body[data-overflow='both'] { mask-image: linear-gradient(to bottom, transparent, #000 24px, #000 calc(100% - 24px), transparent); }
-.activity-box-foot { display: flex; align-items: center; gap: 12px; min-height: 28px; padding: 0 16px; border-top: 1px solid var(--retainnote-line); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; }
-.activity-box[data-tone='danger'] :is(.activity-box-head, .activity-box-foot) { border-color: color-mix(in oklab, var(--danger) 15%, transparent); }
+.activity-box-foot { display: flex; align-items: center; gap: 12px; min-height: 24px; padding: 0 2px; color: var(--oc-tools-description); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; }
+.activity-box[data-tone='danger'] :is(.activity-box-head, .activity-box-foot) { padding: 0 12px; border-top: 1px solid var(--oc-status-error-border); }
 .activity-box-foot-words { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .activity-box-actions { display: flex; flex: none; align-items: center; gap: 12px; margin-left: auto; }
-.activity-box-label { margin: 0; padding: 10px 16px 0; color: rgb(var(--gray)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); }
+.activity-box-label { margin: 0; padding: 6px 2px 0; color: var(--oc-tools-description); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); }
 .activity-copy { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; border-radius: var(--retainnote-radius-xs); background: none; color: inherit; font: inherit; cursor: pointer; }
-.activity-copy:hover { color: rgb(var(--black)); }
+.activity-copy:hover { color: var(--oc-tools-title); }
 .activity-copy svg { width: 12px; height: 12px; }
 /* (The page's pre is a dark block of code: not these.) */
 .activity-result, .activity-command, .activity-output, .activity-live-tail { border-radius: 0; background: none; overflow-x: visible; }
-.activity-result, .activity-command, .activity-output { margin: 0; padding: 12px 16px; color: rgb(var(--gray-dark)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); line-height: 1.625; white-space: pre-wrap; overflow-wrap: anywhere; }
-.activity-result.is-danger { color: rgb(var(--black)); }
-.activity-command { border-bottom: 1px solid var(--retainnote-line); color: rgb(var(--black)); }
-.activity-prompt { color: rgb(var(--gray)); user-select: none; }
+.activity-result, .activity-command, .activity-output { margin: 0; padding: 4px 2px; color: var(--oc-tools-description); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); line-height: 1.625; white-space: pre-wrap; overflow-wrap: anywhere; }
+.activity-box[data-tone='danger'] :is(.activity-result, .activity-command, .activity-output) { padding: 8px 12px; }
+.activity-result.is-danger { color: var(--oc-tools-title); }
+.activity-command { color: var(--oc-tools-title); }
+.activity-prompt { color: var(--oc-tools-description); user-select: none; }
 .activity-output a { color: inherit; text-decoration: underline; text-decoration-color: var(--retainnote-line-strong); text-underline-offset: 2px; }
-.activity-no-output { margin: 0; padding: 12px 16px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.activity-no-output { margin: 0; padding: 4px 2px; color: var(--oc-tools-description); font-size: var(--retainnote-fs-caption); }
 /* A command's colours (rows.tsx Printed, after Kettu's shell-block.tsx): red, green and yellow the theme's own, blue,
    magenta and cyan muted to read on white and on #191919 alike; bold at 600, dim the gray. Black and white are not
    kept (the page's ink is what reads in either theme), nor backgrounds. */
@@ -1555,47 +1585,46 @@ html[data-theme='dark'] { --ai-ansi-blue: rgb(110, 168, 236); --ai-ansi-magenta:
 .ai-ansi-magenta { color: var(--ai-ansi-magenta); }
 .ai-ansi-cyan { color: var(--ai-ansi-cyan); }
 
-/* The foot: a row like a step's, which folds the list away (its words darken with its ring as it is pointed at). */
-.activity-foot { position: static; display: flex; align-items: baseline; gap: 8px; width: fit-content; max-width: calc(100% + 32px); min-width: 0; margin-inline-start: -32px; padding: 2px 0 2px 32px; border: 0; border-radius: var(--retainnote-radius-xs); background: none; color: var(--activity-secondary); font: inherit; font-size: var(--retainnote-fs-ui); line-height: 24px; text-align: start; cursor: pointer; }
-.activity-foot.is-child { max-width: calc(100% + 28px); margin-inline-start: -28px; padding-inline-start: 28px; font-size: var(--retainnote-fs-caption); }
-.activity-foot:hover, .activity-foot:focus-visible { color: rgb(var(--black)); outline: none; }
-.activity-foot:hover .rail-glyph { color: rgb(var(--black)); }
-.activity-foot-verb { flex: none; font-weight: 500; }
+/* The foot: a line like a step's, a chevron up for its icon, which folds the list away. */
+.activity-foot { display: flex; align-items: center; gap: 6px; width: fit-content; max-width: 100%; min-width: 0; padding: 4px 8px 4px 1px; border: 0; border-radius: var(--retainnote-radius-lg); background: none; color: var(--oc-tools-description); font: inherit; font-size: var(--retainnote-fs-ui); line-height: 20px; text-align: start; cursor: pointer; }
+.activity-foot.is-child { font-size: var(--retainnote-fs-caption); }
+.activity-foot:hover, .activity-foot:focus-visible { color: var(--oc-tools-title); outline: none; }
+.activity-foot:hover .rail-glyph { color: var(--oc-tools-title); }
+.activity-foot-verb { flex: none; }
 .activity-foot-what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* The turn's capsule (codeg's ActivityHeader): as wide as what it says, filled as what the author said is. */
-.activity-capsule { display: flex; align-items: center; gap: 8px; width: fit-content; max-width: 100%; min-width: 0; height: 32px; padding: 0 16px; border-radius: var(--retainnote-radius-pill); background: var(--activity-capsule); font-size: var(--retainnote-fs-caption); user-select: none; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
+/* The turn's line (OpenChamber's turn fold): a stack of layers, its words in the rows' colours, the whole of it folding
+   the turn (as wide as what it says: beside it, held at the top, is the strip it is held in, which folds nothing). */
+.activity-capsule { display: flex; align-items: center; gap: 6px; width: fit-content; max-width: 100%; min-width: 0; padding: 4px 8px 4px 1px; border-radius: var(--retainnote-radius-lg); color: var(--oc-tools-description); font-size: var(--retainnote-fs-ui); line-height: 20px; user-select: none; }
 .activity-capsule.is-toggle { cursor: pointer; }
-.activity-capsule.is-toggle:hover { background: linear-gradient(var(--activity-capsule-hover), var(--activity-capsule-hover)), var(--surface); }
 /*
- * Open, it stays at the top while its steps are scrolled through (the author's call: a long turn's capsule was scrolled
+ * Open, it stays at the top while its steps are scrolled through (the author's call: a long turn's line was scrolled
  * away, and it could not be folded from where one was reading); the reply holds only its bar and its timeline, so it
  * goes with them past their end. Held there (data-stuck, ActivityTimeline.tsx useStuck): the strip it is in covered,
  * the whole width of the conversation from the top down to just under it, then fading out, so that the steps passing
- * under it show neither above nor beside it (the rail too, there). Its own tint over the surface, not see-through. At
- * rest nothing round it is covered (the rail from it to the first step stays).
+ * under it do not show round it. At rest nothing round it is covered.
  */
-.activity-capsule-bar { display: flex; min-width: 0; }
-.activity-reply[data-open] > .activity-capsule-bar { position: sticky; top: 8px; z-index: 3; }
-.activity-reply[data-open] > .activity-capsule-bar > .activity-capsule { background: linear-gradient(var(--activity-capsule), var(--activity-capsule)), var(--surface); }
-.activity-reply[data-open] > .activity-capsule-bar > .activity-capsule.is-toggle:hover { background: linear-gradient(var(--activity-capsule-hover), var(--activity-capsule-hover)), var(--surface); }
+.activity-capsule-bar { position: relative; display: flex; min-width: 0; }
+.activity-reply[data-open] > .activity-capsule-bar { position: sticky; top: 0; z-index: 3; }
 .activity-reply[data-stuck] > .activity-capsule-bar::before { content: ''; position: absolute; z-index: -1; top: -8px; right: -100vmax; bottom: -4px; left: -100vmax; background: var(--surface); }
 .activity-reply[data-stuck] > .activity-capsule-bar::after { content: ''; position: absolute; z-index: -1; top: calc(100% + 4px); right: -100vmax; left: -100vmax; height: 12px; background: linear-gradient(var(--surface), transparent); pointer-events: none; }
 .activity-capsule-words { display: flex; align-items: center; min-width: 0; }
-.activity-capsule-lead { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.activity-capsule-label { flex: none; max-width: 100%; overflow: hidden; padding: 0; border: 0; border-radius: var(--retainnote-radius-xs); background: none; color: rgb(var(--black)); font: inherit; font-size: var(--retainnote-fs-caption); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; cursor: inherit; }
+.activity-capsule-lead { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.activity-capsule-label { flex: none; max-width: 100%; overflow: hidden; padding: 0; border: 0; border-radius: var(--retainnote-radius-xs); background-color: transparent; color: var(--oc-tools-title); font: inherit; text-overflow: ellipsis; white-space: nowrap; cursor: inherit; }
+.activity-capsule-label.activity-shimmer { color: transparent; }
 .activity-capsule-label:focus-visible { outline: 2px solid rgb(var(--black)); outline-offset: 1px; }
-.activity-capsule-summary { min-width: 0; overflow: hidden; color: var(--activity-muted-strong); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
+.activity-capsule-summary { min-width: 0; overflow: hidden; color: var(--oc-tools-description); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
 .activity-capsule-failed { padding: 0; border: 0; background: none; color: var(--danger); font: inherit; cursor: pointer; text-underline-offset: 2px; }
 button.activity-capsule-failed:hover { text-decoration: underline; }
-.activity-capsule-time { flex: none; color: var(--activity-muted-strong); font-variant-numeric: tabular-nums; white-space: pre; }
-.activity-capsule-time.is-alone { margin-left: 8px; }
-.activity-capsule-chevron { margin-top: 0; }
+.activity-capsule-time { flex: none; color: var(--oc-tools-description); font-variant-numeric: tabular-nums; white-space: pre; }
+.activity-capsule-time.is-alone { margin-left: 6px; }
 .activity-capsule-picture { flex: none; width: 24px; height: 18px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-xs); background: var(--surface); object-fit: cover; }
-.activity-item.is-flashed { border-radius: var(--retainnote-radius-xs); animation: ai-answer-flash 1.6s var(--retainnote-ease-out); }
+.activity-item.is-flashed { border-radius: var(--retainnote-radius-lg); animation: ai-answer-flash 1.6s var(--retainnote-ease-out); }
 @media (prefers-reduced-motion: reduce) {
-	.rail-arc, .turning-ring-arc, .rail-icon > .rail-ring, .rail-dot.is-live, .activity-item.is-flashed { animation: none; }
-	.activity-shimmer { animation: none; background: none; color: rgb(var(--gray)); }
+	.activity-item.is-flashed { animation: none; }
+	.activity-shimmer { animation: none; background: none; color: var(--oc-tools-description); }
+	.activity-working > svg { animation: none; }
+	.activity-capsule-label.activity-shimmer { color: var(--oc-tools-title); }
 }
 
 /* ===== 回答折叠 (after TextFold, Apache-2.0: its reader.css .zoombar, .zthumb, .u.local-open; AnswerFold.tsx): under

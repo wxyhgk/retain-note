@@ -1,4 +1,5 @@
 import { forwardRef, type MouseEvent } from 'react';
+import { Layers } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
@@ -20,15 +21,16 @@ export function elapsedLabel(ms: number): string {
 /** The separator of what the capsule says. */
 export const SEPARATOR = ' · ';
 
+// From OpenChamber: packages/ui/src/components/chat/engine/native/rows/turnFold.ts, foldLine.ts (adapted)
 /**
- * The turn's capsule, as wide as what it says: 「执行过程 14 步 · 1 次失败 · 3 分钟 34 秒 ⌄」 (while it goes on 「进行中 6
- * 步」, a light passing over it). The steps counted, then how many failed (in red, a link to the first; failures a later
- * step redid: 「N 次失败，已恢复」, gray), how many were cut off, then how long the turn took; the chevron ends it. The
- * whole capsule folds and opens the turn; nothing in it can be selected (a second quick press selected a word in it).
+ * The line a turn's work folds into, as OpenChamber's turn fold: a stack of layers for its icon (a chevron in its place
+ * as it is pointed at, pointing down while open), 「执行过程 14 步 · 1 次失败 · 3 分钟 34 秒」 in the rows' colours
+ * (while it goes on 「进行中 6 步」, the words shining). The steps counted, then how many failed (in red, a link to the
+ * first; failures a later step redid: 「N 次失败，已恢复」, gray), how many were cut off, then how long the turn took. The
+ * whole line folds and opens the turn; nothing in it can be selected (a second quick press selected a word in it).
  * Folded, the pictures its steps looked at, small, after it (RetainNote's).
  *
- * After codeg's src/components/message/activity/activity-header.tsx (`ActivityHeader`), Apache-2.0;
- * THIRD_PARTY_NOTICES.md.
+ * What it says, after codeg's src/components/message/activity/activity-header.tsx (Apache-2.0); THIRD_PARTY_NOTICES.md.
  */
 export const ActivityHeader = forwardRef<HTMLDivElement, { summary: ActivitySummary; completed: boolean; hasSteps: boolean; elapsed: string | null; toggle?: { open: boolean; onToggle: () => void; controls?: string }; onJumpToFailure?: () => void; pictures?: string[]; turnId: string; 'data-ui-id'?: string }>(function ActivityHeader({ summary, completed, hasSteps, elapsed, toggle, onJumpToFailure, pictures = [], turnId, 'data-ui-id': uiId }, ref) {
 	const label = !completed ? t('进行中') : hasSteps ? t('执行过程') : t('回复');
@@ -44,6 +46,12 @@ export const ActivityHeader = forwardRef<HTMLDivElement, { summary: ActivitySumm
 		: undefined;
 	return (
 		<div ref={ref} className={cn('activity-capsule', toggle && 'is-toggle')} data-turn={turnId} data-ui-id={uiId} data-open={toggle ? String(toggle.open) : undefined} onClick={onClick}>
+			<span className={cn('activity-marker', toggle && 'is-toggle', toggle?.open && 'is-open')}>
+				<span className="rail-icon" data-status={completed ? 'succeeded' : 'running'} aria-hidden="true">
+					<Layers aria-hidden="true" className="rail-glyph" />
+				</span>
+				{toggle ? <RowChevron open={toggle.open} className="activity-capsule-chevron" /> : null}
+			</span>
 			<span className="activity-capsule-words">
 				<span className="activity-capsule-lead">
 					{toggle ? (
@@ -84,7 +92,6 @@ export const ActivityHeader = forwardRef<HTMLDivElement, { summary: ActivitySumm
 					</span>
 				) : null}
 			</span>
-			{toggle ? <RowChevron open={toggle.open} always className="activity-capsule-chevron" /> : null}
 			{toggle && !toggle.open ? pictures.map((path) => <img key={path} className="activity-capsule-picture" src={pictureUrl(path)} alt="" />) : null}
 		</div>
 	);

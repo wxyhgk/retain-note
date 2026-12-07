@@ -283,7 +283,7 @@ test('while an answer comes in, a dot after its last words and each new word fad
 	await expect(message.locator('[data-sd-animate]')).toHaveCount(0);
 });
 
-test('the rail: marks 10px apart, scrolling in itself when they do not fit; ⌘⌥[ and ⌘⌥] go to what was said before and after', async ({ page }) => {
+test('the navigator (OpenChamber’s): five ticks however long the conversation, its list scrolling in itself with where one is in its middle; ⌘⌥[ and ⌘⌥] go to what was said before and after', async ({ page }) => {
 	const id = 'chat-20261118-080000';
 	const title = '消息定位测试';
 	const folder = join(`${process.env.RETAINNOTE_BLOG_DIR}-chats`, id);
@@ -307,36 +307,34 @@ test('the rail: marks 10px apart, scrolling in itself when they do not fit; ⌘�
 
 async function exerciseRail(page: Page, title: string): Promise<void> {
 	await openAi(page);
-	// Short, so that the marks do not all fit.
+	// Short, so that the list does not show all of it.
 	await page.setViewportSize({ width: 1280, height: 400 });
 	await pane(page).getByRole('button', { name: '对话记录' }).click();
 	await page.getByRole('menuitem', { name: new RegExp(title, 'u') }).click();
-	const marks = pane(page).locator('.ai-rail-mark');
+	await expect(pane(page).locator('.ai-user .ai-bubble').last()).toHaveText('你好 第 22 句');
+	// Five ticks for 22 things said, one of the last two where one is (near the end: the last said above the screen's top).
+	const ticks = pane(page).locator('.ai-rail-tick');
+	await expect(ticks).toHaveCount(5);
+	await expect(ticks.locator('xpath=self::*[contains(@class, "is-here")]')).toHaveCount(1);
+	expect(await ticks.evaluateAll((all) => all.findIndex((tick) => tick.classList.contains('is-here')))).toBeGreaterThanOrEqual(3);
+	// Pointed at: the list of all of it, more than fits, scrolling in itself, where one is in sight.
+	await pane(page).locator('.ai-rail-ticks').hover();
+	const list = pane(page).locator('.ai-rail-list');
+	const marks = list.locator('.ai-rail-mark');
 	await expect(marks).toHaveCount(22);
-	const pitch = await marks.evaluateAll(([first, second]) => Math.round(second!.getBoundingClientRect().top - first!.getBoundingClientRect().top));
-	expect(pitch).toBe(10);
-	// More than fit: it scrolls in itself, the one where one is (the last, at the end) in sight, faded above.
-	const scroller = pane(page).locator('.ai-rail-scroll');
-	expect(await scroller.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
-	await expect(scroller).toHaveClass(/is-fade-top/u);
-	await expect.poll(() => scroller.evaluate((node) => {
+	expect(await list.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
+	await expect.poll(() => list.evaluate((node) => {
 		const mark = node.querySelector('.is-here')?.getBoundingClientRect();
 		const box = node.getBoundingClientRect();
 		return !!mark && mark.top >= box.top && mark.bottom <= box.bottom;
 	})).toBe(true);
-	// Its words as the pointer rests on one, not cut off by the scrolling.
-	await pane(page).locator('.ai-rail-mark.is-here').hover();
-	const tip = pane(page).locator('.ai-rail-tip');
-	await expect(tip).toBeVisible();
-	// The marks scrolled under the pointer resting there (the rail does so by itself too, keeping where one is in sight as
-	// the conversation settles, at times just after the pointer came): the words of the mark under it now, not none.
-	await scroller.evaluate((node) => (node.scrollTop -= 30));
-	const under = () => scroller.evaluate((node) => node.querySelector<HTMLElement>('.ai-rail-mark:hover')?.dataset.text ?? '');
-	await expect.poll(under).not.toBe('');
-	await expect(tip).toHaveText(await under());
+	const here = await list.locator('.ai-rail-mark.is-here').textContent();
+	expect(Number(/第 (\d+) 句/u.exec(here ?? '')?.[1])).toBeGreaterThan(15);
+	// Left, it shuts a moment after.
+	await page.mouse.move(10, 390);
+	await expect(list).toHaveCount(0);
 	// The keys, from the input: to what was said before.
 	await input(page).click();
-	const here = await pane(page).locator('.ai-rail-mark.is-here').getAttribute('aria-label');
 	await page.keyboard.press('ControlOrMeta+Alt+BracketLeft');
 	await expect(pane(page).locator('.ai-user[data-said].is-flashed')).toBeVisible();
 	const flashed = await pane(page).locator('.ai-user[data-said].is-flashed .ai-bubble').textContent();

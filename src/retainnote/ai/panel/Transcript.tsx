@@ -6,7 +6,7 @@ import { SPRING } from '../../ui/motion';
 import { Tabs as TabsPrimitive } from 'radix-ui';
 import { Popover, PopoverContent, PopoverTrigger } from '../../ui/popover';
 
-import { ArrowDown, Check, Copy, CornerUpLeft, MessagesSquare, MessageCircleQuestion, TextQuote } from 'lucide-react';
+import { Check, Copy, CornerUpLeft, MessagesSquare, MessageCircleQuestion, TextQuote } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { WIDGET_ASK, WIDGET_START, WIDGET_STATE, type WidgetAsk, type WidgetStart, type WidgetTold } from '@blog/kernel/widget-events.ts';
@@ -36,6 +36,7 @@ import { ReplyView } from './activity/ActivityTimeline';
 import { keepPlace, openAt, placeOf, preserveReadingPosition, topRowOf } from './reading-place';
 import { stickToEnd } from './stick-to-end';
 import { FindBar } from './FindBar';
+import { PromptNavigatorRail, ScrollToBottomButton } from './PromptNavigator';
 import { PictureViewer } from './PictureViewer';
 import { galleryOf, PICTURES, type Gallery } from './picture-gallery';
 import { copyAs, copyPayload, saidPart } from './selection-copy';
@@ -296,120 +297,11 @@ const ROW_PARTS = {
 	// The conversation's start: its 要点 (DigestCard.tsx), scrolled away with it.
 	Header: ({ context }: { context?: { head?: ReactNode } }) => <div className="ai-items-start">{context?.head}</div>,
 	// While a turn goes on, how long so far; its place kept after (TurnChrome.tsx).
-	Footer: ({ context }: { context?: { since: number | null } }) => <RunningClock since={context?.since ?? null} />,
+	Footer: ({ context }: { context?: { since: number | null; agent?: { id: string; name: string } } }) => <RunningClock since={context?.since ?? null} agent={context?.agent} />,
 };
 
-/** The rail is shown from so many things said on. */
+/** The navigator is shown from so many things said on (OpenChamber's: three). */
 const RAIL_LEAST = 3;
-/** Its marks a fixed way apart (DeepSeek Harness's turn rail); more than fit, the rail scrolls in itself. */
-const RAIL_PITCH = 10;
-/** Room above its first mark and below its last. */
-const RAIL_INSET = 6;
-/** The fade at an end it can scroll toward. */
-const RAIL_FADE = 24;
-
-type RailMark = { index: number; id: string; text: string };
-
-/**
- * A long conversation's rail (SiYuan's; spaced and scrolled as DeepSeek Harness's, MIT, THIRD_PARTY_NOTICES.md): a
- * mark for each thing the author said, down its side in order, each 10px from the next, the rail scrolling in itself
- * (faded at the ends it can scroll to) when they do not fit, the one marked as where one is kept in sight; the text it
- * is, as the pointer rests on one (or focus); clicked, the conversation there.
- */
-function SaidRail({ marks, at, onGo }: { marks: RailMark[]; at: string; onGo: (mark: RailMark) => void }) {
-	const rail = useRef<HTMLElement>(null);
-	const scroller = useRef<HTMLDivElement>(null);
-	const [fade, setFade] = useState({ top: false, bottom: false });
-	const [tip, setTip] = useState<{ text: string; top: number } | null>(null);
-	const edges = () => {
-		const node = scroller.current;
-		if (!node) return;
-		const top = node.scrollTop > 1;
-		const bottom = node.scrollTop + node.clientHeight < node.scrollHeight - 1;
-		setFade((now) => (now.top === top && now.bottom === bottom ? now : { top, bottom }));
-	};
-	useEffect(() => {
-		const node = scroller.current;
-		if (!node) return;
-		const observer = new ResizeObserver(edges);
-		observer.observe(node);
-		return () => observer.disconnect();
-	}, []);
-	// The mark of where one is, in sight (clear of the fades).
-	const here = marks.findIndex((mark) => mark.id === at);
-	useLayoutEffect(() => {
-		const node = scroller.current;
-		if (!node || here < 0) return;
-		const top = RAIL_INSET + here * RAIL_PITCH;
-		if (top < node.scrollTop + RAIL_FADE) node.scrollTop = top - RAIL_FADE;
-		else if (top + RAIL_PITCH > node.scrollTop + node.clientHeight - RAIL_FADE) node.scrollTop = top + RAIL_PITCH - node.clientHeight + RAIL_FADE;
-		edges();
-	}, [here, marks.length]);
-	const show = (button: HTMLElement, text: string) => {
-		const box = rail.current?.getBoundingClientRect();
-		const mark = button.getBoundingClientRect();
-		if (box) setTip({ text, top: mark.top + mark.height / 2 - box.top });
-	};
-	const go = useRef(onGo);
-	go.current = onGo;
-	// Made once for the marks there are (hundreds in a long conversation), not again as where one is changes with each
-	// scroll (nor as a tip shows): where one is marked on them as it changes (below).
-	const buttons = useMemo(
-		() =>
-			marks.map((mark, place) => {
-				const line = mark.text.trim().split('\n')[0] ?? '';
-				const shown = [...line].length > 40 ? `${[...line].slice(0, 40).join('')}…` : line;
-				return (
-					<button
-						key={mark.id}
-						type="button"
-						className="ai-rail-mark"
-						style={{ top: RAIL_INSET + place * RAIL_PITCH }}
-						aria-label={shown}
-						data-mark={mark.id}
-						data-text={shown}
-						onPointerEnter={(event) => show(event.currentTarget, shown)}
-						onPointerLeave={() => setTip(null)}
-						onFocus={(event) => show(event.currentTarget, shown)}
-						onBlur={() => setTip(null)}
-						onClick={() => go.current(mark)}
-					/>
-				);
-			}),
-		[marks],
-	);
-	useLayoutEffect(() => {
-		for (const button of scroller.current?.querySelectorAll<HTMLElement>('.ai-rail-mark') ?? []) {
-			const current = button.dataset.mark === at;
-			button.classList.toggle('is-here', current);
-			if (current) button.setAttribute('aria-current', 'true');
-			else button.removeAttribute('aria-current');
-		}
-	}, [at, buttons]);
-	return (
-		<nav ref={rail} className="ai-rail" aria-label={t('跳到说过的话')}>
-			<div ref={scroller} className={cn('ai-rail-scroll', fade.top && 'is-fade-top', fade.bottom && 'is-fade-bottom')} onScroll={() => {
-				edges();
-				// The marks moved (scrolled, or by itself to keep where one is in sight as the conversation settles): the
-				// words of the one the pointer (or focus) is on now, where it is now; none, none. The browser tells of
-				// entering that mark before the scroll, so clearing the tip here took away the one just shown.
-				const on = scroller.current?.querySelector<HTMLElement>('.ai-rail-mark:hover, .ai-rail-mark:focus-visible');
-				if (on) show(on, on.dataset.text ?? '');
-				else setTip(null);
-			}}>
-				<div className="ai-rail-marks" style={{ height: marks.length * RAIL_PITCH + RAIL_INSET * 2 }}>
-					{buttons}
-				</div>
-			</div>
-			{/* Out of the scrolling part, so that it is not cut off by it. */}
-			{tip && (
-				<span className="ai-rail-tip" style={{ top: tip.top }} aria-hidden>
-					{tip.text}
-				</span>
-			)}
-		</nav>
-	);
-}
 
 type AskedTab = keyof AskedLists;
 const ASKED_TABS: Array<{ id: AskedTab; label: string; none: string }> = [
@@ -918,7 +810,7 @@ export function Transcript({ state, actions, digestHost = null }: { state: Panel
 	const goNow = useRef(goToItem);
 	goNow.current = goToItem;
 	const goDigest = useCallback((id: string) => goNow.current(id), []);
-	const listContext = useMemo(() => ({ ...clock, head: conversation ? <DigestCard view={digest} onGo={goDigest} onCopy={copyDigest} /> : null }), [clock, conversation?.id, digest, goDigest, copyDigest]);
+	const listContext = useMemo(() => ({ ...clock, agent: conversation?.agent, head: conversation ? <DigestCard view={digest} onGo={goDigest} onCopy={copyDigest} /> : null }), [clock, conversation?.id, conversation?.agent, digest, goDigest, copyDigest]);
 	/** Whether the 要点 at the start is scrolled past (out of sight above): its chip by the title then. */
 	const lookPast = () => {
 		const card = scroller?.querySelector('.ai-items-start .ai-digest');
@@ -1038,18 +930,9 @@ export function Transcript({ state, actions, digestHost = null }: { state: Panel
 			{pastDigest && digestHost && digest.digest && createPortal(<DigestChip view={digest} onGo={goDigest} onCopy={copyDigest} />, digestHost)}
 			<DelegationPlacesContext value={places}>{list}</DelegationPlacesContext>
 			{list && !ready && <OpeningLines over />}
+			{/* Away from the end: back to it, over the column's foot (OpenChamber's pill). */}
+			{far && <ScrollToBottomButton fresh={fresh} working={conversation?.state === 'running' ? t('正在做') : null} onClick={() => scroller && scrollToEnd(scroller, virtuoso)} />}
 			<div className="ai-corner">
-				{far && (
-					<button
-						type="button"
-						className={cn('ai-latest', fresh && 'is-fresh')}
-						aria-label={fresh ? t('回到最新（有新内容）') : t('回到最新')}
-						title={fresh ? t('回到最新（有新内容）') : t('回到最新')}
-						onClick={() => scroller && scrollToEnd(scroller, virtuoso)}
-					>
-						<ArrowDown aria-hidden />
-					</button>
-				)}
 				{(asked.said.length > 0 || asked.asides.length > 0 || asked.questions.length > 0) && (
 					// Above its button, to its left edge; shut by Esc or a press elsewhere (Radix Popover).
 					<Popover open={askedOpen} onOpenChange={setAskedOpen}>
@@ -1075,7 +958,7 @@ export function Transcript({ state, actions, digestHost = null }: { state: Panel
 				)}
 			</div>
 			{marks.length >= RAIL_LEAST && (
-				<SaidRail
+				<PromptNavigatorRail
 					marks={marks}
 					at={here}
 					onGo={(mark) => goTo(mark.index, `.ai-user[data-said="${CSS.escape(mark.id)}"]`)}

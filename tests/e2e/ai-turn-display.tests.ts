@@ -146,7 +146,7 @@ export function turnDisplayTests(): void {
 		await expect(pane(page).locator('.activity-reply')).toHaveCount(1);
 		await expect(pane(page).locator('.activity-timeline')).toHaveCount(0);
 		await expect(pane(page).locator('.ai-user', { hasText: '服务器超时了？不会吧？' })).toBeVisible();
-		await capsuleOf(pane(page)).click();
+		await capsuleOf(pane(page)).locator('.activity-capsule-label').click();
 		await expect(pane(page).locator('.activity-reply')).toHaveCount(2);
 		const done = pane(page).locator('.activity-item[data-group][data-kind="commands"]').last();
 		await expect(done.locator(':scope > .activity-head')).toContainText('全部通过');
@@ -178,8 +178,9 @@ export function turnDisplayTests(): void {
 		await expect(view.locator('.ai-user', { hasText: '服务器超时了？不会吧？' })).toBeVisible();
 		await expect(view.locator('.ai-answer', { hasText: '连接已经通了' })).toBeVisible();
 		await shot(page, 'restarted-folded', view);
-		// Opened by its capsule: both stretches; the foot that folds it at the end of the last only, saying the whole turn.
-		await capsule.click();
+		// Opened by its capsule (its words: in the middle of its line now is its red 「1 次失败」, which opens at the failure):
+		// both stretches; the foot that folds it at the end of the last only, saying the whole turn.
+		await capsule.locator('.activity-capsule-label').click();
 		await expect(view.locator('.activity-reply')).toHaveCount(2);
 		const foot = view.locator('.activity-foot');
 		await expect(foot).toHaveCount(1);
