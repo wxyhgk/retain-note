@@ -4,8 +4,47 @@ import { t } from '@blog/i18n/index.mjs';
  * How the RetainNote's page speaks to its server (`/api/retainnote/*`, src/retainnote/server/routes/): a request, its JSON answer,
  * the error it is refused with, a file sent. The other files of api/ are the requests, one per domain.
  */
+/**
+ * The AI's part of the server away for a moment (server/agent-process/launcher.mjs, its `code`): not started yet
+ * (`ai-starting`, the server waited for it already), or being replaced: not reached (`ai-not-reached`: nothing of the
+ * request got there) or no answer (`ai-no-answer`: it may have been taken). Said gently (not the conversation's error).
+ */
+const AI_AWAY = new Set(['ai-starting', 'ai-not-reached', 'ai-no-answer']);
+const awayWords = (code: string) => (code === 'ai-starting' ? t('RetainNote 的 AI 部分还在启动，过一会儿再试') : t('RetainNote 的 AI 部分正在重启，过一会儿再试'));
+
+/** Whether `error` is the AI's part being away for a moment (AI_AWAY): tried again later, nothing taken away meanwhile. */
+export const aiAway = (error: unknown): boolean => error instanceof RetainNoteApiError && AI_AWAY.has(error.code);
+
+/** Waits before asking again while the AI's process is replaced (a few seconds, all told). */
+export const AI_AGAIN_AFTER = [300, 700, 1500, 3000];
+
+/** Asked again as it was, the AI's process being replaced: one never reached, or a read (a write may have been taken). */
+function askAgain(code: string, options: RequestInit | undefined): boolean {
+	if (options?.body instanceof ReadableStream) return false;
+	const method = (options?.method ?? 'GET').toUpperCase();
+	return code === 'ai-not-reached' || (code === 'ai-no-answer' && (method === 'GET' || method === 'HEAD'));
+}
+
+const pause = (ms: number, signal: AbortSignal | null | undefined) =>
+	new Promise<void>((done, fail) => {
+		if (signal?.aborted) return fail(signal.reason);
+		const timer = setTimeout(done, ms);
+		signal?.addEventListener('abort', () => (clearTimeout(timer), fail(signal.reason)), { once: true });
+	});
+
 /** A request to the RetainNote's server, its JSON answer; refused (or not reached): a RetainNoteApiError saying why. */
 export async function request<T>(url: string, options?: RequestInit): Promise<T> {
+	for (let tries = 0; ; tries += 1) {
+		try {
+			return await requestOnce<T>(url, options);
+		} catch (error) {
+			if (!(error instanceof RetainNoteApiError) || tries >= AI_AGAIN_AFTER.length || !askAgain(error.code, options)) throw error;
+			await pause(AI_AGAIN_AFTER[tries]!, options?.signal);
+		}
+	}
+}
+
+async function requestOnce<T>(url: string, options?: RequestInit): Promise<T> {
 	let response: Response;
 	try {
 		response = await fetch(url, options);
@@ -21,7 +60,10 @@ export async function request<T>(url: string, options?: RequestInit): Promise<T>
 	} catch {
 		throw new RetainNoteApiError(response.ok ? t('服务器的回答读不懂') : t('服务器出错了（{status}）', { status: response.status }), response.status);
 	}
-	if (!response.ok) throw new RetainNoteApiError(data.error || t('请求失败'), response.status, (data as { code?: string }).code ?? '');
+	if (!response.ok) {
+		const code = (data as { code?: string }).code ?? '';
+		throw new RetainNoteApiError(AI_AWAY.has(code) ? awayWords(code) : data.error || t('请求失败'), response.status, code);
+	}
 	return data;
 }
 

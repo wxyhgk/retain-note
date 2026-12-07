@@ -4,6 +4,7 @@ import test from 'node:test';
 import type { AsideRecord, Conversation, ConversationEvent, ConversationItem } from '@blog/agent-protocol/conversation.ts';
 import type { ConversationApi } from '../src/retainnote/ai/panel/conversation-api.ts';
 import { answerWords, formAnswer, ownWordsField } from '../src/retainnote/ai/panel/asked-list.ts';
+import { RetainNoteApiError } from '../src/retainnote/api/http.ts';
 import { createPanelState, organizeAsk, pageAbout, transcriptOf, turnAnswer, type AiPanelHost, type ModelChoice, type OrganizeStyle, type PageInfo, type PanelServices } from '../src/retainnote/ai/panel/panel-state.ts';
 
 // The AI panel's state (ai/panel/panel-state.ts) in node: the server, the RetainNote around it, its dialogs and the browser
@@ -35,7 +36,7 @@ const aside = (id: string, item: string): AsideRecord => ({ id, item, selected: 
 type Call = [string, ...unknown[]];
 
 /** The panel made with stand-ins, the conversation `c1` (kept from before) followed once it is on screen. */
-async function shownPanel({ items = [] as ConversationItem[], answers = {} as Partial<ConversationApi>, rewind = 'files' as 'files' | 'talk' | null, organize = null as { style: OrganizeStyle; parent: string } | null } = {}) {
+async function shownPanel({ items = [] as ConversationItem[], answers = {} as Partial<ConversationApi>, rewind = 'files' as 'files' | 'talk' | null, organize = null as { style: OrganizeStyle; parent: string } | null, followed = true } = {}) {
 	const calls: Call[] = [];
 	const toasts: string[] = [];
 	/** The buttons in the toasts (打开), by the toast's words. */
@@ -117,7 +118,7 @@ async function shownPanel({ items = [] as ConversationItem[], answers = {} as Pa
 		assert.ok(listener, 'the conversation is followed');
 		listener(event);
 	};
-	tell({ type: 'all', session: conversation(), items });
+	if (followed) tell({ type: 'all', session: conversation(), items });
 	return { ...made, calls, toasts, toastActions, kept, frames, timers, tell, state: made.store.get, named: (name: string) => calls.filter((call) => call[0] === name) };
 }
 
@@ -391,10 +392,41 @@ test('words streaming in are drawn once a frame', async () => {
 	assert.equal((panel.state().items[0] as { text: string }).text, '你好！？');
 });
 
+test('the AI’s part of the server away a moment (being started): said gently, the list read again by itself, then its conversation followed', async () => {
+	let tries = 0;
+	const listConversations = async () => {
+		tries += 1;
+		if (tries === 1) throw new RetainNoteApiError('RetainNote 的 AI 部分还在启动，过一会儿再试', 503, 'ai-starting');
+		return { agents: [{ id: 'pi', name: 'pi', kind: 'pi' as const }], default: 'pi', conversations: [conversation()] };
+	};
+	const panel = await shownPanel({ answers: { listConversations } as Partial<ConversationApi>, followed: false });
+	assert.deepEqual(panel.state().status, { text: 'RetainNote 的 AI 部分还在启动，过一会儿再试', error: false });
+	assert.equal(panel.named('followConversation').length, 0);
+	assert.equal(panel.timers.size, 1);
+	for (const run of [...panel.timers]) run();
+	await settled();
+	assert.equal(tries, 2);
+	assert.equal(panel.timers.size, 0);
+	assert.deepEqual(panel.named('followConversation').map((call) => call[1]), ['c1']);
+});
+
+test('what is said while the AI’s part is being replaced: put back, said gently, 重试 offered', async () => {
+	const tellConversation = async () => {
+		throw new RetainNoteApiError('RetainNote 的 AI 部分正在重启，过一会儿再试', 502, 'ai-no-answer');
+	};
+	const panel = await shownPanel({ items: [said('u1', '你好')], answers: { tellConversation } as Partial<ConversationApi> });
+	panel.actions.type('再说一句');
+	panel.actions.submit();
+	await settled();
+	assert.equal(panel.state().draft, '再说一句');
+	assert.deepEqual(panel.state().status, { text: 'RetainNote 的 AI 部分正在重启，过一会儿再试', error: false, retry: 'send', plain: true });
+	assert.deepEqual(panel.state().items, [said('u1', '你好')]);
+});
+
 test('the connection lost is said until it is back', async () => {
 	const panel = await shownPanel({ items: [said('u1', '你好')] });
 	panel.tell({ type: 'lost' });
-	assert.deepEqual(panel.state().status, { text: '和 RetainNote 服务器断开了，正在重新连上…', error: true, plain: true });
+	assert.deepEqual(panel.state().status, { text: '和 RetainNote 服务器断开了，正在重新连上…', error: false, plain: true });
 	panel.tell({ type: 'all', session: conversation(), items: [said('u1', '你好')] });
 	assert.deepEqual(panel.state().status, { text: '', error: false });
 });
