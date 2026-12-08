@@ -334,7 +334,7 @@ const properties = createPageHeader(shell.querySelector<HTMLElement>('.document-
 	publish: () => void pages.publishAndName(),
 	leaveTitle: (newBlock, text) => (newBlock ? editor.startNewBlock(text) : editor.focusStart()),
 	fileUrl: (src) => (session.slug ? articleFileUrl(session.slug, src) : src),
-	addDatabaseOption: (database, column, option) => trackWrite(() => addDatabaseOption(database, column, option)),
+	addDatabaseOption: (database, column, option) => addDatabaseOption(database, column, option),
 	async pictures() {
 		const slug = session.slug;
 		if (!slug) return [];

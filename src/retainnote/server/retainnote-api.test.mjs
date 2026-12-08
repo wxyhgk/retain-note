@@ -9,6 +9,7 @@ import test from 'node:test';
 import retainnoteDev from '../../plugins/retainnote-dev.mjs';
 import { ArticleRepository } from './articles/article-repository.mjs';
 import { articleBundlePaths } from '../../articles/bundle-paths.mjs';
+import { WRITE_ORIGIN_HEADER } from '../disk-change.mjs';
 
 /** The RetainNote's API on an article of its own; with `plugins`, this project's plugins too (plugins/). */
 async function apiFixture(t, { plugins = false } = {}) {
@@ -315,7 +316,24 @@ test('the events stream reports changes on disk until the page goes away', { tim
 	const event = written.find((chunk) => chunk.includes('"assets/new.xyz"'));
 	assert.match(event, /^id: \S+\n/mu);
 	const data = /^data: (.*)$/mu.exec(event)[1];
-	assert.ok(JSON.parse(data).some((change) => change.slug === 'api-note'));
+	const external = JSON.parse(data).find((change) => change.slug === 'api-note');
+	assert.equal(external.writers, undefined);
+
+	const writer = 'a'.repeat(32);
+	const savedHere = new Promise((resolve) => {
+		notify = () => {
+			const event = written.find((chunk) => chunk.includes(writer));
+			if (event) resolve(JSON.parse(/^data: (.*)$/mu.exec(event)[1]));
+		};
+	});
+	const url = '/api/retainnote/articles/api-note';
+	const { data: { source, revision } } = await call(middleware, { url, method: 'GET' });
+	const change = asJson({ source: source + '\nSaved from the browser.\n', expectedRevision: revision });
+	const saved = await call(middleware, { url, method: 'PUT', ...change, headers: { ...change.headers, [WRITE_ORIGIN_HEADER]: writer } });
+	assert.equal(saved.status, 200);
+	const own = (await savedHere).find((change) => change.slug === 'api-note');
+	assert.ok(own.paths.includes('index.md'));
+	assert.deepEqual(own.writers, { 'index.md': writer });
 
 	request.emit('close');
 	request.removeAllListeners('close');

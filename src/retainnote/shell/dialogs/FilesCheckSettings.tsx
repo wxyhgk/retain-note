@@ -6,7 +6,6 @@ import { fileSize } from '@blog/ui/file-size.mjs';
 import { Button } from '@retainnote/ui/button';
 import { trashArticleFile } from '../../api/article-files';
 import { checkFiles, type FilesCheck, type UnusedFile } from '../../api/upkeep';
-import { trackWrite } from '../../state/writes';
 import { openPageAt } from './ask';
 import { errorText, Status } from './Frame';
 import { Hint, StateIcon } from './settings-parts';
@@ -56,7 +55,7 @@ export function FilesCheckSettings({ onClose }: { onClose(): void }) {
 		const failed: string[] = [];
 		for (const file of files) {
 			try {
-				await trackWrite(() => trashArticleFile(file.slug, file.path));
+				await trashArticleFile(file.slug, file.path);
 				moved += 1;
 			} catch (error) {
 				failed.push(`${file.path}：${errorText(error, t('没能移走'))}`);

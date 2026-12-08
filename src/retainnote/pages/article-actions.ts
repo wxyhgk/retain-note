@@ -1,6 +1,5 @@
 import { t } from '@blog/i18n/index.mjs';
 import { articleBacklinks, commitArticle, deleteArticle, duplicateArticle, gitStatus, mergeArticle, renameArticle, restoreArticle, setArticleParent } from '../api/client.ts';
-import { trackWrite } from '../state/writes.ts';
 import type { ArticleSummary } from '../types.ts';
 import { freeSlug } from '@blog/document/page-names.ts';
 import { showToast } from '../common/toast.ts';
@@ -73,7 +72,7 @@ function askDeletePage(article: ArticleSummary, under: ArticleSummary[], linking
 export function createArticleActions(host: ArticleActionsHost) {
 	async function restore(trashed: string, title: string): Promise<void> {
 		try {
-			const { slug } = await trackWrite(() => restoreArticle(trashed));
+			const { slug } = await restoreArticle(trashed);
 			await host.reload();
 			await host.open(slug);
 			showToast(t('已恢复「{title}」', { title }));
@@ -87,7 +86,7 @@ export function createArticleActions(host: ArticleActionsHost) {
 		const [first, ...rest] = trashed;
 		if (!first) return;
 		try {
-			for (const entry of rest) await trackWrite(() => restoreArticle(entry));
+			for (const entry of rest) await restoreArticle(entry);
 		} catch (error) {
 			showToast(errorText(error, t('恢复失败')), true);
 		}
@@ -105,7 +104,7 @@ export function createArticleActions(host: ArticleActionsHost) {
 			if (open && !(await host.leave())) return null;
 			let relinked = 0;
 			try {
-				({ relinked = 0 } = await trackWrite(() => renameArticle(article.slug, to)));
+				({ relinked = 0 } = await renameArticle(article.slug, to));
 			} catch (error) {
 				showToast(errorText(error, t('改名失败')), true);
 				return null;
@@ -124,7 +123,7 @@ export function createArticleActions(host: ArticleActionsHost) {
 			const to = freeSlug(`${article.slug}-copy`, (await host.reload()).map((page) => page.slug));
 			if (host.openSlug() === article.slug && !(await host.leave())) return;
 			try {
-				await trackWrite(() => duplicateArticle(article.slug, to));
+				await duplicateArticle(article.slug, to);
 			} catch (error) {
 				showToast(errorText(error, t('复制失败')), true);
 				return;
@@ -154,11 +153,11 @@ export function createArticleActions(host: ArticleActionsHost) {
 			try {
 				if (choice === 'lift') {
 					for (const child of all.filter((page) => page.parent === article.slug)) {
-						await trackWrite(() => setArticleParent(child.slug, article.parent ?? ''));
+						await setArticleParent(child.slug, article.parent ?? '');
 					}
 				}
 				// The pages under it first: the last to go is the first back.
-				for (const page of [...removed].reverse()) trashed.push((await trackWrite(() => deleteArticle(page.slug))).trashed);
+				for (const page of [...removed].reverse()) trashed.push((await deleteArticle(page.slug)).trashed);
 			} catch (error) {
 				showToast(errorText(error, t('删除失败')), true);
 				await host.reload();
@@ -199,7 +198,7 @@ export function createArticleActions(host: ArticleActionsHost) {
 			if (open && !(await host.leave())) return;
 			const trashed: string[] = [];
 			try {
-				for (const page of [...removed.values()].reverse()) trashed.push((await trackWrite(() => deleteArticle(page.slug))).trashed);
+				for (const page of [...removed.values()].reverse()) trashed.push((await deleteArticle(page.slug)).trashed);
 			} catch (error) {
 				showToast(errorText(error, t('删除失败')), true);
 			}
@@ -225,11 +224,9 @@ export function createArticleActions(host: ArticleActionsHost) {
 			if ((open === article.slug || open === parent.slug) && !(await host.leave())) return;
 			try {
 				// Opened again inside the write: the change on disk is the RetainNote's, not one to review.
-				await trackWrite(async () => {
-					await mergeArticle(article.slug);
-					await host.reload();
-					await host.open(parent.slug);
-				});
+				await mergeArticle(article.slug);
+				await host.reload();
+				await host.open(parent.slug);
 			} catch (error) {
 				showToast(errorText(error, t('并入失败')), true);
 				return;

@@ -3,8 +3,8 @@ import type { InboxEvent } from '../api/notices.ts';
 import type { ReviewEvent } from '../api/to-review.ts';
 import type { AiCellEvent } from '../api/databases.ts';
 
-/** Something changed in this article's folder: `paths` relative to it, `''` for the folder itself. */
-export type DiskChange = { slug: string; paths: string[] };
+/** Something changed in this article's folder: `paths` relative to it, `''` for the folder itself; `writers`, the writer of each text file whose bytes on disk were checked. */
+export type DiskChange = { slug: string; paths: string[]; writers?: Record<string, string> };
 
 /**
  * The server's news, one line for the page (`/api/retainnote/events`; a browser keeps few lines open to one server): what

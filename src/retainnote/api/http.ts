@@ -1,4 +1,16 @@
 import { t } from '@blog/i18n/index.mjs';
+import { trackWrite } from '../state/writes.ts';
+import { WRITE_ORIGIN_HEADER } from '../disk-change.mjs';
+
+// A different ID for each page, including detached windows. getRandomValues also works over local HTTP.
+let writer: string | undefined;
+function writeOrigin(): string {
+	return writer ??= Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+export function isOwnWriter(origin: string | undefined): boolean {
+	return writer !== undefined && writer === origin;
+}
 
 /**
  * How the RetainNote's page speaks to its server (`/api/retainnote/*`, src/retainnote/server/routes/): a request, its JSON answer,
@@ -67,6 +79,13 @@ async function requestOnce<T>(url: string, options?: RequestInit): Promise<T> {
 	return data;
 }
 
+/** A request that changes pages or files watched under the articles folder. */
+export function articleWriteRequest<T>(url: string, options: RequestInit): Promise<T> {
+	const headers = new Headers(options.headers);
+	headers.set(WRITE_ORIGIN_HEADER, writeOrigin());
+	return trackWrite(() => request<T>(url, { ...options, headers }));
+}
+
 export class RetainNoteApiError extends Error {
 	readonly status: number;
 	/** Which refusal it is, when the server says (`changed`, `parent`). */
@@ -102,11 +121,12 @@ export type UploadOptions = {
 };
 
 /** A file sent to `url` (XMLHttpRequest: fetch cannot tell how much of an upload has gone). */
-export function sendFile(url: string, file: File, options: UploadOptions): Promise<{ path: string; size: number }> {
+export function sendFile(url: string, file: File, options: UploadOptions, origin?: string): Promise<{ path: string; size: number }> {
 	return new Promise((resolve, reject) => {
 		const xhr = new XMLHttpRequest();
 		xhr.open('POST', url);
 		xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+		if (origin) xhr.setRequestHeader(WRITE_ORIGIN_HEADER, origin);
 		xhr.responseType = 'json';
 		if (options.onProgress) xhr.upload.addEventListener('progress', (event) => options.onProgress!(event.loaded, event.total || file.size));
 		xhr.addEventListener('load', () => {
@@ -117,4 +137,9 @@ export function sendFile(url: string, file: File, options: UploadOptions): Promi
 		xhr.addEventListener('error', () => reject(new RetainNoteApiError(t('上传 {name} 失败：连不上本地 RetainNote', { name: file.name }), 0)));
 		xhr.send(file);
 	});
+}
+
+/** An uploaded file saved under an article, and therefore observed by the article watcher. */
+export function sendArticleFile(url: string, file: File, options: UploadOptions): Promise<{ path: string; size: number }> {
+	return trackWrite(() => sendFile(url, file, options, writeOrigin()));
 }

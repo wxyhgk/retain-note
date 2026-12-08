@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { BlogWatcher } from './blog-watcher.mjs';
+import { atomicWriteText } from '../files/atomic-write.mjs';
+import { withWriteOrigin } from '../files/write-origin.mjs';
 
 /** A stand-in for fs.watch that reports whatever the test says changed. */
 function fakeWatch() {
@@ -84,4 +86,37 @@ test('a real folder reports what was written in it', { timeout: 5000 }, async (t
 	await new Promise((resolve) => setTimeout(resolve, 100));
 	await writeFile(join(blog, 'note', 'assets', 'water.xyz'), '3\n');
 	await changed;
+});
+
+test('a coalesced disk event only attributes text whose browser-written revision is still on disk', { timeout: 5000 }, async (t) => {
+	const blog = await mkdtemp(join(tmpdir(), 'retainnote-writers-'));
+	const fake = fakeWatch();
+	const watcher = new BlogWatcher(blog, { delay: 10, watchImpl: fake.watchImpl });
+	t.after(() => watcher.close());
+	t.after(() => rm(blog, { recursive: true, force: true }));
+	await mkdir(join(blog, 'note'));
+	await mkdir(join(blog, 'other'));
+	await mkdir(join(blog, 'overwritten'));
+	await mkdir(join(blog, 'server'));
+	const next = new Promise((resolve) => watcher.subscribe(resolve));
+	const first = 'a'.repeat(32);
+	const second = 'b'.repeat(32);
+	await Promise.all([
+		withWriteOrigin(first, () => atomicWriteText(join(blog, 'note', 'index.md'), 'browser text')),
+		withWriteOrigin(second, () => atomicWriteText(join(blog, 'other', 'index.md'), 'another window')),
+		withWriteOrigin(first, () => atomicWriteText(join(blog, 'overwritten', 'index.md'), 'browser text')),
+		withWriteOrigin(first, () => atomicWriteText(join(blog, 'server', 'index.md'), 'browser text')),
+	]);
+	await writeFile(join(blog, 'note', 'article.views.json'), '{}');
+	await writeFile(join(blog, 'overwritten', 'index.md'), 'outside text');
+	await atomicWriteText(join(blog, 'server', 'index.md'), 'server text');
+	for (const path of ['note/index.md', 'note/article.views.json', 'other/index.md', 'overwritten/index.md', 'server/index.md']) fake.change(path);
+	// Coalesced writes arrive in whatever order they finish; each article is reported once, its paths sorted.
+	const bySlug = (batch) => [...batch].sort((left, right) => left.slug.localeCompare(right.slug));
+	assert.deepEqual(bySlug(await next), bySlug([
+		{ slug: 'note', paths: ['article.views.json', 'index.md'], writers: { 'index.md': first } },
+		{ slug: 'other', paths: ['index.md'], writers: { 'index.md': second } },
+		{ slug: 'overwritten', paths: ['index.md'] },
+		{ slug: 'server', paths: ['index.md'] },
+	]));
 });

@@ -3,6 +3,8 @@ import { inRequestLocale } from '@blog/i18n/server.mjs';
 import { RetainNotePathError } from '../../articles/bundle-paths.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { refuse } from './refusal.mjs';
+import { WRITE_ORIGIN_HEADER } from '../disk-change.mjs';
+import { withWriteOrigin } from './files/write-origin.mjs';
 
 /**
  * The RetainNote API, `/api/retainnote/…`: each part registers its
@@ -83,14 +85,16 @@ export class RetainNoteApi {
 			if (!found) throw refuse(404, t('RetainNote API 不存在'));
 			const { route, params } = found;
 			if (method === 'POST' || method === 'PUT') assertContentType(request, route.body);
-			const answer = await route.handler({
+			const context = {
 				params,
 				query: new URL(request.url ?? '/', 'http://localhost').searchParams,
 				path,
 				request,
 				response,
 				json: () => readJson(request),
-			});
+			};
+			const writer = method === 'GET' ? undefined : request.headers[WRITE_ORIGIN_HEADER];
+			const answer = await withWriteOrigin(writer, () => route.handler(context));
 			if (route.streams) return true;
 			const { status, value } = readReply(answer);
 			sendJson(response, status, value);

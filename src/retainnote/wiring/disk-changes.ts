@@ -8,7 +8,8 @@ import type { createBacklinks } from '../pages/backlinks';
 import type { createPageSnapshot } from '../pages/page-snapshot';
 import type { createMiniApps } from '../panels/mini-apps';
 import { retainnotePlugins } from '../plugins';
-import { ARTICLE_TEXT_FILES } from '../state/article-session';
+import { ARTICLE_TEXT_FILES } from '../disk-change.mjs';
+import { isOwnWriter } from '../api/http';
 import { wroteJustNow } from '../state/writes';
 import type { createAiChat } from './ai-chat';
 import type { createLibrary } from './library';
@@ -48,8 +49,9 @@ export function followDisk(retainnote: RetainNote, { miniApps, windows, snapshot
 		void filePanel.refresh();
 		// The AI at work, writing the article bit by bit: its text looked over once its turn is over, not at each bit; its
 		// other files (a widget's page, the data one reads, an output) shown as they are now, as it works on them.
-		const text = change.paths.some((path) => ARTICLE_TEXT_FILES.includes(path));
-		if (!text || !chat.hold(change)) session.changedOnDisk(change.paths);
+		const text = change.paths.filter((path) => ARTICLE_TEXT_FILES.includes(path));
+		const otherText = text.filter((path) => !isOwnWriter(change.writers?.[path]));
+		if (text.length && !chat.hold({ slug: change.slug, paths: otherText })) session.changedOnDisk(change.paths);
 		retainnotePlugins.emit('retainnote/files-changed', change.slug, change.paths);
 		officeFilesChanged(change.paths.map((path) => retainnoteFileUrl(change.slug, path)));
 		if (change.paths.includes(BIBLIOGRAPHY_PATH)) void library.load(change.slug);

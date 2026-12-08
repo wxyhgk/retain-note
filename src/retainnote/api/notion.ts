@@ -1,4 +1,4 @@
-import { articleApi, jsonOptions, request } from './http.ts';
+import { articleApi, articleWriteRequest, jsonOptions, request } from './http.ts';
 
 /** 连接 Notion (server/notion/): whether its key is kept, and whom it lets in once asked. */
 export type NotionShown = { tokenSaved: boolean; name?: string; workspace?: string };
@@ -25,7 +25,7 @@ export async function searchNotion(query: string, signal?: AbortSignal): Promise
 
 /** A Notion page or database brought in as pages under `parent` ('' for none): the first, how many pages and files. */
 export function importFromNotion(id: string, kind: 'page' | 'database', parent = ''): Promise<{ slug: string; title: string; pages: number; files: number; missing: string[] }> {
-	return request('/api/retainnote/notion/import', jsonOptions('POST', { id, kind, parent }));
+	return articleWriteRequest('/api/retainnote/notion/import', jsonOptions('POST', { id, kind, parent }));
 }
 
 /** The Notion page the page `slug` was sent to or brought in from, if any. */
