@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { request } from 'node:https';
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import { appendFile, mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
@@ -233,36 +233,37 @@ test('the scribe gone, another page becomes it, and is told to write what was no
 	assert.deepEqual((await server.live.members(SLUG)).map((member) => member.scribe).sort(), [false, true]);
 });
 
-test('the document is kept (.yjs, .json) at once when seeded and as it changes, and read back by a server started again', async () => {
+test('unflushed CRDT increments recover from the append log when a server starts again', async () => {
 	const disk = file();
-	const first = await start(disk);
+	const first = await start(disk, { debounce: 60_000, maxDebounce: 60_000 });
 	const mac = page(first);
 	await until(() => mac.said('seed').length, 'seed');
 	await synced(mac);
 	mac.seed('r1', ['第一段']);
 	await until(() => mac.said('ready').length, 'ready');
 	const kept = join(folder, '.retainnote-cache', 'collab');
-	// Kept at once (before anything else is typed): a later load must not grow the seed again beside it.
+	const updatesPath = join(kept, `${SLUG}.updates`);
+	// The seed's base snapshot exists before any later increment.
 	const meta = JSON.parse(await readFile(join(kept, `${SLUG}.json`), 'utf8'));
 	assert.equal(meta.revision, 'r1');
 	assert.equal(meta.body, '第一段\n');
 	assert.ok((await stat(join(kept, `${SLUG}.yjs`))).size > 0);
 	assert.equal(await readFile(join(folder, '.retainnote-cache', '.gitignore'), 'utf8'), '*\n');
 	mac.type('没写回的');
-	await until(async () => {
-		const state = new Y.Doc();
-		Y.applyUpdate(state, new Uint8Array(await readFile(join(kept, `${SLUG}.yjs`))));
-		return state.getXmlFragment(BODY).toString().includes('没写回的');
-	}, 'the edit kept');
-	mac.destroy();
-	await first.live.drainWrites();
-	// The server again, nothing in memory: what was kept, the edit not written to the file yet with it.
+	await until(async () => (await stat(updatesPath).catch(() => ({ size: 0 }))).size > 0, 'the increment appended');
+	// A crash can leave only the start of the last frame; recovery keeps complete preceding updates.
+	const validBytes = (await stat(updatesPath)).size;
+	await appendFile(updatesPath, Buffer.from([0, 0]));
+	// The next instance has no memory of the first. It rebuilds the document from the full snapshot and the update log.
 	const second = await start(disk);
 	const back = page(second, { epoch: meta.epoch });
 	await until(() => back.said('ready').length && back.provider.isSynced, 'ready from what was kept');
 	assert.equal(back.said('seed').length, 0);
 	assert.equal(back.said('ready')[0].epoch, meta.epoch);
 	await until(() => back.text() === '没写回的第一段', 'the text kept');
+	assert.equal((await stat(updatesPath)).size, validBytes, 'recovery drops the incomplete trailing frame');
+	back.type('恢复后继续');
+	await until(async () => (await stat(updatesPath)).size === 0, 'the next snapshot compacts the replayed log');
 });
 
 test('what was kept for a file changed since is let go: seeded again from the file, another epoch; a page holding the old one is refused', async () => {

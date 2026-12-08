@@ -4,7 +4,7 @@
 // of its own, the request checked first, then handleUpgrade → handleConnection), commit abdad24. Postgres → files in the
 // notes' .retainnote-cache/collab/; cookie sessions → this machine's own pages and the devices paired by 其他设备访问.
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
 
@@ -21,6 +21,8 @@ export const COLLAB_PATH = '/api/retainnote/collab';
 export const DOC_PREFIX = 'article:';
 /** The body's fragment, as y-prosemirror names it by default. */
 export const BODY = 'prosemirror';
+/** Compact the append-only update log after this many CRDT changes, even during continuous typing. */
+export const UPDATE_COMPACT_THRESHOLD = 200;
 
 /**
  * The pages written with 实时协同 on. The Markdown file stays the truth; the Y.Doc is what the pages open share while
@@ -121,9 +123,10 @@ export class LiveArticles {
 					live.#chooseScribe(record);
 				}
 			},
-			async onChange({ documentName }) {
+			async onChange({ documentName, update }) {
 				const record = await live.#record(slugOf(documentName));
 				record.dirty = true;
+				await live.#append(record, update);
 			},
 			async onStoreDocument({ document, documentName }) {
 				const record = await live.#record(slugOf(documentName));
@@ -245,9 +248,12 @@ export class LiveArticles {
 		const file = await this.snapshot(slug);
 		const kept = await this.#readKept(slug);
 		/** @type {Live} */
-		const record = { slug, epoch: randomUUID(), revision: null, body: null, state: null, seeded: false, seeder: null, scribe: null, members: new Map(), dirty: false, document: null };
+		const record = { slug, epoch: randomUUID(), revision: null, body: null, state: null, seeded: false, seeder: null, scribe: null, members: new Map(), dirty: false, document: null, updates: 0, persistence: Promise.resolve() };
 		if (kept.meta && kept.state && kept.meta.revision === file.revision && typeof kept.meta.epoch === 'string') {
-			Object.assign(record, { epoch: kept.meta.epoch, revision: kept.meta.revision, body: kept.meta.body ?? null, state: kept.state, seeded: true });
+			Object.assign(record, { epoch: kept.meta.epoch, revision: kept.meta.revision, body: kept.meta.body ?? null, state: kept.state, seeded: true, updates: kept.updates });
+			if (kept.validUpdates && kept.validUpdates.length !== kept.updateBytes) {
+				await writeAtomically(this.#paths(slug).updates, kept.validUpdates);
+			}
 		} else if (kept.meta || kept.state) {
 			// The file changed since (or what was kept is half there): let go, seeded anew from the file.
 			await this.#forget(slug);
@@ -319,28 +325,82 @@ export class LiveArticles {
 	// ---- what is kept: <slug>.yjs, <slug>.json ----
 
 	#paths(slug) {
-		return { state: join(this.folder, `${slug}.yjs`), meta: join(this.folder, `${slug}.json`) };
+		return { state: join(this.folder, `${slug}.yjs`), meta: join(this.folder, `${slug}.json`), updates: join(this.folder, `${slug}.updates`) };
 	}
 
 	async #readKept(slug) {
 		const paths = this.#paths(slug);
-		const [state, meta] = await Promise.all([readFile(paths.state).catch(() => null), readFile(paths.meta, 'utf8').then(JSON.parse).catch(() => null)]);
-		return { state: state ? new Uint8Array(state) : null, meta: meta && typeof meta === 'object' ? meta : null };
+		const [state, meta, updates] = await Promise.all([
+			readFile(paths.state).catch(() => null),
+			readFile(paths.meta, 'utf8').then(JSON.parse).catch(() => null),
+			readFile(paths.updates).catch(() => null),
+		]);
+		const recovered = state || updates ? new Y.Doc() : null;
+		if (state && recovered) Y.applyUpdate(recovered, state);
+		let count = 0;
+		let validBytes = 0;
+		if (updates && recovered) {
+			for (let offset = 0; offset + 4 <= updates.length;) {
+				const length = updates.readUInt32BE(offset);
+				if (!length || offset + 4 + length > updates.length) break;
+				try {
+					Y.applyUpdate(recovered, updates.subarray(offset + 4, offset + 4 + length));
+				} catch {
+					break;
+				}
+				count += 1;
+				offset += 4 + length;
+				validBytes = offset;
+			}
+		}
+		const recoveredState = recovered ? Y.encodeStateAsUpdate(recovered) : null;
+		recovered?.destroy();
+		return {
+			state: recoveredState,
+			meta: meta && typeof meta === 'object' ? meta : null,
+			updates: count,
+			updateBytes: updates?.length ?? 0,
+			validUpdates: updates?.subarray(0, validBytes) ?? null,
+		};
+	}
+
+	/** Append every CRDT change before acknowledging it, preserving edits between full snapshots. */
+	#append(record, update) {
+		const data = Buffer.from(update);
+		const frame = Buffer.allocUnsafe(4 + data.length);
+		frame.writeUInt32BE(data.length);
+		data.copy(frame, 4);
+		return this.#enqueue(record, async () => {
+			await mkdir(this.folder, { recursive: true });
+			await appendFile(this.#paths(record.slug).updates, frame, { mode: 0o600 });
+			record.updates += 1;
+			if (record.document && record.updates >= UPDATE_COMPACT_THRESHOLD) await this.#writeSnapshot(record, record.document);
+		});
 	}
 
 	/** The document as it is now, then what it stands on (the state first: a revision never says more than what is kept). */
 	#keep(record, document) {
-		const write = (async () => {
-			if (!record.seeded || !record.revision) return;
-			await mkdir(this.folder, { recursive: true });
-			// Out of git even where the notes' own .gitignore does not say so (as the semantic index's).
-			await writeFile(join(this.folder, '..', '.gitignore'), '*\n', { flag: 'wx' }).catch(() => {});
-			const paths = this.#paths(record.slug);
-			await writeAtomically(paths.state, Y.encodeStateAsUpdate(document));
-			await this.#writeMeta(record.slug, { revision: record.revision, body: record.body, epoch: record.epoch });
-		})().catch((error) => this.log(`[collab] ${record.slug}: ${error instanceof Error ? error.message : error}`));
+		return this.#enqueue(record, () => this.#writeSnapshot(record, document));
+	}
+
+	async #writeSnapshot(record, document) {
+		if (!record.seeded || !record.revision) return;
+		await mkdir(this.folder, { recursive: true });
+		// Out of git even where the notes' own .gitignore does not say so (as the semantic index's).
+		await writeFile(join(this.folder, '..', '.gitignore'), '*\n', { flag: 'wx' }).catch(() => {});
+		const paths = this.#paths(record.slug);
+		await writeAtomically(paths.state, Y.encodeStateAsUpdate(document));
+		await this.#writeMeta(record.slug, { revision: record.revision, body: record.body, epoch: record.epoch });
+		// Snapshot and metadata are durable before clearing the log. Replaying it twice is safe; clearing it first is not.
+		await writeAtomically(paths.updates, Buffer.alloc(0));
+		record.updates = 0;
+	}
+
+	#enqueue(record, operation) {
+		const write = record.persistence.then(operation);
+		record.persistence = write.catch((error) => this.log(`[collab] ${record.slug}: ${error instanceof Error ? error.message : error}`));
 		this.#pending.add(write);
-		void write.finally(() => this.#pending.delete(write));
+		void write.then(() => this.#pending.delete(write), () => this.#pending.delete(write));
 		return write;
 	}
 
@@ -351,7 +411,7 @@ export class LiveArticles {
 
 	async #forget(slug) {
 		const paths = this.#paths(slug);
-		await Promise.all([rm(paths.state, { force: true }), rm(paths.meta, { force: true })]);
+		await Promise.all([rm(paths.state, { force: true }), rm(paths.meta, { force: true }), rm(paths.updates, { force: true })]);
 	}
 }
 
