@@ -8,10 +8,10 @@
 - [AI、Agent 与对话](ai/README.md)
 - [页面、编辑器与资料](content/README.md)
 - [插件、小程序与计算扩展](extensions/README.md)
-- [任务、远程访问与通知](runtime/README.md)
-- [命令行、MCP、ACP 与外部服务](integrations/README.md)
+- [任务、通知、远程设备与浏览器](runtime/README.md)
+- [命令行、MCP、ACP 与外部连接](integrations/README.md)
 - [测试与运行验证](validation.md)
-- [外部项目对照记录模板](comparison/README.md)
+- [外部项目对照与记录模板](comparison/README.md)
 
 ## 记录规则
 
@@ -44,6 +44,6 @@
 |---|---|
 | [AI 与对话](ai/README.md) | Agent 接入、对话、上下文、子 Agent、权限与虚拟控制树 |
 | [内容工作区](content/README.md) | 页面、编辑器、数据库、查找、附件、历史、审阅与撤销 |
-| [扩展系统](extensions/README.md) | 插件、小程序、计算块与声明式能力扩展 |
-| [运行时](runtime/README.md) | 后台任务、定时自动化、远程访问、通知和系统服务 |
-| [外部接口](integrations/README.md) | CLI、MCP、ACP、浏览器、Notion 等连接边界 |
+| [扩展系统](extensions/README.md) | 插件、改装、小程序与静态包、计算块和声明式能力 |
+| [运行时](runtime/README.md) | 后台任务、定时自动化、通知、远程设备和桌面浏览器 |
+| [外部接口](integrations/README.md) | CLI、MCP 笔记接口、ACP、Notion、消息通道和设备连接 |

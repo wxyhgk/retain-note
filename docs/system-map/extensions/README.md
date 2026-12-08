@@ -2,8 +2,9 @@
 
 | 子系统 | 状态 | 记录 |
 |---|---|---|
-| 插件内核和代码块 | 已有 | [plugins-and-compute.md](plugins-and-compute.md) |
-| RetainNote 小程序运行时 | 已有，跨源第三方分发仍需按实际包边界判断 | [mini-apps.md](mini-apps.md) |
-| AI 能力包与声明式规则 | 已有，任意代码扩展和 JSON 规则包不是相同信任等级 | [plugins-and-compute.md](plugins-and-compute.md) |
+| 插件内核、改装与计算块 | 已有 | [插件、计算块与能力扩展](plugins-and-compute.md) |
+| 作者小程序与静态包导入导出 | 已有 | [小程序运行时](mini-apps.md) |
+| 导入包的特权桥接 | 部分 | [小程序运行时](mini-apps.md) |
+| AI 能力包与声明式规则 | 已有 | [插件、计算块与能力扩展](plugins-and-compute.md) |
 
-扩展设计目标是让页面和计算领域扩展可插拔，同时由宿主保留持久化、安全和生命周期边界。
+扩展的执行边界随入口而变。服务端插件使用宿主权限，作者小程序在同源 iframe 运行，导入的静态包在单独的沙箱 iframe 中打开，JSON 规则包由规则解释器处理。
