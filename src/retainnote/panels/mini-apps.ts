@@ -10,7 +10,7 @@ import { layoutMenu } from '../common/layout-menu';
 import { watchApps } from '../common/disk-events';
 import { openDialog } from '../shell/dialogs/Dialogs';
 import { t } from '@blog/i18n/index.mjs';
-import { approvePackageCall } from './app-permissions.mjs';
+import { approvePackageWindowCall } from './app-permissions.mjs';
 
 /** What the 小程序 may reach of the RetainNote around them, through their bridge (server/apps/mini-apps.mjs). */
 export type MiniAppsHost = {
@@ -907,7 +907,7 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 		try {
 			let target: ReturnType<MiniAppsHost['article']> | undefined;
 			if (app.kind === 'package') {
-				target = approvePackageCall(app, method, args, (message: string) => window.confirm(message));
+				target = approvePackageWindowCall(app, method, args, host);
 				signal?.throwIfAborted();
 				if (target && host.article()?.slug !== target.slug) throw new Error(t('当前文章已切换'));
 			}
