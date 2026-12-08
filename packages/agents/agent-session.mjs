@@ -16,6 +16,7 @@ import { afterRestartSaid, goneWrongAfter, goOnNotice, goOnWords, workedBefore }
 import { cutOff, delegatedFromOf, forkOriginOf, goalOf, keptItems, saidKey, spokenTo, summaryOf } from './session-record.mjs';
 import { Transcript } from './transcript.mjs';
 import { ConversationEvents } from './conversation-events.ts';
+import { pageBefore } from './conversation-pages.ts';
 import { persistentConversationRecord } from './conversation-record.ts';
 import { refusedByService } from './refused.mjs';
 import { redacted } from './redact.mjs';
@@ -99,7 +100,7 @@ export class AgentSession {
 	restarts = [];
 	/** What its agent left running in the background, as AgentSessions last found it (background-work.mjs): kept awake for it. */
 	background = [];
-	#events = new ConversationEvents(() => { this.activeAt = Date.now(); });
+	#events = new ConversationEvents(() => { this.activeAt = Date.now(); }, (id) => this.#transcript.get(id));
 	/** Leave asked, or a question, not yet answered: the item's id → how to answer. */
 	#asked = new Map();
 	/** Its turns, counted: one ended by force is not ended again when its answer comes after all. */
@@ -529,10 +530,21 @@ export class AgentSession {
 	 * `since`: the cursor of the last event a follower had before it lost its connection; told only what it missed then,
 	 * and `resumed`, when those are all still kept (conversation-events.ts), else whole again.
 	 * @param {import('./conversation-events.ts').ConversationListener} listener
-	 * @param {{ since?: string | null }} [options]
+	 * `features`: what the follower takes beyond that (conversation-events.ts's Features).
+	 * @param {{ since?: string | null, features?: import('./conversation-events.ts').Features }} [options]
 	 */
-	subscribe(listener, { since = null } = {}) {
-		return this.#events.subscribe(listener, this.summary(), this.items, this.asides, { since });
+	subscribe(listener, { since = null, features = {} } = {}) {
+		return this.#events.subscribe(listener, this.summary(), this.items, this.asides, { since, features });
+	}
+
+	/**
+	 * The page of its items before the one with the id `before` (the latest without it), long tool outputs as digests if
+	 * `digests` (conversation-pages.ts); null if there is no such item.
+	 * @param {string | null} before
+	 * @param {{ digests?: boolean }} [options]
+	 */
+	pageBefore(before, { digests = false } = {}) {
+		return pageBefore(this.items, before, { digests });
 	}
 
 	/**

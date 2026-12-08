@@ -69,3 +69,40 @@ test('a conversation\'s stream: each event with its cursor as its id; back with 
 	const restarted = await firstEvents(url, 1, { 'Last-Event-ID': '0badbeef.7' });
 	assert.equal(restarted[0].event.type, 'all');
 });
+
+test('a page taking pages and digests: the latest page first, the earlier ones and an item whole when it asks', async (t) => {
+	const { pageBefore } = await import('@blog/agents/conversation-pages.ts');
+	const events = new ConversationEvents(() => {});
+	const summary = { id: 'chat-1', title: '甲', state: 'idle' };
+	const items = [];
+	for (let turn = 0; turn < 30; turn += 1) items.push({ kind: 'user', id: `u${turn}`, text: '问' }, { kind: 'message', id: `m${turn}`, text: '答' }, { kind: 'message', id: `n${turn}`, text: '答' });
+	items.push({ kind: 'tool', id: 'big', title: 'run', toolKind: 'execute', status: 'completed', content: [], locations: [], rawInput: null, output: 'x\n'.repeat(1000), exitCode: 0 });
+	const session = {
+		subscribe: (listener, { since, features } = {}) => events.subscribe(listener, summary, items, [], { since, features }),
+		pageBefore: (before, options) => pageBefore(items, before, options),
+		item: (id) => items.find((item) => item.id === id),
+	};
+	const api = new RetainNoteApi();
+	conversationRoutes(api, { conversations: { find: async () => session }, panel: {} });
+	const server = createServer((request, response) => void api.handle(request, response));
+	await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+	t.after(() => {
+		server.closeAllConnections();
+		server.close();
+	});
+	const base = `http://127.0.0.1:${server.address().port}/api/retainnote/conversations/chat-1`;
+
+	const [{ event: all }] = await firstEvents(`${base}/events?features=pages,digests,output`, 1);
+	assert.ok(all.items.length < items.length);
+	assert.equal(all.older, all.items[0].id);
+	assert.equal(all.items.at(-1).output, '');
+	assert.equal(all.items.at(-1).digest.output.lines, 1000);
+
+	const earlier = await (await fetch(`${base}/items?before=${all.older}&digests=1`)).json();
+	assert.equal(earlier.items.at(-1).id, items[items.findIndex(({ id }) => id === all.older) - 1].id);
+	assert.equal(earlier.older, null);
+	const whole = await (await fetch(`${base}/items/big`)).json();
+	assert.equal(whole.item.output.length, 2000);
+	assert.equal((await fetch(`${base}/items/nothing`)).status, 404);
+	assert.equal((await fetch(`${base}/items?before=nothing`)).status, 404);
+});

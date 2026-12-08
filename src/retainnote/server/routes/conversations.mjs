@@ -3,6 +3,7 @@ import { createReadStream } from 'node:fs';
 import { access, stat } from 'node:fs/promises';
 import { extname, isAbsolute, join, relative, resolve } from 'node:path';
 import { Asides } from '@blog/agents/ai-aside.mjs';
+import { featuresOf } from '@blog/agents/conversation-events.ts';
 import { InlineAi } from '@blog/agents/inline-ai.mjs';
 import { SessionImport, sessionRoots } from '@blog/agents/session-import.mjs';
 import { CHAT_FILE_LIMIT, openGeneratedFile } from '@blog/agents/attachments.mjs';
@@ -254,9 +255,12 @@ export function conversationRoutes(api, { blogRoot, conversations, answerRenderi
 		// Back after losing its connection: the last event it had (the browser's own retry says it, Last-Event-ID; a
 		// stream opened again by the page, `since`), so only what it missed is sent (conversation-events.ts).
 		const since = String(request.headers['last-event-id'] ?? '') || query.get('since') || null;
+		// What the page takes beyond what every page is sent (`?features=output,pages,digests`: conversation-events.ts):
+		// a phone's, an iPad's, not all of a long conversation at once.
+		const features = featuresOf(query.get('features'));
 		sendEvents(request, response, (send) => {
 			// Each event with its cursor as its id: what the browser says it had when it comes back.
-			const stop = session.subscribe((event, cursor) => send(event, undefined, cursor), { since });
+			const stop = session.subscribe((event, cursor) => send(event, undefined, cursor), { since, features });
 			// Its 子 AI with it (their card), not in a stream of their own: a browser keeps only six to a server.
 			// What each is doing (its latest step, the files it changed): from its own conversation, here too.
 			const stopTasks = delegations ? followTasks(delegations, params.id, send, conversations) : () => {};
@@ -266,6 +270,18 @@ export function conversationRoutes(api, { blogRoot, conversations, answerRenderi
 			};
 		});
 	}, { streams: true });
+	// The page of items before `before` (a page that holds only the latest, `features=pages`, scrolled up), and one item
+	// whole (a tool call it holds as a digest, opened).
+	api.get('/conversations/:id/items', async ({ params, query }) => {
+		const page = (await conversations.find(params.id)).pageBefore(query.get('before') || null, { digests: query.get('digests') === '1' });
+		if (!page) throw refuse(404, t('这个对话里没有这一条'));
+		return page;
+	});
+	api.get('/conversations/:id/items/:item', async ({ params }) => {
+		const item = (await conversations.find(params.id)).item(params.item);
+		if (!item) throw refuse(404, t('这个对话里没有这一条'));
+		return { item };
+	});
 	api.post('/conversations/:id/prompt', async ({ params, request, json }) => {
 		const { text, context, steer, queue, pictures, files, quotes, pastes, chats } = await json();
 		const existing = await conversations.find(params.id);

@@ -36,7 +36,9 @@ test('a tool call as it goes: one item, its fields as now, a command’s output 
 	assert.equal(item, t.items[0]);
 	assert.deepEqual({ ...item, startedAt: 0, endedAt: 0 }, { kind: 'tool', id: 'c1', title: 'grep', toolKind: 'execute', status: 'completed', content: [], locations: [], rawInput: { command: 'grep x' }, output: 'a\nb\n', exitCode: 1, startedAt: 0, endedAt: 0 });
 	assert.ok(item.endedAt >= item.startedAt);
-	assert.deepEqual(told.map((event) => event.type), ['item', 'item', 'item']);
+	// Only more printed: what was added (`output`); ended, printed too: the call whole.
+	assert.deepEqual(told.map((event) => event.type), ['item', 'output', 'item']);
+	assert.equal(told[1].text, 'a\n');
 });
 
 test('model setup tool inputs stay out of visible and stored transcript events', () => {
