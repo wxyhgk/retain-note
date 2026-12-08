@@ -32,14 +32,31 @@
 | 扩展与运行时补跑 | 同上，`server/mods/mods`、`ai/chat-filing`、`notify/automation-notices` 三个测试文件 | 24 项通过，0 失败 |
 | 文档自身 | 相对链接与锚点解析、状态列用词、禁止内容（本机路径、用户名、主机名、端口、密钥）扫描 | 0 处失效，状态列只有「已有／部分／未实现」，禁止内容 0 处 |
 
+复跑时注意：给整组服务端测试统一设 `RETAINNOTE_NOTES_DIR` 会盖掉 `pi-agent.test.mjs` 自己的笔记根，使其中一项假失败；单跑该文件、不设这个变量即可通过。
+
 本轮**没有跑**：浏览器 E2E（`E2E_ISOLATED=1 npm run test:e2e`）、`npm run test:ai-capabilities`、`npm run test:terminal`（Rust 全套）、任何真机与真实账号。文中只靠这些才能证明的结论都写了「本次未跑」或「未验证」。
 
-## 只有间接证据的条目
+## 只有代码依据或只有 e2e 的条目
 
-- 受管文件拦截（`server/ai/protected-files.mjs`）：没有单独测试文件，只在 `pi-agent.test.mjs` 里带到。见 [上下文与安全](ai/context-and-safety.md)。
-- AI 改了正开着的文章、这一轮做完逐处过目：只有 e2e（`ai-panel.spec.ts`、`chat-page.spec.ts`）。见 [保存、历史与撤销](content/change-safety.md)。
-- 「全部页面」表格与看板：只有 e2e（`database.spec.ts`）。见 [页面与编辑器](content/pages-and-editor.md)。
-- 导入小程序包的特权桥接：门禁函数有单测，窗口接线有缺口。见 [小程序运行时](extensions/mini-apps.md)。
+各领域文档「验证」一栏里，每个引用的测试文件都至少有一个用例测到该行所述行为；测不到的，在该格里写明「只有代码依据」或「只有 e2e（本次未跑）」。汇总如下。
+
+只有代码依据，没有任何测试：
+
+- 受管文件拦截（`server/ai/protected-files.mjs`）。`bash-sandbox.test.mjs` 测的是 OS 沙箱里的 shell 碰不到受保护文件，属于另一层。见 [上下文与安全](ai/context-and-safety.md)。
+- 对话列表的拖动顺序（`chats/order.json`）。见 [Agent 接入与对话](ai/agents-and-conversations.md)。
+- 排队超限返回 429、超字节返回 413；群聊收到非纯文字返回 400；休眠的具体上限数值（唤醒 3 个、空闲 10 分钟、后台保留 4 小时）。见 [Agent 接入与对话](ai/agents-and-conversations.md)。
+- 语义搜索不传 `kinds` 时不含对话。见 [搜索、资料库、附件与网页](content/search-and-files.md)。
+- 实时协同页面上 AI 改动「不逐处审阅」、⌘Z「只撤自己打的」。见 [保存、历史与撤销](content/change-safety.md)。
+- 导入小程序包的特权桥接在窗口里的接线：门禁函数有单测，窗口调用有缺口。见 [小程序运行时](extensions/mini-apps.md)。
+
+只有 e2e（本次未跑）：
+
+- AI 改了正开着的文章、这一轮做完逐处过目（`ai-panel.spec.ts`、`chat-page.spec.ts`）。
+- 编辑器按篇保留撤销栈（`article-undo.spec.ts`、`switch-articles.spec.ts`）。
+- 编辑器逐项块功能（见 [docs/features/editor.md](../features/editor.md)）。
+- 页面右侧目录（`layout.spec.ts`、`outline-drag.spec.ts`）。
+- 「全部页面」表格与看板（`database.spec.ts`）。
+- 随消息提交的图片、文件与长粘贴（`packages/agents/attachments.mjs` 没有单测；`ai-panel.spec.ts`）。
 
 ## 未验证清单
 

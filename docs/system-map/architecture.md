@@ -19,7 +19,7 @@ flowchart LR
 
 | 层 | 责任与入口 | 验证入口 |
 |---|---|---|
-| UI、壳与前端 API | `main.ts`、`shell/`、`wiring/` 装配编辑器、AI 面板和其他界面。`api/http.ts` 和 `api/events.ts` 封装 HTTP 和 SSE；`client-build.mjs` 生成可给桌面与远端使用的前端构建。 | [导航](../../tests/e2e/navigation.spec.ts)、[网络重连](../../src/retainnote/server/remote/remote-access.test.mjs)、[客户端构建](../../tests/client-build.test.ts) |
+| UI、壳与前端 API | `main.ts`、`shell/`、`wiring/` 装配编辑器、AI 面板和其他界面。`api/http.ts` 和 `api/events.ts` 封装 HTTP 和 SSE；`client-build.mjs` 生成可给桌面与远端使用的前端构建。 | [导航](../../tests/e2e/navigation.spec.ts)、[配对设备断线后补发](../../src/retainnote/server/remote/remote-access.test.mjs)、[客户端构建](../../tests/client-build.test.ts) |
 | HTTP 与领域服务 | `server/api.mjs` 负责本机请求来源与路由边界，`server/routes/` 登记具体方法。领域服务持有状态，事件流的恢复由各自的路由决定，例如远程文章事件会按游标补发，游标失效时提示重新同步。 | [API 边界](../../src/retainnote/server/retainnote-api.test.mjs)、[远程事件恢复](../../src/retainnote/server/remote/remote-access.test.mjs) |
 | AI 进程 | 有 HTTP 服务时默认单独启动 `src/retainnote/agent-host.mjs`，AI 一侧（`server/ai/`、`server/notify/`、`packages/agents/`、Pi）都在这里跑。`server/agent-process/launcher.mjs` 按 `routes/ai-prefixes.mjs` 的 `AI_PREFIXES` 转发 AI 路由，两边经 `server/rpc.mjs`（本机 HTTP、带令牌）互相调用。主进程重启时 AI 进程不退，新主进程按笔记根 `.retainnote-cache/agent-host.json` 接回它。设 `RETAINNOTE_AI_PROCESS=0`（排查用）或在中间件模式时，AI 在主进程内装配。两个进程以同一本机用户运行，分进程不是权限隔离。Agent 协议、会话与 Transcript 在 `packages/agents/` 和 `packages/agent-protocol/`。 | [进程边界](../../src/retainnote/server/ai-boundary.test.mjs)、[路由归属](../../src/retainnote/server/routes/ai-index.test.mjs)、[主进程重启时续接 AI](../../src/retainnote/server/agent-process/agent-process.test.mjs) |
 | 扩展内核 | `packages/kernel/` 负责插件注册与作用域，`plugins/` 提供内置块与扩展服务。小程序和声明式规则另有自己的加载与信任边界。 | [插件与计算](extensions/plugins-and-compute.md)、[小程序](extensions/mini-apps.md) |
