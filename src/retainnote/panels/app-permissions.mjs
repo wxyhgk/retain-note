@@ -35,3 +35,8 @@ export function approvePackageCall(app, method, args, currentArticle, confirm) {
 	}
 	return article;
 }
+
+/** The window's side of the same check: the article shown, and this window's own confirmation. */
+export function approvePackageWindowCall(app, method, args, host, confirm = (message) => window.confirm(message)) {
+	return approvePackageCall(app, method, args, host.article(), confirm);
+}
