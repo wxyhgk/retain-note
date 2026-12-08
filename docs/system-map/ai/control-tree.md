@@ -10,8 +10,8 @@
 | 权限以 operation ID 为授权键：读默认允许（`allow`），写默认确认（`confirm`），也可限时授权（`grant`，到期失效） | 已有 | 设置 › 能力（`shell/dialogs/CapabilityGovernance.tsx`） | `registry.mjs`（`grant`）、`routes/capability-governance.mjs` | 限时授权只在内存里，重启后失效 | `governance.test.mjs` |
 | 能力包启用、停用；替换经校验后发布，旧调用排空后释放旧包 | 已有 | 同上 | `registry.mjs`（`drain`）、`capabilities/package-settings.mjs` | 设置文件的 `capabilities.disabled` | `governance.test.mjs`、`package-settings.test.mjs` |
 | 审计记录调用、授权等事件 | 已有 | 同上（`GET /capability-audit`） | `capabilities/audit.mjs`、`registry.mjs` | 笔记文件夹的 `.retainnote-cache/capability-audit.jsonl` | `governance.test.mjs` |
-| AI 可改部分设置（主题、正文字号、语言、通知开关、模型设置），改后通知并可撤销 | 已有；撤销记录不持久（部分） | 消息盒「助手」 | `capabilities/settings.mjs` | 见 [change-safety.md](../content/change-safety.md) | `settings.test.mjs`；e2e `ai-capability-settings.spec.ts`（需单独的 Pi 测试环境，本次未跑） |
-| `/extensions` 规则包：提交、跑正反例、桌面用户按内容摘要批准；目前规则包只有 CSV 校验规则一类 | 已有；规则类型只有 CSV（部分） | `shell/dialogs/RuleExtensionSettings.tsx` | `capabilities/rule-extensions.mjs`、`capabilities/csv-rules.mjs`、`routes/rule-extensions.mjs` | 笔记文件夹的 `.retainnote-rule-extensions/`（按摘要存包，`approved.json` 带 HMAC 签名） | `rule-extensions.test.mjs` |
+| AI 可改部分设置（主题、正文字号、语言、通知开关、模型设置），改后通知并可撤销 | 部分：撤销记录只在 AI 进程内存里，重启后不可撤销 | 消息盒「助手」 | `capabilities/settings.mjs` | 见 [change-safety.md](../content/change-safety.md) | `settings.test.mjs`；e2e `ai-capability-settings.spec.ts`（需单独的 Pi 测试环境，本次未跑） |
+| `/extensions` 规则包：提交、跑正反例、桌面用户按内容摘要批准；目前规则包只有 CSV 校验规则一类 | 部分：规则类型只有 CSV 校验一类 | `shell/dialogs/RuleExtensionSettings.tsx` | `capabilities/rule-extensions.mjs`、`capabilities/csv-rules.mjs`、`routes/rule-extensions.mjs` | 笔记文件夹的 `.retainnote-rule-extensions/`（按摘要存包，`approved.json` 带 HMAC 签名） | `rule-extensions.test.mjs` |
 | 各 Agent 接入控制树 | 部分：Pi 直接用 `list_capabilities`、`read_control`、`write_control`、`invoke_capability`（写要确认）；支持 MCP 的 ACP Agent 新建或恢复会话时自动挂上 `retainnote-mcp`，控制树只读（`control_write` 被拒，`invoke` 只能调读操作）；Pi 不接 MCP | — | `server/ai/capability-tools.mjs`、`server/ai/assemble.mjs`（`mcpServersOf`）、`bin/retainnote-mcp.mjs` | — | `pi-agent.test.mjs`、`assemble.test.mjs`、`tests/retainnote-ops.test.ts` |
 
 ## 模块入口

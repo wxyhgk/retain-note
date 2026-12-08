@@ -20,3 +20,37 @@
 - 假 Agent、受控 OCR 或模拟外部服务验证各自接线。真实工具选择、计算环境和外部账号投递需单独验证。
 
 端到端测试使用隔离服务、临时数据与 fixtures。仓库的完整约定见[开发指南](../development.md)。
+
+## 本轮核实实际跑过的验证
+
+2026-12 系统地图核实时，在与文档同一代码基线上按领域跑了定向单测。工作区未装依赖，临时把同一提交的依赖目录链接进来，跑完即删，不进 git；没有启动或使用作者在用的 RetainNote 服务，用临时笔记根和回环测试服务。
+
+| 领域 | 命令形式 | 结果 |
+|---|---|---|
+| AI 与内容 | `node --test`（`packages/agents/`、`server/ai/`、`capabilities/`、`agent-process/`、`articles/`、`files/`、`drive/`、`semantic/`、`notion/`、`web/` 等各领域文档「验证入口」列出的 `*.test.mjs`）与 `node --experimental-strip-types --test`（`packages/document/test/*.test.ts` 及文中引用的 `tests/*.test.ts`） | 788 项通过，0 失败 |
+| 扩展与运行时 | `RETAINNOTE_NOTES_DIR=<临时目录> node --test --test-reporter=tap`，覆盖 `server/apps/`、`remote/`、`collab/`、`notion/`、`notify/`、`packages/kernel/test/`、`packages/process/test/`、`packages/compute/test/`、`plugins/job/test/`、`system/`、`capabilities/`、`ops/` 与 `tools/retainnote-electron/src/*.test.ts` | 286 项中 285 项通过，0 失败，1 项跳过（`terminal-host.test.mjs` 中需要 Rust 终端二进制的用例，未构建） |
+| 扩展与运行时补跑 | 同上，`server/mods/mods`、`ai/chat-filing`、`notify/automation-notices` 三个测试文件 | 24 项通过，0 失败 |
+| 文档自身 | 相对链接与锚点解析、状态列用词、禁止内容（本机路径、用户名、主机名、端口、密钥）扫描 | 0 处失效，状态列只有「已有／部分／未实现」，禁止内容 0 处 |
+
+本轮**没有跑**：浏览器 E2E（`E2E_ISOLATED=1 npm run test:e2e`）、`npm run test:ai-capabilities`、`npm run test:terminal`（Rust 全套）、任何真机与真实账号。文中只靠这些才能证明的结论都写了「本次未跑」或「未验证」。
+
+## 只有间接证据的条目
+
+- 受管文件拦截（`server/ai/protected-files.mjs`）：没有单独测试文件，只在 `pi-agent.test.mjs` 里带到。见 [上下文与安全](ai/context-and-safety.md)。
+- AI 改了正开着的文章、这一轮做完逐处过目：只有 e2e（`ai-panel.spec.ts`、`chat-page.spec.ts`）。见 [保存、历史与撤销](content/change-safety.md)。
+- 「全部页面」表格与看板：只有 e2e（`database.spec.ts`）。见 [页面与编辑器](content/pages-and-editor.md)。
+- 导入小程序包的特权桥接：门禁函数有单测，窗口接线有缺口。见 [小程序运行时](extensions/mini-apps.md)。
+
+## 未验证清单
+
+以下结论只核对了源码和替身测试，不得写成「已有」的已验证行为：
+
+- WKWebView 真机（独立窗口、Tauri 侧栏）；Electron 原生窗口里的登录与 AI 动作。
+- 真实 QQ、Telegram 投递；真实 Notion 账号与冷门块；真实 embedding 服务。
+- 真实 ACP Agent 与模型的工具选择；真实 macOS 沙箱行为。
+- iPad 实机扫码、配对、重连与撤销。
+- 第三方小程序包的分发与跨设备打开；导入包在实际窗口里的特权调用。
+- 两台机器之间的对话接力。
+- 桌面宿主的救援与恢复模式实机流程。
+- 长文章性能。
+- 真实 OCR、外部计算环境，以及简报和对话整理所用的真实模型。
