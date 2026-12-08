@@ -48,4 +48,7 @@ apps/*/app.local.json
 .*-settings.json
 .*-settings.json.*
 .*-jobs.json
+# 素材源文件：大的二进制放仓库外面，只留导出的图和说明
+*.sketch
+materials/sources/
 .agents/memory/
