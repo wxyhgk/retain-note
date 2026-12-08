@@ -44,9 +44,9 @@
 
 - 受管文件拦截（`server/ai/protected-files.mjs`）。`bash-sandbox.test.mjs` 测的是 OS 沙箱里的 shell 碰不到受保护文件，属于另一层。见 [上下文与安全](ai/context-and-safety.md)。
 - 对话列表的拖动顺序（`chats/order.json`）。见 [Agent 接入与对话](ai/agents-and-conversations.md)。
-- 排队超限返回 429、超字节返回 413；群聊收到非纯文字返回 400；休眠的具体上限数值（唤醒 3 个、空闲 10 分钟、后台保留 4 小时）。见 [Agent 接入与对话](ai/agents-and-conversations.md)。
-- 语义搜索不传 `kinds` 时不含对话。见 [搜索、资料库、附件与网页](content/search-and-files.md)。
-- 实时协同页面上 AI 改动「不逐处审阅」、⌘Z「只撤自己打的」。见 [保存、历史与撤销](content/change-safety.md)。
+- 排队超限返回 429、超字节返回 413；群聊收到非纯文字返回 400；休眠里「空闲 10 分钟」这个数值（唤醒 3 个、后台保留 4 小时由 `keep-work.test.mjs` 测了）。见 [Agent 接入与对话](ai/agents-and-conversations.md)。
+- 语义搜索的路由层把空的 `kinds` 交给默认值（默认只搜 page 与 drive 本身由 `semantic-index.test.mjs` 测了）。见 [搜索、资料库、附件与网页](content/search-and-files.md)。
+- 实时协同页面上 AI 改动与恢复历史版本「不逐处审阅」。见 [保存、历史与撤销](content/change-safety.md)。
 - 导入小程序包的特权桥接在窗口里的接线：门禁函数有单测，窗口调用有缺口。见 [小程序运行时](extensions/mini-apps.md)。
 
 只有 e2e（本次未跑）：
@@ -56,7 +56,7 @@
 - 编辑器逐项块功能（见 [docs/features/editor.md](../features/editor.md)）。
 - 页面右侧目录（`layout.spec.ts`、`outline-drag.spec.ts`）。
 - 「全部页面」表格与看板（`database.spec.ts`）。
-- 随消息提交的图片、文件与长粘贴（`packages/agents/attachments.mjs` 没有单测；`ai-panel.spec.ts`）。
+- 实时协同页面上 ⌘Z 只撤自己打的（`collab.spec.ts`）。
 
 ## 未验证清单
 

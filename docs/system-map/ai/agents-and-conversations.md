@@ -17,7 +17,7 @@
 | 同一轮同时问几个 Agent（「也问」，回答以页签呈现，可并排、汇总） | 已有：基于委派，与群聊无关 | `ai/panel/AskAlso.tsx`、`AlsoTabs.tsx`、`TeamCompare.tsx` | `routes/conversations.mjs`（`POST /conversations/:id/delegations`）、`delegation-manager.mjs` | `chats/delegations.json` + 各自的对话 | `tests/ai-panel-state.test.ts`、`tests/ai-turns.test.ts`；e2e `ai-ask-several.spec.ts` |
 | 群聊：几个 Agent 在一个对话里轮流说 | 部分：只接受纯文字，不带上下文、图片、文件、引用 | AI 面板顶栏显示轮次与发言者 | `packages/agents/group-chat-manager.mjs`、`group-chat-runner.mjs`、`group-chat-scheduler.mjs`、`routes/conversations.mjs`（`POST /group-chats`） | `chats/` | `group-chat-manager.test.mjs`、`group-chat-runner.test.mjs`、`group-chat-scheduler.test.mjs`、`group-chat-routes.test.mjs`（建群与发纯文字）。拒绝非纯文字只有代码依据（`routes/conversations.mjs`），无测试 |
 | 对话在两台 RetainNote 之间接力（导出包 / 导入包） | 已有 | `retainnote` 命令 | `packages/agents/conversation-clone.mjs`、`routes/conversations.mjs`（`/clone-bundle`、`/import-bundle`） | 导入后进 `chats/` | `conversation-clone.test.mjs`、`conversation-clone-routes.test.mjs`、`tests/retainnote-session-clone-cli.test.ts`。跨机器实测：未验证 |
-| 空闲 Agent 休眠：最多 3 个空闲对话保持唤醒、空闲 10 分钟休眠；仍有后台子进程的保留至多 4 小时 | 已有 | — | `agent-sessions.mjs`（`AWAKE_MAX`、`IDLE_SLEEP`、`BACKGROUND_KEEP`）、`background-work.mjs` | — | `agent-sessions.test.mjs`（休眠后唤醒）、`keep-work.test.mjs`（有后台进程的不休眠、不占唤醒名额）。具体上限数值只有代码依据 |
+| 空闲 Agent 休眠：最多 3 个空闲对话保持唤醒、空闲 10 分钟休眠；仍有后台子进程的保留至多 4 小时 | 已有 | — | `agent-sessions.mjs`（`AWAKE_MAX`、`IDLE_SLEEP`、`BACKGROUND_KEEP`）、`background-work.mjs` | — | `agent-sessions.test.mjs`（休眠后唤醒）、`keep-work.test.mjs`（只保留最近 3 个唤醒；有后台进程的不休眠、不占名额，超过 4 小时即停）。「空闲 10 分钟」没有按数值测，只有代码依据 |
 
 ## 模块入口
 
