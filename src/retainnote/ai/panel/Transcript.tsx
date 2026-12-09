@@ -222,9 +222,10 @@ const ROW_HEIGHT = (element: HTMLElement) => element.getBoundingClientRect().hei
 const BEYOND_SCREEN = { top: 800, bottom: 800 };
 
 /**
- * ↓: the conversation put straight to its end (no smooth slide: over a long conversation that takes as long as the
- * distance), and put right once that has stopped short of it (react-virtuoso may draw its rows anew at once on the
- * way: with rows of a few heights, a long conversation was left short of its end, ↓ showing);
+ * ↓: the conversation to its end (a short glide when it is near, straight there when far: a smooth slide over a
+ * long conversation takes as long as the distance), and put right once that has stopped short of it (react-virtuoso
+ * may draw its rows anew at once on the way: with rows of a few heights, a long conversation was left short of its
+ * end, ↓ showing);
  * not once the reader scrolls or clicks in it, nor after a while.
  */
 function scrollToEnd(scroller: HTMLElement, list: React.RefObject<VirtuosoHandle | null>): void {
@@ -232,7 +233,8 @@ function scrollToEnd(scroller: HTMLElement, list: React.RefObject<VirtuosoHandle
 	let frame = 0;
 	let settled = 0;
 	let before = -1;
-	list.current?.scrollToIndex({ index: 'LAST', align: 'end' });
+	const remaining = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
+	list.current?.scrollToIndex({ index: 'LAST', align: 'end', ...(remaining <= scroller.clientHeight * 2 ? { behavior: 'smooth' as const } : {}) });
 	const step = () => {
 		const moving = scroller.scrollTop !== before;
 		before = scroller.scrollTop;
@@ -658,15 +660,17 @@ export function Transcript({ state, actions, digestHost = null }: { state: Panel
 	const stopFlash = useRef<(() => void) | null>(null);
 	useLayoutEffect(() => () => stopFlash.current?.(), [conversation?.id]);
 
-	/** Scroll to the row (straight there: a smooth slide over a long conversation takes as long as its length) and
-	    highlight it even if the virtual list remounts it while measuring. */
-	function goTo(index: number, selector: string, behavior: 'auto' | 'smooth' = 'auto'): void {
+	/** Scroll to the row and highlight it even if the virtual list remounts it while measuring. A row already drawn
+	    (near) is glided to; one not yet drawn is jumped straight to (a smooth slide over a long conversation takes
+	    as long as its length). */
+	function goTo(index: number, selector: string, behavior: 'auto' | 'smooth' = 'smooth'): void {
 		const log = root.current;
 		if (!log) return;
 		stopFlash.current?.();
 		for (const before of log.querySelectorAll('.is-flashed')) before.classList.remove('is-flashed');
 		sticking.current?.leave();
-		virtuoso.current?.scrollToIndex({ index, align: 'start', behavior });
+		const near = Boolean(log.querySelector(`[data-index="${index}"]`));
+		virtuoso.current?.scrollToIndex({ index, align: 'start', behavior: behavior === 'smooth' && near ? 'smooth' : 'auto' });
 		const flash = () => {
 			const target = log.querySelector(selector);
 			if (target && !target.classList.contains('is-flashed')) target.classList.add('is-flashed');
