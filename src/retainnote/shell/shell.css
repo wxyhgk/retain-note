@@ -52,7 +52,7 @@
 	--radius-lg: var(--retainnote-radius-lg);
 	--radius-xl: var(--retainnote-radius-xl);
 	--radius-2xl: var(--retainnote-radius-xl);
-	--shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.04);
+	--shadow-xs: 0 1px var(--retainnote-sp-2) rgba(0, 0, 0, 0.04);
 	--shadow-sm: var(--retainnote-shadow-sm);
 	--shadow-md: var(--retainnote-shadow-pop);
 	--shadow-lg: var(--retainnote-shadow-pop);
