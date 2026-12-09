@@ -10,7 +10,7 @@ import '@blog/markdown/figures/figures.css';
 import { t } from '@blog/i18n/index.mjs';
 import { loadWhenNear } from '@blog/editor-kit/near-screen.ts';
 import { animate } from 'motion';
-import { OUT, SPRING } from '../ui/motion-tokens';
+import { DUR, EASE_OUT, OUT, SPRING } from '../ui/motion-tokens';
 
 /**
  * Pictures as the blog shows them (`src/figures/`): an image alone in its
@@ -198,7 +198,7 @@ function showLarge(src: string, alt: string): void {
 	image.alt = alt;
 	cover.append(image);
 	// Fading in, the picture springing to its size (motion); going, fading out.
-	animate(cover, { opacity: [0, 1] }, { duration: 0.18, ease: [0.16, 1, 0.3, 1] });
+	animate(cover, { opacity: [0, 1] }, { duration: DUR, ease: EASE_OUT });
 	animate(image, { scale: [0.96, 1] }, SPRING);
 	const close = () => {
 		document.removeEventListener('keydown', onKey, true);

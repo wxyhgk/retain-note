@@ -10,6 +10,7 @@ import { askModelFold, levelHint, levelName, moveAnswer, onMorph, pointAt, setFo
 import { useItems } from './item-base';
 import { AnswerBody } from './ServerAnswer';
 import { LEAVE_END } from './stick-to-end';
+import { EASE_CSS } from '../../ui/motion-tokens';
 import { DropdownMenuItem, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from '../../ui/dropdown-menu';
 import { Popover, PopoverContent, PopoverTrigger } from '../../ui/popover';
 
@@ -33,9 +34,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '../../ui/popover';
 
 /** What a click on is its own, not a part's to open: links, buttons, formulas, files, code and tables shown whole. */
 const NOT_A_PART = 'a, button, input, textarea, select, summary, [role="link"], [role="button"], [data-file-path], .ai-file-ref, .ai-page-link, .ai-cite, .ai-cites, .ai-math, .ai-math-display, .ai-code, .ai-table, .ai-preview, .ai-block-handle, .ai-block-anchor';
-/** How long a change moves (ms), its curve. */
+/** How long a change moves (ms): this fold's own pace (the reader's), its curve motion-tokens' EASE_CSS. */
 const MOVE = 260;
-const EASE = 'cubic-bezier(0.2, 0, 0, 1)';
 /** A gesture's position at rest after this long without input (reader.js: its 160 ms). */
 const REST = 160;
 /** How far the wheel goes for a level (reader.js zoomBy: d / 240). */
@@ -153,13 +153,13 @@ export function FoldedAnswer({ fold, text, shown, live }: { fold: AnswerFold; te
 			const now = part.getBoundingClientRect();
 			if (now.bottom < -200 || now.top > window.innerHeight + 200) continue;
 			if (!old) {
-				part.animate([{ opacity: 0 }, { opacity: 1 }], { duration: MOVE, easing: EASE });
+				part.animate([{ opacity: 0 }, { opacity: 1 }], { duration: MOVE, easing: EASE_CSS });
 				continue;
 			}
 			const dy = old.top - now.top;
 			const grew = Math.abs(old.height - now.height) > 1;
 			if (Math.abs(dy) < 0.5 && !grew) continue;
-			part.animate(grew ? [{ transform: `translateY(${dy}px)`, opacity: 0.45 }, { transform: 'none', opacity: 1 }] : [{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: MOVE, easing: EASE });
+			part.animate(grew ? [{ transform: `translateY(${dy}px)`, opacity: 0.45 }, { transform: 'none', opacity: 1 }] : [{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: MOVE, easing: EASE_CSS });
 		}
 		// Those gone: faded out where they were.
 		const frame = box.getBoundingClientRect();
@@ -171,7 +171,7 @@ export function FoldedAnswer({ fold, text, shown, live }: { fold: AnswerFold; te
 			ghost.removeAttribute('data-fold-key');
 			ghost.classList.add('ai-fold-ghost');
 			box.append(ghost);
-			ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: MOVE * 0.7, easing: EASE }).finished.then(
+			ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: MOVE * 0.7, easing: EASE_CSS }).finished.then(
 				() => ghost.remove(),
 				() => ghost.remove(),
 			);
@@ -182,7 +182,7 @@ export function FoldedAnswer({ fold, text, shown, live }: { fold: AnswerFold; te
 			const done = () => {
 				box.style.overflow = '';
 			};
-			box.animate([{ height: `${was.height}px` }, { height: `${height}px` }], { duration: MOVE, easing: EASE }).finished.then(done, done);
+			box.animate([{ height: `${was.height}px` }, { height: `${height}px` }], { duration: MOVE, easing: EASE_CSS }).finished.then(done, done);
 		}
 	}, [drawn, folded?.originals]);
 

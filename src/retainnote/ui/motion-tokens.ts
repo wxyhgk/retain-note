@@ -18,12 +18,18 @@ export const SETTLE: Transition = { type: "spring", stiffness: 500, damping: 45,
 /** A column of the shell opened or shut (the left one, the right panel): no going past, and quick (near still by
  * 0.2 s: what is in the middle is laid out again at each step of it). */
 export const COLUMNS: Transition = { type: "spring", stiffness: 700, damping: 53, mass: 1 }
-/* The ease-out both token sets share (design.css's --retainnote-ease-out): what comes in settles. */
+/* The curves and paces both token sets share (design.css's --retainnote-ease-out / -ease / -dur-fast / -dur):
+ * what comes in settles, what goes in eases, in the time a feedback takes. */
 export const EASE_OUT: [number, number, number, number] = [0.16, 1, 0.3, 1]
+export const EASE: [number, number, number, number] = [0.2, 0, 0, 1]
+/** The standard curve as a CSS string, for WAAPI animations (element.animate), which take no motion transition. */
+export const EASE_CSS = 'cubic-bezier(0.2, 0, 0, 1)'
+export const DUR_FAST = 0.12
+export const DUR = 0.18
 /** What goes: quick, easing in. */
-export const OUT: Transition = { duration: 0.12, ease: [0.4, 0, 1, 1] }
-/** A thing shown in place fading up (a pane switched to): quick, easing out (design.css's --retainnote-dur-fast pace). */
-export const FADE_IN: Transition = { duration: 0.12, ease: EASE_OUT }
+export const OUT: Transition = { duration: DUR_FAST, ease: [0.4, 0, 1, 1] }
+/** A thing shown in place fading up (a pane switched to): quick, easing out. */
+export const FADE_IN: Transition = { duration: DUR_FAST, ease: EASE_OUT }
 
 /** A menu, a pop-over, a tooltip, a card: from a little smaller and clear, toward where it was opened from (the
  * transform origin Radix gives it). */
@@ -43,7 +49,7 @@ export const RISE = {
 /** The shade behind a dialog. */
 export const FADE = {
   initial: { opacity: 0 },
-  animate: { opacity: 1, transition: { duration: 0.18, ease: EASE_OUT } },
+  animate: { opacity: 1, transition: { duration: DUR, ease: EASE_OUT } },
   exit: { opacity: 0, transition: OUT },
 } as const
 
