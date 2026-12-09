@@ -79,16 +79,17 @@ test('what is queued: rows at the box’s top; two or more, a row with how many 
 		await input(page).press('ControlOrMeta+Enter');
 	}
 	const queue = box(page).locator('.ai-queue');
-	await expect(queue.locator('.ai-queued-text')).toHaveText(['第一句', '第二句']);
+	const head = queue.locator('.ai-queue-head');
+	// Folded to begin with: one row saying how many, its rows when asked for.
+	await expect(head).toHaveText('排队要说的话 2');
+	await expect(queue.locator('.ai-queued')).toHaveCount(0);
 	// Over the input, inside the box.
 	expect((await queue.boundingBox())!.y).toBeLessThan((await box(page).locator('.ai-input').boundingBox())!.y);
-	const head = queue.locator('.ai-queue-head');
-	await expect(head).toHaveText('排队要说的话 2');
 	await shoot(page, 'composer-queue');
 	await head.click();
-	await expect(queue.locator('.ai-queued')).toHaveCount(0);
+	await expect(queue.locator('.ai-queued-text')).toHaveText(['第一句', '第二句']);
 	await head.click();
-	await expect(queue.locator('.ai-queued')).toHaveCount(2);
+	await expect(queue.locator('.ai-queued')).toHaveCount(0);
 	// Stopped: the disc with its square.
 	await expect(box(page).locator('.ai-send.is-stop')).toBeVisible();
 	await box(page).locator('.ai-send').click();

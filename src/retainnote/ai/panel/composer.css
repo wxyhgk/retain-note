@@ -130,6 +130,8 @@ html[data-theme='dark'] .ai-composer-box { background-image: linear-gradient(180
 /* The status (ComposerStatusStrip.tsx): an icon and the line; wrapped (not cut) when it says what to do; red when wrong. */
 .ai-status { display: flex; align-items: flex-start; gap: 8px; min-height: 32px; margin: 0; padding: 7px 12px 6px; border-bottom: 1px solid var(--retainnote-line); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); line-height: 18px; }
 .ai-status.is-empty { display: none; }
+/* Nothing wrong, not working, not being typed in: it keeps out of the way (its words stay for a test's reading). */
+.ai-status.is-idle { display: none; }
 .ai-status > svg { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); margin-top: 2px; }
 .ai-status-words { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .ai-status.is-error { color: var(--danger); }
