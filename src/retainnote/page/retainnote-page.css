@@ -47,15 +47,6 @@ body.retainnote-body { height: 100vh; overflow: hidden; font-size: 16px; }
 .retainpdf-source svg { flex: none; width: 14px; height: 15px; }
 .retainpdf-source[data-shown]::after { overflow: hidden; content: attr(data-shown); text-overflow: ellipsis; white-space: nowrap; }
 .retainpdf-source:hover, .retainpdf-source.is-selected { background: var(--retainnote-selected); color: rgb(var(--black)); opacity: 1; }
-/*
- * Scrollbars: thin, a rounded gray thumb on no track, darker under the pointer. The system's
- * (WebKit's, in the Mac app) are bars of their own, light on a dark page.
- */
-*::-webkit-scrollbar { width: 10px; height: 10px; }
-*::-webkit-scrollbar-track, *::-webkit-scrollbar-corner { background: transparent; }
-*::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: var(--retainnote-radius-pill); background: rgba(var(--gray), 0.3) padding-box; }
-*::-webkit-scrollbar-thumb:hover { background-color: rgba(var(--gray), 0.55); }
-
 /* The outline at the editor's right edge, as on the blog: clear of the editor's scrollbar. */
 .outline-rail { position: absolute; z-index: 12; top: 96px; right: 16px; display: flex; align-items: flex-start; pointer-events: none; }
 .outline-rail[hidden] { display: none; }

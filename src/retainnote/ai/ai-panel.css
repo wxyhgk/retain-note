@@ -621,7 +621,7 @@ html[data-theme='dark'] .ai-latest, html[data-theme='dark'] .ai-asked-button { b
 .ai-rail-tick.is-here { background: rgb(var(--gray)); }
 .ai-rail-ticks:hover .ai-rail-tick.is-here { background: rgb(var(--gray-dark)); }
 .ai-rail-panel { display: flex; flex-direction: column; width: 100%; max-height: min(100%, 24rem); overflow: hidden; border-radius: var(--retainnote-radius-lg); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-pop); pointer-events: auto; }
-.ai-rail-list { position: relative; min-height: 0; padding: 4px; overflow-y: auto; overscroll-behavior: contain; outline: none; scrollbar-width: thin; }
+.ai-rail-list { position: relative; min-height: 0; padding: 4px; overflow-y: auto; overscroll-behavior: contain; outline: none; }
 .ai-rail-mark { padding: 6px 8px; overflow: hidden; border-radius: var(--retainnote-radius-md); color: color-mix(in oklab, rgb(var(--gray-dark)) 50%, rgb(var(--gray))); font-size: var(--retainnote-fs-caption); line-height: 18px; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .ai-rail-mark.is-highlighted { color: rgb(var(--black)); }
 .ai-rail-mark.is-here { background: var(--retainnote-selected); color: rgb(var(--black)); }
@@ -1327,7 +1327,7 @@ html[data-theme='dark'] .agent-logo-dark + .agent-logo-light { display: none; }
 .activity-note { min-width: 0; padding: 4px 0 6px; }
 .activity-note .ai-answer { margin: 0; }
 /* (A height of its own: two-fifths of the conversation's, as before; OpenChamber's is a fixed max-h-80.) */
-.activity-thought-body { max-width: 65ch; max-height: max(160px, calc(var(--ai-log-h, 640px) * 0.4)); overflow-y: auto; color: var(--oc-tools-description); scrollbar-width: thin; }
+.activity-thought-body { max-width: 65ch; max-height: max(160px, calc(var(--ai-log-h, 640px) * 0.4)); overflow-y: auto; color: var(--oc-tools-description); }
 .activity-thought-body .ai-thought-markdown { color: var(--oc-tools-description); font-size: var(--retainnote-fs-caption); line-height: var(--retainnote-lh-text); }
 /* A command going on, its last lines; a thought being written, its window: set in under the line, as what it opens. */
 .activity-live-tail { margin: 0 0 4px 8px; padding: 0 0 0 12px; overflow: hidden; border-left: 1px solid var(--oc-tools-border); color: var(--oc-tools-description); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); line-height: 16px; white-space: pre-wrap; word-break: break-all; }
@@ -1340,7 +1340,7 @@ html[data-theme='dark'] .agent-logo-dark + .agent-logo-light { display: none; }
 .activity-box { overflow: hidden; border-radius: var(--retainnote-radius-md); background: none; }
 .activity-box[data-tone='danger'] { border: 1px solid var(--oc-status-error-border); background: var(--oc-status-error-background); }
 .activity-box-head { display: flex; align-items: center; gap: 12px; min-height: 28px; padding: 0 2px; color: var(--oc-tools-description); font-size: var(--retainnote-fs-caption); }
-.activity-box-body { max-height: 288px; overflow: auto; scrollbar-width: thin; }
+.activity-box-body { max-height: 288px; overflow: auto; }
 .activity-box-body[data-overflow='end'] { mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); }
 .activity-box-body[data-overflow='start'] { mask-image: linear-gradient(to top, #000 calc(100% - 24px), transparent); }
 .activity-box-body[data-overflow='both'] { mask-image: linear-gradient(to bottom, transparent, #000 24px, #000 calc(100% - 24px), transparent); }
