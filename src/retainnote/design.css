@@ -109,6 +109,18 @@ html:root {
 	--retainnote-dur-fast: 120ms;
 	--retainnote-dur: 180ms;
 	--retainnote-dur-slow: 240ms;
+	/*
+	 * The same movement for CSS (ui/motion-tokens.ts has it for motion): a press gives under the pointer and springs back
+	 * (SPRING's 400/30, 15 samples); what a pointer resting on a group brings out waits 100ms (a pass does not flash it),
+	 * comes in 120ms and goes in 60ms, out quicker than in (common/motion.css uses these).
+	 */
+	--retainnote-press-scale: 0.975;
+	--retainnote-press-down: 60ms;
+	--retainnote-press-up: 450ms;
+	--retainnote-spring: linear(0, 0.122, 0.3611, 0.599, 0.7855, 0.9105, 0.9826, 1.0169, 1.0279, 1.0266, 1.0204, 1.0134, 1.0075, 1.0035, 1);
+	--retainnote-reveal-in: 120ms;
+	--retainnote-reveal-out: 60ms;
+	--retainnote-reveal-delay: 100ms;
 
 	/*
 	 * Charts (设置 › AI › 用量): a series' colour, by its place (its AI's or model's, kept whatever is filtered), the

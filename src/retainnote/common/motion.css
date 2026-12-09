@@ -1,0 +1,42 @@
+/*
+ * How things move, for CSS (ui/motion-tokens.ts has the same movement for motion): generic, used by any part by attribute
+ * alone — no part's names in here. Press: a control gives a little under the pointer and springs back. Reveal: what a
+ * pointer resting on a group (or the keys moving into it) brings out, after 100ms (a pass does not flash it), in 120ms,
+ * gone in 60ms. The movement itself is design.css's (press scale, spring, reveal's lengths); its delay is cleared when the
+ * system asks for less motion (design.css makes the lengths next to nothing).
+ */
+
+[data-motion-press] {
+	transform-origin: 50%;
+	transition: scale var(--retainnote-press-up) var(--retainnote-spring);
+}
+[data-motion-press]:active {
+	scale: var(--retainnote-press-scale);
+	transition: scale var(--retainnote-press-down) ease-out;
+}
+
+[data-motion-reveal] {
+	opacity: 0;
+	scale: 0.98;
+	transform-origin: top;
+	pointer-events: none;
+	transition-property: opacity, scale;
+	transition-duration: var(--retainnote-reveal-out);
+	transition-timing-function: var(--retainnote-ease-out);
+	transition-delay: 0ms;
+}
+[data-motion-reveal-group]:is(:hover, :focus-within) [data-motion-reveal] {
+	opacity: 1;
+	scale: 1;
+	pointer-events: auto;
+	transition-duration: var(--retainnote-reveal-in);
+	transition-delay: var(--retainnote-reveal-delay);
+}
+
+/* A touch screen has no resting pointer: what it would bring out is out. */
+@media (hover: none) {
+	[data-motion-reveal] { opacity: 1; scale: 1; pointer-events: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+	[data-motion-reveal] { transition-delay: 0ms !important; }
+}
