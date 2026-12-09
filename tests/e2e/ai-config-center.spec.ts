@@ -340,12 +340,12 @@ test('设置 › 通用 › AI › 新对话默认用 (no 通用 of its own unde
 	const dialog = page.locator('#settings-dialog');
 	await dialog.locator('nav [data-section="general"]').click();
 	const general = dialog.locator('#settings-page-general #settings-ai-general');
-	const picker = general.getByRole('combobox', { name: '新对话默认用' });
+	const picker = general.getByRole('radiogroup', { name: '新对话默认用' });
 	// The tests turn on Claude Code and Codex, and the default is the first of them (the tests'); pi always there.
-	await expect(picker.locator('option')).toHaveText(['pi', 'Claude', 'Codex']);
+	await expect(picker.getByRole('radio')).toHaveText(['pi', 'Claude', 'Codex']);
 	// 便宜的模型 beside it (chosen in 自动帮你做).
 	await expect(general.locator('#agents-cheap-model #ai-cheap-model-go')).toBeVisible();
-	await picker.selectOption('codex');
+	await picker.getByRole('radio', { name: 'Codex' }).click();
 	await expect(general.locator('#agents-status')).toContainText('已保存：新对话默认用 Codex');
 	expect(saved().agents.panelDefault).toBe('codex');
 	await expect(page.locator('.retainnote-toast')).toContainText('新对话默认用 Codex，AI 面板现在用它');

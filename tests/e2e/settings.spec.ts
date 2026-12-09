@@ -35,7 +35,7 @@ test('one 设置 in the workspace menu: six pages in a column, no groups, 诊断
 
 	const dialog = page.locator('#settings-dialog');
 	const nav = dialog.locator('nav [data-section]');
-	await expect(nav).toHaveText(['通用', 'AI', '自动帮你做', '连接', '插件', '诊断']);
+	await expect(nav).toHaveText(['通用跟随系统 · 16px', 'AIClaude', '自动帮你做记忆 · 整理 · 简报', '连接QQ · Telegram · 其他设备', '插件每个插件一个开关', '诊断文件 · 存储 · 出错记录']);
 	// No group headings any more.
 	for (const group of ['偏好', '扩展', '维护']) await expect(dialog.locator('nav').getByText(group, { exact: true })).toHaveCount(0);
 	// 诊断 at the foot of the column, away from the others.
@@ -46,21 +46,17 @@ test('one 设置 in the workspace menu: six pages in a column, no groups, 诊断
 	expect(column.y + column.height - (upkeep.y + upkeep.height)).toBeLessThan(16);
 
 	// 通用 first: 语言 a line at its top, the search with the keys.
-	await expect(dialog.locator('nav [aria-current="page"]')).toHaveText('通用');
+	await expect(dialog.locator('nav [aria-current="page"]')).toContainText('通用');
 	await expect(dialog.locator('#settings-page-general #settings-locale #retainnote-locale')).toBeVisible();
 	await expect(dialog.locator('#settings-search')).toBeFocused();
-	// What each page is, not a line under its title but in ⓘ beside it (shown on hover), and told to a screen reader.
+	// What each page is, in a line under its title (seen, not hidden in ⓘ), and told to a screen reader.
 	const general = dialog.locator('#settings-page-general');
 	await expect(general.locator('[data-slot="dialog-description"]')).toHaveText('界面语言、外观、打字时的帮手，和所有 AI 都一样的设置。');
-	await expect(general.locator('[data-slot="dialog-description"]')).toHaveClass(/sr-only/u);
-	await general.locator('header').first().locator('[data-hint]').hover();
-	await expect(page.locator('[data-slot="tooltip-content"]:not([data-state="closed"])')).toContainText('界面语言、外观、打字时的帮手，和所有 AI 都一样的设置。');
-	await page.mouse.move(0, 0);
-	// Each card an icon at its head; each setting a short name, what it does in its ⓘ.
+	await expect(general.locator('[data-slot="dialog-description"]')).toBeVisible();
+	// Each card an icon at its head; each setting a short name with what it does under it, in sight.
 	await expect(general.locator('#settings-theme header svg').first()).toBeVisible();
-	await expect(general.locator('#editing-pairs')).toHaveText('自动配对括号和引号');
-	await general.locator('#editing-pairs [data-hint]').click();
-	await expect(page.locator('[data-slot="tooltip-content"]:not([data-state="closed"])')).toContainText('公式、代码里不配对');
+	await expect(general.locator('#editing-pairs')).toContainText('自动配对括号和引号');
+	await expect(general.locator('#editing-pairs')).toContainText('公式、代码里不配对');
 	// 打开文件, seldom changed, under 更多.
 	await expect(dialog.locator('#settings-files')).toHaveCount(0);
 	await dialog.locator('[data-fold-trigger="general-more"]').click();
@@ -126,7 +122,7 @@ test('the search finds cards, not pages: ↵ shows the first one’s page and po
 	await search.press('Enter');
 	await expect(pointedAt(page, 'reach')).toHaveClass(/is-pointed/u);
 	await search.fill('csv');
-	await search.press('Enter');
+	await results.filter({ hasText: 'CSV 规则扩展' }).click();
 	await expect(dialog.locator('#settings-page-plugins')).toBeVisible();
 	await expect(pointedAt(page, 'rule-extensions')).toBeVisible();
 	await expect(pointedAt(page, 'rule-extensions')).toHaveClass(/is-pointed/u);
@@ -203,10 +199,8 @@ test('自动帮你做 says what it needs: a cheap model (自动: DeepSeek’s, b
 	const note = auto.locator('#cheap-model-line');
 	await expect(note).toHaveAttribute('data-ready', 'false');
 	await expect(note).toContainText('还没有便宜的模型');
-	// How to get one, in the ⓘ of 用哪个.
-	await auto.locator('#cheap-model-use-row [data-hint]').hover();
-	await expect(page.locator('[data-slot="tooltip-content"]:not([data-state="closed"])')).toContainText('DeepSeek 的 API key');
-	await page.mouse.move(0, 0);
+	// How to get one, said under 用哪个.
+	await expect(auto.locator('#cheap-model-use-row')).toContainText('DeepSeek 的 API key');
 	await note.locator('#settings-cheap-model-go').click();
 	await expect(page.locator('#settings-dialog nav [data-section="ai"]')).toHaveAttribute('aria-current', 'page');
 	await expect(page.locator('[data-config-key="pi"]')).toHaveAttribute('aria-current', 'true');

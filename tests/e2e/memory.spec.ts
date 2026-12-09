@@ -249,9 +249,7 @@ test('整理 from a note: the notes changed lately read; its source called by th
 		deepSeekStandIn(model.url);
 		// What 整理 reads, said where it is switched on (设置 › 自动帮你做 › 记忆).
 		await openSettings(page, 'ai-memory');
-		await page.locator('#memory-dream [data-hint]').hover();
-		await expect(page.locator('[data-slot="tooltip-content"]:not([data-state="closed"])')).toContainText('最近改过的笔记');
-		await page.mouse.move(0, 0);
+		await expect(page.locator('#memory-dream')).toContainText('最近改过的笔记');
 		await page.keyboard.press('Escape');
 		await openMemory(page);
 		await page.locator('#memory-dream-run').click();
