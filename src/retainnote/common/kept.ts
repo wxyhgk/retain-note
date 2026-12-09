@@ -28,6 +28,9 @@ export const STORED = {
 	textSize: 'retainnote.textSize',
 } as const;
 
+/** A dragged size is kept once it has rested this long (ms); while it moves it is only shown. */
+export const SAVE_REST_MS = 300;
+
 /**
  * The value kept under `key` (JSON), or `fallback` when there is none, it cannot be read, or it fails `check` (kept by
  * an older RetainNote, changed by hand).

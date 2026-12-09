@@ -21,6 +21,7 @@ import { agoCompact, dayBreaks, localDayStart, type ChatDay } from './chat-days'
 import { lastTook, noteWork, workingSince } from './chat-timing';
 import { ActivityDuration, DayHeading, PinnedMark, QuickArchive, RowAction, SearchInput, ShowMore, StatusMark, ZoneHeader } from './chat-row-parts';
 import { NameInput, TeamLogos, applyDrop, chatDrag, selectionMenu, startDrag, suggestionOf, useStatusOf, when } from './chat-ui';
+import { FOCUS_RING } from './SidebarButtons';
 import { useActions, useShell } from './shell-state';
 
 /** 要你处理 in the column: at most this many (the rest in 对话管理). */
@@ -60,7 +61,6 @@ type PickRow = Extract<Line, { kind: 'chat' }> | Extract<Line, { kind: 'folder' 
 const LIT = 'bg-accent shadow-[inset_0_0_0_1.5px_rgb(var(--gray-dark))] hover:bg-accent';
 const HEADER_BUTTON = 'grid size-7 flex-none place-items-center rounded-md text-muted-foreground outline-none hover:bg-(--retainnote-hover) hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40';
 /** A line's focus ring (the rows take the keys, as before: roving focus, ↑↓). */
-const FOCUS = 'focus-visible:shadow-[inset_0_0_0_1px_rgb(var(--gray-dark)/0.35)]';
 /** Into the list from the search field: its first line, once the rows of what was just searched for are drawn. */
 const FIRST = '\u0000first';
 
@@ -427,7 +427,7 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 		};
 		if (row.kind === 'more') {
 			return (
-				<button type="button" key={key} {...common} data-more={key.slice('more:'.length)} onClick={() => (setSelected([]), row.go())} className={cn('chat-more mt-0.5 flex h-7 w-full flex-none items-center gap-1.5 rounded-md ps-[26px] pe-2 text-left text-(length:--retainnote-fs-caption) text-muted-foreground outline-none select-none hover:text-foreground hover:underline', FOCUS)}>
+				<button type="button" key={key} {...common} data-more={key.slice('more:'.length)} onClick={() => (setSelected([]), row.go())} className={cn('chat-more mt-0.5 flex h-7 w-full flex-none items-center gap-1.5 rounded-md ps-[26px] pe-2 text-left text-(length:--retainnote-fs-caption) text-muted-foreground outline-none select-none hover:text-foreground hover:underline', FOCUS_RING)}>
 					{key === 'more:deep' ? <MessageSquareText aria-hidden className="size-3.5 flex-none" strokeWidth={1.75} /> : <Folders aria-hidden className="size-3.5 flex-none" strokeWidth={1.75} />}
 					<span className="min-w-0 flex-1 truncate">{row.label}</span>
 				</button>
@@ -499,7 +499,7 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 								aria-expanded={row.kids ? row.open : undefined}
 								aria-label={row.count ? t('{name}（{count} 个对话）', { name: folder.name, count: row.count }) : folder.name}
 								title={row.path ? `${row.path} / ${folder.name}` : folder.name}
-								className={cn('chat-folder-main flex min-w-0 flex-1 items-center gap-0.5 rounded-md text-left outline-none group-hover/folder:pe-20 group-focus-visible/folder:pe-20', FOCUS)}
+								className={cn('chat-folder-main flex min-w-0 flex-1 items-center gap-0.5 rounded-md text-left outline-none group-hover/folder:pe-20 group-focus-visible/folder:pe-20', FOCUS_RING)}
 							>
 								{row.open ? <FolderOpen aria-hidden className={cn('mx-px size-3 flex-none', iconTone)} strokeWidth={2} /> : <Folder aria-hidden className={cn('mx-px size-3 flex-none', iconTone)} strokeWidth={2} />}
 								<span className="ms-1 flex min-w-0 flex-1 items-center gap-1.5">
@@ -587,7 +587,7 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 							aria-current={chat.id === shown ? 'true' : undefined}
 							title={[chat.title || t('新对话'), chat.agent.name, row.path, when(chat.updated)].filter(Boolean).join(' · ')}
 							style={indent}
-							className={cn('chat-row-box relative my-px flex w-full items-center gap-1.5 rounded-md py-[6px] pe-2.5 text-left outline-none', on ? 'bg-accent' : 'hover:bg-(--retainnote-hover)', isChosen && 'ring-1 ring-border ring-inset', FOCUS)}
+							className={cn('chat-row-box relative my-px flex w-full items-center gap-1.5 rounded-md py-[6px] pe-2.5 text-left outline-none', on ? 'bg-accent' : 'hover:bg-(--retainnote-hover)', isChosen && 'ring-1 ring-border ring-inset', FOCUS_RING)}
 							>
 							<span className="grid size-3.5 flex-none place-items-center">
 								<AgentLogo id={chat.agent.id} name={chat.agent.name} named className="chat-row-agent" />
@@ -701,7 +701,7 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 					type="button"
 					title={managedFolder && !managedFolder.archived ? t('在「{name}」里新建对话', { name: managedFolder.name }) : t('新建对话')}
 					aria-label={managedFolder && !managedFolder.archived ? t('在「{name}」里新建对话', { name: managedFolder.name }) : t('新建对话')}
-					className={cn('flex h-8 w-full flex-none items-center gap-2 rounded-md px-2 text-left text-(length:--retainnote-fs-ui) text-foreground outline-none select-none hover:bg-(--retainnote-hover)', FOCUS)}
+					className={cn('flex h-8 w-full flex-none items-center gap-2 rounded-md px-2 text-left text-(length:--retainnote-fs-ui) text-foreground outline-none select-none hover:bg-(--retainnote-hover)', FOCUS_RING)}
 					onClick={() => act.newChat()}
 				>
 					<Plus aria-hidden className="size-4 flex-none text-muted-foreground" strokeWidth={1.75} />
@@ -762,7 +762,7 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 					type="button"
 					aria-pressed={Boolean(chatManage)}
 					title={t('对话管理（⌘⇧O）')}
-					className={cn('relative flex h-7 w-full flex-none items-center gap-2 rounded-md px-2 text-left text-(length:--retainnote-fs-caption) text-muted-foreground outline-none select-none hover:bg-(--retainnote-hover) hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground', FOCUS)}
+					className={cn('relative flex h-7 w-full flex-none items-center gap-2 rounded-md px-2 text-left text-(length:--retainnote-fs-caption) text-muted-foreground outline-none select-none hover:bg-(--retainnote-hover) hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground', FOCUS_RING)}
 					onClick={() => act.manageChats({})}
 				>
 					<Folders aria-hidden className="size-3.5 flex-none" strokeWidth={1.75} />

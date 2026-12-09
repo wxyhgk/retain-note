@@ -8,6 +8,7 @@ import { showContextMenu, type MenuItem } from '../common/context-menu';
 import { keep, kept } from '../common/kept';
 import { useStore } from '../common/store';
 import { AgentLogo } from '../ai/logos/AgentLogo';
+import { FOCUS_RING } from './SidebarButtons';
 import { ChatFolderPicker } from './ChatFolderPicker';
 import {
 	DEPTH_MAX,
@@ -84,9 +85,9 @@ const LASSO_FROM = 4;
 type Lasso = { pointer: number; from: { x: number; y: number }; client: { x: number; y: number }; how: 'replace' | 'add' | 'toggle'; before: string[]; on: boolean; frame: number };
 
 const COLUMN_NAMES: Record<SortBy, () => string> = { name: () => t('名称'), agent: () => t('AI'), time: () => t('修改时间'), status: () => t('状态') };
-const ICON_BUTTON = 'grid size-7 flex-none place-items-center rounded-md text-muted-foreground outline-none hover:bg-(--retainnote-hover) hover:text-foreground focus-visible:shadow-[inset_0_0_0_1px_rgb(var(--gray-dark)/0.35)] disabled:pointer-events-none disabled:opacity-35 aria-pressed:bg-accent aria-pressed:text-foreground';
+const ICON_BUTTON = `grid size-7 flex-none place-items-center rounded-md text-muted-foreground outline-none hover:bg-(--retainnote-hover) hover:text-foreground disabled:pointer-events-none disabled:opacity-35 aria-pressed:bg-accent aria-pressed:text-foreground ${FOCUS_RING}`;
 /** A line of the tree (the left pane). */
-const TREE_ROW = 'group/tree flex h-7 w-full flex-none cursor-default items-center gap-1.5 rounded-sm pr-2 text-left text-(length:--retainnote-fs-ui) text-foreground outline-none select-none hover:bg-(--retainnote-hover) focus-visible:shadow-[inset_0_0_0_1px_rgb(var(--gray-dark)/0.35)]';
+const TREE_ROW = `group/tree flex h-7 w-full flex-none cursor-default items-center gap-1.5 rounded-sm pr-2 text-left text-(length:--retainnote-fs-ui) text-foreground outline-none select-none hover:bg-(--retainnote-hover) ${FOCUS_RING}`;
 /** The place a drag would go: lit. */
 const LIT = 'bg-accent shadow-[inset_0_0_0_1.5px_rgb(var(--gray-dark))] hover:bg-accent';
 
@@ -643,7 +644,7 @@ function Manager({ state, manage }: { state: ShellState; manage: NonNullable<She
 				title={at.name}
 				{...(takes && !current ? dropOn(key, at.place, () => go(at.place)) : {})}
 				onClick={() => !current && go(at.place)}
-				className={cn('cm-crumb h-7 min-w-0 truncate rounded-sm px-1.5 text-left text-(length:--retainnote-fs-ui) outline-none hover:bg-(--retainnote-hover) focus-visible:shadow-[inset_0_0_0_1px_rgb(var(--gray-dark)/0.35)]', current ? 'flex-[0_1_auto] font-medium text-foreground' : 'max-w-[140px] flex-[0_100_auto] text-muted-foreground hover:text-foreground', lit === key && LIT)}
+				className={cn('cm-crumb h-7 min-w-0 truncate rounded-sm px-1.5 text-left text-(length:--retainnote-fs-ui) outline-none hover:bg-(--retainnote-hover)', FOCUS_RING, current ? 'flex-[0_1_auto] font-medium text-foreground' : 'max-w-[140px] flex-[0_100_auto] text-muted-foreground hover:text-foreground', lit === key && LIT)}
 			>
 				{at.name}
 			</button>

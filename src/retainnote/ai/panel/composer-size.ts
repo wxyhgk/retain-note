@@ -6,7 +6,7 @@
 // From Kettu: src/renderer/src/stores/composer-height.ts and features/session/composer/box-height.ts (adapted: a
 // RetainNote store, kept.ts for localStorage; the expand toggle added).
 import { createStore } from '../../common/create-store.ts';
-import { forget, keep, kept } from '../../common/kept.ts';
+import { SAVE_REST_MS, forget, keep, kept } from '../../common/kept.ts';
 
 const KEY = 'retainnote.ai-composer-height';
 
@@ -54,7 +54,7 @@ export function setComposerHeight(height: number | null): void {
 	const next = height !== null && valid(height) ? Math.round(height) : null;
 	composerSize.set({ height: next });
 	clearTimeout(saving);
-	saving = setTimeout(() => (next === null ? forget(KEY) : keep(KEY, next)), 300);
+	saving = setTimeout(() => (next === null ? forget(KEY) : keep(KEY, next)), SAVE_REST_MS);
 }
 
 export function setComposerExpanded(expanded: boolean): void {
