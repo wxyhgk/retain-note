@@ -160,7 +160,7 @@ function User({ item, at }: { item: Extract<ConversationItem, { kind: 'user' }>;
 		...(told?.opinions ?? []).map((by) => ({ label: t('带上了 {by} 的意见', { by }), page: undefined })),
 	];
 	return (
-		<div className="ai-user" data-said={item.id}>
+		<div className="ai-user" data-said={item.id} data-motion-reveal-group="">
 			{(item.quotes ?? []).map((quote, at) => (
 				<Markdown key={at} className="ai-quote ai-user-quote" text={quote} />
 			))}
@@ -194,7 +194,7 @@ function User({ item, at }: { item: Extract<ConversationItem, { kind: 'user' }>;
 			{/* Said from the phone (the 助手's channels: server/notify/assistant.mjs); typed here, nothing. Right under what was said, before the actions shown on hover. */}
 			{item.via && <div className="ai-user-context ai-user-via" data-via={item.via}>{item.via === 'qq' ? t('来自手机 QQ') : item.via === 'telegram' ? t('来自 Telegram') : t('来自 {via}', { via: item.via })}</div>}
 			{/* Copied; or the conversation gone back to before it, it put back in the input to be changed and said again (a word said while it worked, only put back). */}
-			<div className="ai-message-actions ai-user-actions" data-slot="ai.user.actions">
+			<div className="ai-message-actions ai-user-actions" data-slot="ai.user.actions" data-motion-reveal="">
 				<SlotItems
 					name="ai.user.actions"
 					props={{ conversation: conversation?.id ?? null, item: item.id, text: item.text }}

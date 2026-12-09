@@ -153,13 +153,13 @@ button.ai-assistant-channel:hover { background: var(--retainnote-hover); color: 
 .ai-message-actions button:focus-visible { outline: 2px solid rgb(var(--gray)); outline-offset: -2px; }
 /* Under the bubble (OpenChamber's `h-8 pt-2`, its buttons `gap-1.5`): when, 回到这里, 复制 — in that order, as theirs
    (when, revert, copy); what plugins and 改装 put in after them. */
-.ai-user-actions { box-sizing: border-box; align-items: flex-start; gap: 6px; height: 32px; margin-top: -4px; padding-top: 8px; opacity: 0; transition: opacity 150ms var(--retainnote-ease); }
+/* Its coming out (after a resting pointer, not a pass) is common/motion.css's reveal on its `.ai-user` group. */
+.ai-user-actions { box-sizing: border-box; align-items: flex-start; gap: 6px; height: 32px; margin-top: -4px; padding-top: 8px; }
 .ai-user-actions > * { order: 3; }
 .ai-user-actions > [data-ui-id='ai.user.time'] { order: 0; }
 .ai-user-actions > [data-ui-id='ai.user.edit'] { order: 1; }
 .ai-user-actions > [data-ui-id='ai.user.copy'] { order: 2; }
-.ai-user:hover .ai-user-actions, .ai-user-actions:focus-within { opacity: 1; }
-@media (hover: none) { .ai-user-actions { opacity: 1; } }
+
 /* When it was said (Items.tsx SaidAt), by Copy: quiet; under an answer only as the pointer is on it (its row is always
    there under the latest). The whole date and time on hover. */
 .ai-message-time { display: inline-flex; flex: none; align-items: center; gap: 4px; height: 26px; padding: 0 6px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: default; }
