@@ -130,7 +130,6 @@ function Mode({ id, icon: Icon, label, selected, onClick }: { id: string; icon: 
 			role="tab"
 			type="button"
 			aria-selected={selected}
-			aria-label={label}
 			className={cn('relative flex h-7 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-sm px-2 outline-none transition-colors focus-visible:ring-1 focus-visible:ring-ring/35', selected ? 'text-foreground' : 'text-muted-foreground hover:text-foreground')}
 			onClick={onClick}
 		>
@@ -411,9 +410,9 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 			{/* 搜索, as Kettu's: one field at the column's top, opening ⌘K. Always there: in AI 问答 the column's own
 			    filter sits under the tabs, and hiding this one there would jump everything below it up. */}
 			<div className="px-2 pt-3">
-				<button id="open-search" type="button" aria-label={t('搜索')} className="flex h-9 w-full items-center gap-2 rounded-lg border border-border bg-background pr-2 pl-3 text-left text-(length:--retainnote-fs-ui) text-muted-foreground outline-none transition-colors hover:bg-(--retainnote-hover) focus-visible:ring-2 focus-visible:ring-ring/40" onClick={act.search}>
+				<button id="open-search" type="button" aria-haspopup="dialog" aria-keyshortcuts="Meta+K" aria-label={t('搜索或提问 ⌘K')} className="flex h-9 w-full items-center gap-2 rounded-lg border border-border bg-background pr-2 pl-3 text-left text-(length:--retainnote-fs-ui) text-muted-foreground outline-none transition-colors hover:bg-(--retainnote-hover) focus-visible:ring-2 focus-visible:ring-ring/40" onClick={act.search}>
 					<span className="min-w-0 flex-1 truncate">{t('搜索或提问')}</span>
-					<Kbd className="h-5 rounded-xs bg-(--retainnote-hover) px-1.5 text-(length:--retainnote-fs-caption) text-muted-foreground">⌘K</Kbd>
+					<Kbd aria-hidden className="h-5 rounded-xs bg-(--retainnote-hover) px-1.5 text-(length:--retainnote-fs-caption) text-muted-foreground">⌘K</Kbd>
 				</button>
 			</div>
 			{/* 按意思搜 indexing in the background (semantic-index.mjs): under the search it is for, while it goes on. */}
