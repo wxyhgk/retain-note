@@ -48,6 +48,21 @@ button.ai-assistant-channel:hover { background: var(--retainnote-hover); color: 
  * the space beside the rows is the list's, above them theirs (.ai-items-start).
  */
 .ai-transcript { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; outline: none; overscroll-behavior: contain; }
+/*
+ * More above (not at its start) or below (not at its end): an edge of the transcript fades into the ground it is on, 28px
+ * (Claude's ScrollFadeContainer.tsx), shown only at the edge with more beyond it (Transcript.tsx, scroll-fade.ts). Under
+ * the rail, the ↓ pill and the corner, which keep above it.
+ */
+.ai-log { --ai-fade-size: 28px; }
+.ai-log::before, .ai-log::after {
+	position: absolute; z-index: 1; right: 0; left: 0; height: var(--ai-fade-size);
+	pointer-events: none; content: ''; opacity: 0;
+	transition: opacity var(--retainnote-dur) var(--retainnote-ease);
+}
+.ai-log::before { top: 0; background: linear-gradient(var(--ai-log-bg, var(--surface)), transparent); }
+.ai-log::after { bottom: 0; background: linear-gradient(transparent, var(--ai-log-bg, var(--surface))); }
+.ai-log[data-fade-top]::before, .ai-log[data-fade-bottom]::after { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .ai-log::before, .ai-log::after { transition: none; } }
 .ai-empty { box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; min-height: 100%; padding: 16px 16px 8px; }
 .ai-empty[hidden] { display: none; }
 /*

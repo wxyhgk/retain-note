@@ -73,6 +73,10 @@ html[data-theme='dark'] {
 	transition: box-shadow var(--retainnote-dur-fast) var(--retainnote-ease);
 }
 html[data-theme='dark'] .ai-composer-box { background-image: linear-gradient(180deg, color-mix(in srgb, rgb(var(--gray-dark)) 1%, transparent), transparent 50%); }
+/* Pointed at: a shade more edge than at rest, less than while being typed in (its ring deepens then). */
+@media (hover: hover) {
+	.ai-composer-box:hover { box-shadow: var(--oc-elevation-raised), 0 0 0 0.5px var(--retainnote-line-strong); }
+}
 .ai-composer-box:focus-within { box-shadow: var(--oc-elevation-raised), 0 0 0 1px var(--retainnote-line-strong); }
 .ai-composer.is-dropping .ai-composer-box { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px rgb(var(--gray-dark)); }
 /* Its inside clipped to its corners (the rows' lines run to its edges), but not the grip on its top edge. */

@@ -11,6 +11,7 @@ import { Check, Copy, CornerUpLeft, MessagesSquare, MessageCircleQuestion, TextQ
 import { t } from '@blog/i18n/index.mjs';
 import { WIDGET_ASK, WIDGET_START, WIDGET_STATE, type WidgetAsk, type WidgetStart, type WidgetTold } from '@blog/kernel/widget-events.ts';
 import { cn, uiLayer } from '@retainnote/lib/utils';
+import { fadeEdges } from '../../common/scroll-fade';
 import type { AsideRecord, Conversation, ConversationItem } from '@blog/agent-protocol/conversation.ts';
 import { warmInline } from '../../api/conversations';
 import { Aside } from './Aside';
@@ -539,6 +540,21 @@ export function Transcript({ state, actions, digestHost = null }: { state: Panel
 	/** Kept at its end while it is read there (stick-to-end.ts; made below, once its list is). */
 	const sticking = useRef<ReturnType<typeof stickToEnd> | null>(null);
 	const takeScroller = useCallback((node: HTMLElement | Window | null) => setScroller(node instanceof HTMLElement ? node : null), []);
+	/** More above or below: the transcript's edges fade into the ground, as Claude's lists do (scroll-fade.ts). */
+	const markFade = useCallback((node: HTMLElement) => {
+		const log = root.current;
+		if (!log) return;
+		const edges = fadeEdges(node.scrollTop, node.scrollHeight, node.clientHeight);
+		log.toggleAttribute('data-fade-top', edges.top);
+		log.toggleAttribute('data-fade-bottom', edges.bottom);
+	}, []);
+	useEffect(() => {
+		if (!scroller) return;
+		markFade(scroller);
+		const observer = new ResizeObserver(() => markFade(scroller));
+		observer.observe(scroller);
+		return () => observer.disconnect();
+	}, [scroller, markFade]);
 	// Read once, as the list is made for a conversation (its key; once its items are there): not again as it grows.
 	// The place it was left at, looked for in its rows as they come (the first drawn after another is opened may still be
 	// the other's); not found within a few seconds, at its end as before.
@@ -874,6 +890,7 @@ export function Transcript({ state, actions, digestHost = null }: { state: Panel
 			}}
 			onScroll={(event) => {
 				const node = event.currentTarget as HTMLElement;
+				markFade(node);
 				keepReadingPlace(node);
 				lookPast();
 				if (node.scrollHeight - node.scrollTop - node.clientHeight > node.clientHeight) setFar((now) => now ?? { at: items.length });
