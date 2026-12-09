@@ -17,7 +17,7 @@ export function AssistantRow() {
 	const { conversation } = useStore(assistant);
 	const { unread } = useStore(inbox);
 	const shown = view === 'chat' && conversation !== null && chat === conversation;
-	const label = unread ? t('助手（{count} 条未读）', { count: unread }) : t('助手');
+	const label = t('助手');
 	return (
 		<div className="px-2 pt-3">
 			<Item
@@ -25,6 +25,7 @@ export function AssistantRow() {
 				icon={Bot}
 				aria-pressed={shown}
 				aria-label={label}
+				aria-description={unread ? t('{count} 条未读', { count: unread }) : undefined}
 				title={t('助手：和它说话，看全部通知')}
 				onClick={() => void openAssistant()}
 				end={unread > 0 ? <CountBadge id="assistant-unread" inline>{unread > 99 ? '99+' : unread}</CountBadge> : null}

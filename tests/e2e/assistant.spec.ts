@@ -48,7 +48,8 @@ test('助手: its row counts the notices not read; its page shows them as they c
 	await post(page, 'notify/test', {});
 	await post(page, 'notify/test', {});
 	await expect(page.locator('#assistant-unread')).toHaveText('2');
-	await expect(row).toHaveAttribute('aria-label', '助手（2 条未读）');
+	await expect(row).toHaveAttribute('aria-label', '助手');
+	await expect(row).toHaveAttribute('aria-description', '2 条未读');
 	// The server's inbox is kept from test to test: these two by their items.
 	const [second, first] = (await get(page, 'notices')).items as Array<{ id: string }>;
 

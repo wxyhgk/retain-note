@@ -191,7 +191,7 @@ export function TopBar({ siteTitle }: { siteTitle: string }) {
 				</IconButton>
 				{/* AI 问答: the panel's 对话记录, 新对话 and ···, put here by it as its title is. */}
 				<div id="chat-bar-actions" className="chat-bar-actions" data-host hidden={view !== 'chat' || managing} />
-				<IconButton id="toggle-side-panel" aria-pressed={panelOpen} aria-label={panelOpen ? t('收起右侧面板') : t('展开右侧面板')} title={t('文件与终端')} onClick={act.togglePanel}>
+				<IconButton id="toggle-side-panel" aria-pressed={panelOpen} aria-label={panelOpen ? t('收起右侧面板') : t('展开右侧面板')} title={panelOpen ? t('收起右侧面板') : t('展开右侧面板')} onClick={act.togglePanel}>
 					<PanelRight aria-hidden />
 				</IconButton>
 			</div>

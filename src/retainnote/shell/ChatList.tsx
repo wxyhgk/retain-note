@@ -676,7 +676,7 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 						setFocusRound((round) => round + 1);
 					}}
 				/>
-				<button id="chat-list-display" type="button" className={HEADER_BUTTON} title={t('显示方式')} aria-label={t('对话列表的显示方式')} onClick={(event) => displayMenu(event.currentTarget)}>
+				<button id="chat-list-display" type="button" className={HEADER_BUTTON} title={t('对话列表的显示方式')} aria-label={t('对话列表的显示方式')} onClick={(event) => displayMenu(event.currentTarget)}>
 					<Ellipsis aria-hidden className="size-4" />
 				</button>
 			</div>
@@ -686,7 +686,7 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 					id="new-chat"
 					type="button"
 					title={managedFolder && !managedFolder.archived ? t('在「{name}」里新建对话', { name: managedFolder.name }) : t('新建对话')}
-					aria-label={t('新建对话')}
+					aria-label={managedFolder && !managedFolder.archived ? t('在「{name}」里新建对话', { name: managedFolder.name }) : t('新建对话')}
 					className={cn('flex h-8 w-full flex-none items-center gap-2 rounded-md px-2 text-left text-(length:--retainnote-fs-ui) text-foreground outline-none select-none hover:bg-(--retainnote-hover)', FOCUS)}
 					onClick={() => act.newChat()}
 				>

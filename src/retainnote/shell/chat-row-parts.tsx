@@ -28,7 +28,7 @@ export function ActivityMark({ status, className }: { status: Activity; classNam
 	const { label, className: colour } = ACTIVITY[status];
 	const Icon = status === 'working' ? LoaderCircle : status === 'failed' ? CircleAlert : CircleCheck;
 	return (
-		<span data-status={status} aria-label={label()} title={label()} className={cn('chat-row-status inline-flex size-3 flex-none items-center justify-center', colour, className)}>
+		<span role="img" data-status={status} aria-label={label()} title={label()} className={cn('chat-row-status inline-flex size-3 flex-none items-center justify-center', colour, className)}>
 			<Icon aria-hidden className={cn('size-3', status === 'working' && 'animate-spin')} strokeWidth={2.25} />
 		</span>
 	);
@@ -41,7 +41,7 @@ export function WaitingMark({ status }: { status: 'approval' | 'input' }) {
 	const label = status === 'approval' ? t('等你批准') : t('等你回答');
 	const Icon = status === 'approval' ? ShieldAlert : CircleHelp;
 	return (
-		<span data-status={status} aria-label={label} title={label} className="chat-row-status inline-flex size-3 flex-none items-center text-(--retainnote-fox)">
+		<span role="img" data-status={status} aria-label={label} title={label} className="chat-row-status inline-flex size-3 flex-none items-center text-(--retainnote-fox)">
 			<Icon aria-hidden className="size-3" strokeWidth={2.25} />
 		</span>
 	);
@@ -49,7 +49,7 @@ export function WaitingMark({ status }: { status: 'approval' | 'input' }) {
 
 export function PinnedMark() {
 	return (
-		<span className="chat-row-pinned inline-flex flex-none items-center text-muted-foreground" aria-label={t('已置顶')} title={t('已置顶')}>
+		<span role="img" className="chat-row-pinned inline-flex flex-none items-center text-muted-foreground" aria-label={t('已置顶')} title={t('已置顶')}>
 			<Pin aria-hidden className="size-3" strokeWidth={2} />
 		</span>
 	);
@@ -83,8 +83,8 @@ export function ActivityDuration({ since, took, className }: { since?: number; t
 	const label = durationCompact(duration);
 	const description = running ? t('已做了 {duration}', { duration: label }) : t('上一轮用了 {duration}', { duration: label });
 	return (
-		<span className={cn('chat-row-duration flex-none text-(length:--retainnote-fs-caption) leading-none tabular-nums', running ? 'text-(--retainnote-fox)' : 'text-(--success)', className)} aria-label={description} title={description}>
-			{label}
+		<span role="img" className={cn('chat-row-duration flex-none text-(length:--retainnote-fs-caption) leading-none tabular-nums', running ? 'text-(--retainnote-fox)' : 'text-(--success)', className)} aria-label={description} title={description}>
+			<span aria-hidden>{label}</span>
 		</span>
 	);
 }
