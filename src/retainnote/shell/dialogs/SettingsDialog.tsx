@@ -6,7 +6,9 @@ import { cn } from '@retainnote/lib/utils';
 import { Button } from '@retainnote/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@retainnote/ui/dialog';
 import type { AiSettingsShown } from '../../api/client';
-import { AiGeneralCard, GoOnCard, useAgentsGeneral } from './AiGeneralSettings';
+import { appearance } from '../../common/appearance';
+import { useStore } from '../../common/store';
+import { AiGeneralCard, GoOnCard, useAgentsGeneral, type AgentsGeneral } from './AiGeneralSettings';
 import { openMemory } from './ask';
 import { BriefSettings } from './BriefSettings';
 import { ChatTidySettings } from './ChatTidySettings';
@@ -79,6 +81,20 @@ export function SettingsDialog({ section, plugins, models = null, why = '', done
 	const [query, setQuery] = useState('');
 	const [active, setActive] = useState(0);
 	const saved = useRef<AiSettingsShown | null>(null);
+	const agentsState = useAgentsGeneral(models);
+	const { theme: themeNow, textSize } = useStore(appearance);
+	const themeLabel = themeNow === 'dark' ? t('暗色') : themeNow === 'light' ? t('亮色') : t('跟随系统');
+	const defaultAgentName = agentsState.agents?.agents.find((entry) => entry.id === (agentsState.agents?.panelDefault ?? 'pi'))?.name ?? agentsState.agents?.panelDefault ?? 'pi';
+	const localeNow = typeof document !== 'undefined' ? document.documentElement.lang : '';
+	const localeLabel = localeNow.startsWith('en') ? t('English') : localeNow.startsWith('zh') ? t('中文') : localeNow;
+	const pageSubs: Record<SettingsPage, string> = {
+		general: `${themeLabel} · ${textSize}px`,
+		ai: defaultAgentName,
+		auto: t('记忆 · 整理 · 简报'),
+		connect: t('QQ · Telegram · 其他设备'),
+		plugins: t('每个插件一个开关'),
+		upkeep: t('文件 · 存储 · 出错记录'),
+	};
 	const found = findCards(query);
 	const searching = Boolean(query.trim());
 	const close = () => {
@@ -175,6 +191,7 @@ export function SettingsDialog({ section, plugins, models = null, why = '', done
 						<div className="flex min-h-0 flex-1 flex-col gap-0.5 max-[720px]:flex-row max-[720px]:overflow-x-auto">
 							{PAGES.map((each) => {
 								const Icon = PAGE_ICONS[each];
+								const dot = each === 'general' || (each === 'ai' && agentsState.agents);
 								return (
 									<button
 										key={each}
@@ -182,15 +199,19 @@ export function SettingsDialog({ section, plugins, models = null, why = '', done
 										data-section={each}
 										aria-current={each === page ? 'page' : undefined}
 										className={cn(
-											'flex h-8 flex-none items-center gap-2.5 rounded-sm px-2 text-left text-(length:--retainnote-fs-ui) text-foreground transition-colors duration-(--retainnote-dur-fast) hover:bg-(--retainnote-hover)',
+											'flex flex-none flex-col gap-0.5 rounded-sm px-2 py-1.5 text-left text-(length:--retainnote-fs-ui) text-foreground transition-colors duration-(--retainnote-dur-fast) hover:bg-(--retainnote-hover)',
 											each === page && 'bg-accent font-medium text-accent-foreground hover:bg-accent',
 											// 诊断, not a setting: at the foot.
 											each === 'upkeep' && 'mt-auto max-[720px]:mt-0',
 										)}
 										onClick={() => show(each)}
 									>
-										<Icon aria-hidden className={cn('size-(--retainnote-icon-md) text-muted-foreground', each === page && 'text-foreground')} />
-										{pageInfo(each).label}
+										<span className="flex items-center gap-2.5">
+											<Icon aria-hidden className={cn('size-(--retainnote-icon-md) flex-none text-muted-foreground', each === page && 'text-foreground')} />
+											{pageInfo(each).label}
+											{dot && <span aria-hidden className="ml-auto size-1.5 flex-none rounded-full bg-(--success)" />}
+										</span>
+										<span className="pl-[26px] text-(length:--retainnote-fs-caption) font-normal text-muted-foreground max-[720px]:hidden">{pageSubs[each]}</span>
 									</button>
 								);
 							})}
@@ -200,15 +221,30 @@ export function SettingsDialog({ section, plugins, models = null, why = '', done
 				{/* The AI page is two columns of its own (ModelsSettings.tsx): given the width the others leave as margins. */}
 				<section id={`settings-page-${page}`} data-page={page} className={cn('min-h-0 overflow-y-auto pt-8 pb-10 max-[720px]:px-4 max-[720px]:pt-4', page === 'ai' ? 'px-6' : 'px-6 sm:px-12')}>
 					<div className={cn('mx-auto grid gap-6', page === 'ai' ? 'max-w-[720px]' : 'max-w-[560px]')}>
-						{/* The page's name, what it is in ⓘ beside it (and told to a screen reader), not a line under it. */}
-						<header className="flex items-center gap-2 pr-6">
-							<PageIcon aria-hidden className="size-5 flex-none text-muted-foreground" />
-							<DialogTitle className="text-(length:--retainnote-fs-heading) font-semibold text-accent-foreground">{info.label}</DialogTitle>
-							<Hint text={info.description} />
-							<DialogDescription className="sr-only">{info.description}</DialogDescription>
-						</header>
+						<div>
+							<div className="flex items-center gap-2 pr-6">
+								<PageIcon aria-hidden className="size-5 flex-none text-muted-foreground" />
+								<DialogTitle className="text-(length:--retainnote-fs-heading) font-semibold text-accent-foreground">{info.label}</DialogTitle>
+							</div>
+							<DialogDescription className="mt-1.5 pl-[30px] text-(length:--retainnote-fs-caption) text-muted-foreground">{info.description}</DialogDescription>
+						</div>
+						{page === 'general' && (
+							<div className="flex flex-wrap gap-2" aria-label={t('当前状态')}>
+								{[
+									{ k: t('外观'), v: themeLabel },
+									{ k: t('正文字号'), v: `${textSize}px` },
+									{ k: t('语言'), v: localeLabel },
+									{ k: t('新对话默认'), v: defaultAgentName },
+								].map((chip) => (
+									<span key={chip.k} className="inline-flex items-center gap-1.5 rounded-full border border-border bg-(--retainnote-card) px-3 py-1 text-(length:--retainnote-fs-caption) text-muted-foreground">
+										{chip.k}
+										<b className="font-medium text-foreground">{chip.v}</b>
+									</span>
+								))}
+							</div>
+						)}
 						<PointedCard value={pointed}>
-							{page === 'general' && <GeneralPage models={models} plugins={plugins} onCheap={() => goTo({ id: 'cheap-model', page: 'auto' })} />}
+							{page === 'general' && <GeneralPage plugins={plugins} agents={agentsState} onCheap={() => goTo({ id: 'cheap-model', page: 'auto' })} />}
 							{page === 'ai' && (
 								<div id="settings-ai-models">
 									<ModelsSettings
@@ -254,8 +290,7 @@ export function SettingsDialog({ section, plugins, models = null, why = '', done
  * 通用: 语言 in a line; 外观; 编辑; AI (what is the same for all of them: 新对话默认用, 便宜的模型); 快捷键 folded; 打开文件 and
  * 重启后接着做 under 更多.
  */
-function GeneralPage({ models, plugins, onCheap }: { models: ModelsHost | null; plugins: PluginsHost | null; onCheap(): void }) {
-	const agents = useAgentsGeneral(models);
+function GeneralPage({ plugins, onCheap, agents }: { plugins: PluginsHost | null; onCheap(): void; agents: AgentsGeneral }) {
 	return (
 		<div className="grid gap-8">
 			<SettingsCard id="locale">

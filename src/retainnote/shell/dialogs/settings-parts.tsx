@@ -100,7 +100,7 @@ export function IconTile({ icon: Icon, className }: { icon: LucideIcon; classNam
 }
 
 /**
- * A card of a page: its icon, its name and ⓘ (what it is for), then what it sets. `id` is what it is opened at and
+ * A card of a page: its icon, its name and what it is for in a line under it, then what it sets. `id` is what it is opened at and
  * pointed at by (`data-settings-card`), and its old part's name where it was one: `#settings-<id>` as that part was.
  */
 export function SettingsCard({ id, icon, title, about, control, className, children }: { id: string; icon?: LucideIcon; title?: ReactNode; about?: ReactNode; control?: ReactNode; className?: string; children?: ReactNode }) {
@@ -110,10 +110,10 @@ export function SettingsCard({ id, icon, title, about, control, className, child
 				<header className="flex min-h-7 items-center gap-2.5">
 					{icon && <IconTile icon={icon} />}
 					{title && <h3 className="truncate text-(length:--retainnote-fs-ui) font-semibold text-accent-foreground">{title}</h3>}
-					<Hint text={about} className="-ml-1.5" />
 					{control && <div className="ml-auto flex-none">{control}</div>}
 				</header>
 			)}
+			{about && <p className="text-pretty text-(length:--retainnote-fs-caption) leading-relaxed text-muted-foreground">{about}</p>}
 			{children}
 		</section>
 	);
@@ -129,18 +129,16 @@ export function SettingsGroup({ id, className, children }: { id?: string; classN
 }
 
 /**
- * A setting in a row: its icon and a short name on the left, ⓘ for what it does, its control (a switch, a choice) on
- * the right; `more` under the name (how its last run went).
+ * A setting in a row: its icon and a short name on the left, what it does in a line under the name, its control (a
+ * switch, a choice) on the right; `more` under that (how its last run went).
  */
 export function SettingRow({ id, icon: Icon, title, about, more, className, children }: { id?: string; icon?: LucideIcon; title: ReactNode; about?: ReactNode; more?: ReactNode; className?: string; children?: ReactNode }) {
 	return (
 		<div id={id} className={cn('settings-row flex min-h-11 items-center gap-3 px-3 py-2', className)}>
 			{Icon && <Icon aria-hidden className="size-(--retainnote-icon-md) flex-none text-muted-foreground" />}
 			<div className="grid min-w-0 flex-1 gap-0.5">
-				<div className="flex min-w-0 items-center gap-1">
-					<span className="min-w-0 truncate text-(length:--retainnote-fs-ui) font-medium text-foreground">{title}</span>
-					<Hint text={about} />
-				</div>
+				<span className="min-w-0 truncate text-(length:--retainnote-fs-ui) font-medium text-foreground">{title}</span>
+				{about && <span className="text-pretty text-(length:--retainnote-fs-caption) leading-relaxed text-muted-foreground">{about}</span>}
 				{more}
 			</div>
 			{children && <div className="flex flex-none items-center gap-2">{children}</div>}
@@ -169,7 +167,7 @@ export function Fold({ id, label, cards = [], className, children }: { id: strin
 			<CollapsibleTrigger
 				type="button"
 				data-fold-trigger={id}
-				className="group -mx-2 flex h-7 w-fit items-center gap-1 rounded-sm px-2 text-(length:--retainnote-fs-caption) font-medium text-muted-foreground transition-colors duration-(--retainnote-dur-fast) hover:bg-(--retainnote-hover) hover:text-foreground"
+				className="group flex h-9 w-full items-center gap-2 rounded-lg border border-border bg-(--retainnote-card) px-3 text-left text-(length:--retainnote-fs-ui) font-medium text-muted-foreground transition-colors duration-(--retainnote-dur-fast) hover:text-foreground"
 			>
 				<ChevronRight aria-hidden className="size-3.5 transition-transform duration-(--retainnote-dur) group-data-[state=open]:rotate-90" />
 				{label ?? t('高级')}

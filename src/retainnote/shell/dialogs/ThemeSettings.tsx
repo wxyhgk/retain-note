@@ -105,6 +105,11 @@ export function ThemeSettings() {
 					</div>
 				</SettingRow>
 			</SettingsGroup>
+			<div className="rounded-lg border border-border bg-background p-4">
+				<p className="leading-(--retainnote-lh-text)" style={{ fontSize: size }}>
+					{t('用 B3LYP 算的一组构象，ΔG = ΔH − TΔS。这一行跟着上面选的字号变。')}
+				</p>
+			</div>
 		</div>
 	);
 }

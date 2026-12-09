@@ -75,10 +75,8 @@ test('简报和推荐: a brief made now from the day’s conversation, read here
 		// 每天简报: on by default; off and on again, kept.
 		const briefSwitch = shown.locator('#brief-on [role="switch"]');
 		await expect(briefSwitch).toHaveAttribute('aria-checked', 'true');
-		// The model it asks, in its ⓘ.
-		await shown.locator('#brief-on [data-hint]').hover();
-		await expect(page.locator('[data-slot="tooltip-content"]:not([data-state="closed"])')).toContainText('DeepSeek');
-		await page.mouse.move(0, 0);
+		// The model it asks, said under the switch's name.
+		await expect(shown.locator('#brief-on')).toContainText('DeepSeek');
 		await briefSwitch.click();
 		await expect(briefSwitch).toHaveAttribute('aria-checked', 'false');
 		expect(JSON.parse(readFileSync(settingsFile(), 'utf8')).dailyBrief.on).toBe(false);

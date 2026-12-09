@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react';
 import { Coins, RotateCcw, Sparkles, Star } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
-import { NativeSelect, NativeSelectOption } from '@retainnote/ui/native-select';
 import { Switch } from '@retainnote/ui/switch';
 import { listAgents, saveGoOnAfterRestart, savePanelDefault, type AgentsShown } from '../../api/client';
 import { CheapModelLine } from './CheapModelSettings';
 import { errorText, Status } from './Frame';
 import type { ModelsHost } from './ModelsSettings';
+import { AgentLogo } from '../../ai/logos/AgentLogo';
+import { cn } from '@retainnote/lib/utils';
 import { SettingRow, SettingsCard, SettingsGroup } from './settings-parts';
 
 // What is the same for every AI, on 设置 › 通用 (2026-12-03: it was a 「通用」 of its own under the AIs of 设置 › AI, a
@@ -16,7 +17,7 @@ import { SettingRow, SettingsCard, SettingsGroup } from './settings-parts';
 type Said = { text: string; error: boolean };
 
 /** What the two parts of the page below are given: the AIs, what was said of a save, the two saves. */
-type AgentsGeneral = { agents: AgentsShown | null; said: Said; chooseDefault(agent: string): Promise<void>; goOn(on: boolean): Promise<void> };
+export type AgentsGeneral = { agents: AgentsShown | null; said: Said; chooseDefault(agent: string): Promise<void>; goOn(on: boolean): Promise<void> };
 
 /** The AIs as the server says them, and what 新对话默认用 and 重启后接着做 save, for the two parts of the page below. */
 export function useAgentsGeneral(host: ModelsHost | null): AgentsGeneral {
@@ -57,16 +58,28 @@ export function AiGeneralCard({ state, onCheap }: { state: AgentsGeneral; onChea
 			<SettingsGroup>
 				<div id="agents-default" data-settings-card="agents-default">
 					<SettingRow icon={Star} title={t('新对话默认用')} about={t('点「新对话」、第一次打开 AI 面板时用哪个 AI。没选过时：OpenCode 打开着就用它（免费、不用登录），不然用 pi。')}>
-						<NativeSelect size="sm" className="w-36" aria-label={t('新对话默认用')} disabled={!agents} value={agents?.panelDefault ?? 'pi'} onChange={(event) => void chooseDefault(event.target.value)}>
-							<NativeSelectOption value="pi">pi</NativeSelectOption>
-							{(agents?.agents ?? [])
-								.filter((entry) => entry.on)
-								.map((entry) => (
-									<NativeSelectOption key={entry.id} value={entry.id}>
+						<div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t('新对话默认用')}>
+							{[{ id: 'pi', name: 'pi' }, ...(agents?.agents ?? []).filter((entry) => entry.on)].map((entry) => {
+								const current = (agents?.panelDefault ?? 'pi') === entry.id;
+								return (
+									<button
+										key={entry.id}
+										type="button"
+										role="radio"
+										aria-checked={current}
+										disabled={!agents}
+										onClick={() => void chooseDefault(entry.id)}
+										className={cn(
+											'flex min-w-[76px] flex-col items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-2 text-(length:--retainnote-fs-caption) text-muted-foreground transition-colors duration-(--retainnote-dur-fast) hover:bg-(--retainnote-hover) disabled:opacity-50',
+											current && 'border-foreground font-medium text-foreground shadow-sm',
+										)}
+									>
+										<AgentLogo id={entry.id} name={entry.name} className="text-[22px]" />
 										{entry.name}
-									</NativeSelectOption>
-								))}
-						</NativeSelect>
+									</button>
+								);
+							})}
+						</div>
 					</SettingRow>
 				</div>
 				{onCheap && (
