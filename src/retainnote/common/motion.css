@@ -40,3 +40,11 @@
 @media (prefers-reduced-motion: reduce) {
 	[data-motion-reveal] { transition-delay: 0ms !important; }
 }
+
+/*
+ * A phrase that grows (a time ticking, a count) in a seat of at least the width given (ui/PhraseSeat.tsx): what is beside
+ * it stays where it is until the phrase outgrows its seat. After Claude's TurnStatus.Phrases seat
+ * (docs/v5.11492.5/19-引导暂存与短语.md), which keeps the elapsed time from moving as its phrase changes.
+ */
+.rn-seat { display: inline-flex; justify-content: center; min-width: 0; }
+
