@@ -47,7 +47,7 @@ export const ICON_BUTTON =
  */
 export function CountBadge({ children, inline = false, ...props }: { children: ReactNode; inline?: boolean } & ComponentProps<'span'>) {
 	return (
-		<span {...props} className={cn('pointer-events-none grid h-4 min-w-4 place-items-center rounded-full bg-foreground px-1 text-(length:--retainnote-fs-caption) leading-none font-medium text-background tabular-nums', inline ? 'flex-none' : 'absolute -top-0.5 -right-0.5')}>
+		<span {...props} className={cn('pointer-events-none grid h-4 min-w-4 place-items-center rounded-full bg-(--retainnote-fill-2) px-1 text-(length:--retainnote-fs-caption) leading-none font-normal text-muted-foreground tabular-nums', inline ? 'flex-none' : 'absolute -top-0.5 -right-0.5')}>
 			{children}
 		</span>
 	);
