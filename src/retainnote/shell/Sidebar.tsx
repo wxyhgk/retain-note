@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
+import { motion } from 'motion/react';
 import { Blocks, ChevronDown, Eye, FolderUp, Newspaper, Upload, FileText, Globe, House, LayoutGrid, LayoutTemplate, Library, MessageCircle, Plus, Settings, SlidersHorizontal, SquarePen, StarOff, Table2, Trash2, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
@@ -7,7 +7,7 @@ import { cn } from '@retainnote/lib/utils';
 import { Button } from '@retainnote/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@retainnote/ui/dropdown-menu';
 import { Kbd } from '@retainnote/ui/kbd';
-import { SPRING } from '@retainnote/ui/motion';
+import { FADE_IN, SPRING } from '@retainnote/ui/motion';
 import { Tip } from '@retainnote/ui/tooltip';
 import { showContextMenu } from '../common/context-menu';
 import { toReview } from '../common/to-review';
@@ -145,11 +145,10 @@ function Mode({ id, controls, icon: Icon, label, selected, onClick }: { id: stri
 /**
  * One of the two lists in the middle of the column (the pages, the conversations). Switching goes straight to the
  * other list, no slide across: a slide over a long list takes as long as the list is long, repainting it all the way.
- * The one left is out of sight and of the keys at once; the one come to fades up in a moment (140ms), so the switch
- * lands without a hard cut. Both stay in the page.
+ * The one left is out of sight and of the keys at once; the one come to fades up in a moment (FADE_IN), so the
+ * switch lands without a hard cut. Both stay in the page.
  */
 function Pane({ id, labelledBy, shown, children }: { id: string; labelledBy: string; shown: boolean; children: ReactNode }) {
-	const reduce = useReducedMotion();
 	return (
 		<motion.div
 			id={id}
@@ -157,7 +156,7 @@ function Pane({ id, labelledBy, shown, children }: { id: string; labelledBy: str
 			aria-labelledby={labelledBy}
 			initial={false}
 			animate={shown ? { opacity: 1, y: 0 } : { opacity: 0, y: 4 }}
-			transition={{ duration: reduce ? 0 : 0.14, ease: [0.16, 1, 0.3, 1] }}
+			transition={FADE_IN}
 			inert={!shown}
 			className={cn('absolute inset-0 flex flex-col', !shown && 'pointer-events-none invisible')}
 		>
