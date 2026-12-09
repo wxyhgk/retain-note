@@ -1,0 +1,5 @@
+date,id,title,choice,alternatives,why
+2026-12-09,D1,是否整体换 Claude 皮肤,保留 Notion 暖灰，只借 Claude 的交互做法,整套换 CDS 配色与圆角,和现有 design.css 体系冲突；换皮收益低于结构改造
+2026-12-09,D2,输入框先做 dock 还是先换视觉,先落 dock 属性模型，再定折叠规则,先改 token 和配色,结构不稳时改视觉会反复返工
+2026-12-09,D3,开发记录怎么存,按月 CSV + 独立 decisions.csv,按天 CSV；Markdown devlog,按天会碎片化，难跨天筛选；CSV 好筛选、好统计、好 diff
+2026-12-09,D4,大改的顺序,dock → 滚动渐隐 → until-found → 再决定换色,直接整体重设计,设计方向未定时，先做可复用的结构和低风险视觉
