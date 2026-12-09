@@ -4,6 +4,7 @@ import { t } from '@blog/i18n/index.mjs';
 import type { TurnRecord, TurnUsage } from '@blog/agent-protocol/conversation.ts';
 import { Popover, PopoverContent, PopoverTrigger } from '@retainnote/ui/popover';
 import { Shimmer } from './Shimmer';
+import { PhraseSeat } from '../../ui/PhraseSeat';
 import { AgentLogo } from '../logos/AgentLogo';
 import type { SwitchLine } from './turn-layout';
 import { allTokens, cacheHitPercent, costText, durationParts, durationText, perSecond, promptTokens, shortTokens, turnWorked, wholeTokens, type DurationPart } from './turn-words';
@@ -51,7 +52,10 @@ export function RunningClock({ since, agent }: { since: number | null; agent?: {
 			{since !== null && (
 				<span className="ai-status-pill" role="status">
 					{agent && <AgentLogo id={agent.id} name={agent.name} className="ai-status-pill-logo" />}
-					<Shimmer className="ai-running-clock-words" text={t('正在做 · {time}', { time: durationText(Math.max(0, now - since)) })} active />
+					{/* The time ticking in a seat: the pill does not breathe wider as a digit is added (PhraseSeat.tsx). */}
+					<PhraseSeat width="13ch">
+						<Shimmer className="ai-running-clock-words" text={t('正在做 · {time}', { time: durationText(Math.max(0, now - since)) })} active />
+					</PhraseSeat>
 				</span>
 			)}
 		</div>

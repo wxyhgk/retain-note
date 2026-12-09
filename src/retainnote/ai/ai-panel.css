@@ -882,13 +882,13 @@ html[data-theme='dark'] .ai-input.math-editor .milkdown .ProseMirror .pm-math-pr
  */
 .ai-shimmer { position: relative; display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ai-shimmer-light { position: absolute; inset: 0; overflow: clip; pointer-events: none; user-select: none; }
-.ai-shimmer-window { position: absolute; inset: 0; overflow: hidden; color: rgb(var(--black)); -webkit-mask-image: linear-gradient(105deg, transparent 0%, #000 40% 60%, transparent 100%); mask-image: linear-gradient(105deg, transparent 0%, #000 40% 60%, transparent 100%); transform: translateX(-100%); animation: ai-shimmer-window 1.5s steps(48, end) 0.3s infinite; }
+.ai-shimmer-window { position: absolute; inset: 0; overflow: hidden; color: rgb(var(--black)); -webkit-mask-image: var(--retainnote-shimmer-mask); mask-image: var(--retainnote-shimmer-mask); transform: translateX(-100%); animation: ai-shimmer-window 1.5s steps(48, end) 0.3s infinite; }
 .ai-shimmer-copy { display: block; width: 100%; height: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transform: translateX(100%); animation: ai-shimmer-copy 1.5s steps(48, end) 0.3s infinite; }
 .ai-shimmer-copy::after { content: attr(data-text); }
 @keyframes ai-shimmer-window { 0% { transform: translateX(-100%); } 66.6667%, 100% { transform: translateX(100%); } }
 @keyframes ai-shimmer-copy { 0% { transform: translateX(100%); } 66.6667%, 100% { transform: translateX(-100%); } }
 /* Words drawn elsewhere than in React (a subagent's step, the inline AI's status): the same light, as their colour. */
-.ai-subagent-doing, .inline-ai.is-running .inline-ai-status { background: linear-gradient(105deg, rgb(var(--gray)) 0 40%, rgb(var(--black)) 50%, rgb(var(--gray)) 60% 100%) 100% 0 / 250% 100% no-repeat; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: ai-shimmer-sweep 1.5s steps(48, end) 0.3s infinite; }
+.ai-subagent-doing, .inline-ai.is-running .inline-ai-status { background: var(--retainnote-shimmer-ink) 100% 0 / 250% 100% no-repeat; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: ai-shimmer-sweep 1.5s steps(48, end) 0.3s infinite; }
 @keyframes ai-shimmer-sweep { 0% { background-position: 100% 0; } 66.6667%, 100% { background-position: 0 0; } }
 @media (prefers-reduced-motion: reduce) {
 	.ai-shimmer-light { display: none; }
