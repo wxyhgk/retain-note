@@ -18,7 +18,8 @@
     "retainnote:serve": "node src/retainnote/serve.mjs",
     "retainnote:restart-ai": "node src/retainnote/restart-ai.mjs",
     "retainnote:loop-delay": "node src/retainnote/loop-delay-report.mjs",
-    "i18n:strings": "node packages/i18n/strings.mjs"
+    "i18n:strings": "node packages/i18n/strings.mjs",
+    "devlog": "node scripts/devlog.mjs"
   },
   "dependencies": {
     "@agentclientprotocol/claude-agent-acp": "0.95.0",

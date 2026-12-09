@@ -1,0 +1,8 @@
+date,area,summary,why,change,commits,verify,status,next
+2026-12-08,docs/system-map,系统地图补完并核实,docs/system-map 是未提交的草稿，和当前代码脱节,docs/system-map/*；docs/README.md,09527a20;f9f379a5,相对链接 153 个失效 0；源码路径 795 处缺失 0；TS 1085、服务端 1014 通过,done,WKWebView、Electron、真实账号仍未验证
+2026-12-08,mini-apps,导入小程序的特权调用参数错位,approvePackageCall 是五参函数只传了四个，confirm 落进 currentArticle 的位置，确认框前就报错,panels/app-permissions.mjs；panels/mini-apps.ts；app-permissions.test.mjs,a14272a8;5091e92f,app-permissions 5/5；apps 30/30；改动文件 tsc 无错,done,导入→特权调用→确认这条真机路径未跑
+2026-12-08,repo,清理分支并手动合并写入来源重构,86 个分支、5 个合不进 main；写入来源要靠约 15 处调用各自记得包一层,blog-watcher.mjs；wiring/disk-changes.ts；api/http.ts；api/articles.ts,3d4ce562,TS 1086、服务端 1015 通过；远端只剩 main,done,浏览器 e2e 未跑；3 个 patch 等价分支已删
+2026-12-09,repo,建 GitHub 公开仓库并全量推送,想让项目公开，README 先标明仍在初步阶段,README.md；LICENSE,—,API 校验 86 个分支、14 个标签；milkdown 子模块提交已推到 fork,done,未设置 CI
+2026-12-09,mac-app,打包 RetainNote.app 并装上,想先在 Mac 上用起来,tools/retainnote-app/build.sh,—,进程启动；4321 返回 200；复用了已在跑的服务,done,代码改动后要重跑 build.sh
+2026-12-09,ai-panel/输入框,输入框上方的行收成一套 dock,状态、目标、排队、上下文叠起来最多六行，一打开占半屏；先落结构语义再定折叠规则,ComposerDock.tsx；composer-dock.ts；Composer.tsx；composer.css,e3cc79f3;2d4a476a;c5bf638c,composer-dock 2/2；ai-oc-composer e2e 4/4；改动文件 tsc 无错,done,还可以加目标折叠
+2026-12-09,ai-panel/对话区,上下边缘随滚动渐隐；输入框悬停加深,贴边是硬切线；输入框悬停没有任何反馈,Transcript.tsx；common/scroll-fade.ts；ai-panel.css；composer.css,9262a520;8de79a33,scroll-fade 1/1；ai-oc-transcript 3/3（含新增渐隐断言）,done,长对话和拖窄面板时再看一眼
