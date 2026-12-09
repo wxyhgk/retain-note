@@ -18,7 +18,7 @@ type Activity = Exclude<ChatStatus, 'approval' | 'input' | null>;
 
 // From OpenChamber: packages/ui/src/components/session/SessionActivityIndicator.tsx (adapted: lucide icons, our states)
 const ACTIVITY: Record<Activity, { label: () => string; className: string }> = {
-	working: { label: () => t('在做'), className: 'text-(--retainnote-series-1)' },
+	working: { label: () => t('在做'), className: 'text-(--retainnote-fox)' },
 	failed: { label: () => t('失败'), className: 'text-destructive' },
 	unseen: { label: () => t('做完了没看'), className: 'text-(--success)' },
 };
@@ -41,7 +41,7 @@ export function WaitingMark({ status }: { status: 'approval' | 'input' }) {
 	const label = status === 'approval' ? t('等你批准') : t('等你回答');
 	const Icon = status === 'approval' ? ShieldAlert : CircleHelp;
 	return (
-		<span data-status={status} aria-label={label} title={label} className="chat-row-status inline-flex size-3 flex-none items-center text-(--warning)">
+		<span data-status={status} aria-label={label} title={label} className="chat-row-status inline-flex size-3 flex-none items-center text-(--retainnote-fox)">
 			<Icon aria-hidden className="size-3" strokeWidth={2.25} />
 		</span>
 	);
@@ -83,7 +83,7 @@ export function ActivityDuration({ since, took, className }: { since?: number; t
 	const label = durationCompact(duration);
 	const description = running ? t('已做了 {duration}', { duration: label }) : t('上一轮用了 {duration}', { duration: label });
 	return (
-		<span className={cn('chat-row-duration flex-none text-(length:--retainnote-fs-caption) leading-none tabular-nums', running ? 'text-(--retainnote-series-1)' : 'text-(--success)', className)} aria-label={description} title={description}>
+		<span className={cn('chat-row-duration flex-none text-(length:--retainnote-fs-caption) leading-none tabular-nums', running ? 'text-(--retainnote-fox)' : 'text-(--success)', className)} aria-label={description} title={description}>
 			{label}
 		</span>
 	);
@@ -191,8 +191,8 @@ export function RowAction({ label, onClick, danger, children }: { label: string;
 export function ZoneHeader({ zone, title, count, collapsed, onToggle, hidden }: { zone: string; title: string; count?: number; collapsed: boolean; onToggle(): void; hidden?: ReactNode }) {
 	return (
 		<div className="chat-head relative flex-none" data-zone={zone}>
-			<button type="button" data-head={zone} onClick={onToggle} aria-expanded={!collapsed} className="group/zone flex w-full items-center gap-1 rounded-md py-1 ps-1.5 pe-3.5 text-start outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/40">
-				<span className="min-w-0 truncate text-(length:--retainnote-fs-ui) font-medium text-muted-foreground">{title}</span>
+			<button type="button" data-head={zone} onClick={onToggle} aria-expanded={!collapsed} className="group/zone flex w-full items-center gap-1 rounded-md py-1.5 ps-2 pe-3.5 text-start outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/40">
+				<span className="min-w-0 truncate text-(length:--retainnote-fs-caption) font-semibold text-muted-foreground">{title}</span>
 				{count !== undefined && <span className="chat-head-count text-(length:--retainnote-fs-caption) text-foreground tabular-nums">{count}</span>}
 				{collapsed ? <ChevronRight aria-hidden className="size-3.5 text-muted-foreground" /> : <ChevronDown aria-hidden className="size-3.5 text-muted-foreground opacity-0 group-hover/zone:opacity-100 group-focus-visible/zone:opacity-100" />}
 				{collapsed && hidden ? <span className="ms-0.5 inline-flex flex-none items-center">{hidden}</span> : null}
@@ -204,7 +204,7 @@ export function ZoneHeader({ zone, title, count, collapsed, onToggle, hidden }: 
 /** A day heading of 最近 (今天, 昨天, 12月3日): muted, small, lined up with the rows' titles; not a row (no focus, no drop). */
 export function DayHeading({ day }: { day: ChatDay }) {
 	return (
-		<div className="chat-day flex-none truncate pt-1 pe-2 pb-0.5 ps-[28px] text-(length:--retainnote-fs-caption) font-medium text-muted-foreground select-none" data-day={day.dayKey}>
+		<div className="chat-day flex-none truncate pt-2.5 pe-2 pb-1 ps-[28px] text-(length:--retainnote-fs-caption) font-medium text-muted-foreground select-none" data-day={day.dayKey}>
 			{dayLabel(day)}
 		</div>
 	);
@@ -222,8 +222,8 @@ export function ShowMore({ depth = 0, onClick, hidden, rowKey }: { depth?: numbe
 
 // From OpenChamber: packages/ui/src/components/session/SessionSearchInput.tsx (adapted: Enter opens the first found, ↓ goes into the list)
 
-const FIELD_CLASS = 'rounded-md border border-border bg-background';
-const QUIET_REST_CLASS = 'rounded-md border border-transparent hover:bg-(--retainnote-hover)';
+const FIELD_CLASS = 'rounded-lg border border-border bg-background';
+const QUIET_REST_CLASS = 'rounded-lg border border-border bg-background hover:bg-(--retainnote-hover)';
 
 /**
  * The search field over the list: at rest no field chrome (a search icon and its placeholder), focused or filled the
@@ -283,9 +283,9 @@ export function SearchInput({ id, value, onSearch, placeholder, label, inputRef,
 				event.preventDefault();
 				ref.current?.focus();
 			}}
-			className={cn('chat-search-field relative flex h-8 min-w-0 flex-1 cursor-text items-center gap-0.5 ps-7 pe-1 text-muted-foreground', atRest ? QUIET_REST_CLASS : FIELD_CLASS)}
+			className={cn('chat-search-field relative flex h-9 min-w-0 flex-1 cursor-text items-center gap-0.5 ps-8 pe-1 text-muted-foreground', atRest ? QUIET_REST_CLASS : FIELD_CLASS)}
 		>
-			<Search aria-hidden className="pointer-events-none absolute top-1/2 left-1.5 size-4 -translate-y-1/2" strokeWidth={1.75} />
+			<Search aria-hidden className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" strokeWidth={1.75} />
 			<input
 				id={id}
 				ref={ref}

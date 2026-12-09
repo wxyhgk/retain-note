@@ -12,7 +12,7 @@ import { openCustom, setPinned } from './sidebar-layout';
  * (`end`: a key, shown on hover); `href` makes it a link. A row of design.css's scale: 32px high, 6px round, its 14px
  * icon a quiet gray; hovered and chosen as every list's rows.
  */
-export const ROW = 'group/row h-8 w-full justify-start gap-2 rounded-sm px-2 has-[>svg]:px-2 text-(length:--retainnote-fs-body) font-normal text-foreground hover:bg-(--retainnote-hover) aria-pressed:bg-accent aria-pressed:text-accent-foreground aria-selected:bg-accent aria-selected:text-accent-foreground';
+export const ROW = 'group/row h-8 w-full justify-start gap-2 rounded-sm px-2 has-[>svg]:px-2 text-(length:--retainnote-fs-ui) font-normal text-foreground hover:bg-(--retainnote-hover) aria-pressed:bg-accent aria-pressed:text-accent-foreground aria-selected:bg-accent aria-selected:text-accent-foreground';
 
 export function Item({ icon: Icon, href, count, end, children, className, ...props }: { icon: LucideIcon; href?: string; count?: number; end?: ReactNode; children: ReactNode } & ComponentProps<'button'>) {
 	const look = cn(ROW, className);

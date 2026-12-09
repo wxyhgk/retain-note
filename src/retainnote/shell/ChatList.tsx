@@ -474,7 +474,7 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 					aria-label={row.count ? t('{name}（{count} 个对话）', { name: folder.name, count: row.count }) : folder.name}
 					title={row.path ? `${row.path} / ${folder.name}` : folder.name}
 					style={indent}
-					className={cn('chat-folder-row group/folder relative my-px flex min-h-7 flex-none cursor-pointer items-center gap-1.5 rounded-md py-1 pe-1 outline-none select-none', FOCUS, on ? 'bg-accent' : 'hover:bg-(--retainnote-hover)', isChosen && 'ring-1 ring-border ring-inset', naming && 'bg-(--retainnote-hover)', lit === key && dragged && LIT, dragged?.folders.includes(folder.id) && 'opacity-50')}
+					className={cn('chat-folder-row group/folder relative my-px flex min-h-[34px] flex-none cursor-pointer items-center gap-1.5 rounded-md py-1 pe-1 outline-none select-none', FOCUS, on ? 'bg-accent' : 'hover:bg-(--retainnote-hover)', isChosen && 'ring-1 ring-border ring-inset', naming && 'bg-(--retainnote-hover)', lit === key && dragged && LIT, dragged?.folders.includes(folder.id) && 'opacity-50')}
 				>
 					<div className={cn('flex min-w-0 flex-1 items-center gap-0.5', !naming && 'group-hover/folder:pe-20 group-focus-visible/folder:pe-20')}>
 						{/* The chevron opens it in place (OpenChamber's folders); a folder with nothing to show has none. */}
@@ -571,7 +571,7 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 				className={cn('chat-row group flex flex-none flex-col rounded-md outline-none select-none', FOCUS, chat.id === shown && 'active', holdsShown && 'holds-shown', dragged?.chats.includes(chat.id) && 'opacity-50')}
 			>
 				{/* Lit: those chosen (ringed, as OpenChamber's); none chosen, the one shown (or the one it was delegated from). */}
-				<div style={indent} className={cn('chat-row-box relative my-px flex items-center gap-1.5 rounded-md py-[5px] pe-2.5', on ? 'bg-accent' : 'hover:bg-(--retainnote-hover)', isChosen && 'ring-1 ring-border ring-inset', naming && 'bg-(--retainnote-hover)')}>
+				<div style={indent} className={cn('chat-row-box relative my-px flex items-center gap-1.5 rounded-md py-[6px] pe-2.5', on ? 'bg-accent' : 'hover:bg-(--retainnote-hover)', isChosen && 'ring-1 ring-border ring-inset', naming && 'bg-(--retainnote-hover)')}>
 					{/* Which AI it is with (as Vibex's list shows it), in the row's lead slot: small, in its own colours, its name on hover. */}
 					<span className="grid size-3.5 flex-none place-items-center">
 						<AgentLogo id={chat.agent.id} name={chat.agent.name} named className="chat-row-agent" />
@@ -580,14 +580,15 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 						<NameInput initial={chat.title || t('新对话')} label={t('对话的新名字')} className="chat-row-rename" onDone={(name) => renamed(row, name)} />
 					) : (
 						<div className={cn('@container relative flex w-full min-w-0 items-center gap-1', waiting ? '[--oc-actions-reserve:3.125rem]' : '[--oc-actions-reserve:1.75rem]')}>
-							{/* The title: strong while it needs the author (news, a question), a step down at rest (OpenChamber's three levels); faded under the hover actions. */}
-							<div className={cn('chat-row-title min-w-0 flex-1 truncate text-(length:--retainnote-fs-ui) leading-5', on || status === 'working' ? 'text-foreground' : waiting || status === 'unseen' ? 'font-semibold text-foreground' : 'oc-title-rest', 'group-hover:oc-actions-mask group-focus-visible:oc-actions-mask')}>
+							{/* The title: the ink at rest (as Kettu's rows), 600 while it needs the author (news, a question); faded under the hover actions. */}
+							<div className={cn('chat-row-title min-w-0 flex-1 truncate text-(length:--retainnote-fs-ui) leading-5 text-foreground', waiting || status === 'unseen' ? 'font-semibold' : '', 'group-hover:oc-actions-mask group-focus-visible:oc-actions-mask')}>
 								{chat.title || t('新对话')}
 							</div>
 							{/* What it is, at the end; covered by the hover actions (gone under them in one step, no fade). */}
 							<span className="chat-row-meta ms-auto flex flex-none items-center gap-1 group-hover:opacity-0 group-focus-visible:opacity-0">
 								{byAi && (
-									<span className="chat-row-ai flex-none rounded-xs bg-accent px-1 text-(length:--retainnote-fs-caption) leading-4 text-muted-foreground" title={t('AI 放到这里的。右键可以撤销')}>
+									<span className="chat-row-ai flex flex-none items-center gap-1 text-(length:--retainnote-fs-caption) leading-4 text-muted-foreground" title={t('AI 放到这里的。右键可以撤销')}>
+										<span aria-hidden className="size-1 rounded-full bg-(--retainnote-fox)" />
 										{t('AI 放的')}
 									</span>
 								)}
@@ -652,7 +653,7 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 	const nothingFound = filtering && !found?.folders.length && !found?.chats.length;
 	return (
 		<>
-			{/* The header row (OpenChamber's SidebarHeader): the search field first, taking the rest of the row; ＋; the display menu. */}
+			{/* The header row (Kettu's sidebar): the search field first, taking the rest of the row; the display menu. */}
 			<div className="chat-search flex flex-none items-center gap-0.5 px-2 pt-2 pb-1" hidden={hidden}>
 				<SearchInput
 					id="chat-filter"
@@ -676,11 +677,22 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 						setFocusRound((round) => round + 1);
 					}}
 				/>
-				<button id="new-chat" type="button" className={HEADER_BUTTON} title={managedFolder && !managedFolder.archived ? t('在「{name}」里新建对话', { name: managedFolder.name }) : t('新建对话')} aria-label={t('新建对话')} onClick={() => act.newChat()}>
-					<Plus aria-hidden className="size-4" />
-				</button>
 				<button id="chat-list-display" type="button" className={HEADER_BUTTON} title={t('显示方式')} aria-label={t('对话列表的显示方式')} onClick={(event) => displayMenu(event.currentTarget)}>
 					<Ellipsis aria-hidden className="size-4" />
+				</button>
+			</div>
+			{/* 新建对话: a row as Kettu's New session, under the search. */}
+			<div className="px-2 pb-1" hidden={hidden}>
+				<button
+					id="new-chat"
+					type="button"
+					title={managedFolder && !managedFolder.archived ? t('在「{name}」里新建对话', { name: managedFolder.name }) : t('新建对话')}
+					aria-label={t('新建对话')}
+					className={cn('flex h-8 w-full flex-none items-center gap-2 rounded-md px-2 text-left text-(length:--retainnote-fs-ui) text-foreground outline-none select-none hover:bg-(--retainnote-hover)', FOCUS)}
+					onClick={() => act.newChat()}
+				>
+					<Plus aria-hidden className="size-4 flex-none text-muted-foreground" strokeWidth={1.75} />
+					<span className="min-w-0 flex-1 truncate">{t('新建对话')}</span>
 				</button>
 			</div>
 			<nav
@@ -699,7 +711,7 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 					{rows.map((row, at) =>
 						// The widest gap above a zone that follows another (OpenChamber: 16px; 12 here, the column is narrower).
 						row.kind === 'head' && at > 0 ? (
-							<div key={row.key} className="pt-3">
+							<div key={row.key} className="pt-5">
 								{line(row)}
 							</div>
 						) : (
@@ -737,10 +749,10 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 					type="button"
 					aria-pressed={Boolean(chatManage)}
 					title={t('对话管理（⌘⇧O）')}
-					className={cn('relative flex h-8 w-full flex-none items-center gap-2 rounded-md px-2 text-left text-(length:--retainnote-fs-ui) text-muted-foreground outline-none select-none hover:bg-(--retainnote-hover) hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground', FOCUS)}
+					className={cn('relative flex h-7 w-full flex-none items-center gap-2 rounded-md px-2 text-left text-(length:--retainnote-fs-caption) text-muted-foreground outline-none select-none hover:bg-(--retainnote-hover) hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground', FOCUS)}
 					onClick={() => act.manageChats({})}
 				>
-					<Folders aria-hidden className="size-4 flex-none" strokeWidth={1.75} />
+					<Folders aria-hidden className="size-3.5 flex-none" strokeWidth={1.75} />
 					<span className="min-w-0 flex-1 truncate">{t('对话管理')}</span>
 					{total > 0 && <span className="chat-manager-count text-(length:--retainnote-fs-caption) tabular-nums">{total}</span>}
 					<ChevronRight aria-hidden className="size-3.5 flex-none opacity-70" />

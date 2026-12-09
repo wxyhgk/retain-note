@@ -208,6 +208,68 @@ html:root[data-theme='dark'] {
 	--retainnote-heat-4: #84b9f3;
 }
 
+/*
+ * Kettu's two panels (third_party/Kettu, AGPL-3.0; its author allows copying): a neutral gray sidebar, white sheets,
+ * hairlines of 6–10% black, cooler inks than the editor's warm ones, and the fox (#f2581b) for what runs or waits. Only
+ * the left column and the AI panes take them; the editor, the articles and the pop-ups keep design.css's own.
+ */
+.article-sidebar,
+.ai-pane {
+	--black: 31, 31, 31;
+	--gray-dark: 56, 56, 56;
+	--gray: 104, 104, 104;
+	--gray-light: 240, 240, 240;
+	--surface: #ffffff;
+	--surface-soft: #f8f8f8;
+	--surface-hover: #f4f4f5;
+	--retainnote-fill: rgb(0 0 0 / 4%);
+	--retainnote-fill-2: rgb(0 0 0 / 6%);
+	--retainnote-fill-3: rgb(0 0 0 / 10%);
+	--retainnote-hairline: rgb(0 0 0 / 9%);
+	--retainnote-line: rgb(0 0 0 / 9%);
+	--retainnote-line-strong: rgb(0 0 0 / 16%);
+	--retainnote-card: rgb(0 0 0 / 3%);
+	--retainnote-sidebar: #f8f8f8;
+	--retainnote-fox: #f2581b;
+	--retainnote-shadow-sm: 0 0 0 0.5px rgb(0 0 0 / 8%), 0 1px 2px rgb(0 0 0 / 4%);
+	--retainnote-shadow-pop: 0 0 0 0.5px rgb(0 0 0 / 10%), 0 6px 16px -6px rgb(0 0 0 / 20%);
+}
+html[data-theme='dark'] .article-sidebar {
+	--black: 245, 245, 247;
+	--gray-dark: 233, 233, 235;
+	--gray: 158, 158, 162;
+	--gray-light: 44, 44, 48;
+	--surface: #212124;
+	--surface-soft: #0e0e10;
+	--surface-hover: #2a2a2e;
+	--retainnote-fill: rgb(255 255 255 / 5.5%);
+	--retainnote-fill-2: rgb(255 255 255 / 8.5%);
+	--retainnote-fill-3: rgb(255 255 255 / 13%);
+	--retainnote-hairline: rgb(255 255 255 / 9.4%);
+	--retainnote-line: rgb(255 255 255 / 9.4%);
+	--retainnote-line-strong: rgb(255 255 255 / 16%);
+	--retainnote-card: rgb(255 255 255 / 3%);
+	--retainnote-sidebar: #0e0e10;
+	--retainnote-fox: #ff6a2b;
+}
+html[data-theme='dark'] .ai-pane {
+	--black: 245, 245, 247;
+	--gray-dark: 233, 233, 235;
+	--gray: 158, 158, 162;
+	--gray-light: 44, 44, 48;
+	--surface: #141416;
+	--surface-soft: #212124;
+	--surface-hover: #2a2a2e;
+	--retainnote-fill: rgb(255 255 255 / 5.5%);
+	--retainnote-fill-2: rgb(255 255 255 / 8.5%);
+	--retainnote-fill-3: rgb(255 255 255 / 13%);
+	--retainnote-hairline: rgb(255 255 255 / 9.4%);
+	--retainnote-line: rgb(255 255 255 / 9.4%);
+	--retainnote-line-strong: rgb(255 255 255 / 16%);
+	--retainnote-card: rgb(255 255 255 / 3%);
+	--retainnote-fox: #ff6a2b;
+}
+
 /* Inter with the system's Chinese, cut for its size (a large title in the display cut), as the system draws it. */
 html:root body {
 	font-family: var(--font-text);

@@ -2,8 +2,8 @@
  * tree (article-list.ts). Its rows as the column's others (SidebarButtons.tsx ROW, ChatList.tsx): design.css's scale,
  * 8px in from the column's edge, 32px high, 6px round, a 14px icon, 16px further in a level. */
 #article-list { flex: 1; padding: 1px 8px 32px; overflow-y: auto; }
-#article-list .page-list { display: grid; gap: 1px; }
-#article-list .page-row { display: grid; grid-template-columns: var(--retainnote-icon-sm) minmax(0, 1fr) auto auto; align-items: center; gap: 8px; width: 100%; min-height: var(--retainnote-h-md); padding: 0 8px; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray-dark)); font: inherit; text-align: left; cursor: pointer; }
+#article-list .page-list { display: grid; gap: 2px; }
+#article-list .page-row { display: grid; grid-template-columns: var(--retainnote-icon-sm) minmax(0, 1fr) auto auto; align-items: center; gap: 8px; width: 100%; min-height: 34px; padding: 0 8px; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray-dark)); font: inherit; text-align: left; cursor: pointer; }
 #article-list .page-row:hover { background: var(--retainnote-hover); }
 #article-list .page-row.active { background: var(--retainnote-selected); }
 /* Folded, the page open under it (a database's row opened from its table). */
@@ -54,7 +54,7 @@
 #article-list .page-git.is-new { color: rgb(var(--gray)); }
 #article-list .page-icon.is-emoji { font-size: var(--retainnote-fs-body); line-height: 1; text-align: center; }
 #article-list .page-count { color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; }
-#article-list .page-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--retainnote-fs-body); font-weight: 400; color: rgb(var(--gray-dark)); }
+#article-list .page-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--retainnote-fs-ui); font-weight: 400; color: rgb(var(--gray-dark)); }
 /* The page open: its row a shade darker, its title a little stronger (Notion's 500, not bold). */
 #article-list .page-row.active .page-title { color: rgb(var(--black)); font-weight: 500; }
 #article-list .article-list-empty { margin: 28px 12px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); line-height: var(--retainnote-lh-text); text-align: center; }

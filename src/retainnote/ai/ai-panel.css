@@ -81,20 +81,20 @@ button.ai-assistant-channel:hover { background: var(--retainnote-hover); color: 
 	.ai-skeleton-said, .ai-skeleton-line { animation: none; }
 }
 .ai-items { padding-right: 16px; padding-left: 16px; }
+/* AI 问答, the middle: Kettu's page gutters (28) and a quieter measure than a whole window's. */
+.ai-pane.is-full .ai-items { padding: 28px 28px 8px; }
 /* Each row lays out its own (an author's words to the right); the space between rows theirs, measured with them. */
-.ai-row { display: flex; flex-direction: column; padding-bottom: 12px; }
+.ai-row { display: flex; flex-direction: column; padding-bottom: 20px; }
 .ai-items-start { min-height: 16px; }
 /* The 要点 at the conversation's start (DigestCard.tsx): scrolled away with it, the first row under it. */
 .ai-items-start > .ai-digest { margin-top: 12px; margin-bottom: 12px; }
 .ai-items-start > .ai-digest-hint { margin-top: 12px; margin-bottom: 8px; }
 
-/* What the author said, as OpenChamber draws a prompt (ChatMessage.tsx, message/body/UserMessageBody.tsx; MIT,
-   THIRD_PARTY_NOTICES.md): a bubble at the right, 85% wide at most, rounded but for its corner at the bottom right, a
-   faint edge; 16px above it (pt-4); its actions under it on hover, in a row 32px high. The bubble the ink's fill (their
-   --chat-user-message-bg, the theme's elevated surface), not a colour. */
-.ai-user { display: flex; justify-content: flex-end; padding-top: 12px; }
-.ai-bubble { max-width: 85%; padding: 10px 16px; border: 1px solid rgba(var(--black), 0.05); border-radius: var(--retainnote-radius-xl) var(--retainnote-radius-xl) var(--retainnote-radius-sm) var(--retainnote-radius-xl); background: var(--retainnote-selected); color: rgba(var(--gray-dark), 0.9); font-size: var(--retainnote-fs-body); line-height: 1.625; overflow-wrap: anywhere; }
-.ai-pane.is-full .ai-bubble { padding: 12px 20px; }
+/* What the author said, as Kettu draws a prompt: a bubble at the right, 80% wide at most (70% in AI 问答), rounded 12px
+   on every corner, a 4% ink fill and no edge; 20px above it; its actions under it on hover, in a row 32px high. */
+.ai-user { display: flex; justify-content: flex-end; padding-top: 20px; }
+.ai-bubble { max-width: 80%; padding: 10px 14px; border: 0; border-radius: var(--retainnote-radius-lg); background: var(--retainnote-fill); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-body); line-height: 1.6; overflow-wrap: anywhere; }
+.ai-pane.is-full .ai-bubble { max-width: 70%; padding: 12px 16px; }
 /* What was said, drawn from its Markdown: its lines as they were written. */
 .ai-bubble p { margin: 0; white-space: pre-wrap; }
 /* Not `> * + *`: a rule whose last part is `* + *` makes the browser style again, whenever anything anywhere is put in
