@@ -95,7 +95,7 @@ export const ReplyView = memo(function ReplyView({ reply, pictures, onToggle }: 
 			requestAnimationFrame(() => {
 				const within = turnRef.current?.closest('.ai-transcript') ?? turnRef.current;
 				const found = within?.querySelectorAll(`[data-step-key="${CSS.escape(failureKey)}"]`);
-				found?.[found.length - 1]?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+				found?.[found.length - 1]?.scrollIntoView({ block: 'center' });
 			}),
 		);
 	}, [failureKey, turnRows, open, onToggle]);
