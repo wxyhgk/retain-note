@@ -121,6 +121,13 @@ html:root {
 	--retainnote-reveal-in: 120ms;
 	--retainnote-reveal-out: 60ms;
 	--retainnote-reveal-delay: 100ms;
+	/*
+	 * A light passing over words (Shimmer.tsx): a bell of nine stops whose peak is at 50%, not a band with hard ends (its
+	 * ends are the ink, so only "it brightened" is seen; Claude's ShimmerText, docs/v5.11492.5/20). The mask is what the
+	 * window crossing the words lets through; the ink is the words' own tint under it.
+	 */
+	--retainnote-shimmer-mask: linear-gradient(105deg, transparent 37.5%, rgb(0 0 0 / 0.16) 41%, rgb(0 0 0 / 0.46) 44%, rgb(0 0 0 / 0.83) 47%, #000 50%, rgb(0 0 0 / 0.83) 53%, rgb(0 0 0 / 0.46) 56%, rgb(0 0 0 / 0.16) 59%, transparent 62.5%);
+	--retainnote-shimmer-ink: linear-gradient(105deg, rgb(var(--gray)) 37.5%, color-mix(in srgb, rgb(var(--black)) 16%, rgb(var(--gray))) 41%, color-mix(in srgb, rgb(var(--black)) 46%, rgb(var(--gray))) 44%, color-mix(in srgb, rgb(var(--black)) 83%, rgb(var(--gray))) 47%, rgb(var(--black)) 50%, color-mix(in srgb, rgb(var(--black)) 83%, rgb(var(--gray))) 53%, color-mix(in srgb, rgb(var(--black)) 46%, rgb(var(--gray))) 56%, color-mix(in srgb, rgb(var(--black)) 16%, rgb(var(--gray))) 59%, rgb(var(--gray)) 62.5%);
 
 	/*
 	 * Charts (设置 › AI › 用量): a series' colour, by its place (its AI's or model's, kept whatever is filtered), the
