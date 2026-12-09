@@ -6,3 +6,4 @@ date,area,summary,why,change,commits,verify,status,next
 2026-12-09,mac-app,打包 RetainNote.app 并装上,想先在 Mac 上用起来,tools/retainnote-app/build.sh,—,进程启动；4321 返回 200；复用了已在跑的服务,done,代码改动后要重跑 build.sh
 2026-12-09,ai-panel/输入框,输入框上方的行收成一套 dock,状态、目标、排队、上下文叠起来最多六行，一打开占半屏；先落结构语义再定折叠规则,ComposerDock.tsx；composer-dock.ts；Composer.tsx；composer.css,e3cc79f3;2d4a476a;c5bf638c,composer-dock 2/2；ai-oc-composer e2e 4/4；改动文件 tsc 无错,done,还可以加目标折叠
 2026-12-09,ai-panel/对话区,上下边缘随滚动渐隐；输入框悬停加深,贴边是硬切线；输入框悬停没有任何反馈,Transcript.tsx；common/scroll-fade.ts；ai-panel.css；composer.css,9262a520;8de79a33,scroll-fade 1/1；ai-oc-transcript 3/3（含新增渐隐断言）,done,长对话和拖窄面板时再看一眼
+2026-12-09,ai-panel/输入框,对话区渐隐盖住了输入框的上边线,输入框 0.5px 的外圈有一半落在对话区最后一个像素行里，离开底部时那条渐隐把上边线整条盖掉，2x 屏上直接消失,ai-panel/panel/composer.css,36cd0c88,2x 截图对比：修前上边线缺失、修后完整；改动只涉及层叠顺序,done,
