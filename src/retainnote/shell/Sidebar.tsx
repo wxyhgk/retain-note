@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
-import { motion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 import { Blocks, ChevronDown, Eye, FolderUp, Newspaper, Upload, FileText, Globe, House, LayoutGrid, LayoutTemplate, Library, MessageCircle, Plus, Settings, SlidersHorizontal, SquarePen, StarOff, Table2, Trash2, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
@@ -145,13 +145,24 @@ function Mode({ id, controls, icon: Icon, label, selected, onClick }: { id: stri
 /**
  * One of the two lists in the middle of the column (the pages, the conversations). Switching goes straight to the
  * other list, no slide across: a slide over a long list takes as long as the list is long, repainting it all the way.
- * Both stay in the page; the one not shown is out of sight and of the keys at once.
+ * The one left is out of sight and of the keys at once; the one come to fades up in a moment (140ms), so the switch
+ * lands without a hard cut. Both stay in the page.
  */
 function Pane({ id, labelledBy, shown, children }: { id: string; labelledBy: string; shown: boolean; children: ReactNode }) {
+	const reduce = useReducedMotion();
 	return (
-		<div id={id} role="tabpanel" aria-labelledby={labelledBy} inert={!shown} className={cn('absolute inset-0 flex flex-col', !shown && 'pointer-events-none invisible')}>
+		<motion.div
+			id={id}
+			role="tabpanel"
+			aria-labelledby={labelledBy}
+			initial={false}
+			animate={shown ? { opacity: 1, y: 0 } : { opacity: 0, y: 4 }}
+			transition={{ duration: reduce ? 0 : 0.14, ease: [0.16, 1, 0.3, 1] }}
+			inert={!shown}
+			className={cn('absolute inset-0 flex flex-col', !shown && 'pointer-events-none invisible')}
+		>
 			{children}
-		</div>
+		</motion.div>
 	);
 }
 

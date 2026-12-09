@@ -95,7 +95,12 @@ export const ReplyView = memo(function ReplyView({ reply, pictures, onToggle }: 
 			requestAnimationFrame(() => {
 				const within = turnRef.current?.closest('.ai-transcript') ?? turnRef.current;
 				const found = within?.querySelectorAll(`[data-step-key="${CSS.escape(failureKey)}"]`);
-				found?.[found.length - 1]?.scrollIntoView({ block: 'center' });
+				const target = found?.[found.length - 1];
+				if (target) {
+					const frame = (within as HTMLElement).closest('.ai-transcript') as HTMLElement | null;
+					const far = frame ? Math.abs(target.getBoundingClientRect().top - frame.getBoundingClientRect().top) > frame.clientHeight * 2 : false;
+					target.scrollIntoView({ block: 'center', behavior: far ? 'auto' : 'smooth' });
+				}
 			}),
 		);
 	}, [failureKey, turnRows, open, onToggle]);
