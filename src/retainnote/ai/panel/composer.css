@@ -58,7 +58,12 @@ html[data-theme='dark'] {
 /* ---------------------------------------------------------------------------------------------------------------------
  * The column (ChatInput.tsx's form, `pt-0 pb-4`; the column's side padding): the docks over the box, the box.
  */
-.ai-composer { position: relative; flex: none; display: flex; flex-direction: column; padding: 0 12px 12px; }
+/*
+ * Kept above the transcript's edge fades (ai-panel.css `.ai-log::before/::after`): the box's 0.5px ring lies half outside
+ * it, in the transcript's last pixel row, so a fade painted there wipes the box's top line as the conversation is
+ * scrolled away from its end (at 2x it goes altogether).
+ */
+.ai-composer { position: relative; z-index: 2; flex: none; display: flex; flex-direction: column; padding: 0 12px 12px; }
 .ai-composer-frame { position: relative; }
 
 /*
