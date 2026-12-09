@@ -132,6 +132,9 @@ test('the navigator: ticks at the top right; pointed at, the list of what was sa
 	await list.locator('.ai-rail-mark').first().click();
 	await expect(pane(page).locator('.ai-user[data-said].is-flashed')).toHaveText(/第一句/u);
 	await expect(list).toHaveCount(0);
+	// Away from the end: more below to fade.
+	const logEl = pane(page).locator('.ai-log');
+	await expect(logEl).toHaveAttribute('data-fade-bottom', '');
 	// Away from the end: ↓ in a pill, over the middle of the column's foot; back to the end, gone.
 	const pill = pane(page).locator('.ai-latest-pill');
 	await expect(pill).toBeVisible();
@@ -140,6 +143,9 @@ test('the navigator: ticks at the top right; pointed at, the list of what was sa
 	expect(Math.abs(pillBox.x + pillBox.width / 2 - (log.x + log.width / 2))).toBeLessThan(24);
 	await pill.locator('.ai-latest').click();
 	await expect(pill).toHaveCount(0);
+	// At its end: more above fades, nothing below.
+	await expect(logEl).toHaveAttribute('data-fade-top', '');
+	await expect(logEl).not.toHaveAttribute('data-fade-bottom', '');
 	// Opened by the keys too: a click, ↑ ↓, ↩.
 	await rail.locator('.ai-rail-ticks').click();
 	await page.keyboard.press('ArrowUp');
