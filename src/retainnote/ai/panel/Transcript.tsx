@@ -211,6 +211,11 @@ const TO_END_FOR = 3000;
 const AT_END = { index: 'LAST', align: 'end' } as const;
 /** A conversation opened again: how many frames the row it was read at is waited for (not on the page by then, let be). */
 const SETTLE_WAIT = 120;
+/** A jumped-to row's highlight: waited for this long (ms, while the list settles), then kept this long (ms). */
+const FLASH_DELAY = 400;
+const FLASH_FOR = 2400;
+/** Reading place kept this long (ms) after the last scroll: a debounce, not a reading of where it rested. */
+const PLACE_SAVE_AFTER = 250;
 /*
  * What react-virtuoso is given, the same at each render (the conversation is drawn again as it is scrolled, as each word
  * comes, as its scroller is taken): given anew as it opened a long conversation, its rows were drawn 200 ms later.
@@ -653,7 +658,7 @@ export function Transcript({ state, actions, digestHost = null }: { state: Panel
 			const top = atEnd ? null : topRowOf(node);
 			const row = top ? rows[top.index] : undefined;
 			keepPlace(id, row && top ? { row: rowKey(row), offset: top.offset, count: items.length } : null);
-		}, 250);
+		}, PLACE_SAVE_AFTER);
 	}
 	useEffect(() => (scroller ? preserveReadingPosition(scroller, () => !restoring.current && scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight > NEAR_END) : undefined), [scroller]);
 
@@ -681,8 +686,8 @@ export function Transcript({ state, actions, digestHost = null }: { state: Panel
 		const start = setTimeout(() => {
 			observer.observe(log, { childList: true, subtree: true, attributeFilter: ['class'] });
 			flash();
-		}, 400);
-		const stop = setTimeout(() => stopFlash.current?.(), 2400);
+		}, FLASH_DELAY);
+		const stop = setTimeout(() => stopFlash.current?.(), FLASH_FOR);
 		stopFlash.current = () => {
 			clearTimeout(start);
 			clearTimeout(stop);

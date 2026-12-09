@@ -14,6 +14,7 @@ import { useFileLines } from '../code-highlight';
 import { OFFICE_PREVIEW_LIMIT, type DocumentFailure } from '@blog/office/bytes.ts';
 import { SheetView } from './SheetView';
 import { WordView } from './WordView';
+import { COPIED_FOR } from './copy-button';
 import { Diff, Markdown, useItems } from './item-base';
 import { backFileView, closeFileView, fileRoots, fileView, isOutside, openFileView, parseFileRef, shownPath, type FileLines, type FileRequest } from './file-view-state';
 import type { PanelState } from './panel-state';
@@ -283,7 +284,7 @@ const FileBody = memo(function FileBody({ request, depth, roots }: { request: Fi
 	const copyPath = async () => {
 		if (!(await actions.copy(file?.path ?? request.path, null))) return;
 		setCopied(true);
-		window.setTimeout(() => setCopied(false), 1500);
+		window.setTimeout(() => setCopied(false), COPIED_FOR);
 	};
 	const reveal = () => void revealChatFile(request.conversation, request.path).catch((error: unknown) => setFailed(error instanceof Error ? error.message : String(error)));
 

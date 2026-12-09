@@ -248,14 +248,14 @@ function dragLabel(text: string): HTMLElement {
 		pointerEvents: 'none',
 		maxWidth: '240px',
 		padding: '3px 8px',
-		borderRadius: '6px',
-		font: '13px/20px system-ui, sans-serif',
+		borderRadius: 'var(--retainnote-radius-sm)',
+		font: 'var(--retainnote-fs-ui)/20px var(--font-text)',
 		whiteSpace: 'nowrap',
 		overflow: 'hidden',
 		textOverflow: 'ellipsis',
 		color: 'rgb(var(--gray-dark))',
 		background: 'var(--surface)',
-		boxShadow: '0 0 0 1px rgb(var(--gray-dark) / 0.15), 0 2px 6px rgb(0 0 0 / 0.12)',
+		boxShadow: 'var(--retainnote-shadow-pop)',
 	});
 	document.body.append(label);
 	setTimeout(() => label.remove(), 0);

@@ -5,7 +5,7 @@
 // From Kettu: src/renderer/src/stores/thread-width.ts (adapted: a RetainNote store, kept.ts for localStorage; one
 // default width, not Kettu's presets).
 import { createStore } from '../../common/create-store.ts';
-import { forget, keep, kept } from '../../common/kept.ts';
+import { SAVE_REST_MS, forget, keep, kept } from '../../common/kept.ts';
 
 const KEY = 'retainnote.ai-column-width';
 
@@ -46,7 +46,7 @@ export function setColumnWidth(width: number | null): void {
 	const next = width !== null && valid(width) ? Math.round(width) : null;
 	columnWidth.set({ width: next });
 	clearTimeout(saving);
-	saving = setTimeout(() => (next === null ? forget(KEY) : keep(KEY, next)), 300);
+	saving = setTimeout(() => (next === null ? forget(KEY) : keep(KEY, next)), SAVE_REST_MS);
 }
 
 /** The width set on `pane` for its CSS to read (none: the reading width). */

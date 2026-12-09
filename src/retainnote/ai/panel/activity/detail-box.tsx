@@ -3,6 +3,7 @@ import { Check, Copy } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
+import { COPIED_FOR } from '../copy-button';
 import { useItems } from '../item-base';
 
 /**
@@ -80,7 +81,7 @@ export function CopyAction({ text, label }: { text: string | (() => string); lab
 				if (!done) return;
 				setCopied(true);
 				window.clearTimeout(timer.current);
-				timer.current = window.setTimeout(() => setCopied(false), 1500);
+				timer.current = window.setTimeout(() => setCopied(false), COPIED_FOR);
 			}}
 		>
 			{copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
