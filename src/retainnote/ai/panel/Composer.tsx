@@ -21,6 +21,8 @@ import { troubleOf } from './troubles';
 import { Popover, PopoverContent, PopoverTrigger } from '../../ui/popover';
 import { fuzzyFilter } from '../../common/fuzzy-find';
 import { Docks } from './Docks';
+import { ComposerDock } from './ComposerDock';
+import { dockHasContent } from './composer-dock';
 import { ComposerGrip } from './ComposerGrip';
 import { composerSize, setComposerExpanded } from './composer-size';
 import { useStore } from '../../common/store';
@@ -261,7 +263,7 @@ function StatusStrip({ state, actions }: { state: PanelState; actions: PanelActi
 	const trouble = status.error ? troubleOf(status.text) : null;
 	const Icon = status.error ? AlertCircle : Info;
 	return (
-		<p className={cn('ai-status', status.error && 'is-error', !status.text && 'is-empty')} role="status" title={trouble ? status.text : undefined}>
+		<p className={cn('ai-status', status.error && 'is-error', !status.text && 'is-empty')} role="status" data-dock-item="" title={trouble ? status.text : undefined}>
 			{status.text && <Icon aria-hidden />}
 			{status.text && (
 				<span className="ai-status-words">
@@ -297,7 +299,7 @@ function StatusStrip({ state, actions }: { state: PanelState; actions: PanelActi
 function GoalLine({ goal, actions }: { goal: NonNullable<Conversation['goal']>; actions: PanelActions }) {
 	const paused = goal.status === 'paused';
 	return (
-		<div className={cn('ai-goal oc-composer-row', paused && 'is-paused')} role="group" aria-label={t('对话的目标')} title={goal.objective}>
+		<div className={cn('ai-goal oc-composer-row', paused && 'is-paused')} role="group" aria-label={t('对话的目标')} data-dock-item="" title={goal.objective}>
 			<Goal aria-hidden />
 			<span className="oc-composer-row-text ai-goal-text">
 				{paused ? t('目标（已暂停）：') : t('目标：')}
@@ -353,7 +355,7 @@ function QueueStrip({ state, actions }: { state: PanelState; actions: PanelActio
 		);
 	};
 	return (
-		<div className="ai-queue" role="group" aria-label={t('排队要说的话')}>
+		<div className="ai-queue" role="group" aria-label={t('排队要说的话')} data-dock-item="">
 			{state.queueHeld && !running && (
 				<div className="ai-queue-held oc-composer-row" role="status">
 					<Pause aria-hidden />
@@ -377,7 +379,7 @@ function QueueStrip({ state, actions }: { state: PanelState; actions: PanelActio
 							{expanded ? <ChevronUp aria-hidden /> : <ChevronDown aria-hidden />}
 						</button>
 					</div>
-					{expanded && <div className="ai-queue-list">{queued.map((said) => row(said, <span className="ai-queued-dot" aria-hidden />))}</div>}
+					{expanded && <div className="ai-queue-list" data-dock-card="">{queued.map((said) => row(said, <span className="ai-queued-dot" aria-hidden />))}</div>}
 				</>
 			)}
 		</div>
@@ -772,6 +774,13 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 		},
 	};
 
+	// What takes room over the input: the status, the goal, what is queued, what goes with what is said (composer-dock.ts).
+	const dockContent = dockHasContent([
+		{ kind: 'item', present: Boolean(state.status.text) },
+		{ kind: 'item', present: Boolean(conversation?.goal) },
+		{ kind: 'item', present: state.queued.length > 0 },
+		{ kind: 'item', present: chips.length > 0 || quotes.length > 0 },
+	]);
 	const effort = conversation?.configOptions.find((option) => option.type === 'select' && option.category === 'thought_level');
 	const steerHere = Boolean(conversation?.canSteer);
 	return (
@@ -883,17 +892,20 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 						</div>
 					)}
 					<div className="ai-composer-inner">
-						{/* Its top rows (useComposerRows.tsx): the status, the conversation's goal (/goal), what is queued. */}
-						<StatusStrip state={state} actions={actions} />
-						{conversation?.goal && <GoalLine goal={conversation.goal} actions={actions} />}
-						<QueueStrip state={state} actions={actions} />
-						{/* What goes with what is said: the chips, then the quotes (its context rows). */}
-						<div className="ai-composer-top">
-							{chips.length > 0 && <div className="ai-context">{chips}</div>}
-							{quotes.map((quote, at) => (
-								<QuoteRow key={at} quote={quote} onRemove={() => actions.unquote(at)} />
-							))}
-						</div>
+						{/* Its rows over the input, as one dock: the status, the conversation's goal (/goal), what is queued, then
+						    what goes with what is said (its chips and quotes). */}
+						<ComposerDock content={dockContent}>
+							<StatusStrip state={state} actions={actions} />
+							{conversation?.goal && <GoalLine goal={conversation.goal} actions={actions} />}
+							<QueueStrip state={state} actions={actions} />
+							{/* What goes with what is said: the chips, then the quotes (its context rows). */}
+							<div className="ai-composer-top" data-dock-item="">
+								{chips.length > 0 && <div className="ai-context">{chips}</div>}
+								{quotes.map((quote, at) => (
+									<QuoteRow key={at} quote={quote} onRemove={() => actions.unquote(at)} />
+								))}
+							</div>
+						</ComposerDock>
 						<PromptInput
 							draft={draft}
 							editor={editor}
