@@ -131,7 +131,7 @@ function Mode({ id, icon: Icon, label, selected, onClick }: { id: string; icon: 
 			type="button"
 			aria-selected={selected}
 			aria-label={label}
-			className={cn('relative flex h-7 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-sm px-2 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/40', selected ? 'text-foreground' : 'text-muted-foreground hover:text-foreground')}
+			className={cn('relative flex h-7 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-sm px-2 outline-none transition-colors focus-visible:ring-1 focus-visible:ring-ring/35', selected ? 'text-foreground' : 'text-muted-foreground hover:text-foreground')}
 			onClick={onClick}
 		>
 			{selected && <motion.span layoutId="sidebar-mode-square" transition={SPRING} className="absolute inset-0 rounded-sm bg-background shadow-[0_0_0_0.5px_rgb(0_0_0/0.09),0_1px_2px_rgb(0_0_0/0.06)]" />}

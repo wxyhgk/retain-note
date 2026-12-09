@@ -587,8 +587,7 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 							{/* What it is, at the end; covered by the hover actions (gone under them in one step, no fade). */}
 							<span className="chat-row-meta ms-auto flex flex-none items-center gap-1 group-hover:opacity-0 group-focus-visible:opacity-0">
 								{byAi && (
-									<span className="chat-row-ai flex flex-none items-center gap-1 text-(length:--retainnote-fs-caption) leading-4 text-muted-foreground" title={t('AI 放到这里的。右键可以撤销')}>
-										<span aria-hidden className="size-1 rounded-full bg-(--retainnote-fox)" />
+									<span className="chat-row-ai flex-none text-(length:--retainnote-fs-caption) leading-4 text-muted-foreground" title={t('AI 放到这里的。右键可以撤销')}>
 										{t('AI 放的')}
 									</span>
 								)}
