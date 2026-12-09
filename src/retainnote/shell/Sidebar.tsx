@@ -22,31 +22,34 @@ import { DevicesHere } from './DevicesHere';
 import { useActions, useShell } from './shell-state';
 
 /** A heading over a group of the left column (常用, the pages, the conversations); with ＋ to make one, where there is. */
-function Heading({ title, add, label, onAdd, onAddMore, hidden }: { title: string; add?: string; label?: string; onAdd?(): void; onAddMore?(): void; hidden: boolean }) {
+function Heading({ title, add, label, onAdd, onAddMore, hidden, actions }: { title: string; add?: string; label?: string; onAdd?(): void; onAddMore?(): void; hidden: boolean; actions?: ReactNode }) {
 	return (
-		<div className="flex min-h-8 items-center justify-between pt-2 pr-2 pl-4" hidden={hidden}>
-			<h2 className="text-(length:--retainnote-fs-caption) font-medium text-muted-foreground">{title}</h2>
-			{onAdd && (
-				<Button
-					id={add}
-					type="button"
-					variant="ghost"
-					size="icon-xs"
-					className="text-muted-foreground hover:text-foreground"
-					title={label}
-					aria-label={label}
-					onClick={onAdd}
-					onContextMenu={
-						onAddMore &&
-						((event) => {
-							event.preventDefault();
-							onAddMore();
-						})
-					}
-				>
-					<Plus aria-hidden className="size-3.5" />
-				</Button>
-			)}
+		<div className="flex min-h-8 items-center justify-between pt-4 pr-2 pl-4" hidden={hidden}>
+			<h2 className="text-(length:--retainnote-fs-caption) font-semibold text-muted-foreground">{title}</h2>
+			<span className="flex items-center gap-0.5">
+				{actions}
+				{onAdd && (
+					<Button
+						id={add}
+						type="button"
+						variant="ghost"
+						size="icon-xs"
+						className="text-muted-foreground hover:text-foreground"
+						title={label}
+						aria-label={label}
+						onClick={onAdd}
+						onContextMenu={
+							onAddMore &&
+							((event) => {
+								event.preventDefault();
+								onAddMore();
+							})
+						}
+					>
+						<Plus aria-hidden className="size-3.5" />
+					</Button>
+				)}
+			</span>
 		</div>
 	);
 }
@@ -122,20 +125,19 @@ function Favorites() {
  */
 function Mode({ id, icon: Icon, label, selected, onClick }: { id: string; icon: LucideIcon; label: string; selected: boolean; onClick(): void }) {
 	return (
-		<Tip label={label} side="bottom">
-			<button
-				id={id}
-				role="tab"
-				type="button"
-				aria-selected={selected}
-				aria-label={label}
-				className={cn('relative grid size-8 place-items-center rounded-md outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/40', selected ? 'text-accent-foreground' : 'text-muted-foreground hover:bg-(--retainnote-hover) hover:text-foreground')}
-				onClick={onClick}
-			>
-				{selected && <motion.span layoutId="sidebar-mode-square" transition={SPRING} className="absolute inset-0 rounded-md bg-accent" />}
-				<Icon aria-hidden className={cn('relative size-4', selected && 'fill-current')} strokeWidth={1.75} />
-			</button>
-		</Tip>
+		<button
+			id={id}
+			role="tab"
+			type="button"
+			aria-selected={selected}
+			aria-label={label}
+			className={cn('relative flex h-7 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-sm px-2 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/40', selected ? 'text-foreground' : 'text-muted-foreground hover:text-foreground')}
+			onClick={onClick}
+		>
+			{selected && <motion.span layoutId="sidebar-mode-square" transition={SPRING} className="absolute inset-0 rounded-sm bg-background shadow-[0_0_0_0.5px_rgb(0_0_0/0.09),0_1px_2px_rgb(0_0_0/0.06)]" />}
+			<Icon aria-hidden className="relative size-3.5 flex-none" strokeWidth={1.75} />
+			<span className="relative truncate text-(length:--retainnote-fs-caption) font-medium">{label}</span>
+		</button>
 	);
 }
 
@@ -406,36 +408,15 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 	const pinnedReview = pinnedKeys(layout, list.map((entry) => entry.key)).includes('review');
 	return (
 		<>
-			{/* The top row: 从模板新建 and 新建页面, at its right, as Notion's; 新建页面's right click (a long press) chooses a template too. */}
-			<div className="flex items-center justify-end gap-0.5 px-2 pt-2">
-				<Tip label={t('从模板新建')} side="bottom">
-					<button id="new-from-template" type="button" className={ICON_BUTTON} aria-label={t('从模板新建')} onClick={act.newFromTemplate}>
-						<LayoutTemplate aria-hidden className="size-4" strokeWidth={1.75} />
+			{/* 搜索, as Kettu's: one field at the column's top, opening ⌘K; AI 问答 has the list's own filter instead. */}
+			{!chatting && (
+				<div className="px-2 pt-3">
+					<button id="open-search" type="button" aria-label={t('搜索')} className="flex h-9 w-full items-center gap-2 rounded-lg border border-border bg-background pr-2 pl-3 text-left text-(length:--retainnote-fs-ui) text-muted-foreground outline-none transition-colors hover:bg-(--retainnote-hover) focus-visible:ring-2 focus-visible:ring-ring/40" onClick={act.search}>
+						<span className="min-w-0 flex-1 truncate">{t('搜索或提问')}</span>
+						<Kbd className="h-5 rounded-xs bg-(--retainnote-hover) px-1.5 text-(length:--retainnote-fs-caption) text-muted-foreground">⌘K</Kbd>
 					</button>
-				</Tip>
-				<Tip label={t('新建页面')} side="bottom">
-					<button
-						id="new-article-secondary"
-						type="button"
-						className={ICON_BUTTON}
-						aria-label={t('新建页面')}
-						onClick={act.newPage}
-						onContextMenu={(event) => {
-							event.preventDefault();
-							act.newFromTemplate();
-						}}
-					>
-						<SquarePen aria-hidden className="size-4" strokeWidth={1.75} />
-					</button>
-				</Tip>
-			</div>
-			{/* 搜索, a box as Notion's: opens ⌘K. */}
-			<div className="px-2 pt-1.5">
-				<button id="open-search" type="button" aria-label={t('搜索')} className="flex h-8 w-full items-center gap-2 rounded-md border border-border bg-background pr-1.5 pl-2.5 text-left text-(length:--retainnote-fs-body) text-muted-foreground outline-none transition-colors hover:bg-(--retainnote-hover) focus-visible:ring-2 focus-visible:ring-ring/40" onClick={act.search}>
-					<span className="min-w-0 flex-1 truncate">{t('搜索或提问')}</span>
-					<Kbd className="h-5 rounded-xs bg-(--retainnote-hover) px-1.5 text-(length:--retainnote-fs-caption) text-muted-foreground">⌘K</Kbd>
-				</button>
-			</div>
+				</div>
+			)}
 			{/* 按意思搜 indexing in the background (semantic-index.mjs): under the search it is for, while it goes on. */}
 			{indexing && (
 				<div id="semantic-index-progress" className="flex items-center gap-2 px-4 pt-1.5 text-(length:--retainnote-fs-caption) text-muted-foreground" title={t('按意思搜正在给笔记、资料库和 AI 对话建立索引')}>
@@ -447,8 +428,8 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 			)}
 			{/* 助手: its page (what the author said to it, its answers, every notice), how many notices are not read. */}
 			<AssistantRow />
-			{/* 页面 / AI 问答: the two spaces. */}
-			<div className="flex gap-0.5 px-2 pt-2" role="tablist" aria-orientation="horizontal" aria-label={t('侧边栏')}>
+			{/* 页面 / AI 问答: the two spaces, a segmented control as Kettu's. */}
+			<div className="mx-2 mt-2 flex gap-0.5 rounded-lg bg-(--retainnote-fill) p-0.5" role="tablist" aria-orientation="horizontal" aria-label={t('侧边栏')}>
 				<Mode id="sidebar-pages" icon={House} label={t('页面')} selected={!chatting} onClick={() => act.showView('editor')} />
 				<Mode id="sidebar-chats" icon={MessageCircle} label={t('AI 问答')} selected={chatting} onClick={() => act.showView('chat')} />
 			</div>
@@ -457,7 +438,38 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 			<div ref={lists} className="relative mt-1 min-h-0 flex-1 overflow-hidden">
 				<Pane shown={!chatting} from="left" hide={chatting && settled}>
 					<Favorites />
-					<Heading title={t('页面')} add="new-article" label={t('新建页面')} onAdd={act.newPage} onAddMore={act.newFromTemplate} hidden={chatting && settled} />
+					<Heading
+						title={t('页面')}
+						add="new-article"
+						label={t('新建页面')}
+						onAdd={act.newPage}
+						onAddMore={act.newFromTemplate}
+						hidden={chatting && settled}
+						actions={
+							<>
+								<Tip label={t('从模板新建')} side="bottom">
+									<button id="new-from-template" type="button" className={ICON_BUTTON} aria-label={t('从模板新建')} onClick={act.newFromTemplate}>
+										<LayoutTemplate aria-hidden className="size-3.5" strokeWidth={1.75} />
+									</button>
+								</Tip>
+								<Tip label={t('新建页面')} side="bottom">
+									<button
+										id="new-article-secondary"
+										type="button"
+										className={ICON_BUTTON}
+										aria-label={t('新建页面')}
+										onClick={act.newPage}
+										onContextMenu={(event) => {
+											event.preventDefault();
+											act.newFromTemplate();
+										}}
+									>
+										<SquarePen aria-hidden className="size-3.5" strokeWidth={1.75} />
+									</button>
+								</Tip>
+							</>
+						}
+					/>
 					{/* The pages, as a tree: article-list.ts draws it. */}
 					<nav id="article-list" aria-label={t('页面列表')} data-host hidden={chatting && settled} />
 				</Pane>
@@ -469,12 +481,12 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 			{/* The others with the RetainNote open (another device, another window): what each looks at, opened here on a click. */}
 			<DevicesHere />
 			{/* 自定义侧栏, as Notion's: which functions are pinned here, and in what order. */}
-			<div className="px-2 pb-1">
-				<Item id="open-sidebar-custom" icon={SlidersHorizontal} className="text-muted-foreground" onClick={openCustom}>
+			<div className="px-2">
+				<Item id="open-sidebar-custom" icon={SlidersHorizontal} className="h-7 text-(length:--retainnote-fs-caption) text-muted-foreground" onClick={openCustom}>
 					{t('自定义侧栏')}
 				</Item>
 			</div>
-			<div className="relative flex items-center gap-1 border-t border-border px-2 py-1.5">
+			<div className="relative flex items-center gap-1 border-t border-border px-2 py-2">
 				<WorkspaceMenu siteTitle={siteTitle} />
 				<MoreMenu />
 				{/* 待看 opened from the ⊞ menu (or ⌘K) opens over this foot; pinned, it opens at its row. */}

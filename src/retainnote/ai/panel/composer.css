@@ -14,7 +14,7 @@
 
 /* OpenChamber's elevation: a hairline ring and a lit top line drawn in the shadow (no layout shift), over soft shadows. */
 :root {
-	--oc-elevation-ring: rgb(0 0 0 / 0.14);
+	--oc-elevation-ring: rgb(0 0 0 / 0.10);
 	--oc-elevation-raised: inset 0 1px 0 0 rgb(255 255 255 / 0.7), 0 0 0 0.5px var(--oc-elevation-ring), 0 1px 2px -0.5px rgb(0 0 0 / 0.06), 0 4px 10px -2px rgb(0 0 0 / 0.07);
 	--oc-elevation-floating: inset 0 1px 0 0 rgb(255 255 255 / 0.7), 0 0 0 0.5px var(--oc-elevation-ring), 0 1px 2px -0.5px rgb(0 0 0 / 0.08), 0 4px 10px -2px rgb(0 0 0 / 0.11), 0 14px 28px -6px rgb(0 0 0 / 0.12);
 	--oc-glass-blur: 22px;
@@ -22,7 +22,7 @@
 	--oc-glass-popover-opacity: 82%;
 	/* The composer's fill: in light themes the page's own (a raised control takes the canvas and lifts on its ring). */
 	--oc-composer-background: var(--surface);
-	--oc-composer-foreground: rgb(var(--gray-dark));
+	--oc-composer-foreground: rgb(var(--black));
 	--oc-tile-tone: 4%;
 }
 html[data-theme='dark'] {
@@ -63,7 +63,8 @@ html[data-theme='dark'] {
  * it, in the transcript's last pixel row, so a fade painted there wipes the box's top line as the conversation is
  * scrolled away from its end (at 2x it goes altogether).
  */
-.ai-composer { position: relative; z-index: 2; flex: none; display: flex; flex-direction: column; padding: 0 12px 12px; }
+.ai-composer { position: relative; z-index: 2; flex: none; display: flex; flex-direction: column; padding: 0 14px 14px; }
+.ai-pane.is-full .ai-composer { padding: 0 28px 24px; }
 .ai-composer-frame { position: relative; }
 
 /*
@@ -419,10 +420,10 @@ html[data-theme='dark'] .ai-dock .oc-button.is-outline { background: transparent
  * The panel's bar (layout/Header.tsx: its title at the start `typography-ui-label text-[0.875rem] font-normal`, what it
  * is under it `typography-micro` muted, ··· beside it; its actions at the end, 24px quiet icon buttons `rounded-md`).
  */
-.ai-pane .ai-toolbar { display: flex; flex: none; align-items: center; gap: 8px; min-height: 48px; padding: 0 10px 0 16px; border-bottom: 0; }
+.ai-pane .ai-toolbar { display: flex; flex: none; align-items: center; gap: 8px; min-height: 52px; padding: 0 10px 0 16px; border-bottom: 1px solid var(--retainnote-line); }
 .ai-head-title { display: flex; flex: 0 1 auto; align-items: center; gap: 2px; min-width: 0; max-width: 100%; }
 .ai-head-names { display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: 0 4px; }
-.ai-pane .ai-toolbar .ai-title, .ai-head-names .ai-title { flex: none; max-width: 100%; overflow: hidden; color: rgb(var(--gray-dark)); font-size: 14px; font-weight: 400; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+.ai-pane .ai-toolbar .ai-title, .ai-head-names .ai-title { flex: none; max-width: 100%; overflow: hidden; color: rgb(var(--gray-dark)); font-size: 14px; font-weight: 600; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
 .ai-head-names .ai-where { flex: none; max-width: 100%; overflow: hidden; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
 .ai-head-names .ai-where:empty { display: none; }
 .ai-pane .ai-toolbar .pane-actions, .chat-bar-actions .pane-actions { display: flex; flex: none; align-items: center; gap: 8px; margin-left: auto; }

@@ -70,11 +70,6 @@
 	--oc-actions-edge: calc(100cqw - var(--oc-actions-inset, 0px) - var(--oc-actions-reserve, 0px));
 	mask-image: linear-gradient(to right, #000 calc(var(--oc-actions-edge) - 0.875rem), transparent calc(var(--oc-actions-edge) - 0.125rem));
 }
-/* A list row's title at rest: halfway between body and muted text, a step above the row's metadata (muted) and below a
-   title that needs the author (full strength). A mix, not an opacity of the body colour: that lands on the muted one. */
-@utility oc-title-rest {
-	color: color-mix(in oklab, var(--color-foreground) 50%, var(--color-muted-foreground));
-}
 /* A container's label (a folder in a list): a step above the titles at rest inside it. */
 @utility oc-group-label {
 	color: color-mix(in oklab, var(--color-foreground) 75%, var(--color-muted-foreground));

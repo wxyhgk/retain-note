@@ -19,7 +19,7 @@ export function AssistantRow() {
 	const shown = view === 'chat' && conversation !== null && chat === conversation;
 	const label = unread ? t('助手（{count} 条未读）', { count: unread }) : t('助手');
 	return (
-		<div className="px-2 pt-1.5">
+		<div className="px-2 pt-3">
 			<Item
 				id="open-assistant"
 				icon={Bot}
