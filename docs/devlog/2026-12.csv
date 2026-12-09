@@ -9,3 +9,4 @@ date,area,summary,why,change,commits,verify,status,next
 2026-12-09,ai-panel/输入框,对话区渐隐盖住了输入框的上边线,输入框 0.5px 的外圈有一半落在对话区最后一个像素行里，离开底部时那条渐隐把上边线整条盖掉，2x 屏上直接消失,ai-panel/panel/composer.css,36cd0c88,2x 截图对比：修前上边线缺失、修后完整；改动只涉及层叠顺序,done,
 2026-12-09,ai-panel,CSS 运动层：按压物理与悬停揭示,时长散在各组件里；消息按钮瞬现，按钮没有按压反馈,design.css；common/motion.css；page-styles.mjs；Items.tsx；Composer.tsx,7aa0de71;1f50e2d3,ai-motion e2e 1/1；ai-oc-transcript 3/3；改动文件 tsc 无错,done,扫光钟形与状态文字座位还没做
 2026-12-09,ai-panel,扫光改钟形；状态胶囊的时间放进固定座位,线性扫光两端有硬边；时间每跳一秒，胶囊宽度跟着变,design.css；ai-panel.css；common/motion.css；ui/PhraseSeat.tsx；TurnChrome.tsx,6c16bb85;ec198f3d,ai-motion 1/1；ai-oc-transcript 3/3；改动文件 tsc 无错,done,座位可推广到别的计数/计时
+2026-12-09,design,滚动条收成一套令牌与规则,design.css 与 retainnote-page.css 各有一套，6 处又用了系统的 thin，宽窄深浅不一致,design.css；retainnote-page.css；ai-panel.css；ai-prose.css,89ca13f8,四份 CSS 用 postcss 解析通过；未跑 e2e（纯样式）,done,代码块/表格的横条变 10px，若嫌重可加细版

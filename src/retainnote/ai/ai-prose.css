@@ -119,7 +119,7 @@
 .ai-code.is-headed .ai-copy svg { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
 .ai-code.is-headed .ai-copy:hover { background: var(--retainnote-hover); color: rgb(var(--gray-dark)); }
 .ai-code.is-headed .ai-copy.is-copied { color: rgb(var(--black)); }
-.ai-code.is-headed > pre { margin: 0; padding: 4px 16px 12px; overflow-x: auto; border: 0; border-radius: 0 0 var(--retainnote-radius-lg) var(--retainnote-radius-lg); background: none; color: inherit; font-family: var(--font-mono); font-size: var(--ai-prose-code); line-height: var(--ai-prose-code-leading); overflow-wrap: normal; white-space: pre; scrollbar-width: thin; }
+.ai-code.is-headed > pre { margin: 0; padding: 4px 16px 12px; overflow-x: auto; border: 0; border-radius: 0 0 var(--retainnote-radius-lg) var(--retainnote-radius-lg); background: none; color: inherit; font-family: var(--font-mono); font-size: var(--ai-prose-code); line-height: var(--ai-prose-code-leading); overflow-wrap: normal; white-space: pre; }
 .ai-code.is-headed > pre code { padding: 0; border-radius: 0; background: none; color: inherit; font: inherit; }
 
 /*
@@ -131,7 +131,7 @@
 .ai-drawing { position: relative; box-sizing: border-box; width: fit-content; max-width: 100%; padding: 0; border-radius: var(--retainnote-radius-md); }
 /* The light sheet under a dark drawing in the dark: the light theme's page (svg-picture.ts PAPER), the picture's own too. */
 .ai-drawing[data-paper] { padding: 12px; background: #ffffff; }
-.ai-drawing-scroll { max-width: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+.ai-drawing-scroll { max-width: 100%; overflow-x: auto; overflow-y: hidden; }
 .ai-message .ai-drawing img.ai-drawing-picture { display: block; width: auto; max-width: 100%; height: auto; max-height: 520px; margin: 0; border: 0; border-radius: 0; object-fit: contain; }
 .ai-drawing-tools { position: absolute; top: 4px; right: 4px; display: flex; gap: 2px; padding: 2px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-sm); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-sm); opacity: 0; transition: opacity var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-drawing:hover .ai-drawing-tools, .ai-drawing-tools:focus-within { opacity: 1; }
@@ -170,7 +170,7 @@ html[data-theme='dark'] :is(.ai-code, .ai-file-code, .file-peek-code) { --tok-co
 
 /* ---- Tables: one rounded card, scrolled across when wider than the answer; its head on a tint, a line between rows ---- */
 .ai-message .ai-table { position: relative; }
-.ai-message .ai-table-scroll { overflow-x: auto; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-lg); scrollbar-width: thin; }
+.ai-message .ai-table-scroll { overflow-x: auto; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-lg); }
 .ai-message .ai-table table { width: 100%; margin: 0; border-collapse: collapse; border-spacing: 0; font-size: var(--ai-prose-table); line-height: 1.5; }
 /* A cell of a few words on one line, a longer one (is-long, ai-streamdown.tsx) wrapped at a width to read: a narrow
    answer scrolls the table across, not squeezes it a letter a line. */

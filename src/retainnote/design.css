@@ -52,6 +52,16 @@ html:root {
 	--retainnote-shadow-modal: 0 0 0 1px rgba(84, 72, 49, 0.06), 0 12px 32px -8px rgba(0, 0, 0, 0.12), 0 32px 80px -16px rgba(0, 0, 0, 0.22);
 
 	/*
+	 * Scrollbars, one set for the whole RetainNote (the rules below; retainnote-page.css used to have another, thinner
+	 * one, and a few parts asked for the system's thin ones): a 10px gutter with a 6px round thumb, no track, faint at
+	 * rest, there under the pointer, darker held.
+	 */
+	--retainnote-scrollbar-size: 10px;
+	--retainnote-scrollbar-thumb: var(--retainnote-line);
+	--retainnote-scrollbar-thumb-hover: rgba(var(--gray), 0.35);
+	--retainnote-scrollbar-thumb-active: rgba(var(--gray), 0.6);
+
+	/*
 	 * The scale (2026-11-30, after codeg's, Open Vetta's and Vibex's: a few corners, sizes and fills, kept to everywhere,
 	 * is most of what reads as finish). Every corner, size, line, fill and duration of the RetainNote's styles is one of
 	 * these; nothing in between (no 5px corner, no 12.5px text).
@@ -241,11 +251,11 @@ html:root :is(h1, h2, h3, h4, h5, h6) { letter-spacing: 0; }
  * ::-webkit-scrollbar (Firefox), the standard thin ones of the same colours: not where there are, since Chromium drops
  * the ::-webkit- ones of an element given either.
  */
-:root *::-webkit-scrollbar { width: 10px; height: 10px; }
+:root *::-webkit-scrollbar { width: var(--retainnote-scrollbar-size); height: var(--retainnote-scrollbar-size); }
 :root *::-webkit-scrollbar-track, :root *::-webkit-scrollbar-corner { background: transparent; }
-:root *::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: var(--retainnote-radius-pill); background: var(--retainnote-line) padding-box; }
-:root *:hover::-webkit-scrollbar-thumb { background-color: rgba(var(--gray), 0.35); }
-:root *::-webkit-scrollbar-thumb:hover, :root *::-webkit-scrollbar-thumb:active { background-color: rgba(var(--gray), 0.6); }
+:root *::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: var(--retainnote-radius-pill); background: var(--retainnote-scrollbar-thumb) padding-box; }
+:root *:hover::-webkit-scrollbar-thumb { background-color: var(--retainnote-scrollbar-thumb-hover); }
+:root *::-webkit-scrollbar-thumb:hover, :root *::-webkit-scrollbar-thumb:active { background-color: var(--retainnote-scrollbar-thumb-active); }
 @supports not selector(::-webkit-scrollbar) {
 	* { scrollbar-width: thin; scrollbar-color: var(--retainnote-line-strong) transparent; }
 }
