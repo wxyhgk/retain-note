@@ -944,7 +944,7 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 										{
 											id: 'ai.composer.attach',
 											render: (attrs) => (
-												<button {...attrs} type="button" className="ai-attach" title={t('附上文件或图片（也可以粘贴、拖进来）')} aria-label={t('附上文件')} onClick={() => fileInput.current?.click()}>
+												<button {...attrs} type="button" className="ai-attach" data-motion-press="" title={t('附上文件或图片（也可以粘贴、拖进来）')} aria-label={t('附上文件')} onClick={() => fileInput.current?.click()}>
 													<Paperclip aria-hidden />
 												</button>
 											),
@@ -957,7 +957,7 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 														render: (attrs: UiAttrs) => (
 															<DropdownMenu>
 																<DropdownMenuTrigger asChild>
-																	<button {...attrs} type="button" className="ai-insert" title={t('插入分子等')} aria-label={t('插入')}>
+																	<button {...attrs} type="button" className="ai-insert" data-motion-press="" title={t('插入分子等')} aria-label={t('插入')}>
 																		<Hexagon aria-hidden />
 																	</button>
 																</DropdownMenuTrigger>
@@ -1021,17 +1021,17 @@ function SendButtons({ running, typed, steer, actions }: { running: boolean; typ
 	if (running && typed) {
 		return (
 			<>
-				<button type="button" className="ai-stop-small" title={t('停下（Esc）')} aria-label={t('停下')} onClick={actions.stop}>
+				<button type="button" className="ai-stop-small" data-motion-press="" title={t('停下（Esc）')} aria-label={t('停下')} onClick={actions.stop}>
 					<Square aria-hidden />
 				</button>
-				<button type="button" className="ai-send" title={steer ? t('插话：它会尽快看到，不打断它正在做的事（Enter）') : t('等它做完这一轮再发（Enter）')} aria-label={steer ? t('插话') : t('排队发送')} onClick={() => actions.submit()}>
+				<button type="button" className="ai-send" data-motion-press="" title={steer ? t('插话：它会尽快看到，不打断它正在做的事（Enter）') : t('等它做完这一轮再发（Enter）')} aria-label={steer ? t('插话') : t('排队发送')} onClick={() => actions.submit()}>
 					<span className="oc-action-disc">{steer ? <ArrowUp aria-hidden /> : <Clock aria-hidden />}</span>
 				</button>
 			</>
 		);
 	}
 	return (
-		<button type="button" className={cn('ai-send', running && 'is-stop')} title={running ? t('停下（Esc）') : t('发送（Enter；换行用 Shift+Enter）')} aria-label={running ? t('停下') : t('发送')} onClick={actions.sendOrStop}>
+		<button type="button" className={cn('ai-send', running && 'is-stop')} data-motion-press="" title={running ? t('停下（Esc）') : t('发送（Enter；换行用 Shift+Enter）')} aria-label={running ? t('停下') : t('发送')} onClick={actions.sendOrStop}>
 			<span className="oc-action-disc" data-idle={running || !typed ? '' : undefined}>
 				{running ? <Square aria-hidden /> : <ArrowUp aria-hidden />}
 			</span>

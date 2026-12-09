@@ -21,6 +21,8 @@ const CSS = {
 	// Inter's own italic: *斜体* slants the Latin letters with it, and the Chinese ones not at all (retainnote-page.css).
 	interItalicCss: '@fontsource-variable/inter/opsz-italic.css',
 	designCss: '../design.css',
+	// How things move, by attribute (common/motion.css): after the look's own, before the parts' styles.
+	motionCss: '../common/motion.css',
 	shellCss: '../shell/shell.css',
 	pageHeaderCss: '../pages/page-header.css',
 	filePanelCss: '../files/file-panel.css',
@@ -51,10 +53,10 @@ const CSS = {
 export const PAGES = {
 	retainnote: {
 		entry: '/src/retainnote/main.ts',
-		styles: [CSS.globalCss, CSS.katexCss, CSS.crepeCommonCss, CSS.crepeClassicCss, CSS.mathCss, CSS.calloutsCss, CSS.codeFilesCss, CSS.figuresCss, CSS.referencesCss, CSS.fileCardsCss, CSS.officeCss, CSS.xtermCss, CSS.tokensCss, CSS.interCss, CSS.interItalicCss, CSS.designCss, CSS.shellCss, CSS.pageHeaderCss, CSS.filePanelCss, CSS.sidebarHostsCss, CSS.driveCss, CSS.articleTableCss, CSS.aiPanelCss, CSS.aiProseCss, CSS.blockSheetCss, CSS.filePreviewCss, CSS.blocksCss, CSS.retainnotePageCss, CSS.sideArticleCss, CSS.touchCss],
+		styles: [CSS.globalCss, CSS.katexCss, CSS.crepeCommonCss, CSS.crepeClassicCss, CSS.mathCss, CSS.calloutsCss, CSS.codeFilesCss, CSS.figuresCss, CSS.referencesCss, CSS.fileCardsCss, CSS.officeCss, CSS.xtermCss, CSS.tokensCss, CSS.interCss, CSS.interItalicCss, CSS.designCss, CSS.motionCss, CSS.shellCss, CSS.pageHeaderCss, CSS.filePanelCss, CSS.sidebarHostsCss, CSS.driveCss, CSS.articleTableCss, CSS.aiPanelCss, CSS.aiProseCss, CSS.blockSheetCss, CSS.filePreviewCss, CSS.blocksCss, CSS.retainnotePageCss, CSS.sideArticleCss, CSS.touchCss],
 	},
 	window: {
 		entry: '/src/retainnote/windows/window-main.ts',
-		styles: [CSS.globalCss, CSS.katexCss, CSS.mathCss, CSS.calloutsCss, CSS.codeFilesCss, CSS.tokensCss, CSS.interCss, CSS.designCss, CSS.shellCss, CSS.aiPanelCss, CSS.aiProseCss, CSS.blockSheetCss, CSS.filePreviewCss, CSS.windowPageCss],
+		styles: [CSS.globalCss, CSS.katexCss, CSS.mathCss, CSS.calloutsCss, CSS.codeFilesCss, CSS.tokensCss, CSS.interCss, CSS.designCss, CSS.motionCss, CSS.shellCss, CSS.aiPanelCss, CSS.aiProseCss, CSS.blockSheetCss, CSS.filePreviewCss, CSS.windowPageCss],
 	},
 };
