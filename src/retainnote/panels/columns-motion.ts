@@ -1,6 +1,6 @@
 import { animate, motionValue, type AnimationPlaybackControls } from 'motion';
 
-import { COLUMNS, OUT } from '../ui/motion-tokens';
+import { COLUMNS, EASE_OUT, OUT } from '../ui/motion-tokens';
 
 /**
  * The shell's side columns (the left column, the right panel) opened and shut with motion (ui/motion-tokens.ts): each
@@ -54,7 +54,7 @@ export function columnsMotion(shell: HTMLElement): ColumnsMotion {
 				const { element, shown } = fading;
 				// From how it was (its class has it shown or not at once).
 				element.style.opacity = shownBefore;
-				const fade = animate(element, { opacity: shown ? 1 : 0 }, shown ? { duration: 0.2, ease: [0.16, 1, 0.3, 1] } : OUT);
+				const fade = animate(element, { opacity: shown ? 1 : 0 }, shown ? { duration: 0.2, ease: EASE_OUT } : OUT);
 				void fade.finished.then(() => {
 					element.style.opacity = '';
 				});

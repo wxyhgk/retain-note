@@ -11,7 +11,7 @@ import { Check, Copy, CornerUpLeft, MessagesSquare, MessageCircleQuestion, TextQ
 import { t } from '@blog/i18n/index.mjs';
 import { WIDGET_ASK, WIDGET_START, WIDGET_STATE, type WidgetAsk, type WidgetStart, type WidgetTold } from '@blog/kernel/widget-events.ts';
 import { cn, uiLayer } from '@retainnote/lib/utils';
-import { fadeEdges } from '../../common/scroll-fade';
+import { fadeEdges, glideBehavior } from '../../common/scroll-fade';
 import type { AsideRecord, Conversation, ConversationItem } from '@blog/agent-protocol/conversation.ts';
 import { warmInline } from '../../api/conversations';
 import { Aside } from './Aside';
@@ -234,7 +234,7 @@ function scrollToEnd(scroller: HTMLElement, list: React.RefObject<VirtuosoHandle
 	let settled = 0;
 	let before = -1;
 	const remaining = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
-	list.current?.scrollToIndex({ index: 'LAST', align: 'end', ...(remaining <= scroller.clientHeight * 2 ? { behavior: 'smooth' as const } : {}) });
+	list.current?.scrollToIndex({ index: 'LAST', align: 'end', behavior: glideBehavior(remaining, scroller.clientHeight) });
 	const step = () => {
 		const moving = scroller.scrollTop !== before;
 		before = scroller.scrollTop;
@@ -669,8 +669,10 @@ export function Transcript({ state, actions, digestHost = null }: { state: Panel
 		stopFlash.current?.();
 		for (const before of log.querySelectorAll('.is-flashed')) before.classList.remove('is-flashed');
 		sticking.current?.leave();
-		const near = Boolean(log.querySelector(`[data-index="${index}"]`));
-		virtuoso.current?.scrollToIndex({ index, align: 'start', behavior: behavior === 'smooth' && near ? 'smooth' : 'auto' });
+		const row = log.querySelector<HTMLElement>(`[data-index="${index}"]`);
+		const frame = log.querySelector<HTMLElement>('.ai-transcript');
+		const distance = row && frame ? Math.abs(row.getBoundingClientRect().top - frame.getBoundingClientRect().top) : null;
+		virtuoso.current?.scrollToIndex({ index, align: 'start', behavior: behavior === 'smooth' ? glideBehavior(distance, frame?.clientHeight ?? 0) : 'auto' });
 		const flash = () => {
 			const target = log.querySelector(selector);
 			if (target && !target.classList.contains('is-flashed')) target.classList.add('is-flashed');

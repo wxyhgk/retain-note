@@ -3,6 +3,7 @@ import { Archive, Hourglass, Info, MessageCircleQuestion, ShieldCheck, ShieldQue
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
+import { glideBehavior } from '../../../common/scroll-fade';
 import type { ConversationItem } from '@blog/agent-protocol/conversation.ts';
 import { Item, itemProps } from '../Items';
 import { ItemsContext, type ToolItem } from '../item-base';
@@ -98,8 +99,8 @@ export const ReplyView = memo(function ReplyView({ reply, pictures, onToggle }: 
 				const target = found?.[found.length - 1];
 				if (target) {
 					const frame = (within as HTMLElement).closest('.ai-transcript') as HTMLElement | null;
-					const far = frame ? Math.abs(target.getBoundingClientRect().top - frame.getBoundingClientRect().top) > frame.clientHeight * 2 : false;
-					target.scrollIntoView({ block: 'center', behavior: far ? 'auto' : 'smooth' });
+					const distance = frame ? Math.abs(target.getBoundingClientRect().top - frame.getBoundingClientRect().top) : null;
+					target.scrollIntoView({ block: 'center', behavior: glideBehavior(distance, frame?.clientHeight ?? 0) });
 				}
 			}),
 		);
