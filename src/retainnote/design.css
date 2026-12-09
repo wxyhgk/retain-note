@@ -110,6 +110,37 @@ html:root {
 	--retainnote-h-xs: 24px;
 	--retainnote-h-sm: 28px;
 	--retainnote-h-md: 32px;
+	/* Spacing and sizes for the hand-written CSS (ai-panel.css, panel/composer.css, ai-prose.css, sidebar-hosts.css): every
+	   length of 2px or more there is one of these, named by its px. 1px hairlines and fractions stay literal (structural), as do
+	   one-off layout sizes of 100px and up (each defined where it is used) and @container preludes (a variable cannot stand there). */
+	--retainnote-sp-2: 2px;
+	--retainnote-sp-3: 3px;
+	--retainnote-sp-4: 4px;
+	--retainnote-sp-5: 5px;
+	--retainnote-sp-6: 6px;
+	--retainnote-sp-7: 7px;
+	--retainnote-sp-8: 8px;
+	--retainnote-sp-9: 9px;
+	--retainnote-sp-10: 10px;
+	--retainnote-sp-12: 12px;
+	--retainnote-sp-13: 13px;
+	--retainnote-sp-14: 14px;
+	--retainnote-sp-15: 15px;
+	--retainnote-sp-16: 16px;
+	--retainnote-sp-18: 18px;
+	--retainnote-sp-20: 20px;
+	--retainnote-sp-22: 22px;
+	--retainnote-sp-24: 24px;
+	--retainnote-sp-26: 26px;
+	--retainnote-sp-28: 28px;
+	--retainnote-sp-30: 30px;
+	--retainnote-sp-32: 32px;
+	--retainnote-sp-34: 34px;
+	--retainnote-sp-36: 36px;
+	--retainnote-sp-40: 40px;
+	--retainnote-sp-52: 52px;
+	--retainnote-sp-64: 64px;
+	--retainnote-sp-88: 88px;
 
 	/* Motion: feedback (hover, press) at -fast, a thing shown (a menu, a popover) at -dur, opened up (a list, a section)
 	   at -slow; settling (ease-out) in, quickly (ease-in) away. Off under prefers-reduced-motion. */

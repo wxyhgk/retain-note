@@ -15,9 +15,9 @@
 /* OpenChamber's elevation: a hairline ring and a lit top line drawn in the shadow (no layout shift), over soft shadows. */
 :root {
 	--oc-elevation-ring: rgb(0 0 0 / 0.10);
-	--oc-elevation-raised: inset 0 1px 0 0 rgb(255 255 255 / 0.7), 0 0 0 0.5px var(--oc-elevation-ring), 0 1px 2px -0.5px rgb(0 0 0 / 0.06), 0 4px 10px -2px rgb(0 0 0 / 0.07);
-	--oc-elevation-floating: inset 0 1px 0 0 rgb(255 255 255 / 0.7), 0 0 0 0.5px var(--oc-elevation-ring), 0 1px 2px -0.5px rgb(0 0 0 / 0.08), 0 4px 10px -2px rgb(0 0 0 / 0.11), 0 14px 28px -6px rgb(0 0 0 / 0.12);
-	--oc-glass-blur: 22px;
+	--oc-elevation-raised: inset 0 1px 0 0 rgb(255 255 255 / 0.7), 0 0 0 0.5px var(--oc-elevation-ring), 0 1px var(--retainnote-sp-2) -0.5px rgb(0 0 0 / 0.06), 0 var(--retainnote-sp-4) var(--retainnote-sp-10) calc(var(--retainnote-sp-2) * -1) rgb(0 0 0 / 0.07);
+	--oc-elevation-floating: inset 0 1px 0 0 rgb(255 255 255 / 0.7), 0 0 0 0.5px var(--oc-elevation-ring), 0 1px var(--retainnote-sp-2) -0.5px rgb(0 0 0 / 0.08), 0 var(--retainnote-sp-4) var(--retainnote-sp-10) calc(var(--retainnote-sp-2) * -1) rgb(0 0 0 / 0.11), 0 var(--retainnote-sp-14) var(--retainnote-sp-28) calc(var(--retainnote-sp-6) * -1) rgb(0 0 0 / 0.12);
+	--oc-glass-blur: var(--retainnote-sp-22);
 	--oc-glass-saturation: 1.24;
 	--oc-glass-popover-opacity: 82%;
 	/* The composer's fill: in light themes the page's own (a raised control takes the canvas and lifts on its ring). */
@@ -27,9 +27,9 @@
 }
 html[data-theme='dark'] {
 	--oc-elevation-ring: rgb(255 255 255 / 0.08);
-	--oc-elevation-raised: inset 0 1px 0 0 rgb(255 255 255 / 0.04), inset 0 0 0 0.5px var(--oc-elevation-ring), 0 0 0 0.5px rgb(0 0 0 / 0.55), 0 2px 4px 0 rgb(0 0 0 / 0.25), 0 1px 2px 0 rgb(0 0 0 / 0.25);
-	--oc-elevation-floating: inset 0 1px 0 0 rgb(255 255 255 / 0.04), inset 0 0 0 0.5px var(--oc-elevation-ring), 0 0 0 0.5px rgb(0 0 0 / 0.55), 0 8px 16px 0 rgb(0 0 0 / 0.25), 0 4px 8px 0 rgb(0 0 0 / 0.25);
-	--oc-glass-blur: 26px;
+	--oc-elevation-raised: inset 0 1px 0 0 rgb(255 255 255 / 0.04), inset 0 0 0 0.5px var(--oc-elevation-ring), 0 0 0 0.5px rgb(0 0 0 / 0.55), 0 var(--retainnote-sp-2) var(--retainnote-sp-4) 0 rgb(0 0 0 / 0.25), 0 1px var(--retainnote-sp-2) 0 rgb(0 0 0 / 0.25);
+	--oc-elevation-floating: inset 0 1px 0 0 rgb(255 255 255 / 0.04), inset 0 0 0 0.5px var(--oc-elevation-ring), 0 0 0 0.5px rgb(0 0 0 / 0.55), 0 var(--retainnote-sp-8) var(--retainnote-sp-16) 0 rgb(0 0 0 / 0.25), 0 var(--retainnote-sp-4) var(--retainnote-sp-8) 0 rgb(0 0 0 / 0.25);
+	--oc-glass-blur: var(--retainnote-sp-26);
 	--oc-glass-saturation: 1.16;
 	--oc-glass-popover-opacity: 84%;
 	/* In the dark the elevated fill stood out as a bright block: 40% of the way from the page to it. */
@@ -51,7 +51,7 @@ html[data-theme='dark'] {
 /* A quiet tile: the ink at a few percent (a quote opened, an idea to ask). */
 .oc-tile { background-color: color-mix(in srgb, rgb(var(--gray-dark)) var(--oc-tile-tone), transparent); }
 /* Popping up: a few pixels up and in (GlassPopupMotion.tsx's 140 ms ease-out). */
-@keyframes oc-popup-in { from { opacity: 0; transform: translateY(3px); } }
+@keyframes oc-popup-in { from { opacity: 0; transform: translateY(var(--retainnote-sp-3)); } }
 .oc-popup-motion { animation: oc-popup-in 140ms ease-out; transform-origin: bottom; }
 @media (prefers-reduced-motion: reduce) { .oc-popup-motion { animation: none; } }
 
@@ -63,8 +63,8 @@ html[data-theme='dark'] {
  * it, in the transcript's last pixel row, so a fade painted there wipes the box's top line as the conversation is
  * scrolled away from its end (at 2x it goes altogether).
  */
-.ai-composer { position: relative; z-index: 2; flex: none; display: flex; flex-direction: column; padding: 0 14px 14px; }
-.ai-pane.is-full .ai-composer { padding: 0 28px 24px; }
+.ai-composer { position: relative; z-index: 2; flex: none; display: flex; flex-direction: column; padding: 0 var(--retainnote-sp-14) var(--retainnote-sp-14); }
+.ai-pane.is-full .ai-composer { padding: 0 var(--retainnote-sp-28) var(--retainnote-sp-24); }
 .ai-composer-frame { position: relative; }
 
 /*
@@ -84,19 +84,19 @@ html[data-theme='dark'] .ai-composer-box { background-image: linear-gradient(180
 	.ai-composer-box:hover { box-shadow: var(--oc-elevation-raised), 0 0 0 0.5px var(--retainnote-line-strong); }
 }
 .ai-composer-box:focus-within { box-shadow: var(--oc-elevation-raised), 0 0 0 1px var(--retainnote-line-strong); }
-.ai-composer.is-dropping .ai-composer-box { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px rgb(var(--gray-dark)); }
+.ai-composer.is-dropping .ai-composer-box { box-shadow: 0 0 0 var(--retainnote-sp-2) var(--surface), 0 0 0 var(--retainnote-sp-4) rgb(var(--gray-dark)); }
 /* Its inside clipped to its corners (the rows' lines run to its edges), but not the grip on its top edge. */
 .ai-composer-inner { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border-radius: inherit; }
 /* A file over it: what letting go does (`absolute inset-0 bg-background/90`, its icon and a line). */
-.ai-composer-drop { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; border-radius: inherit; background: color-mix(in srgb, var(--surface) 90%, transparent); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); pointer-events: none; }
+.ai-composer-drop { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--retainnote-sp-8); border-radius: inherit; background: color-mix(in srgb, var(--surface) 90%, transparent); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); pointer-events: none; }
 .ai-composer-drop svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); color: rgb(var(--gray-dark)); }
 
 /*
  * The grip on its top edge (ComposerGrip.tsx, after Kettu's prompt grip): dragged, the input's height; a short bar on
  * the edge as it is pointed at, focused or dragged.
  */
-.ai-composer-grip { position: absolute; z-index: 6; top: -5px; right: 24px; left: 24px; display: flex; height: 9px; align-items: center; justify-content: center; outline: none; cursor: row-resize; touch-action: none; user-select: none; }
-.ai-composer-grip::before { width: 40px; height: 3px; border-radius: var(--retainnote-radius-pill); background: rgb(var(--gray)); content: ''; opacity: 0; transform: scaleX(0.6); transition: opacity 200ms var(--retainnote-ease), transform 240ms var(--retainnote-ease); }
+.ai-composer-grip { position: absolute; z-index: 6; top: calc(var(--retainnote-sp-5) * -1); right: var(--retainnote-sp-24); left: var(--retainnote-sp-24); display: flex; height: var(--retainnote-sp-9); align-items: center; justify-content: center; outline: none; cursor: row-resize; touch-action: none; user-select: none; }
+.ai-composer-grip::before { width: var(--retainnote-sp-40); height: var(--retainnote-sp-3); border-radius: var(--retainnote-radius-pill); background: rgb(var(--gray)); content: ''; opacity: 0; transform: scaleX(0.6); transition: opacity 200ms var(--retainnote-ease), transform 240ms var(--retainnote-ease); }
 .ai-composer-grip:hover::before { opacity: 0.5; transform: none; transition-delay: 90ms; }
 .ai-composer-grip:focus-visible::before { opacity: 0.6; transform: none; }
 .ai-composer-grip[data-dragging]::before { background: rgb(var(--gray-dark)); opacity: 0.9; transform: scale(1.08, 1.33); transition-delay: 0ms; }
@@ -106,7 +106,7 @@ html[data-theme='dark'] .ai-composer-box { background-image: linear-gradient(180
  * Its top rows (useComposerRows.tsx: the status, the goal, what is queued), each `oc-composer-row` (32px) with a line
  * under it (`border-b border-edge`), `ps-3 pe-1.5`; their text `text-sm`, what is said of it `typography-meta` muted.
  */
-.oc-composer-row { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 32px; padding: 0 6px 0 12px; border-bottom: 1px solid var(--retainnote-line); font-size: var(--retainnote-fs-ui); }
+.oc-composer-row { display: flex; align-items: center; gap: var(--retainnote-sp-8); min-width: 0; min-height: var(--retainnote-sp-32); padding: 0 var(--retainnote-sp-6) 0 var(--retainnote-sp-12); border-bottom: 1px solid var(--retainnote-line); font-size: var(--retainnote-fs-ui); }
 .oc-composer-row > svg { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); color: rgb(var(--gray)); }
 .oc-composer-row-text { flex: 1; min-width: 0; overflow: hidden; color: rgb(var(--gray-dark)); text-overflow: ellipsis; white-space: nowrap; }
 .oc-composer-row-meta { flex: none; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); white-space: nowrap; }
@@ -121,32 +121,32 @@ html[data-theme='dark'] .ai-composer-box { background-image: linear-gradient(180
 .ai-composer-dock > * { pointer-events: auto; }
 .ai-composer-dock[data-dock-masked] { position: relative; background: var(--surface); }
 .ai-composer-dock[data-dock-masked]::before {
-	position: absolute; right: 0; bottom: 100%; left: 0; height: 40px;
+	position: absolute; right: 0; bottom: 100%; left: 0; height: var(--retainnote-sp-40);
 	background: linear-gradient(var(--surface), transparent); content: ''; pointer-events: none;
 }
 .ai-composer-dock > [data-dock-leaving] { animation: ai-dock-leaving var(--retainnote-dur) var(--retainnote-ease-in) both; }
-@keyframes ai-dock-leaving { to { opacity: 0; transform: translateY(-4px); } }
+@keyframes ai-dock-leaving { to { opacity: 0; transform: translateY(calc(var(--retainnote-sp-4) * -1)); } }
 @media (prefers-reduced-motion: reduce) {
 	.ai-composer-dock > [data-dock-leaving] { animation: none; }
 }
 /* A row's button (`Button variant=ghost size=sm`, muted, the ink on hover, no fill): its icon and a word. */
-.oc-row-action { display: inline-flex; flex: none; align-items: center; gap: 4px; height: 28px; padding: 0 6px; border: 0; border-radius: var(--retainnote-radius-md); background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); font-weight: 500; white-space: nowrap; cursor: pointer; transition: color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.oc-row-action { display: inline-flex; flex: none; align-items: center; gap: var(--retainnote-sp-4); height: var(--retainnote-sp-28); padding: 0 var(--retainnote-sp-6); border: 0; border-radius: var(--retainnote-radius-md); background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); font-weight: 500; white-space: nowrap; cursor: pointer; transition: color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .oc-row-action:hover:not(:disabled) { color: rgb(var(--black)); }
 .oc-row-action:disabled { cursor: default; opacity: 0.5; }
-.oc-row-action svg { width: 12px; height: 12px; }
-.oc-row-action.is-icon { width: 28px; justify-content: center; padding: 0; }
+.oc-row-action svg { width: var(--retainnote-sp-12); height: var(--retainnote-sp-12); }
+.oc-row-action.is-icon { width: var(--retainnote-sp-28); justify-content: center; padding: 0; }
 .oc-row-action.is-icon svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); }
 
 /* The status (ComposerStatusStrip.tsx): an icon and the line; wrapped (not cut) when it says what to do; red when wrong. */
-.ai-status { display: flex; align-items: flex-start; gap: 8px; min-height: 32px; margin: 0; padding: 7px 12px 6px; border-bottom: 1px solid var(--retainnote-line); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); line-height: 18px; }
+.ai-status { display: flex; align-items: flex-start; gap: var(--retainnote-sp-8); min-height: var(--retainnote-sp-32); margin: 0; padding: var(--retainnote-sp-7) var(--retainnote-sp-12) var(--retainnote-sp-6); border-bottom: 1px solid var(--retainnote-line); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); line-height: var(--retainnote-sp-18); }
 .ai-status.is-empty { display: none; }
 /* Nothing wrong, not working, not being typed in: it keeps out of the way (its words stay for a test's reading). */
 .ai-status.is-idle { display: none; }
-.ai-status > svg { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); margin-top: 2px; }
+.ai-status > svg { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); margin-top: var(--retainnote-sp-2); }
 .ai-status-words { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .ai-status.is-error { color: var(--danger); }
 .ai-status-trouble { font-weight: 600; }
-.ai-composer .ai-status-fix { display: inline; height: auto; margin: 0 0 0 4px; padding: 0; border: 0; background: none; color: rgb(var(--gray-dark)); font: inherit; font-weight: 500; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.ai-composer .ai-status-fix { display: inline; height: auto; margin: 0 0 0 var(--retainnote-sp-4); padding: 0; border: 0; background: none; color: rgb(var(--gray-dark)); font: inherit; font-weight: 500; text-decoration: underline; text-underline-offset: var(--retainnote-sp-2); cursor: pointer; }
 .ai-composer .ai-status-fix:hover { color: rgb(var(--black)); }
 
 /* The goal (SessionGoalRow.tsx): a target, the objective, whether it is paused, 暂停 / 继续, ×. */
@@ -155,14 +155,14 @@ html[data-theme='dark'] .ai-composer-box { background-image: linear-gradient(180
 .ai-goal.is-paused .oc-composer-row-text { color: rgb(var(--gray)); }
 
 /* What is queued (QueuedMessagesStrip.tsx): one, a row; more, a row that opens them (`max-h-40`, scrolled). */
-.ai-queue-head { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; height: 32px; padding: 0; border: 0; background: none; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-ui); text-align: start; cursor: pointer; }
+.ai-queue-head { display: flex; flex: 1; align-items: center; gap: var(--retainnote-sp-8); min-width: 0; height: var(--retainnote-sp-32); padding: 0; border: 0; background: none; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-ui); text-align: start; cursor: pointer; }
 .ai-queue-head:hover { color: rgb(var(--black)); }
 .ai-queue-head svg { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
 .ai-queue-head > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ai-queue-list { max-height: 160px; overflow-y: auto; overscroll-behavior: contain; border-bottom: 1px solid var(--retainnote-line); }
 .ai-queue-list > .ai-queued { border-bottom: 0; }
-.ai-queued-text { flex: 1; min-width: 0; height: 28px; padding: 0; overflow: hidden; border: 0; background: none; color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-ui); text-align: start; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
-.ai-queued-text:hover { color: rgb(var(--black)); text-decoration: underline; text-decoration-color: var(--retainnote-line-strong); text-underline-offset: 3px; }
+.ai-queued-text { flex: 1; min-width: 0; height: var(--retainnote-sp-28); padding: 0; overflow: hidden; border: 0; background: none; color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-ui); text-align: start; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.ai-queued-text:hover { color: rgb(var(--black)); text-decoration: underline; text-decoration-color: var(--retainnote-line-strong); text-underline-offset: var(--retainnote-sp-3); }
 .ai-queue-held { color: rgb(var(--gray)); }
 .ai-queue-held .oc-composer-row-text { color: var(--warning); }
 
@@ -171,61 +171,61 @@ html[data-theme='dark'] .ai-composer-box { background-image: linear-gradient(180
  * (`rounded-md border border-edge bg-background/50 px-1.5`), the article open and not yet attached as its active-editor
  * suggestion (`border-dashed`, muted, a round + at its start); quotes as its context rows.
  */
-.ai-composer-top { display: flex; flex-direction: column; gap: 2px; padding: 6px 6px 0; }
+.ai-composer-top { display: flex; flex-direction: column; gap: var(--retainnote-sp-2); padding: var(--retainnote-sp-6) var(--retainnote-sp-6) 0; }
 .ai-composer-top:empty { display: none; }
-.ai-composer .ai-context { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; padding: 0 2px; }
+.ai-composer .ai-context { display: flex; flex-wrap: wrap; align-items: center; gap: var(--retainnote-sp-4); min-width: 0; padding: 0 var(--retainnote-sp-2); }
 .ai-composer .ai-context:empty { display: none; }
-.ai-composer .ai-chip { display: inline-flex; flex: 0 1 auto; align-items: center; gap: 4px; min-width: 0; max-width: 100%; height: 24px; padding: 0 2px 0 6px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-sm); background: color-mix(in srgb, var(--surface) 50%, transparent); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); line-height: 1; }
-.ai-composer .ai-chip > svg { flex: none; width: 13px; height: 13px; color: rgb(var(--gray)); }
+.ai-composer .ai-chip { display: inline-flex; flex: 0 1 auto; align-items: center; gap: var(--retainnote-sp-4); min-width: 0; max-width: 100%; height: var(--retainnote-sp-24); padding: 0 var(--retainnote-sp-2) 0 var(--retainnote-sp-6); border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-sm); background: color-mix(in srgb, var(--surface) 50%, transparent); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); line-height: 1; }
+.ai-composer .ai-chip > svg { flex: none; width: var(--retainnote-sp-13); height: var(--retainnote-sp-13); color: rgb(var(--gray)); }
 .ai-composer .ai-chip-label { min-width: 0; overflow: hidden; padding: 0; border: 0; background: none; color: inherit; font: inherit; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
 .ai-composer button.ai-chip-label { cursor: pointer; }
-.ai-composer button.ai-chip-label:hover { text-decoration: underline; text-underline-offset: 2px; }
+.ai-composer button.ai-chip-label:hover { text-decoration: underline; text-underline-offset: var(--retainnote-sp-2); }
 /* ✕ (ComposerContextRows' ROW_ACTION_CLASS: `h-5 w-5 rounded-full`, muted, a fill on hover). */
-.ai-composer .ai-chip-remove { display: inline-grid; flex: none; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: var(--retainnote-radius-pill); background: transparent; color: rgb(var(--gray)); cursor: pointer; }
+.ai-composer .ai-chip-remove { display: inline-grid; flex: none; place-items: center; width: var(--retainnote-sp-20); height: var(--retainnote-sp-20); padding: 0; border: 0; border-radius: var(--retainnote-radius-pill); background: transparent; color: rgb(var(--gray)); cursor: pointer; }
 .ai-composer .ai-chip-remove:hover { background: var(--retainnote-hover); color: rgb(var(--black)); }
-.ai-composer .ai-chip-remove svg { width: 12px; height: 12px; }
+.ai-composer .ai-chip-remove svg { width: var(--retainnote-sp-12); height: var(--retainnote-sp-12); }
 /* Not attached, only shown (FileAttachment.tsx ActiveEditorFileSuggestion): dashed, muted, a round + before it. */
 .ai-composer .ai-chip[data-attached='false'] { padding-left: 0; border-style: dashed; border-color: var(--retainnote-line-strong); background: transparent; color: rgb(var(--gray)); }
-.ai-composer .ai-article-toggle { display: inline-flex; flex: 0 1 auto; align-items: center; gap: 4px; min-width: 0; height: 22px; padding: 0 4px 0 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.ai-composer .ai-article-toggle { display: inline-flex; flex: 0 1 auto; align-items: center; gap: var(--retainnote-sp-4); min-width: 0; height: var(--retainnote-sp-22); padding: 0 var(--retainnote-sp-4) 0 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .ai-composer .ai-article-toggle:disabled { cursor: default; }
-.ai-composer .ai-article-clip { flex: none; box-sizing: content-box; width: 13px; height: 13px; padding: 3px; border-radius: var(--retainnote-radius-pill); transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-composer .ai-article-clip { flex: none; box-sizing: content-box; width: var(--retainnote-sp-13); height: var(--retainnote-sp-13); padding: var(--retainnote-sp-3); border-radius: var(--retainnote-radius-pill); transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-composer .ai-article-toggle:hover:not(:disabled) .ai-article-clip { background: var(--retainnote-hover); color: rgb(var(--black)); }
 .ai-composer .ai-chip[data-attached='false'] .ai-page-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ai-composer .ai-article-chip.is-attached { padding-left: 0; }
 .ai-composer .ai-article-chip.is-attached > .ai-article-toggle { padding: 0; color: rgb(var(--gray-dark)); }
 .ai-composer .ai-chip .ai-page-icon { flex: none; }
-.ai-composer .ai-chip .ai-page-chip { display: inline-flex; align-items: center; gap: 4px; min-width: 0; height: 22px; padding: 0; border: 0; background: none; color: inherit; font: inherit; }
+.ai-composer .ai-chip .ai-page-chip { display: inline-flex; align-items: center; gap: var(--retainnote-sp-4); min-width: 0; height: var(--retainnote-sp-22); padding: 0; border: 0; background: none; color: inherit; font: inherit; }
 .ai-composer .ai-chip .ai-page-chip .ai-page-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ai-composer .ai-chip .ai-page-chip:hover .ai-page-title { text-decoration: underline; text-underline-offset: 2px; }
-.ai-composer .ai-context-attach { display: inline-grid; flex: none; place-items: center; width: 24px; height: 24px; padding: 0; border: 1px dashed var(--retainnote-line-strong); border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); cursor: pointer; }
+.ai-composer .ai-chip .ai-page-chip:hover .ai-page-title { text-decoration: underline; text-underline-offset: var(--retainnote-sp-2); }
+.ai-composer .ai-context-attach { display: inline-grid; flex: none; place-items: center; width: var(--retainnote-sp-24); height: var(--retainnote-sp-24); padding: 0; border: 1px dashed var(--retainnote-line-strong); border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); cursor: pointer; }
 .ai-composer .ai-context-attach:hover { background: var(--retainnote-hover); color: rgb(var(--black)); }
-.ai-composer .ai-context-attach svg { width: 13px; height: 13px; }
+.ai-composer .ai-context-attach svg { width: var(--retainnote-sp-13); height: var(--retainnote-sp-13); }
 /* A picture: a tile of it (MessageFilesDisplay's image tile, `rounded-lg border overflow-hidden`), ✕ on its corner. */
-.ai-composer .ai-picture-chip { position: relative; width: 40px; height: 40px; padding: 0; overflow: hidden; border-radius: var(--retainnote-radius-md); background: var(--retainnote-card); }
+.ai-composer .ai-picture-chip { position: relative; width: var(--retainnote-sp-40); height: var(--retainnote-sp-40); padding: 0; overflow: hidden; border-radius: var(--retainnote-radius-md); background: var(--retainnote-card); }
 .ai-composer .ai-picture-chip img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.ai-composer .ai-picture-chip .ai-chip-remove { position: absolute; top: 2px; right: 2px; width: 16px; height: 16px; background: color-mix(in srgb, var(--surface) 85%, transparent); opacity: 0; transition: opacity var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-composer .ai-picture-chip .ai-chip-remove { position: absolute; top: var(--retainnote-sp-2); right: var(--retainnote-sp-2); width: var(--retainnote-sp-16); height: var(--retainnote-sp-16); background: color-mix(in srgb, var(--surface) 85%, transparent); opacity: 0; transition: opacity var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-composer .ai-picture-chip:hover .ai-chip-remove, .ai-composer .ai-picture-chip .ai-chip-remove:focus-visible { opacity: 1; }
 @media (pointer: coarse) { .ai-composer .ai-picture-chip .ai-chip-remove { opacity: 1; } }
-.ai-composer .ai-paste-chip .ai-chip-open { display: inline-flex; align-items: center; gap: 4px; min-width: 0; height: 22px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
-.ai-composer .ai-paste-chip .ai-chip-open svg { flex: none; width: 13px; height: 13px; color: rgb(var(--gray)); }
-.ai-composer .ai-paste-chip .ai-chip-open:hover .ai-chip-label { text-decoration: underline; text-underline-offset: 2px; }
+.ai-composer .ai-paste-chip .ai-chip-open { display: inline-flex; align-items: center; gap: var(--retainnote-sp-4); min-width: 0; height: var(--retainnote-sp-22); padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.ai-composer .ai-paste-chip .ai-chip-open svg { flex: none; width: var(--retainnote-sp-13); height: var(--retainnote-sp-13); color: rgb(var(--gray)); }
+.ai-composer .ai-paste-chip .ai-chip-open:hover .ai-chip-label { text-decoration: underline; text-underline-offset: var(--retainnote-sp-2); }
 
 /*
  * A quote (ComposerContextRows.tsx's row: `h-7 rounded-lg px-1.5`, a 3px bar, its icon, the words in a line, its
  * actions on hover; clicked, all of it in a tile, `oc-tile rounded-lg`).
  */
-.ai-quote-row { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 28px; padding: 0 6px; border-radius: var(--retainnote-radius-md); color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); cursor: pointer; }
+.ai-quote-row { display: flex; align-items: center; gap: var(--retainnote-sp-8); min-width: 0; min-height: var(--retainnote-sp-28); padding: 0 var(--retainnote-sp-6); border-radius: var(--retainnote-radius-md); color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); cursor: pointer; }
 .ai-quote-row:hover { background: var(--retainnote-hover); }
-.ai-quote-row:focus-visible { outline: 2px solid var(--retainnote-line-strong); outline-offset: -2px; }
-.ai-quote-row.is-open { align-items: flex-start; padding: 6px; cursor: default; background: color-mix(in srgb, rgb(var(--gray-dark)) var(--oc-tile-tone), transparent); }
-.ai-quote-bar { flex: none; align-self: center; width: 3px; height: 16px; border-radius: var(--retainnote-radius-pill); background: color-mix(in srgb, var(--accent) 45%, transparent); }
+.ai-quote-row:focus-visible { outline: var(--retainnote-sp-2) solid var(--retainnote-line-strong); outline-offset: calc(var(--retainnote-sp-2) * -1); }
+.ai-quote-row.is-open { align-items: flex-start; padding: var(--retainnote-sp-6); cursor: default; background: color-mix(in srgb, rgb(var(--gray-dark)) var(--oc-tile-tone), transparent); }
+.ai-quote-bar { flex: none; align-self: center; width: var(--retainnote-sp-3); height: var(--retainnote-sp-16); border-radius: var(--retainnote-radius-pill); background: color-mix(in srgb, var(--accent) 45%, transparent); }
 .ai-quote-row.is-open .ai-quote-bar { align-self: stretch; height: auto; }
 .ai-quote-row > svg { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
-.ai-composer .ai-quote-row .ai-quote { flex: 1; min-width: 0; max-height: 20px; margin: 0; padding: 0; overflow: hidden; border: 0; background: none; color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); line-height: 20px; white-space: nowrap; text-overflow: ellipsis; }
+.ai-composer .ai-quote-row .ai-quote { flex: 1; min-width: 0; max-height: var(--retainnote-sp-20); margin: 0; padding: 0; overflow: hidden; border: 0; background: none; color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); line-height: var(--retainnote-sp-20); white-space: nowrap; text-overflow: ellipsis; }
 .ai-composer .ai-quote-row .ai-quote :is(p, ul, ol, li, blockquote, h1, h2, h3, h4, pre) { display: inline; margin: 0; padding: 0; font-size: inherit; font-weight: inherit; }
 .ai-composer .ai-quote-row .ai-quote :is(p, li) + :is(p, li)::before { content: ' '; }
 .ai-composer .ai-quote-row.is-open .ai-quote { max-height: 40vh; overflow-y: auto; color: rgb(var(--gray-dark)); white-space: normal; line-height: var(--retainnote-lh-text); }
-.ai-composer .ai-quote-row.is-open .ai-quote :is(p, ul, ol, blockquote, pre) { display: block; margin: 0 0 4px; }
+.ai-composer .ai-quote-row.is-open .ai-quote :is(p, ul, ol, blockquote, pre) { display: block; margin: 0 0 var(--retainnote-sp-4); }
 .ai-composer .ai-quote-row.is-open .ai-quote li { display: list-item; }
 .ai-composer .ai-quote-row.is-open .ai-quote :is(p, li) + :is(p, li)::before { content: none; }
 .ai-quote-row .ai-chip-remove { opacity: 0; }
@@ -241,14 +241,14 @@ html[data-theme='dark'] .ai-composer-box { background-image: linear-gradient(180
 .ai-input-editor { max-height: 40vh; overflow-y: auto; cursor: text; }
 /* Made larger for a long piece (展开输入框): most of the panel's height, scrolled in past it. */
 .ai-input.is-expanded .ai-input-editor { height: 62vh; max-height: 62vh; }
-.ai-input .milkdown { --crepe-base-font-size: 14px; --crepe-font-default: inherit; --crepe-color-background: transparent; background: transparent; color: inherit; font-size: var(--retainnote-fs-body); }
-.ai-input .milkdown .ProseMirror { min-height: 52px; padding: 14px 36px 8px 12px; line-height: 1.55; outline: none; overflow-wrap: anywhere; }
+.ai-input .milkdown { --crepe-base-font-size: var(--retainnote-sp-14); --crepe-font-default: inherit; --crepe-color-background: transparent; background: transparent; color: inherit; font-size: var(--retainnote-fs-body); }
+.ai-input .milkdown .ProseMirror { min-height: var(--retainnote-sp-52); padding: var(--retainnote-sp-14) var(--retainnote-sp-36) var(--retainnote-sp-8) var(--retainnote-sp-12); line-height: 1.55; outline: none; overflow-wrap: anywhere; }
 .ai-input .milkdown .ProseMirror p { margin: 0; padding: 0; font-size: var(--retainnote-fs-body); line-height: 1.55; }
-.ai-input .milkdown .ProseMirror ul, .ai-input .milkdown .ProseMirror ol { padding-left: 4px; }
+.ai-input .milkdown .ProseMirror ul, .ai-input .milkdown .ProseMirror ol { padding-left: var(--retainnote-sp-4); }
 .ai-input .milkdown .ProseMirror li p { padding: 0; }
-.ai-input .milkdown .ProseMirror pre, .ai-input .milkdown .milkdown-code-block { margin: 4px 0; }
-.ai-input-placeholder { position: absolute; top: 14px; right: 36px; left: 12px; overflow: hidden; color: rgb(var(--gray)); font-size: var(--retainnote-fs-body); line-height: 1.55; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
-.ai-input-expand { position: absolute; top: 8px; right: 8px; z-index: 1; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); opacity: 0; cursor: pointer; transition: opacity var(--retainnote-dur-fast) var(--retainnote-ease), color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-input .milkdown .ProseMirror pre, .ai-input .milkdown .milkdown-code-block { margin: var(--retainnote-sp-4) 0; }
+.ai-input-placeholder { position: absolute; top: var(--retainnote-sp-14); right: var(--retainnote-sp-36); left: var(--retainnote-sp-12); overflow: hidden; color: rgb(var(--gray)); font-size: var(--retainnote-fs-body); line-height: 1.55; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+.ai-input-expand { position: absolute; top: var(--retainnote-sp-8); right: var(--retainnote-sp-8); z-index: 1; display: grid; place-items: center; width: var(--retainnote-sp-24); height: var(--retainnote-sp-24); padding: 0; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); opacity: 0; cursor: pointer; transition: opacity var(--retainnote-dur-fast) var(--retainnote-ease), color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-input:hover .ai-input-expand, .ai-input:focus-within .ai-input-expand, .ai-input.is-expanded .ai-input-expand, .ai-input-expand:focus-visible { opacity: 1; }
 .ai-input-expand:hover { color: rgb(var(--black)); }
 .ai-input-expand svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
@@ -259,26 +259,26 @@ html[data-theme='dark'] .ai-composer-box { background-image: linear-gradient(180
  * and how hard it thinks (ModelControls.tsx: borderless triggers 32px high, `typography-meta font-medium`, dimmed on
  * hover), then 发送. A narrow panel: the AI by its logo, the model's name cut short (a container query, its own width).
  */
-.ai-composer-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; padding: 4px 8px 6px 10px; container: ai-composer-bar / inline-size; }
-.ai-composer-start { display: flex; flex: none; align-items: center; gap: 6px; }
-.ai-composer-end { display: flex; flex: 1 1 auto; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
-.ai-composer-choices { display: flex; flex: 0 1 auto; align-items: center; gap: 6px; min-width: 0; }
-.ai-attach, .ai-insert { display: grid; flex: none; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray-dark)); cursor: pointer; outline: none; }
+.ai-composer-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--retainnote-sp-6); min-width: 0; padding: var(--retainnote-sp-4) var(--retainnote-sp-8) var(--retainnote-sp-6) var(--retainnote-sp-10); container: ai-composer-bar / inline-size; }
+.ai-composer-start { display: flex; flex: none; align-items: center; gap: var(--retainnote-sp-6); }
+.ai-composer-end { display: flex; flex: 1 1 auto; align-items: center; justify-content: flex-end; gap: var(--retainnote-sp-8); min-width: 0; }
+.ai-composer-choices { display: flex; flex: 0 1 auto; align-items: center; gap: var(--retainnote-sp-6); min-width: 0; }
+.ai-attach, .ai-insert { display: grid; flex: none; place-items: center; width: var(--retainnote-sp-24); height: var(--retainnote-sp-24); padding: 0; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray-dark)); cursor: pointer; outline: none; }
 .ai-attach:hover, .ai-insert:hover, .ai-insert[data-state='open'] { color: rgb(var(--black)); background: var(--retainnote-hover); }
-.ai-attach:focus-visible, .ai-insert:focus-visible { box-shadow: 0 0 0 2px var(--retainnote-line-strong); }
+.ai-attach:focus-visible, .ai-insert:focus-visible { box-shadow: 0 0 0 var(--retainnote-sp-2) var(--retainnote-line-strong); }
 .ai-attach svg, .ai-insert svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); }
 .ai-attach-file { display: none; }
 /* The triggers: `flex items-center gap-1.5 cursor-pointer hover:opacity-70 h-8`, no fill. */
-.ai-agent, .ai-model, .ai-effort { display: inline-flex; flex: none; align-items: center; gap: 6px; height: 32px; padding: 0; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); font-weight: 500; white-space: nowrap; cursor: pointer; transition: opacity var(--retainnote-dur-fast) var(--retainnote-ease); outline: none; }
+.ai-agent, .ai-model, .ai-effort { display: inline-flex; flex: none; align-items: center; gap: var(--retainnote-sp-6); height: var(--retainnote-sp-32); padding: 0; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); font-weight: 500; white-space: nowrap; cursor: pointer; transition: opacity var(--retainnote-dur-fast) var(--retainnote-ease); outline: none; }
 .ai-agent:hover:not(:disabled), .ai-model:hover, .ai-effort:hover, .ai-agent[data-state='open'], .ai-model[data-state='open'], .ai-effort[data-state='open'] { opacity: 0.7; }
-.ai-agent:focus-visible, .ai-model:focus-visible, .ai-effort:focus-visible { box-shadow: 0 0 0 2px var(--retainnote-line-strong); }
+.ai-agent:focus-visible, .ai-model:focus-visible, .ai-effort:focus-visible { box-shadow: 0 0 0 var(--retainnote-sp-2) var(--retainnote-line-strong); }
 .ai-agent { flex: 0 1 auto; min-width: 0; max-width: 45%; }
 .ai-model { flex: 0 1 auto; min-width: 0; }
 .ai-agent-label, .ai-model-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .ai-model .ai-logo, .ai-agent .agent-logo { flex: none; }
 .ai-agent:disabled { cursor: default; opacity: 0.55; }
 /* How hard it thinks (renderVariantSelector: its icon, a slash, the level in its tone). */
-.ai-effort { gap: 4px; color: rgb(var(--gray)); }
+.ai-effort { gap: var(--retainnote-sp-4); color: rgb(var(--gray)); }
 .ai-effort svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); }
 .ai-effort-slash { color: color-mix(in srgb, rgb(var(--gray)) 60%, transparent); }
 .ai-effort-level { color: rgb(var(--gray-dark)); }
@@ -290,8 +290,8 @@ html[data-theme='dark'] .ai-composer-box { background-image: linear-gradient(180
  * 发送 and 停下 (ComposerActionButtons.tsx, `.oc-action-disc`): a flat disc of the composer's text colour, its glyph cut
  * out in the composer's fill; nothing to send, a quiet tone step of it, the glyph muted. 停下: its square in red.
  */
-.ai-send, .ai-stop-small { display: grid; flex: none; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--retainnote-radius-pill); background: transparent; color: rgb(var(--gray-dark)); cursor: pointer; outline: none; }
-.ai-send:focus-visible, .ai-stop-small:focus-visible { box-shadow: 0 0 0 2px var(--retainnote-line-strong); }
+.ai-send, .ai-stop-small { display: grid; flex: none; place-items: center; width: var(--retainnote-sp-28); height: var(--retainnote-sp-28); padding: 0; border: 0; border-radius: var(--retainnote-radius-pill); background: transparent; color: rgb(var(--gray-dark)); cursor: pointer; outline: none; }
+.ai-send:focus-visible, .ai-stop-small:focus-visible { box-shadow: 0 0 0 var(--retainnote-sp-2) var(--retainnote-line-strong); }
 .oc-action-disc { display: grid; place-items: center; width: 100%; height: 100%; border-radius: var(--retainnote-radius-pill); background-color: var(--oc-composer-foreground); color: var(--oc-composer-background); transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-send:enabled:hover > .oc-action-disc:not([data-idle]) { background-color: color-mix(in srgb, var(--oc-composer-foreground) 90%, var(--oc-composer-background)); }
 .oc-action-disc[data-idle] { background-color: color-mix(in srgb, var(--oc-composer-foreground) 7%, var(--oc-composer-background)); color: rgb(var(--gray)); }
@@ -311,17 +311,17 @@ html[data-theme='dark'] .oc-action-disc[data-idle] { background-color: color-mix
  * the box (`absolute bottom-full mb-2 max-h-64 rounded-xl`, rows `px-2 py-1.5 rounded-lg typography-ui-label`, the one
  * chosen `bg-interactive-selection`; a section's rows after a line; the keys at the foot, `border-t typography-meta`).
  */
-.ai-mention-menu { position: absolute; bottom: 100%; left: 0; right: 0; z-index: 40; display: flex; flex-direction: column; max-width: 560px; max-height: 256px; margin-bottom: 8px; border-radius: var(--retainnote-radius-lg); }
-.ai-mention-list { flex: 1; min-height: 0; padding: 4px; overflow-y: auto; overscroll-behavior: contain; }
-.ai-mention-heading { padding: 6px 8px 4px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-weight: 600; }
-.ai-mention-sep { height: 1px; margin: 4px 0; background: var(--retainnote-line); }
-.ai-mention { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; padding: 6px 8px; border: 0; border-radius: var(--retainnote-radius-md); background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-ui); text-align: start; cursor: pointer; }
+.ai-mention-menu { position: absolute; bottom: 100%; left: 0; right: 0; z-index: 40; display: flex; flex-direction: column; max-width: 560px; max-height: 256px; margin-bottom: var(--retainnote-sp-8); border-radius: var(--retainnote-radius-lg); }
+.ai-mention-list { flex: 1; min-height: 0; padding: var(--retainnote-sp-4); overflow-y: auto; overscroll-behavior: contain; }
+.ai-mention-heading { padding: var(--retainnote-sp-6) var(--retainnote-sp-8) var(--retainnote-sp-4); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-weight: 600; }
+.ai-mention-sep { height: 1px; margin: var(--retainnote-sp-4) 0; background: var(--retainnote-line); }
+.ai-mention { display: flex; align-items: center; gap: var(--retainnote-sp-8); width: 100%; min-width: 0; padding: var(--retainnote-sp-6) var(--retainnote-sp-8); border: 0; border-radius: var(--retainnote-radius-md); background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-ui); text-align: start; cursor: pointer; }
 .ai-mention.is-current { background: var(--retainnote-selected); }
 .ai-mention > svg { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); color: rgb(var(--gray)); }
 .ai-mention-name { flex: none; max-width: 60%; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .ai-mention-slug { flex: 1; min-width: 0; overflow: hidden; color: rgb(var(--gray)); font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
-.ai-mention-scope { flex: none; max-width: 128px; overflow: hidden; padding: 3px 6px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-xs); background: var(--retainnote-card); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); line-height: 1; text-overflow: ellipsis; white-space: nowrap; }
-.ai-mention-keys { flex: none; padding: 6px 12px; border-top: 1px solid var(--retainnote-line); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.ai-mention-scope { flex: none; max-width: 128px; overflow: hidden; padding: var(--retainnote-sp-3) var(--retainnote-sp-6); border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-xs); background: var(--retainnote-card); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); line-height: 1; text-overflow: ellipsis; white-space: nowrap; }
+.ai-mention-keys { flex: none; padding: var(--retainnote-sp-6) var(--retainnote-sp-12); border-top: 1px solid var(--retainnote-line); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 
 /*
  * What the AI waits for the author to answer, over the box (PermissionDock.tsx, FormDock.tsx in a
@@ -329,31 +329,31 @@ html[data-theme='dark'] .oc-action-disc[data-idle] { background-color: color-mix
  * the actions `px-3 pb-2 pt-1`, 拒绝 / 跳过 at the left, 允许 / 回答 at the right). In the column's flow, not over
  * the conversation (there, a card would hide the end of what it is asking about).
  */
-.ai-dock { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.ai-dock { display: flex; flex-direction: column; gap: var(--retainnote-sp-8); margin-bottom: var(--retainnote-sp-12); }
 .ai-dock:empty { display: none; }
 .oc-floating-panel { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border-radius: var(--retainnote-radius-lg); }
-.oc-floating-panel-head { display: flex; flex: none; align-items: center; gap: 8px; min-height: 32px; padding: 6px 12px; }
+.oc-floating-panel-head { display: flex; flex: none; align-items: center; gap: var(--retainnote-sp-8); min-height: var(--retainnote-sp-32); padding: var(--retainnote-sp-6) var(--retainnote-sp-12); }
 .oc-floating-panel.is-folded .oc-floating-panel-head { padding-top: 0; padding-bottom: 0; }
-.oc-floating-panel-toggle { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; padding: 0; border: 0; background: none; color: rgb(var(--gray)); font: inherit; text-align: start; cursor: pointer; }
+.oc-floating-panel-toggle { display: flex; flex: 1; align-items: center; gap: var(--retainnote-sp-8); min-width: 0; padding: 0; border: 0; background: none; color: rgb(var(--gray)); font: inherit; text-align: start; cursor: pointer; }
 .oc-floating-panel-toggle:hover { color: rgb(var(--black)); }
 .oc-floating-panel-toggle > svg { flex: none; width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); }
 .oc-floating-panel-toggle > svg.is-mark { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); color: var(--warning); }
 .oc-floating-panel-title { min-width: 0; overflow: hidden; color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-ui); text-overflow: ellipsis; white-space: nowrap; }
 .oc-floating-panel-count { flex: none; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; }
-.oc-floating-panel-tool { display: flex; flex: none; align-items: center; gap: 6px; min-width: 0; max-width: 40%; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-weight: 500; }
+.oc-floating-panel-tool { display: flex; flex: none; align-items: center; gap: var(--retainnote-sp-6); min-width: 0; max-width: 40%; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-weight: 500; }
 .oc-floating-panel-tool > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .oc-floating-panel-tool svg { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
-.oc-floating-panel-dots { display: flex; flex: none; align-items: center; gap: 4px; }
-.oc-floating-panel-dot { display: grid; place-items: center; width: 16px; height: 16px; padding: 0; border: 0; background: none; cursor: pointer; }
-.oc-floating-panel-dot::before { width: 6px; height: 6px; border-radius: var(--retainnote-radius-pill); background: color-mix(in srgb, rgb(var(--gray-dark)) 15%, transparent); content: ''; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.oc-floating-panel-dots { display: flex; flex: none; align-items: center; gap: var(--retainnote-sp-4); }
+.oc-floating-panel-dot { display: grid; place-items: center; width: var(--retainnote-sp-16); height: var(--retainnote-sp-16); padding: 0; border: 0; background: none; cursor: pointer; }
+.oc-floating-panel-dot::before { width: var(--retainnote-sp-6); height: var(--retainnote-sp-6); border-radius: var(--retainnote-radius-pill); background: color-mix(in srgb, rgb(var(--gray-dark)) 15%, transparent); content: ''; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .oc-floating-panel-dot[aria-selected='true']::before { background: var(--accent); }
 .oc-floating-panel-dot.is-done::before { background: color-mix(in srgb, var(--accent) 40%, transparent); }
-.oc-floating-panel-body { max-height: 50vh; padding: 0 6px; overflow-y: auto; overscroll-behavior: contain; }
-.oc-floating-panel-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 12px 8px; }
+.oc-floating-panel-body { max-height: 50vh; padding: 0 var(--retainnote-sp-6); overflow-y: auto; overscroll-behavior: contain; }
+.oc-floating-panel-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--retainnote-sp-6); padding: var(--retainnote-sp-4) var(--retainnote-sp-12) var(--retainnote-sp-8); }
 .oc-floating-panel-actions > .oc-spacer { flex: 1; min-width: 0; }
 /* The actions' buttons (Button size=xs: 24px, 12px words; ghost, outline, the ink). */
-.ai-dock .oc-button { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 4px; height: 24px; padding: 0 8px; border: 1px solid transparent; border-radius: var(--retainnote-radius-md); background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); font-weight: 500; white-space: nowrap; cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease), color var(--retainnote-dur-fast) var(--retainnote-ease), opacity var(--retainnote-dur-fast) var(--retainnote-ease); }
-.ai-dock .oc-button svg { flex: none; width: 13px; height: 13px; }
+.ai-dock .oc-button { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: var(--retainnote-sp-4); height: var(--retainnote-sp-24); padding: 0 var(--retainnote-sp-8); border: 1px solid transparent; border-radius: var(--retainnote-radius-md); background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); font-weight: 500; white-space: nowrap; cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease), color var(--retainnote-dur-fast) var(--retainnote-ease), opacity var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-dock .oc-button svg { flex: none; width: var(--retainnote-sp-13); height: var(--retainnote-sp-13); }
 .ai-dock .oc-button:hover:not(:disabled) { background: var(--retainnote-hover); }
 .ai-dock .oc-button.is-outline { border-color: var(--retainnote-line-strong); background: var(--surface); }
 html[data-theme='dark'] .ai-dock .oc-button.is-outline { background: transparent; }
@@ -362,42 +362,42 @@ html[data-theme='dark'] .ai-dock .oc-button.is-outline { background: transparent
 .ai-dock .oc-button.is-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 90%, transparent); }
 .ai-dock .oc-button.is-danger { color: var(--danger); }
 .ai-dock .oc-button:disabled { cursor: default; opacity: 0.5; }
-.ai-dock .oc-button kbd { margin-left: 2px; color: inherit; font: inherit; font-size: var(--retainnote-fs-caption); font-weight: 400; opacity: 0.6; }
+.ai-dock .oc-button kbd { margin-left: var(--retainnote-sp-2); color: inherit; font: inherit; font-size: var(--retainnote-fs-caption); font-weight: 400; opacity: 0.6; }
 .ai-dock .oc-button > .oc-button-words { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
 .oc-dock-note { color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 .oc-dock-note.is-error { color: var(--danger); }
 
 /* 要不要允许 (PermissionCard.tsx's request content): what it would do, in a code tile; its change and what it says. */
 .ai-dock .oc-floating-panel { gap: 0; margin: 0; padding: 0; border: 0; border-radius: var(--retainnote-radius-lg); outline: none; }
-.ai-dock .ai-permission-ask { margin: 0 6px 6px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
-.ai-dock .ai-permission-what { display: block; margin: 0 0 6px; padding: 8px; overflow-wrap: anywhere; border: 0; border-radius: var(--retainnote-radius-xs); background: color-mix(in srgb, var(--surface-soft) 30%, var(--retainnote-card)); color: rgb(var(--gray-dark)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); line-height: 20px; white-space: pre-wrap; }
-.ai-dock .ai-permission-detail { display: flex; flex-direction: column; gap: 6px; margin: 0 0 6px; padding: 4px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-lg); }
-.ai-dock .ai-permission-notes { margin: 0 0 6px; padding: 0 6px; list-style: none; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
-.ai-dock .ai-permission.is-plan .oc-floating-panel-body { padding: 0 12px; }
+.ai-dock .ai-permission-ask { margin: 0 var(--retainnote-sp-6) var(--retainnote-sp-6); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.ai-dock .ai-permission-what { display: block; margin: 0 0 var(--retainnote-sp-6); padding: var(--retainnote-sp-8); overflow-wrap: anywhere; border: 0; border-radius: var(--retainnote-radius-xs); background: color-mix(in srgb, var(--surface-soft) 30%, var(--retainnote-card)); color: rgb(var(--gray-dark)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); line-height: var(--retainnote-sp-20); white-space: pre-wrap; }
+.ai-dock .ai-permission-detail { display: flex; flex-direction: column; gap: var(--retainnote-sp-6); margin: 0 0 var(--retainnote-sp-6); padding: var(--retainnote-sp-4); border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-lg); }
+.ai-dock .ai-permission-notes { margin: 0 0 var(--retainnote-sp-6); padding: 0 var(--retainnote-sp-6); list-style: none; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.ai-dock .ai-permission.is-plan .oc-floating-panel-body { padding: 0 var(--retainnote-sp-12); }
 
 /* AI 问你 (FormFieldControl.tsx): a field's title; its choices as rows, a radio or a box, the one chosen filled. */
-.ai-dock .ai-question-ask { margin: 0; padding: 0 6px 6px; color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-ui); line-height: var(--retainnote-lh-text); }
-.ai-dock .ai-question-field { padding: 4px 6px; }
-.ai-dock .ai-question-label { margin: 0 0 4px; color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); font-weight: 500; }
-.ai-dock .ai-question-choices { display: flex; flex-direction: column; gap: 2px; }
-.ai-dock .ai-question-choices button { display: flex; flex-direction: column; align-items: stretch; gap: 0; width: 100%; min-height: 0; padding: 4px 6px; border: 0; border-radius: var(--retainnote-radius-xs); background: transparent; color: color-mix(in srgb, rgb(var(--gray-dark)) 80%, transparent); font: inherit; font-size: var(--retainnote-fs-caption); text-align: start; cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-dock .ai-question-ask { margin: 0; padding: 0 var(--retainnote-sp-6) var(--retainnote-sp-6); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-ui); line-height: var(--retainnote-lh-text); }
+.ai-dock .ai-question-field { padding: var(--retainnote-sp-4) var(--retainnote-sp-6); }
+.ai-dock .ai-question-label { margin: 0 0 var(--retainnote-sp-4); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); font-weight: 500; }
+.ai-dock .ai-question-choices { display: flex; flex-direction: column; gap: var(--retainnote-sp-2); }
+.ai-dock .ai-question-choices button { display: flex; flex-direction: column; align-items: stretch; gap: 0; width: 100%; min-height: 0; padding: var(--retainnote-sp-4) var(--retainnote-sp-6); border: 0; border-radius: var(--retainnote-radius-xs); background: transparent; color: color-mix(in srgb, rgb(var(--gray-dark)) 80%, transparent); font: inherit; font-size: var(--retainnote-fs-caption); text-align: start; cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-dock .ai-question-choices button:hover:not(:disabled) { background: var(--retainnote-hover); }
 .ai-dock .ai-question-choices button.is-chosen { background: var(--retainnote-selected); color: rgb(var(--gray-dark)); font-weight: 500; }
 .ai-dock .ai-question-choices button:disabled { cursor: default; opacity: 0.6; }
-.ai-dock .ai-question-choices button:focus-visible { outline: 2px solid var(--retainnote-line-strong); outline-offset: -2px; }
-.ai-dock .ai-question-choice { display: flex; align-items: center; gap: 8px; min-width: 0; word-break: break-all; }
-.ai-question-radio { position: relative; flex: none; width: 14px; height: 14px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-pill); background: var(--surface); }
+.ai-dock .ai-question-choices button:focus-visible { outline: var(--retainnote-sp-2) solid var(--retainnote-line-strong); outline-offset: calc(var(--retainnote-sp-2) * -1); }
+.ai-dock .ai-question-choice { display: flex; align-items: center; gap: var(--retainnote-sp-8); min-width: 0; word-break: break-all; }
+.ai-question-radio { position: relative; flex: none; width: var(--retainnote-sp-14); height: var(--retainnote-sp-14); border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-pill); background: var(--surface); }
 .ai-question-radio.is-box { border-radius: var(--retainnote-radius-xs); }
 .is-chosen .ai-question-radio { border-color: var(--accent); }
-.is-chosen .ai-question-radio::after { position: absolute; inset: 3px; border-radius: inherit; background: var(--accent); content: ''; }
-.is-chosen .ai-question-radio.is-box::after { inset: 2px; }
-.ai-dock .ai-question-note { display: block; padding-left: 22px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-weight: 400; word-break: break-word; }
+.is-chosen .ai-question-radio::after { position: absolute; inset: var(--retainnote-sp-3); border-radius: inherit; background: var(--accent); content: ''; }
+.is-chosen .ai-question-radio.is-box::after { inset: var(--retainnote-sp-2); }
+.ai-dock .ai-question-note { display: block; padding-left: var(--retainnote-sp-22); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-weight: 400; word-break: break-word; }
 .ai-dock .ai-question-tag { flex: none; color: color-mix(in srgb, var(--accent) 80%, transparent); font-size: var(--retainnote-fs-caption); font-weight: 400; }
 /* The keys' numbers and hints keep their room while hidden (shown as focus comes in): the card grows upward over the
    input, and a line appearing would move what is under the pointer between press and release (no click). */
 .ai-dock .ai-question-key { display: inline; flex: none; min-width: 0; padding: 0; border: 0; background: none; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); visibility: hidden; }
 .ai-dock .ai-question:focus-within .ai-question-key { visibility: visible; }
-.ai-dock .ai-question-words { box-sizing: border-box; width: 100%; height: 28px; padding: 4px 8px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-xs); background: color-mix(in srgb, var(--surface) 50%, transparent); color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); outline: none; }
+.ai-dock .ai-question-words { box-sizing: border-box; width: 100%; height: var(--retainnote-sp-28); padding: var(--retainnote-sp-4) var(--retainnote-sp-8); border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-xs); background: color-mix(in srgb, var(--surface) 50%, transparent); color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); outline: none; }
 .ai-dock .ai-question-words:focus { border-color: var(--retainnote-line-strong); }
 .ai-dock .ai-question-actions { margin: 0; }
 .ai-dock .ai-question-need { color: var(--danger); font-size: var(--retainnote-fs-caption); }
@@ -405,38 +405,38 @@ html[data-theme='dark'] .ai-dock .oc-button.is-outline { background: transparent
 .ai-dock .ai-permission:focus-within .ai-keys-hint, .ai-dock .ai-question:focus-within .ai-keys-hint { visibility: visible; }
 /* Enter pressed in the input while it waits: brought into sight and flashed (panel-state.ts nudged). */
 .ai-dock [data-asking].is-flashed { animation: oc-dock-flash 900ms var(--retainnote-ease-out); }
-@keyframes oc-dock-flash { 0%, 40% { box-shadow: var(--oc-elevation-floating), 0 0 0 2px var(--warning); } 100% { box-shadow: var(--oc-elevation-floating); } }
-@media (prefers-reduced-motion: reduce) { .ai-dock [data-asking].is-flashed { animation: none; box-shadow: var(--oc-elevation-floating), 0 0 0 2px var(--warning); } }
+@keyframes oc-dock-flash { 0%, 40% { box-shadow: var(--oc-elevation-floating), 0 0 0 var(--retainnote-sp-2) var(--warning); } 100% { box-shadow: var(--oc-elevation-floating); } }
+@media (prefers-reduced-motion: reduce) { .ai-dock [data-asking].is-flashed { animation: none; box-shadow: var(--oc-elevation-floating), 0 0 0 var(--retainnote-sp-2) var(--warning); } }
 
 /* The plan in a line (2/5 · the step it is at), opened to all of it: a folded floating panel. */
 .ai-plan-pill .ai-plan-pill-count { flex: none; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; }
-.ai-plan-pill .ai-plan-pill-list { max-height: 40vh; padding: 0 12px 8px; overflow-y: auto; }
+.ai-plan-pill .ai-plan-pill-list { max-height: 40vh; padding: 0 var(--retainnote-sp-12) var(--retainnote-sp-8); overflow-y: auto; }
 
 /* 额度用完了 (the limit's card), a floating panel: when it resets, 到点自动接着做, 换个模型. */
-.ai-limit-auto { display: inline-flex; align-items: center; gap: 6px; color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); cursor: pointer; }
+.ai-limit-auto { display: inline-flex; align-items: center; gap: var(--retainnote-sp-6); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); cursor: pointer; }
 .ai-limit-auto input { margin: 0; accent-color: var(--accent); }
 
 /* ---------------------------------------------------------------------------------------------------------------------
  * The panel's bar (layout/Header.tsx: its title at the start `typography-ui-label text-[0.875rem] font-normal`, what it
  * is under it `typography-micro` muted, ··· beside it; its actions at the end, 24px quiet icon buttons `rounded-md`).
  */
-.ai-pane .ai-toolbar { display: flex; flex: none; align-items: center; gap: 8px; min-height: 52px; padding: 0 10px 0 16px; border-bottom: 1px solid var(--retainnote-line); }
-.ai-head-title { display: flex; flex: 0 1 auto; align-items: center; gap: 2px; min-width: 0; max-width: 100%; }
-.ai-head-names { display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: 0 4px; }
-.ai-pane .ai-toolbar .ai-title, .ai-head-names .ai-title { flex: none; max-width: 100%; overflow: hidden; color: rgb(var(--gray-dark)); font-size: 14px; font-weight: 600; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+.ai-pane .ai-toolbar { display: flex; flex: none; align-items: center; gap: var(--retainnote-sp-8); min-height: var(--retainnote-sp-52); padding: 0 var(--retainnote-sp-10) 0 var(--retainnote-sp-16); border-bottom: 1px solid var(--retainnote-line); }
+.ai-head-title { display: flex; flex: 0 1 auto; align-items: center; gap: var(--retainnote-sp-2); min-width: 0; max-width: 100%; }
+.ai-head-names { display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: 0 var(--retainnote-sp-4); }
+.ai-pane .ai-toolbar .ai-title, .ai-head-names .ai-title { flex: none; max-width: 100%; overflow: hidden; color: rgb(var(--gray-dark)); font-size: var(--retainnote-sp-14); font-weight: 600; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
 .ai-head-names .ai-where { flex: none; max-width: 100%; overflow: hidden; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
 .ai-head-names .ai-where:empty { display: none; }
-.ai-pane .ai-toolbar .pane-actions, .chat-bar-actions .pane-actions { display: flex; flex: none; align-items: center; gap: 8px; margin-left: auto; }
-.ai-pane .ai-toolbar .pane-actions button, .chat-bar-actions .pane-actions button { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: color-mix(in oklab, rgb(var(--gray)) 60%, var(--surface)); cursor: pointer; transition: color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-pane .ai-toolbar .pane-actions, .chat-bar-actions .pane-actions { display: flex; flex: none; align-items: center; gap: var(--retainnote-sp-8); margin-left: auto; }
+.ai-pane .ai-toolbar .pane-actions button, .chat-bar-actions .pane-actions button { display: inline-flex; align-items: center; justify-content: center; width: var(--retainnote-sp-24); height: var(--retainnote-sp-24); padding: 0; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: color-mix(in oklab, rgb(var(--gray)) 60%, var(--surface)); cursor: pointer; transition: color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-pane .ai-toolbar .pane-actions button:hover, .chat-bar-actions .pane-actions button:hover, .ai-pane .ai-toolbar .pane-actions button[data-state='open'], .chat-bar-actions .pane-actions button[data-state='open'] { background: transparent; color: rgb(var(--gray-dark)); }
-.ai-pane .ai-toolbar .pane-actions button:focus-visible, .chat-bar-actions .pane-actions button:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--retainnote-line-strong); }
+.ai-pane .ai-toolbar .pane-actions button:focus-visible, .chat-bar-actions .pane-actions button:focus-visible { outline: none; box-shadow: 0 0 0 var(--retainnote-sp-2) var(--retainnote-line-strong); }
 .ai-pane .ai-toolbar .pane-actions button svg, .chat-bar-actions .pane-actions button svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); }
 /* ··· by the title (`h-[1.125rem] w-6`, muted, the ink on hover). */
-.ai-head-more { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 24px; height: 18px; padding: 0; border: 0; border-radius: var(--retainnote-radius-xs); background: transparent; color: rgb(var(--gray)); cursor: pointer; }
+.ai-head-more { display: inline-flex; flex: none; align-items: center; justify-content: center; width: var(--retainnote-sp-24); height: var(--retainnote-sp-18); padding: 0; border: 0; border-radius: var(--retainnote-radius-xs); background: transparent; color: rgb(var(--gray)); cursor: pointer; }
 .ai-head-more:hover, .ai-head-more[data-state='open'] { color: rgb(var(--black)); }
 .ai-head-more svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); }
 /* How full its context is (HeaderContextUsage.tsx: a ring and the percentage, the cost after it; amber, then red). */
-.ai-pane .ai-toolbar .pane-actions .ai-usage-ring, .chat-bar-actions .pane-actions .ai-usage-ring { width: auto; gap: 6px; padding: 0 4px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; cursor: default; }
+.ai-pane .ai-toolbar .pane-actions .ai-usage-ring, .chat-bar-actions .pane-actions .ai-usage-ring { width: auto; gap: var(--retainnote-sp-6); padding: 0 var(--retainnote-sp-4); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; cursor: default; }
 .ai-usage-ring svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); }
 .ai-usage-ring[data-tone='warn'] svg { color: var(--warning); }
 .ai-usage-ring.is-full svg { color: var(--danger); }
@@ -448,41 +448,41 @@ html[data-theme='dark'] .ai-dock .oc-button.is-outline { background: transparent
  * Nothing said yet (ChatEmptyState.tsx: in the middle, `gap-6`; the draft's heading `text-2xl font-normal`; its preset
  * chips, `rounded-full h-6 px-2.5 typography-meta` muted, a fill on hover).
  */
-.ai-welcome { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; width: 100%; min-height: 100%; padding: 24px 0; text-align: center; }
+.ai-welcome { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--retainnote-sp-24); width: 100%; min-height: 100%; padding: var(--retainnote-sp-24) 0; text-align: center; }
 .ai-welcome-mark { display: grid; place-items: center; }
-.ai-welcome-mark .agent-logo { width: 40px; height: 40px; }
-.ai-welcome-mark .agent-logo img, .ai-welcome-mark .agent-logo svg { width: 40px; height: 40px; }
-.ai-welcome-title { margin: 0; color: rgb(var(--gray-dark)); font-size: 22px; font-weight: 400; line-height: 1.3; text-wrap: balance; }
-.ai-welcome-lead { max-width: 28rem; margin: -12px 0 0; color: rgb(var(--gray)); font-size: var(--retainnote-fs-body); }
-.ai-welcome-ideas-box { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; }
-.ai-welcome-ideas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; width: 100%; max-width: 40rem; margin: 0; padding: 0; list-style: none; }
+.ai-welcome-mark .agent-logo { width: var(--retainnote-sp-40); height: var(--retainnote-sp-40); }
+.ai-welcome-mark .agent-logo img, .ai-welcome-mark .agent-logo svg { width: var(--retainnote-sp-40); height: var(--retainnote-sp-40); }
+.ai-welcome-title { margin: 0; color: rgb(var(--gray-dark)); font-size: var(--retainnote-sp-22); font-weight: 400; line-height: 1.3; text-wrap: balance; }
+.ai-welcome-lead { max-width: 28rem; margin: calc(var(--retainnote-sp-12) * -1) 0 0; color: rgb(var(--gray)); font-size: var(--retainnote-fs-body); }
+.ai-welcome-ideas-box { display: flex; flex-direction: column; align-items: center; gap: var(--retainnote-sp-8); width: 100%; }
+.ai-welcome-ideas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--retainnote-sp-6); width: 100%; max-width: 40rem; margin: 0; padding: 0; list-style: none; }
 .ai-welcome-idea-row { display: flex; min-width: 0; }
-.ai-welcome-idea { display: -webkit-box; flex: 1; min-width: 0; padding: 8px 10px; overflow: hidden; border: 0; border-radius: var(--retainnote-radius-md); background-color: color-mix(in srgb, rgb(var(--gray-dark)) var(--oc-tile-tone), transparent); color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-ui); line-height: 1.5; text-align: start; -webkit-box-orient: vertical; -webkit-line-clamp: 2; cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-welcome-idea { display: -webkit-box; flex: 1; min-width: 0; padding: var(--retainnote-sp-8) var(--retainnote-sp-10); overflow: hidden; border: 0; border-radius: var(--retainnote-radius-md); background-color: color-mix(in srgb, rgb(var(--gray-dark)) var(--oc-tile-tone), transparent); color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-ui); line-height: 1.5; text-align: start; -webkit-box-orient: vertical; -webkit-line-clamp: 2; cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-welcome-idea:hover { background-color: var(--retainnote-hover); }
 .ai-welcome-ideas[aria-busy='true'] .ai-welcome-idea { opacity: 0.6; }
-.ai-welcome-again, .ai-welcome-agent { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border: 0; border-radius: var(--retainnote-radius-pill); background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); white-space: nowrap; cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease), color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-welcome-again, .ai-welcome-agent { display: inline-flex; align-items: center; gap: var(--retainnote-sp-6); height: var(--retainnote-sp-24); padding: 0 var(--retainnote-sp-10); border: 0; border-radius: var(--retainnote-radius-pill); background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); white-space: nowrap; cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease), color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-welcome-again:hover:not(:disabled), .ai-welcome-agent:hover { background: var(--retainnote-hover); color: rgb(var(--gray-dark)); }
 .ai-welcome-again:disabled { cursor: default; }
 .ai-welcome-again svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
 .ai-welcome-again.is-making svg { animation: ai-spin 1s linear infinite; }
-.ai-welcome-agents { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
-.ai-welcome-agent { padding: 0 8px; }
+.ai-welcome-agents { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--retainnote-sp-4); }
+.ai-welcome-agent { padding: 0 var(--retainnote-sp-8); }
 .ai-welcome-agent.is-on { background: var(--retainnote-selected); color: rgb(var(--gray-dark)); }
-.ai-welcome-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; width: 100%; max-width: 40rem; }
-.ai-welcome-card { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 2px 8px; min-width: 0; padding: 8px 10px; border: 0; border-radius: var(--retainnote-radius-md); background-color: color-mix(in srgb, rgb(var(--gray-dark)) var(--oc-tile-tone), transparent); color: rgb(var(--gray-dark)); font: inherit; text-align: start; cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-welcome-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--retainnote-sp-6); width: 100%; max-width: 40rem; }
+.ai-welcome-card { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: var(--retainnote-sp-2) var(--retainnote-sp-8); min-width: 0; padding: var(--retainnote-sp-8) var(--retainnote-sp-10); border: 0; border-radius: var(--retainnote-radius-md); background-color: color-mix(in srgb, rgb(var(--gray-dark)) var(--oc-tile-tone), transparent); color: rgb(var(--gray-dark)); font: inherit; text-align: start; cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-welcome-card:hover { background-color: var(--retainnote-hover); }
 .ai-welcome-card > svg { grid-row: span 2; width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); color: rgb(var(--gray)); }
-.ai-welcome-card-title { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: var(--retainnote-fs-ui); font-weight: 500; }
+.ai-welcome-card-title { display: flex; align-items: center; gap: var(--retainnote-sp-6); min-width: 0; font-size: var(--retainnote-fs-ui); font-weight: 500; }
 .ai-welcome-card-hint { min-width: 0; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); line-height: 1.4; }
-.ai-welcome-badge { padding: 2px 6px; border: 1px solid color-mix(in srgb, var(--success) 24%, transparent); border-radius: var(--retainnote-radius-xs); background: color-mix(in srgb, var(--success) 12%, transparent); color: var(--success); font-size: var(--retainnote-fs-caption); font-weight: 500; line-height: 1; }
+.ai-welcome-badge { padding: var(--retainnote-sp-2) var(--retainnote-sp-6); border: 1px solid color-mix(in srgb, var(--success) 24%, transparent); border-radius: var(--retainnote-radius-xs); background: color-mix(in srgb, var(--success) 12%, transparent); color: var(--success); font-size: var(--retainnote-fs-caption); font-weight: 500; line-height: 1; }
 .ai-pane:not(.is-full) .ai-welcome-cards { grid-template-columns: minmax(0, 1fr); }
 
 /* The model tried again, counting down (RetryNotice.tsx, as WorkingPlaceholder's retry line: muted, its logo's place an hourglass). */
-.ai-retry { margin: 4px 0; }
-.ai-retry-row { display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 10px 0 8px; border-radius: var(--retainnote-radius-pill); background: var(--oc-composer-background); box-shadow: var(--oc-elevation-raised); color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); list-style: none; cursor: pointer; }
+.ai-retry { margin: var(--retainnote-sp-4) 0; }
+.ai-retry-row { display: inline-flex; align-items: center; gap: var(--retainnote-sp-8); height: var(--retainnote-sp-28); padding: 0 var(--retainnote-sp-10) 0 var(--retainnote-sp-8); border-radius: var(--retainnote-radius-pill); background: var(--oc-composer-background); box-shadow: var(--oc-elevation-raised); color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); list-style: none; cursor: pointer; }
 .ai-retry-row::-webkit-details-marker { display: none; }
 .ai-retry-icon { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); color: var(--warning); }
-.ai-retry-detail { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 6px 0 0; padding: 8px 12px; border-radius: var(--retainnote-radius-md); background-color: color-mix(in srgb, rgb(var(--gray-dark)) var(--oc-tile-tone), transparent); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); }
+.ai-retry-detail { display: grid; grid-template-columns: auto 1fr; gap: var(--retainnote-sp-2) var(--retainnote-sp-12); margin: var(--retainnote-sp-6) 0 0; padding: var(--retainnote-sp-8) var(--retainnote-sp-12); border-radius: var(--retainnote-radius-md); background-color: color-mix(in srgb, rgb(var(--gray-dark)) var(--oc-tile-tone), transparent); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); }
 .ai-retry-detail dt { color: rgb(var(--gray)); }
 .ai-retry-detail dd { margin: 0; overflow-wrap: anywhere; }
 
@@ -490,25 +490,25 @@ html[data-theme='dark'] .ai-dock .oc-button.is-outline { background: transparent
    `typography-micro font-semibold` muted, rows `rounded-md px-2 py-1.5`, a check on the one in use; glass, the floating
    level, `w-[min(380px,calc(100vw-2rem))]`). */
 .ai-picker.ai-picker { width: min(380px, calc(100vw - 2rem)); max-height: min(480px, 70vh); border: 0; border-radius: var(--retainnote-radius-lg); }
-.ai-picker .ai-picker-search { min-height: 36px; padding: 4px 10px; }
+.ai-picker .ai-picker-search { min-height: var(--retainnote-sp-36); padding: var(--retainnote-sp-4) var(--retainnote-sp-10); }
 .ai-picker .ai-picker-search input { font-size: var(--retainnote-fs-caption); }
-.ai-picker .ai-picker-label { padding: 6px 8px; font-weight: 600; }
-.ai-picker .ai-pick { min-height: 28px; font-size: var(--retainnote-fs-caption); font-weight: 500; }
+.ai-picker .ai-picker-label { padding: var(--retainnote-sp-6) var(--retainnote-sp-8); font-weight: 600; }
+.ai-picker .ai-pick { min-height: var(--retainnote-sp-28); font-size: var(--retainnote-fs-caption); font-weight: 500; }
 .ai-picker .ai-picker-foot { border-top-color: var(--retainnote-line); }
 .ai-menu.oc-glass-popover, .ai-picker.oc-glass-popover { border: 0; }
 
 /* The model picker's other bits by the input. */
 .ai-composer .ai-also-face { border-color: var(--oc-composer-background); background: var(--oc-composer-background); }
-.ai-queued-dot { flex: none; width: 14px; height: 14px; background: radial-gradient(circle, rgb(var(--gray)) 0 2px, transparent 2.5px); }
+.ai-queued-dot { flex: none; width: var(--retainnote-sp-14); height: var(--retainnote-sp-14); background: radial-gradient(circle, rgb(var(--gray)) 0 var(--retainnote-sp-2), transparent 2.5px); }
 /* The keys a menu by the input takes, at its foot (ModelControls' `border-t typography-micro`). */
-.ai-menu-keys { margin: 4px -4px -4px; padding: 4px 12px 6px; border-top: 1px solid var(--retainnote-line); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); white-space: nowrap; }
+.ai-menu-keys { margin: var(--retainnote-sp-4) calc(var(--retainnote-sp-4) * -1) calc(var(--retainnote-sp-4) * -1); padding: var(--retainnote-sp-4) var(--retainnote-sp-12) var(--retainnote-sp-6); border-top: 1px solid var(--retainnote-line); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); white-space: nowrap; }
 /* The dock's marks (PermissionDock's amber question, FormDock's question in the ink, the plan's muted). */
 .oc-floating-panel-toggle > svg.is-mark.is-question { color: var(--accent); }
 .oc-floating-panel-toggle > svg.is-mark.is-plain { color: rgb(var(--gray)); }
 /* A plan to approve in the dock: its own card inside (PlanCard.tsx), its head the panel's. */
-.ai-dock .ai-permission.is-plan .oc-floating-panel-body { padding: 0 12px; }
-.ai-dock .ai-permission.is-plan .ai-plan-choices { padding-bottom: 8px; }
-.ai-composer .ai-selection-chip[data-attached='false'] { padding-left: 6px; }
+.ai-dock .ai-permission.is-plan .oc-floating-panel-body { padding: 0 var(--retainnote-sp-12); }
+.ai-dock .ai-permission.is-plan .ai-plan-choices { padding-bottom: var(--retainnote-sp-8); }
+.ai-composer .ai-selection-chip[data-attached='false'] { padding-left: var(--retainnote-sp-6); }
 .ai-composer .ai-selection-chip[data-attached='false'] .ai-chip-label { color: rgb(var(--gray)); }
 /* The article's chip kept short, its title cut (ActiveEditorFileSuggestion's `truncate max-w-[220px]`). */
 .ai-composer .ai-chip.ai-page-context-chip { max-width: min(100%, 240px); }
