@@ -427,10 +427,10 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 		};
 		if (row.kind === 'more') {
 			return (
-				<div key={key} {...common} role="button" data-more={key.slice('more:'.length)} onClick={() => (setSelected([]), row.go())} className={cn('chat-more mt-0.5 flex h-7 flex-none items-center gap-1.5 rounded-md ps-[26px] pe-2 text-(length:--retainnote-fs-caption) text-muted-foreground outline-none select-none hover:text-foreground hover:underline', FOCUS)}>
+				<button type="button" key={key} {...common} data-more={key.slice('more:'.length)} onClick={() => (setSelected([]), row.go())} className={cn('chat-more mt-0.5 flex h-7 w-full flex-none items-center gap-1.5 rounded-md ps-[26px] pe-2 text-left text-(length:--retainnote-fs-caption) text-muted-foreground outline-none select-none hover:text-foreground hover:underline', FOCUS)}>
 					{key === 'more:deep' ? <MessageSquareText aria-hidden className="size-3.5 flex-none" strokeWidth={1.75} /> : <Folders aria-hidden className="size-3.5 flex-none" strokeWidth={1.75} />}
 					<span className="min-w-0 flex-1 truncate">{row.label}</span>
-				</div>
+				</button>
 			);
 		}
 		const indent = { paddingInlineStart: `${ROW_START_PX + row.depth * INDENT_PX}px` };
@@ -443,8 +443,6 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 			return (
 				<div
 					key={key}
-					{...common}
-					role="button"
 					draggable={!naming}
 					onDragStart={(event) => dragFrom(event, row)}
 					onDragOver={(event) => {
@@ -460,8 +458,6 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 						setLit(null);
 						applyDrop(act, library, dragged, { kind: 'folder', id: folder.id });
 					}}
-					onMouseDown={(event) => event.shiftKey && event.preventDefault()}
-					onClick={(event) => !naming && !choose(event, row) && activate(row)}
 					onContextMenu={(event) => {
 						event.preventDefault();
 						menuOf(row, { x: event.clientX, y: event.clientY });
@@ -470,14 +466,11 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 					data-in={folder.parent ?? undefined}
 					data-pinned={folder.pinned || undefined}
 					data-open={row.open || undefined}
-					aria-expanded={row.kids ? row.open : undefined}
-					aria-label={row.count ? t('{name}（{count} 个对话）', { name: folder.name, count: row.count }) : folder.name}
-					title={row.path ? `${row.path} / ${folder.name}` : folder.name}
 					style={indent}
-					className={cn('chat-folder-row group/folder relative my-px flex min-h-[34px] flex-none cursor-pointer items-center gap-1.5 rounded-md py-1 pe-1 outline-none select-none', FOCUS, on ? 'bg-accent' : 'hover:bg-(--retainnote-hover)', isChosen && 'ring-1 ring-border ring-inset', naming && 'bg-(--retainnote-hover)', lit === key && dragged && LIT, dragged?.folders.includes(folder.id) && 'opacity-50')}
+					className={cn('chat-folder-row group/folder relative my-px flex min-h-[34px] flex-none cursor-pointer items-center gap-1.5 rounded-md py-1 pe-1 select-none', on ? 'bg-accent' : 'hover:bg-(--retainnote-hover)', isChosen && 'ring-1 ring-border ring-inset', naming && 'bg-(--retainnote-hover)', lit === key && dragged && LIT, dragged?.folders.includes(folder.id) && 'opacity-50')}
 				>
-					<div className={cn('flex min-w-0 flex-1 items-center gap-0.5', !naming && 'group-hover/folder:pe-20 group-focus-visible/folder:pe-20')}>
-						{/* The chevron opens it in place (OpenChamber's folders); a folder with nothing to show has none. */}
+					{/* The chevron opens it in place (OpenChamber's folders); a folder with nothing to show has none. The row
+					    itself is the button beside it (Kettu's row): the chevron and the hover tools stand beside it, never inside. */}
 						{row.kids && !naming ? (
 							<button
 								type="button"
@@ -495,20 +488,30 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 						) : (
 							<span aria-hidden className="size-3.5 flex-none" />
 						)}
-						{row.open ? <FolderOpen aria-hidden className={cn('mx-px size-3 flex-none', iconTone)} strokeWidth={2} /> : <Folder aria-hidden className={cn('mx-px size-3 flex-none', iconTone)} strokeWidth={2} />}
 						{naming ? (
 							<NameInput initial={folder.name} label={t('文件夹的名字')} className="chat-folder-name ms-1" onDone={(name) => renamed(row, name)} />
 						) : (
-							<div className="ms-1 flex min-w-0 flex-1 items-center gap-1.5">
-								<span className="chat-folder-title oc-group-label min-w-0 truncate text-(length:--retainnote-fs-ui) font-medium">
-									{row.path && <span className="chat-folder-path font-normal text-muted-foreground">{`${row.path} / `}</span>}
-									{folder.name}
+							<button
+								type="button"
+								{...common}
+								onMouseDown={(event) => event.shiftKey && event.preventDefault()}
+								onClick={(event) => !choose(event, row) && activate(row)}
+								aria-expanded={row.kids ? row.open : undefined}
+								aria-label={row.count ? t('{name}（{count} 个对话）', { name: folder.name, count: row.count }) : folder.name}
+								title={row.path ? `${row.path} / ${folder.name}` : folder.name}
+								className={cn('chat-folder-main flex min-w-0 flex-1 items-center gap-0.5 rounded-md text-left outline-none group-hover/folder:pe-20 group-focus-visible/folder:pe-20', FOCUS)}
+							>
+								{row.open ? <FolderOpen aria-hidden className={cn('mx-px size-3 flex-none', iconTone)} strokeWidth={2} /> : <Folder aria-hidden className={cn('mx-px size-3 flex-none', iconTone)} strokeWidth={2} />}
+								<span className="ms-1 flex min-w-0 flex-1 items-center gap-1.5">
+									<span className="chat-folder-title oc-group-label min-w-0 truncate text-(length:--retainnote-fs-ui) font-medium">
+										{row.path && <span className="chat-folder-path font-normal text-muted-foreground">{`${row.path} / `}</span>}
+										{folder.name}
+									</span>
+									<span className="chat-folder-count flex-none text-(length:--retainnote-fs-caption) text-muted-foreground tabular-nums">• {row.count}</span>
+									{!row.open && hiddenMark(row.inside.map(statusOf))}
 								</span>
-								<span className="chat-folder-count flex-none text-(length:--retainnote-fs-caption) text-muted-foreground tabular-nums">• {row.count}</span>
-								{!row.open && hiddenMark(row.inside.map(statusOf))}
-							</div>
+							</button>
 						)}
-					</div>
 					{!naming && (
 						<div className="pointer-events-none absolute top-1/2 right-0.5 z-10 flex -translate-y-1/2 items-center gap-0.5 opacity-0 group-hover/folder:pointer-events-auto group-hover/folder:opacity-100 group-focus-visible/folder:pointer-events-auto group-focus-visible/folder:opacity-100">
 							{!folder.archived && (
@@ -551,34 +554,44 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 		return (
 			<div
 				key={key}
-				{...common}
-				role="button"
 				draggable={!naming}
 				onDragStart={(event) => dragFrom(event, row)}
-				onMouseDown={(event) => event.shiftKey && event.preventDefault()}
-				onClick={(event) => !naming && !choose(event, row) && activate(row)}
 				onDoubleClick={(event) => !event.metaKey && !event.ctrlKey && !event.shiftKey && setRenaming(key)}
 				onContextMenu={(event) => {
 					event.preventDefault();
 					menuOf(row, { x: event.clientX, y: event.clientY });
 				}}
-				aria-current={chat.id === shown ? 'true' : undefined}
 				data-chat={chat.id}
 				data-in={placed?.folder ?? undefined}
 				data-pinned={placed?.pinned || undefined}
 				data-activity={waiting ? 'waiting' : status === 'working' ? 'busy' : status === 'failed' ? 'failed' : 'idle'}
-				title={[chat.title || t('新对话'), chat.agent.name, row.path, when(chat.updated)].filter(Boolean).join(' · ')}
-				className={cn('chat-row group flex flex-none flex-col rounded-md outline-none select-none', FOCUS, chat.id === shown && 'active', holdsShown && 'holds-shown', dragged?.chats.includes(chat.id) && 'opacity-50')}
+				className={cn('chat-row group flex flex-none flex-col rounded-md select-none', chat.id === shown && 'active', holdsShown && 'holds-shown', dragged?.chats.includes(chat.id) && 'opacity-50')}
 			>
 				{/* Lit: those chosen (ringed, as OpenChamber's); none chosen, the one shown (or the one it was delegated from). */}
-				<div style={indent} className={cn('chat-row-box relative my-px flex items-center gap-1.5 rounded-md py-[6px] pe-2.5', on ? 'bg-accent' : 'hover:bg-(--retainnote-hover)', isChosen && 'ring-1 ring-border ring-inset', naming && 'bg-(--retainnote-hover)')}>
-					{/* Which AI it is with (as Vibex's list shows it), in the row's lead slot: small, in its own colours, its name on hover. */}
-					<span className="grid size-3.5 flex-none place-items-center">
-						<AgentLogo id={chat.agent.id} name={chat.agent.name} named className="chat-row-agent" />
-					</span>
+				{/* The row itself is the button (Kettu's row): the hover archive stands beside it, never inside it. */}
+				<div className="relative">
 					{naming ? (
-						<NameInput initial={chat.title || t('新对话')} label={t('对话的新名字')} className="chat-row-rename" onDone={(name) => renamed(row, name)} />
+						<div style={indent} className={cn('chat-row-box relative my-px flex items-center gap-1.5 rounded-md py-[6px] pe-2.5', on ? 'bg-accent' : 'hover:bg-(--retainnote-hover)', isChosen && 'ring-1 ring-border ring-inset', naming && 'bg-(--retainnote-hover)')}>
+						{/* Which AI it is with (as Vibex's list shows it), in the row's lead slot: small, in its own colours, its name on hover. */}
+						<span className="grid size-3.5 flex-none place-items-center">
+							<AgentLogo id={chat.agent.id} name={chat.agent.name} named className="chat-row-agent" />
+						</span>
+							<NameInput initial={chat.title || t('新对话')} label={t('对话的新名字')} className="chat-row-rename" onDone={(name) => renamed(row, name)} />
+					</div>
 					) : (
+						<button
+							type="button"
+							{...common}
+							onMouseDown={(event) => event.shiftKey && event.preventDefault()}
+							onClick={(event) => !choose(event, row) && activate(row)}
+							aria-current={chat.id === shown ? 'true' : undefined}
+							title={[chat.title || t('新对话'), chat.agent.name, row.path, when(chat.updated)].filter(Boolean).join(' · ')}
+							style={indent}
+							className={cn('chat-row-box relative my-px flex w-full items-center gap-1.5 rounded-md py-[6px] pe-2.5 text-left outline-none', on ? 'bg-accent' : 'hover:bg-(--retainnote-hover)', isChosen && 'ring-1 ring-border ring-inset', FOCUS)}
+							>
+							<span className="grid size-3.5 flex-none place-items-center">
+								<AgentLogo id={chat.agent.id} name={chat.agent.name} named className="chat-row-agent" />
+							</span>
 						<div className={cn('@container relative flex w-full min-w-0 items-center gap-1', waiting ? '[--oc-actions-reserve:3.125rem]' : '[--oc-actions-reserve:1.75rem]')}>
 							{/* The title: the ink at rest (as Kettu's rows), 600 while it needs the author (news, a question); faded under the hover actions. */}
 							<div className={cn('chat-row-title min-w-0 flex-1 truncate text-(length:--retainnote-fs-ui) leading-5 text-foreground', waiting || status === 'unseen' ? 'font-semibold' : '', 'group-hover:oc-actions-mask group-focus-visible:oc-actions-mask')}>
@@ -614,6 +627,7 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 							{/* Waiting for the author: beside the hover actions, never under them (OpenChamber's end badges). */}
 							{waiting && <StatusMark status={status} />}
 						</div>
+					</button>
 					)}
 					{/* The hover actions: 归档 (⇧: 删除), moved in by a waiting mark's width. */}
 					{!naming && (

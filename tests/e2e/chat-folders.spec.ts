@@ -356,7 +356,7 @@ test('the keys in the column: ↓ from the filter into the list, ↑↓ through 
 	await expect(list(page).locator('.chat-row.active')).toHaveAttribute('data-chat', seedId(2));
 
 	// F2: its name typed in place; Escape gives it up, Enter keeps it.
-	await chatRow(page, '第二个').focus();
+	await chatRow(page, '第二个').locator('button[data-key]').focus();
 	await page.keyboard.press('F2');
 	const name = list(page).locator('.chat-row-rename');
 	await expect(name).toHaveValue('第二个');
@@ -463,7 +463,7 @@ test('each conversation’s line begins with its AI’s logo (after Vibex’s li
 	for (const id of [claude, codex]) {
 		const box = (await logo(id).boundingBox())!;
 		expect([Math.round(box.width), Math.round(box.height)]).toEqual([14, 14]);
-		// Read together, once the column has stopped sliding in (two reads apart would see it move between them).
+		// Read together (two reads apart would see it move between them).
 		const gap = () => list(page).locator(`.chat-row[data-chat="${id}"]`).evaluate((row) => row.querySelector('.chat-row-title')!.getBoundingClientRect().left - row.querySelector('.chat-row-agent')!.getBoundingClientRect().right);
 		await expect.poll(gap).toBeGreaterThanOrEqual(0);
 		await expect(logo(id)).toHaveCSS('filter', 'none');
@@ -472,7 +472,7 @@ test('each conversation’s line begins with its AI’s logo (after Vibex’s li
 	// The keys go through the lines as before: ↓ from the filter, then on.
 	await page.locator('#chat-filter').fill('说的');
 	await page.locator('#chat-filter').press('ArrowDown');
-	await expect(list(page).locator('.chat-row:focus .chat-row-agent')).toHaveCount(1);
+	await expect(list(page).locator('.chat-row:focus-within .chat-row-agent')).toHaveCount(1);
 	// The one opened, and the others: all in their own colours (logos not made grey).
 	await page.locator('#chat-filter').fill('');
 	await list(page).locator(`.chat-row[data-chat="${claude}"]`).click();

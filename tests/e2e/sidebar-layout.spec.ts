@@ -4,7 +4,7 @@ import { openRetainNote, removeArticle, resetFixture, slug, writeArticle } from 
 
 // The left column as Notion's: 新建页面 at the top, the search box, 助手, two icon tabs (页面, AI 问答), 常用 as
 // rows (dragged into an order), nothing pinned until the author pins it (自定义侧栏), the other functions in the ⊞
-// menu at the foot; the two lists sliding, a sideways swipe going from one to the other.
+// menu at the foot; the two lists switching straight over, a sideways swipe going from one to the other.
 
 const other = 'sidebar-layout-other';
 test.beforeEach(() => {
@@ -86,7 +86,7 @@ test('the pages starred are rows under 常用, dragged into an order that is kep
 	await expect(page.locator('#favorites button')).toHaveText(['第二个常用页', 'RetainNote 测试夹具']);
 });
 
-test('the pages and the conversations slide into each other; a sideways swipe along them goes to the other', async ({ page }) => {
+test('the pages and the conversations switch straight over; a sideways swipe along them goes to the other', async ({ page }) => {
 	await openRetainNote(page);
 	await page.locator('#article-list').hover();
 	await page.mouse.wheel(150, 0);

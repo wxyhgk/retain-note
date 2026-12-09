@@ -416,7 +416,10 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .ai-column-grip[data-dragging]::before { background: rgb(var(--gray-dark)); opacity: 0.9; transform: scale(1.33, 1.08); transition-delay: 0ms; }
 @media (prefers-reduced-motion: reduce) { .ai-column-grip::before { transition: none; } }
 
-/* The panel's colour where it is: the right column's (soft); a window, a floating one, a page's (--surface). */
+/* The panel's colour where it is: the right column's (soft); a window, a floating one, a page's (--surface). The
+   page's is set here, on the section itself, so it resolves to the section's ground (the pane inside has its own
+   --surface in the dark, Kettu's #141416 against the page's #191919: a strip drawn in the pane's would show). */
+.chat-view { --ai-log-bg: var(--surface); }
 .side-panel { --ai-log-bg: var(--surface-soft); }
 .ai-float { --ai-log-bg: var(--surface); }
 
@@ -1397,8 +1400,8 @@ html[data-theme='dark'] { --ai-ansi-blue: rgb(110, 168, 236); --ai-ansi-magenta:
  */
 .activity-capsule-bar { position: relative; display: flex; min-width: 0; }
 .activity-reply[data-open] > .activity-capsule-bar { position: sticky; top: 0; z-index: 3; }
-.activity-reply[data-stuck] > .activity-capsule-bar::before { content: ''; position: absolute; z-index: -1; top: -8px; right: -100vmax; bottom: -4px; left: -100vmax; background: var(--surface); }
-.activity-reply[data-stuck] > .activity-capsule-bar::after { content: ''; position: absolute; z-index: -1; top: calc(100% + 4px); right: -100vmax; left: -100vmax; height: 12px; background: linear-gradient(var(--surface), transparent); pointer-events: none; }
+.activity-reply[data-stuck] > .activity-capsule-bar::before { content: ''; position: absolute; z-index: -1; top: -8px; right: -100vmax; bottom: -4px; left: -100vmax; background: var(--ai-log-bg, var(--surface)); }
+.activity-reply[data-stuck] > .activity-capsule-bar::after { content: ''; position: absolute; z-index: -1; top: calc(100% + 4px); right: -100vmax; left: -100vmax; height: 12px; background: linear-gradient(var(--ai-log-bg, var(--surface)), transparent); pointer-events: none; }
 .activity-capsule-words { display: flex; align-items: center; min-width: 0; }
 .activity-capsule-lead { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .activity-capsule-label { flex: none; max-width: 100%; overflow: hidden; padding: 0; border: 0; border-radius: var(--retainnote-radius-xs); background-color: transparent; color: var(--oc-tools-title); font: inherit; text-overflow: ellipsis; white-space: nowrap; cursor: inherit; }

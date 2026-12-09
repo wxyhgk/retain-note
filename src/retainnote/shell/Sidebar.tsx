@@ -123,13 +123,15 @@ function Favorites() {
  * 页面 or AI 问答: what the column lists, and the middle shows; two icon buttons under the search, as Notion's home
  * and chat: the chosen one on a gray square that slides to the other (the one `layoutId`).
  */
-function Mode({ id, icon: Icon, label, selected, onClick }: { id: string; icon: LucideIcon; label: string; selected: boolean; onClick(): void }) {
+function Mode({ id, controls, icon: Icon, label, selected, onClick }: { id: string; controls: string; icon: LucideIcon; label: string; selected: boolean; onClick(): void }) {
 	return (
 		<button
 			id={id}
 			role="tab"
 			type="button"
 			aria-selected={selected}
+			aria-controls={controls}
+			tabIndex={selected ? 0 : -1}
 			className={cn('relative flex h-7 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-sm px-2 outline-none transition-colors focus-visible:ring-1 focus-visible:ring-ring/35', selected ? 'text-foreground' : 'text-muted-foreground hover:text-foreground')}
 			onClick={onClick}
 		>
@@ -141,35 +143,16 @@ function Mode({ id, icon: Icon, label, selected, onClick }: { id: string; icon: 
 }
 
 /**
- * One of the two lists the middle of the column slides between (the pages, the conversations): it slides out to its
- * side as the other slides in. Both stay in the page; the one left is taken out of sight and of the keys when it has
- * gone (`hide`), as a hidden list was before.
+ * One of the two lists in the middle of the column (the pages, the conversations). Switching goes straight to the
+ * other list, no slide across: a slide over a long list takes as long as the list is long, repainting it all the way.
+ * Both stay in the page; the one not shown is out of sight and of the keys at once.
  */
-function Pane({ shown, from, hide, children }: { shown: boolean; from: 'left' | 'right'; hide: boolean; children: ReactNode }) {
+function Pane({ id, labelledBy, shown, children }: { id: string; labelledBy: string; shown: boolean; children: ReactNode }) {
 	return (
-		<motion.div initial={false} animate={{ x: shown ? '0%' : from === 'left' ? '-100%' : '100%', opacity: shown ? 1 : 0 }} transition={SPRING} inert={!shown} className={cn('absolute inset-0 flex flex-col', !shown && 'pointer-events-none', hide && 'invisible')}>
+		<div id={id} role="tabpanel" aria-labelledby={labelledBy} inert={!shown} className={cn('absolute inset-0 flex flex-col', !shown && 'pointer-events-none invisible')}>
 			{children}
-		</motion.div>
+		</div>
 	);
-}
-
-/**
- * Whether the lists have stopped sliding: false from a switch until it is over. The list left is hidden then (and
- * until then drawn, so that it can slide out).
- */
-function useSettled(chatting: boolean): boolean {
-	const [settled, setSettled] = useState(true);
-	const first = useRef(true);
-	useEffect(() => {
-		if (first.current) {
-			first.current = false;
-			return;
-		}
-		setSettled(false);
-		const timer = window.setTimeout(() => setSettled(true), 600);
-		return () => window.clearTimeout(timer);
-	}, [chatting]);
-	return settled;
 }
 
 /**
@@ -397,7 +380,6 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 	const { view, chats, chat, chatLibrary, indexing } = useShell();
 	const act = useActions();
 	const chatting = view === 'chat';
-	const settled = useSettled(chatting);
 	const lists = useRef<HTMLDivElement>(null);
 	useSwipe(lists, chatting, (toChats) => act.showView(toChats ? 'chat' : 'editor'));
 	// The conversation the pointer rests on read ahead: opened at once when clicked.
@@ -427,14 +409,26 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 			{/* 助手: its page (what the author said to it, its answers, every notice), how many notices are not read. */}
 			<AssistantRow />
 			{/* 页面 / AI 问答: the two spaces, a segmented control as Kettu's. */}
-			<div className="mx-2 mt-2 flex gap-0.5 rounded-lg bg-(--retainnote-fill) p-0.5" role="tablist" aria-orientation="horizontal" aria-label={t('侧边栏')}>
-				<Mode id="sidebar-pages" icon={House} label={t('页面')} selected={!chatting} onClick={() => act.showView('editor')} />
-				<Mode id="sidebar-chats" icon={MessageCircle} label={t('AI 问答')} selected={chatting} onClick={() => act.showView('chat')} />
+			<div
+				className="mx-2 mt-2 flex gap-0.5 rounded-lg bg-(--retainnote-fill) p-0.5"
+				role="tablist"
+				aria-orientation="horizontal"
+				aria-label={t('侧边栏')}
+				onKeyDown={(event) => {
+					if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
+					event.preventDefault();
+					const toChats = event.key === 'End' ? true : event.key === 'Home' ? false : event.key === 'ArrowRight' ? !chatting : chatting ? false : true;
+					act.showView(toChats ? 'chat' : 'editor');
+					document.getElementById(toChats ? 'sidebar-chats' : 'sidebar-pages')?.focus();
+				}}
+			>
+				<Mode id="sidebar-pages" controls="sidebar-pane-pages" icon={House} label={t('页面')} selected={!chatting} onClick={() => act.showView('editor')} />
+				<Mode id="sidebar-chats" controls="sidebar-pane-chats" icon={MessageCircle} label={t('AI 问答')} selected={chatting} onClick={() => act.showView('chat')} />
 			</div>
 			<PinnedRows />
-			{/* The pages and the conversations: two lists side by side that slide; a swipe along them goes from one to the other. */}
+			{/* The pages and the conversations: two lists over each other, switching straight; a swipe along them goes from one to the other. */}
 			<div ref={lists} className="relative mt-1 min-h-0 flex-1 overflow-hidden">
-				<Pane shown={!chatting} from="left" hide={chatting && settled}>
+				<Pane id="sidebar-pane-pages" labelledBy="sidebar-pages" shown={!chatting}>
 					<Favorites />
 					<Heading
 						title={t('页面')}
@@ -442,7 +436,7 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 						label={t('新建页面')}
 						onAdd={act.newPage}
 						onAddMore={act.newFromTemplate}
-						hidden={chatting && settled}
+						hidden={chatting}
 						actions={
 							<>
 								<Tip label={t('从模板新建')} side="bottom">
@@ -469,11 +463,11 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 						}
 					/>
 					{/* The pages, as a tree: article-list.ts draws it. */}
-					<nav id="article-list" aria-label={t('页面列表')} data-host hidden={chatting && settled} />
+					<nav id="article-list" aria-label={t('页面列表')} data-host hidden={chatting} />
 				</Pane>
-				<Pane shown={chatting} from="right" hide={!chatting && settled}>
+				<Pane id="sidebar-pane-chats" labelledBy="sidebar-chats" shown={chatting}>
 					{/* The filter, 要你处理, 置顶, 最近, the undo bar and 「对话管理」 at the foot: ChatList draws them. */}
-					<ChatList chats={chats} chosen={chat} library={chatLibrary} hidden={!chatting && settled} looking={looking} />
+					<ChatList chats={chats} chosen={chat} library={chatLibrary} hidden={!chatting} looking={looking} />
 				</Pane>
 			</div>
 			{/* The others with the RetainNote open (another device, another window): what each looks at, opened here on a click. */}

@@ -137,14 +137,14 @@ test('a pinned folder opens in place (its conversations a level in, not in 最�
 	const folder = list(page).locator('.chat-folder-row[data-folder="f-pin"]');
 	await expect(folder).toBeVisible();
 	await expect(folder.locator('.chat-folder-count')).toHaveText('• 2');
-	await expect(folder).toHaveAttribute('aria-expanded', 'false');
+	await expect(folder.locator('.chat-folder-main')).toHaveAttribute('aria-expanded', 'false');
 	// Shut: they are in 最近.
 	const keys = () => list(page).locator('[data-key], [data-head]').evaluateAll((rows) => rows.map((each) => (each as HTMLElement).dataset.key ?? `head:${(each as HTMLElement).dataset.head}`));
 	await expect.poll(async () => (await keys()).indexOf(`chat:${inside[0]}`) > (await keys()).indexOf('head:recent')).toBe(true);
 
 	// Opened by its chevron: under it, a level in; once only, not in 最近.
 	await folder.locator('.chat-folder-toggle').click();
-	await expect(folder).toHaveAttribute('aria-expanded', 'true');
+	await expect(folder.locator('.chat-folder-main')).toHaveAttribute('aria-expanded', 'true');
 	await expect.poll(async () => {
 		const all = await keys();
 		const at = all.indexOf('folder:f-pin');
@@ -155,9 +155,9 @@ test('a pinned folder opens in place (its conversations a level in, not in 最�
 	const indent = await row(page, inside[0]!).locator('.chat-row-box').evaluate((box) => getComputedStyle(box).paddingLeft);
 	expect(indent).toBe('18px');
 	// ← shuts it from the keys.
-	await folder.focus();
+	await folder.locator('button[data-key]').focus();
 	await folder.press('ArrowLeft');
-	await expect(folder).toHaveAttribute('aria-expanded', 'false');
+	await expect(folder.locator('.chat-folder-main')).toHaveAttribute('aria-expanded', 'false');
 
 	// Its hover actions: 新建对话 in it, 重命名, 删除文件夹.
 	await folder.hover();
