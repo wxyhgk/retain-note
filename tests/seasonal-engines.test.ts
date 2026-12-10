@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-	clamp01, createSnowEngine, frostGrowForLength, makeRng, seasonalInWindow, usageFraction,
+	autoThemeForDate, clamp01, createSnowEngine, frostGrowForLength, makeRng, resolveSeasonalTheme, seasonalInWindow, usageFraction,
 } from '../src/retainnote/ai/panel/seasonal/seasonal-engines.ts';
 
 // The seasonal layers' numbers (docs/plans/ai-input-seasonal.md): the winter window, the frost
@@ -16,6 +16,24 @@ test('the winter window is December whole and New Year\'s Day', () => {
 	assert.equal(seasonalInWindow(new Date(2027, 0, 2)), false);
 	assert.equal(seasonalInWindow(new Date(2026, 10, 30)), false);
 	assert.equal(seasonalInWindow(new Date(2026, 5, 15)), false);
+});
+
+test('auto follows the date: winter solstice days wear winter, Christmas christmas, December the plain snow', () => {
+	assert.equal(autoThemeForDate(new Date(2026, 11, 21)), 'winter');
+	assert.equal(autoThemeForDate(new Date(2026, 11, 23)), 'winter');
+	assert.equal(autoThemeForDate(new Date(2026, 11, 25)), 'christmas');
+	assert.equal(autoThemeForDate(new Date(2026, 11, 10)), 'snow');
+	assert.equal(autoThemeForDate(new Date(2026, 11, 31)), 'snow');
+	assert.equal(autoThemeForDate(new Date(2027, 0, 1)), 'snow');
+	assert.equal(autoThemeForDate(new Date(2026, 11, 24)), 'snow');
+});
+
+test('a chosen costume stays all year; auto is nothing outside the window (yet)', () => {
+	assert.equal(resolveSeasonalTheme('christmas', new Date(2026, 5, 15)), 'christmas');
+	assert.equal(resolveSeasonalTheme('snow', new Date(2026, 5, 15)), 'snow');
+	assert.equal(resolveSeasonalTheme('winter', new Date(2027, 3, 5)), 'winter');
+	assert.equal(resolveSeasonalTheme('auto', new Date(2026, 5, 15)), null);
+	assert.equal(resolveSeasonalTheme('auto', new Date(2026, 11, 22)), 'winter');
 });
 
 test('frost is full on an empty input and nearly gone by 24 characters', () => {

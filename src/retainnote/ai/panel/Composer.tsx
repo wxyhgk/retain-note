@@ -28,7 +28,7 @@ import { composerSize, setComposerExpanded } from './composer-size';
 import { appearance, changeAppearance } from '../../common/appearance';
 import { useStore } from '../../common/store';
 import { FrostLayer, SnowLayer } from './seasonal/SeasonalLayers';
-import { seasonalInWindow, usageFraction } from './seasonal/seasonal-engines';
+import { resolveSeasonalTheme, usageFraction } from './seasonal/seasonal-engines';
 import { shell } from '../../shell/shell-state';
 import type { ChatRef } from './panel-types';
 import { pasteLabel } from './paste-label.ts';
@@ -485,8 +485,10 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 	/** The two-layer card (docs/plans/ai-input-seasonal.md): the outer card and the inner box the seasonal canvases size from. */
 	const boxRef = useRef<HTMLDivElement>(null);
 	const innerRef = useRef<HTMLDivElement>(null);
-	const { seasonalTouch } = useStore(appearance);
-	const seasonalOn = seasonalTouch && seasonalInWindow(new Date());
+	const { seasonalTouch, seasonalTheme } = useStore(appearance);
+	/** The costume to wear: the 设置 › 外观 choice (by the date, or one to stay), while the switch is on. */
+	const seasonalId = seasonalTouch ? resolveSeasonalTheme(seasonalTheme, new Date()) : null;
+	const seasonalOn = seasonalId !== null;
 	/** The paperclip's file chooser (hidden: the paperclip opens it). */
 	const fileInput = useRef<HTMLInputElement>(null);
 	/**
@@ -911,6 +913,7 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 					<SnowLayer
 						targetRef={boxRef}
 						enabled={seasonalOn}
+						theme={seasonalId ?? 'snow'}
 						fraction={usageFraction(conversation?.usage)}
 						textLength={draft.length}
 						onHide={() => changeAppearance({ seasonalTouch: false })}
@@ -935,7 +938,7 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 					</ComposerDock>
 					<div ref={innerRef} className="ai-composer-inner">
 						{/* The frost under the words (seasonal/): the inner box's corners, behind its editor and footer. */}
-						<FrostLayer targetRef={innerRef} enabled={seasonalOn} textLength={draft.length} />
+						<FrostLayer targetRef={innerRef} enabled={seasonalOn} theme={seasonalId ?? 'snow'} textLength={draft.length} />
 						{/* What goes with what is said: the attachment chips, then the quotes (its context rows). */}
 						<ComposerDock content={innerDockContent}>
 							<div className="ai-composer-top" data-dock-item="">

@@ -28,6 +28,44 @@ export function seasonalInWindow(date: Date): boolean {
 	return date.getMonth() === 11 || (date.getMonth() === 0 && date.getDate() === 1);
 }
 
+/* ------------------------------------------------------------------ themes */
+
+/** A costume the snow family can wear; the interface every later festival theme plugs into. */
+export type SeasonalThemeId = 'snow' | 'winter' | 'christmas';
+/** What 设置 › 外观 › 季节主题 asks for: by the date, or one costume chosen to stay. */
+export type SeasonalThemeChoice = 'auto' | SeasonalThemeId;
+
+/**
+ * The costume the date asks for: the winter solstice's days wear winter, Christmas wears
+ * christmas, the rest of December (and New Year's Day) the plain snow; outside the window,
+ * none yet (later festival themes join here as they are ported).
+ */
+export function autoThemeForDate(date: Date): SeasonalThemeId | null {
+	if (date.getMonth() === 11) {
+		if (date.getDate() >= 21 && date.getDate() <= 23) return 'winter';
+		if (date.getDate() === 25) return 'christmas';
+		return 'snow';
+	}
+	if (date.getMonth() === 0 && date.getDate() === 1) return 'snow';
+	return null;
+}
+
+/** The costume to draw: a chosen one stays all year; `auto` follows the date (or nothing). */
+export function resolveSeasonalTheme(choice: SeasonalThemeChoice, date: Date): SeasonalThemeId | null {
+	return choice === 'auto' ? autoThemeForDate(date) : choice;
+}
+
+/** What a snow decoration (a theme's extras over the ridge) is given to draw with. */
+export interface SnowGeom {
+	canvasW: number;
+	canvasH: number;
+	ridge: Ridge;
+	fraction: number;
+	tSec: number;
+	/** The ridge's surface height (canvas y) at a canvas x. */
+	surfaceAt(x: number): number;
+}
+
 /** The fraction of the context a conversation has used, 0 when it does not say. */
 export function usageFraction(usage: { used: number; size: number } | undefined | null): number {
 	if (!usage || usage.size <= 0) return 0;
@@ -109,7 +147,10 @@ export interface SnowEngine {
 	hasActivePuffs(): boolean;
 	activeFlakeCount(): number;
 	targetHeightPx(): number;
-	stepAndDraw(ctx: CanvasRenderingContext2D, tSec: number, dt: number, palette: SnowPalette): void;
+	contextFractionValue(): number;
+	ridgeGeom(): { canvasW: number; canvasH: number; ridge: Ridge };
+	surfaceAt(x: number): number;
+	stepAndDraw(ctx: CanvasRenderingContext2D, tSec: number, dt: number, palette: SnowPalette, decorate?: (ctx: CanvasRenderingContext2D, geom: SnowGeom) => void): void;
 }
 
 export function createSnowEngine(): SnowEngine {
@@ -211,8 +252,16 @@ export function createSnowEngine(): SnowEngine {
 		hasActivePuffs() { return puffs.length > 0; },
 		activeFlakeCount() { return Math.round(20 + 24 * Math.pow(clamp01(contextFraction), 1.5)); },
 		targetHeightPx() { return 3.2 + 8.8 * Math.pow(clamp01(contextFraction), 1.8); },
+		contextFractionValue() { return contextFraction; },
+		ridgeGeom() { return { canvasW, canvasH, ridge }; },
+		surfaceAt(x) {
+			const length = current.length;
+			if (!length) return ridge.y;
+			const col = Math.max(0, Math.min(length - 1, Math.round(x - ridge.x)));
+			return ridge.y + cornerCut[col] - current[col];
+		},
 
-		stepAndDraw(ctx, tSec, dt, palette) {
+		stepAndDraw(ctx, tSec, dt, palette, decorate) {
 			const length = current.length;
 			ctx.clearRect(0, 0, canvasW, canvasH);
 			if (canvasW <= 0 || canvasH <= 0 || length <= 32) return;
@@ -302,6 +351,8 @@ export function createSnowEngine(): SnowEngine {
 				ctx.lineWidth = 0.75;
 				ctx.stroke(cachedPath);
 			}
+			// A theme's extras over the finished ridge (lights, tangyuan…), drawn last.
+			decorate?.(ctx, { canvasW, canvasH, ridge, fraction: contextFraction, tSec, surfaceAt: (x) => engine.surfaceAt(x) });
 		},
 	};
 	return engine;

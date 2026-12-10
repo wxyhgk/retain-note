@@ -5,8 +5,9 @@ import { t } from '@blog/i18n/index.mjs';
 import {
 	DARK_FROST, DARK_SNOW, LIGHT_FROST, LIGHT_SNOW,
 	createSnowEngine, drawFrost, frostGrowForLength, setupCanvas,
-	type SnowEngine,
+	type SeasonalThemeId, type SnowEngine,
 } from './seasonal-engines';
+import { drawFrostDecorations, drawSnowDecorations } from './seasonal-themes';
 
 /**
  * The seasonal layers on the composer's two-layer card (Composer.tsx, docs/plans/ai-input-seasonal.md):
@@ -38,9 +39,11 @@ function useThemeTick(): number {
  * length (typing puffs a little snow up, clearing it drops the ridge a little, a context dropped by
  * a fifteenth or more — a compaction — collapses it and puffs hard).
  */
-export function SnowLayer({ targetRef, enabled, fraction, textLength, onHide }: {
+export function SnowLayer({ targetRef, enabled, theme, fraction, textLength, onHide }: {
 	targetRef: RefObject<HTMLElement | null>;
 	enabled: boolean;
+	/** The costume to wear this frame (原版雪/冬至/圣诞); its extras are drawn over the ridge. */
+	theme: SeasonalThemeId;
 	fraction: number;
 	textLength: number;
 	onHide(): void;
@@ -54,6 +57,9 @@ export function SnowLayer({ targetRef, enabled, fraction, textLength, onHide }: 
 	const [intersecting, setIntersecting] = useState(true);
 	const themeTick = useThemeTick();
 	const still = reducedMotion();
+	/** The costume as the loop last saw it (drawFrame runs outside React's render). */
+	const costume = useRef(theme);
+	costume.current = theme;
 
 	const resize = (): void => {
 		const card = targetRef.current;
@@ -74,7 +80,9 @@ export function SnowLayer({ targetRef, enabled, fraction, textLength, onHide }: 
 
 	const drawFrame = (ts: number, dt: number): void => {
 		const ctx = ctxRef.current;
-		if (ctx) engineRef.current?.stepAndDraw(ctx, ts / 1000, dt, isDark() ? DARK_SNOW : LIGHT_SNOW);
+		const dark = isDark();
+		if (ctx) engineRef.current?.stepAndDraw(ctx, ts / 1000, dt, dark ? DARK_SNOW : LIGHT_SNOW,
+			(c, geom) => drawSnowDecorations(c, geom, costume.current, !dark));
 	};
 
 	// Size from the card, and notice when it leaves the screen.
@@ -94,11 +102,12 @@ export function SnowLayer({ targetRef, enabled, fraction, textLength, onHide }: 
 	}, [targetRef, enabled]);
 
 	// The context fills: ease the ridge toward it; a sharp drop (a compaction) collapses it with a puff.
+	// A costume change redraws the still snow in the new one.
 	useEffect(() => {
 		if (!enabled) return;
 		engineRef.current?.setContextFraction(fraction, {});
 		if (still) drawFrame(0, 0);
-	}, [enabled, fraction, still]);
+	}, [enabled, fraction, still, theme]);
 
 	// Typing: a little snow puffed up (throttled); clearing the input, a bigger one.
 	const prevLength = useRef(textLength);
@@ -179,7 +188,7 @@ export function SnowLayer({ targetRef, enabled, fraction, textLength, onHide }: 
 
 	if (!enabled) return null;
 	return (
-		<div className="ai-seasonal-snow" data-testid="ai-seasonal-snow" aria-hidden={false}>
+		<div className="ai-seasonal-snow" data-testid="ai-seasonal-snow" data-seasonal-theme={theme} aria-hidden={false}>
 			<canvas ref={canvasRef} className="ai-seasonal-snow-canvas" aria-hidden="true" />
 			<div
 				className="ai-seasonal-ridge-hit"
@@ -206,9 +215,11 @@ export function SnowLayer({ targetRef, enabled, fraction, textLength, onHide }: 
  * easing back as the words are cleared. Drawn behind the editor and footer (the canvas is
  * the inner box's first child, under its rounded corners).
  */
-export function FrostLayer({ targetRef, enabled, textLength }: {
+export function FrostLayer({ targetRef, enabled, theme, textLength }: {
 	targetRef: RefObject<HTMLElement | null>;
 	enabled: boolean;
+	/** The costume whose extras grow on the frost's corners (冬至梅枝/圣诞冬青). */
+	theme: SeasonalThemeId;
 	textLength: number;
 }) {
 	const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -226,7 +237,9 @@ export function FrostLayer({ targetRef, enabled, textLength }: {
 		const cs = getComputedStyle(box);
 		const rTR = parseFloat(cs.borderTopRightRadius) || 22;
 		const rBL = parseFloat(cs.borderBottomLeftRadius) || 22;
-		drawFrost(ctx, sizeRef.current.w, sizeRef.current.h, growRef.current, rTR, rBL, isDark() ? DARK_FROST : LIGHT_FROST);
+		const dark = isDark();
+		drawFrost(ctx, sizeRef.current.w, sizeRef.current.h, growRef.current, rTR, rBL, dark ? DARK_FROST : LIGHT_FROST);
+		drawFrostDecorations(ctx, sizeRef.current.w, sizeRef.current.h, growRef.current, theme, !dark);
 	};
 
 	const resize = (): void => {
@@ -280,9 +293,9 @@ export function FrostLayer({ targetRef, enabled, textLength }: {
 		return () => { if (raf) cancelAnimationFrame(raf); };
 	}, [enabled, textLength, still]);
 
-	useEffect(() => { if (enabled) drawNow(); }, [enabled, themeTick]);
+	useEffect(() => { if (enabled) drawNow(); }, [enabled, themeTick, theme]);
 
 	if (!enabled) return null;
-	return <canvas ref={canvasRef} className="ai-seasonal-frost-canvas" data-testid="ai-seasonal-frost" aria-hidden="true" />;
+	return <canvas ref={canvasRef} className="ai-seasonal-frost-canvas" data-testid="ai-seasonal-frost" data-seasonal-theme={theme} aria-hidden="true" />;
 }
 
