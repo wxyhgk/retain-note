@@ -21,7 +21,7 @@ body.retainnote-body { height: 100vh; overflow: hidden; font-size: 16px; }
 .chat-manager { display: flex; flex: 1; min-width: 0; min-height: 0; background: var(--surface); }
 .chat-manager[hidden] { display: none; }
 .workspace-main { display: flex; min-height: 0; flex-direction: column; }
-.retainnote-bar { position: relative; z-index: 10; display: flex; flex: none; align-items: center; justify-content: space-between; height: 48px; padding: 0 10px; border-bottom: 1px solid transparent; background: var(--surface); }
+.retainnote-bar { position: relative; z-index: 10; display: flex; flex: none; align-items: center; justify-content: space-between; height: 48px; padding: 0 12px; border-bottom: 1px solid var(--retainnote-line); background: var(--surface); }
 /* 全宽: the page as wide as the editor allows, as on the blog. */
 .editor-panel.is-wide .crepe-host .milkdown .ProseMirror { width: min(100%, 1180px); }
 .panel-label { display: none; }

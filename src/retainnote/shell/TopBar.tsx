@@ -19,7 +19,7 @@ function viewName(view: Exclude<View, 'editor'>): string {
 }
 
 function IconButton({ className, ...props }: ComponentProps<'button'>) {
-	return <Button type="button" variant="ghost" size="icon-sm" className={cn('size-7 text-muted-foreground hover:text-foreground aria-pressed:text-foreground [&_svg]:size-4', className)} {...props} />;
+	return <Button type="button" variant="ghost" size="icon-sm" className={cn('size-8 text-muted-foreground hover:text-foreground aria-pressed:text-foreground disabled:opacity-40 [&_svg]:size-[18px]', className)} {...props} />;
 }
 
 /** A page's icon in the bar: its emoji, or a page drawn. */
@@ -126,6 +126,7 @@ export function TopBar({ siteTitle }: { siteTitle: string }) {
 					aria-label={sidebarCollapsed ? t('展开侧边栏') : t('收起侧边栏')}
 					title={`${sidebarCollapsed ? t('展开侧边栏') : t('收起侧边栏')} (${keyHint(SIDEBAR_KEY)})`}
 					aria-pressed={sidebarCollapsed}
+					className="mr-1"
 					onClick={toggleSidebar}
 				>
 					<PanelLeft aria-hidden />
@@ -135,14 +136,14 @@ export function TopBar({ siteTitle }: { siteTitle: string }) {
 				{/* The pages the open one is under, as Notion's path, each with its icon; the › after each, a menu of the pages under it (as SiYuan's). */}
 				{article &&
 					path.map((page) => [
-						<button key={`${page.slug}:link`} type="button" className="page-path-link flex h-7 max-w-[180px] min-w-0 items-center gap-1.5 rounded-md px-1.5 text-muted-foreground hover:bg-(--retainnote-hover) hover:text-foreground max-[720px]:hidden" onClick={() => act.openPage(page.slug)}>
+						<button key={`${page.slug}:link`} type="button" className="page-path-link flex h-7 max-w-[180px] min-w-0 items-center gap-1.5 rounded-md px-1.5 text-muted-foreground hover:bg-(--retainnote-hover) hover:text-foreground max-[1100px]:hidden" onClick={() => act.openPage(page.slug)}>
 							<PageIcon icon={page.icon} />
 							<span className="truncate">{page.title}</span>
 						</button>,
 						<button
 							key={`${page.slug}:under`}
 							type="button"
-							className="page-path-separator grid h-7 w-4 place-items-center rounded-md text-muted-foreground/70 hover:bg-(--retainnote-hover) hover:text-foreground max-[720px]:hidden"
+							className="page-path-separator grid h-7 w-4 place-items-center rounded-md text-muted-foreground/70 hover:bg-(--retainnote-hover) hover:text-foreground max-[1100px]:hidden"
 							aria-label={t('「{title}」下面的页面', { title: page.title })}
 							onClick={(event) => showContextMenu(act.pagesUnder(page.slug).map((child) => ({ label: child.title, icon: FileText, action: () => act.openPage(child.slug) })), event.currentTarget)}
 						>
@@ -153,17 +154,17 @@ export function TopBar({ siteTitle }: { siteTitle: string }) {
 					<span className="flex min-w-0 items-center gap-1.5 px-1">
 						<PageIcon icon={icon} />
 						{/* When it was edited said on hover of its title (not written in the bar all the while: fewer words). */}
-						<strong id="breadcrumb-title" className="max-w-[340px] truncate font-semibold max-[720px]:max-w-[150px]" title={edited === null ? title : `${title}\n${t('编辑于{time}', { time: timeAgo(edited) })} · ${new Date(edited).toLocaleString(locale())}`}>
+						<strong id="breadcrumb-title" className="max-w-[340px] truncate text-(length:--retainnote-fs-body) font-medium max-[720px]:max-w-[150px]" title={edited === null ? title : `${title}\n${t('编辑于{time}', { time: timeAgo(edited) })} · ${new Date(edited).toLocaleString(locale())}`}>
 							{title}
 						</strong>
 					</span>
 				)}
-				{!article && view !== 'chat' && <strong className="truncate font-semibold">{viewName(view)}</strong>}
-				{managing && <strong id="chat-manager-title" className="truncate px-1 font-semibold">{t('对话管理')}</strong>}
+				{!article && view !== 'chat' && <strong className="truncate text-(length:--retainnote-fs-body) font-medium">{viewName(view)}</strong>}
+				{managing && <strong id="chat-manager-title" className="truncate px-1 text-(length:--retainnote-fs-body) font-medium">{t('对话管理')}</strong>}
 				{/* AI 问答: the conversation's title, put here by the AI panel (ai/panel/AiPanel.tsx): one bar, not two. */}
 				<span id="chat-bar-title" className="chat-bar-title" data-host data-empty={viewName('chat')} hidden={view !== 'chat' || managing} />
 			</div>
-			<div className="flex flex-none items-center gap-2">
+			<div className="flex flex-none items-center gap-1">
 				<span id="edited-at" className="text-(length:--retainnote-fs-caption) whitespace-nowrap text-muted-foreground opacity-85" title={edited === null ? '' : new Date(edited).toLocaleString(locale())} hidden={!article}>
 					{edited === null ? '' : t('编辑于{time}', { time: timeAgo(edited) })}
 				</span>
@@ -178,7 +179,7 @@ export function TopBar({ siteTitle }: { siteTitle: string }) {
 				>
 					{status.text}
 				</span>
-				<Button asChild variant="ghost" size="icon-sm" className="size-7 text-muted-foreground hover:text-foreground max-[720px]:hidden [&_svg]:size-4">
+				<Button asChild variant="ghost" size="icon-sm" className="size-8 text-muted-foreground hover:text-foreground max-[720px]:hidden [&_svg]:size-[18px]">
 					<a id="open-article" href={articleHref} target="_blank" hidden={!article} title={t('在博客上打开')} aria-label={t('在博客上打开')}>
 						<ExternalLink aria-hidden />
 					</a>
