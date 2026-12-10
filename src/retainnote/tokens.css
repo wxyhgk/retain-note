@@ -4,14 +4,14 @@
  * lists them all; its test checks these defaults against that list).
  */
 :root {
-	/* The page: how wide the text is, and the space either side of it. */
-	--retainnote-editor-width: 926px;
+	/* The page: how wide the text is (720 of text inside 96px margins, as Notion's column), and the space either side of it. */
+	--retainnote-editor-width: 912px;
 	/* Room in the margin left of a block's handle, to drag there and select blocks (as Notion's 96px). */
 	--retainnote-editor-padding: 96px;
 	/* The text: its size and line height; the title's size. */
 	--retainnote-editor-font-size: 16px;
 	--retainnote-editor-line-height: 1.72;
-	--retainnote-title-size: clamp(32px, 3.2vw, 44px);
+	--retainnote-title-size: 40px;
 	/* The columns: the article list on the left, the panel on the right (until it is dragged). */
 	--retainnote-sidebar-width: 240px;
 	--retainnote-panel-width: 340px;
