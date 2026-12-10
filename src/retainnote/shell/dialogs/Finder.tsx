@@ -90,7 +90,7 @@ export function Finder({
 			<DialogContent
 				id={id}
 				showCloseButton={false}
-				className="top-[10vh] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-[720px]"
+				className="top-[12vh] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-[720px]"
 				onOpenAutoFocus={(event) => {
 					event.preventDefault();
 					input.current?.focus();
@@ -99,7 +99,7 @@ export function Finder({
 				<DialogTitle className="sr-only">{title}</DialogTitle>
 				<DialogDescription className="sr-only">{placeholder}</DialogDescription>
 				<Command shouldFilter={false} loop value={selected} onValueChange={onSelected} className="rounded-none">
-					<label className="flex items-center gap-2.5 border-b px-4">
+					<label className="flex items-center gap-2.5 px-4">
 						<span aria-hidden className="text-(length:--retainnote-fs-title) text-muted-foreground">
 							<GlyphIcon icon={icon} className="size-[18px] align-[-4px]" />
 						</span>
@@ -143,7 +143,7 @@ export function Finder({
 								<span className={cn('quick-find-icon w-5 flex-none text-center text-muted-foreground', row.drive && 'is-drive')} title={row.drive ? t('资料库') : undefined}>
 									<GlyphIcon icon={row.icon || '▤'} />
 								</span>
-								<span className="grid min-w-0 gap-0.5 [&_mark]:bg-transparent [&_mark]:font-semibold [&_mark]:text-accent-foreground">
+								<span className="grid min-w-0 gap-0.5 [&_mark]:bg-transparent [&_mark]:font-semibold [&_mark]:text-[#2383e2]">
 									<span className="quick-find-title truncate text-(length:--retainnote-fs-body)">
 										<Marked text={row.title} needle={marked} ranges={marked ? row.marks : undefined} />
 										{row.where && <span className="quick-find-where ml-2 text-(length:--retainnote-fs-caption) text-muted-foreground">{row.where}</span>}
@@ -159,7 +159,7 @@ export function Finder({
 						{!rows.length && <CommandPrimitive.Empty className="quick-find-empty px-2.5 py-[18px] text-center text-(length:--retainnote-fs-ui) text-muted-foreground">{empty}</CommandPrimitive.Empty>}
 					</CommandList>
 				</Command>
-				<p className="border-t px-4 py-2 text-(length:--retainnote-fs-caption) text-muted-foreground [&_kbd]:mr-0.5 [&_kbd]:rounded-xs [&_kbd]:border [&_kbd]:px-1 [&_kbd]:font-sans">{hint}</p>
+				<p className="border-t px-4 py-2 text-(length:--retainnote-fs-caption) text-muted-foreground [&_kbd]:mr-0.5 [&_kbd]:border-0 [&_kbd]:bg-transparent [&_kbd]:px-1 [&_kbd]:font-sans">{hint}</p>
 			</DialogContent>
 		</Dialog>
 	);

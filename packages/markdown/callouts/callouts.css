@@ -9,8 +9,8 @@
 	display: flex;
 	gap: 10px;
 	margin: 1em 0;
-	padding: 14px 16px 14px 12px;
-	border-radius: var(--retainnote-radius-md, 6px);
+	padding: 12px;
+	border-radius: 10px;
 	background: var(--callout-wash);
 }
 .callout-note, .callout-abstract, .callout-info, .callout-todo { --callout-ink: var(--note-blue, #337ea9); --callout-wash: var(--note-blue-wash, #e7f3f8); }
@@ -19,7 +19,7 @@
 .callout-warning { --callout-ink: var(--note-yellow, #cb912f); --callout-wash: var(--note-yellow-wash, #fbf3db); }
 .callout-question { --callout-ink: var(--note-orange, #d9730d); --callout-wash: var(--note-orange-wash, #fbecdd); }
 .callout-caution, .callout-failure, .callout-danger, .callout-bug { --callout-ink: var(--note-red, #d44c47); --callout-wash: var(--note-red-wash, #fdebec); }
-.callout-icon { flex: none; width: 24px; font-size: 18px; line-height: 1.6; text-align: center; user-select: none; }
+.callout-icon { flex: none; width: 24px; font-size: 24px; line-height: 1.4; text-align: center; user-select: none; }
 .callout-body { flex: 1; min-width: 0; }
 .callout-body > :first-child { margin-top: 0; }
 .callout-body > :last-child { margin-bottom: 0; }

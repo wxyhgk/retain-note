@@ -211,10 +211,7 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 		}
 		if (ask.mode === 'pick' && headingMark(query) >= 0) return headingRows(query);
 		const allArticles = host.articles();
-		const row = (entry: ArticleSummary) => {
-			const duplicates = allArticles.filter((candidate) => candidate.title === entry.title);
-			return article(entry, query, duplicates.length > 1 ? pathOf(entry.slug) || entry.slug : undefined);
-		};
+		const row = (entry: ArticleSummary) => article(entry, query, pathOf(entry.slug) || undefined);
 		// From Ramet: packages/web/src/editor/mention-sources.ts (`recent`; AGPL). Nothing typed: the pages opened last on
 		// this machine first, under 最近打开, then the others, under 页面 (and, for `@`, the open page's files between).
 		const recent = query ? [] : recentAmong(allArticles, { except: host.current?.() ?? (ask.mode === 'pick' ? ask.current : null) ?? null });
