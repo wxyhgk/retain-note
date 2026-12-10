@@ -19,7 +19,7 @@ function viewName(view: Exclude<View, 'editor'>): string {
 }
 
 function IconButton({ className, ...props }: ComponentProps<'button'>) {
-	return <Button type="button" variant="ghost" size="icon-sm" className={cn('size-8 text-muted-foreground hover:text-foreground aria-pressed:text-foreground disabled:opacity-40 [&_svg]:size-[18px]', className)} {...props} />;
+	return <Button type="button" variant="ghost" size="icon-sm" className={cn('text-muted-foreground hover:text-foreground active:bg-(--retainnote-pressed) aria-pressed:text-foreground disabled:opacity-40', className)} {...props} />;
 }
 
 /** A page's icon in the bar: its emoji, or a page drawn. */
@@ -151,13 +151,19 @@ export function TopBar({ siteTitle }: { siteTitle: string }) {
 						</button>,
 					])}
 				{article && (
-					<span className="flex min-w-0 items-center gap-1.5 px-1">
-						<PageIcon icon={icon} />
-						{/* When it was edited said on hover of its title (not written in the bar all the while: fewer words). */}
-						<strong id="breadcrumb-title" className="max-w-[340px] truncate text-(length:--retainnote-fs-body) font-medium max-[720px]:max-w-[150px]" title={edited === null ? title : `${title}\n${t('编辑于{time}', { time: timeAgo(edited) })} · ${new Date(edited).toLocaleString(locale())}`}>
-							{title}
-						</strong>
-					</span>
+					<>
+						<span className="flex min-w-0 items-center gap-1.5 px-1">
+							<PageIcon icon={icon} />
+							{/* When it was edited said on hover of its title (not written in the bar all the while: fewer words). */}
+							<strong id="breadcrumb-title" className="max-w-[340px] truncate text-(length:--retainnote-fs-body) font-medium max-[720px]:max-w-[150px]" title={edited === null ? title : `${title}\n${t('编辑于{time}', { time: timeAgo(edited) })} · ${new Date(edited).toLocaleString(locale())}`}>
+								{title}
+							</strong>
+						</span>
+						{/* The page's menu beside its title, as Claude's title menu sits (not at the bar's far end). */}
+						<IconButton id="page-menu" aria-label={t('页面菜单')} title={t('页面菜单')} onClick={(event) => act.pageMenu(event.currentTarget)}>
+							<Ellipsis aria-hidden />
+						</IconButton>
+					</>
 				)}
 				{!article && view !== 'chat' && <strong className="truncate text-(length:--retainnote-fs-body) font-medium">{viewName(view)}</strong>}
 				{managing && <strong id="chat-manager-title" className="truncate px-1 text-(length:--retainnote-fs-body) font-medium">{t('对话管理')}</strong>}
@@ -179,7 +185,7 @@ export function TopBar({ siteTitle }: { siteTitle: string }) {
 				>
 					{status.text}
 				</span>
-				<Button asChild variant="ghost" size="icon-sm" className="size-8 text-muted-foreground hover:text-foreground max-[720px]:hidden [&_svg]:size-[18px]">
+				<Button asChild variant="ghost" size="icon-sm" className="text-muted-foreground hover:text-foreground active:bg-(--retainnote-pressed) max-[720px]:hidden">
 					<a id="open-article" href={articleHref} target="_blank" hidden={!article} title={t('在博客上打开')} aria-label={t('在博客上打开')}>
 						<ExternalLink aria-hidden />
 					</a>
@@ -187,12 +193,9 @@ export function TopBar({ siteTitle }: { siteTitle: string }) {
 				<IconButton id="page-favorite" aria-pressed={favorite} aria-label={favorite ? t('移出常用') : t('加入常用')} title={favorite ? t('移出常用') : t('加入常用')} hidden={!article} onClick={() => act.toggleFavorite()}>
 					<Star aria-hidden className={favorite ? 'fill-current' : ''} />
 				</IconButton>
-				<IconButton id="page-menu" aria-label={t('页面菜单')} title={t('页面菜单')} hidden={!article} onClick={(event) => act.pageMenu(event.currentTarget)}>
-					<Ellipsis aria-hidden />
-				</IconButton>
 				{/* AI 问答: the panel's 对话记录, 新对话 and ···, put here by it as its title is. */}
 				<div id="chat-bar-actions" className="chat-bar-actions" data-host hidden={view !== 'chat' || managing} />
-				<IconButton id="toggle-side-panel" aria-pressed={panelOpen} aria-label={panelOpen ? t('收起右侧面板') : t('展开右侧面板')} title={panelOpen ? t('收起右侧面板') : t('展开右侧面板')} onClick={act.togglePanel}>
+				<IconButton id="toggle-side-panel" className="aria-pressed:bg-(--retainnote-pressed)" aria-pressed={panelOpen} aria-label={panelOpen ? t('收起右侧面板') : t('展开右侧面板')} title={panelOpen ? t('收起右侧面板') : t('展开右侧面板')} onClick={act.togglePanel}>
 					<PanelRight aria-hidden />
 				</IconButton>
 			</div>

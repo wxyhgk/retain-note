@@ -271,7 +271,8 @@ html[data-theme='dark'] .article-sidebar {
 	--gray: 158, 158, 162;
 	--gray-light: 44, 44, 48;
 	--surface: #212124;
-	--surface-soft: #0e0e10;
+	/* Claude's sidebar is a shade lighter than its page (#1f1f1f over #191919), not darker: lifted from Kettu's #0e0e10. */
+	--surface-soft: #1f1f1f;
 	--surface-hover: #2a2a2e;
 	--retainnote-fill: rgb(255 255 255 / 5.5%);
 	--retainnote-fill-2: rgb(255 255 255 / 8.5%);
@@ -280,7 +281,7 @@ html[data-theme='dark'] .article-sidebar {
 	--retainnote-line: rgb(255 255 255 / 9.4%);
 	--retainnote-line-strong: rgb(255 255 255 / 16%);
 	--retainnote-card: rgb(255 255 255 / 3%);
-	--retainnote-sidebar: #0e0e10;
+	--retainnote-sidebar: #1f1f1f;
 	--retainnote-fox: #ff6a2b;
 }
 html[data-theme='dark'] .ai-pane {
