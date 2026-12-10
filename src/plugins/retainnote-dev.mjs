@@ -1,4 +1,4 @@
-import { fstatSync, watch } from 'node:fs';
+import { fstatSync, mkdirSync, watch } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { dirname, resolve, sep } from 'node:path';
 import { ArticleFiles } from '../retainnote/server/articles/article-files.mjs';
@@ -138,6 +138,9 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 			// The author's notes (blog/, apps/, chats/, templates/, settings…), the code being here (notes-root.mjs).
 			const notes = notesRoot(server.config.root);
 			const blogRoot = retainnoteBlogRoot(server.config.root);
+			// A fresh notes folder (a bundled app's first run) has no blog/ yet: make it, or the watcher and the
+			// repositories below fail on a folder that is not there.
+			mkdirSync(blogRoot, { recursive: true });
 			const history = new ArticleHistory(blogRoot);
 			// What the RetainNote rewrites in other pages (links that follow a page) is kept as a version first; links
 			// follow a title once it has stayed a few seconds as typed.

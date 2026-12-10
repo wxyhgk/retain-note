@@ -642,8 +642,38 @@ fn find_or_start(app: &AppHandle) -> Result<Url, String> {
 fn blog() -> Option<PathBuf> {
     env::var_os("RETAINNOTE_REPO")
         .map(PathBuf::from)
+        .or_else(bundled_repo)
         .or_else(|| option_env!("RETAINNOTE_REPO").map(PathBuf::from))
         .filter(|repo| repo.join(SERVE).is_file())
+}
+
+/// The RetainNote bundled into this app (`Contents/Resources/retainnote`, from `build.sh --bundled`): its server and
+/// built pages, so the app runs on a machine with neither the repository nor node installed. Beside it, in Resources,
+/// is the node it runs them with. An app built without bundling has neither, and falls back to the repository it was
+/// built for, as before.
+fn bundled_repo() -> Option<PathBuf> {
+    let exe = env::current_exe().ok()?;
+    let repo = exe.parent()?.parent()?.join("Resources").join("retainnote");
+    repo.join(SERVE).is_file().then_some(repo)
+}
+
+/// What a bundled server needs in its environment that a repository one does not: its pages are the built ones beside
+/// its code (no Vite source serving, no milkdown source), and its notes are the reader's own folder (created),
+/// unless one was already named.
+fn bundled_env(repo: &Path, env: &std::collections::HashMap<String, String>) -> Vec<(String, String)> {
+    let mut extra = vec![
+        ("RETAINNOTE_CLIENT".to_string(), "built".to_string()),
+        ("RETAINNOTE_CLIENT_DIR".to_string(), repo.join("client").to_string_lossy().into_owned()),
+        ("RETAINNOTE_MILKDOWN_BUNDLED".to_string(), "1".to_string()),
+    ];
+    if !env.contains_key("RETAINNOTE_NOTES_DIR") {
+        if let Some(home) = env.get("HOME") {
+            let notes = PathBuf::from(home).join("Documents").join("RetainNote");
+            let _ = fs::create_dir_all(&notes);
+            extra.push(("RETAINNOTE_NOTES_DIR".to_string(), notes.to_string_lossy().into_owned()));
+        }
+    }
+    extra
 }
 
 /// Where a server of a blog says it runs (its lock), and keeps what it said (its log, the one before, how it ended).
@@ -708,7 +738,11 @@ fn start(app: &AppHandle, repo: &Path) -> Result<DevServer, String> {
 /// The server started in `repo` (the blog, or the last good version of it), with `extra` in its environment.
 fn start_in(app: &AppHandle, repo: &Path, extra: &[(&str, &str)]) -> Result<DevServer, String> {
     let env = login_env();
-    let node = which("node", env.get("PATH").map_or("", String::as_str))
+    let bundled = bundled_repo().filter(|place| place == repo);
+    let node = bundled
+        .as_ref()
+        .and_then(|place| place.parent()?.join("node").is_file().then_some(place.parent().unwrap().join("node")))
+        .or_else(|| which("node", env.get("PATH").map_or("", String::as_str)))
         .ok_or("找不到 node。在终端里装好 node（node --version 能用）以后再打开。")?;
     let files = server_files(repo);
     let log_path = repo.join(files.log);
@@ -734,6 +768,7 @@ fn start_in(app: &AppHandle, repo: &Path, extra: &[(&str, &str)]) -> Result<DevS
         // `astro dev logs` work on it too.
         .env("ASTRO_DEV_BACKGROUND", "1")
         .envs(extra.iter().copied())
+        .envs(bundled.as_ref().map_or_else(Vec::new, |place| bundled_env(place, &env)))
         .stdin(Stdio::piped())
         .stdout(log.try_clone().map_err(|error| error.to_string())?)
         .stderr(log)
