@@ -13,7 +13,7 @@ body.retainnote-body { height: 100vh; overflow: hidden; font-size: 16px; }
 .article-sidebar, .workspace-main, .editor-panel, .side-panel { min-width: 0; overflow: hidden; background: var(--surface); }
 /* Under the bar (row 1, across the whole window): the three columns. */
 .article-sidebar, .workspace-main, .side-panel { grid-row: 2; }
-.article-sidebar { display: flex; flex-direction: column; border-right: 1px solid transparent; background: var(--retainnote-sidebar); }
+.article-sidebar { display: flex; flex-direction: column; border-right: 1px solid transparent; background: var(--retainnote-sidebar); user-select: none; -webkit-user-select: none; }
 /* The left column's words a shade quieter than the page's, as Notion's sidebar (its open page's row the strong one). */
 .article-sidebar { --gray-dark: 95, 94, 91; }
 [data-theme='dark'] .article-sidebar { --gray-dark: 175, 175, 173; }
