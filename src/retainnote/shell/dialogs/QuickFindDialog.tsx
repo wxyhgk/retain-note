@@ -19,7 +19,7 @@ export type QuickFindHost = {
 	/** Opens an article; `text` is what was searched for, to show where it is. */
 	open(slug: string, text?: string): void;
 	/** 在旁边打开 (⌘↵): an article in the column beside the article open. */
-	openBeside?(slug: string): void;
+	openBeside?(slug: string, list?: string[]): void;
 	/** Shows a file of the drive (资料库) that was found. */
 	openDriveFile(path: string): void;
 	/** Opens a file attached to a page (`assets/a.pdf` of it) whose words were found: the page, then the file. */
@@ -397,7 +397,7 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 		const row = rows.find((entry) => entry.key === key);
 		if (ask.mode !== 'find' || !host.openBeside || !row?.slug || row.drivePath || row.attached || row.command || row.chat || row.settings) return;
 		onClose();
-		host.openBeside(row.slug);
+		host.openBeside(row.slug, [...new Set(rows.filter((entry) => entry.slug && !entry.drivePath && !entry.attached && !entry.command && !entry.chat && !entry.settings).map((entry) => entry.slug!))]);
 	}
 
 	return (

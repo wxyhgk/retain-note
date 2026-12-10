@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronDown, ChevronUp, Expand, FileText, PanelRight, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, ChevronsRight, Expand, FileText, PanelRight, RectangleVertical, X } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
@@ -89,35 +89,65 @@ export function DatabasePeek({ database, rows, slug }: { database: Database; row
 			host.toast(error instanceof Error ? error.message : String(error), true);
 		});
 	};
+	// ⌥K/⌥J between the rows, ⌘↩ the whole page (as Notion's peek).
+	useEffect(() => {
+		const keys = (event: KeyboardEvent) => {
+			if (event.altKey && !event.metaKey && !event.ctrlKey) {
+				const key = event.key.toLowerCase();
+				if (key === 'k') {
+					event.preventDefault();
+					go(-1);
+				} else if (key === 'j') {
+					event.preventDefault();
+					go(1);
+				}
+				return;
+			}
+			if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+				event.preventDefault();
+				void openPage();
+			}
+		};
+		document.addEventListener('keydown', keys);
+		return () => document.removeEventListener('keydown', keys);
+	});
 	return createPortal(
 		<>
 			{mode === 'center' && <button type="button" className="db-peek-backdrop" aria-label={t('关闭')} onClick={() => database.closePeek()} />}
 			{/* Sliding in from the right as it opens (motion: ui/motion-tokens.ts). */}
 			<motion.div className={cn('db db-peek', mode === 'center' && 'is-centered')} data-ui="" role="dialog" aria-label={row.title || t('无标题')} data-database-peek={slug} data-peek-mode={mode} initial={{ x: 24, opacity: 0 }} animate={{ x: 0, opacity: 1, transition: SPRING }}>
-			<div className="db-peek-bar">
-				<button type="button" className="db-icon-button" aria-label={t('关闭')} title={t('关闭')} onClick={() => database.closePeek()} data-database-peek-close>
-					<X aria-hidden />
+			<div className={cn('db-peek-bar', viewMenuOpen && 'is-menu-open')}>
+				{/* As Notion's side peek: » closes the side peek, the diagonal opens the full page; the mode switch
+				    and ^v are only seen while the pointer is in the bar (or the menu is open). */}
+				<button type="button" className="db-icon-button" aria-label={t('关闭 (Esc)')} title={t('关闭 (Esc)')} onClick={() => database.closePeek()} data-database-peek-close>
+					{mode === 'side' ? <ChevronsRight aria-hidden /> : <X aria-hidden />}
 				</button>
 				<button
 					type="button"
 					className="db-icon-button"
-					aria-label={t('整页打开')}
-					title={t('整页打开')}
+					aria-label={t('整页打开 (⌘↩)')}
+					title={t('整页打开 (⌘↩)')}
 					onClick={() => void openPage()}
 					data-database-peek-page
 				>
 					<Expand aria-hidden />
 				</button>
-				<button type="button" className="db-icon-button" aria-label={t('打开方式')} title={t('打开方式')} aria-expanded={viewMenuOpen} onClick={() => setViewMenuOpen((open) => !open)} data-database-peek-view-trigger>
-					<PanelRight aria-hidden />
-				</button>
+				<span className="peek-hover-group">
+					<span className="db-peek-sep" aria-hidden />
+					<button type="button" className="db-icon-button" aria-label={t('打开方式')} title={t('打开方式')} aria-expanded={viewMenuOpen} onClick={() => setViewMenuOpen((open) => !open)} data-database-peek-view-trigger>
+						{mode === 'side' ? <PanelRight aria-hidden /> : <RectangleVertical aria-hidden />}
+					</button>
+				</span>
 				<span className="db-grow" />
-				<button type="button" className="db-icon-button" aria-label={t('上一行')} title={t('上一行')} disabled={at <= 0} onClick={() => go(-1)} data-database-peek-prev>
-					<ChevronUp aria-hidden />
-				</button>
-				<button type="button" className="db-icon-button" aria-label={t('下一行')} title={t('下一行')} disabled={at < 0 || at >= rows.length - 1} onClick={() => go(1)} data-database-peek-next>
-					<ChevronDown aria-hidden />
-				</button>
+				<span className="peek-hover-group">
+					<span className="db-peek-sep" aria-hidden />
+					<button type="button" className="db-icon-button" aria-label={t('上一行 (⌥K)')} title={t('上一行 (⌥K)')} disabled={at <= 0} onClick={() => go(-1)} data-database-peek-prev>
+						<ChevronUp aria-hidden />
+					</button>
+					<button type="button" className="db-icon-button" aria-label={t('下一行 (⌥J)')} title={t('下一行 (⌥J)')} disabled={at < 0 || at >= rows.length - 1} onClick={() => go(1)} data-database-peek-next>
+						<ChevronDown aria-hidden />
+					</button>
+				</span>
 			</div>
 			{viewMenuOpen && (
 				<div className="db-peek-view-menu" role="menu" aria-label={t('打开方式')}>
