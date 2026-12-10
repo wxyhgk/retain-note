@@ -10,11 +10,11 @@ import { Slot } from "radix-ui"
  * codeg's and Open Vetta's: a size or a padding that changes is there at once).
  */
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-sm text-(length:--retainnote-fs-body) font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow,opacity] duration-(--retainnote-dur-fast) ease-(--retainnote-ease) outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-(--retainnote-icon-md)",
+  "inline-flex shrink-0 items-center justify-center gap-2 rounded-sm text-(length:--retainnote-fs-body) font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow,opacity] duration-(--retainnote-dur-fast) ease-(--retainnote-ease) outline-none focus-visible:shadow-[0_0_0_2px_var(--surface),0_0_0_4px_#2383e2] disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-(--retainnote-icon-md)",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/90 active:bg-primary/85",
+        default: "bg-[#2383e2] text-white hover:bg-[#0077d4] active:bg-[#006bc7] dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary/90 dark:active:bg-primary/85",
         destructive:
           "bg-destructive text-white hover:bg-destructive/90 active:bg-destructive/85 focus-visible:ring-destructive/30 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40",
         outline:

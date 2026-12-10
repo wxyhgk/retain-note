@@ -53,10 +53,10 @@ html:root {
 
 	/*
 	 * Scrollbars, one set for the whole RetainNote (the rules below; retainnote-page.css used to have another, thinner
-	 * one, and a few parts asked for the system's thin ones): a 10px gutter with a 6px round thumb, no track, faint at
+	 * one, and a few parts asked for the system's thin ones): an 8px gutter with a 6px round thumb, no track, faint at
 	 * rest, there under the pointer, darker held.
 	 */
-	--retainnote-scrollbar-size: 10px;
+	--retainnote-scrollbar-size: 8px;
 	--retainnote-scrollbar-thumb: var(--retainnote-line);
 	--retainnote-scrollbar-thumb-hover: rgba(var(--gray), 0.35);
 	--retainnote-scrollbar-thumb-active: rgba(var(--gray), 0.6);
@@ -347,7 +347,7 @@ html:root :is(h1, h2, h3, h4, h5, h6) { letter-spacing: 0; }
  */
 :root *::-webkit-scrollbar { width: var(--retainnote-scrollbar-size); height: var(--retainnote-scrollbar-size); }
 :root *::-webkit-scrollbar-track, :root *::-webkit-scrollbar-corner { background: transparent; }
-:root *::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: var(--retainnote-radius-pill); background: var(--retainnote-scrollbar-thumb) padding-box; }
+:root *::-webkit-scrollbar-thumb { border: 1px solid transparent; border-radius: var(--retainnote-radius-pill); background: var(--retainnote-scrollbar-thumb) padding-box; }
 :root *:hover::-webkit-scrollbar-thumb { background-color: var(--retainnote-scrollbar-thumb-hover); }
 :root *::-webkit-scrollbar-thumb:hover, :root *::-webkit-scrollbar-thumb:active { background-color: var(--retainnote-scrollbar-thumb-active); }
 @supports not selector(::-webkit-scrollbar) {

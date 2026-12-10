@@ -1,4 +1,4 @@
-import { ChevronRight, FileText } from 'lucide-react';
+import { FileText } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { showContextMenu } from '../common/context-menu';
@@ -18,7 +18,7 @@ function PathIcon({ icon }: { icon?: string }) {
 /**
  * The open page's path, in a row stuck to the top of the editor's scrolling pane (its host is the first thing
  * in that pane, page/render.tsx; the row's own styles are in pages/page-header.css): the pages it is under,
- * then the open one itself; the › after each ancestor lists the pages under it. Nothing when it is under
+ * then the open one itself; the / after each ancestor lists the pages under it. Nothing when it is under
  * nothing, or another view is showing.
  */
 export function PageBreadcrumb() {
@@ -39,7 +39,7 @@ export function PageBreadcrumb() {
 					aria-label={t('「{title}」下面的页面', { title: page.title })}
 					onClick={(event) => showContextMenu(act.pagesUnder(page.slug).map((child) => ({ label: child.title, icon: FileText, action: () => act.openPage(child.slug) })), event.currentTarget)}
 				>
-					<ChevronRight aria-hidden />
+					<span aria-hidden>/</span>
 				</button>,
 			])}
 			<span className="page-path-current" aria-current="page">

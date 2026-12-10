@@ -50,7 +50,7 @@ function DialogOverlay({
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Overlay>) {
   return (
-    <DialogPrimitive.Overlay forceMount asChild data-slot="dialog-overlay" className={cn("fixed inset-0 z-50 bg-black/30", className)} {...props}>
+    <DialogPrimitive.Overlay forceMount asChild data-slot="dialog-overlay" className={cn("fixed inset-0 z-50 bg-transparent", className)} {...props}>
       <motion.div {...FADE} />
     </DialogPrimitive.Overlay>
   )
