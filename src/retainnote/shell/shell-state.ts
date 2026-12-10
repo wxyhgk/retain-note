@@ -35,7 +35,7 @@ export type ShellState = {
 	edited: number | null;
 	/** The open article on the blog. */
 	articleHref: string;
-	/** The pages the open one is under, the nearest last: links in the page header's path, each with a menu of the pages under it. */
+	/** The pages the open one is under, the nearest last: links in the pane's sticky breadcrumb row, each with a menu of the pages under it. */
 	path: Array<{ slug: string; title: string; icon?: string }>;
 	/** 常用: the pages starred, shown at the top of the left column; whether the open one is. */
 	favorites: Array<{ slug: string; title: string; icon?: string }>;

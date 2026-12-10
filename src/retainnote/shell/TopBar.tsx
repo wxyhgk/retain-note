@@ -22,11 +22,6 @@ function IconButton({ className, ...props }: ComponentProps<'button'>) {
 	return <Button type="button" variant="ghost" size="icon-sm" className={cn('text-muted-foreground hover:text-foreground active:bg-(--retainnote-pressed) aria-pressed:text-foreground disabled:opacity-40', className)} {...props} />;
 }
 
-/** A page's icon in the bar: its emoji, or a page drawn. */
-function PageIcon({ icon }: { icon?: string }) {
-	return icon ? <span className="grid size-4 flex-none place-items-center text-(length:--retainnote-fs-body) leading-none">{icon}</span> : <FileText aria-hidden className="size-4 flex-none text-muted-foreground" />;
-}
-
 // From Kettu: src/renderer/src/features/shell/back-forward.tsx (adapted): ‹ and › step as they did; held down (as a
 // browser's), right-clicked or ↓ on them, they list the pages they can go to, nearest first, then 全部历史….
 
@@ -112,7 +107,7 @@ function useTicking(ms: number): void {
 
 /** The bar above the middle: the sidebar's toggle, where one is, when the article was edited and saved, its menu, the right column's toggle. */
 export function TopBar({ siteTitle }: { siteTitle: string }) {
-	const { view, sidebarCollapsed, title, icon, status, edited, articleHref, panelOpen, favorite, chatManage } = useShell();
+	const { view, sidebarCollapsed, title, status, edited, articleHref, panelOpen, favorite, chatManage } = useShell();
 	/** 对话管理 in place of the conversation: its name here, not the conversation's (nor its buttons). */
 	const managing = view === 'chat' && Boolean(chatManage);
 	const act = useActions();
@@ -133,17 +128,13 @@ export function TopBar({ siteTitle }: { siteTitle: string }) {
 				</IconButton>
 				<HistoryButton direction="back" />
 				<HistoryButton direction="forward" />
-				{/* The pages the open one is under are the page's own path, drawn in its header (pages/header/PageHeader.tsx), as Notion has it; the bar keeps the title alone, so most of it stays free to drag the window by. */}
+				{/* The open page's title is not written in the bar: it is the breadcrumb's last segment (shell/PageBreadcrumb.tsx) and the page's own big title. Kept out of sight here for readers and tests. */}
 				{article && (
 					<>
-						<span className="flex min-w-0 items-center gap-1.5 px-1">
-							<PageIcon icon={icon} />
-							{/* When it was edited said on hover of its title (not written in the bar all the while: fewer words). */}
-							<strong id="breadcrumb-title" className="max-w-[340px] truncate text-(length:--retainnote-fs-body) font-medium max-[720px]:max-w-[150px]" title={edited === null ? title : `${title}\n${t('编辑于{time}', { time: timeAgo(edited) })} · ${new Date(edited).toLocaleString(locale())}`}>
-								{title}
-							</strong>
+						<span id="breadcrumb-title" className="sr-only">
+							{title}
 						</span>
-						{/* The page's menu beside its title, as Claude's title menu sits (not at the bar's far end). */}
+						{/* The page's menu, where its title was. */}
 						<IconButton id="page-menu" aria-label={t('页面菜单')} title={t('页面菜单')} onClick={(event) => act.pageMenu(event.currentTarget)}>
 							<Ellipsis aria-hidden />
 						</IconButton>

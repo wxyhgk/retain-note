@@ -199,6 +199,8 @@ export async function renderRetainNotePage({ root, acceptLanguage }: { root: str
 						<button id="review-accept-all" type="button" class="review-accept">${say.acceptAll}</button>
 					</div>
 					<div class="editor-scroll">
+					<!-- The open page's path, stuck to the pane's top (shell/PageBreadcrumb.tsx draws it). -->
+					<div class="page-breadcrumb-host"></div>
 					<!-- The cover, the icon, the title, the properties: drawn by React (pages/header/), here as the server draws it. -->
 					<header class="document-header">${html(<PageHeader store={header.store} actions={header.actions} />)}</header>
 					<div id="crepe-editor" class="crepe-host math-editor block-editor" aria-label="${say.editor}"></div>

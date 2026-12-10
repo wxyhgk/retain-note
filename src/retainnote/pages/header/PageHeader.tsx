@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 
-import { AlignLeft, Calendar, ChevronRight, CircleDashed, FileText, Plus, Shapes, Tags } from 'lucide-react';
+import { AlignLeft, Calendar, CircleDashed, Plus, Shapes, Tags } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { Popover, PopoverAnchor, PopoverContent } from '@retainnote/ui/popover';
@@ -9,7 +9,6 @@ import { useStore, type Store } from '../../common/store';
 import type { HeaderActions, HeaderState } from './header-state';
 import { parseTags } from './tags';
 import { firstEmoji } from './emoji-search';
-import { useShell } from '../../shell/shell-state';
 import { CoverPicker, PageCover } from './PageCover';
 import { RowProperties } from './RowProperties';
 
@@ -78,17 +77,6 @@ function IconPicker({ current, onPick }: { current: string; onPick(icon: string)
 				<EmojiPicker onPick={onPick} />
 			</Suspense>
 		</>
-	);
-}
-
-/** A page's icon in the header's path: its emoji, or a page drawn. */
-function PathIcon({ icon }: { icon?: string }) {
-	return icon ? (
-		<span className="page-path-icon" aria-hidden>
-			{icon}
-		</span>
-	) : (
-		<FileText aria-hidden className="page-path-icon" />
 	);
 }
 
@@ -186,8 +174,6 @@ function TagField({ tags, known, disabled, onChange }: { tags: string[]; known: 
  */
 export function PageHeader({ store, actions, root }: { store: Store<HeaderState>; actions: HeaderActions; root?: HTMLElement }) {
 	const state = useStore(store);
-	/** The pages the open one is under (the shell's path, set by wiring/pages.ts): the header's breadcrumb, as Notion has it. */
-	const { path } = useShell();
 	const shown = state.properties;
 	const disabled = !shown;
 	const [picking, setPicking] = useState<'icon' | 'cover' | null>(null);
@@ -248,32 +234,6 @@ export function PageHeader({ store, actions, root }: { store: Store<HeaderState>
 					setPicking(picking === 'cover' ? null : 'cover');
 				}}
 			/>
-			{/* The pages the open one is under, then the open one itself, in a row at the top of the main pane under
-			    the window's bar (the author: there, at the pane's left edge, not over the centred text column);
-			    the › after each ancestor lists the pages under it (as SiYuan's). */}
-			{path.length > 0 && (
-				<nav className="page-breadcrumb" aria-label={t('所在位置')}>
-					{path.map((page) => [
-						<button key={`${page.slug}:link`} type="button" className="page-path-link" onClick={() => actions.host.openPage(page.slug)}>
-							<PathIcon icon={page.icon} />
-							<span className="page-path-title">{page.title}</span>
-						</button>,
-						<button
-							key={`${page.slug}:under`}
-							type="button"
-							className="page-path-separator"
-							aria-label={t('「{title}」下面的页面', { title: page.title })}
-							onClick={(event) => showContextMenu(actions.host.pagesUnder(page.slug).map((child) => ({ label: child.title, icon: FileText, action: () => actions.host.openPage(child.slug) })), event.currentTarget)}
-						>
-							<ChevronRight aria-hidden />
-						</button>,
-					])}
-					<span className="page-path-current" aria-current="page">
-						<PathIcon icon={icon} />
-						<span className="page-path-title">{shown?.title || t('无标题')}</span>
-					</span>
-				</nav>
-			)}
 			<div className="page-head">
 				<button ref={iconButton} id="page-icon" className="page-emoji" type="button" aria-label={t('更换图标')} hidden={!icon} onClick={() => setPicking(picking === 'icon' ? null : 'icon')}>
 					{icon}
