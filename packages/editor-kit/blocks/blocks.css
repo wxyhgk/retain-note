@@ -10,10 +10,10 @@
 /* Toggles: a triangle and a title, the blocks under them folded away or not. */
 .block-editor .toggle-block { margin: 4px 0; }
 .block-editor .toggle-head { display: flex; align-items: center; gap: 2px; }
-.block-editor .toggle-arrow { width: 24px; height: 24px; flex: none; padding: 0; border: 0; border-radius: var(--retainnote-radius-sm, 4px); background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-body, 14px); line-height: 24px; cursor: pointer; transition: transform var(--retainnote-dur-fast, 120ms) var(--retainnote-ease, ease); transform: rotate(90deg); }
+.block-editor .toggle-arrow { width: 24px; height: 24px; flex: none; padding: 0; border: 0; border-radius: var(--retainnote-radius-xs, 4px); background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-body, 14px); line-height: 24px; cursor: pointer; transition: transform 200ms var(--retainnote-ease-out, ease-out); transform: rotate(90deg); }
 .block-editor .toggle-block.is-folded > .toggle-head .toggle-arrow { transform: none; }
 .block-editor .toggle-arrow:hover { background: var(--retainnote-hover, var(--surface-soft)); }
-.block-editor .toggle-summary { flex: 1; min-width: 0; padding: 2px 2px; border: 0; background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-weight: 500; outline: none; }
+.block-editor .toggle-summary { flex: 1; min-width: 0; padding: 2px 2px; border: 0; background: transparent; color: rgb(var(--gray-dark)); font: inherit; outline: none; }
 .block-editor .toggle-summary::placeholder { color: rgb(var(--gray)); opacity: 0.6; }
 .block-editor .toggle-body { padding-left: 26px; }
 .block-editor .toggle-block.is-folded > .toggle-body { display: none; }
@@ -26,7 +26,7 @@
 .block-editor .callout.has-head > .callout-main > .callout-head { display: flex; }
 .block-editor .callout-head .callout-title { flex: 1; min-width: 0; padding: 0; border: 0; background: transparent; font: inherit; font-weight: 600; color: var(--callout-ink); outline: none; }
 .block-editor .callout-head .callout-title::placeholder { color: var(--callout-ink); opacity: 0.55; }
-.block-editor .callout-fold { display: inline-grid; place-items: center; width: 24px; height: 24px; flex: none; padding: 0; border: 0; border-radius: var(--retainnote-radius-sm, 4px); background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-body, 14px); line-height: 24px; cursor: pointer; transition: transform var(--retainnote-dur-fast, 120ms) var(--retainnote-ease, ease); transform: rotate(90deg); }
+.block-editor .callout-fold { display: inline-grid; place-items: center; width: 24px; height: 24px; flex: none; padding: 0; border: 0; border-radius: var(--retainnote-radius-xs, 4px); background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-body, 14px); line-height: 24px; cursor: pointer; transition: transform 200ms var(--retainnote-ease-out, ease-out); transform: rotate(90deg); }
 .block-editor .callout-fold[hidden] { display: none; }
 .block-editor .callout.is-folded > .callout-main > .callout-head .callout-fold { transform: none; }
 .block-editor .callout-fold:hover { background: rgba(var(--gray), 0.12); }
@@ -107,6 +107,8 @@
 .pm-block-dragging .ProseMirror { user-select: none; }
 /* Selecting blocks by dragging in the margin: no handle jumping from block to block under the pointer meanwhile. */
 .pm-block-dragging .milkdown-block-handle { opacity: 0 !important; pointer-events: none; }
+/* A task done: its words struck through and faded, as Notion's. */
+.milkdown .milkdown-list-item-block .list-item:has(> .label-wrapper .label.checked) > p { opacity: 0.7; text-decoration: line-through; text-decoration-thickness: 1px; }
 /* Touches after ArcMD (MIT; touches.ts). A task just checked (`is-checking`, 200 ms): its box springs,
    1 + 0.14·sin(πu)·e^(−1.6u), and its tick is drawn in from the left (a cover over it, in the box's colour, cut away
    left to right by u ≈ 0.69). */
