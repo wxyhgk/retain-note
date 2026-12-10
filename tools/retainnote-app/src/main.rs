@@ -280,9 +280,15 @@ fn open_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         .title("")
         // No native title bar: the page's own bar (retainnote-bar, across the top) is the title bar, and the traffic
         // lights sit over its left end, where the page leaves them room (html.is-tauri's padding-left). The bar drags
-        // the window (data-tauri-drag-region on it). Secondary windows keep their native bar, titles and all.
+        // the window (data-tauri-drag-region="deep" on it: a bare attribute only counts clicks on the header itself,
+        // and its inner divs cover it). Secondary windows keep their native bar, titles and all.
+        // Wry's inset is not the buttons' top-left: y is the title-bar container's extra height (button height + y),
+        // the buttons keep their place inside it, so y moves them 1:1. Measured on screen at (17, 17) the lights sat
+        // centred 13.75pt from the top (the fold button's glyphs at ~21.75, the 45px bar's centre at 22.5); 25.75 puts
+        // them on the bar's centre. x moves the close button's frame; at 17 its glyph was centred 13.75pt from the
+        // left edge, at 23 it is ~19.75, clear of the rounded corner like Claude's.
         .title_bar_style(tauri::TitleBarStyle::Overlay)
-        .traffic_light_position(tauri::Position::Logical(tauri::LogicalPosition::new(17.0, 17.0)))
+        .traffic_light_position(tauri::Position::Logical(tauri::LogicalPosition::new(23.0, 25.75)))
         .min_inner_size(820.0, 560.0)
         // Files dropped on the page go to the page (pictures into articles, files into the file list).
         .disable_drag_drop_handler()

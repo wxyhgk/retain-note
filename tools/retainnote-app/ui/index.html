@@ -10,9 +10,7 @@
 	body {
 		display: grid; place-items: center; background: var(--paper); color: var(--ink);
 		font: 15px/1.6 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; cursor: default; user-select: none;
-		-webkit-app-region: drag;
 	}
-	a { -webkit-app-region: no-drag; }
 	main { max-width: 560px; padding: 24px; text-align: center; }
 	#status { color: var(--muted); white-space: pre-wrap; }
 	.error #status { color: #e03e3e; text-align: left; user-select: text; font-size: 13px; }
@@ -24,7 +22,7 @@
 	#choices a.first { border-color: var(--ink); }
 </style>
 </head>
-<body data-tauri-drag-region>
+<body data-tauri-drag-region="deep">
 <main>
 	<p id="status">正在找博客的服务器…</p>
 	<p class="hint">关掉这个应用（⌘Q）再打开就会重试。</p>
