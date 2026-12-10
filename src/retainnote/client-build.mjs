@@ -212,8 +212,9 @@ export async function buildClient({ root, outDir, stamp = sourceStamp(root), sit
 			logLevel: 'warn',
 			...shared,
 			plugins: [react({ include: /\/src\/retainnote\/.*\.tsx$/u })],
-			// Self-contained: every dependency in, so the bundle runs on a pruned node_modules (production-serve).
-			ssr: { noExternal: true },
+			// Bundled deps, one React: react/react-dom/framer-motion stay external (copies in node_modules, shared
+			// with the server bundle's own), everything else in — two Reacts in one bundle break hooks.
+			ssr: { noExternal: true, external: ['react', 'react-dom'] },
 			build: {
 				ssr: resolve(root, 'src', 'retainnote', 'page', 'render.tsx'),
 				outDir: join(outDir, 'ssr'),

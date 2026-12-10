@@ -103,6 +103,7 @@ if [ "$bundled" = "1" ]; then
     --external:astro --external:astro/* --external:@astrojs/* --external:vite --external:@vitejs/* \
     --external:tailwindcss --external:@tailwindcss/* --external:lightningcss --external:lightningcss-darwin-arm64 \
     --external:rolldown --external:@rolldown/* --external:framer-motion \
+    --external:playwright --external:playwright-core --external:chromium-bidi --external:puppeteer-core \
     --outfile="$stage/server.mjs"
   cp "$blog/packages/ui/global.css" "$stage/global.css"
   python3 - "$stage/node_modules" <<'PYEOF'
@@ -111,7 +112,8 @@ root = sys.argv[1]
 ROOTS = ['sharp', '@earendil-works', '@agentclientprotocol', '@anthropic-ai/sdk', '@anthropic-ai/claude-agent-sdk',
          '@anthropic-ai/sandbox-runtime', '@google/genai', 'mermaid', 'jsdom', 'cytoscape', 'cytoscape-fcose',
          'elkjs', '@rdkit/rdkit', 'katex', 'fsevents', 'astro', 'zod', '@astrojs/markdown-remark', '@astrojs/compiler',
-         '@astrojs/compiler-binding', '@astrojs/compiler-binding-darwin-arm64', 'framer-motion']
+         '@astrojs/compiler-binding', '@astrojs/compiler-binding-darwin-arm64', 'framer-motion', 'playwright-core',
+         'react', 'react-dom']
 # Modules the bundled server loads from disk at runtime (the plugin kernel, the workspace packages' own
 # server files, plugins' server.mjs) import bare specifiers too: their packages, and the plugin framework
 # (@deepseek-ai/cordis) they build on, are roots for the same reason.
