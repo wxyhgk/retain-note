@@ -82,6 +82,11 @@ if [ "$bundled" = "1" ]; then
   find "$stage/node_modules" -name "*.d.ts" -delete
   find "$stage/node_modules" -type d \( -name test -o -name tests -o -name __tests__ -o -name fixtures \) -prune -exec rm -rf {} +
   find "$stage/node_modules" -name "*.test.*" -delete
+  # Agent platform binaries (Codex's and the Claude Agent SDK's, ~650M) and two client-only heavyweights already
+  # inside the built pages (echarts, the emoji picker): the bundled server boots and serves without them
+  # (measured, node_modules 2.2G -> 1.5G). Those agents then need the CLI on the reader's PATH, as Kettu has it
+  # from its adapters: the user's own runs instead of a bundled one; an on-demand install is a later step.
+  rm -rf "$stage/node_modules/@openai" "$stage/node_modules/@anthropic-ai/claude-agent-sdk-darwin-arm64" "$stage/node_modules/echarts" "$stage/node_modules/@emoji-mart"
   term="$blog/tools/retainnote-terminal/target/release/retainnote-terminal"
   [ -x "$term" ] || cargo build --release --manifest-path "$blog/tools/retainnote-terminal/Cargo.toml"
   cp "$term" "$stage/tools/retainnote-terminal/target/release/retainnote-terminal"
