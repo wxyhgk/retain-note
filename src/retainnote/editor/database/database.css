@@ -292,6 +292,11 @@
 .db-peek-backdrop { position: fixed; inset: 0; z-index: 49; background: rgba(0, 0, 0, 0.18); }
 .db.db-peek.is-centered { top: 6vh; right: auto; bottom: 6vh; left: 50%; width: min(720px, calc(100vw - 32px)); border: 1px solid transparent; border-radius: var(--retainnote-radius-xl); translate: -50% 0; }
 .db-peek .db-peek-bar { position: relative; display: flex; flex: none; align-items: center; gap: 2px; height: 44px; padding: 0 10px; }
+.db-peek .db-peek-bar .db-icon-button { width: 24px; height: 24px; border-radius: var(--retainnote-radius-sm); }
+.db-peek .db-peek-sep { flex: none; width: 1px; height: 14px; margin: 0 6px; background: var(--retainnote-hairline); }
+/* The mode switch and ^v: only seen while the pointer is in the bar, as Notion's peek has them. */
+.db-peek .peek-hover-group { display: inline-flex; align-items: center; gap: 2px; opacity: 0; pointer-events: none; transition: opacity 100ms var(--retainnote-ease-out); }
+.db-peek .db-peek-bar:hover .peek-hover-group, .db-peek .db-peek-bar:focus-within .peek-hover-group, .db-peek .db-peek-bar.is-menu-open .peek-hover-group { opacity: 1; pointer-events: auto; }
 .db-peek .db-grow { flex: 1; }
 .db-peek .db-icon-button.is-wide { display: inline-flex; gap: 4px; width: auto; padding: 0 8px; font-size: var(--retainnote-fs-ui); }
 .db-peek .db-icon-button:disabled { opacity: 0.35; cursor: default; }

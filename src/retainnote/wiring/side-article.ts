@@ -6,7 +6,7 @@ import { t } from '@blog/i18n/index.mjs';
 import { macrosFor } from '@blog/math/macros.mjs';
 import { useMacros } from '@blog/math/render.ts';
 import { keepFormulasFitted } from '@blog/math/browser/fit-formulas.ts';
-import { Columns2, FileText } from 'lucide-react';
+import { Columns2, Expand, FileText, PanelRight, RectangleVertical } from 'lucide-react';
 import { getArticle } from '../api/client';
 import { showContextMenu } from '../common/context-menu';
 import { watchDisk } from '../common/disk-events';
@@ -35,6 +35,8 @@ export type SideArticleParts = {
 	openMain(slug: string): Promise<void>;
 	/** The plugins told which article is being drawn (`retainnote/article-showing`). */
 	showing(slug: string): void;
+	/** The pages right under this one's page (its parent's children, in tree order): the default list the column's ^v steps through. */
+	siblingsOf?(slug: string): string[];
 	/** 查找替换 in all the pages, with these words. */
 	findEverywhere(words: string): void;
 	/** The column opened, another article shown in it, or closed: the page's picture taken again (page-snapshot.ts). */
@@ -51,6 +53,14 @@ const svg = (paths: string) =>
 	`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
 const SWAP_ICON = svg('<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>');
 const CLOSE_ICON = svg('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>');
+const CHEVRONS_RIGHT_ICON = svg('<path d="m6 17 5-5-5-5"/><path d="m13 17 5-5-5-5"/>');
+const EXPAND_ICON = svg('<path d="M15 3h6v6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/><path d="M9 21H3v-6"/>');
+const PANEL_RIGHT_ICON = svg('<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/>');
+const CENTER_ICON = svg('<rect width="14" height="20" x="5" y="2" rx="2"/>');
+const CHEV_UP_ICON = svg('<path d="m18 15-6-6-6 6"/>');
+const CHEV_DOWN_ICON = svg('<path d="m6 9 6 6 6-6"/>');
+const CHECK_ICON = svg('<path d="M20 6 9 17l-5-5"/>');
+const NEW_WINDOW_ICON = svg('<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>');
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
 	const made = document.createElement(tag);
@@ -75,6 +85,12 @@ export function createSideArticle(parts: SideArticleParts) {
 	let asked = 0;
 	/** The article being drawn now, in this column's editor (the plugins' `shown()` meanwhile). */
 	let drawingNow: ArticlePayload | null = null;
+	/** How the column is shown: beside the article (side) or centred over it (center). */
+	let peekMode: 'side' | 'center' = 'side';
+	/** The list the column was opened from (a search's results, the pages under it), for its ^v; set in `open`. */
+	let sourceList: string[] = [];
+	/** Whether the mode menu is showing (the bar's hover-only buttons stay shown while it is). */
+	let menuOpen = false;
 
 	/** Where the keys were last: this column, or the article open (⌘F finds in that one). */
 	let lastHere = false;
@@ -113,6 +129,82 @@ export function createSideArticle(parts: SideArticleParts) {
 	let column: ReturnType<typeof make> | null = null;
 	const made = () => (column ??= make());
 
+
+	/** The peek's mode switched: `side` beside the article open, `center` centred over it (the shade behind it). */
+	function setMode(next: 'side' | 'center'): void {
+		peekMode = next;
+		const c = made();
+		c.pane.classList.toggle('is-center', next === 'center');
+		c.backdrop.hidden = next !== 'center';
+		updateModeUI();
+	}
+
+	/** The mode button's drawing and the menu's checks, as the mode is now. */
+	function updateModeUI(): void {
+		const c = made();
+		const center = peekMode === 'center';
+		c.modeButton.innerHTML = center ? CENTER_ICON : PANEL_RIGHT_ICON;
+		c.closeButton.innerHTML = center ? CLOSE_ICON : CHEVRONS_RIGHT_ICON;
+		const label = center ? t('关闭 (Esc)') : t('关闭旁边的页面 (Esc)');
+		c.closeButton.title = label;
+		c.closeButton.setAttribute('aria-label', label);
+		for (const item of c.modeMenu.querySelectorAll<HTMLElement>('[data-mode]')) {
+			item.setAttribute('aria-checked', String(item.dataset.mode === peekMode));
+		}
+	}
+
+	/** ^v at the ends of the list it was opened from, and the group shown only while there is such a list with this page in it. */
+	function updateNav(): void {
+		const c = made();
+		const at = sourceList.indexOf(slug ?? '');
+		const show = sourceList.length > 0 && at >= 0;
+		c.navGroup.hidden = !show;
+		c.prevButton.disabled = !show || at <= 0;
+		c.nextButton.disabled = !show || at < 0 || at >= sourceList.length - 1;
+	}
+
+	/** One step in the list it was opened from (the previous or next page, as Notion's peek ^v). */
+	function step(dir: -1 | 1): void {
+		const at = sourceList.indexOf(slug ?? '');
+		const next = sourceList[at + dir];
+		if (next) void open(next, undefined, sourceList);
+	}
+
+	/** Opened in the full page: this article in the middle (written in), the column closed. */
+	async function expand(): Promise<void> {
+		const mine = slug;
+		if (!mine) return;
+		await parts.openMain(mine);
+		if (parts.mainSlug() === mine) close();
+	}
+
+	/** Opened in a window of its own (a new tab in the browser form). */
+	function openNewWindow(): void {
+		const mine = slug;
+		if (!mine) return;
+		const tab = window.open('about:blank', '_blank');
+		if (!tab) return;
+		tab.location.href = `/retainnote?article=${encodeURIComponent(mine)}`;
+	}
+
+	function closeModeMenu(): void {
+		if (!menuOpen) return;
+		menuOpen = false;
+		const c = made();
+		c.modeMenu.hidden = true;
+		c.bar.classList.remove('is-menu-open');
+	}
+
+	function toggleModeMenu(): void {
+		if (menuOpen) return closeModeMenu();
+		menuOpen = true;
+		const c = made();
+		updateModeUI();
+		c.modeMenu.hidden = false;
+		c.bar.classList.add('is-menu-open');
+		c.modeMenu.querySelector<HTMLElement>('[data-mode]')?.focus();
+	}
+
 	function make() {
 		const divider = element('div', 'side-article-divider');
 		divider.setAttribute('role', 'separator');
@@ -134,9 +226,60 @@ export function createSideArticle(parts: SideArticleParts) {
 			added.addEventListener('click', run);
 			return added;
 		};
+		// The peek's top-left group, as Notion's side peek has it: » closes (side only), the diagonal expands to
+		// the full page; then, shown only while the pointer is in the bar, the mode switch and ^v through the
+		// list it was opened from. The swap and the 只读 badge stay at the right, ours as before.
+		const closeButton = button('side-article-close', t('关闭旁边的页面 (Esc)'), CHEVRONS_RIGHT_ICON, () => close());
+		const expandButton = button('side-article-expand', t('在全页打开 (⌘↩)'), EXPAND_ICON, () => void expand());
+		const sep = () => {
+			const line = element('span', 'side-article-sep');
+			line.setAttribute('aria-hidden', 'true');
+			return line;
+		};
+		const modeButton = button('side-article-mode', t('切换打开方式'), PANEL_RIGHT_ICON, () => toggleModeMenu());
+		const modeGroup = element('span', 'peek-hover-group');
+		modeGroup.append(sep(), modeButton);
+		const prevButton = button('side-article-prev', t('上一项 (⌥K)'), CHEV_UP_ICON, () => step(-1));
+		const nextButton = button('side-article-next', t('下一项 (⌥J)'), CHEV_DOWN_ICON, () => step(1));
+		const navGroup = element('span', 'peek-hover-group');
+		navGroup.append(sep(), prevButton, nextButton);
+		navGroup.hidden = true;
 		const toMainButton = button('side-article-to-main', t('换成主编辑区（左边那篇放到这里）'), SWAP_ICON, () => void toMain());
-		const closeButton = button('side-article-close', t('关闭旁边的页面'), CLOSE_ICON, () => close());
-		bar.append(badge, name, toMainButton, closeButton);
+		bar.append(closeButton, expandButton, modeGroup, navGroup, name, badge, toMainButton);
+		// The mode menu: side / center / full page / a new window.
+		const modeMenu = element('div', 'side-peek-mode-menu');
+		modeMenu.setAttribute('role', 'menu');
+		modeMenu.setAttribute('aria-label', t('切换打开方式'));
+		modeMenu.hidden = true;
+		const menuItem = (label: string, icon: string, run: () => void, choice?: 'side' | 'center') => {
+			const item = element('button', 'side-peek-mode-item');
+			item.type = 'button';
+			item.setAttribute('role', choice ? 'menuitemradio' : 'menuitem');
+			if (choice) item.dataset.mode = choice;
+			item.innerHTML = `${icon}<span>${label}</span><span class="side-peek-mode-check">${CHECK_ICON}</span>`;
+			item.addEventListener('click', () => {
+				closeModeMenu();
+				run();
+			});
+			return item;
+		};
+		modeMenu.append(
+			menuItem(t('侧边预览'), PANEL_RIGHT_ICON, () => setMode('side'), 'side'),
+			menuItem(t('居中预览'), CENTER_ICON, () => setMode('center'), 'center'),
+			element('div', 'side-peek-mode-separator'),
+			menuItem(t('整页打开 (⌘↩)'), EXPAND_ICON, () => void expand()),
+			menuItem(t('新窗口打开'), NEW_WINDOW_ICON, () => openNewWindow()),
+		);
+		bar.append(modeMenu);
+		document.addEventListener('pointerdown', (event) => {
+			if (menuOpen && !bar.contains(event.target as Node)) closeModeMenu();
+		});
+		// Centre mode's shade: a click on it closes, as the database peek's does.
+		const backdrop = element('button', 'side-article-backdrop');
+		backdrop.type = 'button';
+		backdrop.setAttribute('aria-label', t('关闭'));
+		backdrop.hidden = true;
+		backdrop.addEventListener('click', () => close());
 		// The editor's scroller (.editor-scroll: what the editor scrolls, as the middle's), the title over the text.
 		const scroller = element('div', 'editor-scroll side-article-scroll');
 		const head = element('header', 'side-article-head');
@@ -199,6 +342,32 @@ export function createSideArticle(parts: SideArticleParts) {
 		// As the middle's: display formulas fitted to the column, the text kept still as what is above it is drawn.
 		keepFormulasFitted(scroller);
 		anchorScroll(scroller);
+		// The peek's keys, while the keys are in this column: Esc closes (the mode menu first), ⌘↩ opens it in
+		// the full page, ⌥K/⌥J step through the list it was opened from.
+		pane.addEventListener('keydown', (event) => {
+			if (event.key === 'Escape') {
+				if (menuOpen) {
+					closeModeMenu();
+					event.preventDefault();
+				} else if (!find.isOpen()) close();
+				return;
+			}
+			if (event.altKey && !event.metaKey && !event.ctrlKey) {
+				const key = event.key.toLowerCase();
+				if (key === 'k') {
+					event.preventDefault();
+					step(-1);
+				} else if (key === 'j') {
+					event.preventDefault();
+					step(1);
+				}
+				return;
+			}
+			if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+				event.preventDefault();
+				void expand();
+			}
+		});
 
 		for (const [where, here] of [[pane, true], [mainPanel, false]] as const) {
 			where.addEventListener('pointerdown', () => (lastHere = here), true);
@@ -247,7 +416,7 @@ export function createSideArticle(parts: SideArticleParts) {
 			keep(KEPT, share);
 		});
 
-		return { divider, pane, name, title, icon, root, scroller, editor, outline, find };
+		return { divider, pane, bar, backdrop, name, title, icon, root, scroller, editor, outline, find, closeButton, expandButton, modeButton, prevButton, nextButton, navGroup, modeMenu };
 	}
 
 	/** The address says which article is beside (`?beside=`), to be there again when the page is loaded again. */
@@ -271,6 +440,7 @@ export function createSideArticle(parts: SideArticleParts) {
 		title.textContent = words;
 		icon.textContent = payload.properties.icon ?? '';
 		icon.hidden = !payload.properties.icon;
+		updateNav();
 	}
 
 	/** At a heading of the article shown (a link's `#…`), by the id the editor gave it. */
@@ -280,15 +450,16 @@ export function createSideArticle(parts: SideArticleParts) {
 	}
 
 	/** The article `next` in the column (opened if it is not), at `heading` if given. */
-	async function open(next: string, heading?: string): Promise<void> {
+	async function open(next: string, heading?: string, list?: string[]): Promise<void> {
 		const round = ++asked;
-		const { pane, divider, scroller, editor } = made();
+		const { pane, divider, backdrop, scroller, editor } = made();
 		// Put in the row (out of it while closed: the page as it is without it).
 		if (!pane.isConnected) {
-			columns.append(divider, pane);
+			columns.append(backdrop, divider, pane);
 			columns.classList.add('is-split');
 			placeWidth();
 		}
+		backdrop.hidden = peekMode !== 'center';
 		lastHere = true;
 		let payload: ArticlePayload;
 		try {
@@ -300,6 +471,8 @@ export function createSideArticle(parts: SideArticleParts) {
 			return;
 		}
 		if (round !== asked) return;
+		// The list ^v steps through: the one it was opened from, or the pages right under its page.
+		sourceList = list?.length ? [...new Set(list)] : (parts.siblingsOf?.(next) ?? [next]);
 		use(payload);
 		address(payload.slug);
 		const body = parseRetainNoteDocument(payload.source).body.raw;
@@ -349,7 +522,11 @@ export function createSideArticle(parts: SideArticleParts) {
 	/** The column closed: the article open alone again, the address without it. */
 	function close(): void {
 		if (!column) return;
-		const { pane, divider, root, editor, find } = column;
+		sourceList = [];
+		setMode('side');
+		const { pane, divider, backdrop, root, editor, find } = column;
+		backdrop.hidden = true;
+		closeModeMenu();
 		asked += 1;
 		if (find.isOpen()) find.close();
 		pane.remove();
@@ -376,7 +553,7 @@ export function createSideArticle(parts: SideArticleParts) {
 		if (!mine) return;
 		await parts.openMain(mine);
 		if (parts.mainSlug() !== mine) return;
-		if (theirs && theirs !== mine) await open(theirs);
+		if (theirs && theirs !== mine) await open(theirs, undefined, sourceList);
 	}
 
 	return {

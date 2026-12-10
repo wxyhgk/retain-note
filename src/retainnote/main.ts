@@ -564,12 +564,16 @@ const side = createSideArticle({
 		await session.open(slug);
 	},
 	showing: (slug) => retainnotePlugins.emit('retainnote/article-showing', slug),
+	siblingsOf: (slug) => {
+		const entry = articleList.articles().find((each) => each.slug === slug);
+		return articleList.childrenOf(entry?.parent ?? '').map((each) => each.slug);
+	},
 	findEverywhere: (words) => findEverywhere(words),
 	changed: () => snapshot.changed(),
 });
-function openBeside(slug: string, heading?: string): void {
+function openBeside(slug: string, heading?: string, list?: string[]): void {
 	showView('editor');
-	void side.open(slug, heading);
+	void side.open(slug, heading, list);
 }
 const reviewBar = createReviewBar(shell, {
 	acceptAll: () => editor.acceptAll(),
@@ -751,7 +755,7 @@ const quickFind = createQuickFind({
 	// The `#` of 链接到页面: a page's headings, with the blog's ids for them.
 	headings: async (slug) => (await articleGlance(slug)).headings,
 	open: (slug, text) => pages.openAt(slug, text),
-	openBeside: (slug) => openBeside(slug),
+	openBeside: (slug, list) => openBeside(slug, undefined, list),
 	openDriveFile(path) {
 		showView('drive');
 		void drive.page.reveal(path);
