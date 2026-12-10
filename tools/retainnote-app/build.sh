@@ -75,6 +75,13 @@ if [ "$bundled" = "1" ]; then
   mkdir -p "$stage/node_modules"
   cp -cR "$blog/node_modules/." "$stage/node_modules/" 2>/dev/null || cp -R "$blog/node_modules/." "$stage/node_modules/"
   rm -rf "$stage/node_modules/@playwright" "$stage/node_modules/playwright" "$stage/node_modules/playwright-core" "$stage/node_modules/typescript" "$stage/node_modules/@typescript"
+  # What the running server never reads: sourcemaps, type declarations, and packages' own tests and fixtures
+  # (together about half of node_modules: measured 4.3G -> 2.2G, boot verified). The dangling-link sweep before
+  # signing below takes whatever these deletions (and the packages above) orphaned.
+  find "$stage/node_modules" -name "*.map" -delete
+  find "$stage/node_modules" -name "*.d.ts" -delete
+  find "$stage/node_modules" -type d \( -name test -o -name tests -o -name __tests__ -o -name fixtures \) -prune -exec rm -rf {} +
+  find "$stage/node_modules" -name "*.test.*" -delete
   term="$blog/tools/retainnote-terminal/target/release/retainnote-terminal"
   [ -x "$term" ] || cargo build --release --manifest-path "$blog/tools/retainnote-terminal/Cargo.toml"
   cp "$term" "$stage/tools/retainnote-terminal/target/release/retainnote-terminal"
