@@ -333,6 +333,11 @@ const properties = createPageHeader(shell.querySelector<HTMLElement>('.document-
 	},
 	publish: () => void pages.publishAndName(),
 	leaveTitle: (newBlock, text) => (newBlock ? editor.startNewBlock(text) : editor.focusStart()),
+	openPage: (slug) => {
+		showView('editor');
+		void session.open(slug);
+	},
+	pagesUnder: (slug) => articleList.childrenOf(slug),
 	fileUrl: (src) => (session.slug ? articleFileUrl(session.slug, src) : src),
 	addDatabaseOption: (database, column, option) => addDatabaseOption(database, column, option),
 	async pictures() {

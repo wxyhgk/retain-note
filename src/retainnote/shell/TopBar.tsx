@@ -112,7 +112,7 @@ function useTicking(ms: number): void {
 
 /** The bar above the middle: the sidebar's toggle, where one is, when the article was edited and saved, its menu, the right column's toggle. */
 export function TopBar({ siteTitle }: { siteTitle: string }) {
-	const { view, sidebarCollapsed, title, icon, status, edited, articleHref, panelOpen, path, favorite, chatManage } = useShell();
+	const { view, sidebarCollapsed, title, icon, status, edited, articleHref, panelOpen, favorite, chatManage } = useShell();
 	/** 对话管理 in place of the conversation: its name here, not the conversation's (nor its buttons). */
 	const managing = view === 'chat' && Boolean(chatManage);
 	const act = useActions();
@@ -133,23 +133,7 @@ export function TopBar({ siteTitle }: { siteTitle: string }) {
 				</IconButton>
 				<HistoryButton direction="back" />
 				<HistoryButton direction="forward" />
-				{/* The pages the open one is under, as Notion's path, each with its icon; the › after each, a menu of the pages under it (as SiYuan's). */}
-				{article &&
-					path.map((page) => [
-						<button key={`${page.slug}:link`} type="button" className="page-path-link flex h-7 max-w-[180px] min-w-0 items-center gap-1.5 rounded-md px-1.5 text-muted-foreground hover:bg-(--retainnote-hover) hover:text-foreground max-[1100px]:hidden" onClick={() => act.openPage(page.slug)}>
-							<PageIcon icon={page.icon} />
-							<span className="truncate">{page.title}</span>
-						</button>,
-						<button
-							key={`${page.slug}:under`}
-							type="button"
-							className="page-path-separator grid h-7 w-4 place-items-center rounded-md text-muted-foreground/70 hover:bg-(--retainnote-hover) hover:text-foreground max-[1100px]:hidden"
-							aria-label={t('「{title}」下面的页面', { title: page.title })}
-							onClick={(event) => showContextMenu(act.pagesUnder(page.slug).map((child) => ({ label: child.title, icon: FileText, action: () => act.openPage(child.slug) })), event.currentTarget)}
-						>
-							<ChevronRight aria-hidden className="size-3.5" />
-						</button>,
-					])}
+				{/* The pages the open one is under are the page's own path, drawn in its header (pages/header/PageHeader.tsx), as Notion has it; the bar keeps the title alone, so most of it stays free to drag the window by. */}
 				{article && (
 					<>
 						<span className="flex min-w-0 items-center gap-1.5 px-1">
