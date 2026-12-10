@@ -278,6 +278,11 @@ fn open_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     let handle = app.clone();
     placed(app, "main", WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into())), (1440.0, 900.0))
         .title("RetainNote")
+        // No native title bar: the page's own bar (retainnote-bar, across the top) is the title bar, and the traffic
+        // lights sit over its left end, where the page leaves them room (html.is-tauri's padding-left). The bar drags
+        // the window (data-tauri-drag-region on it). Secondary windows keep their native bar, titles and all.
+        .title_bar_style(tauri::TitleBarStyle::Transparent)
+        .traffic_light_position(tauri::Position::Logical(tauri::LogicalPosition::new(18.0, 18.0)))
         .min_inner_size(820.0, 560.0)
         // Files dropped on the page go to the page (pictures into articles, files into the file list).
         .disable_drag_drop_handler()

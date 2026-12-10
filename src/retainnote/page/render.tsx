@@ -168,6 +168,7 @@ export async function renderRetainNotePage({ root, acceptLanguage }: { root: str
 		${LEAVE_GUARD}
 		${head(`RetainNote · ${SITE_TITLE}`, title, 'retainnote')}
 		<script>try { const size = JSON.parse(localStorage.getItem(${stored('textSize')})); if ([14, 15, 16, 17, 18, 20].includes(size) && size !== 16) document.documentElement.style.setProperty('--retainnote-editor-font-size', size + 'px'); } catch {}</script>
+		<script>try { if ('__TAURI_INTERNALS__' in window) document.documentElement.classList.add('is-tauri'); } catch {}</script>
 		${[katexMain, katexMath, katexSize1, katexSize2, katexAms].map((font) => `<link rel="preload" href="${escape(font)}" as="font" type="font/woff2" crossorigin />`).join('\n\t\t')}
 		${STYLES}
 	</head>
@@ -175,7 +176,7 @@ export async function renderRetainNotePage({ root, acceptLanguage }: { root: str
 		<main class="retainnote-shell">
 			<!-- The shell, drawn by React (shell/): here as the server draws it, then by the page's script (mount.tsx).
 			     The bar first, across the whole window (retainnote-page.css: the shell's first grid row); the columns under it. -->
-			<header class="retainnote-bar" data-ui>${html(<TopBar siteTitle={SITE_TITLE} />)}</header>
+			<header class="retainnote-bar" data-ui data-tauri-drag-region>${html(<TopBar siteTitle={SITE_TITLE} />)}</header>
 			<aside class="article-sidebar" data-ui>${html(<Sidebar siteTitle={SITE_TITLE} />)}</aside>
 			<!-- The left column's edge, to drag it wider; folded, the window's left edge, to slide it out (shell/sidebar-edge.ts). -->
 			<div class="sidebar-resizer" role="separator" aria-orientation="vertical" aria-label="${say.resizeSidebar}" tabindex="0" title="${say.resizeHint}"></div>
