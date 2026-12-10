@@ -11,6 +11,7 @@
 .ai-pane .pane-actions button, .chat-bar-actions .pane-actions button { display: grid; place-items: center; width: var(--retainnote-h-sm); height: var(--retainnote-h-sm); border: 0; border-radius: var(--retainnote-radius-md); background: transparent; color: rgb(var(--gray)); cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease), color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-pane .pane-actions button svg, .chat-bar-actions .pane-actions button svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); }
 .ai-pane .pane-actions button:hover, .chat-bar-actions .pane-actions button:hover { background: var(--retainnote-hover); color: rgb(var(--gray-dark)); }
+.ai-pane .pane-actions button:active, .chat-bar-actions .pane-actions button:active { background: var(--retainnote-pressed); }
 /*
  * Whole in the middle (AI 问答): its title and actions in the window's bar (shell/TopBar.tsx's places, filled by
  * AiPanel.tsx), one bar as ChatGPT's and Claude's whole conversations have, not the panel's own under the window's.

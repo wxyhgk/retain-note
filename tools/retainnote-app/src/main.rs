@@ -282,7 +282,7 @@ fn open_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         // lights sit over its left end, where the page leaves them room (html.is-tauri's padding-left). The bar drags
         // the window (data-tauri-drag-region on it). Secondary windows keep their native bar, titles and all.
         .title_bar_style(tauri::TitleBarStyle::Overlay)
-        .traffic_light_position(tauri::Position::Logical(tauri::LogicalPosition::new(18.0, 18.0)))
+        .traffic_light_position(tauri::Position::Logical(tauri::LogicalPosition::new(17.0, 17.0)))
         .min_inner_size(820.0, 560.0)
         // Files dropped on the page go to the page (pictures into articles, files into the file list).
         .disable_drag_drop_handler()

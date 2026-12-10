@@ -3,7 +3,7 @@
  * drawn in them that has no stylesheet of its own.
  */
 body.retainnote-body { height: 100vh; overflow: hidden; font-size: 16px; }
-.retainnote-shell { --sidebar: var(--retainnote-sidebar-width); --panel: var(--panel-width, var(--retainnote-panel-width)); display: grid; grid-template-columns: var(--sidebar) minmax(0, 1fr) var(--panel); grid-template-rows: 48px minmax(0, 1fr); width: 100%; max-width: none; height: 100vh; margin: 0; padding: 0; }
+.retainnote-shell { --sidebar: var(--retainnote-sidebar-width); --panel: var(--panel-width, var(--retainnote-panel-width)); display: grid; grid-template-columns: var(--sidebar) minmax(0, 1fr) var(--panel); grid-template-rows: 45px minmax(0, 1fr); width: 100%; max-width: none; height: 100vh; margin: 0; padding: 0; }
 .retainnote-shell.sidebar-collapsed { --sidebar: 0px; }
 /* The page as it was left, over the page while the editor loads (page-snapshot.ts); until then the page shows no empty fields. */
 .retainnote-shell.retainnote-snapshot { position: fixed; inset: 0; z-index: 30; }
@@ -23,10 +23,10 @@ body.retainnote-body { height: 100vh; overflow: hidden; font-size: 16px; }
 .chat-manager { display: flex; flex: 1; min-width: 0; min-height: 0; background: var(--surface); }
 .chat-manager[hidden] { display: none; }
 .workspace-main { display: flex; min-height: 0; flex-direction: column; }
-.retainnote-bar { position: relative; z-index: 10; display: flex; grid-column: 1 / -1; grid-row: 1; flex: none; align-items: center; justify-content: space-between; height: 48px; padding: 0 12px; border-bottom: 1px solid var(--retainnote-line); background: var(--surface); }
+.retainnote-bar { position: relative; z-index: 10; display: flex; grid-column: 1 / -1; grid-row: 1; flex: none; align-items: center; justify-content: space-between; height: 45px; padding: 0 12px; border-bottom: 1px solid var(--retainnote-line); background: var(--surface); }
 /* In the Mac app (render.tsx's early script): the traffic lights sit over the bar's left end (main.rs's
    traffic_light_position) and the bar drags the window; its controls do not. */
-html.is-tauri .retainnote-bar { padding-left: 84px; -webkit-app-region: drag; }
+html.is-tauri .retainnote-bar { padding-left: 82px; -webkit-app-region: drag; }
 html.is-tauri .retainnote-bar :is(button, a, input, select, textarea) { -webkit-app-region: no-drag; }
 /* 全宽: the page as wide as the editor allows, as on the blog. */
 .editor-panel.is-wide .crepe-host .milkdown .ProseMirror { width: min(100%, 1180px); }
@@ -312,12 +312,12 @@ html .milkdown .milkdown-table-block .selectedCell::after { background-color: va
    The left column's edge (shell/sidebar-edge.ts): dragged to make it wider or
    narrower, double-clicked back. Folded, a strip at the window's left edge (under the bar, its button kept clear) slides
    the column out over the page, as a card, till the pointer leaves it. */
-.sidebar-resizer { position: fixed; z-index: 6; top: 48px; bottom: 0; left: calc(var(--sidebar) - 3px); width: 6px; cursor: col-resize; touch-action: none; }
+.sidebar-resizer { position: fixed; z-index: 6; top: 45px; bottom: 0; left: calc(var(--sidebar) - 3px); width: 6px; cursor: col-resize; touch-action: none; }
 .sidebar-resizer:hover, .sidebar-resizer:focus-visible, .retainnote-shell.is-resizing-sidebar .sidebar-resizer { background: color-mix(in srgb, var(--accent) 45%, transparent); outline: none; }
 .retainnote-shell.sidebar-collapsed .sidebar-resizer { display: none; }
-.sidebar-zone { display: none; position: fixed; z-index: 44; top: 48px; bottom: 0; left: 0; width: 12px; }
+.sidebar-zone { display: none; position: fixed; z-index: 44; top: 45px; bottom: 0; left: 0; width: 12px; }
 .retainnote-shell.sidebar-collapsed .sidebar-zone { display: block; }
-.retainnote-shell.sidebar-collapsed.sidebar-peek .article-sidebar { position: fixed; z-index: 45; top: 52px; bottom: 12px; left: 0; width: var(--retainnote-sidebar-width); border-radius: 0 var(--retainnote-radius-lg) var(--retainnote-radius-lg) 0; box-shadow: var(--retainnote-shadow-modal); opacity: 1; pointer-events: auto; animation: sidebar-peek-in 0.18s cubic-bezier(0.16, 1, 0.3, 1); }
+.retainnote-shell.sidebar-collapsed.sidebar-peek .article-sidebar { position: fixed; z-index: 45; top: 49px; bottom: 12px; left: 0; width: var(--retainnote-sidebar-width); border-radius: 0 var(--retainnote-radius-lg) var(--retainnote-radius-lg) 0; box-shadow: var(--retainnote-shadow-modal); opacity: 1; pointer-events: auto; animation: sidebar-peek-in 0.18s cubic-bezier(0.16, 1, 0.3, 1); }
 /* Out of the grid while it lies over the page: the others kept in their columns, not moved up into its place. */
 .retainnote-shell.sidebar-peek > .workspace-main { grid-column: 2; grid-row: 2; }
 .retainnote-shell.sidebar-peek > .side-panel { grid-column: 3; grid-row: 2; }
@@ -393,6 +393,7 @@ html .milkdown .milkdown-table-block .selectedCell::after { background-color: va
 .pane-actions button { display: grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: var(--retainnote-radius-md); background: transparent; color: rgb(var(--gray)); font-size: var(--retainnote-fs-body); cursor: pointer; }
 .pane-actions button svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); }
 .pane-actions button:hover:not(:disabled) { background: var(--retainnote-hover); color: rgb(var(--gray-dark)); }
+.pane-actions button:active:not(:disabled) { background: var(--retainnote-pressed); }
 .pane-actions button:disabled { opacity: 0.45; cursor: default; }
 .upload-placeholder { display: inline-block; margin: 2px 0; padding: 2px 8px; border-radius: var(--retainnote-radius-sm); background: var(--retainnote-selected); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); }
 /* The background tasks, at the bottom right (task-tray.ts). */
