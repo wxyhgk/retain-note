@@ -25,10 +25,6 @@ export type PageHeaderHost = {
 	webPicture(url: string): Promise<string>;
 	/** A choice more for a column of the database `database` (its page); its settings now. */
 	addDatabaseOption?(database: string, column: string, option: string): Promise<DatabaseConfig>;
-	/** A page of the path in the header opened (the pages the open one is under). */
-	openPage(slug: string): void;
-	/** The pages under one, for the menu after its name in the path. */
-	pagesUnder(slug: string): Array<{ slug: string; title: string }>;
 };
 
 /** What the page header shows (PageHeader.tsx draws it). */
