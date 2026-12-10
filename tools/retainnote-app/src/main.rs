@@ -50,6 +50,8 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use std::{env, fs, thread};
 
+use objc2::{msg_send, runtime::AnyObject};
+use objc2_foundation::NSRect;
 use serde::{Deserialize, Serialize};
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::webview::{DownloadEvent, NewWindowResponse, PageLoadEvent};
@@ -111,7 +113,15 @@ fn main() {
             app.set_menu(menu(app.handle())?)?;
             let window = open_window(app.handle())?;
             let _ = window.set_zoom(zoom_of(app.handle()));
+            place_traffic_lights(&window);
             window.with_webview(|webview| unsafe { dialogs::install(webview.inner()) })?;
+            // And again shortly after, once the start page's layout pass has had its reset (`place_traffic_lights`).
+            let delayed = app.handle().clone();
+            thread::spawn(move || {
+                thread::sleep(Duration::from_millis(600));
+                let inner = delayed.clone();
+                let _ = delayed.run_on_main_thread(move || place_main_lights(&inner));
+            });
             let handle = app.handle().clone();
             thread::spawn(move || match find_or_start(&handle) {
                 Ok(url) => open_retainnote(&handle, url),
@@ -130,7 +140,12 @@ fn main() {
             set_zoom(app, next);
         })
         .on_window_event(|window, event| match event {
-            WindowEvent::Moved(_) | WindowEvent::Resized(_) => note_place(window),
+            WindowEvent::Moved(_) => note_place(window),
+            WindowEvent::Resized(_) => {
+                note_place(window);
+                place_main_lights(window.app_handle());
+            }
+            WindowEvent::Focused(true) | WindowEvent::ThemeChanged(_) => place_main_lights(window.app_handle()),
             // The RetainNote's window shut: hidden, as a Mac app's (the server stays; the Dock's icon shows it again).
             WindowEvent::CloseRequested { api, .. } if window.label() == "main" => {
                 api.prevent_close();
@@ -153,6 +168,7 @@ fn main() {
                 let _ = window.show();
                 let _ = window.unminimize();
                 let _ = window.set_focus();
+                place_main_lights(handle);
             }
         }
         _ => {}
@@ -266,6 +282,69 @@ fn place_of(app: &AppHandle, label: &str) -> Option<Place> {
     shown.then_some(place)
 }
 
+/// Where the main window's traffic lights sit in its title bar: `y` is the title-bar container's extra height over
+/// the buttons (see `open_window`), `x` the close button's frame origin.
+const LIGHTS_X: f64 = 23.0;
+const LIGHTS_Y: f64 = 25.75;
+
+/// Puts the main window's traffic lights where `LIGHTS_X`/`LIGHTS_Y` say, again. Wry's own inset (the builder's
+/// `traffic_light_position`) is only applied while drawing, and AppKit's title-bar layout passes — setting the
+/// content view, the page loading, a resize — reset the buttons to the system place afterwards
+/// (tauri-apps/wry#1747). So the main window's lights are placed again on the events those passes ride on:
+/// page load finished, focus, resize, theme change, and a moment after showing.
+fn place_traffic_lights(window: &WebviewWindow) {
+    if window.label() != "main" {
+        return;
+    }
+    let _ = window.with_webview(|webview| unsafe {
+        let view = webview.inner().cast::<AnyObject>();
+        let ns_window: *mut AnyObject = msg_send![view, window];
+        if ns_window.is_null() {
+            return;
+        }
+        // NSWindowButton: close 0, miniaturize 1, zoom 2.
+        let close: *mut AnyObject = msg_send![ns_window, standardWindowButton: 0isize];
+        let mini: *mut AnyObject = msg_send![ns_window, standardWindowButton: 1isize];
+        let zoom: *mut AnyObject = msg_send![ns_window, standardWindowButton: 2isize];
+        if close.is_null() || mini.is_null() {
+            return;
+        }
+        let buttons_container: *mut AnyObject = msg_send![close, superview];
+        if buttons_container.is_null() {
+            return;
+        }
+        let container: *mut AnyObject = msg_send![buttons_container, superview];
+        if container.is_null() {
+            return;
+        }
+        let close_frame: NSRect = msg_send![close, frame];
+        let mini_frame: NSRect = msg_send![mini, frame];
+        let height = close_frame.size.height + LIGHTS_Y;
+        let mut rect: NSRect = msg_send![container, frame];
+        rect.size.height = height;
+        let window_frame: NSRect = msg_send![ns_window, frame];
+        rect.origin.y = window_frame.size.height - height;
+        let _: () = msg_send![container, setFrame: rect];
+        let space = mini_frame.origin.x - close_frame.origin.x;
+        for (i, button) in [close, mini, zoom].iter().enumerate() {
+            if button.is_null() {
+                continue;
+            }
+            let mut frame: NSRect = msg_send![*button, frame];
+            frame.origin.x = LIGHTS_X + i as f64 * space;
+            let _: () = msg_send![*button, setFrameOrigin: frame.origin];
+        }
+        let _: () = msg_send![ns_window, display];
+    });
+}
+
+/// `place_traffic_lights` for the main window, from an app or window event that only has the app handle.
+fn place_main_lights(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        place_traffic_lights(&window);
+    }
+}
+
 /// A window to be made, where it was left (`place_of`), else as large as `otherwise`.
 fn placed<'a>(app: &AppHandle, label: &str, builder: WebviewWindowBuilder<'a, tauri::Wry, AppHandle>, otherwise: (f64, f64)) -> WebviewWindowBuilder<'a, tauri::Wry, AppHandle> {
     match place_of(app, label) {
@@ -286,9 +365,10 @@ fn open_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         // the buttons keep their place inside it, so y moves them 1:1. Measured on screen at (17, 17) the lights sat
         // centred 13.75pt from the top (the fold button's glyphs at ~21.75, the 45px bar's centre at 22.5); 25.75 puts
         // them on the bar's centre. x moves the close button's frame; at 17 its glyph was centred 13.75pt from the
-        // left edge, at 23 it is ~19.75, clear of the rounded corner like Claude's.
+        // left edge, at 23 it is ~19.75, clear of the rounded corner like Claude's. Wry only applies this while
+        // drawing and AppKit resets it in layout passes, so `place_traffic_lights` applies it again on those events.
         .title_bar_style(tauri::TitleBarStyle::Overlay)
-        .traffic_light_position(tauri::Position::Logical(tauri::LogicalPosition::new(23.0, 25.75)))
+        .traffic_light_position(tauri::Position::Logical(tauri::LogicalPosition::new(LIGHTS_X, LIGHTS_Y)))
         .min_inner_size(820.0, 560.0)
         // Files dropped on the page go to the page (pictures into articles, files into the file list).
         .disable_drag_drop_handler()
@@ -367,6 +447,7 @@ fn open_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
             if payload.event() == PageLoadEvent::Started {
                 browser::hide_sidebar(window.app_handle());
             } else if payload.event() == PageLoadEvent::Finished {
+                place_traffic_lights(&window);
                 if payload.url().scheme() == "tauri" {
                     let (message, error) = window.state::<State>().status.lock().unwrap().clone();
                     tell(window.as_ref(), &message, error);
