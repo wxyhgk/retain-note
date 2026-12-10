@@ -3,7 +3,7 @@
  * 8px in from the column's edge, 32px high, 6px round, a 14px icon, 16px further in a level. */
 #article-list { flex: 1; padding: 1px var(--retainnote-sp-8) var(--retainnote-sp-32); overflow-y: auto; }
 #article-list .page-list { display: grid; gap: var(--retainnote-sp-2); }
-#article-list .page-row { display: grid; grid-template-columns: var(--retainnote-icon-sm) minmax(0, 1fr) auto auto; align-items: center; gap: var(--retainnote-sp-8); width: 100%; min-height: var(--retainnote-sp-34); padding: 0 var(--retainnote-sp-8); border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray-dark)); font: inherit; text-align: left; cursor: pointer; }
+#article-list .page-row { display: grid; grid-template-columns: var(--retainnote-icon-sm) minmax(0, 1fr) auto auto; align-items: center; gap: var(--retainnote-sp-8); width: 100%; min-height: var(--retainnote-sp-30); padding: 0 var(--retainnote-sp-8); border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray-dark)); font: inherit; text-align: left; cursor: pointer; }
 #article-list .page-row:hover { background: var(--retainnote-hover); }
 #article-list .page-row.active { background: var(--retainnote-selected); }
 /* Folded, the page open under it (a database's row opened from its table). */

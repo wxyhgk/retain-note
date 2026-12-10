@@ -285,7 +285,7 @@ fn place_of(app: &AppHandle, label: &str) -> Option<Place> {
 /// Where the main window's traffic lights sit in its title bar: `y` is the title-bar container's extra height over
 /// the buttons (see `open_window`), `x` the close button's frame origin.
 const LIGHTS_X: f64 = 13.0;
-const LIGHTS_Y: f64 = 20.75;
+const LIGHTS_Y: f64 = 16.25;
 
 /// Puts the main window's traffic lights where `LIGHTS_X`/`LIGHTS_Y` say, again. Wry's own inset (the builder's
 /// `traffic_light_position`) is only applied while drawing, and AppKit's title-bar layout passes — setting the
@@ -363,8 +363,9 @@ fn open_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         // much of the bar undraggable). Secondary windows keep their native bar, titles and all.
         // Wry's inset is not the buttons' top-left: y is the title-bar container's extra height (button height + y).
         // Measured on screen with the inset actually applied (see `place_traffic_lights`): at (23, 25.75) the lights'
-        // glyphs were centred 27.5pt from the top and 29.75pt from the left; the 45px bar's centre is 22.5pt, so y
-        // 20.75, and x 13 puts the first glyph's centre ~19.75pt from the left, clear of the rounded corner like
+        // glyphs were centred 27.5pt from the top and 29.75pt from the left; the bar's centre is 18pt (36px bar,
+        // as Notion's tab bar), and y moves them 1:1, so y 16.25; x 13 puts the first glyph's centre ~19.75pt from
+        // the left, clear of the rounded corner like
         // Claude's. Wry only applies this while drawing and AppKit resets it in layout passes, so
         // `place_traffic_lights` applies it again on those events.
         .title_bar_style(tauri::TitleBarStyle::Overlay)
