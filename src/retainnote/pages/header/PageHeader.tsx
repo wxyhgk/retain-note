@@ -270,6 +270,31 @@ export function PageHeader({ store, actions, root }: { store: Store<HeaderState>
 						{t('▨ 添加封面')}
 					</button>
 				</div>
+				{/* The pages the open one is under, then the open one itself, above the title at the top of the page, as
+				    Notion has it; the › after each ancestor lists the pages under it (as SiYuan's). */}
+				{path.length > 0 && (
+					<nav className="page-breadcrumb" aria-label={t('所在位置')}>
+						{path.map((page) => [
+							<button key={`${page.slug}:link`} type="button" className="page-path-link" onClick={() => actions.host.openPage(page.slug)}>
+								<PathIcon icon={page.icon} />
+								<span className="page-path-title">{page.title}</span>
+							</button>,
+							<button
+								key={`${page.slug}:under`}
+								type="button"
+								className="page-path-separator"
+								aria-label={t('「{title}」下面的页面', { title: page.title })}
+								onClick={(event) => showContextMenu(actions.host.pagesUnder(page.slug).map((child) => ({ label: child.title, icon: FileText, action: () => actions.host.openPage(child.slug) })), event.currentTarget)}
+							>
+								<ChevronRight aria-hidden />
+							</button>,
+						])}
+						<span className="page-path-current" aria-current="page">
+							<PathIcon icon={icon} />
+							<span className="page-path-title">{shown?.title || t('无标题')}</span>
+						</span>
+					</nav>
+				)}
 				<textarea
 					ref={title}
 					id="article-title-input"
@@ -299,31 +324,6 @@ export function PageHeader({ store, actions, root }: { store: Store<HeaderState>
 						actions.host.leaveTitle(true, rest);
 					}}
 				/>
-				{/* The pages the open one is under, then the open one itself, under the title (the author: below the title,
-				    not above it as Notion has it); the › after each ancestor lists the pages under it (as SiYuan's). */}
-				{path.length > 0 && (
-					<nav className="page-breadcrumb" aria-label={t('所在位置')}>
-						{path.map((page) => [
-							<button key={`${page.slug}:link`} type="button" className="page-path-link" onClick={() => actions.host.openPage(page.slug)}>
-								<PathIcon icon={page.icon} />
-								<span className="page-path-title">{page.title}</span>
-							</button>,
-							<button
-								key={`${page.slug}:under`}
-								type="button"
-								className="page-path-separator"
-								aria-label={t('「{title}」下面的页面', { title: page.title })}
-								onClick={(event) => showContextMenu(actions.host.pagesUnder(page.slug).map((child) => ({ label: child.title, icon: FileText, action: () => actions.host.openPage(child.slug) })), event.currentTarget)}
-							>
-								<ChevronRight aria-hidden />
-							</button>,
-						])}
-						<span className="page-path-current" aria-current="page">
-							<PathIcon icon={icon} />
-							<span className="page-path-title">{shown?.title || t('无标题')}</span>
-						</span>
-					</nav>
-				)}
 				<div className="page-properties" role="group" aria-label={t('属性')}>
 					{/* A database's row: its columns first, as Notion has them. */}
 					{state.database && shown && <RowProperties config={state.database.config} props={shown.props} disabled={disabled} edit={(props) => actions.edit({ props })} addOption={actions.addOption} />}
