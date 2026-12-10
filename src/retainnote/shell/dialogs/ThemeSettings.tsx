@@ -1,4 +1,4 @@
-import { ALargeSmall, Monitor, Moon, Sun, type LucideIcon } from 'lucide-react';
+import { ALargeSmall, Monitor, Moon, Snowflake, Sun, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
@@ -6,6 +6,7 @@ import { appearance, changeAppearance } from '../../common/appearance';
 import { useStore } from '../../common/store';
 import type { ThemeChoice } from '../../common/theme';
 import { DEFAULT_TEXT_SIZE, TEXT_SIZES } from '../../common/text-size';
+import { Switch } from '@retainnote/ui/switch';
 import { SettingRow, SettingsGroup } from './settings-parts';
 
 /** What a page looks like in each, small: its sidebar, a title and two lines of text (the theme's own colours, whatever is shown now). */
@@ -46,7 +47,7 @@ function Preview({ theme }: { theme: ThemeChoice }) {
 
 /** 设置 › 通用 › 外观: light, dark, or the system's (followed as it changes), each shown as it looks; the article's text size, each in its size; shown at once. */
 export function ThemeSettings() {
-	const { theme: chosen, textSize: size, canWrite } = useStore(appearance);
+	const { theme: chosen, textSize: size, seasonalTouch, canWrite } = useStore(appearance);
 	const choices: Array<{ id: ThemeChoice; label: string; icon: LucideIcon }> = [
 		{ id: 'system', label: t('跟随系统'), icon: Monitor },
 		{ id: 'light', label: t('亮色'), icon: Sun },
@@ -103,6 +104,9 @@ export function ThemeSettings() {
 							</button>
 						))}
 					</div>
+				</SettingRow>
+				<SettingRow icon={Snowflake} title={t('季节动效')} about={t('冬天给 AI 输入框加一层随上下文用量变厚的积雪和随打字退场的窗角霜花（悬停输入框上方点「藏起雪景」也关同一个开关）。')}>
+					<Switch checked={seasonalTouch} disabled={!canWrite} aria-label={t('季节动效')} onCheckedChange={(on) => changeAppearance({ seasonalTouch: on })} />
 				</SettingRow>
 			</SettingsGroup>
 			<div className="rounded-lg border border-border bg-background p-4">

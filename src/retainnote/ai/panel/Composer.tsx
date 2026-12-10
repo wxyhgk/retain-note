@@ -25,7 +25,10 @@ import { ComposerDock } from './ComposerDock';
 import { dockHasContent } from './composer-dock';
 import { ComposerGrip } from './ComposerGrip';
 import { composerSize, setComposerExpanded } from './composer-size';
+import { appearance, changeAppearance } from '../../common/appearance';
 import { useStore } from '../../common/store';
+import { FrostLayer, SnowLayer } from './seasonal/SeasonalLayers';
+import { seasonalInWindow, usageFraction } from './seasonal/seasonal-engines';
 import { shell } from '../../shell/shell-state';
 import type { ChatRef } from './panel-types';
 import { pasteLabel } from './paste-label.ts';
@@ -35,9 +38,11 @@ import './composer.css';
 
 /**
  * The AI panel's input, as OpenChamber's composer (MIT, Copyright (c) 2025 Bohdan Triapitsyn; THIRD_PARTY_NOTICES.md):
- * what waits for an answer over it (Docks.tsx), then one raised box: its top rows (the status, the goal, what is
- * queued), what goes with what is said (chips, quotes), the input, and its footer (the ways to add to what is said at
- * the left; the AI, its model, how hard it thinks and a round 发送 at the right). Its look is composer.css.
+ * what waits for an answer over it (Docks.tsx), then a two-layer card (docs/plans/ai-input-seasonal.md): the outer
+ * card holds where the author is speaking from (the article/selection chips) and the input's own rows (the status,
+ * the goal, what is queued); the inner box holds what goes with what is said (chips, quotes), the input, and its
+ * footer (the ways to add to what is said at the left; the AI, its model, how hard it thinks and a round 发送 at
+ * the right). Its look is composer.css.
  */
 // From OpenChamber: packages/ui/src/components/chat/ChatInput.tsx, chat/composer/input/renderComposerForm.tsx,
 // chat/composer/ui/ComposerFooter.tsx, ComposerActionButtons.tsx, ComposerAttachmentControls.tsx, ComposerContextRows.tsx
@@ -477,6 +482,11 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 	/** What the AI waits for the author to answer above the input: what is typed goes to it (panel-state.ts answerTyped). */
 	const asking = waitingAsk(conversation, state.items);
 	const root = useRef<HTMLDivElement>(null);
+	/** The two-layer card (docs/plans/ai-input-seasonal.md): the outer card and the inner box the seasonal canvases size from. */
+	const boxRef = useRef<HTMLDivElement>(null);
+	const innerRef = useRef<HTMLDivElement>(null);
+	const { seasonalTouch } = useStore(appearance);
+	const seasonalOn = seasonalTouch && seasonalInWindow(new Date());
 	/** The paperclip's file chooser (hidden: the paperclip opens it). */
 	const fileInput = useRef<HTMLInputElement>(null);
 	/**
@@ -506,6 +516,9 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 	const open = note?.article;
 	const pages = actions.articles();
 	const pageOf = (slug: string) => pages.find((page) => page.slug === slug);
+	/** The outer layer's chips (the article and the selection: where the author is speaking from). */
+	const contextChips: ReactNode[] = [];
+	/** The inner box's chips (pictures, files, pastes, other conversations: what goes with what is said). */
 	const chips: ReactNode[] = [];
 	const { article: currentArticle, selection: currentSelection, selectionLines } = state.currentContext;
 	const sameArticle = Boolean(currentArticle && open?.slug === currentArticle.slug);
@@ -521,7 +534,7 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 		if (dismissedSelection && dismissedSelection !== currentSelectionKey) setDismissedSelection(null);
 	}, [currentSelectionKey, dismissedSelection]);
 	// The article open: shown whether or not it goes (dashed until attached; hidden only if closed while not attached).
-	if (currentArticle && (sameArticle || !currentArticleDismissed)) chips.push(
+	if (currentArticle && (sameArticle || !currentArticleDismissed)) contextChips.push(
 		<ArticleChip
 			key="current-article"
 			label={currentArticle.title}
@@ -535,8 +548,8 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 		/>,
 	);
 	// Another article attached (问这篇 there, then gone to this one): it still goes.
-	if (open && !sameArticle) chips.push(<ArticleChip key="article" label={open.title} page={pageOf(open.slug)} attached onLeaveOut={actions.leaveOutArticle} />);
-	if (currentSelectionVisible) chips.push(
+	if (open && !sameArticle) contextChips.push(<ArticleChip key="article" label={open.title} page={pageOf(open.slug)} attached onLeaveOut={actions.leaveOutArticle} />);
+	if (currentSelectionVisible) contextChips.push(
 		<SelectionChip
 			key="current-selection"
 			attached={attachedSelectionMatches}
@@ -551,18 +564,18 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 			}}
 		/>,
 	);
-	if (note?.selection && !sameArticle) chips.push(
+	if (note?.selection && !sameArticle) contextChips.push(
 		<SelectionChip key="selection" attached label={t('选中的内容')} text={note.selection.text} onJump={() => actions.openLines(note.article.slug, note.selection!.start, note.selection!.end)} onRemove={actions.leaveOutSelection} />,
 	);
-	if (sameArticle && note?.selection && currentSelection && (!attachedSelectionMatches || currentSelectionDismissed)) chips.push(
+	if (sameArticle && note?.selection && currentSelection && (!attachedSelectionMatches || currentSelectionDismissed)) contextChips.push(
 		<SelectionChip key="attached-selection" attached label={t('已附加的选区')} text={note.selection.text} onJump={() => actions.openLines(note.article.slug, note.selection!.start, note.selection!.end)} onRemove={actions.leaveOutSelection} />,
 	);
-	if (sameArticle && note?.selection && !currentSelection) chips.push(
+	if (sameArticle && note?.selection && !currentSelection) contextChips.push(
 		<SelectionChip key="attached-selection" attached label={t('选中的内容')} text={note.selection.text} onJump={() => actions.openLines(note.article.slug, note.selection!.start, note.selection!.end)} onRemove={actions.leaveOutSelection} />,
 	);
 	// The article attached, the words selected since not: the paperclip attaches them too (the article's chip, before it
 	// is attached, attaches both at once).
-	if (sameArticle && currentSelectionVisible && !attachedSelectionMatches && actions.canAttachCurrentContext()) chips.push(
+	if (sameArticle && currentSelectionVisible && !attachedSelectionMatches && actions.canAttachCurrentContext()) contextChips.push(
 		<button type="button" key="attach-context" className="ai-context-attach" title={t('附上选中的内容')} aria-label={t('附上选中的内容')} onClick={() => actions.attachCurrentContext(true)}>
 			<Paperclip aria-hidden />
 		</button>,
@@ -780,11 +793,14 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 
 	/** An idle status — nothing wrong, not working, not being typed in — keeps out of the way. */
 	const statusIdle = Boolean(state.status.text) && !state.status.error && !state.status.retry && !running && !inputFocused;
-	// What takes room over the input: the status, the goal, what is queued, what goes with what is said (composer-dock.ts).
-	const dockContent = dockHasContent([
+	// What takes room: on the outer layer, the status, the goal and what is queued (the author's
+	// confirmed split, docs/plans/ai-input-seasonal.md); in the inner box, what goes with what is said.
+	const outerDockContent = dockHasContent([
 		{ kind: 'item', present: Boolean(state.status.text) },
 		{ kind: 'item', present: Boolean(conversation?.goal) },
 		{ kind: 'item', present: state.queued.length > 0 },
+	]);
+	const innerDockContent = dockHasContent([
 		{ kind: 'item', present: chips.length > 0 || quotes.length > 0 },
 	]);
 	const effort = conversation?.configOptions.find((option) => option.type === 'select' && option.category === 'thought_level');
@@ -888,23 +904,40 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 						<div className="ai-mention-keys">{KEYS_HINT()}</div>
 					</div>
 				)}
-				<div className="ai-composer-box" data-dropping={dropping || undefined}>
+				<div ref={boxRef} className="ai-composer-box" data-dropping={dropping || undefined}>
 					{/* Its top edge: dragged, the input's height (double-click: automatic again). */}
 					<ComposerGrip />
+					{/* The snow over its top edge (seasonal/): the ridge on this outer card's edge, flakes above it. */}
+					<SnowLayer
+						targetRef={boxRef}
+						enabled={seasonalOn}
+						fraction={usageFraction(conversation?.usage)}
+						textLength={draft.length}
+						onHide={() => changeAppearance({ seasonalTouch: false })}
+					/>
 					{dropping && (
 						<div className="ai-composer-drop" aria-hidden>
 							<Paperclip />
 							<span>{t('松开就附上（文件、图片、对话）')}</span>
 						</div>
 					)}
-					<div className="ai-composer-inner">
-						{/* Its rows over the input, as one dock: the status, the conversation's goal (/goal), what is queued, then
-						    what goes with what is said (its chips and quotes). */}
-						<ComposerDock content={dockContent}>
-							<StatusStrip state={state} actions={actions} idle={statusIdle} />
-							{conversation?.goal && <GoalLine goal={conversation.goal} actions={actions} />}
-							<QueueStrip state={state} actions={actions} />
-							{/* What goes with what is said: the chips, then the quotes (its context rows). */}
+					{/* The outer layer: where the author is speaking from (the article, the selection), then the
+					    input's own state rows. The inner box below holds only what is said and its attachments. */}
+					{contextChips.length > 0 && (
+						<div className="ai-composer-outer-top">
+							<div className="ai-context">{contextChips}</div>
+						</div>
+					)}
+					<ComposerDock content={outerDockContent}>
+						<StatusStrip state={state} actions={actions} idle={statusIdle} />
+						{conversation?.goal && <GoalLine goal={conversation.goal} actions={actions} />}
+						<QueueStrip state={state} actions={actions} />
+					</ComposerDock>
+					<div ref={innerRef} className="ai-composer-inner">
+						{/* The frost under the words (seasonal/): the inner box's corners, behind its editor and footer. */}
+						<FrostLayer targetRef={innerRef} enabled={seasonalOn} textLength={draft.length} />
+						{/* What goes with what is said: the attachment chips, then the quotes (its context rows). */}
+						<ComposerDock content={innerDockContent}>
 							<div className="ai-composer-top" data-dock-item="">
 								{chips.length > 0 && <div className="ai-context">{chips}</div>}
 								{quotes.map((quote, at) => (

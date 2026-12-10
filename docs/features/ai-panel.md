@@ -62,10 +62,15 @@
 
 ## 输入框
 
-### 输入框（照 OpenChamber）
-- **怎么用**：2026-12-08 起照 OpenChamber 的输入框：一个凸起的框（没有边线，一圈细光边和很淡的影子；暗色里比底色亮一点）。框里从上到下：顶上的几行（状态、对话的目标、排队的话，每行 32px，下面一条细线）；这一句要带上的东西——当前文章的标签（没附上是虚线、灰字、前面一个圆的 +；附上了是实线的小标签）、选中的内容、图片（小方块缩略图，鼠标停上去右上角出 ×）、文件、长粘贴、别的对话——和引用（见「引用回答里的一段」）；写字的地方（右上角展开、收起）；最下面一行，左边是回形针（选文件附上）和插入分子，右边是选 AI（它的 logo 和名字）、选模型（logo 和名字）、思考强度（大脑图标 / 档位，最高一档红、次高一档黄）和圆形的发送键（没东西可发时是淡的）。这些按钮都没有底色，鼠标停上去变淡。面板窄（默认的 340px）时 AI 只剩 logo，再窄连模型的 logo、思考的档位字也省掉，什么都不会挤出框外。拖文件进来时框上蒙一层「松开就附上」。
-- **代码**：`src/retainnote/ai/panel/Composer.tsx`（`Composer`：`.ai-composer-box`、顶上的行 `StatusStrip`、`GoalLine`、`QueueStrip`，`.ai-composer-top`、`PromptInput`、`.ai-composer-bar`、`SendButtons`）、`ModelMenu.tsx`（`ModelMenu`、`EffortMenu`）、`AskAlso.tsx`（`AgentMenu`）、`src/retainnote/ai/panel/composer.css`（`.oc-action-disc`、`.oc-composer-row`，窄的时候靠 `@container ai-composer-bar`）
+### 输入框（照 OpenChamber，2026-12-11 起两层卡）
+- **怎么用**：2026-12-08 起照 OpenChamber 的输入框；2026-12-11 起框拆成两层（照 Antigravity 输入卡）：外卡里上面是「从哪儿说话」的当前文章/选中内容标签和输入框自己的行（状态、对话的目标、排队的话，每行 32px，下面一条细线），内框（缩在外卡里、底色略深一层）里上面是这一句要带上的东西——图片（小方块缩略图，鼠标停上去右上角出 ×）、文件、长粘贴、别的对话——和引用（见「引用回答里的一段」），再往下是写字的地方（右上角展开、收起）和最下面一行：左边是回形针（选文件附上）和插入分子，右边是选 AI（它的 logo 和名字）、选模型（logo 和名字）、思考强度（大脑图标 / 档位，最高一档红、次高一档黄）和圆形的发送键（没东西可发时是淡的）。这些按钮都没有底色，鼠标停上去变淡。面板窄（默认的 340px）时 AI 只剩 logo，再窄连模型的 logo、思考的档位字也省掉，什么都不会挤出框外。拖文件进来时框上蒙一层「松开就附上」。当前文章标签的两种样子（虚线未附、实线已附）不变，位置在外卡最上面一行。
+- **代码**：`src/retainnote/ai/panel/Composer.tsx`（`Composer`：外卡 `.ai-composer-box` 里的 `.ai-composer-outer-top`、外层的状态/目标/排队行 `StatusStrip`、`GoalLine`、`QueueStrip`，内框 `.ai-composer-inner` 里的 `.ai-composer-top`、`PromptInput`、`.ai-composer-bar`、`SendButtons`）、`ModelMenu.tsx`（`ModelMenu`、`EffortMenu`）、`AskAlso.tsx`（`AgentMenu`）、`src/retainnote/ai/panel/composer.css`（`.oc-action-disc`、`.oc-composer-row`，窄的时候靠 `@container ai-composer-bar`）
 - **测试**：`tests/e2e/ai-panel.spec.ts`（the input as OpenChamber's）、`tests/e2e/ai-oc-composer.spec.ts`
+
+### 冬天的雪和霜（在输入框上，12 月）
+- **怎么用**：12 月和元旦当天，输入框上沿攒一层雪：上下文越满雪越厚、上方飘的雪越多，打字时雪面喷起小雪粒、清空输入喷一波、上下文骤降（比如 `/compact` 压完）雪塌下来重新攒；内框右上角和左下角结着霜花，空输入时最重、边打字边退（约 24 字退完）。鼠标移到卡片上方约 101px 内，右上角浮出「藏起雪景 ×」，右键点雪脊也一样，都关「设置 › 通用 › 外观 › 季节动效」（默认开）。关动效只是关这一层装饰，两层卡的结构还在；系统开了「减少动态效果」时只画静止的一帧；不在 12 月窗内不显示。
+- **代码**：`src/retainnote/ai/panel/seasonal/SeasonalLayers.tsx`（`SnowLayer`、`FrostLayer`）、`seasonal-engines.ts`（雪脊/飘雪/喷雪和霜的公式与绘制、深浅两套配色、`seasonalInWindow`）；开关存在外观设置里（`common/appearance.ts`、`server/appearance-settings.mjs` 的 `seasonalTouch`）
+- **测试**：`tests/seasonal-engines.test.ts`；`tests/e2e/ai-seasonal.spec.ts`（锁到 12 月：两层都画出来、悬停的「藏起雪景」关掉两层）
 
 ### 像文章一样写的输入框
 - **怎么用**：输入框和文章编辑器一样认 Markdown：`$…$` 写的公式当场画出来，加粗、链接照常显示，发出去是原来写的样子。
