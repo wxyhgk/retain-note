@@ -49,7 +49,7 @@ html:root {
 	 */
 	--retainnote-shadow-sm: 0 2px 4px rgba(25, 25, 25, 0.039), 0 0 0 1px rgba(42, 28, 0, 0.07);
 	--retainnote-shadow-pop: 0 8px 12px rgba(25, 25, 25, 0.029), 0 2px 6px rgba(25, 25, 25, 0.029), 0 0 0 1px rgba(42, 28, 0, 0.07);
-	--retainnote-shadow-modal: 0 0 0 1px rgba(84, 72, 49, 0.06), 0 12px 32px -8px rgba(0, 0, 0, 0.12), 0 32px 80px -16px rgba(0, 0, 0, 0.22);
+	--retainnote-shadow-modal: 0 20px 24px rgba(25, 25, 25, 0.051), 0 5px 8px rgba(25, 25, 25, 0.027), 0 0 0 1px rgba(42, 28, 0, 0.07);
 
 	/*
 	 * Scrollbars, one set for the whole RetainNote (the rules below; retainnote-page.css used to have another, thinner

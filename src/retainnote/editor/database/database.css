@@ -1,6 +1,6 @@
 /*
  * A database (DatabaseView.tsx), as Notion's: its name, its views' tabs with the tools at their right, the table
- * (hairlines between the cells, a head of gray names, rows of 34px) or the board (lists on a light ground, cards
+ * (hairlines between the cells, a head of gray names, rows of 36px) or the board (lists on a light ground, cards
  * raised a little). Black, white and grays; the light blue of what is chosen. `.db` is the block, `.db-pop` what
  * it pops up (outside the editor); the shared pieces are styled in both.
  */
@@ -84,7 +84,7 @@
 .db .db-head { border-top: 1px solid var(--retainnote-line); border-bottom: 1px solid var(--retainnote-line); color: rgb(var(--gray)); }
 .db .db-th, .db .db-td { position: relative; flex: none; box-sizing: border-box; }
 .db .db-th + .db-th, .db .db-td + .db-td { border-left: 1px solid var(--retainnote-line); }
-.db .db-th-button { display: flex; align-items: center; gap: 6px; width: 100%; height: 33px; padding: 0 8px; color: inherit; font-size: var(--retainnote-fs-body); text-align: left; transition: background var(--retainnote-dur-fast); }
+.db .db-th-button { display: flex; align-items: center; gap: 6px; width: 100%; height: 36px; padding: 0 8px; color: inherit; font-size: var(--retainnote-fs-body); text-align: left; transition: background var(--retainnote-dur-fast); }
 .db .db-th-button svg { width: 16px; height: 16px; opacity: 0.85; }
 .db .db-th-button:hover, .db .db-th-button[data-state='open'] { background: var(--retainnote-hover); }
 .db .db-th-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -94,7 +94,7 @@
 .db .db-resize { position: absolute; top: 0; right: -4px; z-index: 2; width: 7px; height: 100%; cursor: col-resize; }
 .db .db-resize::after { content: ''; position: absolute; top: 0; bottom: 0; left: 2px; width: 3px; border-radius: var(--retainnote-radius-pill); background: var(--retainnote-select-edge); opacity: 0; transition: opacity var(--retainnote-dur-fast); }
 .db .db-resize:hover::after, .db .db-resize:active::after { opacity: 1; }
-.db .db-td { min-height: 34px; border-bottom: 1px solid var(--retainnote-line); }
+.db .db-td { min-height: 36px; border-bottom: 1px solid var(--retainnote-line); }
 .db .db-tr.is-drop-before > .db-td { box-shadow: inset 0 3px 0 -1px var(--retainnote-select-edge); }
 .db .db-tr.is-drop-after > .db-td { box-shadow: inset 0 -3px 0 -1px var(--retainnote-select-edge); }
 .db .db-tr.is-dragged { opacity: 0.4; }
@@ -104,8 +104,8 @@
 .db .db-table:focus-within .db-td.is-cursor::after { content: ''; position: absolute; inset: -1px; z-index: 4; border: 2px solid var(--retainnote-select-edge); border-radius: var(--retainnote-radius-xs); pointer-events: none; }
 
 /* A row's box and ⋮⋮, in the margin: on hover; the boxes all while some are chosen. */
-.db .db-row-gutter { position: absolute; top: 0; left: -54px; display: flex; align-items: center; justify-content: flex-end; gap: 2px; width: 50px; height: 34px; }
-.db .db-head .db-row-gutter { height: 33px; padding-right: 20px; }
+.db .db-row-gutter { position: absolute; top: 0; left: -54px; display: flex; align-items: center; justify-content: flex-end; gap: 2px; width: 50px; height: 36px; }
+.db .db-head .db-row-gutter { height: 36px; padding-right: 20px; }
 .db .db-row-box { opacity: 0; transition: opacity var(--retainnote-dur-fast); }
 .db .db-tr:hover .db-row-box, .db .db-row-gutter.is-choosing .db-row-box, .db .db-row-box:focus-visible { opacity: 1; }
 .db .db-tr.is-chosen > .db-td { background: var(--retainnote-select); }
@@ -115,7 +115,7 @@
 .db .db-tr:hover .db-row-handle, .db .db-row-handle[data-state='open'] { opacity: 1; }
 
 /* Its title: icon, title (underlined lightly, as a page's), 打开 on hover. */
-.db .db-title-cell { display: flex; align-items: center; gap: 6px; min-height: 33px; padding: 0 6px 0 8px; }
+.db .db-title-cell { display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 6px 0 8px; }
 :is(.db, .db-pop) .db-row-icon { display: grid; flex: none; place-items: center; width: 18px; color: rgb(var(--gray)); font-size: 15px; line-height: 1; }
 :is(.db, .db-pop) .db-row-icon svg { width: 16px; height: 16px; }
 .db .db-title-text { flex: 1; min-width: 0; padding: 6px 0; overflow: hidden; font-weight: 500; text-align: left; text-decoration: underline; text-decoration-color: rgba(var(--gray), 0.16); text-decoration-thickness: 1px; text-underline-offset: 4px; text-overflow: ellipsis; white-space: nowrap; cursor: text; }
@@ -125,7 +125,7 @@
 .db .db-tr:hover .db-open { display: flex; }
 
 /* A cell: its value; chosen (a picker open on it), ringed. */
-.db .db-cell { display: flex; align-items: center; gap: 4px; width: 100%; min-height: 33px; padding: 5px 8px; overflow: hidden; text-align: left; cursor: default; }
+.db .db-cell { display: flex; align-items: center; gap: 4px; width: 100%; min-height: 36px; padding: 7px 8px; overflow: hidden; text-align: left; cursor: default; }
 .db .db-cell.is-number { justify-content: flex-end; font-variant-numeric: tabular-nums; }
 .db .db-cell.is-active { box-shadow: inset 0 0 0 2px var(--retainnote-select-edge); }
 .db .db-cell-text, .db .db-url { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -134,8 +134,8 @@
 .db .db-url-open svg { width: 13px; height: 13px; }
 .db .db-cell:hover .db-url-open { display: grid; }
 .db .db-cell-pills { flex-wrap: nowrap; }
-.db .db-cell-edit { position: relative; min-height: 33px; }
-.db .db-cell-field { position: absolute; top: -1px; left: -1px; z-index: 5; display: block; width: calc(100% + 2px); min-width: 220px; min-height: 35px; padding: 6px 9px; overflow: hidden; border: 0; border-radius: var(--retainnote-radius-xs); background: var(--surface); box-shadow: var(--retainnote-shadow-pop); outline: none; font-size: var(--retainnote-fs-body); line-height: 22px; resize: none; white-space: pre-wrap; overflow-wrap: anywhere; }
+.db .db-cell-edit { position: relative; min-height: 36px; }
+.db .db-cell-field { position: absolute; top: -1px; left: -1px; z-index: 5; display: block; width: calc(100% + 2px); min-width: 220px; min-height: 38px; padding: 6px 9px; overflow: hidden; border: 0; border-radius: var(--retainnote-radius-xs); background: var(--surface); box-shadow: var(--retainnote-shadow-pop); outline: none; font-size: var(--retainnote-fs-body); line-height: 22px; resize: none; white-space: pre-wrap; overflow-wrap: anywhere; }
 .db .db-cell-field.is-number { text-align: right; font-variant-numeric: tabular-nums; }
 .db .db-td-title .db-cell-field { min-width: 100%; font-weight: 500; }
 
@@ -242,7 +242,7 @@
 .db .db-lane:hover .db-lane-head .db-icon-button { opacity: 1; }
 .db .db-lane-none { color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); font-weight: 500; }
 .db .db-lane-count { color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); font-variant-numeric: tabular-nums; }
-.db .db-card { display: flex; flex-direction: column; gap: 6px; padding: 9px 10px; border-radius: var(--retainnote-radius-md); background: var(--surface); box-shadow: 0 0 0 1px var(--retainnote-line); cursor: pointer; transition: background var(--retainnote-dur-fast); }
+.db .db-card { display: flex; flex-direction: column; gap: 6px; padding: 9px 10px; border-radius: 10px; background: var(--surface); box-shadow: 0 4px 12px rgba(25, 25, 25, 0.027), 0 1px 2px rgba(25, 25, 25, 0.02), 0 0 0 1px var(--retainnote-line); cursor: pointer; transition: background var(--retainnote-dur-fast); }
 .db .db-card:hover { background: var(--retainnote-hover); }
 .db .db-card.is-drop-before { box-shadow: 0 -3px 0 -1px var(--retainnote-select-edge), 0 0 0 1px var(--retainnote-line); }
 .db .db-card.is-drop-after { box-shadow: 0 3px 0 -1px var(--retainnote-select-edge), 0 0 0 1px var(--retainnote-line); }
@@ -263,7 +263,7 @@
 .db .db-gallery { --db-card-width: 240px; --db-cover-height: 140px; display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--db-card-width), 1fr)); gap: 12px; padding: 10px 0 12px; }
 .db .db-gallery.is-small { --db-card-width: 180px; --db-cover-height: 100px; }
 .db .db-gallery.is-large { --db-card-width: 320px; --db-cover-height: 200px; }
-.db .db-gallery-card { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border-radius: var(--retainnote-radius-md); background: var(--surface); box-shadow: 0 0 0 1px var(--retainnote-line); cursor: pointer; transition: background var(--retainnote-dur-fast); }
+.db .db-gallery-card { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border-radius: 10px; background: var(--surface); box-shadow: 0 0 0 1px var(--retainnote-line); cursor: pointer; transition: background var(--retainnote-dur-fast); }
 .db .db-gallery-card:hover { background: var(--retainnote-hover); }
 .db .db-gallery-card.is-drop-before { box-shadow: -3px 0 0 -1px var(--retainnote-select-edge), 0 0 0 1px var(--retainnote-line); }
 .db .db-gallery-card.is-drop-after { box-shadow: 3px 0 0 -1px var(--retainnote-select-edge), 0 0 0 1px var(--retainnote-line); }

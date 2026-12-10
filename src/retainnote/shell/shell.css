@@ -180,7 +180,7 @@
 	[data-slot='popover-content'],
 	[data-slot='context-menu-content'] {
 		border-color: transparent;
-		border-radius: var(--retainnote-radius-lg);
+		border-radius: 10px;
 		animation-duration: var(--retainnote-dur);
 		animation-timing-function: var(--retainnote-ease-out);
 	}
@@ -189,13 +189,13 @@
 	[data-slot='dropdown-menu-checkbox-item'],
 	[data-slot='dropdown-menu-sub-trigger'],
 	[data-slot='context-menu-item'] {
-		min-height: var(--retainnote-h-md);
+		min-height: var(--retainnote-h-sm);
 		border-radius: var(--retainnote-radius-sm);
-		font-size: var(--retainnote-fs-ui);
+		font-size: var(--retainnote-fs-body);
 	}
 	[data-slot='dialog-content'] {
 		border-color: transparent;
-		border-radius: var(--retainnote-radius-xl);
+		border-radius: var(--retainnote-radius-lg);
 		box-shadow: var(--retainnote-shadow-modal);
 	}
 }
