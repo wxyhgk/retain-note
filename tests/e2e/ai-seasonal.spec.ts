@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { openRetainNote } from './retainnote.ts';
+import { openRetainNote, openSettings } from './retainnote.ts';
 
 // The seasonal layers on the composer's two-layer card (docs/plans/ai-input-seasonal.md):
 // the snow canvas over the outer card's top edge and the frost canvas under the inner
@@ -22,8 +22,10 @@ const painted = (canvas: ReturnType<Page['locator']>) => canvas.evaluate((elemen
 	return count;
 });
 
-async function openAi(page: Page): Promise<void> {
-	await page.clock.install({ time: new Date(2026, 11, 10), shouldAdvanceTime: true });
+async function openAi(page: Page, date = new Date(2026, 11, 10)): Promise<void> {
+	// This Playwright's types lack shouldAdvanceTime; the runtime takes it (time runs on).
+	const install = page.clock.install.bind(page.clock) as (options: { time: Date; shouldAdvanceTime?: boolean }) => Promise<void>;
+	await install({ time: date, shouldAdvanceTime: true });
 	await openRetainNote(page);
 	await page.locator('#side-tab-ai').click();
 	await expect(pane(page).locator('.ai-effort')).toBeVisible();
@@ -34,11 +36,37 @@ test('in December the snow ridge and the corner frost are drawn on the two-layer
 	// The structure: context chips on the outer layer, the editor in the inner box.
 	await expect(box(page).locator('.ai-composer-outer-top .ai-article-chip')).toBeVisible();
 	await expect(box(page).locator('.ai-composer-inner .ai-input')).toBeVisible();
+	// 10 December in auto: the plain snow costume.
+	await expect(pane(page).locator('[data-testid="ai-seasonal-snow"]')).toHaveAttribute('data-seasonal-theme', 'snow');
 	// Both canvases painted something (snow on the outer card's edge, frost in the inner corners).
 	await expect.poll(() => painted(snow(page))).toBeGreaterThan(50);
 	await expect.poll(() => painted(frost(page))).toBeGreaterThan(50);
 	// A screenshot for the record (the whole panel: the snow sits above the card, outside its bounds).
 	await pane(page).screenshot({ path: 'test-results/ai-seasonal-composer.png' });
+});
+
+test('a costume chosen in 设置 › 外观 stays all year, even outside its window', async ({ page }) => {
+	await openAi(page, new Date(2026, 5, 10)); // June: auto wears nothing (yet)
+	await expect(snow(page)).toHaveCount(0);
+	const settings = await openSettings(page, 'theme');
+	await settings.locator('[data-seasonal-theme="christmas"]').click();
+	await expect(settings.locator('[data-seasonal-theme="christmas"]')).toHaveAttribute('aria-checked', 'true');
+	await page.keyboard.press('Escape');
+	await expect(pane(page).locator('[data-testid="ai-seasonal-snow"]')).toHaveAttribute('data-seasonal-theme', 'christmas');
+	await expect.poll(() => painted(snow(page))).toBeGreaterThan(50);
+	await pane(page).screenshot({ path: 'test-results/ai-seasonal-christmas.png' });
+	// Winter too: tangyuan on the ridge, plum on the frost.
+	const winter = await openSettings(page, 'theme');
+	await winter.locator('[data-seasonal-theme="winter"]').click();
+	await page.keyboard.press('Escape');
+	await expect(pane(page).locator('[data-testid="ai-seasonal-snow"]')).toHaveAttribute('data-seasonal-theme', 'winter');
+	await expect.poll(() => painted(snow(page))).toBeGreaterThan(50);
+	await expect.poll(() => painted(frost(page))).toBeGreaterThan(50);
+	await pane(page).screenshot({ path: 'test-results/ai-seasonal-winter.png' });
+	// Back to auto for the tests after this one.
+	const again = await openSettings(page, 'theme');
+	await again.locator('[data-seasonal-theme="auto"]').click();
+	await page.keyboard.press('Escape');
 });
 
 test('hovering over the snow field shows 藏起雪景, and it turns the layers off', async ({ page }) => {

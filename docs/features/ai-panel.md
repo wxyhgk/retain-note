@@ -67,10 +67,10 @@
 - **代码**：`src/retainnote/ai/panel/Composer.tsx`（`Composer`：外卡 `.ai-composer-box` 里的 `.ai-composer-outer-top`、外层的状态/目标/排队行 `StatusStrip`、`GoalLine`、`QueueStrip`，内框 `.ai-composer-inner` 里的 `.ai-composer-top`、`PromptInput`、`.ai-composer-bar`、`SendButtons`）、`ModelMenu.tsx`（`ModelMenu`、`EffortMenu`）、`AskAlso.tsx`（`AgentMenu`）、`src/retainnote/ai/panel/composer.css`（`.oc-action-disc`、`.oc-composer-row`，窄的时候靠 `@container ai-composer-bar`）
 - **测试**：`tests/e2e/ai-panel.spec.ts`（the input as OpenChamber's）、`tests/e2e/ai-oc-composer.spec.ts`
 
-### 冬天的雪和霜（在输入框上，12 月）
-- **怎么用**：12 月和元旦当天，输入框上沿攒一层雪：上下文越满雪越厚、上方飘的雪越多，打字时雪面喷起小雪粒、清空输入喷一波、上下文骤降（比如 `/compact` 压完）雪塌下来重新攒；内框右上角和左下角结着霜花，空输入时最重、边打字边退（约 24 字退完）。鼠标移到卡片上方约 101px 内，右上角浮出「藏起雪景 ×」，右键点雪脊也一样，都关「设置 › 通用 › 外观 › 季节动效」（默认开）。关动效只是关这一层装饰，两层卡的结构还在；系统开了「减少动态效果」时只画静止的一帧；不在 12 月窗内不显示。
-- **代码**：`src/retainnote/ai/panel/seasonal/SeasonalLayers.tsx`（`SnowLayer`、`FrostLayer`）、`seasonal-engines.ts`（雪脊/飘雪/喷雪和霜的公式与绘制、深浅两套配色、`seasonalInWindow`）；开关存在外观设置里（`common/appearance.ts`、`server/appearance-settings.mjs` 的 `seasonalTouch`）
-- **测试**：`tests/seasonal-engines.test.ts`；`tests/e2e/ai-seasonal.spec.ts`（锁到 12 月：两层都画出来、悬停的「藏起雪景」关掉两层）
+### 冬天的雪和霜（在输入框上，12 月；可以换装）
+- **怎么用**：12 月和元旦当天，输入框上沿攒一层雪：上下文越满雪越厚、上方飘的雪越多，打字时雪面喷起小雪粒、清空输入喷一波、上下文骤降（比如 `/compact` 压完）雪塌下来重新攒；内框右上角和左下角结着霜花，空输入时最重、边打字边退（约 24 字退完）。鼠标移到卡片上方约 101px 内，右上角浮出「藏起雪景 ×」，右键点雪脊也一样，都关「设置 › 通用 › 外观 › 季节动效」（默认开）。关动效只是关这一层装饰，两层卡的结构还在；系统开了「减少动态效果」时只画静止的一帧。**换装**在「设置 › 外观 › 季节主题」：默认「跟日期」（12 月是雪，21–23 日冬至的汤圆热气与梅瓣梅枝、25 日圣诞的彩灯串与冬青），也可以选一套常年穿（不受日期限制，窗外也画）。
+- **代码**：`src/retainnote/ai/panel/seasonal/SeasonalLayers.tsx`（`SnowLayer`、`FrostLayer`）、`seasonal-engines.ts`（雪脊/飘雪/喷雪和霜的公式与绘制、深浅两套配色、`autoThemeForDate`/`resolveSeasonalTheme`）、`seasonal-themes.ts`（冬至/圣诞在雪脊和霜角上的装饰）；开关与主题存在外观设置里（`common/appearance.ts`、`server/appearance-settings.mjs` 的 `seasonalTouch`、`seasonalTheme`），选择器在 `shell/dialogs/ThemeSettings.tsx`
+- **测试**：`tests/seasonal-engines.test.ts`；`tests/e2e/ai-seasonal.spec.ts`（锁到 12 月：两层都画出来、设置里选的圣诞/冬至在窗外也常驻、悬停的「藏起雪景」关掉两层）
 
 ### 像文章一样写的输入框
 - **怎么用**：输入框和文章编辑器一样认 Markdown：`$…$` 写的公式当场画出来，加粗、链接照常显示，发出去是原来写的样子。

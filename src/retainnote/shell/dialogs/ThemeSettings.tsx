@@ -1,8 +1,8 @@
-import { ALargeSmall, Monitor, Moon, Snowflake, Sun, type LucideIcon } from 'lucide-react';
+import { ALargeSmall, Monitor, Moon, Shirt, Snowflake, Sun, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
-import { appearance, changeAppearance } from '../../common/appearance';
+import { appearance, changeAppearance, type SeasonalThemeChoice } from '../../common/appearance';
 import { useStore } from '../../common/store';
 import type { ThemeChoice } from '../../common/theme';
 import { DEFAULT_TEXT_SIZE, TEXT_SIZES } from '../../common/text-size';
@@ -47,7 +47,7 @@ function Preview({ theme }: { theme: ThemeChoice }) {
 
 /** 设置 › 通用 › 外观: light, dark, or the system's (followed as it changes), each shown as it looks; the article's text size, each in its size; shown at once. */
 export function ThemeSettings() {
-	const { theme: chosen, textSize: size, seasonalTouch, canWrite } = useStore(appearance);
+	const { theme: chosen, textSize: size, seasonalTouch, seasonalTheme, canWrite } = useStore(appearance);
 	const choices: Array<{ id: ThemeChoice; label: string; icon: LucideIcon }> = [
 		{ id: 'system', label: t('跟随系统'), icon: Monitor },
 		{ id: 'light', label: t('亮色'), icon: Sun },
@@ -107,6 +107,32 @@ export function ThemeSettings() {
 				</SettingRow>
 				<SettingRow icon={Snowflake} title={t('季节动效')} about={t('冬天给 AI 输入框加一层随上下文用量变厚的积雪和随打字退场的窗角霜花（悬停输入框上方点「藏起雪景」也关同一个开关）。')}>
 					<Switch checked={seasonalTouch} disabled={!canWrite} aria-label={t('季节动效')} onCheckedChange={(on) => changeAppearance({ seasonalTouch: on })} />
+				</SettingRow>
+				<SettingRow icon={Shirt} title={t('季节主题（换装）')} about={t('跟日期：12 月是雪，21–23 日冬至、25 日圣诞；选中一套主题就常年穿它（仍受上面开关控制）。')}>
+					<div className="flex flex-wrap justify-end gap-1" role="radiogroup" aria-label={t('季节主题')}>
+						{([
+							{ id: 'auto' as SeasonalThemeChoice, label: t('跟日期') },
+							{ id: 'snow' as SeasonalThemeChoice, label: t('原版雪') },
+							{ id: 'winter' as SeasonalThemeChoice, label: t('冬至') },
+							{ id: 'christmas' as SeasonalThemeChoice, label: t('圣诞') },
+						]).map((choice) => (
+							<button
+								key={choice.id}
+								type="button"
+								role="radio"
+								data-seasonal-theme={choice.id}
+								aria-checked={seasonalTheme === choice.id}
+								disabled={!canWrite || !seasonalTouch}
+								className={cn(
+									'grid h-8 place-items-center rounded-md border border-transparent px-1.5 leading-none text-muted-foreground transition-colors duration-(--retainnote-dur-fast) hover:bg-(--retainnote-hover)',
+									seasonalTheme === choice.id && 'border-foreground bg-background font-medium text-foreground',
+								)}
+								onClick={() => changeAppearance({ seasonalTheme: choice.id })}
+							>
+								{choice.label}
+							</button>
+						))}
+					</div>
 				</SettingRow>
 			</SettingsGroup>
 			<div className="rounded-lg border border-border bg-background p-4">
