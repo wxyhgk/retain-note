@@ -176,7 +176,7 @@ export async function renderRetainNotePage({ root, acceptLanguage }: { root: str
 		<main class="retainnote-shell">
 			<!-- The shell, drawn by React (shell/): here as the server draws it, then by the page's script (mount.tsx).
 			     The bar first, across the whole window (retainnote-page.css: the shell's first grid row); the columns under it. -->
-			<header class="retainnote-bar" data-ui data-tauri-drag-region="deep">${html(<TopBar siteTitle={SITE_TITLE} />)}</header>
+			<header class="retainnote-bar" data-ui>${html(<TopBar siteTitle={SITE_TITLE} />)}</header>
 			<aside class="article-sidebar" data-ui>${html(<Sidebar siteTitle={SITE_TITLE} />)}</aside>
 			<!-- The left column's edge, to drag it wider; folded, the window's left edge, to slide it out (shell/sidebar-edge.ts). -->
 			<div class="sidebar-resizer" role="separator" aria-orientation="vertical" aria-label="${say.resizeSidebar}" tabindex="0" title="${say.resizeHint}"></div>

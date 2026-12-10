@@ -359,8 +359,8 @@ fn open_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         .title("")
         // No native title bar: the page's own bar (retainnote-bar, across the top) is the title bar, and the traffic
         // lights sit over its left end, where the page leaves them room (html.is-tauri's padding-left). The bar drags
-        // the window (data-tauri-drag-region="deep" on it: a bare attribute only counts clicks on the header itself,
-        // and its inner divs cover it). Secondary windows keep their native bar, titles and all.
+        // the window (the page's own listener, shell/bar-drag.ts, not Tauri's drag-region attribute, whose rules left
+        // much of the bar undraggable). Secondary windows keep their native bar, titles and all.
         // Wry's inset is not the buttons' top-left: y is the title-bar container's extra height (button height + y).
         // Measured on screen with the inset actually applied (see `place_traffic_lights`): at (23, 25.75) the lights'
         // glyphs were centred 27.5pt from the top and 29.75pt from the left; the 45px bar's centre is 22.5pt, so y

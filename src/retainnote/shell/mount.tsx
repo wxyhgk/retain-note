@@ -11,6 +11,7 @@ import { SideTabs } from './SideTabs';
 import { Sidebar } from './Sidebar';
 import { Toast } from './Toast';
 import { TopBar } from './TopBar';
+import { barDrag } from './bar-drag';
 import { columnsMotion } from '../panels/columns-motion';
 import { narrowDrawer } from './narrow-drawer';
 import { sidebarEdge } from './sidebar-edge';
@@ -52,4 +53,6 @@ export function mountShell(root: HTMLElement, actions: ShellActions): void {
 	sidebarEdge(root);
 	// A drawer on a narrow window: away by a tap beside it, a swipe, a page opened (narrow-drawer.ts).
 	narrowDrawer(root);
+	// The bar drags the window (in the app): a press on it away from its controls (bar-drag.ts).
+	barDrag(document.querySelector<HTMLElement>('.retainnote-bar'));
 }
