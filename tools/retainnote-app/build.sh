@@ -90,11 +90,89 @@ if [ "$bundled" = "1" ]; then
   term="$blog/tools/retainnote-terminal/target/release/retainnote-terminal"
   [ -x "$term" ] || cargo build --release --manifest-path "$blog/tools/retainnote-terminal/Cargo.toml"
   cp "$term" "$stage/tools/retainnote-terminal/target/release/retainnote-terminal"
-  mkdir -p "$stage/third_party/milkdown"
-  cp -R "$blog/third_party/milkdown/packages" "$blog/third_party/milkdown/dev" "$blog/third_party/milkdown/docs" "$blog/third_party/milkdown/e2e" "$stage/third_party/milkdown/"
-  cp "$blog/third_party/milkdown/tsconfig.json" "$blog/third_party/milkdown/tsconfig.base.json" "$stage/third_party/milkdown/"
-  find "$stage/third_party/milkdown/packages" -name node_modules -type d -prune -exec rm -rf {} +
-  (cd "$blog" && node src/retainnote/client-build.mjs --out "$stage/client")
+  (cd "$blog" && node src/retainnote/client-build.mjs --ssr --out "$stage/client")
+  # The server itself, bundled to one file (production-serve.mjs: the API assembly on a plain HTTP server, the
+  # built pages drawn from client/ssr): no Vite, no source serving at runtime. What stays external is what the
+  # bundle cannot carry: native modules, asset-carrying packages, and the agent adapters that spawn binaries
+  # found by their own package location. The closure prune below then keeps only those and their deps.
+  "$blog/node_modules/.bin/esbuild" "$blog/src/retainnote/production-serve.mjs" --bundle --platform=node --format=esm --target=node22 \
+    --banner:js="import { createRequire as __bundleCreateRequire } from 'node:module'; const require = __bundleCreateRequire(import.meta.url);" \
+    --external:sharp --external:@img/* --external:@earendil-works/* --external:@agentclientprotocol/* \
+    --external:@anthropic-ai/* --external:@google/* --external:mermaid --external:jsdom --external:cytoscape \
+    --external:cytoscape-fcose --external:elkjs --external:@rdkit/* --external:katex --external:fsevents \
+    --external:astro --external:astro/* --external:@astrojs/* --external:vite --external:@vitejs/* \
+    --external:tailwindcss --external:@tailwindcss/* --external:lightningcss --external:lightningcss-darwin-arm64 \
+    --external:rolldown --external:@rolldown/* --external:framer-motion \
+    --outfile="$stage/server.mjs"
+  cp "$blog/packages/ui/global.css" "$stage/global.css"
+  python3 - "$stage/node_modules" <<'PYEOF'
+import json, os, shutil, sys
+root = sys.argv[1]
+ROOTS = ['sharp', '@earendil-works', '@agentclientprotocol', '@anthropic-ai/sdk', '@anthropic-ai/claude-agent-sdk',
+         '@anthropic-ai/sandbox-runtime', '@google/genai', 'mermaid', 'jsdom', 'cytoscape', 'cytoscape-fcose',
+         'elkjs', '@rdkit/rdkit', 'katex', 'fsevents', 'astro', 'zod', '@astrojs/markdown-remark', '@astrojs/compiler',
+         '@astrojs/compiler-binding', '@astrojs/compiler-binding-darwin-arm64', 'framer-motion']
+# Modules the bundled server loads from disk at runtime (the plugin kernel, the workspace packages' own
+# server files, plugins' server.mjs) import bare specifiers too: their packages, and the plugin framework
+# (@deepseek-ai/cordis) they build on, are roots for the same reason.
+import glob
+for pj in glob.glob(os.path.join(os.path.dirname(root), 'packages', '*', 'package.json')):
+    ROOTS.append(json.load(open(pj))['name'])
+ROOTS.append('@deepseek-ai/cordis')
+# And every bare package the from-disk modules import (the agent host runs src files directly, outside the
+# bundle: its imports, like answer-html's hast-util-sanitize, are roots too).
+import re
+stage_root = os.path.dirname(root)
+for folder in ('src', 'packages', 'plugins'):
+    for f in glob.glob(os.path.join(stage_root, folder, '**', '*.mjs'), recursive=True) + glob.glob(os.path.join(stage_root, folder, '**', '*.js'), recursive=True):
+        text = open(f, errors='ignore').read()
+        for spec in re.findall(r"(?:from\s+|import\s*\(?\s*|require\()\s*['\"]([^'\"./\s][^'\"]*)['\"]", text):
+            if spec.startswith('node:'):
+                continue
+            ROOTS.append('/'.join(spec.split('/')[:2]) if spec.startswith('@') else spec.split('/')[0])
+EXCLUDE = {'@anthropic-ai/claude-agent-sdk-darwin-arm64', '@openai/codex-darwin-arm64'}
+SKIP_DEPS = {'astro'}  # only astro/zod is loaded (via @astrojs/markdown-remark); astro's own tree (vite...) is not
+def pdir(name):
+    return os.path.join(root, *name.split('/'))
+def deps_of(name):
+    try:
+        data = json.load(open(os.path.join(pdir(name), 'package.json')))
+    except Exception:
+        return []
+    out = []
+    for field in ('dependencies', 'peerDependencies', 'optionalDependencies'):
+        out += list((data.get(field) or {}).keys())
+    return out
+seen, queue = set(), list(ROOTS)
+while queue:
+    name = queue.pop(0)
+    if name in seen or name in EXCLUDE or not os.path.isdir(pdir(name)):
+        continue
+    if not os.path.exists(os.path.join(pdir(name), 'package.json')):
+        for sub in os.listdir(pdir(name)):
+            queue.append(f'{name}/{sub}')
+        continue
+    seen.add(name)
+    if name not in SKIP_DEPS:
+        queue += deps_of(name)
+for entry in os.listdir(root):
+    path = os.path.join(root, entry)
+    if entry.startswith('@'):
+        if not os.path.isdir(path):
+            continue
+        for sub in os.listdir(path):
+            full = f'{entry}/{sub}'
+            if full not in seen:
+                shutil.rmtree(os.path.join(path, sub), ignore_errors=True)
+        if not os.listdir(path):
+            os.rmdir(path)
+    elif entry not in seen:
+        if os.path.isdir(path) and not os.path.islink(path):
+            shutil.rmtree(path, ignore_errors=True)
+        elif os.path.lexists(path):
+            os.remove(path)
+print(f'closure: {len(seen)} packages kept')
+PYEOF
   node_bin=$(command -v node)
   [ -n "$node_bin" ] || { echo "找不到 node，无法打包" >&2; exit 1; }
   cp "$(realpath "$node_bin")" "$app/Contents/Resources/node"
