@@ -124,11 +124,13 @@ export function isSource(root, file) {
  * Builds the RetainNote into `outDir`: each page (page-styles.mjs) one entry, its stylesheets first and in their order,
  * then its script; `built.json` says which files each page is and the code's `stamp` it was built from.
  */
-export async function buildClient({ root, outDir, stamp = sourceStamp(root), site = SITE }) {
+export async function buildClient({ root, outDir, stamp = sourceStamp(root), site = SITE, ssrPage = false }) {
 	const { build } = await import('vite');
 	const { default: react } = await import('@vitejs/plugin-react');
 	const { default: tailwindcss } = await import('@tailwindcss/vite');
-	const { default: milkdownSource } = await import('../plugins/milkdown-source.mjs');
+	// By URL, not a literal: bundlers (production-serve.mjs's server bundle) then leave it to runtime, where a
+	// built server never builds and never loads it (and its Vite with it).
+	const { default: milkdownSource } = await import(new URL('../plugins/milkdown-source.mjs', import.meta.url));
 	const pageFolder = resolve(root, 'src', 'retainnote', 'page');
 	const PREFIX = '\0retainnote-page:';
 	const HAD = '\0retainnote-page-had.css';
@@ -200,6 +202,26 @@ export async function buildClient({ root, outDir, stamp = sourceStamp(root), sit
 		walk(key);
 		// A stylesheet emptied (all of it the page's own, had already): not asked for.
 		built.pages[name] = { script: manifest[key].file, imports: [...imports], styles: [...styles].filter((css) => statSync(join(outDir, css)).size > 1) };
+	}
+	if (ssrPage) {
+		// The pages' server rendering, built once for the production server (production-serve.mjs): it draws a page
+		// per request from this bundle, with no Vite of its own. Deps stay external (react, lucide: in node_modules).
+		await build({
+			root,
+			configFile: false,
+			logLevel: 'warn',
+			...shared,
+			plugins: [react({ include: /\/src\/retainnote\/.*\.tsx$/u })],
+			// Self-contained: every dependency in, so the bundle runs on a pruned node_modules (production-serve).
+			ssr: { noExternal: true },
+			build: {
+				ssr: resolve(root, 'src', 'retainnote', 'page', 'render.tsx'),
+				outDir: join(outDir, 'ssr'),
+				emptyOutDir: false,
+				sourcemap: false,
+				rollupOptions: { output: { format: 'esm', entryFileNames: 'render.mjs', chunkFileNames: '[name]-[hash].mjs' } },
+			},
+		});
 	}
 	writeFileSync(join(outDir, 'built.json'), JSON.stringify(built));
 	// Files no build of today names: gone.
@@ -313,7 +335,9 @@ export class ClientBuilds {
 	}
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// `--out` too: bundled into another entry (production-serve.mjs), this file's name is that entry's, and its
+// arguments are that server's — only a build is ever asked for an out folder.
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url) && process.argv.includes('--out')) {
 	const asked = (name) => {
 		const at = process.argv.indexOf(`--${name}`);
 		return at > 0 ? process.argv[at + 1] : undefined;
@@ -321,6 +345,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
 	const root = resolve(asked('root') ?? process.cwd());
 	const outDir = resolve(asked('out') ?? join(root, '.retainnote-cache', 'client'));
 	mkdirSync(outDir, { recursive: true });
-	const built = await buildClient({ root, outDir, stamp: asked('stamp') });
+	const built = await buildClient({ root, outDir, stamp: asked('stamp'), ssrPage: process.argv.includes('--ssr') });
 	console.log(JSON.stringify({ outDir, stamp: built.stamp }));
 }

@@ -1,0 +1,213 @@
+/**
+ * The RetainNote's production server (the bundled Mac app): the same assembly as the dev server
+ * (plugins/retainnote-dev.mjs: its API, the files of articles and 小程序) on a plain HTTP server, serving the
+ * pages built by client-build.mjs (`--ssr` also builds their server rendering into `ssr/render.mjs`, drawn
+ * per request here) — no Vite, no source serving, no hot reload. What that leaves out, against serve.mjs:
+ * the blog's preview server (博客首页: the notes' own astro, not bundled), Vite's dep optimization and
+ * transforms (a plugin written in TypeScript loaded at runtime would need the dev server), and the
+ * project-app dev servers (apps/react-dev.mjs spawns Vite of its own).
+ *
+ *     node src/retainnote/production-serve.mjs [--port 4321] [--host localhost] [--client <built folder>]
+ *
+ * It announces itself in `.retainnote-cache/server.json` exactly as serve.mjs does, so RetainNote.app and
+ * the `retainnote` command find it the same way. Its stdin is RetainNote.app's lifeline pipe when the app
+ * started it (the app passes `--desktop-review`, whose token arrives on that pipe).
+ */
+import { createServer } from 'node:http';
+import { createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, extname, join, resolve, sep } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+import retainnoteDev from '../plugins/retainnote-dev.mjs';
+import { desktopReview as readDesktopReview } from './server/capabilities/desktop-review.mjs';
+import { CLIENT_BASE, CLIENT_TYPES, ClientBuilds, SITE, builtPage } from './client-build.mjs';
+import { PAGES } from './page/page-styles.mjs';
+import { ownEnv } from './server/own-names.mjs';
+import { t } from '@blog/i18n/index.mjs';
+
+/** Where a running RetainNote says where it is (serve.mjs's SERVER_FILE). */
+const SERVER_FILE = join('.retainnote-cache', 'server.json');
+
+/**
+ * Starts the production server at `root` (the bundled RetainNote folder), serving the built pages in
+ * `clientDir` (default the folder client-build filled there, `.retainnote-cache/client`).
+ * Takes the port asked for, or the next one free (as Vite's server did).
+ */
+export async function startProduction({ root = process.cwd(), port = 4321, host = 'localhost', clientDir, desktopReview } = {}) {
+	const folder = clientDir ?? resolve(root, '.retainnote-cache', 'client');
+	const builds = new ClientBuilds({ root, folder, fixed: true });
+	const built = builds.current();
+	if (!built) {
+		throw new Error(t('还没有构建好的页面（{folder}）：先运行 node src/retainnote/client-build.mjs --ssr --out 把它建出来', { folder }));
+	}
+	const render = await import(pathToFileURL(join(folder, 'ssr', 'render.mjs')).href);
+	const assetNames = () => {
+		try {
+			return readdirSync(join(folder, 'assets'));
+		} catch {
+			return [];
+		}
+	};
+
+	// The middleware chain, in registration order: the built pages' own first (below), then the assembly's.
+	const stack = [];
+	const use = (mount, fn) => {
+		if (typeof mount === 'function') stack.push({ mount: null, fn: mount });
+		else stack.push({ mount, fn });
+	};
+	const dispatch = (request, response) => {
+		let at = 0;
+		const next = (error) => {
+			if (error) {
+				console.error(error);
+				if (!response.writableEnded) {
+					response.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+					response.end(error instanceof Error ? error.message : String(error));
+				}
+				return;
+			}
+			while (at < stack.length) {
+				const { mount, fn } = stack[at++];
+				const url = request.url ?? '/';
+				if (mount) {
+					if (!url.startsWith(mount)) continue;
+					const rest = url.slice(mount.length) || '/';
+					const inner = (err) => {
+						request.url = url;
+						next(err);
+					};
+					request.url = rest.startsWith('/') ? rest : `/${rest}`;
+					try {
+						const out = fn(request, response, inner);
+						if (out?.catch) out.catch(inner);
+					} catch (caught) {
+						inner(caught);
+					}
+					return;
+				}
+				try {
+					const out = fn(request, response, next);
+					if (out?.catch) out.catch(next);
+				} catch (caught) {
+					next(caught);
+				}
+				return;
+			}
+			if (!response.writableEnded) {
+				response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+				response.end('Not found');
+			}
+		};
+		next();
+	};
+	const httpServer = createServer(dispatch);
+
+	// The built pages' files (each named by what it holds, kept by a device for good), as retainnotePages served them.
+	use(CLIENT_BASE, (request, response, next) => {
+		const file = resolve(folder, `.${decodeURIComponent((request.url ?? '/').split('?', 1)[0])}`);
+		let stats = null;
+		try {
+			stats = file.startsWith(folder + sep) ? statSync(file) : null;
+		} catch {
+			// Not there.
+		}
+		if (!stats?.isFile()) return next();
+		const kept = file.startsWith(join(folder, 'assets') + sep);
+		response.writeHead(200, { 'Content-Type': CLIENT_TYPES[extname(file)] ?? 'application/octet-stream', 'Content-Length': stats.size, 'Cache-Control': kept ? 'public, max-age=31536000, immutable' : 'no-cache' });
+		if (request.method === 'HEAD') return response.end();
+		createReadStream(file).pipe(response);
+	});
+	// The pages themselves, drawn per request from the built rendering bundle.
+	use(async (request, response, next) => {
+		const path = (request.url ?? '/').split('?', 1)[0];
+		if (request.method !== 'GET' && request.method !== 'HEAD') return next();
+		if (path === '/') {
+			response.writeHead(302, { Location: '/retainnote' });
+			return response.end();
+		}
+		const page = path === '/retainnote' || path === '/retainnote/' ? 'renderRetainNotePage' : path === '/retainnote/window' ? 'renderRetainNoteWindow' : null;
+		if (!page) return next();
+		try {
+			const drawn = await render[page]({ root, acceptLanguage: request.headers['accept-language'] ?? null });
+			const name = page === 'renderRetainNotePage' ? 'retainnote' : 'window';
+			const html = builtPage(drawn.html, built.pages[name], { stylesMark: render.STYLES, entry: PAGES[name].entry, assets: assetNames() });
+			response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': Buffer.byteLength(html), 'Cache-Control': 'no-store' });
+			response.end(html);
+		} catch (error) {
+			next(error);
+		}
+	});
+
+	// The assembly (plugins/retainnote-dev.mjs) against a Vite-shaped shim: what it reads of the server is its
+	// root, its logger, its HTTP server (listening/close/upgrade) and one middleware; its watcher and module
+	// graph are only for hot reload, which a built server has none of.
+	const shim = {
+		config: {
+			root,
+			logger: {
+				warn: (...args) => console.warn(...args),
+				info: () => {},
+				error: (...args) => console.error(...args),
+			},
+		},
+		httpServer,
+		middlewares: { use },
+	};
+	const plugin = retainnoteDev({ site: SITE, builds, desktopReview });
+	await plugin.configureServer(shim);
+
+	const listen = (candidate) =>
+		new Promise((resolveListen, reject) => {
+			const onError = (error) => {
+				httpServer.off('listening', onListening);
+				reject(error);
+			};
+			const onListening = () => {
+				httpServer.off('error', onError);
+				resolveListen(candidate);
+			};
+			httpServer.once('error', onError);
+			httpServer.once('listening', onListening);
+			httpServer.listen(candidate, host);
+		});
+	let actual = null;
+	for (let candidate = port; candidate < port + 20 && actual === null; candidate += 1) {
+		try {
+			actual = await listen(candidate);
+		} catch (error) {
+			if (error?.code !== 'EADDRINUSE') throw error;
+		}
+	}
+	if (actual === null) throw new Error(t('端口 {port} 起都被人占了', { port }));
+	const url = `http://${host}:${actual}/`;
+	const told = resolve(root, SERVER_FILE);
+	const forget = () => {
+		try {
+			if (JSON.parse(readFileSync(told, 'utf8')).pid === process.pid) rmSync(told);
+		} catch {
+			// Not there, or another's.
+		}
+	};
+	mkdirSync(dirname(told), { recursive: true });
+	writeFileSync(told, JSON.stringify({ pid: process.pid, url }));
+	process.once('exit', forget);
+	return {
+		server: httpServer,
+		url,
+		close: async () => {
+			forget();
+			await new Promise((done) => httpServer.close(done));
+		},
+	};
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+	const asked = (name) => {
+		const at = process.argv.indexOf(`--${name}`);
+		return at > 0 ? process.argv[at + 1] : undefined;
+	};
+	const desktopReview = process.argv.includes('--desktop-review') ? readDesktopReview(process.stdin) : undefined;
+	const clientDir = asked('client') ?? (ownEnv('CLIENT_DIR') ? resolve(ownEnv('CLIENT_DIR')) : undefined);
+	const { url } = await startProduction({ port: Number(asked('port') ?? process.env.PORT ?? 4321), host: asked('host') ?? 'localhost', desktopReview, clientDir });
+	console.log(`RetainNote: ${url}retainnote`);
+}

@@ -752,10 +752,19 @@ fn start_in(app: &AppHandle, repo: &Path, extra: &[(&str, &str)]) -> Result<DevS
     let _ = fs::rename(&log_path, repo.join(files.previous));
     let log = File::create(&log_path).map_err(|error| format!("没能写 {}：{error}", files.log))?;
     // The RetainNote's own server, announcing itself (its lock file); a version without one, `astro dev`.
-    let program: &[&str] = if files.own {
-        &[SERVE, "--desktop-review"]
+    let program: Vec<&str> = if files.own {
+        // Bundled: the production server bundled to one file (by build.sh), no Vite at runtime. Unbundled: the
+        // dev server of the repository folder, as before.
+        let main = if bundled.is_some() && repo.join("server.mjs").is_file() {
+            "server.mjs"
+        } else if bundled.is_some() {
+            "src/retainnote/production-serve.mjs"
+        } else {
+            SERVE
+        };
+        vec![main, "--desktop-review"]
     } else {
-        &["node_modules/astro/bin/astro.mjs", "dev"]
+        vec!["node_modules/astro/bin/astro.mjs", "dev"]
     };
     let mut child = Command::new(node)
         .args(["--import", LIFELINE])
