@@ -346,16 +346,17 @@ test('the input as OpenChamber\'s: the chips over the input; its footer the pape
 	await openAi(page);
 	const box = pane(page).locator('.ai-composer-box');
 	const top = box.locator('.ai-composer-top');
+	const outerTop = box.locator('.ai-composer-outer-top');
 	const bar = box.locator('.ai-composer-bar');
 	const at = async (selector: string) => (await box.locator(selector).first().boundingBox())!;
-	// Over the input: the article open (a chip). Under it, the footer: the paperclip at its left; AI, model, effort and
-	// 发送 at its right.
-	await expect(top.locator('.ai-article-chip')).toBeVisible();
+	// On the outer layer over the inner box: the article open (a chip). Under it, the footer: the paperclip at its left; AI, model, effort and
+	// 发送 at its right. (The two-layer card, docs/plans/ai-input-seasonal.md.)
+	await expect(outerTop.locator('.ai-article-chip')).toBeVisible();
 	const attach = bar.getByRole('button', { name: '附上文件', exact: true });
 	await expect(attach).toBeVisible();
 	for (const control of ['.ai-agent', '.ai-model', '.ai-effort', '.ai-send']) await expect(bar.locator(control)).toBeVisible();
 	await expect(bar.locator('.ai-agent')).toHaveAttribute('aria-label', 'AI：Claude');
-	expect((await at('.ai-composer-top')).y).toBeLessThan((await at('.ai-input')).y);
+	expect((await at('.ai-composer-outer-top')).y).toBeLessThan((await at('.ai-input')).y);
 	expect((await at('.ai-input')).y).toBeLessThan((await at('.ai-composer-bar')).y);
 	const [agent, model, effort, send] = await Promise.all(['.ai-agent', '.ai-model', '.ai-effort', '.ai-send'].map(at));
 	const clip = (await attach.boundingBox())!;
@@ -363,10 +364,10 @@ test('the input as OpenChamber\'s: the chips over the input; its footer the pape
 	expect(agent.x).toBeLessThan(model.x);
 	expect(model.x).toBeLessThan(effort.x);
 	expect(effort.x + effort.width).toBeLessThan(send.x);
-	// 发送 at the box's right, the paperclip at its left.
+	// 发送 at the inner box's right (the outer card's padding outside it), the paperclip at its left.
 	const whole = (await box.boundingBox())!;
-	expect(whole.x + whole.width - (send.x + send.width)).toBeLessThan(12);
-	expect(clip.x - whole.x).toBeLessThan(16);
+	expect(whole.x + whole.width - (send.x + send.width)).toBeLessThan(20);
+	expect(clip.x - whole.x).toBeLessThan(24);
 
 	// The paperclip: a file chosen, a chip of it in the first row.
 	await box.locator('.ai-attach-file').setInputFiles({ name: 'results.csv', mimeType: 'text/csv', buffer: Buffer.from('a,b\n1,2\n') });

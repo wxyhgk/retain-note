@@ -78,7 +78,7 @@ test('appearance imports old choices once and undo guards the changed field', as
 	await undo(theme.id);
 	await appearanceSettings.set({ textSize: 18 });
 	await assert.rejects(undo(size.id), { statusCode: 409 });
-	assert.deepEqual(await appearanceSettings.shown(), { theme: 'light', textSize: 18, revision: 5 });
+	assert.deepEqual(await appearanceSettings.shown(), { theme: 'light', textSize: 18, seasonalTouch: true, revision: 5 });
 	assert.deepEqual(events.map((value) => value.revision), [1, 2, 3, 4, 5]);
 });
 
@@ -131,19 +131,19 @@ test('[SET-02] an older settings file gets independent field revisions and skips
 	appearanceSettings.subscribe((event) => events.push(event));
 	const theme = await operations.set_theme.execute({ theme: 'dark' });
 	assert.deepEqual(JSON.parse(await readFile(file, 'utf8')).appearance,
-		{ theme: 'dark', textSize: 16, revision: 8, fieldRevisions: { theme: 8, textSize: 7 } });
+		{ theme: 'dark', textSize: 16, seasonalTouch: true, revision: 8, fieldRevisions: { theme: 8, textSize: 7, seasonalTouch: 7 } });
 	assert.deepEqual(await operations.set_theme.execute({ theme: 'dark' }), { changed: false });
 	assert.equal(notices.length, 1);
 	assert.equal(events.length, 1);
 	const size = await operations.set_text_size.execute({ textSize: 18 });
 	await undo(theme.id);
-	assert.deepEqual(await appearanceSettings.shown(), { theme: 'light', textSize: 18, revision: 10 });
+	assert.deepEqual(await appearanceSettings.shown(), { theme: 'light', textSize: 18, seasonalTouch: true, revision: 10 });
 
 	await appearanceSettings.set({ textSize: 20 });
 	await assert.rejects(undo(size.id), { statusCode: 409 });
 	await appearanceSettings.set({ textSize: 18 });
 	await assert.rejects(undo(size.id), { statusCode: 409 });
-	assert.deepEqual(await appearanceSettings.shown(), { theme: 'light', textSize: 18, revision: 12 });
+	assert.deepEqual(await appearanceSettings.shown(), { theme: 'light', textSize: 18, seasonalTouch: true, revision: 12 });
 });
 
 test('[SET-03] failed settings storage has no side effects and a failed notice keeps undo', async (t) => {

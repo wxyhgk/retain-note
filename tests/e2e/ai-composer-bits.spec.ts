@@ -49,6 +49,8 @@ test('a queued word taken out (×) goes back where it was with 撤销, or ⌘Z',
 		await input(page).press('ControlOrMeta+Enter');
 	}
 	const queued = pane(page).locator('.ai-queued-text');
+	// Two or more queued fold under their head row (ai-oc-composer.spec.ts); open it to take one out.
+	await pane(page).locator('.ai-queue-head').click();
 	await expect(queued).toHaveText(['第一句', '第二句']);
 	await pane(page).locator('.ai-queued').first().getByRole('button', { name: '删掉这句' }).click();
 	await expect(queued).toHaveText(['第二句']);
