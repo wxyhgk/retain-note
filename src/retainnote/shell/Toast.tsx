@@ -15,7 +15,7 @@ function Message({ shown }: { shown: ToastShown }) {
 		<div
 			role={shown.error ? 'alert' : 'status'}
 			className={cn(
-				'retainnote-toast fixed bottom-6 left-1/2 z-[60] flex max-w-[min(560px,calc(100vw-32px))] -translate-x-1/2 items-center gap-3.5 rounded-lg px-3.5 py-2 text-(length:--retainnote-fs-caption) leading-normal shadow-lg animate-in fade-in-0 slide-in-from-bottom-2',
+				'retainnote-toast fixed bottom-6 left-1/2 z-[60] flex min-h-10 max-w-[min(560px,calc(100vw-32px))] -translate-x-1/2 items-center gap-3 rounded-md px-3 py-2 text-(length:--retainnote-fs-ui) leading-normal shadow-lg animate-in fade-in-0 slide-in-from-bottom-2',
 				shown.error ? 'is-error bg-destructive text-white' : 'bg-foreground text-background',
 			)}
 		>
