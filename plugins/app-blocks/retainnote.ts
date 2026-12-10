@@ -60,105 +60,120 @@ function pictureFile(data: string, type: string, name: string): File {
 }
 
 export async function apply(ctx: Context): Promise<void> {
-	const listed = await ctx.retainnote.apps.list().catch(() => []);
 	// Blocks changed by their own page (fence, options, state): their preview kept as it is, the frame not loaded again.
 	const changedByPage = new Set<string>();
 	const keyOf = (fence: string, meta: string, state: string) => `${fence}\n${meta}\n${state}`;
 
-	for (const app of listed) {
-		if (app.problem) continue;
-		for (const block of app.blocks ?? []) {
-			const { fence } = block;
-			const description = LanguageDescription.of({ name: fence, load: () => (json ? json.load() : Promise.reject(new Error('no JSON language'))) });
-			const preview = (language: string, _content: string, meta: string): HTMLElement | null => {
-				if (language.toLowerCase() !== fence) return null;
-				const placeholder = document.createElement('figure');
-				placeholder.className = 'app-block-placeholder';
-				placeholder.dataset.appBlock = fence;
-				placeholder.dataset.height = String(blockHeight(meta, block.height));
-				placeholder.style.minHeight = `${placeholder.dataset.height}px`;
-				return placeholder;
-			};
-			/** What the app's page is given of the block the element `holder()` (its frame) is in. */
-			const linkTo = (holder: () => Element): AppBlockLink => {
-				const found = () => {
-					const view = ctx.retainnote.editor.view();
-					const at = view ? blockOf(view, holder()) : null;
-					return view && at ? { view, ...at } : null;
+	type Listed = Awaited<ReturnType<Context['retainnote']['apps']['list']>>;
+	const register = (listed: Listed) => {
+			for (const app of listed) {
+			if (app.problem) continue;
+			for (const block of app.blocks ?? []) {
+				const { fence } = block;
+				const description = LanguageDescription.of({ name: fence, load: () => (json ? json.load() : Promise.reject(new Error('no JSON language'))) });
+				const preview = (language: string, _content: string, meta: string): HTMLElement | null => {
+					if (language.toLowerCase() !== fence) return null;
+					const placeholder = document.createElement('figure');
+					placeholder.className = 'app-block-placeholder';
+					placeholder.dataset.appBlock = fence;
+					placeholder.dataset.height = String(blockHeight(meta, block.height));
+					placeholder.style.minHeight = `${placeholder.dataset.height}px`;
+					return placeholder;
 				};
-				// The state its picture shows, until the next one is kept: that picture let go then.
-				let pictured: string | null = null;
-				const link: AppBlockLink = {
-					state: () => found()?.node.textContent ?? '',
-					meta: () => String(found()?.node.attrs.meta ?? ''),
-					set(state) {
-						const at = found();
-						if (!at || at.node.textContent === state) return;
-						const { view, node, pos } = at;
-						pictured ??= node.textContent;
-						changedByPage.add(keyOf(fence, String(node.attrs.meta ?? ''), state));
-						const from = pos + 1;
-						const to = pos + node.nodeSize - 1;
-						view.dispatch(state ? view.state.tr.replaceWith(from, to, view.state.schema.text(state)) : view.state.tr.delete(from, to));
-					},
-					async picture(data, type) {
-						const slug = ctx.retainnote.shown();
-						if (!slug) throw new Error(t('还没有打开页面'));
-						const state = link.state();
-						const path = picturePath(fence, state, type);
-						await ctx.retainnote.upload(slug, 'assets', pictureFile(data, type, path.slice('assets/'.length)), { replace: true });
-						// The picture of what it held before goes to the trash, unless another block holds that still.
-						const before = pictured;
-						pictured = null;
+				/** What the app's page is given of the block the element `holder()` (its frame) is in. */
+				const linkTo = (holder: () => Element): AppBlockLink => {
+					const found = () => {
 						const view = ctx.retainnote.editor.view();
-						if (before !== null && stateHash(before) !== stateHash(state) && view && !holds(view, fence, before)) {
-							for (const old of picturePaths(fence, before)) await ctx.retainnote.trash(slug, old).catch(() => {});
-						}
-						return path;
-					},
-				};
-				return link;
-			};
-			ctx.blocks.register({
-				name: `app-block-${fence}`,
-				fence,
-				codeBlock: {
-					languages: [description],
-					preview,
-					keep: (language, content, meta) => language.toLowerCase() === fence && changedByPage.delete(keyOf(fence, meta, content)),
-				},
-				observe(root) {
-					const draw = () => {
-						for (const placeholder of root.querySelectorAll<HTMLElement>(`figure.app-block-placeholder[data-app-block="${CSS.escape(fence)}"]`)) {
-							// The link finds its block by the element in it: the frame, once it takes the placeholder's place.
-							let holder: Element = placeholder;
-							const frame = ctx.retainnote.apps.frame(app.id, block.entry, Number(placeholder.dataset.height) || block.height, linkTo(() => holder));
-							placeholder.replaceWith(frame);
-							holder = frame;
-						}
+						const at = view ? blockOf(view, holder()) : null;
+						return view && at ? { view, ...at } : null;
 					};
-					const observer = new MutationObserver(draw);
-					observer.observe(root, { childList: true, subtree: true });
-					draw();
-					return () => observer.disconnect();
-				},
-				menu: {
-					key: `app-block-${fence}`,
-					label: block.title,
-					description: t('小程序「{name}」的块', { name: app.name }),
-					hint: `\`\`\`${fence}`,
-					icon: ICON,
-					keywords: [fence, app.id, app.name],
-					insert(view: EditorView) {
-						const { state } = view;
-						const type = state.schema.nodes.code_block;
-						if (!type) return;
-						const { $from } = state.selection;
-						view.dispatch(state.tr.replaceWith($from.before(), $from.after(), type.create({ language: fence })).scrollIntoView());
-						view.focus();
+					// The state its picture shows, until the next one is kept: that picture let go then.
+					let pictured: string | null = null;
+					const link: AppBlockLink = {
+						state: () => found()?.node.textContent ?? '',
+						meta: () => String(found()?.node.attrs.meta ?? ''),
+						set(state) {
+							const at = found();
+							if (!at || at.node.textContent === state) return;
+							const { view, node, pos } = at;
+							pictured ??= node.textContent;
+							changedByPage.add(keyOf(fence, String(node.attrs.meta ?? ''), state));
+							const from = pos + 1;
+							const to = pos + node.nodeSize - 1;
+							view.dispatch(state ? view.state.tr.replaceWith(from, to, view.state.schema.text(state)) : view.state.tr.delete(from, to));
+						},
+						async picture(data, type) {
+							const slug = ctx.retainnote.shown();
+							if (!slug) throw new Error(t('还没有打开页面'));
+							const state = link.state();
+							const path = picturePath(fence, state, type);
+							await ctx.retainnote.upload(slug, 'assets', pictureFile(data, type, path.slice('assets/'.length)), { replace: true });
+							// The picture of what it held before goes to the trash, unless another block holds that still.
+							const before = pictured;
+							pictured = null;
+							const view = ctx.retainnote.editor.view();
+							if (before !== null && stateHash(before) !== stateHash(state) && view && !holds(view, fence, before)) {
+								for (const old of picturePaths(fence, before)) await ctx.retainnote.trash(slug, old).catch(() => {});
+							}
+							return path;
+						},
+					};
+					return link;
+				};
+				ctx.blocks.register({
+					name: `app-block-${fence}`,
+					fence,
+					codeBlock: {
+						languages: [description],
+						preview,
+						keep: (language, content, meta) => language.toLowerCase() === fence && changedByPage.delete(keyOf(fence, meta, content)),
 					},
-				},
-			} satisfies RetainNoteBlock);
+					observe(root) {
+						const draw = () => {
+							for (const placeholder of root.querySelectorAll<HTMLElement>(`figure.app-block-placeholder[data-app-block="${CSS.escape(fence)}"]`)) {
+								// The link finds its block by the element in it: the frame, once it takes the placeholder's place.
+								let holder: Element = placeholder;
+								const frame = ctx.retainnote.apps.frame(app.id, block.entry, Number(placeholder.dataset.height) || block.height, linkTo(() => holder));
+								placeholder.replaceWith(frame);
+								holder = frame;
+							}
+						};
+						const observer = new MutationObserver(draw);
+						observer.observe(root, { childList: true, subtree: true });
+						draw();
+						return () => observer.disconnect();
+					},
+					menu: {
+						key: `app-block-${fence}`,
+						label: block.title,
+						description: t('小程序「{name}」的块', { name: app.name }),
+						hint: `\`\`\`${fence}`,
+						icon: ICON,
+						keywords: [fence, app.id, app.name],
+						insert(view: EditorView) {
+							const { state } = view;
+							const type = state.schema.nodes.code_block;
+							if (!type) return;
+							const { $from } = state.selection;
+							view.dispatch(state.tr.replaceWith($from.before(), $from.after(), type.create({ language: fence })).scrollIntoView());
+							view.focus();
+						},
+					},
+				} satisfies RetainNoteBlock);
+			}
 		}
+	};
+	// The list asked for at once, but not waited for past a few seconds: the server may still be starting (its
+	// app list waits for its own startup), and a plugin that takes over 10s to start is left out altogether.
+	// Late is better than never: the blocks register when the list lands.
+	const asking = ctx.retainnote.apps.list().catch(() => [] as Listed);
+	const SLOW = Symbol('apps list slow');
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const listed = await Promise.race([asking, new Promise<typeof SLOW>((resolve) => { timer = setTimeout(() => resolve(SLOW), 3000); })]);
+	clearTimeout(timer);
+	if (listed === SLOW) {
+		void asking.then(register);
+		return;
 	}
+	register(listed);
 }
