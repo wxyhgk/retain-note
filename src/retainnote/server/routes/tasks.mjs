@@ -33,8 +33,9 @@ export function taskRoutes(api, { notesRoot, tasks, startupReady, tasksReady = s
 	});
 	api.post('/tasks/:id/cancel', async ({ params }) => { await tasksReady; return { cancelled: tasks.cancel(params.id) }; });
 
+	// Not waited for appsReady: listing is only reads of the apps' manifests, the capabilities sync that
+	// appsReady waits for need not hold it up (a plugin asking at startup would otherwise time out on it).
 	api.get('/apps', async () => {
-		await appsReady;
 		return { apps: [...await miniApps.list(), ...await appPackages.list()] };
 	});
 	// A new app, from a template (新建小程序).
