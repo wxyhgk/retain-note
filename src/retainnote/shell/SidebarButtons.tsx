@@ -15,7 +15,7 @@ import { openCustom, setPinned } from './sidebar-layout';
 /** A row's focus ring (the conversation and folder rows, 对话管理's lines): an inset hairline of the ink. */
 export const FOCUS_RING = 'focus-visible:shadow-[inset_0_0_0_1px_rgb(var(--gray-dark)/0.35)]';
 
-export const ROW = 'group/row h-8 w-full justify-start gap-2 rounded-sm px-2 has-[>svg]:px-2 text-(length:--retainnote-fs-ui) font-normal text-foreground hover:bg-(--retainnote-hover) aria-pressed:bg-accent aria-pressed:text-accent-foreground aria-selected:bg-accent aria-selected:text-accent-foreground';
+export const ROW = 'group/row h-[30px] w-full justify-start gap-2 rounded-sm px-2 has-[>svg]:px-2 text-(length:--retainnote-fs-ui) font-normal text-foreground hover:bg-(--retainnote-hover) aria-pressed:bg-accent aria-pressed:text-accent-foreground aria-selected:bg-accent aria-selected:text-accent-foreground';
 
 export function Item({ icon: Icon, href, count, end, children, className, ...props }: { icon: LucideIcon; href?: string; count?: number; end?: ReactNode; children: ReactNode } & ComponentProps<'button'>) {
 	const look = cn(ROW, className);

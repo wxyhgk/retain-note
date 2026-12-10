@@ -288,7 +288,7 @@
 
 /* A row opened beside the table (DatabasePeek.tsx), as Notion's side peek: over the right of the window, its title,
  * its values (changed as in the table), its text as the page shows it. */
-.db.db-peek { position: fixed; top: 45px; right: 0; bottom: 0; z-index: 60; display: flex; flex-direction: column; width: min(560px, 50vw); border-left: 1px solid var(--retainnote-line); background: var(--surface); box-shadow: var(--retainnote-shadow-pop); }
+.db.db-peek { position: fixed; top: 36px; right: 0; bottom: 0; z-index: 60; display: flex; flex-direction: column; width: min(560px, 50vw); border-left: 1px solid var(--retainnote-line); background: var(--surface); box-shadow: var(--retainnote-shadow-pop); }
 .db-peek-backdrop { position: fixed; inset: 0; z-index: 49; background: rgba(0, 0, 0, 0.18); }
 .db.db-peek.is-centered { top: 6vh; right: auto; bottom: 6vh; left: 50%; width: min(720px, calc(100vw - 32px)); border: 1px solid transparent; border-radius: var(--retainnote-radius-xl); translate: -50% 0; }
 .db-peek .db-peek-bar { position: relative; display: flex; flex: none; align-items: center; gap: 2px; height: 44px; padding: 0 10px; }
