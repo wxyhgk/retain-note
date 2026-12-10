@@ -49,11 +49,11 @@
 .db .db-search input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; outline: none; color: rgb(var(--black)); font-size: var(--retainnote-fs-body); }
 .db .db-search-clear { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; }
 .db .db-search-clear svg { width: 12px; height: 12px; }
-.db .db-new { display: flex; height: 28px; margin-left: 6px; overflow: hidden; border-radius: var(--retainnote-radius-md); background: var(--accent); color: var(--on-accent); }
-.db .db-new-main { padding: 0 10px; color: var(--on-accent); font-size: var(--retainnote-fs-body); font-weight: 500; }
-.db .db-new-more { display: grid; place-items: center; width: 24px; border-left: 1px solid color-mix(in srgb, var(--on-accent) 25%, transparent); color: var(--on-accent); }
+.db .db-new { display: flex; height: 28px; margin-left: 6px; overflow: hidden; border-radius: var(--retainnote-radius-sm); background: #2383e2; color: #fff; }
+.db .db-new-main { padding: 0 10px; color: #fff; font-size: var(--retainnote-fs-body); font-weight: 500; }
+.db .db-new-more { display: grid; place-items: center; width: 24px; border-left: 1px solid color-mix(in srgb, #fff 25%, transparent); color: #fff; }
 .db .db-new-more svg { width: 14px; height: 14px; }
-.db .db-new button:hover { background: color-mix(in srgb, var(--on-accent) 12%, transparent); }
+.db .db-new button:hover { background: #0077d4; }
 
 /* The rows chosen by their boxes: how many, what can be done to them all. */
 .db .db-chosen { display: flex; align-items: center; gap: 4px; padding: 6px 0; }
@@ -139,10 +139,10 @@
 .db .db-cell-field.is-number { text-align: right; font-variant-numeric: tabular-nums; }
 .db .db-td-title .db-cell-field { min-width: 100%; font-weight: 500; }
 
-/* A box: ticked, black with a white tick. */
-:is(.db, .db-pop) .db-check { display: grid; flex: none; place-items: center; width: 16px; height: 16px; border: 1.5px solid rgba(var(--gray), 0.7); border-radius: var(--retainnote-radius-xs); color: var(--on-accent); font-size: 10px; line-height: 1; transition: background var(--retainnote-dur-fast); }
+/* A box: ticked, blue with a white tick, as Notion's. */
+:is(.db, .db-pop) .db-check { display: grid; flex: none; place-items: center; width: 16px; height: 16px; border: 1px solid color-mix(in srgb, rgb(var(--black)) 19%, transparent); border-radius: 3px; color: #fff; font-size: 10px; line-height: 1; transition: background var(--retainnote-dur-fast); }
 :is(.db, .db-pop) .db-check svg { width: 12px; height: 12px; stroke-width: 3; }
-:is(.db, .db-pop) .db-check.is-checked { border-color: var(--accent); background: var(--accent); }
+:is(.db, .db-pop) .db-check.is-checked { border-color: #2783de; background: #2783de; }
 :is(.db, .db-pop) .db-check.is-small { width: 15px; height: 15px; }
 .db .db-check:hover:not(.is-checked) { background: var(--retainnote-hover); }
 
