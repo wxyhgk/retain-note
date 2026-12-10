@@ -4,13 +4,13 @@ import { cn } from "@retainnote/lib/utils"
 import { Slot } from "radix-ui"
 
 /**
- * shadcn/ui's Button, on design.css's scale: a control's corner (8), the interface's size (13; 12 for the smallest),
- * controls 24/28/32 high, the ink's fills for hover (-hover) and press (-pressed), lines of the ink, no shadow (a
- * shadow is a pop-up's). Only colours, its ring and opacity move, quickly (-fast), not `all` (as codeg's and Open
- * Vetta's: a size or a padding that changes is there at once).
+ * shadcn/ui's Button, on design.css's scale and Notion's sizes: a control's corner (6), the interface's size (14; 12
+ * for the smallest), controls 24/28/32 high, the ink's fills for hover (-hover) and press (-pressed), lines of the
+ * ink, no shadow (a shadow is a pop-up's). Only colours, its ring and opacity move, quickly (-fast), not `all` (as
+ * codeg's and Open Vetta's: a size or a padding that changes is there at once).
  */
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-(length:--retainnote-fs-ui) font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow,opacity] duration-(--retainnote-dur-fast) ease-(--retainnote-ease) outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-(--retainnote-icon-md)",
+  "inline-flex shrink-0 items-center justify-center gap-2 rounded-sm text-(length:--retainnote-fs-body) font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow,opacity] duration-(--retainnote-dur-fast) ease-(--retainnote-ease) outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-(--retainnote-icon-md)",
   {
     variants: {
       variant: {
@@ -26,10 +26,10 @@ const buttonVariants = cva(
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
-        default: "h-8 px-3",
+        default: "h-7 px-2",
         xs: "h-6 gap-1 px-2 text-(length:--retainnote-fs-caption) [&_svg:not([class*='size-'])]:size-3",
-        sm: "h-7 gap-1.5 px-2.5",
-        lg: "h-9 px-4",
+        sm: "h-6 gap-1.5 px-1.5",
+        lg: "h-8 px-3",
         icon: "size-8",
         "icon-xs": "size-6 [&_svg:not([class*='size-'])]:size-(--retainnote-icon-sm)",
         "icon-sm": "size-7",
