@@ -165,25 +165,28 @@ export async function stageBundled({ repo, resourcesDir }) {
 	cpSync(term, join(stage, 'tools', 'retainnote-terminal', 'target', 'release', termName));
 	// The built pages (SSR bundle for the production server).
 	run(process.execPath, [join(repo, 'src', 'retainnote', 'client-build.mjs'), '--ssr', '--out', join(stage, 'client')], { cwd: repo });
-	// The server itself, bundled to one file: no Vite, no source serving at runtime. What stays external
-	// is what the bundle cannot carry: native modules, asset-carrying packages, agent adapters.
-	// The esbuild binary lives in its platform package (@esbuild/<os>-<arch>/esbuild[.exe]);
-	// node_modules/esbuild/bin/esbuild is only guaranteed on POSIX. Run the real binary directly.
-	const esbuildName = process.platform === 'win32' ? 'esbuild.exe' : 'esbuild';
-	const esbuildPlatformPackage = `@esbuild/${process.platform === 'darwin' ? 'darwin' : process.platform}-${process.arch}`;
-	run(join(repo, 'node_modules', ...(esbuildPlatformPackage.split('/')), esbuildName), [
-		join(repo, 'src', 'retainnote', 'production-serve.mjs'),
-		'--bundle', '--platform=node', '--format=esm', '--target=node22',
-		'--banner:js=import { createRequire as __bundleCreateRequire } from \'node:module\'; const require = __bundleCreateRequire(import.meta.url);',
-		'--external:sharp', '--external:@img/*', '--external:@earendil-works/*', '--external:@agentclientprotocol/*',
-		'--external:@anthropic-ai/*', '--external:@google/*', '--external:mermaid', '--external:jsdom', '--external:cytoscape',
-		'--external:cytoscape-fcose', '--external:elkjs', '--external:@rdkit/*', '--external:katex', '--external:fsevents',
-		'--external:astro', '--external:astro/*', '--external:@astrojs/*', '--external:vite', '--external:@vitejs/*',
-		'--external:tailwindcss', '--external:@tailwindcss/*', '--external:lightningcss', '--external:lightningcss-darwin-arm64',
-		'--external:lightningcss-win32-x64-msvc', '--external:lightningcss-linux-x64-gnu', '--external:rolldown', '--external:@rolldown/*', '--external:framer-motion',
-		'--external:playwright', '--external:playwright-core', '--external:chromium-bidi', '--external:puppeteer-core',
-		`--outfile=${join(stage, 'server.mjs')}`,
-	], { cwd: repo });
+	// The server itself, bundled to one file through esbuild's JS API (its platform binary is its
+	// own affair to find): no Vite, no source serving at runtime. What stays external is what the
+	// bundle cannot carry: native modules, asset-carrying packages, agent adapters.
+	const esbuild = await import('esbuild');
+	await esbuild.build({
+		entryPoints: [join(repo, 'src', 'retainnote', 'production-serve.mjs')],
+		bundle: true,
+		platform: 'node',
+		format: 'esm',
+		target: 'node22',
+		banner: { js: "import { createRequire as __bundleCreateRequire } from 'node:module'; const require = __bundleCreateRequire(import.meta.url);" },
+		external: [
+			'sharp', '@img/*', '@earendil-works/*', '@agentclientprotocol/*',
+			'@anthropic-ai/*', '@google/*', 'mermaid', 'jsdom', 'cytoscape',
+			'cytoscape-fcose', 'elkjs', '@rdkit/*', 'katex', 'fsevents',
+			'astro', 'astro/*', '@astrojs/*', 'vite', '@vitejs/*',
+			'tailwindcss', '@tailwindcss/*', 'lightningcss', 'lightningcss-darwin-arm64',
+			'lightningcss-win32-x64-msvc', 'lightningcss-linux-x64-gnu', 'rolldown', '@rolldown/*', 'framer-motion',
+			'playwright', 'playwright-core', 'chromium-bidi', 'puppeteer-core',
+		],
+		outfile: join(stage, 'server.mjs'),
+	});
 	cpSync(join(repo, 'packages', 'ui', 'global.css'), join(stage, 'global.css'));
 	pruneClosure(stage);
 	// A node beside the server, so the app runs with neither the repository nor a system node.
