@@ -356,7 +356,7 @@ export const OPERATIONS = [
 	},
 	{
 		name: 'check_widgets',
-		description: '把页面里的交互模块（```widget）在后台的浏览器里真的运行一遍，和 RetainNote、博客里一样（读文章里的数据文件）：每个模块的报错（errors，line 是模块自己源码的第几行，@file 的就是那个文件的第几行）、控制台里别的错（console）、画出来多高（height）、显示的字（shows.text）、画布几个、其中几个是空的（shows.blankCanvases：一笔没画，多半是脚本在画之前就出错了）、一张截图（picture，png 文件的路径，用读图片的办法看它）。写完或改完交互模块就用它验，不要自己开浏览器、截图、写桩测试；作者说模块空白、不对时也先用它。widget 是第几个（从 1 数），不填就全部。要验按钮、滑块、勾选之后的样子，给 steps（同时给 widget）：加载完后按顺序一步步做，像作者那样点、拖、勾，每步之后告诉你显示的字、这一步新出的错和一张截图；不要为了验某一步去改模块的代码（比如把初始的步数改成 4），用 steps 点过去。', // i18n-ignore: for the AI
+		description: '把页面里的交互模块（```widget）在后台的浏览器里真的运行一遍，和 RetainNote、博客里一样（读文章里的数据文件）：每个模块的报错（errors，line 是模块自己源码的第几行，@file 的就是那个文件的第几行）、控制台里别的错（console）、画出来多高（height）、缩到 320px 宽时横向溢出多少像素（overflow320，有才报）、显示的字（shows.text）、画布几个、其中几个是空的（shows.blankCanvases：一笔没画，多半是脚本在画之前就出错了）、一张截图（picture，png 文件的路径，用读图片的办法看它）。写完或改完交互模块就用它验，不要自己开浏览器、截图、写桩测试；作者说模块空白、不对时也先用它。widget 是第几个（从 1 数），不填就全部。要验按钮、滑块、勾选之后的样子，给 steps（同时给 widget）：加载完后按顺序一步步做，像作者那样点、拖、勾，每步之后告诉你显示的字、这一步新出的错和一张截图；不要为了验某一步去改模块的代码（比如把初始的步数改成 4），用 steps 点过去。', // i18n-ignore: for the AI
 		input: {
 			type: 'object',
 			properties: {
