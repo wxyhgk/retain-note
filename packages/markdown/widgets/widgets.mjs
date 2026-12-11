@@ -234,7 +234,11 @@ const BRIDGE = `
 	});
 	// What goes wrong in it (a script's error, a promise not caught, a script or picture not loaded): told the page, the
 	// line as the widget's own source counts it (the head put before it taken off).
-	const failed = (message, line, missing) => parent.postMessage({ kind: KIND, type: 'error', message: String(message ?? '').slice(0, 500), line: line > LINES ? line - LINES : null, ...(missing ? { missing } : {}) }, '*');
+	const failed = (message, line, missing) => {
+		// A ResizeObserver loop notice is the browser's, not the widget's failure: not told.
+		if (!missing && String(message ?? '').includes('ResizeObserver loop')) return;
+		parent.postMessage({ kind: KIND, type: 'error', message: String(message ?? '').slice(0, 500), line: line > LINES ? line - LINES : null, ...(missing ? { missing } : {}) }, '*');
+	};
 	addEventListener('error', (event) => {
 		if (event.target !== window && event.target?.src) failed('', 0, String(event.target.src));
 		else failed(event.error?.message ?? event.message, event.filename && !event.filename.startsWith('about:') ? 0 : event.lineno);
