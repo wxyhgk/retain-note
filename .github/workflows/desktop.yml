@@ -36,7 +36,11 @@ jobs:
             target: linux
     runs-on: ${{ matrix.os }}
     steps:
+      # The editor is a fork in third_party/milkdown (submodule): the SSR client build aliases
+      # @milkdown/* to its source, so without it the build falls back to upstream and misses fork exports.
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
       - uses: actions/setup-node@v4
         with:
