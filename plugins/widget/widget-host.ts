@@ -298,6 +298,8 @@ function sayError(frame: HTMLIFrameElement, message: unknown, line: unknown): vo
 
 /** What a frame says it needs (its natural size, from its height messages): the page scales a wider one down to fit. */
 const widgetSizes = new WeakMap<HTMLIFrameElement, { width: number; height: number }>();
+/** What was last applied to a frame: the same again is not applied (the fit itself changes the figure's size). */
+const widgetApplied = new WeakMap<HTMLIFrameElement, { room: number; width: number; height: number }>();
 const widgetFitted = new WeakSet<HTMLElement>();
 const widgetRoom = new ResizeObserver((entries) => {
 	for (const entry of entries) {
@@ -322,6 +324,9 @@ function fitWidget(frame: HTMLIFrameElement): void {
 	const room = figure?.clientWidth ?? frame.parentElement?.clientWidth ?? 0;
 	if (!room) return;
 	const scale = Math.min(1, room / size.width);
+	const applied = widgetApplied.get(frame);
+	if (applied && applied.room === room && applied.width === size.width && applied.height === size.height) return;
+	widgetApplied.set(frame, { room, width: size.width, height: size.height });
 	frame.style.width = `${size.width}px`;
 	frame.style.height = `${size.height}px`;
 	frame.style.transform = scale < 1 ? `scale(${scale})` : '';
@@ -359,7 +364,10 @@ export function connectWidgets(): void {
 			if (!('fills' in frame.dataset)) {
 				const width = typeof data.width === 'number' && Number.isFinite(data.width) ? Math.ceil(data.width) : 0;
 				if (width > 0) {
-					widgetSizes.set(frame, { width, height: Math.max(24, Math.min(4000, Math.ceil(data.height))) });
+					// The natural width is settled by the first say-so: at the width the page then gives it the
+					// widget reflows wider, and taking each new width in would shrink it a step at a time, forever.
+					const known = widgetSizes.get(frame);
+					widgetSizes.set(frame, { width: known?.width || width, height: Math.max(24, Math.min(4000, Math.ceil(data.height))) });
 					fitWidget(frame);
 				} else frame.style.height = `${Math.max(24, Math.min(4000, Math.ceil(data.height)))}px`;
 			}
