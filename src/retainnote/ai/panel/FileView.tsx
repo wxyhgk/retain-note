@@ -42,7 +42,7 @@ const SIDE_BY_SIDE = 760;
 /** Past this many lines, the rest of a file is said, not drawn (the page would crawl). */
 const LINES_SHOWN = 20_000;
 
-type Mode = 'diff' | 'file' | 'drawn' | 'sheet';
+type Mode = 'diff' | 'file' | 'drawn' | 'sheet' | 'preview';
 
 /** A CSV or TSV: shown as a table (its delimiter), or as its text. */
 const delimiterOf = (path: string): string | undefined => (/\.csv$/iu.test(path) ? ',' : /\.tsv$/iu.test(path) ? '\t' : undefined);
@@ -234,6 +234,8 @@ const FileBody = memo(function FileBody({ request, depth, roots }: { request: Fi
 				if (!canDiff && found.kind === 'text' && /\.(?:md|markdown)$/iu.test(found.path) && !request.lines && found.page?.path === 'index.md') setMode('drawn');
 				// A CSV as a table, unless lines were asked for.
 				if (!canDiff && found.kind === 'text' && delimiterOf(found.path) && !request.lines) setMode('sheet');
+				// An HTML file drawn as a page (sandboxed), unless lines were asked for.
+				if (!canDiff && found.kind === 'text' && /\.(?:html?|xhtml)$/iu.test(found.path) && !request.lines) setMode('preview');
 			},
 			(error: unknown) => {
 				if (!live) return;
@@ -268,6 +270,7 @@ const FileBody = memo(function FileBody({ request, depth, roots }: { request: Fi
 	const Icon = iconOf(said, file?.kind ?? null);
 	const page = file?.page ?? null;
 	const markdown = file?.kind === 'text' && /\.(?:md|markdown)$/iu.test(path);
+	const html = file?.kind === 'text' && /\.(?:html?|xhtml)$/iu.test(path);
 	const table = file?.kind === 'text' && Boolean(delimiterOf(path));
 	// A grid or pages: they scroll themselves, filling the body.
 	const fills = (file?.kind === 'office' && file.size <= OFFICE_PREVIEW_LIMIT) || (table && mode === 'sheet');
@@ -288,7 +291,7 @@ const FileBody = memo(function FileBody({ request, depth, roots }: { request: Fi
 	};
 	const reveal = () => void revealChatFile(request.conversation, request.path).catch((error: unknown) => setFailed(error instanceof Error ? error.message : String(error)));
 
-	const modes: Array<{ mode: Mode; label: string }> = [...(canDiff ? [{ mode: 'diff' as const, label: t('改动') }] : []), { mode: 'file', label: canDiff ? t('完整文件') : t('源码') }, ...(markdown ? [{ mode: 'drawn' as const, label: t('渲染') }] : []), ...(table ? [{ mode: 'sheet' as const, label: t('表格') }] : [])];
+	const modes: Array<{ mode: Mode; label: string }> = [...(canDiff ? [{ mode: 'diff' as const, label: t('改动') }] : []), { mode: 'file', label: canDiff ? t('完整文件') : t('源码') }, ...(markdown ? [{ mode: 'drawn' as const, label: t('渲染') }] : []), ...(html ? [{ mode: 'preview' as const, label: t('渲染') }] : []), ...(table ? [{ mode: 'sheet' as const, label: t('表格') }] : [])];
 	return (
 		<div ref={root} className="ai-file-view-inner" tabIndex={-1} onKeyDown={keyDown}>
 			<header className="ai-file-head">
@@ -382,6 +385,13 @@ function FileContent({ file, request, mode, reveal, onFailed }: { file: ChatFile
 	if (file.kind === 'office') return <Office file={file} request={request} reveal={reveal} onFailed={onFailed} />;
 	if (file.kind === 'folder') return <FolderList file={file} request={request} />;
 	if (mode === 'sheet' && delimiterOf(file.path)) return <TableText file={file} request={request} />;
+	if (mode === 'preview' && /\.(?:html?|xhtml)$/iu.test(file.path))
+		return (
+			<>
+				<iframe className="ai-file-html" sandbox="allow-scripts" srcDoc={file.text} title={file.shown} />
+				{file.truncated && <p className="ai-file-note is-foot">{t('只显示了前 {shown}（文件共 {size}）', { shown: fileSize(new TextEncoder().encode(file.text).length), size: fileSize(file.size) })}</p>}
+			</>
+		);
 	if (mode === 'drawn')
 		return (
 			<div className="ai-file-drawn">
