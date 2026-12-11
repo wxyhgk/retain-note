@@ -237,6 +237,9 @@ const BRIDGE = `
 	const failed = (message, line, missing) => {
 		// A ResizeObserver loop notice is the browser's, not the widget's failure: not told.
 		if (!missing && String(message ?? '').includes('ResizeObserver loop')) return;
+		// A bare opaque Script error. (no file, no line: WebKit's face for a cross-origin error, the
+		// ResizeObserver notice among them) says nothing actionable: not told.
+		if (!missing && !line && /^script error\.?$/iu.test(String(message ?? '').trim())) return;
 		parent.postMessage({ kind: KIND, type: 'error', message: String(message ?? '').slice(0, 500), line: line > LINES ? line - LINES : null, ...(missing ? { missing } : {}) }, '*');
 	};
 	addEventListener('error', (event) => {

@@ -100,6 +100,43 @@ test('what goes wrong in a widget is said under it, with its line; started again
 	await expect(said).toHaveCount(0);
 });
 
+test('a fluid canvas redraws at its shown width (not scaled whole); a fixed-wide widget is scaled whole; a bare Script error. is not told', async ({ page }) => {
+	appendToFixture(
+		'\n```widget title="流式画布"\n<canvas id="c" style="display:block;width:100%;aspect-ratio:2/1"></canvas><p id="mark">x</p><script>function draw(){var c=document.getElementById("c");var w=c.clientWidth||300;var d=window.devicePixelRatio||1;c.width=Math.round(w*d);c.height=Math.round(w*d/2);c.getContext("2d").fillRect(0,0,c.width,c.height);} new ResizeObserver(draw).observe(document.getElementById("c")); draw();</script>\n```\n',
+	);
+	appendToFixture('\n```widget title="固定宽"\n<div id="wide" style="width:900px;height:30px;background:#888">宽</div><script>void 0;</script>\n```\n');
+	await openRetainNote(page);
+	const fluid = editor(page).locator('figure.note-widget').filter({ hasText: '流式画布' });
+	const fixed = editor(page).locator('figure.note-widget').filter({ hasText: '固定宽' });
+	await fluid.scrollIntoViewIfNeeded();
+	const fluidFrame = fluid.locator('iframe.note-widget-frame');
+	const fluidGuest = page.frameLocator('figure.note-widget iframe.note-widget-frame >> nth=-2');
+	const sharpAtShownWidth = async () =>
+		fluidGuest.locator('#c').evaluate((c) => c.width === Math.round(c.clientWidth * (window.devicePixelRatio || 1)) && c.clientWidth > 0);
+	await expect.poll(sharpAtShownWidth).toBe(true);
+	await expect.poll(async () => fluidFrame.evaluate((f) => f.style.transform)).toBe('');
+
+	await fixed.scrollIntoViewIfNeeded();
+	const fixedFrame = fixed.locator('iframe.note-widget-frame');
+	await expect.poll(async () => fixedFrame.evaluate((f) => f.style.transform)).toMatch(/^scale\(/u);
+	const fixedBox = (await fixedFrame.boundingBox())!;
+	const figureBox = (await fixed.boundingBox())!;
+	expect(fixedBox.width).toBeLessThanOrEqual(figureBox.width + 1);
+	expect(fixedBox.width).toBeGreaterThan(figureBox.width * 0.9);
+
+	// Narrower room: the fluid canvas redraws at the new width, still unscaled (not a shrunk bitmap).
+	await page.setViewportSize({ width: 900, height: 900 });
+	await expect.poll(sharpAtShownWidth).toBe(true);
+	await expect.poll(async () => fluidFrame.evaluate((f) => f.style.transform)).toBe('');
+
+	// A bare opaque `Script error.` says nothing: not told. A named error is.
+	await fluidGuest.locator('#mark').evaluate((el) => el.dispatchEvent(new ErrorEvent('error', { message: 'Script error.' })));
+	await page.waitForTimeout(300);
+	await expect(editor(page).locator('.note-widget-error')).toHaveCount(0);
+	await fluidGuest.locator('#mark').evaluate((el) => el.dispatchEvent(new ErrorEvent('error', { message: 'BoomWidget' })));
+	await expect(editor(page).locator('.note-widget-error')).toContainText('BoomWidget');
+});
+
 test('a widget reads only what is published with the article', async ({ page }) => {
 	appendToFixture(
 		'\n```widget\n<p id="out">…</p><script>note.file("ai/notes.md").then(() => { out.textContent = "读到了"; }, (error) => { out.textContent = error.message; });</script>\n```\n',
