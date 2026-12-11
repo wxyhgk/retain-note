@@ -138,7 +138,7 @@ test('消息: a notice told at the Mac comes at once (a message at the bottom, t
 	await expect(page.locator('#open-assistant')).toHaveAttribute('aria-pressed', 'true');
 	const assistantId = (await get(page, 'assistant')).conversation as string;
 	await expect.poll(() => new URL(page.url()).searchParams.get('chat')).toBe(assistantId);
-	await expect(page.locator('#chat-bar-title')).toContainText('助手');
+	await expect(page.locator('#chat-bar-title .ai-title')).toHaveCount(0);
 	const message = view(page).locator('.ai-notified[data-notice="ai-message"]').filter({ hasText: done });
 	await expect(message).toContainText('能垒 12.3 kcal/mol');
 	await expect(message.locator('strong')).toHaveText('12.3');
@@ -205,7 +205,7 @@ test('ordinary AI notices reach QQ and the 助手 page; QQ’s words are said th
 	// Its page shows that QQ is connected, who sent the message, and where the notice went.
 	await page.locator('#open-assistant').click();
 	await expect.poll(() => new URL(page.url()).searchParams.get('chat')).toBe(qqId);
-	await expect(page.locator('#chat-bar-title')).toContainText('助手');
+	await expect(page.locator('#chat-bar-title .ai-title')).toHaveCount(0);
 	await expect(page.locator('#chat-bar-title .ai-assistant-channel[data-channel="qq"]')).toHaveText('QQ 已连接');
 	const first = view(page).locator('.ai-user').first();
 	await expect(first.locator('.ai-bubble')).toHaveText('几块');

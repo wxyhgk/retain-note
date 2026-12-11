@@ -32,15 +32,19 @@ import { ColumnGrips } from './ColumnGrips';
  * The 助手's (common/assistant.ts) title: 助手, and each place it is spoken to from (QQ; Telegram once set up),
  * connected or not, quietly; one not connected opens its settings.
  */
-function AssistantTitle() {
+function AssistantTitle({ inBar = false }: { inBar?: boolean }) {
 	const { channels } = useStore(assistant);
 	// Shown: whether each is connected read anew.
 	useEffect(() => void loadAssistant(), []);
 	return (
 		<>
-			<span className="ai-title" title={t('助手')}>
-				{t('助手')}
-			</span>
+			{/* In the window's bar the name is not written (the author asked for no title text there);
+			    the channels it is spoken to from still show. */}
+			{!inBar && (
+				<span className="ai-title" title={t('助手')}>
+					{t('助手')}
+				</span>
+			)}
 			<span className="ai-assistant-channels">
 				{channels.map((channel) => {
 					const name = channelName(channel.name);
@@ -64,9 +68,11 @@ function AssistantTitle() {
  * The conversation's title (the whole of it on hover), and under it, small and muted, what it runs on (as OpenChamber's
  * header has its session's title over its project).
  */
-function Title({ state }: { state: PanelState }) {
+function Title({ state, inBar = false }: { state: PanelState; inBar?: boolean }) {
 	const { conversation: assistantChat } = useStore(assistant);
-	if (state.conversation && state.conversation.id === assistantChat) return <AssistantTitle />;
+	if (state.conversation && state.conversation.id === assistantChat) return <AssistantTitle inBar={inBar} />;
+	// In the window's bar (whole AI 问答) the conversation's title is not written: the author asked for none there.
+	if (inBar) return null;
 	// One of before being opened, not yet read: not 新对话 meanwhile (its title comes with it).
 	const title = state.conversation?.title || (state.opening ? '' : t('新对话'));
 	return (
@@ -261,7 +267,7 @@ function Actions({ state, actions, whole = false }: { state: PanelState; actions
 }
 
 /** The conversation's title in its slot (`ai.header.title`): drawn as it is unless a plugin or 改装 hid or replaced it. */
-function SlottedTitle({ state }: { state: PanelState }) {
+function SlottedTitle({ state, inBar = false }: { state: PanelState; inBar?: boolean }) {
 	return (
 		<SlotOne
 			slot="ai.panel.header"
@@ -269,7 +275,7 @@ function SlottedTitle({ state }: { state: PanelState }) {
 			props={{ conversation: state.conversation?.id ?? null, title: state.conversation?.title ?? '' }}
 			render={(attrs) => (
 				<span {...attrs} className="retainnote-slot-contents">
-					<Title state={state} />
+					<Title state={state} inBar={inBar} />
 				</span>
 			)}
 			wrap={(drawn) => <span className="ai-title ai-mod-title">{drawn}</span>}
@@ -352,7 +358,7 @@ export function AiPanel({ store, actions, pane }: { store: Store<PanelState>; ac
 					<>
 						{createPortal(
 							<>
-								<SlottedTitle state={state} />
+								<SlottedTitle state={state} inBar />
 								<span ref={setDigestHost} className="ai-digest-host" />
 							</>,
 							bar.title,

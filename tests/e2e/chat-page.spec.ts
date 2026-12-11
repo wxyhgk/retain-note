@@ -106,12 +106,11 @@ test('⤢ in the AI tab: the panel itself whole, in the middle; ⤡ back in the 
 	await expect(page.locator('#side-tab-ai')).toBeHidden();
 	await say(page, '接着说');
 	await expect(side.locator('.ai-message').last()).toHaveText('结论是这样的。');
-	// One bar, the window's, as ChatGPT's and Claude's: the conversation's title in it and the panel's actions; the
-	// panel's own bar not drawn under it.
+	// One bar, the window's, as ChatGPT's and Claude's: no title text in it (the author asked for none there) and
+	// the panel's actions; the panel's own bar not drawn under it.
 	const bar = page.locator('.retainnote-bar');
 	await expect(view(page).locator('.ai-toolbar')).toHaveCount(0);
-	await expect(bar.locator('#chat-bar-title .ai-title')).toHaveText('几块 侧边');
-	await expect(bar.locator('#chat-bar-title .ai-title')).toHaveAttribute('title', '几块 侧边');
+	await expect(bar.locator('#chat-bar-title .ai-title')).toHaveCount(0);
 	await expect(bar.getByText('AI 问答', { exact: true })).toHaveCount(0);
 	for (const name of ['对话记录', '新对话', '更多']) await expect(bar.locator('#chat-bar-actions').getByRole('button', { name, exact: true })).toBeVisible();
 	await expect(bar.getByRole('button', { name: '显示方式' })).toHaveCount(0);
