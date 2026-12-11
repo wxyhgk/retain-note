@@ -75,6 +75,10 @@ body {
 }
 canvas, svg, img, video { max-width: 100%; }
 input, button, select, textarea { font: inherit; color: inherit; accent-color: var(--ink); }
+input[type='range'] { -webkit-appearance: none; appearance: none; height: 4px; border-radius: 999px; background: var(--line); }
+input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); cursor: pointer; }
+input[type='range']::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); cursor: pointer; }
+input[type='range']::-moz-range-track { height: 4px; border-radius: 999px; background: var(--line); }
 button, select {
 	padding: 2px 10px; border: 1px solid var(--line); border-radius: 6px;
 	background: var(--surface); cursor: pointer;
@@ -173,15 +177,21 @@ const BRIDGE = `
 		ask(asked, String(path));
 	});
 	let sent = 0;
+	let sentWidth = 0;
 	// As tall as what it holds (the page around makes it so): no scrollbar of its own, even for a moment; one larger than
-	// the page lets it be, or made to fill a room (shown large), scrolls.
+	// the page lets it be, or made to fill a room (shown large), scrolls. Measured on the body (its scroll size
+	// includes what overflows the root, without the viewport floor the root's own scroll size has), and reported
+	// with its natural width: the page scales a wider widget down to fit rather than cropping it.
 	let fills = false;
 	const tell = () => {
-		const height = Math.ceil(root.getBoundingClientRect().height);
+		const rect = root.getBoundingClientRect();
+		const height = Math.ceil(Math.max(rect.height, document.body?.scrollHeight ?? 0));
+		const width = Math.ceil(Math.max(rect.width, document.body?.scrollWidth ?? 0));
 		root.style.overflowY = fills || height > 4000 ? '' : 'hidden';
-		if (height === sent) return;
+		if (height === sent && width === sentWidth) return;
 		sent = height;
-		parent.postMessage({ kind: KIND, type: 'height', height }, '*');
+		sentWidth = width;
+		parent.postMessage({ kind: KIND, type: 'height', height, width }, '*');
 	};
 	addEventListener('message', (event) => {
 		const data = event.data;
@@ -214,6 +224,7 @@ const BRIDGE = `
 		for (const [name, value] of Object.entries(data.colors ?? {})) root.style.setProperty('--' + name, value);
 		// The page may have come after what was said: say the height again, ask for the files again.
 		sent = 0;
+		sentWidth = 0;
 		for (const [id, { path }] of answers) ask(id, path);
 		if (data.theme !== note.theme) {
 			note.theme = root.dataset.theme = root.style.colorScheme = data.theme;
@@ -514,6 +525,10 @@ const STATIC_STYLE = `
 canvas, svg, img, video { max-width: 100%; }
 a { color: inherit; text-underline-offset: 2px; }
 input, button, select, textarea { font: inherit; color: inherit; accent-color: var(--ink); }
+input[type='range'] { -webkit-appearance: none; appearance: none; height: 4px; border-radius: 999px; background: var(--line); }
+input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); cursor: pointer; }
+input[type='range']::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); cursor: pointer; }
+input[type='range']::-moz-range-track { height: 4px; border-radius: 999px; background: var(--line); }
 button, select {
 	padding: 2px 10px; border: 1px solid var(--line); border-radius: 6px;
 	background: var(--surface); cursor: pointer;
