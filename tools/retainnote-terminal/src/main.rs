@@ -298,7 +298,7 @@ async fn run_shell(socket: WebSocket, ticket: Ticket) -> Result<(), Failure> {
     if page_left {
         // Hang up the shell and everything it started, as closing a terminal window does.
         if let Some(pid) = shell_group {
-            unsafe { libc::killpg(pid as libc::pid_t, libc::SIGHUP) };
+            hangup(pid);
         }
         drop(master);
         let _ = tokio::task::spawn_blocking(move || {
@@ -369,4 +369,16 @@ mod tests {
             assert!(!is_local_origin(origin), "{origin}");
         }
     }
+}
+
+/// Hangs up the shell (and what it started), as closing a terminal window does: SIGHUP to its process
+/// group on Unix; on Windows there are no signals to send the group, so the tree is terminated.
+#[cfg(unix)]
+fn hangup(pid: u32) {
+    unsafe { libc::killpg(pid as libc::pid_t, libc::SIGHUP) };
+}
+
+#[cfg(not(unix))]
+fn hangup(pid: u32) {
+    let _ = std::process::Command::new("taskkill").args(["/PID", &pid.to_string(), "/T", "/F"]).status();
 }
