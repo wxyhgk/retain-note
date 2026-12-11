@@ -9,6 +9,7 @@ import { AgentLogo } from '../logos/AgentLogo';
 import { ItemsContext, Markdown, relativeTo, useItems, useTeam } from './item-base';
 import { lasted } from './tool-words';
 import { spentDetail, spentWords, statusOf, stepShown, TroubleSaid, useNow } from './TeamCard';
+import { ActivityGlyph } from './activity/activity-glyph';
 import { byAuthor, delegationTrouble, firstTryOf, isActive, isWaiting, latestTries, type TeamTrouble } from './team';
 import { MAIN_TAB } from './turn-layout';
 
@@ -174,7 +175,7 @@ function AlsoAnswer({ turn, record, mainName, said }: { turn: string; record: De
 				<p className="ai-also-writing">
 					{stepNow ? (
 						<>
-							<stepNow.icon aria-hidden />
+							{stepNow.glyph ? <span className="ai-step-glyph"><ActivityGlyph kind={stepNow.glyph} /></span> : <stepNow.icon aria-hidden />}
 							<span className="ai-also-step">{stepNow.words}</span>
 						</>
 					) : (

@@ -294,7 +294,7 @@ function StepView({ step, last, live }: { step: ActivityStep; last: boolean; liv
 				props={{ conversation: conversation?.id ?? null, tool, title: step.item.title, status: step.tool.status, input: step.item.rawInput, output: toolText(step.item) }}
 				render={() => <ToolStepRow step={step} />}
 				wrap={(drawn) => (
-					<HostedRow stepKey={step.key} icon={toolIcon(step.tool)} status={step.tool.status} kindLabel={kindText(step.tool.kind)} kind="mod-step">
+					<HostedRow stepKey={step.key} icon={toolIcon(step.tool)} status={step.tool.status} kindLabel={kindText(step.tool.kind)} kind="mod-step" glyphKind={step.tool.kind}>
 						<div className="ai-mod-step" data-slot="ai.step" data-tool={tool}>
 							{drawn}
 						</div>

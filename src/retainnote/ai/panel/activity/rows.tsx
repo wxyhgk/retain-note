@@ -15,6 +15,7 @@ import { CopyAction, DetailBox, ResultBody } from './detail-box';
 import { useDisclosure } from './disclosure-store';
 import { commandsVerdict, isFailureStatus, isLiveStatus, thoughtBodyWithoutTitle, thoughtShown, thoughtTitle, type ActivityStep, type StepStatus } from './model';
 import { BusyDots, RailIcon } from './rail-icon';
+import { runningGlyph } from './activity-glyph';
 import { GROUP_ICON, kindText, PLAN_ICON, statusText, THOUGHT_ICON, ToolFigure, toolIcon } from './step-visuals';
 import { formatClock, LIVE_CLOCK_AFTER_MS, useLiveElapsed } from './use-live-elapsed';
 import { elapsedLabel } from './activity-header';
@@ -106,7 +107,7 @@ export const ThoughtRow = memo(function ThoughtRow({ step, last }: { step: Activ
 			status={status}
 			className={cn('ai-thought', open && 'is-open', streaming && 'is-going')}
 			attributes={{ 'data-thought': item.id, 'data-kind': 'thought' }}
-			marker={<RailIcon icon={THOUGHT_ICON} status={status} label={`${kindText('thought')}, ${statusText(status)}`} />}
+			marker={<RailIcon icon={THOUGHT_ICON} glyph={runningGlyph('thought', status)} status={status} label={`${kindText('thought')}, ${statusText(status)}`} />}
 			expandable={body.length > 0}
 			expanded={open}
 			onExpandedChange={setOpen}
@@ -134,11 +135,11 @@ export const ThoughtRow = memo(function ThoughtRow({ step, last }: { step: Activ
 /* ---- Cards on the rail, words between the steps ---- */
 
 /** A step whose body is a card of its own (subagents, a question, a leave waiting): its icon at its left, the card beside it. */
-export const HostedRow = memo(function HostedRow({ stepKey, icon, status, kindLabel, inset = true, children, kind }: { stepKey: string; icon: LucideIcon; status: StepStatus; kindLabel: string; inset?: boolean; children: ReactNode; kind?: string }) {
+export const HostedRow = memo(function HostedRow({ stepKey, icon, status, kindLabel, inset = true, children, kind, glyphKind }: { stepKey: string; icon: LucideIcon; status: StepStatus; kindLabel: string; inset?: boolean; children: ReactNode; kind?: string; glyphKind?: string }) {
 	return (
 		<li className="activity-item is-hosted" data-marker="ring" data-status={status} data-step-key={stepKey} data-kind={kind} data-body="">
 			<span className="activity-marker">
-				<RailIcon icon={icon} status={status} label={`${kindLabel}, ${statusText(status)}`} />
+				<RailIcon icon={icon} glyph={glyphKind !== undefined ? runningGlyph(glyphKind, status) : undefined} status={status} label={`${kindLabel}, ${statusText(status)}`} />
 			</span>
 			<div className={cn('activity-hosted', inset && 'is-inset')}>{children}</div>
 		</li>
@@ -181,7 +182,7 @@ export const ExploreRow = memo(function ExploreRow({ step, standalone = false }:
 			status={tool.status}
 			variant={standalone ? 'main' : 'child'}
 			attributes={{ 'data-kind': item.toolKind, 'data-tool': item.id }}
-			marker={<RailIcon icon={toolIcon(tool)} status={tool.status} size={standalone ? 'md' : 'sm'} label={`${kindText(tool.kind)}, ${statusText(tool.status)}`} />}
+			marker={<RailIcon icon={toolIcon(tool)} glyph={runningGlyph(tool.kind, tool.status)} status={tool.status} size={standalone ? 'md' : 'sm'} label={`${kindText(tool.kind)}, ${statusText(tool.status)}`} />}
 			expandable={expandable}
 			expanded={open}
 			onExpandedChange={setOpen}
@@ -259,7 +260,7 @@ export const ExploreGroupRow = memo(function ExploreGroupRow({ groupKey, steps, 
 			stepKey={groupKey}
 			status={status}
 			attributes={{ 'data-kind': 'explore', 'data-group': '' }}
-			marker={<RailIcon icon={GROUP_ICON} status={status} label={`${kindText('explore')}, ${statusText(status)}`} />}
+			marker={<RailIcon icon={GROUP_ICON} glyph={runningGlyph('explore', status)} status={status} label={`${kindText('explore')}, ${statusText(status)}`} />}
 			expandable
 			expanded={open}
 			onExpandedChange={setOpen}
@@ -354,7 +355,7 @@ export const CommandRow = memo(function CommandRow({ step, inGroup = false }: { 
 			status={tool.status}
 			variant={inGroup ? 'child' : 'main'}
 			attributes={{ 'data-kind': 'execute', 'data-tool': item.id }}
-			marker={<RailIcon icon={toolIcon(tool)} status={tool.status} size={inGroup ? 'sm' : 'md'} label={`${kindText('command')}, ${statusText(tool.status, tool.exit)}`} />}
+			marker={<RailIcon icon={toolIcon(tool)} glyph={runningGlyph('command', tool.status)} status={tool.status} size={inGroup ? 'sm' : 'md'} label={`${kindText('command')}, ${statusText(tool.status, tool.exit)}`} />}
 			expandable
 			expanded={open}
 			onExpandedChange={setOpen}
@@ -413,7 +414,7 @@ export const CommandGroupRow = memo(function CommandGroupRow({ groupKey, steps, 
 			stepKey={groupKey}
 			status={status}
 			attributes={{ 'data-kind': 'commands', 'data-group': '' }}
-			marker={<RailIcon icon={GROUP_ICON} status={status} label={`${kindText('command')}, ${statusText(status)}`} />}
+			marker={<RailIcon icon={GROUP_ICON} glyph={runningGlyph('command', status)} status={status} label={`${kindText('command')}, ${statusText(status)}`} />}
 			expandable
 			expanded={open}
 			onExpandedChange={setOpen}
@@ -488,7 +489,7 @@ export const EditRow = memo(function EditRow({ step }: { step: ToolStep }) {
 			stepKey={step.key}
 			status={tool.status}
 			attributes={{ 'data-kind': item.toolKind, 'data-tool': item.id }}
-			marker={<RailIcon icon={toolIcon(tool)} status={tool.status} label={`${kindText('edit')}, ${statusText(tool.status)}`} />}
+			marker={<RailIcon icon={toolIcon(tool)} glyph={runningGlyph(tool.kind, tool.status)} status={tool.status} label={`${kindText('edit')}, ${statusText(tool.status)}`} />}
 			expandable={diffs.length > 0 || Boolean(errorText.trim())}
 			expanded={open}
 			onExpandedChange={setOpen}
@@ -542,7 +543,7 @@ export const GenericRow = memo(function GenericRow({ step }: { step: ToolStep })
 			stepKey={step.key}
 			status={tool.status}
 			attributes={{ 'data-kind': item.toolKind, 'data-tool': item.id }}
-			marker={<RailIcon icon={toolIcon(tool)} status={tool.status} label={`${kindText(tool.kind)}, ${statusText(tool.status)}`} />}
+			marker={<RailIcon icon={toolIcon(tool)} glyph={runningGlyph(tool.kind, tool.status)} status={tool.status} label={`${kindText(tool.kind)}, ${statusText(tool.status)}`} />}
 			expandable={Boolean(args) || Boolean(result.trim())}
 			expanded={open}
 			onExpandedChange={setOpen}
@@ -593,7 +594,7 @@ export const PlanRow = memo(function PlanRow({ step, writing }: { step: Activity
 			stepKey={step.key}
 			status={status}
 			attributes={{ 'data-kind': 'plan' }}
-			marker={<RailIcon icon={PLAN_ICON} status={status} label={`${kindText('plan')}, ${statusText(status)}`} />}
+			marker={<RailIcon icon={PLAN_ICON} glyph={runningGlyph('plan', status)} status={status} label={`${kindText('plan')}, ${statusText(status)}`} />}
 			expandable
 			expanded={open}
 			onExpandedChange={setOpen}
@@ -616,7 +617,7 @@ export const PlanRow = memo(function PlanRow({ step, writing }: { step: Activity
 /** Subagents a tool call runs, hosted on the rail as the card they are (RetainNote's Subagents). */
 export function SubagentsRow({ step }: { step: ToolStep }) {
 	return (
-		<HostedRow stepKey={step.key} icon={toolIcon(step.tool)} status={step.tool.status} kindLabel={kindText('subagents')} kind="subagents">
+		<HostedRow stepKey={step.key} icon={toolIcon(step.tool)} status={step.tool.status} kindLabel={kindText('subagents')} kind="subagents" glyphKind="subagents">
 			<Subagents item={step.item} />
 		</HostedRow>
 	);

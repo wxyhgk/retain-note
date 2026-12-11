@@ -1267,6 +1267,38 @@ html[data-theme='dark'] .agent-logo-dark + .agent-logo-light { display: none; }
 .rail-icon[data-status='cancelled'] > .rail-glyph { opacity: 0.6; }
 .rail-icon[data-status='awaiting'] > .rail-glyph { color: var(--warning); }
 .rail-icon[data-status='failed'] > .rail-glyph { color: var(--danger); }
+/* A running step's working glyph (activity/activity-glyph.tsx): dots, a quill and a waiting target, redrawn
+   in the rows' ink; the rail's 14px box gives it its size (the running pill wraps it the same). */
+.ai-glyph { display: inline-flex; align-items: center; justify-content: center; width: 100%; height: 100%; color: var(--oc-tools-icon); }
+.rail-icon[data-status='awaiting'] .ai-glyph { color: var(--warning); }
+.ai-glyph-dots { display: grid; grid-auto-flow: column; align-items: center; gap: 2px; }
+.ai-glyph-dots i { display: block; width: 3px; height: 3px; border-radius: 50%; background: currentColor; }
+.ai-glyph[data-glyph='code'] .ai-glyph-dots { grid-template-columns: repeat(2, 3px); grid-auto-flow: row; }
+.ai-glyph[data-glyph='default'] .ai-glyph-dots i { animation: aiGlyphPulse 1.3s ease-in-out infinite; }
+.ai-glyph[data-glyph='think'] .ai-glyph-dots i { animation: aiGlyphWave 1.15s ease-in-out infinite; }
+.ai-glyph[data-glyph='think'] .ai-glyph-dots i:nth-child(2) { animation-delay: 0.15s; }
+.ai-glyph[data-glyph='think'] .ai-glyph-dots i:nth-child(3) { animation-delay: 0.3s; }
+.ai-glyph[data-glyph='read'] .ai-glyph-dots i, .ai-glyph[data-glyph='search'] .ai-glyph-dots i { animation: aiGlyphMarch 1s ease-in-out infinite; }
+.ai-glyph[data-glyph='read'] .ai-glyph-dots i:nth-child(2), .ai-glyph[data-glyph='search'] .ai-glyph-dots i:nth-child(2) { animation-delay: 0.25s; }
+.ai-glyph[data-glyph='read'] .ai-glyph-dots i:nth-child(3), .ai-glyph[data-glyph='search'] .ai-glyph-dots i:nth-child(3) { animation-delay: 0.5s; }
+.ai-glyph[data-glyph='search'] .ai-glyph-dots i { animation-direction: reverse; }
+.ai-glyph[data-glyph='code'] .ai-glyph-dots i { animation: aiGlyphPulse 1.2s ease-in-out infinite; }
+.ai-glyph[data-glyph='code'] .ai-glyph-dots i:nth-child(2) { animation-delay: 0.25s; }
+.ai-glyph[data-glyph='code'] .ai-glyph-dots i:nth-child(3) { animation-delay: 0.5s; }
+.ai-glyph[data-glyph='code'] .ai-glyph-dots i:nth-child(4) { animation-delay: 0.75s; }
+.ai-glyph-quill { width: 13px; height: 13px; transform-origin: 25% 80%; animation: aiGlyphQuill 1.5s ease-in-out infinite; }
+.ai-glyph-target { position: relative; width: 13px; height: 13px; }
+.ai-glyph-target i { position: absolute; display: block; border: 1.5px solid currentColor; border-radius: 50%; animation: aiGlyphTarget 1.6s ease-in-out infinite; }
+.ai-glyph-target i:first-child { inset: 0; }
+.ai-glyph-target i:nth-child(2) { inset: 3.5px; animation-delay: 0.3s; }
+.ai-glyph-target b { position: absolute; inset: 5px; border-radius: 50%; background: currentColor; }
+@keyframes aiGlyphPulse { 0%, 100% { transform: scale(0.55); opacity: 0.45; } 50% { transform: scale(1); opacity: 1; } }
+@keyframes aiGlyphWave { 0%, 100% { transform: translateY(0); opacity: 0.5; } 35% { transform: translateY(-1.5px); opacity: 1; } }
+@keyframes aiGlyphMarch { 0%, 100% { transform: translateX(-1px); opacity: 0.35; } 50% { transform: translateX(1px); opacity: 1; } }
+@keyframes aiGlyphQuill { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(5deg) translate(1px, -1px); } }
+@keyframes aiGlyphTarget { 0%, 100% { transform: scale(0.82); opacity: 0.55; } 50% { transform: scale(1); opacity: 1; } }
+.ai-step-glyph, .ai-running-glyph { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 14px; height: 14px; }
+@media (prefers-reduced-motion: reduce) { .ai-glyph, .ai-glyph *, .ai-glyph-quill { animation: none !important; } }
 .activity-chevron { position: absolute; top: var(--retainnote-sp-3); left: 0; width: var(--retainnote-sp-14); height: var(--retainnote-sp-14); color: var(--oc-tools-icon); opacity: 0; transition: opacity var(--retainnote-dur-fast) var(--retainnote-ease); }
 .activity-chevron.is-open { transform: rotate(90deg); }
 .activity-marker.is-open > .rail-icon { opacity: 0; }

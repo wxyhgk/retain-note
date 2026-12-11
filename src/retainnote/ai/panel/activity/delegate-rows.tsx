@@ -16,6 +16,7 @@ import { DetailBox } from './detail-box';
 import { useDisclosure } from './disclosure-store';
 import { isLiveStatus, type ActivityStep, type DelegationShown, type StepStatus } from './model';
 import { RailIcon } from './rail-icon';
+import { ActivityGlyph, runningGlyph } from './activity-glyph';
 import { DELEGATE_ICON, kindText, statusText, ToolFigure } from './step-visuals';
 
 /**
@@ -74,7 +75,7 @@ export const DelegateRow = memo(function DelegateRow({ step, inGroup = false }: 
 			variant={inGroup ? 'child' : 'main'}
 			className="ai-delegate"
 			attributes={{ 'data-kind': 'delegate', 'data-delegation': record.id, 'data-task': task, 'data-trouble': trouble?.kind, 'data-file-of': child ?? undefined, 'data-agent': record.agentId }}
-			marker={<RailIcon icon={DELEGATE_ICON} status={status} size={inGroup ? 'sm' : 'md'} label={`${kindText('delegate')}, ${statusText(status)}`} />}
+			marker={<RailIcon icon={DELEGATE_ICON} glyph={runningGlyph('delegate', status)} status={status} size={inGroup ? 'sm' : 'md'} label={`${kindText('delegate')}, ${statusText(status)}`} />}
 			expandable
 			expanded={open}
 			onExpandedChange={setOpen}
@@ -222,7 +223,7 @@ function DelegateNow({ record, task, trouble, retrying, doing, stepNow, billing 
 		<div className="ai-delegate-now">
 			{stepNow ? (
 				<span className="ai-delegate-step" title={stepNow.words}>
-					<stepNow.icon aria-hidden />
+					{stepNow.glyph ? <span className="ai-step-glyph"><ActivityGlyph kind={stepNow.glyph} /></span> : <stepNow.icon aria-hidden />}
 					<span className="ai-delegate-step-words">{stepNow.words}</span>
 				</span>
 			) : isActive(record) ? (
@@ -264,7 +265,7 @@ export const DelegateGroupRow = memo(function DelegateGroupRow({ groupKey, steps
 			status={status}
 			className="ai-delegate-group"
 			attributes={{ 'data-kind': 'delegates', 'data-group': '', 'data-all-done': counts.done === counts.total ? '' : undefined }}
-			marker={<RailIcon icon={DELEGATE_ICON} status={status} label={`${kindText('delegate')}, ${statusText(status)}`} />}
+			marker={<RailIcon icon={DELEGATE_ICON} glyph={runningGlyph('delegate', status)} status={status} label={`${kindText('delegate')}, ${statusText(status)}`} />}
 			expandable
 			expanded={open}
 			onExpandedChange={setOpen}
