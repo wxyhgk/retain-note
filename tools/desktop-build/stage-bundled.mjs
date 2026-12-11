@@ -167,8 +167,11 @@ export async function stageBundled({ repo, resourcesDir }) {
 	run(process.execPath, [join(repo, 'src', 'retainnote', 'client-build.mjs'), '--ssr', '--out', join(stage, 'client')], { cwd: repo });
 	// The server itself, bundled to one file: no Vite, no source serving at runtime. What stays external
 	// is what the bundle cannot carry: native modules, asset-carrying packages, agent adapters.
-	// bin/esbuild is the native binary itself (not a JS shim): run it directly.
-	run(join(repo, 'node_modules', 'esbuild', 'bin', process.platform === 'win32' ? 'esbuild.exe' : 'esbuild'), [
+	// The esbuild binary lives in its platform package (@esbuild/<os>-<arch>/esbuild[.exe]);
+	// node_modules/esbuild/bin/esbuild is only guaranteed on POSIX. Run the real binary directly.
+	const esbuildName = process.platform === 'win32' ? 'esbuild.exe' : 'esbuild';
+	const esbuildPlatformPackage = `@esbuild/${process.platform === 'darwin' ? 'darwin' : process.platform}-${process.arch}`;
+	run(join(repo, 'node_modules', ...(esbuildPlatformPackage.split('/')), esbuildName), [
 		join(repo, 'src', 'retainnote', 'production-serve.mjs'),
 		'--bundle', '--platform=node', '--format=esm', '--target=node22',
 		'--banner:js=import { createRequire as __bundleCreateRequire } from \'node:module\'; const require = __bundleCreateRequire(import.meta.url);',
