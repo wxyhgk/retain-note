@@ -1,5 +1,5 @@
 /* Interactive widgets (```widget): a frame as wide as the text, as tall as what it holds. */
-.note-widget { position: relative; margin: 1.4em 0; }
+.note-widget { position: relative; margin: 1.4em 0; overflow: hidden; }
 .note-widget-frame { display: block; width: 100%; border: 0; background: transparent; color-scheme: light; }
 /* Light or dark as the page (the frame's page takes it as its own, widgets.mjs): an iframe of the other is drawn opaque. */
 html[data-theme='dark'] .note-widget-frame { color-scheme: dark; }

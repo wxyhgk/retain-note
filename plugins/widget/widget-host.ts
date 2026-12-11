@@ -160,7 +160,7 @@ function post(frame: HTMLIFrameElement, message: Record<string, unknown>): void 
 }
 
 function tellTheme(frame: HTMLIFrameElement): void {
-	post(frame, { type: 'theme', theme: theme(), colors: colors(frame), fills: Boolean(frame.dataset.fills) });
+	post(frame, { type: 'theme', theme: theme(), colors: colors(frame), fills: 'fills' in frame.dataset });
 }
 
 /**
@@ -295,6 +295,44 @@ function sayError(frame: HTMLIFrameElement, message: unknown, line: unknown): vo
 	said.textContent = t('交互模块出错了：{first}', { first: said.dataset.first ?? text }) + (count > 1 ? t('（还有 {more} 处）', { more: count - 1 }) : '');
 }
 
+
+/** What a frame says it needs (its natural size, from its height messages): the page scales a wider one down to fit. */
+const widgetSizes = new WeakMap<HTMLIFrameElement, { width: number; height: number }>();
+const widgetFitted = new WeakSet<HTMLElement>();
+const widgetRoom = new ResizeObserver((entries) => {
+	for (const entry of entries) {
+		const frame = entry.target.querySelector<HTMLIFrameElement>(':scope > iframe.note-widget-frame');
+		if (frame) fitWidget(frame);
+	}
+});
+
+/** A frame at its natural size, scaled down to its room when wider (the layout box stays natural; its margin gives
+ *  back the difference, so what follows sits right under the scaled picture). A filling frame (shown large) is left. */
+function fitWidget(frame: HTMLIFrameElement): void {
+	const figure = figureOf(frame);
+	if ('fills' in frame.dataset) {
+		frame.style.width = '';
+		frame.style.height = '';
+		frame.style.transform = '';
+		frame.style.marginBottom = '';
+		return;
+	}
+	const size = widgetSizes.get(frame);
+	if (!size) return;
+	const room = figure?.clientWidth ?? frame.parentElement?.clientWidth ?? 0;
+	if (!room) return;
+	const scale = Math.min(1, room / size.width);
+	frame.style.width = `${size.width}px`;
+	frame.style.height = `${size.height}px`;
+	frame.style.transform = scale < 1 ? `scale(${scale})` : '';
+	frame.style.transformOrigin = 'top left';
+	frame.style.marginBottom = scale < 1 ? `${Math.round(size.height * scale - size.height)}px` : '';
+	if (figure && !widgetFitted.has(figure)) {
+		widgetFitted.add(figure);
+		widgetRoom.observe(figure);
+	}
+}
+
 let connected = false;
 
 /** Listens to the page's widgets: once is enough, wherever they are or come later. */
@@ -317,8 +355,14 @@ export function connectWidgets(): void {
 			void tellFonts(frame);
 		} else if (data.type === 'error') sayError(frame, typeof data.missing === 'string' ? t('没加载到 {src}', { src: data.missing }) : data.message, data.line);
 		else if (data.type === 'height' && typeof data.height === 'number' && Number.isFinite(data.height)) {
-			// Made larger, it fills its room.
-			if (!frame.dataset.fills) frame.style.height = `${Math.max(24, Math.min(4000, Math.ceil(data.height)))}px`;
+			// Made larger, it fills its room; wider than its room, it is scaled down whole instead of cropped.
+			if (!('fills' in frame.dataset)) {
+				const width = typeof data.width === 'number' && Number.isFinite(data.width) ? Math.ceil(data.width) : 0;
+				if (width > 0) {
+					widgetSizes.set(frame, { width, height: Math.max(24, Math.min(4000, Math.ceil(data.height))) });
+					fitWidget(frame);
+				} else frame.style.height = `${Math.max(24, Math.min(4000, Math.ceil(data.height)))}px`;
+			}
 		} else if (data.type === 'file') void answerFile(frame, data.id, data.path);
 		else if (data.type === 'ask') post(frame, { type: 'asked', id: data.id, said: asked(frame, data.text) });
 		else if (data.type === 'open') openLink(frame, data.url);
