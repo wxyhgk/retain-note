@@ -21,7 +21,9 @@ await writeFile(config, JSON.stringify({
 // The target follows the builder's own platform unless RETAINNOTE_TARGET (mac|win|linux) says otherwise:
 // macOS gets its .app dir, Windows/Linux the unpacked portable dir the bundled staging fills.
 const target = process.env.RETAINNOTE_TARGET === 'win' || process.env.RETAINNOTE_TARGET === 'linux' ? process.env.RETAINNOTE_TARGET : 'mac';
-const result = spawnSync(resolve(here, '..', 'node_modules', '.bin', 'electron-builder'), ['--config', config, target === 'mac' ? '--mac' : target === 'win' ? '--win' : '--linux', 'dir'], {
+// Run the builder's cli.js through node: .bin/electron-builder is a bare shim on POSIX but only a
+// .cmd on Windows, which spawnSync refuses without a shell.
+const result = spawnSync(process.execPath, [resolve(here, '..', 'node_modules', 'electron-builder', 'cli.js'), '--config', config, target === 'mac' ? '--mac' : target === 'win' ? '--win' : '--linux', 'dir'], {
 	cwd: resolve(here, '..'),
 	stdio: 'inherit',
 });
