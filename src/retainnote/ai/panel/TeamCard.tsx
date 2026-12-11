@@ -8,6 +8,7 @@ import { useItems } from './item-base';
 import { DetailBox } from './activity/detail-box';
 import { describeTool, thoughtTitle } from './activity/model';
 import { kindText, THOUGHT_ICON, toolIcon } from './activity/step-visuals';
+import { glyphKindOf, type GlyphKind } from './activity/activity-glyph';
 import { costText, shortTokens } from './turn-words';
 import { settingsCardOf } from './troubles';
 import { isActive, isStarting, type TeamTrouble } from './team';
@@ -119,25 +120,25 @@ export function useNow(going: boolean): number {
  * A 子 AI's latest step as its row says it: the icon of its kind (the timeline's, step-visuals.tsx) and a few words, a
  * verb and what it acts on (运行 xtb input.xyz, 读取 input.xyz); a thought by its title; its answer being written.
  */
-export function stepShown(step: ConversationItem, relative: (path: string) => string): { icon: LucideIcon; words: string } | null {
+export function stepShown(step: ConversationItem, relative: (path: string) => string): { icon: LucideIcon; glyph: GlyphKind; words: string } | null {
 	switch (step.kind) {
 		case 'tool': {
 			const tool = describeTool(step, undefined, relative);
 			const target = tool.target?.text ?? '';
 			const verb: Record<string, string> = { command: t('运行'), read: t('读取'), search: t('搜索'), fetch: t('打开'), 'web-search': t('搜索网页'), edit: t('编辑'), delete: t('删除'), move: t('移动') };
 			const said = verb[tool.kind];
-			return { icon: toolIcon(tool), words: said ? `${said} ${target}`.trim() : target || kindText(tool.kind) };
+			return { icon: toolIcon(tool), glyph: glyphKindOf(tool.kind), words: said ? `${said} ${target}`.trim() : target || kindText(tool.kind) };
 		}
 		case 'thought': {
 			const title = thoughtTitle(step.text, !step.endedAt);
-			return { icon: THOUGHT_ICON, words: title ? t('思考 · {title}', { title }) : t('思考') };
+			return { icon: THOUGHT_ICON, glyph: 'think', words: title ? t('思考 · {title}', { title }) : t('思考') };
 		}
 		case 'message':
-			return { icon: MessageSquareText, words: t('在写回答') };
+			return { icon: MessageSquareText, glyph: 'quill', words: t('在写回答') };
 		case 'permission':
-			return { icon: ShieldAlert, words: step.chosen ? step.title : t('等你允许：{title}', { title: step.title }) };
+			return { icon: ShieldAlert, glyph: 'blocked', words: step.chosen ? step.title : t('等你允许：{title}', { title: step.title }) };
 		case 'question':
-			return { icon: ShieldAlert, words: t('在问你') };
+			return { icon: ShieldAlert, glyph: 'blocked', words: t('在问你') };
 		default:
 			return null;
 	}
