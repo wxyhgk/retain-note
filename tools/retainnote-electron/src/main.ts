@@ -74,8 +74,17 @@ let appIsQuitting = false;
 /** The RetainNote bundled into this app (`Contents/Resources/retainnote`, staged by retainnote-app/build.sh
  *  --bundled): its server and built pages, so the app runs on a machine with neither the repository nor node. */
 function bundledRepo(): string | null {
-	const repo = join(dirname(process.execPath), '..', 'Resources', 'retainnote');
-	return existsSync(join(repo, SERVE)) ? repo : null;
+	// macOS: Contents/Resources/retainnote (the executable is in Contents/MacOS); Windows/Linux
+	// (the portable dir): resources/retainnote beside the executable, or ../resources beside it.
+	const exeDir = dirname(process.execPath);
+	for (const repo of [
+		join(exeDir, '..', 'Resources', 'retainnote'),
+		join(exeDir, 'resources', 'retainnote'),
+		join(exeDir, '..', 'resources', 'retainnote'),
+	]) {
+		if (existsSync(join(repo, SERVE))) return repo;
+	}
+	return null;
 }
 
 function isBundledRepo(repo: string): boolean {
@@ -98,8 +107,11 @@ function repository(): string | null {
 /** The bundled server's node (beside retainnote/, in Resources) or the PATH one. */
 function nodeFor(repo: string, environment: NodeJS.ProcessEnv): string | null {
 	if (isBundledRepo(repo)) {
-		const bundledNode = join(dirname(repo), 'node');
-		if (existsSync(bundledNode)) return bundledNode;
+		// Beside retainnote/ in the app's resources: `node` (macOS/Linux) or `node.exe` (Windows).
+		for (const name of ['node', 'node.exe']) {
+			const bundledNode = join(dirname(repo), name);
+			if (existsSync(bundledNode)) return bundledNode;
+		}
 	}
 	return resolveNodeExecutable(environment);
 }
@@ -118,8 +130,8 @@ function bundledEnvironment(repo: string, environment: NodeJS.ProcessEnv): NodeJ
 		RETAINNOTE_CLIENT_DIR: join(repo, 'client'),
 		RETAINNOTE_MILKDOWN_BUNDLED: '1',
 	};
-	if (!environment.RETAINNOTE_NOTES_DIR && environment.HOME) {
-		const notes = join(environment.HOME, 'Documents', 'RetainNote');
+	if (!environment.RETAINNOTE_NOTES_DIR) {
+		const notes = join(app.getPath('documents'), 'RetainNote');
 		mkdirSync(notes, { recursive: true });
 		extra.RETAINNOTE_NOTES_DIR = notes;
 	}
@@ -197,7 +209,7 @@ function freeDownloadName(dir: string, name: string): string {
 function wireDownloads(): void {
 	session.defaultSession.on('will-download', (_event, item) => {
 		const name = item.getFilename() || 'download';
-		const place = freeDownloadName(join(process.env.HOME || '', 'Downloads'), name);
+		const place = freeDownloadName(app.getPath('downloads'), name);
 		item.setSavePath(place);
 		item.once('done', (_e, state) => {
 			if (state === 'completed') shell.showItemInFolder(place);
@@ -730,8 +742,9 @@ const smokeMode = Boolean(SMOKE_OUT || process.env.RETAINNOTE_SMOKE);
 
 function createMainWindow(): void {
 	const saved = readPlace();
-	// No native title bar: the page's own bar is the title bar, and the traffic lights sit over its left end,
-	// where the page leaves them room (html.is-electron's padding-left, -webkit-app-region drag on the bar).
+	// No native title bar (macOS only; Windows/Linux keep their native frame and caption buttons): the page's
+	// own bar is the title bar, and the traffic lights sit over its left end, where the page leaves them room
+	// (html.is-electron-mac's padding-left, -webkit-app-region drag on the bar).
 	baseWindow = new BaseWindow({
 		title: 'RetainNote',
 		width: saved?.width ?? 1440,
@@ -739,8 +752,7 @@ function createMainWindow(): void {
 		minWidth: 820,
 		minHeight: 560,
 		show: !smokeMode || Boolean(process.env.RETAINNOTE_SMOKE_PNG),
-		titleBarStyle: 'hidden',
-		trafficLightPosition: { x: 13, y: 11 },
+		...(process.platform === 'darwin' ? { titleBarStyle: 'hidden' as const, trafficLightPosition: { x: 13, y: 11 } } : {}),
 		...(saved ? { x: saved.x, y: saved.y } : {}),
 	});
 	retainnoteView = trustedView(() => baseWindow);

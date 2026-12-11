@@ -44,7 +44,7 @@ export function resolveNodeExecutable(environment: NodeJS.ProcessEnv): string | 
 		] : []),
 		...(environment.PATH ?? '').split(delimiter).filter(Boolean).map((folder) => join(folder, 'node')),
 	];
-	return candidates.find((file) => existsSync(file)) ?? null;
+	return candidates.flatMap((file) => [file, file + '.exe']).find((file) => existsSync(file)) ?? null;
 }
 
 /** Resolves a login-shell PATH in the background and returns only PATH, never the shell's secrets. */
