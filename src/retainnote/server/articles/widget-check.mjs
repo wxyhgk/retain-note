@@ -130,10 +130,14 @@ function hostPage(document) {
 const KIND = ${JSON.stringify(WIDGET_MESSAGE)};
 const frame = document.getElementById('widget');
 window.__errors = [];
+window.__widths = [];
 addEventListener('message', async (event) => {
 	const data = event.data;
 	if (event.source !== frame.contentWindow || !data || data.kind !== KIND) return;
-	if (data.type === 'height' && Number.isFinite(data.height)) frame.style.height = Math.max(24, Math.min(4000, Math.ceil(data.height))) + 'px';
+	if (data.type === 'height' && Number.isFinite(data.height)) {
+		frame.style.height = Math.max(24, Math.min(4000, Math.ceil(data.height))) + 'px';
+		if (Number.isFinite(data.width)) window.__widths.push(data.width);
+	}
 	else if (data.type === 'error') window.__errors.push({ message: String(data.message ?? ''), line: data.line ?? null, missing: data.missing ?? null });
 	else if (data.type === 'file') {
 		const answer = await window.__readFile(String(data.path ?? ''));
@@ -232,6 +236,12 @@ export async function checkWidgets(folder, source, { only = null, steps = null, 
 				const more = logged.filter((text) => !errors.some((error) => text.includes(error.message)));
 				const result = { ...told, errors, ...(more.length ? { console: more.slice(0, 10) } : {}), height: Math.round(box?.height ?? 0), shows: shown, picture };
 				if (toDo) result.steps = await runSteps(page, frame, toDo, { widget: widget.index, shots, stepSettle, seen: errors.length });
+				// At the narrowest it will actually be shown (the AI panel): how much wider than 320px it draws.
+				// Absent from the result when nothing overflows there.
+				await page.evaluate(() => { document.getElementById('widget').style.width = '320px'; });
+				await page.waitForTimeout(600);
+				const narrow = await page.evaluate(() => window.__widths?.at(-1) ?? null);
+				if (typeof narrow === 'number' && Number.isFinite(narrow) && narrow > 320) result.overflow320 = Math.ceil(narrow) - 320;
 				results.push(result);
 			} catch (error) {
 				results.push({ ...told, errors: [{ message: t('没能运行完：{error}', { error: error instanceof Error ? error.message.split('\n')[0] : String(error) }), line: null }] });

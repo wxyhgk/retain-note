@@ -91,6 +91,9 @@ export function contextBlock({ article, open, selection, mentions = [], files = 
 	if ((standing && (article || open)) || (message && mentions.length)) lines.push('回答里说到这些或别的文章时，写出标题并用《》括起来：RetainNote 会把它变成能点开的链接'); // i18n-ignore: for the AI
 	// Where in the notes it comes from: said with each conversation's every turn (the RetainNote's panel asks it: `cite`).
 	if (standing && cite) lines.push(CITE_RULE, TELL_RULE, EDIT_RULE);
+	// How a widget or an HTML file is written: fluid to the width it will be shown at, never wider than it.
+	if (standing && (article || workspace === 'chat'))
+		lines.push('写 ```widget 交互模块或 HTML 文件时，按它将放进去的宽度写：必须能缩到约 320px 宽，且页面本身永不横向滚动。用流式布局（width:100%、max-width、flex/grid 子项 min-width:0），不要给容器或画布写死像素宽；canvas 和 SVG 按容器实测的宽高设置，并在尺寸变化时重绘。只有表格、图表和代码块可以超宽，且各自装进 overflow-x:auto 的盒子里。写完或改完用 check_widgets 验，它会量 320px 下的横向溢出。'); // i18n-ignore: for the AI
 	if (!lines.length) return '';
 	return `<retainnote-context>\n（RetainNote 自动附上的，说明用户现在在看什么；不是用户写的话）\n${lines.join('\n')}\n</retainnote-context>`; // i18n-ignore: for the AI
 }

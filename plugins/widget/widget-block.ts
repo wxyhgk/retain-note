@@ -80,13 +80,18 @@ export function observeWidgets(root: HTMLElement): () => void {
 export const WIDGET_STARTER = {
 	meta: 'title="Morse 势能" height=300', // i18n-ignore: written into the article
 	source: /* i18n-ignore: written into the article */ `<label>阱深 Dₑ <input id="depth" type="range" min="1" max="10" value="5"></label>
-<canvas id="plot" width="640" height="240"></canvas>
+<canvas id="plot" style="display:block;width:100%;height:auto"></canvas>
 <script>
 const depth = document.querySelector('#depth');
 const canvas = document.querySelector('#plot');
 function draw() {
+  const width = canvas.clientWidth || 640;
+  const height = Math.round(width * 0.375);
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.round(width * dpr);
+  canvas.height = Math.round(height * dpr);
   const g = canvas.getContext('2d');
-  const { width, height } = canvas;
+  g.scale(dpr, dpr);
   g.clearRect(0, 0, width, height);
   g.strokeStyle = note.color('ink');
   g.lineWidth = 2;
@@ -101,6 +106,7 @@ function draw() {
 }
 depth.addEventListener('input', draw);
 note.onTheme(draw);
+new ResizeObserver(draw).observe(canvas);
 draw();
 </script>`,
 };

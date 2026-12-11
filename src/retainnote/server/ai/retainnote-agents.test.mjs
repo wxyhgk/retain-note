@@ -36,6 +36,7 @@ test('what is said is told where the author is, marked as the RetainNote’s; wi
 		'````',
 		'用 @ 提到的文章：《结果》，文件 result/index.md（没有 ai/brief.md，不用找）',
 		'回答里说到这些或别的文章时，写出标题并用《》括起来：RetainNote 会把它变成能点开的链接',
+		'写 ```widget 交互模块或 HTML 文件时，按它将放进去的宽度写：必须能缩到约 320px 宽，且页面本身永不横向滚动。用流式布局（width:100%、max-width、flex/grid 子项 min-width:0），不要给容器或画布写死像素宽；canvas 和 SVG 按容器实测的宽高设置，并在尺寸变化时重绘。只有表格、图表和代码块可以超宽，且各自装进 overflow-x:auto 的盒子里。写完或改完用 check_widgets 验，它会量 320px 下的横向溢出。',
 		'</retainnote-context>',
 	].join('\n'));
 });
