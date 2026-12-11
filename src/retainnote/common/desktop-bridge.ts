@@ -25,6 +25,8 @@ export type ElectronDesktop = {
 		setZoom(value: 'in' | 'out' | 'reset' | number): Promise<number>;
 		notify(notice: { title: string; body?: string }): Promise<void>;
 		choose(action: 'rescue' | 'wait'): Promise<void>;
+		/** Maximize/unmaximize the window (the Electron shell's title bar double-click; Tauri's goes by invoke). */
+		toggleMaximize?: () => Promise<void>;
 	};
 	browser: BrowserApi;
 };

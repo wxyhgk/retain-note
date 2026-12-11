@@ -11,6 +11,16 @@ import { desktopBridge } from '../common/desktop-bridge';
 export function barDrag(bar: HTMLElement | null): void {
 	if (!bar) return;
 	const bridge = desktopBridge();
+	if (bridge?.platform === 'electron') {
+		// Dragging is the CSS app-region's (retainnote-page.css); a double press zooms the window, as the system's title bar does.
+		const onControl = (event: MouseEvent): boolean =>
+			(event.target as Element).closest?.('button, a, input, select, textarea, label, [role="button"], [contenteditable]') != null;
+		bar.addEventListener('dblclick', (event) => {
+			if (onControl(event)) return;
+			void bridge.electron.window.toggleMaximize?.().catch(() => {});
+		});
+		return;
+	}
 	if (bridge?.platform !== 'tauri' || !bridge.invoke) return;
 	const invoke = bridge.invoke;
 	const onControl = (event: MouseEvent): boolean =>

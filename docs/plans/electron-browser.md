@@ -35,4 +35,6 @@ Electron 启动它自己拥有的 RetainNote 服务时，为该子进程设置�
 
 ## 验证范围
 
-服务端测试使用假的 fetch adapter 验证 bridge 地址与 token、请求动作白名单、回包大小和 URL 校验、只读拒绝，以及写操作的确认权限。实际 Chromium 登录、带账号页面的操作和 Electron 主进程 loopback bridge 仍需在 Electron 壳集成后单独验收。
+服务端测试使用假的 fetch adapter 验证 bridge 地址与 token、请求动作白名单、回包大小和 URL 校验、只读拒绝，以及写操作的确认权限。
+
+Electron 壳已成为 RetainNote.app 的实现（`tools/retainnote-app/build.sh` 打包 `tools/retainnote-electron`，`--bundled` 时把生产服务器与 node 暂存进 `Contents/Resources`，壳按 env > bundled > 烤入仓库路径的次序找服务器）：主进程启动 bridge 并把 URL/token 传给自己启动的服务器（`RETAINNOTE_BROWSER_BRIDGE_URL/TOKEN`），页面侧的浏览器标签、快照、截图与点击/填入与 AI 能力共用同一套标签实现。冒烟验收（`RETAINNOTE_SMOKE_OUT` 环境变量）：非 bundled 与 bundled 两种包都真实启动服务器、加载 `/retainnote` 页面（Chromium 引擎、桥就绪）并干净退出。实际 Chromium 登录、带账号页面的操作仍需单独验收。

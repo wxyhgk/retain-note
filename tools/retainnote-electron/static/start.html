@@ -6,7 +6,8 @@
 	<title>RetainNote</title>
 	<style>
 		:root { color-scheme: light dark; font: 14px system-ui, sans-serif; }
-		body { box-sizing: border-box; display: grid; min-height: 100vh; margin: 0; padding: 48px; place-content: center; background: #f8f8f8; color: #262626; }
+		body { box-sizing: border-box; display: grid; min-height: 100vh; margin: 0; padding: 48px; place-content: center; background: #f8f8f8; color: #262626; -webkit-app-region: drag; }
+		button { -webkit-app-region: no-drag; }
 		main { width: min(560px, calc(100vw - 96px)); }
 		h1 { margin: 0 0 14px; font-size: 22px; font-weight: 600; }
 		p { white-space: pre-wrap; line-height: 1.65; }

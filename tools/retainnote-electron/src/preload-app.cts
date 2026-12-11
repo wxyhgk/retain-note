@@ -20,6 +20,7 @@ export type RetainNoteDesktop = {
 		setZoom(value: 'in' | 'out' | 'reset' | number): Promise<number>;
 		notify(input: { title: string; body?: string }): Promise<void>;
 		choose(action: 'rescue' | 'wait'): Promise<void>;
+		toggleMaximize(): Promise<void>;
 	};
 	browser: {
 		listTabs(): Promise<BrowserTab[]>;
@@ -47,6 +48,7 @@ const desktop: RetainNoteDesktop = Object.freeze({
 		setZoom: (value: 'in' | 'out' | 'reset' | number) => invoke<number>('desktop:window:zoom', value),
 		notify: (input: { title: string; body?: string }) => invoke<void>('desktop:window:notify', input),
 		choose: (action: 'rescue' | 'wait') => invoke<void>('desktop:window:choose', action),
+		toggleMaximize: () => invoke<void>('desktop:window:toggle-maximize'),
 	}),
 	browser: Object.freeze({
 		listTabs: () => invoke<BrowserTab[]>('desktop:browser:list'),

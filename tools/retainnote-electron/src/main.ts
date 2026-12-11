@@ -1,4 +1,12 @@
 import { app, BaseWindow, Menu, Notification, WebContentsView, ipcMain, screen, shell, session } from 'electron';
+
+// The shell's own files live where the Tauri app kept its config (blog.retainnote.app), so window
+// places and zoom carry over from it untouched.
+try {
+	app.setPath('userData', join(app.getPath('appData'), 'blog.retainnote.app'));
+} catch {
+	// userData is already set (a harness): the default stands.
+}
 import type { IpcMainInvokeEvent } from 'electron';
 import { randomBytes } from 'node:crypto';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
@@ -43,6 +51,12 @@ const ZOOMS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
 const REVIEW_TOKEN = randomBytes(32).toString('hex');
 const BROWSER_BRIDGE_TOKEN = randomBytes(32).toString('hex');
 const trustedContents = new Set<number>();
+const viewOwners = new Map<number, () => BaseWindow | null>();
+
+/** The window a trusted view lives in (its close/toggleMaximize asks go there, not always to the main window). */
+function ownerWindowOf(contentsId: number): BaseWindow | null {
+	return viewOwners.get(contentsId)?.() ?? baseWindow;
+}
 let reviewContentsId: number | null = null;
 const childWindows = new Set<BaseWindow>();
 const recentExits: number[] = [];
@@ -57,8 +71,22 @@ let currentUrl: URL | null = null;
 let ownedReviewToken: string | null = null;
 let appIsQuitting = false;
 
+/** The RetainNote bundled into this app (`Contents/Resources/retainnote`, staged by retainnote-app/build.sh
+ *  --bundled): its server and built pages, so the app runs on a machine with neither the repository nor node. */
+function bundledRepo(): string | null {
+	const repo = join(dirname(process.execPath), '..', 'Resources', 'retainnote');
+	return existsSync(join(repo, SERVE)) ? repo : null;
+}
+
+function isBundledRepo(repo: string): boolean {
+	const bundled = bundledRepo();
+	return bundled !== null && resolve(bundled) === resolve(repo);
+}
+
 function repository(): string | null {
 	if (process.env.RETAINNOTE_REPO) return resolve(process.env.RETAINNOTE_REPO);
+	const bundled = bundledRepo();
+	if (bundled) return bundled;
 	try {
 		const metadata = JSON.parse(readFileSync(join(app.getAppPath(), 'package.json'), 'utf8')) as { retainnoteRepo?: string };
 		if (metadata.retainnoteRepo) return resolve(metadata.retainnoteRepo);
@@ -67,13 +95,46 @@ function repository(): string | null {
 	return existsSync(join(candidate, SERVE)) ? candidate : null;
 }
 
+/** The bundled server's node (beside retainnote/, in Resources) or the PATH one. */
+function nodeFor(repo: string, environment: NodeJS.ProcessEnv): string | null {
+	if (isBundledRepo(repo)) {
+		const bundledNode = join(dirname(repo), 'node');
+		if (existsSync(bundledNode)) return bundledNode;
+	}
+	return resolveNodeExecutable(environment);
+}
+
+/** What runs in `repo`: the bundled production server (one file, built pages beside it) or the dev server. */
+function serverProgram(repo: string): string[] {
+	if (isBundledRepo(repo) && existsSync(join(repo, 'server.mjs'))) return ['server.mjs', '--desktop-review'];
+	return [SERVE, '--desktop-review'];
+}
+
+/** What a bundled server needs in its environment that a repository one does not (RETAINNOTE_CLIENT etc.). */
+function bundledEnvironment(repo: string, environment: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+	if (!isBundledRepo(repo)) return {};
+	const extra: NodeJS.ProcessEnv = {
+		RETAINNOTE_CLIENT: 'built',
+		RETAINNOTE_CLIENT_DIR: join(repo, 'client'),
+		RETAINNOTE_MILKDOWN_BUNDLED: '1',
+	};
+	if (!environment.RETAINNOTE_NOTES_DIR && environment.HOME) {
+		const notes = join(environment.HOME, 'Documents', 'RetainNote');
+		mkdirSync(notes, { recursive: true });
+		extra.RETAINNOTE_NOTES_DIR = notes;
+	}
+	return extra;
+}
+
 function configPath(name: string): string {
 	return join(app.getPath('userData'), name);
 }
 
 function readPlace(): Place | null {
 	try {
-		const place = JSON.parse(readFileSync(configPath('windows.json'), 'utf8')) as Place;
+		const parsed = JSON.parse(readFileSync(configPath('windows.json'), 'utf8')) as Place & { main?: Place };
+		// The Tauri app kept a map by label there; take its main window's place when that is what is found.
+		const place = (parsed.main && typeof parsed.main === 'object' && Number.isFinite(parsed.main.x) ? parsed.main : parsed) as Place;
 		if (![place.x, place.y, place.width, place.height].every(Number.isFinite) || place.width < 820 || place.height < 560) return null;
 		const display = screen.getAllDisplays().map(({ workArea }) => {
 			const overlapWidth = Math.min(place.x + place.width, workArea.x + workArea.width) - Math.max(place.x, workArea.x);
@@ -121,6 +182,58 @@ function setZoom(value: 'in' | 'out' | 'reset' | number): number {
 	return next;
 }
 
+/** `name` in `dir`, or `name (2)` and so on when that is taken (the Tauri shell's free_name). */
+function freeDownloadName(dir: string, name: string): string {
+	const dot = name.lastIndexOf('.');
+	const stem = dot > 0 ? name.slice(0, dot) : name;
+	const ext = dot > 0 ? name.slice(dot) : '';
+	for (let n = 1; ; n += 1) {
+		const candidate = join(dir, n === 1 ? name : `${stem} (${n})${ext}`);
+		if (!existsSync(candidate)) return candidate;
+	}
+}
+
+/** Downloads from the RetainNote's page land in ~/Downloads (revealed in the Finder when done), as the Tauri shell's did. */
+function wireDownloads(): void {
+	session.defaultSession.on('will-download', (_event, item) => {
+		const name = item.getFilename() || 'download';
+		const place = freeDownloadName(join(process.env.HOME || '', 'Downloads'), name);
+		item.setSavePath(place);
+		item.once('done', (_e, state) => {
+			if (state === 'completed') shell.showItemInFolder(place);
+		});
+	});
+}
+
+/** The smoke test (RETAINNOTE_SMOKE_OUT=path): once the RetainNote page has loaded, record what loaded and quit. */
+async function smokeFinish(): Promise<void> {
+	const view = retainnoteView;
+	try {
+		const info = view && !view.webContents.isDestroyed()
+			? await view.webContents.executeJavaScript('({ url: location.href, title: document.title, ua: navigator.userAgent, retains: Boolean(window.retainNoteDesktop) })', true)
+			: null;
+		if (process.env.RETAINNOTE_SMOKE_PNG && view && !view.webContents.isDestroyed()) {
+			// Best effort only: a hidden window may have nothing to capture, and that must not mask the report.
+			try {
+				const image = await view.webContents.capturePage();
+				if (!image.isEmpty()) writeFileSync(process.env.RETAINNOTE_SMOKE_PNG, image.toPNG());
+			} catch {
+				// No picture this run.
+			}
+		}
+		writeFileSync(SMOKE_OUT, JSON.stringify({ ok: Boolean(info), ...(info ?? {}) }, null, '\t'));
+	} catch {
+		try {
+			writeFileSync(SMOKE_OUT, JSON.stringify({ ok: false }, null, '\t'));
+		} catch {
+			// No smoke report: the run itself is the failure.
+		}
+	}
+	appIsQuitting = true;
+	stopOwnedServer();
+	app.quit();
+}
+
 function trusted(event: IpcMainInvokeEvent): void {
 	if (!trustedContents.has(event.sender.id)) throw new Error('unauthorized desktop IPC');
 }
@@ -131,7 +244,17 @@ function installIpc(): void {
 	});
 	ipcMain.handle('desktop:window:close', (event) => {
 		trusted(event);
-		baseWindow?.hide();
+		// The main view's close hides the main window (as its close button does); an own window's close shuts it.
+		const owner = ownerWindowOf(event.sender.id);
+		if (owner && owner !== baseWindow) owner.destroy();
+		else baseWindow?.hide();
+	});
+	ipcMain.handle('desktop:window:toggle-maximize', (event) => {
+		trusted(event);
+		const owner = ownerWindowOf(event.sender.id);
+		if (!owner || owner.isDestroyed()) return;
+		if (owner.isMaximized()) owner.unmaximize();
+		else owner.maximize();
 	});
 	ipcMain.handle('desktop:window:zoom', (event, value: 'in' | 'out' | 'reset' | number) => {
 		trusted(event);
@@ -220,7 +343,7 @@ function requireCdp(): CdpBridgePort {
 	return cdp;
 }
 
-function trustedView(): WebContentsView {
+function trustedView(owner?: () => BaseWindow | null): WebContentsView {
 	const view = new WebContentsView({
 		webPreferences: {
 			preload: resolve(here, 'preload-app.cjs'),
@@ -230,7 +353,11 @@ function trustedView(): WebContentsView {
 		},
 	});
 	trustedContents.add(view.webContents.id);
-	view.webContents.once('destroyed', () => trustedContents.delete(view.webContents.id));
+	if (owner) viewOwners.set(view.webContents.id, owner);
+	view.webContents.once('destroyed', () => {
+		trustedContents.delete(view.webContents.id);
+		viewOwners.delete(view.webContents.id);
+	});
 	view.webContents.setWindowOpenHandler(({ url }) => {
 		const parsed = new URL(url);
 		if (isOwnWindowUrl(parsed)) {
@@ -241,7 +368,38 @@ function trustedView(): WebContentsView {
 		return { action: 'deny' };
 	});
 	view.webContents.on('will-navigate', (event, target) => {
-		if (!allowedRetainNoteUrl(target)) event.preventDefault();
+		if (allowedRetainNoteUrl(target)) return;
+		event.preventDefault();
+		// The page's own asks to the shell (notify / close), as retainnote-action:// URLs.
+		let parsed: URL | null = null;
+		try {
+			parsed = new URL(target);
+		} catch {
+			// Not a URL the shell answers: nothing.
+		}
+		if (parsed?.protocol === 'retainnote-action:') {
+			if (parsed.hostname === 'notify') {
+				if (!Notification.isSupported()) return;
+				if (baseWindow?.isFocused()) return;
+				const notice = new Notification({
+					title: (parsed.searchParams.get('title') || 'RetainNote').slice(0, 160),
+					body: (parsed.searchParams.get('body') || '').slice(0, 1200),
+				});
+				notice.once('click', () => {
+					const win = owner?.() ?? baseWindow;
+					win?.show();
+					win?.focus();
+				});
+				notice.show();
+			} else if (parsed.hostname === 'close') {
+				const win = owner?.();
+				if (win && win !== baseWindow) win.destroy();
+				else baseWindow?.hide();
+			}
+			return;
+		}
+		// A link out of the RetainNote goes to the system browser, as the Tauri shell did.
+		if (parsed && ['http:', 'https:'].includes(parsed.protocol)) void shell.openExternal(target);
 	});
 	return view;
 }
@@ -267,7 +425,7 @@ async function openOwnWindow(value: string): Promise<void> {
 	const window = new BaseWindow({ title: url.searchParams.get('title') || 'RetainNote', width, height, show: true });
 	childWindows.add(window);
 	window.on('closed', () => { childWindows.delete(window); savePlace(); });
-	const view = trustedView();
+	const view = trustedView(() => window);
 	window.contentView.addChildView(view);
 	view.setBounds({ x: 0, y: 0, width, height });
 	const closeFromPage = () => window.close();
@@ -373,12 +531,12 @@ async function startServer(repo: string): Promise<URL> {
 	mkdirSync(folder, { recursive: true });
 	try { renameSync(join(repo, SERVER_LOG), join(repo, PREVIOUS_LOG)); } catch {}
 	let environment = fastEnvironment();
-	const node = resolveNodeExecutable(environment);
+	const node = nodeFor(repo, environment);
 	if (!node) throw new Error('找不到 node。在终端里安装 Node.js 后再打开 RetainNote。');
 	const log = openSync(join(repo, SERVER_LOG), 'w');
-	const processChild = spawn(node, ['--import', LIFELINE, SERVE, '--desktop-review'], {
+	const processChild = spawn(node, ['--import', LIFELINE, ...serverProgram(repo)], {
 		cwd: repo,
-		env: { ...environment, ...browserBridgeEnvironment(), ASTRO_DEV_BACKGROUND: '1' },
+		env: { ...environment, ...bundledEnvironment(repo, environment), ...browserBridgeEnvironment(), ASTRO_DEV_BACKGROUND: '1' },
 		stdio: ['pipe', 'pipe', log],
 	});
 	closeSync(log);
@@ -482,11 +640,11 @@ async function rescue(): Promise<void> {
 		const rescueRepo = await prepareRescue(repo, commit);
 		process.env.RETAINNOTE_RESCUE = '1';
 		const environment = fastEnvironment();
-		const node = resolveNodeExecutable(environment);
+		const node = nodeFor(rescueRepo, environment);
 		if (!node) throw new Error('找不到 node。在终端里安装 Node.js 后再打开 RetainNote。');
-		const processChild = spawn(node, ['--import', LIFELINE, SERVE, '--desktop-review'], {
+		const processChild = spawn(node, ['--import', LIFELINE, ...serverProgram(rescueRepo)], {
 			cwd: rescueRepo,
-			env: { ...environment, ...browserBridgeEnvironment(), RETAINNOTE_RESCUE: '1', ASTRO_DEV_BACKGROUND: '1' },
+			env: { ...environment, ...bundledEnvironment(rescueRepo, environment), ...browserBridgeEnvironment(), RETAINNOTE_RESCUE: '1', ASTRO_DEV_BACKGROUND: '1' },
 			stdio: ['pipe', 'pipe', 'ignore'],
 		});
 		child = processChild;
@@ -567,14 +725,38 @@ async function attachBrowserServices(window: BaseWindow): Promise<void> {
 	}
 }
 
+const SMOKE_OUT = process.env.RETAINNOTE_SMOKE_OUT || '';
+const smokeMode = Boolean(SMOKE_OUT || process.env.RETAINNOTE_SMOKE);
+
 function createMainWindow(): void {
 	const saved = readPlace();
-	baseWindow = new BaseWindow({ title: 'RetainNote', width: saved?.width ?? 1440, height: saved?.height ?? 900, ...(saved ? { x: saved.x, y: saved.y } : {}) });
-	retainnoteView = trustedView();
+	// No native title bar: the page's own bar is the title bar, and the traffic lights sit over its left end,
+	// where the page leaves them room (html.is-electron's padding-left, -webkit-app-region drag on the bar).
+	baseWindow = new BaseWindow({
+		title: 'RetainNote',
+		width: saved?.width ?? 1440,
+		height: saved?.height ?? 900,
+		minWidth: 820,
+		minHeight: 560,
+		show: !smokeMode || Boolean(process.env.RETAINNOTE_SMOKE_PNG),
+		titleBarStyle: 'hidden',
+		trafficLightPosition: { x: 13, y: 11 },
+		...(saved ? { x: saved.x, y: saved.y } : {}),
+	});
+	retainnoteView = trustedView(() => baseWindow);
 	reviewContentsId = retainnoteView.webContents.id;
 	baseWindow.contentView.addChildView(retainnoteView);
 	retainnoteView.setBounds(baseWindow.contentView.getBounds());
-	retainnoteView.webContents.on('did-finish-load', () => retainnoteView?.webContents.setZoomFactor(zoomValue()));
+	retainnoteView.webContents.on('did-finish-load', () => {
+		retainnoteView?.webContents.setZoomFactor(zoomValue());
+		if (smokeMode && currentUrl && retainnoteView && !retainnoteView.webContents.isDestroyed()) {
+			try {
+				if (new URL(retainnoteView.webContents.getURL()).pathname === '/retainnote') void smokeFinish();
+			} catch {
+				// Still on the start page (the server is starting): the next load is the one.
+			}
+		}
+	});
 	baseWindow.on('resize', () => {
 		if (!baseWindow || !retainnoteView || retainnoteView.webContents.isDestroyed()) return;
 		retainnoteView.setBounds(baseWindow.contentView.getBounds());
@@ -597,6 +779,7 @@ function createMainWindow(): void {
 installIpc();
 setupMenu();
 app.whenReady().then(() => {
+	wireDownloads();
 	createMainWindow();
 	app.on('activate', () => {
 		if (!baseWindow || baseWindow.isDestroyed()) createMainWindow();

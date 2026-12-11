@@ -11,7 +11,11 @@ const config = resolve(here, '..', 'electron-builder.generated.json');
 const app = JSON.parse(await readFile(resolve(here, '..', 'package.json'), 'utf8'));
 await writeFile(config, JSON.stringify({
 	...app.build,
-	directories: { output: resolve(here, '..', 'target') },
+	// The shell has no runtime dependencies (electron + node builtins only): keep the repository's
+	// node_modules, which the collector would otherwise walk up and pack (1.3G), out of the app.
+	files: [...(app.build.files ?? ['dist/**', 'static/**', 'package.json']), '!node_modules/**'],
+	asarUnpack: [],
+	directories: { app: resolve(here, '..'), output: resolve(here, '..', 'target') },
 	extraMetadata: { retainnoteRepo: resolve(repo) },
 }, null, 2));
 const result = spawnSync(resolve(here, '..', 'node_modules', '.bin', 'electron-builder'), ['--config', config, '--mac', 'dir'], {
