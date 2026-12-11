@@ -80,7 +80,7 @@ export function observeWidgets(root: HTMLElement): () => void {
 export const WIDGET_STARTER = {
 	meta: 'title="Morse 势能" height=300', // i18n-ignore: written into the article
 	source: /* i18n-ignore: written into the article */ `<label>阱深 Dₑ <input id="depth" type="range" min="1" max="10" value="5"></label>
-<canvas id="plot" style="display:block;width:100%;height:auto"></canvas>
+<canvas id="plot" style="display:block;width:100%;height:auto;aspect-ratio:8/3"></canvas>
 <script>
 const depth = document.querySelector('#depth');
 const canvas = document.querySelector('#plot');

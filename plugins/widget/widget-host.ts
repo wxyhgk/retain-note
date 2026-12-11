@@ -298,8 +298,12 @@ function sayError(frame: HTMLIFrameElement, message: unknown, line: unknown): vo
 
 /** What a frame says it needs (its natural size, from its height messages): the page scales a wider one down to fit. */
 const widgetSizes = new WeakMap<HTMLIFrameElement, { width: number; height: number }>();
+/** Frames scaled down whole: their page proved wider than the room at the room's own width (its content cannot
+ *  reflow into the room). Frames not in here stay fluid at the room's width, so a canvas widget redraws at the
+ *  size it is shown at (sharp), instead of being drawn wide and shrunk whole by a transform (blurred). */
+const widgetScaled = new WeakSet<HTMLIFrameElement>();
 /** What was last applied to a frame: the same again is not applied (the fit itself changes the figure's size). */
-const widgetApplied = new WeakMap<HTMLIFrameElement, { room: number; width: number; height: number }>();
+const widgetApplied = new WeakMap<HTMLIFrameElement, { room: number; width: number; height: number; scaled: boolean }>();
 const widgetFitted = new WeakSet<HTMLElement>();
 const widgetRoom = new ResizeObserver((entries) => {
 	for (const entry of entries) {
@@ -308,14 +312,18 @@ const widgetRoom = new ResizeObserver((entries) => {
 	}
 });
 
-/** A frame at its natural size, scaled down to its room when wider (the layout box stays natural; its margin gives
- *  back the difference, so what follows sits right under the scaled picture). A filling frame (shown large) is left. */
+/** A frame at the room's width, fluid (its CSS width is 100%: what is in it reflows and redraws at the size it
+ *  is shown at). One whose page proved wider than the room there is scaled down whole instead of cropped (the
+ *  layout box stays natural; its margin gives back the difference, so what follows sits right under the scaled
+ *  picture). A filling frame (shown large) is left. */
 function fitWidget(frame: HTMLIFrameElement): void {
 	const figure = figureOf(frame);
 	if ('fills' in frame.dataset) {
+		widgetScaled.delete(frame);
 		frame.style.width = '';
 		frame.style.height = '';
 		frame.style.transform = '';
+		frame.style.transformOrigin = '';
 		frame.style.marginBottom = '';
 		return;
 	}
@@ -323,15 +331,26 @@ function fitWidget(frame: HTMLIFrameElement): void {
 	if (!size) return;
 	const room = figure?.clientWidth ?? frame.parentElement?.clientWidth ?? 0;
 	if (!room) return;
-	const scale = Math.min(1, room / size.width);
+	// Scaled whole only while the room is narrower than the page proved to need; with room to spare, fluid again.
+	if (widgetScaled.has(frame) && room >= size.width) widgetScaled.delete(frame);
+	const scaled = widgetScaled.has(frame);
 	const applied = widgetApplied.get(frame);
-	if (applied && applied.room === room && applied.width === size.width && applied.height === size.height) return;
-	widgetApplied.set(frame, { room, width: size.width, height: size.height });
-	frame.style.width = `${size.width}px`;
-	frame.style.height = `${size.height}px`;
-	frame.style.transform = scale < 1 ? `scale(${scale})` : '';
-	frame.style.transformOrigin = 'top left';
-	frame.style.marginBottom = scale < 1 ? `${Math.round(size.height * scale - size.height)}px` : '';
+	if (applied && applied.room === room && applied.width === (scaled ? size.width : 0) && applied.height === size.height && applied.scaled === scaled) return;
+	widgetApplied.set(frame, { room, width: scaled ? size.width : 0, height: size.height, scaled });
+	if (!scaled) {
+		frame.style.width = '';
+		frame.style.height = `${size.height}px`;
+		frame.style.transform = '';
+		frame.style.transformOrigin = '';
+		frame.style.marginBottom = '';
+	} else {
+		const scale = Math.min(1, room / size.width);
+		frame.style.width = `${size.width}px`;
+		frame.style.height = `${size.height}px`;
+		frame.style.transform = scale < 1 ? `scale(${scale})` : '';
+		frame.style.transformOrigin = 'top left';
+		frame.style.marginBottom = scale < 1 ? `${Math.round(size.height * scale - size.height)}px` : '';
+	}
 	if (figure && !widgetFitted.has(figure)) {
 		widgetFitted.add(figure);
 		widgetRoom.observe(figure);
@@ -360,14 +379,24 @@ export function connectWidgets(): void {
 			void tellFonts(frame);
 		} else if (data.type === 'error') sayError(frame, typeof data.missing === 'string' ? t('没加载到 {src}', { src: data.missing }) : data.message, data.line);
 		else if (data.type === 'height' && typeof data.height === 'number' && Number.isFinite(data.height)) {
-			// Made larger, it fills its room; wider than its room, it is scaled down whole instead of cropped.
+			// Made larger, it fills its room. Fluid at the room's width unless its page proves wider than the
+			// room there (its content cannot reflow into it): then it is scaled down whole instead of cropped.
 			if (!('fills' in frame.dataset)) {
 				const width = typeof data.width === 'number' && Number.isFinite(data.width) ? Math.ceil(data.width) : 0;
 				if (width > 0) {
-					// The natural width is settled by the first say-so: at the width the page then gives it the
-					// widget reflows wider, and taking each new width in would shrink it a step at a time, forever.
+					const height = Math.max(24, Math.min(4000, Math.ceil(data.height)));
 					const known = widgetSizes.get(frame);
-					widgetSizes.set(frame, { width: known?.width || width, height: Math.max(24, Math.min(4000, Math.ceil(data.height))) });
+					if (widgetScaled.has(frame)) {
+						// The natural width is settled by the first say-so: at the width the page then gives it the
+						// widget reflows wider, and taking each new width in would shrink it a step at a time, forever.
+						widgetSizes.set(frame, { width: known?.width || width, height });
+					} else {
+						// At fluid width the frame's viewport is the room, so a wider say-so is content overflowing
+						// the room (a few px of rounding/scrollbar is not). That width, as first seen, is its natural one.
+						const room = figureOf(frame)?.clientWidth ?? 0;
+						if (room && width > room + 6) widgetScaled.add(frame);
+						widgetSizes.set(frame, { width, height });
+					}
 					fitWidget(frame);
 				} else frame.style.height = `${Math.max(24, Math.min(4000, Math.ceil(data.height)))}px`;
 			}
