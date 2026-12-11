@@ -106,7 +106,13 @@ function draw() {
 }
 depth.addEventListener('input', draw);
 note.onTheme(draw);
-new ResizeObserver(draw).observe(canvas);
+let lastWidth = 0;
+new ResizeObserver(() => {
+  const width = canvas.clientWidth;
+  if (width === lastWidth) return;
+  lastWidth = width;
+  draw();
+}).observe(canvas);
 draw();
 </script>`,
 };
