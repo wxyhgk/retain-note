@@ -18,7 +18,10 @@ await writeFile(config, JSON.stringify({
 	directories: { app: resolve(here, '..'), output: resolve(here, '..', 'target') },
 	extraMetadata: { retainnoteRepo: resolve(repo) },
 }, null, 2));
-const result = spawnSync(resolve(here, '..', 'node_modules', '.bin', 'electron-builder'), ['--config', config, '--mac', 'dir'], {
+// The target follows the builder's own platform unless RETAINNOTE_TARGET (mac|win|linux) says otherwise:
+// macOS gets its .app dir, Windows/Linux the unpacked portable dir the bundled staging fills.
+const target = process.env.RETAINNOTE_TARGET === 'win' || process.env.RETAINNOTE_TARGET === 'linux' ? process.env.RETAINNOTE_TARGET : 'mac';
+const result = spawnSync(resolve(here, '..', 'node_modules', '.bin', 'electron-builder'), ['--config', config, target === 'mac' ? '--mac' : target === 'win' ? '--win' : '--linux', 'dir'], {
 	cwd: resolve(here, '..'),
 	stdio: 'inherit',
 });

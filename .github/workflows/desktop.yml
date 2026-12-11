@@ -1,0 +1,92 @@
+# Desktop apps: build the bundled Electron app on macOS, Windows and Ubuntu
+# (tools/desktop-build/build.mjs + stage-bundled.mjs), zip each, and on a v* tag
+# publish them as a GitHub Release. Manual runs: Actions -> Desktop apps -> Run workflow.
+name: Desktop apps
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+    branches:
+      - main
+    paths:
+      - '.github/workflows/desktop.yml'
+      - 'tools/desktop-build/**'
+      - 'tools/retainnote-electron/**'
+      - 'tools/retainnote-app/**'
+      - 'src/**'
+      - 'packages/**'
+      - 'plugins/**'
+      - 'package.json'
+      - 'package-lock.json'
+
+jobs:
+  build:
+    name: Build (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            target: mac
+          - os: windows-latest
+            target: win
+          - os: ubuntu-latest
+            target: linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            tools/retainnote-electron/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Build the bundled app (${{ matrix.target }})
+        shell: bash
+        run: node tools/desktop-build/build.mjs --target ${{ matrix.target }}
+
+      - name: Zip the app (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: ditto -c -k --keepParent tools/desktop-build/out/mac/RetainNote.app tools/desktop-build/out/RetainNote-mac.zip
+
+      - name: Zip the app (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Compress-Archive -Path tools/desktop-build/out/win/RetainNote -DestinationPath tools/desktop-build/out/RetainNote-win.zip
+
+      - name: Zip the app (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: cd tools/desktop-build/out/linux && zip -r ../RetainNote-linux.zip RetainNote
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RetainNote-${{ matrix.target }}
+          path: tools/desktop-build/out/RetainNote-${{ matrix.target }}.zip
+          if-no-files-found: error
+
+  release:
+    name: Release (tags)
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: RetainNote-*
+          merge-multiple: true
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: '*.zip'
+          generate_release_notes: true

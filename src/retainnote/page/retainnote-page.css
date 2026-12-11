@@ -26,10 +26,10 @@ body.retainnote-body { height: 100vh; overflow: hidden; font-size: 16px; }
 .retainnote-bar { position: relative; z-index: 10; display: flex; grid-column: 1 / -1; grid-row: 1; flex: none; align-items: center; justify-content: space-between; height: 36px; padding: 0 12px; border-bottom: 1px solid var(--retainnote-line); background: var(--surface); }
 /* In the Mac app (render.tsx's early script): the traffic lights sit over the bar's left end (main.rs's
    traffic_light_position) and the bar drags the window; its controls do not. */
-html.is-tauri .retainnote-bar, html.is-electron .retainnote-bar { padding-left: 82px; }
-/* Electron: the bar drags the window natively (the shell's hidden title bar), its controls do not. */
-html.is-electron .retainnote-bar { -webkit-app-region: drag; }
-html.is-electron .retainnote-bar :is(button, a, input, select, textarea, label, [role="button"], [contenteditable]) { -webkit-app-region: no-drag; }
+html.is-tauri .retainnote-bar, html.is-electron-mac .retainnote-bar { padding-left: 82px; }
+/* Electron on macOS: the bar drags the window natively (the shell's hidden title bar), its controls do not. */
+html.is-electron-mac .retainnote-bar { -webkit-app-region: drag; }
+html.is-electron-mac .retainnote-bar :is(button, a, input, select, textarea, label, [role="button"], [contenteditable]) { -webkit-app-region: no-drag; }
 /* 全宽: the page as wide as the editor allows, as on the blog. */
 .editor-panel.is-wide .crepe-host .milkdown .ProseMirror { width: 100%; }
 .panel-label { display: none; }
