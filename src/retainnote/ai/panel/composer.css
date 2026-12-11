@@ -477,25 +477,12 @@ html[data-theme='dark'] .ai-dock .oc-button.is-outline { background: transparent
 /* The welcome's pixel companion (Mascot.tsx): at the chosen AI's logo's side, bottom-aligned; it types,
    falls asleep left alone, and stretches when pressed. */
 .ai-welcome-hero { display: flex; align-items: flex-end; justify-content: center; gap: var(--retainnote-sp-8); }
-.ai-mascot { flex: none; width: 76px; padding: 0; border: 0; background: transparent; cursor: pointer; line-height: 0; }
-.ai-mascot svg { display: block; width: 100%; height: auto; overflow: visible; transition: transform 0.35s ease; }
-.ai-mascot .px-body { fill: #cf6a45; }
-.ai-mascot .px-cheek { fill: #e58a63; }
-.ai-mascot .px-dark { fill: #26221f; }
-.ai-mascot .px-frame { fill: #33302c; }
-.ai-mascot .px-screen { fill: #f6efe3; }
-.ai-mascot[data-state='typing'] svg { animation: aiMascotBob 0.52s ease-in-out infinite alternate; }
-.ai-mascot[data-state='sleep'] svg { transform: rotate(-3deg) translateY(2px); }
-.ai-mascot[data-state='stretch'] svg { transform: scaleY(1.12); transform-origin: 50% 100%; }
-.ai-mascot-blink-a { animation: aiMascotBlink 1.04s steps(1, end) infinite; }
-.ai-mascot-blink-b { animation: aiMascotBlink 1.04s steps(1, end) 0.52s infinite; }
-.ai-mascot-zzz text { fill: rgb(var(--gray-dark)); font-family: ui-monospace, SFMono-Regular, monospace; font-weight: 700; animation: aiMascotZ 2.4s ease-in-out infinite; }
-.ai-mascot-zzz text:nth-child(2) { animation-delay: 0.8s; }
-.ai-mascot-zzz text:nth-child(3) { animation-delay: 1.6s; }
-@keyframes aiMascotBob { from { transform: translateY(0); } to { transform: translateY(1.5px); } }
-@keyframes aiMascotBlink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0.15; } }
-@keyframes aiMascotZ { 0%, 100% { transform: translateY(2px); opacity: 0.35; } 50% { transform: translateY(-2px); opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .ai-mascot svg, .ai-mascot-blink-a, .ai-mascot-blink-b, .ai-mascot-zzz text { animation: none !important; } }
+.ai-mascot { flex: none; width: 110px; padding: 0; border: 0; background: transparent; cursor: pointer; line-height: 0; }
+.ai-mascot-stage { display: block; width: 100%; aspect-ratio: 1840 / 1149; }
+/* The viewBox is cropped to Clawd's box by Mascot.tsx; the stage keeps that ratio so he fills it. */
+.ai-mascot-stage svg { display: block; width: 100%; height: 100%; }
+.ai-mascot[data-state='sleep'] .ai-mascot-stage { transform: rotate(-2deg); }
+@media (prefers-reduced-motion: reduce) { .ai-mascot .ai-mascot-stage { animation: none !important; } }
 .ai-welcome-title { margin: 0; color: rgb(var(--gray-dark)); font-size: var(--retainnote-sp-22); font-weight: 400; line-height: 1.3; text-wrap: balance; }
 .ai-welcome-lead { max-width: 28rem; margin: calc(var(--retainnote-sp-12) * -1) 0 0; color: rgb(var(--gray)); font-size: var(--retainnote-fs-body); }
 .ai-welcome-ideas-box { display: flex; flex-direction: column; align-items: center; gap: var(--retainnote-sp-8); width: 100%; }
