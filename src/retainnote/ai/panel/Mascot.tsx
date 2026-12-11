@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import lottie from 'lottie-web';
+// TEMP (2026-12-11): the running backend's Vite pre-bundle scan predates lottie-web, so the bare
+// specifier does not resolve until the backend restarts and rescans; import the player's file directly
+// until then, then restore `from 'lottie-web'`.
+import lottie from '../../../../node_modules/lottie-web/build/player/lottie.js';
 
 import { t } from '@blog/i18n/index.mjs';
 import laptopUrl from './assets/clawd-laptop.json?url';
