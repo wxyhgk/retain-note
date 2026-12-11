@@ -168,7 +168,7 @@ export async function renderRetainNotePage({ root, acceptLanguage }: { root: str
 		${LEAVE_GUARD}
 		${head(`RetainNote · ${SITE_TITLE}`, title, 'retainnote')}
 		<script>try { const size = JSON.parse(localStorage.getItem(${stored('textSize')})); if ([14, 15, 16, 17, 18, 20].includes(size) && size !== 16) document.documentElement.style.setProperty('--retainnote-editor-font-size', size + 'px'); } catch {}</script>
-		<script>try { if ('__TAURI_INTERNALS__' in window) document.documentElement.classList.add('is-tauri'); } catch {}</script>
+		<script>try { if ('__TAURI_INTERNALS__' in window) document.documentElement.classList.add('is-tauri'); if (window.retainNoteDesktop) document.documentElement.classList.add('is-electron'); } catch {}</script>
 		${[katexMain, katexMath, katexSize1, katexSize2, katexAms].map((font) => `<link rel="preload" href="${escape(font)}" as="font" type="font/woff2" crossorigin />`).join('\n\t\t')}
 		${STYLES}
 	</head>
