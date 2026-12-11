@@ -584,6 +584,17 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 					if (site && site !== 'same-origin' && site !== 'none') return sendJson(response, 403, { error: t('小程序只能在 RetainNote 里打开') });
 					const id = decodePathComponent(appFileMatch[1]);
 					const tail = appFileMatch[2];
+					// The notes' Inter for an app's page (mini-apps.mjs's injected style): one file, from the
+					// package the host itself loads it through; absent (a bundled app), the stack falls back.
+					if (id === 'fonts' && tail === 'inter-latin-wght-normal.woff2') {
+						try {
+							const body = await readFile(resolve(server.config.root, 'node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2'));
+							response.writeHead(200, { 'Content-Type': 'font/woff2', 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' });
+							return response.end(body);
+						} catch {
+							return sendJson(response, 404, { error: t('没有这个字体') });
+						}
+					}
 					await appsDeferred.promise;
 					if ((tail === 'api' || tail.startsWith('api/')) && (projectApps.ownsBackend(id) || (await miniApps.get(id))?.managedBackend)) {
 						const port = projectApps.backendPort(id);

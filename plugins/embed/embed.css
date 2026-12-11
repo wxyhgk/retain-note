@@ -1,7 +1,8 @@
 /* Embeds (```embed, embed.mjs): another site's page in a frame, or an audio or video file in the browser's player. */
 .note-embed { width: 100%; margin: 1.4em auto; }
-.note-embed-frame { position: relative; overflow: hidden; border: 1px solid rgb(var(--gray-light, 233, 232, 229)); border-radius: var(--retainnote-radius-md, 8px); background: var(--surface, #fff); }
-.note-embed.is-iframe .note-embed-frame iframe { display: block; width: 100%; height: 100%; border: 0; }
+.note-embed-frame { position: relative; overflow: hidden; border: 1px solid var(--retainnote-line, rgb(233, 232, 229)); border-radius: 10px; background: var(--surface, #fff); color-scheme: light dark; }
+.note-embed.is-iframe .note-embed-frame iframe { display: block; width: 100%; height: 100%; border: 0; animation: note-embed-in 300ms var(--retainnote-ease-out, ease-out) 50ms both; }
+@keyframes note-embed-in { from { opacity: 0; } }
 .note-embed.is-video .note-embed-frame { border: 0; background: rgb(0 0 0); }
 .note-embed.is-video video { display: block; width: 100%; height: auto; max-height: 80vh; }
 .note-embed.is-audio .note-embed-frame { padding: 8px; }
