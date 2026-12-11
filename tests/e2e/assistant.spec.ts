@@ -67,8 +67,8 @@ test('助手: its row counts the notices not read; its page shows them as they c
 	expect(await cards.evaluateAll((all) => all.map((card) => (card as HTMLElement).dataset.inbox).slice(-2))).toEqual([first!.id, second!.id]);
 	await expect(page.locator('#assistant-unread')).toHaveCount(0);
 	await expect.poll(async () => (await get(page, 'notices')).unread).toBe(0);
-	// Its header: 助手, QQ not connected; clicked, QQ's settings.
-	await expect(page.locator('#chat-bar-title .ai-title')).toHaveText('助手');
+	// Its header: no title text in the window's bar (the author asked for none there); QQ not connected; clicked, QQ's settings.
+	await expect(page.locator('#chat-bar-title .ai-title')).toHaveCount(0);
 	const channel = page.locator('#chat-bar-title .ai-assistant-channel[data-channel="qq"]');
 	await expect(channel).toHaveText('QQ 未连接');
 	// Not among AI 问答's conversations.

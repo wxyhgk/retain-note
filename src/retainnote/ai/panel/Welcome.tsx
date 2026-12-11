@@ -7,6 +7,7 @@ import { shell } from '../../shell/shell-state';
 import { OPENCODE_IN_USE } from '../../shell/dialogs/OpenCodeSettings';
 import { openSettings } from '../../shell/dialogs/ask';
 import { AgentLogo } from '../logos/AgentLogo';
+import { Mascot } from './Mascot';
 import { chosenAI } from './panel-state';
 import { SlotItems } from '../../slots/Slot';
 
@@ -211,9 +212,12 @@ export function Welcome({ agent, agents, page: given = '', ask, choose, takeUp }
 		// OpenChamber's empty chat (ChatEmptyState.tsx: in the middle, its logo over a line, `gap-6`) with its draft's
 		// heading (`text-2xl font-normal`) and preset chips: here the AI's own logo, in its colours.
 		<div className="ai-welcome">
-			<span className="ai-welcome-mark" aria-hidden>
-				<AgentLogo id={agent} name={named?.name ?? agent} />
-			</span>
+			<div className="ai-welcome-hero">
+				<span className="ai-welcome-mark" aria-hidden>
+					<AgentLogo id={agent} name={named?.name ?? agent} />
+				</span>
+				<Mascot />
+			</div>
 			<h2 className="ai-welcome-title">{greeting()}</h2>
 			{connected === false ? (
 				<>
