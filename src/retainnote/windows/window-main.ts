@@ -135,6 +135,7 @@ async function appWindow(id: string, at: string): Promise<void> {
 	badge.hidden = true;
 	const frame = document.createElement('iframe');
 	frame.className = 'window-frame';
+	frame.addEventListener('load', () => frame.classList.add('is-loaded'));
 	frame.title = app.name;
 	if (app.kind !== 'package') frame.setAttribute('allow', 'clipboard-read; clipboard-write; fullscreen');
 	let port: MessagePort | null = null;

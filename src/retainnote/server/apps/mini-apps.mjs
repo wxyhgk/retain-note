@@ -357,11 +357,18 @@ export function proxyFetch(asked) {
 	return publicFetch(asked, { allowed: () => true });
 }
 
+// The notes' font, as the RetainNote's own pages have it (design.css's --font-text): the same Inter the host
+// loads, from the same package (served at /retainnote-apps/fonts/ by retainnote-dev.mjs); where that file is
+// not there (a bundled app), the stack still falls back to the system's, as here the host's would.
+const HOST_FONT = `'Inter Variable','PingFang SC','Hiragino Sans GB','Noto Sans SC',-apple-system,BlinkMacSystemFont,sans-serif`;
+const FONT_FACE = `@font-face { font-family:'Inter Variable'; font-style:normal; font-weight:100 900; font-display:swap; src:url('/retainnote-apps/fonts/inter-latin-wght-normal.woff2') format('woff2-variations'); }`;
+const HOST_VARS = `--retainnote-surface: var(--surface); --retainnote-ink: var(--ink); --retainnote-muted: var(--muted); --retainnote-line: var(--line); --retainnote-soft: var(--soft); --retainnote-danger: var(--danger); --retainnote-font: ${HOST_FONT}; --retainnote-font-mono: ui-monospace,'SF Mono',Menlo,monospace;`;
 const STYLE = `
-:root { ${colorDeclarations(siteColors('light'))} color-scheme: light; }
-:root[data-theme='dark'] { ${colorDeclarations(siteColors('dark'))} color-scheme: dark; }
+${FONT_FACE}
+:root { ${colorDeclarations(siteColors('light'))} ${HOST_VARS} color-scheme: light; }
+:root[data-theme='dark'] { ${colorDeclarations(siteColors('dark'))} ${HOST_VARS} color-scheme: dark; }
 html, body { margin: 0; background: var(--surface); }
-body { color: var(--ink); font: 14px/1.6 -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans SC', sans-serif; overflow-wrap: anywhere; }
+body { color: var(--ink); font: 14px/1.6 ${HOST_FONT}; overflow-wrap: anywhere; }
 canvas, svg, img, video { max-width: 100%; }
 input, button, select, textarea { font: inherit; color: inherit; accent-color: var(--ink); }
 input, select, textarea { padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
@@ -372,8 +379,9 @@ button:hover { background: var(--soft); }
 
 // The notes' colors only, for a project's own page (its style is its own).
 const COLORS = `
-:root { ${colorDeclarations(siteColors('light'))} }
-:root[data-theme='dark'] { ${colorDeclarations(siteColors('dark'))} }
+${FONT_FACE}
+:root { ${colorDeclarations(siteColors('light'))} ${HOST_VARS} }
+:root[data-theme='dark'] { ${colorDeclarations(siteColors('dark'))} ${HOST_VARS} }
 `;
 
 // Runs in the app's frame first: what goes wrong in it is told to the RetainNote (its window shows it, for an AI to mend).

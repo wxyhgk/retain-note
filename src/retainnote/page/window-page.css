@@ -6,6 +6,7 @@ html, body.retainnote-window { height: 100%; margin: 0; overflow: hidden; backgr
 .window-body .window-bar button { height: var(--retainnote-h-xs); padding: 0 8px; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); font: inherit; cursor: pointer; }
 .window-body .window-bar button:hover { background: var(--retainnote-hover); color: rgb(var(--gray-dark)); }
 .window-body .window-bar button.window-errors { color: var(--danger); }
-.window-body .window-frame { flex: 1; width: 100%; min-height: 0; border: 0; background: var(--surface); }
+.window-body .window-frame { flex: 1; width: 100%; min-height: 0; border: 0; background: var(--surface); color-scheme: light dark; opacity: 0; transition: opacity 120ms var(--retainnote-ease-out); }
+.window-body .window-frame.is-loaded { opacity: 1; }
 .window-body .window-note { margin: 40px auto; color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); text-align: center; }
 .window-body .ai-pane { display: flex; flex: 1; min-height: 0; flex-direction: column; }

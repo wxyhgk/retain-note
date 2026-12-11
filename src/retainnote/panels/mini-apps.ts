@@ -702,6 +702,7 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 			const display = () => {
 				const frame = document.createElement('iframe');
 				frame.className = 'app-block-frame';
+				frame.addEventListener('load', () => frame.classList.add('is-loaded'));
 				frame.title = app.name;
 				frame.setAttribute('allow', 'clipboard-read; clipboard-write; fullscreen');
 				const bar = document.createElement('div');
@@ -829,6 +830,7 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 		sheet.hidden = true;
 		const frame = document.createElement('iframe');
 		frame.className = 'mini-app-frame';
+		frame.addEventListener('load', () => frame.classList.add('is-loaded'));
 		frame.title = app.name;
 		// Not sandboxed: the author's own tool, of the RetainNote's origin (its files load as a page's; `retainnote` does the rest).
 		if (app.kind !== 'package') frame.setAttribute('allow', 'clipboard-read; clipboard-write; fullscreen');

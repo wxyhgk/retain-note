@@ -461,7 +461,7 @@ html[data-theme='dark'] .crepe-host .milkdown .ProseMirror hr { border-top-color
 .mini-app-window.is-side .mini-app-grip { display: none; }
 .own-pane { display: flex; flex-direction: column; }
 .mini-app-bar button.mini-app-back { width: auto; padding: 0 8px; font-size: var(--retainnote-fs-ui); }
-.mini-app-window { position: absolute; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; border: 1px solid transparent; border-radius: var(--retainnote-radius-lg); background: var(--surface); box-shadow: var(--retainnote-shadow-modal); pointer-events: auto; }
+.mini-app-window { position: absolute; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; border: 1px solid transparent; border-radius: 10px; background: var(--surface); box-shadow: var(--retainnote-shadow-modal); pointer-events: auto; }
 .mini-app-bar { display: flex; flex: none; gap: 4px; align-items: center; height: 32px; padding: 0 6px 0 12px; border-bottom: 1px solid var(--retainnote-line); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); cursor: grab; user-select: none; touch-action: none; }
 .mini-app-bar:active { cursor: grabbing; }
 .mini-app-title { flex: 1; min-width: 0; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
@@ -487,9 +487,10 @@ html[data-theme='dark'] .crepe-host .milkdown .ProseMirror hr { border-top-color
  * of their own above it, not over the app's menus), and under it which app draws it, what opens it in a window, asks
  * the AI to change it, and says it went wrong.
  */
-.app-block { position: relative; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; margin-top: 30px; overflow: hidden; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); background: var(--surface); }
+.app-block { position: relative; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; margin-top: 30px; overflow: hidden; border: 1px solid var(--retainnote-line); border-radius: 10px; background: var(--surface); }
 .app-block:has(> .app-block-frame) { gap: 0; }
-.app-block-frame { width: 100%; min-height: 0; flex: 1; border: 0; }
+.app-block-frame { width: 100%; min-height: 0; flex: 1; border: 0; background: var(--surface); color-scheme: light dark; opacity: 0; transition: opacity 120ms var(--retainnote-ease-out); }
+.app-block-frame.is-loaded { opacity: 1; }
 .app-block-note { margin: 0; color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); }
 .app-block > button, .app-block-bar button { padding: 1px 8px; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; }
 .app-block > button { padding: 2px 10px; border: 1px solid var(--retainnote-line-strong); color: rgb(var(--gray-dark)); }
@@ -497,7 +498,8 @@ html[data-theme='dark'] .crepe-host .milkdown .ProseMirror hr { border-top-color
 .app-block-bar { display: flex; flex: none; gap: 2px; align-items: center; box-sizing: border-box; width: 100%; height: 26px; padding: 0 6px 0 10px; border-top: 1px solid var(--retainnote-line); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 .app-block-by { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .app-block-bar button.app-block-errors { color: var(--danger); }
-.mini-app-frame { flex: 1; width: 100%; min-height: 0; border: 0; background: var(--surface); }
+.mini-app-frame { flex: 1; width: 100%; min-height: 0; border: 0; background: var(--surface); color-scheme: light dark; opacity: 0; transition: opacity 120ms var(--retainnote-ease-out); }
+.mini-app-frame.is-loaded { opacity: 1; }
 /* Edges and corners to size it from: thin strips over the frame; the corner below right is marked. */
 .mini-app-grip { position: absolute; z-index: 1; touch-action: none; }
 .mini-app-grip[data-edge='n'], .mini-app-grip[data-edge='s'] { right: 14px; left: 14px; height: 6px; cursor: ns-resize; }
