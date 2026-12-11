@@ -15,6 +15,7 @@ on:
       - 'tools/desktop-build/**'
       - 'tools/retainnote-electron/**'
       - 'tools/retainnote-app/**'
+      - 'tools/retainnote-terminal/**'
       - 'src/**'
       - 'packages/**'
       - 'plugins/**'
