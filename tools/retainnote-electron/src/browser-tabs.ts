@@ -30,6 +30,7 @@ type ViewFactory = new (options: {
 		sandbox: true;
 		webSecurity: true;
 		allowRunningInsecureContent: false;
+		backgroundThrottling: false;
 	};
 }) => ViewLike;
 
@@ -157,6 +158,7 @@ export class BrowserTabs extends EventEmitter {
 				sandbox: true,
 				webSecurity: true,
 				allowRunningInsecureContent: false,
+				backgroundThrottling: false,
 			},
 		});
 		const tab: Tab = { id: randomUUID(), view, title: '', url, removeListeners: [] };
@@ -178,6 +180,25 @@ export class BrowserTabs extends EventEmitter {
 		return this.create(initialUrl);
 	}
 
+	#attached = new Set<ViewLike>();
+
+	/** Attach a tab view to the window (once). A view that is not attached makes no native window at all. */
+	#attach(view: ViewLike): void {
+		if (this.#attached.has(view)) return;
+		try {
+			this.#window.contentView.addChildView(view as never);
+			this.#attached.add(view);
+		} catch {}
+	}
+
+	/** Detach a tab view from the window. A hidden-but-attached extra HWND can disturb the main view's visibility settlement on Windows. */
+	#detach(view: ViewLike): void {
+		if (!this.#attached.delete(view)) return;
+		try {
+			this.#window.contentView.removeChildView(view as never);
+		} catch {}
+	}
+
 	async select(id: string): Promise<void> {
 		this.#assertOpen();
 		const next = this.#tabs.get(id);
@@ -186,14 +207,17 @@ export class BrowserTabs extends EventEmitter {
 		const previous = this.#activeId ? this.#tabs.get(this.#activeId) : null;
 		if (previous) {
 			previous.view.setVisible(false);
-			this.#window.contentView.removeChildView(previous.view as never);
+			this.#detach(previous.view);
 		}
 		this.#activeId = id;
-		this.#window.contentView.addChildView(next.view as never);
-		next.view.setVisible(true);
-		if (this.#bounds) next.view.setBounds(this.#bounds);
-		else next.view.setVisible(false);
-			this.#publish();
+		if (this.#bounds) {
+			this.#attach(next.view);
+			next.view.setVisible(true);
+			next.view.setBounds(this.#bounds);
+		} else {
+			next.view.setVisible(false);
+		}
+		this.#publish();
 	}
 
 	selectTab(id: string): Promise<void> {
@@ -215,12 +239,14 @@ export class BrowserTabs extends EventEmitter {
 		if (bounds === null) {
 			this.#bounds = null;
 			tab.view.setVisible(false);
+			this.#detach(tab.view);
 			return;
 		}
 		if (![bounds.x, bounds.y, bounds.width, bounds.height].every(Number.isFinite) || bounds.width <= 0 || bounds.height <= 0) {
 			throw new TypeError('Invalid browser view bounds');
 		}
 		this.#bounds = { ...bounds };
+		this.#attach(tab.view);
 		tab.view.setBounds(this.#bounds);
 		tab.view.setVisible(true);
 	}
@@ -234,7 +260,7 @@ export class BrowserTabs extends EventEmitter {
 		this.#tabs.delete(id);
 		if (wasActive) {
 			tab.view.setVisible(false);
-			this.#window.contentView.removeChildView(tab.view as never);
+			this.#detach(tab.view);
 			this.#activeId = null;
 		}
 		tab.view.webContents.close({ waitForBeforeUnload: false });

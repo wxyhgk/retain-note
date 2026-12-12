@@ -20,8 +20,10 @@ test('parses only local RetainNote readiness URLs', () => {
 test('fast environment adds common node and tool paths and the cached login PATH', () => {
 	const environment = fastEnvironment({ HOME: '/home/test', PATH: '/bin' }, '/custom/node/bin:/custom/tool/bin');
 	assert.deepEqual(environment.PATH?.split(delimiter), [
-		'/home/test/.local/bin', '/home/test/.cargo/bin', '/home/test/.volta/bin', '/home/test/.asdf/shims',
-		'/home/test/.nvm/current/bin', '/opt/homebrew/bin', '/usr/local/bin', '/custom/node/bin', '/custom/tool/bin', '/bin',
+		join('/home/test', '.local/bin'), join('/home/test', '.cargo/bin'), join('/home/test', '.volta/bin'), join('/home/test', '.asdf/shims'),
+		join('/home/test', '.nvm/current/bin'), '/opt/homebrew/bin', '/usr/local/bin',
+		// The cached PATH is split on this platform's delimiter; a POSIX-style one is a single entry on Windows.
+		...(process.platform === 'win32' ? ['/custom/node/bin:/custom/tool/bin'] : ['/custom/node/bin', '/custom/tool/bin']), '/bin',
 	]);
 });
 

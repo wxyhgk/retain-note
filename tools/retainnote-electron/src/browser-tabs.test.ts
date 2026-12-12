@@ -64,7 +64,12 @@ test('uses the persistent isolated browser partition and only attaches the activ
 	const first = await tabs.create('https://example.org/');
 	const firstView = tabs.active() as unknown as FakeView;
 	assert.equal(first.active, true);
+	// No bounds yet: the tab's view is not attached to the window at all.
+	assert.deepEqual(children, []);
+	assert.equal(firstView.visible, false);
+	tabs.setBounds(first.id, { x: 0, y: 0, width: 800, height: 600 });
 	assert.deepEqual(children, [firstView]);
+	assert.equal(firstView.visible, true);
 	assert.deepEqual(firstView.preferences, {
 		partition: BROWSER_PARTITION,
 		nodeIntegration: false,
@@ -72,6 +77,7 @@ test('uses the persistent isolated browser partition and only attaches the activ
 		sandbox: true,
 		webSecurity: true,
 		allowRunningInsecureContent: false,
+		backgroundThrottling: false,
 	});
 
 	const second = await tabs.create('https://example.net/');

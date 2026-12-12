@@ -362,6 +362,8 @@ function trustedView(owner?: () => BaseWindow | null): WebContentsView {
 			contextIsolation: true,
 			sandbox: true,
 			nodeIntegration: false,
+			// Frames are drawn and swapped for the whole window even while a view is backgrounded (Electron docs): a view's page must not sit at visibilityState "hidden" unpresented.
+			backgroundThrottling: false,
 		},
 	});
 	trustedContents.add(view.webContents.id);
@@ -776,8 +778,8 @@ function createMainWindow(): void {
 		height: saved?.height ?? 900,
 		minWidth: 820,
 		minHeight: 560,
-		// Shown on ready-to-show below: on Windows a view sized and shown before its first frame can stay blank until a resize.
-		show: smokeMode && Boolean(process.env.RETAINNOTE_SMOKE_PNG),
+		// Shown at creation, before any loadURL: a page loaded while hidden can sit unpresented (blank) on Windows; the start page shows meanwhile.
+		show: !smokeMode || Boolean(process.env.RETAINNOTE_SMOKE_PNG),
 		...(process.platform === 'darwin' ? { titleBarStyle: 'hidden' as const, trafficLightPosition: { x: 13, y: 11 } } : {}),
 		...(saved ? { x: saved.x, y: saved.y } : {}),
 	});
@@ -789,22 +791,15 @@ function createMainWindow(): void {
 		if (!baseWindow || baseWindow.isDestroyed() || !retainnoteView || retainnoteView.webContents.isDestroyed()) return;
 		const bounds = baseWindow.contentView.getBounds();
 		if (bounds.width > 0 && bounds.height > 0) retainnoteView.setBounds(bounds);
+		retainnoteView.setVisible(true);
 	};
 	syncView();
-	baseWindow.once('show', syncView);
+	baseWindow.on('show', syncView);
 	baseWindow.on('restore', syncView);
 	baseWindow.on('maximize', syncView);
+	baseWindow.on('focus', syncView);
 	let repainted = false;
 	const repaintWindow = repaintRetainnoteWindow;
-	baseWindow.on('focus', () => {
-		if (repainted || !baseWindow || baseWindow.isDestroyed() || !retainnoteView || retainnoteView.webContents.isDestroyed()) return;
-		try {
-			if (new URL(retainnoteView.webContents.getURL()).pathname === '/retainnote') {
-				repainted = true;
-				repaintWindow();
-			}
-		} catch {}
-	});
 	retainnoteView.webContents.on('did-finish-load', () => {
 		syncView();
 		if (baseWindow && !baseWindow.isDestroyed() && !baseWindow.isVisible()) baseWindow.show();
@@ -820,6 +815,7 @@ function createMainWindow(): void {
 						const view = retainnoteView;
 						if (!baseWindow || baseWindow.isDestroyed() || !view || view.webContents.isDestroyed() || tries > 24) {
 							clearInterval(poll);
+							if (baseWindow && !baseWindow.isDestroyed() && process.platform === 'win32') baseWindow.setAlwaysOnTop(false);
 							if (!repainted) { repainted = true; repaintWindow(); }
 							return;
 						}
@@ -829,9 +825,13 @@ function createMainWindow(): void {
 						} catch {}
 						if (visible) {
 							clearInterval(poll);
-							if (!repainted) { repainted = true; repaintWindow(); }
-						} else if (tries === 12 || tries === 24) {
-							repaintWindow();
+							if (process.platform === 'win32') baseWindow.setAlwaysOnTop(false);
+						} else {
+							// Still judged hidden/occluded: raise z-order (the occlusion tracker recomputes) until it flips.
+							baseWindow.moveTop();
+							if (process.platform === 'win32') baseWindow.setAlwaysOnTop(true);
+							view.setVisible(true);
+							if (tries === 12 || tries === 24) repaintWindow();
 						}
 					}, 5000);
 					poll.unref?.();
@@ -873,6 +873,8 @@ function createMainWindow(): void {
 		baseWindow?.hide();
 	});
 	baseWindow.on('closed', () => { baseWindow = null; retainnoteView = null; });
+	// The start page shows (and the page loads) while the window is already displayed, never while hidden.
+	showStartPage('正在启动 RetainNote 服务器…', false);
 	void attachBrowserServices(baseWindow).then(async () => {
 		await startBrowserBridge();
 		await startOrReuse();
@@ -881,8 +883,13 @@ function createMainWindow(): void {
 
 installIpc();
 setupMenu();
-// Windows: hardware-accelerated compositing can leave the first page loaded but never presented (blank until a resize); software compositing presents reliably.
-if (process.platform === 'win32') app.disableHardwareAcceleration();
+// Windows: a BaseWindow's content views are not force-shown like a BrowserWindow's own webContents, so Chromium's
+// native occlusion tracker decides their visibility - and under a remote/virtual display it falsely reports the
+// (actually visible) window as occluded, leaving the first page loaded but never presented (blank until a resize).
+if (process.platform === 'win32') {
+	app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+	app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+}
 app.whenReady().then(() => {
 	wireDownloads();
 	createMainWindow();
