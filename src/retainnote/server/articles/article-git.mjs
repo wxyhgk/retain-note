@@ -115,7 +115,7 @@ export class ArticleGit {
 
 	async #git(cwd, args) {
 		try {
-			const { stdout } = await run(this.git, args, { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' }, maxBuffer: 16 * 1024 * 1024 });
+			const { stdout } = await run(this.git, args, { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' }, maxBuffer: 16 * 1024 * 1024, windowsHide: true });
 			return stdout;
 		} catch (error) {
 			const said = String(error?.stderr ?? '').trim().split('\n').filter(Boolean).pop();

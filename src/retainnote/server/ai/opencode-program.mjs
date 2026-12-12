@@ -6,6 +6,7 @@ import { arch as machineArch, homedir, platform as machinePlatform } from 'node:
 import { delimiter, join } from 'node:path';
 
 import { t } from '@blog/i18n/index.mjs';
+import { portableProgram } from '@blog/process/tasks.mjs';
 import { ownEnv } from '../own-names.mjs';
 import { REGISTRIES } from './deepseek-account.mjs';
 
@@ -76,7 +77,7 @@ function isMusl(platform) {
 
 /** What a short question to the system says (sysctl, ldd), asked once when a download is asked for. */
 function execFileSyncQuiet(file, args) {
-	return String(execFileSync(file, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 5000 }));
+	return String(execFileSync(file, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 5000, windowsHide: true }));
 }
 
 /**
@@ -153,10 +154,17 @@ export class OpenCodeProgram {
 			return standIn ? { source: 'test', program: standIn } : null;
 		}
 		if (this.own && executable(this.own)) return { source: 'retainnote', program: this.own };
-		const installed = join(this.home, '.opencode', 'bin', 'opencode');
-		if (executable(installed)) return { source: 'installer', program: installed };
+		// Windows: the extensionless npm shim is a shell script, which cannot be spawned (`spawn EFTYPE`); only the .exe runs.
+		const names = process.platform === 'win32' ? ['opencode.exe'] : ['opencode'];
+		const installedFolder = join(this.home, '.opencode', 'bin');
+		for (const name of names) {
+			const installed = join(installedFolder, name);
+			if (executable(installed)) return { source: 'installer', program: installed };
+		}
 		for (const folder of String(this.env.PATH ?? '').split(delimiter)) {
-			if (folder && executable(join(folder, 'opencode'))) return { source: 'path', program: join(folder, 'opencode') };
+			for (const name of names) {
+				if (folder && executable(join(folder, name))) return { source: 'path', program: join(folder, name) };
+			}
 		}
 		return null;
 	}
@@ -165,7 +173,8 @@ export class OpenCodeProgram {
 	version(program) {
 		if (this.versions.has(program)) return Promise.resolve(this.versions.get(program));
 		return new Promise((resolve) => {
-			this.run(program, ['--version'], { timeout: 10_000, env: this.env }, (error, stdout) => {
+			const translated = portableProgram(program, ['--version']);
+			this.run(translated.file, translated.args, { timeout: 10_000, env: { ...this.env, ...translated.env }, windowsHide: true }, (error, stdout) => {
 				const found = error ? null : (/\d+\.\d+\.\d+[\w.+-]*/u.exec(String(stdout ?? ''))?.[0] ?? null);
 				this.versions.set(program, found);
 				resolve(found);
@@ -265,7 +274,7 @@ export class OpenCodeProgram {
 /** `archive` (a .tgz) unpacked into `into`, by the system's tar. */
 function untar(archive, into) {
 	return new Promise((resolve, reject) => {
-		const child = spawn('tar', ['-xzf', archive, '-C', into], { stdio: ['ignore', 'ignore', 'pipe'] });
+		const child = spawn('tar', ['-xzf', archive, '-C', into], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
 		let said = '';
 		child.stderr.setEncoding('utf8').on('data', (chunk) => {
 			said = `${said}${chunk}`.slice(-400);

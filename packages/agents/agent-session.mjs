@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { Readable, Writable } from 'node:stream';
 import { client, ndJsonStream, PROTOCOL_VERSION } from '@agentclientprotocol/sdk';
 
-import { endWithServer } from '@blog/process/tasks.mjs';
+import { endWithServer, spawnProgram } from '@blog/process/tasks.mjs';
 import { goalAfter } from './goal.mjs';
 import { liveConversationSummary } from './conversation-summary.ts';
 import { handoffOf } from './handoff.mjs';
@@ -23,7 +23,7 @@ import { redacted } from './redact.mjs';
 import { usageLimitOf } from './usage-limits.mjs';
 import { addTurnUsage, UsageMeter } from './usage-meter.mjs';
 import { plainTell, saidWhole, withContext } from './telling.mjs';
-import { preflightAgent } from './acp-preflight.mjs';
+import { preflightAgent, resolveExecutable } from './acp-preflight.mjs';
 import { t } from '@blog/i18n/index.mjs';
 
 /**
@@ -615,7 +615,9 @@ export class AgentSession {
 			}
 			this.#reportStartupTiming('runtime_preflight', preflightBegan, 'ok');
 			const spawnBegan = beginStartupStage('spawn_and_connect');
-			const child = spawn(argv[0], argv.slice(1), { cwd: this.cwd, env, stdio: ['pipe', 'pipe', 'pipe'], detached: true });
+			const spawnOptions = { cwd: this.cwd, env, stdio: ['pipe', 'pipe', 'pipe'], detached: true, windowsHide: true };
+			const program = await resolveExecutable(argv[0], env, { cwd: this.cwd }) ?? argv[0];
+			const child = spawnProgram(program, argv.slice(1), spawnOptions);
 			this.#child = child;
 			if (child.pid) this.#forget = endWithServer(child.pid);
 			child.stderr.setEncoding('utf8');
@@ -625,7 +627,10 @@ export class AgentSession {
 			for (const stream of [child.stdin, child.stdout, child.stderr]) stream.on('error', () => {});
 			exited = new Promise((resolve) => {
 				child.on('error', (error) => resolve(error));
-				child.on('close', (code, signal) => resolve(code === 0 || signal === 'SIGTERM' ? null : new Error(t('退出码 {code}', { code: code ?? signal }))));
+				const done = (code, signal) => resolve(code === 0 || signal === 'SIGTERM' ? null : new Error(t('退出码 {code}', { code: code ?? signal })));
+				child.on('close', done);
+				// Windows: a killed tree can leave stdio pipes held, so `close` may never fire; `exit` settles it there.
+				if (process.platform === 'win32') child.on('exit', done);
 			});
 			// An adapter of before (gone on with in another) ends unheeded.
 			void exited.then((error) => this.#child === child && this.#ended(error));
@@ -1390,23 +1395,22 @@ export class AgentSession {
 		const pid = child.pid;
 		const forget = this.#forget;
 		this.#forget = () => {};
-		try {
-			process.kill(-pid, signal);
-		} catch {
-			forget();
-			return;
-		}
+		// No process groups on Windows: taskkill /T takes the child's tree with it, and only /F reaches a windowless process.
+		const treeKill = (name) => {
+			try {
+				if (process.platform === 'win32') spawn('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }).unref?.();
+				else process.kill(-pid, name);
+			} catch {
+				// Over already.
+			}
+		};
+		treeKill(signal);
 		if (signal === 'SIGKILL') {
 			forget();
 			return;
 		}
 		const timer = setTimeout(() => {
-			try {
-				process.kill(-pid, 0);
-				process.kill(-pid, 'SIGKILL');
-			} catch {
-				// The process group has already ended.
-			}
+			treeKill('SIGKILL');
 			forget();
 		}, this.stopWait);
 		timer.unref?.();

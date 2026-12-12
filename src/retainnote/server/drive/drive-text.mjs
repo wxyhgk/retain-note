@@ -101,7 +101,7 @@ export function findPdftotext() {
 
 function pdfText(file, pdftotext) {
 	return new Promise((resolve, reject) => {
-		execFile(pdftotext, ['-enc', 'UTF-8', '-layout', file, '-'], { timeout: 120_000, maxBuffer: 64 * 1024 * 1024 }, (error, stdout) => {
+		execFile(pdftotext, ['-enc', 'UTF-8', '-layout', file, '-'], { timeout: 120_000, maxBuffer: 64 * 1024 * 1024, windowsHide: true }, (error, stdout) => {
 			if (error) reject(new Error(t('pdftotext 读不了这个 PDF：{message}', { message: error.message })));
 			else resolve(String(stdout).replace(/\f/gu, '\n\n').replace(/[ \t]+$/gmu, '').trim());
 		});

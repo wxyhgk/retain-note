@@ -217,7 +217,7 @@ export class DeepSeekAccount {
 		const registry = await fastestRegistry([...(own && own !== NPM_DEFAULT ? [{ id: 'own', url: own }] : []), ...REGISTRIES]);
 		this.installing = { ...this.installing, registry: registry?.id ?? null };
 		const argv = [npm, 'install', '--prefix', this.app, `${DSH_PACKAGE}@${DSH_VERSION}`, ...(registry ? ['--registry', registry.url] : []), '--no-audit', '--no-fund', '--loglevel=error'];
-		const child = spawn(loginShell(), ['-lc', 'exec "$@"', 'install-dsh', ...argv], { cwd: this.app, env: { ...this.env, PATH: this.nodePath() }, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+		const child = spawn(loginShell(), ['-lc', 'exec "$@"', 'install-dsh', ...argv], { cwd: this.app, env: { ...this.env, PATH: this.nodePath() }, stdio: ['ignore', 'pipe', 'pipe'], detached: true, windowsHide: true });
 		const forget = child.pid ? endWithServer(child.pid) : () => {};
 		let said = '';
 		const take = (chunk) => {
@@ -350,11 +350,12 @@ export class DeepSeekAccount {
 		const launch = this.launch();
 		if (!launch) throw fail(t('还没有下载 DeepSeek'), 409);
 		const [command, ...args] = launch.command;
-		const child = spawn(command, [...args, 'web', '--no-open', '--host', '127.0.0.1', '--port', '0'], { cwd: run, env: { ...this.env, ...launch.env, DSH_HOME: this.home, PATH: this.nodePath() }, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+		const child = spawn(command, [...args, 'web', '--no-open', '--host', '127.0.0.1', '--port', '0'], { cwd: run, env: { ...this.env, ...launch.env, DSH_HOME: this.home, PATH: this.nodePath() }, stdio: ['ignore', 'pipe', 'pipe'], detached: true, windowsHide: true });
 		const forget = child.pid ? endWithServer(child.pid) : () => {};
 		const stop = () => {
 			try {
-				process.kill(-child.pid, 'SIGTERM');
+				if (process.platform === 'win32') child.kill('SIGTERM');
+				else process.kill(-child.pid, 'SIGTERM');
 			} catch {
 				// Over already.
 			}
@@ -409,7 +410,7 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 /** The registry npm is set up with here (`npm config get registry`), without its trailing slash; null if it cannot say. */
 function npmRegistry(npm, path) {
 	return new Promise((resolve) => {
-		execFile(npm, ['config', 'get', 'registry'], { timeout: 10_000, env: { ...process.env, PATH: path } }, (error, stdout) => {
+		execFile(npm, ['config', 'get', 'registry'], { timeout: 10_000, env: { ...process.env, PATH: path }, windowsHide: true }, (error, stdout) => {
 			const url = String(stdout ?? '').trim().replace(/\/+$/u, '');
 			resolve(!error && /^https?:\/\//u.test(url) ? url : null);
 		});
@@ -419,7 +420,7 @@ function npmRegistry(npm, path) {
 /** How many bytes a folder holds, as `du` counts them (0 when it cannot say). */
 function folderBytes(folder) {
 	return new Promise((resolve) => {
-		const child = spawn('du', ['-sk', folder], { stdio: ['ignore', 'pipe', 'ignore'] });
+		const child = spawn('du', ['-sk', folder], { stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
 		let out = '';
 		child.stdout.setEncoding('utf8').on('data', (chunk) => {
 			out += chunk;

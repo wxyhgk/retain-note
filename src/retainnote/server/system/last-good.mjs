@@ -25,8 +25,8 @@ export const lastGoodFile = (root) => join(root, '.retainnote-cache', 'last-good
  */
 export async function keepLastGood(root) {
 	try {
-		const { stdout: commit } = await run('git', ['-C', root, 'rev-parse', 'HEAD']);
-		const { stdout: changed } = await run('git', ['-C', root, 'status', '--porcelain', '--', ...CODE]);
+		const { stdout: commit } = await run('git', ['-C', root, 'rev-parse', 'HEAD'], { windowsHide: true });
+		const { stdout: changed } = await run('git', ['-C', root, 'status', '--porcelain', '--', ...CODE], { windowsHide: true });
 		if (changed.trim()) return { commit: null, why: 'uncommitted' };
 		const kept = { commit: commit.trim(), at: new Date().toISOString() };
 		await mkdir(dirname(lastGoodFile(root)), { recursive: true });

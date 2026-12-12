@@ -842,8 +842,10 @@ export class AgentSessions {
 	 * once. Asked between marks, so what a shell's startup prints is not taken for it.
 	 */
 	async #loginPath() {
+		// Windows has no login-shell PATH worth asking for (and a sh there answers in POSIX form): the process PATH stands.
+		if (process.platform === 'win32') return this.env.PATH ?? '';
 		this.#path ??= new Promise((resolve) => {
-			execFile(loginShell(this.shell), ['-lc', 'printf "\\n__retainnote_path__%s\\n" "$PATH"'], { env: this.env, timeout: 5000 }, (_error, stdout) => {
+			execFile(loginShell(this.shell), ['-lc', 'printf "\\n__retainnote_path__%s\\n" "$PATH"'], { env: this.env, timeout: 5000, windowsHide: true }, (_error, stdout) => {
 				const line = String(stdout ?? '').split('\n').find((text) => text.startsWith('__retainnote_path__'));
 				resolve(line ? line.slice('__retainnote_path__'.length) : this.env.PATH ?? '');
 			});

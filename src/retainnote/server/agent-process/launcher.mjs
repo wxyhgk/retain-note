@@ -97,6 +97,7 @@ export function agentProcess({ projectRoot, privateRoot, testing, mainUrl, main,
 		child = spawn(process.execPath, [resolve(projectRoot, 'src/retainnote/agent-host.mjs')], {
 			cwd: projectRoot,
 			detached: !testing,
+			windowsHide: true,
 			stdio: ['ignore', log, log],
 			env: { ...process.env, RETAINNOTE_AGENT_HOST_ROOT: projectRoot, RETAINNOTE_AGENT_HOST_MAIN: JSON.stringify(here()) },
 		});

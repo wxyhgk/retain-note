@@ -311,7 +311,7 @@ export class ClientBuilds {
 		const stamp = (this.stamp ??= sourceStamp(this.root));
 		mkdirSync(this.folder, { recursive: true });
 		const started = Date.now();
-		const child = spawn(process.execPath, [fileURLToPath(import.meta.url), '--root', this.root, '--out', this.folder, '--stamp', stamp], { cwd: this.root, stdio: ['ignore', 'ignore', 'pipe'] });
+		const child = spawn(process.execPath, [fileURLToPath(import.meta.url), '--root', this.root, '--out', this.folder, '--stamp', stamp], { cwd: this.root, stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
 		// Behind the RetainNote itself: the author's typing first.
 		try {
 			setPriority(child.pid, 10);

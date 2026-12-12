@@ -80,27 +80,28 @@ test('RetainNote’s own first, then its installer’s (~/.opencode/bin), then t
 	const home = join(root, 'home');
 	const onPath = join(root, 'path');
 	const own = join(root, 'own');
+	const name = process.platform === 'win32' ? 'opencode.exe' : 'opencode';
 	await mkdir(join(home, '.opencode', 'bin'), { recursive: true });
 	await mkdir(onPath, { recursive: true });
-	await program(join(onPath, 'opencode'));
+	await program(join(onPath, name));
 	const none = new OpenCodeProgram(own, { env: { PATH: '' }, home });
 	assert.equal(none.find(), null);
 	assert.deepEqual(none.acpEnv(), {});
-	assert.deepEqual(new OpenCodeProgram(own, { env: { PATH: onPath }, home }).find(), { source: 'path', program: join(onPath, 'opencode') });
+	assert.deepEqual(new OpenCodeProgram(own, { env: { PATH: onPath }, home }).find(), { source: 'path', program: join(onPath, name) });
 
-	await program(join(home, '.opencode', 'bin', 'opencode'));
+	await program(join(home, '.opencode', 'bin', name));
 	let asked = 0;
 	const installed = new OpenCodeProgram(own, { env: { PATH: onPath }, home, run: (...args) => (asked++, said('2.0.16')(...args)), target: 'darwin-arm64' });
-	assert.deepEqual(installed.find(), { source: 'installer', program: join(home, '.opencode', 'bin', 'opencode') });
+	assert.deepEqual(installed.find(), { source: 'installer', program: join(home, '.opencode', 'bin', name) });
 	const shown = await installed.status();
 	assert.deepEqual([shown.installed, shown.source, shown.version, shown.downloadable], [true, 'installer', '2.0.16', true]);
 	await installed.status();
 	assert.equal(asked, 1);
 
 	await mkdir(join(own, 'bin'), { recursive: true });
-	await program(join(own, 'bin', 'opencode'));
-	assert.deepEqual(installed.find(), { source: 'retainnote', program: join(own, 'bin', 'opencode') });
-	assert.deepEqual(installed.acpEnv(), { RETAINNOTE_OPENCODE_COMMAND: JSON.stringify([join(own, 'bin', 'opencode')]) });
+	await program(join(own, 'bin', name));
+	assert.deepEqual(installed.find(), { source: 'retainnote', program: join(own, 'bin', name) });
+	assert.deepEqual(installed.acpEnv(), { RETAINNOTE_OPENCODE_COMMAND: JSON.stringify([join(own, 'bin', name)]) });
 });
 
 test('the tests’ stand-in, and none when it is set empty (a machine without OpenCode), whatever this one has', async (t) => {
@@ -112,11 +113,11 @@ test('the tests’ stand-in, and none when it is set empty (a machine without Op
 	assert.equal(new OpenCodeProgram(null, { env: { RETAINNOTE_OPENCODE_PROGRAM: '' }, home }).find(), null);
 });
 
-/** A registry with OpenCode's package for `target` (its tarball holding package/bin/opencode), `integrity` as given. */
+/** A registry with OpenCode's package for `target` (its tarball holding package/bin/opencode[.exe] on Windows, as one `install` looks for), `integrity` as given. */
 async function registry(root, { target = "darwin-arm64", integrity = null } = {}) {
 	const made = join(root, 'made');
 	await mkdir(join(made, 'package', 'bin'), { recursive: true });
-	await program(join(made, 'package', 'bin', 'opencode'));
+	await program(join(made, 'package', 'bin', process.platform === 'win32' ? 'opencode.exe' : 'opencode'));
 	const archive = join(root, 'pkg.tgz');
 	execFileSync('tar', ['-czf', archive, '-C', made, 'package']);
 	const bytes = await readFile(archive);

@@ -70,7 +70,7 @@ export function theAgent(command) {
  */
 export function listProcesses() {
 	return new Promise((resolve) => {
-		execFile('ps', ['-Ao', 'pid=,ppid=,pgid=,rss=,command='], { timeout: 5000, maxBuffer: 16 * 1024 * 1024 }, (error, stdout) => {
+		execFile('ps', ['-Ao', 'pid=,ppid=,pgid=,rss=,command='], { timeout: 5000, maxBuffer: 16 * 1024 * 1024, windowsHide: true }, (error, stdout) => {
 			if (error) return resolve([]);
 			const rows = [];
 			for (const line of String(stdout).split('\n')) {

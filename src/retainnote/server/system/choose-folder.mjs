@@ -13,7 +13,7 @@ export function chooseFolder(prompt, { platform = process.platform, run = execFi
 	// The prompt goes in as an argument, never into the script's text.
 	const script = ['on run argv', 'POSIX path of (choose folder with prompt (item 1 of argv))', 'end run'];
 	return new Promise((resolve, reject) => {
-		run('osascript', [...script.flatMap((line) => ['-e', line]), prompt], { timeout: 10 * 60_000 }, (error, stdout) => {
+		run('osascript', [...script.flatMap((line) => ['-e', line]), prompt], { timeout: 10 * 60_000, windowsHide: true }, (error, stdout) => {
 			// -128: the author pressed 取消.
 			if (error && /-128/u.test(String(error.message) + String(error.stderr ?? ''))) resolve(null);
 			else if (error) reject(new Error(t('无法打开选择文件夹的窗口：{message}', { message: error.message })));

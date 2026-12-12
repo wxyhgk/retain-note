@@ -61,6 +61,7 @@ export function readLoginPath(
 			child = spawnShell(shellPath, ['-lic', `printf '\\0${marker}\\0'; printf '%s' "$PATH"`], {
 				env,
 				stdio: ['ignore', 'pipe', 'ignore'],
+				windowsHide: true,
 			});
 		} catch {
 			resolve(null);

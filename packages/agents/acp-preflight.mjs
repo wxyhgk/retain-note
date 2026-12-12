@@ -40,8 +40,9 @@ async function executableFile(path, platform) {
 /** Resolves an executable without asking a shell to interpret it. */
 export async function resolveExecutable(command, env = process.env, { cwd = process.cwd(), platform = process.platform } = {}) {
 	if (typeof command !== 'string' || !command || command.includes('\0')) return null;
+	// Windows: the extensionless candidate is usually an npm shell-script shim, which cannot be spawned; real executables first.
 	const extensions = platform === 'win32'
-		? ['', ...(env.PATHEXT ?? '.EXE;.CMD;.BAT').split(';').filter(Boolean)]
+		? [...(env.PATHEXT ?? '.EXE;.CMD;.BAT').split(';').filter(Boolean), '']
 		: [''];
 	const candidates = [];
 	if (isAbsolute(command)) {

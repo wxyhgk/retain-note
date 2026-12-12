@@ -1,7 +1,8 @@
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
-import { basename, dirname } from 'node:path';
+import { basename, delimiter, dirname, join } from 'node:path';
 import { t } from '@blog/i18n/index.mjs';
 
 /**
@@ -236,6 +237,11 @@ const STOP_GRACE = 5000;
 /** Sends a process group a signal; false when it is over already. */
 function signalGroup(group, signal) {
 	try {
+		// No process groups on Windows: taskkill /T takes the tree with it, and only /F reaches a windowless process.
+		if (process.platform === 'win32') {
+			spawn('taskkill', ['/PID', String(group), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }).unref?.();
+			return true;
+		}
 		process.kill(-group, signal);
 		return true;
 	} catch {
@@ -269,7 +275,7 @@ function stopAllAndKillLater() {
 	const { groups, grace } = stopAllPrograms();
 	if (!groups.length) return;
 	try {
-		spawn('/bin/sh', ['-c', `sleep ${grace / 1000}; kill -9 -- ${groups.map((group) => `-${group}`).join(' ')} 2>/dev/null`], { detached: true, stdio: 'ignore' }).unref();
+		spawn('/bin/sh', ['-c', `sleep ${grace / 1000}; kill -9 -- ${groups.map((group) => `-${group}`).join(' ')} 2>/dev/null`], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
 	} catch {
 		// Nothing more can be done as the server goes.
 	}
@@ -310,7 +316,15 @@ const POSIX_SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'mksh', 'yash'
 
 /** The login shell that starts a program as the author's terminal would find it, and how. */
 export function loginShell(shell = process.env.SHELL || '/bin/zsh') {
-	return POSIX_SHELLS.has(basename(shell)) ? shell : '/bin/sh';
+	const wanted = POSIX_SHELLS.has(basename(shell)) ? shell : '/bin/sh';
+	if (process.platform !== 'win32' || existsSync(wanted)) return wanted;
+	// No /bin/sh on Windows: Git for Windows' sh runs the same `exec "$@"` shape.
+	const candidates = [
+		...String(process.env.PATH ?? '').split(delimiter).filter(Boolean).map((folder) => join(folder, 'sh.exe')),
+		'C:\\Program Files\\Git\\bin\\sh.exe',
+		'C:\\Program Files\\Git\\usr\\bin\\sh.exe',
+	];
+	return candidates.find((candidate) => existsSync(candidate)) ?? wanted;
 }
 
 /**
@@ -332,6 +346,7 @@ export function runProgram(argv, { cwd, env = {}, log, signal, shell = process.e
 			stdio: ['ignore', 'pipe', 'pipe'],
 			// Its own process group: stopping it stops what it started too.
 			detached: true,
+			windowsHide: true,
 		});
 		if (child.pid) running.set(child.pid, grace);
 		const decoder = (stream) => {
@@ -344,7 +359,8 @@ export function runProgram(argv, { cwd, env = {}, log, signal, shell = process.e
 		let killer = null;
 		const kill = (name) => {
 			try {
-				process.kill(-child.pid, name);
+				if (process.platform === 'win32') spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }).unref?.();
+				else process.kill(-child.pid, name);
 			} catch {
 				// Over already.
 			}
@@ -364,12 +380,18 @@ export function runProgram(argv, { cwd, env = {}, log, signal, shell = process.e
 			over();
 			reject(error);
 		});
-		child.on('close', (code, killed) => {
+		let settled = false;
+		const finish = (code, killed) => {
+			if (settled) return;
+			settled = true;
 			over();
 			if (signal.aborted) reject(new Error(t('已取消')));
 			else if (code === 0) resolve();
 			else reject(new Error(killed ? t('被信号 {killed} 结束', { killed }) : t('退出码 {code}', { code })));
-		});
+		};
+		child.on('close', finish);
+		// Windows: a killed tree can leave the stdio pipes held by a dying descendant, so `close` may never fire; `exit` is the reliable settlement there.
+		if (process.platform === 'win32') child.on('exit', finish);
 	});
 }
 
@@ -395,7 +417,9 @@ export function commandWords(line) {
 			quote = character;
 			word ??= '';
 		} else if (character === '\\' && index + 1 < line.length) {
-			word = (word ?? '') + line[++index];
+			// Windows paths: a backslash before an ordinary character is a separator, not an escape.
+			if (process.platform === 'win32' && !/[\s"'\\]/u.test(line[index + 1])) word = (word ?? '') + character;
+			else word = (word ?? '') + line[++index];
 		} else if (character === ' ' || character === '\t' || character === '\n') {
 			if (word !== null) words.push(word);
 			word = null;
@@ -406,4 +430,76 @@ export function commandWords(line) {
 	if (quote) throw new Error(t('命令里的引号没有配对'));
 	if (word !== null) words.push(word);
 	return words;
+}
+
+/**
+ * The program to run on this platform, as `{ file, args, env }`. On Windows a `.js` adapter (its shebang does not
+ * run there), a node-shebang script, and a shell wrapper around `exec node <sibling>.mjs` (the test stand-ins, and
+ * any agent installed as such a script) run through node instead; a `--version` echo wrapper answers through node
+ * too. Elsewhere the file runs as it is, shebang and all.
+ */
+export function portableProgram(program, args = []) {
+	const unchanged = { file: program, args, env: {} };
+	if (process.platform !== 'win32' || typeof program !== 'string') return unchanged;
+	// A bare command name (`npm`, `npx`): Windows spawn does not look up PATHEXT, so resolve it here first.
+	if (!program.includes('/') && !program.includes('\\') && !/\.[^./\\]+$/u.test(program)) {
+		for (const folder of String(process.env.PATH ?? '').split(delimiter).filter(Boolean)) {
+			for (const extension of ['.exe', '.cmd', '.bat']) {
+				const candidate = join(folder, program + extension);
+				if (existsSync(candidate)) return portableProgram(candidate, args);
+			}
+		}
+		return unchanged;
+	}
+	if (/\.[cm]?js$/iu.test(program)) return { file: process.execPath, args: [program, ...args], env: {} };
+	if (/\.(exe|com|cmd|bat)$/iu.test(program)) return unchanged;
+	let head = '';
+	try {
+		head = readFileSync(program, 'utf8').slice(0, 8192);
+	} catch {
+		return unchanged;
+	}
+	if (!head.startsWith('#!')) return unchanged;
+	const shebang = head.split('\n')[0];
+	if (/node/u.test(shebang)) return { file: process.execPath, args: [program, ...args], env: {} };
+	if (!/(?:^|[\s/])(?:sh|bash|zsh)\s*$/u.test(shebang)) return unchanged;
+	if (args[0] === '--version') {
+		const echoed = /(?:^|\n)[ \t]*(?:echo|printf\s+"%s\\n")\s+(\d+\.\d+\.\d+[\w.+-]*)/u.exec(head);
+		if (echoed) return { file: process.execPath, args: ['-e', `console.log(${JSON.stringify(echoed[1])})`], env: {} };
+	}
+	const pattern = /(?:^|\n)[ \t]*(?:([A-Za-z_][A-Za-z0-9_]*)=(\S+)[ \t]+)?exec[ \t]+node[ \t]+"?\$\(dirname[ \t]+"\$0"\)\/([^"\s]+)"?/gu;
+	let chosen = null;
+	let fallback = null;
+	for (const match of head.matchAll(pattern)) {
+		const before = head.slice(Math.max(0, match.index - 300), match.index);
+		const guard = /\[\s*"?\$1"?\s*=\s*([^\]\s]+)\s*\]/.exec(before)?.[1]?.replaceAll('"', '');
+		const entry = { match, guard, shifted: guard !== undefined && /\bshift\b/u.test(before.slice(before.lastIndexOf(']') + 1)) };
+		if (guard === undefined) fallback = entry;
+		else if (args[0] === guard) chosen = entry;
+	}
+	const picked = chosen ?? fallback;
+	if (!picked) return unchanged;
+	const rest = picked.shifted ? args.slice(1) : args;
+	return {
+		file: process.execPath,
+		args: [join(dirname(program), picked.match[3]), ...rest],
+		env: picked.match[1] ? { [picked.match[1]]: picked.match[2] } : {},
+	};
+}
+
+/** Spawn `program` with `args`, through {@link portableProgram} on Windows (a `.cmd` shim through `cmd.exe`). */
+export function spawnProgram(program, args = [], options = {}) {
+	if (process.platform === 'win32') {
+		const translated = portableProgram(program, args);
+		const env = { ...options.env, ...translated.env };
+		// A .cmd shim runs only through cmd: one pre-quoted command line through a shell (spawn's own joining splits a path with spaces).
+		if (/\.(cmd|bat)$/iu.test(translated.file)) {
+			const quote = (value) => (/[\s"&|<>^%]/u.test(value) ? `"${value.replaceAll('"', '\\"')}"` : value);
+			return spawn([translated.file, ...translated.args].map(quote).join(' '), { ...options, env, windowsHide: true, shell: true });
+		}
+		if (translated.file !== program || Object.keys(translated.env).length) {
+			return spawn(translated.file, translated.args, { ...options, env, windowsHide: true });
+		}
+	}
+	return spawn(program, args, options);
 }

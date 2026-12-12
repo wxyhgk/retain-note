@@ -416,6 +416,28 @@ function trustedView(owner?: () => BaseWindow | null): WebContentsView {
 	return view;
 }
 
+/**
+ * Windows: the first page can sit loaded-but-unpainted (blank) until the window is resized while active.
+ * A focused maximize/restore cycle after the page has mounted forces a fresh native surface for its view.
+ */
+function repaintRetainnoteWindow(): void {
+	if (!baseWindow || baseWindow.isDestroyed() || !retainnoteView || retainnoteView.webContents.isDestroyed()) return;
+	if (!baseWindow.isVisible()) baseWindow.show();
+	baseWindow.focus();
+	retainnoteView.setVisible(true);
+	retainnoteView.webContents.focus();
+	const wasMaximized = baseWindow.isMaximized();
+	baseWindow.maximize();
+	setTimeout(() => {
+		if (!baseWindow || baseWindow.isDestroyed()) return;
+		if (!wasMaximized) baseWindow.unmaximize();
+		if (!retainnoteView || retainnoteView.webContents.isDestroyed()) return;
+		const bounds = baseWindow.contentView.getBounds();
+		if (bounds.width > 0 && bounds.height > 0) retainnoteView.setBounds(bounds);
+		retainnoteView.webContents.invalidate();
+	}, 1000);
+}
+
 function allowedRetainNoteUrl(value: string): boolean {
 	if (value === pathToFileURL(startPagePath()).href) return true;
 	if (!currentUrl) return false;
@@ -434,12 +456,13 @@ async function openOwnWindow(value: string): Promise<void> {
 	if (!isOwnWindowUrl(url)) return;
 	const width = Math.max(280, Math.min(2400, Number(url.searchParams.get('w')) || 460));
 	const height = Math.max(220, Math.min(1800, Number(url.searchParams.get('h')) || 760));
-	const window = new BaseWindow({ title: url.searchParams.get('title') || 'RetainNote', width, height, show: true });
+	const window = new BaseWindow({ title: url.searchParams.get('title') || 'RetainNote', width, height, show: false });
 	childWindows.add(window);
 	window.on('closed', () => { childWindows.delete(window); savePlace(); });
 	const view = trustedView(() => window);
 	window.contentView.addChildView(view);
 	view.setBounds({ x: 0, y: 0, width, height });
+	view.webContents.once('did-finish-load', () => { if (!window.isDestroyed()) window.show(); });
 	const closeFromPage = () => window.close();
 	view.webContents.on('page-title-updated', (_event, title) => { if (title === 'retainnote:close') closeFromPage(); });
 	await view.webContents.loadURL(url.href);
@@ -550,6 +573,7 @@ async function startServer(repo: string): Promise<URL> {
 		cwd: repo,
 		env: { ...environment, ...bundledEnvironment(repo, environment), ...browserBridgeEnvironment(), ASTRO_DEV_BACKGROUND: '1' },
 		stdio: ['pipe', 'pipe', log],
+		windowsHide: true,
 	});
 	closeSync(log);
 	const stdoutLog = createWriteStream(join(repo, SERVER_LOG), { flags: 'a' });
@@ -609,7 +633,7 @@ function lastGoodCommit(repo: string): string | null {
 }
 
 function git(repo: string, args: string[]): Buffer {
-	const result = spawnSync('git', ['-C', repo, ...args], { encoding: 'buffer', timeout: 30_000 });
+	const result = spawnSync('git', ['-C', repo, ...args], { encoding: 'buffer', timeout: 30_000, windowsHide: true });
 	if (result.status !== 0) throw new Error((result.stderr ?? Buffer.alloc(0)).toString('utf8').trim() || 'git command failed');
 	return result.stdout ?? Buffer.alloc(0);
 }
@@ -621,7 +645,7 @@ async function prepareRescue(repo: string, commit: string): Promise<string> {
 	const tree = commit + ':' + prefix;
 	const archive = git(top, ['archive', '--format=tar', tree]);
 	mkdirSync(rescuePath, { recursive: true });
-	const extractor = spawn('tar', ['-x', '-C', rescuePath], { stdio: ['pipe', 'ignore', 'pipe'] });
+	const extractor = spawn('tar', ['-x', '-C', rescuePath], { stdio: ['pipe', 'ignore', 'pipe'], windowsHide: true });
 	const errors: Buffer[] = [];
 	extractor.stderr?.on('data', (chunk: Buffer) => errors.push(chunk));
 	extractor.stdin?.end(archive);
@@ -658,6 +682,7 @@ async function rescue(): Promise<void> {
 			cwd: rescueRepo,
 			env: { ...environment, ...bundledEnvironment(rescueRepo, environment), ...browserBridgeEnvironment(), RETAINNOTE_RESCUE: '1', ASTRO_DEV_BACKGROUND: '1' },
 			stdio: ['pipe', 'pipe', 'ignore'],
+			windowsHide: true,
 		});
 		child = processChild;
 		ownedReviewToken = REVIEW_TOKEN;
@@ -751,15 +776,82 @@ function createMainWindow(): void {
 		height: saved?.height ?? 900,
 		minWidth: 820,
 		minHeight: 560,
-		show: !smokeMode || Boolean(process.env.RETAINNOTE_SMOKE_PNG),
+		// Shown on ready-to-show below: on Windows a view sized and shown before its first frame can stay blank until a resize.
+		show: smokeMode && Boolean(process.env.RETAINNOTE_SMOKE_PNG),
 		...(process.platform === 'darwin' ? { titleBarStyle: 'hidden' as const, trafficLightPosition: { x: 13, y: 11 } } : {}),
 		...(saved ? { x: saved.x, y: saved.y } : {}),
 	});
 	retainnoteView = trustedView(() => baseWindow);
 	reviewContentsId = retainnoteView.webContents.id;
 	baseWindow.contentView.addChildView(retainnoteView);
-	retainnoteView.setBounds(baseWindow.contentView.getBounds());
+	// At creation on Windows the content view may not be laid out yet (0x0); sizing the view then leaves it blank until the next resize.
+	const syncView = () => {
+		if (!baseWindow || baseWindow.isDestroyed() || !retainnoteView || retainnoteView.webContents.isDestroyed()) return;
+		const bounds = baseWindow.contentView.getBounds();
+		if (bounds.width > 0 && bounds.height > 0) retainnoteView.setBounds(bounds);
+	};
+	syncView();
+	baseWindow.once('show', syncView);
+	baseWindow.on('restore', syncView);
+	baseWindow.on('maximize', syncView);
+	let repainted = false;
+	const repaintWindow = repaintRetainnoteWindow;
+	baseWindow.on('focus', () => {
+		if (repainted || !baseWindow || baseWindow.isDestroyed() || !retainnoteView || retainnoteView.webContents.isDestroyed()) return;
+		try {
+			if (new URL(retainnoteView.webContents.getURL()).pathname === '/retainnote') {
+				repainted = true;
+				repaintWindow();
+			}
+		} catch {}
+	});
 	retainnoteView.webContents.on('did-finish-load', () => {
+		syncView();
+		if (baseWindow && !baseWindow.isDestroyed() && !baseWindow.isVisible()) baseWindow.show();
+		// Windows: the first page can sit loaded-but-unpainted (blank) until the window is resized while active; a focused maximize/restore cycle forces the surface.
+		if (!repainted && baseWindow && !baseWindow.isDestroyed()) {
+			try {
+				if (new URL(retainnoteView!.webContents.getURL()).pathname === '/retainnote') {
+					// The page can sit at visibilityState "hidden" (its frames unpresented) long after load, until a resize while active:
+					// repaint once it first reports visible, with timed fallbacks if it never does.
+					let tries = 0;
+					const poll = setInterval(async () => {
+						tries += 1;
+						const view = retainnoteView;
+						if (!baseWindow || baseWindow.isDestroyed() || !view || view.webContents.isDestroyed() || tries > 24) {
+							clearInterval(poll);
+							if (!repainted) { repainted = true; repaintWindow(); }
+							return;
+						}
+						let visible = false;
+						try {
+							visible = await view.webContents.executeJavaScript('document.visibilityState') === 'visible';
+						} catch {}
+						if (visible) {
+							clearInterval(poll);
+							if (!repainted) { repainted = true; repaintWindow(); }
+						} else if (tries === 12 || tries === 24) {
+							repaintWindow();
+						}
+					}, 5000);
+					poll.unref?.();
+				}
+			} catch {
+				// Still on the start page (the server is starting): the next load is the one.
+			}
+		}
+		// Windows: a view sized before the window's first frame can stay unpainted (blank) until a resize; nudge it by a pixel to force a fresh surface.
+		{
+			const contents = retainnoteView?.webContents;
+			if (contents && !contents.isDestroyed()) {
+				contents.invalidate();
+				const bounds = baseWindow?.contentView.getBounds();
+				if (bounds && bounds.width > 1 && bounds.height > 0) {
+					retainnoteView?.setBounds({ ...bounds, width: bounds.width - 1 });
+					setTimeout(syncView, 60);
+				}
+			}
+		}
 		retainnoteView?.webContents.setZoomFactor(zoomValue());
 		if (smokeMode && currentUrl && retainnoteView && !retainnoteView.webContents.isDestroyed()) {
 			try {
@@ -770,8 +862,7 @@ function createMainWindow(): void {
 		}
 	});
 	baseWindow.on('resize', () => {
-		if (!baseWindow || !retainnoteView || retainnoteView.webContents.isDestroyed()) return;
-		retainnoteView.setBounds(baseWindow.contentView.getBounds());
+		syncView();
 		savePlace();
 	});
 	baseWindow.on('move', savePlace);
@@ -790,6 +881,8 @@ function createMainWindow(): void {
 
 installIpc();
 setupMenu();
+// Windows: hardware-accelerated compositing can leave the first page loaded but never presented (blank until a resize); software compositing presents reliably.
+if (process.platform === 'win32') app.disableHardwareAcceleration();
 app.whenReady().then(() => {
 	wireDownloads();
 	createMainWindow();

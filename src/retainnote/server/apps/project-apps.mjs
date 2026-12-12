@@ -238,11 +238,13 @@ export class ProjectApps {
 			stdio: ['ignore', 'pipe', 'pipe'],
 			// Its own process group: stopping it stops what it started (npm → vite).
 			detached: true,
+			windowsHide: true,
 		});
 		const letGo = child.pid ? endWithServer(child.pid, this.grace) : () => {};
 		const signal = (name) => {
 			try {
-				if (child.pid) process.kill(-child.pid, name);
+				if (process.platform === 'win32') child.kill(name);
+				else if (child.pid) process.kill(-child.pid, name);
 			} catch {
 				// Already exited.
 			}

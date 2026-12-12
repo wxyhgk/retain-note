@@ -1,12 +1,13 @@
-import { execFile, spawn } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream, existsSync } from 'node:fs';
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { extname, isAbsolute, join, normalize, resolve, sep } from 'node:path';
+import { delimiter, extname, isAbsolute, join, normalize, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
 
 import { t } from '@blog/i18n/index.mjs';
+import { spawnProgram } from '@blog/process/tasks.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -53,10 +54,21 @@ const CONTENT_TYPES = {
 /** What the build of RetainMol reads: its commit, and what is not committed in it. */
 const WATCHED = ['apps/retainmol', 'packages', 'package-lock.json'];
 
+/** Git for Windows' sh, when there is one: RetainMol's package scripts are shell scripts (`rm -rf dist && tsc …`). */
+function gitSh() {
+	const candidates = [
+		...String(process.env.PATH ?? '').split(delimiter).filter(Boolean).map((folder) => join(folder, 'sh.exe')),
+		'C:\\Program Files\\Git\\bin\\sh.exe',
+		'C:\\Program Files\\Git\\usr\\bin\\sh.exe',
+	];
+	return candidates.find((candidate) => existsSync(candidate)) ?? null;
+}
+
 /** Runs a command, its output kept for when it fails. */
 function runCommand(command, args, cwd) {
 	return new Promise((resolvePromise, reject) => {
-		const child = spawn(command, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, NODE_ENV: 'production' } });
+		const scriptShell = process.platform === 'win32' && /^(npm|npx)$/u.test(command) && !process.env.npm_config_script_shell ? gitSh() : null;
+		const child = spawnProgram(command, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, NODE_ENV: 'production', ...(scriptShell ? { npm_config_script_shell: scriptShell } : {}) }, windowsHide: true });
 		const output = [];
 		const keep = (chunk) => output.push(String(chunk));
 		child.stdout.on('data', keep);
@@ -85,7 +97,7 @@ export class RetainmolHost {
 		port = 5310,
 		fixedUrl = null,
 		run = runCommand,
-		git = async (args, cwd) => (await execFileAsync('git', args, { cwd, maxBuffer: 64 * 1024 * 1024 })).stdout,
+		git = async (args, cwd) => (await execFileAsync('git', args, { cwd, maxBuffer: 64 * 1024 * 1024, windowsHide: true })).stdout,
 	}) {
 		this.projectRoot = projectRoot;
 		this.settingsFile = settingsFile;

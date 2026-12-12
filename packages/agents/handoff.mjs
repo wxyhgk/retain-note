@@ -44,7 +44,9 @@ function commandOf(tool) {
  * @param {import('@blog/agent-protocol/conversation.ts').ConversationItem[]} items
  * @param {string} [history]
  */
-export function handoffOf(items, history = '') {
+export function handoffOf(items, rawHistory = '') {
+	// Shown to the agent (and readable on every platform): always forward slashes.
+	const history = process.platform === 'win32' ? rawHistory.replaceAll('\\', '/') : rawHistory;
 	/** @type {Array<{ said: string, answered: string[] }>} */
 	const turns = [];
 	for (const item of items) {

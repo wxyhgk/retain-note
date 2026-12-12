@@ -68,7 +68,7 @@ function shown(path) {
 }
 
 async function gitIn(dir, args, { timeout = 8000 } = {}) {
-	const { stdout } = await git('git', ['-C', dir, ...args], { timeout, maxBuffer: 64 * 1024 * 1024, env: { ...process.env, GIT_OPTIONAL_LOCKS: '0', LC_ALL: 'C' } });
+	const { stdout } = await git('git', ['-C', dir, ...args], { timeout, maxBuffer: 64 * 1024 * 1024, env: { ...process.env, GIT_OPTIONAL_LOCKS: '0', LC_ALL: 'C' }, windowsHide: true });
 	return stdout;
 }
 

@@ -13,7 +13,7 @@ export async function accountsLoggedIn(binFolder) {
 		try {
 			const program = await realpath(join(binFolder, name));
 			return await new Promise((resolve) => {
-				execFile(process.execPath, [program, ...args], { timeout: 20_000, maxBuffer: 1024 * 1024 }, (error, stdout, stderr) => resolve({ ok: !error, out: `${stdout}${stderr}` }));
+				execFile(process.execPath, [program, ...args], { timeout: 20_000, maxBuffer: 1024 * 1024, windowsHide: true }, (error, stdout, stderr) => resolve({ ok: !error, out: `${stdout}${stderr}` }));
 			});
 		} catch {
 			return { ok: false, out: '', missing: true };

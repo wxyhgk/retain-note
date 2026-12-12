@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { spawn } from 'node:child_process';
+import { spawnProgram } from '../packages/process/tasks.mjs';
 
 // The AI panel's OpenCode (src/retainnote/server/ai/opencode-program.mjs): the OpenCode RetainNote found on this machine,
 // told as JSON in RETAINNOTE_OPENCODE_COMMAND, run as an ACP agent (`opencode acp`), its own setup and free models.
@@ -9,7 +9,7 @@ if (!Array.isArray(told) || !told.length) {
 	process.exit(1);
 }
 const [executable, ...start] = told;
-const child = spawn(executable, [...start, 'acp'], { cwd: process.cwd(), env: { ...process.env, NO_COLOR: '1' }, stdio: 'inherit' });
+const child = spawnProgram(executable, [...start, 'acp'], { cwd: process.cwd(), env: { ...process.env, NO_COLOR: '1' }, stdio: 'inherit', windowsHide: true });
 
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
 	process.on(signal, () => child.kill(signal));

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { spawn } from 'node:child_process';
+import { spawnProgram } from '../packages/process/tasks.mjs';
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -17,7 +17,7 @@ const usesInstalledApp = installedApp && existsSync(electron) && existsSync(arch
 const told = process.env.RETAINNOTE_DSH_COMMAND ? JSON.parse(process.env.RETAINNOTE_DSH_COMMAND) : null;
 const [executable, ...start] = told ?? (usesInstalledApp ? [electron, runtime] : [process.platform === 'win32' ? 'npx.cmd' : 'npx', '--yes', '--package', `@deepseek-ai/dsh@${version}`, 'dsh']);
 const args = [...start, '--profile', 'acp', '--patch', patch];
-const child = spawn(executable, args, {
+const child = spawnProgram(executable, args, {
 	cwd: process.cwd(),
 	env: {
 		...process.env,
@@ -26,7 +26,7 @@ const child = spawn(executable, args, {
 		...(!told && usesInstalledApp ? { ELECTRON_RUN_AS_NODE: '1' } : {}),
 	},
 	stdio: 'inherit',
-	...(process.platform === 'win32' ? { shell: true } : {}),
+	windowsHide: true,
 });
 
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {

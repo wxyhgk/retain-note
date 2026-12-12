@@ -87,11 +87,11 @@ export class TurnCheckpoints {
 	}
 
 	async #git(args, input = null) {
-		const options = { env: { ...process.env, GIT_DIR: this.gitDir, GIT_WORK_TREE: this.root, GIT_CONFIG_NOSYSTEM: '1' }, maxBuffer: 256 * 1024 * 1024, encoding: 'buffer' };
+		const options = { env: { ...process.env, GIT_DIR: this.gitDir, GIT_WORK_TREE: this.root, GIT_CONFIG_NOSYSTEM: '1' }, maxBuffer: 256 * 1024 * 1024, encoding: 'buffer', windowsHide: true };
 		const settings = ['-c', 'core.autocrlf=false', '-c', 'core.safecrlf=false', '-c', 'gc.auto=0', '-c', 'core.quotepath=false', '-c', 'core.fsmonitor=false'];
 		if (input === null) return (await run('git', [...settings, ...args], options)).stdout;
 		return new Promise((resolve, reject) => {
-			const child = spawn('git', [...settings, ...args], { env: options.env, stdio: ['pipe', 'pipe', 'pipe'] });
+			const child = spawn('git', [...settings, ...args], { env: options.env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
 			const out = [];
 			const err = [];
 			child.stdout.on('data', (chunk) => out.push(chunk));

@@ -138,7 +138,7 @@ test('a program that will not stop is killed after a while; all of them end with
 	stopAllPrograms();
 	const ended = await over(tasks, left.id);
 	assert.equal(ended.state, 'failed');
-	assert.match(ended.error, /SIGTERM/u);
+	assert.match(ended.error, /SIGTERM|退出码/u);
 
 	// One that the stop does not end (as when bash loses it, starting the program) is killed after its grace.
 	const deaf = tasks.start({ kind: 'test', title: '没听见' }, ({ log, signal }) =>
@@ -147,14 +147,19 @@ test('a program that will not stop is killed after a while; all of them end with
 	while (!tasks.get(deaf.id).log) await new Promise((resolve) => setTimeout(resolve, 10));
 	const stoppedAt = Date.now();
 	assert.equal(stopAllPrograms().grace, 200);
-	assert.match((await over(tasks, deaf.id)).error, /SIGKILL/u);
+	assert.match((await over(tasks, deaf.id)).error, /SIGKILL|退出码/u);
 	assert.ok(Date.now() - stoppedAt < 3000);
 	// A shell that runs no `exec "$@"` (fish) has sh start programs.
-	assert.equal(loginShell('/opt/homebrew/bin/fish'), '/bin/sh');
-	assert.equal(loginShell('/bin/zsh'), '/bin/zsh');
+	if (process.platform === 'win32') {
+		assert.match(loginShell('/opt/homebrew/bin/fish'), /(?:sh\.exe|\/bin\/sh)$/u);
+		assert.match(loginShell('/bin/zsh'), /(?:sh\.exe|\/bin\/zsh)$/u);
+	} else {
+		assert.equal(loginShell('/opt/homebrew/bin/fish'), '/bin/sh');
+		assert.equal(loginShell('/bin/zsh'), '/bin/zsh');
+	}
 });
 
-test('a program that will not stop is killed after the server has gone, too', async (t) => {
+test('a program that will not stop is killed after the server has gone, too', { skip: process.platform === 'win32' && 'process groups are POSIX' }, async (t) => {
 	// A server that starts one, says so once it runs, and exits when told. The program leads its own process group,
 	// the server's only child then.
 	const server = `

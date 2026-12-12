@@ -79,7 +79,7 @@ test('session updates sent before session/new responds are replayed only for the
 	t.after(() => sessions.closeAll());
 	const adapter = fileURLToPath(new URL('./fixtures/early-session-updates-acp.mjs', import.meta.url));
 	const session = await sessions.start({
-		agent: { id: 'early-updates', name: 'Early updates', acp: `${process.execPath} ${adapter}` },
+		agent: { id: 'early-updates', name: 'Early updates', acp: `${JSON.stringify(process.execPath)} ${JSON.stringify(adapter)}` },
 		cwd,
 		env: { PATH: process.env.PATH },
 	});
@@ -883,7 +883,7 @@ test('sleep force-stops an ACP process group when a descendant ignores SIGTERM',
 	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env });
 	t.after(() => sessions.closeAll());
 	const session = await sessions.start({
-		agent: { id: 'stubborn-acp', name: 'Stubborn ACP', acp: `${process.execPath} ${wrapper}` },
+		agent: { id: 'stubborn-acp', name: 'Stubborn ACP', acp: `${JSON.stringify(process.execPath)} ${JSON.stringify(wrapper)}` },
 		cwd,
 		env: { PATH: process.env.PATH, FAKE_STUBBORN_PID: pidFile },
 	});
@@ -906,7 +906,7 @@ test('sleep force-stops an ACP process group when a descendant ignores SIGTERM',
 	await waitUntilGone(sleptPid);
 
 	await sessions.wake(session, {
-		agent: { id: 'stubborn-acp', name: 'Stubborn ACP', acp: `${process.execPath} ${wrapper}` },
+		agent: { id: 'stubborn-acp', name: 'Stubborn ACP', acp: `${JSON.stringify(process.execPath)} ${JSON.stringify(wrapper)}` },
 		env: { PATH: process.env.PATH, FAKE_STUBBORN_PID: pidFile },
 	});
 	const closedPid = Number(await readFile(pidFile, 'utf8'));

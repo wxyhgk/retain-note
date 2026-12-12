@@ -12,14 +12,14 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { Readable, Writable } from 'node:stream';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const require = createRequire(new URL('../../../package.json', import.meta.url));
 // Where its file tools write a note's file, as an agent told the notes' folder does (its conversation works in an empty
 // folder of its own since 4ee4fd75: what it wrote there was never in the notes). Only a browser test's notes
 // (RETAINNOTE_BLOG_DIR), never found any other way (the author's); where it works when there are none.
 const inNotes = (name) => join(process.env.RETAINNOTE_BLOG_DIR || process.cwd(), name);
-const { agent, ndJsonStream, PROTOCOL_VERSION, RequestError } = await import(require.resolve('@agentclientprotocol/sdk'));
+const { agent, ndJsonStream, PROTOCOL_VERSION, RequestError } = await import(pathToFileURL(require.resolve('@agentclientprotocol/sdk')).href);
 
 // As pi (pi-acp): models of several services, `service/model`. As DeepSeek Harness (started as `dsh --profile acp`:
 // fake-agents/dsh; the test server gives every agent a DSH_HOME, so not by that): grouped by provider, each

@@ -182,7 +182,7 @@ export function taskRoutes(api, { notesRoot, tasks, startupReady, tasksReady = s
 	// Its code shown in the Finder (看源码); the browser tests open nothing.
 	api.post('/apps/:id/reveal', async ({ params }) => {
 		const root = await rootOf(params.id);
-		if (!testing?.blog) execFile('open', [root], () => {});
+		if (!testing?.blog) execFile('open', [root], { windowsHide: true }, () => {});
 		return { path: root };
 	});
 	api.post('/apps/:id/fetch', async ({ params, json }) => {

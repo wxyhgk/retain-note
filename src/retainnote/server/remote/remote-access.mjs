@@ -94,7 +94,7 @@ export class RemoteAccess {
 		if (!existsSync(key) || !existsSync(cert)) {
 			await mkdir(this.folder, { recursive: true });
 			await new Promise((done, failed) => {
-				execFile('/usr/bin/openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-sha256', '-days', '3650', '-subj', '/CN=RetainNote', '-keyout', key, '-out', cert], { timeout: 30_000 }, (error) => (error ? failed(new Error(t('没能生成其他设备访问的证书：{message}', { message: error.message }))) : done()));
+				execFile('/usr/bin/openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-sha256', '-days', '3650', '-subj', '/CN=RetainNote', '-keyout', key, '-out', cert], { timeout: 30_000, windowsHide: true }, (error) => (error ? failed(new Error(t('没能生成其他设备访问的证书：{message}', { message: error.message }))) : done()));
 			});
 		}
 		const [keyText, certText] = await Promise.all([readFile(key, 'utf8'), readFile(cert, 'utf8')]);

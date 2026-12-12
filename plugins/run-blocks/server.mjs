@@ -44,7 +44,7 @@ export async function runBlock({ language, code, cwd, request, shell = process.e
 	const started = Date.now();
 	try {
 		return await new Promise((resolve) => {
-			const child = spawn(loginShell(shell), ['-lc', 'exec "$@"', 'run-block', runner.program, file], { cwd, stdio: ['ignore', 'pipe', 'pipe'], detached: true, env: process.env });
+			const child = spawn(loginShell(shell), ['-lc', 'exec "$@"', 'run-block', runner.program, file], { cwd, stdio: ['ignore', 'pipe', 'pipe'], detached: true, env: process.env, windowsHide: true });
 			// In a process group of its own (a stop takes what it started too): ended with the RetainNote, however it ends.
 			const forget = child.pid ? endWithServer(child.pid) : () => {};
 			child.once('close', forget);
@@ -58,7 +58,8 @@ export async function runBlock({ language, code, cwd, request, shell = process.e
 			}
 			const stop = () => {
 				try {
-					process.kill(-child.pid, 'SIGTERM');
+					if (process.platform === 'win32') child.kill('SIGTERM');
+					else process.kill(-child.pid, 'SIGTERM');
 				} catch {
 					// Over already.
 				}
@@ -72,12 +73,18 @@ export async function runBlock({ language, code, cwd, request, shell = process.e
 			};
 			request?.socket?.once('close', gone);
 			child.on('error', (error) => take(`${error.message}\n`));
-			child.on('close', (exitCode, signal) => {
+			let settled = false;
+			const done = (exitCode, signal) => {
+				if (settled) return;
+				settled = true;
 				clearTimeout(timer);
 				request?.socket?.off('close', gone);
 				if (output.length >= KEPT) output = `${output.slice(0, KEPT)}\n${t('（输出太长，后面省略了）')}\n`;
 				resolve({ output, exitCode, signal, seconds: Math.round((Date.now() - started) / 100) / 10 });
-			});
+			};
+			child.on('close', done);
+			// Windows: a killed tree can leave stdio pipes held, so `close` may never fire; `exit` settles it there.
+			if (process.platform === 'win32') child.on('exit', done);
 		});
 	} finally {
 		await rm(folder, { recursive: true, force: true });

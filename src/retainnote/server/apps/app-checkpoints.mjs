@@ -34,7 +34,7 @@ export class AppCheckpoints {
 	async #files(root) {
 		let listed = null;
 		try {
-			const { stdout } = await run('git', ['-C', root, 'ls-files', '-co', '--exclude-standard', '-z'], { maxBuffer: 64 * 1024 * 1024 });
+			const { stdout } = await run('git', ['-C', root, 'ls-files', '-co', '--exclude-standard', '-z'], { maxBuffer: 64 * 1024 * 1024, windowsHide: true });
 			listed = stdout.split('\0').filter(Boolean);
 		} catch {
 			// Not in a repository: its folder, walked.

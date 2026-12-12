@@ -1,9 +1,9 @@
-import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { t } from '@blog/i18n/index.mjs';
+import { spawnProgram } from '@blog/process/tasks.mjs';
 const MAX_READY_LINE = 8192;
 const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 const READY_TIMEOUT_MS = 10_000;
@@ -158,7 +158,7 @@ async function closeChild(child, shutdownTimeoutMs, terminateTimeoutMs) {
 /** Reads OpenCode Provider connection metadata through OpenCode's own temporary loopback server. */
 export class OpenCodeCredentials {
 	constructor({
-		spawnImpl = spawn,
+		spawnImpl = spawnProgram,
 		fetchImpl = fetch,
 		command = 'opencode',
 		env = process.env,
@@ -188,6 +188,7 @@ export class OpenCodeCredentials {
 				cwd,
 				env: { ...this.env, OPENCODE_PASSWORD: password },
 				stdio: ['pipe', 'pipe', 'pipe'],
+				windowsHide: true,
 			});
 			child.stderr.resume();
 			const base = await readyUrl(child, this.readyTimeoutMs);

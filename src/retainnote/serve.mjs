@@ -79,7 +79,7 @@ function blogPreview(root) {
 		starting ??= new Promise((done, failed) => {
 			mkdirSync(resolve(root, '.retainnote-cache'), { recursive: true });
 			const log = openSync(resolve(root, '.retainnote-cache', 'blog.log'), 'w');
-			const astro = spawn(process.execPath, [resolve(root, 'node_modules', 'astro', 'bin', 'astro.mjs'), 'dev', '--port', String(port)], { cwd: root, stdio: ['ignore', log, log], env: { ...process.env, ASTRO_DEV_BACKGROUND: '1' } });
+			const astro = spawn(process.execPath, [resolve(root, 'node_modules', 'astro', 'bin', 'astro.mjs'), 'dev', '--port', String(port)], { cwd: root, stdio: ['ignore', log, log], env: { ...process.env, ASTRO_DEV_BACKGROUND: '1' }, windowsHide: true });
 			process.once('exit', () => astro.kill());
 			astro.once('exit', () => {
 				starting = null;

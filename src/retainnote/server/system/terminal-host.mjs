@@ -71,7 +71,7 @@ export class TerminalHost {
 
 	async #launch() {
 		await this.#build();
-		const child = this.spawnImpl(this.binary, [], { stdio: ['pipe', 'pipe', 'inherit'] });
+		const child = this.spawnImpl(this.binary, [], { stdio: ['pipe', 'pipe', 'inherit'], windowsHide: true });
 		this.#child = child;
 		// Written to as it exits: the write fails (EPIPE), the server goes on.
 		child.stdin.on('error', () => {});
@@ -111,7 +111,7 @@ export class TerminalHost {
 
 	#build() {
 		return new Promise((resolve, reject) => {
-			const build = this.spawnImpl(this.cargo, ['build', '--release', '--quiet'], { cwd: this.crateRoot, stdio: ['ignore', 'inherit', 'inherit'] });
+			const build = this.spawnImpl(this.cargo, ['build', '--release', '--quiet'], { cwd: this.crateRoot, stdio: ['ignore', 'inherit', 'inherit'], windowsHide: true });
 			build.once('error', (error) => {
 				reject(new TerminalUnavailableError(
 					error.code === 'ENOENT' ? t('终端需要 Rust 来编译：请先安装 https://rustup.rs') : t('无法编译终端程序：{message}', { message: error.message }),
