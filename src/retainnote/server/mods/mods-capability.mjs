@@ -123,7 +123,7 @@ export function createModsCapability({ mods }) {
 		},
 		operations: {
 			ui_map: {
-				description: `What the RetainNote shows now, by its slots (改装's places): each slot on screen, how many times, its items (id, the RetainNote's own or which mod's, shown or hidden or replaced or locked); only what is on screen now (a card in a folded turn is not). \`locked\`: the ids no mod may replace or hide (what asks the author's leave), always listed, on screen or not. Read it before writing a mod.\n${modsApi()}`, // i18n-ignore: for the AI
+				description: 'What the RetainNote shows now, by its slots (改装\'s places): each slot on screen, how many times, its items (id, the RetainNote\'s own or which mod\'s, shown or hidden or replaced or locked); only what is on screen now (a card in a folded turn is not). `locked`: the ids no mod may replace or hide (what asks the author\'s leave), always listed, on screen or not. Read it before writing a mod; the slot table and ctx API are in mods_write\'s description.', // i18n-ignore: for the AI
 				access: 'read',
 				inputSchema: { type: 'object', additionalProperties: false },
 				// What is on screen now (a card gone off it, a turn folded, is not); what is locked, always.

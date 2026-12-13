@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFile, execFileSync, spawn } from 'node:child_process';
+import { execFile, execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -16,6 +16,8 @@ import { ArticleRepository } from '../src/retainnote/server/articles/article-rep
 import { CapabilityRegistry } from '../src/retainnote/server/capabilities/registry.mjs';
 import { createPagesCapability } from '../src/retainnote/server/capabilities/pages.mjs';
 import { controlTreeRoutes } from '../src/retainnote/server/routes/control-tree.mjs';
+import { ToReview } from '../src/retainnote/server/articles/to-review.mjs';
+import { chatsRootOf } from '../src/articles/bundle-paths.mjs';
 
 // The pages' operations for an AI: the core (retainnote-ops.mjs), the command line (bin/retainnote.mjs) and the
 // MCP server (bin/retainnote-mcp.mjs), on a blog of their own.
@@ -222,7 +224,15 @@ test('the command line: one operation per command, JSON out, its mistakes said o
 			// Nothing given in (`--body -` reads an empty body), as execFileSync gave.
 			child.stdin?.end();
 		});
-	const said = (pattern: RegExp) => (error: { stderr: string }) => pattern.test(error.stderr);
+	// On Windows the CLI escapes non-ASCII in its JSON, so match the parsed words too.
+	const said = (pattern: RegExp) => (error: { stderr: string }) => {
+		let text = error.stderr;
+		try {
+			const parsed = JSON.parse(text.trim());
+			text += `${parsed.error ?? ''} ${parsed.code ?? ''} ${parsed.hint ?? ''}`;
+		} catch {}
+		return pattern.test(text);
+	};
 	const [help, moveHelp, made] = await Promise.all([
 		retainnote('help'),
 		retainnote('help', 'move-page'),
@@ -235,10 +245,12 @@ test('the command line: one operation per command, JSON out, its mistakes said o
 	const createWithKey = () => retainnote('create-page', '--title', '可重试页面', '--body', '相同请求', '--idempotency-key', 'retry-create-page').then(JSON.parse);
 	const [firstRetry, secondRetry] = await Promise.all([createWithKey(), createWithKey()]);
 	assert.equal(firstRetry.slug, secondRetry.slug);
-	// The executable provided on the terminal PATH.
+	// The executable provided on the terminal PATH (the .cmd shim on Windows, which
+	// execFile may only launch through cmd.exe).
 	const named = (...args: string[]) =>
 		new Promise<string>((resolve, reject) => {
-			execFile(join(root, 'bin', 'retainnote'), args, { env: process.env, encoding: 'utf8' }, (error, stdout) => (error ? reject(error) : resolve(stdout)));
+			const windows = process.platform === 'win32';
+			execFile(windows ? 'cmd.exe' : join(root, 'bin', 'retainnote'), windows ? ['/c', join(root, 'bin', 'retainnote.cmd'), ...args] : args, { env: process.env, encoding: 'utf8' }, (error, stdout) => (error ? reject(error) : resolve(stdout)));
 		});
 	await Promise.all([
 		named('help').then((said) => assert.match(said, /^retainnote <命令>/u)),
@@ -264,11 +276,15 @@ test('the command line: one operation per command, JSON out, its mistakes said o
 		}),
 		assert.rejects(retainnote('move-page', '--slug', made.slug, '--parent', 'nowhere'), said(/上级页面不存在/u)),
 	]);
-	const linked = mkdtempSync(join(tmpdir(), 'retainnote-bin-link-'));
-	t.after(() => rmSync(linked, { recursive: true, force: true }));
-	const link = join(linked, 'retainnote');
-	symlinkSync(join(root, 'bin/retainnote'), link);
-	await new Promise<void>((resolve, reject) => execFile(link, ['--version'], { env: process.env, encoding: 'utf8' }, (error, stdout) => error ? reject(error) : (assert.match(stdout.trim(), /^\d+\.\d+\.\d+/u), resolve())));
+	// A symlinked bin/retainnote (POSIX install): Windows has no equivalent to run, its
+	// entry points are the .cmd/.ps1 shims exercised above.
+	if (process.platform !== 'win32') {
+		const linked = mkdtempSync(join(tmpdir(), 'retainnote-bin-link-'));
+		t.after(() => rmSync(linked, { recursive: true, force: true }));
+		const link = join(linked, 'retainnote');
+		symlinkSync(join(root, 'bin/retainnote'), link);
+		await new Promise<void>((resolve, reject) => execFile(link, ['--version'], { env: process.env, encoding: 'utf8' }, (error, stdout) => error ? reject(error) : (assert.match(stdout.trim(), /^\d+\.\d+\.\d+/u), resolve())));
+	}
 });
 
 test('the command line: a list (tags) by commas, the flag again, or JSON; how, in its help; notes not found, said so', async (t) => {
@@ -503,7 +519,7 @@ test('panel MCP searches and reads notes but rejects write tools', async (t) => 
 	assert.deepEqual(replies.get(0)?.result.capabilities, { tools: {} });
 	const tools = replies.get(1)?.result.tools;
 	assert.deepEqual(tools.map(({ name }: { name: string }) => name).sort(),
-		['backlinks', 'control_invoke', 'control_list', 'control_read', 'list_pages', 'list_templates', 'page_tree', 'preview_page', 'read_database', 'read_page', 'search_pages', 'search_passages']);
+		['backlinks', 'control_invoke', 'control_list', 'control_read', 'list_pages', 'list_pending_review', 'list_templates', 'page_tree', 'preview_page', 'read_database', 'read_page', 'search_pages', 'search_passages']);
 	const schema = tools.find(({ name }: { name: string }) => name === 'list_pages').inputSchema;
 	assert.equal(schema.properties.limit.minimum, 1);
 	assert.ok(schema.properties.fields.items.enum.includes('slug'));
@@ -720,6 +736,7 @@ test('a page made under another is linked from it (where asked); a database’s 
 	const properties = page(project).split('---')[1];
 	const edited = await ops.editPage({ slug: project, old: '能量 -76.4。', new: '能量 -76.41 Hartree。' });
 	assert.equal(edited.changed, 1);
+	assert.equal(typeof edited.revision, 'string');
 	assert.ok(edited.line > 1);
 	assert.match(page(project), /能量 -76\.41 Hartree。/u);
 	assert.equal(page(project).split('---')[1], properties);
@@ -770,6 +787,57 @@ test('edit_page checks all replacements against the original body and saves the 
 	])], { env: process.env, encoding: 'utf8' });
 	assert.equal(JSON.parse(stdout).changed, 2);
 	assert.match(readFileSync(page, 'utf8'), /甲 乙\n戊/u);
+});
+
+test('update_page reports address, revision and modified, and retrying the same body writes nothing new', async (t) => {
+	temporaryBlog(t);
+	const ops = createRetainNoteOps({ root });
+	const made = await ops.createPage({ title: '回执', body: '一。' });
+	assert.equal(made.address, `/blog/${made.slug}/`);
+	assert.equal(typeof made.revision, 'string');
+	assert.ok(made.modified > 0);
+
+	const first = await ops.updatePage({ slug: made.slug, body: '二。' });
+	assert.equal(first.address, `/blog/${made.slug}/`);
+	assert.equal(typeof first.revision, 'string');
+	assert.ok(first.modified >= made.modified);
+	assert.deepEqual(first.problems, []);
+	const historyAfterFirst = (await ops.listHistory({ slug: made.slug })).length;
+	assert.ok(historyAfterFirst >= 1);
+
+	const second = await ops.updatePage({ slug: made.slug, body: '二。' });
+	assert.equal(second.revision, first.revision);
+	assert.equal((await ops.listHistory({ slug: made.slug })).length, historyAfterFirst);
+});
+
+test('edit_page on an empty body says to use update_page instead, and pending review is listed', async (t) => {
+	const blog = temporaryBlog(t);
+	const ops = createRetainNoteOps({ root });
+	const { slug } = await ops.createPage({ title: '空页' });
+	await assert.rejects(ops.editPage({ slug, old: '甲', new: '乙' }), /正文是空的.*update_page/su);
+	await ops.updatePage({ slug, body: '现在有正文了。' });
+	assert.match(readFileSync(join(blog, slug, 'index.md'), 'utf8'), /现在有正文了/u);
+
+	const file = join(chatsRootOf(blog), 'to-review.json');
+	const review = new ToReview({ file, blogRoot: blog });
+	assert.deepEqual(await ops.listPendingReview({}), { pages: [] });
+	await review.touched(slug, { files: [{ path: 'index.md', status: 'changed' }], by: { outside: true } });
+	assert.deepEqual(((await ops.listPendingReview({})) as { pages: Array<{ slug: string }> }).pages.map((page) => page.slug), [slug]);
+	assert.equal(((await ops.listPendingReview({ slug })) as { pending: boolean }).pending, true);
+	await review.seen(slug);
+	assert.deepEqual(await ops.listPendingReview({ slug }), { slug, pending: false });
+});
+
+test('the command line JSON is ASCII-safe on Windows and the .cmd shim runs', async (t) => {
+	temporaryBlog(t);
+	const stdout = execFileSync(process.execPath, [join(root, 'bin', 'retainnote.mjs'), 'commands', '--json'], { env: process.env, encoding: 'utf8' });
+	assert.ok(JSON.parse(stdout).some((entry: { operation: string }) => entry.operation === 'list_pending_review'));
+	if (process.platform === 'win32') {
+		assert.match(stdout, /^[ -~\r\n\t]*$/u);
+		const shim = spawnSync('cmd.exe', ['/c', join(root, 'bin', 'retainnote.cmd'), 'help', 'update-page'], { env: process.env, encoding: 'utf8' });
+		assert.equal(shim.status, 0, shim.stderr);
+		assert.match(shim.stdout, /retainnote update-page/u);
+	}
 });
 
 test('concurrent control-tree edits to separate passages of the same page both apply', async (t) => {
