@@ -69,6 +69,13 @@ export default function milkdownSource({ root = process.cwd(), bundled = ownEnv(
 			const ignored = ['docs', 'e2e', 'storybook', 'dev', 'packages/**/lib'].map((dir) => `${milkdown}/${dir}/**`);
 			// A stylesheet's `@import` is resolved without plugins: the theme's KaTeX styles are the page's own.
 			const alias = [{ find: /^katex\/dist\/(.+\.css)$/u, replacement: join(root, 'node_modules', 'katex', 'dist', '$1') }];
+			// One CodeMirror for the editor and the RetainNote, as above for ProseMirror and Vue: the fork's
+			// node_modules is pnpm's store copy, this project's is npm's, and two copies of @codemirror/state
+			// (even of one version) break its facet instanceof checks — every code block then fails to mount
+			// its editor (``Unrecognized extension value''), leaving the static placeholder uneditable.
+			for (const name of ['state', 'view', 'language']) {
+				alias.push({ find: new RegExp(`^@codemirror/${name}$`, 'u'), replacement: join(root, 'node_modules', '@codemirror', name, 'dist', 'index.js') });
+			}
 			// Bundled: the bundler finds the entries by the aliases alone (not by this plugin), so to their source.
 			if (bundled) {
 				for (const id of ENTRIES) {
@@ -77,7 +84,7 @@ export default function milkdownSource({ root = process.cwd(), bundled = ownEnv(
 					if (source) alias.push({ find: new RegExp(`^${id.replaceAll('/', '\\/')}$`, 'u'), replacement: source });
 				}
 			}
-			return { resolve: { alias }, server: { watch: { ignored } }, ...(bundled ? { optimizeDeps: { include: ENTRIES, rolldownOptions: { plugins: [bundling()] } } } : {}) };
+			return { resolve: { alias, dedupe: ['@codemirror/state', '@codemirror/view', '@codemirror/language'] }, server: { watch: { ignored } }, ...(bundled ? { optimizeDeps: { include: ENTRIES, rolldownOptions: { plugins: [bundling()] } } } : {}) };
 		},
 		configResolved(config) {
 			if (!packages.size) config.logger.warn('[milkdown-source] third_party/milkdown 没有拉取，RetainNote 的编辑器需要它：npm run milkdown:setup'); // i18n-ignore: developer log
