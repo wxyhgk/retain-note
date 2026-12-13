@@ -146,7 +146,7 @@ export const OPERATIONS = [
 	},
 	{
 		name: 'create_page',
-		description: '新建一个草稿页面。至少给 title 或 template；通过 list_templates 查模板 ID，模板提供标题、正文、标签，显式参数可覆盖。可同时给 order、icon 和 heroImage。给了 parent 就放在那个页面下面，并在上级页面里放链接：默认放在正文末尾，link_after 写上级里的一个标题或一句话；link: false 不放。正文和封面引用的父页文件会复制过来。parent 是数据库（type: database）时，新页面就是它的一行（不放链接），用 props 写这一行的值。文件夹名自动起，也可用 slug 指定。', // i18n-ignore: for the AI
+		description: '新建一个草稿页面。至少给 title 或 template；通过 list_templates 查模板 ID，模板提供标题、正文、标签，显式参数可覆盖。可同时给 order、icon 和 heroImage。给了 parent 就放在那个页面下面，并在上级页面里放链接：默认放在正文末尾，link_after 写上级里的一个标题或一句话；link: false 不放。正文和封面引用的父页文件会复制过来。parent 是数据库（type: database）时，新页面就是它的一行（不放链接），用 props 写这一行的值。文件夹名自动起，也可用 slug 指定。返回 slug、address、revision 和 modified。命令行可用 --idempotency-key 安全重试同一次创建（相同 key 与参数返回原结果）。', // i18n-ignore: for the AI
 		input: {
 			type: 'object',
 			properties: createPageFields,
@@ -200,7 +200,7 @@ export const OPERATIONS = [
 	},
 	{
 		name: 'edit_page',
-		description: '改一篇页面的正文。一次改多处，用 edits: [{old, new, all?}]（最多 100 条）；一次改一处也可直接给 old 和 new。old 必须与正文完全一致且只出现一次，all: true 可改所有匹配处；new 为空字符串表示删除。整批匹配同一份原文，找不到、有歧义或范围相交就整批取消。一次写入并保留修改前的历史版本，返回改动摘要。属性用 update_page 改。', // i18n-ignore: for the AI
+		description: '改一篇页面的正文。一次改多处，用 edits: [{old, new, all?}]（最多 100 条）；一次改一处也可直接给 old 和 new。old 必须与正文完全一致且只出现一次，all: true 可改所有匹配处；new 为空字符串表示删除。整批匹配同一份原文，找不到、有歧义或范围相交就整批取消。一次写入并保留修改前的历史版本，返回改动摘要。正文为空（只有属性）时 old 无可匹配：用 update_page 的 body 整篇替换。属性用 update_page 改。', // i18n-ignore: for the AI
 		input: {
 			type: 'object',
 			properties: {
@@ -280,7 +280,7 @@ export const OPERATIONS = [
 	},
 	{
 		name: 'update_page',
-		description: '改一个页面：body 换掉整个正文；title、description、tags、icon 改属性；props 改它在数据库里那一行的值。改之前的版本存进它的历史版本；RetainNote 里开着这篇时，作者会看到改动并逐处接受或拒绝。', // i18n-ignore: for the AI
+		description: '改一个页面：body 换掉整个正文；title、description、tags、icon 改属性；props 改它在数据库里那一行的值。改之前的版本存进它的历史版本；RetainNote 里开着这篇时，作者会看到改动并逐处接受或拒绝。用同一份内容再调一次是安全的：内容已与要求相同则不重复写入、不重复存历史。返回 slug、address（页面地址）、revision（保存后的版本）、modified（修改时间，毫秒）和 problems。', // i18n-ignore: for the AI
 		input: {
 			type: 'object',
 			properties: {
@@ -407,6 +407,12 @@ export const OPERATIONS = [
 		description: '读一个历史版本的完整 Markdown。', // i18n-ignore: for the AI
 		input: { type: 'object', properties: { slug, name: text('list_history 给出的 name') }, required: ['slug', 'name'] }, // i18n-ignore: for the AI
 		run: (ops, args) => ops.readHistory(args),
+	},
+	{
+		name: 'list_pending_review',
+		description: '列出作者还没看过的、AI 改过的页面（待看）：每页带改动的文件、是谁改的和时间。给 slug 只看这一页是否还在待看（pending）。要 RetainNote 开着（关着时这份名单不会更新）。编辑器里逐处接受/拒绝的状态报不出来，这里只有“看过没有”。', // i18n-ignore: for the AI
+		input: { type: 'object', properties: { slug: text('只看这一页（文件夹名）') } }, // i18n-ignore: for the AI
+		run: (ops, args) => ops.listPendingReview(args),
 	},
 	{
 		name: 'search_drive',

@@ -11,7 +11,7 @@ AI 可以通过 MCP 和命令行使用同一套笔记操作（`src/retainnote/op
 
 ## MCP 服务
 
-AI 面板启动或恢复支持 MCP 的 ACP 会话时，会登记只读的 `retainnote` 服务。可用 `search_pages` 找笔记，用 `list_pages` 或 `page_tree` 浏览，再用 `read_page` 读正文，`read_database` 读数据库。它还带着这个对话自己的委派工具和定时工具（`set_timer`、`watch_page`、`list_timers`、`cancel_timer`，见下面）。随消息附上的文章会带上标题、slug 和相对于 `blog/` 的文件路径；没附上时也告诉 AI 作者开着哪篇（只有标题和路径）。需要创建、修改或发布笔记时，用 `retainnote` 命令。
+AI 面板启动或恢复支持 MCP 的 ACP 会话时，会登记只读的 `retainnote` 服务。可用 `search_pages` 找笔记，用 `list_pages` 或 `page_tree` 浏览，再用 `read_page` 读正文，`read_database` 读数据库，`list_pending_review` 看哪些页 AI 改过、作者还没看过（编辑器里逐处接受/拒绝与否报不出来，这里只有待看在不在）。这个连接里没有写页面的工具：新建、修改、发布一律用下面的 `retainnote` 命令——正文为空（只有属性）的页面改不了局部编辑（`edit-page` 的 `old` 无可匹配），用 `update-page --body @文件` 整篇替换。它还带着这个对话自己的委派工具和定时工具（`set_timer`、`watch_page`、`list_timers`、`cancel_timer`，见下面）。随消息附上的文章会带上标题、slug 和相对于 `blog/` 的文件路径；没附上时也告诉 AI 作者开着哪篇（只有标题和路径）。需要创建、修改或发布笔记时，用 `retainnote` 命令。
 
 控制树通过 `control_list`、`control_read` 和 `control_invoke` 访问。从根路径 `/` 查看当前能力。作者现在开着哪篇、选中了哪几行，读 `/pages/open`（标题、slug、相对于 `blog/` 的路径、选中的行；没开就是 `{ open: false }`），由页面在换文章、改选中时告诉服务器。MCP 与进程内 Pi 查询同一个宿主注册表，MCP 控制面使用只读权限。外部 MCP 客户端可用 `RETAINNOTE_URL` 指向指定的本机实例。
 
@@ -51,11 +51,14 @@ retainnote <命令> [--参数 值 …]
 
 装到 PATH 上：`ln -s <配好笔记的那份代码>/bin/retainnote ~/.local/bin/retainnote`（`bin/retainnote` 认得符号链接，跑的是链接指向的那份代码）。用 `.retainnote-local.json` 指向笔记的那份代码；别的 worktree 没有这个文件，在那里跑会说找不到笔记（`NOTES_NOT_FOUND`，说明笔记文件夹是从哪来的、怎么配）。
 
+Windows：`bin/retainnote` 是 POSIX 脚本，PowerShell 和 cmd.exe 跑不了它，用同目录的 `retainnote.cmd`（cmd.exe 和 PATH 查找都能找到）或 `retainnote.ps1`（PowerShell 优先用它；它同时把输出设成 UTF-8，避免控制台代码页 936 下中文乱码）。两个垫片找 Node 的顺序一样：`RETAINNOTE_NODE`、桌面版自带的 `node.exe`（`resources/` 下）、PATH 上的 `node`。命令的 JSON 结果在 Windows 下把非 ASCII 写成 `\uXXXX`，任何代码页解码都不会乱码，JSON 解析读到的仍是原文。
+
 - `retainnote help`：列出全部命令；`retainnote help <命令>`：看它的参数。
 - `retainnote <命令> --help` 与 `retainnote --version`：查看命令帮助和版本；`retainnote commands --json`：输出机器可读的命令清单及 JSON Schema。
 - 参数写成 `--名字 值` 或 `--名字=值`。
 - 值写 `-`：从标准输入读；写 `@路径`：读那个文件。长正文这样传。
 - `create-page --idempotency-key <key>`：安全重试同一条创建请求，重复请求返回原结果；重试时必须保持其他参数相同。
+- `update-page` 用同一份内容重试也是安全的：内容已与要求相同时不重复写入、不重复存历史，返回同样的 `revision`。中断后接着做时可以放心重发同一条。
 - `tell-author` 默认只输出预览，不会发送消息或 QQ 通知。确认发送时显式添加 `--yes`。
 - `export-conversation --id <ID> --output <文件>`：把对话导出为便携会话包；目标文件已存在时拒绝覆盖。`import-conversation --input <文件>`：在另一台 RetainNote 导入并创建新对话。两条命令只连接本机 HTTP Loopback 服务，可用 `--url` 或 `RETAINNOTE_URL` 指定地址；文件和导入请求上限为 4 MiB。
 - 标签这类列表：用逗号分开（`--tags 量子化学,基组`，中文逗号也行），或者把参数写几次（`--tags 量子化学 --tags 基组`），或者写 JSON 列表（`--tags '["量子化学","基组"]'`）。空格不分开，一个标签里可以有空格。`retainnote help <命令>` 里也写着。
@@ -109,7 +112,7 @@ MCP 工具名和命令一一对应（下划线换成连字符）。参数后面�
 | `backlinks` | `retainnote backlinks` | `slug`、`summary`? | 列出链接到这一页的页面和每处链接的行号及上下文。带 `--summary true`（MCP 传 `summary: true`）时，返回去重后的引用页面数 `referringPages`、已发布数 `publishedPages`、草稿数 `draftPages`、链接次数 `mentionCount` 及原列表 `backlinks`。 |
 | `list_templates` | `retainnote list-templates` | — | 列出个人和内置模板，返回模板 ID、名称、简介和默认标题。 |
 | `create_page` | `retainnote create-page` | `title` 或 `template`，以及 `parent`?、`body`?、`tags`?、`slug`?、`order`?、`icon`?、`heroImage`?、`props`? | 新建一个草稿页面。可先用 `list_templates` 查模板 ID，再传 `template`；模板提供标题、正文和标签，显式传入的 title/body/tags 覆盖它们。可一次设置同级顺序、图标和封面路径；正文或封面引用父页的 `img/`、`assets/` 文件会复制过来。给了 parent 就放在那个页面下面并按需添加页面链接；数据库父页的新页面成为一行，`props` 是这一行的值。文件夹名自动起，也可以用 slug 指定。 |
-| `update_page` | `retainnote update-page` | `slug`、`body`?、`title`?、`description`?、`tags`?、`icon`?、`props`? | 改一个页面：body 换掉整个正文；title、description、tags、icon 改属性；`props` 改它在数据库里那一行的值（只改给出的列，`null` 去掉）（改了 title，别的文章里文字是旧标题、指向它的链接跟着改成新标题）。改之前的版本存进它的历史版本；RetainNote 里开着这篇时，作者会看到改动并逐处接受或拒绝。 |
+| `update_page` | `retainnote update-page` | `slug`、`body`?、`title`?、`description`?、`tags`?、`icon`?、`props`? | 改一个页面：body 换掉整个正文；title、description、tags、icon 改属性；`props` 改它在数据库里那一行的值（只改给出的列，`null` 去掉）（改了 title，别的文章里文字是旧标题、指向它的链接跟着改成新标题）。改之前的版本存进它的历史版本；RetainNote 里开着这篇时，作者会看到改动并逐处接受或拒绝。返回 `slug`、`address`（页面地址）、`revision`、`modified`（毫秒时间戳）和 `problems`；用同一份内容再调一次不重复写入、返回同样的 `revision`。 |
 | `edit_page` | `retainnote edit-page` | `slug`，以及 `edits` 或 `old`、`new`、`all`? | 局部改正文。`edits` 最多 100 条（CLI 用 JSON 数组），每条填 `old`、`new`，可选 `all`。每条都按同一份原文匹配。找不到、匹配多处（除非指定 `all`）或范围重叠时整批取消。一次保存并保留修改前的历史，返回原文行号、匹配次数、修改前后片段和保存后的 `revision`。 |
 | `create_database` | `retainnote create-database` | `title`、`parent`?、`columns`?、`show`? | 新建一个数据库：它自己是一页（`type: database`），下面的页面是各行；`columns` 是列（`{"name", "type", "options"}`）。给了 parent 就在那一页末尾放一个显示它的块（`show: false` 不放）。 |
 | `read_database` | `retainnote read-database` | `database`、`view`?、`where`?、`sort`?、`query`?、`offset`?、`limit`? | 读一个数据库：列、视图、各行（slug、标题、`props`）。`view` 按那个视图的筛选和排序；`where` 是条件列表（`{"column", "op", "value"}`，op 用 contains、is、gt、before、any、checked、empty……或 `= != > <`），`sort` 换掉排序，`query` 在标题和值里找字；默认 50 行，带 `next`。给只显示了一个数据库的页面也行。 |
@@ -139,6 +142,7 @@ MCP 工具名和命令一一对应（下划线换成连字符）。参数后面�
 | `git_status` | `retainnote git-status` | — | git 里还没提交的页面：changed 是有改动的页面（new 为新页面），vanished 是已经删掉的页面。 |
 | `list_history` | `retainnote list-history` | `slug` | 一个页面存下的历史版本（写作时每 10 分钟自动存的，每次被外部改动前、恢复前存的），新的在前。 |
 | `read_history` | `retainnote read-history` | `slug`、`name` | 读一个历史版本的完整 Markdown。 |
+| `list_pending_review` | `retainnote list-pending-review` | `slug`? | 待看：AI 改过、作者还没看过的页面（改动的文件、是谁改的、时间）。给 `slug` 只看这一页还在不在待看（`pending`）。要 RetainNote 开着才准（关着时这份名单不更新）；编辑器内逐处接受/拒绝报不出来。 |
 | `search_drive` | `retainnote search-drive` | `query`、`limit`? | 在资料库（作者选的本地文件夹，放论文、数据等）里按文件名和文字找文件；给出资料库的路径和每个文件在里面的路径。 |
 | `clip_url` | `retainnote clip-url` | `url`、`parent`?、`link`?、`link_after`? | 剪藏网页：把网址上的文章（正文转成 Markdown，图片保留为链接，公式保留）存成一个新的草稿页面，属性里记下 `source`（来源网址）和 `site`（网站）。正文太短（要运行 JavaScript 的网页）先用后台浏览器打开再读，还读不到就说明原因。约 2.4 万字以上截断。 |
 | `web_fetch` | `retainnote web-fetch` | `url`、`offset`?、`limit`? | 读一个网页：HTML 转成可读的 Markdown，别的文字照原样；一次一部分（默认 2.4 万字），带 `next`。 |

@@ -18,6 +18,17 @@ import { retainnoteBlogRoot } from '../src/retainnote/server/articles/page-versi
 
 const CLONE_BUNDLE_MAX_BYTES = 4 * 1024 * 1024;
 
+/**
+ * JSON out, as one text: on Windows the shell reading this pipe may decode it with a
+ * legacy code page (936/gb2312 in PowerShell), which turns UTF-8 Chinese to mojibake
+ * while the bytes on the wire are fine. Escaping non-ASCII as \uXXXX keeps the JSON
+ * identical for any parser (and any reader that decodes it as UTF-8) at every code page.
+ */
+function jsonText(value, space) {
+	const text = JSON.stringify(value ?? null, null, space);
+	return process.platform === 'win32' ? text.replace(/[^\x00-\x7f]/gu, (char) => '\\u' + char.charCodeAt(0).toString(16).padStart(4, '0')) : text;
+}
+
 const root = fileURLToPath(new URL('..', import.meta.url));
 
 /**
@@ -173,7 +184,7 @@ async function cloneBundleCommand(command, words) {
 			throw cliError('RetainNote 返回的对话包无效或超过 4 MiB', 'INVALID_CLONE_BUNDLE');
 		}
 		writeFileSync(args.output, `${bundleText}\n`, { flag: 'wx', mode: 0o600 });
-		console.log(JSON.stringify({ exported: true, file: args.output, bytes: Buffer.byteLength(bundleText) }));
+		console.log(jsonText({ exported: true, file: args.output, bytes: Buffer.byteLength(bundleText) }));
 		return;
 	}
 	const bytes = readFileSync(args.input);
@@ -194,7 +205,7 @@ async function cloneBundleCommand(command, words) {
 	});
 	const result = await response.json().catch(() => ({}));
 	if (!response.ok) throw cliError(result.error ?? `RetainNote 返回 HTTP ${response.status}`, result.code ?? `HTTP_${response.status}`);
-	console.log(JSON.stringify(result, null, 2));
+	console.log(jsonText(result, 2));
 }
 
 function help(name) {
@@ -228,7 +239,7 @@ if (command === '--version' || command === '-V' || command === 'version') {
 	process.exit(0);
 }
 if (command === 'commands' && rest.includes('--json')) {
-	console.log(JSON.stringify(OPERATIONS.map(({ name, alias, description, input }) => ({ name: commandName(name), operation: name, ...(alias ? { alias } : {}), description, inputSchema: input })), null, 2));
+	console.log(jsonText(OPERATIONS.map(({ name, alias, description, input }) => ({ name: commandName(name), operation: name, ...(alias ? { alias } : {}), description, inputSchema: input })), 2));
 	process.exit(0);
 }
 if ((command === 'export-conversation' || command === 'import-conversation') && rest.includes('--help')) {
@@ -242,7 +253,7 @@ if (!command || command === 'help' || command === '--help' || command === '-h' |
 const operation = OPERATIONS.find((entry) => commandName(entry.name) === command || entry.name === command || entry.alias === command);
 const cloneCommand = command === 'export-conversation' || command === 'import-conversation';
 if (!operation && !cloneCommand) {
-	console.error(JSON.stringify({ error: `不认识的命令：${command}`, code: 'UNKNOWN_COMMAND', hint: 'retainnote help' }));
+	console.error(jsonText({ error: `不认识的命令：${command}`, code: 'UNKNOWN_COMMAND', hint: 'retainnote help' }));
 	process.exit(2);
 }
 try {
@@ -252,7 +263,7 @@ try {
 	}
 	const args = parseArguments(rest, operation);
 	if (operation.name === 'tell_author' && args.yes !== true) {
-		console.log(JSON.stringify({ dryRun: true, operation: 'tell-author', title: args.title, body: args.body ?? '', message: '预览模式，没有发送。确认发送请添加 --yes。' }, null, 2));
+		console.log(jsonText({ dryRun: true, operation: 'tell-author', title: args.title, body: args.body ?? '', message: '预览模式，没有发送。确认发送请添加 --yes。' }, 2));
 		process.exit(0);
 	}
 	delete args.yes;
@@ -269,8 +280,8 @@ try {
 	} else {
 		result = await operation.run(ops, args);
 	}
-	console.log(JSON.stringify(result ?? null, null, 2));
+	console.log(jsonText(result, 2));
 } catch (error) {
-	console.error(JSON.stringify({ error: error instanceof Error ? error.message : String(error), code: error?.code ?? 'OPERATION_FAILED', ...(error?.hint ? { hint: error.hint } : {}) }));
+	console.error(jsonText({ error: error instanceof Error ? error.message : String(error), code: error?.code ?? 'OPERATION_FAILED', ...(error?.hint ? { hint: error.hint } : {}) }));
 	process.exit(1);
 }

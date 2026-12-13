@@ -26,6 +26,7 @@ import { ArticleTemplates } from '../server/articles/templates.mjs';
 import { textIndexFile } from '../server/articles/text-index.mjs';
 import { searchPassages } from '../server/articles/passage-search.mjs';
 import { ReadingBookmarks } from '../server/articles/reading-bookmarks.mjs';
+import { ToReview } from '../server/articles/to-review.mjs';
 import { Databases } from '../server/articles/databases.mjs';
 import { CHANGED_MAX, checkedValues, described, pickedRows, plannedEdits } from '../server/articles/database-tools.mjs';
 import { writeConfig } from '@blog/database/config.ts';
@@ -79,7 +80,7 @@ export class RetainNoteOpsError extends Error {
 /** @typedef {{ old: string, new: string, all?: boolean }} PageReplacement */
 
 /** Match every edit before changing the text, so a later edit cannot match text added by an earlier one. */
-function planPageEdits(source, edits) {
+function planPageEdits(source, edits, slug) {
 	const document = parseRetainNoteDocument(source);
 	const { raw: body, start: bodyStart } = document.body;
 	const spans = [];
@@ -90,7 +91,7 @@ function planPageEdits(source, edits) {
 			spans.push({ start, end: start + old.length, replacement, edit: index + 1 });
 			count += 1;
 		}
-		if (!count) throw new RetainNoteOpsError(t('正文里没有这段（要和正文一字不差，属性里的不算）：{old}', { old: old.slice(0, 120) }));
+		if (!count) throw new RetainNoteOpsError(body.trim() ? t('正文里没有这段（要和正文一字不差，属性里的不算）：{old}', { old: old.slice(0, 120) }) : t('这篇正文是空的（只有属性），没有可匹配的原文：用 update_page 的 body 整篇替换（命令行 retainnote update-page --slug {slug} --body @文件），不要用 edit_page', { slug }));
 		if (count > 1 && !all) throw new RetainNoteOpsError(t('正文里有 {count} 处这段：多带几句前后文让它只有一处，或者给 all 全部改', { count }));
 		const line = source.slice(0, bodyStart + first).split(/\r\n|\n|\r/u).length;
 		const excerpt = (text) => text.length > 120 ? text.slice(0, 120) + '…' : text;
@@ -525,7 +526,8 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 			await articles.create({ slug: folder, title: pageTitle, parent, body: pageBody, description, tags: pageTags, props: values, files: parent && typeof pageBody === 'string' ? filesNamed(pageBody) : [], order, icon, heroImage });
 			// Linked from the page above, as Notion's page block (a database's rows are not: its table lists them).
 			if (linked) await write(parent, linked);
-			return { slug: folder, address: `/blog/${folder}/`, parent, ...(rendered ? { title: pageTitle, template: rendered.id } : {}), ...(linked ? { linked: true } : {}) };
+			const saved = await articles.read(folder);
+			return { slug: folder, address: `/blog/${folder}/`, parent, revision: saved.revision, modified: saved.modified, ...(rendered ? { title: pageTitle, template: rendered.id } : {}), ...(linked ? { linked: true } : {}) };
 		},
 
 		/**
@@ -568,13 +570,13 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 			}
 			let changes;
 			const { problems, revision } = await articles.save(slug, (source) => {
-				const plan = planPageEdits(source, replacements);
+				const plan = planPageEdits(source, replacements, slug);
 				changes = plan.changes;
 				return plan.source;
 			}, keepBeforeChange(slug));
 			const changed = changes.reduce((total, edit) => total + edit.count, 0);
 			const result = { slug, changed, line: changes[0].line, problems };
-			return batch ? { ...result, changes, revision } : result;
+			return batch ? { ...result, changes, revision } : { ...result, revision };
 		},
 
 		/**
@@ -694,7 +696,9 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 				next = setFrontmatterProps(next, Object.keys(values).length ? values : null);
 			}
 			await write(slug, next, original);
-			return { slug, problems: (await articles.read(slug)).problems };
+			const saved = await articles.read(slug);
+			const page = (await pages()).find((entry) => entry.slug === slug);
+			return { slug, address: page ? address(page) : `/blog/${slug}/`, revision: saved.revision, modified: saved.modified, problems: saved.problems };
 		},
 
 		/**
@@ -839,6 +843,19 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 		/** One kept version of a page: its whole Markdown. */
 		async readHistory({ slug, name }) {
 			return { slug, name, source: await history.read(slug, name) };
+		},
+
+		/**
+		 * Pages an AI made or changed that the author has not looked at yet (待看,
+		 * server/articles/to-review.mjs, the same list the server keeps in
+		 * chats/to-review.json; kept only while RetainNote runs). The editor's inline
+		 * accept/reject of one change is page-side state and is not reported here.
+		 */
+		async listPendingReview({ slug } = {}) {
+			const review = new ToReview({ file: resolve(chatsRootOf(blogRoot), 'to-review.json'), blogRoot });
+			if (!slug) return review.list();
+			const page = await review.page(slug);
+			return { slug, pending: page !== null, ...(page ? { page } : {}) };
 		},
 
 		/** Files in the drive (资料库) whose name or words hold `query`: where the drive is, and each file's path in it. */
