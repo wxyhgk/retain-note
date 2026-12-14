@@ -7,6 +7,8 @@ try {
 } catch {
 	// userData is already set (a harness): the default stands.
 }
+// The menu bar, taskbar and dialogs say RetainNote, not the package's internal name.
+app.setName('RetainNote');
 import type { IpcMainInvokeEvent } from 'electron';
 import { randomBytes } from 'node:crypto';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
@@ -459,6 +461,7 @@ async function openOwnWindow(value: string): Promise<void> {
 	const width = Math.max(280, Math.min(2400, Number(url.searchParams.get('w')) || 460));
 	const height = Math.max(220, Math.min(1800, Number(url.searchParams.get('h')) || 760));
 	const window = new BaseWindow({ title: url.searchParams.get('title') || 'RetainNote', width, height, show: false });
+	hideMenuBar(window);
 	childWindows.add(window);
 	window.on('closed', () => { childWindows.delete(window); savePlace(); });
 	const view = trustedView(() => window);
@@ -743,7 +746,7 @@ function setupMenu(): void {
 	const template: Electron.MenuItemConstructorOptions[] = [
 		{ role: 'appMenu' },
 		{ role: 'editMenu' },
-		{ label: 'View', submenu: [
+		{ label: '视图', submenu: [
 			{ label: '放大', accelerator: 'CmdOrCtrl+=', click: () => { setZoom('in'); } },
 			{ label: '缩小', accelerator: 'CmdOrCtrl+-', click: () => { setZoom('out'); } },
 			{ label: '实际大小', accelerator: 'CmdOrCtrl+0', click: () => { setZoom('reset'); } },
@@ -751,6 +754,14 @@ function setupMenu(): void {
 		{ role: 'windowMenu' },
 	];
 	Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+/** Windows only: the menu bar is not shown (the page's own bar is the interface); the menu stays for its
+ * shortcuts (zoom), and Alt brings it back for a moment. macOS keeps the system menu as it is. */
+function hideMenuBar(window: BaseWindow): void {
+	if (process.platform !== 'win32') return;
+	window.setMenuBarVisibility(false);
+	window.setAutoHideMenuBar(true);
 }
 
 async function attachBrowserServices(window: BaseWindow): Promise<void> {
@@ -783,6 +794,7 @@ function createMainWindow(): void {
 		...(process.platform === 'darwin' ? { titleBarStyle: 'hidden' as const, trafficLightPosition: { x: 13, y: 11 } } : {}),
 		...(saved ? { x: saved.x, y: saved.y } : {}),
 	});
+	hideMenuBar(baseWindow);
 	retainnoteView = trustedView(() => baseWindow);
 	reviewContentsId = retainnoteView.webContents.id;
 	baseWindow.contentView.addChildView(retainnoteView);
