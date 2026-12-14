@@ -8,6 +8,11 @@ type BrowserAction = { kind: string; url?: string; bounds?: { x: number; width: 
 
 test.beforeEach(() => resetFixture());
 
+// 内置浏览器面板先下线（registerNativeBrowser 不注册）：整文件跳过，恢复浏览器时删掉这段。
+test.beforeAll(({ }, testInfo) => {
+	testInfo.skip(true, '内置浏览器面板已下线，恢复后删掉这段跳过');
+});
+
 test('the browser tab requires the native desktop command', async ({ page }) => {
 	await openRetainNote(page);
 	await expect(page.locator(TAB)).toHaveCount(0);
