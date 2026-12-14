@@ -221,7 +221,9 @@ const PLACE_SAVE_AFTER = 250;
  * comes, as its scroller is taken): given anew as it opened a long conversation, its rows were drawn 200 ms later.
  */
 const ROW_KEY = (_: number, row: Row) => rowKey(row);
-const FOLLOW = (atBottom: boolean) => (atBottom ? ('auto' as const) : false);
+// No followOutput: stickToEnd (below) is the one driver kept at its end. Both together pulled on every
+// streamed slice — Virtuoso to its last row, stickToEnd past it to the very end — and the visible row
+// jumped back and forth between the two corrections, worse the longer the conversation (and on Windows).
 /** Each row by its height to the fraction (react-virtuoso rounds it: over a long conversation the rows above the screen, stood for by their rounded heights, put its end a few pixels short). */
 const ROW_HEIGHT = (element: HTMLElement) => element.getBoundingClientRect().height;
 const BEYOND_SCREEN = { top: 800, bottom: 800 };
@@ -294,7 +296,9 @@ function RowItem({ item, context: _context, children, ...props }: ItemProps<Row>
 	const at = arrivals.get(rowKey(item));
 	const fresh = at !== undefined && performance.now() - at < ARRIVING_FOR;
 	return (
-		<motion.div {...props} className="ai-row" initial={fresh ? { opacity: 0, y: 8 } : false} animate={{ opacity: 1, y: 0, transition: SPRING }}>
+		// Fade only, no rise: a transform on virtualization rows being drawn and drawn again while an
+		// answer streams in reads as the column shaking, especially in a long conversation.
+		<motion.div {...props} className="ai-row" initial={fresh ? { opacity: 0 } : false} animate={{ opacity: 1, transition: SPRING }}>
 			{children}
 		</motion.div>
 	);
@@ -871,7 +875,7 @@ export function Transcript({ state, actions, digestHost = null }: { state: Panel
 			// once all is settled: 0.2 s or so after the words were here.
 			initialTopMostItemIndex={openIndex >= 0 ? opening : undefined}
 			scrollerRef={takeScroller}
-			followOutput={FOLLOW}
+			followOutput={false}
 			atBottomThreshold={NEAR_END}
 			itemSize={ROW_HEIGHT}
 			increaseViewportBy={ready ? BEYOND_SCREEN : FIRST_SCREEN}
