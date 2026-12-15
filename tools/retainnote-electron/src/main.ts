@@ -9,6 +9,17 @@ try {
 }
 // The menu bar, taskbar and dialogs say RetainNote, not the package's internal name.
 app.setName('RetainNote');
+// One instance at a time: a second launch (a double-click while the first is still starting) used to
+// spawn its own server behind the first, and the servers then fought over the notes' AI process.
+// Now it only brings this window forward.
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) app.quit();
+app.on('second-instance', () => {
+	if (baseWindow && !baseWindow.isDestroyed()) {
+		baseWindow.show();
+		baseWindow.focus();
+	}
+});
 import type { IpcMainInvokeEvent } from 'electron';
 import { randomBytes } from 'node:crypto';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
@@ -605,7 +616,17 @@ async function startServer(repo: string): Promise<URL> {
 	return new URL('retainnote', currentUrl);
 }
 
-async function startOrReuse(): Promise<void> {
+/** The start in flight, shared: every caller (the window made, the start page's retry, the monitor's
+ * restart) awaits the same one instead of spawning another server behind it while it starts. */
+let startingServer: Promise<void> | null = null;
+function startOrReuse(): Promise<void> {
+	startingServer ??= startOrReuseOnce().finally(() => {
+		startingServer = null;
+	});
+	return startingServer;
+}
+
+async function startOrReuseOnce(): Promise<void> {
 	const repo = repository();
 	if (!repo || !existsSync(join(repo, SERVE))) {
 		showStartPage('找不到 RetainNote 仓库。请在 RetainNote 仓库中运行 tools/retainnote-electron/build.sh，或设置 RETAINNOTE_REPO。', false);
@@ -902,6 +923,7 @@ if (process.platform === 'win32') {
 	app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 }
 app.whenReady().then(() => {
+	if (!gotSingleInstanceLock) return;
 	wireDownloads();
 	createMainWindow();
 	app.on('activate', () => {
