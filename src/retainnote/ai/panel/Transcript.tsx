@@ -372,7 +372,11 @@ const OPENING_SAID_AFTER = 1500;
  * A row's height before it is drawn (an answer is taller, what was asked and a turn's line shorter): rows are drawn at
  * once from it, not one first to be measured (react-virtuoso's probe, a frame).
  */
-const ROW_GUESS = 160;
+// The first guess at an unmeasured row's height (react-virtuoso): a turn here runs 50–900px (median
+// ~120, mean ~220 in a long technical conversation), so any single number is off for most rows and the
+// list's total keeps being revised as rows are measured — dragging to the bottom then visibly churns.
+// 240 is near that mean; measureRow below corrects it per conversation once enough rows are measured.
+const ROW_GUESS = 240;
 /** How many frames a conversation opened is looked at for its rows at their place at most, before it is shown anyway. */
 const SHOWN_AFTER = 90;
 /** Rows drawn around the screen while a conversation is first drawn: only those on it (the rest a moment after). */
@@ -420,6 +424,31 @@ export function Transcript({ state, actions, digestHost = null }: { state: Panel
 	/** What holds the conversation (its rows come and go as they are scrolled to; this stays): clicks, selections, blocks. */
 	const root = useRef<HTMLDivElement>(null);
 	const virtuoso = useRef<VirtuosoHandle>(null);
+	/** The guess at an unmeasured row's height, learned from the rows measured so far in this
+	 * conversation (ROW_GUESS to start; corrected at 8 and 24 samples when the mean has moved). */
+	const [rowGuess, setRowGuess] = useState(ROW_GUESS);
+	const rowGuessNow = useRef(ROW_GUESS);
+	const rowSamples = useRef<number[]>([]);
+	useEffect(() => {
+		rowSamples.current = [];
+		rowGuessNow.current = ROW_GUESS;
+		setRowGuess(ROW_GUESS);
+	}, [conversation?.id]);
+	const measureRow = useCallback((element: HTMLElement) => {
+		const height = ROW_HEIGHT(element);
+		const samples = rowSamples.current;
+		if (height > 0 && samples.length < 60) {
+			samples.push(height);
+			if (samples.length === 8 || samples.length === 24) {
+				const mean = Math.round(samples.reduce((total, value) => total + value, 0) / samples.length);
+				if (Math.abs(mean - rowGuessNow.current) > 24) {
+					rowGuessNow.current = mean;
+					setRowGuess(mean);
+				}
+			}
+		}
+		return height;
+	}, []);
 	/** Away from the end by more than a screen: ↓ to it; `fresh`, something came meanwhile. */
 	const [far, setFar] = useState<{ at: number } | null>(null);
 	const fresh = far !== null && items.length > far.at;
@@ -898,9 +927,9 @@ export function Transcript({ state, actions, digestHost = null }: { state: Panel
 			scrollerRef={takeScroller}
 			followOutput={false}
 			atBottomThreshold={NEAR_END}
-			itemSize={ROW_HEIGHT}
+			itemSize={measureRow}
 			increaseViewportBy={ready ? BEYOND_SCREEN : FIRST_SCREEN}
-			defaultItemHeight={ROW_GUESS}
+			defaultItemHeight={rowGuess}
 			itemsRendered={firstDrawn}
 			components={ROW_PARTS}
 			context={listContext}
