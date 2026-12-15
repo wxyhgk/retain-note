@@ -779,6 +779,16 @@ export function Transcript({ state, actions, digestHost = null }: { state: Panel
 		document.addEventListener('selectionchange', changed);
 		return () => document.removeEventListener('selectionchange', changed);
 	}, []);
+	// The selection bar sits at the selection's coordinates when it was made: as the list moves under it
+	// (scrolled by the reader, or kept at its end as an answer streams in below), it would float over
+	// whatever text moved there and flicker against it. Virtuoso's onScroll clears it for its own
+	// scrolls; the follows are ours, so listen on the scroller itself.
+	useEffect(() => {
+		if (!scroller) return;
+		const clear = () => setQuoting(null);
+		scroller.addEventListener('scroll', clear, { passive: true });
+		return () => scroller.removeEventListener('scroll', clear);
+	}, [scroller]);
 
 	/** What is selected, if it is of what the AI said: offered to be quoted. */
 	function offerQuote(): void {
