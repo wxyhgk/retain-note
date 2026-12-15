@@ -48,7 +48,7 @@ button.ai-assistant-channel:hover { background: var(--retainnote-hover); color: 
  * it, and padding beside it made it wider than its box (WebKit then drew a bar under it, and its end fell 10px short);
  * the space beside the rows is the list's, above them theirs (.ai-items-start).
  */
-.ai-transcript { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; outline: none; overscroll-behavior: contain; }
+.ai-transcript { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; outline: none; overscroll-behavior: contain; overflow-anchor: none; }
 /*
  * More above (not at its start) or below (not at its end): an edge of the transcript fades into the ground it is on, 28px
  * (Claude's ScrollFadeContainer.tsx), shown only at the edge with more beyond it (Transcript.tsx, scroll-fade.ts). Under

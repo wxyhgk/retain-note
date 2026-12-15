@@ -643,7 +643,18 @@ export function Transcript({ state, actions, digestHost = null }: { state: Panel
 		const head = scroller.querySelector<HTMLElement>('.ai-items-start');
 		// To its last row (react-virtuoso's: the rows there drawn), and past it what is under the rows (the clock's place):
 		// the last row aligned to the bottom left the list that much short of its very end.
-		const toEnd = () => virtuoso.current?.scrollToIndex({ index: 'LAST', align: 'end', offset: scroller.querySelector<HTMLElement>('.ai-running-clock')?.offsetHeight ?? 0 });
+		// Already there (an answer streaming in below): straight to the scroller's own bottom instead of
+		// re-aiming by Virtuoso's estimated heights at every slice, which landed in bursts a hundred
+		// pixels apart (the sidebar visibly stepping). The last row is drawn then, so the scroller's
+		// height is the list's; a far jump (opened at its end) still goes by scrollToIndex.
+		const toEnd = () => {
+			const last = rowCount.current - 1;
+			if (last >= 0 && scroller.querySelector(`[data-index="${last}"]`)) {
+				scroller.scrollTop = scroller.scrollHeight;
+				return;
+			}
+			virtuoso.current?.scrollToIndex({ index: 'LAST', align: 'end', offset: scroller.querySelector<HTMLElement>('.ai-running-clock')?.offsetHeight ?? 0 });
+		};
 		const stick = stickToEnd(scroller, content, { atEnd: opensAt.current < 0, settle: rowCount.current > 2, over: head }, toEnd, NEAR_END);
 		sticking.current = stick;
 		return () => {
