@@ -16,6 +16,10 @@ export const LEAVE_END = 'ai-leave-end';
 const SETTLING = 3000;
 /** How long after the reader's wheel, finger or key a move is theirs (ms). */
 const READING = 500;
+/** How long after the reader pulled the list to its end the following stays on (ms): rows there are
+ * still being measured, growing the total, and idle following would leave the last rows short of
+ * reach; once measured quiet for this long it turns off again (no trembling loop at rest). */
+const REACHED_END_FOR = 2000;
 
 /**
  * Where the list is after a scroll (how far from its end; how far down, and before), and whether the move was the
@@ -48,14 +52,17 @@ export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd,
 	const made = performance.now();
 	let before = scroller.scrollTop;
 	let inputAt = -Infinity;
+	let endTouchedAt = -Infinity;
 	let held = false;
 	let frame = 0;
 	const left = () => scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
-	// Following is for a turn coming in (`follow`: its answer growing below) and for the first drawing
-	// (the settle window above): idle at its end, the measuring of rows around the screen moving it a
-	// pixel at a time would otherwise be put right every frame, a trembling at the bottom of a long
-	// conversation in a foregrounded window. Idle, the list's own keeping of its position stands.
-	const following = () => follow?.() || (settle && performance.now() - made < SETTLING);
+	// Following is for a turn coming in (`follow`: its answer growing below), for the first drawing
+	// (the settle window above), and just after the reader pulled the list to its end (rows there
+	// still measuring taller, the true end further than the estimated one they pulled to): idle at
+	// its end otherwise, the measuring of rows around the screen moving it a pixel at a time would
+	// otherwise be put right every frame, a trembling at the bottom of a long conversation in a
+	// foregrounded window. Idle, the list's own keeping of its position stands.
+	const following = () => follow?.() || (settle && performance.now() - made < SETTLING) || performance.now() - endTouchedAt < REACHED_END_FOR;
 	const later = () => {
 		frame ||= requestAnimationFrame(() => {
 			frame = 0;
@@ -77,6 +84,7 @@ export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd,
 		overHeight = height;
 		listHeight = scroller.scrollHeight;
 		const now: Scrolled = { left: left(), top: scroller.scrollTop, before, own: (shifted || (settle && at - made < SETTLING)) && !held && at - inputAt >= READING };
+		if (now.left <= near) endTouchedAt = at;
 		if (putBack(stuck, now)) later();
 		stuck = stuckAfter(stuck, now, near);
 		before = scroller.scrollTop;
