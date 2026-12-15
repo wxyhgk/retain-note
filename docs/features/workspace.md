@@ -347,11 +347,6 @@
 - **代码**：`src/retainnote/panels/terminal.ts`
 - **测试**：`tests/e2e/terminal-links.spec.ts`
 
-### 侧栏浏览器
-- **怎么用**：Mac 应用里右栏的「浏览器」标签：输入网址看网页，后退、前进、重新加载、在系统浏览器中打开；选中网页里的字点「把网页选区附到 AI 草稿」。登录状态存在这台电脑上。普通浏览器里打开 RetainNote 没有这个标签。
-- **代码**：`src/retainnote/panels/native-browser.tsx`（`registerNativeBrowser`）、`tools/retainnote-app/src/browser.rs`
-- **测试**：`tests/e2e/native-browser.spec.ts`
-
 ### 后台任务
 - **怎么用**：PDF 识别这类后台任务显示在页面右下角：是什么、跑了多久，「日志」看输出，「取消」停掉；成功的过一会儿自己消失，出错的留着说为什么。
 - **代码**：`src/retainnote/panels/task-tray.ts`
@@ -528,7 +523,12 @@
 - **代码**：`packages/i18n/locales/index.mjs`、`src/retainnote/shell/dialogs/LocaleSettings.tsx`
 - **测试**：`tests/e2e/locale.spec.ts`
 
+### 内置浏览器（已下线）
+- **怎么用**：右栏「浏览器」标签先下线了（2026-12-14）：不注册标签，Electron 不启动标签宿主和桥接，服务器也不注册 AI 的浏览器工具；实现都保留（`registerNativeBrowser` 首行返回、主进程不再调 `attachBrowserServices`），恢复时删掉这两处守卫即可。Tauri 的 `sidebar_browser` 也随同一入口下线。
+- **代码**：`src/retainnote/panels/native-browser.tsx`、`tools/retainnote-electron/src/browser-tabs.ts`、`tools/retainnote-electron/src/cdp-bridge.ts`、`src/retainnote/server/capabilities/electron-browser.mjs`
+- **测试**：`tests/e2e/native-browser.spec.ts`（整文件跳过）；`tools/retainnote-electron/src/*.test.ts`、`tools/retainnote-electron/test/`（纯单元仍跑）
+
 ### Electron 版桌面应用
-- **怎么用**：除了 Tauri 的 RetainNote.app，还有一个 Electron 的壳（`tools/retainnote-electron/build.sh`）：同样起或复用服务器、关窗藏起来、⌘= ⌘- ⌘0、记住窗口位置、启动失败用上次能用的版本，右栏浏览器用多标签的 Chromium，并给 AI 读网页的通道。README 里没写怎么装，带账号的网页操作还要单独验收（`docs/plans/electron-browser.md`）。
+- **怎么用**：除了 Tauri 的 RetainNote.app，还有一个 Electron 的壳（`tools/retainnote-electron/build.sh`）：同样起或复用服务器、关窗藏起来、⌘= ⌘- ⌘0、记住窗口位置、启动失败用上次能用的版本。内置浏览器已下线（见上一条）。README 里没写怎么装，带账号的网页操作还要单独验收（`docs/plans/electron-browser.md`）。
 - **代码**：`tools/retainnote-electron/src/main.ts`、`tools/retainnote-electron/src/browser-tabs.ts`、`tools/retainnote-electron/src/cdp-bridge.ts`
 - **测试**：`tests/e2e/native-browser.spec.ts`；`tools/retainnote-electron/src/*.test.ts`、`tools/retainnote-electron/test/`

@@ -234,8 +234,10 @@ function TauriBrowser({ send, shareSelection, pane }: { send(action: TauriAction
 }
 
 export function registerNativeBrowser(register: (panel: RetainNotePanel) => void, attach: (text: string) => void, open?: (panel: RetainNotePanel) => void): void {
+	// 内置浏览器面板先下线（2026-12-14）：不注册「浏览器」标签；实现保留，恢复时改成 false 即可。
+	const browserPanelOff = true;
 	const bridge = desktopBridge();
-	if (!bridge) return;
+	if (!bridge || browserPanelOff) return;
 	if (bridge.platform === 'electron') {
 		const panel: RetainNotePanel = {
 			key: 'web-browser', label: t('浏览器'),

@@ -887,10 +887,9 @@ function createMainWindow(): void {
 	baseWindow.on('closed', () => { baseWindow = null; retainnoteView = null; });
 	// The start page shows (and the page loads) while the window is already displayed, never while hidden.
 	showStartPage('正在启动 RetainNote 服务器…', false);
-	void attachBrowserServices(baseWindow).then(async () => {
-		await startBrowserBridge();
-		await startOrReuse();
-	}).catch((error) => showStartPage(error instanceof Error ? error.message : String(error), false));
+	// 内置浏览器先下线：不装标签宿主、不开桥接（服务器也就不注册 AI 的浏览器工具）；
+	// attachBrowserServices/startBrowserBridge 保留，恢复时把这段换回去即可。
+	void startOrReuse().catch((error) => showStartPage(error instanceof Error ? error.message : String(error), false));
 }
 
 installIpc();
