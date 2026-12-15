@@ -19,6 +19,26 @@ function read(): Record<string, ReadingPlace> {
 	return places;
 }
 
+/** The learned average row height of `id` (Transcript.tsx's row guess), kept per conversation. */
+const GUESS_KEY = 'retainnote.ai-row-guess';
+let guesses: Record<string, { guess: number; at: number }> | null = null;
+function readGuesses(): Record<string, { guess: number; at: number }> {
+	guesses ??= kept<Record<string, { guess: number; at: number }>>(GUESS_KEY, {}, (value) => typeof value === 'object' && value !== null && !Array.isArray(value));
+	return guesses;
+}
+/** The row-height guess learned for `id` last time, if a sane one was kept. */
+export function guessOf(id: string | null | undefined): number | null {
+	if (!id) return null;
+	const entry = readGuesses()[id];
+	return entry && typeof entry.guess === 'number' && entry.guess >= 40 && entry.guess <= 2000 ? entry.guess : null;
+}
+/** Remember `id`'s learned row-height guess (the latest 60 conversations). */
+export function keepGuess(id: string | null | undefined, guess: number): void {
+	if (!id) return;
+	guesses = Object.fromEntries(Object.entries({ ...readGuesses(), [id]: { guess, at: Date.now() } }).sort((a, b) => b[1].at - a[1].at).slice(0, 60));
+	keep(GUESS_KEY, guesses);
+}
+
 /** Where `id` was left, if it was left away from its end. */
 export function placeOf(id: string): ReadingPlace | null {
 	const place = read()[id];

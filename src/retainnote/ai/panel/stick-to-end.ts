@@ -30,9 +30,11 @@ export function stuckAfter(stuck: boolean, { left, top, before, own }: Scrolled,
 	return top < before - 1 && !own ? false : stuck;
 }
 
-/** Whether it is to be put back at its end: kept there, and moved short of it by the list itself. */
+/** Whether it is to be put back at its end: kept there, and moved short of it by the list itself.
+ * Short of it by more than a few pixels: within that, fractional row heights being re-measured move
+ * the end a pixel at a time, and putting it right every frame reads as trembling at the bottom. */
 export function putBack(stuck: boolean, { left, own }: Scrolled): boolean {
-	return stuck && own && left > 1;
+	return stuck && own && left > 3;
 }
 
 /**
@@ -41,7 +43,7 @@ export function putBack(stuck: boolean, { left, own }: Scrolled): boolean {
  * conversation of before opened, not a new one begun: only then does the list move itself as they are drawn). `toEnd` puts it there (react-virtuoso's scrollToIndex: the
  * rows there drawn). Returns what stops it, and what says the reader is taken elsewhere (`leave`).
  */
-export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd, settle, over = null }: { atEnd: boolean; settle: boolean; over?: HTMLElement | null }, toEnd: () => void, near: number): { stop(): void; leave(): void } {
+export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd, settle, over = null, follow }: { atEnd: boolean; settle: boolean; over?: HTMLElement | null; follow?: () => boolean }, toEnd: () => void, near: number): { stop(): void; leave(): void } {
 	let stuck = atEnd;
 	const made = performance.now();
 	let before = scroller.scrollTop;
@@ -49,10 +51,15 @@ export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd,
 	let held = false;
 	let frame = 0;
 	const left = () => scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
+	// Following is for a turn coming in (`follow`: its answer growing below) and for the first drawing
+	// (the settle window above): idle at its end, the measuring of rows around the screen moving it a
+	// pixel at a time would otherwise be put right every frame, a trembling at the bottom of a long
+	// conversation in a foregrounded window. Idle, the list's own keeping of its position stands.
+	const following = () => follow?.() || (settle && performance.now() - made < SETTLING);
 	const later = () => {
 		frame ||= requestAnimationFrame(() => {
 			frame = 0;
-			if (stuck && left() > 1) toEnd();
+			if (stuck && following() && left() > 3) toEnd();
 		});
 	};
 	/** How tall what is over the rows was at the last scroll: changed since, the move is the list's own (the browser keeping what is read in place). */
@@ -109,7 +116,7 @@ export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd,
 	// drawn already, only moved down; the list taken down with them, to its very end (as react-virtuoso's following does;
 	// its last row aligned to the bottom would leave out what is under it).
 	const above = new ResizeObserver(() => {
-		if (!stuck || left() <= 1) return;
+		if (!stuck || !following() || left() <= 3) return;
 		scroller.scrollTo({ top: scroller.scrollHeight, behavior: 'instant' });
 	});
 	if (over) above.observe(over, { box: 'border-box' });

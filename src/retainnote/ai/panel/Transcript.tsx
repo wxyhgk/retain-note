@@ -34,7 +34,7 @@ import { byAuthor, delegationPlaces, firstTryOf, isActive, latestTries } from '.
 import { DelegationPlacesContext, type DelegationPlaces } from './activity/activity-context';
 import type { DelegationShown } from './activity/model';
 import { ReplyView } from './activity/ActivityTimeline';
-import { keepPlace, openAt, placeOf, preserveReadingPosition, topRowOf } from './reading-place';
+import { guessOf, keepGuess, keepPlace, openAt, placeOf, preserveReadingPosition, topRowOf } from './reading-place';
 import { stickToEnd } from './stick-to-end';
 import { FindBar } from './FindBar';
 import { PromptNavigatorRail, ScrollToBottomButton } from './PromptNavigator';
@@ -426,13 +426,16 @@ export function Transcript({ state, actions, digestHost = null }: { state: Panel
 	const virtuoso = useRef<VirtuosoHandle>(null);
 	/** The guess at an unmeasured row's height, learned from the rows measured so far in this
 	 * conversation (ROW_GUESS to start; corrected at 8 and 24 samples when the mean has moved). */
-	const [rowGuess, setRowGuess] = useState(ROW_GUESS);
-	const rowGuessNow = useRef(ROW_GUESS);
+	const [rowGuess, setRowGuess] = useState(() => guessOf(conversation?.id) ?? ROW_GUESS);
+	const rowGuessNow = useRef(guessOf(conversation?.id) ?? ROW_GUESS);
 	const rowSamples = useRef<number[]>([]);
+	const guessFor = useRef<string | null>(conversation?.id ?? null);
 	useEffect(() => {
 		rowSamples.current = [];
-		rowGuessNow.current = ROW_GUESS;
-		setRowGuess(ROW_GUESS);
+		guessFor.current = conversation?.id ?? null;
+		const initial = guessOf(conversation?.id) ?? ROW_GUESS;
+		rowGuessNow.current = initial;
+		setRowGuess(initial);
 	}, [conversation?.id]);
 	const measureRow = useCallback((element: HTMLElement) => {
 		const height = ROW_HEIGHT(element);
@@ -444,6 +447,7 @@ export function Transcript({ state, actions, digestHost = null }: { state: Panel
 				if (Math.abs(mean - rowGuessNow.current) > 24) {
 					rowGuessNow.current = mean;
 					setRowGuess(mean);
+					keepGuess(guessFor.current, mean);
 				}
 			}
 		}
@@ -664,6 +668,9 @@ export function Transcript({ state, actions, digestHost = null }: { state: Panel
 	// where it was read (once there, the place let go, it is not then taken to its end).
 	const opensAt = useRef(openIndex);
 	opensAt.current = openIndex;
+	/** Whether a turn is going on (stickToEnd follows only then and while first drawing: stick-to-end.ts). */
+	const runningNow = useRef(false);
+	runningNow.current = conversation?.state === 'running';
 	const rowCount = useRef(rows.length);
 	rowCount.current = rows.length;
 	useLayoutEffect(() => {
@@ -684,7 +691,7 @@ export function Transcript({ state, actions, digestHost = null }: { state: Panel
 			}
 			virtuoso.current?.scrollToIndex({ index: 'LAST', align: 'end', offset: scroller.querySelector<HTMLElement>('.ai-running-clock')?.offsetHeight ?? 0 });
 		};
-		const stick = stickToEnd(scroller, content, { atEnd: opensAt.current < 0, settle: rowCount.current > 2, over: head }, toEnd, NEAR_END);
+		const stick = stickToEnd(scroller, content, { atEnd: opensAt.current < 0, settle: rowCount.current > 2, over: head, follow: () => runningNow.current }, toEnd, NEAR_END);
 		sticking.current = stick;
 		return () => {
 			stick.stop();
