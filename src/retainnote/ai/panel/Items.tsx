@@ -77,7 +77,9 @@ function UserText({ id, text }: { id: string; text: string }) {
 			setLines(Math.round((bubble.scrollHeight - padding) / line));
 			setHeight(Math.round(line * FOLD.show + padding));
 		};
-		measure();
+		// ResizeObserver supplies the initial measurement too. Reading scrollHeight here
+		// forces layout while later ServerAnswer rows are still empty, clamping the
+		// transcript's scroll position to the previous turn during a virtual row swap.
 		const observer = new ResizeObserver(measure);
 		observer.observe(bubble);
 		return () => observer.disconnect();

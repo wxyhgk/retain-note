@@ -159,6 +159,46 @@ test('a long conversation of turns (their rows, formulas, tables) opened: at its
 	}
 });
 
+test('one scroll to the end of an idle sidebar conversation stays there through the virtual row swap', async ({ page }) => {
+	richConversation('chat-20261118-110000', '滚动到底', 85);
+	await page.setViewportSize({ width: 1386, height: 779 });
+	await openAi(page);
+	await pane(page).getByRole('button', { name: '对话记录' }).click();
+	await page.getByRole('menuitem', { name: /滚动到底/u }).first().click();
+	const log = pane(page).locator('.ai-transcript');
+	await expect(log.locator('.ai-message').last()).toContainText('第 84 个回答');
+	await log.hover();
+	await page.mouse.wheel(0, -100_000);
+	await expect(log.locator('.ai-user').first()).toContainText('第 0 个问题');
+	// Wait out the initial settling and recent-end windows. One wheel movement must suffice.
+	await page.waitForTimeout(3200);
+	await page.mouse.wheel(0, 100_000);
+	await expect(log.locator('.ai-message').last()).toContainText('第 84 个回答');
+	const gaps = await log.evaluate(async (node) => {
+		const samples = [];
+		for (let i = 0; i < 30; i++) {
+			await new Promise(requestAnimationFrame);
+			samples.push(node.scrollHeight - node.scrollTop - node.clientHeight);
+		}
+		return samples;
+	});
+	expect(Math.max(...gaps.slice(2))).toBeLessThan(4);
+	// With both ends measured and the server's answer cached, even the first frame
+	// must show the end. A correction on the next frame can hide a full-turn flash.
+	await expect(log.locator('.ai-message').last()).toHaveAttribute('data-rn-answer', '');
+	await log.evaluate((node) => { node.scrollTop = 0; });
+	await expect(log.locator('.ai-user').first()).toContainText('第 0 个问题');
+	const firstGap = await log.evaluate(async (node) => {
+		await new Promise(requestAnimationFrame);
+		node.scrollTop = node.scrollHeight;
+		await new Promise(requestAnimationFrame);
+		return node.scrollHeight - node.scrollTop - node.clientHeight;
+	});
+	expect(firstGap).toBeLessThan(4);
+	await page.mouse.wheel(0, -800);
+	await expect.poll(() => log.evaluate((node) => node.scrollHeight - node.scrollTop - node.clientHeight)).toBeGreaterThan(400);
+});
+
 test('a long answer coming in a new conversation is followed to its end as it grows, the input typed in meanwhile', async ({ page }) => {
 	// A window where its first words make the list longer than it by more than “at the end” at once (WebKit: not followed).
 	await page.setViewportSize({ width: 1440, height: 900 });
