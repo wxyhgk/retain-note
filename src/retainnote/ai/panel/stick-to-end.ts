@@ -16,6 +16,8 @@ export const LEAVE_END = 'ai-leave-end';
 const SETTLING = 3000;
 /** How long after the reader's wheel, finger or key a move is theirs (ms). */
 const READING = 500;
+/** Ignore subpixel differences between the measured rows and the scroll range. */
+const END_TOLERANCE = 3;
 /** How long after the reader pulled the list to its end the following stays on (ms): rows there are
  * still being measured, growing the total, and idle following would leave the last rows short of
  * reach; once measured quiet for this long it turns off again (no trembling loop at rest). */
@@ -38,7 +40,7 @@ export function stuckAfter(stuck: boolean, { left, top, before, own }: Scrolled,
  * Short of it by more than a few pixels: within that, fractional row heights being re-measured move
  * the end a pixel at a time, and putting it right every frame reads as trembling at the bottom. */
 export function putBack(stuck: boolean, { left, own }: Scrolled): boolean {
-	return stuck && own && left > 3;
+	return stuck && own && left > END_TOLERANCE;
 }
 
 /**
@@ -66,7 +68,7 @@ export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd,
 	const later = () => {
 		frame ||= requestAnimationFrame(() => {
 			frame = 0;
-			if (stuck && following() && left() > 3) toEnd();
+			if (stuck && following() && left() > END_TOLERANCE) toEnd();
 		});
 	};
 	/** How tall what is over the rows was at the last scroll: changed since, the move is the list's own (the browser keeping what is read in place). */
@@ -77,7 +79,8 @@ export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd,
 	 * list was left a few pixels up and then not followed, the answer coming in below it out of sight.
 	 */
 	let listHeight = scroller.scrollHeight;
-	const scrolled = () => {
+	const scrolled = (event: Event) => {
+		if (event.target !== scroller) return;
 		const at = performance.now();
 		const height = over?.offsetHeight ?? 0;
 		const shifted = height !== overHeight || scroller.scrollHeight !== listHeight;
@@ -85,7 +88,10 @@ export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd,
 		listHeight = scroller.scrollHeight;
 		const now: Scrolled = { left: left(), top: scroller.scrollTop, before, own: (shifted || (settle && at - made < SETTLING)) && !held && at - inputAt >= READING };
 		if (now.left <= near) endTouchedAt = at;
-		if (putBack(stuck, now)) later();
+		// Virtuoso synchronously replaces rows in its scroll handler. The browser can clamp
+		// scrollTop during that swap even when the final scrollHeight is unchanged, so no
+		// ResizeObserver fires. Check once before paint if this scroll actually hit the end.
+		if (now.left <= END_TOLERANCE || putBack(stuck, now)) later();
 		stuck = stuckAfter(stuck, now, near);
 		before = scroller.scrollTop;
 	};
@@ -107,14 +113,15 @@ export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd,
 		input();
 	};
 	const grown = new ResizeObserver(() => {
-		if (stuck && left() > 1) later();
+		if (stuck && left() > END_TOLERANCE) later();
 	});
 	// Something of what is read folded or opened where it is (回答折叠, AnswerFold.tsx): read there, not taken to the end.
 	const leave = () => {
 		stuck = false;
 	};
 	scroller.addEventListener(LEAVE_END, leave);
-	scroller.addEventListener('scroll', scrolled, { passive: true });
+	// Read the user's position before Virtuoso's non-capturing handler redraws the list.
+	scroller.addEventListener('scroll', scrolled, { capture: true, passive: true });
 	for (const name of ['wheel', 'touchmove', 'keydown'] as const) scroller.addEventListener(name, input, { passive: true });
 	scroller.addEventListener('pointerdown', down, { passive: true });
 	window.addEventListener('pointerup', up, { passive: true });
@@ -124,16 +131,16 @@ export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd,
 	// drawn already, only moved down; the list taken down with them, to its very end (as react-virtuoso's following does;
 	// its last row aligned to the bottom would leave out what is under it).
 	const above = new ResizeObserver(() => {
-		if (!stuck || !following() || left() <= 3) return;
+		if (!stuck || !following() || left() <= END_TOLERANCE) return;
 		scroller.scrollTo({ top: scroller.scrollHeight, behavior: 'instant' });
 	});
 	if (over) above.observe(over, { box: 'border-box' });
-	if (stuck && left() > 1) later();
+	if (stuck && left() > END_TOLERANCE) later();
 	return {
 		stop() {
 			cancelAnimationFrame(frame);
 			scroller.removeEventListener(LEAVE_END, leave);
-			scroller.removeEventListener('scroll', scrolled);
+			scroller.removeEventListener('scroll', scrolled, true);
 			for (const name of ['wheel', 'touchmove', 'keydown'] as const) scroller.removeEventListener(name, input);
 			scroller.removeEventListener('pointerdown', down);
 			window.removeEventListener('pointerup', up);
