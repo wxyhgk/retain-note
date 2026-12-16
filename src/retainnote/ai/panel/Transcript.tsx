@@ -691,7 +691,13 @@ export function Transcript({ state, actions, digestHost = null }: { state: Panel
 			}
 			virtuoso.current?.scrollToIndex({ index: 'LAST', align: 'end', offset: scroller.querySelector<HTMLElement>('.ai-running-clock')?.offsetHeight ?? 0 });
 		};
-		const stick = stickToEnd(scroller, content, { atEnd: opensAt.current < 0, settle: rowCount.current > 2, over: head, follow: () => runningNow.current }, toEnd, NEAR_END);
+		const stick = stickToEnd(scroller, content, {
+			atEnd: opensAt.current < 0,
+			settle: rowCount.current > 2,
+			over: head,
+			follow: () => runningNow.current,
+			lastIndex: () => rowCount.current - 1,
+		}, toEnd, NEAR_END);
 		sticking.current = stick;
 		return () => {
 			stick.stop();

@@ -199,6 +199,54 @@ test('one scroll to the end of an idle sidebar conversation stays there through 
 	await expect.poll(() => log.evaluate((node) => node.scrollHeight - node.scrollTop - node.clientHeight)).toBeGreaterThan(400);
 });
 
+test('a sidebar conversation keeps the end across layout changes and small downward wheel steps', async ({ page }) => {
+	richConversation('chat-20261118-110100', '侧栏换行', 21);
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await openAi(page);
+	await pane(page).getByRole('button', { name: '对话记录' }).click();
+	await page.getByRole('menuitem', { name: /侧栏换行/u }).first().click();
+	const log = pane(page).locator('.ai-transcript');
+	const gap = () => log.evaluate((node) => node.scrollHeight - node.scrollTop - node.clientHeight);
+	await expect(log.locator('.ai-message').last()).toContainText('第 20 个回答');
+	await expect.poll(gap).toBeLessThan(4);
+	await page.waitForTimeout(3200); // the initial follow has stopped
+	const width = await log.evaluate((node) => node.clientWidth);
+	await page.locator('#toggle-side-panel').click();
+	await expect(page.locator('#side-panel')).toHaveCSS('opacity', '0');
+	expect(await log.evaluate((node) => node.clientWidth)).toBe(width);
+	await page.locator('#toggle-side-panel').click();
+	await expect(page.locator('#side-panel')).toHaveCSS('opacity', '1');
+	await expect.poll(gap).toBeLessThan(4);
+	await page.getByRole('tab', { name: 'AI 问答' }).click();
+	await expect(page.locator('#chat-view .ai-transcript')).toBeVisible();
+	await expect.poll(gap).toBeLessThan(4);
+	await page.getByRole('tab', { name: '页面', exact: true }).click();
+	await expect(page.locator('#side-panel .ai-transcript')).toBeVisible();
+	await expect.poll(gap).toBeLessThan(4);
+
+	await log.hover();
+	await page.mouse.wheel(0, -360);
+	await expect.poll(gap).toBeGreaterThan(300);
+	await page.waitForTimeout(300);
+	// Simulate a late layout above the last answer during the virtual list's redraw.
+	// One wheel tick must still make progress, without jumping straight to the end.
+	await log.evaluate((node) => {
+		node.addEventListener('scroll', () => {
+			const previous = node.querySelector<HTMLElement>('.ai-row:nth-last-child(2)')!;
+			previous.style.paddingTop = '460px';
+		}, { once: true });
+	});
+	const before = await gap();
+	await page.mouse.wheel(0, 92);
+	await expect(log.locator('.ai-row').nth(-2)).toHaveCSS('padding-top', '460px');
+	await expect.poll(gap).toBeLessThan(before - 30);
+	expect(await gap()).toBeGreaterThan(100);
+	for (let i = 0; i < 5; i++) await page.mouse.wheel(0, 92);
+	await expect.poll(gap).toBeLessThan(4);
+	await page.mouse.wheel(0, -450);
+	await expect.poll(gap).toBeGreaterThan(300);
+});
+
 test('a long answer coming in a new conversation is followed to its end as it grows, the input typed in meanwhile', async ({ page }) => {
 	// A window where its first words make the list longer than it by more than “at the end” at once (WebKit: not followed).
 	await page.setViewportSize({ width: 1440, height: 900 });
