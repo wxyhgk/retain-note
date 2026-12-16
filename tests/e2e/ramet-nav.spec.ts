@@ -125,6 +125,62 @@ test('最近打开: ⌘K, [[ and @ with nothing typed list the pages opened last
 	await p.keyboard.press('Escape');
 });
 
+test('workspace shell: two wide sidebars leave the editor usable and recover their widths', async ({ page: p }) => {
+	await p.setViewportSize({ width: 1600, height: 900 });
+	await p.addInitScript(() => {
+		localStorage.setItem('retainnote.sidebar-width', '480');
+		localStorage.setItem('retainnote.side-panel', JSON.stringify({ width: 720, open: true, tab: 'ai', v: 2 }));
+	});
+	// The narrow column pushes the lazily rendered chemistry previews below the viewport.
+	await p.goto(`/retainnote?article=${slug}`);
+	await expect(editor(p)).toBeVisible();
+	await expect(saveStatus(p)).toHaveText('已载入');
+	const panel = p.locator('#side-panel');
+	const workspace = p.locator('.workspace-main');
+	await expect(panel).toHaveJSProperty('offsetWidth', 720);
+	for (const width of [1150, 1101]) {
+		await p.setViewportSize({ width, height: 900 });
+		await expect(workspace).toHaveJSProperty('offsetWidth', 360);
+		await expect(panel).toHaveJSProperty('offsetWidth', width - 480 - 360);
+		await expect.poll(() => panel.evaluate((node) => node.getBoundingClientRect().right)).toBe(width);
+		await expect.poll(() => p.locator('#side-ai').evaluate((node) => node.getBoundingClientRect().width - node.parentElement!.clientWidth)).toBe(0);
+	}
+	await p.setViewportSize({ width: 1100, height: 900 });
+	await expect(panel).toHaveCSS('position', 'fixed');
+	await p.setViewportSize({ width: 1600, height: 900 });
+	await expect(panel).toHaveJSProperty('offsetWidth', 720);
+	await expect(p.locator('.article-sidebar')).toHaveJSProperty('offsetWidth', 480);
+});
+
+test('workspace shell: the hidden sidebar releases focus and skips Tab until shown or peeked', async ({ page: p }) => {
+	await openRetainNote(p);
+	const sidebar = p.locator('.article-sidebar');
+	await p.mouse.move(600, 400);
+	await p.locator('#open-search').focus();
+	await p.keyboard.press('ControlOrMeta+Backslash');
+	await expect(p.locator('#toggle-sidebar')).toBeFocused();
+	await expect(sidebar).toHaveJSProperty('inert', true);
+	await p.locator('#toggle-side-panel').focus();
+	await p.keyboard.press('Tab');
+	await expect(p.locator('.article-sidebar :focus')).toHaveCount(0);
+	await p.mouse.move(600, 420);
+	await p.mouse.move(4, 420, { steps: 3 });
+	await expect(sidebar).toHaveJSProperty('inert', false);
+	await p.mouse.move(600, 420);
+	await expect(sidebar).toHaveJSProperty('inert', true);
+	await p.locator('#toggle-sidebar').click();
+	await expect(sidebar).toHaveJSProperty('inert', false);
+});
+
+test('workspace shell: the search key and accessible hint use Windows modifiers', async ({ page: p }) => {
+	await p.addInitScript(() => Object.defineProperty(navigator, 'platform', { value: 'Win32' }));
+	await openRetainNote(p);
+	const search = p.locator('#open-search');
+	await expect(search.locator('kbd')).toHaveText('Ctrl+K');
+	await expect(search).toHaveAccessibleName('搜索或提问 Ctrl+K');
+	await expect(search).toHaveAttribute('aria-keyshortcuts', 'Control+K');
+});
+
 test('the left column: dragged wider and kept, double-click back; ⌘\\ folds it; folded, the left edge slides it out', async ({ page: p }) => {
 	page('nav-alpha', '甲页');
 	await p.setViewportSize({ width: 1400, height: 900 });
@@ -132,7 +188,8 @@ test('the left column: dragged wider and kept, double-click back; ⌘\\ folds it
 	const sidebar = p.locator('.article-sidebar');
 	const shell = p.locator('.retainnote-shell');
 	const width = async () => Math.round((await sidebar.boundingBox())!.width);
-	expect(await width()).toBe(250);
+	const initialWidth = await shell.evaluate((node) => parseFloat(getComputedStyle(node).getPropertyValue('--retainnote-sidebar-width')));
+	expect(await width()).toBe(initialWidth);
 
 	const resizer = p.locator('.sidebar-resizer');
 	const drag = async (by: number) => {
@@ -144,20 +201,20 @@ test('the left column: dragged wider and kept, double-click back; ⌘\\ folds it
 		await p.mouse.up();
 	};
 	await drag(110);
-	await expect.poll(width).toBe(360);
+	await expect.poll(width).toBe(initialWidth + 110);
 	await p.reload();
 	await expect(editor(p)).toBeVisible();
-	expect(await width()).toBe(360);
+	expect(await width()).toBe(initialWidth + 110);
 	// No wider than 480, no narrower than 180.
 	await drag(600);
 	await expect.poll(width).toBe(480);
 	await drag(-600);
 	await expect.poll(width).toBe(180);
 	await resizer.dblclick();
-	await expect.poll(width).toBe(250);
+	await expect.poll(width).toBe(initialWidth);
 	expect(await p.evaluate(() => localStorage.getItem('retainnote.sidebar-width'))).toBeNull();
 	await drag(50);
-	await expect.poll(width).toBe(300);
+	await expect.poll(width).toBe(initialWidth + 50);
 
 	// ⌘\ folds it, from the editor too.
 	await editor(p).locator('p', { hasText: '结尾段落' }).click();
@@ -170,7 +227,7 @@ test('the left column: dragged wider and kept, double-click back; ⌘\\ folds it
 	await p.mouse.move(600, 400);
 	await p.mouse.move(4, 400, { steps: 3 });
 	await expect(shell).toHaveClass(/sidebar-peek/u);
-	await expect.poll(width).toBe(300);
+	await expect.poll(width).toBe(initialWidth + 50);
 	await expect(sidebar).toHaveCSS('opacity', '1');
 	await p.mouse.move(120, 400, { steps: 3 });
 	await sidebar.getByText('甲页', { exact: true }).click();
@@ -184,7 +241,7 @@ test('the left column: dragged wider and kept, double-click back; ⌘\\ folds it
 	// ⌘\ again: back, as wide as it was.
 	await p.keyboard.press('ControlOrMeta+Backslash');
 	await expect(shell).not.toHaveClass(/sidebar-collapsed/u);
-	await expect.poll(width).toBe(300);
+	await expect.poll(width).toBe(initialWidth + 50);
 	// Folded with ⌘\ while the pointer is at the edge: not slid out till it has left the edge and come back.
 	await p.mouse.move(4, 400, { steps: 2 });
 	await p.keyboard.press('ControlOrMeta+Backslash');

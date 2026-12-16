@@ -80,7 +80,7 @@ export function sidebarEdge(root: HTMLElement): void {
 			// the style of every element of the page worked out again.
 			frame ||= requestAnimationFrame(() => {
 				frame = 0;
-				root.style.gridTemplateColumns = three ? `${wanted}px minmax(0, 1fr) var(--panel)` : `${wanted}px minmax(0, 1fr)`;
+				root.style.gridTemplateColumns = three ? `${wanted}px minmax(0, 1fr) min(var(--panel), 100vw - ${wanted}px - var(--workspace-min))` : `${wanted}px minmax(0, 1fr)`;
 				resizer.style.left = `${wanted - 3}px`;
 			});
 		};
@@ -114,12 +114,21 @@ export function sidebarEdge(root: HTMLElement): void {
 	let peek: 'off' | 'on' | 'out' = 'off';
 	let armed = true;
 	let timer = 0;
+	// Opacity and pointer-events alone leave an invisible chain of tab stops.
+	const syncFocus = () => {
+		const inert = shellState.get().sidebarCollapsed && peek !== 'on';
+		if (sidebar.inert === inert) return;
+		if (inert && sidebar.contains(document.activeElement)) root.querySelector<HTMLElement>('#toggle-sidebar')?.focus({ preventScroll: true });
+		sidebar.inert = inert;
+	};
+	syncFocus();
 	const show = (next: 'off' | 'on' | 'out') => {
 		peek = next;
 		// What the fold's fade left on it (columns-motion.ts): the slide's own now.
 		if (next === 'on') sidebar.style.opacity = '';
 		root.classList.toggle('sidebar-peek', next !== 'off');
 		root.classList.toggle('sidebar-peek-out', next === 'out');
+		syncFocus();
 	};
 	const slideOut = () => {
 		if (peek !== 'on') return;
@@ -160,5 +169,6 @@ export function sidebarEdge(root: HTMLElement): void {
 			window.clearTimeout(timer);
 			show('off');
 		}
+		syncFocus();
 	});
 }

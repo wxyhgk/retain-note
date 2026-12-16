@@ -276,7 +276,7 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 		button.setAttribute('aria-label', t('显示方式'));
 	}
 
-	/** Where its page is now (moved, a frame is loaded again: it goes back there), or its own first page. */
+	/** Where to reopen it in a separate window or on engines without atomic DOM moves. */
 	function hereOf(shown: AppWindow): string {
 		try {
 			const href = shown.frame.contentWindow?.location.href;
@@ -296,23 +296,24 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 		});
 	}
 
-	/**
-	 * Shown elsewhere: as the 小程序 page, floating, or in the right column. Its frame (moved, so loaded again) opened at
-	 * the address it was at.
-	 */
+	/** Move the entire live frame, including its document, unsaved input and bridge. */
 	function moveTo(shown: AppWindow, where: Where): void {
 		if (shown.where === where) return;
-		const here = hereOf(shown);
+		const keepFrame = typeof shown.root.moveBefore === 'function';
+		const here = keepFrame ? null : hereOf(shown);
+		const place = (parent: HTMLElement) => {
+			if (keepFrame) parent.moveBefore(shown.root, null);
+			else parent.append(shown.root);
+		};
 		const was = shown.where;
 		shown.where = where;
 		shown.root.classList.toggle('is-docked', where === 'page');
 		shown.root.classList.toggle('is-side', where === 'side');
 		labelLayout(shown);
-		if (was === 'side') host.removeSideTab(sideKey(shown.app.id));
 		if (was === 'page' && current === shown.app.id) present(null);
 		if (where === 'page') {
 			shown.root.removeAttribute('style');
-			stage.append(shown.root);
+			place(stage);
 			present(shown.app.id);
 			host.showApps();
 		} else if (where === 'float') {
@@ -320,13 +321,16 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 			const height = Math.max(shown.app.height, ROOMY.height);
 			shown.floating.place({ left: innerWidth - width - 40, top: 80, width, height });
 			shown.root.hidden = false;
-			layer.append(shown.root);
+			place(layer);
 			focus(shown);
 		} else {
 			shown.root.removeAttribute('style');
 			shown.root.hidden = false;
-			host.addSideTab({ key: sideKey(shown.app.id), label: shown.app.name, icon: shown.app.icon, draw: (pane) => void pane.append(shown.root) });
+			host.addSideTab({ key: sideKey(shown.app.id), label: shown.app.name, icon: shown.app.icon, draw: place });
 		}
+		// Removing the old tab first would detach and destroy its iframe.
+		if (was === 'side') host.removeSideTab(sideKey(shown.app.id));
+		if (here === null) return;
 		if (shown.packageFrame) {
 			void shown.packageFrame.load(shown.entry);
 			return;

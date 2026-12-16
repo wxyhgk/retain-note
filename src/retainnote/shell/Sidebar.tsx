@@ -10,6 +10,7 @@ import { Kbd } from '@retainnote/ui/kbd';
 import { FADE_IN, SPRING } from '@retainnote/ui/motion';
 import { Tip } from '@retainnote/ui/tooltip';
 import { showContextMenu } from '../common/context-menu';
+import { APP_KEYS, shownKey } from '../common/shortcuts';
 import { toReview } from '../common/to-review';
 import { useStore } from '../common/store';
 import { ChatList } from './ChatList';
@@ -397,14 +398,16 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 	const layout = useStore(sidebarLayout);
 	const { list } = useStore(sidebarPlugins);
 	const pinnedReview = pinnedKeys(layout, list.map((entry) => entry.key)).includes('review');
+	const searchKey = shownKey(APP_KEYS.find[0]);
+	const searchShortcut = searchKey.replace(/^⌘/u, 'Meta+').replace(/^Ctrl\+/u, 'Control+');
 	return (
 		<>
 			{/* 搜索, as Kettu's: one field at the column's top, opening ⌘K. Always there: in AI 问答 the column's own
 			    filter sits under the tabs, and hiding this one there would jump everything below it up. */}
 			<div className="px-2 pt-3">
-				<button id="open-search" type="button" aria-haspopup="dialog" aria-keyshortcuts="Meta+K" aria-label={t('搜索或提问 ⌘K')} className="flex h-8 w-full items-center gap-2 rounded-md border border-border bg-(--retainnote-fill) pr-2 pl-3 text-left text-(length:--retainnote-fs-body) text-muted-foreground outline-none transition-colors hover:bg-(--retainnote-hover) focus-visible:ring-2 focus-visible:ring-ring/40" onClick={act.search}>
+				<button id="open-search" type="button" aria-haspopup="dialog" aria-keyshortcuts={searchShortcut} aria-label={t('搜索或提问 {key}', { key: searchKey })} className="flex h-8 w-full items-center gap-2 rounded-md border border-border bg-(--retainnote-fill) pr-2 pl-3 text-left text-(length:--retainnote-fs-body) text-muted-foreground outline-none transition-colors hover:bg-(--retainnote-hover) focus-visible:ring-2 focus-visible:ring-ring/40" onClick={act.search}>
 					<span className="min-w-0 flex-1 truncate">{t('搜索或提问')}</span>
-					<Kbd aria-hidden className="h-5 rounded-xs bg-(--retainnote-hover) px-1.5 text-(length:--retainnote-fs-caption) text-muted-foreground">⌘K</Kbd>
+					<Kbd aria-hidden className="h-5 rounded-xs bg-(--retainnote-hover) px-1.5 text-(length:--retainnote-fs-caption) text-muted-foreground">{searchKey}</Kbd>
 				</button>
 			</div>
 			{/* 按意思搜 indexing in the background (semantic-index.mjs): under the search it is for, while it goes on. */}

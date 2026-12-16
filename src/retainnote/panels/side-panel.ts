@@ -159,7 +159,7 @@ export function createSidePanel(shell: HTMLElement, { shown: onShown }: { shown?
 			frame ||= requestAnimationFrame(() => {
 				frame = 0;
 				layout.width = wanted;
-				shell.style.gridTemplateColumns = `var(--sidebar) minmax(0, 1fr) ${wanted}px`;
+				shell.style.gridTemplateColumns = `var(--sidebar) minmax(0, 1fr) min(${wanted}px, var(--panel-available))`;
 			});
 		};
 		const end = () => {
@@ -178,7 +178,9 @@ export function createSidePanel(shell: HTMLElement, { shown: onShown }: { shown?
 	resizer.addEventListener('keydown', (event) => {
 		if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
 		event.preventDefault();
-		update({ width: clampWidth(layout.width + (event.key === 'ArrowLeft' ? 24 : -24)) });
+		// Shrink from the width on screen if the window is limiting the saved one.
+		const width = event.key === 'ArrowRight' && !shell.style.gridTemplateColumns ? panel.offsetWidth : layout.width;
+		update({ width: clampWidth(width + (event.key === 'ArrowLeft' ? 24 : -24)) });
 	});
 
 	// A floating panel starts closed on a narrow window, whatever was saved.

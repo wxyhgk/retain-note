@@ -3,7 +3,18 @@
  * drawn in them that has no stylesheet of its own.
  */
 body.retainnote-body { height: 100vh; overflow: hidden; font-size: 16px; }
-.retainnote-shell { --sidebar: var(--retainnote-sidebar-width); --panel: var(--panel-width, var(--retainnote-panel-width)); display: grid; grid-template-columns: var(--sidebar) minmax(0, 1fr) var(--panel); grid-template-rows: 36px minmax(0, 1fr); width: 100%; max-width: none; height: 100vh; margin: 0; padding: 0; }
+.retainnote-shell {
+	--sidebar: var(--retainnote-sidebar-width);
+	--panel: var(--panel-width, var(--retainnote-panel-width));
+	/* Keep the requested widths for a wider window. At 1101px even a 480px
+	 * sidebar leaves 261px for the panel before it switches to an overlay. */
+	--workspace-min: 360px;
+	--panel-available: calc(100vw - var(--sidebar) - var(--workspace-min));
+	display: grid;
+	grid-template-columns: var(--sidebar) minmax(0, 1fr) min(var(--panel), var(--panel-available));
+	grid-template-rows: 36px minmax(0, 1fr);
+	width: 100%; max-width: none; height: 100vh; margin: 0; padding: 0;
+}
 .retainnote-shell.sidebar-collapsed { --sidebar: 0px; }
 /* The page as it was left, over the page while the editor loads (page-snapshot.ts); until then the page shows no empty fields. */
 .retainnote-shell.retainnote-snapshot { position: fixed; inset: 0; z-index: 30; }
@@ -318,7 +329,7 @@ html[data-theme='dark'] .crepe-host .milkdown .ProseMirror hr { border-top-color
 /* Clip the conversation as the grid column opens and closes. Wrapping the answers
  * at every intermediate width (down to zero) corrupts the virtual row heights. */
 @media (min-width: 1101px) {
-	.retainnote-shell:not(.is-resizing) .side-panel > .ai-pane { min-width: calc(var(--panel-width, var(--retainnote-panel-width)) - 1px); }
+	.retainnote-shell:not(.is-resizing) .side-panel > .ai-pane { min-width: calc(min(var(--panel-width, var(--retainnote-panel-width)), var(--panel-available)) - 1px); }
 }
 .side-panel-resizer { position: absolute; z-index: 5; top: 0; bottom: 0; left: -3px; width: 6px; cursor: col-resize; }
 .side-panel-resizer:hover, .side-panel-resizer:focus-visible, .retainnote-shell.is-resizing:not(.is-resizing-sidebar) .side-panel-resizer { background: color-mix(in srgb, var(--accent) 45%, transparent); outline: none; }
