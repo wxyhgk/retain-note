@@ -183,6 +183,18 @@ test('one scroll to the end of an idle sidebar conversation stays there through 
 		return samples;
 	});
 	expect(Math.max(...gaps.slice(2))).toBeLessThan(4);
+	// With both ends measured and the server's answer cached, even the first frame
+	// must show the end. A correction on the next frame can hide a full-turn flash.
+	await expect(log.locator('.ai-message').last()).toHaveAttribute('data-rn-answer', '');
+	await log.evaluate((node) => { node.scrollTop = 0; });
+	await expect(log.locator('.ai-user').first()).toContainText('第 0 个问题');
+	const firstGap = await log.evaluate(async (node) => {
+		await new Promise(requestAnimationFrame);
+		node.scrollTop = node.scrollHeight;
+		await new Promise(requestAnimationFrame);
+		return node.scrollHeight - node.scrollTop - node.clientHeight;
+	});
+	expect(firstGap).toBeLessThan(4);
 	await page.mouse.wheel(0, -800);
 	await expect.poll(() => log.evaluate((node) => node.scrollHeight - node.scrollTop - node.clientHeight)).toBeGreaterThan(400);
 });
