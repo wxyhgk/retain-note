@@ -290,6 +290,69 @@ test.describe('the RetainNote’s own kind on the clipboard', () => {
 	const other = () => readFileSync(join(process.env.RETAINNOTE_BLOG_DIR!, OTHER, 'index.md'), 'utf8');
 	test.afterEach(() => removeArticle(OTHER));
 
+	test('attachment clipboard retains the source page and file list on cut', async ({ page }) => {
+		writeArticle(OTHER, '---\ntitle: 另一页\npubDate: 2026-10-01\ndraft: true\n---\n\n另一页的正文。\n');
+		writeFixtureFile('assets/paper.pdf', '%PDF-1.4\n');
+		appendToFixture('\n\n剪切起点 [论文](./assets/paper.pdf) 剪切终点\n');
+		await openRetainNote(page);
+		const line = editor(page).locator('p').filter({ hasText: '剪切起点' });
+		await line.click({ position: { x: 8, y: 8 } });
+		await page.keyboard.press('Home');
+		await page.keyboard.press('Shift+End');
+		const data = await copied(page, 'ControlOrMeta+x');
+		await expect(line).toHaveCount(0);
+		expect(data['text/html']).toContain('data-retainnote-blocks=');
+		expect(JSON.parse(data['application/x-retainnote-blocks+json']!)).toMatchObject({ from: 'retainnote-fixture', files: ['assets/paper.pdf'] });
+		await page.locator('#article-list .page-row', { hasText: '另一页' }).click();
+		await editor(page).getByText('另一页的正文。', { exact: true }).click();
+		await page.keyboard.press('End');
+		await page.keyboard.press('Enter');
+		await pasteHere(page, data);
+		await expect(editor(page)).toContainText('剪切起点');
+		await page.keyboard.press('ControlOrMeta+s');
+		await expect.poll(other).toContain('[论文](./assets/paper.pdf)');
+		expect(readFileSync(join(process.env.RETAINNOTE_BLOG_DIR!, OTHER, 'assets', 'paper.pdf'), 'utf8')).toBe('%PDF-1.4\n');
+	});
+
+	async function pendingPaste(page: Page) {
+		appendToFixture('\n\n粘贴起点\n\n保留文字\n');
+		writeArticle(OTHER, '---\ntitle: 另一页\npubDate: 2026-10-01\ndraft: true\n---\n\n另一页的正文。\n');
+		await openRetainNote(page);
+		let release!: () => void;
+		const waiting = new Promise<void>((resolve) => { release = resolve; });
+		await page.route('**/copy-files', async (route) => {
+			await waiting;
+			await route.fulfill({ json: { placed: {} } });
+		});
+		await editor(page).getByText('粘贴起点', { exact: true }).click();
+		await page.keyboard.press('End');
+		const request = page.waitForRequest('**/copy-files');
+		await pasteHere(page, {
+			'application/x-retainnote-blocks+json': JSON.stringify({ v: 1, from: OTHER, markdown: '等待中的内容', files: ['assets/paper.pdf'] }),
+		});
+		await request;
+		return release;
+	}
+
+	test('attachment clipboard keeps the original insertion point when the selection moves', async ({ page }) => {
+		const release = await pendingPaste(page);
+		await editor(page).getByText('保留文字', { exact: true }).click();
+		await page.keyboard.press('Home');
+		await page.keyboard.press('Shift+End');
+		release();
+		await expect(editor(page)).toContainText('粘贴起点等待中的内容');
+		await expect(editor(page)).toContainText('保留文字');
+	});
+
+	test('attachment clipboard cancels the paste after a page switch', async ({ page }) => {
+		const release = await pendingPaste(page);
+		await page.locator('#article-list .page-row', { hasText: '另一页' }).click();
+		await expect(editor(page)).toContainText('另一页的正文。');
+		release();
+		await expect(page.getByText('页面或正文已变化，已取消粘贴，请重新粘贴。')).toBeVisible();
+		await expect(editor(page)).not.toContainText('等待中的内容');
+	});
+
 	test('blocks copied carry it, in the HTML too: pasted in another page from the HTML alone (as WebKit may leave it), their files come along', async ({ page }) => {
 		writeFixtureFile('assets/paper.pdf', `%PDF-1.4\n${'x'.repeat(2000)}`);
 		writeFixtureFile('assets/water.xyz', '3\nwater\nO 0 0 0\nH 0 0.757 0.586\nH 0 -0.757 0.586\n');

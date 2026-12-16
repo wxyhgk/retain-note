@@ -53,6 +53,27 @@ const appFrame = (page: Page, id: string) => page.frameLocator(`.mini-app-window
 
 test.beforeEach(() => resetFixture());
 
+test('mini-app layout changes preserve the live form and its bridge', async ({ page }) => {
+	await openRetainNote(page);
+	await openApp(page, '能量单位换算');
+	const window = page.locator('.mini-app-window[data-app="energy-units"]');
+	const frame = appFrame(page, 'energy-units');
+	await frame.locator('#value').fill('42.888');
+	await frame.locator('#unit').selectOption('eV');
+	for (const [name, target] of [['侧栏', '#side-panel'], ['全屏', '#apps-view'], ['悬浮', '#mini-app-layer']] as const) {
+		await window.locator('.mini-app-layout').click();
+		await page.getByRole('menuitem', { name: new RegExp(`^${name}`, 'u') }).click();
+		await expect(page.locator(`${target} .mini-app-window[data-app="energy-units"]`)).toBeVisible();
+		await expect(frame.locator('#value')).toHaveValue('42.888');
+		await expect(frame.locator('#unit')).toHaveValue('eV');
+	}
+	await page.locator('#article-list').getByText('RetainNote 测试夹具').first().click();
+	await editor(page).locator('p', { hasText: '结尾段落' }).click();
+	await page.keyboard.press('End');
+	await frame.locator('tr', { hasText: 'eV' }).getByRole('button', { name: '插入' }).click();
+	await expect(editor(page).locator('.pm-inline-math')).toHaveCount(3);
+});
+
 test('能量单位换算 opens floating, converts, and puts a value into the article where the caret is', async ({ page }) => {
 	await openRetainNote(page);
 	await editor(page).locator('p', { hasText: '结尾段落' }).click();

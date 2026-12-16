@@ -1,11 +1,12 @@
 import { parserCtx, schemaCtx, serializerCtx } from '@milkdown/kit/core';
 import { Slice } from '@milkdown/prose/model';
-import { Plugin } from '@milkdown/prose/state';
+import { Plugin, TextSelection, type EditorState } from '@milkdown/prose/state';
 import { CellSelection } from '@milkdown/prose/tables';
 import type { EditorView } from '@milkdown/prose/view';
 import { $prose } from '@milkdown/utils';
 
 import { articlePath } from '@blog/markdown/articles/article-references.mjs';
+import { selectBlockInHand } from '@blog/editor-kit/blocks/block-keys.ts';
 import { readCopied, writeCopied, type Copied } from '@blog/editor-kit/clipboard/copied.ts';
 import { closeWholeEnds, placePasted, unwrapLoneColumn } from '@blog/editor-kit/clipboard/fit.ts';
 import { adopted, blockClipboardOf } from '@blog/editor-kit/clipboard/blocks.ts';
@@ -97,7 +98,7 @@ function movedJson(value: unknown, placed: Readonly<Record<string, string>>): un
 const MACHINE_PICTURE = /(!\[[^\]]*\]\()(\/api\/retainnote\/conversations\/picture\?path=[^)\s]+|\/(?:Users|home|var|tmp|private)\/[^)\s]+?\.(?:png|jpe?g|gif|webp|svg))((?:\s+"[^"]*")?\))/giu;
 
 /** The answer's pictures from this machine put into the page's `img/`, the Markdown pointed at them there. */
-async function withPicturesIn(markdown: string, host: PasteFilesHost): Promise<string> {
+async function withPicturesIn(markdown: string, host: PasteFilesHost, current: () => boolean): Promise<string> {
 	const placed = new Map<string, string>();
 	for (const match of markdown.matchAll(MACHINE_PICTURE)) {
 		const written = match[2]!;
@@ -107,7 +108,10 @@ async function withPicturesIn(markdown: string, host: PasteFilesHost): Promise<s
 		if (!response.ok) continue;
 		const path = decodeURIComponent(/path=([^&]+)/u.exec(address)?.[1] ?? 'picture.png');
 		const name = path.split('/').pop() || 'picture.png';
-		const [put] = await host.upload([new File([await response.blob()], name, { type: response.headers.get('content-type') ?? '' })]);
+		const blob = await response.blob();
+		// upload chooses the page open at the time it is called.
+		if (!current()) break;
+		const [put] = await host.upload([new File([blob], name, { type: response.headers.get('content-type') ?? '' })]);
 		if (put) placed.set(written, linkPath(put));
 	}
 	return markdown.replace(MACHINE_PICTURE, (whole, start: string, written: string, end: string) => (placed.has(written) ? `${start}${placed.get(written)}${end}` : whole));
@@ -121,19 +125,27 @@ function cellsOf(slice: unknown): boolean {
 
 export function pasteFilesPlugin(host: PasteFilesHost) {
 	return $prose((ctx) => {
+		// By the time cut bubbles to the document, ProseMirror has deleted the selection.
+		const cuts = new WeakMap<ClipboardEvent, EditorState>();
 		/** The editor's copy, its own kind added (and in the HTML). */
 		const copied = (view: EditorView, event: ClipboardEvent) => {
 			const data = event.clipboardData;
-			const { selection } = view.state;
 			// Only what the editor put there itself (it took the event), from it or while it has the focus.
-			if (!data || !event.defaultPrevented || selection.empty) return;
+			if (!data || !event.defaultPrevented) return;
 			if (!(event.target instanceof Node && view.dom.contains(event.target)) && !view.hasFocus()) return;
+			const state = cuts.get(event) ?? view.state;
+			let selection = state.selection;
+			// A cut from just the caret took the enclosing block (block-key-plugins.ts).
+			if (event.type === 'cut' && state.doc !== view.state.doc && selection.empty && selection instanceof TextSelection) {
+				selectBlockInHand(state, (tr) => { selection = tr.selection; });
+			}
+			if (selection.empty) return;
 			const slice = selection.content();
 			let markdown = data.getData('text/plain');
 			try {
 				// Its Markdown without what it is in (words from a table's cell are words, not a table of one cell).
-				const own = view.state.doc.slice(selection.from, selection.to);
-				const doc = view.state.schema.topNodeType.createAndFill(undefined, own.content);
+				const own = state.doc.slice(selection.from, selection.to);
+				const doc = state.schema.topNodeType.createAndFill(undefined, own.content);
 				if (doc && !(selection instanceof CellSelection)) markdown = ctx.get(serializerCtx)(doc);
 			} catch {
 				// Not Markdown of its own: the plain text, as it is.
@@ -167,10 +179,13 @@ export function pasteFilesPlugin(host: PasteFilesHost) {
 				// After the editor's own handling, which fills the clipboard (and empties it first).
 				const copy = (event: ClipboardEvent) => copied(view, event);
 				const root = view.dom.ownerDocument;
+				const beforeCut = (event: ClipboardEvent) => cuts.set(event, view.state);
+				root.defaultView?.addEventListener('cut', beforeCut, true);
 				root.addEventListener('copy', copy);
 				root.addEventListener('cut', copy);
 				return {
 					destroy() {
+						root.defaultView?.removeEventListener('cut', beforeCut, true);
 						root.removeEventListener('copy', copy);
 						root.removeEventListener('cut', copy);
 					},
@@ -193,18 +208,30 @@ export function pasteFilesPlugin(host: PasteFilesHost) {
 						event.preventDefault();
 						const page = host.page();
 						const files = from.files ?? [];
+						// A page switch normally reuses the view. Keep the original insertion point
+						// through selection changes, but never replace text in a different document.
+						const { doc, selection } = view.state;
+						const current = () => !view.isDestroyed && host.page() === page && view.state.doc === doc;
+						const finish = (copy: Copied, placed?: Record<string, string>) => {
+							if (!current()) {
+								host.report(t('页面或正文已变化，已取消粘贴，请重新粘贴。'));
+								return;
+							}
+							if (!view.state.selection.eq(selection)) view.dispatch(view.state.tr.setSelection(selection));
+							put(view, copy, placed);
+						};
 						const failed = (say: (error: string) => string) => (error: unknown) => {
 							host.report(say(error instanceof Error ? error.message : String(error)), true);
-							put(view, from);
+							finish(from);
 						};
 						if (from.from && page && from.from !== page && files.length) {
 							host.fromPage(from.from, files).then(
-								(placed) => put(view, from, placed),
+								(placed) => finish(from, placed),
 								failed((error) => t('没能把文件带过来：{error}', { error })),
 							);
 						} else if (!from.from && page && from.markdown.search(MACHINE_PICTURE) >= 0) {
-							withPicturesIn(from.markdown, host).then(
-								(markdown) => put(view, { ...from, slice: undefined, markdown }),
+							withPicturesIn(from.markdown, host, current).then(
+								(markdown) => finish({ ...from, slice: undefined, markdown }),
 								failed((error) => t('没能把图片放进这一页：{error}', { error })),
 							);
 						} else put(view, from);

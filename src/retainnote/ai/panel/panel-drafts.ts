@@ -1,6 +1,6 @@
 import type { Store } from '../../common/create-store.ts';
 import { draftShown, draftWords, flushDraft, keepDraft, onDraftTaken } from '../../common/chat-drafts.ts';
-import type { PanelState } from './panel-types.ts';
+import type { PanelState, Said } from './panel-types.ts';
 
 /** What is written and not sent: the words, and what goes with them. */
 type Draft = Pick<PanelState, 'draft' | 'pictures' | 'files' | 'quotes' | 'pastes' | 'chats' | 'note'>;
@@ -18,7 +18,7 @@ const more = (draft: Draft) => Boolean(draft.note) || draft.pictures.length + dr
  * for this visit. Written to a new conversation and it is begun (what is said begins it), what was written goes on in
  * it. Words taken from another device: shown at once in the conversation shown. Returns the function that stops.
  */
-export function keepDrafts(store: Store<PanelState>): () => void {
+export function keepDrafts(store: Store<PanelState>) {
 	/** What goes with the words (pictures, files…), by conversation: this visit only. */
 	const kept = new Map<string, Draft>();
 	let key: string | null = store.get().conversation?.id ?? null;
@@ -73,8 +73,25 @@ export function keepDrafts(store: Store<PanelState>): () => void {
 		last = now;
 		if (key) save(key, now);
 	});
-	return () => {
+	// Sending failed after the author typed more or moved to another conversation.
+	// Restore to the owner even while it is off screen, keeping newer words and files.
+	function restore(id: string | null, said: Said): void {
+		const now = id === key ? last : (id && kept.get(id)) || { ...EMPTY, draft: id ? draftWords(id) : '' };
+		const draft: Draft = {
+			draft: now.draft.trim() ? `${said.text}\n\n${now.draft}` : said.text,
+			pictures: [...said.pictures, ...now.pictures],
+			files: [...said.files, ...now.files],
+			quotes: [...said.quotes, ...now.quotes],
+			pastes: [...said.pastes, ...now.pastes],
+			chats: [...(said.chats ?? []), ...now.chats],
+			note: now.note ?? said.note ?? null,
+		};
+		if (id === key) store.set(draft);
+		else if (id) save(id, draft);
+	}
+	function stop(): void {
 		stopTaking();
 		stopFollowing();
-	};
+	}
+	return Object.assign(stop, { restore });
 }
