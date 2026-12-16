@@ -198,6 +198,116 @@ test('while it works: Enter is words in between (steer), ⌘Enter is queued and 
 	assert.deepEqual([id, text, context], ['c1', '然后加个图', {}]);
 });
 
+test('queued words and an undo belong to the conversation that queued them', async () => {
+	const p = await shownPanel();
+	const a = conversation('running', { canSteer: true });
+	const b = conversation('idle', { id: 'b' });
+	p.tell({ type: 'session', session: a });
+	for (const text of ['first A', 'second A']) {
+		p.actions.type(text);
+		p.actions.submit(true);
+	}
+	p.actions.removeQueued(p.state().queued[1]!.id);
+	await p.panel.open(b.id, { entry: b });
+	p.tell({ type: 'all', session: b, items: [] });
+	assert.ok(p.actions.undoRemoveQueued());
+	assert.deepEqual(p.state().queued, []);
+	p.tell({ type: 'session', session: { ...b, state: 'running' } });
+	p.tell({ type: 'session', session: b });
+	await settled();
+	assert.deepEqual(p.named('tellConversation'), []);
+	await p.panel.open(a.id, { entry: a });
+	p.tell({ type: 'all', session: a, items: [] });
+	assert.deepEqual(p.state().queued.map((item) => item.text), ['first A', 'second A']);
+	p.tell({ type: 'session', session: conversation() });
+	await settled();
+	assert.deepEqual(p.named('tellConversation')[0]?.slice(1, 3), [a.id, 'first A']);
+});
+
+test('a failed steer from the queue returns only to the original chat and respects a stop', async () => {
+	let fail!: (error: Error) => void;
+	const p = await shownPanel({ answers: { tellConversation: () => new Promise<void>((_, reject) => { fail = reject; }) } });
+	const a = conversation('running', { canSteer: true });
+	const b = conversation('idle', { id: 'b' });
+	p.tell({ type: 'session', session: a });
+	p.actions.type('pending A');
+	p.actions.submit(true);
+	const pending = p.actions.steerQueued(p.state().queued[0]!.id);
+	p.actions.stop();
+	await p.panel.open(b.id, { entry: b });
+	fail(new Error('steer failed'));
+	await pending;
+	assert.deepEqual(p.state().queued, []);
+	assert.equal(p.state().status.error, false);
+	await p.panel.open(a.id, { entry: a });
+	p.tell({ type: 'all', session: conversation(), items: [] });
+	assert.deepEqual(p.state().queued.map((item) => item.text), ['pending A']);
+	assert.equal(p.state().queueHeld, true);
+});
+
+for (const steer of [false, true]) {
+	test(`a failed ${steer ? 'steer' : 'send'} restores the original draft, leaving the new chat untouched`, async () => {
+		let fail!: (error: Error) => void;
+		const p = await shownPanel({ answers: { tellConversation: () => new Promise<void>((_, reject) => { fail = reject; }) } });
+		const a = conversation(steer ? 'running' : 'idle', { canSteer: steer });
+		const b = conversation('idle', { id: 'b' });
+		p.tell({ type: 'session', session: a });
+		p.actions.type('first A');
+		p.actions.submit();
+		await settled();
+		p.actions.type('second A');
+		await p.panel.open(b.id, { entry: b });
+		p.actions.type('draft B');
+		fail(new Error('network error'));
+		await settled();
+		assert.equal(p.state().draft, 'draft B');
+		assert.equal(p.state().status.error, false);
+		await p.panel.open(a.id, { entry: a });
+		assert.equal(p.state().draft, 'first A\n\nsecond A');
+		p.actions.type('');
+		await p.panel.open(b.id, { entry: b });
+		p.actions.type('');
+	});
+}
+
+test('opening an existing chat supersedes a pending new chat, including its send target', async () => {
+	let finish!: (made: Conversation) => void;
+	const p = await shownPanel({ answers: { startConversation: () => new Promise<Conversation>((resolve) => { finish = resolve; }) } });
+	const pending = p.panel.newChat();
+	await settled();
+	const b = conversation('idle', { id: 'b' });
+	await p.panel.open(b.id, { entry: b });
+	p.tell({ type: 'all', session: b, items: [] });
+	p.actions.type('only B');
+	p.actions.submit();
+	await settled();
+	finish(conversation('idle', { id: 'late' }));
+	await pending;
+	await settled();
+	assert.equal(p.state().conversation?.id, b.id);
+	assert.equal(p.state().starting, false);
+	assert.deepEqual(p.named('tellConversation').map((call) => call.slice(1, 3)), [[b.id, 'only B']]);
+});
+
+test('a send waiting for a summary never goes to a different chat selected meanwhile', async () => {
+	let finish!: (summary: Conversation) => void;
+	const p = await shownPanel({ answers: { conversationSummary: () => new Promise<Conversation>((resolve) => { finish = resolve; }) } });
+	const a = conversation('idle', { id: 'waiting' });
+	const b = conversation('idle', { id: 'b' });
+	const pending = p.panel.open(a.id);
+	p.actions.type('only A');
+	p.actions.submit();
+	await p.panel.open(b.id, { entry: b });
+	finish(a);
+	await pending;
+	await settled();
+	assert.deepEqual(p.named('tellConversation'), []);
+	assert.equal(p.state().draft, '');
+	await p.panel.open(a.id, { entry: a });
+	assert.equal(p.state().draft, 'only A');
+	p.actions.type('');
+});
+
 test('a queued message keeps its own article and selection when another note is attached', async () => {
 	const panel = await shownPanel({ items: [said('u1', '开始')] });
 	panel.tell({ type: 'session', session: conversation('running', { canSteer: true }) });
