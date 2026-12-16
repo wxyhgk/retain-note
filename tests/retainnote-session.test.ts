@@ -443,6 +443,62 @@ test('edits made while a discard-open is fetching are saved before navigation', 
 	assert.equal(session.slug, 'other');
 });
 
+test('a failed save of edits made during navigation keeps the current article and its edits', async () => {
+	const api = fakeApi();
+	const page = fakeHost();
+	const session = new ArticleSession(api.api, page.host, { setTimer: () => null });
+	await session.open('note');
+	const release = api.holdReads();
+	const opening = session.open('other');
+	await eventually(() => page.states.at(-1) === '正在载入…');
+	session.editBody(`${body(SOURCE)}\n还没存下。\n`);
+	api.failNextSave(new Error('连接断了'));
+	release();
+	await opening;
+	assert.equal(session.slug, 'note');
+	assert.equal(session.current.dirty, true);
+	assert.match(session.current.source, /还没存下/u);
+	assert.equal(await session.flush(), true);
+	assert.match(api.disk.source, /还没存下/u);
+});
+
+test('the final save before switching also includes edits typed while that save was in flight', async () => {
+	const api = fakeApi();
+	const page = fakeHost();
+	const session = new ArticleSession(api.api, page.host, { setTimer: () => null });
+	await session.open('note');
+	const releaseRead = api.holdReads();
+	const releaseSave = api.holdSaves();
+	const opening = session.open('other', { discard: true });
+	await eventually(() => page.states.at(-1) === '正在载入…');
+	session.editBody(`${body(SOURCE)}\n切页中。\n`);
+	releaseRead();
+	await eventually(() => api.saves.length === 1);
+	session.editBody(`${body(SOURCE)}\n切页中。\n\n保存中。\n`);
+	releaseSave();
+	await opening;
+	assert.match(api.disk.source, /保存中/u);
+	assert.equal(session.slug, 'other');
+	assert.equal(page.asked.length, 0);
+});
+
+test('undo back to the original text while navigating is saved over an intermediate save', async () => {
+	const api = fakeApi();
+	const page = fakeHost();
+	const session = new ArticleSession(api.api, page.host, { setTimer: () => null });
+	await session.open('note');
+	const release = api.holdReads();
+	const opening = session.open('other');
+	await eventually(() => page.states.at(-1) === '正在载入…');
+	session.editBody(`${body(SOURCE)}\n临时输入。\n`);
+	assert.equal(await session.flush(), true);
+	session.editBody(body(SOURCE));
+	release();
+	await opening;
+	assert.equal(session.slug, 'other');
+	assert.equal(api.disk.source, SOURCE);
+});
+
 test('leaving during an AI review stays on the page until accepted edits are saved', async () => {
 	const { session, api, page } = await opened();
 	let finishReview!: (markdown: string) => void;

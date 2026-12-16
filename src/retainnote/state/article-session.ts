@@ -222,7 +222,7 @@ export class ArticleSession {
 			return;
 		}
 		if (request !== this.#openRequest) return;
-		const sourceBeforeFetch = this.#store.current.source;
+		const beforeFetch = this.#store.current;
 		const sequence = ++this.#sequence;
 		this.#fetchingPage = sequence;
 		this.#setState({ kind: 'loading' });
@@ -239,9 +239,18 @@ export class ArticleSession {
 			return;
 		}
 		if (request !== this.#openRequest || sequence !== this.#sequence) return;
-		// Discard applies to edits already present when loading starts; edits made while the target is loading are new.
-		if (this.hasUnsavedEdits() && (!discard || this.#store.current.source !== sourceBeforeFetch)) await this.#autosave.flush();
-		if (request !== this.#openRequest || sequence !== this.#sequence) return;
+		// Only the version present before the fetch could have been discarded (by the caller
+		// or by confirmation). Drain later edits, including ones typed during a slow save.
+		// On failure stay here: presenting the next article would cancel the retry.
+		while (this.hasUnsavedEdits() && this.#store.current !== beforeFetch) {
+			const pending = this.#store.current;
+			const saved = await this.#autosave.flush();
+			if (request !== this.#openRequest || sequence !== this.#sequence) return;
+			if (!saved && this.#store.current === pending) {
+				stay();
+				return;
+			}
+		}
 		this.#fetchingPage = null;
 		await this.#present(article, sequence, false);
 	}
