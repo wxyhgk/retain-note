@@ -315,6 +315,11 @@ html[data-theme='dark'] .crepe-host .milkdown .ProseMirror hr { border-top-color
 .crepe-host .milkdown .milkdown-link-preview .button:hover { background: var(--retainnote-hover); }
 .side-panel { position: relative; display: flex; min-height: 0; flex-direction: column; border-left: 1px solid var(--retainnote-line); background: var(--surface); }
 .retainnote-shell.panel-collapsed .side-panel { opacity: 0; pointer-events: none; }
+/* Clip the conversation as the grid column opens and closes. Wrapping the answers
+ * at every intermediate width (down to zero) corrupts the virtual row heights. */
+@media (min-width: 1101px) {
+	.retainnote-shell:not(.is-resizing) .side-panel > .ai-pane { min-width: calc(var(--panel-width, var(--retainnote-panel-width)) - 1px); }
+}
 .side-panel-resizer { position: absolute; z-index: 5; top: 0; bottom: 0; left: -3px; width: 6px; cursor: col-resize; }
 .side-panel-resizer:hover, .side-panel-resizer:focus-visible, .retainnote-shell.is-resizing:not(.is-resizing-sidebar) .side-panel-resizer { background: color-mix(in srgb, var(--accent) 45%, transparent); outline: none; }
 /* From Ramet: packages/web/src/styles/sidebar.css (.sidebar-resizer, .sidebar-zone, .sidebar-peek; AGPL).

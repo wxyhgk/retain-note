@@ -49,7 +49,7 @@ export function putBack(stuck: boolean, { left, own }: Scrolled): boolean {
  * conversation of before opened, not a new one begun: only then does the list move itself as they are drawn). `toEnd` puts it there (react-virtuoso's scrollToIndex: the
  * rows there drawn). Returns what stops it, and what says the reader is taken elsewhere (`leave`).
  */
-export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd, settle, over = null, follow }: { atEnd: boolean; settle: boolean; over?: HTMLElement | null; follow?: () => boolean }, toEnd: () => void, near: number): { stop(): void; leave(): void } {
+export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd, settle, lastIndex, over = null, follow }: { atEnd: boolean; settle: boolean; lastIndex: () => number; over?: HTMLElement | null; follow?: () => boolean }, toEnd: () => void, near: number): { stop(): void; leave(): void } {
 	let stuck = atEnd;
 	const made = performance.now();
 	let before = scroller.scrollTop;
@@ -58,6 +58,23 @@ export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd,
 	let held = false;
 	let frame = 0;
 	const left = () => scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
+	let width = scroller.clientWidth;
+	// While wheeling down through the last screen, keep the last row from moving
+	// back down the screen when earlier rows are measured. Its top is independent
+	// of new text appended to the answer. Never add a wheel delta ourselves.
+	let downward = false;
+	let anchor: { row: Element; top: number } | null = null;
+	const holdProgress = () => {
+		if (!downward || performance.now() - inputAt >= READING) return;
+		const row = content.lastElementChild;
+		if (!row || row.getAttribute('data-index') !== String(lastIndex())) return;
+		const top = row.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+		if (anchor?.row === row && top > anchor.top + END_TOLERANCE) {
+			scroller.scrollTop += top - anchor.top;
+		} else if (left() <= scroller.clientHeight) {
+			anchor = { row, top };
+		}
+	};
 	// Following is for a turn coming in (`follow`: its answer growing below), for the first drawing
 	// (the settle window above), and just after the reader pulled the list to its end (rows there
 	// still measuring taller, the true end further than the estimated one they pulled to): idle at
@@ -68,6 +85,7 @@ export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd,
 	const later = () => {
 		frame ||= requestAnimationFrame(() => {
 			frame = 0;
+			holdProgress();
 			if (stuck && following() && left() > END_TOLERANCE) toEnd();
 		});
 	};
@@ -82,11 +100,17 @@ export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd,
 	const scrolled = (event: Event) => {
 		if (event.target !== scroller) return;
 		const at = performance.now();
+		if (downward && at - inputAt < READING) {
+			holdProgress();
+			if (anchor) later();
+		}
 		const height = over?.offsetHeight ?? 0;
 		const shifted = height !== overHeight || scroller.scrollHeight !== listHeight;
 		overHeight = height;
 		listHeight = scroller.scrollHeight;
-		const now: Scrolled = { left: left(), top: scroller.scrollTop, before, own: (shifted || (settle && at - made < SETTLING)) && !held && at - inputAt >= READING };
+		const resized = width !== scroller.clientWidth;
+		const own = !held && (resized || ((shifted || (settle && at - made < SETTLING)) && at - inputAt >= READING));
+		const now: Scrolled = { left: left(), top: scroller.scrollTop, before, own };
 		if (now.left <= near) endTouchedAt = at;
 		// Virtuoso synchronously replaces rows in its scroll handler. The browser can clamp
 		// scrollTop during that swap even when the final scrollHeight is unchanged, so no
@@ -97,6 +121,15 @@ export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd,
 	};
 	const input = () => {
 		inputAt = performance.now();
+		downward = false;
+		anchor = null;
+	};
+	const wheel = (event: WheelEvent) => {
+		if (event.ctrlKey || event.metaKey || event.shiftKey || event.deltaY <= 0) return input();
+		const at = performance.now();
+		if (at - inputAt >= READING) anchor = null;
+		inputAt = at;
+		downward = true;
 	};
 	// Clicked in (a step opened, words selected): read there, as a box scrolled in is; what it opens grows down
 	// from where it was clicked, not taken up to the end. Not what changes nothing where it is (`data-keeps-end`: the
@@ -113,20 +146,35 @@ export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd,
 		input();
 	};
 	const grown = new ResizeObserver(() => {
+		// The same scroller is moved between the sidebar and the full chat.
+		// Chromium can reset scrollTop during the move, even after settling.
+		if (width !== scroller.clientWidth) {
+			width = scroller.clientWidth;
+			anchor = null;
+			if (stuck && width > 0) {
+				endTouchedAt = performance.now();
+				if (left() > END_TOLERANCE) scroller.scrollTop = scroller.scrollHeight;
+			}
+		}
+		holdProgress();
 		if (stuck && left() > END_TOLERANCE) later();
 	});
 	// Something of what is read folded or opened where it is (回答折叠, AnswerFold.tsx): read there, not taken to the end.
 	const leave = () => {
 		stuck = false;
+		downward = false;
+		anchor = null;
 	};
 	scroller.addEventListener(LEAVE_END, leave);
 	// Read the user's position before Virtuoso's non-capturing handler redraws the list.
 	scroller.addEventListener('scroll', scrolled, { capture: true, passive: true });
-	for (const name of ['wheel', 'touchmove', 'keydown'] as const) scroller.addEventListener(name, input, { passive: true });
+	scroller.addEventListener('wheel', wheel, { passive: true });
+	for (const name of ['touchmove', 'keydown'] as const) scroller.addEventListener(name, input, { passive: true });
 	scroller.addEventListener('pointerdown', down, { passive: true });
 	window.addEventListener('pointerup', up, { passive: true });
 	// Its border box: react-virtuoso stands for the rows not drawn by the list's padding.
 	grown.observe(content, { box: 'border-box' });
+	grown.observe(scroller);
 	// What is over the rows (`over`: the 要点 at the conversation's start, come or grown after them): the rows at the end
 	// drawn already, only moved down; the list taken down with them, to its very end (as react-virtuoso's following does;
 	// its last row aligned to the bottom would leave out what is under it).
@@ -141,14 +189,13 @@ export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd,
 			cancelAnimationFrame(frame);
 			scroller.removeEventListener(LEAVE_END, leave);
 			scroller.removeEventListener('scroll', scrolled, true);
-			for (const name of ['wheel', 'touchmove', 'keydown'] as const) scroller.removeEventListener(name, input);
+			scroller.removeEventListener('wheel', wheel);
+			for (const name of ['touchmove', 'keydown'] as const) scroller.removeEventListener(name, input);
 			scroller.removeEventListener('pointerdown', down);
 			window.removeEventListener('pointerup', up);
 			grown.disconnect();
 			above.disconnect();
 		},
-		leave() {
-			stuck = false;
-		},
+		leave,
 	};
 }
