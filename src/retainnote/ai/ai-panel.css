@@ -81,6 +81,8 @@ button.ai-assistant-channel:hover { background: var(--retainnote-hover); color: 
 @media (prefers-reduced-motion: reduce) {
 	.ai-skeleton-said, .ai-skeleton-line { animation: none; }
 }
+/* Any fraction reserved during measurement belongs above the rows, keeping the last answer still. */
+.ai-items-space { display: grid; grid-template-columns: minmax(0, 1fr); align-items: end; }
 .ai-items { padding-right: var(--retainnote-sp-16); padding-left: var(--retainnote-sp-16); }
 /* AI 问答, the middle: Kettu's page gutters (28) and a quieter measure than a whole window's. */
 .ai-pane.is-full .ai-items { padding: var(--retainnote-sp-28) var(--retainnote-sp-28) var(--retainnote-sp-8); }
