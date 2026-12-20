@@ -35,7 +35,7 @@ import { DelegationPlacesContext, type DelegationPlaces } from './activity/activ
 import type { DelegationShown } from './activity/model';
 import { ReplyView } from './activity/ActivityTimeline';
 import { guessOf, keepGuess, keepPlace, openAt, placeOf, preserveReadingPosition, topRowOf } from './reading-place';
-import { stickToEnd } from './stick-to-end';
+import { END_TOLERANCE, stickToEnd } from './stick-to-end';
 import { FindBar } from './FindBar';
 import { PromptNavigatorRail, ScrollToBottomButton } from './PromptNavigator';
 import { PictureViewer } from './PictureViewer';
@@ -245,9 +245,9 @@ function scrollToEnd(scroller: HTMLElement, list: React.RefObject<VirtuosoHandle
 	const step = () => {
 		const moving = scroller.scrollTop !== before;
 		before = scroller.scrollTop;
-		if (scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight > 1) {
+		if (scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight > END_TOLERANCE) {
 			settled = 0;
-			if (!moving) list.current?.scrollToIndex({ index: 'LAST', align: 'end' });
+			if (!moving) scroller.scrollTop = scroller.scrollHeight;
 		} else settled += 1;
 		if (performance.now() - began < TO_END_FOR && settled < 30) frame = requestAnimationFrame(step);
 		else stop();
@@ -263,7 +263,13 @@ function scrollToEnd(scroller: HTMLElement, list: React.RefObject<VirtuosoHandle
 
 /** The conversation's rows, as react-virtuoso lays them out (its list and each row, our classes; the space above them). */
 const RowList = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(function RowList(props, ref) {
-	return <div {...props} ref={ref} className="ai-items" />;
+	// Keep the previous height during a row swap without constraining the list
+	// Virtuoso measures. stickToEnd updates the outer box before paint.
+	return (
+		<div className="ai-items-space">
+			<div {...props} ref={ref} className="ai-items" />
+		</div>
+	);
 });
 /**
  * When each row came while the conversation was looked at, by its key (noteArrivals): a row come just now (a step, an
@@ -892,7 +898,7 @@ export function Transcript({ state, actions, digestHost = null }: { state: Panel
 			// read: react-virtuoso shows the list once it is there. Not found in so long: shown as it is.
 			const placed = opensAt.current >= 0
 				? list?.style.visibility !== 'hidden'
-				: scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= 1 && scroller.scrollHeight === height && Boolean(scroller.querySelector(`[data-index="${rowCount.current - 1}"]`));
+				: scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= END_TOLERANCE && scroller.scrollHeight === height && Boolean(scroller.querySelector(`[data-index="${rowCount.current - 1}"]`));
 			height = scroller.scrollHeight;
 			if ((list && list.childElementCount > 0 && placed) || looked > SHOWN_AFTER) setShownList(listKey);
 			else frame = requestAnimationFrame(look);

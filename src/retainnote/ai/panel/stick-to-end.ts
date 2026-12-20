@@ -17,7 +17,7 @@ const SETTLING = 3000;
 /** How long after the reader's wheel, finger or key a move is theirs (ms). */
 const READING = 500;
 /** Ignore subpixel differences between the measured rows and the scroll range. */
-const END_TOLERANCE = 3;
+export const END_TOLERANCE = 3;
 /** How long after the reader pulled the list to its end the following stays on (ms): rows there are
  * still being measured, growing the total, and idle following would leave the last rows short of
  * reach; once measured quiet for this long it turns off again (no trembling loop at rest). */
@@ -51,6 +51,9 @@ export function putBack(stuck: boolean, { left, own }: Scrolled): boolean {
  */
 export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd, settle, lastIndex, over = null, follow }: { atEnd: boolean; settle: boolean; lastIndex: () => number; over?: HTMLElement | null; follow?: () => boolean }, toEnd: () => void, near: number): { stop(): void; leave(): void } {
 	let stuck = atEnd;
+	// A reader at the actual bottom stays there across late layout changes.
+	// Merely being near it is enough to follow a stream, not to move an idle reader.
+	let pinned = atEnd;
 	const made = performance.now();
 	let before = scroller.scrollTop;
 	let inputAt = -Infinity;
@@ -75,12 +78,7 @@ export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd,
 			anchor = { row, top };
 		}
 	};
-	// Following is for a turn coming in (`follow`: its answer growing below), for the first drawing
-	// (the settle window above), and just after the reader pulled the list to its end (rows there
-	// still measuring taller, the true end further than the estimated one they pulled to): idle at
-	// its end otherwise, the measuring of rows around the screen moving it a pixel at a time would
-	// otherwise be put right every frame, a trembling at the bottom of a long conversation in a
-	// foregrounded window. Idle, the list's own keeping of its position stands.
+	// Only retry estimated jumps while opening, streaming or just after reaching the end.
 	const following = () => follow?.() || (settle && performance.now() - made < SETTLING) || performance.now() - endTouchedAt < REACHED_END_FOR;
 	const later = () => {
 		frame ||= requestAnimationFrame(() => {
@@ -117,6 +115,8 @@ export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd,
 		// ResizeObserver fires. Check once before paint if this scroll actually hit the end.
 		if (now.left <= END_TOLERANCE || putBack(stuck, now)) later();
 		stuck = stuckAfter(stuck, now, near);
+		if (now.left <= END_TOLERANCE) pinned = true;
+		else if (!own) pinned = false;
 		before = scroller.scrollTop;
 	};
 	const input = () => {
@@ -145,7 +145,26 @@ export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd,
 		held = false;
 		input();
 	};
-	const grown = new ResizeObserver(() => {
+	const space = content.parentElement?.classList.contains('ai-items-space') ? content.parentElement : null;
+	let reserved = 0;
+	const grown = new ResizeObserver((entries) => {
+		// A synchronous layout while an answer is temporarily empty can clamp scrollTop
+		// to the previous turn. The final size can be unchanged, so there is no resize
+		// to repair it afterwards. Reserve the last measured height through that layout.
+		// On a real shrink release the space in this same frame.
+		const size = entries.find((entry) => entry.target === content)?.borderBoxSize[0];
+		const previous = reserved;
+		if (space && size) {
+			// At fractional display scales scrollTop snaps to device pixels while the
+			// rows measure in CSS fractions. Leave a pixel of room for rounding in
+			// either direction so a one-pixel remeasurement doesn't move the text.
+			const height = size.blockSize;
+			if (height > reserved || reserved - height > END_TOLERANCE) {
+				const scale = window.devicePixelRatio;
+				reserved = height > scroller.clientHeight ? Math.ceil((height + 1) * scale) / scale : height;
+				space.style.minHeight = `${reserved}px`;
+			}
+		}
 		// The same scroller is moved between the sidebar and the full chat.
 		// Chromium can reset scrollTop during the move, even after settling.
 		if (width !== scroller.clientWidth) {
@@ -157,7 +176,15 @@ export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd,
 			}
 		}
 		holdProgress();
-		if (stuck && left() > END_TOLERANCE) later();
+		if (!stuck || !width) return;
+		// ResizeObserver runs before paint. Waiting for the next animation frame here
+		// exposes the previous answer for a frame (or indefinitely after settling).
+		// When the reserved height changes, align to the new device pixel even if
+		// the previous scroll position was only a fraction away from the bottom.
+		const short = left() > END_TOLERANCE;
+		if (pinned && (short || previous !== reserved) && content.lastElementChild?.getAttribute('data-index') === String(lastIndex())) {
+			scroller.scrollTop = scroller.scrollHeight;
+		} else if (short) later();
 	});
 	// Something of what is read folded or opened where it is (回答折叠, AnswerFold.tsx): read there, not taken to the end.
 	const leave = () => {
@@ -179,7 +206,7 @@ export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd,
 	// drawn already, only moved down; the list taken down with them, to its very end (as react-virtuoso's following does;
 	// its last row aligned to the bottom would leave out what is under it).
 	const above = new ResizeObserver(() => {
-		if (!stuck || !following() || left() <= END_TOLERANCE) return;
+		if (!stuck || (!pinned && !following()) || left() <= END_TOLERANCE) return;
 		scroller.scrollTo({ top: scroller.scrollHeight, behavior: 'instant' });
 	});
 	if (over) above.observe(over, { box: 'border-box' });
@@ -194,6 +221,7 @@ export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd,
 			scroller.removeEventListener('pointerdown', down);
 			window.removeEventListener('pointerup', up);
 			grown.disconnect();
+			if (space) space.style.minHeight = '';
 			above.disconnect();
 		},
 		leave,

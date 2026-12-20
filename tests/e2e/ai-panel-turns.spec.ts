@@ -247,6 +247,58 @@ test('a sidebar conversation keeps the end across layout changes and small downw
 	await expect.poll(gap).toBeGreaterThan(300);
 });
 
+test('an idle sidebar keeps the last answer in place through late reflow and same-frame replacement', async ({ page }) => {
+	richConversation('chat-20261118-110200', '静止重排', 21);
+	await page.setViewportSize({ width: 1536, height: 915 });
+	await openAi(page);
+	await pane(page).getByRole('button', { name: '对话记录' }).click();
+	await page.getByRole('menuitem', { name: /静止重排/u }).first().click();
+	const log = pane(page).locator('.ai-transcript');
+	await expect(log.locator('.ai-message').last()).toContainText('第 20 个回答');
+	await page.waitForTimeout(3400); // past the opening and wheel follow windows
+	const { samples, drift } = await log.evaluate(async (node) => {
+		const frame = () => new Promise(requestAnimationFrame);
+		const gap = () => node.scrollHeight - node.clientHeight - node.scrollTop;
+		const samples = [gap()];
+		const bottom = () => node.querySelector('.ai-row:last-child')!.getBoundingClientRect().bottom;
+		const start = bottom();
+		const previous = node.querySelector<HTMLElement>('.ai-row:nth-last-child(2)')!;
+		previous.style.paddingTop = '1px';
+		await frame();
+		await frame();
+		const drift = Math.abs(bottom() - start);
+		previous.style.paddingTop = '';
+		await frame();
+		for (let i = 0; i < 3; i++) {
+			// A row above the answer grows and shrinks, e.g. as a preview is drawn.
+			const row = node.querySelector<HTMLElement>('.ai-row:nth-last-child(2)')!;
+			row.style.paddingTop = '401px';
+			await frame();
+			await frame();
+			samples.push(gap());
+			row.style.paddingTop = '';
+			await frame();
+			await frame();
+			samples.push(gap());
+		}
+		// A synchronous layout between removing and restoring the answer can clamp
+		// scrollTop even though the final list height is identical. No resize follows.
+		const answer = node.querySelector<HTMLElement>('.ai-row:last-child .ai-message')!;
+		answer.style.display = 'none';
+		void node.scrollHeight;
+		answer.style.display = '';
+		samples.push(gap());
+		await frame();
+		samples.push(gap());
+		return { samples, drift };
+	});
+	expect(Math.max(...samples), JSON.stringify(samples)).toBeLessThan(4);
+	expect(drift).toBeLessThan(0.5);
+	await log.hover();
+	await page.mouse.wheel(0, -500);
+	await expect.poll(() => log.evaluate((node) => node.scrollHeight - node.clientHeight - node.scrollTop)).toBeGreaterThan(300);
+});
+
 test('a long answer coming in a new conversation is followed to its end as it grows, the input typed in meanwhile', async ({ page }) => {
 	// A window where its first words make the list longer than it by more than “at the end” at once (WebKit: not followed).
 	await page.setViewportSize({ width: 1440, height: 900 });
