@@ -1,6 +1,6 @@
 import { memo, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
-import { ChevronDown, CircleAlert, CircleStop, Clock, Download, Eye, File, FilePlus2, GitBranch, Info, KeyRound, MessageCircleQuestion, Paperclip, PencilLine, RotateCcw, Scissors, ServerOff, ShieldAlert, Timer, Undo2, Users, Wallet, WifiOff, type LucideIcon } from 'lucide-react';
+import { ChevronDown, CircleAlert, CircleStop, Clock, Download, Eye, File, FilePlus2, GitBranch, Info, KeyRound, MessageCircleQuestion, NotebookPen, Paperclip, PencilLine, RotateCcw, Scissors, ServerOff, ShieldAlert, Timer, Undo2, Users, Wallet, WifiOff, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { splitQuiet } from '@blog/agents/quiet.mjs';
@@ -26,6 +26,8 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../ui/co
 import { CopyAct } from './copy-button';
 import { FoldedAnswer, FoldPicker, useAnswerFold } from './AnswerFold';
 import { AnswerBody } from './AnswerView';
+import { AnswerNoteDialog } from './AnswerNoteDialog';
+import type { AnswerSource } from './answer-note';
 import { AnswerDetails } from './TurnChrome';
 import { fullTime, timeWords, useNow } from './message-time';
 import { spentWords } from './TeamCard';
@@ -195,7 +197,7 @@ function User({ item, at }: { item: Extract<ConversationItem, { kind: 'user' }>;
 				</details>
 			))}
 			{/* Said from the phone (the 助手's channels: server/notify/assistant.mjs); typed here, nothing. Right under what was said, before the actions shown on hover. */}
-			{item.via && <div className="ai-user-context ai-user-via" data-via={item.via}>{item.via === 'qq' ? t('来自手机 QQ') : item.via === 'telegram' ? t('来自 Telegram') : t('来自 {via}', { via: item.via })}</div>}
+			{item.via && <div className="ai-user-context ai-user-via" data-via={item.via}>{item.via === 'qq' ? t('来自手机 QQ') : item.via === 'telegram' ? t('来自 Telegram') : item.via === 'delegation-summary' ? t('多 AI 自动汇总') : t('来自 {via}', { via: item.via })}</div>}
 			{item.steer && <div className="ai-user-context">{t('插话')}</div>}
 			{named.length > 0 && (
 				<div className="ai-user-context">
@@ -321,6 +323,7 @@ function Message({ item, last, latest, asides, turn, previousHit, worked, begun,
 	const [held, setHeld] = useState(0);
 	const hold = (open: boolean) => setHeld((now) => Math.max(0, now + (open ? 1 : -1)));
 	const [filesOpen, setFilesOpen] = useState(false);
+	const [writing, setWriting] = useState<AnswerSource | null>(null);
 	const quiet = splitQuiet(item.text);
 	if (quiet.quiet) return <QuietAnswer item={item} text={quiet.text} />;
 	const whole = item.text.trim();
@@ -343,6 +346,7 @@ function Message({ item, last, latest, asides, turn, previousHit, worked, begun,
 					{ id: 'ai.answer.insert', order: 20, render: (attrs) => <Act {...attrs} icon={FilePlus2} label={t('插入到页面')} onClick={() => actions.insert(whole)} /> },
 					...(!(last && conversation?.state === 'running')
 						? [
+								{ id: 'ai.answer.writeNote', order: 25, render: (attrs: UiAttrs) => conversation && <Act {...attrs} icon={NotebookPen} label={t('写入笔记')} onClick={() => setWriting({ conversation: conversation.id, item: item.id, title: conversation.title || t('AI 对话'), markdown: whole })} /> },
 								{ id: 'ai.answer.fork', order: 30, render: (attrs: UiAttrs) => <Act {...attrs} icon={GitBranch} label={t('从这里另开对话')} onClick={() => actions.fork(item.id)} /> },
 								{ id: 'ai.answer.opinion', order: 40, render: (attrs: UiAttrs) => <Act {...attrs} icon={Eye} label={t('让另一个 AI 看看')} onClick={() => actions.pick('opinion', item.id)} /> },
 							]
@@ -379,6 +383,7 @@ function Message({ item, last, latest, asides, turn, previousHit, worked, begun,
 					</div>
 				</Collapsible>
 			) : row)}
+			{writing && <AnswerNoteDialog answer={writing} actions={actions} close={() => setWriting(null)} />}
 			{/* Other AIs' looks at it (让另一个 AI 看看): what they said, under it. */}
 			{asides?.filter((aside) => aside.kind === 'opinion').map((aside) => <Opinion key={aside.id} aside={aside} />)}
 			{/* 问问 asked of it before, kept: each opened again, what was asked and answered in it. */}

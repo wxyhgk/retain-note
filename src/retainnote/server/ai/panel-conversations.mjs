@@ -172,7 +172,7 @@ export function panelConversations({ blogRoot, conversations, agentSettings, aiS
 		 * the service it ran on (`service`: another; none kept: its AI's own setting), with the model it had (`model`:
 		 * another of the service's).
 		 */
-		async awake(id, { service = null, model = null, retry = false } = {}) {
+		async awake(id, { service = null, model = null, retry = false, readOnly = false } = {}) {
 			const session = await conversations.find(id);
 			const reconnect = retry && !session.handoffPending && codexConflict(session);
 			if (reconnect) session.sleep();
@@ -188,6 +188,7 @@ export function panelConversations({ blogRoot, conversations, agentSettings, aiS
 			const other = Boolean(service && service !== kept);
 			const serviced = kind ? { service: service ?? kept ?? OWN[kind], model: model ?? (other ? null : currentModelOf(session)), named: other ? null : session.models?.name ?? null } : {};
 			const begun = await startOf(agent, { shellSandbox, ...serviced });
+			if (readOnly) begun.env = { ...begun.env, RETAINNOTE_READ_ONLY: '1' };
 			if (reconnect || (kind === 'codex' && other && service !== (kept ?? OWN.codex))) session.forgetNativeSession();
 			// Begun on another service, or on a model asked for: not put back on the model it had (as its other options are).
 			if (kind && (model || other)) session.configOptions = session.configOptions.filter((option) => option.category !== 'model');

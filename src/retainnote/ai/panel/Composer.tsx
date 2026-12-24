@@ -26,6 +26,7 @@ import { Docks } from './Docks';
 import { ComposerDock } from './ComposerDock';
 import { dockHasContent } from './composer-dock';
 import { ComposerGrip } from './ComposerGrip';
+import { ReferencePages } from './ReferencePages';
 import { DraftStash } from './DraftStash';
 import { composerSize, setComposerExpanded } from './composer-size';
 import { appearance, changeAppearance } from '../../common/appearance';
@@ -614,6 +615,9 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 		chips.push(<PasteChip key={`paste-${at}`} paste={paste} onSave={(text) => actions.editPaste(at, text)} onInline={(text) => actions.inlinePaste(at, text)} onRemove={() => actions.unpaste(at)} />);
 	});
 
+	if (conversation && !conversation.groupChat && !state.rewinding && !asking) contextChips.push(
+		<ReferencePages key={`references-${conversation.id}`} id={conversation.id} pages={pages} slugs={state.referenceSlugs} toggle={actions.toggleReference} />,
+	);
 	// Other conversations named (@, or dragged in from the list): what was said in each given with what is said.
 	for (const chat of chatsNamed) {
 		chips.push(

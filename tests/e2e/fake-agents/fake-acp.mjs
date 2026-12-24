@@ -423,7 +423,8 @@ const app = agent({ name: 'fake' })
 				const { execFile } = await import('node:child_process');
 				// Node on Windows cannot execFile the extensionless POSIX launcher.
 				const cli = fileURLToPath(new URL('../../../bin/retainnote.mjs', import.meta.url));
-				const args = ['create-page', '--title', 'HF 推导笔记', '--slug', 'organized-note', '--body', body, ...(parent ? ['--parent', parent] : [])];
+				const slug = /新页面的 slug 必须是 (chat-[a-z0-9-]+)/u.exec(said)?.[1] ?? 'organized-note';
+				const args = ['create-page', '--title', 'HF 推导笔记', '--slug', slug, '--body', body, ...(parent ? ['--parent', parent] : [])];
 				const failed = await new Promise((resolve) => execFile(process.execPath, [cli, ...args], { env: process.env, encoding: 'utf8' }, (error, _stdout, stderr) => resolve(error ? stderr || error.message : '')));
 				if (failed) {
 					await words('agent_message_chunk', `出错：${failed}`);
@@ -498,7 +499,8 @@ const app = agent({ name: 'fake' })
 			return { stopReason: 'end_turn' };
 		}
 		if (said.includes('后台跑')) {
-			spawn('sleep', ['60'], { stdio: 'ignore' }).unref();
+			if (process.platform === 'win32') spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Start-Sleep -Seconds 12'], { stdio: 'ignore', windowsHide: true }).unref();
+			else spawn('sleep', ['60'], { stdio: 'ignore' }).unref();
 			await words('agent_message_chunk', '在后台跑着');
 			return { stopReason: 'end_turn' };
 		}

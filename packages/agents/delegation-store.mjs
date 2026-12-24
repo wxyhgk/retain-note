@@ -285,7 +285,8 @@ function validateRecord(record) {
 	if (record.approval !== undefined && record.approval !== 'waiting' && record.approval !== 'approved') throw fail('Delegation approval is invalid');
 	if (record.errorKind !== undefined && record.errorKind !== null && !ERROR_KINDS.has(record.errorKind)) throw fail('Delegation errorKind is invalid');
 	if (record.phase !== undefined && record.phase !== null && record.phase !== 'starting') throw fail('Delegation phase is invalid');
-	for (const field of ['retryOf', 'retriedBy', 'parentAgentId']) {
+	if (record.handoff !== undefined && !['waiting', 'sending', 'sent', 'cancelled', 'paused', 'uncertain'].includes(record.handoff)) throw fail('Delegation handoff state is invalid');
+	for (const field of ['retryOf', 'retriedBy', 'parentAgentId', 'parentDelegationId', 'followUpOf']) {
 		if (record[field] !== undefined && record[field] !== null && (typeof record[field] !== 'string' || !record[field].trim() || record[field].length > 256)) throw fail(`Delegation ${field} is invalid`);
 	}
 	if (record.sent !== undefined && (typeof record.sent !== 'string' || record.sent.length > 64_000)) throw fail('Delegation sent is invalid');
@@ -319,14 +320,14 @@ function validatePatch(patch) {
 	if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw fail('Delegation patch must be an object');
 	const forbidden = ['id', 'parentConversationId', 'idempotencyKey', 'createdAt', 'revision', 'agentId', 'task', 'role', 'depth'];
 	for (const field of forbidden) if (field in patch) throw fail(`Delegation field ${field} cannot be updated`, 409, 'delegation_field_immutable');
-	const allowed = new Set(['childConversationId', 'status', 'startedAt', 'endedAt', 'result', 'error', 'contextRefs', 'acceptanceCriteria', 'resultRefs', 'requestFingerprint', 'blockedOn', 'usage', 'approval', 'sent', 'errorKind', 'phase', 'retriedBy']);
+	const allowed = new Set(['childConversationId', 'status', 'startedAt', 'endedAt', 'result', 'error', 'contextRefs', 'acceptanceCriteria', 'resultRefs', 'requestFingerprint', 'blockedOn', 'usage', 'approval', 'sent', 'errorKind', 'phase', 'retriedBy', 'handoff']);
 	for (const field of Object.keys(patch)) if (!allowed.has(field)) throw fail(`Delegation field ${field} cannot be updated`);
 	if (patch.status !== undefined && !STATUSES.has(patch.status)) throw fail('Delegation status is invalid');
 }
 
 /** @param {Record<string, unknown>} left @param {Record<string, unknown>} right */
 function sameRequest(left, right) {
-	const fields = ['parentConversationId', 'agentId', 'task', 'role', 'depth', 'contextRefs', 'acceptanceCriteria', 'requestFingerprint'];
+	const fields = ['parentConversationId', 'agentId', 'task', 'role', 'depth', 'contextRefs', 'acceptanceCriteria', 'requestFingerprint', 'followUpOf'];
 	return fields.every((field) => JSON.stringify(left[field] ?? null) === JSON.stringify(right[field] ?? null));
 }
 

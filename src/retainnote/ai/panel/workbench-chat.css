@@ -71,6 +71,25 @@
 .ai-pane .ai-answer-row { gap: var(--retainnote-sp-3); }
 .ai-pane .ai-answer-row > .ai-answer-details { margin-right: auto; }
 .ai-pane .ai-message-actions button:hover { background: var(--retainnote-hover); }
+/* Keep the answer's destination action named where it fits. In a sidebar the title and accessible name stay. */
+@container ai-row (min-width: 560px) {
+	.ai-pane .ai-answer-row > button[data-ui-id="ai.answer.writeNote"] {
+		display: inline-flex;
+		gap: var(--retainnote-sp-4);
+		width: auto;
+		padding-inline: var(--retainnote-sp-5);
+		font-size: var(--retainnote-fs-caption);
+	}
+	.ai-pane .ai-answer-row > button[data-ui-id="ai.answer.writeNote"]::after { content: attr(aria-label); }
+}
+/* A 340px sidebar leaves 307px for the answer. Allow for its timestamp appearing on hover, too. */
+@container ai-row (max-width: 360px) {
+	.ai-pane .ai-answer-row > button:not(.ai-fold-pick, .ai-changes-head) { width: var(--retainnote-sp-24); }
+	.ai-pane .ai-answer-row > .ai-message-time { max-width: 30px; padding-inline: 0; overflow: hidden; }
+	.ai-pane .ai-answer-row > :is(button.ai-fold-pick, button.ai-changes-head) { margin-left: 0; padding-inline: 0; }
+	.ai-pane .ai-answer-row > .ai-changes-head > [aria-hidden] { display: none; }
+	.ai-pane .ai-answer-row:has(.ai-changes-head) > .ai-answer-details:has(.ai-usage-pill) :is(.ai-answer-meta, .ai-answer-sep) { display: none; }
+}
 
 /* The disclosure and its steps share a spine. A selected tool's output stays visually separate from the final answer. */
 .ai-pane .activity-capsule-bar {

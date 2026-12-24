@@ -100,7 +100,7 @@ export class NoticeInbox {
 	 * A notice kept (and followers told), as the notifier handled it (`outcome`); one with a key kept already is not
 	 * kept again (null then). `read`: kept as read (said to the author already, by the page they are at); `channels`:
 	 * where it is sent.
-	 * @param {import('./notifier.mjs').Notice | { kind: 'settings-change', title: string, body: string, key: string, conversation?: string | null, page?: string | null }} notice
+	 * @param {import('./notifier.mjs').Notice | { kind: 'settings-change' | 'follow-up', title: string, body: string, key: string, conversation?: string | null, page?: string | null }} notice
 	 * @param {string} outcome
 	 * @param {{ read?: boolean }} [options]
 	 * @returns {Promise<InboxItem | null>}

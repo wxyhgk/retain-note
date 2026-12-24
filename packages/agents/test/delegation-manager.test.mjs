@@ -59,8 +59,9 @@ class FakeSession {
 		return () => this.listeners.delete(listener);
 	}
 
-	prompt(text) {
+	prompt(text, context, options) {
 		this.promptText = text;
+		this.promptOptions = options;
 		this.state = 'running';
 		this.items.push({ kind: 'user', id: `user-${this.id}`, text, turn: { startedAt: Date.now() } });
 		this.emit();
@@ -114,6 +115,7 @@ class FakeSessions {
 		child.cwd = options.cwd;
 		child.slug = options.slug;
 		child.shellSandbox = options.shellSandbox;
+		child.readOnly = options.env?.RETAINNOTE_READ_ONLY === '1';
 		this.children.set(child.id, child);
 		return child;
 	}
@@ -144,6 +146,7 @@ function setup(options = {}) {
 		maxActive: options.maxActive,
 		maxTokens: options.maxTokens,
 		askFirst: options.askFirst,
+		canHandoff: options.canHandoff,
 		allDone: options.allDone,
 		startupTiming: options.startupTiming,
 		now: () => '2026-11-30T12:00:00.000Z',
@@ -153,13 +156,159 @@ function setup(options = {}) {
 }
 
 async function waitFor(check) {
-	for (let attempt = 0; attempt < 100; attempt += 1) {
+	for (let attempt = 0; attempt < 350; attempt += 1) {
 		const value = await check();
 		if (value) return value;
 		await new Promise((resolve) => setTimeout(resolve, 5));
 	}
 	throw new Error('timed out waiting for delegated task');
 }
+
+test('the local author can schedule one bounded handoff, merging simultaneous reports without polling the model', async (t) => {
+	const { sessions, manager } = setup({ canHandoff: () => true });
+	t.after(() => manager.close());
+	const user = new FakeSession('owner');
+	user.prompt('Compare both');
+	sessions.children.set(user.id, user);
+	const first = await manager.start({ parentSession: user, agent, task: 'Evidence', idempotencyKey: 'a' });
+	const second = await manager.start({ parentSession: user, agent, task: 'Alternatives', idempotencyKey: 'b' });
+	const markers = await Promise.all([first, second].map((task) => manager.handoff.request(task.id, user.id, true)));
+	assert.equal(markers[0].id, markers[1].id);
+	await waitFor(() => sessions.children.get('child-2')?.state === 'running');
+	sessions.children.get('child-1').complete('Answer one ' + 'x'.repeat(5000));
+	sessions.children.get('child-2').complete('Answer two ' + 'y'.repeat(5000));
+	await new Promise((resolve) => setTimeout(resolve, 400));
+	assert.equal(user.promptText, 'Compare both');
+	user.complete('Main answer');
+	await waitFor(async () => (await manager.get(first.id, user.id)).handoff === 'sent');
+	assert.equal(user.promptOptions.via, 'delegation-summary');
+	const [report] = user.promptOptions.pastes;
+	assert.match(report, /Answer one/u);
+	assert.match(report, /Answer two/u);
+	assert.ok(report.length < 9000);
+	assert.equal((await manager.handoff.request(second.id, user.id, true)).handoff, 'sent');
+	assert.equal(user.items.filter((item) => item.kind === 'user').length, 2);
+});
+
+test('summary stays opt-in, cancellation and user queue take precedence, restart does not replay', async (t) => {
+	const { sessions, manager, store } = setup({ canHandoff: () => true });
+	t.after(() => manager.close());
+	const user = new FakeSession('owner');
+	user.prompt('Inspect');
+	user.complete();
+	sessions.children.set(user.id, user);
+	const task = await manager.start({ parentSession: user, agent, task: 'Check', idempotencyKey: 'a' });
+	await waitFor(() => sessions.children.get('child-1')?.state === 'running');
+	sessions.children.get('child-1').complete('Done');
+	await waitFor(async () => (await manager.get(task.id, user.id)).status === 'completed');
+	assert.equal((await manager.get(task.id, user.id)).handoff, undefined);
+	await assert.rejects(manager.handoff.request(task.id, 'wrong', true), { statusCode: 404 });
+	await manager.handoff.request(task.id, user.id, true);
+	assert.equal((await manager.handoff.request(task.id, user.id, false)).handoff, 'cancelled');
+	user.queuedPrompts = [{ text: 'Next question' }];
+	await manager.handoff.request(task.id, user.id, true);
+	await waitFor(async () => (await manager.get(task.id, user.id)).handoff === 'paused');
+	user.queuedPrompts = [];
+	await manager.handoff.request(task.id, user.id, true);
+	manager.close();
+	const next = setup({ sessions, store, canHandoff: () => true }).manager;
+	t.after(() => next.close());
+	await next.recover();
+	assert.equal((await next.get(task.id, user.id)).handoff, 'paused');
+	await store.update(task.id, user.id, { handoff: 'sending' });
+	await next.recover();
+	assert.equal((await next.handoff.request(task.id, user.id, true)).handoff, 'uncertain');
+	assert.equal(user.promptText, 'Inspect');
+});
+
+test('a follow-up reuses only the same child and stays read-only, even when retried', async (t) => {
+	const { sessions, manager } = setup();
+	t.after(() => manager.close());
+	const user = parent('owner', { items: [{ kind: 'user', id: 'turn' }] });
+	const original = await manager.start({ parentSession: user, agent, task: 'List sources', readOnly: true, idempotencyKey: 'a' });
+	await waitFor(() => sessions.children.get('child-1')?.state === 'running');
+	const child = sessions.children.get('child-1');
+	child.items.at(-1).turn.usage = { input: 123, output: 42 };
+	child.complete('Source A');
+	await waitFor(async () => (await manager.get(original.id, user.id)).status === 'completed');
+	await assert.rejects(manager.followUp(original.id, parent('other'), agent, 'More', 'next'), { statusCode: 404 });
+	const question = () => manager.followUp(original.id, user, agent, 'Explain source A', 'next');
+	const [next, same] = await Promise.all([question(), question()]);
+	assert.equal(next.id, same.id);
+	assert.equal(next.readOnly, true);
+	await waitFor(() => child.state === 'running');
+	await assert.rejects(manager.followUp(original.id, user, agent, 'Duplicate', 'third'), { statusCode: 409 });
+	assert.match(child.promptText, /这次只读/u);
+	assert.match(child.promptText, /Explain source A/u);
+	assert.equal(sessions.starts.length, 1);
+	child.items.at(-1).turn.usage = { input: 11, output: 4 };
+	child.complete('Explanation');
+	await waitFor(async () => (await manager.get(next.id, user.id)).status === 'completed');
+	assert.equal((await manager.get(next.id, user.id)).result, 'Explanation');
+	assert.equal((await manager.get(next.id, user.id)).usage.input, 11);
+	assert.equal((await manager.get(original.id, user.id)).usage.input, 123);
+	assert.equal((await manager.get(original.id, user.id)).result, 'Source A');
+});
+
+test('an explicit retry of a stopped follow-up reuses the same child and a silent turn never repeats its previous answer', async (t) => {
+	const { sessions, manager } = setup();
+	t.after(() => manager.close());
+	const user = parent('owner', { items: [{ kind: 'user', id: 'turn' }] });
+	const original = await manager.start({ parentSession: user, agent, task: 'List sources', readOnly: true, idempotencyKey: 'a' });
+	await waitFor(() => sessions.children.get('child-1')?.state === 'running');
+	const child = sessions.children.get('child-1');
+	child.complete('Original answer');
+	await waitFor(async () => (await manager.get(original.id, user.id)).status === 'completed');
+	const followUp = await manager.followUp(original.id, user, agent, 'Explain source A', 'next');
+	await waitFor(() => child.state === 'running');
+	await manager.cancel(followUp.id, user.id);
+	const retry = await manager.retry(followUp.id, user.id, { parentSession: user, agent });
+	await waitFor(() => child.state === 'running');
+	assert.equal(child.delegatedFrom.delegationId, retry.id);
+	assert.equal(sessions.starts.length, 1);
+	child.items.at(-1).turn = { endedAt: Date.now(), ended: 'done' };
+	child.state = 'idle';
+	child.emit();
+	await waitFor(async () => (await manager.get(retry.id, user.id)).status === 'completed');
+	assert.equal((await manager.get(retry.id, user.id)).result, '');
+});
+
+test('a follow-up rejects a changed child or a lost read-only guard without sending a question', async (t) => {
+	const { sessions, manager } = setup();
+	t.after(() => manager.close());
+	const user = parent('owner', { items: [{ kind: 'user', id: 'turn' }] });
+	const original = await manager.start({ parentSession: user, agent, task: 'List sources', readOnly: true, idempotencyKey: 'a' });
+	await waitFor(() => sessions.children.get('child-1')?.state === 'running');
+	const child = sessions.children.get('child-1');
+	child.complete('Source A');
+	await waitFor(async () => (await manager.get(original.id, user.id)).status === 'completed');
+	child.readOnly = false;
+	const unsafe = await manager.followUp(original.id, user, agent, 'More', 'next');
+	await waitFor(async () => (await manager.get(unsafe.id, user.id)).status === 'failed');
+	assert.equal(child.items.length, 2);
+	child.readOnly = true;
+	child.prompt('Independent author turn');
+	child.complete('Private answer');
+	const changed = await manager.followUp(original.id, user, agent, 'More', 'different');
+	await waitFor(async () => (await manager.get(changed.id, user.id)).status === 'failed');
+	assert.equal(child.items.length, 4);
+});
+
+test('cancelling a branch also clears its waiting paid grandchildren but never a sibling', async (t) => {
+	const { sessions, manager } = setup({ askFirst: (target) => target.id === 'paid' });
+	t.after(() => manager.close());
+	const root = parent();
+	const first = await manager.start({ parentSession: root, agent, task: 'Check section one', idempotencyKey: 'a' });
+	const sibling = await manager.start({ parentSession: root, agent, task: 'Collect data', idempotencyKey: 'b' });
+	await waitFor(() => sessions.children.get('child-1')?.state === 'running');
+	const parentSession = sessions.children.get('child-1');
+	const nested = await manager.start({ parentSession, agent: { id: 'paid' }, task: 'Verify citations', idempotencyKey: 'nested' });
+	assert.equal(nested.approval, 'waiting');
+	await manager.cancel(first.id, root.id);
+	assert.equal((await manager.approve(nested.id, parentSession.id)).status, 'cancelled');
+	assert.equal((await manager.get(sibling.id, root.id)).status, 'running');
+	assert.equal(sessions.starts.length, 2);
+});
 
 test('start returns a task before child startup completes, then tracks its persisted child result', async () => {
 	const { manager, store, sessions } = setup();

@@ -421,15 +421,23 @@ export class ArticleSession {
 	 * What the AI in the editor proposes for the body: shown as the differences to take or leave, where they are, as a
 	 * change on disk is reviewed; what is taken is an edit, saved as any other.
 	 */
-	async reviewProposal(body: string): Promise<void> {
+	async reviewProposal(body: string, expectedSource?: string, previewShared?: (body: string) => Promise<boolean>): Promise<void> {
 		this.#host.settle();
 		const { article, source: now } = this.#store.current;
 		if (!article) return;
+		if (expectedSource !== undefined && now !== expectedSource) throw new Error(t('AI 写的时候页面改过了：再选一次，重新问'));
 		if (body.trim() === parseRetainNoteDocument(now).body.raw.trim()) {
 			this.#host.toast(t('AI 写的和原来一样'));
 			return;
 		}
 		if (this.#collab) {
+			const sequence = this.#sequence;
+			const accept = previewShared ? await previewShared(body) : this.#host.confirm(t('将 AI 改写应用到实时协同页面？'));
+			if (!accept) return;
+			this.#host.settle();
+			if (!this.#collab || sequence !== this.#sequence || this.#store.current.source !== now || this.slug !== article.slug) {
+				throw new Error(t('预览时协同页面已变化，请重新改写'));
+			}
 			await this.#applyShared(body);
 			return;
 		}

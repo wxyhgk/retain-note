@@ -269,6 +269,14 @@ export function cancelDelegation(id: string, task: string): Promise<Delegation> 
 	return request(conversationApi(id, `delegations/${encodeURIComponent(task)}/cancel`), jsonOptions('POST', {}));
 }
 
+export function requestTeamHandoff(id: string, task: string, enabled: boolean): Promise<Delegation> {
+	return request(conversationApi(id, `delegations/${encodeURIComponent(task)}/handoff`), jsonOptions('POST', { enabled }));
+}
+
+export function followUpDelegation(id: string, task: string, text: string, requestId: string): Promise<Delegation> {
+	return request(conversationApi(id, `delegations/${encodeURIComponent(task)}/follow-up`), jsonOptions('POST', { text, requestId }));
+}
+
 /** A paid AI an AI delegated to: the author's yes (同意). */
 /**
  * A 子 AI that failed (or was stopped, cut off) tried again: the same task, AI and model delegated anew, in the same

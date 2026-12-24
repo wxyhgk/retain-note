@@ -28,7 +28,8 @@ async function setUp(t) {
 		sessions.closeAll();
 		notices.stop();
 		notifier.stop();
-		await rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+		// Windows can still be releasing the stand-in's working directory after closeAll().
+		await rm(folder, { recursive: true, force: true, maxRetries: 15, retryDelay: 50 });
 	});
 	const start = (options = {}) => sessions.start({ agent, cwd: folder, env: { PATH: process.env.PATH }, ...options });
 	return { got, automating, start };

@@ -111,7 +111,7 @@ export function TeamLogos({ chats, statusOf }: { chats: Conversation[]; statusOf
 	const dot = folderDot(chats.map(statusOf));
 	const label = t('{count} 个子 AI', { count: chats.length });
 	return (
-		<span className="chat-row-team relative flex flex-none items-center" data-count={chats.length} title={t('{count} 个子 AI：{names}', { count: chats.length, names: chats.map((chat) => chat.agent.name).join(', ') })}>
+		<span className="chat-row-team relative flex flex-none items-center" role="group" aria-label={label} data-count={chats.length} title={t('{count} 个子 AI：{names}', { count: chats.length, names: chats.map((chat) => chat.agent.name).join(', ') })}>
 			<span aria-hidden className="flex flex-none items-center">
 				{chats.slice(0, 3).map((chat, at) => (
 					<span key={chat.id} className={cn('chat-team-logo grid place-items-center rounded-[4px] bg-background p-px', at > 0 && '-ml-1.5')}>
@@ -120,7 +120,6 @@ export function TeamLogos({ chats, statusOf }: { chats: Conversation[]; statusOf
 				))}
 				{chats.length > 3 && <span className="ml-0.5 text-(length:--retainnote-fs-caption) text-muted-foreground tabular-nums">+{chats.length - 3}</span>}
 			</span>
-			<span className="sr-only">{label}</span>
 			{dot && dot !== 'working' && <span role="img" aria-label={DOT_WORDS[dot]()} data-dot={dot} className={cn('chat-team-dot absolute -top-0.5 -right-0.5 size-1.5 rounded-full', dot === 'attention' && 'bg-(--warning)', dot === 'unseen' && 'bg-foreground/80', dot === 'failed' && 'bg-destructive')} />}
 		</span>
 	);

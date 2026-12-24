@@ -830,7 +830,7 @@ function showView(view: View, folder?: string): void {
 	else if (address.has('apps')) showView('apps');
 	else if (chatId !== null || chat.managedFromAddress(address) !== null) {
 		const managed = chat.managedFromAddress(address);
-		if (chatId) chat.openChat(chatId, true);
+		if (chatId) chat.openChat(chatId, true, address.get('item') || undefined);
 		else if (chatId !== null && managed === null) chat.newChat();
 		else showView('chat');
 		// 对话管理 as it was left (the conversation behind it as it was).

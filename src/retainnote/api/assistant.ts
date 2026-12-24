@@ -14,3 +14,15 @@ export function readAssistant(): Promise<AssistantShown> {
 export function openAssistantConversation(): Promise<{ conversation: string }> {
 	return request('/api/retainnote/assistant/open', jsonOptions('POST', {}));
 }
+
+export type FollowUp = {
+	id: string; title: string; source: string; kind: 'goal' | 'plan' | 'review' | 'memory' | 'task';
+	state: 'ready' | 'later' | 'ignored'; until?: number; at?: number;
+	conversation?: string; page?: string; step?: string; done?: number; total?: number; busy?: boolean; changed?: number;
+};
+export type FollowUps = { items: FollowUp[]; brief: { date: string; text: string } | null; reminders: boolean };
+export type FollowUpChange = { action: 'ignore' | 'later' | 'restore'; id: string } | { action: 'reminders'; enabled: boolean };
+
+export function followUps(change?: FollowUpChange): Promise<FollowUps> {
+	return request('/api/retainnote/assistant/follow-ups', change ? jsonOptions('POST', change) : undefined);
+}

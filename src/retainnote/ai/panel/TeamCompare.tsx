@@ -9,7 +9,7 @@ import { AgentLogo } from '../logos/AgentLogo';
 import { ItemsContext, Markdown, useItems, useTeam } from './item-base';
 import { lasted } from './tool-words';
 import { costText, shortTokens } from './turn-words';
-import { delegationTokens, OutputFolder, TroubleMark, TroubleSaid } from './TeamCard';
+import { delegationTokens, OutputFolder, TaskCoordination, TroubleMark, TroubleSaid } from './TeamCard';
 import { delegationTrouble, latestTries } from './team';
 import { mainAnswer, otherReviewer, reviewBatch, type ReviewBatch } from '../team-review';
 
@@ -36,7 +36,7 @@ function columnOf(record: Delegation): Column {
 	return {
 		key: record.id,
 		agentId: record.agentId,
-		name: record.reviewOf ? t('{name}（复核）', { name: record.agentName || record.agentId }) : record.agentName || record.agentId,
+		name: record.followUpOf ? t('{name}（追问）', { name: record.agentName || record.agentId }) : record.reviewOf ? t('{name}（复核）', { name: record.agentName || record.agentId }) : record.agentName || record.agentId,
 		model: record.modelName ?? '',
 		status: record.status,
 		text: record.result?.trim() ?? '',
@@ -165,6 +165,7 @@ export function TeamCompare({ turn }: { turn: string }) {
 							)}
 						</header>
 						<div className="ai-compare-body">
+							{column.record && <TaskCoordination record={column.record} />}
 							{column.text ? <Markdown className="ai-compare-text" text={column.text} /> : trouble && column.record ? <TroubleSaid record={column.record} trouble={trouble} retrying={retrying.includes(column.record.id)} /> : column.error ? <pre className="ai-compare-error">{column.error}</pre> : <p className="ai-compare-none">{column.status === 'running' || column.status === 'queued' || column.status === 'blocked' ? t('还在做…') : t('没有说结论')}</p>}
 						</div>
 					</section>

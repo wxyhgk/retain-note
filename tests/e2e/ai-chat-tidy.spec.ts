@@ -66,7 +66,10 @@ async function say(where: Where, text: string, answer: RegExp): Promise<void> {
 async function longConversation(where: Where): Promise<void> {
 	await say(where, '算一下水分子的结构', /B3LYP\/6-31G\*/u);
 	await say(where, '算一下频率', /SCF=XQC/u);
-	await where.view.locator('.ai-digest-hint').getByRole('button', { name: '现在整理' }).click();
+	// Keep the action in view. An implicit scroll up to click it would deliberately leave the bottom.
+	const digest = where.view.locator('.ai-digest-hint').getByRole('button', { name: '现在整理' });
+	await expect(digest).toBeInViewport();
+	await digest.click();
 	await expect(where.view.locator('.ai-items-start .ai-digest .ai-digest-line')).toHaveCount(4);
 	await say(where, '折叠样张', /Hartree-Fock/u);
 	await say(where, '计算台账 一', /571\.9 nm/u);
@@ -123,13 +126,19 @@ async function walk(page: Page, where: Where, prefix: string): Promise<void> {
 	await scroller.evaluate((node) => node.scrollTo({ top: node.scrollHeight, behavior: 'instant' }));
 	const latest = view.locator('.ai-answer.is-latest');
 	const row = latest.locator('.ai-answer-row');
-	await expect(row.locator('[data-ui-id]')).toHaveCount(8);
-	expect(await row.locator(':scope > [data-ui-id]').evaluateAll((items) => items.map((item) => (item as HTMLElement).dataset.uiId))).toEqual(['ai.answer.copy', 'ai.answer.time', 'ai.answer.insert', 'ai.answer.fork', 'ai.answer.opinion', 'ai.answer.fold', 'ai.answer.details', 'ai.answer.changes']);
+	await expect(row.locator('[data-ui-id]')).toHaveCount(9);
+	expect(await row.locator(':scope > [data-ui-id]').evaluateAll((items) => items.map((item) => (item as HTMLElement).dataset.uiId))).toEqual(['ai.answer.copy', 'ai.answer.time', 'ai.answer.insert', 'ai.answer.writeNote', 'ai.answer.fork', 'ai.answer.opinion', 'ai.answer.fold', 'ai.answer.details', 'ai.answer.changes']);
 	expect((await row.boundingBox())!.height).toBeLessThanOrEqual(26);
 	await expect(row.locator('.ai-usage-pill')).toHaveText('11.6M');
 	await expect(row.locator('.ai-answer-details')).toHaveAttribute('title', /消耗 11\.6M/u);
 	await expect(row.locator('.ai-changes-head')).toContainText('改了 2 个文件');
 	await expect(row).toHaveCSS('opacity', '1');
+	await row.hover();
+	await expect(row.locator('[data-ui-id="ai.answer.writeNote"]')).toBeInViewport();
+	expect(await row.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+	const refs = view.locator('.ai-reference-toggle');
+	await expect(refs).toBeInViewport();
+	expect(await refs.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
 	// Those before: on hover only.
 	const earlier = view.locator('.ai-answer', { hasText: '571.9 nm' }).first();
 	await earlier.scrollIntoViewIfNeeded();
@@ -187,7 +196,7 @@ test('the side panel at 340px: 要点 at the start, its chip once past; one row 
 	test.setTimeout(180_000);
 	const model = await fakeModel();
 	try {
-		await page.setViewportSize({ width: 1280, height: 820 });
+		await page.setViewportSize({ width: 1280, height: 960 });
 		await page.addInitScript(() => localStorage.setItem('retainnote.side-panel', JSON.stringify({ open: true, tab: 'ai', width: 340, v: 2 })));
 		await openRetainNote(page);
 		deepSeekStandIn(model.url);

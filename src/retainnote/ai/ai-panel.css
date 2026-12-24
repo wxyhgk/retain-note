@@ -406,6 +406,29 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 /* The AI in the editor (inline-ai.ts): a box under what is asked about, like a menu. */
 .inline-ai { position: fixed; z-index: 60; box-sizing: border-box; padding: var(--retainnote-sp-4); border-radius: var(--retainnote-radius-lg); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-pop); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-ui); }
 .inline-ai[hidden] { display: none; }
+.inline-ai { overflow: auto; overscroll-behavior: contain; }
+.inline-ai .writing-options { padding: 6px 3px 0; }
+.writing-scopes, .writing-tools, .writing-pin, .writing-page, .writing-preset { display: flex; align-items: center; gap: 6px; }
+.writing-scopes, .writing-tools { flex-wrap: wrap; gap: 3px; }
+.shared-writing { width: min(680px, 90vw); padding: 20px; color: inherit; background: var(--surface); border: 1px solid var(--retainnote-line); border-radius: 12px; }
+.shared-writing::backdrop { background: rgb(0 0 0 / 25%); }
+.shared-writing textarea { display: block; width: 100%; height: 50vh; padding: 10px; color: inherit; background: transparent; line-height: 1.6; border: 1px solid var(--retainnote-line); }
+.shared-writing button { margin: 12px 10px 0 0; padding: 6px 12px; border-radius: 6px; color: inherit; background: var(--surface-raised); cursor: pointer; }
+.writing-tools { border-bottom: 1px solid var(--retainnote-line); padding: 4px 0; margin-bottom: 4px; }
+.writing-action { padding: 5px 8px; border: none; border-radius: var(--retainnote-radius-md); font: inherit; color: inherit; background: transparent; cursor: pointer; }
+.writing-action:disabled { opacity: .5; cursor: default; }
+.writing-action:not(:disabled):hover, .writing-page:hover { background: var(--retainnote-hover); }
+.writing-action[aria-pressed=true] { background: var(--retainnote-selected); font-weight: 600; }
+.writing-hint, .writing-pin, .writing-tools, .writing-page small { font-size: var(--retainnote-fs-caption); color: rgb(var(--gray)); }
+.writing-hint { margin: 4px 8px; }
+.writing-details { padding: 3px; max-height: 215px; overflow: auto; border-bottom: 1px solid var(--retainnote-line); }
+.writing-filter { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); color: inherit; font: inherit; background: var(--surface); }
+.writing-items { margin: 5px 0; max-height: 100px; overflow: auto; }
+.writing-page, .writing-pin { padding: 4px; cursor: pointer; }
+.writing-page span, .writing-page small, .writing-preset button:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.writing-page span, .writing-preset button:first-child { flex: 1; text-align: left; }
+.writing-page small { max-width: 45%; }
+.inline-ai-list[hidden] { display: none; }
 .inline-ai-input { box-sizing: border-box; width: 100%; padding: var(--retainnote-sp-8) var(--retainnote-sp-12); border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); background: var(--surface); color: inherit; font: inherit; outline: none; }
 .inline-ai-input:focus { border-color: rgb(var(--gray)); }
 .inline-ai-status { margin: var(--retainnote-sp-8) var(--retainnote-sp-8) var(--retainnote-sp-4); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }

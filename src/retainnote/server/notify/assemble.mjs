@@ -4,6 +4,7 @@ import { chatsRootOf } from '../../../articles/bundle-paths.mjs';
 import { AiMessages } from './ai-messages.mjs';
 import { automationNotice } from './automation-notices.mjs';
 import { DailyBrief, scheduledToday, waitingIn } from './daily-brief.mjs';
+import { FollowUps } from './follow-ups.mjs';
 import { InterestFinder } from './interest-finder.mjs';
 import { NoticeInbox } from './notice-inbox.mjs';
 import { Notifier } from './notifier.mjs';
@@ -63,7 +64,9 @@ export function assembleNotify({ projectRoot, blogRoot, settingsFile, testing, w
 			// 助手: the one conversation the author speaks to from their phone (QQ, Telegram; WeChat… later) or from its page in
 			// the left column; every notice of 消息 put in it as it comes (inbox). Marked in the chat library (chatLibrary),
 			// listed apart.
-			const assistant = new Assistant({ settingsFile, notifier, conversations, panel, agentSettings, chatLibrary, inbox, asking: fromPhone });
+			const dailyBrief = new DailyBrief({ settingsFile, chatsRoot: chatsRootOf(blogRoot), blogRoot, memory, notifier, waiting: () => waitingIn(conversations), scheduled: (now) => scheduledToday(automations, now), localOnly: testing });
+			const followUps = new FollowUps({ root: chatsRootOf(blogRoot), blogRoot, conversations, chatLibrary, memory, automations, dailyBrief, inbox, notifier });
+			const assistant = new Assistant({ settingsFile, notifier, conversations, panel, agentSettings, chatLibrary, inbox, asking: fromPhone, followUps });
 			// QQ and Telegram (设置 › 连接 › QQ、Telegram 和主动消息): the author's bots, each a channel of the notices and a way to
 			// talk to the AI from the phone; connected once the server listens. The browser tests' speak only to stand-ins on
 			// this machine.
@@ -72,7 +75,6 @@ export function assembleNotify({ projectRoot, blogRoot, settingsFile, testing, w
 			// 每天简报 and 论文推荐: each morning (or week), of the cheap model, sent by the notifier when the author is
 			// away; kept beside the conversations (chats/briefs/, chats/found/, their state in chats/*.json: out of git). Not
 			// on their own in the browser tests (by hand only, of stand-ins on this machine).
-			const dailyBrief = new DailyBrief({ settingsFile, chatsRoot: chatsRootOf(blogRoot), blogRoot, memory, notifier, waiting: () => waitingIn(conversations), scheduled: (now) => scheduledToday(automations, now), localOnly: testing });
 			const interestFinder = new InterestFinder({ settingsFile, chatsRoot: chatsRootOf(blogRoot), blogRoot, memory, notifier, localOnly: testing });
 			return {
 				parts: { notifier, inbox, aiMessages, assistant, qq, telegram, dailyBrief, interestFinder },
@@ -82,11 +84,13 @@ export function assembleNotify({ projectRoot, blogRoot, settingsFile, testing, w
 					void qq.start().catch((error) => warn(`qq: ${said(error)}`));
 					void telegram.start().catch((error) => warn(`telegram: ${said(error)}`));
 					if (!testing) {
+						followUps.start(warn);
 						dailyBrief.start();
 						interestFinder.start();
 					}
 				},
 				stop() {
+					followUps.stop();
 					dailyBrief.stop();
 					interestFinder.stop();
 					notifier.stop();

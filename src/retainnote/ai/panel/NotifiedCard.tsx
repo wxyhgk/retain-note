@@ -3,7 +3,7 @@ import { Bell, CalendarClock, CircleHelp, Cpu, MessageSquareText, Newspaper, Set
 
 import { t } from '@blog/i18n/index.mjs';
 import type { ConversationItem } from '@blog/agent-protocol/conversation.ts';
-import { inbox, noticeKindName, openNoticeConversation, undoSettingNotice, whereText } from '../../common/inbox';
+import { inbox, noticeKindName, openFollowUps, openNoticeConversation, undoSettingNotice, whereText } from '../../common/inbox';
 import { useStore } from '../../common/store';
 import { Markdown, useItems } from './item-base';
 
@@ -62,8 +62,11 @@ export function Notified({ item }: { item: Extract<ConversationItem, { kind: 'no
 			</p>
 			<p className="ai-notified-title">{item.title}</p>
 			{item.body ? <Markdown text={item.body} className="ai-notified-body" /> : null}
-			{item.conversation || item.page || undo || undone ? (
+			{item.conversation || item.page || undo || undone || item.notice === 'follow-up' || item.notice === 'brief' ? (
 				<p className="ai-notified-acts">
+					{item.notice === 'follow-up' || item.notice === 'brief' ? (
+						<button type="button" className="ai-status-fix ai-notified-open" onClick={openFollowUps}>{t('今日跟进')}</button>
+					) : null}
 					{item.conversation ? (
 						<button type="button" className="ai-status-fix ai-notified-open" data-open="conversation" onClick={() => openNoticeConversation(item.conversation!)}>
 							{t('打开对话')}

@@ -91,6 +91,8 @@ export class AgentSession {
 	forkOrigin = undefined;
 	/** A 子 AI's conversation: where it was delegated from (delegation-manager.mjs). @type {import('@blog/agent-protocol/conversation.ts').DelegatedFrom | undefined} */
 	delegatedFrom = undefined;
+	/** Runtime permission of the active adapter. Rechecked on wake, never taken from the saved transcript. */
+	readOnly = false;
 	/** @type {import('@blog/agent-protocol/conversation.ts').ConversationRecord['imported']} */
 	imported = undefined;
 	/**
@@ -1235,6 +1237,8 @@ export class AgentSession {
 	/** A turn begun (`turn`, the agent's answer to it): over, said as it ended. */
 	#follow(turn) {
 		const turnNumber = ++this.#turns;
+		// A delegated summary was authorized for a single model turn. Resuming it needs another explicit action.
+		const resumeOnLimit = this.items.findLast((item) => item.kind === 'user' && !item.steer)?.via !== 'delegation-summary';
 		void turn.then(
 			(done) => {
 				// Stopped by force meanwhile (#forceStop): over already.
@@ -1249,7 +1253,7 @@ export class AgentSession {
 				// Over: done, stopped (cancelled), or gone wrong (cut off by its tokens, refused, nothing said).
 				this.#turnEnds(done.stopReason === 'cancelled' ? 'stopped' : done.stopReason !== 'end_turn' || !turn.length || limit ? 'failed' : 'done', used);
 				if (done.stopReason === 'cancelled') this.#clearQueuedPrompts();
-				if (limit) this.#add({ kind: 'error', id: randomUUID(), message: t('{name} 的额度用完了', { name: this.agent.name }), limit: { ...limit, auto: true } });
+				if (limit) this.#add({ kind: 'error', id: randomUUID(), message: t('{name} 的额度用完了', { name: this.agent.name }), limit: { ...limit, auto: resumeOnLimit } });
 				else if (done.stopReason !== 'end_turn') this.#add({ kind: 'stop', id: randomUUID(), reason: done.stopReason });
 				// A turn over with nothing said or done: its service refused it (pi-acp says no more than that).
 				else if (!turn.length) this.#add({ kind: 'error', id: randomUUID(), message: t('{name} 没有回答：可能是 API key 不对、模型用不了，或者连不上网络', { name: this.agent.name }) });
@@ -1280,7 +1284,7 @@ export class AgentSession {
 				// its usage limit: when that resets, if it says, to be gone on with then (AgentSessions).
 				const overflow = this.#pauseOnOverflow(message, error);
 				const limit = overflow ? null : usageLimitOf(message);
-				this.#add({ kind: 'error', id: randomUUID(), message, ...(refusedByService(message) ? { refused: true } : {}), ...(limit ? { limit: { ...limit, auto: true } } : {}) });
+				this.#add({ kind: 'error', id: randomUUID(), message, ...(refusedByService(message) ? { refused: true } : {}), ...(limit ? { limit: { ...limit, auto: resumeOnLimit } } : {}) });
 				this.#changed();
 				this.#over();
 				this.#setState('idle');

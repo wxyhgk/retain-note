@@ -515,6 +515,7 @@ export class AgentSessions {
 		const { RETAINNOTE_PATH_FIRST: first, ...own } = env;
 		const path = [this.binFolder, first, own.PATH ?? (await this.#loginPath())].filter(Boolean).join(delimiter);
 		signal?.throwIfAborted();
+		session.readOnly = own.RETAINNOTE_READ_ONLY === '1' || this.env.RETAINNOTE_READ_ONLY === '1';
 		await session.open(commandWords(agent.acp), { ...this.env, ...own, ...(this.envOf?.(session) ?? {}), PATH: path }, {
 			again,
 			signal,
@@ -923,6 +924,7 @@ export class AgentSessions {
  */
 function cutByRestart(items, now) {
 	const at = items.findLastIndex((item) => item.kind === 'user' && !item.steer);
+	if (items[at]?.via === 'delegation-summary') return false;
 	const turn = at < 0 ? null : items[at].turn;
 	if (!turn || !Number.isFinite(turn.startedAt) || turn.endedAt || now - turn.startedAt > RESTART_WITHIN) return false;
 	return !items.slice(at + 1).some((item) => (item.kind === 'permission' && (!item.chosen || item.chosen === 'cancelled')) || (item.kind === 'question' && !item.answer));

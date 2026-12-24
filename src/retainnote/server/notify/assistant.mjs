@@ -82,11 +82,13 @@ export class Assistant {
 	 *   conversations: import('@blog/agents/agent-sessions.mjs').AgentSessions,
 	 *   panel: ReturnType<typeof import('../ai/panel-conversations.mjs').panelConversations>,
 	 *   agentSettings: import('../ai/agent-settings.mjs').AgentSettings, chatLibrary?: import('../ai/chat-library.mjs').ChatLibrary | null,
+	 *   followUps?: import('./follow-ups.mjs').FollowUps | null,
 	 *   inbox?: import('./notice-inbox.mjs').NoticeInbox | null, asking?: Set<string>, now?: () => number }} options
 	 *   `inbox`: 消息, each notice kept there put in the conversation; `asking`: the conversations a turn asked from a
 	 *   channel is going on in (their end told there, not again by session-notices.mjs; not the author's at the desk)
 	 */
-	constructor({ settingsFile, notifier, conversations, panel, agentSettings, chatLibrary = null, inbox = null, asking = new Set(), now = Date.now }) {
+	constructor({ settingsFile, notifier, conversations, panel, agentSettings, chatLibrary = null, inbox = null, asking = new Set(), now = Date.now, followUps = null }) {
+		this.followUps = followUps;
 		this.settingsFile = settingsFile;
 		this.notifier = notifier;
 		this.conversations = conversations;
@@ -524,7 +526,7 @@ export function untoldNotices(session) {
 			// Gone meanwhile.
 		}
 	}
-	const context = untold.filter((item) => item.notice !== 'ai-done').slice(-NOTICES_TOLD);
+	const context = untold.filter((item) => item.notice !== 'ai-done' && item.notice !== 'follow-up').slice(-NOTICES_TOLD);
 	if (!context.length) return {};
 	return { notices: context.map((item) => ({ kind: item.notice, title: item.title, body: item.body ?? '', at: item.at, conversation: item.conversation ?? null, page: item.page ?? null, ...(item.outcome ? { outcome: item.outcome } : {}) })) };
 }

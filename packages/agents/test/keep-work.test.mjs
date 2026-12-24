@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 import { AgentSessions } from '../agent-sessions.mjs';
-import { leftRunning, listProcesses } from '../background-work.mjs';
+import { leftRunning, listProcesses, windowsProcesses } from '../background-work.mjs';
 import { ChatStore } from '../chat-store.mjs';
 
 const standIn = fileURLToPath(new URL('../../../tests/e2e/fake-agents/claude-agent-acp', import.meta.url));
@@ -77,6 +77,16 @@ test('an agent with work left running in the background is not stopped while it 
 	assert.equal(first.state, 'saved');
 });
 
+test('Windows checks descendants for ongoing work without retaining command lines or counting console hosts', () => {
+	const rows = windowsProcesses([
+		{ ProcessId: 11, ParentProcessId: 10, Name: 'NODE.EXE' },
+		{ ProcessId: 12, ParentProcessId: 11, Name: 'conhost.exe' },
+		{ ProcessId: 13, ParentProcessId: 11, Name: 'xtb.exe', WorkingSetSize: 2048, CommandLine: 'not collected' },
+		{ ProcessId: 14, ParentProcessId: 8, Name: 'other.exe' },
+	]);
+	assert.deepEqual(leftRunning(rows, 10), [{ pid: 13, ppid: 11, pgid: 13, command: 'xtb', rssKiB: 2 }]);
+});
+
 test('what an agent leaves running is found among the machine’s processes: a sleep it started in the background', async (t) => {
 	const { cwd, sessions: make } = await place(t);
 	const sessions = make();
@@ -84,7 +94,7 @@ test('what an agent leaves running is found among the machine’s processes: a s
 	session.prompt('后台跑');
 	await until(session, (s) => s.state === 'idle');
 	const left = leftRunning(await listProcesses(), session.pid);
-	assert.ok(left.some((row) => /\bsleep 60\b/u.test(row.command)), JSON.stringify(left));
+	assert.ok(left.some(row => process.platform === 'win32' ? row.command === 'powershell' : /\bsleep 60\b/u.test(row.command)), JSON.stringify(left));
 	// The adapter itself (node running the stand-in) is not among them.
 	assert.ok(left.every((row) => !/fake-acp/u.test(row.command)));
 });
@@ -134,6 +144,20 @@ test('a turn RetainNote cut off by going away is gone on with once it is back: t
 	// (The one gone on with written to chats/ as it ended, a moment after.)
 	await new Promise((done) => setTimeout(done, 800));
 	assert.deepEqual(await make().goOnAfterRestart(), []);
+});
+
+test('a one-shot delegation summary is never resumed automatically after a restart or rate limit', async (t) => {
+	const { cwd, sessions: make } = await place(t);
+	const sessions = make();
+	const session = await sessions.start({ agent, cwd, env });
+	session.prompt('额度用完', {}, { via: 'delegation-summary' });
+	await until(session, (s) => s.state === 'idle' && s.items.at(-1)?.kind === 'error');
+	assert.equal(session.items.at(-1).limit.auto, false);
+	session.prompt('慢慢来', {}, { via: 'delegation-summary' });
+	await until(session, (s) => s.items.some((item) => item.id === 'slow'));
+	sessions.closeAll();
+	const after = make();
+	assert.deepEqual(await after.goOnAfterRestart(), []);
 });
 
 test('a turn its usage limit stopped: said when it resets, gone on with then on its own, once; not when turned off, nor once something else was said', async (t) => {

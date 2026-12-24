@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 
 import { openRetainNote, resetFixture } from './retainnote.ts';
@@ -38,6 +38,65 @@ test('individual roles travel only to the chosen read-only child, and a changed 
 	expect((await request.post(response.url(), { data })).status()).toBe(409);
 });
 
+test('a follow-up stays in its read-only child and schedules one handoff', async ({ page, request }) => {
+	const scope = await openChats(page);
+	await askToo(scope, ['Codex']);
+	const sent = page.waitForResponse((res) => res.url().endsWith('/delegations') && res.request().method() === 'POST');
+	await say(scope, '比较甲乙方案，花点钱');
+	const response = await sent;
+	const { delegations: [initial] } = await response.json();
+	const task = async (id: string) => (await request.get(response.url() + '/' + id)).json();
+	await expect(tab(scope, 'Codex')).toHaveAttribute('data-state', 'done');
+	const remote = { headers: { 'x-retainnote-remote': '1' }, data: {} };
+	for (const action of ['follow-up', 'handoff']) {
+		expect((await request.post(response.url() + '/' + initial.id + '/' + action, remote)).status()).toBe(403);
+	}
+	await tab(scope, 'Codex').click();
+	const controls = scope.locator('[data-coordination="' + initial.id + '"]');
+	await controls.getByRole('button', { name: '追问这个 AI' }).click();
+	await controls.getByRole('textbox', { name: '追问内容' }).fill('慢慢比较乙方案，花点钱');
+	const followed = page.waitForResponse((res) => res.url().endsWith('/follow-up'));
+	await controls.getByRole('button', { name: '发送追问' }).click();
+	const res = await followed;
+	expect(res.ok()).toBe(true);
+	const next = await res.json();
+	expect(next).toMatchObject({ followUpOf: initial.id, readOnly: true });
+	const handoff = page.waitForResponse((r) => r.url().endsWith('/handoff'));
+	await controls.getByRole('button', { name: '完成后自动汇总' }).click();
+	expect((await handoff).ok()).toBe(true);
+	await expect.poll(async () => (await task(next.id)).status).toBe('completed');
+	await expect(tab(scope, 'Codex（追问）')).toHaveAttribute('data-state', 'done');
+	expect((await task(next.id)).childConversationId).toBe((await task(initial.id)).childConversationId);
+	await expect.poll(async () => (await task(initial.id)).handoff).toBe('sent');
+	await expect(scope.locator('[data-via="delegation-summary"]')).toHaveText('多 AI 自动汇总');
+});
+
+test('a new author message pauses a waiting handoff without interrupting the parent', async ({ page, request }) => {
+	const scope = await openChats(page);
+	await askToo(scope, ['pi']);
+	await say(scope, '比较甲乙方案，花点钱');
+	await expect(tab(scope, 'pi')).toHaveAttribute('data-state', 'done');
+	await tab(scope, 'pi').click();
+	await scope.getByRole('button', { name: '追问这个 AI' }).click();
+	await scope.getByRole('textbox', { name: '追问内容' }).fill('子任务慢慢算');
+	const followed = page.waitForResponse((res) => res.url().endsWith('/follow-up'));
+	await scope.getByRole('button', { name: '发送追问' }).click();
+	const response = await followed;
+	const task = await response.json();
+	const base = response.url().split('/' + task.followUpOf + '/follow-up')[0]!;
+	await expect.poll(async () => (await (await request.get(base + '/' + task.id)).json()).status).toBe('running');
+	await scope.getByRole('button', { name: '完成后自动汇总' }).click();
+	await expect(scope.getByRole('button', { name: '取消自动汇总' })).toBeVisible();
+	await say(scope, '只回答乙方案，花点钱');
+	await expect(scope.locator('.ai-message').last()).toContainText('乙方案');
+	const state = async () => (await (await request.get(base + '/' + task.followUpOf)).json()).handoff;
+	await expect.poll(state).toBe('paused');
+	expect((await request.post(base + '/' + task.id + '/cancel', { data: {} })).ok()).toBe(true);
+	await expect(tab(scope, 'pi（追问）')).toHaveAttribute('data-state', 'stopped');
+	expect(await state()).toBe('paused');
+	await expect(scope.locator('[data-via="delegation-summary"]')).toHaveCount(0);
+});
+
 async function openChats(page: Page): Promise<Locator> {
 	await openRetainNote(page);
 	await page.getByRole('tab', { name: 'AI 问答' }).click();
@@ -67,7 +126,7 @@ async function askToo(scope: Locator, names: string[]): Promise<void> {
 const store = () => `${process.env.RETAINNOTE_BLOG_DIR}-chats/delegations.json`;
 /** Tasks written into the store as the server would have them (one that did not start; one of an old conversation). */
 function fabricate(parent: string, turn: string, records: Array<Record<string, unknown>>): void {
-	const state = JSON.parse(readFileSync(store(), 'utf8'));
+	const state = existsSync(store()) ? JSON.parse(readFileSync(store(), 'utf8')) : { version: 2, records: [], events: [], nextEventId: 1 };
 	const at = new Date().toISOString();
 	for (const [index, extra] of records.entries()) state.records.push({ id: `made-${index}-${parent}`, parentConversationId: parent, childConversationId: null, agentId: 'pi', agentName: 'pi', task: '比较甲乙方案，花点钱', contextRefs: [], depth: 1, status: 'failed', createdAt: at, updatedAt: at, startedAt: null, endedAt: at, idempotencyKey: `made-${index}-${parent}`, result: '', error: 'The operation was aborted due to timeout', revision: 1, origin: 'author', parentItemId: turn, readOnly: true, ...extra });
 	writeFileSync(store(), JSON.stringify(state, null, '\t'));
@@ -198,6 +257,7 @@ test('in the narrow side panel: the tabs only (no 并排), one answer at a time'
 	expect(opened.x + opened.width).toBeLessThanOrEqual(width - 8);
 	expect(await menu(page).evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
 	await page.keyboard.press('Escape');
+	await expect(menu(page)).toHaveCount(0);
 	await askToo(pane, ['pi']);
 	await expect(pane.locator('.ai-agent-label')).toBeHidden();
 	await expect(pane.locator('.ai-agent .ai-also-face')).toHaveCount(2);
@@ -212,9 +272,12 @@ test('in the narrow side panel: the tabs only (no 并排), one answer at a time'
 test('a tab that failed: its dot and a word, what went wrong under it (去设置, 原话); 重试 tries it again in its tab', async ({ page }) => {
 	const scope = await openChats(page);
 	await say(scope, '环境 先说一句');
-	// Codex's stand-in has no service here: it does not start.
-	await askToo(scope, ['Codex']);
 	await say(scope, '比较甲乙方案，花点钱');
+	// Both stand-ins can start now. Keep this case independent of available adapters and earlier tests.
+	const id = shown(page)!;
+	const turn = await scope.locator('.ai-user').last().getAttribute('data-said');
+	fabricate(id, turn!, [{ agentId: 'codex', agentName: 'Codex', errorKind: 'start' }, {}]);
+	await page.reload();
 	const codex = tab(scope, 'Codex');
 	await expect(codex).toHaveAttribute('data-state', 'failed');
 	await expect(codex.locator('.ai-also-dot')).toHaveAttribute('data-state', 'failed');
@@ -228,10 +291,6 @@ test('a tab that failed: its dot and a word, what went wrong under it (去设置
 	await expect(answer.locator('.ai-team-raw')).toBeVisible();
 
 	// One that did not start, of an AI that starts now: 重试 in its tab, the same question again; the tab kept, done.
-	const id = shown(page)!;
-	const turn = JSON.parse(readFileSync(store(), 'utf8')).records.find((record: { parentConversationId: string }) => record.parentConversationId === id).parentItemId;
-	fabricate(id, turn, [{}]);
-	await page.reload();
 	const pi = tab(scope, 'pi');
 	await expect(pi).toHaveAttribute('data-state', 'failed');
 	await pi.click();

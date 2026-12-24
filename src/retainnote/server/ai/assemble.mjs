@@ -398,7 +398,10 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		startupTiming,
 		store: new DelegationStore(resolve(chatsRootOf(blogRoot), 'delegations.json')),
 		startAgent: async (agent, options) => ({ ...(await panel.startOf(agent, options)), cwd: blogRoot }),
-		wakeSession: (id) => panel.awake(id),
+		wakeSession: (id, options) => panel.awake(id, options),
+		canHandoff: async (parent) => !fromQQ.has(parent.id) && !automating.has(parent.id)
+			&& !(await chatLibrary.placed(parent.id))?.archived
+			&& (await agentSettings.config(panel.used)).listed.some((agent) => agent.id === parent.agent.id),
 		resolveContextRefs: resolveDelegationContextRefs,
 		// An AI that is paid by use (a service's API key: Claude Code's, pi's), delegated to by an AI: the author asked first.
 		askFirst: async (agent) => {
@@ -435,7 +438,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	 */
 	async function canDelegate(session) {
 		if (desktopTurns.has(session) && !fromQQ.has(session.id) && !automating.has(session.id)) return true;
-		const task = (await delegations.store.list()).find((record) => record.childConversationId === session.id);
+		const task = (await delegations.store.list()).find((record) => record.childConversationId === session.id && !TERMINAL.has(record.status));
 		return Boolean(task) && !TERMINAL.has(task.status);
 	}
 	/** The AIs that can be delegated to (those of the panel), each with what it is good at, whether paid by use. */
