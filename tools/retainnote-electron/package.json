@@ -18,6 +18,8 @@
   "build": {
     "appId": "blog.retainnote.app",
     "productName": "RetainNote",
+    "icon": "../retainnote-app/icons/icon.png",
+    "win": { "icon": "../../public/favicon.ico" },
     "asar": true,
     "files": ["dist/**", "static/**", "package.json"],
     "mac": { "category": "public.app-category.productivity", "target": ["dir"] }

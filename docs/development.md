@@ -113,6 +113,7 @@ RetainNote 的界面、提示和服务器返回给界面的话，都已经交给
 
 | 命令 | 作用 |
 |---|---|
+| `npm run icons` | 修改图标源文件 `public/favicon.svg` 后，重新生成网页、桌面和 iPhone/iPad 图标。桌面应用图标在打包时写入，无法单独热更新 |
 | `npm run retainnote:serve` | RetainNote 的服务器，<http://localhost:4321/retainnote>（被占着就用下一个端口） |
 | `npm test` | 单元测试和后端测试 |
 | `npm run test:unit` | 单元测试（`tests/`、`packages/*/test/`、`plugins/*/test/`） |

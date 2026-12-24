@@ -17,7 +17,7 @@ let package = Package(
             bundleIdentifier: "blog.retainnote.ipad",
             displayVersion: "0.1",
             bundleVersion: "1",
-            appIcon: .placeholder(icon: .pencil),
+            appIcon: .asset("AppIcon"),
             accentColor: .presetColor(.indigo),
             supportedDeviceFamilies: [.pad, .phone],
             supportedInterfaceOrientations: [.portrait, .portraitUpsideDown, .landscapeLeft, .landscapeRight],
@@ -28,6 +28,6 @@ let package = Package(
         ),
     ],
     targets: [
-        .executableTarget(name: "App", path: "App"),
+        .executableTarget(name: "App", path: "App", resources: [.process("Assets.xcassets")]),
     ]
 )

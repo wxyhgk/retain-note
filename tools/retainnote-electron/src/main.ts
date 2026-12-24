@@ -476,7 +476,7 @@ async function openOwnWindow(value: string): Promise<void> {
 	if (!isOwnWindowUrl(url)) return;
 	const width = Math.max(280, Math.min(2400, Number(url.searchParams.get('w')) || 460));
 	const height = Math.max(220, Math.min(1800, Number(url.searchParams.get('h')) || 760));
-	const window = new BaseWindow({ title: url.searchParams.get('title') || 'RetainNote', width, height, show: false });
+	const window = new BaseWindow({ title: url.searchParams.get('title') || 'RetainNote', icon: windowIcon(), width, height, show: false });
 	hideMenuBar(window);
 	childWindows.add(window);
 	window.on('closed', () => { childWindows.delete(window); savePlace(); });
@@ -488,6 +488,10 @@ async function openOwnWindow(value: string): Promise<void> {
 	view.webContents.on('page-title-updated', (_event, title) => { if (title === 'retainnote:close') closeFromPage(); });
 	await view.webContents.loadURL(url.href);
 	view.webContents.setZoomFactor(zoomValue());
+}
+
+function windowIcon(): string {
+	return join(app.getAppPath(), 'static', 'icon.png');
 }
 
 function startPagePath(): string {
@@ -814,6 +818,7 @@ function createMainWindow(): void {
 	// (html.is-electron-mac's padding-left, -webkit-app-region drag on the bar).
 	baseWindow = new BaseWindow({
 		title: 'RetainNote',
+		icon: windowIcon(),
 		width: saved?.width ?? 1440,
 		height: saved?.height ?? 900,
 		minWidth: 820,
