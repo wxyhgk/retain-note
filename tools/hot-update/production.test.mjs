@@ -77,6 +77,19 @@ test('signed production update preserves editor and draft, rejects broken render
 	page.on('console', (entry) => { if (entry.text().includes('[updates]')) log.push(entry.text().slice(0, 260)); });
 	await page.addInitScript(() => { window.RETAINNOTE_AUTOSAVE_DELAY = 600_000; });
 	await page.goto(url + 'retainnote?article=retainnote-fixture');
+	await expect(page).toHaveTitle('RetainNote');
+	const workspace = page.locator('#workspace-menu');
+	await expect(workspace).toHaveText('RetainNote');
+	await expect.poll(() => workspace.locator('img').evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
+	const manifest = await page.request.get(url + 'retainnote.webmanifest');
+	assert.equal(manifest.headers()['content-type'], 'application/manifest+json');
+	const { name, icons } = await manifest.json();
+	assert.equal(name, 'RetainNote');
+	for (const { src, type } of [...icons, { src: '/favicon.ico', type: 'image/x-icon' }, { src: '/favicon.svg', type: 'image/svg+xml' }]) {
+		const response = await page.request.head(new URL(src, url).href);
+		assert.equal(response.status(), 200, src);
+		assert.equal(response.headers()['content-type'], type, src);
+	}
 	const editor = page.locator('#crepe-editor .milkdown .ProseMirror').first();
 	await expect(editor).toBeVisible({ timeout: 14_000 }).catch(async (error) => {
 		console.warn(log.join('').slice(-750), (await page.locator('body').innerText()).slice(-350));
