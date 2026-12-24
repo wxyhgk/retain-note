@@ -5,7 +5,7 @@ RetainNote 现在能做什么，按区域分文件，一条条列到用户能点
 | 文件 | 区域 |
 |---|---|
 | [editor.md](editor.md) | 编辑器：打字、块、公式、表格、代码、图片、复制粘贴、拖动、查找、快捷键 |
-| [ai-panel.md](ai-panel.md) | AI 面板：输入框、对话显示、单独追问、对话历史、AI 窗口、文章里的「问 AI」 |
+| [ai-panel.md](ai-panel.md) | AI 问答工作区、课题、对话分屏、辅助面板、输入框、对话显示、单独追问、对话历史、AI 窗口、文章里的「问 AI」 |
 | [ai-setup.md](ai-setup.md) | 接 AI：各家 AI、账号和模型、接入更多 AI、识别图片、给 AI 用的命令和 MCP |
 | [workspace.md](workspace.md) | 页面和工作区：页面树、侧栏、⌘K、模板、导入导出、Notion、文件、终端、窗口、设置、Mac 应用 |
 | [plugins.md](plugins.md) | 插件块：化学（分子、结构编辑、RetainMol、xtb、CREST、量化）、计算任务、数据库、小程序、视频、书签、能量图…… |

@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-import { Box, Brain, Check, ChevronDown, Plus, Search, Star } from 'lucide-react';
+import { Box, Brain, Check, ChevronDown, Plus, Search, ShieldAlert, ShieldCheck, Star } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
@@ -29,12 +29,23 @@ const OPTION_NAMES: Record<string, string> = {
 	'agent-full-access': t('完全访问（不再问）'),
 };
 
+// Keep the explanatory text in the menu and in the accessible label, even when the control is icon-only.
+const MODE_LABELS: Record<string, string> = {
+	acceptEdits: t('自动改文件'),
+	auto: t('自动'),
+	bypassPermissions: t('全部允许'),
+	'read-only': t('只读'),
+	'workspace-write': t('可改文件夹'),
+	agent: t('自动'),
+	'agent-full-access': t('完全访问'),
+};
+
 type Choice = { value: string; name: string; description?: string | null };
 
 const choicesOf = (option: ConversationOption | undefined): Choice[] => (option?.options ?? []).flatMap((entry) => ('options' in entry ? entry.options : [entry]));
 
 /**
- * How hard it thinks (the conversation's thought_level option), as OpenChamber's variant control: its icon, a slash,
+ * How hard it thinks (the conversation's thought_level option), as OpenChamber's variant control: its icon and
  * the level (the higher ones in amber and red); a level chosen from a menu, Shift+Tab the next.
  */
 // From OpenChamber: packages/ui/src/components/chat/ModelControls.tsx renderVariantSelector (adapted).
@@ -50,9 +61,6 @@ export function EffortMenu({ option, onChange }: { option: ConversationOption; o
 			<DropdownMenuTrigger asChild>
 				<button type="button" className="ai-effort" data-level={tone} title={t('{label}（Shift+Tab 换）', { label })} aria-label={label}>
 					<Brain aria-hidden />
-					<span className="ai-effort-slash" aria-hidden>
-						/
-					</span>
 					<span className="ai-effort-level" aria-hidden>
 						{choices[at] ? named(choices[at]) : ''}
 					</span>
@@ -285,6 +293,7 @@ export function ModelMenu({ state, actions }: { state: PanelState; actions: Pane
 				<button type="button" className="ai-model" aria-label={t('模型：{name}', { name: label })} title={agent ? (conversation?.service ? t('{model} · {service}（{agent} 运行）', { model: current ? modelName(current) : label, agent: agent.name, service: conversation.service }) : t('{model}（{agent} 运行）', { model: current ? modelName(current) : label, agent: agent.name })) : label}>
 					<Logo vendor={shownVendor} />
 					<span className="ai-model-label">{label}</span>
+					<ChevronDown className="ai-model-chevron" aria-hidden />
 				</button>
 			</PopoverTrigger>
 			{/* Gone at once when closed (no fading out): while it faded it still took Esc, which then did not stop the AI. */}
@@ -363,23 +372,7 @@ export function ModelMenu({ state, actions }: { state: PanelState; actions: Pane
 						<span>{t('新对话使用 OS 命令沙盒')}</span>
 						<Switch checked={state.shellSandbox} onCheckedChange={actions.setShellSandbox} aria-label={t('新对话使用 OS 命令沙盒')} />
 					</label>}
-					{mode && (
-						<FootMenu label={t('权限')} value={OPTION_NAMES[String(mode.currentValue)] ?? choicesOf(mode).find((choice) => choice.value === String(mode.currentValue))?.name ?? ''}>
-							<DropdownMenuRadioGroup
-								value={String(mode.currentValue)}
-								onValueChange={(value) => {
-									setOpen(false);
-									actions.setOption(mode.id, value);
-								}}
-							>
-								{choicesOf(mode).map((choice) => (
-									<DropdownMenuRadioItem key={choice.value} value={choice.value} className="ai-menu-item">
-										{OPTION_NAMES[choice.value] ?? choice.name}
-									</DropdownMenuRadioItem>
-								))}
-							</DropdownMenuRadioGroup>
-						</FootMenu>
-					)}
+					{mode && <PermissionMenu mode={mode} actions={actions} closePicker={() => setOpen(false)} />}
 				</div>
 			</PopoverContent>
 		</Popover>
@@ -389,19 +382,41 @@ export function ModelMenu({ state, actions }: { state: PanelState; actions: Pane
 /** An AI's own setting as its tab says it, short: Claude's account, what Codex, pi are set up with, OpenCode's free models. */
 const ownShort = (kind: string, name: string): string => ({ claude: t('Claude 账号'), codex: t('Codex 自带'), pi: t('pi 自带'), opencode: t('OpenCode 免费') })[kind] ?? name;
 
-/** One of the picker's foot: what it is and what it is now, its choices in a menu over it. */
-function FootMenu({ label, value, disabled = false, children }: { label: string; value: string; disabled?: boolean; children: ReactNode }) {
+/** Both entry points use the current conversation's advertised modes and the same change action. */
+export function PermissionMenu({ mode, actions, closePicker }: { mode: ConversationOption; actions: PanelActions; closePicker?(): void }) {
+	const choices = choicesOf(mode);
+	const current = String(mode.currentValue);
+	const value = OPTION_NAMES[current] ?? choices.find((choice) => choice.value === current)?.name ?? current;
+	const label = t('权限：{value}', { value });
+	const full = current === 'bypassPermissions' || current === 'agent-full-access';
 	return (
 		<DropdownMenu>
 			<DropdownMenuTrigger asChild>
-				<button type="button" className="ai-picker-foot-item" disabled={disabled} aria-label={t('{label}：{value}', { label, value })}>
-					<span className="ai-picker-foot-label">{label}</span>
-					<span className="ai-picker-foot-value">{value}</span>
-					<ChevronDown aria-hidden />
-				</button>
+				{closePicker ? (
+					<button type="button" className="ai-picker-foot-item" aria-label={label}>
+						<span className="ai-picker-foot-label">{t('权限')}</span>
+						<span className="ai-picker-foot-value">{value}</span>
+						<ChevronDown aria-hidden />
+					</button>
+				) : (
+					<button type="button" className="ai-mode" aria-label={label} title={label} data-unrestricted={full || undefined}>
+						{full ? <ShieldAlert aria-hidden /> : <ShieldCheck aria-hidden />}
+						<span>{MODE_LABELS[current] ?? value}</span>
+					</button>
+				)}
 			</DropdownMenuTrigger>
-			<DropdownMenuContent side="top" align="start" className="ai-menu w-56">
-				{children}
+			<DropdownMenuContent side="top" align={closePicker ? 'start' : 'end'} className="ai-menu w-56">
+				<DropdownMenuLabel>{t('权限')}</DropdownMenuLabel>
+				<DropdownMenuRadioGroup value={current} onValueChange={(value) => {
+					closePicker?.();
+					actions.setOption(mode.id, value);
+				}}>
+					{choices.map((choice) => (
+						<DropdownMenuRadioItem key={choice.value} value={choice.value} className="ai-menu-item">
+							{OPTION_NAMES[choice.value] ?? choice.name}
+						</DropdownMenuRadioItem>
+					))}
+				</DropdownMenuRadioGroup>
 			</DropdownMenuContent>
 		</DropdownMenu>
 	);

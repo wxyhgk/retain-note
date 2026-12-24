@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Gift, KeyRound, RotateCw, Sparkles, UserRound, type LucideIcon } from 'lucide-react';
+import { ArrowUpRight, BookOpenText, Gift, KeyRound, RotateCw, Sparkles, UserRound, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { deepseekAccount, makeWelcomeIdeas, opencodeStatus, servicesFor, useOpenCode, welcomeIdeas, type WelcomeIdea } from '../../api/conversations';
@@ -18,8 +18,7 @@ import { SlotItems } from '../../slots/Slot';
  * short: a greeting of the time of day; when the AI chosen cannot answer yet (pi with no key for its service, DeepSeek
  * not signed in), the ways to connect one; else three or four lines of what to ask, made for the author from their own
  * notes (server/ai/welcome-suggestions.mjs: the day's, and the open page's), each putting its whole sentence in the
- * input to finish and send, ↻ for others; the AIs there are, one click from another (the one in use named, the others
- * by their logo).
+ * input to finish and send. The agent selector sits with the greeting, the refresh action with the suggestions.
  */
 
 /**
@@ -69,9 +68,14 @@ function Card({ icon: Icon, title, hint, onClick, badge, ...attrs }: { icon: Luc
 	);
 }
 
-/** The AIs there are, as codeg's pills: the one in use with its name, the others by their logo, one click to it. */
+/** The active AI's mark doubles as its choice, with the others one click away. */
 function AgentPills({ agents, agent, choose }: { agents: Array<{ id: string; name: string }>; agent: string; choose(id: string): void }) {
-	if (agents.length < 2) return null;
+	if (agents.length < 2) return (
+		<span className="ai-welcome-mark">
+			<AgentLogo id={agent} name={agents[0]?.name ?? agent} />
+			{agents[0]?.name ?? agent}
+		</span>
+	);
 	return (
 		<div className="ai-welcome-agents" role="radiogroup" aria-label={t('用哪个 AI')}>
 			{agents.map((entry) => {
@@ -84,7 +88,7 @@ function AgentPills({ agents, agent, choose }: { agents: Array<{ id: string; nam
 						aria-checked={on}
 						aria-label={entry.name}
 						title={on ? t('现在用的是 {name}', { name: entry.name }) : t('换成 {name}', { name: entry.name })}
-						className={`ai-welcome-agent${on ? ' is-on' : ''}`}
+						className={`ai-welcome-agent${on ? ' is-on ai-welcome-mark' : ''}`}
 						onClick={() => !on && choose(entry.id)}
 					>
 						<AgentLogo id={entry.id} name={entry.name} />
@@ -176,27 +180,29 @@ function useIdeas(agent: string, page: string, on: boolean) {
 	return { ideas, making, again: () => make(++latest.current, true) };
 }
 
-/**
- * What to ask, as cards two by two (the author's call): a click puts its whole sentence in the input, not sent; ↻ 换一批
- * under them, others in their place (spinning while they are made).
- */
+/** A click puts the whole suggestion into the draft. The mark distinguishes page-specific suggestions. */
 function Ideas({ ideas, making, ask, again }: { ideas: WelcomeIdea[]; making: boolean; ask(text: string): void; again(): void }) {
 	if (!ideas.length) return null;
 	return (
 		<div className="ai-welcome-ideas-box">
+			<div className="ai-ideas-heading">
+				<span>{t('可以这样问')}</span>
+				<button type="button" className={`ai-welcome-again${making ? ' is-making' : ''}`} aria-label={t('换一批')} title={t('换一批')} disabled={making} onClick={again}>
+					<RotateCw aria-hidden />
+					<span>{t('换一批')}</span>
+				</button>
+			</div>
 			<ul className="ai-welcome-ideas" aria-label={t('可以这样问')} aria-busy={making}>
 				{ideas.map((idea) => (
 					<li key={`${idea.from}:${idea.label}`} className="ai-welcome-idea-row">
 						<button type="button" className="ai-welcome-idea" data-source={idea.source} title={plainly(idea.prompt)} onClick={() => ask(idea.prompt)}>
-							{idea.label}
+							{idea.from === 'page' ? <BookOpenText aria-hidden /> : <Sparkles aria-hidden />}
+							<span>{idea.label}</span>
+							<ArrowUpRight aria-hidden />
 						</button>
 					</li>
 				))}
 			</ul>
-			<button type="button" className={`ai-welcome-again${making ? ' is-making' : ''}`} aria-label={t('换一批')} title={t('换一批')} disabled={making} onClick={again}>
-				<RotateCw aria-hidden />
-				<span>{t('换一批')}</span>
-			</button>
 		</div>
 	);
 }
@@ -207,18 +213,15 @@ export function Welcome({ agent, agents, page: given = '', ask, choose, takeUp }
 	const connected = useConnected(agent);
 	const page = usePage(given);
 	const { ideas, making, again } = useIdeas(agent, page, connected === true);
-	const named = agents.find((entry) => entry.id === agent);
 	return (
-		// OpenChamber's empty chat (ChatEmptyState.tsx: in the middle, its logo over a line, `gap-6`) with its draft's
-		// heading (`text-2xl font-normal`) and preset chips: here the AI's own logo, in its colours.
 		<div className="ai-welcome">
 			<div className="ai-welcome-hero">
-				<span className="ai-welcome-mark" aria-hidden>
-					<AgentLogo id={agent} name={named?.name ?? agent} />
-				</span>
+				<div className="ai-welcome-intro">
+					<h2 className="ai-welcome-title">{greeting()}</h2>
+					<AgentPills agents={agents} agent={agent} choose={choose} />
+				</div>
 				<Mascot />
 			</div>
-			<h2 className="ai-welcome-title">{greeting()}</h2>
 			{connected === false ? (
 				<>
 					<p className="ai-welcome-lead">{t('先连上一个 AI，它才能回答你。选一种：')}</p>
@@ -240,7 +243,6 @@ export function Welcome({ agent, agents, page: given = '', ask, choose, takeUp }
 			) : (
 				<Ideas ideas={ideas} making={making} ask={ask} again={again} />
 			)}
-			<AgentPills agents={agents} agent={agent} choose={choose} />
 		</div>
 	);
 }

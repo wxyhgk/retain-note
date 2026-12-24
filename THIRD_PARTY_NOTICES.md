@@ -748,6 +748,8 @@ emoji 选择器用 npm 包 emoji-mart 5.6.0 和 @emoji-mart/data 1.2.1（<https:
 | 工作表内嵌图表 | `shared/xlsx-preview.ts`、`shared/xlsx-read.ts`、`shared/artifact-sheet.ts`、`renderer/src/features/files/sheet-viewer.tsx` |
 | 终端解析确认、命令标记与跳转 | `terminal-host/flow.ts`、`renderer/src/features/terminal/xterm-registry.ts`、`renderer/src/features/terminal/shell-integration.ts`、`shared/terminal-keys.ts` |
 
+AI 问答工作区参考同一版 Kettu 的 `features/sidebar/activity-sidebar.tsx`、`features/session/session-view.tsx`、`features/shell/side-panel-area.tsx` 和 `features/split/split-view.tsx` 的交互方式。导航、消息、辅助面板和分屏均以 RetainNote 原有组件及本地接口实现，未引入 affectUI。
+
 ## OpenChamber
 
 <https://github.com/openchamber/openchamber>（2026-12-07 的 main，`90d5c41`），MIT License，Copyright (c) 2025 Bohdan Triapitsyn。AI 部分（左栏的对话列表、面板里的对话、输入框和上方的卡片、面板顶栏）照它的 `packages/ui/src/components/session`、`components/chat` 画（2026-12-08，作者：「前端的 AI 部分直接抄 … openchamber」）：搬它组件的结构、Tailwind 类（换成 RetainNote 的 CSS 和颜色）、交互和小的纯函数，数据仍是 RetainNote 自己的（`@blog/agent-protocol/conversation.ts`），没有搬它的 OpenCode 客户端、store 和服务器。图标是 lucide 里最接近的。旁边写着 `From OpenChamber: packages/ui/src/<路径>`。

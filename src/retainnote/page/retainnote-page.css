@@ -31,6 +31,27 @@ body.retainnote-body { height: 100vh; overflow: hidden; font-size: 16px; }
 .retainnote-shell.sidebar-collapsed .article-sidebar { opacity: 0; pointer-events: none; }
 .chat-view { display: flex; flex: 1; min-height: 0; flex-direction: column; background: var(--surface); }
 .chat-view[hidden] { display: none; }
+.chat-view[data-split]:not([hidden]) { display: grid; min-width: 0; grid-template: minmax(0, 1fr) / var(--split-primary, 1fr) 7px minmax(0, 1fr); }
+.chat-view[data-split] > .ai-pane { min-width: 0; grid-area: 1 / 1; }
+.chat-view[data-split] > .ai-pane .ai-column-grips { display: none; }
+.chat-split-frame { width: 100%; height: 100%; min-width: 0; min-height: 0; border: 0; grid-area: 1 / 3; color-scheme: light dark; }
+.chat-split-edge { grid-area: 1 / 2; display: grid; place-items: stretch center; cursor: col-resize; touch-action: none; }
+.chat-split-edge::after { content: ''; width: 1px; background: var(--retainnote-line); }
+.is-splitting .chat-split-edge::after, .chat-split-edge:is(:hover, :focus-visible)::after { width: 3px; background: var(--retainnote-select-edge); }
+.chat-view:is(.is-splitting, .is-dragging-chat) iframe { pointer-events: none; }
+.chat-split-tabs { display: none; }
+.chat-view[data-split][data-stacked]:not([hidden]) { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
+.chat-view[data-stacked] .chat-split-tabs { display: flex; gap: 4px; margin: 4px 12px; padding: 3px; border-radius: var(--retainnote-radius-md); background: var(--retainnote-hover); }
+.chat-split-tabs button { flex: 1; padding: 5px; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); cursor: pointer; font-size: var(--retainnote-fs-ui); }
+.chat-split-tabs button[aria-pressed='true'] { background: var(--surface); color: rgb(var(--gray-dark)); box-shadow: 0 1px 3px rgb(0 0 0 / 8%); }
+.chat-view[data-split][data-stacked] > :is(.ai-pane, .chat-split-frame) { grid-area: 2 / 1; }
+.chat-view[data-stacked] > .chat-split-edge, .chat-view[data-stacked][data-secondary] > .ai-pane, .chat-view[data-stacked]:not([data-secondary]) > .chat-split-frame { display: none; }
+.chat-view[data-split-drop] { position: relative; }
+.chat-view[data-split-drop]::after {
+	content: attr(data-split-drop); position: absolute; z-index: 30; inset: 8px 8px 8px 50%; display: grid; place-items: center; pointer-events: none;
+	border: 1px dashed var(--retainnote-select-edge); border-radius: var(--retainnote-radius-lg); background: color-mix(in oklab, var(--surface) 86%, transparent);
+	color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-ui); font-weight: 600;
+}
 .chat-manager { display: flex; flex: 1; min-width: 0; min-height: 0; background: var(--surface); }
 .chat-manager[hidden] { display: none; }
 .workspace-main { display: flex; min-height: 0; flex-direction: column; }
@@ -634,18 +655,3 @@ html[data-theme='dark'] .crepe-host .milkdown .ProseMirror hr { border-top-color
 .terminal-ask { position: absolute; right: 16px; z-index: 5; height: 24px; padding: 0 10px; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: var(--retainnote-radius-sm); background: #2a2e36; color: #e6e8ec; font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); }
 .terminal-ask:hover { background: #3a3f49; }
 .terminal-ask[hidden] { display: none; }
-
-/* A note beside the conversation (AI 问答, wiring/note-beside-chat.ts): the conversation at the left, the article open in
-   a column at the right (as Notion's side peek), the bar over both; its left edge dragged, ⤢ and × at its top right. */
-.retainnote-shell[data-view='chat'][data-note-beside] .workspace-main { display: grid; grid-template-columns: minmax(0, 1fr) var(--note-beside-width, 50%); grid-template-rows: minmax(0, 1fr); }
-.retainnote-shell[data-view='chat'][data-note-beside] .workspace-main > :is(.chat-view, .chat-manager) { grid-column: 1; grid-row: 1; min-width: 0; }
-.retainnote-shell[data-view='chat'][data-note-beside] .article-columns { display: flex; grid-column: 2; grid-row: 1; border-left: 1px solid var(--retainnote-line); }
-.retainnote-shell[data-view='chat'][data-note-beside] .editor-panel { display: flex; --retainnote-editor-padding: clamp(28px, 7%, 56px); }
-/* The column beside an article (在旁边打开) not in it: one column here. */
-.retainnote-shell[data-view='chat'][data-note-beside] .article-columns > :not(.editor-panel, .note-beside-bar, .note-beside-edge) { display: none; }
-.note-beside-bar, .note-beside-edge { display: none; }
-.retainnote-shell[data-view='chat'][data-note-beside] .note-beside-bar { position: absolute; top: 6px; right: 8px; z-index: 14; display: flex; gap: 2px; padding: 2px; border-radius: var(--retainnote-radius-md); background: var(--surface); }
-.note-beside-bar button { display: grid; width: 28px; height: 28px; place-items: center; padding: 0; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray-dark)); cursor: pointer; }
-.note-beside-bar button:hover { background: var(--retainnote-hover); color: rgb(var(--black)); }
-.retainnote-shell[data-view='chat'][data-note-beside] .note-beside-edge { position: absolute; top: 0; bottom: 0; left: -3px; z-index: 14; display: block; width: 6px; cursor: col-resize; touch-action: none; }
-.note-beside-edge:hover, .article-columns.is-resizing .note-beside-edge { background: var(--retainnote-select-edge); }

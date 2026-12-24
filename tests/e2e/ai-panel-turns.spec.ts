@@ -1,3 +1,6 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { expect, test, type Page } from '@playwright/test';
 
 import { richConversation } from './long-chat.ts';
@@ -50,7 +53,18 @@ test('a turn: its clock while it goes; done, its capsule (执行过程 · how ma
 	const label = reply.locator('.activity-capsule-label');
 	await expect(label).toHaveText('执行过程');
 	await expect(reply.locator('.activity-capsule-summary')).toHaveText('2 步');
-	await expect(reply.locator('.activity-capsule-time')).toHaveText(' · 3 秒');
+	// The fake waits 3.2 s, but streaming and scheduling can take this turn into another second.
+	const id = await page.evaluate(() => localStorage.getItem('retainnote.ai.conversation'));
+	const record = join(`${process.env.RETAINNOTE_BLOG_DIR}-chats`, id ?? '', 'ai', 'conversation.json');
+	const savedSeconds = () => {
+		if (!existsSync(record)) return 0;
+		const { items } = JSON.parse(readFileSync(record, 'utf8')) as { items: Array<{ kind: string; turn?: { startedAt: number; endedAt?: number } }> };
+		const turn = items.find((item) => item.kind === 'user')?.turn;
+		return turn?.endedAt ? Math.floor((turn.endedAt - turn.startedAt) / 1000) : 0;
+	};
+	await expect.poll(savedSeconds).toBeGreaterThanOrEqual(3);
+	const seconds = savedSeconds();
+	await expect(reply.locator('.activity-capsule-time')).toHaveText(` · ${seconds} 秒`);
 	await expect(label).toHaveAttribute('aria-expanded', 'false');
 	await expect(reply.locator('.activity-timeline')).toHaveCount(0);
 	await expect(answer).toBeVisible();
@@ -60,7 +74,7 @@ test('a turn: its clock while it goes; done, its capsule (执行过程 · how ma
 	const reads = reply.locator('.activity-item[data-kind="explore"]');
 	await expect(reads.locator('> .activity-head .activity-label')).toHaveText('查看2 个文件');
 	// Under its answer: who answered, how long (with steps: no rate), what it used.
-	await expect(answer.locator('.ai-answer-meta')).toHaveText('Claude · Small · 3秒');
+	await expect(answer.locator('.ai-answer-meta')).toHaveText(`Claude · Small · ${seconds}秒`);
 	const pill = answer.locator('.ai-usage-pill');
 	await expect(pill).toHaveText('12.4K');
 	await expect(pill).toHaveAttribute('aria-label', '消耗 12.4K');
@@ -106,7 +120,7 @@ test('a turn: its clock while it goes; done, its capsule (执行过程 · how ma
 	await page.reload();
 	await page.locator('#side-tab-ai').click();
 	await expect(pane(page).locator('.activity-capsule-summary')).toHaveText('2 步');
-	await expect(pane(page).locator('.activity-capsule-time')).toHaveText(' · 3 秒');
+	await expect(pane(page).locator('.activity-capsule-time')).toHaveText(` · ${seconds} 秒`);
 	await expect(pane(page).locator('.activity-capsule-label')).toHaveAttribute('aria-expanded', 'false');
 	await expect(pane(page).locator('.ai-switched')).toHaveText('换成了 Claude · Large');
 	await expect(pane(page).locator('.ai-answer', { hasText: '读完了' }).locator('.ai-usage-pill')).toHaveText('12.4K');

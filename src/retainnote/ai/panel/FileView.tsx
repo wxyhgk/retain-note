@@ -1,5 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 
+import { createPortal } from 'react-dom';
 import { AppWindow, ArrowLeft, Check, Copy, File, FileArchive, FileCode2, FileImage, FileSpreadsheet, FileText, Folder, FolderSearch, PanelLeftOpen, Presentation, TriangleAlert, X, type LucideIcon } from 'lucide-react';
 
 import { locale, t } from '@blog/i18n/index.mjs';
@@ -17,7 +18,7 @@ import { SheetView } from './SheetView';
 import { WordView } from './WordView';
 import { COPIED_FOR } from './copy-button';
 import { Diff, Markdown, useItems } from './item-base';
-import { backFileView, closeFileView, fileRoots, fileView, isOutside, openFileView, parseFileRef, shownPath, type FileLines, type FileRequest } from './file-view-state';
+import { backFileView, closeFileView, fileRoots, fileView, isOutside, openFileView, parseFileRef, shownPath, type FileLines, type FileRequest, type FileMode as Mode, type FilePlace } from './file-view-state';
 import type { PanelState } from './panel-state';
 
 /**
@@ -42,8 +43,6 @@ import type { PanelState } from './panel-state';
 const SIDE_BY_SIDE = 760;
 /** Past this many lines, the rest of a file is said, not drawn (the page would crawl). */
 const LINES_SHOWN = 20_000;
-
-type Mode = 'diff' | 'file' | 'drawn' | 'sheet' | 'preview';
 
 /** A CSV or TSV: shown as a table (its delimiter), or as its text. */
 const delimiterOf = (path: string): string | undefined => (/\.csv$/iu.test(path) ? ',' : /\.tsv$/iu.test(path) ? '\t' : undefined);
@@ -93,7 +92,7 @@ function useFileLinks(pane: HTMLElement, store: Store<PanelState>) {
 		const targetOf = (event: Event) => {
 			const target = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-file-path]') : null;
 			if (!target || target.closest('.ai-page-link, a[data-page]')) return null;
-			return pane.contains(target) || target.closest('.ai-aside') ? target : null;
+			return pane.contains(target) || fileView.get().dock?.target.contains(target) || target.closest('.ai-aside') ? target : null;
 		};
 		const go = async (target: HTMLElement) => {
 			const { conversation, items } = store.get();
@@ -173,7 +172,7 @@ function diffOf(item: Extract<ConversationItem, { kind: 'tool' }>, path: string,
 
 /** The file view, over the conversation or beside it; nothing while no file is asked. */
 export function FileView({ pane, store }: { pane: HTMLElement; store: Store<PanelState> }) {
-	const { stack } = useStore(fileView);
+	const { stack, dock, place } = useStore(fileView);
 	const roots = useFileRoots();
 	useFileLinks(pane, store);
 	const shown = stack.at(-1) ?? null;
@@ -186,7 +185,7 @@ export function FileView({ pane, store }: { pane: HTMLElement; store: Store<Pane
 			pane.classList.remove('has-file-view');
 			pane.style.paddingRight = '';
 		};
-		if (!shown) return clear();
+		if (!shown || dock) return clear();
 		const measure = () => {
 			const width = pane.clientWidth >= SIDE_BY_SIDE ? Math.round(Math.min(760, Math.max(380, pane.clientWidth * 0.46))) : null;
 			setSide(width);
@@ -200,28 +199,36 @@ export function FileView({ pane, store }: { pane: HTMLElement; store: Store<Pane
 			observer.disconnect();
 			clear();
 		};
-	}, [pane, Boolean(shown)]);
+	}, [pane, Boolean(shown), dock]);
 	// Another conversation shown: its files are not this one's.
 	const conversation = useSyncExternalStore(store.subscribe, () => store.get().conversation?.id ?? null);
 	useEffect(() => {
-		if (shown && (shown.askedIn ?? shown.conversation) !== conversation) closeFileView();
+		if (!fileView.get().dock && shown && (shown.askedIn ?? shown.conversation) !== conversation) closeFileView();
 	}, [conversation]);
 	if (!shown) return null;
-	return (
-		<section className={cn('ai-file-view', side ? 'is-side' : 'is-over')} style={side ? { width: side } : undefined} role="dialog" aria-label={t('查看文件')} data-file-view="">
-			<FileBody key={`${stack.length}:${shown.path}`} request={shown} depth={stack.length} roots={roots} />
+	const view = (
+		<section className={cn('ai-file-view', dock || side ? 'is-side' : 'is-over')} style={!dock && side ? { width: side } : undefined} role="dialog" aria-label={t('查看文件')} data-file-view="">
+			<FileBody key={`${shown.conversation}:${stack.length}:${shown.path}:${shown.lines?.from}:${shown.changes}:${Boolean(shown.diff)}`} request={shown} depth={stack.length} roots={roots} place={place} />
 		</section>
 	);
+	return dock ? createPortal(view, dock.target) : view;
 }
 
-const FileBody = memo(function FileBody({ request, depth, roots }: { request: FileRequest; depth: number; roots: ReturnType<typeof useFileRoots> }) {
+const FileBody = memo(function FileBody({ request, depth, roots, place }: { request: FileRequest; depth: number; roots: ReturnType<typeof useFileRoots>; place?: FilePlace }) {
 	const { actions } = useItems();
 	const [file, setFile] = useState<ChatFile | null>(null);
 	const [failed, setFailed] = useState<string | null>(null);
 	const [texts, setTexts] = useState<{ before: string; after: string } | null>(request.diff ? { before: request.diff.before, after: request.diff.after } : null);
 	const canDiff = Boolean(request.diff || request.changes);
 	const [changeRead, setChangeRead] = useState(false);
-	const [pickedMode, setMode] = useState<Mode | null>(null);
+	const [pickedMode, setMode] = useState<Mode | null>(place?.mode ?? null);
+	const body = useRef<HTMLDivElement>(null);
+	// After the contents (including line markers) have been laid out, return to the last scroll in this tab.
+	useLayoutEffect(() => {
+		if (!place || !body.current || (!file && !texts)) return;
+		if (place.top !== undefined) body.current.scrollTop = place.top;
+		if (place.left !== undefined) body.current.scrollLeft = place.left;
+	}, [file, texts, place]);
 	const [encoding, setEncoding] = useState<PreviewChoice>();
 	const [sheetEncoding, setSheetEncoding] = useState<PreviewEncoding>();
 	const root = useRef<HTMLDivElement>(null);
@@ -343,7 +350,10 @@ const FileBody = memo(function FileBody({ request, depth, roots }: { request: Fi
 					{modes.length > 1 && file?.kind !== 'folder' && (
 						<span className="ai-file-modes" role="tablist" aria-label={t('怎么看')}>
 							{modes.map((each) => (
-								<button key={each.mode} type="button" role="tab" aria-selected={mode === each.mode} className={cn('ai-file-mode', mode === each.mode && 'is-on')} onClick={() => setMode(each.mode)}>
+								<button key={each.mode} type="button" role="tab" aria-selected={mode === each.mode} className={cn('ai-file-mode', mode === each.mode && 'is-on')} onClick={() => {
+									if (place) place.mode = each.mode;
+									setMode(each.mode);
+								}}>
 									{each.label}
 								</button>
 							))}
@@ -371,7 +381,10 @@ const FileBody = memo(function FileBody({ request, depth, roots }: { request: Fi
 					{file && file.kind !== 'folder' && <span className="ai-file-size">{fileSize(file.size)}</span>}
 				</div>
 			)}
-			<div className={cn('ai-file-body', fills && !failed && 'is-fill')}>
+			<div ref={body} className={cn('ai-file-body', fills && !failed && 'is-fill')} onScroll={place ? event => {
+				place.top = event.currentTarget.scrollTop;
+				place.left = event.currentTarget.scrollLeft;
+			} : undefined}>
 				{mode === 'diff' ? (
 					texts ? (
 						<div className="ai-file-diff">

@@ -179,13 +179,26 @@ export function blocksNow() {
 	if (!started || !retainnotePlugins.get('blocks')) return [];
 	return retainnoteBlocks(retainnotePlugins);
 }
-export const blocksReady = (): Promise<void> => ready;
+// A split chat borrows the editor's preview renderers. It neither starts plugins twice nor
+// imports the parent's editor extensions into its own composer.
+export type ChatPreviews = {
+	ready: Promise<void>;
+	draw: typeof codeBlockPreview;
+	supports: typeof drawsLanguage;
+	observe: typeof observePluginBlocks;
+};
+let borrowed: ChatPreviews | undefined;
+export function useChatPreviews(previews: ChatPreviews): void {
+	borrowed = previews;
+}
+export const blocksReady = (): Promise<void> => borrowed?.ready ?? ready;
 
 /**
  * A code block in `language` drawn as the plugin that knows it draws it in the editor (an energy diagram, a molecule,
  * a widget's frame); null when none does, or before they have started.
  */
 export function codeBlockPreview(language: string, content: string, meta = ''): HTMLElement | null {
+	if (borrowed) return borrowed.draw(language, content, meta);
 	if (!started || !retainnotePlugins.get('blocks')) return null;
 	for (const block of retainnoteBlocks(retainnotePlugins)) {
 		const shown = block.codeBlock?.preview?.(language, content, meta);
@@ -196,6 +209,7 @@ export function codeBlockPreview(language: string, content: string, meta = ''): 
 
 /** Whether a plugin draws code blocks in `language` (its fence: ```widget, ```energy); false before they have started. */
 export function drawsLanguage(language: string): boolean {
+	if (borrowed) return borrowed.supports(language);
 	if (!started || !retainnotePlugins.get('blocks')) return false;
 	const wanted = language.toLowerCase();
 	return retainnoteBlocks(retainnotePlugins).some((block) => Boolean(block.codeBlock?.preview) && [block.fence].flat().some((fence) => String(fence).toLowerCase() === wanted));
@@ -206,6 +220,7 @@ export function drawsLanguage(language: string): boolean {
  * left there (a molecule's 3D view, a widget's frame); once they have started. Returns what stops them.
  */
 export async function observePluginBlocks(root: HTMLElement): Promise<() => void> {
+	if (borrowed) return borrowed.observe(root);
 	const stops = (await pluginBlocks()).flatMap((block) => (block.observe ? [block.observe(root)] : []));
 	return () => {
 		for (const stop of stops) stop();

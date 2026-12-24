@@ -6,6 +6,7 @@ import { ArrowDownToLine, Copy } from 'lucide-react';
 import { t } from '@blog/i18n/index.mjs';
 import { COPY_ICON, copyWords, isWhole, TableCopy, wholeOf } from '../ai-streamdown';
 import { checkCited } from '../cited-lines';
+import { indexOf, linkPageTitles, type PageRef } from '../ai-markdown';
 import { highlightCodeElement } from '../code-highlight';
 import { Drawing, drawsPicture } from '../drawings/Drawings';
 import { RETAINNOTE_MARKDOWN_DRAG_TYPE } from '../../files/article-files';
@@ -105,12 +106,14 @@ function takeCode(root: HTMLElement, live: { on: boolean }): void {
 }
 
 /** Links to articles no longer there (deleted since it was drawn) as their words; citations of lines not there, too. */
-function takeReferences(root: HTMLElement, pages: { slug: string }[], live: { on: boolean }): void {
+function takeReferences(root: HTMLElement, pages: PageRef[], live: { on: boolean }): void {
 	if (pages.length) {
-		const slugs = new Set(pages.map((page) => page.slug));
+		const index = indexOf(pages);
 		for (const link of root.querySelectorAll<HTMLElement>('a.ai-page-link[data-page]')) {
-			if (!slugs.has(link.dataset.page!)) link.replaceWith(link.querySelector('.ai-page-title')?.textContent ?? link.textContent ?? '');
+			if (!index.bySlug.has(link.dataset.page!)) link.replaceWith(link.querySelector('.ai-page-title')?.textContent ?? link.textContent ?? '');
 		}
+		// A newly created note may be newer than the server renderer's cached page index.
+		if (root.textContent?.includes('《')) linkPageTitles(root, index);
 	}
 	for (const chip of root.querySelectorAll<HTMLElement>('a.ai-cite[data-cite]')) {
 		const { cite = '', from, to, title, written } = chip.dataset;

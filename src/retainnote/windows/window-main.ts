@@ -7,6 +7,8 @@ import { appServer, keepNote, listMiniApps, reportAppError } from '../api/client
 import { packageFrame } from '../panels/package-frame';
 import { trackAppView } from '../api/apps';
 import { createAiPanel } from '../ai/ai-panel';
+import type { SplitFrame } from '../wiring/chat-split';
+import { useChatPreviews } from '../plugins';
 import { startWindowMods } from './window-mods';
 import type { ArticleRef, NoteSelection } from '../ai/panel/panel-types';
 import { layoutMenu, type Layout } from '../common/layout-menu';
@@ -46,6 +48,24 @@ followDrafts();
 const asked = new URLSearchParams(location.search);
 const appId = asked.get('app');
 if (appId) void appWindow(appId, asked.get('at') ?? '');
+else if (asked.has('ai') && asked.has('split')) {
+	const frame = window.frameElement as SplitFrame | null;
+	frame?.connectChat?.((host, previews) => {
+		useChatPreviews(previews);
+		// The block styles belong to the same plugin registry as the borrowed renderers.
+		void previews.ready.then(() => {
+			for (const style of frame.ownerDocument.head.querySelectorAll('style[data-plugin-style], style[data-plugin-theme]')) {
+				document.head.append(style.cloneNode(true));
+			}
+		});
+		const pane = document.createElement('section');
+		pane.className = 'ai-pane';
+		body.append(pane);
+		const panel = createAiPanel(pane, host);
+		provideModels(panel.models);
+		return panel;
+	});
+}
 else if (asked.has('ai')) aiWindow();
 else body.append(note(t('不知道要打开什么')));
 

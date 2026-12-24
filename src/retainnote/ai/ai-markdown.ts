@@ -185,6 +185,11 @@ function linkPages(fragment: DocumentFragment, index: PageIndex): void {
 		const page = code.closest('a') ? null : pageOfCode((code.textContent ?? '').trim(), index);
 		if (page) code.replaceWith(pageLink(page, code.cloneNode(true)));
 	}
+	linkPageTitles(fragment, index);
+}
+
+/** Apply the current notebook's titles to plain text, leaving existing links and code alone. */
+export function linkPageTitles(fragment: DocumentFragment | HTMLElement, index: PageIndex): void {
 	const walker = document.createTreeWalker(fragment, NodeFilter.SHOW_TEXT, {
 		acceptNode: (node) => (node.parentElement?.closest('a, code, pre, .ai-math, .ai-math-display, .ai-preview') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
 	});

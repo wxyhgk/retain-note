@@ -43,7 +43,7 @@ function clean(): void {
 }
 
 const column = (page: Page) => page.locator('#chat-list');
-const row = (page: Page, id: string) => column(page).locator(`.chat-row[data-chat="${id}"]`);
+const row = (page: Page, id: string) => column(page).locator(`.chat-row[data-chat="${id}"] .chat-row-box`);
 const chosenInColumn = (page: Page) => column(page).locator('[data-selected]');
 const manager = (page: Page) => page.locator('#chat-manager');
 const list = (page: Page) => page.locator('#cm-list');
@@ -128,7 +128,7 @@ export function multiselectTests(): void {
 		await expect(chosenInColumn(page)).toHaveCount(3);
 		await row(page, b).click({ modifiers: ['ControlOrMeta'] });
 		await row(page, d).click({ modifiers: ['ControlOrMeta'] });
-		await expect.poll(() => chosenInColumn(page).evaluateAll((rows) => rows.map((each) => (each as HTMLElement).dataset.chat))).toEqual([a, c, d]);
+		await expect.poll(() => chosenInColumn(page).evaluateAll((rows) => rows.map((each) => each.closest<HTMLElement>('[data-chat]')?.dataset.chat))).toEqual([a, c, d]);
 		// Still 甲 shown: choosing opened nothing.
 		await expect(row(page, a)).toHaveAttribute('aria-current', 'true');
 

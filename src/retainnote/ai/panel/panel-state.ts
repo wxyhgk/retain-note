@@ -314,13 +314,17 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		return loading;
 	}
 
+	function preferredAgent(known: Awaited<ReturnType<ConversationApi['listConversations']>>): string {
+		const chosen = remembered(AGENT_KEY);
+		return known.agents.find(({ id }) => id === chosen)?.id ?? known.agents.find(({ id }) => id === known.default)?.id ?? known.agents[0]?.id ?? '';
+	}
+
 	async function read(): Promise<void> {
 		try {
 			const known = await api.listConversations();
-			const chosen = remembered(AGENT_KEY);
 			const agents = known.agents;
 			set({ agentModels: modelsByAgent(known.conversations) });
-			set({ agents, agent: agents.some((agent) => agent.id === chosen) ? chosen! : agents.some((agent) => agent.id === known.default) ? known.default : (agents[0]?.id ?? '') });
+			set({ agents, agent: preferredAgent(known) });
 			if (!agents.length) {
 				say(t('没有能在面板里用的 AI'));
 				return;
@@ -432,7 +436,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		if (next && ahead?.id === next.id) ahead.stop();
 		const seen = next && !fresh ? recent.get(next.id) : undefined;
 		set({ conversation: next, starting: false, queued: queue?.queued ?? [], queueHeld: queue?.queueHeld ?? false, items: seen?.items ?? [], opening: next && !fresh ? next.id : null, asides: seen?.asides ?? [], aside: null, jumpToItem: null, delegations: seen?.delegations ?? [], comparing: null, delegationSteps: {}, retrying: [] });
-		remember(CONVERSATION_KEY, next?.id ?? null);
+		if (!host.split) remember(CONVERSATION_KEY, next?.id ?? null);
 		if (next) host.followed?.(next.id);
 		sessionSaid();
 		if (next) unfollow = api.followConversation(next.id, (event) => {
@@ -933,13 +937,12 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 	 * 定时任务: a new task's AI and model those of the panel now (the conversation shown's model, if it is with that AI); a
 	 * run's conversation shown here.
 	 */
-	function scheduledTasks(): void {
-		const { agent, agents, conversation } = get();
+	function scheduledTasks(open: (id: string) => void = showFound, { agent, agents, conversation }: Pick<PanelState, 'agent' | 'agents' | 'conversation'> = get()): void {
 		const chosen = chosenAI(services.storage);
 		const model = conversation?.agent.id === agent ? conversation.configOptions.find((option) => option.category === 'model' && option.type === 'select') : undefined;
 		const models = (model?.options ?? []).flatMap((entry) => ('options' in entry ? entry.options : [entry])).map((choice) => ({ value: choice.value, name: choice.name }));
 		services.scheduledTasks({
-			open: showFound,
+			open,
 			chosen: { agent, options: { ...(chosen.agent === agent ? chosen.options : {}), ...(model ? { model: String(model.currentValue) } : {}) } },
 			agents: agents.map(({ id, name }) => ({ id, name })),
 			models,
@@ -1124,6 +1127,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		}
 	}
 	const actions = {
+		split: host.split,
 		recoverOverflow,
 		say,
 		/** ⚙: 设置 › AI. */
@@ -1653,7 +1657,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 				const found: MenuItem[] = [
 					{ label: t('搜索对话…'), action: search },
 					...(host.manageChats ? [{ label: t('对话管理…'), hint: '⌘⇧O', action: () => host.manageChats?.() }] : []),
-					{ label: t('定时任务…'), action: scheduledTasks },
+					{ label: t('定时任务…'), action: () => scheduledTasks() },
 					{ label: t('导入其他 AI 的对话…'), action: importOthers },
 					'separator',
 				];
@@ -1704,6 +1708,16 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 
 	/** What the RetainNote around it asks of the panel. */
 	const panel = {
+		/** The sidebar can open 定时任务 before the panel has ever been shown. Avoid starting a conversation just to list the AIs. */
+		async openAutomations(open: (id: string) => void): Promise<void> {
+			if (get().agents.length) return scheduledTasks(open);
+			try {
+				const known = await api.listConversations();
+				scheduledTasks(open, { agent: preferredAgent(known), agents: known.agents, conversation: null });
+			} catch (error) {
+				host.toast(error instanceof Error ? error.message : t('读不到 AI 列表'));
+			}
+		},
 		/** The conversation `id` named anew (in the left column): its name here too. */
 		renamed(id: string, title: string): void {
 			const shown = get().conversation;

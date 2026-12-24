@@ -58,7 +58,7 @@ const folderRow = (page: Page, name: string) => list(page).locator('.chat-folder
 /** A conversation shown in the column, by its whole title (another file's 「代码 乙问题」 is not 「乙」). */
 const chatRow = (page: Page, title: string) => list(page).locator('.chat-row', { has: page.locator('.chat-row-title', { hasText: new RegExp(`^${title}$`, 'u') }) });
 /** The made-up conversations shown (others the tests' server may hold from other files left out). */
-const seeded = (page: Page) => list(page).locator(`.chat-row[data-chat^="${SEEDED}"]`);
+const seeded = (page: Page) => list(page).locator(`.chat-row[data-chat^="${SEEDED}"][data-chat$="-${round}"]`);
 const head = (page: Page, which: string) => list(page).locator(`[data-head="${which}"]`);
 
 const manager = (page: Page) => page.locator('#chat-manager');
@@ -119,7 +119,9 @@ test('the column: 要你处理, 置顶, 最近 (the latest ten of the rest), eac
 	await openChats(page);
 	await expect(head(page, 'pinned')).toBeVisible();
 	await expect(folderRow(page, '常看的')).toHaveAttribute('data-pinned', 'true');
-	await expect(folderRow(page, '不置顶的')).toHaveCount(0);
+	await expect(head(page, 'topics')).toBeVisible();
+	await expect(folderRow(page, '不置顶的')).toHaveAttribute('data-section', 'topics');
+	await expect(folderRow(page, '不置顶的')).not.toHaveAttribute('data-pinned');
 	await expect(list(page).locator(`.chat-row[data-chat="${ids[5]}"]`)).toHaveCount(1);
 	// 最近: from every folder, but only ten, and not the pinned one again.
 	const recent = await list(page).locator('.chat-row').evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset.chat));
@@ -128,7 +130,7 @@ test('the column: 要你处理, 置顶, 最近 (the latest ten of the rest), eac
 	expect(await list(page).locator('.chat-row').count()).toBeLessThanOrEqual(11 + 2);
 	expect(recent).not.toContain(ids[13]);
 	await expect(page.locator('#open-chat-manager .chat-manager-count')).toHaveText(/\d+/u);
-	// No folders to go into, no path in the column any more.
+	// Folders open in place, without replacing the list by a breadcrumb path.
 	await expect(page.locator('.chat-crumbs')).toHaveCount(0);
 });
 

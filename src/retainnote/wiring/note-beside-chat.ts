@@ -1,123 +1,259 @@
-// A note beside the conversation (2026-12-04, the author: 「在 AI 对话里面点击笔记，不能在侧边栏打开，逻辑感觉很难受」): in
-// AI 问答, a note named in the conversation (a link in an answer, a chip, a citation of its lines) opened in a column at
-// the right, the conversation staying where it is — as Notion's side peek. It is the article open itself (its editor,
-// written in as in the middle), only laid out beside the conversation (retainnote-page.css, `data-note-beside`); ⤢ makes
-// it the page (the conversation back in the side), × closes it. The address says which (`?note=`), for a reload.
+// AI 问答 uses the existing editor, file viewer and terminal. Tabs own references to them, never a second editor or shell.
 import { t } from '@blog/i18n/index.mjs';
-import { keep, kept } from '../common/kept';
+import { fileView, type FileDock } from '../ai/panel/file-view-state';
+import { forget, keep, kept } from '../common/kept';
+import { mountToolBar } from './WorkbenchTools';
+import { closeTool, emptyTools, MIN_CHAT, MIN_TOOLS, openTool, readTools, saveTools, toolWidth, type Tools } from './workbench-tools-state';
 
-/** What the column needs of the RetainNote round it (wiring/ai-chat.ts). */
 export type NoteBesideParts = {
 	shell: HTMLElement;
-	/** The article opened (the one the editor shows). */
-	open(slug: string): Promise<void>;
-	/** The article open as the page (AI 问答 left). */
+	open(slug: string): Promise<boolean>;
+	pickNote(): Promise<string | null>;
+	title(slug: string): string;
 	showPage(): void;
+	lendTerminal(lent: boolean): void;
 };
 
-/** How wide the column is (px), kept in this browser; its narrowest, and the conversation's. */
-const KEPT = 'retainnote.note-beside';
-const NARROWEST = 340;
-const CHAT_NARROWEST = 360;
+const key = (id: string) => `retainnote.workbench-tools.${id}`;
 
-/** Lucide's maximize-2 and x, as the editor's own buttons draw theirs. */
-const svg = (paths: string) =>
-	`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
-const EXPAND_ICON = svg('<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" x2="14" y1="3" y2="10"/><line x1="3" x2="10" y1="21" y2="14"/>');
-const CLOSE_ICON = svg('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>');
-
-function button(className: string, label: string, icon: string, run: () => void): HTMLButtonElement {
-	const made = document.createElement('button');
-	made.type = 'button';
-	made.className = className;
-	made.title = label;
-	made.setAttribute('aria-label', label);
-	made.innerHTML = icon;
-	made.addEventListener('click', run);
-	return made;
-}
-
-export function createNoteBeside({ shell, open, showPage }: NoteBesideParts) {
+export function createNoteBeside({ shell, open, showPage, pickNote, title, lendTerminal }: NoteBesideParts) {
 	const main = shell.querySelector<HTMLElement>('.workspace-main')!;
 	const columns = shell.querySelector<HTMLElement>('.article-columns')!;
-
-	// Its buttons at its top right (⤢, ×), and its left edge dragged to make it wider or narrower.
 	const bar = document.createElement('div');
 	bar.className = 'note-beside-bar';
-	bar.append(button('note-beside-expand', t('整页打开'), EXPAND_ICON, () => expand()), button('note-beside-close', t('关闭'), CLOSE_ICON, () => close()));
+	const preview = document.createElement('div');
+	preview.className = 'workbench-file';
 	const edge = document.createElement('div');
 	edge.className = 'note-beside-edge';
+	edge.tabIndex = 0;
 	edge.setAttribute('role', 'separator');
 	edge.setAttribute('aria-orientation', 'vertical');
-	edge.setAttribute('aria-label', t('调整宽度'));
+	edge.setAttribute('aria-label', t('调整辅助面板宽度'));
 	edge.title = t('拖动调整宽度，双击恢复');
-	columns.prepend(edge, bar);
+	columns.prepend(edge, bar, preview);
 
-	let width = kept<number | null>(KEPT, null);
-	const widthOf = (wanted: number | null) => {
-		const room = main.clientWidth;
-		const chosen = wanted ?? Math.round(room / 2);
-		return Math.max(NARROWEST, Math.min(chosen, room - CHAT_NARROWEST));
+	const terminal = shell.querySelector<HTMLElement>('#side-terminal')!;
+	const home = terminal.parentElement!;
+	const next = terminal.nextSibling;
+	const resume = document.createElement('button');
+	resume.type = 'button';
+	resume.className = 'workbench-terminal-resume';
+	resume.textContent = t('启动终端');
+	resume.addEventListener('click', showTerminal);
+	columns.append(resume);
+
+	let state = emptyTools();
+	let chat: string | null = null;
+	let enabled = false;
+	let narrow = false;
+	let pending: Promise<boolean> | null = null;
+	const recent = new Map<string, Tools>();
+	const active = () => enabled && !state.folded ? state.tabs[state.selected] : undefined;
+
+	function remember() {
+		if (!chat) return;
+		if (!state.tabs.length && state.width === null) {
+			recent.delete(chat);
+			forget(key(chat));
+			return;
+		}
+		// In-memory tabs also keep the step's diff for a few recent conversations.
+		recent.delete(chat);
+		recent.set(chat, state);
+		if (recent.size > 12) recent.delete(recent.keys().next().value!);
+		keep(key(chat), saveTools(state));
+	}
+	window.addEventListener('pagehide', remember);
+
+	const dock: FileDock = {
+		target: preview,
+		open(stack) {
+			const request = stack.at(-1)!;
+			if ((request.askedIn ?? request.conversation) !== chat) return;
+			void change(openTool(state, { kind: 'file', stack, place: {} }));
+		},
+		close: () => { if (active()?.kind === 'file') remove(state.selected); },
 	};
-	const place = () => shell.style.setProperty('--note-beside-width', `${widthOf(width)}px`);
-	edge.addEventListener('pointerdown', (event) => {
+
+	const render = mountToolBar(bar, shell.querySelector<HTMLElement>('#workbench-tools-actions')!, {
+		title,
+		async pick() {
+			const before = chat;
+			const slug = await pickNote();
+			if (slug && enabled && before === chat) void show(slug);
+		},
+		terminal: showTerminal,
+		select: index => {
+			if (state.tabs[index]?.kind === 'terminal') showTerminal();
+			else if (index !== state.selected) void change({ ...state, selected: index });
+		},
+		close: remove,
+		fold: () => void change({ ...state, folded: !state.folded }),
+		maximize() {
+			state = { ...state, maximized: !state.maximized };
+			place();
+			draw();
+			remember();
+		},
+		expand,
+	});
+
+	function draw() {
+		render(state, narrow);
+	}
+
+	function place() {
+		if (!active()) {
+			delete shell.dataset.workbenchFull;
+			main.style.gridTemplateColumns = '';
+			return;
+		}
+		const room = main.clientWidth;
+		const small = room < MIN_CHAT + MIN_TOOLS;
+		const full = small || state.maximized;
+		const width = toolWidth(room, state.width);
+		shell.toggleAttribute('data-workbench-full', full);
+		main.style.gridTemplateColumns = full ? 'minmax(0, 1fr)' : `minmax(0, 1fr) ${width}px`;
+		edge.setAttribute('aria-valuemin', String(MIN_TOOLS));
+		edge.setAttribute('aria-valuemax', String(Math.max(MIN_TOOLS, room - MIN_CHAT)));
+		edge.setAttribute('aria-valuenow', String(width));
+		if (narrow !== small) {
+			narrow = small;
+			draw();
+		}
+	}
+	new ResizeObserver(place).observe(main);
+
+	function resize(width: number | null) {
+		state = { ...state, width: width === null ? null : toolWidth(main.clientWidth, width) };
+		place();
+	}
+	edge.addEventListener('pointerdown', event => {
 		if (event.button !== 0) return;
 		event.preventDefault();
 		edge.setPointerCapture(event.pointerId);
 		columns.classList.add('is-resizing');
 		const right = main.getBoundingClientRect().right;
-		const move = (moved: PointerEvent) => {
-			width = widthOf(right - moved.clientX);
-			place();
-		};
-		const up = () => {
+		const move = (moved: PointerEvent) => resize(right - moved.clientX);
+		edge.addEventListener('pointermove', move);
+		edge.addEventListener('lostpointercapture', () => {
 			columns.classList.remove('is-resizing');
 			edge.removeEventListener('pointermove', move);
-			keep(KEPT, width);
-		};
-		edge.addEventListener('pointermove', move);
-		edge.addEventListener('pointerup', up, { once: true });
-		edge.addEventListener('pointercancel', up, { once: true });
+			remember();
+		}, { once: true });
 	});
 	edge.addEventListener('dblclick', () => {
-		width = null;
-		keep(KEPT, null);
-		place();
+		resize(null);
+		remember();
 	});
-	window.addEventListener('resize', () => showing() && place());
+	edge.addEventListener('keydown', event => {
+		if (event.key === 'Home') resize(null);
+		else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') resize(columns.offsetWidth + (event.key === 'ArrowLeft' ? 24 : -24) * (event.shiftKey ? 4 : 1));
+		else return;
+		event.preventDefault();
+		remember();
+	});
 
-	function address(slug: string | null): void {
+	function address(slug: string | null) {
 		const url = new URL(window.location.href);
+		if (url.searchParams.get('note') === slug) return;
 		if (slug) url.searchParams.set('note', slug);
 		else url.searchParams.delete('note');
-		history.replaceState(null, '', url);
+		history.replaceState(history.state, '', url);
 	}
 
-	/** Whether a note is shown beside the conversation. */
-	function showing(): boolean {
-		return shell.dataset.view === 'chat' && shell.dataset.noteBeside !== undefined;
+	// ResizeObserver in terminal.ts starts a shell the first time it has a size. A restored tab after reload
+	// must wait for an explicit click. Moving the same element preserves the existing xterm and its connection.
+	function placeTerminal(on: boolean, start: boolean) {
+		const lent = terminal.parentElement === columns;
+		const show = on && (start || lent || Boolean(terminal.querySelector('#terminal-screen')?.hasAttribute('data-state')));
+		resume.hidden = !on || show;
+		if (show === lent) return;
+		if (show) {
+			columns.append(terminal);
+			terminal.setAttribute('aria-label', t('终端（与页面共用）'));
+			terminal.removeAttribute('aria-labelledby');
+		} else {
+			home.insertBefore(terminal, next);
+			terminal.removeAttribute('aria-label');
+			terminal.setAttribute('aria-labelledby', 'side-tab-terminal');
+		}
+		lendTerminal(show);
 	}
 
-	/** The note `slug` beside the conversation (written in as in the middle). */
-	async function show(slug: string): Promise<void> {
+	function showTerminal() {
+		void change(openTool(state, { kind: 'terminal' }), true);
+		terminal.querySelector<HTMLElement>('.xterm-helper-textarea')?.focus();
+	}
+
+	function remove(index: number) {
+		void change(closeTool(state, index));
+	}
+
+	function show(slug: string) {
+		const tab = active();
+		if (tab?.kind === 'note' && tab.slug === slug) return pending ?? Promise.resolve(true);
+		return change(openTool(state, { kind: 'note', slug }));
+	}
+
+	function expand() {
+		if (active()?.kind === 'note' && !pending) showPage();
+	}
+
+	function showing() {
+		return shell.dataset.view === 'chat' && active()?.kind === 'note';
+	}
+
+	async function change(to: Tools, startTerminal = false): Promise<boolean> {
+		const before = active();
+		state = to;
+		const tab = active();
+		if (tab) shell.dataset.workbenchTool = tab.kind;
+		else delete shell.dataset.workbenchTool;
+		shell.toggleAttribute('data-note-beside', tab?.kind === 'note');
+		address(tab?.kind === 'note' ? tab.slug : null);
 		place();
-		shell.dataset.noteBeside = '';
-		address(slug);
-		await open(slug);
+		draw();
+		placeTerminal(tab?.kind === 'terminal', startTerminal);
+		fileView.set({ dock: enabled ? dock : undefined, stack: tab?.kind === 'file' ? tab.stack : [], place: tab?.kind === 'file' ? tab.place : undefined });
+		remember();
+		if (before === tab) return pending ?? true;
+		pending = null;
+		if (tab?.kind !== 'note') return true;
+		// ArticleSession handles unsaved changes, review, stale fetches and block-based reading positions.
+		// Do not label an old editor as the new note if the save or the open was refused.
+		const request = pending = open(tab.slug);
+		const opened = await request;
+		if (pending !== request) return false;
+		pending = null;
+		if (!opened) {
+			// Revert to the previous tab. Never try opening every remaining note after a failed save.
+			const left = closeTool(state, state.selected);
+			const selected = before ? left.tabs.indexOf(before) : -1;
+			void change(selected >= 0 ? { ...left, selected } : { ...left, folded: left.tabs.length > 0 });
+			return false;
+		}
+		draw();
+		return true;
 	}
 
-	/** The column closed (the article stays the one open, shown again as the page). */
-	function close(): void {
-		if (shell.dataset.noteBeside === undefined) return;
-		delete shell.dataset.noteBeside;
-		address(null);
+	/** A chat change, or the whole page lent back to the editor. Leave the tab set intact for next time. */
+	function follow(on: boolean, id: string | null) {
+		if (on === enabled && (!on || id === chat)) return;
+		remember();
+		const starting = enabled && !chat ? active() : null;
+		const existing = !enabled ? fileView.get().stack : [];
+		const first = existing[0];
+		enabled = on;
+		if (!on) pending = null;
+		chat = on ? id : null;
+		const oldWidth = kept<number | null>('retainnote.note-beside', null, Number.isFinite);
+		let tools = chat ? recent.get(chat) ?? readTools(kept(key(chat), null), chat, oldWidth) : emptyTools(oldWidth);
+		// An address with ?note= can arrive before its conversation has loaded (main.ts).
+		if (on && starting?.kind === 'note') tools = openTool(tools, starting);
+		else if (on && first && (first.askedIn ?? first.conversation) === chat) tools = openTool(tools, { kind: 'file', stack: existing, place: {} });
+		void change(tools);
 	}
 
-	/** ⤢: the note as the page, the conversation back in the side. */
-	function expand(): void {
-		close();
-		showPage();
-	}
-
-	return { show, close, expand, showing };
+	return { show, expand, showing, follow, draw, showTerminal };
 }

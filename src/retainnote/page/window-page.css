@@ -1,6 +1,6 @@
 /* A window of its own (page/render.tsx renderRetainNoteWindow): a 小程序 or the AI, out of the RetainNote's window. */
 html, body.retainnote-window { height: 100%; margin: 0; overflow: hidden; background: var(--surface); }
-.window-body { display: flex; height: 100vh; min-height: 0; flex-direction: column; }
+.window-body { display: flex; width: 100%; max-width: none; height: 100vh; min-height: 0; margin: 0; padding: 0; flex-direction: column; }
 .window-body .window-bar { display: flex; flex: none; gap: 4px; align-items: center; height: 36px; padding: 0 8px 0 12px; border-bottom: 1px solid var(--retainnote-line); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-ui); }
 .window-body .window-title { flex: 1; min-width: 0; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .window-body .window-bar button { height: var(--retainnote-h-xs); padding: 0 8px; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); font: inherit; cursor: pointer; }

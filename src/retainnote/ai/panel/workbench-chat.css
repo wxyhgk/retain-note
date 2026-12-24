@@ -1,0 +1,103 @@
+/* Session header. It is portaled into the application bar in full-page mode. */
+.ai-session-heading, .ai-session-info {
+	display: flex;
+	align-items: center;
+	min-width: 0;
+	gap: var(--retainnote-sp-6);
+}
+.ai-session-heading { align-self: center; }
+.ai-session-heading .ai-head-names { gap: var(--retainnote-sp-2); padding: 0; }
+.ai-session-mark {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: var(--retainnote-h-sm);
+	height: var(--retainnote-h-sm);
+	border-radius: var(--retainnote-radius-md);
+	background: var(--retainnote-fill);
+}
+.ai-session-mark > svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); }
+.ai-session-info { font-size: var(--retainnote-fs-caption); color: rgb(var(--gray)); line-height: 1.3; }
+.ai-session-agent { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-session-heading .ai-where { flex: 0 1 auto; }
+.ai-session-agent + .ai-where:not(:empty)::before { content: '·'; margin-right: var(--retainnote-sp-6); }
+.ai-session-status { display: flex; flex: none; align-items: center; gap: var(--retainnote-sp-4); }
+.ai-session-status::before {
+	content: '';
+	width: var(--retainnote-sp-6);
+	height: var(--retainnote-sp-6);
+	border-radius: 50%;
+	background: var(--success);
+}
+.ai-session-status[data-state='waiting']::before { background: var(--warning); }
+.ai-session-status[data-state='failed']::before { background: var(--danger); }
+.chat-bar-title .ai-session-mark { width: var(--retainnote-sp-20); height: var(--retainnote-sp-20); background: none; }
+.chat-bar-title .ai-session-agent { color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-ui); font-weight: 500; }
+.ai-pane .ai-toolbar .ai-digest-host:not(:empty) { flex: none; }
+@container ai-pane-bar (max-width: 370px) {
+	.ai-session-heading .ai-session-mark { display: none; }
+	.ai-session-info:has(.ai-session-status) > :not(.ai-session-status) { display: none; }
+}
+@container ai-pane-bar (max-width: 300px) {
+	.ai-digest-chip-count, .ai-digest-chip > svg { display: none; }
+}
+
+/* Messages. All vertical space belongs to measured children. Keep the list, scroller and sticky layer intact. */
+.ai-pane .ai-user { padding-top: var(--retainnote-sp-8); }
+.ai-pane .ai-user .ai-bubble {
+	max-width: 88%;
+	border-radius: var(--retainnote-radius-xl) var(--retainnote-radius-xl) var(--retainnote-radius-xs) var(--retainnote-radius-xl);
+	background: color-mix(in srgb, rgb(var(--gray-dark)) 7%, transparent);
+}
+.ai-pane.is-full .ai-user .ai-bubble { max-width: 76%; font-size: var(--retainnote-sp-15); }
+.ai-pane .ai-user[data-steer] .ai-bubble { background: var(--retainnote-card); box-shadow: inset 0 0 0 1px var(--retainnote-line-strong); }
+.ai-pane .ai-user-files .ai-chip { max-width: 100%; }
+.ai-pane .ai-user-selection { border: 0; border-left: var(--retainnote-sp-2) solid var(--retainnote-line-strong); background: var(--retainnote-card); }
+.ai-pane .ai-row:has(> .ai-user, > .activity-reply) { padding-bottom: var(--retainnote-sp-8); }
+.ai-answer-by {
+	display: flex;
+	align-items: center;
+	gap: var(--retainnote-sp-6);
+	margin-bottom: var(--retainnote-sp-6);
+	color: rgb(var(--gray-dark));
+	font-size: var(--retainnote-fs-ui);
+	font-weight: 600;
+	line-height: var(--retainnote-sp-20);
+}
+.ai-answer-by > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A grouped reply can have a different speaker. Only remove a repeated attribution. */
+.ai-answer-by[data-turn-agent] ~ :is(.ai-answer-row, .ai-changes) .ai-answer-details :is(.ai-answer-logo, .ai-answer-provider) { display: none; }
+.ai-pane.is-full .ai-answer:not(.is-note) .ai-message { --ai-prose-size: var(--retainnote-sp-15); }
+.ai-pane .ai-answer-row { gap: var(--retainnote-sp-3); }
+.ai-pane .ai-answer-row > .ai-answer-details { margin-right: auto; }
+.ai-pane .ai-message-actions button:hover { background: var(--retainnote-hover); }
+
+/* The disclosure and its steps share a spine. A selected tool's output stays visually separate from the final answer. */
+.ai-pane .activity-capsule-bar {
+	align-items: center;
+	gap: var(--retainnote-sp-8);
+	padding-block: var(--retainnote-sp-2);
+}
+.ai-pane .activity-capsule.is-toggle { border-radius: var(--retainnote-radius-md); }
+.ai-pane .activity-capsule-label { font-weight: 500; }
+.ai-pane .activity-capsule .activity-marker {
+	width: var(--retainnote-sp-24);
+	height: var(--retainnote-sp-24);
+	border-radius: var(--retainnote-radius-sm);
+	background: var(--retainnote-fill);
+}
+.ai-pane .activity-capsule.is-toggle:hover .activity-marker { background: var(--retainnote-selected); }
+.ai-pane .activity-capsule .activity-chevron { top: var(--retainnote-sp-5); left: var(--retainnote-sp-5); }
+.ai-pane .activity-timeline[data-headed] {
+	margin: var(--retainnote-sp-4) 0 var(--retainnote-sp-4) var(--retainnote-sp-12);
+	padding-left: var(--retainnote-sp-12);
+	border-left: 1px solid var(--retainnote-line-strong);
+}
+.ai-pane .activity-timeline .activity-head { border-radius: var(--retainnote-radius-sm); }
+.ai-pane .activity-timeline .activity-row-toggle:is(:hover, :focus-visible) { background: var(--retainnote-hover); }
+.ai-pane .activity-item[data-status='failed'] > .activity-head .activity-marker { color: var(--danger); }
+.ai-pane .activity-detail .activity-box:not([data-tone='danger']) {
+	padding: var(--retainnote-sp-4) var(--retainnote-sp-8);
+	background: var(--retainnote-card);
+	box-shadow: inset 0 0 0 1px var(--retainnote-line);
+}

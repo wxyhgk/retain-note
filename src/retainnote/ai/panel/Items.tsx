@@ -9,6 +9,7 @@ import { fileSize } from '@blog/ui/file-size.mjs';
 import { conversationAttachmentUrl } from '../../api/conversations';
 import { canPreviewChatFile, openChatFilePreview } from '../../files/file-preview';
 import { pictureUrl } from '../ai-markdown';
+import { AgentLogo } from '../logos/AgentLogo';
 import { mentionsIn } from './panel-state';
 import { commandOf, tookOf } from './tool-words';
 import { Act, Markdown, PageChip, useItems, type ToolItem } from './item-base';
@@ -162,7 +163,7 @@ function User({ item, at }: { item: Extract<ConversationItem, { kind: 'user' }>;
 		...(told?.opinions ?? []).map((by) => ({ label: t('带上了 {by} 的意见', { by }), page: undefined })),
 	];
 	return (
-		<div className="ai-user" data-said={item.id} data-motion-reveal-group="">
+		<div className="ai-user" data-said={item.id} data-steer={item.steer || undefined} data-motion-reveal-group="">
 			{(item.quotes ?? []).map((quote, at) => (
 				<Markdown key={at} className="ai-quote ai-user-quote" text={quote} />
 			))}
@@ -195,19 +196,6 @@ function User({ item, at }: { item: Extract<ConversationItem, { kind: 'user' }>;
 			))}
 			{/* Said from the phone (the 助手's channels: server/notify/assistant.mjs); typed here, nothing. Right under what was said, before the actions shown on hover. */}
 			{item.via && <div className="ai-user-context ai-user-via" data-via={item.via}>{item.via === 'qq' ? t('来自手机 QQ') : item.via === 'telegram' ? t('来自 Telegram') : t('来自 {via}', { via: item.via })}</div>}
-			{/* Copied; or the conversation gone back to before it, it put back in the input to be changed and said again (a word said while it worked, only put back). */}
-			<div className="ai-message-actions ai-user-actions" data-slot="ai.user.actions" data-motion-reveal="">
-				<SlotItems
-					name="ai.user.actions"
-					props={{ conversation: conversation?.id ?? null, item: item.id, text: item.text }}
-					builtins={[
-						// When it was said, left of Copy (the row is at the right).
-						...(at !== undefined ? [{ id: 'ai.user.time', order: 5, render: (attrs: UiAttrs) => <SaidAt {...attrs} at={at} clock /> }] : []),
-						{ id: 'ai.user.copy', order: 10, render: (attrs) => <CopyAct {...attrs} copy={() => actions.copy(item.text, null)} /> },
-						{ id: 'ai.user.edit', order: 20, render: (attrs) => (item.steer ? <Act {...attrs} icon={PencilLine} label={t('改一改再问')} onClick={() => actions.ask(item.text)} /> : <Act {...attrs} icon={PencilLine} label={t('回到这里，改一改再问')} onClick={() => actions.rewind(item.id)} />) },
-					]}
-				/>
-			</div>
 			{item.steer && <div className="ai-user-context">{t('插话')}</div>}
 			{named.length > 0 && (
 				<div className="ai-user-context">
@@ -222,6 +210,19 @@ function User({ item, at }: { item: Extract<ConversationItem, { kind: 'user' }>;
 					<div>{told.selectionText}{told.selectionTextCut ? '…' : ''}</div>
 				</div>
 			)}
+			{/* Copied; or the conversation gone back to before it, it put back in the input to be changed and said again (a word said while it worked, only put back). */}
+			<div className="ai-message-actions ai-user-actions" data-slot="ai.user.actions" data-motion-reveal="">
+				<SlotItems
+					name="ai.user.actions"
+					props={{ conversation: conversation?.id ?? null, item: item.id, text: item.text }}
+					builtins={[
+						// When it was said, left of Copy (the row is at the right).
+						...(at !== undefined ? [{ id: 'ai.user.time', order: 5, render: (attrs: UiAttrs) => <SaidAt {...attrs} at={at} clock /> }] : []),
+						{ id: 'ai.user.copy', order: 10, render: (attrs) => <CopyAct {...attrs} copy={() => actions.copy(item.text, null)} /> },
+						{ id: 'ai.user.edit', order: 20, render: (attrs) => (item.steer ? <Act {...attrs} icon={PencilLine} label={t('改一改再问')} onClick={() => actions.ask(item.text)} /> : <Act {...attrs} icon={PencilLine} label={t('回到这里，改一改再问')} onClick={() => actions.rewind(item.id)} />) },
+					]}
+				/>
+			</div>
 		</div>
 	);
 }
@@ -323,6 +324,8 @@ function Message({ item, last, latest, asides, turn, previousHit, worked, begun,
 	const quiet = splitQuiet(item.text);
 	if (quiet.quiet) return <QuietAnswer item={item} text={quiet.text} />;
 	const whole = item.text.trim();
+	// Historical answers keep their original speaker even after a model or provider switch.
+	const speaker = item.speaker ?? turn?.agent ?? (streaming ? conversation?.agent : null);
 	// Its widgets known by it (data-item), what they told of themselves kept for them (AiPanel's useWidgets).
 	// One row under it: its buttons, its level (关键句 ⌄), who answered and what it used, what the turn changed (✎ 改了 3
 	// 个文件 ›, opening its files under the row). A slot (slots/Slot.tsx): its items by their ids, what plugins and 改装
@@ -358,7 +361,12 @@ function Message({ item, last, latest, asides, turn, previousHit, worked, begun,
 		// Its row shown always under the latest answer only; under those before, as the pointer is on it (or focus in it),
 		// or while something of it is open.
 		<div className={`ai-answer${latest ? ' is-latest' : ''}${rail ? ' is-note' : ''}${held > 0 || filesOpen ? ' is-held' : ''}`} data-item={item.id}>
-			{item.speaker && <div className="ai-group-speaker">{item.speaker.name}</div>}
+			{speaker && (!rail || item.speaker) && (
+				<div className={item.speaker ? 'ai-answer-by ai-group-speaker' : 'ai-answer-by'} data-turn-agent={speaker.id === turn?.agent?.id || undefined}>
+					<AgentLogo id={speaker.id} name={speaker.name} />
+					<span>{speaker.name}</span>
+				</div>
+			)}
 			{/* Read at the level picked (回答折叠, AnswerFold.tsx); a note on the timeline as it is. */}
 			{rail ? <AnswerBody id={item.id} text={item.text} drawn={shown} live={streaming || revealing} whole /> : <FoldedAnswer fold={fold} text={item.text} shown={shown} live={streaming || revealing} />}
 			{whole && !rail && (changes ? (

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react';
-import { Archive, ArchiveRestore, BellDot, CheckCheck, CircleDot, Clock, FolderInput, FolderOpen, FolderSearch, MessageSquare, PencilLine, Pin, PinOff, Plus, Trash2, Undo2, type LucideIcon } from 'lucide-react';
+import { Archive, ArchiveRestore, BellDot, CheckCheck, CircleDot, Clock, FolderInput, FolderOpen, FolderSearch, MessageSquare, PanelRightOpen, PencilLine, Pin, PinOff, Plus, Trash2, Undo2, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { Conversation } from '@blog/agent-protocol/conversation.ts';
@@ -199,6 +199,11 @@ export function suggestionOf(library: ChatLibraryShown | null, chat: Conversatio
 /** MIME type of conversations dragged out of a list (into the AI panel's input: given with what is said). */
 export const CHATS_DRAGGED = 'application/x-retainnote-chats';
 
+/** Single-chat drops also open the workspace's right pane. Keep the multi-chat payload for mentions. */
+export function splitChat(id: string): void {
+	document.dispatchEvent(new CustomEvent('retainnote:split-chat', { detail: { id } }));
+}
+
 /** What is dragged from the lists (the left column's, 对话管理's): conversations and folders, by id. */
 export type Dragged = { chats: string[]; folders: string[] };
 /** What is being dragged now (one list's drag dropped on the other's places). */
@@ -211,6 +216,7 @@ export function startDrag(event: DragEvent, dragged: Dragged, names: string[]): 
 	if (transfer) {
 		transfer.effectAllowed = 'copyMove';
 		transfer.setData('text/plain', names.join('\n'));
+		if (dragged.chats.length === 1 && !dragged.folders.length) transfer.setData('application/x-retainnote-chat', dragged.chats[0]!);
 		// Conversations dragged: also what the AI panel's input takes (given with what is said, @ as if named).
 		if (dragged.chats.length && !dragged.folders.length) transfer.setData(CHATS_DRAGGED, JSON.stringify(dragged.chats.map((id, at) => ({ id, title: names[at] }))));
 		const count = dragged.chats.length + dragged.folders.length;
@@ -301,6 +307,7 @@ export function selectionMenu({ chats, folders, library, act, open, rename, read
 	const n = (words: string) => (several ? `${words}${t('（{count} 个）', { count })}` : words);
 	const items: MenuItem[] = [
 		...(open && !several ? [{ label: t('打开'), icon: loneFolder ? FolderOpen : MessageSquare, action: open }] : []),
+		...(lone ? [{ label: t('在右侧分屏打开'), icon: PanelRightOpen, action: () => splitChat(lone.id) }] : []),
 		...(newIn && loneFolder ? [{ label: t('在这里新建对话'), icon: Plus, action: newIn }] : []),
 		...(newFolderIn && loneFolder ? [{ label: t('新建子文件夹'), icon: FolderInput, action: newFolderIn }] : []),
 		...(reveal && lone ? [{ label: t('在对话管理中显示'), icon: FolderSearch, action: reveal }] : []),

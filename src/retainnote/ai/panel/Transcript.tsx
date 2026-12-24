@@ -35,7 +35,7 @@ import { DelegationPlacesContext, type DelegationPlaces } from './activity/activ
 import type { DelegationShown } from './activity/model';
 import { ReplyView } from './activity/ActivityTimeline';
 import { guessOf, keepGuess, keepPlace, openAt, placeOf, preserveReadingPosition, readingBlock, readingOffset, topRowOf } from './reading-place';
-import { END_TOLERANCE, stickToEnd } from './stick-to-end';
+import { END_TOLERANCE, LEAVE_END, stickToEnd } from './stick-to-end';
 import { FindBar } from './FindBar';
 import { PromptNavigatorRail, ScrollToBottomButton } from './PromptNavigator';
 import { annotate } from './annotations';
@@ -254,7 +254,8 @@ function scrollToEnd(scroller: HTMLElement, list: React.RefObject<VirtuosoHandle
 		if (performance.now() - began < TO_END_FOR && settled < 30) frame = requestAnimationFrame(step);
 		else stop();
 	};
-	const events = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
+	// A navigation command can come from outside the scroller (the prompt rail or search).
+	const events = ['wheel', 'touchstart', 'pointerdown', 'keydown', LEAVE_END] as const;
 	function stop(): void {
 		cancelAnimationFrame(frame);
 		for (const name of events) scroller.removeEventListener(name, stop);
@@ -590,22 +591,27 @@ export function Transcript({ state, actions, digestHost = null }: { state: Panel
 	 * kept as it is scrolled (a while after), forgotten at its end; the line read kept in place as the width changes.
 	 */
 	const [scroller, setScroller] = useState<HTMLElement | null>(null);
-	/** Kept at its end while it is read there (stick-to-end.ts; made below, once its list is). */
-	const sticking = useRef<ReturnType<typeof stickToEnd> | null>(null);
+	// Stop both the ordinary follow and any pending correction from a click on ↓.
+	const leaveEnd = useCallback(() => { scroller?.dispatchEvent(new Event(LEAVE_END)); }, [scroller]);
 	const takeScroller = useCallback((node: HTMLElement | Window | null) => setScroller(node instanceof HTMLElement ? node : null), []);
-	/** More above or below: the transcript's edges fade into the ground, as Claude's lists do (scroll-fade.ts). */
+	// On a move from the sidebar into the page the first row can stay at scrollTop 0 while
+	// the rows below it are measured anew. There may be no scroll event to update the ↓ button.
 	const markFade = useCallback((node: HTMLElement) => {
 		const log = root.current;
-		if (!log) return;
+		if (!log || !node.clientHeight) return;
 		const edges = fadeEdges(node.scrollTop, node.scrollHeight, node.clientHeight);
 		log.toggleAttribute('data-fade-top', edges.top);
 		log.toggleAttribute('data-fade-bottom', edges.bottom);
-	}, []);
+		if (node.scrollHeight - node.scrollTop - node.clientHeight > node.clientHeight) setFar((now) => now ?? { at: items.length });
+		else setFar(null);
+	}, [items.length]);
 	useEffect(() => {
 		if (!scroller) return;
 		markFade(scroller);
 		const observer = new ResizeObserver(() => markFade(scroller));
 		observer.observe(scroller);
+		const rows = scroller.querySelector('.ai-items');
+		if (rows) observer.observe(rows);
 		return () => observer.disconnect();
 	}, [scroller, markFade]);
 	// Read once, as the list is made for a conversation (its key; once its items are there): not again as it grows.
@@ -633,7 +639,7 @@ export function Transcript({ state, actions, digestHost = null }: { state: Panel
 		if (!scroller || !at || at.done || openIndex < 0) return;
 		restoring.current = true;
 		// Read there: not kept at its end (it may have been, its rows found a moment after it was opened).
-		sticking.current?.leave();
+		leaveEnd();
 		virtuoso.current?.scrollToIndex({ index: openIndex, align: 'start' });
 		let frame = 0;
 		// Put right in each of a few frames with the row on the page. The first ones may not have it yet, the list still
@@ -725,10 +731,9 @@ export function Transcript({ state, actions, digestHost = null }: { state: Panel
 			follow: () => runningNow.current,
 			lastIndex: () => rowCount.current - 1,
 		}, toEnd, NEAR_END);
-		sticking.current = stick;
 		return () => {
 			stick.stop();
-			sticking.current = null;
+			scroller.dispatchEvent(new Event(LEAVE_END));
 		};
 	}, [scroller, conversation?.id]);
 	const placeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -761,7 +766,7 @@ export function Transcript({ state, actions, digestHost = null }: { state: Panel
 		if (!log) return;
 		stopFlash.current?.();
 		for (const before of log.querySelectorAll('.is-flashed')) before.classList.remove('is-flashed');
-		sticking.current?.leave();
+		leaveEnd();
 		const row = log.querySelector<HTMLElement>(`[data-index="${index}"]`);
 		const frame = log.querySelector<HTMLElement>('.ai-transcript');
 		const distance = row && frame ? Math.abs(row.getBoundingClientRect().top - frame.getBoundingClientRect().top) : null;
@@ -1005,8 +1010,6 @@ export function Transcript({ state, actions, digestHost = null }: { state: Panel
 				markFade(node);
 				keepReadingPlace(node);
 				lookPast();
-				if (node.scrollHeight - node.scrollTop - node.clientHeight > node.clientHeight) setFar((now) => now ?? { at: items.length });
-				else setFar(null);
 				setQuoting(null);
 			}}
 		/>
@@ -1103,7 +1106,7 @@ export function Transcript({ state, actions, digestHost = null }: { state: Panel
 						items,
 						rows,
 						topRow: () => topRow.current,
-						leaveEnd: () => sticking.current?.leave(),
+						leaveEnd,
 						openTurn: (id) => setTurnsOpen((now) => new Map(now).set(id, true)),
 					}}
 					onClose={() => setFinding(false)}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
-import { ChevronLeft, ChevronRight, Ellipsis, ExternalLink, FileText, History, PanelLeft, PanelRight, Star } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Columns2, Ellipsis, ExternalLink, FileText, History, PanelLeft, PanelRight, Star } from 'lucide-react';
 
 import { locale, t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
@@ -170,6 +170,10 @@ export function TopBar({ siteTitle }: { siteTitle: string }) {
 				</IconButton>
 				{/* AI 问答: the panel's 对话记录, 新对话 and ···, put here by it as its title is. */}
 				<div id="chat-bar-actions" className="chat-bar-actions" data-host hidden={view !== 'chat' || managing} />
+				<IconButton id="chat-split" hidden={view !== 'chat' || managing} title={t('对话分屏')} aria-label={t('对话分屏')} aria-haspopup="menu">
+					<Columns2 aria-hidden />
+				</IconButton>
+				<div id="workbench-tools-actions" data-host hidden={view !== 'chat' || managing} />
 				<IconButton id="toggle-side-panel" className="aria-pressed:bg-(--retainnote-pressed)" aria-pressed={panelOpen} aria-label={panelOpen ? t('收起右侧面板') : t('展开右侧面板')} title={panelOpen ? t('收起右侧面板') : t('展开右侧面板')} onClick={act.togglePanel}>
 					<PanelRight aria-hidden />
 				</IconButton>

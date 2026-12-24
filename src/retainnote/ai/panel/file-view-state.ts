@@ -36,20 +36,37 @@ export type FileRequest = {
 	changesPath?: string | null;
 };
 
+export type FileMode = 'diff' | 'file' | 'drawn' | 'sheet' | 'preview';
+export type FilePlace = { mode?: FileMode; top?: number; left?: number };
+
+/** In AI 问答 the workbench owns the tabs. Each file tab keeps its own ← history. */
+export type FileDock = {
+	target: HTMLElement;
+	open(stack: FileRequest[]): void;
+	close(): void;
+};
+
 /** The file shown on top; those under it, gone back to with ←. */
-export const fileView = createStore<{ stack: FileRequest[] }>({ stack: [] });
+export const fileView = createStore<{ stack: FileRequest[]; dock?: FileDock; place?: FilePlace }>({ stack: [] });
+
+function display(stack: FileRequest[]): void {
+	const { dock } = fileView.get();
+	if (!dock) fileView.set({ stack });
+	else if (stack.length) dock.open(stack);
+	else dock.close();
+}
 
 /** A file shown: in place of what was (`push`: over it, ← back to it). */
 export function openFileView(request: FileRequest, { push = false }: { push?: boolean } = {}): void {
-	fileView.set({ stack: push ? [...fileView.get().stack, request] : [request] });
+	display(push ? [...fileView.get().stack, request] : [request]);
 }
 
 export function backFileView(): void {
-	fileView.set({ stack: fileView.get().stack.slice(0, -1) });
+	display(fileView.get().stack.slice(0, -1));
 }
 
 export function closeFileView(): void {
-	fileView.set({ stack: [] });
+	display([]);
 }
 
 /** Where the notes are (null till the server has said). */

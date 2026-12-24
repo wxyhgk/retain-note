@@ -65,25 +65,20 @@ html[data-theme='dark'] {
  */
 .ai-composer { position: relative; z-index: 2; flex: none; display: flex; flex-direction: column; padding: 0 var(--retainnote-sp-14) var(--retainnote-sp-14); }
 .ai-pane.is-full .ai-composer { padding: 0 var(--retainnote-sp-28) var(--retainnote-sp-24); }
-.ai-composer-frame { position: relative; }
+.ai-composer-frame { position: relative; container: ai-composer / inline-size; }
 
 /*
- * The box (renderComposerForm.tsx: `oc-surface-floating oc-composer-surface oc-glass-floating oc-composer-sheen`,
- * `rounded-xl`): the composer's fill and text, raised on its ring; a file dragged over it, a ring of the ink.
+ * Input and attachment surface with an optional upper tray for context, queue and status.
  */
 .ai-composer-box {
 	position: relative; display: flex; flex-direction: column; min-width: 0;
-	border-radius: var(--retainnote-radius-lg);
-	background-color: var(--oc-composer-background); color: var(--oc-composer-foreground);
-	box-shadow: var(--oc-elevation-raised);
+	border-radius: var(--retainnote-radius-xl);
+	background-color: var(--surface-soft); color: var(--oc-composer-foreground);
+	box-shadow: var(--retainnote-shadow-sm), 0 0 0 1px var(--retainnote-line);
 	transition: box-shadow var(--retainnote-dur-fast) var(--retainnote-ease);
 }
-html[data-theme='dark'] .ai-composer-box { background-image: linear-gradient(180deg, color-mix(in srgb, rgb(var(--gray-dark)) 1%, transparent), transparent 50%); }
-/* Pointed at: a shade more edge than at rest, less than while being typed in (its ring deepens then). */
-@media (hover: hover) {
-	.ai-composer-box:hover { box-shadow: var(--oc-elevation-raised), 0 0 0 0.5px var(--retainnote-line-strong); }
-}
-.ai-composer-box:focus-within { box-shadow: var(--oc-elevation-raised), 0 0 0 1px var(--retainnote-line-strong); }
+.ai-composer-box:hover { box-shadow: var(--retainnote-shadow-sm), 0 0 0 1px var(--retainnote-line-strong); }
+.ai-composer-box:focus-within { box-shadow: var(--retainnote-shadow-pop), 0 0 0 1px color-mix(in srgb, rgb(var(--gray)) 60%, transparent); }
 .ai-composer.is-dropping .ai-composer-box { box-shadow: 0 0 0 var(--retainnote-sp-2) var(--surface), 0 0 0 var(--retainnote-sp-4) rgb(var(--gray-dark)); }
 /*
  * The two-layer card (docs/plans/ai-input-seasonal.md, after Antigravity's agent input box): the outer
@@ -92,10 +87,19 @@ html[data-theme='dark'] .ai-composer-box { background-image: linear-gradient(180
  * the attachments, the editor and the footer. The snow hangs on the outer card (its canvas 101px
  * above its top edge); the frost is the inner box's underlay.
  */
-.ai-composer-outer-top { padding: var(--retainnote-sp-8) var(--retainnote-sp-10) var(--retainnote-sp-4); }
+.ai-composer-outer-top { padding: var(--retainnote-sp-8) var(--retainnote-sp-10); }
 .ai-composer-outer-top:empty { display: none; }
 /* Its inside clipped to its corners (the rows' lines run to its edges), but not the grip on its top edge. */
-.ai-composer-inner { position: relative; display: flex; flex-direction: column; min-width: 0; margin: var(--retainnote-sp-8); overflow: hidden; border-radius: calc(var(--retainnote-radius-lg) - var(--retainnote-sp-4)); background-color: color-mix(in srgb, rgb(var(--gray-dark)) var(--oc-tile-tone), transparent); box-shadow: inset 0 0 0 0.5px var(--retainnote-line); }
+.ai-composer-inner { position: relative; display: flex; flex-direction: column; min-width: 0; overflow: hidden; border-radius: inherit; background-color: var(--surface-raised); }
+.ai-composer-outer-top ~ .ai-composer-inner, .ai-composer-dock[data-dock-content] + .ai-composer-inner {
+	border-top: 1px solid var(--retainnote-line);
+	border-top-left-radius: var(--retainnote-radius-lg);
+	border-top-right-radius: var(--retainnote-radius-lg);
+}
+.ai-composer .ai-file-size { flex: none; color: rgb(var(--gray)); font-variant-numeric: tabular-nums; }
+.ai-composer-top .ai-context { max-height: min(18vh, 140px); overflow-y: auto; overscroll-behavior: contain; }
+.ai-composer .ai-chip[data-attached='true'] { border-color: var(--retainnote-line-strong); background: var(--surface-raised); }
+.ai-composer .ai-file-chip { background: var(--surface-soft); }
 /* The inner box's words and controls over the frost canvas (its underlay, first child). */
 .ai-composer-inner > * { position: relative; z-index: 1; }
 .ai-composer-inner > .ai-seasonal-frost-canvas { position: absolute; inset: 0; z-index: 0; display: block; pointer-events: none; }
@@ -286,19 +290,17 @@ html[data-theme='dark'] .ai-composer-box { background-image: linear-gradient(180
 .ai-input-expand svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
 
 /*
- * The footer (ComposerFooter.tsx: `px-2.5 py-1.5`, `flex items-center justify-between gap-x-1.5`): at the left the ways
- * to add to what is said (24px icon buttons, the ink; ComposerAttachmentControls.tsx); at the right the AI, its model
- * and how hard it thinks (ModelControls.tsx: borderless triggers 32px high, `typography-meta font-medium`, dimmed on
- * hover), then 发送. A narrow panel: the AI by its logo, the model's name cut short (a container query, its own width).
+ * Only the bar's own available width decides which words fit beside the icons.
  */
-.ai-composer-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--retainnote-sp-6); min-width: 0; padding: var(--retainnote-sp-4) var(--retainnote-sp-8) var(--retainnote-sp-6) var(--retainnote-sp-10); container: ai-composer-bar / inline-size; }
-.ai-composer-start { display: flex; flex: none; align-items: center; gap: var(--retainnote-sp-6); }
+.ai-composer-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--retainnote-sp-6); min-width: 0; padding: var(--retainnote-sp-4) var(--retainnote-sp-8) var(--retainnote-sp-8); container: ai-composer-bar / inline-size; }
+.ai-composer-start { display: flex; flex-wrap: wrap; align-items: center; gap: var(--retainnote-sp-2); }
 .ai-composer-end { display: flex; flex: 1 1 auto; align-items: center; justify-content: flex-end; gap: var(--retainnote-sp-8); min-width: 0; }
-.ai-composer-choices { display: flex; flex: 0 1 auto; align-items: center; gap: var(--retainnote-sp-6); min-width: 0; }
-.ai-attach, .ai-insert, .ai-draft-stash { display: grid; flex: none; place-items: center; width: var(--retainnote-sp-24); height: var(--retainnote-sp-24); padding: 0; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray-dark)); cursor: pointer; outline: none; }
-.ai-attach:hover, .ai-insert:hover, .ai-insert[data-state='open'], .ai-draft-stash:is(:hover, [data-state='open']) { color: rgb(var(--black)); background: var(--retainnote-hover); }
-.ai-attach:focus-visible, .ai-insert:focus-visible, .ai-draft-stash:focus-visible { box-shadow: 0 0 0 var(--retainnote-sp-2) var(--retainnote-line-strong); }
-.ai-attach svg, .ai-insert svg, .ai-draft-stash svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); }
+.ai-composer-choices { display: flex; flex: 0 1 auto; align-items: center; gap: var(--retainnote-sp-2); min-width: 0; }
+.ai-composer-start :is(.ai-attach, .ai-add-mention, .ai-insert, .ai-draft-stash) { display: grid; flex: none; place-items: center; width: var(--retainnote-h-sm); height: var(--retainnote-h-sm); padding: 0; border: 0; border-radius: var(--retainnote-radius-md); background: transparent; color: rgb(var(--gray)); cursor: pointer; }
+.ai-composer-start .ai-attach { background: var(--retainnote-fill); color: rgb(var(--gray-dark)); }
+.ai-composer-start button:is(:hover, [data-state='open']) { color: rgb(var(--black)); background: var(--retainnote-selected); }
+.ai-composer-bar button:focus-visible { outline: 1px solid rgb(var(--gray)); outline-offset: -1px; }
+.ai-composer-start button svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); }
 .ai-draft-stash { position: relative; }
 .ai-draft-stash > span { position: absolute; top: -3px; right: -4px; min-width: 13px; padding-inline: 2px; border-radius: 8px; background: rgb(var(--black)); color: var(--surface-raised); font-size: 10px; line-height: 13px; }
 .ai-stash-panel { z-index: 60; display: flex; flex-direction: column; gap: var(--retainnote-sp-8); width: min(315px, var(--radix-popover-content-available-width)); max-height: min(380px, var(--radix-popover-content-available-height)); padding: var(--retainnote-sp-12); border-radius: var(--retainnote-radius-lg); background: var(--surface-raised); color: rgb(var(--black)); box-shadow: var(--retainnote-shadow-pop); font-size: 13px; }
@@ -313,19 +315,35 @@ html[data-theme='dark'] .ai-composer-box { background-image: linear-gradient(180
 .ai-stash-panel li button:first-child { flex: 1; min-width: 0; }
 .ai-stash-panel li span { display: -webkit-box; overflow: hidden; overflow-wrap: anywhere; white-space: pre-wrap; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .ai-attach-file { display: none; }
-/* The triggers: `flex items-center gap-1.5 cursor-pointer hover:opacity-70 h-8`, no fill. */
-.ai-agent, .ai-model, .ai-effort { display: inline-flex; flex: none; align-items: center; gap: var(--retainnote-sp-6); height: var(--retainnote-sp-32); padding: 0; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); font-weight: 500; white-space: nowrap; cursor: pointer; transition: opacity var(--retainnote-dur-fast) var(--retainnote-ease); outline: none; }
-.ai-agent:hover:not(:disabled), .ai-model:hover, .ai-effort:hover, .ai-agent[data-state='open'], .ai-model[data-state='open'], .ai-effort[data-state='open'] { opacity: 0.7; }
-.ai-agent:focus-visible, .ai-model:focus-visible, .ai-effort:focus-visible { box-shadow: 0 0 0 var(--retainnote-sp-2) var(--retainnote-line-strong); }
-.ai-agent { flex: 0 1 auto; min-width: 0; max-width: 45%; }
-.ai-model { flex: 0 1 auto; min-width: 0; }
-.ai-agent-label, .ai-model-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ai-agent, .ai-model, .ai-effort, .ai-mode {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	gap: var(--retainnote-sp-4);
+	height: var(--retainnote-h-sm);
+	padding: 0 var(--retainnote-sp-6);
+	border: 0;
+	border-radius: var(--retainnote-radius-md);
+	background: transparent;
+	color: rgb(var(--gray-dark));
+	font: inherit;
+	font-size: var(--retainnote-fs-caption);
+	font-weight: 500;
+	white-space: nowrap;
+	cursor: pointer;
+	transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease);
+}
+.ai-composer-choices button:is(:hover:not(:disabled), [data-state='open']) { background: var(--retainnote-selected); }
+.ai-agent { flex: 0 1 auto; min-width: var(--retainnote-h-sm); max-width: 35%; }
+.ai-model { flex: 0 1 auto; min-width: var(--retainnote-h-md); background: var(--retainnote-fill); }
+.ai-agent-label, .ai-model-label, .ai-mode > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .ai-model .ai-logo, .ai-agent .agent-logo { flex: none; }
+.ai-model-chevron { flex: none; width: var(--retainnote-sp-12); height: var(--retainnote-sp-12); color: rgb(var(--gray)); }
 .ai-agent:disabled { cursor: default; opacity: 0.55; }
-/* How hard it thinks (renderVariantSelector: its icon, a slash, the level in its tone). */
-.ai-effort { gap: var(--retainnote-sp-4); color: rgb(var(--gray)); }
-.ai-effort svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); }
-.ai-effort-slash { color: color-mix(in srgb, rgb(var(--gray)) 60%, transparent); }
+.ai-mode { max-width: 9em; }
+.ai-mode[data-unrestricted] { color: var(--danger); }
+.ai-effort svg, .ai-mode svg { flex: none; width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); }
 .ai-effort-level { color: rgb(var(--gray-dark)); }
 .ai-effort[data-level='high'] .ai-effort-level { color: var(--warning); }
 .ai-effort[data-level='max'] .ai-effort-level { color: var(--danger); }
@@ -335,7 +353,7 @@ html[data-theme='dark'] .ai-composer-box { background-image: linear-gradient(180
  * 发送 and 停下 (ComposerActionButtons.tsx, `.oc-action-disc`): a flat disc of the composer's text colour, its glyph cut
  * out in the composer's fill; nothing to send, a quiet tone step of it, the glyph muted. 停下: its square in red.
  */
-.ai-send, .ai-stop-small { display: grid; flex: none; place-items: center; width: var(--retainnote-sp-28); height: var(--retainnote-sp-28); padding: 0; border: 0; border-radius: var(--retainnote-radius-pill); background: transparent; color: rgb(var(--gray-dark)); cursor: pointer; outline: none; }
+.ai-send, .ai-stop-small { display: grid; flex: none; place-items: center; width: var(--retainnote-h-md); height: var(--retainnote-h-md); padding: 0; border: 0; border-radius: var(--retainnote-radius-pill); background: transparent; color: rgb(var(--gray-dark)); cursor: pointer; outline: none; }
 .ai-send:focus-visible, .ai-stop-small:focus-visible { box-shadow: 0 0 0 var(--retainnote-sp-2) var(--retainnote-line-strong); }
 .oc-action-disc { display: grid; place-items: center; width: 100%; height: 100%; border-radius: var(--retainnote-radius-pill); background-color: var(--oc-composer-foreground); color: var(--oc-composer-background); transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-send:enabled:hover > .oc-action-disc:not([data-idle]) { background-color: color-mix(in srgb, var(--oc-composer-foreground) 90%, var(--oc-composer-background)); }
@@ -344,11 +362,42 @@ html[data-theme='dark'] .oc-action-disc[data-idle] { background-color: color-mix
 .oc-action-disc svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); stroke-width: 2; }
 .ai-send.is-stop .oc-action-disc svg, .ai-stop-small svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); color: var(--danger); }
 .ai-stop-small:hover svg { opacity: 0.8; }
-@container ai-composer-bar (max-width: 400px) {
-	.ai-agent-label { display: none; }
+@container ai-composer (min-width: 520px) {
+	.ai-composer-inner .ai-input .milkdown .ProseMirror { min-height: var(--retainnote-sp-64); padding-left: var(--retainnote-sp-16); }
+	.ai-input-placeholder { left: var(--retainnote-sp-16); }
+	.ai-composer-bar { padding-inline: var(--retainnote-sp-12); padding-bottom: var(--retainnote-sp-10); }
+	.ai-composer-top { padding: var(--retainnote-sp-10) var(--retainnote-sp-12) 0; }
+	.ai-composer .ai-chip:not(.ai-picture-chip) { height: var(--retainnote-h-sm); border-radius: var(--retainnote-radius-md); }
 }
-@container ai-composer-bar (max-width: 300px) {
-	.ai-model > .ai-logo, .ai-effort-slash, .ai-effort-level { display: none; }
+@container ai-composer-bar (max-width: 480px) {
+	.ai-mode > span, .ai-model-chevron { display: none; }
+}
+@container ai-composer-bar (max-width: 400px) {
+	.ai-agent-label:not(.ai-agent-label-group), .ai-effort-level { display: none; }
+	.ai-composer-end, .ai-composer-choices, .ai-composer-start { gap: var(--retainnote-sp-2); }
+	.ai-composer-choices button { padding-inline: var(--retainnote-sp-4); }
+	.ai-agent { flex: none; max-width: none; }
+	/* Give the model name what is left. A long provider name alone should never wrap the entire toolbar. */
+	.ai-composer-end { flex-basis: 160px; }
+	.ai-composer-end:has(.is-also) { flex-basis: auto; }
+}
+@container ai-composer-bar (max-width: 320px) {
+	.ai-composer-start :is(.ai-attach, .ai-add-mention, .ai-insert, .ai-draft-stash) { width: var(--retainnote-h-xs); }
+	.ai-model > .ai-logo { display: none; }
+	.ai-stop-small { width: var(--retainnote-h-xs); }
+	.ai-agent.is-also .ai-also-face + .ai-also-face { margin-left: calc(var(--retainnote-sp-10) * -1); }
+}
+@container ai-composer-bar (max-width: 285px) {
+	.ai-composer-start, .ai-composer-end { gap: 0; }
+	.ai-composer-end:not(:has(.is-also)) { flex-basis: 150px; }
+	.ai-composer-choices .ai-agent { min-width: var(--retainnote-h-xs); }
+	.ai-composer-end:has(.ai-stop-small) .ai-model { min-width: var(--retainnote-h-xs); }
+	.ai-composer-end:has(.ai-stop-small) .ai-model .ai-model-label { display: none; }
+	.ai-composer-end:has(.ai-stop-small) .ai-model .ai-logo { display: inline-grid; }
+	.ai-send { width: var(--retainnote-h-sm); height: var(--retainnote-h-sm); }
+}
+@container ai-composer (max-width: 305px) {
+	.ai-composer-bar { column-gap: var(--retainnote-sp-2); }
 }
 
 /*
@@ -465,15 +514,15 @@ html[data-theme='dark'] .ai-dock .oc-button.is-outline { background: transparent
  * The panel's bar (layout/Header.tsx: its title at the start `typography-ui-label text-[0.875rem] font-normal`, what it
  * is under it `typography-micro` muted, ··· beside it; its actions at the end, 24px quiet icon buttons `rounded-md`).
  */
-.ai-pane .ai-toolbar { display: flex; flex: none; align-items: center; gap: var(--retainnote-sp-8); min-height: var(--retainnote-sp-52); padding: 0 var(--retainnote-sp-10) 0 var(--retainnote-sp-16); border-bottom: 1px solid var(--retainnote-line); }
+.ai-pane .ai-toolbar { display: flex; flex: none; align-items: center; gap: var(--retainnote-sp-8); min-height: var(--retainnote-sp-52); padding: 0 var(--retainnote-sp-10) 0 var(--retainnote-sp-12); border-bottom: 1px solid var(--retainnote-line); }
 .ai-head-title { display: flex; flex: 0 1 auto; align-items: center; gap: var(--retainnote-sp-2); min-width: 0; max-width: 100%; }
 .ai-head-names { display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: 0 var(--retainnote-sp-4); }
 .ai-pane .ai-toolbar .ai-title, .ai-head-names .ai-title { flex: none; max-width: 100%; overflow: hidden; color: rgb(var(--gray-dark)); font-size: var(--retainnote-sp-14); font-weight: 600; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
 .ai-head-names .ai-where { flex: none; max-width: 100%; overflow: hidden; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
 .ai-head-names .ai-where:empty { display: none; }
-.ai-pane .ai-toolbar .pane-actions, .chat-bar-actions .pane-actions { display: flex; flex: none; align-items: center; gap: var(--retainnote-sp-8); margin-left: auto; }
-.ai-pane .ai-toolbar .pane-actions button, .chat-bar-actions .pane-actions button { display: inline-flex; align-items: center; justify-content: center; width: var(--retainnote-sp-28); height: var(--retainnote-sp-28); padding: 0; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: color-mix(in oklab, rgb(var(--gray)) 60%, var(--surface)); cursor: pointer; transition: color var(--retainnote-dur-fast) var(--retainnote-ease); }
-.ai-pane .ai-toolbar .pane-actions button:hover, .chat-bar-actions .pane-actions button:hover, .ai-pane .ai-toolbar .pane-actions button[data-state='open'], .chat-bar-actions .pane-actions button[data-state='open'] { background: transparent; color: rgb(var(--gray-dark)); }
+.ai-pane .ai-toolbar .pane-actions, .chat-bar-actions .pane-actions { display: flex; flex: none; align-items: center; gap: var(--retainnote-sp-2); margin-left: auto; }
+.ai-pane .ai-toolbar .pane-actions button, .chat-bar-actions .pane-actions button { display: inline-flex; align-items: center; justify-content: center; width: var(--retainnote-sp-28); height: var(--retainnote-sp-28); padding: 0; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); cursor: pointer; transition: color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-pane .ai-toolbar .pane-actions button:hover, .chat-bar-actions .pane-actions button:hover, .ai-pane .ai-toolbar .pane-actions button[data-state='open'], .chat-bar-actions .pane-actions button[data-state='open'] { background: var(--retainnote-hover); color: rgb(var(--gray-dark)); }
 .ai-pane .ai-toolbar .pane-actions button:active, .chat-bar-actions .pane-actions button:active { background: var(--retainnote-pressed); color: rgb(var(--gray-dark)); }
 .ai-pane .ai-toolbar .pane-actions button:focus-visible, .chat-bar-actions .pane-actions button:focus-visible { outline: none; box-shadow: 0 0 0 var(--retainnote-sp-2) var(--retainnote-line-strong); }
 .ai-pane .ai-toolbar .pane-actions button svg, .chat-bar-actions .pane-actions button svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); }
@@ -491,38 +540,53 @@ html[data-theme='dark'] .ai-dock .oc-button.is-outline { background: transparent
 .ai-pane .ai-toolbar { container: ai-pane-bar / inline-size; }
 
 /* ---------------------------------------------------------------------------------------------------------------------
- * Nothing said yet (ChatEmptyState.tsx: in the middle, `gap-6`; the draft's heading `text-2xl font-normal`; its preset
- * chips, `rounded-full h-6 px-2.5 typography-meta` muted, a fill on hover).
+ * Empty thread. Its layout follows the usable conversation width, including in a split or floating panel.
  */
-.ai-welcome { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--retainnote-sp-24); width: 100%; min-height: 100%; padding: var(--retainnote-sp-24) 0; text-align: center; }
-.ai-welcome-mark { display: grid; place-items: center; }
-.ai-welcome-mark .agent-logo { width: var(--retainnote-sp-40); height: var(--retainnote-sp-40); }
-.ai-welcome-mark .agent-logo img, .ai-welcome-mark .agent-logo svg { width: var(--retainnote-sp-40); height: var(--retainnote-sp-40); }
-/* The welcome's pixel companion (Mascot.tsx): at the chosen AI's logo's side, bottom-aligned; it types,
-   falls asleep left alone, and stretches when pressed. */
-.ai-welcome-hero { display: flex; align-items: flex-end; justify-content: center; gap: var(--retainnote-sp-8); }
+.ai-empty { container: ai-welcome / inline-size; }
+.ai-welcome {
+	display: flex; flex-direction: column; justify-content: center; gap: var(--retainnote-sp-32);
+	width: min(100%, 38rem); min-height: 100%; margin: auto; padding: var(--retainnote-sp-20) 0;
+}
+.ai-welcome-hero { display: flex; align-items: center; justify-content: space-between; gap: var(--retainnote-sp-16); }
+.ai-welcome-intro { display: flex; min-width: 0; flex-direction: column; align-items: flex-start; gap: var(--retainnote-sp-16); }
+.ai-welcome-mark { display: inline-flex; align-items: center; gap: var(--retainnote-sp-6); }
+.ai-welcome-mark .agent-logo { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); }
 .ai-mascot { flex: none; width: 110px; padding: 0; border: 0; background: transparent; cursor: pointer; line-height: 0; }
 .ai-mascot-stage { display: block; width: 100%; aspect-ratio: 1840 / 1149; }
 /* The viewBox is cropped to Clawd's box by Mascot.tsx; the stage keeps that ratio so he fills it. */
 .ai-mascot-stage svg { display: block; width: 100%; height: 100%; }
 .ai-mascot[data-state='sleep'] .ai-mascot-stage { transform: rotate(-2deg); }
 @media (prefers-reduced-motion: reduce) { .ai-mascot .ai-mascot-stage { animation: none !important; } }
-.ai-welcome-title { margin: 0; color: rgb(var(--gray-dark)); font-size: var(--retainnote-sp-22); font-weight: 400; line-height: 1.3; text-wrap: balance; }
-.ai-welcome-lead { max-width: 28rem; margin: calc(var(--retainnote-sp-12) * -1) 0 0; color: rgb(var(--gray)); font-size: var(--retainnote-fs-body); }
-.ai-welcome-ideas-box { display: flex; flex-direction: column; align-items: center; gap: var(--retainnote-sp-8); width: 100%; }
-.ai-welcome-ideas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--retainnote-sp-6); width: 100%; max-width: 40rem; margin: 0; padding: 0; list-style: none; }
+.ai-welcome-title { margin: 0; color: rgb(var(--black)); font-size: var(--retainnote-sp-28); font-weight: 600; line-height: 1.35; text-wrap: balance; }
+.ai-welcome-lead { margin: 0; color: rgb(var(--gray)); font-size: var(--retainnote-fs-body); }
+.ai-welcome-ideas-box { display: flex; flex-direction: column; gap: var(--retainnote-sp-8); width: 100%; }
+.ai-ideas-heading { display: flex; align-items: center; justify-content: space-between; color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); }
+.ai-welcome-ideas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--retainnote-sp-8); margin: 0; padding: 0; list-style: none; }
 .ai-welcome-idea-row { display: flex; min-width: 0; }
-.ai-welcome-idea { display: -webkit-box; flex: 1; min-width: 0; padding: var(--retainnote-sp-8) var(--retainnote-sp-10); overflow: hidden; border: 0; border-radius: var(--retainnote-radius-md); background-color: color-mix(in srgb, rgb(var(--gray-dark)) var(--oc-tile-tone), transparent); color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-ui); line-height: 1.5; text-align: start; -webkit-box-orient: vertical; -webkit-line-clamp: 2; cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
-.ai-welcome-idea:hover { background-color: var(--retainnote-hover); }
+.ai-welcome-idea {
+	display: flex; align-items: center; flex: 1; gap: var(--retainnote-sp-10); min-width: 0; min-height: var(--retainnote-sp-52);
+	padding: var(--retainnote-sp-10) var(--retainnote-sp-12); border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-lg);
+	background: var(--retainnote-card); color: rgb(var(--gray-dark));
+	font: inherit; font-size: var(--retainnote-fs-body); line-height: 1.5; text-align: start;
+	cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease);
+}
+.ai-welcome-idea span { display: -webkit-box; flex: 1; min-width: 0; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.ai-welcome-idea svg { flex: none; width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); color: rgb(var(--gray)); }
+.ai-welcome-idea svg:last-child { opacity: 0.6; }
+.ai-welcome-idea:is(:hover, :focus-visible) { background: var(--retainnote-hover); border-color: var(--retainnote-line-strong); }
+.ai-welcome-idea:is(:hover, :focus-visible) svg { opacity: 1; color: rgb(var(--black)); }
+.ai-welcome button:focus-visible { outline: 1px solid rgb(var(--gray)); outline-offset: 1px; }
 .ai-welcome-ideas[aria-busy='true'] .ai-welcome-idea { opacity: 0.6; }
 .ai-welcome-again, .ai-welcome-agent { display: inline-flex; align-items: center; gap: var(--retainnote-sp-6); height: var(--retainnote-sp-24); padding: 0 var(--retainnote-sp-10); border: 0; border-radius: var(--retainnote-radius-pill); background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); white-space: nowrap; cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease), color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-welcome-again:hover:not(:disabled), .ai-welcome-agent:hover { background: var(--retainnote-hover); color: rgb(var(--gray-dark)); }
 .ai-welcome-again:disabled { cursor: default; }
 .ai-welcome-again svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
 .ai-welcome-again.is-making svg { animation: ai-spin 1s linear infinite; }
-.ai-welcome-agents { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--retainnote-sp-4); }
-.ai-welcome-agent { padding: 0 var(--retainnote-sp-8); }
-.ai-welcome-agent.is-on { background: var(--retainnote-selected); color: rgb(var(--gray-dark)); }
+.ai-welcome-agents { display: flex; flex-wrap: wrap; align-items: center; gap: var(--retainnote-sp-4); }
+.ai-welcome-agent { height: var(--retainnote-h-md); max-width: 100%; padding: 0 var(--retainnote-sp-8); border-radius: var(--retainnote-radius-md); }
+.ai-welcome-agent.is-on { background: var(--retainnote-fill); color: rgb(var(--gray-dark)); font-weight: 500; }
+.ai-welcome-agent.is-on > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+@media (prefers-reduced-motion: reduce) { .ai-welcome-again.is-making svg { animation: none; } }
 .ai-welcome-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--retainnote-sp-6); width: 100%; max-width: 40rem; }
 .ai-welcome-card { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: var(--retainnote-sp-2) var(--retainnote-sp-8); min-width: 0; padding: var(--retainnote-sp-8) var(--retainnote-sp-10); border: 0; border-radius: var(--retainnote-radius-md); background-color: color-mix(in srgb, rgb(var(--gray-dark)) var(--oc-tile-tone), transparent); color: rgb(var(--gray-dark)); font: inherit; text-align: start; cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-welcome-card:hover { background-color: var(--retainnote-hover); }
@@ -530,7 +594,19 @@ html[data-theme='dark'] .ai-dock .oc-button.is-outline { background: transparent
 .ai-welcome-card-title { display: flex; align-items: center; gap: var(--retainnote-sp-6); min-width: 0; font-size: var(--retainnote-fs-ui); font-weight: 500; }
 .ai-welcome-card-hint { min-width: 0; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); line-height: 1.4; }
 .ai-welcome-badge { padding: var(--retainnote-sp-2) var(--retainnote-sp-6); border: 1px solid color-mix(in srgb, var(--success) 24%, transparent); border-radius: var(--retainnote-radius-xs); background: color-mix(in srgb, var(--success) 12%, transparent); color: var(--success); font-size: var(--retainnote-fs-caption); font-weight: 500; line-height: 1; }
-.ai-pane:not(.is-full) .ai-welcome-cards { grid-template-columns: minmax(0, 1fr); }
+@container ai-welcome (max-width: 475px) {
+	.ai-welcome { gap: var(--retainnote-sp-20); }
+	.ai-welcome-hero { align-items: flex-end; gap: var(--retainnote-sp-6); }
+	.ai-welcome-intro { gap: var(--retainnote-sp-10); }
+	.ai-welcome-title { font-size: var(--retainnote-fs-heading); }
+	.ai-welcome .ai-mascot { width: var(--retainnote-sp-64); }
+	.ai-welcome-cards, .ai-welcome-ideas { grid-template-columns: minmax(0, 1fr); gap: var(--retainnote-sp-6); }
+	.ai-welcome-idea { min-height: var(--retainnote-sp-40); padding-block: var(--retainnote-sp-8); font-size: var(--retainnote-fs-ui); }
+}
+@container ai-welcome (max-width: 295px) {
+	.ai-welcome-title { font-size: var(--retainnote-sp-18); }
+	.ai-welcome .ai-mascot { width: var(--retainnote-sp-52); }
+}
 
 /* The model tried again, counting down (RetryNotice.tsx, as WorkingPlaceholder's retry line: muted, its logo's place an hourglass). */
 .ai-retry { margin: var(--retainnote-sp-4) 0; }
