@@ -56,6 +56,7 @@ npx tsc --noEmit -p .         # 类型检查
 
 - [RetainNote 怎么用](docs/retainnote.md)
 - [开发和测试](docs/development.md)：目录结构、怎么跑测试、各部分怎么接起来
+- [问题排查记录](docs/dev/README.md) 按日期和症状查找复现步骤、修复与回归测试。
 - [给大模型用的接口](docs/ai-tools.md)：`retainnote` 命令和 MCP 服务
 - [插件](plugins/README.md)
 - [超长文章](docs/long-articles.md)：改编辑器时要守的性能规矩

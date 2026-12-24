@@ -69,5 +69,6 @@ npm run devlog -- check
 | `docs/features/` | 用户现在能做什么 |
 | `docs/system-map/` | 代码在哪、怎么接、哪些没验证 |
 | `plans/` | 打算做什么 |
+| [`docs/dev/`](../dev/README.md) | 一个问题怎么重现、怎么定位、怎么验证修复 |
 | **`docs/devlog/`** | **为什么这样、验了什么、留了什么** |
 | `THIRD_PARTY_NOTICES.md` | 借了谁的代码 |
