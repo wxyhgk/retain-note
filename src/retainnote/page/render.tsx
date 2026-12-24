@@ -96,17 +96,17 @@ function watch(where: 'retainnote' | 'window'): string {
  */
 const HOME_SCREEN = `<link rel="manifest" href="/retainnote.webmanifest" crossorigin="use-credentials" />
 		<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-		<meta name="apple-mobile-web-app-title" content="RetainNote" />`;
+		<meta name="apple-mobile-web-app-title" content="${escape(SITE_TITLE)}" />`;
 
 /** What every page of the RetainNote has in its head: as the blog's (BaseHead.astro), light or dark chosen before it draws. */
-function head(title: string, description: string, where: 'retainnote' | 'window'): string {
+function head(description: string, where: 'retainnote' | 'window'): string {
 	return `<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width,initial-scale=1" />
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 		<link rel="icon" href="/favicon.ico" />
 		${where === 'retainnote' ? HOME_SCREEN : ''}
 		<meta name="color-scheme" content="light dark" />
-		<title>${escape(title)}</title>
+		<title>${escape(SITE_TITLE)}</title>
 		<meta name="description" content="${escape(description)}" />
 		<script>
 			(() => {
@@ -160,12 +160,12 @@ export async function renderRetainNotePage(options: PageOptions): Promise<DrawnP
 		closeFind: t('关闭查找'),
 		terminal: t('终端'),
 	}).map(([key, text]) => [key, escape(text)])) as Record<string, string>;
-	const title = t('本地页面工作台');
+	const description = t('本地页面工作台');
 	const page = `<!doctype html>
 <html lang="${escape(spoken)}" data-retainnote-locale="${escape(spoken)}">
 	<head>
 		${LEAVE_GUARD}
-		${head(`RetainNote · ${SITE_TITLE}`, title, 'retainnote')}
+		${head(description, 'retainnote')}
 		<script>try { const size = JSON.parse(localStorage.getItem(${stored('textSize')})); if ([14, 15, 16, 17, 18, 20].includes(size) && size !== 16) document.documentElement.style.setProperty('--retainnote-editor-font-size', size + 'px'); } catch {}</script>
 		<script>try { if ('__TAURI_INTERNALS__' in window) document.documentElement.classList.add('is-tauri'); if (window.retainNoteDesktop) { document.documentElement.classList.add('is-electron'); if (/^Mac/u.test(navigator.platform)) document.documentElement.classList.add('is-electron-mac'); } } catch {}</script>
 		${[katexMain, katexMath, katexSize1, katexSize2, katexAms].map((font) => `<link rel="preload" href="${escape(font)}" as="font" type="font/woff2" crossorigin />`).join('\n\t\t')}
@@ -176,7 +176,7 @@ export async function renderRetainNotePage(options: PageOptions): Promise<DrawnP
 		<main class="retainnote-shell">
 			<!-- The shell, drawn by React (shell/): here as the server draws it, then by the page's script (mount.tsx).
 			     The bar first, across the whole window (retainnote-page.css: the shell's first grid row); the columns under it. -->
-			<header class="retainnote-bar" data-ui>${html(<TopBar siteTitle={SITE_TITLE} />)}</header>
+			<header class="retainnote-bar" data-ui>${html(<TopBar />)}</header>
 			<aside class="article-sidebar" data-ui>${html(<Sidebar siteTitle={SITE_TITLE} />)}</aside>
 			<!-- The left column's edge, to drag it wider; folded, the window's left edge, to slide it out (shell/sidebar-edge.ts). -->
 			<div class="sidebar-resizer" role="separator" aria-orientation="vertical" aria-label="${say.resizeSidebar}" tabindex="0" title="${say.resizeHint}"></div>
@@ -328,13 +328,13 @@ export async function renderRetainNotePage(options: PageOptions): Promise<DrawnP
 
 export async function renderRetainNoteWindow(options: PageOptions): Promise<DrawnPage> {
 	const spoken = await speak(options);
-	const title = t('RetainNote 的窗口');
+	const description = t('RetainNote 的窗口');
 	const { styles } = PAGES.window;
 	const page = `<!doctype html>
 <html lang="${escape(spoken)}" data-retainnote-locale="${escape(spoken)}">
 	<head>
 		${LEAVE_GUARD}
-		${head(`RetainNote · ${SITE_TITLE}`, title, 'window')}
+		${head(description, 'window')}
 		${STYLES}
 	</head>
 	<body class="retainnote-body retainnote-window">

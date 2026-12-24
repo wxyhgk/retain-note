@@ -25,6 +25,27 @@ async function openAt(page: Page, section: string, card?: string): Promise<void>
 
 const pointedAt = (page: Page, card: string) => page.locator(`#settings-dialog [data-settings-card="${card}"]`);
 
+test('the workspace and both document titles use RetainNote from the first render', async ({ page }) => {
+	for (const path of ['/retainnote', '/retainnote/window']) {
+		const response = await page.request.get(path);
+		expect(response.ok()).toBe(true);
+		const html = await response.text();
+		expect(html).toContain('<title>RetainNote</title>');
+		if (path === '/retainnote') expect(html).toMatch(/id="workspace-menu"[^>]+aria-label="RetainNote"/u);
+	}
+	await openRetainNote(page);
+	await expect(page).toHaveTitle('RetainNote');
+	const menu = page.locator('#workspace-menu');
+	await expect(menu).toHaveText('RetainNote');
+	await expect(menu).toHaveAccessibleName('RetainNote');
+	await expect(menu.locator('img')).toHaveJSProperty('complete', true);
+	expect(await menu.locator('img').evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+	await page.locator('.retainnote-shell').evaluate(shell => (shell as HTMLElement).style.setProperty('--retainnote-sidebar-width', '180px'));
+	await expect(menu.locator('strong')).toBeHidden();
+	await expect(menu.locator('img')).toBeVisible();
+	await expect(menu).toHaveAccessibleName('RetainNote');
+});
+
 test('one 设置 in the workspace menu: six pages in a column, no groups, 诊断 at its foot; each shown beside it', async ({ page }) => {
 	await openRetainNote(page);
 	await page.locator('#workspace-menu').click();

@@ -172,7 +172,7 @@ export const retainnoteTell = {
 	context: contextBlock,
 	// Either name of the mark: conversations of before 2026-11-23 have the old one.
 	untold: (told) => told.split('<retainnote-context>')[0],
-	editing: (article) => `你在帮作者改一篇 Markdown 笔记（博客「计算化学手记」，写法见 blog/AGENTS.md）：《${article.title}》，文件 ${article.path}。`, // i18n-ignore: for the AI
+	editing: (article) => `你在 RetainNote 里帮作者修改 Markdown 笔记《${article.title}》，文件 ${article.path}。写法见 blog/AGENTS.md。`, // i18n-ignore: for the AI
 	// A link said alone: the page read first, told with it.
 	before: (text) => readLinkFirst(text),
 };

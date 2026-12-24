@@ -248,8 +248,8 @@ function WorkspaceMenu({ siteTitle }: { siteTitle: string }) {
 	return (
 		<DropdownMenu>
 			<DropdownMenuTrigger asChild>
-				<Button id="workspace-menu" type="button" variant="ghost" className="h-8 min-w-0 flex-1 justify-start gap-2 rounded-md px-2 has-[>svg]:px-2 text-(length:--retainnote-fs-body) font-normal text-foreground hover:bg-(--retainnote-hover)">
-					<span className="grid size-5 flex-none place-items-center rounded-xs bg-primary text-(length:--retainnote-fs-caption) leading-none font-semibold text-primary-foreground">C</span>
+				<Button id="workspace-menu" type="button" variant="ghost" aria-label={siteTitle} title={siteTitle} className="h-8 min-w-0 flex-1 justify-start gap-2 rounded-md px-2 has-[>svg]:px-2 text-(length:--retainnote-fs-body) font-normal text-foreground hover:bg-(--retainnote-hover)">
+					<img src="/favicon.svg" width={20} height={20} alt="" className="size-5 flex-none" />
 					<strong className="min-w-0 truncate font-semibold">{siteTitle}</strong>
 					<ChevronDown aria-hidden className="size-3.5 text-muted-foreground" />
 				</Button>

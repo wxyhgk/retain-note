@@ -159,6 +159,7 @@ test('a settled conversation: its 要点 made, checked, kept; again only once it
 	assert.ok(kept);
 	assert.equal(model.asked.length, 1);
 	assert.match(model.asked[0].system, /只输出一个 JSON 对象/u);
+	assert.doesNotMatch(model.asked[0].system, /作者做计算化学/u);
 	assert.match(model.asked[0].content, /<title>水分子优化<\/title>/u);
 	const stored = await library.digest(chat.id);
 	assert.equal(stored.upTo, chat.items.at(-1).id);

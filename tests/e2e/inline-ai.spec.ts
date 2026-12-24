@@ -61,6 +61,7 @@ test('Space on an empty line: the AI writes there; a space anywhere else is a sp
 	await page.keyboard.press(' ');
 	await expect(box(page)).toBeVisible();
 	await expect(box(page).locator('.inline-ai-input')).toHaveAttribute('placeholder', '让 AI 在这里写什么…');
+	await expect(box(page).getByText('举一个相关的例子', { exact: true })).toBeVisible();
 	await page.keyboard.type('写一句');
 	await page.keyboard.press('Enter');
 	await expect(reviewBar(page)).toBeVisible();
