@@ -112,9 +112,9 @@ export class DelegationManager {
 	 *   the task it was given passed on as it is, nor the same task given twice to one AI at once;
 	 * - one that only reads delegates only reading (`readOnly` of the task it is, or of the parent session).
 	 * `retryOf`: the task this one tries again (retry); `parentItemId`: the turn it belongs to, when not the last.
-	 * @param {{ parentSession: object, agent: { id: string, name?: string }, task: string, idempotencyKey: string, contextRefs?: string[], origin?: 'agent' | 'author', readOnly?: boolean, model?: { value: string, name?: string } | null, retryOf?: string | null, parentItemId?: string | null, reviewOf?: string[] }} input
+	 * @param {{ parentSession: object, agent: { id: string, name?: string }, task: string, role?: string, idempotencyKey: string, contextRefs?: string[], origin?: 'agent' | 'author', readOnly?: boolean, model?: { value: string, name?: string } | null, retryOf?: string | null, parentItemId?: string | null, reviewOf?: string[] }} input
 	 */
-	async start({ parentSession, agent, task, idempotencyKey, contextRefs = [], origin = 'agent', readOnly = false, model = null, retryOf = null, parentItemId: turnOf = undefined, reviewOf = undefined }) {
+	async start({ parentSession, agent, task, role, idempotencyKey, contextRefs = [], origin = 'agent', readOnly = false, model = null, retryOf = null, parentItemId: turnOf = undefined, reviewOf = undefined }) {
 		const parentConversationId = parentSession?.id;
 		if (typeof parentConversationId !== 'string' || !parentConversationId) throw fail(t('缺少父对话'));
 		if (!agent || typeof agent.id !== 'string' || !agent.id) throw fail(t('目标 Agent 无效'));
@@ -132,7 +132,7 @@ export class DelegationManager {
 			const onlyReads = readOnly === true || parentTask?.readOnly === true || parentSession.readOnly === true;
 			const existing = records.find((record) => record.idempotencyKey === idempotencyKey);
 			if (existing) {
-				assertSameRequest(existing, { agentId: agent.id, task: cleanTask, contextRefs: refs, model: model?.value || null, readOnly: onlyReads });
+				assertSameRequest(existing, { agentId: agent.id, task: cleanTask, role, contextRefs: refs, model: model?.value || null, readOnly: onlyReads });
 				if (this.#launches.has(existing.id) || this.#queued.has(existing.id) || this.#awaiting.has(existing.id)) return existing;
 				if (existing.status === 'queued' && !existing.childConversationId) {
 					return this.#markInterrupted(existing, t('服务在子 Agent 创建前中断；为避免重复执行，请明确发起一个新委派。'));
@@ -170,6 +170,7 @@ export class DelegationManager {
 				childConversationId: null,
 				agentId: agent.id,
 				task: cleanTask,
+				...(role ? { role } : {}),
 				contextRefs: refs,
 				depth,
 				status: 'queued',
@@ -250,6 +251,7 @@ export class DelegationManager {
 			parentSession,
 			agent,
 			task: old.task,
+			role: old.role,
 			idempotencyKey: `retry-${old.id}`,
 			contextRefs: old.contextRefs ?? [],
 			origin: old.origin === 'author' ? 'author' : 'agent',
@@ -722,8 +724,8 @@ export function similarTasks(left, right) {
 	return total > 0 && (2 * shared) / total >= SAME_TASK;
 }
 
-function assertSameRequest(record, { agentId, task, contextRefs, model, readOnly }) {
-	if (record.agentId !== agentId || record.task !== task || (record.model ?? null) !== model
+function assertSameRequest(record, { agentId, task, role, contextRefs, model, readOnly }) {
+	if (record.agentId !== agentId || record.task !== task || record.role !== role || (record.model ?? null) !== model
 		|| !!record.readOnly !== readOnly || JSON.stringify(record.contextRefs ?? []) !== JSON.stringify(contextRefs)) throw fail(t('幂等键已经用于不同的委派请求'), 409);
 }
 

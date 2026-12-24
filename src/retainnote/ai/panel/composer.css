@@ -221,6 +221,17 @@ html[data-theme='dark'] .ai-composer-box { background-image: linear-gradient(180
 .ai-composer .ai-context-attach { display: inline-grid; flex: none; place-items: center; width: var(--retainnote-sp-24); height: var(--retainnote-sp-24); padding: 0; border: 1px dashed var(--retainnote-line-strong); border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); cursor: pointer; }
 .ai-composer .ai-context-attach:hover { background: var(--retainnote-hover); color: rgb(var(--black)); }
 .ai-composer .ai-context-attach svg { width: var(--retainnote-sp-13); height: var(--retainnote-sp-13); }
+.ai-annotations { padding: 4px 8px; color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); border-bottom: 1px solid var(--retainnote-line); }
+.ai-annotations-head, .ai-annotation > div { display: flex; align-items: center; gap: 4px; justify-content: space-between; }
+.ai-annotations button { display: flex; padding: 4px; align-items: center; gap: 3px; border-radius: var(--retainnote-radius-sm); white-space: nowrap; cursor: pointer; }
+.ai-annotations button:disabled { opacity: .55; cursor: default; }
+.ai-annotations button:not(:disabled):hover { background: var(--retainnote-hover); }
+.ai-annotations svg { width: 14px; height: 14px; }
+.ai-annotations-list { max-height: min(24dvh, 220px); overflow: auto; overscroll-behavior: contain; }
+.ai-annotation { margin: 4px 0 8px; padding: 4px 6px; border-radius: var(--retainnote-radius-sm); background: var(--surface); }
+.ai-annotation .ai-annotation-jump { min-width: 0; display: block; overflow: hidden; text-overflow: ellipsis; text-align: start; }
+.ai-annotation blockquote { padding-left: 6px; white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; max-height: 4.5em; border-left: 2px solid var(--retainnote-line-strong); color: rgb(var(--gray)); }
+.ai-annotation textarea { display: block; resize: vertical; box-sizing: border-box; width: 100%; padding: 4px; margin-top: 4px; color: rgb(var(--black)); background: var(--surface-raised); border-radius: var(--retainnote-radius-sm); border: 1px solid var(--retainnote-line); }
 /* A picture: a tile of it (MessageFilesDisplay's image tile, `rounded-lg border overflow-hidden`), ✕ on its corner. */
 .ai-composer .ai-picture-chip { position: relative; width: var(--retainnote-sp-40); height: var(--retainnote-sp-40); padding: 0; overflow: hidden; border-radius: var(--retainnote-radius-md); background: var(--retainnote-card); }
 .ai-composer .ai-picture-chip img { display: block; width: 100%; height: 100%; object-fit: cover; }

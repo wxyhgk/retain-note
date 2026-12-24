@@ -4,6 +4,8 @@
 import { t } from '@blog/i18n/index.mjs';
 import { aiFloatingBox } from '../ai/ai-float';
 import { createAiPanel } from '../ai/ai-panel';
+import { onFileAnnotation } from '../ai/panel/file-annotation';
+import { notePosition, revealNotePosition } from '../editor/annotation-positions';
 import { keepText, keptText } from '../common/kept';
 import { layoutMenu, type Layout } from '../common/layout-menu';
 import { dismissToast, gathering, showToast, toasts } from '../common/toast';
@@ -82,6 +84,32 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 		manageChats: () => manageChats({}),
 		article,
 		attachCurrentContext: (withSelection) => void askNote(withSelection && hasSelection()),
+		noteAnchor() {
+			const current = article();
+			const view = retainnote.editor.view();
+			const marked = retainnote.editor.markSelection();
+			const selected = retainnote.editor.selectedContent();
+			if (!view || !current || !selected?.text) return null;
+			const lines = marked && sourceLinesOf(retainnote.session.current.source, marked);
+			const position = notePosition(view);
+			if (!position) return null;
+			return { ...position, ...current, kind: 'note', text: selected.text, from: lines ? lines.start : 0, to: lines ? lines.end : 0 };
+		},
+		async showNoteAnchor(anchor) {
+			const beside = shell.dataset.view === 'chat';
+			if (beside) await noteBeside.show(anchor.slug);
+			else retainnote.showView('editor');
+			if (retainnote.session.slug !== anchor.slug) await retainnote.session.open(anchor.slug);
+			if (retainnote.session.slug !== anchor.slug) return false;
+			await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+			let view = retainnote.editor.view();
+			if (view && revealNotePosition(view, anchor)) return true;
+			// A windowed article may not have loaded these blocks yet.
+			if (!anchor.from) return false;
+			await goToLines(retainnote, anchor.slug, anchor.from, anchor.to, { beside });
+			view = retainnote.editor.view();
+			return Boolean(view && retainnote.session.slug === anchor.slug && revealNotePosition(view, anchor));
+		},
 		articles() {
 			// The same list while the pages are (the panel's links drawn again only when they change).
 			const listed = retainnote.articleList.articles();
@@ -284,6 +312,11 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 	/** The AI in its window is at work: what it changes in the article open is held here, as it is for the one here. */
 	let workingInWindow = false;
 	let windows: ReturnType<typeof answerWindows> | null = null;
+	onFileAnnotation(file => {
+		if (inWindow && windows) return windows.tell('ai-file-annotation', { file });
+		showAi();
+		void aiPanel.annotateFile(file);
+	});
 	let windowOpened: (kind: string) => Promise<boolean> = async () => false;
 
 	function hideHere(): void {

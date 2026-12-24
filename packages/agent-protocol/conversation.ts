@@ -33,6 +33,10 @@ export type Conversation = {
 	/** One live reservation, held until the current turn ends and the new model is ready. */
 	pendingModel?: { value: string; name: string; applying?: boolean };
 	modelSwitchFailed?: boolean;
+	/** Original turn retained through manual compaction attempts. */
+	contextOverflow?: string;
+	/** Changes at each turn and truncation. A preview from a previous server instance is stale. */
+	historyVersion?: string;
 	/** The agent's currently available permission modes, when its ACP adapter reports them. */
 	modes?: { currentModeId: string; availableModes: Array<{ id: string; name: string; description?: string | null }> } | null;
 	/** Its slash commands (/compact…), as its agent offers them; `hint`: what to write after one. */
@@ -93,6 +97,7 @@ export type Delegation = {
 	agentName?: string;
 	model?: string;
 	modelName?: string;
+	role?: string;
 	task: string;
 	origin?: 'agent' | 'author';
 	/** The completed child tasks whose conclusions the author asked another model to review. */
@@ -168,6 +173,8 @@ export type ConversationRecord = {
 	queuedPrompts?: QueuedPrompt[];
 	/** Never drain the queue on restore if its reserved model could not be confirmed. */
 	modelSwitchFailed?: boolean;
+	contextOverflow?: string;
+	queuePaused?: boolean;
 };
 
 /** A prompt accepted while the Agent was busy, persisted until delivered or cancelled. */

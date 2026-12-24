@@ -2,6 +2,7 @@ import type { Root as MdastRoot } from 'mdast';
 
 import { articleParser } from '@blog/markdown/syntax.mjs';
 import { applyRules } from './rules.ts';
+import { maskTableMathPipes } from './table-math.ts';
 
 /**
  * An answer as the AI panel draws it, a block at a time (ai-streamdown.tsx; and the server, drawing it ahead to HTML:
@@ -30,11 +31,14 @@ const KINDS: Record<string, DisplayKind> = { heading: 'heading', thematicBreak: 
 
 /** Markdown as its blocks: each top block (each item of a list too, if `items`), with the link definitions it may need. */
 export function displayBlocks(markdown: string, items: boolean): DisplayBlock[] {
-	const tree = articleParser.parse(markdown) as MdastRoot;
-	const sourceOf = (node: { position?: { start: { offset?: number }; end: { offset?: number } } }) => {
+	const shown = maskTableMathPipes(markdown);
+	const tree = articleParser.parse(shown) as MdastRoot;
+	const sliceOf = (input: string) => (node: { position?: { start: { offset?: number }; end: { offset?: number } } }) => {
 		const { start, end } = node.position ?? {};
-		return start?.offset === undefined || end?.offset === undefined ? '' : markdown.slice(start.offset, end.offset).trim();
+		return start?.offset === undefined || end?.offset === undefined ? '' : input.slice(start.offset, end.offset).trim();
 	};
+	const sourceOf = sliceOf(markdown);
+	const displayOf = sliceOf(shown);
 	const definitions = tree.children.filter((node) => node.type === 'definition').map(sourceOf).join('\n');
 	const out: DisplayBlock[] = [];
 	for (const node of tree.children) {
@@ -43,7 +47,7 @@ export function displayBlocks(markdown: string, items: boolean): DisplayBlock[] 
 			const source = sourceOf(node);
 			if (!source) continue;
 			const kind = KINDS[node.type] ?? 'other';
-			out.push({ kind, source, content: applyRules({ kind, text: source }, { definitions }, 'display').text });
+			out.push({ kind, source, content: applyRules({ kind, text: shown === markdown ? source : displayOf(node) }, { definitions }, 'display').text });
 			continue;
 		}
 		// A list, an item a block: each a list of one, numbered on from where it is (2. for the second).
@@ -51,7 +55,7 @@ export function displayBlocks(markdown: string, items: boolean): DisplayBlock[] 
 			const source = sourceOf(item);
 			if (!source) return;
 			const ordinal = node.ordered ? (node.start ?? 1) + at : undefined;
-			const content = applyRules({ kind: 'list-item', text: source }, { definitions, ...(ordinal === undefined ? {} : { ordinal }) }, 'display').text;
+			const content = applyRules({ kind: 'list-item', text: shown === markdown ? source : displayOf(item) }, { definitions, ...(ordinal === undefined ? {} : { ordinal }) }, 'display').text;
 			out.push({ kind: 'list-item', source, content, ...(at === node.children.length - 1 ? { lastItem: true } : {}) });
 		});
 	}

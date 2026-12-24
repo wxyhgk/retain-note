@@ -1,14 +1,14 @@
 import { t } from '@blog/i18n/index.mjs';
 import { openBlockSheet } from '@blog/ui/block-sheet.ts';
 import { diffLines } from '@blog/document/text-diff.ts';
-import { articleFileHistory, articleFileUrl, articleFileVersion, restoreArticleFileVersion, type FileVersion } from '../api/client';
+import { articleFileHistory, articleFileSnapshot, articleFileVersion, restoreArticleFileVersion, type FileVersion } from '../api/client';
 
 type HistoryHost = {
 	slug: string;
 	path: string;
 	toast(message: string, error?: boolean): void;
-	/** Before a version is brought back (the editor saves what is not saved yet). */
-	before?(): Promise<void>;
+	/** An open editor saves its draft before restoring from history. */
+	restore?(id: string, expectedRevision: string): Promise<void>;
 	/** A version was brought back over the file. */
 	restored(): void;
 };
@@ -18,22 +18,11 @@ const when = (time: number) =>
 const why = (version: FileVersion) => (version.reason === 'before-restore' ? t('恢复别的版本前') : t('被覆盖前'));
 const size = (bytes: number) => (bytes < 1024 ? `${bytes} B` : bytes < 1048576 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1048576).toFixed(1)} MB`);
 
-/** The file as it is now, as text; null when it is not there, or too large to compare. */
-async function textNow(slug: string, path: string): Promise<string | null> {
-	try {
-		const response = await fetch(articleFileUrl(slug, path), { cache: 'no-store' });
-		if (!response.ok || Number(response.headers.get('content-length') ?? 0) > 2_000_000) return null;
-		return await response.text();
-	} catch {
-		return null;
-	}
-}
-
 /**
  * A version's text, what differs from the file as it is now marked (character by character in a line changed since,
  * whole for a line gone since): its own text all the same, nothing of now's added.
  */
-function versionText(text: string, now: string | null): HTMLElement {
+export function versionText(text: string, now: string | null): HTMLElement {
 	const pre = Object.assign(document.createElement('pre'), { className: 'file-history-text' });
 	if (now === null || now === text) {
 		pre.textContent = text;
@@ -67,17 +56,20 @@ export function drawFileHistory(panel: HTMLElement, host: HistoryHost): void {
 		return element;
 	};
 
+	let selected = 0;
 	async function show(version: FileVersion, row: HTMLElement): Promise<void> {
+		const request = ++selected;
 		for (const other of list.querySelectorAll('[aria-current]')) other.removeAttribute('aria-current');
 		row.setAttribute('aria-current', 'true');
 		const restore = document.createElement('button');
 		restore.type = 'button';
 		restore.className = 'file-history-restore';
+		restore.disabled = true;
+		let revision: string;
 		restore.textContent = t('恢复这个版本');
 		restore.addEventListener('click', () => {
 			restore.disabled = true;
-			void (host.before?.() ?? Promise.resolve())
-				.then(() => restoreArticleFileVersion(host.slug, version.id, host.path))
+			void (host.restore?.(version.id, revision) ?? restoreArticleFileVersion(host.slug, version.id, host.path, revision))
 				.then(
 					() => {
 						host.toast(t('已恢复 {time} 的版本；恢复前的也留了一份', { time: when(version.time) }));
@@ -97,11 +89,16 @@ export function drawFileHistory(panel: HTMLElement, host: HistoryHost): void {
 		head.append(title, restore);
 		shown.replaceChildren(head, note(t('正在读…')));
 		try {
-			const [{ text }, now] = await Promise.all([articleFileVersion(host.slug, version.id, host.path), textNow(host.slug, host.path)]);
+			const [{ text }, snapshot] = await Promise.all([articleFileVersion(host.slug, version.id, host.path), articleFileSnapshot(host.slug, host.path, true)]);
+			if (request !== selected) return;
+			const now = snapshot.text;
+			revision = snapshot.revision;
+			restore.disabled = false;
 			const body = text === null ? note(t('不是文本，或者太大，这里不显示；恢复照样可以')) : versionText(text, now);
 			if (text !== null && now !== null && now !== text) title.textContent += ` · ${t('标出的是和现在不同的地方')}`;
 			shown.replaceChildren(head, body);
 		} catch (error) {
+			if (request !== selected) return;
 			shown.replaceChildren(head, note(error instanceof Error ? error.message : String(error)));
 		}
 	}

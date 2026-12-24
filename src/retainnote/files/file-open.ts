@@ -1,5 +1,6 @@
 import { t } from '@blog/i18n/index.mjs';
 import { keep, kept } from '../common/kept';
+import { openArticleFileInApp, type ExternalEditor } from '../api/article-files';
 import { previewKind } from './file-preview';
 
 /**
@@ -7,12 +8,27 @@ import { previewKind } from './file-preview';
  * RetainNote (a text file's editor), with the system's program for it (VS Code, Preview…), or shown in Finder. Kept in this
  * browser: a choice of this computer's.
  */
-export type FileOpenWay = 'retainnote' | 'app' | 'folder';
+export type FileOpenWay = 'retainnote' | 'app' | 'folder' | 'editor';
 export type FileClick = 'click' | 'mod' | 'alt';
 
 const KEY = 'retainnote.fileOpen';
 const DEFAULTS: Record<FileClick, FileOpenWay> = { click: 'retainnote', mod: 'app', alt: 'folder' };
-const WAYS: FileOpenWay[] = ['retainnote', 'app', 'folder'];
+const WAYS: FileOpenWay[] = ['retainnote', 'app', 'folder', 'editor'];
+const EDITOR = 'retainnote.externalEditor';
+
+export function preferredEditor(editors: ExternalEditor[]): ExternalEditor | undefined {
+	const id = kept(EDITOR, '');
+	return editors.find((editor) => editor.id === id) ?? editors[0];
+}
+
+export function rememberEditor(id: string): void {
+	keep(EDITOR, id);
+}
+
+export async function openExternalEditor(slug: string, path: string, id: string): Promise<void> {
+	await openArticleFileInApp(slug, path, id);
+	rememberEditor(id);
+}
 
 export function fileOpenWays(): Record<FileClick, FileOpenWay> {
 	// Not kept, or not readable: as it comes.
@@ -28,6 +44,7 @@ export function setFileOpenWay(click: FileClick, way: FileOpenWay): void {
 export function fileOpenWayLabel(way: FileOpenWay): string {
 	if (way === 'retainnote') return t('在 RetainNote 里打开');
 	if (way === 'app') return t('用默认程序打开');
+	if (way === 'editor') return t('用外部编辑器打开');
 	return /Mac/u.test(navigator.platform) ? t('在 Finder 中显示') : t('在文件管理器中显示');
 }
 
@@ -41,5 +58,6 @@ export function fileClickLabel(click: FileClick): string {
 /** What a click on a link to `path` does: the way chosen for it; a file the RetainNote cannot show (a zip) opens with its program. */
 export function fileOpenWayFor(path: string, click: FileClick): FileOpenWay {
 	const way = fileOpenWays()[click];
+	if (way === 'editor' && previewKind(path) !== 'text') return previewKind(path) ? 'retainnote' : 'app';
 	return way === 'retainnote' && !previewKind(path) ? 'app' : way;
 }

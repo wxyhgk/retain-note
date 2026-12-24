@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 import { openRetainNote, resetFixture } from './retainnote.ts';
+import { chartWorkbook } from '../fixtures/chart-workbook.ts';
 
 // Word and Excel files in the AI panel's file view (WordView.tsx, SheetView.tsx: @blog/office, the workbook read in a
 // worker, its grid drawing only what is in view), and the card a file named in the conversation shows while the pointer
@@ -29,6 +30,29 @@ const fileRef = (page: Page, text: string) => pane(page).locator('.ai-message').
 test.beforeEach(() => {
 	resetFixture();
 	for (const name of ['view-office', 'view-demo.ts', 'view-edit.md', 'view-out', 'legacy.csv']) rmSync(join(process.env.RETAINNOTE_BLOG_DIR as string, name), { recursive: true, force: true });
+});
+
+test('embedded Excel charts stay anchored at zoom and switch with their sheet', async ({ page }) => {
+	await say(page, '看表格', '报告在');
+	const body = Buffer.from(await chartWorkbook({ kinds: ['barChart', 'lineChart', 'pieChart', 'scatterChart'] }));
+	await page.route('**/file/raw?*', (route) => route.fulfill({ body, contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+	await fileRef(page, 'sheets.xlsx').click();
+	const charts = view(page).locator('.ai-book-chart');
+	await expect(charts).toHaveCount(3);
+	await expect(charts.first()).toHaveAttribute('aria-label', 'Count & day');
+	await expect(view(page).locator('.ai-book-warning')).toContainText('部分图表无法预览');
+	const box = () => charts.first().evaluate((element) => {
+		const style = getComputedStyle(element);
+		return [style.top, style.width];
+	});
+	expect(await box()).toEqual(['82px', '280px']);
+	await view(page).getByRole('button', { name: '放大表格' }).click();
+	await expect.poll(box).toEqual(['90px', '308px']);
+	await view(page).getByRole('tab', { name: 'Other' }).click();
+	await expect(charts).toHaveCount(0);
+	await expect(view(page).locator('.ai-book-warning')).toHaveCount(0);
+	await view(page).getByRole('tab', { name: 'Series A' }).click();
+	await expect.poll(box).toEqual(['90px', '308px']);
 });
 
 test('a Word document: its pages, drawn apart from the page (a shadow root), fitted to the view', async ({ page }) => {

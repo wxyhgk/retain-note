@@ -43,6 +43,7 @@ export type UsageShown = {
 	previous: UsageTotal | null;
 	models: Array<UsageTotal & { name: string; agent: string }>;
 	agents: Array<UsageTotal & { name: string }>;
+	folders?: Array<UsageTotal & { id: string | null; name: string }>;
 	/** Turns by day of the week (Monday first) and hour. */
 	hours: number[][];
 };

@@ -1,10 +1,12 @@
 import type { AsideRecord, Conversation, ConversationItem, Delegation, DelegationStepEvent } from '@blog/agent-protocol/conversation.ts';
 import type { AsideAsk } from './Aside.tsx';
+import type { NoteAnchor } from './annotations.ts';
 import type { MenuItem } from '../../common/context-menu.ts';
 import type { Layout } from '../../common/layout-menu.ts';
 import type { ArticleSummary } from '../../types.ts';
 import type { AutomationsAsk } from '../../shell/dialogs/AutomationsDialog.tsx';
 import type { OrganizeStyle } from './conversation-words.ts';
+import type { RewindTarget } from '../../api/conversations.ts';
 
 /**
  * The AI panel's types (panel-state.ts makes the state, AiPanel.tsx shows it): what it needs of the RetainNote around it
@@ -19,6 +21,8 @@ export type AiPanelHost = {
 	article(): { slug: string; title: string } | null;
 	/** Attaches the current article (and, `withSelection`, the editor text selected in it) to the next message. */
 	attachCurrentContext?(withSelection: boolean): void;
+	noteAnchor?(): NoteAnchor | null;
+	showNoteAnchor?(anchor: NoteAnchor): Promise<boolean>;
 	/** The articles, to name one with @, and to show one the conversation names. */
 	articles(): PageInfo[];
 	/** Opens one of the articles (from AI 问答, back in the editor). */
@@ -65,6 +69,7 @@ export type AiPanelHost = {
 /** Where the panel's choices are kept (the AI, the conversation left open, the options, the models starred). */
 export type ChoiceStorage = {
 	get(key: string): string | null;
+	keys?(): string[];
 	/** null: let go. */
 	set(key: string, value: string | null): void;
 	/** Told when `key` is changed elsewhere (another device of the author's); returns the function that stops. */
@@ -170,6 +175,7 @@ export type PanelState = {
 	 * 全部删掉), not said by itself once a turn is over, until it is sent or emptied.
 	 */
 	queueHeld: boolean;
+	rewinding?: { target: RewindTarget; original: string; turns: number; sending?: boolean } | null;
 	/** The author pressed Enter in the input while a card waited above it (leave, a question): counted, each a flash of it. */
 	nudged: number;
 	/**
@@ -211,9 +217,16 @@ export type Attachment = { id: string; file: File };
  */
 /** Another conversation named with @ in what is said. */
 export type ChatRef = { id: string; title: string };
-export type Said = { id: string; text: string; mentions: ArticleRef[]; pictures: Picture[]; files: Attachment[]; quotes: string[]; pastes: string[]; chats?: ChatRef[]; kept?: string[]; keptFiles?: string[]; alone?: boolean; note?: NoteAttachment; open?: string; also?: AlsoPick[] };
+export type Said = {
+	id: string; text: string; mentions: ArticleRef[]; pictures: Picture[]; files: Attachment[]; quotes: string[]; pastes: string[];
+	chats?: ChatRef[]; kept?: string[]; keptFiles?: string[]; alone?: boolean; note?: NoteAttachment; open?: string; also?: AlsoPick[];
+	rewind?: RewindTarget;
+	/** Browser outbox only. A claim without a receipt must never be replayed automatically. */
+	order?: number;
+	claim?: { id: string; action: 'steer' | 'prompt' };
+};
 /** Another AI asked too (同时问几个 AI): which, its name; the model chosen for it (none: its own). */
-export type AlsoPick = { agent: string; name: string; model?: string; modelName?: string; starred?: true };
+export type AlsoPick = { agent: string; name: string; model?: string; modelName?: string; starred?: true; role?: string };
 
 /**
  * A model as the model menu offers it: of which AI, run for which service (Claude Code's or pi's; null: the one the

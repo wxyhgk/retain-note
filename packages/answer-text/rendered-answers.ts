@@ -5,8 +5,8 @@ type AnswerItem = { kind: string; id: string; steer?: boolean; turn?: { endedAt?
 
 const SETTLED = new Set(['idle', 'saved', 'closed', 'failed']);
 
-/** The server's drawing of an answer, of these words, by these rules (r3: bare links end where Chinese begins, an inline `<svg>` is a block). */
-export const answerHtmlVersion = (text: string): string => `r3.${RULES_VERSION}.${hashText(text)}`;
+/** r4: pipes in a table's formulas survive GFM column splitting. */
+export const answerHtmlVersion = (text: string): string => `r4.${RULES_VERSION}.${hashText(text)}`;
 
 /** Answer IDs in transcript order. Only legacy turns without a record use session state as a fallback. */
 export function finishedAnswers(items: readonly AnswerItem[], state: string | undefined): string[] {

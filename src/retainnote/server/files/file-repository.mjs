@@ -1,4 +1,6 @@
 import { constants } from 'node:fs';
+import { isUtf8 } from 'node:buffer';
+import { createHash } from 'node:crypto';
 import { lstat, open, readdir } from 'node:fs/promises';
 import { basename, extname, isAbsolute, resolve } from 'node:path';
 import { codeFileLanguages } from '@blog/markdown/code-files/languages.mjs';
@@ -135,6 +137,30 @@ export class FileRepository {
 		try {
 			if (size > sizeLimit) throw new ResourceTooLargeError(sizeLimit);
 			return { body: await handle.readFile(), contentType, size, modified };
+		} finally {
+			await handle.close();
+		}
+	}
+
+	// Like Kettu src/agent-host/files.ts, version the original bytes, including
+	// the BOM. History can compare a binary file without buffering it in memory.
+	async snapshot(slug, path, { revisionOnly = false, history = false } = {}) {
+		const [root, ...rest] = path.split('/');
+		const { handle, size } = await this.open(slug, root, rest.join('/'));
+		const limit = 2 * 1024 * 1024;
+		try {
+			const hash = createHash('sha256');
+			const chunks = [];
+			let length = 0;
+			for await (const chunk of handle.createReadStream({ autoClose: false })) {
+				hash.update(chunk);
+				length += chunk.length;
+				if (!revisionOnly && length <= limit) chunks.push(chunk);
+				if (!revisionOnly && !history && (length > limit || size > limit)) throw new ResourceTooLargeError(limit);
+			}
+			const bytes = !revisionOnly && length <= limit ? Buffer.concat(chunks) : null;
+			const text = bytes && !bytes.includes(0) && isUtf8(bytes) ? bytes.toString('utf8') : null;
+			return { text, size: length, revision: hash.digest('hex') };
 		} finally {
 			await handle.close();
 		}

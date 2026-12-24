@@ -156,7 +156,7 @@ test('removing moves the file to the trash', async (t) => {
 	const result = await files.trash('note', 'assets/runs/out.log');
 	assert.equal(result.path, 'assets/runs/out.log');
 	assert.ok(result.trashedTo.startsWith(join(project, '.retainnote-trash')));
-	assert.match(result.trashedTo, /-note\/assets\/runs\/out\.log$/u);
+	assert.ok(result.trashedTo.endsWith(join('-note', 'assets', 'runs', 'out.log')));
 	assert.equal(await readFile(result.trashedTo, 'utf8'), 'log');
 	assert.deepEqual(await readdir(join(bundle.assets, 'runs')), []);
 	await assert.rejects(files.trash('note', 'index.md'), FileLockedError);

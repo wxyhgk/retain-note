@@ -38,6 +38,8 @@ import { guessOf, keepGuess, keepPlace, openAt, placeOf, preserveReadingPosition
 import { END_TOLERANCE, stickToEnd } from './stick-to-end';
 import { FindBar } from './FindBar';
 import { PromptNavigatorRail, ScrollToBottomButton } from './PromptNavigator';
+import { annotate } from './annotations';
+import { answerPassage, watchAnswerPassages } from './answer-passage';
 import { PictureViewer } from './PictureViewer';
 import { galleryOf, PICTURES, type Gallery } from './picture-gallery';
 import { copyAs, copyPayload, saidPart } from './selection-copy';
@@ -935,6 +937,7 @@ export function Transcript({ state, actions, digestHost = null }: { state: Panel
 	const goNow = useRef(goToItem);
 	goNow.current = goToItem;
 	const goDigest = useCallback((id: string) => goNow.current(id), []);
+	useEffect(() => watchAnswerPassages(conversation?.id, root.current, goDigest), [conversation?.id, goDigest]);
 	const listContext = useMemo(() => ({ ...clock, agent: conversation?.agent, head: conversation ? <DigestCard view={digest} onGo={goDigest} onCopy={copyDigest} /> : null }), [clock, conversation?.id, conversation?.agent, digest, goDigest, copyDigest]);
 	/** Whether the 要点 at the start is scrolled past (out of sight above): its chip by the title then. */
 	const lookPast = () => {
@@ -1085,9 +1088,10 @@ export function Transcript({ state, actions, digestHost = null }: { state: Panel
 			</div>
 			{marks.length >= RAIL_LEAST && (
 				<PromptNavigatorRail
+					key={conversation?.id}
 					marks={marks}
 					at={here}
-					onGo={(mark) => goTo(mark.index, `.ai-user[data-said="${CSS.escape(mark.id)}"]`)}
+					onGo={(mark) => goToItem(mark.id)}
 				/>
 			)}
 			{finding && items.length > 0 && (
@@ -1118,6 +1122,16 @@ export function Transcript({ state, actions, digestHost = null }: { state: Panel
 						onMouseDown={(event) => event.preventDefault()}
 					>
 						<SelectionCopy root={root} />
+						{quoting.item && conversation && <button type="button" className="ai-annotation-button" onClick={() => {
+							const selection = document.getSelection();
+							if (!selection?.rangeCount) return;
+							const range = selection.getRangeAt(0);
+							const message = root.current?.querySelector(`.ai-answer[data-item="${CSS.escape(quoting.item!)}"] .ai-message`);
+							if (!message?.contains(range.commonAncestorContainer)) return;
+							annotate(conversation.id, { kind: 'answer', item: quoting.item!, text: quoting.markdown, passage: answerPassage(message, range) });
+							selection.removeAllRanges();
+							setQuoting(null);
+						}}>{t('批注')}</button>}
 						<button
 							type="button"
 							className="ai-quote-button"

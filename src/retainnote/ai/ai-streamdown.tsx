@@ -15,6 +15,8 @@ import { blockClass, displayBlocks, withOriginals } from '@blog/answer-text/disp
 import { looksLikePath } from '@blog/answer-text/paths.ts';
 import { FOLDED_MARK } from '@blog/answer-text/fold.ts';
 import { answerLinkSyntax } from '@blog/answer-text/cjk-links.ts';
+import { maskTableMathPipes, restoreTableMathPipes } from '@blog/answer-text/table-math.ts';
+import { TableExpand } from './panel/TableExpand';
 import { fenceInlineSvgIncremental, type InlineSvgState } from '@blog/answer-text/inline-svg.ts';
 import { chipTitle, indexOf, isLongCell, linkKind, pageAt, pageOfCode, pictureSource, pictureWords, refWords, TITLE_MARKS, widthAfter, type PageIndex, type PageRef } from '@blog/answer-text/references.ts';
 import { cellText, tableRows } from './ai-markdown';
@@ -91,7 +93,7 @@ function remarkDropHtml() {
 const REMEND = { katex: false };
 
 /** Read as articles are, its bare links ending where Chinese begins (cjk-links.ts: the server's answer-html.mjs too). */
-const REMARK_PLUGINS: PluggableList = [...(articleSyntax as PluggableList), ...(answerLinkSyntax as PluggableList), defaultRemarkPlugins.codeMeta as Pluggable, remarkDropHtml];
+const REMARK_PLUGINS: PluggableList = [...(articleSyntax as PluggableList), restoreTableMathPipes, ...(answerLinkSyntax as PluggableList), defaultRemarkPlugins.codeMeta as Pluggable, remarkDropHtml];
 
 const element = (tagName: string, properties: HastElement['properties'], children: ElementContent[] = []): HastElement => ({ type: 'element', tagName, properties, children });
 const text = (value: string): ElementContent => ({ type: 'text', value });
@@ -412,19 +414,30 @@ const TABLE_COPIES = [
  * drew (panel/ServerAnswer.tsx).
  */
 export function TableCopy({ table, copy }: { table(): HTMLTableElement | null | undefined; copy(text: string): Promise<boolean> }) {
+	return <>
+		<TableMenu table={table} copy={copy} />
+		<TableExpand table={table}><TableMenu table={table} copy={copy} expanded /></TableExpand>
+	</>;
+}
+
+function TableMenu({ table, copy, expanded }: { table(): HTMLTableElement | null | undefined; copy(text: string): Promise<boolean>; expanded?: boolean }) {
 	const made = useRef<(typeof TABLE_COPIES)[number]['made']>(tableDataToMarkdown);
 	const { copied, onCopy } = useCopied(async () => {
 		const found = table();
 		if (!found) return false;
+		// Streamdown escapes every pipe in a cell. In TeX that would change a vertical bar into a norm.
+		const raw = found.closest<HTMLElement>('.ai-block[data-markdown]')?.dataset.markdown;
+		if (made.current === tableDataToMarkdown && raw && maskTableMathPipes(raw) !== raw && displayBlocks(raw, true)[0]?.kind === 'table') return copy(raw);
 		const [head = [], ...rows] = tableRows(found).map((row) => [...row.children].filter((cell) => cell.tagName === 'TD' || cell.tagName === 'TH').map(cellText));
 		return copy(made.current({ headers: head, rows }));
 	});
-	const said = copied ? t('已复制') : t('复制表格');
+	const said = copied ? t('已复制') : expanded ? t('复制全表') : t('复制表格');
 	return (
 		<DropdownMenu>
 			<DropdownMenuTrigger asChild>
 				<button type="button" className={`ai-table-copy${copied ? ' is-copied' : ''}`} aria-label={said} title={said}>
 					{copied ? <Check aria-hidden /> : <Copy aria-hidden />}
+					{expanded && said}
 				</button>
 			</DropdownMenuTrigger>
 			<DropdownMenuContent align="end" className="ai-table-menu">

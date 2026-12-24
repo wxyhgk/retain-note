@@ -5,6 +5,8 @@ test('terminal find keeps keyboard shortcuts local and updates after more output
 	resetFixture();
 	let socket!: WebSocketRoute;
 	const input: Array<string | Buffer> = [];
+	let flow = false;
+	let parsed = 0;
 	await page.route('**/api/retainnote/terminal', route => route.fulfill({
 		json: { cwd: '/fixture', url: route.request().url().replace(/^http/u, 'ws') + '/fixture' },
 	}));
@@ -13,13 +15,19 @@ test('terminal find keeps keyboard shortcuts local and updates after more output
 		ws.onMessage(data => {
 			if (typeof data !== 'string') input.push(data);
 			else if (JSON.parse(data).type === 'resize' && !input.length) input.push('ready');
+			else if (JSON.parse(data).type === 'flow') flow = true;
+			else if (JSON.parse(data).type === 'ack') parsed += JSON.parse(data).bytes;
 		});
 	});
 	await openRetainNote(page);
 	await page.locator('#side-tab-terminal').click();
 	await expect.poll(() => input.length).toBe(1);
-	socket.send(Buffer.from('第一条记录\r\n第二条记录\r\n'));
+	const beginning = Buffer.from('第一条记录\r\n第二条记录\r\n');
+	socket.send(beginning.subarray(0, 2));
+	socket.send(beginning.subarray(2));
 	await expect(page.locator('#terminal-screen .xterm-rows')).toContainText('第二条记录');
+	expect(flow).toBe(true);
+	await expect.poll(() => parsed).toBe(beginning.length);
 	await page.locator('#terminal-screen textarea').focus();
 	await page.keyboard.press('Control+Shift+f');
 	const bar = page.locator('#terminal-find');
@@ -36,6 +44,31 @@ test('terminal find keeps keyboard shortcuts local and updates after more output
 	await page.keyboard.press('Escape');
 	await expect(bar).toBeHidden();
 	await expect(page.locator('#terminal-screen textarea')).toBeFocused();
+	const controls = page.locator('#terminal-commands');
+	await expect(controls).toBeHidden();
+	const prompt = '\x1b]133;A\x07';
+	const end = '\x1b]133;D;';
+	const commands = Buffer.from(prompt + 'fail\r\n' + end + '2\x07' + 'log\r\n'.repeat(100)
+		+ prompt + 'ok\r\n' + end + '0\x07');
+	socket.send(commands);
+	await expect(controls).toBeVisible();
+	const mark = page.locator('.terminal-command-mark[data-current]');
+	await controls.locator('[data-command="prev"]').click();
+	await expect(mark).toHaveAttribute('data-exit', 'success');
+	await page.keyboard.press('Control+Shift+ArrowUp');
+	await expect(mark).toHaveAttribute('data-exit', 'failure');
+	await expect(page.locator('#terminal-screen .xterm-rows')).toContainText('fail');
+	await page.keyboard.press('Control+Shift+ArrowDown');
+	await expect(mark).toHaveAttribute('data-exit', 'success');
+	await expect.poll(() => parsed).toBe(beginning.length + Buffer.byteLength('第三条记录\r\n') + commands.length);
+	socket.send(Buffer.from('\x1b[?1049h'));
+	await expect(controls).toBeHidden();
+	socket.send(Buffer.from('\x1b[?1049l'));
+	await expect(controls).toBeVisible();
+	socket.send(Buffer.from('log\r\n'.repeat(5300)));
+	await expect(controls).toBeHidden();
+	await expect.poll(() => parsed).toBe(beginning.length + Buffer.byteLength('第三条记录\r\n')
+		+ commands.length + 2 * Buffer.byteLength('\x1b[?1049h') + 5300 * 5);
 	expect(input).toEqual(['ready']);
 });
 

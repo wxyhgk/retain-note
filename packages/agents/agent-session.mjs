@@ -21,6 +21,7 @@ import { persistentConversationRecord } from './conversation-record.ts';
 import { refusedByService } from './refused.mjs';
 import { redacted } from './redact.mjs';
 import { usageLimitOf } from './usage-limits.mjs';
+import { contextOverflowError } from './trouble-kinds.mjs';
 import { addTurnUsage, UsageMeter } from './usage-meter.mjs';
 import { plainTell, saidWhole, withContext } from './telling.mjs';
 import { preflightAgent, resolveExecutable } from './acp-preflight.mjs';
@@ -197,6 +198,10 @@ export class AgentSession {
 	/** Prompts accepted while this conversation is busy; serialized with the conversation record. */
 	/** @type {import('@blog/agent-protocol/conversation.ts').QueuedPrompt[]} */
 	#queuedPrompts = [];
+	contextOverflow = null;
+	historyVersion = randomUUID();
+	#queuePaused = false;
+	#delivering = false;
 	/** @type {{ value: string, name: string, applying?: boolean } | null} */
 	pendingModel = null;
 	modelSwitchFailed = false;
@@ -272,6 +277,8 @@ export class AgentSession {
 		session.delegatedFrom = delegatedFromOf(record);
 		session.imported = record.imported;
 		session.#queuedPrompts = Array.isArray(record.queuedPrompts) ? record.queuedPrompts : [];
+		session.contextOverflow = record.contextOverflow ?? null;
+		session.#queuePaused = Boolean(record.queuePaused);
 		session.modelSwitchFailed = Boolean(record.modelSwitchFailed && session.#queuedPrompts.length);
 		session.groupChat = record.groupChat ?? null;
 		session.restarts = Array.isArray(record.restarts) ? record.restarts.filter(Number.isFinite) : [];
@@ -392,6 +399,8 @@ export class AgentSession {
 			restarts: this.restarts,
 			imported: this.imported,
 			queuedPrompts: this.#queuedPrompts,
+			...(this.contextOverflow ? { contextOverflow: this.contextOverflow } : {}),
+			...(this.#queuePaused && this.#queuedPrompts.length ? { queuePaused: true } : {}),
 			// A restart loses the live ACP switch. Require an explicit send instead of draining on the old model.
 			...(this.#queuedPrompts.length && (this.pendingModel || this.modelSwitchFailed) ? { modelSwitchFailed: true } : {}),
 		});
@@ -448,6 +457,7 @@ export class AgentSession {
 		const index = this.#queuedPrompts.findIndex((entry) => entry.id === id);
 		if (index < 0) return false;
 		this.#queuedPrompts.splice(index, 1);
+		if (!this.#queuedPrompts.length) this.#queuePaused = false;
 		this.#events.session(this.summary());
 		return true;
 	}
@@ -459,10 +469,11 @@ export class AgentSession {
 	}
 
 	async #drainQueuedPrompt({ explicit = false } = {}) {
-		if (this.pendingModel || (this.modelSwitchFailed && !explicit)) return false;
+		if (this.#delivering || this.pendingModel || ((this.#queuePaused || this.contextOverflow || this.modelSwitchFailed) && !explicit)) return false;
 		if (this.state !== 'idle' || !this.#queuedPrompts.length) return false;
 		const entry = this.#queuedPrompts[0];
 		if (entry.delivery === 'outcome-unknown' && !explicit) return false;
+		this.#delivering = true;
 		entry.delivery = 'outcome-unknown';
 		this.#events.session(this.summary());
 		try {
@@ -470,9 +481,13 @@ export class AgentSession {
 		} catch (error) {
 			this.#add({ kind: 'error', id: randomUUID(), message: t('排队消息状态没能写入磁盘，因此没有发送：{error}', { error: error instanceof Error ? error.message : String(error) }) });
 			return false;
+		} finally {
+			this.#delivering = false;
 		}
+		if (this.#queuedPrompts[0] !== entry || this.state !== 'idle' || this.pendingModel) return false;
 		try {
 			this.prompt(entry.text, entry.context, entry.with);
+			this.#queuePaused = false;
 		} catch (error) {
 			this.#add({ kind: 'error', id: randomUUID(), message: t('排队消息没能发送：{error}', { error: error instanceof Error ? error.message : String(error) }) });
 			this.#setState('idle');
@@ -489,6 +504,7 @@ export class AgentSession {
 		if (!this.#queuedPrompts.length) return 0;
 		const count = this.#queuedPrompts.length;
 		this.#queuedPrompts = [];
+		this.#queuePaused = false;
 		this.#events.session(this.summary());
 		this.#add({ kind: 'notice', id: randomUUID(), severity: 'warning', title: t('排队消息已清除'), description: t('停止当前一轮时，已清除 {count} 条尚未发送的排队消息。', { count }) });
 		return count;
@@ -759,12 +775,12 @@ export class AgentSession {
 	 * the turn going on by itself. The conversation shows what the author said, and the context as what it names.
 	 * @param {string} text
 	 * @param {import('./telling.mjs').PromptContext} [context]
-	 * @param {{ pictures?: string[], files?: string[], quotes?: string[], pastes?: string[], via?: string | null }} [with_] pictures sent with it
+	 * @param {{ pictures?: string[], files?: string[], quotes?: string[], pastes?: string[], via?: string | null, rewind?: { item: string, version: string, tail: string } }} [with_] pictures sent with it
 	 *   (keepPicture's paths), files given with it (keepFile's), what was quoted of the conversation (Markdown), put
 	 *   before it, and what was pasted at length, after it; `via`: where the author said it, when not in the RetainNote
 	 *   (`qq`: from the phone, notify/assistant.mjs), kept with what was said
 	 */
-	prompt(text, context = {}, { pictures = [], files = [], quotes = [], pastes = [], via = null } = {}) {
+	prompt(text, context = {}, { pictures = [], files = [], quotes = [], pastes = [], via = null, rewind } = {}) {
 		if (this.pendingModel && this.state === 'idle') throw Object.assign(new Error(t('正在切换下轮模型，请稍候')), { statusCode: 409 });
 		if (this.state !== 'idle') throw Object.assign(new Error(this.state === 'running' ? t('它还在做上一件事：等它做完，或者先停下') : t('这个对话已经结束了')), { statusCode: 409 });
 		if (typeof text !== 'string') throw Object.assign(new Error(t('要说点什么')), { statusCode: 400 });
@@ -795,8 +811,14 @@ export class AgentSession {
 		const quoted = quotes.filter((quote) => typeof quote === 'string' && quote.trim()).map((quote) => quote.trim());
 		const pasted = pastes.filter((paste) => typeof paste === 'string' && paste.trim());
 		const said = saidWhole({ text, quotes: quoted, pastes: pasted });
+		// All input and attachment validation has succeeded. No await between the final compare, truncation and prompt.
+		if (rewind) {
+			this.#drop(this.items.slice(this.#rewindIndex(rewind)));
+			this.#forgot = this.items.length > 0;
+		}
 		// A slash command (/compact) as it is: what the RetainNote adds after it would be taken for its arguments.
 		const command = /^\/\S/u.test(text) && !quoted.length && !pasted.length && !shown.length && !attached.length;
+		if (!command || !/^\/compact(?:\s|$)/iu.test(text)) this.contextOverflow = null;
 		// What other AIs said of its answers since it was last told (让另一个 AI 看看), told with this, once.
 		const opinions = command ? [] : this.#opinions();
 		if (opinions.length) named.opinions = opinions.map((opinion) => opinion.by);
@@ -1154,7 +1176,9 @@ export class AgentSession {
 	/** Items taken out of the conversation (what said a turn went wrong, gone on with now); its page still had them up to before. */
 	#drop(gone) {
 		if (!gone.length) return;
+		this.historyVersion = randomUUID();
 		const ids = new Set(gone.map((item) => item.id));
+		if (ids.has(this.contextOverflow)) this.contextOverflow = null;
 		if (this.pageThrough && ids.has(this.pageThrough)) {
 			const at = this.items.findIndex((item) => item.id === this.pageThrough);
 			const kept = this.items.slice(0, at).findLast((item) => !ids.has(item.id));
@@ -1247,7 +1271,8 @@ export class AgentSession {
 				this.#turnEnds('failed');
 				// Refused by its service for what is in the conversation: said so, and gone back from (Items.tsx). Stopped by
 				// its usage limit: when that resets, if it says, to be gone on with then (AgentSessions).
-				const limit = usageLimitOf(message);
+				const overflow = this.#pauseOnOverflow(message, error);
+				const limit = overflow ? null : usageLimitOf(message);
 				this.#add({ kind: 'error', id: randomUUID(), message, ...(refusedByService(message) ? { refused: true } : {}), ...(limit ? { limit: { ...limit, auto: true } } : {}) });
 				this.#changed();
 				this.#over();
@@ -1560,8 +1585,20 @@ export class AgentSession {
 		this.#settle();
 		if (this.state === 'running') this.#turnEnds('failed');
 		this.error = this.#why(error ?? new Error(t('它结束了')));
+		if (this.state === 'running') this.#pauseOnOverflow(this.error, error);
 		this.#add({ kind: 'error', id: randomUUID(), message: t('{name} 停了：{error}', { name: this.agent.name, error: this.error }) });
 		this.#setState('failed');
+	}
+
+	// Kettu src/agent-host/sessions.ts failTurn. Keep the original turn across failed /compact commands.
+	// Never retry the task automatically, including after partial output or a tool call.
+	#pauseOnOverflow(message, error) {
+		if (this.agent.id === 'pi' || this.#here || !contextOverflowError(message, error)) return false;
+		const asked = this.items.findLast((item) => item.kind === 'user' && !item.steer);
+		if (!asked) return false;
+		if (this.#queuedPrompts.length) this.#queuePaused = true;
+		this.contextOverflow ??= asked.id;
+		return true;
 	}
 
 	/** Why it failed: the error, with the last line the adapter wrote that says something. */
@@ -1722,7 +1759,23 @@ export class AgentSession {
 		this.#transcript.put(item, known);
 	}
 
+	#rewindIndex({ item, version, tail }) {
+		const at = this.items.findIndex((entry) => entry.id === item && entry.kind === 'user' && !entry.steer);
+		if (at < 0 || this.historyVersion !== version || this.items.at(-1)?.id !== tail || this.pendingModel || this.#queuedPrompts.length || this.state === 'running' || this.state === 'starting') {
+			throw Object.assign(new Error(t('对话已有变化，请撤销回退，检查最新内容后再改问')), { statusCode: 409 });
+		}
+		return at;
+	}
+
+	/** Wake on a fresh native thread before replacing history. A failed startup leaves the transcript untouched. */
+	prepareReplacement(rewind) {
+		this.#rewindIndex(rewind);
+		this.sleep();
+		this.forgetNativeSession();
+	}
+
 	#setState(state) {
+		if (state === 'running') this.historyVersion = randomUUID();
 		this.state = state;
 		this.#events.session(this.summary());
 	}

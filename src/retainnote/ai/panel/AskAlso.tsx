@@ -130,6 +130,15 @@ export function AgentMenu({ state, actions }: { state: PanelState; actions: Pane
 					</>
 				)}
 				{(last.length > 0 && !lastIsNow) || alsoAsk.length > 0 ? <DropdownMenuSeparator /> : null}
+				{alsoAsk.map((pick, index) => (
+					<label className="ai-also-role" key={alsoKey(pick)}>
+						<span title={pickName(pick)}>{pickName(pick)}</span>
+						<input type="text" maxLength={500} value={pick.role ?? ''} placeholder={t('分工（可选）')}
+							aria-label={t('{name} 的分工', { name: pickName(pick) })}
+							onKeyDown={(event) => { if (event.key !== 'Escape' && event.key !== 'Tab') event.stopPropagation(); }}
+							onChange={(event) => actions.alsoRole(index, event.target.value)} />
+					</label>
+				))}
 				{last.length > 0 && !lastIsNow && (
 					<DropdownMenuItem
 						className="ai-menu-item ai-also-last"

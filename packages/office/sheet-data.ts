@@ -4,7 +4,7 @@
  * not copied).
  */
 
-// From Kettu: src/renderer/src/features/files/sheet-data.ts (AGPL-3.0, THIRD_PARTY_NOTICES.md); charts left out.
+// From Kettu: src/renderer/src/features/files/sheet-data.ts (AGPL-3.0, THIRD_PARTY_NOTICES.md).
 
 import type { DocumentFailure } from './bytes.ts';
 import type { PreviewChoice, PreviewEncoding } from './preview-text.mjs';
@@ -22,8 +22,22 @@ export const TEXT = 0;
 export const NUMBER = 1;
 export const SIGNAL = 2;
 
+export type ChartPoint = { row: number; col: number; x: number; y: number };
+export type SheetChart = {
+	from: ChartPoint;
+	to?: ChartPoint;
+	width: number;
+	height: number;
+	kind: 'column' | 'line' | 'pie';
+	title: string;
+	labels: string[];
+	series: { name: string; values: number[] }[];
+};
+
 export interface SheetData {
 	name: string;
+	charts?: SheetChart[];
+	chartWarning?: boolean;
 	/** The full CSV/TSV may have non-ASCII text only past the preview's byte limit. */
 	encoding?: PreviewEncoding;
 	/** Rows and columns from A1 to the last cell the sheet uses. */

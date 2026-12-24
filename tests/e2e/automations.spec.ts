@@ -30,6 +30,19 @@ test('a task made and run now: the AI told its prompt; the run in its history; i
 	// Every day at 08:00 by default, with the panel's AI and model.
 	await page.locator('#automation-new').click();
 	await page.locator('#automation-name').fill('晨读新论文');
+	const preview = page.locator('#automation-preview time');
+	await expect(preview).toHaveCount(3);
+	await page.locator('#automation-preset').selectOption('monthly');
+	await page.locator('#automation-month-day').fill('31');
+	// Node and the isolated scheduler share a clock. The browser may be in a different zone.
+	await expect.poll(async () => {
+		const times = await preview.evaluateAll(nodes => nodes.map(node => node.getAttribute('datetime')!));
+		return times.map(time => {
+			const date = new Date(time);
+			return date.getDate() === new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+		});
+	}).toEqual([true, true, true]);
+	expect((await (await page.request.get('/api/retainnote/automations')).json()).tasks).toEqual([]);
 	await page.locator('#automation-prompt').fill('上下文：扫一下 ChemRxiv 上新的论文');
 	await expect(page.locator('#automation-agent')).toHaveValue('claude');
 	await expect(page.locator('#automation-model')).toHaveValue('small');

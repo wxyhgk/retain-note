@@ -6,7 +6,7 @@ import { Button } from '@retainnote/ui/button';
 import { Input } from '@retainnote/ui/input';
 import { NativeSelect, NativeSelectOption } from '@retainnote/ui/native-select';
 import { applyPreset, describeRule, inferPreset, presetName, PRESETS, weekdayNames, type FrequencyPreset, type ScheduleRule } from '../../ai/automations/schedule-rules';
-import { createAutomation, deleteAutomation, listAutomations, pauseAutomation, runAutomation, updateAutomation, type Automation, type AutomationAsked, type AutomationRun } from '../../api/automations';
+import { createAutomation, deleteAutomation, listAutomations, pauseAutomation, previewAutomation, runAutomation, updateAutomation, type Automation, type AutomationAsked, type AutomationRun, type SchedulePreview } from '../../api/automations';
 import { Actions, errorText, Frame, Status } from './Frame';
 import { emptyLook, listLook } from './TrashDialog';
 
@@ -212,6 +212,46 @@ function Runs({ task, open }: { task: Automation; open(id: string): void }) {
 const fieldLook = 'grid gap-1 text-(length:--retainnote-fs-caption) text-muted-foreground';
 const two = (value: number) => String(value).padStart(2, '0');
 
+/** Only send the scheduling fields. Discard a delayed result if a new rule superseded it. */
+function UpcomingRuns({ rule }: { rule: ScheduleRule }) {
+	const [preview, show] = useState<SchedulePreview | string | null>(null);
+	useEffect(() => {
+		const controller = new AbortController();
+		show(null);
+		const refresh = async () => {
+			try {
+				const result = await previewAutomation(rule, controller.signal);
+				if (controller.signal.aborted) return;
+				show(result);
+				const first = result.runs[0];
+				if (first !== undefined) timer = window.setTimeout(refresh, Math.max(1000, Math.min(first - result.now + 250, 86_400_000)));
+			} catch (error) {
+				if (!controller.signal.aborted) show(errorText(error, t('暂时无法预览运行时间')));
+			}
+		};
+		let timer = window.setTimeout(refresh, 180);
+		return () => {
+			controller.abort();
+			window.clearTimeout(timer);
+		};
+	}, [rule]);
+	const label = 'text-(length:--retainnote-fs-caption) text-muted-foreground';
+	if (typeof preview === 'string') return <p id="automation-preview" className={label}>{preview}</p>;
+	if (!preview) return <p id="automation-preview" className={label}>{t('正在计算运行时间…')}</p>;
+	const format = new Intl.DateTimeFormat(document.documentElement.lang || 'zh-CN', {
+		timeZone: preview.timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+	});
+	return (
+		<div id="automation-preview" aria-live="polite" className={cn('grid gap-1 rounded-md bg-muted/50 px-3 py-2', label)}>
+			<span>{t('接下来的运行时间（{zone}）', { zone: preview.timeZone })}</span>
+			<div className="flex flex-wrap gap-x-4 gap-y-1 text-foreground tabular-nums">
+				{preview.runs.map(time => <time key={time} dateTime={new Date(time).toISOString()}>{format.format(time)}</time>)}
+				{!preview.runs.length && (rule.unit === 'watch' ? t('页面变化时运行') : t('不会再运行'))}
+			</div>
+		</div>
+	);
+}
+
 /** A task's name, what the AI is told, when, which AI and model, which conversation; saved or given up. */
 function TaskForm({ asked: start, agents, models, onSave, onCancel }: { asked: AutomationAsked; agents: AutomationsAsk['agents']; models: AutomationsAsk['models']; onSave(asked: AutomationAsked): Promise<string>; onCancel(): void }) {
 	const [asked, setAsked] = useState(start);
@@ -307,6 +347,7 @@ function TaskForm({ asked: start, agents, models, onSave, onCancel }: { asked: A
 				</div>
 			)}
 			{rule.unit === 'monthly' && (rule.monthDays?.[0] ?? 1) > 28 && <p className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('没有这一天的月份，在那个月的最后一天运行。')}</p>}
+			<UpcomingRuns rule={rule} />
 			<div className="grid grid-cols-2 gap-3">
 				<label className={fieldLook}>
 					{t('AI')}

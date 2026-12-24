@@ -73,6 +73,10 @@ export function conversationSummary(id: string): Promise<Conversation> {
 	return request(conversationApi(id, 'summary'));
 }
 
+export function conversationItem(id: string, item: string): Promise<{ item: ConversationItem }> {
+	return request(conversationApi(id, 'items/' + encodeURIComponent(item)));
+}
+
 /**
  * An answer the server has drawn already (server/ai/answer-html.mjs): the whole `.ai-message`, sanitized, and the
  * version it was drawn at, checked against the answer's words before it is used.
@@ -134,8 +138,9 @@ export type ConversationContext = { article?: string; open?: string; selection?:
  * `pastes`: what was pasted at length, after. `chats`: other conversations named with @ (their ids), each given as a
  * file of what was said in it.
  */
-export async function tellConversation(id: string, text: string, context: ConversationContext = {}, { requestId = crypto.randomUUID(), steer = false, pictures = [], files = [], quotes = [], pastes = [], chats = [] }: { requestId?: string; steer?: boolean; pictures?: string[]; files?: string[]; quotes?: string[]; pastes?: string[]; chats?: string[] } = {}): Promise<void> {
-	await request(conversationApi(id, 'prompt'), jsonOptions('POST', { requestId, text, context, ...(steer ? { steer } : {}), ...(pictures.length ? { pictures } : {}), ...(files.length ? { files } : {}), ...(quotes.length ? { quotes } : {}), ...(pastes.length ? { pastes } : {}), ...(chats.length ? { chats } : {}) }));
+export type RewindTarget = { item: string; version: string; tail: string };
+export async function tellConversation(id: string, text: string, context: ConversationContext = {}, { requestId = crypto.randomUUID(), steer = false, pictures = [], files = [], quotes = [], pastes = [], chats = [], rewind }: { requestId?: string; steer?: boolean; pictures?: string[]; files?: string[]; quotes?: string[]; pastes?: string[]; chats?: string[]; rewind?: RewindTarget } = {}): Promise<void> {
+	await request(conversationApi(id, 'prompt'), jsonOptions('POST', { requestId, text, context, ...(rewind ? { rewind } : {}), ...(steer ? { steer } : {}), ...(pictures.length ? { pictures } : {}), ...(files.length ? { files } : {}), ...(quotes.length ? { quotes } : {}), ...(pastes.length ? { pastes } : {}), ...(chats.length ? { chats } : {}) }));
 }
 
 /** A picture given with what is said, kept in the conversation's folder: its path, to send it by. */
@@ -251,7 +256,7 @@ export async function stopConversation(id: string): Promise<void> {
 }
 
 /** 同时问几个 AI: what was said given to `agents` too (each with the model chosen for it), only reading. */
-export function delegateTo(id: string, agents: Array<{ id: string; model?: string; modelName?: string }>, task: string, { readOnly = true, requestId = crypto.randomUUID() }: { readOnly?: boolean; requestId?: string } = {}): Promise<{ delegations: Delegation[] }> {
+export function delegateTo(id: string, agents: Array<{ id: string; model?: string; modelName?: string; role?: string }>, task: string, { readOnly = true, requestId = crypto.randomUUID() }: { readOnly?: boolean; requestId?: string } = {}): Promise<{ delegations: Delegation[] }> {
 	return request(conversationApi(id, 'delegations'), jsonOptions('POST', { agents, task, readOnly, requestId }));
 }
 

@@ -183,6 +183,10 @@ test('a file the author broke is not written over', async (t) => {
 });
 
 test('dispatched to the AI panel (the stand-in agent): the prompt told it, each run in the task\'s one conversation, or a new one each run', async (t) => {
+	// Node runs after hooks in registration order. Close the agents before
+	// removing their working directories, which Windows locks until exit.
+	let conversations;
+	t.after(() => conversations?.closeAll());
 	const root = await folder(t);
 	const blogRoot = join(root, 'blog');
 	const { mkdir } = await import('node:fs/promises');
@@ -191,8 +195,7 @@ test('dispatched to the AI panel (the stand-in agent): the prompt told it, each 
 	// The browser tests' stand-ins only (tests/e2e/fake-agents): never a real AI.
 	const standIns = fileURLToPath(new URL('../../../../tests/e2e/fake-agents', import.meta.url));
 	const agentSettings = new AgentSettings(settingsFile, { env: { RETAINNOTE_TERMINAL_AGENT_DIR: standIns, RETAINNOTE_AGENTS_ON: 'claude' } });
-	const conversations = new AgentSessions({ binFolder: join(root, 'none'), env: process.env, store: new ChatStore(join(root, 'chats')) });
-	t.after(() => conversations.closeAll());
+	conversations = new AgentSessions({ binFolder: join(root, 'none'), env: process.env, store: new ChatStore(join(root, 'chats')) });
 	const panel = panelConversations({ blogRoot, conversations, agentSettings, aiServices: new AiServices(settingsFile), drive: { root: async () => null }, programEnv: () => ({ PATH: process.env.PATH ?? '' }) });
 	const automations = new Automations({ file: join(root, 'chats', 'automations.json'), dispatch: agentDispatch({ panel, conversations }) });
 

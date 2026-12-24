@@ -120,6 +120,7 @@ export function RewindDialog({ turns, files, done, onClose }: RewindAsk & { onCl
 			onClose={() => answer('cancel')}
 			focus={() => first.current}
 		>
+			<p className="text-(length:--retainnote-fs-caption) text-muted-foreground">{files.length ? t('只退对话时，发送改问之前可以撤销。一起退回文件会立即生效。') : t('发送改问之前可以撤销，原对话和草稿会保留。')}</p>
 			{files.length > 0 && (
 				<>
 					<p className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('这之后 AI 改过 {count} 个文件：', { count: files.length })}</p>

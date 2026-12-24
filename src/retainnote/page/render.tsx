@@ -160,6 +160,8 @@ export async function renderRetainNotePage({ root, acceptLanguage }: { root: str
 		driveFirst: t('先在左侧「资料库」里选好文件夹'),
 		restartTerminal: t('重新打开终端'),
 		findTerminal: t('查找终端输出'),
+		prevCommand: t('上一条命令'),
+		nextCommand: t('下一条命令'),
 		prevMatch: t('上一个匹配项'),
 		nextMatch: t('下一个匹配项'),
 		closeFind: t('关闭查找'),
@@ -242,6 +244,10 @@ export async function renderRetainNotePage({ root, acceptLanguage }: { root: str
 						</div>
 						<span id="terminal-cwd" class="pane-path"></span>
 						<div class="pane-actions">
+							<span id="terminal-commands" hidden>
+								<button type="button" data-command="prev" title="${say.prevCommand}" aria-label="${say.prevCommand}">${html(<ChevronUp aria-hidden="true" />)}</button>
+								<button type="button" data-command="next" title="${say.nextCommand}" aria-label="${say.nextCommand}">${html(<ChevronDown aria-hidden="true" />)}</button>
+							</span>
 							<button id="find-terminal" type="button" title="${say.findTerminal}" aria-label="${say.findTerminal}" aria-expanded="false" aria-controls="terminal-find">${html(<Search aria-hidden="true" />)}</button>
 							<button id="restart-terminal" type="button" title="${say.restartTerminal}" aria-label="${say.restartTerminal}">${html(<RotateCw aria-hidden="true" />)}</button>
 						</div>

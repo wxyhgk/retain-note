@@ -5,8 +5,23 @@
  *
  * Those the author has to put right (no money, a key) come before those that pass (too many requests, the service
  * down, the network): services answer a spent balance with a 429 too.
- * @typedef {'codex-session-conflict' | 'no-balance' | 'no-key' | 'bad-key' | 'no-model' | 'rate' | 'busy' | 'network'} TroubleKind
+ * @typedef {'codex-session-conflict' | 'no-balance' | 'no-key' | 'bad-key' | 'no-model' | 'rate' | 'busy' | 'network' | 'context-overflow'} TroubleKind
  */
+
+// Adapted from Kettu src/agent-host/context-overflow.ts. Media and throughput limits can mention tokens too.
+const NON_CONTEXT = /\b(?:413|429|rate[ _-]?limit|too many requests|(?:requests?|tokens?) per (?:second|minute)|tpm|rpm|quota|usage[ _-]?limit|mediaresolve|inline media|request media|payload too large|(?:attachment|image|file|media)\b.{0,48}(?:too (?:large|big)|exceeds?|limit))\b|附件过大|图片过大|内联媒体上限|限流|请求过于频繁/iu; // i18n-ignore: provider errors
+const OVERFLOW = /context[_ -]?(?:length|window|limit)[_ -]?(?:exceeded|overflow|reached|is full|limit)|(?:maximum|max) (?:context|prompt) length|exceed(?:s|ed)? (?:the )?(?:model'?s? )?(?:maximum )?context|(?:prompt|input|conversation) (?:is )?too long|(?:input length and max_tokens|token count|prompt|input tokens?) exceed|too many (?:input )?tokens|上下文.{0,12}(?:超出|超过|太长|已满|过长|超限)|超出.{0,10}上下文/iu; // i18n-ignore: provider errors
+
+export function contextOverflowError(message, data = null) {
+	if (NON_CONTEXT.test(String(message))) return false;
+	if (OVERFLOW.test(String(message))) return true;
+	function coded(value, level) {
+		if (level > 4 || value == null) return false;
+		if (typeof value === 'string') return /^(?:context[_-]?(?:length|window)[_-]?exceeded|context_overflow)$/iu.test(value.trim());
+		return typeof value === 'object' && ['code', 'type', 'reason', 'error', 'codexErrorInfo', 'data'].some((key) => coded(value[key], level + 1));
+	}
+	return coded(data, 0);
+}
 
 // The services' words (English, Chinese), matched as they come: not the RetainNote's to translate.
 /** @type {ReadonlyArray<readonly [TroubleKind, RegExp]>} */
@@ -31,7 +46,7 @@ const SERVICE_GAVE_UP = /usage limit|limit reached|quota exceeded|额度|aborted
  */
 export function troubleKindOf(message) {
 	const text = String(message ?? '');
-	return TROUBLE_PATTERNS.find(([, words]) => words.test(text))?.[0] ?? null;
+	return TROUBLE_PATTERNS.find(([, words]) => words.test(text))?.[0] ?? (contextOverflowError(text) ? 'context-overflow' : null);
 }
 
 /** Whether `message` says the AI's service went wrong (a kind above, a usage limit, a request timed out). */

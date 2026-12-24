@@ -38,6 +38,8 @@ export type SheetOptions = {
 	/** The tab shown first; the first tab when not given. */
 	initial?: string;
 	actions?: SheetAction[];
+	/** May defer a user close while a draft is saved. A replacement still runs cleanup. */
+	beforeClose?(): boolean;
 	onClose?(): void;
 };
 
@@ -62,11 +64,8 @@ function sheetDialog(): HTMLDialogElement {
 	if (dialog?.isConnected) return dialog;
 	dialog = element('dialog', 'block-sheet');
 	dialog.setAttribute('aria-labelledby', 'block-sheet-title');
-	dialog.addEventListener('click', (event) => {
-		// A click on the backdrop, outside the window, closes it.
-		if (event.target === dialog) dialog?.close();
-	});
 	dialog.addEventListener('close', () => {
+		if (dialog?.open) return; // Replaced before the queued close event.
 		const end = ending;
 		ending = null;
 		end?.();
@@ -106,7 +105,19 @@ export function openBlockSheet(options: SheetOptions): OpenSheet {
 	const close = element('button', 'block-sheet-close', '×');
 	close.type = 'button';
 	close.setAttribute('aria-label', t('关闭'));
-	close.addEventListener('click', () => sheet.close());
+	const requestClose = () => {
+		if (open && options.beforeClose?.() !== false) sheet.close();
+	};
+	const cancel = (event: Event) => {
+		event.preventDefault();
+		requestClose();
+	};
+	const backdrop = (event: Event) => {
+		if (event.target === sheet) requestClose();
+	};
+	sheet.addEventListener('click', backdrop);
+	sheet.addEventListener('cancel', cancel);
+	close.addEventListener('click', requestClose);
 	head.append(kind, title, actions, close);
 
 	const tabs = element('nav', 'block-sheet-tabs');
@@ -194,6 +205,8 @@ export function openBlockSheet(options: SheetOptions): OpenSheet {
 	let open = true;
 	ending = () => {
 		open = false;
+		sheet.removeEventListener('click', backdrop);
+		sheet.removeEventListener('cancel', cancel);
 		sheet.removeEventListener('keydown', keys);
 		for (const cleanup of cleanups.values()) cleanup();
 		cleanups.clear();
@@ -221,8 +234,6 @@ export function openBlockSheet(options: SheetOptions): OpenSheet {
 		},
 		current: () => shown,
 		isOpen: () => open,
-		close: () => {
-			if (open) sheet.close();
-		},
+		close: requestClose,
 	};
 }

@@ -159,9 +159,8 @@ export async function stageBundled({ repo, resourcesDir }) {
 	// The terminal binary the server spawns.
 	const termName = process.platform === 'win32' ? 'retainnote-terminal.exe' : 'retainnote-terminal';
 	const term = join(repo, 'tools', 'retainnote-terminal', 'target', 'release', termName);
-	if (!existsSync(term)) {
-		run('cargo', ['build', '--release', '--manifest-path', join(repo, 'tools', 'retainnote-terminal', 'Cargo.toml')]);
-	}
+	// Cargo checks freshness. A previous package may have left a pre-ack host here.
+	run('cargo', ['build', '--release', '--locked', '--manifest-path', join(repo, 'tools', 'retainnote-terminal', 'Cargo.toml')]);
 	cpSync(term, join(stage, 'tools', 'retainnote-terminal', 'target', 'release', termName));
 	// The built pages (SSR bundle for the production server).
 	run(process.execPath, [join(repo, 'src', 'retainnote', 'client-build.mjs'), '--ssr', '--out', join(stage, 'client')], { cwd: repo });

@@ -85,7 +85,10 @@ export function conversationRoutes(api, { blogRoot, conversations, answerRenderi
 			const agent = known.find((candidate) => candidate.id === entry?.id);
 			if (!agent) throw refuse(404, t('没有能在面板里用的 AI「{id}」', { id: String(entry?.id ?? '') }));
 			const model = typeof entry.model === 'string' && entry.model ? { value: entry.model, name: typeof entry.modelName === 'string' && entry.modelName ? entry.modelName : entry.model } : null;
-			return { agent, model };
+			if (entry.role !== undefined && (typeof entry.role !== 'string' || entry.role.length > 500)) throw refuse(400, t('分工最多 500 个字符'));
+			const role = entry.role?.trim();
+			if (role && !readOnly) throw refuse(400, t('同时问的分工只支持只读任务'));
+			return { agent, model, role };
 		});
 		const parent = await conversations.find(params.id);
 		// What was said before the author's latest words here (its last few), given as context.
@@ -93,9 +96,11 @@ export function conversationRoutes(api, { blogRoot, conversations, answerRenderi
 		const contextRefs = parent.items.slice(0, Math.max(asked, 0)).filter((item) => (item.kind === 'user' || item.kind === 'message') && item.text?.trim()).slice(-4).map((item) => `conversation-item:${item.id}`).filter((ref) => /^conversation-item:[a-z0-9._-]{1,128}$/u.test(ref));
 		const made = [];
 		// Retry a partly accepted batch without starting its earlier children again.
-		for (const [index, { agent, model }] of chosen.entries()) {
+		for (const [index, { agent, model, role }] of chosen.entries()) {
 			const key = requestId ? idempotencyUuid(requestId, `delegate:${params.id}:${index}`) : randomUUID();
-			made.push(await delegations.start({ parentSession: parent, agent, task: task.trim(), idempotencyKey: `author-${key}`, contextRefs, origin: 'author', readOnly, model }));
+			// Kettu src/agent-host/roles/format.ts roleBlock. Only this child's task receives its instructions.
+			const individual = role ? `你的分工（只读）\n${role}\n\n共同问题\n${task.trim()}` : task.trim(); // i18n-ignore: for the AI
+			made.push(await delegations.start({ parentSession: parent, agent, task: individual, ...(role ? { role } : {}), idempotencyKey: `author-${key}`, contextRefs, origin: 'author', readOnly, model }));
 		}
 		return reply(201, { delegations: made });
 	});
@@ -317,8 +322,12 @@ export function conversationRoutes(api, { blogRoot, conversations, answerRenderi
 		const receipt = await acceptOnce(params.id, `${desktop ? 'desktop' : 'remote'}:${action}`, body, () => acceptPrompt(params, desktop, body));
 		return reply(202, receipt);
 	});
-	async function acceptPrompt(params, desktop, { text, context, steer, queue, pictures, files, quotes, pastes, chats }) {
+	async function acceptPrompt(params, desktop, { text, context, steer, queue, pictures, files, quotes, pastes, chats, rewind }) {
 		const existing = await conversations.find(params.id);
+		if (rewind !== undefined) {
+			if (existing.groupChat || steer || queue || typeof rewind?.item !== 'string' || typeof rewind.version !== 'string' || typeof rewind.tail !== 'string') throw refuse(400, t('改问的位置无效'));
+			existing.prepareReplacement(rewind);
+		}
 		if (existing.groupChat) {
 			if (!groupChats) throw refuse(503, t('群聊暂不可用'));
 			if (context || steer || queue || pictures?.length || files?.length || quotes?.length || pastes?.length || chats?.length) {
@@ -345,7 +354,8 @@ export function conversationRoutes(api, { blogRoot, conversations, answerRenderi
 				await conversations.saveNow?.(session);
 				return { id: params.id, queued: true, queueId: queued.id, pendingCount: queued.pendingCount };
 			}
-			session.prompt(text, where, with_);
+			if (rewind) await conversations.replacePrompt(session, text, where, with_, rewind);
+			else session.prompt(text, where, with_);
 			markDesktopTurn?.(session, desktop);
 		}
 		return { id: params.id };

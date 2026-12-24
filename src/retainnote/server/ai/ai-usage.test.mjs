@@ -14,6 +14,32 @@ async function folder(t) {
 
 const DAY = 24 * 3600 * 1000;
 
+test('usage follows the current folder, with one bucket per id and a fallback for deleted or unfiled chats', async (t) => {
+	const usage = new AiUsage(join(await folder(t), 'ai-usage.jsonl'));
+	const library = {
+		folders: [
+			{ id: 'a', name: 'A', parent: null }, { id: 'b', name: 'B', parent: null },
+			{ id: 'x', name: 'Draft', parent: 'a' }, { id: 'y', name: 'Draft', parent: 'b' },
+		],
+		chats: { one: { folder: 'x' }, two: { folder: 'y' }, three: { folder: 'gone' } },
+	};
+	for (const conversation of ['one', 'two', 'three', 'four']) {
+		usage.record({ agent: 'pi', conversation, turn: true, input: 11, cost: 0.1, currency: 'USD' });
+	}
+	usage.record({ agent: 'pi', conversation: 'one', input: 7, cost: 2, currency: 'CNY' });
+	await usage.settled();
+	const { total, folders } = await usage.query('all', library);
+	assert.equal(folders.reduce((n, f) => n + f.tokens, 0), total.tokens);
+	assert.deepEqual(folders.map(f => [f.id, f.name, f.tokens, f.conversations]), [
+		[null, '未分类', 22, 2], ['x', 'A / Draft', 18, 1], ['y', 'B / Draft', 11, 1],
+	]);
+	assert.deepEqual(folders[1].cost, { USD: 0.1, CNY: 2 });
+	library.chats.one.folder = 'y';
+	const moved = await usage.query('all', library);
+	assert.deepEqual(moved.total, total);
+	assert.deepEqual(moved.folders.map(f => [f.id, f.tokens]), [['y', 29], [null, 22]]);
+});
+
 test('each usage noted as a line; summed per range, compared with the range before, per model and per AI, and by hour of the week', async (t) => {
 	const file = join(await folder(t), '.retainnote-cache', 'ai-usage.jsonl');
 	// A Wednesday at 15:00 local time.

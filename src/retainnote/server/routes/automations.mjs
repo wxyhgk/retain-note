@@ -1,4 +1,5 @@
 import { reply } from '../api.mjs';
+import { previewSchedule } from '../ai/schedule.mjs';
 
 /**
  * 定时任务 (ai/automations.mjs): the list, each with its runs; one made, changed, paused or resumed, run now, removed.
@@ -7,6 +8,7 @@ import { reply } from '../api.mjs';
  */
 export function automationRoutes(api, { automations }) {
 	api.get('/automations', () => automations.list());
+	api.post('/automations/preview', async ({ json }) => previewSchedule(await json()));
 	api.post('/automations', async ({ json }) => reply(201, await automations.create(await json())));
 	api.put('/automations/:id', async ({ params, json }) => automations.update(params.id, await json()));
 	api.post('/automations/:id/pause', async ({ params, json }) => automations.pause(params.id, (await json())?.paused !== false));

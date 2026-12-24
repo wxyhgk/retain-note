@@ -7,6 +7,7 @@ import {
 	cancelDelegation,
 	closeConversation,
 	conversationChange,
+	conversationItem,
 	conversationSummary,
 	delegateTo,
 	reviewTeam,
@@ -47,6 +48,7 @@ export type ConversationApi = {
 	closeConversation: typeof closeConversation;
 	/** Codex's services (the model menu lists their models); left out by a stand-in that has none. */
 	conversationChange: typeof conversationChange;
+	conversationItem: typeof conversationItem;
 	conversationSummary: typeof conversationSummary;
 	delegateTo: typeof delegateTo;
 	reviewTeam: typeof reviewTeam;
@@ -83,6 +85,7 @@ export const serverConversations: ConversationApi = {
 	cancelDelegation,
 	closeConversation,
 	conversationChange,
+	conversationItem,
 	conversationSummary,
 	delegateTo,
 	reviewTeam,

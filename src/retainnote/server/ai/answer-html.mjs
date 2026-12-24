@@ -10,6 +10,7 @@ import { unified } from 'unified';
 import { splitQuiet } from '@blog/agents/quiet.mjs';
 import { answerLinkSyntax } from '@blog/answer-text/cjk-links.ts';
 import { blockClass, displayBlocks, withOriginals } from '@blog/answer-text/display-blocks.ts';
+import { maskTableMathPipes, restoreTableMathPipes } from '@blog/answer-text/table-math.ts';
 import { cutAnswer, render } from '@blog/answer-text/fold.ts';
 import { hashText } from '@blog/answer-text/hash.ts';
 import { fenceInlineSvg } from '@blog/answer-text/inline-svg.ts';
@@ -72,7 +73,7 @@ const wordsOf = (node) => node.type === 'text' ? node.value : (node.children ?? 
 const classes = (node) => node.properties.className ?? [];
 const renderer = unified().use(rehypeStringify).freeze();
 /** An answer read as the panel reads it (ai-streamdown.tsx): as an article, its bare links ending where Chinese begins. */
-const answerParser = unified().use(remarkParse).use([...articleSyntax, ...answerLinkSyntax]).freeze();
+const answerParser = unified().use(remarkParse).use([...articleSyntax, restoreTableMathPipes, ...answerLinkSyntax]).freeze();
 const parseAnswer = (source) => answerParser.runSync(answerParser.parse(source));
 const convert = (tree, options) => unified().use(remarkRehype, options).runSync(tree);
 const COPY_ICON = element('svg', { viewBox: '0 0 24 24', width: '14', height: '14', fill: 'none', stroke: 'currentColor', strokeWidth: '2', strokeLinecap: 'round', strokeLinejoin: 'round', ariaHidden: 'true' }, [
@@ -90,7 +91,7 @@ function parsedAnswer(markdown, isPlugin) {
 	const cut = cutAnswer(markdown, { picture: isPlugin });
 	const { originals } = render(cut, { source: 'rule', rungs: [], gist: '' }, 1);
 	const blocks = withOriginals(displayBlocks(markdown, true), originals);
-	const tree = parseAnswer(markdown);
+	const tree = parseAnswer(maskTableMathPipes(markdown));
 	const footnoteSuffix = tree.children.filter(({ type }) => type === 'footnoteDefinition')
 		.map(({ position }) => markdown.slice(position.start.offset, position.end.offset)).join('\n\n');
 	const references = new Map();

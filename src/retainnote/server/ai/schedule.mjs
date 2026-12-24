@@ -123,3 +123,21 @@ export function nextRun(rule, after) {
 	}
 	throw new Error(t('算不出下一次什么时候运行'));
 }
+
+// Inspired by Kettu src/shared/schedule.ts nextRuns. Reuse the production calendar
+// (including its end-of-month policy) on the machine that runs the task.
+export function previewSchedule(input, now = Date.now()) {
+	const rule = ruleOf(input);
+	const runs = [];
+	let cursor = now;
+	for (let i = 0; i < 3; i++) {
+		const time = nextRun(rule, cursor);
+		if (time === null) break;
+		if (!Number.isFinite(time) || time <= cursor || !Number.isFinite(new Date(time).getTime())) {
+			throw Object.assign(new Error(t('算不出下一次什么时候运行')), { statusCode: 400 });
+		}
+		runs.push(time);
+		cursor = time;
+	}
+	return { runs, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, now };
+}

@@ -54,6 +54,22 @@ export function uploadArticleFile(slug: string, folder: string, file: File, opti
 	return sendArticleFile(`${articleApi(slug, 'files')}?${query}`, file, options);
 }
 
+export type FileSnapshot = { text: string | null; revision: string; size: number };
+
+/** Version and UTF-8 text (including its BOM) from the same open file. */
+export function articleFileSnapshot(slug: string, path: string, history = false): Promise<FileSnapshot> {
+	return request(`${articleApi(slug, 'file-snapshot')}?path=${encodeURIComponent(path)}&history=${Number(history)}`, { cache: 'no-store' });
+}
+
+/** Always conditional. Keep ordinary uploads, including explicit replace, separate. */
+export function saveArticleFile(slug: string, path: string, text: string, expectedRevision: string): Promise<{ revision: string }> {
+	const slash = path.lastIndexOf('/');
+	const query = new URLSearchParams({ folder: path.slice(0, slash), name: path.slice(slash + 1), replace: '1', expectedRevision });
+	return articleWriteRequest(`${articleApi(slug, 'files')}?${query}`, {
+		method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: new TextEncoder().encode(text),
+	});
+}
+
 export function createArticleFolder(slug: string, path: string): Promise<{ path: string }> {
 	return articleWriteRequest(articleApi(slug, 'folders'), jsonOptions('POST', { path }));
 }
@@ -94,13 +110,19 @@ export function articleFileVersion(slug: string, id: string, path: string): Prom
 }
 
 /** A version brought back over the file (what is there kept first). */
-export function restoreArticleFileVersion(slug: string, id: string, path: string): Promise<{ path: string }> {
-	return articleWriteRequest(`${articleApi(slug, 'file-history')}/restore`, jsonOptions('POST', { id, path }));
+export function restoreArticleFileVersion(slug: string, id: string, path: string, expectedRevision: string): Promise<{ path: string }> {
+	return articleWriteRequest(`${articleApi(slug, 'file-history')}/restore`, jsonOptions('POST', { id, path, expectedRevision }));
 }
 
-/** Opens the file with the system's program for it (as a double-click in Finder does). */
-export function openArticleFileInApp(slug: string, path: string): Promise<{ path: string }> {
-	return request(articleApi(slug, 'open'), jsonOptions('POST', { path }));
+export type ExternalEditor = { id: string; name: string };
+
+export async function externalEditors(): Promise<ExternalEditor[]> {
+	return (await request<{ editors: ExternalEditor[] }>('/api/retainnote/external-editors', { cache: 'no-store' })).editors;
+}
+
+/** Opens with the chosen editor or, when omitted, the system's default program. */
+export function openArticleFileInApp(slug: string, path: string, editor?: string): Promise<{ path: string }> {
+	return request(articleApi(slug, 'open'), jsonOptions('POST', { path, editor }));
 }
 
 /** Shows the file in Finder (or the system's file manager); `''` is the article folder. */

@@ -14,6 +14,8 @@
 //! binary messages are terminal bytes both ways; text messages are JSON
 //! controls: `{"type":"resize","cols":C,"rows":R}` from the page, and
 //! `{"type":"exit","code":N}` to it when the shell ends.
+//! A page can opt into backpressure with `{"type":"flow"}`, then sends
+//! `{"type":"ack","bytes":N}` for bytes parsed since its previous receipt.
 //!
 //! The page's terminal (xterm.js) speaks UTF-8 only, so the shell is given a
 //! UTF-8 locale when the one it would inherit is not (see `utf8_locale`).
@@ -65,6 +67,41 @@ struct Connect {
 #[serde(tag = "type", rename_all = "lowercase")]
 enum Control {
     Resize { cols: u16, rows: u16 },
+    Flow,
+    Ack { bytes: usize },
+}
+
+// Like Kettu's terminal-host/flow.ts, but count raw PTY bytes, including
+// output already on its way when the page opts in. Old clients never pause.
+#[derive(Default)]
+struct OutputWindow {
+    enabled: bool,
+    pending: usize,
+    paused: bool,
+}
+
+impl OutputWindow {
+    const HIGH: usize = 128 * 1024;
+    const LOW: usize = 32 * 1024;
+
+    fn sent(&mut self, bytes: usize) {
+        self.pending = self.pending.saturating_add(bytes);
+        if self.enabled && self.pending >= Self::HIGH {
+            self.paused = true;
+        }
+    }
+
+    fn enable(&mut self) {
+        self.enabled = true;
+        self.sent(0);
+    }
+
+    fn consumed(&mut self, bytes: usize) {
+        self.pending = self.pending.saturating_sub(bytes);
+        if self.pending <= Self::LOW {
+            self.paused = false;
+        }
+    }
 }
 
 #[tokio::main]
@@ -211,9 +248,27 @@ async fn run_shell(socket: WebSocket, ticket: Ticket) -> Result<(), Failure> {
         pixel_width: 0,
         pixel_height: 0,
     })?;
-    let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".into());
+    let shell = std::env::var("SHELL")
+        .ok()
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| {
+            if cfg!(windows) {
+                std::env::var("COMSPEC").unwrap_or_else(|_| "cmd.exe".into())
+            } else {
+                "/bin/zsh".into()
+            }
+        });
     let mut command = CommandBuilder::new(&shell);
-    command.arg("-l");
+    // Windows has no default $SHELL, and cmd and PowerShell don't take
+    // the Unix login flag. Keep it for Git Bash and Unix shells.
+    let name = std::path::Path::new(&shell)
+        .file_stem()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .to_ascii_lowercase();
+    if !cfg!(windows) || !matches!(name.as_str(), "cmd" | "powershell" | "pwsh") {
+        command.arg("-l");
+    }
     command.cwd(&ticket.cwd);
     command.env("TERM", "xterm-256color");
     command.env("COLORTERM", "truecolor");
@@ -264,10 +319,14 @@ async fn run_shell(socket: WebSocket, ticket: Ticket) -> Result<(), Failure> {
 
     let (mut sink, mut stream) = socket.split();
     let mut page_left = false;
+    let mut window = OutputWindow::default();
     loop {
         tokio::select! {
-            bytes = output.recv() => match bytes {
+            // Let the bounded channel fill and block the reader. The page
+            // can still type, resize, acknowledge output and close.
+            bytes = output.recv(), if !window.paused => match bytes {
                 Some(bytes) => {
+                    window.sent(bytes.len());
                     if sink.send(Message::Binary(bytes.into())).await.is_err() {
                         page_left = true;
                         break;
@@ -281,9 +340,14 @@ async fn run_shell(socket: WebSocket, ticket: Ticket) -> Result<(), Failure> {
                     let _ = input.send(bytes.to_vec());
                 }
                 Some(Ok(Message::Text(text))) => {
-                    if let Ok(Control::Resize { cols, rows }) = serde_json::from_str::<Control>(&text) {
-                        let size = PtySize { rows: rows.max(1), cols: cols.max(1), pixel_width: 0, pixel_height: 0 };
-                        let _ = master.lock().unwrap().resize(size);
+                    match serde_json::from_str::<Control>(&text) {
+                        Ok(Control::Flow) => window.enable(),
+                        Ok(Control::Ack { bytes }) => window.consumed(bytes),
+                        Ok(Control::Resize { cols, rows }) => {
+                            let size = PtySize { rows: rows.max(1), cols: cols.max(1), pixel_width: 0, pixel_height: 0 };
+                            let _ = master.lock().unwrap().resize(size);
+                        }
+                        Err(_) => {}
                     }
                 }
                 Some(Ok(Message::Close(_))) | Some(Err(_)) | None => {
@@ -320,7 +384,26 @@ async fn run_shell(socket: WebSocket, ticket: Ticket) -> Result<(), Failure> {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_local_origin, utf8_locale, UTF8_LOCALE};
+    use super::{is_local_origin, utf8_locale, OutputWindow, UTF8_LOCALE};
+
+    #[test]
+    fn output_waits_for_the_parser_only_after_opt_in() {
+        let mut window = OutputWindow::default();
+        window.sent(OutputWindow::HIGH);
+        assert!(!window.paused);
+        window.enable();
+        assert!(window.paused);
+        window.consumed(OutputWindow::HIGH - OutputWindow::LOW - 1);
+        window.enable();
+        assert!(window.paused);
+        window.consumed(1);
+        assert!(!window.paused);
+        window.sent(OutputWindow::HIGH - OutputWindow::LOW);
+        assert!(window.paused);
+        window.consumed(usize::MAX);
+        assert!(!window.paused);
+        assert_eq!(window.pending, 0);
+    }
 
     fn changes(env: &[(&str, &str)]) -> Vec<(&'static str, Option<&'static str>)> {
         utf8_locale(|name| env.iter().find(|(key, _)| *key == name).map(|(_, value)| value.to_string()))

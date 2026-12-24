@@ -317,7 +317,7 @@ function validateRecord(record) {
 /** @param {any} patch */
 function validatePatch(patch) {
 	if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw fail('Delegation patch must be an object');
-	const forbidden = ['id', 'parentConversationId', 'idempotencyKey', 'createdAt', 'revision', 'agentId', 'task', 'depth'];
+	const forbidden = ['id', 'parentConversationId', 'idempotencyKey', 'createdAt', 'revision', 'agentId', 'task', 'role', 'depth'];
 	for (const field of forbidden) if (field in patch) throw fail(`Delegation field ${field} cannot be updated`, 409, 'delegation_field_immutable');
 	const allowed = new Set(['childConversationId', 'status', 'startedAt', 'endedAt', 'result', 'error', 'contextRefs', 'acceptanceCriteria', 'resultRefs', 'requestFingerprint', 'blockedOn', 'usage', 'approval', 'sent', 'errorKind', 'phase', 'retriedBy']);
 	for (const field of Object.keys(patch)) if (!allowed.has(field)) throw fail(`Delegation field ${field} cannot be updated`);
@@ -326,7 +326,7 @@ function validatePatch(patch) {
 
 /** @param {Record<string, unknown>} left @param {Record<string, unknown>} right */
 function sameRequest(left, right) {
-	const fields = ['parentConversationId', 'agentId', 'task', 'depth', 'contextRefs', 'acceptanceCriteria', 'requestFingerprint'];
+	const fields = ['parentConversationId', 'agentId', 'task', 'role', 'depth', 'contextRefs', 'acceptanceCriteria', 'requestFingerprint'];
 	return fields.every((field) => JSON.stringify(left[field] ?? null) === JSON.stringify(right[field] ?? null));
 }
 

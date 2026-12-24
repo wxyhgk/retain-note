@@ -28,6 +28,39 @@ async function tell(page: Page, text: string): Promise<void> {
 test.beforeEach(() => resetFixture());
 test.setTimeout(120_000);
 
+test('panel outbox survives a stop and reload, waits for confirmation and sends once', async ({ page }) => {
+	await openAi(page);
+	await tell(page, '慢');
+	await expect(send(page)).toHaveAttribute('aria-label', '停下');
+	await input(page).fill('你好，重开后再发');
+	await input(page).press('ControlOrMeta+Enter');
+	await expect(pane(page).locator('.ai-queued-text')).toHaveText('你好，重开后再发');
+	await send(page).click();
+	await expect(send(page)).toHaveAttribute('aria-label', '发送');
+	await page.reload();
+	await page.locator('#side-tab-ai').click();
+	const queued = pane(page).locator('.ai-queue-held');
+	await expect(queued).toBeVisible();
+	const posted = pane(page).locator('.ai-user', { hasText: '你好，重开后再发' });
+	await expect(posted).toHaveCount(0);
+	await queued.getByRole('button', { name: '发出' }).click();
+	await expect(posted).toHaveCount(1);
+	await expect(pane(page).locator('.ai-message').last()).toHaveText('你好。');
+	await expect(queued).toHaveCount(0);
+});
+
+test('overflow recovery after partial output still requires confirmation after compacting', async ({ page }) => {
+	await openAi(page);
+	await tell(page, '测试超出上下文');
+	const recover = pane(page).locator('.ai-overflow-recovery');
+	await expect(recover).toBeVisible();
+	await recover.getByRole('button', { name: '压缩' }).click();
+	await expect(pane(page).locator('.ai-compaction')).toContainText('上下文已压缩');
+	await recover.getByRole('button', { name: '取回原问题' }).click();
+	await expect(input(page)).toHaveText('测试超出上下文');
+	await expect(pane(page).locator('.ai-user', { hasText: '测试超出上下文' })).toHaveCount(1);
+});
+
 test('leave asked: Enter in the input is not said past the card; the words kept, the card flashed, the status says why; answered, Enter sends again', async ({ page }) => {
 	await openAi(page);
 	await tell(page, '跑个命令');

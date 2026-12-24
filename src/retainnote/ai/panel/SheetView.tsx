@@ -8,6 +8,7 @@ import { cellText, columnName, firstCellFrom, indexAt, makeAxis, mergesIn, sizeO
 import { MAX_ZOOM, MIN_ZOOM, stepZoom, wheelZoom, zoomScroll, zoomShortcut, type ZoomAnchor } from '@blog/office/sheet-zoom.ts';
 import { readSheets } from '@blog/office/sheets.ts';
 import { cn } from '@retainnote/lib/utils';
+import { SheetChartView } from './SheetChartView';
 
 /**
  * A workbook (or a CSV) in the AI panel's file view: its visible sheets, a tab each, drawn as a grid of the cells' shown
@@ -16,7 +17,7 @@ import { cn } from '@retainnote/lib/utils';
  */
 
 // From Kettu: src/renderer/src/features/files/sheet-viewer.tsx (AGPL-3.0, THIRD_PARTY_NOTICES.md): its stage and grid;
-// Base UI's tabs as the file view's own, its charts left out.
+// use RetainNote's own tabs and SVG chart rendering.
 
 const HEAD_HEIGHT = 22;
 /** A short sheet still fills the view as a sheet does. */
@@ -236,6 +237,7 @@ function SheetGrid({ sheet, placeKey, children }: { sheet: SheetData; placeKey: 
 		>
 			<div className="ai-book-sizer" style={{ width: headWidth + cols.total, height: headHeight + rows.total }}>
 				<div className="ai-book-cells">{cells}</div>
+				{sheet.charts?.map((chart, i) => <SheetChartView key={i} chart={chart} layout={layout} zoom={zoom} />)}
 				<div className="ai-book-bar is-top">{columnHeads}</div>
 				<div className="ai-book-bar is-left" style={{ width: headWidth }}>
 					{rowHeads}
@@ -260,6 +262,7 @@ function SheetGrid({ sheet, placeKey, children }: { sheet: SheetData; placeKey: 
 					<button type="button" aria-label={t('放大表格')} disabled={zoom >= MAX_ZOOM} onClick={() => step(1)}>+</button>
 				</div>
 			</div>
+			{sheet.chartWarning && <div className="ai-book-warning" role="status">{t('部分图表无法预览。可在原文件中查看。')}</div>}
 			<div className="ai-book-stage" role="tabpanel">{grid}</div>
 		</div>
 	);
