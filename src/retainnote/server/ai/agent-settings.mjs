@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { projectRoot } from '../project-root.mjs';
 
 import { commandWords } from '@blog/process/tasks.mjs';
 import { readSettings, updateSettings } from '@blog/kernel/settings-file.mjs';
@@ -18,8 +18,8 @@ import { ownEnv } from '../own-names.mjs';
  */
 
 const ID = /^[a-z0-9][a-z0-9-]{0,63}$/u;
-const DEEPSEEK_HARNESS_ACP = fileURLToPath(new URL('../../../../bin/retainnote-deepseek-harness-acp.mjs', import.meta.url));
-const OPENCODE_ACP = fileURLToPath(new URL('../../../../bin/retainnote-opencode-acp.mjs', import.meta.url));
+const DEEPSEEK_HARNESS_ACP = join(projectRoot, 'bin', 'retainnote-deepseek-harness-acp.mjs');
+const OPENCODE_ACP = join(projectRoot, 'bin', 'retainnote-opencode-acp.mjs');
 const VERSION = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/u;
 
 function validPinnedPackage(value, kind) {

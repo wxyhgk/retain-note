@@ -1,6 +1,6 @@
 import { cp, mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { extname, isAbsolute, join, relative, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { projectRoot } from '../project-root.mjs';
 
 import { resolveInside } from '../../../articles/bundle-paths.mjs';
 import { colorDeclarations, siteColors } from '@blog/ui/palette.mjs';
@@ -90,8 +90,8 @@ export const RETAINNOTE_CALLS = Object.freeze(['article', 'insert', 'files.list'
 /** What a new app starts as: one page, or a Vite + React + TypeScript project (templates/). */
 export const APP_TEMPLATES = Object.freeze({ page: '一页网页', react: 'Vite + React + TypeScript 项目' }); // i18n-ignore: written into the app
 
-const TEMPLATES = fileURLToPath(new URL('./templates/', import.meta.url));
-const REACT_DEV = fileURLToPath(new URL('./react-dev.mjs', import.meta.url));
+const TEMPLATES = join(projectRoot, 'src', 'retainnote', 'server', 'apps', 'templates');
+const REACT_DEV = join(projectRoot, 'src', 'retainnote', 'server', 'apps', 'react-dev.mjs');
 
 /**
  * How a project app is run: its commands (`{port}`, `{base}` put in), in its folder.

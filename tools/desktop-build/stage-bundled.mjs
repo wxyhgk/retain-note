@@ -185,6 +185,27 @@ export async function stageBundled({ repo, resourcesDir }) {
 	cpSync(term, join(stage, 'tools', 'retainnote-terminal', 'target', 'release', termName));
 	// The built pages (SSR bundle for the production server).
 	run(process.execPath, [join(repo, 'src', 'retainnote', 'client-build.mjs'), '--ssr', '--out', join(stage, 'client')], { cwd: repo });
+	await bundleServer(repo, stage);
+	cpSync(join(repo, 'packages', 'ui', 'global.css'), join(stage, 'global.css'));
+	pruneClosure(stage);
+	// A node beside the server, so the app runs with neither the repository nor a system node.
+	cpSync(process.execPath, join(resourcesDir, exeName));
+	if (process.platform !== 'win32') {
+		const { chmodSync } = await import('node:fs');
+		chmodSync(join(resourcesDir, exeName), 0o755);
+		chmodSync(join(stage, 'tools', 'retainnote-terminal', 'target', 'release', termName), 0o755);
+	}
+	// Dangling symlinks (from the deletions above) go: a missing target would fail the signing pass.
+	walk(stage, (path, entry) => {
+		if (entry.isSymbolicLink() && !existsSync(path)) unlinkSync(path);
+	});
+	if (process.platform === 'darwin') {
+		run('codesign', ['--force', '--sign', '-', join(resourcesDir, exeName), join(stage, 'tools', 'retainnote-terminal', 'target', 'release', termName)]);
+	}
+	return stage;
+}
+
+export async function bundleServer(repo, stage) {
 	// The server itself, bundled to one file through esbuild's JS API (its platform binary is its
 	// own affair to find): no Vite, no source serving at runtime. What stays external is what the
 	// bundle cannot carry: native modules, asset-carrying packages, agent adapters.
@@ -207,21 +228,4 @@ export async function stageBundled({ repo, resourcesDir }) {
 		],
 		outfile: join(stage, 'server.mjs'),
 	});
-	cpSync(join(repo, 'packages', 'ui', 'global.css'), join(stage, 'global.css'));
-	pruneClosure(stage);
-	// A node beside the server, so the app runs with neither the repository nor a system node.
-	cpSync(process.execPath, join(resourcesDir, exeName));
-	if (process.platform !== 'win32') {
-		const { chmodSync } = await import('node:fs');
-		chmodSync(join(resourcesDir, exeName), 0o755);
-		chmodSync(join(stage, 'tools', 'retainnote-terminal', 'target', 'release', termName), 0o755);
-	}
-	// Dangling symlinks (from the deletions above) go: a missing target would fail the signing pass.
-	walk(stage, (path, entry) => {
-		if (entry.isSymbolicLink() && !existsSync(path)) unlinkSync(path);
-	});
-	if (process.platform === 'darwin') {
-		run('codesign', ['--force', '--sign', '-', join(resourcesDir, exeName), join(stage, 'tools', 'retainnote-terminal', 'target', 'release', termName)]);
-	}
-	return stage;
 }
