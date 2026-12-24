@@ -68,7 +68,8 @@ test('a project app: how it is run from its app.json, where it is from app.local
 		if (local) await writeFile(join(root, id, 'app.local.json'), JSON.stringify(local));
 	};
 	await app('here', { name: '在这里', dev: { command: ['npm', 'run', 'dev', '--', '--port', '{port}'], backend: ['npm', 'run', 'backend'] } });
-	await app('elsewhere', { name: '在别处', dev: { command: ['npm', 'run', 'dev'] } }, { dev: { cwd: '/somewhere/structura' } });
+	const elsewhere = join(root, 'somewhere', 'structura');
+	await app('elsewhere', { name: '在别处', dev: { command: ['npm', 'run', 'dev'] } }, { dev: { cwd: elsewhere } });
 	await app('committed-path', { name: '路径', dev: { cwd: '/Users/me/x', command: ['npm', 'run', 'dev'] } });
 	await app('no-command', { name: '没命令', dev: { command: 'npm run dev' } });
 	await app('page', { name: '网页' });
@@ -77,7 +78,7 @@ test('a project app: how it is run from its app.json, where it is from app.local
 	assert.equal(listed.here.kind, 'project');
 	assert.equal(listed.page.kind, 'page');
 	assert.deepEqual(await apps.dev('here'), { cwd: join(root, 'here'), command: ['npm', 'run', 'dev', '--', '--port', '{port}'], backend: ['npm', 'run', 'backend'] });
-	assert.deepEqual(await apps.dev('elsewhere'), { cwd: '/somewhere/structura', command: ['npm', 'run', 'dev'], backend: null });
+	assert.deepEqual(await apps.dev('elsewhere'), { cwd: elsewhere, command: ['npm', 'run', 'dev'], backend: null });
 	assert.match(listed['committed-path'].problem, /app\.local\.json/u);
 	assert.equal(await apps.dev('committed-path'), null);
 	assert.match(listed['no-command'].problem, /dev\.command/u);

@@ -4,6 +4,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 import { AiServices } from './ai-services.mjs';
@@ -11,7 +12,8 @@ import { CodexServiceCatalog } from './codex-service-catalog.mjs';
 
 async function setup(t, options) {
 	const root = await mkdtemp(join(tmpdir(), 'retainnote-codex-service-test-'));
-	t.after(() => rm(root, { force: true, recursive: true, maxRetries: 4 }));
+	// The adapter's subprocess may still hold CODEX_HOME briefly on Windows.
+	t.after(() => rm(root, { force: true, recursive: true, maxRetries: 10, retryDelay: 200 }));
 	const codexCatalog = new CodexServiceCatalog(join(root, 'catalogs'), options?.runtime);
 	const services = new AiServices(join(root, 'settings.json'), { fetch: options?.fetch, codexCatalog });
 	const { saved } = await services.configure({
@@ -84,7 +86,9 @@ test('installed Codex ACP lists the published provider models at session startup
 	const result = await services.refresh(id, 'responses', 'codex');
 	assert.equal(result.ok, true, result.why);
 	const { env } = await services.start('codex', id, 'merchant-coder');
-	const child = spawn('node_modules/.bin/codex-acp', [], {
+	// Invoke the installed adapter directly, including on Windows where .bin uses a cmd shim.
+	const child = spawn(process.execPath, [fileURLToPath(import.meta.resolve('@agentclientprotocol/codex-acp'))], {
+		windowsHide: true,
 		env: { PATH: process.env.PATH, HOME: root, CODEX_HOME: root, ...env },
 		stdio: ['pipe', 'pipe', 'ignore'],
 	});
