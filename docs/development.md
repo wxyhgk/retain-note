@@ -109,6 +109,8 @@ RetainNote 的界面、提示和服务器返回给界面的话，都已经交给
 
 ## 命令
 
+桌面版可在打包时固定更新公钥。支持单模块构建、签名、后台接收和回退的入口见[生产模块更新](../tools/hot-update/README.md)。首次部署需更新桌面包和配套 AI 进程。
+
 | 命令 | 作用 |
 |---|---|
 | `npm run retainnote:serve` | RetainNote 的服务器，<http://localhost:4321/retainnote>（被占着就用下一个端口） |
@@ -117,6 +119,7 @@ RetainNote 的界面、提示和服务器返回给界面的话，都已经交给
 | `npm run test:server` | RetainNote 后端的测试 |
 | `npm run test:ai-capabilities` | AI 能力基线回归，含后端、Chromium 和 WebKit，输出机器可读报告 |
 | `npm run test:terminal` | 终端后台程序的测试（Rust） |
+| `npm run test:hot` | 模块更新回归。设置 `E2E_ISOLATED=1` 同时跑生产页面和 Agent 的交接测试 |
 | `npm run retainnote -- <命令>` | 页面操作的命令行（见 docs/ai-tools.md） |
 | `npm run i18n:strings` | 列出要翻译的文字；`-- --left` 列出还没交给 `t()` 的中文，`-- --locale en` 更新英文的翻译表 |
 
