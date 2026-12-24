@@ -36,7 +36,7 @@ import { shell } from '../../shell/shell-state';
 import type { ChatRef } from './panel-types';
 import { pasteLabel } from './paste-label.ts';
 import { ownWordsField } from './asked-list';
-import { mentionsIn, PASTE_CHARACTERS, PASTE_LINES, steerable, waitingAsk, type PageInfo, type PanelActions, type PanelState } from './panel-state';
+import { mentionsIn, pasteAsChip, steerable, waitingAsk, type PageInfo, type PanelActions, type PanelState } from './panel-state';
 import './composer.css';
 
 /**
@@ -655,7 +655,7 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 	const choices: Choice[] = [...pageChoices.map((entry): Choice => ({ kind: 'page', entry })), ...chatChoices.map((chat): Choice => ({ kind: 'chat', chat: { id: chat.id, title: chat.title } }))];
 	// A slash command its agent offers (/compact), typed at the start: chosen from a list as an article is with @.
 	const slash = mentionsClosed || !caret.first ? null : /^\/(\S*)$/u.exec(caret.before);
-	const commands = slash ? [...RETAINNOTE_COMMANDS, ...(conversation?.commands ?? []).filter((command) => !RETAINNOTE_COMMANDS.some((own) => own.name === command.name))].filter((command) => command.name.toLowerCase().startsWith(slash[1]!.toLowerCase())).slice(0, 12) : [];
+	const commands = slash ? [...RETAINNOTE_COMMANDS, ...(conversation?.commands ?? []).filter((command) => !RETAINNOTE_COMMANDS.some((own) => own.name === command.name.toLowerCase()))].filter((command) => command.name.toLowerCase().startsWith(slash[1]!.toLowerCase())).slice(0, 12) : [];
 	const listed = choices.length || commands.length;
 	const current = Math.min(mentionAt, Math.max(0, (choices.length || commands.length) - 1));
 	// The row chosen by the keys kept in sight (useAutocompleteSelectionScroll.ts).
@@ -702,6 +702,8 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 			}
 			if (event.key === 'Enter' || (event.key === 'Tab' && !event.shiftKey)) {
 				if (choices.length) mention(choices[current]!);
+				// A complete /goal asks for the current goal. Tab and partial matches still complete the name.
+				else if (event.key === 'Enter' && sends && !event.shiftKey && !event.altKey && commands[current]!.name === 'goal' && draft.trim().toLowerCase() === '/goal') actions.submit();
 				else command(commands[current]!.name);
 				return true;
 			}
@@ -756,7 +758,7 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 		const transfer = event.clipboardData;
 		if (!transfer) return false;
 		const words = transfer.getData('text/plain');
-		if (words.split('\n').length >= PASTE_LINES || words.length >= PASTE_CHARACTERS) {
+		if (pasteAsChip(draft, words)) {
 			actions.paste(words);
 			return true;
 		}

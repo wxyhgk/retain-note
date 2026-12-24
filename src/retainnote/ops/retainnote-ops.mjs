@@ -91,7 +91,7 @@ function planPageEdits(source, edits, slug) {
 			spans.push({ start, end: start + old.length, replacement, edit: index + 1 });
 			count += 1;
 		}
-		if (!count) throw new RetainNoteOpsError(body.trim() ? t('正文里没有这段（要和正文一字不差，属性里的不算）：{old}', { old: old.slice(0, 120) }) : t('这篇正文是空的（只有属性），没有可匹配的原文：用 update_page 的 body 整篇替换（命令行 retainnote update-page --slug {slug} --body @文件），不要用 edit_page', { slug }));
+		if (!count) throw new RetainNoteOpsError(body.trim() ? t('正文里没有这段（要和正文一字不差，属性里的不算）：{old}', { old: old.slice(0, 120) }) : t('这篇正文是空的（只有属性），没有可匹配的原文：用 update_page 的 body 整篇替换（命令行 retainnote update-page --slug {slug} --body "@文件"），不要用 edit_page', { slug }));
 		if (count > 1 && !all) throw new RetainNoteOpsError(t('正文里有 {count} 处这段：多带几句前后文让它只有一处，或者给 all 全部改', { count }));
 		const line = source.slice(0, bodyStart + first).split(/\r\n|\n|\r/u).length;
 		const excerpt = (text) => text.length > 120 ? text.slice(0, 120) + '…' : text;

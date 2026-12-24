@@ -516,7 +516,11 @@ export function conversationRoutes(api, { blogRoot, conversations, answerRenderi
 	api.post('/conversations/:id/goal', async ({ params, json }) => {
 		const { action, objective } = await json();
 		if (!['set', 'pause', 'resume', 'clear'].includes(action)) throw refuse(400, t('不认识的 /goal 命令'));
-		return (await conversations.find(params.id)).setGoal(action === 'set' ? { action, objective: typeof objective === 'string' ? objective : '' } : { action });
+		const session = await conversations.find(params.id);
+		const before = session.goal;
+		session.setGoal(action === 'set' ? { action, objective: typeof objective === 'string' ? objective : '' } : { action });
+		if (before !== session.goal) await conversations.saveNow(session);
+		return session.summary();
 	});
 	// 记住这条？ after a turn: 记住 (`keep`), the preference added to .agents/memory/preferences.md; 不用, taken out and not
 	// offered again (memory-suggest.mjs). Whether it is offered at all (设置 › AI › 记忆), and the model it asks.

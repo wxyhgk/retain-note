@@ -11,7 +11,7 @@ AI 可以通过 MCP 和命令行使用同一套笔记操作（`src/retainnote/op
 
 ## MCP 服务
 
-AI 面板启动或恢复支持 MCP 的 ACP 会话时，会登记只读的 `retainnote` 服务。可用 `search_pages` 找笔记，用 `list_pages` 或 `page_tree` 浏览，再用 `read_page` 读正文，`read_database` 读数据库，`list_pending_review` 看哪些页 AI 改过、作者还没看过（编辑器里逐处接受/拒绝与否报不出来，这里只有待看在不在）。这个连接里没有写页面的工具：新建、修改、发布一律用下面的 `retainnote` 命令——正文为空（只有属性）的页面改不了局部编辑（`edit-page` 的 `old` 无可匹配），用 `update-page --body @文件` 整篇替换。它还带着这个对话自己的委派工具和定时工具（`set_timer`、`watch_page`、`list_timers`、`cancel_timer`，见下面）。随消息附上的文章会带上标题、slug 和相对于 `blog/` 的文件路径；没附上时也告诉 AI 作者开着哪篇（只有标题和路径）。需要创建、修改或发布笔记时，用 `retainnote` 命令。
+AI 面板启动或恢复支持 MCP 的 ACP 会话时，会登记只读的 `retainnote` 服务。可用 `search_pages` 找笔记，用 `list_pages` 或 `page_tree` 浏览，再用 `read_page` 读正文，`read_database` 读数据库，`list_pending_review` 看哪些页 AI 改过、作者还没看过（编辑器里逐处接受/拒绝与否报不出来，这里只有待看在不在）。这个连接里没有写页面的工具：新建、修改、发布一律用下面的 `retainnote` 命令——正文为空（只有属性）的页面改不了局部编辑（`edit-page` 的 `old` 无可匹配），用 `update-page --body "@文件"` 整篇替换。它还带着这个对话自己的委派工具和定时工具（`set_timer`、`watch_page`、`list_timers`、`cancel_timer`，见下面）。随消息附上的文章会带上标题、slug 和相对于 `blog/` 的文件路径；没附上时也告诉 AI 作者开着哪篇（只有标题和路径）。需要创建、修改或发布笔记时，用 `retainnote` 命令。
 
 控制树通过 `control_list`、`control_read` 和 `control_invoke` 访问。从根路径 `/` 查看当前能力。作者现在开着哪篇、选中了哪几行，读 `/pages/open`（标题、slug、相对于 `blog/` 的路径、选中的行；没开就是 `{ open: false }`），由页面在换文章、改选中时告诉服务器。MCP 与进程内 Pi 查询同一个宿主注册表，MCP 控制面使用只读权限。外部 MCP 客户端可用 `RETAINNOTE_URL` 指向指定的本机实例。
 
@@ -56,7 +56,8 @@ Windows：`bin/retainnote` 是 POSIX 脚本，PowerShell 和 cmd.exe 跑不了�
 - `retainnote help`：列出全部命令；`retainnote help <命令>`：看它的参数。
 - `retainnote <命令> --help` 与 `retainnote --version`：查看命令帮助和版本；`retainnote commands --json`：输出机器可读的命令清单及 JSON Schema。
 - 参数写成 `--名字 值` 或 `--名字=值`。
-- 值写 `-`：从标准输入读；写 `@路径`：读那个文件。长正文这样传。
+- 长正文可以从标准输入读取（`--body -`），也可以从 UTF-8 文件读取（`--body "@body.md"`）。更新已有页面时，空白管道输入会取消写入，要清空正文请明确使用 `--body=`。
+- PowerShell 会把未加引号的 `@文件名` 解析成语法。请把整个文件参数放在双引号内。修改多处时，把 `[{"old":"原文","new":"改后"}]` 存入 UTF-8 文件，用 `retainnote edit-page --slug 页面 --edits "@edits.json"` 提交。
 - `create-page --idempotency-key <key>`：安全重试同一条创建请求，重复请求返回原结果；重试时必须保持其他参数相同。
 - `update-page` 用同一份内容重试也是安全的：内容已与要求相同时不重复写入、不重复存历史，返回同样的 `revision`。中断后接着做时可以放心重发同一条。
 - `tell-author` 默认只输出预览，不会发送消息或 QQ 通知。确认发送时显式添加 `--yes`。
@@ -77,7 +78,7 @@ retainnote search-pages --query "计算方法" --limit 5
 retainnote list-pages --limit 10 --fields slug,title,description
 
 # 在当前文章下面新建一页，正文来自文件
-retainnote create-page --title 基组的选择 --parent "$RETAINNOTE_ARTICLE" --body @/tmp/basis.md
+retainnote create-page --title 基组的选择 --parent "$RETAINNOTE_ARTICLE" --body "@basis.md"
 
 # 正文从标准输入来
 echo '先算一遍。' | retainnote update-page --slug note-20261021-120000 --body -

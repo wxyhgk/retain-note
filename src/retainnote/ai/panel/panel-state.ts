@@ -42,6 +42,15 @@ export const keptChoices: ChoiceStorage = {
 export const PASTE_LINES = 10;
 export const PASTE_CHARACTERS = 1500;
 
+/** The local command must match the same spelling as the case-insensitive command picker. */
+const GOAL_COMMAND = /^\/goal(?:\s+([\s\S]*))?$/iu;
+
+/** Long goal text belongs to the command. Turning it into an attachment would send it as an ordinary prompt. */
+export function pasteAsChip(draft: string, text: string): boolean {
+	if (text.length < PASTE_CHARACTERS && text.split('\n').length < PASTE_LINES) return false;
+	return !GOAL_COMMAND.test(draft.trim() || text.trim());
+}
+
 /** How big a picture given is sent at most, on its longer side (larger, it is made smaller first). */
 const PICTURE_SIDE = 2000;
 
@@ -379,10 +388,10 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		return started;
 	}
 
-	/** Whether something was said in the conversation shown (or it is one of before, being opened: its words on their way). */
+	/** A goal counts as content even before the first prompt. A conversation being opened may have content on its way. */
 	function spokenIn(): boolean {
 		const { conversation, items, opening } = get();
-		return items.length > 0 || (conversation !== null && opening === conversation.id);
+		return items.length > 0 || Boolean(conversation?.goal) || (conversation !== null && opening === conversation.id);
 	}
 
 	/** Another conversation begun; the one shown, never spoken to, let go (no empty 新对话 left behind). */
@@ -626,11 +635,8 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		const text = draft.trim();
 		if (!text && !pastes.length && !pictures.length && !files.length) return;
 		// /goal: the RetainNote's, not the AI's (its goal set, shown, paused…), whether or not it is at work.
-		const goalAsked = /^\/goal(?:\s+([\s\S]*))?$/u.exec(text);
-		if (goalAsked && !preview) {
-			set({ draft: '' });
-			return goal(parseGoalCommand(goalAsked[1] ?? ''));
-		}
+		const goalAsked = GOAL_COMMAND.exec(text);
+		if (goalAsked && !preview) return goal(parseGoalCommand(goalAsked[1] ?? ''), draft);
 		const also = get().alsoAsk;
 		if (also.length) {
 			remember(ALSO_LAST_KEY, JSON.stringify(also));
@@ -747,6 +753,12 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		// The page open, given or not (the chip only shown): the AI told which it is, not its words (retainnote-agents.mjs).
 		const open = said.alone ? undefined : (said.open ?? (said.order === undefined ? get().currentContext.article?.slug : undefined));
 		try {
+			// The agent reads from disk. An explicit attachment or @ reference may still be in the autosave window.
+			const editing = host.article()?.slug;
+			if (editing && (note?.article.slug === editing || named.some((page) => page.slug === editing))
+				&& host.flushArticle && !(await host.flushArticle())) {
+				throw new Error(t('文章还有修改未能保存，请先保存再发送'));
+			}
 			if (target.groupChat) {
 				if (said.pictures.length || said.files.length || said.chats?.length || said.kept?.length || said.keptFiles?.length) {
 					throw new Error(t('群聊目前只支持文字消息，请先移除附件'));
@@ -973,16 +985,22 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 	 * /goal (@blog/agents/goal.mjs): the conversation's goal shown, or set, paused, gone on with, cleared (the conversation
 	 * begun first, when there is none); told its AI with each thing said from then on.
 	 */
-	async function goal(command: GoalCommand): Promise<void> {
+	async function goal(command: GoalCommand, typed?: string): Promise<void> {
 		if (command.action === 'show') {
 			const now = get().conversation?.goal;
+			if (typed !== undefined) set({ draft: '' });
 			return host.toast(now ? (now.status === 'paused' ? t('目标（已暂停）：{objective}', { objective: now.objective }) : t('目标：{objective}', { objective: now.objective })) : t('这段对话还没有目标：/goal 后面写上要达成的事'));
 		}
-		const target = await addressee();
-		if (!target) return;
+		const { conversation, opening } = get();
+		if ((command.action === 'pause' || command.action === 'resume') && !conversation?.goal && !opening) return host.toast(t('这段对话还没有目标'));
 		try {
+			const target = conversation ?? await addressee();
+			if (!target) return;
 			const changed = await api.setConversationGoal(target.id, command);
-			if (get().conversation?.id === changed.id) set({ conversation: changed });
+			// Keep the command on failure, and never clear a different draft or rewind an in-flight turn.
+			const now = get();
+			if (now.conversation?.id !== changed.id) return;
+			set({ conversation: { ...now.conversation, goal: changed.goal }, ...(now.draft === typed && !now.rewinding ? { draft: '' } : {}) });
 			const said = { set: t('目标已设定：之后每一轮都会提醒 AI'), pause: t('目标已暂停'), resume: t('目标继续'), clear: t('目标已清除') } as const;
 			host.toast(said[command.action]);
 		} catch (error) {
@@ -1439,7 +1457,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		 * written, the input given the keys. Pasted at length (a log, an output): a chip, as pasted in the input.
 		 */
 		typeAtEnd(text: string, pasted = false): void {
-			if (pasted && (text.split('\n').length >= PASTE_LINES || text.length >= PASTE_CHARACTERS)) set({ pastes: [...get().pastes, text], focusAsked: get().focusAsked + 1 });
+			if (pasted && pasteAsChip(get().draft, text)) set({ pastes: [...get().pastes, text], focusAsked: get().focusAsked + 1 });
 			// After what is written (the input's Markdown ends its last paragraph with a line end: not one more line).
 			else set({ draft: get().draft.replace(/\n+$/u, '') + text, focusAsked: get().focusAsked + 1 });
 		},

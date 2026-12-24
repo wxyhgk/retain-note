@@ -134,7 +134,11 @@ test('a conversation given the RetainNote’s tell is told where the author is s
 
 test('each answer is asked where in the notes it comes from, as the panel draws it: standing, so pi has it in its system prompt', () => {
 	assert.ok(contextBlock({ cite: true }, 'standing').includes(CITE_RULE));
-	assert.match(contextBlock({ cite: true }, 'standing'), /一次 edit_page 调用里交出 edits 数组。只提供终端时，用 retainnote edit-page --slug 页面 --edits/u);
+	const instructions = contextBlock({ cite: true }, 'standing');
+	assert.match(instructions, /面板 MCP 的页面工具只读/u);
+	assert.match(instructions, /一次 edit_page 调用里交出 edits 数组。只提供终端时，用 retainnote edit-page --slug 页面 --edits "@edits\.json"/u);
+	assert.match(instructions, /retainnote create-page --title "标题" --body "@body\.md"/u);
+	assert.match(instructions, /retainnote update-page --slug 页面 --body "@body\.md"/u);
 	assert.equal(contextBlock({ cite: true }, 'message'), '');
 	assert.match(withContext('你好', { cite: true }), /^你好\n\n<retainnote-context>[\s\S]*\[文件夹名#L12-L18\]/u);
 	assert.doesNotMatch(withContext('你好', { article: { title: '方法', path: 'hf/index.md' } }), /文件夹名#L12/u);

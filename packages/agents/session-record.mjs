@@ -7,7 +7,7 @@ import { titleFrom, trimmedDiff } from './item-text.mjs';
  * when it is not read back, who titled it, its goal.
  */
 
-/** Whether the author has said something in it (one never spoken to is not kept, nor listed once over).
+/** Whether the author has sent a prompt. A conversation can also have a goal before its first prompt.
  * @param {{ items: import('@blog/agent-protocol/conversation.ts').ConversationItem[] }} session
  */
 export const spokenTo = (session) => session.items.some((item) => item.kind === 'user');
@@ -97,5 +97,7 @@ export function keptItems(items) {
 export function summaryOf(record) {
 	const forkOrigin = forkOriginOf(record);
 	const delegatedFrom = delegatedFromOf(record);
-	return { id: record.id, agent: record.agent, slug: record.slug ?? null, cwd: record.cwd, title: record.named ? (record.title ?? '') : titleFrom(record.title ?? ''), ...titledBy(record), state: 'saved', error: '', created: record.created, updated: record.updated ?? record.created, configOptions: record.configOptions ?? [], modes: null, commands: [], usage: null, service: record.service ?? null, ...(record.serviceId ? { serviceId: record.serviceId } : {}), shellSandbox: record.shellSandbox ?? false, pageThrough: record.pageThrough === undefined ? record.items?.at(-1)?.id ?? null : record.pageThrough, onPage: true, goal: goalOf(record), ...(forkOrigin ? { forkOrigin } : {}), ...(delegatedFrom ? { delegatedFrom } : {}), ...progressOf(record.items ?? []) };
+	const goal = goalOf(record);
+	const title = record.named ? (record.title ?? '') : titleFrom(record.title || goal?.objective || '');
+	return { id: record.id, agent: record.agent, slug: record.slug ?? null, cwd: record.cwd, title, ...titledBy(record), state: 'saved', error: '', created: record.created, updated: record.updated ?? record.created, configOptions: record.configOptions ?? [], modes: null, commands: [], usage: null, service: record.service ?? null, ...(record.serviceId ? { serviceId: record.serviceId } : {}), shellSandbox: record.shellSandbox ?? false, pageThrough: record.pageThrough === undefined ? record.items?.at(-1)?.id ?? null : record.pageThrough, onPage: true, goal, ...(forkOrigin ? { forkOrigin } : {}), ...(delegatedFrom ? { delegatedFrom } : {}), ...progressOf(record.items ?? []) };
 }

@@ -85,6 +85,7 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 	const host: AiPanelHost = {
 		manageChats: () => manageChats({}),
 		article,
+		flushArticle: async () => !retainnote.session.hasUnsavedEdits() || retainnote.session.flush(),
 		attachCurrentContext: (withSelection) => void askNote(withSelection && hasSelection()),
 		noteAnchor() {
 			const current = article();

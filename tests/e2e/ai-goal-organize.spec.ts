@@ -66,10 +66,8 @@ test('/goal: a goal beginning with clear is a goal; kept when the RetainNote is 
 	await expect(pane(page).locator('.ai-user .ai-bubble')).toHaveText(['你好']);
 	await expect(goalLine(page)).toContainText('目标：clear the build cache');
 
-	// /goal typed alone is in the commands' list: closed, then said.
-	await input(page).fill('/goal');
-	await input(page).press('Escape');
-	await input(page).press('Enter');
+	// An exact /goal should show its status with one Enter even when the command picker is open.
+	await tell(page, '/goal');
 	await expect(page.locator('.retainnote-toast')).toContainText('目标：clear the build cache');
 	await goalLine(page).getByRole('button', { name: '清除目标' }).click();
 	await expect(goalLine(page)).toHaveCount(0);

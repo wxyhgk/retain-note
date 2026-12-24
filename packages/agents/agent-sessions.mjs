@@ -55,6 +55,10 @@ const RESTARTS_WINDOW = 5 * 60_000;
 /** The longest a timer waits (setTimeout's); a reset further off is waited for in steps. */
 const LONGEST_WAIT = 2 ** 31 - 1;
 
+// Setting a goal is an explicit choice to keep a chat, even before the first prompt.
+const hasContent = (session) => Boolean(session.goal) || spokenTo(session);
+const listed = (session) => !ASLEEP.has(session.state) || hasContent(session);
+
 export class AgentSessions {
 	/** @type {Map<string, AgentSession>} */
 	#sessions = new Map();
@@ -67,8 +71,8 @@ export class AgentSessions {
 	#waking = new Map();
 	/** Conversations changed and not yet written: each one's timer. */
 	#saving = new Map();
-	/** A debounce timer can be gone while its asynchronous disk write is still in progress. */
-	#writing = 0;
+	/** The last write per conversation. A goal change and a pending transcript save must land in order. */
+	#writing = new Map();
 	#failedSaves = new Set();
 	#rewriting = new Set();
 	/** Conversations deleted: never written to chats/ again, whatever they say as they stop. */
@@ -321,10 +325,10 @@ export class AgentSessions {
 		session.turnOver = () => this.turnOver?.(session);
 		session.queuedPromptStarted = (desktop) => this.queuedPromptStarted?.(session, desktop);
 		session.prepareQueuedPrompt = () => this.prepareQueuedPrompt?.(session);
-		let visible = spokenTo(session) || session.madePage;
+		let visible = hasContent(session);
 		session.subscribe((event) => {
-			if (!visible && event.type === 'item' && event.item.kind === 'user' && spokenTo(session)) {
-				visible = true;
+			if ((event.type === 'session' || (event.type === 'item' && event.item.kind === 'user')) && visible !== hasContent(session)) {
+				visible = hasContent(session);
 				this.#listChanged();
 			}
 			if (event.type !== 'all') this.changed?.(session, event);
@@ -556,12 +560,12 @@ export class AgentSessions {
 	 * how each is now (at work, waiting for the author), without reading chats/.
 	 */
 	live() {
-		return [...this.#sessions.values()].filter((session) => spokenTo(session) || !ASLEEP.has(session.state)).map((session) => session.summary());
+		return [...this.#sessions.values()].filter(listed).map((session) => session.summary());
 	}
 
 	/** Includes inline work omitted from live(), not just open chat tabs. */
 	canReplaceHost() {
-		if (this.#closed || this.#claimedSpares.size || this.#rewriting.size || this.#waking.size || this.#saving.size || this.#writing) return false;
+		if (this.#closed || this.#claimedSpares.size || this.#rewriting.size || this.#waking.size || this.#saving.size || this.#writing.size) return false;
 		if (this.#failedSaves.size) return false;
 		return [...this.#sessions.values(), ...this.#unlisted].every((session) => session.canReplaceHost());
 	}
@@ -586,9 +590,9 @@ export class AgentSessions {
 		// read) is then listed as it is in memory, not left out of both.
 		const records = this.store ? await this.store.list() : [];
 		const rank = new Map(((await this.store?.order()) ?? []).map((id, index) => [id, index]));
-		const live = [...this.#sessions.values()].filter((session) => spokenTo(session) || !ASLEEP.has(session.state)).reverse();
-		// Kept ones never spoken to (begun as pages, left empty) are not listed.
-		const kept = records.filter((record) => !this.#sessions.has(record.id) && record.items?.some((item) => item.kind === 'user')).map(AgentSession.summaryOf);
+		const live = [...this.#sessions.values()].filter(listed).reverse();
+		// A page left empty, with neither messages nor a goal, is still omitted.
+		const kept = records.filter((record) => !this.#sessions.has(record.id) && hasContent(record)).map(AgentSession.summaryOf);
 		const all = [...live.map((session) => session.summary()), ...kept];
 		if (!rank.size) return all;
 		const placed = (entry) => rank.get(entry.id) ?? -1;
@@ -611,7 +615,7 @@ export class AgentSessions {
 			if (by === 'ai' && session.named) return null;
 			// Told once kept: told first, what keeps it on each change would keep it as spoken in now.
 			session.retitle(name, by, { tell: false });
-			if (this.store && spokenTo(session)) {
+			if (this.store && hasContent(session)) {
 				// Named, not spoken in: when it was last spoken in stays as it was.
 				const updated = session.updated;
 				const record = session.record();
@@ -781,6 +785,7 @@ export class AgentSessions {
 			clearTimeout(this.#saving.get(session));
 			this.#saving.delete(session);
 			session.close();
+			await this.#writing.get(session)?.catch(() => {});
 			this.#sessions.delete(id);
 		}
 		await this.store?.remove(id);
@@ -827,26 +832,41 @@ export class AgentSessions {
 		if (!this.store) return;
 		clearTimeout(this.#saving.get(session));
 		this.#saving.delete(session);
-		this.#writing++;
+		const previous = this.#writing.get(session);
+		const write = async () => {
+			if (this.#removed.has(session)) return;
+			const record = session.record();
+			await this.store.save(record);
+			if (record.goal && !session.madePage && !spokenTo(session)) {
+				// Saved sessions have a page. Never overwrite one created by a first turn racing this save.
+				await this.store.rewrite(record, [], { onlyIfMissing: true });
+				session.madePage = true;
+			}
+		};
+		const current = previous ? previous.then(write, write) : write();
+		this.#writing.set(session, current);
 		try {
-			await this.store.save(session.record());
+			await current;
 			this.#failedSaves.delete(session);
 		} catch (error) {
 			if (!this.#removed.has(session)) this.#failedSaves.add(session);
 			throw error;
 		} finally {
-			this.#writing--;
+			if (this.#writing.get(session) === current) this.#writing.delete(session);
 		}
 	}
 
 	/**
-	 * Each change to `session` written to chats/ a moment later (once it has been spoken to); each turn, once over,
+	 * Each change to `session` written to chats/ a moment later (once spoken to, or when its goal changes); each turn, once over,
 	 * put at the end of its page.
 	 */
 	#keep(session) {
 		if (!this.store) return;
+		let goal = session.goal;
 		session.subscribe((event) => {
-			if (event.type === 'all' || (event.type === 'session' && event.titled) || !spokenTo(session) || this.#closed || this.#removed.has(session)) return;
+			const goalChanged = goal !== session.goal;
+			goal = session.goal;
+			if (event.type === 'all' || (event.type === 'session' && event.titled) || (!goalChanged && !spokenTo(session)) || this.#closed || this.#removed.has(session)) return;
 			// After this event has reached every follower: the page written tells them after it, not before.
 			if (session.state !== 'running' && session.state !== 'starting') setImmediate(() => !this.#closed && !this.#removed.has(session) && this.#page(session));
 			clearTimeout(this.#saving.get(session));
@@ -875,7 +895,7 @@ export class AgentSessions {
 	}
 
 	#forgetOld() {
-		const over = [...this.#sessions.values()].filter((session) => ASLEEP.has(session.state) && !this.#saving.has(session) && !this.#failedSaves.has(session));
+		const over = [...this.#sessions.values()].filter((session) => ASLEEP.has(session.state) && !this.#saving.has(session) && !this.#writing.has(session) && !this.#failedSaves.has(session));
 		for (const session of over.slice(0, Math.max(0, over.length - KEPT_OVER))) this.#sessions.delete(session.id);
 	}
 

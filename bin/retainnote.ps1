@@ -10,5 +10,20 @@ if (-not $node) {
 	if (Test-Path $bundled) { $node = $bundled }
 }
 if (-not $node) { $node = 'node' }
-& $node (Join-Path $PSScriptRoot 'retainnote.mjs') @args
+$cli = Join-Path $PSScriptRoot 'retainnote.mjs'
+# Legacy PowerShell strips JSON quotes and splits quoted values at spaces.
+# Quote the whole argument for Windows; double embedded quotes and any
+# backslashes immediately before a quote (including the closing one).
+if ($PSVersionTable.PSVersion -lt [version]'7.3' -or $PSNativeCommandArgumentPassing -eq 'Legacy') {
+	for ($i = 0; $i -lt $args.Count; $i++) {
+		$args[$i] = '"' + ([string]$args[$i] -replace '(\\*)"', '$1$1""' -replace '(\\+)$', '$1$1') + '"'
+	}
+}
+if ($MyInvocation.ExpectingInput) {
+	# Windows PowerShell defaults to ASCII when piping text to a native program.
+	$OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+	$input | & $node $cli @args
+} else {
+	& $node $cli @args
+}
 exit $LASTEXITCODE
