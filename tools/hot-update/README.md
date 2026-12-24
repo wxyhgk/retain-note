@@ -1,0 +1,53 @@
+# 给运行中的 RetainNote 更新一个模块
+
+适用于用 [desktop-build](../desktop-build/build.mjs) 打出的 Electron 生产包。第一次要把发布公钥打进整包，之后可以单独发布下表中的模块。未配置公钥的安装包仍按原方式运行，不检查更新。
+
+## 首次安装
+
+1. 在受控的发布机上准备 Git 仓库外的新目录。只执行一次 `npm run hot:keys -- <新目录>`。把生成的私钥留在发布机上，保护方法见[签名与分发](SECURITY.md)。
+2. 在正常的桌面打包命令后加 `--update-key <public.pem>`。需要后台下载时再加 `--update-feed <HTTPS地址>`。构建机也能用 `RETAINNOTE_UPDATE_KEY_FILE` 和 `RETAINNOTE_UPDATE_FEED` 指定这两项。没有配置外部地址时仍可在本机发布。
+3. 启动新桌面包。第一次升级若仍连接不支持空闲交接的旧 AI 进程，先等所有回答、审批和写入结束，按现有桌面升级流程把 AI 也切到新版。不要让两个 AI 同时写同一份记录。
+
+## 本机发布
+
+以下命令都在仓库根目录执行。命令里的文件名用实际密钥位置替换。发布和接收进程默认共用本机应用数据目录 `blog.retainnote.app/module-updates`。测试进程可用 `RETAINNOTE_UPDATE_DIR` 另设目录，命令行以 `--dir` 优先。
+
+```sh
+npm run hot -- list
+npm run hot -- publish page-tree ai-toolbar --key <private.pem>
+npm run hot -- status --key <public.pem>
+npm run hot -- rollback page-tree --key <private.pem>
+npm run hot -- restore ai-toolbar --key <private.pem>
+```
+
+- `publish` 只编译指定入口，签名后暂存。一次指定多个模块时每个模块独立验证和切换，发布者需要保证过渡期间的兼容性。
+- 在已跟踪文件无改动的分支上，`publish --since <上次发布提交> --key <private.pem>` 从该提交与 HEAD 的差异选择入口。文档和测试不触发更新。改到共享依赖、宿主接口等未登记的文件时会停下，先核对兼容性，必要时打整包。不会执行 Git 合并或推送。
+- `status` 的 `active` 是已启用的发布号，`pending` 为等待启用的版本，`previous` 为前一版，`highest` 包括已拒绝的版本。0 表示没有相应的发布记录。界面需要开着正常模式的本机页面才能确认，未打开的视图在首次显示时仍有错误边界。某个窗口正在编辑时可能晚于其他窗口切换。
+- `rollback` 把该机上一版内容作为新的更高版本重新签发，`restore` 签发恢复安装包内置实现的指令。二者均不修改笔记版本。检查状态时会看到新的发布号。
+- 给多台机器分发时使用 `--out` 和递增的 `--version` 导出静态 JSON 文件。把文件放在构建时指定的 HTTPS 地址，详见[分发与故障恢复](SECURITY.md)。服务器不接收可执行文件上传。
+
+## 可以单独更新的入口
+
+| 模块 | 更新范围 |
+|---|---|
+| `ai-answer`、`ai-toolbar` | AI 回答正文与对话工具栏。对话流、输入框和草稿留在宿主 |
+| `page-tree`、`side-tabs` | 左侧页面树和右侧栏标签 |
+| `settings`、`settings-dialog` | 编辑偏好与设置弹窗。弹窗容器等已打开的表单关闭后再换 |
+| `editor-toolbar` | 编辑器页头的图标和封面操作 |
+| `editor`、`editor-board`、`editor-table` | 数据库画廊、看板和表格 |
+| `compute-xtb`、`compute-crest` | 服务端任务命令、输出和完成通知。当前进程中的在途任务保留创建时版本 |
+| `server-runtime` | 后台任务、索引状态、事件循环等运行状态接口 |
+| `server-plugin` | 自定义服务能力包，发布时加 `--entry <插件入口.mjs>`。入口导出 `capabilityPackages` 数组，可用独立 Cordis 上下文管理资源，见[示例和测试](../../src/retainnote/server/updates/backend.test.mjs) |
+| `agent-host` | 独立 AI 进程。待空闲后交接，检查新进程身份和版本，启动失败时恢复前一版。切换期间连接可能短暂重连 |
+
+## 维护边界
+
+- 新增可替换的界面先在[清单](../../src/retainnote/updates/catalog.mjs)登记，在宿主中用 `hotView` 保留控制器和共享对象。入口通过同目录的 `*.host` 获取宿主提供的依赖，React 和语言表由宿主共享。入口直接导入的 CSS 随签名一起切换。依赖新增全局样式、资源或接口时需更新宿主。
+- 业务状态应放在视图外。视图自己的 React hooks 在替换时会重新建立。渲染错误能回退，事件回调的任意副作用、卡死、数据库结构变更和已执行的写操作无法靠换回代码撤销。
+- 服务能力先批量校验，再切换新调用。等待中的旧权限不会授权新实现。已注册资源通过生命周期释放，进程内 ES 模块缓存可能保留到退出。高频开发仍建议使用 Vite。
+- 改动 Electron、预加载桥、Milkdown 内核、共享协议、原生依赖、未登记的业务逻辑或签名公钥时走完整升级。不兼容时同步更新模块 API 与存储命名空间，或为新宿主使用新密钥。
+- `?safe` 只让该页面跳过界面热更。要连后端和远程检查一起停用，使用 `RETAINNOTE_UPDATES_DISABLED=1` 重新启动桌面版。
+
+## 回归
+
+设置 `E2E_ISOLATED=1` 再运行 `npm run test:hot`，其中生产测试临时打包真实服务和页面、生成一次性密钥并使用测试笔记。未设置时跳过该浏览器测试。可用 `E2E_PORT` 指定 4400 以上空闲端口，默认 4786。另在仓库 Playwright 配置下跑 `hot-views.spec.ts` 检查选区、焦点、样式和延迟错误回退。

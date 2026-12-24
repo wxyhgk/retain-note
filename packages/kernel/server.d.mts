@@ -27,6 +27,8 @@ export type RetainNoteServer = {
 	/** The browser tests run this server: their own articles, nothing started for nothing. */
 	testing: boolean;
 	files: RetainNoteFiles;
+	/** The active signed implementation for a registered computation program. */
+	jobProgram?(original: import('@blog/compute/programs.mjs').JobProgram | null): import('@blog/compute/programs.mjs').JobProgram | null;
 	/** The server's log. */
 	logger: { info(message: string): void; warn(message: string): void };
 	/**

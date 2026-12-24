@@ -1,5 +1,5 @@
-import { randomUUID } from 'node:crypto';
-import { mkdirSync, openSync } from 'node:fs';
+import { createHash, randomUUID } from 'node:crypto';
+import { closeSync, existsSync, mkdirSync, openSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
 import { spawn } from 'node:child_process';
 import { resolve } from 'node:path';
@@ -30,6 +30,27 @@ const START_PATIENCE = 60_000;
 const RESTARTS_MAX = 3;
 const RESTART_WINDOW = 5 * 60_000;
 const LOOK_EVERY = 3000;
+const busy = () => Object.assign(new Error('AI host is busy'), { code: 'UPDATE_BUSY' });
+const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+
+/** The new program comes from the verified envelope in memory, never an
+ * executable cache filename that can change between verification and spawn. */
+function syntaxCheck(source) {
+	return new Promise((done, reject) => {
+		const check = spawn(process.execPath, ['--input-type=module', '--check', '-'], {
+			stdio: ['pipe', 'ignore', 'ignore'], windowsHide: true, timeout: 10_000,
+		});
+		check.once('error', reject);
+		check.once('close', (code) => code === 0 ? done() : reject(new Error('Invalid agent bundle')));
+		check.stdin.once('error', reject);
+		check.stdin.end(source);
+	});
+}
+
+async function left(pid) {
+	for (let tries = 0; pid && running(pid) && tries < 100; tries++) await wait(100);
+	return !pid || !running(pid);
+}
 
 const API = '/api/retainnote/';
 const prefixes = new Set(AI_PREFIXES);
@@ -55,6 +76,10 @@ export function agentProcess({ projectRoot, privateRoot, testing, mainUrl, main,
 	let ready = Promise.withResolvers();
 	let stopped = false;
 	let child = null;
+	let replacing = false;
+	let writes = 0;
+	let release = null;
+	let checked = null;
 	const restarts = [];
 	const ai = rpcClient(() => host, { patience: 30_000, revive: reviveCapabilityError });
 	const served = rpcServer({ token: mainToken, methods: mainSideMethods({ ...main, ai }) });
@@ -80,7 +105,7 @@ export function agentProcess({ projectRoot, privateRoot, testing, mainUrl, main,
 		host = found;
 		try {
 			const { version } = await rpcClient(() => found).call('hello', here());
-			const wanted = aiCodeVersion(projectRoot);
+			const wanted = release?.tag ?? aiCodeVersion(projectRoot);
 			if (version !== wanted) warn(`AI 进程（pid ${found.pid}）跑的是旧代码；重启它生效：npm run retainnote:restart-ai`); // i18n-ignore: developer log
 			return true;
 		} catch (error) {
@@ -91,26 +116,50 @@ export function agentProcess({ projectRoot, privateRoot, testing, mainUrl, main,
 	}
 
 	/** A new one started, and waited for till it says where it is. */
-	async function startOne() {
+	async function startOne(candidate = release) {
+		if (stopped) return false;
+		const existing = readAgentHostFile(privateRoot);
+		if (existing && running(existing.pid)) throw new Error('Another AI writer is still running');
 		mkdirSync(cacheFolder(privateRoot), { recursive: true });
 		const log = openSync(cacheFolder(privateRoot, 'agent-host.log'), 'a');
-		child = spawn(process.execPath, [resolve(projectRoot, bundledAiVersion ? 'agent-host.mjs' : 'src/retainnote/agent-host.mjs')], {
-			cwd: projectRoot,
-			detached: !testing,
-			windowsHide: true,
-			stdio: ['ignore', log, log],
-			env: { ...process.env, RETAINNOTE_AGENT_HOST_ROOT: projectRoot, RETAINNOTE_AGENT_HOST_MAIN: JSON.stringify(here()) },
-		});
+		const parts = resolve(projectRoot, 'server-parts');
+		try {
+			child = spawn(process.execPath, candidate ? ['--input-type=module', '-']
+				: [resolve(projectRoot, bundledAiVersion ? 'agent-host.mjs' : 'src/retainnote/agent-host.mjs')], {
+				// stdin ESM's import.meta.url is relative to cwd. Match the desktop
+				// bundle so its assets and installed dependencies still resolve.
+				cwd: candidate && existsSync(parts) ? parts : projectRoot,
+				detached: !testing,
+				windowsHide: true,
+				stdio: [candidate ? 'pipe' : 'ignore', log, log],
+				env: { ...process.env, RETAINNOTE_AGENT_HOST_ROOT: projectRoot, RETAINNOTE_AGENT_HOST_MAIN: JSON.stringify(here()),
+					RETAINNOTE_AGENT_HOST_RELEASE: candidate?.tag ?? '' },
+			});
+		} finally {
+			closeSync(log);
+		}
+		child.once('error', (error) => warn(error.message));
+		if (candidate) {
+			child.stdin.once('error', (error) => warn(error.message));
+			child.stdin.end(`process.chdir(process.env.RETAINNOTE_AGENT_HOST_ROOT);\n${candidate.code}`);
+		}
 		if (!testing) child.unref();
 		const started = child;
-		const until = Date.now() + START_PATIENCE;
+		const until = Date.now() + (candidate ? 15_000 : START_PATIENCE);
 		while (Date.now() < until && !stopped) {
 			const found = readAgentHostFile(privateRoot);
 			if (found?.pid === started.pid) {
+				if (candidate || replacing) {
+					const health = await rpcClient(() => found).callWith('health', [], { signal: AbortSignal.timeout(5000) });
+					if (health.pid !== started.pid || health.mainPid !== process.pid
+						|| (candidate && (health.version !== candidate.tag || found.version !== candidate.tag))) {
+						throw new Error('AI host did not confirm this release');
+					}
+				}
 				host = found;
 				return true;
 			}
-			if (started.exitCode !== null || started.signalCode) break;
+			if (!started.pid || started.exitCode !== null || started.signalCode) break;
 			await new Promise((done) => setTimeout(done, 100));
 		}
 		warn(`AI 进程没有起来；看 ${cacheFolder(privateRoot, 'agent-host.log')}`); // i18n-ignore: developer log
@@ -126,7 +175,7 @@ export function agentProcess({ projectRoot, privateRoot, testing, mainUrl, main,
 			without = true;
 			return ready.resolve();
 		}
-		const ok = attached || (await startOne());
+		const ok = attached || (await startOne().catch((error) => { warn(error.message); return false; }));
 		if (ok) ready.resolve();
 	}
 
@@ -140,7 +189,7 @@ export function agentProcess({ projectRoot, privateRoot, testing, mainUrl, main,
 			rmSync(quitFile, { force: true });
 			await bringUp();
 			watching = setInterval(() => {
-				if (stopped || without || !host || running(host.pid)) return;
+				if (stopped || replacing || without || !host || running(host.pid)) return;
 				const now = Date.now();
 				while (restarts.length && now - restarts[0] > RESTART_WINDOW) restarts.shift();
 				if (restarts.length >= RESTARTS_MAX) return;
@@ -166,6 +215,10 @@ export function agentProcess({ projectRoot, privateRoot, testing, mainUrl, main,
 				// `code`: which it is, for the page (api/http.ts): nothing was passed on, the page says so gently and tries later.
 				response.end(JSON.stringify({ error: 'RetainNote 的 AI 部分还没起来', code: 'ai-starting' })); // i18n-ignore: rare
 				return true;
+			}
+			if (request.method !== 'GET' && request.method !== 'HEAD') {
+				writes++;
+				response.once('close', () => { writes--; });
 			}
 			passOn(request, response, host);
 			return true;
@@ -193,15 +246,63 @@ export function agentProcess({ projectRoot, privateRoot, testing, mainUrl, main,
 				// The cache folder gone: the AI's process goes once the main side has been away too long.
 			}
 		},
+		/** Activate a signed Agent release only once the current writer agrees
+		 * to quit. Park new requests, prove the old PID has left, then test the
+		 * candidate and recover the last verified process on failure. */
+		async replace(version, code) {
+			const next = code === null ? null : { code, tag: 'hot-' + version + '-' + createHash('sha256').update(code).digest('hex') };
+			if (stopped || without) throw new Error('No owned AI process');
+			if (!host || replacing || writes) throw busy();
+			if (host.version === (next?.tag ?? aiCodeVersion(projectRoot))) {
+				release = next;
+				return;
+			}
+			if (next && checked !== next.tag) {
+				await syntaxCheck(next.code);
+				checked = next.tag;
+			}
+			if (stopped || !host || replacing || writes || !running(host.pid)) throw busy();
+			const old = host;
+			replacing = true;
+			host = null;
+			ready = Promise.withResolvers();
+			try {
+				const agreed = await rpcClient(() => old).callWith('shutdownIfIdle', [process.pid], { signal: AbortSignal.timeout(5000) });
+				if (!agreed) throw busy();
+				if (!(await left(old.pid))) throw new Error('Previous AI host did not quit');
+				if (stopped) throw new Error('Server stopped during update');
+				try {
+					if (!(await startOne(next))) throw new Error('New AI host failed to start');
+					release = next;
+				} catch (error) {
+					const failed = child;
+					if (failed?.pid && failed.exitCode === null && !failed.signalCode) failed.kill('SIGTERM');
+					if (!(await left(failed?.pid))) throw new Error('Failed AI host is still alive');
+					if (!stopped && !(await startOne(release))) throw new Error('AI host recovery failed', { cause: error });
+					throw error;
+				}
+			} finally {
+				// Keep the previous endpoint if busy. If its PID has died, the
+				// existing bounded crash watcher can retry the known release.
+				host ??= old;
+				replacing = false;
+				ready.resolve();
+			}
+		},
 		/** Ended and started again (its code changed): what its conversations were at gone on with (goOnAfterRestart). */
 		async restart() {
+			if (replacing || without || !host) throw busy();
 			const old = host;
 			host = null;
 			ready = Promise.withResolvers();
-			if (old) await rpcClient(() => old).call('shutdown', 'restart asked').catch(() => {});
-			for (let tries = 0; old && running(old.pid) && tries < 100; tries += 1) await new Promise((done) => setTimeout(done, 100));
-			await startOne();
-			ready.resolve();
+			try {
+				await rpcClient(() => old).call('shutdown', 'restart asked').catch(() => {});
+				if (!(await left(old.pid))) throw new Error('Previous AI host did not quit');
+				await startOne();
+			} finally {
+				host ??= old;
+				ready.resolve();
+			}
 		},
 		/** How long its event loop is held up (loop-delay.mjs's describe()), for the runtime status; null if it does not answer. */
 		loop: async () => (host && !without ? ai.call('loop').catch(() => null) : null),

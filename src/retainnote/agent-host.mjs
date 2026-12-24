@@ -67,7 +67,7 @@ try {
 const main = rpcClient(() => mainAt, { patience: 60_000, revive: reviveCapabilityError });
 
 const token = randomUUID();
-const version = aiCodeVersion(projectRoot);
+const version = ownEnv('AGENT_HOST_RELEASE') || aiCodeVersion(projectRoot);
 let ai = null;
 const contexts = callContexts({ conversations: { get: (id) => ai.parts.conversations.get(id) } });
 const registry = remoteRegistry(main, contexts);
@@ -116,6 +116,7 @@ aiSideRoutes(api, /** @type {any} */ ({
 }));
 
 let stopping = false;
+let pendingWrites = 0;
 const file = agentHostFile(privateRoot);
 function shutdown(why) {
 	if (stopping) return;
@@ -150,6 +151,14 @@ const rpc = rpcServer({
 		},
 		loop: () => loop.describe(),
 		health: () => ({ pid: process.pid, version, mainPid: mainAt?.pid ?? null, live: ai.parts.conversations.live().length }),
+		// The idle check and shutdown run in one event-loop turn here in the
+		// writer process. A separate health request followed by shutdown races
+		// with the next user prompt, permission or scheduled task.
+		shutdownIfIdle: (owner) => {
+			if (stopping || owner !== mainAt?.pid || pendingWrites || !ai.parts.conversations.canReplaceHost()) return false;
+			shutdown('agent update');
+			return true;
+		},
 		shutdown: (why) => {
 			setImmediate(() => shutdown(why ?? 'asked'));
 			return true;
@@ -159,6 +168,15 @@ const rpc = rpcServer({
 });
 
 const server = createServer((request, response) => {
+	if (stopping) {
+		response.writeHead(503);
+		return response.end();
+	}
+	if (request.method !== 'GET' && request.method !== 'HEAD' && !request.url?.startsWith('/rpc-stream/')
+		&& request.url !== '/rpc/shutdownIfIdle') {
+		pendingWrites++;
+		response.once('close', () => { pendingWrites--; });
+	}
 	trackRequest(loop, request, response);
 	void (async () => {
 		if (await rpc(request, response)) return;

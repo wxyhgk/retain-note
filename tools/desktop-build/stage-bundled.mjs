@@ -221,6 +221,16 @@ export async function bundleServer(repo, stage) {
 		chunkNames: 'server-parts/[name]-[hash]',
 		// The staged AI code is fixed for this release. Hash it once here, not on every launch.
 		define: { 'import.meta.retainnoteAiVersion': JSON.stringify(aiCodeVersion(stage)) },
+		...nodeBundleOptions(),
+	});
+	// These modules read their assets relative to import.meta.url in shared parts.
+	cpSync(join(repo, 'packages', 'ui', 'global.css'), join(stage, 'server-parts', 'global.css'));
+	cpSync(join(repo, 'src', 'retainnote', 'server', 'articles', 'builtin-templates'), join(stage, 'server-parts', 'builtin-templates'), { recursive: true });
+}
+
+/** The AI-only publisher must use the same native/external modules as the installed service. */
+export function nodeBundleOptions() {
+	return {
 		alias: {
 			// The only export we use is re-exported verbatim from this helper. Importing
 			// markdown-remark itself also boots the full markdown and highlighting pipeline.
@@ -241,8 +251,5 @@ export async function bundleServer(repo, stage) {
 			'lightningcss-win32-x64-msvc', 'lightningcss-linux-x64-gnu', 'rolldown', '@rolldown/*', 'framer-motion',
 			'playwright', 'playwright-core', 'chromium-bidi', 'puppeteer-core',
 		],
-	});
-	// These modules read their assets relative to import.meta.url in shared parts.
-	cpSync(join(repo, 'packages', 'ui', 'global.css'), join(stage, 'server-parts', 'global.css'));
-	cpSync(join(repo, 'src', 'retainnote', 'server', 'articles', 'builtin-templates'), join(stage, 'server-parts', 'builtin-templates'), { recursive: true });
+	};
 }

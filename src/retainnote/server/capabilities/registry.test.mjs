@@ -12,6 +12,33 @@ const WITH_VALUE = {
 const operation = (execute, fields = {}) => ({ description: 'Read a value', access: 'read', inputSchema: EMPTY, execute, ...fields });
 const define = (version, operations) => ({ id: 'example.settings', version, operations });
 
+test('an asynchronous control mapping holds the old plugin and cannot write into a changed registration', async () => {
+	const registry = new CapabilityRegistry();
+	const gate = Promise.withResolvers();
+	const writes = [];
+	const definition = (version) => ({
+		...define(version, {
+			read: operation(() => 'before'),
+			edit: operation(({ value }) => writes.push(value), { access: 'write', permission: 'allow', inputSchema: WITH_VALUE }),
+		}),
+		nodes: { '/example': {
+			schema: { type: 'string' }, read: 'read', write: 'edit', select: (value) => value,
+			input: async (value) => { await gate.promise; return { value }; },
+		} },
+	});
+	const old = registry.register(definition(1));
+	const call = registry.writeControl('/example', 'new');
+	registry.register(definition(2));
+	let drained = false;
+	const done = old.drain().then(() => { drained = true; });
+	await new Promise((resolve) => setImmediate(resolve));
+	assert.equal(drained, false);
+	gate.resolve();
+	await assert.rejects(call, { code: 'unavailable' });
+	await done;
+	assert.deepEqual(writes, []);
+});
+
 test('registers packages dynamically and swaps handlers without interrupting work', async () => {
 	const registry = new CapabilityRegistry();
 	const old = Promise.withResolvers();

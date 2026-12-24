@@ -12,13 +12,17 @@ import { NotionDialog, type NotionAsk } from './NotionDialog';
 import { OrganizeDialog, type OrganizeAsk } from './OrganizeDialog';
 import { QuickFindDialog, type QuickFindAsk } from './QuickFindDialog';
 import { ReplaceDialog, type ReplaceAsk } from './ReplaceDialog';
-import { SettingsDialog, type SettingsAsk } from './SettingsDialog';
 import { TemplatePicker, type TemplatePickerAsk } from './TemplatePicker';
 import { customizing } from '../sidebar-layout';
 import { SidebarCustomDialog } from './SidebarCustomDialog';
 import { TrashDialog, type TrashHost } from './TrashDialog';
 import { ShortcutsDialog, type ShortcutsAsk } from './ShortcutsDialog';
 import { VisitsDialog, type VisitsAsk } from './VisitsDialog';
+import { hotView } from '../../updates/views';
+import { SettingsDialog as BuiltInSettingsDialog, type SettingsAsk } from './SettingsDialog';
+import * as SettingsDialogHost from './SettingsDialog.host';
+
+const SettingsDialog = hotView('settings-dialog', 'SettingsDialog', BuiltInSettingsDialog, SettingsDialogHost);
 
 /** The RetainNote's dialogs, each with what it is opened with. */
 type Asks = {

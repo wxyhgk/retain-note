@@ -46,7 +46,7 @@ import { createElectronBrowserCapability } from '../retainnote/server/capabiliti
 import { createPagesCapability } from '../retainnote/server/capabilities/pages.mjs';
 import { OpenPage } from '../retainnote/server/articles/open-page.mjs';
 import { createRetainNoteOps } from '../retainnote/ops/retainnote-ops.mjs';
-import { createRuntimeStatusCapability } from '../retainnote/server/capabilities/runtime-status.mjs';
+import { createUpdateBackend } from '../retainnote/server/updates/backend.mjs';
 import { Mods, modsRoot } from '../retainnote/server/mods/mods.mjs';
 import { createModsCapability } from '../retainnote/server/mods/mods-capability.mjs';
 import { agentProcess } from '../retainnote/server/agent-process/launcher.mjs';
@@ -333,6 +333,7 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 			});
 			const plugins = pluginSettings.disabled().then((disabled) => serverKernel(server.config.root, {
 				projectRoot: server.config.root,
+				jobProgram: (original) => updateBackend.program(original),
 				blogRoot,
 				settingsFile,
 				privateFile: (name) => resolve(privateRoot, name),
@@ -467,11 +468,16 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 			// The page the author has open, as the RetainNote's page says (an AI asks it by /pages/open).
 			const openPage = new OpenPage({ articles, blogRoot, articleFolder: (slug) => articleBundlePaths(blogRoot, slug).directory });
 			capabilities.register(createPagesCapability(articles, createRetainNoteOps({ root: server.config.root, site }), openPage));
-			capabilities.register(createRuntimeStatusCapability({
-				semantic,
-				tasks,
-				loops: async () => [loop?.describe(), ...(aiProcess ? [await aiProcess.loop()] : [])].filter(Boolean),
-			}));
+			const updateBackend = createUpdateBackend({
+				capabilities, aiProcess, warn: warnAi,
+				runtime: {
+					semantic,
+					tasks,
+					loops: async () => [loop?.describe(), ...(aiProcess ? [await aiProcess.loop()] : [])].filter(Boolean),
+				},
+			});
+			Object.assign(server, { updateBackend });
+			server.httpServer?.once('close', () => void updateBackend.dispose());
 			// 改装: changes to the RetainNote itself (by an AI of its panel, or by hand), kept beside its code, out of git
 			// (RETAINNOTE_MODS_DIR elsewhere: the browser tests' are their own root's); each change a version, undoable.
 			const mods = new Mods({ root: modsRoot(server.config.root), warn: (message) => server.config.logger.warn(`[retainnote] ${message}`) });

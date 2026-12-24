@@ -2,12 +2,38 @@ import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type 
 import { ArrowDown, ArrowLeftToLine, ArrowRightToLine, ArrowUp, ArrowUpRight, Check, ChevronDown, ChevronRight, EyeOff, FileText, GripVertical, ListFilter, Plus, Trash2, WrapText } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
-import { cn } from '@retainnote/lib/utils';
-import { boardLists, calcKinds, calcName, calculate, DEFAULT_WIDTH, filterOps, shown, TITLE, TITLE_WIDTH, type Column, type Row } from '@blog/database/config.ts';
-import { CellField, DatePicker, DateText, MenuLine, MenuRow, OptionPicker, Pill, Pop, TYPE_ICONS, TypeList, typeName } from './database-parts';
+import {
+	cn,
+	boardLists,
+	calcKinds,
+	calcName,
+	calculate,
+	DEFAULT_WIDTH,
+	filterOps,
+	shown,
+	TITLE,
+	TITLE_WIDTH,
+	type Column,
+	type Row,
+	CellField,
+	DatePicker,
+	DateText,
+	MenuLine,
+	MenuRow,
+	OptionPicker,
+	Pill,
+	Pop,
+	TYPE_ICONS,
+	TypeList,
+	typeName,
+	AiCell,
+	AiColumnSettings,
+	cellsOf,
+	copiedText,
+	pastedValue,
+	tableText,
+} from './DatabaseTable.host';
 import type { Database, Spot } from './DatabaseView';
-import { AiCell, AiColumnSettings } from './database-ai';
-import { cellsOf, copiedText, pastedValue, tableText } from '@blog/database/clipboard.ts';
 
 /** What a row or a column being dragged carries (its folder name, its name). */
 export const ROW_DRAG = 'text/x-retainnote-row';

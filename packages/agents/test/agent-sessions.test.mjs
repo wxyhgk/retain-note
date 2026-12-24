@@ -14,6 +14,35 @@ import { TurnCheckpoints } from '../turn-checkpoints.mjs';
 const standIn = fileURLToPath(new URL('../../../tests/e2e/fake-agents/claude-agent-acp', import.meta.url));
 const agent = { id: 'claude', name: 'Claude', acp: standIn };
 
+test('a host update waits for approvals, queued prompts and a successful save', async () => {
+	const session = new AgentSession({ agent, cwd: tmpdir(), slug: null, id: 'chat-20261130-120000' });
+	assert.equal(session.canReplaceHost(), false);
+	session.setExternalState('idle');
+	assert.equal(session.canReplaceHost(), true);
+	const asked = session.askAuthor({ title: 'approve' });
+	assert.equal(session.canReplaceHost(), false);
+	session.answer(session.items.at(-1).id, 'allow');
+	assert.equal(await asked, true);
+	assert.equal(session.canReplaceHost(), true);
+	session.setExternalState('running');
+	session.queuePrompt('next');
+	session.setExternalState('idle');
+	assert.equal(session.canReplaceHost(), false);
+
+	const gate = Promise.withResolvers();
+	const store = { save: () => gate.promise };
+	const sessions = new AgentSessions({ binFolder: tmpdir(), store });
+	const saving = sessions.saveNow(session);
+	assert.equal(sessions.canReplaceHost(), false);
+	gate.reject(new Error('failed'));
+	await assert.rejects(saving, /failed/);
+	assert.equal(sessions.canReplaceHost(), false);
+	store.save = async () => {};
+	await sessions.saveNow(session);
+	assert.equal(sessions.canReplaceHost(), true);
+	sessions.closeAll();
+});
+
 /**
  * A test's folder removed, tried again a few times and never failing: a conversation's record saved a moment after a
  * change may still be being written as the test ends (ENOTEMPTY), and node:test skips a test's cleanups after one that

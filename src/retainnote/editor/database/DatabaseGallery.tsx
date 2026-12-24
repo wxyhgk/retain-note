@@ -2,10 +2,7 @@ import { useState, type DragEvent } from 'react';
 import { FileText, Plus } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
-import { cn } from '@retainnote/lib/utils';
-import { shown, type DatabaseConfig, type Row } from '@blog/database/config.ts';
-import { CardValue } from './DatabaseBoard';
-import { ROW_DRAG } from './DatabaseTable';
+import { cn, shown, type DatabaseConfig, type Row, CardValue, ROW_DRAG } from './DatabaseGallery.host';
 import type { Database } from './DatabaseView';
 
 /** The card a drag is over, and whether before or after it (by which half). */

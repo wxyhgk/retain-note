@@ -11,6 +11,10 @@ import { parseTags } from './tags';
 import { firstEmoji } from './emoji-search';
 import { CoverPicker, PageCover } from './PageCover';
 import { RowProperties } from './RowProperties';
+import { hotView } from '../../updates/views';
+import { PageActions as BuiltInPageActions } from './PageActions';
+
+const PageActions = hotView('editor-toolbar', 'PageActions', BuiltInPageActions);
 
 /**
  * A picker floating under `anchor` (the icon's or the cover's button): Escape or a click elsewhere closes it, the keys
@@ -238,24 +242,18 @@ export function PageHeader({ store, actions, root }: { store: Store<HeaderState>
 				<button ref={iconButton} id="page-icon" className="page-emoji" type="button" aria-label={t('更换图标')} hidden={!icon} onClick={() => setPicking(picking === 'icon' ? null : 'icon')}>
 					{icon}
 				</button>
-				<div className="page-head-actions">
-					<button ref={addIcon} id="add-icon" type="button" disabled={disabled} hidden={Boolean(icon)} onClick={() => setPicking(picking === 'icon' ? null : 'icon')}>
-						{t('☺ 添加图标')}
-					</button>
-					<button
-						ref={addCover}
-						id="add-cover"
-						type="button"
-						disabled={disabled}
-						hidden={Boolean(cover)}
-						onClick={() => {
-							setCoverFrom(addCover);
-							setPicking(picking === 'cover' ? null : 'cover');
-						}}
-					>
-						{t('▨ 添加封面')}
-					</button>
-				</div>
+				<PageActions
+					addIcon={addIcon}
+					addCover={addCover}
+					disabled={disabled}
+					icon={icon}
+					cover={cover}
+					pickIcon={() => setPicking(picking === 'icon' ? null : 'icon')}
+					pickCover={() => {
+						setCoverFrom(addCover);
+						setPicking(picking === 'cover' ? null : 'cover');
+					}}
+				/>
 				<textarea
 					ref={title}
 					id="article-title-input"

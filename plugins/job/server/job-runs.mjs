@@ -130,6 +130,10 @@ function parseProbe(text) {
 
 export class JobRuns {
 	#entries = new Map();
+	// Keep the parser that launched the job through its completion notification.
+	// Never serialize executable objects into the job file. After a full restart
+	// the active release handles resumed jobs as before.
+	#programs = new WeakMap();
 	#problems = new Map();
 	#timer = null;
 	#busy = new Set();
@@ -142,7 +146,7 @@ export class JobRuns {
 
 	/**
 	 * @param {import('@blog/kernel/server.mjs').RetainNoteFiles} files the articles' folders (the dev server's `ctx.server.files`)
-	 * @param {{ programs: { get(name: string): import('@blog/compute/programs.mjs').JobProgram | null, list(): import('@blog/compute/programs.mjs').JobProgram[] }, hosts: import('./compute-hosts.mjs').ComputeHosts, stateFile: string, shellFor?: (host: object) => JobShell, now?: () => Date, intervals?: Partial<typeof INTERVALS>, limits?: Partial<typeof LIMITS>, ended?: ((slug: string, record: Record<string, any>, folder: string) => void) | null }} options
+	 * @param {{ programs: { get(name: string): import('@blog/compute/programs.mjs').JobProgram | null, list(): import('@blog/compute/programs.mjs').JobProgram[] }, hosts: import('./compute-hosts.mjs').ComputeHosts, stateFile: string, shellFor?: (host: object) => JobShell, now?: () => Date, intervals?: Partial<typeof INTERVALS>, limits?: Partial<typeof LIMITS>, ended?: ((slug: string, record: Record<string, any>, folder: string, program?: import('@blog/compute/programs.mjs').JobProgram) => void) | null }} options
 	 * `ended`: told of each run this server saw end (done, failed, stopped, lost), with its run.json as it is now and its
 	 * folder; not of one found over when it is first looked at after a start (it ended while the RetainNote was closed)
 	 */
@@ -272,6 +276,7 @@ export class JobRuns {
 			misses: 0,
 			next: 0,
 		};
+		this.#programs.set(entry, program);
 		void this.#launch(entry, host, command, record, input, contents);
 		return record;
 	}
@@ -526,7 +531,7 @@ export class JobRuns {
 	/** Those told of runs that end (`ended`), told; what they do is theirs. */
 	#ended(entry, record) {
 		try {
-			this.ended?.(entry.slug, record, this.#runDirectory(entry.slug, entry.id, entry.run));
+			this.ended?.(entry.slug, record, this.#runDirectory(entry.slug, entry.id, entry.run), this.#programs.get(entry));
 		} catch {
 			// The host's: the runs go on.
 		}

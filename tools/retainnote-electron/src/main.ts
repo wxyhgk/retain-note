@@ -146,6 +146,7 @@ function bundledEnvironment(repo: string, environment: NodeJS.ProcessEnv): NodeJ
 		RETAINNOTE_CLIENT: 'built',
 		RETAINNOTE_CLIENT_DIR: join(repo, 'client'),
 		RETAINNOTE_MILKDOWN_BUNDLED: '1',
+		RETAINNOTE_UPDATE_DIR: environment.RETAINNOTE_UPDATE_DIR || join(app.getPath('userData'), 'module-updates'),
 	};
 	if (!environment.RETAINNOTE_NOTES_DIR) {
 		const notes = join(app.getPath('documents'), 'RetainNote');

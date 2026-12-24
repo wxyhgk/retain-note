@@ -25,16 +25,21 @@ export const inject = ['server', 'routes', 'capabilities'];
 
 export async function apply(ctx) {
 	await ctx.plugin(JobPrograms);
-	const programs = ctx.get('jobs');
 	const { server } = ctx;
+	const registered = ctx.get('jobs');
+	const resolveProgram = server.jobProgram ?? ((program) => program);
+	const programs = {
+		get: (name) => resolveProgram(registered.get(name)),
+		list: () => registered.list().map(resolveProgram),
+	};
 	const hosts = new ComputeHosts(server.settingsFile);
 	// Each run seen to end told the author where they are (the RetainNote's notifier: away from the Mac, their QQ), if the
 	// RetainNote has one to tell them by.
 	const ended = server.notify
-		? (slug, record, folder) =>
+		? (slug, record, folder, program) =>
 				void (async () => {
 					const article = (await server.articleTitle?.(slug).catch(() => null)) ?? null;
-					await server.notify(await runNotice({ slug, article, record, folder, program: programs.get(record.program) }));
+					await server.notify(await runNotice({ slug, article, record, folder, program: program ?? programs.get(record.program) }));
 				})().catch((error) => server.logger.warn(`[job] ${error instanceof Error ? error.message : error}`))
 		: null;
 	const stateFile = server.privateFile('.retainnote-jobs.json');

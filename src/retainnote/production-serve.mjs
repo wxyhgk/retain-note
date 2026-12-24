@@ -2,7 +2,7 @@
  * The RetainNote's production server (the bundled desktop app): the same assembly as the dev server
  * (plugins/retainnote-dev.mjs: its API, the files of articles and 小程序) on a plain HTTP server, serving the
  * pages built by client-build.mjs (`--ssr` pre-renders the localized shells and retains `ssr/render.mjs`)
- * — no Vite, no source serving, no hot reload. What that leaves out, against serve.mjs:
+ * — no Vite or source serving. Only opt-in signed module updates, no development HMR.
  * the blog's preview server (博客首页: the notes' own astro, not bundled), Vite's dep optimization and
  * transforms (a plugin written in TypeScript loaded at runtime would need the dev server), and the
  * project-app dev servers (apps/react-dev.mjs spawns Vite of its own).
@@ -23,6 +23,7 @@ import { desktopReview as readDesktopReview } from './server/capabilities/deskto
 import { CLIENT_BASE, CLIENT_TYPES, ClientBuilds, SITE, builtPage } from './client-build.mjs';
 import { PAGES } from './page/page-styles.mjs';
 import { ownEnv } from './server/own-names.mjs';
+import { updatePath } from './updates/catalog.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { askedLocales } from '@blog/i18n/server.mjs';
 import { LocaleSettings, retainnoteSettingsFile } from './server/locale-settings.mjs';
@@ -103,6 +104,14 @@ export async function startProduction({ root = process.cwd(), port = 4321, host 
 		next();
 	};
 	const httpServer = createServer(dispatch);
+	// Trust only the key pinned when packaging. No update API or network activity
+	// on an unconfigured desktop. Do not delay the first page for a download.
+	const publisherFile = join(root, 'update-publisher.json');
+	const enabled = ownEnv('UPDATES_DISABLED') !== '1' && existsSync(publisherFile);
+	let updates;
+	if (enabled) {
+		use(updatePath, (req, res) => updates ? updates.handle(req, res) : res.writeHead(503).end());
+	}
 
 	// The built pages' files (each named by what it holds, kept by a device for good), as retainnotePages served them.
 	use(CLIENT_BASE, (request, response, next) => {
@@ -148,6 +157,7 @@ export async function startProduction({ root = process.cwd(), port = 4321, host 
 				const drawn = await render[page]({ root, acceptLanguage });
 				html = builtPage(drawn.html, built.pages[name], { stylesMark: render.STYLES, entry: PAGES[name].entry, assets: assetNames() });
 			}
+			if (updates) html = html.replace('</head>', '<meta name="retainnote-updates" content="1"></head>');
 			response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': Buffer.byteLength(html), 'Cache-Control': 'no-store' });
 			response.end(html);
 		} catch (error) {
@@ -172,6 +182,22 @@ export async function startProduction({ root = process.cwd(), port = 4321, host 
 	};
 	const plugin = retainnoteDev({ site: SITE, builds, desktopReview });
 	await plugin.configureServer(shim);
+	if (enabled) {
+		try {
+			const { moduleRuntime } = await import('./server/updates/runtime.mjs');
+			const { publisherConfig, defaultUpdateDir } = await import('./server/updates/config.mjs');
+			const { publicKey, feed } = JSON.parse(readFileSync(publisherFile, 'utf8'));
+			updates = moduleRuntime({
+				...publisherConfig(publicKey, feed),
+				dir: ownEnv('UPDATE_DIR') || defaultUpdateDir(),
+				backend: shim.updateBackend,
+			});
+			httpServer.once('listening', () => { void updates.start().catch(console.warn); });
+			httpServer.once('close', () => { void updates.dispose().catch(console.warn); });
+		} catch (error) {
+			console.warn('[updates] Disabled', error);
+		}
+	}
 
 	const listen = (candidate) =>
 		new Promise((resolveListen, reject) => {

@@ -307,6 +307,13 @@ export class AgentSession {
 		});
 	}
 
+	/** An agent update may wait. Never implicitly answer an outstanding prompt
+	 * by restarting the host, even if the conversation already looks idle. */
+	canReplaceHost() {
+		return (this.state === 'idle' || ASLEEP.has(this.state)) && !this.#asked.size
+			&& !this.pendingModel && !this.#delivering && !this.#queuedPrompts.length;
+	}
+
 	/**
 	 * Gone on with by another agent (asleep: AgentSessions.wake starts it): a session of its own, told where what was
 	 * said before is.

@@ -4,17 +4,34 @@ import { createPortal } from 'react-dom';
 import { ArrowDownToLine, Copy } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
-import { COPY_ICON, copyWords, isWhole, TableCopy, wholeOf } from '../ai-streamdown';
-import { checkCited } from '../cited-lines';
-import { indexOf, linkPageTitles, type PageRef } from '../ai-markdown';
-import { highlightCodeElement } from '../code-highlight';
-import { Drawing, drawsPicture } from '../drawings/Drawings';
-import { RETAINNOTE_MARKDOWN_DRAG_TYPE } from '../../files/article-files';
-import { blocksReady, codeBlockPreview, drawsLanguage } from '../../plugins';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../ui/dropdown-menu';
-import { Markdown, useItems } from './item-base';
-import { useRenderedAnswer, type KeptAnswer } from './rendered-answers';
-import { copyAs, htmlOfSelection } from './selection-copy';
+import {
+	COPY_ICON,
+	copyWords,
+	isWhole,
+	TableCopy,
+	wholeOf,
+	checkCited,
+	indexOf,
+	linkPageTitles,
+	type PageRef,
+	highlightCodeElement,
+	Drawing,
+	drawsPicture,
+	RETAINNOTE_MARKDOWN_DRAG_TYPE,
+	blocksReady,
+	codeBlockPreview,
+	drawsLanguage,
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuTrigger,
+	Markdown,
+	useItems,
+	useRenderedAnswer,
+	type KeptAnswer,
+	copyAs,
+	htmlOfSelection,
+} from './ServerAnswer.host';
 
 /**
  * An answer as the server drew it (rendered-answers.ts, docs/backend-render.md), put in the page as it is, then taken

@@ -2,10 +2,7 @@ import { useState } from 'react';
 import { Brackets, Space, Users } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
-import { Switch } from '@retainnote/ui/switch';
-import { setTypingSettings, typingSettings } from '../../common/typing-settings';
-import { liveCollabOn, setLiveCollab } from '../../common/live-collab-setting';
-import { SettingRow, SettingsGroup } from './settings-parts';
+import { Switch, setTypingSettings, typingSettings, liveCollabOn, setLiveCollab, SettingRow, SettingsGroup } from './EditingSettings.host';
 
 /** What typing always does, whatever is set here: said in 编辑's ⓘ (SettingsDialog.tsx). */
 export const ALWAYS_TYPED = () => t('一直都有的：**粗体**、*斜体*、~~删除线~~、`代码` 打完就变；-- 变 —，... 变 …，单独一行打 --- 是分割线；一行 | 表头 | 表头 | 按 ↩ 变表格。刚变完按 ⌫ 变回原来打的字。');
