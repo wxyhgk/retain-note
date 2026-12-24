@@ -182,10 +182,6 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 		return ownUrl || ownEnv('URL') || (await said(`${CACHE_FOLDER}/server.json`)) || (await said('.astro/dev.json'));
 	};
 
-	// 按意思搜: the index the RetainNote's server keeps (the notes' .retainnote-cache/, the tests' beside their blog/), searched, never
-	// written from here (semantic-index.mjs).
-	let meaning = null;
-
 	const databases = new Databases({ articles, history, site });
 	const pages = () => articles.list();
 	const find = async (slug) => {
@@ -455,12 +451,15 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 		/** @param {{ query: string, limit?: number, kinds?: string[] }} args */
 		async semanticSearch({ query, limit = 10, kinds }) {
 			if (!String(query ?? '').trim()) throw new RetainNoteOpsError(t('要给出要找的意思（query）'));
-			meaning ??= new SemanticIndex({ file: semanticIndexFile(testBlog ?? notes), settings: new EmbeddingSettings(settingsPath) });
+			// The server owns the index. A tool request must release its own SQLite handle on Windows.
+			const meaning = new SemanticIndex({ file: semanticIndexFile(testBlog ?? notes), settings: new EmbeddingSettings(settingsPath) });
 			let found;
 			try {
 				found = await meaning.search(query, { limit, kinds: Array.isArray(kinds) ? kinds : typeof kinds === 'string' ? kinds.split(',') : null });
 			} catch (error) {
 				throw new RetainNoteOpsError(error instanceof Error ? error.message : String(error));
+			} finally {
+				meaning.close();
 			}
 			if (!found.configured) throw new RetainNoteOpsError(t('还没有设置按意思搜：在 RetainNote 的「设置 › AI › 按意思搜」里填向量模型（OpenAI 兼容的 /embeddings），或者用 search_pages 按字找'));
 			const driveRoot = found.results.some((hit) => hit.kind === 'drive') ? await drive.root() : null;
