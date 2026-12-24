@@ -26,7 +26,7 @@ export async function pageVersion(blogRoot, slug) {
 	return (await pageVersions(blogRoot, [slug]))[slug];
 }
 
-/** The version needed for the server-rendered first page, leaving other article folders for on-demand checks. */
+/** Only the first article's mark for callers that already have the sorted list. */
 export async function initialPageVersion(blogRoot, slugs, options) {
 	const first = slugs[0] ?? null;
 	return {
@@ -38,8 +38,12 @@ export async function initialPageVersion(blogRoot, slugs, options) {
 /** The page's snapshot marks for many articles, sharing the sidebar-index scan between them. */
 export async function pageVersions(blogRoot, slugs, { listNames = names, markFile = mark } = {}) {
 	const indexHash = createHash('sha256');
-	for (const name of await listNames(blogRoot)) {
-		if (SLUG_PATTERN.test(name)) indexHash.update(`${name}\0${await markFile(join(blogRoot, name, 'index.md'))}\n`);
+	const index = (await listNames(blogRoot)).filter((name) => SLUG_PATTERN.test(name));
+	for (let start = 0; start < index.length; start += 64) {
+		const batch = index.slice(start, start + 64);
+		const marks = await Promise.all(batch.map((name) => markFile(join(blogRoot, name, 'index.md'))));
+		// The stored version is order-sensitive. Hash only after the whole batch resolves.
+		batch.forEach((name, i) => indexHash.update(`${name}\0${marks[i]}\n`));
 	}
 	const indexMark = indexHash.digest('base64url');
 	const entries = await Promise.all([...new Set(slugs)].map(async (slug) => {

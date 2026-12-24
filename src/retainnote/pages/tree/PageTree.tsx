@@ -321,7 +321,11 @@ export function PageTree({ store, actions, root }: { store: Store<TreeState>; ac
 	const overPage = useCallback(() => setDropTop(false), []);
 	// A page come since the list was drawn (made, moved here, its parent unfolded): its row rising in (ui/arrive.ts).
 	const rowsSeen = useRef<Set<string> | null>(null);
-	useLayoutEffect(() => arriveNew(root, '.page-item > .page-row', (row) => row.parentElement?.dataset.slug, rowsSeen));
+	useLayoutEffect(() => {
+		// Before the first list arrives, an empty tree is not a previous render.
+		// Otherwise every existing page gets its own entrance animation at startup.
+		if (state.read) arriveNew(root, '.page-item > .page-row', (row) => row.parentElement?.dataset.slug, rowsSeen);
+	}, [root, state.read, state.tree, state.folded, state.opened]);
 
 	// Blocks dragged over a page and let go of elsewhere (or the drag given up): no page left marked.
 	useEffect(() => {
@@ -384,7 +388,7 @@ export function PageTree({ store, actions, root }: { store: Store<TreeState>; ac
 
 	if (!state.articles.length) return state.read ? <p className="article-list-empty">{t('还没有页面。点击 ＋ 创建第一篇笔记。')}</p> : null;
 	return (
-		<div className="page-list">
+		<div className={state.articles.length > 150 ? 'page-list is-long' : 'page-list'}>
 			{state.tree.roots.map((article) => (
 				<Row key={article.slug} article={article} depth={0} state={state} actions={actions} drag={drag} setDrag={setDrag} drop={drop} setDrop={setDrop} overPage={overPage} />
 			))}

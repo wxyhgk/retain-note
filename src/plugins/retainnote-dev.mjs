@@ -49,10 +49,8 @@ import { createRetainNoteOps } from '../retainnote/ops/retainnote-ops.mjs';
 import { createRuntimeStatusCapability } from '../retainnote/server/capabilities/runtime-status.mjs';
 import { Mods, modsRoot } from '../retainnote/server/mods/mods.mjs';
 import { createModsCapability } from '../retainnote/server/mods/mods-capability.mjs';
-import { assembleAi } from '../retainnote/server/ai/assemble.mjs';
 import { agentProcess } from '../retainnote/server/agent-process/launcher.mjs';
 import { askCheap, cheapReady, noCheapSaid } from '../retainnote/server/ai/cheap-model.mjs';
-import { assembleNotify } from '../retainnote/server/notify/assemble.mjs';
 import { LocaleSettings, retainnoteSettingsFile } from '../retainnote/server/locale-settings.mjs';
 import { notesRoot } from '../retainnote/server/notes-root.mjs';
 import { programEnvOf } from '../retainnote/server/program-env.mjs';
@@ -260,8 +258,6 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 			const extensionsDeferred = deferred();
 			const startupReady = { tasks: tasksReady, apps: appsDeferred.promise, ruleExtensions: extensionsDeferred.promise };
 			const warnAi = (message) => server.config.logger.warn(`[retainnote] ${message}`);
-			// 消息, QQ, Telegram, the 助手, the briefs (server/notify/assemble.mjs): made for the AI, told of its conversations.
-			const notices = (shared) => assembleNotify({ projectRoot: server.config.root, blogRoot, settingsFile, testing: Boolean(testBlogRoot), warn: warnAi, ...shared });
 			// The title of an article, as its page says it (a plugin's notice).
 			const articleTitle = async (slug) => articleSummary(await readFile(articleBundlePaths(blogRoot, slug).markdown, 'utf8'), '').title || null;
 			// 代码仓库: the RetainNote's own (repos/ beside blog/) and those of this machine added; the browser tests' own,
@@ -291,7 +287,15 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 			// routes): here, as before (ai/assemble.mjs). Either way the main side has only its AiSide (`ai`): the same
 			// calls, asked across processes or not.
 			const aiHere = ownEnv('AI_PROCESS') === '0' || !server.httpServer;
-			const inProcess = aiHere ? assembleAi({ projectRoot: server.config.root, blogRoot, settingsFile, testing: Boolean(testBlogRoot), agentSettings, aiSettings, localeSettings, appearanceSettings, pluginSettings, embeddingSettings, notices, warn: warnAi, main: mainSide }) : null;
+			let inProcess = null;
+			if (aiHere) {
+				const [{ assembleAi }, { assembleNotify }] = await Promise.all([
+					import('../retainnote/server/ai/assemble.mjs'),
+					import('../retainnote/server/notify/assemble.mjs'),
+				]);
+				const notices = (shared) => assembleNotify({ projectRoot: server.config.root, blogRoot, settingsFile, testing: Boolean(testBlogRoot), warn: warnAi, ...shared });
+				inProcess = assembleAi({ projectRoot: server.config.root, blogRoot, settingsFile, testing: Boolean(testBlogRoot), agentSettings, aiSettings, localeSettings, appearanceSettings, pluginSettings, embeddingSettings, notices, warn: warnAi, main: mainSide });
+			}
 			const aiProcess = aiHere ? null : agentProcess({
 				projectRoot: server.config.root,
 				privateRoot,
@@ -427,11 +431,11 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 			server.watcher?.on('change', refreshServerPlugin);
 			server.watcher?.on('unlink', refreshServerPlugin);
 
-			// The code and pictures scattered in the notes, gathered (retainnote.notes.* of the 小程序); the fences plugins claim
-			// (molecules, jobs: not code) as the blog's build has them, once that is loaded (never in the way of starting).
-			let blockFences = [];
-			import('../retainnote/server/articles/markdown-pipeline.mjs').then((pipeline) => { blockFences = pipeline.blockFences; }, () => {});
-			const notesIndex = new NotesIndex(blogRoot, { fences: () => blockFences });
+			// Load publishing plugins only when indexing code or checking a page. Even the
+			// first index needs the actual fences (a molecule or job is not source code).
+			const notesIndex = new NotesIndex(blogRoot, {
+				fences: () => import('../retainnote/server/articles/markdown-pipeline.mjs').then((pipeline) => pipeline.blockFences, () => []),
+			});
 			// 其他设备访问: a door of its own for the author's other devices, off unless turned on (remote-access.mjs). The browser
 			// tests' on a port the system gives and on this machine only.
 			const remote = new RemoteAccess({

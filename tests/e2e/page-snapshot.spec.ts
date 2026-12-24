@@ -49,6 +49,30 @@ test('the page as it was left shows before the editor loads, and the editor take
 	await expect(page.locator('#article-title-input')).toHaveValue(TITLE);
 });
 
+test('a late version response cannot cover an already editable page', async ({ page }) => {
+	await openAndLeave(page);
+	let release!: () => void;
+	const held = new Promise<void>((resolve) => { release = resolve; });
+	let requested = false;
+	await page.route('**/page-version', async (route) => {
+		requested = true;
+		await held;
+		await route.continue();
+	}, { times: 1 });
+	let checked;
+	try {
+		await openRetainNote(page);
+		expect(requested).toBe(true);
+		checked = page.waitForResponse(/\/page-version$/u);
+	} finally {
+		release();
+	}
+	await (await checked).finished();
+	await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+	await expect(page.locator('.retainnote-snapshot')).toHaveCount(0);
+	await expect(page.locator('#crepe-editor .ProseMirror')).toBeVisible();
+});
+
 test('not once the article changed on disk: the page shows no empty fields until the editor has it', async ({ page }) => {
 	await openAndLeave(page);
 	editFixture((markdown) => markdown.replace('结尾段落', '磁盘上改过的结尾段落'));

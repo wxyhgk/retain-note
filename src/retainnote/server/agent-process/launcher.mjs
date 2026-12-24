@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 
 import { rmSync, writeFileSync } from 'node:fs';
 
-import { aiCodeVersion, agentHostFile, agentHostQuitFile, readAgentHostFile, running } from '../agent-host-file.mjs';
+import { aiCodeVersion, bundledAiVersion, agentHostFile, agentHostQuitFile, readAgentHostFile, running } from '../agent-host-file.mjs';
 import { reviveCapabilityError } from '../capabilities/remote-package.mjs';
 import { cacheFolder } from '../own-names.mjs';
 import { AI_PREFIXES } from '../routes/ai-prefixes.mjs';
@@ -94,7 +94,7 @@ export function agentProcess({ projectRoot, privateRoot, testing, mainUrl, main,
 	async function startOne() {
 		mkdirSync(cacheFolder(privateRoot), { recursive: true });
 		const log = openSync(cacheFolder(privateRoot, 'agent-host.log'), 'a');
-		child = spawn(process.execPath, [resolve(projectRoot, 'src/retainnote/agent-host.mjs')], {
+		child = spawn(process.execPath, [resolve(projectRoot, bundledAiVersion ? 'agent-host.mjs' : 'src/retainnote/agent-host.mjs')], {
 			cwd: projectRoot,
 			detached: !testing,
 			windowsHide: true,

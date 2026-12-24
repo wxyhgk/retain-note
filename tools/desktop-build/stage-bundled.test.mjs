@@ -3,16 +3,30 @@ import { mkdirSync, mkdtempSync, readlinkSync, realpathSync, rmSync, symlinkSync
 import { tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import test from 'node:test';
-import { copyTree, linkBundledWorkspaces } from './stage-bundled.mjs';
+import { bundleServer, copyTree, linkBundledWorkspaces } from './stage-bundled.mjs';
 import { projectRoot, projectRootFor } from '../../src/retainnote/server/project-root.mjs';
 import { pathToFileURL } from 'node:url';
 
-test('the single-file server and the source tree resolve the same resources even outside the checkout', () => {
+test('the packaged server and the source tree resolve the same resources even outside the checkout', () => {
 	const moved = join(tmpdir(), 'Desktop bundle', 'resources', 'retainnote');
 	const here = projectRootFor(pathToFileURL(join(moved, 'server.mjs')).href);
+	for (const relative of ['agent-host.mjs', 'server-parts/chunk-test.mjs']) {
+		assert.equal(projectRootFor(pathToFileURL(join(moved, relative)).href), here);
+	}
 	assert.equal(join(here, 'plugins'), join(moved, 'plugins'));
 	assert.equal(join(here, 'bin'), join(moved, 'bin'));
 	assert.equal(join(projectRoot, 'tools', 'desktop-build', 'stage-bundled.test.mjs'), import.meta.filename);
+});
+
+test('the packaged server entry loads without the AI SDKs or publishing plugins', async (t) => {
+	const stage = mkdtempSync(join(tmpdir(), 'retainnote-bundle-'));
+	t.after(() => rmSync(stage, { recursive: true, force: true }));
+	await bundleServer(projectRoot, stage);
+	// Only the build outputs are present, no plugins or node_modules. Eager external
+	// imports would prevent the server from even reaching startProduction here.
+	const entry = await import(pathToFileURL(join(stage, 'server.mjs')).href);
+	assert.equal(typeof entry.startProduction, 'function');
+	assert.ok(realpathSync(join(stage, 'agent-host.mjs')));
 });
 
 test('workspace imports stay inside a relocated desktop bundle, even when npm used absolute junctions', t => {

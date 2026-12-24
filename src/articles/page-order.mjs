@@ -1,3 +1,5 @@
+const titleOrder = new Intl.Collator('zh-CN', { numeric: true });
+
 /**
  * The order of the pages under one page (or at the top): those given an
  * `order:` first, by it; then the rest by title, numbers in it read as
@@ -13,5 +15,5 @@ export function comparePages(left, right) {
 	if (a !== null && b !== null && a !== b) return a - b;
 	if (a !== null && b === null) return -1;
 	if (a === null && b !== null) return 1;
-	return left.title.localeCompare(right.title, 'zh-CN', { numeric: true });
+	return titleOrder.compare(left.title, right.title);
 }

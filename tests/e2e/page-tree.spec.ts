@@ -42,6 +42,26 @@ test.afterAll(() => {
 	for (const folder of PAGES) removeArticle(folder);
 });
 
+test('a long tree keeps its last row reachable by scrolling and the keyboard', async ({ page: tab }) => {
+	const slugs = Array.from({ length: 180 }, (_, i) => 'tree-batch-' + i);
+	try {
+		for (const [i, folder] of slugs.entries()) writeArticle(folder, page('Batch ' + i, 'order: ' + i + '\n'));
+		await openRetainNote(tab);
+		const row = (title: string) => item(tab, title).locator('.page-row');
+		await row('Batch 178').focus();
+		await tab.keyboard.press('ArrowDown');
+		await expect(row('Batch 179')).toBeFocused();
+		await expect(row('Batch 179')).toBeInViewport();
+		await row('Batch 179').click();
+		await expect(tab.locator('#article-title-input')).toHaveValue('Batch 179');
+		await row('Batch 0').scrollIntoViewIfNeeded();
+		await expect(row('Batch 0')).toBeInViewport();
+	} finally {
+		await tab.close();
+		for (const folder of slugs) removeArticle(folder);
+	}
+});
+
 test('the pages under a page show under it, folded and unfolded; one an AI writes shows there at once', async ({ page: tab }) => {
 	writeArticle('tree-method', page('方法', `parent: ${slug}\n`));
 	writeArticle('tree-results', page('结果', 'parent: tree-method\n'));

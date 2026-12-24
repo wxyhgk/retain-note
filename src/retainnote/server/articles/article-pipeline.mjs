@@ -3,7 +3,6 @@ import remarkParse from 'remark-parse';
 import remarkRehype from 'remark-rehype';
 import { unified } from 'unified';
 import { VFile } from 'vfile';
-import { rehypePlugins, remarkPlugins } from './markdown-pipeline.mjs';
 
 /** Run the same Markdown pipeline the blog runs when publishing the article. */
 export async function runArticlePipeline(markdownPath, source) {
@@ -15,6 +14,7 @@ export async function runArticlePipeline(markdownPath, source) {
 		// Properties that cannot be read are reported by articleProblems.
 		return null;
 	}
+	const { rehypePlugins, remarkPlugins } = await import('./markdown-pipeline.mjs');
 	const file = new VFile({ path: markdownPath, value: parsed.content, data: { astro: { frontmatter: parsed.frontmatter } } });
 	const processor = unified().use(remarkParse).use(remarkPlugins).use(remarkRehype, { allowDangerousHtml: true }).use(rehypePlugins);
 	await processor.run(processor.parse(file), file);

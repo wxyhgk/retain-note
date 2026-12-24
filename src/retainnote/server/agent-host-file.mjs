@@ -45,7 +45,11 @@ const AI_CODE = [
 	'src/retainnote/server/capabilities', 'src/retainnote/server/rpc.mjs', 'packages/agents', 'packages/agent-protocol',
 ];
 
+// Set only by the desktop build, whose two entries run the same bundled AI code.
+export const bundledAiVersion = import.meta.retainnoteAiVersion;
+
 export function aiCodeVersion(projectRoot) {
+	if (bundledAiVersion) return bundledAiVersion;
 	const hash = createHash('sha256');
 	const add = (path) => {
 		let info;
