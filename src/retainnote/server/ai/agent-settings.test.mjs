@@ -48,7 +48,7 @@ test('the browser tests: the stand-in adapters by their path, Claude on and talk
 	const file = join(await folder(t), 'settings.json');
 	const known = await new AgentSettings(file, { env: { RETAINNOTE_TERMINAL_AGENT_DIR: '/fakes', RETAINNOTE_AGENTS_ON: 'claude,codex' } }).config();
 	assert.equal(known.default, 'claude');
-	assert.deepEqual(known.listed.map((agent) => agent.acp), ['/fakes/pi-acp', '/fakes/claude-agent-acp', '/fakes/codex-acp']);
+	assert.deepEqual(known.listed.map((agent) => agent.acp), ['pi-acp', 'claude-agent-acp', 'codex-acp'].map(name => join('/fakes', name)));
 });
 
 test('agent runtime profiles use declared compatibility and safe defaults for unknown ACP commands', async (t) => {
