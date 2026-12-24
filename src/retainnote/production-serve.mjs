@@ -1,8 +1,8 @@
 /**
- * The RetainNote's production server (the bundled Mac app): the same assembly as the dev server
+ * The RetainNote's production server (the bundled desktop app): the same assembly as the dev server
  * (plugins/retainnote-dev.mjs: its API, the files of articles and 小程序) on a plain HTTP server, serving the
- * pages built by client-build.mjs (`--ssr` also builds their server rendering into `ssr/render.mjs`, drawn
- * per request here) — no Vite, no source serving, no hot reload. What that leaves out, against serve.mjs:
+ * pages built by client-build.mjs (`--ssr` pre-renders the localized shells and retains `ssr/render.mjs`)
+ * — no Vite, no source serving, no hot reload. What that leaves out, against serve.mjs:
  * the blog's preview server (博客首页: the notes' own astro, not bundled), Vite's dep optimization and
  * transforms (a plugin written in TypeScript loaded at runtime would need the dev server), and the
  * project-app dev servers (apps/react-dev.mjs spawns Vite of its own).
@@ -24,6 +24,8 @@ import { CLIENT_BASE, CLIENT_TYPES, ClientBuilds, SITE, builtPage } from './clie
 import { PAGES } from './page/page-styles.mjs';
 import { ownEnv } from './server/own-names.mjs';
 import { t } from '@blog/i18n/index.mjs';
+import { askedLocales } from '@blog/i18n/server.mjs';
+import { LocaleSettings, retainnoteSettingsFile } from './server/locale-settings.mjs';
 
 /** Where a running RetainNote says where it is (serve.mjs's SERVER_FILE). */
 const SERVER_FILE = join('.retainnote-cache', 'server.json');
@@ -40,7 +42,7 @@ export async function startProduction({ root = process.cwd(), port = 4321, host 
 	if (!built) {
 		throw new Error(t('还没有构建好的页面（{folder}）：先运行 node src/retainnote/client-build.mjs --ssr --out 把它建出来', { folder }));
 	}
-	const render = await import(pathToFileURL(join(folder, 'ssr', 'render.mjs')).href);
+	const locales = new LocaleSettings(retainnoteSettingsFile(root));
 	const assetNames = () => {
 		try {
 			return readdirSync(join(folder, 'assets'));
@@ -117,7 +119,7 @@ export async function startProduction({ root = process.cwd(), port = 4321, host 
 		if (request.method === 'HEAD') return response.end();
 		createReadStream(file).pipe(response);
 	});
-	// The pages themselves, drawn per request from the built rendering bundle.
+	// The pages themselves, pre-rendered in every supported locale.
 	use(async (request, response, next) => {
 		const path = (request.url ?? '/').split('?', 1)[0];
 		if (request.method !== 'GET' && request.method !== 'HEAD') return next();
@@ -136,9 +138,16 @@ export async function startProduction({ root = process.cwd(), port = 4321, host 
 		const page = path === '/retainnote' || path === '/retainnote/' ? 'renderRetainNotePage' : path === '/retainnote/window' ? 'renderRetainNoteWindow' : null;
 		if (!page) return next();
 		try {
-			const drawn = await render[page]({ root, acceptLanguage: request.headers['accept-language'] ?? null });
 			const name = page === 'renderRetainNotePage' ? 'retainnote' : 'window';
-			const html = builtPage(drawn.html, built.pages[name], { stylesMark: render.STYLES, entry: PAGES[name].entry, assets: assetNames() });
+			const acceptLanguage = request.headers['accept-language'] ?? null;
+			const language = await locales.spoken(askedLocales(acceptLanguage));
+			let html = built.shells?.[language]?.[name];
+			if (!html) {
+				// A client built before shells were pre-rendered.
+				const render = await import(pathToFileURL(join(folder, 'ssr', 'render.mjs')).href);
+				const drawn = await render[page]({ root, acceptLanguage });
+				html = builtPage(drawn.html, built.pages[name], { stylesMark: render.STYLES, entry: PAGES[name].entry, assets: assetNames() });
+			}
 			response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': Buffer.byteLength(html), 'Cache-Control': 'no-store' });
 			response.end(html);
 		} catch (error) {

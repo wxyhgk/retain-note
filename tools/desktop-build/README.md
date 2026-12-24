@@ -1,13 +1,13 @@
 # Desktop builds（macOS / Windows / Ubuntu）
 
-这个文件夹是 RetainNote 桌面应用的跨平台构建：把 Electron 壳（`tools/retainnote-electron`）打包成三个系统都能双击打开的应用，并把服务器（生产单文件 + 精简后的依赖闭包 + 内置 node + 终端二进制）暂存进应用内，机器上不需要装仓库、也不需要 node。
+这个文件夹是 RetainNote 桌面应用的跨平台构建：把 Electron 壳（`tools/retainnote-electron`）打包成三个系统都能双击打开的应用，并把服务器（主服务和 AI 进程的生产构建 + 精简后的依赖闭包 + 内置 node + 终端二进制）暂存进应用内，机器上不需要装仓库、也不需要 node。
 
 ## 文件
 
 | 文件 | 作用 |
 |---|---|
 | `build.mjs` | 编排：装依赖（根目录 + Electron 壳）→ electron-builder 打包（目标平台的 `dir`）→ 拷到输出目录 → 暂存 bundled 服务器 → macOS 浅签名 |
-| `stage-bundled.mjs` | 把服务器打包进应用：拷贝 `src/packages/plugins/bin/apps/public`、精简的 `node_modules` 闭包（剪测试/源码图/未用包，agent 平台二进制不进包）、SSR 构建的页面、esbuild 单文件服务器、终端二进制、内置 node。拷贝保留相对软链原样（框架与工作区包的链接不能被改成构建机绝对路径） |
+| `stage-bundled.mjs` | 把服务器打包进应用：拷贝 `src/packages/plugins/bin/apps/public`、精简的 `node_modules` 闭包（剪测试/源码图/未用包，agent 平台二进制不进包）、按语言预渲染的页面、esbuild 构建的主服务和 AI 进程、终端二进制、内置 node。拷贝保留相对软链原样（框架与工作区包的链接不能被改成构建机绝对路径） |
 | `../../.github/workflows/desktop.yml` | GitHub Actions：三系统矩阵构建并上传 zip；推 `v*` tag 时自动发 Release |
 
 ## 本地构建
@@ -24,6 +24,8 @@ node tools/desktop-build/build.mjs --skip-install
 ```
 
 产物在 `tools/desktop-build/out/<target>/`：macOS 是 `RetainNote.app`，Windows/Linux 是 `RetainNote/` 文件夹（里面是可执行文件与 `resources/`）。macOS 日常用法仍是 `tools/retainnote-app/build.sh [--bundled]`——它现在只是调本脚本再把产物装到 `/Applications`（旧应用移入废纸篓）。
+
+生产构建的 `server.mjs`、`agent-host.mjs` 和 `server-parts/` 由同一次构建生成。更新时要一起替换。主窗口和独立窗口按语言预渲染，启动时按当前设置选用。内置模板和配色文件跟着共享模块放在 `server-parts/` 里。
 
 移动 Windows 目录包时请保留整个目录和目录链接。`node_modules/@blog` 下的工作区链接应通过相对路径指向包内的 `packages`。打包脚本会把 npm 在开发机创建的绝对目录链接转成相对路径。用 `node --test tools/desktop-build/stage-bundled.test.mjs` 检查移动后的解析结果。
 

@@ -96,6 +96,11 @@ test('all the code of the notes: fences and the scripts in their folders, the sa
 	assert.ok(!items.some((item) => item.text.includes('@file')));
 });
 
+test('the initial code scan awaits the plugin fences', async (t) => {
+	const index = new NotesIndex(await blog(t), { fences: async () => ['xyz'] });
+	assert.ok((await index.code()).some((item) => item.kind === 'plugin' && item.language === 'xyz'));
+});
+
 test('all the pictures: shown or only kept, the same picture once with each place, those on the web too', async (t) => {
 	const root = await blog(t);
 	const index = new NotesIndex(root);

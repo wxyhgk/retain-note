@@ -115,3 +115,21 @@ test('the initial page mark scans only the first article folder', async (t) => {
 	const empty = await initialPageVersion(blog, [], { listNames, markFile });
 	assert.deepEqual(empty, { first: null, versions: {} });
 });
+
+test('concurrent snapshot checks remain ordered when stat finishes out of order', async () => {
+	const blog = join(tmpdir(), 'synthetic-blog');
+	const names = Array.from({ length: 150 }, (_, i) => 'article-' + i);
+	const listNames = async (dir) => dir === blog ? names : [];
+	const markFile = (file) => basename(dirname(file));
+	const serial = await pageVersions(blog, ['article-0'], { listNames, markFile });
+	let pending = 0;
+	let peak = 0;
+	const concurrent = await pageVersions(blog, ['article-0'], { listNames, markFile: async (file) => {
+		peak = Math.max(++pending, peak);
+		if (markFile(file).endsWith('0')) await new Promise((done) => setImmediate(done));
+		pending--;
+		return markFile(file);
+	} });
+	assert.deepEqual(concurrent, serial);
+	assert.ok(peak > 1 && peak < names.length);
+});

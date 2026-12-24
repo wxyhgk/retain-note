@@ -5,8 +5,6 @@ import type { ReactElement } from 'react';
 import { SITE_TITLE } from '../../consts';
 import { PAGES } from './page-styles.mjs';
 import { earlyWatch } from './early-watch.mjs';
-import { ArticleRepository } from '../server/articles/article-repository.mjs';
-import { initialPageVersion, retainnoteBlogRoot } from '../server/articles/page-version.mjs';
 import { LocaleSettings, retainnoteSettingsFile } from '../server/locale-settings.mjs';
 import { setLocale, t } from '@blog/i18n/index.mjs';
 import { askedLocales } from '@blog/i18n/server.mjs';
@@ -56,8 +54,10 @@ export const LEAVE_GUARD = `<style data-retainnote-guard>@layer retainnote-guard
 export type DrawnPage = { html: string; styles: string[] };
 
 /** The language the RetainNote speaks (its setting, or the browser's): what is drawn here is in it, and the page goes on in it. */
-async function speak(root: string, acceptLanguage: string | null): Promise<string> {
-	const spoken = await new LocaleSettings(retainnoteSettingsFile(root)).spoken(askedLocales(acceptLanguage));
+type PageOptions = { root: string; acceptLanguage: string | null } | { locale: string };
+
+async function speak(options: PageOptions): Promise<string> {
+	const spoken = 'locale' in options ? options.locale : await new LocaleSettings(retainnoteSettingsFile(options.root)).spoken(askedLocales(options.acceptLanguage));
 	setLocale(spoken);
 	return spoken;
 }
@@ -118,19 +118,12 @@ function head(title: string, description: string, where: 'retainnote' | 'window'
 		${watch(where)}`;
 }
 
-export async function renderRetainNotePage({ root, acceptLanguage }: { root: string; acceptLanguage: string | null }): Promise<DrawnPage> {
-	const spoken = await speak(root, acceptLanguage);
-	const blogRoot = retainnoteBlogRoot(root);
-	const articles = await new ArticleRepository(blogRoot).list().catch(() => []);
+export async function renderRetainNotePage(options: PageOptions): Promise<DrawnPage> {
+	const spoken = await speak(options);
 	// The page header as it is before an article is shown (its fields waiting); the page's script draws it from then on.
 	const header = createHeaderState({ changed: () => null, mayPublish: async () => false, publish() {}, leaveTitle() {}, fileUrl: (src) => src, pictures: async () => [], upload: async () => '', webPicture: async () => '' });
 	// The 文件 tab as it is with no article open; the page's script draws it from then on.
 	const files = createFilePanelState({ source: () => '', revision: () => '', settle: async () => {}, moved: async () => {}, insertMarkdown() {}, viewOffice() {}, editFile() {}, openFile() {}, fileHistory() {}, sheetRows: async () => [], ocr() {} });
-	// The mark of what the page shows with each article open (page-snapshot.ts); the address, which picks the article, is the browser's to read.
-	const slugs = articles.map(({ slug }: { slug: string }) => slug);
-	// The initial page is the only one the server can know without browser storage. Keep its snapshot mark for
-	// the common first-page path; the browser asks the existing single-page endpoint for a remembered or linked page.
-	const pages = { ...(await initialPageVersion(blogRoot, slugs)), slugs };
 	const [current, dropFiles, empty] = [t('当前'), t('拖入文件即可上传 · 右键查看更多操作'), t('空')].map((word) => JSON.stringify(word));
 	const words = `--word-current: ${current}; --word-drop-files: ${dropFiles}; --word-empty: ${empty}`;
 	const { styles } = PAGES.retainnote;
@@ -176,6 +169,7 @@ export async function renderRetainNotePage({ root, acceptLanguage }: { root: str
 		<script>try { const size = JSON.parse(localStorage.getItem(${stored('textSize')})); if ([14, 15, 16, 17, 18, 20].includes(size) && size !== 16) document.documentElement.style.setProperty('--retainnote-editor-font-size', size + 'px'); } catch {}</script>
 		<script>try { if ('__TAURI_INTERNALS__' in window) document.documentElement.classList.add('is-tauri'); if (window.retainNoteDesktop) { document.documentElement.classList.add('is-electron'); if (/^Mac/u.test(navigator.platform)) document.documentElement.classList.add('is-electron-mac'); } } catch {}</script>
 		${[katexMain, katexMath, katexSize1, katexSize2, katexAms].map((font) => `<link rel="preload" href="${escape(font)}" as="font" type="font/woff2" crossorigin />`).join('\n\t\t')}
+		<link rel="preload" href="/api/retainnote/articles" as="fetch" crossorigin />
 		${STYLES}
 	</head>
 	<body class="retainnote-body" style="${escape(words)}">
@@ -275,7 +269,6 @@ export async function renderRetainNotePage({ root, acceptLanguage }: { root: str
 			// Before the editor loads: the right column as it was left, and the page as
 			// it was left (page-snapshot.ts) over it while nothing it shows has changed.
 			(() => {
-				const pages = ${JSON.stringify(pages).replace(/</gu, '\\u003c')};
 				try {
 					const shell = document.querySelector('.retainnote-shell');
 					const layout = JSON.parse(localStorage.getItem(${stored('sidePanel')}) ?? 'null');
@@ -287,22 +280,19 @@ export async function renderRetainNotePage({ root, acceptLanguage }: { root: str
 						shell.style.setProperty('--retainnote-sidebar-width', \`\${Math.min(${SIDEBAR_WIDTH.max}, Math.max(${SIDEBAR_WIDTH.min}, Math.round(sidebarWidth)))}px\`);
 						shell.classList.add('sidebar-sized');
 					}
-					// The article main.ts opens (wiring/pages.ts): the address's, the one open last, or the first.
-					const address = new URLSearchParams(window.location.search);
-					const last = localStorage.getItem(${stored('lastArticle')});
-					const article = address.get('article');
-					const slug = pages.slugs.includes(article) ? article : pages.slugs.includes(last) ? last : pages.first;
+					// The picture is optional. Only ask about the actual last or linked page;
+					// the live page will choose a fallback if that page has disappeared.
+					if (navigator.webdriver) return;
 					const selectedSlug = () => {
-						const currentAddress = new URLSearchParams(window.location.search);
-						if (currentAddress.has('drive') || currentAddress.has('pages')) return null;
-						const currentArticle = currentAddress.get('article');
-						const currentLast = localStorage.getItem(${stored('lastArticle')});
-						return pages.slugs.includes(currentArticle) ? currentArticle : pages.slugs.includes(currentLast) ? currentLast : pages.first;
+						const address = new URLSearchParams(window.location.search);
+						if (address.has('drive') || address.has('pages')) return null;
+						return address.get('article') || localStorage.getItem(${stored('lastArticle')});
 					};
-					const showSnapshot = (currentSlug, version) => {
-						if (!currentSlug || selectedSlug() !== currentSlug || !version || navigator.webdriver) return;
-						const kept = JSON.parse(localStorage.getItem(${stored('snapshot')}) ?? 'null');
-						if (kept?.slug !== currentSlug || kept.version !== version || kept.locale !== document.documentElement.lang) return;
+					const slug = selectedSlug();
+					const kept = JSON.parse(localStorage.getItem(${stored('snapshot')}) ?? 'null');
+					if (!slug || kept?.slug !== slug || kept.locale !== document.documentElement.lang) return;
+					const showSnapshot = (version) => {
+						if (!version || kept.version !== version || selectedSlug() !== slug || shell.hasAttribute('data-ready')) return;
 						// setHTMLUnsafe: its widgets drawn in the page keep their shadow roots (<template shadowrootmode>).
 						const box = document.createElement('div');
 						if (box.setHTMLUnsafe) box.setHTMLUnsafe(kept.html);
@@ -316,13 +306,10 @@ export async function renderRetainNotePage({ root, acceptLanguage }: { root: str
 						// Should the editor never come, the page as it is.
 						setTimeout(() => picture.remove(), 10000);
 					};
-					if (slug && pages.versions[slug]) showSnapshot(slug, pages.versions[slug]);
-					else if (slug) {
-						fetch('/api/retainnote/articles/' + encodeURIComponent(slug) + '/page-version')
-							.then((response) => response.ok ? response.json() : null)
-							.then((result) => result && showSnapshot(slug, result.version))
-							.catch(() => {});
-					}
+					fetch('/api/retainnote/articles/' + encodeURIComponent(slug) + '/page-version')
+						.then((response) => response.ok ? response.json() : null)
+						.then((result) => result && showSnapshot(result.version))
+						.catch(() => {});
 				} catch {
 					// Storage refused, or a picture from another version of the page (or in another language): it loads as it is.
 				}
@@ -339,8 +326,8 @@ export async function renderRetainNotePage({ root, acceptLanguage }: { root: str
 	return { html: page, styles };
 }
 
-export async function renderRetainNoteWindow({ root, acceptLanguage }: { root: string; acceptLanguage: string | null }): Promise<DrawnPage> {
-	const spoken = await speak(root, acceptLanguage);
+export async function renderRetainNoteWindow(options: PageOptions): Promise<DrawnPage> {
+	const spoken = await speak(options);
 	const title = t('RetainNote 的窗口');
 	const { styles } = PAGES.window;
 	const page = `<!doctype html>

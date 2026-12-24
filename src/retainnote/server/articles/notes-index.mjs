@@ -162,7 +162,7 @@ export class NotesIndex {
 
 	/**
 	 * @param {string} blogRoot
-	 * @param {{ fences?: () => Iterable<string> }} [options] the fences plugins claim, asked for each time
+	 * @param {{ fences?: () => Iterable<string> | Promise<Iterable<string>> }} [options] the fences plugins claim, asked for each time
 	 */
 	constructor(blogRoot, { fences = () => [] } = {}) {
 		this.blogRoot = blogRoot;
@@ -178,7 +178,7 @@ export class NotesIndex {
 			if (error?.code === 'ENOENT') return [];
 			throw error;
 		}
-		const fences = new Set([...this.fences()].map((fence) => String(fence).toLowerCase()));
+		const fences = new Set([...(await this.fences())].map((fence) => String(fence).toLowerCase()));
 		const fenceStamp = [...fences].sort().join(',');
 		const notes = [];
 		for (const entry of entries) {

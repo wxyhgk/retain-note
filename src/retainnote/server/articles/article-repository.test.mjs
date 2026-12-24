@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { ArticleConflictError, ArticleRepository } from './article-repository.mjs';
 import { articleBundlePaths, assertArticleSlug, resolveInside } from '../../../articles/bundle-paths.mjs';
@@ -18,7 +18,7 @@ test('bundle paths reject traversal and invalid slugs', () => {
 	assert.throws(() => assertArticleSlug('../outside'));
 	assert.throws(() => articleBundlePaths('/tmp/blog', 'Uppercase'));
 	assert.throws(() => resolveInside('/tmp/blog', '..', 'outside'));
-	assert.equal(articleBundlePaths('/tmp/blog', 'safe-slug').markdown, '/tmp/blog/safe-slug/index.md');
+	assert.equal(articleBundlePaths('/tmp/blog', 'safe-slug').markdown, resolve('/tmp/blog/safe-slug/index.md'));
 });
 
 test('frontmatter is parsed as YAML and shares the publication rule', () => {
@@ -279,6 +279,35 @@ test('a line found is shown as the page shows it: no stars, no link addresses, n
 	await writeFile(articleBundlePaths(root, 'chip').markdown, "---\ntitle: '芯片'\n---\n\n上级页面：[赛题 1 · 光子芯力](/blog/note-1/)\n\n**【指南】** 本文为**光子芯力**，见 `光子.md`\n\n- [ ] ![光子图](./img/a.png){width=50%}\n");
 	const [found] = await repository.search('光子');
 	assert.deepEqual(found.matches.map((match) => match.text), ['上级页面：赛题 1 · 光子芯力', '【指南】 本文为光子芯力，见 光子.md', '光子图']);
+});
+
+test('a batched listing skips missing pages and keeps metadata and numeric title order', async (t) => {
+	const root = await temporaryBlog(t);
+	const repository = new ArticleRepository(root);
+	for (let i = 0; i < 70; i++) {
+		const dir = join(root, 'page-' + i);
+		await mkdir(dir);
+		if (i === 33) continue;
+		await writeFile(join(dir, 'index.md'), '---\ntitle: Note ' + i + '\norder: 3\ndescription: Sample\npubDate: 2026-11-06\n---\n');
+	}
+	const rows = await repository.list();
+	assert.equal(rows.length, 69);
+	assert.equal(rows[10].slug, 'page-10');
+	assert.equal(rows[33].slug, 'page-34');
+	assert.equal(rows[68].order, 3);
+	assert.equal(rows[68].description, 'Sample');
+	assert.equal(rows[68].pubDate, '2026-11-06');
+});
+
+test('backlinks recognize escaped and entity-encoded addresses and invalidate on edit', async (t) => {
+	const root = await temporaryBlog(t);
+	const repository = new ArticleRepository(root);
+	await mkdir(join(root, 'reader'));
+	const path = join(root, 'reader', 'index.md');
+	for (const url of ['../target/', '/wiki/target/', '&#47;blog&#47;target/', '/wiki\\/target/', '/blog/other/']) {
+		await writeFile(path, '[link](' + url + ')');
+		assert.equal((await repository.backlinks('target')).length, url.startsWith('.') || url.includes('other') ? 0 : 1, url);
+	}
 });
 
 test('the articles that link to one, with the words around each link', async (t) => {

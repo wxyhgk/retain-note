@@ -3,7 +3,6 @@ import { lstat } from 'node:fs/promises';
 import { PUBLISHED_FOLDERS, articleAddress } from '@blog/markdown/articles/rules.mjs';
 import { findArticleLinks } from '@blog/markdown/articles/article-links.mjs';
 import { findArticleReferences } from '@blog/markdown/articles/article-references.mjs';
-import { publishChecks } from './markdown-pipeline.mjs';
 import { ArticleRepository } from './article-repository.mjs';
 import { parentIssue, unusedBibliographyIssue } from './article-content-checks.mjs';
 import { runArticlePipeline } from './article-pipeline.mjs';
@@ -34,6 +33,7 @@ import { t } from '@blog/i18n/index.mjs';
  * @returns {Promise<ArticleIssue[]>}
  */
 export async function checkArticle(blogRoot, slug, source, { pipeline } = {}) {
+	const { publishChecks } = await import('./markdown-pipeline.mjs');
 	const paths = articleBundlePaths(blogRoot, slug);
 	const file = pipeline === undefined ? await runArticlePipeline(paths.markdown, source) : pipeline;
 	const frontmatter = file?.data.astro?.frontmatter ?? null;

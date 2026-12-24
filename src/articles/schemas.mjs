@@ -70,7 +70,10 @@ function readableFrontmatter(source) {
 }
 
 export function articleSummary(source, fallbackSlug) {
-	const frontmatter = readableFrontmatter(source);
+	return summaryOf(readableFrontmatter(source), fallbackSlug);
+}
+
+function summaryOf(frontmatter, fallbackSlug) {
 	const title = typeof frontmatter.title === 'string' && frontmatter.title.trim()
 		? frontmatter.title.trim()
 		: fallbackSlug;
@@ -94,13 +97,25 @@ function articleParent(frontmatter) {
 	return typeof frontmatter.parent === 'string' ? frontmatter.parent.trim() : '';
 }
 
-export function articleProperties(source, fallbackSlug = '') {
+/** Sidebar fields from one YAML read, including the fields used for sorting. */
+export function articleListSummary(source) {
 	const frontmatter = readableFrontmatter(source);
+	return { ...summaryOf(frontmatter, ''), ...publicationOf(frontmatter) };
+}
+
+function publicationOf(frontmatter) {
 	const date = frontmatter.pubDate instanceof Date ? frontmatter.pubDate : new Date(frontmatter.pubDate);
 	return {
-		title: typeof frontmatter.title === 'string' && frontmatter.title.trim() ? frontmatter.title.trim() : fallbackSlug,
 		description: typeof frontmatter.description === 'string' ? frontmatter.description : '',
 		pubDate: Number.isNaN(date.getTime()) ? '' : date.toISOString().slice(0, 10),
+	};
+}
+
+export function articleProperties(source, fallbackSlug = '') {
+	const frontmatter = readableFrontmatter(source);
+	return {
+		title: typeof frontmatter.title === 'string' && frontmatter.title.trim() ? frontmatter.title.trim() : fallbackSlug,
+		...publicationOf(frontmatter),
 		tags: Array.isArray(frontmatter.tags) ? frontmatter.tags.filter((tag) => typeof tag === 'string') : [],
 		draft: frontmatter.draft === true,
 		icon: typeof frontmatter.icon === 'string' ? frontmatter.icon.trim() : '',

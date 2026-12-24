@@ -3,7 +3,8 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { setPriority } from 'node:os';
 import { join, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { availableLocales } from '@blog/i18n/index.mjs';
 
 import { PAGES } from './page/page-styles.mjs';
 import { ownEnv } from './server/own-names.mjs';
@@ -204,8 +205,7 @@ export async function buildClient({ root, outDir, stamp = sourceStamp(root), sit
 		built.pages[name] = { script: manifest[key].file, imports: [...imports], styles: [...styles].filter((css) => statSync(join(outDir, css)).size > 1) };
 	}
 	if (ssrPage) {
-		// The pages' server rendering, built once for the production server (production-serve.mjs): it draws a page
-		// per request from this bundle, with no Vite of its own. Deps stay external (react, lucide: in node_modules).
+		// Build the renderer before drawing the per-locale shells.
 		await build({
 			root,
 			configFile: false,
@@ -223,6 +223,19 @@ export async function buildClient({ root, outDir, stamp = sourceStamp(root), sit
 				rollupOptions: { output: { format: 'esm', entryFileNames: 'render.mjs', chunkFileNames: '[name]-[hash].mjs' } },
 			},
 		});
+		// Only the locale changes this markup. Bake each shell once, with no access to
+		// a notes directory or settings. The page checks any saved snapshot at runtime.
+		const render = await import(pathToFileURL(join(outDir, 'ssr', 'render.mjs')).href);
+		const assets = readdirSync(join(outDir, 'assets'));
+		built.shells = {};
+		for (const { id } of availableLocales()) {
+			const shells = {};
+			for (const [name, draw] of [['retainnote', render.renderRetainNotePage], ['window', render.renderRetainNoteWindow]]) {
+				const { html } = await draw({ locale: id });
+				shells[name] = builtPage(html, built.pages[name], { stylesMark: render.STYLES, entry: PAGES[name].entry, assets });
+			}
+			built.shells[id] = shells;
+		}
 	}
 	writeFileSync(join(outDir, 'built.json'), JSON.stringify(built));
 	// Files no build of today names: gone.

@@ -30,7 +30,11 @@ export function pageTree(articles: ArticleSummary[]): PageTree {
 	for (const article of [...articles].sort(comparePages)) {
 		const parent = placedUnder(article);
 		if (!parent) roots.push(article);
-		else children.set(parent, [...(children.get(parent) ?? []), article]);
+		else {
+			const under = children.get(parent);
+			if (under) under.push(article);
+			else children.set(parent, [article]);
+		}
 	}
 	return { roots, children, placedUnder };
 }

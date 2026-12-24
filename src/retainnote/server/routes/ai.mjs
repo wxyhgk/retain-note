@@ -1,4 +1,3 @@
-import { askAboutImage } from '../ai/ai-vision.mjs';
 import { insertBelowImage } from '../articles/image-insert.mjs';
 import { OCR_COMMAND, startPdfOcr } from '../tasks/pdf-ocr.mjs';
 import { commandWords } from '@blog/process/tasks.mjs';
@@ -42,6 +41,7 @@ export function aiRoutes(api, { notesRoot, blogRoot, articles, files, history, m
 		const picture = String(image ?? '').replace(/^\.\//u, '').match(/^(img|assets)\/(.+)$/u);
 		if (!picture) throw refuse(400, t('只能识别页面自己的图片（./img/ 或 ./assets/ 里的）'));
 		const { body, contentType } = await files.read(slug, picture[1], picture[2], { sizeLimit: 20 * 1024 * 1024 });
+		const { askAboutImage } = await import('../ai/ai-vision.mjs');
 		return { text: await askAboutImage(await aiSettings.config(), { image: body, mediaType: String(contentType).split(';')[0], prompt }) };
 	});
 

@@ -129,9 +129,13 @@ function nodeFor(repo: string, environment: NodeJS.ProcessEnv): string | null {
 	return resolveNodeExecutable(environment);
 }
 
-/** What runs in `repo`: the bundled production server (one file, built pages beside it) or the dev server. */
+// Let bundled Node reuse compiled modules across starts. A desktop quit sends SIGTERM,
+// so flush the cache while running. Nothing is exported to terminals or other tools.
+const COMPILE_CACHE = "data:text/javascript,import m from'node:module';import{isMainThread}from'node:worker_threads';if(isMainThread){m.enableCompileCache?.();setTimeout(()=>m.flushCompileCache?.(),1000).unref()}";
+
+/** What runs in `repo`: the bundled production server (with built pages beside it) or the dev server. */
 function serverProgram(repo: string): string[] {
-	if (isBundledRepo(repo) && existsSync(join(repo, 'server.mjs'))) return ['server.mjs', '--desktop-review'];
+	if (isBundledRepo(repo) && existsSync(join(repo, 'server.mjs'))) return ['--import', COMPILE_CACHE, 'server.mjs', '--desktop-review'];
 	return [SERVE, '--desktop-review'];
 }
 
@@ -541,6 +545,7 @@ function fastEnvironment(): NodeJS.ProcessEnv {
 }
 
 function refreshLoginPath(environment: NodeJS.ProcessEnv): void {
+	if (process.platform === 'win32') return;
 	const shell = process.env.SHELL || '/bin/zsh';
 	void readLoginPath(shell, environment).then(rememberLoginPath);
 }
@@ -643,10 +648,12 @@ async function startOrReuseOnce(): Promise<void> {
 		} else {
 			url = await startServer(repo);
 		}
+		await firstWindow;
 		currentUrl = new URL(url.origin);
 		if (retainnoteView && !retainnoteView.webContents.isDestroyed()) await retainnoteView.webContents.loadURL(url.href);
 	} catch (error) {
 		const message = error instanceof Error ? error.message : String(error);
+		await firstWindow;
 		showStartPage(message, lastGoodCommit(repo) !== null);
 	}
 }
@@ -922,7 +929,7 @@ if (process.platform === 'win32') {
 	app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 	app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 }
-app.whenReady().then(() => {
+const firstWindow = app.whenReady().then(() => {
 	if (!gotSingleInstanceLock) return;
 	wireDownloads();
 	createMainWindow();
@@ -931,6 +938,9 @@ app.whenReady().then(() => {
 		else { baseWindow.show(); baseWindow.focus(); }
 	});
 });
+// Only the lock owner may start the packaged server. Overlap Node startup with
+// Electron initialization. createMainWindow joins this same in-flight start.
+if (gotSingleInstanceLock && !process.env.RETAINNOTE_REPO && bundledRepo()) void startOrReuse();
 app.on('before-quit', () => {
 	appIsQuitting = true;
 	savePlace();

@@ -1,7 +1,7 @@
 /**
  * Stages the bundled server into a packaged Electron app (the port of the `if [ "$bundled" = "1" ]`
  * block in tools/retainnote-app/build.sh, in cross-platform Node): the repo's server files, a pruned
- * node_modules closure, the built pages, the production server as one file, the terminal binary and
+ * node_modules closure, the built pages, the production server and AI host, the terminal binary and
  * a node beside them — so the app runs on a machine with neither the repository nor a system node.
  *
  * stageBundled({ repo, resourcesDir }):
@@ -12,6 +12,8 @@
 import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, readlinkSync, readdirSync, rmSync, statSync, symlinkSync, unlinkSync } from 'node:fs';
 import { isAbsolute, join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { aiCodeVersion } from '../../src/retainnote/server/agent-host-file.mjs';
 
 function run(command, args, options = {}) {
 	console.log(`[stage] ${command} ${args.join(' ')}`);
@@ -78,7 +80,7 @@ function pruneClosure(stage) {
 	// Modules the bundled server loads from disk at runtime (the plugin kernel, the workspace packages' own
 	// server files, plugins' server.mjs) import bare specifiers too: their packages, and the plugin framework
 	// (@deepseek-ai/cordis) they build on, are roots for the same reason. And every bare package the
-	// from-disk modules import (the agent host runs src files directly, outside the bundle).
+	// from-disk modules import (including scripts launched as separate programs).
 	for (const pj of readdirSync(join(stage, 'packages'), { withFileTypes: true })) {
 		if (!pj.isDirectory()) continue;
 		try {
@@ -186,7 +188,6 @@ export async function stageBundled({ repo, resourcesDir }) {
 	// The built pages (SSR bundle for the production server).
 	run(process.execPath, [join(repo, 'src', 'retainnote', 'client-build.mjs'), '--ssr', '--out', join(stage, 'client')], { cwd: repo });
 	await bundleServer(repo, stage);
-	cpSync(join(repo, 'packages', 'ui', 'global.css'), join(stage, 'global.css'));
 	pruneClosure(stage);
 	// A node beside the server, so the app runs with neither the repository nor a system node.
 	cpSync(process.execPath, join(resourcesDir, exeName));
@@ -206,19 +207,33 @@ export async function stageBundled({ repo, resourcesDir }) {
 }
 
 export async function bundleServer(repo, stage) {
-	// The server itself, bundled to one file through esbuild's JS API (its platform binary is its
-	// own affair to find): no Vite, no source serving at runtime. What stays external is what the
-	// bundle cannot carry: native modules, asset-carrying packages, agent adapters.
+	// A single output file hoists even a dynamic import's external dependencies (including
+	// the entire Pi SDK) into startup. Keep the AI process and on-demand code separate.
 	const esbuild = await import('esbuild');
 	await esbuild.build({
-		entryPoints: [join(repo, 'src', 'retainnote', 'production-serve.mjs')],
+		entryPoints: {
+			server: join(repo, 'src', 'retainnote', 'production-serve.mjs'),
+			'agent-host': join(repo, 'src', 'retainnote', 'agent-host.mjs'),
+		},
+		outdir: stage,
+		outExtension: { '.js': '.mjs' },
+		splitting: true,
+		chunkNames: 'server-parts/[name]-[hash]',
+		// The staged AI code is fixed for this release. Hash it once here, not on every launch.
+		define: { 'import.meta.retainnoteAiVersion': JSON.stringify(aiCodeVersion(stage)) },
+		alias: {
+			// The only export we use is re-exported verbatim from this helper. Importing
+			// markdown-remark itself also boots the full markdown and highlighting pipeline.
+			'@astrojs/markdown-remark': fileURLToPath(import.meta.resolve('@astrojs/internal-helpers/frontmatter')),
+			'astro/zod': fileURLToPath(import.meta.resolve('astro/zod')),
+		},
 		bundle: true,
 		platform: 'node',
 		format: 'esm',
 		target: 'node22',
 		banner: { js: "import { createRequire as __bundleCreateRequire } from 'node:module'; const require = __bundleCreateRequire(import.meta.url);" },
 		external: [
-			'sharp', '@img/*', '@earendil-works/*', '@agentclientprotocol/*',
+			'sharp', '@img/*', '@earendil-works/*',
 			'@anthropic-ai/*', '@google/*', 'mermaid', 'jsdom', 'cytoscape',
 			'cytoscape-fcose', 'elkjs', '@rdkit/*', 'katex', 'fsevents',
 			'astro', 'astro/*', '@astrojs/*', 'vite', '@vitejs/*',
@@ -226,6 +241,8 @@ export async function bundleServer(repo, stage) {
 			'lightningcss-win32-x64-msvc', 'lightningcss-linux-x64-gnu', 'rolldown', '@rolldown/*', 'framer-motion',
 			'playwright', 'playwright-core', 'chromium-bidi', 'puppeteer-core',
 		],
-		outfile: join(stage, 'server.mjs'),
 	});
+	// These modules read their assets relative to import.meta.url in shared parts.
+	cpSync(join(repo, 'packages', 'ui', 'global.css'), join(stage, 'server-parts', 'global.css'));
+	cpSync(join(repo, 'src', 'retainnote', 'server', 'articles', 'builtin-templates'), join(stage, 'server-parts', 'builtin-templates'), { recursive: true });
 }

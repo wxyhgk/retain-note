@@ -11,9 +11,12 @@ import { findArticleLinks, relinkArticle, retitleArticleLinks } from '@blog/mark
 import { articlePath } from '@blog/markdown/articles/article-references.mjs';
 import { relinkDatabases } from '@blog/database/blocks.mjs';
 import { parseBibtex } from '@blog/markdown/references/bibtex.mjs';
-import { ArticleValidationError, articleMacros, articleProblems, articleProperties, articleSummary, createArticleSource, localDay } from '../../../articles/schemas.mjs';
+import { ArticleValidationError, articleListSummary, articleMacros, articleProblems, articleProperties, articleSummary, createArticleSource, localDay } from '../../../articles/schemas.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { ArticleTextIndex } from './text-index.mjs';
+
+const titleOrder = new Intl.Collator('zh-CN', { numeric: true });
+const READ_BATCH = 32;
 
 /** What the editor must have read for a change to apply: the article's text and its saved views. */
 function bundleRevision(source, viewsSource) {
@@ -125,13 +128,12 @@ export class ArticleRepository {
 	async list() {
 		const articles = [];
 		for (const { slug, source, modified } of await this.#sources()) {
-			const { pubDate, description } = articleProperties(source, slug);
 			// Not named (an empty title): listed as 无标题, as Notion lists Untitled; `untitled` says it is not a title.
-			const summary = articleSummary(source, '');
+			const summary = articleListSummary(source);
 			const untitled = !summary.title;
-			articles.push({ slug, ...summary, title: summary.title || t('无标题'), ...(untitled ? { untitled } : {}), pubDate, description, modified });
+			articles.push({ slug, ...summary, title: summary.title || t('无标题'), ...(untitled ? { untitled } : {}), modified });
 		}
-		articles.sort((a, b) => a.title.localeCompare(b.title, 'zh-CN', { numeric: true }));
+		articles.sort((a, b) => titleOrder.compare(a.title, b.title));
 		return articles;
 	}
 
@@ -193,7 +195,13 @@ export class ArticleRepository {
 		assertArticleSlug(slug);
 		const found = [];
 		const sources = await this.#sources();
+		let yieldAt = performance.now() + 12;
 		for (const { slug: from, source } of sources) {
+			// Cold link parsing must not block editor saves and other API requests.
+			if (performance.now() >= yieldAt) {
+				await new Promise((done) => setImmediate(done));
+				yieldAt = performance.now() + 12;
+			}
 			if (from === slug) continue;
 			const mentions = this.#linksIn(from, source, site).filter((link) => link.slug === slug);
 			if (!mentions.length) continue;
@@ -213,7 +221,10 @@ export class ArticleRepository {
 	#linksIn(page, source, site) {
 		const known = this.#links.get(page);
 		if (known && known.source === source && known.site === site) return known.links;
-		const links = findArticleLinks(source, { site });
+		// ARTICLE_ADDRESS always contains /blog/ or /wiki/. Character references and
+		// escaped punctuation can spell those differently, so leave them to Markdown.
+		const candidate = source.includes('/blog/') || source.includes('/wiki/') || source.includes('&') || source.includes('\\');
+		const links = candidate ? findArticleLinks(source, { site }) : [];
 		this.#links.set(page, { source, site, links });
 		return links;
 	}
@@ -243,15 +254,21 @@ export class ArticleRepository {
 			throw error;
 		}
 		const sources = [];
-		for (const entry of entries) {
-			if (!entry.isDirectory() || entry.isSymbolicLink() || !SLUG_PATTERN.test(entry.name)) continue;
-			const markdown = articleBundlePaths(this.blogRoot, entry.name).markdown;
-			try {
-				const [source, info] = await Promise.all([readFile(markdown, 'utf8'), stat(markdown)]);
-				sources.push({ slug: entry.name, source, modified: info.mtimeMs });
-			} catch (error) {
-				if (error?.code !== 'ENOENT') throw error;
-			}
+		// Bound open handles while reading unrelated pages together. Keep directory order
+		// even when reads finish out of order (titles can tie).
+		const pages = entries.filter((entry) => entry.isDirectory() && !entry.isSymbolicLink() && SLUG_PATTERN.test(entry.name));
+		for (let start = 0; start < pages.length; start += READ_BATCH) {
+			const batch = await Promise.all(pages.slice(start, start + READ_BATCH).map(async ({ name: slug }) => {
+				const markdown = articleBundlePaths(this.blogRoot, slug).markdown;
+				try {
+					const [source, info] = await Promise.all([readFile(markdown, 'utf8'), stat(markdown)]);
+					return { slug, source, modified: info.mtimeMs };
+				} catch (error) {
+					if (error?.code !== 'ENOENT') throw error;
+					return null;
+				}
+			}));
+			for (const page of batch) if (page) sources.push(page);
 		}
 		return sources;
 	}

@@ -872,14 +872,15 @@ const opening = (shellState.get().view === 'chat' ? articleList.load() : pages.o
 	},
 	showInitialArticleError,
 );
-// The page takes over from its picture once it looks the same: the article shown (a long one's first part; the rest
-// comes in after), its files and backlinks listed, its outline drawn.
-void Promise.race([opening, shown]).then(() => {
+// Reveal the editable page as soon as its first part is mounted. Only an existing
+// snapshot needs the files and backlinks in place before handing over to the page.
+void Promise.race([opening, shown]).then(async () => {
 	const listed = Promise.all([filesListed, backlinksShown]).catch(() => {});
-	void Promise.race([listed, new Promise((resolve) => window.setTimeout(resolve, 1000))]).then(() => {
-		outline.draw();
-		snapshot.ready();
-	});
+	if (document.querySelector('.retainnote-snapshot')) {
+		await Promise.race([listed, new Promise((resolve) => window.setTimeout(resolve, 1000))]);
+	}
+	outline.draw();
+	snapshot.ready();
 });
 // The plugins get ready what will be wanted (RetainMol, loaded in the background), once the page has settled.
 void opening.finally(() => retainnotePlugins.emit('retainnote/ready'));
