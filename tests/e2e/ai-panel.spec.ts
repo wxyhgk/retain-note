@@ -1358,6 +1358,7 @@ test('设置 › AI › 用量: what the conversations used, across them, from w
 	await expect(model).toContainText('Claude');
 	await expect(model.locator('td').last()).toHaveText(/^\$\d+\.\d\d$/u);
 	await expect(usage.locator('#usage-agents tr[data-row="Claude"]')).toBeVisible();
+	await expect(usage.locator('#usage-folders tr[data-row="未分类"]')).toBeVisible();
 	// When: this hour of the day has some; today's day of the year too.
 	const hour = await page.evaluate(() => new Date().getHours());
 	await expect(usage.locator(`#usage-hours [data-hour="${hour}"]`)).not.toHaveAttribute('data-value', '0');
@@ -1435,8 +1436,8 @@ test('refused by its service for what is in the conversation: said so, no compac
 	const dialog = page.locator('#rewind-dialog');
 	await expect(dialog).toContainText('从对话里去掉');
 	await dialog.getByRole('button', { name: '回到这里' }).click();
-	await expect(failed).toHaveCount(0);
-	await expect(pane(page).locator('.ai-user .ai-bubble')).toHaveText(['你好']);
+	await expect(pane(page).locator('.ai-rewind-preview')).toContainText('撤销回退');
+	await expect(failed.last()).toBeVisible();
 	await expect(input(page)).toHaveText('读敏感文件');
 	// Taken again after it.
 	await input(page).fill('');

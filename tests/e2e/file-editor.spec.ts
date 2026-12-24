@@ -15,6 +15,91 @@ const asked = (page: Page, action: 'open' | 'reveal') =>
 
 test.beforeEach(() => resetFixture());
 
+test('mixed endings, BOM, failed close, a recovered draft and a copy preserve both authors', async ({ page }) => {
+	const path = 'assets/opt.py';
+	const original = '\ufeffa = 1\r\nb = 1\nc = 1\r';
+	writeFixtureFile(path, original);
+	appendToFixture('\n[opt.py](./assets/opt.py)\n');
+	await openRetainNote(page);
+	const link = editor(page).getByRole('link', { name: 'opt.py' });
+	await link.click();
+	await expect(code(page)).toContainText('c = 1');
+	await code(page).press('ControlOrMeta+Home');
+	await page.keyboard.type('#');
+	await page.keyboard.press('ControlOrMeta+s');
+	await expect.poll(() => onDisk(path)).toBe(original.replace('a =', '#a ='));
+	await page.keyboard.type('x');
+	writeFixtureFile(path, 'external');
+	await page.keyboard.press('Escape');
+	await expect(blockSheet(page).locator('.file-editor-conflict')).toContainText('未覆盖');
+	await blockSheet(page).getByText('比较磁盘版本').click();
+	await expect(blockSheet(page).locator('.file-history-text')).toHaveText('external');
+	await blockSheet(page).getByText('关闭并保留草稿').click();
+	await link.click();
+	await expect(code(page)).toContainText('#xa = 1');
+	await blockSheet(page).getByRole('button', { name: '另存副本' }).click();
+	await expect(blockSheet(page)).toHaveCount(0);
+	expect(onDisk('assets/opt-copy.py')).toBe(original.replace('a =', '#xa ='));
+	expect(onDisk(path)).toBe('external');
+});
+
+test('replacing a dirty editor during a conflicting save leaves a draft for that file only', async ({ page }) => {
+	const path = 'assets/opt.py';
+	writeFixtureFile(path, 'v1');
+	writeFixtureFile('assets/other.py', 'other');
+	appendToFixture('\n[opt.py](./assets/opt.py) [other.py](./assets/other.py)\n');
+	await openRetainNote(page);
+	const link = editor(page).getByRole('link', { name: 'opt.py' });
+	await link.click();
+	await expect(code(page)).toContainText('v1');
+	await code(page).press('ControlOrMeta+Home');
+	await page.keyboard.type('draft ');
+	writeFixtureFile(path, 'external');
+	const response = page.waitForResponse((response) => response.url().includes('/files?') && response.status() === 409);
+	// A second open can be requested programmatically while the first modal is up.
+	await editor(page).locator('a[href*="other.py"]').evaluate((link) => (link as HTMLElement).click());
+	await expect(code(page)).toHaveText('other');
+	await response;
+	await page.keyboard.press('Escape');
+	await link.click();
+	await expect(code(page)).toHaveText('draft v1');
+	await expect(blockSheet(page).locator('.file-editor-conflict')).toContainText('未保存');
+	expect(onDisk(path)).toBe('external');
+	expect(onDisk('assets/other.py')).toBe('other');
+});
+
+test('editor selection is local and a failed save prevents the external launch', async ({ page }) => {
+	const path = 'assets/opt.py';
+	writeFixtureFile(path, 'x = 1');
+	appendToFixture('\n[opt.py](./assets/opt.py)\n');
+	await page.route('**/api/retainnote/external-editors', (route) => route.fulfill({ json: { editors: [{ id: 'vscode', name: 'Code' }, { id: 'cursor', name: 'Cursor' }] } }));
+	const launches: string[] = [];
+	await page.route('**/articles/*/open', (route) => {
+		launches.push(route.request().postDataJSON().editor);
+		return route.fulfill({ json: { path } });
+	});
+	await openRetainNote(page);
+	const link = editor(page).getByRole('link', { name: 'opt.py' });
+	await link.click();
+	const select = blockSheet(page).getByLabel('外部编辑器');
+	await select.selectOption('cursor');
+	const open = blockSheet(page).getByRole('button', { name: '外部打开' });
+	await open.click();
+	await expect.poll(() => launches).toEqual(['cursor']);
+	await page.keyboard.press('Escape');
+	await link.click();
+	await expect(select).toHaveValue('cursor');
+	await code(page).press('ControlOrMeta+Home');
+	await page.keyboard.type('#');
+	writeFixtureFile(path, 'external');
+	await open.click();
+	await expect(blockSheet(page).locator('.file-editor-conflict')).toContainText('未覆盖');
+	expect(launches).toEqual(['cursor']);
+	page.once('dialog', (dialog) => dialog.accept());
+	await blockSheet(page).getByText('重新读取').click();
+	await expect(code(page)).toHaveText('external');
+});
+
 test('a selected script goes to an editable AI draft with line numbers, without saving or sending', async ({ page }) => {
 	const original = 'print(1)\r\nprint(2)\r\n';
 	writeFixtureFile('assets/opt.py', original);

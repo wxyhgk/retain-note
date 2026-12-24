@@ -50,6 +50,12 @@ export function listAutomations(): Promise<{ tasks: Automation[] }> {
 	return request('/api/retainnote/automations');
 }
 
+export type SchedulePreview = { runs: number[]; timeZone: string; now: number };
+
+export function previewAutomation(rule: ScheduleRule, signal: AbortSignal): Promise<SchedulePreview> {
+	return request('/api/retainnote/automations/preview', { ...jsonOptions('POST', rule), signal });
+}
+
 export function createAutomation(asked: AutomationAsked): Promise<Automation> {
 	return request('/api/retainnote/automations', jsonOptions('POST', asked));
 }

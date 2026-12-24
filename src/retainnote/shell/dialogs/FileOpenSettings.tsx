@@ -1,9 +1,10 @@
-import { useState } from 'react';
-import { Command, MousePointerClick, Option, type LucideIcon } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Command, FileCode, MousePointerClick, Option, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { NativeSelect, NativeSelectOption } from '@retainnote/ui/native-select';
-import { fileClickLabel, fileOpenWayLabel, fileOpenWays, setFileOpenWay, type FileClick, type FileOpenWay } from '../../files/file-open';
+import { externalEditors, type ExternalEditor } from '../../api/article-files';
+import { fileClickLabel, fileOpenWayLabel, fileOpenWays, preferredEditor, rememberEditor, setFileOpenWay, type FileClick, type FileOpenWay } from '../../files/file-open';
 import { SettingRow, SettingsGroup } from './settings-parts';
 
 const CLICKS: Array<{ click: FileClick; icon: LucideIcon }> = [
@@ -19,6 +20,15 @@ export const IN_RETAINNOTE = () => t('「在 RetainNote 里打开」：脚本、
 /** 设置 › 通用 › 更多 › 打开文件: for each way of clicking a link to a file of the article, how it opens; kept at once. */
 export function FileOpenSettings() {
 	const [ways, setWays] = useState(fileOpenWays);
+	const [editors, setEditors] = useState<ExternalEditor[]>([]);
+	const [selected, setSelected] = useState('');
+	useEffect(() => {
+		void externalEditors().then((list) => {
+			setEditors(list);
+			setSelected(preferredEditor(list)?.id ?? '');
+		}).catch(() => {});
+	}, []);
+	const options: FileOpenWay[] = editors.length ? [...WAYS, 'editor'] : WAYS;
 	return (
 		<SettingsGroup>
 			{CLICKS.map(({ click, icon }) => (
@@ -27,13 +37,13 @@ export function FileOpenSettings() {
 						id={`file-open-${click}`}
 						aria-label={fileClickLabel(click)}
 						className="w-44"
-						value={ways[click]}
+						value={options.includes(ways[click]) ? ways[click] : 'retainnote'}
 						onChange={(event) => {
 							setFileOpenWay(click, event.target.value as FileOpenWay);
 							setWays(fileOpenWays());
 						}}
 					>
-						{WAYS.map((way) => (
+						{options.map((way) => (
 							<NativeSelectOption key={way} value={way}>
 								{fileOpenWayLabel(way)}
 							</NativeSelectOption>
@@ -41,6 +51,16 @@ export function FileOpenSettings() {
 					</NativeSelect>
 				</SettingRow>
 			))}
+			{editors.length > 0 && (
+				<SettingRow icon={FileCode} title={t('外部编辑器')} about={t('仅用于脚本等文本文件。其他文件仍在 RetainNote 中预览。')}>
+					<NativeSelect aria-label={t('外部编辑器')} value={selected} className="w-44" onChange={(event) => {
+						rememberEditor(event.target.value);
+						setSelected(event.target.value);
+					}}>
+						{editors.map(({ id, name }) => <NativeSelectOption key={id} value={id}>{name}</NativeSelectOption>)}
+					</NativeSelect>
+				</SettingRow>
+			)}
 		</SettingsGroup>
 	);
 }

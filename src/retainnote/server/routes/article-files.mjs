@@ -2,6 +2,8 @@ import { createReadStream } from 'node:fs';
 import { lstat, readFile } from 'node:fs/promises';
 import { basename, isAbsolute, resolve } from 'node:path';
 import { openWithDefaultApp, revealInFileManager } from '../system/reveal.mjs';
+import { installedEditors, openInEditor } from '../system/external-editors.mjs';
+import { textFileLanguage } from '@blog/markdown/code-files/languages.mjs';
 import { refuse, reply, sendFile } from '../api.mjs';
 import { fetchWebPicture } from '../files/web-picture.mjs';
 import { t } from '@blog/i18n/index.mjs';
@@ -19,6 +21,8 @@ export function articleFileRoutes(api, { files, manager, articleFiles, drive, te
 	}, { streams: true });
 
 	api.get('/articles/:slug/tree', async ({ params }) => ({ entries: await manager.list(params.slug) }));
+	api.get('/articles/:slug/file-snapshot', async ({ params, query }) =>
+		files.snapshot(params.slug, query.get('path') ?? '', { history: query.get('history') === '1' }));
 	api.post('/articles/:slug/files', async ({ params, query, request }) => {
 		const declared = Number(request.headers['content-length']);
 		const name = query.get('name') ?? '';
@@ -26,6 +30,7 @@ export function articleFileRoutes(api, { files, manager, articleFiles, drive, te
 		if (declared > limit) throw refuse(413, t('文件超过 {limit} MB 上传上限', { limit: limit / 1024 / 1024 }));
 		return reply(201, await manager.upload(params.slug, query.get('folder') ?? '', name, request, {
 			replace: query.get('replace') === '1',
+			expectedRevision: query.get('expectedRevision') ?? undefined,
 			subfolders: (query.get('subfolder') ?? '').split('/').filter(Boolean),
 		}));
 	}, { body: 'application/octet-stream' });
@@ -81,12 +86,20 @@ export function articleFileRoutes(api, { files, manager, articleFiles, drive, te
 		return { path: path ?? '' };
 	});
 
-	api.post('/articles/:slug/open', async ({ params, json }) => {
-		const { path } = await json();
+	api.get('/external-editors', async ({ request }) => {
+		if (request.headers['x-retainnote-remote']) throw refuse(403, t('只能在这台电脑上选择外部编辑器'));
+		return { editors: await installedEditors() };
+	});
+	api.post('/articles/:slug/open', async ({ params, json, request }) => {
+		if (request.headers['x-retainnote-remote']) throw refuse(403, t('只能在这台电脑上用其他程序打开文件'));
+		const { path, editor } = await json();
 		const absolute = await manager.locate(params.slug, path ?? '');
-		if ((await lstat(absolute)).isDirectory()) throw refuse(400, t('{path} 是文件夹', { path }));
+		if (!(await lstat(absolute)).isFile()) throw refuse(400, t('{path} 不是普通文件', { path }));
 		// Browser tests must not open programs on the machine running them.
-		if (!testing.blog) await openWithDefaultApp(absolute);
+		if (editor !== undefined) {
+			if (!textFileLanguage(path)) throw refuse(400, t('仅能用编辑器打开文本文件'));
+			await openInEditor(editor, absolute, testing.blog ? { launch: async () => {} } : {});
+		} else if (!testing.blog) await openWithDefaultApp(absolute);
 		return { path };
 	});
 
@@ -100,10 +113,16 @@ export function articleFileRoutes(api, { files, manager, articleFiles, drive, te
 		return { text: bytes.includes(0) ? null : bytes.toString('utf8'), size: info.size };
 	});
 	api.post('/articles/:slug/file-history/restore', async ({ params, json }) => {
-		const { id, path } = await json();
+		const { id, path, expectedRevision } = await json();
+		if (typeof expectedRevision !== 'string') throw refuse(400, t('请先读取文件版本'));
 		const kept = await manager.history.version(params.slug, id, path);
 		const folder = String(path).split('/').slice(0, -1).join('/');
-		return manager.upload(params.slug, folder, basename(String(path)), createReadStream(kept), { replace: true, keepAs: 'before-restore' });
+		const body = createReadStream(kept);
+		try {
+			return await manager.upload(params.slug, folder, basename(String(path)), body, { replace: true, keepAs: 'before-restore', expectedRevision });
+		} finally {
+			body.destroy();
+		}
 	});
 
 	// What is in the trash, and deleting something in it for good.

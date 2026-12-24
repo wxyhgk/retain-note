@@ -4,6 +4,7 @@ import '@xterm/xterm/css/xterm.css';
 
 import { openTerminal } from '../api/client';
 import { bindTerminalFind } from './terminal-find';
+import { bindTerminalCommands } from './terminal-commands';
 import { showToast } from '../common/toast';
 import { extractTerminalLinks, pathAndPlace, placeOf, resolvedPath, terminalPaste, wrappedLine, type PathPlace } from './terminal-links';
 import { keepText, keptText } from '../common/kept';
@@ -115,6 +116,7 @@ export function createTerminalPane(pane: HTMLElement, host: TerminalHost = {}) {
 	const fit = new FitAddon();
 	terminal.loadAddon(fit);
 	bindTerminalFind(pane, terminal);
+	const clearCommands = bindTerminalCommands(pane, terminal);
 	let opened = false;
 
 	// Paths (a/b.py:12) and web addresses in what it prints: underlined as the pointer is on them, clicked, opened.
@@ -211,6 +213,7 @@ export function createTerminalPane(pane: HTMLElement, host: TerminalHost = {}) {
 		ready = false;
 		shellArticle = target === 'article' ? slug : null;
 		shellInDrive = target === 'drive';
+		clearCommands();
 		terminal.reset();
 		dim(t('正在打开终端…'));
 		const hint = window.setTimeout(() => dim(t('第一次使用要先编译终端程序（Rust），大约需要一分钟…')), FIRST_BUILD_HINT_MS);
@@ -232,9 +235,22 @@ export function createTerminalPane(pane: HTMLElement, host: TerminalHost = {}) {
 		const connection = new WebSocket(url);
 		connection.binaryType = 'arraybuffer';
 		socket = connection;
+		// As in Kettu's xterm-registry, count parsed data, not WebSocket arrivals.
+		// A timer flushes the last small chunk even if the shell goes quiet.
+		let parsed = 0;
+		let receipt: number | undefined;
+		function acknowledge() {
+			window.clearTimeout(receipt);
+			receipt = undefined;
+			if (socket !== connection || connection.readyState !== WebSocket.OPEN) return;
+			connection.send(JSON.stringify({ type: 'ack', bytes: parsed }));
+			parsed = 0;
+		}
 		connection.addEventListener('open', () => {
 			if (socket !== connection) return;
+			connection.send(JSON.stringify({ type: 'flow' }));
 			setState('running');
+			clearCommands();
 			terminal.reset();
 			fit.fit();
 			sendSize();
@@ -248,7 +264,14 @@ export function createTerminalPane(pane: HTMLElement, host: TerminalHost = {}) {
 		connection.addEventListener('message', (event) => {
 			if (socket !== connection) return;
 			if (typeof event.data !== 'string') {
-				terminal.write(new Uint8Array(event.data as ArrayBuffer));
+				const bytes = new Uint8Array(event.data as ArrayBuffer);
+				const size = bytes.byteLength;
+				terminal.write(bytes, () => {
+					if (socket !== connection || !size) return;
+					parsed += size;
+					if (parsed >= 16 * 1024) acknowledge();
+					else receipt ??= window.setTimeout(acknowledge, 40);
+				});
 				// The shell has said something (its prompt): it reads what is typed now.
 				if (!ready) window.setTimeout(becomeReady, 150);
 				return;
@@ -260,6 +283,7 @@ export function createTerminalPane(pane: HTMLElement, host: TerminalHost = {}) {
 			}
 		});
 		connection.addEventListener('close', () => {
+			window.clearTimeout(receipt);
 			if (socket !== connection) return;
 			socket = null;
 			if (state !== 'ended') {

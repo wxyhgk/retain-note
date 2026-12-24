@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { join } from 'node:path';
 import { t } from '@blog/i18n/index.mjs';
@@ -24,7 +25,7 @@ export class TerminalHost {
 	#ready = null;
 	#acks = new Map();
 
-	constructor(crateRoot, { cargo = 'cargo', binary = join(crateRoot, 'target', 'release', 'retainnote-terminal'), spawnImpl = spawn } = {}) {
+	constructor(crateRoot, { cargo = 'cargo', binary = join(crateRoot, 'target', 'release', process.platform === 'win32' ? 'retainnote-terminal.exe' : 'retainnote-terminal'), spawnImpl = spawn } = {}) {
 		this.crateRoot = crateRoot;
 		this.cargo = cargo;
 		this.binary = binary;
@@ -70,7 +71,8 @@ export class TerminalHost {
 	}
 
 	async #launch() {
-		await this.#build();
+		// The desktop stage ships a prebuilt host, with no Rust sources or toolchain.
+		if (existsSync(join(this.crateRoot, 'Cargo.toml')) || !existsSync(this.binary)) await this.#build();
 		const child = this.spawnImpl(this.binary, [], { stdio: ['pipe', 'pipe', 'inherit'], windowsHide: true });
 		this.#child = child;
 		// Written to as it exits: the write fails (EPIPE), the server goes on.

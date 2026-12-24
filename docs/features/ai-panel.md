@@ -185,6 +185,7 @@
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`
 
 ### 排队要说的话
+- **重开后继续**　主面板把普通文字队列按对话保存在本机。刷新后先暂停，核对再发出。显示「发送结果未知」时先检查对话是否已收到，原样重试沿用原请求编号。带图片、附件、引用、长粘贴或分工的排队消息仅在当前窗口保留。相关代码见 `ai/panel/panel-outbox.ts`。
 - **怎么用**：不能插话的 AI，或者按 ⌘Enter，或者带着图片、文件、选中内容时，这句话排在输入框的框顶（照 OpenChamber 的排队条：一句是一行，前面一个钟；两句以上先是一行「排队要说的话 N」，点它收起、展开），这一轮做完再发；排着的可以点一下拿回输入框改、「插话」、「立刻发」（停下它先说这句）或 × 删掉。删掉后底下的提示条有「撤销」（8 秒），点它或在输入框外按 ⌘Z，这句放回原来的位置（它前面的发出去了就排到最前）；停着时放回来的等你点「发出」。你按停下（■、Esc）时排着的不自动发，见「停下和继续」。（撤销照 Kettu 的 queue-undo，2026-12-07；以前 × 是把它拿回空着的输入框，输入框里有字时就直接没了。）
 - **代码**：`src/retainnote/ai/panel/Composer.tsx`（排队那一块）、`panel-state.ts`（`removeQueued`）、`queue-undo.ts`
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`、`tests/e2e/ai-waiting.spec.ts`、`tests/e2e/ai-composer-bits.spec.ts`
@@ -234,6 +235,10 @@
 - **代码**：`src/retainnote/ai/panel/paced-text.ts`、`Items.tsx`（`Message`）、`src/retainnote/ai/ai-streamdown.tsx`
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`、`tests/e2e/ai-panel-turns.spec.ts`（打开长对话）
 
+### 回答里的表格
+- **公式**　Markdown 表格中的绝对值、集合和条件概率公式可以包含竖线。流式显示和服务器生成的 HTML 共用 `packages/answer-text/table-math.ts`。
+- **展开表格**　在表格旁点「展开表格」，横向滚动仍可看首列。输入多个词筛选同时包含这些词的行。关闭后原表格的滚动位置和内容不变。见 `ai/panel/TableExpand.tsx`、`tests/e2e/ai-annotations.spec.ts`。
+
 ### 回答里的链接停在中文前面
 - **怎么用**：AI 直接写的网址（没用 `[字](地址)`）到中文标点就结束：「见https://a.com/x。然后…」里链接只到 `x`，句号和后面的字不算进去；两个网址中间夹一个汉字（`https://a.com/x和https://b.com/y`）是两个链接；`**https://a.com**打开` 的链接不带 `**`。路径里的汉字照旧算（`https://zh.wikipedia.org/wiki/首页`）。只用于 AI 的回答（面板画的和服务器画的一样）；笔记、博客不变，因为编辑器读 Markdown 不按这条（以后编辑器也这样时再一起改 `@blog/markdown/syntax.mjs`）。单个 `~` 不算删除线、中文旁的加粗照旧。
 - **代码**：`packages/answer-text/cjk-links.ts`（`remarkCjkLinks`、`answerLinkSyntax`）、`packages/answer-text/cjk-autolink.ts`（改 remark-gfm 认网址的规则，照 Kettu）；用在 `src/retainnote/ai/ai-streamdown.tsx`（`REMARK_PLUGINS`）和 `src/retainnote/server/ai/answer-html.mjs`（`parseAnswer`）
@@ -278,6 +283,7 @@
 - **测试**：`tests/e2e/ai-panel.spec.ts`
 
 ### 压缩上下文
+- **上下文已满**　识别到上下文超限后暂停队列。「取回原问题」或「另开对话」把文字放回输入框，供你检查已完成的操作。支持压缩的 AI 还会提供「压缩」。检查附件、图片和选区后手动发送，避免重复执行。pi 已有的自动压缩仍按原流程工作。
 - **怎么用**：AI 压缩之前的内容时，对话里一行（照 OpenChamber 的提示行：剪刀图标、灰字）「正在压缩上下文…」，压完是「上下文已压缩」，点开看它留下的摘要。停下、提示也是这样一行（图标、灰字）。
 - **代码**：`src/retainnote/ai/panel/Items.tsx`（`Compaction`）
 - **测试**：`tests/e2e/ai-panel.spec.ts`
@@ -309,6 +315,7 @@
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`、`tests/e2e/ai-oc-transcript.spec.ts`
 
 ### 这段对话里的提问
+- **筛选我的提问**　对话中有至少三条提问时打开提问导航，输入几个用空格隔开的词，每条提问要包含所有词才会显示。可命中同一条提问的不同行，忽略英文大小写。点结果跳到原来的位置。见 `ai/panel/PromptNavigator.tsx`。
 - **怎么用**：右下角一个按钮，打开是这段对话里「我问的」「问问」「AI 问我的」三栏，点一条跳到那里。
 - **代码**：`src/retainnote/ai/panel/Transcript.tsx`、`asked-list.ts`
 - **测试**：`tests/e2e/ai-panel.spec.ts`
@@ -361,6 +368,7 @@
 - **测试**：`tests/e2e/ai-delegations.spec.ts`、`tests/e2e/ai-subagents.spec.ts`；`packages/agents/test/delegation-manager.test.mjs`；`src/retainnote/server/ai/delegation-steps.test.mjs`；`tests/ai-team.test.ts`、`tests/ai-turns.test.ts`
 
 ### 同时问几个 AI
+- **分工**　在每个「也问」模型旁可填写 500 字以内的要求，例如逐条核对引用。每位收到共同问题和自己的分工。留空即可沿用共同问题。分工不改变只读权限。
 - **交叉复核**　等同轮结论齐了，在「并排比较」选择复核模型，点「交叉复核」才会发起一次只读任务。只取最新成功结果，已被重试替代的回答不参与。同一组结果重复点击不会多开任务。见 `TeamCompare.tsx`、`ai/team-review.ts`。
 - **怎么用**：输入框第三行最左边的 AI 菜单（「Claude ⌄」）里，每个别的 AI 右边一个「也问」勾（2026-12-03 起；原来输入框右上角的「＋AI」去掉了）：名字后面一个小标说它怎么付费（「免费」：OpenCode 的免费模型；「按量」：用 API key 的；「账号」：用订阅或它自己登录的），勾右边一个小下拉选它用哪个模型（默认是它自己的默认模型；列出收藏的模型和它最近一个对话里列出的模型，还没和它聊过的只有默认）；下面是这个对话自己的 AI 的其他收藏模型，也能勾；底部「上次：pi + Codex」（上次一起问的几个，记在本机，点一下就勾上）和「不同时问了」；勾 1–3 个。勾了之后按钮写「Claude + Codex ⌄」，logo 叠在一起（窄面板只有叠着的 logo）。下一句话照常发给这个对话的 AI，同时以作者的身份交给勾的那几个，它们一律只读（不改文件、不跑会改动东西的命令、要权限一律拒绝），各自带上这一句之前的几条对话作为上下文；只对这一句有效，发出去就清掉（AI 在做事时排队的那句，等它发出去时一起问）。不用另外再问作者同意（作者自己点的）。把勾着的 AI 选成这个对话自己的 AI，它就不再算「也问」。
 - **回答在同一轮里，是页签**：这一轮的回答上面一排页签「● Claude  ● pi  ◌ Codex 还在写」，主 AI 的在第一个、默认选中；每个页签前一个点说它怎样（绿：答完了；转圈：还在写；红：没答出来；黄：等你处理；灰：停了），没答完的名字后面写一个词（窄面板只在选中的那个上写）；← → 在页签之间换。选别的 AI 的页签，下面换成它的回答（和回答一样画，主 AI 的回答这时不画），底下「接着和它聊」「让 Claude 汇总」和它的模型、用时、用量；还在写的写它正在做哪一步；没答出来的写出了什么事、「重试」（同样的问题、同样的 AI 和模型再问一次，还在这个页签里）、「去设置」、「原话」。主 AI 的页签下面，有别的 AI 答完了就有「让 Claude 汇总」。右边「并排」：整页「AI 问答」时把几个 AI 的回答并排放（主 AI 的在第一栏）；右边的窄面板里没有这个按钮，只用页签一个个看。「⋯」里：「再问一次」（这句话连同同样的几个 AI 和模型再发一次，成为新的一轮）、「引用 X 的回答到输入框」（引用进这个对话，接着跟主 AI 聊）、「打开 X 的对话」、「停下 X」。以前的对话里的「也问了 N 个 AI」卡片（存下的数据没变）也画成这样的页签；服务器那行「N 个子 AI 都做完了」在这一轮里不画（页签上的点已经说了）。
@@ -404,6 +412,7 @@
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/chat-page.spec.ts`
 
 ### 回到这里，改一改再问
+- **只退对话**　先在输入框预览原问题与会替换的轮数，点「撤销回退」恢复原有草稿。发送时检查原对话版本，如果其他窗口已改动，就保留原对话并提示复核。需要的文件、图片或选区需重新附上。选择把文件一起退回时仍按确认立即执行。
 - **怎么用**：你说过的话下面有「回到这里，改一改再问」：先问你这句之后的几轮要不要连同 AI 改过的文件（笔记里的，和对话文件夹里的，后者写成「对话文件夹/…」）一起退回，退回以后这句话放回输入框，改了再发。插话只有「改一改再问」（放回输入框，不退）。
 - **代码**：`src/retainnote/ai/panel/Items.tsx`（`User`）、`panel-state.ts`（`rewind`）、`src/retainnote/shell/dialogs/ask.ts`（`askRewind`）
 - **测试**：`tests/e2e/ai-panel.spec.ts`
@@ -450,6 +459,10 @@
 - **怎么用**：在回答里选中一段，点上面工具条最前面的「复制」或按 ⌘C，贴到纯文本处是原来的 Markdown（公式是 `$…$`），贴到 Word 公式能编辑，贴进文章还原成块；只选表格里几格，贴进 Excel 是一张表。三击选一段（选区会跑到这一段后面）、从你问的话一直选到回答里，也一样（你问的话是原样的字）。「复制」点了变「已复制」一会儿。
 - **代码**：`src/retainnote/ai/panel/selection-copy.ts`（`saidPart`、`copyPayload`）、`src/retainnote/ai/panel/Transcript.tsx`（`SelectionCopy`）
 - **测试**：`tests/e2e/ai-answer-copy.spec.ts`、`tests/e2e/ai-panel-find.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`、`tests/e2e/ai-panel.spec.ts`
+
+### 多处批注合并提问
+- 选中回答、笔记正文或文本附件中的一段添加批注，逐条写下问题。在输入框上方的「批注」列表点原句跳回出处。正文选区移动后可重新定位，附件改名或行号变化时需复核。
+- 点「合并到草稿」将出处、原文和问题加入输入框，检查后发送。未发的批注按对话保存在本机，发送成功只清理此次发送且内容没变的批注。见 `ai/panel/AnnotationList.tsx`、`ai/panel/annotations.ts`、`tests/e2e/ai-annotations.spec.ts`。
 
 ### 引用回答里的一段
 - **怎么用**：在回答里选中几个字，上面出「复制」「引用」和「问问」；点「引用」，它放在输入框里、写字的地方上面（照 OpenChamber 的附带行：左边一根短竖条，只显示一行，点一下展开看全部、再点收起），和你下一句话一起发，× 去掉。
@@ -643,6 +656,7 @@
 - **测试**：`tests/e2e/memory-suggest.spec.ts`
 
 ### 定时任务
+- **预览运行时间**　新建或编辑时，表单按执行任务的服务器时区列出接下来三次运行时间。改频率或日期就会更新，例如每月 31 日遇到短月会在当月最后一天运行。预览只提交时间规则，不会保存或执行任务。计算与正式调度共用 `server/ai/schedule.mjs`。
 - **怎么用**：「对话记录 › 定时任务…」新建一个到点就发给 AI 的话（比如每天早上看新论文），能立即运行、暂停、看运行记录；没找到新东西的回答只留一行灰字「查过了，没有新东西」，也不提醒你；找到了或没做成的发一条「定时任务：…」，不再另说「AI 做完了」（见「它在等你、做完了的提醒」）。AI 在对话里给自己设的定时、盯着的页面（`set_timer`、`watch_page`，见 [ai-setup.md](ai-setup.md)）也列在这里，标着「AI 自己设的」，「打开对话」到设它的那个对话，不能在表单里改。
 - **代码**：`src/retainnote/shell/dialogs/AutomationsDialog.tsx`、`src/retainnote/ai/automations/schedule-rules.ts`、`src/retainnote/ai/panel/Items.tsx`（`QuietAnswer`）
 - **测试**：`tests/e2e/automations.spec.ts`；`src/retainnote/server/ai/automations.test.mjs`；`src/retainnote/server/ai/timer-tools.test.mjs`

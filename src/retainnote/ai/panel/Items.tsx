@@ -564,7 +564,7 @@ export function itemProps(item: ConversationItem, items: ConversationItem[], asi
  * ways on: tried again where it broke (nothing said again), by another model, or the key and login looked at.
  */
 function Failed({ item, tried, last, goBack }: { item: Extract<ConversationItem, { kind: 'error' }>; tried?: string; last: boolean; goBack?: Said }) {
-	const { actions } = useItems();
+	const { actions, conversation } = useItems();
 	const needsCapabilityGrant = item.message.includes(t('没有有效授权'));
 	// Refused for what is in the conversation: trying again sends it again, so gone back to before it (another
 	// service may take it: 换个模型重试).
@@ -623,7 +623,7 @@ function Failed({ item, tried, last, goBack }: { item: Extract<ConversationItem,
 			) : (
 				<p className="ai-error">{item.message}</p>
 			)}
-			{last && (
+			{last && !conversation?.contextOverflow && (
 				<div className="ai-failed-actions">
 					{/* Put right in the settings (a key, money): that first. */}
 					{trouble?.settings && <SettingsFix />}

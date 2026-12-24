@@ -1,5 +1,5 @@
 import { t } from '@blog/i18n/index.mjs';
-import { TROUBLE_PATTERNS } from '@blog/agents/trouble-kinds.mjs';
+import { troubleKindOf } from '@blog/agents/trouble-kinds.mjs';
 
 /**
  * What went wrong with the AI, said so that someone who has never seen an API key knows what to do: a few kinds, each
@@ -24,9 +24,8 @@ export type Trouble = {
 };
 
 // The services' words: one list, the server's too (a 子 AI's failure told apart: delegation-manager.mjs).
-const KINDS = TROUBLE_PATTERNS as ReadonlyArray<readonly [TroubleKind, RegExp]>;
-
 const SAID: Record<TroubleKind, Omit<Trouble, 'kind'>> = {
+	'context-overflow': { title: t('上下文超出模型上限'), hint: t('原问题还在。请先检查已经完成的步骤和文件改动，再压缩对话或另开对话。'), settings: false },
 	'codex-session-conflict': { title: t('服务拒绝了 Codex 会话标识'), hint: t('点「重试」会在当前对话中重新连接 Codex，保留聊天记录。如果新的连接仍报错，可以换一个模型来源。'), settings: false },
 	'no-balance': { title: t('账户没钱了'), hint: t('到这家 AI 服务的网站充值；或者在「设置 › AI」里换一家。'), settings: true },
 	'no-key': { title: t('还没填这家 AI 的钥匙（API key）'), hint: t('在「设置 › AI」里填上。不想弄 key 的话，换成免费的 OpenCode，不用登录。'), settings: true },
@@ -39,8 +38,8 @@ const SAID: Record<TroubleKind, Omit<Trouble, 'kind'>> = {
 
 /** What went wrong, by the words it was said in; null when they are none of these (shown as they are). */
 export function troubleOf(message: string): Trouble | null {
-	const found = KINDS.find(([, words]) => words.test(message));
-	return found ? { kind: found[0], ...SAID[found[0]] } : null;
+	const kind = troubleKindOf(message);
+	return kind ? { kind, ...SAID[kind] } : null;
 }
 
 /** The card in 设置 › AI that sets up this AI (ModelsSettings' `data-settings-card`: it chooses that AI there), if it has one. */

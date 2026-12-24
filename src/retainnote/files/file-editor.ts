@@ -4,47 +4,159 @@ import { languages } from '@codemirror/language-data';
 import { Compartment, EditorState } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 
-import { retainnoteFileUrl } from '@blog/document/file-url.mjs';
 import { textFileLanguage } from '@blog/markdown/code-files/languages.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { openBlockSheet } from '@blog/ui/block-sheet.ts';
-import { openArticleFileInApp, uploadArticleFile } from '../api/client';
-import { drawFileHistory } from './file-history-view';
+import { articleFileSnapshot, externalEditors, openArticleFileInApp, restoreArticleFileVersion, saveArticleFile, uploadArticleFile } from '../api/article-files';
+import { RetainNoteApiError } from '../api/http';
+import { showToast } from '../common/toast';
+import { annotateFile } from '../ai/panel/file-annotation';
+import { drawFileHistory, versionText } from './file-history-view';
+import { fileLineBreaks, fileText, sameFileText } from './file-line-breaks';
+import { fileDraft, keepFileDraft, trackFileSave } from './file-editor-drafts';
+import { openExternalEditor, preferredEditor } from './file-open';
 import { fileSelection } from './file-selection';
 import { codeFileLanguageDescriptions } from '../editor/code-files';
 
-/** A file larger is shown, not edited (an editor of tens of MB is no use). */
-const LARGEST = 2 * 1024 * 1024;
+type EditorOptions = { slug: string; path: string; saved?(path: string): void; toast(message: string, error?: boolean): void; initial?: 'file' | 'history'; attachText(text: string): void };
+const errorText = (error: unknown) => error instanceof Error ? error.message : String(error);
 
-/**
- * A text file of the article (a script, an input, data) opened to read and change: a code editor over the page, its
- * language coloured; ⌘S or 保存 writes it back, and so does closing it with changes not saved (nothing is lost). Opened
- * from a code-file block (编辑, a double-click) and from the 文件 tab. `saved` is told once the file is written.
- */
-export function openFileEditor({ slug, path, saved, toast, initial, attachText }: { slug: string; path: string; saved?(path: string): void; toast(message: string, error?: boolean): void; initial?: 'file' | 'history'; attachText(text: string): void }): void {
+function button(label: string, run: () => void): HTMLButtonElement {
+	const control = document.createElement('button');
+	control.type = 'button';
+	control.className = 'block-sheet-action';
+	control.textContent = label;
+	control.addEventListener('click', run);
+	return control;
+}
+
+/** Like Kettu src/renderer/src/stores/files.ts, serialize saves against the
+ * exact bytes last acknowledged. Only a successful save may close a dirty
+ * editor, launch another app or proceed to a history restore. */
+export function openFileEditor(options: EditorOptions): void {
+	const { slug, path, saved, toast, initial, attachText } = options;
 	const name = path.split('/').pop() ?? path;
-	let view: EditorView | null = null;
-	/** The text as the file has it now (saved). */
-	let kept: string | null = null;
+	const key = 'retainnote.fileDraft.' + JSON.stringify([slug, path]);
 	const status = document.createElement('span');
 	status.className = 'file-editor-status';
-	const changed = () => view !== null && kept !== null && view.state.doc.toString() !== kept;
-	const say = () => {
-		status.textContent = kept === null ? '' : changed() ? t('有改动，⌘S 保存') : t('已保存');
-	};
+	const notice = document.createElement('div');
+	notice.className = 'file-editor-conflict';
+	notice.hidden = true;
+	const lock = new Compartment();
+	let view: EditorView | null = null;
+	let kept: EditorState | null = null;
+	let revision = '';
+	let bom = '';
+	let pending: Promise<void> | null = null;
+	let restoring = false;
+	let discarded = false;
+	let reread: { text: string; revision: string } | null = null;
 
-	async function save(): Promise<void> {
-		if (!view || !changed()) return;
-		const text = view.state.doc.toString();
-		const folder = path.split('/').slice(0, -1).join('/');
-		await uploadArticleFile(slug, folder, new File([text], name, { type: 'text/plain' }), { replace: true }).then(
-			() => {
-				kept = text;
-				say();
+	const changed = () => !!view && (!kept || !sameFileText(view.state, kept));
+	const say = () => {
+		status.textContent = pending ? t('正在保存…') : !view ? '' : changed() ? t('有改动，⌘S 保存') : t('已保存');
+	};
+	const draft = () => ({ text: bom + fileText(view!.state), revision });
+
+	function save(): Promise<void> {
+		if (!view || (!changed() && !pending)) return Promise.resolve();
+		const state = view.state;
+		const write = (pending ?? Promise.resolve()).then(async () => {
+			if (!kept || !sameFileText(state, kept)) {
+				const result = await saveArticleFile(slug, path, bom + fileText(state), revision);
+				revision = result.revision;
+				kept = state;
 				saved?.(path);
-			},
-			(error: unknown) => toast(error instanceof Error ? error.message : t('没能保存 {path}', { path }), true),
+			}
+			if (pending === write) {
+				keepFileDraft(key, null);
+				notice.hidden = true;
+			}
+		}).finally(() => {
+			if (pending === write) pending = null;
+			say();
+		});
+		pending = write;
+		trackFileSave(key, write);
+		say();
+		return write;
+	}
+
+	function failed(error: unknown): void {
+		if (!sheet.isOpen() || !view) {
+			if (!sheet.isOpen()) showToast(t('{path} 没能保存，已留下草稿', { path }), { error: true, action: { label: t('查看草稿'), run: () => openFileEditor({ ...options, initial: 'file' }) } });
+			else toast(errorText(error), true);
+			return;
+		}
+		if (changed()) keepFileDraft(key, draft());
+		const conflict = error instanceof RetainNoteApiError && error.status === 409;
+		showProblem(conflict ? t('磁盘上的文件已改动或删除，未覆盖。草稿仍在。') : errorText(error));
+	}
+
+	function showProblem(message: string): void {
+		sheet.select('file');
+		const label = document.createElement('span');
+		label.setAttribute('role', 'alert');
+		label.textContent = message;
+		const controls = document.createElement('div');
+		const comparison = document.createElement('div');
+		controls.append(
+			label,
+			button(t('比较磁盘版本'), () => {
+				void readDisk().then(({ text }) => {
+					if (!view) return;
+					comparison.replaceChildren(t('磁盘版本（标出与草稿不同的内容）'), versionText(text, draft().text));
+				}).catch((error) => { comparison.textContent = errorText(error); });
+			}),
+			button(t('重新读取'), () => {
+				if (pending || restoring || (changed() && !window.confirm(t('放弃草稿，重新读取磁盘上的文件？')))) return;
+				const current = view?.state;
+				void readDisk().then((snapshot) => {
+					if (!view || !current || !sameFileText(current, view.state) || pending || restoring) return;
+					reread = snapshot;
+					keepFileDraft(key, null);
+					sheet.redraw('file');
+				}).catch((error) => { comparison.textContent = errorText(error); });
+			}),
+			button(t('另存副本'), () => {
+				if (!view || pending || restoring) return;
+				const state = view.state;
+				const suffix = name.lastIndexOf('.');
+				const copy = suffix > 0 ? name.slice(0, suffix) + '-copy' + name.slice(suffix) : name + '-copy';
+				void uploadArticleFile(slug, 'assets', new File([draft().text], copy)).then(({ path: placed }) => {
+					saved?.(placed);
+					toast(t('副本已保存到 {path}', { path: placed }));
+					if (!view || !sameFileText(state, view.state) || pending) return;
+					keepFileDraft(key, null);
+					discarded = true;
+					sheet.close();
+				}).catch((error) => { comparison.textContent = errorText(error); });
+			}),
+			button(t('关闭并保留草稿'), () => {
+				if (!view || pending || restoring) return;
+				keepFileDraft(key, changed() ? draft() : null);
+				discarded = true;
+				sheet.close();
+			}),
 		);
+		notice.replaceChildren(controls, comparison);
+		notice.hidden = false;
+	}
+
+	async function restore(id: string, expected: string) {
+		if (restoring) throw new Error(t('正在恢复，请稍候'));
+		restoring = true;
+		view?.dispatch({ effects: lock.reconfigure(EditorState.readOnly.of(true)) });
+		try {
+			if (!view && await fileDraft(key)) throw new Error(t('请先在文件标签中检查未保存的草稿'));
+			const modified = changed() || !!pending;
+			await save().catch((error) => { failed(error); throw error; });
+			if (!sheet.isOpen()) throw new Error(t('已关闭，取消恢复'));
+			await restoreArticleFileVersion(slug, id, path, modified ? revision : expected);
+		} finally {
+			restoring = false;
+			view?.dispatch({ effects: lock.reconfigure([]) });
+		}
 	}
 
 	const sheet = openBlockSheet({
@@ -63,10 +175,15 @@ export function openFileEditor({ slug, path, saved, toast, initial, attachText }
 					panel.append(note);
 					void read(panel, note);
 					return () => {
-						// Closed with changes: written, not lost.
-						if (changed()) void save();
+						// A replacement bypasses beforeClose. Snapshot before destroying the view.
+						if (!sheet.isOpen() && !discarded && view && (changed() || pending)) {
+							keepFileDraft(key, draft());
+							void save().catch(failed);
+						}
 						view?.destroy();
 						view = null;
+						kept = null;
+						notice.hidden = true;
 					};
 				},
 			},
@@ -74,31 +191,40 @@ export function openFileEditor({ slug, path, saved, toast, initial, attachText }
 				key: 'history',
 				label: t('历史版本'),
 				wide: true,
-				draw: (panel) =>
-					drawFileHistory(panel, {
-						slug,
-						path,
-						toast,
-						// What is not saved yet is saved first: kept in the history too when the version comes over it.
-						before: save,
-						restored() {
-							saved?.(path);
-							void reload();
-						},
-					}),
+				draw: (panel) => drawFileHistory(panel, {
+					slug, path, toast, restore,
+					restored() {
+						saved?.(path);
+						sheet.redraw('file');
+					},
+				}),
 			},
 		],
 		initial,
+		beforeClose() {
+			if (restoring) return false;
+			if (discarded) return true;
+			if (!pending && !changed()) {
+				if (view) keepFileDraft(key, null);
+				return true;
+			}
+			void save().then(() => sheet.close()).catch(failed);
+			return false;
+		},
 		onClose: () => window.removeEventListener('keydown', escape, true),
 		actions: [
-			// The file in its own program (VS Code, say): saved first, so that it opens as it is here.
-			{ label: t('用默认程序打开'), run: () => void save().then(() => openArticleFileInApp(slug, path)).catch((error: unknown) => toast(error instanceof Error ? error.message : String(error), true)) },
-			{ label: t('保存'), title: '⌘S', primary: true, run: () => void save() },
+			{ label: t('用默认程序打开'), run: () => launch(() => openArticleFileInApp(slug, path)) },
+			{ label: t('保存'), title: '⌘S', primary: true, run: () => void save().catch(failed) },
 		],
 	});
 
-	// Esc closes it, heard before anything else on the page (some of which take Esc for their own, and then the
-	// dialog would not close); the editor's own first: a completion or the search open is closed by it.
+	function launch(action: () => Promise<unknown>) {
+		if (restoring) return;
+		void save().then(() => {
+			if (sheet.isOpen() && !changed()) void action().catch((error) => toast(errorText(error), true));
+		}, failed);
+	}
+
 	function escape(event: KeyboardEvent): void {
 		if (event.key !== 'Escape' || event.isComposing) return;
 		if (view?.dom.querySelector('.cm-tooltip-autocomplete, .cm-search')) return;
@@ -108,37 +234,28 @@ export function openFileEditor({ slug, path, saved, toast, initial, attachText }
 	}
 	window.addEventListener('keydown', escape, true);
 
-	/** The file as it is on disk now (a version brought back over it), in the editor. */
-	async function reload(): Promise<void> {
-		const response = await fetch(retainnoteFileUrl(slug, path), { cache: 'no-store' }).catch(() => null);
-		if (!response?.ok || !view) return;
-		const text = await response.text();
-		kept = text.replace(/\r\n?/gu, '\n');
-		view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } });
-		say();
+	async function readDisk() {
+		const { text, revision } = await articleFileSnapshot(slug, path);
+		if (text === null) throw new Error(t('{path} 不是 UTF-8 文本，请用外部编辑器打开', { path }));
+		return { text, revision };
 	}
 
 	async function read(panel: HTMLElement, note: HTMLElement): Promise<void> {
-		let text: string;
+		const recovered = await fileDraft(key);
+		let snapshot;
 		try {
-			const response = await fetch(retainnoteFileUrl(slug, path), { cache: 'no-store' });
-			if (!response.ok) throw new Error(t('读不到 {path}', { path }));
-			const size = Number(response.headers.get('content-length') ?? 0);
-			if (size > LARGEST) {
-				note.textContent = t('{path} 太大（{size} MB），不在这里编辑', { path, size: (size / 1048576).toFixed(1) });
-				return;
-			}
-			text = await response.text();
+			snapshot = recovered ?? reread ?? await readDisk();
+			reread = null;
 		} catch (error) {
-			note.textContent = error instanceof Error ? error.message : String(error);
+			note.textContent = errorText(error);
 			return;
 		}
-		if (text.includes('\0')) {
-			note.textContent = t('{path} 不是文本文件', { path });
-			return;
-		}
-		if (!sheet.isOpen()) return;
+		if (!sheet.isOpen() || !note.isConnected) return;
+		revision = snapshot.revision;
+		bom = snapshot.text.startsWith('\ufeff') ? '\ufeff' : '';
+		const text = snapshot.text.slice(bom.length);
 		note.remove();
+		panel.append(notice);
 		const language = new Compartment();
 		const bar = document.createElement('div');
 		bar.className = 'file-editor-selection';
@@ -165,13 +282,31 @@ export function openFileEditor({ slug, path, saved, toast, initial, attachText }
 				hint.textContent = t('已附到 AI 草稿。关闭编辑器后可继续提问。');
 			}
 		});
-		bar.append(hint, ask);
+		const annotate = button(t('批注'), () => {
+			if (!view || !sheet.isOpen()) return;
+			const { doc, selection } = view.state;
+			let { from, to } = selection.main;
+			const raw = doc.sliceString(from, to);
+			if (!raw.trim()) return;
+			from += raw.match(/^\n*/u)![0].length;
+			to -= raw.match(/\n*$/u)![0].length;
+			const first = doc.lineAt(from);
+			const last = doc.lineAt(to - 1);
+			const dirty = changed();
+			annotateFile({ slug, path, from: first.number, to: last.number, text: doc.sliceString(from, to), dirty,
+				prefix: doc.sliceString(first.from, from), suffix: doc.sliceString(to, last.to) });
+			if (!dirty) sheet.close();
+			else hint.textContent = t('已添加批注，草稿仍未保存');
+		});
+		bar.append(hint, annotate, ask);
 		view = new EditorView({
 			parent: panel,
 			state: EditorState.create({
 				doc: text,
 				extensions: [
-					keymap.of([{ key: 'Mod-s', preventDefault: true, run: () => (void save(), true) }]),
+					keymap.of([{ key: 'Mod-s', preventDefault: true, run: () => (void save().catch(failed), true) }]),
+					fileLineBreaks(text),
+					lock.of(restoring ? EditorState.readOnly.of(true) : []),
 					basicSetup,
 					language.of([]),
 					EditorView.updateListener.of((update) => {
@@ -185,18 +320,27 @@ export function openFileEditor({ slug, path, saved, toast, initial, attachText }
 				],
 			}),
 		});
-		// Compare with CodeMirror's normalized line breaks. Closing after a quote must
-		// leave an untouched CRLF file byte-for-byte as it was.
-		kept = view.state.doc.toString();
+		kept = recovered ? null : view.state;
+		if (recovered) showProblem(t('有未保存的草稿，请比较磁盘版本后再保存。'));
 		panel.append(bar);
 		say();
 		view.focus();
 		// Its language's colours, once loaded (Python, Fortran, a Gaussian input…).
 		const described = LanguageDescription.matchFilename([...codeFileLanguageDescriptions, ...languages], name) ?? LanguageDescription.matchLanguageName([...codeFileLanguageDescriptions, ...languages], textFileLanguage(path) ?? '', true);
 		const support = await described?.load().catch(() => null);
-		if (support && view) view.dispatch({ effects: language.reconfigure(support) });
+		if (support && view && bar.isConnected) view.dispatch({ effects: language.reconfigure(support) });
 	}
 
-	// Whether it is saved, beside 保存.
+	status.setAttribute('role', 'status');
 	document.querySelector('.block-sheet-actions')?.prepend(status);
+	void externalEditors().then((list) => {
+		if (!sheet.isOpen() || !list.length) return;
+		const picker = document.createElement('select');
+		picker.className = 'block-sheet-action';
+		picker.setAttribute('aria-label', t('外部编辑器'));
+		for (const { name, id } of list) picker.append(new Option(name, id));
+		picker.value = preferredEditor(list)!.id;
+		const open = button(t('外部打开'), () => launch(() => openExternalEditor(slug, path, picker.value)));
+		status.after(picker, open);
+	}).catch(() => {});
 }

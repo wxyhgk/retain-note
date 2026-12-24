@@ -7,6 +7,7 @@ import test from 'node:test';
 
 import { AgentSessions, titleFrom } from '../agent-sessions.mjs';
 import { AgentSession } from '../agent-session.mjs';
+import { contextOverflowError, troubleKindOf } from '../trouble-kinds.mjs';
 import { ChatStore } from '../chat-store.mjs';
 import { TurnCheckpoints } from '../turn-checkpoints.mjs';
 
@@ -238,6 +239,62 @@ test('failed model switch pauses the server queue until explicit delivery', asyn
 	assert.equal(await session.resumeQueuedPrompts(), true);
 	await until((current) => current.state === 'idle' && !current.queuedPrompts.length);
 	assert.equal(session.summary().modelSwitchFailed, undefined);
+});
+
+test('context exhaustion excludes attachment and throughput limits, even if they mention tokens', () => {
+	for (const error of ['413 attachment too large: too many tokens', '429 too many tokens', 'too many tokens per minute', 'inline media limit', '图片过大', '模型限流']) {
+		assert.equal(contextOverflowError(error), false, error);
+	}
+	assert.equal(contextOverflowError('failed', { data: { codexErrorInfo: 'ContextWindowExceeded' } }), true);
+	assert.equal(troubleKindOf('上下文长度超过限制'), 'context-overflow');
+	assert.equal(troubleKindOf('429 rate limit'), 'rate');
+	assert.equal(troubleKindOf('prompt is too long'), 'context-overflow');
+});
+
+test('partial output then overflow keeps the question and holds queued work through failed and successful compaction', async (t) => {
+	const { session, until } = await conversation(t);
+	session.prompt('测试超出上下文');
+	const original = session.items[0].id;
+	session.queuePrompt('你好，下一条');
+	await until((current) => current.state === 'idle');
+	assert.equal(session.summary().contextOverflow, original);
+	assert.ok(session.items.some((entry) => entry.kind === 'message' && entry.text.includes('一部分')));
+	for (const command of ['/compact fail-test', '/compact']) {
+		session.prompt(command);
+		await until((current) => current.state === 'idle');
+		assert.equal(session.summary().contextOverflow, original);
+		assert.equal(session.queuedPrompts.length, 1);
+		assert.equal(session.record().queuePaused, true);
+		assert.equal(AgentSession.kept(session.record(), null).summary().contextOverflow, original);
+	}
+	assert.equal(await session.resumeQueuedPrompts(), true);
+	await until((current) => current.state === 'idle');
+	assert.equal(session.summary().contextOverflow, undefined);
+	assert.equal(session.queuedPrompts.length, 0);
+	assert.equal(session.items.filter((item) => item.kind === 'user' && item.text === '测试超出上下文').length, 1);
+});
+
+test('edited prompt validates the original version at acceptance and keeps history on invalid input', async (t) => {
+	const { sessions, session, until } = await conversation(t);
+	session.prompt('你好，第一轮');
+	await until((current) => current.state === 'idle');
+	const rewind = { item: session.items[0].id, tail: session.items.at(-1).id, version: session.historyVersion };
+	const before = session.items.map((item) => item.id);
+	session.prepareReplacement(rewind);
+	await sessions.wake(session, { agent });
+	await assert.rejects(sessions.replacePrompt(session, '  ', {}, {}, rewind), { statusCode: 400 });
+	assert.deepEqual(session.items.map((item) => item.id), before);
+	session.prompt('你好，另一个窗口');
+	await until((current) => current.state === 'idle');
+	assert.throws(() => session.prepareReplacement(rewind), { statusCode: 409 });
+	await assert.rejects(sessions.replacePrompt(session, '你好，过期版本', {}, {}, rewind), { statusCode: 409 });
+	assert.equal(session.items.filter((item) => item.kind === 'user').length, 2);
+	const fresh = { ...rewind, tail: session.items.at(-1).id, version: session.historyVersion };
+	session.prepareReplacement(fresh);
+	await sessions.wake(session, { agent });
+	await sessions.replacePrompt(session, '你好，改问', {}, {}, fresh);
+	await until((current) => current.state === 'idle');
+	assert.deepEqual(session.items.filter((item) => item.kind === 'user').map((item) => item.text), ['你好，改问']);
 });
 
 test('a busy conversation queues prompts by ID and sends them in order after the active turn', async (t) => {

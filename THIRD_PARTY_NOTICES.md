@@ -736,6 +736,18 @@ emoji 选择器用 npm 包 emoji-mart 5.6.0 和 @emoji-mart/data 1.2.1（<https:
 | 子任务改动提示、下轮模型、交叉复核 | `shared/workflow.ts`、`agent-host/sessions.ts`、`agent-host/workflow/{engine,picks}.ts` |
 | 发送回执、缓存命中率提示、终端查找 | `agent-host/sends.ts`、`shared/prompt-cache.ts`、`renderer/src/features/terminal/terminal-search.ts` |
 
+第二轮参考同一版 Kettu `712ca393`，对应关系和行为差异见[第二轮移植记录](docs/plans/kettu-next.md)。未引入 affectUI。
+
+| RetainNote 的功能 | Kettu 中对应的源文件（相对于 `src/`） |
+|---|---|
+| 附件版本核对、文本换行和外部编辑器 | `renderer/src/stores/files.ts`、`agent-host/files.ts`、`shared/editor-text.ts`、`renderer/src/features/files/code-editor-line-breaks.ts`、`renderer/src/features/files/open-in-editor-menu.tsx`、`main/editors.ts` |
+| 表格公式、展开与搜索、提问筛选 | `shared/markdown-table-math.ts`、`renderer/src/features/session/markdown/maths.ts`、`shared/markdown-table-columns.ts`、`renderer/src/features/session/outline/filter.ts` |
+| 多处批注与定位 | `shared/artifact-comments.ts`、`shared/artifact-document-anchors.ts`、`renderer/src/features/session/passage-range.ts`、`renderer/src/features/session/entries/reply-quote.ts`、`renderer/src/stores/file-reviews.ts` |
+| 恢复文字队列、分工、撤销改问、上下文溢出 | `agent-host/sessions.ts`、`agent-host/roles/format.ts`、`renderer/src/app/actions.ts`、`agent-host/context-overflow.ts` |
+| 运行时间预览、文件夹用量 | `shared/schedule.ts`、`renderer/src/features/usage/model.ts` |
+| 工作表内嵌图表 | `shared/xlsx-preview.ts`、`shared/xlsx-read.ts`、`shared/artifact-sheet.ts`、`renderer/src/features/files/sheet-viewer.tsx` |
+| 终端解析确认、命令标记与跳转 | `terminal-host/flow.ts`、`renderer/src/features/terminal/xterm-registry.ts`、`renderer/src/features/terminal/shell-integration.ts`、`shared/terminal-keys.ts` |
+
 ## OpenChamber
 
 <https://github.com/openchamber/openchamber>（2026-12-07 的 main，`90d5c41`），MIT License，Copyright (c) 2025 Bohdan Triapitsyn。AI 部分（左栏的对话列表、面板里的对话、输入框和上方的卡片、面板顶栏）照它的 `packages/ui/src/components/session`、`components/chat` 画（2026-12-08，作者：「前端的 AI 部分直接抄 … openchamber」）：搬它组件的结构、Tailwind 类（换成 RetainNote 的 CSS 和颜色）、交互和小的纯函数，数据仍是 RetainNote 自己的（`@blog/agent-protocol/conversation.ts`），没有搬它的 OpenCode 客户端、store 和服务器。图标是 lucide 里最接近的。旁边写着 `From OpenChamber: packages/ui/src/<路径>`。

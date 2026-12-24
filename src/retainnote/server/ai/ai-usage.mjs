@@ -60,8 +60,9 @@ export class AiUsage {
 	 * 2026-12-07: before, the 7 × 24 hours up to now), so that the sums are those of the trend's bars (UsageSettings.tsx),
 	 * which are days.
 	 * @param {string} range
+	 * @param {{folders: {id: string, name: string, parent: string | null}[], chats: Record<string, {folder?: string | null}>}} [library]
 	 */
-	async query(range) {
+	async query(range, library) {
 		if (!Object.hasOwn(RANGES, range)) throw Object.assign(new Error(t('用量的范围只能是 7d、30d、90d 或 all')), { statusCode: 400 });
 		await this.#writing;
 		const days = RANGES[range];
@@ -73,6 +74,19 @@ export class AiUsage {
 		const previous = before === null ? null : empty();
 		const models = new Map();
 		const agents = new Map();
+		// Kettu usage/model.ts projectRows, grouped by current conversation folder
+		// here. Read one snapshot for the range, never duplicate a child in its parent.
+		const folders = new Map();
+		const byId = new Map(library?.folders.map(folder => [folder.id, folder]));
+		function folderName(id) {
+			const path = [];
+			const seen = new Set();
+			for (let folder = byId.get(id); folder && !seen.has(folder.id); folder = byId.get(folder.parent)) {
+				seen.add(folder.id);
+				path.unshift(folder.name);
+			}
+			return path.join(' / ') || t('未分类');
+		}
 		const hours = Array.from({ length: 7 }, () => new Array(24).fill(0));
 		for (const line of await this.#lines()) {
 			const at = Date.parse(line.at);
@@ -85,13 +99,17 @@ export class AiUsage {
 			const agentName = line.agentName || line.agent || '?';
 			add(group(models, `${line.agent}\n${line.model ?? ''}`, { name: line.model || t('（没说模型）'), agent: agentName }), line);
 			add(group(agents, line.agent, { name: agentName }), line);
+			const placement = library?.chats[line.conversation]?.folder;
+			const folder = byId.has(placement) ? placement : null;
+			if (!folders.has(folder)) folders.set(folder, empty({ id: folder, name: folderName(folder) }));
+			add(folders.get(folder), line);
 			if (line.turn) {
 				const when = new Date(at);
 				hours[(when.getDay() + 6) % 7][when.getHours()] += 1;
 			}
 		}
 		const listed = (groups) => [...groups.values()].map(finish).sort((a, b) => b.tokens - a.tokens || b.turns - a.turns);
-		return { range, from: Number.isFinite(from) ? new Date(from).toISOString() : null, to: new Date(to).toISOString(), total: finish(total), previous: previous && finish(previous), models: listed(models), agents: listed(agents), hours };
+		return { range, from: Number.isFinite(from) ? new Date(from).toISOString() : null, to: new Date(to).toISOString(), total: finish(total), previous: previous && finish(previous), models: listed(models), agents: listed(agents), folders: listed(folders), hours };
 	}
 
 	/**

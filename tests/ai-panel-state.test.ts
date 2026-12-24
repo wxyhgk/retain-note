@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import type { AsideRecord, Conversation, ConversationEvent, ConversationItem } from '@blog/agent-protocol/conversation.ts';
 import type { ConversationApi } from '../src/retainnote/ai/panel/conversation-api.ts';
+import { annotations, saveAnnotations, stageAnnotations } from '../src/retainnote/ai/panel/annotations.ts';
 import { answerWords, formAnswer, ownWordsField } from '../src/retainnote/ai/panel/asked-list.ts';
 import { RetainNoteApiError } from '../src/retainnote/api/http.ts';
 import { createPanelState, organizeAsk, pageAbout, transcriptOf, turnAnswer, type AiPanelHost, type ModelChoice, type OrganizeStyle, type PageInfo, type PanelServices } from '../src/retainnote/ai/panel/panel-state.ts';
@@ -36,12 +37,11 @@ const aside = (id: string, item: string): AsideRecord => ({ id, item, selected: 
 type Call = [string, ...unknown[]];
 
 /** The panel made with stand-ins, the conversation `c1` (kept from before) followed once it is on screen. */
-async function shownPanel({ items = [] as ConversationItem[], answers = {} as Partial<ConversationApi>, rewind = 'files' as 'files' | 'talk' | null, organize = null as { style: OrganizeStyle; parent: string } | null, followed = true } = {}) {
+async function shownPanel({ items = [] as ConversationItem[], answers = {} as Partial<ConversationApi>, rewind = 'files' as 'files' | 'talk' | null, organize = null as { style: OrganizeStyle; parent: string } | null, followed = true, kept = new Map<string, string>([['retainnote.ai.conversation', 'c1']]) } = {}) {
 	const calls: Call[] = [];
 	const toasts: string[] = [];
 	/** The buttons in the toasts (打开), by the toast's words. */
 	const toastActions = new Map<string, () => void>();
-	const kept = new Map<string, string>([['retainnote.ai.conversation', 'c1']]);
 	let listener: ((event: ConversationEvent) => void) | null = null;
 	const frames: Array<() => void> = [];
 	const timers = new Set<() => void>();
@@ -103,7 +103,7 @@ async function shownPanel({ items = [] as ConversationItem[], answers = {} as Pa
 		openMemory: record('openMemory', () => {}),
 		showMenu: record('showMenu', () => {}),
 		confirm: () => true,
-		storage: { get: (key) => kept.get(key) ?? null, set: (key, value) => void (value === null ? kept.delete(key) : kept.set(key, value)) },
+		storage: { keys: () => [...kept.keys()], get: (key) => kept.get(key) ?? null, set: (key, value) => void (value === null ? kept.delete(key) : kept.set(key, value)) },
 		nextFrame: (run) => void frames.push(run),
 		every(run) {
 			timers.add(run);
@@ -164,6 +164,34 @@ test('a restored draft retries the same upload and request even after switching 
 	await settled();
 	assert.ok(attempts[2]?.[3]?.requestId);
 	assert.notEqual(attempts[2]?.[3]?.requestId, attempts[0]?.[3]?.requestId);
+});
+
+test('a failed merged question preserves its annotations, the same request clears only its snapshot', async () => {
+	const ids: string[] = [];
+	const panel = await shownPanel({ answers: {
+		async tellConversation(_chat, _text, _context, options) {
+			ids.push(options!.requestId!);
+			if (ids.length === 1) throw new Error('lost response');
+		},
+	} });
+	const source = { slug: 'paper', path: 'assets/calc.py', from: 4, to: 4, dirty: false, text: 't = 0' };
+	await panel.panel.annotateFile(source);
+	const list = () => annotations('c1').get().list;
+	const merged = stageAnnotations(list().map(entry => ({ ...entry, question: '单位是什么？' })), '检查脚本');
+	saveAnnotations('c1', merged.list);
+	panel.actions.type(merged.draft);
+	panel.actions.submit();
+	await settled();
+	assert.equal(panel.state().draft, merged.draft);
+	assert.equal(list()[0]?.question, '单位是什么？');
+	await panel.panel.annotateFile({ ...source, slug: 'other' });
+	panel.actions.submit();
+	await settled();
+	assert.equal(ids.length, 2);
+	assert.equal(ids[0], ids[1]);
+	assert.equal(list().length, 1);
+	assert.deepEqual(list()[0]?.source, { ...source, kind: 'file', slug: 'other' });
+	saveAnnotations('c1', []);
 });
 
 test('editing a failed send starts a new request', async () => {
@@ -251,6 +279,52 @@ test('while it works: Enter is words in between (steer), ⌘Enter is queued and 
 	assert.deepEqual(panel.state().queued, []);
 	const [, id, text, context] = panel.named('tellConversation')[1]!;
 	assert.deepEqual([id, text, context], ['c1', '然后加个图', {}]);
+});
+
+test('panel outbox: two windows recover text in order, wait for consent and submit the same request only once', async () => {
+	const a = await shownPanel();
+	a.tell({ type: 'session', session: conversation('running') });
+	for (const text of ['one', 'two']) {
+		a.actions.type(text);
+		a.actions.submit(true);
+	}
+	const original = a.state().queued.map((row) => row.id);
+	const b = await shownPanel({ kept: a.kept });
+	const c = await shownPanel({ kept: a.kept });
+	assert.deepEqual(b.state().queued.map((row) => row.id), original);
+	assert.equal(c.state().queueHeld, true);
+	assert.equal(c.named('tellConversation').length, 0);
+	b.actions.releaseQueue();
+	c.actions.releaseQueue();
+	await settled();
+	assert.equal(sendId(b), original[0]);
+	assert.equal(c.named('tellConversation').length, 0);
+	b.tell({ type: 'session', session: conversation('running') });
+	b.tell({ type: 'session', session: conversation('idle') });
+	await settled();
+	assert.equal(sendId(b, 1), original[1]);
+	assert.deepEqual((await shownPanel({ kept: a.kept })).state().queued, []);
+});
+
+test('unknown delivery never drains automatically and an explicitly confirmed retry reuses its request ID', async () => {
+	const p = await shownPanel({ answers: { tellConversation: async () => { throw new Error('no receipt'); } } });
+	p.tell({ type: 'session', session: conversation('running') });
+	p.actions.type('preserve me');
+	p.actions.submit(true);
+	const id = p.state().queued[0]!.id;
+	p.tell({ type: 'session', session: conversation('idle') });
+	await settled();
+	assert.equal(p.state().queued[0]?.claim?.action, 'prompt');
+	assert.equal(p.state().draft, '');
+	const next = await shownPanel({ kept: p.kept });
+	next.tell({ type: 'session', session: conversation('running') });
+	next.tell({ type: 'session', session: conversation('idle') });
+	await settled();
+	assert.equal(next.named('tellConversation').length, 0);
+	next.actions.releaseQueue();
+	await settled();
+	assert.equal(sendId(next), id);
+	assert.equal(next.state().queued.length, 0);
 });
 
 test('queued words and an undo belong to the conversation that queued them', async () => {
@@ -436,11 +510,95 @@ test('回到这里 and 撤销 with files of the conversation’s own folder: ask
 	assert.deepEqual(panel.toasts.at(-1), '有 1 个文件放不回去：对话文件夹/out/r.txt');
 });
 
-test('回到这里, only what was said: the files stay', async () => {
+test('回到这里, only what was said: previews are reversible, the original draft survives acceptance', async () => {
 	const panel = await shownPanel({ items: turnWithChanges, rewind: 'talk' });
+	panel.actions.type('unsent draft');
 	panel.actions.rewind('u2');
 	await settled();
-	assert.deepEqual(panel.named('rewindConversation'), [['rewindConversation', 'c1', 'u2', false]]);
+	assert.deepEqual(panel.named('rewindConversation'), []);
+	assert.equal(panel.state().draft, '再改');
+	assert.equal(panel.state().items.length, turnWithChanges.length);
+	panel.actions.cancelRewind();
+	assert.equal(panel.state().draft, 'unsent draft');
+	panel.tell({ type: 'session', session: conversation('idle', { historyVersion: 'v1' }) });
+	panel.actions.rewind('u1');
+	await settled();
+	panel.actions.type('edited');
+	panel.actions.submit();
+	await settled();
+	assert.deepEqual((panel.named('tellConversation')[0]![4] as any).rewind, { item: 'u1', version: 'v1', tail: 'u2' });
+	assert.equal(panel.state().rewinding, null);
+	assert.equal(panel.state().draft, 'unsent draft');
+});
+
+test('a rejected edit leaves the preview intact and cancellation restores the original draft', async () => {
+	const panel = await shownPanel({ items: turnWithChanges, rewind: 'talk', answers: {
+		tellConversation: async () => { throw new Error('conflict'); },
+	} });
+	panel.actions.type('original draft');
+	panel.actions.rewind('u1');
+	await settled();
+	panel.actions.type('my edit');
+	panel.actions.submit();
+	await settled();
+	assert.equal(panel.state().draft, 'my edit');
+	assert.ok(panel.state().rewinding);
+	panel.actions.cancelRewind();
+	assert.equal(panel.state().draft, 'original draft');
+});
+
+test('leaving an unsubmitted rewind restores the ordinary draft without touching the transcript', async () => {
+	const p = await shownPanel({ items: turnWithChanges, rewind: 'talk' });
+	p.actions.type('ordinary');
+	p.actions.rewind('u2');
+	await settled();
+	p.actions.type('replacement');
+	const other = conversation('idle', { id: 'b' });
+	await p.panel.open(other.id, { entry: other });
+	p.tell({ type: 'all', session: other, items: [] });
+	await p.panel.open('c1', { entry: conversation() });
+	p.tell({ type: 'all', session: conversation(), items: turnWithChanges });
+	assert.equal(p.state().draft, 'ordinary');
+	assert.equal(p.state().rewinding, null);
+	assert.equal(p.named('rewindConversation').length, 0);
+	assert.equal(p.named('tellConversation').length, 0);
+});
+
+test('a cancellation in a second window also pauses delivery in the originating panel', async () => {
+	const p = await shownPanel({ items: [said('u1', 'first')] });
+	p.tell({ type: 'session', session: conversation('running') });
+	p.actions.type('after');
+	p.actions.submit(true);
+	p.tell({ type: 'item', item: { kind: 'user', id: 'u1', text: 'first', turn: { startedAt: 1, ended: 'stopped' } } });
+	p.tell({ type: 'session', session: conversation('idle') });
+	await settled();
+	assert.equal(p.state().queueHeld, true);
+	assert.equal(p.named('tellConversation').length, 0);
+});
+
+test('a model role stays with the same request when the primary send is retried', async () => {
+	const messages: string[] = [];
+	const children: Parameters<ConversationApi['delegateTo']>[] = [];
+	const p = await shownPanel({ answers: {
+		async tellConversation(_chat, _text, _context, options) {
+			messages.push(options!.requestId!);
+			if (messages.length === 1) throw new Error('lost reply');
+		},
+		async delegateTo(...args) { children.push(args); return { delegations: [] }; },
+	} });
+	p.actions.toggleAlso({ agent: 'claude', name: 'Claude' });
+	p.actions.alsoRole(0, 'units only');
+	p.actions.alsoModel({ agent: 'claude', name: 'Claude', model: 'small' });
+	p.actions.type('question');
+	p.actions.submit();
+	await settled();
+	assert.equal(p.state().alsoAsk[0]?.role, 'units only');
+	p.actions.submit();
+	await settled();
+	assert.equal(messages.length, 2);
+	assert.equal(messages[0], messages[1]);
+	assert.equal(children[0]?.[1][0]?.role, 'units only');
+	assert.equal(children[0]?.[3]?.readOnly, true);
 });
 
 test('回到这里, cancelled: nothing gone back', async () => {

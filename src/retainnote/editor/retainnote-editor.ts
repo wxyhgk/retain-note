@@ -37,6 +37,7 @@ import type { FileClick } from '../files/file-open';
 import { openFileLinks } from './file-links';
 import { DATABASE_TYPE, databasePlugins } from './database/database-block';
 import { findPlugins } from './find-in-article';
+import { annotationPositions } from './annotation-positions';
 import { canSaveAsFile, codeFileLanguageDescriptions, codeFilePath, codeFilePreview, observeCodeFiles, redrawCodeFiles, saveCodeBlockAsFile } from './code-files';
 import type { HastElement } from '@blog/markdown/code-files/render.mjs';
 import { blockwiseMarkdown } from './blockwise-markdown';
@@ -927,6 +928,7 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 		crepe.editor.use(databasePlugins);
 		// ⌘F in the article: the places found marked (find-in-article.ts).
 		crepe.editor.use(findPlugins());
+		if (!readonly) crepe.editor.use(annotationPositions);
 		// Ahead of the other pastes: blocks from another page bring its files first.
 		crepe.editor.use(pasteFilesPlugin(host.files));
 		crepe.editor.use(smartPastePlugins({ articleTitle: (slug) => host.articleTitle(slug), links: () => links }));

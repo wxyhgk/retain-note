@@ -193,6 +193,15 @@ export function UsageSettings() {
 						column={t('模型')}
 						rows={shown.models.map((each) => ({ key: `${each.agent}/${each.name}`, name: each.name, note: each.agent, total: each }))}
 					/>
+					{shown.folders && (
+						<UsageTable
+							id="usage-folders"
+							title={t('按对话文件夹')}
+							hint={t('按当前文件夹统计。移动对话后，过去的用量也会归到新位置。')}
+							column={t('文件夹')}
+							rows={shown.folders.map(each => ({ key: each.id ?? '', name: each.name, note: t('{count} 个对话', { count: each.conversations }), total: each }))}
+						/>
+					)}
 					<UsageTable id="usage-agents" title={t('按 AI')} column="AI" rows={shown.agents.map((each) => ({ key: each.name, name: each.name, note: '', total: each }))} />
 				</>
 			)}
@@ -223,10 +232,11 @@ function Choice<T extends string>({ label, name, choices, chosen, onChoose }: { 
 	);
 }
 
-function UsageTable({ id, title, column, rows }: { id: string; title: string; column: string; rows: Array<{ key: string; name: string; note: string; total: UsageTotal }> }) {
+function UsageTable({ id, title, hint, column, rows }: { id: string; title: string; hint?: string; column: string; rows: Array<{ key: string; name: string; note: string; total: UsageTotal }> }) {
 	return (
 		<section className="flex flex-col gap-2">
 			<h3 className="text-(length:--retainnote-fs-ui) font-medium text-foreground">{title}</h3>
+			{hint && <p className="text-(length:--retainnote-fs-caption) text-muted-foreground">{hint}</p>}
 			{rows.length ? (
 				<table id={id} className="w-full table-fixed border-collapse text-(length:--retainnote-fs-ui)">
 					<thead>

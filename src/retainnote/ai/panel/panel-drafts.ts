@@ -40,11 +40,13 @@ export function keepDrafts(store: Store<PanelState>) {
 		last = { ...last, draft: text };
 		if (text.trim() || more(last)) kept.set(id, last);
 		else kept.delete(id);
-		store.set({ draft: text });
+		if (!store.get().rewinding) store.set({ draft: text });
 	});
 
 	const stopFollowing = store.subscribe(() => {
 		const state = store.get();
+		// A reversible edit is a separate preview. Never sync it over the author's ordinary draft.
+		if (state.rewinding) return;
 		const next = state.conversation?.id ?? null;
 		if (next !== key) {
 			const was = key;
@@ -93,5 +95,5 @@ export function keepDrafts(store: Store<PanelState>) {
 		stopTaking();
 		stopFollowing();
 	}
-	return Object.assign(stop, { restore });
+	return Object.assign(stop, { restore, current: () => last });
 }

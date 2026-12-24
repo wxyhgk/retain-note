@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { ArrowDown } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
 import { BusyDots } from './activity/rail-icon';
+import { filterPrompts, markedParts, queryWords } from './answer-filter';
 
 /** What the author said, as the navigator lists it: its row in the conversation, its id, its words. */
 export type RailMark = { index: number; id: string; text: string };
@@ -17,7 +18,6 @@ export type RailMark = { index: number; id: string; text: string };
  * list shuts it a moment after (not while it has the keys). RetainNote's ⌘⌥[ ⌘⌥] go on going a thing said back and on.
  */
 
-const PREVIEW_MAX_CHARS = 160;
 const INDICATOR_TICKS = 5;
 const PANEL_SHOW_DELAY_MS = 120;
 const PANEL_HIDE_DELAY_MS = 160;
@@ -27,12 +27,9 @@ const resolveIndicatorTick = (index: number, total: number, ticks: number): numb
 	return Math.round((index / (total - 1)) * (ticks - 1));
 };
 
-/** Its first line, at most so long. */
-const previewOf = (text: string): string => {
-	const line = text.trim().split('\n').find((each) => each.trim()) ?? '';
-	const characters = [...line.trim()];
-	return characters.length > PREVIEW_MAX_CHARS ? `${characters.slice(0, PREVIEW_MAX_CHARS).join('')}…` : characters.join('');
-};
+function matches(text: string, words: string[]) {
+	return markedParts(text, words).map((part, i) => part.hit ? <mark key={i}>{part.text}</mark> : part.text);
+}
 
 const rowId = (id: string) => `ai-rail-row-${id}`;
 
@@ -42,8 +39,14 @@ export function PromptNavigatorRail({ marks, at, onGo }: { marks: RailMark[]; at
 	const [keysOpen, setKeysOpen] = useState(false);
 	const [highlighted, setHighlighted] = useState<number | null>(null);
 	const open = hoverOpen || keysOpen;
+	const [query, setQuery] = useState('');
+	const filter = useRef<HTMLInputElement>(null);
+	const words = useMemo(() => queryWords(query), [query]);
+	const results = useMemo(() => open ? filterPrompts(marks, words) : [], [open, marks, words]);
 	const activeIndex = marks.findIndex((mark) => mark.id === at);
 	const currentIndex = activeIndex >= 0 ? activeIndex : marks.length - 1;
+	const selected = Math.min(highlighted ?? (words.length ? 0 : currentIndex), results.length - 1);
+	useEffect(() => { if (!open) setQuery(''); }, [open]);
 
 	const currentRef = useRef(currentIndex);
 	currentRef.current = currentIndex;
@@ -90,20 +93,20 @@ export function PromptNavigatorRail({ marks, at, onGo }: { marks: RailMark[]; at
 
 	const select = useCallback(
 		(index: number) => {
-			const mark = marks[index];
+			const mark = results[index]?.mark;
 			if (!mark) return;
 			onGo(mark);
 			// Gone: not opened again by the pointer still resting on the corner, until it leaves.
 			suppressHover.current = true;
 			close();
 		},
-		[close, marks, onGo],
+		[close, results, onGo],
 	);
 
 	// Opened by a click (or the keys): the keys the list's, where one is under them (OpenChamber's keyboard-opened panel).
 	useEffect(() => {
 		if (!keysOpen) return;
-		listRef.current?.focus({ preventScroll: true });
+		filter.current?.focus({ preventScroll: true });
 		setHighlighted((index) => index ?? currentRef.current);
 	}, [keysOpen]);
 
@@ -118,49 +121,61 @@ export function PromptNavigatorRail({ marks, at, onGo }: { marks: RailMark[]; at
 
 	const moveHighlight = useCallback(
 		(index: number) => {
-			const next = Math.max(0, Math.min(marks.length - 1, index));
+			const next = Math.max(0, Math.min(results.length - 1, index));
 			setHighlighted(next);
 			const list = listRef.current;
-			const mark = marks[next];
+			const mark = results[next]?.mark;
 			const row = list && mark ? list.querySelector<HTMLElement>(`#${CSS.escape(rowId(mark.id))}`) : null;
 			if (!list || !row) return;
 			// The list scrolled, not by scrollIntoView (which would scroll the conversation too).
 			if (row.offsetTop < list.scrollTop) list.scrollTop = row.offsetTop;
 			else if (row.offsetTop + row.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = row.offsetTop + row.offsetHeight - list.clientHeight;
 		},
-		[marks],
+		[results],
 	);
 
 	const keyDown = useCallback(
 		(event: KeyboardEvent<HTMLDivElement>) => {
-			if (!marks.length) return;
-			const current = highlighted ?? currentIndex;
+			if (event.nativeEvent.isComposing) return;
+			const current = selected;
 			if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
 				event.preventDefault();
 				moveHighlight(current + (event.key === 'ArrowUp' ? -1 : 1));
-			} else if (event.key === 'Home' || event.key === 'End') {
+			} else if (!query && (event.key === 'Home' || event.key === 'End')) {
 				event.preventDefault();
-				moveHighlight(event.key === 'Home' ? 0 : marks.length - 1);
-			} else if (event.key === 'Enter' || event.key === ' ') {
+				moveHighlight(event.key === 'Home' ? 0 : results.length - 1);
+			} else if (event.key === 'Enter' || (event.key === ' ' && event.target !== filter.current)) {
 				event.preventDefault();
 				select(current);
 			} else if (event.key === 'Escape') {
 				event.preventDefault();
+				event.stopPropagation();
 				close();
 				listRef.current?.blur();
 			}
 		},
-		[close, currentIndex, highlighted, marks.length, moveHighlight, select],
+		[close, selected, query, results.length, moveHighlight, select],
 	);
 
 	if (!marks.length) return null;
 	const tickCount = Math.min(marks.length, INDICATOR_TICKS);
 	const currentTick = resolveIndicatorTick(currentIndex, marks.length, tickCount);
-	const highlightedMark = highlighted !== null ? marks[highlighted] : undefined;
+	const highlightedMark = highlighted !== null ? results[selected]?.mark : undefined;
 	return (
 		<nav aria-label={t('跳到说过的话')} className="ai-rail oc-prompt-navigator" onMouseEnter={navEnter} onMouseLeave={navLeave}>
 			{open ? (
-				<div className="ai-rail-panel">
+				<div className="ai-rail-panel" onKeyDown={keyDown} onBlur={(event) => {
+					if (!event.currentTarget.contains(event.relatedTarget as Node | null) && keysOpen) close();
+				}}>
+					<input type="search" ref={filter} className="ai-rail-filter" value={query}
+						aria-label={t('筛选我的提问')} placeholder={t('筛选我的提问，空格分词')}
+						onFocus={() => { clearTimers(); setKeysOpen(true); }}
+						onChange={(event) => {
+							setQuery(event.currentTarget.value);
+							setHighlighted(0);
+							if (listRef.current) listRef.current.scrollTop = 0;
+						}} />
+					{!results.length && <span className="ai-rail-empty" role="status">{t('没有匹配的提问')}</span>}
 					<div
 						ref={listRef}
 						role="listbox"
@@ -168,33 +183,29 @@ export function PromptNavigatorRail({ marks, at, onGo }: { marks: RailMark[]; at
 						aria-label={t('跳到说过的话')}
 						aria-activedescendant={highlightedMark ? rowId(highlightedMark.id) : undefined}
 						className="ai-rail-list"
-						onKeyDown={keyDown}
-						onBlur={(event) => {
-							if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
-							if (keysOpen) close();
-						}}
 					>
-						{marks.map((mark, index) => {
-							const text = previewOf(mark.text) || t('（没有文字）');
-							const here = index === activeIndex;
+						{results.map(({ mark, index: original, title, snippet }, index) => {
+							const text = title || t('（没有文字）');
+							const here = original === activeIndex;
 							return (
 								<div
 									key={mark.id}
 									id={rowId(mark.id)}
 									role="option"
-									aria-selected={index === highlighted}
+									aria-selected={mark === highlightedMark}
 									aria-current={here ? 'true' : undefined}
-									data-prompt-index={index}
+									data-prompt-index={original}
 									data-mark={mark.id}
 									title={here ? t('当前：{text}', { text }) : text}
-									className={cn('ai-rail-mark', here && 'is-here', index === highlighted && 'is-highlighted')}
+									className={cn('ai-rail-mark', here && 'is-here', mark === highlightedMark && 'is-highlighted')}
 									onMouseMove={() => {
 										if (highlighted !== index) setHighlighted(index);
 									}}
 									onMouseDown={(event) => event.preventDefault()}
 									onClick={() => select(index)}
 								>
-									{text}
+									{matches(text, words)}
+									{snippet && <span className="ai-rail-snippet">{matches(snippet, words)}</span>}
 								</div>
 							);
 						})}

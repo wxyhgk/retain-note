@@ -296,12 +296,16 @@
 - **测试**：`tests/e2e/file-editor.spec.ts`、`tests/e2e/file-cards.spec.ts`
 
 ### 在弹窗里改文本文件
+- **外部编辑器**　在本机桌面端的「设置 → 打开文件」选择「用外部编辑器打开」，或在文本附件弹窗选择已检测到的编辑器并点「外部打开」。选择保存在本机。找不到上次的编辑器时会回退到可用选项。远程客户端不能枚举或启动本机编辑器。
+- **磁盘改动**　保存前校验打开时的文件版本。文件已被其他程序改写或删除时，保留当前窗口的草稿，可比较磁盘版本、重新读取或另存副本。恢复历史版本也会检查当前版本。草稿保存在 sessionStorage，不可用时仅保留在本页内存中。
+- **换行**　保留原有的 LF、CRLF、CR 和 UTF-8 BOM。新换行采用文件中最常见的格式，并列时用最早出现的格式。见 `files/file-line-breaks.ts` 和 `tests/file-line-breaks.test.ts`。
 - **选中问 AI**　选中脚本中的几行，点「选中问 AI」，把相对路径、行号和选区放入 AI 草稿。未保存的改动会标明，超过 6,000 字符会保留首尾并提示省略。可继续编辑草稿后手动发送。见 `files/file-selection.ts`。
 - **怎么用**：脚本、数据、文本（`.py`、`.json`、`.csv`……）在弹窗里看和改：行号、高亮、⌘F 搜索，⌘S 存回文件，有改动直接关掉也会保存；顶上有「用默认程序打开」。太大或不是文本的不在这里改。
 - **代码**：`src/retainnote/files/file-editor.ts`
 - **测试**：`tests/e2e/file-editor.spec.ts`
 
 ### 预览图片、PDF、表格、音视频、Office
+- **Excel 内嵌图表**　AI 面板工作表预览按锚点显示普通纵向柱形图、折线图和饼图。使用同一工作表连续区域里已保存的数值，随缩放变化。每个工作簿最多 24 张，每图最多 8 个系列、500 个数据点。跨表引用、组合图或缺少数据时提示，并保留原表格。见 `packages/office/sheet-charts.ts`、`ai/panel/SheetView.tsx` 和 `tests/sheet-charts.test.ts`。
 - **表格缩放**　AI 文件预览里的 Excel 和 CSV、TSV 表格可用按钮缩放到 70% 至 160%。聚焦表格后按 Ctrl 或 ⌘ 加滚轮可围绕鼠标指向的单元格缩放。各工作表分别保留位置和比例。见 `ai/panel/SheetView.tsx`、`packages/office/sheet-zoom.ts`。
 - **怎么用**：图片（适应窗口、100%、放大缩小）、PDF、音频视频、CSV/TSV 表格（「编辑文本」改它的字）、Word / PowerPoint / Excel 在弹窗里预览；压缩包这类看不了的用默认程序打开。
 - **代码**：`src/retainnote/files/file-preview.ts`、`src/retainnote/files/table-text.ts`
@@ -335,8 +339,10 @@
 - **测试**：`tests/e2e/layout.spec.ts`
 
 ### 终端
+- **按命令跳转**　Shell 发送 OSC 133 提示符标记后，工具栏会出现上下箭头。在终端中按 Ctrl+Shift+↑/↓ 或 ⌘↑/↓ 也能跳转。左边的短线用绿色、红色、灰色区分成功、失败和退出码未知，白色描边表示当前选中。最多保留 200 个标记。进入全屏程序的备用缓冲区时隐藏按钮，重开终端后清空。不会给 Shell 装脚本。见 `panels/terminal-commands.ts`。
+- **长日志**　页面在 xterm 解析后按字节确认。未确认量到 128 KiB 后主机暂停发送，降到 32 KiB 或以下时恢复。暂停时仍能输入、调尺寸或关闭。见 `panels/terminal.ts`、`tools/retainnote-terminal/src/main.rs` 和 `tests/e2e/kettu-ports.spec.ts`。
 - **查找**　点放大镜，或在终端聚焦时按 Ctrl+Shift+F、⌘F。支持中文宽字符与自动折行，按 Enter、Shift+Enter 前后跳转，Esc 回到终端。输出增加时会刷新匹配数。见 `panels/terminal-find.ts`。
-- **怎么用**：右栏「终端」是一个真正的 shell，可以开在仓库根目录、当前页面的文件夹或资料库里；里面有 `retainnote` 命令和 `RETAINNOTE_ARTICLE` 这些环境变量。shell 退出后按任意键重开；第一次用要先编译终端程序，约一分钟。中文照常打、照常显示：服务器从 launchd 起、没有 `LANG` 时，shell 也拿到 UTF-8 的区域（macOS 上 `en_US.UTF-8`），已经设好的不动。
+- **怎么用**：右栏「终端」是一个真正的 shell，可以开在仓库根目录、当前页面的文件夹或资料库里；里面有 `retainnote` 命令和 `RETAINNOTE_ARTICLE` 这些环境变量。shell 退出后按任意键重开；桌面安装包自带终端程序，开发环境首次使用时由 Cargo 编译。Windows 未指定 SHELL 时使用系统命令解释器。中文照常打、照常显示：服务器从 launchd 起、没有 `LANG` 时，shell 也拿到 UTF-8 的区域（macOS 上 `en_US.UTF-8`），已经设好的不动。
 - **代码**：`src/retainnote/panels/terminal.ts`、`src/retainnote/server/system/terminal-host.mjs`、`tools/retainnote-terminal/`
 - **测试**：`tests/e2e/terminal.spec.ts`；`src/retainnote/server/system/terminal-host.test.mjs`；`npm run test:terminal`
 

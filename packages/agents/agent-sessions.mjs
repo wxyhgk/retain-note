@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { addAbortListener } from 'node:events';
 import { realpath } from 'node:fs/promises';
 import { delimiter, resolve } from 'node:path';
@@ -67,6 +67,7 @@ export class AgentSessions {
 	#waking = new Map();
 	/** Conversations changed and not yet written: each one's timer. */
 	#saving = new Map();
+	#rewriting = new Set();
 	/** Conversations deleted: never written to chats/ again, whatever they say as they stop. */
 	#removed = new WeakSet();
 	/** The notes before and after each turn (turn-checkpoints.mjs); none: turns not kept. */
@@ -402,6 +403,7 @@ export class AgentSessions {
 			// One in memory is as it is now (written to chats/ a moment after each change).
 			const live = this.#sessions.get(record.id);
 			if (live && !ASLEEP.has(live.state)) continue;
+			if (live ? live.contextOverflow : record.contextOverflow) continue;
 			const items = live ? live.items : Array.isArray(record.items) ? record.items : [];
 			// Stopped by its usage limit: gone on with when it resets.
 			const last = items.at(-1);
@@ -648,14 +650,33 @@ export class AgentSessions {
 	async rewind(id, item, { files = false } = {}) {
 		const session = await this.find(id);
 		const done = await session.rewind(item, { files });
+		await this.#rewrite(session);
+		return done;
+	}
+
+	/** Prompt acceptance and the history check run together. Never report a rejected prompt after it has begun. */
+	async replacePrompt(session, text, where, with_, rewind) {
+		if (this.#rewriting.has(session)) throw Object.assign(new Error(t('正在更新对话，请稍候')), { statusCode: 409 });
+		session.prompt(text, where, { ...with_, rewind });
+		this.#rewriting.add(session);
+		try {
+			await this.#rewrite(session);
+		} catch {
+			session.addItem({ kind: 'error', id: randomUUID(), message: t('改问已发送，但对话页面没能更新，请检查磁盘空间') });
+		} finally {
+			this.#rewriting.delete(session);
+			if (session.state === 'idle' && this.store) this.#page(session);
+		}
+	}
+
+	async #rewrite(session) {
 		if (this.store && (session.madePage || session.pageThrough)) {
 			const through = session.pageThrough ? session.items.findIndex((entry) => entry.id === session.pageThrough) + 1 : 0;
 			const record = session.record();
 			await this.store.rewrite(record, session.items.slice(0, through));
-			await this.store.save(record);
+			await this.saveNow(session);
 			session.pageWrote(session.pageThrough);
 		}
-		return done;
 	}
 
 	/**
@@ -822,6 +843,7 @@ export class AgentSessions {
 	 * once whatever comes next); followers told once it is there.
 	 */
 	#page(session) {
+		if (this.#rewriting.has(session) || session.state === 'running' || session.state === 'starting') return;
 		const turn = session.unwritten();
 		if (!turn.length) return;
 		try {

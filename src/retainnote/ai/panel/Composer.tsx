@@ -10,6 +10,7 @@ import { EffortMenu, ModelMenu } from './ModelMenu';
 import { AgentMenu } from './AskAlso';
 import { recentPages } from '../../state/recent-pages';
 import { composerFocused } from '../../common/chat-drafts';
+import { AnnotateSelection, Annotations } from './AnnotationList';
 import { createPromptEditor, inputBlocksThere, type PromptCaret, type PromptEditor, type PromptEditorHost } from './prompt-editor';
 import { blocksReady, observePluginBlocks } from '../../plugins';
 import type { SlashEntry } from '@blog/kernel/retainnote.ts';
@@ -341,10 +342,10 @@ function QueueStrip({ state, actions }: { state: PanelState; actions: PanelActio
 			<div key={said.id} className="ai-queued oc-composer-row">
 				{lead}
 				<button type="button" className="ai-queued-text" title={t('拿回输入框改一改：{text}', { text: said.text })} onClick={() => actions.editQueued(said.id)}>
-					{said.text || t('（空）')}
+					{said.claim && t('结果未知 · ')}{said.text || t('（空）')}
 				</button>
 				{attached > 0 && <span className="oc-composer-row-meta">{t('+{count} 个文件', { count: attached })}</span>}
-				{conversation?.canSteer && running && steerable(said) && (
+				{conversation?.canSteer && running && !said.claim && !said.also?.length && steerable(said) && (
 					<button type="button" className="oc-row-action" title={t('现在就告诉它，不打断它正在做的事')} onMouseDown={(event) => event.preventDefault()} onClick={() => void actions.steerQueued(said.id)}>
 						<MessageCircle aria-hidden />
 						{t('插话')}
@@ -363,11 +364,11 @@ function QueueStrip({ state, actions }: { state: PanelState; actions: PanelActio
 	};
 	return (
 		<div className="ai-queue" role="group" aria-label={t('排队要说的话')} data-dock-item="">
-			{state.queueHeld && !running && (
+			{state.queueHeld && (
 				<div className="ai-queue-held oc-composer-row" role="status">
 					<Pause aria-hidden />
-					<span className="oc-composer-row-text ai-queue-held-text">{t('已停下：排队的话还没发')}</span>
-					<button type="button" className="oc-row-action" title={t('按顺序发出排队的话')} onClick={actions.releaseQueue}>
+					<span className="oc-composer-row-text ai-queue-held-text">{queued.some((row) => row.claim) ? t('发送结果未知，请先核对') : running ? t('队列暂停，当前轮结束后可确认') : t('已停下：排队的话还没发')}</span>
+					<button type="button" className="oc-row-action" title={t('按顺序发出排队的话')} disabled={running || state.rewinding != null} onClick={actions.releaseQueue}>
 						{t('发出')}
 					</button>
 					<button type="button" className="oc-row-action" title={t('删掉排队的话，一句都不发')} onClick={actions.dropQueue}>
@@ -567,6 +568,7 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 			}}
 		/>,
 	);
+	if (currentSelectionVisible && conversation) contextChips.push(<AnnotateSelection key="annotate" id={conversation.id} actions={actions} />);
 	if (note?.selection && !sameArticle) contextChips.push(
 		<SelectionChip key="selection" attached label={t('选中的内容')} text={note.selection.text} onJump={() => actions.openLines(note.article.slug, note.selection!.start, note.selection!.end)} onRemove={actions.leaveOutSelection} />,
 	);
@@ -732,6 +734,10 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 			return true;
 		}
 		// Esc stops it while it works (as Claude Code's and Codex's).
+		if (event.key === 'Escape' && state.rewinding && !state.rewinding.sending) {
+			actions.cancelRewind();
+			return true;
+		}
 		if (event.key === 'Escape' && running) {
 			actions.sendOrStop();
 			return true;
@@ -802,12 +808,14 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 		{ kind: 'item', present: Boolean(state.status.text) },
 		{ kind: 'item', present: Boolean(conversation?.goal) },
 		{ kind: 'item', present: state.queued.length > 0 },
+		{ kind: 'item', present: Boolean(conversation?.contextOverflow) },
+		{ kind: 'item', present: Boolean(state.rewinding) },
 	]);
 	const innerDockContent = dockHasContent([
 		{ kind: 'item', present: chips.length > 0 || quotes.length > 0 },
 	]);
 	const effort = conversation?.configOptions.find((option) => option.type === 'select' && option.category === 'thought_level');
-	const steerHere = Boolean(conversation?.canSteer);
+	const steerHere = Boolean(conversation?.canSteer && !state.alsoAsk.length);
 	return (
 		<div
 			ref={root}
@@ -935,9 +943,28 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 					<ComposerDock content={outerDockContent}>
 						<StatusStrip state={state} actions={actions} idle={statusIdle} />
 						{conversation?.goal && <GoalLine goal={conversation.goal} actions={actions} />}
+						{state.rewinding && (
+							<div className="oc-composer-row ai-rewind-preview" data-dock-item="" role="status">
+								<span className="oc-composer-row-text" title={state.rewinding.original}>
+									{state.rewinding.sending ? t('正在提交改问…') : t('发送后替换 {count} 轮 · {text}', { count: state.rewinding.turns, text: state.rewinding.original })}
+								</span>
+								<button type="button" className="oc-row-action" disabled={state.rewinding.sending} onClick={actions.cancelRewind}>{t('撤销回退')}</button>
+							</div>
+						)}
+						{conversation?.contextOverflow && !running && !state.rewinding && (
+							<div className="oc-composer-row ai-overflow-recovery" data-dock-item="">
+								<span>{t('上下文已满')}</span>
+								{conversation.commands.some((entry) => entry.name === 'compact') && (
+									<button type="button" className="oc-row-action" onClick={() => void actions.recoverOverflow('compact')}>{t('压缩')}</button>
+								)}
+								<button type="button" className="oc-row-action" onClick={() => void actions.recoverOverflow('draft')}>{t('取回原问题')}</button>
+								<button type="button" className="oc-row-action" onClick={() => void actions.recoverOverflow('new')}>{t('另开对话')}</button>
+							</div>
+						)}
 						<QueueStrip state={state} actions={actions} />
 					</ComposerDock>
 					<div ref={innerRef} className="ai-composer-inner">
+						{conversation && <Annotations key={conversation.id} conversation={conversation} actions={actions} draft={draft} selection={currentSelectionVisible} />}
 						{/* The frost under the words (seasonal/): the inner box's corners, behind its editor and footer. */}
 						<FrostLayer targetRef={innerRef} enabled={seasonalOn} theme={seasonalId ?? 'snow'} textLength={draft.length} />
 						{/* What goes with what is said: the attachment chips, then the quotes (its context rows). */}

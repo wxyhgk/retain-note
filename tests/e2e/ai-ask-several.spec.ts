@@ -16,6 +16,28 @@ const tabs = (scope: Locator) => scope.locator('.ai-also-tab');
 const tab = (scope: Locator, name: string) => scope.locator('.ai-also-tab').filter({ has: scope.page().locator('.ai-also-tab-name', { hasText: new RegExp(`^${name}$`, 'u') }) });
 const menu = (page: Page) => page.locator('.ai-agent-menu');
 
+test('individual roles travel only to the chosen read-only child, and a changed retry conflicts', async ({ page, request }) => {
+	const scope = await openChats(page);
+	await scope.locator('.ai-agent').click();
+	await menu(page).getByRole('menuitemcheckbox', { name: '也问 pi' }).click();
+	await menu(page).getByRole('textbox', { name: 'pi 的分工' }).fill('只查单位');
+	await menu(page).getByRole('menuitemcheckbox', { name: '也问 Codex' }).click();
+	await menu(page).getByRole('textbox', { name: 'Codex 的分工' }).fill('只查引用');
+	await page.keyboard.press('Escape');
+	const sent = page.waitForResponse((res) => res.url().endsWith('/delegations') && res.request().method() === 'POST');
+	await say(scope, '你好，比较这两种方案');
+	const response = await sent;
+	expect(response.status()).toBe(201);
+	const { delegations } = await response.json();
+	expect(delegations.map((child: { role: string }) => child.role)).toEqual(['只查单位', '只查引用']);
+	expect(delegations.every((child: { readOnly: boolean }) => child.readOnly)).toBe(true);
+	expect(delegations[0].task).not.toContain('只查引用');
+	expect(delegations[1].task).not.toContain('只查单位');
+	const data = response.request().postDataJSON();
+	data.agents[0].role = '换个分工';
+	expect((await request.post(response.url(), { data })).status()).toBe(409);
+});
+
 async function openChats(page: Page): Promise<Locator> {
 	await openRetainNote(page);
 	await page.getByRole('tab', { name: 'AI 问答' }).click();

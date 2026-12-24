@@ -367,6 +367,12 @@ html[data-theme='dark'] .crepe-host .milkdown .ProseMirror hr { border-top-color
 .file-editor-status { align-self: center; margin-right: 6px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 .file-editor-selection:not([hidden]) { display: flex; flex: none; align-items: center; justify-content: flex-end; gap: var(--retainnote-sp-12); padding: var(--retainnote-sp-6) var(--retainnote-sp-12); border-top: 1px solid var(--retainnote-line); font-size: var(--retainnote-fs-caption); color: rgb(var(--gray)); }
 .file-editor-selection button { flex: none; }
+.file-editor-conflict:not([hidden]) { flex: none; max-height: 45%; overflow: auto; padding: 8px 14px; border-bottom: 1px solid var(--retainnote-line); background: var(--retainnote-hover); font-size: var(--retainnote-fs-caption); }
+.file-editor-conflict > div:first-child { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.file-editor-conflict [role="alert"] { margin-right: auto; font-weight: 500; }
+.file-editor-conflict .file-history-text { margin-top: 4px; background: var(--surface); }
+.block-sheet-actions:has(.file-editor-status) { flex-wrap: wrap; }
+.block-sheet-actions select.block-sheet-action { max-width: 12em; color: inherit; background: var(--surface); }
 /* ⌘F in the article (find-in-article.ts): the bar over the editor's top right; the places found, the current one darker. */
 .find-bar { position: absolute; top: 10px; right: 22px; z-index: 30; display: grid; gap: 6px; width: min(440px, calc(100% - 44px)); padding: 8px; border: 1px solid transparent; border-radius: var(--retainnote-radius-lg); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-pop); }
 .find-bar[hidden] { display: none; }
@@ -545,6 +551,12 @@ html[data-theme='dark'] .crepe-host .milkdown .ProseMirror hr { border-top-color
 .cwd-switch button:disabled { opacity: 0.45; cursor: default; }
 .terminal-screen { flex: 1; min-height: 0; padding: 8px 4px 4px 10px; overflow: hidden; background: #16181d; }
 .terminal-screen .xterm { height: 100%; }
+#terminal-commands:not([hidden]) { display: inline-flex; }
+.terminal-command-mark { pointer-events: none; }
+.terminal-command-mark::before { content: ''; position: absolute; left: -7px; top: 15%; height: 70%; width: 3px; border-radius: 2px; background: #9fa6b4; }
+.terminal-command-mark[data-exit="success"]::before { background: #7ee2a8; }
+.terminal-command-mark[data-exit="failure"]::before { background: #ff867d; }
+.terminal-command-mark[data-current]::before { outline: 1px solid #fff; }
 .terminal-find:not([hidden]) { display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-top: 1px solid var(--retainnote-line); }
 .terminal-find input { flex: 1; min-width: 0; padding: 4px 7px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-sm); background: var(--surface); color: inherit; font: inherit; }
 .terminal-find output { color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; }

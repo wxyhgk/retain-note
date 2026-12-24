@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
 import { copyFile, lstat, mkdir, readdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
@@ -9,6 +9,7 @@ import { ARTICLE_FOLDERS, isLocalOnly, PUBLISHED_FOLDERS } from '@blog/markdown/
 import { articleSummary } from '../../../articles/schemas.mjs';
 import { toldMade } from './atomic-write.mjs';
 import { ArticleFileHistory } from './file-history.mjs';
+import { FileRepository } from './file-repository.mjs';
 import { existingDirectory, existingEntry, exists, FileConflictError, FileNotFoundError, linkUnderFreeName, replaceInto } from './safe-fs.mjs';
 import { t } from '@blog/i18n/index.mjs';
 
@@ -33,6 +34,21 @@ const MAX_NAME_BYTES = 255;
 export const TRASH_FOLDER = '.retainnote-trash';
 
 export class ArticleFileManager {
+	#writes = new Map();
+
+	// Keep replacement and history restoration in the same per-file queue.
+	async #exclusive(absolute, write) {
+		const key = process.platform === 'linux' ? absolute : absolute.normalize('NFC').toLowerCase();
+		const pending = (this.#writes.get(key) ?? Promise.resolve()).then(write);
+		const done = pending.catch(() => {});
+		this.#writes.set(key, done);
+		try {
+			return await pending;
+		} finally {
+			if (this.#writes.get(key) === done) this.#writes.delete(key);
+		}
+	}
+
 	constructor(blogRoot, { trashRoot = resolve(blogRoot, '..', TRASH_FOLDER), uploadSizeLimit = DEFAULT_UPLOAD_SIZE_LIMIT } = {}) {
 		this.blogRoot = resolve(blogRoot);
 		/** What a file was before it was written over (file-history.mjs). */
@@ -79,13 +95,23 @@ export class ArticleFileManager {
 	 * made safe the same way and made inside `folder` when missing. A file
 	 * written over is kept first in the article's file history, as `keepAs`.
 	 */
-	async upload(slug, folder, name, body, { replace = false, subfolders = [], keepAs = 'replaced' } = {}) {
+	async upload(slug, folder, name, body, { replace = false, subfolders = [], keepAs = 'replaced', expectedRevision } = {}) {
+		const checked = expectedRevision !== undefined;
+		if (checked && (!replace || subfolders.length || typeof expectedRevision !== 'string' || !/^[0-9a-f]{64}$/u.test(expectedRevision))) throw new RetainNotePathError(t('文件版本无效'));
 		const { directory } = await this.#article(slug);
 		const target = managedSegments(folder, { allowFolderRoot: true });
 		const segments = [...target, ...subfolders.map(safeFolderName)];
-		await ensureResourceFolder(directory, segments[0]);
-		const folderPath = await makeFolders(directory, segments, target.length);
-		const fileName = safeUploadName(name);
+		// An existing file may have spaces or a capitalized extension. Never
+		// normalize it into the name of a different file, or recreate a deletion.
+		if (checked && (!PUBLISHED_FOLDERS.includes(segments[0]) || !name || name.startsWith('.') || /[/:\\\0]/u.test(name))) throw new RetainNotePathError(t('无效的文件路径'));
+		if (!checked) await ensureResourceFolder(directory, segments[0]);
+		const conflict = () => new FileConflictError(t('磁盘上的文件已改动或删除，未覆盖'));
+		const folderPath = await makeFolders(directory, segments, target.length).catch((error) => {
+			if (checked && error.statusCode === 404) throw conflict();
+			throw error;
+		});
+		const fileName = checked ? name : safeUploadName(name);
+		const hash = checked ? createHash('sha256') : null;
 		const temporary = join(folderPath, `.upload-${randomUUID()}`);
 		let size = 0;
 		const limit = this.uploadLimitFor(fileName);
@@ -95,17 +121,41 @@ export class ArticleFileManager {
 				new Transform({
 					transform(chunk, _encoding, done) {
 						size += chunk.length;
+						hash?.update(chunk);
 						done(size > limit ? new UploadTooLargeError(limit) : null, chunk);
 					},
 				}),
 				createWriteStream(temporary, { flags: 'wx' }),
 			);
-			if (replace && ['img', 'assets'].includes(segments[0])) await this.history.keep(slug, [...segments, fileName].join('/'), join(folderPath, fileName), keepAs);
-			const target = replace
-				? await replaceInto(temporary, folderPath, fileName)
-				: await linkUnderFreeName(temporary, folderPath, fileName);
+			if (replace) {
+				const path = [...segments, fileName].join('/');
+				const absolute = join(folderPath, fileName);
+				const revision = hash?.digest('hex');
+				const result = { path, size, ...(revision ? { revision } : {}) };
+				const verify = async () => {
+					if (!checked) return;
+					const files = new FileRepository(this.blogRoot);
+					const current = await files.snapshot(slug, path, { revisionOnly: true });
+					if (current.revision === revision) return 'already-written';
+					if (current.revision !== expectedRevision) throw conflict();
+				};
+				return await this.#exclusive(absolute, async () => {
+					if (await verify()) return result;
+					if (PUBLISHED_FOLDERS.includes(segments[0])) await this.history.keep(slug, path, absolute, keepAs);
+					// An external editor isn't in our queue. Check again after copying history.
+					if (await verify()) return result;
+					if (checked) await rename(temporary, absolute);
+					else await replaceInto(temporary, folderPath, fileName);
+					toldMade(absolute);
+					return result;
+				});
+			}
+			const target = await linkUnderFreeName(temporary, folderPath, fileName);
 			toldMade(join(folderPath, target));
 			return { path: [...segments, target].join('/'), size };
+		} catch (error) {
+			if (checked && (error.statusCode === 404 || error.code === 'ENOENT')) throw conflict();
+			throw error;
 		} finally {
 			await rm(temporary, { force: true });
 		}

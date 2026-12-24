@@ -279,6 +279,11 @@ function aiWindow(): void {
 		ask: (text) => panel.attach(text),
 	}).catch((error) => console.warn('[mods] 独立窗口里没能载入改装', error)); // i18n-ignore: developer log
 	line.on((event, data) => {
+		if (event === 'ai-file-annotation' && data.file) {
+			void panel.annotateFile(data.file as import('../ai/panel/annotations').FileAnchor);
+			window.focus();
+			return;
+		}
 		if (event === 'ai-paste' && typeof data.text === 'string') {
 			panel.attach(data.text);
 			window.focus();

@@ -19,6 +19,7 @@ export type { AiPanelHost };
  */
 const choices: ChoiceStorage = {
 	get: keptChoices.get,
+	keys: () => Object.keys(localStorage),
 	set(key, value) {
 		if (key !== FAVORITES_KEY) return keptChoices.set(key, value);
 		let starred: unknown = [];

@@ -4,12 +4,12 @@ import { t } from '@blog/i18n/index.mjs';
 import { textFileLanguage } from '@blog/markdown/code-files/languages.mjs';
 import { openOfficeFile } from '@blog/office/viewer.ts';
 import { AppWindow, Copy, Eye, FolderSearch, History } from 'lucide-react';
-import { openArticleFileInApp, revealArticleFile } from '../api/client';
+import { externalEditors, openArticleFileInApp, revealArticleFile } from '../api/client';
 import { showContextMenu } from '../common/context-menu';
 import { showToast } from '../common/toast';
 import { openFileEditor } from '../files/file-editor';
 import { openFileHistory } from '../files/file-history-view';
-import { fileOpenWayFor, type FileClick } from '../files/file-open';
+import { fileOpenWayFor, openExternalEditor, preferredEditor, type FileClick } from '../files/file-open';
 import { openFilePreview } from '../files/file-preview';
 import type { RetainNote } from './retainnote';
 
@@ -59,6 +59,16 @@ export function createArticleFiles(retainnote: RetainNote, attachText: (text: st
 		if (!slug) return;
 		const way = fileOpenWayFor(path, click);
 		if (way === 'retainnote') preview(path);
+		else if (way === 'editor') {
+			void externalEditors().then(async (list) => {
+				const selected = preferredEditor(list);
+				if (!selected) throw new Error(t('没有可用的外部编辑器'));
+				await openExternalEditor(slug, path, selected.id);
+			}).catch((error) => {
+				failed(error);
+				if (slug === retainnote.session.slug) edit(path);
+			});
+		}
 		else if (way === 'app') openArticleFileInApp(slug, path).catch(failed);
 		else revealArticleFile(slug, path).catch(failed);
 	}

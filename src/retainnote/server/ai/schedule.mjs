@@ -97,7 +97,9 @@ export function nextRun(rule, after) {
 			const midnight = new Date(year, month, date).getTime();
 			const passed = Math.floor((after - midnight) / 60_000);
 			const next = (Math.floor(passed / rule.interval) + 1) * rule.interval;
-			return next < MINUTES_A_DAY ? new Date(year, month, date, 0, next).getTime() : new Date(year, month, date + 1).getTime();
+			// 'passed' counts elapsed minutes. Constructing a wall time from that
+			// number would apply the clock change twice on a 23- or 25-hour day.
+			return Math.min(midnight + next * 60_000, new Date(year, month, date + 1).getTime());
 		}
 		case 'hourly': {
 			const hour = from.getHours();
@@ -122,4 +124,22 @@ export function nextRun(rule, after) {
 			break;
 	}
 	throw new Error(t('算不出下一次什么时候运行'));
+}
+
+// Inspired by Kettu src/shared/schedule.ts nextRuns. Reuse the production calendar
+// (including its end-of-month policy) on the machine that runs the task.
+export function previewSchedule(input, now = Date.now()) {
+	const rule = ruleOf(input);
+	const runs = [];
+	let cursor = now;
+	for (let i = 0; i < 3; i++) {
+		const time = nextRun(rule, cursor);
+		if (time === null) break;
+		if (!Number.isFinite(time) || time <= cursor || !Number.isFinite(new Date(time).getTime())) {
+			throw Object.assign(new Error(t('算不出下一次什么时候运行')), { statusCode: 400 });
+		}
+		runs.push(time);
+		cursor = time;
+	}
+	return { runs, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, now };
 }

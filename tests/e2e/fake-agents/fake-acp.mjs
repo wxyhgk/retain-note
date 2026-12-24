@@ -319,6 +319,12 @@ const app = agent({ name: 'fake' })
 		// Where its memory is, as it was told (told once a session: remembered, as a real agent's context keeps it).
 		state.memory = /记忆：(\S+)\/ 是你跨对话的记忆文件夹/u.exec(said)?.[1] ?? state.memory;
 		const run = `run-${state.turns}`;
+		if (said.startsWith('测试超出上下文')) {
+			await words('agent_message_chunk', '已经读到一部分');
+			await pause(1200);
+			throw new RequestError(-32603, 'context_length_exceeded: maximum context length reached');
+		}
+		if (said.startsWith('/compact fail-test')) throw new RequestError(-32603, 'compaction failed');
 		if (said.includes('退出')) process.exit(3);
 		if (asCodex && process.env.MODEL_PROVIDER) {
 			const provider = codexConfig.model_providers[process.env.MODEL_PROVIDER];
@@ -1024,6 +1030,12 @@ const app = agent({ name: 'fake' })
 		// down; an article there is not, lines it has not, and one in code (not a citation).
 		if (said.startsWith('出处')) {
 			await words('agent_message_chunk', 'HF 用平均场近似 [cite-note#L9]。收敛判据是能量变化够小 [cite-note#L13-L15]，最后迭代到自洽 [cite-note#L80]。\n\n没有的笔记 [no-such-note#L3]，没有的行 [cite-note#L999]，代码里的 `[cite-note#L9]` 照原样。');
+			return { stopReason: 'end_turn' };
+		}
+		if (said.startsWith('公式宽表')) {
+			await words('agent_message_chunk', '证据甲。重复原句。证据乙。重复原句。\n\n');
+			const rows = ['| 编号 | $P(A|B)$ | 说明 | 备注 |', '|---|---|---|---|', '| A | $|x|$ | 绝对值 | ' + 'W'.repeat(180) + ' |', '| B | $P(A|B)$ | 条件概率 | 测试 |'];
+			for (const row of rows) await words('agent_message_chunk', row + '\n');
 			return { stopReason: 'end_turn' };
 		}
 		// A table with a formula and a | in its cells, to copy as Markdown, CSV, TSV.

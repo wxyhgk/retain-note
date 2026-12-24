@@ -216,7 +216,7 @@ test('idempotency returns the same task and rejects reusing its key with another
 	const retry = await manager.start({ parentSession: parent(), agent, task: 'Inspect A', idempotencyKey: 'retry-1' });
 	assert.equal(retry.id, first.id);
 	await assert.rejects(manager.start({ parentSession: parent(), agent, task: 'Inspect B', idempotencyKey: 'retry-1' }), /幂等键/u);
-	for (const changes of [{ model: { value: 'other' } }, { readOnly: true }]) {
+	for (const changes of [{ model: { value: 'other' } }, { readOnly: true }, { role: 'inspect units' }]) {
 		await assert.rejects(manager.start({ parentSession: parent(), agent, task: 'Inspect A', idempotencyKey: 'retry-1', ...changes }), { statusCode: 409 });
 	}
 	await waitFor(() => sessions.children.size === 1);
@@ -616,7 +616,7 @@ test('author review is idempotent, never falls back to a different model and pre
 test('retry: the same task again as a new one, linked both ways; asked twice, the same; again after it fails too', async () => {
 	const { manager, store, sessions } = setup();
 	const root = parent('parent-1', { agent: { id: 'claude' }, items: [{ kind: 'user', id: 'asked-1', text: '分头查' }] });
-	const first = await manager.start({ parentSession: root, agent, task: '算一下 H2 的键长', idempotencyKey: 'first', model: { value: 'large', name: 'Large' } });
+	const first = await manager.start({ parentSession: root, agent, task: '算一下 H2 的键长', role: '检查单位', idempotencyKey: 'first', model: { value: 'large', name: 'Large' } });
 	await waitFor(() => sessions.children.get('child-1')?.promptText);
 	await assert.rejects(manager.retry(first.id, 'parent-1', { parentSession: root, agent }), (error) => error.statusCode === 409);
 	failTurn(sessions.children.get('child-1'), 'Request timed out.');
@@ -628,6 +628,7 @@ test('retry: the same task again as a new one, linked both ways; asked twice, th
 	assert.notEqual(again.id, first.id);
 	assert.equal(again.retryOf, first.id);
 	assert.equal(again.task, first.task);
+	assert.equal(again.role, '检查单位');
 	assert.equal(again.model, 'large');
 	assert.equal(again.parentItemId, 'asked-1');
 	assert.equal((await store.get(first.id, 'parent-1')).retriedBy, again.id);
