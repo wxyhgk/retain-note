@@ -297,7 +297,7 @@ export class AgentSession {
 
 	summary() {
 		return liveConversationSummary(this, {
-			title: this.#title(),
+			title: this.#title() || titleFrom(this.goal?.objective ?? ''),
 			configOptions: this.#shownOptions(),
 			service: this.models?.name ?? null,
 			shellSandbox: this.shellSandbox,

@@ -421,9 +421,10 @@ const app = agent({ name: 'fake' })
 			const body = `## 问题\n\n整理了 ${(said.match(/^【作者】/gmu) ?? []).length} 句话。\n`;
 			if (process.env.RETAINNOTE_BLOG_DIR) {
 				const { execFile } = await import('node:child_process');
-				const command = fileURLToPath(new URL('../../../bin/retainnote', import.meta.url));
+				// Node on Windows cannot execFile the extensionless POSIX launcher.
+				const cli = fileURLToPath(new URL('../../../bin/retainnote.mjs', import.meta.url));
 				const args = ['create-page', '--title', 'HF 推导笔记', '--slug', 'organized-note', '--body', body, ...(parent ? ['--parent', parent] : [])];
-				const failed = await new Promise((resolve) => execFile(command, args, { env: process.env, encoding: 'utf8' }, (error, _stdout, stderr) => resolve(error ? stderr || error.message : '')));
+				const failed = await new Promise((resolve) => execFile(process.execPath, [cli, ...args], { env: process.env, encoding: 'utf8' }, (error, _stdout, stderr) => resolve(error ? stderr || error.message : '')));
 				if (failed) {
 					await words('agent_message_chunk', `出错：${failed}`);
 					return { stopReason: 'end_turn' };

@@ -50,6 +50,80 @@ test('a host update waits for approvals, queued prompts and a successful save', 
  */
 const removed = (folder) => rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }).catch((error) => console.warn(`[test] ${folder}: ${error.message}`));
 
+test('a goal before the first prompt survives a restart, including on a page begun empty', async (t) => {
+	const cwd = await mkdtemp(join(tmpdir(), 'agent-goal-'));
+	const store = new ChatStore(join(cwd, 'chats'));
+	const restart = () => new AgentSessions({ binFolder: cwd, store });
+	let sessions = restart();
+	t.after(async () => {
+		sessions.closeAll();
+		await removed(cwd);
+	});
+	const fresh = await sessions.start({ agent, cwd });
+	const page = await sessions.start({ agent, cwd });
+	await sessions.makePage(page);
+	const before = await readFile(store.page(page.id), 'utf8');
+	fresh.setGoal({ action: 'set', objective: '写一篇文章' });
+	assert.equal(fresh.summary().title, '写一篇文章');
+	await sessions.saveNow(fresh);
+	assert.equal(await store.hasPage(fresh.id), true);
+	page.setGoal({ action: 'set', objective: '继续修改' });
+	page.setGoal({ action: 'pause' });
+	sessions.closeAll(); // Flush the page's debounced change, including a goal with no user messages.
+	sessions = restart();
+	assert.equal(await readFile(store.page(page.id), 'utf8'), before);
+	const chats = await sessions.list();
+	assert.equal(chats.length, 2);
+	assert.equal(chats.find((entry) => entry.id === fresh.id)?.title, '写一篇文章');
+	assert.equal(chats.find((entry) => entry.id === page.id)?.goal?.status, 'paused');
+	const restored = await sessions.find(fresh.id);
+	assert.equal(restored.goal.objective, '写一篇文章');
+	assert.equal(restored.items.some((item) => item.kind === 'user'), false);
+	assert.ok(sessions.live().some((entry) => entry.id === fresh.id));
+	restored.setGoal({ action: 'clear' });
+	await sessions.saveNow(restored);
+	sessions.closeAll();
+	sessions = restart();
+	assert.deepEqual((await sessions.list()).map((entry) => entry.id), [page.id]);
+	assert.equal((await sessions.find(fresh.id)).goal, null);
+});
+
+test('a delayed save cannot overwrite a later goal change, clear, or deletion', async (t) => {
+	const cwd = await mkdtemp(join(tmpdir(), 'agent-goal-race-'));
+	const store = new ChatStore(join(cwd, 'chats'));
+	const sessions = new AgentSessions({ binFolder: cwd, store });
+	t.after(async () => {
+		sessions.closeAll();
+		await removed(cwd);
+	});
+	const chat = await sessions.start({ agent, cwd });
+	await sessions.makePage(chat);
+	const save = store.save.bind(store);
+	const gate = Promise.withResolvers();
+	const entered = Promise.withResolvers();
+	store.save = async (record) => {
+		if (record.goal?.status === 'active') {
+			entered.resolve();
+			await gate.promise;
+		}
+		await save(record);
+	};
+	chat.setGoal({ action: 'set', objective: '写作' });
+	const first = sessions.saveNow(chat);
+	await entered.promise;
+	chat.setGoal({ action: 'pause' });
+	const second = sessions.saveNow(chat);
+	chat.setGoal({ action: 'clear' });
+	const third = sessions.saveNow(chat);
+	assert.equal(sessions.canReplaceHost(), false);
+	gate.resolve();
+	await Promise.all([first, second, third]);
+	assert.equal((await store.read(chat.id)).goal, undefined);
+	chat.setGoal({ action: 'set', objective: '原目标' });
+	await Promise.all([sessions.saveNow(chat), sessions.remove(chat.id)]);
+	assert.deepEqual(await store.list(), []);
+});
+
 test('an attachment-only prompt reaches ACP and is kept in the transcript', { timeout: 10_000 }, async (t) => {
 	const cwd = await mkdtemp(join(tmpdir(), 'agent-attachment-prompt-'));
 	const sessions = new AgentSessions({ binFolder: cwd, store: new ChatStore(join(cwd, 'chats')) });

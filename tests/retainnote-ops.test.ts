@@ -517,6 +517,8 @@ test('panel MCP searches and reads notes but rejects write tools', async (t) => 
 		return [reply.id, reply];
 	}));
 	assert.deepEqual(replies.get(0)?.result.capabilities, { tools: {} });
+	assert.ok(replies.get(0)?.result.instructions.includes('retainnote update-page --slug SLUG --body "@body.md"'));
+	assert.ok(replies.get(0)?.result.instructions.includes('retainnote edit-page --slug SLUG --edits "@edits.json"'));
 	const tools = replies.get(1)?.result.tools;
 	assert.deepEqual(tools.map(({ name }: { name: string }) => name).sort(),
 		['backlinks', 'control_invoke', 'control_list', 'control_read', 'list_pages', 'list_pending_review', 'list_templates', 'page_tree', 'preview_page', 'read_database', 'read_page', 'search_pages', 'search_passages']);
@@ -838,6 +840,48 @@ test('the command line JSON is ASCII-safe on Windows and the .cmd shim runs', as
 		assert.equal(shim.status, 0, shim.stderr);
 		assert.match(shim.stdout, /retainnote update-page/u);
 	}
+});
+
+test('update-page refuses empty piped input before replacing a page and accepts UTF-8 files with a BOM', async (t) => {
+	const blog = temporaryBlog(t);
+	const ops = createRetainNoteOps({ root });
+	const { slug } = await ops.createPage({ title: '管道', body: '原文' });
+	const before = await readPage(ops, { slug });
+	const update = (body: string, input: string) => spawnSync(process.execPath, [join(root, 'bin/retainnote.mjs'), 'update-page', '--slug', slug, '--body', body], { input, encoding: 'utf8' });
+	for (const input of ['', '\uFEFF \r\n']) {
+		const empty = update('-', input);
+		assert.equal(empty.status, 1);
+		assert.equal(JSON.parse(empty.stderr).code, 'EMPTY_STDIN');
+	}
+	assert.equal((await readPage(ops, { slug })).source, before.source);
+	const file = join(blog, '正文.txt');
+	writeFileSync(file, '\uFEFF第一行');
+	const written = update('@' + file, '');
+	assert.equal(written.status, 0, written.stderr);
+	assert.match((await readPage(ops, { slug })).source, /\n第一行\n$/u);
+});
+
+test('Windows PowerShell forwards UTF-8 article text, JSON edits and both halves of an emoji', { skip: process.platform !== 'win32' }, async (t) => {
+	const blog = temporaryBlog(t);
+	const ops = createRetainNoteOps({ root });
+	const { slug } = await ops.createPage({ title: '空白文章' });
+	const original = '正文 🧪';
+	const edited = '修改 "第一段" 🧪';
+	const script = [
+		`'${original}' | & $env:TEST_CLI update-page --slug ${slug} --body - | Out-Null`,
+		'if ($LASTEXITCODE) { exit $LASTEXITCODE }',
+		`& $env:TEST_CLI edit-page --slug ${slug} --edits '${JSON.stringify([{ old: original, new: edited }])}' | Out-Null`,
+		'if ($LASTEXITCODE) { exit $LASTEXITCODE }',
+		`& $env:TEST_CLI read-page --slug ${slug}`,
+		'exit $LASTEXITCODE',
+	].join('\n');
+	const result = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], {
+		cwd: blog, env: { ...process.env, RETAINNOTE_NODE: process.execPath, TEST_CLI: join(root, 'bin/retainnote.ps1') }, encoding: 'utf8', windowsHide: true,
+	});
+	assert.equal(result.status, 0, result.stderr);
+	const after = await readPage(ops, { slug });
+	assert.ok(after.source.includes(edited));
+	assert.equal(JSON.parse(result.stdout).source, after.source);
 });
 
 test('concurrent control-tree edits to separate passages of the same page both apply', async (t) => {

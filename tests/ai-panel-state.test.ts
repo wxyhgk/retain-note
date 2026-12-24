@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { AsideRecord, Conversation, ConversationEvent, ConversationItem } from '@blog/agent-protocol/conversation.ts';
+import { goalAfter } from '@blog/agents/goal.mjs';
 import type { ConversationApi } from '../src/retainnote/ai/panel/conversation-api.ts';
 import { annotations, saveAnnotations, stageAnnotations } from '../src/retainnote/ai/panel/annotations.ts';
 import { answerWords, formAnswer, ownWordsField } from '../src/retainnote/ai/panel/asked-list.ts';
@@ -45,6 +46,7 @@ async function shownPanel({ items = [] as ConversationItem[], answers = {} as Pa
 	let listener: ((event: ConversationEvent) => void) | null = null;
 	const frames: Array<() => void> = [];
 	const timers = new Set<() => void>();
+	const goals = new Map<string, Conversation['goal']>();
 	const pages: PageInfo[] = [
 		{ slug: 'a', title: '甲' },
 		{ slug: 'b', title: '乙' },
@@ -76,9 +78,11 @@ async function shownPanel({ items = [] as ConversationItem[], answers = {} as Pa
 		answerQuestion: record('answerQuestion', async () => {}),
 		startConversation: record('startConversation', async () => conversation('idle', { id: 'new' })),
 		closeConversation: record('closeConversation', async () => {}),
-		setConversationGoal: record('setConversationGoal', async (id: string, command: { action: string; objective?: string }) =>
-			conversation('idle', { id, goal: command.action === 'set' ? { objective: command.objective ?? '', status: 'active', updated: 't' } : null }),
-		),
+		setConversationGoal: record('setConversationGoal', async (id: string, command: Parameters<ConversationApi['setConversationGoal']>[1]) => {
+			const goal = goalAfter(goals.get(id) ?? null, command, 't');
+			goals.set(id, goal);
+			return conversation('idle', { id, goal });
+		}),
 		listArticles: record('listArticles', async () => pages),
 		...answers,
 	} as unknown as ConversationApi;
@@ -119,7 +123,7 @@ async function shownPanel({ items = [] as ConversationItem[], answers = {} as Pa
 		listener(event);
 	};
 	if (followed) tell({ type: 'all', session: conversation(), items });
-	return { ...made, calls, toasts, toastActions, kept, frames, timers, tell, state: made.store.get, named: (name: string) => calls.filter((call) => call[0] === name) };
+	return { ...made, host, calls, toasts, toastActions, kept, frames, timers, tell, state: made.store.get, named: (name: string) => calls.filter((call) => call[0] === name) };
 }
 
 /** What was begun (promises, their thens) gone through. */
@@ -243,6 +247,26 @@ test('ordinary messages omit the editor article; an explicit note and @ referenc
 	assert.deepEqual(panel.named('tellConversation')[1], ['tellConversation', 'c1', '比较一下 [乙](/blog/b/)', { article: 'a', mentions: ['b'] }, { requestId: sendId(panel, 1), pictures: [], files: [], quotes: [], pastes: [] }]);
 	assert.equal(panel.state().draft, '');
 	assert.equal(panel.state().note, null);
+});
+
+test('an attached page must be saved before sending, and a failed save keeps the request and attachment', async () => {
+	const panel = await shownPanel();
+	const saved = Promise.withResolvers<boolean>();
+	panel.host.flushArticle = () => saved.promise;
+	panel.panel.attachArticle({ slug: 'a', title: '甲' });
+	panel.actions.type('继续写这篇');
+	panel.actions.submit();
+	await settled();
+	assert.equal(panel.named('tellConversation').length, 0);
+	saved.resolve(false);
+	await settled();
+	assert.equal(panel.named('tellConversation').length, 0);
+	assert.equal(panel.state().draft, '继续写这篇');
+	assert.equal(panel.state().note?.article.slug, 'a');
+	panel.host.flushArticle = async () => true;
+	panel.actions.submit();
+	await settled();
+	assert.equal(panel.named('tellConversation').length, 1);
 });
 
 test('removing an attached note also removes its selection', async () => {
@@ -850,6 +874,118 @@ test('复制 under an answer: the whole of its turn, its pieces between the step
 	assert.equal(turnAnswer(items, 'm1'), '第一轮的回答。');
 	assert.equal(turnAnswer(items, 'm4'), '第三轮。');
 	assert.equal(turnAnswer(items, 'none'), '');
+});
+
+test('/goal keeps long pasted instructions together and accepts the same casing as the picker', async () => {
+	const p = await shownPanel();
+	p.actions.type('');
+	const lines = Array.from({ length: 12 }, (_, i) => 'line ' + i).join('\n');
+	p.actions.typeAtEnd('/GOAL ' + lines, true);
+	assert.equal(p.state().draft, '/GOAL ' + lines);
+	assert.deepEqual(p.state().pastes, []);
+	p.actions.submit();
+	await settled();
+	assert.equal(p.state().conversation?.goal?.objective, lines);
+	assert.equal(p.named('tellConversation').length, 0);
+	const text = '文'.repeat(1600);
+	p.actions.type('/goal ');
+	p.actions.typeAtEnd(text, true);
+	p.actions.submit();
+	await settled();
+	assert.equal(p.state().conversation?.goal?.objective, text);
+	p.actions.type('review this output');
+	p.actions.typeAtEnd(lines, true);
+	assert.deepEqual(p.state().pastes, [lines]);
+});
+
+test('a goal alone keeps the same conversation when choosing another agent or sending its first prompt after close', async () => {
+	const p = await shownPanel();
+	p.actions.type('/goal write');
+	p.actions.submit();
+	await settled();
+	const goal = p.state().conversation!.goal;
+	p.actions.chooseAgent('claude');
+	await settled();
+	assert.deepEqual(p.named('switchConversation'), [['switchConversation', 'c1', { agent: 'claude' }]]);
+	p.tell({ type: 'session', session: conversation('closed', { goal }) });
+	p.actions.type('start');
+	p.actions.submit();
+	await settled();
+	assert.equal(p.named('startConversation').length, 0);
+	assert.equal(p.named('closeConversation').length, 0);
+	assert.equal(p.named('tellConversation')[0]?.[1], 'c1');
+});
+
+test('/goal with no goal to pause or resume does not open or write to another conversation', async () => {
+	const p = await shownPanel({ followed: false, kept: new Map(), answers: {
+		listConversations: async () => ({ agents: [], conversations: [], default: '' }),
+	} });
+	for (const draft of ['/goal pause', '/goal RESUME']) {
+		p.actions.type(draft);
+		p.actions.submit();
+		await settled();
+		assert.match(p.toasts.at(-1)!, /还没有目标/u);
+		assert.equal(p.state().draft, draft);
+	}
+	assert.equal(p.named('startConversation').length, 0);
+	assert.equal(p.named('setConversationGoal').length, 0);
+});
+
+test('/goal survives a failed start or rejected update, including any note attached for the next turn', async () => {
+	const failed = await shownPanel({ followed: false, kept: new Map(), answers: {
+		startConversation: async () => { throw new Error('agent offline'); },
+	} });
+	failed.actions.type('/goal write');
+	failed.actions.submit();
+	await settled();
+	assert.equal(failed.state().draft, '/goal write');
+	assert.equal(failed.named('setConversationGoal').length, 0);
+	const p = await shownPanel();
+	const article = { slug: 'a', title: '甲' };
+	p.panel.attachArticle(article);
+	const tooLong = '/goal ' + '字'.repeat(2001);
+	p.actions.type(tooLong);
+	p.actions.submit();
+	await settled();
+	assert.equal(p.state().draft, tooLong);
+	assert.match(p.toasts.at(-1)!, /目标太长/u);
+	assert.deepEqual(p.state().note, { article });
+	p.actions.type('/goal revise');
+	p.actions.submit();
+	await settled();
+	assert.equal(p.state().draft, '');
+	assert.deepEqual(p.state().note, { article });
+});
+
+test('/goal replies affect only the submitted draft and goal, even after new input, session events or a switch', async () => {
+	const pending = Promise.withResolvers<Conversation>();
+	const p = await shownPanel({ answers: { setConversationGoal: async () => pending.promise } });
+	p.actions.type('/goal write');
+	p.actions.submit();
+	await settled();
+	p.actions.type('new words');
+	p.tell({ type: 'session', session: conversation('running') });
+	const goal = { objective: 'write', status: 'active' as const, updated: 't' };
+	pending.resolve(conversation('idle', { goal }));
+	await settled();
+	assert.equal(p.state().conversation?.goal?.objective, 'write');
+	assert.equal(p.state().conversation?.state, 'running');
+	assert.equal(p.state().draft, 'new words');
+
+	const deferred = Promise.withResolvers<Conversation>();
+	const other = await shownPanel({ answers: { setConversationGoal: async () => deferred.promise } });
+	other.actions.type('/goal write');
+	other.actions.submit();
+	await settled();
+	const b = conversation('idle', { id: 'b' });
+	await other.panel.open('b', { entry: b });
+	other.tell({ type: 'all', session: b, items: [] });
+	other.actions.type('/goal write');
+	deferred.resolve(conversation('idle', { goal }));
+	await settled();
+	assert.equal(other.state().conversation?.id, 'b');
+	assert.equal(other.state().draft, '/goal write');
+	assert.equal(other.state().conversation?.goal, undefined);
 });
 
 test('/goal sets the conversation’s goal (not said to the AI); /goal alone shows it; pause, resume, clear only as the whole', async () => {

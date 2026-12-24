@@ -3,7 +3,7 @@
 // its answer as JSON on stdout. `retainnote help` lists them; `retainnote help <command>` tells what one takes.
 //
 //   retainnote page-tree
-//   retainnote create-page --title 基组的选择 --parent hf-project --body @notes.md
+//   retainnote create-page --title 基组的选择 --parent hf-project --body '@notes.md'
 //   echo '新的正文' | retainnote update-page --slug hf-basis --body -
 //   retainnote move-page --slug hf-basis --parent hf-project --after hf-method
 //   retainnote tell "算完了" --body "能垒 12.3 kcal/mol"
@@ -26,7 +26,8 @@ const CLONE_BUNDLE_MAX_BYTES = 4 * 1024 * 1024;
  */
 function jsonText(value, space) {
 	const text = JSON.stringify(value ?? null, null, space);
-	return process.platform === 'win32' ? text.replace(/[^\x00-\x7f]/gu, (char) => '\\u' + char.charCodeAt(0).toString(16).padStart(4, '0')) : text;
+	// Escape each UTF-16 code unit, including both halves of a surrogate pair.
+	return process.platform === 'win32' ? text.replace(/[^\x00-\x7f]/g, (char) => '\\u' + char.charCodeAt(0).toString(16).padStart(4, '0')) : text;
 }
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -62,9 +63,10 @@ function parseArguments(words, operation) {
 		if (value === undefined) throw cliError(`--${key} 后面缺少值`, 'MISSING_VALUE', `retainnote help ${commandName(operation.name)}`);
 		if (value === '-') {
 			if (process.stdin.isTTY) throw cliError(`--${key} 使用 - 时需要管道输入；也可以使用 @文件路径`, 'STDIN_REQUIRED', `retainnote help ${commandName(operation.name)}`);
-			value = readFileSync(0, 'utf8');
+			value = readFileSync(0, 'utf8').replace(/^\uFEFF/u, '');
+			if (operation.name === 'update_page' && key === 'body' && !value.trim()) throw cliError('标准输入没有正文，已取消写入。要清空正文请明确使用 --body=', 'EMPTY_STDIN');
 		}
-		else if (value.startsWith('@')) value = readFileSync(value.slice(1), 'utf8');
+		else if (value.startsWith('@')) value = readFileSync(value.slice(1), 'utf8').replace(/^\uFEFF/u, '');
 		if (schema.type === 'number' || schema.type === 'integer') args[key] = Number(value);
 		else if (schema.type === 'object') {
 			try {

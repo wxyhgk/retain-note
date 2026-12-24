@@ -21,6 +21,8 @@ export type AiPanelHost = {
 	manageChats?(): void;
 	/** The article open, if one is. */
 	article(): { slug: string; title: string } | null;
+	/** Save pending edits before the agent reads a page referenced by this message. */
+	flushArticle?(): Promise<boolean>;
 	/** Attaches the current article (and, `withSelection`, the editor text selected in it) to the next message. */
 	attachCurrentContext?(withSelection: boolean): void;
 	noteAnchor?(): NoteAnchor | null;
