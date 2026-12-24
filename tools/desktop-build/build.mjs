@@ -12,7 +12,8 @@
  * build.sh always did. Defaults: the target of this machine, this repository, tools/desktop-build/out/<target>.
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { publisherConfig } from '../../src/retainnote/server/updates/config.mjs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -29,6 +30,10 @@ const out = resolve(value('--out', join(here, 'out', target)));
 const bundled = !flag('--no-bundled');
 const skipInstall = flag('--skip-install');
 const shellDir = join(repo, 'tools', 'retainnote-electron');
+const updateKey = value('--update-key', process.env.RETAINNOTE_UPDATE_KEY_FILE);
+const updateFeed = value('--update-feed', process.env.RETAINNOTE_UPDATE_FEED);
+if (updateFeed && !updateKey) throw new Error('--update-feed requires --update-key');
+const publisher = updateKey && publisherConfig(readFileSync(updateKey, 'utf8'), updateFeed);
 
 function run(command, runArgs, options = {}) {
 	console.log(`[build] ${command} ${runArgs.join(' ')}`);
@@ -82,6 +87,7 @@ if (bundled) {
 	const { stageBundled } = await import('./stage-bundled.mjs');
 	const resourcesDir = target === 'mac' ? join(destination, 'Contents', 'Resources') : join(destination, 'resources');
 	await stageBundled({ repo, resourcesDir });
+	if (publisher) writeFileSync(join(resourcesDir, 'retainnote', 'update-publisher.json'), JSON.stringify(publisher));
 }
 
 if (process.platform === 'darwin') {

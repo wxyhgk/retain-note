@@ -314,6 +314,11 @@ export class CapabilityRegistry {
 
 	async #invoke(id, args, context, { readOnly = false } = {}, mapInput, mapResult) {
 		const operation = this.#operation(id);
+		// The package also owns asynchronous input/output mapping. Track this
+		// exact registration before the first await, not its replacement.
+		const entry = operation && this.#packages.get(operation.metadata.packageId);
+		const work = Promise.withResolvers();
+		entry?.running.add(work.promise);
 		const startedAt = this.#now();
 		const requestId = randomUUID();
 		let outcome = 'ok';
@@ -323,6 +328,7 @@ export class CapabilityRegistry {
 			if (readOnly && metadata.access === 'write') throw new CapabilityError('denied', t('只读对话不能调用这项能力'));
 			if (context?.signal?.aborted) throw new CapabilityError('aborted', t('能力调用已取消'));
 			const json = JSON_VALUE.safeParse(mapInput ? await mapInput(args) : args, PARSE);
+			if (mapInput && this.#operation(id) !== operation) throw new CapabilityError('unavailable', t('这项能力当前不可用'));
 			if (!json.success || !operation.validate.safeParse(json.data, PARSE).success) throw new CapabilityError('invalid_input', t('能力调用的参数不符合要求'));
 			const input = freezeJson(json.data);
 			if (metadata.permission === 'grant' && !this.granted(id)) throw new CapabilityError('denied', t('这项能力没有有效授权'));
@@ -337,20 +343,14 @@ export class CapabilityRegistry {
 					throw new CapabilityError('unavailable', t('这项能力在等待批准时已发生变化'));
 				}
 			}
-			const entry = this.#packages.get(metadata.packageId);
-			const work = Promise.withResolvers();
-			entry.running.add(work.promise);
-			try {
-				const result = await operation.execute(input, context);
-				return mapResult ? await mapResult(result) : result;
-			} finally {
-				work.resolve();
-				entry.running.delete(work.promise);
-			}
+			const result = await operation.execute(input, context);
+			return mapResult ? await mapResult(result) : result;
 		} catch (error) {
 			outcome = error instanceof CapabilityError ? error.code : 'failed';
 			throw error;
 		} finally {
+			work.resolve();
+			entry?.running.delete(work.promise);
 			this.#record({ kind: 'invoke', requestId, id: operation?.metadata.id ?? null, version: operation?.metadata.version ?? null, startedAt, at: this.#now(), outcome });
 		}
 	}

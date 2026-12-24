@@ -3,19 +3,22 @@ import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type C
 import { ArrowUpToLine, ChevronRight, Columns2, Copy, Ellipsis, FileText, FolderInput, GitCommitHorizontal, Merge, PencilLine, Plus, Star, Table2, Trash2 } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
-import { showContextMenu, type MenuItem } from '../../common/context-menu';
-import { useStore, type Store } from '../../common/store';
+import {
+	showContextMenu,
+	type MenuItem,
+	isFolded as foldedIn,
+	within,
+	PAGE_DRAG_TYPE as DRAGGED_TYPE,
+	PAGES_DRAG_TYPE,
+	blockDropOn,
+	arriveNew,
+	NameInput,
+} from './PageTree.host';
 import type { ArticleSummary } from '../../types';
-import { isFolded as foldedIn, within } from './page-tree';
 import type { TreeActions, TreeState } from './tree-state';
 
 /** Where on a page what is dragged is let go of: just above it, under it, just below it. */
 type DropZone = 'before' | 'into' | 'after';
-/** What a page dragged in the list carries: its folder name. */
-import { PAGE_DRAG_TYPE as DRAGGED_TYPE, PAGES_DRAG_TYPE } from '../../common/page-drag';
-import { blockDropOn } from '../../common/block-drop';
-import { arriveNew } from '../../ui/arrive';
-import { NameInput } from '../../shell/chat-ui';
 
 /** A page being dragged, and the pages that go with it (the pages chosen, when it is one of them). */
 type Drag = { slug: string; group: string[] };
@@ -308,8 +311,7 @@ const Row = memo(function Row({ article, depth, state, actions, drag, setDrag, d
  * dragged above, into or below another, folded, gone through from the keyboard; its menu from the right button. `root`
  * is the element it is drawn in (#article-list), marked while a page is dragged.
  */
-export function PageTree({ store, actions, root }: { store: Store<TreeState>; actions: TreeActions; root: HTMLElement }) {
-	const live = useStore(store);
+export function PageTree({ live, actions, root }: { live: TreeState; actions: TreeActions; root: HTMLElement }) {
 	const [drag, setDrag] = useState<Drag | null>(null);
 	const [drop, setDrop] = useState<{ slug: string; zone: DropZone } | null>(null);
 	const [dropTop, setDropTop] = useState(false);
@@ -343,15 +345,6 @@ export function PageTree({ store, actions, root }: { store: Store<TreeState>; ac
 		root.classList.toggle('is-dragging-page', Boolean(drag));
 		root.classList.toggle('is-drop-top', dropTop);
 	}, [drag, dropTop]);
-	// The open page in sight in the list: the page opened from elsewhere (a link, ⌘K) is found there. Once the page
-	// is drawn: asked while it is being changed, the whole of it was laid out first, once more.
-	useEffect(() => {
-		const frame = requestAnimationFrame(() => setTimeout(() => root.querySelector('.page-item.active')?.scrollIntoView({ block: 'nearest' })));
-		return () => cancelAnimationFrame(frame);
-	}, [state.selected]);
-	useEffect(() => {
-		if (state.focus) root.querySelector<HTMLElement>(`.page-item[data-slug="${CSS.escape(state.focus.slug)}"] .page-row`)?.focus();
-	}, [state.focus]);
 	// The room below the pages: a page dropped there goes to the top. Listened to on the list itself, where React hears
 	// the pages' too (first): one a page took (its default prevented) is that page's.
 	useEffect(() => {

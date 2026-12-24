@@ -447,6 +447,11 @@
 
 ## 启动、安全模式和磁盘上的改动
 
+### 桌面版单独更新界面和服务
+- **怎么用** 在构建时指定了发布公钥的 Electron 版中，已签名的本机更新或配置的 HTTPS 更新会在后台检查。页面树、侧栏标签、AI 回答和工具栏、部分设置和编辑器视图可以单独替换。正在操作的表单和忙碌的 AI 会暂缓切换。安全模式跳过当前页面的界面更新。支持的 15 个入口和恢复步骤见[模块更新](../../tools/hot-update/README.md)。
+- **代码** [界面](../../src/retainnote/updates/views.tsx)、[更新服务](../../src/retainnote/server/updates/runtime.mjs)、[后台模块](../../src/retainnote/server/updates/backend.mjs)。
+- **测试** [生产包](../../tools/hot-update/production.test.mjs)、[视图回退](../../tests/e2e/hot-views.spec.ts)、[Agent 进程](../../src/retainnote/server/agent-process/agent-process.test.mjs)。
+
 ### 安全模式
 - **怎么用**：地址后面加 `?safe`，或连着两次没启动完，RetainNote 就不载入插件启动，顶上一条「安全模式：这次没有载入插件」，页面照常能写能存；点「正常启动」回去。
 - **代码**：`src/retainnote/safe-mode.ts`（`safeModeNow`、`showSafeModeBar`）

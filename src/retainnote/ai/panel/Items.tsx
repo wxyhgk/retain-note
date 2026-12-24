@@ -25,7 +25,7 @@ import { useArrivedReveal, usePacedText } from './paced-text';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../ui/collapsible';
 import { CopyAct } from './copy-button';
 import { FoldedAnswer, FoldPicker, useAnswerFold } from './AnswerFold';
-import { AnswerBody } from './ServerAnswer';
+import { AnswerBody } from './AnswerView';
 import { AnswerDetails } from './TurnChrome';
 import { fullTime, timeWords, useNow } from './message-time';
 import { spentWords } from './TeamCard';

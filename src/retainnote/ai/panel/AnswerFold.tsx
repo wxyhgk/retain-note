@@ -8,7 +8,7 @@ import { hashText, modelLadder } from '@blog/answer-text/fold-model.ts';
 import { drawsLanguage } from '../../plugins';
 import { askModelFold, levelHint, levelName, moveAnswer, onMorph, pointAt, setFoldLevel, toggleOpenPart, useAnswerLevel, useFoldLevel, useModelFold, useNoModel, useOpenParts } from './answer-fold-state';
 import { useItems } from './item-base';
-import { AnswerBody } from './ServerAnswer';
+import { AnswerBody } from './AnswerView';
 import { LEAVE_END } from './stick-to-end';
 import { EASE_CSS } from '../../ui/motion-tokens';
 import { DropdownMenuItem, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from '../../ui/dropdown-menu';

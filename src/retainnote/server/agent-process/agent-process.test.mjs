@@ -106,6 +106,7 @@ test('the main side started again while an AI answers: the answer goes on, and t
 		process.env = kept;
 	});
 	process.env.RETAINNOTE_BLOG_DIR = blog;
+	process.env.RETAINNOTE_NOTES_DIR = join(root, 'notes');
 	process.env.RETAINNOTE_DRIVE_DIR = join(root, 'drive');
 	process.env.RETAINNOTE_TERMINAL_AGENT_DIR = join(projectRoot, 'tests/e2e/fake-agents');
 	process.env.RETAINNOTE_AGENTS_ON = 'claude';
@@ -134,6 +135,9 @@ test('the main side started again while an AI answers: the answer goes on, and t
 	const thinking = follow(first.url, id, (event) => event.type === 'item' && event.item?.kind === 'thought');
 	assert.equal((await ask(first.url, 'POST', `/api/retainnote/conversations/${id}/prompt`, { text: '慢慢想' })).status, 202);
 	await thinking;
+	// Even a valid update must wait for this answer and keep its PID.
+	await assert.rejects(first.launcher.replace(1, 'export const api = 1;'), { code: 'UPDATE_BUSY' });
+	assert.equal(first.launcher.where()?.pid, ai.pid);
 
 	// Started again while the AI is at work (thinking, before it answers).
 	first.launcher.stop({ withAi: false });
@@ -153,4 +157,65 @@ test('the main side started again while an AI answers: the answer goes on, and t
 	second.launcher.stop({ withAi: true });
 	for (let tries = 0; tries < 100 && running(ai.pid); tries += 1) await new Promise((done) => setTimeout(done, 100));
 	assert.equal(running(ai.pid), false);
+});
+
+test('a production AI bundle confirms ownership and rolls back on a startup failure', { timeout: 90_000 }, async (t) => {
+	const root = await realpath(await mkdtemp(join(tmpdir(), 'agent-replace-')));
+	let owner;
+	t.after(async () => {
+		const active = owner?.where()?.pid;
+		owner?.stop({ withAi: true });
+		for (let tries = 0; tries < 100 && active && running(active); tries++) await new Promise((done) => setTimeout(done, 50));
+		await rm(root, { recursive: true, force: true, maxRetries: 5 });
+	});
+	const blog = join(root, 'blog');
+	await mkdir(blog);
+	const kept = { ...process.env };
+	t.after(() => { process.env = kept; });
+	process.env.RETAINNOTE_BLOG_DIR = blog;
+	process.env.RETAINNOTE_NOTES_DIR = join(root, 'notes');
+	process.env.RETAINNOTE_DRIVE_DIR = join(root, 'drive');
+	process.env.RETAINNOTE_TERMINAL_AGENT_DIR = join(projectRoot, 'tests/e2e/fake-agents');
+	process.env.RETAINNOTE_AGENTS_ON = 'claude';
+	process.env.RETAINNOTE_SESSIONS_HOME = join(root, 'sessions-home');
+
+	const { launcher, url } = await mainSide(t, blog);
+	owner = launcher;
+	const original = launcher.where();
+	assert.ok(original);
+	await assert.rejects(launcher.replace(1, 'syntax error'), /Invalid agent bundle/);
+	assert.equal(launcher.where().pid, original.pid);
+	const { buildModule } = await import('../../../../tools/hot-update/build.mjs');
+	const program = await buildModule('agent-host');
+	const started = await ask(url, 'POST', '/api/retainnote/conversations', { agent: 'claude' });
+	assert.equal(started.status, 201);
+	const id = started.json.id;
+	const done = follow(url, id, (event, all) => said(all) && ['session', 'all'].includes(event.type) && event.session?.state === 'idle');
+	assert.equal((await ask(url, 'POST', `/api/retainnote/conversations/${id}/prompt`, { text: '慢慢想' })).status, 202);
+	await done;
+	for (let attempt = 0; ; attempt++) {
+		try {
+			await launcher.replace(2, program);
+			break;
+		} catch (error) {
+			if (error.code !== 'UPDATE_BUSY' || attempt >= 50) throw error;
+			await new Promise((resolve) => setTimeout(resolve, 100));
+		}
+	}
+	const installed = launcher.where();
+	assert.match(installed.version, /^hot-2-/);
+	assert.equal(running(original.pid), false);
+	assert.equal((await launcher.loop()).pid, installed.pid);
+	const transcript = await ask(url, 'GET', `/api/retainnote/conversations/${id}/items`);
+	assert.equal(transcript.status, 200);
+	assert.ok(said([{ type: 'all', items: transcript.json.items }]));
+	await launcher.replace(2, program);
+	assert.equal(launcher.where().pid, installed.pid);
+	await assert.rejects(launcher.replace(3, 'throw new Error("failed bootstrap");'), /failed to start/);
+	assert.equal(launcher.where().version, installed.version);
+	assert.equal(running(installed.pid), false);
+	assert.equal((await ask(url, 'GET', `/api/retainnote/conversations/${id}/summary`)).json.id, id);
+	await launcher.replace(0, null);
+	assert.equal(launcher.where().version, original.version);
+	assert.equal((await launcher.loop()).pid, launcher.where().pid);
 });

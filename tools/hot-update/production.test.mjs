@@ -1,0 +1,164 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { generateKeyPairSync } from 'node:crypto';
+import { cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
+import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
+import { chromium, expect } from '@playwright/test';
+import { bundleServer } from '../desktop-build/stage-bundled.mjs';
+import { createUpdateStore, signUpdate } from '../../src/retainnote/server/updates/store.mjs';
+import { updateDirectory } from '../../src/retainnote/server/updates/config.mjs';
+import { readAgentHostFile } from '../../src/retainnote/server/agent-host-file.mjs';
+import { buildModule, repository } from './build.mjs';
+import { publish } from './publish.mjs';
+
+// Deliberately opt-in. This runs a real production build, never the author's server.
+test('signed production update preserves editor and draft, rejects broken renders and restores the installed version', {
+	skip: process.env.E2E_ISOLATED !== '1', timeout: 240_000,
+}, async (t) => {
+	const port = Number(process.env.E2E_PORT ?? 4786);
+	assert.ok(Number.isInteger(port) && port >= 4400 && port < 65516);
+	const cache = join(repository, '.retainnote-cache');
+	await mkdir(cache, { recursive: true });
+	const root = await mkdtemp(join(cache, 'test-hot-'));
+	const fixtures = join(repository, 'tests/e2e');
+	const notes = join(root, 'notes');
+	const dir = join(root, 'installed');
+	const key = join(root, 'test-only.key');
+	const { privateKey, publicKey } = generateKeyPairSync('ed25519');
+	const store = createUpdateStore({ dir: updateDirectory(dir, publicKey), publicKey });
+	let server, browser;
+	t.after(async () => {
+		await browser?.close();
+		if (server && server.exitCode === null && !server.signalCode) {
+			const exited = new Promise((done) => server.once('exit', done));
+			server.kill();
+			await exited;
+		}
+		const full = await realpath(root);
+		assert.equal(dirname(full), await realpath(cache));
+		assert.ok(full.startsWith(join(dirname(full), 'test-hot-')));
+		await rm(full, { recursive: true, force: true, maxRetries: 8, retryDelay: 250 });
+	});
+	await writeFile(key, privateKey.export({ format: 'pem', type: 'pkcs8' }), { mode: 0o600 });
+	await writeFile(join(root, 'update-publisher.json'), JSON.stringify({ publicKey: publicKey.export({ format: 'pem', type: 'spki' }) }));
+	await cp(join(fixtures, 'fixtures/blog'), join(notes, 'blog'), { recursive: true });
+	await cp(join(repository, 'plugins'), join(root, 'plugins'), { recursive: true });
+	await cp(join(repository, 'public'), join(root, 'public'), { recursive: true });
+	await cp(join(repository, 'packages'), join(root, 'packages'), { recursive: true, filter: (p) => !p.endsWith('node_modules') });
+	await bundleServer(repository, root);
+	const client = process.env.TEST_BUILT_CLIENT ? resolve(process.env.TEST_BUILT_CLIENT) : join(root, 'client');
+	if (!process.env.TEST_BUILT_CLIENT) {
+		delete process.env.RETAINNOTE_MILKDOWN_BUNDLED; // same aliases as the desktop build
+		const { buildClient } = await import('../../src/retainnote/client-build.mjs');
+		await buildClient({ root: repository, outDir: client, ssrPage: true });
+	}
+	const log = [];
+	server = spawn(process.execPath, ['server.mjs', '--client', client, '--port', String(port)], {
+		cwd: root, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
+		env: { ...process.env, RETAINNOTE_AI_PROCESS: '1', RETAINNOTE_NOTES_DIR: notes, RETAINNOTE_BLOG_DIR: join(notes, 'blog'),
+			RETAINNOTE_DRIVE_DIR: join(root, 'drive'), RETAINNOTE_UPDATE_DIR: dir, RETAINNOTE_UPDATES_DISABLED: '0',
+			RETAINNOTE_CLIENT: 'built', RETAINNOTE_MILKDOWN_BUNDLED: '1', RETAINNOTE_AGENTS_ON: 'claude,codex',
+			RETAINNOTE_SESSIONS_HOME: join(repository, 'packages/agents/test/fixtures/session-home'), DSH_HOME: join(root, 'dsh'),
+			RETAINNOTE_TERMINAL_AGENT_DIR: join(fixtures, 'fake-agents'), RETAINNOTE_ACP_REGISTRY_FILE: join(fixtures, 'fixtures/acp-registry.json') },
+	});
+	server.stdout.on('data', (line) => log.push(String(line)));
+	server.stderr.on('data', (line) => log.push(String(line)));
+	await expect.poll(async () => {
+		if (server.exitCode !== null) throw new Error(log.join('').slice(-1500));
+		return readFile(join(root, '.retainnote-cache/server.json'), 'utf8').then(JSON.parse, () => null);
+	}, { timeout: 30_000 }).toMatchObject({ pid: server.pid });
+	const { url } = JSON.parse(await readFile(join(root, '.retainnote-cache/server.json'), 'utf8'));
+	browser = await chromium.launch({ channel: process.env.E2E_CHROME_CHANNEL || undefined });
+	const page = await browser.newPage({ viewport: { width: 1600, height: 960 } });
+	const errors = [];
+	page.on('pageerror', (error) => { if (!error.message.includes('intentional smoke test failure')) errors.push(error.message); });
+	page.on('console', (entry) => { if (entry.text().includes('[updates]')) log.push(entry.text().slice(0, 260)); });
+	await page.addInitScript(() => { window.RETAINNOTE_AUTOSAVE_DELAY = 600_000; });
+	await page.goto(url + 'retainnote?article=retainnote-fixture');
+	const editor = page.locator('#crepe-editor .milkdown .ProseMirror').first();
+	await expect(editor).toBeVisible({ timeout: 14_000 }).catch(async (error) => {
+		console.warn(log.join('').slice(-750), (await page.locator('body').innerText()).slice(-350));
+		throw error;
+	});
+	await editor.press('End');
+	await page.keyboard.insertText(' retained draft');
+	const before = await editor.elementHandle();
+	const tree = page.locator('#article-list .page-title').first();
+	await expect(tree).toBeVisible();
+	await expect(page.locator('meta[name="retainnote-updates"]')).toHaveCount(1);
+	const stage = (...args) => publish([...args, '--dir', dir, '--key', key]);
+	const active = (id, target) => expect.poll(async () => (await store.active())[id], { timeout: 32_000, message: id })
+		.toBe(target).catch((error) => { console.warn(log.join('').slice(-1100)); throw error; });
+	const original = await buildModule('page-tree');
+	assert.match(original, /page-title/);
+	await store.install(signUpdate({ id: 'page-tree', version: 1, api: 1, code: original.replace('"page-title"', '"page-title update-live"') }, privateKey));
+	await active('page-tree', 1);
+	await expect(tree).toHaveClass(/update-live/);
+	assert.ok(await before.evaluate((node) => node.isConnected));
+	await expect(editor).toContainText('retained draft');
+	await stage('publish', 'server-runtime', 'compute-xtb', 'compute-crest', 'side-tabs', 'editor-toolbar');
+	for (const id of ['server-runtime', 'compute-xtb', 'compute-crest', 'side-tabs', 'editor-toolbar']) await active(id, 1);
+	const plugin = join(root, 'test-plugin.mjs');
+	await writeFile(plugin, "export const capabilityPackages=[{id:'example', version:1, operations:{status:{description:'Read status',access:'read', inputSchema:{type:'object', additionalProperties:false}, execute:()=>1}},nodes:{'/example/status':{action:'status'}}}];");
+	await stage('publish', 'server-plugin', '--entry', plugin);
+	await active('server-plugin', 1);
+	await stage('restore', 'server-plugin');
+	await active('server-plugin', 2);
+
+	await store.install(signUpdate({ id: 'page-tree', version: 2, api: 1,
+		code: 'export function PageTree(){throw new Error("intentional smoke test failure")}' }, privateKey));
+	await expect.poll(async () => (await store.pending())['page-tree'], { timeout: 15_000 }).toBeUndefined();
+	await active('page-tree', 1);
+	await expect(tree).toHaveClass(/update-live/);
+	await stage('publish', 'page-tree');
+	await active('page-tree', 3);
+	await expect(tree).not.toHaveClass(/update-live/);
+	await stage('rollback', 'page-tree');
+	await active('page-tree', 4);
+	await expect(tree).toHaveClass(/update-live/);
+	await stage('restore', 'page-tree');
+	await active('page-tree', 5);
+	await expect(tree).not.toHaveClass(/update-live/);
+	assert.ok(await before.evaluate((node) => node.isConnected));
+	await expect(editor).toContainText('retained draft');
+
+	await page.getByRole('tab', { name: 'AI 问答' }).click();
+	const composer = page.locator('#chat-view .ai-input .ProseMirror').first();
+	await expect(composer).toBeVisible({ timeout: 12_000 });
+	await composer.fill('几块');
+	await composer.press('Enter');
+	await expect(page.locator('#chat-view .ai-message .ai-block')).toHaveCount(4, { timeout: 15_000 });
+	await composer.fill('Keep this draft');
+	const input = await composer.elementHandle();
+	await stage('publish', 'ai-toolbar', 'ai-answer', 'settings', 'settings-dialog', 'editor', 'editor-board', 'editor-table');
+	for (const id of ['ai-toolbar', 'ai-answer', 'settings', 'settings-dialog', 'editor', 'editor-board', 'editor-table']) await active(id, 1);
+	await delay(250);
+	await expect(composer).toHaveText('Keep this draft');
+	await expect(page.locator('#chat-view .ai-message .ai-block')).toHaveCount(4);
+	assert.ok(await input.evaluate((node) => node.isConnected));
+	const host = () => readAgentHostFile(join(notes, 'blog'));
+	const old = host().pid;
+	const transcript = new URL(page.url()).searchParams.get('chat');
+	assert.ok(transcript);
+	await stage('publish', 'agent-host');
+	await active('agent-host', 1);
+	assert.notEqual(host().pid, old);
+	assert.match(host().version, /^hot-1-/);
+	const summary = await page.request.get(url + 'api/retainnote/conversations/' + transcript + '/summary');
+	assert.equal((await summary.json()).id, transcript);
+	await expect(composer).toHaveText('Keep this draft');
+	assert.ok(await input.evaluate((node) => node.isConnected));
+	await stage('restore', 'agent-host');
+	await active('agent-host', 2);
+	assert.doesNotMatch(host().version, /^hot-/);
+	const safe = await browser.newPage();
+	const updates = [];
+	safe.on('request', (request) => { if (request.url().includes('/retainnote-updates/')) updates.push(request.url()); });
+	await safe.goto(url + 'retainnote?article=retainnote-fixture&safe');
+	await expect(safe.locator('#safe-mode-bar')).toBeVisible();
+	await expect(safe.locator('#crepe-editor .milkdown .ProseMirror').first()).toBeVisible();
+	assert.deepEqual(updates, []);
+	assert.deepEqual(errors, []);
+});

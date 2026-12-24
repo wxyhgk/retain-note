@@ -16,10 +16,7 @@ import {
 	DropdownMenuSubTrigger,
 	DropdownMenuTrigger,
 } from '@retainnote/ui/dropdown-menu';
-import { DatabaseBoard } from './DatabaseBoard';
-import { DatabaseGallery } from './DatabaseGallery';
 import { DatabasePeek } from './DatabasePeek';
-import { DatabaseTable } from './DatabaseTable';
 import { FilterButton, FilterChips, SortButton } from './database-filters';
 import {
 	calcKinds,
@@ -47,6 +44,17 @@ import {
 } from '@blog/database/config.ts';
 import { keepFocus, MenuLine, MenuRow, Pop, said, typeName } from './database-parts';
 import { copiedText, tableText } from '@blog/database/clipboard.ts';
+import { hotView } from '../../updates/views';
+import { DatabaseGallery as BuiltInDatabaseGallery } from './DatabaseGallery';
+import * as DatabaseGalleryHost from './DatabaseGallery.host';
+import { DatabaseTable as BuiltInDatabaseTable } from './DatabaseTable';
+import * as DatabaseTableHost from './DatabaseTable.host';
+import { DatabaseBoard as BuiltInDatabaseBoard } from './DatabaseBoard';
+import * as DatabaseBoardHost from './DatabaseBoard.host';
+
+const DatabaseBoard = hotView('editor-board', 'DatabaseBoard', BuiltInDatabaseBoard, DatabaseBoardHost);
+const DatabaseTable = hotView('editor-table', 'DatabaseTable', BuiltInDatabaseTable, DatabaseTableHost);
+const DatabaseGallery = hotView('editor', 'DatabaseGallery', BuiltInDatabaseGallery, DatabaseGalleryHost);
 
 /** What the database's view needs from the RetainNote around the editor. */
 export type DatabaseHost = {

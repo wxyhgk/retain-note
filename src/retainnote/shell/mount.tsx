@@ -7,7 +7,6 @@ import { ChatManager } from './ChatManager';
 import { ContextMenu } from './ContextMenu';
 import { Dialogs } from './dialogs/Dialogs';
 import { ActionsContext, shell, type ShellActions } from './shell-state';
-import { SideTabs } from './SideTabs';
 import { Sidebar } from './Sidebar';
 import { Toast } from './Toast';
 import { TopBar } from './TopBar';
@@ -16,6 +15,11 @@ import { columnsMotion } from '../panels/columns-motion';
 import { narrowDrawer } from './narrow-drawer';
 import { PageBreadcrumb } from './PageBreadcrumb';
 import { sidebarEdge } from './sidebar-edge';
+import { hotView } from '../updates/views';
+import { SideTabs as BuiltInSideTabs } from './SideTabs';
+import * as SideTabsHost from './SideTabs.host';
+
+const SideTabs = hotView('side-tabs', 'SideTabs', BuiltInSideTabs, SideTabsHost);
 
 /**
  * The shell drawn by React from here on (page/render.tsx has the server's drawing of it until then): the left column,

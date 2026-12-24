@@ -889,6 +889,9 @@ void opening.finally(() => retainnotePlugins.emit('retainnote/ready'));
 void opening.then(() => {
 	startFinished();
 	void tellStarted().catch(() => {});
+	if (!safe.safe && document.querySelector('meta[name="retainnote-updates"]')) {
+		void import('./updates/client').then(({ followUpdates }) => followUpdates()).catch(console.warn);
+	}
 }, () => {});
 // The page put together: what page/early-watch.mjs waits for before it would offer to load it again.
 document.documentElement.dataset.running = '';

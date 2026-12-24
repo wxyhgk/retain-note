@@ -67,6 +67,9 @@ export class AgentSessions {
 	#waking = new Map();
 	/** Conversations changed and not yet written: each one's timer. */
 	#saving = new Map();
+	/** A debounce timer can be gone while its asynchronous disk write is still in progress. */
+	#writing = 0;
+	#failedSaves = new Set();
 	#rewriting = new Set();
 	/** Conversations deleted: never written to chats/ again, whatever they say as they stop. */
 	#removed = new WeakSet();
@@ -556,6 +559,13 @@ export class AgentSessions {
 		return [...this.#sessions.values()].filter((session) => spokenTo(session) || !ASLEEP.has(session.state)).map((session) => session.summary());
 	}
 
+	/** Includes inline work omitted from live(), not just open chat tabs. */
+	canReplaceHost() {
+		if (this.#closed || this.#claimedSpares.size || this.#rewriting.size || this.#waking.size || this.#saving.size || this.#writing) return false;
+		if (this.#failedSaves.size) return false;
+		return [...this.#sessions.values(), ...this.#unlisted].every((session) => session.canReplaceHost());
+	}
+
 	/** Notify clients when they need to reload the conversation list. */
 	subscribeList(listener) {
 		this.#listListeners.add(listener);
@@ -767,6 +777,7 @@ export class AgentSessions {
 		if (session) {
 			// Never written again: what it says as it stops (a turn cut short) must not bring its folder back.
 			this.#removed.add(session);
+			this.#failedSaves.delete(session);
 			clearTimeout(this.#saving.get(session));
 			this.#saving.delete(session);
 			session.close();
@@ -816,7 +827,16 @@ export class AgentSessions {
 		if (!this.store) return;
 		clearTimeout(this.#saving.get(session));
 		this.#saving.delete(session);
-		await this.store.save(session.record());
+		this.#writing++;
+		try {
+			await this.store.save(session.record());
+			this.#failedSaves.delete(session);
+		} catch (error) {
+			if (!this.#removed.has(session)) this.#failedSaves.add(session);
+			throw error;
+		} finally {
+			this.#writing--;
+		}
 	}
 
 	/**
@@ -833,7 +853,7 @@ export class AgentSessions {
 			this.#saving.set(session, setTimeout(() => {
 				this.#saving.delete(session);
 				if (this.#removed.has(session)) return;
-				this.store.save(session.record()).catch(() => {});
+				this.saveNow(session).catch(() => {});
 			}, SAVE_AFTER));
 		});
 	}
@@ -855,7 +875,7 @@ export class AgentSessions {
 	}
 
 	#forgetOld() {
-		const over = [...this.#sessions.values()].filter((session) => ASLEEP.has(session.state) && !this.#saving.has(session));
+		const over = [...this.#sessions.values()].filter((session) => ASLEEP.has(session.state) && !this.#saving.has(session) && !this.#failedSaves.has(session));
 		for (const session of over.slice(0, Math.max(0, over.length - KEPT_OVER))) this.#sessions.delete(session.id);
 	}
 

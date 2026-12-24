@@ -2,33 +2,59 @@ import { useEffect, useRef, useState } from 'react';
 import { Bug, FileSearch, HardDrive, Search } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
-import { cn } from '@retainnote/lib/utils';
-import { Button } from '@retainnote/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@retainnote/ui/dialog';
+import {
+	cn,
+	Button,
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogTitle,
+	appearance,
+	useStore,
+	AiGeneralCard,
+	GoOnCard,
+	useAgentsGeneral,
+	type AgentsGeneral,
+	openMemory,
+	BriefSettings,
+	ChatTidySettings,
+	CheapModelSettings,
+	ModelsSettings,
+	type ModelsHost,
+	FileOpenSettings,
+	IN_RETAINNOTE,
+	ALWAYS_TYPED,
+	ErrorsSettings,
+	FilesCheckSettings,
+	MemorySwitches,
+	RemoteSettings,
+	StorageSettings,
+	ThemeSettings,
+	LocaleSettings,
+	NotionSettings,
+	PluginSettings,
+	type PluginsHost,
+	ReachSettings,
+	ShortcutSettings,
+	Fold,
+	Hint,
+	PointedCard,
+	SettingsCard,
+	SettingsTabs,
+	usePointed,
+	type Pointed,
+	cardIcon,
+	findCards,
+	PAGE_ICONS,
+	pageInfo,
+	PAGES,
+	placeOf,
+	type SettingsCardEntry,
+	type SettingsPage,
+	type SettingsSection,
+	EditingSettings,
+} from './SettingsDialog.host';
 import type { AiSettingsShown } from '../../api/client';
-import { appearance } from '../../common/appearance';
-import { useStore } from '../../common/store';
-import { AiGeneralCard, GoOnCard, useAgentsGeneral, type AgentsGeneral } from './AiGeneralSettings';
-import { openMemory } from './ask';
-import { BriefSettings } from './BriefSettings';
-import { ChatTidySettings } from './ChatTidySettings';
-import { CheapModelSettings } from './CheapModelSettings';
-import { ModelsSettings, type ModelsHost } from './ModelsSettings';
-import { FileOpenSettings, IN_RETAINNOTE } from './FileOpenSettings';
-import { ALWAYS_TYPED, EditingSettings } from './EditingSettings';
-import { ErrorsSettings } from './ErrorsSettings';
-import { FilesCheckSettings } from './FilesCheckSettings';
-import { MemorySwitches } from './MemorySwitches';
-import { RemoteSettings } from './RemoteSettings';
-import { StorageSettings } from './StorageSettings';
-import { ThemeSettings } from './ThemeSettings';
-import { LocaleSettings } from './LocaleSettings';
-import { NotionSettings } from './NotionSettings';
-import { PluginSettings, type PluginsHost } from './PluginSettings';
-import { ReachSettings } from './ReachSettings';
-import { ShortcutSettings } from './ShortcutSettings';
-import { Fold, Hint, PointedCard, SettingsCard, SettingsTabs, usePointed, type Pointed } from './settings-parts';
-import { cardIcon, findCards, PAGE_ICONS, pageInfo, PAGES, placeOf, type SettingsCardEntry, type SettingsPage, type SettingsSection } from './settings-registry';
 
 export type { SettingsSection } from './settings-registry';
 
