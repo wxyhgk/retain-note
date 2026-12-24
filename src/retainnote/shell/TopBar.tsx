@@ -106,7 +106,7 @@ function useTicking(ms: number): void {
 }
 
 /** The bar above the middle: the sidebar's toggle, where one is, when the article was edited and saved, its menu, the right column's toggle. */
-export function TopBar({ siteTitle }: { siteTitle: string }) {
+export function TopBar() {
 	const { view, sidebarCollapsed, title, status, edited, articleHref, panelOpen, favorite, chatManage } = useShell();
 	/** 对话管理 in place of the conversation: its name here, not the conversation's (nor its buttons). */
 	const managing = view === 'chat' && Boolean(chatManage);

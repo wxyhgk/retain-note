@@ -190,10 +190,9 @@ test('a conversation’s goal (/goal): told with each thing said, paused told so
 	assert.throws(() => kept.setGoal({ action: 'resume' }), { statusCode: 409 });
 });
 
-test('the AI in the editor is told it helps change a note of 计算化学手记, written as blog/AGENTS.md says', () => {
+test('the editor names RetainNote and keeps the actual note title, path and writing guide', () => {
 	const told = promptFor({ mode: 'rewrite', instruction: '改得更简洁', article: { title: '方法', path: 'method/index.md' }, selected: '一段。' }, retainnoteTell);
-	assert.match(told, /^你在帮作者改一篇 Markdown 笔记（博客「计算化学手记」，写法见 blog\/AGENTS\.md）：《方法》，文件 method\/index\.md。\n\n/u);
-	assert.match(told, /《方法》，文件 method\/index\.md/u);
+	assert.match(told, /^你在 RetainNote 里帮作者修改 Markdown 笔记《方法》，文件 method\/index\.md。写法见 blog\/AGENTS\.md。\n\n/u);
 });
 
 test('a conversation’s page as an article’s draft: what the author said in ```ask blocks, the pictures after, the answers as they came', async (t) => {

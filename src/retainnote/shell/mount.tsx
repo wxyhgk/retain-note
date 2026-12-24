@@ -29,7 +29,7 @@ const SideTabs = hotView('side-tabs', 'SideTabs', BuiltInSideTabs, SideTabsHost)
 export function mountShell(root: HTMLElement, actions: ShellActions): void {
 	const parts: Array<[string, ReactNode]> = [
 		['.article-sidebar', <Sidebar siteTitle={SITE_TITLE} />],
-		['.retainnote-bar', <TopBar siteTitle={SITE_TITLE} />],
+		['.retainnote-bar', <TopBar />],
 		['.page-breadcrumb-host', <PageBreadcrumb />],
 		['.side-tabs', <SideTabs />],
 		['#chat-manager', <ChatManager />],
