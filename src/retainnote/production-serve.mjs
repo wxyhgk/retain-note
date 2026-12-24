@@ -31,6 +31,13 @@ import { LocaleSettings, retainnoteSettingsFile } from './server/locale-settings
 /** Where a running RetainNote says where it is (serve.mjs's SERVER_FILE). */
 const SERVER_FILE = join('.retainnote-cache', 'server.json');
 
+// Vite serves public/ during development. Expose only these exact files on the desktop server.
+const PUBLIC_ASSETS = new Set([
+	'/favicon.svg', '/favicon.ico', '/apple-touch-icon.png',
+	'/retainnote.webmanifest', '/retainnote-192.png', '/retainnote-512.png',
+	'/vendor/rdkit/RDKit_minimal.js', '/vendor/rdkit/RDKit_minimal.wasm',
+]);
+
 /**
  * Starts the production server at `root` (the bundled RetainNote folder), serving the built pages in
  * `clientDir` (default the folder client-build filled there, `.retainnote-cache/client`).
@@ -132,8 +139,7 @@ export async function startProduction({ root = process.cwd(), port = 4321, host 
 	use(async (request, response, next) => {
 		const path = (request.url ?? '/').split('?', 1)[0];
 		if (request.method !== 'GET' && request.method !== 'HEAD') return next();
-		// Vite serves these from public/ in development. The desktop build ships them outside the client bundle.
-		if (path === '/vendor/rdkit/RDKit_minimal.js' || path === '/vendor/rdkit/RDKit_minimal.wasm') {
+		if (PUBLIC_ASSETS.has(path)) {
 			const file = join(root, 'public', path);
 			if (!existsSync(file)) return next();
 			response.writeHead(200, { 'Content-Type': CLIENT_TYPES[extname(file)], 'Content-Length': statSync(file).size, 'Cache-Control': 'no-cache' });

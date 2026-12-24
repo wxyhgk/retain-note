@@ -32,7 +32,11 @@ const SKIPPED = new Set(['node_modules', 'lib', 'dist', '.git', 'test', 'tests',
 const KEPT = 24 * 3600_000;
 
 /** What the built RetainNote's files are, by their ending. */
-export const CLIENT_TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp' };
+export const CLIENT_TYPES = {
+	'.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
+	'.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.wasm': 'application/wasm',
+	'.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.png': 'image/png', '.jpg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp',
+};
 
 /** Vite settings for the RetainNote client variant. Built JavaScript needs no dev dependency crawl. */
 export function clientOptimizeDeps(client) {
