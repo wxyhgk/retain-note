@@ -3,7 +3,8 @@
 // in the side when an article is shown again. What the AI changes in the article open is held while it works.
 import { t } from '@blog/i18n/index.mjs';
 import { aiFloatingBox } from '../ai/ai-float';
-import { createAiPanel } from '../ai/ai-panel';
+import { createAiPanel, type AiPanelHost } from '../ai/ai-panel';
+import { createChatSplit } from './chat-split';
 import { onFileAnnotation } from '../ai/panel/file-annotation';
 import { notePosition, revealNotePosition } from '../editor/annotation-positions';
 import { keepText, keptText } from '../common/kept';
@@ -28,7 +29,7 @@ import type { RetainNote } from './retainnote';
 import type { answerWindows } from '../windows/retainnote-line';
 import { APP_KEYS, comboCode } from '../common/shortcuts';
 
-export function createAiChat(retainnote: RetainNote, { withArticlePictures, newPage, openArticleFile }: { withArticlePictures(markdown: string): Promise<string>; newPage(title: string, body: string): Promise<void>; openArticleFile?(slug: string, path: string): void }) {
+export function createAiChat(retainnote: RetainNote, { withArticlePictures, newPage, openArticleFile, pickNote }: { pickNote(): Promise<string | null>; withArticlePictures(markdown: string): Promise<string>; newPage(title: string, body: string): Promise<void>; openArticleFile?(slug: string, path: string): void }) {
 	// Made before the parts it reaches (the right column asks at once whether its tab is shown): each read when used.
 	const { shell } = retainnote;
 
@@ -51,21 +52,21 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 		if (!lines || !selected?.text) return lines;
 		return selected.wholeBlocks ? { ...lines, text: selected.text } : { ...lines, words: selected.text };
 	}
-	async function askNote(selected: boolean): Promise<void> {
+	async function askNote(selected: boolean, panel: ReturnType<typeof createAiPanel> = aiPanel): Promise<void> {
 		const note = article();
 		if (!note) return;
-		const conversation = aiPanel.current();
+		const conversation = panel.current();
 		const excerpt = selected ? await selection() : null;
-		if (selected && (!excerpt || aiPanel.current() !== conversation)) {
+		if (selected && (!excerpt || panel.current() !== conversation)) {
 			showToast(t('没能附上选中的内容，请重新选择后再试'), true);
 			return;
 		}
-		if (inWindow && windows) {
+		if (panel === aiPanel && inWindow && windows) {
 			windows.tell('ai-note', { article: note, selection: excerpt });
 			return;
 		}
-		showAi();
-		aiPanel.attachArticle(note, excerpt ?? undefined);
+		if (panel === aiPanel) showAi();
+		panel.attachArticle(note, excerpt ?? undefined);
 	}
 	function insert(markdown: string): boolean {
 		if (!retainnote.session.slug) return false;
@@ -77,10 +78,11 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 		return true;
 	}
 	function runInTerminal(command: string): void {
-		retainnote.sidePanel.show('terminal');
+		if (shell.dataset.view === 'chat' && !shellStore.get().chatManage) noteBeside.showTerminal();
+		else retainnote.sidePanel.show('terminal');
 		retainnote.terminal.run(command);
 	}
-	const aiPanel = createAiPanel(aiPane, {
+	const host: AiPanelHost = {
 		manageChats: () => manageChats({}),
 		article,
 		attachCurrentContext: (withSelection) => void askNote(withSelection && hasSelection()),
@@ -97,8 +99,9 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 		},
 		async showNoteAnchor(anchor) {
 			const beside = shell.dataset.view === 'chat';
-			if (beside) await noteBeside.show(anchor.slug);
-			else retainnote.showView('editor');
+			if (beside) {
+				if (!(await noteBeside.show(anchor.slug))) return false;
+			} else retainnote.showView('editor');
 			if (retainnote.session.slug !== anchor.slug) await retainnote.session.open(anchor.slug);
 			if (retainnote.session.slug !== anchor.slug) return false;
 			await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
@@ -124,7 +127,9 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 		},
 		newPage: (title, body) => newPage(title, body),
 		openLines(slug, from, to) {
-			if (shell.dataset.view === 'chat') return void noteBeside.show(slug).then(() => goToLines(retainnote, slug, from, to, { beside: true }));
+			if (shell.dataset.view === 'chat') return void noteBeside.show(slug).then(opened => {
+				if (opened) return goToLines(retainnote, slug, from, to, { beside: true });
+			});
 			void goToLines(retainnote, slug, from, to);
 		},
 		...(openArticleFile ? { openArticleFile } : {}),
@@ -144,7 +149,9 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 		},
 		place: (layout, now) => place(layout, now),
 		followed(id) {
+			split.primaryChanged(id);
 			chatList.select(id);
+			if (shell.dataset.view === 'chat' && !shellStore.get().chatManage) noteBeside.follow(true, id);
 			// One from the list (opened from there): it is listed; others (another's 另开, one begun) read anew.
 			if (!chatList.entry(id)) void chatList.refresh();
 			if (shell.dataset.view === 'chat') showChatAddress(id);
@@ -152,13 +159,18 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 		listed: (id) => chatList.entry(id),
 		changed: () => void chatList.refresh(),
 		// What it changed in the article open, held while it worked: looked over now, all at once.
-		turnOver: () => lookOverHeld(),
+		turnOver: () => queueMicrotask(lookOverHeld),
 		attention: (what) => wanted(what),
-	});
+	};
+	const aiPanel = createAiPanel(aiPane, host);
 	const noteBeside = createNoteBeside({
 		shell,
-		open: async (slug) => {
-			if (retainnote.session.slug !== slug) await retainnote.session.open(slug);
+		pickNote,
+		title: slug => (retainnote.session.slug === slug ? retainnote.title() : retainnote.articleList.articles().find(entry => entry.slug === slug)?.title) || slug,
+		lendTerminal: lent => retainnote.sidePanel.lend('terminal', lent),
+		open: async slug => {
+			await retainnote.session.open(slug);
+			return retainnote.session.slug === slug;
 		},
 		showPage: () => retainnote.showView('editor'),
 	});
@@ -168,6 +180,7 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 		const marked = selected ? retainnote.editor.markSelection() : null;
 		const lines = marked ? sourceLinesOf(retainnote.session.current.source, marked) : null;
 		aiPanel.currentContext(currentArticle, selected, lines ? { start: lines.start, end: lines.end } : null);
+		split.panel()?.currentContext(currentArticle, selected, lines ? { start: lines.start, end: lines.end } : null);
 		reportOpen(currentArticle?.slug ?? null, lines && selected ? { start: lines.start, end: lines.end, text: selected } : null);
 	}
 	/**
@@ -198,6 +211,10 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 		if (contextTracking) return;
 		contextTracking = true;
 		retainnote.session.subscribe(updateCurrentContext);
+		// Restored tabs may precede the page list on a reload. Follow title changes even behind a preview.
+		retainnote.articleList.follow(() => {
+			if (shell.dataset.workbenchTool) noteBeside.draw();
+		});
 		updateCurrentContext();
 	}
 	/**
@@ -206,6 +223,7 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 	 * article open before.
 	 */
 	function titleChanged(): void {
+		if (noteBeside.showing()) noteBeside.draw();
 		if (contextTracking) updateCurrentContext();
 	}
 	// 设置 › AI: a service saved there for the AI chosen here, a conversation begun with it.
@@ -280,7 +298,9 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 		const before = listedBefore;
 		listedBefore = listed;
 		if (!before || !listed) return;
-		for (const notice of attentionChanges(before, listed)) if (notice.id !== aiPanel.current()) tell(notice);
+		for (const notice of attentionChanges(before, listed)) {
+			if (notice.id !== aiPanel.current() && notice.id !== shellStore.get().chatSplit) tell(notice);
+		}
 	});
 	function seen(): void {
 		if (!inSight() || !calledFor) return;
@@ -294,6 +314,7 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 
 	/** What the AI changed in the article open while it worked, looked over now, all at once. */
 	function lookOverHeld(): void {
+		if (aiPanel.working() || workingInWindow || split.panel()?.working()) return;
 		const held = heldChanges;
 		heldChanges = null;
 		if (held && held.slug === retainnote.session.slug) retainnote.session.changedOnDisk([...held.paths], { lookOver: true });
@@ -421,11 +442,24 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 		return aiArticles.named;
 	}
 	const chatView = shell.querySelector<HTMLElement>('#chat-view')!;
+	const split = createChatSplit(chatView, aiPanel, host, {
+		reveal() {
+			manageChats(null);
+			if (shell.dataset.view !== 'chat') retainnote.showView('chat');
+		},
+		open: openChat,
+		attach: (panel, selected) => void askNote(selected && hasSelection(), panel),
+		context: updateCurrentContext,
+	});
 	const chatList = createChatList({
 		removed(id) {
+			split.removed(id);
 			if (aiPanel.current() === id) void openLatestChat();
 		},
-		renamed: (id, title) => aiPanel.renamed(id, title),
+		renamed(id, title) {
+			aiPanel.renamed(id, title);
+			split.panel()?.renamed(id, title);
+		},
 		toast: (message) => showToast(message),
 	});
 	void chatList.refresh();
@@ -489,6 +523,7 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 		const chatting = shell.dataset.view === 'chat';
 		const managing = chatting && Boolean(shellStore.get().chatManage);
 		chatView.hidden = !chatting || managing;
+		noteBeside.follow(chatting && !managing, aiPanel.current());
 		if (managerView) managerView.hidden = !managing;
 	}
 
@@ -564,13 +599,14 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 			aiPanel.setFloating(false);
 			chatView.append(aiPane);
 			retainnote.sidePanel.lend('ai', true);
+			// Give the conversations and their tools the room. The global panel keeps its tab and saved layout.
+			retainnote.sidePanel.fold(true);
 			aiPanel.setFull(true);
 		} else if (!on && there) {
 			aiPanel.setFull(false);
 			home();
+			retainnote.sidePanel.fold(false);
 		}
-		// Left for the page (or another view): the note no longer beside it.
-		if (!on) noteBeside.close();
 		const shown = on ? aiPanel.current() : null;
 		chatList.select(shown);
 		showChatAddress(shown);
@@ -590,7 +626,7 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 	 * its turn is over (turnOver), not at each bit. Whether it was held.
 	 */
 	function hold(change: { slug: string; paths: string[] }): boolean {
-		if (!(aiPanel.working() || workingInWindow) || !retainnote.session.slug) return false;
+		if (!(aiPanel.working() || workingInWindow || split.panel()?.working()) || !retainnote.session.slug) return false;
 		// The author's own save, the AI at work meanwhile: not the AI's (the session sees it is what it saved).
 		if (wroteJustNow()) return false;
 		if (!heldChanges || heldChanges.slug !== retainnote.session.slug) {

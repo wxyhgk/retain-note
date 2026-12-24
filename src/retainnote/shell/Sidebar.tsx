@@ -1,19 +1,20 @@
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { motion } from 'motion/react';
-import { Blocks, ChevronDown, Eye, FolderUp, Newspaper, Upload, FileText, Globe, House, LayoutGrid, LayoutTemplate, Library, MessageCircle, Plus, Settings, SlidersHorizontal, SquarePen, StarOff, Table2, Trash2, type LucideIcon } from 'lucide-react';
+import { AlarmClock, Blocks, ChevronDown, Eye, FolderUp, Newspaper, Upload, FileText, Globe, House, LayoutGrid, LayoutTemplate, Library, MessageCircle, Plus, Settings, SlidersHorizontal, SquarePen, StarOff, Table2, Trash2, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
 import { Button } from '@retainnote/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@retainnote/ui/dropdown-menu';
 import { Kbd } from '@retainnote/ui/kbd';
-import { FADE_IN, SPRING } from '@retainnote/ui/motion';
+import { FADE_IN } from '@retainnote/ui/motion';
 import { Tip } from '@retainnote/ui/tooltip';
 import { showContextMenu } from '../common/context-menu';
 import { APP_KEYS, shownKey } from '../common/shortcuts';
 import { toReview } from '../common/to-review';
 import { useStore } from '../common/store';
 import { ChatList } from './ChatList';
+import { useStatusOf } from './chat-ui';
 import { lookAhead } from './chat-look-ahead';
 import { AssistantRow } from './AssistantRow';
 import { ICON_BUTTON, Item, PluginIcon, ROW, functionMenu } from './SidebarButtons';
@@ -120,26 +121,62 @@ function Favorites() {
 	);
 }
 
-/**
- * 页面 or AI 问答: what the column lists, and the middle shows; two icon buttons under the search, as Notion's home
- * and chat: the chosen one on a gray square that slides to the other (the one `layoutId`).
- */
-function Mode({ id, controls, icon: Icon, label, selected, onClick }: { id: string; controls: string; icon: LucideIcon; label: string; selected: boolean; onClick(): void }) {
+/** Only 页面 and AI 问答 change the list next to the rail. The other buttons open a view or a dialog directly. */
+function RailButton({ id, controls, icon: Icon, label, selected, active, notice, onClick }: { id: string; controls?: string; icon: LucideIcon; label: string; selected?: boolean; active?: boolean; notice?: string; onClick(): void }) {
 	return (
-		<button
-			id={id}
-			role="tab"
-			type="button"
-			aria-selected={selected}
-			aria-controls={controls}
-			tabIndex={selected ? 0 : -1}
-			className={cn('relative flex h-7 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-sm px-2 outline-none transition-colors focus-visible:ring-1 focus-visible:ring-ring/35', selected ? 'text-foreground' : 'text-muted-foreground hover:text-foreground')}
-			onClick={onClick}
-		>
-			{selected && <motion.span layoutId="sidebar-mode-square" transition={SPRING} className="absolute inset-0 rounded-sm bg-background shadow-sm" />}
-			<Icon aria-hidden className="relative size-3.5 flex-none" strokeWidth={1.75} />
-			<span className="relative truncate text-(length:--retainnote-fs-caption) font-medium">{label}</span>
-		</button>
+		<Tip label={notice ? `${label} · ${notice}` : label} side="right">
+			<button
+				id={id}
+				type="button"
+				role={controls ? 'tab' : undefined}
+				aria-label={label}
+				aria-description={notice}
+				aria-controls={controls}
+				aria-selected={selected}
+				aria-current={!controls && active ? 'page' : undefined}
+				tabIndex={controls && !selected ? -1 : 0}
+				data-active={active || undefined}
+				className="workbench-rail-button"
+				onClick={onClick}
+			>
+				<Icon aria-hidden size={18} strokeWidth={active ? 2 : 1.75} />
+				{notice && <span aria-hidden className="workbench-rail-notice" />}
+			</button>
+		</Tip>
+	);
+}
+
+function ActivityRail() {
+	const act = useActions();
+	const { view, chats, chat } = useShell();
+	const chatting = view === 'chat';
+	const { statusOf, marks } = useStatusOf(chat);
+	const notice = useMemo(() => !chatting && chats?.some((each) => {
+		const status = statusOf(each);
+		return status && status !== 'working';
+	}), [chatting, chats, chat, marks]);
+	return (
+		<nav id="workbench-rail" aria-label={t('工作区导航')}>
+			<div
+				role="tablist"
+				aria-orientation="vertical"
+				aria-label={t('侧边栏')}
+				onKeyDown={(event) => {
+					if (!['ArrowUp', 'ArrowDown', 'ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
+					event.preventDefault();
+					const toChats = event.key === 'End' || (event.key !== 'Home' && !chatting);
+					act.showView(toChats ? 'chat' : 'editor');
+					document.getElementById(toChats ? 'sidebar-chats' : 'sidebar-pages')?.focus();
+				}}
+			>
+				<RailButton id="sidebar-pages" controls="sidebar-pane-pages" icon={House} label={t('页面')} selected={!chatting} active={view === 'editor' || view === 'table'} onClick={() => act.showView('editor')} />
+				<RailButton id="sidebar-chats" controls="sidebar-pane-chats" icon={MessageCircle} label={t('AI 问答')} selected={chatting} active={chatting} notice={notice ? t('有待处理的对话') : undefined} onClick={() => act.showView('chat')} />
+			</div>
+			<RailButton id="sidebar-drive" icon={Library} label={t('资料库')} active={view === 'drive'} onClick={() => act.showView('drive')} />
+			<RailButton id="sidebar-automations" icon={AlarmClock} label={t('定时任务')} onClick={act.openAutomations} />
+			<RailButton id="sidebar-apps" icon={Blocks} label={t('小程序')} active={view === 'apps'} onClick={() => act.showView('apps')} />
+			<RailButton id="sidebar-settings" icon={Settings} label={t('设置')} onClick={act.openSettings} />
+		</nav>
 	);
 }
 
@@ -337,7 +374,7 @@ function MoreMenu() {
 	);
 }
 
-/** The functions pinned under the two tabs (自定义侧栏), Notion-style rows in the author's order; the right button takes one off. */
+/** The functions pinned under the search box (自定义侧栏), in the author's order; the right button takes one off. */
 function PinnedRows() {
 	const act = useActions();
 	const { view, count } = useShell();
@@ -382,12 +419,19 @@ function PinnedRows() {
 	);
 }
 
-/**
- * The left column, as Notion's: 新建页面 at the top, the search box, 助手 (shell/AssistantRow.tsx), the two icon tabs (页面, AI 问答);
- * what the author pinned (自定义侧栏), the pages starred, then the pages (the tree, article-list.ts draws it) or the
- * conversations of AI 问答; 自定义侧栏, and at the foot the workspace's menu and ⊞ (the other functions).
- */
+/** The rail and its active list share the sidebar's resize, drawer, peek and keyboard behaviour. */
 export function Sidebar({ siteTitle }: { siteTitle: string }) {
+	return (
+		<>
+			<ActivityRail />
+			<div className="workbench-column">
+				<SidebarContents siteTitle={siteTitle} />
+			</div>
+		</>
+	);
+}
+
+function SidebarContents({ siteTitle }: { siteTitle: string }) {
 	const { view, chats, chat, chatLibrary, indexing } = useShell();
 	const act = useActions();
 	const chatting = view === 'chat';
@@ -402,8 +446,7 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 	const searchShortcut = searchKey.replace(/^⌘/u, 'Meta+').replace(/^Ctrl\+/u, 'Control+');
 	return (
 		<>
-			{/* 搜索, as Kettu's: one field at the column's top, opening ⌘K. Always there: in AI 问答 the column's own
-			    filter sits under the tabs, and hiding this one there would jump everything below it up. */}
+			{/* Search the whole workspace from either list. AI 问答 also has a filter for conversations only. */}
 			<div className="px-2 pt-3">
 				<button id="open-search" type="button" aria-haspopup="dialog" aria-keyshortcuts={searchShortcut} aria-label={t('搜索或提问 {key}', { key: searchKey })} className="flex h-8 w-full items-center gap-2 rounded-md border border-border bg-(--retainnote-fill) pr-2 pl-3 text-left text-(length:--retainnote-fs-body) text-muted-foreground outline-none transition-colors hover:bg-(--retainnote-hover) focus-visible:ring-2 focus-visible:ring-ring/40" onClick={act.search}>
 					<span className="min-w-0 flex-1 truncate">{t('搜索或提问')}</span>
@@ -421,23 +464,6 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 			)}
 			{/* 助手: its page (what the author said to it, its answers, every notice), how many notices are not read. */}
 			<AssistantRow />
-			{/* 页面 / AI 问答: the two spaces, a segmented control as Kettu's. */}
-			<div
-				className="mx-2 mt-2 flex gap-0.5 rounded-lg bg-(--retainnote-fill) p-0.5"
-				role="tablist"
-				aria-orientation="horizontal"
-				aria-label={t('侧边栏')}
-				onKeyDown={(event) => {
-					if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
-					event.preventDefault();
-					const toChats = event.key === 'End' ? true : event.key === 'Home' ? false : event.key === 'ArrowRight' ? !chatting : chatting ? false : true;
-					act.showView(toChats ? 'chat' : 'editor');
-					document.getElementById(toChats ? 'sidebar-chats' : 'sidebar-pages')?.focus();
-				}}
-			>
-				<Mode id="sidebar-pages" controls="sidebar-pane-pages" icon={House} label={t('页面')} selected={!chatting} onClick={() => act.showView('editor')} />
-				<Mode id="sidebar-chats" controls="sidebar-pane-chats" icon={MessageCircle} label={t('AI 问答')} selected={chatting} onClick={() => act.showView('chat')} />
-			</div>
 			<PinnedRows />
 			{/* The pages and the conversations: two lists over each other, switching straight; a swipe along them goes from one to the other. */}
 			<div ref={lists} className="relative mt-1 min-h-0 flex-1 overflow-hidden">
@@ -479,7 +505,7 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 					<nav id="article-list" aria-label={t('页面列表')} data-host hidden={chatting} />
 				</Pane>
 				<Pane id="sidebar-pane-chats" labelledBy="sidebar-chats" shown={chatting}>
-					{/* The filter, 要你处理, 置顶, 最近, the undo bar and 「对话管理」 at the foot: ChatList draws them. */}
+					{/* The filter, 要你处理, 置顶, 课题, 最近, the undo bar and 「对话管理」 at the foot. */}
 					<ChatList chats={chats} chosen={chat} library={chatLibrary} hidden={!chatting} looking={looking} />
 				</Pane>
 			</div>

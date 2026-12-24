@@ -15,6 +15,8 @@ import type { RewindTarget } from '../../api/conversations.ts';
 
 /** What the AI panel needs of the RetainNote around it. */
 export type AiPanelHost = {
+	/** Only for a second conversation beside the main one. */
+	split?: { expand(): void; close(): void };
 	/** 对话管理 opened (AI 问答's page of all the conversations and their folders); none where there is none (a window of its own). */
 	manageChats?(): void;
 	/** The article open, if one is. */

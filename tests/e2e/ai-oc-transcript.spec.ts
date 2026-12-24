@@ -148,7 +148,10 @@ test('the navigator: ticks at the top right; pointed at, the list of what was sa
 	await expect(logEl).not.toHaveAttribute('data-fade-bottom', '');
 	// Opened by the keys too: a click, ↑ ↓, ↩.
 	await rail.locator('.ai-rail-ticks').click();
+	await expect(rail.locator('.ai-rail-filter')).toBeFocused();
+	await expect(list.locator('[aria-selected="true"]')).toHaveText('长回答');
 	await page.keyboard.press('ArrowUp');
+	await expect(list.locator('[aria-selected="true"]')).toHaveText('你好 第三句');
 	await page.keyboard.press('Enter');
 	await expect(pane(page).locator('.ai-user[data-said].is-flashed')).toHaveText(/第三句/u);
 });
@@ -192,7 +195,8 @@ test('looks (E2E_SHOTS)', async ({ page }) => {
 	await expect(view.locator('.ai-rail-panel')).toBeVisible();
 	await shoot(page, view, 'whole-navigator');
 	await page.mouse.move(0, 0);
-	await view.locator('.ai-transcript').evaluate((node) => (node.scrollTop = 0));
+	await view.locator('.ai-transcript').hover();
+	await page.mouse.wheel(0, -100_000);
 	await expect(view.locator('.ai-latest-pill')).toBeVisible();
 	await shoot(page, view, 'whole-scrolled');
 	// A turn going on: its status pill, the ↓ pill saying so.
@@ -200,10 +204,14 @@ test('looks (E2E_SHOTS)', async ({ page }) => {
 	await view.locator('.ai-input .ProseMirror').press('Enter');
 	await expect(view.locator('.ai-send')).toHaveAttribute('aria-label', '停下');
 	await shoot(page, view, 'whole-running');
-	await view.locator('.ai-transcript').evaluate((node) => (node.scrollTop = 0));
+	await view.locator('.ai-transcript').hover();
+	await page.mouse.wheel(0, -100_000);
 	await expect(view.locator('.ai-latest-status')).toBeVisible();
 	await shoot(page, view, 'whole-running-scrolled');
 	await expect(view.locator('.ai-send')).toHaveAttribute('aria-label', '发送', { timeout: 30_000 });
+	// Reading above the last answer keeps that position. Return before checking the next turn's virtual row.
+	await view.locator('.ai-latest').click();
+	await expect(view.locator('.ai-latest-pill')).toHaveCount(0);
 	// Gone wrong.
 	await view.locator('.ai-input .ProseMirror').fill('报错：429 Too Many Requests: rate limit');
 	await view.locator('.ai-input .ProseMirror').press('Enter');

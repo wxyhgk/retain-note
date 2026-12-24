@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 
-import { Ellipsis, History, ListChecks, Maximize2, NotebookPen, PanelRight, PictureInPicture2, Settings2, SquarePen, UsersRound, type LucideIcon } from 'lucide-react';
+import { Ellipsis, History, ListChecks, Maximize2, NotebookPen, PanelRight, PictureInPicture2, Settings2, SquarePen, UsersRound, X, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
@@ -22,11 +22,13 @@ import { typeToInput } from './type-to-input';
 import { moveAnswer, pointedAnswer } from './answer-fold-state';
 import { FoldMenu } from './AnswerFold';
 import type { FoldLevel } from '@blog/answer-text/fold.ts';
-import { type PanelActions, type PanelState } from './panel-state';
+import { waitingAsk, type PanelActions, type PanelState } from './panel-state';
+import { AgentLogo } from '../logos/AgentLogo';
 import { layoutItems } from '../../common/layout-menu';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '../../ui/dropdown-menu';
 import { SlotItems, SlotOne, useSlotsVersion, type UiAttrs } from '../../slots/Slot';
 import { ColumnGrips } from './ColumnGrips';
+import './workbench-chat.css';
 
 /**
  * The 助手's (common/assistant.ts) title: 助手, and each place it is spoken to from (QQ; Telegram once set up),
@@ -64,28 +66,37 @@ function AssistantTitle({ inBar = false }: { inBar?: boolean }) {
 	);
 }
 
-/**
- * The conversation's title (the whole of it on hover), and under it, small and muted, what it runs on (as OpenChamber's
- * header has its session's title over its project).
- */
+/** Keep the full-page bar free of the conversation title. Both bars show who is working and when they need a reply. */
 function Title({ state, inBar = false }: { state: PanelState; inBar?: boolean }) {
 	const { conversation: assistantChat } = useStore(assistant);
 	if (state.conversation && state.conversation.id === assistantChat) return <AssistantTitle inBar={inBar} />;
-	// In the window's bar (whole AI 问答) the conversation's title is not written: the author asked for none there.
-	if (inBar) return null;
-	// One of before being opened, not yet read: not 新对话 meanwhile (its title comes with it).
-	const title = state.conversation?.title || (state.opening ? '' : t('新对话'));
+	const { conversation, agents } = state;
+	const title = conversation?.title || (state.opening ? '' : t('新对话'));
+	const agent = conversation?.agent ?? agents.find((entry) => entry.id === state.agent);
+	const group = conversation?.groupChat;
+	const waiting = waitingAsk(conversation, state.items);
+	const who = group
+		? group.roomState === 'running'
+			? t('群聊 · 第 {round} 轮 · {agent} 发言', { round: group.round, agent: agents.find((entry) => entry.id === group.currentAgentId)?.name ?? '' })
+			: t('群聊 · {count} 个 AI', { count: group.members.length })
+		: agent?.name ?? 'AI';
+	const status = waiting ? (waiting.kind === 'permission' ? t('等你批准') : t('等你回答'))
+		: conversation?.state === 'failed' ? t('失败')
+		: conversation?.state === 'starting' ? t('正在启动')
+		: conversation?.state === 'running' && !group ? t('正在做') : '';
+	const source = [who, !group && conversation?.service].filter(Boolean).join(' · ');
 	return (
-		<span className="ai-head-names">
-			<span className="ai-title" title={title}>
-				{title}
+		<span className="ai-session-heading" title={[title, source, status].filter(Boolean).join('\n')}>
+			<span className="ai-session-mark" aria-hidden>
+				{group || !agent ? <UsersRound /> : <AgentLogo id={agent.id} name={agent.name} />}
 			</span>
-			<span className="ai-where">
-				{state.conversation?.groupChat
-					? state.conversation.groupChat.roomState === 'running'
-						? t('群聊 · 第 {round} 轮 · {agent} 发言', { round: state.conversation.groupChat.round, agent: state.agents.find((agent) => agent.id === state.conversation?.groupChat?.currentAgentId)?.name ?? '' })
-						: t('群聊 · {count} 个 AI', { count: state.conversation.groupChat.members.length })
-					: state.conversation?.service ?? ''}
+			<span className="ai-head-names">
+				{!inBar && <span className="ai-title" title={title}>{title}</span>}
+				<span className="ai-session-info">
+					{!group && <span className="ai-session-agent">{who}</span>}
+					<span className="ai-where">{group ? who : inBar ? '' : conversation?.service}</span>
+					{status && <span className="ai-session-status" data-state={waiting ? 'waiting' : conversation?.state} role="status">{status}</span>}
+				</span>
 			</span>
 		</span>
 	);
@@ -147,7 +158,10 @@ function Actions({ state, actions, whole = false }: { state: PanelState; actions
 				props={{ conversation: state.conversation?.id ?? null, title: state.conversation?.title ?? '' }}
 				builtins={[
 					...(used && used.size > 0 ? [{ id: 'ai.header.usage', order: 10, render: (attrs: UiAttrs) => <Usage {...attrs} used={used} canCompact={canCompact} onCompact={() => actions.ask('/compact')} /> }] : []),
-					...(!whole ? [{ id: 'ai.header.layout', order: 20, render: (attrs: UiAttrs) => button(attrs, t('显示方式'), state.full ? Maximize2 : state.floating ? PictureInPicture2 : PanelRight, (event) => actions.layout(event.currentTarget), t('显示方式：侧栏、悬浮、全屏')) }] : []),
+					...(actions.split ? [
+						{ id: 'ai.header.expand', order: 20, render: (attrs: UiAttrs) => button(attrs, t('在主栏打开'), Maximize2, () => actions.split?.expand()) },
+						{ id: 'ai.header.close', order: 60, render: (attrs: UiAttrs) => button(attrs, t('关闭分屏'), X, () => actions.split?.close()) },
+					] : !whole ? [{ id: 'ai.header.layout', order: 20, render: (attrs: UiAttrs) => button(attrs, t('显示方式'), state.full ? Maximize2 : state.floating ? PictureInPicture2 : PanelRight, (event) => actions.layout(event.currentTarget), t('显示方式：侧栏、悬浮、全屏')) }] : []),
 					{ id: 'ai.header.history', order: 30, render: (attrs: UiAttrs) => button(attrs, t('对话记录'), History, (event) => actions.history(event.currentTarget)) },
 					{ id: 'ai.header.new', order: 40, render: (attrs: UiAttrs) => button(attrs, t('新对话'), SquarePen, actions.newConversation) },
 					{ id: 'ai.header.more', order: 50, render: (attrs: UiAttrs) => (

@@ -57,6 +57,8 @@ export type ShellState = {
 	/** The other pages that have the RetainNote open (another device's, another window here), what each looks at (wiring/devices-here.ts). */
 	elsewhere: PageElsewhere[];
 	chat: string | null;
+	/** Visible conversation beside the main one. The main selection and address follow `chat` only. */
+	chatSplit: string | null;
 	/** 对话的整理: the conversations' folders and where each is (null: not read yet). */
 	chatLibrary: ChatLibraryShown | null;
 	/** What was just done to a conversation that can be undone (deleted, archived), said at the foot of the list a while. */
@@ -85,6 +87,7 @@ export type ShellActions = {
 	/** 剪藏网页: an address asked for, its article made a page. */
 	clipWeb(): void;
 	newChat(): void;
+	openAutomations(): void;
 	openChat(id: string): void;
 	/** The conversation `id` read ahead (the pointer rests on it in the list), to be shown at once when it is opened. */
 	prefetchChat(id: string): void;
@@ -162,6 +165,7 @@ function initialState(): ShellState {
 		chats: null,
 		elsewhere: [],
 		chat: null,
+		chatSplit: null,
 		chatLibrary: null,
 		chatUndo: null,
 		chatManage: null,
@@ -188,6 +192,7 @@ export const ActionsContext = createContext<ShellActions>({
 	importNotion: nothing,
 	clipWeb: nothing,
 	newChat: nothing,
+	openAutomations: nothing,
 	openChat: nothing,
 	prefetchChat: nothing,
 	searchChats: nothing,

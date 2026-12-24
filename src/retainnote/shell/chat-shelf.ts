@@ -53,7 +53,7 @@ export function spokenAt(chat: Conversation): number {
 /** Whether a conversation is at work. */
 export const isBusy = (chat: Conversation): boolean => chat.state === 'running' || chat.state === 'starting';
 
-const newestFirst = (a: Conversation, b: Conversation) => spokenAt(b) - spokenAt(a);
+const newestFirst = (a: Conversation, b: Conversation) => spokenAt(b) - spokenAt(a) || a.id.localeCompare(b.id);
 
 /** The folders above `id` and it (nearest last), stopping at one there is not; at most DEPTH_MAX + 4 (a loop never ends it). */
 function chainUp(byId: Map<string, ChatFolder>, id: string | null | undefined): ChatFolder[] {
@@ -169,7 +169,7 @@ function chatRow(shelf: Shelf, chat: Conversation, path = ''): ChatRow {
 
 /** Where a conversation is, as its folder's path (empty: in none). */
 function pathOf(shelf: Shelf, chat: Conversation): string {
-	return folderPath(shelf.folders, folderOf(shelf.byId, shelf.placed(chat.id)));
+	return chainUp(shelf.byId, folderOf(shelf.byId, shelf.placed(chat.id))).map((folder) => folder.name).join(' / ');
 }
 
 /** Most urgent first: waiting for the author, at work, failed, done unseen. */
@@ -184,25 +184,31 @@ export function needingYou(shelf: Shelf, statusOf: (chat: Conversation) => ChatS
 		.map((each) => each.chat);
 }
 
-/**
- * Those needing the author as listed: a 子 AI's by the conversation it was delegated from (its line carries the 子 AI's
- * logos and their dot), each once, the most urgent first.
- */
-export function needingYouListed(shelf: Shelf, statusOf: (chat: Conversation) => ChatStatus): Conversation[] {
-	const seen = new Set<string>();
-	const listed: Conversation[] = [];
-	for (const chat of needingYou(shelf, statusOf)) {
+/** One row per team. Keep its place during streaming, until it moves to another urgency group. */
+export type ActiveOrder = ReadonlyMap<string, { urgency: number; since: number }>;
+export function attentionOrder(shelf: Shelf, statusOf: (chat: Conversation) => ChatStatus, previous?: ActiveOrder): ActiveOrder {
+	const listed = new Map<string, { urgency: number; since: number }>();
+	for (const chat of shelf.chats.values()) {
+		const status = statusOf(chat);
+		if (!status) continue;
 		let top = chat;
 		for (let hops = 0; top.delegatedFrom?.conversationId && hops < 4; hops += 1) {
 			const parent = shelf.chats.get(top.delegatedFrom.conversationId);
 			if (!parent || parent === top) break;
 			top = parent;
 		}
-		if (seen.has(top.id)) continue;
-		seen.add(top.id);
-		listed.push(top);
+		const urgency = URGENCY[status];
+		const group = listed.get(top.id);
+		if (group && group.urgency < urgency) continue;
+		const last = previous?.get(top.id);
+		const since = Math.max(group?.urgency === urgency ? group.since : 0, spokenAt(chat));
+		listed.set(top.id, last?.urgency === urgency ? last : { urgency, since });
 	}
-	return listed;
+	return new Map([...listed].sort(([a, left], [b, right]) => left.urgency - right.urgency || right.since - left.since || a.localeCompare(b)));
+}
+
+export function needingYouListed(shelf: Shelf, statusOf: (chat: Conversation) => ChatStatus): Conversation[] {
+	return Array.from(attentionOrder(shelf, statusOf).keys(), (id) => shelf.chats.get(id)!);
 }
 
 /** What is archived (not inside something archived): the folders, then the conversations. */
@@ -300,10 +306,10 @@ export function foldersAbove(shelf: Shelf, place: Place): string[] {
 		.map((folder) => folder.id);
 }
 
-/** A pinned folder opened in the left column: how many of its conversations show before 「显示更多」, and how many more each time. */
+/** An opened folder in the left column: how many of its conversations show before 「显示更多」, and how many more each time. */
 export const FOLDER_REVEAL = 10;
 
-/** A row of the column's 置顶, with how deep it is: a pinned folder opened shows what is in it a level in (OpenChamber's folders). */
+/** A row of 置顶 or 课题, with how deep it is. */
 export type SideFolderRow = FolderRow & { depth: number; open: boolean; kids: boolean };
 export type SideChatRow = ChatRow & { depth: number };
 /** 「显示更多」 at the end of an opened folder (`folder`) or of 最近 (null): those not shown yet. */
@@ -312,10 +318,10 @@ export type SideRow = SideFolderRow | SideChatRow;
 
 /**
  * The left column's short list: 要你处理 (every conversation waiting for the author, at work, failed or done unseen, the
- * most urgent first; a 子 AI's by the one it was delegated from), 置顶 (the folders and conversations pinned, anywhere), 最近 (the latest `recent` of those left, in
+ * most urgent first; a 子 AI's by the one it was delegated from), 置顶 (the folders and conversations pinned, anywhere), 课题 (other folders), 最近 (the latest `recent` of those left, in
  * any folder). Each conversation listed once; those archived not at all (but in 要你处理).
  *
- * A pinned folder `opened` (by id) lists what is in it under it, as OpenChamber's session folders do
+ * A folder `opened` (by id) lists what is in it under it, as OpenChamber's session folders do
  * (components/session/SessionFolderItem.tsx): its folders (those not pinned themselves: they are at the top already), each
  * opened in turn when it is, then its conversations not listed above, the first FOLDER_REVEAL (or `reveal`'s count for it)
  * and a 「显示更多」 for the rest. What is in an opened folder is its own: none of it in 最近 (OpenChamber's folders own
@@ -325,42 +331,63 @@ export function sidebarSections(
 	shelf: Shelf,
 	statusOf: (chat: Conversation) => ChatStatus,
 	recent = SIDEBAR_RECENT,
-	{ opened = new Set<string>(), reveal = new Map<string, number>() }: { opened?: ReadonlySet<string>; reveal?: ReadonlyMap<string, number> } = {},
-): { attention: ChatRow[]; pinned: Array<SideRow | SideReveal>; recent: ChatRow[]; recentHidden: Conversation[] } {
+	{ opened = new Set<string>(), reveal = new Map<string, number>(), active = attentionOrder(shelf, statusOf), sort = 'time' }: {
+		opened?: ReadonlySet<string>; reveal?: ReadonlyMap<string, number>; active?: ActiveOrder; sort?: 'time' | 'name';
+	} = {},
+): { attention: ChatRow[]; pinned: Array<SideRow | SideReveal>; topics: Array<SideRow | SideReveal>; recent: ChatRow[]; recentHidden: Conversation[] } {
 	const live = liveIn(shelf);
-	const attention = needingYouListed(shelf, statusOf).map((chat) => chatRow(shelf, chat, pathOf(shelf, chat)));
+	const attention = Array.from(active.keys(), (id) => {
+		const chat = shelf.chats.get(id)!;
+		return chatRow(shelf, chat, pathOf(shelf, chat));
+	});
 	const listed = new Set(attention.map((row) => row.chat.id));
+	// A stream should not reorder the folder tree either. Calculate each folder's time once per list.
+	const times = new Map<string, number>();
+	const lastIn = (row: FolderRow): number => {
+		if (!times.has(row.key)) {
+			const latest = row.inside.reduce((at, chat) => Math.max(at, active.get(chat.id)?.since ?? spokenAt(chat)), 0);
+			times.set(row.key, latest || row.folder.created || 0);
+		}
+		return times.get(row.key)!;
+	};
+	const orderFolders = (a: FolderRow, b: FolderRow) =>
+		(sort === 'time' ? lastIn(b) - lastIn(a) : 0) || byName(a.folder.name, b.folder.name) || a.folder.id.localeCompare(b.folder.id);
+	const orderChats = (a: Conversation, b: Conversation) => (sort === 'name' ? byName(a.title || '', b.title || '') : 0) || newestFirst(a, b);
 	const pinnedFolders = shelf.folders
 		.filter((folder) => folder.pinned && !archivedWithin(shelf.byId, folder.id))
 		.map((folder) => folderRow(shelf, folder, { path: folderPath(shelf.folders, folder.parent) }))
-		.sort(busiestFirst);
-	const pinnedChats = shelf.roots.filter((chat) => live(chat) && shelf.placed(chat.id).pinned && !listed.has(chat.id)).map((chat) => chatRow(shelf, chat, pathOf(shelf, chat)));
+		.sort(orderFolders);
+	const pinnedChats = shelf.roots.filter((chat) => live(chat) && shelf.placed(chat.id).pinned && !listed.has(chat.id)).sort(orderChats).map((chat) => chatRow(shelf, chat, pathOf(shelf, chat)));
 	for (const row of pinnedChats) listed.add(row.chat.id);
 	const pinned: Array<SideRow | SideReveal> = [];
+	const topics: Array<SideRow | SideReveal> = [];
 	const seen = new Set<string>();
-	const kidsOf = (id: string) => ({
-		folders: (shelf.subfolders.get(id) ?? []).filter((folder) => !folder.archived && !folder.pinned).sort((a, b) => byName(a.name, b.name)),
-		chats: (shelf.inFolder.get(id) ?? []).filter((chat) => !shelf.placed(chat.id).archived && !listed.has(chat.id)),
-	});
-	const visit = (row: FolderRow, depth: number) => {
+	const subfolders = (id: string | null) => (shelf.subfolders.get(id) ?? []).filter((folder) => !folder.archived && !folder.pinned);
+	const children = (id: string | null) => subfolders(id).map((folder) => folderRow(shelf, folder)).sort(orderFolders);
+	const visit = (out: Array<SideRow | SideReveal>, row: FolderRow, depth: number) => {
 		if (seen.has(row.folder.id) || depth > DEPTH_MAX + 1) return;
 		seen.add(row.folder.id);
-		const kids = kidsOf(row.folder.id);
-		const open = opened.has(row.folder.id);
-		pinned.push({ ...row, depth, open, kids: kids.folders.length + kids.chats.length > 0 });
+		const id = row.folder.id;
+		const available = (chat: Conversation) => !shelf.placed(chat.id).archived && !listed.has(chat.id);
+		const own = shelf.inFolder.get(id) ?? [];
+		const kids = subfolders(id).length > 0 || own.some(available);
+		const open = kids && opened.has(id);
+		out.push({ ...row, depth, open, kids });
 		if (!open) return;
-		for (const folder of kids.folders) visit(folderRow(shelf, folder), depth + 1);
-		const shown = reveal.get(row.folder.id) ?? FOLDER_REVEAL;
-		for (const chat of kids.chats.slice(0, shown)) pinned.push({ ...chatRow(shelf, chat), depth: depth + 1 });
-		if (kids.chats.length > shown) pinned.push({ kind: 'reveal', key: `reveal:${row.folder.id}`, depth: depth + 1, folder: row.folder.id, hidden: kids.chats.slice(shown) });
-		for (const chat of kids.chats) listed.add(chat.id);
+		for (const folder of children(id)) visit(out, folder, depth + 1);
+		const chats = own.filter(available).sort(orderChats);
+		const shown = reveal.get(id) ?? FOLDER_REVEAL;
+		for (const chat of chats.slice(0, shown)) out.push({ ...chatRow(shelf, chat), depth: depth + 1 });
+		if (chats.length > shown) out.push({ kind: 'reveal', key: `reveal:${id}`, depth: depth + 1, folder: id, hidden: chats.slice(shown) });
+		for (const chat of chats) listed.add(chat.id);
 	};
-	for (const row of pinnedFolders) visit(row, 0);
+	for (const row of pinnedFolders) visit(pinned, row, 0);
 	pinned.push(...pinnedChats.map((row) => ({ ...row, depth: 0 })));
+	for (const row of children(null)) visit(topics, row, 0);
 	const left = shelf.roots.filter((chat) => live(chat) && !listed.has(chat.id));
 	const count = reveal.get('recent') ?? recent;
 	const latest = left.slice(0, count).map((chat) => chatRow(shelf, chat, pathOf(shelf, chat)));
-	return { attention, pinned, recent: latest, recentHidden: left.slice(count) };
+	return { attention, pinned, topics, recent: latest, recentHidden: left.slice(count) };
 }
 
 /** How many conversations are listed (the 子 AI's not, those archived not). */
@@ -426,11 +453,12 @@ export function filterShelf(chats: Conversation[], library: ChatLibraryShown | n
 	if (!words.length) return { folders: [], chats: [] };
 	const folders = library?.folders ?? [];
 	const byId = new Map(folders.map((folder) => [folder.id, folder]));
+	const paths = new Map(folders.map(({ id }) => [id, chainUp(byId, id).map((folder) => folder.name).join(' / ')]));
 	const found = chats
 		.map((chat) => {
 			const placed = library?.chats[chat.id];
 			const folder = folderOf(byId, placed);
-			const path = folderPath(folders, folder);
+			const path = folder ? paths.get(folder) ?? '' : '';
 			return { chat, path, archived: Boolean(placed?.archived) || archivedWithin(byId, folder), score: fuzzyScoreWithHint(query, chat.title ?? '', path) };
 		})
 		.filter((each) => each.score !== null)
@@ -440,7 +468,7 @@ export function filterShelf(chats: Conversation[], library: ChatLibraryShown | n
 		folders: folders
 			.filter((folder) => !archivedWithin(byId, folder.id))
 			.map((folder) => {
-				const path = folderPath(folders, folder.id);
+				const path = paths.get(folder.id)!;
 				return { folder, path, score: fuzzyScore(query, path) };
 			})
 			.filter((each) => each.score !== null)
@@ -448,6 +476,17 @@ export function filterShelf(chats: Conversation[], library: ChatLibraryShown | n
 			.map(({ score: _score, ...each }) => each),
 		chats: found,
 	};
+}
+
+/** Status and text narrow each other. A delegated request leads straight to the conversation waiting for an answer. */
+export function sidebarMatches(shelf: Shelf, library: ChatLibraryShown | null, query: string, status: ChatStatus, statusOf: (chat: Conversation) => ChatStatus): ReturnType<typeof filterShelf> | null {
+	if (!status && !query) return null;
+	const chats = [...shelf.chats.values()].filter((chat) => !status || statusOf(chat) === status);
+	if (query) {
+		const found = filterShelf(chats, library, query);
+		return status ? { folders: [], chats: found.chats } : found;
+	}
+	return { folders: [], chats: chats.sort(newestFirst).map((chat) => chatRow(shelf, chat, pathOf(shelf, chat))) };
 }
 
 /** What the filter found, as rows: the folders (the path above each beside it), then the conversations with theirs. */
@@ -470,7 +509,8 @@ export function folderChoices(library: ChatLibraryShown | null, query = '', { ex
 			return { id: folder.id, path, depth: path.split(' / ').length - 1 };
 		})
 		.filter(({ path }) => !words.length || fuzzyScore(query, path) !== null)
-		.sort((a, b) => a.path.localeCompare(b.path));
+		// Keep Latin paths before Chinese paths on every system, including a Chinese Windows desktop.
+		.sort((a, b) => a.path.localeCompare(b.path, 'en', { numeric: true }) || a.id.localeCompare(b.id));
 }
 
 /** How deep a folder is (one at the top: 1). */

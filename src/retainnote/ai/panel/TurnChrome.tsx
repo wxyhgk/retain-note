@@ -97,9 +97,9 @@ export function AnswerDetails({ turn, previousHit, worked, extra = '', onOpenCha
 			{turn.agent && <AgentLogo id={turn.agent.id} name={turn.agent.name} className="ai-answer-logo" />}
 			<span className="ai-answer-meta">
 				{parts.map((part, at) => (
-					<span key={at}>
-						{at > 0 && ' · '}
+					<span key={at} className={at === 0 && turn.agent?.name ? 'ai-answer-provider' : undefined}>
 						{part}
+						{at < parts.length - 1 && ' · '}
 					</span>
 				))}
 			</span>

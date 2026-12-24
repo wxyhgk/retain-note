@@ -1,12 +1,13 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 
-import { AlertCircle, ArrowUp, ChevronDown, ChevronUp, ClipboardList, Clock, FileText, Goal, Hexagon, Info, Maximize2, MessageCircle, Minimize2, Paperclip, Pause, Play, Plus, Quote, Send, Square, X } from 'lucide-react';
+import { AlertCircle, ArrowUp, AtSign, ChevronDown, ChevronUp, ClipboardList, Clock, FileText, Goal, Hexagon, Info, Maximize2, MessageCircle, Minimize2, Paperclip, Pause, Play, Plus, Quote, Send, Square, X } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { articleAddress } from '@blog/markdown/articles/rules.mjs';
+import { fileSize } from '@blog/ui/file-size.mjs';
 import { cn } from '@retainnote/lib/utils';
 import type { Conversation } from '@blog/agent-protocol/conversation.ts';
-import { EffortMenu, ModelMenu } from './ModelMenu';
+import { EffortMenu, ModelMenu, PermissionMenu } from './ModelMenu';
 import { AgentMenu } from './AskAlso';
 import { recentPages } from '../../state/recent-pages';
 import { composerFocused } from '../../common/chat-drafts';
@@ -43,8 +44,8 @@ import './composer.css';
  * what waits for an answer over it (Docks.tsx), then a two-layer card (docs/plans/ai-input-seasonal.md): the outer
  * card holds where the author is speaking from (the article/selection chips) and the input's own rows (the status,
  * the goal, what is queued); the inner box holds what goes with what is said (chips, quotes), the input, and its
- * footer (the ways to add to what is said at the left; the AI, its model, how hard it thinks and a round 发送 at
- * the right). Its look is composer.css.
+ * footer (attachments and mentions at the left, the AI, its model, effort, permissions and 发送 at the right).
+ * Its look is composer.css.
  */
 // From OpenChamber: packages/ui/src/components/chat/ChatInput.tsx, chat/composer/input/renderComposerForm.tsx,
 // chat/composer/ui/ComposerFooter.tsx, ComposerActionButtons.tsx, ComposerAttachmentControls.tsx, ComposerContextRows.tsx
@@ -598,9 +599,10 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 
 	for (const attachment of files) {
 		chips.push(
-			<span key={attachment.id} className="ai-chip ai-paste-chip ai-file-chip" title={t('随这句话交给 AI 的文件：它在本机读')}>
+			<span key={attachment.id} className="ai-chip ai-paste-chip ai-file-chip" title={t('随这句话交给 AI 的文件：{name}（{size}），它在本机读', { name: attachment.file.name, size: fileSize(attachment.file.size) })}>
 				<FileText aria-hidden />
 				<span className="ai-chip-label">{attachment.file.name}</span>
+				<span className="ai-file-size">{fileSize(attachment.file.size)}</span>
 				<button type="button" className="ai-chip-remove" aria-label={t('不带上 {name}', { name: attachment.file.name })} onClick={() => actions.removeFile(attachment.id)}>
 					<X aria-hidden />
 				</button>
@@ -815,6 +817,7 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 		{ kind: 'item', present: chips.length > 0 || quotes.length > 0 },
 	]);
 	const effort = conversation?.configOptions.find((option) => option.type === 'select' && option.category === 'thought_level');
+	const mode = conversation?.configOptions.find((option) => option.type === 'select' && option.category === 'mode');
 	const steerHere = Boolean(conversation?.canSteer && !state.alsoAsk.length);
 	return (
 		<div
@@ -937,7 +940,7 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 					    input's own state rows. The inner box below holds only what is said and its attachments. */}
 					{contextChips.length > 0 && (
 						<div className="ai-composer-outer-top">
-							<div className="ai-context">{contextChips}</div>
+							<div className="ai-context" role="group" aria-label={t('页面和选区')}>{contextChips}</div>
 						</div>
 					)}
 					<ComposerDock content={outerDockContent}>
@@ -970,7 +973,7 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 						{/* What goes with what is said: the attachment chips, then the quotes (its context rows). */}
 						<ComposerDock content={innerDockContent}>
 							<div className="ai-composer-top" data-dock-item="">
-								{chips.length > 0 && <div className="ai-context">{chips}</div>}
+								{chips.length > 0 && <div className="ai-context" role="group" aria-label={t('本次发送的附件')}>{chips}</div>}
 								{quotes.map((quote, at) => (
 									<QuoteRow key={at} quote={quote} onRemove={() => actions.unquote(at)} />
 								))}
@@ -1010,6 +1013,22 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 											render: (attrs) => (
 												<button {...attrs} type="button" className="ai-attach" data-motion-press="" title={t('附上文件或图片（也可以粘贴、拖进来）')} aria-label={t('附上文件')} onClick={() => fileInput.current?.click()}>
 													<Paperclip aria-hidden />
+												</button>
+											),
+										},
+										{
+											id: 'ai.composer.mention',
+											render: (attrs) => (
+												<button {...attrs} type="button" className="ai-add-mention" data-motion-press="" title={t('提及页面或对话（@）')} aria-label={t('提及页面或对话')}
+													onMouseDown={(event) => event.preventDefault()}
+													onClick={() => {
+														setMentionAt(0);
+														setMentionsClosed(false);
+														if (naming(caret.before, caret.before.length)) editor.current?.focus();
+														else editor.current?.replaceBefore(0, /\S$/u.test(caret.before) ? ' @' : '@');
+													}}
+												>
+													<AtSign aria-hidden />
 												</button>
 											),
 										},
@@ -1074,6 +1093,7 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 										<AgentMenu state={state} actions={actions} />
 										<ModelMenu state={state} actions={actions} />
 										{effort && <EffortMenu key={`${conversation?.id}:${String(effort.currentValue)}`} option={effort} onChange={(value) => actions.setOption(effort.id, value)} />}
+										{mode && <PermissionMenu key={conversation?.id} mode={mode} actions={actions} />}
 									</>}
 								</div>
 								<SendButtons running={running} typed={typed} steer={steerHere} actions={actions} />

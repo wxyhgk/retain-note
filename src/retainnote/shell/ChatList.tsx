@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
-import { CheckCheck, ChevronRight, ChevronsDownUp, ChevronsUpDown, Ellipsis, Folder, FolderOpen, Folders, MessageSquareText, PencilLine, Plus, Trash2 } from 'lucide-react';
+import { ArrowDownAZ, Check, CheckCheck, ChevronRight, ChevronsDownUp, ChevronsUpDown, Clock, Ellipsis, Folder, FolderOpen, FolderPlus, Folders, ListFilter, MessageSquareText, PanelRightOpen, PencilLine, Plus, Trash2, X } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { Conversation } from '@blog/agent-protocol/conversation.ts';
@@ -14,13 +14,13 @@ import { hasDraft } from '../common/chat-drafts';
 import { assistant, isAssistantChat } from '../common/assistant';
 import { AgentLogo } from '../ai/logos/AgentLogo';
 import { ChatFolderPicker } from './ChatFolderPicker';
-import { FOLDER_REVEAL, ROOT_PLACE, SIDEBAR_RECENT, chatKey, countLive, dropPlan, filterShelf, folderKey, homeOf, placeKey, placeOfKey, rangeOf, rowShowing, shelve, sidebarSections, spokenAt, type ChatRow, type FolderRow, type SideReveal } from './chat-shelf';
+import { DEPTH_MAX, FOLDER_REVEAL, ROOT_PLACE, SIDEBAR_RECENT, attentionOrder, chatKey, countLive, dropPlan, folderDepth, folderKey, foldersAbove, homeOf, placeKey, placeOfKey, rangeOf, rowShowing, shelve, sidebarMatches, sidebarSections, spokenAt, type ActiveOrder, type ChatRow, type FolderRow, type SideReveal } from './chat-shelf';
 import { activityOf, type ChatStatus } from './chat-status';
 import { markSeen, markUnseen } from './chat-seen';
 import { agoCompact, dayBreaks, localDayStart, type ChatDay } from './chat-days';
 import { lastTook, noteWork, workingSince } from './chat-timing';
 import { ActivityDuration, DayHeading, PinnedMark, QuickArchive, RowAction, SearchInput, ShowMore, StatusMark, ZoneHeader } from './chat-row-parts';
-import { NameInput, TeamLogos, applyDrop, chatDrag, selectionMenu, startDrag, suggestionOf, useStatusOf, when } from './chat-ui';
+import { NameInput, TeamLogos, applyDrop, chatDrag, selectionMenu, splitChat, startDrag, suggestionOf, useStatusOf, when } from './chat-ui';
 import { FOCUS_RING } from './SidebarButtons';
 import { useActions, useShell } from './shell-state';
 
@@ -34,18 +34,26 @@ const INDENT_PX = 12;
 /** Where a row's content begins (OpenChamber's SESSION_TREE_BASE_PADDING_PX). */
 const ROW_START_PX = 6;
 
-/** The column's zones (OpenChamber's activity zones): 要你处理 (its In work), 置顶 (Pinned), 最近 (the list by time). */
-type Zone = 'attention' | 'pinned' | 'recent';
-const ZONES: Zone[] = ['attention', 'pinned', 'recent'];
+const ZONES = ['attention', 'pinned', 'topics', 'recent'] as const;
+type Zone = (typeof ZONES)[number];
+const FILTERS: Record<NonNullable<ChatStatus>, () => string> = {
+	approval: () => t('等你批准'),
+	input: () => t('等你回答'),
+	working: () => t('进行中'),
+	unseen: () => t('未读'),
+	failed: () => t('失败'),
+};
+const SORT_KEY = 'retainnote.chat-list.sort';
+type FolderSort = 'name' | 'time';
 
-/** Which zones are folded and which pinned folders are open, kept in this browser (OpenChamber's oc.sessions.activityCollapse). */
+/** Which zones are folded and which folders are open, kept in this browser. */
 const FOLDS_KEY = 'retainnote.chat-list.folds';
 type Folds = { zones: Zone[]; open: string[] };
 const readFolds = (): Folds => kept<Folds>(FOLDS_KEY, { zones: [], open: [] }, (value) => Array.isArray((value as Folds).zones) && Array.isArray((value as Folds).open));
 
 /**
- * A line of the column: a zone's header, a day heading of 最近, a folder or a conversation (`depth`: how far in, under a
- * pinned folder opened), 「显示更多」 (`reveal`), a line that leads on (「全部 N 个」 into 对话管理, 「在对话内容里搜」 into
+ * A line of the column: a zone's header, a day heading of 最近, a folder or a conversation (`depth`: how far in, under
+ * an opened folder), 「显示更多」 (`reveal`), a line that leads on (「全部 N 个」 into 对话管理, 「在对话内容里搜」 into
  * 搜索对话).
  */
 type Line =
@@ -60,7 +68,6 @@ type PickRow = Extract<Line, { kind: 'chat' }> | Extract<Line, { kind: 'folder' 
 /** The place a drag would go: lit. */
 const LIT = 'bg-accent shadow-[inset_0_0_0_1.5px_rgb(var(--gray-dark))] hover:bg-accent';
 const HEADER_BUTTON = 'grid size-7 flex-none place-items-center rounded-md text-muted-foreground outline-none hover:bg-(--retainnote-hover) hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40';
-/** A line's focus ring (the rows take the keys, as before: roving focus, ↑↓). */
 /** Into the list from the search field: its first line, once the rows of what was just searched for are drawn. */
 const FIRST = '\u0000first';
 
@@ -81,13 +88,13 @@ function useToday(): number {
  * The conversations of AI 问答 in the left column, drawn as OpenChamber's session sidebar
  * (packages/ui/src/components/session/SessionSidebar.tsx and session/sidebar/**, MIT; THIRD_PARTY_NOTICES.md): a search
  * field at the top with ＋ and the display menu (全部折叠, 全部展开, 全部标为已读); zones under bare muted labels that
- * fold (要你处理: waiting for the author, at work, failed, done unseen; 置顶: conversations and folders pinned, a folder
- * opening in place to what is in it; 最近: the latest of the others under day headings, 「显示更多」 for more); at the
+ * fold (要你处理: waiting for the author, at work, failed, done unseen; 置顶: conversations and folders pinned;
+ * 课题: the other folders; 最近: the latest of the others under day headings, 「显示更多」 for more); at the
  * foot 「对话管理」, the whole of them as a Finder window (ChatManager.tsx). Each conversation listed once.
  *
  * A row is OpenChamber's one-line row: the AI's logo, the title (strong while it needs the author, a step down at rest),
  * at its end what it is (the activity mark and how long it has run, a shield or a question while it waits), else how
- * long ago it was spoken in; on hover the end gives way to 归档 (⇧: 删除). Its menu (right click) moves, pins, marks
+ * long ago it was spoken in; on hover the end gives way to 分屏 and 归档 (⇧: 删除). Its menu (right click) moves, pins, marks
  * read or unread, archives, renames and deletes it; its name typed in place; dragged onto a folder here (or in 对话管理)
  * it goes there, onto the AI panel's input it is given with what is said. The one shown is lit. Several chosen as in
  * Finder (⌘-click turns one over, ⇧-click a run of them as listed; the one shown counts as chosen when the first is
@@ -98,9 +105,13 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 	// The 助手's conversation not among them: its own row above (AssistantRow.tsx).
 	const { conversation: assistantChat } = useStore(assistant);
 	const chats = useMemo(() => all?.filter((chat) => !isAssistantChat(chat.id, library?.chats[chat.id])) ?? null, [all, library, assistantChat]);
-	const { chatManage, chatUndo } = useShell();
+	const { chatManage, chatUndo, chatSplit } = useShell();
 	const { dragged } = useStore(chatDrag);
 	const [query, setQuery] = useState('');
+	const [status, setStatus] = useState<ChatStatus>(null);
+	const [sort, setSort] = useState(() => kept<FolderSort>(SORT_KEY, 'time', (v) => v === 'name' || v === 'time'));
+	const [creating, setCreating] = useState<{ parent: string | null } | null>(null);
+	const [foundLimit, setFoundLimit] = useState(FOUND_CHATS_MAX);
 	const [focusKey, setFocusKey] = useState<string | null>(null);
 	const [renaming, setRenaming] = useState<string | null>(null);
 	const [lit, setLit] = useState<string | null>(null);
@@ -134,8 +145,19 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 	const showMore = (of: string, from: number) => setReveal((was) => new Map(was).set(of, from + FOLDER_REVEAL));
 
 	const shelf = useMemo(() => shelve(chats ?? [], library), [chats, library]);
-	const filtering = query.length > 0;
-	const found = useMemo(() => (filtering ? filterShelf(chats ?? [], library, query) : null), [chats, library, query, filtering]);
+	// Opening a second conversation, or seeing a turn end there, clears unread without moving the primary selection.
+	const splitEnded = chatSplit ? shelf.chats.get(chatSplit)?.lastTurn?.endedAt : null;
+	useEffect(() => {
+		if (chatSplit) markSeen(chatSplit);
+	}, [chatSplit, splitEnded]);
+	const lastActive = useRef<ActiveOrder>(new Map());
+	const active = useMemo(() => attentionOrder(shelf, statusOf, lastActive.current), [shelf, marks, shown]);
+	useLayoutEffect(() => {
+		lastActive.current = active;
+	}, [active]);
+	const find = (text: string) => sidebarMatches(shelf, library, text, status, statusOf);
+	const found = useMemo(() => find(query), [shelf, query, status, marks, shown]);
+	const filtering = Boolean(found);
 	const rows = useMemo<Line[]>(() => {
 		if (found) {
 			// Searching: one flat list, as OpenChamber's (no zones), each with where it lives.
@@ -143,16 +165,16 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 				const inside = shelf.inFolder.get(folder.id) ?? [];
 				return { kind: 'folder', key: folderKey(folder.id), folder, path: path.split(' / ').slice(0, -1).join(' / '), count: inside.length, inside, depth: 0, open: false, kids: false, zone: null };
 			});
-			const listed = found.chats.slice(0, FOUND_CHATS_MAX).map(({ chat, path, archived }): Line => ({ kind: 'chat', key: chatKey(chat.id), chat, path, archived, depth: 0, zone: null }));
+			const listed = found.chats.slice(0, foundLimit).map(({ chat, path, archived }): Line => ({ kind: 'chat', key: chatKey(chat.id), chat, path, archived, depth: 0, zone: null }));
 			const all = found.chats.length + found.folders.length;
 			return [
 				...folders,
 				...listed,
-				...(all > listed.length + folders.length ? [{ kind: 'more', key: 'more:found', label: t('全部 {count} 个结果', { count: all }), go: () => act.manageChats({ place: 'root', query }) } as Line] : []),
-				{ kind: 'more', key: 'more:deep', label: t('在对话内容里搜「{query}」', { query }), go: () => act.searchChats(query) },
+				...(all > listed.length + folders.length ? [{ kind: 'more', key: 'more:found', label: status ? t('显示更多') : t('全部 {count} 个结果', { count: all }), go: () => status ? setFoundLimit((n) => n + FOUND_CHATS_MAX) : act.manageChats({ place: 'root', query }) } as Line] : []),
+				...(query ? [{ kind: 'more', key: 'more:deep', label: t('在对话内容里搜「{query}」', { query }), go: () => act.searchChats(query) } as Line] : []),
 			];
 		}
-		const sections = sidebarSections(shelf, statusOf, SIDEBAR_RECENT, { opened: new Set(folds.open), reveal });
+		const sections = sidebarSections(shelf, statusOf, SIDEBAR_RECENT, { opened: new Set(folds.open), reveal, active, sort });
 		const out: Line[] = [];
 		const head = (zone: Zone, title: string, statuses: ChatStatus[], count?: number) => {
 			const collapsed = folds.zones.includes(zone);
@@ -166,14 +188,16 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 				if (sections.attention.length > ATTENTION_MAX) out.push({ kind: 'more', key: 'more:attention', label: t('全部 {count} 个', { count: sections.attention.length }), go: () => act.manageChats({ place: 'attention' }) });
 			}
 		}
-		if (sections.pinned.length) {
-			const statuses = sections.pinned.flatMap((row) => (row.kind === 'chat' ? [statusOf(row.chat)] : row.kind === 'folder' && !row.open ? row.inside.map(statusOf) : []));
-			if (!head('pinned', t('置顶'), statuses))
-				for (const row of sections.pinned) {
+		for (const zone of ['pinned', 'topics'] as const) {
+			const tree = sections[zone];
+			if (!tree.length) continue;
+			const statuses = tree.flatMap((row) => (row.kind === 'chat' ? [statusOf(row.chat)] : row.kind === 'folder' && !row.open ? row.inside.map(statusOf) : []));
+			if (!head(zone, zone === 'pinned' ? t('置顶') : t('课题'), statuses))
+				for (const row of tree) {
 					if (row.kind === 'reveal') {
 						const of = row.folder ?? 'recent';
 						out.push({ ...row, go: () => showMore(of, reveal.get(of) ?? FOLDER_REVEAL) });
-					} else out.push({ ...row, zone: 'pinned' });
+					} else out.push({ ...row, zone });
 				}
 		}
 		if (sections.recent.length) {
@@ -190,7 +214,7 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 		}
 		return out;
 		// statusOf reads when each was seen (marks) and the one shown.
-	}, [shelf, found, marks, shown, folds, reveal, today]);
+	}, [shelf, found, foundLimit, active, sort, marks, shown, folds, reveal, today]);
 	const total = useMemo(() => countLive(shelf), [shelf]);
 	const focusable = (row: Line) => row.kind === 'chat' || row.kind === 'folder' || row.kind === 'more';
 	const rowFocusKey = focusKey && rows.some((row) => row.key === focusKey) ? focusKey : (rows.find(focusable)?.key ?? null);
@@ -212,12 +236,19 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 		anchor.current = null;
 	}, [shown]);
 
-	// The conversation shown (opened here, from ⌘K, a link, 对话管理, a new one): its row brought into sight when listed.
+	// Bring a newly opened conversation into sight once. A live update must not pull the list away from a folder being explored.
+	const located = useRef<string | null>(null);
 	useEffect(() => {
-		if (!shown) return;
+		if (!shown || hidden) {
+			located.current = null;
+			return;
+		}
+		if (shown === located.current) return;
 		const at = rowShowing(shelf, rows, shown);
-		if (at >= 0) listBox.current?.querySelector(`[data-key="${CSS.escape(rows[at]!.key)}"]`)?.scrollIntoView({ block: 'nearest' });
-	}, [shown, rows]);
+		if (at < 0) return;
+		located.current = shown;
+		listBox.current?.querySelector(`[data-key="${CSS.escape(rows[at]!.key)}"]`)?.scrollIntoView({ block: 'nearest' });
+	}, [shown, hidden, rows, shelf]);
 
 	/** A row focused once it is drawn (the arrows; FIRST: the first line). */
 	const focusNext = useRef<string | null>(null);
@@ -240,6 +271,21 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 	}
 	function moveFocus(from: number, step: number): void {
 		for (let at = from + step; at >= 0 && at < rows.length; at += step) if (focusable(rows[at]!)) return focusRow(rows[at]!.key);
+	}
+
+	async function createFolder(typed: string | null): Promise<void> {
+		setCreating(null);
+		const name = typed?.trim();
+		if (!creating || !name) return;
+		const { parent } = creating;
+		const made = await act.addChatFolder(name, parent);
+		if (!made) return;
+		const path = parent ? [...foldersAbove(shelf, { kind: 'folder', id: parent }), parent] : [];
+		const zone = path.some((id) => shelf.byId.get(id)?.pinned) ? 'pinned' : 'topics';
+		setStatus(null);
+		setQuery('');
+		changeFolds((was) => ({ zones: was.zones.filter((each) => each !== zone), open: [...new Set([...was.open, ...path])] }));
+		focusRow(folderKey(made.id));
 	}
 
 	// A conversation or a folder come since the list was drawn: rising in (ui/arrive.ts).
@@ -269,7 +315,7 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 	/** 标为已读 / 标为未读 (OpenChamber's SessionReadMenuItem): done unseen, or seen again. Not for the one shown (it is looked at). */
 	function readToggle(chat: Conversation): { unseen: boolean; toggle(): void } | undefined {
 		const ended = chat.lastTurn?.endedAt;
-		if (chat.id === shown || !ended || chat.lastTurn?.ended !== 'done' || chat.lastTurn?.quiet) return undefined;
+		if (chat.id === shown || chat.id === chatSplit || !ended || chat.lastTurn?.ended !== 'done' || chat.lastTurn?.quiet) return undefined;
 		const unseen = statusOf(chat) === 'unseen';
 		return { unseen, toggle: () => (unseen ? markSeen(chat.id) : markUnseen(chat.id, ended)) };
 	}
@@ -360,6 +406,7 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 				act,
 				open: () => activate(row),
 				newIn: () => act.newChatIn(folder.id),
+				newFolderIn: folderDepth(shelf.folders, folder.id) < DEPTH_MAX ? () => setCreating({ parent: folder.id }) : undefined,
 				rename: () => setRenaming(row.key),
 				move: () => setPicker({ ids: [], folders: [folder.id], at: point }),
 			}),
@@ -390,10 +437,20 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 		} else if (event.key === 'Enter' || event.key === ' ') {
 			event.preventDefault();
 			activate(row);
-		} else if ((event.key === 'ArrowRight' || event.key === 'ArrowLeft') && row.kind === 'folder' && row.kids) {
-			// A pinned folder opened or shut in place, as a tree's.
+		} else if (event.key === '/' && !event.metaKey && !event.ctrlKey && !event.altKey) {
 			event.preventDefault();
-			toggleFolder(row.folder.id, event.key === 'ArrowRight');
+			filterBox.current?.focus();
+		} else if (event.key === 'ArrowRight' && row.kind === 'folder' && row.kids) {
+			event.preventDefault();
+			if (row.open) moveFocus(index, 1);
+			else toggleFolder(row.folder.id, true);
+		} else if (event.key === 'ArrowLeft' && (row.kind === 'folder' || row.kind === 'chat')) {
+			event.preventDefault();
+			if (row.kind === 'folder' && row.open) toggleFolder(row.folder.id, false);
+			else if (row.depth) {
+				const parent = row.kind === 'folder' ? row.folder.parent : shelf.placed(row.chat.id).folder;
+				if (parent) focusRow(folderKey(parent));
+			}
 		} else if (event.key === 'F2' && (row.kind === 'chat' || row.kind === 'folder')) {
 			event.preventDefault();
 			setRenaming(row.key);
@@ -433,7 +490,13 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 				</button>
 			);
 		}
-		const indent = { paddingInlineStart: `${ROW_START_PX + row.depth * INDENT_PX}px` };
+		const start = ROW_START_PX + row.depth * INDENT_PX;
+		const indent = { paddingInlineStart: `${start}px`, '--tree-branch': `${start - 6}px` };
+		const touchMenu = (
+			<button type="button" className="chat-touch-menu" aria-haspopup="menu" aria-label={t('更多操作')} onClick={(event) => menuOf(row, event.currentTarget)}>
+				<Ellipsis aria-hidden size={16} />
+			</button>
+		);
 		if (row.kind === 'folder') {
 			// From OpenChamber: packages/ui/src/components/session/SessionFolderItem.tsx (adapted: a click opens it in 对话管理, the chevron opens it in place)
 			const { folder } = row;
@@ -463,6 +526,8 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 						menuOf(row, { x: event.clientX, y: event.clientY });
 					}}
 					data-folder={folder.id}
+					data-depth={row.depth}
+					data-section={row.zone}
 					data-in={folder.parent ?? undefined}
 					data-pinned={folder.pinned || undefined}
 					data-open={row.open || undefined}
@@ -513,7 +578,7 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 							</button>
 						)}
 					{!naming && (
-						<div className="pointer-events-none absolute top-1/2 right-0.5 z-10 flex -translate-y-1/2 items-center gap-0.5 opacity-0 group-hover/folder:pointer-events-auto group-hover/folder:opacity-100 group-focus-visible/folder:pointer-events-auto group-focus-visible/folder:opacity-100">
+						<div className="chat-hover-actions pointer-events-none absolute top-1/2 right-0.5 z-10 flex -translate-y-1/2 items-center gap-0.5 opacity-0 group-hover/folder:pointer-events-auto group-hover/folder:opacity-100 group-focus-visible/folder:pointer-events-auto group-focus-visible/folder:opacity-100">
 							{!folder.archived && (
 								<RowAction label={t('在「{name}」里新建对话', { name: folder.name })} onClick={() => act.newChatIn(folder.id)}>
 									<Plus aria-hidden className="size-3.5" />
@@ -527,6 +592,7 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 							</RowAction>
 						</div>
 					)}
+					{!naming && touchMenu}
 				</div>
 			);
 		}
@@ -562,6 +628,9 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 					menuOf(row, { x: event.clientX, y: event.clientY });
 				}}
 				data-chat={chat.id}
+				data-split={chatSplit === chat.id || undefined}
+				data-depth={row.depth}
+				data-section={row.zone}
 				data-in={placed?.folder ?? undefined}
 				data-pinned={placed?.pinned || undefined}
 				data-activity={waiting ? 'waiting' : status === 'working' ? 'busy' : status === 'failed' ? 'failed' : 'idle'}
@@ -592,13 +661,18 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 							<span className="grid size-3.5 flex-none place-items-center">
 								<AgentLogo id={chat.agent.id} name={chat.agent.name} named className="chat-row-agent" />
 							</span>
-						<div className={cn('@container relative flex w-full min-w-0 items-center gap-1', waiting ? '[--oc-actions-reserve:3.125rem]' : '[--oc-actions-reserve:1.75rem]')}>
+						<div className={cn('@container relative flex w-full min-w-0 items-center gap-1', waiting ? '[--oc-actions-reserve:4.5rem]' : '[--oc-actions-reserve:3rem]')}>
 							{/* The title: the ink at rest (as Kettu's rows), 600 while it needs the author (news, a question); faded under the hover actions. */}
 							<div className={cn('chat-row-title min-w-0 flex-1 truncate text-(length:--retainnote-fs-ui) leading-5 text-foreground', waiting || status === 'unseen' ? 'font-semibold' : '', 'group-hover:oc-actions-mask group-focus-visible:oc-actions-mask')}>
 								{chat.title || t('新对话')}
 							</div>
 							{/* What it is, at the end; covered by the hover actions (gone under them in one step, no fade). */}
 							<span className="chat-row-meta ms-auto flex flex-none items-center gap-1 group-hover:opacity-0 group-focus-visible:opacity-0">
+								{chatSplit === chat.id && (
+									<span role="img" aria-label={t('在右侧分屏中')} title={t('在右侧分屏中')} className="text-muted-foreground">
+										<PanelRightOpen aria-hidden className="size-3.5" />
+									</span>
+								)}
 								{byAi && (
 									<span className="chat-row-ai flex-none text-(length:--retainnote-fs-caption) leading-4 text-muted-foreground" title={t('AI 放到这里的。右键可以撤销')}>
 										{t('AI 放的')}
@@ -629,12 +703,16 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 						</div>
 					</button>
 					)}
-					{/* The hover actions: 归档 (⇧: 删除), moved in by a waiting mark's width. */}
+					{/* On hover: split, archive (⇧: delete). Leave room for a waiting mark. */}
 					{!naming && (
-						<div className={cn('pointer-events-none absolute top-1/2 z-10 flex -translate-y-1/2 items-center gap-0.5 opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-visible:pointer-events-auto group-focus-visible:opacity-100', waiting ? 'right-[1.625rem]' : 'right-1')}>
+						<div className={cn('chat-hover-actions pointer-events-none absolute top-1/2 z-10 flex -translate-y-1/2 items-center gap-0.5 opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-visible:pointer-events-auto group-focus-visible:opacity-100', waiting ? 'right-[1.625rem]' : 'right-1')}>
+							<RowAction label={t('在右侧分屏打开')} onClick={() => splitChat(chat.id)}>
+								<PanelRightOpen aria-hidden className="size-3.5" />
+							</RowAction>
 							<QuickArchive archived={archived} onArchive={() => void act.placeChats([chat.id], { archived: !archived })} onDelete={() => act.deleteChats([chat])} />
 						</div>
 					)}
+					{!naming && touchMenu}
 				</div>
 				{suggest && (
 					<div className="chat-row-suggest flex h-[22px] flex-none items-center gap-1.5 pr-2 pb-1 pl-[26px] text-(length:--retainnote-fs-caption) text-muted-foreground" title={suggest.why}>
@@ -651,11 +729,36 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 		);
 	}
 
-	/** The display menu (OpenChamber's 「…」 in the sidebar's header): fold or open every zone, mark all done ones read. */
+	function chooseStatus(next: ChatStatus): void {
+		setStatus(next);
+		setFoundLimit(FOUND_CHATS_MAX);
+		rowsSeen.current = null;
+	}
+	function statusMenu(at: HTMLElement): void {
+		const counts = new Map<ChatStatus, number>();
+		for (const chat of shelf.chats.values()) {
+			const value = statusOf(chat);
+			counts.set(value, (counts.get(value) ?? 0) + 1);
+		}
+		const choices = Object.keys(FILTERS) as NonNullable<ChatStatus>[];
+		showContextMenu([
+			{ label: t('全部状态'), icon: !status ? Check : undefined, action: () => chooseStatus(null) },
+			'separator',
+			...choices.map((key) => ({ label: FILTERS[key](), icon: status === key ? Check : undefined, hint: String(counts.get(key) ?? 0), action: () => chooseStatus(key) })),
+		], at);
+	}
+	function orderBy(next: FolderSort): void {
+		setSort(next);
+		keep(SORT_KEY, next);
+	}
+	/** Sort the folders and their contents. 最近 always keeps its day headings in chronological order. */
 	function displayMenu(at: HTMLElement): void {
 		const items: MenuItem[] = [
-			{ label: t('全部折叠'), icon: ChevronsDownUp, action: () => changeFolds((was) => ({ ...was, zones: [...ZONES] })) },
-			{ label: t('全部展开'), icon: ChevronsUpDown, action: () => changeFolds((was) => ({ ...was, zones: [] })) },
+			{ label: t('课题按更新时间排序'), icon: Clock, hint: sort === 'time' ? '✓' : undefined, action: () => orderBy('time') },
+			{ label: t('课题按名称排序'), icon: ArrowDownAZ, hint: sort === 'name' ? '✓' : undefined, action: () => orderBy('name') },
+			'separator',
+			{ label: t('全部折叠'), icon: ChevronsDownUp, action: () => changeFolds(() => ({ zones: [...ZONES], open: [] })) },
+			{ label: t('全部展开'), icon: ChevronsUpDown, action: () => changeFolds(() => ({ zones: [], open: shelf.folders.map((folder) => folder.id) })) },
 			...(anyUnseen ? (['separator', { label: t('全部标为已读'), icon: CheckCheck, action: markAllSeen }] as MenuItem[]) : []),
 		];
 		showContextMenu(items, at);
@@ -666,7 +769,7 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 	const nothingFound = filtering && !found?.folders.length && !found?.chats.length;
 	return (
 		<>
-			{/* The header row (Kettu's sidebar): the search field first, taking the rest of the row; the display menu. */}
+			{/* Search and status narrow the same list. */}
 			<div className="chat-search flex flex-none items-center gap-0.5 px-2 pt-2 pb-1" hidden={hidden}>
 				<SearchInput
 					id="chat-filter"
@@ -676,12 +779,13 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 					label={t('找对话或文件夹')}
 					onSearch={(next) => {
 						setQuery(next);
+						setFoundLimit(FOUND_CHATS_MAX);
 						rowsSeen.current = null;
 					}}
-					onClose={() => filterBox.current?.blur()}
+					onClose={() => status ? chooseStatus(null) : filterBox.current?.blur()}
 					onEnter={(typed) => {
 						// The first found opened (a conversation before a folder).
-						const result = typed ? filterShelf(chats, library, typed) : null;
+						const result = find(typed);
 						if (result?.chats[0]) act.openChat(result.chats[0].chat.id);
 						else if (result?.folders[0]) act.manageChats({ place: placeKey({ kind: 'folder', id: result.folders[0].folder.id }) });
 					}}
@@ -690,24 +794,45 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 						setFocusRound((round) => round + 1);
 					}}
 				/>
-				<button id="chat-list-display" type="button" className={HEADER_BUTTON} title={t('对话列表的显示方式')} aria-label={t('对话列表的显示方式')} onClick={(event) => displayMenu(event.currentTarget)}>
-					<Ellipsis aria-hidden className="size-4" />
+				<button id="chat-status-filter" type="button" aria-pressed={Boolean(status)} aria-haspopup="menu" className={cn(HEADER_BUTTON, 'aria-pressed:bg-accent aria-pressed:text-foreground')} title={t('按状态筛选')} aria-label={t('按状态筛选')} onClick={(event) => statusMenu(event.currentTarget)}>
+					<ListFilter aria-hidden className="size-4" />
 				</button>
 			</div>
 			{/* 新建对话: a row as Kettu's New session, under the search. */}
-			<div className="px-2 pb-1" hidden={hidden}>
+			<div className="chat-tree-tools flex flex-none items-center gap-0.5 px-2 pb-1" hidden={hidden}>
 				<button
 					id="new-chat"
 					type="button"
 					title={managedFolder && !managedFolder.archived ? t('在「{name}」里新建对话', { name: managedFolder.name }) : t('新建对话')}
 					aria-label={managedFolder && !managedFolder.archived ? t('在「{name}」里新建对话', { name: managedFolder.name }) : t('新建对话')}
-					className={cn('flex h-8 w-full flex-none items-center gap-2 rounded-md px-2 text-left text-(length:--retainnote-fs-ui) text-foreground outline-none select-none hover:bg-(--retainnote-hover)', FOCUS_RING)}
+					className={cn('flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-left text-(length:--retainnote-fs-ui) text-foreground outline-none select-none hover:bg-(--retainnote-hover)', FOCUS_RING)}
 					onClick={() => act.newChat()}
 				>
 					<Plus aria-hidden className="size-4 flex-none text-muted-foreground" strokeWidth={1.75} />
 					<span className="min-w-0 flex-1 truncate">{t('新建对话')}</span>
 				</button>
+				<button id="chat-new-topic" type="button" className={HEADER_BUTTON} title={t('新建课题文件夹')} aria-label={t('新建课题文件夹')} onClick={() => setCreating({ parent: null })}>
+					<FolderPlus aria-hidden className="size-4" strokeWidth={1.75} />
+				</button>
+				<button id="chat-list-display" type="button" className={HEADER_BUTTON} aria-haspopup="menu" title={t('对话列表的显示方式')} aria-label={t('对话列表的显示方式')} onClick={(event) => displayMenu(event.currentTarget)}>
+					<Ellipsis aria-hidden className="size-4" />
+				</button>
 			</div>
+			{creating && !hidden && (
+				<div className="mx-2 mb-1 flex items-center gap-1 px-1 py-1 text-muted-foreground">
+					<FolderPlus aria-hidden className="size-3.5 flex-none" />
+					<NameInput initial="" className="chat-new-folder-name" label={creating.parent ? t('在「{name}」里新建子文件夹', { name: shelf.byId.get(creating.parent)?.name ?? '' }) : t('课题名称')} onDone={(name) => void createFolder(name)} />
+				</div>
+			)}
+			{status && !hidden && (
+				<div className="mx-2 mb-1 flex items-center">
+					<button type="button" id="chat-clear-status" className="inline-flex h-6 items-center gap-1.5 rounded-md bg-accent px-2 text-(length:--retainnote-fs-caption) hover:bg-(--retainnote-pressed)" aria-label={t('清除状态筛选')} onClick={() => chooseStatus(null)}>
+						<StatusMark status={status} />
+						{FILTERS[status]()} · {found?.chats.length ?? 0}
+						<X aria-hidden className="size-3" />
+					</button>
+				</div>
+			)}
 			<nav
 				id="chat-list"
 				aria-label={t('对话列表')}
@@ -722,9 +847,9 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 			>
 				<div ref={listBox} role="list" data-place={filtering ? 'found' : 'short'} data-focus-round={focusRound} className={cn('chat-short flex flex-col', filtering && 'chat-found')} onKeyDown={keyDown}>
 					{rows.map((row, at) =>
-						// The widest gap above a zone that follows another (OpenChamber: 16px; 12 here, the column is narrower).
+						// Separate consecutive zones without pushing the list down before the first one.
 						row.kind === 'head' && at > 0 ? (
-							<div key={row.key} className="pt-5">
+							<div key={row.key} className="pt-2">
 								{line(row)}
 							</div>
 						) : (
@@ -736,7 +861,7 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 				{nothingFound && (
 					<div className="chat-list-none py-6 text-center text-muted-foreground">
 						<p className="text-(length:--retainnote-fs-ui) font-semibold">{t('没有找到')}</p>
-						<p className="mt-1 text-(length:--retainnote-fs-caption)">{t('换个标题、拼音或文件夹的名字试试')}</p>
+						<p className="mt-1 text-(length:--retainnote-fs-caption)">{status ? t('试试其他状态，或清除筛选') : t('换个标题、拼音或文件夹的名字试试')}</p>
 					</div>
 				)}
 				{empty && (

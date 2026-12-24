@@ -9,6 +9,7 @@
 @layer theme;
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tw-animate-css';
+@import './workbench-nav.css';
 
 @source './';
 @source '../ui';

@@ -115,6 +115,7 @@ mountShell(shell, {
 	importNotion: () => pages.importNotion(),
 	clipWeb: () => void pages.clipWeb(),
 	newChat: () => chat.newChat(),
+	openAutomations: () => void chat.aiPanel.openAutomations((id) => chat.openChat(id)),
 	openChat: (id) => chat.openChat(id),
 	prefetchChat: (id) => chat.prefetchChat(id),
 	searchChats: (query) => searchChats((id) => chat.openChat(id), typeof query === 'string' ? query : undefined),
@@ -359,6 +360,7 @@ const properties = createPageHeader(shell.querySelector<HTMLElement>('.document-
 // The AI tab and AI 问答 (wiring/ai-chat.ts), before the right column, which asks at once whether its tab is shown.
 // `pages` is made further down: asked for only once the author clicks (存成页面), long after.
 const chat = createAiChat(retainnote, {
+	pickNote: () => quickFind.pickPage(new Set(), t('在对话旁打开笔记')),
 	withArticlePictures: (markdown) => drive.withArticlePictures(markdown),
 	newPage: (title, body) => pages.newWith(title, body),
 	// A file of a page the AI panel's file view names (在编辑器打开): the page opened, the file shown as its links show it.
