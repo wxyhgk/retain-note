@@ -10,6 +10,8 @@ export function liveConversationSummary(session: AgentSession, details: SummaryD
 	return {
 		id, agent, slug, cwd, state, error, created, updated, modes, commands, usage, pageThrough, goal,
 		...details,
+		...(session.pendingModel ? { pendingModel: session.pendingModel } : {}),
+		...(session.modelSwitchFailed ? { modelSwitchFailed: true } : {}),
 		shellSandbox: session.shellSandbox,
 		...titledBy(session),
 		...(forkOrigin ? { forkOrigin } : {}),

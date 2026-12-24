@@ -296,11 +296,13 @@
 - **测试**：`tests/e2e/file-editor.spec.ts`、`tests/e2e/file-cards.spec.ts`
 
 ### 在弹窗里改文本文件
+- **选中问 AI**　选中脚本中的几行，点「选中问 AI」，把相对路径、行号和选区放入 AI 草稿。未保存的改动会标明，超过 6,000 字符会保留首尾并提示省略。可继续编辑草稿后手动发送。见 `files/file-selection.ts`。
 - **怎么用**：脚本、数据、文本（`.py`、`.json`、`.csv`……）在弹窗里看和改：行号、高亮、⌘F 搜索，⌘S 存回文件，有改动直接关掉也会保存；顶上有「用默认程序打开」。太大或不是文本的不在这里改。
 - **代码**：`src/retainnote/files/file-editor.ts`
 - **测试**：`tests/e2e/file-editor.spec.ts`
 
 ### 预览图片、PDF、表格、音视频、Office
+- **表格缩放**　AI 文件预览里的 Excel 和 CSV、TSV 表格可用按钮缩放到 70% 至 160%。聚焦表格后按 Ctrl 或 ⌘ 加滚轮可围绕鼠标指向的单元格缩放。各工作表分别保留位置和比例。见 `ai/panel/SheetView.tsx`、`packages/office/sheet-zoom.ts`。
 - **怎么用**：图片（适应窗口、100%、放大缩小）、PDF、音频视频、CSV/TSV 表格（「编辑文本」改它的字）、Word / PowerPoint / Excel 在弹窗里预览；压缩包这类看不了的用默认程序打开。
 - **代码**：`src/retainnote/files/file-preview.ts`、`src/retainnote/files/table-text.ts`
 - **测试**：`tests/e2e/file-preview.spec.ts`、`tests/e2e/office.spec.ts`、`tests/table-text.test.ts`
@@ -333,6 +335,7 @@
 - **测试**：`tests/e2e/layout.spec.ts`
 
 ### 终端
+- **查找**　点放大镜，或在终端聚焦时按 Ctrl+Shift+F、⌘F。支持中文宽字符与自动折行，按 Enter、Shift+Enter 前后跳转，Esc 回到终端。输出增加时会刷新匹配数。见 `panels/terminal-find.ts`。
 - **怎么用**：右栏「终端」是一个真正的 shell，可以开在仓库根目录、当前页面的文件夹或资料库里；里面有 `retainnote` 命令和 `RETAINNOTE_ARTICLE` 这些环境变量。shell 退出后按任意键重开；第一次用要先编译终端程序，约一分钟。中文照常打、照常显示：服务器从 launchd 起、没有 `LANG` 时，shell 也拿到 UTF-8 的区域（macOS 上 `en_US.UTF-8`），已经设好的不动。
 - **代码**：`src/retainnote/panels/terminal.ts`、`src/retainnote/server/system/terminal-host.mjs`、`tools/retainnote-terminal/`
 - **测试**：`tests/e2e/terminal.spec.ts`；`src/retainnote/server/system/terminal-host.test.mjs`；`npm run test:terminal`

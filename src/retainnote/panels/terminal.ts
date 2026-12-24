@@ -3,6 +3,7 @@ import { Terminal } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
 
 import { openTerminal } from '../api/client';
+import { bindTerminalFind } from './terminal-find';
 import { showToast } from '../common/toast';
 import { extractTerminalLinks, pathAndPlace, placeOf, resolvedPath, terminalPaste, wrappedLine, type PathPlace } from './terminal-links';
 import { keepText, keptText } from '../common/kept';
@@ -103,6 +104,7 @@ export function createTerminalPane(pane: HTMLElement, host: TerminalHost = {}) {
 	let ready = false;
 
 	const terminal = new Terminal({
+		allowProposedApi: true, // xterm 6 row markers and search decorations
 		cursorBlink: true,
 		fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
 		fontSize: 12,
@@ -112,6 +114,7 @@ export function createTerminalPane(pane: HTMLElement, host: TerminalHost = {}) {
 	});
 	const fit = new FitAddon();
 	terminal.loadAddon(fit);
+	bindTerminalFind(pane, terminal);
 	let opened = false;
 
 	// Paths (a/b.py:12) and web addresses in what it prints: underlined as the pointer is on them, clicked, opened.

@@ -15,6 +15,39 @@ const asked = (page: Page, action: 'open' | 'reveal') =>
 
 test.beforeEach(() => resetFixture());
 
+test('a selected script goes to an editable AI draft with line numbers, without saving or sending', async ({ page }) => {
+	const original = 'print(1)\r\nprint(2)\r\n';
+	writeFixtureFile('assets/opt.py', original);
+	appendToFixture('\n[opt.py](./assets/opt.py)\n');
+	await openRetainNote(page);
+	const link = editor(page).getByRole('link', { name: 'opt.py' });
+	await link.click();
+	await expect(code(page)).toContainText('print(2)');
+	const ask = blockSheet(page).getByRole('button', { name: '选中问 AI' });
+	await expect(ask).toBeHidden();
+	await code(page).click();
+	await page.keyboard.press('ControlOrMeta+a');
+	await ask.click();
+	await expect(blockSheet(page)).toHaveCount(0);
+	const chips = page.locator('#side-ai .ai-paste-chip');
+	await expect(chips).toHaveCount(1);
+	await expect(chips.first()).toHaveAttribute('title', /assets\/opt\.py#L1-L2.*print\(1\)\nprint\(2\)/su);
+	await expect(page.locator('#side-ai .ai-user')).toHaveCount(0);
+	expect(onDisk('assets/opt.py')).toEqual(original);
+
+	await link.click();
+	await expect(code(page)).toContainText('print(2)');
+	await code(page).click();
+	await page.keyboard.press('ControlOrMeta+a');
+	await page.keyboard.type('print(3)');
+	await page.keyboard.press('ControlOrMeta+a');
+	await ask.click();
+	await expect(ask).toBeDisabled();
+	await expect(chips).toHaveCount(2);
+	await expect(chips.last()).toHaveAttribute('title', /未保存.*print\(3\)/su);
+	expect(onDisk('assets/opt.py')).toEqual(original);
+});
+
 test('a script in the article is a link; a click on it opens it to read and edit, ⌘S saves it to the file', async ({ page }) => {
 	writeFixtureFile('assets/opt.py', 'def step(g):\n    return -g\n');
 	appendToFixture('\n优化器见 [opt.py](./assets/opt.py)。\n');

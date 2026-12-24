@@ -112,8 +112,8 @@ export function startGroupChat(agents: string[], maxRounds = 3): Promise<Convers
 }
 
 /** Says a plain-text message in a shared Agent room. */
-export function tellGroupChat(id: string, text: string): Promise<void> {
-	return request(conversationApi(id, 'prompt'), jsonOptions('POST', { text }));
+export function tellGroupChat(id: string, text: string, requestId: string = crypto.randomUUID()): Promise<void> {
+	return request(conversationApi(id, 'prompt'), jsonOptions('POST', { text, requestId }));
 }
 
 /** Follows a conversation: all of it first, then each change. Returns the function that stops. */
@@ -134,8 +134,8 @@ export type ConversationContext = { article?: string; open?: string; selection?:
  * `pastes`: what was pasted at length, after. `chats`: other conversations named with @ (their ids), each given as a
  * file of what was said in it.
  */
-export async function tellConversation(id: string, text: string, context: ConversationContext = {}, { steer = false, pictures = [], files = [], quotes = [], pastes = [], chats = [] }: { steer?: boolean; pictures?: string[]; files?: string[]; quotes?: string[]; pastes?: string[]; chats?: string[] } = {}): Promise<void> {
-	await request(conversationApi(id, 'prompt'), jsonOptions('POST', { text, context, ...(steer ? { steer } : {}), ...(pictures.length ? { pictures } : {}), ...(files.length ? { files } : {}), ...(quotes.length ? { quotes } : {}), ...(pastes.length ? { pastes } : {}), ...(chats.length ? { chats } : {}) }));
+export async function tellConversation(id: string, text: string, context: ConversationContext = {}, { requestId = crypto.randomUUID(), steer = false, pictures = [], files = [], quotes = [], pastes = [], chats = [] }: { requestId?: string; steer?: boolean; pictures?: string[]; files?: string[]; quotes?: string[]; pastes?: string[]; chats?: string[] } = {}): Promise<void> {
+	await request(conversationApi(id, 'prompt'), jsonOptions('POST', { requestId, text, context, ...(steer ? { steer } : {}), ...(pictures.length ? { pictures } : {}), ...(files.length ? { files } : {}), ...(quotes.length ? { quotes } : {}), ...(pastes.length ? { pastes } : {}), ...(chats.length ? { chats } : {}) }));
 }
 
 /** A picture given with what is said, kept in the conversation's folder: its path, to send it by. */
@@ -251,8 +251,12 @@ export async function stopConversation(id: string): Promise<void> {
 }
 
 /** 同时问几个 AI: what was said given to `agents` too (each with the model chosen for it), only reading. */
-export function delegateTo(id: string, agents: Array<{ id: string; model?: string; modelName?: string }>, task: string, { readOnly = true }: { readOnly?: boolean } = {}): Promise<{ delegations: Delegation[] }> {
-	return request(conversationApi(id, 'delegations'), jsonOptions('POST', { agents, task, readOnly }));
+export function delegateTo(id: string, agents: Array<{ id: string; model?: string; modelName?: string }>, task: string, { readOnly = true, requestId = crypto.randomUUID() }: { readOnly?: boolean; requestId?: string } = {}): Promise<{ delegations: Delegation[] }> {
+	return request(conversationApi(id, 'delegations'), jsonOptions('POST', { agents, task, readOnly, requestId }));
+}
+
+export function reviewTeam(id: string, turn: string, choice: { agent: string; model?: string; modelName?: string }): Promise<Delegation> {
+	return request<Delegation>(conversationApi(id, 'delegations/review'), jsonOptions('POST', { turn, ...choice }));
 }
 
 /** A 子 AI stopped (停止). */

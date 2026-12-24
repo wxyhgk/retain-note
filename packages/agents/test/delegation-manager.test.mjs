@@ -216,6 +216,9 @@ test('idempotency returns the same task and rejects reusing its key with another
 	const retry = await manager.start({ parentSession: parent(), agent, task: 'Inspect A', idempotencyKey: 'retry-1' });
 	assert.equal(retry.id, first.id);
 	await assert.rejects(manager.start({ parentSession: parent(), agent, task: 'Inspect B', idempotencyKey: 'retry-1' }), /幂等键/u);
+	for (const changes of [{ model: { value: 'other' } }, { readOnly: true }]) {
+		await assert.rejects(manager.start({ parentSession: parent(), agent, task: 'Inspect A', idempotencyKey: 'retry-1', ...changes }), { statusCode: 409 });
+	}
 	await waitFor(() => sessions.children.size === 1);
 	assert.equal(sessions.starts.length, 1);
 });
@@ -591,6 +594,23 @@ test('why a task failed is told apart: its child never started, its model’s se
 	bigChild.usage = { used: 5000, size: 200000, cost: null };
 	bigChild.emit();
 	assert.equal((await ended(limited.store, big.id)).errorKind, 'limit');
+});
+
+test('author review is idempotent, never falls back to a different model and preserves its sources on retry', async () => {
+	const { manager, store, sessions } = setup();
+	const root = parent('parent-1', { agent: { id: 'claude' }, items: [{ kind: 'user', id: 'first', text: '复核' }] });
+	const request = { parentSession: root, agent, origin: 'author', readOnly: true, reviewOf: ['a', 'b'], parentItemId: 'first', task: 'Review the conclusions', model: { value: 'unavailable' }, idempotencyKey: 'review' };
+	const [first, duplicate] = await Promise.all([manager.start(request), manager.start(request)]);
+	assert.equal(first.id, duplicate.id);
+	assert.equal((await ended(store, first.id)).status, 'failed');
+	assert.equal(sessions.starts.length, 1);
+	assert.ok(!sessions.children.get('child-1').promptText);
+	const retry = await manager.retry(first.id, root.id, { parentSession: root, agent });
+	assert.deepEqual(retry.reviewOf, ['a', 'b']);
+	assert.equal(retry.readOnly, true);
+	assert.equal(retry.model, 'unavailable');
+	assert.equal(retry.parentItemId, 'first');
+	await ended(store, retry.id);
 });
 
 test('retry: the same task again as a new one, linked both ways; asked twice, the same; again after it fails too', async () => {

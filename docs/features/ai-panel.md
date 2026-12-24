@@ -150,6 +150,7 @@
 - **测试**：`tests/e2e/ai-panel.spec.ts`
 
 ### 每个对话自己的草稿
+- **暂存多条**　点「暂存草稿」可保存、取回、删除和撤销删除。取回时会先把当前输入存好。每个会话在本机最多留 20 条纯文字，每条最多 2 万字符。带附件、引用或存储失败时保留输入。暂存内容不会自动发送。见 `DraftStash.tsx`、`draft-stash.ts`。
 - **怎么用**：写了一半去看别的对话，回来还在；刷新后文字也还在。左边列表里有没发的话的对话标着「草稿」。
 - **跟人走**：没发的字（只是文字；图片、文件、引用只留在这台设备这一次）也存在服务器上（笔记文件夹的 `chats/drafts.json`），换一台设备打开这个对话就在。停手约 1 秒、离开这个对话、关页面时送上去；发出去或清空马上送。别处改了：这台的输入框没在打字（没有焦点，或里面还是空的），而且这台从上次和服务器一致以来没改过，就跟着换；正在这台上打的字从不被盖掉，松开焦点后再对一遍。一处发出去，别处没改过的跟着清空。服务器最多留 100 个对话、每个 2 万字、30 天没动的丢掉。
 - **代码**：`src/retainnote/ai/panel/panel-drafts.ts`、`src/retainnote/common/chat-drafts.ts`；服务器 `src/retainnote/server/author-prefs.mjs`、`routes/prefs.mjs`（`GET /api/retainnote/prefs/drafts`、`PUT /api/retainnote/prefs/drafts/:id`，事件 `chat-draft`）
@@ -168,6 +169,7 @@
 ## 发送、停下、排队
 
 ### 发送和换行、中文输入法
+- **断线重发**　在当前页面重新提交恢复的原稿，沿用原请求编号和已上传的附件。改稿或成功后再次发送同一句话会生成新编号。服务器分会话、操作保存成功回执，最多 7 天或每会话 1,000 条。接收后、写入回执前崩溃仍可能重复执行。见 `panel-state.ts`、`server/ai/send-receipts.mjs`。
 - **怎么用**：Enter 发送，Shift+Enter 换行；中文输入法正在选字时按 Enter 不会发出去。
 - **代码**：`src/retainnote/ai/panel/Composer.tsx`（`keyDown`）
 - **测试**：`tests/e2e/ai-panel.spec.ts`
@@ -205,6 +207,7 @@
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-ask-several.spec.ts`
 
 ### 模型菜单
+- **下轮换模型**　回答过程中可在同一 AI、同一服务内预约下一轮模型，选回当前模型可取消。当前回答照常完成，切换成功后再发送排队消息。切换失败会暂停队列。见 `model-choice.ts` 和 `packages/agents/agent-session.mjs`。
 - **怎么用**：输入框第三行、AI 右边点模型名（或按 ⌘/），打字搜，Enter 选定；换模型、换同一个 AI 的另一家服务都是接着这个对话说。点 ☆ 设为常用，常用的排在前面，⌥⌘↓/⌥⌘↑ 在常用模型之间换；常用模型存在服务器上，各台设备一样，一台改了别的马上跟着变（`common/shared-prefs.ts`）。菜单底部是「权限」（pi 还有命令沙盒的开关）；选 AI 不在这里，见「选 AI」。
 - **代码**：`src/retainnote/ai/panel/ModelMenu.tsx`（`ModelMenu`）、`model-choice.ts`
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/author-prefs.spec.ts`
@@ -252,6 +255,7 @@
 - **测试**：`tests/e2e/ai-panel-turns.spec.ts`、`tests/e2e/ai-thought-folds.spec.ts`、`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-subagents.spec.ts`、`tests/e2e/ai-capsule-sticky.spec.ts`、`tests/e2e/ai-turn-display.spec.ts`（插话、重启后接着做、说两遍的思考、还在跑的命令；WebKit：`ai-turn-display-webkit.spec.ts`）；`tests/ai-turns.test.ts`、`tests/ai-activity.test.ts`
 
 ### 谁答的、用了多少
+- **缓存提醒**　同一 AI 和模型连续两轮都成功且报告了缓存读数，输入都达到 2 万 token，才检查命中率。上轮至少 50%，本轮下降至少 25 个百分点、按本轮输入折算少命中至少 1 万 token，且实际缓存读取变少时，用量旁显示下降标记。点开可看前后百分比。见 `turn-words.ts`、`TurnChrome.tsx`。
 - **怎么用**：一轮最后一个回答下面那一行的最前面（照 OpenChamber 回答下面的 facts：先说谁答的，再是按钮）写着 AI 的 logo、哪个 AI、哪个模型、用了多久、用了多少（「Codex · gpt-6.2-sol · 30分41秒 · 11.6M」）；「11.6M」点开是这一轮的 token、缓存命中、花费。这一行放不下时它先让：截短成「…」，全部写在鼠标停上去的提示里，不换行。
 - **代码**：`src/retainnote/ai/panel/TurnChrome.tsx`（`AnswerDetails`、`UsagePill`）
 - **测试**：`tests/e2e/ai-panel-turns.spec.ts`、`tests/e2e/ai-chat-tidy.spec.ts`
@@ -294,6 +298,7 @@
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-turns.spec.ts`
 
 ### 再打开停在读到的地方
+- **宽度改变**　离开底部阅读时，记录段落位置和相邻段落的数字摘要。重开时如果宽度变化，优先找回原段落，找不到才退回原来的行和偏移量。贴底时仍跟到最新。见 `reading-place.ts`。
 - **怎么用**：往上翻着看的对话，换到别的再回来，还在原来那一行；期间有了新内容就到最后。
 - **代码**：`src/retainnote/ai/panel/reading-place.ts`
 - **测试**：`tests/e2e/chat-list-status.spec.ts`
@@ -331,6 +336,7 @@
 - **测试**：`tests/e2e/ai-panel-docks.spec.ts`、`tests/e2e/ai-panel-turns.spec.ts`、`tests/e2e/ai-panel.spec.ts`
 
 ### 点对话里的文件看它（照 codeg、Open Vetta）
+- **旧编码预览**　只读文本和 CSV、TSV 先识别 UTF 字节序标记，再尝试 UTF-8 和 GB18030。未标记的文件可手选 UTF-8、GB18030 / GBK、Big5 或 Windows-1252。切换只影响预览。见 `packages/office/preview-text.mjs`、`FileView.tsx`。
 - **怎么用**：对话里出现的文件都能点开看：步骤里「读取 / 编辑 / 新建 xxx」的路径、「查看 N 个文件」展开后的每一项、命令输出里的路径（`a.py:12:3` 这样带行号的也认）、回答里写成代码的路径（`src/a.ts:12`、`ai/delegations/t1/`）和指向文件的链接、「改了 N 个文件」每个文件后面的放大镜、你随话发的文件。在 340px 的侧栏里盖在对话上（← 回到上一层，Esc 或 × 回到对话）；面板宽（AI 问答）时开在对话右边一栏，对话照样能看能点。文本带语言的颜色和行号，从「读取 xxx L10–40」点进来的把那几行标成黄底、滚到眼前；改过的文件先看这次的改动，能切到「完整文件」；Markdown 能切「渲染」；图片、PDF 直接看；Word（`.docx`）一页页地画出来，适应栏宽，⌘ 加滚轮缩放（文档的样式关在 shadow root 里，影响不到 RetainNote）；Excel（`.xlsx`、`.xls`、`.xlsm`、`.ods`）按工作表分页签画成表格，保留合并单元格、列宽行高，隐藏的表不显示；CSV、TSV 默认也画成表格（能切回「源码」）；表格在 worker 里读、只画看得见的行列，几万行也不卡；文件超过 25 MB、有密码、读不懂时退回下面那张卡片并说明原因（照 Kettu 的 sheet-viewer、word-viewer）；文件夹列出里面的文件，点了进去；这里看不了的（PowerPoint、旧的 `.doc`、Keynote、Pages、Numbers、压缩包和别的二进制文件）是一张卡片：图标、文件名、大小、修改时间，下面「用默认应用打开」（在这台 Mac 上用它的默认应用打开，像在 Finder 里双击）和「在 Finder 中显示」。子 AI 的地方（交给别的 AI 的那一步、也问的页签、并排比较的每一栏）点的路径算子 AI 自己对话的：相对路径从它干活的文件夹算。顶上一行：路径（相对 AI 干活的文件夹，不在里面就相对笔记文件夹，再不然 `~/…`；太长先省略前面的文件夹，悬停看全路径）、行号、复制路径、在编辑器打开（笔记里的页面、页面的文件）、在 Finder 中显示；笔记文件夹外的文件标着黄色的「笔记文件夹外」。时间线上的路径也一律这样相对着写，不再显示本机的绝对路径。
 - **能看什么**：笔记文件夹（含 blog/、chats/）里的都能看；笔记文件夹外的，在这台电脑上都能看、能用默认应用打开（2026-12-02 起不再要求「这段对话里提到过」：子 AI 的步骤、群聊里的路径常常不在点的那段对话里，挡住的只是作者自己），其他设备访问（手机、iPad）时一律不给，也没有「用默认应用打开」（会开在 Mac 上）；存着密钥的（`.env`、RetainNote 的设置文件、`~/.ssh`、`.pem`、私钥 `.key` 这类）一律不给，Keynote 的 `.key` 按内容认出来照样能开；文本只读前 512 KB，二进制不当文本发；图片、PDF、Word、Excel、CSV 按原样发给页面画（`/file/raw`，同样的判断，只是整个文件）；`..` 和链接先算出真实位置再判断。这些接口和别的接口一样只认 RetainNote 自己的页面（`api.mjs`：只听本机，`Origin` 不是自己、或浏览器说是别的网站发来的 `Sec-Fetch-Site`，GET 也拒绝；Vite 还挡着别的主机名），别的网站读不到本机的文件。
 - **代码**：`src/retainnote/ai/panel/FileView.tsx`（`Unshown`：看不了的文件那张卡片；`Office`、`TableText`；`data-file-of`：子 AI 的路径）、`WordView.tsx`、`SheetView.tsx`、`packages/office/`（`word.ts`、`sheets.ts` 起 worker `sheet-worker.ts`、`sheet-parse.ts`、`sheet-layout.ts`、`bytes.ts`）、`file-view-state.ts`、`TeamCard.tsx`、`activity/delegate-rows.tsx`、`AlsoTabs.tsx`、`TeamCompare.tsx`、`activity/rows.tsx`（`PathLabel`）、`ToolItems.tsx`（`Linked`）、`ai-streamdown.tsx`（回答里的路径；认路径的 `looksLikePath`、`parseFileRef` 在 `packages/answer-text/paths.ts`）、`code-highlight.ts`（`useFileLines`）、`src/retainnote/api/chat-files.ts`；服务器 `src/retainnote/server/ai/chat-file-view.mjs`、`server/routes/chat-files.mjs`（`/file/open` 用默认应用打开、`/file/reveal`，都经 `system/reveal.mjs`）
@@ -342,6 +348,7 @@
 - **测试**：`tests/e2e/ai-panel-docks.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`、`tests/e2e/chat-list-status.spec.ts`
 
 ### 子 AI 和委派
+- **待核对**　子任务输出目录外有文件变化，或只读任务期间检测到变化时，展开任务可查看清单。并发编辑也会产生变化，需自行确认来源，系统不会自动回滚。见 `server/ai/delegation-steps.mjs`。
 - **怎么用**：
   - **pi 自己的子代理**（pi 的 subagent 扩展）是时间线上的一张卡片（竖线上一个机器人圆环），每个一行，前面的图标说它怎样（转圈、做完绿勾、失败红叉）：在做什么、用了多久、调用了几次工具、用了多少；点开看它的每一步（各带图标）和最后说的话。
   - **AI 交给别的 AI 的任务**（任何一个 AI 用 `delegate_to_agent` 交出去的：pi 直接有这个工具，Claude Code、Codex 等经 RetainNote 的 MCP 有）：2026-12-03 起不再是这一轮末尾的一张大卡片，而是交出它的那一步本身：执行过程时间线上一行「→ 交给 <logo> Claude Code：<任务>」，行尾是怎么样了、改了几个文件（+12 −3）、用时、用量（tokens 和花费合成一个小灰字，悬停看输入、输出、缓存、花费的明细；面板窄时只留状态和用时）；跟着任务实时变，不是发起时的快照。它的圆环和别的步骤一样：在跑转着，等你时黄色，失败红色，失败也算进胶囊上的「N 次失败」（点了打开到这一步）。哪一步交的哪个任务：先看调用的回答里的 `task_id`，再看同一个 AI、同样的任务，都对不上就按顺序；找不到调用的（比如旧数据）放在这一轮时间线的最后。连着交出去的几个并成一组，像连着的命令一样：「交给 3 个 AI」，叠着它们的 logo，行尾「2 个完成 · 1 个在跑」和一共用了多少；组头下面一行按钮：有在跑的「全部停止」，有失败的「重试失败的」（全失败了是「全部重试」），都结束了「并排比较」「让主 AI 汇总」；组在有任务在跑、等你或失败时自己展开。有任务在跑或等你的那一轮不会自己折起来，都结束了才和别的轮一样折成胶囊。
@@ -354,6 +361,7 @@
 - **测试**：`tests/e2e/ai-delegations.spec.ts`、`tests/e2e/ai-subagents.spec.ts`；`packages/agents/test/delegation-manager.test.mjs`；`src/retainnote/server/ai/delegation-steps.test.mjs`；`tests/ai-team.test.ts`、`tests/ai-turns.test.ts`
 
 ### 同时问几个 AI
+- **交叉复核**　等同轮结论齐了，在「并排比较」选择复核模型，点「交叉复核」才会发起一次只读任务。只取最新成功结果，已被重试替代的回答不参与。同一组结果重复点击不会多开任务。见 `TeamCompare.tsx`、`ai/team-review.ts`。
 - **怎么用**：输入框第三行最左边的 AI 菜单（「Claude ⌄」）里，每个别的 AI 右边一个「也问」勾（2026-12-03 起；原来输入框右上角的「＋AI」去掉了）：名字后面一个小标说它怎么付费（「免费」：OpenCode 的免费模型；「按量」：用 API key 的；「账号」：用订阅或它自己登录的），勾右边一个小下拉选它用哪个模型（默认是它自己的默认模型；列出收藏的模型和它最近一个对话里列出的模型，还没和它聊过的只有默认）；下面是这个对话自己的 AI 的其他收藏模型，也能勾；底部「上次：pi + Codex」（上次一起问的几个，记在本机，点一下就勾上）和「不同时问了」；勾 1–3 个。勾了之后按钮写「Claude + Codex ⌄」，logo 叠在一起（窄面板只有叠着的 logo）。下一句话照常发给这个对话的 AI，同时以作者的身份交给勾的那几个，它们一律只读（不改文件、不跑会改动东西的命令、要权限一律拒绝），各自带上这一句之前的几条对话作为上下文；只对这一句有效，发出去就清掉（AI 在做事时排队的那句，等它发出去时一起问）。不用另外再问作者同意（作者自己点的）。把勾着的 AI 选成这个对话自己的 AI，它就不再算「也问」。
 - **回答在同一轮里，是页签**：这一轮的回答上面一排页签「● Claude  ● pi  ◌ Codex 还在写」，主 AI 的在第一个、默认选中；每个页签前一个点说它怎样（绿：答完了；转圈：还在写；红：没答出来；黄：等你处理；灰：停了），没答完的名字后面写一个词（窄面板只在选中的那个上写）；← → 在页签之间换。选别的 AI 的页签，下面换成它的回答（和回答一样画，主 AI 的回答这时不画），底下「接着和它聊」「让 Claude 汇总」和它的模型、用时、用量；还在写的写它正在做哪一步；没答出来的写出了什么事、「重试」（同样的问题、同样的 AI 和模型再问一次，还在这个页签里）、「去设置」、「原话」。主 AI 的页签下面，有别的 AI 答完了就有「让 Claude 汇总」。右边「并排」：整页「AI 问答」时把几个 AI 的回答并排放（主 AI 的在第一栏）；右边的窄面板里没有这个按钮，只用页签一个个看。「⋯」里：「再问一次」（这句话连同同样的几个 AI 和模型再发一次，成为新的一轮）、「引用 X 的回答到输入框」（引用进这个对话，接着跟主 AI 聊）、「打开 X 的对话」、「停下 X」。以前的对话里的「也问了 N 个 AI」卡片（存下的数据没变）也画成这样的页签；服务器那行「N 个子 AI 都做完了」在这一轮里不画（页签上的点已经说了）。
 - **「接着和它聊」去它自己的对话**：按钮说的是「和它」，它自己的对话里有这个问题和它的回答，接着说它都记得；要拿它的回答接着跟主 AI 聊，用「⋯」里的「引用到输入框」（原来并排比较里的「接着聊」，那里也还在）。
@@ -542,6 +550,7 @@
 ## 在对话里找
 
 ### ⌘F 在这段对话里找
+- **流式回答**　停输 120 毫秒后查找，回答持续生成时最多每秒刷新一次。用消息和消息内序号记住选中的位置，清空或关闭会取消刷新。见 `find-refresh.ts`、`FindBar.tsx`。
 - **怎么用**：焦点在 AI 面板里按 ⌘F，上方出查找框，写着第几处/一共几处；↩/↓ 下一处，⇧↩/↑ 上一处，收起的轮次、过程、思考会自己打开；Esc 关掉。
 - **代码**：`src/retainnote/ai/panel/FindBar.tsx`、`chat-find.ts`
 - **测试**：`tests/e2e/ai-panel-find.spec.ts`

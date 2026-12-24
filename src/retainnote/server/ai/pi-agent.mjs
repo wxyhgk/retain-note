@@ -183,6 +183,7 @@ function spentOn(spent, message) {
 		input: sum.input + count(usage.input),
 		output: sum.output + count(usage.output),
 		cacheRead: sum.cacheRead + count(usage.cacheRead),
+		cacheReported: spent?.cacheReported !== false && Number.isFinite(usage.input) && usage.input >= 0 && Number.isFinite(usage.cacheRead) && usage.cacheRead >= 0,
 		cacheWrite: sum.cacheWrite + count(usage.cacheWrite),
 		cost: sum.cost + count(usage.cost?.total),
 		model: message.provider && message.model ? `${message.provider}/${message.model}` : sum.model,
@@ -197,7 +198,7 @@ function spentSaid(spent) {
 	if (!spent) return {};
 	return {
 		usage: { inputTokens: spent.input, outputTokens: spent.output, cachedReadTokens: spent.cacheRead, cachedWriteTokens: spent.cacheWrite, totalTokens: spent.input + spent.output + spent.cacheRead + spent.cacheWrite },
-		_meta: { retainnote: { ...(spent.model ? { model: spent.model } : {}), ...(spent.cost > 0 ? { cost: { amount: spent.cost, currency: 'USD' } } : {}) } },
+		_meta: { retainnote: { ...(spent.cacheReported ? {} : { cacheReported: false }), ...(spent.model ? { model: spent.model } : {}), ...(spent.cost > 0 ? { cost: { amount: spent.cost, currency: 'USD' } } : {}) } },
 	};
 }
 

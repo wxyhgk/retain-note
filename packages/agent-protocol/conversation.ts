@@ -30,6 +30,9 @@ export type Conversation = {
 	created: string;
 	updated: string;
 	configOptions: ConversationOption[];
+	/** One live reservation, held until the current turn ends and the new model is ready. */
+	pendingModel?: { value: string; name: string; applying?: boolean };
+	modelSwitchFailed?: boolean;
 	/** The agent's currently available permission modes, when its ACP adapter reports them. */
 	modes?: { currentModeId: string; availableModes: Array<{ id: string; name: string; description?: string | null }> } | null;
 	/** Its slash commands (/compact…), as its agent offers them; `hint`: what to write after one. */
@@ -92,6 +95,8 @@ export type Delegation = {
 	modelName?: string;
 	task: string;
 	origin?: 'agent' | 'author';
+	/** The completed child tasks whose conclusions the author asked another model to review. */
+	reviewOf?: string[];
 	parentItemId?: string | null;
 	readOnly?: boolean;
 	approval?: 'waiting' | 'approved';
@@ -127,7 +132,7 @@ export type DelegationEvent = { type: 'delegations'; delegations: Delegation[] }
  * item, trimmed: no output, no long arguments), how many steps it has taken, what its turns changed, how many of the
  * tasks it gave in turn wait for the author (`waiting`). `id`: the task's.
  */
-export type DelegationStepEvent = { type: 'delegation-step'; id: string; step: ConversationItem | null; steps: number; changes: Array<Extract<ConversationItem, { kind: 'changes' }>>; waiting?: number };
+export type DelegationStepEvent = { type: 'delegation-step'; id: string; step: ConversationItem | null; steps: number; changes: Array<Extract<ConversationItem, { kind: 'changes' }>>; waiting?: number; check?: Array<{ where: 'notes' | 'workspace'; path: string }> };
 
 export type ConversationGoal = { objective: string; status: 'active' | 'paused'; updated: string };
 
@@ -161,6 +166,8 @@ export type ConversationRecord = {
 	restarts?: number[];
 	imported?: { from: ImportableSession['source']; session: string; model: string | null };
 	queuedPrompts?: QueuedPrompt[];
+	/** Never drain the queue on restore if its reserved model could not be confirmed. */
+	modelSwitchFailed?: boolean;
 };
 
 /** A prompt accepted while the Agent was busy, persisted until delivered or cancelled. */
@@ -281,7 +288,7 @@ export type TurnRecord = { startedAt: number; endedAt?: number; ended?: 'done' |
  * read from the cache; `tokens` whether they were said at all: Claude Code may say only what it cost), the model the
  * agent said it used, what it cost.
  */
-export type TurnUsage = { input: number; output: number; cacheRead: number; cacheWrite: number; tokens?: true; model?: string; cost?: { amount: number; currency: string } };
+export type TurnUsage = { input: number; output: number; cacheRead: number; cacheWrite: number; tokens?: true; cacheReported?: boolean; model?: string; cost?: { amount: number; currency: string } };
 
 /** A file of the memory a turn wrote (the `remembered` item). */
 export type RememberedFile = { path: string; before: string | null; after: string | null; added: string[]; removed: string[]; more?: number; large?: true };

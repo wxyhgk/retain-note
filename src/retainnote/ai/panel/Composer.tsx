@@ -24,6 +24,7 @@ import { Docks } from './Docks';
 import { ComposerDock } from './ComposerDock';
 import { dockHasContent } from './composer-dock';
 import { ComposerGrip } from './ComposerGrip';
+import { DraftStash } from './DraftStash';
 import { composerSize, setComposerExpanded } from './composer-size';
 import { appearance, changeAppearance } from '../../common/appearance';
 import { useStore } from '../../common/store';
@@ -1013,6 +1014,18 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 											: []),
 									]}
 								/>
+								{conversation && !state.opening && (
+									<DraftStash
+										key={conversation.id}
+										conversation={conversation.id}
+										draft={draft}
+										attached={Boolean(note || pictures.length || files.length || quotes.length || pastes.length || chatsNamed.length)}
+										replace={(text) => {
+											recall.current = null;
+											actions.ask(text);
+										}}
+									/>
+								)}
 								<input
 									ref={fileInput}
 									type="file"

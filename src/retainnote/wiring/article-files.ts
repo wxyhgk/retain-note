@@ -16,7 +16,7 @@ import type { RetainNote } from './retainnote';
 export type ArticleFiles = ReturnType<typeof createArticleFiles>;
 
 /** Made before the editor and the file panel: each part read when a file is opened, long after. */
-export function createArticleFiles(retainnote: RetainNote) {
+export function createArticleFiles(retainnote: RetainNote, attachText: (text: string) => void) {
 	const failed = (error: unknown) => showToast(error instanceof Error ? error.message : String(error), true);
 	/** A file of the article written again here: its previews in the article drawn again, the files listed anew. */
 	const changed = (path: string) => {
@@ -28,7 +28,7 @@ export function createArticleFiles(retainnote: RetainNote) {
 	function edit(path: string, initial?: 'history'): void {
 		const slug = retainnote.session.slug;
 		if (!slug) return;
-		openFileEditor({ slug, path, initial, toast: (message, error) => showToast(message, error), saved: changed });
+		openFileEditor({ slug, path, initial, attachText, toast: (message, error) => showToast(message, error), saved: changed });
 	}
 
 	/** A file of the article shown in the RetainNote as what it is (file-preview.ts): a PDF, a picture, a table, its editor… */

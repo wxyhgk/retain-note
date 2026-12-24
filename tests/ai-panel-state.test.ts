@@ -127,6 +127,61 @@ async function settled(): Promise<void> {
 	for (let round = 0; round < 5; round++) await new Promise((done) => setImmediate(done));
 }
 
+function sendId(panel: Awaited<ReturnType<typeof shownPanel>>, at = 0): string {
+	const options = panel.named('tellConversation')[at]?.[4] as { requestId: string };
+	assert.ok(options.requestId);
+	return options.requestId;
+}
+
+test('a restored draft retries the same upload and request even after switching conversations', async () => {
+	const attempts: Parameters<ConversationApi['tellConversation']>[] = [];
+	let uploads = 0;
+	const p = await shownPanel({ answers: {
+		keepConversationFile: async () => 'attachment-' + ++uploads,
+		tellConversation: async (...args) => {
+			attempts.push(args);
+			if (attempts.length === 1) throw new Error('lost response');
+		},
+	} });
+	await p.actions.addFiles([new File(['a'], 'a.txt')]);
+	p.actions.type('问一下');
+	p.actions.submit();
+	await settled();
+	assert.equal(p.state().draft, '问一下');
+	const b = conversation('idle', { id: 'b' });
+	await p.panel.open(b.id, { entry: b });
+	p.tell({ type: 'all', session: b, items: [] });
+	await p.panel.open('c1', { entry: conversation() });
+	p.tell({ type: 'all', session: conversation('running', { canSteer: true }), items: [] });
+	p.actions.submit();
+	await settled();
+	assert.equal(uploads, 1);
+	assert.ok(attempts[0]?.[3]?.requestId);
+	assert.deepEqual(attempts[1], attempts[0]);
+	p.tell({ type: 'session', session: conversation() });
+	p.actions.type('问一下');
+	p.actions.submit();
+	await settled();
+	assert.ok(attempts[2]?.[3]?.requestId);
+	assert.notEqual(attempts[2]?.[3]?.requestId, attempts[0]?.[3]?.requestId);
+});
+
+test('editing a failed send starts a new request', async () => {
+	const ids: string[] = [];
+	const p = await shownPanel({ answers: {
+		tellConversation: async (_id, _text, _context, options) => {
+			ids.push(options!.requestId!);
+			if (ids.length === 1) throw new Error('offline');
+		},
+	} });
+	for (const text of ['old', 'edited']) {
+		p.actions.type(text);
+		p.actions.submit();
+		await settled();
+	}
+	assert.equal(new Set(ids).size, 2);
+});
+
 const claude: ModelChoice = { agent: 'claude', provider: null, value: '', name: 'Claude Code' };
 
 test('the OS shell sandbox choice is remembered and attached to the next conversation', async () => {
@@ -157,7 +212,7 @@ test('ordinary messages omit the editor article; an explicit note and @ referenc
 	panel.actions.type('比较一下 [乙](/blog/b/) ');
 	panel.actions.submit();
 	await settled();
-	assert.deepEqual(panel.named('tellConversation')[1], ['tellConversation', 'c1', '比较一下 [乙](/blog/b/)', { article: 'a', mentions: ['b'] }, { pictures: [], files: [], quotes: [], pastes: [] }]);
+	assert.deepEqual(panel.named('tellConversation')[1], ['tellConversation', 'c1', '比较一下 [乙](/blog/b/)', { article: 'a', mentions: ['b'] }, { requestId: sendId(panel, 1), pictures: [], files: [], quotes: [], pastes: [] }]);
 	assert.equal(panel.state().draft, '');
 	assert.equal(panel.state().note, null);
 });
@@ -180,7 +235,7 @@ test('while it works: Enter is words in between (steer), ⌘Enter is queued and 
 	panel.actions.type('先改第二节');
 	panel.actions.submit();
 	await settled();
-	assert.deepEqual(panel.named('tellConversation'), [['tellConversation', 'c1', '先改第二节', {}, { steer: true }]]);
+	assert.deepEqual(panel.named('tellConversation'), [['tellConversation', 'c1', '先改第二节', {}, { steer: true, requestId: sendId(panel) }]]);
 	assert.equal(panel.state().draft, '');
 
 	panel.actions.type('然后加个图');
@@ -436,6 +491,30 @@ test('another AI that cannot be switched to: said in the status line, not switch
 	assert.equal(panel.state().agent, 'pi');
 	assert.equal(panel.kept.get('retainnote.ai.agent'), undefined);
 	assert.equal(panel.named('againConversation').length, 0);
+});
+
+test('a same-service reservation keeps the local queue behind the new model, holding it on failure', async () => {
+	const pendingModel = { value: 'large', name: 'Large' };
+	const running = conversation('running', { configOptions: [{ id: 'model', category: 'model', type: 'select', name: 'Model', currentValue: 'small' }] });
+	for (const failed of [true, false]) {
+		const requests: unknown[][] = [];
+		const panel = await shownPanel({ items: [said('u1', '你好')], answers: { setConversationOption: async (...args) => { requests.push(args); return { ...running, pendingModel }; } } });
+		panel.tell({ type: 'session', session: running });
+		panel.actions.switchTo({ agent: running.agent.id, provider: null, value: 'large', name: 'Large' });
+		await settled();
+		assert.deepEqual(requests, [[running.id, 'model', 'large']]);
+		assert.deepEqual(panel.state().conversation?.pendingModel, pendingModel);
+		panel.actions.type('下一条');
+		panel.actions.submit(true);
+		panel.tell({ type: 'session', session: conversation('idle', { pendingModel }) });
+		panel.tell({ type: 'session', session: conversation('idle', { pendingModel: { ...pendingModel, applying: true } }) });
+		await settled();
+		assert.equal(panel.named('tellConversation').length, 0);
+		panel.tell({ type: 'session', session: conversation('idle', { modelSwitchFailed: failed }) });
+		await settled();
+		assert.equal(panel.named('tellConversation').length, failed ? 0 : 1);
+		assert.equal(panel.state().queueHeld, failed);
+	}
 });
 
 test('another AI while it works: not switched', async () => {
@@ -768,7 +847,7 @@ test('a card waiting: Enter in the input does not say it in between; a question 
 	assert.equal(panel.state().status.text, '');
 	panel.actions.submit();
 	await settled();
-	assert.deepEqual(panel.named('tellConversation'), [['tellConversation', 'c1', '可以，运行吧', {}, { steer: true }]]);
+	assert.deepEqual(panel.named('tellConversation'), [['tellConversation', 'c1', '可以，运行吧', {}, { steer: true, requestId: sendId(panel) }]]);
 
 	// A question with words of one's own: what is typed its answer, out of the input.
 	panel.tell({ type: 'item', item: basisAsked('q1') });
@@ -894,7 +973,7 @@ test('同时问几个 AI: what is said goes to the conversation’s AI and, only
 	await settled();
 	assert.equal(panel.named('tellConversation')[0]?.[2], '哪个基组够用？');
 	// Delegated as the author's, only reading, after the conversation's own has it (their card at the end of its turn).
-	assert.deepEqual(delegated, [['c1', [{ id: 'claude' }, { id: 'claude', model: 'opus', modelName: 'Opus' }], '哪个基组够用？', { readOnly: true }, 1]]);
+	assert.deepEqual(delegated, [['c1', [{ id: 'claude' }, { id: 'claude', model: 'opus', modelName: 'Opus' }], '哪个基组够用？', { readOnly: true, requestId: sendId(panel) }, 1]]);
 	// For that message only; kept as 上次.
 	assert.deepEqual(panel.state().alsoAsk, []);
 	assert.deepEqual(panel.state().alsoLast.map((pick) => pick.model ?? ''), ['', 'opus']);

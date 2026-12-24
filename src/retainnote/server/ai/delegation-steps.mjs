@@ -1,3 +1,5 @@
+import path from 'node:path';
+
 /**
  * What each 子 AI of a conversation is doing, told with the conversation's own events (its card: 「>_ 运行 xtb …」, the
  * files it changed): each child conversation followed in the server, not in a stream of its own (a browser keeps
@@ -62,6 +64,27 @@ export function childSummary(items) {
 	};
 }
 
+// Inspired by Kettu's src/shared/workflow.ts. The checkpoint covers a shared folder.
+// Report observations only: neither ownership of a change nor write authorization follows from it.
+export function changesToCheck(task, session, changes, paths = path) {
+	if (!session.cwd || !changes.length) return [];
+	const output = paths.resolve(session.cwd, 'ai', 'delegations', task.id);
+	const seen = new Map();
+	for (const change of changes) {
+		for (const [where, group, root] of [['notes', change, session.checkpoints?.root], ['workspace', change.workspace, session.cwd]]) {
+			if (!root || !group?.files) continue;
+			const undone = new Set(group.undone);
+			for (const file of group.files) {
+				if (undone.has(file.path)) continue;
+				const rel = paths.relative(output, paths.resolve(root, file.path));
+				if (!task.readOnly && rel !== '..' && !rel.startsWith('..' + paths.sep) && !paths.isAbsolute(rel)) continue;
+				seen.set(where + '/' + file.path, { where, path: file.path });
+			}
+		}
+	}
+	return Array.from(seen.values());
+}
+
 /**
  * Following the children of one conversation's stream: `see` each task as the stream tells it (the first time, its
  * child followed, once it has one); `stop` when the stream is gone.
@@ -78,7 +101,9 @@ export function followChildSteps(conversations, send, { wait = 300, listTasks = 
 		const entry = followed.get(id);
 		if (!entry || !open) return;
 		entry.timer = null;
-		const summary = { ...childSummary(session.items), waiting: [...entry.waiting.values()].filter(Boolean).length };
+		const details = childSummary(session.items);
+		const check = changesToCheck(tasks.get(id), session, details.changes);
+		const summary = { ...details, waiting: [...entry.waiting.values()].filter(Boolean).length, ...(check.length ? { check } : {}) };
 		const said = JSON.stringify(summary);
 		if (said === entry.said) return;
 		entry.said = said;

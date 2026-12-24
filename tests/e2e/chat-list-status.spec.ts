@@ -93,6 +93,76 @@ test('each conversation its own draft: kept as another is opened, marked 草稿 
 	await expect(row(page, second).locator('.chat-row-draft')).toHaveCount(0);
 });
 
+test('draft stash swaps text within a conversation, keeps attachments intact and never sends', async ({ page }) => {
+	await openChats(page);
+	const first = await begin(page, '你好 暂存');
+	await expect(view(page).locator('.ai-message').last()).toBeVisible();
+	const trigger = view(page).getByRole('button', { name: '暂存草稿', exact: true });
+	const stash = page.locator('.ai-stash-panel');
+	const save = stash.getByRole('button', { name: '暂存当前输入' });
+	for (const text of ['第一稿', '第二稿']) {
+		await input(page).fill(text);
+		await trigger.click();
+		await save.click();
+		await expect(input(page)).toHaveText('');
+		await expect(stash).toBeHidden();
+	}
+	await input(page).fill('正在写');
+	await trigger.click();
+	await stash.getByRole('button', { name: '第一稿' }).click();
+	await expect(input(page)).toHaveText('第一稿');
+	await expect(stash).toBeHidden();
+	await expect(view(page).locator('.ai-user')).toHaveCount(1);
+
+	await begin(page, '你好 别处');
+	await expect(view(page).locator('.ai-message').last()).toBeVisible();
+	await trigger.click();
+	await expect(stash).toContainText('此对话还没有暂存的草稿');
+	await page.keyboard.press('Escape');
+	await page.reload();
+	await row(page, first).click();
+	await expect(input(page)).toHaveText('第一稿');
+	await trigger.click();
+	await expect(stash.locator('li')).toHaveText(['正在写', '第二稿']);
+	await stash.getByRole('button', { name: '删除暂存草稿' }).first().click();
+	await expect(stash.locator('li')).toHaveText(['第二稿']);
+	await stash.getByRole('button', { name: '撤销删除' }).click();
+	await expect(stash.locator('li')).toHaveText(['正在写', '第二稿']);
+	await page.keyboard.press('Escape');
+
+	await view(page).locator('input.ai-attach-file').setInputFiles({ name: 'example.txt', mimeType: 'text/plain', buffer: Buffer.from('example') });
+	await expect(view(page).locator('.ai-file-chip')).toBeVisible();
+	await trigger.click();
+	await expect(save).toBeDisabled();
+	await expect(stash.getByRole('button', { name: '第二稿' })).toBeDisabled();
+	await page.keyboard.press('Escape');
+	await expect(input(page)).toHaveText('第一稿');
+	await expect(view(page).locator('.ai-file-chip')).toBeVisible();
+	await expect(view(page).locator('.ai-user')).toHaveCount(1);
+});
+
+test('reopening at a narrower width keeps the paragraph being read, even far into one answer', async ({ page }) => {
+	await openChats(page);
+	const long = await begin(page, '窄屏重排');
+	const scroller = view(page).locator('.ai-transcript');
+	await expect(scroller.locator('.ai-message').last()).toContainText('第 45 段');
+	await expect(view(page).locator('.ai-stop')).toHaveCount(0);
+	const paragraph = scroller.locator('.ai-message .ai-block[data-markdown]').filter({ hasText: '第 21 段' }).first();
+	const width = await paragraph.evaluate((block) => {
+		const node = block.closest('.ai-transcript')!;
+		const box = block.getBoundingClientRect();
+		node.scrollTop += box.top - node.getBoundingClientRect().top + 3;
+		return box.width;
+	});
+	await expect.poll(() => page.evaluate((id) => JSON.parse(localStorage.getItem('retainnote.ai-reading') ?? '{}')[id]?.block?.width, long)).toBe(width);
+	await begin(page, '你好 别处');
+	await expect(view(page).locator('.ai-message').last()).toBeVisible();
+	await page.addStyleTag({ content: '#chat-view .ai-pane { --ai-column: 420px !important; }' });
+	await row(page, long).click();
+	await expect.poll(() => paragraph.evaluate((block) => block.getBoundingClientRect().width)).toBeLessThan(width - 100);
+	await expect.poll(() => paragraph.evaluate((block) => Math.abs(block.getBoundingClientRect().top - block.closest('.ai-transcript')!.getBoundingClientRect().top))).toBeLessThan(12);
+});
+
 test('opened again where it was read (nothing new since), not at its end', async ({ page }) => {
 	await openChats(page);
 	const long = await begin(page, '长回答');

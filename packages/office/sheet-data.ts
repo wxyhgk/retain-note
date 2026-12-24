@@ -7,6 +7,7 @@
 // From Kettu: src/renderer/src/features/files/sheet-data.ts (AGPL-3.0, THIRD_PARTY_NOTICES.md); charts left out.
 
 import type { DocumentFailure } from './bytes.ts';
+import type { PreviewChoice, PreviewEncoding } from './preview-text.mjs';
 
 /** Excel's own limits; a sheet is never larger. */
 export const MAX_ROWS = 1_048_576;
@@ -23,6 +24,8 @@ export const SIGNAL = 2;
 
 export interface SheetData {
 	name: string;
+	/** The full CSV/TSV may have non-ASCII text only past the preview's byte limit. */
+	encoding?: PreviewEncoding;
 	/** Rows and columns from A1 to the last cell the sheet uses. */
 	rows: number;
 	cols: number;
@@ -41,8 +44,9 @@ export interface SheetData {
 	rowHeights: Float32Array | null;
 }
 
-/** A workbook's bytes; `delimiter` for a CSV or TSV file (read as UTF-8 text, not as bytes). */
-export type SheetRequest = { bytes: Uint8Array; delimiter?: string };
+/** Encoding choices apply to delimited text only, never to native workbooks. */
+export type SheetOptions = { delimiter?: string; encoding?: PreviewChoice };
+export type SheetRequest = { bytes: Uint8Array } & SheetOptions;
 
 export type SheetMessage = { kind: 'sheet'; sheet: SheetData } | { kind: 'done' } | { kind: 'failed'; reason: DocumentFailure };
 

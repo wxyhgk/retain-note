@@ -250,7 +250,7 @@ const retainnote: RetainNote = {
 	showView: (view, folder) => showView(view, folder),
 };
 // The open article's files: opened, shown, edited, their history (wiring/article-files.ts).
-const articleFiles = createArticleFiles(retainnote);
+const articleFiles = createArticleFiles(retainnote, (text): void => chat.attachText(text));
 
 const topBar = createTopBar(shell);
 // The page as it is left, drawn at once on the next visit (page-snapshot.ts).

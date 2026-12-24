@@ -1,6 +1,17 @@
-# Kettu 哪些代码值得拿来用
+# Kettu 功能对照与移植记录
 
-2026-12-24 对照 RetainNote `9ddef173` 和 [Kettu `712ca393`](https://github.com/KettuAI/Kettu/tree/712ca393160ecd07994de581984d8ad3b295f76a)。三个方向分别核对了会话界面、Agent 运行时和桌面工具。下面按用户收益、依赖和验证难度排序。**建议先做中文文件预览和会话查找**。前者已复现读错内容，后者只需先改查找的触发时机。
+2026-12-24 已把下列 12 项接入 RetainNote。使用说明见 [AI 面板](../features/ai-panel.md) 和 [工作区](../features/workspace.md)。各项沿用本地会话协议、编辑器和桌面工具，无需运行 Kettu。下表列出用于复查的入口。
+
+| 使用场景 | 实现入口 | 回归测试 |
+|---|---|---|
+| 中文文本、表格预览，缩放与附件选区 | [解码](../../packages/office/preview-text.mjs)、[缩放](../../packages/office/sheet-zoom.ts)、[选区](../../src/retainnote/files/file-selection.ts) | [表格](../../tests/e2e/chat-file-office.spec.ts)、[编辑器](../../tests/e2e/file-editor.spec.ts) |
+| 持续输出中查找、暂存多条草稿、跨宽度恢复段落 | [查找](../../src/retainnote/ai/panel/find-refresh.ts)、[草稿](../../src/retainnote/ai/panel/draft-stash.ts)、[阅读位置](../../src/retainnote/ai/panel/reading-place.ts) | [查找](../../tests/e2e/ai-panel-find.spec.ts)、[草稿与阅读](../../tests/e2e/chat-list-status.spec.ts) |
+| 子任务改动提示、预约下轮模型、交叉复核 | [改动](../../src/retainnote/server/ai/delegation-steps.mjs)、[模型](../../packages/agents/agent-session.mjs)、[复核](../../src/retainnote/ai/team-review.ts) | [变更](../../src/retainnote/server/ai/delegation-steps.test.mjs)、[模型](../../packages/agents/test/agent-sessions.test.mjs)、[复核](../../src/retainnote/server/ai/team-review.test.mjs) |
+| 终端查找、发送去重、缓存命中率提醒 | [终端](../../src/retainnote/panels/terminal-find.ts)、[回执](../../src/retainnote/server/ai/send-receipts.mjs)、[用量](../../src/retainnote/ai/panel/turn-words.ts) | [界面](../../tests/e2e/kettu-ports.spec.ts)、[回执](../../src/retainnote/server/ai/send-receipts.test.mjs)、[附带文件重发](../../tests/ai-panel-state.test.ts) |
+
+## 移植前的调研
+
+2026-12-24 对照 RetainNote `9ddef173` 和 [Kettu `712ca393`](https://github.com/KettuAI/Kettu/tree/712ca393160ecd07994de581984d8ad3b295f76a)。三个方向分别核对了会话界面、Agent 运行时和桌面工具。以下保留当时的实验、接入建议和验收依据。
 
 ## 先看四个做过独立实验的候选
 
@@ -11,7 +22,7 @@
 | 3 | 表格缩放时鼠标仍指向同一个单元格 | 行列坐标换算与滚动补偿 | 接入虚拟表格和各工作表的阅读位置 |
 | 4 | 网络断开后重发同一条消息，减少重复执行 | 按请求 ID 合并并发调用、复用成功回执 | 前后端协议及回执持久化需要一起设计 |
 
-实验在 Windows、Node 24 下单独调用候选函数。未启动 Kettu，也未把这些功能接入 RetainNote。以下数字只描述实验输入和结果。
+实验在 Windows、Node 24 下单独调用候选函数。实验时未启动 Kettu，使用移植前的 RetainNote 作对照。以下数字只描述实验输入和结果。
 
 ### 1. 中文日志及 CSV 预览
 
@@ -19,7 +30,7 @@ RetainNote 的 [chat-file-view.mjs](../../src/retainnote/server/ai/chat-file-vie
 
 用相同的四份合成文件分别调用 RetainNote 的 `look` 和 Kettu 的 `decodeText`。后者使用默认自动识别，测试时仅为相对导入 `./detect` 补了 TypeScript 后缀。
 
-| 输入 | RetainNote 当前结果 | Kettu 当前结果 |
+| 输入 | RetainNote 移植前结果 | Kettu 样例结果 |
 |---|---|---|
 | 带 BOM 的 UTF-16LE，含英文键名和中文日志 | 当作二进制 | 正确显示中文 |
 | 带中文句子的 Windows CP936 日志 | 出现替换字符 | 识别为 GB18030，中文正确 |
@@ -77,4 +88,4 @@ RetainNote 的 [chat-file-view.mjs](../../src/retainnote/server/ai/chat-file-vie
 
 - [已有功能](../features/README.md)和[第三方说明](../../THIRD_PARTY_NOTICES.md#kettu)已记录队列撤销、用量图表、消息时间、快捷键、输入框和对话列宽等。这些不再列为新增功能。
 - RetainNote 使用 [MIT](../../LICENSE)。Kettu 声明 [AGPL-3.0-only](../../third_party/kettu/package.json)，另有 [LICENSE-EXCEPTION](../../third_party/kettu/LICENSE-EXCEPTION)。RetainNote 已记录作者允许引入 Kettu 代码，并记有当时的版本 `c60518f7`。实际引入新版文件前核对授权覆盖范围，按现有做法标注文件来源和版本。排除单独授权的 affectUI 组件。
-- 本轮只增加参考子模块和调研文档。后续按单个功能提取最小部分，适配本地数据模型，用 RetainNote 自己的样例和测试验收。
+- 初次调研增加了参考子模块和本文。后续移植按上表适配本地数据模型，使用合成文件和测试对话验收。

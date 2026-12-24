@@ -121,7 +121,8 @@ export function ModelMenu({ state, actions }: { state: PanelState; actions: Pane
 	const current = choices.find((choice) => choice.value === String(model?.currentValue));
 	const here = conversation ? actions.currentService(conversation) : null;
 	// Another AI looking at an answer is asked beside the conversation, whatever it is doing.
-	const busy = purpose !== 'opinion' && (conversation?.state === 'running' || conversation?.state === 'starting' || switching);
+	const scheduling = purpose === 'switch' && conversation?.state === 'running' && !conversation.groupChat;
+	const busy = purpose !== 'opinion' && ((!scheduling && conversation?.state === 'running') || conversation?.state === 'starting' || !!conversation?.pendingModel?.applying || switching);
 	/** Whether its models are had through the services of 设置 › AI › 服务, listed here (Claude Code's, Codex's, pi's, OpenCode's). */
 	const serviced = kind === 'claude' || kind === 'codex' || kind === 'pi' || kind === 'opencode';
 	const ownId = serviced ? OWN_SETTING[kind] ?? null : null;
@@ -146,7 +147,7 @@ export function ModelMenu({ state, actions }: { state: PanelState; actions: Pane
 		entries.push({ key: `here:${choice.value}`, choice: { agent: agentId, provider: serviced ? here : null, value: choice.value, name: named }, vendor, name: named, route: onService ? hereName : routeShown(choice.name, vendor), via: viaOf(provider), group });
 	}
 	for (const service of services) {
-		if (!service.usable || service.id === here || !serviced) continue;
+		if (scheduling || !service.usable || service.id === here || !serviced) continue;
 		const models = service.models.length ? service.models : [{ value: '', name: t('默认模型') }];
 		const group = { key: `service:${service.id}`, label: service.name, logo: service.own ? vendorOf([agentId]) : logoOf(service.logo) };
 		for (const choice of models) {
@@ -168,7 +169,7 @@ export function ModelMenu({ state, actions }: { state: PanelState; actions: Pane
 	// other service's (its logo and name), its own setting's way back; as typed for, those whose names have it.
 	const needle = query.trim().toLowerCase();
 	const matches = (entry: Entry) => !needle || [entry.name, VENDORS.find((vendor) => vendor.id === entry.vendor)?.name, entry.choice.value, entry.group?.label].join(' ').toLowerCase().includes(needle);
-	const starred: Entry[] = needle
+	const starred: Entry[] = needle || scheduling
 		? []
 		: favorites.map((choice) => entries.find((entry) => sameChoice(entry.choice, choice)) ?? { key: `star:${choice.agent}:${choice.provider}:${choice.value}`, choice, vendor: vendorOf([choice.value, choice.name], choice.provider), name: choice.name, route: null, via: viaOf(choice.provider), group: null });
 	type Group = { key: string; label: string; logo: Vendor | null; service: boolean; entries: Entry[] };
@@ -177,7 +178,7 @@ export function ModelMenu({ state, actions }: { state: PanelState; actions: Pane
 	// Where its models come from, a tab each (2026-12-04, 「切换中转不顺」: every service's models in one long list, the
 	// same model under each): its own setting and the services added for it, in the order of 设置; the models of the one
 	// chosen listed (all of them, as typed for, when searching). Not while another AI is asked to look (its own list).
-	const sources = serviced && purpose !== 'opinion' ? services.filter((service) => service.usable) : [];
+	const sources = serviced && purpose !== 'opinion' && !scheduling ? services.filter((service) => service.usable) : [];
 	const tabbed = sources.length > 0 && !needle;
 	const shownSource = viewed && sources.some((service) => service.id === viewed) ? viewed : here;
 	const ofShown = (group: { key: string; service: boolean }) => (!tabbed ? true : shownSource === here ? !group.service || group.key === `service:${here}` : group.key === `service:${shownSource}`);
@@ -187,7 +188,7 @@ export function ModelMenu({ state, actions }: { state: PanelState; actions: Pane
 
 	const shownVendor = current ? vendorOf([current.value, current.name, current.description], through) : null;
 	// No model said (an AI that does not tell its models): its own, as the AI chooses (its name is beside it, AgentMenu).
-	const label = switching ? t('正在换…') : current ? shortName(modelName(current), shownVendor) : t('默认模型');
+	const label = switching || conversation?.pendingModel?.applying ? t('正在换…') : conversation?.pendingModel ? t('下轮使用 {name}', { name: conversation.pendingModel.name }) : current ? shortName(modelName(current), shownVendor) : t('默认模型');
 
 	function choose(entry: Entry): void {
 		if (busy) return;
@@ -289,6 +290,7 @@ export function ModelMenu({ state, actions }: { state: PanelState; actions: Pane
 			{/* Gone at once when closed (no fading out): while it faded it still took Esc, which then did not stop the AI. */}
 			<PopoverContent side="top" align="end" className="ai-picker oc-glass-popover" style={open ? undefined : { animation: 'none' }} onOpenAutoFocus={(event) => event.preventDefault()}>
 				{purpose === 'retry' && <p className="ai-picker-purpose">{t('换个模型重试：选一个模型，从断的地方接着做')}</p>}
+				{scheduling && <p className="ai-picker-purpose">{t('本轮继续使用当前模型。选其他模型下轮生效，选回当前模型可取消预约。')}</p>}
 				{purpose === 'opinion' && <p className="ai-picker-purpose">{t('让另一个 AI 看看：选谁来看这条回答（只看不改）。换个模型更能看出问题')}</p>}
 				<div className="ai-picker-search">
 					<Search aria-hidden />

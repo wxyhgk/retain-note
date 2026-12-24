@@ -1,4 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { otherReviewer, reviewBatch, reviewTask } from '../../ai/team-review.ts';
+import { idempotencyUuid } from '../../ops/idempotency-ledger.mjs';
+import { createSendReceipts, checkSendId } from '../ai/send-receipts.mjs';
 import { createReadStream } from 'node:fs';
 import { access, stat } from 'node:fs/promises';
 import { extname, isAbsolute, join, relative, resolve } from 'node:path';
@@ -43,6 +46,7 @@ const INLINE_MEDIA = new Set(['.pdf', '.png', '.jpg', '.jpeg', '.gif', '.webp', 
  */
 export function conversationRoutes(api, { blogRoot, conversations, answerRendering = null, delegations = null, groupChats = null, chatLibrary, memory, memorySuggest, agentSettings, deepseekAccount, opencode, acpCatalog, opencodeCredentials, panel, articles, articleFolder, repositories, markDesktopTurn }) {
 	const { used, agents, aiServices, startOf, awake, billingOf } = panel;
+	const acceptOnce = createSendReceipts(blogRoot);
 	openCodeProviderRoutes(api, opencodeCredentials);
 
 	api.get('/conversations', async () => {
@@ -71,7 +75,8 @@ export function conversationRoutes(api, { blogRoot, conversations, answerRenderi
 	api.post('/conversations/:id/delegations', async ({ params, request, json }) => {
 		if (!delegations) throw refuse(503, t('委派任务暂不可用'));
 		if (request.headers['x-retainnote-remote']) throw refuse(403, t('只能在这台电脑上让别的 AI 一起回答'));
-		const { agents: wanted, task, readOnly = true } = await json();
+		const { agents: wanted, task, readOnly = true, requestId } = await json();
+		checkSendId(requestId);
 		if (typeof task !== 'string' || !task.trim()) throw refuse(400, t('要说让它们做什么'));
 		if (typeof readOnly !== 'boolean') throw refuse(400, t('只读设置无效'));
 		if (!Array.isArray(wanted) || wanted.length < 1 || wanted.length > 3) throw refuse(400, t('一次让 1 到 3 个 AI 一起回答'));
@@ -87,8 +92,31 @@ export function conversationRoutes(api, { blogRoot, conversations, answerRenderi
 		const asked = parent.items.findLastIndex((item) => item.kind === 'user' && !item.steer);
 		const contextRefs = parent.items.slice(0, Math.max(asked, 0)).filter((item) => (item.kind === 'user' || item.kind === 'message') && item.text?.trim()).slice(-4).map((item) => `conversation-item:${item.id}`).filter((ref) => /^conversation-item:[a-z0-9._-]{1,128}$/u.test(ref));
 		const made = [];
-		for (const { agent, model } of chosen) made.push(await delegations.start({ parentSession: parent, agent, task: task.trim(), idempotencyKey: `author-${randomUUID()}`, contextRefs, origin: 'author', readOnly, model }));
+		// Retry a partly accepted batch without starting its earlier children again.
+		for (const [index, { agent, model }] of chosen.entries()) {
+			const key = requestId ? idempotencyUuid(requestId, `delegate:${params.id}:${index}`) : randomUUID();
+			made.push(await delegations.start({ parentSession: parent, agent, task: task.trim(), idempotencyKey: `author-${key}`, contextRefs, origin: 'author', readOnly, model }));
+		}
 		return reply(201, { delegations: made });
+	});
+	// Only the local author's explicit action may start a review. Rebuild a settled batch from server records.
+	api.post('/conversations/:id/delegations/review', async ({ params, request, json }) => {
+		if (!delegations) throw refuse(503, t('委派任务暂不可用'));
+		if (request.headers['x-retainnote-remote']) throw refuse(403, t('只能在这台电脑上让别的 AI 一起回答'));
+		const { turn, agent: wanted, model, modelName } = await json();
+		const agent = (await agents()).find((candidate) => candidate.id === wanted);
+		if (!agent) throw refuse(404, t('没有能在面板里用的 AI「{id}」', { id: String(wanted ?? '') }));
+		if (typeof turn !== 'string' || (model !== undefined && (typeof model !== 'string' || !model || model.length > 512))) throw refuse(400, t('请选择复核模型'));
+		const parent = await conversations.find(params.id);
+		const batch = reviewBatch(parent.items, turn, await delegations.list(params.id), parent.agent);
+		if (parent.groupChat || ['starting', 'running'].includes(parent.state) || !batch) throw refuse(409, t('请等多个 AI 提交结论后再复核，同一组结论只复核一次'));
+		if (!otherReviewer(batch, agent.id, model)) throw refuse(400, t('请选择未参与回答的模型'));
+		const key = idempotencyUuid(JSON.stringify(batch.sources), `review:${params.id}:${turn}`);
+		return delegations.start({
+			parentSession: parent, parentItemId: turn, agent, origin: 'author', readOnly: true,
+			idempotencyKey: `review-${key}`, task: reviewTask(batch), reviewOf: batch.sources,
+			model: model ? { value: model, name: typeof modelName === 'string' && modelName ? modelName.slice(0, 160) : model } : null,
+		});
 	});
 	// A paid AI an AI delegated to: the author's yes (同意), from this computer only.
 	api.post('/conversations/:id/delegations/:taskId/approve', async ({ params, request }) => {
@@ -175,7 +203,7 @@ export function conversationRoutes(api, { blogRoot, conversations, answerRenderi
 	api.post('/conversations/:id/switch', async ({ params, json }) => {
 		const { agent: wanted, provider, model } = await json();
 		const session = await conversations.find(params.id);
-		if (session.state === 'running' || session.state === 'starting') throw refuse(409, t('它还在做事：等它做完再换'));
+		if (session.pendingModel || session.state === 'running' || session.state === 'starting') throw refuse(409, t('它还在做事：等它做完再换'));
 		const agent = (await agents()).find((candidate) => candidate.id === (typeof wanted === 'string' && wanted ? wanted : session.agent.id));
 		if (!agent) throw refuse(404, t('没有能在面板里用的 AI「{id}」', { id: wanted }));
 		const kind = kindOf(agent);
@@ -283,7 +311,13 @@ export function conversationRoutes(api, { blogRoot, conversations, answerRenderi
 		return { item };
 	});
 	api.post('/conversations/:id/prompt', async ({ params, request, json }) => {
-		const { text, context, steer, queue, pictures, files, quotes, pastes, chats } = await json();
+		const body = await json();
+		const desktop = !request.headers['x-retainnote-remote'];
+		const action = body.steer === true ? 'steer' : body.queue === true ? 'queue' : 'prompt';
+		const receipt = await acceptOnce(params.id, `${desktop ? 'desktop' : 'remote'}:${action}`, body, () => acceptPrompt(params, desktop, body));
+		return reply(202, receipt);
+	});
+	async function acceptPrompt(params, desktop, { text, context, steer, queue, pictures, files, quotes, pastes, chats }) {
 		const existing = await conversations.find(params.id);
 		if (existing.groupChat) {
 			if (!groupChats) throw refuse(503, t('群聊暂不可用'));
@@ -292,11 +326,10 @@ export function conversationRoutes(api, { blogRoot, conversations, answerRenderi
 			}
 			const { running } = await groupChats.say(params.id, text);
 			void running.catch(() => {});
-			return reply(202, { id: params.id });
+			return { id: params.id };
 		}
 		const session = await awake(params.id);
 		// Said while it works (to one that takes it): taken as soon as it can be.
-		const desktop = !request.headers['x-retainnote-remote'];
 		if (steer === true && session.state === 'running') {
 			if (!desktop) markDesktopTurn?.(session, false);
 			session.steer(text);
@@ -310,13 +343,13 @@ export function conversationRoutes(api, { blogRoot, conversations, answerRenderi
 			if (queue === true && (session.state === 'running' || session.state === 'starting')) {
 				const queued = session.queuePrompt(text, where, with_, { desktop });
 				await conversations.saveNow?.(session);
-				return reply(202, { id: params.id, queued: true, queueId: queued.id, pendingCount: queued.pendingCount });
+				return { id: params.id, queued: true, queueId: queued.id, pendingCount: queued.pendingCount };
 			}
 			session.prompt(text, where, with_);
 			markDesktopTurn?.(session, desktop);
 		}
-		return reply(202, { id: params.id });
-	});
+		return { id: params.id };
+	}
 	api.post('/conversations/:id/queue/:prompt/cancel', async ({ params }) => {
 		const session = await conversations.find(params.id);
 		if (!session.cancelQueuedPrompt(params.prompt)) throw refuse(404, t('没有这条排队消息'));
@@ -436,10 +469,19 @@ export function conversationRoutes(api, { blogRoot, conversations, answerRenderi
 	api.post('/conversations/:id/options', async ({ params, json }) => {
 		const { configId, value } = await json();
 		if (typeof configId !== 'string' || (typeof value !== 'string' && typeof value !== 'boolean')) throw refuse(400, t('要给出选项和它的值'));
-		// Codex on a service of its own: another of its models, Codex started again with it.
-		const restarted = await panel.chooseModel?.(params.id, configId, value);
-		if (restarted) return restarted.summary();
-		return (await awake(params.id)).configure(configId, value);
+		const { id } = params;
+		const session = await conversations.find(id);
+		const apply = async () => {
+			// Codex and Claude on a service of their own are started again with the other model.
+			const restarted = await panel.chooseModel?.(id, configId, value);
+			if (restarted) return restarted.summary();
+			return (await awake(id)).configure(configId, value);
+		};
+		if (session.pendingModel?.applying) throw refuse(409, t('正在切换下轮模型，请稍候'));
+		if (session.state === 'running' && session.configOptions.some((option) => option.id === configId && option.category === 'model')) {
+			return session.reserveModel(configId, value, apply);
+		}
+		return apply();
 	});
 	// A conversation of the AI tab opened as a page (问答为主): its page made if it has none yet.
 	api.post('/conversations/:id/page', async ({ params }) => {

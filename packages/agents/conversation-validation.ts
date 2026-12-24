@@ -93,6 +93,7 @@ const turnRecordSchema: z.ZodType<TurnRecord> = z
 				cacheRead: z.number(),
 				cacheWrite: z.number(),
 				tokens: z.literal(true).optional(),
+				cacheReported: z.boolean().optional(),
 				model: z.string().optional(),
 				cost: z.object({ amount: z.number(), currency: z.string() }).passthrough().optional(),
 			})
@@ -314,6 +315,7 @@ const conversationRecordSchema = z
 		groupChat: groupChatSchema.optional(),
 		restarts: numberArray.optional(),
 		imported: importedMetadataSchema.optional(),
+		modelSwitchFailed: z.boolean().optional(),
 		queuedPrompts: z.array(z.object({
 			id: z.string(),
 			createdAt: z.number().finite(),

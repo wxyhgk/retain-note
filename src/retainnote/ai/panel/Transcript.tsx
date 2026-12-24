@@ -34,7 +34,7 @@ import { byAuthor, delegationPlaces, firstTryOf, isActive, latestTries } from '.
 import { DelegationPlacesContext, type DelegationPlaces } from './activity/activity-context';
 import type { DelegationShown } from './activity/model';
 import { ReplyView } from './activity/ActivityTimeline';
-import { guessOf, keepGuess, keepPlace, openAt, placeOf, preserveReadingPosition, topRowOf } from './reading-place';
+import { guessOf, keepGuess, keepPlace, openAt, placeOf, preserveReadingPosition, readingBlock, readingOffset, topRowOf } from './reading-place';
 import { END_TOLERANCE, stickToEnd } from './stick-to-end';
 import { FindBar } from './FindBar';
 import { PromptNavigatorRail, ScrollToBottomButton } from './PromptNavigator';
@@ -639,36 +639,55 @@ export function Transcript({ state, actions, digestHost = null }: { state: Panel
 		// up after so long, the row came after and the conversation was left at its start).
 		let tries = 0;
 		let waited = 0;
-		const finish = () => {
+		const block = at.place?.block;
+		let observer: ResizeObserver | undefined;
+		let timeout: number | undefined;
+		const cleanup = () => {
 			cancelAnimationFrame(frame);
+			clearTimeout(timeout);
+			observer?.disconnect();
 			scroller.removeEventListener('wheel', finish);
 			scroller.removeEventListener('touchmove', finish);
-			at.done = true;
+			window.removeEventListener('pointerdown', finish, true);
+			window.removeEventListener('keydown', finish, true);
 			restoring.current = false;
+		};
+		const finish = () => {
+			at.done = true;
+			cleanup();
+		};
+		const align = (element: HTMLElement) => {
+			const into = scroller.getBoundingClientRect().top - element.getBoundingClientRect().top;
+			const target = readingOffset(element, block) ?? offsetInto;
+			if (Math.abs(into - target) > 1) scroller.scrollTop += target - into;
 		};
 		const settle = () => {
 			const element = scroller.querySelector<HTMLElement>(`[data-index="${openIndex}"]`);
 			if (element) {
-				const into = scroller.getBoundingClientRect().top - element.getBoundingClientRect().top;
-				if (Math.abs(into - offsetInto) > 1) scroller.scrollTop += offsetInto - into;
+				align(element);
 				tries += 1;
 			} else {
 				virtuoso.current?.scrollToIndex({ index: openIndex, align: 'start' });
 				waited += 1;
 			}
 			if (tries < 8 && waited < SETTLE_WAIT) frame = requestAnimationFrame(settle);
-			else finish();
+			else if (element && block && element.querySelector('img, video, iframe')) {
+				// A preview above the saved block may get its height after the first few frames.
+				observer = new ResizeObserver(() => {
+					if (element.isConnected && element.dataset.index === String(openIndex)) align(element);
+					else finish();
+				});
+				observer.observe(element);
+				timeout = window.setTimeout(finish, 2000);
+			} else finish();
 		};
 		// Scrolled by the reader meanwhile: where they go.
 		scroller.addEventListener('wheel', finish, { passive: true });
 		scroller.addEventListener('touchmove', finish, { passive: true });
+		window.addEventListener('pointerdown', finish, true);
+		window.addEventListener('keydown', finish, true);
 		frame = requestAnimationFrame(settle);
-		return () => {
-			cancelAnimationFrame(frame);
-			scroller.removeEventListener('wheel', finish);
-			scroller.removeEventListener('touchmove', finish);
-			restoring.current = false;
-		};
+		return cleanup;
 	}, [scroller, openIndex, conversation?.id]);
 	// Kept at its end while it is read there (stick-to-end.ts): from the start when opened at its end, not when put back
 	// where it was read (once there, the place let go, it is not then taken to its end).
@@ -717,10 +736,14 @@ export function Transcript({ state, actions, digestHost = null }: { state: Panel
 		// Not while it is being put back where it was (nor before: the place would be lost).
 		if (!id || restoring.current || (placing.current?.id === id && !placing.current.done)) return;
 		placeTimer.current = setTimeout(() => {
+			// A conversation switch or a hidden sidebar must not erase the previous place.
+			if (!node.isConnected || !node.clientWidth || !node.clientHeight || placing.current?.id !== id) return;
 			const atEnd = node.scrollHeight - node.scrollTop - node.clientHeight <= NEAR_END;
 			const top = atEnd ? null : topRowOf(node);
 			const row = top ? rows[top.index] : undefined;
-			keepPlace(id, row && top ? { row: rowKey(row), offset: top.offset, count: items.length } : null);
+			const element = top && node.querySelector<HTMLElement>(`.ai-row[data-index="${top.index}"]`);
+			const block = element ? readingBlock(element, node.getBoundingClientRect().top) : undefined;
+			keepPlace(id, row && top ? { row: rowKey(row), offset: top.offset, count: items.length, block } : null);
 		}, PLACE_SAVE_AFTER);
 	}
 	useEffect(() => (scroller ? preserveReadingPosition(scroller, () => !restoring.current && scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight > NEAR_END) : undefined), [scroller]);
@@ -1069,6 +1092,7 @@ export function Transcript({ state, actions, digestHost = null }: { state: Panel
 			)}
 			{finding && items.length > 0 && (
 				<FindBar
+					key={conversation?.id}
 					host={{
 						root,
 						virtuoso,

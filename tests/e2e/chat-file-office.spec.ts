@@ -1,4 +1,4 @@
-import { rmSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
@@ -28,7 +28,7 @@ const fileRef = (page: Page, text: string) => pane(page).locator('.ai-message').
 
 test.beforeEach(() => {
 	resetFixture();
-	for (const name of ['view-office', 'view-demo.ts', 'view-edit.md', 'view-out']) rmSync(join(process.env.RETAINNOTE_BLOG_DIR as string, name), { recursive: true, force: true });
+	for (const name of ['view-office', 'view-demo.ts', 'view-edit.md', 'view-out', 'legacy.csv']) rmSync(join(process.env.RETAINNOTE_BLOG_DIR as string, name), { recursive: true, force: true });
 });
 
 test('a Word document: its pages, drawn apart from the page (a shadow root), fitted to the view', async ({ page }) => {
@@ -60,8 +60,18 @@ test('a workbook: its visible sheets as tabs, merges and widths kept; a long CSV
 	expect(Math.round((await merged.boundingBox())!.width)).toBe(270);
 	await expect(view(page).locator('.ai-book-cell', { hasText: '-76.4089' })).toBeVisible();
 	await expect(view(page).locator('.ai-book-head', { hasText: /^C$/u })).toBeVisible();
+	const zoom = view(page).locator('.ai-book-zoom');
+	await zoom.getByRole('button', { name: '放大表格' }).click();
+	await expect(zoom).toContainText('110%');
+	expect(Math.round((await merged.boundingBox())!.width)).toBe(297);
 	await tabs.nth(1).click();
+	await expect(tabs.nth(1)).toBeFocused();
+	await expect(zoom).toContainText('100%');
 	await expect(view(page).locator('.ai-book-cell', { hasText: '3657' })).toBeVisible();
+	await tabs.nth(0).click();
+	await expect(zoom).toContainText('110%');
+	await view(page).locator('.ai-book-scroll').press('ControlOrMeta+0');
+	await expect(zoom).toContainText('100%');
 	await page.keyboard.press('Escape');
 	await expect(view(page)).toHaveCount(0);
 
@@ -70,6 +80,23 @@ test('a workbook: its visible sheets as tabs, merges and widths kept; a long CSV
 	await expect(view(page).getByRole('tab', { name: '表格' })).toHaveAttribute('aria-selected', 'true');
 	await expect(view(page).locator('.ai-book-cell', { hasText: '第1行' })).toBeVisible();
 	expect(await view(page).locator('.ai-book-cell').count()).toBeLessThan(2000);
+	// Far down a virtual sheet the same row remains under the pointer after a wheel zoom.
+	const grid = view(page).locator('.ai-book-scroll');
+	await grid.focus();
+	await grid.evaluate((el) => { el.scrollTop = 100000; });
+	const here = () => grid.evaluate((el) => {
+		const box = el.getBoundingClientRect();
+		return document.elementFromPoint(box.left + 100, box.top + 100)?.textContent;
+	});
+	await expect.poll(here).toMatch(/^第\d+行$/u);
+	const before = await here();
+	await grid.evaluate((el) => {
+		const box = el.getBoundingClientRect();
+		el.dispatchEvent(new WheelEvent('wheel', { ctrlKey: true, bubbles: true, cancelable: true, clientX: box.left + 100, clientY: box.top + 100, deltaY: -40 }));
+	});
+	await expect(zoom).toContainText('110%');
+	await expect.poll(here).toBe(before);
+	expect(await grid.evaluate((el) => el.scrollTop)).toBeGreaterThan(100000);
 	await view(page).locator('.ai-book-scroll').evaluate((scroller) => {
 		scroller.scrollTop = scroller.scrollHeight;
 	});
@@ -80,6 +107,25 @@ test('a workbook: its visible sheets as tabs, merges and widths kept; a long CSV
 	await expect(view(page).locator('.ai-book-tabs')).toHaveCount(0);
 	await view(page).getByRole('tab', { name: '源码' }).click();
 	await expect(view(page).locator('.ai-file-line').first()).toContainText('名字,值');
+});
+
+test('legacy CSV previews use the selected encoding in the worker and source, leaving the file unchanged', async ({ page }) => {
+	await say(page, '看表格', '报告在');
+	const path = join(process.env.RETAINNOTE_BLOG_DIR!, 'legacy.csv');
+	const bytes = Buffer.from([0xd6, 0xd0, 0xce, 0xc4, 44, 65, 10]);
+	writeFileSync(path, bytes);
+	await fileRef(page, 'rows.csv').evaluate((code, path) => { code.dataset.filePath = path; }, path);
+	await fileRef(page, 'rows.csv').click();
+	await expect(view(page).locator('.ai-book-cell', { hasText: '中文' })).toBeVisible();
+	const encoding = view(page).getByLabel('预览编码');
+	await expect(encoding.locator('option:checked')).toContainText('GB18030');
+	await encoding.selectOption('windows-1252');
+	await expect(view(page).locator('.ai-book-cell', { hasText: 'ÖÐÎÄ' })).toBeVisible();
+	await view(page).getByRole('tab', { name: '源码' }).click();
+	await expect(view(page).locator('.ai-file-line').first()).toContainText('ÖÐÎÄ,A');
+	await encoding.selectOption('');
+	await expect(view(page).locator('.ai-file-line').first()).toContainText('中文,A');
+	expect(readFileSync(path)).toEqual(bytes);
 });
 
 test('a path the pointer rests on: a card of it (the lines named marked, a folder\'s files, a picture), opened from it', async ({ page }) => {

@@ -197,6 +197,11 @@ export class AgentSession {
 	/** Prompts accepted while this conversation is busy; serialized with the conversation record. */
 	/** @type {import('@blog/agent-protocol/conversation.ts').QueuedPrompt[]} */
 	#queuedPrompts = [];
+	/** @type {{ value: string, name: string, applying?: boolean } | null} */
+	pendingModel = null;
+	modelSwitchFailed = false;
+	/** @type {null | (() => Promise<unknown>)} */
+	#applyModel = null;
 	/** A shared room's ordered members and scheduling state, persisted with the conversation. */
 	groupChat = null;
 
@@ -267,6 +272,7 @@ export class AgentSession {
 		session.delegatedFrom = delegatedFromOf(record);
 		session.imported = record.imported;
 		session.#queuedPrompts = Array.isArray(record.queuedPrompts) ? record.queuedPrompts : [];
+		session.modelSwitchFailed = Boolean(record.modelSwitchFailed && session.#queuedPrompts.length);
 		session.groupChat = record.groupChat ?? null;
 		session.restarts = Array.isArray(record.restarts) ? record.restarts.filter(Number.isFinite) : [];
 		session.page = page;
@@ -386,6 +392,8 @@ export class AgentSession {
 			restarts: this.restarts,
 			imported: this.imported,
 			queuedPrompts: this.#queuedPrompts,
+			// A restart loses the live ACP switch. Require an explicit send instead of draining on the old model.
+			...(this.#queuedPrompts.length && (this.pendingModel || this.modelSwitchFailed) ? { modelSwitchFailed: true } : {}),
 		});
 	}
 
@@ -451,6 +459,7 @@ export class AgentSession {
 	}
 
 	async #drainQueuedPrompt({ explicit = false } = {}) {
+		if (this.pendingModel || (this.modelSwitchFailed && !explicit)) return false;
 		if (this.state !== 'idle' || !this.#queuedPrompts.length) return false;
 		const entry = this.#queuedPrompts[0];
 		if (entry.delivery === 'outcome-unknown' && !explicit) return false;
@@ -756,6 +765,7 @@ export class AgentSession {
 	 *   (`qq`: from the phone, notify/assistant.mjs), kept with what was said
 	 */
 	prompt(text, context = {}, { pictures = [], files = [], quotes = [], pastes = [], via = null } = {}) {
+		if (this.pendingModel && this.state === 'idle') throw Object.assign(new Error(t('正在切换下轮模型，请稍候')), { statusCode: 409 });
 		if (this.state !== 'idle') throw Object.assign(new Error(this.state === 'running' ? t('它还在做上一件事：等它做完，或者先停下') : t('这个对话已经结束了')), { statusCode: 409 });
 		if (typeof text !== 'string') throw Object.assign(new Error(t('要说点什么')), { statusCode: 400 });
 		const named = {
@@ -791,6 +801,7 @@ export class AgentSession {
 		const opinions = command ? [] : this.#opinions();
 		if (opinions.length) named.opinions = opinions.map((opinion) => opinion.by);
 		// Running before what was said is added: a turn is put on the page once it is over, not as it begins.
+		this.modelSwitchFailed = false;
 		this.#setState('running');
 		// Gone on with by an agent that does not remember it (another AI, or its own session not loaded again): its gist,
 		// from what was said before this (handoff.mjs).
@@ -930,6 +941,7 @@ export class AgentSession {
 	 * answer out and is told so in a message of its own (`_retainnote/again`); another agent is told so in words.
 	 */
 	again({ why = null } = {}) {
+		if (this.pendingModel && this.state === 'idle') throw Object.assign(new Error(t('正在切换下轮模型，请稍候')), { statusCode: 409 });
 		if (this.state !== 'idle') throw Object.assign(new Error(this.state === 'running' ? t('它还在做：等它做完，或者先停下') : t('这个对话已经结束了')), { statusCode: 409 });
 		const asked = this.items.findLastIndex((item) => item.kind === 'user' && !item.steer);
 		if (asked < 0) throw Object.assign(new Error(t('还没有说过什么')), { statusCode: 400 });
@@ -1225,7 +1237,7 @@ export class AgentSession {
 						// The host's: the conversation goes on.
 					}
 				}
-				if (done.stopReason !== 'cancelled' && !limit) void this.#drainQueuedPrompt();
+				void this.#afterModel(done.stopReason !== 'cancelled' && !limit);
 			},
 			(error) => {
 				if (this.#turns !== turnNumber || this.state === 'closed' || this.state === 'failed') return;
@@ -1240,7 +1252,7 @@ export class AgentSession {
 				this.#changed();
 				this.#over();
 				this.#setState('idle');
-				void this.#drainQueuedPrompt();
+				void this.#afterModel(!this.#stoppedEarly);
 			},
 		);
 	}
@@ -1331,6 +1343,7 @@ export class AgentSession {
 	/** Its agent let go, still working: what was going cut off, said so; woken again when spoken to, as one asleep. */
 	#forceStop() {
 		this.#turns += 1;
+		this.#forgetReservation();
 		this.#finishFirstResponseTiming('cancelled');
 		this.#settle();
 		this.#turnEnds('stopped');
@@ -1374,6 +1387,48 @@ export class AgentSession {
 			signal,
 		);
 		return answer?.outcome?.outcome === 'selected' && answer.outcome.optionId === 'allow';
+	}
+
+	/** Kettu src/agent-host/sessions.ts, adapted to the two queues and service-specific restarts.
+	 * A running turn keeps its model. Only the most recent pick on this service survives. */
+	reserveModel(configId, value, apply) {
+		if (this.state !== 'running' || this.groupChat || this.pendingModel?.applying) throw Object.assign(new Error(t('现在不能预约换模型')), { statusCode: 409 });
+		const option = this.#shownOptions().find((item) => item.id === configId && item.category === 'model' && item.type === 'select');
+		const choice = option && typeof value === 'string' && modelChoices(option).find((entry) => entry.value === value);
+		if (!choice) throw Object.assign(new Error(t('请从当前服务中选择模型')), { statusCode: 400 });
+		if (value === option.currentValue) this.#forgetReservation();
+		else {
+			this.pendingModel = { value, name: choice.name || value };
+			this.#applyModel = apply;
+		}
+		this.#events.session(this.summary());
+		return this.summary();
+	}
+
+	#forgetReservation() {
+		this.pendingModel = null;
+		this.#applyModel = null;
+	}
+
+	async #afterModel(drain) {
+		if (this.pendingModel && this.#applyModel && this.state === 'idle') {
+			const { value } = this.pendingModel;
+			this.pendingModel = { ...this.pendingModel, applying: true };
+			this.#events.session(this.summary());
+			try {
+				await this.#applyModel();
+				const option = this.#shownOptions().find((item) => item.category === 'model');
+				if (option?.currentValue !== value || this.state !== 'idle') throw new Error(t('模型没有切换成功'));
+				this.modelSwitchFailed = false;
+			} catch (error) {
+				this.modelSwitchFailed = true;
+				this.#add({ kind: 'error', id: randomUUID(), message: t('下轮模型切换失败，排队消息已暂停：{error}', { error: this.#why(error) }) });
+			} finally {
+				this.#forgetReservation();
+				this.#events.session(this.summary());
+			}
+		}
+		if (drain) await this.#drainQueuedPrompt();
 	}
 
 	/** One of its options (model, mode, effort…) set to `value`. */
@@ -1479,6 +1534,10 @@ export class AgentSession {
 	onClose = () => {};
 
 	close() {
+		if (this.pendingModel && !this.pendingModel.applying) {
+			this.modelSwitchFailed = true;
+			this.#forgetReservation();
+		}
 		this.#finishFirstResponseTiming('closed');
 		this.onClose();
 		for (const answer of this.#asked.values()) answer(null);
@@ -1490,6 +1549,10 @@ export class AgentSession {
 	}
 
 	#ended(error) {
+		if (this.pendingModel && !this.pendingModel.applying) {
+			this.modelSwitchFailed = true;
+			this.#forgetReservation();
+		}
 		this.#forget();
 		for (const answer of this.#asked.values()) answer(null);
 		if (this.state === 'closed' || this.state === 'failed') return;

@@ -5,11 +5,12 @@
  */
 
 // From Kettu: src/renderer/src/features/files/sheet-worker.ts (AGPL-3.0, THIRD_PARTY_NOTICES.md); its charts left out,
-// CSV and TSV read as UTF-8 text added.
+// CSV and TSV read as text added.
 
 import * as XLSX from 'xlsx';
 import { holdsEncryptedPackage, isOle2, type DocumentFailure } from './bytes.ts';
-import { DEFAULT_COL, DEFAULT_ROW, MAX_COLS, MAX_ROWS, NUMBER, SIGNAL, TEXT, type SheetData } from './sheet-data.ts';
+import { DEFAULT_COL, DEFAULT_ROW, MAX_COLS, MAX_ROWS, NUMBER, SIGNAL, TEXT, type SheetData, type SheetOptions } from './sheet-data.ts';
+import { previewText } from './preview-text.mjs';
 
 const ZIP_START = [0x50, 0x4b];
 
@@ -93,14 +94,15 @@ export function failureOf(error: unknown): DocumentFailure {
  * Each visible sheet of a workbook (a chart sheet, a hidden one left out), handed to `each` as it is packed; a CSV or
  * TSV (`delimiter`) as one sheet. Throws what SheetJS throws; an encrypted file is said so without trying.
  */
-export function parseWorkbook(bytes: Uint8Array, each: (sheet: SheetData) => void, { delimiter }: { delimiter?: string } = {}): { failed: DocumentFailure } | null {
+export function parseWorkbook(bytes: Uint8Array, each: (sheet: SheetData) => void, { delimiter, encoding }: SheetOptions = {}): { failed: DocumentFailure } | null {
 	const options: XLSX.ParsingOptions = { dense: true, cellStyles: true, cellFormula: false, cellHTML: false };
 	if (delimiter) {
 		// As text: SheetJS reads a CSV's bytes as Latin-1, which garbles everything else.
-		const text = new TextDecoder('utf-8').decode(bytes).replace(/^﻿/u, '');
-		const book = XLSX.read(text, { ...options, type: 'string', FS: delimiter } as XLSX.ParsingOptions);
+		const preview = previewText(bytes, { encoding });
+		if (!preview) return { failed: 'invalid' };
+		const book = XLSX.read(preview.text, { ...options, type: 'string', FS: delimiter } as XLSX.ParsingOptions);
 		const name = book.SheetNames[0];
-		if (name && book.Sheets[name]) each(packSheet(name, book.Sheets[name]));
+		if (name && book.Sheets[name]) each({ ...packSheet(name, book.Sheets[name]), encoding: preview.encoding });
 		return null;
 	}
 	if (isOle2(bytes) && holdsEncryptedPackage(bytes)) return { failed: 'encrypted' };

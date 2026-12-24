@@ -85,6 +85,7 @@ export const DelegateRow = memo(function DelegateRow({ step, inGroup = false }: 
 					<span className="ai-delegate-status" data-task={task} data-tone={trouble?.tone}>
 						{trouble ? trouble.word : statusWords(task)}
 					</span>
+					{!!doing?.check?.length && <span className="activity-tone-warning">{t('待核对 {count} 项', { count: doing.check.length })}</span>}
 					{changed.files > 0 && (
 						<span className="ai-delegate-changed">
 							{t('改了 {count} 个文件', { count: changed.files })}
@@ -118,6 +119,13 @@ export const DelegateRow = memo(function DelegateRow({ step, inGroup = false }: 
 						</p>
 					)}
 					{doing && doing.steps > 0 && <p className="ai-delegate-took">{t('做了 {count} 步', { count: doing.steps })}</p>}
+					{!!doing?.check?.length && (
+						<details className="ai-delegate-sent">
+							<summary className="activity-tone-warning">{record.readOnly ? t('只读任务期间检测到文件变化') : t('任务输出目录外有文件变化')}</summary>
+							<p>{t('这些变化也可能来自你或其他 AI，请先核对来源。')}</p>
+							<pre>{doing.check.map((file) => (file.where === 'workspace' ? t('对话文件夹') : t('笔记')) + ' / ' + file.path).join('\n')}</pre>
+						</details>
+					)}
 					{record.result && <Markdown className="ai-delegate-result" text={record.result} />}
 					{changed.changes.length > 0 && (
 						<div className="ai-delegate-changes">

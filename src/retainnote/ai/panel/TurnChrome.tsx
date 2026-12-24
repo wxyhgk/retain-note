@@ -80,7 +80,7 @@ export function SwitchRow({ line }: { line: SwitchLine }) {
  * (only for a turn that did nothing but answer: with steps, the time is theirs too), what it used (opened: how). Where
  * the row is short of room it is what gives way: cut short with …, all of it said on hover (never on lines of its own).
  */
-export function AnswerDetails({ turn, worked, extra = '', onOpenChange, ...attrs }: { turn: TurnRecord; worked: boolean; extra?: string; onOpenChange?(open: boolean): void; 'data-ui-id'?: string }) {
+export function AnswerDetails({ turn, previousHit, worked, extra = '', onOpenChange, ...attrs }: { turn: TurnRecord; previousHit?: string; worked: boolean; extra?: string; onOpenChange?(open: boolean): void; 'data-ui-id'?: string }) {
 	const took = tookOf(turn);
 	const usage = turn.usage;
 	const rate = !worked && took && usage?.tokens && usage.output > 0 ? usage.output / (took / 1000) : null;
@@ -108,7 +108,7 @@ export function AnswerDetails({ turn, worked, extra = '', onOpenChange, ...attrs
 					·
 				</span>
 			)}
-			{used && <UsagePill usage={usage!} model={turn.model?.name ?? ''} used={used} {...(onOpenChange ? { onOpenChange } : {})} />}
+			{used && <UsagePill previousHit={previousHit} usage={usage!} model={turn.model?.name ?? ''} used={used} {...(onOpenChange ? { onOpenChange } : {})} />}
 			{extra && <span className="ai-answer-team-spent">{extra}</span>}
 		</span>
 	);
@@ -118,15 +118,16 @@ export function AnswerDetails({ turn, worked, extra = '', onOpenChange, ...attrs
 const usedWords = (usage: TurnUsage) => (usage.tokens ? shortTokens(allTokens(usage)) : costText(usage.cost!));
 
 /** 12.3K (消耗, said on hover): opened, what the turn used (as its agent said it): the model, the cache hit, each kind of token, the cost. */
-function UsagePill({ usage, model, used, onOpenChange }: { usage: TurnUsage; model: string; used: string; onOpenChange?(open: boolean): void }) {
+function UsagePill({ usage, previousHit, model, used, onOpenChange }: { usage: TurnUsage; previousHit?: string; model: string; used: string; onOpenChange?(open: boolean): void }) {
 	const prompt = promptTokens(usage);
-	const hit = usage.tokens ? cacheHitPercent(usage.cacheRead, prompt) : null;
+	const hit = usage.tokens && usage.cacheReported !== false ? cacheHitPercent(usage.cacheRead, prompt) : null;
+	const drop = previousHit && hit ? t('缓存命中率从 {before}% 降至 {after}%', { before: previousHit, after: hit }) : '';
 	const said = usage.model && usage.model !== model ? `${model ? `${model}（${usage.model}）` : usage.model}` : model;
 	return (
 		<Popover {...(onOpenChange ? { onOpenChange } : {})}>
 			<PopoverTrigger asChild>
-				<button type="button" className="ai-usage-pill" title={t('这一轮用了多少')} aria-label={t('消耗 {used}', { used })}>
-					{used}
+				<button type="button" className="ai-usage-pill" title={drop || t('这一轮用了多少')} aria-label={[t('消耗 {used}', { used }), drop].filter(Boolean).join(' · ')}>
+					{drop && <span className="ai-cache-drop" aria-hidden="true">↓</span>}{used}
 				</button>
 			</PopoverTrigger>
 			<PopoverContent align="start" side="top" sideOffset={6} collisionPadding={8} className="ai-usage-panel w-[260px] p-3" onOpenAutoFocus={(event) => event.preventDefault()}>
@@ -134,6 +135,7 @@ function UsagePill({ usage, model, used, onOpenChange }: { usage: TurnUsage; mod
 					<span>{t('这一轮用了')}</span>
 					{usage.tokens && <span className="ai-turn-number">{wholeTokens(allTokens(usage))}</span>}
 				</div>
+				{drop && <p className="ai-cache-drop">{drop}</p>}
 				<dl className="ai-usage-list">
 					{said && (
 						<>

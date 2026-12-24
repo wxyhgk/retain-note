@@ -1,7 +1,27 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { childSummary, followChildSteps } from './delegation-steps.mjs';
+import { posix, win32 } from 'node:path';
+import { changesToCheck, childSummary, followChildSteps } from './delegation-steps.mjs';
+
+test('a shared snapshot: separate notes and workspace, normalize paths, exclude undone and duplicate files', () => {
+	const session = { cwd: '/chat', checkpoints: { root: '/pages' } };
+	const change = {
+		files: [{ path: 'a.md' }, { path: 'b.md' }, { path: 'ai/delegations/t1/out.md' }], undone: ['b.md'],
+		workspace: { files: [{ path: 'ai/delegations/t1/out.md' }, { path: 'ai/delegations/t11/o' }, { path: 'ai/delegations/t1/../wrong' }] },
+	};
+	const check = changesToCheck({ id: 't1' }, session, [change, change], posix);
+	assert.deepEqual(check.map((file) => [file.where, file.path]), [
+		['notes', 'a.md'], ['notes', 'ai/delegations/t1/out.md'], ['workspace', 'ai/delegations/t11/o'], ['workspace', 'ai/delegations/t1/../wrong'],
+	]);
+	assert.equal(changesToCheck({ id: 't1', readOnly: true }, session, [change], posix).length, 5);
+});
+
+test('Windows output paths use host casing, slashes and drive boundaries', () => {
+	const session = { cwd: 'D:/notes/demo', checkpoints: { root: 'D:/notes' } };
+	const changes = [{ files: [{ path: 'demo\\Ai\\Delegations\\T1\\out' }, { path: 'E:/other' }] }];
+	assert.deepEqual(changesToCheck({ id: 't1' }, session, changes, win32), [{ where: 'notes', path: 'E:/other' }]);
+});
 
 // What each 子 AI is doing, told with its parent's events (delegation-steps.mjs).
 

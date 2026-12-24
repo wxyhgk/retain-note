@@ -1,3 +1,4 @@
+import type { PreviewChoice, PreviewEncoding } from '@blog/office/preview-text.mjs';
 import { jsonOptions, request } from './http.ts';
 
 /**
@@ -22,7 +23,7 @@ type ChatFileBase = {
 	opens: boolean;
 };
 export type ChatFile =
-	| (ChatFileBase & { kind: 'text'; text: string; truncated: boolean })
+	| (ChatFileBase & { kind: 'text'; text: string; truncated: boolean; bytesRead: number; encoding: PreviewEncoding; marked: boolean })
 	| (ChatFileBase & { kind: 'folder'; entries: Array<{ name: string; folder: boolean; size: number | null }>; more: number })
 	| (ChatFileBase & { kind: 'image' })
 	| (ChatFileBase & { kind: 'pdf' })
@@ -37,8 +38,8 @@ export function chatFileRoots(): Promise<ChatFileRoots> {
 }
 
 /** `path` as the conversation `id` names it (absolute, from where it works, ~/…), read. */
-export function readChatFile(id: string, path: string): Promise<ChatFile> {
-	return request(fileApi(id, 'file', path));
+export function readChatFile(id: string, path: string, encoding?: PreviewChoice): Promise<ChatFile> {
+	return request(fileApi(id, 'file', path) + (encoding ? '&encoding=' + encodeURIComponent(encoding) : ''));
 }
 
 /** A picture, a PDF, a Word or Excel file, a CSV the conversation names, as itself. */

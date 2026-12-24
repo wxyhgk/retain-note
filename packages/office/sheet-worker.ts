@@ -15,7 +15,7 @@ const scope = self as unknown as {
 
 scope.onmessage = ({ data }) => {
 	try {
-		const result = parseWorkbook(data.bytes, (sheet) => scope.postMessage({ kind: 'sheet', sheet }, sheetBuffers(sheet)), { delimiter: data.delimiter });
+		const result = parseWorkbook(data.bytes, (sheet) => scope.postMessage({ kind: 'sheet', sheet }, sheetBuffers(sheet)), data);
 		scope.postMessage(result ? { kind: 'failed', reason: result.failed } : { kind: 'done' });
 	} catch (error) {
 		scope.postMessage({ kind: 'failed', reason: failureOf(error) });

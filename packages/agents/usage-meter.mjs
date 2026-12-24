@@ -43,7 +43,8 @@ export class UsageMeter {
 			turn: true,
 		};
 		this.note(entry);
-		return entry;
+		// Preserve the distinction between a reported zero and an omitted metric.
+		return { ...entry, cacheReported: said.cacheReported !== false && Number.isFinite(usage.cachedReadTokens) && usage.cachedReadTokens >= 0 && Number.isFinite(usage.inputTokens) && usage.inputTokens >= 0 };
 	}
 
 	/**
@@ -68,7 +69,7 @@ export class UsageMeter {
  * answer (UsageMeter.turnUsed); `spent`, what the conversation's cost grew by meanwhile (Claude Code says its cost
  * apart, the whole of it). Null when nothing is known: what an agent does not say is not made up.
  * @param {import('@blog/agent-protocol/conversation.ts').TurnUsage | undefined | null} before
- * @param {{ model?: string, input?: number, output?: number, cacheRead?: number, cacheWrite?: number, cost?: number, currency?: string } | null} entry
+ * @param {{ model?: string, input?: number, output?: number, cacheRead?: number, cacheWrite?: number, cacheReported?: boolean, cost?: number, currency?: string } | null} entry
  * @param {{ cost: number, currency: string } | null} [spent]
  * @returns {import('@blog/agent-protocol/conversation.ts').TurnUsage | null}
  */
@@ -85,6 +86,9 @@ export function addTurnUsage(before, entry, spent = null) {
 		output: sum('output'),
 		cacheRead: sum('cacheRead'),
 		cacheWrite: sum('cacheWrite'),
+		...(entry?.cacheReported !== undefined || before?.cacheReported !== undefined
+			? { cacheReported: (!before?.tokens || before.cacheReported === true) && (!entry || entry.cacheReported === true) }
+			: {}),
 		...(model ? { model } : {}),
 		...(total ? { cost: total } : {}),
 		// Whether its agent said its tokens (Claude Code may say only what it cost).
