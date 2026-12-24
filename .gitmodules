@@ -7,3 +7,6 @@
 [submodule "third_party/vibex"]
 	path = third_party/vibex
 	url = https://github.com/vibex-ai/vibex.git
+[submodule "third_party/kettu"]
+	path = third_party/kettu
+	url = https://github.com/KettuAI/Kettu.git

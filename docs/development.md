@@ -57,6 +57,7 @@ tools/retainnote-terminal/    RetainNote 终端的后台程序（Rust）
 tools/retainnote-app/         RetainNote 的 Mac 应用（Rust、Tauri）：起服务器、开窗口；网页里的 alert/confirm/prompt 由它显示成系统对话框
 tools/retainnote-ipad/        RetainNote 的 iPad App（SwiftUI，Xcode 打开 RetainNote.swiftpm）：扫码配对，打开 Mac 上的 RetainNote（见它的 README）
 third_party/milkdown/     编辑器 Milkdown 的 fork（git submodule）
+third_party/kettu/        Kettu 桌面 Agent 源码，仅供对照，按需拉取（见 docs/plans/kettu-reuse.md）
 tests/                单元测试（tests/fixtures/articles 是它们用的示例文章）；tests/e2e/ 浏览器测试
 ```
 
