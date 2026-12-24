@@ -1,5 +1,5 @@
 import { renderToString } from 'react-dom/server';
-import { RotateCw } from 'lucide-react';
+import { ChevronDown, ChevronUp, RotateCw, Search, X } from 'lucide-react';
 import type { ReactElement } from 'react';
 
 import { SITE_TITLE } from '../../consts';
@@ -159,6 +159,10 @@ export async function renderRetainNotePage({ root, acceptLanguage }: { root: str
 		thisArticle: t('当前页面'),
 		driveFirst: t('先在左侧「资料库」里选好文件夹'),
 		restartTerminal: t('重新打开终端'),
+		findTerminal: t('查找终端输出'),
+		prevMatch: t('上一个匹配项'),
+		nextMatch: t('下一个匹配项'),
+		closeFind: t('关闭查找'),
 		terminal: t('终端'),
 	}).map(([key, text]) => [key, escape(text)])) as Record<string, string>;
 	const title = t('本地页面工作台');
@@ -238,9 +242,19 @@ export async function renderRetainNotePage({ root, acceptLanguage }: { root: str
 						</div>
 						<span id="terminal-cwd" class="pane-path"></span>
 						<div class="pane-actions">
+							<button id="find-terminal" type="button" title="${say.findTerminal}" aria-label="${say.findTerminal}" aria-expanded="false" aria-controls="terminal-find">${html(<Search aria-hidden="true" />)}</button>
 							<button id="restart-terminal" type="button" title="${say.restartTerminal}" aria-label="${say.restartTerminal}">${html(<RotateCw aria-hidden="true" />)}</button>
 						</div>
 					</header>
+					<div id="terminal-find" class="terminal-find" role="search" aria-label="${say.findTerminal}" hidden>
+						<input type="text" spellcheck="false" autocomplete="off" aria-label="${say.findTerminal}" placeholder="${say.findTerminal}">
+						<output aria-live="polite"></output>
+						<div class="pane-actions">
+							<button type="button" data-find="prev" aria-label="${say.prevMatch}" title="${say.prevMatch}">${html(<ChevronUp aria-hidden="true" />)}</button>
+							<button type="button" data-find="next" aria-label="${say.nextMatch}" title="${say.nextMatch}">${html(<ChevronDown aria-hidden="true" />)}</button>
+							<button type="button" data-find="close" aria-label="${say.closeFind}" title="${say.closeFind}">${html(<X aria-hidden="true" />)}</button>
+						</div>
+					</div>
 					<div id="terminal-screen" class="terminal-screen" aria-label="${say.terminal}"></div>
 				</section>
 			</aside>

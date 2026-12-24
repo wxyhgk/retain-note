@@ -10,7 +10,68 @@ import { keep, kept } from '../../common/kept.ts';
 const KEY = 'retainnote.ai-reading';
 const PLACES_MAX = 60;
 
-export type ReadingPlace = { row: string; offset: number; count: number; at: number };
+export type ReadingPlace = { row: string; offset: number; count: number; at: number; block?: ReadingBlock };
+
+// Kettu's features/session/reading-block.ts inspired the paragraph anchor. Both of our
+// renderers give each block its original Markdown. Store only its numeric fingerprint,
+// never the answer itself. The row key and offset remain the fallback for older places.
+type ReadingBlock = { index: number; signature: number; before?: number; after?: number; width: number; height: number; into: number };
+const BLOCKS = '.ai-message .ai-block[data-markdown]';
+
+function signature(block: HTMLElement): number {
+	const text = block.dataset.markdown ?? '';
+	let value = text.length;
+	for (let i = 0; i < Math.min(120, text.length); i++) value = Math.imul(value, 31) + text.charCodeAt(i);
+	return value >>> 0;
+}
+
+/** The first readable block in this row. A negative inset keeps the gap before it. */
+export function readingBlock(row: HTMLElement, top: number): ReadingBlock | undefined {
+	const blocks = row.querySelectorAll<HTMLElement>(BLOCKS);
+	for (let index = 0; index < blocks.length; index++) {
+		const block = blocks[index]!;
+		const box = block.getBoundingClientRect();
+		if (box.height <= 0 || box.bottom <= top + 1) continue;
+		if (box.top > top + 36) break;
+		return {
+			index, signature: signature(block),
+			before: index > 0 ? signature(blocks[index - 1]!) : undefined,
+			after: index + 1 < blocks.length ? signature(blocks[index + 1]!) : undefined,
+			width: box.width, height: box.height, into: top - box.top,
+		};
+	}
+	return undefined;
+}
+
+/** Offset into the row after a reflow. If a preview or a list was split differently,
+ * prefer a repeated paragraph with the same neighbours, then the nearest occurrence. */
+export function readingOffset(row: HTMLElement, saved: ReadingBlock | undefined): number | null {
+	if (!saved || !Number.isSafeInteger(saved.index) || !(saved.height > 0) || !Number.isFinite(saved.into)) return null;
+	const blocks = row.querySelectorAll<HTMLElement>(BLOCKS);
+	const neighbours = (i: number) =>
+		Number(saved.before === undefined || (i > 0 && signature(blocks[i - 1]!) === saved.before))
+		+ Number(saved.after === undefined || (i + 1 < blocks.length && signature(blocks[i + 1]!) === saved.after));
+	let match: HTMLElement | undefined = blocks[saved.index];
+	if (!match || signature(match) !== saved.signature || neighbours(saved.index) !== 2) {
+		let best = -1;
+		let distance = Infinity;
+		match = undefined;
+		for (let i = 0; i < blocks.length; i++) {
+			if (signature(blocks[i]!) !== saved.signature) continue;
+			const score = neighbours(i);
+			if (score > best || (score === best && Math.abs(i - saved.index) < distance)) {
+				best = score;
+				distance = Math.abs(i - saved.index);
+				match = blocks[i];
+			}
+		}
+	}
+	if (!match) return null;
+	const box = match.getBoundingClientRect();
+	if (!box.width || !box.height) return null;
+	const into = saved.into > 0 && Math.abs(box.width - saved.width) > 1 ? saved.into * box.height / saved.height : saved.into;
+	return box.top - row.getBoundingClientRect().top + into;
+}
 
 let places: Record<string, ReadingPlace> | null = null;
 

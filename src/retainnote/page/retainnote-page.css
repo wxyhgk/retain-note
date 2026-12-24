@@ -365,6 +365,8 @@ html[data-theme='dark'] .crepe-host .milkdown .ProseMirror hr { border-top-color
 .file-editor .cm-scroller { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; line-height: 1.6; }
 .file-editor-note { margin: 48px auto; color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); text-align: center; }
 .file-editor-status { align-self: center; margin-right: 6px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.file-editor-selection:not([hidden]) { display: flex; flex: none; align-items: center; justify-content: flex-end; gap: var(--retainnote-sp-12); padding: var(--retainnote-sp-6) var(--retainnote-sp-12); border-top: 1px solid var(--retainnote-line); font-size: var(--retainnote-fs-caption); color: rgb(var(--gray)); }
+.file-editor-selection button { flex: none; }
 /* ⌘F in the article (find-in-article.ts): the bar over the editor's top right; the places found, the current one darker. */
 .find-bar { position: absolute; top: 10px; right: 22px; z-index: 30; display: grid; gap: 6px; width: min(440px, calc(100% - 44px)); padding: 8px; border: 1px solid transparent; border-radius: var(--retainnote-radius-lg); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-pop); }
 .find-bar[hidden] { display: none; }
@@ -543,6 +545,14 @@ html[data-theme='dark'] .crepe-host .milkdown .ProseMirror hr { border-top-color
 .cwd-switch button:disabled { opacity: 0.45; cursor: default; }
 .terminal-screen { flex: 1; min-height: 0; padding: 8px 4px 4px 10px; overflow: hidden; background: #16181d; }
 .terminal-screen .xterm { height: 100%; }
+.terminal-find:not([hidden]) { display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-top: 1px solid var(--retainnote-line); }
+.terminal-find input { flex: 1; min-width: 0; padding: 4px 7px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-sm); background: var(--surface); color: inherit; font: inherit; }
+.terminal-find output { color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; }
+.terminal-find .pane-actions { display: flex; }
+.terminal-find button { display: grid; width: 23px; height: 24px; place-items: center; background: transparent; border: 0; border-radius: var(--retainnote-radius-sm); color: inherit; cursor: pointer; }
+.terminal-find button:hover { background: var(--retainnote-hover); }
+.terminal-find button:disabled { opacity: .35; cursor: default; }
+.terminal-find svg { width: 15px; height: 15px; }
 .terminal-screen .xterm-viewport { background: #16181d !important; }
 @media (max-width: 1100px) {
 	.retainnote-shell { --sidebar: 220px; grid-template-columns: var(--sidebar) minmax(0, 1fr); }

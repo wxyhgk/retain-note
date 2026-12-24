@@ -107,6 +107,23 @@ export function cacheHitPercent(cacheReadTokens: number, promptTokens: number, d
 
 /** What it was given in all (those not from the cache, read from it, written to it), and all it used. */
 export const promptTokens = (usage: TurnUsage): number => usage.input + usage.cacheRead + usage.cacheWrite;
+
+// Inspired by Kettu src/shared/prompt-cache.ts. Compare adjacent successful
+// turns, not provider-specific expiry estimates. A big paste alone can lower
+// the percentage while the same prefix is still being read from the cache.
+export function cacheDropFrom(before: TurnRecord | null, current: TurnRecord): string | null {
+	const a = before?.usage;
+	const b = current.usage;
+	if (before?.ended !== 'done' || current.ended !== 'done' || !a?.tokens || !b?.tokens || !a.cacheReported || !b.cacheReported) return null;
+	if (before.agent?.id !== current.agent?.id || (a.model ?? before.model?.value) !== (b.model ?? current.model?.value)) return null;
+	const prev = promptTokens(a);
+	const now = promptTokens(b);
+	if (Math.min(prev, now) < 20_000 || b.cacheRead >= a.cacheRead) return null;
+	const baseline = a.cacheRead / prev;
+	const drop = baseline - b.cacheRead / now;
+	if (baseline < 0.5 || drop < 0.25 || Math.round(drop * now) < 10_000) return null;
+	return cacheHitPercent(a.cacheRead, prev);
+}
 export const allTokens = (usage: TurnUsage): number => promptTokens(usage) + usage.output;
 
 /** What it cost: ¥0.12 or $0.0042 (a small amount with the places it takes to say something). */

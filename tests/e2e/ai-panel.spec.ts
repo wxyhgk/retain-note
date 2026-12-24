@@ -1203,6 +1203,24 @@ test('the plugins’ blocks in an answer are drawn as in the editor, and put in 
 	expect(savedMarkdown()).toContain('](./img/plot.png)');
 });
 
+test('next-turn model reservation can be cancelled and applies before the queued question', async ({ page }) => {
+	await openAi(page);
+	await tell(page, '慢慢来');
+	await expect(placeholder(page)).toHaveText('插话：它会尽快看到（Enter）');
+	await chooseModel(page, 'Large');
+	await expect(modelButton(page)).toHaveAttribute('aria-label', '模型：下轮使用 Large');
+	await chooseModel(page, 'Small');
+	await expect(modelButton(page)).toHaveAttribute('aria-label', '模型：Small');
+	await chooseModel(page, 'Large');
+	await input(page).fill('跑一下');
+	await input(page).press('Meta+Enter');
+	await expect(pane(page).locator('.ai-queued-text')).toHaveText('跑一下');
+	await tell(page, '继续');
+	await expect(modelButton(page)).toHaveAttribute('aria-label', '模型：Large');
+	await expect(pane(page).locator('.ai-message').last()).toContainText('收到（模型 large）');
+	await expect(pane(page).locator('.ai-queued')).toHaveCount(0);
+});
+
 test('said while it works: Claude Code takes it in between; pi, once its turn is over (queued, or said now)', async ({ page }) => {
 	await openAi(page);
 	await tell(page, '慢慢来');

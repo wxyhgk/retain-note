@@ -62,7 +62,7 @@ export class DelegationManager {
 	 * @param {{
 	 *   sessions: import('./agent-sessions.mjs').AgentSessions,
 	 *   store: { create(record: object): Promise<object>, get(id: string, parentId?: string): Promise<object | null>, list(parentId?: string): Promise<object[]>, update(id: string, parentId: string, patch: object): Promise<object> },
-	 *   startAgent: (agent: object, options: { shellSandbox: boolean }) => Promise<{ agent: object, cwd?: string, slug?: string | null, env?: Record<string, string>, models?: object | null, shellSandbox?: boolean }>,
+	 *   startAgent: (agent: object, options: { shellSandbox: boolean, model?: string, service?: string }) => Promise<{ agent: object, cwd?: string, slug?: string | null, env?: Record<string, string>, models?: object | null, shellSandbox?: boolean }>,
 	 *   resolveContextRefs?: (refs: string[], parent: object) => Promise<string | string[]>,
 	 *   wakeSession?: (id: string) => Promise<import('./agent-session.mjs').AgentSession>,
 	 *   maxChildren?: number,
@@ -112,9 +112,9 @@ export class DelegationManager {
 	 *   the task it was given passed on as it is, nor the same task given twice to one AI at once;
 	 * - one that only reads delegates only reading (`readOnly` of the task it is, or of the parent session).
 	 * `retryOf`: the task this one tries again (retry); `parentItemId`: the turn it belongs to, when not the last.
-	 * @param {{ parentSession: object, agent: { id: string, name?: string }, task: string, idempotencyKey: string, contextRefs?: string[], origin?: 'agent' | 'author', readOnly?: boolean, model?: { value: string, name?: string } | null, retryOf?: string | null, parentItemId?: string | null }} input
+	 * @param {{ parentSession: object, agent: { id: string, name?: string }, task: string, idempotencyKey: string, contextRefs?: string[], origin?: 'agent' | 'author', readOnly?: boolean, model?: { value: string, name?: string } | null, retryOf?: string | null, parentItemId?: string | null, reviewOf?: string[] }} input
 	 */
-	async start({ parentSession, agent, task, idempotencyKey, contextRefs = [], origin = 'agent', readOnly = false, model = null, retryOf = null, parentItemId: turnOf = undefined }) {
+	async start({ parentSession, agent, task, idempotencyKey, contextRefs = [], origin = 'agent', readOnly = false, model = null, retryOf = null, parentItemId: turnOf = undefined, reviewOf = undefined }) {
 		const parentConversationId = parentSession?.id;
 		if (typeof parentConversationId !== 'string' || !parentConversationId) throw fail(t('缺少父对话'));
 		if (!agent || typeof agent.id !== 'string' || !agent.id) throw fail(t('目标 Agent 无效'));
@@ -126,9 +126,13 @@ export class DelegationManager {
 		return this.#withParentLock(parentConversationId, async () => {
 			if (this.#closed) throw fail(t('委派服务正在停止'), 503);
 			const records = await this.store.list(parentConversationId);
+			const all = await this.store.list();
+			const chain = chainAbove(all, parentConversationId);
+			const parentTask = chain[0] ?? null;
+			const onlyReads = readOnly === true || parentTask?.readOnly === true || parentSession.readOnly === true;
 			const existing = records.find((record) => record.idempotencyKey === idempotencyKey);
 			if (existing) {
-				assertSameRequest(existing, { agentId: agent.id, task: cleanTask, contextRefs: refs });
+				assertSameRequest(existing, { agentId: agent.id, task: cleanTask, contextRefs: refs, model: model?.value || null, readOnly: onlyReads });
 				if (this.#launches.has(existing.id) || this.#queued.has(existing.id) || this.#awaiting.has(existing.id)) return existing;
 				if (existing.status === 'queued' && !existing.childConversationId) {
 					return this.#markInterrupted(existing, t('服务在子 Agent 创建前中断；为避免重复执行，请明确发起一个新委派。'));
@@ -137,9 +141,6 @@ export class DelegationManager {
 				return existing;
 			}
 
-			const all = await this.store.list();
-			const chain = chainAbove(all, parentConversationId);
-			const parentTask = chain[0] ?? null;
 			const depth = (Number(parentTask?.depth) || 0) + 1;
 			if (depth > this.maxDepth) throw coded(t('你已经是第 {depth} 层的子 AI，委派最多 {max} 层：不能再派给别的 AI，自己把任务做完', { depth: depth - 1, max: this.maxDepth }), 409, 'delegation-depth');
 			if (origin === 'agent' && parentTask) {
@@ -153,7 +154,6 @@ export class DelegationManager {
 				if (twice) throw coded(t('已经派给「{name}」几乎一样的任务（task_id={id}），还在做：用 get_delegation_status 等它', { name: String(agent.name ?? agent.id), id: twice.id }), 409, 'delegation-repeat');
 			}
 			// One that only reads delegates only reading.
-			const onlyReads = readOnly === true || parentTask?.readOnly === true || parentSession.readOnly === true;
 			const activeChildren = records.filter((record) => ACTIVE.has(record.status)).length;
 			if (activeChildren >= this.maxChildren) throw fail(t('一个对话最多同时运行 {count} 个委派任务', { count: this.maxChildren }), 429);
 			if (all.filter((record) => ACTIVE.has(record.status)).length >= this.maxActive) throw fail(t('所有对话加起来最多同时运行 {count} 个子 AI，等前面的做完再来', { count: this.maxActive }), 429);
@@ -186,6 +186,7 @@ export class DelegationManager {
 				readOnly: onlyReads,
 				...(typeof parentSession.agent?.id === 'string' && parentSession.agent.id ? { parentAgentId: parentSession.agent.id } : {}),
 				...(retryOf ? { retryOf } : {}),
+				...(reviewOf ? { reviewOf } : {}),
 				...(model?.value ? { model: String(model.value), modelName: String(model.name ?? model.value) } : {}),
 				...(askFirst ? { approval: 'waiting' } : {}),
 			});
@@ -255,6 +256,7 @@ export class DelegationManager {
 			readOnly: old.readOnly === true,
 			model: old.model ? { value: old.model, name: old.modelName ?? old.model } : null,
 			retryOf: old.id,
+			reviewOf: old.reviewOf,
 			parentItemId: old.parentItemId ?? null,
 		});
 		await this.#withTaskLock(old.id, async () => {
@@ -400,7 +402,11 @@ export class DelegationManager {
 				const current = await this.store.get(record.id, parentId);
 				if (current?.status === 'queued' && !current.childConversationId && !this.#cancelled.has(record.id)) await this.#update(record.id, parentId, { phase: 'starting' });
 			}).catch(() => {});
-			const launch = await this.startAgent(agent, { shellSandbox: Boolean(parentSession.shellSandbox) });
+			const launch = await this.startAgent(agent, {
+				shellSandbox: Boolean(parentSession.shellSandbox),
+				...(record.reviewOf && record.model ? { model: record.model } : {}),
+				...(record.reviewOf && agent.id === parentSession.agent?.id && parentSession.models?.id ? { service: parentSession.models.id } : {}),
+			});
 			if (this.#closed || this.#cancelled.has(record.id)) return;
 			if (!launch?.agent || launch.agent.id !== record.agentId) throw fail(t('Agent 启动配置与委派目标不匹配'), 409);
 			if (parentSession.shellSandbox && !launch.shellSandbox) throw fail(t('目标 Agent 无法继承当前对话的命令沙箱，已拒绝委派'), 403);
@@ -716,8 +722,9 @@ export function similarTasks(left, right) {
 	return total > 0 && (2 * shared) / total >= SAME_TASK;
 }
 
-function assertSameRequest(record, { agentId, task, contextRefs }) {
-	if (record.agentId !== agentId || record.task !== task || JSON.stringify(record.contextRefs ?? []) !== JSON.stringify(contextRefs)) throw fail(t('幂等键已经用于不同的委派请求'), 409);
+function assertSameRequest(record, { agentId, task, contextRefs, model, readOnly }) {
+	if (record.agentId !== agentId || record.task !== task || (record.model ?? null) !== model
+		|| !!record.readOnly !== readOnly || JSON.stringify(record.contextRefs ?? []) !== JSON.stringify(contextRefs)) throw fail(t('幂等键已经用于不同的委派请求'), 409);
 }
 
 /**
@@ -748,6 +755,10 @@ async function configureChild(child, record) {
 	if (only && mode.currentValue !== only.value) await child.configure?.(mode.id, only.value).catch(() => {});
 	const model = select('model');
 	if (record.model && model && model.currentValue !== record.model && choices(model).some((choice) => choice.value === record.model)) await child.configure?.(model.id, record.model).catch(() => {});
+	if (record.reviewOf && record.model) {
+		const shown = child.summary?.().configOptions ?? child.configOptions ?? [];
+		if (shown.find((option) => option.category === 'model')?.currentValue !== record.model) throw fail(t('复核模型不可用，未发送问题'), 409);
+	}
 }
 
 /** What a child said last (its answer). */

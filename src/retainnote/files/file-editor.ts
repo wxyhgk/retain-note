@@ -10,6 +10,7 @@ import { t } from '@blog/i18n/index.mjs';
 import { openBlockSheet } from '@blog/ui/block-sheet.ts';
 import { openArticleFileInApp, uploadArticleFile } from '../api/client';
 import { drawFileHistory } from './file-history-view';
+import { fileSelection } from './file-selection';
 import { codeFileLanguageDescriptions } from '../editor/code-files';
 
 /** A file larger is shown, not edited (an editor of tens of MB is no use). */
@@ -20,7 +21,7 @@ const LARGEST = 2 * 1024 * 1024;
  * language coloured; ⌘S or 保存 writes it back, and so does closing it with changes not saved (nothing is lost). Opened
  * from a code-file block (编辑, a double-click) and from the 文件 tab. `saved` is told once the file is written.
  */
-export function openFileEditor({ slug, path, saved, toast, initial }: { slug: string; path: string; saved?(path: string): void; toast(message: string, error?: boolean): void; initial?: 'file' | 'history' }): void {
+export function openFileEditor({ slug, path, saved, toast, initial, attachText }: { slug: string; path: string; saved?(path: string): void; toast(message: string, error?: boolean): void; initial?: 'file' | 'history'; attachText(text: string): void }): void {
 	const name = path.split('/').pop() ?? path;
 	let view: EditorView | null = null;
 	/** The text as the file has it now (saved). */
@@ -112,7 +113,7 @@ export function openFileEditor({ slug, path, saved, toast, initial }: { slug: st
 		const response = await fetch(retainnoteFileUrl(slug, path), { cache: 'no-store' }).catch(() => null);
 		if (!response?.ok || !view) return;
 		const text = await response.text();
-		kept = text;
+		kept = text.replace(/\r\n?/gu, '\n');
 		view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } });
 		say();
 	}
@@ -137,9 +138,34 @@ export function openFileEditor({ slug, path, saved, toast, initial }: { slug: st
 			return;
 		}
 		if (!sheet.isOpen()) return;
-		kept = text;
 		note.remove();
 		const language = new Compartment();
+		const bar = document.createElement('div');
+		bar.className = 'file-editor-selection';
+		bar.hidden = true;
+		const hint = document.createElement('span');
+		hint.setAttribute('role', 'status');
+		const ask = document.createElement('button');
+		ask.type = 'button';
+		ask.className = 'block-sheet-action';
+		ask.textContent = t('选中问 AI');
+		ask.addEventListener('click', () => {
+			if (!view || !sheet.isOpen()) return;
+			const dirty = changed();
+			const quote = fileSelection(`blog/${slug}/${path}`, view.state.doc, view.state.selection.main, dirty);
+			if (!quote) {
+				hint.textContent = t('请先选中要提问的文字');
+				return;
+			}
+			// Closing an editor saves its changes. Taking a quote must never write a draft.
+			if (!dirty) sheet.close();
+			attachText(quote);
+			if (dirty) {
+				ask.disabled = true;
+				hint.textContent = t('已附到 AI 草稿。关闭编辑器后可继续提问。');
+			}
+		});
+		bar.append(hint, ask);
 		view = new EditorView({
 			parent: panel,
 			state: EditorState.create({
@@ -148,10 +174,21 @@ export function openFileEditor({ slug, path, saved, toast, initial }: { slug: st
 					keymap.of([{ key: 'Mod-s', preventDefault: true, run: () => (void save(), true) }]),
 					basicSetup,
 					language.of([]),
-					EditorView.updateListener.of((update) => update.docChanged && say()),
+					EditorView.updateListener.of((update) => {
+						if (update.docChanged) say();
+						if (update.selectionSet || update.docChanged) {
+							bar.hidden = update.state.selection.main.empty;
+							hint.textContent = t('仅将选区和行号附到 AI 草稿');
+							ask.disabled = false;
+						}
+					}),
 				],
 			}),
 		});
+		// Compare with CodeMirror's normalized line breaks. Closing after a quote must
+		// leave an untouched CRLF file byte-for-byte as it was.
+		kept = view.state.doc.toString();
+		panel.append(bar);
 		say();
 		view.focus();
 		// Its language's colours, once loaded (Python, Fortran, a Gaussian input…).

@@ -92,11 +92,12 @@ async function takeFileLock(path) {
 	throw failure('IDEMPOTENCY_LOCK_TIMEOUT', t('写入请求正在处理中，请重试'), 503);
 }
 
-/** Persistent idempotency results for writes made through the local stdio MCP server. */
+/** Persistent results of local MCP writes and accepted conversation sends. */
 export class IdempotencyLedger {
-	constructor(file, { now = Date.now } = {}) {
+	constructor(file, { now = Date.now, expireOnRead = false } = {}) {
 		this.file = file;
 		this.now = now;
+		this.expireOnRead = expireOnRead;
 	}
 
 	async run(key, operation, input, action) {
@@ -110,7 +111,7 @@ export class IdempotencyLedger {
 			try {
 				const ledger = await this.#read();
 				const existing = ledger.records[key];
-				if (existing) {
+				if (existing && (!this.expireOnRead || this.now() - existing.createdAt <= MAX_AGE)) {
 					if (existing.digest !== digest) throw failure('IDEMPOTENCY_KEY_REUSED', t('同一个 idempotencyKey 不能用于不同请求'), 409);
 					return existing.result;
 				}

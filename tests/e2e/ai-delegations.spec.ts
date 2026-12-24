@@ -210,13 +210,18 @@ test('at work, a task’s step says the step it is at; done, the files it change
 		const writer = step(page, '子任务写文件');
 		// Its latest step, the timeline's icon and words: the command it runs (its arguments as it gave them).
 		await expect(working.locator('.ai-delegate-step')).toContainText('运行 xtb input.xyz --opt --gfn 2');
-		await expect(working.locator('.ai-delegate-step svg')).toHaveCount(1);
+		await expect(working.locator('.ai-delegate-step [data-glyph="code"]')).toBeVisible();
 		// Done: what it changed, at its line's end; opened, the files, each looked at.
 		await expect(writer).toHaveAttribute('data-task', 'completed');
 		const changed = writer.locator('.ai-delegate-changed');
 		await expect(changed).toContainText('改了 1 个文件');
 		await expect(changed).toContainText('+2');
+		await expect(writer).toContainText('待核对 1 项');
 		await writer.locator('.activity-row-toggle').click();
+		const check = writer.locator('details', { hasText: '任务输出目录外有文件变化' });
+		await check.locator('summary').click();
+		await expect(check.locator('pre')).toContainText('笔记 / ' + name);
+		await expect(check).toContainText('也可能来自你或其他 AI');
 		await expect(writer.locator('.ai-delegate-changes .ai-change-path')).toHaveText(name);
 		await writer.locator('.ai-delegate-changes .ai-change-path').click();
 		await expect(writer.locator('.ai-delegate-changes .ai-diff-line').first()).toContainText('甲方案更好');

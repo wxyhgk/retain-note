@@ -727,6 +727,15 @@ emoji 选择器用 npm 包 emoji-mart 5.6.0 和 @emoji-mart/data 1.2.1（<https:
 
 `word-diff.ts` 用 npm 包 diff 8.0.4（jsdiff，<https://github.com/kpdecker/jsdiff>，BSD 3-Clause License，Copyright (c) 2009-2015, Kevin Decker）的 `diffArrays` 比较两行的词。
 
+2026-12-24 的另一组功能参考 [Kettu `712ca393`](https://github.com/KettuAI/Kettu/tree/712ca393160ecd07994de581984d8ad3b295f76a) 的行为和算法，沿用 RetainNote 的本地接口和界面。[逐项对照](docs/plans/kettu-reuse.md)列有上游文件、这里的实现和测试。该版本的许可证及例外见 [LICENSE](third_party/kettu/LICENSE) 和 [LICENSE-EXCEPTION](third_party/kettu/LICENSE-EXCEPTION)。未使用 affectUI。
+
+| RetainNote 的功能 | Kettu 中对应的源文件（相对于 `src/`） |
+|---|---|
+| 只读文本解码、表格缩放、附件引用 | `agent-host/text-encoding/{decode,detect}.ts`、`shared/sheet-zoom.ts`、`renderer/src/features/files/{sheet-viewer.tsx,file-quote.ts}` |
+| 会话查找、暂存草稿、阅读位置 | `renderer/src/features/session/find/{find-schedule,find-occurrences}.ts`、`shared/prompt-stash.ts`、`renderer/src/features/session/{reading-block,reading-position}.ts` |
+| 子任务改动提示、下轮模型、交叉复核 | `shared/workflow.ts`、`agent-host/sessions.ts`、`agent-host/workflow/{engine,picks}.ts` |
+| 发送回执、缓存命中率提示、终端查找 | `agent-host/sends.ts`、`shared/prompt-cache.ts`、`renderer/src/features/terminal/terminal-search.ts` |
+
 ## OpenChamber
 
 <https://github.com/openchamber/openchamber>（2026-12-07 的 main，`90d5c41`），MIT License，Copyright (c) 2025 Bohdan Triapitsyn。AI 部分（左栏的对话列表、面板里的对话、输入框和上方的卡片、面板顶栏）照它的 `packages/ui/src/components/session`、`components/chat` 画（2026-12-08，作者：「前端的 AI 部分直接抄 … openchamber」）：搬它组件的结构、Tailwind 类（换成 RetainNote 的 CSS 和颜色）、交互和小的纯函数，数据仍是 RetainNote 自己的（`@blog/agent-protocol/conversation.ts`），没有搬它的 OpenCode 客户端、store 和服务器。图标是 lucide 里最接近的。旁边写着 `From OpenChamber: packages/ui/src/<路径>`。

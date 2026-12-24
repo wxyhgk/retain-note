@@ -84,16 +84,37 @@ export function createModelChoice({ get, set, say, host, api, remember, remember
 	 * after what was said has begun its turn.
 	 */
 	let switching: Promise<unknown> = Promise.resolve();
+	let reservations: Promise<unknown> = Promise.resolve();
 
 	async function switchTo(choice: ModelChoice): Promise<boolean> {
 		const shown = get().conversation;
 		if (!shown) return false;
-		if (shown.state === 'running') {
-			host.toast(t('它还在做事：等它做完再换'));
-			return false;
-		}
 		const otherAgent = choice.agent !== shown.agent.id;
 		const otherService = choice.provider !== null && choice.provider !== currentService(shown);
+		if (shown.pendingModel?.applying) return false;
+		if (shown.state === 'running') {
+			const model = shown.configOptions.find((option) => option.category === 'model' && option.type === 'select');
+			if (shown.groupChat || otherAgent || otherService || !choice.value || !model) {
+				host.toast(t('它还在做事：等它做完再换'));
+				return false;
+			}
+			// Serialize clicks. A response to a reservation cannot roll back a newer SSE turn.
+			const requested = reservations.then(async () => {
+				const current = get().conversation;
+				if (current?.id !== shown.id || current.state !== 'running' || current.agent.id !== shown.agent.id || currentService(current) !== currentService(shown)) return false;
+				try {
+					const changed = await api.setConversationOption(shown.id, model.id, choice.value);
+					if (get().conversation === current) set({ conversation: changed });
+					if (get().conversation?.id === shown.id) host.toast(changed.pendingModel ? t('下轮使用 {name}', { name: changed.pendingModel.name }) : t('已取消下轮换模型'));
+					return true;
+				} catch (error) {
+					host.toast(error instanceof Error ? error.message : t('没能改'));
+					return false;
+				}
+			});
+			reservations = requested;
+			return requested;
+		}
 		let now = shown;
 		if (otherAgent || otherService) {
 			set({ switching: true });
@@ -167,10 +188,11 @@ export function createModelChoice({ get, set, say, host, api, remember, remember
 				const { favorites, conversation } = get();
 				if (!favorites.length) return host.toast(t('先在模型菜单里给几个模型点 ☆，设为常用'));
 				const current = conversation ? currentChoice(conversation) : null;
+				if (current && conversation?.pendingModel) current.value = conversation.pendingModel.value;
 				const at = current ? favorites.findIndex((choice) => sameChoice(choice, current)) : -1;
 				const next = favorites[(at + step + favorites.length) % favorites.length]!;
 				if (current && sameChoice(next, current)) return;
-				void switchTo(next).then((switched) => switched && host.toast(t('换到 {name}', { name: next.name })));
+				void switchTo(next).then((switched) => switched && conversation?.state !== 'running' && host.toast(t('换到 {name}', { name: next.name })));
 			},
 			/** ☆: a model first in the menu, or no longer. */
 			toggleFavorite(choice: ModelChoice): void {

@@ -14,10 +14,13 @@ export interface Axis {
 	total: number;
 }
 
-export function makeAxis(count: number, sizes: Float32Array | null, fallback: number): Axis {
+export function makeAxis(count: number, sizes: Float32Array | null, fallback: number, zoom = 1): Axis {
+	// Keep hidden rows and columns hidden. Leave fractional sizes intact at actual size.
+	const pixels = (size: number) => zoom === 1 || !size ? size : Math.max(1, Math.round(size * zoom));
+	fallback = pixels(fallback);
 	if (!sizes) return { count, fallback, offsets: null, total: count * fallback };
 	const offsets = new Float64Array(count + 1);
-	for (let i = 0; i < count; i++) offsets[i + 1] = offsets[i]! + (i < sizes.length ? sizes[i]! : fallback);
+	for (let i = 0; i < count; i++) offsets[i + 1] = offsets[i]! + (i < sizes.length ? pixels(sizes[i]!) : fallback);
 	return { count, fallback, offsets, total: offsets[count]! };
 }
 

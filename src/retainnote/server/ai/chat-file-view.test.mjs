@@ -37,6 +37,31 @@ async function place() {
 	return { top, notes, blog, home, view, session };
 }
 
+test('a legacy text preview keeps the byte cap and binary guard, including for manual retries', async () => {
+	const top = await realpath(await mkdtemp(join(tmpdir(), 'chat-file-encoding-')));
+	try {
+		const view = chatFileView({ notesRoot: top, blogRoot: top, chatsRoot: top, home: top });
+		const session = { cwd: top, items: [] };
+		const path = join(top, 'sample.log');
+		const head = Buffer.from([0xd6, 0xd0, 0xce, 0xc4, 10]);
+		await writeFile(path, Buffer.concat([head, Buffer.alloc(TEXT_LIMIT - head.length - 1, 65), head]));
+		const auto = await view.look(session, path);
+		assert.equal(auto.encoding, 'gb18030');
+		assert.equal(auto.truncated, true);
+		assert.equal(auto.bytesRead, TEXT_LIMIT);
+		assert.equal(auto.text, '中文');
+		assert.equal((await view.look(session, path, { encoding: 'windows-1252' })).text, 'ÖÐÎÄ');
+		await writeFile(path, Buffer.concat([Buffer.alloc(TEXT_LIMIT - 1, 65), Buffer.from('中文')]));
+		const unbroken = await view.look(session, path);
+		assert.equal(unbroken.encoding, 'utf-8');
+		assert.equal(unbroken.text.length, TEXT_LIMIT - 1);
+		await writeFile(path, Buffer.from([0, 2, 0]));
+		assert.equal((await view.look(session, path, { encoding: 'gb18030' })).kind, 'binary');
+	} finally {
+		await rm(top, { recursive: true, force: true });
+	}
+});
+
 test('a file of the notes is read, said from where the AI works or from the notes, its page known', async () => {
 	const { top, blog, notes, view, session } = await place();
 	try {

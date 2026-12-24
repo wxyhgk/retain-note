@@ -47,7 +47,7 @@ export function useAlsoTabs(turn: string): { tabs: Tab[]; asked: Extract<Convers
 	const mainAgent = asked?.turn?.agent ?? conversation?.agent ?? { id: 'ai', name: 'AI' };
 	const tabs: Tab[] = [
 		{ key: MAIN_TAB, agentId: mainAgent.id, name: mainAgent.name, model: asked?.turn?.model?.name ?? '', record: null, state: mainLive ? 'writing' : 'done' },
-		...latestTries(all).map(({ record }) => ({ key: firstTryOf(record, all), agentId: record.agentId, name: record.agentName || record.agentId, model: record.modelName ?? '', record, state: tabStateOf(record, delegationTrouble(record)) })),
+		...latestTries(all).map(({ record }) => ({ key: firstTryOf(record, all), agentId: record.agentId, name: record.reviewOf ? t('{name}（复核）', { name: record.agentName || record.agentId }) : record.agentName || record.agentId, model: record.modelName ?? '', record, state: tabStateOf(record, delegationTrouble(record)) })),
 	];
 	return { tabs, asked, mainLive, mainName: mainAgent.name };
 }

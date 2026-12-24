@@ -176,6 +176,23 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 	const set = store.set;
 	// Each conversation its own draft (kept as another is opened, back when it is opened again).
 	const drafts = keepDrafts(store);
+	// Only an unchanged, restored draft retries a send. Keep the original wire
+	// request (including uploaded paths and widget snapshots) for this visit.
+	type Retry = { said: Said; post: () => Promise<void>; steer: boolean };
+	const failedSends = new Map<string, Retry>();
+	function draftKey(said: Said) {
+		return JSON.stringify([said.text, said.pictures.map(p => p.id), said.files.map(f => f.id),
+			said.quotes, said.pastes, said.chats?.map(c => c.id), said.note, said.open, said.mentions]);
+	}
+	async function postMessage(id: string, attempt: Retry): Promise<void> {
+		try {
+			await attempt.post();
+		} catch (error) {
+			if (failedSends.size >= 20) failedSends.delete(failedSends.keys().next().value!);
+			failedSends.set(id, attempt);
+			throw error;
+		}
+	}
 	// The models starred, changed on another device of the author's (where storage follows them: ai-panel.ts).
 	services.storage.watch?.(FAVORITES_KEY, () => set({ favorites: readFavorites(services.storage) }));
 
@@ -430,7 +447,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			case 'resumed':
 				lost = false;
 				// A queued turn may have finished while another chat was on screen.
-				if (event.session.state !== 'running' && (was.opening === event.session.id || was.conversation?.state === 'running')) advanceQueue(event.session);
+				if (event.session.state !== 'running' && (was.opening === event.session.id || was.conversation?.state === 'running' || was.conversation?.pendingModel)) advanceQueue(event.session);
 				break;
 			case 'lost':
 				lost = true;
@@ -470,6 +487,8 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 					// Its turn over: what was said meanwhile, said now; stopped by the author (■, Esc), it waits for them
 					// (they stopped it to have it stop, not to go on with the next thing), until 发出 or taken back.
 					advanceQueue(event.session);
+				} else if (before?.pendingModel && !event.session.pendingModel) {
+					advanceQueue(event.session);
 				}
 				break;
 			}
@@ -485,8 +504,8 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 	function advanceQueue(session: Conversation): void {
 		const held = stopAsked.delete(session.id);
 		const [next, ...rest] = get().queued;
-		if (next && held) set({ queueHeld: true });
-		else if (next && session.state === 'idle' && !get().queueHeld) {
+		if (next && (held || session.modelSwitchFailed)) set({ queueHeld: true });
+		else if (next && session.state === 'idle' && !session.pendingModel && !session.queuedPrompts?.length && !get().queueHeld) {
 			set({ queued: rest });
 			void send(next);
 		}
@@ -567,6 +586,16 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		// in between, it would never be read: the AI is stuck on the card).
 		const asking = waitingAsk(shown, get().items);
 		if (asking) return answerTyped(asking, said, draft);
+		if (shown) {
+			const retry = failedSends.get(shown.id);
+			failedSends.delete(shown.id);
+			if (retry && !queue && !also.length && draftKey(retry.said) === draftKey(said)) {
+				set({ draft: '', pictures: [], files: [], quotes: [], pastes: [], chats: [], note: null });
+				if (retry.steer) return steer(shown.id, retry.said);
+				return send(retry.said, shown, retry.post);
+			}
+		}
+		if (shown?.pendingModel && shown.state !== 'running') return host.toast(t('正在切换下轮模型，请稍候'));
 		if (shown?.state === 'running') {
 			// While it works: to one that can take it, words it reads as soon as it can (插话); else said once it is done (with
 			// what it takes: the pictures, the files, the articles named, whose files words in between do not tell).
@@ -641,13 +670,13 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		return starting ?? target;
 	}
 
-	async function send(said: Said, owner?: Conversation): Promise<void> {
+	async function send(said: Said, owner?: Conversation, retry?: Retry['post']): Promise<void> {
 		const { text, mentions: named, quotes, pastes, note } = said;
 		const opening = get().opening;
 		const target = owner ?? await addressee();
 		// Its AI not started (said in the status line, 重试 there): what was written kept for when it is.
 		if (!target) return drafts.restore(opening, said);
-		const widgets = said.alone ? [] : toldSince(target.id);
+		const widgets = said.alone || retry ? [] : toldSince(target.id);
 		// The page open, given or not (the chip only shown): the AI told which it is, not its words (retainnote-agents.mjs).
 		const open = said.alone ? undefined : (said.open ?? get().currentContext.article?.slug);
 		try {
@@ -658,12 +687,12 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 				const page = note ? `当前文章：《${note.article.title}》（slug: ${note.article.slug}）` : ''; // i18n-ignore: for the AI
 				const selection = note?.selection?.text ? `选中的内容：\n${note.selection.text}` : ''; // i18n-ignore: for the AI
 				const words = [...quotes, page, selection, text, ...pastes].filter((part) => part.trim()).join('\n\n');
-				await api.tellGroupChat(target.id, words);
+				await postMessage(target.id, { said, steer: false, post: retry ?? (() => api.tellGroupChat(target.id, words, said.id)) });
 				return;
 			}
-			const pictures = [...(said.kept ?? []), ...(await Promise.all(said.pictures.map((picture) => api.keepConversationPicture(target.id, picture.blob))))];
-			const files = [...(said.keptFiles ?? []), ...(await Promise.all(said.files.map((attachment) => api.keepConversationFile(target.id, attachment.file))))];
-			await api.tellConversation(
+			const pictures = retry ? [] : [...(said.kept ?? []), ...(await Promise.all(said.pictures.map((picture) => api.keepConversationPicture(target.id, picture.blob))))];
+			const files = retry ? [] : [...(said.keptFiles ?? []), ...(await Promise.all(said.files.map((attachment) => api.keepConversationFile(target.id, attachment.file))))];
+			const post = retry ?? (() => api.tellConversation(
 				target.id,
 				text,
 				{
@@ -673,14 +702,15 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 					...(named.length ? { mentions: named.map((entry) => entry.slug) } : {}),
 					...(widgets.length ? { widgets } : {}),
 				},
-				{ pictures, files, quotes, pastes, ...(said.chats?.length ? { chats: said.chats.map((chat) => chat.id) } : {}) },
-			);
+				{ requestId: said.id, pictures, files, quotes, pastes, ...(said.chats?.length ? { chats: said.chats.map((chat) => chat.id) } : {}) },
+			));
+			await postMessage(target.id, { said, steer: false, post });
 			for (const picture of said.pictures) URL.revokeObjectURL(picture.url);
 			// 同时问几个 AI: the same words to them too, as the author's (only reading; their card at the end of this turn).
 			if (said.also?.length) {
 				const task = [...quotes, text, ...pastes].filter((part) => part.trim()).join('\n\n');
 				try {
-					const { delegations } = await api.delegateTo(target.id, said.also.map((pick) => ({ id: pick.agent, ...(pick.model ? { model: pick.model, modelName: pick.modelName ?? pick.model } : {}) })), task, { readOnly: true });
+					const { delegations } = await api.delegateTo(target.id, said.also.map((pick) => ({ id: pick.agent, ...(pick.model ? { model: pick.model, modelName: pick.modelName ?? pick.model } : {}) })), task, { readOnly: true, requestId: said.id });
 					if (get().conversation?.id === target.id) {
 						let now = get().delegations;
 						for (const delegation of delegations) now = withDelegation(now, delegation);
@@ -832,7 +862,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 	async function steer(id: string, said: Said): Promise<void> {
 		set({ draft: '' });
 		try {
-			await api.tellConversation(id, said.text, {}, { steer: true });
+			await postMessage(id, { said, steer: true, post: () => api.tellConversation(id, said.text, {}, { steer: true, requestId: said.id }) });
 		} catch (error) {
 			drafts.restore(id, said);
 			if (get().conversation?.id !== id) return host.toast(error instanceof Error ? error.message : t('没发出去'));
@@ -970,6 +1000,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		keys: typeof window === 'undefined' ? null : window,
 	});
 
+	const reviewing = new Set<string>();
 	const actions = {
 		say,
 		/** ⚙: 设置 › AI. */
@@ -1094,6 +1125,21 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		/** 并排比较: what the AIs of the turn `turn` said, side by side; shut. */
 		compareTeam: (turn: string) => set({ comparing: turn }),
 		closeCompare: () => set({ comparing: null }),
+		async reviewTeam(turn: string, choice: { agent: string; model?: string; modelName?: string }): Promise<void> {
+			const parent = get().conversation;
+			if (!parent || parent.state === 'running' || parent.state === 'starting') return;
+			const key = JSON.stringify([parent.id, turn]);
+			if (reviewing.has(key)) return;
+			reviewing.add(key);
+			try {
+				const review = await api.reviewTeam(parent.id, turn, choice);
+				if (get().conversation?.id === parent.id) set({ delegations: withDelegation(get().delegations, review) });
+			} catch (error) {
+				host.toast(error instanceof Error ? error.message : t('没能开始复核'));
+			} finally {
+				reviewing.delete(key);
+			}
+		},
 		/**
 		 * 让主 AI 汇总: the last words of each 子 AI of the turn `turn` that said something (only those: what they said in
 		 * the end, not how they got there, as open-vetta's team members share only their final statements), told the
@@ -1163,7 +1209,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			const shown = get().conversation;
 			if (!shown) return;
 			if (shown.state === 'running' || shown.state === 'starting') return host.toast(t('它还在做事：等它做完再问'));
-			const records = get().delegations.filter((record) => record.parentItemId === turn);
+			const records = get().delegations.filter((record) => record.parentItemId === turn && !record.reviewOf);
 			const latest = latestTries(records).map((entry) => entry.record);
 			const asked = get().items.find((item) => item.id === turn);
 			set({ comparing: null });
@@ -1320,7 +1366,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			const { rest, taken } = out;
 			set({ queued: rest, ...(rest.length ? {} : { queueHeld: false }) });
 			try {
-				await api.tellConversation(conversation.id, taken.said.text, {}, { steer: true });
+			await api.tellConversation(conversation.id, taken.said.text, {}, { steer: true, requestId: taken.said.id });
 			} catch (error) {
 				restoreQueued(conversation.id, taken);
 				if (get().conversation?.id !== conversation.id) return host.toast(error instanceof Error ? error.message : t('没发出去'));
@@ -1335,6 +1381,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			const { queued, conversation } = get();
 			const said = queued.find((entry) => entry.id === id);
 			if (!said || !conversation) return;
+			if (conversation.pendingModel && conversation.state !== 'running') return host.toast(t('正在切换下轮模型，请稍候'));
 			const rest = queued.filter((entry) => entry !== said);
 			if (conversation.state !== 'running') {
 				set({ queued: rest, queueHeld: false });

@@ -6,7 +6,7 @@
 
 import { OFFICE_PREVIEW_LIMIT, type DocumentFailure } from './bytes.ts';
 import { officeBytes } from './render.ts';
-import type { SheetData, SheetMessage, SheetRequest } from './sheet-data.ts';
+import type { SheetData, SheetMessage, SheetOptions, SheetRequest } from './sheet-data.ts';
 
 export type SheetReading = {
 	sheet(sheet: SheetData): void;
@@ -15,7 +15,7 @@ export type SheetReading = {
 };
 
 /** Reads the workbook at `url` (`delimiter`: a CSV or TSV); stopped (the worker ended) by what it returns. */
-export function readSheets(url: string, { delimiter }: { delimiter?: string }, reading: SheetReading): () => void {
+export function readSheets(url: string, { delimiter, encoding }: SheetOptions, reading: SheetReading): () => void {
 	let stopped = false;
 	const worker = new Worker(new URL('./sheet-worker.ts', import.meta.url), { type: 'module', name: 'sheets' });
 	worker.onmessage = ({ data }: MessageEvent<SheetMessage>) => {
@@ -31,7 +31,7 @@ export function readSheets(url: string, { delimiter }: { delimiter?: string }, r
 			if (stopped) return;
 			if (buffer.byteLength > OFFICE_PREVIEW_LIMIT) return reading.failed('unreadable');
 			const bytes = new Uint8Array(buffer);
-			worker.postMessage({ bytes, delimiter } satisfies SheetRequest, [bytes.buffer]);
+			worker.postMessage({ bytes, delimiter, encoding } satisfies SheetRequest, [bytes.buffer]);
 		},
 		(error: unknown) => !stopped && reading.failed('unreadable', error instanceof Error ? error.message : undefined),
 	);

@@ -557,6 +557,12 @@ const app = agent({ name: 'fake' })
 			].join('\n'));
 			return { stopReason: 'end_turn', usage: { inputTokens: 1_200_000, outputTokens: 400_000, cachedReadTokens: 10_000_000, cachedWriteTokens: 0, totalTokens: 11_600_000 } };
 		}
+		if (said.startsWith('缓存样例')) {
+			const cachedReadTokens = said.includes('首轮') ? 45000 : 0;
+			await words('agent_message_chunk', '统计完成。');
+			return { stopReason: 'end_turn', usage: { inputTokens: 50000 - cachedReadTokens, outputTokens: 100,
+				...(said.includes('缺报') ? {} : { cachedReadTokens }), totalTokens: 50100 } };
+		}
 		if (said.startsWith('干点活')) {
 			await update({ sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: '先读两个文件。' }, messageId: `work-thought-${state.turns}` });
 			for (const name of ['a.md', 'b.md']) await update({ sessionUpdate: 'tool_call', toolCallId: `work-read-${state.turns}-${name}`, title: `Read ${name}`, kind: 'read', status: 'completed', locations: [{ path: `${process.cwd()}/${name}` }] });
@@ -1033,6 +1039,11 @@ const app = agent({ name: 'fake' })
 		// A formula with its $$ against it, as answers write it.
 		if (said.startsWith('积分')) {
 			await words('agent_message_chunk', '分部积分。\n\n$$\\begin{aligned}\n\\int \\ln x\\, dx &= x\\ln x - \\int dx \\\\\n&= x\\ln x - x + C\n\\end{aligned}$$\n\n验算一下：$(x\\ln x - x)\' = \\ln x$，对的。');
+			return { stopReason: 'end_turn' };
+		}
+		if (said.startsWith('窄屏重排')) {
+			const text = Array.from({ length: 45 }, (_, at) => `第 ${at + 1} 段：${'这一句在窄屏上需要换行。'.repeat(6)}`).join('\n\n');
+			await update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text }, messageId: 'reflow' });
 			return { stopReason: 'end_turn' };
 		}
 		// A long answer, streamed slowly: paragraphs with formulas, then a list (the panel kept quick, a selection in it kept).

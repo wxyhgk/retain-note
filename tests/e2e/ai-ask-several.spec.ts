@@ -121,6 +121,29 @@ test('也问 ticked in the AI menu (the logos stacked, 「Claude + pi」); what 
 	expect(records[0]!.sent).toContain('环境 先说一句');
 });
 
+test('team review requires an explicit choice, then runs a single read-only child with the selected model', async ({ page, request }) => {
+	const scope = await openChats(page);
+	await askToo(scope, ['pi']);
+	await say(scope, '比较甲乙方案，花点钱');
+	await expect(scope.locator('.ai-message')).toContainText('甲方案');
+	await expect(tab(scope, 'pi')).toHaveAttribute('data-state', 'done');
+	await scope.locator('.ai-also-side').click();
+	const compare = scope.locator('.ai-compare');
+	const review = compare.getByRole('button', { name: '交叉复核' });
+	await expect(review).toBeDisabled();
+	await compare.getByRole('combobox', { name: '选择复核模型' }).selectOption({ label: 'Claude · Large' });
+	await expect(review).toBeEnabled();
+	const results = async () => (await (await request.get(`/api/retainnote/conversations/${shown(page)}/delegations`)).json()).delegations;
+	expect(await results()).toHaveLength(1);
+	await review.click();
+	await expect(compare.locator('.ai-compare-column')).toHaveCount(3);
+	await expect(compare.locator('.ai-compare-column').last()).toHaveAttribute('data-status', 'completed');
+	await expect(review).toHaveCount(0);
+	const tasks = await results();
+	expect(tasks).toHaveLength(2);
+	expect(tasks.find((item: { reviewOf?: string[] }) => item.reviewOf)).toMatchObject({ readOnly: true, model: 'large', status: 'completed' });
+});
+
 test('并排 in AI 问答 puts them side by side, the main AI’s first', async ({ page }) => {
 	const scope = await openChats(page);
 	await say(scope, '环境 先说一句');

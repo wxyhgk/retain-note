@@ -31,7 +31,7 @@ export const useItems = () => useContext(PanelContext)!;
 /**
  * What the 子 AI cards read besides (TeamCard.tsx, TeamCompare.tsx): what each is doing, which are being tried again, the AIs (how each is paid for). Apart from PanelContext: it changes as they work.
  */
-export const TeamContext = createContext<{ steps: Record<string, DelegationStep>; retrying: string[]; agents: PanelState['agents'] }>({ steps: {}, retrying: [], agents: [] });
+export const TeamContext = createContext<{ steps: Record<string, DelegationStep>; retrying: string[]; agents: PanelState['agents']; agentModels: PanelState['agentModels'] }>({ steps: {}, retrying: [], agents: [], agentModels: {} });
 export const useTeam = () => useContext(TeamContext);
 
 /**

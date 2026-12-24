@@ -78,6 +78,30 @@ test('⌘F in the conversation: how many places, the current one gone to and mar
 	expect(await marked(page)).toBe(0);
 });
 
+test('find keeps the selected hit as an answer streams in and cancels a changed or cleared query', async ({ page }) => {
+	await openAi(page);
+	await tell(page, '长回答');
+	await expect(pane(page).locator('.ai-message').last()).toContainText('第 8 段', { timeout: 15_000 });
+	await input(page).click();
+	await page.keyboard.press('ControlOrMeta+f');
+	const field = bar(page).locator('input');
+	await field.fill('不存在的词');
+	await field.fill('再看');
+	await expect(count(page)).toHaveText(/^1\/\d+$/u);
+	await field.press('Enter');
+	await expect(count(page)).toHaveText(/^2\/\d+$/u);
+	await expect(pane(page).locator('.ai-message').last()).toContainText('要点二', { timeout: 30_000 });
+	await expect(count(page)).toHaveText('2/60');
+	await expect.poll(() => currentMark(page)).toBe('再看|true');
+	await field.fill('');
+	await expect(count(page)).toBeEmpty();
+	await expect.poll(() => marked(page)).toBe(0);
+	await field.fill('再看');
+	await field.press('Escape');
+	await expect(bar(page)).toHaveCount(0);
+	await expect.poll(() => marked(page)).toBe(0);
+});
+
 test('⌘F finds in a turn folded since: the turn, its stretch of work and the thought opened for it', async ({ page }) => {
 	await openAi(page);
 	await tell(page, '慢慢想');

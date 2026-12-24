@@ -1,3 +1,4 @@
+import { cacheDropFrom } from './turn-words.ts';
 import type { ConversationItem, TurnRecord } from '@blog/agent-protocol/conversation.ts';
 
 /**
@@ -224,14 +225,19 @@ export function turnOf(items: ConversationItem[], id: string): string | null {
  * long it took, what it used; `worked`, whether the turn did more than answer (steps). Turns not kept (conversations of
  * before 2026-11-25), or going on: none.
  */
-export function turnsEnded(items: ConversationItem[]): Map<string, { turn: TurnRecord; worked: boolean; begun: string }> {
-	const ended = new Map<string, { turn: TurnRecord; worked: boolean; begun: string }>();
+export function turnsEnded(items: ConversationItem[]): Map<string, { turn: TurnRecord; worked: boolean; begun: string; previousHit?: string }> {
+	const ended = new Map<string, { turn: TurnRecord; worked: boolean; begun: string; previousHit?: string }>();
 	let turn: TurnRecord | null = null;
 	let begun = '';
 	let answer: string | null = null;
 	let worked = false;
+	let previous: TurnRecord | null = null;
 	const close = () => {
-		if (turn?.endedAt && answer) ended.set(answer, { turn, worked, begun });
+		if (turn?.endedAt && answer) {
+			const previousHit = cacheDropFrom(previous, turn);
+			ended.set(answer, { turn, worked, begun, ...(previousHit ? { previousHit } : {}) });
+		}
+		previous = turn;
 	};
 	for (const item of items) {
 		if (begins(item)) {

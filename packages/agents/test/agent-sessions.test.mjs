@@ -194,6 +194,52 @@ test('a conversation: thinking, words, a tool call asking leave, run once allowe
 	assert.throws(() => session.answer(asked.id, 'yes'), /回答过了/u);
 });
 
+test('next model can be replaced or cancelled and applies before the next queued prompt', async (t) => {
+	const { session, until } = await conversation(t);
+	session.prompt('慢慢');
+	await until((current) => current.items.some((item) => item.kind === 'tool' && item.status === 'in_progress'));
+	assert.throws(() => session.reserveModel('model', 'foreign', () => {}), { statusCode: 400 });
+	let count = 0;
+	const apply = async () => {
+		count++;
+		assert.equal(session.queuedPrompts.length, 1);
+		assert.equal(session.summary().pendingModel.applying, true);
+		assert.throws(() => session.prompt('早了'), { statusCode: 409 });
+		await session.configure('model', 'large');
+	};
+	session.reserveModel('model', 'large', apply);
+	session.reserveModel('model', 'small', apply);
+	assert.equal(session.summary().pendingModel, undefined);
+	session.reserveModel('model', 'large', () => assert.fail('replaced'));
+	session.reserveModel('model', 'large', apply);
+	assert.equal(session.summary().pendingModel.value, 'large');
+	assert.equal(session.configOptions.find((item) => item.id === 'model').currentValue, 'small');
+	session.queuePrompt('整理成一篇笔记：下一条');
+	assert.equal(AgentSession.kept(session.record(), null).summary().modelSwitchFailed, true);
+	session.steer('继续');
+	await until((current) => current.state === 'idle' && !current.queuedPrompts.length);
+	assert.equal(count, 1);
+	assert.equal(session.summary().pendingModel, undefined);
+	assert.equal(session.configOptions.find((item) => item.id === 'model').currentValue, 'large');
+});
+
+test('failed model switch pauses the server queue until explicit delivery', async (t) => {
+	const { session, until } = await conversation(t);
+	session.prompt('慢慢');
+	await until((current) => current.items.some((item) => item.kind === 'tool' && item.status === 'in_progress'));
+	session.reserveModel('model', 'large', async () => { throw new Error('unavailable'); });
+	session.queuePrompt('整理成一篇笔记：下一条');
+	session.steer('继续');
+	await until((current) => current.summary().modelSwitchFailed);
+	assert.equal(session.summary().pendingModel, undefined);
+	assert.equal(session.queuedPrompts.length, 1);
+	assert.equal(AgentSession.kept(session.record(), null).summary().modelSwitchFailed, true);
+	assert.match(session.items.at(-1).message, /unavailable/u);
+	assert.equal(await session.resumeQueuedPrompts(), true);
+	await until((current) => current.state === 'idle' && !current.queuedPrompts.length);
+	assert.equal(session.summary().modelSwitchFailed, undefined);
+});
+
 test('a busy conversation queues prompts by ID and sends them in order after the active turn', async (t) => {
 	const { session, until } = await conversation(t);
 	const promptSources = [];
@@ -1202,7 +1248,7 @@ test('each turn kept with what was said to begin it: when, by which AI and model
 		ended: 'done',
 		agent: { id: 'claude', name: 'Claude' },
 		model: { value: 'small', name: 'Small' },
-		usage: { input: 1200, output: 300, cacheRead: 5000, cacheWrite: 0, tokens: true, cost: { amount: 0.42, currency: 'USD' } },
+		usage: { input: 1200, output: 300, cacheRead: 5000, cacheWrite: 0, cacheReported: true, tokens: true, cost: { amount: 0.42, currency: 'USD' } },
 	});
 	// Another model chosen: the next turn's.
 	await session.configure('model', 'large');

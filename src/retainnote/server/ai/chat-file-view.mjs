@@ -3,6 +3,7 @@ import { homedir } from 'node:os';
 import { basename, extname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { t } from '@blog/i18n/index.mjs';
 import { officeKind } from '@blog/office/kinds.mjs';
+import { previewText } from '@blog/office/preview-text.mjs';
 import { chatWorkspacesRoot } from './chat-workspaces.mjs';
 
 /**
@@ -118,8 +119,9 @@ export function chatFileView({ notesRoot, blogRoot, chatsRoot, home = homedir() 
 
 	/** `path` as the author reads it: from where the AI works, else from the notes, else from home (~/…), else whole. */
 	function shown(path, cwd) {
-		const from = (root) => (root && containsPath(root, path) ? relative(root, path) || '.' : null);
-		return from(cwd) ?? from(resolve(notesRoot)) ?? (containsPath(home, path) ? `~/${relative(home, path)}` : path);
+		// Relative references in the panel use the same separators as note links on Windows too.
+		const from = (root) => (root && containsPath(root, path) ? relative(root, path).split(sep).join('/') || '.' : null);
+		return from(cwd) ?? from(resolve(notesRoot)) ?? (containsPath(home, path) ? `~/${from(home)}` : path);
 	}
 
 	/**
@@ -187,12 +189,16 @@ export function chatFileView({ notesRoot, blogRoot, chatsRoot, home = homedir() 
 			const buffer = Buffer.alloc(Math.min(info.size, TEXT_LIMIT));
 			const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
 			const bytes = buffer.subarray(0, bytesRead);
-			if (bytes.subarray(0, 8000).includes(0)) return { ...base, kind: 'binary' };
-			let text = bytes.toString('utf8');
 			const truncated = info.size > bytesRead;
-			// Cut at a line's end, and not in a character (its last bytes may be half of one).
-			if (truncated) text = text.slice(0, Math.max(0, text.lastIndexOf('\n')));
-			return { ...base, kind: 'text', text, truncated };
+			const decoded = previewText(bytes, { encoding: options?.encoding, partial: truncated });
+			if (!decoded) return { ...base, kind: 'binary' };
+			const { encoding, marked } = decoded;
+			let { text } = decoded;
+			// Prefer a whole line. For a single long line the decoder has already
+			// withheld the bytes of any partial final character.
+			const cut = truncated ? text.lastIndexOf('\n') : -1;
+			if (cut >= 0) text = text.slice(0, cut);
+			return { ...base, kind: 'text', text, truncated, bytesRead, encoding, marked };
 		} finally {
 			await handle.close();
 		}

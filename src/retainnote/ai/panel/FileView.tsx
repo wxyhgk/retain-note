@@ -12,6 +12,7 @@ import { chatFileRawUrl, chatFileRoots, openChatFile, readChatFile, revealChatFi
 import { RetainNoteApiError } from '../../api/http';
 import { useFileLines } from '../code-highlight';
 import { OFFICE_PREVIEW_LIMIT, type DocumentFailure } from '@blog/office/bytes.ts';
+import { canChooseEncoding, previewEncodings, type PreviewChoice, type PreviewEncoding } from '@blog/office/preview-text.mjs';
 import { SheetView } from './SheetView';
 import { WordView } from './WordView';
 import { COPIED_FOR } from './copy-button';
@@ -220,22 +221,18 @@ const FileBody = memo(function FileBody({ request, depth, roots }: { request: Fi
 	const [texts, setTexts] = useState<{ before: string; after: string } | null>(request.diff ? { before: request.diff.before, after: request.diff.after } : null);
 	const canDiff = Boolean(request.diff || request.changes);
 	const [changeRead, setChangeRead] = useState(false);
-	const [mode, setMode] = useState<Mode>(canDiff ? 'diff' : 'file');
+	const [pickedMode, setMode] = useState<Mode | null>(null);
+	const [encoding, setEncoding] = useState<PreviewChoice>();
+	const [sheetEncoding, setSheetEncoding] = useState<PreviewEncoding>();
 	const root = useRef<HTMLDivElement>(null);
 	const [copied, setCopied] = useState(false);
 
 	useEffect(() => {
 		let live = true;
-		readChatFile(request.conversation, request.path).then(
+		readChatFile(request.conversation, request.path, encoding).then(
 			(found) => {
 				if (!live) return;
 				setFile(found);
-				// A page's Markdown drawn as the page is (its words), unless lines were asked for.
-				if (!canDiff && found.kind === 'text' && /\.(?:md|markdown)$/iu.test(found.path) && !request.lines && found.page?.path === 'index.md') setMode('drawn');
-				// A CSV as a table, unless lines were asked for.
-				if (!canDiff && found.kind === 'text' && delimiterOf(found.path) && !request.lines) setMode('sheet');
-				// An HTML file drawn as a page (sandboxed), unless lines were asked for.
-				if (!canDiff && found.kind === 'text' && /\.(?:html?|xhtml)$/iu.test(found.path) && !request.lines) setMode('preview');
 			},
 			(error: unknown) => {
 				if (!live) return;
@@ -244,6 +241,12 @@ const FileBody = memo(function FileBody({ request, depth, roots }: { request: Fi
 				setFailed(missing && DELEGATION_FOLDER.test(request.path) ? t('还没写任何文件') : error instanceof Error ? error.message : String(error));
 			},
 		);
+		return () => {
+			live = false;
+		};
+	}, [request, encoding]);
+	useEffect(() => {
+		let live = true;
 		if (request.changes)
 			actions.changeOf(request.changes, request.changesPath ?? request.path, request.changesOf ?? undefined, request.changesWhere ?? 'notes').then(
 				(change) => {
@@ -272,6 +275,9 @@ const FileBody = memo(function FileBody({ request, depth, roots }: { request: Fi
 	const markdown = file?.kind === 'text' && /\.(?:md|markdown)$/iu.test(path);
 	const html = file?.kind === 'text' && /\.(?:html?|xhtml)$/iu.test(path);
 	const table = file?.kind === 'text' && Boolean(delimiterOf(path));
+	// A file opened on a particular line starts as source. Picking another encoding
+	// must not switch the reader away from the current mode.
+	const mode = pickedMode ?? (canDiff ? 'diff' : request.lines ? 'file' : table ? 'sheet' : html ? 'preview' : markdown && page?.path === 'index.md' ? 'drawn' : 'file');
 	// A grid or pages: they scroll themselves, filling the body.
 	const fills = (file?.kind === 'office' && file.size <= OFFICE_PREVIEW_LIMIT) || (table && mode === 'sheet');
 	const openInEditor = page ? (page.path === 'index.md' ? () => (request.lines ? actions.openLines(page.slug, request.lines.from, request.lines.to) : actions.openArticle(page.slug)) : actions.openArticleFile ? () => actions.openArticleFile!(page.slug, page.path) : null) : null;
@@ -349,6 +355,19 @@ const FileBody = memo(function FileBody({ request, depth, roots }: { request: Fi
 							{t('笔记文件夹外')}
 						</span>
 					)}
+					{file?.kind === 'text' && mode !== 'diff' && (
+						file.marked ? <span className="ai-file-encoding">{previewEncodings[file.encoding]}</span> : (
+							<select className="ai-file-encoding" aria-label={t('预览编码')} value={encoding ?? ''} onChange={(event) => {
+								const choice = event.target.value;
+								setFailed(null);
+								setSheetEncoding(undefined);
+								setEncoding(canChooseEncoding(choice) ? choice : undefined);
+							}}>
+								<option value="">{encoding ? t('自动识别') : t('自动 · {encoding}', { encoding: previewEncodings[mode === 'sheet' && sheetEncoding ? sheetEncoding : file.encoding] })}</option>
+								{Object.keys(previewEncodings).filter(canChooseEncoding).map((key) => <option key={key} value={key}>{previewEncodings[key]}</option>)}
+							</select>
+						)
+					)}
 					{file && file.kind !== 'folder' && <span className="ai-file-size">{fileSize(file.size)}</span>}
 				</div>
 			)}
@@ -370,6 +389,8 @@ const FileBody = memo(function FileBody({ request, depth, roots }: { request: Fi
 					</p>
 				) : !file ? (
 					<p className="ai-file-note">{t('正在读…')}</p>
+				) : mode === 'sheet' && file.kind === 'text' && table ? (
+					<TableText key={encoding ?? 'auto'} file={file} request={request} encoding={encoding} onEncoding={setSheetEncoding} />
 				) : (
 					<FileContent file={file} request={request} mode={mode} reveal={reveal} onFailed={setFailed} />
 				)}
@@ -384,12 +405,11 @@ function FileContent({ file, request, mode, reveal, onFailed }: { file: ChatFile
 	if (file.kind === 'binary') return <Unshown file={file} request={request} reveal={reveal} onFailed={onFailed} />;
 	if (file.kind === 'office') return <Office file={file} request={request} reveal={reveal} onFailed={onFailed} />;
 	if (file.kind === 'folder') return <FolderList file={file} request={request} />;
-	if (mode === 'sheet' && delimiterOf(file.path)) return <TableText file={file} request={request} />;
 	if (mode === 'preview' && /\.(?:html?|xhtml)$/iu.test(file.path))
 		return (
 			<>
 				<iframe className="ai-file-html" sandbox="allow-scripts" srcDoc={file.text} title={file.shown} />
-				{file.truncated && <p className="ai-file-note is-foot">{t('只显示了前 {shown}（文件共 {size}）', { shown: fileSize(new TextEncoder().encode(file.text).length), size: fileSize(file.size) })}</p>}
+				{file.truncated && <p className="ai-file-note is-foot">{t('只显示了前 {shown}（文件共 {size}）', { shown: fileSize(file.bytesRead), size: fileSize(file.size) })}</p>}
 			</>
 		);
 	if (mode === 'drawn')
@@ -401,7 +421,7 @@ function FileContent({ file, request, mode, reveal, onFailed }: { file: ChatFile
 	return (
 		<>
 			<CodeLines name={file.path.split('/').pop() ?? file.path} text={file.text} lines={request.lines ?? null} />
-			{file.truncated && <p className="ai-file-note is-foot">{t('只显示了前 {shown}（文件共 {size}）', { shown: fileSize(new TextEncoder().encode(file.text).length), size: fileSize(file.size) })}</p>}
+			{file.truncated && <p className="ai-file-note is-foot">{t('只显示了前 {shown}（文件共 {size}）', { shown: fileSize(file.bytesRead), size: fileSize(file.size) })}</p>}
 		</>
 	);
 }
@@ -428,8 +448,9 @@ function Office({ file, request, reveal, onFailed }: { file: Extract<ChatFile, {
 }
 
 /** A CSV or TSV as a table: the whole file (its text here may be only its start), read as a workbook is. */
-function TableText({ file, request }: { file: Extract<ChatFile, { kind: 'text' }>; request: FileRequest }) {
+function TableText({ file, request, encoding, onEncoding }: { file: Extract<ChatFile, { kind: 'text' }>; request: FileRequest; encoding?: PreviewChoice; onEncoding(encoding: PreviewEncoding): void }) {
 	const [failure, setFailure] = useState<string | null>(null);
+	if (file.size > OFFICE_PREVIEW_LIMIT) return <p className="ai-file-note">{t('文件太大，这里不显示')}</p>;
 	if (failure)
 		return (
 			<p className="ai-file-note is-failed" role="alert">
@@ -437,7 +458,7 @@ function TableText({ file, request }: { file: Extract<ChatFile, { kind: 'text' }
 				{failure}
 			</p>
 		);
-	return <SheetView url={chatFileRawUrl(request.conversation, request.path)} name={file.shown} delimiter={delimiterOf(file.path)} onFailed={(reason, message) => setFailure(failureNote(reason, message))} />;
+	return <SheetView url={chatFileRawUrl(request.conversation, request.path)} name={file.shown} delimiter={delimiterOf(file.path)} encoding={encoding} onEncoding={onEncoding} onFailed={(reason, message) => setFailure(failureNote(reason, message))} />;
 }
 
 /**

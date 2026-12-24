@@ -3,7 +3,7 @@ import { useContext, useEffect, useState } from 'react';
 import { Columns3, CornerDownLeft, MessageSquare, RotateCcw, Sparkles, X } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
-import type { ConversationItem, Delegation } from '@blog/agent-protocol/conversation.ts';
+import type { Delegation } from '@blog/agent-protocol/conversation.ts';
 import { cn } from '@retainnote/lib/utils';
 import { AgentLogo } from '../logos/AgentLogo';
 import { ItemsContext, Markdown, useItems, useTeam } from './item-base';
@@ -11,6 +11,7 @@ import { lasted } from './tool-words';
 import { costText, shortTokens } from './turn-words';
 import { delegationTokens, OutputFolder, TroubleMark, TroubleSaid } from './TeamCard';
 import { delegationTrouble, latestTries } from './team';
+import { mainAnswer, otherReviewer, reviewBatch, type ReviewBatch } from '../team-review';
 
 /**
  * 并排比较: what the AIs of a turn answered, side by side: the main AI's answer first when the author asked them all
@@ -21,17 +22,7 @@ import { delegationTrouble, latestTries } from './team';
 
 type Column = { key: string; agentId: string; name: string; model: string; status: Delegation['status'] | 'main'; text: string; error: string; facts: string; took: number | null; child: string | null; record: Delegation | null };
 
-/** What the main AI said in the turn begun by `turn` (its answer: all it said, in order). */
-export function mainAnswer(items: readonly ConversationItem[], turn: string): string {
-	const at = items.findIndex((item) => item.id === turn);
-	if (at < 0) return '';
-	const words: string[] = [];
-	for (const item of items.slice(at + 1)) {
-		if (item.kind === 'user' && !item.steer) break;
-		if (item.kind === 'message' && item.text.trim()) words.push(item.text.trim());
-	}
-	return words.join('\n\n');
-}
+export { mainAnswer };
 
 /** What the 子 AI of a turn said in the end, ready to be compared (those that said something). */
 export function compared(records: Delegation[]): Delegation[] {
@@ -45,7 +36,7 @@ function columnOf(record: Delegation): Column {
 	return {
 		key: record.id,
 		agentId: record.agentId,
-		name: record.agentName || record.agentId,
+		name: record.reviewOf ? t('{name}（复核）', { name: record.agentName || record.agentId }) : record.agentName || record.agentId,
 		model: record.modelName ?? '',
 		status: record.status,
 		text: record.result?.trim() ?? '',
@@ -57,6 +48,37 @@ function columnOf(record: Delegation): Column {
 	};
 }
 
+function ReviewPicker({ turn, batch }: { turn: string; batch: ReviewBatch }) {
+	const { agents, agentModels, retrying } = useTeam();
+	const { actions, conversation } = useItems();
+	const [selected, select] = useState('');
+	const [asking, setAsking] = useState(false);
+	const choices = agents.flatMap((agent) => {
+		const option = agent.id === conversation?.agent.id ? conversation.configOptions.find((item) => item.category === 'model' && item.type === 'select') : null;
+		const models = option?.options?.flatMap((item) => 'options' in item ? item.options : [item]) ?? agentModels[agent.id] ?? [];
+		const available = models.length ? models : [{ value: '', name: t('默认模型') }];
+		return available.filter((model) => otherReviewer(batch, agent.id, model.value)).map((model) => ({
+			key: JSON.stringify([agent.id, model.value]), label: `${agent.name} · ${model.name}`,
+			choice: { agent: agent.id, ...(model.value ? { model: model.value, modelName: model.name } : {}) },
+		}));
+	});
+	const picked = choices.find((entry) => entry.key === selected);
+	if (!choices.length) return null;
+	return (
+		<div className="ai-compare-review">
+			<select aria-label={t('选择复核模型')} value={picked ? selected : ''} disabled={asking} onChange={(event) => select(event.target.value)}>
+				<option value="">{t('选择复核模型')}</option>
+				{choices.map((entry) => <option key={entry.key} value={entry.key}>{entry.label}</option>)}
+			</select>
+			<button type="button" disabled={!picked || asking || !!retrying.length} title={t('将原问题和各方结论交给所选模型，只读复核')} onClick={() => {
+				if (!picked) return;
+				setAsking(true);
+				void actions.reviewTeam(turn, picked.choice).finally(() => setAsking(false));
+			}}>{t('交叉复核')}</button>
+		</div>
+	);
+}
+
 export function TeamCompare({ turn }: { turn: string }) {
 	const { delegations, actions, conversation } = useItems();
 	const { retrying } = useTeam();
@@ -65,7 +87,8 @@ export function TeamCompare({ turn }: { turn: string }) {
 	// The latest try of each (one tried again stands for the one before).
 	const records = latestTries(delegations.filter((record) => record.parentItemId === turn)).map((entry) => entry.record);
 	const asked = items.find((item) => item.id === turn);
-	const main = records.some((record) => record.origin === 'author') ? mainAnswer(items, turn) : '';
+	const main = records.some((record) => record.origin === 'author' && !record.reviewOf) ? mainAnswer(items, turn) : '';
+	const batch = conversation && !conversation.groupChat && conversation.state !== 'running' && conversation.state !== 'starting' ? reviewBatch(items, turn, delegations, conversation.agent) : null;
 	const columns: Column[] = [
 		...(main && conversation
 			? [{ key: 'main', agentId: conversation.agent.id, name: conversation.agent.name, model: asked?.kind === 'user' ? (asked.turn?.model?.name ?? '') : '', status: 'main' as const, text: main, error: '', facts: '', took: null, child: null, record: null }]
@@ -107,6 +130,7 @@ export function TeamCompare({ turn }: { turn: string }) {
 					{asked.text}
 				</p>
 			)}
+			{batch && <ReviewPicker turn={turn} batch={batch} />}
 			{/* Narrow: one at a time, by these. */}
 			<div className="ai-compare-tabs" role="tablist" aria-label={t('哪个 AI')}>
 				{columns.map((column, at) => (

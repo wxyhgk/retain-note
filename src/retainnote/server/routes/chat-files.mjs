@@ -19,7 +19,7 @@ export function chatFileRoutes(api, { notesRoot, blogRoot, conversations, testin
 	/** Through 其他设备访问 (remote-access.mjs says so): only the notes' files. */
 	const remote = (request) => Boolean(request.headers['x-retainnote-remote']);
 	api.get('/chat-files/roots', () => files.roots());
-	api.get('/conversations/:id/file', async ({ params, query, request }) => files.look(await conversations.find(params.id), query.get('path') ?? '', { remote: remote(request) }));
+	api.get('/conversations/:id/file', async ({ params, query, request }) => files.look(await conversations.find(params.id), query.get('path') ?? '', { remote: remote(request), encoding: query.get('encoding') }));
 	api.get('/conversations/:id/file/raw', async ({ params, query, request, response }) => {
 		const found = await files.raw(await conversations.find(params.id), query.get('path') ?? '', { remote: remote(request) });
 		response.setHeader('X-Content-Type-Options', 'nosniff');
