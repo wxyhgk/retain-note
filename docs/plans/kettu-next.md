@@ -1,29 +1,37 @@
-# Kettu 第二轮移植候选
+# Kettu 第二轮移植记录
 
-2026-12-24 对照 RetainNote `5b5ffd64`（Windows out16）和 [Kettu `712ca393`](https://github.com/KettuAI/Kettu/tree/712ca393160ecd07994de581984d8ad3b295f76a)。先核对[功能目录](../features/README.md)和[第一轮 12 项](kettu-reuse.md)，再分别检查会话、Agent、工作区和终端。下面 16 项都处于调研阶段。编号也用于检索，不代表依赖顺序。
+2026-12-24 对照 RetainNote `5b5ffd64`（Windows out16）和 [Kettu `712ca393`](https://github.com/KettuAI/Kettu/tree/712ca393160ecd07994de581984d8ad3b295f76a)。先核对[功能目录](../features/README.md)和[第一轮 12 项](kettu-reuse.md)，再分别检查会话、Agent、工作区和终端。16 项均已接入。操作方法见 [AI 面板](../features/ai-panel.md)、[AI 设置](../features/ai-setup.md)和[工作区](../features/workspace.md)。这里保留下方的调研过程，便于以后查找上游对应逻辑。
 
-**建议先修保存和显示，再加操作入口。** 前三项能在当前版本复现。第 4 项涉及已有的两套队列，需要先确定谁负责发送。若希望先做一项容易体验的功能，可选第 5 或 6 项。
+## 已接入的范围
 
-| 次序 | 功能 | 工作量 | 已核对到哪一步 |
+| 编号 | 功能和边界 | 主要实现 | 验证入口 |
 |---|---|---|---|
-| 1 | 附件保存前检查外部改动 | 中 | 临时文件复现旧稿覆盖，外部版本可从历史读回 |
-| 2 | AI 表格中含竖线的公式不串列 | 中 | 三列表格拆成 5 格或 4 格，借用上游处理后恢复 3 格 |
-| 3 | 附件编辑后保留每行原来的换行符 | 小到中 | 三组文本在 CodeMirror 内存状态中验证 |
-| 4 | 会话重开后找回排队消息，确认后继续 | 中到大 | 源码对照 |
-| 5 | 只筛当前对话里自己问过的问题 | 小 | 三条提问多词筛选，验证跨行命中与原索引 |
-| 6 | 定时任务编辑时显示接下来三次运行时间 | 小 | 本地调度器实算平年与闰年 |
-| 7 | 同时问多个 AI 时各自分工 | 中 | 源码对照 |
-| 8 | 多处批注逐条定位，一次发给 AI | 中到大 | 验证批注快照与中英文定位差异 |
-| 9 | 展开回答中的宽表格，筛选行并固定首列 | 中 | 源码对照 |
-| 10 | 回退改问尚未发出时，可恢复原对话 | 大 | 源码对照 |
-| 11 | 上下文溢出时暂停队列，保住原问题 | 中到大 | 源码对照 |
-| 12 | 按课题文件夹查看 AI 用量 | 小到中 | 源码对照 |
-| 13 | Excel 工作表中的内嵌图表预览 | 中到大 | 源码对照 |
-| 14 | 桌面上选择并记住外部编辑器 | 中 | 源码对照 |
-| 15 | 终端大量输出时按显示速度限流 | 中到大 | 验证上游暂停和恢复阈值 |
-| 16 | 在终端中跳到上一条或下一条命令 | 小到中 | 模拟终端验证跳转位置与退出状态 |
+| 1 | 附件保存、历史恢复复核磁盘内容。冲突可比较、重读、另存副本 | [文件管理](../../src/retainnote/server/files/file-manager.mjs)、[编辑器](../../src/retainnote/files/file-editor.ts) | [文件历史](../../src/retainnote/server/files/file-history.test.mjs)、[编辑弹窗](../../tests/e2e/file-editor.spec.ts) |
+| 2 | AI 回答表格中的公式竖线，流式、分块和服务端共用 | [公式处理](../../packages/answer-text/table-math.ts) | [单测](../../tests/ai-table-math.test.ts) |
+| 3 | 附件保留每行换行符和 UTF-8 BOM。不能可靠解码时保护原文件 | [换行记录](../../src/retainnote/files/file-line-breaks.ts) | [单测](../../tests/file-line-breaks.test.ts) |
+| 4 | 主面板本机恢复排队文字，确认后复用原请求编号 | [本机队列](../../src/retainnote/ai/panel/panel-outbox.ts) | [队列恢复](../../tests/e2e/ai-waiting.spec.ts) |
+| 5 | 多词筛选自己问过的问题，保留原位置 | [提问导航](../../src/retainnote/ai/panel/PromptNavigator.tsx) | [浏览器](../../tests/e2e/ai-annotations.spec.ts) |
+| 6 | 按执行端时区预览未来三次时间，不创建任务 | [调度器](../../src/retainnote/server/ai/schedule.mjs) | [日期边界](../../src/retainnote/server/ai/schedule.test.mjs)、[表单](../../tests/e2e/automations.spec.ts) |
+| 7 | 每个额外模型可有独立分工，继续只读 | [同时问](../../src/retainnote/ai/panel/AskAlso.tsx) | [分工](../../tests/e2e/ai-ask-several.spec.ts) |
+| 8 | 回答、正文、文本附件多处批注并入草稿，发送后按快照清理 | [批注](../../src/retainnote/ai/panel/annotations.ts) | [选区与快照](../../tests/ai-annotations.test.ts)、[浏览器](../../tests/e2e/ai-annotations.spec.ts) |
+| 9 | 回答表格展开、固定首列、多词筛选 | [表格弹窗](../../src/retainnote/ai/panel/TableExpand.tsx) | [浏览器](../../tests/e2e/ai-annotations.spec.ts) |
+| 10 | 仅回退对话时可撤销改问，提交时复核版本。涉及文件仍需单独确认 | [会话](../../packages/agents/agent-session.mjs) | [面板](../../tests/e2e/ai-panel.spec.ts)、[并发](../../packages/agents/test/agent-sessions.test.mjs) |
+| 11 | 上下文超限时保护原问题、暂停队列，手动取回或另开 | [错误分类](../../packages/agents/trouble-kinds.mjs) | [超限恢复](../../tests/e2e/ai-waiting.spec.ts) |
+| 12 | 按当前对话文件夹统计历史用量，独立汇总不同币种 | [用量](../../src/retainnote/server/ai/ai-usage.mjs) | [移动、同名与未分类](../../src/retainnote/server/ai/ai-usage.test.mjs) |
+| 13 | AI 面板工作表内的普通纵向柱形图、折线图、饼图。需要同表连续数据 | [图表读取](../../packages/office/sheet-charts.ts) | [正常、损坏与限制](../../tests/sheet-charts.test.ts) |
+| 14 | 本机记住外部编辑器，服务端只接受检测到的编辑器 ID | [编辑器列表](../../src/retainnote/server/system/external-editors.mjs) | [启动与访问控制](../../src/retainnote/server/system/external-editors.test.mjs) |
+| 15 | 主机按 xterm 已解析的字节数限流。达到 128 KiB 暂停，降至 32 KiB 恢复 | [主机](../../tools/retainnote-terminal/src/main.rs)、[客户端](../../src/retainnote/panels/terminal.ts) | [真实终端](../../src/retainnote/server/system/terminal-host.test.mjs) |
+| 16 | 仅在 Shell 提供 OSC 133 标记后开放命令跳转，标出成功或失败 | [命令导航](../../src/retainnote/panels/terminal-commands.ts) | [标记、快捷键、缓冲区切换和裁剪](../../tests/e2e/kettu-ports.spec.ts) |
 
-工作量按涉及的接口估计。小项复用现有数据和界面，中项涉及多条渲染路径或前后端配合，大项涉及持久化、并发或恢复。小样在 Windows 的 Node 24 中执行，使用临时目录、合成文本或模拟对象，按需用 esbuild 在内存中加载上游 TypeScript。未启动 Kettu，未连接模型，未改产品代码，尚未做端到端验收。
+## 联合验证
+
+2026-12-24 在 Windows 的独立工作树完成代码提交 `69339d96`。同一份 SSR 构建配合隔离 Chrome 跑通 18 个浏览器场景。Node 组合测试 204 项通过，依赖 Unix sh 的 1 项跳过。Rust 发布构建通过，3 项测试通过。Windows 实际终端另测 Git Bash 和系统命令解释器。全仓类型检查与基线逐条比对，仍有原来的 21 个错误。
+
+跨时区复查发现[夏令时切换问题](../dev/2026-12-24-夏令时切换后定时任务间隔错误.md)，修复提交 `37c53bb0`。修复后调度、执行和用量专项 20 项通过。外部编辑器启动用了测试替身，尚未实际启动第三方应用。本轮没有构建或切换桌面安装包。
+
+## 调研底稿
+
+以下现状、行号、建议和小样对应移植前的 out16。上游版本和许可证说明见[第三方记录](../../THIRD_PARTY_NOTICES.md#kettu)。产品构建和运行无需检出参考仓库。
 
 ## 先处理保存、显示和恢复
 
@@ -143,9 +151,3 @@ Kettu [projectRows](../../third_party/kettu/src/renderer/src/features/usage/mode
 现有[终端查找](../../src/retainnote/panels/terminal-find.ts)按文字匹配。Kettu 的 [attachShellIntegration](../../third_party/kettu/src/renderer/src/features/terminal/shell-integration.ts#L36) 被动读取 OSC 133 标记，由 [xterm 注册逻辑](../../third_party/kettu/src/renderer/src/features/terminal/xterm-registry.ts#L307)接入，[键盘处理](../../third_party/kettu/src/shared/terminal-keys.ts#L235)调用跳转。
 
 **实测上游逻辑。** 用 xterm 接口替身在第 10、20、40 行触发提示符标记，退出码为 0、2、0。视口起始行设为 25，向前和向后分别命中 20 和 40，状态依次为成功、失败、成功。没有标记时返回未跳转。尚未实测 Windows 默认 shell 是否提供这些标记。只在收到标记后显示入口，不改用户的 shell 配置。还要测回滚区裁剪、终端重置和快捷键冲突。
-
-## 落地边界
-
-- 不再重复移植[第一轮](kettu-reuse.md)的文件解码、附件引用、表格缩放、暂存草稿、会话查找、终端查找、交叉复核等。普通多段引用、单独追问、文件历史和 pi 自动压缩也已有入口。
-- 第一批建议给第 1、2、3 项分别补回归用例。第 1 和 3 项可共用附件样本，分别检查磁盘内容和原始字节。第 2 项覆盖客户端、服务端与流式切换。第 4 项在统一出队规则后再动手。
-- 参考源码在 `third_party/kettu`。若工作树尚未检出，运行 `git submodule update --init --depth 1 -- third_party/kettu`。沿用[第三方说明](../../THIRD_PARTY_NOTICES.md#kettu)的来源记录，逐项核对授权，排除单独许可的 affectUI。产品构建和运行继续独立于参考仓库。
