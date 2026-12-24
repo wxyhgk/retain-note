@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { projectRoot } from '../project-root.mjs';
 import { agent as acpAgent, ndJsonStream, PROTOCOL_VERSION, RequestError } from '@agentclientprotocol/sdk';
 import { createAgentSession, createBashToolDefinition, DefaultResourceLoader, getAgentDir, ModelRuntime, SessionManager, SettingsManager } from '@earendil-works/pi-coding-agent';
 
@@ -211,7 +211,7 @@ export function piInProcess(env, { capabilities, capabilityContext, bashSandbox,
 }
 
 /** The program pi's extensions start pi again with (its subagent extension: `process.argv[1]`): pi, as this one is. */
-const PI_CHILD = fileURLToPath(new URL('./pi-child.mjs', import.meta.url));
+const PI_CHILD = join(projectRoot, 'src', 'retainnote', 'server', 'ai', 'pi-child.mjs');
 
 /**
  * What pi started again by pi's extensions is (pi-child.mjs), not the RetainNote: its subagent extension runs

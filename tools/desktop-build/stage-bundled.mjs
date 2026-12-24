@@ -11,7 +11,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, readlinkSync, readdirSync, rmSync, statSync, symlinkSync, unlinkSync } from 'node:fs';
-import { join } from 'node:path';
+import { isAbsolute, join, relative } from 'node:path';
 
 function run(command, args, options = {}) {
 	console.log(`[stage] ${command} ${args.join(' ')}`);
@@ -28,9 +28,29 @@ export function copyTree(src, dest) {
 	for (const entry of readdirSync(src, { withFileTypes: true })) {
 		const from = join(src, entry.name);
 		const to = join(dest, entry.name);
-		if (entry.isSymbolicLink()) symlinkSync(readlinkSync(from), to);
+		if (entry.isSymbolicLink()) {
+			// Windows won't follow a file symlink whose destination is a directory.
+			const directory = process.platform === 'win32' && existsSync(from) && statSync(from).isDirectory();
+			symlinkSync(readlinkSync(from), to, directory ? 'dir' : 'file');
+		}
 		else if (entry.isDirectory()) copyTree(from, to);
 		else cpSync(from, to);
+	}
+}
+
+// npm creates absolute workspace junctions on Windows. Leaving them as-is
+// would make the installed server load the checkout, or fail on another PC.
+export function linkBundledWorkspaces(stage) {
+	const scope = join(stage, 'node_modules', '@blog');
+	for (const entry of readdirSync(scope, { withFileTypes: true })) {
+		if (!entry.isSymbolicLink()) continue;
+		const link = join(scope, entry.name);
+		if (!isAbsolute(readlinkSync(link))) continue;
+		const local = join(stage, 'packages', entry.name);
+		const manifest = JSON.parse(readFileSync(join(local, 'package.json'), 'utf8'));
+		if (manifest.name !== `@blog/${entry.name}`) throw new Error(`Unexpected workspace at ${local}`);
+		unlinkSync(link);
+		symlinkSync(relative(scope, local), link, 'dir');
 	}
 }
 
@@ -137,6 +157,7 @@ export async function stageBundled({ repo, resourcesDir }) {
 	for (const file of ['package.json', 'package-lock.json', 'tsconfig.json']) cpSync(join(repo, file), join(stage, file));
 	mkdirSync(join(stage, 'node_modules'), { recursive: true });
 	copyTree(join(repo, 'node_modules'), join(stage, 'node_modules'));
+	linkBundledWorkspaces(stage);
 	// What the running server never reads: sourcemaps, type declarations, and packages' own tests and
 	// fixtures (together about half of node_modules). The dangling-link sweep below takes the orphans.
 	for (const name of ['@playwright', 'playwright', 'playwright-core', 'typescript', '@typescript', '@openai', 'echarts', '@emoji-mart']) {
@@ -164,6 +185,27 @@ export async function stageBundled({ repo, resourcesDir }) {
 	cpSync(term, join(stage, 'tools', 'retainnote-terminal', 'target', 'release', termName));
 	// The built pages (SSR bundle for the production server).
 	run(process.execPath, [join(repo, 'src', 'retainnote', 'client-build.mjs'), '--ssr', '--out', join(stage, 'client')], { cwd: repo });
+	await bundleServer(repo, stage);
+	cpSync(join(repo, 'packages', 'ui', 'global.css'), join(stage, 'global.css'));
+	pruneClosure(stage);
+	// A node beside the server, so the app runs with neither the repository nor a system node.
+	cpSync(process.execPath, join(resourcesDir, exeName));
+	if (process.platform !== 'win32') {
+		const { chmodSync } = await import('node:fs');
+		chmodSync(join(resourcesDir, exeName), 0o755);
+		chmodSync(join(stage, 'tools', 'retainnote-terminal', 'target', 'release', termName), 0o755);
+	}
+	// Dangling symlinks (from the deletions above) go: a missing target would fail the signing pass.
+	walk(stage, (path, entry) => {
+		if (entry.isSymbolicLink() && !existsSync(path)) unlinkSync(path);
+	});
+	if (process.platform === 'darwin') {
+		run('codesign', ['--force', '--sign', '-', join(resourcesDir, exeName), join(stage, 'tools', 'retainnote-terminal', 'target', 'release', termName)]);
+	}
+	return stage;
+}
+
+export async function bundleServer(repo, stage) {
 	// The server itself, bundled to one file through esbuild's JS API (its platform binary is its
 	// own affair to find): no Vite, no source serving at runtime. What stays external is what the
 	// bundle cannot carry: native modules, asset-carrying packages, agent adapters.
@@ -186,21 +228,4 @@ export async function stageBundled({ repo, resourcesDir }) {
 		],
 		outfile: join(stage, 'server.mjs'),
 	});
-	cpSync(join(repo, 'packages', 'ui', 'global.css'), join(stage, 'global.css'));
-	pruneClosure(stage);
-	// A node beside the server, so the app runs with neither the repository nor a system node.
-	cpSync(process.execPath, join(resourcesDir, exeName));
-	if (process.platform !== 'win32') {
-		const { chmodSync } = await import('node:fs');
-		chmodSync(join(resourcesDir, exeName), 0o755);
-		chmodSync(join(stage, 'tools', 'retainnote-terminal', 'target', 'release', termName), 0o755);
-	}
-	// Dangling symlinks (from the deletions above) go: a missing target would fail the signing pass.
-	walk(stage, (path, entry) => {
-		if (entry.isSymbolicLink() && !existsSync(path)) unlinkSync(path);
-	});
-	if (process.platform === 'darwin') {
-		run('codesign', ['--force', '--sign', '-', join(resourcesDir, exeName), join(stage, 'tools', 'retainnote-terminal', 'target', 'release', termName)]);
-	}
-	return stage;
 }

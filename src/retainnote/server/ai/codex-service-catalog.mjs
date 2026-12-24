@@ -4,12 +4,12 @@ import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promise
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { projectRoot } from '../project-root.mjs';
 import { promisify } from 'node:util';
 
 const exec = promisify(execFile);
 const require = createRequire(import.meta.url);
-const launcher = fileURLToPath(new URL('../../../../bin/retainnote-codex-catalog', import.meta.url));
+const launcher = join(projectRoot, 'bin', 'retainnote-codex-catalog');
 const catalogOverride = (file) => `model_catalog_json=${JSON.stringify(file)}`;
 const bundledEntry = () => createRequire(require.resolve('@agentclientprotocol/codex-acp')).resolve('@openai/codex/bin/codex.js');
 const hash = (value) => createHash('sha256').update(value).digest('hex');
