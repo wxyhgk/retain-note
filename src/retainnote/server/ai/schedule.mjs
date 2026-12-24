@@ -97,7 +97,9 @@ export function nextRun(rule, after) {
 			const midnight = new Date(year, month, date).getTime();
 			const passed = Math.floor((after - midnight) / 60_000);
 			const next = (Math.floor(passed / rule.interval) + 1) * rule.interval;
-			return next < MINUTES_A_DAY ? new Date(year, month, date, 0, next).getTime() : new Date(year, month, date + 1).getTime();
+			// 'passed' counts elapsed minutes. Constructing a wall time from that
+			// number would apply the clock change twice on a 23- or 25-hour day.
+			return Math.min(midnight + next * 60_000, new Date(year, month, date + 1).getTime());
 		}
 		case 'hourly': {
 			const hour = from.getHours();

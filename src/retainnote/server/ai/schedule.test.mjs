@@ -29,6 +29,25 @@ test('every N minutes: the next mark counted from 0:00, past the last one of the
 	assert.equal(next({ unit: 'minute', interval: 7 }, at(2026, 11, 22, 23, 55)), at(2026, 11, 23, 0, 0));
 });
 
+test('minute previews keep elapsed intervals across both clock changes and reset at local midnight', () => {
+	const zone = process.env.TZ;
+	try {
+		process.env.TZ = 'America/New_York';
+		const rule = { unit: 'minute', interval: 15 };
+		for (const start of ['2027-03-14T01:45:00-05:00', '2027-03-14T03:45:00-04:00', '2027-11-07T01:45:00-04:00', '2027-11-07T01:00:00-05:00']) {
+			const now = Date.parse(start);
+			const preview = previewSchedule(rule, now);
+			assert.deepEqual(preview.runs, [15, 30, 45].map(minutes => now + minutes * 60_000));
+		}
+		assert.equal(next({ unit: 'minute', interval: 7 }, at(2027, 3, 14, 23, 59)), at(2027, 3, 15));
+		assert.equal(next(rule, at(2027, 11, 7, 23, 15)), at(2027, 11, 7, 23, 30));
+		assert.equal(next({ unit: 'daily', hour: 8 }, at(2027, 3, 13, 10)), at(2027, 3, 14, 8));
+	} finally {
+		if (zone === undefined) delete process.env.TZ;
+		else process.env.TZ = zone;
+	}
+});
+
 test('hourly: at its minute, this hour if still to come, else the next', () => {
 	assert.equal(next({ unit: 'hourly', minute: 15 }, at(2026, 11, 22, 9, 10)), at(2026, 11, 22, 9, 15));
 	assert.equal(next({ unit: 'hourly', minute: 15 }, at(2026, 11, 22, 9, 15)), at(2026, 11, 22, 10, 15));
