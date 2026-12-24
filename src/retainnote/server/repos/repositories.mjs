@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { constants } from 'node:fs';
 import { lstat, mkdir, open, readdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { basename, extname, join, relative, resolve, sep } from 'node:path';
+import { basename, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
 
 import rehypeStringify from 'rehype-stringify';
@@ -257,8 +257,8 @@ export class Repositories {
 
 	/** One already on this machine added (a folder in it is enough: its repository's top is kept). */
 	async add(path) {
-		const asked = String(path ?? '').trim().replace(/^~(?=$|\/)/u, this.home);
-		if (!asked.startsWith('/')) throw said(t('要给出完整的路径，比如 ~/Code/项目'), 400);
+		const asked = String(path ?? '').trim().replace(/^~(?=$|[\\/])/u, () => this.home);
+		if (!isAbsolute(asked)) throw said(t('要给出完整的路径，比如 ~/Code/项目'), 400);
 		const top = await topOf(asked);
 		if (!top) throw said(t('{path} 不是 git 仓库', { path: shown(asked) }), 400);
 		await updateSettings(this.settingsFile, (settings) => {

@@ -598,8 +598,8 @@ test('the author’s apps for an AI: listed from their folders; how one is now, 
 	// By name, as the RetainNote lists them.
 	assert.deepEqual(await ops.listApps(), [
 		{ id: 'library', name: '代码库', description: '', kind: 'page', folder: join(code, 'apps', 'library'), blocks: [] },
-		{ id: 'mol', name: '分子', description: '', kind: 'project', folder: 'apps/mol', code: 'apps/mol', blocks: ['molblock'] },
-		{ id: 'units', name: '换算', description: '', kind: 'page', folder: 'apps/units', blocks: [] },
+		{ id: 'mol', name: '分子', description: '', kind: 'project', folder: join('apps', 'mol'), code: join('apps', 'mol'), blocks: ['molblock'] },
+		{ id: 'units', name: '换算', description: '', kind: 'page', folder: join('apps', 'units'), blocks: [] },
 	]);
 
 	// The RetainNote's answer (a stand-in here), the last of its output.
@@ -640,6 +640,7 @@ test('代码仓库 for an AI: one of this machine found and added, one made, lis
 	const { found } = (await ops.addRepo({ found: true })) as { found: Array<{ path: string; name: string }> };
 	assert.deepEqual(found.map((each) => each.name), ['resume']);
 	await assert.rejects(ops.addRepo({}), /要给出仓库的路径/u);
+	await assert.rejects(ops.addRepo({ path: 'relative/project' }), /要给出完整的路径/u);
 	await assert.rejects(ops.addRepo({ path: home }), /不是 git 仓库/u);
 	const { added } = (await ops.addRepo({ path: join(resume, 'src') })) as { added: { id: string; name: string; description: string } };
 	assert.deepEqual({ name: added.name, description: added.description }, { name: 'resume', description: '我的简历，LaTeX 写的。' });
@@ -956,8 +957,11 @@ test('semantic_search: what the RetainNote indexed, searched by meaning; with no
 	const page = await ops.createPage({ title: '过渡态', body: '## 验证\n\n确认过渡态：只有一个虚频。\n\n## 别的\n\n基组的选择。' });
 	// As the RetainNote's server indexes them (the command never does).
 	const index = new SemanticIndex({ file: semanticIndexFile(blog), settings, blogRoot: blog });
-	t.after(() => index.close());
-	await index.refresh();
+	try {
+		await index.refresh();
+	} finally {
+		index.close();
+	}
 
 	const found = (await ops.semanticSearch({ query: '确认过渡态 虚频', limit: 1 })) as { results: Array<Record<string, unknown>> };
 	assert.deepEqual(found.results.map(({ kind, slug, heading, title, passage }) => ({ kind, slug, heading, title, passage })), [{ kind: 'page', slug: page.slug, heading: '验证', title: '过渡态', passage: '确认过渡态：只有一个虚频。' }]);
@@ -1056,7 +1060,7 @@ test('tell_author: what the AI tells the author, given to the RetainNote running
 
 	// On the command line: `retainnote tell "标题" --body …`, as `tell-author --title`.
 	const said = await new Promise<string>((resolve, reject) => {
-		execFile(join(root, 'bin', 'retainnote'), ['tell', '命令行告诉你', '--body', '细节', '--yes'], { env: process.env, encoding: 'utf8' }, (error, stdout) => (error ? reject(error) : resolve(stdout)));
+		execFile(process.execPath, [join(root, 'bin', 'retainnote.mjs'), 'tell', '命令行告诉你', '--body', '细节', '--yes'], { env: process.env, encoding: 'utf8' }, (error, stdout) => (error ? reject(error) : resolve(stdout)));
 	});
 	assert.equal(JSON.parse(said).result, 'sent');
 	assert.deepEqual(asked.at(-1)!.body, { title: '命令行告诉你', body: '细节', urgent: false, conversation: 'chat-20261123-090000' });
