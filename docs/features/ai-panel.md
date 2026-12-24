@@ -145,6 +145,7 @@
 - **测试**：`tests/e2e/ai-panel.spec.ts`
 
 ### 对话的目标（/goal）
+- 单独输入 `/goal` 回车可查看目标，设定目标后无需先发消息就能跨重启保留。设置失败时保留输入供修改，未设置时暂停或继续会提示原因。
 - **怎么用**：写 `/goal 把推导写完整` 给这段对话定个目标，之后每一轮都提醒 AI；输入框的框顶多一行「目标：……」（照 OpenChamber 的目标行：靶子图标，进行中绿、暂停了黄），右边能暂停、继续、×清除。`/goal pause`、`/goal resume`、`/goal clear` 也行。
 - **代码**：`src/retainnote/ai/panel/Composer.tsx`（`GoalLine`）、`src/retainnote/api/conversations.ts`（`setConversationGoal`）
 - **测试**：`tests/e2e/ai-goal-organize.spec.ts`
