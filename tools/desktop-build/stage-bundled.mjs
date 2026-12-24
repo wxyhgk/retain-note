@@ -11,7 +11,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, readlinkSync, readdirSync, rmSync, statSync, symlinkSync, unlinkSync } from 'node:fs';
-import { join } from 'node:path';
+import { isAbsolute, join, relative } from 'node:path';
 
 function run(command, args, options = {}) {
 	console.log(`[stage] ${command} ${args.join(' ')}`);
@@ -31,6 +31,22 @@ export function copyTree(src, dest) {
 		if (entry.isSymbolicLink()) symlinkSync(readlinkSync(from), to);
 		else if (entry.isDirectory()) copyTree(from, to);
 		else cpSync(from, to);
+	}
+}
+
+// npm creates absolute workspace junctions on Windows. Leaving them as-is
+// would make the installed server load the checkout, or fail on another PC.
+export function linkBundledWorkspaces(stage) {
+	const scope = join(stage, 'node_modules', '@blog');
+	for (const entry of readdirSync(scope, { withFileTypes: true })) {
+		if (!entry.isSymbolicLink()) continue;
+		const link = join(scope, entry.name);
+		if (!isAbsolute(readlinkSync(link))) continue;
+		const local = join(stage, 'packages', entry.name);
+		const manifest = JSON.parse(readFileSync(join(local, 'package.json'), 'utf8'));
+		if (manifest.name !== `@blog/${entry.name}`) throw new Error(`Unexpected workspace at ${local}`);
+		unlinkSync(link);
+		symlinkSync(relative(scope, local), link, 'dir');
 	}
 }
 
@@ -137,6 +153,7 @@ export async function stageBundled({ repo, resourcesDir }) {
 	for (const file of ['package.json', 'package-lock.json', 'tsconfig.json']) cpSync(join(repo, file), join(stage, file));
 	mkdirSync(join(stage, 'node_modules'), { recursive: true });
 	copyTree(join(repo, 'node_modules'), join(stage, 'node_modules'));
+	linkBundledWorkspaces(stage);
 	// What the running server never reads: sourcemaps, type declarations, and packages' own tests and
 	// fixtures (together about half of node_modules). The dangling-link sweep below takes the orphans.
 	for (const name of ['@playwright', 'playwright', 'playwright-core', 'typescript', '@typescript', '@openai', 'echarts', '@emoji-mart']) {

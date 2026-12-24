@@ -25,6 +25,8 @@ node tools/desktop-build/build.mjs --skip-install
 
 产物在 `tools/desktop-build/out/<target>/`：macOS 是 `RetainNote.app`，Windows/Linux 是 `RetainNote/` 文件夹（里面是可执行文件与 `resources/`）。macOS 日常用法仍是 `tools/retainnote-app/build.sh [--bundled]`——它现在只是调本脚本再把产物装到 `/Applications`（旧应用移入废纸篓）。
 
+移动 Windows 目录包时请保留整个目录和目录链接。`node_modules/@blog` 下的工作区链接应通过相对路径指向包内的 `packages`。打包脚本会把 npm 在开发机创建的绝对目录链接转成相对路径。用 `node --test tools/desktop-build/stage-bundled.test.mjs` 检查移动后的解析结果。
+
 ## 应用在三个系统上的差异
 
 - **macOS**：隐藏标题栏、红绿灯并入页面顶栏；应用在暂存后浅签名（ad-hoc；深签会对 Electron Framework 报 "unsealed contents" 失败，嵌套签名保留打包器原来的）。
