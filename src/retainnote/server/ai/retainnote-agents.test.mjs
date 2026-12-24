@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { delimiter, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
@@ -118,7 +118,8 @@ test('a conversation given the RetainNote’s tell is told where the author is s
 	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, tell: retainnoteTell });
 	t.after(async () => {
 		sessions.closeAll();
-		await rm(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+		// Windows can hold the cwd until the ACP child actually exits after closeAll().
+		await rm(cwd, { recursive: true, force: true, maxRetries: 15, retryDelay: 50 });
 	});
 	const session = await sessions.start({ agent, cwd, env: { PATH: process.env.PATH } });
 	const where = { article: { title: '方法', path: 'method/index.md', brief: null } };
@@ -159,7 +160,7 @@ test('a conversation’s goal (/goal): told with each thing said, paused told so
 	let sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env, store, tell: retainnoteTell });
 	t.after(async () => {
 		sessions.closeAll();
-		await rm(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+		await rm(cwd, { recursive: true, force: true, maxRetries: 15, retryDelay: 50 });
 	});
 	const answered = (session) =>
 		new Promise((resolve) => {
@@ -227,7 +228,7 @@ test('an AI’s push goes to the RetainNote’s helper (bin/), which says the au
 	execFileSync('git', ['init', '-q', join(root, 'work')]);
 	git(['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '--allow-empty', '-m', 'x']);
 	git(['remote', 'add', 'origin', join(root, 'remote.git')]);
-	const env = { ...process.env, ...noPushEnv(process.env, { helper: NO_PUSH_HELPER }), PATH: `${resolve('bin')}:${process.env.PATH}` };
+	const env = { ...process.env, ...noPushEnv(process.env, { helper: NO_PUSH_HELPER }), PATH: [resolve('bin'), process.env.PATH].join(delimiter) };
 	assert.throws(() => git(['push', 'origin', 'HEAD:main'], { env }), (error) => /不能推送：RetainNote 里的 AI 可以提交，不推送/u.test(String(error.stderr)));
 	assert.equal(noPushEnv({ GIT_CONFIG_COUNT: '2' }, { helper: NO_PUSH_HELPER }).GIT_CONFIG_KEY_2, 'url.retainnote-ai-may-not-push::.pushInsteadOf');
 });

@@ -75,6 +75,20 @@ test('lifecycle events are append-only, atomic with updates, parent-scoped, and 
 	assert.deepEqual(saved.map((event) => event.action), ['status_changed', 'status_changed', 'child_attached', 'status_changed', 'created']);
 });
 
+test('follow-up identity and one-shot handoff markers survive reloading', async (t) => {
+	const { file, store } = await fixture(t);
+	const created = await store.create(request({ followUpOf: 'prior' }));
+	await store.update(created.id, created.parentConversationId, { status: 'running', childConversationId: 'child' });
+	await store.update(created.id, created.parentConversationId, { status: 'completed' });
+	await store.update(created.id, created.parentConversationId, { handoff: 'sending' });
+	const reopened = await new DelegationStore(file).get(created.id, created.parentConversationId);
+	assert.equal(reopened.handoff, 'sending');
+	assert.equal(reopened.followUpOf, 'prior');
+	assert.equal(reopened.status, 'completed');
+	await assert.rejects(store.create(request({ followUpOf: 'unrelated' })), { statusCode: 409 });
+	await assert.rejects(store.update(created.id, created.parentConversationId, { handoff: 'unknown' }));
+});
+
 test('legacy version 1 stores open and migrate on the next write', async (t) => {
 	const { file, store } = await fixture(t);
 	const record = await store.create(request());

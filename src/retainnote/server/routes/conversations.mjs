@@ -123,6 +123,28 @@ export function conversationRoutes(api, { blogRoot, conversations, answerRenderi
 			model: model ? { value: model, name: typeof modelName === 'string' && modelName ? modelName.slice(0, 160) : model } : null,
 		});
 	});
+	// Only the local author may arrange another model turn or reuse a child's context.
+	api.post('/conversations/:id/delegations/:taskId/handoff', async ({ params, request, json }) => {
+		if (!delegations) throw refuse(503, t('委派任务暂不可用'));
+		if (request.headers['x-retainnote-remote']) throw refuse(403, t('只能在这台电脑上安排汇总'));
+		const { enabled } = await json();
+		if (typeof enabled !== 'boolean') throw refuse(400, t('请选择是否安排汇总'));
+		return delegations.handoff.request(params.taskId, params.id, enabled);
+	});
+	api.post('/conversations/:id/delegations/:taskId/follow-up', async ({ params, request, json }) => {
+		if (!delegations) throw refuse(503, t('委派任务暂不可用'));
+		if (request.headers['x-retainnote-remote']) throw refuse(403, t('只能在这台电脑上追问子 AI'));
+		const { text, requestId } = await json();
+		checkSendId(requestId);
+		if (!requestId || typeof text !== 'string' || !text.trim() || text.length > 4000) throw refuse(400, t('请填写 1 到 4000 个字符的追问'));
+		const old = await delegations.get(params.taskId, params.id);
+		if (!old) throw refuse(404, t('没有这个委派任务'));
+		const agent = (await agentSettings.config(used)).listed.find((candidate) => candidate.id === old.agentId);
+		if (!agent) throw refuse(403, t('原任务的 AI 未启用'));
+		const parent = await conversations.find(params.id);
+		const key = idempotencyUuid(requestId, `follow-up:${params.id}:${old.id}`);
+		return delegations.followUp(old.id, parent, agent, text, `follow-up-${key}`);
+	});
 	// A paid AI an AI delegated to: the author's yes (同意), from this computer only.
 	api.post('/conversations/:id/delegations/:taskId/approve', async ({ params, request }) => {
 		if (!delegations) throw refuse(503, t('委派任务暂不可用'));

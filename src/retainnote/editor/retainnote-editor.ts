@@ -194,7 +194,7 @@ export type RetainNoteEditor = {
 	 * The body as Markdown with the blocks the selection is in marked
 	 * (source-lines.ts): which lines of the file they are. Null with nothing shown.
 	 */
-	markSelection(): string | null;
+	markSelection(exact?: boolean): string | null;
 	/**
 	 * The top-level blocks (their elements) that show lines `from`–`to` of `source`, the article's file as on disk (an
 	 * AI's citation of them gone to, source-lines.ts shownBlocksOf): a book's window opened there first. Empty when
@@ -1235,7 +1235,7 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 		crepe?.editor.action((ctx) => setCitationLibrary(ctx.get(editorViewCtx), library));
 	}
 
-	function markSelection(): string | null {
+	function markSelection(exact = false): string | null {
 		if (!crepe) return null;
 		return crepe.editor.action((ctx) => {
 			const { state } = ctx.get(editorViewCtx);
@@ -1244,6 +1244,20 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 			const { from, to } = state.selection;
 			const $from = state.doc.resolve(from);
 			const $to = state.doc.resolve(to);
+			if (exact) {
+				// Only offer a text-only range if the two markers round-trip without moving formatting.
+				if (!(state.selection instanceof TextSelection) || from === to || !$from.sameParent($to) || $from.parent.type.spec.code) return null;
+				const slice = state.doc.cut(from, to);
+				if (slice.textContent.trim() === '' || $from.parentOffset === 0 && $to.parentOffset === $to.parent.content.size) return null;
+				const first = $from.nodeAfter;
+				const last = $to.nodeBefore;
+				if (!first?.isText || !last?.isText || !first.sameMarkup(last)) return null;
+				const tr = state.tr.insert(to, state.schema.text(SELECTION_END, last.marks)).insert(from, state.schema.text(SELECTION_START, first.marks));
+				const serialize = ctx.get(serializerCtx);
+				const marked = withoutTrailingEmptyLines(serialize(tr.doc));
+				if (marked.replace(SELECTION_START, '').replace(SELECTION_END, '') !== withoutTrailingEmptyLines(serialize(state.doc))) return null;
+				return whole(marked);
+			}
 			// Whole blocks: from the start of the one the selection starts in to the end of the one it ends in.
 			const start = $from.depth ? $from.before(1) : from;
 			const end = $to.depth ? $to.after(1) : to;

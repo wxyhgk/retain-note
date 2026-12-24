@@ -17,4 +17,11 @@ export function assistantRoutes(api, { assistant }) {
 	api.get('/assistant', async () => ready().shown());
 	// { conversation }: the one kept, or one made now.
 	api.post('/assistant/open', async () => ({ conversation: await ready().open() }));
+	const followUps = () => {
+		const service = ready().followUps;
+		if (!service) throw refuse(503, t('RetainNote 还没准备好'));
+		return service;
+	};
+	api.get('/assistant/follow-ups', async () => followUps().shown());
+	api.post('/assistant/follow-ups', async ({ json }) => followUps().change(await json()));
 }

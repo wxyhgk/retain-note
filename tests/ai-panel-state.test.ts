@@ -249,6 +249,49 @@ test('ordinary messages omit the editor article; an explicit note and @ referenc
 	assert.equal(panel.state().note, null);
 });
 
+test('reference pins persist per conversation and deduplicate explicit mentions and attachments', async () => {
+	const kept = new Map([['retainnote.ai.conversation', 'c1']]);
+	const panel = await shownPanel({ kept });
+	panel.actions.toggleReference('c1', 'b');
+	panel.actions.toggleReference('c1', 'a');
+	panel.actions.toggleReference('other', 'a');
+	panel.panel.attachArticle({ slug: 'a', title: '甲' });
+	panel.actions.type('[乙](/blog/b/)');
+	panel.actions.submit();
+	await settled();
+	assert.deepEqual(panel.named('tellConversation')[0]?.[3], { article: 'a', mentions: ['b'] });
+	const restored = await shownPanel({ kept });
+	assert.deepEqual(restored.state().referenceSlugs, ['b', 'a']);
+	restored.actions.type('再看一遍');
+	restored.actions.submit();
+	await settled();
+	assert.deepEqual(restored.named('tellConversation')[0]?.[3], { mentions: ['b', 'a'] });
+	await restored.panel.open('other', { entry: conversation('idle', { id: 'other' }) });
+	assert.deepEqual(restored.state().referenceSlugs, []);
+});
+
+test('queue snapshots references and cannot silently drop a stale pin', async () => {
+	const panel = await shownPanel();
+	panel.tell({ type: 'session', session: conversation('running', { canSteer: true }) });
+	panel.actions.toggleReference('c1', 'b');
+	panel.actions.type('读这篇');
+	panel.actions.submit();
+	await settled();
+	panel.actions.toggleReference('c1', 'b');
+	assert.deepEqual(panel.state().queued[0]!.mentions, [{ slug: 'b', title: '乙' }]);
+	assert.equal(panel.named('tellConversation').length, 0);
+	panel.tell({ type: 'session', session: conversation('idle', { canSteer: true }) });
+	await settled();
+	assert.deepEqual(panel.named('tellConversation')[0]?.[3], { mentions: ['b'] });
+	panel.actions.toggleReference('c1', 'a');
+	panel.host.articles = () => [];
+	panel.actions.type('这次不能丢引用');
+	panel.actions.submit();
+	await settled();
+	assert.equal(panel.state().draft, '这次不能丢引用');
+	assert.equal(panel.named('tellConversation').length, 1);
+});
+
 test('an attached page must be saved before sending, and a failed save keeps the request and attachment', async () => {
 	const panel = await shownPanel();
 	const saved = Promise.withResolvers<boolean>();
@@ -1030,10 +1073,11 @@ test('整理成笔记: asked how and where (the page last open first); a new con
 		{ kind: 'message', id: 'm1', text: '$F = h + J - K$' },
 	] as ConversationItem[];
 	let listed = 0;
+	let expected = '';
 	const panel = await shownPanel({
 		items,
 		organize: { style: 'qna', parent: 'a' },
-		answers: { listArticles: async () => (listed++ ? [{ slug: 'a', title: '甲' }, { slug: 'hf-note', title: 'HF 笔记', parent: 'a' }] : [{ slug: 'a', title: '甲' }]) } as unknown as Partial<ConversationApi>,
+		answers: { listArticles: async () => (listed++ ? [{ slug: 'a', title: '甲' }, { slug: 'another', title: '同时新建的页面', parent: 'a' }, { slug: expected, title: 'HF 笔记', parent: 'a' }] : [{ slug: 'a', title: '甲' }]) } as unknown as Partial<ConversationApi>,
 	});
 	panel.panel.attachArticle({ slug: 'b', title: '乙' });
 	panel.actions.organize();
@@ -1042,7 +1086,9 @@ test('整理成笔记: asked how and where (the page last open first); a new con
 	assert.equal(panel.state().conversation?.id, 'new');
 	const [told] = panel.named('tellConversation');
 	assert.equal(told?.[1], 'new');
-	assert.equal(told?.[2], organizeAsk('qna', '新对话', { slug: 'a', title: '甲' }));
+	expected = /新页面的 slug 必须是 (chat-[a-z0-9-]+)/u.exec(String(told?.[2]))?.[1] ?? '';
+	assert.match(expected, /^chat-[a-z0-9-]+$/u);
+	assert.equal(told?.[2], organizeAsk('qna', '新对话', { slug: 'a', title: '甲' }, expected));
 	// The new conversation carries the requested destination in its prompt.
 	assert.deepEqual(told?.[3], {});
 	assert.deepEqual((told?.[4] as { pastes: string[] }).pastes, ['【作者】推一下 HF\n\n【AI】$F = h + J - K$']);
@@ -1055,7 +1101,7 @@ test('整理成笔记: asked how and where (the page last open first); a new con
 	await settled();
 	assert.equal(panel.toasts.at(-1), '整理好了：《HF 笔记》');
 	panel.toastActions.get('整理好了：《HF 笔记》')!();
-	assert.deepEqual(panel.named('openArticle'), [['openArticle', 'hf-note']]);
+	assert.deepEqual(panel.named('openArticle'), [['openArticle', expected]]);
 });
 
 test('整理成笔记 given up: nothing begun', async () => {
@@ -1064,6 +1110,58 @@ test('整理成笔记 given up: nothing begun', async () => {
 	await settled();
 	assert.equal(panel.named('askOrganize').length, 1);
 	assert.equal(panel.named('startConversation').length, 0);
+});
+
+test('整理成笔记 never credits the sole concurrent page, but offers the author a manual choice', async () => {
+	let listed = 0;
+	const panel = await shownPanel({
+		items: [said('u1', '你好')],
+		organize: { style: 'qna', parent: 'a' },
+		answers: { listArticles: async () => (listed++ ? [{ slug: 'another', title: '并发新建', parent: 'a' }] : []) } as unknown as Partial<ConversationApi>,
+	});
+	panel.actions.organize();
+	await settled();
+	const watch = panel.named('followConversation').filter((call) => call[1] === 'new').at(-1)![2] as (event: ConversationEvent) => void;
+	watch({ type: 'session', session: conversation('running', { id: 'new' }) });
+	watch({ type: 'session', session: conversation('idle', { id: 'new' }) });
+	await settled();
+	assert.equal(panel.toasts.at(-1), '未能确认本次整理生成的笔记');
+	panel.toastActions.get('未能确认本次整理生成的笔记')!();
+	const candidates = panel.named('showMenu').at(-1)![1] as Array<{ label: string; action(): void }>;
+	assert.equal(candidates[0]!.label, '并发新建');
+	assert.equal(panel.named('openArticle').length, 0);
+	candidates[0]!.action();
+	assert.deepEqual(panel.named('openArticle'), [['openArticle', 'another']]);
+});
+
+test('insertion waits for the host, reports stale editor errors and only confirms a real insertion', async () => {
+	const panel = await shownPanel();
+	let finish!: (ok: boolean) => void;
+	panel.host.insert = () => new Promise((resolve) => { finish = resolve; });
+	const pending = panel.actions.insert('回答');
+	assert.equal(panel.toasts.length, 0);
+	finish(true);
+	await pending;
+	assert.equal(panel.toasts.at(-1), '已插入到页面');
+	panel.host.insert = async () => { throw new Error('页面已变化'); };
+	await panel.actions.insert('回答');
+	assert.equal(panel.toasts.at(-1), '页面已变化');
+	panel.host.insert = async () => false;
+	await panel.actions.insert('回答');
+	assert.equal(panel.toasts.at(-1), '先打开一个页面');
+});
+
+test('opening a source returns to the right answer, even within the same conversation', async () => {
+	const panel = await shownPanel({ items: [said('u', '问'), answered('m', '答')] });
+	await panel.panel.open('c1', { item: 'm' });
+	for (const run of panel.frames.splice(0)) run();
+	assert.equal(panel.state().jumpToItem, 'm');
+	await panel.panel.open('c1', { item: 'deleted' });
+	assert.equal(panel.toasts.at(-1), '原消息已不在这段对话里');
+	const other = conversation('idle', { id: 'other' });
+	await panel.panel.open('other', { item: 'm2', entry: other });
+	panel.tell({ type: 'all', session: other, items: [answered('m2', '回答二')] });
+	assert.equal(panel.state().jumpToItem, 'm2');
 });
 
 test('what 整理成笔记 gives: the author’s words with what they quoted, the answers; the page it is about, the last open', () => {

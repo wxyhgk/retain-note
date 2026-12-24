@@ -44,7 +44,9 @@ export type AiPanelHost = {
 	/** Runs a command in the 终端 tab (an account's login). */
 	runInTerminal(command: string): void;
 	/** Puts Markdown in the article open, where its caret is, as blocks; false when no article is open. */
-	insert(markdown: string): boolean;
+	insert(markdown: string): boolean | Promise<boolean>;
+	/** Refresh the tree and reconcile an open page with the version written by the answer dialog. */
+	noteWritten?(slug: string): void;
 	/** ⤢: the panel whole, in the middle (AI 问答); ⤡: back in the side. */
 	openWhole?(): void;
 	closeWhole?(): void;
@@ -152,6 +154,7 @@ export type PanelState = {
 	floating: boolean;
 	/** The note explicitly attached to this draft, with a snapshot of selected text if given. */
 	note: NoteAttachment | null;
+	referenceSlugs: string[];
 	/** The live editor context shown in the composer; it is not sent until attached. */
 	currentContext: CurrentEditorContext;
 	/** What is typed. */

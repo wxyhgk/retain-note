@@ -200,6 +200,13 @@ html[data-theme='dark'] {
 .ai-composer-top:empty { display: none; }
 .ai-composer .ai-context { display: flex; flex-wrap: wrap; align-items: center; gap: var(--retainnote-sp-4); min-width: 0; padding: 0 var(--retainnote-sp-2); }
 .ai-composer .ai-context:empty { display: none; }
+.ai-reference-toggle { cursor: pointer; }
+.ai-reference-list { display: grid; gap: 8px; width: min(310px, 86vw); padding: 10px; }
+.ai-reference-list > input { width: 100%; padding: 6px 8px; border: 1px solid var(--retainnote-line); border-radius: 6px; background: var(--surface); color: inherit; }
+.ai-reference-list > div { max-height: min(32vh, 260px); overflow-y: auto; overscroll-behavior: contain; }
+.ai-reference-list label { display: flex; align-items: center; gap: 8px; padding: 5px 4px; cursor: pointer; font-size: 13px; overflow-wrap: anywhere; }
+.ai-reference-list label:hover { background: var(--surface-raised); }
+.ai-reference-list small { display: block; color: rgb(var(--gray)); font-size: 12px; line-height: 1.45; }
 .ai-composer .ai-chip { display: inline-flex; flex: 0 1 auto; align-items: center; gap: var(--retainnote-sp-4); min-width: 0; max-width: 100%; height: var(--retainnote-sp-24); padding: 0 var(--retainnote-sp-2) 0 var(--retainnote-sp-6); border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-sm); background: color-mix(in srgb, var(--surface) 50%, transparent); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); line-height: 1; }
 .ai-composer .ai-chip > svg { flex: none; width: var(--retainnote-sp-13); height: var(--retainnote-sp-13); color: rgb(var(--gray)); }
 .ai-composer .ai-chip-label { min-width: 0; overflow: hidden; padding: 0; border: 0; background: none; color: inherit; font: inherit; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }

@@ -1,11 +1,14 @@
-import { Bot } from 'lucide-react';
+import { lazy, Suspense } from 'react';
+import { Bot, ListChecks } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { assistant, openAssistant } from '../common/assistant';
-import { inbox } from '../common/inbox';
+import { followUpWindow, inbox, openFollowUps } from '../common/inbox';
 import { useStore } from '../common/store';
 import { CountBadge, Item } from './SidebarButtons';
 import { useShell } from './shell-state';
+
+const FollowUpsDialog = lazy(() => import('./dialogs/FollowUpsDialog'));
 
 /**
  * 助手, a row of the left column under the search box: its page (one long conversation: what the author said, from
@@ -16,11 +19,13 @@ export function AssistantRow() {
 	const { view, chat } = useShell();
 	const { conversation } = useStore(assistant);
 	const { unread } = useStore(inbox);
+	const { open } = useStore(followUpWindow);
 	const shown = view === 'chat' && conversation !== null && chat === conversation;
 	const label = t('助手');
 	return (
-		<div className="px-2 pt-3">
+		<div className="flex items-center gap-1 px-2 pt-3">
 			<Item
+				className="min-w-0 flex-1"
 				id="open-assistant"
 				icon={Bot}
 				aria-pressed={shown}
@@ -32,6 +37,12 @@ export function AssistantRow() {
 			>
 				{t('助手')}
 			</Item>
+			<button type="button" id="open-follow-ups" aria-haspopup="dialog" aria-expanded={open}
+				className="flex h-7 shrink-0 items-center gap-1 rounded-sm px-2 text-(length:--retainnote-fs-caption) text-muted-foreground hover:bg-(--retainnote-hover) hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
+				onClick={openFollowUps}>
+				<ListChecks aria-hidden className="size-3.5" />{t('今日跟进')}
+			</button>
+			{open && <Suspense fallback={null}><FollowUpsDialog onClose={() => followUpWindow.set({ open: false })} /></Suspense>}
 		</div>
 	);
 }

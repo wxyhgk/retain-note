@@ -1,0 +1,42 @@
+import { expect, test } from '@playwright/test';
+import { openRetainNote, resetFixture } from './retainnote.ts';
+
+test('今日跟进 uses the real goal, remembers local choices and opens the source without sending', async ({ page }) => {
+	resetFixture();
+	await openRetainNote(page);
+	await page.locator('#side-tab-ai').click();
+	await expect(page.locator('#side-ai .ai-effort')).toBeVisible();
+	const input = page.locator('#side-ai .ai-input .ProseMirror');
+	const objective = '核对实验记录 ' + Date.now();
+	await input.fill('/goal ' + objective);
+	await input.press('Enter');
+	await expect(page.locator('#side-ai .ai-goal')).toContainText(objective);
+
+	const launch = page.locator('#open-follow-ups');
+	const dialog = page.locator('#assistant-follow-ups');
+	const card = dialog.locator('[data-follow-up="goal"]').filter({ hasText: objective });
+	const hidden = dialog.getByRole('button', { name: /稍后和已忽略/u });
+	const active = dialog.getByRole('button', { name: /^待跟进/u });
+	await launch.click();
+	await expect(card).toBeVisible();
+	await card.getByRole('button', { name: '稍后 1 小时' }).click();
+	await expect(card).toHaveCount(0);
+	await hidden.click();
+	await expect(card).toContainText('再出现');
+	await card.getByRole('button', { name: '恢复' }).click();
+	await expect(card).toHaveCount(0);
+	await active.click();
+	await card.getByRole('button', { name: '忽略' }).click();
+	await expect(card).toHaveCount(0);
+	await page.reload();
+	await launch.click();
+	await hidden.click();
+	await expect(card).toContainText('已忽略');
+	await card.getByRole('button', { name: '恢复' }).click();
+	await expect(card).toHaveCount(0);
+	await active.click();
+	await card.getByRole('button', { name: '继续对话' }).click();
+	await expect(dialog).toHaveCount(0);
+	await expect(page.locator('#chat-view .ai-goal')).toContainText(objective);
+	await expect(page.locator('#chat-view .ai-user')).toHaveCount(0);
+});

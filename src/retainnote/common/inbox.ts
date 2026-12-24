@@ -19,6 +19,10 @@ import { showToast } from './toast.ts';
 export type InboxState = { items: InboxItem[]; unread: number; canUndoSettings: boolean; canMarkRead: boolean; loaded: boolean };
 
 export const inbox = createStore<InboxState>({ items: [], unread: 0, canUndoSettings: false, canMarkRead: false, loaded: false });
+export const followUpWindow = createStore({ open: false });
+export function openFollowUps(): void {
+	followUpWindow.set({ open: true });
+}
 
 /** Kinds the page says by itself as they happen: kept in the inbox quietly. */
 const SAID_BY_THE_PAGE = new Set(['job', 'ai-done', 'ai-waiting']);
@@ -32,6 +36,7 @@ export function noticeKindName(kind: string): string {
 		'ai-waiting': () => t('AI 在等你'),
 		automation: () => t('定时任务'),
 		brief: () => t('简报'),
+		'follow-up': () => t('今日跟进'),
 		found: () => t('推荐'),
 		'ai-message': () => t('AI 的消息'),
 		'settings-change': () => t('设置'),
@@ -74,6 +79,7 @@ export function openNoticeConversation(id: string): void {
 /** A notice gone to: read, and what it is about opened (its conversation, its page); about nothing, the 助手 page. */
 export function goTo(item: InboxItem): void {
 	if (inbox.get().canMarkRead) void markRead([item.id]);
+	if (item.kind === 'follow-up') return openFollowUps();
 	if (!host) return;
 	if (item.conversation) host.openChat(item.conversation);
 	else if (item.page) host.openPage(item.page);

@@ -102,6 +102,10 @@ export type Delegation = {
 	origin?: 'agent' | 'author';
 	/** The completed child tasks whose conclusions the author asked another model to review. */
 	reviewOf?: string[];
+	/** An explicit question to the same child session. */
+	followUpOf?: string;
+	/** One durable marker per parent turn, shared across all task views. */
+	handoff?: 'waiting' | 'sending' | 'sent' | 'cancelled' | 'paused' | 'uncertain';
 	parentItemId?: string | null;
 	readOnly?: boolean;
 	approval?: 'waiting' | 'approved';
@@ -111,6 +115,8 @@ export type Delegation = {
 	retryOf?: string;
 	retriedBy?: string;
 	parentAgentId?: string;
+	/** Exact owning task when several questions share one child conversation. */
+	parentDelegationId?: string;
 	createdAt: string;
 	updatedAt: string;
 	startedAt: string | null;

@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { basename } from 'node:path';
+import { basename, join } from 'node:path';
 
 /**
  * What an agent left running after its turn: a calculation it started in the background (`xtb … &`, Claude Code's
@@ -64,12 +64,35 @@ export function theAgent(command) {
 	return words.slice(1).some((word) => /mcp/iu.test(basename(word)));
 }
 
+/** Windows has parent process IDs but no POSIX process groups. Only request the executable name, never command lines. */
+export function windowsProcesses(rows) {
+	return rows.flatMap(row => {
+		const command = String(row.Name ?? '').replace(/\.exe$/iu, '').toLowerCase();
+		if (!command || !row.ProcessId || command === 'conhost' || command === 'openconsole') return [];
+		return [{ pid: row.ProcessId, ppid: row.ParentProcessId, pgid: row.ProcessId, command, rssKiB: Math.round(Number(row.WorkingSetSize || 0) / 1024) }];
+	});
+}
+
 /**
- * The processes of this machine, as `ps` says them (macOS and Linux alike). None when it cannot be asked.
+ * The processes of this machine, from CIM on Windows and ps on macOS/Linux. None when the system cannot be queried.
  * @returns {Promise<ProcessRow[]>}
  */
 export function listProcesses() {
 	return new Promise((resolve) => {
+		if (process.platform === 'win32') {
+			if (!process.env.SystemRoot) return resolve([]);
+			const shell = join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+			const script = '[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,Name,WorkingSetSize | Select-Object ProcessId,ParentProcessId,Name,WorkingSetSize | ConvertTo-Json -Compress';
+			execFile(shell, ['-NoProfile', '-NonInteractive', '-Command', script], { timeout: 5000, maxBuffer: 16 * 1024 * 1024, windowsHide: true }, (error, stdout) => {
+				if (error) return resolve([]);
+				try {
+					resolve(windowsProcesses([].concat(JSON.parse(stdout))));
+				} catch {
+					resolve([]);
+				}
+			});
+			return;
+		}
 		execFile('ps', ['-Ao', 'pid=,ppid=,pgid=,rss=,command='], { timeout: 5000, maxBuffer: 16 * 1024 * 1024, windowsHide: true }, (error, stdout) => {
 			if (error) return resolve([]);
 			const rows = [];

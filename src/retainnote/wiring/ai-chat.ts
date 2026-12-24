@@ -6,6 +6,7 @@ import { aiFloatingBox } from '../ai/ai-float';
 import { createAiPanel, type AiPanelHost } from '../ai/ai-panel';
 import { createChatSplit } from './chat-split';
 import { onFileAnnotation } from '../ai/panel/file-annotation';
+import { answerDestination } from '../ai/panel/answer-note';
 import { notePosition, revealNotePosition } from '../editor/annotation-positions';
 import { keepText, keptText } from '../common/kept';
 import { layoutMenu, type Layout } from '../common/layout-menu';
@@ -68,14 +69,21 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 		if (panel === aiPanel) showAi();
 		panel.attachArticle(note, excerpt ?? undefined);
 	}
-	function insert(markdown: string): boolean {
-		if (!retainnote.session.slug) return false;
-		// Its pictures copied into the article first, so that they show there.
-		withArticlePictures(markdown).then(
-			(taken) => retainnote.editor.insertMarkdown(taken),
-			(error: unknown) => showToast(error instanceof Error ? error.message : t('没能放进来'), true),
-		);
+	async function insert(markdown: string, slug = retainnote.session.slug): Promise<boolean> {
+		if (!slug) return false;
+		const view = retainnote.editor.view();
+		if (slug !== retainnote.session.slug || !view) throw new Error(t('页面已切换，请重新选择插入位置'));
+		const { doc, selection } = view.state;
+		const taken = await withArticlePictures(markdown);
+		if (slug !== retainnote.session.slug || view !== retainnote.editor.view() || doc !== view.state.doc || !selection.eq(view.state.selection))
+			throw new Error(t('页面或光标位置已变化，请重新选择插入位置'));
+		retainnote.editor.insertMarkdown(taken);
+		if (view.state.doc.eq(doc)) throw new Error(t('页面内容没有变化，请检查插入位置'));
 		return true;
+	}
+	function noteWritten(slug: string): void {
+		void retainnote.articleList.load();
+		if (retainnote.session.slug === slug) retainnote.session.changedOnDisk(['index.md']);
 	}
 	function runInTerminal(command: string): void {
 		if (shell.dataset.view === 'chat' && !shellStore.get().chatManage) noteBeside.showTerminal();
@@ -141,6 +149,7 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 		},
 		runInTerminal,
 		insert,
+		noteWritten,
 		// ⤢ / ⤡: the panel whole in the middle (AI 问答), or back where it was (in the side, or floating).
 		openWhole: () => retainnote.showView('chat'),
 		closeWhole: () => retainnote.showEditor(),
@@ -410,7 +419,12 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 			case 'ai.state':
 				return { article: article(), articles: aiPanelArticles(), conversation: aiPanel.current() };
 			case 'ai.insert':
-				return insert(String(args[0] ?? ''));
+				return insert(String(args[0] ?? ''), typeof args[1] === 'string' ? args[1] : retainnote.session.slug);
+			case 'ai.flushArticle':
+				return !retainnote.session.hasUnsavedEdits() || retainnote.session.flush();
+			case 'ai.noteWritten':
+				noteWritten(String(args[0] ?? ''));
+				return true;
 			case 'ai.openArticle':
 				retainnote.showView('editor');
 				await retainnote.session.open(String(args[0] ?? ''));
@@ -494,6 +508,8 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 	 */
 	function showChatAddress(id: string | null): void {
 		const url = new URL(window.location.href);
+		// `item` is an initial destination. Do not carry it along to other conversations on reload.
+		if (url.searchParams.has('chat')) url.searchParams.delete('item');
 		const managing = shell.dataset.view === 'chat' ? shellStore.get().chatManage : null;
 		if (shell.dataset.view === 'chat') url.searchParams.set('chat', id ?? '');
 		else url.searchParams.delete('chat');
@@ -556,11 +572,21 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 	});
 
 	/** AI 问答 with the conversation `id` (`quiet`: from the address of a reload: a new one, unsaid, if it is gone). */
-	function openChat(id: string, quiet = false): void {
+	function openChat(id: string, quiet = false, item?: string): void {
 		manageChats(null);
 		retainnote.showView('chat');
-		void aiPanel.open(id, { quiet }).then(() => aiPanel.focus());
+		void aiPanel.open(id, { quiet: quiet && !item, item }).then(() => aiPanel.focus());
 	}
+
+	// Written answers link back to a specific message. Keep the editor and its unsaved work alive.
+	shell.addEventListener('click', (event) => {
+		if (event.defaultPrevented || event.shiftKey || event.button !== 0) return;
+		const link = (event.target as Element | null)?.closest?.('.ProseMirror a[href]');
+		const target = link && answerDestination(link.getAttribute('href') ?? '');
+		if (!target) return;
+		event.preventDefault();
+		openChat(target.chat, false, target.item);
+	});
 
 	/**
 	 * AI 问答 with a new conversation (listed and in the address once begun: `followed`); with 对话管理 open at a folder,

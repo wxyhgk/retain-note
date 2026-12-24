@@ -8,7 +8,7 @@ import { AgentLogo } from '../../logos/AgentLogo';
 import { Markdown, relativeTo, useItems, useTeam } from '../item-base';
 import { Changes } from '../Changes';
 import { lasted } from '../tool-words';
-import { billingWords, OutputFolder, spentDetail, spentWords, statusOf, statusWords, stepShown, TroubleSaid, useNow } from '../TeamCard';
+import { billingWords, OutputFolder, spentDetail, spentWords, statusOf, statusWords, stepShown, TaskCoordination, TroubleSaid, useNow } from '../TeamCard';
 import { countsWords, delegationTrouble, isActive, isFailed, teamCounts, waitsLong } from '../team';
 import type { DelegationStep } from '../panel-types';
 import { ActivityMembers, ActivityRow, useGroupPlace } from './activity-row';
@@ -139,6 +139,7 @@ export const DelegateRow = memo(function DelegateRow({ step, inGroup = false }: 
 							<pre className="ai-team-raw-text">{record.error.trim()}</pre>
 						</DetailBox>
 					)}
+					<TaskCoordination record={record} />
 					<div className="ai-delegate-acts" data-file-of={child ?? undefined}>
 						{child && (
 							<button type="button" className="ai-delegate-act" onClick={() => actions.openConversation(child)}>

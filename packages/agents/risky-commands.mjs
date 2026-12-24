@@ -1,5 +1,5 @@
 import { tmpdir } from 'node:os';
-import { resolve } from 'node:path';
+import { isAbsolute, relative, resolve, sep } from 'node:path';
 
 import { t } from '@blog/i18n/index.mjs';
 
@@ -19,6 +19,10 @@ const NO_HELPER = 'ai-may-not-push';
 
 /** How addresses begin (a path, the web, ssh), each taken to the helper when pushed to. */
 const PUSHED_FROM = ['/', '~', '.', 'file://', 'https://', 'http://', 'ssh://', 'git://', 'git@'];
+// Git matches pushInsteadOf literally before it resolves drive and UNC paths.
+if (process.platform === 'win32') {
+	PUSHED_FROM.push('\\\\', ...[...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'].map(letter => letter + ':'));
+}
 
 /**
  * The environment of an AI's programs (its agent, the commands it runs, the agents those start) in which git pushes
@@ -74,9 +78,16 @@ function commandsOf(line) {
 /** Whether a path is in a temporary folder (what an AI makes and clears as it works), and not in the notes it works in. */
 function temporary(path, cwd) {
 	const full = resolve(cwd, path.replace(/^~(?=\/|$)/u, process.env.HOME ?? '~').replace(/^\$(?:TMPDIR\b|\{TMPDIR\})/u, tmpdir()));
-	const inside = (folder) => full === resolve(folder) || full.startsWith(`${resolve(folder)}/`);
-	if (inside(cwd) || ['/tmp', '/private/tmp'].includes(full)) return false;
-	return [tmpdir(), '/tmp', '/private/tmp', '/var/folders', '/private/var/folders'].some(inside);
+	const below = (parent, child) => {
+		const rest = relative(parent, child);
+		return rest !== '..' && !rest.startsWith('..' + sep) && !isAbsolute(rest);
+	};
+	if (below(cwd, full) || below(full, cwd)) return false;
+	// On Windows a root-relative /tmp denotes a directory on the current drive.
+	// Only a literal child of the system temp directory qualifies there.
+	if (process.platform === 'win32' && !/^[a-z]:[\\/]/iu.test(path)) return false;
+	const roots = process.platform === 'win32' ? [tmpdir()] : [tmpdir(), '/tmp', '/private/tmp', '/var/folders', '/private/var/folders'];
+	return !roots.some(root => !relative(root, full)) && roots.some(root => below(root, full));
 }
 
 /**

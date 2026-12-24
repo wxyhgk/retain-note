@@ -1,4 +1,5 @@
 import { t } from '@blog/i18n/index.mjs';
+import { readableSlug } from '@blog/document/page-names.ts';
 import { parseGoalCommand, type GoalCommand } from '@blog/agents/goal.mjs';
 import { AUTOMATION_VIA, splitQuiet } from '@blog/agents/quiet.mjs';
 import type { ConversationApi } from './conversation-api.ts';
@@ -146,6 +147,15 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 	// The choices kept; where storage is refused (a private window), the panel starts afresh each visit.
 	const remembered = (key: string): string | null => services.storage.get(key);
 	const remember = (key: string, value: string | null): void => services.storage.set(key, value);
+	const referenceKey = (id: string) => 'retainnote.ai.references.v1.' + encodeURIComponent(id);
+	function references(id?: string) {
+		try {
+			const values = id && JSON.parse(remembered(referenceKey(id)) ?? '[]');
+			return Array.isArray(values) ? [...new Set<string>(values.filter(v => typeof v === 'string' && v.trim()))].slice(0, 5) : [];
+		} catch {
+			return [];
+		}
+	}
 	const store: Store<PanelState> = createStore<PanelState>({
 		agents: [],
 		agent: '',
@@ -160,6 +170,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		full: false,
 		floating: false,
 		note: null,
+		referenceSlugs: [],
 		draft: '',
 		focusAsked: 0,
 		favorites: readFavorites(services.storage),
@@ -444,7 +455,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		if (next) queues.delete(next.id);
 		if (next && ahead?.id === next.id) ahead.stop();
 		const seen = next && !fresh ? recent.get(next.id) : undefined;
-		set({ conversation: next, starting: false, queued: queue?.queued ?? [], queueHeld: queue?.queueHeld ?? false, items: seen?.items ?? [], opening: next && !fresh ? next.id : null, asides: seen?.asides ?? [], aside: null, jumpToItem: null, delegations: seen?.delegations ?? [], comparing: null, delegationSteps: {}, retrying: [] });
+		set({ conversation: next, referenceSlugs: references(next?.id), starting: false, queued: queue?.queued ?? [], queueHeld: queue?.queueHeld ?? false, items: seen?.items ?? [], opening: next && !fresh ? next.id : null, asides: seen?.asides ?? [], aside: null, jumpToItem: null, delegations: seen?.delegations ?? [], comparing: null, delegationSteps: {}, retrying: [] });
 		if (!host.split) remember(CONVERSATION_KEY, next?.id ?? null);
 		if (next) host.followed?.(next.id);
 		sessionSaid();
@@ -659,6 +670,16 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		}
 		const asking = waitingAsk(shown, get().items);
 		if (asking) return answerTyped(asking, said, draft);
+		// Resolve pins at submission. A queued question keeps this exact set even if pins change later.
+		if (shown && !shown.groupChat && !text.startsWith('/') && get().referenceSlugs.length) {
+			const pages = host.articles();
+			for (const slug of get().referenceSlugs) {
+				if (slug === note?.article.slug || said.mentions.some(page => page.slug === slug)) continue;
+				const page = pages.find(entry => entry.slug === slug);
+				if (!page) return host.toast(t('固定的参考页已失效，请先移除或重新选择'));
+				said.mentions.push({ slug, title: page.title });
+			}
+		}
 		if (shown) {
 			const retry = failedSends.get(shown.id);
 			failedSends.delete(shown.id);
@@ -1039,21 +1060,22 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		const asked = await services.askOrganize({ title, pages, parent: pageAbout(items, pages) });
 		if (!asked) return;
 		const parent = pages.find((page) => page.slug === asked.parent) ?? null;
-		const said: Said = { id: crypto.randomUUID(), text: organizeAsk(asked.style, title, parent), mentions: [], pictures: [], files: [], quotes: [], pastes: [transcriptOf(items)], alone: true };
-		// The pages there are before, to find the one it makes.
+		const request = crypto.randomUUID();
+		const slug = `chat-${readableSlug(title).slice(0, 28).replace(/-+$/u, '') || 'note'}-${request.slice(0, 12)}`;
+		const said: Said = { id: request, text: organizeAsk(asked.style, title, parent, slug), mentions: [], pictures: [], files: [], quotes: [], pastes: [transcriptOf(items)], alone: true };
+		// A directory diff is useful for manual recovery only. Several agents can create siblings concurrently.
 		const before = new Set((await api.listArticles().catch(() => pages)).map((page) => page.slug));
 		const made = await beginAfresh();
 		if (!made) return;
-		madeNote(made.id, before, parent?.slug ?? '');
+		madeNote(made.id, before, parent?.slug ?? '', slug);
 		host.toast(t('正在整理成笔记：在新对话里'));
 		await send(said, made);
 	}
 
 	/**
-	 * The conversation `id` making a note followed (whichever is shown meanwhile): once its turn is over, the page it made
-	 * (one not among `before`; under `parent` first) offered to be opened.
+	 * Follow the organizing conversation until it finishes. Never attribute a concurrent write to it by title or order.
 	 */
-	function madeNote(id: string, before: ReadonlySet<string>, parent: string): void {
+	function madeNote(id: string, before: ReadonlySet<string>, parent: string, slug: string): void {
 		let began = false;
 		let over = false;
 		let stop: (() => void) | null = null;
@@ -1068,11 +1090,17 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			void api.listArticles().then(
 				(pages) => {
 					const fresh = pages.filter((page) => !before.has(page.slug));
-					const page = fresh.find((entry) => (entry.parent ?? '') === parent) ?? fresh[0];
+					const page = fresh.find((entry) => entry.slug === slug && (entry.parent ?? '') === parent);
 					if (page) host.toast(t('整理好了：《{title}》', { title: page.title || page.slug }), { label: t('打开'), run: () => host.openArticle(page.slug) });
+					else if (fresh.length) host.toast(t('未能确认本次整理生成的笔记'), {
+						label: t('查看候选页面'),
+						run: () => services.showMenu(fresh.map((entry) => ({
+							label: entry.title || entry.slug, hint: entry.slug, action: () => host.openArticle(entry.slug),
+						})), pane),
+					});
 					else if (state === 'idle') host.toast(t('整理完了，但没有找到它新建的页面'));
 				},
-				() => {},
+				() => host.toast(t('未能读取页面列表，请在页面树里核对整理结果')),
 			);
 		});
 		if (over) stop();
@@ -1605,9 +1633,16 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			set({ draft: '接着说：把你刚才的结论告诉我。' }); // i18n-ignore: said to the AI
 			void submit();
 		},
-		insert(markdown: string): void {
-			host.toast(host.insert(markdown) ? t('已插入到页面') : t('先打开一个页面'));
+		async insert(markdown: string): Promise<void> {
+			try {
+				host.toast(await host.insert(markdown) ? t('已插入到页面') : t('先打开一个页面'));
+			} catch (error) {
+				host.toast(error instanceof Error ? error.message : t('没能放进来'));
+			}
 		},
+		noteWritten: (slug: string) => host.noteWritten?.(slug),
+		flushArticle: () => host.flushArticle?.() ?? Promise.resolve(true),
+		currentArticle: () => host.article(),
 		/**
 		 * `text` copied; `said`, what is said once it is (null: nothing, the button that copied it says so itself, as
 		 * opencode's and DeepSeek Harness's copy buttons do); whether it was. Not copied is always said.
@@ -1639,6 +1674,15 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		noteAnchor: () => host.noteAnchor?.() ?? null,
 		showNoteAnchor: (anchor: NoteAnchor) => host.showNoteAnchor?.(anchor),
 		articles: () => host.articles(),
+		toggleReference(id: string, slug: string) {
+			const { conversation, referenceSlugs } = get();
+			if (!conversation || conversation.id !== id || conversation.groupChat || !slug) return;
+			const removing = referenceSlugs.includes(slug);
+			if (!removing && (referenceSlugs.length >= 5 || !host.articles().some(page => page.slug === slug))) return;
+			const next = removing ? referenceSlugs.filter(s => s !== slug) : [...referenceSlugs, slug];
+			remember(referenceKey(id), next.length ? JSON.stringify(next) : null);
+			set({ referenceSlugs: next });
+		},
 		openArticle: (slug: string) => host.openArticle(slug),
 		/** Whether a plan can be made a page here (not in a window of its own). */
 		canMakePages: () => Boolean(host.newPage),
@@ -1778,10 +1822,28 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		 * server's restart: only those spoken in are kept): a new one instead, said with a toast unless `quiet` (the
 		 * address of a reload, ?chat=…: nothing the author asked for now).
 		 */
-		open(id: string, { quiet = false, entry }: { quiet?: boolean; entry?: Conversation } = {}): Promise<void> {
+		open(id: string, { quiet = false, entry, item }: { quiet?: boolean; entry?: Conversation; item?: string } = {}): Promise<void> {
 			asked = true;
-			if (get().conversation?.id === id) return showing;
-			if (get().opening === id && !get().conversation) return showing;
+			if (get().conversation?.id === id) {
+				if (item) {
+					if (get().opening === id) follow(get().conversation, item);
+					else if (!get().items.some((it) => it.id === item)) host.toast(t('原消息已不在这段对话里'));
+					else {
+						// The same citation can be opened several times after scrolling elsewhere.
+						set({ jumpToItem: null });
+						services.nextFrame(() => {
+							if (get().conversation?.id === id) set({ jumpToItem: item });
+						});
+					}
+				}
+				return showing;
+			}
+			if (get().opening === id && !get().conversation) {
+				if (!item) return showing;
+				return showing.then(() => {
+					if (get().conversation?.id === id) return panel.open(id, { item });
+				});
+			}
 			/** Not there (deleted, or never kept): a new one, said unless `quiet`. */
 			const gone = async () => {
 				if (!quiet) host.toast(t('这个对话已经不在了（可能删了），开了一个新对话'));
@@ -1793,7 +1855,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			const listed = entry ?? host.listed?.(id) ?? null;
 			const known = listed ?? recent.get(id)?.conversation ?? null;
 			if (known) {
-				follow(known);
+				follow(known, item);
 				void load();
 				showing = listed
 					? Promise.resolve()
@@ -1815,7 +1877,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 					const found = await findConversation(id);
 					// Another asked for meanwhile (opened, begun): that one.
 					if (get().opening !== id || get().conversation) return;
-					if (found) follow(found);
+					if (found) follow(found, item);
 					else {
 						set({ opening: null });
 						await gone();

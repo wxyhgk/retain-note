@@ -281,9 +281,10 @@ function aiWindow(): void {
 		runInTerminal: (command) => void line.call('ai.runInTerminal', command).catch(said),
 		insert(markdown) {
 			if (!state.article) return false;
-			void line.call('ai.insert', markdown).catch(said);
-			return true;
+			return line.call<boolean>('ai.insert', markdown, state.article.slug);
 		},
+		flushArticle: () => line.call<boolean>('ai.flushArticle'),
+		noteWritten: (slug) => void line.call('ai.noteWritten', slug).catch(said),
 		// 显示方式 here: back into the RetainNote, as it is shown there; or this window, as it is.
 		layout: (anchor) => dockMenu(anchor, (where) => line.call('ai.dock', where, panel.current())),
 		// Its turn over: what it changed in the article open, held in the RetainNote meanwhile, looked over there now.

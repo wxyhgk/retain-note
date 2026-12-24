@@ -662,6 +662,20 @@ test('when the body cannot be shown, the properties shown are still the new arti
 // 实时协同: the body shared with the other pages open on it (state/article-session.ts #collab), the file written back by
 // one of them, the scribe, when the server asks.
 
+test('a shared AI proposal needs acceptance and cannot overwrite edits during preview', async () => {
+	const { session, page } = await shared(false);
+	const original = session.current.source;
+	await session.reviewProposal('未接受', original, async () => false);
+	assert.equal(page.applied.length, 0);
+	await assert.rejects(session.reviewProposal('旧的建议', original, async () => {
+		session.editBody('别人改过');
+		return true;
+	}), /已变化/u);
+	assert.equal(page.applied.length, 0);
+	await session.reviewProposal('新的建议', session.current.source, async text => text === '新的建议');
+	assert.deepEqual(page.applied, ['新的建议']);
+});
+
 /** Opened, then shared: `scribe` or not. What each save was asked to be (written by the scribe: `collab`). */
 async function shared(scribe: boolean) {
 	const api = fakeApi();
@@ -729,9 +743,9 @@ test('shared: the scribe’s write on disk is taken as saved, not merged in; a p
 	assert.equal(body(session.current.source), sharedBody);
 });
 
-test('shared: what the AI in the editor proposes is put in as one edit, not reviewed change by change', async () => {
+test('shared: accepted AI changes are applied as a single undoable edit', async () => {
 	const { session, page } = await shared(true);
-	await session.reviewProposal(`${body(SOURCE)}\nAI 写的。\n`);
+	await session.reviewProposal(`${body(SOURCE)}\nAI 写的。\n`, session.current.source, async () => true);
 	assert.deepEqual(page.reviews, []);
 	assert.deepEqual(page.applied, [`${body(SOURCE)}\nAI 写的。\n`]);
 	assert.match(page.toasts.at(-1)!, /不逐处审阅/u);

@@ -4,6 +4,7 @@ import { ChevronRight, CircleAlert, CircleCheck, CircleDashed, CircleSlash, Circ
 
 import { t } from '@blog/i18n/index.mjs';
 import type { ConversationItem, Delegation } from '@blog/agent-protocol/conversation.ts';
+import { followUpDelegation, requestTeamHandoff } from '../../api/conversations';
 import { useItems } from './item-base';
 import { DetailBox } from './activity/detail-box';
 import { describeTool, thoughtTitle } from './activity/model';
@@ -15,6 +16,56 @@ import { isActive, isStarting, type TeamTrouble } from './team';
 import type { Billing } from './panel-types';
 
 export { isActive, isWaiting } from './team';
+
+/** The server's delegation events, shared by the timeline, tabs and comparison, own the handoff state. */
+export function TaskCoordination({ record, summaryOnly = false }: { record: Delegation; summaryOnly?: boolean }) {
+	const { conversation, delegations } = useItems();
+	const [form, setForm] = useState<{ text: string; id: string } | null>(null);
+	const [busy, setBusy] = useState(false);
+	const [error, setError] = useState('');
+	if (!conversation || conversation.id !== record.parentConversationId || conversation.groupChat || conversation.delegatedFrom) return null;
+	const turn = delegations.filter((row) => row.parentItemId === record.parentItemId);
+	const status = turn.find((row) => row.handoff)?.handoff;
+	const waiting = status === 'waiting';
+	const schedule = record.parentItemId && (waiting || status === 'paused' || (turn.some(isActive) && (!status || status === 'cancelled')));
+	const ask = !summaryOnly && record.status === 'completed' && record.childConversationId && !delegations.some((row) => row.followUpOf === record.id && (row.childConversationId || isActive(row)));
+	const message = status === 'uncertain' ? t('汇总发送状态不明，请先检查主对话，未自动重发')
+		: status === 'paused' ? t('汇总已暂停，请检查当前轮次') : status === 'sent' ? t('已交主 AI 汇总')
+		: status === 'sending' ? t('正在交给主 AI…') : waiting ? t('本轮结束后汇总一次') : '';
+	if (!ask && !schedule && !message && !error) return null;
+	async function send(question?: {text: string; id: string}) {
+		if (busy) return;
+		setError('');
+		setBusy(true);
+		try {
+			if (question) {
+				await followUpDelegation(record.parentConversationId, record.id, question.text, question.id);
+				setForm(null);
+			} else await requestTeamHandoff(record.parentConversationId, record.id, !waiting);
+		} catch (cause) {
+			setError(cause instanceof Error ? cause.message : t('委派请求失败，请重试'));
+		} finally {
+			setBusy(false);
+		}
+	}
+	return (
+		<div className="ai-also-foot" data-coordination={record.id}>
+			{message && <span className="text-xs text-muted-foreground" role="status">{message}</span>}
+			{schedule && <button className="ai-also-act" type="button" disabled={busy} title={t('全部子任务结束后再请求主 AI 一次，可能产生模型费用。新消息优先。')} onClick={() => void send()}>
+				{waiting ? t('取消自动汇总') : status === 'paused' ? t('重新安排汇总') : t('完成后自动汇总')}
+			</button>}
+			{ask && !form && <button className="ai-also-act" type="button" onClick={() => setForm({ text: '', id: crypto.randomUUID() })}>{t('追问这个 AI')}</button>}
+			{ask && form && <div className="flex w-full flex-wrap items-center gap-2" onKeyDown={(event) => event.stopPropagation()}>
+				<textarea className="w-full rounded border bg-transparent p-2 text-sm" aria-label={t('追问内容')} placeholder={t('在这个 AI 的原对话里接着问…')} rows={2} maxLength={4000}
+					disabled={busy} value={form.text} onChange={(event) => setForm({ text: event.target.value, id: crypto.randomUUID() })} />
+				<span className="text-xs text-muted-foreground">{record.readOnly ? t('沿用只读权限，可能产生模型费用') : t('沿用原任务权限，可能产生模型费用')}</span>
+				<button type="button" className="ai-also-act" disabled={busy || !form.text.trim()} onClick={() => void send(form)}>{t('发送追问')}</button>
+				<button type="button" className="ai-also-act" disabled={busy} onClick={() => { setForm(null); setError(''); }}>{t('取消')}</button>
+			</div>}
+			{error && <span className="text-xs text-destructive" role="alert">{error}</span>}
+		</div>
+	);
+}
 
 /**
  * What the 子 AI given work in a turn are drawn with, wherever they are: an AI's tasks as steps of its turn's timeline

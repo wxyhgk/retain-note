@@ -1,5 +1,7 @@
 # AI 面板
 
+写作范围、参考页、AI 小结、回答写回、多 AI 追问与今日跟进，见[笔记写作与 AI 协作](agent-collaboration.md)。
+
 右边的 AI 面板、「AI 问答」整页、单独的 AI 窗口，以及文章、终端、资料库里通往 AI 的入口。接哪家 AI、账号和模型怎么设，见 [ai-setup.md](ai-setup.md)。
 
 面板的代码主要在 `src/retainnote/ai/panel/`：`AiPanel.tsx`（顶栏）、`Composer.tsx`（输入框）、`Transcript.tsx`（对话）、`panel-state.ts`（状态和动作）。

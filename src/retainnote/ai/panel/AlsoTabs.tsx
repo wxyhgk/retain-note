@@ -8,7 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { AgentLogo } from '../logos/AgentLogo';
 import { ItemsContext, Markdown, relativeTo, useItems, useTeam } from './item-base';
 import { lasted } from './tool-words';
-import { spentDetail, spentWords, statusOf, stepShown, TroubleSaid, useNow } from './TeamCard';
+import { spentDetail, spentWords, statusOf, stepShown, TaskCoordination, TroubleSaid, useNow } from './TeamCard';
 import { ActivityGlyph } from './activity/activity-glyph';
 import { byAuthor, delegationTrouble, firstTryOf, isActive, isWaiting, latestTries, type TeamTrouble } from './team';
 import { MAIN_TAB } from './turn-layout';
@@ -47,7 +47,10 @@ export function useAlsoTabs(turn: string): { tabs: Tab[]; asked: Extract<Convers
 	const mainAgent = asked?.turn?.agent ?? conversation?.agent ?? { id: 'ai', name: 'AI' };
 	const tabs: Tab[] = [
 		{ key: MAIN_TAB, agentId: mainAgent.id, name: mainAgent.name, model: asked?.turn?.model?.name ?? '', record: null, state: mainLive ? 'writing' : 'done' },
-		...latestTries(all).map(({ record }) => ({ key: firstTryOf(record, all), agentId: record.agentId, name: record.reviewOf ? t('{name}（复核）', { name: record.agentName || record.agentId }) : record.agentName || record.agentId, model: record.modelName ?? '', record, state: tabStateOf(record, delegationTrouble(record)) })),
+		...latestTries(all).map(({ record }) => {
+			const name = record.agentName || record.agentId;
+			return { key: firstTryOf(record, all), agentId: record.agentId, name: record.followUpOf ? t('{name}（追问）', { name }) : record.reviewOf ? t('{name}（复核）', { name }) : name, model: record.modelName ?? '', record, state: tabStateOf(record, delegationTrouble(record)) };
+		}),
 	];
 	return { tabs, asked, mainLive, mainName: mainAgent.name };
 }
@@ -92,6 +95,7 @@ export function AlsoTabs({ turn, tab, onTab }: { turn: string; tab: string; onTa
 				<AlsoMenu turn={turn} chosen={chosen} />
 			</div>
 			{chosen.record && <AlsoAnswer turn={turn} record={chosen.record} mainName={mainName} said={said} />}
+			{!chosen.record && others[0]?.record && <TaskCoordination record={others[0].record} summaryOnly />}
 		</div>
 	);
 }
@@ -158,6 +162,7 @@ function AlsoAnswer({ turn, record, mainName, said }: { turn: string; record: De
 	const text = record.result?.trim() ?? '';
 	return (
 		<div className="ai-also-answer" role="tabpanel" data-delegation={record.id} data-status={record.status} data-trouble={trouble?.kind} data-file-of={child ?? undefined}>
+			{record.followUpOf && <p className="whitespace-pre-wrap text-sm text-muted-foreground">{record.task}</p>}
 			{text ? (
 				<Markdown className="ai-also-text ai-answer-body" text={text} blocks />
 			) : trouble ? (
@@ -191,6 +196,7 @@ function AlsoAnswer({ turn, record, mainName, said }: { turn: string; record: De
 					</button>
 				</p>
 			)}
+			<TaskCoordination record={record} />
 			<div className="ai-also-foot">
 				{child && (
 					<button type="button" className="ai-also-act ai-also-go-on" title={t('到它自己的对话里接着聊：它记得这个问题和它的回答')} onClick={() => actions.openConversation(child)}>

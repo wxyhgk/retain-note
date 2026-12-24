@@ -5,10 +5,12 @@ import { t } from '@blog/i18n/index.mjs';
 import { Recognizers, type Recognizer } from '@blog/kernel/ui.ts';
 import { aiSettings, askInline, cancelInline, putBelowImage, recognizeImage, startOcr, warmInline } from '../api/client';
 import { chosenAI } from '../ai/ai-panel';
-import { createInlineAi } from '../ai/inline-ai';
+import { createInlineAi, previewSharedWriting } from '../ai/inline-ai';
+import { documentTarget, markedTarget, proposal, writingInstruction, type WritingTarget } from '../ai/inline-targets';
+import { getArticle } from '../api/articles';
 import { showContextMenu } from '../common/context-menu';
 import { showToast } from '../common/toast';
-import { SELECTION_END, SELECTION_START, sourceLinesOf } from '@blog/document/source-lines.ts';
+import { sourceLinesOf } from '@blog/document/source-lines.ts';
 import { createTaskTray } from '../panels/task-tray';
 import { pluginRecognizers } from '../plugins';
 import { aiReady, openAiSettings } from '../shell/dialogs/ask';
@@ -54,22 +56,44 @@ export function createEditorAi(retainnote: RetainNote) {
 	}
 
 	/** What the AI in the editor is asked about: the blocks selected (or the empty line), what is before and after, kept for 重试. */
-	let inlineAsk: { slug: string; mode: 'rewrite' | 'write'; selected: string; before: string; after: string; source: string } | null = null;
+	let inlineAsk: { slug: string; block: WritingTarget; words: WritingTarget | null; source: string } | null = null;
 	let inlineId = '';
 	const inlineAi = createInlineAi({
-		async run(instruction) {
+		async run(instruction, scope, references) {
 			const asked = inlineAsk;
 			if (!asked || session.slug !== asked.slug) throw new Error(t('已经换了页面'));
+			const target = scope === 'words' ? asked.words : scope === 'block' ? asked.block : documentTarget(asked.source, scope);
+			if (!target) throw new Error(t('请重新选择要改写的文字'));
+			const id = inlineId = crypto.randomUUID();
+			const check = () => {
+				if (inlineId !== id || session.slug !== asked.slug) throw new Error(t('本次写作已取消'));
+				if (session.current.source !== asked.source || session.hasUnsavedEdits()) throw new Error(t('AI 写的时候页面改过了：再选一次，重新问'));
+			};
+			check();
+			const sources = await Promise.all(references.map(async slug => {
+				const page = articleList.articles().find(entry => entry.slug === slug);
+				if (!page || slug === asked.slug) throw new Error(t('参考页已失效，请重新选择'));
+				const { source, revision } = await getArticle(slug);
+				return { slug, title: page.title, revision, source };
+			}));
+			check();
 			const { agent, options } = chosenAI();
-			inlineId = crypto.randomUUID();
-			const { markdown } = await askInline({ id: inlineId, agent, options, mode: asked.mode, instruction, slug: asked.slug, selected: asked.selected, before: asked.before, after: asked.after });
-			if (session.slug !== asked.slug) throw new Error(t('已经换了页面'));
-			if (session.current.source !== asked.source || session.hasUnsavedEdits()) throw new Error(t('AI 写的时候页面改过了：再选一次，重新问'));
+			const { mode, before, after, selected } = target;
+			const { markdown } = await askInline({ id, agent, options, mode, instruction: writingInstruction(target, instruction, sources), slug: asked.slug, selected, before, after });
+			check();
+			await Promise.all(sources.map(async page => {
+				if ((await getArticle(page.slug)).revision !== page.revision) throw new Error(t('参考页已变化，请重试以使用最新内容'));
+			}));
+			check();
 			// Shown in place, to accept or reject (the review bar); taken, it is saved as any edit.
-			void session.reviewProposal([asked.before, markdown.trim(), asked.after].filter((part) => part.trim()).join('\n\n') + '\n');
+			// The review promise settles only after the author decides. Release the composer for retry now.
+			void session.reviewProposal(proposal(target, markdown), asked.source, previewSharedWriting).catch(error => {
+				showToast(error instanceof Error ? error.message : t('无法打开改写预览'), true);
+			});
 		},
 		stop() {
 			if (inlineId) void cancelInline(inlineId).catch(() => {});
+			inlineId = '';
 		},
 		askInTerminal: () => void askInTerminal(),
 	});
@@ -92,28 +116,25 @@ export function createEditorAi(retainnote: RetainNote) {
 	 * about is what is on disk.
 	 */
 	async function askAI(): Promise<void> {
+		if (inlineAi.busy) return;
 		const slug = session.slug;
-		const marked = slug ? editor.markSelection() : null;
-		if (!slug || !marked) return;
+		if (!slug) return;
+		const marked = editor.markSelection();
+		const block = markedTarget(marked, 'block');
+		if (!block) return;
+		const words = markedTarget(editor.markSelection(true), 'words');
 		const anchor = selectionRect();
-		const start = marked.indexOf(SELECTION_START);
-		const end = marked.indexOf(SELECTION_END);
-		if (start < 0 || end < start) return;
 		if (!(await session.flush())) {
 			showToast(t('页面还没保存好，保存后再问 AI'), true);
 			return;
 		}
-		const selected = marked.slice(start + SELECTION_START.length, end).trim();
-		const mode = selected && selected !== '<br />' ? 'rewrite' : 'write';
-		inlineAsk = {
-			slug,
-			mode,
-			selected,
-			before: marked.slice(0, start).trimEnd(),
-			after: marked.slice(end + SELECTION_END.length).trimStart(),
-			source: session.current.source,
-		};
-		inlineAi.open(mode, anchor);
+		if (session.slug !== slug || inlineAi.busy) return;
+		if (editor.markSelection() !== marked) {
+			showToast(t('保存时选区已变化，请重新选择'), true);
+			return;
+		}
+		inlineAsk = { slug, block, words, source: session.current.source };
+		inlineAi.open(block.mode, anchor, { slug, words: Boolean(words), pages: () => articleList.articles() });
 		// The AI made ready while the author says what they want.
 		void warmInline(chosenAI().agent).catch(() => {});
 	}
