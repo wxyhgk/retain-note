@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readlinkSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import test from 'node:test';
@@ -21,7 +21,7 @@ test('workspace imports stay inside a relocated desktop bundle, even when npm us
 	linkBundledWorkspaces(stage);
 	linkBundledWorkspaces(stage);
 	const moved = join(root, 'another location');
-	renameSync(stage, moved);
+	copyTree(stage, moved);
 	assert.equal(isAbsolute(readlinkSync(join(moved, link))), false);
 	assert.equal(realpathSync(join(moved, link)), realpathSync(join(moved, workspace)));
 	assert.equal(realpathSync(join(repo, link)), realpathSync(join(repo, workspace)));

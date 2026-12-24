@@ -28,7 +28,11 @@ export function copyTree(src, dest) {
 	for (const entry of readdirSync(src, { withFileTypes: true })) {
 		const from = join(src, entry.name);
 		const to = join(dest, entry.name);
-		if (entry.isSymbolicLink()) symlinkSync(readlinkSync(from), to);
+		if (entry.isSymbolicLink()) {
+			// Windows won't follow a file symlink whose destination is a directory.
+			const directory = process.platform === 'win32' && existsSync(from) && statSync(from).isDirectory();
+			symlinkSync(readlinkSync(from), to, directory ? 'dir' : 'file');
+		}
 		else if (entry.isDirectory()) copyTree(from, to);
 		else cpSync(from, to);
 	}
