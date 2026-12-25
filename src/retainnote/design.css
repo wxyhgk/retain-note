@@ -112,9 +112,6 @@ html:root {
 	--retainnote-h-md: 32px;
 	/* Shared by the React menus, editor menus and side previews. */
 	--retainnote-menu-row: var(--retainnote-h-md);
-	--writing-accent: #6252b6;
-	--writing-tint: color-mix(in srgb, var(--writing-accent) 9%, transparent);
-	--writing-solid: #6655bd;
 	--retainnote-menu-inset: var(--retainnote-sp-6);
 	--retainnote-menu-text: var(--retainnote-fs-body);
 	--retainnote-shade: rgba(28, 26, 23, 0.24);
@@ -291,8 +288,6 @@ html[data-theme='dark'] .article-sidebar {
 	--retainnote-line-strong: rgb(255 255 255 / 16%);
 	--retainnote-card: rgb(255 255 255 / 3%);
 	--retainnote-sidebar: #1f1f1f;
-	--writing-accent: #bcb0ff;
-	--writing-solid: #7162cb;
 	--retainnote-fox: #ff6a2b;
 }
 html[data-theme='dark'] .ai-pane {

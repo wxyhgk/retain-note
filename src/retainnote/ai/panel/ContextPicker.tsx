@@ -63,11 +63,13 @@ function PickerBody({ current, pages, actions, add }: Props & { add(text: string
 		return () => { valid = false; };
 	}, [actions, chosen]);
 	if (chosen || snapshot) return <>
-		<button type="button" className="ai-excerpt-back" onClick={() => { setChosen(null); setSnapshot(''); setError(''); }}>
-			<ChevronLeft size={14} aria-hidden />{t('重新选择')}
-		</button>
 		{snapshot ? <ExcerptPreview text={snapshot} /> : <p role="status">{error || t('正在读…')}</p>}
-		<Button type="button" size="sm" disabled={!snapshot} onClick={() => add(snapshot)}><Check aria-hidden size={15} />{t('仅附在下一条提问')}</Button>
+		<footer className="ai-excerpt-actions">
+			<Button type="button" variant="ghost" size="sm" onClick={() => { setChosen(null); setSnapshot(''); setError(''); }}>
+				<ChevronLeft aria-hidden />{t('重新选择')}
+			</Button>
+			<Button type="button" size="sm" disabled={!snapshot} onClick={() => add(snapshot)}><Check aria-hidden />{t('仅附在下一条提问')}</Button>
+		</footer>
 	</>;
 	const needle = query.trim().toLocaleLowerCase();
 	const matches = (page: ArticleRef) => (page.title + ' ' + page.slug).toLocaleLowerCase().includes(needle);
@@ -101,7 +103,12 @@ function ReadingLines({ body }: { body: string }) {
 		const heading = /^#{1,6}\s+(.+)$/u.exec(line);
 		if (heading) return <b key={index}>{heading[1]}</b>;
 		const task = /^\s*[-*+]\s+\[([ xX])\]\s+(.*)$/u.exec(line);
-		if (task) return <span key={index} className="ai-excerpt-task"><span>{task[1] === ' ' ? '☐' : '☑'}</span>{task[2]}</span>;
+		if (task) return <span key={index} className="ai-excerpt-task">
+			<span className="ai-excerpt-check" role="img" aria-label={task[1] === ' ' ? t('未完成') : t('已完成')}>
+				{task[1] !== ' ' && <Check aria-hidden size={12} strokeWidth={3} />}
+			</span>
+			{task[2]}
+		</span>;
 		if (line.startsWith('> ')) return <span key={index} className="ai-excerpt-quote">{line.slice(2)}</span>;
 		return line.trim() ? <span key={index}>{line}</span> : <span className="ai-excerpt-gap" key={index} />;
 	});
@@ -128,7 +135,7 @@ function ExcerptPreview({ text }: { text: string }) {
 	const toggle = raw ? t('阅读预览') : t('查看发送原文');
 	return <section className="ai-excerpt-preview">
 		<header>
-			<span>{kind}</span>
+			<span><BookOpen aria-hidden size={14} />{kind}</span>
 			<button type="button" onClick={() => setRaw(!raw)} aria-pressed={raw}>
 				{raw ? <Eye aria-hidden size={14} /> : <CodeXml aria-hidden size={14} />}{toggle}
 			</button>
