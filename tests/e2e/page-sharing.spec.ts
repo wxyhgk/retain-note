@@ -1,0 +1,183 @@
+import { expect, test, type Browser, type Page } from '@playwright/test';
+import { resetFixture, savedMarkdown, slug, writeArticle } from './retainnote';
+
+const button = (page: Page, name: string) => page.locator('.rn-live').getByRole('button', { name, exact: true });
+const field = (page: Page) => page.locator('.rn-source .cm-content');
+const listen = (page: Page, errors: string[]) => {
+	page.on('pageerror', error => errors.push(error.message));
+	page.on('response', response => {
+		if (response.status() >= 400 && new URL(response.url()).pathname.startsWith('/guest.')) errors.push(response.statusText());
+	});
+};
+
+async function invite(page: Page, role: string) {
+	await page.getByLabel('邀请权限').selectOption(role);
+	await page.getByLabel('链接备注').fill('编辑小组');
+	await button(page, '创建链接').click();
+	await button(page, '复制链接').click();
+	const url = await page.evaluate(() => navigator.clipboard.readText());
+	expect(url).toMatch(/^https:\/\/127\.0\.0\.1:\d+\/#[\w-]{43}$/u);
+	return url;
+}
+
+async function join(browser: Browser, url: string, name: string, errors: string[]) {
+	const page = await browser.newPage({ ignoreHTTPSErrors: true, viewport: { width: 1120, height: 768 } });
+	listen(page, errors);
+	await page.goto(url);
+	await page.getByLabel('显示名称').fill(name);
+	await button(page, '加入页面').click();
+	await expect(field(page)).toContainText('一路向北');
+	return page;
+}
+
+test('owner and guest edit, discuss a selection, change permissions, revoke access and reopen the local note', async ({ page, browser }, info) => {
+	page.setDefaultTimeout(8000);
+	const errors: string[] = [];
+	listen(page, errors);
+	resetFixture();
+	writeArticle(slug, '---\ntitle: 城市散步计划\ntags: [内部标签]\n---\n一路向北，到公园走走。\n\n## 路线\n\n- [ ] 查看天气\n');
+	await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+	await page.goto('/retainnote?article=' + slug);
+	await expect(page.locator('#save-status')).toHaveText('已载入');
+	await page.locator('#share-page').click();
+	const url = await invite(page, 'edit');
+	await page.screenshot({ path: info.outputPath('invite.png') });
+	await page.getByRole('button', { name: /进入协作编辑/u }).click();
+	const guest = await join(browser, url, '云舟', errors);
+	guest.setDefaultTimeout(8000);
+	await expect(page.locator('.rn-avatar')).toHaveCount(2);
+	await field(guest).click();
+	await guest.keyboard.press('Control+Home');
+	await guest.keyboard.insertText('清晨，');
+	await expect(field(page)).toContainText('清晨，一路向北');
+	await expect.poll(savedMarkdown).toContain('清晨，一路向北');
+	await expect(page.locator('.rn-caret span')).toHaveAttribute('data-member', '云舟');
+	await guest.keyboard.press('Control+Home');
+	await guest.keyboard.press('Shift+End');
+	await button(guest, '建议').click();
+	await guest.getByLabel('建议改为').fill('傍晚，一路向北，到公园走走。');
+	await guest.locator('textarea[aria-label="发表评论"]').fill('@所有者 避开早高峰。');
+	await button(guest, '发表评论').click();
+	await expect(page.locator('.rn-badge')).toHaveText('1');
+	await button(page, '讨论').click();
+	await expect(page.locator('.rn-topic')).toContainText('避开早高峰');
+	await page.screenshot({ path: info.outputPath('comments.png') });
+	await button(page, '点赞').click();
+	await expect(button(guest, '点赞')).toContainText('1');
+	await page.locator('.rn-topic textarea').fill('赞成');
+	await button(page, '回复').click();
+	await expect(guest.locator('.rn-topic')).toContainText('赞成');
+	await button(page, '采纳建议').click();
+	await expect(field(guest)).toContainText('傍晚，一路向北');
+	await button(page, '共享设置').click();
+	await page.getByLabel('更改链接权限').selectOption('view');
+	await expect(field(guest)).toHaveAttribute('contenteditable', 'false');
+	await guest.setViewportSize({ width: 360, height: 740 });
+	await button(guest, '关闭侧栏').click();
+	await button(guest, '阅读').click();
+	await expect(guest.locator('.rn-read h2')).toHaveText('路线');
+	await guest.screenshot({ path: info.outputPath('mobile.png') });
+	await button(guest, '在线成员').click();
+	await button(guest, '申请编辑权限').click();
+	await button(page, '允许编辑').click();
+	await expect(field(guest)).toHaveAttribute('contenteditable', 'true');
+	page.once('dialog', dialog => dialog.accept());
+	await button(page, '撤销链接').click();
+	await expect(guest.getByText('已离开协作')).toBeVisible();
+	await expect(guest.locator('.rn-source')).toHaveCount(0);
+	await button(page, '关闭共享窗口').click();
+	await expect(page.locator('dialog.rn-dialog')).toHaveCount(0);
+	await expect.poll(savedMarkdown).toContain('tags: [内部标签]\n---\n傍晚，一路向北');
+	await guest.close();
+	expect(errors).toEqual([]);
+});
+
+test('offline changes converge with a second writer, undo stays local, history restores and read-only users can select and discuss', async ({ page, browser }) => {
+	page.setDefaultTimeout(10000);
+	const errors: string[] = [];
+	listen(page, errors);
+	resetFixture();
+	writeArticle(slug, '---\ntitle: 再出发\ndescription: 同行笔记\n---\n一路向北\n');
+	await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+	await page.goto('/retainnote?article=' + slug);
+	await expect(page.locator('#save-status')).toHaveText('已载入');
+	await page.locator('#share-page').click();
+	const url = await invite(page, 'edit');
+	await page.getByRole('button', { name: /进入协作编辑/u }).click();
+	const guest = await browser.newPage({ ignoreHTTPSErrors: true });
+	guest.setDefaultTimeout(10000);
+	listen(guest, errors);
+	await guest.addInitScript(() => {
+		const Original = WebSocket;
+		let active: WebSocket;
+		window.WebSocket = class extends Original {
+			constructor(url: string | URL) {
+				super(url);
+				active = this;
+			}
+		};
+		window.addEventListener('offline-test', () => active.close());
+	});
+	await guest.goto(url);
+	await guest.getByLabel('显示名称').fill('读者');
+	await button(guest, '加入页面').click();
+	await expect(field(guest)).toContainText('一路向北');
+	await field(guest).click();
+	await guest.keyboard.press('Control+Home');
+	await guest.context().setOffline(true);
+	await guest.evaluate(() => window.dispatchEvent(new Event('offline-test')));
+	await expect(guest.getByText(/重新连接前/u)).toBeVisible();
+	await guest.keyboard.insertText('甲');
+	await field(page).click();
+	await page.keyboard.press('Control+Home');
+	await page.keyboard.insertText('乙');
+	await expect.poll(savedMarkdown).toContain('乙一路向北');
+	await guest.context().setOffline(false);
+	await expect(field(guest)).toContainText('乙甲一路向北');
+	await expect(field(page)).toContainText('乙甲一路向北');
+	await button(guest, '撤销').click();
+	await expect(field(page)).toContainText('乙一路向北');
+	await expect.poll(savedMarkdown).not.toContain('甲');
+	await button(page, '活动记录').click();
+	await button(page, '历史版本').click();
+	await page.locator('button.rn-record').last().click();
+	await expect(page.locator('.rn-read')).toHaveText('一路向北');
+	page.once('dialog', dialog => dialog.accept());
+	await button(page, '恢复此版本').click();
+	await expect(field(guest)).not.toContainText('乙');
+	await button(page, '共享设置').click();
+	await page.getByLabel('更改链接权限').selectOption('comment');
+	await expect(field(guest)).toHaveAttribute('contenteditable', 'false');
+	const line = field(guest).locator('.cm-line').first();
+	await line.selectText();
+	await button(guest, '评论').click();
+	await expect(guest.locator('.rn-message blockquote')).toHaveText('一路向北');
+	await guest.locator('.rn-message textarea').fill('可以');
+	await button(guest, '发表评论').click();
+	await expect(page.locator('.rn-annotation')).toHaveText('一路向北');
+	await page.locator('.rn-annotation').click();
+	await button(page, '解决讨论').click();
+	await guest.getByLabel('筛选讨论').selectOption('resolved');
+	await expect(guest.locator('.rn-topic')).toContainText('可以');
+	await button(guest, '重新打开').click();
+	await expect(page.locator('.rn-topic')).toContainText('可以');
+	await button(page, '共享设置').click();
+	await page.getByLabel('更改链接权限').selectOption('edit');
+	await expect(field(guest)).toHaveAttribute('contenteditable', 'true');
+	await field(guest).click();
+	await guest.keyboard.press('Control+Home');
+	await guest.context().setOffline(true);
+	await guest.evaluate(() => window.dispatchEvent(new Event('offline-test')));
+	await expect(guest.getByText(/重新连接前/u)).toBeVisible();
+	await guest.keyboard.insertText('未发送的文字');
+	await page.getByLabel('更改链接权限').selectOption('view');
+	await expect(page.getByLabel('更改链接权限')).toHaveValue('view');
+	await guest.context().setOffline(false);
+	await expect(guest.getByLabel('未同步草稿')).toHaveValue(/未发送的文字/u);
+	expect(savedMarkdown()).not.toContain('未发送的文字');
+	page.once('dialog', dialog => dialog.accept());
+	await button(page, '全部撤销').click();
+	await expect(guest.getByText('已离开协作')).toBeVisible();
+	await guest.close();
+	expect(errors).toEqual([]);
+});

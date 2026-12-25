@@ -1,4 +1,4 @@
-import { readFileSync, rmSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 
@@ -10,8 +10,6 @@ import { resetFixture, savedMarkdown, slug } from './retainnote.ts';
 // (multi-device.spec.ts, disk.spec.ts).
 
 const fixture = join(import.meta.dirname, 'fixtures', 'blog', slug, 'index.md');
-/** What the server keeps of the shared documents, beside the tests' blog/ (server/collab/live-articles.mjs). */
-const kept = (): string => join(process.env.RETAINNOTE_BLOG_DIR!, '.retainnote-cache', 'collab');
 
 /** The windows of a test, closed after it (one left open would go on sharing, and writing, the next test's page). */
 let contexts: BrowserContext[] = [];
@@ -46,8 +44,9 @@ const words = (page: Page) => opening(page).evaluate((paragraph) => {
 const rest = (markdown: string) => markdown.split('\n').filter((line) => !line.includes('开头段落')).join('\n');
 
 test.beforeEach(() => {
+	// The live server can still be flushing the previous document. Its revision
+	// check retires stale snapshots after the fixture is replaced.
 	resetFixture();
-	rmSync(kept(), { recursive: true, force: true });
 });
 
 test.afterEach(async () => {
@@ -94,7 +93,7 @@ test('two windows type in the same paragraph: both see both, no conflict to choo
 
 	// ⌘Z on the Mac: its own typing taken back, the other window's kept, on both.
 	await opening(mac).click({ position: { x: 2, y: 8 } });
-	await mac.keyboard.press('Meta+z');
+	await mac.keyboard.press('ControlOrMeta+z');
 	await expect(opening(mac)).not.toContainText('Mac甲');
 	await expect(opening(mac)).toContainText('窗口乙');
 	await expect(opening(other)).not.toContainText('Mac甲');
@@ -103,7 +102,7 @@ test('two windows type in the same paragraph: both see both, no conflict to choo
 	expect(savedMarkdown()).toContain('窗口乙');
 	expect(rest(savedMarkdown())).toBe(rest(readFileSync(fixture, 'utf8')));
 	// Not the other's: undone on the Mac, ⌘Z there has nothing more of the Mac's to take back.
-	await mac.keyboard.press('Meta+z');
+	await mac.keyboard.press('ControlOrMeta+z');
 	await expect(opening(mac)).toContainText('窗口乙');
 });
 
@@ -141,7 +140,7 @@ test('off (the default), nothing is shared: no line to the server, nothing seen 
 	await expect(opening(other)).not.toContainText('只在 Mac 上');
 	await expect(editor(mac).locator('.ProseMirror-yjs-cursor')).toHaveCount(0);
 	expect(lines.filter((url) => url.includes('/api/retainnote/collab'))).toEqual([]);
-	await mac.keyboard.press('Meta+s');
+	await mac.keyboard.press('ControlOrMeta+s');
 	await expect(mac.locator('#save-status')).toHaveText('已保存', { timeout: 10_000 });
 	expect(savedMarkdown()).toContain('只在 Mac 上开头段落');
 });

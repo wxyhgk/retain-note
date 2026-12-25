@@ -151,6 +151,18 @@ mountShell(shell, {
 	forward: () => pages.visited.step(1),
 	goToPlace: (place) => pages.visited.goTo(place),
 	showVisits: () => openVisits(),
+	sharePage: async () => {
+		const slug = session.slug;
+		if (!slug || !(await session.flush())) return;
+		try {
+			const { openSharing } = await import('./sharing/owner');
+			if (session.slug !== slug || session.hasUnsavedEdits()) return;
+			await openSharing(slug);
+			if (slug === session.slug && !session.hasUnsavedEdits()) await session.reload();
+		} catch {
+			showToast(t('无法打开共享页面，请检查本机服务'));
+		}
+	},
 	chooseTab: (tab) => sidePanel.choose(tab),
 	togglePanel: () => sidePanel.toggle(),
 	closePanel: () => sidePanel.close(),
