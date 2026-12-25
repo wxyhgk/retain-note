@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { otherReviewer, reviewBatch, reviewTask } from '../../ai/team-review.ts';
 import { idempotencyUuid } from '../../ops/idempotency-ledger.mjs';
 import { createSendReceipts, checkSendId } from '../ai/send-receipts.mjs';
+import { needsNoteWorkflow, NOTE_WORKFLOW } from '../ai/note-workflow.mjs';
 import { createReadStream } from 'node:fs';
 import { access, stat } from 'node:fs/promises';
 import { extname, isAbsolute, join, relative, resolve } from 'node:path';
@@ -375,6 +376,8 @@ export function conversationRoutes(api, { blogRoot, conversations, answerRenderi
 			// Other conversations named with @ (or dragged in): each what was said in it, a file given with what is said.
 			const given = [...(Array.isArray(files) ? files : []), ...(await chatFiles(session, chats, params.id))];
 			const where = { ...(await contextOf(context)), ...(isChatWorkspace(blogRoot, session.cwd) ? { workspace: 'chat' } : {}), cite: true };
+			// ACP keeps the citation preamble only once. Carry the workflow with each relevant request, including queued ones.
+			if (needsNoteWorkflow(text, where)) where.rules = [NOTE_WORKFLOW];
 			const with_ = { pictures: Array.isArray(pictures) ? pictures : [], files: given, quotes: Array.isArray(quotes) ? quotes : [], pastes: Array.isArray(pastes) ? pastes : [] };
 			if (queue === true && (session.state === 'running' || session.state === 'starting')) {
 				const queued = session.queuePrompt(text, where, with_, { desktop });

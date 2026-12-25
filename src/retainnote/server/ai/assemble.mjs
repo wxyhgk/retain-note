@@ -14,6 +14,7 @@ import { articleBundlePaths, chatsRootOf, preferencesFileOf } from '../../../art
 import { articleSummary } from '../../../articles/schemas.mjs';
 import { FileRepository } from '../files/file-repository.mjs';
 import { AnswerRendering } from './answer-rendering.mjs';
+import { checkNoteWrite } from './note-write-check.mjs';
 import { conversationHandle } from './conversation-handle.mjs';
 import { createSettingsCapability } from '../capabilities/settings.mjs';
 import { AgentModelSettings } from './agent-model-settings.mjs';
@@ -339,6 +340,9 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		},
 		afterTurn: (session, turn) => {
 			turnEnded.set(session.id, Date.now());
+			if (!automating.has(session.id) && !fromQQ.has(session.id)) {
+				void checkNoteWrite(session, turn, checkpoints, articles).catch(error => warn('note check: ' + error.message));
+			}
 			const answerIds = turn.filter((item) => item.kind === 'message').map((item) => item.id);
 			if (answerIds.length) void answerRendering.renderFor(session, answerIds).catch((error) => warn(`answer html: ${error instanceof Error ? error.message : error}`));
 			void memorySuggest.afterTurn(session, turn);

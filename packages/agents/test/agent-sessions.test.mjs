@@ -709,12 +709,16 @@ test('what a turn changed listed at its end; each file looked at, put back; one 
 	const { cwd, sessions, env, say } = await notes(t);
 	const session = await sessions.start({ agent, cwd, env });
 	await say(session, '写文件 a.md：一');
+	const firstListing = session.changesListed();
 	// Nothing changed: nothing listed.
 	await say(session, '几块');
+	assert.deepEqual((await session.changesListed()).files, []);
+	assert.equal((await firstListing).files[0].path, 'a.md');
 	await say(session, '写文件 a.md：二');
 	assert.deepEqual(session.items.map((item) => item.kind), ['user', 'message', 'changes', 'user', 'message', 'user', 'message', 'changes']);
 	assert.match(session.items[0].checkpoint, /^[0-9a-f]{40}$/u);
 	const [made, changed] = session.items.filter((item) => item.kind === 'changes');
+	assert.deepEqual(await session.changesListed(), { from: changed.from, to: changed.to, files: changed.files });
 	assert.deepEqual(made.files, [{ path: 'a.md', status: 'added', copied: true, added: 1, removed: 0 }]);
 	assert.deepEqual(changed.files, [{ path: 'a.md', status: 'changed', copied: true, added: 1, removed: 1 }]);
 	assert.deepEqual(await session.changeOf(changed.id, 'a.md'), { path: 'a.md', before: '一\n', after: '二\n' });
