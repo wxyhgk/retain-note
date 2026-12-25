@@ -62,6 +62,7 @@ import { AppearanceSettings } from '../retainnote/server/appearance-settings.mjs
 import { AuthorPrefs } from '../retainnote/server/author-prefs.mjs';
 import { DevicesHere } from '../retainnote/server/devices-here.mjs';
 import { LiveArticles } from '../retainnote/server/collab/live-articles.mjs';
+import { ShareHub } from '../retainnote/server/sharing/hub.mjs';
 import { SemanticIndex, semanticIndexFile } from '../retainnote/server/semantic/semantic-index.mjs';
 import { decodePathComponent, sendFile, sendJson } from '../retainnote/server/api.mjs';
 import { retainnoteApi } from '../retainnote/server/routes/index.mjs';
@@ -511,6 +512,15 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 			});
 			server.httpServer?.on('upgrade', (request, socket, head) => liveArticles.upgrade(request, socket, head));
 			server.httpServer?.on('close', () => void liveArticles.close());
+
+			const sharing = new ShareHub({
+				articles, history, site, watcher, root: server.config.root, localOnly: Boolean(testBlogRoot),
+				folder: resolve(privateRoot, '.retainnote-cache', 'page-sharing'),
+				client: builds?.fixed ? builds.folder : null,
+			});
+			server.httpServer?.on('upgrade', (request, socket, head) => sharing.upgrade(request, socket, head));
+			server.httpServer?.once('listening', () => void sharing.resume().catch(error => server.config.logger.warn(error.message)));
+			server.httpServer?.on('close', () => void sharing.close());
 
 			// 数据库 (databases.mjs), one for the routes and AI 列 (ai-columns.mjs: a column whose cells the cheap model fills,
 			// again by itself once a row changes; the browser tests' only of a model on this machine).

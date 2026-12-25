@@ -132,6 +132,7 @@ export type ShellActions = {
 	goToPlace(place: VisitPlace): void;
 	/** 全部历史…: every page ‹ and › can go to, to find one among them. */
 	showVisits(): void;
+	sharePage(): void;
 	chooseTab(key: string): void;
 	togglePanel(): void;
 	closePanel(): void;
@@ -217,6 +218,7 @@ export const ActionsContext = createContext<ShellActions>({
 	forward: nothing,
 	goToPlace: nothing,
 	showVisits: nothing,
+	sharePage: nothing,
 	chooseTab: nothing,
 	togglePanel: nothing,
 	closePanel: nothing,

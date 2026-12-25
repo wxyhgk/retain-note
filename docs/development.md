@@ -158,7 +158,7 @@ E2E_ISOLATED=1 npx playwright test -c tests/e2e/playwright.config.ts
 - 依赖：启动时从 `src/retainnote/**/*.tsx` 找出来预先打包（和 Astro 一样），样式表不算依赖。
 - 它在跑时把进程号和地址写进 `.retainnote-cache/server.json`；RetainNote.app 和 `retainnote` 命令从这里找到它。RetainNote.app 起的服务器，输出在 `.retainnote-cache/server.log`（上一次的在 `server.previous.log`），每次意外退出记进 `.retainnote-cache/server-exits.log`。
 - 默认端口 4321，被占着就用下一个空着的。只听本机。
-- 其他设备访问（`src/retainnote/server/remote/remote-access.mjs`）：一个单独的 HTTPS 入口（默认 4343，默认关着），在 `0.0.0.0` 上听；只放配对过的设备（cookie 里的钥匙，设置里存哈希），把请求原样转给只听本机的 RetainNote（`Host`、`Origin` 改成 RetainNote 自己的，WebSocket 也转），并加上 `x-retainnote-remote: 1`：`/api/retainnote/remote*`见到它就拒绝。没配对的浏览器要页面时给它输配对码的页面（`pairing-page.mjs`，脚本只按 nonce 跑、不许别的网站嵌），别的请求一律 401。证书用系统的 `/usr/bin/openssl` 生成一次，App 按二维码里的指纹认它，浏览器靠作者核对设置里显示的指纹。测试服务器上它只听本机、端口由系统给。它把 RetainNote 发出去的脚本、样式、页面压缩了再传（`compressionFor`：有长度的才压，一边来一边发的照旧）。
+- 其他设备访问（`src/retainnote/server/remote/remote-access.mjs`）：一个单独的 HTTPS 入口（默认 4343，默认关着），在 `0.0.0.0` 上听；只放配对过的设备（cookie 里的钥匙，设置里存哈希），把请求原样转给只听本机的 RetainNote（`Host`、`Origin` 改成 RetainNote 自己的，WebSocket 也转），并加上 `x-retainnote-remote: 1`：`/api/retainnote/remote*`见到它就拒绝。没配对的浏览器要页面时给它输配对码的页面（`pairing-page.mjs`，脚本只按 nonce 跑、不许别的网站嵌），别的请求一律 401。证书用Node 和 node-forge（`server/remote/certificate.mjs`） 生成一次，App 按二维码里的指纹认它，浏览器靠作者核对设置里显示的指纹。测试服务器上它只听本机、端口由系统给。它把 RetainNote 发出去的脚本、样式、页面压缩了再传（`compressionFor`：有长度的才压，一边来一边发的照旧）。
 - RetainNote 是打包好的（`src/retainnote/client-build.mjs`）：给别的设备，也给这台 Mac（RetainNote.app、`node src/retainnote/serve.mjs` 起的服务器；2026-11-07 起，React、Vue 用正式版，Mac 应用里换一篇文章快很多）。按源码发的那一份（几百个模块、React 的调试版、整个图标库，四十多 MB）只在 `RETAINNOTE_CLIENT=dev` 起的服务器、页面地址带 `?dev`、浏览器测试的服务器（`tests/e2e/server.mjs`）上给，和打包版还没跟上代码的时候。服务器一起来就在后台另起一个进程 `vite build` 进 `.retainnote-cache/client/`（几秒），每个页面（`page/page-styles.mjs` 的 `PAGES`）单独打包：先是页面的样式表、按原来的顺序，再是它的脚本；脚本里又 import 了页面已有的样式表，当作已经有了（和这台 Mac 上一样，不挪到后面去）。打包好、和现在的代码对得上（`sourceStamp`：src/、packages/、plugins/、编辑器源码的文件数、大小、最后修改时间）时，页面换成打包好的文件（`/retainnote-client/…`，按内容起名，浏览器一直缓存）；对不上就照旧给源码版，同时重新打包，代码一改（Vite 的 watcher）三秒后再打包。没有 Vite 的热更新：RetainNote 的代码改了，已经打开的页面不会自己变，过几秒刷新（⌘R）就是新的；小程序文件改了靠 `/api/retainnote/events` 的 `app-changed` 事件让它的窗口重新载入。
   - 用打包版跑浏览器测试：先 `node src/retainnote/client-build.mjs --out /tmp/retainnote-client`，再 `RETAINNOTE_CLIENT=built RETAINNOTE_CLIENT_DIR=/tmp/retainnote-client E2E_ISOLATED=1 npx playwright test -c tests/e2e/playwright.config.ts`（本机的页面也给打包版）。插件热插拔、出错插件的那几个测试在打包版里不成立（测试中途加的插件不在事先打好的包里）。
 - 博客的页面（`/blog/…`、`/wiki/…`、`/about`……）不归它：交给笔记文件夹里博客自己的 `astro dev`，开着就用（`.astro/dev.json`），没开就在下一个端口替你开一个、跟着 RetainNote 的服务器停（`blogPreview`，输出在笔记文件夹的 `.retainnote-cache/blog.log`），请求等它起来后跳过去；笔记文件夹里没有博客就说没有。
@@ -194,6 +194,15 @@ RetainNote 的前端通过 `/api/retainnote/*` 和后端说话，这些接口只
 - 看：`npm run retainnote:loop-delay`（最近 24 小时；`-- --hours 3` 看最近 3 小时）。AI 也能读：控制树的 `/runtime/event-loop`。
 - 计时器晚了但循环闲着（机器忙，或 macOS 推迟后台程序的计时器）不算卡顿，只记个数（`lateIdle`）。
 - 起服务器时带 `RETAINNOTE_LOOP_PROFILE=1`：再采样 CPU，每次卡顿记下花在哪些函数、哪些依赖包里（每分钟写一次）。它本身让循环多忙 10% 左右，只在找卡顿出在哪时开。
+
+## 单页共享编辑
+
+操作说明见[单页共享](features/page-sharing.md)。`src/retainnote/sharing/` 包含顶栏按需打开的所有者窗口和独立的访客入口。`client-build.mjs` 用 esbuild 生成自包含的 guest.js、guest.css。开发环境首次创建邀请时按需生成。访客服务没有挂载工作区中间件。
+
+- `src/retainnote/server/sharing/hub.mjs` 只允许同源本机连接通过 `/api/retainnote/page-share` 管理邀请，拒绝设备配对代理。访客只通过独立 HTTPS 入口的 `/socket` 连接。邀请凭据放在 URL 片段里，由客户端在加入时发送。服务端从有效凭据决定页面和权限，每次请求复核。
+- `network.mjs` 在首次创建邀请或启动时还存在有效邀请的情况下监听 4344。测试库只监听本机随机端口。按库保存单独的证书，最后一个邀请失效后关闭监听。
+- `room.mjs` 按页串行处理 CodeMirror 协同变更，重连按 epoch 和版本补发，最多保留 1500 个增量。通过 ArticleRepository 按修订号保存 Markdown 正文，保留前置属性并接入 ArticleHistory。磁盘编辑通过原文件监听器重新读取。邀请、讨论和正文快照位于笔记目录的 `.retainnote-cache/page-sharing/`，含访问凭据，勿共享、勿提交。
+- 回归用 `node --experimental-strip-types --test src/retainnote/server/sharing/sharing.test.mjs`，以及下文的隔离浏览器测试流程运行 `tests/e2e/page-sharing.spec.ts` 和 `tests/e2e/collab.spec.ts`。
 
 ## 实时协同（试验）
 

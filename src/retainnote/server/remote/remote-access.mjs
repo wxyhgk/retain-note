@@ -1,7 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual, X509Certificate } from 'node:crypto';
-import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, readFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { request as httpRequest } from 'node:http';
 import { createServer } from 'node:https';
 import { connect } from 'node:net';
@@ -13,6 +12,7 @@ import { constants as zlib, createBrotliCompress, createGzip } from 'node:zlib';
 import { readSettings, updateSettings } from '@blog/kernel/settings-file.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { pairingPage } from './pairing-page.mjs';
+import { localCertificate } from './certificate.mjs';
 
 /**
  * 其他设备访问: the RetainNote opened from another device of the author's (the RetainNote's iPad app, or a browser on another
@@ -87,15 +87,15 @@ export class RemoteAccess {
 		await updateSettings(this.settingsFile, (settings) => ({ ...settings, remote: change({ enabled: false, port: REMOTE_PORT, devices: [], ...(settings.remote ?? {}) }) }));
 	}
 
-	/** The certificate (made once with the system's openssl) and its fingerprint (`AB:CD:…`, SHA-256). */
+	/** Keep existing PEM files and their paired fingerprint on every platform. */
 	async #certificate() {
 		const key = join(this.folder, 'key.pem');
 		const cert = join(this.folder, 'cert.pem');
 		if (!existsSync(key) || !existsSync(cert)) {
 			await mkdir(this.folder, { recursive: true });
-			await new Promise((done, failed) => {
-				execFile('/usr/bin/openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-sha256', '-days', '3650', '-subj', '/CN=RetainNote', '-keyout', key, '-out', cert], { timeout: 30_000, windowsHide: true }, (error) => (error ? failed(new Error(t('没能生成其他设备访问的证书：{message}', { message: error.message }))) : done()));
-			});
+			const pair = await localCertificate([...reachableAddresses().map(entry => entry.host), '127.0.0.1'], 'RetainNote', 3650);
+			await writeFile(key, pair.key, { mode: 0o600 });
+			await writeFile(cert, pair.cert, { mode: 0o600 });
 		}
 		const [keyText, certText] = await Promise.all([readFile(key, 'utf8'), readFile(cert, 'utf8')]);
 		return { key: keyText, cert: certText, fingerprint: new X509Certificate(certText).fingerprint256 };

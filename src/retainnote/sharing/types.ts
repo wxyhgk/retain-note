@@ -1,0 +1,37 @@
+import { t } from '@blog/i18n/index.mjs';
+
+export const roles = { view: t('可查看'), comment: t('可评论'), edit: t('可编辑'), owner: t('所有者') };
+export type Role = keyof typeof roles;
+export type Range = { from: number; to: number };
+export type Member = { id: string; name: string; role: Role; active?: boolean; range?: Range };
+export type Invitation = {
+	id: string; label: string; role: Role; expires: number; token: string; request?: { name: string; at: number };
+};
+type Author = { name: string; author: string };
+export type Post = Author & { text: string; at: number; id: string; reactions: Author[] };
+export type Thread = {
+	id: string; range?: Range & { detached?: boolean; quote: string }; posts: Post[]; resolved: boolean; suggestion?: string; accepted?: boolean;
+};
+export type PageInfo = {
+	title: string; threads: Thread[]; log: { name: string; action: string; detail: string; at: number }[];
+	people: Member[]; role: Role; links: Invitation[]; urls: string[]; fingerprint: string;
+	snapshots: { id: string; at: number; name: string }[];
+};
+export type Connection = PageInfo & {
+	id: string; author: string; name: string; online: boolean; dirty: boolean; ended: boolean;
+	error: string; preview?: { id: string; body: string; version: number }; following?: string;
+};
+export const writable = (role: Role) => role === 'owner' || role === 'edit';
+export const color = (id: string) => ['#ac5134', '#2c7695', '#967015', '#327a60', '#b1436d', '#566090'][id.charCodeAt(0) % 6]!;
+export type WireChange = { clientID: string; changes: unknown };
+export type Incoming =
+	| { type: 'join'; id: string; author: string; name: string; role: Role; epoch: string; version: number; body?: string; updates?: WireChange[] }
+	| { type: 'updates'; version: number; updates: WireChange[] }
+	| { type: 'presence'; people: Member[] }
+	| { type: 'role'; role: Role }
+	| { type: 'name'; name: string }
+	| { type: 'preview'; id: string; body: string; version: number }
+	| { type: 'error'; action: string; error: string }
+	| { type: 'ok'; action: string }
+	| { type: 'end'; error: string }
+	| ({ type: 'room' } & PageInfo);

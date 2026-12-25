@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
-import { ChevronLeft, ChevronRight, Columns2, Ellipsis, ExternalLink, FileText, History, PanelLeft, PanelRight, Star } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Columns2, Ellipsis, ExternalLink, FileText, History, PanelLeft, PanelRight, Star, UsersRound } from 'lucide-react';
 
 import { locale, t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
@@ -108,7 +108,7 @@ function useTicking(ms: number): void {
 
 /** The bar above the middle: the sidebar's toggle, where one is, when the article was edited and saved, its menu, the right column's toggle. */
 export function TopBar() {
-	const { view, sidebarCollapsed, title, status, edited, articleHref, panelOpen, favorite, chatManage } = useShell();
+	const { view, slug, sidebarCollapsed, title, status, edited, articleHref, panelOpen, favorite, chatManage } = useShell();
 	/** 对话管理 in place of the conversation: its name here, not the conversation's (nor its buttons). */
 	const managing = view === 'chat' && Boolean(chatManage);
 	const act = useActions();
@@ -162,6 +162,11 @@ export function TopBar() {
 						<ExternalLink aria-hidden />
 					</a>
 				</Button>
+				{article && slug && typeof location !== 'undefined' && location.protocol === 'http:' && (
+					<Button id="share-page" variant="ghost" size="sm" aria-label={t('共享页面')} title={t('共享页面')} aria-haspopup="dialog" onClick={() => act.sharePage()}>
+						<UsersRound aria-hidden /><span className="max-[720px]:hidden">{t('共享')}</span>
+					</Button>
+				)}
 				<IconButton id="page-favorite" aria-pressed={favorite} aria-label={favorite ? t('移出常用') : t('加入常用')} title={favorite ? t('移出常用') : t('加入常用')} hidden={!article} onClick={() => act.toggleFavorite()}>
 					<Star aria-hidden className={favorite ? 'fill-current' : ''} />
 				</IconButton>

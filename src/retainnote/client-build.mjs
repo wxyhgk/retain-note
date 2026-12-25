@@ -7,6 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { availableLocales } from '@blog/i18n/index.mjs';
 
 import { PAGES } from './page/page-styles.mjs';
+import { buildGuest } from './server/sharing/guest-build.mjs';
 import { ownEnv } from './server/own-names.mjs';
 
 /**
@@ -208,6 +209,7 @@ export async function buildClient({ root, outDir, stamp = sourceStamp(root), sit
 		// A stylesheet emptied (all of it the page's own, had already): not asked for.
 		built.pages[name] = { script: manifest[key].file, imports: [...imports], styles: [...styles].filter((css) => statSync(join(outDir, css)).size > 1) };
 	}
+	await buildGuest(root, outDir);
 	if (ssrPage) {
 		// Build the renderer before drawing the per-locale shells.
 		await build({
