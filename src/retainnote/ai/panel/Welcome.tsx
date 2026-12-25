@@ -213,7 +213,12 @@ export function Welcome({ agent, agents, page: given = '', ask, choose, takeUp }
 	const page = usePage(given);
 	const { ideas, making, again } = useIdeas(agent, page, connected === true);
 	return (
-		<div className="ai-welcome">
+		<div className="ai-welcome" onMouseDown={(event) => {
+			// Blurring a multiline draft can shift the whole welcome pane between
+			// press and release. Keep focus in the composer for button clicks.
+			if (event.button === 0 && event.target instanceof Element && event.target.closest('button')
+				&& event.currentTarget.ownerDocument.activeElement?.closest('.ai-input')) event.preventDefault();
+		}}>
 			<div className="ai-welcome-hero">
 				<div className="ai-welcome-intro">
 					<h2 className="ai-welcome-title">{greeting()}</h2>
