@@ -142,7 +142,8 @@ export function CheapModelSettings({ onKey }: { onKey(): void }) {
 					id="cheap-model-use-row"
 					icon={Route}
 					title={t('用哪个')}
-					about={t('自动：「设置 › AI › 服务」里有 DeepSeek 的 API key 就用它的快模型。也可以指定一个填了 key 的服务和模型，或者用 AI 面板里的一个 AI（比如用 DeepSeek 账号、OpenCode 的免费模型）：每次单独开一个只读的会话问一句，不给它任何工具，问完就关，不进对话列表。')}
+					about={use === 'auto' ? t('自动模式需要 DeepSeek 的 API key。') : undefined}
+					hint={t('自动模式使用快速模型。选择面板 AI 时，使用独立只读会话，禁用工具，不记入列表。')}
 				>
 					<NativeSelect id="cheap-model-use" size="sm" aria-label={t('用哪个')} value={use} onChange={(event) => chooseUse(event.target.value as Use)}>
 						<NativeSelectOption value="auto">{t('自动')}</NativeSelectOption>
@@ -160,7 +161,7 @@ export function CheapModelSettings({ onKey }: { onKey(): void }) {
 				)}
 				{use === 'service' && services.length > 0 && (
 					<>
-						<SettingRow icon={KeyRound} title={t('服务')} about={t('「设置 › AI › 服务」里说 Chat Completions 或 Anthropic 接口的服务，和识别图片用的那个。')}>
+						<SettingRow icon={KeyRound} title={t('服务')} about={t('支持 Chat Completions、Anthropic 和识别图片的服务。')}>
 							<NativeSelect id="cheap-model-service" size="sm" className="max-w-56" aria-label={t('服务')} value={service?.id ?? ''} onChange={(event) => save({ use: 'service', service: event.target.value })}>
 								{!service && <NativeSelectOption value="">{t('选一个')}</NativeSelectOption>}
 								{services.map((entry) => (
@@ -170,7 +171,7 @@ export function CheapModelSettings({ onKey }: { onKey(): void }) {
 								))}
 							</NativeSelect>
 						</SettingRow>
-						<SettingRow icon={Box} title={t('模型')} about={t('选一个，或者自己填模型的名字；空着用它建议的第一个。')}>
+						<SettingRow icon={Box} title={t('模型')} about={t('可手动填写，留空用首选模型。')}>
 							<Input
 								id="cheap-model-model"
 								list="cheap-model-suggested"
@@ -195,7 +196,7 @@ export function CheapModelSettings({ onKey }: { onKey(): void }) {
 				)}
 				{use === 'agent' && (
 					<>
-						<SettingRow icon={Bot} title="AI" about={t('AI 面板里打开着的 AI。用它的账号或免费模型，不用另外填 key。')}>
+						<SettingRow icon={Bot} title="AI" about={t('使用已启用 AI 的账号或免费模型。')}>
 							<NativeSelect
 								id="cheap-model-agent"
 								size="sm"
@@ -213,7 +214,7 @@ export function CheapModelSettings({ onKey }: { onKey(): void }) {
 								))}
 							</NativeSelect>
 						</SettingRow>
-						<SettingRow icon={Box} title={t('模型')} about={t('它的哪个模型；「默认」是它自己选的那个。列出它的模型要先启动它，几秒钟。')}>
+						<SettingRow icon={Box} title={t('模型')} about={t('读取列表会启动 AI，可能需要几秒。')}>
 							<NativeSelect
 								id="cheap-model-agent-model"
 								size="sm"

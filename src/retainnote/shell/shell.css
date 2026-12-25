@@ -11,6 +11,7 @@
 @import 'tw-animate-css';
 @import './workbench-nav.css';
 @import './dialogs/finder.css';
+@import './dialogs/appearance.css';
 
 @source './';
 @source '../ui';
@@ -23,8 +24,8 @@
 
 @theme inline {
 	--color-*: initial;
-	--color-white: #fff;
-	--color-black: #000;
+	--color-white: var(--retainnote-paper);
+	--color-black: var(--retainnote-ink);
 	--color-transparent: transparent;
 	--color-background: var(--surface);
 	--color-foreground: rgb(var(--gray-dark));
@@ -37,7 +38,7 @@
 	--color-secondary: var(--surface-hover);
 	--color-secondary-foreground: rgb(var(--gray-dark));
 	--color-muted: var(--surface-soft);
-	--color-muted-foreground: rgb(var(--gray));
+	--color-muted-foreground: var(--retainnote-muted);
 	/* Hovered and chosen rows (menus, lists): a fill of the ink, as everywhere else (design.css). */
 	--color-accent: var(--retainnote-selected);
 	--color-accent-foreground: rgb(var(--black));
@@ -45,7 +46,7 @@
 	/* Lines of the ink at a low alpha, not a solid grey: right on any ground (design.css's scale). */
 	--color-border: var(--retainnote-line);
 	--color-input: var(--retainnote-line-strong);
-	--color-ring: rgb(var(--gray));
+	--color-ring: var(--retainnote-focus);
 	--font-sans: var(--font-text);
 	/* design.css's corners and shadows: a control's, a pop-up's (a menu holds rows 4px in, so 12 round 8), a dialog's. */
 	--radius-xs: var(--retainnote-radius-xs);
@@ -54,7 +55,7 @@
 	--radius-lg: var(--retainnote-radius-lg);
 	--radius-xl: var(--retainnote-radius-xl);
 	--radius-2xl: var(--retainnote-radius-xl);
-	--shadow-xs: 0 1px var(--retainnote-sp-2) rgba(0, 0, 0, 0.04);
+	--shadow-xs: var(--retainnote-shadow-sm);
 	--shadow-sm: var(--retainnote-shadow-sm);
 	--shadow-md: var(--retainnote-shadow-pop);
 	--shadow-lg: var(--retainnote-shadow-pop);
@@ -70,7 +71,7 @@
  */
 @utility oc-actions-mask {
 	--oc-actions-edge: calc(100cqw - var(--oc-actions-inset, 0px) - var(--oc-actions-reserve, 0px));
-	mask-image: linear-gradient(to right, #000 calc(var(--oc-actions-edge) - 0.875rem), transparent calc(var(--oc-actions-edge) - 0.125rem));
+	mask-image: linear-gradient(to right, currentColor calc(var(--oc-actions-edge) - 0.875rem), transparent calc(var(--oc-actions-edge) - 0.125rem));
 }
 /* A container's label (a folder in a list): a step above the titles at rest inside it. */
 @utility oc-group-label {

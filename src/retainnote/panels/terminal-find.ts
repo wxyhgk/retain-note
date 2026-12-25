@@ -31,7 +31,7 @@ export function terminalMatches(buffer: { length: number; getLine(n: number): Bu
 	return matches;
 }
 
-export function bindTerminalFind(pane: HTMLElement, term: Terminal): void {
+export function bindTerminalFind(pane: HTMLElement, term: Terminal, highlightColor: string): void {
 	const button = pane.querySelector<HTMLButtonElement>('#find-terminal')!;
 	const bar = pane.querySelector<HTMLElement>('#terminal-find')!;
 	const input = bar.querySelector('input')!;
@@ -59,7 +59,7 @@ export function bindTerminalFind(pane: HTMLElement, term: Terminal): void {
 			markers.push(marker);
 			const x = row === hit.row ? hit.column : 0;
 			const end = row === hit.endRow ? hit.endColumn : term.cols;
-			term.registerDecoration({ marker, x, width: end - x, backgroundColor: '#f9c36b', foregroundColor: '#16181d' });
+			term.registerDecoration({ marker, x, width: end - x, backgroundColor: highlightColor, foregroundColor: term.options.theme?.background });
 		}
 	}
 	function scan(fresh: boolean) {

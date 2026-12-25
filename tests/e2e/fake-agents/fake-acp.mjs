@@ -1194,7 +1194,14 @@ const app = agent({ name: 'fake' })
 		if (telling) {
 			await update({ sessionUpdate: 'tool_call', toolCallId: 'tell', title: `retainnote tell ${telling[1]}`, kind: 'execute', status: 'in_progress' });
 			const { execFile } = await import('node:child_process');
-			const out = await new Promise((resolve) => execFile('retainnote', ['tell', telling[1], '--yes', ...(telling[2] ? ['--body', telling[2]] : [])], { env: process.env, encoding: 'utf8' }, (error, stdout, stderr) => resolve(error ? `出错：${stderr || error.message}` : stdout)));
+			// Like create-page, invoke the repository CLI directly. Windows cannot
+			// execFile the POSIX wrapper or .cmd shim. Only address the fixture host.
+			if (!process.env.RETAINNOTE_BLOG_DIR || !/^http:\/\/(?:localhost|127\.0\.0\.1|\[::1\]):\d+\/?$/u.test(process.env.RETAINNOTE_URL ?? '')) {
+				throw new Error('The test agent requires an isolated local service');
+			}
+			const cli = fileURLToPath(new URL('../../../bin/retainnote.mjs', import.meta.url));
+			const args = [cli, 'tell', telling[1], '--yes', ...(telling[2] ? ['--body', telling[2]] : [])];
+			const out = await new Promise((resolve) => execFile(process.execPath, args, { env: process.env, encoding: 'utf8', windowsHide: true }, (error, stdout, stderr) => resolve(error ? `出错：${stderr || error.message}` : stdout)));
 			await update({ sessionUpdate: 'tool_call_update', toolCallId: 'tell', status: 'completed', rawOutput: { output: out } });
 			await words('agent_message_chunk', `告诉了：${JSON.parse(out.startsWith('出错') ? '{}' : out).said ?? out}`);
 			return { stopReason: 'end_turn' };

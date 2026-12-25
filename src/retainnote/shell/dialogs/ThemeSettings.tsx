@@ -1,4 +1,6 @@
-import { ALargeSmall, Monitor, Moon, Shirt, Snowflake, Sun, type LucideIcon } from 'lucide-react';
+import { ALargeSmall, Check, Monitor, Moon, Shirt, Snowflake, Sun, type LucideIcon } from 'lucide-react';
+import type { ComponentProps, KeyboardEvent } from 'react';
+import { RadioGroup } from 'radix-ui';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
@@ -9,21 +11,41 @@ import { DEFAULT_TEXT_SIZE, TEXT_SIZES } from '../../common/text-size';
 import { Switch } from '@retainnote/ui/switch';
 import { SettingRow, SettingsGroup } from './settings-parts';
 
-/** What a page looks like in each, small: its sidebar, a title and two lines of text (the theme's own colours, whatever is shown now). */
-const LOOKS: Record<'light' | 'dark', { page: string; side: string; ink: string; line: string }> = {
-	light: { page: '#ffffff', side: '#f8f8f7', ink: 'rgba(55, 53, 47, 0.55)', line: 'rgba(55, 53, 47, 0.16)' },
-	dark: { page: '#191919', side: '#202020', ink: 'rgba(255, 255, 255, 0.6)', line: 'rgba(255, 255, 255, 0.16)' },
-};
+// Radix defers arrow focus. A short keypress can end before focus arrives,
+// leaving focus and selection on different buttons. Move both on keydown.
+function selectChoice(event: KeyboardEvent<HTMLDivElement>) {
+	if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent.isComposing) return;
+	const choices = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]:enabled'));
+	const index = choices.indexOf(event.target as HTMLButtonElement);
+	if (index < 0) return;
+	let next: number;
+	switch (event.key) {
+		case 'ArrowLeft': case 'ArrowUp': next = index - 1; break;
+		case 'ArrowRight': case 'ArrowDown': next = index + 1; break;
+		case 'Home': next = 0; break;
+		case 'End': next = choices.length - 1; break;
+		default: return;
+	}
+	event.preventDefault();
+	event.stopPropagation();
+	const choice = choices[(next + choices.length) % choices.length];
+	choice.focus();
+	choice.click();
+}
 
+function AppearanceGroup(props: ComponentProps<typeof RadioGroup.Root>) {
+	return <RadioGroup.Root {...props} onKeyDownCapture={selectChoice} />;
+}
+
+/** What a page looks like in each, small: its sidebar, a title and two lines of text (the theme's own colours, whatever is shown now). */
 function Look({ theme }: { theme: 'light' | 'dark' }) {
-	const look = LOOKS[theme];
 	return (
-		<span className="flex h-full min-w-0 flex-1" style={{ background: look.page }}>
-			<span className="w-1/4 flex-none" style={{ background: look.side }} />
+		<span data-preview-theme={theme} className="appearance-preview flex h-full min-w-0 flex-1">
+			<span className="w-1/4 flex-none" />
 			<span className="grid flex-1 content-start gap-1 p-2">
-				<span className="h-1.5 w-3/5 rounded-full" style={{ background: look.ink }} />
-				<span className="h-1 w-full rounded-full" style={{ background: look.line }} />
-				<span className="h-1 w-4/5 rounded-full" style={{ background: look.line }} />
+				<span className="h-1.5 w-3/5 rounded-full bg-current opacity-60" />
+				<span className="h-1 w-full rounded-full bg-current opacity-20" />
+				<span className="h-1 w-4/5 rounded-full bg-current opacity-20" />
 			</span>
 		</span>
 	);
@@ -54,90 +76,85 @@ export function ThemeSettings() {
 		{ id: 'dark', label: t('暗色'), icon: Moon },
 	];
 	return (
-		<div className="flex flex-col gap-4">
+		<div className="appearance-settings flex min-w-0 flex-col gap-3">
 			{!canWrite && <p role="status" className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('其他设备访问只能查看外观设置，请在 RetainNote 桌面端修改。')}</p>}
-			<div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label={t('外观')}>
+			<AppearanceGroup className="appearance-choices grid grid-cols-3 gap-2" aria-label={t('外观')}
+				value={chosen} disabled={!canWrite} onValueChange={theme => changeAppearance({ theme: theme as ThemeChoice })}>
 				{choices.map((choice) => (
-					<button
+					<RadioGroup.Item
 						key={choice.id}
-						type="button"
-						role="radio"
+						value={choice.id}
 						data-theme-choice={choice.id}
-						aria-checked={chosen === choice.id}
-						disabled={!canWrite}
 						className={cn(
-							'grid gap-1.5 rounded-lg border border-input p-1.5 pb-1 text-(length:--retainnote-fs-ui) text-muted-foreground transition-colors duration-(--retainnote-dur-fast) hover:bg-(--retainnote-hover)',
+							'relative grid min-w-0 gap-2 rounded-lg border border-input p-2 text-(length:--retainnote-fs-ui) text-muted-foreground',
 							chosen === choice.id && 'border-foreground font-medium text-foreground',
 						)}
-						onClick={() => changeAppearance({ theme: choice.id })}
 					>
 						<Preview theme={choice.id} />
-						<span className="flex items-center justify-center gap-1.5">
+						<RadioGroup.Indicator className="absolute right-3 top-3 grid size-4 place-items-center rounded-full bg-primary text-primary-foreground shadow-sm">
+							<Check className="size-3" aria-hidden />
+						</RadioGroup.Indicator>
+						<span className="flex items-center justify-center gap-1">
 							<choice.icon aria-hidden className="size-(--retainnote-icon-sm)" />
 							{choice.label}
 						</span>
-					</button>
+					</RadioGroup.Item>
 				))}
-			</div>
+			</AppearanceGroup>
 			<SettingsGroup>
-				<SettingRow icon={ALargeSmall} title={t('正文字号')} about={t('只改页面正文的字；整个窗口一起放大缩小用 ⌘= 和 ⌘-（Mac 应用里），⌘0 还原。')}>
-					<div className="flex flex-wrap justify-end gap-1" role="radiogroup" aria-label={t('正文字号')}>
+				<SettingRow icon={ALargeSmall} title={t('正文字号')}>
+					<AppearanceGroup className="appearance-choices flex flex-wrap justify-end gap-1" aria-label={t('正文字号')}
+						value={String(size)} disabled={!canWrite} onValueChange={text => changeAppearance({ textSize: Number(text) })}>
 						{TEXT_SIZES.map((each) => (
-							<button
+							<RadioGroup.Item
 								key={each}
-								type="button"
-								role="radio"
+								value={String(each)}
 								data-text-size={each}
-								aria-checked={size === each}
 								aria-label={each === DEFAULT_TEXT_SIZE ? t('{size}（默认）', { size: each }) : String(each)}
 								title={each === DEFAULT_TEXT_SIZE ? t('{size}（默认）', { size: each }) : undefined}
-								disabled={!canWrite}
 								className={cn(
-									'relative grid h-8 min-w-8 place-items-center rounded-md border border-transparent px-1.5 leading-none text-muted-foreground transition-colors duration-(--retainnote-dur-fast) hover:bg-(--retainnote-hover)',
+									'relative grid h-8 min-w-8 place-items-center rounded-md border border-transparent px-1 leading-none text-muted-foreground',
 									size === each && 'border-foreground bg-background font-medium text-foreground',
 								)}
 								style={{ fontSize: Math.min(each, 18) }}
-								onClick={() => changeAppearance({ textSize: each })}
 							>
 								{each}
 								{each === DEFAULT_TEXT_SIZE && <span aria-hidden className="absolute bottom-0.5 left-1/2 size-1 -translate-x-1/2 rounded-full bg-current opacity-60" />}
-							</button>
+							</RadioGroup.Item>
 						))}
-					</div>
+					</AppearanceGroup>
 				</SettingRow>
-				<SettingRow icon={Snowflake} title={t('季节动效')} about={t('冬天给 AI 输入框加一层随上下文用量变厚的积雪和随打字退场的窗角霜花（悬停输入框上方点「藏起雪景」也关同一个开关）。')}>
+				<SettingRow icon={Snowflake} title={t('季节动效')} hint={t('AI 输入框的积雪随上下文用量加厚，打字时霜花消退。')}>
 					<Switch checked={seasonalTouch} disabled={!canWrite} aria-label={t('季节动效')} onCheckedChange={(on) => changeAppearance({ seasonalTouch: on })} />
 				</SettingRow>
-				<SettingRow icon={Shirt} title={t('季节主题（换装）')} about={t('跟日期：12 月是雪，21–23 日冬至、25 日圣诞；选中一套主题就常年穿它（仍受上面开关控制）。')}>
-					<div className="flex flex-wrap justify-end gap-1" role="radiogroup" aria-label={t('季节主题')}>
+				<SettingRow icon={Shirt} title={t('季节主题')} hint={t('跟日期时，12 月显示雪景，冬至和圣诞节自动换景。手动选择后全年使用。')}>
+					<AppearanceGroup className="appearance-choices flex flex-wrap justify-end gap-1" aria-label={t('季节主题')}
+						value={seasonalTheme} disabled={!canWrite || !seasonalTouch}
+						onValueChange={value => changeAppearance({ seasonalTheme: value as SeasonalThemeChoice })}>
 						{([
 							{ id: 'auto' as SeasonalThemeChoice, label: t('跟日期') },
 							{ id: 'snow' as SeasonalThemeChoice, label: t('原版雪') },
 							{ id: 'winter' as SeasonalThemeChoice, label: t('冬至') },
 							{ id: 'christmas' as SeasonalThemeChoice, label: t('圣诞') },
 						]).map((choice) => (
-							<button
+							<RadioGroup.Item
 								key={choice.id}
-								type="button"
-								role="radio"
+								value={choice.id}
 								data-seasonal-theme={choice.id}
-								aria-checked={seasonalTheme === choice.id}
-								disabled={!canWrite || !seasonalTouch}
 								className={cn(
-									'grid h-8 place-items-center rounded-md border border-transparent px-1.5 leading-none text-muted-foreground transition-colors duration-(--retainnote-dur-fast) hover:bg-(--retainnote-hover)',
+									'grid h-8 place-items-center rounded-md border border-transparent px-2 leading-none text-muted-foreground',
 									seasonalTheme === choice.id && 'border-foreground bg-background font-medium text-foreground',
 								)}
-								onClick={() => changeAppearance({ seasonalTheme: choice.id })}
 							>
 								{choice.label}
-							</button>
+							</RadioGroup.Item>
 						))}
-					</div>
+					</AppearanceGroup>
 				</SettingRow>
 			</SettingsGroup>
-			<div className="rounded-lg border border-border bg-background p-4">
+			<div className="rounded-lg border border-border bg-background px-3 py-2">
 				<p className="leading-(--retainnote-lh-text)" style={{ fontSize: size }}>
-					{t('用 B3LYP 算的一组构象，ΔG = ΔH − TΔS。这一行跟着上面选的字号变。')}
+					{t('沿河慢走，记下今天的风和树影。')}
 				</p>
 			</div>
 		</div>

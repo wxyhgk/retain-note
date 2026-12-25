@@ -33,9 +33,9 @@
 .drive-size { text-align: right; }
 .drive-name-input { min-width: 0; height: var(--retainnote-h-xs); padding: 0 6px; border: 1px solid rgb(var(--gray-dark)); border-radius: var(--retainnote-radius-xs); background: var(--surface); color: inherit; font: inherit; outline: none; }
 /* A page with its corner turned for a file, its kind written small on it; a folder with its tab. */
-.drive-icon { position: relative; display: grid; place-items: end center; width: 16px; height: 20px; margin: 0 auto; padding-bottom: 2px; border: 1.5px solid rgb(var(--gray)); border-radius: 2px 6px 2px 2px; color: rgb(var(--gray)); font-size: 6px; font-weight: 700; line-height: 1; letter-spacing: 0; }
-.drive-icon[data-kind='directory'] { width: 20px; height: 15px; padding: 0; border-radius: 2px; background: rgb(var(--gray-light)); }
-.drive-icon[data-kind='directory']::before { content: ''; position: absolute; top: -5px; left: -1.5px; width: 8px; height: 4px; border: 1.5px solid rgb(var(--gray)); border-bottom: 0; border-radius: 2px 2px 0 0; background: rgb(var(--gray-light)); }
+.drive-icon { position: relative; display: grid; place-items: end center; width: 16px; height: 20px; margin: 0 auto; padding-bottom: 2px; border: 1.5px solid rgb(var(--gray)); border-radius: var(--retainnote-radius-mark) var(--retainnote-radius-sm) var(--retainnote-radius-mark) var(--retainnote-radius-mark); color: rgb(var(--gray)); font-size: var(--retainnote-file-mark); font-weight: 700; line-height: 1; letter-spacing: 0; }
+.drive-icon[data-kind='directory'] { width: 20px; height: 15px; padding: 0; border-radius: var(--retainnote-radius-mark); background: rgb(var(--gray-light)); }
+.drive-icon[data-kind='directory']::before { content: ''; position: absolute; top: -5px; left: -1.5px; width: 8px; height: 4px; border: 1.5px solid rgb(var(--gray)); border-bottom: 0; border-radius: var(--retainnote-radius-mark) var(--retainnote-radius-mark) 0 0; background: rgb(var(--gray-light)); }
 .drive-empty { margin: 32px 0; color: rgb(var(--gray)); text-align: center; }
 .drive-status { flex: none; min-height: 1.4em; margin: 6px 10px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 .drive-status[data-state='error'] { color: var(--danger); }

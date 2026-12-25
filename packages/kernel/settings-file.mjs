@@ -26,6 +26,21 @@ export const STALE_LOCK = 30_000;
 /** How long a change waits for another program's before it gives up. */
 const LOCK_WAIT = 10_000;
 
+/** A Windows reader can briefly block replacement. Keep the lock and the
+ * same completed file while retrying. Never remove the destination or run
+ * the settings change twice. @param {string} temporary @param {string} file */
+async function replaceSettings(temporary, file) {
+	for (let delay = 10; ; delay *= 2) {
+		try {
+			await rename(temporary, file);
+			return;
+		} catch (error) {
+			if (process.platform !== 'win32' || delay > 160 || !['EPERM', 'EBUSY', 'EACCES'].includes(error?.code)) throw error;
+			await new Promise(resolve => setTimeout(resolve, delay));
+		}
+	}
+}
+
 export class SettingsFileError extends Error {
 	constructor(message) {
 		super(message);
@@ -75,7 +90,7 @@ export function updateSettings(file, change) {
 			const temporary = `${file}.${randomUUID()}.tmp`;
 			try {
 				await writeFile(temporary, `${JSON.stringify(next, null, '\t')}\n`, { mode: 0o600 });
-				await rename(temporary, file);
+				await replaceSettings(temporary, file);
 			} catch (error) {
 				await rm(temporary, { force: true }).catch(() => {});
 				throw error;

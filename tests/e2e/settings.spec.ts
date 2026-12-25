@@ -56,7 +56,7 @@ test('one 设置 in the workspace menu: six pages in a column, no groups, 诊断
 
 	const dialog = page.locator('#settings-dialog');
 	const nav = dialog.locator('nav [data-section]');
-	await expect(nav).toHaveText(['通用跟随系统 · 16px', 'AIClaude', '自动帮你做记忆 · 整理 · 简报', '连接QQ · Telegram · 其他设备', '插件每个插件一个开关', '诊断文件 · 存储 · 出错记录']);
+	await expect(nav).toHaveText(['通用', 'AI', '自动帮你做', '连接', '插件', '诊断']);
 	// No group headings any more.
 	for (const group of ['偏好', '扩展', '维护']) await expect(dialog.locator('nav').getByText(group, { exact: true })).toHaveCount(0);
 	// 诊断 at the foot of the column, away from the others.
@@ -70,14 +70,21 @@ test('one 设置 in the workspace menu: six pages in a column, no groups, 诊断
 	await expect(dialog.locator('nav [aria-current="page"]')).toContainText('通用');
 	await expect(dialog.locator('#settings-page-general #settings-locale #retainnote-locale')).toBeVisible();
 	await expect(dialog.locator('#settings-search')).toBeFocused();
-	// What each page is, in a line under its title (seen, not hidden in ⓘ), and told to a screen reader.
+	// The page description stays accessible. Each value is shown once, on its own control.
 	const general = dialog.locator('#settings-page-general');
 	await expect(general.locator('[data-slot="dialog-description"]')).toHaveText('界面语言、外观、打字时的帮手，和所有 AI 都一样的设置。');
-	await expect(general.locator('[data-slot="dialog-description"]')).toBeVisible();
-	// Each card an icon at its head; each setting a short name with what it does under it, in sight.
+	await expect(dialog).toHaveAccessibleDescription('界面语言、外观、打字时的帮手，和所有 AI 都一样的设置。');
+	await expect(general.locator('[aria-label="当前状态"]')).toHaveCount(0);
+	// Keep exceptions visible and put instructions in keyboard-accessible help.
 	await expect(general.locator('#settings-theme header svg').first()).toBeVisible();
 	await expect(general.locator('#editing-pairs')).toContainText('自动配对括号和引号');
 	await expect(general.locator('#editing-pairs')).toContainText('公式、代码里不配对');
+	const hint = general.getByRole('button', { name: '自动配对括号和引号说明' });
+	await hint.focus();
+	await expect(page.getByRole('tooltip')).toContainText('按 Tab 跳出');
+	await hint.press('Escape');
+	await expect(page.getByRole('tooltip')).toHaveCount(0);
+	await expect(dialog).toBeVisible();
 	// 打开文件, seldom changed, under 更多.
 	await expect(dialog.locator('#settings-files')).toHaveCount(0);
 	await dialog.locator('[data-fold-trigger="general-more"]').click();

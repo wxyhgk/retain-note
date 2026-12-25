@@ -14,8 +14,8 @@ import { Fold, Hint, SettingRow, SettingsGroup, StateLine, type Tone } from './s
 function TelegramLogo(props: SVGProps<SVGSVGElement>) {
 	return (
 		<svg viewBox="0 0 24 24" {...props}>
-			<circle cx="12" cy="12" r="12" fill="#2AABEE" />
-			<path fill="#fff" d="M5.43 11.87 17 7.41c.54-.2 1.01.13.83.95l-1.97 9.28c-.15.66-.54.82-1.09.51l-3-2.21-1.45 1.39c-.16.16-.29.29-.6.29l.21-3.05 5.56-5.02c.24-.21-.05-.33-.37-.12L8.25 13.8l-2.96-.92c-.64-.2-.66-.64.14-.96Z" />
+			<circle cx="12" cy="12" r="12" fill="var(--retainnote-telegram)" />
+			<path fill="var(--retainnote-paper)" d="M5.43 11.87 17 7.41c.54-.2 1.01.13.83.95l-1.97 9.28c-.15.66-.54.82-1.09.51l-3-2.21-1.45 1.39c-.16.16-.29.29-.6.29l.21-3.05 5.56-5.02c.24-.21-.05-.33-.37-.12L8.25 13.8l-2.96-.92c-.64-.2-.66-.64.14-.96Z" />
 		</svg>
 	);
 }
@@ -130,7 +130,7 @@ export function TelegramSettings() {
 				<SettingRow
 					icon={TelegramLogo as unknown as LucideIcon}
 					title={shown.username ? <span>{t('Telegram 机器人')} <span className="font-normal text-muted-foreground">@{shown.username}</span></span> : t('Telegram 机器人')}
-					about={t('在 Telegram 上收 RetainNote 的消息、和 AI 说话。用你自己在 @BotFather 建的机器人，只为你服务；token 只存在这台电脑上')}
+					about={t('通过 @BotFather 创建机器人。令牌仅存本机。')}
 					more={
 						<StateLine id="telegram-state" tone={stateTone(shown)} className="max-w-full">
 							{stateText(shown)}

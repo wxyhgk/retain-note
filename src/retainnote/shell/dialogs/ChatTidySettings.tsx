@@ -75,10 +75,10 @@ export function ChatTidySettings() {
 				{using}
 			</p>
 			<SettingsGroup>
-				<SettingRow id="chat-tidy-title" icon={Heading} title={t('自动起标题')} about={t('对话停下半小时后，起一个一眼能认出来的标题（像「HF 推导：SCF 收敛问题」）。你自己改过名字的不动；AI 起的你随时能改。')}>
+				<SettingRow id="chat-tidy-title" icon={Heading} title={t('自动起标题')} about={t('对话闲置半小时后生成，保留手动标题。')}>
 					<Switch checked={shown.title} aria-label={t('自动起标题')} onCheckedChange={(title) => change({ title })} />
 				</SettingRow>
-				<SettingRow id="chat-tidy-file" icon={FolderInput} title={t('自动归类')} about={t('同时放进最合适的文件夹，没有合适的就新建一个（一天最多几个）。直接放的标着「AI 放的」，一点就撤销；你自己放的从不挪。')}>
+				<SettingRow id="chat-tidy-file" icon={FolderInput} title={t('自动归类')} about={t('可撤销，保留手动归类。')}>
 					{shown.file && (
 						<NativeSelect id="chat-tidy-mode" size="sm" aria-label={t('归类时')} value={shown.mode} onChange={(event) => change({ mode: event.target.value as TidyShown['mode'] })}>
 							<NativeSelectOption value="move">{t('直接放')}</NativeSelectOption>
@@ -87,7 +87,7 @@ export function ChatTidySettings() {
 					)}
 					<Switch checked={shown.file} aria-label={t('自动归类')} onCheckedChange={(file) => change({ file })} />
 				</SettingRow>
-				<SettingRow id="chat-tidy-archive" icon={Archive} title={t('30 天没动自动归档')} about={t('每天一次，把 30 天没说过话的对话归档（置顶的、在置顶文件夹里的、你自己放的除外），能撤销。')}>
+				<SettingRow id="chat-tidy-archive" icon={Archive} title={t('30 天没动自动归档')} about={t('跳过置顶和手动归类的对话，可撤销。')}>
 					<Switch checked={shown.archive} aria-label={t('30 天没动自动归档')} onCheckedChange={(archive) => change({ archive })} />
 				</SettingRow>
 				<SettingRow
@@ -95,7 +95,7 @@ export function ChatTidySettings() {
 					title={t('现在整理所有对话')}
 					about={
 						<>
-							{t('把还没整理过的对话一个一个交给模型：起标题、归类（按上面的设置）。一个一个来，中间停一下；停下后再点会接着整理剩下的。')}
+							{t('按上面的选项处理剩余对话，可暂停。')}
 							<br />
 							{using}
 						</>

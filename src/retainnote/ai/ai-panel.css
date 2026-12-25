@@ -75,7 +75,7 @@ button.ai-assistant-channel:hover { background: var(--retainnote-hover); color: 
 .ai-skeleton-lines { box-sizing: border-box; display: flex; flex-direction: column; gap: var(--retainnote-sp-28); width: 100%; padding: var(--retainnote-sp-16) var(--retainnote-sp-16) var(--retainnote-sp-24); }
 .ai-pane.is-full .ai-skeleton-lines { width: min(100%, var(--ai-column)); margin-right: auto; margin-left: auto; }
 .ai-skeleton-turn { display: flex; flex-direction: column; gap: var(--retainnote-sp-10); }
-.ai-skeleton-said, .ai-skeleton-line { display: block; height: var(--retainnote-sp-12); border-radius: var(--retainnote-radius-pill); background: var(--retainnote-hover); animation: ai-skeleton-glow 1.4s ease-in-out infinite; }
+.ai-skeleton-said, .ai-skeleton-line { display: block; height: var(--retainnote-sp-12); border-radius: var(--retainnote-radius-pill); background: var(--retainnote-hover); animation: ai-skeleton-glow var(--retainnote-shimmer-period) ease-in-out infinite; }
 .ai-skeleton-said { align-self: flex-end; width: 38%; height: var(--retainnote-sp-34); margin-bottom: var(--retainnote-sp-6); border-radius: var(--retainnote-radius-lg); background: var(--retainnote-selected); }
 @keyframes ai-skeleton-glow { 50% { opacity: 0.55; } }
 @media (prefers-reduced-motion: reduce) {
@@ -138,7 +138,7 @@ button.ai-assistant-channel:hover { background: var(--retainnote-hover); color: 
    after a code block or a table still being written (data-sd-caret-hidden). */
 [data-host][data-streaming] > :last-child:not([data-sd-caret-hidden]) > :is(p, h1, h2, h3, h4, h5, h6, blockquote):last-child::after,
 [data-host][data-streaming] > :last-child:not([data-sd-caret-hidden]) > :is(ul, ol) > li:last-child::after,
-[data-host][data-streaming] > :is(p, h1, h2, h3, h4, h5, h6):last-child:not([data-sd-caret-hidden])::after { content: var(--streamdown-caret, ''); color: rgb(var(--gray)); font-size: 0.75em; animation: ai-caret 1s ease-in-out infinite; }
+[data-host][data-streaming] > :is(p, h1, h2, h3, h4, h5, h6):last-child:not([data-sd-caret-hidden])::after { content: var(--streamdown-caret, ''); color: rgb(var(--gray)); font-size: 0.75em; animation: ai-caret var(--retainnote-blink-period) ease-in-out infinite; }
 @keyframes ai-caret { 50% { opacity: 0.35; } }
 /* The new words fading in (streamdown/styles.css), and the dot's pulse: none when motion is to be kept down. */
 @media (prefers-reduced-motion: reduce) {
@@ -219,7 +219,7 @@ button.ai-assistant-channel:hover { background: var(--retainnote-hover); color: 
 .ai-subagent-mark svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
 .ai-subagent[data-status='completed'] .ai-subagent-mark { color: var(--success); }
 .ai-subagent[data-status='failed'] .ai-subagent-mark { color: var(--danger); }
-.ai-subagent[data-status='running'] .ai-subagent-mark::after { display: inline-block; width: var(--retainnote-sp-8); height: var(--retainnote-sp-8); border: 1.5px solid var(--retainnote-line); border-top-color: rgb(var(--gray-dark)); border-radius: 50%; animation: ai-spin 0.8s linear infinite; content: ''; }
+.ai-subagent[data-status='running'] .ai-subagent-mark::after { display: inline-block; width: var(--retainnote-sp-8); height: var(--retainnote-sp-8); border: 1.5px solid var(--retainnote-line); border-top-color: rgb(var(--gray-dark)); border-radius: 50%; animation: ai-spin var(--retainnote-spin-period) linear infinite; content: ''; }
 .ai-subagent-name { flex: none; max-width: 40%; overflow: hidden; color: rgb(var(--black)); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .ai-subagent-task { flex: 1; min-width: 0; overflow: hidden; color: rgb(var(--gray-dark)); text-overflow: ellipsis; white-space: nowrap; }
 .ai-subagent-facts { flex: none; margin-left: auto; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -351,7 +351,7 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .ai-sheet { flex: 1; min-height: 0; overflow: auto; padding: var(--retainnote-sp-12) var(--retainnote-sp-14) var(--retainnote-sp-16); }
 /* The card 设置 was opened at (openSettings(section, card): an error's 设置 › AI, the welcome's ways to connect, the search):
    a light blue edge and a soft glow round it a moment (the blue of blocks selected), then fading away slowly. */
-#settings-dialog [data-settings-card] { transition: box-shadow 900ms var(--retainnote-ease); }
+#settings-dialog [data-settings-card] { transition: box-shadow var(--retainnote-flash-short) var(--retainnote-ease); }
 /* A ring round it with room inside (6px of the card's colour first): what is at its edge (a heading) not against the ring. */
 #settings-dialog [data-settings-card].is-pointed { border-radius: var(--retainnote-radius-md); box-shadow: 0 0 0 var(--retainnote-sp-6) var(--retainnote-select), 0 0 0 var(--retainnote-sp-7) var(--retainnote-select-edge); transition-duration: var(--retainnote-dur); }
 /* 设置's headings sit in a row with an icon and ⓘ: not the blog's (global.css) half a line under them. */
@@ -404,15 +404,15 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .ai-user-selection > div { max-height: 4.5em; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
 
 /* The AI in the editor (inline-ai.ts): a box under what is asked about, like a menu. */
-.inline-ai { position: fixed; z-index: 60; box-sizing: border-box; padding: 7px; border-radius: var(--retainnote-radius-xl); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-pop); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-ui); }
+.inline-ai { position: fixed; z-index: 60; box-sizing: border-box; padding: var(--retainnote-sp-8); border-radius: var(--retainnote-radius-xl); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-pop); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-ui); }
 .inline-ai[hidden] { display: none; }
 .inline-ai { overflow: auto; overscroll-behavior: contain; }
 .writing-scopes, .writing-tools, .writing-pin, .writing-page, .writing-preset { display: flex; align-items: center; gap: 6px; }
 .writing-scopes, .writing-tools { flex-wrap: wrap; gap: 3px; }
-.shared-writing { width: min(680px, 90vw); padding: 20px; color: inherit; background: var(--surface); border: 1px solid var(--retainnote-line); border-radius: 12px; }
-.shared-writing::backdrop { background: rgb(0 0 0 / 25%); }
+.shared-writing { width: min(680px, 90vw); padding: 20px; color: inherit; background: var(--surface); border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-lg); }
+.shared-writing::backdrop { background: var(--retainnote-shade); }
 .shared-writing textarea { display: block; width: 100%; height: 50vh; padding: 10px; color: inherit; background: transparent; line-height: 1.6; border: 1px solid var(--retainnote-line); }
-.shared-writing button { margin: 12px 10px 0 0; padding: 6px 12px; border-radius: 6px; color: inherit; background: var(--surface-raised); cursor: pointer; }
+.shared-writing button { margin: 12px 10px 0 0; padding: 6px 12px; border-radius: var(--retainnote-radius-sm); color: inherit; background: var(--surface-raised); cursor: pointer; }
 .writing-tools { border-bottom: 1px solid var(--retainnote-line); padding: 4px 0; margin-bottom: 4px; }
 .writing-action { padding: 5px 8px; border: none; border-radius: var(--retainnote-radius-md); font: inherit; color: inherit; background: transparent; cursor: pointer; }
 .writing-action:disabled { opacity: .5; cursor: default; }
@@ -452,8 +452,8 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .ai-column-grip { position: absolute; top: 0; bottom: 0; display: flex; width: var(--retainnote-sp-14); align-items: center; justify-content: center; outline: none; cursor: col-resize; pointer-events: auto; touch-action: none; user-select: none; }
 .ai-column-grip[data-side="left"] { left: 0; translate: -50% 0; }
 .ai-column-grip[data-side="right"] { right: 0; translate: 50% 0; }
-.ai-column-grip::before { width: var(--retainnote-sp-3); height: var(--retainnote-sp-40); border-radius: var(--retainnote-radius-pill); background: rgb(var(--gray)); content: ''; opacity: 0; transform: scaleY(0.6); transition: opacity 200ms var(--retainnote-ease), transform 240ms var(--retainnote-ease), background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
-.ai-column-grip:hover::before { opacity: 0.5; transform: none; transition-delay: 90ms; }
+.ai-column-grip::before { width: var(--retainnote-sp-3); height: var(--retainnote-sp-40); border-radius: var(--retainnote-radius-pill); background: rgb(var(--gray)); content: ''; opacity: 0; transform: scaleY(0.6); transition: opacity var(--retainnote-dur) var(--retainnote-ease), transform var(--retainnote-dur-slow) var(--retainnote-ease), background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-column-grip:hover::before { opacity: 0.5; transform: none; transition-delay: var(--retainnote-reveal-delay); }
 .ai-column-grip:focus-visible::before { opacity: 0.6; transform: none; }
 .ai-column-grip[data-dragging]::before { background: rgb(var(--gray-dark)); opacity: 0.9; transform: scale(1.33, 1.08); transition-delay: 0ms; }
 @media (prefers-reduced-motion: reduce) { .ai-column-grip::before { transition: none; } }
@@ -624,17 +624,15 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 /* At the bottom right of the conversation: what was asked in it (Transcript.tsx AskedList), a round floating button as
    OpenChamber's floating surfaces (opaque: nothing blurred under it as words stream past). */
 .ai-corner { position: absolute; right: var(--retainnote-sp-20); bottom: var(--retainnote-sp-12); z-index: 3; display: flex; gap: var(--retainnote-sp-8); align-items: center; }
-.ai-asked-button { position: relative; display: grid; place-items: center; width: var(--retainnote-h-sm); height: var(--retainnote-h-sm); padding: 0; border: 1px solid rgba(var(--black), 0.06); border-radius: var(--retainnote-radius-pill); background: var(--surface-raised); box-shadow: 0 var(--retainnote-sp-2) var(--retainnote-sp-6) calc(var(--retainnote-sp-2) * -1) rgba(0, 0, 0, 0.1); color: rgb(var(--gray)); cursor: pointer; transition: color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-asked-button { position: relative; display: grid; place-items: center; width: var(--retainnote-h-sm); height: var(--retainnote-h-sm); padding: 0; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-pill); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-sm); color: rgb(var(--gray)); cursor: pointer; transition: color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-asked-button svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
 .ai-asked-button:hover, .ai-asked-button.is-open { color: rgb(var(--black)); }
 /* Away from the end (OpenChamber's ScrollToBottomButton): a pill over the column's foot, centred in it, its arrow in a
    28px circle's place, what the AI is doing beside it while it works (13px, quiet); a dot when something came. */
 .ai-latest-place { position: absolute; right: 0; bottom: var(--retainnote-sp-12); left: 0; z-index: 3; display: flex; justify-content: center; padding: 0 var(--retainnote-sp-16); pointer-events: none; }
 .ai-pane.is-full .ai-latest-place { box-sizing: border-box; width: min(100%, var(--ai-column)); margin: 0 auto; }
-.ai-latest-pill { display: inline-flex; max-width: 100%; border-radius: var(--retainnote-radius-pill); box-shadow: 0 var(--retainnote-sp-2) var(--retainnote-sp-6) calc(var(--retainnote-sp-2) * -1) rgba(0, 0, 0, 0.1); pointer-events: auto; }
-html[data-theme='dark'] .ai-latest-pill { box-shadow: 0 var(--retainnote-sp-2) var(--retainnote-sp-6) calc(var(--retainnote-sp-2) * -1) rgba(0, 0, 0, 0.35); }
-.ai-latest { position: relative; display: inline-flex; align-items: center; max-width: 100%; min-height: var(--retainnote-sp-28); padding: 0; border: 1px solid rgba(var(--black), 0.06); border-radius: var(--retainnote-radius-pill); background: var(--surface-raised); color: rgb(var(--gray)); font: inherit; text-align: start; cursor: pointer; transition: color var(--retainnote-dur-fast) var(--retainnote-ease); }
-html[data-theme='dark'] .ai-latest, html[data-theme='dark'] .ai-asked-button { border-color: rgba(255, 255, 255, 0.08); }
+.ai-latest-pill { display: inline-flex; max-width: 100%; border-radius: var(--retainnote-radius-pill); box-shadow: var(--retainnote-shadow-sm); pointer-events: auto; }
+.ai-latest { position: relative; display: inline-flex; align-items: center; max-width: 100%; min-height: var(--retainnote-sp-28); padding: 0; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-pill); background: var(--surface-raised); color: rgb(var(--gray)); font: inherit; text-align: start; cursor: pointer; transition: color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-latest:hover { color: rgb(var(--black)); }
 .ai-latest-arrow { display: flex; flex: none; align-items: center; justify-content: center; width: var(--retainnote-sp-26); height: var(--retainnote-sp-26); }
 .ai-latest-arrow svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); }
@@ -652,7 +650,7 @@ html[data-theme='dark'] .ai-latest, html[data-theme='dark'] .ai-asked-button { b
 .ai-asked-text { overflow: hidden; font-size: var(--retainnote-fs-body); text-overflow: ellipsis; white-space: nowrap; }
 .ai-asked-detail { overflow: hidden; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); text-overflow: ellipsis; white-space: nowrap; }
 .ai-asked-none { margin: 0; padding: var(--retainnote-sp-12) var(--retainnote-sp-16); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
-.ai-question.is-flashed { animation: ai-said-flash 1.5s ease-out; }
+.ai-question.is-flashed { animation: ai-said-flash var(--retainnote-flash) ease-out; }
 .ai-latest.is-fresh::after { content: ''; position: absolute; top: -1px; right: -1px; width: var(--retainnote-sp-8); height: var(--retainnote-sp-8); border-radius: var(--retainnote-radius-pill); background: rgb(var(--black)); }
 /* Where one is in a long conversation (OpenChamber's PromptNavigatorRail): at the top right (`inset-y-3 inset-e-3`, only
    its ticks and its list taking the pointer), five ticks at most, 1.5px by 12px, 3px apart, on a backing of the
@@ -673,9 +671,9 @@ html[data-theme='dark'] .ai-latest, html[data-theme='dark'] .ai-asked-button { b
 .ai-rail-filter, .ai-rail-empty { margin: 6px; padding: 6px 8px; font-size: var(--retainnote-fs-caption); }
 .ai-rail-filter { min-width: 0; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-sm); }
 .ai-rail-snippet { display: block; overflow: hidden; text-overflow: ellipsis; color: rgb(var(--gray)); }
-.ai-rail-mark mark { background: color-mix(in srgb, #f2bf31 28%, transparent); color: inherit; }
+.ai-rail-mark mark { background: color-mix(in srgb, var(--retainnote-annotation) 28%, transparent); color: inherit; }
 .ai-rail-mark.is-highlighted { box-shadow: inset 0 0 0 1px var(--retainnote-line); }
-.ai-user.is-flashed .ai-bubble { animation: ai-said-flash 1.5s ease-out; }
+.ai-user.is-flashed .ai-bubble { animation: ai-said-flash var(--retainnote-flash) ease-out; }
 @keyframes ai-said-flash { from { box-shadow: 0 0 0 var(--retainnote-sp-2) rgb(var(--gray-dark)); } to { box-shadow: 0 0 0 var(--retainnote-sp-2) transparent; } }
 
 
@@ -804,8 +802,7 @@ details.ai-compaction > summary:hover { color: var(--oc-tools-title, rgb(var(--g
 .ai-picker-foot-item > svg { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); margin-left: auto; color: rgb(var(--gray)); }
 /* In the AI panel's input (at the panel's foot): the preview over the formula, its arrow under it. */
 .ai-input.math-editor .milkdown .ProseMirror .pm-math-preview-body { top: auto; bottom: 1.25em; }
-.ai-input.math-editor .milkdown .ProseMirror .pm-math-preview-body::before { top: auto; bottom: calc(var(--retainnote-sp-6) * -1); border-width: var(--retainnote-sp-6) var(--retainnote-sp-6) 0; border-color: #1c1c1c transparent transparent; }
-html[data-theme='dark'] .ai-input.math-editor .milkdown .ProseMirror .pm-math-preview-body::before { border-color: #f3f3f3 transparent transparent; }
+.ai-input.math-editor .milkdown .ProseMirror .pm-math-preview-body::before { top: auto; bottom: calc(var(--retainnote-sp-6) * -1); border-width: var(--retainnote-sp-6) var(--retainnote-sp-6) 0; border-color: var(--retainnote-math-tip) transparent transparent; }
 
 /* The AI wants the author (it waits for leave, or is done) while its panel is out of sight: a dot on its tab (ai-chat.ts). */
 #side-tab-ai[data-attention] { position: relative; }
@@ -894,7 +891,7 @@ html[data-theme='dark'] .ai-input.math-editor .milkdown .ProseMirror .pm-math-pr
 .ai-digest-icon svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
 .ai-digest-icon:hover:not(:disabled) { background: var(--retainnote-hover); color: rgb(var(--gray-dark)); }
 .ai-digest-icon:disabled { opacity: 0.5; cursor: default; }
-.ai-digest-icon .is-spinning { animation: ai-spin 0.9s linear infinite; }
+.ai-digest-icon .is-spinning { animation: ai-spin var(--retainnote-spin-period) linear infinite; }
 .ai-digest-lines { margin: var(--retainnote-sp-2) 0 0; padding: 0; list-style: none; }
 .ai-digest.is-open .ai-digest-lines { max-height: 45vh; overflow-y: auto; overscroll-behavior: contain; }
 .ai-digest-line { display: grid; grid-template-columns: 42px minmax(0, 1fr); align-items: start; }
@@ -917,7 +914,7 @@ html[data-theme='dark'] .ai-input.math-editor .milkdown .ProseMirror .pm-math-pr
 .ai-digest-link:hover { color: rgb(var(--black)); text-decoration-color: currentColor; }
 .ai-digest-error { display: block; margin: var(--retainnote-sp-2) 0 0; color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); }
 /* Where a line of it is from, shown a moment. */
-.ai-answer.is-flashed { border-radius: var(--retainnote-radius-xs); animation: ai-answer-flash 1.6s var(--retainnote-ease-out); }
+.ai-answer.is-flashed { border-radius: var(--retainnote-radius-xs); animation: ai-answer-flash var(--retainnote-flash) var(--retainnote-ease-out); }
 @keyframes ai-answer-flash { from { background: rgba(var(--black), 0.07); box-shadow: 0 0 0 var(--retainnote-sp-6) rgba(var(--black), 0.07); } to { background: transparent; box-shadow: 0 0 0 var(--retainnote-sp-6) transparent; } }
 @media (prefers-reduced-motion: reduce) {
 	.ai-answer.is-flashed, .ai-digest-icon .is-spinning { animation: none; }
@@ -932,13 +929,13 @@ html[data-theme='dark'] .ai-input.math-editor .milkdown .ProseMirror .pm-math-pr
  */
 .ai-shimmer { position: relative; display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ai-shimmer-light { position: absolute; inset: 0; overflow: clip; pointer-events: none; user-select: none; }
-.ai-shimmer-window { position: absolute; inset: 0; overflow: hidden; color: rgb(var(--black)); -webkit-mask-image: var(--retainnote-shimmer-mask); mask-image: var(--retainnote-shimmer-mask); transform: translateX(-100%); animation: ai-shimmer-window 1.5s steps(48, end) 0.3s infinite; }
-.ai-shimmer-copy { display: block; width: 100%; height: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transform: translateX(100%); animation: ai-shimmer-copy 1.5s steps(48, end) 0.3s infinite; }
+.ai-shimmer-window { position: absolute; inset: 0; overflow: hidden; color: rgb(var(--black)); -webkit-mask-image: var(--retainnote-shimmer-mask); mask-image: var(--retainnote-shimmer-mask); transform: translateX(-100%); animation: ai-shimmer-window var(--retainnote-shimmer-period) steps(48, end) calc(2 * var(--retainnote-stagger)) infinite; }
+.ai-shimmer-copy { display: block; width: 100%; height: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transform: translateX(100%); animation: ai-shimmer-copy var(--retainnote-shimmer-period) steps(48, end) calc(2 * var(--retainnote-stagger)) infinite; }
 .ai-shimmer-copy::after { content: attr(data-text); }
 @keyframes ai-shimmer-window { 0% { transform: translateX(-100%); } 66.6667%, 100% { transform: translateX(100%); } }
 @keyframes ai-shimmer-copy { 0% { transform: translateX(100%); } 66.6667%, 100% { transform: translateX(-100%); } }
 /* Words drawn elsewhere than in React (a subagent's step, the inline AI's status): the same light, as their colour. */
-.ai-subagent-doing, .inline-ai.is-running .inline-ai-status { background: var(--retainnote-shimmer-ink) 100% 0 / 250% 100% no-repeat; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: ai-shimmer-sweep 1.5s steps(48, end) 0.3s infinite; }
+.ai-subagent-doing, .inline-ai.is-running .inline-ai-status { background: var(--retainnote-shimmer-ink) 100% 0 / 250% 100% no-repeat; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: ai-shimmer-sweep var(--retainnote-shimmer-period) steps(48, end) calc(2 * var(--retainnote-stagger)) infinite; }
 @keyframes ai-shimmer-sweep { 0% { background-position: 100% 0; } 66.6667%, 100% { background-position: 0 0; } }
 @media (prefers-reduced-motion: reduce) {
 	.ai-shimmer-light { display: none; }
@@ -991,7 +988,7 @@ html[data-theme='dark'] .ai-input.math-editor .milkdown .ProseMirror .pm-math-pr
 
 /* A long thing said, folded (Items.tsx UserText, after opencode): 8 lines, faded into 展开. */
 .ai-fold { display: contents; }
-.ai-fold[data-folded] .ai-bubble { max-height: var(--ai-fold-height); overflow: hidden; mask-image: linear-gradient(to bottom, #000 calc(100% - var(--retainnote-sp-36)), transparent); }
+.ai-fold[data-folded] .ai-bubble { max-height: var(--ai-fold-height); overflow: hidden; mask-image: linear-gradient(to bottom, currentColor calc(100% - var(--retainnote-sp-36)), transparent); }
 .ai-fold-toggle { display: inline-flex; align-items: center; gap: var(--retainnote-sp-2); height: var(--retainnote-h-xs); padding: 0 var(--retainnote-sp-2); border: 0; background: none; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; transition: color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-fold-toggle:hover { color: rgb(var(--gray-dark)); }
 .ai-fold-toggle svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); transition: transform var(--retainnote-dur-fast) var(--retainnote-ease); }
@@ -1039,8 +1036,7 @@ html[data-theme='dark'] .ai-input.math-editor .milkdown .ProseMirror .pm-math-pr
 /* At the end, while a turn goes on: OpenChamber's status pill (StatusRow.tsx: `inline-flex h-7 rounded-full ps-1.5
    pe-2`, an opaque floating surface; WorkingPlaceholder: its AI's logo, 13px quiet words). Its height kept after, empty. */
 .ai-running-clock { display: flex; align-items: center; box-sizing: border-box; height: var(--retainnote-sp-36); padding: var(--retainnote-sp-4) var(--retainnote-sp-16) var(--retainnote-sp-4); color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); }
-.ai-status-pill { display: inline-flex; align-items: center; gap: var(--retainnote-sp-6); max-width: 100%; height: var(--retainnote-sp-28); padding: 0 var(--retainnote-sp-8) 0 var(--retainnote-sp-6); border: 1px solid rgba(var(--black), 0.06); border-radius: var(--retainnote-radius-pill); background: var(--surface-raised); box-shadow: 0 var(--retainnote-sp-2) var(--retainnote-sp-6) calc(var(--retainnote-sp-2) * -1) rgba(0, 0, 0, 0.1); white-space: nowrap; }
-html[data-theme='dark'] .ai-status-pill { border-color: rgba(255, 255, 255, 0.08); box-shadow: 0 var(--retainnote-sp-2) var(--retainnote-sp-6) calc(var(--retainnote-sp-2) * -1) rgba(0, 0, 0, 0.35); }
+.ai-status-pill { display: inline-flex; align-items: center; gap: var(--retainnote-sp-6); max-width: 100%; height: var(--retainnote-sp-28); padding: 0 var(--retainnote-sp-8) 0 var(--retainnote-sp-6); border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-pill); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-sm); white-space: nowrap; }
 .agent-logo.ai-status-pill-logo { width: var(--retainnote-sp-16); height: var(--retainnote-sp-16); padding: 1.3px; }
 .ai-running-clock-words { min-width: 0; max-width: 100%; line-height: var(--retainnote-sp-16); }
 
@@ -1065,7 +1061,7 @@ html[data-theme='dark'] .ai-status-pill { border-color: rgba(255, 255, 255, 0.08
 .ai-answer-row > .ai-answer-details { flex: 0 1 auto; overflow: hidden; }
 .ai-answer-meta { min-width: 0; overflow: hidden; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); text-overflow: ellipsis; white-space: pre; }
 .ai-answer-sep { flex: none; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
-.ai-cache-drop { color: rgb(180 83 9); font-weight: 600; }
+.ai-cache-drop { color: var(--retainnote-attention); font-weight: 600; }
 .ai-usage-pill .ai-cache-drop { margin-right: 3px; }
 .ai-usage-panel .ai-cache-drop { margin: 6px 0; }
 .ai-message-actions button.ai-usage-pill { display: inline-flex; flex: none; width: auto; height: var(--retainnote-h-xs); margin: 0 calc(var(--retainnote-sp-4) * -1); padding: 0 var(--retainnote-sp-4); border-radius: var(--retainnote-radius-xs); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; }
@@ -1074,11 +1070,11 @@ html[data-theme='dark'] .ai-status-pill { border-color: rgba(255, 255, 255, 0.08
 .ai-message-actions button.ai-fold-pick { display: inline-flex; gap: var(--retainnote-sp-3); width: auto; margin-left: var(--retainnote-sp-6); padding: 0 var(--retainnote-sp-3) 0 var(--retainnote-sp-5); font-size: var(--retainnote-fs-caption); font-weight: 500; white-space: nowrap; }
 .ai-message-actions button.ai-fold-pick svg { width: var(--retainnote-sp-13); height: var(--retainnote-sp-13); }
 .ai-message-actions button.ai-fold-pick .ai-fold-pick-chevron { width: var(--retainnote-sp-12); height: var(--retainnote-sp-12); opacity: 0.7; }
-.ai-message-actions button.ai-fold-pick .ai-fold-pick-ai { width: var(--retainnote-sp-12); height: var(--retainnote-sp-12); color: var(--ai-fold-accent); }
-.ai-message-actions button.ai-fold-pick.is-folded { color: var(--ai-fold-accent); }
-.ai-message-actions button.ai-fold-pick.is-folded:hover { background: var(--ai-fold-accent-soft); color: var(--ai-fold-accent); }
+.ai-message-actions button.ai-fold-pick .ai-fold-pick-ai { width: var(--retainnote-sp-12); height: var(--retainnote-sp-12); color: var(--retainnote-focus); }
+.ai-message-actions button.ai-fold-pick.is-folded { color: var(--retainnote-focus); }
+.ai-message-actions button.ai-fold-pick.is-folded:hover { background: var(--retainnote-select); color: var(--retainnote-focus); }
 .ai-message-actions button.ai-fold-pick[data-state='open'] { background: var(--retainnote-selected); }
-.ai-message-actions button.ai-fold-pick.is-folded[data-state='open'] { background: var(--ai-fold-accent-soft); }
+.ai-message-actions button.ai-fold-pick.is-folded[data-state='open'] { background: var(--retainnote-select); }
 /* What the turn changed, at the row's end; its files open under the row. */
 .ai-message-actions button.ai-changes-head { display: inline-flex; width: auto; margin-left: var(--retainnote-sp-8); padding: 0 var(--retainnote-sp-4); font-size: var(--retainnote-fs-caption); white-space: nowrap; }
 .ai-changes.is-row { min-width: 0; }
@@ -1203,12 +1199,12 @@ li[data-kind="removed"] > .ai-plan-change-sign { color: var(--danger); }
 ::highlight(ai-find-current) { background-color: rgba(var(--black), 0.36); }
 
 /* A picture large (PictureViewer.tsx: yet-another-react-lightbox): how large it is, beside its buttons at the top right. */
-.ai-picture-zoom { align-self: center; padding: var(--retainnote-sp-2) var(--retainnote-sp-8); border-radius: var(--retainnote-radius-pill); background: rgba(0, 0, 0, 0.55); color: #fff; font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; }
+.ai-picture-zoom { align-self: center; padding: var(--retainnote-sp-2) var(--retainnote-sp-8); border-radius: var(--retainnote-radius-pill); background: var(--retainnote-media-label); color: var(--retainnote-paper); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; }
 .ai-answer-files { display: flex; flex-wrap: wrap; gap: var(--retainnote-sp-8); margin-block-start: var(--retainnote-sp-8); }
 .ai-download { display: flex; align-items: stretch; width: fit-content; max-width: 100%; min-width: 0; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); background: var(--retainnote-card); color: rgb(var(--gray-dark)); }
-.ai-download-main { display: flex; align-items: center; gap: var(--retainnote-sp-8); min-width: 0; padding: var(--retainnote-sp-8) var(--retainnote-sp-12); border: 0; border-radius: calc(var(--retainnote-radius-md) - 1px) 0 0 calc(var(--retainnote-radius-md) - 1px); background: none; color: inherit; font: inherit; text-align: left; }
+.ai-download-main { display: flex; align-items: center; gap: var(--retainnote-sp-8); min-width: 0; padding: var(--retainnote-sp-8) var(--retainnote-sp-12); border: 0; border-radius: calc(var(--retainnote-radius-md) - var(--retainnote-radius-pill)) 0 0 calc(var(--retainnote-radius-md) - var(--retainnote-radius-pill)); background: none; color: inherit; font: inherit; text-align: left; }
 button.ai-download-main { cursor: pointer; }
-.ai-download-action { display: grid; flex: none; place-items: center; width: var(--retainnote-h-md); border-inline-start: 1px solid var(--retainnote-line); border-radius: 0 calc(var(--retainnote-radius-md) - 1px) calc(var(--retainnote-radius-md) - 1px) 0; color: inherit; }
+.ai-download-action { display: grid; flex: none; place-items: center; width: var(--retainnote-h-md); border-inline-start: 1px solid var(--retainnote-line); border-radius: 0 calc(var(--retainnote-radius-md) - var(--retainnote-radius-pill)) calc(var(--retainnote-radius-md) - var(--retainnote-radius-pill)) 0; color: inherit; }
 button.ai-download-main:hover, .ai-download-action:hover { background: var(--retainnote-hover); color: rgb(var(--black)); }
 .ai-download :focus-visible { outline: var(--retainnote-sp-2) solid currentColor; outline-offset: calc(var(--retainnote-sp-2) * -1); }
 .ai-download svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); flex: none; }
@@ -1263,7 +1259,7 @@ html[data-theme='dark'] .agent-logo-dark + .agent-logo-light { display: none; }
 .ai-status-trouble { font-weight: 600; }
 
 /* Enter pressed in the input while a card waits above it (Composer.tsx): the card flashed, as a question gone to is. */
-.ai-permission.is-flashed { animation: ai-said-flash 1.5s ease-out; }
+.ai-permission.is-flashed { animation: ai-said-flash var(--retainnote-flash) ease-out; }
 @media (prefers-reduced-motion: reduce) {
 	.ai-permission.is-flashed { animation: none; }
 }
@@ -1323,23 +1319,23 @@ html[data-theme='dark'] .agent-logo-dark + .agent-logo-light { display: none; }
 .ai-glyph-dots { display: grid; grid-auto-flow: column; align-items: center; gap: 2px; }
 .ai-glyph-dots i { display: block; width: 3px; height: 3px; border-radius: 50%; background: currentColor; }
 .ai-glyph[data-glyph='code'] .ai-glyph-dots { grid-template-columns: repeat(2, 3px); grid-auto-flow: row; }
-.ai-glyph[data-glyph='default'] .ai-glyph-dots i { animation: aiGlyphPulse 1.3s ease-in-out infinite; }
-.ai-glyph[data-glyph='think'] .ai-glyph-dots i { animation: aiGlyphWave 1.15s ease-in-out infinite; }
-.ai-glyph[data-glyph='think'] .ai-glyph-dots i:nth-child(2) { animation-delay: 0.15s; }
-.ai-glyph[data-glyph='think'] .ai-glyph-dots i:nth-child(3) { animation-delay: 0.3s; }
-.ai-glyph[data-glyph='read'] .ai-glyph-dots i, .ai-glyph[data-glyph='search'] .ai-glyph-dots i { animation: aiGlyphMarch 1s ease-in-out infinite; }
-.ai-glyph[data-glyph='read'] .ai-glyph-dots i:nth-child(2), .ai-glyph[data-glyph='search'] .ai-glyph-dots i:nth-child(2) { animation-delay: 0.25s; }
-.ai-glyph[data-glyph='read'] .ai-glyph-dots i:nth-child(3), .ai-glyph[data-glyph='search'] .ai-glyph-dots i:nth-child(3) { animation-delay: 0.5s; }
+.ai-glyph[data-glyph='default'] .ai-glyph-dots i { animation: aiGlyphPulse var(--retainnote-pulse-period) ease-in-out infinite; }
+.ai-glyph[data-glyph='think'] .ai-glyph-dots i { animation: aiGlyphWave var(--retainnote-pulse-period) ease-in-out infinite; }
+.ai-glyph[data-glyph='think'] .ai-glyph-dots i:nth-child(2) { animation-delay: var(--retainnote-stagger); }
+.ai-glyph[data-glyph='think'] .ai-glyph-dots i:nth-child(3) { animation-delay: calc(2 * var(--retainnote-stagger)); }
+.ai-glyph[data-glyph='read'] .ai-glyph-dots i, .ai-glyph[data-glyph='search'] .ai-glyph-dots i { animation: aiGlyphMarch var(--retainnote-blink-period) ease-in-out infinite; }
+.ai-glyph[data-glyph='read'] .ai-glyph-dots i:nth-child(2), .ai-glyph[data-glyph='search'] .ai-glyph-dots i:nth-child(2) { animation-delay: calc(var(--retainnote-blink-period) * 0.25); }
+.ai-glyph[data-glyph='read'] .ai-glyph-dots i:nth-child(3), .ai-glyph[data-glyph='search'] .ai-glyph-dots i:nth-child(3) { animation-delay: calc(var(--retainnote-blink-period) * 0.5); }
 .ai-glyph[data-glyph='search'] .ai-glyph-dots i { animation-direction: reverse; }
-.ai-glyph[data-glyph='code'] .ai-glyph-dots i { animation: aiGlyphPulse 1.2s ease-in-out infinite; }
-.ai-glyph[data-glyph='code'] .ai-glyph-dots i:nth-child(2) { animation-delay: 0.25s; }
-.ai-glyph[data-glyph='code'] .ai-glyph-dots i:nth-child(3) { animation-delay: 0.5s; }
-.ai-glyph[data-glyph='code'] .ai-glyph-dots i:nth-child(4) { animation-delay: 0.75s; }
-.ai-glyph-quill { width: 13px; height: 13px; transform-origin: 25% 80%; animation: aiGlyphQuill 1.5s ease-in-out infinite; }
+.ai-glyph[data-glyph='code'] .ai-glyph-dots i { animation: aiGlyphPulse var(--retainnote-pulse-period) ease-in-out infinite; }
+.ai-glyph[data-glyph='code'] .ai-glyph-dots i:nth-child(2) { animation-delay: calc(var(--retainnote-blink-period) * 0.25); }
+.ai-glyph[data-glyph='code'] .ai-glyph-dots i:nth-child(3) { animation-delay: calc(var(--retainnote-blink-period) * 0.5); }
+.ai-glyph[data-glyph='code'] .ai-glyph-dots i:nth-child(4) { animation-delay: calc(var(--retainnote-blink-period) * 0.75); }
+.ai-glyph-quill { width: 13px; height: 13px; transform-origin: 25% 80%; animation: aiGlyphQuill var(--retainnote-shimmer-period) ease-in-out infinite; }
 .ai-glyph-target { position: relative; width: 13px; height: 13px; }
-.ai-glyph-target i { position: absolute; display: block; border: 1.5px solid currentColor; border-radius: 50%; animation: aiGlyphTarget 1.6s ease-in-out infinite; }
+.ai-glyph-target i { position: absolute; display: block; border: 1.5px solid currentColor; border-radius: 50%; animation: aiGlyphTarget var(--retainnote-shimmer-period) ease-in-out infinite; }
 .ai-glyph-target i:first-child { inset: 0; }
-.ai-glyph-target i:nth-child(2) { inset: 3.5px; animation-delay: 0.3s; }
+.ai-glyph-target i:nth-child(2) { inset: 3.5px; animation-delay: calc(2 * var(--retainnote-stagger)); }
 .ai-glyph-target b { position: absolute; inset: 5px; border-radius: 50%; background: currentColor; }
 @keyframes aiGlyphPulse { 0%, 100% { transform: scale(0.55); opacity: 0.45; } 50% { transform: scale(1); opacity: 1; } }
 @keyframes aiGlyphWave { 0%, 100% { transform: translateY(0); opacity: 0.5; } 35% { transform: translateY(-1.5px); opacity: 1; } }
@@ -1392,12 +1388,12 @@ html[data-theme='dark'] .agent-logo-dark + .agent-logo-light { display: none; }
 .activity-approval[data-decision='rejected'] svg { color: rgb(var(--gray)); }
 .activity-thumb { flex: none; width: var(--retainnote-sp-24); height: var(--retainnote-sp-18); border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-xs); object-fit: cover; }
 /* A running step's words: quiet, a light sweeping across them in the ink. */
-.activity-shimmer { background-image: linear-gradient(90deg, var(--oc-tools-description) 0%, var(--oc-tools-description) 40%, var(--activity-accent) 50%, var(--oc-tools-description) 60%, var(--oc-tools-description) 100%); background-size: 250% 100%; background-position: 100% 0; -webkit-background-clip: text; background-clip: text; color: transparent; animation: activity-shimmer 1.6s linear infinite; }
+.activity-shimmer { background-image: linear-gradient(90deg, var(--oc-tools-description) 0%, var(--oc-tools-description) 40%, var(--activity-accent) 50%, var(--oc-tools-description) 60%, var(--oc-tools-description) 100%); background-size: 250% 100%; background-position: 100% 0; -webkit-background-clip: text; background-clip: text; color: transparent; animation: activity-shimmer var(--retainnote-shimmer-period) linear infinite; }
 @keyframes activity-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
 .oc-busy-dots { display: inline-flex; color: var(--oc-tools-description); }
 /* The foot while the steps go on: OpenChamber's loader turning in the icons' column. */
 .activity-working { display: inline-flex; align-items: center; justify-content: center; width: var(--retainnote-sp-14); height: var(--retainnote-sp-20); color: var(--oc-tools-icon); }
-.activity-working > svg { width: var(--retainnote-sp-14); height: var(--retainnote-sp-14); animation: ai-spin 1s linear infinite; }
+.activity-working > svg { width: var(--retainnote-sp-14); height: var(--retainnote-sp-14); animation: ai-spin var(--retainnote-spin-period) linear infinite; }
 .activity-child .activity-working > svg { width: var(--retainnote-sp-13); height: var(--retainnote-sp-13); }
 .oc-busy-dots > .is-hidden { visibility: hidden; }
 
@@ -1426,9 +1422,9 @@ html[data-theme='dark'] .agent-logo-dark + .agent-logo-light { display: none; }
 .activity-box[data-tone='danger'] { border: 1px solid var(--oc-status-error-border); background: var(--oc-status-error-background); }
 .activity-box-head { display: flex; align-items: center; gap: var(--retainnote-sp-12); min-height: var(--retainnote-sp-28); padding: 0 var(--retainnote-sp-2); color: var(--oc-tools-description); font-size: var(--retainnote-fs-caption); }
 .activity-box-body { max-height: 288px; overflow: auto; }
-.activity-box-body[data-overflow='end'] { mask-image: linear-gradient(to bottom, #000 calc(100% - var(--retainnote-sp-24)), transparent); }
-.activity-box-body[data-overflow='start'] { mask-image: linear-gradient(to top, #000 calc(100% - var(--retainnote-sp-24)), transparent); }
-.activity-box-body[data-overflow='both'] { mask-image: linear-gradient(to bottom, transparent, #000 var(--retainnote-sp-24), #000 calc(100% - var(--retainnote-sp-24)), transparent); }
+.activity-box-body[data-overflow='end'] { mask-image: linear-gradient(to bottom, currentColor calc(100% - var(--retainnote-sp-24)), transparent); }
+.activity-box-body[data-overflow='start'] { mask-image: linear-gradient(to top, currentColor calc(100% - var(--retainnote-sp-24)), transparent); }
+.activity-box-body[data-overflow='both'] { mask-image: linear-gradient(to bottom, transparent, currentColor var(--retainnote-sp-24), currentColor calc(100% - var(--retainnote-sp-24)), transparent); }
 .activity-box-foot { display: flex; align-items: center; gap: var(--retainnote-sp-12); min-height: var(--retainnote-sp-24); padding: 0 var(--retainnote-sp-2); color: var(--oc-tools-description); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; }
 .activity-box[data-tone='danger'] :is(.activity-box-head, .activity-box-foot) { padding: 0 var(--retainnote-sp-12); border-top: 1px solid var(--oc-status-error-border); }
 .activity-box-foot-words { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1449,17 +1445,15 @@ html[data-theme='dark'] .agent-logo-dark + .agent-logo-light { display: none; }
 /* A command's colours (rows.tsx Printed, after Kettu's shell-block.tsx): red, green and yellow the theme's own, blue,
    magenta and cyan muted to read on white and on #191919 alike; bold at 600, dim the gray. Black and white are not
    kept (the page's ink is what reads in either theme), nor backgrounds. */
-:root { --ai-ansi-blue: rgb(35, 112, 196); --ai-ansi-magenta: rgb(157, 52, 160); --ai-ansi-cyan: rgb(15, 123, 138); }
-html[data-theme='dark'] { --ai-ansi-blue: rgb(110, 168, 236); --ai-ansi-magenta: rgb(214, 132, 214); --ai-ansi-cyan: rgb(90, 196, 206); }
 /* In this order: a colour over bold's ink and dim's gray. */
 .ai-ansi-bold { color: rgb(var(--black)); font-weight: 600; }
 .ai-ansi-dim { color: rgb(var(--gray)); }
 .ai-ansi-red { color: var(--danger); }
 .ai-ansi-green { color: var(--success); }
 .ai-ansi-yellow { color: var(--warning); }
-.ai-ansi-blue { color: var(--ai-ansi-blue); }
-.ai-ansi-magenta { color: var(--ai-ansi-magenta); }
-.ai-ansi-cyan { color: var(--ai-ansi-cyan); }
+.ai-ansi-blue { color: var(--retainnote-focus); }
+.ai-ansi-magenta { color: var(--retainnote-ansi-magenta); }
+.ai-ansi-cyan { color: var(--retainnote-ansi-cyan); }
 
 /* The foot: a line like a step's, a chevron up for its icon, which folds the list away. */
 .activity-foot { display: flex; align-items: center; gap: var(--retainnote-sp-6); width: fit-content; max-width: 100%; min-width: 0; padding: var(--retainnote-sp-4) var(--retainnote-sp-8) var(--retainnote-sp-4) 1px; border: 0; border-radius: var(--retainnote-radius-lg); background: none; color: var(--oc-tools-description); font: inherit; font-size: var(--retainnote-fs-ui); line-height: var(--retainnote-sp-20); text-align: start; cursor: pointer; }
@@ -1495,7 +1489,7 @@ button.activity-capsule-failed:hover { text-decoration: underline; }
 .activity-capsule-time { flex: none; color: var(--oc-tools-description); font-variant-numeric: tabular-nums; white-space: pre; }
 .activity-capsule-time.is-alone { margin-left: var(--retainnote-sp-6); }
 .activity-capsule-picture { flex: none; width: var(--retainnote-sp-24); height: var(--retainnote-sp-18); border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-xs); background: var(--surface); object-fit: cover; }
-.activity-item.is-flashed { border-radius: var(--retainnote-radius-lg); animation: ai-answer-flash 1.6s var(--retainnote-ease-out); }
+.activity-item.is-flashed { border-radius: var(--retainnote-radius-lg); animation: ai-answer-flash var(--retainnote-flash) var(--retainnote-ease-out); }
 @media (prefers-reduced-motion: reduce) {
 	.activity-item.is-flashed { animation: none; }
 	.activity-shimmer { animation: none; background: none; color: var(--oc-tools-description); }
@@ -1507,40 +1501,37 @@ button.activity-capsule-failed:hover { text-decoration: underline; }
    an answer that folds, its own bar of the five levels, a raised thumb under its level; how much of it is shown, AI 概括
    when a model wrote it (else AI 折得更准). A part of it opened in place: a faint line at its left, a faint ground. The
    level and AI 概括 in a quiet blue (the author's: not all gray), the rest gray; nothing under 12px. ===== */
-:root { --ai-fold-accent: rgb(35, 112, 196); --ai-fold-accent-soft: rgba(35, 131, 226, 0.1); --ai-fold-open: rgba(35, 131, 226, 0.045); --ai-fold-open-line: rgba(35, 131, 226, 0.35); }
-html[data-theme='dark'] { --ai-fold-accent: rgb(110, 168, 236); --ai-fold-accent-soft: rgba(110, 168, 236, 0.14); --ai-fold-open: rgba(110, 168, 236, 0.07); --ai-fold-open-line: rgba(110, 168, 236, 0.45); }
 .ai-fold-body { position: relative; }
 /* Folded, a part shows it opens (a click); opened, it closes. */
 .ai-fold-body[data-fold] [data-fold-key] { cursor: zoom-in; }
 .ai-fold-body[data-fold] [data-fold-key][data-fold-open] { cursor: zoom-out; }
-.ai-fold-body [data-fold-key][data-fold-open] { margin-left: calc(var(--retainnote-sp-8) * -1); padding-left: var(--retainnote-sp-8); border-radius: var(--retainnote-radius-xs); background: var(--ai-fold-open); box-shadow: inset var(--retainnote-sp-2) 0 0 var(--ai-fold-open-line); }
+.ai-fold-body [data-fold-key][data-fold-open] { margin-left: calc(var(--retainnote-sp-8) * -1); padding-left: var(--retainnote-sp-8); border-radius: var(--retainnote-radius-xs); background: color-mix(in srgb, var(--retainnote-focus) 6%, transparent); box-shadow: inset var(--retainnote-sp-2) 0 0 var(--retainnote-select-edge); }
 .ai-fold-ghost { z-index: 0; }
 .ai-fold-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--retainnote-sp-4) var(--retainnote-sp-8); margin-top: var(--retainnote-sp-4); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-weight: 400; line-height: var(--retainnote-sp-20); }
 .ai-fold-count { font-variant-numeric: tabular-nums; }
 /* The bar: a segmented control; its thumb moved by the position (its CSS var), a slide at rest, none while dragged. */
-.ai-fold-bar { position: relative; display: grid; flex: none; grid-template-columns: repeat(5, var(--retainnote-sp-24)); padding: var(--retainnote-sp-2); border-radius: var(--retainnote-radius-pill); background: var(--retainnote-fill); box-shadow: inset 0 1px var(--retainnote-sp-2) rgba(0, 0, 0, 0.06); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
-.ai-fold-bar:focus-visible { outline: var(--retainnote-sp-2) solid var(--ai-fold-accent-soft); outline-offset: 1px; }
+.ai-fold-bar { position: relative; display: grid; flex: none; grid-template-columns: repeat(5, var(--retainnote-sp-24)); padding: var(--retainnote-sp-2); border-radius: var(--retainnote-radius-pill); background: var(--retainnote-fill); box-shadow: inset 0 1px var(--retainnote-sp-2) var(--retainnote-hover); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.ai-fold-bar:focus-visible { outline: var(--retainnote-sp-2) solid var(--retainnote-select); outline-offset: 1px; }
 .ai-fold-bar.is-moving { cursor: grabbing; }
-.ai-fold-thumb { position: absolute; top: var(--retainnote-sp-2); bottom: var(--retainnote-sp-2); left: var(--retainnote-sp-2); width: var(--retainnote-sp-24); border-radius: var(--retainnote-radius-pill); background: var(--surface); box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 1px 1.5px rgba(0, 0, 0, 0.12), 0 var(--retainnote-sp-2) var(--retainnote-sp-6) rgba(0, 0, 0, 0.08); pointer-events: none; transform: translateX(calc((var(--fold-pos, 1) - 1) * var(--retainnote-sp-24))); transition: transform var(--retainnote-dur) var(--retainnote-ease); will-change: transform; }
+.ai-fold-thumb { position: absolute; top: var(--retainnote-sp-2); bottom: var(--retainnote-sp-2); left: var(--retainnote-sp-2); width: var(--retainnote-sp-24); border-radius: var(--retainnote-radius-pill); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-sm); pointer-events: none; transform: translateX(calc((var(--fold-pos, 1) - 1) * var(--retainnote-sp-24))); transition: transform var(--retainnote-dur) var(--retainnote-ease); will-change: transform; }
 .ai-fold-bar.is-moving .ai-fold-thumb { transition: none; scale: 0.96; }
-html[data-theme='dark'] .ai-fold-thumb { background: rgba(255, 255, 255, 0.14); }
 .ai-fold-stop { position: relative; z-index: 1; display: grid; place-items: center; height: var(--retainnote-sp-20); color: rgb(var(--gray)); transition: color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-fold-stop:hover { color: rgb(var(--gray-dark)); }
-.ai-fold-stop.is-on { color: var(--ai-fold-accent); }
+.ai-fold-stop.is-on { color: var(--retainnote-focus); }
 .ai-fold-stop svg { width: var(--retainnote-sp-13); height: var(--retainnote-sp-13); stroke-width: 2; }
-.ai-fold-tag { padding: 0 var(--retainnote-sp-6); border-radius: var(--retainnote-radius-pill); background: var(--ai-fold-accent-soft); color: var(--ai-fold-accent); }
-.ai-fold-wait { animation: ai-fold-wait 1.4s var(--retainnote-ease) infinite; }
+.ai-fold-tag { padding: 0 var(--retainnote-sp-6); border-radius: var(--retainnote-radius-pill); background: var(--retainnote-select); color: var(--retainnote-focus); }
+.ai-fold-wait { animation: ai-fold-wait var(--retainnote-shimmer-period) var(--retainnote-ease) infinite; }
 @keyframes ai-fold-wait { 50% { opacity: 0.45; } }
 .ai-unfold { padding: 0 var(--retainnote-sp-4); border: 0; border-radius: var(--retainnote-radius-xs); background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-weight: 500; cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-unfold:hover { background: var(--retainnote-hover); color: rgb(var(--black)); }
 /* AI 折得更准: a model asked to fold this one (its sparkle in the blue). */
 .ai-fold-better { display: inline-flex; align-items: center; gap: var(--retainnote-sp-3); }
-.ai-fold-better svg { width: var(--retainnote-sp-12); height: var(--retainnote-sp-12); color: var(--ai-fold-accent); stroke-width: var(--retainnote-icon-stroke); }
+.ai-fold-better svg { width: var(--retainnote-sp-12); height: var(--retainnote-sp-12); color: var(--retainnote-focus); stroke-width: var(--retainnote-icon-stroke); }
 /* Where a fold cut a part short (ai-streamdown.tsx foldMarks): a quiet ⋯ chip, not a … read as the AI trailing off;
    the part it ends opens clicked (in the blue as the pointer is on the part). Its ⋯ drawn here: not copied, not found. */
 .ai-fold-more { display: inline-block; min-width: var(--retainnote-sp-20); height: var(--retainnote-sp-15); margin-left: var(--retainnote-sp-4); padding: 0 var(--retainnote-sp-5); border-radius: var(--retainnote-radius-pill); background: var(--retainnote-fill); color: rgb(var(--gray)); font-size: var(--retainnote-sp-12); font-weight: 600; line-height: var(--retainnote-sp-14); text-align: center; text-indent: 0; vertical-align: 1px; cursor: zoom-in; user-select: none; -webkit-user-select: none; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease), color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-fold-more::before { content: '⋯'; }
-.ai-fold-body [data-fold-key]:hover .ai-fold-more { background: var(--ai-fold-accent-soft); color: var(--ai-fold-accent); }
+.ai-fold-body [data-fold-key]:hover .ai-fold-more { background: var(--retainnote-select); color: var(--retainnote-focus); }
 /* Its level's panel, over the row: the bar of the five levels, what this one shows, how much; AI 概括, AI 折得更准. */
 .ai-fold-panel { z-index: 60; display: grid; gap: var(--retainnote-sp-6); width: max-content; max-width: min(300px, var(--radix-popover-content-available-width)); padding: var(--retainnote-sp-8) var(--retainnote-sp-10); border-radius: var(--retainnote-radius-lg); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-pop); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 .ai-fold-panel .ai-fold-line { margin-top: 0; }
@@ -1558,8 +1549,8 @@ html[data-theme='dark'] .ai-fold-thumb { background: rgba(255, 255, 255, 0.14); 
 .ai-fold-choice { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .ai-fold-choice-name { font-weight: 500; }
 .ai-fold-choice-hint { color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
-.ai-fold-current { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); margin-top: var(--retainnote-sp-2); margin-left: auto; padding-left: 0; color: var(--ai-fold-accent); flex: none; }
-.ai-fold-menu-now.is-folded { color: var(--ai-fold-accent); font-weight: 500; }
+.ai-fold-current { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); margin-top: var(--retainnote-sp-2); margin-left: auto; padding-left: 0; color: var(--retainnote-focus); flex: none; }
+.ai-fold-menu-now.is-folded { color: var(--retainnote-focus); font-weight: 500; }
 .ai-fold-menu-now + svg { margin-left: var(--retainnote-sp-4) !important; }
 
 /*
@@ -1764,7 +1755,7 @@ select.ai-file-encoding { padding: var(--retainnote-sp-2) var(--retainnote-sp-4)
 .ai-agent-menu-hint { color: rgb(var(--gray)); font-weight: 400; }
 .ai-also-role { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr); align-items: center; gap: 8px; padding: 4px 8px; font-size: var(--retainnote-fs-caption); }
 .ai-also-role span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.ai-also-role input { min-width: 0; padding: 5px 7px; border: 1px solid rgb(var(--gray) / .35); border-radius: 6px; background: transparent; }
+.ai-also-role input { min-width: 0; padding: 5px 7px; border: 1px solid rgb(var(--gray) / .35); border-radius: var(--retainnote-radius-sm); background: transparent; }
 .ai-pick-row { display: flex; align-items: center; gap: var(--retainnote-sp-2); border-radius: var(--retainnote-radius-sm); }
 .ai-pick-row.is-also { background: color-mix(in srgb, var(--retainnote-selected) 60%, transparent); }
 .ai-menu .ai-pick-main { flex: 1 1 auto; min-width: 0; }
@@ -1811,7 +1802,7 @@ select.ai-file-encoding { padding: var(--retainnote-sp-2) var(--retainnote-sp-4)
 .ai-also-dot[data-state='failed'] { background: var(--danger); }
 .ai-also-dot[data-state='waiting'] { background: var(--warning); }
 .ai-also-dot[data-state='stopped'] { background: rgb(var(--gray-light)); }
-.ai-also-dot[data-state='writing'] { box-sizing: border-box; border: 1.5px solid var(--retainnote-line-strong); border-top-color: rgb(var(--gray-dark)); background: transparent; animation: ai-spin 0.8s linear infinite; }
+.ai-also-dot[data-state='writing'] { box-sizing: border-box; border: 1.5px solid var(--retainnote-line-strong); border-top-color: rgb(var(--gray-dark)); background: transparent; animation: ai-spin var(--retainnote-spin-period) linear infinite; }
 .ai-also-side, .ai-also-more { display: inline-flex; flex: none; align-items: center; gap: var(--retainnote-sp-4); height: var(--retainnote-sp-28); padding: 0 var(--retainnote-sp-8); border: 0; border-radius: var(--retainnote-radius-md); background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); font-weight: 500; cursor: pointer; }
 .ai-also-more { width: var(--retainnote-sp-28); padding: 0; justify-content: center; }
 .ai-also-side:hover:not(:disabled), .ai-also-more:hover, .ai-also-more[data-state='open'] { background: var(--retainnote-hover); color: rgb(var(--black)); }

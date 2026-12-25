@@ -128,7 +128,7 @@ export function BriefSettings() {
 		<div id="brief-settings" className="grid gap-4">
 			{brief && (
 				<SettingsGroup>
-					<SettingRow id="brief-on" icon={Newspaper} title={t('每天简报')} about={brief.model ? t('每天早上把昨天做了什么（AI 对话、计算）、今天要注意的（快到的日期、在等你的对话、定时任务）写成几句，你不在电脑前时发到手机上。只根据这些材料写，不编。用 {service} 的 {model}，很便宜。', { service: brief.model.service, model: brief.model.model }) : NO_MODEL()}>
+					<SettingRow id="brief-on" icon={Newspaper} title={t('每天简报')} about={brief.model ? t('用 {service} 的 {model} 汇总昨天的对话、计算和今日待办。', { service: brief.model.service, model: brief.model.model }) : NO_MODEL()}>
 						<Switch checked={brief.on} aria-label={t('每天简报')} onCheckedChange={(on) => changeBrief({ on })} />
 					</SettingRow>
 					<SettingRow icon={Clock} title={t('几点')}>
@@ -156,7 +156,7 @@ export function BriefSettings() {
 			{found && (
 				<section className="grid" data-settings-card="found" aria-label={t('论文推荐')}>
 					<SettingsGroup>
-						<SettingRow id="found-on" icon={Telescope} title={t('论文推荐')} about={found.model ? t('按你关心的方向（从记忆和最近改的笔记里总结，加上你自己加的）去 arXiv 找新论文，没看过的交给 {service} 的 {model} 挑出真正相关的几篇（最多 5 篇），每篇一句为什么和你有关，你不在电脑前时发到手机上。', { service: found.model.service, model: found.model.model }) : NO_MODEL()}>
+						<SettingRow id="found-on" icon={Telescope} title={t('论文推荐')} about={found.model ? t('用 {service} 的 {model} 按记忆、笔记和兴趣筛选论文，最多 5 篇。', { service: found.model.service, model: found.model.model }) : NO_MODEL()}>
 							<Switch checked={found.on} aria-label={t('论文推荐')} onCheckedChange={(on) => changeFound({ on })} />
 						</SettingRow>
 						<SettingRow icon={CalendarClock} title={t('多久一次')}>

@@ -9,8 +9,6 @@ import {
 	DialogContent,
 	DialogDescription,
 	DialogTitle,
-	appearance,
-	useStore,
 	AiGeneralCard,
 	GoOnCard,
 	useAgentsGeneral,
@@ -108,19 +106,6 @@ export function SettingsDialog({ section, plugins, models = null, why = '', done
 	const [active, setActive] = useState(0);
 	const saved = useRef<AiSettingsShown | null>(null);
 	const agentsState = useAgentsGeneral(models);
-	const { theme: themeNow, textSize } = useStore(appearance);
-	const themeLabel = themeNow === 'dark' ? t('暗色') : themeNow === 'light' ? t('亮色') : t('跟随系统');
-	const defaultAgentName = agentsState.agents?.agents.find((entry) => entry.id === (agentsState.agents?.panelDefault ?? 'pi'))?.name ?? agentsState.agents?.panelDefault ?? 'pi';
-	const localeNow = typeof document !== 'undefined' ? document.documentElement.lang : '';
-	const localeLabel = localeNow.startsWith('en') ? t('English') : localeNow.startsWith('zh') ? t('中文') : localeNow;
-	const pageSubs: Record<SettingsPage, string> = {
-		general: `${themeLabel} · ${textSize}px`,
-		ai: defaultAgentName,
-		auto: t('记忆 · 整理 · 简报'),
-		connect: t('QQ · Telegram · 其他设备'),
-		plugins: t('每个插件一个开关'),
-		upkeep: t('文件 · 存储 · 出错记录'),
-	};
 	const found = findCards(query);
 	const searching = Boolean(query.trim());
 	const close = () => {
@@ -217,7 +202,6 @@ export function SettingsDialog({ section, plugins, models = null, why = '', done
 						<div className="flex min-h-0 flex-1 flex-col gap-0.5 max-[720px]:flex-row max-[720px]:overflow-x-auto">
 							{PAGES.map((each) => {
 								const Icon = PAGE_ICONS[each];
-								const dot = each === 'general' || (each === 'ai' && agentsState.agents);
 								return (
 									<button
 										key={each}
@@ -225,7 +209,7 @@ export function SettingsDialog({ section, plugins, models = null, why = '', done
 										data-section={each}
 										aria-current={each === page ? 'page' : undefined}
 										className={cn(
-											'flex flex-none flex-col gap-0.5 rounded-sm px-2 py-1.5 text-left text-(length:--retainnote-fs-ui) text-foreground transition-colors duration-(--retainnote-dur-fast) hover:bg-(--retainnote-hover)',
+											'flex h-9 flex-none items-center rounded-md px-2 text-left text-(length:--retainnote-fs-ui) text-foreground transition-colors duration-(--retainnote-dur-fast) hover:bg-(--retainnote-hover)',
 											each === page && 'bg-accent font-medium text-accent-foreground hover:bg-accent',
 											// 诊断, not a setting: at the foot.
 											each === 'upkeep' && 'mt-auto max-[720px]:mt-0',
@@ -235,9 +219,7 @@ export function SettingsDialog({ section, plugins, models = null, why = '', done
 										<span className="flex items-center gap-2.5">
 											<Icon aria-hidden className={cn('size-(--retainnote-icon-md) flex-none text-muted-foreground', each === page && 'text-foreground')} />
 											{pageInfo(each).label}
-											{dot && <span aria-hidden className="ml-auto size-1.5 flex-none rounded-full bg-(--success)" />}
 										</span>
-										<span className="pl-[26px] text-(length:--retainnote-fs-caption) font-normal text-muted-foreground max-[720px]:hidden">{pageSubs[each]}</span>
 									</button>
 								);
 							})}
@@ -246,29 +228,14 @@ export function SettingsDialog({ section, plugins, models = null, why = '', done
 				</nav>
 				{/* The AI page is two columns of its own (ModelsSettings.tsx): given the width the others leave as margins. */}
 				<section id={`settings-page-${page}`} data-page={page} className={cn('min-h-0 overflow-y-auto pt-8 pb-10 max-[720px]:px-4 max-[720px]:pt-4', page === 'ai' ? 'px-6' : 'px-6 sm:px-12')}>
-					<div className={cn('mx-auto grid gap-6', page === 'ai' ? 'max-w-[720px]' : 'max-w-[560px]')}>
+					<div className={cn('mx-auto grid min-w-0 gap-6', page === 'ai' ? 'max-w-[720px]' : 'max-w-[560px]')}>
 						<div>
 							<div className="flex items-center gap-2 pr-6">
 								<PageIcon aria-hidden className="size-5 flex-none text-muted-foreground" />
 								<DialogTitle className="text-(length:--retainnote-fs-heading) font-semibold text-accent-foreground">{info.label}</DialogTitle>
 							</div>
-							<DialogDescription className="mt-1.5 pl-[30px] text-(length:--retainnote-fs-caption) text-muted-foreground">{info.description}</DialogDescription>
+							<DialogDescription className="sr-only">{info.description}</DialogDescription>
 						</div>
-						{page === 'general' && (
-							<div className="flex flex-wrap gap-2" aria-label={t('当前状态')}>
-								{[
-									{ k: t('外观'), v: themeLabel },
-									{ k: t('正文字号'), v: `${textSize}px` },
-									{ k: t('语言'), v: localeLabel },
-									{ k: t('新对话默认'), v: defaultAgentName },
-								].map((chip) => (
-									<span key={chip.k} className="inline-flex items-center gap-1.5 rounded-full border border-border bg-(--retainnote-card) px-3 py-1 text-(length:--retainnote-fs-caption) text-muted-foreground">
-										{chip.k}
-										<b className="font-medium text-foreground">{chip.v}</b>
-									</span>
-								))}
-							</div>
-						)}
 						<PointedCard value={pointed}>
 							{page === 'general' && <GeneralPage plugins={plugins} agents={agentsState} onCheap={() => goTo({ id: 'cheap-model', page: 'auto' })} />}
 							{page === 'ai' && (
@@ -318,46 +285,24 @@ export function SettingsDialog({ section, plugins, models = null, why = '', done
  */
 function GeneralPage({ plugins, onCheap, agents }: { plugins: PluginsHost | null; onCheap(): void; agents: AgentsGeneral }) {
 	return (
-		<div className="grid gap-8">
+		<div className="grid min-w-0 gap-6">
 			<SettingsCard id="locale">
 				<LocaleSettings />
 			</SettingsCard>
-			<SettingsCard id="theme" icon={cardIcon('theme')} title={t('外观')} about={t('亮色、暗色，或者跟着系统变（博客的页面也一样），和正文字号。存在这个浏览器里，马上生效')}>
+			<SettingsCard id="theme" icon={cardIcon('theme')} title={t('外观')}>
 				<ThemeSettings />
 			</SettingsCard>
-			<SettingsCard
-				id="editing"
-				icon={cardIcon('editing')}
-				title={t('编辑')}
-				about={
-					<>
-						{t('在页面里打字时的帮手：括号和引号自动配对、中英文之间自动加空格（存在这个浏览器里，马上生效）；和别的窗口、设备一起写同一页（实时协同，试验）')}
-						<br />
-						{ALWAYS_TYPED()}
-					</>
-				}
-			>
+			<SettingsCard id="editing" icon={cardIcon('editing')} title={t('编辑')} hint={ALWAYS_TYPED()}>
 				<EditingSettings />
 			</SettingsCard>
 			<AiGeneralCard state={agents} onCheap={onCheap} />
 			<Fold id="general-keys" label={t('快捷键')} cards={['shortcuts']}>
-				<SettingsCard id="shortcuts" icon={cardIcon('shortcuts')} title={t('快捷键')} about={t('RetainNote 里所有的快捷键（Mac 上 ⌘，别处 Ctrl），和插件给命令挂的键。不能自己改。')}>
+				<SettingsCard id="shortcuts" icon={cardIcon('shortcuts')} title={t('快捷键')} hint={t('含插件快捷键，目前只读。')}>
 					<ShortcutSettings commands={plugins?.commands?.() ?? []} />
 				</SettingsCard>
 			</Fold>
 			<Fold id="general-more" label={t('更多')} cards={['files', 'agents-go-on']}>
-				<SettingsCard
-					id="files"
-					icon={cardIcon('files')}
-					title={t('打开文件')}
-					about={
-						<>
-							{t('点页面里指向文件的链接（脚本、数据、PDF……）时怎么打开：在 RetainNote 里、用默认程序（比如 VS Code、预览）、在 Finder 中显示。存在这个浏览器里，改了马上生效')}
-							<br />
-							{IN_RETAINNOTE()}
-						</>
-					}
-				>
+				<SettingsCard id="files" icon={cardIcon('files')} title={t('打开文件')} hint={IN_RETAINNOTE()}>
 					<FileOpenSettings />
 				</SettingsCard>
 				<GoOnCard state={agents} />
@@ -372,17 +317,17 @@ function GeneralPage({ plugins, onCheap, agents }: { plugins: PluginsHost | null
  */
 function AutoPage({ onKey, onManageMemory }: { onKey(): void; onManageMemory(): void }) {
 	return (
-		<div className="grid gap-8">
-			<SettingsCard id="cheap-model" icon={cardIcon('cheap-model')} title={t('便宜的模型')} about={t('下面这些后台小活（记忆、对话整理、要点、简报、论文推荐、AI 面板欢迎页的建议）都问它。没有就都不做。')}>
+		<div className="grid min-w-0 gap-6">
+			<SettingsCard id="cheap-model" icon={cardIcon('cheap-model')} title={t('便宜的模型')} about={t('用于记忆、整理对话、简报和推荐。未配置时暂停。')}>
 				<CheapModelSettings onKey={onKey} />
 			</SettingsCard>
-			<SettingsCard id="ai-memory" icon={cardIcon('ai-memory')} title={t('记忆')} about={t('AI 跨对话记住的东西：你的偏好、项目做到哪、试出来的经验。只在这台电脑上。')}>
+			<SettingsCard id="ai-memory" icon={cardIcon('ai-memory')} title={t('记忆')} about={t('记忆保存在本机，可随时管理。')}>
 				<MemorySwitches onManage={onManageMemory} />
 			</SettingsCard>
-			<SettingsCard id="ai-chats" icon={cardIcon('ai-chats')} title={t('对话整理')} about={t('AI 面板的对话停下后，起个认得出的标题、放进合适的文件夹；30 天没动的归档。AI 做的都标着、能撤销，你自己改的名字和放的位置从不动。')}>
+			<SettingsCard id="ai-chats" icon={cardIcon('ai-chats')} title={t('对话整理')}>
 				<ChatTidySettings />
 			</SettingsCard>
-			<SettingsCard id="ai-brief" icon={cardIcon('ai-brief')} title={t('简报和论文推荐')} about={t('每天早上一份简报（昨天做了什么、今天要注意的），和按你关心的方向从 arXiv 找来的新论文；你不在电脑前时发到手机上。只根据你的对话、计算、记忆和笔记写。')}>
+			<SettingsCard id="ai-brief" icon={cardIcon('ai-brief')} title={t('简报和论文推荐')} about={t('离开电脑时，推送到已连接的手机。')}>
 				<BriefSettings />
 			</SettingsCard>
 		</div>
@@ -392,14 +337,14 @@ function AutoPage({ onKey, onManageMemory }: { onKey(): void; onManageMemory(): 
 /** 连接: QQ, Telegram and what is told there, other devices, Notion. */
 function ConnectPage() {
 	return (
-		<div className="grid gap-8">
-			<SettingsCard id="reach" icon={cardIcon('reach')} title={t('QQ、Telegram 和主动消息')} about={t('离开电脑时，计算跑完、AI 做完或在等你，RetainNote 发到你的 QQ 或 Telegram；在那里也能回它、和 AI 说话。')}>
+		<div className="grid min-w-0 gap-6">
+			<SettingsCard id="reach" icon={cardIcon('reach')} title={t('QQ、Telegram 和主动消息')}>
 				<ReachSettings />
 			</SettingsCard>
-			<SettingsCard id="remote" icon={cardIcon('remote')} title={t('其他设备访问')} about={t('让配对过的别的电脑（浏览器）或 iPad 经局域网或 Tailscale 用这台 Mac 上的 RetainNote：页面、AI、终端都在 Mac 上跑。默认关着')}>
+			<SettingsCard id="remote" icon={cardIcon('remote')} title={t('其他设备访问')}>
 				<RemoteSettings />
 			</SettingsCard>
-			<SettingsCard id="notion" icon={cardIcon('notion')} title="Notion" about={t('从 Notion 导入页面和数据库，把这里的页面发送到 Notion。用你自己建的 Notion 集成的密钥，只存在这台电脑上。')}>
+			<SettingsCard id="notion" icon={cardIcon('notion')} title="Notion" about={t('导入页面和数据库，或发送页面到 Notion。密钥仅存本机。')}>
 				<NotionSettings />
 			</SettingsCard>
 		</div>

@@ -104,18 +104,21 @@ export function createTerminalPane(pane: HTMLElement, host: TerminalHost = {}) {
 	let pending: { slug: string; lines: SourceLines } | { drivePath: string; text: boolean } | { command: string } | null = null;
 	let ready = false;
 
+	// xterm's canvas needs resolved colors, not CSS var() expressions.
+	const style = getComputedStyle(document.documentElement);
+	const ink = (name: string) => style.getPropertyValue('--retainnote-terminal-' + name).trim();
 	const terminal = new Terminal({
 		allowProposedApi: true, // xterm 6 row markers and search decorations
 		cursorBlink: true,
-		fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-		fontSize: 12,
+		fontFamily: style.getPropertyValue('--font-mono').trim(),
+		fontSize: Number.parseFloat(style.getPropertyValue('--retainnote-fs-caption')),
 		lineHeight: 1.2,
 		scrollback: 5000,
-		theme: { background: '#16181d', foreground: '#d7dae0', cursor: '#7ee2a8', selectionBackground: '#3a4250' },
+		theme: { background: ink('bg'), foreground: ink('fg'), cursor: ink('success'), selectionBackground: ink('selection') },
 	});
 	const fit = new FitAddon();
 	terminal.loadAddon(fit);
-	bindTerminalFind(pane, terminal);
+	bindTerminalFind(pane, terminal, ink('match'));
 	const clearCommands = bindTerminalCommands(pane, terminal);
 	let opened = false;
 

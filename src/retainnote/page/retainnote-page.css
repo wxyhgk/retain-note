@@ -2,7 +2,7 @@
  * The RetainNote's page itself (page/render.tsx draws it): its columns, the editor's panel, the right column, and what is
  * drawn in them that has no stylesheet of its own.
  */
-body.retainnote-body { height: 100vh; overflow: hidden; font-size: 16px; }
+body.retainnote-body { height: 100vh; overflow: hidden; font-size: var(--retainnote-fs-title); }
 .retainnote-shell {
 	--sidebar: var(--retainnote-sidebar-width);
 	--panel: var(--panel-width, var(--retainnote-panel-width));
@@ -27,9 +27,6 @@ body.retainnote-body { height: 100vh; overflow: hidden; font-size: 16px; }
 .workspace-main, .side-panel { grid-row: 2; }
 .article-sidebar { grid-row: 1 / -1; grid-column: 1; }
 .article-sidebar { display: flex; flex-direction: column; border-right: 1px solid transparent; background: var(--retainnote-sidebar); user-select: none; -webkit-user-select: none; }
-/* The left column's words a shade quieter than the page's, as Notion's sidebar (its open page's row the strong one). */
-.article-sidebar { --gray-dark: 95, 94, 91; }
-[data-theme='dark'] .article-sidebar { --gray-dark: 175, 175, 173; }
 .retainnote-shell.sidebar-collapsed .article-sidebar { opacity: 0; pointer-events: none; }
 .chat-view { display: flex; flex: 1; min-height: 0; flex-direction: column; background: var(--surface); }
 .chat-view[hidden] { display: none; }
@@ -45,7 +42,7 @@ body.retainnote-body { height: 100vh; overflow: hidden; font-size: 16px; }
 .chat-view[data-split][data-stacked]:not([hidden]) { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
 .chat-view[data-stacked] .chat-split-tabs { display: flex; gap: 4px; margin: 4px 12px; padding: 3px; border-radius: var(--retainnote-radius-md); background: var(--retainnote-hover); }
 .chat-split-tabs button { flex: 1; padding: 5px; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); cursor: pointer; font-size: var(--retainnote-fs-ui); }
-.chat-split-tabs button[aria-pressed='true'] { background: var(--surface); color: rgb(var(--gray-dark)); box-shadow: 0 1px 3px rgb(0 0 0 / 8%); }
+.chat-split-tabs button[aria-pressed='true'] { background: var(--surface); color: rgb(var(--gray-dark)); box-shadow: var(--retainnote-shadow-sm); }
 .chat-view[data-split][data-stacked] > :is(.ai-pane, .chat-split-frame) { grid-area: 2 / 1; }
 .chat-view[data-stacked] > .chat-split-edge, .chat-view[data-stacked][data-secondary] > .ai-pane, .chat-view[data-stacked]:not([data-secondary]) > .chat-split-frame { display: none; }
 .chat-view[data-split-drop] { position: relative; }
@@ -75,7 +72,7 @@ html.is-electron-mac .retainnote-bar :is(button, a, input, select, textarea, lab
 /* 全宽: the page as wide as the editor allows, as on the blog. */
 .editor-panel.is-wide .crepe-host .milkdown .ProseMirror { width: 100%; }
 .panel-label { display: none; }
-.panel-label { color: rgb(var(--gray)); font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.04em; }
+.panel-label { color: rgb(var(--gray)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); letter-spacing: 0.04em; }
 /* Chosen with ⌘ or ⇧ to move or delete together. */
 /* ⋯ on hover, over the badges at the end of the row. */
 /* The tree: each level 14px further in, the triangle that folds what is under a page left of it. */
@@ -119,7 +116,7 @@ html.is-electron-mac .retainnote-bar :is(button, a, input, select, textarea, lab
 .outline-marks i[data-current] { background: rgb(var(--gray-dark)); }
 .outline-rail:hover .outline-marks i:not([data-current]) { background: rgba(var(--gray), 0.5); }
 .panel-label > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#roundtrip-status { margin-left: 14px; color: rgb(var(--gray)); font-size: 9px; }
+#roundtrip-status { margin-left: 14px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 #roundtrip-status[data-state='changed'] { color: var(--danger); }
 #roundtrip-status[data-state='exact'] { color: rgb(var(--gray)); }
 .editor-scroll { position: relative; flex: 1; min-height: 0; overflow-y: auto; background: var(--surface); }
@@ -131,7 +128,7 @@ html.is-electron-mac .retainnote-bar :is(button, a, input, select, textarea, lab
 .review-bar button.review-accept { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; }
 /* ⌘K: a box near the top, as in Notion. */
 /* Where a search took the author to, for a moment. */
-.search-flash { position: absolute; z-index: 1; border-radius: var(--retainnote-radius-xs); pointer-events: none; animation: search-flash 1.6s ease-out forwards; }
+.search-flash { position: absolute; z-index: 1; border-radius: var(--retainnote-radius-xs); pointer-events: none; animation: search-flash var(--retainnote-flash) ease-out forwards; }
 @keyframes search-flash { from { background: rgba(var(--gray), 0.28); } to { background: transparent; } }
 .crepe-host { min-height: calc(100vh - 210px); background: transparent; }
 .crepe-host .milkdown {
@@ -176,8 +173,7 @@ html .milkdown .milkdown-table-block .selectedCell::after { background-color: va
 /* A key, as a keycap (ArcMD's, MIT): its face over its edge 1.5px below, outlined; inline code on a faint fill. The blog
    draws both so too (@blog/ui/global.css). */
 .crepe-host .milkdown .ProseMirror kbd { padding: 1px 3.5px; border: 1px solid rgba(var(--gray), 0.28); border-radius: var(--retainnote-radius-xs); background: var(--surface); box-shadow: 0 1.5px 0 rgba(var(--gray), 0.28); font: 0.85em ui-monospace, SFMono-Regular, Menlo, monospace; }
-.crepe-host .milkdown .ProseMirror :not(pre) > code { padding: 0.2em 0.4em; border-radius: var(--retainnote-radius-xs); background: rgba(var(--gray-dark), 0.06); color: #bf2e4a; }
-html[data-theme='dark'] .crepe-host .milkdown .ProseMirror :not(pre) > code { color: #ff8585; }
+.crepe-host .milkdown .ProseMirror :not(pre) > code { padding: 0.2em 0.4em; border-radius: var(--retainnote-radius-xs); background: rgba(var(--gray-dark), 0.06); color: var(--retainnote-inline-code); }
 /* A widget put first in the article (a drop cursor, a gap cursor): the heading after it is still the first, or the
    article jumps. */
 .crepe-host .milkdown .ProseMirror h1:first-child,
@@ -205,13 +201,12 @@ html[data-theme='dark'] .crepe-host .milkdown .ProseMirror :not(pre) > code { co
 /* A column's edge, pointed at: dragged to make it wider or narrower (the fork's table view), in the selection's blue. */
 .crepe-host .milkdown .milkdown-table-block .column-width-handle::after { background: var(--retainnote-select-edge); opacity: 1; }
 .crepe-host .milkdown .ProseMirror blockquote { box-sizing: border-box; padding: 2px 14px 2px 14px; border-left: 3px solid currentColor; }
-.crepe-host .milkdown .ProseMirror hr { border: 0; border-top: 1px solid #dedede; }
-html[data-theme='dark'] .crepe-host .milkdown .ProseMirror hr { border-top-color: rgba(255, 255, 255, 0.09); }
+.crepe-host .milkdown .ProseMirror hr { border: 0; border-top: 1px solid var(--retainnote-line-strong); }
 .crepe-host .milkdown .ProseMirror blockquote::before { content: none; }
 /* Code blocks as Notion's and thought-desk's: a gray ground with round corners, so where one begins and ends is seen;
    all of it is the code's (a click anywhere in it is in it), the language and 复制 laid over its top. The line being
    written is marked only while it is written in; selected whole, a ring. */
-.crepe-host .milkdown .milkdown-code-block { padding: 0; border-radius: 10px; background: var(--retainnote-card); }
+.crepe-host .milkdown .milkdown-code-block { padding: 0; border-radius: var(--retainnote-radius-lg); background: var(--retainnote-card); }
 .crepe-host .milkdown .milkdown-code-block :is(.cm-editor, .cm-gutters) { background: transparent; }
 .crepe-host .milkdown .milkdown-code-block .cm-scroller { padding: 30px 22px 12px; }
 .crepe-host .milkdown .milkdown-code-block .tools { position: absolute; z-index: 2; top: 4px; right: 4px; left: 4px; pointer-events: none; }
@@ -259,7 +254,7 @@ html[data-theme='dark'] .crepe-host .milkdown .ProseMirror hr { border-top-color
 .crepe-host .pm-figure .pm-figure-frame img { width: 100%; margin: 0; border-radius: var(--retainnote-radius-md); }
 .crepe-host .ProseMirror-focused .pm-figure.is-selected .pm-figure-frame img { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* Its width dragged at either edge (as Notion's): a bar on the picture, light on dark, seen when pointed at. */
-.crepe-host .pm-figure-handle { position: absolute; top: 50%; width: 6px; height: 48px; max-height: 50%; border: 1px solid rgb(255 255 255 / 85%); border-radius: var(--retainnote-radius-pill); background: rgb(0 0 0 / 55%); opacity: 0; transform: translateY(-50%); cursor: ew-resize; transition: opacity var(--retainnote-dur-fast); }
+.crepe-host .pm-figure-handle { position: absolute; top: 50%; width: 6px; height: 48px; max-height: 50%; border: 1px solid color-mix(in srgb, var(--retainnote-paper) 85%, transparent); border-radius: var(--retainnote-radius-pill); background: var(--retainnote-media-label); opacity: 0; transform: translateY(-50%); cursor: ew-resize; transition: opacity var(--retainnote-dur-fast); }
 .crepe-host .pm-figure-handle.is-left { left: 8px; }
 .crepe-host .pm-figure-handle.is-right { right: 8px; }
 .crepe-host .pm-figure:hover .pm-figure-handle, .crepe-host .pm-figure.is-selected .pm-figure-handle, .crepe-host .pm-figure.is-resizing .pm-figure-handle { opacity: 1; }
@@ -278,10 +273,10 @@ html[data-theme='dark'] .crepe-host .milkdown .ProseMirror hr { border-top-color
 .crepe-host .pm-figure-tool[aria-pressed='true'] { background: var(--retainnote-selected); color: rgb(var(--black)); }
 .crepe-host .pm-figure-tool[data-figure-tool='remove']:hover { color: var(--danger); }
 .crepe-host .pm-figure-tools-line { width: 1px; height: 16px; margin: 0 3px; background: var(--retainnote-line); }
-.crepe-host .pm-figure-badge { position: absolute; top: 8px; left: 8px; padding: 1px 7px; border-radius: var(--retainnote-radius-sm); background: rgb(0 0 0 / 60%); color: #fff; font-size: var(--retainnote-fs-caption); line-height: 20px; visibility: hidden; }
+.crepe-host .pm-figure-badge { position: absolute; top: 8px; left: 8px; padding: 1px 7px; border-radius: var(--retainnote-radius-sm); background: var(--retainnote-media-label); color: var(--retainnote-paper); font-size: var(--retainnote-fs-caption); line-height: 20px; visibility: hidden; }
 /* 看大图: the picture as large as the window holds it, on a dark ground; a click anywhere or Esc closes it. */
-.pm-figure-large { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 32px; background: rgb(0 0 0 / 82%); cursor: zoom-out; }
-.pm-figure-large img { max-width: 100%; max-height: 100%; border-radius: var(--retainnote-radius-md); object-fit: contain; box-shadow: 0 10px 40px rgb(0 0 0 / 40%); }
+.pm-figure-large { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 32px; background: var(--retainnote-media-backdrop); cursor: zoom-out; }
+.pm-figure-large img { max-width: 100%; max-height: 100%; border-radius: var(--retainnote-radius-md); object-fit: contain; box-shadow: var(--retainnote-media-shadow); }
 .crepe-host .pm-figure.is-resizing .pm-figure-badge { visibility: visible; }
 .crepe-host .pm-figure.is-resizing { cursor: ew-resize; user-select: none; }
 .crepe-host .pm-figure figcaption { display: flex; justify-content: center; align-items: baseline; }
@@ -304,7 +299,7 @@ html[data-theme='dark'] .crepe-host .milkdown .ProseMirror hr { border-top-color
 .crepe-host .milkdown .milkdown-slash-menu .menu-groups .menu-group h6 { color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); letter-spacing: 0.01em; }
 .crepe-host .milkdown .milkdown-slash-menu .menu-groups .menu-group li { border-radius: var(--retainnote-radius-sm); }
 .crepe-host .milkdown .milkdown-slash-menu .menu-groups .menu-group li.hover { background: var(--retainnote-selected); }
-.crepe-host .milkdown .milkdown-slash-menu .menu-item-icon { box-shadow: 0 0 0 0.5px var(--retainnote-line), 0 1px 2px rgba(0, 0, 0, 0.04); }
+.crepe-host .milkdown .milkdown-slash-menu .menu-item-icon { box-shadow: var(--retainnote-shadow-sm); }
 .crepe-host .milkdown .milkdown-slash-menu .menu-item-label { color: rgb(var(--black)); font-size: var(--retainnote-fs-body); }
 .crepe-host .milkdown .milkdown-slash-menu .menu-item-description { color: rgb(var(--gray)); font-size: var(--retainnote-fs-footnote); }
 .crepe-host .milkdown .milkdown-slash-menu .menu-item-hint { color: rgb(var(--gray)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); }
@@ -373,11 +368,11 @@ html[data-theme='dark'] .crepe-host .milkdown .ProseMirror hr { border-top-color
 .retainnote-shell.sidebar-collapsed .sidebar-resizer { display: none; }
 .sidebar-zone { display: none; position: fixed; z-index: 44; top: var(--workspace-bar-height); bottom: 0; left: 0; width: 12px; }
 .retainnote-shell.sidebar-collapsed .sidebar-zone { display: block; }
-.retainnote-shell.sidebar-collapsed.sidebar-peek .article-sidebar { position: fixed; z-index: 45; top: calc(var(--workspace-bar-height) + 4px); bottom: 12px; left: 0; width: var(--retainnote-sidebar-width); border-radius: 0 var(--retainnote-radius-lg) var(--retainnote-radius-lg) 0; box-shadow: var(--retainnote-shadow-modal); opacity: 1; pointer-events: auto; animation: sidebar-peek-in 0.18s cubic-bezier(0.16, 1, 0.3, 1); }
+.retainnote-shell.sidebar-collapsed.sidebar-peek .article-sidebar { position: fixed; z-index: 45; top: calc(var(--workspace-bar-height) + 4px); bottom: 12px; left: 0; width: var(--retainnote-sidebar-width); border-radius: 0 var(--retainnote-radius-lg) var(--retainnote-radius-lg) 0; box-shadow: var(--retainnote-shadow-modal); opacity: 1; pointer-events: auto; animation: sidebar-peek-in var(--retainnote-dur) cubic-bezier(0.16, 1, 0.3, 1); }
 /* Out of the grid while it lies over the page: the others kept in their columns, not moved up into its place. */
 .retainnote-shell.sidebar-peek > .workspace-main { grid-column: 2; grid-row: 2; }
 .retainnote-shell.sidebar-peek > .side-panel { grid-column: 3; grid-row: 2; }
-.retainnote-shell.sidebar-collapsed.sidebar-peek.sidebar-peek-out .article-sidebar { pointer-events: none; animation: sidebar-peek-out 0.16s ease-in forwards; }
+.retainnote-shell.sidebar-collapsed.sidebar-peek.sidebar-peek-out .article-sidebar { pointer-events: none; animation: sidebar-peek-out var(--retainnote-dur) ease-in forwards; }
 @keyframes sidebar-peek-in { from { opacity: 0; transform: translateX(-100%); } }
 @keyframes sidebar-peek-out { to { opacity: 0; transform: translateX(-100%); } }
 @media (prefers-reduced-motion: reduce) {
@@ -415,8 +410,7 @@ html[data-theme='dark'] .crepe-host .milkdown .ProseMirror hr { border-top-color
 .find-row button:hover, .find-row button[aria-pressed] { background: var(--retainnote-selected); color: rgb(var(--black)); }
 .find-count { min-width: 44px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); text-align: center; font-variant-numeric: tabular-nums; }
 .pm-find-match { border-radius: var(--retainnote-radius-xs); background: var(--retainnote-pressed); }
-.pm-find-match.is-current { background: rgba(0, 0, 0, 0.28); box-shadow: 0 0 0 1px rgb(var(--black)); }
-[data-theme='dark'] .pm-find-match.is-current { background: rgba(255, 255, 255, 0.32); }
+.pm-find-match.is-current { background: color-mix(in srgb, rgb(var(--black)) 28%, transparent); box-shadow: 0 0 0 1px rgb(var(--black)); }
 /* A file's earlier versions (file-history-view.ts): the list on the left, the one chosen beside it. */
 .block-sheet-body .file-history { display: grid; height: 100%; min-height: 0; grid-template-columns: 220px minmax(0, 1fr); }
 .file-history > .file-editor-note { grid-column: 1 / -1; }
@@ -469,7 +463,7 @@ html[data-theme='dark'] .crepe-host .milkdown .ProseMirror hr { border-top-color
 .task-tray .task-time { flex: none; color: rgb(var(--gray)); font-variant-numeric: tabular-nums; }
 .task-tray .task-foot { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
 .task-tray .task-state { flex: 1; min-width: 0; color: rgb(var(--gray)); overflow-wrap: anywhere; }
-.task-tray .task-item[data-state='running'] .task-state::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: currentColor; vertical-align: 1px; animation: task-pulse 1.2s ease-in-out infinite; }
+.task-tray .task-item[data-state='running'] .task-state::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: currentColor; vertical-align: 1px; animation: task-pulse var(--retainnote-pulse-period) ease-in-out infinite; }
 .task-tray .task-item[data-state='failed'] .task-state { color: var(--danger); }
 .task-tray .task-foot button { flex: none; height: 22px; padding: 0 8px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-sm); background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .task-tray .task-log { max-height: 220px; margin: 8px 0 0; padding: 7px 8px; overflow: auto; border-radius: var(--retainnote-radius-md); background: var(--retainnote-card); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -498,7 +492,7 @@ html[data-theme='dark'] .crepe-host .milkdown .ProseMirror hr { border-top-color
 .app-card { position: relative; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-lg); background: var(--surface); transition: border-color var(--retainnote-dur-fast); }
 .app-card:hover { border-color: var(--retainnote-line-strong); }
 .app-card-open { display: grid; grid-template-rows: auto auto 1fr auto; gap: 4px; width: 100%; height: 100%; min-height: 150px; padding: 16px 16px 14px; border: 0; border-radius: inherit; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.app-card-icon { margin-bottom: 6px; font-size: 26px; line-height: 1; }
+.app-card-icon { margin-bottom: 6px; font-size: var(--retainnote-sp-24); line-height: 1; }
 .app-card-name { padding-right: 28px; font-size: var(--retainnote-fs-title); }
 .app-card-description { display: -webkit-box; overflow: hidden; color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); line-height: 1.55; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .app-card-description.is-error { color: var(--danger); }
@@ -519,7 +513,7 @@ html[data-theme='dark'] .crepe-host .milkdown .ProseMirror hr { border-top-color
 .mini-app-window.is-side .mini-app-grip { display: none; }
 .own-pane { display: flex; flex-direction: column; }
 .mini-app-bar button.mini-app-back { width: auto; padding: 0 8px; font-size: var(--retainnote-fs-ui); }
-.mini-app-window { position: absolute; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; border: 1px solid transparent; border-radius: 10px; background: var(--surface); box-shadow: var(--retainnote-shadow-modal); pointer-events: auto; }
+.mini-app-window { position: absolute; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; border: 1px solid transparent; border-radius: var(--retainnote-radius-lg); background: var(--surface); box-shadow: var(--retainnote-shadow-modal); pointer-events: auto; }
 .mini-app-bar { display: flex; flex: none; gap: 4px; align-items: center; height: 32px; padding: 0 6px 0 12px; border-bottom: 1px solid var(--retainnote-line); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); cursor: grab; user-select: none; touch-action: none; }
 .mini-app-bar:active { cursor: grabbing; }
 .mini-app-title { flex: 1; min-width: 0; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
@@ -545,9 +539,9 @@ html[data-theme='dark'] .crepe-host .milkdown .ProseMirror hr { border-top-color
  * of their own above it, not over the app's menus), and under it which app draws it, what opens it in a window, asks
  * the AI to change it, and says it went wrong.
  */
-.app-block { position: relative; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; margin-top: 30px; overflow: hidden; border: 1px solid var(--retainnote-line); border-radius: 10px; background: var(--surface); }
+.app-block { position: relative; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; margin-top: 30px; overflow: hidden; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-lg); background: var(--surface); }
 .app-block:has(> .app-block-frame) { gap: 0; }
-.app-block-frame { width: 100%; min-height: 0; flex: 1; border: 0; background: var(--surface); color-scheme: light dark; opacity: 0; transition: opacity 120ms var(--retainnote-ease-out); }
+.app-block-frame { width: 100%; min-height: 0; flex: 1; border: 0; background: var(--surface); color-scheme: light dark; opacity: 0; transition: opacity var(--retainnote-dur-fast) var(--retainnote-ease-out); }
 .app-block-frame.is-loaded { opacity: 1; }
 .app-block-note { margin: 0; color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); }
 .app-block > button, .app-block-bar button { padding: 1px 8px; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; }
@@ -556,7 +550,7 @@ html[data-theme='dark'] .crepe-host .milkdown .ProseMirror hr { border-top-color
 .app-block-bar { display: flex; flex: none; gap: 2px; align-items: center; box-sizing: border-box; width: 100%; height: 26px; padding: 0 6px 0 10px; border-top: 1px solid var(--retainnote-line); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 .app-block-by { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .app-block-bar button.app-block-errors { color: var(--danger); }
-.mini-app-frame { flex: 1; width: 100%; min-height: 0; border: 0; background: var(--surface); color-scheme: light dark; opacity: 0; transition: opacity 120ms var(--retainnote-ease-out); }
+.mini-app-frame { flex: 1; width: 100%; min-height: 0; border: 0; background: var(--surface); color-scheme: light dark; opacity: 0; transition: opacity var(--retainnote-dur-fast) var(--retainnote-ease-out); }
 .mini-app-frame.is-loaded { opacity: 1; }
 /* Edges and corners to size it from: thin strips over the frame; the corner below right is marked. */
 .mini-app-grip { position: absolute; z-index: 1; touch-action: none; }
@@ -580,14 +574,14 @@ html[data-theme='dark'] .crepe-host .milkdown .ProseMirror hr { border-top-color
 .cwd-switch button { height: 24px; padding: 0 10px; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; }
 .cwd-switch button[aria-checked='true'] { background: var(--surface); color: rgb(var(--gray-dark)); box-shadow: var(--retainnote-shadow-sm); }
 .cwd-switch button:disabled { opacity: 0.45; cursor: default; }
-.terminal-screen { flex: 1; min-height: 0; padding: 8px 4px 4px 10px; overflow: hidden; background: #16181d; }
+.terminal-screen { flex: 1; min-height: 0; padding: 8px 4px 4px 10px; overflow: hidden; background: var(--retainnote-terminal-bg); }
 .terminal-screen .xterm { height: 100%; }
 #terminal-commands:not([hidden]) { display: inline-flex; }
 .terminal-command-mark { pointer-events: none; }
-.terminal-command-mark::before { content: ''; position: absolute; left: -7px; top: 15%; height: 70%; width: 3px; border-radius: 2px; background: #9fa6b4; }
-.terminal-command-mark[data-exit="success"]::before { background: #7ee2a8; }
-.terminal-command-mark[data-exit="failure"]::before { background: #ff867d; }
-.terminal-command-mark[data-current]::before { outline: 1px solid #fff; }
+.terminal-command-mark::before { content: ''; position: absolute; left: -7px; top: 15%; height: 70%; width: 3px; border-radius: var(--retainnote-radius-mark); background: var(--retainnote-terminal-mark); }
+.terminal-command-mark[data-exit="success"]::before { background: var(--retainnote-terminal-success); }
+.terminal-command-mark[data-exit="failure"]::before { background: var(--retainnote-terminal-error); }
+.terminal-command-mark[data-current]::before { outline: 1px solid var(--retainnote-paper); }
 .terminal-find:not([hidden]) { display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-top: 1px solid var(--retainnote-line); }
 .terminal-find input { flex: 1; min-width: 0; padding: 4px 7px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-sm); background: var(--surface); color: inherit; font: inherit; }
 .terminal-find output { color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; }
@@ -596,7 +590,7 @@ html[data-theme='dark'] .crepe-host .milkdown .ProseMirror hr { border-top-color
 .terminal-find button:hover { background: var(--retainnote-hover); }
 .terminal-find button:disabled { opacity: .35; cursor: default; }
 .terminal-find svg { width: 15px; height: 15px; }
-.terminal-screen .xterm-viewport { background: #16181d !important; }
+.terminal-screen .xterm-viewport { background: var(--retainnote-terminal-bg) !important; }
 @media (max-width: 1100px) {
 	.retainnote-shell { --sidebar: 220px; grid-template-columns: var(--sidebar) minmax(0, 1fr); }
 	/* Dragged wider or narrower (shell/sidebar-edge.ts): as wide as it was left here too. */
@@ -644,7 +638,7 @@ html[data-theme='dark'] .crepe-host .milkdown .ProseMirror hr { border-top-color
 .merge-sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
 .merge-side { min-width: 0; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-lg); overflow: hidden; }
 .merge-side-name { padding: 4px 10px; border-bottom: 1px solid var(--retainnote-line); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-weight: 600; }
-.merge-text { max-height: 220px; padding: 8px 10px; overflow: auto; font-size: 14px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.merge-text { max-height: 220px; padding: 8px 10px; overflow: auto; font-size: var(--retainnote-fs-body); line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
 .merge-text mark { border-radius: var(--retainnote-radius-xs); background: color-mix(in srgb, rgb(var(--black)) 14%, transparent); color: inherit; font-weight: 600; }
 .merge-mine .merge-text mark { text-decoration: underline; text-decoration-color: rgb(var(--gray)); text-underline-offset: 3px; }
 .merge-empty { color: rgb(var(--gray)); font-style: italic; }
@@ -653,7 +647,7 @@ html[data-theme='dark'] .crepe-host .milkdown .ProseMirror hr { border-top-color
 .merge-conflict[data-choice] .merge-side { opacity: 0.55; }
 .merge-conflict[data-choice='mine'] .merge-mine, .merge-conflict[data-choice='theirs'] .merge-theirs, .merge-conflict[data-choice='both'] .merge-side { opacity: 1; }
 /* Where an AI's citation took the author to (pages/block-flash.ts): longer, as the lines are looked for in it. */
-.search-flash.cite-flash { animation-duration: 2.4s; }
+.search-flash.cite-flash { animation-duration: var(--retainnote-flash-long); }
 
 /* A link to a page pointed at (editor/link-preview.ts): the page's title and first words, above the link; only a glance. */
 .link-glance { position: fixed; z-index: 60; width: max-content; max-width: 320px; padding: 8px 10px; border-radius: var(--retainnote-radius-lg); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-pop); color: rgb(var(--black)); font-size: var(--retainnote-fs-ui); line-height: 1.5; pointer-events: none; }
@@ -662,6 +656,6 @@ html[data-theme='dark'] .crepe-host .milkdown .ProseMirror hr { border-top-color
 
 /* ---- After t3code (MIT; THIRD_PARTY_NOTICES.md): the terminal's 问 AI on lines selected (terminal.ts) ---- */
 .terminal-screen { position: relative; }
-.terminal-ask { position: absolute; right: 16px; z-index: 5; height: 24px; padding: 0 10px; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: var(--retainnote-radius-sm); background: #2a2e36; color: #e6e8ec; font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); }
-.terminal-ask:hover { background: #3a3f49; }
+.terminal-ask { position: absolute; right: var(--retainnote-sp-16); z-index: 5; height: var(--retainnote-h-xs); padding: 0 var(--retainnote-sp-12); border: 1px solid color-mix(in srgb, var(--retainnote-paper) 25%, transparent); border-radius: var(--retainnote-radius-sm); background: var(--retainnote-terminal-action); color: var(--retainnote-terminal-fg); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; box-shadow: var(--retainnote-shadow-pop); }
+.terminal-ask:hover { background: var(--retainnote-terminal-hover); }
 .terminal-ask[hidden] { display: none; }

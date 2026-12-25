@@ -52,12 +52,12 @@ export const DESIGN_TOKENS: readonly DesignToken[] = [
 	token('font-text', '--font-text', 'font', 'var(--font-atkinson), -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC", sans-serif', t('正文字体')),
 	token('font-mono', '--font-mono', 'font', 'ui-monospace, SFMono-Regular, Menlo, monospace', t('等宽字体（代码、路径）')),
 	// The RetainNote (src/retainnote/tokens.css).
-	token('editor-width', '--retainnote-editor-width', 'length', '926px', t('正文区宽度')),
+	token('editor-width', '--retainnote-editor-width', 'length', '912px', t('正文区宽度')),
 	token('editor-padding', '--retainnote-editor-padding', 'length', '96px', t('正文左右留白')),
 	token('editor-font-size', '--retainnote-editor-font-size', 'length', '16px', t('正文字号')),
 	token('editor-line-height', '--retainnote-editor-line-height', 'number', '1.72', t('正文行高')),
-	token('title-size', '--retainnote-title-size', 'length', 'clamp(32px, 3.2vw, 44px)', t('标题字号')),
-	token('sidebar-width', '--retainnote-sidebar-width', 'length', '250px', t('左栏宽度')),
+	token('title-size', '--retainnote-title-size', 'length', '40px', t('标题字号')),
+	token('sidebar-width', '--retainnote-sidebar-width', 'length', '240px', t('左栏宽度')),
 	token('panel-width', '--retainnote-panel-width', 'length', '340px', t('右栏宽度（拖动过就按拖动的）')),
 ];
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Globe, MonitorSmartphone, Network, QrCode, ShieldCheck, Tablet, Wifi } from 'lucide-react';
-import { renderSVG } from 'uqr';
+import { PairingCode } from './PairingCode';
 
 import { t } from '@blog/i18n/index.mjs';
 import { Button } from '@retainnote/ui/button';
@@ -19,7 +19,7 @@ const when = (time: number) => new Date(time).toLocaleString(undefined, { month:
  */
 export function RemoteSettings() {
 	const [shown, setShown] = useState<RemoteShown | null>(null);
-	const [pairing, setPairing] = useState<{ code: string; expires: number; svg: string } | null>(null);
+	const [pairing, setPairing] = useState<{ code: string; expires: number; value: string } | null>(null);
 	const [now, setNow] = useState(Date.now());
 	const [status, setStatus] = useState({ text: '', error: false });
 	const paired = useRef(0);
@@ -68,8 +68,7 @@ export function RemoteSettings() {
 		try {
 			const { code, expires, pairing: told } = await remotePairing();
 			paired.current = shown?.devices.length ?? 0;
-			// Black on white whatever the theme: a camera reads it so.
-			setPairing({ code, expires, svg: renderSVG(told, { ecc: 'M', pixelSize: 5, border: 2, whiteColor: '#fff', blackColor: '#000' }) });
+			setPairing({ code, expires, value: told });
 			setNow(Date.now());
 			say('');
 		} catch (error) {
@@ -82,7 +81,7 @@ export function RemoteSettings() {
 	return (
 		<div className="grid gap-3">
 			<SettingsGroup>
-				<SettingRow icon={MonitorSmartphone} title={t('允许别的设备访问')} about={t('允许别的设备访问这台 Mac 上的 RetainNote：经局域网或 Tailscale；只有配对过的设备能进，传的东西都加密')}>
+				<SettingRow icon={MonitorSmartphone} title={t('允许别的设备访问')} about={t('仅允许已配对设备通过局域网或 Tailscale 加密访问本机的笔记、AI 和终端。')}>
 					<Switch id="remote-enabled" aria-label={t('允许别的设备访问这台 Mac 上的 RetainNote')} checked={shown.enabled && shown.running} onCheckedChange={(on) => void turn(on)} />
 				</SettingRow>
 				{shown.running && (
@@ -120,7 +119,7 @@ export function RemoteSettings() {
 				<>
 					{pairing ? (
 						<div id="remote-pairing" className="grid justify-items-center gap-2 rounded-lg border border-border p-4">
-							<div className="remote-qr size-[208px] rounded-xs bg-white p-1 [&>svg]:size-full" dangerouslySetInnerHTML={{ __html: pairing.svg }} />
+							<PairingCode className="remote-qr" value={pairing.value} label={t('设备配对二维码')} />
 							<span className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('iPad 用 RetainNote 的 App 扫这个码；浏览器里输入：')}</span>
 							<span id="remote-code" className="font-mono text-(length:--retainnote-fs-title) tracking-[0.2em] text-foreground">{pairing.code}</span>
 							<span className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('{seconds} 秒后失效，只能用一次', { seconds: left })}</span>

@@ -78,7 +78,7 @@ export function ThinkingWindow({ text }: { text: string }) {
 		const frame = requestAnimationFrame(() => setShown(true));
 		return () => cancelAnimationFrame(frame);
 	}, []);
-	const mask = overflowing ? `linear-gradient(to bottom, transparent 0, #000 ${FADE_SIZE}px, #000 calc(100% - ${FADE_SIZE}px), transparent 100%)` : undefined;
+	const mask = overflowing ? `linear-gradient(to bottom, transparent 0, currentColor ${FADE_SIZE}px, currentColor calc(100% - ${FADE_SIZE}px), transparent 100%)` : undefined;
 	const style: CSSProperties = { maxHeight: VIEWPORT_HEIGHT, ...(mask ? { WebkitMaskImage: mask, maskImage: mask } : {}) };
 	return (
 		<div className="ai-thinking" data-shown={shown || undefined} aria-hidden="true">

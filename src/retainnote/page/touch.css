@@ -73,7 +73,7 @@ html.is-finger-dragging, html.is-finger-dragging * { user-select: none !importan
 	html { -webkit-tap-highlight-color: transparent; }
 	:is(button, a[href], [role='button'], [role='menuitem'], [role='option'], [role='tab'], summary, .operation-item):active:not(:disabled) { opacity: 0.6; }
 	/* Fields at 16px: smaller, iOS zooms the page in as they are focused. */
-	input:not([type='checkbox'], [type='radio'], [type='file'], [type='range'], [type='color']), textarea, select { font-size: max(16px, 1em); }
+	input:not([type='checkbox'], [type='radio'], [type='file'], [type='range'], [type='color']), textarea, select { font-size: max(var(--retainnote-fs-title), 1em); }
 	/* The bar above the page and the left column: their buttons a finger's size (their icons as they were). */
 	.retainnote-bar :is(button, a[href]), .article-sidebar button { min-width: 40px; min-height: 40px; }
 	/* The page tree's rows, and their buttons. */
@@ -117,7 +117,7 @@ html.is-finger-dragging, html.is-finger-dragging * { user-select: none !importan
 /* ---- A narrow window (a phone): one column; the left one a drawer over it. ---- */
 @media (max-width: 720px) {
 	/* The page beside the drawer shaded: a tap there puts it away (shell/narrow-drawer.ts). */
-	.sidebar-shade { position: fixed; inset: 0; z-index: 39; display: none; background: rgb(0 0 0 / 28%); }
+	.sidebar-shade { position: fixed; inset: 0; z-index: 39; display: none; background: var(--retainnote-shade); }
 	.retainnote-shell:not(.sidebar-collapsed) > .sidebar-shade { display: block; }
 	/* Swiped left to be put away: its sideways moves are the page's, not the browser's. */
 	.article-sidebar { touch-action: pan-y; }

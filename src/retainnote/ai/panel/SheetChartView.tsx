@@ -5,8 +5,7 @@ import { startOf, type Axis } from '@blog/office/sheet-layout.ts';
 
 // Kettu src/renderer/src/features/files/sheet-viewer.tsx places a chart in
 // the sheet. Use our grid's rounded, zoomed axes, including zero-size rows.
-const colors = ['#3475c9', '#d57c2c', '#30967d', '#905fc0', '#ce5367', '#58a3ba', '#b78e27', '#657493'];
-const color = (i: number) => colors[i % colors.length];
+const color = (i: number) => `var(--retainnote-series-${i % 8 + 1})`;
 const short = (text: string, max: number) => text.length <= max ? text : text.slice(0, max - 1) + '…';
 const numeric = (value: number) => String(Number(value.toPrecision(4)));
 

@@ -39,7 +39,7 @@ export function MemorySwitches({ onManage }: { onManage(): void }) {
 	return (
 		<div id="memory-switches" className="grid gap-2">
 			<SettingsGroup>
-				<SettingRow id="memory-on" icon={Brain} title={t('让 AI 记东西')} about={t('每个对话开头把记忆的目录和你的偏好带给 AI，告诉它记忆是干什么的；它觉得以后用得上的，自己记下来，对话里会出一张「记下了」，可以撤销。关了，AI 就不知道有记忆，也不往里写。')}>
+				<SettingRow id="memory-on" icon={Brain} title={t('让 AI 记东西')} about={t('新对话会读取偏好和记忆目录。AI 新增的记忆可撤销。')}>
 					<Switch
 						checked={on ?? true}
 						disabled={on === null}
@@ -48,7 +48,7 @@ export function MemorySwitches({ onManage }: { onManage(): void }) {
 					/>
 				</SettingRow>
 				{suggest && (
-					<SettingRow id="memory-suggest" icon={BookmarkPlus} title={t('对话后问要不要记住偏好')} about={suggest.model ? t('你说了「以后都这样」的话，这一轮之后问一句「记住这条？」，点了才记进你的偏好。用 {service} 的 {model}，很便宜。', { service: suggest.model.service, model: suggest.model.model }) : noModel}>
+					<SettingRow id="memory-suggest" icon={BookmarkPlus} title={t('对话后问要不要记住偏好')} about={suggest.model ? t('{service} · {model} 提取偏好，确认后保存。', { service: suggest.model.service, model: suggest.model.model }) : noModel}>
 						<Switch checked={suggest.on} aria-label={t('对话后问要不要记住偏好')} onCheckedChange={(value) => void saveMemorySuggest(value).then(setSuggest, failed)} />
 					</SettingRow>
 				)}
@@ -57,7 +57,7 @@ export function MemorySwitches({ onManage }: { onManage(): void }) {
 						id="memory-dream"
 						icon={MoonStar}
 						title={t('每天夜里整理记忆')}
-						about={dream.model ? t('夜里 3 点左右拿当天的对话和最近改过的笔记把记忆过一遍：错的、过时的、重复的、该记的，还有从笔记里看出的你在做什么、怎么做，提成建议，每条附上对话或笔记里的原话；你同意了才改。用 {service} 的 {model}，很便宜。', { service: dream.model.service, model: dream.model.model }) : noModel}
+						about={dream.model ? t('凌晨 3 点由 {service} · {model} 审阅当天对话和最近改过的笔记，确认后更新。', { service: dream.model.service, model: dream.model.model }) : noModel}
 						more={
 							<StateLine tone={dreamTone} className="max-w-full">
 								<span className={cn('block truncate', dreamTone === 'error' && 'text-destructive')} title={dreamLine}>

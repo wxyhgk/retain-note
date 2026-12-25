@@ -45,7 +45,7 @@
 .bookmark-ghost[data-marked] svg { fill: currentColor; }
 
 /* A block gone to, lit up for a moment: held 400 ms, faded over 800 ms (ArcMD's flashHold, flashFade). */
-.crepe-host .milkdown .ProseMirror > .is-bookmark-flash { border-radius: var(--retainnote-radius-sm); animation: bookmark-flash 1200ms linear; }
+.crepe-host .milkdown .ProseMirror > .is-bookmark-flash { border-radius: var(--retainnote-radius-sm); animation: bookmark-flash var(--retainnote-flash) linear; }
 @keyframes bookmark-flash {
 	0%, 33.3% { background-color: rgba(var(--gray), 0.16); box-shadow: 0 0 0 6px rgba(var(--gray), 0.16); }
 	100% { background-color: rgba(var(--gray), 0); box-shadow: 0 0 0 6px rgba(var(--gray), 0); }
@@ -102,7 +102,7 @@
 .crepe-host .milkdown .ProseMirror.has-gliding-caret :is(input, textarea, .cm-editor, .milkdown-code-block) { caret-color: auto; }
 .gliding-caret { position: absolute; z-index: 4; top: 0; left: 0; width: 2px; margin-left: -1px; border-radius: var(--retainnote-radius-pill); background: rgb(var(--black)); pointer-events: none; will-change: transform; }
 .gliding-caret[hidden] { display: none; }
-.gliding-caret.is-blinking { animation: gliding-caret-blink 1.06s steps(1, end) 0.5s infinite; }
+.gliding-caret.is-blinking { animation: gliding-caret-blink var(--retainnote-blink-period) steps(1, end) calc(var(--retainnote-blink-period) * 0.5) infinite; }
 @keyframes gliding-caret-blink { 50% { opacity: 0; } }
 
 /* ---- 手绘标注 ---- */

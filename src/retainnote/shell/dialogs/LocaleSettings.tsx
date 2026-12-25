@@ -34,11 +34,10 @@ export function LocaleSettings() {
 	const options = [{ id: 'system', name: t('跟随系统') }, ...shown.locales.map((entry) => ({ id: entry.id, name: entry.name }))];
 	return (
 		<div className="grid gap-2.5">
-			<div className="flex flex-wrap items-start gap-2.5">
+			<div className="flex flex-wrap items-center gap-2.5">
 				<IconTile icon={Languages} />
 				<div className="grid min-w-0 flex-1 gap-0.5">
 					<span className="text-(length:--retainnote-fs-ui) font-semibold text-accent-foreground">{t('语言')}</span>
-					<span className="text-pretty text-(length:--retainnote-fs-caption) leading-relaxed text-muted-foreground">{t('RetainNote 界面和提示用的语言，选了马上生效。')}</span>
 				</div>
 				<div id="retainnote-locale" role="radiogroup" aria-label={t('语言')} className="flex flex-none flex-wrap gap-1 rounded-lg bg-(--retainnote-fill) p-1">
 					{options.map((entry) => (

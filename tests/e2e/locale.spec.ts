@@ -25,16 +25,18 @@ test('语言 is chosen in the settings (no 保存: chosen, it is so), kept there
 	expect((await page.context().cookies()).find((cookie) => cookie.name === 'retainnote-locale')?.value).toBe('zh-CN');
 
 	await openSettings(page, 'locale');
-	const select = page.locator('#retainnote-locale');
-	await expect(select).toHaveValue('system');
-	await expect(select.locator('option')).toHaveText(['跟随系统', '中文']);
-	await Promise.all([page.waitForEvent('load'), select.selectOption('zh-CN')]);
+	const choices = page.getByRole('radiogroup', { name: '语言' });
+	const system = choices.getByRole('radio', { name: '跟随系统' });
+	const chinese = choices.getByRole('radio', { name: '中文' });
+	await expect(choices.getByRole('radio')).toHaveText(['跟随系统', '中文']);
+	await expect(system).toBeChecked();
+	await Promise.all([page.waitForEvent('load'), chinese.click()]);
 	expect(savedLocale()).toBe('zh-CN');
 	await expect(page.locator('html')).toHaveAttribute('data-retainnote-locale', 'zh-CN');
 
 	await openSettings(page, 'locale');
-	await expect(page.locator('#retainnote-locale')).toHaveValue('zh-CN');
-	await Promise.all([page.waitForEvent('load'), page.locator('#retainnote-locale').selectOption('system')]);
+	await expect(chinese).toBeChecked();
+	await Promise.all([page.waitForEvent('load'), system.click()]);
 	expect(savedLocale()).toBeUndefined();
 });
 
