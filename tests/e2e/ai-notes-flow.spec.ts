@@ -39,10 +39,15 @@ test('[NOTES-01] MCP 定位同名页，CLI 原子改写，回读、待看和刷�
 		}
 		await ask('校对海湾观测记录，模拟原文过期', '第二处原文已过期，整批未写入。');
 		expect(read(target)).toBe(original);
-		await ask('校对海湾观测记录，修改两处', '已通过搜索定位目标页，回读确认两处修改。');
+		await ask('验收漏写：请修改《观测日志》的正文', '笔记已保存，核对无误。');
+		const missing = side.getByText('本轮未检测到笔记写入', { exact: true });
+		await expect(missing).toBeVisible();
+		expect(read(target)).toBe(original);
+		await ask('校对海湾观测记录，修改两处《观测日志》的正文', '已通过搜索定位目标页，回读确认两处修改。');
 		const expected = original.replace('记录为 13 条', '记录为 17 条').replace('周三', '周四');
 		expect(read(target)).toBe(expected);
 
+		await expect(missing).toHaveCount(1);
 		await openFunction(page, '#open-to-review');
 		await expect(page.locator(`#to-review [data-review="${other}"]`)).toHaveCount(0);
 		await page.locator(`#to-review [data-review="${target}"] button`).first().click();

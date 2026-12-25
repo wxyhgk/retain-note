@@ -32,7 +32,7 @@
 | 数据库 | 查询、筛选、批量改属性和列。无效批次不能改动其他行 | [数据库工具](../src/retainnote/server/articles/database-tools.test.mjs) |
 | 真实 OpenCode | 同一个临时工作区内连续执行新建、读取、两处替换、回读。每步都要有可解析的结果，最终文件须与预期逐字相符 | [NOTES-02](../tests/ai-notes/opencode.mjs) |
 
-浏览器使用测试 ACP 代理，搜索、读取、写入和界面交互走真实实现。OpenCode 实测使用独立的临时用户目录和本地 Chat Completions 响应，工具选择和参数由测试指定。它能验证真实程序、系统 shell 和 RetainNote CLI 的配合。
+浏览器使用测试 ACP 代理，搜索、读取、写入和界面交互走真实实现。`NOTES-01` 还让代理在第二轮只回复已保存，验证面板收到当轮指引、显示未写入提示且两篇同名页均未改变。[核对测试](../src/retainnote/server/ai/note-write-check.test.mjs)覆盖错页、只改属性、回读冲突、快照缺失和无需写入的情况。OpenCode 实测使用独立的临时用户目录和本地 Chat Completions 响应，工具选择和参数由测试指定。它能验证真实程序、系统 shell 和 RetainNote CLI 的配合。
 
 ## 用本地模型验证自主决策与写作
 
@@ -58,7 +58,7 @@ Windows 实测使用 [llama.cpp b13708](https://github.com/ggml-org/llama.cpp/re
 
 先检查报告的 `stages[0].evaluation.recorded` 是否等于 5。若记录缺失，先看启动错误、本地端口和模型 ID，不能把缺少记录当作模型答错。记录齐全后再看第一次达标数 `initial` 和收到追加提示的题数 `prompted`。同目录每题一个 JSON，记录了指令、原稿、工具参数与返回值、回答、最终文件以及不达标项。若有追问，`first` 保存追问前的结果和追问文本。追问只参考工具记录和预设的用户补充要求，评分在模型停止后进行。
 
-把首次结果与补做结果分开看。仅在追问后通过，不能算一次完成。检查点衡量指定事实和格式，通顺程度、语义准确性和文风还要对照原稿人工审阅。模型未通过时命令会返回非零状态，`standard` 和 `full` 不依赖本地推理服务。
+把首次结果与补做结果分开看。`guided` 引用[面板的操作指引](../src/retainnote/server/ai/note-workflow.mjs)，测试里的模拟追问只用于评估。正式面板用快照和回读检查，不代替用户发追问。仅在追问后通过，不能算一次完成。检查点衡量指定事实和格式，通顺程度、语义准确性和文风还要对照原稿人工审阅。模型未通过时命令会返回非零状态，`standard` 和 `full` 不依赖本地推理服务。
 
 ## 判定和排查
 

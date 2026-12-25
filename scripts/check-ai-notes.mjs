@@ -36,6 +36,7 @@ const server = 'src/retainnote/server/';
 const files = {
 	node: [
 		'tests/ai-notes/scenarios.test.mjs',
+		'src/retainnote/server/ai/note-write-check.test.mjs',
 		...['retainnote-ops', 'answer-note', 'note-citations', 'article-write-tracking', 'inline-targets',
 			'retainnote-session'].map(id => 'tests/' + id + '.test.ts'),
 		...['idempotency-ledger', 'mcp-audit'].map(id => 'src/retainnote/ops/' + id + '.test.mjs'),

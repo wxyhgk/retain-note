@@ -193,8 +193,8 @@ export class AgentSession {
 	#openTold = null;
 	/** Resolves once the turn going on has been told the agent (words said in between wait for it). */
 	#told = Promise.resolve();
-	/** Resolves once what the last turn changed is listed (#changed). */
-	#listing = Promise.resolve();
+	/** @type {Promise<{ from: string, to: string, openSlug?: string, files: import('./turn-checkpoints.mjs').Changed[] } | null>} */
+	#listing = Promise.resolve(null);
 	#forget = () => {};
 	#runtimeRequirements = {};
 	/** Prompts accepted while this conversation is busy; serialized with the conversation record. */
@@ -875,6 +875,7 @@ export class AgentSession {
 				},
 				before,
 			),
+			context.open?.slug,
 		);
 	}
 
@@ -931,13 +932,17 @@ export class AgentSession {
 	 * The files the turn just over changed, if any: listed at its end (a `changes` item), there even when something
 	 * was said meanwhile (its turn over, the author need not wait for this).
 	 */
-	#changed() {
+	#changed(openSlug = undefined) {
 		const from = this.#turnFrom;
 		const workspaceFrom = this.#workspaceFrom;
 		this.#turnFrom = null;
 		this.#workspaceFrom = null;
 		const after = this.items.at(-1)?.id ?? null;
-		if (!from || !this.checkpoints) return;
+		// A missing snapshot must not inherit the previous turn's evidence.
+		if (!from || !this.checkpoints) {
+			this.#listing = Promise.resolve(null);
+			return;
+		}
 		const workspace = workspaceFrom ? this.#workspace() : null;
 		this.#listing = (async () => {
 			try {
@@ -950,8 +955,10 @@ export class AgentSession {
 				]);
 				const files = await this.checkpoints.changes(from, to);
 				if (files.length || kept?.files.length) this.#addAfter(after, { kind: 'changes', id: randomUUID(), from, to, files, undone: [], ...(kept?.files.length ? { workspace: kept } : {}) });
+				// Keep the unpinned open page local to this check. It isn't an attachment in the saved transcript.
+				return { from, to, files, ...(openSlug ? { openSlug } : {}) };
 			} catch {
-				// Not listed.
+				return null;
 			}
 		})();
 	}
@@ -961,7 +968,7 @@ export class AgentSession {
 		return this.workspaceCheckpointsOf?.(this.cwd) ?? null;
 	}
 
-	/** Once what the last turn changed is listed (if it changed anything). */
+	/** Capture this promise at turn end. A successful empty diff is distinct from unavailable snapshots. */
 	changesListed() {
 		return this.#listing;
 	}
@@ -1235,7 +1242,7 @@ export class AgentSession {
 	}
 
 	/** A turn begun (`turn`, the agent's answer to it): over, said as it ended. */
-	#follow(turn) {
+	#follow(turn, openSlug = undefined) {
 		const turnNumber = ++this.#turns;
 		// A delegated summary was authorized for a single model turn. Resuming it needs another explicit action.
 		const resumeOnLimit = this.items.findLast((item) => item.kind === 'user' && !item.steer)?.via !== 'delegation-summary';
@@ -1261,7 +1268,7 @@ export class AgentSession {
 				else if (!turn.some((item) => item.kind === 'message' && item.text.trim())) {
 					this.#add({ kind: 'notice', id: randomUUID(), severity: 'warning', title: t('{name} 停下了，但没有说结论', { name: this.agent.name }), description: t('模型有时想完或做完就结束了这一轮。'), resume: true });
 				}
-				this.#changed();
+				this.#changed(openSlug);
 				this.#over();
 				if (this.state === 'running') this.#setState('idle');
 				// Told once it is over: what it does after (a suggestion put after the turn) comes after it.

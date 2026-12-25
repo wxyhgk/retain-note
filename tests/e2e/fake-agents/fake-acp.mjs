@@ -412,6 +412,12 @@ const app = agent({ name: 'fake' })
 			await words('agent_message_chunk', told);
 			return { stopReason: 'end_turn' };
 		}
+		if (said.startsWith('验收漏写：')) {
+			// Deliberately report success without touching any page. The panel must check independently.
+			const guided = said.includes('read_page 回读保存结果') && said.includes('问答、预览、只给建议时不写入');
+			await words('agent_message_chunk', guided ? '笔记已保存，核对无误。' : '本轮缺少操作指引。');
+			return { stopReason: 'end_turn' };
+		}
 		// Only the decision is scripted. Discover and read via the conversation's MCP and write via the real CLI.
 		if (said.startsWith('校对海湾观测记录')) {
 			try {
