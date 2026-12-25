@@ -7,7 +7,7 @@ import { delimiter, join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import test from 'node:test';
 
-import { fastEnvironment, parseReadyUrl, readLoginPath, resolveNodeExecutable, waitForReadyLine } from './startup.ts';
+import { fastEnvironment, parseReadyUrl, readLoginPath, resolveNodeExecutable, startupNavigation, waitForReadyLine } from './startup.ts';
 
 test('parses only local RetainNote readiness URLs', () => {
 	assert.equal(parseReadyUrl('RetainNote: http://localhost:4321/retainnote')?.href, 'http://localhost:4321/retainnote');
@@ -82,4 +82,32 @@ test('resolves server readiness from stdout and rejects process exit or timeout'
 	slow.exitCode = null;
 	slow.signalCode = null;
 	await assert.rejects(waitForReadyLine(slow as never, new PassThrough(), 10), /启动/u);
+});
+
+test('an early server waits for the placeholder navigation and its status script to finish', async () => {
+	const navigate = startupNavigation();
+	const calls: string[] = [];
+	let release!: () => void;
+	const page = new Promise<void>((resolve) => { release = resolve; });
+	const loading = navigate(async () => {
+		calls.push('placeholder');
+		await page;
+		calls.push('message');
+	});
+	const ready = navigate(async () => { calls.push('workspace'); });
+	await Promise.resolve();
+	assert.deepEqual(calls, ['placeholder']);
+	release();
+	await Promise.all([loading, ready]);
+	assert.deepEqual(calls, ['placeholder', 'message', 'workspace']);
+});
+
+test('a cancelled load stays visible to its caller and does not block retry', async () => {
+	const navigate = startupNavigation();
+	const failed = navigate(async () => { throw new Error('aborted'); });
+	let loaded = false;
+	const retry = navigate(async () => { loaded = true; });
+	await assert.rejects(failed, /aborted/);
+	await retry;
+	assert.ok(loaded);
 });
