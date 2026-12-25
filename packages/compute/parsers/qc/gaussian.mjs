@@ -40,8 +40,8 @@ const RULES = {
 
 /** The route (`#p B3LYP/def2SVP Opt Freq`), its lines joined: the first job's. */
 function routeOf(text) {
-	const match = /^ -+\n( #[^\n]*(?:\n [^-\n][^\n]*)*)\n -+$/mu.exec(text);
-	return match ? match[1].split('\n').map((line) => line.slice(1)).join('').trim() : null;
+	const match = /^ -+\r?\n( #[^\r\n]*(?:\r?\n [^-\r\n][^\r\n]*)*)\r?\n -+$/mu.exec(text);
+	return match ? linesOf(match[1]).map((line) => line.slice(1)).join('').trim() : null;
 }
 
 /** What the route asks for. */

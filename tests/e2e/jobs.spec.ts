@@ -34,6 +34,29 @@ const field = (page: Page, name: string) => sheet(page).locator('.job-field', { 
 const tab = (page: Page, name: string) => sheet(page).locator('.block-sheet-tab', { hasText: name });
 const runs = (id: string) => (fixtureHas(`assets/jobs/${id}`) ? readdirSync(join(process.env.RETAINNOTE_BLOG_DIR as string, 'retainnote-fixture', 'assets', 'jobs', id)).sort() : []);
 
+test('a saved xtb run shows its summary and detailed result without launching a calculation', async ({ page }) => {
+	const id = 'saved-xtb';
+	const run = '20261201-103000';
+	const dir = join(process.env.RETAINNOTE_BLOG_DIR!, 'retainnote-fixture', 'assets/jobs', id, run);
+	mkdirSync(dir, { recursive: true });
+	const data = (file: string) => readFileSync(new URL('../../packages/compute/test/fixtures/' + file, import.meta.url));
+	writeFileSync(join(dir, 'xtb.out'), data('xtb-ohess.out'));
+	writeFileSync(join(dir, 'input.xyz'), WATER);
+	for (const name of ['vibspectrum', 'g98.out', 'xtbopt.log']) writeFileSync(join(dir, name), data(name));
+	const time = '2026-12-01T10:30:00Z';
+	writeFileSync(join(dir, 'run.json'), JSON.stringify({
+		format: 1, id, run, program: 'xtb', args: '--ohess', command: 'xtb input.xyz --ohess', host: 'local',
+		input: 'input.xyz', output: 'xtb.out', state: 'done', created: time, started: time, finished: time,
+		exitCode: 0, error: null, files: readdirSync(dir),
+	}));
+	appendToFixture(`\n\`\`\`job id=${id} program=xtb args="--ohess" host=local run=${run}\n${WATER}\n\`\`\`\n`);
+	await openRetainNote(page);
+	await expect(block(page).locator('.job-card-line')).toContainText('E −11.39434 Eh');
+	await block(page).dblclick();
+	await expect(sheet(page).locator('.job-number', { hasText: '总能量' }).locator('dd')).toHaveText('-11.394339 Eh');
+	await expect(sheet(page).locator('.job-mode')).toHaveCount(21);
+});
+
 test('a calculation is a card; its sheet sets it up, runs it, shows what it found, and keeps each run', async ({ page }) => {
 	appendToFixture(`\n\`\`\`job id=water-opt program=xtb args="--opt" host=local\n${WATER}\n\`\`\`\n`);
 	await openRetainNote(page, { autosaveDelay: 300 });

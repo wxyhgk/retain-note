@@ -118,3 +118,5 @@ date,area,summary,why,change,commits,verify,status,next
 2026-12-25,desktop/ai-panel,清理 55 条类型错误与桌面依赖异常，调整工作区和写作、引用界面,桌面与网页声明漂移，MCP 依赖未被明确带入桌面包，窄栏里的引用难以核对,desktop-api、stage-bundled、workbench-nav、inline-ai、ContextPicker,b498ec0d;142a48af,根类型和 Electron 编译通过，完整、生产和桌面依赖树均通过，203 项单测、57 项隔离浏览器检查通过，预览另复测 4 项，Windows 新包隔离验收连续两轮通过，内置 AI 版本 6 生效,done,干净安装有四个间接依赖弃用提示。首次隔离交接回退，冷启动原因待定位
 2026-12-25,desktop/dependencies,清理四个间接依赖的弃用提示,旧版 Web 接口补丁和打包工具带入已弃用模块,本地 DOMException 适配器、Electron Packager、桌面构建和两份锁文件,e4ca881b,Windows 两处全新安装均无告警，三份依赖树、类型检查和桌面外壳打包通过，依赖及更新等 32 项检查通过,done,macOS 和 Linux 需由对应平台验证
 2026-12-25,ai-panel/热更新,修复慢启动被提前回退并补充失败原因,16 秒延迟在热更新时会触发 15 秒的提前回退,agent-process/launcher、进程交接测试,67bf9ede,修改前复现，修改后 2 项进程测试通过，慢启动接管成功且故意崩溃能恢复并读回对话,done,
+2026-12-25,desktop/AI欢迎页,清理 Lottie 和 xTB 构建提示，修复换一批点击失效,表达式引擎对关键帧动画多余，xTB 的静态导入抵消了按需加载，欢迎页刷新按钮会在按下和松开之间移位,Mascot、Welcome、xtb/view 和隔离浏览器测试,7fded8c4;9fea15a1,生产含 SSR 构建无两类告警，类型检查及 110 项单测通过，9 项浏览器测试验证动画、刷新和已保存的 xTB 结果,done,
+2026-12-25,compute/日志解析,识别 CRLF 和 LF 的 Gaussian 多行任务,计算模块回归发现 Windows 上有 7 个样例漏读任务行,gaussian.mjs 和 qc.test.ts,6a8e9370,原 7 个样例和新增双换行测试通过,done,

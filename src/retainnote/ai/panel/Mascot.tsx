@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import lottie from 'lottie-web';
+// The three SVG animations use only keyframes. Keep the expression engine out of both builds.
+import lottie from 'lottie-web/build/player/lottie_light.js';
 
 import { t } from '@blog/i18n/index.mjs';
 import laptopUrl from './assets/clawd-laptop.json?url';

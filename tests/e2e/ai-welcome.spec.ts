@@ -56,7 +56,10 @@ test('an AI that can answer: a greeting and a few lines from the notes’ titles
 	await expect(welcome(page)).toBeVisible();
 	// ↻: others in their place.
 	const before = await ideas(page).allTextContents();
+	const refreshed = page.waitForResponse((response) =>
+		response.url().endsWith('/welcome/suggestions') && response.request().method() === 'POST' && response.request().postDataJSON().force);
 	await welcome(page).getByRole('button', { name: '换一批' }).click();
+	expect((await refreshed).ok()).toBe(true);
 	await expect.poll(() => ideas(page).allTextContents()).not.toEqual(before);
 	await expect(ideas(page)).toHaveCount(4);
 	await welcome(page).getByRole('radio', { name: 'Codex' }).click();
@@ -132,4 +135,38 @@ test('an AI that cannot answer yet (pi on a service deleted since): the ways to 
 	await expect(page.locator('[data-config-pane="claude"]')).not.toContainText('去 Codex 登录');
 	await page.locator('#agents-list li[data-agent="codex"] [data-config-key]').click();
 	await expect(page.getByTestId('models-codex')).toBeVisible();
+});
+
+test('the welcome mascot animates, stretches on click, sleeps when idle and wakes on input', async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: 'no-preference' });
+	await page.clock.install();
+	await openAi(page);
+	const mascot = welcome(page).locator('.ai-mascot');
+	const svg = mascot.locator('svg');
+	await expect(svg).toHaveAttribute('viewBox', '596 701 1840 1149');
+	await expect(svg.locator('path').first()).toBeAttached();
+	const first = await svg.innerHTML();
+	await expect.poll(async () => (await svg.innerHTML()) !== first).toBe(true);
+	await mascot.click();
+	await expect(mascot).toHaveAttribute('data-state', 'stretch');
+	await expect(svg.locator('path').first()).toBeAttached();
+	await page.clock.fastForward(1300);
+	await expect(mascot).toHaveAttribute('data-state', 'typing');
+	await page.clock.fastForward(61_000);
+	await expect(mascot).toHaveAttribute('data-state', 'sleep');
+	await expect(svg.locator('path').first()).toBeAttached();
+	await page.keyboard.press('Shift');
+	await expect(mascot).toHaveAttribute('data-state', 'typing');
+});
+
+test('the welcome mascot stays on its first frame with reduced motion', async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await page.clock.install();
+	await openAi(page);
+	const svg = welcome(page).locator('.ai-mascot-stage svg');
+	await expect(svg).toHaveAttribute('viewBox', '596 701 1840 1149');
+	await expect(svg.locator('path').first()).toBeAttached();
+	const first = await svg.innerHTML();
+	await page.clock.runFor(700);
+	expect((await svg.innerHTML()) === first).toBe(true);
 });

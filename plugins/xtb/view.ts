@@ -1,5 +1,4 @@
 import { HARTREE_IN_KCAL } from '@blog/science/chem/chem.mjs';
-import { parseG98Modes, parseVibSpectrum, parseXtbOutput } from '@blog/compute/parsers/xtb.ts';
 import { parseXyzFrames } from '@blog/compute/parsers/xyz-frames.ts';
 import { energyChart, fixed, notes, numbers, runErrors, runFacts, section, signed, structureSection, vibrationSection, type ProgramView } from '@blog/compute/browser/job-view.ts';
 import { t } from '@blog/i18n/index.mjs';
@@ -13,7 +12,8 @@ import { t } from '@blog/i18n/index.mjs';
 export const xtbView: ProgramView = {
 	async draw(context) {
 		const { record, optional, finished, output, input } = context;
-		const [steps, final, spectrum, modes] = await Promise.all([
+		const [{ parseG98Modes, parseVibSpectrum, parseXtbOutput }, steps, final, spectrum, modes] = await Promise.all([
+			import('@blog/compute/parsers/xtb.ts'),
 			optional('xtbopt.log'),
 			optional('xtbopt.xyz'),
 			finished ? optional('vibspectrum') : Promise.resolve(null),
@@ -44,7 +44,10 @@ export const xtbView: ProgramView = {
 	},
 	async summarize(context, summary) {
 		const { record, optional, finished, output } = context;
-		const final = finished ? await optional('xtbopt.xyz') : null;
+		const [{ parseXtbOutput }, final] = await Promise.all([
+			import('@blog/compute/parsers/xtb.ts'),
+			finished ? optional('xtbopt.xyz') : null,
+		]);
 		if (final) summary.structure = final;
 		const out = output ? parseXtbOutput(output) : null;
 		if (finished && record.state === 'failed' && !summary.problem) summary.problem = out?.errors.find((line) => /^-1-/u.test(line))?.replace(/^-1-\s*/u, '') ?? out?.errors[0] ?? null;

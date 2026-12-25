@@ -44,6 +44,14 @@ for (const output of outputs) {
 	});
 }
 
+test('Gaussian route continuations are identical with Unix and Windows line endings', () => {
+	const route = [' -------', ' #p B3LYP/def2SVP Opt', '  Freq', ' -------'];
+	for (const newline of ['\n', '\r\n']) {
+		const output = [' Entering Gaussian System', ...route, ''].join(newline);
+		assert.equal(parseQcOutput(output)?.route, '#p B3LYP/def2SVP Opt Freq');
+	}
+});
+
 test('ORCA IRC omits the path without a complete matching XYZ trajectory', () => {
 	const output = readFileSync(new URL(ircOrca, FIXTURES), 'utf8');
 	const trajectory = ircTrajectory();
