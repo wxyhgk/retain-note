@@ -50,20 +50,42 @@ export class InlineAi {
 		return this.#ready.get(agentId);
 	}
 
+	/** Warm a read-only writer, separate from sessions used for normal asides. */
+	warmWriting(agentId) {
+		return this.#keepSpare(agentId, this.cwd);
+	}
+
 	/**
 	 * Asks: `mode` rewrite (the blocks `selected` rewritten) or write (something put where `before` ends and `after`
 	 * begins), as `instruction` says. Resolves with the Markdown that goes there.
 	 * @param {{ id: string, agent: string, options?: Record<string, string>, mode: 'rewrite' | 'write', instruction: string, article: { title: string, path: string }, selected?: string, before?: string, after?: string }} asked
+	 * @param {(chunk: string) => void} [onText] Draft message text only, never tool output or thoughts.
 	 */
-	async ask(asked) {
-		const session = await this.warm(asked.agent);
-		this.#ready.delete(asked.agent);
-		this.#asking.set(asked.id, session);
+	async ask(asked, onText) {
+		if (this.#asking.has(asked.id)) throw Object.assign(new Error(t('这次写作已在进行中')), { statusCode: 409 });
+		let session;
+		let cancelled = false;
+		const check = () => {
+			if (cancelled) throw Object.assign(new Error(t('已停止')), { statusCode: 409 });
+		};
+		// A stop during cold start must not submit the prompt when the model finally becomes ready.
+		this.#asking.set(asked.id, { cancel() { cancelled = true; session?.cancel(); } });
 		try {
-			await configured(session, asked.options);
+			session = await this.#takeSpare(asked.agent, this.cwd) ?? await this.#readOnly(asked.agent);
+			check();
+			const options = Object.fromEntries(Object.entries(asked.options ?? {}).filter(([id]) => session.configOptions.find((entry) => entry.id === id)?.category !== 'mode'));
+			await configured(session, options);
+			check();
+			const messages = new Set();
 			const done = new Promise((resolve) => {
 				let began = false;
 				const stop = session.subscribe((event) => {
+					if (!cancelled && onText) {
+						if (event.type === 'item' && event.item.kind === 'message' && !messages.has(event.item.id)) {
+							onText((messages.size ? '\n\n' : '') + event.item.text);
+							messages.add(event.item.id);
+						} else if (event.type === 'append' && messages.has(event.id)) onText(event.text);
+					}
 					// It was told to use no tool: what it asks leave for is refused.
 					if (event.type === 'item' && event.item.kind === 'permission' && !event.item.chosen) session.answer(event.item.id, null);
 					if (session.state === 'running') began = true;
@@ -75,6 +97,7 @@ export class InlineAi {
 			});
 			session.prompt(promptFor(asked, this.tell));
 			await done;
+			check();
 			const said = session.items.slice(session.items.findIndex((item) => item.kind === 'user') + 1);
 			const failed = said.find((item) => item.kind === 'error' || item.kind === 'stop');
 			if (failed) throw Object.assign(new Error(failed.kind === 'stop' ? t('已停止') : failed.message), { statusCode: failed.kind === 'stop' ? 409 : 502 });
@@ -83,9 +106,8 @@ export class InlineAi {
 			return { markdown: text };
 		} finally {
 			this.#asking.delete(asked.id);
-			session.close();
-			// The next one made ready meanwhile.
-			void this.warm(asked.agent).catch(() => {});
+			session?.close();
+			if (session && !cancelled) void this.warmWriting(asked.agent).catch(() => {});
 		}
 	}
 

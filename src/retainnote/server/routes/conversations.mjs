@@ -18,7 +18,7 @@ import { AGENT_PRESETS, OPENCODE } from '../ai/agent-settings.mjs';
 import { retainnoteSideSession } from '../ai/retainnote-agents.mjs';
 import { transcriptOf } from '../ai/chat-digest.mjs';
 import { followChildSteps } from '../ai/delegation-steps.mjs';
-import { refuse, reply, sendEvents, sendFile } from '../api.mjs';
+import { refuse, reply, sendEvents, sendFile, sendJson } from '../api.mjs';
 import { byteRange, resourceContentType } from '../files/file-repository.mjs';
 import { textFileLanguage } from '@blog/markdown/code-files/languages.mjs';
 import { officeKind } from '@blog/office/kinds.mjs';
@@ -638,10 +638,10 @@ export function conversationRoutes(api, { blogRoot, conversations, answerRenderi
 	});
 	api.post('/inline/warm', async ({ json }) => {
 		const { agent } = await json();
-		void inline.warm(String(agent ?? '')).catch(() => {});
+		void inline.warmWriting(String(agent ?? '')).catch(() => {});
 		return { agent };
 	});
-	api.post('/inline', async ({ json }) => {
+	api.post('/inline', async ({ json, request, response }) => {
 		const asked = await json();
 		const text = (value) => (typeof value === 'string' ? value : '');
 		if (asked.mode !== 'rewrite' && asked.mode !== 'write') throw refuse(400, t('mode 只能是 rewrite 或 write'));
@@ -649,8 +649,24 @@ export function conversationRoutes(api, { blogRoot, conversations, answerRenderi
 		const { article } = await contextOf({ article: asked.slug });
 		if (!article) throw refuse(404, t('没有这一页'));
 		const options = asked.options && typeof asked.options === 'object' ? Object.fromEntries(Object.entries(asked.options).filter(([, value]) => typeof value === 'string')) : {};
-		return inline.ask({ id: text(asked.id), agent: text(asked.agent), options, mode: asked.mode, instruction: text(asked.instruction), article, selected: text(asked.selected), before: text(asked.before), after: text(asked.after) });
-	});
+		const prompt = { id: text(asked.id) || randomUUID(), agent: text(asked.agent), options, mode: asked.mode, instruction: text(asked.instruction), article, selected: text(asked.selected), before: text(asked.before), after: text(asked.after) };
+		// Older clients still get the same JSON response, including normal HTTP errors.
+		if (request.headers.accept !== 'application/x-ndjson') return sendJson(response, 200, await inline.ask(prompt));
+		if (response.destroyed) return;
+		response.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store' });
+		response.flushHeaders?.();
+		response.once('close', () => {
+			if (!response.writableFinished) inline.cancel(prompt.id);
+		});
+		try {
+			const result = await inline.ask(prompt, (delta) => {
+				if (delta && !response.destroyed) response.write(JSON.stringify({ delta }) + '\n');
+			});
+			if (!response.destroyed) response.end(JSON.stringify(result) + '\n');
+		} catch (error) {
+			if (!response.destroyed) response.end(JSON.stringify({ error: error instanceof Error ? error.message : t('AI 没能写出来') }) + '\n');
+		}
+	}, { streams: true });
 	api.post('/inline/:id/cancel', ({ params }) => {
 		inline.cancel(params.id);
 		return { id: params.id };

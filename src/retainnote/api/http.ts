@@ -45,10 +45,10 @@ const pause = (ms: number, signal: AbortSignal | null | undefined) =>
 	});
 
 /** A request to the RetainNote's server, its JSON answer; refused (or not reached): a RetainNoteApiError saying why. */
-export async function request<T>(url: string, options?: RequestInit): Promise<T> {
+export async function request<T>(url: string, options?: RequestInit, readStream?: (response: Response) => Promise<T>): Promise<T> {
 	for (let tries = 0; ; tries += 1) {
 		try {
-			return await requestOnce<T>(url, options);
+			return await requestOnce<T>(url, options, readStream);
 		} catch (error) {
 			if (!(error instanceof RetainNoteApiError) || tries >= AI_AGAIN_AFTER.length || !askAgain(error.code, options)) throw error;
 			await pause(AI_AGAIN_AFTER[tries]!, options?.signal);
@@ -56,7 +56,7 @@ export async function request<T>(url: string, options?: RequestInit): Promise<T>
 	}
 }
 
-async function requestOnce<T>(url: string, options?: RequestInit): Promise<T> {
+async function requestOnce<T>(url: string, options?: RequestInit, readStream?: (response: Response) => Promise<T>): Promise<T> {
 	let response: Response;
 	try {
 		response = await fetch(url, options);
@@ -66,6 +66,8 @@ async function requestOnce<T>(url: string, options?: RequestInit): Promise<T> {
 		// The connection itself gone ("Load failed", "Failed to fetch"): the server, not what was asked.
 		throw new RetainNoteApiError(t('连不上 RetainNote 的服务器：它可能正在重启，过一会儿再试'), 0);
 	}
+	// A caller opting into a streamed answer still gets normal error decoding and safe retries.
+	if (response.ok && readStream && response.headers.get('content-type')?.startsWith('application/x-ndjson')) return readStream(response);
 	let data: T & { error?: string };
 	try {
 		data = await response.json();

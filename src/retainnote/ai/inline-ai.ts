@@ -2,11 +2,13 @@ import { t } from '@blog/i18n/index.mjs';
 import { element } from '@blog/ui/dom.ts';
 import { writingOptions, type WritingOptions } from './writing-options';
 import type { WritingScope } from './inline-targets';
+import './inline-ai.css';
 
 /** What the AI in the editor box needs of the RetainNote: to ask (resolving once what the AI wrote is shown), to stop, the old way. */
 export type InlineAiHost = {
 	/** Asks the AI to do `instruction`; resolves once what it wrote is shown to review, rejects with why not. */
-	run(instruction: string, scope: WritingScope, sources: string[]): Promise<void>;
+	run(instruction: string, scope: WritingScope, sources: string[], preview: (delta: string) => void): Promise<void>;
+	focusEditor(): void;
 	stop(): void;
 	/** 在终端里问: the blocks typed into the terminal for an AI there (as 「问 AI」 did). */
 	askInTerminal(): void;
@@ -49,28 +51,64 @@ export function createInlineAi(host: InlineAiHost) {
 	const input = element('input', 'inline-ai-input');
 	input.type = 'text';
 	input.setAttribute('aria-label', t('让 AI 做什么'));
+	const field = element('div', 'inline-ai-field');
+	const star = element('span', 'inline-ai-star', '✦');
+	star.setAttribute('aria-hidden', 'true');
+	const button = (className: string, label: string, icon: string) => {
+		const control = element('button', className, icon);
+		control.type = 'button';
+		control.title = label;
+		control.setAttribute('aria-label', label);
+		return control;
+	};
+	const submit = button('inline-ai-submit', t('生成草稿'), '↑');
+	const dismiss = button('inline-ai-dismiss', t('关闭 AI 写作'), '×');
+	const stop = button('inline-ai-stop', t('停止生成'), t('停止'));
+	const progress = element('div', 'inline-ai-progress');
+	const draft = element('div', 'inline-ai-draft');
+	draft.setAttribute('role', 'region');
+	draft.setAttribute('aria-label', t('生成中的草稿'));
+	draft.hidden = stop.hidden = true;
+	dismiss.onclick = stop.onclick = () => close();
+	submit.onclick = () => choices[at]?.run();
+	field.append(star, input, submit, dismiss);
 	const status = element('p', 'inline-ai-status');
 	status.setAttribute('role', 'status');
 	const list = element('div', 'inline-ai-list');
 	list.setAttribute('role', 'listbox');
-	root.append(input, status, list);
+	progress.append(status, stop);
+	root.append(field, progress, draft, list);
 	document.body.append(root);
 
 	let choices: Array<{ label: string; run: () => void }> = [];
 	let at = 0;
-	let running = false;
+	let active: symbol | null = null;
 	let last = '';
 	let options: ReturnType<typeof writingOptions>;
 	const presets = () => options.scope === 'summary'
 		? [...new Set([options.summaryPrompt, t('提炼核心观点和结论'), t('列出待办事项与负责人'), t('汇总决定、分歧和下一步')].filter(Boolean))]
-		: root.dataset.mode === 'write' && options.scope === 'block' ? WRITES : REWRITES;
+		: (options.scope === 'continue' || (root.dataset.mode === 'write' && options.scope === 'block')) ? WRITES : REWRITES;
 
+	function finish(): void {
+		active = null;
+		root.classList.remove('is-running');
+		options.root.inert = false;
+		options.root.hidden = input.disabled = false;
+		stop.hidden = draft.hidden = true;
+		dismiss.hidden = false;
+		draft.replaceChildren();
+	}
 	function close(): void {
 		root.hidden = true;
-		if (running) host.stop();
+		if (active) {
+			host.stop();
+			finish();
+		}
+		host.focusEditor();
 	}
 
 	function draw(): void {
+		submit.hidden = Boolean(active) || !input.value.trim();
 		list.hidden = !choices.length;
 		list.replaceChildren(
 			...choices.map((choice, index) => {
@@ -86,25 +124,51 @@ export function createInlineAi(host: InlineAiHost) {
 	}
 
 	async function run(instruction: string): Promise<void> {
-		if (!instruction.trim() || running) return;
-		last = instruction;
-		running = true;
+		if (!instruction.trim() || active) return;
+		const runId = active = Symbol();
+		last = input.value = instruction;
+		options.root.hidden = submit.hidden = dismiss.hidden = true;
+		stop.hidden = false;
+		root.scrollTop = 0;
 		root.classList.add('is-running');
 		options.root.inert = true;
 		status.classList.remove('is-error');
 		input.disabled = true;
 		list.replaceChildren();
+		stop.focus({ preventScroll: true });
 		const started = Date.now();
 		const tick = () => {
 			status.textContent = t('AI 正在写…（{seconds} 秒，Esc 停下）', { seconds: Math.round((Date.now() - started) / 1000) });
 		};
 		tick();
-		const timer = window.setInterval(tick, 1000);
+		const timer = window.setInterval(() => {
+			if (active === runId) tick();
+			else window.clearInterval(timer);
+		}, 1000);
+		const text = document.createTextNode('');
+		draft.replaceChildren(text);
+		let pending = '';
+		let frame = 0;
+		const preview = (delta: string) => {
+			if (active !== runId) return;
+			pending += delta;
+			if (!frame) frame = requestAnimationFrame(() => {
+				frame = 0;
+				if (active !== runId) return;
+				const follow = draft.scrollTop >= draft.scrollHeight - draft.clientHeight - 20;
+				draft.hidden = false;
+				text.appendData(pending);
+				pending = '';
+				if (follow) draft.scrollTop = draft.scrollHeight;
+			});
+		};
 		try {
-			await host.run(instruction, options.scope, options.sources);
+			await host.run(instruction, options.scope, options.sources, preview);
+			if (active !== runId) return;
 			if (options.scope === 'summary') options.rememberSummary(instruction);
 			root.hidden = true;
 		} catch (error) {
+			if (active !== runId) return;
 			status.textContent = error instanceof Error ? error.message : t('AI 没能写出来');
 			status.classList.add('is-error');
 			choices = [{ label: t('重试'), run: () => void run(last) }];
@@ -112,11 +176,11 @@ export function createInlineAi(host: InlineAiHost) {
 			draw();
 		} finally {
 			window.clearInterval(timer);
-			running = false;
-			root.classList.remove('is-running');
-			options.root.inert = false;
-			input.disabled = false;
-			if (!root.hidden) input.focus();
+			cancelAnimationFrame(frame);
+			if (active === runId) {
+				finish();
+				if (!root.hidden) input.focus();
+			}
 		}
 	}
 
@@ -139,31 +203,32 @@ export function createInlineAi(host: InlineAiHost) {
 			if (!choices.length) return;
 			at = (at + (event.key === 'ArrowDown' ? 1 : choices.length - 1)) % choices.length;
 			draw();
+			list.children[at]?.scrollIntoView({ block: 'nearest' });
 		} else if (event.key === 'Enter') {
 			event.preventDefault();
 			choices[at]?.run();
 		}
 	});
 	document.addEventListener('keydown', (event) => {
-		if (event.key === 'Escape' && !root.hidden && (running || root.contains(event.target as Node))) {
+		if (event.key === 'Escape' && !root.hidden && (active || root.contains(event.target as Node))) {
 			event.preventDefault();
 			close();
 		}
 	});
 	document.addEventListener('mousedown', (event) => {
-		if (!root.hidden && !running && !root.contains(event.target as Node)) root.hidden = true;
+		if (!root.hidden && !active && !root.contains(event.target as Node)) root.hidden = true;
 	});
 
 	return {
 		/** Opens under `anchor` (the blocks selected, or the empty line), for them rewritten or something written there. */
 		open(mode: 'rewrite' | 'write', anchor: DOMRect | null, config: WritingOptions): void {
-			if (running) return;
+			if (active) return;
 			options?.root.remove();
 			options = writingOptions(input, config, mode === 'write', scope => {
-				input.placeholder = scope === 'summary' ? t('小结要突出哪些内容？') : scope === 'page' ? t('让 AI 怎样改整篇笔记？') : mode === 'rewrite' ? t('让 AI 怎么改这段…') : t('让 AI 在这里写什么…');
+				input.placeholder = scope === 'summary' ? t('小结要突出哪些内容？') : scope === 'page' ? t('让 AI 怎样改整篇笔记？') : scope === 'continue' ? t('想在这一段后面写什么？') : mode === 'rewrite' ? t('让 AI 怎么改这段…') : t('让 AI 在这里写什么…');
 				input.dispatchEvent(new Event('input'));
 			});
-			root.insertBefore(options.root, status);
+			root.insertBefore(options.root, progress);
 			root.dataset.mode = mode;
 			root.hidden = false;
 			status.textContent = '';
@@ -171,17 +236,25 @@ export function createInlineAi(host: InlineAiHost) {
 			input.value = '';
 			input.placeholder = mode === 'rewrite' ? t('让 AI 怎么改这段…') : t('让 AI 在这里写什么…');
 			input.dispatchEvent(new Event('input'));
-			const width = Math.min(460, window.innerWidth - 32);
-			const left = Math.max(16, Math.min((anchor?.left ?? window.innerWidth / 2 - width / 2), window.innerWidth - width - 16));
+			const width = Math.min(468, window.innerWidth - 24);
+			const left = Math.max(12, Math.min(anchor?.left ?? window.innerWidth / 2 - width / 2, window.innerWidth - width - 12));
 			const below = (anchor?.bottom ?? window.innerHeight / 3) + 8;
+			const above = (anchor?.top ?? 0) - 8;
+			const up = window.innerHeight - below < 320 && above > window.innerHeight - below;
+			const offset = Math.max(12, Math.min(up ? window.innerHeight - above : below, window.innerHeight - 240));
 			root.style.width = `${width}px`;
 			root.style.left = `${left}px`;
-			root.style.top = `${Math.max(12, Math.min(below, window.innerHeight - 440))}px`;
-			root.style.maxHeight = `${window.innerHeight - parseFloat(root.style.top) - 12}px`;
+			root.style.top = up ? 'auto' : `${offset}px`;
+			root.style.bottom = up ? `${offset}px` : 'auto';
+			root.style.maxHeight = `${window.innerHeight - offset - 12}px`;
 			root.scrollTop = 0;
 			input.focus();
 		},
-		get busy() { return running; },
+		get busy() { return Boolean(active); },
+		reset(): void {
+			if (!root.hidden) close();
+			last = input.value = '';
+		},
 		/** Asks again what was asked last (the review bar's 重试). */
 		retry(): void {
 			if (!last) return;
