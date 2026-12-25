@@ -40,7 +40,7 @@ export function decorate(doc: Text, threads: Thread[], people: Member[], me: str
 	for (const { range, active, id, name } of people) {
 		if (me === id || !active || !range || range.to > doc.length) continue;
 		const ink = color(id);
-		if (range.from !== range.to) list.push(Decoration.mark({ attributes: { style: 'background-color:' + ink + '27' } }).range(range.from, range.to));
+		if (range.from !== range.to) list.push(Decoration.mark({ attributes: { style: `background-color:color-mix(in srgb, ${ink} 16%, transparent)` } }).range(range.from, range.to));
 		list.push(Decoration.widget({ widget: new Caret(name, ink), side: 1 }).range(range.to));
 	}
 	return marks.of(list);

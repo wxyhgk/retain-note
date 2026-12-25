@@ -8,6 +8,7 @@
   "scripts": {
     "icons": "node scripts/generate-icons.mjs",
     "typecheck": "tsc --noEmit",
+    "lint:ui": "node --experimental-strip-types --test tests/design.test.ts tests/typography.test.ts",
     "test": "npm run test:unit && npm run test:server",
     "test:unit": "node --experimental-strip-types --test tests/*.test.ts packages/*/test/*.test.ts plugins/*/test/*.test.ts",
     "test:server": "node --test 'src/retainnote/server/**/*.test.mjs' src/articles/*.test.mjs packages/*/test/*.test.mjs plugins/*/test/*.test.mjs",

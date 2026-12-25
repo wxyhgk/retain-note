@@ -21,14 +21,18 @@
 .ai-session-agent { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ai-session-heading .ai-where { flex: 0 1 auto; }
 .ai-session-agent + .ai-where:not(:empty)::before { content: '·'; margin-right: var(--retainnote-sp-6); }
-.ai-session-status { display: flex; flex: none; align-items: center; gap: var(--retainnote-sp-4); }
+.ai-session-status { display: flex; flex: none; align-items: center; gap: var(--retainnote-sp-4); color: var(--retainnote-muted); white-space: nowrap; }
 .ai-session-status::before {
 	content: '';
 	width: var(--retainnote-sp-6);
 	height: var(--retainnote-sp-6);
 	border-radius: 50%;
-	background: var(--success);
+	background: currentColor;
 }
+.ai-session-status[data-state='running']::before { background: var(--retainnote-focus); }
+.ai-session-status[data-state='done']::before { background: var(--success); }
+.ai-session-status[data-state='idle']::before { background: transparent; box-shadow: inset 0 0 0 1px currentColor; }
+.ai-session-status:is([data-state='waiting'], [data-state='failed']) { color: rgb(var(--black)); font-weight: 500; }
 .ai-session-status[data-state='waiting']::before { background: var(--warning); }
 .ai-session-status[data-state='failed']::before { background: var(--danger); }
 .chat-bar-title .ai-session-mark { width: var(--retainnote-sp-20); height: var(--retainnote-sp-20); background: none; }
@@ -36,7 +40,8 @@
 .ai-pane .ai-toolbar .ai-digest-host:not(:empty) { flex: none; }
 @container ai-pane-bar (max-width: 370px) {
 	.ai-session-heading .ai-session-mark { display: none; }
-	.ai-session-info:has(.ai-session-status) > :not(.ai-session-status) { display: none; }
+	.ai-session-info:has(.ai-session-agent) .ai-where { display: none; }
+	.ai-session-info:has(.ai-session-status:is([data-state='waiting'], [data-state='failed'])) > :not(.ai-session-status) { display: none; }
 }
 @container ai-pane-bar (max-width: 300px) {
 	.ai-digest-chip-count, .ai-digest-chip > svg { display: none; }

@@ -83,10 +83,16 @@ function Title({ state, inBar = false }: { state: PanelState; inBar?: boolean })
 			? t('群聊 · 第 {round} 轮 · {agent} 发言', { round: group.round, agent: agents.find((entry) => entry.id === group.currentAgentId)?.name ?? '' })
 			: t('群聊 · {count} 个 AI', { count: group.members.length })
 		: agent?.name ?? 'AI';
-	const status = waiting ? (waiting.kind === 'permission' ? t('等你批准') : t('等你回答'))
-		: conversation?.state === 'failed' ? t('失败')
-		: conversation?.state === 'starting' ? t('正在启动')
-		: conversation?.state === 'running' && !group ? t('正在做') : '';
+	const ask = waiting?.kind ?? (conversation?.state === 'running' && conversation.waiting);
+	const ending = conversation?.lastTurn?.ended;
+	const busy = state.starting || conversation?.state === 'starting' || conversation?.state === 'running' || group?.roomState === 'running';
+	const phase = ask ? 'waiting' : conversation?.state === 'failed' ? 'failed'
+		: busy ? 'running' : state.opening ? 'loading' : ending === 'failed' ? 'failed'
+		: ending === 'done' && !conversation?.lastTurn?.quiet ? 'done' : 'idle';
+	const status = phase === 'waiting' ? (ask === 'permission' ? t('等你批准') : t('等你回答'))
+		: phase === 'failed' ? t('失败') : phase === 'loading' ? t('载入中…')
+		: phase === 'running' ? (state.starting || conversation?.state === 'starting' ? t('正在启动') : t('正在做'))
+		: phase === 'done' ? t('已完成') : ending === 'stopped' ? t('已停止') : t('空闲');
 	const source = [who, !group && conversation?.service].filter(Boolean).join(' · ');
 	return (
 		<span className="ai-session-heading" title={[title, source, status].filter(Boolean).join('\n')}>
@@ -98,7 +104,7 @@ function Title({ state, inBar = false }: { state: PanelState; inBar?: boolean })
 				<span className="ai-session-info">
 					{!group && <span className="ai-session-agent">{who}</span>}
 					<span className="ai-where">{group ? who : inBar ? '' : conversation?.service}</span>
-					{status && <span className="ai-session-status" data-state={waiting ? 'waiting' : conversation?.state} role="status">{status}</span>}
+					<span className="ai-session-status" data-state={phase} role="status">{status}</span>
 				</span>
 			</span>
 		</span>

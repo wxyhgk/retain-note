@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { Conversation } from '@blog/agent-protocol/conversation.ts';
-import { chatStatus, folderDot, mergeLive } from '../src/retainnote/shell/chat-status.ts';
+import { chatStatus, folderDot, mergeLive, pendingRequests } from '../src/retainnote/shell/chat-status.ts';
 import { openAt } from '../src/retainnote/ai/panel/reading-place.ts';
 import { tallEnoughToFold } from '../src/retainnote/ai/panel/fold.ts';
 import { draftWords, hasDraft, keepDraft, onDrafts } from '../src/retainnote/common/chat-drafts.ts';
@@ -11,6 +11,18 @@ import { createStore } from '../src/retainnote/common/create-store.ts';
 import type { PanelState } from '../src/retainnote/ai/panel/panel-types.ts';
 
 const chat = (fields: Partial<Conversation>): Conversation => ({ id: 'c', agent: { id: 'pi', name: 'pi' }, slug: null, cwd: '', title: 'T', state: 'saved', error: '', created: '', updated: '', configOptions: [], commands: [], usage: null, service: null, pageThrough: null, onPage: true, ...fields }) as Conversation;
+
+test('inbox keeps running requests only, permissions first and oldest activity first within each group', () => {
+	const source = [
+		chat({ id: 'q', state: 'running', waiting: 'question', updated: '2026-01-01' }),
+		chat({ id: 'new', state: 'running', waiting: 'permission', updated: '2026-01-03' }),
+		chat({ id: 'stale', state: 'idle', waiting: 'permission' }),
+		chat({ id: 'old', state: 'running', waiting: 'permission', updated: '2026-01-02' }),
+		chat({ id: 'busy', state: 'running' }),
+	];
+	assert.deepEqual(pendingRequests(source).map(chat => chat.id), ['old', 'new', 'q']);
+	assert.equal(source[0]!.id, 'q');
+});
 
 test('a conversation’s line: what it waits for first, then at work; a failure or an answer since it was last looked at; none once seen or stopped', () => {
 	assert.equal(chatStatus(chat({ state: 'running', waiting: 'permission' }), 0), 'approval');

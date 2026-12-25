@@ -197,6 +197,8 @@
 
 ## ⌘K 搜索和命令
 
+可直接点「命令」，也能在搜索框输入 `>`。再点一次回到文字搜索，保留关键词。点「按意思」或按 Tab 切换语义搜索。搜索期间先列本地标题，部分来源失败时已有结果仍能打开，点「重试」后焦点回到输入框。见 `tests/e2e/ui-system.spec.ts`。
+
 ### ⌘K 搜页面
 - **怎么用**：⌘K（或 ⌘P，或点左栏搜索框）打开搜索：什么都没打时，先列「最近打开」（这台电脑上最近打开过的页面，最新的在前，最多 8 个，不含正开着的和已经删掉的），再列「页面」；打字后先列标题对上的页面（拼音全拼、首字母、打一半都行），再列正文里有这些字的页面（带上那一行），AI 对话也在里面；回车打开。编辑器里选中文字时 ⌘K 是加链接。
 - **代码**：`src/retainnote/shell/dialogs/QuickFindDialog.tsx`、`src/retainnote/shell/dialogs/Finder.tsx`（`group`：分组的小标题）、`src/retainnote/state/recent-pages.ts`（`recentAmong`；页面换了文件夹名时 `renameRecent` 跟着改）、`src/retainnote/common/fuzzy-find.ts`、`src/retainnote/wiring/keys.ts`

@@ -182,6 +182,12 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 	/** What the search by meaning says at the foot: indexing still going on, nothing set, an error. */
 	const [meaningNote, setMeaningNote] = useState('');
 	const [searching, setSearching] = useState(false);
+	const [textBusy, setTextBusy] = useState(false);
+	const [partial, setPartial] = useState(false);
+	const [semanticFailed, setSemanticFailed] = useState(false);
+	const [commandState, setCommandState] = useState<'loading' | 'ready' | 'failed'>('loading');
+	const [commandAttempt, retryCommands] = useState(0);
+	const [attempt, retrySearch] = useState(0);
 
 	/** What is offered for `query` at once: where pages can go, the commands, or the titles (and, asked to link, the page to make). */
 	function atOnce(query: string, byMeaning = meaning): Row[] {
@@ -235,6 +241,7 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 	}
 
 	const [query, setQuery] = useState('');
+	const commandMode = ask.mode === 'find' && query.trimStart().startsWith(COMMANDS);
 	const [rows, setRows] = useState(() => atOnce(''));
 	const [selected, setSelected] = useState(rows[0]?.key ?? '');
 
@@ -248,8 +255,10 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 	useEffect(() => {
 		if (ask.mode !== 'find') return;
 		let gone = false;
+		setCommandState('loading');
 		void host.commands().then((listed) => {
 			if (gone) return;
+			setCommandState('ready');
 			commands.current = listed;
 			setQuery((now) => {
 				if (now.trim().startsWith(COMMANDS)) {
@@ -259,32 +268,36 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 				}
 				return now;
 			});
-		}, () => {});
+		}, () => { if (!gone) setCommandState('failed'); });
 		return () => {
 			gone = true;
 		};
-	}, []);
+	}, [commandAttempt]);
 
-	function typed(value: string): void {
+	function typed(value: string, semantic = meaning): void {
+		if (ask.mode === 'find' && value.trimStart().startsWith(COMMANDS)) semantic = false;
+		setMeaning(semantic);
 		setQuery(value);
-		const next = atOnce(value.trim());
+		const next = atOnce(value.trim(), semantic);
 		setRows(next);
 		setSelected(next[0]?.key ?? '');
 	}
 
+	function switchCommands() {
+		typed(commandMode ? query.trimStart().slice(1).trimStart() : COMMANDS + query.trimStart(), false);
+		document.querySelector<HTMLInputElement>('#quick-find-input')?.focus();
+	}
+
 	/** 按意思 on or off (its button, or Tab in the field): what is shown for the words typed, found the other way. */
 	function toggleMeaning(): void {
-		const next = !meaning;
-		setMeaning(next);
 		setMeaningNote('');
-		const shown = atOnce(query.trim(), next);
-		setRows(shown);
-		setSelected(shown[0]?.key ?? '');
+		typed(commandMode ? query.trimStart().slice(1).trimStart() : query, !meaning);
 	}
 
 	// By meaning: asked of the server once typing pauses (each question costs the model a vector).
 	useEffect(() => {
 		const wanted = query.trim();
+		setSemanticFailed(false);
 		if (ask.mode !== 'find' || !meaning || !wanted || wanted.startsWith(COMMANDS)) {
 			setSearching(false);
 			return;
@@ -308,6 +321,7 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 					if (controller.signal.aborted) return;
 					setSearching(false);
 					setRows([]);
+					setSemanticFailed(true);
 					setMeaningNote(error instanceof Error ? error.message : t('没能按意思搜'));
 				},
 			);
@@ -316,17 +330,22 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 			window.clearTimeout(timer);
 			controller.abort();
 		};
-	}, [query, meaning]);
+	}, [query, meaning, attempt]);
 
 	useEffect(() => {
 		const wanted = query.trim();
+		setTextBusy(false);
+		setPartial(false);
 		if (ask.mode === 'place' || meaning || !wanted || wanted.startsWith(COMMANDS) || (ask.mode === 'pick' && headingMark(wanted) >= 0)) return;
+		setTextBusy(true);
 		const controller = new AbortController();
+		let incomplete = false;
 		const timer = window.setTimeout(() => {
 			// The drive's files follow the articles; not offered when an article is asked for.
-			const drive = ask.mode === 'pick' ? Promise.resolve(null) : searchDrive(wanted, controller.signal).catch(() => null);
+			const missed = () => { incomplete = true; return null; };
+			const drive = ask.mode === 'pick' ? Promise.resolve(null) : searchDrive(wanted, controller.signal).catch(missed);
 			// The files attached to the pages whose words hold it (a PDF, a Word file in a page's assets/), after the pages.
-			const attached = ask.mode === 'find' ? searchArticleFiles(wanted, controller.signal).catch(() => null) : Promise.resolve(null);
+			const attached = ask.mode === 'find' ? searchArticleFiles(wanted, controller.signal).catch(missed) : Promise.resolve(null);
 			const articles = searchArticles(wanted, controller.signal).then((results) => {
 				if (controller.signal.aborted) return [];
 				const allArticles = host.articles();
@@ -344,11 +363,13 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 				}
 				const next = [...listed, ...create];
 				setRows(next);
-				setSelected(next[0]?.key ?? '');
+				setSelected(current => next.some(row => row.key === current) ? current : next[0]?.key ?? '');
 				return results;
-			}, () => []);
+			}, () => { incomplete = true; return []; });
 			void Promise.all([drive, articles, attached]).then(([found, articleResults, inPages]) => {
 				if (controller.signal.aborted) return;
+				setTextBusy(false);
+				setPartial(incomplete);
 				const articlesNow = host.articles();
 				const titles = new Map(articlesNow.map((entry) => [entry.slug, entry.title]));
 				const pageFiles: Row[] = (inPages?.results ?? []).map((result) => ({
@@ -369,14 +390,14 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 				setRows((before) => {
 					return [...before.filter((row) => !row.attached && !row.drivePath), ...pageFiles, ...files];
 				});
-				if (!articleResults.length) setSelected(atOnce(wanted)[0]?.key ?? pageFiles[0]?.key ?? files[0]?.key ?? '');
+				if (!articleResults.length) setSelected(current => current || atOnce(wanted)[0]?.key || pageFiles[0]?.key || files[0]?.key || '');
 			});
 		}, 120);
 		return () => {
 			window.clearTimeout(timer);
 			controller.abort();
 		};
-	}, [query, meaning]);
+	}, [query, meaning, attempt]);
 
 	function choose(key: string): void {
 		const row = rows.find((entry) => entry.key === key);
@@ -417,15 +438,22 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 								? t('按意思搜笔记和资料库…（问一个问题也行）')
 								: t('搜索页面和资料库…（输入 > 找命令）')
 			}
-			needle={meaning ? '' : undefined}
+			needle={meaning ? '' : commandMode ? query.trimStart().slice(1).trim() : undefined}
+			busy={commandMode ? commandState === 'loading' : meaning ? searching : textBusy}
+			failure={commandMode ? (commandState === 'failed' ? t('暂时无法加载命令') : '') :
+				meaning ? (semanticFailed ? meaningNote : '') : partial ? t('部分内容搜索失败，结果可能不全') : ''}
+			retry={() => commandMode ? retryCommands(n => n + 1) : retrySearch(n => n + 1)}
 			aside={
 				ask.mode === 'find' && (
+					<div className="quick-find-modes" role="group" aria-label={t('搜索方式')}
+						onKeyDown={event => { if (event.key === 'Enter' || event.key.startsWith('Arrow')) event.stopPropagation(); }}>
+					<button id="quick-find-commands" type="button" aria-pressed={commandMode}
+						title={t('命令（>）')} onClick={switchCommands}>{t('命令')}</button>
 					<button
 						id="quick-find-meaning"
 						type="button"
 						aria-pressed={meaning}
 						title={t('按意思搜（Tab）：不要求字面一样，找意思相近的段落')}
-						className="h-6 flex-none rounded-md border border-input px-2 text-(length:--retainnote-fs-caption) text-muted-foreground transition-colors hover:text-foreground aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background"
 						onClick={() => {
 							toggleMeaning();
 							document.querySelector<HTMLInputElement>('#quick-find-input')?.focus();
@@ -433,10 +461,11 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 					>
 						{t('按意思')}
 					</button>
+					</div>
 				)
 			}
 			onTab={ask.mode === 'find' ? toggleMeaning : undefined}
-			onChooseAside={ask.mode === 'find' && host.openBeside ? chooseAside : undefined}
+			onChooseAside={ask.mode === 'find' && !commandMode && host.openBeside ? chooseAside : undefined}
 			query={query}
 			onQuery={typed}
 			rows={rows}
@@ -448,7 +477,7 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 			hint={
 				<>
 					<kbd>↑</kbd>
-					<kbd>↓</kbd> {t('选择')} · <kbd>↵</kbd> {t('打开')} · {ask.mode === 'find' && host.openBeside && <><kbd>{shownKey('Mod-Enter')}</kbd> {t('在旁边打开')} · </>}{ask.mode === 'find' && <><kbd>tab</kbd> {meaning ? t('按字') : t('按意思')} · </>}<kbd>esc</kbd> {t('关闭')}
+					<kbd>↓</kbd> {t('选择')} · <kbd>↵</kbd> {commandMode ? t('执行') : t('打开')} · {ask.mode === 'find' && !commandMode && host.openBeside && <><kbd>{shownKey('Mod-Enter')}</kbd> {t('在旁边打开')} · </>}{ask.mode === 'find' && <><kbd>Tab</kbd> {meaning ? t('按字') : t('按意思')} · </>}<kbd>Esc</kbd> {t('关闭')}
 					{meaning && meaningNote && rows.length > 0 && <span id="quick-find-meaning-note" className="float-right">{meaningNote}</span>}
 				</>
 			}

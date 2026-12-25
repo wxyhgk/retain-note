@@ -1,9 +1,18 @@
+import '../design.css';
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ArrowRight, UsersRound } from 'lucide-react';
 import { t } from '@blog/i18n/index.mjs';
 import { PageChannel, nameKey } from './channel';
 import { LivePage } from './LivePage';
+
+// The isolated guest has no workspace settings or theme bootstrap.
+const theme = matchMedia('(prefers-color-scheme: dark)');
+function followSystem() {
+	document.documentElement.dataset.theme = theme.matches ? 'dark' : 'light';
+}
+followSystem();
+theme.addEventListener('change', followSystem);
 
 function Join() {
 	const [name, setName] = useState(localStorage.getItem(nameKey) || '');

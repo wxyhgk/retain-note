@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { motion } from 'motion/react';
-import { AlarmClock, Blocks, ChevronDown, Eye, FolderUp, Newspaper, Upload, FileText, Globe, House, LayoutGrid, LayoutTemplate, Library, Search, Sparkles, Plus, Settings, SlidersHorizontal, SquarePen, StarOff, Table2, Trash2, type LucideIcon } from 'lucide-react';
+import { AlarmClock, Blocks, ChevronDown, Eye, Inbox, MessageCircleQuestion, ShieldCheck, FolderUp, Newspaper, Upload, FileText, Globe, House, LayoutGrid, LayoutTemplate, Library, Search, Sparkles, Plus, Settings, SlidersHorizontal, SquarePen, StarOff, Table2, Trash2, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
@@ -16,6 +16,7 @@ import { toReview } from '../common/to-review';
 import { useStore } from '../common/store';
 import { ChatList } from './ChatList';
 import { useStatusOf } from './chat-ui';
+import { pendingRequests } from './chat-status';
 import { lookAhead } from './chat-look-ahead';
 import { AssistantRow } from './AssistantRow';
 import { ICON_BUTTON, Item, PluginIcon, ROW, functionMenu } from './SidebarButtons';
@@ -170,6 +171,39 @@ function NavRow({ id, controls, icon: Icon, label, selected, active, notice, onC
 	);
 }
 
+/** A shortcut to the original prompt, never an approval outside its context. */
+function RequestInbox() {
+	const { chats } = useShell();
+	const act = useActions();
+	const pending = useMemo(() => pendingRequests(chats ?? []), [chats]);
+	if (!pending.length) return null;
+	return (
+		<DropdownMenu>
+			<DropdownMenuTrigger asChild>
+				<button id="request-inbox" type="button" className={ICON_BUTTON}
+					title={t('待处理请求')} aria-label={t('待处理请求（{count}）', { count: pending.length })}>
+					<Inbox aria-hidden size={16} strokeWidth={1.75} />
+					<span aria-hidden className="request-count">{pending.length > 99 ? '99+' : pending.length}</span>
+				</button>
+			</DropdownMenuTrigger>
+			<DropdownMenuContent align="start" aria-label={t('待处理请求')} className="w-72 max-w-[90vw]">
+				{pending.map(chat => {
+					const permission = chat.waiting === 'permission';
+					const Icon = permission ? ShieldCheck : MessageCircleQuestion;
+					const title = chat.title || t('新对话');
+					return (
+						<DropdownMenuItem key={chat.id} onSelect={() => act.openChat(chat.id)} title={title}>
+							<Icon aria-hidden />
+							<span className="min-w-0 flex-1 truncate">{title}</span>
+							<span className="text-(length:--retainnote-fs-caption) text-muted-foreground">{permission ? t('等你批准') : t('等你回答')}</span>
+						</DropdownMenuItem>
+					);
+				})}
+			</DropdownMenuContent>
+		</DropdownMenu>
+	);
+}
+
 function WorkspaceNav({ pinned }: { pinned: string[] }) {
 	const act = useActions();
 	const { view, chats, chat } = useShell();
@@ -177,10 +211,21 @@ function WorkspaceNav({ pinned }: { pinned: string[] }) {
 	const { statusOf, marks } = useStatusOf(chat);
 	const notice = useMemo(() => !chatting && chats?.some((each) => {
 		const status = statusOf(each);
-		return status && status !== 'working';
+		return status === 'failed' || status === 'unseen';
 	}), [chatting, chats, chat, marks]);
 	return (
-		<nav id="workspace-nav" aria-label={t('工作区导航')}>
+		<nav id="workspace-nav" aria-label={t('工作区导航')}
+			onPointerOver={event => {
+				if (event.pointerType === 'touch') return;
+				const nav = event.currentTarget;
+				const row = (event.target as Element).closest<HTMLElement>('.workspace-nav-row');
+				if (!row) { delete nav.dataset.hover; return; }
+				if (nav.dataset.hover === row.id) return;
+				nav.style.setProperty('--row-top', row.offsetTop + 'px');
+				nav.dataset.hover = row.id;
+			}}
+			onPointerLeave={event => { delete event.currentTarget.dataset.hover; }}
+		>
 			<div
 				role="tablist"
 				aria-orientation="vertical"
@@ -461,6 +506,7 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 		<div className="workbench-column">
 			<div className="workspace-heading">
 				<WorkspaceMenu siteTitle={siteTitle} />
+				<RequestInbox />
 				<Tip label={t('新建页面')} side="bottom">
 					<button id="new-article-secondary" type="button" className={ICON_BUTTON} aria-label={t('新建页面')}
 						onClick={act.newPage} onContextMenu={(event) => { event.preventDefault(); act.newFromTemplate(); }}>

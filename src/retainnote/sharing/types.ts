@@ -27,7 +27,7 @@ export type Connection = PageInfo & {
 	error: string; preview?: { id: string; body: string; version: number }; following?: string;
 };
 export const writable = (role: Role) => role === 'owner' || role === 'edit';
-export const color = (id: string) => ['#ac5134', '#2c7695', '#967015', '#327a60', '#b1436d', '#566090'][id.charCodeAt(0) % 6]!;
+export const color = (id: string) => `var(--retainnote-member-${(id.charCodeAt(0) || 0) % 6})`;
 export type WireChange = { clientID: string; changes: unknown };
 export type Incoming =
 	| { type: 'join'; id: string; author: string; name: string; role: Role; epoch: string; version: number; body?: string; updates?: WireChange[] }

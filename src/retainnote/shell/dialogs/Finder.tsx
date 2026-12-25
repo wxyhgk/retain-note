@@ -6,6 +6,7 @@ import { cn } from '@retainnote/lib/utils';
 import { Command, CommandItem, CommandList } from '@retainnote/ui/command';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@retainnote/ui/dialog';
 import { GlyphIcon } from '@retainnote/ui/glyph-icon';
+import { SkeletonLines } from '@retainnote/ui/SkeletonLines';
 
 /**
  * A line of a finder: an icon, a title, a line under it; what was typed marked in both, or where `marks` and
@@ -53,6 +54,9 @@ export function Finder({
 	onSelected,
 	onChoose,
 	empty,
+	busy,
+	failure,
+	retry,
 	hint,
 	onClose,
 	aside,
@@ -72,6 +76,9 @@ export function Finder({
 	onSelected(key: string): void;
 	onChoose(key: string): void;
 	empty: string;
+	busy?: boolean;
+	failure?: string;
+	retry?(): void;
 	hint: ReactNode;
 	onClose(): void;
 	/** Beside the field, at its end (⌘K's 按意思). */
@@ -99,7 +106,7 @@ export function Finder({
 				<DialogTitle className="sr-only">{title}</DialogTitle>
 				<DialogDescription className="sr-only">{placeholder}</DialogDescription>
 				<Command shouldFilter={false} loop value={selected} onValueChange={onSelected} className="rounded-none">
-					<label className="flex items-center gap-2.5 px-4">
+					<div className="flex items-center gap-2 border-b px-4 focus-within:border-(--retainnote-line-strong)">
 						<span aria-hidden className="text-(length:--retainnote-fs-title) text-muted-foreground">
 							<GlyphIcon icon={icon} className="size-[18px] align-[-4px]" />
 						</span>
@@ -111,9 +118,10 @@ export function Finder({
 							autoComplete="off"
 							spellCheck={false}
 							role="combobox"
+							aria-label={title}
 							aria-expanded
 							aria-controls={`${id}-results`}
-							className="h-14 flex-1 bg-transparent text-(length:--retainnote-fs-title) outline-none placeholder:text-muted-foreground"
+							className="h-14 min-w-0 flex-1 bg-transparent text-(length:--retainnote-fs-title) outline-none placeholder:text-muted-foreground"
 							placeholder={placeholder}
 							value={query}
 							onChange={(event) => onQuery(event.target.value)}
@@ -131,19 +139,19 @@ export function Finder({
 							}}
 						/>
 						{aside}
-					</label>
-					<CommandList id={`${id}-results`} className="max-h-[min(60vh,520px)] p-1.5">
+					</div>
+					<CommandList id={`${id}-results`} aria-busy={busy} className="max-h-[min(55dvh,520px)] p-2">
 						{rows.map((row, at) => [
 							row.group && row.group !== rows[at - 1]?.group && (
 								<div key={`group:${row.group}:${at}`} role="presentation" className="quick-find-group px-2.5 pt-2 pb-1 text-(length:--retainnote-fs-caption) font-medium text-muted-foreground">
 									{row.group}
 								</div>
 							),
-							<CommandItem key={row.key} value={row.key} className="quick-find-item items-start gap-2.5 rounded-sm px-2.5 py-2" onSelect={() => onChoose(row.key)}>
+							<CommandItem key={row.key} value={row.key} className="quick-find-item items-start gap-2 rounded-md px-2 py-2" onSelect={() => onChoose(row.key)}>
 								<span className={cn('quick-find-icon w-5 flex-none text-center text-muted-foreground', row.drive && 'is-drive')} title={row.drive ? t('资料库') : undefined}>
 									<GlyphIcon icon={row.icon || '▤'} />
 								</span>
-								<span className="grid min-w-0 gap-0.5 [&_mark]:bg-transparent [&_mark]:font-semibold [&_mark]:text-[#2383e2]">
+								<span className="grid min-w-0 gap-0.5 [&_mark]:bg-transparent [&_mark]:font-semibold [&_mark]:text-(--retainnote-focus)">
 									<span className="quick-find-title truncate text-(length:--retainnote-fs-body)">
 										<Marked text={row.title} needle={marked} ranges={marked ? row.marks : undefined} />
 										{row.where && <span className="quick-find-where ml-2 text-(length:--retainnote-fs-caption) text-muted-foreground">{row.where}</span>}
@@ -156,9 +164,18 @@ export function Finder({
 								</span>
 							</CommandItem>,
 						])}
-						{!rows.length && <CommandPrimitive.Empty className="quick-find-empty px-2.5 py-[18px] text-center text-(length:--retainnote-fs-ui) text-muted-foreground">{empty}</CommandPrimitive.Empty>}
+						{!rows.length && !failure && <CommandPrimitive.Empty role="status" className="quick-find-empty px-3 py-4 text-center text-(length:--retainnote-fs-ui) text-muted-foreground">
+							{busy ? <><span className="sr-only">{t('正在搜索…')}</span><SkeletonLines /></> : empty}
+						</CommandPrimitive.Empty>}
 					</CommandList>
 				</Command>
+				{failure && <div role="alert" className="flex items-center justify-between gap-2 px-4 py-2 text-(length:--retainnote-fs-ui) text-muted-foreground">
+					{failure}
+					<button type="button" className="shrink-0 rounded-sm px-2 py-1 text-foreground hover:bg-accent focus-visible:ring-2" onClick={() => {
+						retry?.();
+						input.current?.focus();
+					}}>{t('重试')}</button>
+				</div>}
 				<p className="border-t px-4 py-2 text-(length:--retainnote-fs-caption) text-muted-foreground [&_kbd]:mr-0.5 [&_kbd]:border-0 [&_kbd]:bg-transparent [&_kbd]:px-1 [&_kbd]:font-sans">{hint}</p>
 			</DialogContent>
 		</Dialog>

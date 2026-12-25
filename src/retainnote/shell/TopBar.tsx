@@ -149,7 +149,7 @@ export function TopBar() {
 				{/* Saved and saving are quiet; unsaved edits, reviews and save errors stay visible, including in narrow windows. */}
 				<span
 					id="save-status"
-					className={cn('min-w-0 max-w-[230px] truncate text-(length:--retainnote-fs-caption) text-muted-foreground data-[state=dirty]:text-amber-700 data-[state=error]:text-destructive max-[720px]:max-w-[130px]', status.tone === 'saved' || status.tone === 'saving' ? 'sr-only' : '')}
+					className={cn('min-w-0 max-w-[230px] truncate text-(length:--retainnote-fs-caption) text-muted-foreground data-[state=dirty]:text-(--retainnote-attention) data-[state=error]:text-destructive max-[720px]:max-w-[130px]', status.tone === 'saved' || status.tone === 'saving' ? 'sr-only' : '')}
 					data-state={status.tone}
 					title={status.text || t('改动会自动保存，⌘S 立即保存')}
 					aria-live="polite"

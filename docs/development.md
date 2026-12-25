@@ -90,6 +90,8 @@ RetainNote 用到了只有 fork 里才有的扩展，`src/retainnote/editor/milk
 
 ## RetainNote 的外壳
 
+动手前读 [界面约定](../DESIGN.md)。`npm run lint:ui` 检查新增颜色、重点区域的字号、圆角、动效和中文排版，也在 `test:unit` 中运行。设计变量见 `src/retainnote/design.css`。用独立的测试服务器跑 `ui-system.spec.ts`、`workspace-appearance.spec.ts`、`workbench-chat.spec.ts` 和 `page-sharing.spec.ts`。
+
 左栏、顶栏和右栏的标签是 React 19 画的，用 Tailwind 4 和 [shadcn/ui](https://ui.shadcn.com) 的组件，代码在 `src/retainnote/shell/`；弹窗、右键菜单、AI 面板、页头、页面树、文件面板和资料库也是。编辑器和终端还是原来的写法，直接操作 DOM。这三样只在 RetainNote 的服务器里加载（`src/retainnote/serve.mjs`），构建的博客里没有。
 
 - **两边怎么说话**：外壳显示什么，看 `shell/shell-state.ts` 里的状态，别的部分用 `shell.set({...})` 改它（比如 `shell/top-bar.ts` 设保存状态）。外壳上的按钮调用 `main.ts` 交给 `mountShell` 的那些函数。
