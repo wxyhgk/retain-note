@@ -27,7 +27,7 @@
  * in WebKit, which it goes through at each layout, and a few hundred rows made it slower to open another page.
  */
 #article-list .page-item:is(:hover, :focus-within, .is-drop-before, .is-drop-after) { position: relative; }
-#article-list .page-item:not(:hover, :focus-within) :is(.page-toggle, .page-add, .page-more) { display: none; }
+#article-list .page-item:not(:hover, :focus-within) :is(.page-toggle, .page-add, .page-more, .page-edit) { display: none; }
 /* Icons drawn inside their box, not clipped to it: a clipped box is a layer too. */
 #article-list svg { overflow: visible; }
 #article-list .page-item .page-row { padding-left: calc(var(--retainnote-sp-8) + var(--indent)); }
@@ -36,8 +36,8 @@
 #article-list .page-toggle svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); transition: transform var(--retainnote-dur-fast) var(--retainnote-ease); }
 #article-list .page-toggle[aria-expanded='true'] svg { transform: rotate(90deg); }
 #article-list .page-toggle:disabled { display: none; }
-#article-list .page-item.has-children:hover .page-toggle, #article-list .page-toggle:focus-visible { opacity: 1; }
-#article-list .page-item.has-children:hover .page-icon { visibility: hidden; }
+#article-list .page-item.has-children:is(:hover, :focus-within) .page-toggle { opacity: 1; }
+#article-list .page-item.has-children:is(:hover, :focus-within) .page-icon { visibility: hidden; }
 #article-list .page-item.is-drop-before::before, #article-list .page-item.is-drop-after::after { content: ''; position: absolute; right: var(--retainnote-sp-4); left: calc(var(--retainnote-sp-8) + var(--indent)); z-index: 2; height: var(--retainnote-sp-2); border-radius: 1px; background: rgb(var(--gray-dark)); pointer-events: none; }
 #article-list .page-item.is-drop-before::before { top: -1px; }
 #article-list .page-item.is-drop-after::after { bottom: -1px; }
@@ -45,20 +45,30 @@
 #article-list.is-drop-top .page-list { box-shadow: 0 var(--retainnote-sp-2) 0 rgb(var(--gray-dark)); }
 #article-list.is-dragging-page { min-height: 120px; }
 /* A row's own buttons (its chevron, ＋, …): 20px, 4px round inside the 6px row, the strongest fill when pointed at. */
-#article-list .page-more, #article-list .page-add { position: absolute; top: 50%; display: grid; place-items: center; width: var(--retainnote-sp-20); height: var(--retainnote-sp-20); padding: 0; border: 0; border-radius: var(--retainnote-radius-xs); background: transparent; color: rgb(var(--gray)); cursor: pointer; opacity: 0; transform: translateY(-50%); }
-#article-list .page-more svg, #article-list .page-add svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
+#article-list .page-more, #article-list .page-add, #article-list .page-edit { position: absolute; top: 50%; display: grid; place-items: center; width: var(--retainnote-sp-20); height: var(--retainnote-sp-20); padding: 0; border: 0; border-radius: var(--retainnote-radius-xs); background: transparent; color: rgb(var(--gray)); cursor: pointer; opacity: 0; transform: translateY(-50%); }
+#article-list .page-more svg, #article-list .page-add svg, #article-list .page-edit svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
 #article-list .page-more { right: var(--retainnote-sp-4); }
 #article-list .page-add { right: var(--retainnote-sp-26); }
-#article-list .page-item:hover .page-more, #article-list .page-more:focus-visible { opacity: 1; }
-#article-list .page-item:hover .page-add, #article-list .page-add:focus-visible { opacity: 1; }
-#article-list .page-add:hover, #article-list .page-more:hover, #article-list .page-toggle:hover { background: var(--retainnote-pressed); color: rgb(var(--gray-dark)); }
+#article-list .page-edit { display: none; right: 48px; }
+#article-list .page-item:is(:hover, :focus-within) :is(.page-add, .page-edit, .page-more) { opacity: 1; }
+#article-list :is(.page-add, .page-edit, .page-more, .page-toggle):hover { background: var(--retainnote-pressed); color: rgb(var(--gray-dark)); }
 #article-list .page-icon { display: grid; place-items: center; color: rgb(var(--gray)); }
 #article-list .page-icon svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); stroke-width: var(--retainnote-icon-stroke); }
 /* What git has not got yet: a dot (the ● drawn as one, not as an 8px letter), shown on hover and for the page open. */
 #article-list .page-git { width: var(--retainnote-sp-6); height: var(--retainnote-sp-6); border-radius: var(--retainnote-radius-pill); background: currentColor; font-size: 0; opacity: 0; }
 #article-list .page-item:hover .page-git, #article-list .page-item.active .page-git { opacity: 1; }
 /* The buttons on hover sit where the end of the line is. */
-#article-list .page-item:hover .page-row { padding-right: var(--retainnote-sp-52); }
+#article-list .page-item:is(:hover, :focus-within) .page-row { padding-right: var(--retainnote-sp-52); }
+/* The pencil is a shortcut on wider desktop sidebars. Touch retains a broad title target and the menu. */
+@media (hover: hover) and (pointer: fine) {
+	@container sidebar (min-width: 206px) {
+		#article-list .page-item:is(:hover, :focus-within):not(.is-naming) .page-edit { display: grid; }
+		#article-list .page-item:is(:hover, :focus-within):not(.is-naming) .page-row { padding-right: 72px; }
+	}
+}
+@media (hover: none), (pointer: coarse) {
+	#article-list .page-item.has-children:focus-within .page-icon { visibility: visible; }
+}
 #article-list .page-git.is-modified { color: rgb(var(--gray)); }
 #article-list .page-git.is-new { color: rgb(var(--gray)); }
 #article-list .page-icon.is-emoji { font-size: var(--retainnote-fs-body); line-height: 1; text-align: center; }
@@ -72,6 +82,35 @@
 /* A page's title typed in place (pages/tree/PageTree.tsx: double-click, F2, 重命名): a field over the row's words, the row's buttons away meanwhile. */
 #article-list .page-row.is-naming { box-sizing: border-box; cursor: default; }
 #article-list .page-item.is-naming .page-row { padding-right: var(--retainnote-sp-8); }
-#article-list .page-item.is-naming .page-add, #article-list .page-item.is-naming .page-more { display: none; }
+#article-list .page-item.is-naming :is(.page-add, .page-more, .page-edit) { display: none; }
 #article-list .page-rename { grid-column: 2 / -1; min-width: 0; height: var(--retainnote-sp-24); margin: 0; padding: 0 var(--retainnote-sp-6); border: 0; border-radius: var(--retainnote-radius-xs); background: var(--surface); box-shadow: inset 0 0 0 1px var(--retainnote-line-strong); color: rgb(var(--black)); font: inherit; font-size: var(--retainnote-fs-body); font-weight: 400; outline: none; }
 #article-list .page-rename:focus { box-shadow: inset 0 0 0 1px rgb(var(--gray-dark)); }
+
+/* A new child is named below its parent without reducing the editor's working width. */
+#article-list .page-child-draft {
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	padding: 3px 2px 1px min(26%, calc(var(--depth, 1) * var(--retainnote-sp-16) + var(--retainnote-sp-8)));
+}
+#article-list .page-child-draft .page-rename { flex: 1; }
+#article-list .page-child-draft button {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 24px;
+	height: 24px;
+	border: 0;
+	border-radius: var(--retainnote-radius-xs);
+	background: transparent;
+	color: rgb(var(--gray-dark));
+	cursor: pointer;
+}
+#article-list .page-child-draft button:hover { background: var(--retainnote-hover); }
+#article-list .page-child-draft button[aria-disabled='true'] { opacity: 0.4; cursor: default; }
+#article-list .page-child-draft button svg { width: 15px; height: 15px; }
+@media (pointer: coarse) {
+	#article-list .page-child-draft { padding-left: 4px; }
+	#article-list .page-child-draft button { width: 40px; height: 40px; }
+	#article-list .page-child-draft .page-rename { height: 36px; font-size: 16px; }
+}

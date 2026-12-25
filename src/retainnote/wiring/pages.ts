@@ -9,7 +9,7 @@ import { showToast } from '../common/toast';
 import { favoriteSlugs, moveFavorite, toggleFavorite } from '../pages/favorites';
 import { chooseMarkdown, packForImport } from '../pages/import-markdown';
 import { autoSlug, freeSlug, isAutoSlug, readableSlug } from '@blog/document/page-names.ts';
-import { updateRetainNoteFrontmatter } from '@blog/document/index.ts';
+import { setFrontmatterField } from '@blog/document/frontmatter.ts';
 import { runCommand } from '../plugin-ui';
 import { pluginCommands } from '../plugins';
 import { openDialog } from '../shell/dialogs/Dialogs';
@@ -117,6 +117,28 @@ export function createPages(retainnote: RetainNote, askNote: (selected: boolean)
 			return;
 		}
 		await enterNewPage(slug);
+	}
+
+	/** Create under a tree row without changing the selection, view or navigation history. */
+	async function createChildInTree(parent: string, title: string): Promise<string | null> {
+		if (session.slug === parent && !(await session.flush())) return null;
+		const slug = freeSlug(autoSlug(), slugs());
+		try {
+			await trackWrite(() => createArticle(slug, title, parent, { link: true }));
+		} catch (error) {
+			showToast(error instanceof Error ? error.message : t('新建失败'), true);
+			return null;
+		}
+		// Linking the child changes the parent's body. Merge edits typed during the request
+		// rather than reloading a stale copy over the current document.
+		if (session.slug === parent) session.changedOnDisk(['index.md']);
+		// The page exists even if refreshing fails. Don't prompt for a second create.
+		try {
+			await articleList.load();
+		} catch {
+			showToast(t('已新建子页面「{title}」，请刷新页面列表', { title }), true);
+		}
+		return slug;
 	}
 
 	/**
@@ -413,8 +435,8 @@ export function createPages(retainnote: RetainNote, askNote: (selected: boolean)
 
 	/**
 	 * A page given another title from the list (double-clicked, F2: pages/tree/PageTree.tsx), the way a title typed in
-	 * its header is: the page open, through its header, saved at once; another, its properties written into its file
-	 * the same way (updateRetainNoteFrontmatter) and saved as the page is (`PUT /articles/:slug`). Either way the server
+	 * its header is: the page open, through its header, saved at once; another, only the title field is updated.
+	 * This preserves unrelated YAML and works on pages without a publication date. Either way the server
 	 * has the links to it whose words were its title follow (article-repository.mjs, #titleChanged), and its folder name
 	 * (its address) is kept, as a title typed in the header keeps it.
 	 */
@@ -426,7 +448,7 @@ export function createPages(retainnote: RetainNote, askNote: (selected: boolean)
 		try {
 			const article = await getArticle(slug);
 			const next = { ...article.properties, title };
-			await trackWrite(() => saveArticle(slug, updateRetainNoteFrontmatter(article.source, next), article.revision));
+			await trackWrite(() => saveArticle(slug, setFrontmatterField(article.source, 'title', title), article.revision));
 			articleList.saved(slug, next);
 		} catch (error) {
 			showToast(error instanceof Error ? t('改名失败：{error}', { error: error.message }) : t('改名失败'), true);
@@ -662,5 +684,5 @@ export function createPages(retainnote: RetainNote, askNote: (selected: boolean)
 		], pageMenu);
 	}
 
-	return { visited, keepWebPictures, spaceOut, importMarkdown, importNotion, clipWeb, openFromList, newPage, newWith, newDatabase, newFromTemplate, enterNewPage, makeLinkedPage, makePage, subPage, movePages, retitle, showPath, starPage, moveStar, publishAndName, openAt, openHeading, showPageMenu };
+	return { visited, keepWebPictures, spaceOut, importMarkdown, importNotion, clipWeb, openFromList, newPage, createChildInTree, newWith, newDatabase, newFromTemplate, enterNewPage, makeLinkedPage, makePage, subPage, movePages, retitle, showPath, starPage, moveStar, publishAndName, openAt, openHeading, showPageMenu };
 }

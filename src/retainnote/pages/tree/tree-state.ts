@@ -19,6 +19,8 @@ export type ArticleListHost = {
 	listed?(articles: ArticleSummary[]): void;
 	/** A new page under this one (a database's: a row). */
 	createChild(article: ArticleSummary): void;
+	/** Add a titled page while leaving the editor where it is. Older hosts only have createChild. */
+	createChildInTree?(article: ArticleSummary, title: string): Promise<string | null>;
 	/** A new database under this one. */
 	createDatabase?(article: ArticleSummary): void;
 	/** 并入上级页面: its text into the page it is under, as a section. */
@@ -192,6 +194,30 @@ export function createTreeState(host: ArticleListHost) {
 			else next.delete(slug);
 			keepFolded(next);
 			store.set({ folded: next });
+			actions.focusRow(slug);
+		},
+		/** Change a whole branch in one update, including databases whose default is folded. */
+		setBranchFolded(slug: string, fold: boolean): void {
+			const { articles, tree, folded, opened } = get();
+			const root = articles.find((page) => page.slug === slug);
+			if (!root) return;
+			const next = new Set(folded);
+			const open = new Set(opened);
+			const stack = [root];
+			while (stack.length) {
+				const page = stack.pop()!;
+				const children = tree.children.get(page.slug);
+				if (!children?.length) continue;
+				if (page.type === 'database') {
+					if (fold) open.delete(page.slug);
+					else open.add(page.slug);
+				} else if (fold) next.add(page.slug);
+				else next.delete(page.slug);
+				for (const child of children) stack.push(child);
+			}
+			keepFolded(next);
+			keepFolded(open, OPENED_KEY);
+			store.set({ folded: next, opened: open });
 			actions.focusRow(slug);
 		},
 		/** A database's rows shown under it, or not. */
