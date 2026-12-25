@@ -6,13 +6,15 @@
 
 ### 新建页面
 - **怎么用**：左栏顶上的「新建页面」或「页面」标题旁的 ＋ 新建一篇放在最上层（右键它们、或点旁边的模板按钮：从模板新建，见下面「用模板新建」）；鼠标放到某一页上点它右边的 ＋（或右键「在下面新建页面」）建在它下面。新页面马上打开，标题选中，直接打字；不起名就叫「无标题」。
-- **代码**：`src/retainnote/wiring/pages.ts`（`newPage`、`enterNewPage`）、`src/retainnote/pages/tree/PageTree.tsx`（`page-add`）
-- **测试**：`tests/e2e/page-tree.spec.ts`、`tests/e2e/page-title.spec.ts`
+- 整理目录时想保留当前正文，可以按住 Shift 点普通页面的 ＋，在该行按 Insert，或点 ⋯ 里的「在侧栏新建子页面」。填入标题后按 Enter 或点勾，新页面会出现在上级下面。按 Esc、点叉或点到别处取消。数据库的 ＋ 仍然新建一行。
+- **代码**：`src/retainnote/wiring/pages.ts`（`newPage`、`enterNewPage`、`createChildInTree`）、`src/retainnote/pages/tree/PageTree.tsx`（`page-add`、`NewChild`）
+- **测试**：`tests/e2e/page-tree.spec.ts`、`tests/e2e/tree-inline.spec.ts`、`tests/e2e/page-title.spec.ts`
 
 ### 页面树
 - **怎么用**：左栏「页面」下面是所有页面，子页面缩进在上级下面，点三角折叠或展开；折起来的显示下面有几页，草稿和已发布的看得出来，有没提交到 git 的改动会标一个小点。标题里的数字按数字排（「第2章」在「第10章」前面）。
+- 鼠标停在一行上或用键盘聚焦时，点铅笔直接改标题，当前正文保持打开。窄侧栏和触屏可用 ⋯ 里的「重命名」。按住 Alt 点三角可展开或收起整棵分支，多级页面的 ⋯ 里也有这两个选项。展开状态会保留到下次打开。
 - **代码**：`src/retainnote/pages/tree/PageTree.tsx`、`src/retainnote/pages/tree/tree-state.ts`、`src/retainnote/pages/tree/page-tree.ts`
-- **测试**：`tests/e2e/page-tree.spec.ts`、`tests/page-tree.test.ts`、`tests/page-family.test.ts`
+- **测试**：`tests/e2e/page-tree.spec.ts`、`tests/e2e/tree-inline.spec.ts`、`tests/page-tree.test.ts`、`tests/page-family.test.ts`
 
 ### 拖动移动和排序
 - **怎么用**：把一页拖到另一页的上部、下部放在它上面或下面，拖到中间放进去成为子页面，拖到列表下方空白回到最上层；拖的时候有线或框提示落点。放进别的页面时，那页末尾会多一个指向它的页面块，原上级里的页面块去掉。
@@ -35,7 +37,7 @@
 - **测试**：`tests/e2e/page-tree.spec.ts`
 
 ### 用键盘操作页面树
-- **怎么用**：焦点在页面树上时，↑↓ 换页，→ 展开或进到第一个子页面，← 收起或回到上级，回车打开，F2 改标题，⌫ 删除，菜单键（或 ⇧F10）打开右键菜单。
+- **怎么用**：焦点在页面树上时，↑↓ 换页，→ 展开或进到第一个子页面，← 收起或回到上级，回车打开，F2 改标题，Insert 在普通页面下新建子页面，⌫ 删除，菜单键（或 ⇧F10）打开右键菜单。
 - **代码**：`src/retainnote/pages/tree/PageTree.tsx`（`keyDown`）
 - **测试**：`tests/e2e/page-tree.spec.ts`
 
