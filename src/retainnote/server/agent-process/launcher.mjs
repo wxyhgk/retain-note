@@ -24,7 +24,8 @@ import { mainSideMethods } from './main-side-rpc.mjs';
  * own (`detached`): it outlives the main side being started again, and goes once RetainNote.app quits (`quitting`).
  */
 
-/** Waited for at the start: a process that takes longer has failed. */
+/** A verified bundle from stdin must parse and import its dependencies cold,
+ * just like a bundled host. Both get the same bounded startup window. */
 const START_PATIENCE = 60_000;
 /** Started again at most this often in RESTART_WINDOW: one that ends at once each time is not started forever. */
 const RESTARTS_MAX = 3;
@@ -145,8 +146,8 @@ export function agentProcess({ projectRoot, privateRoot, testing, mainUrl, main,
 		}
 		if (!testing) child.unref();
 		const started = child;
-		const until = Date.now() + (candidate ? 15_000 : START_PATIENCE);
-		while (Date.now() < until && !stopped) {
+		const start = performance.now();
+		while (!stopped && started.pid && started.exitCode === null && !started.signalCode) {
 			const found = readAgentHostFile(privateRoot);
 			if (found?.pid === started.pid) {
 				if (candidate || replacing) {
@@ -159,10 +160,16 @@ export function agentProcess({ projectRoot, privateRoot, testing, mainUrl, main,
 				host = found;
 				return true;
 			}
-			if (!started.pid || started.exitCode !== null || started.signalCode) break;
-			await new Promise((done) => setTimeout(done, 100));
+			// Check the handshake before the deadline in case this event loop
+			// was busy when the child became ready.
+			if (performance.now() - start >= START_PATIENCE) break;
+			await wait(100);
 		}
-		warn(`AI 进程没有起来；看 ${cacheFolder(privateRoot, 'agent-host.log')}`); // i18n-ignore: developer log
+		const reason = stopped ? 'server stopping' : !started.pid ? 'spawn failed'
+			: started.signalCode ? 'signal ' + started.signalCode
+			: started.exitCode !== null ? 'exit ' + started.exitCode : 'startup timeout';
+		const elapsed = Math.round(performance.now() - start);
+		warn(`AI host failed to start (${candidate ? 'update' : 'bundled'}, pid ${started.pid ?? '-'}, ${elapsed}ms, ${reason}). See agent-host.log`);
 		return false;
 	}
 

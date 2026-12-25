@@ -13,7 +13,7 @@ import { agentProcess } from './launcher.mjs';
 const projectRoot = fileURLToPath(new URL('../../../..', import.meta.url));
 
 /** A main side of its own: only what keeps the AI's process (launcher.mjs), on a port the system gives. */
-async function mainSide(t, privateRoot) {
+async function mainSide(t, privateRoot, warn = () => {}) {
 	let url = null;
 	let launcher = null;
 	const capabilities = new CapabilityRegistry({ approve: (request) => launcher.aiSide.approveCapability(request) });
@@ -33,7 +33,7 @@ async function mainSide(t, privateRoot) {
 		testing: true,
 		mainUrl: () => url,
 		main: { capabilities, articles: { list: async () => [], read: async () => null, readMacros: async () => ({ macros: {} }) }, repositories: { list: async () => [] }, toReview: null },
-		warn: () => {},
+		warn,
 	});
 	await launcher.start();
 	const close = () => {
@@ -159,7 +159,7 @@ test('the main side started again while an AI answers: the answer goes on, and t
 	assert.equal(running(ai.pid), false);
 });
 
-test('a production AI bundle confirms ownership and rolls back on a startup failure', { timeout: 90_000 }, async (t) => {
+test('a production AI bundle survives a slow cold start, confirms ownership and rolls back on a crash', { timeout: 180_000 }, async (t) => {
 	const root = await realpath(await mkdtemp(join(tmpdir(), 'agent-replace-')));
 	let owner;
 	t.after(async () => {
@@ -179,14 +179,17 @@ test('a production AI bundle confirms ownership and rolls back on a startup fail
 	process.env.RETAINNOTE_AGENTS_ON = 'claude';
 	process.env.RETAINNOTE_SESSIONS_HOME = join(root, 'sessions-home');
 
-	const { launcher, url } = await mainSide(t, blog);
+	const warnings = [];
+	const { launcher, url } = await mainSide(t, blog, (message) => warnings.push(message));
 	owner = launcher;
 	const original = launcher.where();
 	assert.ok(original);
 	await assert.rejects(launcher.replace(1, 'syntax error'), /Invalid agent bundle/);
 	assert.equal(launcher.where().pid, original.pid);
 	const { buildModule } = await import('../../../../tools/hot-update/build.mjs');
-	const program = await buildModule('agent-host');
+	// A cold Windows launch used to be rolled back at 15s, even with a healthy
+	// child. Stall the production bundle, before publishing its PID.
+	const program = 'await new Promise(done => setTimeout(done, 16_000));\n' + await buildModule('agent-host');
 	const started = await ask(url, 'POST', '/api/retainnote/conversations', { agent: 'claude' });
 	assert.equal(started.status, 201);
 	const id = started.json.id;
@@ -212,6 +215,7 @@ test('a production AI bundle confirms ownership and rolls back on a startup fail
 	await launcher.replace(2, program);
 	assert.equal(launcher.where().pid, installed.pid);
 	await assert.rejects(launcher.replace(3, 'throw new Error("failed bootstrap");'), /failed to start/);
+	assert.ok(warnings.some(message => /update, pid \d+, \d+ms, exit 1/u.test(message)), warnings.join('\n'));
 	assert.equal(launcher.where().version, installed.version);
 	assert.equal(running(installed.pid), false);
 	assert.equal((await ask(url, 'GET', `/api/retainnote/conversations/${id}/summary`)).json.id, id);
