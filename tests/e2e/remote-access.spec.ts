@@ -28,7 +28,14 @@ test('其他设备访问: turned on, a QR code to pair with; the device paired i
 	await settings.locator('#remote-enabled').click();
 	await expect(settings.locator('#remote-pair')).toBeVisible();
 	await settings.locator('#remote-pair').click();
-	await expect(settings.locator('#remote-pairing svg')).toBeVisible();
+	const codeImage = settings.locator('#remote-pairing svg');
+	await expect(codeImage).toBeVisible();
+	for (const colorScheme of ['dark', 'light'] as const) {
+		await page.emulateMedia({ colorScheme });
+		await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
+		await expect(codeImage.locator('rect')).toHaveCSS('fill', 'rgb(255, 255, 255)');
+		await expect(codeImage.locator('path')).toHaveCSS('fill', 'rgb(0, 0, 0)');
+	}
 	const code = (await settings.locator('#remote-code').textContent())!;
 	expect(code).toMatch(/^[A-Z2-9]{8}$/u);
 

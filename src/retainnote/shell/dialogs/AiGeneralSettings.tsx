@@ -54,10 +54,10 @@ export function useAgentsGeneral(host: ModelsHost | null): AgentsGeneral {
 export function AiGeneralCard({ state, onCheap }: { state: AgentsGeneral; onCheap?(): void }) {
 	const { agents, said, chooseDefault } = state;
 	return (
-		<SettingsCard id="ai-general" icon={Sparkles} title="AI" about={t('所有 AI 都一样的设置。各个 AI 的账号、用哪家的模型，在「AI」页。')}>
+		<SettingsCard id="ai-general" icon={Sparkles} title="AI">
 			<SettingsGroup>
 				<div id="agents-default" data-settings-card="agents-default">
-					<SettingRow icon={Star} title={t('新对话默认用')} about={t('点「新对话」、第一次打开 AI 面板时用哪个 AI。没选过时：OpenCode 打开着就用它（免费、不用登录），不然用 pi。')}>
+					<SettingRow icon={Star} title={t('新对话默认用')} className="settings-stack">
 						<div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t('新对话默认用')}>
 							{[{ id: 'pi', name: 'pi' }, ...(agents?.agents ?? []).filter((entry) => entry.on)].map((entry) => {
 								const current = (agents?.panelDefault ?? 'pi') === entry.id;
@@ -74,7 +74,7 @@ export function AiGeneralCard({ state, onCheap }: { state: AgentsGeneral; onChea
 											current && 'border-foreground font-medium text-foreground shadow-sm',
 										)}
 									>
-										<AgentLogo id={entry.id} name={entry.name} className="text-[22px]" />
+										<AgentLogo id={entry.id} name={entry.name} className="text-(length:--retainnote-preview-heading)" />
 										{entry.name}
 									</button>
 								);
@@ -84,7 +84,7 @@ export function AiGeneralCard({ state, onCheap }: { state: AgentsGeneral; onChea
 				</div>
 				{onCheap && (
 					<div id="agents-cheap-model" data-settings-card="agents-cheap-model">
-						<SettingRow icon={Coins} title={t('便宜的模型')} about={t('RetainNote 自己的后台小活（记忆、对话整理、要点、简报、论文推荐）问的模型。在「自动帮你做」里选：自动、指定服务和模型，或者 AI 面板里的一个 AI。')}>
+						<SettingRow icon={Coins} title={t('便宜的模型')} hint={t('在「自动帮你做」中选择后台任务使用的模型。')}>
 							<CheapModelLine onGo={onCheap} />
 						</SettingRow>
 					</div>
@@ -103,7 +103,7 @@ export function GoOnCard({ state }: { state: AgentsGeneral }) {
 			id="agents-go-on"
 			icon={RotateCcw}
 			title={t('重启后接着做')}
-			about={t('RetainNote 重启时 AI 正做到一半：重新打开后让它接着做。会叮嘱它先确认做过的步骤（写文件、提交计算），不要重复做。')}
+			about={t('重启后，AI 会先核对进度再继续未完成的任务。')}
 			control={<Switch checked={agents ? agents.goOnAfterRestart !== false : false} disabled={!agents} aria-label={t('重启后接着做')} onCheckedChange={(on) => void goOn(on)} />}
 		/>
 	);

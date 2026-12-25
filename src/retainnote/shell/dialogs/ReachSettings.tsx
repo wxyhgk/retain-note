@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Bell, BellRing, Bot, Link2, LogOut, QrCode, Send, Unlink } from 'lucide-react';
-import { renderSVG } from 'uqr';
+import { PairingCode } from './PairingCode';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
@@ -118,7 +118,7 @@ function QQSettings() {
 				<SettingRow
 					icon={Bot}
 					title={t('QQ 机器人')}
-					about={t('在 QQ 上收 RetainNote 的消息、和 AI 说话。用你自己的 QQ 机器人，只为你服务；AppSecret 只存在这台电脑上')}
+					about={t('用自己的 QQ 机器人收发消息。AppSecret 仅存本机。')}
 					more={
 						<StateLine id="qq-state" tone={stateTone(shown)} className="max-w-full">
 							{stateText(shown)}
@@ -156,7 +156,7 @@ function QQSettings() {
 
 			{scanning ? (
 				<div id="qq-login" className="grid justify-items-center gap-2 rounded-lg border border-border p-4">
-					{login.code ? <div className="size-[208px] rounded-xs bg-white p-1 [&>svg]:size-full" dangerouslySetInnerHTML={{ __html: renderSVG(login.code, { ecc: 'M', pixelSize: 5, border: 2, whiteColor: '#fff', blackColor: '#000' }) }} /> : <span className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('正在向 QQ 要登录码…')}</span>}
+					{login.code ? <PairingCode value={login.code} label={t('QQ 登录二维码')} /> : <span role="status" className="text-(length:--retainnote-fs-caption) text-muted-foreground">{t('正在向 QQ 要登录码…')}</span>}
 					<span className="max-w-[320px] text-center text-(length:--retainnote-fs-caption) leading-relaxed text-muted-foreground">{t('用手机 QQ 扫这个码，按提示建一个机器人（或者选一个已有的）。扫完这里会自己连上，扫码的 QQ 就是它的主人。')}</span>
 					<Button id="qq-login-stop" type="button" size="xs" variant="outline" onClick={() => void stopQQLogin().then(show, () => {})}>
 						{t('取消')}
@@ -240,7 +240,7 @@ function NotifySettings() {
 	return (
 		<section className="grid gap-3">
 			<SettingsGroup>
-				<SettingRow icon={Bell} title={t('主动告诉你')} about={t('在电脑前时 RetainNote 自己提醒你；离开了，发到上面连好的 QQ 或 Telegram。')}>
+				<SettingRow icon={Bell} title={t('主动告诉你')} about={t('离开电脑后，通过已连接的 QQ 或 Telegram 提醒。')}>
 					<div className="flex gap-1" role="radiogroup" aria-label={t('什么时候发')}>
 						{modes.map((mode) => (
 							<button

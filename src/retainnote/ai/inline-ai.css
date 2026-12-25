@@ -3,12 +3,12 @@
 .inline-ai .inline-ai-field, .inline-ai .inline-ai-progress {
 	display: flex;
 	align-items: center;
-	gap: 6px;
-	padding-inline: 8px;
+	gap: var(--retainnote-sp-8);
+	padding-inline: var(--retainnote-sp-8);
 }
 .inline-ai .inline-ai-field {
-	padding: 6px 7px;
-	gap: 9px;
+	padding: var(--retainnote-sp-8);
+	border-radius: var(--retainnote-radius-md);
 }
 .inline-ai .inline-ai-field .inline-ai-input {
 	min-width: 0;
@@ -23,13 +23,13 @@
 	display: grid;
 	place-items: center;
 	width: var(--retainnote-h-xs);
-	font-size: 18px;
+	font-size: var(--retainnote-preview-subheading);
 	color: rgb(var(--gray-dark));
 }
 .inline-ai .inline-ai-field button, .inline-ai .inline-ai-stop {
 	flex: none;
-	min-width: 26px;
-	min-height: 26px;
+	min-width: var(--retainnote-h-sm);
+	min-height: var(--retainnote-h-sm);
 	border: none;
 	background: transparent;
 	color: rgb(var(--gray));
@@ -37,16 +37,16 @@
 	border-radius: var(--retainnote-radius-md);
 	cursor: pointer;
 }
-.inline-ai .inline-ai-field button { font-size: 17px; }
+.inline-ai .inline-ai-field button { font-size: var(--retainnote-fs-title); }
 .inline-ai .inline-ai-field .inline-ai-submit {
 	display: grid;
 	place-items: center;
 	padding: 0;
 	color: var(--on-accent);
 	background: var(--accent);
-	width: 30px;
-	height: 30px;
-	font-size: 19px;
+	width: var(--retainnote-h-md);
+	height: var(--retainnote-h-md);
+	font-size: var(--retainnote-fs-heading);
 	border-radius: 50%;
 }
 .inline-ai .inline-ai-field .inline-ai-submit:hover { background: var(--accent-dark); }
@@ -56,7 +56,7 @@
 }
 .inline-ai .inline-ai-stop {
 	margin: 4px 0 4px auto;
-	padding-inline: 8px;
+	padding-inline: var(--retainnote-sp-8);
 	color: rgb(var(--gray-dark));
 	box-shadow: inset 0 0 0 1px var(--retainnote-line);
 }
@@ -65,10 +65,10 @@
 	overflow-y: auto;
 	overscroll-behavior: contain;
 	max-height: min(28vh, 212px);
-	margin: 2px 10px 10px;
+	margin: var(--retainnote-sp-4) var(--retainnote-sp-12) var(--retainnote-sp-12);
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
-	line-height: 1.65;
+	line-height: var(--retainnote-lh-text);
 	color: rgb(var(--black));
 }
 .inline-ai [hidden] { display: none; }
@@ -79,20 +79,20 @@
 	background: var(--retainnote-selected);
 }
 .inline-ai .inline-ai-choice.is-current::after { content: '↵'; float: right; opacity: .8; }
-.inline-ai .inline-ai-list { border-top: 1px solid var(--retainnote-line); padding-top: 6px; }
-.inline-ai .inline-ai-choice { padding-inline: 12px; min-height: 34px; }
+.inline-ai .inline-ai-list { border-top: 1px solid var(--retainnote-line); padding-top: var(--retainnote-sp-8); }
+.inline-ai .inline-ai-choice { padding-inline: var(--retainnote-sp-12); min-height: var(--retainnote-h-md); }
 .inline-ai .writing-options {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: 6px 8px;
-	padding: 6px 6px 4px;
+	gap: var(--retainnote-sp-8);
+	padding: var(--retainnote-sp-8) var(--retainnote-sp-8) var(--retainnote-sp-4);
 }
 .inline-ai .writing-options > :is(.writing-details, .writing-hint) { order: 2; flex-basis: 100%; min-width: 0; margin: 0; }
-.inline-ai .writing-options > .writing-hint { padding: 3px 5px; }
-.inline-ai .writing-scopes { padding: 3px; border-radius: var(--retainnote-radius-md); background: var(--retainnote-hover); gap: 0; }
+.inline-ai .writing-options > .writing-hint { padding: var(--retainnote-sp-4); }
+.inline-ai .writing-scopes { padding: var(--retainnote-sp-4); border-radius: var(--retainnote-radius-md); background: var(--retainnote-hover); gap: 0; }
 .inline-ai .writing-tools { margin: 0 0 0 auto; border: 0; padding: 0; }
-.inline-ai .writing-action { min-height: 28px; color: rgb(var(--gray-dark)); padding: 4px 9px; border-radius: 7px; }
+.inline-ai .writing-action { min-height: var(--retainnote-h-sm); color: rgb(var(--gray-dark)); padding: var(--retainnote-sp-4) var(--retainnote-sp-8); border-radius: var(--retainnote-radius-sm); }
 .inline-ai .writing-scopes .writing-action[aria-pressed=true] {
 	background: var(--surface-raised);
 	color: rgb(var(--black));
@@ -107,3 +107,6 @@
 @media (pointer: coarse) {
 	.inline-ai .writing-action, .inline-ai .inline-ai-choice, .inline-ai .inline-ai-stop, .inline-ai .inline-ai-field button { min-height: 38px; }
 }
+.inline-ai .inline-ai-field:focus-within { background: var(--retainnote-card); }
+.inline-ai button:focus-visible { outline: 2px solid var(--retainnote-focus); outline-offset: 1px; }
+.inline-ai .writing-action:enabled:active { background: var(--retainnote-pressed); }

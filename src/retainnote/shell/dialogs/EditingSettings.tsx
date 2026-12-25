@@ -13,13 +13,13 @@ export function EditingSettings() {
 	const [live, setLive] = useState(liveCollabOn);
 	return (
 		<SettingsGroup id="editing-settings">
-			<SettingRow id="editing-pairs" icon={Brackets} title={t('自动配对括号和引号')} about={t('打 ( [ { " \' 和「 『 （ 【 《 时自动补上另一半，光标在中间；再打另一半就跳过去，Tab 跳出，在空的一对里按 ⌫ 两个一起删。公式、代码里不配对。')}>
+			<SettingRow id="editing-pairs" icon={Brackets} title={t('自动配对括号和引号')} about={t('公式、代码里不配对。')} hint={t('输入左括号会补全右括号。按 Tab 跳出，退格可删除空的括号对。')}>
 				<Switch checked={shown.pairs} aria-label={t('自动配对括号和引号')} onCheckedChange={(pairs) => setShown(setTypingSettings({ pairs }))} />
 			</SettingRow>
-			<SettingRow id="editing-auto-space" icon={Space} title={t('中英文之间自动加空格')} about={t('打字时，英文字母、数字和汉字挨着就在中间加一个空格（用B3LYP算 → 用 B3LYP 算）。按 ⌫ 去掉刚加的空格。默认关着；整篇一次排好用 ⌘K 里的命令「中英文之间加空格」。')}>
+			<SettingRow id="editing-auto-space" icon={Space} title={t('中英文之间自动加空格')} hint={t('输入时在汉字与英文、数字之间加空格。按退格键可还原。')}>
 				<Switch checked={shown.autoSpace} aria-label={t('中英文之间自动加空格')} onCheckedChange={(autoSpace) => setShown(setTypingSettings({ autoSpace }))} />
 			</SettingRow>
-			<SettingRow id="editing-live-collab" icon={Users} title={t('实时协同（试验）')} about={t('同一页在这台电脑的几个窗口里、或在配对过的设备上同时开着时，边打边同步，看得到对方的光标和名字；⌘Z 只撤回自己打的。改动先在 RetainNote 的服务器上合在一起，停手一两秒后写回文件。特别长、分段打开的文章不用它。各台设备一样，打开后马上生效。')}>
+			<SettingRow id="editing-live-collab" icon={Users} title={t('实时协同（试验）')} about={t('跨窗口和已配对设备同步。分段加载的长文除外。')} hint={t('显示对方的光标，撤销只影响自己的编辑。停止输入后自动写回文件。')}>
 				<Switch
 					checked={live}
 					aria-label={t('实时协同（试验）')}

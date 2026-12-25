@@ -103,13 +103,14 @@ export function IconTile({ icon: Icon, className }: { icon: LucideIcon; classNam
  * A card of a page: its icon, its name and what it is for in a line under it, then what it sets. `id` is what it is opened at and
  * pointed at by (`data-settings-card`), and its old part's name where it was one: `#settings-<id>` as that part was.
  */
-export function SettingsCard({ id, icon, title, about, control, className, children }: { id: string; icon?: LucideIcon; title?: ReactNode; about?: ReactNode; control?: ReactNode; className?: string; children?: ReactNode }) {
+export function SettingsCard({ id, icon, title, about, hint, control, className, children }: { id: string; icon?: LucideIcon; title?: ReactNode; about?: ReactNode; hint?: ReactNode; control?: ReactNode; className?: string; children?: ReactNode }) {
 	return (
 		<section id={`settings-${id}`} data-settings-card={id} aria-label={typeof title === 'string' ? title : undefined} className={cn('settings-card -m-3 grid gap-3 rounded-lg p-3', className)}>
 			{(title || control) && (
 				<header className="flex min-h-7 items-center gap-2.5">
 					{icon && <IconTile icon={icon} />}
 					{title && <h3 className="truncate text-(length:--retainnote-fs-ui) font-semibold text-accent-foreground">{title}</h3>}
+					{hint && <Hint text={hint} label={typeof title === 'string' ? t('{title}说明', { title }) : undefined} />}
 					{control && <div className="ml-auto flex-none">{control}</div>}
 				</header>
 			)}
@@ -129,15 +130,18 @@ export function SettingsGroup({ id, className, children }: { id?: string; classN
 }
 
 /**
- * A setting in a row: its icon and a short name on the left, what it does in a line under the name, its control (a
+ * A setting in a row: its icon and a short name on the left, essential context below, optional help beside it, its control (a
  * switch, a choice) on the right; `more` under that (how its last run went).
  */
-export function SettingRow({ id, icon: Icon, title, about, more, className, children }: { id?: string; icon?: LucideIcon; title: ReactNode; about?: ReactNode; more?: ReactNode; className?: string; children?: ReactNode }) {
+export function SettingRow({ id, icon: Icon, title, about, hint, more, className, children }: { id?: string; icon?: LucideIcon; title: ReactNode; about?: ReactNode; hint?: ReactNode; more?: ReactNode; className?: string; children?: ReactNode }) {
 	return (
 		<div id={id} className={cn('settings-row flex min-h-11 items-center gap-3 px-3 py-2', className)}>
 			{Icon && <Icon aria-hidden className="size-(--retainnote-icon-md) flex-none text-muted-foreground" />}
 			<div className="grid min-w-0 flex-1 gap-0.5">
-				<span className="min-w-0 truncate text-(length:--retainnote-fs-ui) font-medium text-foreground">{title}</span>
+				<div className="flex min-w-0 items-center gap-1">
+					<span className="min-w-0 text-(length:--retainnote-fs-ui) font-medium text-foreground">{title}</span>
+					{hint && <Hint text={hint} label={typeof title === 'string' ? t('{title}说明', { title }) : undefined} />}
+				</div>
 				{about && <span className="text-pretty text-(length:--retainnote-fs-caption) leading-relaxed text-muted-foreground">{about}</span>}
 				{more}
 			</div>

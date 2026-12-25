@@ -247,7 +247,7 @@ export function ModelsSettings({ host, card, begin, vision }: { host: ModelsHost
 	const ourOwn = (key: string) => ours.find((entry) => entry.key === key)!;
 	const connected: Entry[] = (agents?.agents ?? [])
 		.filter((agent) => !ours.some((entry) => entry.agent === agent.id))
-		.map((agent) => ({ key: agent.id, agent: agent.id, name: agent.name, about: agent.description || t('从 ACP 官方目录接入的 AI。'), switchable: true, ...(agent.repository ? { repository: agent.repository } : {}) }));
+		.map((agent) => ({ key: agent.id, agent: agent.id, name: agent.name, about: agent.description || t('从 ACP 目录接入。确认后首次使用时，会在本机下载并运行。'), switchable: true, ...(agent.repository ? { repository: agent.repository } : {}) }));
 	const entries = [...ours, ...connected];
 	const listed = fuzzyFilter(entries, query, { title: (entry) => entry.name, also: (entry) => `${entry.agent} ${entry.about}` });
 	// One asked for that is not there (any more): the first instead.
@@ -413,7 +413,7 @@ export function ModelsSettings({ host, card, begin, vision }: { host: ModelsHost
 					</section>
 
 					<section className={pane(VISION)} data-config-pane={VISION} aria-label={t('识别图片')}>
-						<PaneHead icon={<ScanText className="size-4" aria-hidden />} name={t('识别图片')} about={t('识别图片时用的大模型。key 只存在这台电脑上。')} />
+						<PaneHead icon={<ScanText className="size-4" aria-hidden />} name={t('识别图片')} about={t('密钥仅存本机。')} />
 						{seen.has(VISION) && (
 							<section id="settings-ai-vision" data-settings-card={VISION} className="rounded-lg">
 								<AiSettings why={vision?.why ?? ''} onSaved={(settings) => vision?.onSaved(settings)} />
@@ -422,7 +422,7 @@ export function ModelsSettings({ host, card, begin, vision }: { host: ModelsHost
 					</section>
 
 					<section className={pane(SEMANTIC)} data-config-pane={SEMANTIC} aria-label={t('按意思搜')}>
-						<PaneHead icon={<ScanSearch className="size-4" aria-hidden />} name={t('按意思搜')} about={t('用向量模型（OpenAI 兼容的 /embeddings，比如本机 Ollama 的 bge-m3、硅基流动）给笔记、资料库和 AI 对话建立索引。⌘K 默认搜索笔记和资料库；AI 对话只在 Agent 明确指定时搜索。索引存在这台电脑上，改了笔记会在后台更新；key 只存在这台电脑上。')} />
+						<PaneHead icon={<ScanSearch className="size-4" aria-hidden />} name={t('按意思搜')} about={t('向量服务处理笔记、资料库和对话。索引与密钥保存在本机，默认不搜索对话。')} />
 						{seen.has(SEMANTIC) && (
 							<section id="settings-ai-search" data-settings-card={SEMANTIC} className="rounded-lg">
 								<SemanticSettings />
@@ -431,7 +431,7 @@ export function ModelsSettings({ host, card, begin, vision }: { host: ModelsHost
 					</section>
 
 					<section className={pane(USAGE)} data-config-pane={USAGE} aria-label={t('用量')}>
-						<PaneHead icon={<ChartColumnBig className="size-4" aria-hidden />} name={t('用量')} about={`${t('AI 面板的所有对话一共用了多少：轮数、tokens、花费，随时间的趋势，按模型、按 AI，一天里什么时候用得多，这一年每天用了多少；能导出成 CSV、JSON。只算 AI 自己报的。')} ${USAGE_COUNTED()}`} />
+						<PaneHead icon={<ChartColumnBig className="size-4" aria-hidden />} name={t('用量')} about={`${t('仅统计 AI 上报的用量，支持导出。')} ${USAGE_COUNTED()}`} />
 						{seen.has(USAGE) && (
 							<section id="settings-ai-usage" data-settings-card={USAGE} className="rounded-lg">
 								<UsageSettings />

@@ -92,7 +92,7 @@ html[data-theme='dark'] .rn-live { color-scheme: dark; }
 .rn-live .rn-toolbar i { height: 16px; border-left: 1px solid var(--edge); margin-inline: var(--retainnote-sp-4); }
 .rn-live .rn-paper { overflow: auto; flex: 1; padding: clamp(var(--retainnote-sp-24), 5vw, 64px) clamp(20px, 7vw, 76px) 30vh; }
 .rn-live .rn-paper > * { max-width: 780px; margin-inline: auto; }
-.rn-live .rn-paper > h1 { font-size: clamp(28px, 3vw, 40px); line-height: 1.3; margin-block: 0 30px; font-weight: 700; }
+.rn-live .rn-paper > h1 { font-size: clamp(var(--retainnote-preview-title), 3vw, var(--retainnote-sp-40)); line-height: 1.3; margin-block: 0 var(--retainnote-sp-32); font-weight: 700; }
 .rn-live .cm-editor { background: transparent; color: inherit; min-height: 45vh; font-size: var(--retainnote-fs-title); }
 .rn-live .cm-editor.cm-focused { outline: none; }
 .rn-live .cm-editor .cm-scroller { overflow: visible; font-family: inherit; line-height: 1.9; }

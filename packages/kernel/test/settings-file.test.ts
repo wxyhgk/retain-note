@@ -1,22 +1,22 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { chmod, mkdtemp, readdir, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises';
+import fs, { chmod, mkdtemp, readdir, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
 
 import { readSettings, STALE_LOCK, updateSettings } from '../settings-file.mjs';
 
-const module = fileURLToPath(new URL('../settings-file.mjs', import.meta.url));
+const module = new URL('../settings-file.mjs', import.meta.url).href;
 
 /** Another program changing the settings: `count` changes, each adding its own key. */
 function otherProgram(path: string, name: string, count: number) {
 	const code = `const { updateSettings } = await import(${JSON.stringify(module)});
 for (let index = 0; index < ${count}; index += 1) await updateSettings(${JSON.stringify(path)}, (settings) => ({ ...settings, [${JSON.stringify(name)} + index]: index }));`;
 	return new Promise<void>((resolve, reject) => {
-		const child = spawn(process.execPath, ['--input-type=module', '-e', code], { stdio: ['ignore', 'ignore', 'pipe'] });
+		const child = spawn(process.execPath, ['--input-type=module', '-e', code], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
 		let said = '';
 		child.stderr.on('data', (text) => { said += text; });
 		child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(said))));
@@ -37,7 +37,7 @@ async function file(t: { after(fn: () => unknown): void }) {
 	return join(folder, '.retainnote-settings.json');
 }
 
-test('changes made at once each keep the others’, and the file is the author’s alone', async (t) => {
+test('changes made at once each keep the others’', async (t) => {
 	const path = await file(t);
 	await writeFile(path, JSON.stringify({ ai: { apiKey: 'k' } }));
 	await chmod(path, 0o644);
@@ -49,7 +49,37 @@ test('changes made at once each keep the others’, and the file is the author�
 		}),
 	]);
 	assert.deepEqual(JSON.parse(await readFile(path, 'utf8')), { ai: { apiKey: 'k' }, driveRoot: '/d', computeHosts: [], plugins: { disabled: ['x'] } });
-	assert.equal((await stat(path)).mode & 0o777, 0o600);
+	// Windows stat synthesizes the permission bits from the read-only attribute.
+	await t.test('the settings file has owner-only POSIX permissions', { skip: process.platform === 'win32' }, async () => {
+		assert.equal((await stat(path)).mode & 0o777, 0o600);
+	});
+});
+
+test('Windows retries only the final settings replacement and preserves the file on persistent failure', { skip: process.platform !== 'win32' }, async (t) => {
+	const path = await file(t);
+	await writeFile(path, '{"keep":true}');
+	const original = fs.rename;
+	let attempts = 0;
+	let changes = 0;
+	const rename = t.mock.method(fs, 'rename', async (from: string, to: string) => {
+		if (to !== path) return original(from, to);
+		attempts++;
+		assert.ok(existsSync(path + '.lock'));
+		if (attempts !== 3) throw Object.assign(new Error('in use'), { code: 'EPERM' });
+		return original(from, to);
+	});
+	syncBuiltinESMExports();
+	try {
+		await updateSettings(path, settings => ({ ...settings, changed: ++changes }));
+		assert.equal(changes, 1);
+		assert.equal(attempts, 3);
+		await assert.rejects(updateSettings(path, () => ({ lost: true })), { code: 'EPERM' });
+		assert.deepEqual(await readSettings(path), { keep: true, changed: 1 });
+		assert.deepEqual(await readdir(dirname(path)), ['.retainnote-settings.json']);
+	} finally {
+		rename.mock.restore();
+		syncBuiltinESMExports();
+	}
 });
 
 test('a file that cannot be read is not written over; read, it is nothing', async (t) => {

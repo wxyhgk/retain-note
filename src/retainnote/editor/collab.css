@@ -15,9 +15,9 @@
 	left: -2px;
 	bottom: 100%;
 	padding: 1px 5px;
-	border-radius: var(--retainnote-radius-xs, 3px) var(--retainnote-radius-xs, 3px) var(--retainnote-radius-xs, 3px) 0;
-	color: #fff;
-	font: 500 var(--retainnote-fs-caption, 12px) / 1.4 var(--font-text, system-ui);
+	border-radius: var(--retainnote-radius-xs) var(--retainnote-radius-xs) var(--retainnote-radius-xs) 0;
+	color: var(--retainnote-paper);
+	font: 500 var(--retainnote-fs-caption) / 1.4 var(--font-text, system-ui);
 	font-style: normal;
 	letter-spacing: 0;
 	white-space: nowrap;

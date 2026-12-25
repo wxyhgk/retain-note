@@ -85,7 +85,11 @@ test('助手: Telegram not set up, no chip; set up and bound, what is said on Te
 	await openRetainNote(page);
 	// The settings file was written behind the server's back (a test before had a token): read anew.
 	await put(page, 'telegram', {});
+	const opening = page.waitForResponse('**/api/retainnote/assistant/open');
 	await page.locator('#open-assistant').click();
+	const opened = await opening;
+	expect(opened.ok(), await opened.text()).toBe(true);
+	await expect(page.locator('#open-assistant')).toHaveAttribute('aria-pressed', 'true');
 	await expect(page.locator('#chat-bar-title .ai-assistant-channel[data-channel="qq"]')).toHaveText('QQ 未连接');
 	await expect(page.locator('#chat-bar-title .ai-assistant-channel[data-channel="telegram"]')).toHaveCount(0);
 

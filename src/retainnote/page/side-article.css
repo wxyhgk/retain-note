@@ -26,7 +26,7 @@
 .side-article-bar button:disabled:hover { background: transparent; color: rgb(var(--gray)); }
 .side-article-sep { flex: none; width: 1px; height: 14px; margin: 0 6px; background: var(--retainnote-hairline); }
 /* The mode switch and ^v: there, but only seen while the pointer is in the bar (or the menu is open), as Notion's peek has them. */
-.peek-hover-group { display: inline-flex; align-items: center; gap: 2px; opacity: 0; pointer-events: none; transition: opacity 100ms var(--retainnote-ease-out); }
+.peek-hover-group { display: inline-flex; align-items: center; gap: 2px; opacity: 0; pointer-events: none; transition: opacity var(--retainnote-dur-fast) var(--retainnote-ease-out); }
 .peek-hover-group[hidden] { display: none; }
 .side-article-bar:hover .peek-hover-group, .side-article-bar:focus-within .peek-hover-group, .side-article-bar.is-menu-open .peek-hover-group { opacity: 1; pointer-events: auto; }
 .side-peek-mode-menu { position: absolute; top: 34px; left: 8px; z-index: 70; width: 232px; padding: var(--retainnote-menu-inset); border: 1px solid transparent; border-radius: var(--retainnote-radius-lg); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-pop); }
@@ -40,14 +40,14 @@
 .side-peek-mode-menu button[aria-checked='true'] .side-peek-mode-check { visibility: visible; }
 .side-peek-mode-separator { height: 1px; margin: 5px 4px; background: var(--retainnote-line); }
 /* Centred: over the article open, under its shade (the divider hidden while it is). */
-.side-article.is-center { position: fixed; z-index: 60; top: 6vh; bottom: 6vh; left: 50%; transform: translateX(-50%); width: min(760px, 94vw); min-width: 0; flex: none; border: 1px solid var(--retainnote-line); border-radius: 12px; box-shadow: var(--retainnote-shadow-modal); }
-.side-article-backdrop { position: fixed; inset: 0; z-index: 59; border: 0; background: rgba(15, 15, 15, 0.45); cursor: default; }
+.side-article.is-center { position: fixed; z-index: 60; top: 6vh; bottom: 6vh; left: 50%; transform: translateX(-50%); width: min(760px, 94vw); min-width: 0; flex: none; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-lg); box-shadow: var(--retainnote-shadow-modal); }
+.side-article-backdrop { position: fixed; inset: 0; z-index: 59; border: 0; background: var(--retainnote-shade); cursor: default; }
 .side-article-backdrop[hidden] { display: none; }
 .article-columns:has(> .side-article.is-center) .side-article-divider { display: none; }
 
 /* Its title over its text, as the page's own (pages/header/), a little smaller in the narrower column. */
 .side-article-head { box-sizing: border-box; width: min(100%, var(--retainnote-editor-width)); margin: 0 auto; padding: 40px var(--retainnote-editor-padding) 8px; }
-.side-article-icon { display: block; margin-bottom: 6px; font-size: 44px; line-height: 1.2; }
+.side-article-icon { display: block; margin-bottom: 6px; font-size: var(--retainnote-peek-symbol); line-height: 1.2; }
 .side-article-icon[hidden] { display: none; }
 .side-article-title { margin: 0; overflow-wrap: anywhere; color: rgb(var(--black)); font-family: var(--font-text); font-size: calc(var(--retainnote-title-size) * 0.8); font-weight: 600; line-height: 1.25; }
 .side-article .crepe-host { min-height: 0; }

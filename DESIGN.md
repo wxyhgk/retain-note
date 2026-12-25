@@ -29,4 +29,6 @@
 
 ## 自动检查的边界
 
-`tests/design.test.ts` 扫描 RetainNote 的 CSS、TSX 和 ui、sharing 目录下的 TS，识别常见十六进制、数字颜色函数和 Tailwind 调色板写法。存量颜色在 `tests/fixtures/ui-colors.json` 按文件、字面值和次数登记，包括语法高亮、主题预览和二维码。迁移后删除对应项，不为新组件扩表。工作区导航、查找、AI 会话顶栏和共享页另查固定字号、圆角和动画时长。字号和中文字距另有 `tests/typography.test.ts`。源码检查无法判断实际对比度、遮挡和布局稳定性，仍需看运行截图。
+`tests/design.test.ts` 扫描 RetainNote 的 CSS、TSX 和 `ui`、`sharing`、`panels` 目录下的 TS，识别常见十六进制、数字颜色函数和 Tailwind 调色板写法。颜色集中在 `design.css`，没有按文件放行的例外。图表按系列取色，语法高亮和终端保留各自的语义色。主题预览同时使用亮暗两套变量，配对二维码保持白底黑码。
+
+工作区样式另查裸 RGB 通道、固定像素字号和圆角、非零动画时长及延迟。独立托管的小程序模板有自己的排版。字号和中文字距另有 `tests/typography.test.ts`。用 `tests/e2e/design-palette.spec.ts` 核对主题切换、键盘焦点和窄屏，再看截图确认对比度和布局。
