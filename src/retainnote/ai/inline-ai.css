@@ -22,12 +22,9 @@
 .inline-ai-star {
 	display: grid;
 	place-items: center;
-	width: 28px;
-	height: 28px;
-	border-radius: 9px;
+	width: var(--retainnote-h-xs);
 	font-size: 18px;
-	color: var(--writing-accent);
-	background: var(--writing-tint);
+	color: rgb(var(--gray-dark));
 }
 .inline-ai .inline-ai-field button, .inline-ai .inline-ai-stop {
 	flex: none;
@@ -42,13 +39,17 @@
 }
 .inline-ai .inline-ai-field button { font-size: 17px; }
 .inline-ai .inline-ai-field .inline-ai-submit {
-	color: white;
-	background: var(--writing-solid);
+	display: grid;
+	place-items: center;
+	padding: 0;
+	color: var(--on-accent);
+	background: var(--accent);
 	width: 30px;
 	height: 30px;
 	font-size: 19px;
 	border-radius: 50%;
 }
+.inline-ai .inline-ai-field .inline-ai-submit:hover { background: var(--accent-dark); }
 .inline-ai .inline-ai-dismiss:hover, .inline-ai .inline-ai-stop:hover {
 	background: var(--retainnote-hover);
 	color: rgb(var(--black));
@@ -74,8 +75,8 @@
 .inline-ai .inline-ai-choice { flex: none; overflow-wrap: anywhere; }
 .inline-ai .inline-ai-choice.is-current {
 	font-weight: 500;
-	color: var(--writing-accent);
-	background: var(--writing-tint);
+	color: rgb(var(--black));
+	background: var(--retainnote-selected);
 }
 .inline-ai .inline-ai-choice.is-current::after { content: '↵'; float: right; opacity: .8; }
 .inline-ai .inline-ai-list { border-top: 1px solid var(--retainnote-line); padding-top: 6px; }
@@ -89,19 +90,19 @@
 }
 .inline-ai .writing-options > :is(.writing-details, .writing-hint) { order: 2; flex-basis: 100%; min-width: 0; margin: 0; }
 .inline-ai .writing-options > .writing-hint { padding: 3px 5px; }
-.inline-ai .writing-scopes { padding: 3px; border-radius: 9px; background: var(--surface-soft); gap: 0; }
+.inline-ai .writing-scopes { padding: 3px; border-radius: var(--retainnote-radius-md); background: var(--retainnote-hover); gap: 0; }
 .inline-ai .writing-tools { margin: 0 0 0 auto; border: 0; padding: 0; }
 .inline-ai .writing-action { min-height: 28px; color: rgb(var(--gray-dark)); padding: 4px 9px; border-radius: 7px; }
 .inline-ai .writing-scopes .writing-action[aria-pressed=true] {
 	background: var(--surface-raised);
-	color: var(--writing-accent);
-	box-shadow: 0 1px 3px #0002, 0 0 0 1px var(--retainnote-line);
+	color: rgb(var(--black));
+	box-shadow: var(--retainnote-shadow-sm);
 }
 .inline-ai .writing-tools .writing-action { font-size: var(--retainnote-fs-caption); }
-.inline-ai .inline-ai-draft { border-left: 2px solid var(--writing-accent); padding-inline: 12px; }
+.inline-ai .inline-ai-draft { border-left: 2px solid var(--retainnote-line-strong); padding-inline: 12px; }
 .inline-ai .inline-ai-choice:focus-visible, .inline-ai button:focus-visible {
-	outline: 2px solid var(--retainnote-line-strong);
-	outline-offset: -2px;
+	outline: 2px solid rgb(var(--gray));
+	outline-offset: 1px;
 }
 @media (pointer: coarse) {
 	.inline-ai .writing-action, .inline-ai .inline-ai-choice, .inline-ai .inline-ai-stop, .inline-ai .inline-ai-field button { min-height: 38px; }

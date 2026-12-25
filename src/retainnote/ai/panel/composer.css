@@ -79,7 +79,7 @@ html[data-theme='dark'] {
 }
 .ai-composer-box:hover { box-shadow: var(--retainnote-shadow-sm), 0 0 0 1px var(--retainnote-line-strong); }
 .ai-composer-box:focus-within {
-	box-shadow: 0 0 0 1px color-mix(in srgb, var(--writing-accent) 52%, transparent), 0 3px 16px #3023680c;
+	box-shadow: var(--retainnote-shadow-sm), 0 0 0 1px rgba(var(--gray), 0.6);
 }
 .ai-composer-box[data-seasonal-auto] .ai-seasonal-snow-canvas { opacity: .32; }
 .ai-composer-box[data-seasonal-auto] .ai-seasonal-frost-canvas { opacity: .28; }
@@ -94,13 +94,12 @@ html[data-theme='dark'] {
 	color: rgb(var(--gray-dark));
 }
 .ai-composer .ai-context .ai-reference-toggle:is(:hover, :focus-visible, [data-state='open']) {
-	background: var(--writing-tint);
-	color: var(--writing-accent);
+	background: var(--retainnote-selected);
+	color: rgb(var(--black));
 }
 .ai-composer .ai-context .ai-reference-toggle > svg { color: inherit; width: 15px; height: 15px; }
 .ai-composer .ai-context .ai-article-chip[data-attached] { border-style: solid; border-color: var(--retainnote-line); border-radius: 7px; background: var(--surface-raised); }
-.ai-composer .ai-chip[data-snapshot] { color: var(--writing-accent); background: var(--writing-tint); border-color: transparent; }
-.ai-composer .ai-send:enabled > .oc-action-disc:not([data-idle]) { background: var(--writing-solid); color: white; }
+.ai-composer .ai-chip[data-snapshot] { color: rgb(var(--black)); background: var(--retainnote-selected); border-color: transparent; }
 @container ai-composer (max-width: 415px) {
 	.ai-context .ai-reference-toggle:last-of-type span { display: none; }
 	.ai-context .ai-reference-toggle:first-of-type { margin-inline-start: auto; }
@@ -618,9 +617,8 @@ html[data-theme='dark'] .ai-dock .oc-button.is-outline { background: transparent
 .ai-welcome-idea span { display: -webkit-box; flex: 1; min-width: 0; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .ai-welcome-idea svg { flex: none; width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); color: rgb(var(--gray)); }
 .ai-welcome-idea svg:last-child { opacity: .45; }
-.ai-welcome-idea > svg:first-child { color: var(--writing-accent); }
 .ai-welcome-idea[data-source] { background: transparent; border-color: var(--retainnote-line); }
-.ai-welcome-idea[data-source]:is(:hover,:focus-visible) { color: var(--writing-accent); background: var(--writing-tint); border-color: transparent; }
+.ai-welcome-idea[data-source]:is(:hover,:focus-visible) { color: rgb(var(--black)); background: var(--retainnote-hover); border-color: transparent; }
 .ai-welcome-title { letter-spacing: -.032em; }
 .ai-welcome-hero .ai-mascot { width: 74px; }
 .ai-welcome .ai-welcome-agents { gap: 5px; }
@@ -653,7 +651,7 @@ html[data-theme='dark'] .ai-dock .oc-button.is-outline { background: transparent
 	.ai-welcome .ai-mascot { width: 46px; }
 	.ai-welcome .ai-welcome-ideas { gap: 1px; }
 	.ai-welcome-ideas-box .ai-welcome-idea { background: none; border: 0; border-radius: 8px; padding: 8px 4px; font-size: var(--retainnote-fs-body); }
-	.ai-welcome-ideas-box .ai-welcome-idea:is(:hover,:focus-visible) { background: var(--writing-tint); }
+	.ai-welcome-ideas-box .ai-welcome-idea:is(:hover,:focus-visible) { background: var(--retainnote-hover); }
 	.ai-ideas-heading { padding-block: 5px; border-bottom: 1px solid var(--retainnote-line); }
 	.ai-welcome-hero { gap: 0; align-items: center; }
 	.ai-welcome-cards, .ai-welcome-ideas { grid-template-columns: minmax(0, 1fr); gap: var(--retainnote-sp-6); }
@@ -723,7 +721,7 @@ html[data-theme='dark'] .ai-dock .oc-button.is-outline { background: transparent
 	border-radius: 8px;
 	background: var(--surface-soft);
 }
-.ai-excerpt-search:focus-within { box-shadow: inset 0 0 0 1px var(--writing-accent); }
+.ai-excerpt-search:focus-within { box-shadow: inset 0 0 0 1px rgb(var(--gray)); }
 .ai-excerpt-search > input {
 	width: 100%;
 	min-width: 0;
@@ -753,16 +751,16 @@ html[data-theme='dark'] .ai-dock .oc-button.is-outline { background: transparent
 	line-height: 1.55;
 }
 .ai-excerpt-preview { min-width: 0; }
-.ai-excerpt-preview header, .ai-excerpt-preview header button {
+.ai-excerpt-preview header, .ai-excerpt-preview header :is(span, button) {
 	display: flex;
 	align-items: center;
 	gap: 6px;
-	font-size: 12px;
+	font-size: var(--retainnote-fs-caption);
+	color: rgb(var(--gray));
 }
-.ai-excerpt-preview header { justify-content: space-between; margin-bottom: 6px; }
-.ai-excerpt-preview header span { padding: 3px 8px; color: var(--writing-accent); background: var(--writing-tint); border-radius: 6px; font-weight: 500; }
-.ai-excerpt-preview header button { padding: 5px; color: rgb(var(--gray)); cursor: pointer; }
-.ai-excerpt-preview header button:hover { color: var(--writing-accent); }
+.ai-excerpt-preview header { justify-content: space-between; padding-inline-start: 6px; margin-bottom: 6px; }
+.ai-excerpt-preview header button { padding: 5px 6px; border-radius: var(--retainnote-radius-sm); cursor: pointer; }
+.ai-excerpt-preview header button:hover { color: rgb(var(--black)); background: var(--retainnote-hover); }
 .ai-excerpt-reading { padding: 10px 6px; overflow-wrap: anywhere; }
 .ai-excerpt-reading strong { display: block; font-size: 17px; letter-spacing: -.02em; line-height: 1.45; }
 .ai-excerpt-reading small { margin-top: 5px; }
@@ -778,23 +776,41 @@ html[data-theme='dark'] .ai-dock .oc-button.is-outline { background: transparent
 .ai-excerpt-body > b { color: rgb(var(--black)); margin-block: 4px 2px; }
 .ai-excerpt-body > .ai-excerpt-gap { height: 9px; }
 .ai-excerpt-body > code { padding-inline: 6px; font-size: .9em; background: var(--surface-soft); }
-.ai-excerpt-body .ai-excerpt-task > span { color: var(--writing-accent); margin-right: 7px; }
+.ai-excerpt-body > .ai-excerpt-task { display: flex; gap: var(--retainnote-sp-8); }
+.ai-excerpt-check {
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: var(--retainnote-icon-sm);
+	height: var(--retainnote-icon-sm);
+	margin-top: var(--retainnote-sp-5);
+	border: 1.5px solid rgb(var(--gray));
+	border-radius: var(--retainnote-sp-2);
+}
+.ai-excerpt-check:has(svg) { background: rgb(var(--gray)); color: var(--surface-raised); }
 .ai-excerpt-body .ai-excerpt-quote { border-left: 2px solid var(--retainnote-line-strong); padding-left: 10px; }
 .ai-excerpt-table { margin-top: 12px; overflow-x: auto; border: 1px solid var(--retainnote-line); border-radius: 8px; }
 .ai-excerpt-table table { width: 100%; text-align: start; border-collapse: collapse; }
 .ai-excerpt-table :is(th, td) { min-width: 7em; padding: 7px 9px; text-align: start; white-space: pre-wrap; }
 .ai-excerpt-table th { background: var(--surface-soft); font-weight: 500; }
 .ai-excerpt-table td { border-top: 1px solid var(--retainnote-line); }
-.ai-excerpt-list > button:not(.ai-excerpt-back) {
-	min-height: max(36px, var(--retainnote-menu-row));
-	gap: 7px;
-	background: var(--writing-solid);
-	color: white;
-	border-radius: 9px;
+.ai-excerpt-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--retainnote-sp-6);
+	padding-top: var(--retainnote-sp-10);
+	border-top: 1px solid var(--retainnote-line);
 }
-.ai-excerpt-list > button:not(.ai-excerpt-back):hover { filter: brightness(1.08); }
-.ai-excerpt-list .ai-excerpt-back { margin-bottom: -6px; color: rgb(var(--gray)); font-size: 13px; }
-.ai-excerpt-list > div > button, .ai-excerpt-list .ai-excerpt-back {
+.ai-excerpt-actions button { min-height: var(--retainnote-menu-row); font-size: var(--retainnote-fs-ui); }
+.ai-excerpt-actions button[data-variant='default'] {
+	margin-inline-start: auto;
+	padding-inline: var(--retainnote-sp-12);
+	background: var(--accent);
+	color: var(--on-accent);
+}
+.ai-excerpt-actions button[data-variant='default']:hover { background: var(--accent-dark); }
+.ai-excerpt-pages > button {
 	min-height: var(--retainnote-menu-row);
 	display: flex;
 	align-items: center;
@@ -805,8 +821,8 @@ html[data-theme='dark'] .ai-dock .oc-button.is-outline { background: transparent
 	border-radius: var(--retainnote-radius-sm);
 	cursor: pointer;
 }
-.ai-excerpt-list > div > button:hover, .ai-excerpt-list .ai-excerpt-back:hover { background: var(--retainnote-hover); }
-.ai-excerpt-list > div > button span { min-width: 0; overflow-wrap: anywhere; }
+.ai-excerpt-pages > button:hover { background: var(--retainnote-hover); }
+.ai-excerpt-pages > button span { min-width: 0; overflow-wrap: anywhere; }
 .ai-excerpt-list small { display: block; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); line-height: 1.45; }
 .ai-excerpt-list > div small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .ai-excerpt-list svg, .ai-composer [data-snapshot] svg { flex: none; }
