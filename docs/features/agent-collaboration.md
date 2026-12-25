@@ -2,6 +2,14 @@
 
 [AI 操作笔记验收](../testing-ai-notes.md)覆盖查找、写入、改写、待看、撤销和冲突保护。`npm run test:ai-notes -- full` 用本地模拟响应验证真实 OpenCode。另有 `model` 和 `guided` 两种模式，供本地模型自主选择工具，分别记录首次与追加提示后的结果。
 
+## AI 问答的笔记写入核对
+
+- **操作指引**　普通对话涉及笔记时，面板提醒 Agent 读取正文、区分同名页、读齐参考资料，写入后回读核对。只要求问答或预览时不应写入。OpenCode 等外部 Agent 可用只读 MCP 查找，并通过 `retainnote` 命令写入。Pi 可直接调用页面工具。
+- **结果提示**　当对话内容表明需要写笔记或 AI 声称已写入时，RetainNote 在回答后检查本轮快照，回读匹配的页面。没有检测到写入、目标不符、回读时页面又变了、快照不完整时会出现提醒。请先查看目标页和改动记录，确认缺什么再决定是否继续。核对过程不调用模型、不自动补写。
+- **范围**　根据用户文字、回答和页面上下文识别常见要求。能识别明确的当前页、单个页面地址和部分指定标题。单次最多核对 8 个候选页。名称相同、同一时间还有其他编辑、要求表达含糊时，无法仅凭快照判断改动归属。没有警告也不保证数字、语义或文风正确。
+- **代码**　`src/retainnote/server/ai/note-workflow.mjs`、`note-write-check.mjs`、`assemble.mjs`、`packages/agents/agent-session.mjs`
+- **测试**　`src/retainnote/server/ai/note-write-check.test.mjs`、`tests/e2e/ai-notes-flow.spec.ts`、`packages/agents/test/agent-sessions.test.mjs`
+
 ## 指定写作范围、参考页与常用指令
 
 - **怎么用**　选中文字后按 Ctrl / ⌘ + J。普通段落内可以只改选中的几个字，也能选整段或整篇。跨段、代码块或无法无损定位时使用块级范围。空行按空格可直接续写。整篇改写只替换正文，保留页面属性。
