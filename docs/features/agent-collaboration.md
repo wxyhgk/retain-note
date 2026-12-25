@@ -1,6 +1,6 @@
 # 笔记写作与 AI 协作
 
-[AI 操作笔记验收](../testing-ai-notes.md)覆盖查找、写入、改写、待看、撤销和冲突保护。运行 `npm run test:ai-notes -- full` 可同时验证真实 OpenCode。
+[AI 操作笔记验收](../testing-ai-notes.md)覆盖查找、写入、改写、待看、撤销和冲突保护。`npm run test:ai-notes -- full` 用本地模拟响应验证真实 OpenCode。另有 `model` 和 `guided` 两种模式，供本地模型自主选择工具，分别记录首次与追加提示后的结果。
 
 ## 指定写作范围、参考页与常用指令
 

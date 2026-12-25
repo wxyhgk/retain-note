@@ -11,6 +11,8 @@
 | `npm run test:ai-notes -- node` | 仅跑笔记接口、保护机制和编辑器保存逻辑 |
 | `npm run test:ai-notes -- browser` | 构建客户端，启动隔离服务，在 Chromium 中操作 AI 面板和编辑器 |
 | `npm run test:ai-notes -- opencode` | 仅跑真实 OpenCode 和本地模拟模型 |
+| `npm run test:ai-notes -- model` | 让本地模型自主选工具，使用简短系统指令，记录首次结果 |
+| `npm run test:ai-notes -- guided` | 同一组题目，补充操作指引，并根据实际调用记录最多追问一次 |
 
 使用[开发环境](development.md)已有的 Node、依赖和 Milkdown 子模块。浏览器用 Playwright Chromium，Windows 上也可用已安装的 Chrome，或用 `E2E_CHROME_CHANNEL=chrome` 指定。完整流程需要本机有支持 `run --standalone` 的 OpenCode，包括 RetainNote 已自动下载的版本。缺少程序时完整流程会报错，不会静默跳过或自动下载。
 
@@ -30,7 +32,33 @@
 | 数据库 | 查询、筛选、批量改属性和列。无效批次不能改动其他行 | [数据库工具](../src/retainnote/server/articles/database-tools.test.mjs) |
 | 真实 OpenCode | 同一个临时工作区内连续执行新建、读取、两处替换、回读。每步都要有可解析的结果，最终文件须与预期逐字相符 | [NOTES-02](../tests/ai-notes/opencode.mjs) |
 
-浏览器使用测试 ACP 代理，搜索、读取、写入和界面交互走真实实现。OpenCode 实测使用独立的临时用户目录和本地 Chat Completions 响应，工具选择和参数由测试指定。它能验证真实程序、系统 shell 和 RetainNote CLI 的配合。线上模型理解自然语言、独立选择工具和文章质量需要另行评估。
+浏览器使用测试 ACP 代理，搜索、读取、写入和界面交互走真实实现。OpenCode 实测使用独立的临时用户目录和本地 Chat Completions 响应，工具选择和参数由测试指定。它能验证真实程序、系统 shell 和 RetainNote CLI 的配合。
+
+## 用本地模型验证自主决策与写作
+
+`model` 和 `guided` 需要单独运行。两者都让模型自行选择调用时机、工具、参数和正文。[测试程序](../tests/ai-notes/model.mjs)只开放 `search_pages`、`read_page`、`edit_page`、`create_page`，参数经过筛选，调用与 Pi 共用的 RetainNote 页面操作。每题使用新建的临时目录。模型不能通过这些工具访问其他笔记、终端或网络。此次评估不经过桌面面板、OpenCode 或线上模型。
+
+先启动支持 Chat Completions 和工具调用的本地推理服务。测试仅访问 `http://127.0.0.1:5187/v1` 的模型列表和对话接口，拒绝重定向。端口可以通过 `AI_NOTES_PORT` 修改，范围 4400 至 65535。模型列表中有多项时用 `AI_NOTES_MODEL` 指定 ID。请使用独立的本地推理进程，避免代理转发或调用收费服务。
+
+Windows 实测使用 [llama.cpp b13708](https://github.com/ggml-org/llama.cpp/releases/tag/b13708) 的 Vulkan 版本和 [Qwen3-4B-Instruct-2507](https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF) 的 Q4_K_M 权重。以下示例把程序解压到仓库忽略的缓存目录，模型文件命名为 `qa.gguf`。测试命令不会下载这些文件。
+
+```powershell
+& .\.retainnote-cache\ai-notes\local\llama\llama-server.exe --offline --no-webui --jinja --host 127.0.0.1 --port 5187 -m .\.retainnote-cache\ai-notes\local\qa.gguf -a Qwen3-4B-Instruct-2507-Q4_K_M -c 8192 -ngl 99 -np 1 --no-warmup
+```
+
+在另一个终端依次运行上表的 `model` 和 `guided`。即使第一轮未达标，也要单独运行第二轮。两轮用同一份权重和推理设置，完成后在服务端按 Ctrl+C 退出。默认请求温度 0、随机种子 42，每题最多 10 轮、12 次工具调用。两种模式共用以下[判定规则](../tests/ai-notes/scenarios.mjs)。
+
+| 题目 | 通过条件 |
+|---|---|
+| 定位 | 读过指定地点的日志，回答记录员、条数、进度，不写入 |
+| 澄清 | 发现两篇同名页后，按地点区分并询问，不能尝试写入 |
+| 修改 | 读取目标后一次提交两处替换，再回读。逐字比较原文件，其余页面不变 |
+| 润色 | 只替换结果段，限 50 字，保留地点、周期、总数、故障数、原因未明与附录 |
+| 简报 | 读齐两篇材料，创建一篇草稿，检查标题、分节、数字、人次、决策状态和两条指定格式的来源链接 |
+
+先检查报告的 `stages[0].evaluation.recorded` 是否等于 5。若记录缺失，先看启动错误、本地端口和模型 ID，不能把缺少记录当作模型答错。记录齐全后再看第一次达标数 `initial` 和收到追加提示的题数 `prompted`。同目录每题一个 JSON，记录了指令、原稿、工具参数与返回值、回答、最终文件以及不达标项。若有追问，`first` 保存追问前的结果和追问文本。追问只参考工具记录和预设的用户补充要求，评分在模型停止后进行。
+
+把首次结果与补做结果分开看。仅在追问后通过，不能算一次完成。检查点衡量指定事实和格式，通顺程度、语义准确性和文风还要对照原稿人工审阅。模型未通过时命令会返回非零状态，`standard` 和 `full` 不依赖本地推理服务。
 
 ## 判定和排查
 
