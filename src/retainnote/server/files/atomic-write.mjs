@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { rename, rm, writeFile } from 'node:fs/promises';
+import { setTimeout as delay } from 'node:timers/promises';
 
 export function contentRevision(content) {
 	return createHash('sha256').update(content).digest('hex');
@@ -37,7 +38,17 @@ export async function atomicWriteText(targetPath, content) {
 	const temporaryPath = `${targetPath}.${randomUUID()}.tmp`;
 	try {
 		await writeFile(temporaryPath, content, 'utf8');
-		await rename(temporaryPath, targetPath);
+		// On Windows a reader may briefly deny delete sharing. Retry only the
+		// atomic replacement of this same complete file, never remove the target.
+		for (let attempt = 0; ; attempt++) {
+			try {
+				await rename(temporaryPath, targetPath);
+				break;
+			} catch (error) {
+				if (process.platform !== 'win32' || attempt >= 5 || !['EPERM', 'EACCES', 'EBUSY'].includes(error?.code)) throw error;
+				await delay(10 * 2 ** attempt);
+			}
+		}
 		for (const listener of writeListeners) listener(targetPath, content);
 	} catch (error) {
 		await rm(temporaryPath, { force: true }).catch(() => {});
