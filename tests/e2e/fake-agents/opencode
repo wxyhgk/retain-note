@@ -1,8 +1,7 @@
-#!/bin/sh
-# A stand-in for OpenCode (opencode-program.mjs): `opencode --version` its version; `opencode acp` the AI panel's agent
-# (fake-acp.mjs, as OpenCode: its free models, none signed in to).
-if [ "$1" = --version ]; then
-	echo 2.0.16
-	exit 0
-fi
-FAKE_ACP_AS=opencode exec node "$(dirname "$0")/fake-acp.mjs" "$@"
+#!/usr/bin/env node
+// Use the same entry on Windows and POSIX, without an intervening shell.
+if (process.argv[2] === '--version') console.log('2.0.16');
+else {
+	process.env.FAKE_ACP_AS = 'opencode';
+	await import('./fake-acp.mjs');
+}

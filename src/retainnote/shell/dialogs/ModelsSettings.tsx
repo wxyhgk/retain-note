@@ -54,7 +54,7 @@ const FOOT = [VISION, SEMANTIC, USAGE, CATALOG];
 /** RetainNote's own AIs, the easiest first: free with no login, an account in the browser, a key, a subscription's accounts. */
 function builtIns(): Entry[] {
 	return [
-		{ key: 'opencode', agent: 'opencode', name: 'OpenCode', about: t('免费模型，不用登录、不用填 key。RetainNote 自带，第一次用时下载。'), switchable: true },
+		{ key: 'opencode', agent: 'opencode', name: 'OpenCode', about: t('内置 AI，启用后自动下载，换版后继续使用。免费模型无需登录或填写 key。'), switchable: true },
 		{ key: 'deepseek', agent: 'deepseek-harness', name: 'DeepSeek', badge: t('推荐'), about: t('用 DeepSeek 账号登录就能用，不用填 API key；按用量从账号余额里扣钱。'), switchable: true },
 		{ key: 'pi', agent: 'pi', name: 'pi', about: t('RetainNote 自带的 AI，AI 面板默认用它：哪一家的 key 都能用，或者用它在这台电脑上自己的设置。'), switchable: false },
 		{ key: 'claude', agent: 'claude', name: 'Claude Code', about: t('用 Claude 账号，或者加一家说 Anthropic 接口的（DeepSeek、Kimi、智谱……）。'), switchable: true },
@@ -202,7 +202,7 @@ export function ModelsSettings({ host, card, begin, vision }: { host: ModelsHost
 		switch (entry.key) {
 			case 'opencode':
 				if (!opencode || !agents) return null;
-				if (opencode.installing?.phase === 'downloading') return downloading;
+				if (opencode.installing?.phase === 'downloading' || (on && opencode.scheduled && !opencode.installed)) return downloading;
 				if (!on) return off;
 				return opencode.installed ? ok : { word: opencode.downloadable ? t('要下载') : t('要安装'), tone: 'todo' };
 			case 'deepseek': {
@@ -352,6 +352,7 @@ export function ModelsSettings({ host, card, begin, vision }: { host: ModelsHost
 						{agentServices('opencode', {
 							detail: (
 								<OpenCodeSettings
+									enabled={isOn('opencode')}
 									connected={(agent, name, said) => {
 										host?.connected(agent, name, said);
 										void loadAgents();

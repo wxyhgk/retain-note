@@ -41,7 +41,9 @@ AI 面板的输入框和对话显示在 [ai-panel.md](ai-panel.md)。
 - **测试**：`src/retainnote/server/ai/agent-settings.test.mjs`；`tests/e2e/ai-config-center.spec.ts`
 
 ### OpenCode：免费模型，不用登录
-- **怎么用**：OpenCode 是内置的 AI、默认打开，自带几个免费模型（名字带 free），不用登录、不用填 key。RetainNote 自带它：第一次用时下载官方 2.0.16（约 80 MB，国内优先从 npmmirror 下载，镜像不可用或未同步该版本时回退 npm；下载后对照 SHA-512 校验，只留程序本身，放在 `.retainnote-cache/opencode`）；电脑上自己装过的（`~/.opencode/bin` 或 PATH 里）在没下载时也能用。欢迎页「免费用 OpenCode」点一下：有就换过去，没有就开始下载、下好自动换过去。「设置 › AI」左边第一个就是它，右边「用哪个模型来源」的第一行「OpenCode 免费模型」下面写着装没装、下载进度、版本（「在 AI 面板里用它」或「下载 OpenCode」），并提醒免费模型的提供方可能用发过去的内容改进模型（悬停看全文）。以前从「接入更多 AI」加的 OpenCode 让位给它。
+- **怎么用**　OpenCode 是默认启用的内置 AI。启用时，RetainNote 在 AI 服务就绪后自动在后台准备 OpenCode。关掉它的用户不会因启动应用被重新打开。无需另装 Node、npm 或运行命令。下载完成前可以先输入问题，发送时会等同一次安装完成。欢迎页和「设置 › AI › OpenCode」显示下载进度，断网时可以点「再下载一次」。已有可用程序会复用，自动准备不会切换当前对话、模型或账号。
+- **安装**　内置版本 2.0.16。Windows 下载约 92 MB，优先尝试国内镜像，失败时转向 npm。按平台使用随 RetainNote 发布的 SHA-512 校验值，检查下载内容和程序版本，再放进当前用户的缓存目录。程序与笔记、桌面包分开保存。同一版本和平台换包后不重下。兼容原来的项目缓存和手动安装的可执行文件。
+- **模型**　可选模型取决于 OpenCode，免费模型的提供方可能使用发送的内容改进模型。自动准备只下载和验证程序。使用服务时仍按原有模型和密钥设置执行。
 - **代码**：`src/retainnote/server/ai/opencode-program.mjs`（`OpenCodeProgram`、`opencodeTarget`、`opencodePackage`）、`bin/retainnote-opencode-acp.mjs`、`src/retainnote/server/ai/agent-settings.mjs`（`OPENCODE`）、`src/retainnote/shell/dialogs/OpenCodeSettings.tsx`
 - **测试**：`tests/e2e/opencode.spec.ts`；`src/retainnote/server/ai/opencode-program.test.mjs`
 

@@ -58,30 +58,59 @@ test('not on this machine yet: 免费用 OpenCode downloads RetainNote’s own (
 	let installAsked = false;
 	let looksSince = 0;
 	const base = { site: 'https://opencode.ai', downloadable: true, size: '80 MB', version: null, source: null };
-	await page.route('**/api/retainnote/opencode/install', (route) => {
+	await page.route('**/api/retainnote/opencode/use', async (route) => {
 		installAsked = true;
-		return route.fulfill({ json: { ...base, installed: false, installing: { phase: 'downloading', since: 1, bytes: 0, total: null, registry: 'npmmirror' } } });
+		// The actual use route also enables the agent in the persisted list.
+		const response = await route.fetch();
+		return route.fulfill({ response, json: { ...base, installed: false, installing: { phase: 'downloading', since: 1, bytes: 0, total: null, registry: 'npmmirror' } } });
 	});
 	await page.route('**/api/retainnote/opencode', (route) => {
 		if (!installAsked) return route.fulfill({ json: { ...base, installed: false, installing: null } });
 		looksSince += 1;
-		if (looksSince <= 2) return route.fulfill({ json: { ...base, installed: false, installing: { phase: 'downloading', since: 1, bytes: 40_000_000, total: 77_000_000, registry: 'npmmirror' } } });
+		if (looksSince <= 3) return route.fulfill({ json: { ...base, installed: false, installing: { phase: 'downloading', since: 1, bytes: 40_000_000, total: 77_000_000, registry: 'npmmirror' } } });
 		return route.fulfill({ json: { ...base, installed: true, source: 'retainnote', version: '2.0.16', installing: null } });
 	});
 	await openRetainNote(page);
 	await page.locator('#side-tab-ai').click();
 	await welcome(page).getByRole('radio', { name: 'pi' }).click();
 	await welcome(page).getByRole('button', { name: /^免费用 OpenCode/u }).click();
-	// Its card, pointed at, the download going on, then down and put to use: no second click.
-	const card = page.getByTestId('models-opencode');
-	await expect(card).toHaveClass(/is-pointed/u);
+	// Installation stays inside the panel, and never requires a second click.
+	const card = page.getByTestId('welcome-opencode');
+	await expect(page.locator('#settings-dialog')).toBeHidden();
 	await expect(card.getByRole('status')).toHaveText('正在下载 OpenCode：40 / 77 MB （国内镜像）');
-	await expect(card.getByRole('status')).toHaveText('已装好 OpenCode 2.0.16。');
-	await expect(page.locator('.retainnote-toast')).toContainText('AI 面板现在用 OpenCode 的免费模型');
-	await page.keyboard.press('Escape');
+	await expect(card).toBeHidden();
+	await expect(welcome(page).getByRole('radio', { name: 'OpenCode' })).toHaveAttribute('aria-checked', 'true');
 	await input(page).click();
 	await page.keyboard.type('环境');
 	await page.keyboard.press('Enter');
+	await expect(pane(page).locator('.ai-message').last()).toHaveText('OpenCode 模型 opencode/mimo-v2.6-flash-free');
+});
+
+test('the built-in agent retries in the panel without losing a draft or changing the active conversation', async ({ page }) => {
+	writeFileSync(settingsFile(), JSON.stringify({ agents: { on: ['opencode', 'claude'] } }));
+	const base = { site: 'https://opencode.ai', downloadable: true, size: '92 MB', version: null, source: null, installed: false };
+	let retries = 0;
+	await page.route('**/api/retainnote/opencode', route => route.fulfill({ json: retries
+		? { ...base, installed: true, source: 'retainnote', version: '2.0.16', installing: null }
+		: { ...base, installing: { phase: 'failed', since: 1, bytes: 0, registry: null, total: null, error: '暂时离线' } },
+	}));
+	await page.route('**/api/retainnote/opencode/install', route => {
+		retries++;
+		return route.fulfill({ json: { ...base, installing: { phase: 'downloading', since: 2, bytes: 0, registry: 'npmjs', total: null } } });
+	});
+	await openRetainNote(page);
+	await page.locator('#side-tab-ai').click();
+	await welcome(page).getByRole('radio', { name: 'OpenCode' }).click();
+	const card = page.getByTestId('welcome-opencode');
+	await expect(card.getByRole('status')).toContainText('暂时离线');
+	await input(page).fill('环境');
+	await card.getByRole('button', { name: '再下载一次' }).click();
+	await expect.poll(() => retries).toBe(1);
+	await expect(card).toBeHidden();
+	await expect(input(page)).toHaveText('环境');
+	expect(retries).toBe(1);
+	await expect(page.locator('#settings-dialog')).toBeHidden();
+	await input(page).press('Enter');
 	await expect(pane(page).locator('.ai-message').last()).toHaveText('OpenCode 模型 opencode/mimo-v2.6-flash-free');
 });
 

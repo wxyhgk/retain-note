@@ -494,6 +494,7 @@ export function deepseekAccount(): Promise<DeepSeekAccountShown> {
 /** OpenCode on this machine (opencode-program.mjs): its free models, no login. */
 export type OpenCodeShown = {
 	installed: boolean;
+	scheduled?: boolean;
 	source: 'test' | 'retainnote' | 'installer' | 'path' | null;
 	version: string | null;
 	site: string;

@@ -78,7 +78,7 @@ export function panelConversations({ blogRoot, conversations, agentSettings, aiS
 	 */
 	const serviceOf = async (agent, { service = null, model = null, named = null } = {}) => {
 		const kind = kindOf(agent);
-		if (kind === 'opencode' && opencode && !opencode.find()) throw Object.assign(new Error(t('还没有下载 OpenCode：在 设置 › AI 里点「下载 OpenCode」，下好就能用，不用登录')), { statusCode: 409 });
+		if (kind === 'opencode' && opencode) await opencode.ensure();
 		if (kind) {
 			const started = await aiServices.start(kind, service, model, { named });
 			const base = kind === 'pi' ? piBase() : kind === 'opencode' && opencode ? opencode.acpEnv() : {};
@@ -140,11 +140,13 @@ export function panelConversations({ blogRoot, conversations, agentSettings, aiS
 				clearTimeout(reservation.timer);
 				prepared.delete(id);
 			}
-			const cwd = options?.cwd ?? reservation?.cwd ?? await createChatWorkspace(blogRoot);
-			return { ...(await startOf(agent, { ...options, slug: options?.slug ?? reservation?.slug ?? null })), cwd };
+			const started = await startOf(agent, { ...options, slug: options?.slug ?? reservation?.slug ?? null });
+			return { ...started, cwd: options?.cwd ?? reservation?.cwd ?? await createChatWorkspace(blogRoot) };
 		},
 		/** Prepares a distinct folder and warm Agent for the next ordinary conversation. */
 		async prepareNext(id, options) {
+			// A speculative warm-up must not retry failed downloads or create empty workspaces.
+			if (id === OPENCODE && opencode && !opencode.find()) return;
 			const previous = prepared.get(id);
 			if (previous) {
 				clearTimeout(previous.timer);

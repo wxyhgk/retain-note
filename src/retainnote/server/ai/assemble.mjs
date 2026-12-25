@@ -43,10 +43,10 @@ import { workspaceCheckpoints } from './workspace-checkpoints.mjs';
 import { CHAT_MODEL_SETUP, chatModelApproval, mayConfigureChatModels, modelSetupOperations } from './chat-model-setup.mjs';
 import { ModelMetadata, modelMetadataFile } from './model-metadata.mjs';
 import { DeepSeekAccount } from './deepseek-account.mjs';
-import { OpenCodeProgram } from './opencode-program.mjs';
+import { OpenCodeProgram, openCodeFolder } from './opencode-program.mjs';
 import { retainnoteChatPage, retainnoteTell } from './retainnote-agents.mjs';
 import { filesByPage } from '../articles/to-review.mjs';
-import { acpCatalogProfile, DEEPSEEK, profileOf } from './agent-settings.mjs';
+import { acpCatalogProfile, DEEPSEEK, OPENCODE, profileOf } from './agent-settings.mjs';
 import { ACCOUNT_PROVIDER } from './deepseek-account.mjs';
 import { modsApprovalTitle, modsLeave } from '../mods/mods-capability.mjs';
 
@@ -200,7 +200,6 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		modelMetadata: testing ? null : new ModelMetadata(modelMetadataFile(settingsFile)),
 	});
 	const agentModelSettings = new AgentModelSettings();
-	const opencodeCredentials = new OpenCodeCredentials();
 	// 用 DeepSeek 账号登录: RetainNote's own DeepSeek Harness, downloaded when wanted (deepseek-account.mjs).
 	// Signed in, it is among the panel's AIs (设置 › AI on).
 	const deepseekAccount = new DeepSeekAccount(resolve(projectRoot, '.retainnote-cache', 'dsh'), {
@@ -209,9 +208,12 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 			if (!on.includes(DEEPSEEK)) await agentSettings.set({ on: [...on, DEEPSEEK] }, panel.used);
 		},
 	});
-	// OpenCode on its free models, no login: RetainNote's own (downloaded on first use), else the one on this machine
-	// (opencode-program.mjs).
-	const opencode = new OpenCodeProgram(resolve(projectRoot, '.retainnote-cache', 'opencode'));
+	// Never use the author's cache or reach a registry from isolated servers.
+	const isolated = testing || process.env.E2E_ISOLATED === '1' || Boolean(process.env.NODE_TEST_CONTEXT);
+	const opencode = isolated
+		? new OpenCodeProgram(null, { env: { ...process.env, RETAINNOTE_OPENCODE_PROGRAM: process.env.RETAINNOTE_OPENCODE_PROGRAM ?? '' } })
+		: new OpenCodeProgram(openCodeFolder(), { legacy: resolve(projectRoot, '.retainnote-cache', 'opencode') });
+	const opencodeCredentials = new OpenCodeCredentials({ program: opencode });
 	/**
 	 * Whether the author lets a capability be used (the registry's, the main side's, asks this): the conversation's
 	 * 允许/拒绝 card, worded for what is asked. `context` is the conversation's (`session`, `desktop`, `requestApproval`).
@@ -539,6 +541,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		parts: { aiUsage, answerRendering, conversations, delegations, delegationAccess, delegationToolsFor: conversationToolsFor, groupChats, aiServices, deepseekAccount, opencode, acpCatalog, opencodeCredentials, panel, automations, ...connected.parts, memory, memoryDream, chatLibrary, chatFiling, chatDigest, answerFolds, settled, memorySuggest, markDesktopTurn, isDesktopTurn: (session) => desktopTurns.has(session) && !fromQQ.has(session.id) && !automating.has(session.id), undoCapabilitySetting: settingsCapability.undo, hasCapabilitySettingUndo: settingsCapability.hasUndo, onPageStarted },
 		/** What runs on its own, begun once the server listens. */
 		start() {
+			if (!isolated) opencode.preload(async () => (await agentSettings.config()).on.includes(OPENCODE));
 			if (!testing) memoryDream.start();
 			if (!testing) chatFiling.start();
 			connected.start();
@@ -609,6 +612,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		/** All of it stopped, the conversations closed (an AI left alone would go on writing). */
 		stop() {
 			stopped = true;
+			opencode.stop();
 			clearTimeout(initialCheckpoint);
 			initialCheckpoint = null;
 			automations.stop();
