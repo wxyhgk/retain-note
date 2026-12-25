@@ -10,9 +10,12 @@ process.chdir(root);
 const [mode = 'standard', ...extra] = process.argv.slice(2);
 const port = Number(process.env.E2E_PORT || 4860);
 const channel = process.env.E2E_CHROME_CHANNEL;
-const modes = { standard: ['node', 'browser'], full: ['node', 'opencode', 'browser'], node: ['node'], browser: ['browser'], opencode: ['opencode'] };
+const modes = {
+	standard: ['node', 'browser'], full: ['node', 'opencode', 'browser'],
+	node: ['node'], browser: ['browser'], opencode: ['opencode'], model: ['model'], guided: ['model'],
+};
 if (!Object.hasOwn(modes, mode) || extra.length || !Number.isInteger(port) || port < 4400 || port > 65535 - 599) {
-	console.error('npm run test:ai-notes -- [standard|full|node|browser|opencode]   (4400 <= E2E_PORT <= 64936)');
+	console.error('npm run test:ai-notes -- [standard|full|node|browser|opencode|model|guided]   (4400 <= E2E_PORT <= 64936)');
 	process.exit(2);
 }
 // Never reuse a live server, the parent's browser worker folders, or an inherited notes/agent override.
@@ -23,11 +26,16 @@ process.env.E2E_ISOLATED = '1';
 const parent = resolve('.retainnote-cache/ai-notes');
 mkdirSync(parent, { recursive: true });
 const output = mkdtempSync(join(parent, 'run-'));
+if (modes[mode].includes('model')) {
+	process.env.AI_NOTES_REPORT_DIR = output;
+	process.env.AI_NOTES_GUIDED = mode === 'guided' ? '1' : '0';
+}
 const local = path => relative(root, path).replaceAll('\\', '/');
 const require = createRequire(import.meta.url);
 const server = 'src/retainnote/server/';
 const files = {
 	node: [
+		'tests/ai-notes/scenarios.test.mjs',
 		...['retainnote-ops', 'answer-note', 'note-citations', 'article-write-tracking', 'inline-targets',
 			'retainnote-session'].map(id => 'tests/' + id + '.test.ts'),
 		...['idempotency-ledger', 'mcp-audit'].map(id => 'src/retainnote/ops/' + id + '.test.mjs'),
@@ -35,6 +43,7 @@ const files = {
 			'articles/database-tools', 'articles/to-review'].map(id => server + id + '.test.mjs'),
 	],
 	opencode: ['tests/ai-notes/opencode.mjs'],
+	model: ['tests/ai-notes/model.mjs'],
 	browser: ['ai-notes-flow', 'ai-attached-chip', 'ai-open-page', 'ai-cite', 'inline-ai', 'ai-note-beside',
 		'ai-goal-organize', 'to-review', 'opencode', 'writing-workflow'].map(id => 'tests/e2e/' + id + '.spec.ts'),
 };
@@ -102,6 +111,24 @@ function runPlaywright(client, tests) {
 	return child.status === 0 && report.errors.length === 0;
 }
 
+// Keep first-turn results separate. A successful follow-up must never count as unassisted success.
+async function modelResults() {
+	const { scenarios } = await import('../tests/ai-notes/scenarios.mjs');
+	const trials = scenarios.map(({ id, name }) => {
+		const file = id + '.json';
+		if (!existsSync(join(output, file))) return { name, missing: true };
+		const data = JSON.parse(readFileSync(join(output, file), 'utf8'));
+		return {
+			name, file, model: data.model, calls: data.calls.map(call => call.name),
+			initialFailures: data.first?.failures ?? data.failures, followUp: Boolean(data.first), failures: data.failures,
+		};
+	});
+	const initial = trials.filter(trial => trial.initialFailures?.length === 0).length;
+	const prompted = trials.filter(trial => trial.followUp).length;
+	console.log('首次达标 ' + initial + '/' + trials.length + '，追加提示 ' + prompted + ' 项');
+	return { initial, prompted, trials };
+}
+
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 const report = { mode, commit: git('rev-parse', 'HEAD'), dirty: Boolean(git('status', '--porcelain', '--', 'src', 'tests', 'packages', 'scripts', 'package.json')),
 	platform: process.platform, node: process.version, started: new Date().toISOString(), stages: [], ok: false };
@@ -115,6 +142,10 @@ for (const stage of modes[mode]) {
 		for (const file of files[stage]) if (!existsSync(file)) throw Error('Missing test file ' + file);
 		const completed = stage === 'browser' ? browserTests(result.tests) : await nodeTests(stage, result.tests);
 		result.missing = files[stage].filter(file => !result.tests.some(test => test.file === file && test.status === 'passed'));
+		if (stage === 'model') {
+			result.evaluation = await modelResults();
+			for (const trial of result.evaluation.trials) if (trial.missing) result.missing.push(trial.name);
+		}
 		if (result.missing.length) console.error('未得到通过记录', result.missing);
 		result.ok = completed && !result.missing.length && result.tests.every(test => test.status === 'passed' ||
 			(test.status === 'skipped' && process.platform !== 'win32' && test.name.startsWith('Windows PowerShell forwards ')));
