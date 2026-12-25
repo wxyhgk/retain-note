@@ -39,7 +39,7 @@ test('the slash menu makes a widget; it runs in its own frame, sized to it, and 
 
 	await page.keyboard.press('ControlOrMeta+s');
 	await expect(saveStatus(page)).toHaveText('已保存');
-	expect(savedMarkdown()).toMatch(/结尾段落。\n+```widget title="Morse 势能" height=300\n<label>阱深 Dₑ <input id="depth"[\s\S]*draw\(\);\n<\/script>\n```\n/u);
+	expect(savedMarkdown().replaceAll('\r\n', '\n')).toMatch(/结尾段落。\n+```widget title="Morse 势能" height=300\n<label>阱深 Dₑ <input id="depth"[\s\S]*draw\(\);\n<\/script>\n```\n/u);
 });
 
 test('a widget that is a file of the article reads the article’s data, and starts over when either changes', async ({ page }) => {
@@ -112,7 +112,7 @@ test('a fluid canvas redraws at its shown width (not scaled whole); a fixed-wide
 	const fluidFrame = fluid.locator('iframe.note-widget-frame');
 	const fluidGuest = page.frameLocator('figure.note-widget iframe.note-widget-frame >> nth=-2');
 	const sharpAtShownWidth = async () =>
-		fluidGuest.locator('#c').evaluate((c) => c.width === Math.round(c.clientWidth * (window.devicePixelRatio || 1)) && c.clientWidth > 0);
+		fluidGuest.locator('#c').evaluate((c) => c instanceof HTMLCanvasElement && c.width === Math.round(c.clientWidth * (window.devicePixelRatio || 1)) && c.clientWidth > 0);
 	await expect.poll(sharpAtShownWidth).toBe(true);
 	await expect.poll(async () => fluidFrame.evaluate((f) => f.style.transform)).toBe('');
 

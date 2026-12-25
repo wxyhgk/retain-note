@@ -11,11 +11,12 @@ const config = resolve(here, '..', 'electron-builder.generated.json');
 const app = JSON.parse(await readFile(resolve(here, '..', 'package.json'), 'utf8'));
 await writeFile(config, JSON.stringify({
 	...app.build,
+	beforeBuild: resolve(here, 'shell-dependencies.mjs'),
 	// The shell has no runtime dependencies (electron + node builtins only): keep the repository's
 	// node_modules, which the collector would otherwise walk up and pack (1.3G), out of the app.
 	files: [...(app.build.files ?? ['dist/**', 'static/**', 'package.json']), '!node_modules/**'],
 	asarUnpack: [],
-	directories: { app: resolve(here, '..'), output: resolve(here, '..', 'target') },
+	directories: { output: resolve(here, '..', 'target') },
 	extraMetadata: { retainnoteRepo: resolve(repo) },
 }, null, 2));
 // The target follows the builder's own platform unless RETAINNOTE_TARGET (mac|win|linux) says otherwise:

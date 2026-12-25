@@ -59,7 +59,7 @@ process.env.RETAINNOTE_WEB_ALLOW_LOCAL = '1';
 // 导入其他 AI 的对话 looks for sessions in the fixtures' made-up home (packages/agents/test/fixtures), not the author's.
 process.env.RETAINNOTE_SESSIONS_HOME = fileURLToPath(new URL('../../packages/agents/test/fixtures/session-home', import.meta.url));
 // DeepSeek Harness (deepseek-account.mjs): a home of its own, not the author's ~/.dsh; no DeepSeek Harness.app, the
-// stand-in instead (fake-agents/dsh, RETAINNOTE_DSH_PROGRAM).
+// stand-in instead (fake-agents/dsh.mjs, RETAINNOTE_DSH_PROGRAM).
 process.env.DSH_HOME = `${articles}-dsh`;
 process.env.DEEPSEEK_HARNESS_APP = '';
 // OpenCode (opencode-program.mjs): the stand-in, never the author's (~/.opencode/bin, on the PATH): its free models would be

@@ -16,7 +16,7 @@ const SHOTS = process.env.E2E_SHOTS ?? '';
 async function save(page: Page): Promise<string> {
 	await page.keyboard.press('ControlOrMeta+s');
 	await expect(saveStatus(page)).toHaveText('已保存');
-	return savedMarkdown();
+	return savedMarkdown().replaceAll('\r\n', '\n');
 }
 
 async function shot(page: Page, scope: Locator, name: string): Promise<void> {

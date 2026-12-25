@@ -23,7 +23,7 @@ import { ownEnv } from '../own-names.mjs';
  *   ACP, started by bin/retainnote-deepseek-harness-acp.mjs as launch() says, the same home, the account's models
  *   (`["deepseek-account", model]`) chosen.
  *
- * Browser tests: RETAINNOTE_DSH_PROGRAM names a stand-in (tests/e2e/fake-agents/dsh).
+ * Browser tests: RETAINNOTE_DSH_PROGRAM names a stand-in (tests/e2e/fake-agents/dsh.mjs).
  */
 
 export const DSH_PACKAGE = '@deepseek-ai/dsh';
@@ -147,7 +147,7 @@ export class DeepSeekAccount {
 	 */
 	launch() {
 		const standIn = ownEnv('DSH_PROGRAM', this.env);
-		if (standIn) return { source: 'test', command: [standIn], env: {} };
+		if (standIn) return { source: 'test', command: standIn.endsWith('.mjs') ? [process.execPath, standIn] : [standIn], env: {} };
 		if (this.desktopApp) {
 			const electron = join(this.desktopApp, 'Contents', 'MacOS', 'DeepSeek Harness');
 			const archive = join(this.desktopApp, 'Contents', 'Resources', 'app.asar');

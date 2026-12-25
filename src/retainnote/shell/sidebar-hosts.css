@@ -15,6 +15,11 @@
 }
 #article-list .page-row:hover { background: var(--retainnote-hover); }
 #article-list .page-row.active { background: var(--retainnote-selected); }
+#article-list .page-row { gap: 10px; border-radius: 7px; }
+#article-list .page-row.active .page-title { font-weight: 600; }
+@media (min-height: 740px) and (pointer: fine) {
+	#article-list .page-row { min-height: 34px; }
+}
 /* Folded, the page open under it (a database's row opened from its table). */
 #article-list .page-item.holds-open > .page-row { background: var(--retainnote-hover); }
 #article-list .page-item.holds-open > .page-row .page-title { color: rgb(var(--black)); font-weight: 500; }

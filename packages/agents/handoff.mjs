@@ -42,7 +42,7 @@ function commandOf(tool) {
  * The gist of the conversation so far (its `items`, as agent-sessions.mjs keeps them), for the agent that goes on with
  * it, with where the whole is (`history`); empty when nothing was said yet.
  * @param {import('@blog/agent-protocol/conversation.ts').ConversationItem[]} items
- * @param {string} [history]
+ * @param {string} [rawHistory]
  */
 export function handoffOf(items, rawHistory = '') {
 	// Shown to the agent (and readable on every platform): always forward slashes.

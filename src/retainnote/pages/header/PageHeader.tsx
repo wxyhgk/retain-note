@@ -283,7 +283,7 @@ export function PageHeader({ store, actions, root }: { store: Store<HeaderState>
 						actions.host.leaveTitle(true, rest);
 					}}
 				/>
-				<div className="page-properties" role="group" aria-label={t('属性')}>
+				<div className="page-properties" data-note={!state.database && !published || undefined} role="group" aria-label={t('属性')}>
 					{/* A database's row: its columns first, as Notion has them. */}
 					{state.database && shown && <RowProperties config={state.database.config} props={shown.props} disabled={disabled} edit={(props) => actions.edit({ props })} addOption={actions.addOption} />}
 					{showTags && (
@@ -345,29 +345,31 @@ export function PageHeader({ store, actions, root }: { store: Store<HeaderState>
 							</div>
 						</>
 					)}
-					{/* The properties left empty, as Notion keeps them: out of the way till added. */}
-					{(!showTags || !showDescription) && (
-						<button
-							id="add-property"
-							className="property-add"
-							type="button"
-							disabled={disabled}
-							onClick={(event) =>
-								showContextMenu(
-									[
-										...(showTags ? [] : [{ label: t('标签'), icon: Tags, action: () => add('tags') }]),
-										...(showDescription ? [] : [{ label: t('简介'), icon: AlignLeft, action: () => add('description') }]),
-									],
-									event.currentTarget,
-								)
-							}
-						>
-							<Plus aria-hidden />
-							{t('添加属性')}
-						</button>
-					)}
-					{/* The articles that link here: backlinks.ts draws them. */}
-					<div id="page-backlinks" className="page-backlinks" data-host hidden />
+					<div className="page-meta-tools">
+						{/* The properties left empty, as Notion keeps them: out of the way till added. */}
+						{(!showTags || !showDescription) && (
+							<button
+								id="add-property"
+								className="property-add"
+								type="button"
+								disabled={disabled}
+								onClick={(event) =>
+									showContextMenu(
+										[
+											...(showTags ? [] : [{ label: t('标签'), icon: Tags, action: () => add('tags') }]),
+											...(showDescription ? [] : [{ label: t('简介'), icon: AlignLeft, action: () => add('description') }]),
+										],
+										event.currentTarget,
+									)
+								}
+							>
+								<Plus aria-hidden />
+								{t('添加属性')}
+							</button>
+						)}
+						{/* The articles that link here: backlinks.ts draws them. */}
+						<div id="page-backlinks" className="page-backlinks" data-host hidden />
+					</div>
 				</div>
 				<p id="property-error" role="alert" hidden={!error}>
 					{error}

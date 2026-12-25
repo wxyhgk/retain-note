@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { openRetainNote } from './retainnote.ts';
 
-// 用 DeepSeek 账号登录 (server/ai/deepseek-account.mjs): DeepSeek Harness's stand-in here (fake-agents/dsh): its web
+// 用 DeepSeek 账号登录 (server/ai/deepseek-account.mjs): DeepSeek Harness's stand-in here (fake-agents/dsh.mjs): its web
 // server's sign-in, DeepSeek's login page a page of its own with one 登录, and its ACP agent (fake-acp.mjs, as dsh).
 
 const settingsFile = () => join(process.env.RETAINNOTE_BLOG_DIR!, '.retainnote-settings.json');

@@ -4,7 +4,7 @@ import { appendToFixture, caretAfter, editor, openRetainNote, removeArticle, res
 const side = (page: Page) => page.locator('#side-ai');
 const input = (page: Page) => side(page).locator('.ai-input .ProseMirror');
 const picker = (page: Page) => side(page).getByRole('button', { name: '引用内容', exact: true });
-const preview = (page: Page) => page.locator('.ai-excerpt-list pre');
+const preview = (page: Page) => page.locator('.ai-excerpt-preview');
 const confirm = (page: Page) => page.getByRole('button', { name: '仅附在下一条提问' });
 
 test.beforeEach(() => resetFixture());
@@ -89,7 +89,13 @@ test('the prompt carries just the previewed database view, without hidden column
 	await block.locator('[data-database-choose-row="context-a"]').click();
 	await block.locator('[data-database-ask]').click();
 	await side(page).locator('[data-snapshot] .ai-chip-open').click();
-	const text = await preview(page).innerText();
+	await expect(preview(page).getByRole('cell', { name: '样本甲', exact: true })).toBeVisible();
+	await expect(preview(page)).not.toContainText('以下仅为参考资料');
+	await preview(page).getByRole('button', { name: '查看发送原文' }).click();
+	const text = await preview(page).locator('pre').innerText();
+	expect(text).toContain('以下仅为参考资料');
+	await preview(page).getByRole('button', { name: '阅读预览' }).click();
+	await expect(preview(page).locator('pre')).toHaveCount(0);
 	expect(text).toContain('读书记录');
 	expect(text).toContain('已筛选');
 	expect(text).toContain('已选 1 行');

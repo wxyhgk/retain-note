@@ -10,7 +10,7 @@ import { trimmedDiff } from './item-text.mjs';
 /** @typedef {import('@agentclientprotocol/sdk/unstable').SessionUpdate} SessionUpdate */
 /** @typedef {Omit<import('@agentclientprotocol/sdk').ToolCallUpdate, '_meta' | 'status'> & {
  *   status?: ToolItem['status'] | null,
- *   _meta?: { terminal_output_delta?: { data?: unknown }, terminal_exit?: { exit_code?: number | null }, retainnote?: { subagents?: ToolItem['subagents'] } } | null
+ *   _meta?: { claudeCode?: { toolName?: string }, terminal_output_delta?: { data?: unknown }, terminal_exit?: { exit_code?: number | null }, retainnote?: { subagents?: ToolItem['subagents'] } } | null
  * }} ToolUpdate */
 
 /**

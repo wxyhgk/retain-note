@@ -62,7 +62,7 @@ test('pages made, moved, split, merged, published, deleted and brought back thro
 	const project = await ops.createPage({ title: '项目', body: '前言。\n\n## 计算方法\n\n先算一遍。\n\n## 结果\n\n结果。' });
 	assert.match(project.slug, /^note-\d{8}-\d{6}$/u);
 	const notes = await ops.createPage({ title: '杂记', parent: project.slug });
-	assert.deepEqual((await ops.pageTree()).map((page) => [page.title, page.children.map((child: { title: string }) => child.title)]), [['项目', ['杂记']]]);
+	assert.deepEqual((await ops.pageTree()).map((page) => [page.title, page.children?.map((child) => child.title)]), [['项目', ['杂记']]]);
 
 	const split = await ops.splitPage({ slug: project.slug, heading: '计算方法' });
 	const projectSource = (await readPage(ops, { slug: project.slug })).source;
@@ -72,7 +72,7 @@ test('pages made, moved, split, merged, published, deleted and brought back thro
 	assert.equal((await ops.listHistory({ slug: project.slug })).length, 2, 'the text before kept');
 
 	await ops.movePage({ slug: split.slug, parent: project.slug, before: notes.slug });
-	assert.deepEqual((await ops.pageTree())[0].children.map((child: { title: string }) => child.title), ['计算方法', '杂记']);
+	assert.deepEqual((await ops.pageTree())[0].children?.map((child) => child.title), ['计算方法', '杂记']);
 
 	await ops.updatePage({ slug: split.slug, title: 'Computational Methods', description: '怎么算的' });
 	const published = await ops.publishPage({ slug: split.slug });
@@ -141,6 +141,7 @@ test('page_tree distinguishes draft titles, sorts siblings and can return a comp
 	assert.equal(physics.childCount, 1);
 	assert.equal(chemistry.childCount, 3);
 	assert.equal(physics.referenceCount, undefined);
+	assert.ok(physics.children && chemistry.children);
 	const guide = physics.children[0];
 	assert.equal(guide.title, 'Guide');
 	assert.equal(guide.displayTitle, 'Guide（Physics / physics-guide）');
@@ -149,13 +150,14 @@ test('page_tree distinguishes draft titles, sorts siblings and can return a comp
 	assert.deepEqual(guide.children, []);
 	assert.equal(guide.address, '/blog/physics-guide/');
 	const db = chemistry.children.find((child) => child.slug === 'lab-db');
+	assert.ok(db);
 	assert.equal(db.displayTitle, '数据库 2026-10-31（Chemistry / lab-db）');
-	assert.equal(chemistry.children.find((child) => child.slug === 'legacy-db').displayTitle, '数据库 2026-10-31（Chemistry / legacy-db）');
+	assert.equal(chemistry.children.find((child) => child.slug === 'legacy-db')?.displayTitle, '数据库 2026-10-31（Chemistry / legacy-db）');
 	assert.equal(readFileSync(join(blog, 'lab-db', 'index.md'), 'utf8'), untitled);
 
 	const recent = await ops.pageTree({ sort: 'modified', references: true, depth: 2 });
 	assert.deepEqual(recent.map((page) => page.slug), ['chemistry', 'physics']);
-	assert.deepEqual(recent[0].children.map((page) => page.slug), ['lab-db', 'chemistry-guide', 'legacy-db']);
+	assert.deepEqual(recent[0].children?.map((page) => page.slug), ['lab-db', 'chemistry-guide', 'legacy-db']);
 	assert.deepEqual(recent.map((page) => page.referenceCount), [2, 0]);
 
 	const mostReferenced = await ops.pageTree({ sort: 'references', depth: 1, compact: true });
@@ -167,7 +169,7 @@ test('page_tree distinguishes draft titles, sorts siblings and can return a comp
 	await assert.rejects(ops.pageTree({ sort: 'alphabetical' }), { code: 'INVALID_ARGUMENTS' });
 
 	const stdout = execFileSync(process.execPath, [join(root, 'bin/retainnote.mjs'), 'page-tree', '--sort', 'modified', '--depth', '1', '--compact', 'true'], { env: process.env, encoding: 'utf8' });
-	const cli = JSON.parse(stdout);
+	const cli: typeof mostReferenced = JSON.parse(stdout);
 	assert.deepEqual(cli.map((page) => page.slug), ['chemistry', 'physics']);
 	assert.ok(!Object.hasOwn(cli[0], 'children'));
 });
@@ -780,6 +782,7 @@ test('edit_page checks all replacements against the original body and saves the 
 	const result = await ops.editPage({ slug, edits: [good, { old: '乙', new: '丁', all: true }, { old: ' 丙', new: '' }] });
 	assert.equal(result.changed, 4);
 	const line = original.slice(0, original.indexOf('甲')).split('\n').length;
+	assert.ok('changes' in result);
 	assert.deepEqual(result.changes, [
 		{ edit: 1, line, count: 1, before: '甲', after: '乙' },
 		{ edit: 2, line, count: 2, before: '乙', after: '丁' },

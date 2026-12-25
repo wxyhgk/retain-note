@@ -117,6 +117,7 @@ test('a streaming continuation can be stopped without changing the page, then ru
 	await open();
 	const sent = page.waitForRequest(request);
 	await dialog.locator('.inline-ai-input').fill('分步展示草稿');
+	await expect(dialog.getByRole('listbox')).toBeHidden();
 	await dialog.getByRole('button', { name: '生成草稿' }).click();
 	const call = await sent;
 	expect(call.headers().accept).toBe('application/x-ndjson');
