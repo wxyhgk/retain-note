@@ -6,6 +6,7 @@ import { t } from '@blog/i18n/index.mjs';
 import { allowedUpgrade } from '../collab/live-articles.mjs';
 import { SharedPage, RoomError, memberName, check } from './room.mjs';
 import { listenForGuests } from './network.mjs';
+import { matchesTarget, publicConfig, publicTarget } from './public-endpoint.mjs';
 
 const invalid = () => t('邀请链接无效或已过期，请联系页面所有者');
 const fileName = slug => createHash('sha256').update(slug).digest('hex') + '.room';
@@ -18,8 +19,8 @@ const valid = link => link.expires > Date.now();
 export class ShareHub {
 	rooms = new Map();
 	sockets = new WebSocketServer({ noServer: true, maxPayload: 4_100_000, perMessageDeflate: false });
-	constructor({ articles, history, root, client, site, folder, localOnly, watcher }) {
-		Object.assign(this, { articles, history, root, client, site, folder, localOnly });
+	constructor({ articles, history, root, client, site, folder, localOnly, watcher, config = publicConfig(localOnly ? {} : process.env) }) {
+		Object.assign(this, { articles, history, root, client, site, folder, localOnly, config });
 		this.unwatch = watcher?.subscribe(changes => {
 			for (const { slug } of changes) {
 				const room = this.rooms.get(slug);
@@ -67,24 +68,53 @@ export class ShareHub {
 	ready() {
 		return this.loading ??= this.load();
 	}
-	active() {
-		return [...this.rooms.values()].some(room => room.data.links.some(valid));
+	active(target) {
+		return [...this.rooms.values()].some(room => room.data.links.some(link =>
+			valid(link) && (target === undefined || matchesTarget(link, target))));
 	}
 	async resume() {
 		await this.ready();
-		if (this.active()) await this.start();
+		const jobs = [];
+		if (this.active(null)) jobs.push(this.start());
+		if (this.config.mode !== 'off') {
+			for (const room of this.rooms.values()) {
+				const link = room.data.links.find(link => valid(link) && link.publicUrl &&
+					link.publicMode === this.config.mode && link.managed === !!this.config.url &&
+					(!this.config.url || this.config.url === link.publicUrl));
+				if (link) {
+					jobs.push(this.start(publicTarget(this.config, link.publicUrl)));
+					break;
+				}
+			}
+		}
+		await Promise.all(jobs);
 	}
-	async start() {
-		if (this.listener) return;
+	async start(target = null) {
+		const slot = target ? 'publicListener' : 'listener';
+		const pending = target ? 'openingPublic' : 'openingLan';
 		try {
 			await (this.prepared ??= this.prepare());
-			this.listener = await (this.starting ??= listenForGuests(this));
+			if (!this[slot]) this[slot] = await (this[pending] ??= listenForGuests(this, target));
+			check(this[slot].target?.url === target?.url, t('此服务已有其他公网地址，请先撤销原地址的全部公网链接'));
 			this.timer ??= setInterval(() => this.expire(), 1000).unref();
-		} catch {
+		} catch (error) {
+			if (error instanceof RoomError) throw error;
+			if (target) throw new RoomError(t('公网共享启动失败，请检查监听端口 {port}、证书和访客资源', { port: target.port }));
 			throw new RoomError(t('无法启动共享，请检查端口 4344 和访客页面资源'));
 		} finally {
-			this.starting = undefined;
+			this[pending] = undefined;
 		}
+	}
+
+	async invite(message) {
+		check(message.scope === undefined || ['public', 'lan'].includes(message.scope));
+		if (message.scope === 'public') {
+			const target = publicTarget(this.config, message.publicUrl);
+			await this.start(target);
+			return { publicUrl: target.url, publicMode: target.mode, managed: target.managed };
+		}
+		await this.start();
+		return {};
 	}
 
 	expire() {
@@ -98,25 +128,36 @@ export class ShareHub {
 				await this.persist(room);
 			}).catch(() => {});
 		}
-		if (!this.active()) this.stop();
+		this.stopUnused();
 	}
-	stop() {
+	stopUnused(force = false) {
+		for (const key of ['listener', 'publicListener']) {
+			const listener = this[key];
+			if (!listener || (!force && this.active(listener.target))) continue;
+			listener.server.close();
+			listener.server.closeAllConnections();
+			this[key] = null;
+		}
+		if (this.listener || this.publicListener) return;
 		clearInterval(this.timer);
 		this.timer = undefined;
-		this.listener?.server.close();
-		this.listener?.server.closeAllConnections();
-		this.listener = null;
 	}
 	async close() {
 		this.unwatch?.();
 		for (const ws of this.sockets.clients) ws.terminate();
 		this.sockets.close();
 		await Promise.all([...this.rooms.values()].map(room => room.queue));
-		this.stop();
+		this.stopUnused(true);
 	}
 	network() {
 		const { urls = [], fingerprint = '' } = this.listener || {};
-		return { urls, fingerprint };
+		const { mode, url, port, error } = this.config;
+		const activeUrl = this.publicListener?.target.url;
+		return { urls, fingerprint, publicShare: {
+			mode, error, port: this.publicListener?.server.address()?.port ?? port,
+			url: url || activeUrl || '', activeUrl, fingerprint: this.publicListener?.fingerprint,
+			customCert: !!this.config.cert, managed: !!url,
+		} };
 	}
 	describe(room, link) {
 		return { ...link, token: sign(room, 'link/' + link.id) };
@@ -146,7 +187,8 @@ export class ShareHub {
 		} else {
 			check(secret(message.token), invalid());
 			for (const page of this.rooms.values()) {
-				const link = page.data.links.find(link => valid(link) && this.describe(page, link).token === message.token);
+				const link = page.data.links.find(link => valid(link) && matchesTarget(link, peer.target)
+					&& sign(page, 'link/' + link.id) === message.token);
 				if (!link) continue;
 				room = page;
 				peer.linkId = link.id;
@@ -175,8 +217,9 @@ export class ShareHub {
 		this.accept(request, socket, head, true);
 	}
 
-	accept(request, socket, head, owner) {
-		if (this.sockets.clients.size >= 150) return socket.destroy();
+	accept(request, socket, head, owner, target = null) {
+		// Reserve slots for local owners to revoke a link even when the guest side is full.
+		if (this.sockets.clients.size >= (owner ? 150 : target ? 120 : 140)) return socket.destroy();
 		this.sockets.handleUpgrade(request, socket, head, ws => {
 			const leave = () => {
 				peer.ended = true;
@@ -185,6 +228,7 @@ export class ShareHub {
 				if (peer.room?.peers.delete(peer)) peer.room.presence();
 			};
 			const peer = {
+				target,
 				send(packet) {
 					if (ws.bufferedAmount > 8_000_000) return ws.terminate();
 					if (ws.readyState === 1) ws.send(JSON.stringify(packet));
@@ -211,7 +255,7 @@ export class ShareHub {
 					since = Date.now();
 					count = 0;
 				}
-				if (binary || ++count > 100 || ++pending > 100 || (bytes += raw.length) > 8_000_000) return ws.terminate();
+				if (binary || (!peer.room && raw.length > 4096) || ++count > 100 || ++pending > 100 || (bytes += raw.length) > 8_000_000) return ws.terminate();
 				queue = queue.then(async () => {
 					if (peer.ended) return;
 					let message;

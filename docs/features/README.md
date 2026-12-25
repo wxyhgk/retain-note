@@ -5,7 +5,7 @@ RetainNote 现在能做什么，按区域分文件，一条条列到用户能点
 | 文件 | 区域 |
 |---|---|
 | [editor.md](editor.md) | 编辑器：打字、块、公式、表格、代码、图片、复制粘贴、拖动、查找、快捷键 |
-| [page-sharing.md](page-sharing.md) | 单页邀请、权限、实时多人编辑、批注、修改建议和版本恢复 |
+| [page-sharing.md](page-sharing.md) | 局域网和公网单页邀请、权限、实时多人编辑、批注、修改建议和版本恢复 |
 | [ai-panel.md](ai-panel.md) | AI 问答工作区、课题、对话分屏、辅助面板、输入框、对话显示、单独追问、对话历史、AI 窗口、文章里的「问 AI」 |
 | [agent-collaboration.md](agent-collaboration.md) | 行内写作、固定参考页、回答写回、子任务追问与自动汇总、今日跟进 |
 | [ai-setup.md](ai-setup.md) | 接 AI：各家 AI、账号和模型、接入更多 AI、识别图片、给 AI 用的命令和 MCP |

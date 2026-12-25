@@ -5,6 +5,7 @@ export type Role = keyof typeof roles;
 export type Range = { from: number; to: number };
 export type Member = { id: string; name: string; role: Role; active?: boolean; range?: Range };
 export type Invitation = {
+	publicUrl?: string; publicMode?: 'direct' | 'proxy'; managed?: boolean;
 	id: string; label: string; role: Role; expires: number; token: string; request?: { name: string; at: number };
 };
 type Author = { name: string; author: string };
@@ -13,6 +14,10 @@ export type Thread = {
 	id: string; range?: Range & { detached?: boolean; quote: string }; posts: Post[]; resolved: boolean; suggestion?: string; accepted?: boolean;
 };
 export type PageInfo = {
+	publicShare?: {
+		mode: 'off' | 'direct' | 'proxy'; url: string; port: number; activeUrl?: string;
+		fingerprint?: string; error?: string; customCert: boolean; managed: boolean;
+	};
 	title: string; threads: Thread[]; log: { name: string; action: string; detail: string; at: number }[];
 	people: Member[]; role: Role; links: Invitation[]; urls: string[]; fingerprint: string;
 	snapshots: { id: string; at: number; name: string }[];

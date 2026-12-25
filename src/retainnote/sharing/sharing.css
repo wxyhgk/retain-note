@@ -56,6 +56,14 @@ dialog.rn-dialog::backdrop { background: rgb(20 20 18 / 26%); }
 	box-shadow: 0 12px 44px rgb(0 0 0 / 10%), 0 2px 7px rgb(0 0 0 / 4%);
 }
 .rn-live .rn-invites { display: flex; flex-direction: column; gap: 12px; }
+.rn-live .rn-network { background: var(--tint); display: grid; grid-template-columns: 1fr 1fr; border-radius: 9px; padding: 3px; }
+.rn-live .rn-network button { color: var(--muted); }
+.rn-live .rn-network button[aria-pressed=true]:enabled { background: var(--sheet); color: var(--fg); box-shadow: 0 1px 3px #0002; }
+.rn-live .rn-public { display: grid; gap: 5px; }
+.rn-live .rn-public input[readonly] { background: var(--tint); }
+.rn-live .rn-public-url { margin-top: 5px; user-select: text; }
+.rn-live .rn-public-url svg { height: 13px; width: 13px; }
+.rn-live .rn-invites .rn-danger { color: var(--warn); }
 .rn-live .rn-invites form { border-bottom: 1px solid var(--edge); padding-bottom: 16px; }
 .rn-live .rn-enter { border-top: 1px solid var(--edge); padding: 13px 3px 3px; border-radius: 0; }
 .rn-live .rn-link { border-bottom: 1px solid var(--edge); padding: 0 0 12px; }
@@ -132,6 +140,7 @@ dialog.rn-dialog::backdrop { background: rgb(20 20 18 / 26%); }
 	.rn-live > header button { padding-inline: 5px; }
 	.rn-live .rn-avatar:not(:first-child), .rn-live .rn-status svg { display: none; }
 	.rn-live .rn-invites :is(button,select) { padding-inline: 5px; }
+	.rn-live .rn-invites form > .rn-line { flex-wrap: wrap; }
 	.rn-live .rn-rail { padding: 12px; }
 	.rn-live :is(input,textarea) { font-size: 16px; }
 }

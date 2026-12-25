@@ -200,7 +200,7 @@ RetainNote 的前端通过 `/api/retainnote/*` 和后端说话，这些接口只
 操作说明见[单页共享](features/page-sharing.md)。`src/retainnote/sharing/` 包含顶栏按需打开的所有者窗口和独立的访客入口。`client-build.mjs` 用 esbuild 生成自包含的 guest.js、guest.css。开发环境首次创建邀请时按需生成。访客服务没有挂载工作区中间件。
 
 - `src/retainnote/server/sharing/hub.mjs` 只允许同源本机连接通过 `/api/retainnote/page-share` 管理邀请，拒绝设备配对代理。访客只通过独立 HTTPS 入口的 `/socket` 连接。邀请凭据放在 URL 片段里，由客户端在加入时发送。服务端从有效凭据决定页面和权限，每次请求复核。
-- `network.mjs` 在首次创建邀请或启动时还存在有效邀请的情况下监听 4344。测试库只监听本机随机端口。按库保存单独的证书，最后一个邀请失效后关闭监听。
+- `network.mjs` 在首次创建邀请或启动时还存在匹配的有效邀请时启动对应监听。局域网用 4344，公网默认用 4345，独立校验入口和凭据，各自在最后一个邀请失效后关闭。`public-endpoint.mjs` 解析公网 IP、域名、外部端口及服务配置，见[部署指南](public-sharing.md)。公网直连使用独立证书，反向代理只接收来自 127.0.0.1 的转发。测试库忽略部署环境变量，只监听本机随机端口。
 - `room.mjs` 按页串行处理 CodeMirror 协同变更，重连按 epoch 和版本补发，最多保留 1500 个增量。通过 ArticleRepository 按修订号保存 Markdown 正文，保留前置属性并接入 ArticleHistory。磁盘编辑通过原文件监听器重新读取。邀请、讨论和正文快照位于笔记目录的 `.retainnote-cache/page-sharing/`，含访问凭据，勿共享、勿提交。
 - 回归用 `node --experimental-strip-types --test src/retainnote/server/sharing/sharing.test.mjs`，以及下文的隔离浏览器测试流程运行 `tests/e2e/page-sharing.spec.ts` 和 `tests/e2e/collab.spec.ts`。
 

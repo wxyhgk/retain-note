@@ -1,5 +1,6 @@
 import { randomBytes, generateKeyPair } from 'node:crypto';
 import { promisify } from 'node:util';
+import { isIP } from 'node:net';
 
 export async function localCertificate(hosts, commonName, days) {
 	// Node generates the key asynchronously. The certificate is stable for the
@@ -20,7 +21,7 @@ export async function localCertificate(hosts, commonName, days) {
 		{ name: 'basicConstraints', cA: false },
 		{ name: 'keyUsage', digitalSignature: true, keyEncipherment: true },
 		{ name: 'extKeyUsage', serverAuth: true },
-		{ name: 'subjectAltName', altNames: hosts.map(ip => ({ type: 7, ip })) },
+		{ name: 'subjectAltName', altNames: hosts.map(host => isIP(host) ? { type: 7, ip: host } : { type: 2, value: host }) },
 	]);
 	cert.sign(forge.pki.privateKeyFromPem(key), forge.md.sha256.create());
 	return { key, cert: forge.pki.certificateToPem(cert) };

@@ -327,8 +327,8 @@ export class SharedPage {
 			check(roles.has(role) && [1, 24, 168, 720].includes(duration));
 			check(links.length < 30, t('请先移除不再使用的分享链接'));
 			const label = memberName(message.label);
-			await this.hub.start();
-			links.push({ id: randomUUID(), label, role, expires: now() + duration * 3600000 });
+			const endpoint = await this.hub.invite(message);
+			links.push({ id: randomUUID(), label, role, expires: now() + duration * 3600000, ...endpoint });
 		} else if (action === 'stop') {
 			links.length = 0;
 		} else {
@@ -351,7 +351,14 @@ export class SharedPage {
 				peer.send({ type: 'role', role: peer.role });
 			}
 		}
-		await this.hub.persist(this);
+		this.hub.stopUnused();
+		try {
+			await this.hub.persist(this);
+		} catch (error) {
+			if (action === 'create') links.pop();
+			this.hub.stopUnused();
+			throw error;
+		}
 		this.broadcast();
 	}
 
