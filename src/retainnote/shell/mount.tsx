@@ -13,7 +13,6 @@ import { TopBar } from './TopBar';
 import { barDrag } from './bar-drag';
 import { columnsMotion } from '../panels/columns-motion';
 import { narrowDrawer } from './narrow-drawer';
-import { PageBreadcrumb } from './PageBreadcrumb';
 import { sidebarEdge } from './sidebar-edge';
 import { hotView } from '../updates/views';
 import { SideTabs as BuiltInSideTabs } from './SideTabs';
@@ -30,7 +29,6 @@ export function mountShell(root: HTMLElement, actions: ShellActions): void {
 	const parts: Array<[string, ReactNode]> = [
 		['.article-sidebar', <Sidebar siteTitle={SITE_TITLE} />],
 		['.retainnote-bar', <TopBar />],
-		['.page-breadcrumb-host', <PageBreadcrumb />],
 		['.side-tabs', <SideTabs />],
 		['#chat-manager', <ChatManager />],
 		[

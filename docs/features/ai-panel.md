@@ -19,7 +19,7 @@
 - **测试**：`tests/e2e/ai-composer-bits.spec.ts`
 
 ### AI 问答（整页）
-- **怎么用**　点左侧图标栏的「AI 问答」进入工作区。左边是会话列表，中间沿用当前 AI 面板，右侧辅助面板按需打开。原来的文件等全局面板会临时收起，仍可从右上角展开。回到「页面」时恢复原来的布局。刷新时按地址中的 `?chat=…` 找回主对话。
+- **怎么用**　点左栏的「AI 问答」进入工作区。左边是会话列表，中间沿用当前 AI 面板，右侧辅助面板按需打开。原来的文件等全局面板会临时收起，仍可从右上角展开。回到「页面」时恢复原来的布局。刷新时按地址中的 `?chat=…` 找回主对话。
 - **代码**：`src/retainnote/shell/Sidebar.tsx`、`src/retainnote/wiring/ai-chat.ts`（`openWhole`、`place`）、`src/retainnote/ai/panel/panel-state.ts`（`toggleWhole`）；一行头：`src/retainnote/shell/TopBar.tsx`（`#chat-bar-title`、`#chat-bar-actions` 两个空位）、`src/retainnote/ai/panel/AiPanel.tsx`（`windowBar`：整页时把标题和按钮用 portal 放进这两个空位）
 - **测试**：`tests/e2e/chat-page.spec.ts`
 

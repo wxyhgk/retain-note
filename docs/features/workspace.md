@@ -50,7 +50,7 @@
 - **测试**：`tests/e2e/articles.spec.ts`、`tests/e2e/page-tree.spec.ts`
 
 ### 回收站
-- **怎么用**：左栏底部工作区菜单 →「回收站」，列出删掉的页面和页面里的文件，可以「恢复」或「彻底删除」；保留 30 天。
+- **怎么用**：左上角工作区菜单 →「回收站」，列出删掉的页面和页面里的文件，可以「恢复」或「彻底删除」；保留 30 天。
 - **代码**：`src/retainnote/shell/dialogs/TrashDialog.tsx`、`src/retainnote/server/files/file-manager.mjs`
 - **测试**：`tests/e2e/navigation.spec.ts`；`src/retainnote/server/files/file-manager.test.mjs`
 
@@ -75,8 +75,8 @@
 - **测试**：`tests/e2e/page-title.spec.ts`、`tests/e2e/page-tree.spec.ts`、`tests/e2e/page-block.spec.ts`
 
 ### 顶栏：上级路径和编辑时间
-- **怎么用**：顶栏显示「上级 › 本篇」，点上级跳过去，点 › 列出那一级下面所有页面；旁边写着「编辑于…」，鼠标停上去看具体时间。只在保存出错或有改动待审阅时说一声，平时不显示「正在保存」。资料库、全部页面、小程序时写这一页的名字；「AI 问答」时写对话标题，右边是对话记录、新对话、···（AI 面板放进来的，见 [AI 面板](ai-panel.md)「AI 问答（整页）」）。
-- **代码**：`src/retainnote/shell/TopBar.tsx`、`src/retainnote/shell/top-bar.ts`
+- 顶栏显示「上级 / 本篇」，点上级跳过去，点 / 列出同级页面。多级路径和窄窗口用路径前的 ··· 选择任意上级。右上角的 ··· 打开页面菜单，可以查看编辑时间。只在保存出错或有改动待审阅时说一声，平时不显示「正在保存」。资料库、全部页面、小程序时写这一页的名字；「AI 问答」时写对话标题，右边是对话记录、新对话、···（AI 面板放进来的，见 [AI 面板](ai-panel.md)「AI 问答（整页）」）。
+- **代码**：`src/retainnote/shell/TopBar.tsx`、`src/retainnote/shell/PageBreadcrumb.tsx`
 - **测试**：`tests/e2e/page-tree.spec.ts`、`tests/e2e/layout.spec.ts`、`tests/e2e/autosave.spec.ts`
 
 ### 页头：图标、封面、标签、简介
@@ -157,7 +157,7 @@
 ## 左栏
 
 ### 左栏的样子：页面和 AI 问答
-- **怎么用**：左栏顶上是新建页面，下面搜索框（⌘K），搜索框下面一行「助手」，再下面两个图标标签「页面」「AI 问答」，切换时两个列表左右滑动；在列表上两指左右滑也能切换。顶栏最左的按钮收起或展开左栏。
+- 工作区名称和新建按钮在左上方。搜索或提问（⌘K）、页面、AI 问答、资料库、小程序、定时任务和助手共用一个左栏，下面是页面树或会话列表。点「页面」「AI 问答」或在列表上两指左右滑，切换两个列表。左下角有设置、自定义侧栏和更多功能。
 - **代码**：`src/retainnote/shell/Sidebar.tsx`（`Sidebar`、`useSwipe`）、`src/retainnote/shell/TopBar.tsx`
 - **测试**：`tests/e2e/sidebar-layout.spec.ts`
 
@@ -172,17 +172,17 @@
 - **测试**：`tests/e2e/favorites.spec.ts`、`tests/e2e/sidebar-layout.spec.ts`
 
 ### 自定义侧栏和 ⊞ 菜单
-- **怎么用**：「全部页面」「资料库」「小程序」「待看」和插件的命令默认收在左下角 ⊞ 菜单里；「自定义侧栏」里打开开关就把它固定成左栏的一行，↑↓ 排顺序，「恢复默认」全部收回。固定的行右键可以「从侧栏移除」。跟人走：存在服务器上，各台设备一样，一台改了别的马上跟着变。
+- **怎么用**：「全部页面」「资料库」「小程序」「待看」和插件的命令都可以从左下角 ⊞ 菜单找到。资料库和小程序还有直接入口，固定后移到自定义的顺序里；「自定义侧栏」里打开开关就把它固定成左栏的一行，↑↓ 排顺序，「恢复默认」全部收回。固定的行右键可以「从侧栏移除」。跟人走：存在服务器上，各台设备一样，一台改了别的马上跟着变。
 - **代码**：`src/retainnote/shell/sidebar-layout.ts`、`src/retainnote/shell/dialogs/SidebarCustomDialog.tsx`、`src/retainnote/shell/Sidebar.tsx`（`MoreMenu`、`PinnedRows`）
 - **测试**：`tests/e2e/sidebar-layout.spec.ts`、`tests/e2e/author-prefs.spec.ts`
 
 ### 工作区菜单
-- **怎么用**：左栏最下面点工作区名字，菜单里有导入 Markdown 文件 / 文件夹、从 Notion 导入、剪藏网页、回收站、博客首页、设置。
+- **怎么用**：点左上角的工作区名字，菜单里有导入 Markdown 文件 / 文件夹、从 Notion 导入、剪藏网页、回收站、博客首页、设置。
 - **代码**：`src/retainnote/shell/Sidebar.tsx`（`WorkspaceMenu`）
 - **测试**：`tests/e2e/settings.spec.ts`、`tests/e2e/export-import.spec.ts`
 
 ### 助手（含消息）
-- **怎么用**：左栏搜索框下面的「助手」，右边的数字是没读的通知条数。点开是一个很长的对话（在 AI 问答里打开，不在 AI 问答的列表里）：你说的话（手机 QQ 上说的下面小字写「来自手机 QQ」，Telegram 上说的写「来自 Telegram」，在这里打的什么都不写）、AI 的回答、它主动发来的，还有 RetainNote 告诉你的每一件事（计算完成、AI 做完或在等你、定时任务的结果、简报、推荐、AI 发来的话、设置改动），按来的先后排在对话里。通知卡片写着是哪一类、发到了哪里（「已发到 QQ」「已发到 Telegram」「已发到 QQ、Telegram」「免打扰后发到 QQ」；2026-12-05 以前的只写 QQ），没读的有个小点，按钮「打开对话」「打开页面」，AI 改的设置可以「撤销设置修改」。打开助手就把通知都标成已读（只在这台 Mac 上），开着时新来的也一样。最下面的输入框直接和它说话，用默认的 AI；顶上写「助手」和每个渠道连没连上（「QQ 已连接」「QQ 未连接」「Telegram 已连接」，Telegram 只在填了 token 或开着时显示；没连上的点了打开它的设置）。⌘K 里 `>打开：助手`。新通知来时底部弹提示（助手开在前面时不弹），窗口在后面时还发 Mac 的通知。2026-12-04 以前是左栏顶上的铃铛「消息」，合进了助手。
+- **怎么用**：左栏导航区的「助手」，右边的数字是没读的通知条数。点开是一个很长的对话（在 AI 问答里打开，不在 AI 问答的列表里）：你说的话（手机 QQ 上说的下面小字写「来自手机 QQ」，Telegram 上说的写「来自 Telegram」，在这里打的什么都不写）、AI 的回答、它主动发来的，还有 RetainNote 告诉你的每一件事（计算完成、AI 做完或在等你、定时任务的结果、简报、推荐、AI 发来的话、设置改动），按来的先后排在对话里。通知卡片写着是哪一类、发到了哪里（「已发到 QQ」「已发到 Telegram」「已发到 QQ、Telegram」「免打扰后发到 QQ」；2026-12-05 以前的只写 QQ），没读的有个小点，按钮「打开对话」「打开页面」，AI 改的设置可以「撤销设置修改」。打开助手就把通知都标成已读（只在这台 Mac 上），开着时新来的也一样。最下面的输入框直接和它说话，用默认的 AI；顶上写「助手」和每个渠道连没连上（「QQ 已连接」「QQ 未连接」「Telegram 已连接」，Telegram 只在填了 token 或开着时显示；没连上的点了打开它的设置）。⌘K 里 `>打开：助手`。新通知来时底部弹提示（助手开在前面时不弹），窗口在后面时还发 Mac 的通知。2026-12-04 以前是左栏顶上的铃铛「消息」，合进了助手。
 - **代码**：`src/retainnote/shell/AssistantRow.tsx`、`src/retainnote/common/assistant.ts`、`src/retainnote/common/inbox.ts`、`src/retainnote/ai/panel/NotifiedCard.tsx`、`src/retainnote/ai/panel/AiPanel.tsx`（`AssistantTitle`）、`src/retainnote/server/notify/assistant.mjs`、`src/retainnote/server/routes/assistant.mjs`
 - **测试**：`tests/e2e/assistant.spec.ts`、`tests/e2e/reach.spec.ts`、`tests/e2e/sidebar-layout.spec.ts`、`src/retainnote/server/notify/assistant.test.mjs`
 

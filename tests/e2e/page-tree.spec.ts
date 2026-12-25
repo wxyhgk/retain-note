@@ -42,6 +42,27 @@ test.afterAll(() => {
 	for (const folder of PAGES) removeArticle(folder);
 });
 
+test('a deep path keeps the current page, menu and ancestors reachable on narrow screens', async ({ page: tab }) => {
+	const title = '很长的页面标题'.repeat(10);
+	writeArticle('tree-top', page('最初的页面'));
+	writeArticle('tree-under', page('直接上级', 'parent: tree-top\n'));
+	writeArticle(slug, page(title, 'parent: tree-under\n'));
+	await tab.goto(`/retainnote?article=${slug}`);
+	const path = tab.locator('.retainnote-bar .page-breadcrumb');
+	await expect(path.locator('.page-path-link')).toHaveText('直接上级');
+	await expect(path.locator('.page-path-current')).toHaveText(title);
+	const panel = tab.locator('#toggle-side-panel');
+	if (await panel.getAttribute('aria-pressed') === 'true') await panel.click();
+	await tab.locator('#toggle-sidebar').click();
+	await tab.setViewportSize({ width: 390, height: 730 });
+	await expect(path.locator('.page-path-link')).toBeHidden();
+	await expect(path.locator('.page-path-current .page-path-title')).toBeInViewport();
+	await expect(tab.locator('#page-menu')).toBeInViewport({ ratio: 1 });
+	await path.getByRole('button', { name: '上级页面' }).click();
+	await tab.getByRole('menuitem', { name: '最初的页面' }).click();
+	await expect(tab).toHaveURL(/article=tree-top/u);
+});
+
 test('a long tree keeps its last row reachable by scrolling and the keyboard', async ({ page: tab }) => {
 	const slugs = Array.from({ length: 180 }, (_, i) => 'tree-batch-' + i);
 	try {

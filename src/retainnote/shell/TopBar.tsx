@@ -7,6 +7,7 @@ import { Button } from '@retainnote/ui/button';
 import { showContextMenu } from '../common/context-menu';
 import { timeAgo } from '../common/time-ago';
 import { useActions, useShell, type ShellActions, type View, type VisitShown } from './shell-state';
+import { PageBreadcrumb } from './PageBreadcrumb';
 import { APP_KEYS } from '../common/shortcuts';
 import { toggleSidebar } from './sidebar-edge';
 import { SIDEBAR_KEY } from './sidebar-sizes';
@@ -128,16 +129,12 @@ export function TopBar() {
 				</IconButton>
 				<HistoryButton direction="back" />
 				<HistoryButton direction="forward" />
-				{/* The open page's title is not written in the bar: it is the breadcrumb's last segment (shell/PageBreadcrumb.tsx) and the page's own big title. Kept out of sight here for readers and tests. */}
 				{article && (
 					<>
-						<span id="breadcrumb-title" className="sr-only">
+						<span id="breadcrumb-title" className="sr-only" aria-hidden>
 							{title}
 						</span>
-						{/* The page's menu, where its title was. */}
-						<IconButton id="page-menu" aria-label={t('页面菜单')} title={t('页面菜单')} onClick={(event) => act.pageMenu(event.currentTarget)}>
-							<Ellipsis aria-hidden />
-						</IconButton>
+						<PageBreadcrumb />
 					</>
 				)}
 				{!article && view !== 'chat' && <strong className="truncate text-(length:--retainnote-fs-body) font-medium">{viewName(view)}</strong>}
@@ -177,6 +174,11 @@ export function TopBar() {
 				<IconButton id="toggle-side-panel" className="aria-pressed:bg-(--retainnote-pressed)" aria-pressed={panelOpen} aria-label={panelOpen ? t('收起右侧面板') : t('展开右侧面板')} title={panelOpen ? t('收起右侧面板') : t('展开右侧面板')} onClick={act.togglePanel}>
 					<PanelRight aria-hidden />
 				</IconButton>
+				{article && (
+					<IconButton id="page-menu" aria-label={t('页面菜单')} title={t('页面菜单')} onClick={(event) => act.pageMenu(event.currentTarget)}>
+						<Ellipsis aria-hidden />
+					</IconButton>
+				)}
 			</div>
 		</>
 	);

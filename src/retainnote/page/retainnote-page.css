@@ -12,7 +12,8 @@ body.retainnote-body { height: 100vh; overflow: hidden; font-size: 16px; }
 	--panel-available: calc(100vw - var(--sidebar) - var(--workspace-min));
 	display: grid;
 	grid-template-columns: var(--sidebar) minmax(0, 1fr) min(var(--panel), var(--panel-available));
-	grid-template-rows: 36px minmax(0, 1fr);
+	--workspace-bar-height: 44px;
+	grid-template-rows: var(--workspace-bar-height) minmax(0, 1fr);
 	width: 100%; max-width: none; height: 100vh; margin: 0; padding: 0;
 }
 .retainnote-shell.sidebar-collapsed { --sidebar: 0px; }
@@ -22,8 +23,9 @@ body.retainnote-body { height: 100vh; overflow: hidden; font-size: 16px; }
 .retainnote-shell.panel-collapsed { --panel: 0px; }
 .retainnote-shell.is-resizing { transition: none; cursor: col-resize; user-select: none; }
 .article-sidebar, .workspace-main, .editor-panel, .side-panel { min-width: 0; overflow: hidden; background: var(--surface); }
-/* Under the bar (row 1, across the whole window): the three columns. */
-.article-sidebar, .workspace-main, .side-panel { grid-row: 2; }
+/* Navigation occupies the full height. The document toolbar stays with the workspace. */
+.workspace-main, .side-panel { grid-row: 2; }
+.article-sidebar { grid-row: 1 / -1; grid-column: 1; }
 .article-sidebar { display: flex; flex-direction: column; border-right: 1px solid transparent; background: var(--retainnote-sidebar); user-select: none; -webkit-user-select: none; }
 /* The left column's words a shade quieter than the page's, as Notion's sidebar (its open page's row the strong one). */
 .article-sidebar { --gray-dark: 95, 94, 91; }
@@ -55,10 +57,18 @@ body.retainnote-body { height: 100vh; overflow: hidden; font-size: 16px; }
 .chat-manager { display: flex; flex: 1; min-width: 0; min-height: 0; background: var(--surface); }
 .chat-manager[hidden] { display: none; }
 .workspace-main { display: flex; min-height: 0; flex-direction: column; }
-.retainnote-bar { position: relative; z-index: 10; display: flex; grid-column: 1 / -1; grid-row: 1; flex: none; align-items: center; justify-content: space-between; height: 36px; padding: 0 12px; border-bottom: 1px solid var(--retainnote-line); background: var(--surface); }
+.retainnote-bar { position: relative; z-index: 10; display: flex; min-width: 0; grid-column: 2 / -1; grid-row: 1; flex: none; align-items: center; justify-content: space-between; height: var(--workspace-bar-height); padding: 0 12px; background: var(--surface); }
+.retainnote-shell:not([data-view="editor"]) .retainnote-bar { box-shadow: inset 0 -1px var(--retainnote-hairline); }
+@media (max-width: 720px) {
+	.retainnote-bar { grid-column: 1 / -1; padding-inline: 6px; }
+}
 /* In the Mac app (render.tsx's early script): the traffic lights sit over the bar's left end (main.rs's
    traffic_light_position) and the bar drags the window; its controls do not. */
-html.is-tauri .retainnote-bar, html.is-electron-mac .retainnote-bar { padding-left: 82px; }
+html:is(.is-tauri, .is-electron-mac) .sidebar-collapsed .retainnote-bar { padding-left: 82px; }
+html:is(.is-tauri, .is-electron-mac) .retainnote-shell:not(.sidebar-peek) .workspace-heading { padding-top: 32px; }
+@media (max-width: 720px) {
+	html:is(.is-tauri, .is-electron-mac) .retainnote-bar { padding-left: 82px; }
+}
 /* Electron on macOS: the bar drags the window natively (the shell's hidden title bar), its controls do not. */
 html.is-electron-mac .retainnote-bar { -webkit-app-region: drag; }
 html.is-electron-mac .retainnote-bar :is(button, a, input, select, textarea, label, [role="button"], [contenteditable]) { -webkit-app-region: no-drag; }
@@ -358,12 +368,12 @@ html[data-theme='dark'] .crepe-host .milkdown .ProseMirror hr { border-top-color
    The left column's edge (shell/sidebar-edge.ts): dragged to make it wider or
    narrower, double-clicked back. Folded, a strip at the window's left edge (under the bar, its button kept clear) slides
    the column out over the page, as a card, till the pointer leaves it. */
-.sidebar-resizer { position: fixed; z-index: 6; top: 36px; bottom: 0; left: calc(var(--sidebar) - 3px); width: 6px; cursor: col-resize; touch-action: none; }
+.sidebar-resizer { position: fixed; z-index: 11; top: 0; bottom: 0; left: calc(var(--sidebar) - 3px); width: 6px; cursor: col-resize; touch-action: none; }
 .sidebar-resizer:hover, .sidebar-resizer:focus-visible, .retainnote-shell.is-resizing-sidebar .sidebar-resizer { background: color-mix(in srgb, var(--accent) 45%, transparent); outline: none; }
 .retainnote-shell.sidebar-collapsed .sidebar-resizer { display: none; }
-.sidebar-zone { display: none; position: fixed; z-index: 44; top: 36px; bottom: 0; left: 0; width: 12px; }
+.sidebar-zone { display: none; position: fixed; z-index: 44; top: var(--workspace-bar-height); bottom: 0; left: 0; width: 12px; }
 .retainnote-shell.sidebar-collapsed .sidebar-zone { display: block; }
-.retainnote-shell.sidebar-collapsed.sidebar-peek .article-sidebar { position: fixed; z-index: 45; top: 40px; bottom: 12px; left: 0; width: var(--retainnote-sidebar-width); border-radius: 0 var(--retainnote-radius-lg) var(--retainnote-radius-lg) 0; box-shadow: var(--retainnote-shadow-modal); opacity: 1; pointer-events: auto; animation: sidebar-peek-in 0.18s cubic-bezier(0.16, 1, 0.3, 1); }
+.retainnote-shell.sidebar-collapsed.sidebar-peek .article-sidebar { position: fixed; z-index: 45; top: calc(var(--workspace-bar-height) + 4px); bottom: 12px; left: 0; width: var(--retainnote-sidebar-width); border-radius: 0 var(--retainnote-radius-lg) var(--retainnote-radius-lg) 0; box-shadow: var(--retainnote-shadow-modal); opacity: 1; pointer-events: auto; animation: sidebar-peek-in 0.18s cubic-bezier(0.16, 1, 0.3, 1); }
 /* Out of the grid while it lies over the page: the others kept in their columns, not moved up into its place. */
 .retainnote-shell.sidebar-peek > .workspace-main { grid-column: 2; grid-row: 2; }
 .retainnote-shell.sidebar-peek > .side-panel { grid-column: 3; grid-row: 2; }
