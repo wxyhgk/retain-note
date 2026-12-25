@@ -92,6 +92,7 @@
     "micromark-util-character": "^2.1.1",
     "micromark-util-sanitize-uri": "^2.0.1",
     "motion": "14.12.0",
+    "node-domexception": "file:tools/native-domexception",
     "pi-acp": "0.0.34",
     "pinyin-pro": "3.29.4",
     "prosemirror-model": "^1.25.11",
@@ -131,6 +132,14 @@
     "electron": "39.2.7",
     "remark-stringify": "^11.0.0",
     "typescript": "^7.0.2"
+  },
+  "allowScripts": {
+    "@google/genai@2.21.0": false,
+    "electron@39.2.7": false,
+    "esbuild@0.28.2": true,
+    "fsevents@2.3.2": true,
+    "fsevents@2.3.3": true,
+    "protobufjs@7.6.6": true
   },
   "overrides": {
     "pptx-preview": {

@@ -6,11 +6,15 @@
 
 | 文件 | 作用 |
 |---|---|
-| `build.mjs` | 编排：装依赖（根目录 + Electron 壳）→ electron-builder 打包（目标平台的 `dir`）→ 拷到输出目录 → 暂存 bundled 服务器 → macOS 浅签名 |
+| `build.mjs` | 安装依赖（根目录 + Electron 壳）→ `@electron/packager` 生成当前架构的应用目录→ 拷到输出目录 → 暂存 bundled 服务器 → macOS 浅签名 |
 | `stage-bundled.mjs` | 把服务器打包进应用：拷贝 `src/packages/plugins/bin/apps/public`、精简的 `node_modules` 闭包（剪测试/源码图/未用包，agent 平台二进制不进包）、按语言预渲染的页面、esbuild 构建的主服务和 AI 进程、终端二进制、内置 node。拷贝保留相对软链原样（框架与工作区包的链接不能被改成构建机绝对路径） |
 | `../../.github/workflows/desktop.yml` | GitHub Actions：三系统矩阵构建并上传 zip；推 `v*` tag 时自动发 Release |
 
 ## 本地构建
+
+使用 Node 22.12 或更高版本。根目录只使用 Electron 类型，桌面目录负责下载运行时。两边的锁文件都需要用 `npm ci` 验证。根目录 `.npmrc` 中的 `install-links=true` 让 npm 将本地 `DOMException` 适配器安装为普通文件，打包后无需访问源码目录。
+
+外壳只需 Electron 和 Node 内置模块。打包时从独立目录收集编译结果、静态资源和运行元数据，生成 ASAR。macOS 图标和临时签名由同一打包流程处理。
 
 ```sh
 # 本机平台，bundled（默认）
@@ -37,4 +41,4 @@ node tools/desktop-build/build.mjs --skip-install
 
 ## 未做的事
 
-Windows/Linux 的代码签名与公证没有配（CI 里是未签名包，首次打开会被系统拦一下，属预期）；Linux 只出了 unpacked 目录（`dir` 目标），要 AppImage/deb 再加 electron-builder 的 target 配置即可。构建机上需要 Rust（`retainnote-terminal` 的 cargo 构建，CI 里用 `dtolnay/rust-toolchain`）。
+Windows/Linux 的代码签名与公证没有配（CI 里是未签名包，首次打开会被系统拦一下，属预期）；Linux 生成可直接运行的应用目录。构建机上需要 Rust（`retainnote-terminal` 的 cargo 构建，CI 里用 `dtolnay/rust-toolchain`）。

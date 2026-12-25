@@ -14,8 +14,11 @@
   "devDependencies": {
     "@types/node": "22.19.11",
     "electron": "39.2.7",
-    "electron-builder": "26.8.1",
+    "@electron/packager": "20.3.1",
     "typescript": "5.9.3"
+  },
+  "allowScripts": {
+    "electron@39.2.7": true
   },
   "overrides": {
     "@electron/get": {
@@ -25,10 +28,7 @@
   "build": {
     "appId": "blog.retainnote.app",
     "productName": "RetainNote",
-    "icon": "../retainnote-app/icons/icon.png",
     "win": { "icon": "../../public/favicon.ico" },
-    "asar": true,
-    "files": ["dist/**", "static/**", "package.json"],
-    "mac": { "category": "public.app-category.productivity", "target": ["dir"] }
+    "mac": { "category": "public.app-category.productivity" }
   }
 }
