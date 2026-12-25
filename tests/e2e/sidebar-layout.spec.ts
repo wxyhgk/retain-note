@@ -30,6 +30,7 @@ test('nothing is pinned at first: the functions are in the ⊞ menu; one pinned 
 	await page.locator('#open-sidebar-custom').click();
 	await pin(page, '资料库');
 	await expect(page.locator('#sidebar-pinned #open-drive')).toBeVisible();
+	await expect(page.locator('#sidebar-drive')).toHaveCount(0);
 	await page.keyboard.press('Escape');
 	await page.reload();
 	await expect(page.locator('#sidebar-pinned #open-drive')).toBeVisible();
@@ -41,6 +42,7 @@ test('nothing is pinned at first: the functions are in the ⊞ menu; one pinned 
 	await page.locator('#open-drive').click({ button: 'right' });
 	await page.getByRole('menuitem', { name: '从侧栏移除' }).click();
 	await expect(page.locator('#sidebar-pinned #open-drive')).toHaveCount(0);
+	await expect(page.locator('#sidebar-drive')).toBeVisible();
 
 	// Off the column, not off the RetainNote: ⌘K has it.
 	await page.keyboard.press('ControlOrMeta+k');

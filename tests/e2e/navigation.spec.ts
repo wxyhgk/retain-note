@@ -56,7 +56,9 @@ test('⌘K finds a page by its pinyin, whole, by initials or cut short, a word a
 		const first = dialog.locator('.quick-find-item').first();
 		for (const typed of ['zhoubao', 'zb', 'zhoub', 'ke zb']) {
 			await page.locator('#quick-find-input').fill(typed);
-			await expect(first.locator('.quick-find-title')).toHaveText('周报');
+			// The path is part of the title line, so duplicate names can be distinguished.
+			await expect(first.locator('.quick-find-title')).toHaveText('周报课题');
+			await expect(first.locator('.quick-find-where')).toHaveText('课题');
 		}
 		// Where the pinyin matched, marked.
 		await page.locator('#quick-find-input').fill('zb');

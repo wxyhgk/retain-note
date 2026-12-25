@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { motion } from 'motion/react';
-import { AlarmClock, Blocks, ChevronDown, Eye, FolderUp, Newspaper, Upload, FileText, Globe, House, LayoutGrid, LayoutTemplate, Library, MessageCircle, Plus, Settings, SlidersHorizontal, SquarePen, StarOff, Table2, Trash2, type LucideIcon } from 'lucide-react';
+import { AlarmClock, Blocks, ChevronDown, Eye, FolderUp, Newspaper, Upload, FileText, Globe, House, LayoutGrid, LayoutTemplate, Library, Search, Sparkles, Plus, Settings, SlidersHorizontal, SquarePen, StarOff, Table2, Trash2, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
@@ -121,32 +121,31 @@ function Favorites() {
 	);
 }
 
-/** Only 页面 and AI 问答 change the list next to the rail. The other buttons open a view or a dialog directly. */
-function RailButton({ id, controls, icon: Icon, label, selected, active, notice, onClick }: { id: string; controls?: string; icon: LucideIcon; label: string; selected?: boolean; active?: boolean; notice?: string; onClick(): void }) {
+/** Only 页面 and AI 问答 switch the list. The remaining rows open their views directly. */
+function NavRow({ id, controls, icon: Icon, label, selected, active, notice, onClick }: { id: string; controls?: string; icon: LucideIcon; label: string; selected?: boolean; active?: boolean; notice?: string; onClick(): void }) {
 	return (
-		<Tip label={notice ? `${label} · ${notice}` : label} side="right">
-			<button
-				id={id}
-				type="button"
-				role={controls ? 'tab' : undefined}
-				aria-label={label}
-				aria-description={notice}
-				aria-controls={controls}
-				aria-selected={selected}
-				aria-current={!controls && active ? 'page' : undefined}
-				tabIndex={controls && !selected ? -1 : 0}
-				data-active={active || undefined}
-				className="workbench-rail-button"
-				onClick={onClick}
-			>
-				<Icon aria-hidden size={18} strokeWidth={active ? 2 : 1.75} />
-				{notice && <span aria-hidden className="workbench-rail-notice" />}
-			</button>
-		</Tip>
+		<button
+			id={id}
+			type="button"
+			role={controls ? 'tab' : undefined}
+			aria-label={label}
+			aria-description={notice}
+			aria-controls={controls}
+			aria-selected={selected}
+			aria-current={!controls && active ? 'page' : undefined}
+			tabIndex={controls && !selected ? -1 : 0}
+			data-active={active || undefined}
+			className="workspace-nav-row"
+			onClick={onClick}
+		>
+			<Icon aria-hidden size={17} strokeWidth={1.8} />
+			<span className="truncate">{label}</span>
+			{notice && <span aria-hidden className="workspace-nav-notice" />}
+		</button>
 	);
 }
 
-function ActivityRail() {
+function WorkspaceNav({ pinned }: { pinned: string[] }) {
 	const act = useActions();
 	const { view, chats, chat } = useShell();
 	const chatting = view === 'chat';
@@ -156,7 +155,7 @@ function ActivityRail() {
 		return status && status !== 'working';
 	}), [chatting, chats, chat, marks]);
 	return (
-		<nav id="workbench-rail" aria-label={t('工作区导航')}>
+		<nav id="workspace-nav" aria-label={t('工作区导航')}>
 			<div
 				role="tablist"
 				aria-orientation="vertical"
@@ -169,13 +168,12 @@ function ActivityRail() {
 					document.getElementById(toChats ? 'sidebar-chats' : 'sidebar-pages')?.focus();
 				}}
 			>
-				<RailButton id="sidebar-pages" controls="sidebar-pane-pages" icon={House} label={t('页面')} selected={!chatting} active={view === 'editor' || view === 'table'} onClick={() => act.showView('editor')} />
-				<RailButton id="sidebar-chats" controls="sidebar-pane-chats" icon={MessageCircle} label={t('AI 问答')} selected={chatting} active={chatting} notice={notice ? t('有待处理的对话') : undefined} onClick={() => act.showView('chat')} />
+				<NavRow id="sidebar-pages" controls="sidebar-pane-pages" icon={House} label={t('页面')} selected={!chatting} active={view === 'table'} onClick={() => act.showView('editor')} />
+				<NavRow id="sidebar-chats" controls="sidebar-pane-chats" icon={Sparkles} label={t('AI 问答')} selected={chatting} active={chatting} notice={notice ? t('有待处理的对话') : undefined} onClick={() => act.showView('chat')} />
 			</div>
-			<RailButton id="sidebar-drive" icon={Library} label={t('资料库')} active={view === 'drive'} onClick={() => act.showView('drive')} />
-			<RailButton id="sidebar-automations" icon={AlarmClock} label={t('定时任务')} onClick={act.openAutomations} />
-			<RailButton id="sidebar-apps" icon={Blocks} label={t('小程序')} active={view === 'apps'} onClick={() => act.showView('apps')} />
-			<RailButton id="sidebar-settings" icon={Settings} label={t('设置')} onClick={act.openSettings} />
+			{!pinned.includes('drive') && <NavRow id="sidebar-drive" icon={Library} label={t('资料库')} active={view === 'drive'} onClick={() => act.showView('drive')} />}
+			{!pinned.includes('apps') && <NavRow id="sidebar-apps" icon={Blocks} label={t('小程序')} active={view === 'apps'} onClick={() => act.showView('apps')} />}
+			<NavRow id="sidebar-automations" icon={AlarmClock} label={t('定时任务')} onClick={act.openAutomations} />
 		</nav>
 	);
 }
@@ -241,7 +239,7 @@ function useSwipe(host: { current: HTMLElement | null }, chatting: boolean, go: 
 	}, [host]);
 }
 
-/** The foot of the column, as Notion's workspace: the blog, the trash and the settings, in a menu. */
+/** Workspace menu at the top of the sidebar. */
 function WorkspaceMenu({ siteTitle }: { siteTitle: string }) {
 	const act = useActions();
 	const item = 'gap-2.5 [&_svg]:size-3.5 [&_svg]:text-muted-foreground';
@@ -254,7 +252,7 @@ function WorkspaceMenu({ siteTitle }: { siteTitle: string }) {
 					<ChevronDown aria-hidden className="size-3.5 text-muted-foreground" />
 				</Button>
 			</DropdownMenuTrigger>
-			<DropdownMenuContent side="top" align="start" className="w-56">
+			<DropdownMenuContent side="bottom" align="start" className="w-56">
 				<DropdownMenuItem id="import-markdown-files" className={item} onSelect={() => act.importMarkdown('files')}>
 					<Upload aria-hidden />
 					{t('导入 Markdown 文件…')}
@@ -419,19 +417,8 @@ function PinnedRows() {
 	);
 }
 
-/** The rail and its active list share the sidebar's resize, drawer, peek and keyboard behaviour. */
+/** Keep navigation and both lists in a single resizable column. */
 export function Sidebar({ siteTitle }: { siteTitle: string }) {
-	return (
-		<>
-			<ActivityRail />
-			<div className="workbench-column">
-				<SidebarContents siteTitle={siteTitle} />
-			</div>
-		</>
-	);
-}
-
-function SidebarContents({ siteTitle }: { siteTitle: string }) {
 	const { view, chats, chat, chatLibrary, indexing } = useShell();
 	const act = useActions();
 	const chatting = view === 'chat';
@@ -441,14 +428,24 @@ function SidebarContents({ siteTitle }: { siteTitle: string }) {
 	const [looking] = useState(() => lookAhead((id) => act.prefetchChat(id)));
 	const layout = useStore(sidebarLayout);
 	const { list } = useStore(sidebarPlugins);
-	const pinnedReview = pinnedKeys(layout, list.map((entry) => entry.key)).includes('review');
+	const pinned = pinnedKeys(layout, list.map((entry) => entry.key));
 	const searchKey = shownKey(APP_KEYS.find[0]);
 	const searchShortcut = searchKey.replace(/^⌘/u, 'Meta+').replace(/^Ctrl\+/u, 'Control+');
 	return (
-		<>
+		<div className="workbench-column">
+			<div className="workspace-heading">
+				<WorkspaceMenu siteTitle={siteTitle} />
+				<Tip label={t('新建页面')} side="bottom">
+					<button id="new-article-secondary" type="button" className={ICON_BUTTON} aria-label={t('新建页面')}
+						onClick={act.newPage} onContextMenu={(event) => { event.preventDefault(); act.newFromTemplate(); }}>
+						<SquarePen aria-hidden size={17} strokeWidth={1.8} />
+					</button>
+				</Tip>
+			</div>
 			{/* Search the whole workspace from either list. AI 问答 also has a filter for conversations only. */}
-			<div className="px-2 pt-3">
-				<button id="open-search" type="button" aria-haspopup="dialog" aria-keyshortcuts={searchShortcut} aria-label={t('搜索或提问 {key}', { key: searchKey })} className="flex h-8 w-full items-center gap-2 rounded-md border border-border bg-(--retainnote-fill) pr-2 pl-3 text-left text-(length:--retainnote-fs-body) text-muted-foreground outline-none transition-colors hover:bg-(--retainnote-hover) focus-visible:ring-2 focus-visible:ring-ring/40" onClick={act.search}>
+			<div className="px-2">
+				<button id="open-search" type="button" aria-haspopup="dialog" aria-keyshortcuts={searchShortcut} aria-label={t('搜索或提问 {key}', { key: searchKey })} className="workspace-nav-row" onClick={act.search}>
+					<Search aria-hidden size={17} strokeWidth={1.8} />
 					<span className="min-w-0 flex-1 truncate">{t('搜索或提问')}</span>
 					<Kbd aria-hidden className="h-5 rounded-xs bg-(--retainnote-hover) px-1.5 text-(length:--retainnote-fs-caption) text-muted-foreground">{searchKey}</Kbd>
 				</button>
@@ -463,6 +460,7 @@ function SidebarContents({ siteTitle }: { siteTitle: string }) {
 				</div>
 			)}
 			{/* 助手: its page (what the author said to it, its answers, every notice), how many notices are not read. */}
+			<WorkspaceNav pinned={pinned} />
 			<AssistantRow />
 			<PinnedRows />
 			{/* The pages and the conversations: two lists over each other, switching straight; a swipe along them goes from one to the other. */}
@@ -483,21 +481,6 @@ function SidebarContents({ siteTitle }: { siteTitle: string }) {
 										<LayoutTemplate aria-hidden className="size-3.5" strokeWidth={1.75} />
 									</button>
 								</Tip>
-								<Tip label={t('新建页面')} side="bottom">
-									<button
-										id="new-article-secondary"
-										type="button"
-										className={ICON_BUTTON}
-										aria-label={t('新建页面')}
-										onClick={act.newPage}
-										onContextMenu={(event) => {
-											event.preventDefault();
-											act.newFromTemplate();
-										}}
-									>
-										<SquarePen aria-hidden className="size-3.5" strokeWidth={1.75} />
-									</button>
-								</Tip>
 							</>
 						}
 					/>
@@ -512,17 +495,17 @@ function SidebarContents({ siteTitle }: { siteTitle: string }) {
 			{/* The others with the RetainNote open (another device, another window): what each looks at, opened here on a click. */}
 			<DevicesHere />
 			{/* 自定义侧栏, as Notion's: which functions are pinned here, and in what order. */}
-			<div className="px-2">
-				<Item id="open-sidebar-custom" icon={SlidersHorizontal} className="h-7 text-(length:--retainnote-fs-caption) text-muted-foreground" onClick={openCustom}>
-					{t('自定义侧栏')}
-				</Item>
-			</div>
-			<div className="relative flex items-center gap-1 border-t border-border px-2 py-2">
-				<WorkspaceMenu siteTitle={siteTitle} />
+			<div className="workspace-footer">
+				<NavRow id="sidebar-settings" icon={Settings} label={t('设置')} onClick={act.openSettings} />
+				<Tip label={t('自定义侧栏')} side="top">
+					<button type="button" id="open-sidebar-custom" aria-label={t('自定义侧栏')} className={ICON_BUTTON} onClick={openCustom}>
+						<SlidersHorizontal aria-hidden size={16} strokeWidth={1.75} />
+					</button>
+				</Tip>
 				<MoreMenu />
 				{/* 待看 opened from the ⊞ menu (or ⌘K) opens over this foot; pinned, it opens at its row. */}
-				{!pinnedReview && <ToReviewItem pinned={false} />}
+				{!pinned.includes('review') && <ToReviewItem pinned={false} />}
 			</div>
-		</>
+		</div>
 	);
 }

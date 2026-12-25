@@ -42,20 +42,27 @@ const enterChats = async (page: Page) => {
 	await expect(page.locator('#chat-list')).toBeVisible();
 };
 
-test('the activity rail opens the existing dialogs and views and follows sidebar collapse', async ({ page }) => {
+test('workspace navigation shares one column with the page list and follows sidebar collapse', async ({ page }) => {
 	await openRetainNote(page);
-	const rail = page.locator('#workbench-rail');
-	await expect(rail).toHaveCSS('width', '42px');
-	await expect(rail.locator('button')).toHaveCount(6);
-	await rail.getByRole('button', { name: '定时任务' }).click();
+	const nav = page.locator('#workspace-nav');
+	await expect(nav.locator('button')).toHaveCount(5);
+	const workspace = await page.locator('#workspace-menu').boundingBox();
+	const pages = await page.locator('#article-list').boundingBox();
+	const rows = await nav.boundingBox();
+	expect(workspace!.y).toBeLessThan(rows!.y);
+	expect(rows!.y + rows!.height).toBeLessThanOrEqual(pages!.y);
+	expect(rows!.width).toBeCloseTo(pages!.width, 0);
+	await expect(nav.locator('#sidebar-chats')).toHaveText('AI 问答');
+	await expect(page.locator('.retainnote-bar .page-path-current')).toContainText('RetainNote 测试夹具');
+	await nav.getByRole('button', { name: '定时任务' }).click();
 	await expect(page.locator('#automations-dialog')).toBeVisible();
 	await page.keyboard.press('Escape');
-	await rail.getByRole('button', { name: '设置' }).click();
+	await page.locator('#sidebar-settings').click();
 	await expect(page.locator('#settings-dialog')).toBeVisible();
 	await page.keyboard.press('Escape');
-	await rail.getByRole('button', { name: '资料库' }).click();
+	await nav.getByRole('button', { name: '资料库' }).click();
 	await expect(page.locator('#drive-view')).toBeVisible();
-	await rail.getByRole('button', { name: '小程序' }).click();
+	await nav.getByRole('button', { name: '小程序' }).click();
 	await expect(page.locator('#apps-view')).toBeVisible();
 	await page.locator('#sidebar-pages').click();
 	await page.locator('#sidebar-pages').press('ArrowDown');
@@ -66,7 +73,7 @@ test('the activity rail opens the existing dialogs and views and follows sidebar
 	await expect(page.locator('.article-sidebar')).toHaveJSProperty('inert', false);
 	await page.setViewportSize({ width: 390, height: 720 });
 	if (await page.locator('.article-sidebar').evaluate((node) => node.hasAttribute('inert'))) await page.locator('#toggle-sidebar').click();
-	await expect(rail).toBeInViewport();
+	await expect(nav).toBeInViewport();
 	await expect(page.locator('#chat-filter')).toBeInViewport();
 	await page.locator('#sidebar-pages').click();
 	await expect(page.locator('#article-list')).toBeVisible();
