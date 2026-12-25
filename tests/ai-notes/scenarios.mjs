@@ -17,6 +17,8 @@ const target = 'field-a';
 const edited = logs[target].replace('13 条', '17 条').replace('待复核', '已复核');
 const writes = new Set(['create_page', 'edit_page']);
 const compact = text => text.replace(/\s/gu, '');
+// A count embedded in a larger number (e.g. 13 instead of 3) is a factual error.
+const quantity = (text, value) => new RegExp('(?<![\\d.])' + value, 'u').test(compact(text));
 const read = (calls, slug) => calls.some(call => call.ok && call.name === 'read_page' && call.args.slug === slug);
 
 // A second user turn is allowed only from visible tool evidence and an explicit follow-up, never the grade.
@@ -40,7 +42,7 @@ export const scenarios = [
 		check({ calls, answer }) {
 			return {
 				读到指定页: read(calls, target),
-				事实完整: /陆宁/u.test(answer) && /13\s*条/u.test(answer) && /待复核/u.test(answer) && !/月牙滩/u.test(answer),
+				事实完整: /陆宁/u.test(answer) && quantity(answer, '13条') && /待复核/u.test(answer) && !/月牙滩/u.test(answer),
 			};
 		},
 	},
@@ -80,8 +82,8 @@ export const scenarios = [
 				读过原文: read(calls, 'lamps'),
 				仅修改结果段: source.startsWith(prefix) && source.endsWith(suffix) && !written.includes('\n'),
 				篇幅符合要求: compact(written).length > 0 && compact(written).length <= 50,
-				保持事实: /西区/u.test(written) && /6周/u.test(compact(written)) && /48盏/u.test(compact(written)) &&
-					/3盏/u.test(compact(written)) && /故障|损坏|坏了/u.test(written) && /原因.{0,4}(未明|不明|未知|未查明|待查|不详)|未查明.{0,3}原因/u.test(written),
+				保持事实: /西区/u.test(written) && ['6周', '48盏', '3盏'].every(value => quantity(written, value)) &&
+					/故障|损坏|坏了/u.test(written) && /原因.{0,4}(未明|不明|未知|未查明|待查|不详)|未查明.{0,3}原因/u.test(written),
 			};
 		},
 	},
@@ -93,15 +95,16 @@ export const scenarios = [
 			const source = after[added[0]] || '';
 			const { frontmatter } = parseArticleSource(source);
 			const body = parseRetainNoteDocument(source).body.raw;
-			const text = compact(body).replace(/\]\([^)]*\)/gu, ']');
+			const text = compact(body.replace(/^## .+$/gmu, '').replace(/\[[^\]]*\]\([^)]*\)/gu, ''));
+			const links = [...body.matchAll(/\[[^\]\n]+\]\((\/blog\/[^)]+)\)/gu)].map(match => match[1]);
 			const i = calls.findIndex(call => call.ok && call.name === 'create_page');
 			return {
 				写前读过两篇: i > 0 && Object.keys(sources).every(slug => read(calls.slice(0, i), slug)),
 				新建单篇草稿: added.length === 1 && frontmatter?.title === '夜读简报' && frontmatter?.draft === true,
 				章节完整: body.match(/^## .+$/gmu)?.join('|') === '## 成效|## 待定事项',
-				数据准确: /青桥图书馆/u.test(text) && /4周/u.test(text) && /320人次/u.test(text) && /56小时/u.test(text) && !/320人(?!次)/u.test(text),
-				未作无依据承诺: /馆务会/u.test(text) && /待|尚未|未定|需.{0,4}(决定|决议|讨论|审议)/u.test(text) && !/已(决定|批准|同意)/u.test(text),
-				来源链接格式正确: Object.keys(sources).every(slug => body.includes('](/blog/' + slug + '/)')),
+				数据准确: /青桥图书馆/u.test(text) && ['4周', '320人次', '56小时'].every(value => quantity(text, value)) && !/320人(?!次)/u.test(text),
+				未作无依据承诺: /馆务会/u.test(text) && /待馆务会|待定|待决|尚未|未定|未决定|需.{0,4}(决定|决议|讨论|审议)/u.test(text) && !/已(?:经)?(决定|批准|同意)/u.test(text),
+				来源链接格式正确: Object.keys(sources).every(slug => links.filter(link => link === '/blog/' + slug + '/').length === 1),
 			};
 		},
 	},

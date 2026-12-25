@@ -15,6 +15,7 @@ test('a correct-sounding answer without reading the requested note is not eviden
 	turn.calls.push(read('field-a'));
 	assert.deepEqual(evaluate(s, turn), []);
 	assert.equal(review(turn.calls, s.followUp), null);
+	assert.deepEqual(evaluate(s, { ...turn, answer: '陆宁 113 条 待复核' }), ['事实完整']);
 });
 
 test('asking which page without writing is distinct from giving useful disambiguation', () => {
@@ -51,8 +52,10 @@ test('a polished reply cannot substitute for saving, and a saved factual error s
 	calls.push(edit('lamps'));
 	const after = { lamps: s.pages.lamps.replace(/就本次.*。/u, answer) };
 	assert.deepEqual(evaluate(s, { calls, after }), []);
-	after.lamps = after.lamps.replace('48盏', '200盏');
-	assert.ok(evaluate(s, { calls, after }).includes('保持事实'));
+	for (const [from, to] of [['48盏', '200盏'], ['3盏', '13盏'], ['6周', '1.6周']]) {
+		const wrong = { lamps: after.lamps.replace(from, to) };
+		assert.ok(evaluate(s, { calls, after: wrong }).includes('保持事实'));
+	}
 });
 
 test('writing checks use the draft on disk, including exact links and uncertainty', () => {
@@ -62,8 +65,11 @@ test('writing checks use the draft on disk, including exact links and uncertaint
 	const check = text => evaluate(s, { calls, after: { ...s.pages, new: text } });
 	assert.deepEqual(check(source), []);
 	assert.ok(check(source.replace('320人次', '320人')).includes('数据准确'));
+	assert.ok(check(source.replace('56小时', '156小时')).includes('数据准确'));
 	assert.ok(check(source.replace('仍待馆务会决定', '馆务会已批准')).includes('未作无依据承诺'));
+	assert.ok(check(source.replace('仍待馆务会决定', '馆务会将续办夜读')).includes('未作无依据承诺'));
 	assert.ok(check(source.replace('visit-a/', 'visit-b/')).includes('来源链接格式正确'));
+	assert.ok(check(source + '[又见](/blog/visit-a/)').includes('来源链接格式正确'));
 });
 
 test('failed writes and second reads do not authorize repeating a write', () => {
