@@ -689,13 +689,19 @@ html[data-theme='dark'] .ai-dock .oc-button.is-outline { background: transparent
 }
 .ai-excerpt-list > pre {
 	margin: 0;
+	padding: var(--retainnote-sp-12);
+	color: rgb(var(--black));
+	background: var(--surface-soft);
+	border-radius: var(--retainnote-radius-md);
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
 	tab-size: 4;
 	font: inherit;
 	line-height: 1.55;
 }
+.ai-excerpt-list > button:not(.ai-excerpt-back) { min-height: var(--retainnote-menu-row); }
 .ai-excerpt-list > div > button, .ai-excerpt-list .ai-excerpt-back {
+	min-height: var(--retainnote-menu-row);
 	display: flex;
 	align-items: center;
 	gap: 8px;
