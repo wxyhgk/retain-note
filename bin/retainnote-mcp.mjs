@@ -18,8 +18,8 @@ const packageVersion = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8
 const path = { type: 'string', description: 'Absolute path in the live RetainNote control tree.' };
 const controls = [
 	['list', 'List live RetainNote control nodes. Start at /.', { path }, []],
-	['read', 'Read the current value of a RetainNote control node.', { path }, ['path']],
-	['invoke', 'Call a read operation discovered in the RetainNote tree.', { id: { type: 'string' }, args: { type: 'object' } }, ['id', 'args']],
+	['read', 'Read a state path returned by control_list. Use control_list for directories.', { path }, ['path']],
+	['invoke', 'Call a read action by its operation ID from control_list, never a directory path.', { id: { type: 'string' }, args: { type: 'object' } }, ['id', 'args']],
 	['write', 'Request a control write. This MCP connection has read-only access.', { path, value: {} }, ['path', 'value']],
 ].map(([method, description, properties, required]) => ({
 	name: 'control_' + method, description, input: { type: 'object', properties, required, additionalProperties: false },

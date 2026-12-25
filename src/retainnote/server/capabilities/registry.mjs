@@ -187,16 +187,28 @@ export class CapabilityRegistry {
 		return ids;
 	}
 
-	#control(path) {
+	// Only describe directories whose children this caller can actually list.
+	#missing(path, { readOnly = false } = {}) {
+		if (validPath(path)) {
+			const prefix = path === '/' ? '/' : path + '/';
+			for (const [name, node] of this.#controls()) {
+				if (readOnly && node.action?.access === 'write') continue;
+				if (name.startsWith(prefix)) return new CapabilityError('control-directory', t('「{path}」是目录，请先用 control_list 列出子项，再读取状态或用操作 ID 调用。', { path }));
+			}
+		}
+		return new CapabilityError('unavailable', t('这项能力当前不可用'));
+	}
+
+	#control(path, options) {
 		if (!validPath(path)) throw new CapabilityError('invalid_input', t('无效的控制路径'));
 		for (const [name, node] of this.#controls()) {
 			if (name === path && node.read) return node;
 		}
-		throw new CapabilityError('unavailable', t('这项能力当前不可用'));
+		throw this.#missing(path, options);
 	}
 
 	async readControl(path, context, options) {
-		const node = this.#control(path);
+		const node = this.#control(path, options);
 		// The mapping may be the AI process's (a remote package: remote-package.mjs), so it is waited for.
 		return this.#invoke(node.read.id, {}, context, options, undefined, async (result) => {
 			const json = JSON_VALUE.safeParse(await node.select(result), PARSE);
@@ -208,7 +220,7 @@ export class CapabilityRegistry {
 	}
 
 	async writeControl(path, value, context, { acceptJsonText = false, ...options } = {}) {
-		const node = this.#control(path);
+		const node = this.#control(path, options);
 		if (!node.write) throw new CapabilityError('denied', t('这项控制只读'));
 		const accepts = (input) => node.validate.safeParse(input, PARSE).success;
 		return this.#invoke(node.write.id, value, context, options, async (input) => {
@@ -323,7 +335,7 @@ export class CapabilityRegistry {
 		const requestId = randomUUID();
 		let outcome = 'ok';
 		try {
-			if (!operation) throw new CapabilityError('unavailable', t('这项能力当前不可用'));
+			if (!operation) throw this.#missing(id, { readOnly });
 			const { metadata } = operation;
 			if (readOnly && metadata.access === 'write') throw new CapabilityError('denied', t('只读对话不能调用这项能力'));
 			if (context?.signal?.aborted) throw new CapabilityError('aborted', t('能力调用已取消'));

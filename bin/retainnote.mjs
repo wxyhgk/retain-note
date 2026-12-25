@@ -18,16 +18,11 @@ import { retainnoteBlogRoot } from '../src/retainnote/server/articles/page-versi
 
 const CLONE_BUNDLE_MAX_BYTES = 4 * 1024 * 1024;
 
-/**
- * JSON out, as one text: on Windows the shell reading this pipe may decode it with a
- * legacy code page (936/gb2312 in PowerShell), which turns UTF-8 Chinese to mojibake
- * while the bytes on the wire are fine. Escaping non-ASCII as \uXXXX keeps the JSON
- * identical for any parser (and any reader that decodes it as UTF-8) at every code page.
- */
+// The Windows launchers set UTF-8 explicitly. Only legacy pipe readers need ASCII JSON.
 function jsonText(value, space) {
 	const text = JSON.stringify(value ?? null, null, space);
 	// Escape each UTF-16 code unit, including both halves of a surrogate pair.
-	return process.platform === 'win32' ? text.replace(/[^\x00-\x7f]/g, (char) => '\\u' + char.charCodeAt(0).toString(16).padStart(4, '0')) : text;
+	return process.env.RETAINNOTE_CLI_ASCII === '1' ? text.replace(/[^\x00-\x7f]/g, (char) => '\\u' + char.charCodeAt(0).toString(16).padStart(4, '0')) : text;
 }
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -230,11 +225,24 @@ function help(name) {
 		...OPERATIONS.map((entry) => `  ${commandName(entry.name).padEnd(16)} ${entry.description.split(/[。：]/u)[0]}`),
 		'',
 		'retainnote help <命令>：这个命令的参数。',
+		'在命令前加 --json-errors 输出结构化错误，或加 --text-errors 阅读简短提示。',
 		'retainnote export-conversation / import-conversation：跨实例对话包。',
 	].join('\n');
 }
 
-const [command, ...rest] = process.argv.slice(2);
+// Piped Node clients keep their structured stderr. The PowerShell shim opts into
+// readable errors even when it has to collect a native stream. Parse only a prefix
+// so a page body such as "--json-errors" stays intact.
+const argv = process.argv.slice(2);
+const mode = ['--json-errors', '--text-errors'].includes(argv[0]) ? argv.shift() : undefined;
+const [command, ...rest] = argv;
+function report(problem) {
+	if (mode === '--json-errors' || (!mode && !process.stderr.isTTY)) {
+		console.error(jsonText(problem));
+		return;
+	}
+	console.error(`RetainNote · ${problem.error}${problem.hint ? '  ' + problem.hint : ''}`);
+}
 const packageVersion = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 if (command === '--version' || command === '-V' || command === 'version') {
 	console.log(packageVersion);
@@ -255,7 +263,7 @@ if (!command || command === 'help' || command === '--help' || command === '-h' |
 const operation = OPERATIONS.find((entry) => commandName(entry.name) === command || entry.name === command || entry.alias === command);
 const cloneCommand = command === 'export-conversation' || command === 'import-conversation';
 if (!operation && !cloneCommand) {
-	console.error(jsonText({ error: `不认识的命令：${command}`, code: 'UNKNOWN_COMMAND', hint: 'retainnote help' }));
+	report({ error: `不认识的命令：${command}`, code: 'UNKNOWN_COMMAND', hint: 'retainnote help' });
 	process.exit(2);
 }
 try {
@@ -284,6 +292,6 @@ try {
 	}
 	console.log(jsonText(result, 2));
 } catch (error) {
-	console.error(jsonText({ error: error instanceof Error ? error.message : String(error), code: error?.code ?? 'OPERATION_FAILED', ...(error?.hint ? { hint: error.hint } : {}) }));
+	report({ error: error instanceof Error ? error.message : String(error), code: error?.code ?? 'OPERATION_FAILED', hint: error?.hint });
 	process.exit(1);
 }

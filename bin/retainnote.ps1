@@ -11,6 +11,8 @@ if (-not $node) {
 }
 if (-not $node) { $node = 'node' }
 $cli = Join-Path $PSScriptRoot 'retainnote.mjs'
+$structured = $args.Count -gt 0 -and $args[0] -ceq '--json-errors'
+if (-not $structured -and ($args.Count -eq 0 -or $args[0] -cne '--text-errors')) { $args = @('--text-errors') + $args }
 # Legacy PowerShell strips JSON quotes and splits quoted values at spaces.
 # Quote the whole argument for Windows; double embedded quotes and any
 # backslashes immediately before a quote (including the closing one).
@@ -19,11 +21,20 @@ if ($PSVersionTable.PSVersion -lt [version]'7.3' -or $PSNativeCommandArgumentPas
 		$args[$i] = '"' + ([string]$args[$i] -replace '(\\*)"', '$1$1""' -replace '(\\+)$', '$1$1') + '"'
 	}
 }
-if ($MyInvocation.ExpectingInput) {
-	# Windows PowerShell defaults to ASCII when piping text to a native program.
-	$OutputEncoding = [System.Text.UTF8Encoding]::new($false)
-	$input | & $node $cli @args
+# Windows PowerShell otherwise decorates redirected native stderr with the full
+# script location and NativeCommandError. Forward only the original message and
+# leave an explicit --json-errors call on the native stderr stream for scripts.
+$OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+$expectingInput = $MyInvocation.ExpectingInput
+if ($structured) {
+	if ($expectingInput) { $input | & $node $cli @args } else { & $node $cli @args }
 } else {
-	& $node $cli @args
+	$ErrorActionPreference = 'Continue'
+	$forward = {
+		if ($_ -is [System.Management.Automation.ErrorRecord]) { [Console]::Error.WriteLine($_.ToString()) }
+		else { $_ }
+	}
+	if ($expectingInput) { $input | & $node $cli @args 2>&1 | ForEach-Object $forward }
+	else { & $node $cli @args 2>&1 | ForEach-Object $forward }
 }
 exit $LASTEXITCODE

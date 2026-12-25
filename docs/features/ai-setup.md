@@ -326,6 +326,14 @@ ACP 进程启动阶段计时默认关闭。临时诊断时以 `RETAINNOTE_ACP_ST
 - **代码**：`bin/retainnote`；`bin/retainnote.mjs`；`src/retainnote/ops/operations.mjs`（`OPERATIONS`）；`src/retainnote/ops/retainnote-ops.mjs`；说明在 `docs/ai-tools.md`
 - **测试**：`tests/retainnote-ops.test.ts`
 
+### Windows 命令输出、搜索和控制树
+
+- Windows 启动器使用 UTF-8，中文和表情在 JSON 中直接显示。只能读 ASCII 的旧管道可设 `RETAINNOTE_CLI_ASCII=1`。PowerShell 默认简短报错，脚本用 `retainnote --json-errors <命令>` 读取结构化错误。直接调用 Node 并重定向时仍默认返回 JSON，`--text-errors` 可以改用文字。
+- `search-pages` 的 `matchedIn` 列出命中位置，含 `title`、`slug` 或 `body`。仅标题命中时 `matches` 为空，因为它只列正文行。
+- 控制树目录先用 `control_list` 列出子项。状态用 `control_read` 读路径，动作按返回的 ID 调用 `control_invoke`。把目录当作状态或操作会收到 `control-directory`。
+- 助手检查已保存的对话。确认对话不存在时解绑旧引用，打开助手时再创建。读取失败保留原关联。
+- 笔记目录未启用 Git 时，`git-status` 提示可用 `list-history`。软件不会自行初始化仓库。
+
 ### MCP 服务
 - **怎么用**：同一套操作也是一个 MCP 服务，Claude Code 等支持 MCP 的工具在外面也能登记它来改笔记；另有 `notes.create/search/get/update` 和 `note://` 资源。
 - **代码**：`bin/retainnote-mcp.mjs`；`src/retainnote/ops/operations.mjs`
