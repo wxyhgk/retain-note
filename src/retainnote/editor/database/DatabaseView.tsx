@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, Copy, Ellipsis, LayoutGrid, Maximize2, PencilLine, Plus, Search, SquareKanban, Table2, Trash2, X } from 'lucide-react';
+import { Check, ChevronDown, Copy, Ellipsis, LayoutGrid, Maximize2, PencilLine, Plus, Search, Sparkles, SquareKanban, Table2, Trash2, X } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { AiCellEvent, AiColumnStatus, DatabaseColumnsChange } from '@retainnote/api/client';
@@ -16,6 +16,7 @@ import {
 	DropdownMenuSubTrigger,
 	DropdownMenuTrigger,
 } from '@retainnote/ui/dropdown-menu';
+import { databaseSnapshot } from './database-snapshot';
 import { DatabasePeek } from './DatabasePeek';
 import { FilterButton, FilterChips, SortButton } from './database-filters';
 import {
@@ -58,6 +59,8 @@ const DatabaseGallery = hotView('editor', 'DatabaseGallery', BuiltInDatabaseGall
 
 /** What the database's view needs from the RetainNote around the editor. */
 export type DatabaseHost = {
+	askAi?(snapshot: string): void;
+	title?(): string;
 	rows(): Promise<Row[]>;
 	setValue(row: string, column: Column, value: unknown): Promise<unknown>;
 	/** Several values of a row set at once; what each kept. */
@@ -628,12 +631,25 @@ export function DatabaseView({
 	const [search, setSearch] = useState<string | null>(null);
 	const { rows, problem } = database;
 	const visible = rows ? visibleRows(rows, config, search ?? '') : [];
+	const picked = config.view === 'table' && database.chosenRows.size > 0;
+	const askLabel = picked ? t('用勾选的可见行问 AI') : t('用当前视图问 AI');
+	const ask = () => {
+		const title = heading?.title || host.title?.() || config.title || slug;
+		const text = databaseSnapshot({ title, slug }, config, visible, database.chosenRows, Boolean(search?.trim()));
+		if (!text) return host.toast(t('当前范围没有可引用的行，请调整勾选或筛选条件'));
+		host.askAi?.(text);
+	};
 	return (
 		<div className="db">
 			{heading && <Heading heading={heading} />}
 			<div className="db-bar">
 				<ViewTabs config={config} change={change} store={store} choose={choose} />
 				<div className="db-tools">
+					{host.askAi && (
+						<button type="button" className="db-icon-button" data-database-ask aria-label={askLabel} title={askLabel} disabled={!rows || Boolean(problem)} onClick={ask}>
+							<Sparkles aria-hidden />
+						</button>
+					)}
 					<FilterButton config={config} change={change} opened={database.setOpenFilter} />
 					<SortButton config={config} change={change} />
 					{search === null ? (
