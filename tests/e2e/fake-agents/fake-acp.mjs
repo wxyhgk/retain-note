@@ -930,6 +930,14 @@ const app = agent({ name: 'fake' })
 			await words('agent_message_chunk', `这是 AI 改写后的段落（第 ${state.turns} 次）。`);
 			return { stopReason: 'end_turn' };
 		}
+		if (said.includes('只输出要放进去的') && said.includes('分步展示草稿')) {
+			await words('agent_thought_chunk', '这里是思考，不能显示在草稿里。');
+			await words('agent_message_chunk', '第一句');
+			await words('agent_message_chunk', '草稿。');
+			await new Promise(resolve => setTimeout(resolve, 2000));
+			await words('agent_message_chunk', '最后一句。');
+			return { stopReason: 'end_turn' };
+		}
 		if (said.includes('只输出要放进去的')) {
 			await words('agent_message_chunk', 'AI 写的新段落。');
 			return { stopReason: 'end_turn' };

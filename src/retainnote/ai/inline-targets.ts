@@ -2,7 +2,7 @@ import { parseMarkdownBodyBlocks, parseRetainNoteDocument } from '@blog/document
 import { SELECTION_END, SELECTION_START } from '@blog/document/source-lines.ts';
 import { t } from '@blog/i18n/index.mjs';
 
-export type WritingScope = 'words' | 'block' | 'page' | 'summary';
+export type WritingScope = 'words' | 'block' | 'continue' | 'page' | 'summary';
 export type WritingTarget = {
 	scope: WritingScope;
 	mode: 'write' | 'rewrite';
@@ -31,6 +31,12 @@ export function markedTarget(marked: string | null, scope: 'words' | 'block'): W
 	}
 	const mode = !selected.trim() || selected.trim() === '<br />' ? 'write' : 'rewrite';
 	return { scope, mode, selected: selected.trim(), before: before.trimEnd(), after: after.trimStart() };
+}
+
+/** Continue after the entire active block, preserving it and the next block. */
+export function continuationTarget(block: WritingTarget): WritingTarget {
+	const before = [block.before, block.selected].filter(Boolean).join('\n\n');
+	return { scope: 'continue', mode: 'write', selected: '', before, after: block.after };
 }
 
 export function documentTarget(source: string, scope: 'page' | 'summary'): WritingTarget {
@@ -68,6 +74,7 @@ export function proposal(target: WritingTarget, markdown: string): string {
 export function writingInstruction(target: WritingTarget, instruction: string, sources: WritingSource[]): string {
 	if (sources.length > MAX_SOURCES) throw new Error(t('最多选择 5 个参考页'));
 	const parts: string[] = [];
+	if (target.scope === 'continue') parts.push('承接前文，只输出新增内容，不重述前文或后文。'); // i18n-ignore: for the AI
 	if (target.scope === 'words') parts.push('只替换选中的文字，保持单行，保留前后文，不重复前后文。'); // i18n-ignore: for the AI
 	if (target.scope === 'page') parts.push('按要求处理这篇笔记的完整正文，保留未要求修改的部分，勿输出开头的 YAML 属性。'); // i18n-ignore: for the AI
 	if (target.scope === 'summary') {

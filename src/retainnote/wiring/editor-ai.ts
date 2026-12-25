@@ -6,7 +6,7 @@ import { Recognizers, type Recognizer } from '@blog/kernel/ui.ts';
 import { aiSettings, askInline, cancelInline, putBelowImage, recognizeImage, startOcr, warmInline } from '../api/client';
 import { chosenAI } from '../ai/ai-panel';
 import { createInlineAi, previewSharedWriting } from '../ai/inline-ai';
-import { documentTarget, markedTarget, proposal, writingInstruction, type WritingTarget } from '../ai/inline-targets';
+import { continuationTarget, documentTarget, markedTarget, proposal, writingInstruction, type WritingTarget } from '../ai/inline-targets';
 import { getArticle } from '../api/articles';
 import { showContextMenu } from '../common/context-menu';
 import { showToast } from '../common/toast';
@@ -59,10 +59,10 @@ export function createEditorAi(retainnote: RetainNote) {
 	let inlineAsk: { slug: string; block: WritingTarget; words: WritingTarget | null; source: string } | null = null;
 	let inlineId = '';
 	const inlineAi = createInlineAi({
-		async run(instruction, scope, references) {
+		async run(instruction, scope, references, preview) {
 			const asked = inlineAsk;
 			if (!asked || session.slug !== asked.slug) throw new Error(t('已经换了页面'));
-			const target = scope === 'words' ? asked.words : scope === 'block' ? asked.block : documentTarget(asked.source, scope);
+			const target = scope === 'words' ? asked.words : scope === 'block' ? asked.block : scope === 'continue' ? continuationTarget(asked.block) : documentTarget(asked.source, scope);
 			if (!target) throw new Error(t('请重新选择要改写的文字'));
 			const id = inlineId = crypto.randomUUID();
 			const check = () => {
@@ -79,7 +79,9 @@ export function createEditorAi(retainnote: RetainNote) {
 			check();
 			const { agent, options } = chosenAI();
 			const { mode, before, after, selected } = target;
-			const { markdown } = await askInline({ id, agent, options, mode, instruction: writingInstruction(target, instruction, sources), slug: asked.slug, selected, before, after });
+			const { markdown } = await askInline({ id, agent, options, mode, instruction: writingInstruction(target, instruction, sources), slug: asked.slug, selected, before, after }, delta => {
+				if (inlineId === id && session.slug === asked.slug) preview(delta);
+			});
 			check();
 			await Promise.all(sources.map(async page => {
 				if ((await getArticle(page.slug)).revision !== page.revision) throw new Error(t('参考页已变化，请重试以使用最新内容'));
@@ -96,6 +98,16 @@ export function createEditorAi(retainnote: RetainNote) {
 			inlineId = '';
 		},
 		askInTerminal: () => void askInTerminal(),
+		focusEditor() {
+			if (session.slug === inlineAsk?.slug) editor.view()?.focus();
+		},
+	});
+
+	session.subscribe(({ article }) => {
+		if (inlineAsk && inlineAsk.slug !== article?.slug) {
+			inlineAsk = null;
+			inlineAi.reset();
+		}
 	});
 
 	/** Where the selection (or the caret) is on screen, for the AI's box to open under. */
@@ -122,14 +134,15 @@ export function createEditorAi(retainnote: RetainNote) {
 		const marked = editor.markSelection();
 		const block = markedTarget(marked, 'block');
 		if (!block) return;
-		const words = markedTarget(editor.markSelection(true), 'words');
+		const markedWords = editor.markSelection(true);
+		const words = markedTarget(markedWords, 'words');
 		const anchor = selectionRect();
 		if (!(await session.flush())) {
 			showToast(t('页面还没保存好，保存后再问 AI'), true);
 			return;
 		}
 		if (session.slug !== slug || inlineAi.busy) return;
-		if (editor.markSelection() !== marked) {
+		if (editor.markSelection() !== marked || editor.markSelection(true) !== markedWords) {
 			showToast(t('保存时选区已变化，请重新选择'), true);
 			return;
 		}
