@@ -51,7 +51,10 @@ const files = {
 async function nodeTests(stage, tests) {
 	const stream = run({ files: files[stage].map(file => resolve(file)), concurrency: 2 });
 	let ok = true;
+	let diagnostics = '';
 	for await (const { type, data } of stream) {
+		// A module startup failure (e.g. no local model listening) is otherwise just "test failed".
+		if (stage === 'model' && type === 'test:stderr') diagnostics += data.message;
 		if (type !== 'test:pass' && type !== 'test:fail') continue;
 		const failed = type === 'test:fail';
 		if (!failed && (data.details.type === 'suite' || data.name === data.file)) continue;
@@ -59,6 +62,7 @@ async function nodeTests(stage, tests) {
 		const result = { file: local(data.file), name: data.name, status };
 		if (failed) {
 			result.error = String(data.details.error?.cause?.stack ?? data.details.error);
+			if (diagnostics && data.name === data.file) result.error += '\n' + diagnostics.slice(-3000);
 			console.error(result.name, result.error);
 			ok = false;
 		}
@@ -125,8 +129,13 @@ async function modelResults() {
 	});
 	const initial = trials.filter(trial => trial.initialFailures?.length === 0).length;
 	const prompted = trials.filter(trial => trial.followUp).length;
-	console.log('首次达标 ' + initial + '/' + trials.length + '，追加提示 ' + prompted + ' 项');
-	return { initial, prompted, trials };
+	const recorded = trials.filter(trial => !trial.missing).length;
+	if (recorded < trials.length) {
+		console.error('模型评估未完成，收到 ' + recorded + '/' + trials.length + ' 份记录。请检查本地推理服务、AI_NOTES_PORT 和 AI_NOTES_MODEL。');
+	} else {
+		console.log('首次达标 ' + initial + '/' + trials.length + '，追加提示 ' + prompted + ' 项');
+	}
+	return { initial, prompted, recorded, trials };
 }
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
