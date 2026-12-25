@@ -26,6 +26,8 @@ import { Docks } from './Docks';
 import { ComposerDock } from './ComposerDock';
 import { dockHasContent } from './composer-dock';
 import { ComposerGrip } from './ComposerGrip';
+import { ContextPicker, SnapshotChip } from './ContextPicker';
+import { snapshotLabel } from './context-snapshot';
 import { ReferencePages } from './ReferencePages';
 import { DraftStash } from './DraftStash';
 import { composerSize, setComposerExpanded } from './composer-size';
@@ -612,10 +614,18 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 	}
 
 	pastes.forEach((paste, at) => {
+		const label = snapshotLabel(paste);
+		if (label) {
+			// A database attachment can open this sidebar before the first conversation
+			// has loaded. Keep that preview mounted until the attachment itself changes.
+			chips.push(<SnapshotChip key={`snapshot-${at}-${paste}`} label={label} text={paste} remove={() => actions.unpaste(at)} />);
+			return;
+		}
 		chips.push(<PasteChip key={`paste-${at}`} paste={paste} onSave={(text) => actions.editPaste(at, text)} onInline={(text) => actions.inlinePaste(at, text)} onRemove={() => actions.unpaste(at)} />);
 	});
 
 	if (conversation && !conversation.groupChat && !state.rewinding && !asking) contextChips.push(
+		<ContextPicker key={`excerpt-${conversation.id}-${currentArticle?.slug}`} actions={actions} pages={pages} current={{ ...state.currentContext, selection: currentSelectionVisible ? currentSelection : '' }} />,
 		<ReferencePages key={`references-${conversation.id}`} id={conversation.id} pages={pages} slugs={state.referenceSlugs} toggle={actions.toggleReference} />,
 	);
 	// Other conversations named (@, or dragged in from the list): what was said in each given with what is said.

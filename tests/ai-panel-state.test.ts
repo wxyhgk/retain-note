@@ -249,6 +249,74 @@ test('ordinary messages omit the editor article; an explicit note and @ referenc
 	assert.equal(panel.state().note, null);
 });
 
+test('one-turn excerpts survive a slash command and stay in the original conversation', async () => {
+	const panel = await shownPanel();
+	const excerpt = '【笔记摘录】甲\n来源页：a\n摘录内容';
+	panel.panel.attach(excerpt);
+	panel.actions.type('/compact');
+	panel.actions.submit();
+	await settled();
+	assert.deepEqual(panel.named('tellConversation')[0]?.[4], { requestId: sendId(panel, 0), pictures: [], files: [], quotes: [], pastes: [] });
+	assert.deepEqual(panel.state().pastes, [excerpt]);
+	await panel.panel.open('other', { entry: conversation('idle', { id: 'other' }) });
+	assert.deepEqual(panel.state().pastes, []);
+	await panel.panel.open('c1', { entry: conversation() });
+	assert.deepEqual(panel.state().pastes, [excerpt]);
+});
+
+test('an excerpt and the original words are restored and reused exactly once after send failure', async () => {
+	const attempts: unknown[][] = [];
+	const tellConversation = async (...args: unknown[]) => {
+		attempts.push(args);
+		if (attempts.length === 1) throw new RetainNoteApiError('请重试', 502, 'ai-no-answer');
+	};
+	const panel = await shownPanel({ answers: { tellConversation } as Partial<ConversationApi> });
+	const excerpt = '【数据库快照】甲\n来源页：a\n数据';
+	panel.actions.type('原稿');
+	panel.panel.attach(excerpt);
+	panel.actions.submit();
+	await settled();
+	assert.equal(panel.state().draft, '原稿');
+	assert.deepEqual(panel.state().pastes, [excerpt]);
+	panel.actions.submit();
+	await settled();
+	assert.equal(attempts.length, 2);
+	assert.deepEqual(attempts[0], attempts[1]);
+	assert.deepEqual((attempts[1]?.[3] as { pastes: string[] }).pastes, [excerpt]);
+	assert.deepEqual(panel.state().pastes, []);
+});
+
+test('questions and approvals never receive the pending excerpt, queued prompts keep the original copy', async () => {
+	const panel = await shownPanel({ items: [said('u1', '运行'), leaveAsked] });
+	const excerpt = '【选区摘录】甲\n来源页：a\n选中内容';
+	panel.tell({ type: 'session', session: conversation('running', { canSteer: true }) });
+	panel.panel.attach(excerpt);
+	panel.actions.type('下一条');
+	panel.actions.submit();
+	await settled();
+	assert.deepEqual(panel.state().pastes, [excerpt]);
+	assert.equal(panel.state().draft, '下一条');
+	assert.equal(panel.named('tellConversation').length, 0);
+	assert.equal(panel.named('answerQuestion').length, 0);
+	panel.tell({ type: 'item', item: { ...leaveAsked, chosen: 'yes' } as ConversationItem });
+	panel.tell({ type: 'item', item: basisAsked('q1') });
+	panel.actions.type('def2-SVP');
+	panel.actions.submit();
+	await settled();
+	assert.deepEqual(panel.named('answerQuestion'), [['answerQuestion', 'c1', 'q1', { action: 'accept', content: { question_0_custom: 'def2-SVP' } }]]);
+	assert.deepEqual(panel.state().pastes, [excerpt]);
+	panel.tell({ type: 'all', session: conversation('running', { canSteer: true }), items: [said('u1', '运行')] });
+	panel.actions.type('请分析');
+	panel.actions.submit();
+	await settled();
+	assert.deepEqual(panel.state().queued[0]?.pastes, [excerpt]);
+	assert.deepEqual(panel.state().pastes, []);
+	panel.panel.currentContext({ slug: 'b', title: '乙' }, '新选区');
+	panel.tell({ type: 'session', session: conversation('idle', { canSteer: true }) });
+	await settled();
+	assert.deepEqual((panel.named('tellConversation')[0]?.[4] as { pastes: string[] }).pastes, [excerpt]);
+});
+
 test('reference pins persist per conversation and deduplicate explicit mentions and attachments', async () => {
 	const kept = new Map([['retainnote.ai.conversation', 'c1']]);
 	const panel = await shownPanel({ kept });
