@@ -107,8 +107,10 @@ export class TurnCheckpoints {
 		this.ready ??= (async () => {
 			if (existsSync(join(this.gitDir, 'HEAD'))) return;
 			await mkdir(dirname(this.gitDir), { recursive: true });
-			await run('git', ['--git-dir', this.gitDir, 'init', '-q'], { env: { ...process.env, GIT_CONFIG_NOSYSTEM: '1' } });
-			await run('git', ['--git-dir', this.gitDir, 'config', 'core.bare', 'false']);
+			// Each new chat has its own workspace. Hide both first-run processes, just like #git.
+			const options = { env: { ...process.env, GIT_CONFIG_NOSYSTEM: '1' }, windowsHide: true };
+			await run('git', ['--git-dir', this.gitDir, 'init', '-q'], options);
+			await run('git', ['--git-dir', this.gitDir, 'config', 'core.bare', 'false'], options);
 		})();
 		try {
 			await this.ready;

@@ -168,11 +168,12 @@ export class AcpAgentInstaller {
 			if (toolName === 'zip') {
 				await unpackZip(bytes, unpacked);
 			} else {
-				const listing = await this.run('tar', ['-tf', archive], { timeout: 30_000, maxBuffer: 8 * 1024 * 1024 });
+				const inspect = { windowsHide: true, timeout: 30_000, maxBuffer: 8 * 1024 * 1024 };
+				const listing = await this.run('tar', ['-tf', archive], inspect);
 				checkedMembers(listing.stdout);
-				const details = await this.run('tar', ['-tvf', archive], { timeout: 30_000, maxBuffer: 8 * 1024 * 1024 });
+				const details = await this.run('tar', ['-tvf', archive], inspect);
 				if (details.stdout.split(/\r?\n/u).some((line) => /^[lh]/u.test(line))) throw new Error('ACP archive contains a link');
-				await this.run('tar', ['-xf', archive, '-C', unpacked, '--no-same-owner', '--no-same-permissions'], { timeout: 60_000, maxBuffer: 1024 * 1024 });
+				await this.run('tar', ['-xf', archive, '-C', unpacked, '--no-same-owner', '--no-same-permissions'], { windowsHide: true, timeout: 60_000, maxBuffer: 1024 * 1024 });
 			}
 			const sourceCommand = await ensureInside(unpacked, join(unpacked, executable));
 			const info = await lstat(sourceCommand);
