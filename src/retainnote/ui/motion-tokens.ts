@@ -5,9 +5,8 @@ import "./beat"
 
 /**
  * How things move in the RetainNote (motion, MIT: framer-motion's), one set for all of it (2026-11-26, the author: all of the
- * RetainNote's coming and going in motion). What comes up (a menu, a pop-over, a dialog, a card) springs in a little and
- * settles: stiffness 400, damping 30 (a 3% overshoot, near still by 0.35 s), interrupted where it is if it is taken back
- * on the way; what goes, goes at once and quickly (0.12 s). What opens in the page (a fold, a panel) grows to its size
+ * RetainNote's coming and going in motion). Floating surfaces use short ease-out transitions
+ * without overshoot. Inline interactions can still use SPRING. What goes, goes at once and quickly (0.12 s). What opens in the page (a fold, a panel) grows to its size
  * without going past it (a spring critically damped). Nothing moves when the system asks for less motion.
  */
 
@@ -34,16 +33,16 @@ export const FADE_IN: Transition = { duration: DUR_FAST, ease: EASE_OUT }
 /** A menu, a pop-over, a tooltip, a card: from a little smaller and clear, toward where it was opened from (the
  * transform origin Radix gives it). */
 export const POP = {
-  initial: { opacity: 0, scale: 0.96 },
-  animate: { opacity: 1, scale: 1, transition: SPRING },
-  exit: { opacity: 0, scale: 0.98, transition: OUT },
+  initial: { opacity: 0, scale: 0.985 },
+  animate: { opacity: 1, scale: 1, transition: { duration: DUR_FAST, ease: EASE_OUT } },
+  exit: { opacity: 0, scale: 0.99, transition: OUT },
 } as const
 
 /** What comes up over everything else (a dialog): from a little lower and smaller. */
 export const RISE = {
-  initial: { opacity: 0, scale: 0.97, y: 8 },
-  animate: { opacity: 1, scale: 1, y: 0, transition: SPRING },
-  exit: { opacity: 0, scale: 0.98, y: 4, transition: OUT },
+  initial: { opacity: 0, scale: 0.99, y: 4 },
+  animate: { opacity: 1, scale: 1, y: 0, transition: { duration: DUR, ease: EASE_OUT } },
+  exit: { opacity: 0, scale: 0.99, y: 2, transition: OUT },
 } as const
 
 /** The shade behind a dialog. */

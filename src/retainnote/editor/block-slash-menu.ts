@@ -28,6 +28,7 @@ const icon = (path: string) =>
 	`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
 
 const ICONS = {
+	writing: icon('<path d="m10 3 2.4 7.6L20 13l-7.6 2.4L10 23l-2.4-7.6L0 13l7.6-2.4Z"/><path d="M19 1v6m-3-3h6"/>'),
 	callout: icon('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M8 10h.01M11 10h5M8 14h8"/>'),
 	toggle: icon('<path d="M6 8l4 4-4 4"/><path d="M13 12h7"/>'),
 	columns: icon('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/>'),
@@ -48,7 +49,7 @@ function placed(ctx: never, how: MenuPlace): EditorView {
 }
 
 /** Notion's blocks in the slash menu: a page under the article, a callout, a toggle, columns, the plugins' blocks (a widget, a calculation…), a link to another article. */
-export function buildBlockSlashMenu(builder: SlashMenuBuilder, links: ArticleLinkHost, blocks: RetainNoteBlock[] = [], templates?: { pick(view: EditorView): void }): void {
+export function buildBlockSlashMenu(builder: SlashMenuBuilder, links: ArticleLinkHost, blocks: RetainNoteBlock[] = [], templates?: { pick(view: EditorView): void }, askAI?: () => void): void {
 	const add = (into: ReturnType<SlashMenuBuilder['addGroup']>, block: RetainNoteBlock) => {
 		for (const entry of [block.menu ?? []].flat()) {
 			into.addItem(entry.key, { label: entry.label, icon: entry.icon, keywords: entry.keywords ?? [], description: entry.description, hint: entry.hint, onRun: (ctx) => entry.insert(placed(ctx, entry.place ?? 'below')) });
@@ -77,6 +78,19 @@ export function buildBlockSlashMenu(builder: SlashMenuBuilder, links: ArticleLin
 			icon: ICONS.template,
 			keywords: ['template', '模板', 'muban', 'mb'], // i18n-ignore: matched against what is typed
 			onRun: (ctx) => templates.pick(placed(ctx, 'inline')),
+		});
+	}
+	if (askAI) {
+		group.addItem('ai-writing', {
+			label: t('AI 写作'),
+			description: t('生成、续写或改写，逐处审阅后再采用'),
+			icon: ICONS.writing,
+			keywords: ['ai', 'write', 'rewrite', '改写', '生成', '续写', '写作', '小结'], // i18n-ignore: search aliases
+			onRun: (ctx) => {
+				placed(ctx, 'inline');
+				// Let the slash menu return focus and remove its query before taking the snapshot.
+				queueMicrotask(askAI);
+			},
 		});
 	}
 	group.addItem('database', {

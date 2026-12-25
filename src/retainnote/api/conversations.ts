@@ -1,4 +1,5 @@
 import type { AsideRecord, Conversation, ConversationEvent, ConversationItem, ConversationOption, Delegation, FormSchema, FoundConversation, ImportableSession } from '@blog/agent-protocol/conversation.ts';
+import { readInlineDraft } from './inline-stream.ts';
 import { follow } from './events.ts';
 import { jsonOptions, request } from './http.ts';
 
@@ -585,8 +586,11 @@ export async function closeAside(aside: string): Promise<void> {
 export type InlineAsk = { id: string; agent: string; options: Record<string, string>; mode: 'rewrite' | 'write'; instruction: string; slug: string; selected: string; before: string; after: string };
 
 /** The Markdown that goes in place of the blocks selected (rewrite), or where the caret is (write). */
-export function askInline(asked: InlineAsk): Promise<{ markdown: string }> {
-	return request('/api/retainnote/inline', jsonOptions('POST', asked));
+export function askInline(asked: InlineAsk, onText?: (delta: string) => void): Promise<{ markdown: string }> {
+	const options = jsonOptions('POST', asked);
+	if (!onText) return request('/api/retainnote/inline', options);
+	options.headers = { ...options.headers, Accept: 'application/x-ndjson' };
+	return request('/api/retainnote/inline', options, response => readInlineDraft(response, onText));
 }
 
 export async function cancelInline(id: string): Promise<void> {

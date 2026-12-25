@@ -77,7 +77,9 @@ export default function EmojiPicker({ onPick }: { onPick(emoji: string): void })
 					...(i18n ? { i18n, locale: 'zh' } : {}),
 					set: 'native',
 					theme: pageTheme(),
-					autoFocus: true,
+					// The popover already focused the custom icon field. Loading the search index
+					// must not steal Enter from someone who just typed an emoji.
+					autoFocus: false,
 					previewPosition: 'none',
 					skinTonePosition: 'search',
 					navPosition: 'top',

@@ -11,6 +11,7 @@ import { FADE_IN } from '@retainnote/ui/motion';
 import { Tip } from '@retainnote/ui/tooltip';
 import { showContextMenu } from '../common/context-menu';
 import { APP_KEYS, shownKey } from '../common/shortcuts';
+import { keep, kept } from '../common/kept';
 import { toReview } from '../common/to-review';
 import { useStore } from '../common/store';
 import { ChatList } from './ChatList';
@@ -23,12 +24,35 @@ import { ToReviewItem } from './ToReview';
 import { DevicesHere } from './DevicesHere';
 import { useActions, useShell } from './shell-state';
 
-/** A heading over a group of the left column (常用, the pages, the conversations); with ＋ to make one, where there is. */
-function Heading({ title, add, label, onAdd, onAddMore, hidden, actions }: { title: string; add?: string; label?: string; onAdd?(): void; onAddMore?(): void; hidden: boolean; actions?: ReactNode }) {
+/** Remember the two sections independently. Keep the list hosts mounted so a
+ * disclosure never resets the open page, draft, tree folds or scroll position. */
+function useSection(id: 'favorites' | 'article-list') {
+	const key = 'retainnote.sidebar.section.' + id;
+	const [expanded, setExpanded] = useState(true);
+	useEffect(() => setExpanded(kept(key, true, (value) => typeof value === 'boolean')), [key]);
+	const change = (next: boolean) => {
+		setExpanded(next);
+		keep(key, next);
+	};
+	return { id, expanded, change };
+}
+
+function Heading({ title, section, add, label, onAdd, onAddMore, hidden, actions }: { title: string; section: ReturnType<typeof useSection>; add?: string; label?: string; onAdd?(): void; onAddMore?(): void; hidden: boolean; actions?: ReactNode }) {
 	return (
-		<div className="flex min-h-8 items-center justify-between pt-4 pr-2 pl-4" hidden={hidden}>
-			<h2 className="text-(length:--retainnote-fs-caption) font-semibold text-muted-foreground">{title}</h2>
-			<span className="flex items-center gap-0.5">
+		<div className="workspace-section" hidden={hidden}>
+			<h2>
+				<button type="button" aria-expanded={section.expanded} aria-controls={section.id}
+					onClick={() => section.change(!section.expanded)}
+					onKeyDown={(event) => {
+						if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+						event.preventDefault();
+						section.change(event.key === 'ArrowRight');
+					}}>
+					{title}
+					<ChevronDown aria-hidden size={14} strokeWidth={1.75} />
+				</button>
+			</h2>
+			<span className="workspace-section-tools flex items-center gap-0.5">
 				{actions}
 				{onAdd && (
 					<Button
@@ -66,6 +90,7 @@ function Favorites() {
 	const act = useActions();
 	const [dragged, setDragged] = useState<string | null>(null);
 	const [over, setOver] = useState<string | null>(null);
+	const section = useSection('favorites');
 	if (!favorites.length) return null;
 	const drop = (target: string) => {
 		const from = favorites.findIndex((page) => page.slug === dragged);
@@ -76,8 +101,8 @@ function Favorites() {
 	};
 	return (
 		<>
-			<Heading title={t('常用')} hidden={false} />
-			<div id="favorites" className="grid flex-none gap-px px-2 pb-1">
+			<Heading title={t('常用')} section={section} hidden={false} />
+			<div id="favorites" hidden={!section.expanded} className="grid flex-none gap-px px-2 pb-1">
 				{favorites.map((page) => (
 					<Button
 						key={page.slug}
@@ -422,6 +447,7 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 	const { view, chats, chat, chatLibrary, indexing } = useShell();
 	const act = useActions();
 	const chatting = view === 'chat';
+	const pages = useSection('article-list');
 	const lists = useRef<HTMLDivElement>(null);
 	useSwipe(lists, chatting, (toChats) => act.showView(toChats ? 'chat' : 'editor'));
 	// The conversation the pointer rests on read ahead: opened at once when clicked.
@@ -469,9 +495,10 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 					<Favorites />
 					<Heading
 						title={t('页面')}
+						section={pages}
 						add="new-article"
 						label={t('新建页面')}
-						onAdd={act.newPage}
+						onAdd={() => { pages.change(true); act.newPage(); }}
 						onAddMore={act.newFromTemplate}
 						hidden={chatting}
 						actions={
@@ -485,7 +512,7 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 						}
 					/>
 					{/* The pages, as a tree: article-list.ts draws it. */}
-					<nav id="article-list" aria-label={t('页面列表')} data-host hidden={chatting} />
+					<nav id="article-list" aria-label={t('页面列表')} data-host hidden={chatting || !pages.expanded} />
 				</Pane>
 				<Pane id="sidebar-pane-chats" labelledBy="sidebar-chats" shown={chatting}>
 					{/* The filter, 要你处理, 置顶, 课题, 最近, the undo bar and 「对话管理」 at the foot. */}

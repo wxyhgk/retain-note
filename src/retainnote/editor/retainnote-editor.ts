@@ -737,7 +737,7 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 					},
 				}),
 			buildMenu: (builder) => {
-				buildBlockSlashMenu(builder as unknown as SlashMenuBuilder, host, blocks, { pick: (view) => host.insertTemplate(view) });
+				buildBlockSlashMenu(builder as unknown as SlashMenuBuilder, host, blocks, { pick: (view) => host.insertTemplate(view) }, () => host.askAI());
 				buildCommandSlashMenu(builder as unknown as SlashMenuBuilder, commands, (command) => runCommand(command, 'slash'));
 				replaceSlashImageItem(builder, fileDrop.chooseImages);
 				addInlineFormulaItem(builder as unknown as Parameters<typeof addInlineFormulaItem>[0]);
@@ -821,7 +821,7 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 					},
 				},
 				[CrepeFeature.Placeholder]: {
-					text: t('写点什么，或输入 / 插入块'),
+					text: t('按空格让 AI 写，输入 / 插入块'),
 					mode: 'block',
 				},
 				// Formulas are drawn by inline-math.ts and display-math.ts; a ```latex fence is code.

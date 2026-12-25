@@ -15,6 +15,7 @@ import { createStore, type Store } from '../../common/create-store.ts';
 import type { ModelsHost } from '../../shell/dialogs/ModelsSettings.tsx';
 import { mentionsIn, organizeAsk, pageAbout, transcriptOf, turnAnswer } from './conversation-words.ts';
 import type { AiPanelHost, AlsoPick, ArticleRef, ChatRef, ChoiceStorage, ModelChoice, NoteSelection, PanelServices, PanelState, Said } from './panel-types.ts';
+import { snapshotLabel } from './context-snapshot.ts';
 import { keepDrafts } from './panel-drafts.ts';
 import { panelOutbox } from './panel-outbox.ts';
 import { annotate, sentAnnotations, type FileAnchor, type NoteAnchor } from './annotations.ts';
@@ -640,10 +641,14 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 
 	/** `queue`: while it works, said once it is done (⌘Enter), not as words in between. */
 	async function submit(queue = false): Promise<void> {
-		const { draft, pictures, files, quotes, pastes, chats, note } = get();
+		const { draft, pictures, files, quotes, pastes: attached, chats, note } = get();
 		const preview = get().rewinding;
 		if (preview?.sending) return;
 		const text = draft.trim();
+		// Never append note data to a slash command. Keep these excerpts in the
+		// current draft, including when the command itself is queued.
+		const preserved = text.startsWith('/') ? attached.filter(paste => snapshotLabel(paste)) : [];
+		const pastes = preserved.length ? attached.filter(paste => !snapshotLabel(paste)) : attached;
 		if (!text && !pastes.length && !pictures.length && !files.length) return;
 		// /goal: the RetainNote's, not the AI's (its goal set, shown, paused…), whether or not it is at work.
 		const goalAsked = GOAL_COMMAND.exec(text);
@@ -657,6 +662,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		const open = get().currentContext.article?.slug;
 		const said: Said = { id: crypto.randomUUID(), text, mentions: mentionsIn(text, host.articles()), pictures, files, quotes, pastes, ...(chats.length ? { chats } : {}), ...(note ? { note } : {}), ...(open ? { open } : {}), ...(also.length ? { also } : {}) };
 		const shown = get().conversation;
+		if (shown?.groupChat && pastes.some(snapshotLabel)) return host.toast(t('群聊不支持笔记摘录，请先移除引用'));
 		// It waits for the author to answer a card above the input: what is typed goes to that card, not past it (said
 		// in between, it would never be read: the AI is stuck on the card).
 		if (preview) {
@@ -665,7 +671,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			const retry = failedSends.get(shown.id);
 			failedSends.delete(shown.id);
 			const same = retry && draftKey(retry.said) === draftKey(said);
-			set({ rewinding: { ...preview, sending: true }, draft: '', pictures: [], files: [], quotes: [], pastes: [], chats: [], note: null, alsoAsk: [] });
+			set({ rewinding: { ...preview, sending: true }, draft: '', pictures: [], files: [], quotes: [], pastes: preserved, chats: [], note: null, alsoAsk: [] });
 			return send(same ? retry.said : said, shown, same ? retry.post : undefined);
 		}
 		const asking = waitingAsk(shown, get().items);
@@ -684,7 +690,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			const retry = failedSends.get(shown.id);
 			failedSends.delete(shown.id);
 			if (retry && !queue && draftKey(retry.said) === draftKey(said)) {
-				set({ draft: '', pictures: [], files: [], quotes: [], pastes: [], chats: [], note: null, alsoAsk: [] });
+				set({ draft: '', pictures: [], files: [], quotes: [], pastes: preserved, chats: [], note: null, alsoAsk: [] });
 				if (retry.steer) return steer(shown.id, retry.said);
 				return send(retry.said, shown, retry.post);
 			}
@@ -695,10 +701,10 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 			// what it takes: the pictures, the files, the articles named, whose files words in between do not tell).
 			// Words in between go to it alone (the others asked too: with what is said once it is done).
 			if (!queue && !also.length && shown.canSteer && steerable(said)) await steer(shown.id, said);
-			else set({ queued: [...get().queued, outbox.enqueue(shown.id, said)], draft: '', pictures: [], files: [], quotes: [], pastes: [], chats: [], note: null, alsoAsk: [] });
+			else set({ queued: [...get().queued, outbox.enqueue(shown.id, said)], draft: '', pictures: [], files: [], quotes: [], pastes: preserved, chats: [], note: null, alsoAsk: [] });
 			return;
 		}
-		set({ draft: '', pictures: [], files: [], quotes: [], pastes: [], chats: [], note: null, alsoAsk: [] });
+		set({ draft: '', pictures: [], files: [], quotes: [], pastes: preserved, chats: [], note: null, alsoAsk: [] });
 		await send(said);
 	}
 
@@ -709,7 +715,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 	 */
 	async function answerTyped(asking: Asking, said: Said, typed: string): Promise<void> {
 		const field = asking.kind === 'question' ? ownWordsField(asking.schema) : null;
-		const wordsOnly = !said.pictures.length && !said.files.length && !said.quotes.length && !said.pastes.length && !said.chats?.length;
+		const wordsOnly = !said.pictures.length && !said.files.length && !said.quotes.length && said.pastes.every(paste => snapshotLabel(paste)) && !said.chats?.length;
 		if (field && wordsOnly && said.text) {
 			const answered = await answerQuestion(asking.id, { action: 'accept', content: { [field]: said.text } });
 			// Gone: out of the input (unless typed on meanwhile); else left there to be sent again.

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { SELECTION_END as end, SELECTION_START as start } from '@blog/document/source-lines.ts';
-import { documentTarget, markedTarget, proposal, writingInstruction } from '../src/retainnote/ai/inline-targets.ts';
+import { continuationTarget, documentTarget, markedTarget, proposal, writingInstruction } from '../src/retainnote/ai/inline-targets.ts';
 
 test('exact selection leaves surrounding Markdown, punctuation and padding intact', () => {
 	const words = markedTarget('开头 **' + start + ' old ' + end + '**。', 'words')!;
@@ -19,6 +19,16 @@ test('blank line inserts a block and normal selection rewrites it', () => {
 	assert.equal(blank.mode, 'write');
 	assert.equal(proposal(blank, 'text'), 'p1\n\ntext\n\np2\n');
 	assert.equal(markedTarget(start + 'p' + end, 'block')?.mode, 'rewrite');
+});
+
+test('continuations insert after the whole block with the following block preserved', () => {
+	const block = markedTarget('before\n\n' + start + '**paragraph**' + end + '\n\n# after', 'block')!;
+	const target = continuationTarget(block);
+	assert.equal(target.mode, 'write');
+	assert.equal(target.selected, '');
+	assert.equal(target.before, 'before\n\n**paragraph**');
+	assert.equal(proposal(target, 'next'), 'before\n\n**paragraph**\n\nnext\n\n# after\n');
+	assert.match(writingInstruction(target, '举例', []), /只输出新增/u);
 });
 
 test('whole-page changes never send original front matter as the selected passage', () => {

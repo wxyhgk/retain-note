@@ -134,3 +134,9 @@ input[type='date'].property-value:hover::-webkit-calendar-picker-indicator, inpu
 	.page-head { padding: 28px 24px 0; }
 	.page-properties { grid-template-columns: 96px minmax(0, 1fr); }
 }
+
+/* Keep cover and property controls discoverable when hovering is not an option. */
+@media (hover: none), (any-pointer: coarse) {
+	.page-head-actions, .page-cover .page-cover-actions, .property-row .property-remove { opacity: 1; }
+	.page-head-actions button, .page-cover-actions button { min-height: 36px; }
+}

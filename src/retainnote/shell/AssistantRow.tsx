@@ -23,7 +23,7 @@ export function AssistantRow() {
 	const shown = view === 'chat' && conversation !== null && chat === conversation;
 	const label = t('助手');
 	return (
-		<div className="flex items-center gap-1 px-2">
+		<div className="workspace-assistant flex items-center gap-1 px-2">
 			<Item
 				className="min-w-0 flex-1"
 				id="open-assistant"

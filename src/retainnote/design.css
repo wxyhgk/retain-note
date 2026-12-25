@@ -110,6 +110,11 @@ html:root {
 	--retainnote-h-xs: 24px;
 	--retainnote-h-sm: 28px;
 	--retainnote-h-md: 32px;
+	/* Shared by the React menus, editor menus and side previews. */
+	--retainnote-menu-row: var(--retainnote-h-md);
+	--retainnote-menu-inset: var(--retainnote-sp-6);
+	--retainnote-menu-text: var(--retainnote-fs-body);
+	--retainnote-shade: rgba(28, 26, 23, 0.24);
 	/* Spacing and sizes for the hand-written CSS (ai-panel.css, panel/composer.css, ai-prose.css, sidebar-hosts.css): every
 	   length of 2px or more there is one of these, named by its px. 1px hairlines and fractions stay literal (structural), as do
 	   one-off layout sizes of 100px and up (each defined where it is used) and @container preludes (a variable cannot stand there). */
@@ -204,6 +209,7 @@ html:root[data-theme='dark'] {
 	--surface-soft: #202020;
 	--surface-hover: #2c2c2c;
 	--surface-raised: #252525;
+	--retainnote-shade: rgba(0, 0, 0, 0.48);
 	--danger: #ff6961;
 	--success: #5cbf8a;
 	--warning: #e3b341;
@@ -384,4 +390,8 @@ html:root {
 		transition-delay: 0s !important;
 		scroll-behavior: auto !important;
 	}
+}
+
+@media (hover: none), (any-pointer: coarse) {
+	html:root { --retainnote-menu-row: 44px; }
 }

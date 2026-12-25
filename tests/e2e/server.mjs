@@ -26,7 +26,8 @@ function isolatedRoot() {
 	// The folder by its real name: on macOS the temporary ones are under a link (/var → /private/var), which Astro would see as two places.
 	// Named as the repository is: the terminal shows its folder's name.
 	const parent = process.env.E2E_ROOT_PARENT || mkdtempSync(join(tmpdir(), 'retainnote-e2e-root-'));
-	const root = join(realpathSync(parent), basename(repository));
+	// On Windows TEMP can use a short (8.3) name. Vite checks access against the expanded module path.
+	const root = join(realpathSync.native(parent), basename(repository));
 	mkdirSync(root);
 	// Copied: what the server reads and the tests may write in (a 小程序 of apps/ made by a test stays in the copy).
 	for (const name of ['src', 'plugins', 'apps', 'package.json', 'tsconfig.json']) if (existsSync(join(repository, name))) cpSync(join(repository, name), join(root, name), { recursive: true });

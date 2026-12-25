@@ -35,18 +35,18 @@ export function writingOptions(input: HTMLInputElement, options: WritingOptions,
 	const sources = new Set(readList(sourceKey(options.slug), MAX_SOURCES));
 	let pinned = sources.size > 0;
 	let scope: WritingScope = options.words ? 'words' : 'block';
-	const labels: Record<WritingScope, string> = { words: t('选中文字'), block: write ? t('在此插入') : t('整段'), page: t('整篇'), summary: t('AI 小结') };
+	const labels: Record<WritingScope, string> = { words: t('选中文字'), block: write ? t('在此插入') : t('整段'), continue: t('段后续写'), page: t('整篇'), summary: t('AI 小结') };
 	function change(next: WritingScope) {
 		scope = next;
 		for (const node of scopes.querySelectorAll('button')) node.setAttribute('aria-pressed', String(node.dataset.scope === next));
-		summary.textContent = next === 'summary' ? t('生成或更新「AI 小结」一节，先预览再接受。') : next === 'page' ? t('将整篇正文交给 AI，保留页面属性。') : '';
+		summary.textContent = next === 'continue' ? t('保留当前段落，在下方插入新内容。') : next === 'summary' ? t('生成或更新「AI 小结」一节，先预览再接受。') : next === 'page' ? t('将整篇正文交给 AI，保留页面属性。') : '';
 		summary.hidden = !summary.textContent;
 		details.hidden = true;
 		refresh(scope);
 		input.focus();
 	}
 	for (const key of Object.keys(labels) as WritingScope[]) {
-		if (key === 'words' && !options.words) continue;
+		if ((key === 'words' && !options.words) || (key === 'continue' && write)) continue;
 		const pick = button(labels[key], () => change(key));
 		pick.dataset.scope = key;
 		pick.setAttribute('aria-pressed', String(scope === key));

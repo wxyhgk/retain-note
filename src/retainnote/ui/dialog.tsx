@@ -75,7 +75,7 @@ function DialogContent({
             asChild
             data-slot="dialog-content"
             className={cn(
-              "fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-xl bg-background p-6 shadow-(--retainnote-shadow-modal) outline-none sm:max-w-lg",
+              "fixed top-[50%] left-[50%] z-50 grid w-full max-h-[calc(100dvh-2rem)] max-w-[calc(100%-2rem)] overflow-y-auto overscroll-contain translate-x-[-50%] translate-y-[-50%] gap-4 rounded-xl bg-popover p-6 shadow-(--retainnote-shadow-modal) outline-none sm:max-w-lg",
               className
             )}
             {...props}
@@ -103,7 +103,7 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="dialog-header"
-      className={cn("flex flex-col gap-2 text-center sm:text-left", className)}
+      className={cn("flex flex-col gap-2 text-start", className)}
       {...props}
     />
   )

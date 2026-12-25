@@ -15,7 +15,7 @@ import type { RetainNote } from './retainnote';
  * 数据库, wired to the RetainNote: pages dragged into one, and what its block asks (its rows, their values, its columns, a
  * database made or taken out of a page). `peekEditor`: where a row's text is being written (wiring/peek-editor.ts).
  */
-export function wireDatabases(retainnote: RetainNote, peekEditor: ReturnType<typeof createPeekEditor>): void {
+export function wireDatabases(retainnote: RetainNote, peekEditor: ReturnType<typeof createPeekEditor>, attachText: (text: string) => void): void {
 	// 数据库: a database is a page (`type: database`), its rows the pages under it (server/articles/databases.mjs); its
 	// block in its own page is it, a block in another page shows it.
 	// Pages dragged into a database (a page's line, a page from the tree): rows of it, in order, where they were let go.
@@ -46,6 +46,8 @@ export function wireDatabases(retainnote: RetainNote, peekEditor: ReturnType<typ
 			return article ? { slug: article.slug, database: article.properties?.type === 'database' } : null;
 		},
 		host: (slug) => ({
+			askAi: attachText,
+			title: () => retainnote.articleList.articles().find(page => page.slug === slug)?.title || slug,
 			rows: async () => (await databaseRows(slug)).rows,
 			// A row whose text is being written in the side peek: that saved first, read again after (peek-editor.ts).
 			setValue: async (row, column, value) => (await peekEditor.around(row, () => setDatabaseValue(row, column.name, column.type, value))).value,

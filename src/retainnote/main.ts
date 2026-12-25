@@ -289,6 +289,7 @@ const articleList = createArticleList(shell.querySelector<HTMLElement>('.article
 	remove: (article) => void articleActions.remove(article),
 	commit: (article) => void articleActions.commit(article),
 	createChild: (article) => void pages.newPage(article.slug),
+	createChildInTree: (article, title) => pages.createChildInTree(article.slug, title),
 	createDatabase: (article) => void pages.newDatabase(article.slug),
 	merge: (article) => void articleActions.merge(article),
 	rename: (article, title) => void pages.retitle(article.slug, title),
@@ -492,7 +493,7 @@ const peekEditor = createPeekEditor({
 	autosave: testDelay ? { delay: testDelay, maxWait: testDelay } : {},
 });
 
-wireDatabases(retainnote, peekEditor);
+wireDatabases(retainnote, peekEditor, chat.attachText);
 
 // The files listed anew: the editor's file cards say their sizes.
 filePanel.listed(() => editor.filesListed());

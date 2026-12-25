@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react';
 
-import { ArrowUpToLine, ChevronRight, Columns2, Copy, Ellipsis, FileText, FolderInput, GitCommitHorizontal, Merge, PencilLine, Plus, Star, Table2, Trash2 } from 'lucide-react';
+import { ArrowUpToLine, Check, ChevronRight, ChevronsDownUp, ChevronsUpDown, Columns2, Copy, Ellipsis, FilePlus2, FileText, FolderInput, GitCommitHorizontal, Merge, PencilLine, Plus, Star, Table2, Trash2, X } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import {
@@ -26,6 +26,70 @@ type Drag = { slug: string; group: string[] };
 /** How many pages are under `slug`, all the way down (a database's rows too). */
 function countUnder(state: TreeState, slug: string): number {
 	return (state.tree.children.get(slug) ?? []).reduce((total, child) => total + 1 + countUnder(state, child.slug), 0);
+}
+
+/** A draft stays in the tree until explicitly confirmed. Clicking elsewhere never creates a page. */
+function NewChild({ depth, save, close }: { depth: number; save(title: string): Promise<string | null>; close(slug: string | null, focus: boolean): void }) {
+	const [title, setTitle] = useState('');
+	const [saving, setSaving] = useState(false);
+	const field = useRef<HTMLInputElement>(null);
+	const busy = useRef(false);
+
+	async function confirm() {
+		const input = field.current;
+		if (!input || busy.current || !title.trim()) return;
+		busy.current = true;
+		setSaving(true);
+		const slug = await save(title.trim());
+		if (!input.isConnected) return;
+		const focused = Boolean(input.parentElement?.contains(document.activeElement));
+		if (slug) {
+			close(slug, focused);
+			return;
+		}
+		busy.current = false;
+		setSaving(false);
+		if (focused) input.focus();
+	}
+
+	return (
+		<div
+			className="page-child-draft"
+			style={{ '--depth': String(depth) } as CSSProperties}
+			aria-busy={saving}
+			onBlur={(event) => {
+				if (!busy.current && !event.currentTarget.contains(event.relatedTarget)) close(null, false);
+			}}
+			onKeyDown={(event) => {
+				event.stopPropagation();
+				if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+				if (event.key === 'Escape' && !busy.current) {
+					event.preventDefault();
+					close(null, true);
+				} else if (event.key === 'Enter' && event.target === field.current) {
+					event.preventDefault();
+					void confirm();
+				}
+			}}
+		>
+			<input
+				autoFocus
+				ref={field}
+				className="page-rename"
+				aria-label={t('子页面标题')}
+				placeholder={t('子页面标题')}
+				readOnly={saving}
+				value={title}
+				onChange={(event) => setTitle(event.target.value)}
+			/>
+			<button type="button" aria-label={t('创建子页面')} aria-disabled={saving || !title.trim()} onMouseDown={(event) => event.preventDefault()} onClick={() => void confirm()}>
+				<Check aria-hidden />
+			</button>
+			<button type="button" aria-label={t('取消')} aria-disabled={saving} onMouseDown={(event) => event.preventDefault()} onClick={() => !busy.current && close(null, true)}>
+				<X aria-hidden />
+			</button>
+		</div>
+	);
 }
 
 type RowProps = {
@@ -71,6 +135,9 @@ const Row = memo(function Row({ article, depth, state, actions, drag, setDrag, d
 	// F2, 重命名): Enter or leaving keeps it, Esc gives it up. Kept as a title typed in its header is (host.rename:
 	// wiring/pages.ts retitle).
 	const [naming, setNaming] = useState(false);
+	const [adding, setAdding] = useState(false);
+	const createInline = !isDatabase && host.createChildInTree;
+	const canFoldBranch = typeof actions.setBranchFolded === 'function' && under.some((child) => tree.children.has(child.slug));
 	const rename = host.rename;
 	const startNaming = () => rename && setNaming(true);
 	function named(title: string | null): void {
@@ -101,7 +168,12 @@ const Row = memo(function Row({ article, depth, state, actions, drag, setDrag, d
 			...(committable ? [{ label: t('提交到 git…'), icon: GitCommitHorizontal, action: () => host.commit(article) }, 'separator' as const] : []),
 			...(rename ? [{ label: t('重命名'), icon: PencilLine, hint: 'F2', action: startNaming }] : []),
 			{ label: isDatabase ? t('新建一行') : t('在下面新建页面'), icon: Plus, action: () => host.createChild(article) },
+			...(createInline ? [{ label: t('在侧栏新建子页面'), icon: FilePlus2, hint: 'Insert', action: () => setAdding(true) }] : []),
 			...(host.createDatabase && !isDatabase ? [{ label: t('在下面新建数据库'), icon: Table2, action: () => host.createDatabase!(article) }] : []),
+			...(canFoldBranch ? [
+				{ label: t('展开所有下级'), icon: ChevronsUpDown, action: () => actions.setBranchFolded(article.slug, false) },
+				{ label: t('收起所有下级'), icon: ChevronsDownUp, action: () => actions.setBranchFolded(article.slug, true) },
+			] : []),
 			...(host.toggleFavorite ? [{ label: host.isFavorite?.(article.slug) ? t('移出常用') : t('加入常用'), icon: Star, action: () => host.toggleFavorite!(article.slug) }] : []),
 			{ label: t('移到…'), icon: FolderInput, action: () => host.moveTo([article.slug]) },
 			...(article.parent ? [{ label: t('移到最上层'), icon: ArrowUpToLine, action: () => host.move([article.slug], '') }, { label: t('并入上级页面…'), icon: Merge, action: () => host.merge(article) }] : []),
@@ -127,7 +199,9 @@ const Row = memo(function Row({ article, depth, state, actions, drag, setDrag, d
 		if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
 		// The tree from the keyboard (as SiYuan has it): ↑↓ from page to page, → unfolds (or goes in), ← folds (or goes up
 		// to the page it is under), ⌫ deletes.
-		if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+		if (event.key === 'Insert' && createInline) {
+			setAdding(true);
+		} else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
 			const rows = [...document.querySelectorAll<HTMLElement>('#article-list .page-row')];
 			rows[rows.indexOf(event.currentTarget) + (event.key === 'ArrowDown' ? 1 : -1)]?.focus();
 		} else if (event.key === 'ArrowRight') {
@@ -243,7 +317,11 @@ const Row = memo(function Row({ article, depth, state, actions, drag, setDrag, d
 									: t('收起「{title}」下面的页面', { title: article.title })
 						}
 						aria-expanded={!isFolded}
-						onClick={() => actions.setFolded(article.slug, !isFolded)}
+						title={canFoldBranch ? t('按住 Alt 点击可同时展开或收起所有下级') : undefined}
+						onClick={(event) => {
+							if (canFoldBranch && event.altKey) actions.setBranchFolded(article.slug, !isFolded);
+							else actions.setFolded(article.slug, !isFolded);
+						}}
 					>
 						<ChevronRight aria-hidden />
 					</button>
@@ -260,6 +338,7 @@ const Row = memo(function Row({ article, depth, state, actions, drag, setDrag, d
 					type="button"
 					className={`page-row${active ? ' active' : ''}`}
 					aria-current={active ? 'page' : 'false'}
+					aria-keyshortcuts={[rename && 'F2', createInline && 'Insert', 'Shift+F10'].filter(Boolean).join(' ')}
 					onClick={(event: MouseEvent) => {
 						// The second click of a double-click (which names it): the page opened by the first already.
 						if (event.detail > 1) return;
@@ -294,13 +373,39 @@ const Row = memo(function Row({ article, depth, state, actions, drag, setDrag, d
 				</button>
 				)}
 				{/* A new page under it, at once, and what else can be done to it: shown on hover, as in Notion. */}
-				<button type="button" className="page-add" title={t('在下面新建页面')} aria-label={t('在「{title}」下面新建页面', { title: article.title })} onClick={() => host.createChild(article)}>
+				{rename && host.createChildInTree && (
+					<button type="button" className="page-edit" title={t('重命名')} aria-label={t('重命名「{title}」', { title: article.title })} onClick={startNaming}>
+						<PencilLine aria-hidden />
+					</button>
+				)}
+				<button
+					type="button"
+					className="page-add"
+					title={isDatabase ? t('新建一行') : createInline ? t('在下面新建页面，按住 Shift 点击可在侧栏新建') : t('在下面新建页面')}
+					aria-label={isDatabase ? t('在「{title}」中新建一行', { title: article.title }) : t('在「{title}」下面新建页面', { title: article.title })}
+					onClick={(event) => {
+						if (createInline && event.shiftKey) setAdding(true);
+						else host.createChild(article);
+					}}
+				>
 					<Plus aria-hidden />
 				</button>
 				<button type="button" className="page-more" title={t('更多操作')} aria-label={t('{title} 的更多操作', { title: article.title })} onClick={(event) => menu(event.currentTarget)}>
 					<Ellipsis aria-hidden />
 				</button>
 			</div>
+			{adding && createInline && (
+				<NewChild
+					depth={depth + 1}
+					save={(title) => createInline(article, title)}
+					close={(slug, focus) => {
+						setAdding(false);
+						if (!focus) return;
+						if (slug && isFolded) actions.setFolded(article.slug, false);
+						actions.focusRow(slug || article.slug);
+					}}
+				/>
+			)}
 			{!isFolded && under.map((child) => <Row key={child.slug} article={child} depth={depth + 1} state={state} actions={actions} drag={drag} setDrag={setDrag} drop={drop} setDrop={setDrop} overPage={overPage} />)}
 		</div>
 	);

@@ -20,8 +20,12 @@ test('an icon is picked above the title, shown in the list, and removed again', 
 	await page.locator('.page-head').hover();
 	await page.locator('#add-icon').click();
 	// Typed (or pasted) and Enter: the emoji picker under it is page-look.spec.ts's.
-	await page.getByRole('textbox', { name: '自己的图标' }).fill('🧪');
-	await page.getByRole('textbox', { name: '自己的图标' }).press('Enter');
+	const own = page.getByRole('textbox', { name: '自己的图标' });
+	await own.fill('🧪');
+	// The search field mounts asynchronously. Enter still belongs to the input the user typed into.
+	await expect(page.locator('em-emoji-picker .category[data-id="people"]')).toBeVisible();
+	await expect(own).toBeFocused();
+	await page.keyboard.press('Enter');
 	await expect(page.locator('#page-icon')).toHaveText('🧪');
 	await expect(page.locator('#add-icon')).toBeHidden();
 	expect(await save(page)).toMatch(/^icon: "🧪"$/mu);

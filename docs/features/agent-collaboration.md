@@ -12,12 +12,14 @@
 
 ## 指定写作范围、参考页与常用指令
 
-- **怎么用**　选中文字后按 Ctrl / ⌘ + J。普通段落内可以只改选中的几个字，也能选整段或整篇。跨段、代码块或无法无损定位时使用块级范围。空行按空格可直接续写。整篇改写只替换正文，保留页面属性。
+- **空白生成、段后续写**　在空行按空格或输入 `/ai` 选择「AI 写作」。把光标放在已有段落中按 Ctrl / ⌘ + J，点「段后续写」，会保留该段并在下一段前插入新内容。
+- **改写**　选中文字后按 Ctrl / ⌘ + J 或点选区工具栏的「AI 改写」。普通段落内可以只改选中的几个字，也能选整段或整篇。跨段、代码块或无法无损定位时使用块级范围。整篇改写保留页面属性。
 - **参考页**　选择最多 5 篇其他笔记。每篇正文的前 6000 个字符随指令发送给所选 AI。可勾选「在这篇笔记固定参考页」。修改指令后可在「常用指令」里收藏，最多 16 条。固定的页面标识和收藏保存在本机浏览器。
 - **AI 小结**　第一次在正文末尾增加 `## AI 小结`，之后更新到下一个标题之前。仅识别这一个独立标题。重名、无材料或正文超过 60000 字时停止并提示。会记住本页上次成功生成小结时用的指令。小结按需更新。
-- **审阅**　普通笔记使用原来的接受、拒绝、重试。实时协同笔记先预览改写后完整正文，再整体应用。生成期间按 Esc 可取消，目标或参考页变动时请重新生成。
-- **代码**　`src/retainnote/ai/inline-ai.ts`、`inline-targets.ts`、`writing-options.ts`、`src/retainnote/wiring/editor-ai.ts`、`src/retainnote/state/article-session.ts`
-- **测试**　`tests/inline-targets.test.ts`、`tests/retainnote-session.test.ts`、`tests/e2e/inline-ai.spec.ts`、`tests/e2e/writing-workflow.spec.ts`
+- **草稿**　边生成边在选区附近显示 Markdown 草稿，点「停止」或按 Esc 取消。切换笔记会关闭写作框。生成期间正文或参考页有变化、连接中断、模型报错，都不会把草稿应用到笔记。旧版服务仍可一次返回完整结果。
+- **审阅**　生成完成后在正文中对照原文和建议，逐处接受、拒绝，或使用顶部的全部接受、全部拒绝和重试。采纳后可用 Ctrl / ⌘ + Z 撤销。实时协同笔记先预览改写后的完整正文，再整体应用。
+- **代码**　`src/retainnote/ai/inline-ai.ts`、`inline-targets.ts`、`writing-options.ts`、`src/retainnote/api/inline-stream.ts`、`packages/agents/inline-ai.mjs`、`src/retainnote/wiring/editor-ai.ts`、`src/retainnote/state/article-session.ts`
+- **测试**　`tests/inline-targets.test.ts`、`tests/inline-stream.test.ts`、`packages/agents/test/inline-ai.test.mjs`、`tests/retainnote-session.test.ts`、`tests/e2e/inline-ai.spec.ts`、`tests/e2e/writing-workflow.spec.ts`
 
 ## 对话固定参考页与回答写回
 

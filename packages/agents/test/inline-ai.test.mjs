@@ -28,7 +28,7 @@ test('asked, it answers with the Markdown alone, in a session of its own, anothe
 	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env });
 	t.after(async () => {
 		sessions.closeAll();
-		await rm(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+		await rm(cwd, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 	});
 	let started = 0;
 	// Told what it helps change as the sessions' tell says (the host's), unless given its own.
@@ -45,7 +45,11 @@ test('asked, it answers with the Markdown alone, in a session of its own, anothe
 		start: async () => (started++, { agent: { id: 'claude', name: 'Claude', acp: standIn }, env: { PATH: process.env.PATH }, models: null }),
 	});
 	const asked = { id: 'one', agent: 'claude', mode: 'rewrite', instruction: '改', article, selected: '旧的。', before: '', after: '' };
-	assert.deepEqual(await inline.ask(asked), { markdown: '这是 AI 改写后的段落（第 1 次）。' });
+	const draft = [];
+	await inline.warmWriting(asked.agent);
+	assert.deepEqual(await inline.ask(asked, text => draft.push(text)), { markdown: '这是 AI 改写后的段落（第 1 次）。' });
+	assert.ok(draft.length > 1);
+	assert.equal(draft.join(''), '这是 AI 改写后的段落（第 1 次）。');
 	assert.deepEqual(await inline.ask({ ...asked, id: 'two', mode: 'write' }), { markdown: 'AI 写的新段落。' });
 	// One for each ask, and one ready for the next; none of them the panel's conversations.
 	assert.equal(started, 3);
@@ -53,12 +57,73 @@ test('asked, it answers with the Markdown alone, in a session of its own, anothe
 	assert.deepEqual(await sessions.list(), []);
 });
 
+test('writing sessions stay in read-only mode even when the panel allows editing and a model is chosen', async () => {
+	const configured = [];
+	const sessions = {
+		start: async ({ env }) => {
+			assert.equal(env.RETAINNOTE_READ_ONLY, '1');
+			const session = {
+				configOptions: [
+					{ id: 'permission', category: 'mode', type: 'select', currentValue: 'edit', options: [{ value: 'edit' }, { value: 'plan' }] },
+					{ id: 'model', category: 'model', type: 'select', currentValue: 'm1', options: [{ value: 'm2' }] },
+				],
+				async configure(id, value) {
+					this.configOptions.find(option => option.id === id).currentValue = value;
+					configured.push([id, value]);
+				},
+				state: 'idle',
+				subscribe(listener) { this.notify = listener; return () => {}; },
+				prompt() {
+					assert.equal(this.configOptions[0].currentValue, 'plan');
+					assert.equal(this.configOptions[1].currentValue, 'm2');
+					this.state = 'running';
+					this.items = [{ kind: 'user' }, { kind: 'message', id: 'r', text: '完成' }];
+					this.notify({ type: 'item', item: this.items[1] });
+					this.state = 'idle';
+					this.notify({ type: 'state' });
+				},
+				close() {},
+			};
+			return session;
+		},
+	};
+	const inline = new InlineAi({ sessions, cwd: '.', start: async () => ({ env: {} }) });
+	await inline.warmWriting('agent');
+	const result = await inline.ask({ id: 'draft', agent: 'agent', mode: 'write', article, instruction: '写', options: { permission: 'edit', model: 'm2' } });
+	assert.equal(result.markdown, '完成');
+	assert.deepEqual(configured.slice(0, 2), [['permission', 'plan'], ['model', 'm2']]);
+	assert.ok(!configured.some(([, value]) => value === 'edit'));
+});
+
+test('cancel during startup does not submit a prompt, a duplicate id cannot hijack a run', async () => {
+	let closed = false;
+	let submitted = false;
+	const sessions = {
+		start: async ({ env }) => {
+			assert.equal(env.RETAINNOTE_READ_ONLY, '1');
+			return {
+				configOptions: [], prompt() { submitted = true; },
+				close() { closed = true; },
+			};
+		},
+	};
+	const inline = new InlineAi({ sessions, cwd: '.', start: async () => ({ env: {} }) });
+	const asked = { id: 'pending', agent: 'claude', mode: 'write', article, instruction: '写' };
+	const first = inline.ask(asked);
+	const duplicate = inline.ask(asked);
+	inline.cancel(asked.id);
+	await assert.rejects(first, /已停止/u);
+	await assert.rejects(duplicate, /已在进行中/u);
+	assert.ok(closed);
+	assert.equal(submitted, false);
+});
+
 test('once: asked in a session of its own that only reads, closed after; what it said, its thinking left out', async (t) => {
 	const cwd = await mkdtemp(join(tmpdir(), 'inline-ai-once-'));
 	const sessions = new AgentSessions({ binFolder: join(cwd, 'none'), env: process.env });
 	t.after(async () => {
 		sessions.closeAll();
-		await rm(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+		await rm(cwd, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 	});
 	const envs = [];
 	const inline = new InlineAi({

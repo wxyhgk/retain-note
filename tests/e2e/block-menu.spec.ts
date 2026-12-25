@@ -38,7 +38,7 @@ test('the drag handle opens the block menu; an entry turns the block into anothe
 	await expect(saveStatus(page)).toHaveText('未保存');
 	await page.keyboard.press('ControlOrMeta+s');
 	await expect(saveStatus(page)).toHaveText('已保存');
-	expect(savedMarkdown()).toMatch(/\n## 结尾段落。\n$/u);
+	expect(savedMarkdown().replaceAll('\r\n', '\n')).toMatch(/\n## 结尾段落。\n$/u);
 });
 
 test('the keyboard works the menu, and a second click on the handle closes it', async ({ page }) => {
@@ -81,7 +81,7 @@ test('the menu moves a block, tells each action’s key, and turns a block into 
 	await page.keyboard.press('ControlOrMeta+s');
 	await expect(saveStatus(page)).toHaveText('已保存');
 	// Moved above the XYZ block, which was the block before it.
-	expect(savedMarkdown()).toContain('> [!TIP]\n> 结尾段落。\n\n```xyz');
+	expect(savedMarkdown().replaceAll('\r\n', '\n')).toContain('> [!TIP]\n> 结尾段落。\n\n```xyz');
 });
 
 test('「转换成」 in the toolbar over selected text opens the block’s menu below it', async ({ page }) => {
@@ -110,7 +110,7 @@ test('清除格式 in the toolbar takes bold, italic, strikethrough and code off
 	await expect(line.locator('strong, em, del, code')).toHaveCount(0);
 	await page.keyboard.press('ControlOrMeta+s');
 	await expect(saveStatus(page)).toHaveText('已保存');
-	expect(savedMarkdown()).toContain('\n粗 斜 删 码 [链](https://example.com)\n');
+	expect(savedMarkdown().replaceAll('\r\n', '\n')).toContain('\n粗 斜 删 码 [链](https://example.com)\n');
 });
 
 test('several blocks selected turn together into one list', async ({ page }) => {
@@ -128,7 +128,7 @@ test('several blocks selected turn together into one list', async ({ page }) => 
 	await expect(editor(page).locator('ul').last().locator('li')).toHaveCount(3);
 	await page.keyboard.press('ControlOrMeta+s');
 	await expect(saveStatus(page)).toHaveText('已保存');
-	expect(savedMarkdown()).toMatch(/\n([-*]) 第一点\n\1 第二点\n\1 第三点\s*$/u);
+	expect(savedMarkdown().replaceAll('\r\n', '\n')).toMatch(/\n([-*]) 第一点\n\1 第二点\n\1 第三点\s*$/u);
 });
 
 test('in a list, the block menu turns only the item it is for', async ({ page }) => {
@@ -139,5 +139,5 @@ test('in a list, the block menu turns only the item it is for', async ({ page })
 	await expect(editor(page).locator('h3', { hasText: '乙' })).toBeVisible();
 	await page.keyboard.press('ControlOrMeta+s');
 	await expect(saveStatus(page)).toHaveText('已保存');
-	expect(savedMarkdown()).toMatch(/\n- 甲\n\n### 乙\n\n- 丙\n$/u);
+	expect(savedMarkdown().replaceAll('\r\n', '\n')).toMatch(/\n- 甲\n\n### 乙\n\n- 丙\n$/u);
 });
