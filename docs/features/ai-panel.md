@@ -39,6 +39,8 @@
 - **测试**：`tests/e2e/chat-page.spec.ts`
 
 ### 顶栏
+- 对话标题旁能看到空闲、运行、等你批准或回答、失败、完成等状态。主动停止显示「已停止」。工作区左上角有待处理请求时显示带数量的收件箱，先列批准请求，再列提问，同类按最近活动时间从早到晚排。点击打开原会话，在原卡片核对和回答。
+- **代码和测试** `src/retainnote/ai/panel/AiToolbar.tsx`、`src/retainnote/shell/Sidebar.tsx`、`tests/chat-status.test.ts`、`tests/e2e/workbench-chat.spec.ts`。
 - 整页问答的顶栏显示当前 AI、服务和运行状态。鼠标停留可查看对话名。侧栏和独立窗口保留标题，群聊显示轮次与当前发言者。右侧可看上下文用量、打开历史、新建对话或在「更多」里整理笔记和调整设置。整页时「显示方式」在「更多」里。
 - **代码**：`src/retainnote/ai/panel/AiPanel.tsx`（`Toolbar`、`Title`、`Actions`、`Usage`）、`src/retainnote/ai/panel/composer.css`（照 OpenChamber 的 `layout/Header.tsx`、`HeaderContextUsage.tsx`）
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/chat-page.spec.ts`

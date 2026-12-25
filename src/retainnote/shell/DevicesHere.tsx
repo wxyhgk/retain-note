@@ -50,7 +50,7 @@ export function DevicesHere() {
 					>
 						<span className="relative flex-none">
 							<Icon aria-hidden className="size-3.5" />
-							<span aria-hidden className={cn('absolute -right-0.5 -bottom-0.5 size-[6px] rounded-full ring-2 ring-(--retainnote-sidebar)', page.active ? 'bg-emerald-500' : 'bg-muted-foreground/50')} />
+							<span aria-hidden className={cn('absolute -right-0.5 -bottom-0.5 size-[6px] rounded-full ring-2 ring-(--retainnote-sidebar)', page.active ? 'bg-(--success)' : 'bg-muted-foreground/50')} />
 						</span>
 						<span className="flex-none font-medium text-foreground" data-device-name>
 							{whoOf(page)}

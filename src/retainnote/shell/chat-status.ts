@@ -11,6 +11,14 @@ import type { Conversation } from '@blog/agent-protocol/conversation.ts';
 export type ChatStatus = 'approval' | 'input' | 'working' | 'failed' | 'unseen' | null;
 export type FolderDot = 'attention' | 'failed' | 'unseen' | 'working' | null;
 
+/** Include delegated conversations as separate requests. The server supplies last
+ * activity, not an approval timestamp or risk score. Never infer either. */
+export function pendingRequests(chats: readonly Conversation[]) {
+	return chats.filter(chat => chat.state === 'running' && (chat.waiting === 'permission' || chat.waiting === 'question'))
+		.sort((a, b) => Number(b.waiting === 'permission') - Number(a.waiting === 'permission')
+			|| a.updated.localeCompare(b.updated) || a.id.localeCompare(b.id));
+}
+
 /** When its last turn ended (ms), when it is known. */
 const endedAt = (chat: Conversation): number | null => chat.lastTurn?.endedAt ?? null;
 

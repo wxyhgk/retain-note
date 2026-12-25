@@ -339,7 +339,7 @@ html[data-theme='dark'] {
 .ai-composer-bar button:focus-visible { outline: 1px solid rgb(var(--gray)); outline-offset: -1px; }
 .ai-composer-start button svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); }
 .ai-draft-stash { position: relative; }
-.ai-draft-stash > span { position: absolute; top: -3px; right: -4px; min-width: 13px; padding-inline: 2px; border-radius: 8px; background: rgb(var(--black)); color: var(--surface-raised); font-size: 10px; line-height: 13px; }
+.ai-draft-stash > span { position: absolute; top: -3px; right: -4px; min-width: var(--retainnote-icon-md); padding-inline: var(--retainnote-sp-2); border-radius: var(--retainnote-radius-pill); background: var(--accent); color: var(--on-accent); font-size: var(--retainnote-fs-caption); line-height: var(--retainnote-icon-md); }
 .ai-stash-panel { z-index: 60; display: flex; flex-direction: column; gap: var(--retainnote-sp-8); width: min(315px, var(--radix-popover-content-available-width)); max-height: min(380px, var(--radix-popover-content-available-height)); padding: var(--retainnote-sp-12); border-radius: var(--retainnote-radius-lg); background: var(--surface-raised); color: rgb(var(--black)); box-shadow: var(--retainnote-shadow-pop); font-size: 13px; }
 .ai-stash-panel header, .ai-stash-panel li { display: flex; align-items: center; justify-content: space-between; gap: var(--retainnote-sp-6); }
 .ai-stash-panel p { margin: 0; font-size: 12px; color: rgb(var(--gray-dark)); }
@@ -619,7 +619,7 @@ html[data-theme='dark'] .ai-dock .oc-button.is-outline { background: transparent
 .ai-welcome-idea svg:last-child { opacity: .45; }
 .ai-welcome-idea[data-source] { background: transparent; border-color: var(--retainnote-line); }
 .ai-welcome-idea[data-source]:is(:hover,:focus-visible) { color: rgb(var(--black)); background: var(--retainnote-hover); border-color: transparent; }
-.ai-welcome-title { letter-spacing: -.032em; }
+.ai-welcome-title { letter-spacing: normal; }
 .ai-welcome-hero .ai-mascot { width: 74px; }
 .ai-welcome .ai-welcome-agents { gap: 5px; }
 .ai-welcome-idea:is(:hover, :focus-visible) { background: var(--retainnote-hover); border-color: var(--retainnote-line-strong); }
@@ -762,7 +762,7 @@ html[data-theme='dark'] .ai-dock .oc-button.is-outline { background: transparent
 .ai-excerpt-preview header button { padding: 5px 6px; border-radius: var(--retainnote-radius-sm); cursor: pointer; }
 .ai-excerpt-preview header button:hover { color: rgb(var(--black)); background: var(--retainnote-hover); }
 .ai-excerpt-reading { padding: 10px 6px; overflow-wrap: anywhere; }
-.ai-excerpt-reading strong { display: block; font-size: 17px; letter-spacing: -.02em; line-height: 1.45; }
+.ai-excerpt-reading strong { display: block; font-size: var(--retainnote-fs-title); letter-spacing: normal; line-height: 1.45; }
 .ai-excerpt-reading small { margin-top: 5px; }
 .ai-excerpt-body {
 	margin-top: 10px;

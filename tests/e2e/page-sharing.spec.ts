@@ -121,6 +121,11 @@ test('owner and guest edit, discuss a selection, change permissions, revoke acce
 	await page.screenshot({ path: info.outputPath('invite.png') });
 	await page.getByRole('button', { name: /进入协作编辑/u }).click();
 	const guest = await join(browser, url, '云舟', errors);
+	for (const colorScheme of ['dark', 'light'] as const) {
+		await guest.emulateMedia({ colorScheme });
+		await expect(guest.locator('.rn-live')).toHaveCSS('color-scheme', colorScheme);
+		await expect(field(guest)).toContainText('一路向北');
+	}
 	guest.setDefaultTimeout(8000);
 	await expect(page.locator('.rn-avatar')).toHaveCount(2);
 	await field(guest).click();

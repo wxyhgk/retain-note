@@ -10,6 +10,7 @@ import { Invites } from './Invites';
 import { Discussion, type Draft } from './Discussion';
 import { Activity, Avatar, Members } from './Members';
 import { Reading } from './Reading';
+import { SkeletonLines } from '../ui/SkeletonLines';
 import { roles, writable } from './types';
 import type { PageChannel } from './channel';
 import './sharing.css';
@@ -100,7 +101,8 @@ export function LivePage({ channel, exit }: { channel: PageChannel; exit?: () =>
 
 	if (compact || !view) return <div className="rn-live rn-center">
 		<div className="rn-card">
-			<div className="rn-line rn-split"><h2>{view ? t('共享「{title}」', { title: info.title }) : status}</h2>{close}</div>
+			<div className="rn-line rn-split" aria-live="polite"><h2>{view ? t('共享「{title}」', { title: info.title }) : status}</h2>{close}</div>
+			{!view && !info.error && <SkeletonLines />}
 			{warning}
 			{view && <>
 				<Invites channel={channel} info={info} />

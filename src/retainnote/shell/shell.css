@@ -10,6 +10,7 @@
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tw-animate-css';
 @import './workbench-nav.css';
+@import './dialogs/finder.css';
 
 @source './';
 @source '../ui';

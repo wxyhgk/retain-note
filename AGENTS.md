@@ -5,6 +5,7 @@ RetainPDF 仓库的前端目录，2026-11-06 带着那边的历史拿回这里�
 笔记不在这里，在 `.retainnote-local.json` 指向的笔记文件夹里（见 [README](README.md)）。
 
 - **改代码**：先读 [`docs/development.md`](docs/development.md)：目录、怎么接、测试怎么跑。
+- **改前端**：读 [`DESIGN.md`](DESIGN.md)，复用设计变量和基础组件。检查明暗主题、键盘焦点、窄屏、减少动态效果和加载、空、失败状态。运行 `npm run lint:ui`，不要为新组件添加旧颜色例外。
 - **提新功能、借鉴别的项目之前**：先查 [`docs/features/`](docs/features/README.md)，已经有的别当成缺的；加了或删了功能顺手改它。
 - **做完一件事**：在 [`docs/devlog/`](docs/devlog/README.md) 当月 CSV 补一行（`npm run devlog -- add …`）：为什么、验了什么、留了什么；现状别在那儿重复写。
 - **解决问题后**，按 [`docs/dev/`](docs/dev/README.md) 的格式写 `YYYY-MM-DD-问题.md`，记下复现步骤、原因、修复和验证。同一问题后续有新证据就更新原文。

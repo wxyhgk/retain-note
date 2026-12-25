@@ -7,7 +7,7 @@ import type { PageChannel } from './channel';
 type Props = { channel: PageChannel; info: Connection };
 export function Avatar({ member }: { member: Member }) {
 	const ink = color(member.id);
-	return <span className="rn-avatar" title={member.name + ' · ' + roles[member.role]} style={{ color: ink, background: ink + '1c' }}>
+	return <span className="rn-avatar" title={member.name + ' · ' + roles[member.role]} style={{ color: ink, background: `color-mix(in srgb, ${ink} 12%, transparent)` }}>
 		{Array.from(member.name)[0]}
 	</span>;
 }
