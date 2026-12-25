@@ -121,3 +121,4 @@ date,area,summary,why,change,commits,verify,status,next
 2026-12-25,desktop/AI欢迎页,清理 Lottie 和 xTB 构建提示，修复换一批点击失效,表达式引擎对关键帧动画多余，xTB 的静态导入抵消了按需加载，欢迎页刷新按钮会在按下和松开之间移位,Mascot、Welcome、xtb/view 和隔离浏览器测试,7fded8c4;9fea15a1,生产含 SSR 构建无两类告警，类型检查及 110 项单测通过，9 项浏览器测试验证动画、刷新和已保存的 xTB 结果,done,
 2026-12-25,compute/日志解析,识别 CRLF 和 LF 的 Gaussian 多行任务,计算模块回归发现 Windows 上有 7 个样例漏读任务行,gaussian.mjs 和 qc.test.ts,6a8e9370,原 7 个样例和新增双换行测试通过,done,
 2026-12-25,ai-panel/写作与引用,行内写作和引用预览改用编辑器的黑白灰,紫色选项和整行确认按钮比笔记更突出，切换深色时也没有跟随主题,删除写作专用紫色，恢复侧栏发送按钮样式，合并引用预览底部两项操作,61b5464a,类型检查通过，84 项单测和 21 项隔离浏览器测试通过，核对两种主题实拍与窄侧栏操作,done,已在 Windows Chrome 验证，其他平台未实测
+2026-12-25,repo,统一使用 GitHub 作为推送目标,发布副本与主工作区跟踪不同的远程，本地状态和实际发布进度不一致,更新本地 origin、推送约定和排查记录,,GitHub 分支和发布标签一致，切换后 main 与 origin/main 差异为零，独立 worktree 共用推送地址,done,本机命令行缺少非交互凭据，推送时可沿用已登录的 GitHub Desktop
