@@ -29,6 +29,9 @@ test('binary metadata requires HTTPS archives, safe command paths and valid opti
 	assert.equal(binaryDistribution({ ...base, sha256: 'bad' }), null);
 });
 
+// Windows has no POSIX execute bit. Exercise the Windows cache rules on that filesystem.
+const fixturePlatform = process.platform === 'win32' ? platformId() : 'darwin-aarch64';
+
 test('installs a verified ZIP into the versioned cache and reuses it without another download', async (t) => {
 	const root = await mkdtemp(join(tmpdir(), 'retainnote-acp-installer-'));
 	t.after(() => rm(root, { recursive: true, force: true }));
@@ -40,12 +43,12 @@ test('installs a verified ZIP into the versioned cache and reuses it without ano
 		run: async () => { throw new Error('ZIP extraction uses JSZip'); },
 	});
 	const entry = { id: 'fixture-agent', version: '1.2.3', distributions: { binary: {
-		'darwin-aarch64': { archive: 'https://example.org/agent.zip', command: './bin/agent', sha256, args: ['acp'] },
+		[fixturePlatform]: { archive: 'https://example.org/agent.zip', command: './bin/agent', sha256, args: ['acp'] },
 	} } };
-	const command = await installer.install(entry, 'darwin-aarch64');
+	const command = await installer.install(entry, fixturePlatform);
 	assert.equal(await readFile(command, 'utf8'), '#!/bin/sh\nprintf ready\n');
-	assert.ok((await stat(command)).mode & 0o100);
-	assert.equal(await installer.install(entry, 'darwin-aarch64'), command);
+	if (process.platform !== 'win32') assert.ok((await stat(command)).mode & 0o100);
+	assert.equal(await installer.install(entry, fixturePlatform), command);
 	assert.equal(downloads, 1);
 });
 
@@ -65,14 +68,14 @@ test('reinstalls when the archive manifest changes and reuses a matching manifes
 		run: async () => { throw new Error('ZIP extraction uses JSZip'); },
 	});
 	const entry = (archive, sha256) => ({ id: 'fixture-agent', version: '1.2.3', distributions: { binary: {
-		'darwin-aarch64': { archive, command: './bin/agent', sha256, args: [] },
+		[fixturePlatform]: { archive, command: './bin/agent', sha256, args: [] },
 	} } });
-	const command = await installer.install(entry('https://example.org/old.zip', oldHash), 'darwin-aarch64');
+	const command = await installer.install(entry('https://example.org/old.zip', oldHash), fixturePlatform);
 	assert.match(await readFile(command, 'utf8'), /old/u);
-	await installer.install(entry('https://example.org/old.zip', oldHash), 'darwin-aarch64');
+	await installer.install(entry('https://example.org/old.zip', oldHash), fixturePlatform);
 	assert.equal(downloads, 1);
 
-	await installer.install(entry('https://example.org/new.zip', newHash), 'darwin-aarch64');
+	await installer.install(entry('https://example.org/new.zip', newHash), fixturePlatform);
 	assert.match(await readFile(command, 'utf8'), /new/u);
 	assert.equal(downloads, 2);
 });
@@ -88,21 +91,21 @@ test('reinstalls when cached command files are missing or no longer executable',
 		run: async () => { throw new Error('ZIP extraction uses JSZip'); },
 	});
 	const entry = { id: 'fixture-agent', version: '1.2.3', distributions: { binary: {
-		'darwin-aarch64': { archive: 'https://example.org/agent.zip', command: './bin/agent', sha256, args: [] },
+		[fixturePlatform]: { archive: 'https://example.org/agent.zip', command: './bin/agent', sha256, args: [] },
 	} } };
-	const command = await installer.install(entry, 'darwin-aarch64');
+	const command = await installer.install(entry, fixturePlatform);
 	await rm(command);
-	assert.equal(await installer.install(entry, 'darwin-aarch64'), command);
+	assert.equal(await installer.install(entry, fixturePlatform), command);
 	assert.equal(downloads, 2);
 	await chmod(command, 0o600);
-	await installer.install(entry, 'darwin-aarch64');
-	assert.equal(downloads, 3);
+	await installer.install(entry, fixturePlatform);
+	assert.equal(downloads, process.platform === 'win32' ? 2 : 3);
 	await rm(command);
 	const external = join(root, 'external-agent');
 	await writeFile(external, '#!/bin/sh\nprintf external\n', { mode: 0o700 });
 	await symlink(external, command);
-	await installer.install(entry, 'darwin-aarch64');
-	assert.equal(downloads, 4);
+	await installer.install(entry, fixturePlatform);
+	assert.equal(downloads, process.platform === 'win32' ? 3 : 4);
 	assert.match(await readFile(external, 'utf8'), /external/u);
 });
 
@@ -121,13 +124,13 @@ test('serializes concurrent installs of the same agent version across installer 
 		run: async () => { throw new Error('ZIP extraction uses JSZip'); },
 	};
 	const entry = { id: 'fixture-agent', version: '1.2.3', distributions: { binary: {
-		'darwin-aarch64': { archive: 'https://example.org/agent.zip', command: './bin/agent', sha256, args: [] },
+		[fixturePlatform]: { archive: 'https://example.org/agent.zip', command: './bin/agent', sha256, args: [] },
 	} } };
 	const first = new AcpAgentInstaller(root, options);
 	const second = new AcpAgentInstaller(root, options);
 	const commands = await Promise.all([
-		first.install(entry, 'darwin-aarch64'),
-		second.install(entry, 'darwin-aarch64'),
+		first.install(entry, fixturePlatform),
+		second.install(entry, fixturePlatform),
 	]);
 	assert.deepEqual(commands, [join(root, 'fixture-agent', '1.2.3', 'bin', 'agent'), join(root, 'fixture-agent', '1.2.3', 'bin', 'agent')]);
 	assert.equal(downloads, 1);
@@ -142,7 +145,7 @@ test('rejects ZIP traversal and symbolic links before writing outside the cache'
 		const sha256 = createHash('sha256').update(bytes).digest('hex');
 		const installer = new AcpAgentInstaller(root, { fetchImpl: async () => new Response(bytes) });
 		await assert.rejects(installer.install({ id: `fixture-${mode}`, version: '1.0.0', distributions: { binary: {
-			'darwin-aarch64': { archive: 'https://example.org/agent.zip', command: './agent', sha256, args: [] },
-		} } }, 'darwin-aarch64'));
+			[fixturePlatform]: { archive: 'https://example.org/agent.zip', command: './agent', sha256, args: [] },
+		} } }, fixturePlatform));
 	}
 });

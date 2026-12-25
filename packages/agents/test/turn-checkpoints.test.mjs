@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { ChildProcess, execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { lstat, mkdir, mkdtemp, readFile, rm, symlink, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -7,6 +7,30 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import { TurnCheckpoints } from '../turn-checkpoints.mjs';
+
+test('every Git invocation is hidden, including init and config in a brand-new chat workspace', async (t) => {
+	const root = await mkdtemp(join(tmpdir(), 'turn-windows-'));
+	t.after(() => rm(root, { recursive: true, force: true, maxRetries: 5 }));
+	const cwd = join(root, 'workspace');
+	await mkdir(cwd);
+	const calls = [];
+	const spawn = ChildProcess.prototype.spawn;
+	t.mock.method(ChildProcess.prototype, 'spawn', function (options) {
+		if (options.file === 'git') {
+			calls.push({ args: options.args, hidden: options.windowsHide });
+			options.windowsHide = true; // Even a regressed test must not pop up a console on Windows.
+		}
+		return spawn.call(this, options);
+	});
+	const checkpoints = new TurnCheckpoints(cwd, join(root, 'cache'));
+	const before = await checkpoints.take();
+	await writeFile(join(cwd, 'draft.md'), 'body');
+	const after = await checkpoints.take();
+	await checkpoints.changes(before, after);
+	assert.ok(calls.some(call => call.args.includes('init')));
+	assert.ok(calls.some(call => call.args.includes('config')));
+	assert.deepEqual(calls.filter(call => !call.hidden).map(call => call.args.slice(3)), []);
+});
 
 test('a turn’s changes: listed with their lines, looked at, put back; a picture changed said so, one made taken away; the RetainNote’s own copies left out', async (t) => {
 	const root = await mkdtemp(join(tmpdir(), 'turn-checkpoint-'));
