@@ -119,6 +119,7 @@ RetainNote 的界面、提示和服务器返回给界面的话，都已经交给
 | `npm run test:unit` | 单元测试（`tests/`、`packages/*/test/`、`plugins/*/test/`） |
 | `npm run test:server` | RetainNote 后端的测试 |
 | `npm run test:ai-capabilities` | AI 能力基线回归，含后端、Chromium 和 WebKit，输出机器可读报告 |
+| `npm run test:ai-notes` | [AI 操作笔记验收](testing-ai-notes.md)。运行接口和浏览器回归，加 `-- full` 验证真实 OpenCode 通过本地模拟模型调用笔记命令 |
 | `npm run test:terminal` | 终端后台程序的测试（Rust） |
 | `npm run test:hot` | 模块更新回归。设置 `E2E_ISOLATED=1` 同时跑生产页面和 Agent 的交接测试 |
 | `npm run retainnote -- <命令>` | 页面操作的命令行（见 docs/ai-tools.md） |

@@ -412,6 +412,42 @@ const app = agent({ name: 'fake' })
 			await words('agent_message_chunk', told);
 			return { stopReason: 'end_turn' };
 		}
+		// Only the decision is scripted. Discover and read via the conversation's MCP and write via the real CLI.
+		if (said.startsWith('校对海湾观测记录')) {
+			try {
+				const answer = await withMcp(async (call) => {
+					if (!process.env.RETAINNOTE_BLOG_DIR || call.tools.some(tool => tool.name === 'edit_page')) throw Error('需要隔离笔记和只读 MCP');
+					const found = (await call('search_pages', { query: 'bay-qa-314' })).structuredContent.items;
+					if (found.length !== 1 || found[0].slug !== 'bay-qa-target') throw Error('无法唯一定位测试笔记');
+					const { slug } = found[0];
+					const read = async () => (await call('read_page', { slug })).structuredContent.source;
+					const before = await read();
+					const conflict = said.startsWith('校对海湾观测记录，模拟原文过期');
+					const edits = [
+						{ old: '计划周三复核', new: '计划周四复核' },
+						{ old: conflict ? '记录为旧值' : '记录为 13 条', new: '记录为 17 条' },
+					];
+					if (!before.includes(edits[0].old)) throw Error('原文不匹配');
+					const { execFile } = await import('node:child_process');
+					const cli = fileURLToPath(new URL('../../../bin/retainnote.mjs', import.meta.url));
+					const result = await new Promise(resolve => execFile(process.execPath,
+						[cli, 'edit-page', '--slug', slug, '--edits', JSON.stringify(edits)],
+						{ encoding: 'utf8', env: { ...process.env, FORCE_COLOR: undefined }, windowsHide: true, timeout: 15000 },
+						(error, stdout, stderr) => resolve({ error, stdout, stderr })));
+					const after = await read();
+					if (result.error) {
+						if (conflict && after === before && /正文里没有这段/u.test(JSON.parse(result.stderr).error)) return '第二处原文已过期，整批未写入。';
+						throw result.error;
+					}
+					if (conflict || JSON.parse(result.stdout).changed !== 2 || !edits.every(edit => after.includes(edit.new))) throw Error('回读校验失败');
+					return '已通过搜索定位目标页，回读确认两处修改。';
+				});
+				await words('agent_message_chunk', answer);
+			} catch (error) {
+				await words('agent_message_chunk', '校对失败：' + error.message);
+			}
+			return { stopReason: 'end_turn' };
+		}
 		// 整理成笔记: the note made as it was told, by the `retainnote` command (the panel's RetainNote MCP only reads; an
 		// AI's conversation works in its own empty folder, not in blog/), under the page it was told, the conversation it
 		// was given counted. This repository's command, and only into a browser test's notes (RETAINNOTE_BLOG_DIR): a test
