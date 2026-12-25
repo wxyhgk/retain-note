@@ -54,6 +54,8 @@ npx tsc --noEmit -p .         # 类型检查
 
 ## 文档
 
+- [在服务器上部署多人共享](docs/public-sharing.md) · 公网 IP、HTTPS、端口映射和 Nginx 反向代理
+
 - [RetainNote 怎么用](docs/retainnote.md)
 - [开发和测试](docs/development.md)：目录结构、怎么跑测试、各部分怎么接起来
 - [问题排查记录](docs/dev/README.md) 按日期和症状查找复现步骤、修复与回归测试。

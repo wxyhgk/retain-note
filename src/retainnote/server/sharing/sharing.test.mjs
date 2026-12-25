@@ -5,16 +5,19 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, mkdir, rm, rename, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createServer } from 'node:http';
+import { createServer, get as httpGet } from 'node:http';
 import { get } from 'node:https';
 import { WebSocket } from 'ws';
 import { ChangeSet } from '@codemirror/state';
 import { ArticleRepository } from '../articles/article-repository.mjs';
 import { ArticleHistory } from '../articles/article-history.mjs';
 import { ShareHub } from './hub.mjs';
+import { publicConfig, publicTarget, publicUrl } from './public-endpoint.mjs';
+import { acceptsGuest } from './network.mjs';
+import { localCertificate } from '../remote/certificate.mjs';
 
 const prefix = '\uFEFF---\r\ntitle: 共同笔记\r\ntags: [私密信息]\r\n---\r\n';
-async function setup(t) {
+async function setup(t, env = {}) {
 	const root = await mkdtemp(join(tmpdir(), 'rn-share-'));
 	const articles = new ArticleRepository(root);
 	const history = new ArticleHistory(root);
@@ -25,7 +28,7 @@ async function setup(t) {
 	await mkdir(join(root, 'note'));
 	const path = join(root, 'note', 'index.md');
 	await writeFile(path, prefix + '一二三\r\n');
-	const create = () => new ShareHub({ folder, client, articles, history, localOnly: true });
+	const create = (options = env) => new ShareHub({ folder, client, articles, history, localOnly: true, config: publicConfig(options) });
 	const hub = create();
 	const server = createServer();
 	server.on('upgrade', (...args) => hub.upgrade(...args));
@@ -40,10 +43,10 @@ async function setup(t) {
 	return { hub, create, articles, history, path, root, url };
 }
 
-async function open(url, invite = {}, fields = {}) {
+async function open(url, invite = {}, fields = {}, options = {}) {
 	const local = url.startsWith('http:');
 	const ws = new WebSocket(url.replace(/^http/u, 'ws') + (local ? '/api/retainnote/page-share' : 'socket'), {
-		origin: new URL(url).origin, rejectUnauthorized: false,
+		origin: new URL(url).origin, rejectUnauthorized: false, ...options,
 	});
 	const packets = [];
 	ws.on('message', raw => packets.push(JSON.parse(raw.toString())));
@@ -224,4 +227,191 @@ test('a guest may not introduce page properties or edit a different page through
 	await guest.next('updates');
 	assert.equal((await articles.snapshot('note')).source, '新正文');
 	assert.equal((await articles.snapshot('another')).source, '邻页');
+});
+
+const advertised = 'https://203.0.113.27:8443/';
+const createPublic = (owner, publicUrl = advertised) => owner.send('access', {
+	action: 'create', role: 'edit', label: '外部', scope: 'public', duration: 24, publicUrl,
+});
+const publicRoom = owner => owner.next('room', x => x.links.some(link => link.publicUrl));
+function route(hub) {
+	const gateway = hub.publicListener;
+	const url = new URL(gateway.target.url);
+	const proxy = gateway.target.mode === 'proxy';
+	const port = gateway.server.address().port;
+	assert.equal(gateway.server.address().address, '127.0.0.1');
+	return {
+		root: (proxy ? 'http://' : 'https://') + '127.0.0.1:' + port + '/',
+		headers: { Host: url.host, ...(proxy ? { 'X-Forwarded-Proto': 'https' } : {}) },
+		origin: url.origin, proxy,
+	};
+}
+function visitor(hub, token, overrides = {}) {
+	const { root, origin, headers } = route(hub);
+	return open(root.replace(/^http/u, 'ws'), { token }, {}, { origin, headers, ...overrides });
+}
+function request(hub, path, overrides = {}) {
+	const { root, proxy, headers } = route(hub);
+	return new Promise((resolve, reject) => (proxy ? httpGet : get)(root + path, {
+		rejectUnauthorized: false, headers, ...overrides,
+	}, res => {
+		res.resume();
+		resolve({ status: res.statusCode, csp: res.headers['content-security-policy'], cert: res.socket.getPeerCertificate?.() });
+	}).on('error', reject));
+}
+
+test('external origins are unambiguous and cannot include credentials, insecure schemes or hidden paths', () => {
+	assert.equal(publicUrl('203.0.113.27'), 'https://203.0.113.27:4345/');
+	assert.equal(publicUrl('203.0.113.27:8443'), advertised);
+	assert.equal(publicUrl('SHARE.example.test:443'), 'https://share.example.test/');
+	assert.equal(publicUrl('https://share.example.test'), 'https://share.example.test/');
+	assert.equal(publicUrl('[2001:db8::10]:8080'), 'https://[2001:db8::10]:8080/');
+	assert.equal(publicUrl('2001:db8::10'), 'https://[2001:db8::10]:4345/');
+	for (const input of ['', 'http://example.test', 'localhost', '127.0.0.1', '::1', '[::ffff:127.0.0.1]',
+		'192.168.1.4', '10.2.1.3', '100.64.1.1', '0.0.0.0', '169.254.1.1', '203.0.113.5:0',
+		'example.test:66000', 'https://user@example.test', 'example.test/#secret', 'https://example.test/a/..',
+		'example.test?x', 'example.test//', 'example.test\\other', '0x08080808', '203.0.113.27\r\nX: 1']) {
+		assert.throws(() => publicUrl(input), /HTTPS/u, input);
+	}
+	for (const env of [
+		{ RETAINNOTE_SHARE_PUBLIC_URL: 'http://share.example.test' }, { RETAINNOTE_SHARE_PUBLIC_MODE: 'proxy' },
+		{ RETAINNOTE_SHARE_PUBLIC_MODE: 'unexpected' }, { RETAINNOTE_SHARE_TLS_KEY: 'key' },
+		{ RETAINNOTE_SHARE_PUBLIC_PORT: '4321' }, { RETAINNOTE_SHARE_PUBLIC_PORT: '4344' },
+	]) assert.equal(publicConfig(env).mode, 'off');
+});
+
+test('LAN requests stay private and forwarded headers never turn a public connection into a private one', () => {
+	const target = publicTarget(publicConfig({ RETAINNOTE_SHARE_PUBLIC_PORT: '5445' }), '203.0.113.27:8443');
+	assert.equal(target.bind, '0.0.0.0');
+	assert.equal(target.port, 5445);
+	const req = { socket: { remoteAddress: '198.51.100.80', localPort: 4344 },
+		headers: { host: '192.168.1.50:4344', 'x-forwarded-for': '127.0.0.1', 'x-forwarded-host': '203.0.113.27:8443' } };
+	assert.equal(acceptsGuest(req, null, ['192.168.1.50']), false);
+	assert.equal(acceptsGuest(req, target), false);
+	req.headers.host = '203.0.113.27:8443';
+	assert.equal(acceptsGuest(req, target), true);
+	assert.equal(acceptsGuest(req, { ...target, mode: 'proxy' }), false);
+});
+
+test('public TLS, external port mapping, isolated tokens, revoke, independent listeners, and TLS renewal for a new IP', async t => {
+	const { url, hub } = await setup(t);
+	const owner = await open(url);
+	await owner.next('join');
+	const lan = await invite(owner, 'view');
+	assert.ok(!hub.publicListener);
+	createPublic(owner);
+	const info = await publicRoom(owner);
+	const link = info.links.find(item => item.publicUrl);
+	assert.equal(link.publicUrl, advertised);
+	assert.notEqual(info.fingerprint, info.publicShare.fingerprint);
+	const { status, cert, csp } = await request(hub, '');
+	assert.equal(status, 200);
+	assert.equal(cert.fingerprint256, info.publicShare.fingerprint);
+	assert.match(cert.subjectaltname, /IP Address:203\.0\.113\.27/u);
+	assert.match(csp, /wss:\/\/203\.0\.113\.27:8443/u);
+	assert.equal((await request(hub, '', { headers: { Host: 'unexpected.test', 'X-Forwarded-Host': '203.0.113.27:8443' } })).status, 404);
+	assert.equal((await request(hub, 'api/retainnote/articles')).status, 404);
+	await assert.rejects(visitor(hub, link.token, { origin: 'https://other.test' }));
+	const wrongDoor = await visitor(hub, lan.token);
+	await wrongDoor.next('end');
+	const privateGuest = await open(lan.url, { token: link.token });
+	await privateGuest.next('end');
+	const guest = await visitor(hub, link.token);
+	assert.equal((await guest.next('join')).role, 'edit');
+	assert.ok(!('publicShare' in await guest.next('room')));
+	createPublic(owner, '203.0.113.28');
+	assert.match((await owner.next('error')).error, /已有其他公网地址/u);
+	owner.send('access', { action: 'revoke', id: link.id });
+	await guest.next('end');
+	await owner.next('room', x => !x.publicShare.activeUrl && x.links.length === 1);
+	assert.ok(!hub.publicListener && hub.listener);
+	const privateReader = await open(lan.url, { token: lan.token });
+	assert.equal((await privateReader.next('join')).role, 'view');
+	createPublic(owner, '203.0.113.28');
+	const other = await owner.next('room', x => x.publicShare.activeUrl === 'https://203.0.113.28:4345/');
+	assert.notEqual(other.publicShare.fingerprint, info.publicShare.fingerprint);
+	assert.match((await request(hub, '')).cert.subjectaltname, /IP Address:203\.0\.113\.28/u);
+});
+
+test('server reverse proxy accepts only the configured TLS authority on loopback and resumes without opening a LAN door', async t => {
+	const env = { RETAINNOTE_SHARE_PUBLIC_URL: 'https://share.example.test', RETAINNOTE_SHARE_PUBLIC_MODE: 'proxy' };
+	const { url, hub, create } = await setup(t, env);
+	const owner = await open(url);
+	await owner.next('join');
+	createPublic(owner);
+	assert.match((await owner.next('error')).error, /服务器指定/u);
+	assert.ok(!hub.publicListener);
+	createPublic(owner, '');
+	const info = await publicRoom(owner);
+	assert.equal(info.publicShare.mode, 'proxy');
+	assert.equal(info.publicShare.fingerprint, '');
+	assert.equal(info.publicShare.activeUrl, 'https://share.example.test/');
+	assert.ok(!hub.listener);
+	const { token } = info.links[0];
+	assert.equal((await request(hub, 'guest.js')).status, 200);
+	assert.equal((await request(hub, '', { headers: { Host: 'share.example.test' } })).status, 404);
+	assert.equal((await request(hub, '', { headers: { Host: 'localhost', 'X-Forwarded-Host': 'share.example.test', 'X-Forwarded-Proto': 'https' } })).status, 404);
+	await assert.rejects(visitor(hub, token, { headers: { Host: 'share.example.test', 'X-Forwarded-Proto': 'http' } }));
+	const guest = await visitor(hub, token);
+	await guest.next('join');
+	guest.send('edit', edit(0, 4, 1, '二'));
+	await guest.next('updates');
+	await hub.close();
+	for (const other of [{}, { ...env, RETAINNOTE_SHARE_PUBLIC_MODE: 'direct' }, { ...env, RETAINNOTE_SHARE_PUBLIC_URL: 'https://elsewhere.example.test' }]) {
+		const next = create(other);
+		await next.resume();
+		assert.ok(!next.publicListener && !next.listener);
+		await next.close();
+	}
+	const next = create();
+	try {
+		await next.resume();
+		const resumed = await visitor(next, token);
+		assert.equal((await resumed.next('join')).body, '一二二三\n');
+		next.rooms.get('note').data.links[0].expires = Date.now() - 1;
+		next.expire();
+		await resumed.next('end');
+		assert.ok(!next.publicListener);
+	} finally { await next.close(); }
+});
+
+test('public certificate files are checked for the exact address, values stay off the wire, bad certificates fail closed', async t => {
+	const { url, hub, root } = await setup(t);
+	const env = { RETAINNOTE_SHARE_PUBLIC_URL: advertised, RETAINNOTE_SHARE_TLS_CERT: join(root, 'chain.pem'), RETAINNOTE_SHARE_TLS_KEY: join(root, 'key.pem') };
+	hub.config = publicConfig(env);
+	const owner = await open(url);
+	await owner.next('join');
+	const pair = await localCertificate(['203.0.113.26'], 'Wrong address', 2);
+	await writeFile(env.RETAINNOTE_SHARE_TLS_CERT, pair.cert);
+	await writeFile(env.RETAINNOTE_SHARE_TLS_KEY, pair.key);
+	createPublic(owner);
+	assert.match((await owner.next('error')).error, /证书/u);
+	assert.ok(!hub.publicListener);
+	const valid = await localCertificate(['203.0.113.27'], 'Correct address', 2);
+	await writeFile(env.RETAINNOTE_SHARE_TLS_CERT, valid.cert);
+	await writeFile(env.RETAINNOTE_SHARE_TLS_KEY, valid.key);
+	createPublic(owner);
+	const info = await publicRoom(owner);
+	assert.equal(info.publicShare.customCert, true);
+	assert.equal(info.links.length, 1);
+	assert.doesNotMatch(JSON.stringify(info), /key\.pem|chain\.pem|PRIVATE KEY/u);
+	assert.equal((await request(hub, '')).cert.subject.CN, 'Correct address');
+});
+
+test('direct DNS and IPv6 addresses produce the appropriate certificate name and a disabled server still supports LAN links', async t => {
+	const { url, hub } = await setup(t, { RETAINNOTE_SHARE_PUBLIC_MODE: 'off' });
+	const owner = await open(url);
+	await owner.next('join');
+	createPublic(owner);
+	await owner.next('error');
+	assert.ok(!hub.publicListener);
+	await invite(owner, 'view');
+	hub.config = publicConfig({});
+	for (const [host, match] of [['https://share.example.test', /DNS:share\.example\.test/u], ['[2001:db8::10]', /IP Address:2001:DB8/iu]]) {
+		createPublic(owner, host);
+		const info = await publicRoom(owner);
+		assert.match((await request(hub, '')).cert.subjectaltname, match);
+		owner.send('access', { action: 'revoke', id: info.links.find(link => link.publicUrl).id });
+		await owner.next('room', x => !x.publicShare.activeUrl && x.links.length === 1);
+	}
 });

@@ -1,4 +1,8 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { createServer } from 'node:http';
+import { once } from 'node:events';
+import { connect } from 'node:net';
+import { renderSVG } from 'uqr';
 import { resetFixture, savedMarkdown, slug, writeArticle } from './retainnote';
 
 const button = (page: Page, name: string) => page.locator('.rn-live').getByRole('button', { name, exact: true });
@@ -29,6 +33,79 @@ async function join(browser: Browser, url: string, name: string, errors: string[
 	await expect(field(page)).toContainText('一路向北');
 	return page;
 }
+
+test('public IP invite uses its external port, QR and same-origin WSS while the test stays on loopback', async ({ page, browser }, info) => {
+	resetFixture();
+	writeArticle(slug, '---\ntitle: 公网协作\ndescription: 测试页面\n---\n一路向北\n');
+	await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+	const errors: string[] = [];
+	listen(page, errors);
+	await page.goto('/retainnote?article=' + slug);
+	await expect(page.locator('#save-status')).toHaveText('已载入');
+	await page.locator('#share-page').click();
+	await expect(button(page, '局域网')).toHaveAttribute('aria-pressed', 'true');
+	await button(page, '公网').click();
+	const host = '203.0.113.27:8443';
+	const address = page.getByLabel('公网访问地址');
+	await address.fill('http://example.test');
+	await button(page, '创建公网链接').click();
+	await expect(page.locator('.rn-live [role=alert]')).toContainText('HTTPS');
+	await expect(page.locator('.rn-link')).toHaveCount(0);
+	await address.fill(host);
+	await page.getByLabel('链接备注').fill('远程编辑');
+	await page.getByLabel('邀请权限').selectOption('edit');
+	await button(page, '创建公网链接').click();
+	await expect(address).toHaveValue('https://' + host + '/');
+	await button(page, '复制链接').click();
+	const url = await page.evaluate(() => navigator.clipboard.readText());
+	expect(url).toMatch(/^https:\/\/203\.0\.113\.27:8443\/#[-\w]{43}$/u);
+	await button(page, '二维码').click();
+	await expect(page.locator('.rn-qr')).toHaveAttribute('src', 'data:image/svg+xml,' + encodeURIComponent(renderSVG(url)));
+	await button(page, '二维码').click();
+	await page.screenshot({ path: info.outputPath('public-invite.png') });
+	const port = Number((await page.locator('.rn-public').innerText()).match(/TCP (\d+)/u)?.[1]);
+	// The guest listener uses an OS-assigned port, separate from the E2E server.
+	expect(port).toBeGreaterThan(0);
+	expect(port).not.toBe(4321);
+	// Map only this reserved test IP to the isolated TLS port. No DNS lookup or external socket.
+	const proxy = createServer((req, res) => res.writeHead(403).end());
+	proxy.on('connect', (req, socket, head) => {
+		if (req.url !== host) return socket.destroy();
+		const upstream = connect(port, '127.0.0.1', () => {
+			socket.write('HTTP/1.1 200 Connection Established\r\n\r\n');
+			if (head.length) upstream.write(head);
+			upstream.pipe(socket).pipe(upstream);
+		});
+		upstream.on('error', () => socket.destroy());
+		socket.on('error', () => upstream.destroy());
+		socket.on('close', () => upstream.destroy());
+	});
+	proxy.listen(0, '127.0.0.1');
+	await once(proxy, 'listening');
+	const bound = proxy.address();
+	if (!bound || typeof bound === 'string') throw new Error('Test proxy unavailable');
+	const guest = await browser.newPage({ ignoreHTTPSErrors: true, proxy: { server: 'http://127.0.0.1:' + bound.port } });
+	try {
+		listen(guest, errors);
+		await guest.goto(url);
+		await guest.getByLabel('显示名称').fill('远程访客');
+		await button(guest, '加入页面').click();
+		await expect(field(guest)).toContainText('一路向北');
+		expect(await guest.evaluate(async () => (await fetch('/api/retainnote/articles')).status)).toBe(404);
+		await field(guest).click();
+		await guest.keyboard.press('Control+Home');
+		await guest.keyboard.insertText('远程修改');
+		await expect.poll(savedMarkdown).toContain('远程修改一路向北');
+		page.once('dialog', dialog => dialog.accept());
+		await button(page, '撤销链接').click();
+		await expect(guest.getByText('已离开协作')).toBeVisible();
+		await expect(address).toBeEditable();
+		expect(errors).toEqual([]);
+	} finally {
+		await guest.close();
+		proxy.close();
+	}
+});
 
 test('owner and guest edit, discuss a selection, change permissions, revoke access and reopen the local note', async ({ page, browser }, info) => {
 	page.setDefaultTimeout(8000);
