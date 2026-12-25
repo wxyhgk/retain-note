@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { expect, test, type Locator, type Page, type Request } from '@playwright/test';
 
 import { openRetainNote, resetFixture, slug } from './retainnote.ts';
@@ -7,7 +8,8 @@ import { openRetainNote, resetFixture, slug } from './retainnote.ts';
 // it says back what it was told.
 
 const TITLE = 'RetainNote 测试夹具';
-const OPEN_LINE = `作者正开着的页面：《${TITLE}》，文件 ${slug}/index.md（没附上正文；作者说「当前」「这篇」「这个」时多半指它，需要时去读）`;
+const file = join(slug, 'index.md');
+const OPEN_LINE = `作者正开着的页面：《${TITLE}》，文件 ${file}（没附上正文；作者说「当前」「这篇」「这个」时多半指它，需要时去读）`;
 
 /** What is said, the context the request told, and what the AI says it was told. */
 async function say(page: Page, scope: Locator, text: string): Promise<{ context: { article?: string; open?: string }; told: string }> {
@@ -61,5 +63,5 @@ test('an AI asks which page is open: the control /pages/open, as the page last s
 	});
 	await expect.poll(async () => (await read()).slug).toBe(slug);
 	const open = await read();
-	expect(open).toMatchObject({ open: true, slug, title: TITLE, path: `${slug}/index.md`, selection: null });
+	expect(open).toMatchObject({ open: true, slug, title: TITLE, path: file, selection: null });
 });

@@ -31,12 +31,17 @@ async function shot(page: Page, scope: Locator, name: string): Promise<void> {
 
 /** What is said, and the request that told the AI it (its context: the article attached, if one was). */
 async function say(page: Page, scope: Locator, text: string): Promise<{ article?: string }> {
+	const replies = scope.locator('.ai-message');
+	const before = await replies.count();
 	const told = page.waitForRequest((request: Request) => request.method() === 'POST' && request.url().endsWith('/prompt'));
 	const input = scope.locator('.ai-input .ProseMirror');
 	await input.fill(text);
 	await input.press('Enter');
 	const body = JSON.parse((await told).postData() ?? '{}') as { context?: { article?: string } };
-	await expect(scope.locator('.ai-message').last()).toHaveText('结论是这样的。');
+	// All three replies have identical text. Wait for this turn to finish before sending the next.
+	await expect(replies).toHaveCount(before + 1);
+	await expect(replies.last()).toHaveText('结论是这样的。');
+	await expect(scope.locator('.ai-send')).not.toHaveAttribute('aria-label', '停下');
 	return body.context ?? {};
 }
 
@@ -79,6 +84,7 @@ test('in the side: the article open is only shown until its chip is clicked; att
 	await side.getByRole('button', { name: `不带上${TITLE}`, exact: true }).click();
 	await expectAttached(side, false);
 	expect((await say(page, side, '接着说 又不带了')).article).toBeUndefined();
+	await expect(side.locator('.ai-user-context .ai-page-chip')).toHaveCount(1);
 	await expect(side.locator('.ai-user-context')).toHaveCount(1);
 
 	// The paperclip, attached, is the same toggle: clicked, it leaves the article out.
