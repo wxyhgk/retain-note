@@ -4,6 +4,19 @@ import { delimiter, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import type { Readable } from 'node:stream';
 
+/** A second navigation on the same Electron WebContents can abort the first
+ * and report that cancellation to the second caller too. Keep startup loads
+ * in order while letting the server warm up independently of the window. */
+export function startupNavigation() {
+	let tail = Promise.resolve();
+	return (load: () => Promise<void>): Promise<void> => {
+		const done = tail.then(load);
+		// Preserve the current failure for its caller, but allow retry and recovery.
+		tail = done.catch(() => {});
+		return done;
+	};
+}
+
 export const READY_PREFIX = 'RetainNote: ';
 type ShellSpawner = (command: string, args: string[], options: SpawnOptions) => ChildProcess;
 

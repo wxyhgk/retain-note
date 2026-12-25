@@ -25,7 +25,7 @@ import { randomBytes } from 'node:crypto';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { appendFileSync, closeSync, createWriteStream, existsSync, mkdirSync, openSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { createCdpHttpBridge } from './cdp-http.js';
-import { fastEnvironment as makeFastEnvironment, readLoginPath, resolveNodeExecutable, waitForReadyLine } from './startup.js';
+import { fastEnvironment as makeFastEnvironment, readLoginPath, resolveNodeExecutable, startupNavigation, waitForReadyLine } from './startup.js';
 import type { Server } from 'node:http';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -498,11 +498,23 @@ function startPagePath(): string {
 	return join(app.getAppPath(), 'static', 'start.html');
 }
 
+const navigateMain = startupNavigation();
+
 function showStartPage(message: string, canRescue: boolean): void {
-	if (!retainnoteView || retainnoteView.webContents.isDestroyed()) return;
-	void retainnoteView.webContents.loadFile(startPagePath()).then(() =>
-		retainnoteView?.webContents.executeJavaScript('window.retainnoteStatus?.(' + JSON.stringify(message) + ',' + JSON.stringify(canRescue) + ')'),
-	);
+	const contents = retainnoteView?.webContents;
+	if (!contents || contents.isDestroyed()) return;
+	void navigateMain(async () => {
+		if (contents.isDestroyed()) return;
+		await contents.loadFile(startPagePath());
+		if (!contents.isDestroyed()) await contents.executeJavaScript('window.retainnoteStatus?.(' + JSON.stringify(message) + ',' + JSON.stringify(canRescue) + ')');
+	}).catch((error) => console.warn('RetainNote start page:', error));
+}
+
+function showWorkspace(url: URL): Promise<void> {
+	const contents = retainnoteView?.webContents;
+	return navigateMain(async () => {
+		if (contents && !contents.isDestroyed()) await contents.loadURL(url.href);
+	});
 }
 
 function readLock(repo: string): ServerLock | null {
@@ -655,7 +667,7 @@ async function startOrReuseOnce(): Promise<void> {
 		}
 		await firstWindow;
 		currentUrl = new URL(url.origin);
-		if (retainnoteView && !retainnoteView.webContents.isDestroyed()) await retainnoteView.webContents.loadURL(url.href);
+		await showWorkspace(url);
 	} catch (error) {
 		const message = error instanceof Error ? error.message : String(error);
 		await firstWindow;
@@ -743,7 +755,7 @@ async function rescue(): Promise<void> {
 			throw error;
 		}
 		currentUrl = new URL(url.origin);
-		if (retainnoteView && !retainnoteView.webContents.isDestroyed()) await retainnoteView.webContents.loadURL(url.href);
+		await showWorkspace(url);
 		monitorServer(processChild, rescueRepo);
 	} catch (error) {
 		showStartPage(error instanceof Error ? error.message : String(error), false);
