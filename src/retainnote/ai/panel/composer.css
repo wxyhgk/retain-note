@@ -566,6 +566,13 @@ html[data-theme='dark'] .ai-dock .oc-button.is-outline { background: transparent
 @media (prefers-reduced-motion: reduce) { .ai-mascot .ai-mascot-stage { animation: none !important; } }
 .ai-welcome-title { margin: 0; color: rgb(var(--black)); font-size: var(--retainnote-sp-28); font-weight: 600; line-height: 1.35; text-wrap: balance; }
 .ai-welcome-lead { margin: 0; color: rgb(var(--gray)); font-size: var(--retainnote-fs-body); }
+.ai-opencode-download { display: grid; justify-items: start; gap: var(--retainnote-sp-8); width: 100%; max-width: 40rem; color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-ui); }
+.ai-opencode-download p { margin: 0; overflow-wrap: anywhere; }
+.ai-opencode-download progress { width: 100%; height: var(--retainnote-sp-6); }
+.ai-opencode-download button { padding: var(--retainnote-sp-4) var(--retainnote-sp-10); border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); font: inherit; background: var(--retainnote-fill); color: inherit; cursor: pointer; }
+.ai-opencode-download button:hover { background: var(--retainnote-hover); }
+.ai-opencode-notice { display: flex; gap: var(--retainnote-sp-6); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.ai-opencode-notice svg { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); color: var(--warning); }
 .ai-welcome-ideas-box { display: flex; flex-direction: column; gap: var(--retainnote-sp-8); width: 100%; }
 .ai-ideas-heading { display: flex; align-items: center; justify-content: space-between; color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); }
 .ai-welcome-ideas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--retainnote-sp-8); margin: 0; padding: 0; list-style: none; }

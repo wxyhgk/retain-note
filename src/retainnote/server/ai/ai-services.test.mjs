@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { chmod, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import test from 'node:test';
 
 import { AiServices, backupFileOf, CODEX_KEY_ENV, OPENCODE_KEY_ENV, migrateSettings, piProviderOf, piProvidersIn, servicesIn } from './ai-services.mjs';
@@ -404,10 +404,11 @@ test('the settings of before copied once beside them (their keys with them, as p
 	await chmod(file, 0o600);
 	await services.kept();
 	const backup = backupFileOf(file);
-	assert.match(backup, /\/\.retainnote-before-services-settings\.json$/u);
+	assert.equal(basename(backup), '.retainnote-before-services-settings.json');
 	assert.deepEqual(JSON.parse(await readFile(backup, 'utf8')), before);
 	assert.equal((await stat(backup)).mode & 0o777, (await stat(file)).mode & 0o777);
-	assert.equal((await stat(backup)).mode & 0o777, 0o600);
+	// Windows chmod only toggles read-only. The source and backup modes must still match above.
+	if (process.platform !== 'win32') assert.equal((await stat(backup)).mode & 0o777, 0o600);
 	// Written in one go: the whole file put in place, nothing half-written left beside it.
 	assert.deepEqual((await readdir(join(file, '..'))).filter((name) => name.endsWith('.tmp')), []);
 	assert.equal((await saved()).panelModels, undefined);

@@ -20,7 +20,7 @@ const megabytes = (bytes: number) => (bytes / 1_000_000).toFixed(bytes < 10_000_
  * OpenCode on the AI panel's welcome: one click). `onShown`: told each time what it knows changes (the page's list of
  * AIs says from it whether OpenCode is there, being downloaded).
  */
-export function OpenCodeSettings({ connected, begin = false, onShown }: { connected?(agent: string, name: string, said?: string): void; begin?: boolean; onShown?(shown: OpenCodeShown): void }) {
+export function OpenCodeSettings({ connected, begin = false, enabled = false, inline = false, onShown }: { connected?(agent: string, name: string, said?: string): void; begin?: boolean; enabled?: boolean; inline?: boolean; onShown?(shown: OpenCodeShown): void }) {
 	const [shown, setShown] = useState<OpenCodeShown | null>(null);
 	const [said, say] = useState('');
 	/** Downloaded because it was asked to be used: used once it is down. */
@@ -40,7 +40,12 @@ export function OpenCodeSettings({ connected, begin = false, onShown }: { connec
 
 	async function use(): Promise<void> {
 		try {
-			await useOpenCode();
+			const status = await useOpenCode();
+			if (!status.installed) {
+				useAfter.current = true;
+				setShown(status);
+				return;
+			}
 			connected?.('opencode', 'OpenCode', OPENCODE_IN_USE);
 			say(t('好了：AI 面板现在用 OpenCode。'));
 		} catch (error) {
@@ -49,7 +54,7 @@ export function OpenCodeSettings({ connected, begin = false, onShown }: { connec
 	}
 
 	async function download(): Promise<void> {
-		useAfter.current = true;
+		useAfter.current = !inline;
 		say('');
 		try {
 			setShown(await installOpenCode());
@@ -60,17 +65,23 @@ export function OpenCodeSettings({ connected, begin = false, onShown }: { connec
 	}
 
 	useEffect(() => {
+		let current = true;
 		void look().then((now) => {
-			if (begin && now && !now.installed && now.downloadable) void download();
+			if (!current || !now || now.installed || !now.downloadable) return;
+			if (begin) void download();
+			else if (inline && !now.installing && !now.scheduled) {
+				// Selecting the built-in agent is enough, including when the host is already running.
+				void download();
+			}
 		});
 		// Installed in a terminal meanwhile: seen on coming back to the window.
 		const back = () => document.visibilityState === 'visible' && void look();
 		window.addEventListener('focus', back);
-		return () => window.removeEventListener('focus', back);
-	}, []);
+		return () => { current = false; window.removeEventListener('focus', back); };
+	}, [enabled, inline, begin]);
 
 	// While it downloads: asked again; down (and asked to be used), put to use.
-	const downloading = shown?.installing?.phase === 'downloading';
+	const downloading = shown?.installing?.phase === 'downloading' || (shown?.scheduled && !shown.installed);
 	useEffect(() => {
 		if (!downloading) return;
 		const timer = window.setInterval(() => void look(), LOOK_AGAIN);
@@ -91,7 +102,7 @@ export function OpenCodeSettings({ connected, begin = false, onShown }: { connec
 	const status = !shown
 		? t('正在看有没有 OpenCode…')
 		: shown.installed
-			? t('已装好 OpenCode {version}。', { version: shown.version ?? '' })
+			? shown.source === 'retainnote' ? t('内置 OpenCode {version} 已就绪。', { version: shown.version ?? '' }) : t('已装好 OpenCode {version}。', { version: shown.version ?? '' })
 			: installing?.phase === 'downloading'
 				? installing.bytes
 					? installing.total
@@ -101,8 +112,25 @@ export function OpenCodeSettings({ connected, begin = false, onShown }: { connec
 				: installing?.phase === 'failed'
 					? t('下载没有完成：{error}', { error: installing.error ?? '' })
 					: shown.downloadable
-						? t('还没有 OpenCode：点下面下载（约 {size}），下好就能用。', { size: shown.size })
+						? downloading || inline ? t('正在准备内置 OpenCode（约 {size}），可以先输入问题。', { size: shown.size }) : t('启用或首次使用时自动下载内置 OpenCode（约 {size}）。', { size: shown.size })
 						: t('这台电脑上还没有 OpenCode，RetainNote 也下载不了这种系统的：到 opencode.ai 照说明装一个。');
+	const mirror = installing?.phase === 'downloading' && installing.registry === 'npmmirror' ? t('（国内镜像）') : '';
+	if (inline) {
+		return (
+			<section className="ai-opencode-download" data-testid="welcome-opencode">
+				<p role="status">{status}{mirror && ` ${mirror}`}</p>
+				{downloading ? (
+					<progress aria-label={status} max={installing?.total || 1} value={installing?.total ? installing.bytes : undefined} />
+				) : shown && !shown.downloadable && !shown.installed ? (
+					<a href={shown.site} target="_blank" rel="noreferrer">{t('打开 opencode.ai')}</a>
+				) : installing?.phase === 'failed' || said ? (
+					<button type="button" onMouseDown={event => event.preventDefault()} onClick={() => void download()}>{t('再下载一次')}</button>
+				) : null}
+				{said && <p>{said}</p>}
+				<p className="ai-opencode-notice"><ShieldAlert aria-hidden />{t('免费模型的提供方可能会用你发过去的内容改进模型')}</p>
+			</section>
+		);
+	}
 	// 设置 › AI › OpenCode: under its free models' row of 「用哪个模型来源」 (ServicesSettings.tsx), no card of its own; more of
 	// what a free model is in the warning's title rather than ⓘ.
 	return (
@@ -110,7 +138,7 @@ export function OpenCodeSettings({ connected, begin = false, onShown }: { connec
 			<div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
 				<p className="min-w-0 text-(length:--retainnote-fs-caption) leading-relaxed" role="status">
 					{status}
-					{installing?.phase === 'downloading' && installing.registry === 'npmmirror' && <span className="text-muted-foreground"> {t('（国内镜像）')}</span>}
+					{mirror && <span className="text-muted-foreground"> {mirror}</span>}
 				</p>
 				<div className="flex flex-wrap items-center gap-2">
 					{shown?.installed ? (

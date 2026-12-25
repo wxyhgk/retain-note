@@ -192,7 +192,12 @@ export function conversationRoutes(api, { blogRoot, conversations, answerRenderi
 	});
 	// 设置 › AI: the AIs besides pi, each on or off; 重启后接着做.
 	api.get('/agents', () => agentSettings.shown(used));
-	api.put('/agents', async ({ json }) => agentSettings.set(await json(), used));
+	api.put('/agents', async ({ json }) => {
+		const change = await json();
+		const saved = await agentSettings.set(change, used);
+		if (change.on?.includes(OPENCODE) && opencode) opencode.preload(async () => (await agentSettings.config()).on.includes(OPENCODE), 0);
+		return saved;
+	});
 	// 接入更多 AI (设置 › AI): the official ACP registry's AIs (acp-agent-catalog.mjs's capability, as an AI connects
 	// one), the one the author chose connected: their click here is the approval an AI asks for. From another device, no.
 	api.get('/agents/catalog', async ({ query }) => ({ agents: await acpCatalog.operations.search.execute({ query: query.get('q') ?? '' }, {}) }));
@@ -612,9 +617,10 @@ export function conversationRoutes(api, { blogRoot, conversations, answerRenderi
 	// RetainNote's own OpenCode downloaded (its progress in the status).
 	api.post('/opencode/install', () => opencode.install());
 	api.post('/opencode/use', async () => {
+		const shown = await opencode.install();
 		const { on } = await agentSettings.config(panel.used);
 		if (!on.includes(OPENCODE)) await agentSettings.set({ on: [...on, OPENCODE] }, panel.used);
-		return opencode.status();
+		return shown;
 	});
 
 	// The AI in the editor (@blog/agents/inline-ai.mjs): a session of the AI chosen made ready; one thing asked; stopped.

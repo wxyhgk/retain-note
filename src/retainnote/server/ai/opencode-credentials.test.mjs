@@ -114,6 +114,23 @@ test('rejects a non-loopback server URL and never reveals child output', async (
 	assert.equal(child.exitCode, 0);
 });
 
+test('provider checks use the program resolved at the time of the request', async () => {
+	const program = { ensure: async () => ({ program: 'managed-opencode' }) };
+	const calls = [];
+	const credentials = new OpenCodeCredentials({
+		program,
+		spawnImpl(command) {
+			calls.push(command);
+			const child = new FakeChild();
+			queueMicrotask(() => child.stdout.write('{"url":"http://127.0.0.1:43219"}\n'));
+			return child;
+		},
+		fetchImpl: async () => Response.json(providerPayload()),
+	});
+	await credentials.list();
+	assert.deepEqual(calls, ['managed-opencode']);
+});
+
 test('bounds OpenCode responses and hides error bodies which might contain credentials', async () => {
 	const child = new FakeChild();
 	const credentials = new OpenCodeCredentials({

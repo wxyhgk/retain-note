@@ -4,7 +4,7 @@ import { ArrowUpRight, BookOpenText, Gift, KeyRound, RotateCw, Sparkles, UserRou
 import { t } from '@blog/i18n/index.mjs';
 import { deepseekAccount, makeWelcomeIdeas, opencodeStatus, servicesFor, useOpenCode, welcomeIdeas, type WelcomeIdea } from '../../api/conversations';
 import { shell } from '../../shell/shell-state';
-import { OPENCODE_IN_USE } from '../../shell/dialogs/OpenCodeSettings';
+import { OpenCodeSettings, OPENCODE_IN_USE } from '../../shell/dialogs/OpenCodeSettings';
 import { openSettings } from '../../shell/dialogs/ask';
 import { AgentLogo } from '../logos/AgentLogo';
 import { Mascot } from './Mascot';
@@ -35,7 +35,7 @@ function canAnswer(agent: string): Promise<boolean> {
 }
 
 /** canAnswer, looked at again when the author comes back to the window (a key typed in the settings, signed in in the browser). */
-function useConnected(agent: string): boolean | null {
+function useConnected(agent: string) {
 	const [connected, setConnected] = useState<boolean | null>(null);
 	useEffect(() => {
 		let live = true;
@@ -51,7 +51,7 @@ function useConnected(agent: string): boolean | null {
 			document.removeEventListener('visibilitychange', back);
 		};
 	}, [agent]);
-	return connected;
+	return { connected, setConnected };
 }
 
 /** A large card: an icon, what it is, a line of what it does (codeg's BigCard, in grey). */
@@ -100,15 +100,14 @@ function AgentPills({ agents, agent, choose }: { agents: Array<{ id: string; nam
 	);
 }
 
-/**
- * 免费用 OpenCode: free models, no login. There already: turned on and gone on with at once; not yet: its card in the
- * settings, its download begun (gone on with once it is down).
- */
+/** Stay in the panel while the built-in agent is being prepared. */
 async function useFreeOpenCode(takeUp: (agent: string, said: string) => void): Promise<void> {
-	const shown = await opencodeStatus().catch(() => null);
-	if (!shown?.installed) return openSettings('ai-models', 'opencode', true);
-	await useOpenCode();
-	takeUp('opencode', OPENCODE_IN_USE);
+	try {
+		const shown = await useOpenCode();
+		takeUp('opencode', shown.installed ? OPENCODE_IN_USE : t('正在准备内置 OpenCode，可以先输入问题'));
+	} catch {
+		openSettings('ai-models', 'opencode');
+	}
 }
 
 /** Said first: good morning, afternoon or evening, as the clock of this machine says. */
@@ -210,7 +209,7 @@ function Ideas({ ideas, making, ask, again }: { ideas: WelcomeIdea[]; making: bo
 // From OpenChamber: packages/ui/src/components/chat/ChatEmptyState.tsx, DraftPresetChips.tsx (adapted: the RetainNote's
 // greeting, ideas and AIs; its look in composer.css).
 export function Welcome({ agent, agents, page: given = '', ask, choose, takeUp }: { agent: string; agents: Array<{ id: string; name: string }>; page?: string; ask(text: string): void; choose(agent: string): void; takeUp(agent: string, said: string): void }) {
-	const connected = useConnected(agent);
+	const { connected, setConnected } = useConnected(agent);
 	const page = usePage(given);
 	const { ideas, making, again } = useIdeas(agent, page, connected === true);
 	return (
@@ -222,7 +221,9 @@ export function Welcome({ agent, agents, page: given = '', ask, choose, takeUp }
 				</div>
 				<Mascot />
 			</div>
-			{connected === false ? (
+			{connected === false && agent === 'opencode' ? (
+				<OpenCodeSettings inline enabled onShown={status => { if (status.installed) setConnected(true); }} />
+			) : connected === false ? (
 				<>
 					<p className="ai-welcome-lead">{t('先连上一个 AI，它才能回答你。选一种：')}</p>
 					{/* A slot (slots/Slot.tsx): the ways to connect by their ids, what plugins and 改装 put among them, hid or replaced. */}

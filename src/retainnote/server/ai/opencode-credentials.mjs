@@ -161,6 +161,7 @@ export class OpenCodeCredentials {
 		spawnImpl = spawnProgram,
 		fetchImpl = fetch,
 		command = 'opencode',
+		program = null,
 		env = process.env,
 		tempRoot = tmpdir(),
 		readyTimeoutMs = READY_TIMEOUT_MS,
@@ -171,6 +172,7 @@ export class OpenCodeCredentials {
 		this.spawn = spawnImpl;
 		this.fetch = fetchImpl;
 		this.command = command;
+		this.program = program;
 		this.env = env;
 		this.tempRoot = tempRoot;
 		this.readyTimeoutMs = readyTimeoutMs;
@@ -180,11 +182,12 @@ export class OpenCodeCredentials {
 	}
 
 	async list() {
+		const command = this.program ? (await this.program.ensure()).program : this.command;
 		const cwd = await mkdtemp(join(this.tempRoot, 'retainnote-opencode-'));
 		const password = randomBytes(32).toString('hex');
 		let child;
 		try {
-			child = this.spawn(this.command, ['serve', '--stdio', '--port', '0'], {
+			child = this.spawn(command, ['serve', '--stdio', '--port', '0'], {
 				cwd,
 				env: { ...this.env, OPENCODE_PASSWORD: password },
 				stdio: ['pipe', 'pipe', 'pipe'],
