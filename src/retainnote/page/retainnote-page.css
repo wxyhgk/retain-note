@@ -299,7 +299,7 @@ html[data-theme='dark'] .crepe-host .milkdown .ProseMirror hr { border-top-color
 .crepe-host .milkdown .milkdown-block-handle .operation-item svg { width: 16px; height: 16px; }
 /* The slash menu, as Notion's: one list under its groups' names; each block a tile, its name, what it is for, and what
    written in Markdown makes the same. Popped up as the other menus are. */
-.crepe-host .milkdown .milkdown-slash-menu { border-radius: 10px; background: var(--surface-raised); box-shadow: var(--retainnote-shadow-pop); }
+.crepe-host .milkdown .milkdown-slash-menu { border-radius: var(--retainnote-radius-lg); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-pop); }
 .crepe-host .milkdown .milkdown-slash-menu .menu-groups { scroll-behavior: auto; }
 .crepe-host .milkdown .milkdown-slash-menu .menu-groups .menu-group h6 { color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); letter-spacing: 0.01em; }
 .crepe-host .milkdown .milkdown-slash-menu .menu-groups .menu-group li { border-radius: var(--retainnote-radius-sm); }
@@ -311,7 +311,7 @@ html[data-theme='dark'] .crepe-host .milkdown .ProseMirror hr { border-top-color
 .crepe-host .milkdown .milkdown-slash-menu .menu-empty { color: rgb(var(--gray)); font-size: var(--retainnote-fs-body); }
 /* Crepe's other pop-ups as the RetainNote's (design.css): 10 round, rows of 6 in their 6px, the shadow their edge; the
    block menu's rows the shell's menus' (28px, 14px). Its table's small handles answer at the scale's speed. */
-.crepe-host .milkdown :is(.milkdown-block-menu, .milkdown-code-block .list-wrapper, .milkdown-table-block .button-group) { border-radius: 10px; background: var(--surface-raised); box-shadow: var(--retainnote-shadow-pop); }
+.crepe-host .milkdown :is(.milkdown-block-menu, .milkdown-code-block .list-wrapper, .milkdown-table-block .button-group) { border-radius: var(--retainnote-radius-lg); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-pop); }
 .crepe-host .milkdown .milkdown-block-menu h6 { color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 .crepe-host .milkdown .milkdown-block-menu li { min-height: var(--retainnote-h-sm); border-radius: var(--retainnote-radius-sm); font-size: var(--retainnote-fs-body); }
 .crepe-host .milkdown .milkdown-code-block .language-list-item { border-radius: var(--retainnote-radius-sm); font-size: var(--retainnote-fs-ui); }
@@ -324,10 +324,10 @@ html[data-theme='dark'] .crepe-host .milkdown .ProseMirror hr { border-top-color
 .crepe-host .milkdown-code-block.preview-only .tools button,
 .crepe-host .milkdown-code-block.preview-only .language-picker { pointer-events: auto; }
 .crepe-host .milkdown-code-block.preview-only .language-button { margin-bottom: 0; }
-.block-menu { position: fixed; z-index: 40; width: 200px; padding: 6px; border: 1px solid transparent; border-radius: var(--retainnote-radius-lg); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-pop); }
+.block-menu { position: fixed; z-index: 40; width: 200px; padding: var(--retainnote-menu-inset); border: 1px solid transparent; border-radius: var(--retainnote-radius-lg); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-pop); }
 .block-menu[hidden] { display: none; }
 .block-menu-section { padding: 8px 8px 2px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
-.block-menu-item { display: flex; width: 100%; min-height: var(--retainnote-h-md); align-items: center; padding: 6px 8px; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-ui); text-align: left; cursor: pointer; }
+.block-menu-item { display: flex; width: 100%; min-height: var(--retainnote-menu-row); align-items: center; padding: var(--retainnote-sp-4) var(--retainnote-sp-8); border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-menu-text); text-align: left; cursor: pointer; }
 .block-menu-item:hover,
 .block-menu-item:focus { background: var(--retainnote-hover); outline: none; }
 .link-paste-menu .block-menu-item.is-active { background: var(--retainnote-selected); }

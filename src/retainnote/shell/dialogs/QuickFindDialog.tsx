@@ -1,3 +1,4 @@
+import { shownKey } from '../../common/shortcuts';
 import { useEffect, useRef, useState } from 'react';
 
 import { t } from '@blog/i18n/index.mjs';
@@ -447,7 +448,7 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 			hint={
 				<>
 					<kbd>↑</kbd>
-					<kbd>↓</kbd> {t('选择')} · <kbd>↵</kbd> {t('打开')} · {ask.mode === 'find' && host.openBeside && <><kbd>⌘↵</kbd> {t('在旁边打开')} · </>}{ask.mode === 'find' && <><kbd>tab</kbd> {meaning ? t('按字') : t('按意思')} · </>}<kbd>esc</kbd> {t('关闭')}
+					<kbd>↓</kbd> {t('选择')} · <kbd>↵</kbd> {t('打开')} · {ask.mode === 'find' && host.openBeside && <><kbd>{shownKey('Mod-Enter')}</kbd> {t('在旁边打开')} · </>}{ask.mode === 'find' && <><kbd>tab</kbd> {meaning ? t('按字') : t('按意思')} · </>}<kbd>esc</kbd> {t('关闭')}
 					{meaning && meaningNote && rows.length > 0 && <span id="quick-find-meaning-note" className="float-right">{meaningNote}</span>}
 				</>
 			}

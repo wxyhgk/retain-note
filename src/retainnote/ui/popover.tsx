@@ -47,6 +47,7 @@ function PopoverContent({
             forceMount
             asChild
             data-slot="popover-content"
+            data-bare={bare || undefined}
             align={align}
             sideOffset={sideOffset}
             className={cn(

@@ -17,7 +17,7 @@ function expectation(turn) {
 	if (!answer) return null;
 	const prompt = turn.filter(item => item.kind === 'user').map(item => item.text).join('\n');
 	const context = ask.context ?? {};
-	const statement = answer.replace(/(?:未|没有|未能|无法)成功/gu, '未');
+	const statement = answer.replace(/(?:未|没有|未能|无法)成功/gu, '未'); // i18n-ignore: normalize negated Chinese status phrases for matching
 	const claim = saved.test(statement);
 	const requested = create.test(prompt) || change.test(prompt);
 	if (!pageWords.test(prompt) && !context.articleSlug && !(claim && pageWords.test(answer))) return null;

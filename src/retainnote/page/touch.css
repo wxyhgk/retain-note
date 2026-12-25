@@ -84,7 +84,7 @@ html.is-finger-dragging, html.is-finger-dragging * { user-select: none !importan
 	#article-list .page-toggle { width: 24px; height: 40px; }
 	#article-list .page-item .page-row, #article-list .page-item:hover .page-row { padding-right: 68px; }
 	/* The menus' rows (the editor's block menu and slash menu, the shell's menus). */
-	.crepe-host .milkdown :is(.milkdown-block-menu, .milkdown-slash-menu) li, [data-ui] [role='menuitem'], [data-ui] [role='option'] { min-height: 40px; }
+	.crepe-host .milkdown :is(.milkdown-block-menu, .milkdown-slash-menu) li, [data-ui] [role='menuitem'], [data-ui] [role='option'] { min-height: var(--retainnote-menu-row); }
 	/* The slash menu no taller than what the keyboard leaves of the page (it opens above or below the caret, where there is more room), no wider than a phone. */
 	.crepe-host .milkdown .milkdown-slash-menu .menu-groups { width: min(320px, calc(100vw - 24px)); max-height: min(384px, calc((100dvh - var(--kb, 0px)) * 0.42)); }
 	/* The selection's toolbar: its buttons as tall as a finger, the bar scrolled sideways when the phone is too narrow for it. */

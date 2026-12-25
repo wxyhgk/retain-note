@@ -7,7 +7,7 @@
 ## 打字和 Markdown 快捷输入
 
 ### Markdown 快捷输入
-- **怎么用**：行首打 `# `、`## ` 是标题，`- `、`1. ` 是列表，`[] ` 是待办，`> ` 是引用，```` ``` ```` 加空格是代码块，单独一行 `---` 是分割线；空的一页写着「写点什么，或输入 / 插入块」。
+- **怎么用**：行首打 `# `、`## ` 是标题，`- `、`1. ` 是列表，`[] ` 是待办，`> ` 是引用，```` ``` ```` 加空格是代码块，单独一行 `---` 是分割线；空的一页写着「按空格让 AI 写，输入 / 插入块」。
 - **代码**：`third_party/milkdown`（Crepe 自带的输入规则）、`packages/editor-kit/blocks/block-keys.ts`（`todoInputRule`）、`src/retainnote/editor/block-key-plugins.ts`
 - **测试**：`tests/e2e/typing.spec.ts`、`tests/e2e/editor-input.spec.ts`
 

@@ -47,7 +47,7 @@ async function styleTags(server, root, imports) {
 		if (!id) throw new Error(`[retainnote] 找不到样式表 ${imported}`); // i18n-ignore: developer log
 		// Where Vite serves it: by its path in the project, or (outside it: third_party/milkdown may be a link) as a file.
 		const inside = relative(root, id);
-		const url = inside.startsWith('..') || isAbsolute(inside) ? `/@fs${id}` : `/${inside.split(sep).join('/')}`;
+		const url = inside.startsWith('..') || isAbsolute(inside) ? `/@fs/${id.split(sep).join('/').replace(/^\//u, '')}` : `/${inside.split(sep).join('/')}`;
 		const css = (await client.transformRequest(`${url}${url.includes('?') ? '&' : '?'}direct`))?.code ?? '';
 		tags.push(`<style type="text/css" data-vite-dev-id="${id.replaceAll('"', '&quot;')}">${css.replaceAll('</style', '<\\/style')}</style>`, `<script type="module" src="${url.replaceAll('"', '&quot;')}"></script>`);
 	}
