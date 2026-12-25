@@ -112,8 +112,8 @@ export default defineConfig({
 				RETAINNOTE_RETAINMOL_URL: `http://127.0.0.1:${retainmolPort}`,
 				// The AI panel's adapters: stand-ins (fake-agents/: Claude Code's, pi's).
 				RETAINNOTE_TERMINAL_AGENT_DIR: fileURLToPath(new URL('./fake-agents', import.meta.url)),
-				// DeepSeek Harness (用 DeepSeek 账号登录): its stand-in, `dsh web`'s sign-in and `dsh --profile acp` (fake-agents/dsh).
-				RETAINNOTE_DSH_PROGRAM: fileURLToPath(new URL('./fake-agents/dsh', import.meta.url)),
+				// DeepSeek Harness (用 DeepSeek 账号登录): its stand-in, `dsh web`'s sign-in and `dsh --profile acp` (fake-agents/dsh.mjs).
+				RETAINNOTE_DSH_PROGRAM: fileURLToPath(new URL('./fake-agents/dsh.mjs', import.meta.url)),
 				// OpenCode (免费用 OpenCode): its stand-in, never the one on this machine (fake-agents/opencode).
 				RETAINNOTE_OPENCODE_PROGRAM: fileURLToPath(new URL('./fake-agents/opencode', import.meta.url)),
 				// 接入更多 AI: a registry of the tests' own (fixtures/acp-registry.json), not the network's.

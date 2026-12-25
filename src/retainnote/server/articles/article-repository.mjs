@@ -203,6 +203,7 @@ export class ArticleRepository {
 				yieldAt = performance.now() + 12;
 			}
 			if (from === slug) continue;
+			/** @type {Array<{ line: number, text: string, context: string }>} */
 			const mentions = this.#linksIn(from, source, site).filter((link) => link.slug === slug);
 			if (!mentions.length) continue;
 			const { title, icon, draft } = articleSummary(source, from);

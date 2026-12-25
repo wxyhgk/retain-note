@@ -5,6 +5,9 @@
   ],
   "exclude": [
     "dist",
+    "tools/desktop-build/out*",
+    "tools/retainnote-electron/target",
+    "tools/retainnote-electron/dist",
     "vendor/yiitap",
     "third_party",
     ".retainnote-cache",

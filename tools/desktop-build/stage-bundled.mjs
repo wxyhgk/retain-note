@@ -17,7 +17,7 @@ import { aiCodeVersion } from '../../src/retainnote/server/agent-host-file.mjs';
 
 function run(command, args, options = {}) {
 	console.log(`[stage] ${command} ${args.join(' ')}`);
-	const result = spawnSync(command, args, { stdio: 'inherit', shell: process.platform === 'win32' && !command.includes('/') && command !== process.execPath, ...options });
+	const result = spawnSync(command, args, { stdio: 'inherit', windowsHide: true, ...options });
 	if (result.error) throw result.error;
 	if (result.status !== 0) throw new Error(`${command} exited ${result.status}`);
 }
@@ -65,7 +65,7 @@ function walk(dir, visit) {
 }
 
 const ROOT_PACKAGES = [
-	'sharp', '@earendil-works', '@agentclientprotocol', '@anthropic-ai/sdk', '@anthropic-ai/claude-agent-sdk',
+	'sharp', '@earendil-works', '@agentclientprotocol', '@anthropic-ai/sdk', '@anthropic-ai/claude-agent-sdk', '@modelcontextprotocol/sdk',
 	'@anthropic-ai/sandbox-runtime', '@google/genai', 'mermaid', 'jsdom', 'cytoscape', 'cytoscape-fcose',
 	'elkjs', '@rdkit/rdkit', 'katex', 'fsevents', 'astro', 'zod', '@astrojs/markdown-remark', '@astrojs/compiler',
 	'@astrojs/compiler-binding', '@astrojs/compiler-binding-darwin-arm64', 'framer-motion', 'playwright-core',

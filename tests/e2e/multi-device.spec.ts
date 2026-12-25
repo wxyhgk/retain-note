@@ -59,7 +59,8 @@ test('a conversation on two devices: begun on one, listed on the other; what eit
 		await fetch(`/api/retainnote/conversations/${chat}/title`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: '在 Mac 上改的名字' }) });
 	}, id);
 	await expect(listed(ipad)).toContainText('在 Mac 上改的名字');
-	await expect(ipad.locator('.retainnote-bar')).toContainText('在 Mac 上改的名字');
+	// The compact bar displays the agent. Its tooltip carries the synced title.
+	await expect(ipad.locator('#chat-bar-title .ai-session-heading')).toHaveAttribute('title', /^在 Mac 上改的名字(?:\n|$)/u);
 
 	// Deleted on the Mac: gone from the iPad's list; the iPad, showing it, says so and shows another.
 	await mac.evaluate(async (chat) => {
@@ -101,7 +102,7 @@ test('a reconnected device catches up with the page tree and merges the open not
 		const events = incoming.url === '/api/retainnote/events';
 		if (events) {
 			if (original) {
-				resumedFrom = incoming.headers['last-event-id'];
+				resumedFrom = incoming.headersDistinct['last-event-id']?.[0];
 				await disconnected;
 			} else {
 				original = response;

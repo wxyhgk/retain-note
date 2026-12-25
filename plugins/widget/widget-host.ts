@@ -364,7 +364,7 @@ export function connectWidgets(): void {
 	if (connected) return;
 	connected = true;
 	window.addEventListener('message', (event) => {
-		const data = event.data as { kind?: unknown; type?: unknown; height?: unknown; id?: unknown; path?: unknown; text?: unknown; message?: unknown; line?: unknown; missing?: unknown; url?: unknown; self?: unknown } | null;
+		const data = event.data as { kind?: unknown; type?: unknown; height?: unknown; width?: unknown; id?: unknown; path?: unknown; text?: unknown; message?: unknown; line?: unknown; missing?: unknown; url?: unknown; self?: unknown } | null;
 		if (!data || data.kind !== WIDGET_MESSAGE) return;
 		const frames = [...document.querySelectorAll<HTMLIFrameElement>(FRAMES)];
 		// Leaving for a page of another process (the RetainNote's), it is no longer the source of what it said: known by its name.

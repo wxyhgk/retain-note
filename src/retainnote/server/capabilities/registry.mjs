@@ -91,6 +91,13 @@ export class CapabilityRegistry {
 	#audit;
 	#now;
 
+	/**
+	 * @param {{
+	 *   approve?: (request: Readonly<Record<string, unknown>>) => boolean | Promise<boolean>,
+	 *   audit?: (entry: Readonly<Record<string, unknown>>) => void | Promise<void>,
+	 *   now?: () => number, disabled?: string[]
+	 * }} [options]
+	 */
 	constructor({ approve, audit, now = Date.now, disabled = [] } = {}) {
 		this.#approve = approve;
 		this.#audit = audit;

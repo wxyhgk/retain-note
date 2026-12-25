@@ -4,6 +4,22 @@ import { t } from '@blog/i18n/index.mjs';
 import { comparePages } from '../../articles/page-order.mjs';
 
 /**
+ * @typedef {object} PageTreeNode
+ * @property {string} slug
+ * @property {string} title
+ * @property {boolean} draft
+ * @property {string} [type]
+ * @property {number} modified
+ * @property {number} childCount
+ * @property {string} [parent]
+ * @property {string} [parentTitle]
+ * @property {string} [displayTitle]
+ * @property {number} [referenceCount]
+ * @property {string} [address]
+ * @property {PageTreeNode[]} [children] Compact results omit empty or depth-limited branches.
+ */
+
+/**
  * Put pages in sibling groups once. Unnamed databases and names shared with other pages
  * get a display title for this tree, keeping the titles and slugs callers already use.
  */
@@ -35,6 +51,7 @@ export function describePageTree(pages, { sort, depth, compact, referenceCounts 
 		siblings.push(page);
 	}
 
+	/** @returns {PageTreeNode[]} */
 	const branch = (parent, level) => (children.get(parent) ?? []).map((page) => {
 		const childCount = children.get(page.slug)?.length ?? 0;
 		const label = labels.get(page.slug);

@@ -7,6 +7,7 @@
   },
   "scripts": {
     "icons": "node scripts/generate-icons.mjs",
+    "typecheck": "tsc --noEmit",
     "test": "npm run test:unit && npm run test:server",
     "test:unit": "node --experimental-strip-types --test tests/*.test.ts packages/*/test/*.test.ts plugins/*/test/*.test.ts",
     "test:server": "node --test 'src/retainnote/server/**/*.test.mjs' src/articles/*.test.mjs packages/*/test/*.test.mjs plugins/*/test/*.test.mjs",
@@ -64,6 +65,7 @@
     "@milkdown/kit": "^7.22.0",
     "@milkdown/prose": "^7.22.0",
     "@milkdown/utils": "^7.22.0",
+    "@modelcontextprotocol/sdk": "1.29.0",
     "@rdkit/rdkit": "^2025.3.4-1.0.0",
     "@tailwindcss/vite": "4.3.3",
     "@vitejs/plugin-react": "6.1.2",
@@ -126,8 +128,17 @@
     "@playwright/test": "^1.59.1",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
+    "electron": "39.2.7",
     "remark-stringify": "^11.0.0",
     "typescript": "^7.0.2"
+  },
+  "overrides": {
+    "pptx-preview": {
+      "uuid": "11.1.1"
+    },
+    "@electron/get": {
+      "global-agent": "4.1.11"
+    }
   },
   "workspaces": [
     "packages/*"

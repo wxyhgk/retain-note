@@ -22,7 +22,7 @@ const inNotes = (name) => join(process.env.RETAINNOTE_BLOG_DIR || process.cwd(),
 const { agent, ndJsonStream, PROTOCOL_VERSION, RequestError } = await import(pathToFileURL(require.resolve('@agentclientprotocol/sdk')).href);
 
 // As pi (pi-acp): models of several services, `service/model`. As DeepSeek Harness (started as `dsh --profile acp`:
-// fake-agents/dsh; the test server gives every agent a DSH_HOME, so not by that): grouped by provider, each
+// fake-agents/dsh.mjs; the test server gives every agent a DSH_HOME, so not by that): grouped by provider, each
 // `["provider","model"]`, the API key's route first (as dsh's default).
 const asPi = Boolean(process.env.PI_ACP_PI_COMMAND);
 /** 回答折叠's sample answer (折叠样张). */

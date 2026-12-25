@@ -52,3 +52,6 @@ apps/*/app.local.json
 *.sketch
 materials/sources/
 .agents/memory/
+
+# Generated desktop bundles (each contains a staged copy of the app).
+/tools/desktop-build/out*/

@@ -1,41 +1,10 @@
-import { contextBridge, ipcRenderer } from 'electron';
+const { contextBridge, ipcRenderer }: typeof import('electron') = require('electron');
 
-export type BrowserTab = {
-	id: string;
-	title: string;
-	url: string;
-	active: boolean;
-};
+import type { BrowserAction, BrowserBounds, BrowserTab, ElectronDesktop } from './desktop-api.js';
+export type { BrowserAction, BrowserBounds, BrowserTab } from './desktop-api.js';
 
-export type BrowserAction =
-	| { type: 'click' | 'type' | 'fill'; ref: string; text?: string };
-
-export type BrowserBounds = { x: number; y: number; width: number; height: number };
-
-export type RetainNoteDesktop = {
-	platform: 'electron';
-	reviewToken: string | null;
-	window: {
-		close(): Promise<void>;
-		setZoom(value: 'in' | 'out' | 'reset' | number): Promise<number>;
-		notify(input: { title: string; body?: string }): Promise<void>;
-		choose(action: 'rescue' | 'wait'): Promise<void>;
-		toggleMaximize(): Promise<void>;
-	};
-	browser: {
-		listTabs(): Promise<BrowserTab[]>;
-		createTab(url?: string): Promise<string>;
-		selectTab(id: string): Promise<void>;
-		navigate(id: string, url: string): Promise<void>;
-		setBounds(id: string, bounds: BrowserBounds | null): Promise<void>;
-		closeTab(id: string): Promise<void>;
-		history(id: string, action: 'back' | 'forward' | 'reload'): Promise<void>;
-		action(id: string, action: BrowserAction): Promise<unknown>;
-		snapshot(id: string): Promise<{ snapshot: string; refs: number; revision: number; url: string; title: string }>;
-		screenshot(id: string): Promise<{ mediaType: 'image/png'; data: string }>;
-		selection(id: string): Promise<string>;
-	};
-};
+// New shells always provide maximize. The renderer still accepts older shells.
+export type RetainNoteDesktop = ElectronDesktop & { window: Required<ElectronDesktop['window']> };
 
 const invoke = <T,>(channel: string, ...args: unknown[]) => ipcRenderer.invoke(channel, ...args) as Promise<T>;
 const reviewToken = ipcRenderer.sendSync('desktop:review-token') as string | null;
@@ -68,10 +37,3 @@ const desktop: RetainNoteDesktop = Object.freeze({
 contextBridge.exposeInMainWorld('retainNoteDesktop', desktop);
 contextBridge.exposeInMainWorld('retainNoteReviewToken', reviewToken);
 window.dispatchEvent(new Event('retainnote-review-ready'));
-
-declare global {
-	interface Window {
-		retainNoteDesktop?: RetainNoteDesktop;
-		retainNoteReviewToken?: string | null;
-	}
-}

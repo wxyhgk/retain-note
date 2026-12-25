@@ -8,11 +8,11 @@ import { fileURLToPath } from 'node:url';
 import { ofProvider } from '@blog/agents/agent-session.mjs';
 import { ACCOUNT_PROVIDER, DeepSeekAccount, grantIn, nodeCanRun } from './deepseek-account.mjs';
 
-const FAKE_DSH = fileURLToPath(new URL('../../../../tests/e2e/fake-agents/dsh', import.meta.url));
+const FAKE_DSH = fileURLToPath(new URL('../../../../tests/e2e/fake-agents/dsh.mjs', import.meta.url));
 
 async function folder(t) {
 	const root = await mkdtemp(join(tmpdir(), 'retainnote-dsh-'));
-	t.after(() => rm(root, { recursive: true, force: true }));
+	t.after(() => rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 150 }));
 	return root;
 }
 

@@ -577,6 +577,7 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 				if (typeof edit.new !== 'string') throw new RetainNoteOpsError(t('new 要是文字'));
 				if (edit.all !== undefined && typeof edit.all !== 'boolean') throw new RetainNoteOpsError(t('all 要是布尔值'));
 			}
+			/** @type {ReturnType<typeof planPageEdits>['changes']} */
 			let changes;
 			const { problems, revision } = await articles.save(slug, (source) => {
 				const plan = planPageEdits(source, replacements, slug);

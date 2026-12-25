@@ -37,7 +37,14 @@ const publisher = updateKey && publisherConfig(readFileSync(updateKey, 'utf8'), 
 
 function run(command, runArgs, options = {}) {
 	console.log(`[build] ${command} ${runArgs.join(' ')}`);
-	const result = spawnSync(command, runArgs, { stdio: 'inherit', shell: process.platform === 'win32' && command === 'npm', ...options });
+	// A .cmd shim requires a shell on Windows. Invoke npm's JS entry with Node
+	// so build arguments and paths are always passed as separate values.
+	if (command === 'npm' && process.platform === 'win32') {
+		const cli = process.env.npm_execpath?.endsWith('npm-cli.js') ? process.env.npm_execpath
+			: join(dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js');
+		return run(process.execPath, [cli, ...runArgs], options);
+	}
+	const result = spawnSync(command, runArgs, { stdio: 'inherit', windowsHide: true, ...options });
 	if (result.error) throw result.error;
 	if (result.status !== 0) throw new Error(`${command} exited ${result.status}`);
 }
