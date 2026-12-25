@@ -93,7 +93,7 @@ export const OPERATIONS = [
 	},
 	{
 		name: 'search_pages',
-		description: '找标题或正文里有这些字的页面（空格隔开的几个词都要有），标题里有的在前，每篇带上出现的几行（几个词在一起的那行在前）。', // i18n-ignore: for the AI
+		description: '找标题或正文里有这些字的页面（空格隔开的几个词都要有），标题里有的在前，matchedIn 列出命中的位置（title 标题、slug 文件夹名、body 正文）。matches 只列正文行，单独命中标题或文件夹名时为空。', // i18n-ignore: for the AI
 		input: { type: 'object', properties: { query: text('要找的字'), limit: { type: 'number', description: '最多几篇，默认 30' } }, required: ['query'] }, // i18n-ignore: for the AI
 		run: (ops, args) => ops.searchPages(args),
 	},

@@ -126,6 +126,28 @@ export class Assistant {
 		return typeof kept === 'string' && kept ? kept : null;
 	}
 
+	// A missing record is different from a locked file, a corrupt record or an
+	// unavailable AI host. Only a confirmed deletion can unlink the assistant.
+	async #existing() {
+		const kept = await this.conversationId();
+		if (!kept) return null;
+		try {
+			return await this.conversations.find(kept);
+		} catch (error) {
+			if (error?.statusCode !== 404) throw error;
+			const current = await updateSettings(this.settingsFile, (settings) => {
+				if ((settings.assistant?.conversation ?? settings.qqBot?.conversation) !== kept) return settings;
+				for (const name of ['assistant', 'qqBot']) {
+					if (settings[name]?.conversation === kept) delete settings[name].conversation;
+				}
+				return settings;
+			});
+			// Another client may have installed a new conversation during the lookup.
+			const next = current.assistant?.conversation ?? current.qqBot?.conversation;
+			return next ? this.conversations.find(next) : null;
+		}
+	}
+
 	async #keep(conversation) {
 		await updateSettings(this.settingsFile, (settings) => ({ ...settings, assistant: { ...(settings.assistant ?? {}), conversation } }));
 	}
@@ -205,7 +227,7 @@ export class Assistant {
 
 	/** The public face of the conversation: its id (null: none yet), and each channel and whether it can be sent to. */
 	async shown() {
-		return { conversation: await this.conversationId(), channels: this.channels() };
+		return { conversation: (await this.#existing())?.id ?? null, channels: this.channels() };
 	}
 
 	/**
@@ -213,8 +235,7 @@ export class Assistant {
 	 * deleted); marked. Not woken: the page goes on with it as with any other. Its id.
 	 */
 	async open() {
-		const kept = await this.conversationId();
-		const found = kept ? await this.conversations.find(kept).catch(() => null) : null;
+		const found = await this.#existing();
 		const session = found ?? (await this.#begin());
 		await this.#mark(session.id);
 		return session.id;

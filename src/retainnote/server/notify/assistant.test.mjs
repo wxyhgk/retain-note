@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -234,4 +234,21 @@ test('the routes: the conversation and channels shown; opened, made once', async
 	const none = new Map();
 	assistantRoutes(Object.fromEntries(['get', 'post'].map((method) => [method, (path, run) => none.set(`${method} ${path}`, run)])), { assistant: null });
 	await assert.rejects(none.get('get /assistant')(), { statusCode: 503 });
+});
+
+test('missing assistant references are forgotten without losing unrelated settings or creating a new conversation', async (t) => {
+	const settings = { assistant: { conversation: 'c0', other: true }, qqBot: { conversation: 'c0', enabled: false } };
+	const { assistant, settingsFile, sessions } = await made(t, { settings });
+	assert.equal((await assistant.shown()).conversation, null);
+	assert.equal(sessions.size, 0);
+	assert.deepEqual(JSON.parse(await readFile(settingsFile, 'utf8')), { assistant: { other: true }, qqBot: { enabled: false } });
+	assert.equal(await assistant.open(), 'c1');
+	assert.equal((await assistant.shown()).conversation, 'c1');
+});
+
+test('an unreadable assistant conversation is not deleted or silently replaced', async (t) => {
+	const { assistant, conversations } = await made(t, { settings: { assistant: { conversation: 'c0' } } });
+	conversations.find = async () => { throw Object.assign(new Error('busy'), { statusCode: 503 }); };
+	await assert.rejects(assistant.open(), { statusCode: 503 });
+	assert.equal(await assistant.conversationId(), 'c0');
 });

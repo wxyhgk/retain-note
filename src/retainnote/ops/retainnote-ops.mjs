@@ -269,7 +269,7 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 			}).catch(() => null);
 			if (!response) throw new RetainNoteOpsError(t('连不上 RetainNote（{url}）', { url: address }));
 			const result = await response.json();
-			if (!response.ok) throw new RetainNoteOpsError(result.error);
+			if (!response.ok) throw Object.assign(new RetainNoteOpsError(result.error), { statusCode: response.status, code: result.code });
 			return result;
 		},
 		blogRoot,
@@ -356,8 +356,18 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 
 		/** The pages whose title or text holds every word of `query`, with the lines they are on. */
 		/** @param {{ query: string, limit?: number }} args */
-		searchPages({ query, limit }) {
-			return articles.search(query, { limit });
+		async searchPages({ query, limit }) {
+			const pages = await articles.search(query, { limit });
+			const words = typeof query === 'string' ? query.trim().toLowerCase().split(/\s+/u) : [];
+			return pages.map((page) => {
+				// matches keeps its existing meaning: only real lines in the Markdown body.
+				const matchedIn = [];
+				const title = page.title.toLowerCase();
+				if (words.some((word) => title.includes(word))) matchedIn.push('title');
+				if (words.some((word) => page.slug.includes(word))) matchedIn.push('slug');
+				if (page.matches.length) matchedIn.push('body');
+				return { ...page, matchedIn };
+			});
 		},
 
 		/**
@@ -829,7 +839,9 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 		/** What git has not committed yet, by page; of one page (`slug`): new, modified, vanished, or clean. */
 		async gitStatus({ slug } = {}) {
 			const status = await git.status();
-			if (typeof slug !== 'string' || !slug) return status;
+			if (typeof slug !== 'string' || !slug) return status.available ? status : {
+				...status, hint: t('笔记目录没有可用的 Git 仓库，无法提交页面。仍可用 list-history 查看笔记历史。'),
+			};
 			const state = status.changed[slug] ?? (status.vanished.includes(slug) ? 'vanished' : 'clean');
 			return { available: status.available, slug, state };
 		},

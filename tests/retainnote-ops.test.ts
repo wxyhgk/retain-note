@@ -402,6 +402,12 @@ test('[CLIENT-01] MCP uses the live registry for discovery, reads and write deni
 	const control = (id: number, name: string, args: object) => ask(id, 'tools/call', { name: 'control_' + name, arguments: args });
 	const listed = await control(6, 'list', { path: '/fixture' });
 	assert.deepEqual(listed.result.structuredContent.items, registry.listControls('/fixture', { readOnly: true }));
+	for (const [id, method, input] of [[61, 'read', { path: '/fixture' }], [62, 'invoke', { id: '/fixture', args: {} }]] as const) {
+		const directory = (await control(id, method, input)).result;
+		assert.equal(directory.isError, true);
+		assert.equal(directory.structuredContent.error.code, 'control-directory');
+		assert.match(directory.structuredContent.error.message, /control_list/u);
+	}
 	const read = await control(7, 'read', { path: '/fixture/theme' });
 	assert.equal(JSON.parse(read.result.content[0].text), await registry.readControl('/fixture/theme'));
 	const write = await control(8, 'write', { path: '/fixture/theme', value: 'dark', desktop: true });
@@ -831,12 +837,15 @@ test('edit_page on an empty body says to use update_page instead, and pending re
 	assert.deepEqual(await ops.listPendingReview({ slug }), { slug, pending: false });
 });
 
-test('the command line JSON is ASCII-safe on Windows and the .cmd shim runs', async (t) => {
+test('CLI JSON is readable UTF-8 by default and legacy readers can request ASCII', async (t) => {
 	temporaryBlog(t);
 	const stdout = execFileSync(process.execPath, [join(root, 'bin', 'retainnote.mjs'), 'commands', '--json'], { env: process.env, encoding: 'utf8' });
 	assert.ok(JSON.parse(stdout).some((entry: { operation: string }) => entry.operation === 'list_pending_review'));
 	if (process.platform === 'win32') {
-		assert.match(stdout, /^[ -~\r\n\t]*$/u);
+		assert.match(stdout, /页面/u);
+		const ascii = execFileSync(process.execPath, [join(root, 'bin', 'retainnote.mjs'), 'commands', '--json'], { env: { ...process.env, RETAINNOTE_CLI_ASCII: '1' }, encoding: 'utf8', windowsHide: true });
+		assert.match(ascii, /^[ -~\r\n\t]*$/u);
+		assert.deepEqual(JSON.parse(ascii), JSON.parse(stdout));
 		const shim = spawnSync('cmd.exe', ['/c', join(root, 'bin', 'retainnote.cmd'), 'help', 'update-page'], { env: process.env, encoding: 'utf8' });
 		assert.equal(shim.status, 0, shim.stderr);
 		assert.match(shim.stdout, /retainnote update-page/u);
@@ -882,7 +891,15 @@ test('Windows PowerShell forwards UTF-8 article text, JSON edits and both halves
 	assert.equal(result.status, 0, result.stderr);
 	const after = await readPage(ops, { slug });
 	assert.ok(after.source.includes(edited));
+	assert.match(result.stdout, /修改.*🧪/u);
 	assert.equal(JSON.parse(result.stdout).source, after.source);
+	const fail = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-File', join(root, 'bin/retainnote.ps1'), 'semantic-search', '--query', '测试'], {
+		cwd: blog, env: { ...process.env, RETAINNOTE_NODE: process.execPath }, encoding: 'utf8', windowsHide: true,
+	});
+	assert.equal(fail.status, 1);
+	assert.equal(fail.stdout, '');
+	assert.match(fail.stderr, /向量模型/u);
+	assert.doesNotMatch(fail.stderr, /NativeCommandError|retainnote\.ps1|\{"error"/u);
 });
 
 test('concurrent control-tree edits to separate passages of the same page both apply', async (t) => {
@@ -1089,4 +1106,23 @@ test('tell_author: what the AI tells the author, given to the RetainNote running
 		{ said: '再算频率', tools: 0, ended: 'xtb 没找到' },
 	]);
 	await assert.rejects(createRetainNoteOps({ root }).readConversation({ id: 'chat-20990101-000000' }), /没有这个对话/u);
+});
+
+test('search distinguishes a title hit from a body line and the CLI leaves manual Markdown intact', async (t) => {
+	temporaryBlog(t);
+	const ops = createRetainNoteOps({ root });
+	const body = '<span data-mark="wavy">波浪线</span>';
+	const { slug } = await ops.createPage({ title: '化学试验单', body });
+	const [title] = await ops.searchPages({ query: '试验单' });
+	assert.equal(title.inTitle, true);
+	assert.deepEqual(title.matchedIn, ['title']);
+	assert.deepEqual(title.matches, []);
+	const [text] = await ops.searchPages({ query: '波浪线' });
+	assert.deepEqual(text.matchedIn, ['body']);
+	const read = await readPage(ops, { slug });
+	assert.ok(read.source.trimEnd().endsWith(body));
+	assert.doesNotMatch(read.source, /```/u);
+	const status = await ops.gitStatus();
+	assert.ok('hint' in status);
+	assert.match(status.hint, /list-history/u);
 });
