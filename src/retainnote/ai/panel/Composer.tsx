@@ -934,7 +934,7 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 						<div className="ai-mention-keys">{KEYS_HINT()}</div>
 					</div>
 				)}
-				<div ref={boxRef} className="ai-composer-box" data-dropping={dropping || undefined}>
+				<div ref={boxRef} className="ai-composer-box" data-seasonal-auto={seasonalTheme === 'auto' || undefined} data-dropping={dropping || undefined}>
 					{/* Its top edge: dragged, the input's height (double-click: automatic again). */}
 					<ComposerGrip />
 					{/* The snow over its top edge (seasonal/): the ridge on this outer card's edge, flakes above it. */}

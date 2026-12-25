@@ -404,10 +404,9 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .ai-user-selection > div { max-height: 4.5em; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
 
 /* The AI in the editor (inline-ai.ts): a box under what is asked about, like a menu. */
-.inline-ai { position: fixed; z-index: 60; box-sizing: border-box; padding: var(--retainnote-sp-4); border-radius: var(--retainnote-radius-lg); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-pop); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-ui); }
+.inline-ai { position: fixed; z-index: 60; box-sizing: border-box; padding: 7px; border-radius: var(--retainnote-radius-xl); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-pop); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-ui); }
 .inline-ai[hidden] { display: none; }
 .inline-ai { overflow: auto; overscroll-behavior: contain; }
-.inline-ai .writing-options { padding: 6px 3px 0; }
 .writing-scopes, .writing-tools, .writing-pin, .writing-page, .writing-preset { display: flex; align-items: center; gap: 6px; }
 .writing-scopes, .writing-tools { flex-wrap: wrap; gap: 3px; }
 .shared-writing { width: min(680px, 90vw); padding: 20px; color: inherit; background: var(--surface); border: 1px solid var(--retainnote-line); border-radius: 12px; }

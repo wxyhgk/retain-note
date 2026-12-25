@@ -83,7 +83,33 @@ input[type='date'].property-value:hover::-webkit-calendar-picker-indicator, inpu
 .property-add:hover { background: var(--retainnote-hover); color: rgb(var(--gray-dark)); opacity: 1; }
 #property-error { margin: 8px 0 0; color: var(--danger); font-size: var(--retainnote-fs-caption); line-height: 1.5; }
 /* Under the properties: the articles that link here (backlinks.ts). */
-.page-backlinks { grid-column: 1 / -1; margin-top: 4px; }
+.page-meta-tools { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+.page-meta-tools .property-add { width: auto; min-height: 28px; font-size: var(--retainnote-fs-ui); }
+.page-meta-tools .property-add svg { width: 15px; height: 15px; }
+.page-meta-tools .page-backlinks:has(.backlinks-list:not([hidden])) { flex-basis: 100%; min-width: 0; }
+.page-meta-tools:has(> [hidden]:only-child) { display: none; }
+.page-properties[data-note] { grid-template-columns: minmax(94px, 17%) minmax(0, 1fr); gap: 5px; padding-bottom: 14px; margin-top: 12px; }
+.page-properties[data-note] .property-name { font-size: var(--retainnote-fs-ui); }
+.page-properties[data-note] .property-name svg { width: 16px; height: 16px; }
+.page-properties[data-note] .property-value { color: rgb(var(--gray-dark)); }
+.document-header:not(.has-cover) .page-head {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	align-items: start;
+}
+.document-header:not(.has-cover) .page-head > * { grid-column: 1 / -1; }
+.document-header:not(.has-cover) .page-head-actions { grid-row: 1; }
+.document-header:not(.has-cover) .page-emoji:not([hidden]) {
+	grid-column: 1; grid-row: 2; align-self: start;
+	font-size: calc(.94 * var(--retainnote-title-size));
+	width: 1.36em; height: 1.32em; line-height: 1.32;
+	margin: 0 .28em 0 -.1em;
+}
+.document-header:not(.has-cover) .page-emoji:not([hidden]) ~ .article-title-input { grid-row: 2; grid-column: 2; }
+.article-title-input { letter-spacing: -.028em; line-height: 1.26; }
+@media (min-width: 720px) {
+	.document-header:not(.has-cover) .page-head { padding-top: 32px; }
+}
 .page-backlinks[hidden] { display: none; }
 .page-backlinks .backlinks-toggle { padding: 6px; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-ui); cursor: pointer; }
 .page-backlinks .backlinks-toggle:hover { background: var(--retainnote-hover); color: rgb(var(--gray-dark)); }

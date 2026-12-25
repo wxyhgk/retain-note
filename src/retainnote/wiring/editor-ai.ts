@@ -116,9 +116,12 @@ export function createEditorAi(retainnote: RetainNote) {
 		if (!selection?.rangeCount) return null;
 		const range = selection.getRangeAt(0);
 		const rect = range.getBoundingClientRect();
-		if (rect.width || rect.height) return rect;
 		const node = range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentElement;
-		return node?.getBoundingClientRect() ?? null;
+		// A click near the end of a line should not push the composer onto the side panel.
+		// Keep the caret's vertical position even in very long paragraphs.
+		const block = node?.closest('p, h1, h2, h3, h4, h5, h6, li, pre, td, th')?.getBoundingClientRect();
+		if (rect.width || rect.height) return block ? new DOMRect(block.left, rect.top, block.width, rect.height) : rect;
+		return block ?? node?.getBoundingClientRect() ?? null;
 	}
 
 	/**

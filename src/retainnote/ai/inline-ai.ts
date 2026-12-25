@@ -71,7 +71,7 @@ export function createInlineAi(host: InlineAiHost) {
 	draft.hidden = stop.hidden = true;
 	dismiss.onclick = stop.onclick = () => close();
 	submit.onclick = () => choices[at]?.run();
-	field.append(star, input, submit, dismiss);
+	field.append(star, input, dismiss, submit);
 	const status = element('p', 'inline-ai-status');
 	status.setAttribute('role', 'status');
 	const list = element('div', 'inline-ai-list');
@@ -80,7 +80,7 @@ export function createInlineAi(host: InlineAiHost) {
 	root.append(field, progress, draft, list);
 	document.body.append(root);
 
-	let choices: Array<{ label: string; run: () => void }> = [];
+	let choices: Array<{ label: string; custom?: boolean; run: () => void }> = [];
 	let at = 0;
 	let active: symbol | null = null;
 	let last = '';
@@ -109,7 +109,9 @@ export function createInlineAi(host: InlineAiHost) {
 
 	function draw(): void {
 		submit.hidden = Boolean(active) || !input.value.trim();
-		list.hidden = !choices.length;
+		// A free-form request already has a submit button and Enter. Only echo it
+		// in the list when there are also matching presets to choose between.
+		list.hidden = !choices.length || (choices.length === 1 && choices[0]?.custom === true);
 		list.replaceChildren(
 			...choices.map((choice, index) => {
 				const item = element('button', `inline-ai-choice${index === at ? ' is-current' : ''}`, choice.label);
@@ -188,7 +190,7 @@ export function createInlineAi(host: InlineAiHost) {
 		options.inputChanged();
 		const typed = input.value.trim();
 		const filtered = presets().filter((label) => !typed || label.includes(typed));
-		choices = [...(typed ? [{ label: t('让 AI：{typed}', { typed }), run: () => void run(typed) }] : []), ...filtered.map((label) => ({ label, run: () => void run(label) }))];
+		choices = [...(typed ? [{ custom: true, label: t('让 AI：{typed}', { typed }), run: () => void run(typed) }] : []), ...filtered.map((label) => ({ label, run: () => void run(label) }))];
 		if (!typed && options.scope === 'block') choices.push({ label: t('在终端里问 AI…'), run: () => { root.hidden = true; host.askInTerminal(); } });
 		at = 0;
 		draw();
@@ -236,7 +238,7 @@ export function createInlineAi(host: InlineAiHost) {
 			input.value = '';
 			input.placeholder = mode === 'rewrite' ? t('让 AI 怎么改这段…') : t('让 AI 在这里写什么…');
 			input.dispatchEvent(new Event('input'));
-			const width = Math.min(468, window.innerWidth - 24);
+			const width = Math.min(492, window.innerWidth - 24);
 			const left = Math.max(12, Math.min(anchor?.left ?? window.innerWidth / 2 - width / 2, window.innerWidth - width - 12));
 			const below = (anchor?.bottom ?? window.innerHeight / 3) + 8;
 			const above = (anchor?.top ?? 0) - 8;

@@ -20,7 +20,7 @@ export function ReferencePages({ id, pages, slugs, toggle }: {
 		<Popover open={open} onOpenChange={value => { setOpen(value); setQuery(''); }}>
 			<PopoverTrigger asChild>
 				<button type="button" className="ai-chip ai-reference-toggle" aria-label={label} title={t('每次提问都引用这些页面，仅对当前对话生效')}>
-					<Pin aria-hidden />{label}
+					<Pin aria-hidden /><span>{label}</span>
 				</button>
 			</PopoverTrigger>
 			<PopoverContent side="top" align="start" className="ai-reference-list" collisionPadding={12} aria-label={label}>
