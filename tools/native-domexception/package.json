@@ -1,0 +1,8 @@
+{
+  "name": "@retainnote/native-domexception",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Node's built-in DOMException for fetch-blob's CommonJS constructor import",
+  "main": "index.cjs",
+  "engines": { "node": ">=22.12.0" }
+}
