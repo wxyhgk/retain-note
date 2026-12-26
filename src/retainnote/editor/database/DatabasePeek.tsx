@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronDown, ChevronUp, ChevronsRight, Expand, FileText, PanelRight, RectangleVertical, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, ChevronsRight, Expand, Eye, EyeOff, FileText, PanelRight, Plus, RectangleVertical, X } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
 import { drawAiMarkdownNear } from '../../ai/ai-markdown';
-import { TYPE_ICONS } from './database-parts';
-import { Cell } from './DatabaseTable';
-import type { Row } from '@blog/database/config.ts';
+import { Pop, TYPE_ICONS, TypeList } from './database-parts';
+import { Cell, ColumnMenu } from './DatabaseTable';
+import type { Column, Row } from '@blog/database/config.ts';
 import type { Database } from './DatabaseView';
 import { motion } from 'motion/react';
 import { SPRING } from '../../ui/motion';
@@ -21,7 +21,13 @@ export function DatabasePeek({ database, rows, slug }: { database: Database; row
 	const { config, host } = database;
 	const row = rows.find((each) => each.slug === slug) ?? database.rows?.find((each) => each.slug === slug) ?? null;
 	const at = rows.findIndex((each) => each.slug === slug);
-	const columns = config.columns.filter((column) => !column.hidden);
+	const hidden = config.columns.filter((column) => column.hidden);
+	/** The columns hidden in the view, listed here all the same when asked for. */
+	const [showHidden, setShowHidden] = useState(false);
+	const columns = config.columns.filter((column) => showHidden || !column.hidden);
+	/** The column whose menu is open here (its own, not the table's behind). */
+	const [columnMenu, setColumnMenu] = useState<string | null>(null);
+	const [adding, setAdding] = useState(false);
 	const [body, setBody] = useState<string | null>(null);
 	const [title, setTitle] = useState(row?.title ?? '');
 	const [mode, setMode] = useState<'side' | 'center'>('side');
@@ -188,20 +194,40 @@ export function DatabasePeek({ database, rows, slug }: { database: Database; row
 					}}
 				/>
 				<div className="db-peek-props">
-					{columns.map((column) => {
-						const Icon = TYPE_ICONS[column.type];
-						return (
+					{columns.map((column) => (
 							<div key={column.name} className="db-peek-prop" data-column={column.name}>
-								<span className="db-peek-name">
-									<Icon aria-hidden />
-									{column.name}
-								</span>
+								<PropName column={column} database={database} open={columnMenu === column.name} setOpen={(open) => setColumnMenu(open ? column.name : null)} />
 								<div className={cn('db-peek-value', isEmptyValue(row.props[column.name], column.type) && 'is-empty')}>
-									<Cell row={row} column={column} database={database} />
+									<Cell row={row} column={column} database={database} inPeek />
 								</div>
 							</div>
-						);
-					})}
+					))}
+					<div className="db-peek-more-props">
+						{hidden.length > 0 && (
+							<button type="button" className="db-peek-name" aria-expanded={showHidden} data-database-peek-hidden onClick={() => setShowHidden((now) => !now)}>
+								{showHidden ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
+								{showHidden ? t('收起隐藏的属性') : t('还有 {count} 个隐藏的属性', { count: hidden.length })}
+							</button>
+						)}
+						<Pop
+							open={adding}
+							onOpenChange={setAdding}
+							width={220}
+							trigger={
+								<button type="button" className="db-peek-name" data-database-peek-add-property>
+									<Plus aria-hidden />
+									{t('添加属性')}
+								</button>
+							}
+						>
+							<TypeList
+								pick={(type) => {
+									setAdding(false);
+									setColumnMenu(database.addColumn(type, undefined, true));
+								}}
+							/>
+						</Pop>
+					</div>
 				</div>
 				{writes ? (
 					<div ref={writing} className="db-peek-writing" data-database-peek-editor />
@@ -240,6 +266,26 @@ export function DatabasePeek({ database, rows, slug }: { database: Database; row
 			</motion.div>
 		</>,
 		document.body,
+	);
+}
+
+/** A property's name in the peek, as Notion's: clicked, its column's menu (renamed, of another kind, hidden…). */
+function PropName({ column, database, open, setOpen }: { column: Column; database: Database; open: boolean; setOpen(open: boolean): void }) {
+	const Icon = TYPE_ICONS[column.type];
+	return (
+		<Pop
+			open={open}
+			onOpenChange={setOpen}
+			width={column.type === 'ai' ? 300 : 240}
+			trigger={
+				<button type="button" className="db-peek-name" data-database-peek-property={column.name}>
+					<Icon aria-hidden />
+					<span className="db-th-name">{column.name}</span>
+				</button>
+			}
+		>
+			<ColumnMenu column={column} database={database} close={() => setOpen(false)} />
+		</Pop>
 	);
 }
 

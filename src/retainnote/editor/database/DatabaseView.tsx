@@ -116,6 +116,8 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 		slug: string;
 		column: string;
 		initial?: string;
+		/** Typed in the row's peek, not in the table (both show the cell: one field, or each would take the keys from the other). */
+		inPeek?: boolean;
 	} | null>(null);
 	/** The cells chosen in the table, as a spreadsheet's: from `anchor` to `head` (where the keys are). */
 	const [cursor, setCursor] = useState<{ anchor: Spot; head: Spot } | null>(null);
@@ -407,8 +409,8 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 			await host.moveRow(slug, place).catch(failed);
 		},
 
-		/** A column of `type` added (at `at`, else at the end), named as its kind, its menu open to name it. */
-		addColumn(type: ColumnType, at = now.current.columns.length): string {
+		/** A column of `type` added (at `at`, else at the end), named as its kind, its menu open to name it (not when `quiet`: opened by who asked). */
+		addColumn(type: ColumnType, at = now.current.columns.length, quiet = false): string {
 			const name = freeColumnName(now.current, typeName(type));
 			const column: Column = {
 				name,
@@ -418,7 +420,7 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 			const columns = [...now.current.columns];
 			columns.splice(at, 0, column);
 			change({ ...now.current, columns });
-			setMenuFor(name);
+			if (!quiet) setMenuFor(name);
 			return name;
 		},
 		/** Renamed: in the settings (what is sorted, filtered, grouped by it too) and in every row. */

@@ -197,3 +197,56 @@ test('the views’ tabs: one dragged before another, the one shown still shown; 
 	await p.locator('[data-database-view-action="delete"]').click();
 	await expect.poll(() => settings().views.map((view: { name: string }) => view.name)).toEqual(['三', '一']);
 });
+
+test('in a row’s peek: a property renamed from its name, one added there, those hidden listed when asked; in a narrow window, all of it', async ({ page: p }) => {
+	const block = await open(p, { columns: [STATUS, { name: '备注', type: 'text', hidden: true }], view: 'table' }, [{ 状态: '完成', 备注: '藏着的' }, {}, {}]);
+	await block.locator('[data-row="db-look-a"]').hover();
+	await block.locator('[data-row="db-look-a"] [data-database-open]').click();
+	const peek = p.locator('[data-database-peek="db-look-a"]');
+	await expect(peek.locator('.ProseMirror')).toBeVisible();
+	await peek.locator('[data-database-peek-property="状态"]').click();
+	await p.locator('[data-database-column-name]').fill('进度');
+	await p.keyboard.press('Enter');
+	await expect(peek.locator('[data-database-peek-property="进度"]')).toBeVisible();
+	await expect.poll(() => page('db-look-a')).toContain('"进度": "完成"');
+	// A value's picker over the peek, not under it (pressed with the mouse).
+	await peek.locator('[data-column="进度"] [data-database-choices]').click();
+	await p.locator('[data-database-option="进行中"]').click();
+	await expect.poll(() => page('db-look-a')).toContain('"进度": "进行中"');
+	await expect(peek.locator('[data-column="备注"]')).toHaveCount(0);
+	await peek.locator('[data-database-peek-hidden]').click();
+	await expect(peek.locator('[data-column="备注"]')).toContainText('藏着的');
+	// Added here: its name typed here (one menu, not the table's behind too).
+	await peek.locator('[data-database-peek-add-property]').click();
+	await p.locator('[data-database-column-type="number"]').click();
+	await expect(p.locator('[data-database-column-name]')).toHaveCount(1);
+	await expect(p.locator('[data-database-column-name]')).toBeFocused();
+	await p.keyboard.type('能量');
+	await p.keyboard.press('Enter');
+	await peek.locator('[data-column="能量"] [data-database-cell]').click();
+	await p.keyboard.type('7');
+	await p.keyboard.press('Enter');
+	await expect.poll(() => page('db-look-a')).toContain('"能量": 7');
+	await p.setViewportSize({ width: 340, height: 740 });
+	await expect.poll(async () => (await box(peek)).width).toBe(340);
+	expect(await peek.locator('.db-peek-scroll').evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+	await peek.locator('[data-database-peek-close]').click();
+	await expect(peek).toHaveCount(0);
+});
+
+test('a narrow window: the tools under the tabs, 新建 on one line, nothing out to the right', async ({ page: p }) => {
+	await p.setViewportSize({ width: 340, height: 740 });
+	await p.addInitScript(() => localStorage.setItem('retainnote.side-panel', JSON.stringify({ open: false, tab: 'files', width: 340, v: 2 })));
+	const block = await open(p, { columns: [STATUS], views: [{ id: 'aaaaaa', name: '全部', type: 'table' }, { id: 'bbbbbb', name: '按状态', type: 'board', group: '状态' }] });
+	const tabs = await box(block.locator('.db-tabs'));
+	const tools = await box(block.locator('.db-tools'));
+	expect(tools.y).toBeGreaterThanOrEqual(tabs.y + tabs.height);
+	expect(tools.x + tools.width).toBeLessThanOrEqual(340);
+	await expect(block.locator('[data-database-view-tab="按状态"]')).toBeInViewport({ ratio: 1 });
+	expect((await box(block.locator('[data-database-add]'))).height).toBeLessThan(32);
+	expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(340);
+	await block.locator('[data-database-settings]').click();
+	const panel = await box(p.locator('[data-database-settings-page]'));
+	expect(panel.x).toBeGreaterThanOrEqual(0);
+	expect(panel.x + panel.width).toBeLessThanOrEqual(340);
+});

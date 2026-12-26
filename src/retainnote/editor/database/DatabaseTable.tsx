@@ -393,7 +393,7 @@ function ColumnHead({ column, database, resize, width }: { column: Column; datab
 }
 
 /** A column's menu, as Notion's: its name typed at the top; its kind; filter, order, hide; a column put left or right of it; taken away. */
-function ColumnMenu({ column, database, close }: { column: Column; database: Database; close(): void }) {
+export function ColumnMenu({ column, database, close }: { column: Column; database: Database; close(): void }) {
 	const [mode, setMode] = useState<'main' | 'type' | 'calc' | 'delete'>('main');
 	const [name, setName] = useState(column.name);
 	const typed = useRef(name);
@@ -717,12 +717,12 @@ function afterTyping(database: Database, how?: string): void {
 	requestAnimationFrame(() => database.table.current?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: how === 'back-tab', bubbles: true })));
 }
 
-/** A cell: its value as its kind shows it; clicked, edited so (a box ticked at once). */
-export function Cell({ row, column, database }: { row: Row; column: Column; database: Database }) {
+/** A cell: its value as its kind shows it; clicked, edited so (a box ticked at once). `inPeek`: in the row's peek, the keys not the table's after. */
+export function Cell({ row, column, database, inPeek = false }: { row: Row; column: Column; database: Database; inPeek?: boolean }) {
 	const value = row.props[column.name];
 	const [open, setPickerOpen] = useState(false);
 	// Its picker asked for from the keyboard (Enter on it); closed, the keys back to the table.
-	const asked = database.picking?.slug === row.slug && database.picking.column === column.name;
+	const asked = !inPeek && database.picking?.slug === row.slug && database.picking.column === column.name;
 	useEffect(() => {
 		if (!asked) return;
 		setPickerOpen(true);
@@ -730,7 +730,7 @@ export function Cell({ row, column, database }: { row: Row; column: Column; data
 	}, [asked]);
 	const setOpen = (next: boolean) => {
 		setPickerOpen(next);
-		if (!next) database.focusTable();
+		if (!next && !inPeek) database.focusTable();
 	};
 	const set = (next: unknown) => void database.setValue(row, column, next);
 	if (column.type === 'checkbox') {
@@ -798,7 +798,8 @@ export function Cell({ row, column, database }: { row: Row; column: Column; data
 			</Pop>
 		);
 	}
-	const editing = database.editing?.slug === row.slug && database.editing.column === column.name;
+	const editing = database.editing?.slug === row.slug && database.editing.column === column.name && Boolean(database.editing.inPeek) === inPeek;
+	const edit = () => database.setEditing({ slug: row.slug, column: column.name, ...(inPeek ? { inPeek } : {}) });
 	if (editing) {
 		return (
 			<div className="db-cell-edit">
@@ -809,15 +810,15 @@ export function Cell({ row, column, database }: { row: Row; column: Column; data
 					done={(next, how) => {
 						database.setEditing(null);
 						if (next !== null && next.trim() !== shown(value)) set(next.trim() || null);
-						afterTyping(database, how);
+						if (!inPeek) afterTyping(database, how);
 					}}
 				/>
 			</div>
 		);
 	}
-	if (column.type === 'ai') return <AiCell row={row} column={column} database={database} />;
+	if (column.type === 'ai') return <AiCell row={row} column={column} database={database} edit={edit} />;
 	return (
-		<div role="button" tabIndex={-1} className={cn('db-cell', column.type === 'number' && 'is-number')} data-database-cell onClick={() => database.setEditing({ slug: row.slug, column: column.name })}>
+		<div role="button" tabIndex={-1} className={cn('db-cell', column.type === 'number' && 'is-number')} data-database-cell onClick={edit}>
 			{column.type === 'url' && typeof value === 'string' && value ? (
 				<>
 					<span className="db-url">{value}</span>

@@ -47,8 +47,9 @@
 .db .db-heading:hover .db-heading-open, .db .db-heading-open:focus-visible { opacity: 1; }
 .db .db-title { display: block; flex: 1; min-width: 0; width: 100%; padding: 4px 2px; border: 0; background: transparent; outline: none; font-size: var(--retainnote-fs-heading); font-weight: 600; line-height: 1.3; }
 .db .db-title::placeholder { color: rgba(var(--gray), 0.55); }
-.db .db-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; }
-.db .db-tabs { display: flex; align-items: center; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+/* (Where there is no room for a few tabs beside the tools, the tools go under them.) */
+.db .db-bar { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; min-height: 40px; }
+.db .db-tabs { display: flex; flex: 1 1 200px; align-items: center; gap: 2px; min-width: 0; min-height: 36px; overflow-x: auto; scrollbar-width: none; }
 .db .db-tab { flex: none; white-space: nowrap; }
 .db .db-tab-input { width: auto; min-width: 3em; padding: 2px 4px; border: 0; border-radius: var(--retainnote-radius-sm); background: var(--retainnote-hover); outline: none; color: rgb(var(--black)); font: inherit; }
 .db .db-tab { position: relative; display: flex; align-items: center; gap: 6px; height: var(--retainnote-sp-30); padding: 0 var(--retainnote-sp-12); border-radius: var(--retainnote-radius-pill); color: rgb(var(--gray)); font-size: var(--retainnote-fs-body); font-weight: 500; transition: background var(--retainnote-dur-fast); }
@@ -59,7 +60,7 @@
 .db .db-tab.is-drop-after { box-shadow: 3px 0 0 -1px var(--retainnote-select-edge); }
 .db .db-tab:focus-visible { outline: 2px solid var(--retainnote-focus); outline-offset: -2px; }
 .db .db-tab[data-state='open'] { background: var(--retainnote-selected); }
-.db .db-tools { display: flex; align-items: center; gap: 2px; }
+.db .db-tools { display: flex; flex: none; align-items: center; gap: 2px; min-height: 36px; margin-left: auto; }
 :is(.db, .db-pop) .db-icon-button { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: var(--retainnote-radius-md); color: rgb(var(--gray)); transition: background var(--retainnote-dur-fast); }
 :is(.db, .db-pop) .db-icon-button:not(:has(svg)) { width: auto; padding: 0 8px; font-size: var(--retainnote-fs-ui); }
 :is(.db, .db-pop) .db-icon-button svg { width: 16px; height: 16px; }
@@ -71,7 +72,7 @@
 .db .db-search-clear { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; }
 .db .db-search-clear svg { width: 12px; height: 12px; }
 .db .db-new { display: flex; height: var(--retainnote-h-sm); margin-left: var(--retainnote-sp-8); overflow: hidden; border-radius: var(--retainnote-radius-md); background: var(--accent); color: var(--on-accent); --accent: var(--db-blue); --on-accent: var(--retainnote-paper); --accent-dark: color-mix(in srgb, var(--db-blue), var(--retainnote-ink) 12%); }
-.db .db-new-main { padding: 0 var(--retainnote-sp-12); color: var(--on-accent); font-size: var(--retainnote-fs-body); font-weight: 500; }
+.db .db-new-main { padding: 0 var(--retainnote-sp-12); color: var(--on-accent); font-size: var(--retainnote-fs-body); font-weight: 500; white-space: nowrap; }
 .db .db-new-more { display: grid; place-items: center; width: var(--retainnote-h-xs); border-left: 1px solid color-mix(in srgb, var(--on-accent) 25%, transparent); color: var(--on-accent); }
 .db .db-new-more svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
 .db .db-new button:hover:not(:disabled) { background: var(--accent-dark); }
@@ -237,7 +238,8 @@ html[data-theme='dark'] :is(.db, .db-pop) { --db-tone-fill: 36%; }
 /* Where a row's menu asked for by the other button is popped up from. */
 .db-point { position: fixed; width: 0; height: 0; pointer-events: none; }
 /* What it pops up: menus, pickers. */
-.db-pop { padding: 0 !important; overflow: hidden; border: 0 !important; border-radius: var(--retainnote-radius-lg) !important; background: var(--surface-raised) !important; box-shadow: var(--retainnote-shadow-pop) !important; color: rgb(var(--black)); font-size: var(--retainnote-fs-body); }
+/* (Over a row's peek too, whose values and names open them: 60.) */
+.db-pop { z-index: 70; padding: 0 !important; overflow: hidden; border: 0 !important; border-radius: var(--retainnote-radius-lg) !important; background: var(--surface-raised) !important; box-shadow: var(--retainnote-shadow-pop) !important; color: rgb(var(--black)); font-size: var(--retainnote-fs-body); }
 .db-pop .db-menu { display: flex; flex-direction: column; max-height: min(480px, var(--radix-popover-content-available-height, 480px)); padding: 4px; overflow-y: auto; }
 .db-pop .db-menu-row { display: flex; flex: none; align-items: center; gap: 8px; width: 100%; height: 30px; padding: 0 8px; border-radius: var(--retainnote-radius-sm); font-size: var(--retainnote-fs-body); text-align: left; transition: background var(--retainnote-dur-fast); }
 .db-pop .db-menu-row:hover, .db-pop .db-menu-row.is-at { background: var(--retainnote-selected); }
@@ -386,6 +388,12 @@ html[data-theme='dark'] :is(.db, .db-pop) { --db-tone-fill: 36%; }
 /* A row opened beside the table (DatabasePeek.tsx), as Notion's side peek: over the right of the window, its title,
  * its values (changed as in the table), its text as the page shows it. */
 .db.db-peek { position: fixed; top: 36px; right: 0; bottom: 0; z-index: 60; display: flex; flex-direction: column; width: min(560px, 50vw); border-left: 1px solid var(--retainnote-line); background: var(--surface); box-shadow: var(--retainnote-shadow-pop); }
+/* A narrow window: all of it (half of it would be no room for anything). */
+@media (max-width: 720px) {
+	.db.db-peek:not(.is-centered) { width: 100%; border-left: 0; }
+	.db-peek .db-peek-scroll { padding-inline: 28px 16px !important; }
+	.db-peek .db-peek-prop { grid-template-columns: 120px minmax(0, 1fr) !important; }
+}
 .db-peek-backdrop { position: fixed; inset: 0; z-index: 49; background: var(--retainnote-shade); }
 .db.db-peek.is-centered { top: 6vh; right: auto; bottom: 6vh; left: 50%; width: min(720px, calc(100vw - 32px)); border: 1px solid transparent; border-radius: var(--retainnote-radius-xl); translate: -50% 0; }
 .db-peek .db-peek-bar { position: relative; display: flex; flex: none; align-items: center; gap: 2px; height: 44px; padding: 0 10px; }
@@ -411,8 +419,13 @@ html[data-theme='dark'] :is(.db, .db-pop) { --db-tone-fill: 36%; }
 .db-peek .db-peek-title { display: block; width: 100%; margin: 6px 0 14px; padding: 0; border: 0; background: transparent; outline: none; font-size: var(--retainnote-preview-title); font-weight: 700; line-height: 1.25; }
 .db-peek .db-peek-title::placeholder { color: rgba(var(--gray), 0.5); }
 .db-peek .db-peek-props { display: grid; gap: 2px; padding-bottom: 14px; border-bottom: 1px solid var(--retainnote-line); }
-.db-peek .db-peek-prop { display: grid; grid-template-columns: 140px minmax(0, 1fr); align-items: start; min-height: 34px; }
-.db-peek .db-peek-name { display: flex; align-items: center; gap: 6px; height: 34px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-body); }
+.db-peek .db-peek-prop { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 4px; align-items: start; min-height: 34px; }
+.db-peek .db-peek-name { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; height: 34px; padding: 0 6px; border-radius: var(--retainnote-radius-sm); color: rgb(var(--gray)); font-size: var(--retainnote-fs-body); text-align: left; transition: background var(--retainnote-dur-fast); }
+.db-peek .db-peek-name:is(:hover, [data-state='open']) { background: var(--retainnote-hover); }
+.db-peek .db-peek-name:focus-visible { outline: 2px solid var(--retainnote-focus); outline-offset: -2px; }
+/* (The names' icons under the title's first letter, their own ground out to its left.) */
+.db-peek .db-peek-props { margin-left: -6px; }
+.db-peek .db-peek-more-props { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 .db-peek .db-peek-name svg { width: 16px; height: 16px; }
 .db-peek .db-peek-value { position: relative; min-width: 0; border-radius: var(--retainnote-radius-sm); }
 .db-peek .db-peek-value:hover { background: var(--retainnote-hover); }
