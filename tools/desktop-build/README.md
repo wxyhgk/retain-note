@@ -46,7 +46,9 @@ node tools/desktop-build/build.mjs --target win --installer --version v2026.12.2
 ./tools/desktop-build/verify-windows.ps1 -Installer tools/desktop-build/out/win/RetainNote-Setup.exe
 ```
 
-安装到当前用户的 `%LOCALAPPDATA%\Programs\RetainNote`。升级前请从应用菜单退出，卸载仅按清单删除程序文件。验收时用临时目录及 `/NOINTEGRATION`，跳过创建快捷方式和登记卸载信息。
+安装到当前用户的 `%LOCALAPPDATA%\Programs\RetainNote`。升级前保存笔记，按 Alt，选择 RetainNote → 退出（Exit）。旧版后台占用安装目录时，安装器等候短暂占用释放，核对安装路径、后台进程和所属服务，只请求已失去服务的空闲 AI 自行退出。仍被占用时可原地重试。卸载仅按清单删除程序文件。
+
+构建 Windows 安装包需要系统的 .NET Framework 4.x 64 位编译器，用来生成安装和卸载共用的检查程序。验收使用临时目录及 `/NOINTEGRATION`，跳过创建快捷方式和登记卸载信息。运行 `node --test tools/desktop-build/windows-upgrade.test.mjs` 覆盖后台占用检查。安装后验收还会在独立空库中模拟桌面退出。
 
 macOS 在本机用 `pkgbuild`，Ubuntu 用 `dpkg-deb`，均执行 `node tools/desktop-build/build.mjs --installer --version v2026.12.26.2`。前者生成 `out/mac/RetainNote-mac.pkg`，装到 `/Applications`。后者在 x64 上生成 `out/linux/RetainNote-linux-amd64.deb`，装到 `/opt/retainnote`，并登记应用菜单。两个平台的内置服务状态和日志都在 Electron 当前用户数据目录下的 `.retainnote-cache`，笔记缓存仍随笔记库保存。
 
