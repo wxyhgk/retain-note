@@ -139,7 +139,7 @@ export function SettingsDialog({ section, plugins, models = null, why = '', done
 		<Dialog open onOpenChange={(open) => !open && close()}>
 			<DialogContent
 				id="settings-dialog"
-				className="grid h-[min(680px,calc(100dvh-2rem-var(--kb,0px)))] max-w-[calc(100vw-2rem)] grid-cols-[220px_minmax(0,1fr)] gap-0 overflow-hidden p-0 sm:max-w-[900px] max-[720px]:max-w-[calc(100vw-1rem)] max-[720px]:grid-cols-1 max-[720px]:grid-rows-[auto_minmax(0,1fr)]"
+				className="grid h-[min(720px,calc(100dvh-2rem-var(--kb,0px)))] max-w-[calc(100vw-2rem)] grid-cols-[240px_minmax(0,1fr)] gap-0 overflow-hidden p-0 sm:max-w-[1000px] max-[720px]:max-w-[calc(100vw-1rem)] max-[720px]:grid-cols-1 max-[720px]:grid-rows-[auto_minmax(0,1fr)]"
 				onOpenAutoFocus={(event) => {
 					// Opened for an AI setting: the caret goes to the field wanting it (AiSettings), not the search.
 					if (why) event.preventDefault();
@@ -208,7 +208,7 @@ export function SettingsDialog({ section, plugins, models = null, why = '', done
 										data-section={each}
 										aria-current={each === page ? 'page' : undefined}
 										className={cn(
-											'flex h-9 flex-none items-center rounded-md px-2 text-left text-(length:--retainnote-fs-ui) text-foreground transition-colors duration-(--retainnote-dur-fast) hover:bg-(--retainnote-hover)',
+											'flex h-8 flex-none items-center rounded-sm px-2 text-left text-(length:--retainnote-fs-body) text-foreground transition-colors duration-(--retainnote-dur-fast) hover:bg-(--retainnote-hover)',
 											each === page && 'bg-accent font-medium text-accent-foreground hover:bg-accent',
 											// 诊断, not a setting: at the foot.
 											each === 'upkeep' && 'mt-auto max-[720px]:mt-0',
@@ -227,7 +227,7 @@ export function SettingsDialog({ section, plugins, models = null, why = '', done
 				</nav>
 				{/* The AI page is two columns of its own (ModelsSettings.tsx): given the width the others leave as margins. */}
 				<section id={`settings-page-${page}`} data-page={page} className={cn('min-h-0 overflow-y-auto pt-8 pb-10 max-[720px]:px-4 max-[720px]:pt-4', page === 'ai' ? 'px-6' : 'px-6 sm:px-12')}>
-					<div className={cn('mx-auto grid min-w-0 gap-6', page === 'ai' ? 'max-w-[720px]' : 'max-w-[560px]')}>
+					<div className={cn('mx-auto grid min-w-0 gap-6', page === 'ai' ? 'max-w-[720px]' : 'max-w-[640px]')}>
 						<div>
 							<div className="flex items-center gap-2 pr-6">
 								<DialogTitle className="text-(length:--retainnote-fs-heading) font-semibold text-accent-foreground">{info.label}</DialogTitle>
