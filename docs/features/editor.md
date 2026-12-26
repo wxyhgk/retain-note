@@ -69,7 +69,7 @@
 - **测试**：`tests/e2e/inline-marks.spec.ts`、`tests/e2e/editor-touches.spec.ts`、`tests/e2e/ramet-editor.spec.ts`、`packages/markdown/test/inline-marks.test.ts`
 
 ### 文字颜色、背景颜色
-- **怎么用**：选中文字，工具条上「颜色」（高亮旁边）打开一个面板：文字颜色（默认和九种：灰、棕、橙、黄、绿、蓝、紫、粉、红）、背景颜色（无和同样九种），点一种就上色，再点「默认颜色」「无背景」去掉；清除格式也去掉。整块一起上色：块菜单的「颜色…」，面板里方向键挑、↩ 选、Esc 回到正文；或在这一行打 `/红`、`/red`、`/蓝色背景`、`/默认颜色`，空行里选了就是接着打的字的颜色。Markdown 里颜色写在字上，所以空块和整行的底色没有，代码、图片这些块没有这一项。颜色跟着亮色、暗色主题变。文件里写成 `<span data-color="red" style="color: #d44c47">红字</span>`、`<mark data-color="blue" style="background: #e7f3f8">蓝底</mark>`：GitHub、Typora、Obsidian、博客不认名字也按 `style` 显示浅色主题的颜色。
+- **怎么用**：选中文字，工具条上「颜色」（高亮旁边）打开一个面板：文字颜色（默认和九种：灰、棕、橙、黄、绿、蓝、紫、粉、红）、背景颜色（无和同样九种），点一种就上色，再点「默认颜色」「无背景」去掉；清除格式也去掉。整块一起上色：块菜单的「颜色…」，面板里方向键挑、↩ 选、Esc 回到正文；或在这一行打 `/红`、`/red`、`/蓝色背景`、`/默认颜色`，空行里选了就是接着打的字的颜色。Markdown 里颜色写在字上，所以空块和整行的底色没有，代码、图片这些块没有这一项。颜色跟着亮色、暗色主题变（照 Notion 的色值，它比原来更淡的几种字色保留原来的，好读）。整块上色也是给块里的每段字包上下面这样的标签，别的字不动，去掉颜色后文件和原来一样。文件里写成 `<span data-color="red" style="color: #d44c47">红字</span>`、`<mark data-color="blue" style="background: #e7f3f8">蓝底</mark>`：GitHub、Typora、Obsidian、博客不认名字也按 `style` 显示浅色主题的颜色。
 - **代码**：`packages/editor-kit/color-marks.ts`（`colorToolbarItem`、`setColor`、`openBlockColors`、`colorLine`、`applyLastColor`）、`packages/editor-kit/inline-marks.ts`（`text_color`，高亮的 `color`）、`packages/markdown/plugins/note-colors.mjs`、`packages/ui/global.css`（`--note-<颜色>`、`--note-<颜色>-wash`）；照 Ramet 的 `color-marks.ts`
 - **测试**：`tests/e2e/ramet-editor.spec.ts`、`packages/markdown/test/inline-marks.test.ts`、`tests/e2e/editor-notion.spec.ts`
 

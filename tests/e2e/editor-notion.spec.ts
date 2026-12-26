@@ -220,6 +220,31 @@ test('颜色… in the block menu colours the whole block; ⇧⌘H gives the col
 	expect(text.split('\n\n').slice(1).join('\n\n')).toBe('第二段。\n\n```js\nlet a;\n```');
 });
 
+test('a whole block coloured: spans round its words in the file, and the file as it was once the colour is off', async ({ page }) => {
+	const plain = '旧的 <span data-color="blue" style="color: #337ea9">蓝字</span>、 *斜* 不动。\n\n字 **粗体** 和 $a_1+b$，[链接](https://example.com/a_b)。\n\n- 甲\n- 乙 `code` 尾\n\n> 引 **一** 句。\n\n完。';
+	await open(page, `${plain}\n`);
+	const blocks = { 段落: editor(page).locator('> p').nth(1), 列表项: editor(page).getByText('乙', { exact: false }).first(), 引用: editor(page).locator('blockquote') };
+	const colour = async (block: ReturnType<typeof editor>, mark: 'text_color' | 'highlight', name: string) => {
+		await block.hover();
+		await page.locator('.milkdown-block-handle[data-show="true"] .operation-item').last().click();
+		await page.locator('.milkdown-block-menu').getByText('颜色…', { exact: true }).click();
+		await page.locator(`.note-color-panel [data-color-mark="${mark}"] [data-color="${name}"]`).click();
+		await expect(page.locator('.note-color-panel')).toHaveCount(0);
+	};
+	for (const block of Object.values(blocks)) await colour(block, 'text_color', 'red');
+	await colour(blocks.段落, 'highlight', 'yellow');
+	const red = (words: string) => `<span data-color="red" style="color: #d44c47">${words}</span>`;
+	expect(await saved(page)).toBe(
+		plain
+			.replace(/字 \*\*粗体.*。/u, (line) => `<mark data-color="yellow" style="background: #fbf3db">${red(line)}</mark>`)
+			.replace(/乙.*尾/u, red)
+			.replace(/引 .*句。/u, red),
+	);
+	for (const block of Object.values(blocks)) await colour(block, 'text_color', 'none');
+	await colour(blocks.段落, 'highlight', 'none');
+	expect(await saved(page)).toBe(plain);
+});
+
 test('/红色, /蓝色背景, /默认颜色, /创建副本: what the line itself is given', async ({ page }) => {
 	await open(page, '写字。\n\n下一段。\n');
 	const lines = editor(page).locator('> p');

@@ -22,7 +22,8 @@
 	/* The one color besides them: what failed, what deletes. */
 	--danger: #b42318;
 	/* Words in a colour, or on one (`<span data-color>`, `<mark data-color>`: @blog/markdown/plugins/note-colors.mjs): the
-	   author's, not the page's, so not black and white; Notion's nine. */
+	   author's, not the page's, so not black and white; Notion's nine, but for words Notion has fainter than these: those
+	   stay as they read better. Only how they are shown: the hex written in a file is note-colors.mjs's. */
 	--note-gray: #787774;
 	--note-brown: #9f6b53;
 	--note-orange: #d9730d;
@@ -31,16 +32,16 @@
 	--note-blue: #337ea9;
 	--note-purple: #9065b0;
 	--note-pink: #c14c8a;
-	--note-red: #d44c47;
-	--note-gray-wash: #f1f1ef;
-	--note-brown-wash: #f4eeee;
-	--note-orange-wash: #fbecdd;
-	--note-yellow-wash: #fbf3db;
-	--note-green-wash: #edf3ec;
-	--note-blue-wash: #e7f3f8;
-	--note-purple-wash: #f6f3f9;
-	--note-pink-wash: #faf1f5;
-	--note-red-wash: #fdebec;
+	--note-red: #cf5148;
+	--note-gray-wash: #f0efed;
+	--note-brown-wash: #f5ede9;
+	--note-orange-wash: #fbebde;
+	--note-yellow-wash: #f9f3dc;
+	--note-green-wash: #e8f1ec;
+	--note-blue-wash: #e5f2fc;
+	--note-purple-wash: #f3ebf9;
+	--note-pink-wash: #fae9f1;
+	--note-red-wash: #fce9e7;
 	/* The fonts: text, and code (design tokens, @blog/kernel/theme.ts). */
 	--font-text: var(--font-atkinson), -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC", sans-serif;
 	--font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -67,22 +68,22 @@ html[data-theme='dark'] {
 	--box-shadow: 0 12px 38px rgba(0, 0, 0, 0.34);
 	--note-gray: #9b9b9b;
 	--note-brown: #ba856f;
-	--note-orange: #c77d48;
-	--note-yellow: #ca9849;
-	--note-green: #529e72;
+	--note-orange: #d27b2d;
+	--note-yellow: #cb9434;
+	--note-green: #50946e;
 	--note-blue: #5e87c9;
 	--note-purple: #9d68d3;
 	--note-pink: #d15796;
 	--note-red: #df5452;
-	--note-gray-wash: #2f2f2f;
-	--note-brown-wash: #4a3228;
-	--note-orange-wash: #5c3b23;
-	--note-yellow-wash: #564328;
-	--note-green-wash: #243d30;
-	--note-blue-wash: #143a4e;
-	--note-purple-wash: #3c2d49;
-	--note-pink-wash: #4e2c3c;
-	--note-red-wash: #522e2a;
+	--note-gray-wash: #383836;
+	--note-brown-wash: #45362d;
+	--note-orange-wash: #53361f;
+	--note-yellow-wash: #504425;
+	--note-green-wash: #263d30;
+	--note-blue-wash: #233850;
+	--note-purple-wash: #3c2d47;
+	--note-pink-wash: #4e2b3c;
+	--note-red-wash: #502c29;
 }
 /* Words in a colour, or on one: drawn from the page's colours, a dark page's too; over the light hex written in the
    Markdown for other readers (its inline `style`), hence !important. */

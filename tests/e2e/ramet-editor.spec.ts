@@ -47,11 +47,11 @@ test('colours: read from the file in the page’s colours (a dark page’s too),
 	await expect(editor(page).locator('mark[data-color="blue"]')).toHaveText('蓝底');
 	// Obsidian's ==…== is a highlight.
 	await expect(editor(page).locator('p', { hasText: '颜色：' }).locator('mark:not([data-color])')).toHaveText('重点');
-	expect(await color(page, 'span[data-color="red"]', 'color')).toBe('rgb(212, 76, 71)');
-	expect(await color(page, 'mark[data-color="blue"]', 'backgroundColor')).toBe('rgb(231, 243, 248)');
+	expect(await color(page, 'span[data-color="red"]', 'color')).toBe('rgb(207, 81, 72)');
+	expect(await color(page, 'mark[data-color="blue"]', 'backgroundColor')).toBe('rgb(229, 242, 252)');
 	await page.evaluate(() => (document.documentElement.dataset.theme = 'dark'));
 	expect(await color(page, 'span[data-color="red"]', 'color')).toBe('rgb(223, 84, 82)');
-	expect(await color(page, 'mark[data-color="blue"]', 'backgroundColor')).toBe('rgb(20, 58, 78)');
+	expect(await color(page, 'mark[data-color="blue"]', 'backgroundColor')).toBe('rgb(35, 56, 80)');
 	await page.evaluate(() => (document.documentElement.dataset.theme = 'light'));
 
 	await selectEnd(page, '要上色', 3);
