@@ -75,6 +75,15 @@ export { keyHint } from '../key-hint.ts';
 /** The keys of the block menu's actions, bound by the RetainNote's block-key-plugins.ts and listed in 设置 › 快捷键. */
 export const BLOCK_KEYS = { duplicate: 'Mod-d', moveUp: 'Mod-Shift-ArrowUp', moveDown: 'Mod-Shift-ArrowDown' } as const;
 
+/** The digit that, with `turnKey`'s keys, turns a block into each kind, as Notion has them (9, a page, is not here). */
+export const TURN_DIGITS: Readonly<Record<string, number>> = { paragraph: 0, h1: 1, h2: 2, h3: 3, task: 4, bullet: 5, ordered: 6, toggle: 7, code: 8 };
+
+/** The key that turns a block into `kind`: `⌥⌘1` on a Mac, `Ctrl+Shift+1` elsewhere (Ctrl+Alt types letters there). */
+export function turnKey(kind: string, mac = /Mac|iPhone|iPad/u.test(globalThis.navigator?.platform ?? '')): string | undefined {
+	const digit = TURN_DIGITS[kind];
+	return digit === undefined ? undefined : `${mac ? 'Mod-Alt' : 'Mod-Shift'}-${digit}`;
+}
+
 type KindSource = {
 	type: { name: string };
 	attrs: Record<string, unknown>;
@@ -116,6 +125,7 @@ export function blockActionItems(node: KindSource): BlockMenuItem[] {
 			current: current === turn.kind,
 			danger: false,
 			action: { type: 'turn', kind: turn.kind },
+			shortcut: turnKey(turn.kind),
 		});
 	}
 	items.push({

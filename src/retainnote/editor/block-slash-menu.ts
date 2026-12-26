@@ -5,6 +5,10 @@ import type { EditorView } from 'prosemirror-view';
 import { insertInlineFormula } from '@blog/editor-kit/math/inline-math.ts';
 
 import { insertPage, linkArticleAt, type ArticleLinkHost } from './article-links.ts';
+import { BLOCK_KEYS, keyHint } from '@blog/editor-kit/blocks/block-actions.ts';
+import { colorLabel, colorLine, type ColorMark } from '@blog/editor-kit/color-marks.ts';
+import { COLOR_NAMES } from '@blog/markdown/plugins/note-colors.mjs';
+import { dispatchBlockAction } from './block-menu.ts';
 import { wrapInCallout } from '@blog/editor-kit/blocks/callout-block.ts';
 import { insertColumns } from '@blog/editor-kit/blocks/columns-block.ts';
 import { wrapInToggle } from '@blog/editor-kit/blocks/toggle-block.ts';
@@ -141,6 +145,33 @@ export function buildCommandSlashMenu(builder: SlashMenuBuilder, commands: Retai
 				run(command);
 			},
 		});
+	}
+}
+
+/** An A in a colour, or over one. */
+const letter = (style: string, back = '') => icon(`${back}<path style="fill: none; ${style}" d="m6 18 6-13 6 13"/><path style="${style}" d="M8.3 13h7.4"/>`);
+
+/**
+ * What is done to the line itself, last in the menu, as Notion's: 创建副本, and its colour, the words' or the
+ * ground under them (`/红`, `/red`). For the whole line `/` was typed in; in an empty one, for what is typed next.
+ */
+export function buildLineSlashMenu(builder: SlashMenuBuilder): void {
+	builder.addGroup('line-actions', t('操作')).addItem('line-duplicate', {
+		label: t('创建副本'),
+		description: t('在下面放一份这一块'),
+		icon: icon('<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>'),
+		keywords: ['duplicate', 'copy', '复制', 'fuzhi', 'fz'], // i18n-ignore: matched against what is typed
+		hint: keyHint(BLOCK_KEYS.duplicate),
+		onRun: (ctx) => dispatchBlockAction(placed(ctx, 'inline'), { type: 'duplicate' }),
+	});
+
+	const colors = builder.addGroup('line-colors', t('颜色'));
+	const paint = (key: string, label: string, svg: string, keywords: string[], mark: ColorMark | null, color: string | null) =>
+		colors.addItem(key, { label, icon: svg, keywords: ['color', '颜色', 'yanse', ...keywords], onRun: (ctx) => colorLine(placed(ctx, 'inline'), mark, color) }); // i18n-ignore: search aliases
+	paint('color-none', t('默认颜色'), letter(''), ['default', 'none'], null, null);
+	for (const name of COLOR_NAMES) paint(`color-${name}`, colorLabel(name), letter(`stroke: var(--note-${name})`), [name], 'text_color', name);
+	for (const name of COLOR_NAMES) {
+		paint(`ground-${name}`, t('{color}背景', { color: colorLabel(name) }), letter('', `<rect style="fill: var(--note-${name}-wash); stroke: none" x="1" y="1" width="22" height="22" rx="4"/>`), [`${name}background`, 'background'], 'highlight', name);
 	}
 }
 

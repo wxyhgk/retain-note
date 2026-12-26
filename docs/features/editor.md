@@ -11,6 +11,11 @@
 - **代码**：`third_party/milkdown`（Crepe 自带的输入规则）、`packages/editor-kit/blocks/block-keys.ts`（`todoInputRule`）、`src/retainnote/editor/block-key-plugins.ts`
 - **测试**：`tests/e2e/typing.spec.ts`、`tests/e2e/editor-input.spec.ts`
 
+### 空的块写着自己是什么
+- **怎么用**：空的标题一直淡淡地写着「标题 2」，空的待办写着「待办」，空的引用写着「引用」，光标走开也还在，一眼看出是忘了写的；空的列表项在光标停在上面时写着「列表」；提示块、折叠块、分栏里的空行写着「输入 / 插入块」（按空格让 AI 写只在页面自己的空行里有用，所以只写在那里）。都只是显示，不写进文件，只读的页面不显示。
+- **代码**：`src/retainnote/editor/empty-words.ts`（`emptyWords`）；页面空行的那句是 Crepe 的 Placeholder
+- **测试**：`tests/e2e/editor-notion.spec.ts`
+
 ### 中文输入法下的快捷输入
 - **怎么用**：不用切英文：行首打 `》` 是引用，`【】` 是待办，`···`（反引号那个键）加空格是代码块，`、` 打开斜杠菜单，`【【` 是链接到页面。
 - **代码**：`src/retainnote/editor/typing-rules.ts`（`fullWidthRules`）、`src/retainnote/editor/slash-search.ts`（`SLASH_TRIGGERS`）
@@ -59,14 +64,14 @@
 - **测试**：`tests/e2e/block-menu.spec.ts`、`tests/e2e/typing-cn.spec.ts`、`tests/e2e/ai-answer-copy.spec.ts`
 
 ### 下划线、高亮、上标、下标、按键
-- **怎么用**：⌘U 下划线、⇧⌘H 高亮、⇧⌘. 上标、⇧⌘, 下标，或点工具条；文件里写成 `<u>`、`<mark>`、`<sup>`、`<sub>`、`<kbd>`，打开时照样显示，没改的段落原样写回。按键画成小键帽。Obsidian 的 `==重点==` 也读成高亮，打完 `==重点==` 马上变高亮（刚变完按 ⌫ 变回去），存回去还是 `==重点==`。
+- **怎么用**：⌘U 下划线、⇧⌘H 高亮（选过颜色以后是再上一次刚用过的那种文字或背景颜色，已经是了就去掉，和 Notion 一样；重新打开页面后又是普通高亮）、⇧⌘. 上标、⇧⌘, 下标，或点工具条；文件里写成 `<u>`、`<mark>`、`<sup>`、`<sub>`、`<kbd>`，打开时照样显示，没改的段落原样写回。按键画成小键帽。Obsidian 的 `==重点==` 也读成高亮，打完 `==重点==` 马上变高亮（刚变完按 ⌫ 变回去），存回去还是 `==重点==`。
 - **代码**：`packages/editor-kit/inline-marks.ts`（`buildToolbarMarks`）、`packages/editor-kit/syntax.ts`、`packages/markdown/plugins/remark-inline-marks.mjs`（`pairEquals`）、`packages/editor-kit/typing/smart-input.ts`（`planInlineMarkdown` 的 `==`）
 - **测试**：`tests/e2e/inline-marks.spec.ts`、`tests/e2e/editor-touches.spec.ts`、`tests/e2e/ramet-editor.spec.ts`、`packages/markdown/test/inline-marks.test.ts`
 
 ### 文字颜色、背景颜色
-- **怎么用**：选中文字，工具条上「颜色」（高亮旁边）打开一个面板：文字颜色（默认和九种：灰、棕、橙、黄、绿、蓝、紫、粉、红）、背景颜色（无和同样九种），点一种就上色，再点「默认颜色」「无背景」去掉；清除格式也去掉。颜色跟着亮色、暗色主题变。文件里写成 `<span data-color="red" style="color: #d44c47">红字</span>`、`<mark data-color="blue" style="background: #e7f3f8">蓝底</mark>`：GitHub、Typora、Obsidian、博客不认名字也按 `style` 显示浅色主题的颜色。
-- **代码**：`packages/editor-kit/color-marks.ts`（`colorToolbarItem`、`setColor`）、`packages/editor-kit/inline-marks.ts`（`text_color`，高亮的 `color`）、`packages/markdown/plugins/note-colors.mjs`、`packages/ui/global.css`（`--note-<颜色>`、`--note-<颜色>-wash`）；照 Ramet 的 `color-marks.ts`
-- **测试**：`tests/e2e/ramet-editor.spec.ts`、`packages/markdown/test/inline-marks.test.ts`
+- **怎么用**：选中文字，工具条上「颜色」（高亮旁边）打开一个面板：文字颜色（默认和九种：灰、棕、橙、黄、绿、蓝、紫、粉、红）、背景颜色（无和同样九种），点一种就上色，再点「默认颜色」「无背景」去掉；清除格式也去掉。整块一起上色：块菜单的「颜色…」，面板里方向键挑、↩ 选、Esc 回到正文；或在这一行打 `/红`、`/red`、`/蓝色背景`、`/默认颜色`，空行里选了就是接着打的字的颜色。Markdown 里颜色写在字上，所以空块和整行的底色没有，代码、图片这些块没有这一项。颜色跟着亮色、暗色主题变（照 Notion 的色值，它比原来更淡的几种字色保留原来的，好读）。整块上色也是给块里的每段字包上下面这样的标签，别的字不动，去掉颜色后文件和原来一样。文件里写成 `<span data-color="red" style="color: #d44c47">红字</span>`、`<mark data-color="blue" style="background: #e7f3f8">蓝底</mark>`：GitHub、Typora、Obsidian、博客不认名字也按 `style` 显示浅色主题的颜色。
+- **代码**：`packages/editor-kit/color-marks.ts`（`colorToolbarItem`、`setColor`、`openBlockColors`、`colorLine`、`applyLastColor`）、`packages/editor-kit/inline-marks.ts`（`text_color`，高亮的 `color`）、`packages/markdown/plugins/note-colors.mjs`、`packages/ui/global.css`（`--note-<颜色>`、`--note-<颜色>-wash`）；照 Ramet 的 `color-marks.ts`
+- **测试**：`tests/e2e/ramet-editor.spec.ts`、`packages/markdown/test/inline-marks.test.ts`、`tests/e2e/editor-notion.spec.ts`
 
 ### 清除格式
 - **怎么用**：选中后点工具条最后的「清除格式」，去掉粗体、斜体、删除线、代码这些样式，链接留着。
@@ -86,26 +91,26 @@
 ## 斜杠菜单
 
 ### 打开斜杠菜单、按拼音和英文找
-- **怎么用**：行首打 `/`、`、` 或 `／` 打开菜单（句子中间空格或汉字后面打 `/` 也行）；接着打名字、英文（`/code`、`/h2`、`/todo`）、拼音全拼或首字母（`/daima`、`/dm`）筛选；↑↓ 选、↩ 插入，Esc 关掉；每一项写着它是做什么的、Markdown 里怎么写。在列表项里用也行。搜不到时菜单不消失，显示「没有找到「…」」（不能选），删字回到搜得到时列表回来；接着打空格、↩ 照常写字，菜单关掉。菜单开着时（包括「没有找到」）Esc 只关菜单，打的 `/…` 和光标都不动，不会变成整块选中。
+- **怎么用**：行首打 `/`、`、` 或 `／` 打开菜单（句子中间空格或汉字后面打 `/` 也行）；接着打名字、英文（`/code`、`/h2`、`/todo`）、拼音全拼或首字母（`/daima`、`/dm`）筛选；↑↓ 选、↩ 插入，Esc 关掉；每一项占一行：图标、名字、它是做什么的、Markdown 里怎么写。在列表项里用也行。搜不到时菜单不消失，显示「没有找到「…」」（不能选），删字回到搜得到时列表回来；接着打空格、↩ 照常写字，菜单关掉。菜单开着时（包括「没有找到」）Esc 只关菜单，打的 `/…` 和光标都不动，不会变成整块选中。
 - **代码**：`src/retainnote/editor/slash-search.ts`、`src/retainnote/editor/retainnote-editor.ts`（Crepe 的 BlockEdit 配置，`slashMenu.emptyText`）；菜单本身在 fork 里：`third_party/milkdown/packages/crepe/src/feature/block-edit/menu/`（`component.tsx`、`index.ts`）
-- **测试**：`tests/e2e/slash-menu.spec.ts`、`tests/e2e/slash-menu-empty.spec.ts`、`tests/slash-search.test.ts`、`tests/e2e/block-later.spec.ts`
+- **测试**：`tests/e2e/slash-menu.spec.ts`、`tests/e2e/slash-menu-empty.spec.ts`、`tests/e2e/editor-notion.spec.ts`、`tests/slash-search.test.ts`、`tests/e2e/block-later.spec.ts`
 
 ### 斜杠菜单里能插的块
-- **怎么用**：正文、标题 1–3、引用、分割线、无序 / 有序列表、待办、图片、代码、表格、公式、行内公式；「块」一组里有页面（新建子页面）、模板、提示块、折叠块、两栏、三栏、目录、链接到页面，以及插件的块（数据库、化学、计算、视频、书签、嵌入……见 [plugins.md](plugins.md)）。
-- **代码**：`src/retainnote/editor/block-slash-menu.ts`（`buildBlockSlashMenu`、`addInlineFormulaItem`、`buildCommandSlashMenu`）
+- **怎么用**：正文、标题 1–3、引用、分割线、无序 / 有序列表、待办、图片、代码、表格、公式、行内公式；「块」一组里有页面（新建子页面）、模板、提示块、折叠块、两栏、三栏、目录、链接到页面，以及插件的块（数据库、化学、计算、视频、书签、嵌入……见 [plugins.md](plugins.md)）。最后是对这一行做的：「创建副本」和各种颜色。
+- **代码**：`src/retainnote/editor/block-slash-menu.ts`（`buildBlockSlashMenu`、`buildLineSlashMenu`、`addInlineFormulaItem`、`buildCommandSlashMenu`）
 - **测试**：`tests/e2e/slash-menu.spec.ts`、`tests/e2e/blocks.spec.ts`、`tests/e2e/page-block.spec.ts`、`tests/e2e/templates.spec.ts`
 
 ## 块：手柄、菜单、选中、移动
 
 ### 块的手柄
-- **怎么用**：鼠标放到一块上，左边出现手柄（触屏上点一下块，见「用手指操作块」）；引用里的块、提示块的第一行也有自己的手柄。点手柄（或右键）打开块菜单，按住拖动移动这一块；正在用鼠标选字时不出手柄。
-- **代码**：`third_party/milkdown`（Crepe 的 BlockEdit）、`src/retainnote/editor/block-menu.ts`（`blockFeelPlugins`）、`packages/editor-kit/blocks/block-range.ts`（`selectBlockForHandle`）
-- **测试**：`tests/e2e/block-handle.spec.ts`、`tests/e2e/block-drop-more.spec.ts`、`tests/e2e/block-click.spec.ts`
+- **怎么用**：鼠标放到一块上，左边出现手柄（触屏上点一下块，见「用手指操作块」）；引用里的块、提示块的第一行也有自己的手柄。点手柄（或右键）打开块菜单，按住拖动移动这一块；正在用鼠标选字时不出手柄。手柄左边的 ＋ 在下面加一行并打开斜杠菜单，按住 ⌥（Windows 是 Alt）点加在上面；这一行本来是空的就用这一行，不再多加。鼠标停在两个按钮上会写着它们做什么。
+- **代码**：`third_party/milkdown`（Crepe 的 BlockEdit）、`src/retainnote/editor/block-menu.ts`（`blockFeelPlugins`）、`src/retainnote/editor/add-button.ts`（＋ 加在哪、提示文字）、`packages/editor-kit/blocks/block-range.ts`（`selectBlockForHandle`）
+- **测试**：`tests/e2e/block-handle.spec.ts`、`tests/e2e/editor-notion.spec.ts`、`tests/e2e/block-drop-more.spec.ts`、`tests/e2e/block-click.spec.ts`
 
 ### 块菜单
-- **怎么用**　点手柄或右键打开，能复制块（⌘C）、创建副本（⌘D）、上移、下移、移到…（另一页，见「把块移到另一页」）、删除、转换成……；标题有「折叠这一节」「只看这一节」「转成子页面」，表格有「行列互换」「列宽平均分」，代码块有「另存为文件」，单独一行的链接能转成视频或书签。菜单里写着每项的快捷键，键盘也能操作。
-- **代码**：`src/retainnote/editor/block-menu.ts`（`buildBlockMenu`）、`packages/editor-kit/blocks/block-actions.ts`（`blockActionItems`）
-- **测试**：`tests/e2e/block-menu.spec.ts`
+- **怎么用**　点手柄或右键打开，能复制块（⌘C）、创建副本（⌘D）、上移、下移、移到…（另一页，见「把块移到另一页」）、颜色…、删除、转换成……；标题有「折叠这一节」「只看这一节」「转成子页面」，表格有「行列互换」「列宽平均分」，代码块有「另存为文件」，单独一行的链接能转成视频或书签。菜单里写着每项的快捷键，键盘也能操作。打开时整块选中，光标本来就在这一块里也一样。
+- **代码**：`src/retainnote/editor/block-menu.ts`（`buildBlockMenu`、`selectMenuBlock`）、`packages/editor-kit/blocks/block-actions.ts`（`blockActionItems`）
+- **测试**：`tests/e2e/block-menu.spec.ts`、`tests/e2e/editor-notion.spec.ts`
 
 ### 复制块到剪贴板
 - **怎么用**　打开块菜单，点「复制块」或按 Ctrl+C（Mac 用 ⌘C）。多选时一起复制。复制嵌套列表项会带上它的子项，省略父项和同级的其他项。化学、代码、组件等块也能从菜单复制源码。粘贴到纯文本框得到 Markdown，粘贴回笔记时保留结构和附件来源。只需几个字时直接选中文字再复制。想在原处多放一份，用「创建副本」。
@@ -113,9 +118,9 @@
 - **测试**　`tests/e2e/block-copy-menu.spec.ts`、`tests/e2e/block-clipboard.spec.ts`
 
 ### 转换成别的块
-- **怎么用**：块菜单或工具条的「转换成」：正文、标题 1–3、无序 / 有序列表、待办、引用、代码、提示块、折叠块；选中几块一起转（比如变成一个列表），列表里只转那一项。
-- **代码**：`packages/editor-kit/blocks/block-actions.ts`（`planTurn`）、`packages/editor-kit/blocks/containers.ts`
-- **测试**：`tests/e2e/block-menu.spec.ts`、`packages/editor-kit/test/block-actions.test.ts`
+- **怎么用**：直接按 ⌥⌘0 到 ⌥⌘8（Windows 是 Ctrl+Shift+0 到 8，和 Notion 一样）：正文、标题 1–3、待办、无序列表、有序列表、折叠块、代码，光标留在原来的字上，提示块、折叠块、分栏里只转光标所在的那一行；块菜单或工具条的「转换成」：正文、标题 1–3、无序 / 有序列表、待办、引用、代码、提示块、折叠块；选中几块一起转（比如变成一个列表），列表里只转那一项。
+- **代码**：`packages/editor-kit/blocks/block-actions.ts`（`planTurn`、`turnKey`）、`src/retainnote/editor/turn-keys.ts`、`packages/editor-kit/blocks/containers.ts`
+- **测试**：`tests/e2e/editor-notion.spec.ts`、`tests/e2e/block-menu.spec.ts`、`packages/editor-kit/test/block-actions.test.ts`
 
 ### 整块选中
 - **怎么用**：Esc 选中光标所在的块；从页面左边留白拖出框选几块；⇧↑ / ⇧↓ 先选到行首行尾、再扩成整块、继续多选；⇧点另一块选到那里；在一块里拖进另一块也变成整块选中；拖着贴到底边自动滚动。Esc 或 ↩ 回到写字。
@@ -164,6 +169,12 @@
 
 ## 标题、列表、引用、提示块、折叠块、分栏
 
+### 块之间的距离
+- **怎么用**：不用设置。上一段最后一行到下一段第一行 16px，标题下面也是 16px，一、二、三级标题上面 40、36、32px；列表一项一步 30px（嵌套的、紧接着的另一种列表也一样），列表后面的段落隔 16px；列表、待办、折叠块的文字都从同一条竖线（缩进 30px）开始；引用的竖线和字一样高，离字 22px；一行的提示块高 66px；提示块、代码块、表格、分割线上下一样宽。提示块、折叠块、分栏里面用同一套距离。五、六级标题不比四级大。只是样子，不写进文件。
+- **代码**：`src/retainnote/page/retainnote-page.css`（`.crepe-host .milkdown .ProseMirror` 开头的那几条）
+- **依据**：2026-12 在一个公开的 notion.site 页面上量过（段落 24px 行高、块高 40px，标题 30 / 24 / 20px），再照 Notion 桌面版核对了数值；分享给访客的页面用同一份样式
+- **测试**：`tests/e2e/editor-notion.spec.ts`
+
 ### 标题
 - **怎么用**：`#` 到 `###` 或斜杠菜单；标题里 ⇧↩ 和 ↩ 一样开下一行（标题里不换行）；开头 ⌫ 变回正文。标题有和博客一样的 id，链接能跳到它。
 - **代码**：`src/retainnote/editor/block-key-plugins.ts`、`packages/editor-kit/blocks/block-edges.ts`、`src/retainnote/editor/retainnote-editor.ts`（`withHeadingIds`）
@@ -205,7 +216,7 @@
 - **测试**：`tests/e2e/callouts.spec.ts`、`tests/e2e/blocks.spec.ts`、`tests/e2e/block-menu.spec.ts`、`packages/markdown/test/callouts.test.ts`
 
 ### 折叠块
-- **怎么用**：斜杠菜单「折叠块」，标题在原处打，点三角收起或展开下面的内容；文件里是 `<details>`，标题里有 HTML 或没有标题的也原样写回。
+- **怎么用**：斜杠菜单「折叠块」，标题在原处打，点左边的实心三角收起或展开下面的内容；文件里是 `<details>`，标题里有 HTML 或没有标题的也原样写回。
 - **代码**：`packages/editor-kit/blocks/toggle-block.ts`（`wrapInToggle`）
 - **测试**：`tests/e2e/blocks.spec.ts`、`tests/e2e/block-later.spec.ts`
 
@@ -296,9 +307,9 @@
 ## 代码块
 
 ### 代码块
-- **怎么用**：```` ``` ````、`···` 或斜杠菜单「代码」；右上角选语言（可搜）、复制（按钮会弹一下）；点代码块的任何地方（顶栏、行号、两边）光标都进到代码里。↑↓ 进出代码块停在差不多的列。
-- **代码**：`third_party/milkdown`（Crepe 的 CodeMirror）、`src/retainnote/editor/code-block-clicks.ts`、`src/retainnote/editor/editor-touches.ts`（`popCopyButtons`）
-- **测试**：`tests/e2e/code-block-box.spec.ts`、`tests/e2e/block-later.spec.ts`、`tests/e2e/editor-touches.spec.ts`
+- **怎么用**：代码 14px，亮色和暗色各有一套配色（和 AI 面板里的代码一样，对比度都够读）；```` ``` ````、`···` 或斜杠菜单「代码」；左上角选语言（可搜），右上角复制（按钮会弹一下）；点代码块的任何地方（顶栏、行号、两边）光标都进到代码里。↑↓ 进出代码块停在差不多的列。
+- **代码**：`third_party/milkdown`（Crepe 的 CodeMirror）、`src/retainnote/editor/code-theme.ts`、`src/retainnote/editor/code-block-clicks.ts`、`src/retainnote/editor/editor-touches.ts`（`popCopyButtons`）
+- **测试**：`tests/e2e/editor-notion.spec.ts`、`tests/e2e/code-block-box.spec.ts`、`tests/e2e/block-later.spec.ts`、`tests/e2e/editor-touches.spec.ts`
 
 ### 长行换行
 - **怎么用**：代码块右上角「复制」左边的「换行」：打开后长行折到下一行，不再左右滑动，再点关掉（只读的页面上只改这一眼，不写回）。存在 Markdown 里是围栏那一行语言后面的 `wrap`（```` ```python wrap ````，和 `title=`、`open` 一样），别的 Markdown 软件只把第一个词当语言，照常显示；没写语言的代码块记成 `text wrap`。博客上也折行。
