@@ -15,6 +15,7 @@ import { BlockRangeSelection, blockRangeKey, coveredRange } from '@blog/editor-k
 import { blockRangePlugin, type BlockRangeOptions } from '@blog/editor-kit/blocks/block-range-drag.ts';
 import { paragraphBreakPlugin } from '@blog/editor-kit/blocks/paragraph-breaks.ts';
 import { FIGURE_TYPE } from './figure-block.ts';
+import { copyBlock } from './paste-files.ts';
 import { blockAddress, onlyLink, targetsFor, type LinkTarget } from './link-embeds.ts';
 import type { BlockMenuEntry, RetainNoteBlock } from '@blog/kernel/retainnote.ts';
 import { blockAt } from '@blog/editor-kit/blocks/block-at.ts';
@@ -87,6 +88,7 @@ export type BlockMenuBuilder = {
 
 /** What the menu offers beyond the editor itself: saving a code block as a file of the article. */
 export type BlockMenuHost = {
+	page?: () => string | null;
 	saveAsFile?: { can: (node: ProseNode) => boolean; run: (view: EditorView, pos: number) => void };
 	/** 「问 AI」 about the block (it is selected when its menu runs an entry). */
 	ask?: () => void;
@@ -187,7 +189,12 @@ function entriesFor(node: ProseNode, pos: number, host: BlockMenuHost): MenuEntr
 	// The plugins' blocks may make the menu their own, each given what those before it left (a chemistry block's own
 	// menu; 运行 added to code blocks).
 	const own = (host.blocks ?? []).flatMap((block) => (block.blockMenu?.nodes.includes(node.type.name) ? [block.blockMenu] : []));
-	return [...own.reduce((held, menu) => menu.entries(node, pos, held), entries), ...askEntry(host)];
+	// A plugin can replace the menu, but copying still belongs to the editor.
+	const copy: MenuEntry = {
+		key: 'copy-block', label: t('复制块'), current: false, danger: false, turn: false, hint: keyHint('Mod-c'),
+		run: (view) => void copyBlock(view, node, pos, host.page?.() ?? null),
+	};
+	return [copy, ...own.reduce((held, menu) => menu.entries(node, pos, held), entries), ...askEntry(host)];
 }
 
 /**

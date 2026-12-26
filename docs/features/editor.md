@@ -103,9 +103,14 @@
 - **测试**：`tests/e2e/block-handle.spec.ts`、`tests/e2e/block-drop-more.spec.ts`、`tests/e2e/block-click.spec.ts`
 
 ### 块菜单
-- **怎么用**：手柄或右键打开：创建副本（⌘D）、上移、下移、移到…（另一页，见「把块移到另一页」）、删除、转换成……；标题有「折叠这一节」「只看这一节」「转成子页面」，表格有「行列互换」「列宽平均分」，代码块有「另存为文件」，单独一行的链接能转成视频或书签。菜单里写着每项的快捷键，键盘也能操作。
+- **怎么用**　点手柄或右键打开，能复制块（⌘C）、创建副本（⌘D）、上移、下移、移到…（另一页，见「把块移到另一页」）、删除、转换成……；标题有「折叠这一节」「只看这一节」「转成子页面」，表格有「行列互换」「列宽平均分」，代码块有「另存为文件」，单独一行的链接能转成视频或书签。菜单里写着每项的快捷键，键盘也能操作。
 - **代码**：`src/retainnote/editor/block-menu.ts`（`buildBlockMenu`）、`packages/editor-kit/blocks/block-actions.ts`（`blockActionItems`）
 - **测试**：`tests/e2e/block-menu.spec.ts`
+
+### 复制块到剪贴板
+- **怎么用**　打开块菜单，点「复制块」或按 Ctrl+C（Mac 用 ⌘C）。多选时一起复制。复制嵌套列表项会带上它的子项，省略父项和同级的其他项。化学、代码、组件等块也能从菜单复制源码。粘贴到纯文本框得到 Markdown，粘贴回笔记时保留结构和附件来源。只需几个字时直接选中文字再复制。想在原处多放一份，用「创建副本」。
+- **代码**　`src/retainnote/editor/block-menu.ts`、`src/retainnote/editor/paste-files.ts`、`src/retainnote/editor/move-blocks.ts`
+- **测试**　`tests/e2e/block-copy-menu.spec.ts`、`tests/e2e/block-clipboard.spec.ts`
 
 ### 转换成别的块
 - **怎么用**：块菜单或工具条的「转换成」：正文、标题 1–3、无序 / 有序列表、待办、引用、代码、提示块、折叠块；选中几块一起转（比如变成一个列表），列表里只转那一项。

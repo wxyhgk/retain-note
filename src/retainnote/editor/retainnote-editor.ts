@@ -722,6 +722,7 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 			blockHandle: { getOffset: ({ active }) => (active.$pos.parent.type.name === 'column' ? 2 : isTouchScreen() ? 4 : active.$pos.parent.type.name === 'doc' && active.node.type.name === 'heading' ? 28 : 16) },
 			buildBlockMenu: (builder, target) =>
 				buildBlockMenu(builder, target, {
+					page: () => host.files.page(),
 					saveAsFile: { can: canSaveAsFile, run: (view, pos) => void saveAsFile(view, pos) },
 					ask: () => host.askAI(),
 					split: (view, pos) => void splitToPage(view, pos),
