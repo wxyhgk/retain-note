@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { dirname, resolve } from 'node:path';
 
@@ -213,9 +213,14 @@ setInterval(() => {
 	}
 	// A browser test's: it goes with its server.
 	if (!mainAt.quitFile) return shutdown('the main side ended');
-	if (existsSync(mainAt.quitFile)) {
-		rmSync(mainAt.quitFile, { force: true });
-		return shutdown('RetainNote.app quit');
+	try {
+		if (readFileSync(mainAt.quitFile, 'utf8') === String(mainAt.pid)) {
+			if (pendingWrites || !ai.parts.conversations.canReplaceHost()) return;
+			rmSync(mainAt.quitFile, { force: true });
+			return shutdown('RetainNote.app quit');
+		}
+	} catch {
+		// No marker on a server restart. A new main may also have cleared it.
 	}
 	awaySince ??= Date.now();
 	const atWork = ai.parts.conversations.live().some((summary) => summary.state === 'running' || summary.state === 'starting');

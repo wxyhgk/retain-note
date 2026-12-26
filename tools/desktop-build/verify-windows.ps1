@@ -28,6 +28,8 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Installed server could not load its dependencies' }
     & $node (Join-Path $PSScriptRoot 'verify-tools.mjs')
     if ($LASTEXITCODE -ne 0) { throw 'Installed CLI or MCP check failed' }
+    & $node (Join-Path $PSScriptRoot 'verify-exit.mjs')
+    if ($LASTEXITCODE -ne 0) { throw 'Installed desktop did not release its processes' }
     $stage = Join-Path (Split-Path -Parent $setup) 'RetainNote'
     foreach ($file in 'resources\app.asar', 'resources\retainnote\agent-host.mjs',
         'resources\retainnote\node_modules\@blog\i18n\index.mjs',
