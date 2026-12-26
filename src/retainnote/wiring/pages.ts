@@ -119,6 +119,16 @@ export function createPages(retainnote: RetainNote, askNote: (selected: boolean)
 		await enterNewPage(slug);
 	}
 
+	// No page yet: what looks like an untitled page is none, so a click on its title or the space under it makes the first.
+	let makingFirst = false;
+	const noPages = () => articleList.loaded() && !articleList.articles().length;
+	articleList.follow(() => editorScroll.classList.toggle('is-empty-workspace', !articleList.articles().length));
+	editorScroll.addEventListener('click', () => {
+		if (makingFirst || !noPages()) return;
+		makingFirst = true;
+		void newPage().finally(() => (makingFirst = false));
+	});
+
 	/** Create under a tree row without changing the selection, view or navigation history. */
 	async function createChildInTree(parent: string, title: string): Promise<string | null> {
 		if (session.slug === parent && !(await session.flush())) return null;
