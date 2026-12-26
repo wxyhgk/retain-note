@@ -105,7 +105,7 @@ export function Finder({
 			<DialogContent
 				id={id}
 				showCloseButton={false}
-				className="top-[12vh] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-[720px]"
+				className="top-[12vh] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-[600px]"
 				onOpenAutoFocus={(event) => {
 					event.preventDefault();
 					input.current?.focus();
@@ -192,7 +192,7 @@ export function Finder({
 						</CommandPrimitive.Empty>}
 					</CommandList>
 				</Command>
-				{failure && <div role="alert" className="flex items-center justify-between gap-2 px-4 py-2 text-(length:--retainnote-fs-ui) text-muted-foreground">
+				{failure && <div role="alert" className="finder-failure flex items-center justify-between gap-2 px-4 py-2 text-(length:--retainnote-fs-ui) text-muted-foreground">
 					{failure}
 					<button type="button" className="shrink-0 rounded-sm px-2 py-1 text-foreground hover:bg-accent focus-visible:ring-2" onClick={() => {
 						retry?.();
