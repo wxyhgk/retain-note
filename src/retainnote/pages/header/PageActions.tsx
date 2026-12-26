@@ -1,10 +1,12 @@
-import type { RefObject } from 'react';
+import { Image, Smile } from 'lucide-react';
+import type { ReactNode, RefObject } from 'react';
 import { t } from '@blog/i18n/index.mjs';
 
 /** The editor keeps the title, properties, pickers and their anchors across toolbar updates. */
-export function PageActions({ addIcon, addCover, disabled, icon, cover, pickIcon, pickCover }: {
+export function PageActions({ addIcon, addCover, addProperty, disabled, icon, cover, pickIcon, pickCover }: {
 	addIcon: RefObject<HTMLButtonElement | null>;
 	addCover: RefObject<HTMLButtonElement | null>;
+	addProperty?: ReactNode;
 	disabled: boolean;
 	icon: string;
 	cover: string;
@@ -14,7 +16,8 @@ export function PageActions({ addIcon, addCover, disabled, icon, cover, pickIcon
 	return (
 		<div className="page-head-actions">
 			<button ref={addIcon} id="add-icon" type="button" disabled={disabled} hidden={Boolean(icon)} onClick={pickIcon}>
-				{t('☺ 添加图标')}
+				<Smile aria-hidden />
+				{t('添加图标')}
 			</button>
 			<button
 				ref={addCover}
@@ -24,8 +27,10 @@ export function PageActions({ addIcon, addCover, disabled, icon, cover, pickIcon
 				hidden={Boolean(cover)}
 				onClick={pickCover}
 			>
-				{t('▨ 添加封面')}
+				<Image aria-hidden />
+				{t('添加封面')}
 			</button>
+			{addProperty}
 		</div>
 	);
 }

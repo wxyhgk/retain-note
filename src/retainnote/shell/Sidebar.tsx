@@ -518,7 +518,7 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 			<div className="px-2">
 				<button id="open-search" type="button" aria-haspopup="dialog" aria-keyshortcuts={searchShortcut} aria-label={t('搜索或提问 {key}', { key: searchKey })} className="workspace-nav-row" onClick={act.search}>
 					<Search aria-hidden size={17} strokeWidth={1.8} />
-					<span className="min-w-0 flex-1 truncate">{t('搜索或提问')}</span>
+					<span className="min-w-0 flex-1 truncate">{t('搜索')}</span>
 					<Kbd aria-hidden className="h-5 rounded-xs bg-(--retainnote-hover) px-1.5 text-(length:--retainnote-fs-caption) text-muted-foreground">{searchKey}</Kbd>
 				</button>
 			</div>
@@ -540,7 +540,7 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 				<Pane id="sidebar-pane-pages" labelledBy="sidebar-pages" shown={!chatting}>
 					<Favorites />
 					<Heading
-						title={t('页面')}
+						title={t('工作区')}
 						section={pages}
 						add="new-article"
 						label={t('新建页面')}

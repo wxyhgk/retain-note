@@ -21,8 +21,9 @@ html:root {
 	/* The previews in Settings show both themes at once. */
 	--retainnote-page-light: var(--retainnote-paper);
 	--retainnote-page-dark: #191919;
-	--retainnote-nav-light: #f8f8f8;
-	--retainnote-nav-dark: #1f1f1f;
+	--retainnote-nav-light: #f9f8f7;
+	--retainnote-task-check: #2383e2;
+	--retainnote-nav-dark: #202020;
 	--retainnote-text-light: 55, 53, 47;
 	--retainnote-text-dark: 212, 212, 212;
 
@@ -101,7 +102,7 @@ html:root {
 	   Notion's green and amber (Open Vetta's DESIGN.md allows emerald and amber beside its red, nothing else). */
 	--success: #2f8a5b;
 	--warning: #b7791f;
-	--font-text: 'Inter Variable', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', sans-serif;
+	--font-text: 'Inter Variable', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
 	--font-mono: 'SF Mono', ui-monospace, Menlo, monospace;
 
 	/* Fills over whatever is under them: a row hovered, pressed, chosen. */
@@ -114,7 +115,7 @@ html:root {
 	--retainnote-select-edge: rgba(35, 131, 226, 0.45);
 	--retainnote-text-select: rgba(35, 131, 226, 0.25);
 	/* The left column's ground, as Notion's secondary surface. */
-	--retainnote-sidebar: #f9f8f7;
+	--retainnote-sidebar: var(--retainnote-nav-light);
 
 	/*
 	 * Raised a little (a card, a picture); popped up (a menu, a picker, a card on hover); a dialog, a drawer. As Notion's:
@@ -323,7 +324,8 @@ html:root[data-theme='dark'] {
 	--retainnote-select: rgba(55, 148, 255, 0.24);
 	--retainnote-select-edge: rgba(55, 148, 255, 0.55);
 	--retainnote-text-select: rgba(55, 148, 255, 0.35);
-	--retainnote-sidebar: #202020;
+	--retainnote-sidebar: var(--retainnote-nav-dark);
+	--retainnote-task-check: #529cca;
 
 	--retainnote-shadow-sm: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 1px 3px rgba(0, 0, 0, 0.35);
 	--retainnote-shadow-pop: 0 0 0 1px rgba(255, 255, 255, 0.094), 0 3px 6px rgba(0, 0, 0, 0.2), 0 9px 24px rgba(0, 0, 0, 0.4);
@@ -345,57 +347,11 @@ html:root[data-theme='dark'] {
 	--retainnote-heat-4: #84b9f3;
 }
 
-/*
- * Kettu's two panels (third_party/Kettu, AGPL-3.0; its author allows copying): a neutral gray sidebar, white sheets,
- * hairlines of 6–10% black, cooler inks than the editor's warm ones, and the fox (#f2581b) for what runs or waits. Only
- * the left column and the AI panes take them; the editor, the articles and the pop-ups keep design.css's own.
- */
-.article-sidebar,
-.ai-pane {
-	--black: 31, 31, 31;
-	--gray: 104, 104, 104;
-	--gray-light: 240, 240, 240;
-	--surface: var(--retainnote-page-light);
-	--surface-soft: var(--retainnote-nav-light);
-	--surface-hover: #f4f4f5;
-	--retainnote-fill: rgb(0 0 0 / 4%);
-	--retainnote-fill-2: rgb(0 0 0 / 6%);
-	--retainnote-fill-3: rgb(0 0 0 / 10%);
-	--retainnote-hairline: rgb(0 0 0 / 9%);
-	--retainnote-line: rgb(0 0 0 / 9%);
-	--retainnote-line-strong: rgb(0 0 0 / 16%);
-	--retainnote-card: rgb(0 0 0 / 3%);
-	--retainnote-sidebar: var(--retainnote-nav-light);
-	--retainnote-fox: #f2581b;
-	--retainnote-shadow-sm: 0 0 0 0.5px rgb(0 0 0 / 8%), 0 1px 2px rgb(0 0 0 / 4%);
-	--retainnote-shadow-pop: 0 0 0 0.5px rgb(0 0 0 / 10%), 0 6px 16px -6px rgb(0 0 0 / 20%);
-}
-.article-sidebar { --gray-dark: 95, 94, 91; }
-html[data-theme='dark'] .article-sidebar,
-html[data-theme='dark'] .ai-pane {
-	--black: 245, 245, 247;
-	--gray: 158, 158, 162;
-	--gray-light: 44, 44, 48;
-	--surface-hover: #2a2a2e;
-	--retainnote-fill: rgb(255 255 255 / 5.5%);
-	--retainnote-fill-2: rgb(255 255 255 / 8.5%);
-	--retainnote-fill-3: rgb(255 255 255 / 13%);
-	--retainnote-hairline: rgb(255 255 255 / 9.4%);
-	--retainnote-line: rgb(255 255 255 / 9.4%);
-	--retainnote-line-strong: rgb(255 255 255 / 16%);
-	--retainnote-card: rgb(255 255 255 / 3%);
-	--retainnote-sidebar: var(--retainnote-nav-dark);
-	--retainnote-fox: #ff6a2b;
-}
-html[data-theme='dark'] .article-sidebar {
-	--gray-dark: 175, 175, 173;
-	--surface: #212124;
-	--surface-soft: var(--retainnote-nav-dark);
-}
-html[data-theme='dark'] .ai-pane {
-	--surface: #141416;
-	--surface-soft: #212124;
-}
+/* The writing surface, panels and floating menus share one palette. */
+.article-sidebar { --gray-dark: 94, 93, 90; }
+html[data-theme='dark'] .article-sidebar { --gray-dark: 178, 177, 174; }
+.article-sidebar, .ai-pane { --retainnote-fox: #f2581b; }
+html[data-theme='dark'] :is(.article-sidebar, .ai-pane) { --retainnote-fox: #ff6a2b; }
 
 /* Inter with the system's Chinese, cut for its size (a large title in the display cut), as the system draws it. */
 html:root body {

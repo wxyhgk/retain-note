@@ -23,8 +23,19 @@
 .file-tree .file-row:hover .file-row-actions button, .file-tree .file-row.is-selected .file-row-actions button { opacity: 1; }
 .file-tree .file-row-actions button:hover { background: var(--retainnote-pressed); color: rgb(var(--gray-dark)); }
 .file-tree .file-row-empty { padding: 2px 8px 4px calc(8px + var(--depth, 0) * 16px); list-style: none; }
-.file-tree .file-empty-upload { width: 100%; padding: 7px 8px; border: 1px dashed var(--retainnote-line-strong); border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); text-align: left; cursor: pointer; }
-.file-tree .file-empty-upload:hover { border-color: color-mix(in srgb, var(--accent) 55%, transparent); color: rgb(var(--gray-dark)); }
+.file-tree .file-empty-upload { width: 100%; padding: var(--retainnote-sp-8); border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); text-align: left; cursor: pointer; }
+.file-tree .is-all .file-empty-upload {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--retainnote-sp-12);
+	padding: var(--retainnote-sp-24) var(--retainnote-sp-12);
+	text-align: center;
+	font-size: var(--retainnote-fs-ui);
+	text-wrap: balance;
+}
+.file-empty-upload svg { width: var(--retainnote-sp-24); height: var(--retainnote-sp-24); stroke-width: var(--retainnote-icon-stroke); }
+.file-tree .file-empty-upload:is(:hover, :focus-visible) { background: var(--retainnote-hover); color: rgb(var(--black)); }
 .file-tree .file-name-input { grid-column: 2 / -1; min-width: 0; height: var(--retainnote-h-xs); padding: 0 6px; border: 1px solid var(--accent); border-radius: var(--retainnote-radius-xs); background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-weight: 400; outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent); }
 .file-tree .file-tree-empty { margin: 28px 12px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); line-height: var(--retainnote-lh-text); text-align: center; }
 .files-status { flex: none; min-height: 16px; margin: 0; padding: 8px 12px; overflow: hidden; border-top: 1px solid var(--retainnote-line); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); text-overflow: ellipsis; white-space: nowrap; }
