@@ -133,3 +133,18 @@ test.describe('the right panel, never opened before', () => {
 		expect(JSON.parse((await page.evaluate(() => localStorage.getItem('retainnote.side-panel'))) ?? '{}')).toMatchObject({ width: 400 });
 	});
 });
+
+test('the right column’s tabs: the one shown has its name beside its icon, the others their icons; a narrow column cuts the name, not the buttons', async ({ page }) => {
+	await openRetainNote(page);
+	const tabs = page.locator('.side-tabs [role="tab"]');
+	const words = () => tabs.evaluateAll((all) => all.filter((tab) => tab.textContent?.trim()).map((tab) => tab.textContent));
+	expect(await words()).toEqual(['文件']);
+	await page.locator('#side-tab-terminal').click();
+	await expect.poll(words).toEqual(['终端']);
+	await page.locator('#side-tab-terminal').press('ArrowRight');
+	await expect(page.locator('#side-tab-drive')).toBeFocused();
+	await expect.poll(words).toEqual(['资料库']);
+	await page.locator('.side-tabs').evaluate((bar) => (bar.style.width = '230px'));
+	expect(await page.locator('.side-tabs').evaluate((bar) => bar.scrollWidth <= bar.clientWidth)).toBe(true);
+	await expect(page.locator('#close-side-panel')).toHaveJSProperty('offsetWidth', 28);
+});

@@ -396,7 +396,7 @@ html .milkdown .milkdown-table-block .selectedCell::after { background-color: va
 @media (prefers-reduced-motion: reduce) {
 	.retainnote-shell.sidebar-peek .article-sidebar { animation: none !important; }
 }
-.side-tabs { display: flex; flex: none; align-items: center; gap: 2px; height: 46px; padding: 0 8px 0 10px; border-bottom: 1px solid transparent; background: var(--surface); }
+.side-tabs { display: flex; flex: none; align-items: center; gap: 2px; height: var(--retainnote-sp-40); padding: 0 8px; border-bottom: 1px solid transparent; background: var(--surface); }
 .side-pane { display: flex; flex: 1; min-height: 0; flex-direction: column; }
 .side-pane[hidden] { display: none; }
 /* A block's sheet, an office file's window, a widget shown large: dialogs, their edge the ring in their shadow, as the
