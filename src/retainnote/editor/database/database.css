@@ -207,6 +207,9 @@
 .db .db-group-none { color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); font-weight: 500; }
 .db .db-group-box { display: inline-flex; align-items: center; gap: 6px; font-size: var(--retainnote-fs-ui); }
 .db .db-group-count { color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); font-variant-numeric: tabular-nums; }
+/* Its tools (⋯ the choice's menu, + a row in it), on hover. */
+.db .db-group-tool { width: 24px; height: 24px; opacity: 0; }
+.db .db-group-head:hover .db-group-tool, .db .db-group-tool:is([data-state='open'], :focus-visible) { opacity: 1; }
 /* What is worked out of each column, under it (as Notion's 计算): quiet until chosen; on hover, 计算 to choose one. */
 .db .db-calc-row > .db-td { min-height: 36px; border-bottom: 0; }
 .db .db-calc-button { display: flex; align-items: center; justify-content: flex-end; gap: 6px; width: 100%; height: 36px; padding: 0 8px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); white-space: nowrap; transition: background var(--retainnote-dur-fast), opacity var(--retainnote-dur-fast); }
@@ -252,6 +255,8 @@
 .db-pop .db-menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .db-pop .db-menu-note { display: flex; align-items: center; gap: 2px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); }
 .db-pop .db-menu-note svg { width: 14px; height: 14px; }
+/* A colour in a choice's menu, as its chip's. */
+.db-pop .db-swatch { display: block; width: 16px; height: 16px; border-radius: var(--retainnote-radius-xs); background: var(--tone); box-shadow: inset 0 0 0 1px var(--tone-edge); }
 /* A panel's head: back, its name, × . */
 .db-pop .db-panel-head { display: flex; flex: none; align-items: center; gap: 4px; min-height: 32px; padding: 0 2px 2px; }
 .db-pop .db-panel-head .db-icon-button { width: 24px; height: 24px; }
@@ -314,7 +319,8 @@
 .db-pop .db-option-pick { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; height: 100%; text-align: left; }
 .db-pop .db-option-grip { width: 14px; height: 14px; color: rgb(var(--gray)); opacity: 0.45; cursor: grab; }
 .db-pop .db-option-more { width: 24px; height: 24px; opacity: 0; }
-.db-pop .db-option-row:hover .db-option-more, .db-pop .db-option-more[data-state='open'] { opacity: 1; }
+.db-pop .db-option-row:is(:hover, .is-at) .db-option-more, .db-pop .db-option-more:is([data-state='open'], :focus-visible) { opacity: 1; }
+.db-pop .db-option-check { flex: none; width: 14px; height: 14px; color: rgb(var(--gray)); }
 .db-pop .db-option-create { gap: 8px; width: 100%; padding: 0 8px; text-align: left; }
 
 /* A day: typed, or on the month's calendar (Monday first). */
@@ -341,9 +347,15 @@
 .db .db-lane-head[draggable='true'] { cursor: grab; }
 .db .db-lane-head { display: flex; align-items: center; gap: 6px; height: 40px; margin-bottom: -8px; }
 .db .db-lane-head .db-icon-button { width: 24px; height: 24px; opacity: 0; }
-.db .db-lane:hover .db-lane-head .db-icon-button { opacity: 1; }
+.db .db-lane:hover .db-lane-head .db-icon-button, .db .db-lane-head .db-icon-button:is([data-state='open'], :focus-visible) { opacity: 1; }
 .db .db-lane-none { color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); font-weight: 500; }
 .db .db-lane-count { color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); font-variant-numeric: tabular-nums; }
+.db :is(.db-card, .db-gallery-card) { position: relative; }
+.db :is(.db-card, .db-gallery-card):focus-visible { outline: 2px solid var(--retainnote-focus); outline-offset: 1px; }
+.db .db-card-more { position: absolute; top: 6px; right: 6px; z-index: 1; opacity: 0; transition: opacity var(--retainnote-dur-fast); }
+.db :is(.db-card, .db-gallery-card):is(:hover, :focus-visible) .db-card-more, .db .db-card-more:is(:focus-within, :has([data-state='open'])) { opacity: 1; }
+/* (Over a picture, a ground of its own.) */
+.db .db-card-more .db-icon-button { width: 26px; height: 26px; background: var(--surface-raised); box-shadow: 0 0 0 1px var(--retainnote-line), var(--retainnote-shadow-sm); }
 .db .db-card { display: flex; flex-direction: column; gap: 8px; min-height: 40px; box-sizing: border-box; padding: 8px 10px; border-radius: var(--db-card-radius); background: var(--surface); box-shadow: 0 0 0 1px var(--tone-edge), var(--retainnote-shadow-sm); cursor: pointer; transition: background var(--retainnote-dur-fast); }
 .db .db-card:hover { background: linear-gradient(var(--retainnote-hover), var(--retainnote-hover)), var(--surface); }
 .db .db-card.is-drop-before { box-shadow: 0 -3px 0 -1px var(--retainnote-select-edge), 0 0 0 1px var(--retainnote-line); }
@@ -505,7 +517,8 @@
 /* A touch screen (an iPad, a phone; page/touch.css says the rest): what a row, a column or a lane shows on hover is
    there all the time, quieter, and a finger's size. From Ramet: packages/web/src/styles/collection.css (`hover: none`). */
 @media (hover: none) {
-	.db .db-heading-open, .db .db-row-box, .db .db-row-handle, .db .db-calc-button.is-none, .db .db-lane-head .db-icon-button, .db-pop .db-option-more { opacity: 0.6; }
+	.db .db-heading-open, .db .db-row-box, .db .db-row-handle, .db .db-calc-button.is-none, .db .db-lane-head .db-icon-button, .db .db-group-tool, .db-pop .db-option-more { opacity: 0.6; }
+	.db .db-card-more { opacity: 0.8; }
 	.db .db-open, .db .db-url-open, .db .db-ai-again { display: flex; opacity: 0.8; }
 	.db .db-resize::after { opacity: 0.25; }
 }
@@ -517,6 +530,6 @@
 	.db .db-resize { right: -10px; width: 19px; }
 	.db .db-open { height: 32px; }
 	.db .db-url-open, .db .db-ai-again { width: 32px; height: 32px; }
-	.db .db-lane-head .db-icon-button, .db-pop .db-option-more { width: 40px; height: 40px; }
+	.db .db-lane-head .db-icon-button, .db .db-group-tool, .db .db-card-more .db-icon-button, .db-pop .db-option-more { width: 40px; height: 40px; }
 	.db .db-th-button, .db .db-calc-button { height: 40px; }
 }

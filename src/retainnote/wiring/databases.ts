@@ -1,6 +1,7 @@
 import { parseRetainNoteDocument } from '@blog/document/parse.ts';
 import { t } from '@blog/i18n/index.mjs';
-import { addDatabaseRow, aiColumnStatus, articleFileUrl, cancelAiColumn, changeDatabaseColumns, fillAiColumn, createDatabase, databaseInfo, databaseRows, detachDatabase, getArticle, listTemplates, setArticleParent, setDatabaseConfig, setDatabaseTitle, setDatabaseValue, setDatabaseValues } from '../api/client';
+import { freeSlug } from '@blog/document/page-names.ts';
+import { addDatabaseRow, aiColumnStatus, articleFileUrl, cancelAiColumn, changeDatabaseColumns, fillAiColumn, createDatabase, databaseInfo, databaseRows, detachDatabase, duplicateArticle, getArticle, listTemplates, setArticleParent, setDatabaseConfig, setDatabaseTitle, setDatabaseValue, setDatabaseValues } from '../api/client';
 import { showToast } from '../common/toast';
 import { watchAiColumns } from '../common/disk-events';
 import { RetainNoteApiError } from '../api/http';
@@ -15,7 +16,7 @@ import type { RetainNote } from './retainnote';
  * 数据库, wired to the RetainNote: pages dragged into one, and what its block asks (its rows, their values, its columns, a
  * database made or taken out of a page). `peekEditor`: where a row's text is being written (wiring/peek-editor.ts).
  */
-export function wireDatabases(retainnote: RetainNote, peekEditor: ReturnType<typeof createPeekEditor>, attachText: (text: string) => void, openInNewTab: (slug: string) => void): void {
+export function wireDatabases(retainnote: RetainNote, peekEditor: ReturnType<typeof createPeekEditor>, attachText: (text: string) => void, openInNewTab: (slug: string) => void, movePagesTo: (slugs: string[]) => Promise<void>): void {
 	// 数据库: a database is a page (`type: database`), its rows the pages under it (server/articles/databases.mjs); its
 	// block in its own page is it, a block in another page shows it.
 	// Pages dragged into a database (a page's line, a page from the tree): rows of it, in order, where they were let go.
@@ -70,6 +71,13 @@ export function wireDatabases(retainnote: RetainNote, peekEditor: ReturnType<typ
 				const pages = retainnote.articleList.articles().filter((entry) => slugs.includes(entry.slug));
 				if (pages.length) await retainnote.articleActions.removeMany(pages);
 			},
+			async duplicateRow(row) {
+				const to = freeSlug(`${row}-copy`, (await retainnote.articleList.load()).map((page) => page.slug));
+				await peekEditor.around(row, () => duplicateArticle(row, to));
+				await setArticleParent(to, slug, { after: row });
+				void retainnote.articleList.load();
+			},
+			relocateRow: (row) => movePagesTo([row]),
 			async moveRow(row, place) {
 				await setArticleParent(row, slug, place);
 				void retainnote.articleList.load();
