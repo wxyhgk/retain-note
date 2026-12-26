@@ -10,7 +10,7 @@ function Message({ shown }: { shown: ToastShown }) {
 	// Long enough to change one's mind when there is something to undo.
 	useEffect(() => {
 		if (shown.ongoing || held) return;
-		const timer = window.setTimeout(() => dismissToast(shown.round), shown.error || shown.action || shown.links?.length ? 8000 : 3500);
+		const timer = window.setTimeout(() => dismissToast(shown.round), shown.error || shown.action || shown.links?.length ? 8000 : 5000);
 		return () => window.clearTimeout(timer);
 	}, [shown.ongoing, shown.version, held]);
 	return (
