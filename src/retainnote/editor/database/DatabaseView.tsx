@@ -868,7 +868,7 @@ function ViewTabs({ config, change, store, choose }: { config: DatabaseConfig; c
 						onClick={index === config.viewIndex ? undefined : () => choose(view.id)}
 					>
 						<LayoutIcon type={view.type} />
-						{viewName(view)}
+						<span className="db-tab-name">{viewName(view)}</span>
 					</button>
 				);
 				if (index !== config.viewIndex) return tab;

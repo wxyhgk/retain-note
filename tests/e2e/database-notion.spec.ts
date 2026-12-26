@@ -38,6 +38,13 @@ test('scrolled sideways, the titles and 新建 stay at the left', async ({ page:
 	await block.locator('.db-scroll').evaluate((element) => (element.scrollLeft = 300));
 	await expect.poll(async () => (await box(block.locator('[data-column-head="列0"]'))).x).toBeLessThan(before.x + 280 - 200);
 	expect(Math.round((await box(add)).x)).toBe(Math.round(before.x));
+	// The ring of the cell the keys are at goes under the titles, not over them.
+	await block.locator('[data-row="db-look-a"] [data-column="列1"] [data-database-cell]').click();
+	await p.keyboard.press('Escape');
+	const ringed = block.locator('.db-td.is-cursor');
+	await expect(ringed).toHaveAttribute('data-column', '列1');
+	const over = await ringed.evaluate((element) => [getComputedStyle(element, '::after').zIndex, getComputedStyle(element.parentElement!.querySelector('.db-td-title')!).zIndex].map(Number));
+	expect(over[0]).toBeLessThan(over[1]!);
 });
 
 test('each choice its colour, the same in the table, the picker and on the board; its order dragged', async ({ page: p }) => {
@@ -249,4 +256,45 @@ test('a narrow window: the tools under the tabs, 新建 on one line, nothing out
 	const panel = await box(p.locator('[data-database-settings-page]'));
 	expect(panel.x).toBeGreaterThanOrEqual(0);
 	expect(panel.x + panel.width).toBeLessThanOrEqual(340);
+});
+
+test('sizes: the head and rows, a new column, a tab, 新建, a choice; a list and its cards; a gallery’s; ⌥ dragging a column narrower than the least', async ({ page: p }) => {
+	await p.addInitScript(() => localStorage.setItem('retainnote.side-panel', JSON.stringify({ open: false, tab: 'files', width: 340, v: 2 })));
+	const block = await open(p, { columns: [STATUS], views: [{ id: 'aaaaaa', name: '表', type: 'table' }, { id: 'bbbbbb', name: '板', type: 'board', group: '状态' }, { id: 'cccccc', name: '廊', type: 'gallery' }] }, [{ 状态: '完成' }, { 状态: '进行中' }, {}]);
+	const cell = block.locator('[data-row="db-look-a"] [data-column="状态"]');
+	const size = async (selector: string) => {
+		const { width, height } = await box(block.locator(selector).first());
+		return { width: Math.round(width), height: Math.round(height) };
+	};
+	expect((await size('[data-column-head="状态"]')).height).toBe(36);
+	expect((await size('[data-row="db-look-a"]')).height).toBe(37);
+	expect(Math.round((await box(cell)).width)).toBe(200);
+	expect((await size('.db-tab')).height).toBe(32);
+	expect((await size('.db-new')).height).toBe(28);
+	expect((await size('.db-pill')).height).toBe(20);
+	await expect(block.locator('.db-pill').first()).toHaveCSS('font-size', '14px');
+	const narrow = async (by: number, option: boolean) => {
+		const handle = await box(block.locator('[data-database-resize="状态"]'));
+		const x = handle.x + handle.width / 2;
+		if (option) await p.keyboard.down('Alt');
+		await p.mouse.move(x, handle.y + 10);
+		await p.mouse.down();
+		await p.mouse.move(x - by, handle.y + 10, { steps: 4 });
+		await p.mouse.up();
+		if (option) await p.keyboard.up('Alt');
+	};
+	await narrow(180, false);
+	await expect.poll(async () => Math.round((await box(cell)).width)).toBe(100);
+	await narrow(80, true);
+	await expect.poll(async () => Math.round((await box(cell)).width)).toBe(60);
+	await block.locator('[data-database-view-tab="板"]').click();
+	expect((await size('.db-lane')).width).toBe(276);
+	expect((await size('.db-lane-head')).height).toBe(40);
+	expect((await size('.db-card')).width).toBe(260);
+	const lanes = block.locator('.db-lane');
+	const [first, second] = [await box(lanes.nth(0)), await box(lanes.nth(1))];
+	expect(Math.round(second.x - first.x - first.width)).toBe(12);
+	await block.locator('[data-database-view-tab="廊"]').click();
+	await expect(block.locator('.db-gallery')).toHaveCSS('column-gap', '16px');
+	expect((await size('.db-gallery-card')).width).toBeGreaterThanOrEqual(260);
 });

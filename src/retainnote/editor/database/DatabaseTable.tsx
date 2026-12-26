@@ -9,7 +9,6 @@ import {
 	calcKinds,
 	calcName,
 	calculate,
-	DEFAULT_WIDTH,
 	filterOps,
 	shown,
 	TITLE,
@@ -40,6 +39,11 @@ import type { Database, Spot } from './DatabaseView';
 export const ROW_DRAG = 'text/x-retainnote-row';
 const COLUMN_DRAG = 'text/x-retainnote-column';
 const ADD_WIDTH = 44;
+/** A column's width until dragged; the least it is dragged to (a box's, or with ⌥, or one narrower already: NARROWEST). */
+const COLUMN_WIDTH = 200;
+const LEAST_WIDTH = 100;
+/** The least the settings keep (packages/database/config.ts). */
+const NARROWEST = 60;
 
 /**
  * The table, as Notion's: a head of the columns (each its kind's icon and name; clicked, its menu; dragged, moved;
@@ -50,7 +54,7 @@ export function DatabaseTable({ database, rows }: { database: Database; rows: Ro
 	const { config } = database;
 	const columns = config.columns.filter((column) => !column.hidden);
 	const [widths, setWidths] = useState<Record<string, number>>({});
-	const widthOf = (column: Column) => widths[column.name] ?? column.width ?? DEFAULT_WIDTH;
+	const widthOf = (column: Column) => widths[column.name] ?? column.width ?? COLUMN_WIDTH;
 	// 标题's too, dragged as the others' (kept as `titleWidth`).
 	const titleWidth = widths[TITLE] ?? config.titleWidth ?? TITLE_WIDTH;
 	const resizing = (name: string) => (next: number | null) => setWidths((before) => (next === null ? {} : { ...before, [name]: next }));
@@ -311,7 +315,7 @@ function SortAndFilter({ database, name, close }: { database: Database; name: st
  * A column's right edge dragged: as wide as dragged meanwhile (`resize`), kept when let go (`keep`), then the width
  * dragged let go of (the one kept drawn by then).
  */
-function useResize(width: number, resize: (width: number | null) => void, keep: (width: number) => void) {
+function useResize(width: number, resize: (width: number | null) => void, keep: (width: number) => void, type?: Column['type']) {
 	return (event: ReactPointerEvent<HTMLSpanElement>) => {
 		event.preventDefault();
 		event.stopPropagation();
@@ -320,7 +324,8 @@ function useResize(width: number, resize: (width: number | null) => void, keep: 
 		const from = event.clientX;
 		let next = width;
 		const move = (moved: PointerEvent) => {
-			next = Math.max(80, Math.min(1200, width + moved.clientX - from));
+			const least = type === 'checkbox' || moved.altKey || width < LEAST_WIDTH ? NARROWEST : LEAST_WIDTH;
+			next = Math.max(least, Math.min(1200, width + moved.clientX - from));
 			resize(next);
 		};
 		const up = () => {
@@ -347,7 +352,7 @@ function ColumnHead({ column, database, resize, width }: { column: Column; datab
 	const Icon = TYPE_ICONS[column.type];
 	const [over, setOver] = useState<'before' | 'after' | null>(null);
 	const open = database.menuFor === column.name;
-	const startResize = useResize(width, resize, (next) => database.resizeColumn(column, next));
+	const startResize = useResize(width, resize, (next) => database.resizeColumn(column, next), column.type);
 	return (
 		<div
 			role="columnheader"
@@ -770,7 +775,7 @@ export function Cell({ row, column, database, inPeek = false }: { row: Row; colu
 			<Pop
 				open={open}
 				onOpenChange={setOpen}
-				width={Math.max(260, (column.width ?? DEFAULT_WIDTH) + 40)}
+				width={Math.max(260, (column.width ?? COLUMN_WIDTH) + 40)}
 				className="db-pop-flush"
 				// Over the cell, as Notion's: what is chosen where it was.
 				offset={-34}

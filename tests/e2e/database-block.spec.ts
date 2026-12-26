@@ -380,10 +380,10 @@ test('the title column and a column made wider by their right edge dragged, kept
 	await drag('标题', 120);
 	await expect.poll(() => page(DB)).toContain('"titleWidth": 400');
 	await drag('备注', -60);
-	await expect.poll(() => page(DB)).toMatch(/"name": "备注",\n\s+"type": "text",\n\s+"width": 120/u);
+	await expect.poll(() => page(DB)).toMatch(/"name": "备注",\n\s+"type": "text",\n\s+"width": 140/u);
 	// Narrower than the least: the least.
-	await drag('标题', -400 + 80);
-	await expect.poll(() => page(DB)).toContain('"titleWidth": 80');
+	await drag('标题', -400 + 100);
+	await expect.poll(() => page(DB)).toContain('"titleWidth": 100');
 });
 
 test('a column on as many lines as its values take, from its menu; the titles too', async ({ page: p }) => {
