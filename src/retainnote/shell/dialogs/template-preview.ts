@@ -9,12 +9,13 @@ import { renderMathHtml } from '@blog/math/render.ts';
 /**
  * A template's text drawn to be looked at in 从模板新建 (TemplatePicker.tsx), as a page would show it: read as articles
  * are (GFM's task lists and tables, formulas), its callouts (`> [!TIP]`) boxes as the editor's, its formulas drawn with
- * KaTeX. Raw HTML in it is dropped; nothing in it is a link that goes anywhere.
+ * KaTeX. Raw HTML in it is dropped; nothing in it is a link that goes anywhere. An earlier version of a page is drawn so
+ * too (HistoryDialog.tsx), its pictures read from where `picture` says.
  */
 
 const toHtml = unified().use(remarkRehype).use(rehypeStringify).freeze();
 
-export function drawTemplatePreview(markdown: string, into: HTMLElement): void {
+export function drawTemplatePreview(markdown: string, into: HTMLElement, picture?: (src: string) => string): void {
 	const tree = articleParser.runSync(articleParser.parse(markdown));
 	remarkCallouts()(tree);
 	const template = document.createElement('template');
@@ -32,5 +33,6 @@ export function drawTemplatePreview(markdown: string, into: HTMLElement): void {
 	}
 	for (const link of fragment.querySelectorAll('a')) link.removeAttribute('href');
 	for (const box of fragment.querySelectorAll('input[type="checkbox"]')) box.setAttribute('tabindex', '-1');
+	if (picture) for (const image of fragment.querySelectorAll('img')) image.src = picture(image.getAttribute('src') ?? '');
 	into.replaceChildren(fragment);
 }

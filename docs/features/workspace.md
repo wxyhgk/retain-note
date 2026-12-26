@@ -141,8 +141,8 @@
 - **测试**：`tests/e2e/autosave.spec.ts`、`tests/retainnote-autosave.test.ts`
 
 ### 页面的历史版本
-- **怎么用**：⋯ →「历史版本…」按天列出：写作时每 10 分钟的自动存档、磁盘上被改动之前、恢复旧版本之前的样子；选一份「对比并恢复」，逐处接受或拒绝。只存在页面的 `ai/history/`，不发布。
-- **代码**：`src/retainnote/shell/dialogs/HistoryDialog.tsx`、`src/retainnote/server/articles/article-history.mjs`
+- **怎么用**：⋯ →「历史版本…」打开一个大窗口：右边按天列出写作时每 10 分钟的自动存档、磁盘上被改动之前、恢复旧版本之前的样子，左边显示选中那份的标题和正文（公式、图片也画出来，插件块显示成代码），↑↓ 换一份；「对比并恢复」后逐处接受或拒绝。手机上版本列表在下面。只存在页面的 `ai/history/`，不发布。
+- **代码**：`src/retainnote/shell/dialogs/HistoryDialog.tsx`、`src/retainnote/shell/dialogs/history.css`、`src/retainnote/server/articles/article-history.mjs`
 - **测试**：`tests/e2e/history.spec.ts`；`src/retainnote/server/articles/article-history.test.mjs`
 
 ### 打开时先显示上次的样子
