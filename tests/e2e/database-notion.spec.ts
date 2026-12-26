@@ -298,3 +298,40 @@ test('sizes: the head and rows, a new column, a tab, 新建, a choice; a list an
 	await expect(block.locator('.db-gallery')).toHaveCSS('column-gap', '16px');
 	expect((await size('.db-gallery-card')).width).toBeGreaterThanOrEqual(260);
 });
+
+test('the side peek: half the window, its edge dragged or moved with the keys, kept; pressed twice, as at first; in the middle, its text as wide as a page', async ({ page: p }) => {
+	const block = await open(p, { columns: [STATUS], view: 'table' });
+	const window = p.viewportSize()!.width;
+	const show = async () => {
+		await block.locator('[data-row="db-look-a"]').hover();
+		await block.locator('[data-row="db-look-a"] [data-database-open]').click();
+		await expect(peek.locator('.ProseMirror')).toBeVisible();
+	};
+	const peek = p.locator('[data-database-peek="db-look-a"]');
+	const width = async () => Math.round((await box(peek)).width);
+	await show();
+	const usual = Math.max(564, Math.min(window / 2, 980));
+	await expect.poll(width).toBe(Math.round(usual));
+	// (Slid in.)
+	await expect.poll(async () => Math.round((await box(peek)).x)).toBe(Math.round(window - usual));
+	const edge = await box(peek.locator('[data-database-peek-edge]'));
+	await p.mouse.move(edge.x + 4, 300);
+	await p.mouse.down();
+	await p.mouse.move(edge.x + 4 - 60, 300, { steps: 4 });
+	await p.mouse.up();
+	await expect.poll(width).toBe(Math.round(usual) + 60);
+	await peek.locator('[data-database-peek-edge]').focus();
+	await p.keyboard.press('ArrowRight');
+	await expect.poll(width).toBe(Math.round(usual) + 36);
+	await peek.locator('[data-database-peek-close]').click();
+	await show();
+	await expect.poll(width).toBe(Math.round(usual) + 36);
+	await peek.locator('[data-database-peek-edge]').dblclick({ position: { x: 4, y: 300 } });
+	await expect.poll(width).toBe(Math.round(usual));
+	await peek.locator('.db-peek-bar').hover();
+	await peek.locator('[data-database-peek-view-trigger]').click();
+	await peek.locator('[data-database-peek-mode="center"]').click();
+	await expect.poll(width).toBe(960);
+	await expect(peek.locator('[data-database-peek-edge]')).toHaveCount(0);
+	expect(Math.round((await box(peek.locator('.db-peek-title'))).width)).toBeGreaterThanOrEqual(690);
+});

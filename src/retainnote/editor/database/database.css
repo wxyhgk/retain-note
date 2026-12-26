@@ -390,15 +390,17 @@ html[data-theme='dark'] :is(.db, .db-pop) { --db-tone-fill: 36%; }
 
 /* A row opened beside the table (DatabasePeek.tsx), as Notion's side peek: over the right of the window, its title,
  * its values (changed as in the table), its text as the page shows it. */
-.db.db-peek { position: fixed; top: 36px; right: 0; bottom: 0; z-index: 60; display: flex; flex-direction: column; width: min(560px, 50vw); border-left: 1px solid var(--retainnote-line); background: var(--surface); box-shadow: var(--retainnote-shadow-pop); }
+.db.db-peek { position: fixed; top: 36px; right: 0; bottom: 0; z-index: 60; display: flex; flex-direction: column; width: min(100vw, max(564px, var(--db-peek-width, min(50vw, 980px)))); border-left: 1px solid var(--retainnote-line); background: var(--surface); box-shadow: var(--retainnote-shadow-pop); }
 /* A narrow window: all of it (half of it would be no room for anything). */
 @media (max-width: 720px) {
 	.db.db-peek:not(.is-centered) { width: 100%; border-left: 0; }
+	.db.db-peek.is-centered { width: calc(100vw - 32px); }
+	.db-peek .db-peek-edge { display: none; }
 	.db-peek .db-peek-scroll { padding-inline: 28px 16px !important; }
 	.db-peek .db-peek-prop { grid-template-columns: 120px minmax(0, 1fr) !important; }
 }
 .db-peek-backdrop { position: fixed; inset: 0; z-index: 49; background: var(--retainnote-shade); }
-.db.db-peek.is-centered { top: 6vh; right: auto; bottom: 6vh; left: 50%; width: min(720px, calc(100vw - 32px)); border: 1px solid transparent; border-radius: var(--retainnote-radius-xl); translate: -50% 0; }
+.db.db-peek.is-centered { top: 6vh; right: auto; bottom: 6vh; left: 50%; width: min(960px, calc(100vw - 144px)); border: 1px solid transparent; border-radius: var(--retainnote-radius-xl); translate: -50% 0; }
 .db-peek .db-peek-bar { position: relative; display: flex; flex: none; align-items: center; gap: 2px; height: 44px; padding: 0 10px; }
 .db-peek .db-peek-bar .db-icon-button { width: 24px; height: 24px; border-radius: var(--retainnote-radius-sm); }
 .db-peek .db-peek-sep { flex: none; width: 1px; height: 14px; margin: 0 6px; background: var(--retainnote-hairline); }
@@ -416,7 +418,13 @@ html[data-theme='dark'] :is(.db, .db-pop) { --db-tone-fill: 36%; }
 .db-peek .db-peek-view-menu button svg { width: 15px; height: 15px; margin-left: auto; color: rgb(var(--gray)); }
 .db-peek .db-peek-view-label { padding: 7px 9px 4px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 .db-peek .db-peek-view-separator { height: 1px; margin: 5px 4px; background: var(--retainnote-line); }
-.db-peek .db-peek-scroll { flex: 1; min-height: 0; padding: 12px 40px 48px 64px; overflow-y: auto; }
+.db-peek .db-peek-scroll { flex: 1; min-height: 0; padding: 12px 76px 48px; overflow-y: auto; }
+.db-peek.is-centered .db-peek-scroll { padding-inline: 13.125%; }
+/* Its left edge, dragged (or ← →; twice, as wide as at first). */
+.db-peek .db-peek-edge { position: absolute; top: 0; bottom: 0; left: -4px; z-index: 1; width: 8px; cursor: col-resize; touch-action: none; }
+.db-peek .db-peek-edge::after { content: ''; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; background: var(--retainnote-select-edge); opacity: 0; transition: opacity var(--retainnote-dur-fast); }
+.db-peek .db-peek-edge:is(:hover, :active, :focus-visible)::after { opacity: 1; }
+.db-peek .db-peek-edge:focus { outline: none; }
 .db-peek .db-peek-icon { display: grid; place-items: start; height: 44px; color: rgb(var(--gray)); font-size: var(--retainnote-sp-32); line-height: 1; }
 .db-peek .db-peek-icon svg { width: 34px; height: 34px; stroke-width: 1.5; }
 .db-peek .db-peek-title { display: block; width: 100%; margin: 6px 0 14px; padding: 0; border: 0; background: transparent; outline: none; font-size: var(--retainnote-preview-title); font-weight: 700; line-height: 1.25; }

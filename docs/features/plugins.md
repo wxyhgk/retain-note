@@ -268,7 +268,7 @@
 - **测试**：`tests/e2e/database-block.spec.ts`；`src/retainnote/server/articles/databases.test.mjs`
 
 ### 列：八种类型
-- **怎么用**：表头最右边的 `+` 加一列：文字、数字、单选、多选、日期、勾选、网址、AI（见下面「AI 列」）；点列名可以改名、换类型、筛选、排序、隐藏、插入、删除，列菜单里还有「按它分组」（单选、勾选）和「计算」。单选/多选的选项各有颜色（按选项的名字定，到处一样，不存进文件），能改名、删除（每一行跟着改），拖 ⋮⋮ 排顺序。拖右边缘改列宽，「换行显示」让长内容显示全。
+- **怎么用**：表头最右边的 `+` 加一列：文字、数字、单选、多选、日期、勾选、网址、AI（见下面「AI 列」）；点列名可以改名、换类型、筛选、排序、隐藏、插入、删除，列菜单里还有「按它分组」（单选、勾选）和「计算」。单选/多选的选项各有颜色（按选项的名字定，到处一样，不存进文件），能改名、删除（每一行跟着改），拖 ⋮⋮ 排顺序。拖右边缘改列宽（最窄 100，勾选列、按住 ⌥ 时 60），「换行显示」让长内容显示全。
 - **代码**：`packages/database/config.ts`（`COLUMN_TYPES`、`coerceValue`）、`src/retainnote/editor/database/DatabaseTable.tsx`、`src/retainnote/editor/database/database-parts.tsx`（颜色：`toneOf`）
 - **测试**：`tests/e2e/database-block.spec.ts`、`tests/e2e/database-notion.spec.ts`；`packages/database/test/config.test.ts`
 
@@ -293,8 +293,8 @@
 - **测试**：`tests/e2e/database-block.spec.ts`、`tests/e2e/database-notion.spec.ts`
 
 ### 打开一行：侧边预览和整页
-- **怎么用**：点行上的「打开」或看板/画廊的卡片，这一行从右边滑出（也可以改成居中、整页或新标签）：改标题和各列的值，点属性名出它的菜单（改名、换类型……），「添加属性」加一列，视图里隐藏的属性点开也能看，下面直接写正文（公式、图片都能用），↑↓ 换行；窄屏时占满整个窗口；整页打开时，标题下面列出数据库的各列，在那里改也一样。
-- **代码**：`src/retainnote/editor/database/DatabasePeek.tsx`、`src/retainnote/pages/header/RowProperties.tsx`
+- **怎么用**：点行上的「打开」或看板/画廊的卡片，这一行从右边滑出（也可以改成居中、整页或新标签）：改标题和各列的值，点属性名出它的菜单（改名、换类型……），「添加属性」加一列，视图里隐藏的属性点开也能看，下面直接写正文（公式、图片都能用），↑↓ 换行；占窗口的一半，拖它的左边缘（或在上面按 ← →）改宽窄，这台电脑上记着，双击恢复；窄屏时占满整个窗口；整页打开时，标题下面列出数据库的各列，在那里改也一样。
+- **代码**：`src/retainnote/editor/database/DatabasePeek.tsx`、`src/retainnote/editor/database/PeekEdge.tsx`（宽窄）、`src/retainnote/pages/header/RowProperties.tsx`
 - **测试**：`tests/e2e/database-block.spec.ts`、`tests/e2e/database-notion.spec.ts`
 
 ### 把页面拖进数据库
