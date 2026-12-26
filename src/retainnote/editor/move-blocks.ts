@@ -101,7 +101,7 @@ function selectedBlocks(state: EditorState): { from: number; to: number } | null
 }
 
 /** The blocks between `from` and `to` (one level of the document), as a page of their own: a list's items in their list. */
-function asPage(schema: Schema, doc: ProseNode, from: number, to: number): { page: ProseNode; slice: Slice } | null {
+export function blocksAsPage(schema: Schema, doc: ProseNode, from: number, to: number): { page: ProseNode; slice: Slice } | null {
 	const $from = doc.resolve(from);
 	const slice = doc.slice(from, to);
 	if (!slice.content.size) return null;
@@ -131,7 +131,7 @@ function pagesIn(page: ProseNode): string[] {
 export function holdBlocks(view: EditorView, write: (page: ProseNode) => string, filesOf: (slice: Slice, markdown: string) => string[]): HeldBlocks | null {
 	const range = selectedBlocks(view.state);
 	if (!range) return null;
-	const made = asPage(view.state.schema, view.state.doc, range.from, range.to);
+	const made = blocksAsPage(view.state.schema, view.state.doc, range.from, range.to);
 	if (!made) return null;
 	const markdown = write(made.page).trim();
 	if (!markdown) return null;

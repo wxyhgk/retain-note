@@ -1,5 +1,6 @@
+import { blockMenuAPI } from '@milkdown/crepe/feature/block-edit';
 import { parserCtx, schemaCtx, serializerCtx } from '@milkdown/kit/core';
-import { Slice } from '@milkdown/prose/model';
+import { Slice, type Node as ProseNode } from '@milkdown/prose/model';
 import { Plugin, TextSelection, type EditorState } from '@milkdown/prose/state';
 import { CellSelection } from '@milkdown/prose/tables';
 import type { EditorView } from '@milkdown/prose/view';
@@ -7,11 +8,14 @@ import { $prose } from '@milkdown/utils';
 
 import { articlePath } from '@blog/markdown/articles/article-references.mjs';
 import { selectBlockInHand } from '@blog/editor-kit/blocks/block-keys.ts';
-import { readCopied, writeCopied, type Copied } from '@blog/editor-kit/clipboard/copied.ts';
+import { BlockRangeSelection, selectableBlock, selectBlockForHandle } from '@blog/editor-kit/blocks/block-range.ts';
+import { htmlWithCopied, readCopied, writeCopied, type Copied } from '@blog/editor-kit/clipboard/copied.ts';
 import { closeWholeEnds, placePasted, unwrapLoneColumn } from '@blog/editor-kit/clipboard/fit.ts';
 import { adopted, blockClipboardOf } from '@blog/editor-kit/clipboard/blocks.ts';
 import { linkPath } from '../files/article-files.ts';
 import { linkedArticleFile } from './file-links.ts';
+import { blocksAsPage } from './move-blocks.ts';
+import { showToast } from '../common/toast.ts';
 import { t } from '@blog/i18n/index.mjs';
 
 /**
@@ -123,6 +127,73 @@ function cellsOf(slice: unknown): boolean {
 	return Array.isArray(content) && content.length > 0 && content.every((node) => node.type === 'table_row' || node.type === 'table_header_row');
 }
 
+/** A nested item needs its own list type and children, but not its ancestors or siblings. */
+function blockPayload(view: EditorView, doc: ProseNode, from: number, to: number, page: string | null) {
+	const made = blocksAsPage(view.state.schema, doc, from, to);
+	if (!made) throw new Error('Invalid block range');
+	const { dom, text, slice } = view.serializeForClipboard(new Slice(made.page.content, 0, 0));
+	const copied: Copied = { from: page, markdown: text, slice: slice.toJSON(), files: filesInSlice(slice) };
+	return { copied, html: dom.innerHTML };
+}
+
+function writeBlock(data: DataTransfer, { copied, html }: ReturnType<typeof blockPayload>) {
+	data.clearData();
+	data.setData('text/plain', copied.markdown);
+	data.setData('text/html', html);
+	writeCopied(data, copied);
+}
+
+const menuCopies = new WeakSet<ClipboardEvent>();
+
+/** A block menu can leave a caret or a partial text selection inside its block.
+ * Serialize the menu target directly without changing that selection or the undo stack. */
+export async function copyBlock(view: EditorView, node: ProseNode, pos: number, page: string | null) {
+	try {
+		const { state } = view;
+		if (state.doc.nodeAt(pos) !== node) throw new Error('Block changed');
+		const range = selectBlockForHandle(state, pos);
+		if (!range) throw new Error('No block');
+		const payload = blockPayload(view, state.doc, range.from, range.to, page);
+		const doc = view.dom.ownerDocument;
+		let written = false;
+		const take = (event: ClipboardEvent) => {
+			event.preventDefault();
+			menuCopies.add(event);
+			if (!event.clipboardData) return;
+			try {
+				writeBlock(event.clipboardData, payload);
+				written = true;
+			} catch {
+				// Some hosts decline a custom MIME type. Try the standard HTML API below.
+			}
+		};
+		doc.addEventListener('copy', take, true);
+		try {
+			written = doc.execCommand('copy') && written;
+		} catch {
+			written = false;
+		} finally {
+			doc.removeEventListener('copy', take, true);
+		}
+		if (!written) {
+			const { copied, html } = payload;
+			const clipboard = doc.defaultView!.navigator.clipboard;
+			if (!clipboard?.write || typeof ClipboardItem === 'undefined') {
+				await clipboard.writeText(copied.markdown);
+				showToast(t('已复制为 Markdown'));
+				return;
+			}
+			await clipboard.write([new ClipboardItem({
+				'text/plain': new Blob([copied.markdown], { type: 'text/plain' }),
+				'text/html': new Blob([htmlWithCopied(html, copied)], { type: 'text/html' }),
+			})]);
+		}
+		showToast(t('已复制块'));
+	} catch {
+		showToast(t('无法复制块，请重试'), true);
+	}
+}
+
 export function pasteFilesPlugin(host: PasteFilesHost) {
 	return $prose((ctx) => {
 		// By the time cut bubbles to the document, ProseMirror has deleted the selection.
@@ -131,7 +202,7 @@ export function pasteFilesPlugin(host: PasteFilesHost) {
 		const copied = (view: EditorView, event: ClipboardEvent) => {
 			const data = event.clipboardData;
 			// Only what the editor put there itself (it took the event), from it or while it has the focus.
-			if (!data || !event.defaultPrevented) return;
+			if (!data || !event.defaultPrevented || menuCopies.has(event)) return;
 			if (!(event.target instanceof Node && view.dom.contains(event.target)) && !view.hasFocus()) return;
 			const state = cuts.get(event) ?? view.state;
 			let selection = state.selection;
@@ -140,6 +211,11 @@ export function pasteFilesPlugin(host: PasteFilesHost) {
 				selectBlockInHand(state, (tr) => { selection = tr.selection; });
 			}
 			if (selection.empty) return;
+			// Preserve the editor's native open wrappers for columns and other containers.
+			if (selection instanceof BlockRangeSelection && selection.$from.nodeAfter?.type.name === 'list_item') {
+				writeBlock(data, blockPayload(view, state.doc, selection.from, selection.to, host.page()));
+				return;
+			}
 			const slice = selection.content();
 			let markdown = data.getData('text/plain');
 			try {
@@ -179,12 +255,26 @@ export function pasteFilesPlugin(host: PasteFilesHost) {
 				// After the editor's own handling, which fills the clipboard (and empties it first).
 				const copy = (event: ClipboardEvent) => copied(view, event);
 				const root = view.dom.ownerDocument;
+				// While the menu owns focus, Ctrl/Cmd+C otherwise copies the browser's
+				// old selection. Use the block the handle has selected in this editor.
+				const container = view.dom.parentElement;
+				const copyKey = (event: KeyboardEvent) => {
+					if (event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'c') return;
+					if (!(event.target instanceof Element) || event.target.closest('.milkdown-block-menu[data-show="true"]')?.parentElement !== container) return;
+					const target = selectableBlock(view.state.doc, view.state.selection.from);
+					if (!target) return;
+					event.preventDefault();
+					ctx.get(blockMenuAPI.key).hide();
+					void copyBlock(view, target.node, target.pos, host.page());
+				};
+				container?.addEventListener('keydown', copyKey);
 				const beforeCut = (event: ClipboardEvent) => cuts.set(event, view.state);
 				root.defaultView?.addEventListener('cut', beforeCut, true);
 				root.addEventListener('copy', copy);
 				root.addEventListener('cut', copy);
 				return {
 					destroy() {
+						container?.removeEventListener('keydown', copyKey);
 						root.defaultView?.removeEventListener('cut', beforeCut, true);
 						root.removeEventListener('copy', copy);
 						root.removeEventListener('cut', copy);
