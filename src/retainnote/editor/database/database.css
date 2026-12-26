@@ -76,10 +76,17 @@
 .db .db-new button:disabled { opacity: .5; cursor: not-allowed; }
 
 /* The rows chosen by their boxes: how many, what can be done to them all. */
-.db .db-chosen { display: flex; align-items: center; gap: 4px; padding: 6px 0; }
-.db .db-chosen-count { margin-right: 6px; color: rgb(var(--black)); font-size: var(--retainnote-fs-ui); font-weight: 500; }
-.db :is(.db-chosen, .db-heading) .db-icon-button.is-wide { display: inline-flex; align-items: center; gap: 4px; width: auto; padding: 0 8px; font-size: var(--retainnote-fs-ui); }
-.db .db-chosen .db-icon-button.is-danger:hover { color: var(--danger); }
+.db .db-chosen-seat { position: sticky; top: var(--retainnote-sp-8); z-index: 6; height: 0; }
+.db .db-chosen { position: absolute; top: 1px; left: 0; display: flex; height: 32px; overflow: hidden; border-radius: var(--retainnote-radius-md); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-pop); font-size: var(--retainnote-fs-ui); white-space: nowrap; }
+.db .db-chosen > * { display: flex; flex: none; align-items: center; gap: 5px; padding: 0 var(--retainnote-sp-10); }
+.db .db-chosen > * + * { border-left: 1px solid var(--retainnote-line); }
+.db .db-chosen-count { color: var(--db-blue-text); font-weight: 500; }
+.db .db-chosen-button { transition: background var(--retainnote-dur-fast); }
+.db .db-chosen-button svg { width: 15px; height: 15px; color: rgb(var(--gray)); }
+.db .db-chosen-button:is(:hover, [data-state='open']) { background: var(--retainnote-hover); }
+.db .db-chosen-button:focus-visible { outline: 2px solid var(--retainnote-focus); outline-offset: -2px; }
+.db .db-chosen-button.is-danger:hover svg { color: var(--danger); }
+.db .db-heading .db-icon-button.is-wide { display: inline-flex; align-items: center; gap: 4px; width: auto; padding: 0 8px; font-size: var(--retainnote-fs-ui); }
 /* The filters and order in force, as chips. */
 .db .db-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 0 6px; }
 :is(.db, .db-pop) .db-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 280px; height: 26px; padding: 0 9px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-pill); color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); white-space: nowrap; }
@@ -132,6 +139,8 @@
 .db .db-row-box { opacity: 0; transition: opacity var(--retainnote-dur-fast); }
 .db .db-tr:hover .db-row-box, .db .db-row-gutter.is-choosing .db-row-box, .db .db-row-box:focus-visible { opacity: 1; }
 .db .db-tr.is-chosen > .db-td { background: var(--retainnote-select); }
+/* (The titles over the cells scrolled under them: the blue on the page's own ground, or their words would show through.) */
+.db .db-tr.is-chosen > .db-td-title, .db .db-tr > .db-td-title.is-in-range { background: linear-gradient(var(--retainnote-select), var(--retainnote-select)), var(--surface); }
 .db .db-row-handle { display: grid; place-items: center; width: 18px; height: 24px; border-radius: var(--retainnote-radius-sm); color: rgba(var(--gray), 0.8); cursor: grab; opacity: 0; transition: opacity var(--retainnote-dur-fast); }
 .db .db-row-handle svg { width: 15px; height: 15px; }
 .db .db-row-handle:hover { background: var(--retainnote-hover); }
@@ -228,6 +237,10 @@ html[data-theme='dark'] :is(.db, .db-pop) { --db-tone-fill: 36%; }
 .db-pop .db-menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .db-pop .db-menu-note { display: flex; align-items: center; gap: 2px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); }
 .db-pop .db-menu-note svg { width: 14px; height: 14px; }
+/* A panel's head: back, its name, × . */
+.db-pop .db-panel-head { display: flex; flex: none; align-items: center; gap: 4px; min-height: 32px; padding: 0 2px 2px; }
+.db-pop .db-panel-head .db-icon-button { width: 24px; height: 24px; }
+.db-pop .db-panel-title { flex: 1; min-width: 0; overflow: hidden; padding-left: 4px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .db-pop .db-menu-line { flex: none; height: 1px; margin: 4px -4px; background: var(--retainnote-line); }
 .db-pop .db-menu-caption { padding: 6px 8px 4px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 .db-pop .db-menu-text { margin: 0; padding: 6px 8px 8px; color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-ui); line-height: 1.55; }

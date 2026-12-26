@@ -46,7 +46,7 @@ export const said = (error: unknown) => (error instanceof Error ? error.message 
 export function toneOf(option: string): number {
 	let hash = 2166136261;
 	for (const char of option) hash = Math.imul(hash ^ char.codePointAt(0)!, 16777619) >>> 0;
-	return (hash ^ (hash >>> 15)) % 9;
+	return ((hash ^ (hash >>> 15)) >>> 0) % 9;
 }
 
 /** A choice, as Notion's: a chip of its colour. `tone`: another than its name's (0, gray, for what is no choice). */

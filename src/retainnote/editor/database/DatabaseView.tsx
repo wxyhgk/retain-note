@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, Copy, Ellipsis, LayoutGrid, Maximize2, PencilLine, Plus, Search, Sparkles, SquareKanban, Table2, Trash2, X } from 'lucide-react';
+import { Check, ChevronDown, Copy, Ellipsis, LayoutGrid, Maximize2, Plus, Search, Sparkles, SquareKanban, Table2, Trash2, X } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { AiCellEvent, AiColumnStatus, DatabaseColumnsChange } from '@retainnote/api/client';
@@ -17,6 +17,7 @@ import {
 	DropdownMenuTrigger,
 } from '@retainnote/ui/dropdown-menu';
 import { databaseSnapshot } from './database-snapshot';
+import { ChosenBar } from './DatabaseChosen';
 import { DatabasePeek } from './DatabasePeek';
 import { FilterButton, FilterChips, SortButton } from './database-filters';
 import {
@@ -44,7 +45,6 @@ import {
 	type ViewType,
 } from '@blog/database/config.ts';
 import { keepFocus, MenuLine, MenuRow, Pop, said, typeName } from './database-parts';
-import { copiedText, tableText } from '@blog/database/clipboard.ts';
 import { hotView } from '../../updates/views';
 import { DatabaseGallery as BuiltInDatabaseGallery } from './DatabaseGallery';
 import * as DatabaseGalleryHost from './DatabaseGallery.host';
@@ -674,11 +674,8 @@ export function DatabaseView({
 					<NewButton config={config} change={change} host={host} add={() => void database.addRow()} />
 				</div>
 			</div>
-			{database.chosenRows.size > 0 && config.view === 'table' ? (
-				<ChosenBar database={database} rows={visible} />
-			) : (
-				<FilterChips config={config} change={change} openFilter={database.openFilter} setOpenFilter={database.setOpenFilter} />
-			)}
+			<FilterChips config={config} change={change} openFilter={database.openFilter} setOpenFilter={database.setOpenFilter} />
+			{picked && <ChosenBar database={database} rows={visible} />}
 			{database.peek && rows && <DatabasePeek database={database} rows={visible} slug={database.peek} />}
 			{problem ? (
 				<p className="db-note is-error">{problem}</p>
@@ -1123,80 +1120,6 @@ function NewButton({ config, change, host, add }: { config: DatabaseConfig; chan
 					</DropdownMenuItem>
 				</DropdownMenuContent>
 			</DropdownMenu>
-		</div>
-	);
-}
-
-/**
- * The rows chosen by their boxes (as Notion's): how many; a value set in all of them (a choice, a box, today, or
- * emptied); copied as a spreadsheet's rows; deleted (asked once); let go of.
- */
-function ChosenBar({ database, rows }: { database: Database; rows: Row[] }) {
-	const { config, chosenRows, host } = database;
-	const chosen = rows.filter((row) => chosenRows.has(row.slug));
-	const columns = config.columns.filter((column) => !column.hidden);
-	const today = new Date();
-	const day = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-	const copy = () => {
-		const text = tableText([[TITLE, ...columns.map((column) => column.name)], ...chosen.map((row) => [copiedText(row, TITLE), ...columns.map((column) => copiedText(row, column))])]);
-		void navigator.clipboard.writeText(text).then(
-			() => host.toast(t('已复制 {count} 行', { count: chosen.length })),
-			() => host.toast(t('没能复制'), true),
-		);
-	};
-	return (
-		<div className="db-chosen" data-database-chosen>
-			<span className="db-chosen-count">{t('已选 {count} 行', { count: chosen.length })}</span>
-			<DropdownMenu>
-				<DropdownMenuTrigger asChild>
-					<button type="button" className="db-icon-button is-wide" data-database-chosen-edit>
-						<PencilLine aria-hidden />
-						{t('编辑属性')}
-					</button>
-				</DropdownMenuTrigger>
-				<DropdownMenuContent align="start" className="db-dropdown w-56" onCloseAutoFocus={keepFocus}>
-					{columns.length === 0 && <DropdownMenuItem disabled>{t('还没有属性')}</DropdownMenuItem>}
-					{columns.map((column) => (
-						<DropdownMenuSub key={column.name}>
-							<DropdownMenuSubTrigger data-database-chosen-column={column.name}>{column.name}</DropdownMenuSubTrigger>
-							<DropdownMenuSubContent className="db-dropdown">
-								{(column.type === 'select' || column.type === 'multi') &&
-									(column.options ?? []).map((option) => (
-										<DropdownMenuItem key={option} data-database-chosen-value={option} onSelect={() => void database.setChosen(column, column.type === 'multi' ? [option] : option)}>
-											{option}
-										</DropdownMenuItem>
-									))}
-								{column.type === 'checkbox' && (
-									<>
-										<DropdownMenuItem onSelect={() => void database.setChosen(column, true)}>{t('勾上')}</DropdownMenuItem>
-										<DropdownMenuItem onSelect={() => void database.setChosen(column, false)}>{t('取消勾选')}</DropdownMenuItem>
-									</>
-								)}
-								{column.type === 'date' && <DropdownMenuItem onSelect={() => void database.setChosen(column, day)}>{t('今天')}</DropdownMenuItem>}
-								{column.type !== 'checkbox' && (
-									<>
-										{(((column.type === 'select' || column.type === 'multi') && (column.options ?? []).length > 0) || column.type === 'date') && <DropdownMenuSeparator />}
-										<DropdownMenuItem data-database-chosen-empty={column.name} onSelect={() => void database.setChosen(column, null)}>
-											{t('清空')}
-										</DropdownMenuItem>
-									</>
-								)}
-							</DropdownMenuSubContent>
-						</DropdownMenuSub>
-					))}
-				</DropdownMenuContent>
-			</DropdownMenu>
-			<button type="button" className="db-icon-button is-wide" onClick={copy} data-database-chosen-copy>
-				<Copy aria-hidden />
-				{t('复制')}
-			</button>
-			<button type="button" className="db-icon-button is-wide is-danger" onClick={() => void database.removeChosen()} data-database-chosen-delete>
-				<Trash2 aria-hidden />
-				{t('删除')}
-			</button>
-			<button type="button" className="db-icon-button" aria-label={t('取消选择')} onClick={() => database.letRowsGo()} data-database-chosen-close>
-				<X aria-hidden />
-			</button>
 		</div>
 	);
 }
