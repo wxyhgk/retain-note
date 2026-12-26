@@ -62,7 +62,7 @@ test('a warm page recovers its text selection, independently of the other page',
 	await expect(editor(page)).toContainText('乙页正文。');
 	await expect(saveStatus(page)).toHaveText('已载入');
 	await caretAfter(page, '乙页正文。');
-	await page.locator('.page-strip .strip-page', { hasText: '甲页' }).click();
+	await page.locator('#article-list .page-row', { hasText: '甲页' }).click();
 	await expect(editor(page)).toContainText('甲页正文。');
 	await expect(saveStatus(page)).toHaveText('已载入');
 	await editor(page).focus();

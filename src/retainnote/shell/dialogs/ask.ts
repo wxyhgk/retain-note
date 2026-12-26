@@ -172,15 +172,15 @@ export function createQuickFind(host: QuickFindHost) {
 	}
 
 	return {
-		/** ⌘K: finds an article or a file of the drive; open already, its words selected to be typed over. */
-		open(): void {
+		/** ⌘K: finds an article or a file of the drive; open already, its words selected to be typed over. `newTab`: the page found opens in a tab of its own. */
+		open(newTab = false): void {
 			const field = document.querySelector<HTMLInputElement>('#quick-find-dialog #quick-find-input');
 			if (field && !givenUp) {
 				field.select();
 				return;
 			}
 			givenUp?.();
-			openDialog('finder', { round: ++round, host, mode: 'find' });
+			openDialog('finder', { round: ++round, host: newTab ? { ...host, open: host.openInNewTab } : host, mode: 'find' });
 		},
 		/**
 		 * 移到…: asks where these pages go, by a page's title (each shown with its path): that page's folder name, `''`

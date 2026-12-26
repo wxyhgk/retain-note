@@ -598,10 +598,11 @@ test('the row peek has Notion-style view controls, center mode, default mode and
 	await p.locator('[data-database-peek-default="page"]').click();
 	await expect.poll(() => page(DB)).toContain('"openAs": "page"');
 	await peek.locator('[data-database-peek-view-trigger]').click();
-	const popupPromise = p.waitForEvent('popup');
-	await p.locator('[data-database-peek-new-tab]').click({ force: true });
-	const popup = await popupPromise;
-	await expect(popup).toHaveURL(/article=db-row-a/u);
+	const tabs = await p.locator('.strip-page').count();
+	await p.locator('[data-database-peek-new-tab]').click();
+	await expect(p).toHaveURL(/article=db-row-a/u);
+	await expect(peek).toHaveCount(0);
+	if (tabs) await expect(p.locator('.strip-page')).toHaveCount(tabs + 1);
 });
 
 test('a long row beside the table, in its editor: its formulas drawn, its picture from its own folder, as wide as written; its whole page opened with what was written', async ({ page: p }) => {
@@ -798,6 +799,8 @@ test('pages dragged into a database, as Notion’s: a page’s line by its handl
 });
 
 test('several page lines selected (from the margin), dragged in together by the handle of one', async ({ page: p }) => {
+	// Room for a margin: at the usual width it is under the sidebar.
+	await p.setViewportSize({ width: 1800, height: 1000 });
 	row('db-row-a', 'TS1', '', 10);
 	row('db-row-b', '甲页', '', 0, null);
 	row('db-row-c', '乙页', '', 0, null);
@@ -854,6 +857,8 @@ test('several pages chosen in the tree (⌘-click), dragged in together: under t
 });
 
 test('blocks selected, dragged from one of them (not its handle), as Notion’s: all go', async ({ page: p }) => {
+	// Room for a margin: at the usual width it is under the sidebar.
+	await p.setViewportSize({ width: 1800, height: 1000 });
 	row('db-row-a', 'TS1', '', 10);
 	row('db-row-b', '甲页', '', 0, null);
 	row('db-row-c', '乙页', '', 0, null);
@@ -961,4 +966,28 @@ test('an AI’s set_row_props and edit_database (the retainnote command, from ou
 	} finally {
 		rmSync(notes, { recursive: true, force: true });
 	}
+});
+
+test('a link in a row’s peek back to the database open closes the peek; a row deleted on disk while in its peek leaves the table', async ({ page: p }) => {
+	writeArticle('db-row-a', '---\ntitle: TS1\npubDate: 2026-10-01\ndraft: true\nparent: db-table\norder: 10\n---\n\n回到 [数据表](/blog/db-table/) 看看。\n');
+	row('db-row-b', 'IM1', '', 20);
+	database({ columns: [], view: 'table' });
+	await p.goto('/retainnote?article=db-table');
+	const rows = editor(p).locator('.database-row');
+	await expect(rows).toHaveCount(2);
+	const open = async () => {
+		await editor(p).locator('[data-row="db-row-a"]').hover();
+		await editor(p).locator('[data-row="db-row-a"] [data-database-open]').click();
+	};
+	const peek = p.locator('.db-peek');
+	await open();
+	await peek.locator('.ProseMirror a[href]', { hasText: '数据表' }).click();
+	await expect(peek).toHaveCount(0);
+	await expect(p).toHaveURL(/article=db-table/u);
+	await open();
+	await expect(peek.locator('.ProseMirror')).toContainText('看看');
+	removeArticle('db-row-a');
+	await p.evaluate(() => window.dispatchEvent(new CustomEvent('retainnote:database-rows', { detail: 'db-table' })));
+	await expect(peek).toHaveCount(0);
+	await expect(rows).toHaveCount(1);
 });

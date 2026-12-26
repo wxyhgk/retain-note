@@ -33,6 +33,8 @@ export type SideArticleParts = {
 	mainShown(): ArticlePayload | null;
 	/** The article opened in the middle, in place of the one there. */
 	openMain(slug: string): Promise<void>;
+	/** As openMain, in a tab of its own; whether it is shown. */
+	openInNewTab(slug: string): Promise<boolean>;
 	/** The plugins told which article is being drawn (`retainnote/article-showing`). */
 	showing(slug: string): void;
 	/** The pages right under this one's page (its parent's children, in tree order): the default list the column's ^v steps through. */
@@ -178,13 +180,10 @@ export function createSideArticle(parts: SideArticleParts) {
 		if (parts.mainSlug() === mine) close();
 	}
 
-	/** Opened in a window of its own (a new tab in the browser form). */
-	function openNewWindow(): void {
+	/** Opened in the middle in a tab of its own (the page there stays in its tab), the column closed. */
+	async function openTab(): Promise<void> {
 		const mine = slug;
-		if (!mine) return;
-		const tab = window.open('about:blank', '_blank');
-		if (!tab) return;
-		tab.location.href = `/retainnote?article=${encodeURIComponent(mine)}`;
+		if (mine && (await parts.openInNewTab(mine))) close();
 	}
 
 	function closeModeMenu(): void {
@@ -268,7 +267,7 @@ export function createSideArticle(parts: SideArticleParts) {
 			menuItem(t('居中预览'), CENTER_ICON, () => setMode('center'), 'center'),
 			element('div', 'side-peek-mode-separator'),
 			menuItem(t('整页打开 (⌘↩)'), EXPAND_ICON, () => void expand()),
-			menuItem(t('新窗口打开'), NEW_WINDOW_ICON, () => openNewWindow()),
+			menuItem(t('在新标签页打开'), NEW_WINDOW_ICON, () => void openTab()),
 		);
 		bar.append(modeMenu);
 		document.addEventListener('pointerdown', (event) => {

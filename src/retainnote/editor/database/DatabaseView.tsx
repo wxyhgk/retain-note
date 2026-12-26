@@ -75,6 +75,8 @@ export type DatabaseHost = {
 	moveRow(row: string, place: { before?: string; after?: string }): Promise<void>;
 	changeColumns(change: DatabaseColumnsChange): Promise<void>;
 	open(slug: string): void;
+	/** 新标签: a row's page in a tab of its own, the page open staying in its. */
+	openInNewTab(slug: string): void;
 	/** A row's page's text (after its properties), to be shown beside the table. */
 	rowBody(slug: string): Promise<string>;
 	/** Where a file a row's text names (`./img/a.png`) is fetched from. */
@@ -83,7 +85,7 @@ export type DatabaseHost = {
 	 * A row's text written beside the table (as in Notion's side peek): an editor of its page put `into` the peek, saved as
 	 * it is typed; `leave` once the peek closes or goes to another row (what is typed saved first). None: read only.
 	 */
-	writeRow?: { show(into: HTMLElement, slug: string): Promise<void>; leave(): Promise<void> };
+	writeRow?: { show(into: HTMLElement, slug: string, close: () => void): Promise<void>; leave(): Promise<void> };
 	templates(): Promise<Array<{ id: string; name: string }>>;
 	toast(message: string, error?: boolean): void;
 	/** The AI columns' (server/articles/ai-columns.mjs): their cells filled by the cheap model on the server. None: not here. */

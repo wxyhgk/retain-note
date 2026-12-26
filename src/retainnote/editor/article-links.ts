@@ -32,6 +32,8 @@ export type ArticleLinkHost = {
 	pickArticle(): Promise<{ title: string; href: string } | null>;
 	/** Opens an article of the blog in the RetainNote; at one of its headings, by the blog's id for it (`#…` of a link). */
 	openArticle(slug: string, heading?: string): void;
+	/** 在新标签页打开 (⌘-click): the page open stays in its own tab. */
+	openInNewTab?(slug: string, heading?: string): void;
 	/** A link to an article right-clicked: what can be done with it (打开, 在旁边打开), at the pointer. */
 	linkMenu?(slug: string, heading: string, at: { x: number; y: number }): void;
 	/** A glance at an article, for a link to it pointed at (link-preview.ts): its title, its first words or a heading's. */
@@ -245,6 +247,13 @@ export function articleLinkPlugins(host: ArticleLinkHost): MilkdownPlugin[] {
 							host.linkMenu(slug, linkedHeading(href), { x: event.clientX, y: event.clientY });
 							return true;
 						},
+						// Read only (在旁边打开), the browser follows a link by itself: the window went to the page's address. Where it
+						// leads is opened by handleClick alone, before this.
+						click(view, event) {
+							const href = (event.target as Element | null)?.closest?.('a[href]')?.getAttribute('href') ?? '';
+							if (!view.editable && (ARTICLE_ADDRESS.test(href) || /^(?:https?:|mailto:)/iu.test(href))) event.preventDefault();
+							return false;
+						},
 					},
 					handleClick(_view, _pos, event) {
 						// A link opens with a click, as in Notion: a page here, a web address in the browser (RetainNote.app gives
@@ -257,7 +266,8 @@ export function articleLinkPlugins(host: ArticleLinkHost): MilkdownPlugin[] {
 						if (slug) {
 							event.preventDefault();
 							const heading = linkedHeading(href);
-							if (heading) host.openArticle(slug, heading);
+							if ((event.metaKey || event.ctrlKey) && host.openInNewTab) host.openInNewTab(slug, heading || undefined);
+							else if (heading) host.openArticle(slug, heading);
 							else host.openArticle(slug);
 							return true;
 						}

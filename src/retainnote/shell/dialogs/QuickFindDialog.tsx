@@ -19,6 +19,8 @@ export type QuickFindHost = {
 	articles(): ArticleSummary[];
 	/** Opens an article; `text` is what was searched for, to show where it is. */
 	open(slug: string, text?: string): void;
+	/** `open`, in a tab of its own (the tab strip's ＋). */
+	openInNewTab(slug: string, text?: string): void;
 	/** 在旁边打开 (⌘↵): an article in the column beside the article open. */
 	openBeside?(slug: string, list?: string[]): void;
 	/** Shows a file of the drive (资料库) that was found. */

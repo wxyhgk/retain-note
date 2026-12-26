@@ -63,7 +63,7 @@ props: { "下一步": "${i % 2 ? '整理' : '评审'}", "负责人": "${i % 2 ? 
 	await group.getByRole('button', { name: '移除空分组' }).click();
 	await expect(pages).toHaveAttribute('aria-pressed', 'true');
 	await expect(grid).toBeVisible();
-	await page.locator('#open-search').click();
+	await page.locator('.strip-add').click();
 	await page.locator('#quick-find-input').fill(rows[0]!);
 	await page.locator('#quick-find-dialog .quick-find-item').filter({ hasText: rows[0] }).first().click();
 	await expect(heading).toHaveValue(rows[0]!);
@@ -132,4 +132,54 @@ props: { "下一步": "${i % 2 ? '整理' : '评审'}", "负责人": "${i % 2 ? 
 	await page.getByRole('menuitem', { name: '关闭右侧标签页' }).click();
 	await expect(grid).toBeVisible();
 	await expect(tabs).toHaveCount(1);
+});
+
+test('点页面在当前标签里打开，另要的才开新标签', async ({ page }) => {
+	resetFixture();
+	rows.slice(0, 4).forEach((title, i) => writeArticle(rowId(i), `---\ntitle: ${title}\ndescription: ""\npubDate: 2026-12-26\ndraft: true\n---\n\n${i === 0 ? `见 [${rows[1]}](/blog/${rowId(1)}/) 一页` : `记录 ${i}`}\n`));
+	await page.setViewportSize({ width: 1500, height: 900 });
+	await page.goto('/retainnote?article=' + rowId(0));
+	const heading = page.locator('#article-title-input');
+	const tabs = page.locator('.page-strip .strip-page');
+	const inTree = (i: number) => page.locator(`#article-list .page-item[data-slug="${rowId(i)}"] .page-row`);
+	await expect(heading).toHaveValue(rows[0]!);
+	await expect(tabs).toHaveText([rows[0]!]);
+
+	// From the tree, ‹ and ⌘K: the same tab.
+	await inTree(2).click();
+	await expect(heading).toHaveValue(rows[2]!);
+	await expect(tabs).toHaveText([rows[2]!]);
+	await inTree(0).click();
+	await expect(heading).toHaveValue(rows[0]!);
+	await expect(tabs).toHaveText([rows[0]!]);
+
+	// A link: here, and with ⌘ in a tab of its own.
+	const link = page.locator('#crepe-editor a', { hasText: rows[1]! });
+	await link.click({ modifiers: ['ControlOrMeta'] });
+	await expect(heading).toHaveValue(rows[1]!);
+	await expect(tabs).toHaveText([rows[0]!, rows[1]!]);
+	// In the second tab the first stays as it is; a page that has a tab is gone to there.
+	await inTree(3).click();
+	await expect(tabs).toHaveText([rows[0]!, rows[3]!]);
+	await inTree(0).click();
+	await expect(heading).toHaveValue(rows[0]!);
+	await expect(tabs).toHaveText([rows[0]!, rows[3]!]);
+
+	// The tree's menu and the middle button.
+	await inTree(1).click({ button: 'right' });
+	await page.getByRole('menuitem', { name: '在新标签页打开' }).click();
+	await expect(heading).toHaveValue(rows[1]!);
+	await expect(tabs).toHaveCount(3);
+	await inTree(2).click({ button: 'middle' });
+	await expect(heading).toHaveValue(rows[2]!);
+	await expect(tabs).toHaveCount(4);
+
+	// A pinned tab keeps its page.
+	await tabs.filter({ hasText: rows[2]! }).click({ button: 'right' });
+	await page.getByRole('menuitem', { name: '固定标签页', exact: true }).click();
+	await tabs.filter({ hasText: rows[1]! }).locator('..').locator('.strip-close').click();
+	await inTree(1).click();
+	await expect(heading).toHaveValue(rows[1]!);
+	await expect(tabs.filter({ hasText: rows[2]! })).toHaveCount(1);
+	await expect(tabs).toHaveCount(4);
 });
