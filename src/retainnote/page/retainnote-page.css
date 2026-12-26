@@ -96,6 +96,11 @@ html.is-electron-mac :is(
 /* 写点什么… only on the line being written (the note has the keys), or on an empty note's one line: not left standing
    under a note only read. */
 .crepe-host .milkdown .ProseMirror:not(.ProseMirror-focused) > .crepe-placeholder:not(:only-child)::before { content: none; }
+/* What an empty block is (editor/empty-words.ts): over Crepe's own words, and shown whether the caret is there or not;
+   not on a page only read. */
+.crepe-host .milkdown .ProseMirror[contenteditable='true'] .pm-empty-word::before { position: absolute; height: 0; color: rgb(var(--gray)); opacity: 0.6; content: attr(data-word); pointer-events: none; }
+.crepe-host .milkdown .ProseMirror .crepe-placeholder::before { color: rgb(var(--gray)); opacity: 0.6; }
+.side-article-editor .milkdown .ProseMirror .pm-empty-word::before { content: none !important; }
 /* A passage quoted from RetainPDF (editor/retainpdf-source.ts): the note's own paragraphs; where it is, RetainPDF's mark
    and the book and page, small, in the top right corner of the first (floated: its first line goes round it). */
 .retainpdf-source { float: right; display: inline-flex; max-width: 45%; height: 22px; align-items: center; gap: 4px; margin: 0.15em 0 0 10px; padding: 0 6px 0 4px; border-radius: var(--retainnote-radius-sm); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); line-height: 1; opacity: 0.8; cursor: default; transition: opacity var(--retainnote-dur-fast), background var(--retainnote-dur-fast); }

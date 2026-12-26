@@ -11,6 +11,7 @@ import { undoPlugins } from './undo';
 import { languages as codeMirrorLanguages } from '@codemirror/language-data';
 import { codeIndentByContent } from './code-indent';
 import { CODE_THEME, codeTheme } from './code-theme.ts';
+import { emptyWords } from './empty-words.ts';
 import { codeWrapPlugin, codeWrapToggle } from './code-wrap';
 import 'katex/contrib/mhchem';
 import { blockwiseMarkdown } from './blockwise-markdown';
@@ -252,6 +253,8 @@ export function createNoteCrepe({ root, opening, scroller, images, renderPreview
 	crepe.editor.use(tocPlugins);
 	// A task checked springs, a table's column snaps to as wide as the next (ArcMD's touches: touches.ts).
 	crepe.editor.use(touchPlugins());
+	// What an empty heading, to-do or quote says it is (empty-words.ts).
+	crepe.editor.use(emptyWords);
 	workspace?.extras(crepe);
 	// Last, so Esc and the other keys go to what is open first.
 	crepe.editor.use(blockKeyPlugins(workspace?.keys));

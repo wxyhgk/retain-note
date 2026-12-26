@@ -11,6 +11,11 @@
 - **代码**：`third_party/milkdown`（Crepe 自带的输入规则）、`packages/editor-kit/blocks/block-keys.ts`（`todoInputRule`）、`src/retainnote/editor/block-key-plugins.ts`
 - **测试**：`tests/e2e/typing.spec.ts`、`tests/e2e/editor-input.spec.ts`
 
+### 空的块写着自己是什么
+- **怎么用**：空的标题一直淡淡地写着「标题 2」，空的待办写着「待办」，空的引用写着「引用」，光标走开也还在，一眼看出是忘了写的；空的列表项在光标停在上面时写着「列表」；提示块、折叠块、分栏里的空行写着「输入 / 插入块」（按空格让 AI 写只在页面自己的空行里有用，所以只写在那里）。都只是显示，不写进文件，只读的页面不显示。
+- **代码**：`src/retainnote/editor/empty-words.ts`（`emptyWords`）；页面空行的那句是 Crepe 的 Placeholder
+- **测试**：`tests/e2e/editor-notion.spec.ts`
+
 ### 中文输入法下的快捷输入
 - **怎么用**：不用切英文：行首打 `》` 是引用，`【】` 是待办，`···`（反引号那个键）加空格是代码块，`、` 打开斜杠菜单，`【【` 是链接到页面。
 - **代码**：`src/retainnote/editor/typing-rules.ts`（`fullWidthRules`）、`src/retainnote/editor/slash-search.ts`（`SLASH_TRIGGERS`）

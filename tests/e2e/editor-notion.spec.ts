@@ -89,3 +89,42 @@ test('code is 14px in colours that read on the page, light and dark', async ({ p
 	await expect.poll(() => keyword.evaluate((element) => getComputedStyle(element).color)).not.toBe(light);
 	expect(await contrast()).toBeGreaterThan(4.5);
 });
+
+test('an empty heading, to-do or quote says what it is; the words are only shown', async ({ page }) => {
+	await open(page, '开头。\n');
+	const word = (text: string) => editor(page).locator(`.pm-empty-word[data-word="${text}"]`);
+	const shown = (text: string) => word(text).evaluate((element) => getComputedStyle(element, '::before').content);
+	await editor(page).getByText('开头。').click();
+	await page.keyboard.press('End');
+	await page.keyboard.press('Enter');
+	await page.keyboard.type('## ');
+	expect(await shown('标题 2')).toBe('"标题 2"');
+	await page.keyboard.type('路线');
+	await expect(word('标题 2')).toHaveCount(0);
+	for (let i = 0; i < 2; i += 1) await page.keyboard.press('Backspace');
+	await expect(word('标题 2')).toHaveCount(1);
+	await page.keyboard.press('Enter');
+	// Left empty, the heading goes on saying so; an empty line of the page still says how to write there.
+	await expect(word('标题 2')).toHaveCount(1);
+	await expect(editor(page).locator('.crepe-placeholder')).toHaveAttribute('data-placeholder', '按空格让 AI 写，输入 / 插入块');
+	await page.keyboard.type('[] ');
+	expect(await shown('待办')).toBe('"待办"');
+	// ⌫ right after takes the to-do back to what was typed, the caret where it was.
+	await page.keyboard.press('Backspace');
+	await expect(word('待办')).toHaveCount(0);
+	await expect(editor(page).locator('> p').last()).toHaveText('[] ');
+	for (let i = 0; i < 3; i += 1) await page.keyboard.press('Backspace');
+	await page.keyboard.type('- ');
+	expect(await shown('列表')).toBe('"列表"');
+	await page.keyboard.type('一项');
+	await expect(word('列表')).toHaveCount(0);
+	await page.keyboard.press('Enter');
+	await expect(word('列表')).toHaveCount(1);
+	await page.keyboard.press('Enter');
+	await expect(word('列表')).toHaveCount(0);
+	await page.keyboard.type('> ');
+	expect(await shown('引用')).toBe('"引用"');
+	await page.keyboard.type('一句');
+	await expect(word('引用')).toHaveCount(0);
+	expect(await saved(page)).toBe('开头。\n\n##\n\n- 一项\n\n> 一句');
+});
