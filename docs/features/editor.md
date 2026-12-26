@@ -164,6 +164,12 @@
 
 ## 标题、列表、引用、提示块、折叠块、分栏
 
+### 块之间的距离
+- **怎么用**：不用设置。上一段最后一行到下一段第一行 16px，标题下面也是 16px，一、二、三级标题上面 42、36、32px；列表每一项（嵌套的也一样）隔 35px，列表、待办、折叠块的文字都从同一条竖线（缩进 30px）开始；提示块、代码块、表格、分割线上下一样宽。提示块、折叠块、分栏里面用同一套距离。五、六级标题不比四级大。只是样子，不写进文件。
+- **代码**：`src/retainnote/page/retainnote-page.css`（`.crepe-host .milkdown .ProseMirror` 开头的那几条）
+- **依据**：2026-12 在一个公开的 notion.site 页面上量的（段落 24px 行高、块高 40px，列表一项 35px，标题 30 / 24 / 20px）；分享给访客的页面用同一份样式
+- **测试**：`tests/e2e/editor-notion.spec.ts`
+
 ### 标题
 - **怎么用**：`#` 到 `###` 或斜杠菜单；标题里 ⇧↩ 和 ↩ 一样开下一行（标题里不换行）；开头 ⌫ 变回正文。标题有和博客一样的 id，链接能跳到它。
 - **代码**：`src/retainnote/editor/block-key-plugins.ts`、`packages/editor-kit/blocks/block-edges.ts`、`src/retainnote/editor/retainnote-editor.ts`（`withHeadingIds`）
@@ -205,7 +211,7 @@
 - **测试**：`tests/e2e/callouts.spec.ts`、`tests/e2e/blocks.spec.ts`、`tests/e2e/block-menu.spec.ts`、`packages/markdown/test/callouts.test.ts`
 
 ### 折叠块
-- **怎么用**：斜杠菜单「折叠块」，标题在原处打，点三角收起或展开下面的内容；文件里是 `<details>`，标题里有 HTML 或没有标题的也原样写回。
+- **怎么用**：斜杠菜单「折叠块」，标题在原处打，点左边的实心三角收起或展开下面的内容；文件里是 `<details>`，标题里有 HTML 或没有标题的也原样写回。
 - **代码**：`packages/editor-kit/blocks/toggle-block.ts`（`wrapInToggle`）
 - **测试**：`tests/e2e/blocks.spec.ts`、`tests/e2e/block-later.spec.ts`
 

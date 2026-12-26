@@ -175,15 +175,20 @@ html .milkdown .milkdown-table-block .selectedCell::after { background-color: va
 @media (min-width: 721px) {
 	.article-columns:not(.is-split) > .editor-panel { --retainnote-editor-padding: clamp(56px, 20% - 84px, 96px); }
 }
-.crepe-host .milkdown .ProseMirror h1 { font-size: 1.875em; font-weight: 600; line-height: 1.3; margin: 30px 0 0.35em; }
+/* The rhythm, measured on a page Notion publishes (2026-12): 16px between the lines of one paragraph and the next (2 of
+   padding each, 12 of margin), as much under a heading; 36 over a level-2 one, a little more or less over the others. */
+.crepe-host .milkdown .ProseMirror h1 { font-size: 1.875em; font-weight: 600; line-height: 1.3; margin: 38px 0 12px; }
 .crepe-host .milkdown .list-item > .label-wrapper .checked svg { fill: var(--retainnote-task-check); }
 .crepe-host .milkdown .list-item > .label-wrapper:has(.checked) + .children > .content-dom > p {
 	color: rgb(var(--gray));
 	text-decoration: line-through;
 }
-.crepe-host .milkdown .ProseMirror h2 { font-size: 1.5em; font-weight: 600; line-height: 1.3; margin: 26px 0 0.3em; }
-.crepe-host .milkdown .ProseMirror h3 { font-size: 1.25em; font-weight: 600; line-height: 1.3; margin: 22px 0 0.25em; }
-.crepe-host .milkdown .ProseMirror h4 { font-size: 1.125em; font-weight: 600; line-height: 1.3; margin: 18px 0 0.25em; }
+.crepe-host .milkdown .ProseMirror h2 { font-size: 1.5em; font-weight: 600; line-height: 1.3; margin: 32px 0 12px; }
+.crepe-host .milkdown .ProseMirror h3 { font-size: 1.25em; font-weight: 600; line-height: 1.3; margin: 28px 0 12px; }
+.crepe-host .milkdown .ProseMirror h4 { font-size: 1.125em; font-weight: 600; line-height: 1.3; margin: 24px 0 12px; }
+/* Levels 5 and 6 (a file's: the menus go to 3): never larger than the ones over them, as Crepe's own sizes were. */
+.crepe-host .milkdown .ProseMirror :is(h5, h6) { font-size: 1em; font-weight: 600; line-height: 1.5; margin: 20px 0 12px; }
+.crepe-host .milkdown .ProseMirror h6 { color: rgb(var(--gray)); }
 /* Highlight, underline, superscript, subscript, keys (inline-marks.ts): grey, as the rest of the page. */
 .crepe-host .milkdown .ProseMirror mark { padding: 0 2px; border-radius: var(--retainnote-radius-xs); background: rgba(var(--gray), 0.22); color: inherit; }
 .crepe-host .milkdown .ProseMirror u { text-decoration: underline; text-underline-offset: 3px; }
@@ -197,20 +202,39 @@ html .milkdown .milkdown-table-block .selectedCell::after { background-color: va
 .crepe-host .milkdown .ProseMirror h1:first-child,
 .crepe-host .milkdown .ProseMirror h2:first-child,
 .crepe-host .milkdown .ProseMirror h3:first-child,
-.crepe-host .milkdown .ProseMirror h4:first-child,
-.crepe-host .milkdown .ProseMirror > .ProseMirror-widget:first-child + :is(h1, h2, h3, h4) { margin-top: 0.15em; }
+.crepe-host .milkdown .ProseMirror :is(h4, h5, h6):first-child,
+.crepe-host .milkdown .ProseMirror > .ProseMirror-widget:first-child + :is(h1, h2, h3, h4, h5, h6) { margin-top: 0.15em; }
 .crepe-host .milkdown .ProseMirror p { margin: 0; padding: 2px 0; line-height: 1.5; }
 /* Bold is semibold, as Notion's. */
 .crepe-host .milkdown .ProseMirror strong, .crepe-host .milkdown .ProseMirror b { font-weight: 600; }
 /* Italic: Inter's italic for Latin letters; Chinese has none, and is not slanted by force (a slanted 汉字 reads badly). */
 .crepe-host .milkdown .ProseMirror em { font-synthesis-style: none; }
-/* Paragraphs, lists and quotes keep apart as on the blog; inside a list or quote they stay close. */
-.crepe-host .milkdown .ProseMirror > p,
-.crepe-host .milkdown .ProseMirror > ul,
-.crepe-host .milkdown .ProseMirror > ol,
-.crepe-host .milkdown .ProseMirror > blockquote { margin: 0 0 8px; }
-.crepe-host .milkdown .ProseMirror > .milkdown-table-block,
-.crepe-host .milkdown .ProseMirror > .milkdown-code-block { margin: 0.4em 0 1em; }
+/* Blocks keep apart alike on the page and in what holds blocks (a callout, a toggle, a column, a list's item); the lines
+   of a quote stay close. A list's items are 35px apart, the nested ones too, and end a little closer to what follows. */
+.crepe-host .milkdown .ProseMirror > :is(p, blockquote, .toggle-block),
+.crepe-host .milkdown .ProseMirror :is(.callout-body, .toggle-body, .column) > :is(p, blockquote, .toggle-block):not(:last-child) { margin: 0 0 12px; }
+/* A quote's bar stands clear of a list over it. */
+.crepe-host .milkdown .ProseMirror > blockquote:not(:first-child) { margin-top: 12px; }
+.crepe-host .milkdown .ProseMirror .milkdown-list-item-block .content-dom > :is(p, blockquote, .toggle-block):not(:last-child) { margin: 0 0 7px; }
+.crepe-host .milkdown .ProseMirror > :is(ul, ol),
+.crepe-host .milkdown .ProseMirror :is(.callout-body, .toggle-body, .column, .content-dom) > :is(ul, ol):not(:last-child) { margin: 0 0 7px; }
+.crepe-host .milkdown .ProseMirror .milkdown-list-item-block + .milkdown-list-item-block { margin-top: 7px; }
+/* An item's words 30px in, its mark in the middle of its first line. */
+.crepe-host .milkdown .milkdown-list-item-block > .list-item { gap: 6px; }
+.crepe-host .milkdown .milkdown-list-item-block > .list-item > .label-wrapper,
+.crepe-host .milkdown .milkdown-list-item-block > .list-item > .label-wrapper .label { height: 28px; }
+.crepe-host .milkdown .milkdown-list-item-block > .list-item > .label-wrapper .label { padding: 2px 0; }
+.crepe-host .milkdown .milkdown-list-item-block.is-checking > .list-item > .label-wrapper .label.checked::after { top: 8.5px; }
+/* What is not text (code, a table, a callout) keeps the same 16px from the lines round it. */
+.crepe-host .milkdown .ProseMirror :is(.callout, .milkdown-table-block, .milkdown-code-block) { margin: 14px 0; }
+.crepe-host .milkdown .ProseMirror :is(.callout-body, .toggle-body, .column) > :first-child { margin-top: 0; }
+.crepe-host .milkdown .ProseMirror :is(.callout-body, .toggle-body, .column) > :last-child { margin-bottom: 0; }
+/* A toggle: its title and what is in it start where a list's words do; a triangle drawn, not the font's (a speck in Inter). */
+.crepe-host .toggle-head { gap: 4px; }
+.crepe-host .toggle-body { margin-top: 7px; padding-left: 30px; }
+.crepe-host .toggle-summary { line-height: 1.5; }
+.crepe-host .toggle-arrow { position: relative; font-size: 0; }
+.crepe-host .toggle-arrow::before { position: absolute; inset: 0; width: 0; height: 0; margin: auto; border-block: 4.5px solid transparent; border-inline-start: 8px solid rgb(var(--gray-dark)); content: ''; }
 /* Tables as Notion's: smaller text than the body, thin gray lines, close cells. */
 .crepe-host .milkdown .ProseMirror .milkdown-table-block table { font-size: 0.875em; }
 .crepe-host .milkdown .ProseMirror .milkdown-table-block :is(th, td) { padding: 6px 10px; border-color: var(--retainnote-line); vertical-align: top; }
@@ -219,7 +243,10 @@ html .milkdown .milkdown-table-block .selectedCell::after { background-color: va
 /* A column's edge, pointed at: dragged to make it wider or narrower (the fork's table view), in the selection's blue. */
 .crepe-host .milkdown .milkdown-table-block .column-width-handle::after { background: var(--retainnote-select-edge); opacity: 1; }
 .crepe-host .milkdown .ProseMirror blockquote { box-sizing: border-box; padding: 2px 14px 2px 14px; border-left: 3px solid currentColor; }
-.crepe-host .milkdown .ProseMirror hr { border: 0; border-top: 1px solid var(--retainnote-line-strong); }
+/* One line, in the middle of the 13px that can be clicked (Crepe's height and padding), as far from the text over it as under it. */
+.crepe-host .milkdown .ProseMirror hr { margin: -6px 0 6px; border: 0; }
+.crepe-host .milkdown .ProseMirror hr:not(.ProseMirror-selectednode) { background-color: var(--retainnote-line-strong); }
+.crepe-host .milkdown .ProseMirror hr:first-child { margin-top: 0; }
 .crepe-host .milkdown .ProseMirror blockquote::before { content: none; }
 /* Code blocks as Notion's and thought-desk's: a gray ground with round corners, so where one begins and ends is seen;
    all of it is the code's (a click anywhere in it is in it), the language and 复制 laid over its top. The line being
