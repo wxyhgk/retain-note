@@ -6,13 +6,14 @@ import { remotePackage } from '../capabilities/remote-package.mjs';
  * there, a call's context found there by its reference (ai/remote-registry.mjs).
  * @param {{
  *   capabilities: import('../capabilities/registry.mjs').CapabilityRegistry,
+ *   appearanceSettings?: import('../appearance-settings.mjs').AppearanceSettings,
  *   articles: { list(): Promise<any[]>, read(slug: string): Promise<any>, readMacros(slug: string): Promise<any> },
  *   repositories: { list(): Promise<any[]> },
  *   toReview: { touched(slug: string, change: object): Promise<unknown>, undone(slug: string, paths: string[]): Promise<unknown> } | null,
  *   ai: ReturnType<typeof import('../rpc.mjs').rpcClient>,
  * }} main
  */
-export function mainSideMethods({ capabilities, articles, repositories, toReview, ai }) {
+export function mainSideMethods({ capabilities, articles, repositories, toReview, ai, appearanceSettings }) {
 	/** The AI's packages registered here, each by its id: taken away before one is registered again. */
 	const registered = new Map();
 	const run = {
@@ -31,6 +32,7 @@ export function mainSideMethods({ capabilities, articles, repositories, toReview
 		canWrite: () => ai.callWith('context.canWrite', [crossing], { signal }),
 	};
 	return {
+		'appearance.changed': () => appearanceSettings?.refresh(),
 		'capabilities.register': (described) => {
 			registered.get(described.id)?.();
 			registered.set(described.id, capabilities.register(remotePackage(described, run), 'ai-process'));

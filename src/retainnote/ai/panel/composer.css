@@ -744,7 +744,18 @@ html[data-theme='dark'] .ai-dock .oc-button.is-outline { background: transparent
 	font: inherit;
 	line-height: 1.55;
 }
-.ai-excerpt-preview { min-width: 0; }
+/* A centered composer can leave less room than 38vh on the popover's chosen side.
+ * Constrain the document, keeping the header and both actions in view. */
+.ai-excerpt-list:has(> .ai-excerpt-preview) {
+	grid-template-rows: minmax(0, 1fr) auto;
+}
+.ai-excerpt-preview {
+	display: grid;
+	grid-template-rows: auto minmax(0, 1fr);
+	min-width: 0;
+	min-height: 0;
+}
+.ai-excerpt-preview > :is(.ai-excerpt-reading, pre) { min-height: 0; }
 .ai-excerpt-preview header, .ai-excerpt-preview header :is(span, button) {
 	display: flex;
 	align-items: center;

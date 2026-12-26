@@ -132,6 +132,25 @@ test('full page has one header, a shared permissions selection, tool history and
 	await expect(chat.locator('.ai-message').last()).toContainText('运行完了');
 });
 
+test('整页问答在矮窗口中预览长引用时固定操作栏', async ({ page }) => {
+	await page.setViewportSize({ width: 1120, height: 640 });
+	await openRetainNote(page);
+	await page.getByRole('tab', { name: 'AI 问答' }).click();
+	const chat = pane(page);
+	await expect(chat.locator('.ai-mode')).toBeVisible();
+	await chat.getByRole('button', { name: '引用内容', exact: true }).click();
+	const pop = page.locator('.ai-excerpt-list');
+	await pop.getByRole('button', { name: /当前页 · retainnote-fixture/u }).click();
+	const attach = pop.getByRole('button', { name: '仅附在下一条提问' });
+	await expect(attach).toBeEnabled();
+	await expect(attach).toBeInViewport({ ratio: 0.99 });
+	await expect(pop.getByRole('button', { name: '重新选择' })).toBeInViewport({ ratio: 0.99 });
+	await pop.getByRole('button', { name: '查看发送原文' }).click();
+	await expect(attach).toBeInViewport({ ratio: 0.99 });
+	await attach.click();
+	await expect(chat.locator('[data-snapshot]')).toHaveCount(1);
+});
+
 test('提问建议在输入区下方，能查找回答、复制原问题、接着之前的对话', async ({ page, context, browserName }) => {
 	if (browserName === 'chromium') await context.grantPermissions(['clipboard-write', 'clipboard-read']);
 	await page.setViewportSize({ width: 1200, height: 820 });
