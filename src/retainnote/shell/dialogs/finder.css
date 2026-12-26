@@ -24,6 +24,11 @@
 }
 #quick-find-dialog .quick-find-item[data-selected='true'] { background: var(--retainnote-selected); }
 #quick-find-dialog .quick-find-item { cursor: pointer; }
+/* The page above it, after a dash (Notion's search: 标题 — 上级). */
+.quick-find-where::before { content: '—'; margin-right: var(--retainnote-sp-8); }
+.quick-find-filters { scrollbar-width: none; }
+.quick-find-filters::-webkit-scrollbar { display: none; }
+@media (hover: none) { .quick-find-enter { display: none; } .quick-find-when { display: block; } }
 #quick-find-dialog > p:last-child { color: var(--retainnote-muted); line-height: var(--retainnote-lh-text); }
 #quick-find-dialog > p:last-child kbd {
 	display: inline-block;

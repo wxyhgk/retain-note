@@ -214,9 +214,10 @@
 可直接点「命令」，也能在搜索框输入 `>`。再点一次回到文字搜索，保留关键词。点「按意思」或按 Tab 切换语义搜索。搜索期间先列本地标题，部分来源失败时已有结果仍能打开，点「重试」后焦点回到输入框。见 `tests/e2e/ui-system.spec.ts`。
 
 ### ⌘K 搜页面
-- **怎么用**：⌘K（或 ⌘P，或点左栏搜索框）打开搜索：什么都没打时，先列「最近打开」（这台电脑上最近打开过的页面，最新的在前，最多 8 个，不含正开着的和已经删掉的），再列「页面」；打字后先列标题对上的页面（拼音全拼、首字母、打一半都行），再列正文里有这些字的页面（带上那一行），AI 对话也在里面；回车打开。编辑器里选中文字时 ⌘K 是加链接。
-- **代码**：`src/retainnote/shell/dialogs/QuickFindDialog.tsx`、`src/retainnote/shell/dialogs/Finder.tsx`（`group`：分组的小标题）、`src/retainnote/state/recent-pages.ts`（`recentAmong`；页面换了文件夹名时 `renameRecent` 跟着改）、`src/retainnote/common/fuzzy-find.ts`、`src/retainnote/wiring/keys.ts`
-- **测试**：`tests/e2e/navigation.spec.ts`、`tests/e2e/ramet-nav.spec.ts`、`tests/fuzzy-find.test.ts`、`tests/recent-pages.test.ts`
+- **怎么用**：⌘K（或 ⌘P，或点左栏搜索框）打开搜索：什么都没打时，先按打开的日子列这台电脑上最近打开过的页面（今天、昨天、过去 7 天、过去 30 天、更早，最多 20 个，不含正开着的和已经删掉的；没记下时间的旧记录归在「最近打开」），再列「页面」；打字后先列标题对上的页面（拼音全拼、首字母、打一半都行），再列正文里有这些字的页面（带上那一行），AI 对话也在里面；回车打开，⌘↵ 在旁边打开，⌘ 点击（或中键）在新标签页打开。标题后面写上级页面，行尾是打开或编辑的日子，选中的那行换成 ↵。编辑器里选中文字时 ⌘K 是加链接。
+- 输入框下面可以「只搜标题」（不搜正文和文件）、按编辑时间排序、只看今天 / 过去 7 天 / 过去 30 天编辑过的页面，「清除」全部放开；每次打开都从不筛开始。找命令和按意思搜时没有这一行。
+- **代码**：`src/retainnote/shell/dialogs/QuickFindDialog.tsx`、`src/retainnote/shell/dialogs/FindFilters.tsx`（筛选和排序）、`src/retainnote/shell/dialogs/Finder.tsx`（`group`：分组的小标题）、`src/retainnote/common/days.ts`、`src/retainnote/state/recent-pages.ts`（`recentAmong`、`recentTimes`；页面换了文件夹名时 `renameRecent` 跟着改）、`src/retainnote/common/fuzzy-find.ts`、`src/retainnote/wiring/keys.ts`
+- **测试**：`tests/e2e/find-filters.spec.ts`、`tests/e2e/navigation.spec.ts`、`tests/e2e/ramet-nav.spec.ts`、`tests/fuzzy-find.test.ts`、`tests/recent-pages.test.ts`、`tests/days.test.ts`
 
 ### ⌘K 搜附件和资料库里的文字
 - **怎么用**：⌘K 里按文件里面的字找：页面 img/、assets/ 里的 Word、PowerPoint、Excel、PDF、文本文件，和资料库里的文件；选中就打开那一页或资料库里的那个文件。还没读完时会写「结果可能不全」。

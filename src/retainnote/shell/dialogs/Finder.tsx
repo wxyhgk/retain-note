@@ -1,5 +1,6 @@
 import { useRef, type ReactNode } from 'react';
 import { Command as CommandPrimitive } from 'cmdk';
+import { CornerDownLeft } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
@@ -11,9 +12,10 @@ import { SkeletonLines } from '@retainnote/ui/SkeletonLines';
 /**
  * A line of a finder: an icon, a title, a line under it; what was typed marked in both, or where `marks` and
  * `snippetMarks` say ([start, end) in the title, the line under it: a title found by its pinyin, `zb` in 周报). `group`:
- * the heading it is listed under (最近打开), written over the first line of each.
+ * the heading it is listed under (最近打开), written over the first line of each. `when`: a day at the line's end (when it
+ * was opened, or changed: `whenTitle` says which).
  */
-export type FinderRow = { key: string; icon: string; title: string; where?: string; snippet?: string; drive?: boolean; long?: boolean; marks?: Array<[number, number]>; snippetMarks?: Array<[number, number]>; group?: string };
+export type FinderRow = { key: string; icon: string; title: string; where?: string; snippet?: string; drive?: boolean; long?: boolean; marks?: Array<[number, number]>; snippetMarks?: Array<[number, number]>; group?: string; when?: string; whenTitle?: string };
 
 /** `text` with each word of `needle` in it marked, or the ranges given. */
 function Marked({ text, needle, ranges }: { text: string; needle: string; ranges?: Array<[number, number]> }) {
@@ -60,8 +62,10 @@ export function Finder({
 	hint,
 	onClose,
 	aside,
+	filters,
 	onTab,
 	onChooseAside,
+	onChooseNewTab,
 	needle,
 }: {
 	id: string;
@@ -83,10 +87,14 @@ export function Finder({
 	onClose(): void;
 	/** Beside the field, at its end (⌘K's 按意思). */
 	aside?: ReactNode;
+	/** Under the field, over the list (⌘K's 只搜标题, 排序, 日期). */
+	filters?: ReactNode;
 	/** Tab in the field (not Shift+Tab, nor while a word is being put together): this instead of leaving it. */
 	onTab?(): void;
 	/** ⌘↵ on a line: taken another way (⌘K's: a page opened beside the article open). */
 	onChooseAside?(key: string): void;
+	/** A line clicked with ⌘ (Ctrl) held, or with the middle button: opened in a tab of its own, as a link is. */
+	onChooseNewTab?(key: string): void;
 	/** What is marked in the lines found; the words typed unless given ('' marks nothing). */
 	needle?: string;
 }) {
@@ -140,6 +148,7 @@ export function Finder({
 						/>
 						{aside}
 					</div>
+					{filters}
 					<CommandList id={`${id}-results`} aria-busy={busy} className="max-h-[min(55dvh,520px)] p-2">
 						{rows.map((row, at) => [
 							row.group && row.group !== rows[at - 1]?.group && (
@@ -147,11 +156,20 @@ export function Finder({
 									{row.group}
 								</div>
 							),
-							<CommandItem key={row.key} value={row.key} className="quick-find-item items-start gap-2 rounded-md px-2 py-2" onSelect={() => onChoose(row.key)}>
+							<CommandItem key={row.key} value={row.key} className="quick-find-item group/line items-start gap-2 rounded-md px-2 py-2" onSelect={() => onChoose(row.key)}
+								// Before the list's own click, which takes the line the plain way.
+								onClickCapture={(event) => {
+									if (!onChooseNewTab || !(event.metaKey || event.ctrlKey)) return;
+									event.preventDefault();
+									event.stopPropagation();
+									onChooseNewTab(row.key);
+								}}
+								onAuxClick={(event) => event.button === 1 && onChooseNewTab?.(row.key)}
+							>
 								<span className={cn('quick-find-icon w-5 flex-none text-center text-muted-foreground', row.drive && 'is-drive')} title={row.drive ? t('资料库') : undefined}>
 									<GlyphIcon icon={row.icon || '▤'} />
 								</span>
-								<span className="grid min-w-0 gap-0.5 [&_mark]:bg-transparent [&_mark]:font-semibold [&_mark]:text-(--retainnote-focus)">
+								<span className="grid min-w-0 flex-1 gap-0.5 [&_mark]:bg-transparent [&_mark]:font-semibold [&_mark]:text-(--retainnote-focus)">
 									<span className="quick-find-title truncate text-(length:--retainnote-fs-body)">
 										<Marked text={row.title} needle={marked} ranges={marked ? row.marks : undefined} />
 										{row.where && <span className="quick-find-where ml-2 text-(length:--retainnote-fs-caption) text-muted-foreground">{row.where}</span>}
@@ -161,6 +179,11 @@ export function Finder({
 											<Marked text={row.snippet} needle={marked} ranges={marked ? row.snippetMarks : undefined} />
 										</span>
 									)}
+								</span>
+								{/* As Notion's: the day at the end; ↵ in its place on the line ↵ takes. */}
+								<span className="quick-find-end flex h-5 flex-none items-center text-(length:--retainnote-fs-caption) text-muted-foreground tabular-nums">
+									{row.when && <span className="quick-find-when group-data-[selected=true]/line:hidden" title={row.whenTitle}>{row.when}</span>}
+									<CornerDownLeft aria-hidden className="quick-find-enter hidden size-(--retainnote-icon-sm) group-data-[selected=true]/line:block" />
 								</span>
 							</CommandItem>,
 						])}
