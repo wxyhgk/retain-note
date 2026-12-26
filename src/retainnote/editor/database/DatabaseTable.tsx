@@ -695,6 +695,7 @@ export function Cell({ row, column, database }: { row: Row; column: Column; data
 					addOption={(option) => database.addOption(column, option)}
 					renameOption={(from, to) => database.renameOption(column, from, to)}
 					removeOption={(option) => database.removeOption(column, option)}
+					moveOption={(option, target, after) => database.moveOption(column, option, target, after)}
 				/>
 			</Pop>
 		);

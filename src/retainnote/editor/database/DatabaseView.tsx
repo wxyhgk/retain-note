@@ -520,6 +520,15 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 				options: [...(had.options ?? []), option],
 			});
 		},
+		/** A choice put before or after another: the order the picker, the sorting by it and the board's lists have. */
+		moveOption(column: Column, option: string, target: string, after: boolean): void {
+			const had = current(column);
+			const options = had.options ?? [];
+			if (option === target || !options.includes(option) || !options.includes(target)) return;
+			const rest = options.filter((each) => each !== option);
+			rest.splice(rest.indexOf(target) + (after ? 1 : 0), 0, option);
+			replaceColumn(column.name, { ...had, options: rest });
+		},
 		renameOption(column: Column, from: string, to: string): void {
 			const had = current(column);
 			replaceColumn(

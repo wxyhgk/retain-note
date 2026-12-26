@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ListFilter, Plus, Trash2,
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
 import { filterOps, TITLE, type ColumnType, type DatabaseConfig, type Filter, type FilterOp } from '@blog/database/config.ts';
-import { DatePicker, MenuLine, MenuRow, Pop, TYPE_ICONS } from './database-parts';
+import { DatePicker, MenuLine, MenuRow, Pill, Pop, TYPE_ICONS } from './database-parts';
 
 /** Filters and order, as Notion's: the toolbar's buttons, the chips of those in force under it, and what each chip opens. */
 
@@ -358,9 +358,7 @@ function FilterEditor({ config, change, index, close }: Props & { index: number;
 								<span className={cn('db-check is-small', on && 'is-checked')} aria-hidden>
 									{on ? '✓' : ''}
 								</span>
-								<span className="db-pill">
-									<span className="db-pill-text">{option}</span>
-								</span>
+								<Pill>{option}</Pill>
 							</button>
 						);
 					})}
