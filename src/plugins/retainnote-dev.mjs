@@ -58,6 +58,7 @@ import { PluginSettings } from '../retainnote/server/plugin-settings.mjs';
 import { AiSettings } from '../retainnote/server/ai/ai-settings.mjs';
 import { EmbeddingSettings } from '../retainnote/server/semantic/embedding-settings.mjs';
 import { CapabilitySettings } from '../retainnote/server/capabilities/package-settings.mjs';
+import { AgentSkills } from '../retainnote/server/capabilities/skills.mjs';
 import { AppearanceSettings } from '../retainnote/server/appearance-settings.mjs';
 import { AuthorPrefs } from '../retainnote/server/author-prefs.mjs';
 import { DevicesHere } from '../retainnote/server/devices-here.mjs';
@@ -265,6 +266,8 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 				approve: (request) => approveCapability(request),
 			});
 			// What the AI uses of the rest (ai/assemble.mjs's MainSide): only this, so that it can be asked across processes.
+			const agentSkills = new AgentSkills(resolve(dirname(settingsFile), '.retainnote-skills.json'), capabilities);
+			await agentSkills.load().catch(() => warnAi('未能加载技能库'));
 			const mainSide = {
 				capabilities,
 				programEnv,
@@ -570,6 +573,7 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 				capabilities,
 				capabilityAudit,
 				capabilitySettings,
+				agentSkills,
 				ruleExtensions,
 				desktopReview,
 				toReview,

@@ -8,6 +8,7 @@ import { Switch } from '@retainnote/ui/switch';
 import { listCapabilityPackages, listPlugins, setCapabilityPackageEnabled, setPluginEnabled, type PluginEntry } from '../../api/plugins';
 import { RuleExtensionSettings } from './RuleExtensionSettings';
 import { CapabilityGovernance } from './CapabilityGovernance';
+import { AgentToolsSettings } from './AgentToolsSettings';
 import { ModSettings, type ModsHost } from './ModSettings';
 import { errorText, Status } from './Frame';
 import { Fold, StateLine } from './settings-parts';
@@ -86,6 +87,12 @@ export function PluginSettings({ host }: { host: PluginsHost }) {
 
 	return (
 		<>
+			<Fold id="agent-skills" label={t('技能 · Skills')} cards={['agent-skills']}>
+				<AgentToolsSettings mode="skills" revision={capabilitiesRevision} onChange={() => setCapabilitiesRevision(now => now + 1)} />
+			</Fold>
+			<Fold id="agent-mcp" label={t('MCP · 虚拟文件树')} cards={['agent-mcp']}>
+				<AgentToolsSettings mode="mcp" revision={capabilitiesRevision} />
+			</Fold>
 			<ul id="plugins-list" className="grid divide-y divide-border overflow-hidden rounded-lg border border-border bg-(--retainnote-card)">
 				{plugins?.map((plugin) => {
 					const inRetainNote = plugin.entries.includes('retainnote.ts') || plugin.entries.includes('server.mjs');
@@ -130,7 +137,7 @@ export function PluginSettings({ host }: { host: PluginsHost }) {
 			{host.mods && <ModSettings host={host.mods} />}
 			{/* What only some need: the AI's capability packages, the CSV rules an AI proposed, grants and their audit. */}
 			<Fold id="plugins-advanced" cards={['capability-packages', 'rule-extensions', 'capabilities']}>
-				<CapabilitySettings revision={capabilitiesRevision} />
+				<CapabilitySettings revision={capabilitiesRevision} onChange={() => setCapabilitiesRevision(now => now + 1)} />
 				<RuleExtensionSettings revision={capabilitiesRevision} />
 				<CapabilityGovernance revision={capabilitiesRevision} />
 			</Fold>
@@ -138,7 +145,7 @@ export function PluginSettings({ host }: { host: PluginsHost }) {
 	);
 }
 
-function CapabilitySettings({ revision }: { revision: number }) {
+function CapabilitySettings({ revision, onChange }: { revision: number; onChange(): void }) {
 	const [listed, setListed] = useState<Awaited<ReturnType<typeof listCapabilityPackages>> | null>(null);
 	const [busy, setBusy] = useState(false);
 	const [status, setStatus] = useState({ text: '', error: false });
@@ -157,6 +164,7 @@ function CapabilitySettings({ revision }: { revision: number }) {
 		setStatus({ text: '', error: false });
 		try {
 			setListed(await setCapabilityPackageEnabled(id, enabled));
+			onChange();
 		} catch (error) {
 			setStatus({ text: errorText(error, t('没能改成')), error: true });
 		} finally {

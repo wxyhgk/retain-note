@@ -170,6 +170,8 @@ export function settingsCards(): SettingsCardEntry[] {
 		{ id: 'notion', page: 'connect', label: 'Notion', icon: Table2, words: t('notion 连接 集成 导入 发送 同步 密钥 key 连接器') },
 
 		{ id: 'plugins', page: 'plugins', label: t('插件'), icon: Puzzle, words: t('plugins 插件 块 计算 分子 扩展 开关'), point: false },
+		{ id: 'agent-skills', page: 'plugins', label: t('技能 · Skills'), icon: Blocks, words: t('skill.md 导入 技能 AI 指令') },
+		{ id: 'agent-mcp', page: 'plugins', label: t('MCP · 虚拟文件树'), icon: Plug, words: t('MCP 控制树 工具 转发 连接 AI') },
 		{ id: 'capability-packages', page: 'plugins', label: t('AI 能力包'), icon: Package, words: t('capability package 能力 包 高级') },
 		{ id: 'rule-extensions', page: 'plugins', label: t('CSV 规则扩展'), icon: Blocks, words: t('csv rule 规则 扩展 预检 高级') },
 		{ id: 'capabilities', page: 'plugins', label: t('能力授权与审计'), icon: ShieldCheck, words: t('capability grant audit 授权 审计 限时 高级') },

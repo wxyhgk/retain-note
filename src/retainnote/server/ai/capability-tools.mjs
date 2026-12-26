@@ -33,7 +33,7 @@ export function capabilityTools(registry, { context, readOnly, requestApproval }
 		{
 			name: LIST,
 			label: t('查看可用能力'),
-			description: 'List a RetainNote directory or inspect an exact control path. Start at /settings for application settings. Omit path to list other operations, or pass an exact operation ID.',
+			description: 'List a RetainNote directory or inspect an exact control path. Start at /settings for application settings or /skills for a requested skill. Omit path to list other operations, or pass an exact operation ID.',
 			parameters: { type: 'object', properties: { path: pathParameter, id: { type: 'string', description: 'Operation ID, e.g. settings.read. Omit to list operations without state paths.' } }, additionalProperties: false },
 			async execute(_call, { id, path }) {
 				const current = await allowed();

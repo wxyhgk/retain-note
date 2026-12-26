@@ -118,7 +118,7 @@ export const DEEPSEEK = 'deepseek-harness';
 export const OPENCODE = 'opencode';
 
 /**
- * @typedef {{ id: string, name: string, acp: string, install?: string, service?: 'pi' | 'claude' | 'native', supportsMcpServers?: boolean, shellSandbox?: boolean }} Agent
+ * @typedef {{ id: string, name: string, acp: string, install?: string, service?: 'pi' | 'claude' | 'native', supportsMcpServers?: boolean, mcpDisabled?: boolean, shellSandbox?: boolean }} Agent
  */
 
 export class AgentSettings {
@@ -142,6 +142,7 @@ export class AgentSettings {
 	async config(used = () => []) {
 		const saved = (await readSettings(this.settingsFile)).agents ?? {};
 		const added = (Array.isArray(saved.list) ? saved.list : []).filter((agent) => valid(agent) && !AGENT_PRESETS.some((preset) => preset.id === agent.id));
+		const disabled = new Set(Array.isArray(saved.mcpDisabled) ? saved.mcpDisabled : []);
 		const list = this.#standIns([...AGENT_PRESETS, ...added.map((agent) => {
 			const distribution = customAgentDistribution(agent.distribution);
 			return {
@@ -159,7 +160,7 @@ export class AgentSettings {
 				...(agent.description ? { description: agent.description } : {}),
 				...(agent.repository ? { repository: agent.repository } : {}),
 			};
-		})]);
+		})]).map((agent) => disabled.has(agent.id) ? { ...agent, mcpDisabled: true } : agent);
 		const testing = ownEnv('AGENTS_ON', this.env) ? ownEnv('AGENTS_ON', this.env).split(',').map((id) => id.trim()) : null;
 		const selectable = list.filter((agent) => agent.id !== 'pi');
 		const selected = Array.isArray(saved.on)
@@ -219,6 +220,16 @@ export class AgentSettings {
 			agents: { ...(settings.agents ?? {}), ...(change.on !== undefined ? { on: [...new Set(change.on)] } : {}), ...(change.goOnAfterRestart !== undefined ? { goOnAfterRestart: change.goOnAfterRestart } : {}), ...(change.panelDefault !== undefined ? { panelDefault: change.panelDefault } : {}) },
 		}));
 		return this.shown(used);
+	}
+
+	async setMcpEnabled(id, enabled) {
+		await updateSettings(this.settingsFile, (settings) => {
+			const agents = settings.agents ?? {};
+			const disabled = new Set(Array.isArray(agents.mcpDisabled) ? agents.mcpDisabled : []);
+			if (enabled) disabled.delete(id);
+			else disabled.add(id);
+			return { ...settings, agents: { ...agents, mcpDisabled: [...disabled] } };
+		});
 	}
 
 	/** Register a user-approved Agent Client Protocol command from the ACP catalog. */

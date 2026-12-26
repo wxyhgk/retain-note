@@ -323,7 +323,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		leaveGiven: (_session, call, options, tool) => modsLeave(call, options, tool),
 		mcpServersOf: (_session, agent) => {
 			const { RETAINNOTE_URL: url, RETAINNOTE_NOTES_DIR: notes } = programEnv(null, null);
-			if (!url || !profileOf(agent).supportsMcpServers) return [];
+			if (!url || agent.mcpDisabled || !profileOf(agent).supportsMcpServers) return [];
 			return [{
 				name: 'retainnote', command: process.execPath, args: [resolve(projectRoot, 'bin/retainnote-mcp.mjs')],
 				env: [
