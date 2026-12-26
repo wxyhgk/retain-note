@@ -232,6 +232,7 @@ html[data-theme='dark'] :is(.db, .db-pop) { --db-tone-fill: 36%; }
 .db-pop .db-menu { display: flex; flex-direction: column; max-height: 380px; padding: 4px; overflow-y: auto; }
 .db-pop .db-menu-row { display: flex; flex: none; align-items: center; gap: 8px; width: 100%; height: 30px; padding: 0 8px; border-radius: var(--retainnote-radius-sm); font-size: var(--retainnote-fs-body); text-align: left; transition: background var(--retainnote-dur-fast); }
 .db-pop .db-menu-row:hover, .db-pop .db-menu-row.is-at { background: var(--retainnote-selected); }
+.db-pop .db-menu-row:focus-visible { background: var(--retainnote-selected); outline: none; }
 .db-pop .db-menu-row.is-active { font-weight: 500; }
 .db-pop .db-menu-icon { width: 16px; height: 16px; color: rgb(var(--gray)); }
 .db-pop .db-menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -241,6 +242,26 @@ html[data-theme='dark'] :is(.db, .db-pop) { --db-tone-fill: 36%; }
 .db-pop .db-panel-head { display: flex; flex: none; align-items: center; gap: 4px; min-height: 32px; padding: 0 2px 2px; }
 .db-pop .db-panel-head .db-icon-button { width: 24px; height: 24px; }
 .db-pop .db-panel-title { flex: 1; min-width: 0; overflow: hidden; padding-left: 4px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.db-pop .db-panel { max-height: min(560px, var(--radix-popover-content-available-height, 560px)); }
+.db-pop .db-panel .db-menu .db-field:first-child { margin-top: 0; }
+.db-pop .db-panel > .db-menu { max-height: none; padding: 0; overflow: visible; }
+.db-pop .db-note-text { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.db-pop .db-switch-row { cursor: pointer; }
+/* 布局: a tile for each, the one it is now ringed. */
+.db-pop .db-layouts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 4px 4px 8px; }
+.db-pop .db-layout { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; height: 56px; border-radius: var(--retainnote-radius-md); box-shadow: inset 0 0 0 1px var(--retainnote-line-strong); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); transition: background var(--retainnote-dur-fast); }
+.db-pop .db-layout svg { width: 20px; height: 20px; }
+.db-pop .db-layout:is(:hover, :focus-visible) { background: var(--retainnote-hover); outline: none; }
+.db-pop .db-layout[aria-checked='true'] { box-shadow: inset 0 0 0 2px var(--db-blue-text); color: var(--db-blue-text); font-weight: 500; }
+/* 显示的属性: each its ⋮⋮ and its eye. */
+.db-pop .db-shown-head { display: flex; justify-content: space-between; }
+.db-pop .db-shown-head button { color: var(--db-blue-text); }
+.db-pop .db-shown-head button:hover { text-decoration: underline; }
+.db-pop .db-shown-row { display: flex; flex: none; align-items: center; padding-left: 4px; border-radius: var(--retainnote-radius-sm); }
+.db-pop .db-shown-row.is-drop-before { box-shadow: 0 -2px 0 0 var(--retainnote-select-edge); }
+.db-pop .db-shown-row.is-drop-after { box-shadow: 0 2px 0 0 var(--retainnote-select-edge); }
+.db-pop .db-shown-row .db-menu-row { flex: 1; width: auto; min-width: 0; }
+.db-pop .db-shown-row .db-menu-row[aria-pressed='false'] { color: rgb(var(--gray)); }
 .db-pop .db-menu-line { flex: none; height: 1px; margin: 4px -4px; background: var(--retainnote-line); }
 .db-pop .db-menu-caption { padding: 6px 8px 4px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 .db-pop .db-menu-text { margin: 0; padding: 6px 8px 8px; color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-ui); line-height: 1.55; }

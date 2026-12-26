@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, Copy, Ellipsis, LayoutGrid, Maximize2, Plus, Search, Sparkles, SquareKanban, Table2, Trash2, X } from 'lucide-react';
+import { Check, ChevronDown, Copy, Maximize2, Plus, Search, Sparkles, Table2, Trash2, X } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { AiCellEvent, AiColumnStatus, DatabaseColumnsChange } from '@retainnote/api/client';
@@ -11,18 +11,15 @@ import {
 	DropdownMenuItem,
 	DropdownMenuLabel,
 	DropdownMenuSeparator,
-	DropdownMenuSub,
-	DropdownMenuSubContent,
-	DropdownMenuSubTrigger,
 	DropdownMenuTrigger,
 } from '@retainnote/ui/dropdown-menu';
 import { databaseSnapshot } from './database-snapshot';
 import { ChosenBar } from './DatabaseChosen';
 import { DatabasePeek } from './DatabasePeek';
+import { laidOut, LAYOUT_ICONS, SettingsButton } from './DatabaseSettings';
 import { FilterButton, FilterChips, SortButton } from './database-filters';
 import {
 	calcKinds,
-	CARD_SIZES,
 	freeColumnName,
 	freeViewId,
 	hasOptions,
@@ -134,6 +131,8 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 	const [menuFor, setMenuFor] = useState<string | null>(null);
 	/** The filter whose chip is open (one just added: to be filled in). */
 	const [openFilter, setOpenFilter] = useState<number | null>(null);
+	/** The toolbar's list of columns to filter by, open. */
+	const [pickingFilter, setPickingFilter] = useState(false);
 	// The settings as they are now, for what finishes later (a write answered) not to put back older ones; changed here,
 	// at once (two changes one after another: the second on the first).
 	const now = useRef(config);
@@ -282,6 +281,8 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 		setMenuFor,
 		openFilter,
 		setOpenFilter,
+		pickingFilter,
+		setPickingFilter,
 
 		/** AI 列: a cell as the server is filling it (none: not being filled, nothing failed). */
 		aiCell(row: string, column: string) {
@@ -661,7 +662,7 @@ export function DatabaseView({
 							<Sparkles aria-hidden />
 						</button>
 					)}
-					<FilterButton config={config} change={change} opened={database.setOpenFilter} />
+					<FilterButton config={config} change={change} open={database.pickingFilter} setOpen={database.setPickingFilter} opened={database.setOpenFilter} />
 					<SortButton config={config} change={change} />
 					{search === null ? (
 						<button type="button" className="db-icon-button" aria-label={t('搜索')} data-database-search onClick={() => setSearch('')}>
@@ -670,7 +671,7 @@ export function DatabaseView({
 					) : (
 						<SearchField value={search} set={setSearch} />
 					)}
-					<Settings config={config} change={change} host={host} />
+					<SettingsButton database={database} />
 					<NewButton config={config} change={change} host={host} add={() => void database.addRow()} />
 				</div>
 			</div>
@@ -763,7 +764,6 @@ function freeViewName(views: ViewSettings[], base: string): string {
 	for (let n = 2; ; n += 1) if (!taken.has(`${base} ${n}`)) return `${base} ${n}`;
 }
 
-const LAYOUT_ICONS = { table: Table2, board: SquareKanban, gallery: LayoutGrid } as const;
 const LayoutIcon = ({ type }: { type: ViewType }) => {
 	const Icon = LAYOUT_ICONS[type];
 	return <Icon aria-hidden />;
@@ -868,11 +868,6 @@ function ViewMenu({
 		keep(renamed(typed.current, next) ?? next, shown);
 		close();
 	};
-	const layout = (type: ViewType) => {
-		if (type === config.view) return;
-		const choices = config.columns.filter((column) => column.type === 'select' || column.type === 'checkbox');
-		change({ ...config, view: type, group: type === 'board' ? (config.group ?? choices[0]?.name ?? null) : config.group });
-	};
 	return (
 		<div className="db-menu">
 			<label className="db-column-name">
@@ -896,7 +891,7 @@ function ViewMenu({
 			</label>
 			<div className="db-menu-caption">{t('布局')}</div>
 			{VIEW_TYPES.map((type) => (
-				<MenuRow key={type} icon={LAYOUT_ICONS[type]} active={config.view === type} note={config.view === type ? <Check aria-hidden /> : null} onClick={() => layout(type)} data-database-view-layout={type}>
+				<MenuRow key={type} icon={LAYOUT_ICONS[type]} active={config.view === type} note={config.view === type ? <Check aria-hidden /> : null} onClick={() => change(laidOut(config, type))} data-database-view-layout={type}>
 					{layoutName(type)}
 				</MenuRow>
 			))}
@@ -965,133 +960,6 @@ function TemplateItems({ config, change, templates }: { config: DatabaseConfig; 
 					{template.name}
 				</DropdownMenuCheckboxItem>
 			))}
-		</>
-	);
-}
-
-/** ⋯: which columns are shown, which template a new row is made from, what the board is by. */
-function Settings({ config, change, host }: { config: DatabaseConfig; change(next: DatabaseConfig): void; host: DatabaseHost }) {
-	const [templates, setTemplates] = useState<Array<{ id: string; name: string }>>([]);
-	const groups = config.columns.filter((column) => column.type === 'select' || column.type === 'checkbox');
-	return (
-		<DropdownMenu onOpenChange={(open) => open && void host.templates().then(setTemplates, () => {})}>
-			<DropdownMenuTrigger asChild>
-				<button type="button" className="db-icon-button" aria-label={t('数据库设置')} data-database-settings>
-					<Ellipsis aria-hidden />
-				</button>
-			</DropdownMenuTrigger>
-			<DropdownMenuContent align="end" className="db-dropdown w-60" onCloseAutoFocus={keepFocus}>
-				<DropdownMenuLabel>{t('显示的属性')}</DropdownMenuLabel>
-				{config.columns.length === 0 && <DropdownMenuItem disabled>{t('还没有属性')}</DropdownMenuItem>}
-				{config.columns.map((column) => (
-					<DropdownMenuCheckboxItem
-						key={column.name}
-						checked={!column.hidden}
-						data-database-shown={column.name}
-						onSelect={(event) => event.preventDefault()}
-						onCheckedChange={(shown) => {
-							const { hidden: _, ...rest } = column;
-							change({
-								...config,
-								columns: config.columns.map((each) => (each.name === column.name ? (shown ? rest : { ...rest, hidden: true }) : each)),
-							});
-						}}
-					>
-						{column.name}
-					</DropdownMenuCheckboxItem>
-				))}
-				<DropdownMenuSeparator />
-				{config.view === 'board' && (
-					<DropdownMenuSub>
-						<DropdownMenuSubTrigger>{config.group ? t('分组：{column}', { column: config.group }) : t('分组…')}</DropdownMenuSubTrigger>
-						<DropdownMenuSubContent className="db-dropdown">
-							{groups.length === 0 && <DropdownMenuItem disabled>{t('先加一个单选或勾选属性')}</DropdownMenuItem>}
-							{groups.map((column) => (
-								<DropdownMenuCheckboxItem key={column.name} checked={config.group === column.name} onCheckedChange={() => change({ ...config, group: column.name })}>
-									{column.name}
-								</DropdownMenuCheckboxItem>
-							))}
-						</DropdownMenuSubContent>
-					</DropdownMenuSub>
-				)}
-				{config.view === 'gallery' && <GallerySettings config={config} change={change} />}
-				<DropdownMenuSub>
-					<DropdownMenuSubTrigger data-database-open-as-menu>{config.openAs === 'page' ? t('打开方式：整页') : t('打开方式：侧边预览')}</DropdownMenuSubTrigger>
-					<DropdownMenuSubContent className="db-dropdown">
-						<DropdownMenuCheckboxItem checked={config.openAs === 'peek'} data-database-open-as="peek" onCheckedChange={() => change({ ...config, openAs: 'peek' })}>
-							{t('侧边预览')}
-						</DropdownMenuCheckboxItem>
-						<DropdownMenuCheckboxItem checked={config.openAs === 'page'} data-database-open-as="page" onCheckedChange={() => change({ ...config, openAs: 'page' })}>
-							{t('整页')}
-						</DropdownMenuCheckboxItem>
-					</DropdownMenuSubContent>
-				</DropdownMenuSub>
-				{config.view === 'table' && (
-					<DropdownMenuSub>
-						<DropdownMenuSubTrigger data-database-table-group-menu>{config.tableGroup ? t('分组：{column}', { column: config.tableGroup }) : t('分组…')}</DropdownMenuSubTrigger>
-						<DropdownMenuSubContent className="db-dropdown">
-							<DropdownMenuCheckboxItem checked={config.tableGroup === null} onCheckedChange={() => change({ ...config, tableGroup: null })}>
-								{t('不分组')}
-							</DropdownMenuCheckboxItem>
-							{groups.length === 0 && <DropdownMenuItem disabled>{t('先加一个单选或勾选属性')}</DropdownMenuItem>}
-							{groups.map((column) => (
-								<DropdownMenuCheckboxItem key={column.name} checked={config.tableGroup === column.name} data-database-table-group={column.name} onCheckedChange={() => change({ ...config, tableGroup: column.name })}>
-									{column.name}
-								</DropdownMenuCheckboxItem>
-							))}
-						</DropdownMenuSubContent>
-					</DropdownMenuSub>
-				)}
-				<DropdownMenuSub>
-					<DropdownMenuSubTrigger>{t('新页面用的模板')}</DropdownMenuSubTrigger>
-					<DropdownMenuSubContent className="db-dropdown">
-						<TemplateItems config={config} change={change} templates={templates} />
-					</DropdownMenuSubContent>
-				</DropdownMenuSub>
-			</DropdownMenuContent>
-		</DropdownMenu>
-	);
-}
-
-const CARD_SIZE_NAMES = { small: () => t('小'), medium: () => t('中'), large: () => t('大') } as const;
-
-/** A gallery's: what its cards show at their top (卡片预览), and how big they are (卡片大小). */
-function GallerySettings({ config, change }: { config: DatabaseConfig; change(next: DatabaseConfig): void }) {
-	const urls = config.columns.filter((column) => column.type === 'url');
-	const coverName = config.cover === 'none' ? t('不显示') : config.cover === 'page' ? t('页面里的图') : config.cover.column;
-	return (
-		<>
-			<DropdownMenuSub>
-				<DropdownMenuSubTrigger data-database-cover-menu>{t('卡片预览：{cover}', { cover: coverName })}</DropdownMenuSubTrigger>
-				<DropdownMenuSubContent className="db-dropdown">
-					<DropdownMenuCheckboxItem checked={config.cover === 'page'} data-database-cover="page" onCheckedChange={() => change({ ...config, cover: 'page' })}>
-						{t('页面里的图')}
-					</DropdownMenuCheckboxItem>
-					{urls.map((column) => (
-						<DropdownMenuCheckboxItem
-							key={column.name}
-							checked={typeof config.cover === 'object' && config.cover.column === column.name}
-							data-database-cover={column.name}
-							onCheckedChange={() => change({ ...config, cover: { column: column.name } })}
-						>
-							{column.name}
-						</DropdownMenuCheckboxItem>
-					))}
-					<DropdownMenuCheckboxItem checked={config.cover === 'none'} data-database-cover="none" onCheckedChange={() => change({ ...config, cover: 'none' })}>
-						{t('不显示')}
-					</DropdownMenuCheckboxItem>
-				</DropdownMenuSubContent>
-			</DropdownMenuSub>
-			<DropdownMenuSub>
-				<DropdownMenuSubTrigger data-database-card-size-menu>{t('卡片大小：{size}', { size: CARD_SIZE_NAMES[config.cardSize]() })}</DropdownMenuSubTrigger>
-				<DropdownMenuSubContent className="db-dropdown">
-					{CARD_SIZES.map((size) => (
-						<DropdownMenuCheckboxItem key={size} checked={config.cardSize === size} data-database-card-size={size} onCheckedChange={() => change({ ...config, cardSize: size })}>
-							{CARD_SIZE_NAMES[size]()}
-						</DropdownMenuCheckboxItem>
-					))}
-				</DropdownMenuSubContent>
-			</DropdownMenuSub>
 		</>
 	);
 }

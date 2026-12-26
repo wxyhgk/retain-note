@@ -219,6 +219,7 @@ test('a column renamed, of another kind, a choice renamed, hidden, taken away: t
 
 	// Hidden from ⋯, then taken away from its menu (asked first).
 	await block(p).locator('[data-database-settings]').click();
+	await p.locator('[data-database-shown-menu]').click();
 	await p.locator('[data-database-shown="能量"]').click();
 	await p.keyboard.press('Escape');
 	await expect(block(p).locator('[data-column-head="能量"]')).toHaveCount(0);
@@ -570,6 +571,7 @@ test('a row opened beside the table: its title, its values changed as in the tab
 	await expect(p.locator('#article-title-input')).toHaveValue('RetainNote 测试夹具');
 	// Set to open as a whole page.
 	await block(p).locator('[data-database-settings]').click();
+	await p.locator('[data-database-layout-menu]').click();
 	await p.locator('[data-database-open-as-menu]').click();
 	await p.locator('[data-database-open-as="page"]').click();
 	await p.keyboard.press('Escape');
@@ -651,6 +653,7 @@ test('several views, as Notion’s tabs: a board added beside the table, each it
 
 	// A column hidden in the board: only there.
 	await block(p).locator('[data-database-settings]').click();
+	await p.locator('[data-database-shown-menu]').click();
 	await p.locator('[data-database-shown="能量"]').click();
 	await p.keyboard.press('Escape');
 	await expect.poll(() => settings().views.map((view: { hidden?: string[] }) => view.hidden ?? [])).toEqual([[], ['能量']]);
@@ -703,19 +706,22 @@ test('the gallery, as Notion’s: cards with the page’s picture or a 网址 co
 
 	// The 网址 column's picture instead; then the cards larger; both kept in the view.
 	await block(p).locator('[data-database-settings]').click();
+	await p.locator('[data-database-layout-menu]').click();
 	await p.locator('[data-database-cover-menu]').click();
 	await p.locator('[data-database-cover="图"]').click();
 	await expect(block(p).locator('[data-gallery-card="db-row-a"] .db-gallery-cover img')).toHaveAttribute('src', picture);
-	await expect(p.locator('[data-database-cover-menu]')).toHaveCount(0);
-	await block(p).locator('[data-database-settings]').click();
+	// ←, back among the layout's settings.
+	await p.locator('[data-database-settings-back]').click();
 	await p.locator('[data-database-card-size-menu]').click();
 	await p.locator('[data-database-card-size="large"]').click();
-	await expect(p.locator('[data-database-card-size-menu]')).toHaveCount(0);
+	await p.keyboard.press('Escape');
+	await expect(p.locator('[data-database-settings-page]')).toHaveCount(0);
 	await expect(block(p).locator('[data-database-gallery]')).toHaveClass(/is-large/u);
 	await expect.poll(() => settings().views[1]).toMatchObject({ type: 'gallery', cover: { column: '图' }, cardSize: 'large' });
 
 	// Hidden from the cards, as in the board.
 	await block(p).locator('[data-database-settings]').click();
+	await p.locator('[data-database-shown-menu]').click();
 	await p.locator('[data-database-shown="方法"]').click();
 	await p.keyboard.press('Escape');
 	await expect(block(p).locator('[data-gallery-card="db-row-a"]')).not.toContainText('B3LYP');

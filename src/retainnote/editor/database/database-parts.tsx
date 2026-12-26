@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { ALargeSmall, Calendar, ChevronLeft, ChevronRight, CircleChevronDown, Ellipsis, GripVertical, Hash, Link as LinkIcon, List, Sparkles, SquareCheck, TextAlignStart, Trash2, X, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
@@ -63,6 +63,22 @@ export function Pill({ children, onRemove, tone = typeof children === 'string' ?
 	);
 }
 
+/**
+ * ↑↓ through a menu's rows, as in Notion's menus (from its field too, where they do nothing else): not what is
+ * already taken (the choices' own ↑↓), nor from a `<select>` or several lines of words, nor in one popped up from it.
+ */
+function throughRows(event: KeyboardEvent<HTMLElement>): void {
+	if ((event.key !== 'ArrowDown' && event.key !== 'ArrowUp') || event.defaultPrevented || event.nativeEvent.isComposing) return;
+	const from = event.target as HTMLElement;
+	if (!event.currentTarget.contains(from) || from.matches('select, textarea')) return;
+	const rows = [...event.currentTarget.querySelectorAll<HTMLElement>('button.db-menu-row, button.db-layout')];
+	if (!rows.length) return;
+	event.preventDefault();
+	const at = rows.indexOf(from.closest<HTMLElement>('button')!);
+	const next = event.key === 'ArrowDown' ? (at + 1) % rows.length : at < 0 ? rows.length - 1 : (at - 1 + rows.length) % rows.length;
+	rows[next]!.focus();
+}
+
 /** A popover of the database's (its look: database.css `.db-pop`). */
 export function Pop({
 	trigger,
@@ -88,7 +104,7 @@ export function Pop({
 	return (
 		<Popover open={open} onOpenChange={onOpenChange}>
 			<PopoverTrigger asChild>{trigger}</PopoverTrigger>
-			<PopoverContent align={align} side={side} sideOffset={offset} onCloseAutoFocus={keepFocus} className={cn('db-pop', className)} style={width ? { width } : undefined}>
+			<PopoverContent align={align} side={side} sideOffset={offset} onCloseAutoFocus={keepFocus} onKeyDown={throughRows} className={cn('db-pop', className)} style={width ? { width } : undefined}>
 				{children}
 			</PopoverContent>
 		</Popover>

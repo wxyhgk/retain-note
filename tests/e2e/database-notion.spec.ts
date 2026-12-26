@@ -90,3 +90,45 @@ test('rows chosen: the bar over the head, the rows not moved; a choice added to 
 	await block.locator('[data-database-chosen-close]').click();
 	await expect(block.locator('[data-database-chosen]')).toHaveCount(0);
 });
+
+test('the view’s settings, a panel: laid out another way, a column hidden by its eye, put elsewhere, all on their lines, a filter from it; ↑↓ through it', async ({ page: p }) => {
+	const block = await open(p, { columns: [STATUS, { name: '备注', type: 'text' }], view: 'table' }, [{ 状态: '完成' }, {}, {}]);
+	const panel = p.locator('[data-database-settings-page]');
+	const heads = () => block.locator('[data-column-head]').evaluateAll((each) => each.map((head) => head.getAttribute('data-column-head')));
+	await block.locator('[data-database-settings]').click();
+	await expect(panel).toHaveAttribute('data-database-settings-page', 'main');
+	await expect(panel.locator('[data-database-shown-menu]')).toContainText('2');
+	// 备注 before 状态; then 状态 hidden, there still to be shown again.
+	await panel.locator('[data-database-shown-menu]').click();
+	const shownRow = (name: string) => panel.locator(`[data-database-shown-row="${name}"]`);
+	await shownRow('备注').dragTo(shownRow('状态'), { targetPosition: { x: 40, y: 3 } });
+	await expect.poll(heads).toEqual(['标题', '备注', '状态']);
+	await panel.locator('[data-database-shown="状态"]').click();
+	await expect.poll(heads).toEqual(['标题', '备注']);
+	await panel.locator('[data-database-shown-all="show"]').click();
+	await expect.poll(heads).toEqual(['标题', '备注', '状态']);
+	// ←, then by the keys: ↓ to 布局, ↩.
+	await panel.locator('[data-database-settings-back]').click();
+	await panel.locator('[data-database-layout-menu]').focus();
+	await p.keyboard.press('ArrowDown');
+	await expect(panel.locator('[data-database-shown-menu]')).toBeFocused();
+	await p.keyboard.press('ArrowUp');
+	await p.keyboard.press('Enter');
+	await panel.locator('[data-database-wrap-all]').click();
+	await expect.poll(() => settings().titleWrap).toBe(true);
+	expect(settings().columns.map((column: { wrap?: boolean }) => column.wrap)).toEqual([true, true]);
+	await panel.locator('[data-database-layout="board"]').click();
+	await expect(block.locator('[data-board-list="完成"]')).toBeVisible();
+	// A filter asked for here: the toolbar's list of columns.
+	await panel.locator('[data-database-settings-back]').click();
+	await panel.locator('[data-database-filter-menu]').click();
+	await panel.locator('[data-database-settings-add-filter]').click();
+	await p.locator('[data-database-property="状态"]').click();
+	await p.locator('[data-database-filter-option="完成"]').click();
+	await p.keyboard.press('Escape');
+	await expect(block.locator('[data-board-card]')).toHaveCount(1);
+	// Opened again: at its first page.
+	await block.locator('[data-database-settings]').click();
+	await expect(panel).toHaveAttribute('data-database-settings-page', 'main');
+	await expect(panel.locator('[data-database-filter-menu]')).toContainText('1');
+});

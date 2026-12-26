@@ -69,8 +69,7 @@ function PropertyPicker({ config, pick, caption }: Props & { pick(column: string
 }
 
 /** 筛选 in the toolbar: a column picked, its filter added and opened. */
-export function FilterButton({ config, change, opened }: Props & { opened(index: number): void }) {
-	const [open, setOpen] = useState(false);
+export function FilterButton({ config, change, open, setOpen, opened }: Props & { open: boolean; setOpen(open: boolean): void; opened(index: number): void }) {
 	return (
 		<Pop
 			open={open}
@@ -119,7 +118,7 @@ export function SortButton({ config, change }: Props) {
 }
 
 /** The order: by which columns, which way (the first deciding, the next between those equal by it…). */
-function SortEditor({ config, change }: Props) {
+export function SortEditor({ config, change }: Props) {
 	const [adding, setAdding] = useState(false);
 	const names = [TITLE, ...config.columns.map((column) => column.name)];
 	if (!config.sorts.length || adding) {
@@ -276,7 +275,7 @@ export function FilterChips({
 const filterWidth = (type: ColumnType | 'title') => (type === 'date' ? 280 : 260);
 const filled = (filter: Filter) => filter.op === 'empty' || filter.op === 'not-empty' || filter.op === 'checked' || (Array.isArray(filter.value) ? filter.value.length > 0 : filter.value !== '');
 
-function chipText(config: DatabaseConfig, filter: Filter): string {
+export function chipText(config: DatabaseConfig, filter: Filter): string {
 	const type = typeOf(config, filter.column);
 	if (filter.op === 'checked') return `${filter.column}：${filter.value === 'false' ? t('未勾选') : t('已勾选')}`;
 	if (filter.op === 'empty' || filter.op === 'not-empty') return `${filter.column}：${opName(filter.op, type)}`;
