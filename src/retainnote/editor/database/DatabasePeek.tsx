@@ -36,7 +36,7 @@ export function DatabasePeek({ database, rows, slug }: { database: Database; row
 	useEffect(() => {
 		const into = writing.current;
 		if (!into || !host.writeRow) return;
-		host.writeRow.show(into, slug).catch((error: unknown) => host.toast(error instanceof Error ? error.message : String(error), true));
+		host.writeRow.show(into, slug, () => database.closePeek()).catch((error: unknown) => host.toast(error instanceof Error ? error.message : String(error), true));
 		return () => void host.writeRow?.leave();
 	}, [slug, writes]);
 	useEffect(() => {
@@ -67,31 +67,24 @@ export function DatabasePeek({ database, rows, slug }: { database: Database; row
 		return () => document.removeEventListener('keydown', away);
 	}, []);
 
-	if (!row) return null;
 	const go = (step: number) => {
 		const next = rows[at + step];
 		if (next) database.openRow(next.slug);
 	};
-	const commitTitle = () => title.trim() !== row.title && void database.setTitle(row, title.trim());
 	const openPage = async () => {
 		await host.writeRow?.leave();
 		database.closePeek();
 		host.open(slug);
 	};
-	const openNewTab = () => {
-		const tab = window.open('about:blank', '_blank');
-		if (!tab) return;
-		void (host.writeRow?.leave() ?? Promise.resolve()).then(() => {
-			database.closePeek();
-			tab.location.href = `/retainnote?article=${encodeURIComponent(slug)}`;
-		}, (error: unknown) => {
-			tab.close();
-			host.toast(error instanceof Error ? error.message : String(error), true);
-		});
+	const openNewTab = async () => {
+		await host.writeRow?.leave();
+		database.closePeek();
+		host.openInNewTab(slug);
 	};
 	// ⌥K/⌥J between the rows, ⌘↩ the whole page (as Notion's peek).
 	useEffect(() => {
 		const keys = (event: KeyboardEvent) => {
+			if (!row) return;
 			if (event.altKey && !event.metaKey && !event.ctrlKey) {
 				const key = event.key.toLowerCase();
 				if (key === 'k') {
@@ -111,6 +104,9 @@ export function DatabasePeek({ database, rows, slug }: { database: Database; row
 		document.addEventListener('keydown', keys);
 		return () => document.removeEventListener('keydown', keys);
 	});
+	// Gone (its page deleted, here or on disk): after every hook, or React drops the whole table.
+	if (!row) return null;
+	const commitTitle = () => title.trim() !== row.title && void database.setTitle(row, title.trim());
 	return createPortal(
 		<>
 			{mode === 'center' && <button type="button" className="db-peek-backdrop" aria-label={t('关闭')} onClick={() => database.closePeek()} />}

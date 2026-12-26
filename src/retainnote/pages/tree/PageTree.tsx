@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react';
 
-import { ArrowUpToLine, Check, ChevronRight, ChevronsDownUp, ChevronsUpDown, Columns2, Copy, Ellipsis, FilePlus2, FileText, FolderInput, GitCommitHorizontal, Merge, PencilLine, Plus, Star, Table2, Trash2, X } from 'lucide-react';
+import { ArrowUpToLine, Check, ChevronRight, ChevronsDownUp, ChevronsUpDown, Columns2, Copy, Ellipsis, FilePlus2, FileText, FolderInput, GitCommitHorizontal, Merge, PencilLine, Plus, Star, SquareArrowOutUpRight, Table2, Trash2, X } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import {
@@ -168,6 +168,7 @@ const Row = memo(function Row({ article, deferActions, depth, state, actions, dr
 			return;
 		}
 		const items: MenuItem[] = [
+			...(host.openInNewTab ? [{ label: t('在新标签页打开'), icon: SquareArrowOutUpRight, action: () => host.openInNewTab!(article.slug) }] : []),
 			...(host.openBeside ? [{ label: t('在旁边打开'), icon: Columns2, action: () => host.openBeside!(article.slug) }, 'separator' as const] : []),
 			...(committable ? [{ label: t('提交到 git…'), icon: GitCommitHorizontal, action: () => host.commit(article) }, 'separator' as const] : []),
 			...(rename ? [{ label: t('重命名'), icon: PencilLine, hint: 'F2', action: startNaming }] : []),
@@ -351,6 +352,9 @@ const Row = memo(function Row({ article, deferActions, depth, state, actions, dr
 						if (actions.choose(article.slug, event)) return;
 						actions.open(article.slug);
 					}}
+					// The middle button, as on a browser's link: in a tab of its own.
+					onMouseDown={(event) => event.button === 1 && event.preventDefault()}
+					onAuxClick={(event) => event.button === 1 && actions.host.openInNewTab?.(article.slug)}
 					onDoubleClick={(event: MouseEvent) => {
 						if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
 						startNaming();

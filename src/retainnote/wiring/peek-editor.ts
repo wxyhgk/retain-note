@@ -32,9 +32,18 @@ export function createPeekEditor({ api, hostFor, whole, toast, saved, autosave }
 	root.setAttribute('aria-label', t('这一行的正文'));
 	let editor: RetainNoteEditor | null = null;
 	let shownSlug: string | null = null;
+	let closePeek: (() => void) | null = null;
 	const inWhole = () => {
 		const slug = session.slug;
-		if (slug) void leave().then(() => whole(slug));
+		if (slug) void openWhole(slug);
+	};
+	// The peek closed first: the page may be the one open already (a row's link back to its database), and nothing else
+	// would close it, its text gone.
+	const openWhole = async (slug: string) => {
+		const close = closePeek;
+		await leave();
+		close?.();
+		whole(slug);
 	};
 	const needsWhole = () => toast(t('整页打开这一行再用'));
 	const session = new ArticleSession(
@@ -68,12 +77,12 @@ export function createPeekEditor({ api, hostFor, whole, toast, saved, autosave }
 		openFile: inWhole,
 		fileMenu: () => {},
 		changed: (markdown) => session.editBody(markdown),
-		openArticle: (slug) => void leave().then(() => whole(slug)),
+		openArticle: (slug) => void openWhole(slug),
 		makePage: async () => {
 			needsWhole();
 			return null;
 		},
-		enterPage: (slug) => void leave().then(() => whole(slug)),
+		enterPage: (slug) => void openWhole(slug),
 		askAI: needsWhole,
 		writeWithAI: needsWhole,
 		ocrPdf: needsWhole,
@@ -93,8 +102,9 @@ export function createPeekEditor({ api, hostFor, whole, toast, saved, autosave }
 		if (!shownSlug) root.remove();
 	}
 	return {
-		/** The row `slug`'s text, to be written, in the peek's `into`. */
-		async show(into: HTMLElement, slug: string): Promise<void> {
+		/** The row `slug`'s text, to be written, in the peek's `into`; `close` closes that peek. */
+		async show(into: HTMLElement, slug: string, close: () => void): Promise<void> {
+			closePeek = close;
 			if (shownSlug && shownSlug !== slug) await session.saveBeforeLeaving();
 			shownSlug = slug;
 			into.append(root);

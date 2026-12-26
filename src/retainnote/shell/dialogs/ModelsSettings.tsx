@@ -7,6 +7,7 @@ import { Button } from '@retainnote/ui/button';
 import { Switch } from '@retainnote/ui/switch';
 import type { AiSettingsShown } from '../../api/client';
 import { aiServices, listAgents, panelAccounts, saveAgents, type AgentsShown, type AiServicesShown, type DeepSeekAccountShown, type OpenCodeShown, type PanelAccounts, type ServiceKind } from '../../api/client';
+import { aiAway } from '../../api/http';
 import { fuzzyFilter } from '../../common/fuzzy-find';
 import { AgentLogo } from '../../ai/logos/AgentLogo';
 import { AgentCatalog } from './AgentCatalog';
@@ -112,8 +113,16 @@ function PaneHead({ icon, name, badge, about, standing, control }: { icon: React
  * others hidden: a download or a sign-in going on is followed (and its AI taken up once done) whichever is shown. Keys go
  * to this machine's settings only; the page never gets them.
  */
-export function ModelsSettings({ host, card, begin, vision }: { host: ModelsHost | null; card?: string; begin?: string; vision?: { why: string; onSaved(settings: AiSettingsShown): void } }) {
-	const [selected, select] = useState(() => keyOf(card) || 'opencode');
+export function ModelsSettings(props: ModelsProps) {
+	const [selected, select] = useState(() => keyOf(props.card) || 'opencode');
+	// The AI's part away as it opened, back since: every part of it read afresh, the same AI chosen.
+	const [round, setRound] = useState(0);
+	return <Models key={round} {...props} selected={selected} select={select} onAiBack={() => setRound((now) => now + 1)} />;
+}
+
+type ModelsProps = { host: ModelsHost | null; card?: string; begin?: string; vision?: { why: string; onSaved(settings: AiSettingsShown): void } };
+
+function Models({ host, begin, vision, selected, select, onAiBack }: ModelsProps & { selected: string; select(key: string): void; onAiBack(): void }) {
 	const [query, setQuery] = useState('');
 	/**
 	 * What is not an AI is read only once it is chosen (the registry from the network, the usage of every conversation),
@@ -132,7 +141,21 @@ export function ModelsSettings({ host, card, begin, vision }: { host: ModelsHost
 	const [codexLine, setCodexLine] = useState<Line>('');
 	const [accountSaid, sayOfAccount] = useState(quiet);
 
-	const loadAgents = () => listAgents().then(setAgents, (error: unknown) => setAgentsSaid({ text: errorText(error, t('读不到设置')), error: true }));
+	const [away, setAway] = useState(false);
+	const loadAgents = () => listAgents().then(setAgents, (error: unknown) => {
+		setAgentsSaid({ text: errorText(error, t('读不到设置')), error: true });
+		if (aiAway(error)) setAway(true);
+	});
+	useEffect(() => {
+		if (!away) return;
+		let asking = false;
+		const timer = setInterval(() => {
+			if (asking) return;
+			asking = true;
+			listAgents().then(onAiBack, () => (asking = false));
+		}, 3000);
+		return () => clearInterval(timer);
+	}, [away]);
 
 	/** The Claude and ChatGPT accounts, each in a few words (the row's name says which), with its login: 登录, or 换账号. */
 	async function lookAtAccounts(): Promise<void> {

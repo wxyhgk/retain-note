@@ -92,12 +92,12 @@ export function agentProcess({ projectRoot, privateRoot, testing, mainUrl, main,
 	 * One whose main side still runs is another server's on the same notes: not taken from it (`'taken'`), nor another
 	 * started beside it (two would write the same conversations).
 	 */
-	async function attach(found) {
+	async function attach(found, { again = false } = {}) {
 		if (!found || !running(found.pid)) return false;
 		try {
 			const { mainPid } = await rpcClient(() => found).call('health');
 			if (mainPid && mainPid !== process.pid && running(mainPid)) {
-				warn(`这份笔记的 AI 进程（pid ${found.pid}）属于另一个开着的 RetainNote 服务器（pid ${mainPid}）；这个服务器不带 AI`); // i18n-ignore: developer log
+				if (!again) warn(`这份笔记的 AI 进程（pid ${found.pid}）属于另一个开着的 RetainNote 服务器（pid ${mainPid}）；这个服务器不带 AI`); // i18n-ignore: developer log
 				return 'taken';
 			}
 		} catch {
@@ -107,6 +107,7 @@ export function agentProcess({ projectRoot, privateRoot, testing, mainUrl, main,
 		try {
 			const { version } = await rpcClient(() => found).call('hello', here());
 			const wanted = release?.tag ?? aiCodeVersion(projectRoot);
+			if (again && version !== wanted) return 'old';
 			if (version !== wanted) warn(`AI 进程（pid ${found.pid}）跑的是旧代码；重启它生效：npm run retainnote:restart-ai`); // i18n-ignore: developer log
 			return true;
 		} catch (error) {
@@ -173,7 +174,7 @@ export function agentProcess({ projectRoot, privateRoot, testing, mainUrl, main,
 		return false;
 	}
 
-	/** Another server's AI on the same notes: this one goes without (its AI addresses answered 503). */
+	/** Another server's AI on the same notes: this one goes without (its AI addresses answered 503, `ai-taken`) till that server is gone (takeOver). */
 	let without = false;
 	async function bringUp() {
 		if (stopped) return;
@@ -186,6 +187,50 @@ export function agentProcess({ projectRoot, privateRoot, testing, mainUrl, main,
 		if (ok) ready.resolve();
 	}
 
+	/**
+	 * Going without, looked at again: the other server gone (the web version stopped, the app quit), its AI is gone on
+	 * with, or one started here. Its AI of other code (the app's beside a checkout's) is replaced if it is idle; at work,
+	 * it is let finish. Not yet (it is still ending, or did not start): looked at again.
+	 */
+	let looking = false;
+	async function takeOver() {
+		if (looking) return;
+		looking = true;
+		try {
+			const found = readAgentHostFile(privateRoot);
+			const attached = await attach(found, { again: true });
+			if (stopped || attached === 'taken') return;
+			// Said of the other server's end, not of this one's.
+			rmSync(quitFile, { force: true });
+			if (attached === 'old') {
+				const idle = await rpcClient(() => found).callWith('shutdownIfIdle', [process.pid], { signal: AbortSignal.timeout(5000) }).catch(() => false);
+				if (idle) {
+					host = null;
+					await left(found.pid);
+				} else warn(`AI 进程（pid ${found.pid}）跑的是旧代码；重启它生效：npm run retainnote:restart-ai`); // i18n-ignore: developer log
+			}
+			if (!host) {
+				if (found && running(found.pid)) return;
+				if (!mayStart() || !(await startOne())) return;
+			}
+			without = false;
+			warn(`接上了这份笔记的 AI（pid ${host.pid}）`); // i18n-ignore: developer log
+		} catch (error) {
+			warn(error instanceof Error ? error.message : String(error));
+		} finally {
+			looking = false;
+		}
+	}
+
+	/** Whether another may be started now (RESTARTS_MAX in RESTART_WINDOW), counted if so. */
+	function mayStart() {
+		const now = Date.now();
+		while (restarts.length && now - restarts[0] > RESTART_WINDOW) restarts.shift();
+		if (restarts.length >= RESTARTS_MAX) return false;
+		restarts.push(now);
+		return true;
+	}
+
 	let watching = null;
 	return {
 		/** The AI side, asked of the process (aiSideClient). */
@@ -196,11 +241,9 @@ export function agentProcess({ projectRoot, privateRoot, testing, mainUrl, main,
 			rmSync(quitFile, { force: true });
 			await bringUp();
 			watching = setInterval(() => {
-				if (stopped || replacing || without || !host || running(host.pid)) return;
-				const now = Date.now();
-				while (restarts.length && now - restarts[0] > RESTART_WINDOW) restarts.shift();
-				if (restarts.length >= RESTARTS_MAX) return;
-				restarts.push(now);
+				if (without && !stopped) return void takeOver();
+				if (stopped || replacing || !host || running(host.pid)) return;
+				if (!mayStart()) return;
 				warn(`AI 进程（pid ${host.pid}）没了，再起一个`); // i18n-ignore: developer log
 				host = null;
 				ready = Promise.withResolvers();
@@ -217,10 +260,12 @@ export function agentProcess({ projectRoot, privateRoot, testing, mainUrl, main,
 			const pathname = (request.url ?? '/').split('?', 1)[0];
 			if (!isAiAddress(pathname)) return false;
 			const waited = await Promise.race([ready.promise.then(() => true), new Promise((done) => setTimeout(() => done(false), START_PATIENCE).unref())]);
-			if (!waited || !host) {
+			if (!waited || !host || without) {
 				response.writeHead(503, { 'Content-Type': 'application/json; charset=utf-8' });
 				// `code`: which it is, for the page (api/http.ts): nothing was passed on, the page says so gently and tries later.
-				response.end(JSON.stringify({ error: 'RetainNote 的 AI 部分还没起来', code: 'ai-starting' })); // i18n-ignore: rare
+				response.end(JSON.stringify(without
+					? { error: 'AI 正被另一个打开的 RetainNote 使用', code: 'ai-taken' } // i18n-ignore: the page's own words (api/http.ts)
+					: { error: 'RetainNote 的 AI 部分还没起来', code: 'ai-starting' })); // i18n-ignore: rare
 				return true;
 			}
 			if (request.method !== 'GET' && request.method !== 'HEAD') {

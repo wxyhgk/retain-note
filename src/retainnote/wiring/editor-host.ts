@@ -1,5 +1,5 @@
 import type { EditorView } from '@milkdown/prose/view';
-import { Columns2, FileText } from 'lucide-react';
+import { Columns2, FileText, SquareArrowOutUpRight } from 'lucide-react';
 import { articleAddress } from '@blog/markdown/articles/rules.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { articleFileHead, articleFileUrl, articleGlance, codeFileFigure, copyPageFiles, uploadArticleFile } from '../api/client';
@@ -23,6 +23,8 @@ export type EditorHostParts = {
 	insertTemplate(view: EditorView): void;
 	/** 在旁边打开: a page in the column beside the article open (wiring/side-article.ts), read only; at a heading of it. */
 	openBeside(slug: string, heading?: string): void;
+	/** 在新标签页打开: the page open stays in its own tab (shell/new-tab.ts). */
+	openInNewTab(slug: string, heading?: string): void;
 };
 
 /**
@@ -108,10 +110,12 @@ export function editorHosts(retainnote: RetainNote, parts: EditorHostParts): (sl
 			pickCitation: () => parts.library.pick(),
 			articleTitle: (slug) => retainnote.articleList.articles().find((entry) => entry.slug === slug)?.title ?? null,
 			// A link to a page, right-clicked: opened as a click opens it, or beside the article open.
+			openInNewTab: (slug, heading) => parts.openInNewTab(slug, heading),
 			linkMenu: (slug, heading, at) =>
 				showContextMenu(
 					[
 						{ label: t('打开'), icon: FileText, action: () => own.openArticle(slug, heading || undefined) },
+						{ label: t('在新标签页打开'), icon: SquareArrowOutUpRight, action: () => parts.openInNewTab(slug, heading || undefined) },
 						{ label: t('在旁边打开'), icon: Columns2, action: () => parts.openBeside(slug, heading || undefined) },
 					],
 					at,

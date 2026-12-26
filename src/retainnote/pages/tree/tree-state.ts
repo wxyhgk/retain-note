@@ -11,6 +11,8 @@ export type ArticleListHost = {
 	open(slug: string): void;
 	/** 在旁边打开: in the column beside the article open, to read alongside it. */
 	openBeside?(slug: string): void;
+	/** 在新标签页打开: the page open stays in its own tab. */
+	openInNewTab?(slug: string): void;
 	duplicate(article: ArticleSummary): void;
 	remove(article: ArticleSummary): void;
 	/** Commits it to git; offered when git has changes of it to commit. */

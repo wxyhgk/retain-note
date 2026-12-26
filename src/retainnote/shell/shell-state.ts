@@ -122,7 +122,9 @@ export type ShellActions = {
 	/** The page open before (or after) this one, as a browser's ‹ and ›. */
 	back(): void;
 	/** A page of the path in the bar opened; the pages under one, for the menu after it. */
-	openPage(slug: string): Promise<boolean>;
+	openPage(slug: string, newTab?: boolean): Promise<boolean>;
+	/** The strip's ＋: ⌘K, the page chosen in a tab of its own. */
+	searchForTab(): void;
 	pagesUnder(slug: string): Array<{ slug: string; title: string }>;
 	/** ☆: the page (the open one, unless named) starred in 常用, or no longer. */
 	toggleFavorite(slug?: string): void;
@@ -214,6 +216,7 @@ export const ActionsContext = createContext<ShellActions>({
 	pageMenu: nothing,
 	back: nothing,
 	openPage: async () => false,
+	searchForTab() {},
 	toggleFavorite: nothing,
 	moveFavorite: nothing,
 	pagesUnder: () => [],

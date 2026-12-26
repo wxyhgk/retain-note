@@ -212,3 +212,13 @@ test('the plugins\' blocks beside it are its own: a widget\'s file from its fold
 	await editor(page).locator('.note-widget').scrollIntoViewIfNeeded();
 	await expect(editor(page).locator('.note-widget-static #out')).toHaveText('左边的模块');
 });
+
+test('a link to a page in the column opens there: the window stays', async ({ page }) => {
+	writeOther(`\n[回到夹具](/blog/${slug}/)\n`);
+	await openRetainNote(page);
+	await openBeside(page);
+	await sideEditor(page).locator('a[href]', { hasText: '回到夹具' }).click();
+	await expect.poll(() => new URL(page.url()).searchParams.get('beside')).toBe(slug);
+	await expect(sideEditor(page)).toContainText('主编辑区的公式');
+	expect(new URL(page.url()).pathname).toMatch(/^\/retainnote/u);
+});

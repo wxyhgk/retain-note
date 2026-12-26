@@ -3,19 +3,26 @@ import { Pin, PinOff, Plus, RotateCcw, X } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { showContextMenu, type MenuItem } from '../common/context-menu';
+import { takeNewTab } from './new-tab';
 import { useActions, useShell } from './shell-state';
 
 type Tab = { key: string; pinned: boolean };
 const limit = 24;
 const flavor = 'application/x-retainnote-strip';
 
-/** Per-window shortcuts. The live editor and its navigation history stay independent of the strip. */
+/**
+ * The tabs of this window, as Notion's: a page opened takes the place of the one in the tab open, unless it has a tab
+ * already (gone to), was asked for in its own (new-tab.ts), or the tab open is pinned. The live editor and its
+ * navigation history stay independent of the strip.
+ */
 export function PageStrip() {
 	const { slug, title, icon, view, pageIndex: pages } = useShell();
 	const act = useActions();
 	const [tabs, setTabs] = useState<Tab[]>([]);
 	const [closed, setClosed] = useState<string[]>([]);
 	const current = useRef<HTMLButtonElement>(null);
+	/** The page of the tab open before this one was shown. */
+	const last = useRef('');
 	const dragged = useRef('');
 	const [over, setOver] = useState('');
 	const visible = tabs.filter(tab => tab.key === slug || pages.has(tab.key));
@@ -23,8 +30,14 @@ export function PageStrip() {
 
 	useEffect(() => {
 		if (!slug) return;
+		const before = last.current;
+		if (before === slug) return;
+		last.current = slug;
+		const own = takeNewTab(slug);
 		setTabs(old => {
 			if (old.some(tab => tab.key === slug)) return old;
+			const at = old.findIndex(tab => tab.key === before);
+			if (!own && at >= 0 && !old[at]!.pinned) return old.map((tab, index) => index === at ? { key: slug, pinned: false } : tab);
 			const keep = old.filter(tab => pages.has(tab.key));
 			if (keep.length >= limit) keep.splice(keep.findIndex(tab => !tab.pinned), 1);
 			return [...keep, { key: slug, pinned: false }];
@@ -76,7 +89,7 @@ export function PageStrip() {
 		if (others.length) items.push({ label: t('关闭其他标签页'), action: () => void close(others) });
 		const right = visible.slice(index + 1).filter(item => !item.pinned);
 		if (right.length) items.push({ label: t('关闭右侧标签页'), action: () => void close(right) });
-		if (reopen) items.push({ label: t('重新打开关闭的标签页'), icon: RotateCcw, action: () => void act.openPage(reopen) });
+		if (reopen) items.push({ label: t('重新打开关闭的标签页'), icon: RotateCcw, action: () => void act.openPage(reopen, true) });
 		showContextMenu(items, at);
 	}
 
@@ -130,7 +143,7 @@ export function PageStrip() {
 					</div>;
 				})}
 			</div>
-			<button type="button" className="strip-add" title={t('打开页面')} aria-label={t('打开页面')} onClick={act.search}><Plus aria-hidden /></button>
+			<button type="button" className="strip-add" title={t('在新标签页打开页面')} aria-label={t('在新标签页打开页面')} onClick={act.searchForTab}><Plus aria-hidden /></button>
 		</nav>
 	);
 }

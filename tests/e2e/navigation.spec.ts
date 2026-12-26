@@ -83,7 +83,7 @@ test('a row’s ⋯ opens what can be done to it', async ({ page }) => {
 	const item = row(page, TITLE);
 	await item.hover();
 	await item.locator('.page-more').click();
-	await expect(page.getByRole('menuitem')).toHaveText(['在旁边打开', '重命名F2', '在下面新建页面', '在侧栏新建子页面Insert', '在下面新建数据库', '加入常用', '移到…', '复制一份', '移到回收站']);
+	await expect(page.getByRole('menuitem')).toHaveText(['在新标签页打开', '在旁边打开', '重命名F2', '在下面新建页面', '在侧栏新建子页面Insert', '在下面新建数据库', '加入常用', '移到…', '复制一份', '移到回收站']);
 	await page.keyboard.press('Escape');
 });
 

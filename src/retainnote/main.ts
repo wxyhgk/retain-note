@@ -70,6 +70,7 @@ import { createTerminalPane } from './panels/terminal';
 import { createMiniApps } from './panels/mini-apps';
 import { showToast } from './common/toast';
 import { createTopBar } from './shell/top-bar';
+import { inNewTab } from './shell/new-tab';
 import { mountShell } from './shell/mount';
 import { toggleSidebar } from './shell/sidebar-edge';
 import { shell as shellState, type View } from './shell/shell-state';
@@ -187,6 +188,7 @@ async function sharePage(automatic = false) {
 // Render the shell before looking up controls in its sidebars or top bar.
 mountShell(shell, {
 	search: () => quickFind.open(),
+	searchForTab: () => quickFind.open(true),
 	showView: (view) => view === 'editor' ? showEditor() : showView(view),
 	newPage: () => void pages.newPage(),
 	newFromTemplate: () => newFromTemplate(pages),
@@ -220,11 +222,7 @@ mountShell(shell, {
 	openSettings: () => openSettings(),
 	pageMenu: (anchor) => pages.showPageMenu(anchor),
 	back: () => pages.visited.step(-1),
-	openPage: async (slug) => {
-		showView('editor');
-		await session.open(slug);
-		return session.slug === slug;
-	},
+	openPage: (slug, newTab) => (newTab ? openInNewTab(slug) : openInTab(slug)),
 	pagesUnder: (slug) => articleList.childrenOf(slug),
 	toggleFavorite: (slug) => pages.starPage(slug ?? session.slug),
 	moveFavorite: (slug, before) => pages.moveStar(slug, before),
@@ -354,6 +352,16 @@ const articleActions = createArticleActions({
 	reload: () => articleList.load(),
 	refreshGit: () => refreshGit(),
 });
+/** Opens a page in the tab open; whether it is shown. */
+async function openInTab(slug: string, heading?: string): Promise<boolean> {
+	showView('editor');
+	await (heading ? pages.openHeading(slug, heading) : session.open(slug));
+	return session.slug === slug;
+}
+/** 在新标签页打开: the page open stays in its own tab (shell/PageStrip.tsx). */
+function openInNewTab(slug: string, heading?: string): Promise<boolean> {
+	return inNewTab(slug, () => openInTab(slug, heading));
+}
 const articleList = createArticleList(shell.querySelector<HTMLElement>('.article-sidebar')!, {
 	open: (slug) => {
 		showView('editor');
@@ -364,6 +372,7 @@ const articleList = createArticleList(shell.querySelector<HTMLElement>('.article
 		});
 	},
 	openBeside: (slug) => openBeside(slug),
+	openInNewTab: (slug) => void openInNewTab(slug),
 	duplicate: (article) => void articleActions.duplicate(article),
 	remove: (article) => void articleActions.remove(article),
 	commit: (article) => void articleActions.commit(article),
@@ -572,7 +581,7 @@ const peekEditor = createPeekEditor({
 	autosave: testDelay ? { delay: testDelay, maxWait: testDelay } : {},
 });
 
-wireDatabases(retainnote, peekEditor, chat.attachText);
+wireDatabases(retainnote, peekEditor, chat.attachText, (slug) => void openInNewTab(slug));
 
 // The files listed anew: the editor's file cards say their sizes.
 filePanel.listed(() => editor.filesListed());
@@ -592,6 +601,7 @@ const editorHost = editorHosts(retainnote, {
 	},
 	insertTemplate: (view) => insertTemplate(retainnote, view),
 	openBeside: (slug, heading) => openBeside(slug, heading),
+	openInNewTab: (slug, heading) => void openInNewTab(slug, heading),
 });
 
 const editor = createRetainNoteEditor(
@@ -646,6 +656,7 @@ const side = createSideArticle({
 		showView('editor');
 		await session.open(slug);
 	},
+	openInNewTab: (slug) => openInNewTab(slug),
 	showing: (slug) => retainnotePlugins.emit('retainnote/article-showing', slug),
 	siblingsOf: (slug) => {
 		const entry = articleList.articles().find((each) => each.slug === slug);
@@ -840,6 +851,10 @@ const quickFind = createQuickFind({
 	// The `#` of 链接到页面: a page's headings, with the blog's ids for them.
 	headings: async (slug) => (await articleGlance(slug)).headings,
 	open: (slug, text) => pages.openAt(slug, text),
+	openInNewTab: (slug, text) => void inNewTab(slug, async () => {
+		await pages.openAt(slug, text);
+		return session.slug === slug;
+	}),
 	openBeside: (slug, list) => openBeside(slug, undefined, list),
 	openDriveFile(path) {
 		showView('drive');

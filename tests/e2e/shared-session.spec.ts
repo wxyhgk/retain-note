@@ -42,7 +42,7 @@ test('switching a tab while typing checkpoints the current shared page before op
 	await page.setViewportSize({ width: 1480, height: 900 });
 	await open(page);
 	await page.locator('#quick-find-dialog').waitFor({ state: 'hidden' });
-	await page.locator('#open-search').click();
+	await page.locator('.strip-add').click();
 	await page.locator('#quick-find-input').fill('带回的照片');
 	await page.locator('#quick-find-dialog .quick-find-item').filter({ hasText: '带回的照片' }).first().click();
 	await expect(editor(page)).toContainText('第二页');
@@ -112,9 +112,9 @@ test('sharing decorates the current note without replacing its document, title, 
 	await page.keyboard.press('End');
 	await page.keyboard.insertText('沿途风景');
 	await expect(doc(page)).toContainText('沿途风景');
-	await page.keyboard.press('Control+z');
+	await page.keyboard.press('ControlOrMeta+z');
 	await expect(doc(page)).not.toContainText('沿途风景');
-	await page.keyboard.press('Control+Shift+z');
+	await page.keyboard.press('ControlOrMeta+Shift+z');
 	await expect(doc(page)).toContainText('沿途风景');
 	await page.keyboard.press('Enter');
 	await page.keyboard.press('/');

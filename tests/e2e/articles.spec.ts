@@ -75,7 +75,7 @@ test('an empty workspace shows its ＋, and a click on the blank page makes the 
 	await fromMenu(page, TITLE, '移到回收站');
 	await page.locator('#delete-page-all').click();
 	await expect(page.locator('.article-list-empty')).toBeVisible();
-	await page.reload();
+	await page.goto('/retainnote');
 	await expect(page.locator('.article-list-empty')).toBeVisible();
 	await page.mouse.move(700, 600);
 	await expect(page.locator('.workspace-section-tools', { has: page.locator('#new-article') })).toHaveCSS('opacity', '1');
