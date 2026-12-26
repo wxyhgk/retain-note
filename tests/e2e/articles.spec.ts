@@ -70,6 +70,35 @@ test('deleting the last article leaves the workspace empty, still able to undo',
 	expect(blogHasArticle(slug)).toBe(true);
 });
 
+test('an empty workspace shows its ＋, and a click on the blank page makes the first page', async ({ page }) => {
+	await openRetainNote(page, { autosaveDelay: 300 });
+	await fromMenu(page, TITLE, '移到回收站');
+	await page.locator('#delete-page-all').click();
+	await expect(page.locator('.article-list-empty')).toBeVisible();
+	await page.reload();
+	await expect(page.locator('.article-list-empty')).toBeVisible();
+	await page.mouse.move(700, 600);
+	await expect(page.locator('.workspace-section-tools', { has: page.locator('#new-article') })).toHaveCSS('opacity', '1');
+
+	// On the title (disabled: there is no page), twice as a double click is: one page, its title ready to type.
+	const title = (await page.locator('#article-title-input').boundingBox())!;
+	await page.mouse.dblclick(title.x + 40, title.y + title.height / 2);
+	await expect(page).toHaveURL(/article=note-/u);
+	await expect(page.locator('#article-title-input')).toBeFocused();
+	await page.keyboard.type('第一篇');
+	await expect(page.locator('#article-list .page-item')).toHaveCount(1);
+	await expect(row(page, '第一篇')).toBeVisible();
+	await expect(page.locator('.editor-scroll')).not.toHaveClass(/is-empty-workspace/u);
+	// A click on a real page makes no other.
+	await page.locator('.editor-scroll').click({ position: { x: 300, y: 500 } });
+	await page.keyboard.type('正文');
+	await expect(page.locator('#crepe-editor .ProseMirror')).toContainText('正文');
+	await expect(page.locator('#article-list .page-item')).toHaveCount(1);
+	await expect(page.locator('#save-status')).toHaveText(/已保存/u);
+	removeArticle(new URL(page.url()).searchParams.get('article')!);
+	rmSync(join(process.env.RETAINNOTE_BLOG_DIR!, '.retainnote-trash'), { recursive: true, force: true });
+});
+
 test.describe('with blog/ in a git repository', () => {
 	const blog = () => process.env.RETAINNOTE_BLOG_DIR!;
 	const git = (...args: string[]) => execFileSync('git', args, { cwd: blog(), encoding: 'utf8' });

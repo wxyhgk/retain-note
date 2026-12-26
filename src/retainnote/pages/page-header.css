@@ -2,6 +2,9 @@
 .editor-panel.is-wide .page-head { width: 100%; }
 .document-header { box-sizing: border-box; width: 100%; background: transparent; }
 .page-head { box-sizing: border-box; position: relative; width: min(100%, var(--retainnote-editor-width)); margin: 0 auto; padding: 52px var(--retainnote-editor-padding) 0; }
+/* No page yet (wiring/pages.ts): a disabled title takes no click, so it goes to the page, which makes the first. */
+.editor-scroll.is-empty-workspace { cursor: text; }
+.editor-scroll.is-empty-workspace .page-head { pointer-events: none; }
 .document-header.has-cover .page-head { padding-top: 22px; }
 .document-header.has-cover.has-icon .page-head { padding-top: 0; }
 /* The cover spans the page, as on the blog. */

@@ -236,6 +236,8 @@ export function createTreeState(host: ArticleListHost) {
 	/** What the RetainNote around it asks of the list. */
 	const api = {
 		load,
+		/** Whether they were read at all: none before that is not known to be none. */
+		loaded: (): boolean => get().read,
 		/** The articles as last read. */
 		articles: (): ArticleSummary[] => get().articles,
 		/** Told when the articles change (read anew, retitled as typed, saved): what names pages elsewhere follows them. */

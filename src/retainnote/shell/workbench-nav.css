@@ -138,7 +138,9 @@
 	.retainnote-bar #open-article {
 		transition: opacity var(--retainnote-dur-fast) var(--retainnote-ease), background-color var(--retainnote-dur-fast) var(--retainnote-ease);
 	}
-	.workspace-section:not(:hover, :focus-within) :is(.workspace-section-tools, [aria-expanded='true'] svg),
+	/* No page yet: the list says to press ＋, so it is there to press. */
+	.workspace-section:not(:hover, :focus-within, :has(+ #article-list .article-list-empty)) .workspace-section-tools,
+	.workspace-section:not(:hover, :focus-within) [aria-expanded='true'] svg,
 	.retainnote-bar:not(:hover, :focus-within) #open-article { opacity: 0; }
 }
 @media (hover: none), (any-pointer: coarse) {
