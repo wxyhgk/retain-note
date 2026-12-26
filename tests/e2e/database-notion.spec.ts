@@ -29,6 +29,8 @@ test.afterEach(() => {
 	for (const folder of [DB, ...ROWS]) removeArticle(folder);
 });
 
+/** What popped up is gone (it fades; the next opened while it does would be a second one). */
+const shut = (p: Page) => expect(p.locator('.db-pop')).toHaveCount(0);
 const box = async (part: Locator) => (await part.boundingBox())!;
 
 test('scrolled sideways, the titles and 新建 stay at the left', async ({ page: p }) => {
@@ -384,4 +386,155 @@ test('a choice’s words over its colour, 4.5 to 1 at the least, each of the nin
 		}
 		await p.screenshot({ path: info.outputPath(`board-${scheme}.png`) });
 	}
+});
+
+test('a choice’s ⋯: another colour, kept in the settings and with it when renamed; taken away once asked; the same from its list on the board and its group in the table', async ({ page: p }) => {
+	const block = await open(p, { columns: [STATUS], views: [{ id: 'aaaaaa', name: '表', type: 'table' }, { id: 'bbbbbb', name: '板', type: 'board', group: '状态' }] }, [{ 状态: '完成' }, { 状态: '进行中' }, {}]);
+	const cell = block.locator('[data-row="db-look-a"] [data-database-choices]');
+	const edit = (option: string) => p.locator(`[data-database-option-menu="${option}"]`);
+	const colour = (name: string) => p.locator(`[data-database-option-color="${name}"]`);
+	await cell.click();
+	await p.locator('.db-option-row', { has: p.locator('[data-database-option="完成"]') }).hover();
+	await edit('完成').click();
+	await expect(p.locator('[data-database-option-color]')).toHaveCount(9);
+	// The one it has ticked; another.
+	await colour('red').click();
+	await expect(colour('red').locator('svg')).toHaveCount(1);
+	await expect(p.locator('.db-menu-note svg')).toHaveCount(1);
+	await expect(cell.locator('.db-pill')).toHaveAttribute('data-tone', '8');
+	await expect.poll(() => settings().columns[0].colors).toEqual({ 完成: 'red' });
+	await p.locator('[data-database-option-name]').fill('做完');
+	await p.keyboard.press('Enter');
+	await expect.poll(() => settings().columns[0]).toEqual({ name: '状态', type: 'select', options: ['未开始', '进行中', '做完'], colors: { 做完: 'red' } });
+	await expect.poll(() => page('db-look-a')).toContain('做完');
+	// (Esc closes the menu on top, then the list of choices.)
+	await p.keyboard.press('Escape');
+	await shut(p);
+	// The table grouped by it: its ⋯ and + at the group's head.
+	await block.locator('[data-column-head="状态"]').click();
+	await p.locator('[data-database-group-by="状态"]').click();
+	const group = block.locator('[data-database-group="进行中"]');
+	await group.locator('.db-group-head').hover();
+	await edit('进行中').click();
+	await colour('green').click();
+	await expect(group.locator('.db-group-head .db-pill')).toHaveAttribute('data-tone', '6');
+	await p.keyboard.press('Escape');
+	await shut(p);
+	await expect(edit('进行中')).toBeFocused();
+	// The board: the list and its cards in that colour; 未开始 taken away from its list's ⋯, once asked.
+	await block.locator('[data-database-view-tab="板"]').click();
+	await expect(block.locator('[data-board-list="做完"]')).toHaveAttribute('data-tone', '8');
+	await block.locator('[data-board-list="未开始"]').hover();
+	await edit('未开始').click();
+	await p.locator('[data-database-delete-option]').click();
+	await expect(block.locator('[data-board-list="未开始"]')).toBeVisible();
+	await p.locator('[data-database-confirm-delete-option]').click();
+	await expect(block.locator('[data-board-list="未开始"]')).toHaveCount(0);
+	await expect.poll(() => settings().columns[0].options).toEqual(['进行中', '做完']);
+});
+
+test('a card’s menu, from its ⋯, the other button and the keys: its link copied, a copy of it made, where to move it asked; the arrows from card to card', async ({ page: p, context }) => {
+	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+	const block = await open(p, { columns: [STATUS], views: [{ id: 'bbbbbb', name: '板', type: 'board', group: '状态' }, { id: 'cccccc', name: '画廊', type: 'gallery' }] }, [{ 状态: '完成' }, { 状态: '完成' }, { 状态: '进行中' }]);
+	const card = (row: string) => block.locator(`[data-board-card="${row}"]`);
+	const action = (name: string) => p.locator(`[data-database-row-action="${name}"]`);
+	await card('db-look-a').hover();
+	await p.locator('[data-database-card-menu="db-look-a"]').click();
+	await action('link').click();
+	expect(await p.evaluate(() => navigator.clipboard.readText())).toBe('[甲](/blog/db-look-a/)');
+	// (The menu's: the card not opened.)
+	await shut(p);
+	await expect(p.locator('[data-database-peek]')).toHaveCount(0);
+	// By the keys: ← to the list before, ↑↓ in a list, ⇧F10 its menu, Esc back on it, ↩ opened.
+	await card('db-look-a').focus();
+	await p.keyboard.press('ArrowDown');
+	await expect(card('db-look-b')).toBeFocused();
+	await p.keyboard.press('ArrowLeft');
+	await expect(card('db-look-c')).toBeFocused();
+	await p.keyboard.press('Shift+F10');
+	await expect(action('peek')).toBeVisible();
+	await p.keyboard.press('Escape');
+	await shut(p);
+	await expect(card('db-look-c')).toBeFocused();
+	await p.keyboard.press('Enter');
+	await expect(p.locator('[data-database-peek="db-look-c"]')).toBeVisible();
+	await p.keyboard.press('Escape');
+	await expect(p.locator('[data-database-peek]')).toHaveCount(0);
+	try {
+		await card('db-look-a').click({ button: 'right' });
+		await action('duplicate').click();
+		await expect(block.locator('[data-board-list="完成"] .db-card-title')).toHaveText(['甲', '甲（副本）', '乙']);
+		expect(page('db-look-a-copy')).toMatch(/^parent: ['"]?db-look['"]?$/mu);
+		// The gallery's cards have it too; 移到… asks where, and says what ↩ does.
+		await block.locator('[data-database-view-tab="画廊"]').click();
+		await block.locator('[data-gallery-card="db-look-b"]').hover();
+		await p.locator('[data-database-card-menu="db-look-b"]').click();
+		await action('move').click();
+		await expect(p.locator('#quick-find-dialog')).toContainText('移动');
+		await p.locator('#quick-find-dialog .quick-find-item', { hasText: '最上层' }).click();
+		await expect(block.locator('[data-gallery-card="db-look-b"]')).toHaveCount(0);
+		await expect.poll(() => page('db-look-b')).not.toContain('parent:');
+	} finally {
+		removeArticle('db-look-a-copy');
+	}
+});
+
+test('a column’s menu: copied with its values; the order in force ticked, let go of when pressed again; back from its workings; 标题’s own; a view’s settings from its tab', async ({ page: p }) => {
+	const block = await open(p, { columns: [STATUS, { name: '能量', type: 'number' }], view: 'table' }, [{ 能量: 3 }, { 能量: 1 }, {}]);
+	const head = (name: string) => block.locator(`[data-column-head="${name}"]`);
+	await head('能量').click();
+	await p.locator('[data-database-duplicate-column]').click();
+	await expect.poll(() => settings().columns.map((column: { name: string }) => column.name)).toEqual(['状态', '能量', '能量 副本']);
+	await expect.poll(() => page('db-look-a')).toContain('"能量 副本": 3');
+	await expect(block.locator('[data-row="db-look-b"] [data-column="能量 副本"]')).toHaveText('1');
+	await shut(p);
+	await head('能量').click();
+	await p.locator('[data-database-sort-asc]').click();
+	await shut(p);
+	await expect(block.locator('.database-title')).toHaveText(['乙', '甲', '丙']);
+	await head('能量').click();
+	await expect(p.locator('[data-database-sort-asc] .db-menu-note svg')).toHaveCount(1);
+	await expect(p.locator('[data-database-sort-desc] .db-menu-note svg')).toHaveCount(0);
+	await p.locator('[data-database-sort-asc]').click();
+	await expect(block.locator('.database-title')).toHaveText(['甲', '乙', '丙']);
+	await shut(p);
+	await head('能量').click();
+	await p.locator('[data-database-column-calc-menu]').click();
+	await p.locator('[data-database-menu-back]').click();
+	await expect(p.locator('[data-database-column-name]')).toBeVisible();
+	await p.keyboard.press('Escape');
+	await shut(p);
+	await head('标题').click();
+	await p.locator('[data-database-column-calc-menu]').click();
+	await p.locator('[data-database-column-calc="unique"]').click();
+	await expect.poll(() => settings().calcs).toEqual({ 标题: 'unique' });
+	await shut(p);
+	await head('标题').click();
+	await p.locator('[data-database-insert-first]').click();
+	await expect.poll(() => settings().columns.map((column: { name: string }) => column.name)).toEqual(['文字', '状态', '能量', '能量 副本']);
+	await p.keyboard.press('Escape');
+	await shut(p);
+	await block.locator('[data-database-view-tab]').click();
+	await p.locator('[data-database-view-action="settings"]').click();
+	await expect(p.locator('[data-database-settings-page="main"]')).toBeVisible();
+});
+
+test('a database that cannot be read says so, and is read again when asked', async ({ page: p }) => {
+	let broken = true;
+	await p.route('**/api/retainnote/databases/db-look', (route) => (broken && route.request().method() === 'GET' ? route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"读不了"}' }) : route.continue()));
+	writeArticle(DB, `---\ntitle: '看样子'\ndescription: ''\npubDate: 2026-10-01\ndraft: true\ntype: database\nparent: retainnote-fixture\n---\n\n\`\`\`database\n{"columns":[],"view":"table"}\n\`\`\`\n`);
+	await p.goto(`/retainnote?article=${DB}`);
+	const block = editor(p).locator('.database-block');
+	await expect(block.getByRole('alert')).toContainText('读不了');
+	broken = false;
+	await block.locator('[data-database-retry]').click();
+	await expect(block.getByRole('alert')).toHaveCount(0);
+	await expect(block.locator('[data-database-add-row]')).toBeVisible();
+});
+
+test('no row passes the filter: said so', async ({ page: p }) => {
+	writeArticle(ROWS[0]!, `---\ntitle: '甲'\npubDate: 2026-10-01\ndraft: true\nparent: ${DB}\n---\n\n正文。\n`);
+	writeArticle(DB, `---\ntitle: '看样子'\ndescription: ''\npubDate: 2026-10-01\ndraft: true\ntype: database\nparent: retainnote-fixture\n---\n\n\`\`\`database\n${JSON.stringify({ columns: [STATUS], view: 'table', filter: [{ column: '状态', op: 'any', value: ['完成'] }] })}\n\`\`\`\n`);
+	await p.goto(`/retainnote?article=${DB}`);
+	await expect(editor(p).locator('.database-block [data-database-none]')).toHaveText('没有符合条件的行');
 });

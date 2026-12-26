@@ -43,14 +43,10 @@ test('接入更多 AI: the registry’s AIs with their logos (those with none un
 	if (shots) await dialog.screenshot({ path: join(shots, 'agent-catalog.png') });
 
 	// Connected: what it downloads said first, and agreed to.
-	let asked = '';
-	page.once('dialog', (dialog) => {
-		asked = dialog.message();
-		void dialog.accept();
-	});
 	await catalog.locator('[data-catalog-agent="cline"]').getByRole('button', { name: '接入' }).click();
+	await expect(page.locator('#ask-confirm')).toContainText('cline@1.0.0');
+	await page.locator('#ask-confirm [data-confirm="yes"]').click();
 	await expect(catalog.getByRole('status')).toHaveText('已接入 Cline：AI 面板里选 AI 的地方就有它了。');
-	expect(asked).toContain('cline@1.0.0');
 	await expect(catalog.locator('[data-catalog-agent="cline"]')).toContainText('已接入');
 	// In the list of AIs, on; kept in the settings as the command the registry gives. Chosen: what it said of itself.
 	await dialog.locator('#agents-list li[data-agent="cline"] [data-config-key]').click();
@@ -68,8 +64,11 @@ test('接入更多 AI: the registry’s AIs with their logos (those with none un
 
 test('接入更多 AI, said no to: nothing connected', async ({ page }) => {
 	const { catalog } = await openCatalog(page);
-	page.once('dialog', (dialog) => void dialog.dismiss());
 	await catalog.locator('[data-catalog-agent="gemini"]').getByRole('button', { name: '接入' }).click();
+	// Asked first, the keys on 取消; the settings behind it stay.
+	await expect(page.locator('#ask-confirm [data-confirm="no"]')).toBeFocused();
+	await page.keyboard.press('Escape');
+	await expect(page.locator('#ask-confirm')).toHaveCount(0);
 	await expect(catalog.locator('[data-catalog-agent="gemini"]').getByRole('button', { name: '接入' })).toBeVisible();
 	// (Other settings may have been written meanwhile: no AI of the registry among them.)
 	let saved: { agents?: { list?: Array<{ id: string }> } } = {};

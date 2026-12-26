@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
-import { Check, ChevronDown, Copy, Maximize2, Plus, Search, Sparkles, Table2, Trash2, X } from '../../icons/index.ts';
+import { Check, ChevronDown, Copy, Maximize2, Plus, Search, Settings2, Sparkles, Trash2, ViewTable, X } from '../../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { AiCellEvent, AiColumnStatus, DatabaseColumnsChange } from '@retainnote/api/client';
@@ -27,6 +27,7 @@ import {
 	keptViews,
 	layoutName,
 	newView,
+	OPTION_COLORS,
 	renamedInViews,
 	showView,
 	switchView,
@@ -38,11 +39,12 @@ import {
 	type Column,
 	type ColumnType,
 	type DatabaseConfig,
+	type OptionColor,
 	type Row,
 	type ViewSettings,
 	type ViewType,
 } from '@blog/database/config.ts';
-import { keepFocus, MenuLine, MenuRow, Pop, said, typeName } from './database-parts';
+import { keepFocus, MenuLine, MenuRow, Pop, said, toneIn, toneOf, typeName } from './database-parts';
 import { hotView } from '../../updates/views';
 import { DatabaseGallery as BuiltInDatabaseGallery } from './DatabaseGallery';
 import * as DatabaseGalleryHost from './DatabaseGallery.host';
@@ -67,6 +69,10 @@ export type DatabaseHost = {
 	addRow(row: { title?: string; props?: Record<string, unknown>; template: string | null }): Promise<string>;
 	/** A row's page to the trash (after asking, as the tree's 删除). */
 	removeRow(row: string): Promise<void>;
+	/** 复制一份: a copy of a row's page (its values, text and files), a row just after it. */
+	duplicateRow(row: string): Promise<void>;
+	/** 移到…: where a row's page goes, asked, and put there. */
+	relocateRow(row: string): Promise<void>;
 	/** Several rows' pages to the trash (asked once). */
 	removeRows(rows: string[]): Promise<void>;
 	/** A row put just before or after another (its page among those under the database). */
@@ -134,6 +140,8 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 	const [menuFor, setMenuFor] = useState<string | null>(null);
 	/** The filter whose chip is open (one just added: to be filled in). */
 	const [openFilter, setOpenFilter] = useState<number | null>(null);
+	/** The view's settings (the sliders at the top right), open. */
+	const [settingsOpen, setSettingsOpen] = useState(false);
 	/** The toolbar's list of columns to filter by, open. */
 	const [pickingFilter, setPickingFilter] = useState(false);
 	// The settings as they are now, for what finishes later (a write answered) not to put back older ones; changed here,
@@ -290,6 +298,8 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 		setOpenFilter,
 		pickingFilter,
 		setPickingFilter,
+		settingsOpen,
+		setSettingsOpen,
 
 		/** AI 列: a cell as the server is filling it (none: not being filled, nothing failed). */
 		aiCell(row: string, column: string) {
@@ -390,6 +400,16 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 			await host.removeRow(row.slug).catch(failed);
 			await load();
 		},
+		/** 复制一份: a copy of the row under it. */
+		async duplicateRow(row: Row): Promise<void> {
+			await host.duplicateRow(row.slug).catch((error: unknown) => host.toast(said(error), true));
+			await load();
+		},
+		/** 移到…: the row's page put under another (out of the database). */
+		async relocateRow(row: Row): Promise<void> {
+			await host.relocateRow(row.slug).catch((error: unknown) => host.toast(said(error), true));
+			await load();
+		},
 		/** A row dragged before or after another: there among the pages (the tree's order, and the rows'). */
 		async moveRow(slug: string, place: { before?: string; after?: string }): Promise<void> {
 			const target = place.before ?? place.after;
@@ -422,6 +442,17 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 			change({ ...now.current, columns });
 			if (!quiet) setMenuFor(name);
 			return name;
+		},
+		/** 复制属性: a column like it at its right, with its values in every row. */
+		async duplicateColumn(column: Column): Promise<void> {
+			const had = current(column);
+			const { auto: _, ...like } = had;
+			const copy: Column = { ...like, name: freeColumnName(now.current, t('{name} 副本', { name: had.name })) };
+			const columns = [...now.current.columns];
+			columns.splice(columns.findIndex((each) => each.name === had.name) + 1, 0, copy);
+			change({ ...now.current, columns });
+			const given = (rows ?? []).filter((row) => row.props[had.name] !== undefined && row.props[had.name] !== null);
+			await Promise.all(given.map((row) => this.setValues(row, [{ column: copy, value: row.props[had.name] }])));
 		},
 		/** Renamed: in the settings (what is sorted, filtered, grouped by it too) and in every row. */
 		renameColumn(column: Column, name: string): boolean {
@@ -464,7 +495,7 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 				type,
 				...(before.width ? { width: before.width } : {}),
 				...(before.hidden ? { hidden: true } : {}),
-				...(hasOptions(type) ? { options: [...new Set([...(before.options ?? []), ...had])] } : {}),
+				...(hasOptions(type) ? { options: [...new Set([...(before.options ?? []), ...had])], ...(before.colors ? { colors: before.colors } : {}) } : {}),
 			};
 			const config = now.current;
 			const grouped = config.group === column.name && type !== 'select' && type !== 'checkbox';
@@ -541,12 +572,22 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 			rest.splice(rest.indexOf(target) + (after ? 1 : 0), 0, option);
 			replaceColumn(column.name, { ...had, options: rest });
 		},
+		/** A choice given a colour (its name's own: nothing kept). */
+		colorOption(column: Column, option: string, color: OptionColor): void {
+			const had = current(column);
+			// One the rows have though not among the column's: one of them from now on, or its colour would not be kept.
+			const options = had.options?.includes(option) ? had.options : [...(had.options ?? []), option];
+			replaceColumn(column.name, { ...had, options, colors: coloured(had.colors, option, color) });
+		},
 		renameOption(column: Column, from: string, to: string): void {
 			const had = current(column);
+			const { [from]: _, ...others } = had.colors ?? {};
 			replaceColumn(
 				column.name,
 				{
 					...had,
+					// (Its colour stays, whatever its new name's would be.)
+					colors: coloured(others, to, OPTION_COLORS[toneIn(had, from)]!),
 					options: (had.options ?? []).map((each) => (each === from ? to : each)),
 				},
 				{
@@ -574,10 +615,12 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 		},
 		removeOption(column: Column, option: string): void {
 			const had = current(column);
+			const { [option]: _, ...colors } = had.colors ?? {};
 			replaceColumn(
 				column.name,
 				{
 					...had,
+					colors,
 					options: (had.options ?? []).filter((each) => each !== option),
 				},
 				{
@@ -606,6 +649,12 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 			});
 		},
 	};
+}
+
+/** `colors` with `option`'s set (left out when it is what its name has anyway). */
+function coloured(colors: Column['colors'], option: string, color: OptionColor): Record<string, OptionColor> {
+	const { [option]: _, ...others } = colors ?? {};
+	return OPTION_COLORS[toneOf(option)] === color ? others : { ...others, [option]: color };
 }
 
 /** The values a new row has to pass the filters in force (as Notion fills them in): a choice asked for, a box ticked, a value it is to be. */
@@ -682,7 +731,7 @@ export function DatabaseView({
 		<div className="db">
 			{heading && <Heading heading={heading} />}
 			<div className="db-bar">
-				<ViewTabs config={config} change={change} store={store} choose={choose} />
+				<ViewTabs config={config} change={change} store={store} choose={choose} settings={() => database.setSettingsOpen(true)} />
 				<div className="db-tools">
 					{host.askAi && (
 						<button type="button" className="db-icon-button" data-database-ask aria-label={askLabel} title={askLabel} disabled={!rows || Boolean(problem)} onClick={ask}>
@@ -692,7 +741,7 @@ export function DatabaseView({
 					<FilterButton config={config} change={change} open={database.pickingFilter} setOpen={database.setPickingFilter} opened={database.setOpenFilter} />
 					<SortButton config={config} change={change} />
 					{search === null ? (
-						<button type="button" className="db-icon-button" aria-label={t('搜索')} data-database-search onClick={() => setSearch('')}>
+						<button type="button" className="db-icon-button" aria-label={t('搜索')} title={t('搜索')} data-database-search onClick={() => setSearch('')}>
 							<Search aria-hidden />
 						</button>
 					) : (
@@ -706,7 +755,14 @@ export function DatabaseView({
 			{picked && <ChosenBar database={database} rows={visible} />}
 			{database.peek && rows && <DatabasePeek database={database} rows={visible} slug={database.peek} />}
 			{problem ? (
-				<p className="db-note is-error">{problem}</p>
+				<div className="db-empty" role="alert">
+					<p>{problem}</p>
+					<div className="db-empty-actions">
+						<button type="button" className="db-chip" data-database-retry onClick={() => void database.load()}>
+							{t('重试')}
+						</button>
+					</div>
+				</div>
 			) : !rows ? (
 				<p className="db-note">{t('正在读…')}</p>
 			) : config.view === 'board' ? (
@@ -715,6 +771,11 @@ export function DatabaseView({
 				<DatabaseGallery database={database} rows={visible} />
 			) : (
 				<DatabaseTable database={database} rows={visible} />
+			)}
+			{!problem && rows && rows.length > 0 && !visible.length && (
+				<p className="db-note" role="status" data-database-none>
+					{t('没有符合条件的行')}
+				</p>
 			)}
 		</div>
 	);
@@ -728,7 +789,7 @@ function Heading({ heading }: { heading: DatabaseHeading }) {
 	return (
 		<div className="db-heading">
 			<button type="button" className="db-heading-icon" aria-label={t('整页打开')} onClick={heading.open}>
-				{heading.icon || <Table2 aria-hidden />}
+				{heading.icon || <ViewTable aria-hidden />}
 			</button>
 			<input
 				className="db-title"
@@ -802,7 +863,7 @@ const VIEW_DRAG = 'text/x-retainnote-view';
  * The views, as Notion's tabs over a database: one clicked is shown; the one shown clicked (or any,
  * with the other button) has its menu (its name typed at the top, 布局, 复制, 删除); one dragged, put elsewhere; + adds one (a table, a board or a gallery, all rows, all columns).
  */
-function ViewTabs({ config, change, store, choose }: { config: DatabaseConfig; change(next: DatabaseConfig): void; store(next: DatabaseConfig): void; choose(id: string): void }) {
+function ViewTabs({ config, change, store, choose, settings }: { settings(): void; config: DatabaseConfig; change(next: DatabaseConfig): void; store(next: DatabaseConfig): void; choose(id: string): void }) {
 	const [menu, setMenu] = useState(false);
 	const views = keptViews(config);
 	/** The views as they now are (the database's settings as kept), `shown` the one to show. */
@@ -874,13 +935,13 @@ function ViewTabs({ config, change, store, choose }: { config: DatabaseConfig; c
 				if (index !== config.viewIndex) return tab;
 				return (
 					<Pop key={view.id || index} open={menu} onOpenChange={setMenu} width={240} trigger={tab}>
-						<ViewMenu config={config} views={views} change={change} keep={keep} close={() => setMenu(false)} />
+						<ViewMenu config={config} views={views} change={change} keep={keep} close={() => setMenu(false)} settings={settings} />
 					</Pop>
 				);
 			})}
 			<DropdownMenu>
 				<DropdownMenuTrigger asChild>
-					<button type="button" className="db-icon-button db-add-view" aria-label={t('新建视图')} data-database-add-view>
+					<button type="button" className="db-icon-button db-add-view" aria-label={t('新建视图')} title={t('新建视图')} data-database-add-view>
 						<Plus aria-hidden />
 					</button>
 				</DropdownMenuTrigger>
@@ -905,12 +966,15 @@ function ViewMenu({
 	change,
 	keep,
 	close,
+	settings,
 }: {
 	config: DatabaseConfig;
 	views: ViewSettings[];
 	change(next: DatabaseConfig): void;
 	keep(next: ViewSettings[], shown: number): void;
 	close(): void;
+	/** 视图设置, opened from it. */
+	settings(): void;
 }) {
 	const at = config.viewIndex;
 	const view = views[at]!;
@@ -959,6 +1023,18 @@ function ViewMenu({
 					}}
 				/>
 			</label>
+			<MenuRow
+				icon={Settings2}
+				onClick={() => {
+					close();
+					// Once this one is closed.
+					requestAnimationFrame(settings);
+				}}
+				data-database-view-action="settings"
+			>
+				{t('视图设置')}
+			</MenuRow>
+			<MenuLine />
 			<div className="db-menu-caption">{t('布局')}</div>
 			{VIEW_TYPES.map((type) => (
 				<MenuRow key={type} icon={LAYOUT_ICONS[type]} active={config.view === type} note={config.view === type ? <Check aria-hidden /> : null} onClick={() => change(laidOut(config, type))} data-database-view-layout={type}>
@@ -1044,7 +1120,7 @@ function NewButton({ config, change, host, add }: { config: DatabaseConfig; chan
 			</button>
 			<DropdownMenu onOpenChange={(open) => open && void host.templates().then(setTemplates, () => {})}>
 				<DropdownMenuTrigger asChild>
-					<button type="button" className="db-new-more" aria-label={t('新建用哪个模板')}>
+					<button type="button" className="db-new-more" aria-label={t('新建用哪个模板')} title={t('新建用哪个模板')}>
 						<ChevronDown aria-hidden />
 					</button>
 				</DropdownMenuTrigger>

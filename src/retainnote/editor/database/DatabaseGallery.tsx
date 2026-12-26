@@ -2,7 +2,7 @@ import { useState, type DragEvent } from 'react';
 import { FileText, Plus } from '../../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
-import { cn, shown, type DatabaseConfig, type Row, CardValue, ROW_DRAG } from './DatabaseGallery.host';
+import { cn, shown, type DatabaseConfig, type Row, CardValue, ROW_DRAG, RowMore, useCards, useRowMenu } from './DatabaseGallery.host';
 import type { Database } from './DatabaseView';
 
 /** The card a drag is over, and whether before or after it (by which half). */
@@ -23,6 +23,8 @@ export function DatabaseGallery({ database, rows }: { database: Database; rows: 
 	const { config } = database;
 	const [over, setOver] = useState<{ card: string; after: boolean } | null>(null);
 	const others = config.columns.filter((each) => !each.hidden);
+	const rowMenu = useRowMenu(database);
+	const card = useCards(database, rowMenu.ask);
 
 	const dropped = (event: DragEvent) => {
 		const slug = event.dataTransfer.getData(ROW_DRAG);
@@ -47,6 +49,7 @@ export function DatabaseGallery({ database, rows }: { database: Database; rows: 
 			onDragLeave={(event) => !event.currentTarget.contains(event.relatedTarget as Node) && setOver(null)}
 			onDrop={dropped}
 		>
+			{rowMenu.menu}
 			{rows.map((row) => {
 				const picture = coverOf(row, config);
 				return (
@@ -60,8 +63,9 @@ export function DatabaseGallery({ database, rows }: { database: Database; rows: 
 							event.dataTransfer.effectAllowed = 'move';
 						}}
 						onDragEnd={() => setOver(null)}
-						onClick={() => database.openRow(row.slug)}
+						{...card(row)}
 					>
+						<RowMore row={row} like={{}} database={database} />
 						{config.cover !== 'none' && (
 							<div className="db-gallery-cover" data-gallery-cover={picture ? 'picture' : 'none'}>
 								{picture ? <Cover src={database.host.fileUrl(row.slug, picture)} /> : null}

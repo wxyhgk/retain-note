@@ -1,5 +1,5 @@
-import { useState, type DragEvent, type ReactNode } from 'react';
-import { Check, ChevronLeft, ChevronRight, Eye, EyeOff, FileStack, GalleryThumbnails, GripVertical, Group, Layers, LayoutGrid, ListFilter, PanelRight, Plus, Scaling, Settings2, SquareKanban, Table2, ArrowUpDown, X } from '../../icons/index.ts';
+import { useEffect, useState, type DragEvent, type ReactNode } from 'react';
+import { Check, ChevronLeft, ChevronRight, Eye, EyeOff, FileStack, GalleryThumbnails, GripVertical, Group, ListFilter, Maximize2, PanelRight, Plus, Scaling, Settings2, ArrowUpDown, ViewBoard, ViewGallery, ViewTable, X } from '../../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
@@ -9,7 +9,7 @@ import { chipText, SortEditor } from './database-filters';
 import { belowMiddle, MenuLine, MenuRow, Pop, TYPE_ICONS } from './database-parts';
 import type { Database } from './DatabaseView';
 
-export const LAYOUT_ICONS = { table: Table2, board: SquareKanban, gallery: LayoutGrid } as const;
+export const LAYOUT_ICONS = { table: ViewTable, board: ViewBoard, gallery: ViewGallery } as const;
 
 /** The view shown laid out as `type` (a board by the column it was by, else the first choice there is). */
 export function laidOut(config: DatabaseConfig, type: ViewType): DatabaseConfig {
@@ -30,10 +30,16 @@ const BACK: Partial<Record<Page, Page>> = { open: 'layout', cover: 'layout', siz
  */
 export function SettingsButton({ database }: { database: Database }) {
 	const { config, change, host } = database;
-	const [open, setOpen] = useState(false);
+	const { settingsOpen: open, setSettingsOpen: setOpen } = database;
 	const [page, setPage] = useState<Page>('main');
 	const [templates, setTemplates] = useState<Array<{ id: string; name: string }>>([]);
 	const close = () => setOpen(false);
+	// Opened (from the sliders, or a view's menu): at its first page.
+	useEffect(() => {
+		if (!open) return;
+		setPage('main');
+		void host.templates().then(setTemplates, () => {});
+	}, [open]);
 	const shownCount = config.columns.filter((column) => !column.hidden).length;
 	const group = config.view === 'board' ? config.group : config.view === 'table' ? config.tableGroup : null;
 	const template = config.template === null ? t('空白页') : (templates.find((each) => each.id === config.template)?.name ?? config.template);
@@ -49,7 +55,7 @@ export function SettingsButton({ database }: { database: Database }) {
 		size: t('卡片大小'),
 		template: t('新页面用的模板'),
 	};
-	const line = (to: Page, icon: typeof Table2, note: ReactNode, mark: `data-${string}`) => (
+	const line = (to: Page, icon: typeof Plus, note: ReactNode, mark: `data-${string}`) => (
 		<MenuRow
 			icon={icon}
 			onClick={() => setPage(to)}
@@ -67,13 +73,7 @@ export function SettingsButton({ database }: { database: Database }) {
 	return (
 		<Pop
 			open={open}
-			onOpenChange={(next) => {
-				if (next) {
-					setPage('main');
-					void host.templates().then(setTemplates, () => {});
-				}
-				setOpen(next);
-			}}
+			onOpenChange={setOpen}
 			align="end"
 			width={290}
 			trigger={
@@ -166,7 +166,7 @@ export function SettingsButton({ database }: { database: Database }) {
 						<Choice on={config.openAs === 'peek'} icon={PanelRight} pick={() => change({ ...config, openAs: 'peek' })} mark={{ 'data-database-open-as': 'peek' }}>
 							{t('侧边预览')}
 						</Choice>
-						<Choice on={config.openAs === 'page'} icon={Layers} pick={() => change({ ...config, openAs: 'page' })} mark={{ 'data-database-open-as': 'page' }}>
+						<Choice on={config.openAs === 'page'} icon={Maximize2} pick={() => change({ ...config, openAs: 'page' })} mark={{ 'data-database-open-as': 'page' }}>
 							{t('整页')}
 						</Choice>
 					</>
@@ -217,7 +217,7 @@ export function SettingsButton({ database }: { database: Database }) {
 }
 
 /** One of several, the one it is now ticked. */
-function Choice({ on, icon, pick, mark = {}, children }: { on: boolean; icon?: typeof Table2; pick(): void; mark?: Record<`data-${string}`, string>; children: ReactNode }) {
+function Choice({ on, icon, pick, mark = {}, children }: { on: boolean; icon?: typeof Plus; pick(): void; mark?: Record<`data-${string}`, string>; children: ReactNode }) {
 	return (
 		<MenuRow icon={icon} active={on} note={on ? <Check aria-hidden /> : null} onClick={pick} {...mark}>
 			{children}

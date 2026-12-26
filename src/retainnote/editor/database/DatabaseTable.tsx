@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { createPortal } from 'react-dom';
-import { ArrowDown, ArrowDownToLine, ArrowLeftToLine, ArrowRightToLine, ArrowUp, ArrowUpRight, ArrowUpToLine, Check, ChevronDown, ChevronRight, EyeOff, FileText, GripVertical, Group, ListFilter, Maximize2, PanelRight, Plus, Sigma, Trash2, WrapText } from '../../icons/index.ts';
+import { Fragment, useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { ArrowDown, ArrowLeftToLine, ArrowRightToLine, ArrowUp, ArrowUpRight, Check, ChevronDown, ChevronRight, Copy, EyeOff, FileText, GripVertical, Group, ListFilter, Maximize2, PanelRight, Plus, Sigma, Trash2, WrapText } from '../../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import {
@@ -13,16 +12,21 @@ import {
 	shown,
 	TITLE,
 	TITLE_WIDTH,
+	type CalcKind,
 	type Column,
 	type Row,
 	CellField,
 	DatePicker,
 	DateText,
+	MenuHead,
 	MenuLine,
 	MenuRow,
+	OptionMenu,
 	OptionPicker,
 	Pill,
 	Pop,
+	RowMenu,
+	toneIn,
 	TYPE_ICONS,
 	TypeList,
 	typeName,
@@ -32,6 +36,7 @@ import {
 	copiedText,
 	pastedValue,
 	tableText,
+	useRowMenu,
 } from './DatabaseTable.host';
 import type { Database, Spot } from './DatabaseView';
 
@@ -69,9 +74,14 @@ export function DatabaseTable({ database, rows }: { database: Database; rows: Ro
 	/** The rows as they are shown, in order (those of folded groups left out): what the keys go through. */
 	const shownRows = groups ? groups.flatMap((group) => (folded.has(keyOf(group.value)) ? [] : group.rows)) : rows;
 	const keys = useTableKeys(database, shownRows, columns);
-	/** The row whose menu is open where it was pressed with the other button (as Notion's), and where that was. */
-	const [asked, setAsked] = useState<{ row: Row; x: number; y: number } | null>(null);
-	const [asking, setAsking] = useState(false);
+	/** A row more in a group: of its choice; the group folded, unfolded to show it. */
+	const addTo = (value: string | null) => {
+		setFolded((before) => new Set([...before].filter((key) => key !== keyOf(value))));
+		void database.addRow(value === null ? {} : { [groupColumn!.name]: groupColumn!.type === 'checkbox' ? value === 'true' : value });
+	};
+	/** What a row put beside `row` is given: its group's choice. */
+	const like = (row: Row): Record<string, unknown> => (groupColumn && row.props[groupColumn.name] !== undefined ? { [groupColumn.name]: row.props[groupColumn.name] } : {});
+	const rowMenu = useRowMenu(database, like, () => database.focusTable());
 	const askRow = (event: ReactMouseEvent<HTMLElement>) => {
 		const target = event.target as HTMLElement;
 		// In what it popped up, in words being typed, on a link: the browser's own menu.
@@ -80,15 +90,8 @@ export function DatabaseTable({ database, rows }: { database: Database; rows: Ro
 		const cell = target.closest<HTMLElement>('.database-row') ?? event.currentTarget.querySelector<HTMLElement>('.db-td.is-cursor');
 		const slug = cell?.closest<HTMLElement>('.database-row')?.dataset.row;
 		const row = shownRows.find((each) => each.slug === slug);
-		if (!cell || !row) return;
-		event.preventDefault();
-		const box = cell.getBoundingClientRect();
-		const byKeys = cell.classList.contains('is-cursor');
-		setAsked({ row, x: byKeys ? box.left : event.clientX, y: byKeys ? box.bottom : event.clientY });
-		setAsking(true);
+		if (cell && row) rowMenu.ask(event, row, cell.classList.contains('is-cursor') ? cell : null);
 	};
-	/** What a row put beside `row` is given: its group's choice. */
-	const like = (row: Row): Record<string, unknown> => (groupColumn && row.props[groupColumn.name] !== undefined ? { [groupColumn.name]: row.props[groupColumn.name] } : {});
 
 	const over = (row: Row) => (event: DragEvent) => {
 		if (!event.dataTransfer.types.includes(ROW_DRAG)) return;
@@ -132,13 +135,7 @@ export function DatabaseTable({ database, rows }: { database: Database; rows: Ro
 
 	return (
 		<div className="db-scroll" onContextMenu={askRow}>
-			{asked &&
-				createPortal(
-					<Pop open={asking} onOpenChange={setAsking} width={220} offset={2} trigger={<span className="db-point" style={{ left: asked.x, top: asked.y }} />}>
-						<RowMenu row={asked.row} like={like(asked.row)} database={database} close={() => setAsking(false)} />
-					</Pop>,
-					document.body,
-				)}
+			{rowMenu.menu}
 			{/* Rows of cells as wide as their columns (divs, as Notion's: the editor's table look is not theirs); the keys its
 			    own while no cell is typed in (useTableKeys). */}
 			<div className="db-table" role="table" style={{ width }} tabIndex={-1} ref={database.table} onKeyDown={keys.down} onCopy={keys.copy} onPaste={keys.paste}>
@@ -181,12 +178,26 @@ export function DatabaseTable({ database, rows }: { database: Database; rows: Ro
 										</button>
 										<GroupName column={groupColumn!} value={group.value} />
 										<span className="db-group-count">{group.rows.length}</span>
+										{groupColumn!.type === 'select' && group.value !== null && (
+											<OptionMenu
+												className="db-group-tool"
+												side="bottom"
+												option={group.value}
+												column={groupColumn!}
+												rename={(to) => database.renameOption(groupColumn!, group.value!, to)}
+												color={(color) => database.colorOption(groupColumn!, group.value!, color)}
+												remove={() => database.removeOption(groupColumn!, group.value!)}
+											/>
+										)}
+										<button type="button" className="db-icon-button db-group-tool" aria-label={t('在这一组新建')} title={t('在这一组新建')} data-database-group-new={key} onClick={() => addTo(group.value)}>
+											<Plus aria-hidden />
+										</button>
 										</span>
 									</div>
 									{!shut && group.rows.map((row) => drawRow(row))}
 									{!shut && (
 										<div className="db-tr db-foot" style={{ width }}>
-											<button type="button" className="db-add-row" data-database-group-add={key} onClick={() => void database.addRow(group.value === null ? {} : { [groupColumn!.name]: groupColumn!.type === 'checkbox' ? group.value === 'true' : group.value })}>
+											<button type="button" className="db-add-row" data-database-group-add={key} onClick={() => addTo(group.value)}>
 												<span className="db-stays">
 													<Plus aria-hidden />
 													{t('新建')}
@@ -232,6 +243,8 @@ export function DatabaseTable({ database, rows }: { database: Database; rows: Ro
 function TitleHead({ database, rows, resize, width }: { database: Database; rows: Row[]; resize(width: number | null): void; width: number }) {
 	const { config, change } = database;
 	const [open, setOpen] = useState(false);
+	const [calculating, setCalculating] = useState(false);
+	const calc = config.calcs[TITLE] ?? 'count';
 	const all = rows.length > 0 && rows.every((row) => database.chosenRows.has(row.slug));
 	const startResize = useResize(width, resize, (next) => change({ ...database.config, titleWidth: Math.round(next) }));
 	return (
@@ -243,8 +256,11 @@ function TitleHead({ database, rows, resize, width }: { database: Database; rows
 			</div>
 			<Pop
 				open={open}
-				onOpenChange={setOpen}
-				width={220}
+				onOpenChange={(next) => {
+					setCalculating(false);
+					setOpen(next);
+				}}
+				width={240}
 				trigger={
 					<button type="button" className="db-th-button" data-column-head={TITLE}>
 						<TYPE_ICONS.title aria-hidden />
@@ -252,20 +268,44 @@ function TitleHead({ database, rows, resize, width }: { database: Database; rows
 					</button>
 				}
 			>
-				<div className="db-menu">
-					<SortAndFilter database={database} name={TITLE} close={() => setOpen(false)} />
-					<MenuRow icon={WrapText} onClick={() => change({ ...config, titleWrap: !config.titleWrap })} note={config.titleWrap ? <Check aria-hidden /> : null} data-database-wrap={TITLE}>
-						{t('换行显示')}
-					</MenuRow>
-					{config.filter.length === 0 && config.sorts.length === 0 ? null : (
-						<>
-							<MenuLine />
-							<MenuRow icon={Trash2} onClick={() => change({ ...config, filter: [], sorts: [] })}>
-								{t('去掉所有筛选和排序')}
-							</MenuRow>
-						</>
-					)}
-				</div>
+				{calculating ? (
+					<CalcMenu
+						type="title"
+						kind={calc}
+						back={() => setCalculating(false)}
+						pick={(kind) => {
+							setOpen(false);
+							database.setCalc(TITLE, kind);
+						}}
+					/>
+				) : (
+					<div className="db-menu">
+						<SortAndFilter database={database} name={TITLE} close={() => setOpen(false)} />
+						<CalcRow kind={calc} onClick={() => setCalculating(true)} />
+						<MenuLine />
+						<MenuRow icon={WrapText} onClick={() => change({ ...config, titleWrap: !config.titleWrap })} note={config.titleWrap ? <Check aria-hidden /> : null} data-database-wrap={TITLE}>
+							{t('换行显示')}
+						</MenuRow>
+						<MenuRow
+							icon={ArrowRightToLine}
+							onClick={() => {
+								setOpen(false);
+								database.addColumn('text', 0);
+							}}
+							data-database-insert-first
+						>
+							{t('向右插入')}
+						</MenuRow>
+						{config.filter.length === 0 && config.sorts.length === 0 ? null : (
+							<>
+								<MenuLine />
+								<MenuRow icon={Trash2} onClick={() => change({ ...config, filter: [], sorts: [] })}>
+									{t('去掉所有筛选和排序')}
+								</MenuRow>
+							</>
+						)}
+					</div>
+				)}
 			</Pop>
 			<span className="db-resize" aria-hidden onPointerDown={startResize} data-database-resize={TITLE} />
 		</div>
@@ -275,9 +315,11 @@ function TitleHead({ database, rows, resize, width }: { database: Database; rows
 function SortAndFilter({ database, name, close }: { database: Database; name: string; close(): void }) {
 	const { config, change } = database;
 	const type = name === TITLE ? 'title' : (config.columns.find((column) => column.name === name)?.type ?? 'text');
+	const sorted = config.sorts.find((sort) => sort.column === name)?.dir;
+	/** By it, that way round alone; the one in force already, let go of. */
 	const sortBy = (dir: 'asc' | 'desc') => {
 		close();
-		change({ ...config, sorts: [{ column: name, dir }] });
+		change({ ...config, sorts: sorted === dir ? config.sorts.filter((sort) => sort.column !== name) : [{ column: name, dir }] });
 	};
 	return (
 		<>
@@ -301,10 +343,10 @@ function SortAndFilter({ database, name, close }: { database: Database; name: st
 			>
 				{t('筛选')}
 			</MenuRow>
-			<MenuRow icon={ArrowUp} onClick={() => sortBy('asc')} data-database-sort-asc>
+			<MenuRow icon={ArrowUp} onClick={() => sortBy('asc')} note={sorted === 'asc' ? <Check aria-hidden /> : null} data-database-sort-asc>
 				{t('升序')}
 			</MenuRow>
-			<MenuRow icon={ArrowDown} onClick={() => sortBy('desc')} data-database-sort-desc>
+			<MenuRow icon={ArrowDown} onClick={() => sortBy('desc')} note={sorted === 'desc' ? <Check aria-hidden /> : null} data-database-sort-desc>
 				{t('降序')}
 			</MenuRow>
 		</>
@@ -419,33 +461,30 @@ export function ColumnMenu({ column, database, close }: { column: Column; databa
 	const Icon = TYPE_ICONS[column.type];
 	if (mode === 'type') {
 		return (
-			<TypeList
-				chosen={column.type}
-				pick={(type) => {
-					database.setColumnType(column, type);
-					setMode('main');
-				}}
-			/>
+			<div className="db-panel">
+				<MenuHead title={t('类型')} back={() => setMode('main')} />
+				<TypeList
+					chosen={column.type}
+					pick={(type) => {
+						database.setColumnType(column, type);
+						setMode('main');
+					}}
+				/>
+			</div>
 		);
 	}
 	const calc = database.config.calcs[column.name] ?? 'none';
 	if (mode === 'calc') {
 		return (
-			<div className="db-menu">
-				{calcKinds(column.type).map((kind) => (
-					<MenuRow
-						key={kind}
-						onClick={() => {
-							database.setCalc(column.name, kind);
-							close();
-						}}
-						note={kind === calc ? <Check aria-hidden /> : null}
-						data-database-column-calc={kind}
-					>
-						{calcName(kind)}
-					</MenuRow>
-				))}
-			</div>
+			<CalcMenu
+				type={column.type}
+				kind={calc}
+				back={() => setMode('main')}
+				pick={(kind) => {
+					database.setCalc(column.name, kind);
+					close();
+				}}
+			/>
 		);
 	}
 	const grouped = database.config.tableGroup === column.name;
@@ -519,19 +558,7 @@ export function ColumnMenu({ column, database, close }: { column: Column; databa
 					{t('按它分组')}
 				</MenuRow>
 			)}
-			<MenuRow
-				icon={Sigma}
-				onClick={() => setMode('calc')}
-				note={
-					<>
-						{calc === 'none' ? null : calcName(calc)}
-						<ChevronRight aria-hidden />
-					</>
-				}
-				data-database-column-calc-menu
-			>
-				{t('计算')}
-			</MenuRow>
+			<CalcRow kind={calc} onClick={() => setMode('calc')} />
 			<MenuLine />
 			<MenuRow icon={WrapText} onClick={() => database.wrapColumn(column, !column.wrap)} note={column.wrap ? <Check aria-hidden /> : null} data-database-wrap={column.name}>
 				{t('换行显示')}
@@ -552,6 +579,16 @@ export function ColumnMenu({ column, database, close }: { column: Column; databa
 			</MenuRow>
 			<MenuRow icon={ArrowRightToLine} onClick={() => database.addColumn('text', at + 1)}>
 				{t('向右插入')}
+			</MenuRow>
+			<MenuRow
+				icon={Copy}
+				onClick={() => {
+					close();
+					void database.duplicateColumn(column);
+				}}
+				data-database-duplicate-column
+			>
+				{t('复制属性')}
 			</MenuRow>
 			<MenuLine />
 			<MenuRow icon={Trash2} danger onClick={() => setMode('delete')} data-database-delete-column>
@@ -633,49 +670,6 @@ function RowHandle({ row, rows, like, database, dragging }: { row: Row; rows: Ro
 			>
 				<RowMenu row={row} like={like} database={database} close={() => setOpen(false)} />
 			</Pop>
-		</div>
-	);
-}
-
-/** A row's menu, as Notion's (its ⋮⋮ clicked, or the row pressed with the other button): opened beside, whole or in a tab; a row put over or under it (`like`: what it is given); deleted. */
-function RowMenu({ row, like, database, close }: { row: Row; like: Record<string, unknown>; database: Database; close(): void }) {
-	const line = (icon: typeof Plus, text: string, name: string, act: () => void) => (
-		<MenuRow
-			icon={icon}
-			onClick={() => {
-				close();
-				act();
-			}}
-			data-database-row-action={name}
-		>
-			{text}
-		</MenuRow>
-	);
-	return (
-		<div className="db-menu">
-			{line(PanelRight, t('在侧边预览里打开'), 'peek', () => database.peekRow(row.slug))}
-			{line(Maximize2, t('整页打开'), 'page', () => database.host.open(row.slug))}
-			{line(ArrowUpRight, t('在新标签页打开'), 'tab', () => database.host.openInNewTab(row.slug))}
-			<MenuLine />
-			{/* (Sorted, a row goes where the order puts it.) */}
-			{database.config.sorts.length === 0 && (
-				<>
-					{line(ArrowUpToLine, t('在上面插入一行'), 'above', () => void database.addRow(like, { before: row.slug }))}
-					{line(ArrowDownToLine, t('在下面插入一行'), 'below', () => void database.addRow(like, { after: row.slug }))}
-					<MenuLine />
-				</>
-			)}
-			<MenuRow
-				icon={Trash2}
-				danger
-				data-database-delete-row
-				onClick={() => {
-					close();
-					void database.removeRow(row);
-				}}
-			>
-				{t('删除')}
-			</MenuRow>
 		</div>
 	);
 }
@@ -782,7 +776,7 @@ export function Cell({ row, column, database, inPeek = false }: { row: Row; colu
 				trigger={
 					<button type="button" className={cn('db-cell db-cell-pills', open && 'is-active')} data-database-choices>
 						{chosen.map((option) => (
-							<Pill key={option}>{option}</Pill>
+							<Pill key={option} tone={toneIn(column, option)}>{option}</Pill>
 						))}
 					</button>
 				}
@@ -797,6 +791,7 @@ export function Cell({ row, column, database, inPeek = false }: { row: Row; colu
 					}}
 					addOption={(option) => database.addOption(column, option)}
 					renameOption={(from, to) => database.renameOption(column, from, to)}
+					colorOption={(option, color) => database.colorOption(column, option, color)}
 					removeOption={(option) => database.removeOption(column, option)}
 					moveOption={(option, target, after) => database.moveOption(column, option, target, after)}
 				/>
@@ -957,6 +952,12 @@ function useTableKeys(database: Database, rows: Row[], columns: Column[]) {
 		},
 		down(event: KeyboardEvent) {
 			if (!ours(event.target) || event.nativeEvent.isComposing) return;
+			if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+				// (Asked for here: Chromium on a Mac makes nothing of ⇧F10.)
+				event.preventDefault();
+				if (cursor) event.currentTarget.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+				return;
+			}
 			const mod = event.metaKey || event.ctrlKey;
 			if (mod && event.key.toLowerCase() === 'a') {
 				const last = spotAt(rows.length - 1, names.length - 1);
@@ -1049,22 +1050,55 @@ function Calc({ name, column, rows, database }: { name: string; column: Column |
 				</button>
 			}
 		>
+			<CalcMenu
+				type={column ? column.type : 'title'}
+				kind={kind}
+				pick={(each) => {
+					setOpen(false);
+					database.setCalc(name, each);
+				}}
+			/>
+		</Pop>
+	);
+}
+
+/** 计算 in a column's menu: what is worked out of it now, gone to its workings. */
+function CalcRow({ kind, onClick }: { kind: CalcKind; onClick(): void }) {
+	return (
+		<MenuRow
+			icon={Sigma}
+			onClick={onClick}
+			note={
+				<>
+					{kind === 'none' ? null : calcName(kind)}
+					<ChevronRight aria-hidden />
+				</>
+			}
+			data-database-column-calc-menu
+		>
+			{t('计算')}
+		</MenuRow>
+	);
+}
+
+/** The workings a kind of column offers, in groups as Notion's: none; how many; what part of them; those of its kind. `back`: come to from its menu. */
+function CalcMenu({ type, kind, pick, back }: { type: Column['type'] | 'title'; kind: CalcKind; pick(kind: CalcKind): void; back?(): void }) {
+	const groupOf = (each: CalcKind) => (each === 'none' ? 0 : ['count', 'filled', 'empty', 'unique', 'checked', 'unchecked'].includes(each) ? 1 : each.endsWith('-percent') ? 2 : 3);
+	const kinds = calcKinds(type);
+	return (
+		<div className={back ? 'db-panel' : undefined}>
+			{back && <MenuHead title={t('计算')} back={back} />}
 			<div className="db-menu">
-				{calcKinds(column ? column.type : 'title').map((each) => (
-					<MenuRow
-						key={each}
-						onClick={() => {
-							setOpen(false);
-							database.setCalc(name, each);
-						}}
-						note={each === kind ? <Check aria-hidden /> : null}
-						data-database-calc-kind={each}
-					>
-						{calcName(each)}
-					</MenuRow>
+				{kinds.map((each, at) => (
+					<Fragment key={each}>
+						{at > 0 && groupOf(each) !== groupOf(kinds[at - 1]!) && <MenuLine />}
+						<MenuRow onClick={() => pick(each)} note={each === kind ? <Check aria-hidden /> : null} {...(back ? { 'data-database-column-calc': each } : { 'data-database-calc-kind': each })}>
+							{calcName(each)}
+						</MenuRow>
+					</Fragment>
 				))}
 			</div>
-		</Pop>
+		</div>
 	);
 }
 
@@ -1078,5 +1112,5 @@ function GroupName({ column, value }: { column: Column; value: string | null }) 
 				{value === 'true' ? t('已勾选') : t('未勾选')}
 			</span>
 		);
-	return <Pill>{value}</Pill>;
+	return <Pill tone={toneIn(column, value)}>{value}</Pill>;
 }
