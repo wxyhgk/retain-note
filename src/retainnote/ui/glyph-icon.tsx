@@ -1,4 +1,4 @@
-import { Bookmark, Calendar, File, FileText, Folder, Hash, History, MessageSquare, Quote, Search, Table2, type LucideIcon } from "../icons/index.ts"
+import { AppWindow, ArrowUpToLine, Bookmark, Bot, Brain, Calendar, ChevronRight, CircleDot, Ellipsis, File, FileText, Folder, Globe, Hash, History, ImageDown, Keyboard, MessageSquare, Plus, Quote, Search, Settings2, Space, SunMoon, Table2, Upload, type LucideIcon } from "../icons/index.ts"
 
 import { cn } from "@retainnote/lib/utils"
 
@@ -13,12 +13,29 @@ const GLYPHS: Record<string, LucideIcon> = {
   "▫": File,
   "▸": Folder,
   "◇": MessageSquare,
-  "▦": Calendar,
+  "▦": Table2,
+  "◷": Calendar,
   "⌕": Search,
   "⚑": Bookmark,
   "❝": Quote,
   "↺": History,
   "#": Hash,
+  // ⌘K's commands (wiring/quick-commands.ts), and what its lists say of themselves.
+  "›": ChevronRight,
+  "＋": Plus,
+  "⚙": Settings2,
+  "⌨": Keyboard,
+  "◎": Brain,
+  "◐": SunMoon,
+  "␣": Space,
+  "▣": AppWindow,
+  "◔": Bot,
+  "◉": CircleDot,
+  "⇪": Upload,
+  "⇣": Globe,
+  "⇩": ImageDown,
+  "⇱": ArrowUpToLine,
+  "…": Ellipsis,
 }
 
 function GlyphIcon({ icon, className }: { icon: string; className?: string }) {

@@ -96,8 +96,8 @@ test('记忆: entry by entry, each confirmed, changed, set aside and put back, d
 
 	// 删 (asked first); 改动记录: undone.
 	await entry(page, 'CREST 3.0').hover();
-	page.once('dialog', (asked) => void asked.accept());
 	await entry(page, 'CREST 3.0').locator('.memory-delete').click();
+	await page.locator('#ask-confirm [data-confirm="yes"]').click();
 	await expect(entry(page, 'CREST 3.0')).toHaveCount(0);
 	await page.locator('#memory-tab-history').click();
 	const latest = page.locator('#memory-history .memory-change').first();
@@ -140,8 +140,8 @@ test('记忆: a file whole as text (an AI wrote it meanwhile: not written over);
 	expect(existsSync(join(memoryFolder(), 'projects', 'xtb.md'))).toBe(true);
 	const xtb = fileCard(page, 'projects/xtb.md');
 	await xtb.hover();
-	page.once('dialog', (asked) => void asked.accept());
 	await xtb.getByRole('button', { name: '删除这个文件' }).click();
+	await page.locator('#ask-confirm [data-confirm="yes"]').click();
 	await expect(page$(page).locator('.memory-file h3')).toHaveText(['目录', '你的偏好']);
 	expect(existsSync(join(memoryFolder(), 'projects', 'xtb.md'))).toBe(false);
 

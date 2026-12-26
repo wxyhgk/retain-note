@@ -9,6 +9,7 @@ import { checkFiles, type FilesCheck, type UnusedFile } from '../../api/upkeep';
 import { openPageAt } from './ask';
 import { errorText, Status } from './Frame';
 import { Hint, StateIcon } from './settings-parts';
+import { askConfirm } from './Confirm';
 
 const keyOf = (file: { slug: string; path: string }) => `${file.slug}/${file.path}`;
 
@@ -49,7 +50,7 @@ export function FilesCheckSettings({ onClose }: { onClose(): void }) {
 	async function trash(files: UnusedFile[]): Promise<void> {
 		if (!files.length) return;
 		const asked = files.length === 1 ? t('把 {page} 里的 {path} 移到回收站？\n在回收站里能恢复（保留 30 天）。', { page: files[0].title, path: files[0].path }) : t('把选中的 {count} 个文件移到回收站？\n在回收站里能恢复（保留 30 天）。', { count: files.length });
-		if (!window.confirm(asked)) return;
+		if (!(await askConfirm(asked, t('移到回收站')))) return;
 		setBusy(true);
 		let moved = 0;
 		const failed: string[] = [];

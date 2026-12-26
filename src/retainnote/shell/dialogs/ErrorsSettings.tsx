@@ -8,6 +8,7 @@ import { clearPageErrors, pageErrors, type PageError } from '../../api/upkeep';
 import { timeAgo } from '../../common/time-ago';
 import { errorText, Status } from './Frame';
 import { Hint, StateIcon } from './settings-parts';
+import { askConfirm } from './Confirm';
 
 const KINDS = (): Record<PageError['kind'], string> => ({
 	error: t('出错'),
@@ -56,7 +57,7 @@ export function ErrorsSettings() {
 	}
 
 	async function clear(): Promise<void> {
-		if (!window.confirm(t('清空出错记录？'))) return;
+		if (!(await askConfirm(t('清空出错记录？'), t('清空')))) return;
 		try {
 			await clearPageErrors();
 			setStatus({ text: t('清空了'), error: false });

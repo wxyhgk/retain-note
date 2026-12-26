@@ -7,6 +7,7 @@ import { rebuildSemantic, saveSemanticSettings, semanticSettings, semanticStatus
 import { watchSemanticIndex } from '../../common/disk-events';
 import { Field } from './AiSettings';
 import { Actions, errorText, Status } from './Frame';
+import { askConfirm } from './Confirm';
 
 /** How the index is, in a line: nothing set, building, how much is in it, what went wrong last. */
 function statusLine(status: SemanticStatus | null): { text: string; error: boolean } {
@@ -64,7 +65,7 @@ function SemanticForm({ shown, status, onStatus }: { shown: SemanticSettingsShow
 	}
 
 	async function rebuild(): Promise<void> {
-		if (!window.confirm(t('丢掉现有的索引，从头再建一遍？每一段都要重新请求向量模型。'))) return;
+		if (!(await askConfirm(t('丢掉现有的索引，从头再建一遍？\n每一段都要重新请求向量模型。'), t('重建')))) return;
 		try {
 			onStatus(await rebuildSemantic());
 			setSaid({ text: t('正在从头建立索引'), error: false });

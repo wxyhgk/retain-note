@@ -251,7 +251,7 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 			const files = fuzzyFilter(ask.files, query, { title: (entry) => name(entry.path), hint: (entry) => entry.path })
 				.map((entry): Row => ({ key: `f:${entry.path}`, slug: '', file: entry.path, title: name(entry.path), ...(query ? { marks: fuzzyMarks(query, name(entry.path)) } : {}), icon: '▢', snippet: entry.size === undefined ? t('这篇的文件') : t('这篇的文件 · {size}', { size: fileSize(entry.size) }) }));
 			// 今天, 明天, 昨天 (`@jt`, `@today`): first, once typed.
-			const dates = mentionDates(new Date(), query).map((day): Row => ({ key: `t:${day.date}`, slug: '', date: day.date, title: day.label, icon: '▦', snippet: day.date }));
+			const dates = mentionDates(new Date(), query).map((day): Row => ({ key: `t:${day.date}`, slug: '', date: day.date, title: day.label, icon: '◷', snippet: day.date }));
 			return [...dates, ...recentRows, ...(recent.length ? files.map((entry) => ({ ...entry, group: t('这篇的文件') })) : files), ...found];
 		}
 		if (ask.mode !== 'pick' || !query || found.some((entry) => entry.title === query)) return [...recentRows, ...found];
@@ -517,7 +517,7 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 			hint={
 				<>
 					<kbd>↑</kbd>
-					<kbd>↓</kbd> {t('选择')} · <kbd>↵</kbd> {commandMode ? t('执行') : t('打开')} · {ask.mode === 'find' && !commandMode && host.openBeside && <><kbd>{shownKey('Mod-Enter')}</kbd> {t('在旁边打开')} · <kbd>{shownKey(`Mod-${t('点击')}`)}</kbd> {t('新标签页')} · </>}{ask.mode === 'find' && <><kbd>Tab</kbd> {meaning ? t('按字') : t('按意思')} · </>}<kbd>Esc</kbd> {t('关闭')}
+					<kbd>↓</kbd> {t('选择')} · <kbd>↵</kbd> {commandMode ? t('执行') : { find: t('打开'), pick: t('链接'), place: t('移动'), mention: t('插入') }[ask.mode]} · {ask.mode === 'find' && !commandMode && host.openBeside && <><kbd>{shownKey('Mod-Enter')}</kbd> {t('在旁边打开')} · <kbd>{shownKey(`Mod-${t('点击')}`)}</kbd> {t('新标签页')} · </>}{ask.mode === 'find' && <><kbd>Tab</kbd> {meaning ? t('按字') : t('按意思')} · </>}<kbd>Esc</kbd> {t('关闭')}
 					{meaning && meaningNote && shown.length > 0 && <span id="quick-find-meaning-note" className="float-right">{meaningNote}</span>}
 				</>
 			}

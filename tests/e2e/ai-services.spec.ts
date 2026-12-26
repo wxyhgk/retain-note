@@ -326,8 +326,8 @@ test('a service deleted from the AI it was added for (asked first): the conversa
 		await expect(message(page)).toHaveText('问到：丙 收到（bing-pro）');
 
 		await openServices(page, 'claude');
-		page.once('dialog', (dialog) => void dialog.accept());
 		await serviceMenu(card, '丙', '删掉');
+		await page.locator('#ask-confirm [data-confirm="yes"]').click();
 		await expect(card.locator('.ai-sheet-result').last()).toHaveText('已删掉「丙」');
 		await expect(card.locator('[data-service]')).toHaveCount(0);
 		expect(saved().aiServices).toEqual({ services: [], last: { claude: { service: 'claude-account' } } });

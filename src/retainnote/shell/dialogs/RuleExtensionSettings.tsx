@@ -4,6 +4,7 @@ import { Button } from '@retainnote/ui/button';
 import { desktopBridge } from '../../common/desktop-bridge';
 import { changeRuleExtension, listRuleExtensions, type RuleExtensions } from '../../api/rule-extensions';
 import { errorText, Status } from './Frame';
+import { askConfirm } from './Confirm';
 
 function ExampleResult({ index, expected, actual }: { index: number; expected: string[]; actual?: string[] }) {
 	const want = [...expected].sort();
@@ -46,7 +47,7 @@ export function RuleExtensionSettings({ revision = 0 }: { revision?: number }) {
 		setBusy(true);
 		setStatus({ text: '', error: false });
 		try {
-			if (action === 'disable' && !window.confirm(t('停用这条规则？依赖它的 CSV 预检会立即不可用。'))) return;
+			if (action === 'disable' && !(await askConfirm(t('停用这条规则？\n依赖它的 CSV 预检会立即不可用。'), t('停用')))) return;
 			setListed(await (action === 'refresh' ? listRuleExtensions() : changeRuleExtension(action, id, digest, token!)));
 			if (action === 'approve') setStatus({ text: t('规则已启用，可以回到原对话使用'), error: false });
 		} catch (error) {

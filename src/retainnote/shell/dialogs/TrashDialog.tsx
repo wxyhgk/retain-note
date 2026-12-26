@@ -11,7 +11,7 @@ import type { TrashEntry } from '../../types';
 import { fuzzyFilter } from '../../common/fuzzy-find';
 import { timeAgo } from '../../common/time-ago';
 import { Confirm } from './Confirm';
-import { errorText, Frame, Status } from './Frame';
+import { Empty, errorText, Frame, Status } from './Frame';
 import { GlyphIcon } from '@retainnote/ui/glyph-icon';
 
 /** What the trash needs from the RetainNote around it. */
@@ -147,7 +147,7 @@ export function TrashDialog({ host, onClose }: { host: TrashHost; onClose(): voi
 						</Tip>
 					</Row>
 				))}
-				{entries?.length === 0 && <li className={emptyLook}>{t('回收站是空的')}</li>}
+				{entries?.length === 0 && <li className={cn(emptyLook, 'self-center')}><Empty icon={Trash2} title={t('回收站是空的')} /></li>}
 				{!!entries?.length && !listed.length && <li className={emptyLook}>{t('没有找到「{query}」', { query: query.trim() })}</li>}
 				{failed && entries === null && (
 					<li className={emptyLook}>

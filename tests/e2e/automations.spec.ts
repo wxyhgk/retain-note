@@ -73,8 +73,8 @@ test('a task made and run now: the AI told its prompt; the run in its history; i
 	await page.getByRole('menuitem', { name: '定时任务…' }).click();
 	await task.locator('.automation-pause').click();
 	await expect(task.locator('.automation-when')).toContainText('已暂停');
-	page.once('dialog', (asked) => void asked.accept());
 	await task.locator('.automation-delete').click();
+	await page.locator('#ask-confirm [data-confirm="yes"]').click();
 	await expect(dialog(page).locator('#automations-list')).toContainText('还没有定时任务');
 });
 
@@ -133,8 +133,8 @@ test('an AI’s own timer and watched page (set_timer, watch_page): listed with 
 	await expect(watch).toContainText('页面有改动时');
 	await expect(watch.locator('.automation-when')).toContainText('盯着 project，等它有改动');
 	// Deleted as any task (asked first).
-	page.once('dialog', (asked) => void asked.accept());
 	await watch.locator('.automation-delete').click();
+	await page.locator('#ask-confirm [data-confirm="yes"]').click();
 	await expect(dialog(page).locator('.automation')).toHaveCount(1);
 });
 

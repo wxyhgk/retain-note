@@ -1,14 +1,19 @@
-import { useState } from 'react';
-import { Check, Copy, Globe, Link2, LockKeyhole, Network, QrCode, ShieldCheck, Trash2 } from '../icons/index.ts';
+import { useState, type ReactNode } from 'react';
+import { Check, ChevronDown, Copy, Globe, Link2, LockKeyhole, Network, QrCode, ShieldCheck, Trash2 } from '../icons/index.ts';
 import { renderSVG } from 'uqr';
 import { t } from '@blog/i18n/index.mjs';
 import { roles, type Connection, type Invitation } from './types';
 import type { PageChannel } from './channel';
 
+/** A choice in the browser's own list, with the app's arrow in place of the system's. */
+export function Select({ grow, children }: { grow?: boolean; children: ReactNode }) {
+	return <span className={grow ? 'rn-select rn-grow' : 'rn-select'}>{children}<ChevronDown aria-hidden /></span>;
+}
+
 function Level({ value, change, name }: { value: string; change: (role: string) => void; name: string }) {
-	return <select value={value} aria-label={name} onChange={e => change(e.target.value)}>
+	return <Select><select value={value} aria-label={name} onChange={e => change(e.target.value)}>
 		{(['view', 'comment', 'edit'] as const).map(role => <option key={role} value={role}>{roles[role]}</option>)}
-	</select>;
+	</select></Select>;
 }
 
 export function AccessRequest({ channel, link }: { channel: PageChannel; link: Invitation }) {
@@ -101,10 +106,10 @@ export function Invites({ channel, info }: { channel: PageChannel; info: Connect
 			<input aria-label={t('链接备注')} maxLength={32} placeholder={t('链接备注，如「设计小组」')} value={label} onChange={e => setLabel(e.target.value)} />
 			<div className="rn-line">
 				<Level name={t('邀请权限')} value={role} change={setRole} />
-				<select value={hours} aria-label={t('有效期')} onChange={e => setHours(Number(e.target.value))}>
+				<Select><select value={hours} aria-label={t('有效期')} onChange={e => setHours(Number(e.target.value))}>
 					<option value="1">{t('1 小时')}</option><option value="24">{t('1 天')}</option>
 					<option value="168">{t('7 天')}</option><option value="720">{t('30 天')}</option>
-				</select>
+				</select></Select>
 				<span className="rn-grow" />
 				<button className="rn-fill" disabled={!info.online || (internet && !external.trim())}><Link2 />{internet ? t('创建公网链接') : t('创建链接')}</button>
 			</div>
@@ -121,9 +126,9 @@ export function Invites({ channel, info }: { channel: PageChannel; info: Connect
 			{info.links.slice().reverse().map(link => <LinkRow key={link.id} channel={channel}
 				url={link.publicUrl ? (online(link) ? link.publicUrl : '') : url} link={link} />)}
 			<small>{t('持有链接即可加入。更改权限会影响使用该链接的所有人。')}</small>
-			{lan && <label className="rn-line">{t('局域网访问地址')}<select className="rn-grow" value={url} onChange={e => setHost(e.target.value)}>
+			{lan && <label className="rn-line">{t('局域网访问地址')}<Select grow><select className="rn-grow" value={url} onChange={e => setHost(e.target.value)}>
 				{info.urls.map(address => <option key={address}>{address}</option>)}
-			</select></label>}
+			</select></Select></label>}
 			{lan && url.includes('127.0.0.1') && <small>{t('此地址仅本机可用，请连接局域网后选择网络地址。')}</small>}
 			{lan && info.fingerprint && <details><summary><ShieldCheck />{t('核对局域网 HTTPS 证书')}</summary>
 				<small>{t('首次访问使用自签名证书。请通过可信渠道与访客核对 SHA-256 指纹，指纹不符请勿继续。')}</small>

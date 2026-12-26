@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { AtSign, Check, CornerDownLeft, MessageSquare, RotateCcw, ThumbsUp, Trash2, X } from '../icons/index.ts';
 import { t } from '@blog/i18n/index.mjs';
 import type { PageChannel } from './channel';
+import { Select } from './Invites';
 import { writable, type Connection, type Thread } from './types';
 
 type Props = { channel: PageChannel; info: Connection };
@@ -88,9 +89,9 @@ export function Discussion({ channel, info, draft, setDraft, locate }: Props & {
 	const visible = info.threads.filter(thread => filter === 'mine' ? thread.posts.some(post => post.text.includes('@' + info.name)) : thread.resolved === (filter === 'resolved'));
 	return <>
 		<div className="rn-line rn-split">
-			<select aria-label={t('筛选讨论')} value={filter} onChange={e => setFilter(e.target.value)}>
+			<Select><select aria-label={t('筛选讨论')} value={filter} onChange={e => setFilter(e.target.value)}>
 				<option value="active">{t('未解决')}</option><option value="resolved">{t('已解决')}</option><option value="mine">{t('提到我')}</option>
-			</select>
+			</select></Select>
 			{!draft && info.role !== 'view' && <button onClick={() => { setFilter('active'); setDraft({}); }}><MessageSquare />{t('整页评论')}</button>}
 		</div>
 		{draft && info.role !== 'view' && <Message key={JSON.stringify(draft)} channel={channel} info={info} draft={draft} done={() => { setDraft(); setFilter('active'); }}>
