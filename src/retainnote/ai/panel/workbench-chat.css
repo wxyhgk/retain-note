@@ -280,7 +280,8 @@
 
 /* The thread outline floats over the scrollport. Its search, status and
    copy action never enter the measurement of a virtualized row. */
-.ai-pane.is-full .ai-rail { justify-content: center; right: var(--retainnote-sp-8); }
+/* The full-height column resize grip sits at 5. Only the outline's visible controls take clicks. */
+.ai-pane.is-full .ai-rail { justify-content: center; right: var(--retainnote-sp-8); z-index: 6; }
 .ai-pane .ai-rail-ticks { gap: var(--retainnote-sp-6); padding-block: var(--retainnote-sp-8); }
 .ai-rail-ticks .ai-rail-tick.is-here { width: var(--retainnote-sp-18); background: rgb(var(--gray-dark)); }
 .ai-pane .ai-rail-panel { max-height: min(100%, 28rem); }

@@ -428,6 +428,8 @@ test.describe('an AI’s answer copied', () => {
 		appendToFixture('\n目标结尾。\n');
 		await openRetainNote(page);
 		const data = await copyAnswer(page, '画图', '图画好了', 'img');
+		expect(data['text/plain']).toContain('plot.png');
+		await expect.poll(() => pane(page).locator('.ai-answer img[alt="势能曲线"]').last().evaluate((node: HTMLImageElement) => node.naturalWidth)).toBeGreaterThan(0);
 		await editor(page).getByText('目标结尾。', { exact: true }).click();
 		await page.keyboard.press('End');
 		await page.keyboard.press('Enter');

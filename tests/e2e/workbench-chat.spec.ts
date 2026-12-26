@@ -99,20 +99,25 @@ test('full page has one header, a shared permissions selection, tool history and
 	await expect(mode).toHaveAttribute('aria-label', '权限：每步都问');
 
 	const nav = await page.locator('#workspace-nav').boundingBox();
+	// Other conversations can still be waiting for approval in the same isolated profile.
+	const inboxCount = () => page.locator('#request-inbox .request-count').evaluateAll(nodes => Number(nodes[0]?.textContent ?? 0));
+	const alreadyWaiting = await inboxCount();
 	await editor(page).fill('跑一下');
 	await editor(page).press('Enter');
 	await expect(header.locator('.ai-session-status')).toHaveText('等你批准');
 	await expect(page.locator('#request-inbox')).toBeVisible();
 	expect(await page.locator('#workspace-nav').boundingBox()).toEqual(nav);
 	await page.locator('#request-inbox').click();
-	await expect(page.getByRole('menuitem').filter({ hasText: '等你批准' }).first()).toBeVisible();
-	await page.getByRole('menuitem').filter({ hasText: '等你批准' }).first().click();
+	const request = page.getByRole('menuitem').filter({ hasText: '跑一下' }).filter({ hasText: '等你批准' }).first();
+	await expect(request).toBeVisible();
+	await request.click();
 	await expect(chat.locator('.ai-dock .ai-permission')).toBeVisible();
 	await capture(page, 'awaiting', page.locator('body'));
 	await chat.locator('.ai-dock .ai-permission').getByRole('button', { name: '允许', exact: true }).click();
 	await expect(chat.locator('.ai-answer.is-latest .ai-answer-by')).toHaveText('Claude');
 	await expect(header.locator('.ai-session-status')).toHaveText('已完成');
-	await expect(page.locator('#request-inbox')).toHaveCount(0);
+	await expect.poll(inboxCount).toBe(alreadyWaiting);
+	await expect(chat.locator('.ai-user .ai-bubble').last()).toHaveText('跑一下');
 	const steps = chat.locator('.activity-capsule-label');
 	await expect(steps).toHaveAttribute('aria-expanded', 'false');
 	await steps.click();
