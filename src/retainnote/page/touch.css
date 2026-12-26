@@ -96,7 +96,7 @@ html.is-finger-dragging, html.is-finger-dragging * { user-select: none !importan
 	/* A table's「+」bars (table-grow.ts): always there, quieter. */
 	.milkdown .milkdown-table-block .table-grow-bar { opacity: 0.6; }
 	/* The page's header: 添加图标, 添加封面; the cover's 换封面, 调整位置, 移除. */
-	.page-head-actions button, .page-cover-actions button { min-height: 40px; }
+	.page-head-actions, .page-head-actions button, .page-cover-actions button { min-height: var(--retainnote-sp-40); }
 	/* The AI panel's small buttons. */
 	.ai-user-actions { height: auto; }
 	.ai-user-actions button, .ai-table-copy, .ai-copy, .ai-input-expand { min-width: 40px; min-height: 40px; }

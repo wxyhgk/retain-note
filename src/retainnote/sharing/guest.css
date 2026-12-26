@@ -1,93 +1,36 @@
-@import 'prosemirror-view/style/prosemirror.css';
+/* The document uses the same cascade and fonts as page/page-styles.mjs. */
+@import '@blog/ui/global.css';
+@import 'katex/dist/katex.min.css';
+@import '@milkdown/crepe/theme/common/style.css';
+@import '@milkdown/crepe/theme/classic.css';
+@import '@blog/editor-kit/math/math.css';
+@import '@blog/markdown/callouts/callouts.css';
+@import '@blog/markdown/code-files/code-files.css';
+@import '@blog/markdown/figures/figures.css';
+@import '@blog/markdown/references/references.css';
+@import '@blog/markdown/files/file-cards.css';
+@import '../tokens.css';
+@import '@fontsource-variable/inter/opsz.css';
+@import '@fontsource-variable/inter/opsz-italic.css';
+@import '../design.css';
+@import '../common/motion.css';
+@import '../pages/page-header.css';
+@import '@blog/ui/block-sheet.css';
+@import '@blog/editor-kit/blocks/blocks.css';
 @import '../page/retainnote-page.css';
+@import '../page/side-article.css';
+@import '../page/touch.css';
 
-.rn-source .crepe-host .milkdown .ProseMirror {
-	padding: var(--retainnote-sp-8) 0 var(--retainnote-sp-32);
-	min-height: 45vh;
-	overflow-wrap: anywhere;
-	outline: none;
-}
 .rn-source .crepe-host[aria-busy=true]::before {
 	content: '';
 	display: block;
 	width: 60%;
 	height: var(--retainnote-sp-16);
-	background: var(--retainnote-card);
-	border-radius: var(--retainnote-radius-xs);
-}
-.rn-source .ProseMirror:has(> p:only-child > br.ProseMirror-trailingBreak:only-child)::before {
-	content: attr(aria-placeholder);
-	position: absolute;
-	pointer-events: none;
-	user-select: none;
-	color: var(--retainnote-muted);
+	background: var(--retainnote-line);
+	border-radius: var(--retainnote-radius-sm);
+	margin: var(--retainnote-sp-12) var(--retainnote-editor-padding);
 }
 .rn-source .ProseMirror[aria-readonly=true]:focus-visible {
 	outline: 2px solid var(--retainnote-focus);
-	outline-offset: var(--retainnote-sp-4);
+	outline-offset: calc(-1 * var(--retainnote-sp-4));
 }
-.rn-source .milkdown .ProseMirror :is(ul, ol) { padding-inline-start: var(--retainnote-sp-24); }
-.rn-source .milkdown .ProseMirror pre {
-	background: var(--retainnote-card);
-	padding: var(--retainnote-sp-12);
-	border-radius: var(--retainnote-radius-md);
-	white-space: pre-wrap;
-	font-family: var(--font-mono);
-}
-.rn-source .milkdown .ProseMirror table { border-collapse: collapse; width: 100%; table-layout: fixed; }
-.rn-source .milkdown .ProseMirror :is(td, th) {
-	vertical-align: top;
-	border: 1px solid var(--retainnote-line);
-	padding: var(--retainnote-sp-4) var(--retainnote-sp-8);
-}
-.rn-source .milkdown .ProseMirror th, .rn-source .rn-attachment { background: var(--retainnote-card); }
-.rn-source .rn-link-text { text-decoration: underline; text-underline-offset: 0.2em; }
-.rn-source .rn-attachment {
-	display: inline-flex;
-	align-items: center;
-	gap: var(--retainnote-sp-8);
-	vertical-align: middle;
-	max-width: 100%;
-	padding: var(--retainnote-sp-4) var(--retainnote-sp-8);
-	border: 1px solid var(--retainnote-line);
-	border-radius: var(--retainnote-radius-sm);
-	font: var(--retainnote-fs-ui)/1.5 var(--font-text);
-}
-.rn-source .rn-attachment svg { flex: none; color: var(--retainnote-muted); }
-.rn-source .milkdown .rn-embed {
-	margin-block: var(--retainnote-sp-16);
-	border: 1px solid var(--retainnote-line);
-	border-radius: var(--retainnote-radius-md);
-	overflow: hidden;
-}
-.rn-source .rn-embed summary {
-	list-style: disclosure-closed inside;
-	cursor: pointer;
-	user-select: none;
-	padding: var(--retainnote-sp-12);
-	font: var(--retainnote-fs-ui)/1.5 var(--font-text);
-}
-.rn-source .rn-embed[open] summary { list-style-type: disclosure-open; }
-.rn-source .rn-embed summary span { float: right; color: var(--retainnote-muted); }
-.rn-source .rn-embed[open] summary span { visibility: hidden; }
-.rn-source .rn-embed summary:hover { background: var(--retainnote-card); }
-.rn-source .rn-embed summary:focus-visible { outline: 2px solid var(--retainnote-focus); outline-offset: -2px; }
-.rn-source .milkdown .ProseMirror .rn-embed pre { margin: 0; border-radius: 0; overflow-wrap: anywhere; }
-.rn-source .milkdown .ProseMirror .rn-embed code { white-space: pre-wrap; overflow-wrap: anywhere; }
-
-.rn-source .milkdown li[data-item-type=task] {
-	display: flex;
-	gap: var(--retainnote-sp-8);
-	margin-inline-start: calc(-1 * var(--retainnote-sp-24));
-}
-.rn-source .milkdown li[data-item-type=task] > input {
-	flex: none;
-	align-self: flex-start;
-	width: var(--retainnote-sp-16);
-	height: var(--retainnote-sp-16);
-	margin: var(--retainnote-sp-4) 0 0;
-	accent-color: var(--retainnote-task-check);
-}
-.rn-source .milkdown li[data-item-type=task] > input:enabled { cursor: pointer; }
-.rn-source .milkdown li[data-item-type=task] > div { flex: 1; min-width: 0; }
-.rn-source .milkdown li[data-checked=true] > div > p { text-decoration: line-through; color: var(--retainnote-muted); }

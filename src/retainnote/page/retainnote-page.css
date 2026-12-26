@@ -607,8 +607,6 @@ html .milkdown .milkdown-table-block .selectedCell::after { background-color: va
 	.retainnote-shell.sidebar-sized:not(.sidebar-collapsed) { --sidebar: var(--retainnote-sidebar-width); }
 	.side-panel { position: fixed; z-index: 30; top: 0; right: 0; width: min(380px, 88vw); height: 100vh; box-shadow: var(--retainnote-shadow-modal); }
 	.side-panel-resizer { display: none; }
-	/* Room still for a block's ＋ and handle left of the text (they are 50px wide), as Notion keeps it. */
-	.crepe-host .milkdown .ProseMirror { padding-inline: 64px; }
 }
 @media (max-width: 720px) {
 	.retainnote-shell { grid-template-columns: minmax(0, 1fr); }

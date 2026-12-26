@@ -46,6 +46,7 @@ export class PageChannel {
 	private access = new Compartment();
 	private listeners = new Set<() => void>();
 	private pending = new Map<string, () => void>();
+	private images = new Map<string, (url: string) => void>();
 	private view?: EditorView;
 	private info: Connection = {
 		title: '', people: [], threads: [], log: [], links: [], urls: [], snapshots: [], fingerprint: '',
@@ -68,6 +69,7 @@ export class PageChannel {
 	};
 	patch(next: Partial<Connection>) {
 		this.info = { ...this.info, ...next };
+		if (next.online === false) for (const finish of this.images.values()) finish('');
 		for (const listener of this.listeners) listener();
 	}
 
@@ -139,8 +141,25 @@ export class PageChannel {
 		if (ok) this.pending.set(type, ok);
 	}
 
+	/** Fetch media over the authenticated room only. The invitation never enters a URL or HTTP log. */
+	image(src: string): Promise<string> {
+		if (!('token' in this.page) || !this.info.online || this.closed || this.info.ended) return Promise.resolve('');
+		const id = crypto.randomUUID();
+		return new Promise(resolve => {
+			const finish = (url: string) => {
+				this.images.delete(id);
+				window.clearTimeout(timeout);
+				resolve(url);
+			};
+			const timeout = window.setTimeout(() => finish(''), 12000);
+			this.images.set(id, finish);
+			if (!this.send({ type: 'image', id, src })) finish('');
+		});
+	}
+
 	private receive(message: Incoming) {
 		switch (message.type) {
+			case 'image': return this.images.get(message.id)?.(message.url);
 			case 'end': return this.end(message.error);
 			case 'error':
 				this.pending.delete(message.action);
@@ -369,6 +388,7 @@ export class PageChannel {
 
 	close() {
 		this.closed = true;
+		for (const finish of this.images.values()) finish('');
 		window.removeEventListener('offline', this.offline);
 		window.removeEventListener('online', this.online);
 		window.clearTimeout(this.retry);

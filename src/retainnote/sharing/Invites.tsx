@@ -108,6 +108,7 @@ export function Invites({ channel, info }: { channel: PageChannel; info: Connect
 				<span className="rn-grow" />
 				<button className="rn-fill" disabled={!info.online || (internet && !external.trim())}><Link2 />{internet ? t('创建公网链接') : t('创建链接')}</button>
 			</div>
+			<small>{t('新链接可查看本页引用的图片，已有链接权限不变。')}</small>
 			{role === 'edit' && <small>{t('编辑会直接写入本机笔记，请只发给信任的人。')}</small>}
 		</form>
 		{info.links.length > 0 && <>

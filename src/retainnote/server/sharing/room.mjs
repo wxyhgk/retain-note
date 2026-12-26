@@ -4,6 +4,7 @@ import { ChangeSet, Text } from '@codemirror/state';
 import { rebaseUpdates } from '@codemirror/collab';
 import { parseRetainNoteDocument } from '@blog/document/parse.ts';
 import { mergeMarkdown } from '@blog/document/three-way-merge.ts';
+import { captureImages, sendImage } from './shared-images.mjs';
 import { createYRoom } from './y-room.mjs';
 import { articleProperties } from '../../../articles/schemas.mjs';
 import { t } from '@blog/i18n/index.mjs';
@@ -145,6 +146,7 @@ export class SharedPage {
 			if (!openingAsOwner) throw new RoomError(t('页面已更换，原分享链接失效'));
 		}
 		this.data.identity = identity;
+		this.directory = snapshot.paths.directory;
 		this.folderVersion = final.identity;
 		if (this.revision === snapshot.revision && this.doc) {
 			this.stamp = final.stamp;
@@ -309,14 +311,20 @@ export class SharedPage {
 		const { threads, log, links, snapshots } = this.data;
 		const writeback = this.failure ? 'failed' : this.pending ? 'pending' : this.data.conflict ? 'conflict' : 'saved';
 		const writebackError = this.failure || (this.data.conflict ? conflictNotice() : '');
+		const { wide, numbered, icon } = this.properties ?? {};
+		const appearance = { wide: wide === true, numbered: numbered === true };
+		if (typeof icon === 'string' && icon.length <= 16 && /^\p{RGI_Emoji}$/v.test(icon)) appearance.icon = icon;
 		const common = { type: 'room', title: this.title, threads, log, people: this.roster(), writeback, writebackError };
 		for (const peer of this.peers) {
 			const extra = peer.role === 'owner' ? {
 				prefix: this.prefix, revision: this.revision, properties: this.properties,
-				links: links.map(link => this.hub.describe(this, link)),
+				links: links.map(({ imageFiles, ...link }) => this.hub.describe(this, link)),
 				snapshots: snapshots.map(({ body, ...info }) => info),
 				...this.hub.network(),
-			} : {};
+			} : {
+				appearance,
+				images: links.some(link => link.id === peer.linkId && link.images === true),
+			};
 			peer.send({ ...common, ...extra, role: peer.role });
 		}
 	}
@@ -450,6 +458,7 @@ export class SharedPage {
 	async dispatch(peer, message) {
 		this.requireAccess(peer);
 		const { type } = message;
+		if (type === 'image') return sendImage(this, peer, message);
 		if (type === 'properties') {
 			// Only local owners may edit frontmatter. Serialize it with body checkpoints
 			// and reject stale metadata, even if the other writer was outside this room.
@@ -514,8 +523,18 @@ export class SharedPage {
 			check(roles.has(role) && [1, 24, 168, 720].includes(duration));
 			check(links.length < 30, t('请先移除不再使用的分享链接'));
 			const label = memberName(message.label);
+			await this.checkDisk();
+			if (links !== this.data.links) throw new RoomError(t('页面已更换，请重新打开共享页面'));
+			// A second invite during a guest-editable session cannot disclose a
+			// reference introduced by an earlier visitor, even under a new token.
+			if (!links.some(entry => entry.expires > now())) delete this.data.imageCeiling;
+			if (!this.data.imageCeiling && links.some(entry => entry.role === 'edit' && entry.expires > now())) {
+				this.data.imageCeiling = [];
+			}
+			const imageFiles = await captureImages(this);
 			const endpoint = await this.hub.invite(message);
-			links.push({ id: randomUUID(), label, role, expires: now() + duration * 3600000, ...endpoint });
+			if (role === 'edit') this.data.imageCeiling ??= imageFiles;
+			links.push({ id: randomUUID(), label, role, expires: now() + duration * 3600000, ...endpoint, images: true, imageFiles });
 		} else if (action === 'stop') {
 			links.length = 0;
 		} else {
@@ -524,6 +543,7 @@ export class SharedPage {
 			if (action === 'revoke') links.splice(links.indexOf(link), 1);
 			else if (action === 'role') {
 				check(roles.has(role));
+				if (role === 'edit') this.data.imageCeiling ??= link.imageFiles ?? [];
 				link.role = role;
 				delete link.request;
 			} else if (action === 'decline') delete link.request;
@@ -538,6 +558,7 @@ export class SharedPage {
 				peer.send({ type: 'role', role: peer.role });
 			}
 		}
+		if (!links.length) delete this.data.imageCeiling;
 		this.hub.stopUnused();
 		try {
 			await this.hub.persist(this);

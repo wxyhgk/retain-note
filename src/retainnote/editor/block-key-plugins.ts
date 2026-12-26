@@ -39,7 +39,7 @@ function wholeBlockIfNothing(view: EditorView): boolean {
 	return false;
 }
 
-const blockKeysPlugin = (host: BlockKeysHost) => $prose(
+const blockKeysPlugin = (host?: BlockKeysHost) => $prose(
 	(ctx) =>
 		new Plugin({
 			props: {
@@ -49,7 +49,7 @@ const blockKeysPlugin = (host: BlockKeysHost) => $prose(
 					const plain = !event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey;
 					if (event.key === 'Escape' && plain) return run(selectBlockInHand);
 					// Space on an empty line of its own (not in a list or quote): the AI writes there, as Notion's.
-					if (event.key === ' ' && plain) {
+					if (host && event.key === ' ' && plain) {
 						const { selection } = view.state;
 						const { $from } = selection;
 						if (selection instanceof TextSelection && selection.empty && $from.depth === 1 && $from.parent.type.name === 'paragraph' && $from.parent.content.size === 0) {
@@ -74,7 +74,7 @@ const blockKeysPlugin = (host: BlockKeysHost) => $prose(
 					// Their names in common/shortcuts.ts and block-actions.ts (BLOCK_KEYS), where 设置 › 快捷键 lists them.
 					if (key === comboKey(EDITOR_KEYS.selectAll)) return run(selectTextblock);
 					if (key === comboKey(BLOCK_KEYS.duplicate)) return run(duplicateBlocks);
-					if (key === comboKey(EDITOR_KEYS.askAI)) {
+					if (host && key === comboKey(EDITOR_KEYS.askAI)) {
 						host.askAI();
 						return true;
 					}
@@ -154,6 +154,6 @@ const tightListItems = extendListItemSchemaForTask.extendSchema((schema) => (ctx
  */
 const inlineCodeEnds = inlineCodeSchema.extendSchema((schema) => (ctx) => ({ ...schema(ctx), inclusive: false }));
 
-export function blockKeyPlugins(host: BlockKeysHost): MilkdownPlugin[] {
+export function blockKeyPlugins(host?: BlockKeysHost): MilkdownPlugin[] {
 	return [...smartTyping, blockKeysPlugin(host), todoPlugin, ...typingRulePlugins, tightListItems, inlineCodeEnds, dropCaret].flat();
 }

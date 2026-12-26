@@ -2,18 +2,8 @@ import { Ellipsis, FileText } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { showContextMenu } from '../common/context-menu';
+import { CurrentPage, PathIcon } from './CurrentPage';
 import { useActions, useShell } from './shell-state';
-
-/** A page's icon in the breadcrumb: its emoji, or a page drawn. */
-function PathIcon({ icon }: { icon?: string }) {
-	return icon ? (
-		<span className="page-path-icon" aria-hidden>
-			{icon}
-		</span>
-	) : (
-		<FileText aria-hidden className="page-path-icon" />
-	);
-}
 
 /**
  * Keep the parent next to the current page. The ellipsis reaches the complete
@@ -52,10 +42,7 @@ export function PageBreadcrumb() {
 					<span aria-hidden>/</span>
 				</button>,
 			])}
-			<span className="page-path-current" aria-current="page" title={title}>
-				<PathIcon icon={icon} />
-				<span className="page-path-title">{title || t('无标题')}</span>
-			</span>
+			<CurrentPage title={title} icon={icon} />
 		</nav>
 	);
 }

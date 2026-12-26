@@ -3,12 +3,13 @@ import test from 'node:test';
 import { once } from 'node:events';
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, mkdir, readFile, rm, rename, writeFile } from 'node:fs/promises';
+import { link as hardlink, mkdtemp, mkdir, readFile, rm, rename, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer, get as httpGet } from 'node:http';
 import { get } from 'node:https';
 import { WebSocket } from 'ws';
+import sharp from 'sharp';
 import * as Y from 'yjs';
 import { ChangeSet } from '@codemirror/state';
 import { ArticleRepository } from '../articles/article-repository.mjs';
@@ -628,4 +629,173 @@ test('native page properties stay private and cannot clobber concurrent edits or
 		await owner.next('error', m => m.action === 'properties');
 	}
 	assert.equal((await articles.snapshot('note')).source, next + '一同写二三\r\n');
+});
+
+const fixtureImage = (color = '#197460') => sharp({
+	create: { width: 5, height: 7, channels: 3, background: color },
+}).png().toBuffer();
+
+async function requestImage(peer, src) {
+	const id = randomUUID();
+	peer.send('image', { src, id });
+	return (await peer.next('image', packet => packet.id === id)).url;
+}
+
+test('an image invitation sends only referenced raster previews and the public appearance, never frontmatter or file metadata', async t => {
+	const { url, root, path } = await setup(t);
+	const image = await fixtureImage();
+	await mkdir(join(root, 'note', 'img', '目录'), { recursive: true });
+	await mkdir(join(root, 'note', 'assets'));
+	await writeFile(join(root, 'note', 'img', '目录', '一 张.png'), Buffer.concat([image, Buffer.from('PRIVATE_SUFFIX')]));
+	await writeFile(join(root, 'note', 'assets', 'ref.jpg'), await sharp(image).jpeg().toBuffer());
+	const appearance = prefix.replace('tags:', 'icon: "🧭"\r\nwide: true\r\nnumbered: true\r\ndescription: PRIVATE_DESCRIPTION\r\ntags:');
+	await writeFile(path, appearance + '![照片](./img/目录/一%20张.png "alt")\n\n![图][ref]\n\n[ref]: assets/ref.jpg\n');
+	const owner = await open(url);
+	await owner.next('join');
+	const invitation = await invite(owner, 'view');
+	const guest = await open(invitation.url, { token: invitation.token });
+	const info = await guest.next('room');
+	assert.deepEqual(info.appearance, { icon: '🧭', wide: true, numbered: true });
+	assert.equal(info.images, true);
+	assert.doesNotMatch(JSON.stringify(info), /私密信息|PRIVATE_DESCRIPTION|imageFiles|imageCeiling|directory|prefix|properties/u);
+	for (const src of ['./img/目录/一%20张.png', 'assets/ref.jpg']) {
+		const preview = await requestImage(guest, src);
+		assert.match(preview, /^data:image\/webp;base64,/u);
+		const bytes = Buffer.from(preview.split(',')[1], 'base64');
+		assert.ok(!bytes.includes('PRIVATE_SUFFIX'));
+		const details = await sharp(bytes).metadata();
+		assert.equal(details.width, 5);
+		assert.equal(details.height, 7);
+		assert.equal(details.format, 'webp');
+		assert.equal(details.exif, undefined);
+	}
+	assert.ok(await requestImage(guest, 'img/目录/一 张.png'));
+	assert.equal(await requestImage(guest, './img/目录/一%20张.png'), '', 'per-file limit includes encoded aliases');
+	owner.send('properties', { previous: appearance, prefix: prefix.replace('tags:', 'icon: PRIVATE_ICON\r\ntags:') });
+	const updated = await guest.next('room', next => !next.appearance.wide);
+	assert.deepEqual(updated.appearance, { wide: false, numbered: false });
+	assert.doesNotMatch(JSON.stringify(updated), /PRIVATE_ICON|私密信息/u);
+});
+
+test('an image grant rejects private paths, unreferenced Markdown, links, directories, oversized or invalid images and symlinks', async t => {
+	const { root, path, url } = await setup(t);
+	const page = join(root, 'note');
+	await mkdir(join(page, 'img'));
+	await mkdir(join(page, 'ai'));
+	await mkdir(join(root, 'outside'));
+	const png = await fixtureImage();
+	for (const name of ['img/link.png', 'img/code.png', 'img/html.png', 'img/unused.png', 'img/plain.png', 'img/mismatch.jpg', 'ai/person.png']) {
+		await writeFile(join(page, name), png);
+	}
+	await writeFile(join(root, 'outside', 'secret.png'), png);
+	await hardlink(join(root, 'outside', 'secret.png'), join(page, 'img', 'hard.png'));
+	await symlink(join(root, 'outside'), join(page, 'img', 'outside'), process.platform === 'win32' ? 'junction' : 'dir');
+	await writeFile(join(page, 'img', 'broken.png'), png.subarray(0, 30));
+	await writeFile(join(page, 'img', 'script.png'), '<svg><script>alert(1)</script></svg>');
+	await writeFile(join(page, 'img', 'script.svg'), '<svg width="1" height="1"/>');
+	await writeFile(join(page, 'img', 'large.png'), Buffer.alloc(8 * 1024 * 1024 + 1));
+	const denied = [
+		'img/hard.png', 'img/outside/secret.png', 'img/broken.png', 'img/script.png', 'img/script.svg',
+		'img/large.png', 'img/mismatch.jpg', 'ai/person.png', 'img/../ai/person.png', 'img/%2e%2e/ai/person.png',
+		'../outside/secret.png', 'img/%2foutside/secret.png', 'img/%5coutside/secret.png', 'img/plain.png:alt.png',
+		'/img/plain.png', 'C:/img/plain.png', 'file:///img/plain.png', 'https://external.invalid/test.png', '//external.invalid/img/plain.png',
+	];
+	await writeFile(path, prefix + denied.map(src => '![](' + src + ')').join('\n\n') +
+		'\n\n[link](./img/link.png)\n\n    ![](img/code.png)\n\n<img src="img/html.png">\n\n[unused]: img/unused.png\n');
+	const owner = await open(url);
+	await owner.next('join');
+	const invitation = await invite(owner, 'comment');
+	const guest = await open(invitation.url, { token: invitation.token });
+	await guest.next('join');
+	for (const src of [...denied, 'img/link.png', 'img/code.png', 'img/html.png', 'img/unused.png', 'img/plain.png', {}, null]) {
+		assert.equal(await requestImage(guest, src), '', JSON.stringify(src));
+	}
+});
+
+test('editing the note cannot expand an image grant, even through a later invitation, changed bytes or a restart', async t => {
+	const { url, root, path, hub, create } = await setup(t);
+	const dir = join(root, 'note', 'img');
+	await mkdir(dir);
+	const initial = await fixtureImage();
+	await writeFile(join(dir, 'photo.png'), initial);
+	await writeFile(join(dir, 'other.png'), initial);
+	const body = '![](./img/photo.png)\n\n![](img/not-created.png)\n';
+	await writeFile(path, prefix + body);
+	const owner = await open(url);
+	await owner.next('join');
+	const first = await invite(owner, 'edit');
+	const editor = await open(first.url, { token: first.token });
+	await editor.next('join');
+	await writeFile(join(dir, 'not-created.png'), initial);
+	editor.send('edit', edit(0, body.length, 0, '![](img/other.png)\n\n'));
+	await editor.next('updates');
+	await flush(editor);
+	assert.equal(await requestImage(editor, 'img/other.png'), '');
+	assert.equal(await requestImage(editor, 'img/not-created.png'), '');
+	const second = await invite(owner, 'view');
+	const viewer = await open(second.url, { token: second.token });
+	await viewer.next('join');
+	assert.equal(await requestImage(viewer, 'img/other.png'), '');
+	assert.ok(await requestImage(viewer, 'img/photo.png'));
+	await hub.close();
+	const restarted = create();
+	try {
+		await restarted.resume();
+		const guest = await open(restarted.network().urls[0], { token: second.token });
+		await guest.next('join');
+		assert.ok(await requestImage(guest, 'img/photo.png'));
+		await writeFile(join(dir, 'photo.png'), await fixtureImage('#ff8800'));
+		assert.equal(await requestImage(guest, 'img/photo.png'), '');
+		assert.equal(await requestImage(guest, 'img/other.png'), '');
+	} finally { await restarted.close(); }
+});
+
+test('a legacy invite never gains image access and removing a reference or revoking a link cuts off future requests', async t => {
+	const { url, root, path, hub } = await setup(t);
+	await mkdir(join(root, 'note', 'img'));
+	await writeFile(join(root, 'note', 'img', 'photo.png'), await fixtureImage());
+	const body = '![](img/photo.png)';
+	await writeFile(path, prefix + body);
+	const owner = await open(url);
+	await owner.next('join');
+	const old = await invite(owner, 'view');
+	const link = hub.rooms.get('note').data.links[0];
+	delete link.images;
+	delete link.imageFiles;
+	const legacy = await open(old.url, { token: old.token });
+	assert.equal((await legacy.next('room')).images, false);
+	assert.equal(await requestImage(legacy, 'img/photo.png'), '');
+	const fresh = await invite(owner, 'comment');
+	const guest = await open(fresh.url, { token: fresh.token });
+	await guest.next('join');
+	assert.ok(await requestImage(guest, 'img/photo.png'));
+	assert.equal(await requestImage(legacy, 'img/photo.png'), '');
+	owner.send('edit', { version: 0, changes: [ChangeSet.of({ from: 0, to: body.length }, body.length).toJSON()] });
+	await guest.next('updates');
+	assert.equal(await requestImage(guest, 'img/photo.png'), '');
+	owner.send('access', { action: 'revoke', id: fresh.id });
+	await guest.next('end');
+	const invalid = await open(old.url, { token: fresh.token });
+	assert.match((await invalid.next('end')).error, /失效|过期/u);
+});
+
+test('a link expiring during image decoding cannot receive the already prepared pixels', async t => {
+	const { url, root, path, hub, articles } = await setup(t);
+	await mkdir(join(root, 'note', 'img'));
+	await writeFile(join(root, 'note', 'img', 'photo.png'), await fixtureImage());
+	await writeFile(path, prefix + '![](img/photo.png)');
+	const owner = await open(url);
+	await owner.next('join');
+	const invitee = await invite(owner, 'view');
+	const guest = await open(invitee.url, { token: invitee.token });
+	await guest.next('join');
+	const link = hub.rooms.get('note').data.links[0];
+	const read = articles.bodyVersion.bind(articles);
+	articles.bodyVersion = async slug => {
+		const result = await read(slug);
+		link.expires = Date.now() - 1;
+		return result;
+	};
+	assert.equal(await requestImage(guest, 'img/photo.png'), '');
+	assert.ok(link.expires <= Date.now());
 });

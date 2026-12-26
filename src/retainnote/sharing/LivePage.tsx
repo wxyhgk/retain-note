@@ -6,6 +6,8 @@ import { Invites } from './Invites';
 import { Discussion, type Draft } from './Discussion';
 import { Activity, Avatar, Members } from './Members';
 import { Reading } from './Reading';
+import { PageTitle } from '../pages/header/PageTitle';
+import { CurrentPage } from '../shell/CurrentPage';
 import { SkeletonLines } from '../ui/SkeletonLines';
 import { roles, writable } from './types';
 import type { PageChannel } from './channel';
@@ -65,6 +67,12 @@ export function LivePage({ channel, owner, mountGuest }: Props) {
 			channel.close();
 		};
 	}, [channel]);
+
+	useLayoutEffect(() => {
+		if (owner || !view || info.ended || document.body.classList.contains('retainnote-body')) return;
+		document.body.classList.add('retainnote-body');
+		return () => document.body.classList.remove('retainnote-body');
+	}, [owner, view, info.ended]);
 
 	useLayoutEffect(() => {
 		if (!view || !content.current || !mountGuest || info.ended) return;
@@ -197,13 +205,19 @@ export function LivePage({ channel, owner, mountGuest }: Props) {
 		</div>
 	</aside>;
 
+	const peers = <div className="rn-live rn-peers">
+		<span className="rn-status" role="status">{status}</span>
+		{controls}
+	</div>;
+	const dock = side && <div className="rn-live rn-dock">{side}</div>;
+	const issues = problems && <div className="rn-live rn-issues">{problems}</div>;
 	if (owner) {
 		const closePreview = () => channel.patch({ preview: undefined });
 		const preview = info.preview;
 		return <>
-			{!inviting && <div className="rn-live rn-peers">{controls}</div>}
-			{!inviting && problems && createPortal(<div className="rn-live rn-issues">{problems}</div>, owner.columns)}
-			{side && createPortal(<div className="rn-live rn-dock">{side}</div>, owner.columns)}
+			{!inviting && peers}
+			{!inviting && issues && createPortal(issues, owner.columns)}
+			{dock && createPortal(dock, owner.columns)}
 			{inviting && <Modal label={t('共享页面')} close={dismissInvite}>{invite}</Modal>}
 			{!inviting && preview && <Modal label={t('版本预览')} close={closePreview}>
 				<div className="rn-card rn-history">
@@ -222,21 +236,31 @@ export function LivePage({ channel, owner, mountGuest }: Props) {
 		</>;
 	}
 
-	return <div className="rn-live rn-work">
-		<header className="rn-line">
-			<strong className="rn-grow rn-title">RetainNote</strong>
-			<span className="rn-line rn-status" role="status">{status}</span>
-			{controls}
+	const { wide, icon } = info.appearance ?? {};
+	return <main className="retainnote-shell sidebar-collapsed panel-collapsed rn-work" data-ready="">
+		<header className="retainnote-bar" data-ui="">
+			<nav className="page-breadcrumb rn-title" aria-label={t('所在位置')}>
+				<CurrentPage title={info.title} icon={icon} />
+			</nav>
+			{peers}
 		</header>
-		{problems}
-		<div className="rn-main">
-			<main>
-				<div className="rn-paper">
-					<h1>{info.title}</h1>
-					<div ref={content} className="rn-source" />
-				</div>
-			</main>
-			{side}
-		</div>
-	</div>;
+		<section className="workspace-main">
+			<div className="article-columns">
+				<section className={wide ? 'editor-panel is-wide' : 'editor-panel'} aria-label={t('正文')}>
+					<div className="editor-scroll rn-paper">
+						<header className={icon ? 'document-header has-icon' : 'document-header'}>
+							<div className="page-head">
+								{icon && <span className="page-emoji" aria-hidden>{icon}</span>}
+								<div className="page-head-actions" aria-hidden />
+								<PageTitle value={info.title} />
+							</div>
+						</header>
+						<div ref={content} className="rn-source" />
+					</div>
+				</section>
+				{issues}
+				{dock}
+			</div>
+		</section>
+	</main>;
 }

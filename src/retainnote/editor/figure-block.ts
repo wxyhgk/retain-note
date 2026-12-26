@@ -217,7 +217,7 @@ function showLarge(src: string, alt: string): void {
 
 /** What a figure asks of the editor around it: where its picture loads from, and a new one put in its page's folder. */
 export type FigureHost = {
-	fileUrl(src: string): string;
+	fileUrl(src: string): string | Promise<string>;
 	/** Its article's pictures' sizes, when the editor has its own (one beside the article open): else the article open's (`usePictureSizes`). */
 	pictureSizes?(): Record<string, [number, number]> | undefined;
 	/** Pictures put in the page's folder (`img/`): the paths they got there. */
@@ -237,6 +237,7 @@ class FigureView implements NodeView {
 	private readonly badge: HTMLElement;
 	/** Its picture asked for (it came near the screen): from then on, as it changes. */
 	private loaded = false;
+	private pendingSrc?: string;
 	/** Where its number comes from (`figureNumbers`). */
 	private decorations: readonly Decoration[] = [];
 
@@ -281,6 +282,7 @@ class FigureView implements NodeView {
 		caption.append(this.label, this.caption);
 
 		this.dom.append(frame, caption);
+		this.syncAccess();
 		this.draw(decorations);
 		// Its picture fetched as it comes near the screen, not before: a long article's, another device's over a phone.
 		loadWhenNear(view.dom, this.image, () => {
@@ -321,11 +323,21 @@ class FigureView implements NodeView {
 			line(),
 			button('caption', t('写图注'), () => this.focusCaption()),
 			...(this.host.upload ? [button('replace', t('换一张图'), () => this.replace())] : []),
-			button('large', t('看大图'), () => showLarge(this.host.fileUrl(this.node.attrs.src as string), this.node.attrs.alt as string)),
+			button('large', t('看大图'), () => { if (this.image.naturalWidth) showLarge(this.image.src, this.node.attrs.alt as string); }),
 			line(),
 			button('remove', t('删除图片'), () => this.remove()),
 		);
 		return bar;
+	}
+
+	syncAccess(): void {
+		const readonly = !this.view.editable;
+		this.caption.readOnly = readonly;
+		for (const element of this.frame.querySelectorAll<HTMLElement>('.pm-figure-handle, .pm-figure-tool:not([data-figure-tool="large"]), .pm-figure-tools-line')) {
+			if (element instanceof HTMLButtonElement) element.disabled = readonly;
+			if (readonly) element.style.display = 'none';
+			else element.style.removeProperty('display');
+		}
 	}
 
 	private align(side: 'left' | 'right' | null): void {
@@ -404,6 +416,7 @@ class FigureView implements NodeView {
 	}
 
 	destroy(): void {
+		this.pendingSrc = undefined;
 		window.removeEventListener('pointermove', this.onResizeMove);
 		window.removeEventListener('pointerup', this.onResizeEnd);
 	}
@@ -424,8 +437,22 @@ class FigureView implements NodeView {
 		const preview = previews.get(src);
 		if (preview && !(this.image.complete && this.image.naturalWidth)) this.frame.style.backgroundImage = `url("${preview}")`;
 		if (this.loaded) {
-			const url = this.host.fileUrl(src);
-			if (this.image.getAttribute('src') !== url) this.image.src = url;
+			if (this.pendingSrc !== src) {
+				const url = this.host.fileUrl(src);
+				if (typeof url === 'string') {
+					if (this.image.getAttribute('src') !== url) this.image.src = url;
+				} else {
+					// A guest requests the shared raster, never its local path. A newer
+					// image (or a destroyed view) supersedes the outstanding request.
+					this.pendingSrc = src;
+					this.image.removeAttribute('src');
+					void url.then(value => {
+						if (this.pendingSrc === src) this.image.src = value;
+					}, () => {
+						if (this.pendingSrc === src) this.pendingSrc = undefined;
+					});
+				}
+			}
 			// Not before: a picture without one shows its words in its place.
 			this.image.alt = alt;
 		}
@@ -574,6 +601,11 @@ const figureArrows = $prose(
 			},
 		}),
 );
+
+/** Changing an invitation's role leaves the existing node views mounted. */
+export function syncFigureAccess(view: EditorView): void {
+	for (const element of view.dom.querySelectorAll('.pm-figure')) figureViews.get(element)?.syncAccess();
+}
 
 /** The figure block, its Markdown, its numbers and its view; `host.fileUrl` loads the article's pictures. */
 export function figurePlugins(host: FigureHost): MilkdownPlugin[] {
