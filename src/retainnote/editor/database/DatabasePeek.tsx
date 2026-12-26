@@ -7,6 +7,7 @@ import { cn } from '@retainnote/lib/utils';
 import { drawAiMarkdownNear } from '../../ai/ai-markdown';
 import { Pop, TYPE_ICONS, TypeList } from './database-parts';
 import { Cell, ColumnMenu } from './DatabaseTable';
+import { PeekEdge, usePeekWidth } from './PeekEdge';
 import type { Column, Row } from '@blog/database/config.ts';
 import type { Database } from './DatabaseView';
 import { motion } from 'motion/react';
@@ -32,6 +33,7 @@ export function DatabasePeek({ database, rows, slug }: { database: Database; row
 	const [title, setTitle] = useState(row?.title ?? '');
 	const [mode, setMode] = useState<'side' | 'center'>('side');
 	const [viewMenuOpen, setViewMenuOpen] = useState(false);
+	const width = usePeekWidth();
 	const text = useRef<HTMLDivElement>(null);
 
 	useEffect(() => setTitle(row?.title ?? ''), [slug, row?.title]);
@@ -117,7 +119,8 @@ export function DatabasePeek({ database, rows, slug }: { database: Database; row
 		<>
 			{mode === 'center' && <button type="button" className="db-peek-backdrop" aria-label={t('关闭')} onClick={() => database.closePeek()} />}
 			{/* Sliding in from the right as it opens (motion: ui/motion-tokens.ts). */}
-			<motion.div className={cn('db db-peek', mode === 'center' && 'is-centered')} data-ui="" role="dialog" aria-label={row.title || t('无标题')} data-database-peek={slug} data-peek-mode={mode} initial={{ x: 24, opacity: 0 }} animate={{ x: 0, opacity: 1, transition: SPRING }}>
+			<motion.div className={cn('db db-peek', mode === 'center' && 'is-centered')} data-ui="" role="dialog" aria-label={row.title || t('无标题')} data-database-peek={slug} data-peek-mode={mode} style={width.style} initial={{ x: 24, opacity: 0 }} animate={{ x: 0, opacity: 1, transition: SPRING }}>
+			{mode === 'side' && <PeekEdge width={width} />}
 			<div className={cn('db-peek-bar', viewMenuOpen && 'is-menu-open')}>
 				{/* As Notion's side peek: » closes the side peek, the diagonal opens the full page; the mode switch
 				    and ^v are only seen while the pointer is in the bar (or the menu is open). */}
