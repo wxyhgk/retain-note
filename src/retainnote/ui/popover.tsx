@@ -27,7 +27,7 @@ function PopoverTrigger({
 }
 
 /**
- * A pop-up's corner (12) and shadow, its ring the edge (no border), as design.css has them. `bare`: none of that look
+ * A menu's corner (10) and shadow, its ring the edge (no border), as design.css has them. `bare`: none of that look
  * (its width, padding, corner, shadow), the caller's class alone.
  */
 function PopoverContent({
@@ -52,7 +52,7 @@ function PopoverContent({
             sideOffset={sideOffset}
             className={cn(
               "origin-(--radix-popover-content-transform-origin)",
-              !bare && "z-50 w-72 rounded-lg bg-popover p-4 text-popover-foreground shadow-(--retainnote-shadow-pop) outline-hidden",
+              !bare && "z-50 w-72 rounded-(--retainnote-radius-pop) bg-popover p-4 text-popover-foreground shadow-(--retainnote-shadow-pop) outline-hidden",
               className
             )}
             {...props}

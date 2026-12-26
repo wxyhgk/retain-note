@@ -124,6 +124,7 @@
 - **怎么用**：顶栏右边的 ⋯，照 Notion 的顺序分组：这一页本身（复制页面内容、复制一份、移到…、加入常用、移到回收站）；怎么显示（全宽、标题编号、中英文之间加空格、把网络图片存到本页）；问这篇；导入、剪藏、导出、发送到 Notion、存为模板、在 Finder 中显示；插件加的项；发布到博客、复制博客链接；最后是「历史版本…」，右边写着上次编辑是多久以前。
 - 「复制页面内容」先保存刚打的字，再把这一页的 Markdown 复制到剪贴板（不带开头的属性）。没存成或剪贴板写不进时会提示，不会复制旧内容。「移到…」和页面树里的是同一个。
 - 顶上的「搜索操作…」按名字、拼音或首字母找，↵ 执行第一个，↓ 进到列表。15 项以上的右键菜单都有这个框；触屏上点一下框才弹键盘。
+- 菜单一行 28px（触屏 44px）。「移到回收站」这类会删东西的项平时和别的一样，选到它才变红；触屏上一直是红的。
 - **代码**：`src/retainnote/wiring/pages.ts`（`showPageMenu`）、`src/retainnote/shell/ContextMenu.tsx`
 - **测试**：`tests/e2e/navigation.spec.ts`、`tests/e2e/menu-search.spec.ts`、`tests/e2e/layout.spec.ts`、`tests/e2e/web-pictures.spec.ts`、`tests/e2e/cjk-spacing.spec.ts`、`tests/e2e/heading-fold.spec.ts`
 
