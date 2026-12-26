@@ -185,9 +185,9 @@
 
 /* A box: ticked, filled with the ink, its tick cut out of it. */
 :is(.db, .db-pop) .db-check { --accent: var(--retainnote-task-check); --on-accent: var(--surface); }
-:is(.db, .db-pop) .db-check { display: grid; flex: none; place-items: center; width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-xs); color: var(--on-accent); font-size: var(--retainnote-fs-caption); line-height: 1; transition: background var(--retainnote-dur-fast); }
+:is(.db, .db-pop) .db-check { display: grid; flex: none; place-items: center; width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-xs); box-shadow: var(--retainnote-well-edge); color: var(--on-accent); font-size: var(--retainnote-fs-caption); line-height: 1; transition: background var(--retainnote-dur-fast); }
 :is(.db, .db-pop) .db-check svg { width: 12px; height: 12px; stroke-width: 3; }
-:is(.db, .db-pop) .db-check.is-checked { border-color: var(--accent); background: var(--accent); }
+:is(.db, .db-pop) .db-check.is-checked { border-color: var(--accent); background: var(--retainnote-key-main) var(--accent); box-shadow: none; }
 :is(.db, .db-pop) .db-check.is-small { width: 15px; height: 15px; }
 .db .db-check:hover:not(.is-checked) { background: var(--retainnote-hover); }
 

@@ -1,4 +1,5 @@
-import { box, circle, dot, drawing, line } from './draw.ts';
+import { drawing } from './draw.ts';
+import { box, circle, dot, line } from './outline.ts';
 
 // A database's: the kinds of its columns (heads, lists of columns, filters, a row's properties) and of its views (tabs,
 // 布局). Their names are their own, not lucide's: none of lucide's is covered over by them elsewhere.

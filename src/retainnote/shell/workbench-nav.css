@@ -5,7 +5,7 @@
 .retainnote-shell .article-sidebar {
 	background: var(--retainnote-shell) fixed;
 	border-inline-end: 1px solid var(--retainnote-seam);
-	box-shadow: inset 0 1px var(--retainnote-lip);
+	box-shadow: inset 0 1px var(--retainnote-lip), inset -1px 0 var(--retainnote-side);
 }
 .retainnote-shell::after {
 	content: '';
@@ -66,12 +66,11 @@
 	margin: var(--retainnote-sp-6) var(--retainnote-sp-12) var(--retainnote-sp-12);
 	border: 1px solid var(--retainnote-line-strong);
 	border-radius: var(--retainnote-radius-md);
-	background: var(--surface);
-	box-shadow: var(--retainnote-slot);
+	background: var(--retainnote-well);
+	box-shadow: var(--retainnote-well-edge);
 }
 .workbench-column #open-search kbd {
-	height: var(--retainnote-sp-20);
-	background: var(--retainnote-fill-2);
+	height: var(--retainnote-sp-18);
 	color: var(--retainnote-muted);
 	font-size: var(--retainnote-fs-caption);
 }
@@ -90,7 +89,6 @@
 }
 .list-switch button svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); stroke-width: var(--retainnote-icon-stroke); }
 .list-switch button[aria-pressed='true'] { background: var(--retainnote-selected); box-shadow: inset 0 1px var(--retainnote-lip); color: rgb(var(--black)); }
-.list-switch button[aria-pressed='true'] svg { fill: currentColor; }
 .list-switch button:focus-visible, .workbench-column :is(#open-sidebar-custom, #open-search):focus-visible {
 	outline: 2px solid var(--retainnote-focus);
 	outline-offset: -2px;

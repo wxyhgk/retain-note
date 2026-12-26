@@ -115,6 +115,8 @@ export const Group = /* @__PURE__ */ component(actions.group);
 // objects.ts
 export const File = /* @__PURE__ */ component(objects.file);
 export const FileText = /* @__PURE__ */ component(objects.fileText);
+export const FileCurrent = /* @__PURE__ */ component(objects.fileCurrent);
+export const TableCurrent = /* @__PURE__ */ component(objects.tableCurrent);
 export const FileSearch = /* @__PURE__ */ component(objects.fileSearch);
 export const FilePlus = /* @__PURE__ */ component(objects.filePlus);
 export const FilePlus2 = /* @__PURE__ */ component(objects.filePlus2);
@@ -204,7 +206,7 @@ export const Wrench = /* @__PURE__ */ component(objects.wrench);
 export const Hammer = /* @__PURE__ */ component(objects.hammer);
 export const FlaskConical = /* @__PURE__ */ component(objects.flaskConical);
 export const Stethoscope = /* @__PURE__ */ component(objects.stethoscope);
-export const Plug = /* @__PURE__ */ component(objects.plug);
+export const Plug = /* @__PURE__ */ component(objects.plugIn);
 export const Palette = /* @__PURE__ */ component(objects.palette);
 export const Feather = /* @__PURE__ */ component(objects.feather);
 export const Network = /* @__PURE__ */ component(objects.network);

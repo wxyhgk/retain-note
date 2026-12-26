@@ -73,7 +73,7 @@ html[data-theme='dark'] {
 }
 .ai-composer-box:hover { box-shadow: var(--retainnote-shadow-sm), 0 0 0 1px var(--retainnote-line-strong); }
 .ai-composer-box:focus-within {
-	box-shadow: var(--retainnote-shadow-sm), 0 0 0 1px rgba(var(--gray), 0.6);
+	box-shadow: 0 0 0 1px var(--retainnote-focus);
 }
 .ai-composer-box[data-seasonal-auto] .ai-seasonal-snow-canvas { opacity: .32; }
 .ai-composer-box[data-seasonal-auto] .ai-seasonal-frost-canvas { opacity: .28; }
@@ -114,7 +114,7 @@ html[data-theme='dark'] {
 .ai-composer-outer-top { padding: var(--retainnote-sp-8) var(--retainnote-sp-10); }
 .ai-composer-outer-top:empty { display: none; }
 /* Its inside clipped to its corners (the rows' lines run to its edges), but not the grip on its top edge. */
-.ai-composer-inner { position: relative; display: flex; flex-direction: column; min-width: 0; overflow: hidden; border-radius: inherit; background-color: var(--surface-raised); }
+.ai-composer-inner { position: relative; display: flex; flex-direction: column; min-width: 0; overflow: hidden; border-radius: inherit; background-color: var(--surface); box-shadow: var(--retainnote-well-edge); }
 .ai-composer-outer-top ~ .ai-composer-inner, .ai-composer-dock[data-dock-content] + .ai-composer-inner {
 	border-top: 1px solid var(--retainnote-line);
 	border-top-left-radius: var(--retainnote-radius-lg);
@@ -385,15 +385,13 @@ html[data-theme='dark'] {
  * out in the composer's fill; nothing to send, a quiet tone step of it, the glyph muted. 停下: its square in red.
  */
 .ai-send, .ai-stop-small { display: grid; flex: none; place-items: center; width: var(--retainnote-h-md); height: var(--retainnote-h-md); padding: 0; border: 0; border-radius: var(--retainnote-radius-pill); background: transparent; color: rgb(var(--gray-dark)); cursor: pointer; outline: none; }
-.ai-send:focus-visible, .ai-stop-small:focus-visible { box-shadow: 0 0 0 var(--retainnote-sp-2) var(--retainnote-line-strong); }
-/* The logo's tile, small: a key when there is something to send. */
-.oc-action-disc { display: grid; place-items: center; width: 100%; height: 100%; border-radius: var(--retainnote-radius-md); background-color: var(--oc-composer-foreground); color: var(--oc-composer-background); transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
-.ai-send:enabled:hover > .oc-action-disc:not([data-idle]) { background-color: color-mix(in srgb, var(--oc-composer-foreground) 90%, var(--oc-composer-background)); }
-.oc-action-disc:not([data-idle]) { background-image: var(--retainnote-key); box-shadow: var(--retainnote-key-edge); }
-.ai-send:enabled:active > .oc-action-disc:not([data-idle]) { box-shadow: var(--retainnote-key-down); }
-.oc-action-disc[data-idle] { background-color: color-mix(in srgb, var(--oc-composer-foreground) 7%, var(--oc-composer-background)); color: rgb(var(--gray)); }
-html[data-theme='dark'] .oc-action-disc[data-idle] { background-color: color-mix(in srgb, var(--oc-composer-foreground) 9%, var(--oc-composer-background)); }
-.oc-action-disc svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); stroke-width: 2; }
+.ai-send:focus-visible, .ai-stop-small:focus-visible { border-radius: var(--retainnote-radius-md); outline: 2px solid var(--retainnote-focus); outline-offset: 2px; }
+.oc-action-disc { display: grid; place-items: center; width: 100%; height: 100%; border-radius: var(--retainnote-radius-md); background: var(--retainnote-key-main) var(--accent); box-shadow: var(--retainnote-key-main-edge); color: var(--on-accent); transition: box-shadow var(--retainnote-dur-fast) var(--retainnote-ease), translate var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-send:enabled:hover > .oc-action-disc:not([data-idle]) { background: var(--retainnote-key-main-hover) var(--accent); }
+.ai-send:enabled:active > .oc-action-disc { translate: 0 var(--retainnote-key-travel); }
+.ai-send:enabled:active > .oc-action-disc:not([data-idle]) { box-shadow: var(--retainnote-key-main-down); }
+.oc-action-disc[data-idle] { background: var(--retainnote-fill); box-shadow: inset 0 0 0 1px var(--retainnote-line); color: rgb(var(--gray)); }
+.oc-action-disc svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); stroke-width: var(--retainnote-icon-stroke); }
 .ai-send.is-stop .oc-action-disc svg, .ai-stop-small svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); color: var(--danger); }
 .ai-stop-small:hover svg { opacity: 0.8; }
 @container ai-composer (min-width: 520px) {

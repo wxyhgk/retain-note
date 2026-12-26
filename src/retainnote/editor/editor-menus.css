@@ -13,7 +13,7 @@
 /* What opens a list: an arrow at its end. */
 .crepe-host .milkdown .milkdown-block-menu li[aria-haspopup]::after { content: ''; width: 6px; height: 6px; margin: 0 3px 0 auto; border: solid rgb(var(--gray)); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
 .crepe-host .milkdown .milkdown-block-menu.has-submenu li[aria-expanded='true'] { background: var(--retainnote-hover); }
-.block-submenu { position: absolute; z-index: 1; width: 228px; box-sizing: border-box; padding: var(--retainnote-menu-inset); overflow: auto; overscroll-behavior: contain; border-radius: var(--retainnote-radius-pop); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-pop); }
+.block-submenu { position: absolute; z-index: 1; width: 228px; box-sizing: border-box; padding: var(--retainnote-menu-inset); overflow: auto; overscroll-behavior: contain; border-radius: var(--retainnote-radius-pop); background: var(--retainnote-shell-raised); box-shadow: var(--retainnote-shadow-pop); }
 .block-submenu-group + .block-submenu-group { margin-top: var(--retainnote-sp-4); }
 .block-submenu-item { display: flex; min-height: var(--retainnote-menu-row); box-sizing: border-box; align-items: center; gap: var(--retainnote-sp-8); padding: var(--retainnote-sp-4) var(--retainnote-sp-8); border-radius: var(--retainnote-radius-sm); font-size: var(--retainnote-fs-body); line-height: 20px; cursor: pointer; }
 .block-submenu-item.hover { background: var(--retainnote-selected); }

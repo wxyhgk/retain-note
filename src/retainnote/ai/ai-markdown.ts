@@ -1,4 +1,6 @@
 import rehypeStringify from 'rehype-stringify';
+import { markup } from '../icons/draw.ts';
+import { copy } from '../icons/actions.ts';
 import remarkRehype from 'remark-rehype';
 import { unified } from 'unified';
 
@@ -30,7 +32,7 @@ export { CHIP_TITLE_MOST, decoded, indexOf, isPicture, pageAt, pictureUrl, refWo
 
 const toHtml = unified().use(remarkRehype).use(rehypeStringify).freeze();
 
-const COPY_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><path d="M9 9h11v11H9z"/><path d="M6.5 15H4V4h11v2.5"/></svg>';
+const COPY_ICON = markup(copy, { size: 14 });
 
 /** A button that copies a code block's `text` (the panel copies it: `.ai-copy`). */
 function copyButton(text: string): HTMLButtonElement {

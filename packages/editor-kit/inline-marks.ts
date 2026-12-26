@@ -23,7 +23,7 @@ import { applyLastColor, colorToolbarItem, rememberColor } from './color-marks.t
 type InlineMark = { name: string; tag: string; label: string; shortcut?: string; icon: string; excludes?: string; closed?: boolean; colored?: boolean; button?: false };
 
 const svg = (body: string) =>
-	`<svg data-stroke xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+	`<svg data-stroke xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter">${body}</svg>`;
 
 export const INLINE_MARKS: InlineMark[] = [
 	{ name: 'underline', tag: 'u', label: t('下划线'), shortcut: 'Mod-u', icon: svg('<path d="M6 4v6a6 6 0 0 0 12 0V4"/><path d="M4 20h16"/>') },
@@ -58,7 +58,7 @@ export const INLINE_MARKS: InlineMark[] = [
 		tag: 'kbd',
 		closed: true,
 		label: t('按键'),
-		icon: svg('<rect width="20" height="16" x="2" y="4" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10"/>'),
+		icon: svg('<rect width="20" height="16" x="2" y="4"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10"/>'),
 	},
 	// Words in a colour: `<span data-color="red" style="…">` (From Ramet: packages/web/src/editor/color-marks.ts `textColorSchema`).
 	{ name: 'text_color', tag: 'span', colored: true, button: false, label: t('文字颜色'), icon: '' },

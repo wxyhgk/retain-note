@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { markup } from '../../icons/draw.ts';
+import { check } from '../../icons/actions.ts';
 
 import { Check, Copy } from '../../icons/index.ts';
 
@@ -74,7 +76,7 @@ export function showCopied(button: HTMLElement): void {
 	}, COPIED_FOR);
 }
 
-const CHECK_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><path d="m4 12.25 5.5 5.5L20 7.25"/></svg>';
+const CHECK_ICON = markup(check, { size: 14 });
 
 /** A copy button with its name beside its icon (问问's card): 已复制 and a check a moment once copied. */
 export function NamedCopy({ copy }: { copy: () => Promise<boolean> }) {

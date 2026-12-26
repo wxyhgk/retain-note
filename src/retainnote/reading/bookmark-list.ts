@@ -1,4 +1,7 @@
 import { t } from '@blog/i18n/index.mjs';
+import { markup } from '../icons/draw.ts';
+import { x } from '../icons/actions.ts';
+import { bookmark } from '../icons/objects.ts';
 import { renderMathHtml } from '@blog/math/render.ts';
 import { showContextMenu } from '../common/context-menu';
 import type { Bookmarks } from './bookmarks.ts';
@@ -11,10 +14,8 @@ import type { Bookmarks } from './bookmarks.ts';
  * no headings.
  */
 
-const ICON =
-	'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg>';
-const CLOSE =
-	'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+const ICON = markup(bookmark);
+const CLOSE = markup(x);
 
 export function createBookmarkList(rail: HTMLElement, bookmarks: Bookmarks, redrawOutline: () => void) {
 	const pop = rail.querySelector<HTMLElement>('.outline-pop')!;

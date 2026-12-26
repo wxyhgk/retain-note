@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
-import { hard } from '../src/retainnote/icons/draw.ts';
+import { hard } from '../src/retainnote/icons/outline.ts';
 
 const root = join(import.meta.dirname, '../src/retainnote');
 // Components never opt out by file or color. Document content and independently

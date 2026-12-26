@@ -43,13 +43,15 @@
 	place-items: center;
 	padding: 0;
 	color: var(--on-accent);
-	background: var(--accent);
+	background: var(--retainnote-key-main) var(--accent);
+	box-shadow: var(--retainnote-key-main-edge);
 	width: var(--retainnote-h-md);
 	height: var(--retainnote-h-md);
 	font-size: var(--retainnote-fs-heading);
-	border-radius: 50%;
+	border-radius: var(--retainnote-radius-md);
 }
-.inline-ai .inline-ai-field .inline-ai-submit:hover { background: var(--accent-dark); }
+.inline-ai .inline-ai-field .inline-ai-submit:hover { background: var(--retainnote-key-main-hover) var(--accent); }
+.inline-ai .inline-ai-field .inline-ai-submit:active { translate: 0 var(--retainnote-key-travel); box-shadow: var(--retainnote-key-main-down); }
 .inline-ai .inline-ai-dismiss:hover, .inline-ai .inline-ai-stop:hover {
 	background: var(--retainnote-hover);
 	color: rgb(var(--black));

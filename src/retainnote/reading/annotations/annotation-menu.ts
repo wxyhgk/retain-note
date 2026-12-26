@@ -1,4 +1,6 @@
 import { editorViewCtx } from '@milkdown/kit/core';
+import { markup } from '../../icons/draw.ts';
+import { pencilLine } from '../../icons/actions.ts';
 import type { Ctx } from '@milkdown/kit/ctx';
 import type { EditorView } from '@milkdown/prose/view';
 import { t } from '@blog/i18n/index.mjs';
@@ -16,8 +18,7 @@ import { annotationBox, DEFAULT_TONE, drawLook, LOOKS, lookLabel, TONE_NAMES, to
 const TONE_KEY = 'retainnote.annotationTone';
 const SVG = 'http://www.w3.org/2000/svg';
 const ICON_MARK = 'data-annotate-icon';
-/** Lucide's pencil-line. */
-const ICON = `<svg ${ICON_MARK} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter"><path d="M13 21h8"/><path d="m15 5 4 4"/><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/></svg>`;
+const ICON = markup(pencilLine, { attrs: ICON_MARK });
 
 const toneNow = (): string => {
 	const tone = kept<string>(TONE_KEY, DEFAULT_TONE, (value) => typeof value === 'string');

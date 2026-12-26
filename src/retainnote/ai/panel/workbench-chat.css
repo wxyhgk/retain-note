@@ -29,8 +29,7 @@
 	border-radius: 50%;
 	background: currentColor;
 }
-.ai-session-status[data-state='running']::before { background: var(--retainnote-focus); }
-.ai-session-status[data-state='done']::before { background: var(--success); }
+.ai-session-status[data-state='running']::before { background: var(--retainnote-lamp); box-shadow: var(--retainnote-lamp-seat); }
 .ai-session-status[data-state='idle']::before { background: transparent; box-shadow: inset 0 0 0 1px currentColor; }
 .ai-session-status:is([data-state='waiting'], [data-state='failed']) { color: rgb(var(--black)); font-weight: 500; }
 .ai-session-status[data-state='waiting']::before { background: var(--warning); }
@@ -255,13 +254,14 @@
 /* The same writing surface in the workspace, split and notebook sidebar. */
 .ai-pane .ai-composer-box {
 	background: var(--surface-raised);
-	box-shadow: var(--retainnote-shadow-pop), inset 0 0 0 1px var(--retainnote-line);
+	box-shadow: 0 0 0 1px var(--retainnote-line-strong), var(--retainnote-shadow-sm);
 }
-.ai-pane .ai-composer-box:focus-within { box-shadow: var(--retainnote-shadow-pop), 0 0 0 1px var(--retainnote-line-strong); }
+.ai-pane .ai-composer-box:focus-within { box-shadow: 0 0 0 1px rgb(var(--gray)), var(--retainnote-shadow-sm); }
 .ai-pane .ai-composer-box .ai-composer-outer-top { padding: var(--retainnote-sp-12) var(--retainnote-sp-12) 0; }
 .ai-pane .ai-composer-outer-top ~ .ai-composer-inner {
 	border-top: 0;
-	background-color: transparent;
+	background: transparent;
+	box-shadow: none;
 }
 .ai-pane .ai-composer-box[data-seasonal-auto] :is(.ai-seasonal-frost-canvas, .ai-seasonal-snow-canvas) { opacity: .1; }
 .ai-pane .ai-composer .ai-article-chip[data-attached='false'] { background: var(--retainnote-fill); border-color: transparent; }

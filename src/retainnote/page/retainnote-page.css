@@ -42,7 +42,7 @@ body.retainnote-body { height: 100vh; overflow: hidden; font-size: var(--retainn
 .chat-view[data-split][data-stacked]:not([hidden]) { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
 .chat-view[data-stacked] .chat-split-tabs { display: flex; gap: 4px; margin: 4px 12px; padding: 3px; border-radius: var(--retainnote-radius-md); background: var(--retainnote-hover); }
 .chat-split-tabs button { flex: 1; padding: 5px; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); cursor: pointer; font-size: var(--retainnote-fs-ui); }
-.chat-split-tabs button[aria-pressed='true'] { background: var(--surface); color: rgb(var(--gray-dark)); box-shadow: var(--retainnote-shadow-sm); }
+.chat-split-tabs button[aria-pressed='true'] { background: var(--retainnote-key) var(--surface); color: rgb(var(--gray-dark)); box-shadow: var(--retainnote-shadow-sm); }
 .chat-view[data-split][data-stacked] > :is(.ai-pane, .chat-split-frame) { grid-area: 2 / 1; }
 .chat-view[data-stacked] > .chat-split-edge, .chat-view[data-stacked][data-secondary] > .ai-pane, .chat-view[data-stacked]:not([data-secondary]) > .chat-split-frame { display: none; }
 .chat-view[data-split-drop] { position: relative; }
@@ -185,7 +185,12 @@ html .milkdown .milkdown-table-block .selectedCell::after { background-color: va
 /* The rhythm, Notion's (2026-12: measured, and checked in its app): 16px between the lines of one paragraph and the next (2 of
    padding each, 12 of margin), as much under a heading; 36 over a level-2 one, a little more or less over the others. */
 .crepe-host .milkdown .ProseMirror h1 { font-size: 1.875em; font-weight: 600; line-height: 1.3; margin: 36px 0 12px; }
-.crepe-host .milkdown .list-item > .label-wrapper .checked svg { fill: var(--retainnote-task-check); }
+.crepe-host .milkdown .list-item > .label-wrapper .checked svg { color: var(--retainnote-task-check); }
+.crepe-host .milkdown .list-item > .label-wrapper .checked { --crepe-color-outline: var(--retainnote-task-check); }
+.crepe-host .milkdown .list-item > .label-wrapper .unchecked svg { color: var(--retainnote-line-strong); }
+.crepe-host .milkdown .list-item > .label-wrapper .task-seat { fill: var(--retainnote-well); }
+.crepe-host .milkdown .list-item > .label-wrapper .task-shade { fill: rgba(var(--gray), 0.2); }
+.crepe-host .milkdown .list-item > .label-wrapper .task-light { fill: var(--on-accent); opacity: 0.25; }
 .crepe-host .milkdown .list-item > .label-wrapper:has(.checked) + .children > .content-dom > p {
 	color: rgb(var(--gray));
 	text-decoration: line-through;
@@ -316,7 +321,7 @@ html .milkdown .milkdown-table-block .selectedCell::after { background-color: va
 
 /* A line that is only a link to one of the blog's articles: a page, as in Notion, opened with a click (article-links.ts). */
 .crepe-host .milkdown .ProseMirror p.pm-page-link { position: relative; width: fit-content; max-width: 100%; box-sizing: border-box; margin-left: -6px; padding: 2px 8px 2px 1.75em; border-radius: var(--retainnote-radius-sm); }
-.crepe-host .milkdown .ProseMirror p.pm-page-link::before { content: ''; position: absolute; left: 6px; top: 50%; width: 1.05em; height: 1.05em; transform: translateY(-50%); background: currentColor; opacity: 0.65; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='butt' stroke-linejoin='miter'%3E%3Cpath d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 3v5h5M9 13h6M9 17h4'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='butt' stroke-linejoin='miter'%3E%3Cpath d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 3v5h5M9 13h6M9 17h4'/%3E%3C/svg%3E") center / contain no-repeat; pointer-events: none; }
+.crepe-host .milkdown .ProseMirror p.pm-page-link::before { content: ''; position: absolute; left: 6px; top: 50%; width: 1.05em; height: 1.05em; transform: translateY(-50%); background: currentColor; opacity: 0.65; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Cpath fill-rule='evenodd' d='M4 1.75L12.5 1.75L20 6L20 22.25L4 22.25zM7.5 10.25h9v2.25h-9zM7.5 15.25h5.5v2.25h-5.5z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Cpath fill-rule='evenodd' d='M4 1.75L12.5 1.75L20 6L20 22.25L4 22.25zM7.5 10.25h9v2.25h-9zM7.5 15.25h5.5v2.25h-5.5z'/%3E%3C/svg%3E") center / contain no-repeat; pointer-events: none; }
 .crepe-host .milkdown .ProseMirror p.pm-page-link:hover { background: var(--retainnote-hover); }
 /* Blocks dragged onto it (移到…, editor/move-blocks.ts): into that page, the page marked, no line of where they would go here. */
 .crepe-host .milkdown .ProseMirror p.pm-page-link.is-blocks-drop { background: var(--retainnote-select); box-shadow: 0 0 0 2px var(--retainnote-select-edge); }
@@ -327,7 +332,7 @@ html .milkdown .milkdown-table-block .selectedCell::after { background-color: va
 /* A page linked in a sentence (Notion's page mention): its icon before it, opened with a click. */
 .crepe-host .milkdown .ProseMirror a:has(.pm-article-mention) { color: inherit; font-weight: 500; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 25%, transparent); text-underline-offset: 3px; cursor: pointer; border-radius: var(--retainnote-radius-xs); }
 .crepe-host .milkdown .ProseMirror a:has(.pm-article-mention):hover { background: var(--retainnote-hover); }
-.crepe-host .milkdown .ProseMirror .pm-article-mention-start::before { content: ''; display: inline-block; width: 1.05em; height: 1.05em; margin-right: 0.2em; vertical-align: -0.17em; background: currentColor; opacity: 0.65; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='butt' stroke-linejoin='miter'%3E%3Cpath d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 3v5h5M9 13h6M9 17h4'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='butt' stroke-linejoin='miter'%3E%3Cpath d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 3v5h5M9 13h6M9 17h4'/%3E%3C/svg%3E") center / contain no-repeat; pointer-events: none; }
+.crepe-host .milkdown .ProseMirror .pm-article-mention-start::before { content: ''; display: inline-block; width: 1.05em; height: 1.05em; margin-right: 0.2em; vertical-align: -0.17em; background: currentColor; opacity: 0.65; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Cpath fill-rule='evenodd' d='M4 1.75L12.5 1.75L20 6L20 22.25L4 22.25zM7.5 10.25h9v2.25h-9zM7.5 15.25h5.5v2.25h-5.5z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Cpath fill-rule='evenodd' d='M4 1.75L12.5 1.75L20 6L20 22.25L4 22.25zM7.5 10.25h9v2.25h-9zM7.5 15.25h5.5v2.25h-5.5z'/%3E%3C/svg%3E") center / contain no-repeat; pointer-events: none; }
 /* Figures: the picture's frame takes the width, the edge drags it, the caption is typed under it. */
 .crepe-host .pm-figure { position: relative; }
 .crepe-host .pm-figure .pm-figure-frame { position: relative; width: var(--figure-width, var(--figure-natural, fit-content)); max-width: 100%; margin: 0 auto; }
@@ -670,7 +675,7 @@ html .milkdown .milkdown-table-block .selectedCell::after { background-color: va
 .context-menu-separator { height: 1px; margin: 4px 6px; background: var(--retainnote-line); }
 .cwd-switch { display: flex; padding: 2px; border-radius: var(--retainnote-radius-md); background: var(--retainnote-selected); }
 .cwd-switch button { height: 24px; padding: 0 10px; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; }
-.cwd-switch button[aria-checked='true'] { background: var(--surface); color: rgb(var(--gray-dark)); box-shadow: var(--retainnote-shadow-sm); }
+.cwd-switch button[aria-checked='true'] { background: var(--retainnote-key) var(--surface); color: rgb(var(--gray-dark)); box-shadow: var(--retainnote-shadow-sm); }
 .cwd-switch button:disabled { opacity: 0.45; cursor: default; }
 .terminal-screen { flex: 1; min-height: 0; padding: 8px 4px 4px 10px; overflow: hidden; background: var(--retainnote-terminal-bg); }
 .terminal-screen .xterm { height: 100%; }

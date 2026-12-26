@@ -8,8 +8,8 @@ import { HINT, OpenContext, useOpenState } from "@retainnote/ui/motion"
 /**
  * shadcn/ui's Tooltip (Radix): words for a button that is only an icon, shown a moment after the pointer rests on it
  * or it is focused by the keyboard, gone with Esc. Each with a provider of its own, as shadcn's is. Faded in
- * and out at once with motion (ui/motion-tokens.ts). Ink on the page, as Notion's and codeg's: the ink's ground and white words in the
- * light, a raised gray with its ring in the dark (not a white one: a light patch glares there); a row's corner (6), 12px.
+ * and out at once with motion (ui/motion-tokens.ts). Ink on the page: the ink's ground and white words in the
+ * light, a raised gray with its ring in the dark (not a white one: a light patch glares there); a row's corner (4), 12px.
  */
 function TooltipProvider({
   delayDuration = 150,

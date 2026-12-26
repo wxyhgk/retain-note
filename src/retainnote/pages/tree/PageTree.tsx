@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react';
 
-import { ArrowUpToLine, Check, ChevronRight, ChevronsDownUp, ChevronsUpDown, Ellipsis, FilePlus2, FileText, GitCommitHorizontal, Merge, Plus, Table2, X } from '../../icons/index.ts';
+import { ArrowUpToLine, Check, ChevronRight, ChevronsDownUp, ChevronsUpDown, Ellipsis, FileCurrent, FilePlus2, FileText, GitCommitHorizontal, Merge, Plus, Table2, TableCurrent, X } from '../../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import {
@@ -245,6 +245,7 @@ const Row = memo(function Row({ article, deferActions, depth, state, actions, dr
 		return zone;
 	}
 
+	const RowIcon = isDatabase ? (active ? TableCurrent : Table2) : active ? FileCurrent : FileText;
 	const marked = drop?.slug === article.slug ? ` is-drop-${drop.zone}` : '';
 	return (
 		<div className="page-branch">
@@ -354,7 +355,7 @@ const Row = memo(function Row({ article, deferActions, depth, state, actions, dr
 				)}
 				{naming ? (
 					<div className={`page-row is-naming${active ? ' active' : ''}`}>
-						<span className={`page-icon${article.icon ? ' is-emoji' : ''}`}>{article.icon || (isDatabase ? <Table2 aria-hidden /> : <FileText aria-hidden />)}</span>
+						<span className={`page-icon${article.icon ? ' is-emoji' : ''}`}>{article.icon || <RowIcon aria-hidden />}</span>
 						<NameInput initial={article.untitled ? '' : article.title} label={t('页面的新标题')} className="page-rename" onDone={named} />
 					</div>
 				) : (
@@ -382,7 +383,7 @@ const Row = memo(function Row({ article, deferActions, depth, state, actions, dr
 					}}
 					onKeyDown={keyDown}
 				>
-					<span className={`page-icon${article.icon ? ' is-emoji' : ''}`}>{article.icon || (isDatabase ? <Table2 aria-hidden /> : <FileText aria-hidden />)}</span>
+					<span className={`page-icon${article.icon ? ' is-emoji' : ''}`}>{article.icon || <RowIcon aria-hidden />}</span>
 					<span className="page-title" title={article.draft !== false ? t('{title}（草稿，尚未发布）', { title: article.title }) : article.title}>
 						{article.title}
 					</span>

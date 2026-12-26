@@ -178,6 +178,7 @@ export function createNoteCrepe({ root, opening, scroller, images, renderPreview
 				confirmButton: icon(icons.check),
 				onCopyLink: workspace?.onCopyLink,
 			},
+			[CrepeFeature.ListItem]: { checkBoxCheckedIcon: icon(icons.taskDone, 24), checkBoxUncheckedIcon: icon(icons.taskOpen, 24) },
 			[CrepeFeature.ImageBlock]: {
 				inlineImageIcon: icon(icons.image),
 				blockImageIcon: icon(icons.image),

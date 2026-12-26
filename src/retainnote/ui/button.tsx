@@ -4,22 +4,22 @@ import { cn } from "@retainnote/lib/utils"
 import { Slot } from "radix-ui"
 
 /**
- * shadcn/ui's Button, on design.css's scale: a control's tight corner (4), the interface's size (14; 12 for the
- * smallest), controls 24/28/32 high. The main one is a key cut from the logo's own tile (lit lip, dark foot), an outlined
- * one a plate of the ground; both go in when pressed (their light gone, a shade along the top). The rest are flat: the
- * ink's fills for hover (-hover) and press (-pressed). Only colours, its ring and opacity move, quickly (-fast), not `all` (as
- * codeg's and Open Vetta's: a size or a padding that changes is there at once).
+ * shadcn/ui's Button, on design.css's scale: a control's corner (4), the interface's size (14; 12 for the smallest),
+ * controls 24/28/32 high. The main one, the one that destroys and the outlined one are keys: a shaded face, a bright line
+ * along the top, a dark one along the foot (--retainnote-key…), and 1px of travel when pressed. The rest lie flat, with
+ * the ink's fills for hover (-hover) and press (-pressed). Only colours, edges and that travel move, quickly (-fast).
  */
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-sm text-(length:--retainnote-fs-body) font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow,opacity] duration-(--retainnote-dur-fast) ease-(--retainnote-ease) outline-none focus-visible:shadow-[0_0_0_2px_var(--surface),0_0_0_4px_var(--retainnote-focus)] disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-(--retainnote-icon-md)",
+  "inline-flex shrink-0 items-center justify-center gap-2 rounded-sm text-(length:--retainnote-fs-body) font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow,opacity,translate] duration-(--retainnote-dur-fast) ease-(--retainnote-ease) outline-none focus-visible:shadow-[0_0_0_2px_var(--surface),0_0_0_4px_var(--retainnote-focus)] disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-(--retainnote-icon-md)",
   {
     variants: {
       variant: {
-        default: "bg-(image:--retainnote-key) text-primary-foreground shadow-(--retainnote-key-edge) hover:brightness-110 dark:hover:brightness-95 active:shadow-(--retainnote-key-down) active:brightness-95",
+        default:
+          "bg-primary bg-(image:--retainnote-key-main) text-primary-foreground shadow-(--retainnote-key-main-edge) hover:bg-(image:--retainnote-key-main-hover) active:translate-y-(--retainnote-key-travel) active:shadow-(--retainnote-key-main-down)",
         destructive:
-          "bg-destructive text-(--retainnote-on-danger) hover:bg-destructive/90 active:bg-destructive/85 focus-visible:ring-destructive/30 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40",
+          "bg-destructive text-(--retainnote-on-danger) shadow-(--retainnote-key-main-edge) hover:bg-destructive/90 active:translate-y-(--retainnote-key-travel) active:bg-destructive/85 active:shadow-(--retainnote-key-main-down) dark:shadow-(--retainnote-key-edge) focus-visible:ring-destructive/30 dark:focus-visible:ring-destructive/40",
         outline:
-          "border border-input bg-(image:--retainnote-plate) shadow-(--retainnote-plate-edge) hover:bg-(--retainnote-hover) hover:text-accent-foreground active:bg-(--retainnote-pressed) active:shadow-(--retainnote-plate-down) aria-expanded:shadow-(--retainnote-plate-down)",
+          "border border-input bg-background bg-(image:--retainnote-key) shadow-(--retainnote-key-edge) hover:text-accent-foreground hover:border-foreground/70 active:translate-y-(--retainnote-key-travel) active:shadow-(--retainnote-key-down) aria-expanded:shadow-(--retainnote-key-down)",
         secondary:
           "bg-accent text-secondary-foreground hover:bg-(--retainnote-pressed) active:bg-(--retainnote-pressed)",
         ghost:
