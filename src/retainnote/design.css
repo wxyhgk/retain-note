@@ -71,13 +71,13 @@ html:root {
 	--retainnote-ansi-magenta: #9d34a0;
 	--retainnote-ansi-cyan: #0f7b8a;
 	--retainnote-math-tip: #1c1c1c;
-	--retainnote-code-comment: #6e7781;
+	--retainnote-code-comment: #636b74;
 	--retainnote-code-keyword: #cf222e;
 	--retainnote-code-string: #0a3069;
 	--retainnote-code-string2: #116329;
 	--retainnote-code-number: #0550ae;
 	--retainnote-code-type: #953800;
-	--retainnote-code-name: #8250df;
+	--retainnote-code-name: #7a4ad8;
 	--retainnote-code-property: var(--retainnote-code-number);
 	--retainnote-code-meta: var(--retainnote-code-type);
 	--retainnote-code-inserted: var(--retainnote-code-string2);
