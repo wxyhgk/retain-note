@@ -362,6 +362,11 @@ async function openInTab(slug: string, heading?: string): Promise<boolean> {
 function openInNewTab(slug: string, heading?: string): Promise<boolean> {
 	return inNewTab(slug, () => openInTab(slug, heading));
 }
+/** 移到… (the tree's menu, the page's own): asks where, then moves the pages there. */
+async function movePagesTo(slugs: string[]): Promise<void> {
+	const target = await quickFind.pickPlace(slugs);
+	if (target !== null) await pages.movePages(slugs, target);
+}
 const articleList = createArticleList(shell.querySelector<HTMLElement>('.article-sidebar')!, {
 	open: (slug) => {
 		showView('editor');
@@ -383,12 +388,7 @@ const articleList = createArticleList(shell.querySelector<HTMLElement>('.article
 	rename: (article, title) => void pages.retitle(article.slug, title),
 	// On disk, the open article too (saved first): what changes is its properties alone, which it takes in quietly.
 	move: (slugs, parent, place) => void pages.movePages(slugs, parent, place),
-	moveTo: (slugs) => {
-		void (async () => {
-			const target = await quickFind.pickPlace(slugs);
-			if (target !== null) await pages.movePages(slugs, target);
-		})();
-	},
+	moveTo: (slugs) => void movePagesTo(slugs),
 	removeMany: (articles) => void articleActions.removeMany(articles),
 	isFavorite: (slug) => favoriteSlugs().includes(slug),
 	toggleFavorite: (slug) => pages.starPage(slug),
@@ -807,7 +807,7 @@ function useArticleContext(article: ArticlePayload): void {
 }
 
 // The features, once the parts they use are made (wiring/).
-const pages = createPages(retainnote, (selected) => void chat.askNote(selected));
+const pages = createPages(retainnote, (selected) => void chat.askNote(selected), (slugs) => void movePagesTo(slugs));
 // 设置 › 维护 › 文件检查: a page opened where it points at a file that is not there.
 providePageOpener((slug, text) => void pages.openAt(slug, text));
 const editorAi = createEditorAi(retainnote);

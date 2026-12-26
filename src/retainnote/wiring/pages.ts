@@ -1,15 +1,18 @@
 // The pages: made, opened, moved, published, starred; where the open one is (the bar's path, ‹ ›); its ⋯ menu.
-import { Copy, Download, FolderSearch, Globe, ImageDown, ListOrdered, MessageCircleQuestion, Newspaper, Space, TextQuote, Upload, History, LayoutTemplate, Link, MoveHorizontal, Send, Star, Trash2 } from 'lucide-react';
+import { ClipboardCopy, Copy, Download, FolderInput, FolderSearch, Globe, ImageDown, ListOrdered, MessageCircleQuestion, Newspaper, Space, TextQuote, Upload, History, LayoutTemplate, Link, MoveHorizontal, Send, Star, Trash2 } from 'lucide-react';
 import { t } from '@blog/i18n/index.mjs';
 import { articleAddress } from '@blog/markdown/articles/rules.mjs';
 import { articleGlance, clipWebPage, createArticle, createDatabase, getArticle, importFromNotion, importMarkdown as importPages, notionLink, notionSending, renderTemplate, revealArticleFile, saveArticle, saveAsTemplate, saveWebPicture, sendToNotion, setArticleParent, RetainNoteApiError, type NotionFound, type PagePlace } from '../api/client';
+import { writeAnswer } from '../ai/panel/clipboard-write';
 import { showContextMenu } from '../common/context-menu';
 import { keepText, keptText, STORED } from '../common/kept';
+import { timeAgo } from '../common/time-ago';
 import { showToast } from '../common/toast';
 import { favoriteSlugs, moveFavorite, toggleFavorite } from '../pages/favorites';
 import { chooseMarkdown, packForImport } from '../pages/import-markdown';
 import { autoSlug, freeSlug, isAutoSlug, readableSlug } from '@blog/document/page-names.ts';
 import { setFrontmatterField } from '@blog/document/frontmatter.ts';
+import { parseRetainNoteDocument } from '@blog/document/parse.ts';
 import { runCommand } from '../plugin-ui';
 import { pluginCommands } from '../plugins';
 import { openDialog } from '../shell/dialogs/Dialogs';
@@ -37,7 +40,8 @@ function rememberOpened(slug: string): void {
 	keepText(LAST_OPENED, slug);
 }
 
-export function createPages(retainnote: RetainNote, askNote: (selected: boolean) => void) {
+/** `moveTo`: 移到…, the page tree's own: asks where, then moves them there. */
+export function createPages(retainnote: RetainNote, askNote: (selected: boolean) => void, moveTo: (slugs: string[]) => void) {
 	const { session, articleList, articleActions, properties, editorScroll } = retainnote;
 	const slugs = () => articleList.articles().map((article) => article.slug);
 
@@ -641,8 +645,8 @@ export function createPages(retainnote: RetainNote, askNote: (selected: boolean)
 		const address = articleAddress(article.kind, article.slug);
 		const editorPanel = retainnote.shell.querySelector<HTMLElement>('.editor-panel')!;
 		const view = retainnote.editor.view();
-		// In groups, as Notion's: the page's place and width; copies and earlier versions; in and out of the RetainNote; the
-		// plugins'; the blog's (no longer the RetainNote's own concern: last but the trash).
+		// In groups, in the order of Notion's: the page itself (copied, moved, starred, to the trash); how it looks; the AI;
+		// in and out of the RetainNote; the plugins'; the blog's; its earlier versions, with when it was last edited.
 		const publish = { label: properties.isDraft() ? t('发布到博客…') : t('撤回发布'), icon: Globe, action: () => void properties.togglePublished() };
 		const blogLink = {
 			label: t('复制博客链接'),
@@ -652,11 +656,25 @@ export function createPages(retainnote: RetainNote, askNote: (selected: boolean)
 				navigator.clipboard.writeText(link).then(() => showToast(t('已复制 {link}', { link })), () => showToast(t('浏览器不允许写入剪贴板'), true));
 			},
 		};
+		/** 复制页面内容: what is typed saved first, then the page's Markdown as it is now (its properties left out). */
+		const copyContent = async () => {
+			const saved = await session.flush();
+			if (session.slug !== article.slug) return;
+			if (!saved) return showToast(t('这页还没能保存，没有复制'), true);
+			const text = parseRetainNoteDocument(session.current.source).body.raw.trim();
+			if (!text) return showToast(t('这页还没有内容'));
+			const copied = await writeAnswer(`${text}\n`);
+			showToast(copied ? t('已复制页面内容') : t('浏览器不允许写入剪贴板'), !copied);
+		};
 		const plugins = (pluginCommands()?.list('page-menu') ?? []).map((command) => ({ label: command.label, icon: command.icon, action: () => runCommand(command, 'page-menu') }));
+		const edited = shellState.get().edited;
 		showContextMenu([
-			{ label: t('问这篇'), icon: MessageCircleQuestion, action: () => askNote(false) },
-			...(retainnote.editor.hasSelection() ? [{ label: t('问选中内容'), icon: TextQuote, action: () => askNote(true) }] : []),
+			{ label: t('复制页面内容'), icon: ClipboardCopy, action: () => void copyContent() },
+			{ label: t('复制一份'), icon: Copy, action: () => void articleActions.duplicate(article) },
+			{ label: t('移到…'), icon: FolderInput, action: () => moveTo([article.slug]) },
 			{ label: favoriteSlugs().includes(article.slug) ? t('移出常用') : t('加入常用'), icon: Star, action: () => starPage(article.slug) },
+			{ label: t('移到回收站'), danger: true, icon: Trash2, action: () => void articleActions.remove(article) },
+			'separator',
 			{
 				label: properties.isWide() ? t('全宽 ✓') : t('全宽'),
 				icon: MoveHorizontal,
@@ -671,27 +689,27 @@ export function createPages(retainnote: RetainNote, askNote: (selected: boolean)
 					if (properties.setNumbered(!properties.isNumbered())) showHeadingNumbers(view, properties.isNumbered());
 				},
 			},
-			'separator',
-			{ label: t('复制一份'), icon: Copy, action: () => void articleActions.duplicate(article) },
-			{ label: t('历史版本…'), icon: History, action: () => openDialog('history', { slug: article.slug, host: { restore: (source) => void session.restoreVersion(source) } }) },
-			{ label: t('存为模板…'), icon: LayoutTemplate, action: () => void keepAsTemplate(article) },
-			{ label: /Mac/u.test(navigator.platform) ? t('在 Finder 中显示') : t('在文件管理器中显示'), icon: FolderSearch, action: () => void revealArticleFile(article.slug, '') },
-			...(view && webPictures(view).length ? [{ label: t('把网络图片存到本页'), icon: ImageDown, action: () => void keepWebPictures() }] : []),
 			{ label: t('中英文之间加空格'), icon: Space, action: spaceOut },
+			...(view && webPictures(view).length ? [{ label: t('把网络图片存到本页'), icon: ImageDown, action: () => void keepWebPictures() }] : []),
+			'separator',
+			{ label: t('问这篇'), icon: MessageCircleQuestion, action: () => askNote(false) },
+			...(retainnote.editor.hasSelection() ? [{ label: t('问选中内容'), icon: TextQuote, action: () => askNote(true) }] : []),
 			'separator',
 			{ label: t('导入 Markdown 到这页下面…'), icon: Upload, action: () => void importMarkdown('files', article.slug) },
 			{ label: t('从 Notion 导入到这页下面…'), icon: Upload, action: () => importNotion(article.slug) },
 			{ label: t('剪藏网页到这页下面…'), icon: Newspaper, action: () => void clipWeb(article.slug) },
-			...(article.type === 'database' ? [] : [{ label: t('发送到 Notion'), icon: Send, action: () => void sendNotion(article.slug) }]),
 			{ label: t('导出 Markdown'), icon: Download, action: () => void exportPage(article.slug, false) },
 			...(articleList.articles().some((page) => page.parent === article.slug) ? [{ label: t('导出 Markdown（连同子页面）'), icon: Download, action: () => void exportPage(article.slug, true) }] : []),
+			...(article.type === 'database' ? [] : [{ label: t('发送到 Notion'), icon: Send, action: () => void sendNotion(article.slug) }]),
+			{ label: t('存为模板…'), icon: LayoutTemplate, action: () => void keepAsTemplate(article) },
+			{ label: /Mac/u.test(navigator.platform) ? t('在 Finder 中显示') : t('在文件管理器中显示'), icon: FolderSearch, action: () => void revealArticleFile(article.slug, '') },
 			// The plugins' (`ctx.commands`, `places: ['page-menu']`).
 			...(plugins.length ? ['separator' as const, ...plugins] : []),
 			'separator',
 			publish,
 			blogLink,
 			'separator',
-			{ label: t('移到回收站'), danger: true, icon: Trash2, action: () => void articleActions.remove(article) },
+			{ label: t('历史版本…'), icon: History, ...(edited === null ? {} : { hint: timeAgo(edited) }), action: () => openDialog('history', { slug: article.slug, host: { restore: (source) => void session.restoreVersion(source) } }) },
 		], pageMenu);
 	}
 

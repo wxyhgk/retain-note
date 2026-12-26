@@ -86,7 +86,7 @@
 - **测试**：`tests/e2e/page-title.spec.ts`、`tests/e2e/page-tree.spec.ts`、`tests/e2e/page-block.spec.ts`
 
 ### 顶栏：上级路径和编辑时间
-- 顶栏显示「上级 / 本篇」，点上级跳过去，点 / 列出同级页面。多级路径和窄窗口用路径前的 ··· 选择任意上级。右上角的 ··· 打开页面菜单，可以查看编辑时间。只在保存出错或有改动待审阅时说一声，平时不显示「正在保存」。资料库、全部页面、小程序时写这一页的名字；「AI 问答」时写对话标题，右边是对话记录、新对话、···（AI 面板放进来的，见 [AI 面板](ai-panel.md)「AI 问答（整页）」）。
+- 顶栏显示「上级 / 本篇」，点上级跳过去，点 / 列出同级页面。多级路径和窄窗口用路径前的 ··· 选择任意上级。右上角的 ··· 打开页面菜单，「历史版本…」右边写着编辑时间，窗口宽于 1440px 时顶栏上也直接写着。只在保存出错或有改动待审阅时说一声，平时不显示「正在保存」。资料库、全部页面、小程序时写这一页的名字；「AI 问答」时写对话标题，右边是对话记录、新对话、···（AI 面板放进来的，见 [AI 面板](ai-panel.md)「AI 问答（整页）」）。
 - **代码**：`src/retainnote/shell/TopBar.tsx`、`src/retainnote/shell/PageBreadcrumb.tsx`
 - **测试**：`tests/e2e/page-tree.spec.ts`、`tests/e2e/layout.spec.ts`、`tests/e2e/autosave.spec.ts`
 
@@ -121,9 +121,10 @@
 - **测试**：`tests/e2e/side-article.spec.ts`、`tests/e2e/long-article-webkit.spec.ts`（右栏里的书）
 
 ### 页面菜单（⋯）
-- **怎么用**：顶栏右边的 ⋯：问这篇、加入常用、全宽、标题编号、复制一份、历史版本、存为模板、在 Finder 中显示、把网络图片存到本页、中英文之间加空格、导入到这页下面、发送到 Notion、导出 Markdown、发布到博客、复制博客链接、移到回收站，还有插件加的项。
+- **怎么用**：顶栏右边的 ⋯，照 Notion 的顺序分组：这一页本身（复制页面内容、复制一份、移到…、加入常用、移到回收站）；怎么显示（全宽、标题编号、中英文之间加空格、把网络图片存到本页）；问这篇；导入、剪藏、导出、发送到 Notion、存为模板、在 Finder 中显示；插件加的项；发布到博客、复制博客链接；最后是「历史版本…」，右边写着上次编辑是多久以前。
+- 「复制页面内容」先保存刚打的字，再把这一页的 Markdown 复制到剪贴板（不带开头的属性）。没存成或剪贴板写不进时会提示，不会复制旧内容。「移到…」和页面树里的是同一个。
 - **代码**：`src/retainnote/wiring/pages.ts`（`showPageMenu`）
-- **测试**：`tests/e2e/layout.spec.ts`、`tests/e2e/web-pictures.spec.ts`、`tests/e2e/cjk-spacing.spec.ts`、`tests/e2e/heading-fold.spec.ts`
+- **测试**：`tests/e2e/navigation.spec.ts`、`tests/e2e/layout.spec.ts`、`tests/e2e/web-pictures.spec.ts`、`tests/e2e/cjk-spacing.spec.ts`、`tests/e2e/heading-fold.spec.ts`
 
 ### 全宽
 - **怎么用**：⋯ →「全宽」，这一页的正文铺满宽度，博客上也一样；再点一次还原。
