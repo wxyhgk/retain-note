@@ -3,7 +3,7 @@
 import type { Ctx } from '@milkdown/kit/ctx';
 import { editorViewCtx } from '@milkdown/kit/core';
 import type { Node as ProseNode } from '@milkdown/prose/model';
-import type { EditorState, Selection, Transaction } from '@milkdown/prose/state';
+import type { EditorState, Transaction } from '@milkdown/prose/state';
 import type { EditorView } from '@milkdown/prose/view';
 
 import { COLOR_NAMES, isColorName } from '@blog/markdown/plugins/note-colors.mjs';
@@ -33,10 +33,10 @@ export function colorLabel(name: string): string {
 	return labels[name] ?? name;
 }
 
-/** What is selected (or `range`) given `color` (a name; null takes the mark off), in one step; null when nothing is selected. */
-export function setColor(state: EditorState, name: ColorMark, color: string | null, range: { from: number; to: number } = state.selection): Transaction | null {
+/** What is selected given `color` (a name; null takes the mark off), in one step; null when nothing is selected. */
+export function setColor(state: EditorState, name: ColorMark, color: string | null): Transaction | null {
 	const type = state.schema.marks[name];
-	const { from, to } = range;
+	const { from, to } = state.selection;
 	if (!type || from === to) return null;
 	const tr = state.tr.removeMark(from, to, type);
 	if (color !== null) tr.addMark(from, to, type.create({ color: isColorName(color) ? color : '' }));
@@ -137,20 +137,10 @@ type PanelOf = {
 	button?: HTMLElement;
 	/** Whether what it colours is still there to be coloured. */
 	stays(): boolean;
-	/** The blocks it colours, for one colour, the keys in it meanwhile (the editor, without them, may lose what was selected). */
-	blocks?: Selection;
 };
 
-/** 颜色… in the block menu: the panel under the block, for all its words (it is selected). */
-export function openBlockColors(view: EditorView, pos: number): void {
-	const dom = view.nodeDOM(pos);
-	const box = (dom instanceof Element ? dom : view.dom).getBoundingClientRect();
-	const { doc, selection } = view.state;
-	openPanel(view, { at: box, blocks: selection, stays: () => !view.isDestroyed && view.state.doc === doc });
-}
-
 /** The panel of colours, for the selection in `view`. */
-function openPanel(view: EditorView, { at, button: anchor, stays, blocks }: PanelOf): void {
+function openPanel(view: EditorView, { at, button: anchor, stays }: PanelOf): void {
 	if (open) {
 		open.close();
 		return;
@@ -184,13 +174,10 @@ function openPanel(view: EditorView, { at, button: anchor, stays, blocks }: Pane
 				face.textContent = 'A';
 				button.append(face);
 				button.addEventListener('click', () => {
-					const tr = setColor(view.state, name, color, blocks);
+					const tr = setColor(view.state, name, color);
 					rememberColor(name, color);
-					if (tr) view.dispatch(blocks ? tr.setSelection(blocks.map(tr.doc, tr.mapping)) : tr);
-					if (blocks) {
-						close();
-						view.focus();
-					} else draw();
+					if (tr) view.dispatch(tr);
+					draw();
 				});
 				return button;
 			};
@@ -210,7 +197,6 @@ function openPanel(view: EditorView, { at, button: anchor, stays, blocks }: Pane
 			event.preventDefault();
 			event.stopPropagation();
 			close();
-			if (blocks) view.focus();
 			return;
 		}
 		// The arrows from colour to colour, once the keys are in it.
@@ -245,7 +231,6 @@ function openPanel(view: EditorView, { at, button: anchor, stays, blocks }: Pane
 	document.addEventListener('mousedown', away, true);
 	document.addEventListener('keydown', keys, true);
 	open = { close };
-	if (blocks) (panel.querySelector<HTMLElement>('[aria-pressed="true"]:not([data-color="none"])') ?? panel.querySelector<HTMLElement>('.note-color-swatch'))?.focus();
 }
 
 type ToolbarItem = { icon: string; label?: string; active: (ctx: Ctx) => boolean; onRun?: (ctx: Ctx) => void };

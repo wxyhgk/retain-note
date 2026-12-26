@@ -55,6 +55,14 @@ export function resetAuthorPrefs(): void {
 	writeFileSync(settingsPath(), JSON.stringify(saved));
 }
 
+/** What the block menu, open, has beside one of its entries (`turn-into`, `color`), opened by pointing at it. */
+export async function submenuItem(page: Page, owner: 'turn-into' | 'color', key: string): Promise<Locator> {
+	await page.locator(`.milkdown-block-menu [data-key="${owner}"]`).hover();
+	const item = page.locator(`.block-submenu [data-key="${key}"]`);
+	await expect(item).toBeVisible();
+	return item;
+}
+
 /** Whether the copy of blog/ has an article in this folder. */
 export function blogHasArticle(folder: string): boolean {
 	return existsSync(join(articles(), folder, 'index.md'));

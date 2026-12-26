@@ -1,0 +1,67 @@
+/* The editor's menus and bars: the icons drawn here (src/retainnote/icons) in Crepe's places, the block menu's lists
+   beside it, a table's row and column menus in words. What is only size and colour of Crepe's own is in retainnote-page.css. */
+
+/* Crepe fills its icons; ours are lines (a dot says it is filled itself). */
+.milkdown svg.lucide > :not([fill]) { fill: none; }
+
+/* ---- the block menu, and the lists beside 转换成 and 颜色 (block-submenus.ts) ---- */
+.crepe-host .milkdown .milkdown-block-menu li { min-width: 216px; gap: var(--retainnote-sp-8); }
+.crepe-host .milkdown .milkdown-block-menu .milkdown-icon,
+.block-submenu-icon { display: grid; flex: none; place-items: center; width: 20px; height: 20px; }
+.crepe-host .milkdown .milkdown-block-menu li svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); }
+.crepe-host .milkdown .milkdown-block-menu .menu-groups { max-height: min(480px, calc(100dvh - 32px)); }
+/* What opens a list: an arrow at its end. */
+.crepe-host .milkdown .milkdown-block-menu li[aria-haspopup]::after { content: ''; width: 6px; height: 6px; margin: 0 3px 0 auto; border: solid rgb(var(--gray)); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
+.crepe-host .milkdown .milkdown-block-menu.has-submenu li[aria-expanded='true'] { background: var(--retainnote-hover); }
+.block-submenu { position: absolute; z-index: 1; width: 228px; box-sizing: border-box; padding: var(--retainnote-menu-inset); overflow: auto; overscroll-behavior: contain; border-radius: var(--retainnote-radius-pop); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-pop); }
+.block-submenu-group + .block-submenu-group { margin-top: var(--retainnote-sp-4); }
+.block-submenu-item { display: flex; min-height: var(--retainnote-menu-row); box-sizing: border-box; align-items: center; gap: var(--retainnote-sp-8); padding: var(--retainnote-sp-4) var(--retainnote-sp-8); border-radius: var(--retainnote-radius-sm); font-size: var(--retainnote-fs-body); line-height: 20px; cursor: pointer; }
+.block-submenu-item.hover { background: var(--retainnote-selected); }
+.block-submenu-label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.block-submenu-item .hint { color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); }
+.block-submenu-item.current::after { content: '✓'; color: var(--accent); }
+.block-submenu-swatch { display: grid; place-items: center; width: 20px; height: 20px; box-sizing: border-box; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-xs); font-size: var(--retainnote-fs-ui); line-height: 1; }
+
+/* ---- the slash menu ---- */
+/* The plugins' icons, those drawn in lines: lines here too. */
+.crepe-host .milkdown .milkdown-slash-menu .menu-groups .menu-group li svg[fill='none'] { fill: none; }
+.crepe-host .milkdown .milkdown-slash-menu .menu-groups .menu-group li svg.lucide { width: 18px; height: 18px; }
+
+/* ---- the toolbar over selected words ---- */
+/* The groups apart by a short line; what is on, in the accent. */
+.crepe-host .milkdown .milkdown-toolbar .divider { height: 18px; margin: 0 var(--retainnote-sp-4); }
+.crepe-host .milkdown .milkdown-toolbar .toolbar-item svg.lucide { color: rgb(var(--gray-dark)); }
+.crepe-host .milkdown .milkdown-toolbar .toolbar-item.active svg.lucide { color: var(--accent); }
+.crepe-host .milkdown .milkdown-toolbar [data-toolbar-item='ask-ai'] svg.lucide { color: var(--accent); }
+
+/* ---- a link's card ---- */
+.crepe-host .milkdown .milkdown-link-preview .link-remove-button { padding: 0 5px; }
+
+/* ---- a file card's ⋯ ---- */
+.pm-file-card-more { display: inline-grid; place-items: center; padding: 0; vertical-align: middle; }
+
+/* ---- a table's row and column menus: Crepe's row of icons, one under another, each with its words ---- */
+.crepe-host .milkdown .milkdown-table-block .cell-handle .button-group { top: calc(100% + 4px); flex-direction: column; min-width: 168px; padding: var(--retainnote-menu-inset); cursor: default; }
+.crepe-host .milkdown .milkdown-table-block .cell-handle .button-group::after { top: -8px; bottom: auto; left: 0; }
+.crepe-host .milkdown .milkdown-table-block .cell-handle[data-role='row-drag-handle'] .button-group { top: 0; left: calc(100% + 4px); transform: none; }
+.crepe-host .milkdown .milkdown-table-block .cell-handle[data-role='row-drag-handle'] .button-group::after { top: 0; left: -8px; width: 8px; height: 100%; }
+.crepe-host .milkdown .milkdown-table-block .cell-handle .button-group button { min-height: var(--retainnote-menu-row); margin: 0; justify-content: flex-start; gap: var(--retainnote-sp-8); padding: var(--retainnote-sp-4) var(--retainnote-sp-8); border-radius: var(--retainnote-radius-sm); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-body); line-height: 20px; white-space: nowrap; }
+.crepe-host .milkdown .milkdown-table-block .cell-handle .button-group button::after { content: attr(title); }
+.crepe-host .milkdown .milkdown-table-block .cell-handle .button-group button svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); }
+.crepe-host .milkdown .milkdown-table-block .cell-handle .button-group .milkdown-icon { display: grid; flex: none; place-items: center; width: 20px; height: 20px; }
+/* What deletes, last, after a line, red once come to. */
+.crepe-host .milkdown .milkdown-table-block .cell-handle .button-group button:last-child { position: relative; margin-top: 9px; }
+.crepe-host .milkdown .milkdown-table-block .cell-handle .button-group button:last-child::before { content: ''; position: absolute; top: -5px; inset-inline: var(--retainnote-sp-8); height: 1px; background: var(--retainnote-line); }
+.crepe-host .milkdown .milkdown-table-block .cell-handle .button-group button:last-child:hover { color: var(--danger); }
+
+@media (pointer: coarse) {
+	.block-submenu-item { min-height: 40px; }
+	.crepe-host .milkdown .milkdown-table-block .cell-handle .button-group button { min-height: 40px; }
+}
+@media (hover: none) {
+	.crepe-host .milkdown .milkdown-table-block .cell-handle .button-group button:last-child { color: var(--danger); }
+}
+/* A phone: a picture is narrower than all its tools as large as a finger; what ⋯ has too is left to it. */
+@media (pointer: coarse) and (max-width: 640px) {
+	.crepe-host .pm-figure-tools:has([data-figure-tool='more']) :is([data-figure-tool='caption'], [data-figure-tool='large'], [data-figure-tool='download']) { display: none; }
+}

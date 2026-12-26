@@ -24,6 +24,7 @@ import { figurePlugins, type FigureHost } from './figure-block';
 import { inlineMathPlugins } from '@blog/editor-kit/math/inline-math.ts';
 import { tableCellBreaks } from '@blog/editor-kit/blocks/table-breaks.ts';
 import { tableEdgePlugins } from '@blog/editor-kit/blocks/table-edges.ts';
+import { arrangeToolbar } from './toolbar-order.ts';
 import { buildToolbarMarks } from '@blog/editor-kit/inline-marks.ts';
 import { annotationPlugins } from '../reading/annotations/index.ts';
 import { setArticleSyntax, syntaxPlugins, tableBreaksRemark } from '@blog/editor-kit/syntax.ts';
@@ -38,16 +39,19 @@ import { tocPlugins } from '@blog/editor-kit/blocks/toc-block.ts';
 import { EDITOR_KEYS } from '../common/shortcuts.ts';
 import { touchPlugins } from '@blog/editor-kit/blocks/touches.ts';
 import { popCopyButtons } from './editor-touches';
+import { linkCardPlugin } from './link-card.ts';
+import { tableMenus } from './table-menus.ts';
+import { chevronDown, copy, gripVertical, plus, x } from '../icons/actions.ts';
+import * as icons from '../icons/blocks.ts';
+import { markup, type Drawing } from '../icons/draw.ts';
+import './editor-menus.css';
 import { t } from '@blog/i18n/index.mjs';
 
-/** The link preview's: where a link goes (lucide's globe), and copy it (lucide's copy). */
-const GLOBE_ICON =
-	'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>';
-/** The fork's: a copy button of its own (the link icon then only shows); spread, the npm types not knowing it. */
-const LINK_COPY = {
-	copyButton:
-		'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>',
-};
+/** An icon as Crepe takes it: the same line at every size, its colour the button's (editor-menus.css). */
+const icon = (drawing: Drawing, size = 16) => markup(drawing, { size });
+
+/** The link preview's: the fork's copy button, of its own (the link icon then only shows); spread, the npm types not knowing it. */
+const LINK_COPY = { copyButton: icon(copy) };
 
 /** The fork's: Crepe made without its own undo (`history: false`); spread, the npm types not knowing it. */
 const WITHOUT_HISTORY = { history: false };
@@ -82,6 +86,8 @@ type Workspace = {
 	languages: typeof codeMirrorLanguages;
 	buildToolbar: NonNullable<FeatureConfig[CrepeFeature.Toolbar]>['buildToolbar'];
 	onCopyLink(): void;
+	/** A page's address clicked in a link's card: opened here; false for what is not a page's. */
+	openLink(href: string, event: MouseEvent): boolean;
 	onUpload(file: File): Promise<string>;
 	// Plugin order determines which node view or key handler gets first refusal.
 	blocks(crepe: Crepe): void;
@@ -121,6 +127,11 @@ export function createNoteCrepe({ root, opening, scroller, images, renderPreview
 				// Tab and ⇧Tab by the indent the code already uses (four spaces in Python written so); 换行 in its bar (code-wrap.ts).
 				extensions: [codeIndentByContent(), codeWrapToggle(), codeTheme()],
 				theme: CODE_THEME,
+				copyIcon: icon(copy, 14),
+				expandIcon: icon(chevronDown, 14),
+				searchIcon: icon(icons.search, 14),
+				clearSearchIcon: icon(x, 14),
+				previewToggleIcon: (previewOnly: boolean) => icon(previewOnly ? icons.pencil : icons.hide, 14),
 				copyText: t('复制'),
 				previewLabel: t('预览'),
 				previewLoading: t('正在渲染…'),
@@ -140,24 +151,37 @@ export function createNoteCrepe({ root, opening, scroller, images, renderPreview
 			// Formulas are drawn by inline-math.ts and display-math.ts; a ```latex fence is code.
 			[CrepeFeature.Latex]: { blockPreview: false },
 			[CrepeFeature.Toolbar]: {
+				boldIcon: icon(icons.bold),
 				boldLabel: t('粗体'),
+				italicIcon: icon(icons.italic),
 				italicLabel: t('斜体'),
+				strikethroughIcon: icon(icons.strike),
 				strikethroughLabel: t('删除线'),
+				codeIcon: icon(icons.code),
 				codeLabel: t('行内代码'),
+				linkIcon: icon(icons.link),
 				linkLabel: t('链接'),
+				latexIcon: icon(icons.inlineEquation),
 				latexLabel: t('公式'),
-				buildToolbar: workspace?.buildToolbar ?? buildToolbarMarks,
+				buildToolbar: (builder) => {
+					(workspace?.buildToolbar ?? buildToolbarMarks)(builder as never);
+					arrangeToolbar(builder as never);
+				},
 			},
-			// Pointed at, a link says where it goes, as Notion's: 🌐 the address, copy, 编辑 (a click opens it: article-links.ts).
+			// Pointed at, a link says where it goes, as Notion's: 🌐 the address (it opens it), copy, 编辑, and the link taken off the words (link-card.ts).
 			[CrepeFeature.LinkTooltip]: {
 				inputPlaceholder: t('粘贴链接…'),
-				linkIcon: GLOBE_ICON,
+				linkIcon: icon(icons.globe),
 				...LINK_COPY,
 				editButton: `<span>${t('编辑')}</span>`,
-				removeButton: '',
+				removeButton: icon(icons.unlink),
+				confirmButton: icon(icons.check),
 				onCopyLink: workspace?.onCopyLink,
 			},
 			[CrepeFeature.ImageBlock]: {
+				inlineImageIcon: icon(icons.image),
+				blockImageIcon: icon(icons.image),
+				blockCaptionIcon: icon(icons.caption),
 				proxyDomURL: images.fileUrl,
 				onUpload: workspace?.onUpload ?? (async () => ''),
 				inlineUploadButton: t('上传'),
@@ -168,6 +192,8 @@ export function createNoteCrepe({ root, opening, scroller, images, renderPreview
 				blockConfirmButton: t('确定'),
 			},
 			[CrepeFeature.BlockEdit]: {
+				handleAddIcon: icon(plus),
+				handleDragIcon: icon(gripVertical),
 				slashMenu: {
 					triggers: SLASH_TRIGGERS,
 					inlineTriggers: SLASH_INLINE_TRIGGERS,
@@ -175,33 +201,46 @@ export function createNoteCrepe({ root, opening, scroller, images, renderPreview
 				},
 				textGroup: {
 					label: t('文本'),
-					text: { label: t('正文') },
-					h1: { label: t('标题 1') },
-					h2: { label: t('标题 2') },
-					h3: { label: t('标题 3') },
+					text: { label: t('正文'), icon: icon(icons.text) },
+					h1: { label: t('标题 1'), icon: icon(icons.heading1) },
+					h2: { label: t('标题 2'), icon: icon(icons.heading2) },
+					h3: { label: t('标题 3'), icon: icon(icons.heading3) },
 					h4: null,
 					h5: null,
 					h6: null,
-					quote: { label: t('引用') },
-					divider: { label: t('分割线') },
+					quote: { label: t('引用'), icon: icon(icons.quote) },
+					divider: { label: t('分割线'), icon: icon(icons.divider) },
 				},
 				listGroup: {
 					label: t('列表'),
-					bulletList: { label: t('无序列表') },
-					orderedList: { label: t('有序列表') },
-					taskList: { label: t('待办') },
+					bulletList: { label: t('无序列表'), icon: icon(icons.bulletList) },
+					orderedList: { label: t('有序列表'), icon: icon(icons.orderedList) },
+					taskList: { label: t('待办'), icon: icon(icons.todoList) },
 				},
 				advancedGroup: {
 					label: t('插入'),
-					image: workspace ? { label: t('图片') } : null,
-					codeBlock: { label: t('代码') },
-					table: { label: t('表格') },
-					math: { label: t('公式') },
+					image: workspace ? { label: t('图片'), icon: icon(icons.image) } : null,
+					codeBlock: { label: t('代码'), icon: icon(icons.codeBlock) },
+					table: { label: t('表格'), icon: icon(icons.table) },
+					math: { label: t('公式'), icon: icon(icons.equation) },
 				},
 				...workspace?.blockEdit,
 			},
 			// The words of a table's buttons (its row's and column's: 上方插入行…). `labels` is the fork's, not the npm release's.
 			[CrepeFeature.Table]: {
+				addRowIcon: icon(plus, 14),
+				addColIcon: icon(plus, 14),
+				rowDragHandleIcon: icon(gripVertical, 14),
+				colDragHandleIcon: icon(icons.gripHorizontal, 14),
+				insertRowAboveIcon: icon(icons.rowAbove),
+				insertRowBelowIcon: icon(icons.rowBelow),
+				insertColLeftIcon: icon(icons.columnLeft),
+				insertColRightIcon: icon(icons.columnRight),
+				alignLeftIcon: icon(icons.textLeft),
+				alignCenterIcon: icon(icons.textCenter),
+				alignRightIcon: icon(icons.textRight),
+				deleteRowIcon: icon(icons.trash),
+				deleteColIcon: icon(icons.trash),
 				labels: {
 					add_row: t('添加行'),
 					add_col: t('添加列'),
@@ -240,9 +279,12 @@ export function createNoteCrepe({ root, opening, scroller, images, renderPreview
 	// Wide tables scrolled in a box out to the pane's edges; the「+」bars at each table's bottom and right; Tab in the
 	// last cell adds a row (table-edges.ts, table-grow.ts).
 	crepe.editor.use(tableEdgePlugins({ pane: scroller }));
+	crepe.editor.use(tableMenus);
 	// A code block's 换行: `wrap` on its fence, its lines wrapped (code-wrap.ts).
 	crepe.editor.use(codeWrapPlugin);
 	crepe.editor.use(figurePlugins(images));
+	// What each button of a link's card does, said; a page's address opened here.
+	crepe.editor.use(linkCardPlugin(workspace?.openLink));
 	crepe.editor.use(calloutPlugins());
 	workspace?.references(crepe);
 	crepe.editor.use(togglePlugins());

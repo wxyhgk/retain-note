@@ -45,7 +45,12 @@ test('block copy keeps a whole heading from a caret, a quote, a linked file and 
 	await heading.click();
 	await openMenu(page, heading);
 	await expect(copy(page).locator('.hint')).toHaveText(/C$/u);
-	expect((await copied(page, () => page.keyboard.press('Enter'))).text).toBe('## 复制标题\n');
+	// 复制块 by the arrows, after what a heading has of its own.
+	const byKeys = async () => {
+		while (!(await copy(page).getAttribute('class'))?.includes('hover')) await page.keyboard.press('ArrowDown');
+		await page.keyboard.press('Enter');
+	};
+	expect((await copied(page, byKeys)).text).toBe('## 复制标题\n');
 	await expect(editor(page)).toBeFocused();
 	await openMenu(page, editor(page).getByText('引用第一行', { exact: true }));
 	expect((await copied(page)).text).toBe('> 引用第一行\n>\n> 引用第二行\n');

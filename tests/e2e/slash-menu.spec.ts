@@ -243,3 +243,25 @@ test('⌘⇧E makes an inline formula at the caret, or of what is selected', asy
 	await page.keyboard.press('ControlOrMeta+s');
 	await expect.poll(savedMarkdown).toContain('面积 $a+b$，周长 $x+y$');
 });
+
+test('the groups, as Notion orders them; 文件 puts any file in the article', async ({ page }) => {
+	await newBlock(page);
+	await page.keyboard.type('/');
+	await expect(menu(page)).toBeVisible();
+	const groups = await menu(page).locator('.menu-group h6').allTextContents();
+	expect(groups.slice(0, 6)).toEqual(['基本', 'AI', '媒体', '数据库', '高级', '行内']);
+	expect(groups.slice(-2)).toEqual(['操作', '颜色']);
+	expect(groups).toContain('化学');
+	await expect(shownItems(page).first()).toHaveText('正文');
+	// No item lost on the way, none twice.
+	const labels = await shownItems(page).allTextContents();
+	expect(labels).toEqual(expect.arrayContaining(['标题 3', '待办', '折叠块', '页面', '提示块', '引用', '表格', '分割线', '链接到页面', 'AI 写作', '图片', '视频', '网页书签', '代码', '嵌入', '目录', '公式', '两栏', '三栏', '模板', '交互模块', '计算结果', '行内公式', '创建副本', '默认颜色']));
+	expect(new Set(labels).size).toBe(labels.length);
+
+	await page.keyboard.type('fujian');
+	await expect(shownItems(page)).toHaveText(['文件']);
+	const chooser = page.waitForEvent('filechooser');
+	await pick(page);
+	await (await chooser).setFiles({ name: 'notes.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
+	await expect(editor(page).locator('.pm-file-card')).toContainText('notes.pdf');
+});
