@@ -51,9 +51,11 @@ async function tell(page: Page, text: string): Promise<void> {
 
 /** The sample asked for, and waited for whole (its bar under it). */
 async function sample(page: Page, more = ''): Promise<Locator> {
-	const before = await answers(page).count();
+	const before = await answers(page).evaluateAll((all) => all.at(-1)?.getAttribute('data-item') ?? '');
 	await tell(page, `折叠样张${more}`);
-	const answer = answers(page).nth(before);
+	// The last, once it is another than before: those scrolled out of sight are not drawn, so a place among them may change.
+	const answer = answers(page).last();
+	await expect(answer).not.toHaveAttribute('data-item', before);
 	await expect(bar(answer)).toBeVisible({ timeout: 15_000 });
 	await expect(pane(page).locator('.ai-send')).toHaveAttribute('aria-label', '发送');
 	// By its id: the transcript draws only what is near the screen, so its place among those drawn may change.

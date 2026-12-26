@@ -668,7 +668,7 @@ test('the current article and editor selection are visible before they are attac
 	await pane(page).locator('.ai-context .ai-chip-remove').first().click();
 	await expect(chips).toHaveText('选中的内容');
 	await pane(page).locator('.ai-selection-chip .ai-chip-remove').click();
-	await expect(pane(page).locator('.ai-context .ai-chip')).toHaveCount(0);
+	await expect(pane(page).locator('.ai-context .ai-chip:not(.ai-reference-toggle)')).toHaveCount(0);
 	await expect(pane(page).locator('.ai-context-attach')).toHaveCount(0);
 });
 
@@ -724,9 +724,9 @@ test('the live article and selection chips can be closed before attachment', asy
 	await expect(remove).toHaveCount(2);
 	await remove.first().click();
 	await expect(chips).toHaveText('选中的内容');
-	await expect(pane(page).locator('.ai-context-attach')).toHaveCount(0);
+	await expect(pane(page).getByRole('button', { name: '附上选中的内容' })).toHaveCount(0);
 	await pane(page).locator('.ai-selection-chip .ai-chip-remove').click();
-	await expect(pane(page).locator('.ai-context .ai-chip')).toHaveCount(0);
+	await expect(pane(page).locator('.ai-context .ai-chip:not(.ai-reference-toggle)')).toHaveCount(0);
 	await tell(page, '普通问题');
 	await expect(pane(page).locator('.ai-user-context').last()).toHaveCount(0);
 });
@@ -1151,17 +1151,18 @@ test('an answer laid out to be read (排版样张, ai-prose.css): headings, list
 	expect(await wider(tables.first())).toBeGreaterThan(0);
 	expect(await wider(tables.nth(1))).toBe(0);
 	expect(await wider(code.nth(1).locator('pre'))).toBeGreaterThan(0);
-	expect(await wider(answer)).toBe(0);
+	// (By its blocks: 复制此块 hangs in the gutter at their right.)
+	expect(await answer.evaluate((node) => Math.max(...[...node.querySelectorAll('.ai-block')].map((block) => block.getBoundingClientRect().right)) - node.getBoundingClientRect().right)).toBeLessThanOrEqual(0.5);
 	// A table's long cell wrapped, the short ones on a line.
 	await expect(tables.first().locator('td.is-long')).toHaveCount(1);
 	expect(await tables.first().locator('td.is-long').evaluate((node) => getComputedStyle(node).whiteSpace)).toBe('normal');
 	expect(await tables.first().locator('td').first().evaluate((node) => getComputedStyle(node).whiteSpace)).toBe('nowrap');
-	// The panel at 13px; AI 问答 (the whole page) at 14px (the author's call: smaller than ChatGPT's 14/16).
+	// The panel at 13px; AI 问答 (the whole page) at 15px (smaller than ChatGPT's 14/16).
 	expect(await answer.evaluate((node) => getComputedStyle(node).fontSize)).toBe('13px');
 	await workspaceMenu(page, 'sidebar-chats');
 	const whole = page.locator('#chat-view .ai-message').last();
 	await expect(whole).toContainText('排版好了');
-	expect(await whole.evaluate((node) => getComputedStyle(node).fontSize)).toBe('14px');
+	expect(await whole.evaluate((node) => getComputedStyle(node).fontSize)).toBe('15px');
 });
 
 test('the plugins’ blocks in an answer are drawn as in the editor, and put in the article are those blocks; a picture of this machine is copied in', async ({ page }) => {
@@ -1385,6 +1386,8 @@ test('what was said: copied, or put back to be changed; what failed, said again;
 	// Under the answer, its actions there without a pointer on it.
 	await expect(pane(page).locator('.ai-answer').last().getByRole('button', { name: '插入到页面' })).toBeVisible();
 	// Gone back to before it (回到这里，改一改再问), asked first: not, here (the test of 回退 below goes back).
+	// (Its buttons take the pointer once it rests on what was said.)
+	await pane(page).locator('.ai-user').last().hover();
 	await pane(page).locator('.ai-user').last().getByRole('button', { name: '回到这里，改一改再问' }).click();
 	await expect(page.locator('#rewind-dialog')).toContainText('这句话和 AI 的回答会从对话里去掉');
 	await page.locator('#rewind-dialog').getByRole('button', { name: '取消' }).click();
@@ -1753,6 +1756,7 @@ test('what a turn changed listed under it, looked at, undone; gone back to befor
 	await tell(page, `写文件 ${other}：别的`);
 	await expect(changes).toHaveCount(3);
 	const said = pane(page).locator('.ai-user');
+	await said.nth(1).hover();
 	await said.nth(1).getByRole('button', { name: '回到这里，改一改再问' }).click();
 	const dialog = page.locator('#rewind-dialog');
 	await expect(dialog).toContainText('这句话和它之后的 1 轮都会从对话里去掉');

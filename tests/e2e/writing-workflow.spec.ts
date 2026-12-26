@@ -62,7 +62,7 @@ async function accept(page: Page) {
 test('only the selected words change, including on disk', async ({ page }) => {
 	await openRetainNote(page);
 	await editor(page).locator('p', { hasText: '结尾段落' }).click();
-	for (const key of ['Home', 'ArrowRight', 'ArrowRight', 'Shift+ArrowRight', 'Shift+ArrowRight', 'ControlOrMeta+j']) await page.keyboard.press(key);
+	for (const key of [process.platform === 'darwin' ? 'Meta+ArrowLeft' : 'Home', 'ArrowRight', 'ArrowRight', 'Shift+ArrowRight', 'Shift+ArrowRight', 'ControlOrMeta+j']) await page.keyboard.press(key);
 	await expect(box(page).locator('[data-scope=words]')).toHaveAttribute('aria-pressed', 'true');
 	await page.route(request, route => route.fulfill({ json: { markdown: '内容' } }));
 	const sent = page.waitForRequest(request);

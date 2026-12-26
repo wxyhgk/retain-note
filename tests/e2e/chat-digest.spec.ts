@@ -3,14 +3,13 @@ import type { AddressInfo } from 'node:net';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { openRetainNote, resetFixture, deepSeekStandIn, workspaceMenu } from './retainnote.ts';
+import { openRetainNote, resetFixture, sayTurn, deepSeekStandIn, workspaceMenu } from './retainnote.ts';
 
 // 要点: what a conversation of the AI panel came to, in a card at its top, made by a cheap model (here a stand-in
 // speaking Anthropic's API, as DeepSeek's does) when the conversation settles, or at once (现在整理). Each line clicked,
 // the conversation where it was said.
 
 const pane = (page: Page) => page.locator('#side-ai');
-const input = (page: Page) => pane(page).locator('.ai-input .ProseMirror');
 
 /**
  * DeepSeek's stand-in: a 要点 of the conversation (its lines pointing to the numbers it was given), one number in it
@@ -55,8 +54,7 @@ const put = (page: Page, path: string, body: object) =>
 	page.evaluate(async ([path, body]) => (await fetch(path, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).ok, [path, body] as const);
 
 async function say(page: Page, text: string, answer: RegExp): Promise<void> {
-	await input(page).fill(text);
-	await input(page).press('Enter');
+	await sayTurn(pane(page), text);
 	await expect(pane(page).locator('.ai-message').last()).toHaveText(answer);
 }
 

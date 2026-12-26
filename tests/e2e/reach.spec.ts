@@ -138,6 +138,7 @@ test('消息: a notice told at the Mac comes at once (a message at the bottom, t
 	await page.locator('#workspace-menu').click();
 	await expect(page.locator('#open-assistant')).toHaveAttribute('aria-current', 'page');
 	await page.keyboard.press('Escape');
+	await expect(page.locator('#open-assistant')).toHaveCount(0);
 	const assistantId = (await get(page, 'assistant')).conversation as string;
 	await expect.poll(() => new URL(page.url()).searchParams.get('chat')).toBe(assistantId);
 	await expect(page.locator('#chat-bar-title .ai-title')).toHaveCount(0);
@@ -172,6 +173,7 @@ test('消息: a notice told at the Mac comes at once (a message at the bottom, t
 	await page.locator('#workspace-menu').click();
 	await expect(page.locator('#open-assistant')).toBeVisible();
 	await page.keyboard.press('Escape');
+	await expect(page.locator('#open-assistant')).toHaveCount(0);
 	await expect(page.locator('#assistant-unread')).toHaveCount(0);
 	await workspaceMenu(page, 'open-assistant');
 	await expect(view(page).locator('.ai-notified').filter({ hasText: done })).toBeVisible();

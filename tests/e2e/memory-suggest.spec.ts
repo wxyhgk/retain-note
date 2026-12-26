@@ -65,7 +65,8 @@ test('a preference said: 记住这条？ after the turn, the author’s words un
 		await expect(card.locator('.ai-memory-ask')).toHaveText('记住这条？');
 		await expect(card.locator('.ai-memory-text')).toHaveText('Python 代码一律用四个空格缩进。');
 		await expect(card.locator('.ai-memory-quote')).toHaveText(`「${RULE}」`);
-		expect(model.asked).toHaveLength(1);
+		// (The same cheap model is asked other things too: what the author may follow up, by the answers.)
+		expect(model.asked.filter((turn) => turn.startsWith('<author>'))).toHaveLength(1);
 		expect(existsSync(preferences())).toBe(false);
 
 		await card.getByRole('button', { name: '记住', exact: true }).click();

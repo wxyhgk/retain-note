@@ -44,6 +44,8 @@ export function clientOptimizeDeps(client) {
 	if (client === 'built') return { noDiscovery: true, entries: [], include: [] };
 	return {
 		entries: ['src/retainnote/**/*.tsx', '!src/retainnote/server/**', '!src/retainnote/page/**'],
+		// Imported only in the workbook's worker, which the scan does not read: found late, it would load the page again under what was opened.
+		include: ['fast-xml-parser'],
 		// A stylesheet is not a dependency to bundle: Milkdown's, found in its source (milkdown-source.mjs), would be
 		// read as one, and the scan given up.
 		rolldownOptions: { plugins: [{ name: 'retainnote-stylesheets-aside', resolveId: (id) => (/\.css(?:$|\?)/u.test(id) ? { id, external: true } : null) }] },
