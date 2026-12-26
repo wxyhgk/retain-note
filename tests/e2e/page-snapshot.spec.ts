@@ -49,6 +49,46 @@ test('the page as it was left shows before the editor loads, and the editor take
 	await expect(page.locator('#article-title-input')).toHaveValue(TITLE);
 });
 
+test('a large sidebar snapshot keeps one viewport and the live tree restores every row', async ({ page }) => {
+	await page.route('**/api/retainnote/articles', async route => {
+		const response = await route.fetch();
+		const { articles } = await response.json();
+		const extra = Array.from({ length: 200 }, (_, i) => ({ slug: 'synthetic-' + i, title: 'Synthetic ' + i, order: i, tags: [] }));
+		await route.fulfill({ response, json: { articles: [...articles, ...extra] } });
+	});
+	await openAndLeave(page);
+	const release = await openHeld(page);
+	const rows = page.locator('.retainnote-snapshot #article-list .page-row');
+	await expect(rows.first()).toBeVisible();
+	expect(await rows.count()).toBeLessThan(60);
+	release();
+	await expect(page.locator('.retainnote-snapshot')).toHaveCount(0);
+	await expect(page.locator('#article-list .page-row', { hasText: 'Synthetic 199' })).toHaveCount(1);
+});
+
+test('a pending backlink scan does not keep the snapshot over the editable page', async ({ page }) => {
+	await openAndLeave(page);
+	const release = await openHeld(page);
+	await expect(page.locator('.retainnote-snapshot')).toHaveCount(1);
+	let finish!: () => void;
+	const pending = new Promise<void>(resolve => { finish = resolve; });
+	await page.route('**/api/retainnote/articles/*/backlinks', async route => {
+		await pending;
+		await route.continue();
+	});
+	const requested = page.waitForRequest(/\/backlinks$/u);
+	try {
+		release();
+		await requested;
+		const editor = page.locator('.retainnote-shell:not(.retainnote-snapshot) #crepe-editor .milkdown .ProseMirror').first();
+		await expect(editor).toContainText('结尾段落');
+		await expect(page.locator('.retainnote-snapshot')).toHaveCount(0, { timeout: 750 });
+		await expect(editor).toBeEditable();
+	} finally {
+		finish();
+	}
+});
+
 test('a late version response cannot cover an already editable page', async ({ page }) => {
 	await openAndLeave(page);
 	let release!: () => void;

@@ -94,6 +94,7 @@ function NewChild({ depth, save, close }: { depth: number; save(title: string): 
 
 type RowProps = {
 	article: ArticleSummary;
+	deferActions: boolean;
 	depth: number;
 	state: TreeState;
 	actions: TreeActions;
@@ -111,6 +112,7 @@ type RowProps = {
  * every row again (SiYuan only moves its mark).
  */
 function sameRow(before: RowProps, after: RowProps): boolean {
+	if (before.deferActions !== after.deferActions) return false;
 	if (before.article !== after.article || before.depth !== after.depth || before.actions !== after.actions || before.drag !== after.drag || before.drop !== after.drop || before.overPage !== after.overPage) return false;
 	const [was, is] = [before.state, after.state];
 	if (was === is) return true;
@@ -119,7 +121,7 @@ function sameRow(before: RowProps, after: RowProps): boolean {
 	return !(was.selected && within(is.articles, was.selected, slug)) && !(is.selected && within(is.articles, is.selected, slug));
 }
 
-const Row = memo(function Row({ article, depth, state, actions, drag, setDrag, drop, setDrop, overPage }: RowProps) {
+const Row = memo(function Row({ article, deferActions, depth, state, actions, drag, setDrag, drop, setDrop, overPage }: RowProps) {
 	const { host } = actions;
 	const { tree, folded, opened, chosen, git, articles } = state;
 	const active = article.slug === state.selected;
@@ -135,6 +137,8 @@ const Row = memo(function Row({ article, depth, state, actions, drag, setDrag, d
 	// F2, 重命名): Enter or leaving keeps it, Esc gives it up. Kept as a title typed in its header is (host.rename:
 	// wiring/pages.ts retitle).
 	const [naming, setNaming] = useState(false);
+	const [visited, setVisited] = useState(false);
+	const reveal = deferActions && !visited ? () => setVisited(true) : undefined;
 	const [adding, setAdding] = useState(false);
 	const createInline = !isDatabase && host.createChildInTree;
 	const canFoldBranch = typeof actions.setBranchFolded === 'function' && under.some((child) => tree.children.has(child.slug));
@@ -241,6 +245,8 @@ const Row = memo(function Row({ article, depth, state, actions, drag, setDrag, d
 			<div
 				className={`page-item${active ? ' active' : ''}${chosen.has(article.slug) ? ' is-chosen' : ''}${under.length ? ' has-children' : ''}${isDatabase ? ' is-database' : ''}${holdsOpen ? ' holds-open' : ''}${naming ? ' is-naming' : ''}${marked}`}
 				data-slug={article.slug}
+				onPointerEnter={reveal}
+				onFocusCapture={reveal}
 				data-draft={article.draft !== false ? '' : undefined}
 				style={{ '--depth': String(depth) } as CSSProperties}
 				// Not while its title is typed: the words in the field are selected by dragging.
@@ -372,7 +378,10 @@ const Row = memo(function Row({ article, depth, state, actions, drag, setDrag, d
 					)}
 				</button>
 				)}
-				{/* A new page under it, at once, and what else can be done to it: shown on hover, as in Notion. */}
+				{/* Keep the row and fold target present for keyboard navigation, find and drag.
+				    A large desktop tree has thousands of hidden buttons and SVGs. Mount
+				    them on first interaction, before the user tabs into the actions. */}
+				{(!deferActions || visited || active) && <>
 				{rename && host.createChildInTree && (
 					<button type="button" className="page-edit" title={t('重命名')} aria-label={t('重命名「{title}」', { title: article.title })} onClick={startNaming}>
 						<PencilLine aria-hidden />
@@ -393,6 +402,7 @@ const Row = memo(function Row({ article, depth, state, actions, drag, setDrag, d
 				<button type="button" className="page-more" title={t('更多操作')} aria-label={t('{title} 的更多操作', { title: article.title })} onClick={(event) => menu(event.currentTarget)}>
 					<Ellipsis aria-hidden />
 				</button>
+				</>}
 			</div>
 			{adding && createInline && (
 				<NewChild
@@ -406,7 +416,7 @@ const Row = memo(function Row({ article, depth, state, actions, drag, setDrag, d
 					}}
 				/>
 			)}
-			{!isFolded && under.map((child) => <Row key={child.slug} article={child} depth={depth + 1} state={state} actions={actions} drag={drag} setDrag={setDrag} drop={drop} setDrop={setDrop} overPage={overPage} />)}
+			{!isFolded && under.map((child) => <Row key={child.slug} article={child} deferActions={deferActions} depth={depth + 1} state={state} actions={actions} drag={drag} setDrag={setDrag} drop={drop} setDrop={setDrop} overPage={overPage} />)}
 		</div>
 	);
 }, sameRow);
@@ -424,6 +434,14 @@ export function PageTree({ live, actions, root }: { live: TreeState; actions: Tr
 	const kept = useRef(live);
 	if (!drag) kept.current = live;
 	const state = kept.current;
+	const [pointer] = useState(() => window.matchMedia('(hover: hover) and (pointer: fine)'));
+	const [hover, setHover] = useState(pointer.matches);
+	useEffect(() => {
+		const update = () => setHover(pointer.matches);
+		pointer.addEventListener('change', update);
+		return () => pointer.removeEventListener('change', update);
+	}, [pointer]);
+	const deferActions = hover && state.articles.length > 150;
 	// The same each draw: the rows are drawn again only when what they show changes (sameRow).
 	const overPage = useCallback(() => setDropTop(false), []);
 	// A page come since the list was drawn (made, moved here, its parent unfolded): its row rising in (ui/arrive.ts).
@@ -488,7 +506,7 @@ export function PageTree({ live, actions, root }: { live: TreeState; actions: Tr
 	return (
 		<div className={state.articles.length > 150 ? 'page-list is-long' : 'page-list'}>
 			{state.tree.roots.map((article) => (
-				<Row key={article.slug} article={article} depth={0} state={state} actions={actions} drag={drag} setDrag={setDrag} drop={drop} setDrop={setDrop} overPage={overPage} />
+				<Row key={article.slug} article={article} deferActions={deferActions} depth={0} state={state} actions={actions} drag={drag} setDrag={setDrag} drop={drop} setDrop={setDrop} overPage={overPage} />
 			))}
 		</div>
 	);

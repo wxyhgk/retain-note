@@ -51,7 +51,7 @@ import { firstSheetRows } from '@blog/office/render.ts';
 import { openOfficeFile } from '@blog/office/viewer.ts';
 import { createFilePanel } from './files/file-panel';
 import { isImage } from './files/article-files';
-import { pluginCommands, setRetainNotePluginEnabled, retainnotePluginInfo, retainnotePlugins } from './plugins';
+import { pluginCommands, preloadPlugins, setRetainNotePluginEnabled, retainnotePluginInfo, retainnotePlugins } from './plugins';
 import { modsListed, refreshMods, statusOf as modStatus, watchModsHere } from './mods';
 import { safeModeNow, showSafeModeBar, startFinished } from './safe-mode';
 import { createOutline } from './pages/outline';
@@ -103,6 +103,8 @@ import { createSideArticle } from './wiring/side-article';
 import { createLiveCollab } from './wiring/live-collab';
 
 const shell = document.querySelector<HTMLElement>('.retainnote-shell')!;
+const safe = safeModeNow();
+if (!safe.safe) preloadPlugins();
 // 设置 › 插件: how each is doing here, and turning one off or on at once.
 providePlugins({ info: retainnotePluginInfo, setEnabled: setRetainNotePluginEnabled, mods: { list: modsListed, watch: watchModsHere, status: modStatus, refresh: refreshMods }, commands: () => pluginCommands()?.list() ?? [] });
 // The left column, the bar above and the right column's tabs, drawn by React (shell/), before anything looks in them.
@@ -268,8 +270,6 @@ const articleFiles = createArticleFiles(retainnote, (text): void => chat.attachT
 const topBar = createTopBar(shell);
 // The page as it is left, drawn at once on the next visit (page-snapshot.ts).
 let saveState: SaveState['kind'] = 'loading';
-let filesListed: Promise<void> = Promise.resolve();
-let backlinksShown: Promise<void> = Promise.resolve();
 /** Done once the editor first shows an article. */
 let articleShown: () => void = () => {};
 const shown = new Promise<void>((resolve) => {
@@ -674,8 +674,8 @@ const session = new ArticleSession(
 			showHeadingNumbers(madeEditor?.view() ?? null, Boolean(shown.numbered));
 			articleList.select(article.slug);
 			pages.showPath();
-			filesListed = filePanel.show(article.slug);
-			backlinksShown = backlinks.show(article.slug);
+			void filePanel.show(article.slug).catch(() => {});
+			void backlinks.show(article.slug).catch(() => {});
 			terminal.showArticle(article.slug);
 			void library.load(article.slug);
 			const url = new URL(window.location.href);
@@ -731,7 +731,6 @@ providePageOpener((slug, text) => void pages.openAt(slug, text));
 const editorAi = createEditorAi(retainnote);
 const library = createLibrary(retainnote);
 // 安全模式 (?safe, or after two starts that did not finish): no plugins, whatever they are; a bar says so.
-const safe = safeModeNow();
 showSafeModeBar(safe);
 startPlugins(retainnote, {
 	// The article beside it while that one is drawn (wiring/side-article.ts).
@@ -885,13 +884,9 @@ const opening = (shellState.get().view === 'chat' ? articleList.load() : pages.o
 	},
 	showInitialArticleError,
 );
-// Reveal the editable page as soon as its first part is mounted. Only an existing
-// snapshot needs the files and backlinks in place before handing over to the page.
-void Promise.race([opening, shown]).then(async () => {
-	const listed = Promise.all([filesListed, backlinksShown]).catch(() => {});
-	if (document.querySelector('.retainnote-snapshot')) {
-		await Promise.race([listed, new Promise((resolve) => window.setTimeout(resolve, 1000))]);
-	}
+// Hand off the snapshot once the editor can accept input. Files and
+// backlinks are independent and can still be scanning a large notebook.
+void Promise.race([opening, shown]).then(() => {
 	outline.draw();
 	snapshot.ready();
 });
