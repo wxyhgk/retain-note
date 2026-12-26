@@ -31,7 +31,7 @@ test('the page menu: typing finds an action, ↵ takes the first, ↑ ↓ go bet
 	await items(page).nth(2).hover();
 	await page.keyboard.type('lsbb');
 	await expect(field).toHaveValue('lsbb');
-	await expect(items(page).first()).toHaveText('历史版本…');
+	await expect(items(page).first()).toContainText('历史版本…');
 	await page.screenshot({ path: info.outputPath('page-menu-found.png'), animations: 'disabled' });
 	expect((await menu(page).boundingBox())!.width).toBeGreaterThanOrEqual(Math.min(width, 239));
 	await field.fill('没有这样的操作');

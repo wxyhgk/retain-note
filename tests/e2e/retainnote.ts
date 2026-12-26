@@ -68,7 +68,8 @@ export function writeArticle(folder: string, markdown: string): void {
 
 /** Removes an article a test made (a copy, a renamed fixture) from the copy of blog/. */
 export function removeArticle(folder: string): void {
-	rmSync(join(articles(), folder), { recursive: true, force: true });
+	// The server may be writing in it still (a history, its index): tried again.
+	rmSync(join(articles(), folder), { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 }
 
 /** Add Markdown to the end of the fixture copy before the RetainNote opens it. */
