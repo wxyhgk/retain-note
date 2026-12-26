@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { ArrowDown, ArrowLeftToLine, ArrowRightToLine, ArrowUp, ArrowUpRight, Check, ChevronDown, ChevronRight, EyeOff, FileText, GripVertical, ListFilter, Plus, Trash2, WrapText } from 'lucide-react';
+import { ArrowDown, ArrowLeftToLine, ArrowRightToLine, ArrowUp, ArrowUpRight, Check, ChevronDown, ChevronRight, EyeOff, FileText, GripVertical, ListFilter, Maximize2, PanelRight, Plus, Trash2, WrapText } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import {
@@ -132,6 +132,7 @@ export function DatabaseTable({ database, rows }: { database: Database; rows: Ro
 							return (
 								<div key={key} className="db-group" data-database-group={key}>
 									<div className="db-tr db-group-head" role="row" style={{ width }}>
+										<span className="db-stays">
 										<button
 											type="button"
 											className="db-group-toggle"
@@ -148,13 +149,16 @@ export function DatabaseTable({ database, rows }: { database: Database; rows: Ro
 										</button>
 										<GroupName column={groupColumn!} value={group.value} />
 										<span className="db-group-count">{group.rows.length}</span>
+										</span>
 									</div>
 									{!shut && group.rows.map((row) => drawRow(row))}
 									{!shut && (
 										<div className="db-tr db-foot" style={{ width }}>
 											<button type="button" className="db-add-row" data-database-group-add={key} onClick={() => void database.addRow(group.value === null ? {} : { [groupColumn!.name]: groupColumn!.type === 'checkbox' ? group.value === 'true' : group.value })}>
-												<Plus aria-hidden />
-												{t('新建')}
+												<span className="db-stays">
+													<Plus aria-hidden />
+													{t('新建')}
+												</span>
 											</button>
 										</div>
 									)}
@@ -165,8 +169,10 @@ export function DatabaseTable({ database, rows }: { database: Database; rows: Ro
 				{!groups && (
 					<div className="db-tr db-foot" style={{ width }}>
 						<button type="button" className="db-add-row" data-database-add-row onClick={() => void database.addRow()}>
-							<Plus aria-hidden />
-							{t('新建')}
+							<span className="db-stays">
+								<Plus aria-hidden />
+								{t('新建')}
+							</span>
 						</button>
 					</div>
 				)}
@@ -597,8 +603,8 @@ function TitleCell({ row, database }: { row: Row; database: Database }) {
 			<button type="button" className="db-title-text database-title" onClick={() => database.setEditing({ slug: row.slug, column: TITLE })}>
 				{row.title || <span className="db-faint">{t('无标题')}</span>}
 			</button>
-			<button type="button" className="db-open" data-database-open onClick={() => database.openRow(row.slug)}>
-				<ArrowUpRight aria-hidden />
+			<button type="button" className="db-open" data-database-open title={database.config.openAs === 'page' ? t('整页打开') : t('在侧边预览里打开')} onClick={() => database.openRow(row.slug)}>
+				{database.config.openAs === 'page' ? <Maximize2 aria-hidden /> : <PanelRight aria-hidden />}
 				{t('打开')}
 			</button>
 		</div>

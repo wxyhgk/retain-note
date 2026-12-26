@@ -1,7 +1,7 @@
 /*
  * A database (DatabaseView.tsx), as Notion's: its name, its views' tabs with the tools at their right, the table
  * (hairlines between the cells, a head of gray names, rows of 36px) or the board (lists on a light ground, cards
- * raised a little). Black, white and grays; the light blue of what is chosen. `.db` is the block, `.db-pop` what
+ * raised a little). Black, white and grays; a blue for what is done, ticked or in force, a colour for each choice. `.db` is the block, `.db-pop` what
  * it pops up (outside the editor); the shared pieces are styled in both.
  */
 .database-block { margin: 10px 0 14px; outline: none; }
@@ -20,13 +20,7 @@
 	padding-top: var(--retainnote-sp-8);
 }
 .editor-panel:has(.database-block.is-own) .crepe-host .milkdown .ProseMirror { padding-top: 0; }
-.database-block.is-own .db-new {
-	--accent: var(--retainnote-database-action);
-	--on-accent: var(--retainnote-paper);
-	--accent-dark: color-mix(in srgb, var(--retainnote-database-action), rgb(var(--black)) 12%);
-}
 .database-block.is-own .db-table { min-width: 100%; }
-.database-block.is-own .db-bar { border-bottom: 0; }
 .database-block.is-own .db-scroll { margin-right: 0; }
 .database-block.is-own .database-row::after {
 	content: '';
@@ -34,17 +28,10 @@
 	border-bottom: 1px solid var(--retainnote-line);
 }
 .database-block.is-own .db-heading { margin-bottom: var(--retainnote-sp-4); }
-.database-block.is-own .db-title-text { text-decoration: none; white-space: normal; overflow-wrap: anywhere; }
-.database-block.is-own .db-th + .db-th { border-left-color: transparent; }
-.database-block.is-own .db-tab {
-	align-self: center;
-	min-height: var(--retainnote-sp-30);
-	border-radius: var(--retainnote-radius-pill);
-	padding-inline: var(--retainnote-sp-12);
-}
-.database-block.is-own .db-tab:is(.is-active, :hover) { background: var(--retainnote-hover); }
-.database-block.is-own .db-tab.is-active::after { content: none; }
+.database-block.is-own .db-title-text { white-space: normal; overflow-wrap: anywhere; }
 
+/* Notion's blue: 新建, a box ticked, a day chosen, a filter in force (words in it: --retainnote-focus, read in both themes). */
+.db, .db-pop { --db-blue: var(--retainnote-database-action); --db-blue-text: var(--retainnote-focus); }
 .db { color: rgb(var(--black)); font-size: var(--retainnote-fs-body); line-height: 1.5; white-space: normal; }
 /* (Not in a row's text written in the side peek: the editor's own, as in the middle.) */
 :is(.db, .db-pop) :is(button, input, textarea, select):where(:not(.db-peek-editor *)) { box-sizing: border-box; margin: 0; font: inherit; letter-spacing: inherit; color: inherit; }
@@ -60,29 +47,27 @@
 .db .db-heading:hover .db-heading-open, .db .db-heading-open:focus-visible { opacity: 1; }
 .db .db-title { display: block; flex: 1; min-width: 0; width: 100%; padding: 4px 2px; border: 0; background: transparent; outline: none; font-size: var(--retainnote-fs-heading); font-weight: 600; line-height: 1.3; }
 .db .db-title::placeholder { color: rgba(var(--gray), 0.55); }
-.db .db-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; border-bottom: 1px solid var(--retainnote-line); }
-.db .db-tabs { display: flex; align-self: stretch; align-items: stretch; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.db .db-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; }
+.db .db-tabs { display: flex; align-items: center; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .db .db-tab { flex: none; white-space: nowrap; }
 .db .db-tab-input { width: auto; min-width: 3em; padding: 2px 4px; border: 0; border-radius: var(--retainnote-radius-sm); background: var(--retainnote-hover); outline: none; color: rgb(var(--black)); font: inherit; }
-.db .db-add-view { align-self: center; }
-.db .db-tab { position: relative; display: flex; align-items: center; gap: 6px; padding: 0 6px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-body); border-radius: var(--retainnote-radius-sm) var(--retainnote-radius-sm) 0 0; }
+.db .db-tab { position: relative; display: flex; align-items: center; gap: 6px; height: var(--retainnote-sp-30); padding: 0 var(--retainnote-sp-12); border-radius: var(--retainnote-radius-pill); color: rgb(var(--gray)); font-size: var(--retainnote-fs-body); font-weight: 500; transition: background var(--retainnote-dur-fast); }
 .db .db-tab svg { width: 16px; height: 16px; }
-.db .db-tab:hover { color: rgb(var(--black)); }
-.db .db-tab.is-active { color: rgb(var(--black)); font-weight: 500; }
-.db .db-tab.is-active::after { content: ''; position: absolute; right: 0; bottom: 0; left: 0; height: 2px; border-radius: var(--retainnote-radius-pill); background: rgb(var(--black)); }
+.db .db-tab:hover { background: var(--retainnote-hover); }
+.db .db-tab.is-active { background: var(--retainnote-hover); color: rgb(var(--black)); }
+.db .db-tab[data-state='open'] { background: var(--retainnote-selected); }
 .db .db-tools { display: flex; align-items: center; gap: 2px; }
 :is(.db, .db-pop) .db-icon-button { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: var(--retainnote-radius-md); color: rgb(var(--gray)); transition: background var(--retainnote-dur-fast); }
 :is(.db, .db-pop) .db-icon-button:not(:has(svg)) { width: auto; padding: 0 8px; font-size: var(--retainnote-fs-ui); }
 :is(.db, .db-pop) .db-icon-button svg { width: 16px; height: 16px; }
 :is(.db, .db-pop) .db-icon-button:hover, :is(.db, .db-pop) .db-icon-button[data-state='open'] { background: var(--retainnote-selected); color: rgb(var(--black)); }
-.db .db-icon-button.is-on { color: rgb(var(--black)); }
-.db .db-icon-button.is-on::after { content: ''; position: absolute; width: 5px; height: 5px; margin: -14px -14px 0 0; border-radius: 50%; background: rgb(var(--black)); }
+.db .db-icon-button.is-on, .db .db-icon-button.is-on:hover { color: var(--db-blue-text); }
 .db .db-search { display: flex; align-items: center; gap: 6px; width: 180px; height: 28px; padding: 0 6px 0 8px; border-radius: var(--retainnote-radius-md); background: var(--retainnote-hover); color: rgb(var(--gray)); }
 .db .db-search svg { width: 15px; height: 15px; }
 .db .db-search input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; outline: none; color: rgb(var(--black)); font-size: var(--retainnote-fs-body); }
 .db .db-search-clear { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; }
 .db .db-search-clear svg { width: 12px; height: 12px; }
-.db .db-new { display: flex; height: var(--retainnote-h-sm); margin-left: var(--retainnote-sp-8); overflow: hidden; border-radius: var(--retainnote-radius-sm); background: var(--accent); color: var(--on-accent); }
+.db .db-new { display: flex; height: var(--retainnote-h-sm); margin-left: var(--retainnote-sp-8); overflow: hidden; border-radius: var(--retainnote-radius-md); background: var(--accent); color: var(--on-accent); --accent: var(--db-blue); --on-accent: var(--retainnote-paper); --accent-dark: color-mix(in srgb, var(--db-blue), var(--retainnote-ink) 12%); }
 .db .db-new-main { padding: 0 var(--retainnote-sp-12); color: var(--on-accent); font-size: var(--retainnote-fs-body); font-weight: 500; }
 .db .db-new-more { display: grid; place-items: center; width: var(--retainnote-h-xs); border-left: 1px solid color-mix(in srgb, var(--on-accent) 25%, transparent); color: var(--on-accent); }
 .db .db-new-more svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
@@ -116,10 +101,13 @@
 .db .db-td.is-wrap .db-cell { align-items: flex-start; }
 .db .db-table { font-size: var(--retainnote-fs-body); }
 .db .db-tr { display: flex; }
-.db .db-head { border-top: 1px solid var(--retainnote-line); border-bottom: 1px solid var(--retainnote-line); color: rgb(var(--gray)); }
+.db .db-head { border-bottom: 1px solid var(--retainnote-line); color: rgb(var(--gray)); }
 .db .db-th, .db .db-td { position: relative; flex: none; box-sizing: border-box; }
-.db .db-th + .db-th, .db .db-td + .db-td { border-left: 1px solid var(--retainnote-line); }
-.db .db-th-button { display: flex; align-items: center; gap: 6px; width: 100%; height: 36px; padding: 0 8px; color: inherit; font-size: var(--retainnote-fs-body); text-align: left; transition: background var(--retainnote-dur-fast); }
+/* The lines between the cells (none in the head): the titles' their own, there still as the table is scrolled under them. */
+.db .db-td + .db-td:not(.db-td-title + .db-td) { border-left: 1px solid var(--retainnote-line); }
+.db .db-td-title { border-right: 1px solid var(--retainnote-line); }
+.db .db-calc-row > .db-td { border-right-color: transparent !important; border-left-color: transparent !important; }
+.db .db-th-button { display: flex; align-items: center; gap: 6px; width: 100%; height: 34px; padding: 0 8px; color: inherit; font-size: var(--retainnote-fs-body); text-align: left; transition: background var(--retainnote-dur-fast); }
 .db .db-th-button svg { width: 16px; height: 16px; opacity: 0.85; }
 .db .db-th-button:hover, .db .db-th-button[data-state='open'] { background: var(--retainnote-hover); }
 .db .db-th-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -140,7 +128,7 @@
 
 /* A row's box and ⋮⋮, in the margin: on hover; the boxes all while some are chosen. */
 .db .db-row-gutter { position: absolute; top: 0; left: -54px; display: flex; align-items: center; justify-content: flex-end; gap: 2px; width: 50px; height: 36px; }
-.db .db-head .db-row-gutter { height: 36px; padding-right: 20px; }
+.db .db-head .db-row-gutter { height: 34px; padding-right: 20px; }
 .db .db-row-box { opacity: 0; transition: opacity var(--retainnote-dur-fast); }
 .db .db-tr:hover .db-row-box, .db .db-row-gutter.is-choosing .db-row-box, .db .db-row-box:focus-visible { opacity: 1; }
 .db .db-tr.is-chosen > .db-td { background: var(--retainnote-select); }
@@ -153,11 +141,11 @@
 .db .db-title-cell { display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 6px 0 8px; }
 :is(.db, .db-pop) .db-row-icon { display: grid; flex: none; place-items: center; width: 18px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-body); line-height: 1; }
 :is(.db, .db-pop) .db-row-icon svg { width: 16px; height: 16px; }
-.db .db-title-text { flex: 1; min-width: 0; padding: 6px 0; overflow: hidden; font-weight: 500; text-align: left; text-decoration: underline; text-decoration-color: rgba(var(--gray), 0.16); text-decoration-thickness: 1px; text-underline-offset: 4px; text-overflow: ellipsis; white-space: nowrap; cursor: text; }
-.db .db-open { display: none; flex: none; align-items: center; gap: 3px; height: 22px; padding: 0 6px; border: 1px solid var(--retainnote-line-strong) !important; border-radius: var(--retainnote-radius-sm); background: var(--surface) !important; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-weight: 500; }
-.db .db-open svg { width: 13px; height: 13px; }
+.db .db-title-text { flex: 1; min-width: 0; padding: 6px 0; overflow: hidden; font-weight: 500; text-align: left; text-overflow: ellipsis; white-space: nowrap; cursor: text; }
+.db .db-open { display: none; flex: none; align-items: center; gap: 4px; height: 24px; padding: 0 6px; border-radius: var(--retainnote-radius-sm); background: var(--surface-raised) !important; box-shadow: var(--retainnote-shadow-sm); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-weight: 500; }
+.db .db-open svg { width: 14px; height: 14px; }
 .db .db-open:hover { color: rgb(var(--black)); }
-.db .db-tr:hover .db-open { display: flex; }
+.db .db-tr:hover .db-open, .db .db-table:focus-within .db-td.is-cursor .db-open { display: flex; }
 
 /* A cell: its value; chosen (a picker open on it), ringed. */
 .db .db-cell { display: flex; align-items: center; gap: 4px; width: 100%; min-height: 36px; padding: 7px 8px; overflow: hidden; text-align: left; cursor: default; }
@@ -175,18 +163,21 @@
 .db .db-td-title .db-cell-field { min-width: 100%; font-weight: 500; }
 
 /* A box: ticked, blue with a white tick, as Notion's. */
+:is(.db, .db-pop) .db-check { --accent: var(--retainnote-task-check); --on-accent: var(--retainnote-paper); }
 :is(.db, .db-pop) .db-check { display: grid; flex: none; place-items: center; width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); border: 1px solid color-mix(in srgb, rgb(var(--black)) 19%, transparent); border-radius: var(--retainnote-radius-xs); color: var(--on-accent); font-size: var(--retainnote-fs-caption); line-height: 1; transition: background var(--retainnote-dur-fast); }
 :is(.db, .db-pop) .db-check svg { width: 12px; height: 12px; stroke-width: 3; }
 :is(.db, .db-pop) .db-check.is-checked { border-color: var(--accent); background: var(--accent); }
 :is(.db, .db-pop) .db-check.is-small { width: 15px; height: 15px; }
 .db .db-check:hover:not(.is-checked) { background: var(--retainnote-hover); }
 
-.db .db-foot { display: flex; align-items: center; }
+.db .db-foot { display: flex; align-items: center; border-bottom: 1px solid var(--retainnote-line); }
+/* What a line across the whole table says: at the left still as the table is scrolled sideways. */
+.db .db-stays { position: sticky; left: 8px; display: inline-flex; align-items: center; gap: 6px; }
 .db .db-add-row { display: flex; flex: 1; align-items: center; gap: 6px; height: 34px; padding: 0 8px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-body); text-align: left; transition: background var(--retainnote-dur-fast); }
 .db .db-add-row svg { width: 16px; height: 16px; }
 .db .db-add-row:hover { background: var(--retainnote-hover); }
 /* The table grouped: each group's head (▸, its choice, how many), its rows, its 新建. */
-.db .db-group-head { display: flex; align-items: center; gap: 6px; height: 40px; margin-top: 6px; padding: 0 4px; border-bottom: 1px solid var(--retainnote-line); }
+.db .db-group-head { display: flex; align-items: center; height: 40px; margin-top: 6px; padding: 0 4px; border-bottom: 1px solid var(--retainnote-line); }
 .db .db-group:first-of-type .db-group-head { margin-top: 0; }
 .db .db-group-toggle { display: grid; place-items: center; width: 22px; height: 22px; border-radius: var(--retainnote-radius-sm); color: rgb(var(--gray)); }
 .db .db-group-toggle:hover { background: var(--retainnote-hover); }
@@ -264,8 +255,10 @@
 .db-pop .db-date-day { height: 30px; border-radius: var(--retainnote-radius-sm); font-size: var(--retainnote-fs-ui); font-variant-numeric: tabular-nums; }
 .db-pop .db-date-day:hover { background: var(--retainnote-hover); }
 .db-pop .db-date-day.is-other { color: rgba(var(--gray), 0.6); }
-.db-pop .db-date-day.is-today { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
-.db-pop .db-date-day.is-chosen { background: var(--accent); color: var(--on-accent); }
+.db-pop .db-date-day.is-chosen { background: var(--db-blue); color: var(--retainnote-paper); }
+/* Today: a red disc, as Notion's; chosen too, ringed in the blue. */
+.db-pop .db-date-day.is-today { position: relative; z-index: 0; color: var(--retainnote-on-danger); font-weight: 600; }
+.db-pop .db-date-day.is-today::before { content: ''; position: absolute; z-index: -1; top: 50%; left: 50%; width: 24px; height: 24px; border-radius: 50%; background: var(--danger); translate: -50% -50%; }
 
 /* The board. */
 .db .db-board { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0 12px; overflow-x: auto; }
