@@ -296,7 +296,7 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 				privateRoot,
 				testing: Boolean(testBlogRoot),
 				mainUrl: ownUrl,
-				main: { capabilities, articles, repositories, toReview },
+				main: { capabilities, articles, repositories, toReview, appearanceSettings },
 				warn: warnAi,
 			});
 			const ai = inProcess ?? aiProcess.aiSide;

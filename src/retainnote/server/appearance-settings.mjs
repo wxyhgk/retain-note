@@ -32,6 +32,11 @@ export class AppearanceSettings {
 		return () => this.#listeners.delete(listener);
 	}
 
+	async refresh() {
+		const current = await this.shown();
+		for (const listener of this.#listeners) listener(current);
+	}
+
 	async set(patch, { seed = false, expectedRevision } = {}) {
 		if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw refuse(400, t('外观设置无效'));
 		const keys = Object.keys(patch);

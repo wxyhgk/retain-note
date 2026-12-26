@@ -75,6 +75,12 @@ const drive = new Drive({ settingsFile, fixedRoot: testDriveRoot, forbidden: [pr
 const mainSide = mainSideClient(main, { capabilities: registry, projectRoot, notes, blogRoot, mainUrl: () => mainAt?.url ?? null, drive });
 const agentSettings = new AgentSettings(settingsFile);
 const aiSettings = new AiSettings(settingsFile);
+// A write or undo in this process cannot reach the other process's SSE subscribers directly.
+// Send only an invalidation. The server reads the committed revision from its own settings file.
+const appearanceSettings = new AppearanceSettings(settingsFile);
+appearanceSettings.subscribe(() => {
+	void main.call('appearance.changed').catch(() => warn('外观设置已保存，主窗口暂未收到更新'));
+});
 ai = assembleAi({
 	projectRoot,
 	blogRoot,
@@ -83,7 +89,7 @@ ai = assembleAi({
 	agentSettings,
 	aiSettings,
 	localeSettings: new LocaleSettings(settingsFile),
-	appearanceSettings: new AppearanceSettings(settingsFile),
+	appearanceSettings,
 	pluginSettings: new PluginSettings(settingsFile),
 	embeddingSettings: new EmbeddingSettings(settingsFile),
 	notices: (shared) => assembleNotify({ projectRoot, blogRoot, settingsFile, testing: Boolean(testBlogRoot), warn, ...shared }),
