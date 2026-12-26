@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { openRetainNote, resetFixture } from './retainnote.ts';
+import { openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
 
 // Going from one conversation to another (the list at the left of AI 问答, 对话记录 in the side panel): the one opened
 // comes, never the welcome of a conversation not spoken in (问候, what to ask) in between while its words are on their
@@ -76,7 +76,7 @@ test('AI 问答: going between conversations in the list, the one opened comes, 
 	const first = seedChat(1, '甲对话的问题', '甲对话的回答。');
 	const second = seedChat(2, '乙对话的问题', '乙对话的回答。');
 	await openRetainNote(page);
-	await page.getByRole('tab', { name: 'AI 问答' }).click();
+	await workspaceMenu(page, 'sidebar-chats');
 	const list = page.locator('#chat-list');
 	const view = page.locator('#chat-view');
 	const row = (id: string) => list.locator(`.chat-row[data-chat="${id}"]`);
@@ -164,7 +164,7 @@ test('AI 问答: a conversation opened shows no blank between, nor reads the lis
 	const first = seedChat(5, '戊对话的问题', '戊对话的回答。');
 	const second = seedChat(6, '己对话的问题', '己对话的回答。');
 	await openRetainNote(page);
-	await page.getByRole('tab', { name: 'AI 问答' }).click();
+	await workspaceMenu(page, 'sidebar-chats');
 	const list = page.locator('#chat-list');
 	const view = page.locator('#chat-view');
 	const row = (id: string) => list.locator(`.chat-row[data-chat="${id}"]`);

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 
-import { openRetainNote, resetFixture } from './retainnote.ts';
+import { openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
 
 // 对话的整理: the left column of AI 问答 keeps a short list (the filter, 要你处理, 置顶, 最近; 「对话管理」 at its foot),
 // the folders are made, renamed, pinned, archived and taken out in 对话管理 (chat-manager.spec.ts for the window
@@ -69,7 +69,7 @@ const itemNamed = (page: Page, title: string) => managed(page).locator('[data-ke
 
 async function openChats(page: Page): Promise<void> {
 	await openRetainNote(page);
-	await page.getByRole('tab', { name: 'AI 问答' }).click();
+	await workspaceMenu(page, 'sidebar-chats');
 	await expect(list(page)).toBeVisible();
 }
 async function openManager(page: Page, place = 'root'): Promise<void> {

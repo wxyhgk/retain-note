@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 import { richConversation } from './long-chat.ts';
-import { openRetainNote, resetFixture } from './retainnote.ts';
+import { openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
 
 /**
  * The AI panel's turns (after DeepSeek Harness and opencode, both MIT; THIRD_PARTY_NOTICES.md): while one goes on, how
@@ -231,10 +231,10 @@ test('a sidebar conversation keeps the end across layout changes and small downw
 	await page.locator('#toggle-side-panel').click();
 	await expect(page.locator('#side-panel')).toHaveCSS('opacity', '1');
 	await expect.poll(gap).toBeLessThan(4);
-	await page.getByRole('tab', { name: 'AI 问答' }).click();
+	await workspaceMenu(page, 'sidebar-chats');
 	await expect(page.locator('#chat-view .ai-transcript')).toBeVisible();
 	await expect.poll(gap).toBeLessThan(4);
-	await page.getByRole('tab', { name: '页面', exact: true }).click();
+	await workspaceMenu(page, 'sidebar-pages');
 	await expect(page.locator('#side-panel .ai-transcript')).toBeVisible();
 	await expect.poll(gap).toBeLessThan(4);
 

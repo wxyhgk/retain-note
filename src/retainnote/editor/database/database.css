@@ -11,6 +11,39 @@
 .database-block.is-page-drop { border-radius: var(--retainnote-radius-md); background: var(--retainnote-select); box-shadow: 0 0 0 2px var(--retainnote-select-edge); }
 /* A database's own page: the database is the page, not a block chosen in it. */
 .database-block.is-own.is-selected { box-shadow: none; }
+/* A standalone database uses the whole writing column. Embedded tables follow the surrounding text. */
+.editor-panel:has(.database-block.is-own) {
+	--retainnote-editor-width: 100%;
+	--retainnote-title-size: var(--retainnote-database-title);
+}
+.editor-panel:has(.database-block.is-own) .document-header:not(.has-cover) .page-head {
+	padding-top: var(--retainnote-sp-8);
+}
+.editor-panel:has(.database-block.is-own) .crepe-host .milkdown .ProseMirror { padding-top: 0; }
+.database-block.is-own .db-new {
+	--accent: var(--retainnote-database-action);
+	--on-accent: var(--retainnote-paper);
+	--accent-dark: color-mix(in srgb, var(--retainnote-database-action), rgb(var(--black)) 12%);
+}
+.database-block.is-own .db-table { min-width: 100%; }
+.database-block.is-own .db-bar { border-bottom: 0; }
+.database-block.is-own .db-scroll { margin-right: 0; }
+.database-block.is-own .database-row::after {
+	content: '';
+	flex: 1;
+	border-bottom: 1px solid var(--retainnote-line);
+}
+.database-block.is-own .db-heading { margin-bottom: var(--retainnote-sp-4); }
+.database-block.is-own .db-title-text { text-decoration: none; white-space: normal; overflow-wrap: anywhere; }
+.database-block.is-own .db-th + .db-th { border-left-color: transparent; }
+.database-block.is-own .db-tab {
+	align-self: center;
+	min-height: var(--retainnote-sp-30);
+	border-radius: var(--retainnote-radius-pill);
+	padding-inline: var(--retainnote-sp-12);
+}
+.database-block.is-own .db-tab:is(.is-active, :hover) { background: var(--retainnote-hover); }
+.database-block.is-own .db-tab.is-active::after { content: none; }
 
 .db { color: rgb(var(--black)); font-size: var(--retainnote-fs-body); line-height: 1.5; white-space: normal; }
 /* (Not in a row's text written in the side peek: the editor's own, as in the middle.) */

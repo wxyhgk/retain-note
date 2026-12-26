@@ -1,0 +1,135 @@
+import { expect, test } from '@playwright/test';
+import { resetFixture, removeArticle, slug, writeArticle } from './retainnote.ts';
+
+const rows = ['整理参考资料', '绘制路线图', '安排下一次讨论', '归档会议纪要', '汇总意见', '发送周报'];
+const rowId = (index: number) => 'list-preview-' + index;
+test.afterEach(() => {
+	rows.forEach((_, i) => removeArticle(rowId(i)));
+	resetFixture();
+});
+
+test('侧栏独立切换、分组快捷方式、宽表格与窗口内页面切换', async ({ page }, info) => {
+	resetFixture();
+	writeArticle(slug, '---\ntitle: 项目资料库\ndescription: ""\npubDate: 2026-12-26\ndraft: true\ntype: database\n---\n\n```database\n{"columns":[{"name":"下一步","type":"text"},{"name":"负责人","type":"text"}],"view":"table"}\n```\n');
+	rows.forEach((title, i) => writeArticle(rowId(i), `---
+title: ${title}
+description: ""
+pubDate: 2026-12-26
+draft: true
+parent: ${slug}
+props: { "下一步": "${i % 2 ? '整理' : '评审'}", "负责人": "${i % 2 ? '小林' : '小周'}" }
+---
+
+记录 ${i}
+`));
+	await page.setViewportSize({ width: 1920, height: 1032 });
+	await page.goto('/retainnote?article=' + slug);
+	const grid = page.locator('#crepe-editor .database-block.is-own .db-table');
+	await expect(grid.locator('.database-row')).toHaveCount(rows.length);
+	await page.locator('#toggle-side-panel').click();
+	const heading = page.locator('#article-title-input');
+	await expect(heading).toHaveValue('项目资料库');
+	await expect(page.locator('#property-error')).toBeHidden();
+	await expect.poll(async () => (await heading.boundingBox())!.width).toBeGreaterThan(1200);
+	await expect.poll(async () => (await grid.boundingBox())!.width).toBeGreaterThan(1200);
+	const shot = (key: string) => page.screenshot({ path: info.outputPath(key + '.png'), animations: 'disabled' });
+	await page.mouse.move(1400, 850);
+	await shot('library');
+	const initial = page.url();
+	const chats = page.locator('[data-list="chats"]');
+	const pages = page.locator('[data-list="pages"]');
+	await chats.click();
+	await expect(page.locator('#new-chat')).toBeVisible();
+	await expect(grid).toBeVisible();
+	expect(page.url()).toEqual(initial);
+	await shot('library-chats');
+	await chats.press('ArrowLeft');
+	await expect(pages).toBeFocused();
+	await expect(page.locator('#article-list')).toBeVisible();
+	await page.locator('#add-sidebar-group').click();
+	const name = page.getByRole('textbox', { name: '分组名称' });
+	await expect(name).toBeFocused();
+	await shot('group-picker');
+	await name.fill('调研记录');
+	await name.press('Enter');
+	const group = page.getByRole('region', { name: '调研记录' });
+	await group.getByRole('button', { name: '添加当前页面' }).click();
+	await expect(group.getByRole('button', { name: '已添加当前页面' })).toBeDisabled();
+	await page.reload();
+	await expect(grid).toBeVisible();
+	await page.getByRole('button', { name: '调研记录', exact: true }).click();
+	await expect(group.getByRole('button', { name: '项目资料库' })).toBeVisible();
+	await group.getByRole('button', { name: '移出分组' }).click();
+	await group.getByRole('button', { name: '移除空分组' }).click();
+	await expect(pages).toHaveAttribute('aria-pressed', 'true');
+	await expect(grid).toBeVisible();
+	await page.locator('#open-search').click();
+	await page.locator('#quick-find-input').fill(rows[0]!);
+	await page.locator('#quick-find-dialog .quick-find-item').filter({ hasText: rows[0] }).first().click();
+	await expect(heading).toHaveValue(rows[0]!);
+	const strip = page.locator('.page-strip');
+	await expect(strip.locator('.strip-page')).toHaveCount(2);
+	await strip.getByRole('button', { name: '项目资料库', exact: true }).click();
+	await expect(grid).toBeVisible();
+	await strip.locator('.strip-item:not([data-active]) .strip-close').click();
+	await expect(strip.locator('.strip-page')).toHaveCount(1);
+	await expect(heading).toHaveValue('项目资料库');
+
+	const tabs = strip.locator('.strip-page');
+	const root = tabs.filter({ hasText: '项目资料库' });
+	const first = tabs.filter({ hasText: rows[0]! });
+	await root.click({ button: 'right' });
+	await page.getByRole('menuitem', { name: '重新打开关闭的标签页' }).click();
+	await expect(heading).toHaveValue(rows[0]!);
+	await strip.locator('.strip-add').click();
+	await page.locator('#quick-find-input').fill(rows[1]!);
+	await page.locator('#quick-find-dialog .quick-find-item').filter({ hasText: rows[1] }).first().click();
+	await expect(heading).toHaveValue(rows[1]!);
+	await expect(tabs).toHaveCount(3);
+	const second = tabs.filter({ hasText: rows[1]! });
+	await root.click();
+	await expect(grid).toBeVisible();
+	await root.click({ button: 'right' });
+	await expect(page.getByRole('menuitem', { name: '关闭右侧标签页' })).toBeVisible();
+	await shot('tab-menu');
+	await page.keyboard.press('Escape');
+	await second.dragTo(first);
+	await expect(tabs).toHaveText(['项目资料库', rows[1]!, rows[0]!]);
+	await second.press('Shift+ArrowRight');
+	await expect(tabs).toHaveText(['项目资料库', rows[0]!, rows[1]!]);
+	await root.press('ArrowDown');
+	await page.getByRole('menuitem', { name: '固定标签页', exact: true }).click();
+	await expect(root.locator('svg')).toBeVisible();
+	await first.click();
+	await expect(heading).toHaveValue(rows[0]!);
+	await first.click({ button: 'middle' });
+	await expect(heading).toHaveValue(rows[1]!);
+	await expect(tabs).toHaveCount(2);
+
+	// Simulate a failed fetch when closing the rightmost tab. Nothing should be discarded.
+	const request = '**/api/retainnote/articles/' + slug;
+	await page.route(request, route => route.fulfill({ status: 503, json: { error: '测试加载失败' } }));
+	await second.click({ button: 'middle' });
+	await expect(page.locator('.retainnote-toast')).toContainText('打不开');
+	await expect(heading).toHaveValue(rows[1]!);
+	await expect(tabs).toHaveCount(2);
+	await page.unroute(request);
+	await second.click({ button: 'middle' });
+	await expect(grid).toBeVisible();
+	await expect(tabs).toHaveCount(1);
+	await expect(heading).toHaveValue('项目资料库');
+
+	for (const title of [rows[1]!, rows[0]!]) {
+		await root.click({ button: 'right' });
+		await page.getByRole('menuitem', { name: '重新打开关闭的标签页' }).click();
+		await expect(heading).toHaveValue(title);
+	}
+	await second.click({ button: 'right' });
+	await page.getByRole('menuitem', { name: '关闭其他标签页' }).click();
+	await expect(heading).toHaveValue(rows[1]!);
+	await expect(tabs).toHaveText(['项目资料库', rows[1]!]);
+	await root.click({ button: 'right' });
+	await page.getByRole('menuitem', { name: '关闭右侧标签页' }).click();
+	await expect(grid).toBeVisible();
+	await expect(tabs).toHaveCount(1);
+});

@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 
-import { openRetainNote, removeArticle, resetFixture, writeArticle } from './retainnote.ts';
+import { openRetainNote, removeArticle, resetFixture, writeArticle, workspaceMenu } from './retainnote.ts';
 
 // After Kettu (back-forward.tsx, history-dialog.tsx, shortcuts-dialog.tsx, attention-notices.ts): ‹ › held down list
 // the pages they go to (named as they are now), 全部历史 finds among them; the keys over the page from anywhere; AI
@@ -135,7 +135,7 @@ test.describe('AI conversations wanting the author', () => {
 
 	async function openChats(page: Page): Promise<void> {
 		await openRetainNote(page);
-		await page.getByRole('tab', { name: 'AI 问答' }).click();
+		await workspaceMenu(page, 'sidebar-chats');
 		await expect(chats(page)).toBeVisible();
 		await expect.poll(() => shownChat(page)).toMatch(/^chat-/u);
 	}
@@ -153,7 +153,7 @@ test.describe('AI conversations wanting the author', () => {
 		await begin(page, '干点活 久一点 甲');
 		await begin(page, '干点活 久一点 乙');
 		// Away to a page, the AI out of sight.
-		await page.getByRole('tab', { name: '页面' }).click();
+		await workspaceMenu(page, 'sidebar-pages');
 		await pageRow(page, FIXTURE).click();
 		await expect(title(page)).toHaveText(FIXTURE);
 		await page.locator('#side-tab-files').click();

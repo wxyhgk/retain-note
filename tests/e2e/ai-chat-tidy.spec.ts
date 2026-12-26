@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { deepSeekStandIn, openRetainNote, resetFixture } from './retainnote.ts';
+import { deepSeekStandIn, openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
 
 /**
  * The conversation tidied (2026-12-03, the author's): its 要点 at its very start, scrolled away with it, a chip by its
@@ -227,7 +227,7 @@ test('AI 问答, the whole page: the same, the chip in the window’s bar', asyn
 		// At its end there first (the turn's end settled), then moved to the middle.
 		const sideScroller = side.locator('.ai-transcript').last();
 		await expect.poll(() => sideScroller.evaluate((node) => node.scrollHeight - node.scrollTop - node.clientHeight)).toBeLessThan(4);
-		await page.getByRole('tab', { name: 'AI 问答' }).click();
+		await workspaceMenu(page, 'sidebar-chats');
 		const view = page.locator('#chat-view');
 		await expect(view.locator('.ai-pane.is-full, .ai-pane').first()).toBeVisible();
 		await walk(page, { view, bar: page.locator('#chat-bar-title') }, 'page');

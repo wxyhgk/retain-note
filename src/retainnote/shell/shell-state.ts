@@ -46,6 +46,7 @@ export type ShellState = {
 	count: number;
 	/** Whether there is a page to go back to, or forward to. */
 	nav: { back: boolean; forward: boolean };
+	pageIndex: ReadonlyMap<string, { title: string; icon?: string }>;
 	/** The pages ‹ and › can go to, nearest first, and the one open (wiring/pages.ts): their lists, held down, and 全部历史. */
 	visits: { back: VisitShown[]; forward: VisitShown[]; now: VisitShown | null };
 	panelOpen: boolean;
@@ -121,7 +122,7 @@ export type ShellActions = {
 	/** The page open before (or after) this one, as a browser's ‹ and ›. */
 	back(): void;
 	/** A page of the path in the bar opened; the pages under one, for the menu after it. */
-	openPage(slug: string): void;
+	openPage(slug: string): Promise<boolean>;
 	pagesUnder(slug: string): Array<{ slug: string; title: string }>;
 	/** ☆: the page (the open one, unless named) starred in 常用, or no longer. */
 	toggleFavorite(slug?: string): void;
@@ -148,6 +149,7 @@ function initialState(): ShellState {
 		edited: null,
 		articleHref: '/blog',
 		nav: { back: false, forward: false },
+		pageIndex: new Map(),
 		visits: { back: [], forward: [], now: null },
 		path: [],
 		favorites: [],
@@ -211,7 +213,7 @@ export const ActionsContext = createContext<ShellActions>({
 	openSettings: nothing,
 	pageMenu: nothing,
 	back: nothing,
-	openPage: nothing,
+	openPage: async () => false,
 	toggleFavorite: nothing,
 	moveFavorite: nothing,
 	pagesUnder: () => [],

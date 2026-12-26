@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { openRetainNote, resetFixture } from './retainnote.ts';
+import { openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
 
 // A long turn opened again from its capsule (执行过程 N 步 · …): scrolled down through its steps, the capsule stays at
 // the top of the conversation (sticky), so it can be folded from where one is reading; not see-through, and the strip it
@@ -76,7 +76,7 @@ test('a long turn’s capsule stays at the top while its steps are scrolled thro
 test('AI 问答: the capsule held at the top is in a strip as wide as the conversation; the steps show neither above nor beside it', async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 640 });
 	await openRetainNote(page);
-	await page.getByRole('tab', { name: 'AI 问答' }).click();
+	await workspaceMenu(page, 'sidebar-chats');
 	await expect(page.locator('.ai-pane.is-full')).toBeVisible();
 	const reply = await longTurnOpened(page);
 	// At rest (where it is in the turn, below the top): nothing round it covered.

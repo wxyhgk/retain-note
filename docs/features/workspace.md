@@ -163,8 +163,12 @@
 ## 左栏
 
 ### 左栏的样子：页面和 AI 问答
-- 工作区名称和新建按钮在左上方。搜索（⌘K 或 Ctrl+K，也能提问）、页面、AI 问答、资料库、小程序、定时任务和助手共用一个左栏，下方「工作区」列出页面树，切到 AI 问答后这里显示会话列表。点「页面」「AI 问答」或在列表上两指左右滑，切换两个列表。左下角有设置、自定义侧栏和更多功能。
-- 点「常用」或页面树上方的「页面」可以收起该组，键盘聚焦时用 ← 收起、→ 展开。这两项分别记在本机，切回页面或刷新窗口后保留。收起分组不会关闭正在写的页面。
+- 左上方的搜索框也能提问（⌘K 或 Ctrl+K）。房子和气泡按钮切换左栏的页面树和会话列表，也可用方向键或两指左右滑。打开某条会话或点「新建对话」才切换主区。左下角的工作区名称打开完整菜单，可切换主区、打开助手、今日跟进、定时任务、导入和回收站。未读数显示在名称旁。
+- 点列表旁的「＋」，输入名称建空白分组或选择「会议记录」。打开需要的页面后点「添加当前页面」保存快捷方式。分组保存在当前浏览器，移出页面不会删除笔记。移空后可以删除分组。
+- 宽屏笔记上方显示当前窗口打开的页面，最多保留 24 个标签。点「＋」查找页面。切到 AI 问答再回来仍能用这些标签，刷新窗口后重新开始。整页数据库铺满书写区，嵌入的数据库仍跟随正文宽度。
+- 拖动标签可排序，左右方向键移动焦点，按住 Shift 再按方向键调整顺序。右键或向下键打开标签菜单，可以固定、取消固定、关闭其他或右侧标签、重新打开刚关闭的页面。固定标签靠左，批量关闭会保留它们。
+- 点关闭按钮或用鼠标中键关闭标签，不会删除笔记。关闭当前标签会先打开右侧相邻页，右侧没有页面时回到左侧。保存或切页失败时停留原处。始终保留至少一个页面。
+- 点「常用」或页面树上方的「工作区」可以收起该组，键盘聚焦时用 ← 收起、→ 展开。这两项分别记在本机，切回页面或刷新窗口后保留。收起分组不会关闭正在写的页面。
 - 鼠标移入分组、页面行或顶栏，或用 Tab 移到对应按钮时显示次要操作。触屏直接显示这些入口，窄栏从 ⋯ 打开。菜单、块操作和对话框跟随主题、触屏和系统减弱动态效果设置。
 - **代码**：`src/retainnote/shell/Sidebar.tsx`（`Sidebar`、`useSwipe`）、`src/retainnote/shell/TopBar.tsx`
 - **测试**：`tests/e2e/sidebar-layout.spec.ts`、`tests/e2e/workspace-appearance.spec.ts`
@@ -180,7 +184,7 @@
 - **测试**：`tests/e2e/favorites.spec.ts`、`tests/e2e/sidebar-layout.spec.ts`
 
 ### 自定义侧栏和 ⊞ 菜单
-- **怎么用**：「全部页面」「资料库」「小程序」「待看」和插件的命令都可以从左下角 ⊞ 菜单找到。资料库和小程序还有直接入口，固定后移到自定义的顺序里；「自定义侧栏」里打开开关就把它固定成左栏的一行，↑↓ 排顺序，「恢复默认」全部收回。固定的行右键可以「从侧栏移除」。跟人走：存在服务器上，各台设备一样，一台改了别的马上跟着变。
+- **怎么用**：「全部页面」「资料库」「小程序」「待看」和插件的命令都可以从左下角 ⊞ 菜单找到。「自定义侧栏」里打开开关就把它固定成左栏的一行，↑↓ 排顺序，「恢复默认」全部收回。固定的行右键可以「从侧栏移除」。跟人走：存在服务器上，各台设备一样，一台改了别的马上跟着变。
 - **代码**：`src/retainnote/shell/sidebar-layout.ts`、`src/retainnote/shell/dialogs/SidebarCustomDialog.tsx`、`src/retainnote/shell/Sidebar.tsx`（`MoreMenu`、`PinnedRows`）
 - **测试**：`tests/e2e/sidebar-layout.spec.ts`、`tests/e2e/author-prefs.spec.ts`
 
@@ -447,7 +451,7 @@
 ### QQ、Telegram 和主动消息
 - **怎么用**：在「设置 › 连接 › QQ、Telegram 和主动消息」扫码或填 AppID 绑定 QQ 机器人。在 QQ 主动发问会收到回复。「主动告诉你」里开启的计算、AI 回合结束和等待、定时任务、简报、推荐和 AI 留言都可以发到 QQ，遵循离开状态和免打扰设置。回合结束只发标题，电脑上发起的审批回 RetainNote 处理。「发一条测试」只发 QQ。
 - **Telegram**：同一张卡片里的 Telegram 机器人：在 Telegram 里找 @BotFather 发 /newbot 建一个机器人，把它给的 token 填进「填机器人的 token」，保存就开始收消息（长轮询 `getUpdates`，不用公网地址）；点「拿绑定码」，打开显示的 `t.me/<机器人>?start=<码>` 按「开始」（或者发 `/start <码>`、「绑定 <码>」），这个私聊就是主人（10 分钟内有效；群里的消息不理）。命令 `/help` `/stop` `/status` `/new <话>`，和 QQ 的「帮助」「停」「状态」「新对话」一样；只认文字，图片、语音回一句收不了。发过去的是纯文字（Markdown 记号去掉），超过 4096 字分几条；Telegram 说 429 就按它说的等一次再发；明确拒绝（4xx，除了 408、429）算没发出去，「帮我留意」过一会儿再试。连不上 api.telegram.org 时，在「API 地址」填自己的反向代理（只能 https，本机的可以 http）。token 只存在笔记文件夹的设置里（`telegramBot`），页面上只显示「已设置」。「发测试消息」只发 Telegram。测试服务器只连本机的替身（`telegram-stand-in.mjs`），不连真的 Telegram。「主动告诉你」里开启「AI 做完了」时，AI 回合结束也会在 Telegram 发一条标题提醒，遵循离开状态和免打扰设置。[配置与部署](../interest-worker.md)
-- **助手**：手机上说的话都进同一个对话「助手」（2026-12-04 以前叫「QQ 上的对话」，标记 `channel: 'qq'`；看到旧的就改标成 `assistant`，没改过名的改叫「助手」），由和平台无关的「助手」管：排队、交给 AI、答完发回原来那个平台；每句话记着从哪来（`via: 'qq'`，没有就是在 RetainNote 里打的，回合结束按通知设置发送标题）。RetainNote 里在左栏「助手」打开它（`POST /api/retainnote/assistant/open`，没有就新建；`GET /api/retainnote/assistant` 给对话和各渠道连没连上）。「消息」里记下的每条通知都放进这个对话（`notified`，带 `inbox`、`outcome`），关于它自己的（它自己这一轮做完）不放；还没有对话时先攒着，新建时放进去，并带上「消息」里最近的几条（不再告诉 AI）。每轮只告诉 AI 最近 10 条没告诉过的通知，更早的只标成告诉过。其他对话的「AI 做完了」等回合结束卡片只供查看，发消息时不会自动交给 AI。QQ 里「新对话」（Telegram 里 `/new`）：之前的改名「助手（12-04 之前）」，回到 AI 问答的列表里。QQ、Telegram 只负责收和发（`assistant.addChannel`，`via: 'qq'` / `'telegram'`），在哪个平台问的答完只发回那个平台；以后接微信再写一个收发的部分。连接测试、「帮我留意」的发现发到每个连好的平台；「消息」里记下发到了哪些（`channels`）。「帮我留意」的发现先交给开着的 RetainNote（`POST /api/retainnote/notify/found`，只收本机的，5 分钟一条、一天 12 条），进「消息」和助手对话再发到手机；RetainNote 没开或它的 QQ 没连上时才直接发 QQ。
+- **助手**：手机上说的话都进同一个对话「助手」（2026-12-04 以前叫「QQ 上的对话」，标记 `channel: 'qq'`；看到旧的就改标成 `assistant`，没改过名的改叫「助手」），由和平台无关的「助手」管：排队、交给 AI、答完发回原来那个平台；每句话记着从哪来（`via: 'qq'`，没有就是在 RetainNote 里打的，回合结束按通知设置发送标题）。在左下角工作区菜单选「助手」打开它（`POST /api/retainnote/assistant/open`，没有就新建；`GET /api/retainnote/assistant` 给对话和各渠道连没连上）。「消息」里记下的每条通知都放进这个对话（`notified`，带 `inbox`、`outcome`），关于它自己的（它自己这一轮做完）不放；还没有对话时先攒着，新建时放进去，并带上「消息」里最近的几条（不再告诉 AI）。每轮只告诉 AI 最近 10 条没告诉过的通知，更早的只标成告诉过。其他对话的「AI 做完了」等回合结束卡片只供查看，发消息时不会自动交给 AI。QQ 里「新对话」（Telegram 里 `/new`）：之前的改名「助手（12-04 之前）」，回到 AI 问答的列表里。QQ、Telegram 只负责收和发（`assistant.addChannel`，`via: 'qq'` / `'telegram'`），在哪个平台问的答完只发回那个平台；以后接微信再写一个收发的部分。连接测试、「帮我留意」的发现发到每个连好的平台；「消息」里记下发到了哪些（`channels`）。「帮我留意」的发现先交给开着的 RetainNote（`POST /api/retainnote/notify/found`，只收本机的，5 分钟一条、一天 12 条），进「消息」和助手对话再发到手机；RetainNote 没开或它的 QQ 没连上时才直接发 QQ。
 - **代码**：`src/retainnote/shell/dialogs/ReachSettings.tsx`、`TelegramSettings.tsx`、`src/retainnote/wiring/presence.ts`、`src/retainnote/server/notify/`（`assistant.mjs` 助手，`assistant-messages.mjs` 发到手机的文字和命令，`qq-link.mjs` QQ 的收发，`telegram-link.mjs`、`telegram-bot.mjs` Telegram 的收发），`src/retainnote/server/routes/telegram.mjs`
 - **测试**：`tests/e2e/reach.spec.ts`
 

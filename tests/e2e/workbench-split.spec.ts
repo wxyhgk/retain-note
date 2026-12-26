@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { openRetainNote, resetFixture } from './retainnote.ts';
+import { openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
 import { richConversation } from './long-chat.ts';
 
 test.beforeEach(() => resetFixture());
@@ -7,7 +7,7 @@ test.beforeEach(() => resetFixture());
 async function openWhole(page: Page) {
 	await page.setViewportSize({ width: 1620, height: 950 });
 	await openRetainNote(page);
-	await page.getByRole('tab', { name: 'AI 问答' }).click();
+	await workspaceMenu(page, 'sidebar-chats');
 	await expect(page).toHaveURL(/chat=chat-/u);
 }
 

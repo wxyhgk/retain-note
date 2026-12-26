@@ -156,7 +156,7 @@ test('workspace shell: the hidden sidebar releases focus and skips Tab until sho
 	await openRetainNote(p);
 	const sidebar = p.locator('.article-sidebar');
 	await p.mouse.move(600, 400);
-	await p.locator('#open-search').focus();
+	await p.locator('#workspace-menu').focus();
 	await p.keyboard.press('ControlOrMeta+Backslash');
 	await expect(p.locator('#toggle-sidebar')).toBeFocused();
 	await expect(sidebar).toHaveJSProperty('inert', true);

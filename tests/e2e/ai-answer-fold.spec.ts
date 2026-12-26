@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { openRetainNote, resetFixture, deepSeekStandIn } from './retainnote.ts';
+import { openRetainNote, resetFixture, deepSeekStandIn, workspaceMenu } from './retainnote.ts';
 
 /**
  * 回答折叠 (after TextFold and its reader; AnswerFold.tsx, answer-fold.ts): a long answer has its level in the row under it
@@ -391,7 +391,7 @@ test('the looks: AI 问答 (the whole page), light and dark (E2E_SHOTS)', async 
 	test.skip(!SHOTS, 'only when looks are asked for');
 	await page.setViewportSize({ width: 1440, height: 1800 });
 	await openRetainNote(page);
-	await page.getByRole('tab', { name: 'AI 问答' }).click();
+	await workspaceMenu(page, 'sidebar-chats');
 	const view = page.locator('#chat-view');
 	await page.getByRole('button', { name: '新建对话' }).click();
 	await view.locator('.ai-input .ProseMirror').fill('折叠样张');

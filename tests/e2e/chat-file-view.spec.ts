@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { openRetainNote, resetFixture } from './retainnote.ts';
+import { openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
 
 // The files a conversation names, looked at in the AI panel (src/retainnote/ai/panel/FileView.tsx): a step's file
 // (the lines read marked), a file changed (its diff, and the whole file), a path in what a command printed or the AI
@@ -150,7 +150,7 @@ test('paths in what a command printed and in what the AI said; a folder and a fi
 test('AI 问答: the file beside the conversation; outside the notes, any file opens on this machine (named or not), none from another device; keys never', async ({ page }) => {
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await lookAtFiles(page);
-	await page.getByRole('tab', { name: 'AI 问答' }).click();
+	await workspaceMenu(page, 'sidebar-chats');
 	const whole = page.locator('#side-ai.is-full');
 	await expect(whole).toBeVisible();
 	await whole.locator('.ai-message').last().locator('code.ai-file-ref', { hasText: 'view-demo.ts:12' }).click();

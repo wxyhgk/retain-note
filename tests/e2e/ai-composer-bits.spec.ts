@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { openRetainNote, resetFixture } from './retainnote.ts';
+import { openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
 
 /**
  * The AI panel's bits after Kettu (AGPL-3.0, the author allowed; THIRD_PARTY_NOTICES.md): a queued word taken out and
@@ -142,7 +142,7 @@ test('when something was said: by Copy as the pointer is on it, the whole date a
 test("AI 问答: the column's edges dragged wider, the other edge mirrored; kept; double-click back to the reading width", async ({ page }) => {
 	await page.setViewportSize({ width: 1600, height: 900 });
 	await openRetainNote(page);
-	await page.getByRole('tab', { name: 'AI 问答' }).click();
+	await workspaceMenu(page, 'sidebar-chats');
 	const whole = page.locator('.ai-pane.is-full');
 	await expect(whole.locator('.ai-effort')).toBeVisible();
 	const composer = whole.locator('.ai-composer');

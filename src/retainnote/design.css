@@ -23,6 +23,8 @@ html:root {
 	--retainnote-page-dark: #191919;
 	--retainnote-nav-light: #f9f8f7;
 	--retainnote-task-check: #2383e2;
+	--retainnote-database-action: #2876cc;
+	--retainnote-database-title: 32px;
 	--retainnote-nav-dark: #202020;
 	--retainnote-text-light: 55, 53, 47;
 	--retainnote-text-dark: 212, 212, 212;
@@ -326,6 +328,7 @@ html:root[data-theme='dark'] {
 	--retainnote-text-select: rgba(55, 148, 255, 0.35);
 	--retainnote-sidebar: var(--retainnote-nav-dark);
 	--retainnote-task-check: #529cca;
+	--retainnote-database-action: #276ab4;
 
 	--retainnote-shadow-sm: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 1px 3px rgba(0, 0, 0, 0.35);
 	--retainnote-shadow-pop: 0 0 0 1px rgba(255, 255, 255, 0.094), 0 3px 6px rgba(0, 0, 0, 0.2), 0 9px 24px rgba(0, 0, 0, 0.4);

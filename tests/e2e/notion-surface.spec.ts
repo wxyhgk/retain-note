@@ -16,7 +16,7 @@ test.afterEach(() => {
 test('笔记页头跟随正文宽度，属性操作不挤动标题，明暗和窄屏都能操作', async ({ page }, info) => {
 	resetFixture();
 	for (const [id, title, symbol] of neighbors) {
-		writeArticle(id, `---\ntitle: ${title}\nicon: "${symbol ?? ''}"\ndraft: true\npubDate: "2026-12-25"\n---\n\n`);
+		writeArticle(id, `---\ntitle: ${title}\ndescription: ""\nicon: "${symbol ?? ''}"\ndraft: true\npubDate: "2026-12-25"\n---\n\n`);
 	}
 	writeArticle(slug, `---
 title: 城市散步计划

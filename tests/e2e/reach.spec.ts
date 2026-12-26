@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 import { qqStandIn } from '../../src/retainnote/server/notify/qq-stand-in.mjs';
-import { openSettings, openRetainNote, resetFixture } from './retainnote.ts';
+import { openSettings, openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
 
 // 设置 › 连接 › QQ、Telegram 和主动消息: the author's QQ bot, made by scanning a code or by its AppID and AppSecret typed, bound to
 // the author's QQ, a test message sent. QQ is a stand-in on this machine (qq-stand-in.mjs), its addresses in the
@@ -100,7 +100,7 @@ async function say(page: Page, text: string): Promise<void> {
 
 /** A conversation of AI 问答 of its own, spoken in once; its id. */
 async function conversation(page: Page, text: string): Promise<string> {
-	await page.getByRole('tab', { name: 'AI 问答' }).click();
+	await workspaceMenu(page, 'sidebar-chats');
 	await expect(view(page)).toBeVisible();
 	const before = new URL(page.url()).searchParams.get('chat');
 	await page.getByRole('button', { name: '新建对话' }).click();
@@ -120,7 +120,7 @@ test('消息: a notice told at the Mac comes at once (a message at the bottom, t
 	await post(page, 'notices/read', {});
 	await expect(page.locator('#assistant-unread')).toHaveCount(0);
 	const id = await conversation(page, '你好');
-	await page.getByRole('tab', { name: '页面' }).click();
+	await workspaceMenu(page, 'sidebar-pages');
 	await expect(view(page)).toBeHidden();
 
 	// What an AI tells the author, at the Mac: here, not on QQ.
@@ -133,9 +133,11 @@ test('消息: a notice told at the Mac comes at once (a message at the bottom, t
 	await expect(page.locator('#assistant-unread')).toHaveText('2');
 
 	// The 助手 page: each of them in its conversation, as it came; read once it is shown.
-	await page.locator('#open-assistant').click();
+	await workspaceMenu(page, 'open-assistant');
 	await expect(view(page)).toBeVisible();
-	await expect(page.locator('#open-assistant')).toHaveAttribute('aria-pressed', 'true');
+	await page.locator('#workspace-menu').click();
+	await expect(page.locator('#open-assistant')).toHaveAttribute('aria-current', 'page');
+	await page.keyboard.press('Escape');
 	const assistantId = (await get(page, 'assistant')).conversation as string;
 	await expect.poll(() => new URL(page.url()).searchParams.get('chat')).toBe(assistantId);
 	await expect(page.locator('#chat-bar-title .ai-title')).toHaveCount(0);
@@ -161,13 +163,17 @@ test('消息: a notice told at the Mac comes at once (a message at the bottom, t
 	// Opened: its conversation.
 	await message.getByRole('button', { name: '打开对话' }).click();
 	await expect.poll(() => new URL(page.url()).searchParams.get('chat')).toBe(id);
-	await expect(page.locator('#open-assistant')).toHaveAttribute('aria-pressed', 'false');
+	await page.locator('#workspace-menu').click();
+	await expect(page.locator('#open-assistant')).not.toHaveAttribute('aria-current', 'page');
+	await page.keyboard.press('Escape');
 
 	// Kept: there again once reloaded, read.
 	await page.reload();
+	await page.locator('#workspace-menu').click();
 	await expect(page.locator('#open-assistant')).toBeVisible();
+	await page.keyboard.press('Escape');
 	await expect(page.locator('#assistant-unread')).toHaveCount(0);
-	await page.locator('#open-assistant').click();
+	await workspaceMenu(page, 'open-assistant');
 	await expect(view(page).locator('.ai-notified').filter({ hasText: done })).toBeVisible();
 });
 
@@ -203,7 +209,7 @@ test('ordinary AI notices reach QQ and the 助手 page; QQ’s words are said th
 	expect((await get(page, 'library')).chats[qqId]).toMatchObject({ channel: 'assistant' });
 
 	// Its page shows that QQ is connected, who sent the message, and where the notice went.
-	await page.locator('#open-assistant').click();
+	await workspaceMenu(page, 'open-assistant');
 	await expect.poll(() => new URL(page.url()).searchParams.get('chat')).toBe(qqId);
 	await expect(page.locator('#chat-bar-title .ai-title')).toHaveCount(0);
 	await expect(page.locator('#chat-bar-title .ai-assistant-channel[data-channel="qq"]')).toHaveText('QQ 已连接');

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 
-import { openRetainNote, resetFixture } from './retainnote.ts';
+import { openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
 
 // 对话管理 (the author's call, 2026-12-02): the conversations and their folders as a Finder window in the middle of AI
 // 问答, the left column keeping a short list. On the left 最近, 要你处理, 已归档 and the folders as a tree (opened and
@@ -51,7 +51,7 @@ const keysOf = (rows: Locator) => rows.evaluateAll((each) => each.map((row) => (
 
 async function openChats(page: Page): Promise<void> {
 	await openRetainNote(page);
-	await page.getByRole('tab', { name: 'AI 问答' }).click();
+	await workspaceMenu(page, 'sidebar-chats');
 	await expect(page.locator('#chat-list')).toBeVisible();
 }
 async function openManager(page: Page): Promise<void> {

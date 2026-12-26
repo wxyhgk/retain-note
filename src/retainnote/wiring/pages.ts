@@ -470,6 +470,7 @@ export function createPages(retainnote: RetainNote, askNote: (selected: boolean)
 		const starred = favoriteSlugs();
 		const open = session.slug ? bySlug.get(session.slug) : undefined;
 		shellState.set({
+			pageIndex: bySlug,
 			path: pages,
 			icon: (session.slug && bySlug.get(session.slug)?.icon) || '',
 			count: articles.length,

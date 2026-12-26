@@ -1,0 +1,2 @@
+# The editor's save tests compare this fixture with appended LF Markdown byte for byte.
+blog/retainnote-fixture/index.md text eol=lf

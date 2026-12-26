@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openRetainNote, resetFixture } from './retainnote.ts';
+import { openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
 
 test.beforeEach(() => resetFixture());
 
@@ -15,8 +15,8 @@ test('the two sidebar sections remember independent states, including after AI a
 	await pages.press('Enter');
 	await expect(page.locator('#article-list')).toBeHidden();
 	await stars.press('ArrowRight');
-	await page.locator('#sidebar-chats').click();
-	await page.locator('#sidebar-pages').click();
+	await workspaceMenu(page, 'sidebar-chats');
+	await workspaceMenu(page, 'sidebar-pages');
 	await expect(page.locator('#favorites button').first()).toBeVisible();
 	await expect(pages).toHaveAttribute('aria-expanded', 'false');
 	await page.reload();
@@ -36,14 +36,14 @@ test('mouse and keyboard uncover secondary controls without shifting content', a
 	await page.locator('button[aria-controls="article-list"]').hover();
 	await expect(tools).toHaveCSS('opacity', '1');
 	expect(await article.boundingBox()).toEqual(before);
-	await page.locator('#open-search').hover();
+	await page.locator('#workspace-menu').hover();
 	await expect(tools).toHaveCSS('opacity', '0');
 	await page.locator('#new-from-template').focus();
 	await expect(tools).toHaveCSS('opacity', '1');
 	await page.locator('#page-favorite').focus();
 	await expect(page.locator('#page-favorite')).toHaveCSS('opacity', '1');
 	await page.keyboard.press('Enter');
-	await page.locator('#open-search').focus();
+	await page.locator('#workspace-menu').focus();
 	await expect(page.locator('#page-favorite')).toHaveCSS('opacity', '1');
 });
 
@@ -71,9 +71,9 @@ test.describe('touch navigation', () => {
 	test('secondary actions remain visible and menu items have a touch target', async ({ page }) => {
 		await openRetainNote(page);
 		await expect(page.locator('.workspace-section-tools')).toHaveCSS('opacity', '1');
-		await expect(page.locator('#open-follow-ups')).toHaveCSS('opacity', '1');
 		await expect(page.locator('#page-favorite')).toHaveCSS('opacity', '1');
 		await page.locator('#workspace-menu').tap();
+		await expect(page.locator('#open-follow-ups')).toBeVisible();
 		await expect(page.getByRole('menuitem').first()).toHaveCSS('min-height', '44px');
 	});
 });

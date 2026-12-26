@@ -143,9 +143,10 @@ mountShell(shell, {
 	openSettings: () => openSettings(),
 	pageMenu: (anchor) => pages.showPageMenu(anchor),
 	back: () => pages.visited.step(-1),
-	openPage: (slug) => {
+	openPage: async (slug) => {
 		showView('editor');
-		void session.open(slug);
+		await session.open(slug);
+		return session.slug === slug;
 	},
 	pagesUnder: (slug) => articleList.childrenOf(slug),
 	toggleFavorite: (slug) => pages.starPage(slug ?? session.slug),

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 
-import { openRetainNote, resetFixture } from './retainnote.ts';
+import { openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
 
 // The left column's conversations drawn as OpenChamber's session sidebar (ChatList.tsx): zones under bare labels that
 // fold (kept after a reload), the display menu folding and opening them all, 最近 under day headings with 显示更多, a
@@ -45,7 +45,7 @@ const head = (page: Page, zone: string) => list(page).locator(`[data-head="${zon
 
 async function openChats(page: Page): Promise<void> {
 	await openRetainNote(page);
-	await page.getByRole('tab', { name: 'AI 问答' }).click();
+	await workspaceMenu(page, 'sidebar-chats');
 	await expect(list(page)).toBeVisible();
 }
 
@@ -103,7 +103,7 @@ test('zones fold under their bare labels (kept after a reload); 「…」 folds 
 	await expect(row(page, today)).toHaveCount(0);
 	await expect(row(page, pinned)).toBeVisible();
 	await page.reload();
-	await page.getByRole('tab', { name: 'AI 问答' }).click();
+	await workspaceMenu(page, 'sidebar-chats');
 	await expect(head(page, 'recent')).toHaveAttribute('aria-expanded', 'false');
 	await expect(row(page, today)).toHaveCount(0);
 

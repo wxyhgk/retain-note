@@ -2,7 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { editor, openRetainNote, resetFixture, savedMarkdown } from './retainnote.ts';
+import { editor, openRetainNote, resetFixture, savedMarkdown, workspaceMenu } from './retainnote.ts';
 
 test('[SET-01] Pi changes live settings in both windows, with undo and the draft intact', async ({ page, browser }, testInfo) => {
 	test.skip(process.env.E2E_RUNTIME_CONTROLS !== '1', 'Run with the isolated Pi fixture (npm run test:ai-capabilities -- phase1).');
@@ -77,7 +77,7 @@ test('[SET-01] Pi changes live settings in both windows, with undo and the draft
 		expect(calls).toEqual(['list_capabilities', 'read_control', 'write_control', 'write_control']);
 		expect(reads.map((value) => JSON.parse(value))).toEqual([16]);
 		// On the 助手 page (each notice put in its conversation as it came), the latest last: undone there.
-		await second.locator('#open-assistant').click();
+		await workspaceMenu(second, 'open-assistant');
 		const changes = second.locator('#chat-view .ai-notified[data-notice="settings-change"]');
 		await expect(changes.filter({ hasText: '正文字号' }).last()).toContainText('16 → 18');
 		const undo = second.locator('#chat-view').getByRole('button', { name: '撤销设置修改' });
@@ -85,7 +85,7 @@ test('[SET-01] Pi changes live settings in both windows, with undo and the draft
 		await undo.last().click();
 		await expect(second.locator('html')).toHaveAttribute('data-theme', 'light');
 		await undo.last().click();
-		await second.getByRole('tab', { name: '页面' }).click();
+		await workspaceMenu(second, 'sidebar-pages');
 		for (const tab of [page, second]) {
 			await expect(tab.locator('html')).toHaveAttribute('data-theme', 'light');
 			await expect(editor(tab)).toHaveCSS('font-size', '16px');

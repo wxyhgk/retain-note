@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
-import { openRetainNote, resetFixture } from './retainnote.ts';
+import { openRetainNote, resetFixture, workspaceMenu, openFunction } from './retainnote.ts';
 
 const chats = () => `${process.env.RETAINNOTE_BLOG_DIR}-chats`;
 const library = () => join(chats(), 'library.json');
@@ -38,34 +38,32 @@ function seed(title: string): string {
 
 const enterChats = async (page: Page) => {
 	await openRetainNote(page);
-	await page.locator('#sidebar-chats').click();
+	await workspaceMenu(page, 'sidebar-chats');
 	await expect(page.locator('#chat-list')).toBeVisible();
 };
 
 test('workspace navigation shares one column with the page list and follows sidebar collapse', async ({ page }) => {
 	await openRetainNote(page);
-	const nav = page.locator('#workspace-nav');
-	await expect(nav.locator('button')).toHaveCount(5);
-	const workspace = await page.locator('#workspace-menu').boundingBox();
+	const nav = page.locator('#workspace-menu');
+	const heading = await page.locator('.workspace-heading').boundingBox();
 	const pages = await page.locator('#article-list').boundingBox();
-	const rows = await nav.boundingBox();
-	expect(workspace!.y).toBeLessThan(rows!.y);
-	expect(rows!.y + rows!.height).toBeLessThanOrEqual(pages!.y);
-	expect(rows!.width).toBeCloseTo(pages!.width, 0);
-	await expect(nav.locator('#sidebar-chats')).toHaveText('AI 问答');
+	expect(pages!.y - heading!.y - heading!.height).toBeLessThan(160);
+	await expect(page.locator('.article-sidebar').locator('#workspace-nav, #sidebar-pages, #sidebar-chats, #sidebar-drive, #sidebar-apps, #sidebar-automations, #open-assistant')).toHaveCount(0);
 	await expect(page.locator('.retainnote-bar .page-path-current')).toContainText('RetainNote 测试夹具');
-	await nav.getByRole('button', { name: '定时任务' }).click();
+	await workspaceMenu(page, 'sidebar-automations');
 	await expect(page.locator('#automations-dialog')).toBeVisible();
 	await page.keyboard.press('Escape');
+	await expect(page.locator('#automations-dialog')).toBeHidden();
 	await page.locator('#sidebar-settings').click();
 	await expect(page.locator('#settings-dialog')).toBeVisible();
 	await page.keyboard.press('Escape');
-	await nav.getByRole('button', { name: '资料库' }).click();
+	await openFunction(page, '#open-drive');
 	await expect(page.locator('#drive-view')).toBeVisible();
-	await nav.getByRole('button', { name: '小程序' }).click();
+	await openFunction(page, '#open-apps');
 	await expect(page.locator('#apps-view')).toBeVisible();
-	await page.locator('#sidebar-pages').click();
-	await page.locator('#sidebar-pages').press('ArrowDown');
+	await workspaceMenu(page, 'sidebar-pages');
+	await expect(page.locator('#crepe-editor')).toBeVisible();
+	await workspaceMenu(page, 'sidebar-chats');
 	await expect(page.locator('#chat-list')).toBeVisible();
 	await page.keyboard.press('ControlOrMeta+Backslash');
 	await expect(page.locator('.article-sidebar')).toHaveJSProperty('inert', true);
@@ -75,7 +73,7 @@ test('workspace navigation shares one column with the page list and follows side
 	if (await page.locator('.article-sidebar').evaluate((node) => node.hasAttribute('inert'))) await page.locator('#toggle-sidebar').click();
 	await expect(nav).toBeInViewport();
 	await expect(page.locator('#chat-filter')).toBeInViewport();
-	await page.locator('#sidebar-pages').click();
+	await workspaceMenu(page, 'sidebar-pages');
 	await expect(page.locator('#article-list')).toBeVisible();
 });
 
