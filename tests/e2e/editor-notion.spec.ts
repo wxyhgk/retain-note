@@ -58,3 +58,34 @@ test('the space between blocks is even, and the text of lists and toggles starts
 	await page.keyboard.type('了');
 	expect(await saved(page)).toBe(body.replace('完。', '完。了').trim());
 });
+
+test('code is 14px in colours that read on the page, light and dark', async ({ page }) => {
+	await open(page, '```js\nconst word = 1; // 说明\n```\n\n完。\n');
+	const code = editor(page).locator('.milkdown-code-block');
+	await expect(code.locator('.cm-line')).toHaveText('const word = 1; // 说明');
+	await expect(code.locator('.cm-scroller')).toHaveCSS('font-size', '14px');
+	/** The least contrast of any of the line's words against the page (the block's own fill is all but that). */
+	const contrast = () =>
+		code.locator('.cm-line').evaluate((line) => {
+			const luminance = (colour: string) => {
+				const [r, g, b] = colour.match(/[\d.]+/gu)!.slice(0, 3).map((part) => {
+					const value = Number(part) / 255;
+					return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+				});
+				return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+			};
+			const ground = luminance(getComputedStyle(line.closest('.editor-scroll')!).backgroundColor);
+			return Math.min(...[line, ...line.querySelectorAll('span')].map((element) => {
+				const ink = luminance(getComputedStyle(element).color);
+				return (Math.max(ink, ground) + 0.05) / (Math.min(ink, ground) + 0.05);
+			}));
+		});
+	const keyword = code.locator('.tok-keyword');
+	const light = await keyword.evaluate((element) => getComputedStyle(element).color);
+	expect(await contrast()).toBeGreaterThan(4.5);
+	await page.evaluate(() => {
+		document.documentElement.dataset.theme = 'dark';
+	});
+	await expect.poll(() => keyword.evaluate((element) => getComputedStyle(element).color)).not.toBe(light);
+	expect(await contrast()).toBeGreaterThan(4.5);
+});

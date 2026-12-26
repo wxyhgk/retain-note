@@ -254,6 +254,20 @@ html .milkdown .milkdown-table-block .selectedCell::after { background-color: va
 .crepe-host .milkdown .milkdown-code-block { padding: 0; border-radius: var(--retainnote-radius-lg); background: var(--retainnote-card); }
 .crepe-host .milkdown .milkdown-code-block :is(.cm-editor, .cm-gutters) { background: transparent; }
 .crepe-host .milkdown .milkdown-code-block .cm-scroller { padding: 30px 22px 12px; }
+/* 14px as measured on Notion's (Crepe left it at the body's 16), in the page's mono; its colours the AI panel's (ai-prose.css). */
+.crepe-host .milkdown .milkdown-code-block .cm-scroller { font-family: var(--font-mono); font-size: var(--retainnote-fs-body); line-height: 1.55; }
+.crepe-host .cm-editor .tok-comment { color: var(--retainnote-code-comment); }
+.crepe-host .cm-editor :is(.tok-keyword, .tok-operator) { color: var(--retainnote-code-keyword); }
+.crepe-host .cm-editor .tok-string { color: var(--retainnote-code-string); }
+.crepe-host .cm-editor .tok-string2 { color: var(--retainnote-code-string2); }
+.crepe-host .cm-editor :is(.tok-number, .tok-bool, .tok-atom, .tok-literal, .tok-variableName2) { color: var(--retainnote-code-number); }
+.crepe-host .cm-editor :is(.tok-typeName, .tok-className, .tok-namespace) { color: var(--retainnote-code-type); }
+.crepe-host .cm-editor :is(.tok-definition, .tok-macroName, .tok-labelName) { color: var(--retainnote-code-name); }
+.crepe-host .cm-editor .tok-propertyName { color: var(--retainnote-code-name); }
+.crepe-host .cm-editor :is(.tok-meta, .tok-heading) { color: var(--retainnote-code-meta); }
+.crepe-host .cm-editor .tok-heading { font-weight: 600; }
+.crepe-host .cm-editor .tok-inserted { color: var(--retainnote-code-inserted); }
+.crepe-host .cm-editor :is(.tok-deleted, .tok-invalid) { color: var(--retainnote-code-deleted); }
 .crepe-host .milkdown .milkdown-code-block .tools { position: absolute; z-index: 2; top: 4px; right: 4px; left: 4px; pointer-events: none; }
 .crepe-host .milkdown .milkdown-code-block .tools :is(button, .language-picker) { pointer-events: auto; }
 .crepe-host .milkdown .milkdown-code-block .language-button { margin-bottom: 0; padding: 2px 2px 2px 6px; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-weight: 500; opacity: 1; transition: opacity var(--retainnote-dur) var(--retainnote-ease); }

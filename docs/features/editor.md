@@ -302,9 +302,9 @@
 ## 代码块
 
 ### 代码块
-- **怎么用**：```` ``` ````、`···` 或斜杠菜单「代码」；右上角选语言（可搜）、复制（按钮会弹一下）；点代码块的任何地方（顶栏、行号、两边）光标都进到代码里。↑↓ 进出代码块停在差不多的列。
-- **代码**：`third_party/milkdown`（Crepe 的 CodeMirror）、`src/retainnote/editor/code-block-clicks.ts`、`src/retainnote/editor/editor-touches.ts`（`popCopyButtons`）
-- **测试**：`tests/e2e/code-block-box.spec.ts`、`tests/e2e/block-later.spec.ts`、`tests/e2e/editor-touches.spec.ts`
+- **怎么用**：代码 14px，亮色和暗色各有一套配色（和 AI 面板里的代码一样，对比度都够读）；```` ``` ````、`···` 或斜杠菜单「代码」；右上角选语言（可搜）、复制（按钮会弹一下）；点代码块的任何地方（顶栏、行号、两边）光标都进到代码里。↑↓ 进出代码块停在差不多的列。
+- **代码**：`third_party/milkdown`（Crepe 的 CodeMirror）、`src/retainnote/editor/code-theme.ts`、`src/retainnote/editor/code-block-clicks.ts`、`src/retainnote/editor/editor-touches.ts`（`popCopyButtons`）
+- **测试**：`tests/e2e/editor-notion.spec.ts`、`tests/e2e/code-block-box.spec.ts`、`tests/e2e/block-later.spec.ts`、`tests/e2e/editor-touches.spec.ts`
 
 ### 长行换行
 - **怎么用**：代码块右上角「复制」左边的「换行」：打开后长行折到下一行，不再左右滑动，再点关掉（只读的页面上只改这一眼，不写回）。存在 Markdown 里是围栏那一行语言后面的 `wrap`（```` ```python wrap ````，和 `title=`、`open` 一样），别的 Markdown 软件只把第一个词当语言，照常显示；没写语言的代码块记成 `text wrap`。博客上也折行。

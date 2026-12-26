@@ -10,6 +10,7 @@ import { EditorState } from '@milkdown/prose/state';
 import { undoPlugins } from './undo';
 import { languages as codeMirrorLanguages } from '@codemirror/language-data';
 import { codeIndentByContent } from './code-indent';
+import { CODE_THEME, codeTheme } from './code-theme.ts';
 import { codeWrapPlugin, codeWrapToggle } from './code-wrap';
 import 'katex/contrib/mhchem';
 import { blockwiseMarkdown } from './blockwise-markdown';
@@ -117,7 +118,8 @@ export function createNoteCrepe({ root, opening, scroller, images, renderPreview
 				// The plugins' code blocks first (```widget is HTML), then code files', then CodeMirror's.
 				languages: [...(workspace?.languages ?? []), ...codeMirrorLanguages],
 				// Tab and ⇧Tab by the indent the code already uses (four spaces in Python written so); 换行 in its bar (code-wrap.ts).
-				extensions: [codeIndentByContent(), codeWrapToggle()],
+				extensions: [codeIndentByContent(), codeWrapToggle(), codeTheme()],
+				theme: CODE_THEME,
 				copyText: t('复制'),
 				previewLabel: t('预览'),
 				previewLoading: t('正在渲染…'),
