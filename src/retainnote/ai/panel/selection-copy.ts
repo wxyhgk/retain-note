@@ -1,5 +1,7 @@
 import { formulaMathml } from '@blog/math/mathml.ts';
-import { writeCopied } from '@blog/editor-kit/clipboard/copied.ts';
+import { t } from '@blog/i18n/index.mjs';
+import { showToast } from '../../common/toast';
+import { writeAnswer } from './clipboard-write';
 import { cellMarkdown, markdownOfSelection, tableMarkdown, tableRows } from '../ai-markdown';
 
 /**
@@ -113,43 +115,11 @@ export function saidPart(range: Range, root: Element): Range | null {
 	return part.collapsed ? null : part;
 }
 
-/** Puts `text` (Markdown) and `html` on the clipboard, and the RetainNote's own kind of it, by a copy of its own; whether it went. */
-export function copyAs(text: string, html: string): boolean {
-	const take = (event: ClipboardEvent) => {
-		if (!event.clipboardData) return;
-		event.preventDefault();
-		// Its own: not what is selected on the page, nor the conversation's copy of that.
-		event.stopImmediatePropagation();
-		event.clipboardData.setData('text/plain', text);
-		event.clipboardData.setData('text/html', html);
-		writeCopied(event.clipboardData, { from: null, markdown: text });
-	};
-	// WebKit copies only with something selected: nothing is (a formula's button clicked), a word of its own for a moment.
-	const selection = document.getSelection();
-	const before = selection && selection.rangeCount && !selection.isCollapsed ? selection.getRangeAt(0) : null;
-	let stand: HTMLElement | null = null;
-	if (selection && !before) {
-		stand = document.createElement('span');
-		stand.textContent = text.slice(0, 1) || ' ';
-		stand.style.cssText = 'position: fixed; top: 0; left: -9999px; user-select: text; -webkit-user-select: text;';
-		document.body.append(stand);
-		const range = document.createRange();
-		range.selectNodeContents(stand);
-		selection.removeAllRanges();
-		selection.addRange(range);
-	}
-	document.addEventListener('copy', take, { capture: true });
-	try {
-		return document.execCommand('copy');
-	} catch {
-		return false;
-	} finally {
-		document.removeEventListener('copy', take, { capture: true });
-		if (stand) {
-			selection?.removeAllRanges();
-			stand.remove();
-		}
-	}
+/** The same confirmed write for a selected passage, a formula and a whole block. */
+export async function copyAs(text: string, html: string): Promise<boolean> {
+	const done = await writeAnswer(text, html);
+	if (!done) showToast(t('没能复制，请检查剪贴板权限'), { error: true });
+	return done;
 }
 
 /** A formula's TeX as copied: `$…$` (`$$…$$` on lines of their own) as text, MathML (Word's equations) as HTML. */

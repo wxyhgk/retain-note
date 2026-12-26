@@ -10,3 +10,4 @@ export { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 export { Markdown, useItems } from './item-base';
 export { useRenderedAnswer, type KeptAnswer } from './rendered-answers';
 export { copyAs, htmlOfSelection } from './selection-copy';
+export { copyBlock, prepareBlockCopy } from './block-copy';

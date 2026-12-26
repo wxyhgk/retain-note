@@ -21,7 +21,7 @@ import { fenceInlineSvgIncremental, type InlineSvgState } from '@blog/answer-tex
 import { chipTitle, indexOf, isLongCell, linkKind, pageAt, pageOfCode, pictureSource, pictureWords, refWords, TITLE_MARKS, widthAfter, type PageIndex, type PageRef } from '@blog/answer-text/references.ts';
 import { cellText, tableRows } from './ai-markdown';
 import { useCopied } from './panel/copy-button';
-import { copyAs, htmlOfSelection } from './panel/selection-copy';
+import { copyBlock, prepareBlockCopy } from './panel/block-copy';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { RETAINNOTE_MARKDOWN_DRAG_TYPE } from '../files/article-files';
 import { codeBlockPreview, drawsLanguage } from '../plugins';
@@ -524,7 +524,7 @@ function AnswerBlock(props: BlockProps) {
 		setPicked(true);
 	};
 	return (
-		<div ref={holder} className={`${meta.className}${picked ? ' is-picked' : ''}`} data-markdown={meta.source} data-fold-key={meta.key}>
+		<div ref={holder} className={`${meta.className}${picked ? ' is-picked' : ''}`} data-markdown={meta.source} data-fold-key={meta.key} data-copy-original={meta.folded ? '' : undefined}>
 			<button
 				type="button"
 				className="ai-block-handle"
@@ -549,6 +549,7 @@ function AnswerBlock(props: BlockProps) {
 					setMenu(true);
 				}}
 			/>
+			<button type="button" ref={prepareBlockCopy} />
 			{/* Where the menu opens (the handle itself is dragged, not a menu's trigger). */}
 			<DropdownMenu open={menu} onOpenChange={setMenu} modal={false}>
 				<DropdownMenuTrigger asChild>
@@ -558,8 +559,7 @@ function AnswerBlock(props: BlockProps) {
 					<DropdownMenuItem
 						onSelect={() => {
 							const block = holder.current;
-							// A fold's block: what it stands for as written (what is drawn is less: its HTML not it).
-							if (block) copyAs(meta.source.trim(), meta.folded ? '' : htmlOfSelection(wholeOf(block)));
+							if (block) void copyBlock(block);
 						}}
 					>
 						<Copy aria-hidden />

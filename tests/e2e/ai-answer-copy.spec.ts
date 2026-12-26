@@ -47,6 +47,70 @@ export async function copiedBy(page: Page, act: () => Promise<void>): Promise<Re
 
 const OWN = 'application/x-retainnote-blocks+json';
 
+test('direct block copy keeps a previous text selection and reports a denied write without a false check', async ({ page }) => {
+	await openRetainNote(page);
+	await page.locator('#side-tab-ai').click();
+	await ask(page, '公式', '第二段');
+	const blocks = answer(page).locator('.ai-block');
+	const copy = blocks.last().locator('.ai-block-copy');
+	await blocks.first().locator('p').evaluate((p) => window.getSelection()!.selectAllChildren(p));
+	const selection = await page.evaluate(() => window.getSelection()!.toString());
+	expect(selection).toContain('质能关系');
+	const data = await copiedBy(page, () => copy.click());
+	expect(data['text/plain']).toBe('第二段。');
+	expect(await page.evaluate(() => window.getSelection()!.toString())).toBe(selection);
+	await page.evaluate(() => {
+		document.execCommand = () => true; // A browser host can claim success without delivering the event.
+		const denied = () => Promise.reject(new DOMException('denied', 'NotAllowedError'));
+		Object.defineProperty(navigator, 'clipboard', { value: { write: denied, writeText: denied } });
+	});
+	const keyboard = blocks.first().locator('.ai-block-copy');
+	await keyboard.focus();
+	await expect(keyboard).toHaveCSS('opacity', '1');
+	await keyboard.press('Space');
+	await expect(page.locator('.retainnote-toast')).toContainText('没能复制');
+	await expect(keyboard).toHaveAttribute('aria-label', '复制此块');
+});
+
+test.describe('touch block copy', () => {
+	test.use({ hasTouch: true });
+	test('the copy button fits a narrow sidebar without hovering or scrolling sideways', async ({ page }) => {
+		await openRetainNote(page);
+		await page.locator('#side-tab-ai').click();
+		await page.locator('.retainnote-shell').evaluate((shell) => (shell as HTMLElement).style.setProperty('--panel-width', '320px'));
+		await ask(page, '代码', 'E = mc');
+		const copy = answer(page).locator('.ai-block-copy').first();
+		await expect(copy).not.toHaveCSS('opacity', '0');
+		expect((await copy.boundingBox())!.width).toBeGreaterThanOrEqual(24);
+		const data = await copiedBy(page, () => copy.tap());
+		expect(data['text/plain']).toBe('```python\nprint(1)\n```');
+		expect(await pane(page).locator('.ai-transcript').evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+	});
+});
+
+test('a clipboard without copy events still receives the Markdown and the paste-back HTML', async ({ page }) => {
+	await openRetainNote(page);
+	await page.locator('#side-tab-ai').click();
+	await ask(page, '代码', 'E = mc');
+	await page.evaluate(() => {
+		document.execCommand = () => false;
+		Object.defineProperty(navigator, 'clipboard', { value: {
+			write: async ([item]: ClipboardItem[]) => {
+				const state = window as { fallback?: string[] };
+				state.fallback = await Promise.all(['text/plain', 'text/html'].map(async (type) => (await item!.getType(type)).text()));
+			},
+		} });
+	});
+	const copy = answer(page).locator('.ai-block-copy').first();
+	await copy.press('Enter');
+	await expect(copy).toHaveAttribute('aria-label', '已复制');
+	const [text, html] = await page.evaluate(() => (window as { fallback?: string[] }).fallback!);
+	expect(text).toBe('```python\nprint(1)\n```');
+	expect(html).toContain('data-retainnote-blocks');
+	expect(html).toContain('print(1)');
+	expect(html).not.toContain('复制');
+});
+
 test('a paragraph triple-clicked (its selection running on past the answer): its Markdown, nothing after it', async ({ page }) => {
 	await openRetainNote(page);
 	await page.locator('#side-tab-ai').click();
@@ -144,7 +208,7 @@ test('a formula, in a block or in a line: a copy button over it on hover; its Te
 	}, data);
 	await page.keyboard.press('ControlOrMeta+s');
 	await expect(saveStatus(page)).toHaveText('已保存');
-	expect(savedMarkdown()).toContain('目标结尾。\n\n$$\nE = mc^2\n$$');
+	expect(savedMarkdown().replace(/\r\n/gu, '\n')).toContain('目标结尾。\n\n$$\nE = mc^2\n$$');
 	// In a line.
 	const inline = answer(page).locator('.ai-math .katex-html').first();
 	await inline.hover();
