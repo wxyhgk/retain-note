@@ -69,7 +69,13 @@ test('a long tree keeps its last row reachable by scrolling and the keyboard', a
 		for (const [i, folder] of slugs.entries()) writeArticle(folder, page('Batch ' + i, 'order: ' + i + '\n'));
 		await openRetainNote(tab);
 		const row = (title: string) => item(tab, title).locator('.page-row');
+		if (await tab.evaluate(() => matchMedia('(hover: hover) and (pointer: fine)').matches)) {
+			await expect(item(tab, 'Batch 178').locator('.page-more')).toHaveCount(0);
+			await row('Batch 0').hover();
+			await expect(item(tab, 'Batch 0').locator('.page-more')).toBeVisible();
+		}
 		await row('Batch 178').focus();
+		await expect(item(tab, 'Batch 178').locator('.page-more')).toBeVisible();
 		await tab.keyboard.press('ArrowDown');
 		await expect(row('Batch 179')).toBeFocused();
 		await expect(row('Batch 179')).toBeInViewport();

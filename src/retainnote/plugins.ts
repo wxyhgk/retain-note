@@ -50,6 +50,13 @@ async function loadAll(loaders: Record<string, () => Promise<unknown>>): Promise
 	return Object.fromEntries(entries);
 }
 
+// Download editor extensions while the shell mounts. Do not apply any until
+// the settings and the host are ready, and never load them in safe mode.
+let firstLoad: ReturnType<typeof loadAll> | undefined;
+export function preloadPlugins(): void {
+	firstLoad ??= loadAll(pluginLoaders);
+}
+
 /** The plugins as last loaded (from the newest version of plugin-modules.ts), and those turned off. */
 let modules: Record<string, unknown> = {};
 const disabled = new Set<string>();
@@ -103,7 +110,8 @@ export function startRetainNotePlugins(host: RetainNoteHost, off: string[] = [],
 			await provideRetainNote(retainnotePlugins, host);
 			return [];
 		}
-		modules = await loadAll(pluginLoaders);
+		modules = await (firstLoad ?? loadAll(pluginLoaders));
+		firstLoad = undefined;
 		await catchUp(present);
 		for (const id of off) disabled.add(id);
 		await provideRetainNote(retainnotePlugins, host);

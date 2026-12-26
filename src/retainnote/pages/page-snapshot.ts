@@ -96,6 +96,27 @@ function picture(shell: HTMLElement): string {
 		if (live.shadowRoot && shadowed[index]) shadowed[index].innerHTML = `<template shadowrootmode="open">${live.shadowRoot.innerHTML}</template>`;
 	});
 	copy.querySelector('#terminal-screen')?.replaceChildren();
+	// This inert picture cannot scroll. Re-parsing a second copy of thousands
+	// of sidebar rows can take longer than restoring the document itself.
+	const tree = copy.querySelector('#article-list .page-list.is-long');
+	if (tree) {
+		const items = Array.from(tree.querySelectorAll<HTMLElement>('.page-item'));
+		const list = shell.querySelector<HTMLElement>('#article-list')!;
+		const rows = list.querySelectorAll<HTMLElement>('.page-item');
+		const bounds = list.getBoundingClientRect();
+		let start = 0;
+		let end = rows.length;
+		while (start < end) {
+			const middle = (start + end) >>> 1;
+			if (rows[middle].getBoundingClientRect().bottom <= bounds.top) start = middle + 1;
+			else end = middle;
+		}
+		end = start;
+		while (end < rows.length && rows[end].getBoundingClientRect().top < bounds.bottom) end++;
+		// Each item already carries its indentation. Keep a spare row at the
+		// bottom for rounding, leaving the live tree and its focus intact.
+		tree.replaceChildren(...items.slice(start, end + 1));
+	}
 	for (const mark of copy.querySelectorAll('.search-flash')) mark.remove();
 	for (const shown of copy.querySelectorAll('[data-show="true"]')) shown.setAttribute('data-show', 'false');
 	for (const focused of copy.querySelectorAll('.ProseMirror-focused, .ProseMirror-selectednode')) focused.classList.remove('ProseMirror-focused', 'ProseMirror-selectednode');
