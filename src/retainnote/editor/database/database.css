@@ -184,6 +184,7 @@
 
 /* A box: ticked, blue with a white tick, as Notion's. */
 :is(.db, .db-pop) .db-check { --accent: var(--retainnote-task-check); --on-accent: var(--retainnote-paper); }
+html[data-theme='dark'] :is(.db, .db-pop) .db-check { --accent: color-mix(in srgb, var(--retainnote-series-1) 75%, var(--retainnote-database-action)); }
 :is(.db, .db-pop) .db-check { display: grid; flex: none; place-items: center; width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); border: 1px solid color-mix(in srgb, rgb(var(--black)) 19%, transparent); border-radius: var(--retainnote-radius-xs); color: var(--on-accent); font-size: var(--retainnote-fs-caption); line-height: 1; transition: background var(--retainnote-dur-fast); }
 :is(.db, .db-pop) .db-check svg { width: 12px; height: 12px; stroke-width: 3; }
 :is(.db, .db-pop) .db-check.is-checked { border-color: var(--accent); background: var(--accent); }
@@ -219,19 +220,30 @@
 .db .db-calc-value { min-width: 0; overflow: hidden; color: rgb(var(--black)); font-size: var(--retainnote-fs-ui); font-variant-numeric: tabular-nums; text-overflow: ellipsis; }
 
 /* A choice's colour, by its name (database-parts.tsx toneOf): its chip's ground and words, its list's ground on the board. */
-:is(.db, .db-pop) [data-tone='0'] { --tone: var(--retainnote-series-other); }
-:is(.db, .db-pop) [data-tone='1'] { --tone: var(--retainnote-series-1); }
-:is(.db, .db-pop) [data-tone='2'] { --tone: var(--retainnote-series-2); }
-:is(.db, .db-pop) [data-tone='3'] { --tone: var(--retainnote-series-3); }
-:is(.db, .db-pop) [data-tone='4'] { --tone: var(--retainnote-series-4); }
-:is(.db, .db-pop) [data-tone='5'] { --tone: var(--retainnote-series-5); }
-:is(.db, .db-pop) [data-tone='6'] { --tone: var(--retainnote-series-6); }
-:is(.db, .db-pop) [data-tone='7'] { --tone: var(--retainnote-series-7); }
-:is(.db, .db-pop) [data-tone='8'] { --tone: var(--retainnote-series-8); }
-.db, .db-pop { --db-tone-fill: 20%; }
-html[data-theme='dark'] :is(.db, .db-pop) { --db-tone-fill: 36%; }
+/* Mixed of design.css's series to come near Notion's own nine: a chip's ground (fill) and words (ink), a list's ground
+ * (lane) and the line round its cards (edge). */
+:is(.db, .db-pop) { --db-tone-fill: 24%; --db-tone-ink: 40%; --db-tone-lane: 6%; --db-tone-edge: 14%; }
+html[data-theme='dark'] :is(.db, .db-pop) { --db-tone-fill: 60%; --db-tone-ink: 12%; --db-tone-lane: 5%; --db-tone-edge: 20%; }
+:is(.db, .db-pop) [data-tone='0'] { --tone: color-mix(in srgb, var(--retainnote-series-other) 85%, rgb(var(--black))); } /* gray */
+:is(.db, .db-pop) [data-tone='1'] { --tone: color-mix(in srgb, var(--retainnote-series-1) 90%, var(--retainnote-series-other)); } /* blue */
+:is(.db, .db-pop) [data-tone='2'] { --tone: color-mix(in srgb, var(--retainnote-series-2) 85%, var(--retainnote-series-6)); } /* orange */
+:is(.db, .db-pop) [data-tone='3'] { --tone: color-mix(in srgb, var(--retainnote-series-4) 55%, var(--retainnote-series-7)); } /* brown */
+:is(.db, .db-pop) [data-tone='4'] { --tone: color-mix(in srgb, var(--retainnote-series-4) 80%, rgb(var(--black))); --db-tone-fill: 28%; } /* yellow */
+:is(.db, .db-pop) [data-tone='5'] { --tone: color-mix(in srgb, var(--retainnote-series-5) 80%, rgb(var(--black))); } /* pink */
+:is(.db, .db-pop) [data-tone='6'] { --tone: color-mix(in srgb, var(--retainnote-series-2) 35%, var(--retainnote-series-3)); } /* green */
+:is(.db, .db-pop) [data-tone='7'] { --tone: color-mix(in srgb, var(--retainnote-series-5) 45%, var(--retainnote-series-7)); } /* purple */
+:is(.db, .db-pop) [data-tone='8'] { --tone: color-mix(in srgb, var(--retainnote-series-2) 80%, var(--retainnote-series-7)); } /* red */
+html[data-theme='dark'] :is(.db, .db-pop) [data-tone='0'] { --tone: color-mix(in srgb, var(--retainnote-series-other) 75%, rgb(var(--black))); }
+html[data-theme='dark'] :is(.db, .db-pop) [data-tone='1'] { --tone: color-mix(in srgb, var(--retainnote-series-1) 90%, var(--retainnote-series-4)); }
+html[data-theme='dark'] :is(.db, .db-pop) [data-tone='2'] { --tone: color-mix(in srgb, var(--retainnote-series-4) 60%, var(--retainnote-series-5)); }
+html[data-theme='dark'] :is(.db, .db-pop) [data-tone='3'] { --tone: color-mix(in srgb, var(--retainnote-series-6) 30%, var(--retainnote-series-8)); }
+html[data-theme='dark'] :is(.db, .db-pop) [data-tone='4'] { --tone: color-mix(in srgb, var(--retainnote-series-4) 80%, var(--retainnote-series-7)); --db-tone-fill: 60%; }
+html[data-theme='dark'] :is(.db, .db-pop) [data-tone='5'] { --tone: color-mix(in srgb, var(--retainnote-series-3) 20%, var(--retainnote-series-5)); }
+html[data-theme='dark'] :is(.db, .db-pop) [data-tone='6'] { --tone: color-mix(in srgb, var(--retainnote-series-2) 30%, var(--retainnote-series-3)); }
+html[data-theme='dark'] :is(.db, .db-pop) [data-tone='7'] { --tone: color-mix(in srgb, var(--retainnote-series-1) 45%, var(--retainnote-series-5)); }
+html[data-theme='dark'] :is(.db, .db-pop) [data-tone='8'] { --tone: color-mix(in srgb, var(--retainnote-series-6) 5%, var(--retainnote-series-8)); }
 /* A choice: a chip. */
-:is(.db, .db-pop) .db-pill { display: inline-flex; flex: none; align-items: center; max-width: 100%; height: 20px; padding: 0 6px; border-radius: var(--retainnote-radius-xs); background: color-mix(in srgb, var(--tone) var(--db-tone-fill), var(--surface)); color: color-mix(in srgb, var(--tone) 30%, rgb(var(--black))); font-size: var(--retainnote-fs-body); line-height: 20px; white-space: nowrap; }
+:is(.db, .db-pop) .db-pill { display: inline-flex; flex: none; align-items: center; max-width: 100%; height: 20px; padding: 0 6px; border-radius: var(--retainnote-radius-xs); background: color-mix(in srgb, var(--tone) var(--db-tone-fill), var(--surface)); color: color-mix(in srgb, var(--tone) var(--db-tone-ink), rgb(var(--black))); font-size: var(--retainnote-fs-body); line-height: 20px; white-space: nowrap; }
 :is(.db, .db-pop) .db-pill-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 :is(.db, .db-pop) .db-pill-x { display: grid; place-items: center; width: 14px; height: 14px; margin: 0 -2px 0 2px; border-radius: var(--retainnote-radius-xs); opacity: 0.55; }
 :is(.db, .db-pop) .db-pill-x:hover { opacity: 1; background: var(--retainnote-pressed); }
@@ -334,7 +346,7 @@ html[data-theme='dark'] :is(.db, .db-pop) { --db-tone-fill: 36%; }
 
 /* The board. */
 .db .db-board { display: flex; align-items: flex-start; gap: 12px; padding: 8px 0 12px; overflow-x: auto; }
-.db .db-lane { display: flex; flex: none; flex-direction: column; gap: 8px; width: 276px; padding: 0 8px 8px; border-radius: var(--db-card-radius); background: color-mix(in srgb, var(--tone) 8%, var(--surface)); transition: background var(--retainnote-dur-fast); }
+.db .db-lane { display: flex; flex: none; flex-direction: column; gap: 8px; width: 276px; padding: 0 8px 8px; border-radius: var(--db-card-radius); background: color-mix(in srgb, var(--tone) var(--db-tone-lane), var(--surface)); transition: background var(--retainnote-dur-fast); }
 .db .db-lane.is-over { background: color-mix(in srgb, var(--tone) 18%, var(--surface)); }
 .db .db-lane.is-list-before { box-shadow: -5px 0 0 -2px var(--retainnote-select-edge); }
 .db .db-lane.is-list-after { box-shadow: 5px 0 0 -2px var(--retainnote-select-edge); }
@@ -344,7 +356,7 @@ html[data-theme='dark'] :is(.db, .db-pop) { --db-tone-fill: 36%; }
 .db .db-lane:hover .db-lane-head .db-icon-button { opacity: 1; }
 .db .db-lane-none { color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); font-weight: 500; }
 .db .db-lane-count { color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); font-variant-numeric: tabular-nums; }
-.db .db-card { display: flex; flex-direction: column; gap: 8px; min-height: 40px; box-sizing: border-box; padding: 8px 10px; border-radius: var(--db-card-radius); background: var(--surface); box-shadow: var(--retainnote-shadow-sm); cursor: pointer; transition: background var(--retainnote-dur-fast); }
+.db .db-card { display: flex; flex-direction: column; gap: 8px; min-height: 40px; box-sizing: border-box; padding: 8px 10px; border-radius: var(--db-card-radius); background: var(--surface); box-shadow: 0 0 0 1px color-mix(in srgb, var(--tone) var(--db-tone-edge), var(--surface)), var(--retainnote-shadow-sm); cursor: pointer; transition: background var(--retainnote-dur-fast); }
 .db .db-card:hover { background: linear-gradient(var(--retainnote-hover), var(--retainnote-hover)), var(--surface); }
 .db .db-card.is-drop-before { box-shadow: 0 -3px 0 -1px var(--retainnote-select-edge), 0 0 0 1px var(--retainnote-line); }
 .db .db-card.is-drop-after { box-shadow: 0 3px 0 -1px var(--retainnote-select-edge), 0 0 0 1px var(--retainnote-line); }
@@ -354,7 +366,7 @@ html[data-theme='dark'] :is(.db, .db-pop) { --db-tone-fill: 36%; }
 .db .db-card-line { display: flex; align-items: center; gap: 4px; color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-ui); overflow-wrap: anywhere; }
 .db .db-card-line.is-number { font-variant-numeric: tabular-nums; }
 .db .db-card-check { width: 14px; height: 14px; }
-.db .db-lane-new { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 10px; border-radius: var(--db-card-radius); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 18%, transparent); color: rgb(var(--gray)); font-size: var(--retainnote-fs-body); text-align: left; }
+.db .db-lane-new { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 10px; border-radius: var(--db-card-radius); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) var(--db-tone-edge), var(--surface)); color: rgb(var(--gray)); font-size: var(--retainnote-fs-body); text-align: left; }
 .db .db-lane-new svg { width: 16px; height: 16px; }
 .db .db-lane-new:hover { background: var(--retainnote-hover); }
 .db .db-lane-add { display: flex; flex: none; align-items: center; gap: 6px; width: 220px; height: 34px; padding: 0 8px; border-radius: var(--retainnote-radius-md); color: rgb(var(--gray)); font-size: var(--retainnote-fs-body); }

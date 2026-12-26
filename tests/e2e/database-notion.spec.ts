@@ -335,3 +335,53 @@ test('the side peek: half the window, its edge dragged or moved with the keys, k
 	await expect(peek.locator('[data-database-peek-edge]')).toHaveCount(0);
 	expect(Math.round((await box(peek.locator('.db-peek-title'))).width)).toBeGreaterThanOrEqual(690);
 });
+
+test('a choice’s words over its colour, 4.5 to 1 at the least, each of the nine, light and dark; a list and its cards’ line in its colour', async ({ page: p }, info) => {
+	const names = ['文献', '进行中', '未开始', '完成', 'DFT', '过渡态', '溶剂化', '实验', '校对', '归档', '等待', '重算', '失败', '收敛', '初稿', '投稿', '返修', '接收'];
+	await p.addInitScript(() => localStorage.setItem('retainnote.side-panel', JSON.stringify({ open: false, tab: 'files', width: 340, v: 2 })));
+	const block = await open(p, { columns: [STATUS, { name: '标签', type: 'multi', options: names }, { name: '收敛', type: 'checkbox' }], views: [{ id: 'aaaaaa', name: '表', type: 'table' }, { id: 'bbbbbb', name: '板', type: 'board', group: '状态' }] }, [{ 状态: '完成', 标签: names.slice(0, 3), 收敛: true }, { 状态: '进行中', 标签: names.slice(3, 6) }, { 状态: '未开始', 标签: names.slice(6, 9) }]);
+	// (The one shown already, clicked, would open its menu.)
+	const show = async (name: string) => {
+		const tab = block.locator(`[data-database-view-tab="${name}"]`);
+		if (!(await tab.evaluate((element) => element.classList.contains('is-active')))) await tab.click();
+		await expect(tab).toHaveClass(/is-active/u);
+	};
+	for (const scheme of ['light', 'dark'] as const) {
+		await p.emulateMedia({ colorScheme: scheme });
+		await expect(p.locator('html')).toHaveAttribute('data-theme', scheme);
+		await show('表');
+		const chip = block.locator('.db-pill').first();
+		await expect(chip).toBeVisible();
+		const kinds = await chip.evaluate((element) => {
+			// Any colour the browser writes, as it is painted.
+			const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+			const light = (color: string) => {
+				canvas.fillStyle = color;
+				canvas.fillRect(0, 0, 1, 1);
+				const [r, g, b] = [...canvas.getImageData(0, 0, 1, 1).data].map((part) => (part / 255 <= 0.03928 ? part / 255 / 12.92 : ((part / 255 + 0.055) / 1.055) ** 2.4));
+				return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+			};
+			return Array.from({ length: 9 }, (_, tone) => {
+				const copy = element.cloneNode(true) as HTMLElement;
+				copy.dataset.tone = String(tone);
+				element.after(copy);
+				const { color, backgroundColor } = getComputedStyle(copy);
+				copy.remove();
+				const [high, low] = [light(color), light(backgroundColor)].sort((a, b) => b - a);
+				return { ground: backgroundColor, contrast: (high! + 0.05) / (low! + 0.05) };
+			});
+		});
+		expect(new Set(kinds.map((kind) => kind.ground)).size).toBe(9);
+		for (const kind of kinds) expect(kind.contrast).toBeGreaterThanOrEqual(4.5);
+		await p.screenshot({ path: info.outputPath(`table-${scheme}.png`) });
+		await show('板');
+		const card = block.locator('[data-board-card="db-look-b"]');
+		await expect(card).toBeVisible();
+		await p.mouse.move(5, 5);
+		for (const [part, style] of [['.db-lane', 'backgroundColor'], ['.db-lane .db-card', 'boxShadow']] as const) {
+			const seen = await block.locator(part).evaluateAll((all, name) => all.map((element) => getComputedStyle(element)[name]), style);
+			expect(new Set(seen).size).toBe(3);
+		}
+		await p.screenshot({ path: info.outputPath(`board-${scheme}.png`) });
+	}
+});
