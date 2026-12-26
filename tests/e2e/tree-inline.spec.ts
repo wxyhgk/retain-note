@@ -23,7 +23,7 @@ test.afterEach(() => {
 	for (const key of [parent, middle, leaf, ...children.splice(0)]) removeArticle(key);
 });
 
-test('a row has ⋯ and ＋ while pointed at or from the keys, not after a click; ⋯ › 重命名 leaves the page open', async ({ page }) => {
+test('a row has ＋ and ⋯ while pointed at or from the keys, not after a click; ⋯ › 重命名 leaves the page open', async ({ page }) => {
 	await openRetainNote(page);
 	const start = page.url();
 	const before = source(parent);
@@ -31,14 +31,14 @@ test('a row has ⋯ and ＋ while pointed at or from the keys, not after a click
 	const [more, add] = [target.locator('.page-more'), target.locator('.page-add')];
 	await page.mouse.move(700, 300);
 	await expect(more).toBeHidden();
-	// ⋯ before ＋, as Notion's: ＋ at the end of the row, and Tab goes to them in that order.
+	// ＋ before ⋯, as Notion's: ⋯ at the end of the row, and Tab goes to them in that order.
 	await target.locator('.page-row').focus();
 	for (const button of [more, add]) await expect(button).toHaveCSS('opacity', '1');
-	expect((await more.boundingBox())!.x).toBeLessThan((await add.boundingBox())!.x);
-	await page.keyboard.press('Tab');
-	await expect(more).toBeFocused();
+	expect((await add.boundingBox())!.x).toBeLessThan((await more.boundingBox())!.x);
 	await page.keyboard.press('Tab');
 	await expect(add).toBeFocused();
+	await page.keyboard.press('Tab');
+	await expect(more).toBeFocused();
 	await target.hover();
 	await more.click();
 	await page.getByRole('menuitem', { name: '重命名' }).click();

@@ -91,24 +91,24 @@
 	background: var(--retainnote-fox);
 }
 /* A function pinned: a row as the others (the page tree's, 常用's). */
-.workbench-column #sidebar-pinned > button { height: var(--retainnote-sp-30); gap: var(--retainnote-sp-10); color: var(--retainnote-muted); font-size: var(--retainnote-fs-body); font-weight: 500; }
+.workbench-column #sidebar-pinned > button { height: var(--retainnote-sp-30); gap: var(--retainnote-sp-10); color: var(--retainnote-muted); font-size: var(--retainnote-fs-body); font-weight: 400; }
 .workbench-column #sidebar-pinned > button[aria-pressed='true'] { color: rgb(var(--black)); }
 .workbench-column #sidebar-pinned > button > :is(svg, span:first-child) { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); }
 /* 常用: the page tree's rows (sidebar-hosts.css), their ⋯ there while pointed at. */
 .workbench-column #favorites { display: grid; flex: none; gap: var(--retainnote-sp-2); max-height: 26%; padding: 1px var(--retainnote-sp-8) var(--retainnote-sp-4); overflow-y: auto; }
 .favorite-item { position: relative; }
 .favorite-item[data-dragged] { opacity: 0.4; }
-.favorite-row { display: flex; align-items: center; gap: var(--retainnote-sp-10); width: 100%; height: var(--retainnote-sp-30); padding-inline: var(--retainnote-sp-8); border-radius: var(--retainnote-radius-sm); color: var(--retainnote-muted); font-size: var(--retainnote-fs-body); font-weight: 500; }
+.favorite-row { display: flex; align-items: center; gap: var(--retainnote-sp-10); width: 100%; height: var(--retainnote-sp-30); padding-inline: var(--retainnote-sp-8); border-radius: var(--retainnote-radius-sm); color: var(--retainnote-muted); font-size: var(--retainnote-fs-body); font-weight: 400; transition: background-color var(--retainnote-dur-fast) ease; }
 .favorite-item:hover .favorite-row { background: var(--retainnote-hover); }
 .favorite-row[aria-pressed='true'], .favorite-item:hover .favorite-row[aria-pressed='true'] { background: var(--retainnote-selected); color: rgb(var(--black)); }
 .favorite-icon { display: grid; flex: none; place-items: center; width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); line-height: 1; stroke-width: var(--retainnote-icon-stroke); }
 .favorite-title { flex: 1; min-width: 0; overflow: hidden; text-align: start; text-overflow: ellipsis; white-space: nowrap; }
-.favorite-more { position: absolute; inset-block: 0; inset-inline-end: var(--retainnote-sp-4); display: grid; place-items: center; width: var(--retainnote-sp-20); height: var(--retainnote-sp-20); margin-block: auto; border-radius: var(--retainnote-radius-xs); color: rgb(var(--gray)); }
+.favorite-more { position: absolute; inset-block: 0; inset-inline-end: var(--retainnote-sp-8); display: grid; place-items: center; width: var(--retainnote-sp-20); height: var(--retainnote-sp-20); margin-block: auto; border-radius: var(--retainnote-radius-xs); color: rgb(var(--gray)); }
 .favorite-more:hover { background: var(--retainnote-pressed); color: rgb(var(--gray-dark)); }
 .favorite-more svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
-.favorite-item:is(:hover, :has(:focus-visible)) .favorite-row { padding-inline-end: var(--retainnote-sp-28); }
+.favorite-item:is(:hover, :has(:focus-visible)) .favorite-row { padding-inline-end: var(--retainnote-sp-32); }
 .favorite-item :is(.favorite-row, .favorite-more):focus-visible { outline: 2px solid var(--retainnote-focus); outline-offset: -2px; }
-.favorite-item[data-drop]::after { content: ''; position: absolute; z-index: 2; inset-inline: var(--retainnote-sp-4); inset-block-start: -3px; height: var(--retainnote-sp-4); border-radius: var(--retainnote-radius-xs); background: var(--retainnote-select-edge); pointer-events: none; }
+.favorite-item[data-drop]::after { content: ''; position: absolute; z-index: 2; inset-inline: var(--retainnote-sp-4); inset-block-start: -3px; height: var(--retainnote-sp-4); background: var(--retainnote-select-edge); pointer-events: none; }
 .favorite-item[data-drop='after']::after { inset-block: auto -3px; }
 @media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
 	.favorite-item:not(:hover, :has(:focus-visible)) .favorite-more { opacity: 0; }

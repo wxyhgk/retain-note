@@ -406,10 +406,7 @@ const Row = memo(function Row({ article, deferActions, depth, state, actions, dr
 				    A large desktop tree has thousands of hidden buttons and SVGs. Mount
 				    them on first interaction, before the user tabs into the actions. */}
 				{(!deferActions || visited || active) && <>
-				{/* ⋯ then ＋, as Notion's rows have them; a title is changed from ⋯, with a double-click or F2. */}
-				<button type="button" className="page-more" title={t('更多操作')} aria-label={t('{title} 的更多操作', { title: article.title })} onClick={(event) => menu(event.currentTarget)}>
-					<Ellipsis aria-hidden />
-				</button>
+				{/* ＋ then ⋯, as Notion's rows have them; a title is changed from ⋯, with a double-click or F2. */}
 				<button
 					type="button"
 					className="page-add"
@@ -421,6 +418,9 @@ const Row = memo(function Row({ article, deferActions, depth, state, actions, dr
 					}}
 				>
 					<Plus aria-hidden />
+				</button>
+				<button type="button" className="page-more" title={t('更多操作')} aria-label={t('{title} 的更多操作', { title: article.title })} onClick={(event) => menu(event.currentTarget)}>
+					<Ellipsis aria-hidden />
 				</button>
 				</>}
 			</div>
