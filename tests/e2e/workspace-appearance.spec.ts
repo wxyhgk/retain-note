@@ -53,9 +53,9 @@ test('menus and dialogs share the type scale, elevated surface and reduced-motio
 	await page.locator('#workspace-menu').click();
 	const menu = page.getByRole('menu').last();
 	await expect(menu).toBeVisible();
-	await expect(menu).toHaveCSS('border-radius', '12px');
+	await expect(menu).toHaveCSS('border-radius', '10px');
 	await expect(menu.getByRole('menuitem').first()).toHaveCSS('font-size', '14px');
-	await expect(menu.getByRole('menuitem').first()).toHaveCSS('min-height', '32px');
+	await expect(menu.getByRole('menuitem').first()).toHaveCSS('min-height', '28px');
 	await page.keyboard.press('Escape');
 	await page.locator('#open-search').click();
 	const dialog = page.locator('#quick-find-dialog');

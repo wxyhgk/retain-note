@@ -2,7 +2,7 @@
  * 历史版本 (HistoryDialog.tsx): the page as it was at the left, the versions at the right; on a phone the versions under
  * it. The page is drawn as 从模板新建's preview is (.template-preview, template-picker.css), in the article's own size.
  */
-#history-dialog { grid-template-columns: minmax(0, 1fr) 260px; height: min(760px, calc(100dvh - 48px)); max-width: min(1040px, calc(100vw - 48px)); }
+#history-dialog { grid-template-columns: minmax(0, 1fr) 275px; height: min(760px, calc(100dvh - 48px)); max-width: min(1040px, calc(100vw - 48px)); }
 .history-page { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; padding: var(--retainnote-sp-40) var(--retainnote-sp-64); outline: none; }
 .history-page:focus-visible { box-shadow: inset 0 0 0 2px var(--retainnote-focus); }
 .history-page > * { width: 100%; max-width: 640px; margin-inline: auto; }
