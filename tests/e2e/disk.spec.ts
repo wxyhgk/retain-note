@@ -177,8 +177,8 @@ test('the same paragraph changed on both sides: 你的 / 磁盘上的 to choose,
 	await page.locator('#page-menu').click();
 	await page.getByText('历史版本…').click();
 	const history = page.locator('#history-dialog');
-	await expect(history.locator('.trash-name')).toHaveText(['你没保存的改动', '磁盘上改动之前']);
-	await history.locator('.trash-item').first().getByRole('button', { name: '对比并恢复' }).click();
+	await expect(history.locator('.history-reason')).toHaveText(['你没保存的改动', '磁盘上改动之前']);
+	await history.getByRole('button', { name: '对比并恢复' }).click();
 	await expect(history).toBeHidden();
 	await expect(page.locator('#review-count')).toHaveText(/^这个历史版本和现在有 \d+ 处不同$/u);
 	await reviewBar(page).getByRole('button', { name: '全部接受' }).click();

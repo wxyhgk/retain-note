@@ -92,7 +92,7 @@ export type KeyedCommand = { label: string; keys?: string | string[] };
 /** Every key, in groups as 设置 lists them; `commands`: the plugins' commands that have keys. */
 export function shortcutGroups(commands: readonly KeyedCommand[] = []): ShortcutGroup[] {
 	const blockKeys = blockActionItems({ type: { name: 'paragraph' }, attrs: {}, firstChild: null }).filter((item) => item.shortcut && item.shortcut !== 'Backspace');
-	const marks = INLINE_MARKS.filter((mark) => mark.shortcut).map((mark) => ({ label: mark.label, keys: [mark.shortcut!] }));
+	const marks = INLINE_MARKS.filter((mark) => mark.shortcut).map((mark) => ({ label: mark.name === 'highlight' ? t('高亮，或上次用的颜色') : mark.label, keys: [mark.shortcut!] }));
 	const groups: ShortcutGroup[] = [
 		{
 			id: 'app',

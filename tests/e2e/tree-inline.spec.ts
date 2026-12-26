@@ -23,19 +23,25 @@ test.afterEach(() => {
 	for (const key of [parent, middle, leaf, ...children.splice(0)]) removeArticle(key);
 });
 
-test('hover edit and keyboard focus expose actions without opening a different page', async ({ page }) => {
+test('a row has ＋ and ⋯ while pointed at or from the keys, not after a click; ⋯ › 重命名 leaves the page open', async ({ page }) => {
 	await openRetainNote(page);
 	const start = page.url();
 	const before = source(parent);
 	const target = row(page, parent);
-	const edit = target.locator('.page-edit');
+	const [more, add] = [target.locator('.page-more'), target.locator('.page-add')];
 	await page.mouse.move(700, 300);
-	await expect(edit).toBeHidden();
+	await expect(more).toBeHidden();
+	// ＋ before ⋯, as Notion's: ⋯ at the end of the row, and Tab goes to them in that order.
 	await target.locator('.page-row').focus();
-	await expect(edit).toHaveCSS('opacity', '1');
-	await expect(target.locator('.page-more')).toHaveCSS('opacity', '1');
+	for (const button of [more, add]) await expect(button).toHaveCSS('opacity', '1');
+	expect((await add.boundingBox())!.x).toBeLessThan((await more.boundingBox())!.x);
+	await page.keyboard.press('Tab');
+	await expect(add).toBeFocused();
+	await page.keyboard.press('Tab');
+	await expect(more).toBeFocused();
 	await target.hover();
-	await edit.click();
+	await more.click();
+	await page.getByRole('menuitem', { name: '重命名' }).click();
 	const field = target.locator('.page-rename');
 	await expect(field).toBeFocused();
 	await field.fill('新计划');
@@ -44,6 +50,36 @@ test('hover edit and keyboard focus expose actions without opening a different p
 	await expect.poll(() => source(parent)).toBe(before.replace('外出研究', '"新计划"'));
 	await expect(page).toHaveURL(start);
 	await expect(row(page, slug).locator('.page-row')).toHaveAttribute('aria-current', 'page');
+
+	// Clicked, then the pointer gone: the page open has its own icon and its whole title, no buttons.
+	await page.locator('#crepe-editor .milkdown .ProseMirror p').first().click();
+	await target.locator('.page-row').click();
+	await expect(target.locator('.page-row')).toHaveAttribute('aria-current', 'page');
+	await expect(target.locator('.page-icon')).toHaveCSS('visibility', 'hidden');
+	await page.mouse.move(700, 300);
+	await expect(target.locator('.page-icon')).toHaveCSS('visibility', 'visible');
+	for (const button of [more, add]) await expect(button).toHaveCSS('opacity', '0');
+});
+
+test('a page with no pages under it unfolds too, to say so: its chevron on hover, → and ← from the keys', async ({ page }) => {
+	await openRetainNote(page);
+	const target = row(page, leaf);
+	const toggle = target.locator('.page-toggle');
+	const none = page.locator('#article-list .page-none');
+	await target.hover();
+	await expect(toggle).toHaveCSS('opacity', '1');
+	await expect(target.locator('.page-icon')).toHaveCSS('visibility', 'hidden');
+	await toggle.click();
+	await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+	await expect(none).toHaveText('里面没有页面');
+	await toggle.click();
+	await expect(none).toHaveCount(0);
+	await target.locator('.page-row').focus();
+	await page.keyboard.press('ArrowRight');
+	await expect(none).toBeVisible();
+	await page.keyboard.press('ArrowLeft');
+	await expect(none).toHaveCount(0);
+	await expect(target.locator('.page-row')).toBeFocused();
 });
 
 test('Shift plus drafts a child under a folded parent, Enter confirms exactly once without navigation', async ({ page }) => {
@@ -171,7 +207,6 @@ test.describe('touch sidebar', () => {
 		await openRetainNote(page);
 		const start = page.url();
 		const target = row(page, parent);
-		await expect(target.locator('.page-edit')).toBeHidden();
 		await target.locator('.page-more').tap();
 		await page.getByRole('menuitem', { name: '在侧栏新建子页面' }).tap();
 		const name = draft(page).locator('input');

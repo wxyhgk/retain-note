@@ -11,6 +11,7 @@
 @import 'tw-animate-css';
 @import './workbench-nav.css';
 @import './dialogs/finder.css';
+@import './dialogs/history.css';
 @import './dialogs/appearance.css';
 
 @source './';
@@ -185,7 +186,7 @@
 		font-size: var(--retainnote-fs-body);
 		line-height: 1.5;
 		border-color: transparent;
-		border-radius: var(--retainnote-radius-lg);
+		border-radius: var(--retainnote-radius-pop);
 		box-shadow: var(--retainnote-shadow-pop);
 		background-color: var(--surface-raised);
 	}
@@ -199,6 +200,7 @@
 		[data-slot='dropdown-menu-checkbox-item'], [data-slot='dropdown-menu-sub-trigger'],
 		[data-slot='context-menu-item'], [data-slot='command-item']) {
 		min-height: var(--retainnote-menu-row);
+		line-height: 1.4;
 		border-radius: var(--retainnote-radius-sm);
 		font-size: var(--retainnote-menu-text);
 		gap: var(--retainnote-sp-8);

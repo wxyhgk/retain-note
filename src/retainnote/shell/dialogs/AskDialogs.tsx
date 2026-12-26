@@ -6,7 +6,7 @@ import { Button } from '@retainnote/ui/button';
 import type { ArticleIssue } from '../../types';
 import { Actions, Frame } from './Frame';
 
-/** A list of what to know before saying yes: each line marked at its left, red for what stops it. */
+/** A list of what to know before saying yes; red at the left of what stops it. */
 function Notes({ id, children }: { id: string; children: ReactNode }) {
 	return (
 		<ul id={id} className="grid max-h-[min(50vh,360px)] gap-1.5 overflow-y-auto">
@@ -14,7 +14,7 @@ function Notes({ id, children }: { id: string; children: ReactNode }) {
 		</ul>
 	);
 }
-const noteLook = 'publish-check-item grid gap-2 rounded-sm border-l-[3px] border-l-muted-foreground bg-(--retainnote-card) px-2.5 py-[7px] text-(length:--retainnote-fs-caption) leading-[1.55] [overflow-wrap:anywhere]';
+const noteLook = 'publish-check-item grid gap-2 rounded-sm bg-(--retainnote-card) px-2.5 py-[7px] text-(length:--retainnote-fs-caption) leading-[1.55] [overflow-wrap:anywhere]';
 
 /** What the check before publishing found, and what the author decides (`done`: publish all the same, or not). */
 export type PublishCheckAsk = { issues: ArticleIssue[]; done(publish: boolean): void };
@@ -41,18 +41,18 @@ export function PublishCheckDialog({ issues, done, onClose }: PublishCheckAsk & 
 		>
 			<Notes id="publish-check-list">
 				{issues.map((issue, at) => (
-					<li key={at} className={cn(noteLook, `is-${issue.severity}`, 'grid-cols-[52px_minmax(0,1fr)]', issue.severity === 'error' && 'border-l-destructive')}>
+					<li key={at} className={cn(noteLook, `is-${issue.severity}`, 'grid-cols-[52px_minmax(0,1fr)]', issue.severity === 'error' && 'border-l-[3px] border-l-destructive')}>
 						<span className="pt-px text-(length:--retainnote-fs-caption) text-muted-foreground tabular-nums">{issue.line ? t('第 {line} 行', { line: issue.line }) : t('属性')}</span>
 						{issue.message}
 					</li>
 				))}
 			</Notes>
 			<Actions>
-				<Button id="publish-check-cancel" ref={cancel} type="button" variant="outline" size="sm" onClick={() => answer(false)}>
+				<Button id="publish-check-cancel" ref={cancel} type="button" variant="outline" size="lg" onClick={() => answer(false)}>
 					{errors ? t('知道了') : t('先不发布')}
 				</Button>
 				{!errors && (
-					<Button id="publish-anyway" type="button" size="sm" onClick={() => answer(true)}>
+					<Button id="publish-anyway" type="button" size="lg" onClick={() => answer(true)}>
 						{t('仍然发布')}
 					</Button>
 				)}
@@ -81,15 +81,15 @@ export function DeletePageDialog({ title, summary, notes, deleteLabel, canLift, 
 				))}
 			</Notes>
 			<Actions>
-				<Button type="button" variant="outline" size="sm" onClick={() => answer('cancel')}>
+				<Button type="button" variant="outline" size="lg" onClick={() => answer('cancel')}>
 					{t('取消')}
 				</Button>
 				{canLift && (
-					<Button id="delete-page-lift" type="button" variant="outline" size="sm" onClick={() => answer('lift')}>
+					<Button id="delete-page-lift" type="button" variant="outline" size="lg" onClick={() => answer('lift')}>
 						{t('只删这一篇，下面的移到上一级')}
 					</Button>
 				)}
-				<Button id="delete-page-all" type="button" variant="destructive" size="sm" onClick={() => answer('all')}>
+				<Button id="delete-page-all" type="button" variant="destructive" size="lg" onClick={() => answer('all')}>
 					{deleteLabel}
 				</Button>
 			</Actions>
@@ -134,15 +134,15 @@ export function RewindDialog({ turns, files, done, onClose }: RewindAsk & { onCl
 				</>
 			)}
 			<Actions>
-				<Button type="button" variant="outline" size="sm" onClick={() => answer('cancel')}>
+				<Button type="button" variant="outline" size="lg" onClick={() => answer('cancel')}>
 					{t('取消')}
 				</Button>
 				{files.length > 0 && (
-					<Button id="rewind-talk" type="button" variant="outline" size="sm" onClick={() => answer('talk')}>
+					<Button id="rewind-talk" type="button" variant="outline" size="lg" onClick={() => answer('talk')}>
 						{t('只退对话，文件不动')}
 					</Button>
 				)}
-				<Button id="rewind-go" ref={first} type="button" size="sm" onClick={() => answer(files.length ? 'files' : 'talk')}>
+				<Button id="rewind-go" ref={first} type="button" size="lg" onClick={() => answer(files.length ? 'files' : 'talk')}>
 					{files.length ? t('对话和文件一起退回') : t('回到这里')}
 				</Button>
 			</Actions>

@@ -30,12 +30,19 @@ export const OUT: Transition = { duration: DUR_FAST, ease: [0.4, 0, 1, 1] }
 /** A thing shown in place fading up (a pane switched to): quick, easing out. */
 export const FADE_IN: Transition = { duration: DUR_FAST, ease: EASE_OUT }
 
-/** A menu, a pop-over, a tooltip, a card: from a little smaller and clear, toward where it was opened from (the
+/** A menu, a pop-over, a card: from a little smaller and clear, toward where it was opened from (the
  * transform origin Radix gives it). */
 export const POP = {
   initial: { opacity: 0, scale: 0.985 },
   animate: { opacity: 1, scale: 1, transition: { duration: DUR_FAST, ease: EASE_OUT } },
   exit: { opacity: 0, scale: 0.99, transition: OUT },
+} as const
+
+/** A tooltip: there and gone, not growing. */
+export const HINT = {
+  initial: { opacity: 0 },
+  animate: { opacity: 1, transition: { duration: 0.05, ease: "easeOut" } },
+  exit: { opacity: 0, transition: { duration: 0.05, ease: "easeOut" } },
 } as const
 
 /** What comes up over everything else (a dialog): from a little lower and smaller. */

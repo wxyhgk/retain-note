@@ -98,7 +98,8 @@ test('最近打开: ⌘K, [[ and @ with nothing typed list the pages opened last
 	const finder = p.locator('#quick-find-dialog');
 	const titles = finder.locator('.quick-find-title');
 	await p.keyboard.press('ControlOrMeta+k');
-	await expect(finder.locator('.quick-find-group').first()).toHaveText('最近打开');
+	// ⌘K lists them by the day they were opened (Notion's search); `[[` and `@`, below, under 最近打开.
+	await expect(finder.locator('.quick-find-group').first()).toHaveText('今天');
 	await expect(titles.nth(0)).toHaveText('甲页');
 	await expect(titles.nth(1)).toHaveText('丙页');
 	await expect(finder.locator('.quick-find-group').nth(1)).toHaveText('页面');
@@ -264,6 +265,44 @@ test('the left column: dragged wider and kept, double-click back; ⌘\\ folds it
 	await general.locator('[data-fold-trigger="general-keys"]').click();
 	const mac = await p.evaluate(() => /Mac/u.test(navigator.platform));
 	await expect(p.locator('#shortcut-settings [data-shortcut-row]', { hasText: '收起、展开左边栏' }).locator('kbd')).toHaveText([mac ? '⌘\\' : 'Ctrl+\\']);
+});
+
+test('folded, the pointer on the bar’s button slides the left column out at once; clicked, it stays there', async ({ page: p }) => {
+	await p.setViewportSize({ width: 1400, height: 900 });
+	await openRetainNote(p);
+	const shell = p.locator('.retainnote-shell');
+	const sidebar = p.locator('.article-sidebar');
+	const button = p.locator('#toggle-sidebar');
+	const width = (await sidebar.boundingBox())!.width;
+	await button.click();
+	await expect(shell).toHaveClass(/sidebar-collapsed/u);
+	// Just folded with it: not out again under the pointer still there.
+	const at = (await button.boundingBox())!;
+	await p.mouse.move(at.x + 6, at.y + 12);
+	await p.waitForTimeout(350);
+	await expect(shell).not.toHaveClass(/sidebar-peek/u);
+	// Off the button and back, not past the column's width: still not. Past it and back: out at once, and still out on
+	// the way down to it.
+	await p.mouse.move(at.x + 6, at.y + 60);
+	await button.hover();
+	await p.waitForTimeout(100);
+	await expect(shell).not.toHaveClass(/sidebar-peek/u);
+	await p.mouse.move(700, 400);
+	await expect.poll(async () => Math.round((await sidebar.boundingBox())!.width)).toBeLessThanOrEqual(1);
+	await button.hover();
+	await expect(shell).toHaveClass(/sidebar-peek/u);
+	await p.mouse.move(60, 60, { steps: 3 });
+	await p.mouse.move(60, 300, { steps: 5 });
+	await p.waitForTimeout(300);
+	await expect(shell).toHaveClass(/sidebar-peek/u);
+	expect((await sidebar.boundingBox())!.width).toBe(width);
+	await p.mouse.move(700, 400, { steps: 3 });
+	await expect(shell).not.toHaveClass(/sidebar-peek/u);
+	// Clicked while it is out: there for good, its whole width at once.
+	await button.hover();
+	await expect(shell).toHaveClass(/sidebar-peek/u);
+	await button.click();
+	expect(await shell.evaluate((node) => [node.classList.contains('sidebar-collapsed'), node.classList.contains('sidebar-peek'), node.querySelector<HTMLElement>('.article-sidebar')!.offsetWidth])).toEqual([false, false, width]);
 });
 
 test('a page renamed in the tree with a double-click, as its title typed: links follow, its folder kept; Esc gives up', async ({ page: p }) => {

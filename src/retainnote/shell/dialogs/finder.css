@@ -24,6 +24,17 @@
 }
 #quick-find-dialog .quick-find-item[data-selected='true'] { background: var(--retainnote-selected); }
 #quick-find-dialog .quick-find-item { cursor: pointer; }
+/* The page above it, after a dash (Notion's search: 标题 — 上级). */
+.quick-find-where::before { content: '—'; margin-right: var(--retainnote-sp-8); }
+.quick-find-filters { scrollbar-width: none; }
+.quick-find-filters::-webkit-scrollbar { display: none; }
+@media (hover: none) { .quick-find-enter { display: none; } .quick-find-when { display: block; } }
+/* ⌘K is of one height, as Notion's: what is found does not move the window's edge under the pointer. */
+@media (min-width: 640px) and (min-height: 481px) {
+	#quick-find-dialog { --find-height: min(700px, 91dvh - 16px); display: flex; flex-direction: column; top: min(12vh, (100dvh - var(--find-height)) / 2); height: var(--find-height); }
+	#quick-find-dialog > [cmdk-root] { flex: 1; min-height: 0; }
+	#quick-find-dialog [cmdk-list] { flex: 1; min-height: 0; max-height: none; }
+}
 #quick-find-dialog > p:last-child { color: var(--retainnote-muted); line-height: var(--retainnote-lh-text); }
 #quick-find-dialog > p:last-child kbd {
 	display: inline-block;

@@ -24,7 +24,7 @@
 .page-emoji[hidden] { display: none; }
 .page-emoji[aria-hidden] { cursor: default; }
 button.page-emoji:hover { background: var(--retainnote-hover); }
-.document-header.has-cover .page-emoji { margin-top: -40px; position: relative; }
+.document-header.has-cover .page-emoji { margin-top: -42px; position: relative; }
 .page-head-actions { display: flex; flex-wrap: wrap; gap: var(--retainnote-sp-4); min-height: var(--retainnote-h-sm); margin: var(--retainnote-sp-4) 0 var(--retainnote-sp-4) calc(-1 * var(--retainnote-sp-6)); opacity: 0; transition: opacity var(--retainnote-dur-fast) var(--retainnote-ease); }
 .page-head:hover .page-head-actions, .page-head-actions:focus-within { opacity: 1; }
 .page-head-actions button svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); stroke-width: var(--retainnote-icon-stroke); }

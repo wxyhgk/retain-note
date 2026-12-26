@@ -80,14 +80,14 @@ test('the pages starred are rows under 常用, dragged into an order that is kep
 		} catch {}
 	}, [slug, other]);
 	await openRetainNote(page);
-	const rows = page.locator('#favorites button');
+	const rows = page.locator('#favorites .favorite-row');
 	await expect(rows).toHaveText(['RetainNote 测试夹具', '第二个常用页']);
 	await expect(rows.first()).toHaveAttribute('aria-pressed', 'true');
 	await expect(rows.last()).toHaveAttribute('aria-pressed', 'false');
 	await rows.last().dragTo(rows.first());
 	await expect(rows).toHaveText(['第二个常用页', 'RetainNote 测试夹具']);
 	await page.reload();
-	await expect(page.locator('#favorites button')).toHaveText(['第二个常用页', 'RetainNote 测试夹具']);
+	await expect(page.locator('#favorites .favorite-row')).toHaveText(['第二个常用页', 'RetainNote 测试夹具']);
 });
 
 test('the pages and the conversations switch straight over; a sideways swipe along them goes to the other', async ({ page }) => {

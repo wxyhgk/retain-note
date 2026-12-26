@@ -5,7 +5,7 @@
  */
 .callout {
 	--callout-ink: var(--note-gray, #787774);
-	--callout-wash: var(--note-gray-wash, #f1f1ef);
+	--callout-wash: var(--note-gray-wash, #f0efed);
 	display: flex;
 	gap: 10px;
 	margin: 1em 0;
@@ -13,12 +13,12 @@
 	border-radius: 10px;
 	background: var(--callout-wash);
 }
-.callout-note, .callout-abstract, .callout-info, .callout-todo { --callout-ink: var(--note-blue, #337ea9); --callout-wash: var(--note-blue-wash, #e7f3f8); }
-.callout-tip, .callout-success { --callout-ink: var(--note-green, #448361); --callout-wash: var(--note-green-wash, #edf3ec); }
-.callout-important, .callout-example { --callout-ink: var(--note-purple, #9065b0); --callout-wash: var(--note-purple-wash, #f6f3f9); }
-.callout-warning { --callout-ink: var(--note-yellow, #cb912f); --callout-wash: var(--note-yellow-wash, #fbf3db); }
-.callout-question { --callout-ink: var(--note-orange, #d9730d); --callout-wash: var(--note-orange-wash, #fbecdd); }
-.callout-caution, .callout-failure, .callout-danger, .callout-bug { --callout-ink: var(--note-red, #d44c47); --callout-wash: var(--note-red-wash, #fdebec); }
+.callout-note, .callout-abstract, .callout-info, .callout-todo { --callout-ink: var(--note-blue, #337ea9); --callout-wash: var(--note-blue-wash, #e5f2fc); }
+.callout-tip, .callout-success { --callout-ink: var(--note-green, #448361); --callout-wash: var(--note-green-wash, #e8f1ec); }
+.callout-important, .callout-example { --callout-ink: var(--note-purple, #9065b0); --callout-wash: var(--note-purple-wash, #f3ebf9); }
+.callout-warning { --callout-ink: var(--note-yellow, #cb912f); --callout-wash: var(--note-yellow-wash, #f9f3dc); }
+.callout-question { --callout-ink: var(--note-orange, #d9730d); --callout-wash: var(--note-orange-wash, #fbebde); }
+.callout-caution, .callout-failure, .callout-danger, .callout-bug { --callout-ink: var(--note-red, #cf5148); --callout-wash: var(--note-red-wash, #fce9e7); }
 .callout-icon { flex: none; width: 24px; font-size: 24px; line-height: 1.4; text-align: center; user-select: none; }
 .callout-body { flex: 1; min-width: 0; }
 .callout-body > :first-child { margin-top: 0; }

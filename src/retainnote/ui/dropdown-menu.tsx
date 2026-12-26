@@ -8,8 +8,9 @@ import { OpenContext, POP, useOpenState } from "@retainnote/ui/motion"
 
 /**
  * shadcn/ui's DropdownMenu (Radix), its menus springing in and out with motion (ui/motion.tsx). On design.css's scale: a
- * pop-up's corner (12) and shadow (its ring the edge, no border), 6px in, so its rows' corners (6) are concentric;
- * rows 32 high in the interface's size (13), the chosen one on the ink's fill (bg-accent).
+ * menu's corner (10) and shadow (its ring the edge, no border), 4px in, so its rows' corners (6) are concentric; rows 28
+ * high (44 under a finger), the chosen one on the ink's fill (bg-accent). One that destroys is red once it is the chosen
+ * one, as Notion's; at rest too where nothing hovers. (Rows, corners and paddings: shell.css.)
  */
 function DropdownMenu({
   open,
@@ -61,7 +62,7 @@ function DropdownMenuContent({
             data-slot="dropdown-menu-content"
             sideOffset={sideOffset}
             className={cn(
-              "z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-[8rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-lg bg-popover p-1.5 text-(length:--retainnote-fs-ui) text-popover-foreground shadow-(--retainnote-shadow-pop)",
+              "z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-[8rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-(--retainnote-radius-pop) bg-popover p-1 text-(length:--retainnote-fs-ui) text-popover-foreground shadow-(--retainnote-shadow-pop)",
               className
             )}
             {...props}
@@ -97,7 +98,7 @@ function DropdownMenuItem({
       data-inset={inset}
       data-variant={variant}
       className={cn(
-        "relative flex min-h-8 cursor-default items-center gap-2 rounded-sm px-2 py-1 text-(length:--retainnote-fs-ui) outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[inset]:pl-8 data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-destructive/10 data-[variant=destructive]:focus:text-destructive dark:data-[variant=destructive]:focus:bg-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground data-[variant=destructive]:*:[svg]:text-destructive!",
+        "relative flex min-h-7 cursor-default items-center gap-2 rounded-sm px-2 py-1 text-(length:--retainnote-fs-ui) outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[inset]:pl-8 data-[variant=destructive]:focus:text-destructive pointer-coarse:data-[variant=destructive]:text-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground data-[variant=destructive]:focus:*:[svg]:text-destructive! pointer-coarse:data-[variant=destructive]:*:[svg]:text-destructive!",
         className
       )}
       {...props}
@@ -115,7 +116,7 @@ function DropdownMenuCheckboxItem({
     <DropdownMenuPrimitive.CheckboxItem
       data-slot="dropdown-menu-checkbox-item"
       className={cn(
-        "relative flex min-h-8 cursor-default items-center gap-2 rounded-sm py-1 pr-2 pl-8 text-(length:--retainnote-fs-ui) outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "relative flex min-h-7 cursor-default items-center gap-2 rounded-sm py-1 pr-2 pl-8 text-(length:--retainnote-fs-ui) outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className
       )}
       checked={checked}
@@ -151,7 +152,7 @@ function DropdownMenuRadioItem({
     <DropdownMenuPrimitive.RadioItem
       data-slot="dropdown-menu-radio-item"
       className={cn(
-        "relative flex min-h-8 cursor-default items-center gap-2 rounded-sm py-1 pr-2 pl-8 text-(length:--retainnote-fs-ui) outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "relative flex min-h-7 cursor-default items-center gap-2 rounded-sm py-1 pr-2 pl-8 text-(length:--retainnote-fs-ui) outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className
       )}
       {...props}
@@ -193,7 +194,7 @@ function DropdownMenuSeparator({
   return (
     <DropdownMenuPrimitive.Separator
       data-slot="dropdown-menu-separator"
-      className={cn("-mx-1.5 my-1.5 h-px bg-border", className)}
+      className={cn("mx-2 my-1 h-px bg-border", className)}
       {...props}
     />
   )
@@ -242,7 +243,7 @@ function DropdownMenuSubTrigger({
       data-slot="dropdown-menu-sub-trigger"
       data-inset={inset}
       className={cn(
-        "flex min-h-8 cursor-default items-center gap-2 rounded-sm px-2 py-1 text-(length:--retainnote-fs-ui) outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-[inset]:pl-8 data-[state=open]:bg-accent data-[state=open]:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground",
+        "flex min-h-7 cursor-default items-center gap-2 rounded-sm px-2 py-1 text-(length:--retainnote-fs-ui) outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-[inset]:pl-8 data-[state=open]:bg-accent data-[state=open]:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground",
         className
       )}
       {...props}
@@ -268,7 +269,7 @@ function DropdownMenuSubContent({
             asChild
             data-slot="dropdown-menu-sub-content"
             className={cn(
-              "z-50 min-w-[8rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-hidden rounded-lg bg-popover p-1.5 text-(length:--retainnote-fs-ui) text-popover-foreground shadow-(--retainnote-shadow-pop)",
+              "z-50 min-w-[8rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-hidden rounded-(--retainnote-radius-pop) bg-popover p-1 text-(length:--retainnote-fs-ui) text-popover-foreground shadow-(--retainnote-shadow-pop)",
               className
             )}
             {...props}

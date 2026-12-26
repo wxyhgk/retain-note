@@ -59,7 +59,7 @@ test('appearance previews keep both palettes, arrow keys change a choice, disabl
 	await page.screenshot({ path: info.outputPath('settings-choices.png') });
 });
 
-test('database actions and checks share the foreground and support a live palette change', async ({ page }, info) => {
+test('database actions and checks keep their blues and support a live palette change', async ({ page }, info) => {
 	const db = 'palette-database';
 	const item = 'palette-row';
 	try {
@@ -74,10 +74,10 @@ test('database actions and checks share the foreground and support a live palett
 		for (const colorScheme of ['light', 'dark'] as const) {
 			await page.emulateMedia({ colorScheme });
 			await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
-			const fill = colorScheme === 'light' ? 'rgb(47, 46, 43)' : 'rgb(233, 233, 231)';
+			const fill = colorScheme === 'light' ? 'rgb(40, 118, 204)' : 'rgb(39, 106, 180)';
 			await expect(add).toHaveCSS('background-color', fill);
-			await expect(check).toHaveCSS('background-color', fill);
-			await expect(check).toHaveCSS('color', colorScheme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(25, 25, 25)');
+			await expect(check).toHaveCSS('background-color', colorScheme === 'light' ? 'rgb(35, 131, 226)' : 'rgb(39, 131, 222)');
+			await expect(check).toHaveCSS('color', 'rgb(255, 255, 255)');
 			await page.screenshot({ path: info.outputPath('database-' + colorScheme + '.png') });
 		}
 	} finally {

@@ -8,7 +8,7 @@ import remarkInlineMarks from '@blog/markdown/plugins/remark-inline-marks.mjs';
 import { colorIn, isColorName } from '@blog/markdown/plugins/note-colors.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { keyHint } from './key-hint.ts';
-import { colorToolbarItem } from './color-marks.ts';
+import { applyLastColor, colorToolbarItem, rememberColor } from './color-marks.ts';
 
 /**
  * Highlight, underline, superscript, subscript and keys (SiYuan's and Notion's), each a mark
@@ -119,7 +119,8 @@ const keys = $prose((ctx) =>
 		Object.fromEntries(
 			INLINE_MARKS.filter((mark) => mark.shortcut).map((mark) => [
 				mark.shortcut!,
-				(state, dispatch) => {
+				// 高亮's: the colour last used, as Notion's (color-marks.ts).
+				mark.name === 'highlight' ? applyLastColor : (state, dispatch) => {
 					const type = state.schema.marks[mark.name];
 					return type ? toggleMark(type)(state, dispatch) : false;
 				},
@@ -154,6 +155,7 @@ export function buildToolbarMarks(builder: ToolbarBuilder): void {
 				const view = ctx.get(editorViewCtx);
 				const type = markType(ctx, mark.name);
 				if (type) toggleMark(type)(view.state, view.dispatch);
+				if (mark.name === 'highlight') rememberColor('highlight', '');
 				view.focus();
 			},
 		});

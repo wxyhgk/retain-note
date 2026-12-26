@@ -7,6 +7,7 @@ import { EditorState, TextSelection } from 'prosemirror-state';
 import {
 	applyBlockEdit,
 	blockActionItems,
+	turnKey,
 	blockKind,
 	headingEnter,
 	keyHint,
@@ -190,6 +191,9 @@ test('the menu moves a block and tells each action’s key', () => {
 		items.filter((item) => item.section === '操作').map((item) => [item.label, item.shortcut]),
 		[['创建副本', 'Mod-d'], ['上移', 'Mod-Shift-ArrowUp'], ['下移', 'Mod-Shift-ArrowDown'], ['删除', 'Backspace']],
 	);
+	assert.deepEqual(items.filter((item) => item.section === '转换成').map((item) => item.shortcut?.at(-1)), ['0', '1', '2', '3', '5', '6', '4', undefined, '8', undefined, '7']);
+	assert.equal(keyHint(turnKey('h1', true)!, true), '⌥⌘1');
+	assert.equal(keyHint(turnKey('h1', false)!, false), 'Ctrl+Shift+1');
 	assert.equal(keyHint('Mod-Shift-ArrowUp', true), '⇧⌘↑');
 	assert.equal(keyHint('Mod-d', true), '⌘D');
 	assert.equal(keyHint('Backspace', true), '⌫');

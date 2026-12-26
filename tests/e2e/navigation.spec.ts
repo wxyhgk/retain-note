@@ -1,8 +1,8 @@
-import { readFileSync, rmSync } from 'node:fs';
+import { readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
-import { blogHasArticle, fixtureHas, openRetainNote, removeArticle, resetFixture, slug, workspaceMenu, writeArticle, writeFixtureFile } from './retainnote.ts';
+import { blogHasArticle, fixtureHas, openRetainNote, removeArticle, resetFixture, savedMarkdown, slug, workspaceMenu, writeArticle, writeFixtureFile } from './retainnote.ts';
 
 // Getting about as in Notion: ⌘K finds titles and text, ⋯ on a row, the trash.
 
@@ -87,7 +87,89 @@ test('a row’s ⋯ opens what can be done to it', async ({ page }) => {
 	await page.keyboard.press('Escape');
 });
 
-test('the trash lists deleted files and articles, puts them back, or deletes them for good', async ({ page }) => {
+/** The page's ⋯ opened, and one of its lines taken. */
+async function fromPageMenu(page: Page, name: string): Promise<void> {
+	await page.locator('#page-menu').click();
+	await page.getByRole('menuitem', { name, exact: true }).click();
+}
+
+test('the page’s ⋯ in Notion’s order: the page itself first, then how it looks, the AI, in and out, the blog, its versions with when it was edited', async ({ page }) => {
+	await openRetainNote(page);
+	await page.locator('#page-menu').click();
+	const lines = await page.getByRole('menuitem').allTextContents();
+	expect(lines.slice(0, 9)).toEqual(['复制页面内容', '复制一份', '移到…', '加入常用', '移到回收站', '全宽', '标题编号', '中英文之间加空格', '问这篇']);
+	// Nothing it had before is gone.
+	for (const line of ['导入 Markdown 到这页下面…', '从 Notion 导入到这页下面…', '剪藏网页到这页下面…', '导出 Markdown', '发送到 Notion', '存为模板…', '发布到博客…', '复制博客链接']) expect(lines).toContain(line);
+	expect(lines.some((line) => /^在 ?(Finder|文件管理器) ?中显示$/u.test(line))).toBe(true);
+	expect(lines.at(-1)).toMatch(/^历史版本…(刚刚|.+前|昨天|前天)$/u);
+});
+
+test('⋯ › 复制页面内容 saves what was just typed, then copies the page’s Markdown; refused, or not saved, it says so', async ({ page }) => {
+	await page.addInitScript(() => {
+		const holder = window as unknown as { taken: string[]; refuse: boolean };
+		holder.taken = [];
+		holder.refuse = false;
+		Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text: string) => {
+			if (holder.refuse) throw new DOMException('refused', 'NotAllowedError');
+			holder.taken.push(text);
+		} } });
+		// The other way to the clipboard (an event), refused with it.
+		const command = document.execCommand.bind(document);
+		document.execCommand = (name, ...rest) => (name === 'copy' && holder.refuse ? false : command(name, ...rest));
+	});
+	await openRetainNote(page);
+	const taken = () => page.evaluate(() => (window as unknown as { taken: string[] }).taken);
+	const last = page.locator('#crepe-editor .milkdown .ProseMirror p', { hasText: '结尾段落' });
+	await last.click();
+	await page.keyboard.press('End');
+	await page.keyboard.type('刚打的字');
+	await fromPageMenu(page, '复制页面内容');
+	await expect(page.getByText('已复制页面内容', { exact: true })).toBeVisible();
+	const [text] = await taken();
+	expect(text).toContain('刚打的字');
+	// The body as it is in the file, without the properties before it.
+	expect(savedMarkdown()).toContain('刚打的字');
+	expect(savedMarkdown().endsWith(text!)).toBe(true);
+	expect(text).not.toMatch(/^---\n/u);
+	expect(text).not.toContain('pubDate');
+
+	await page.evaluate(() => ((window as unknown as { refuse: boolean }).refuse = true));
+	await fromPageMenu(page, '复制页面内容');
+	await expect(page.getByText('浏览器不允许写入剪贴板', { exact: true })).toBeVisible();
+	await page.evaluate(() => ((window as unknown as { refuse: boolean }).refuse = false));
+
+	// Not saved: not copied, so that what is pasted is never older than what is seen.
+	await page.route(`**/api/retainnote/articles/${slug}`, (route) => (route.request().method() === 'GET' ? route.continue() : route.fulfill({ status: 500, json: { error: '磁盘满了' } })));
+	await last.click();
+	await page.keyboard.type('又一句');
+	await fromPageMenu(page, '复制页面内容');
+	await expect(page.getByText('这页还没能保存，没有复制', { exact: true })).toBeVisible();
+	expect(await taken()).toHaveLength(1);
+});
+
+test('⋯ › 移到… asks where as the tree does, and moves the page there', async ({ page }) => {
+	writeArticle('nav-other', '---\ntitle: 另一页\npubDate: 2026-10-01\ndraft: true\n---\n\n另一页的正文。\n');
+	try {
+		await openRetainNote(page);
+		await fromPageMenu(page, '移到…');
+		// Given up: where it was.
+		await expect(page.locator('#quick-find-input')).toBeFocused();
+		await page.keyboard.press('Escape');
+		await expect(page.locator('#quick-find-dialog')).toBeHidden();
+		expect(savedMarkdown()).not.toMatch(/^parent:/mu);
+		await fromPageMenu(page, '移到…');
+		await page.locator('#quick-find-input').fill('另一页');
+		await expect(page.locator('#quick-find-dialog .quick-find-item').first()).toContainText('另一页');
+		await page.keyboard.press('Enter');
+		await expect.poll(savedMarkdown).toMatch(/^parent: "?nav-other"?$/mu);
+		await expect(page.locator(`#article-list .page-item[data-slug="${slug}"]`)).toHaveCSS('--depth', '1');
+		await expect(page.locator('.page-breadcrumb .page-path-link')).toContainText('另一页');
+	} finally {
+		removeArticle('nav-other');
+	}
+});
+
+test('the trash lists deleted files and articles, puts them back, or deletes them for good', async ({ page }, info) => {
 	rmSync(join(process.env.RETAINNOTE_BLOG_DIR!, '.retainnote-trash'), { recursive: true, force: true });
 	writeFixtureFile('img/plot.png', PLOT);
 	await openRetainNote(page);
@@ -110,7 +192,28 @@ test('the trash lists deleted files and articles, puts them back, or deletes the
 	await items.filter({ hasText: 'img/plot.png' }).getByRole('button', { name: '恢复' }).click();
 	await expect(page.locator('#trash-status')).toHaveText(`已恢复 ${slug}/img/plot.png`);
 	expect(fixtureHas('img/plot.png')).toBe(true);
-	await items.filter({ hasText: '（副本）' }).getByRole('button', { name: '彻底删除' }).click();
+	// Found by its name; nothing of that name says so.
+	const search = page.locator('#trash-search');
+	await expect(search).toBeFocused();
+	await search.fill('没有这样的字');
+	await expect(page.locator('#trash-list .trash-empty')).toContainText('没有找到');
+	await search.fill('副本');
+	await expect(items).toHaveCount(1);
+	// Asked in a box over the list: the keys on 取消, Esc closes the box alone.
+	const forGood = items.getByRole('button', { name: '彻底删除' });
+	await forGood.click();
+	const box = page.locator('#trash-purge');
+	await expect(box).toContainText('删除后不能再恢复');
+	await expect(box.getByRole('button', { name: '取消' })).toBeFocused();
+	await page.screenshot({ path: info.outputPath('trash.png') });
+	await page.keyboard.press('Escape');
+	await expect(box).toHaveCount(0);
+	await expect(items).toHaveCount(1);
+	expect(readdirSync(join(process.env.RETAINNOTE_BLOG_DIR!, '.retainnote-trash', 'articles'))).toHaveLength(1);
+	await forGood.click();
+	await box.getByRole('button', { name: '彻底删除' }).click();
+	await expect(page.locator('#trash-status')).toContainText('已彻底删除');
+	await search.fill('');
 	await expect(page.locator('#trash-list .trash-empty')).toBeVisible();
 	expect(blogHasArticle(COPY)).toBe(false);
 });

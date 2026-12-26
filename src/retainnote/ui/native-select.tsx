@@ -16,8 +16,8 @@ function NativeSelect({
         data-slot="native-select"
         data-size={size}
         className={cn(
-          "peer h-8 w-full min-w-0 appearance-none rounded-md border border-input bg-transparent px-2.5 py-1 pr-8 text-(length:--retainnote-fs-ui) transition-[color,background-color,border-color,box-shadow] duration-(--retainnote-dur-fast) ease-(--retainnote-ease) outline-none placeholder:text-muted-foreground hover:bg-(--retainnote-hover) disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 data-[size=sm]:h-7 dark:bg-(--retainnote-hover) dark:hover:bg-(--retainnote-selected)",
-          "focus-visible:border-ring/70 focus-visible:ring-[3px] focus-visible:ring-ring/15",
+          "peer h-8 w-full min-w-0 appearance-none rounded-sm border border-input bg-transparent px-2.5 py-1 pr-8 text-(length:--retainnote-fs-body) transition-[color,background-color,border-color,box-shadow] duration-(--retainnote-dur-fast) ease-(--retainnote-ease) outline-none placeholder:text-muted-foreground hover:bg-(--retainnote-hover) disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 data-[size=sm]:h-7 dark:bg-(--retainnote-hover) dark:hover:bg-(--retainnote-selected)",
+          "focus-visible:border-transparent focus-visible:shadow-[inset_0_0_0_1px_var(--retainnote-focus),0_0_0_1px_var(--retainnote-focus)]",
           "aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40",
           className
         )}

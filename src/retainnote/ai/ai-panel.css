@@ -1511,7 +1511,7 @@ button.activity-capsule-failed:hover { text-decoration: underline; }
 .ai-fold-count { font-variant-numeric: tabular-nums; }
 /* The bar: a segmented control; its thumb moved by the position (its CSS var), a slide at rest, none while dragged. */
 .ai-fold-bar { position: relative; display: grid; flex: none; grid-template-columns: repeat(5, var(--retainnote-sp-24)); padding: var(--retainnote-sp-2); border-radius: var(--retainnote-radius-pill); background: var(--retainnote-fill); box-shadow: inset 0 1px var(--retainnote-sp-2) var(--retainnote-hover); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
-.ai-fold-bar:focus-visible { outline: var(--retainnote-sp-2) solid var(--retainnote-select); outline-offset: 1px; }
+.ai-fold-bar:focus-visible { outline: var(--retainnote-sp-2) solid var(--retainnote-select-edge); outline-offset: 1px; }
 .ai-fold-bar.is-moving { cursor: grabbing; }
 .ai-fold-thumb { position: absolute; top: var(--retainnote-sp-2); bottom: var(--retainnote-sp-2); left: var(--retainnote-sp-2); width: var(--retainnote-sp-24); border-radius: var(--retainnote-radius-pill); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-sm); pointer-events: none; transform: translateX(calc((var(--fold-pos, 1) - 1) * var(--retainnote-sp-24))); transition: transform var(--retainnote-dur) var(--retainnote-ease); will-change: transform; }
 .ai-fold-bar.is-moving .ai-fold-thumb { transition: none; scale: 0.96; }

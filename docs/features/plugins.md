@@ -268,9 +268,9 @@
 - **测试**：`tests/e2e/database-block.spec.ts`；`src/retainnote/server/articles/databases.test.mjs`
 
 ### 列：八种类型
-- **怎么用**：表头最右边的 `+` 加一列：文字、数字、单选、多选、日期、勾选、网址、AI（见下面「AI 列」）；点列名可以改名、换类型、筛选、排序、隐藏、插入、删除，单选/多选的选项能改名、删除（每一行跟着改）。拖右边缘改列宽，「换行显示」让长内容显示全。
-- **代码**：`packages/database/config.ts`（`COLUMN_TYPES`、`coerceValue`）、`src/retainnote/editor/database/DatabaseTable.tsx`、`src/retainnote/editor/database/database-parts.tsx`
-- **测试**：`tests/e2e/database-block.spec.ts`；`packages/database/test/config.test.ts`
+- **怎么用**：表头最右边的 `+` 加一列：文字、数字、单选、多选、日期、勾选、网址、AI（见下面「AI 列」）；点列名可以改名、换类型、筛选、排序、隐藏、插入、删除，列菜单里还有「按它分组」（单选、勾选）和「计算」。单选/多选的选项各有颜色（按选项的名字定，到处一样，不存进文件），能改名、删除（每一行跟着改），拖 ⋮⋮ 排顺序。拖右边缘改列宽（最窄 100，勾选列、按住 ⌥ 时 60），「换行显示」让长内容显示全。
+- **代码**：`packages/database/config.ts`（`COLUMN_TYPES`、`coerceValue`）、`src/retainnote/editor/database/DatabaseTable.tsx`、`src/retainnote/editor/database/database-parts.tsx`（颜色：`toneOf`）
+- **测试**：`tests/e2e/database-block.spec.ts`、`tests/e2e/database-notion.spec.ts`；`packages/database/test/config.test.ts`
 
 ### 表格当电子表格用
 - **怎么用**：点格子选中，方向键、Tab 移动，回车或直接打字改，勾选按空格，⌫ 清空；⌘C 复制成表格文字（贴进 Excel 一格一格），⌘V 把 Excel 复制来的一块填进去，多的行自动新建、没有的选项自动加上。
@@ -278,24 +278,24 @@
 - **测试**：`tests/e2e/database-block.spec.ts`；`packages/database/test/clipboard.test.ts`
 
 ### 筛选、排序、搜索、分组、底部计算
-- **怎么用**：右上角按钮筛选（按列的类型：含、=、早于、是其中之一……）、排序（可以好几条）、搜索，用着的显示成小标签；⋯ 的「分组…」按单选或勾选列分组、可折叠；每列底下选一种计算（计数、求和、平均、最早……），按筛选后的行算。
+- **怎么用**：右上角按钮筛选（按列的类型：含、=、早于、是其中之一……）、排序（可以好几条，拖 ⋮⋮ 换先后）、搜索，用着的显示成蓝色小标签；筛选着新建一行，会带上筛选要的值（选项、勾选、「是」什么）；视图设置的「分组」按单选或勾选列分组、可折叠；每列底下选一种计算（计数、求和、平均、最早……），按筛选后的行算。
 - **代码**：`src/retainnote/editor/database/database-filters.tsx`、`packages/database/config.ts`（`filterOps`、`calculate`）
 - **测试**：`tests/e2e/database-block.spec.ts`；`packages/database/test/config.test.ts`
 
 ### 行：拖动排序、多选批量改、删除
-- **怎么用**：行左边的 ⋮⋮ 拖动排顺序，点它打开或删除；行左边的小方框选几行（⇧ 选一串），一起设成一个值或一起删除。
-- **代码**：`src/retainnote/editor/database/DatabaseTable.tsx`、`src/retainnote/editor/database/DatabaseView.tsx`
-- **测试**：`tests/e2e/database-block.spec.ts`
+- **怎么用**：行左边的 ⋮⋮ 拖动排顺序；点它，或右键这一行：在侧边预览、整页、新标签页打开，在上面、下面插入一行，删除。行左边的小方框选几行（⇧ 选一串），表头上浮出操作条：「编辑属性」给这几行一起改（多选是加上或去掉一个，文字、数字、日期直接写），复制，删除。
+- **代码**：`src/retainnote/editor/database/DatabaseTable.tsx`（`RowMenu`）、`src/retainnote/editor/database/DatabaseChosen.tsx`、`src/retainnote/editor/database/DatabaseView.tsx`（`askedFor`）
+- **测试**：`tests/e2e/database-block.spec.ts`、`tests/e2e/database-notion.spec.ts`
 
 ### 视图：表格、看板、画廊
-- **怎么用**：表头上面一排标签，一个数据库可以有好几个视图（各自的布局、筛选、排序、隐藏的列），能改名、复制、删除。看板按单选或勾选列分成几列，卡片拖到另一列就改了值；画廊每行一张卡片，图取自页面里的图或某个网址列，卡片大小可选。
-- **代码**：`src/retainnote/editor/database/DatabaseView.tsx`、`src/retainnote/editor/database/DatabaseBoard.tsx`、`src/retainnote/editor/database/DatabaseGallery.tsx`、`packages/database/config.ts`（`cover`、`cardSize`）
-- **测试**：`tests/e2e/database-block.spec.ts`
+- **怎么用**：表头上面一排标签，一个数据库可以有好几个视图（各自的布局、筛选、排序、隐藏的列），拖着排顺序，右键（或再点一下开着的）改名、换布局、复制、删除。右上角的滑杆图标是「视图设置」：布局（全部换行、打开方式、画廊的图和卡片大小）、显示的属性（眼睛显示或隐藏，拖 ⋮⋮ 排顺序）、筛选、排序、分组、新页面用的模板，每项一页，↑↓ 能走。看板按单选或勾选列分成几列，列的底色跟着选项的颜色，卡片拖到另一列就改了值，拖列头排列的顺序；画廊每行一张卡片，图取自页面里的图或某个网址列，卡片大小可选。
+- **代码**：`src/retainnote/editor/database/DatabaseView.tsx`、`src/retainnote/editor/database/DatabaseSettings.tsx`、`src/retainnote/editor/database/DatabaseBoard.tsx`、`src/retainnote/editor/database/DatabaseGallery.tsx`、`packages/database/config.ts`（`cover`、`cardSize`）
+- **测试**：`tests/e2e/database-block.spec.ts`、`tests/e2e/database-notion.spec.ts`
 
 ### 打开一行：侧边预览和整页
-- **怎么用**：点行上的「打开」或看板/画廊的卡片，这一行从右边滑出（也可以改成居中、整页或新标签）：改标题和各列的值，下面直接写正文（公式、图片都能用），↑↓ 换行；整页打开时，标题下面列出数据库的各列，在那里改也一样。
-- **代码**：`src/retainnote/editor/database/DatabasePeek.tsx`、`src/retainnote/pages/header/RowProperties.tsx`
-- **测试**：`tests/e2e/database-block.spec.ts`
+- **怎么用**：点行上的「打开」或看板/画廊的卡片，这一行从右边滑出（也可以改成居中、整页或新标签）：改标题和各列的值，点属性名出它的菜单（改名、换类型……），「添加属性」加一列，视图里隐藏的属性点开也能看，下面直接写正文（公式、图片都能用），↑↓ 换行；占窗口的一半，拖它的左边缘（或在上面按 ← →）改宽窄，这台电脑上记着，双击恢复；窄屏时占满整个窗口；整页打开时，标题下面列出数据库的各列，在那里改也一样。
+- **代码**：`src/retainnote/editor/database/DatabasePeek.tsx`、`src/retainnote/editor/database/PeekEdge.tsx`（宽窄）、`src/retainnote/pages/header/RowProperties.tsx`
+- **测试**：`tests/e2e/database-block.spec.ts`、`tests/e2e/database-notion.spec.ts`
 
 ### 把页面拖进数据库
 - **怎么用**：正文里一行页面链接按住把手拖到表格或看板上，或从页面树拖页面上来（⌘ 点选几篇一起拖），松手处成了新行，那行链接去掉（⌘Z 能找回）。

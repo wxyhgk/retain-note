@@ -355,7 +355,7 @@ test.describe('with a mouse on a computer', () => {
 		const box = (await target.boundingBox())!;
 		await tab.mouse.move(box.x + 20, box.y + box.height / 2);
 		await expect(tab.locator('.milkdown-block-handle')).toHaveAttribute('data-show', 'true');
-		expect((await grip(tab).boundingBox())!.width).toBe(24);
+		expect((await grip(tab).boundingBox())!.width).toBe(18);
 		await expect(tab.locator('.sidebar-shade')).toBeHidden();
 		await expect(tab.locator('head link[rel="manifest"]')).toHaveAttribute('href', '/retainnote.webmanifest');
 	});

@@ -59,7 +59,6 @@ html:root {
 	--retainnote-flash-long: 2.4s;
 	--retainnote-flash-short: 900ms;
 
-	--retainnote-inline-code: #af334b;
 	--retainnote-ansi-magenta: #9d34a0;
 	--retainnote-ansi-cyan: #0f7b8a;
 	--retainnote-math-tip: #1c1c1c;
@@ -148,6 +147,8 @@ html:root {
 	--retainnote-radius-sm: 6px;
 	--retainnote-radius-md: 8px;
 	--retainnote-radius-lg: 12px;
+	/* A menu's and a pop-over's: round its rows' (6) and the 4px they are set in. */
+	--retainnote-radius-pop: 10px;
 	--retainnote-radius-xl: 16px;
 	--retainnote-radius-pill: 999px;
 	/*
@@ -187,8 +188,8 @@ html:root {
 	--retainnote-h-sm: 28px;
 	--retainnote-h-md: 32px;
 	/* Shared by the React menus, editor menus and side previews. */
-	--retainnote-menu-row: var(--retainnote-h-md);
-	--retainnote-menu-inset: var(--retainnote-sp-6);
+	--retainnote-menu-row: var(--retainnote-h-sm);
+	--retainnote-menu-inset: var(--retainnote-sp-4);
 	--retainnote-menu-text: var(--retainnote-fs-body);
 	--retainnote-shade: rgba(28, 26, 23, 0.24);
 	/* Spacing and sizes for the hand-written CSS (ai-panel.css, panel/composer.css, ai-prose.css, sidebar-hosts.css): every
@@ -266,6 +267,16 @@ html:root {
 	--retainnote-series-7: #6a4ce2;
 	--retainnote-series-8: #ec4647;
 	--retainnote-series-other: #a3a29e;
+	/* A database choice's own colour, Notion's: its chip, the words on it, the board list of it, the line round that list's cards. */
+	--retainnote-tone-gray: #e6e5e3; --retainnote-tone-gray-ink: #494846; --retainnote-tone-gray-lane: #f9f8f7; --retainnote-tone-gray-edge: #f0efed;
+	--retainnote-tone-blue: #cee3f7; --retainnote-tone-blue-ink: #264a72; --retainnote-tone-blue-lane: #f3f9fd; --retainnote-tone-blue-edge: #e5f2fc;
+	--retainnote-tone-orange: #f3ddcb; --retainnote-tone-orange-ink: #6a4222; --retainnote-tone-orange-lane: #fcf7f4; --retainnote-tone-orange-edge: #fbebde;
+	--retainnote-tone-brown: #ebdfd7; --retainnote-tone-brown-ink: #584437; --retainnote-tone-brown-lane: #faf8f6; --retainnote-tone-brown-edge: #f5ede9;
+	--retainnote-tone-yellow: #f2e3b7; --retainnote-tone-yellow-ink: #655121; --retainnote-tone-yellow-lane: #fcfaef; --retainnote-tone-yellow-edge: #f9f3dc;
+	--retainnote-tone-pink: #f4d8e4; --retainnote-tone-pink-ink: #68354e; --retainnote-tone-pink-lane: #fcf7f9; --retainnote-tone-pink-edge: #fae9f1;
+	--retainnote-tone-green: #d7e6dd; --retainnote-tone-green-ink: #2a533c; --retainnote-tone-green-lane: #f6f9f7; --retainnote-tone-green-edge: #e8f1ec;
+	--retainnote-tone-purple: #e8dbf2; --retainnote-tone-purple-ink: #553b69; --retainnote-tone-purple-lane: #faf7fc; --retainnote-tone-purple-edge: #f3ebf9;
+	--retainnote-tone-red: #f7d9d5; --retainnote-tone-red-ink: #6d3531; --retainnote-tone-red-lane: #fdf6f6; --retainnote-tone-red-edge: #fce9e7;
 	/* Magnitude (a day of the year's heatmap): one hue, light to dark, nothing the page's own fill. */
 	--retainnote-heat-1: #b6d5f8;
 	--retainnote-heat-2: #6aabf1;
@@ -274,7 +285,6 @@ html:root {
 }
 
 html:root[data-theme='dark'] {
-	--retainnote-inline-code: #ff9090;
 	--retainnote-ansi-magenta: #d684d6;
 	--retainnote-ansi-cyan: #5ac4ce;
 	--retainnote-math-tip: #f3f3f3;
@@ -323,16 +333,18 @@ html:root[data-theme='dark'] {
 	--retainnote-hairline: rgba(255, 255, 255, 0.094);
 	--retainnote-line-strong: rgba(255, 255, 255, 0.16);
 	--retainnote-card: rgba(255, 255, 255, 0.03);
-	--retainnote-select: rgba(55, 148, 255, 0.24);
+	/* The same blue and strength as in the light: chosen blocks stand out as much there, and words on them read better. */
+	--retainnote-select: rgba(35, 131, 226, 0.14);
 	--retainnote-select-edge: rgba(55, 148, 255, 0.55);
-	--retainnote-text-select: rgba(55, 148, 255, 0.35);
+	--retainnote-text-select: rgba(35, 131, 226, 0.28);
 	--retainnote-sidebar: var(--retainnote-nav-dark);
-	--retainnote-task-check: #529cca;
+	--retainnote-task-check: #2783de;
 	--retainnote-database-action: #276ab4;
 
-	--retainnote-shadow-sm: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 1px 3px rgba(0, 0, 0, 0.35);
-	--retainnote-shadow-pop: 0 0 0 1px rgba(255, 255, 255, 0.094), 0 3px 6px rgba(0, 0, 0, 0.2), 0 9px 24px rgba(0, 0, 0, 0.4);
-	--retainnote-shadow-modal: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 16px 40px -8px rgba(0, 0, 0, 0.5), 0 32px 80px -12px rgba(0, 0, 0, 0.6);
+	/* In the dark the ring tells what is raised; the fall under it is faint. */
+	--retainnote-shadow-sm: 0 0 0 1px rgb(56, 56, 54), 0 2px 4px rgba(25, 25, 25, 0.079);
+	--retainnote-shadow-pop: 0 0 0 1px rgb(56, 56, 54), 0 14px 28px -6px rgba(25, 25, 25, 0.2), 0 2px 4px -1px rgba(25, 25, 25, 0.119);
+	--retainnote-shadow-modal: 0 0 0 1px rgb(56, 56, 54), 0 16px 40px -8px rgba(0, 0, 0, 0.5), 0 32px 80px -12px rgba(0, 0, 0, 0.6);
 
 	--retainnote-series-1: #338ced;
 	--retainnote-series-2: #e76624;
@@ -343,6 +355,15 @@ html:root[data-theme='dark'] {
 	--retainnote-series-7: #9887ef;
 	--retainnote-series-8: #eb6263;
 	--retainnote-series-other: #6b6b6b;
+	--retainnote-tone-gray: #5f5e59; --retainnote-tone-gray-ink: #f0efed; --retainnote-tone-gray-lane: #202020; --retainnote-tone-gray-edge: #2c2c2b;
+	--retainnote-tone-blue: #355f8b; --retainnote-tone-blue-ink: #e5f2fc; --retainnote-tone-blue-lane: #1a2027; --retainnote-tone-blue-edge: #213041;
+	--retainnote-tone-orange: #88522f; --retainnote-tone-orange-ink: #fbebde; --retainnote-tone-orange-lane: #231e1b; --retainnote-tone-orange-edge: #3d2a1d;
+	--retainnote-tone-brown: #6d5340; --retainnote-tone-brown-ink: #f5ede9; --retainnote-tone-brown-lane: #25201d; --retainnote-tone-brown-edge: #382d26;
+	--retainnote-tone-yellow: #836426; --retainnote-tone-yellow-ink: #f9f3dc; --retainnote-tone-yellow-lane: #23221a; --retainnote-tone-yellow-edge: #373325;
+	--retainnote-tone-pink: #7b4760; --retainnote-tone-pink-ink: #fae9f1; --retainnote-tone-pink-lane: #261c20; --retainnote-tone-pink-edge: #3f2631;
+	--retainnote-tone-green: #37674c; --retainnote-tone-green-ink: #e8f1ec; --retainnote-tone-green-lane: #1b211d; --retainnote-tone-green-edge: #24342b;
+	--retainnote-tone-purple: #674d7b; --retainnote-tone-purple-ink: #f3ebf9; --retainnote-tone-purple-lane: #221d25; --retainnote-tone-purple-edge: #36293f;
+	--retainnote-tone-red: #924943; --retainnote-tone-red-ink: #fce9e7; --retainnote-tone-red-lane: #241d1d; --retainnote-tone-red-edge: #412725;
 	/* Dark to light here: the least sinks into the page. */
 	--retainnote-heat-1: #0f4a96;
 	--retainnote-heat-2: #1b64be;

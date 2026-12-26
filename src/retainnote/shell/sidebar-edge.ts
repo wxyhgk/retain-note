@@ -25,7 +25,8 @@ export function toggleSidebar(): void {
 
 /**
  * The left column's edge: dragged wider or narrower (kept in this browser, double-click back to as it was), and,
- * folded, slid out over the page while the pointer is at the window's left edge or over it, gone again once it leaves.
+ * folded, slid out over the page while the pointer is at the window's left edge, on the bar's button (as Notion's) or
+ * over it, gone again once it leaves.
  * The column is folded and unfolded by the bar's button or ⌘\ (`toggleSidebar`).
  */
 export function sidebarEdge(root: HTMLElement): void {
@@ -113,6 +114,8 @@ export function sidebarEdge(root: HTMLElement): void {
 	// where it is drawn as it slides (a pointer quicker than the slide would be off it, and it would go away again).
 	let peek: 'off' | 'on' | 'out' = 'off';
 	let armed = true;
+	/** How far right the pointer must have been for it to slide out again. */
+	let clear = 0;
 	let timer = 0;
 	// Opacity and pointer-events alone leave an invisible chain of tab stops.
 	const syncFocus = () => {
@@ -138,8 +141,12 @@ export function sidebarEdge(root: HTMLElement): void {
 	};
 	disarm = () => {
 		armed = false;
+		// Folded with the button, the pointer still on it: not till it is off the column's width, a slip off the button and
+		// back would have it out again.
+		clear = root.querySelector('#toggle-sidebar:hover') ? sidebar.offsetLeft + sidebar.offsetWidth : 0;
 		window.clearTimeout(timer);
-		show('off');
+		// About to be unfolded where it is: put away by the change itself (below), so that it is not seen to go and come back.
+		if (!(peek === 'on' && shellState.get().sidebarCollapsed)) show('off');
 	};
 	/** What keeps it out though the pointer has left it: a menu it opened, a name being typed in it. */
 	const held = () => {
@@ -148,18 +155,20 @@ export function sidebarEdge(root: HTMLElement): void {
 	};
 	/** Whether a point is where the column lies when out (its box, not moved by the slide's transform). */
 	const onColumn = (x: number, y: number) => x >= sidebar.offsetLeft && x < sidebar.offsetLeft + sidebar.offsetWidth && y >= sidebar.offsetTop && y < sidebar.offsetTop + sidebar.offsetHeight;
+	/** Between the bar's button and the column under it, on the way from one to the other. */
+	const onTheWay = (x: number, y: number) => y < sidebar.offsetTop && x < sidebar.offsetLeft + sidebar.offsetWidth;
 	window.addEventListener('mousemove', (event) => {
 		if (!shellState.get().sidebarCollapsed || narrow.matches) return;
-		const over = zone.matches(':hover') || (peek === 'on' && onColumn(event.clientX, event.clientY));
+		const onButton = root.querySelector('#toggle-sidebar:hover') !== null;
+		const over = onButton || zone.matches(':hover') || (peek === 'on' && (onColumn(event.clientX, event.clientY) || onTheWay(event.clientX, event.clientY)));
 		if (!over) {
-			armed = true;
+			armed ||= event.clientX >= clear;
 			if (!held()) slideOut();
 			return;
 		}
-		if (armed && peek !== 'on') {
-			window.clearTimeout(timer);
-			show('on');
-		}
+		if (!armed || peek === 'on') return;
+		window.clearTimeout(timer);
+		show('on');
 	});
 	// Out of the window: away.
 	document.documentElement.addEventListener('mouseleave', () => !held() && slideOut());

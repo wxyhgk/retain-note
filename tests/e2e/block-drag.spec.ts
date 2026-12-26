@@ -85,7 +85,8 @@ test('in columns, the way from a block on the right to its handle keeps the hand
 	await page.mouse.move(r.x + 20, r.y + r.height / 2);
 	await expect.poll(async () => Math.abs((await handle.boundingBox())!.x + (await handle.boundingBox())!.width - r.x)).toBeLessThan(12);
 	const there = (await handle.boundingBox())!;
-	for (let x = r.x; x >= there.x + there.width / 2; x -= 4) {
+	const grip = (await handle.locator('.operation-item').last().boundingBox())!;
+	for (let x = r.x; x >= grip.x + grip.width / 2; x -= 4) {
 		await page.mouse.move(x, r.y + r.height / 2);
 		await page.waitForTimeout(16);
 	}

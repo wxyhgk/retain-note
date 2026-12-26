@@ -117,7 +117,7 @@ export function AiColumnSettings({ column, database, draft, commitName }: { colu
  * An AI column's cell (not being typed in): its words; while the AI fills it, a turning mark over a shimmer; failed,
  * why (red; its words kept if it had some); on hover, ↻ to have it filled again. Clicked, typed in as a text cell.
  */
-export function AiCell({ row, column, database }: { row: Row; column: Column; database: Database }) {
+export function AiCell({ row, column, database, edit }: { row: Row; column: Column; database: Database; edit(): void }) {
 	const value = row.props[column.name];
 	const cell = database.aiCell(row.slug, column.name);
 	const busy = cell?.state === 'queued' || cell?.state === 'running';
@@ -130,7 +130,7 @@ export function AiCell({ row, column, database }: { row: Row; column: Column; da
 			className={cn('db-cell db-ai-cell', busy && 'is-ai-busy', error && 'is-ai-error')}
 			data-database-cell
 			data-ai-state={cell?.state ?? 'idle'}
-			onClick={() => database.setEditing({ slug: row.slug, column: column.name })}
+			onClick={edit}
 		>
 			{busy && <LoaderCircle aria-label={cell?.state === 'running' ? t('AI 正在填') : t('等着 AI 填')} className="db-ai-spin" />}
 			{text ? <span className="db-cell-text">{text}</span> : error ? <span className="db-ai-error-text" title={error}>{error}</span> : null}

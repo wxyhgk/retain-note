@@ -57,6 +57,14 @@ test('words in a colour, or on one: a span or a mark with data-color, read as it
 	assert.equal(written, '<span data-color="green" style="color: #448361">绿</span><mark data-color="yellow" style="background: #fbf3db">黄底</mark>\n');
 });
 
+test('a whole line in a colour and on one, bold, a link and code in it: read as that, and written back as it was', () => {
+	const source = '<mark data-color="yellow" style="background: #fbf3db"><span data-color="red" style="color: #d44c47">字 **粗体**，[链接](https://example.com/a_b) 和 `code`。</span></mark>\n';
+	const [mark, ...rest] = read(source).children![0]!.children! as Marked[];
+	assert.deepEqual([mark!.tag, mark!.color, rest.length], ['mark', 'yellow', 0]);
+	assert.deepEqual((mark!.children![0] as Marked).children!.map((node) => node.type), ['text', 'strong', 'text', 'link', 'text', 'inlineCode', 'text']);
+	assert.equal(String(processor().processSync(source)), source);
+});
+
 test('a colour read however it is written; a span without one this knows stays HTML, and so do nested spans round it', () => {
 	const words = read("<span style='color:red' data-color='PINK'>粉</span> <span data-color=\"teal\">青</span> <mark data-color=\"nope\">底</mark>\n").children![0]!.children! as Marked[];
 	assert.deepEqual(words.map((node) => [node.tag ?? node.type, node.color ?? '']), [['span', 'pink'], ['text', ''], ['html', ''], ['text', ''], ['html', ''], ['text', ''], ['mark', '']]);

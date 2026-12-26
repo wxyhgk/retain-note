@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { recentAmong, recentPages, rememberRecent, renameRecent } from '../src/retainnote/state/recent-pages.ts';
+import { recentAmong, recentPages, recentTimes, rememberRecent, renameRecent } from '../src/retainnote/state/recent-pages.ts';
 import { clampSidebarWidth, SIDEBAR_WIDTH } from '../src/retainnote/shell/sidebar-sizes.ts';
 
 /** A browser's storage, as a map; `refusing`, one that throws at every touch (a private window). */
@@ -44,6 +44,17 @@ test('a page given another folder name stays where it was among them, by its new
 	assert.deepEqual(recentPages(), ['b', 'readable', 'a']);
 	renameRecent('not-there', 'x');
 	assert.deepEqual(recentPages(), ['b', 'readable', 'a']);
+});
+
+test('when each was opened last is kept beside the list, by its new name too; none for those from before', () => {
+	storage().set('retainnote.recentPages', JSON.stringify(['old']));
+	rememberRecent('a', 1000);
+	rememberRecent('b', 2000);
+	rememberRecent('a', 3000);
+	assert.deepEqual(recentPages(), ['a', 'b', 'old']);
+	assert.deepEqual(recentTimes(), { a: 3000, b: 2000 });
+	renameRecent('b', 'c');
+	assert.deepEqual(recentTimes(), { a: 3000, c: 2000 });
 });
 
 test('storage refused: nothing kept, nothing listed, nothing thrown', () => {

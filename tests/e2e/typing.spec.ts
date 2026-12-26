@@ -128,8 +128,10 @@ test('⇧Enter in a list item breaks the line inside it', async ({ page }) => {
 for (const [keys, markdown] of [
 	['ControlOrMeta+Alt+2', '## 改'],
 	['ControlOrMeta+Alt+3', '### 改'],
-	['ControlOrMeta+Alt+7', '1. 改'],
-	['ControlOrMeta+Alt+8', '* 改'],
+	['ControlOrMeta+Alt+5', '* 改'],
+	['ControlOrMeta+Alt+6', '1. 改'],
+	['ControlOrMeta+Alt+7', '<details>\n<summary></summary>\n\n改\n\n</details>'],
+	['ControlOrMeta+Alt+8', '```\n改\n```'],
 	['ControlOrMeta+Shift+b', '> 改'],
 ] as const) {
 	test(`${keys} turns the line`, async ({ page }) => {
