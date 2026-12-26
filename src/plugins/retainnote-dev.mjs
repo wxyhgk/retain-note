@@ -1,4 +1,4 @@
-import { fstatSync, mkdirSync, watch } from 'node:fs';
+import { mkdirSync, watch } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { dirname, resolve, sep } from 'node:path';
 import { ArticleFiles } from '../retainnote/server/articles/article-files.mjs';
@@ -96,15 +96,6 @@ function sayWhyItEnds() {
 	process.stdin.prependListener?.('end', () => say('stdin 关了（RetainNote.app 退出了？）')); // i18n-ignore: developer log
 	process.on('uncaughtExceptionMonitor', (error) => say(`没接住的错误：${error?.stack ?? error}`)); // i18n-ignore: developer log
 	process.once('exit', (code) => say(`退出码 ${code}`)); // i18n-ignore: developer log
-}
-
-/** Whether the file descriptor `fd` is a pipe (RetainNote.app's stdin, not a terminal's or /dev/null). */
-function isFifo(fd) {
-	try {
-		return fstatSync(fd).isFIFO();
-	} catch {
-		return false;
-	}
 }
 
 function deferred() {
@@ -307,9 +298,12 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 			});
 			const ai = inProcess ?? aiProcess.aiSide;
 			if (inProcess) aiHereToo = () => inProcess.parts.conversations.live().filter((summary) => summary.state === 'running').length;
-			// RetainNote.app quitting (it started this server, `desktopReview`, its stdin a pipe from it, now closed): the AI's
-			// process goes too. Stopped any other way (by hand, to start it again), it stays, and the next server goes on with it.
-			if (aiProcess && desktopReview && isFifo(0)) process.stdin.once('end', () => aiProcess.quitting());
+			// Only --desktop-review owns this channel. On Windows the pipe isn't a
+			// FIFO, and Electron's preloaded EOF listener terminates this process
+			// synchronously. Record the quit first, while the agent can still see it.
+			if (aiProcess && desktopReview && !process.stdin.isTTY) {
+				process.stdin.prependOnceListener('end', () => aiProcess.quitting());
+			}
 			approveCapability = ai.approveCapability;
 			const appCapabilities = new AppCapabilities(capabilities, { miniApps, projectApps, appData });
 			const syncApp = (id, app) => {

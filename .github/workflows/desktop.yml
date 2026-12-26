@@ -63,7 +63,7 @@ jobs:
           "MAKENSIS=$compiler" >> $env:GITHUB_ENV
 
       - name: Check installer contracts
-        run: node --test tools/desktop-build/installer.test.mjs
+        run: node --test tools/desktop-build/installer.test.mjs tools/desktop-build/windows-upgrade.test.mjs
 
       - name: Build the bundled app and installer
         shell: bash

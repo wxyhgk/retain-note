@@ -67,8 +67,17 @@ export function windowsInventory(root) {
 	return { install: install.join('\n'), remove: remove.reverse().join('\n') };
 }
 
+export function compileWindowsUpgrade(scratch) {
+	const compiler = join(process.env.SystemRoot, 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe');
+	const exe = join(scratch, 'WindowsUpgrade.exe');
+	run(compiler, ['/nologo', '/target:winexe', '/platform:x64', '/optimize+', '/reference:System.Runtime.Serialization.dll',
+		'/out:' + exe, join(here, 'WindowsUpgrade.cs')], scratch);
+	return exe;
+}
+
 function windows(app, out, version, scratch) {
 	const output = join(out, 'RetainNote-Setup.exe');
+	compileWindowsUpgrade(scratch);
 	const inventory = windowsInventory(app);
 	for (const [name, content] of Object.entries(inventory)) {
 		writeFileSync(join(scratch, name + '.nsh'), '\ufeff' + content + '\n');
