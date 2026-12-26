@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { ArrowDown } from 'lucide-react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { ArrowDown, Copy, Search } from 'lucide-react';
+import type { ConversationItem } from '@blog/agent-protocol/conversation.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
 import { BusyDots } from './activity/rail-icon';
-import { filterPrompts, markedParts, queryWords } from './answer-filter';
+import { filterDialogue, markedParts, queryWords } from './answer-filter';
+import { timeWords } from './message-time';
 
 /** What the author said, as the navigator lists it: its row in the conversation, its id, its words. */
-export type RailMark = { index: number; id: string; text: string };
+export type RailMark = { index: number; id: string; text: string; started?: number | null };
 
 // From OpenChamber: packages/ui/src/components/chat/components/PromptNavigatorRail.tsx (adapted)
 /**
@@ -31,9 +33,12 @@ function matches(text: string, words: string[]) {
 	return markedParts(text, words).map((part, i) => part.hit ? <mark key={i}>{part.text}</mark> : part.text);
 }
 
-const rowId = (id: string) => `ai-rail-row-${id}`;
-
-export function PromptNavigatorRail({ marks, at, onGo }: { marks: RailMark[]; at: string; onGo: (mark: RailMark) => void }) {
+export function PromptNavigatorRail({ marks, items, at, onGo, onCopy }: {
+	marks: RailMark[]; items: readonly ConversationItem[]; at: string; onGo(id: string): void; onCopy(text: string): Promise<boolean>;
+}) {
+	const listId = useId();
+	const rowId = useCallback((id: string) => `${listId}-${id}`, [listId]);
+	const trigger = useRef<HTMLButtonElement>(null);
 	const listRef = useRef<HTMLDivElement | null>(null);
 	const [hoverOpen, setHoverOpen] = useState(false);
 	const [keysOpen, setKeysOpen] = useState(false);
@@ -42,7 +47,7 @@ export function PromptNavigatorRail({ marks, at, onGo }: { marks: RailMark[]; at
 	const [query, setQuery] = useState('');
 	const filter = useRef<HTMLInputElement>(null);
 	const words = useMemo(() => queryWords(query), [query]);
-	const results = useMemo(() => open ? filterPrompts(marks, words) : [], [open, marks, words]);
+	const results = useMemo(() => open ? filterDialogue(marks, items, words) : [], [open, marks, items, words]);
 	const activeIndex = marks.findIndex((mark) => mark.id === at);
 	const currentIndex = activeIndex >= 0 ? activeIndex : marks.length - 1;
 	const selected = Math.min(highlighted ?? (words.length ? 0 : currentIndex), results.length - 1);
@@ -93,9 +98,9 @@ export function PromptNavigatorRail({ marks, at, onGo }: { marks: RailMark[]; at
 
 	const select = useCallback(
 		(index: number) => {
-			const mark = results[index]?.mark;
-			if (!mark) return;
-			onGo(mark);
+			const result = results[index];
+			if (!result) return;
+			onGo(result.target);
 			// Gone: not opened again by the pointer still resting on the corner, until it leaves.
 			suppressHover.current = true;
 			close();
@@ -131,12 +136,12 @@ export function PromptNavigatorRail({ marks, at, onGo }: { marks: RailMark[]; at
 			if (row.offsetTop < list.scrollTop) list.scrollTop = row.offsetTop;
 			else if (row.offsetTop + row.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = row.offsetTop + row.offsetHeight - list.clientHeight;
 		},
-		[results],
+		[results, rowId],
 	);
 
 	const keyDown = useCallback(
 		(event: KeyboardEvent<HTMLDivElement>) => {
-			if (event.nativeEvent.isComposing) return;
+			if (event.nativeEvent.isComposing || event.target instanceof HTMLButtonElement && event.key !== 'Escape') return;
 			const current = selected;
 			if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
 				event.preventDefault();
@@ -151,7 +156,7 @@ export function PromptNavigatorRail({ marks, at, onGo }: { marks: RailMark[]; at
 				event.preventDefault();
 				event.stopPropagation();
 				close();
-				listRef.current?.blur();
+				requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
 			}
 		},
 		[close, selected, query, results.length, moveHighlight, select],
@@ -167,16 +172,22 @@ export function PromptNavigatorRail({ marks, at, onGo }: { marks: RailMark[]; at
 				<div className="ai-rail-panel" onKeyDown={keyDown} onBlur={(event) => {
 					if (!event.currentTarget.contains(event.relatedTarget as Node | null) && keysOpen) close();
 				}}>
+					<div className="ai-outline-search">
+					<Search aria-hidden />
 					<input type="search" ref={filter} className="ai-rail-filter" value={query}
-						aria-label={t('筛选我的提问')} placeholder={t('筛选我的提问，空格分词')}
+						aria-controls={listId} aria-activedescendant={highlightedMark ? rowId(highlightedMark.id) : undefined}
+						aria-label={t('筛选我的提问')} placeholder={t('搜索提问和回答')}
 						onFocus={() => { clearTimers(); setKeysOpen(true); }}
 						onChange={(event) => {
 							setQuery(event.currentTarget.value);
 							setHighlighted(0);
 							if (listRef.current) listRef.current.scrollTop = 0;
 						}} />
+					<span role="status">{words.length ? results.length : currentIndex + 1} / {marks.length}</span>
+					</div>
 					{!results.length && <span className="ai-rail-empty" role="status">{t('没有匹配的提问')}</span>}
 					<div
+						id={listId}
 						ref={listRef}
 						role="listbox"
 						tabIndex={-1}
@@ -184,7 +195,7 @@ export function PromptNavigatorRail({ marks, at, onGo }: { marks: RailMark[]; at
 						aria-activedescendant={highlightedMark ? rowId(highlightedMark.id) : undefined}
 						className="ai-rail-list"
 					>
-						{results.map(({ mark, index: original, title, snippet }, index) => {
+						{results.map(({ mark, target, index: original, title, snippet }, index) => {
 							const text = title || t('（没有文字）');
 							const here = original === activeIndex;
 							return (
@@ -196,6 +207,8 @@ export function PromptNavigatorRail({ marks, at, onGo }: { marks: RailMark[]; at
 									aria-current={here ? 'true' : undefined}
 									data-prompt-index={original}
 									data-mark={mark.id}
+									data-when={mark.started ? timeWords(mark.started) : undefined}
+									data-reply={target !== mark.id || undefined}
 									title={here ? t('当前：{text}', { text }) : text}
 									className={cn('ai-rail-mark', here && 'is-here', mark === highlightedMark && 'is-highlighted')}
 									onMouseMove={() => {
@@ -204,12 +217,22 @@ export function PromptNavigatorRail({ marks, at, onGo }: { marks: RailMark[]; at
 									onMouseDown={(event) => event.preventDefault()}
 									onClick={() => select(index)}
 								>
-									{matches(text, words)}
-									{snippet && <span className="ai-rail-snippet">{matches(snippet, words)}</span>}
+									<span className="ai-outline-lines">
+										<span>{matches(text, words)}</span>
+										{snippet && <span className="ai-rail-snippet">{matches(snippet, words)}</span>}
+									</span>
 								</div>
 							);
 						})}
 					</div>
+					{results[selected] && (
+						<div className="ai-outline-foot">
+							<span>{results[selected].target !== results[selected].mark.id ? t('↵ 跳到回答') : t('↵ 跳到提问')}</span>
+							<button type="button" disabled={!results[selected].mark.text} onClick={() => void onCopy(results[selected].mark.text)}>
+								<Copy aria-hidden />{t('复制提问')}
+							</button>
+						</div>
+					)}
 				</div>
 			) : (
 				<button
@@ -218,6 +241,7 @@ export function PromptNavigatorRail({ marks, at, onGo }: { marks: RailMark[]; at
 					aria-haspopup="listbox"
 					aria-expanded={false}
 					className="ai-rail-ticks"
+					ref={trigger}
 					onMouseEnter={indicatorEnter}
 					onClick={() => {
 						clearTimers();

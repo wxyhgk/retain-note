@@ -1,4 +1,6 @@
 // From Kettu: src/renderer/src/features/session/outline/filter.ts and src/shared/markdown-table-columns.ts.
+import type { ConversationItem } from '@blog/agent-protocol/conversation.ts';
+
 export function queryWords(query: string): string[] {
 	return query.toLowerCase().split(/\s+/u).filter(Boolean);
 }
@@ -26,6 +28,29 @@ export function filterPrompts<T extends { text: string }>(marks: readonly T[], w
 		}
 		return [{ mark, index, title, snippet }];
 	});
+}
+
+/** One result per turn. Prefer the question, otherwise show the matching
+ * answer in context. Don't search tool output, hidden reasoning or other turns. */
+export function filterDialogue<T extends { id: string; text: string }>(marks: readonly T[], items: readonly ConversationItem[], words: string[]) {
+	const prompts = filterPrompts(marks, words);
+	if (!words.length) return prompts.map(row => ({ ...row, target: row.mark.id }));
+	const hits = new Map(prompts.map(row => [row.mark.id, { ...row, target: row.mark.id }]));
+	const positions = new Map(marks.map((mark, index) => [mark.id, index]));
+	let index: number | undefined;
+	for (const item of items) {
+		if (item.kind === 'user' && !item.steer) index = positions.get(item.id);
+		if (index === undefined || item.kind !== 'message') continue;
+		const mark = marks[index]!;
+		if (hits.has(mark.id) || !matchesWords(item.text.toLowerCase(), words)) continue;
+		const text = item.text.replace(/\s+/gu, ' ').trim();
+		const lower = text.toLowerCase();
+		const first = words.reduce((min, word) => Math.min(min, lower.indexOf(word)), text.length);
+		const start = Math.max(0, first - 14);
+		const snippet = (start ? '…' : '') + text.slice(start, start + 100) + (text.length > start + 100 ? '…' : '');
+		hits.set(mark.id, { mark, index, target: item.id, title: filterPrompts([mark], [])[0]!.title, snippet });
+	}
+	return [...hits.values()].sort((a, b) => a.index - b.index);
 }
 
 export function markedParts(text: string, words: string[]) {

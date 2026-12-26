@@ -425,7 +425,7 @@ function OpeningLines({ over = false }: { over?: boolean }) {
  * What was said in the AI panel's conversation (AiPanel.tsx): its items in a virtual list (each drawn by Items.tsx), a
  * turn's work a reply (its capsule over a timeline of its steps, activity/), the rail of what the author asked, the list of questions, pictures shown large.
  */
-export function Transcript({ state, actions, digestHost = null }: { state: PanelState; actions: PanelActions; digestHost?: HTMLElement | null }) {
+export function Transcript({ state, actions, digestHost = null, startTray }: { state: PanelState; actions: PanelActions; digestHost?: HTMLElement | null; startTray?: HTMLElement | null }) {
 	const { conversation, items } = state;
 	/** Its 要点 (DigestCard.tsx): at its start; scrolled past (`pastDigest`), a chip by its title (in `digestHost`). */
 	const digest = useDigest(conversation, items);
@@ -570,7 +570,7 @@ export function Transcript({ state, actions, digestHost = null }: { state: Panel
 	}, [begun, conversation?.id]);
 	/** What the author said, each by the row it is: the rail's marks (RAIL_LEAST of them or more). */
 	const marks = useMemo(
-		() => rows.flatMap((row, index) => ('item' in row && row.item.kind === 'user' && !row.item.steer ? [{ index, id: row.item.id, text: row.item.text }] : [])),
+		() => rows.flatMap((row, index) => ('item' in row && row.item.kind === 'user' && !row.item.steer ? [{ index, id: row.item.id, text: row.item.text, started: row.item.turn?.startedAt }] : [])),
 		[rows],
 	);
 	/**
@@ -1054,7 +1054,8 @@ export function Transcript({ state, actions, digestHost = null }: { state: Panel
 							<OpeningLines key={state.opening} />
 						) : (
 							/* A greeting, the ways to connect an AI or what to ask (Welcome.tsx, after codeg's). */
-							<Welcome agent={state.agent} agents={state.agents} page={state.note?.article.slug ?? ''} ask={actions.ask} choose={actions.chooseAgent} takeUp={actions.takeUpAgent} />
+							<Welcome agent={state.agent} agents={state.agents} page={state.note?.article.slug ?? ''} ask={actions.ask} choose={actions.chooseAgent} takeUp={actions.takeUpAgent}
+								tray={startTray} current={conversation?.id} resume={actions.openConversation} />
 						)}
 					</div>
 				</div>
@@ -1094,7 +1095,9 @@ export function Transcript({ state, actions, digestHost = null }: { state: Panel
 					key={conversation?.id}
 					marks={marks}
 					at={here}
-					onGo={(mark) => goToItem(mark.id)}
+					items={items}
+					onGo={goToItem}
+					onCopy={text => actions.copy(text, t('已复制提问'))}
 				/>
 			)}
 			{finding && items.length > 0 && (
