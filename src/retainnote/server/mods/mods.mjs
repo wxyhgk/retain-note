@@ -579,7 +579,8 @@ export class Mods {
 	}
 }
 
-/** Where the mods are: RETAINNOTE_MODS_DIR, else `.retainnote-mods/` beside the RetainNote's code. */
+/** Where the mods are: RETAINNOTE_MODS_DIR, else `.retainnote-mods/` beside the RetainNote's code. An installed app's
+ * code may be read-only (/Applications, /opt): the desktop passes RETAINNOTE_RUNTIME_ROOT, a folder it can write. */
 export function modsRoot(projectRoot, env = process.env) {
-	return env.RETAINNOTE_MODS_DIR ? resolve(env.RETAINNOTE_MODS_DIR) : resolve(projectRoot, '.retainnote-mods');
+	return env.RETAINNOTE_MODS_DIR ? resolve(env.RETAINNOTE_MODS_DIR) : resolve(env.RETAINNOTE_RUNTIME_ROOT || projectRoot, '.retainnote-mods');
 }

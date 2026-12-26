@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -36,6 +36,8 @@ try {
 		await delay(100);
 	}
 	assert.ok(host, 'installed agent did not start');
+	// /Applications and /opt are read-only to the user: mods go to the runtime root, not beside the code.
+	assert.ok(existsSync(join(scratch, '.retainnote-mods')), 'mods folder is not in the runtime root');
 	const client = rpcClient(() => host);
 	const health = await client.call('health');
 	assert.equal(health.mainPid, main.pid);

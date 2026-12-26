@@ -17,7 +17,9 @@ async function folder(t) {
 }
 
 test('mods live beside the code unless RETAINNOTE_MODS_DIR says elsewhere', () => {
-	assert.equal(modsRoot('/code'), '/code/.retainnote-mods');
+	assert.equal(modsRoot('/code', {}), '/code/.retainnote-mods');
+	assert.equal(modsRoot('/code', { RETAINNOTE_RUNTIME_ROOT: '/data' }), '/data/.retainnote-mods');
+	assert.equal(modsRoot('/code', { RETAINNOTE_RUNTIME_ROOT: '/data', RETAINNOTE_MODS_DIR: '/elsewhere/mods' }), '/elsewhere/mods');
 	assert.equal(modsRoot('/code', { RETAINNOTE_MODS_DIR: '/elsewhere/mods' }), '/elsewhere/mods');
 });
 
