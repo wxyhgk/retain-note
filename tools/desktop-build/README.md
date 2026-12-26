@@ -30,7 +30,7 @@ node tools/desktop-build/build.mjs --skip-install
 
 产物在 `tools/desktop-build/out/<target>/`：macOS 是 `RetainNote.app`，Windows/Linux 是 `RetainNote/` 文件夹（里面是可执行文件与 `resources/`）。macOS 日常用法仍是 `tools/retainnote-app/build.sh [--bundled]`——它现在只是调本脚本再把产物装到 `/Applications`（旧应用移入废纸篓）。
 
-生产构建的 `server.mjs`、`agent-host.mjs` 和 `server-parts/` 由同一次构建生成。更新时要一起替换。主窗口和独立窗口按语言预渲染，启动时按当前设置选用。内置模板和配色文件跟着共享模块放在 `server-parts/` 里。
+生产构建的 `server.mjs`、`agent-host.mjs`、`bin/retainnote*.mjs` 中的 CLI 和 MCP 两个入口、内置插件的 `build.mjs` 和 `server.mjs` 以及 `server-parts/` 由同一次构建生成。更新时要一起替换。主窗口和独立窗口按语言预渲染，启动时按当前设置选用。内置模板和配色文件跟着共享模块放在 `server-parts/` 里。
 
 移动 Windows 目录包时请保留整个目录和目录链接。`node_modules/@blog` 下的工作区链接应通过相对路径指向包内的 `packages`。打包脚本会把 npm 在开发机创建的绝对目录链接转成相对路径。用 `node --test tools/desktop-build/stage-bundled.test.mjs` 检查移动后的解析结果。
 
@@ -51,6 +51,8 @@ node tools/desktop-build/build.mjs --target win --installer --version v2026.12.2
 macOS 在本机用 `pkgbuild`，Ubuntu 用 `dpkg-deb`，均执行 `node tools/desktop-build/build.mjs --installer --version v2026.12.26.2`。前者生成 `out/mac/RetainNote-mac.pkg`，装到 `/Applications`。后者在 x64 上生成 `out/linux/RetainNote-linux-amd64.deb`，装到 `/opt/retainnote`，并登记应用菜单。两个平台的内置服务状态和日志都在 Electron 当前用户数据目录下的 `.retainnote-cache`，笔记缓存仍随笔记库保存。
 
 在仓库根目录运行 `node --test tools/desktop-build/*.test.mjs`。标签发布等待三端验证完成，GitHub 自带的源码下载链接由平台管理。
+
+用安装目录的 `resources/node`（Windows 为 `resources/node.exe`）运行 `tools/desktop-build/verify-tools.mjs`。它在临时笔记库中用 CLI 创建、修改和预览，再从面板只读 MCP 回读。可用 Chrome 或 Playwright 浏览器时加 `--browser` 实测交互模块。Windows 必须在执行安装程序后再验一次，才能覆盖工作区链接展开的情况。
 
 ## 应用在三个系统上的差异
 
