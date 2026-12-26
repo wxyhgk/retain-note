@@ -130,3 +130,7 @@ date,area,summary,why,change,commits,verify,status,next
 2026-12-26,AI/安装版,恢复 Windows 安装后的 CLI 写入与面板 MCP 读取,安装器展开工作区链接后，Node 拒绝加载 node_modules 内的 TypeScript 文件,编译工具和插件入口，保留浏览器驱动，增加安装后读写验收,25802d06,旧安装目录复现，隔离创建编辑、预览、MCP 回读及组件渲染通过，相关测试 21 项通过,done,另一台电脑上的真实会话与草稿未操作
 2026-12-26,桌面端/启动,减少启动快照和长页面树开销,恢复时重复解析长侧栏，正文还要等附件和反向链接,预载插件，正文就绪即接管，快照只保留长侧栏可见部分和一行余量,4570ec28,隔离千篇库热启动三次中位数 3519→3194 ms，20 项浏览器测试、类型和 UI 检查通过,done,其他电脑冷启动耗时未测
 2026-12-26,桌面端/安装,修复菜单退出后仍无法覆盖安装,Windows 管道未识别，旧 AI 持有 node.exe，安装器混淆占用和权限错误,先写退出标记，安装和卸载核对旧后台并请求空闲交接，允许原地重试,6c79e8d3,旧服务复现，新服务管道退出通过，12 项打包及 AI 测试和小型安装包锁定重试通过,done,未在报告问题的另一台电脑实测
+2026-12-26,ai-panel/聊天,整合整页起始布局和对话大纲,输入区离建议太远，按回答里的关键词无法定位,Welcome、Transcript、PromptNavigator、workbench-chat.css,abd1e652;5f3e18d8,隔离 Chromium workbench-chat、ai-annotations、ai-welcome 通过，检查明暗和窄屏,done,
+2026-12-26,editor,补全任意块菜单的复制和 Windows 图片粘贴,嵌套列表、多选和插件块复制会丢结构，盘符图片无法入库,block-menu、paste-files、answer-text,9c1b8d93;29d45953;5f3e18d8,隔离浏览器 block-copy-menu、block-clipboard 通过，Windows 图片连续 8 次取图入库,done,
+2026-12-26,ai-panel/剪贴板,回答按块复制和失败提示,普通段落入口不明显，写剪贴板可能误报成功,block-copy、ServerAnswer、ai-streamdown、clipboard-write,bcdf2470,ai-answer-copy、回答渲染和面板状态测试通过,done,
+2026-12-26,AI/设置,用虚拟控制树管理技能和 MCP 转发,无法预览技能或为某个 AI 关闭连接,AgentToolsSettings、AgentSkills、agent-tools、assemble,49a9c60d,隔离 agent-tools 浏览器测试、受限访问、ACP 转发、重启恢复及跨进程边界测试通过,done,

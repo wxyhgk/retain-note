@@ -58,7 +58,7 @@
 ## 欢迎页
 
 ### 欢迎页和建议
-- **怎么用**：还没说话的对话照 OpenChamber 的空对话（2026-12-08）放在正中：上面是现在用的 AI 的 logo（它自己的颜色），一句大字问候（按时间：早上好 / 下午好 / 晚上好）、四条「可以问什么」（淡底的卡片，2×2，每张最多两行）和能换的 AI（圆角的小按钮，都是它们自己的颜色）。点一张卡片把完整的一句放进输入框（不发），里面提到的页面变成和 @ 一样的链接；卡片下面「↻ 换一批」。输入框的占位只写「问点什么…」。
+- **整页问答**　新建对话后，在问候语下方直接输入。点输入框下的建议只会填入草稿，页面引用可点开。点换一批可刷新建议。下方「继续对话」可回到最近的四段对话，跳过当前对话、文件夹和归档项。侧栏保留紧凑的欢迎区。
 - **建议怎么来**：按你自己的笔记生成，只用标题、不发正文：每天一批（最近改过的页面标题、最近对话的标题，各有上限），开着某一页时再按这页的标题和小标题生成两三条（页面的标题、小标题变了才重新生成）。存在对话旁边的 `chats/welcome-suggestions.json`（不进 git），当天再打开直接用。生成在后台进行：先显示存着的或从标题拼出来的，生成好了再换上。用哪个模型，按顺序：有便宜的模型时用它（「设置 › 自动帮你做 › 便宜的模型」选的，默认是有 DeepSeek key 时 DeepSeek 的快模型；选了面板里的 AI 时给它的时间和问面板的 AI 一样长）；没有就用面板当前选的 AI 一次性问一句（单独的只读会话，和编辑器里 ⌘J 一样，不进对话列表；设置里 `welcomeSuggestions.agent: false` 可以关掉）——但按页的那几条只在它不花钱时才问它（OpenCode 的免费模型），Claude Code、Codex 这类只生成每天那一批，按页的用标题拼，免得每开一页都花额度；都没有、出错或回答不是要的 JSON，就不调模型，用标题直接拼（「总结《当前页》」「继续写《最近改的页》」「接着聊「最近的对话」」……），永远不空着。出错后半小时内不再重试，↻ 随时强制重新生成。
 - 选的 AI 还不能回答（pi 没填 key、DeepSeek 没登录）时，先给几种连法：「免费用 OpenCode」（排第一，点一下就换成它，不用登录；缺少程序时在面板内自动下载，失败可以原地重试）、「用 DeepSeek 账号登录」点一下就打开设置、指着 DeepSeek 卡片并开始登录（没装会先下载）；「我有 API key」在「设置 › AI」里选好 pi、指着它填 key 的地方；「用 ChatGPT 或 Claude 账号」选好 Claude Code（那里一点到 Codex）。
 - **代码**：`src/retainnote/ai/panel/Welcome.tsx`；`src/retainnote/server/ai/welcome-suggestions.mjs`（`WelcomeSuggestions`）、`src/retainnote/server/routes/welcome.mjs`；面板的 AI 一次性问一句：`packages/agents/inline-ai.mjs`（`InlineAi.once`）
@@ -332,7 +332,7 @@
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`、`tests/e2e/ai-oc-transcript.spec.ts`
 
 ### 这段对话里的提问
-- **筛选我的提问**　对话中有至少三条提问时打开提问导航，输入几个用空格隔开的词，每条提问要包含所有词才会显示。可命中同一条提问的不同行，忽略英文大小写。点结果跳到原来的位置。见 `ai/panel/PromptNavigator.tsx`。
+- **筛选我的提问**　有至少三条提问时，从对话右侧打开大纲。空格分开的词须全部出现在同一条提问或同一条回答中，忽略英文大小写。每轮最多显示一次，优先显示匹配的提问。仅回答匹配时显示摘要，回车跳到回答。上下键选条目，Esc 收起，「复制提问」始终复制那一轮的完整原问题。见 `ai/panel/PromptNavigator.tsx`。
 - **怎么用**：右下角一个按钮，打开是这段对话里「我问的」「问问」「AI 问我的」三栏，点一条跳到那里。
 - **代码**：`src/retainnote/ai/panel/Transcript.tsx`、`asked-list.ts`
 - **测试**：`tests/e2e/ai-panel.spec.ts`
@@ -463,6 +463,7 @@
 - **测试**：`tests/e2e/ai-panel.spec.ts`
 
 ### 回答按块拖进文章、复制
+- **直接复制**　指向回答的顶层块或用 Tab 移入，点右侧「复制此块」。嵌套列表跟随父块，代码保留围栏和语言。触屏直接显示入口。选中文字后按 Ctrl+C 或 ⌘C 仍只复制选区。无法写入剪贴板时会提示失败。
 - **怎么用**：回答是一块一块的（段落、公式、列表项、代码、表格），鼠标移上去左边有「⋮⋮」：拖到文章里就放在那里；点一下这一块被选中（淡蓝底，和文章里选中的块一样），下面弹出菜单「复制」「插入到页面」（放在光标处）。选中时按 ⌘C 也复制这一块。复制的是它的 Markdown，带着 RetainNote 自己的剪贴板格式：贴进文章还是原来的块（代码带语言、公式是公式）。
 - **代码**：`src/retainnote/ai/ai-streamdown.tsx`（`AnswerBlock`）、`src/retainnote/ai/panel/ServerAnswer.tsx`（服务器画的回答）、`src/retainnote/ai/panel/selection-copy.ts`（`copyAs`）
 - **测试**：`tests/e2e/ai-answer-copy.spec.ts`、`tests/e2e/ai-answer-copy-webkit.spec.ts`、`tests/e2e/ai-panel.spec.ts`

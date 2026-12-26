@@ -4,6 +4,7 @@
 
 | 能力 | 状态 | 前端入口 | 后端模块 | 持久化 | 验证 |
 |---|---|---|---|---|---|
+| 启用的技能按需读取，按 AI 转发内置 MCP | 已有 | 设置 → 插件 → 技能、MCP | `capabilities/skills.mjs`、`routes/agent-tools.mjs`、`ai/assemble.mjs` | `.retainnote-skills.json`、`agents.mcpDisabled` | `skills.test.mjs`、`assemble.test.mjs`、`agent-tools.spec.ts` |
 | 以 `list / read / write / invoke` 为固定原语，按路径发现运行时状态与动作 | 已有 | — | `server/capabilities/registry.mjs`、`routes/control-tree.mjs`（`POST /control-tree/<method>`） | — | `registry.test.mjs`、`virtual-paths.test.mjs` |
 | 内置能力包：`pages`、`files`、`settings`、`browser`（公开网页只读，或 Electron 宿主的受控浏览器）、`runtime-status`，另有 ACP 目录、对话文件、小程序与规则包注册的能力 | 已有 | — | `server/capabilities/`、`server/ai/assemble.mjs`、`server/capabilities/remote-package.mjs`（AI 进程的能力以远程包注册进服务器的注册表） | — | `registry.test.mjs`、`files.test.mjs`、`runtime-status.test.mjs`、`browser.test.mjs`、`electron-browser.test.mjs`；AI 进程以远程包注册由 `server/ai-boundary.test.mjs` 守边界 |
 | 能力包声明 ID、版本、操作权限、参数 JSON Schema 和执行器，也可声明控制树节点 | 已有 | — | `registry.mjs` | — | `registry.test.mjs` |
