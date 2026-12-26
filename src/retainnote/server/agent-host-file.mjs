@@ -43,6 +43,8 @@ export function running(pid) {
 const AI_CODE = [
 	'src/retainnote/agent-host.mjs', 'src/retainnote/server/ai', 'src/retainnote/server/notify', 'src/retainnote/server/routes',
 	'src/retainnote/server/capabilities', 'src/retainnote/server/rpc.mjs', 'packages/agents', 'packages/agent-protocol',
+	// A reused host would keep launching the previous app's CLI and MCP.
+	'bin/retainnote.mjs', 'bin/retainnote-mcp.mjs', 'src/retainnote/ops',
 ];
 
 // Set only by the desktop build, whose two entries run the same bundled AI code.

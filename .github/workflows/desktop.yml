@@ -81,6 +81,7 @@ jobs:
           pkgutil --payload-files tools/desktop-build/out/mac/RetainNote-mac.pkg > "$RUNNER_TEMP/macos-files"
           grep -F 'RetainNote.app/Contents/MacOS/RetainNote' "$RUNNER_TEMP/macos-files"
           grep -F 'RetainNote.app/Contents/Resources/retainnote/server.mjs' "$RUNNER_TEMP/macos-files"
+          tools/desktop-build/out/mac/RetainNote.app/Contents/Resources/node tools/desktop-build/verify-tools.mjs
 
       - name: Verify Debian package
         if: runner.os == 'Linux'
@@ -93,6 +94,7 @@ jobs:
           test -x "$RUNNER_TEMP/check/opt/retainnote/resources/node"
           test -f "$RUNNER_TEMP/check/opt/retainnote/resources/retainnote/server.mjs"
           test -f "$RUNNER_TEMP/check/usr/share/applications/retainnote.desktop"
+          "$RUNNER_TEMP/check/opt/retainnote/resources/node" tools/desktop-build/verify-tools.mjs
 
       - uses: actions/upload-artifact@v4
         with:

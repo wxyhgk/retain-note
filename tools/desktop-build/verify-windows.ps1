@@ -26,6 +26,8 @@ try {
     # Leave argv[1] as a dummy so the server entry does not start its listener.
     & $node --input-type=module -e "import {pathToFileURL} from 'node:url'; const m=await import(pathToFileURL(process.argv[2])); if(typeof m.startProduction!=='function') process.exitCode=1" check-import $server
     if ($LASTEXITCODE -ne 0) { throw 'Installed server could not load its dependencies' }
+    & $node (Join-Path $PSScriptRoot 'verify-tools.mjs')
+    if ($LASTEXITCODE -ne 0) { throw 'Installed CLI or MCP check failed' }
     $stage = Join-Path (Split-Path -Parent $setup) 'RetainNote'
     foreach ($file in 'resources\app.asar', 'resources\retainnote\agent-host.mjs',
         'resources\retainnote\node_modules\@blog\i18n\index.mjs',
