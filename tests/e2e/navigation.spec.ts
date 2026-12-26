@@ -1,4 +1,4 @@
-import { readFileSync, rmSync } from 'node:fs';
+import { readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
@@ -87,7 +87,7 @@ test('a row’s ⋯ opens what can be done to it', async ({ page }) => {
 	await page.keyboard.press('Escape');
 });
 
-test('the trash lists deleted files and articles, puts them back, or deletes them for good', async ({ page }) => {
+test('the trash lists deleted files and articles, puts them back, or deletes them for good', async ({ page }, info) => {
 	rmSync(join(process.env.RETAINNOTE_BLOG_DIR!, '.retainnote-trash'), { recursive: true, force: true });
 	writeFixtureFile('img/plot.png', PLOT);
 	await openRetainNote(page);
@@ -110,7 +110,28 @@ test('the trash lists deleted files and articles, puts them back, or deletes the
 	await items.filter({ hasText: 'img/plot.png' }).getByRole('button', { name: '恢复' }).click();
 	await expect(page.locator('#trash-status')).toHaveText(`已恢复 ${slug}/img/plot.png`);
 	expect(fixtureHas('img/plot.png')).toBe(true);
-	await items.filter({ hasText: '（副本）' }).getByRole('button', { name: '彻底删除' }).click();
+	// Found by its name; nothing of that name says so.
+	const search = page.locator('#trash-search');
+	await expect(search).toBeFocused();
+	await search.fill('没有这样的字');
+	await expect(page.locator('#trash-list .trash-empty')).toContainText('没有找到');
+	await search.fill('副本');
+	await expect(items).toHaveCount(1);
+	// Asked in a box over the list: the keys on 取消, Esc closes the box alone.
+	const forGood = items.getByRole('button', { name: '彻底删除' });
+	await forGood.click();
+	const box = page.locator('#trash-purge');
+	await expect(box).toContainText('删除后不能再恢复');
+	await expect(box.getByRole('button', { name: '取消' })).toBeFocused();
+	await page.screenshot({ path: info.outputPath('trash.png') });
+	await page.keyboard.press('Escape');
+	await expect(box).toHaveCount(0);
+	await expect(items).toHaveCount(1);
+	expect(readdirSync(join(process.env.RETAINNOTE_BLOG_DIR!, '.retainnote-trash', 'articles'))).toHaveLength(1);
+	await forGood.click();
+	await box.getByRole('button', { name: '彻底删除' }).click();
+	await expect(page.locator('#trash-status')).toContainText('已彻底删除');
+	await search.fill('');
 	await expect(page.locator('#trash-list .trash-empty')).toBeVisible();
 	expect(blogHasArticle(COPY)).toBe(false);
 });

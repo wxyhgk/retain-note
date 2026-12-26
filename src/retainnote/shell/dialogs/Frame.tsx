@@ -41,7 +41,7 @@ export function Status({ id, text, error = false }: { id: string; text: string; 
 
 /** The buttons at a dialog's foot, on the right. */
 export function Actions({ children }: { children: ReactNode }) {
-	return <div className="flex justify-end gap-2">{children}</div>;
+	return <div className="flex flex-wrap justify-end gap-2">{children}</div>;
 }
 
 export const errorText = (error: unknown, fallback: string): string => (error instanceof Error ? error.message : fallback);

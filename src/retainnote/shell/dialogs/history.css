@@ -1,0 +1,27 @@
+/*
+ * 历史版本 (HistoryDialog.tsx): the page as it was at the left, the versions at the right; on a phone the versions under
+ * it. The page is drawn as 从模板新建's preview is (.template-preview, template-picker.css), in the article's own size.
+ */
+#history-dialog { grid-template-columns: minmax(0, 1fr) 260px; height: min(760px, calc(100dvh - 48px)); max-width: min(1040px, calc(100vw - 48px)); }
+.history-page { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; padding: var(--retainnote-sp-40) var(--retainnote-sp-64); outline: none; }
+.history-page:focus-visible { box-shadow: inset 0 0 0 2px var(--retainnote-focus); }
+.history-page > * { width: 100%; max-width: 640px; margin-inline: auto; }
+.history-page > .template-preview { font-size: var(--retainnote-editor-font-size); }
+.history-page > .history-title { margin-bottom: var(--retainnote-sp-16); font-size: var(--retainnote-preview-title); }
+.history-page > .template-preview img { max-width: 100%; border-radius: var(--retainnote-radius-xs); }
+.history-page > .template-preview pre { overflow-x: auto; padding: var(--retainnote-sp-12); border-radius: var(--retainnote-radius-sm); background: var(--retainnote-card); }
+.history-side { display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--retainnote-line); background: var(--retainnote-sidebar); }
+.history-list { flex: 1; min-height: 0; overflow-y: auto; padding: 0 var(--retainnote-sp-8) var(--retainnote-sp-8); }
+.history-item { display: grid; width: 100%; padding: var(--retainnote-sp-6) var(--retainnote-sp-8); border-radius: var(--retainnote-radius-sm); text-align: left; cursor: pointer; }
+.history-item:hover { background: var(--retainnote-hover); }
+.history-item[aria-current] { background: var(--retainnote-selected); }
+.history-item:focus-visible { outline: 2px solid var(--retainnote-focus); outline-offset: -2px; }
+
+@media (max-width: 720px) {
+	#history-dialog { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 46%); height: calc(100dvh - 24px); max-width: calc(100vw - 24px); }
+	.history-page { padding: var(--retainnote-sp-24) var(--retainnote-sp-20); }
+	.history-side { border-top: 1px solid var(--retainnote-line); border-left: 0; }
+	/* × is over the page there. */
+	.history-page > .history-title { padding-right: var(--retainnote-sp-32); }
+}
+@media (pointer: coarse) { .history-item { min-height: 44px; } }

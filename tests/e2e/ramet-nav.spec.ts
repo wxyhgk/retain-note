@@ -98,7 +98,8 @@ test('最近打开: ⌘K, [[ and @ with nothing typed list the pages opened last
 	const finder = p.locator('#quick-find-dialog');
 	const titles = finder.locator('.quick-find-title');
 	await p.keyboard.press('ControlOrMeta+k');
-	await expect(finder.locator('.quick-find-group').first()).toHaveText('最近打开');
+	// ⌘K lists them by the day they were opened (Notion's search); `[[` and `@`, below, under 最近打开.
+	await expect(finder.locator('.quick-find-group').first()).toHaveText('今天');
 	await expect(titles.nth(0)).toHaveText('甲页');
 	await expect(titles.nth(1)).toHaveText('丙页');
 	await expect(finder.locator('.quick-find-group').nth(1)).toHaveText('页面');

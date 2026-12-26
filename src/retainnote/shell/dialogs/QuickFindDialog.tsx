@@ -1,7 +1,7 @@
 import { shownKey } from '../../common/shortcuts';
 import { useEffect, useRef, useState } from 'react';
 
-import { t } from '@blog/i18n/index.mjs';
+import { locale, t } from '@blog/i18n/index.mjs';
 import { searchArticleFiles, searchArticles, searchDrive } from '../../api/client';
 import { searchMeaning, type SemanticHit } from '../../api/semantic';
 import type { ArticleSummary } from '../../types';
@@ -10,7 +10,9 @@ import { fuzzyFilter, fuzzyMarks, prepareFuzzy } from '../../common/fuzzy-find';
 import { fileSize } from '@blog/markdown/files/file-kinds.mjs';
 import { Finder, type FinderRow } from './Finder';
 import { mentionDates } from '../../editor/mention-dates';
-import { recentAmong } from '../../state/recent-pages';
+import { recentAmong, recentTimes } from '../../state/recent-pages';
+import { dayGroup, shortDay } from '../../common/days';
+import { FindFilters, filterLines, filtering, NO_FILTER, type FindFilter } from './FindFilters';
 import type { HeadingAnchor } from '@blog/markdown/articles/heading-anchors.mjs';
 
 /** What the quick find needs from the RetainNote around it. */
@@ -64,7 +66,10 @@ export type QuickFindAsk = { round: number; host: QuickFindHost } & (
  * An article, a file of the drive (`drivePath`), a file of the open article (`file`), the row making a page (`create`),
  * where pages go (`place`), or a command.
  */
-type Row = FinderRow & { slug: string; text?: string; drivePath?: string; attached?: string; file?: string; create?: string; place?: string; command?: string; chat?: string; settings?: boolean; date?: string; heading?: { id: string; text: string } };
+type Row = FinderRow & { slug: string; text?: string; drivePath?: string; attached?: string; file?: string; create?: string; place?: string; command?: string; chat?: string; settings?: boolean; date?: string; heading?: { id: string; text: string }; modified?: number };
+
+/** How many pages opened last ⌘K lists (`@` and the like list 8). */
+const RECENT = 20;
 
 /** Where, in what is typed to link a page, its heading begins (`页面#标题`); -1 when not asked for. */
 const headingMark = (query: string) => query.search(/[#＃]/u);
@@ -80,12 +85,13 @@ function foundLine(line: { text: string; ranges?: Array<[number, number]> } | un
 }
 
 /** An article's row; duplicate titles get their parent path so they can be distinguished. */
-const article = (entry: { slug: string; title: string; icon?: string }, query = '', where?: string): Row => ({
+const article = (entry: { slug: string; title: string; icon?: string; modified?: number }, query = '', where?: string): Row => ({
 	key: `a:${entry.slug}`,
 	slug: entry.slug,
 	title: entry.title,
 	icon: entry.icon ?? '',
 	...(where ? { where } : {}),
+	...(entry.modified === undefined ? {} : { modified: entry.modified, when: shortDay(entry.modified), whenTitle: t('编辑于 {time}', { time: new Date(entry.modified).toLocaleString(locale()) }) }),
 	...(query.trim() ? { marks: fuzzyMarks(query, entry.title) } : {}),
 });
 
@@ -220,12 +226,22 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 		}
 		if (ask.mode === 'pick' && headingMark(query) >= 0) return headingRows(query);
 		const allArticles = host.articles();
-		const row = (entry: ArticleSummary) => article(entry, query, pathOf(entry.slug) || undefined);
+		const named = new Map<string, number>();
+		for (const entry of allArticles) named.set(entry.title, (named.get(entry.title) ?? 0) + 1);
+		// One at the top with another of its title: its folder name says which.
+		const row = (entry: ArticleSummary) => article(entry, query, pathOf(entry.slug) || (named.get(entry.title)! > 1 ? entry.slug : undefined));
 		// From Ramet: packages/web/src/editor/mention-sources.ts (`recent`; AGPL). Nothing typed: the pages opened last on
 		// this machine first, under 最近打开, then the others, under 页面 (and, for `@`, the open page's files between).
-		const recent = query ? [] : recentAmong(allArticles, { except: host.current?.() ?? (ask.mode === 'pick' ? ask.current : null) ?? null });
+		const recent = query ? [] : recentAmong(allArticles, { except: host.current?.() ?? (ask.mode === 'pick' ? ask.current : null) ?? null, ...(ask.mode === 'find' ? { count: RECENT } : {}) });
+		const opened = ask.mode === 'find' ? recentTimes() : {};
 		const recentSlugs = new Set(recent.map((entry) => entry.slug));
-		const recentRows: Row[] = recent.map((entry) => ({ ...row(entry), group: t('最近打开') }));
+		// ⌘K lists them by the day they were opened, as Notion's search does.
+		const recentRows: Row[] = recent.map((entry) => {
+			const time = opened[entry.slug];
+			if (time === undefined) return { ...row(entry), group: t('最近打开') };
+			const group = dayGroup(time);
+			return { ...row(entry), group, when: group === t('今天') || group === t('昨天') ? undefined : shortDay(time), whenTitle: t('打开于 {time}', { time: new Date(time).toLocaleString(locale()) }) };
+		});
 		const found = filterArticles(allArticles, query)
 			.filter((entry) => !recentSlugs.has(entry.slug))
 			.map((entry): Row => (recent.length ? { ...row(entry), group: t('页面') } : row(entry)));
@@ -246,6 +262,16 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 	const commandMode = ask.mode === 'find' && query.trimStart().startsWith(COMMANDS);
 	const [rows, setRows] = useState(() => atOnce(''));
 	const [selected, setSelected] = useState(rows[0]?.key ?? '');
+	/** ⌘K's 只搜标题, 排序, 编辑日期: over the titles and the text, not the commands nor what is found by meaning. */
+	const [filter, setFilter] = useState<FindFilter>(NO_FILTER);
+	const filterable = ask.mode === 'find' && !commandMode && !meaning;
+	const shown = filterable ? filterLines(rows, filter) : rows;
+	const focusField = () => document.querySelector<HTMLInputElement>('#quick-find-input')?.focus();
+	// The line chosen left out or put elsewhere by the filter: the first of those shown.
+	useEffect(() => setSelected(shown[0]?.key ?? ''), [filter]);
+	useEffect(() => {
+		if (shown.length && !shown.some((row) => row.key === selected)) setSelected(shown[0]!.key);
+	}, [rows]);
 
 	// The titles' pinyin worked out as it opens, not at the first key typed (kept for the next time).
 	useEffect(() => {
@@ -282,7 +308,7 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 		setQuery(value);
 		const next = atOnce(value.trim(), semantic);
 		setRows(next);
-		setSelected(next[0]?.key ?? '');
+		setSelected((filterable ? filterLines(next, filter) : next)[0]?.key ?? '');
 	}
 
 	function switchCommands() {
@@ -338,6 +364,8 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 		const wanted = query.trim();
 		setTextBusy(false);
 		setPartial(false);
+		// 只搜标题: the titles are here already; what the text had found before it was chosen goes.
+		if (ask.mode === 'find' && !meaning && filter.titles && !wanted.startsWith(COMMANDS)) return setRows(atOnce(wanted));
 		if (ask.mode === 'place' || meaning || !wanted || wanted.startsWith(COMMANDS) || (ask.mode === 'pick' && headingMark(wanted) >= 0)) return;
 		setTextBusy(true);
 		const controller = new AbortController();
@@ -361,7 +389,7 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 					if (seen.has(result.slug)) continue;
 					seen.add(result.slug);
 					const duplicates = allArticles.filter((candidate) => candidate.title === result.title);
-					listed.push({ ...article(result, wanted, duplicates.length > 1 ? pathOf(result.slug) || result.slug : undefined), ...foundLine(line, wanted) });
+					listed.push({ ...article({ ...result, modified: allArticles.find((candidate) => candidate.slug === result.slug)?.modified }, wanted, duplicates.length > 1 ? pathOf(result.slug) || result.slug : undefined), ...foundLine(line, wanted) });
 				}
 				const next = [...listed, ...create];
 				setRows(next);
@@ -399,7 +427,7 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 			window.clearTimeout(timer);
 			controller.abort();
 		};
-	}, [query, meaning, attempt]);
+	}, [query, meaning, attempt, filter.titles]);
 
 	function choose(key: string): void {
 		const row = rows.find((entry) => entry.key === key);
@@ -422,6 +450,14 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 		if (ask.mode !== 'find' || !host.openBeside || !row?.slug || row.drivePath || row.attached || row.command || row.chat || row.settings) return;
 		onClose();
 		host.openBeside(row.slug, [...new Set(rows.filter((entry) => entry.slug && !entry.drivePath && !entry.attached && !entry.command && !entry.chat && !entry.settings).map((entry) => entry.slug!))]);
+	}
+
+	/** ⌘-click on a page found: in a tab of its own. */
+	function chooseNewTab(key: string): void {
+		const row = rows.find((entry) => entry.key === key);
+		if (!row?.slug || row.drivePath || row.attached || row.command || row.chat || row.settings) return choose(key);
+		onClose();
+		host.openInNewTab(row.slug, row.text);
 	}
 
 	return (
@@ -466,21 +502,23 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 					</div>
 				)
 			}
+			filters={filterable && <FindFilters filter={filter} onFilter={setFilter} done={focusField} />}
+			onChooseNewTab={ask.mode === 'find' ? chooseNewTab : undefined}
 			onTab={ask.mode === 'find' ? toggleMeaning : undefined}
 			onChooseAside={ask.mode === 'find' && !commandMode && host.openBeside ? chooseAside : undefined}
 			query={query}
 			onQuery={typed}
-			rows={rows}
+			rows={shown}
 			selected={selected}
 			onSelected={setSelected}
 			onChoose={choose}
-			empty={meaning ? (searching ? t('正在按意思找…') : query.trim() ? meaningNote || t('没有找到意思相近的段落') : t('问一个问题，或者描述要找的内容')) : query.trim() ? t('没有找到') : t('还没有页面')}
+			empty={meaning ? (searching ? t('正在按意思找…') : query.trim() ? meaningNote || t('没有找到意思相近的段落') : t('问一个问题，或者描述要找的内容')) : filterable && filtering(filter) && rows.length ? t('没有符合筛选的页面') : query.trim() ? t('没有找到') : t('还没有页面')}
 			title={ask.mode === 'mention' ? t('插入') : t('搜索')}
 			hint={
 				<>
 					<kbd>↑</kbd>
-					<kbd>↓</kbd> {t('选择')} · <kbd>↵</kbd> {commandMode ? t('执行') : t('打开')} · {ask.mode === 'find' && !commandMode && host.openBeside && <><kbd>{shownKey('Mod-Enter')}</kbd> {t('在旁边打开')} · </>}{ask.mode === 'find' && <><kbd>Tab</kbd> {meaning ? t('按字') : t('按意思')} · </>}<kbd>Esc</kbd> {t('关闭')}
-					{meaning && meaningNote && rows.length > 0 && <span id="quick-find-meaning-note" className="float-right">{meaningNote}</span>}
+					<kbd>↓</kbd> {t('选择')} · <kbd>↵</kbd> {commandMode ? t('执行') : t('打开')} · {ask.mode === 'find' && !commandMode && host.openBeside && <><kbd>{shownKey('Mod-Enter')}</kbd> {t('在旁边打开')} · <kbd>{shownKey(`Mod-${t('点击')}`)}</kbd> {t('新标签页')} · </>}{ask.mode === 'find' && <><kbd>Tab</kbd> {meaning ? t('按字') : t('按意思')} · </>}<kbd>Esc</kbd> {t('关闭')}
+					{meaning && meaningNote && shown.length > 0 && <span id="quick-find-meaning-note" className="float-right">{meaningNote}</span>}
 				</>
 			}
 			onClose={() => {

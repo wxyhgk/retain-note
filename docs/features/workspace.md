@@ -61,8 +61,8 @@
 - **测试**：`tests/e2e/articles.spec.ts`、`tests/e2e/page-tree.spec.ts`
 
 ### 回收站
-- **怎么用**：左上角工作区菜单 →「回收站」，列出删掉的页面和页面里的文件，可以「恢复」或「彻底删除」；保留 30 天。
-- **代码**：`src/retainnote/shell/dialogs/TrashDialog.tsx`、`src/retainnote/server/files/file-manager.mjs`
+- **怎么用**：左上角工作区菜单 →「回收站」，列出删掉的页面和页面里的文件，顶上的框按名字找（拼音也行），每行右边两个图标是「恢复」和「彻底删除」，彻底删除先在小框里问一句；保留 30 天。读不到时可以「重试」。
+- **代码**：`src/retainnote/shell/dialogs/TrashDialog.tsx`、`src/retainnote/shell/dialogs/Confirm.tsx`（问一句的小框）、`src/retainnote/server/files/file-manager.mjs`
 - **测试**：`tests/e2e/navigation.spec.ts`；`src/retainnote/server/files/file-manager.test.mjs`
 
 ### 转成子页面
@@ -122,8 +122,9 @@
 
 ### 页面菜单（⋯）
 - **怎么用**：顶栏右边的 ⋯：问这篇、加入常用、全宽、标题编号、复制一份、历史版本、存为模板、在 Finder 中显示、把网络图片存到本页、中英文之间加空格、导入到这页下面、发送到 Notion、导出 Markdown、发布到博客、复制博客链接、移到回收站，还有插件加的项。
-- **代码**：`src/retainnote/wiring/pages.ts`（`showPageMenu`）
-- **测试**：`tests/e2e/layout.spec.ts`、`tests/e2e/web-pictures.spec.ts`、`tests/e2e/cjk-spacing.spec.ts`、`tests/e2e/heading-fold.spec.ts`
+- 顶上的「搜索操作…」按名字、拼音或首字母找，↵ 执行第一个，↓ 进到列表。15 项以上的右键菜单都有这个框；触屏上点一下框才弹键盘。
+- **代码**：`src/retainnote/wiring/pages.ts`（`showPageMenu`）、`src/retainnote/shell/ContextMenu.tsx`
+- **测试**：`tests/e2e/menu-search.spec.ts`、`tests/e2e/layout.spec.ts`、`tests/e2e/web-pictures.spec.ts`、`tests/e2e/cjk-spacing.spec.ts`、`tests/e2e/heading-fold.spec.ts`
 
 ### 全宽
 - **怎么用**：⋯ →「全宽」，这一页的正文铺满宽度，博客上也一样；再点一次还原。
@@ -141,8 +142,8 @@
 - **测试**：`tests/e2e/autosave.spec.ts`、`tests/retainnote-autosave.test.ts`
 
 ### 页面的历史版本
-- **怎么用**：⋯ →「历史版本…」按天列出：写作时每 10 分钟的自动存档、磁盘上被改动之前、恢复旧版本之前的样子；选一份「对比并恢复」，逐处接受或拒绝。只存在页面的 `ai/history/`，不发布。
-- **代码**：`src/retainnote/shell/dialogs/HistoryDialog.tsx`、`src/retainnote/server/articles/article-history.mjs`
+- **怎么用**：⋯ →「历史版本…」打开一个大窗口：右边按天列出写作时每 10 分钟的自动存档、磁盘上被改动之前、恢复旧版本之前的样子，左边显示选中那份的标题和正文（公式、图片也画出来，插件块显示成代码），↑↓ 换一份；「对比并恢复」后逐处接受或拒绝。手机上版本列表在下面。只存在页面的 `ai/history/`，不发布。
+- **代码**：`src/retainnote/shell/dialogs/HistoryDialog.tsx`、`src/retainnote/shell/dialogs/history.css`、`src/retainnote/server/articles/article-history.mjs`
 - **测试**：`tests/e2e/history.spec.ts`；`src/retainnote/server/articles/article-history.test.mjs`
 
 ### 打开时先显示上次的样子
@@ -214,9 +215,10 @@
 可直接点「命令」，也能在搜索框输入 `>`。再点一次回到文字搜索，保留关键词。点「按意思」或按 Tab 切换语义搜索。搜索期间先列本地标题，部分来源失败时已有结果仍能打开，点「重试」后焦点回到输入框。见 `tests/e2e/ui-system.spec.ts`。
 
 ### ⌘K 搜页面
-- **怎么用**：⌘K（或 ⌘P，或点左栏搜索框）打开搜索：什么都没打时，先列「最近打开」（这台电脑上最近打开过的页面，最新的在前，最多 8 个，不含正开着的和已经删掉的），再列「页面」；打字后先列标题对上的页面（拼音全拼、首字母、打一半都行），再列正文里有这些字的页面（带上那一行），AI 对话也在里面；回车打开。编辑器里选中文字时 ⌘K 是加链接。
-- **代码**：`src/retainnote/shell/dialogs/QuickFindDialog.tsx`、`src/retainnote/shell/dialogs/Finder.tsx`（`group`：分组的小标题）、`src/retainnote/state/recent-pages.ts`（`recentAmong`；页面换了文件夹名时 `renameRecent` 跟着改）、`src/retainnote/common/fuzzy-find.ts`、`src/retainnote/wiring/keys.ts`
-- **测试**：`tests/e2e/navigation.spec.ts`、`tests/e2e/ramet-nav.spec.ts`、`tests/fuzzy-find.test.ts`、`tests/recent-pages.test.ts`
+- **怎么用**：⌘K（或 ⌘P，或点左栏搜索框）打开搜索：什么都没打时，先按打开的日子列这台电脑上最近打开过的页面（今天、昨天、过去 7 天、过去 30 天、更早，最多 20 个，不含正开着的和已经删掉的；没记下时间的旧记录归在「最近打开」），再列「页面」；打字后先列标题对上的页面（拼音全拼、首字母、打一半都行），再列正文里有这些字的页面（带上那一行），AI 对话也在里面；回车打开，⌘↵ 在旁边打开，⌘ 点击（或中键）在新标签页打开。标题后面写上级页面，行尾是打开或编辑的日子，选中的那行换成 ↵。编辑器里选中文字时 ⌘K 是加链接。
+- 输入框下面可以「只搜标题」（不搜正文和文件）、按编辑时间排序、只看今天 / 过去 7 天 / 过去 30 天编辑过的页面，「清除」全部放开；每次打开都从不筛开始。找命令和按意思搜时没有这一行。
+- **代码**：`src/retainnote/shell/dialogs/QuickFindDialog.tsx`、`src/retainnote/shell/dialogs/FindFilters.tsx`（筛选和排序）、`src/retainnote/shell/dialogs/Finder.tsx`（`group`：分组的小标题）、`src/retainnote/common/days.ts`、`src/retainnote/state/recent-pages.ts`（`recentAmong`、`recentTimes`；页面换了文件夹名时 `renameRecent` 跟着改）、`src/retainnote/common/fuzzy-find.ts`、`src/retainnote/wiring/keys.ts`
+- **测试**：`tests/e2e/find-filters.spec.ts`、`tests/e2e/navigation.spec.ts`、`tests/e2e/ramet-nav.spec.ts`、`tests/fuzzy-find.test.ts`、`tests/recent-pages.test.ts`、`tests/days.test.ts`
 
 ### ⌘K 搜附件和资料库里的文字
 - **怎么用**：⌘K 里按文件里面的字找：页面 img/、assets/ 里的 Word、PowerPoint、Excel、PDF、文本文件，和资料库里的文件；选中就打开那一页或资料库里的那个文件。还没读完时会写「结果可能不全」。
@@ -387,9 +389,9 @@
 - **测试**：`tests/layout-menu.test.ts`、`tests/e2e/mini-apps.spec.ts`、`tests/e2e/chat-page.spec.ts`
 
 ### 提示条和撤销
-- **怎么用**：做完一件事底部弹一条提示（删了、移了、导入了），有的带「撤销」「打开」「查看」；出错的是红的。一次只显示一条：带按钮的那条不会被普通的提示挤掉（普通的排在它后面），被另一条带按钮的盖住时，等那条关了再出来（比如「整理好了」的「打开」被「已合并磁盘上的改动」的「查看」盖住）。AI 的提醒几条并成一条，里面的名字各自能点（见 ai-panel.md「它在等你、做完了的提醒」）。
+- **怎么用**：做完一件事底部弹一条提示（删了、移了、导入了），有的带「撤销」「打开」「查看」；出错的是红的。鼠标停在上面（或焦点在里面）时不消失，移开后重新计时。一次只显示一条：带按钮的那条不会被普通的提示挤掉（普通的排在它后面），被另一条带按钮的盖住时，等那条关了再出来（比如「整理好了」的「打开」被「已合并磁盘上的改动」的「查看」盖住）。AI 的提醒几条并成一条，里面的名字各自能点（见 ai-panel.md「它在等你、做完了的提醒」）。
 - **代码**：`src/retainnote/common/toast.ts`、`src/retainnote/shell/Toast.tsx`
-- **测试**：`tests/retainnote-toast.test.ts`
+- **测试**：`tests/retainnote-toast.test.ts`、`tests/e2e/dialog-looks.spec.ts`
 
 ## 在页面之间走
 
