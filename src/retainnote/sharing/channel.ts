@@ -1,9 +1,19 @@
-import { ChangeSet, Compartment, EditorState, StateEffect, Transaction } from '@codemirror/state';
+import { Compartment, EditorState, StateEffect, Transaction } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
-import { getSyncedVersion, receiveUpdates, sendableUpdates } from '@codemirror/collab';
+import * as Y from 'yjs';
+import { editBody, mergeBody } from './y-text';
 import { t } from '@blog/i18n/index.mjs';
 import { decorate, editorState } from './editor';
-import { writable, type Connection, type Incoming, type Range, type WireChange } from './types';
+import { writable, type Connection, type Incoming, type Range } from './types';
+
+function unpack(data: string) {
+	return Uint8Array.from(atob(data), char => char.charCodeAt(0));
+}
+function pack(bytes: Uint8Array) {
+	const chunks: string[] = [];
+	for (let i = 0; i < bytes.length; i += 16384) chunks.push(String.fromCharCode(...bytes.subarray(i, i + 16384)));
+	return btoa(chunks.join(''));
+}
 
 const identityKey = 'rn-share-identity';
 export const nameKey = 'rn-share-name';
@@ -20,7 +30,17 @@ export class PageChannel {
 	private client = crypto.randomUUID();
 	private identity = identity();
 	private closed = false;
-	private inflight = false;
+	private doc = new Y.Doc();
+	private version = 0;
+	private queue: Uint8Array[] = [];
+	private outstanding?: { op: string; y: string };
+	private sent = false;
+	private richFocus = false;
+	get richActive() { return this.richFocus; }
+	set richActive(focused: boolean) {
+		this.richFocus = focused;
+		this.moveSoon();
+	}
 	private retry?: number;
 	private save?: number;
 	private cursor?: number;
@@ -35,6 +55,10 @@ export class PageChannel {
 
 	constructor(readonly page: { slug: string } | { token: string }, name: string) {
 		this.info.name = name;
+		if ('token' in page) {
+			window.addEventListener('offline', this.offline);
+			window.addEventListener('online', this.online);
+		}
 	}
 
 	state = () => this.info;
@@ -48,6 +72,23 @@ export class PageChannel {
 		for (const listener of this.listeners) listener();
 	}
 
+	// A browser may keep the old WebSocket in CLOSING for minutes after the network
+	// disappears. Detach it immediately without losing unacknowledged operations.
+	private offline = () => {
+		if (this.closed || this.info.ended) return;
+		const socket = this.socket;
+		this.socket = undefined;
+		socket?.close();
+		window.clearTimeout(this.retry);
+		this.sent = false;
+		this.pending.clear();
+		this.patch({ online: false, people: [], following: undefined });
+		this.paint();
+	};
+	private online = () => {
+		if (!this.info.online) this.connect();
+	};
+
 	connect = () => {
 		if (this.closed || this.info.ended) return;
 		window.clearTimeout(this.retry);
@@ -56,8 +97,8 @@ export class PageChannel {
 		this.socket?.close();
 		this.socket = socket;
 		socket.onopen = () => this.socket === socket && this.send({
-			type: 'join', ...this.page, name: this.info.name, client: this.client, identity: this.identity,
-			resume: this.view && { epoch: this.epoch, version: getSyncedVersion(this.view.state) },
+			type: 'join', format: 'y-text', ...this.page, name: this.info.name, client: this.client, identity: this.identity,
+			resume: this.view && { epoch: this.epoch, version: this.version, vector: this.vector() },
 		});
 		socket.onmessage = event => {
 			if (this.socket !== socket || this.closed || this.info.ended) return;
@@ -69,7 +110,7 @@ export class PageChannel {
 		};
 		socket.onclose = () => {
 			if (this.socket !== socket || this.closed || this.info.ended) return;
-			this.inflight = false;
+			this.sent = false;
 			this.pending.clear();
 			this.patch({ online: false, people: [], following: undefined,
 				error: this.attempt >= 2 ? t('无法连接，请检查网络、邀请链接和所有者设备是否在线') : this.info.error });
@@ -77,6 +118,12 @@ export class PageChannel {
 			this.retry = window.setTimeout(this.connect, Math.min(15000, 700 * 2 ** this.attempt++));
 		};
 	};
+
+	private vector() {
+		const vector = Y.encodeStateVector(this.doc);
+		// Leave space for name, authentication and routing in the 4 KB join packet.
+		return vector.length <= 1800 ? pack(vector) : undefined;
+	}
 
 	private send(packet: object) {
 		if (this.socket?.readyState !== WebSocket.OPEN) return false;
@@ -110,10 +157,10 @@ export class PageChannel {
 				return this.patch({ name: message.name });
 			case 'join': {
 				const { body, updates, id, name, author, epoch, version, role } = message;
-				this.inflight = false;
+				this.sent = false;
 				this.attempt = 0;
-				if (updates && this.view && id === this.info.id) this.apply(updates, version);
-				else if (body !== undefined && !this.info.dirty) this.setup(body, version, id);
+				if (updates && this.view && id === this.info.id && epoch === this.epoch) this.apply(message);
+				else if (!updates && !this.info.dirty) this.setup(body, version, id, message.y);
 				else return this.end(t('协作版本已改变，请复制草稿后重新进入'));
 				this.epoch = epoch;
 				this.patch({ online: true, id, name, author, error: '' });
@@ -129,7 +176,7 @@ export class PageChannel {
 				break;
 			}
 			case 'updates':
-				this.apply(message.updates, message.version);
+				this.apply(message);
 				this.flushSoon();
 				break;
 			case 'presence':
@@ -139,13 +186,28 @@ export class PageChannel {
 		}
 	}
 
-	private setup(body: string, version: number, id: string) {
+	private setup(body: string | undefined, version: number, id: string, y: string) {
 		this.view?.destroy();
-		this.view = new EditorView({ state: editorState(body, version, id) });
+		this.doc.destroy();
+		this.version = version;
+		this.doc = new Y.Doc();
+		Y.applyUpdate(this.doc, unpack(y));
+		const shared = this.doc.getText('body');
+		const initial = shared.toString();
+		if (body !== undefined && initial !== body) throw new Error('page mismatch');
+		this.doc.on('update', (update: Uint8Array, origin: unknown) => {
+			if (origin === 'input') this.queue.push(update);
+		});
+		this.view = new EditorView({ state: editorState(initial, version, id) });
 		this.view.dispatch({ effects: StateEffect.appendConfig.of([
 			this.access.of([]),
 			EditorView.updateListener.of(update => {
 				if (update.docChanged) {
+					for (const tr of update.transactions) {
+						if (tr.docChanged && !tr.annotation(Transaction.remote)) {
+							this.doc.transact(() => editBody(shared, tr.changes), 'input');
+						}
+					}
 					this.patch({ dirty: this.isDirty() });
 					this.flushSoon();
 				}
@@ -166,34 +228,80 @@ export class PageChannel {
 		]) });
 	}
 
-	private apply(updates: WireChange[], version: number) {
-		const view = this.view!;
-		if (updates.length) {
-			const decoded = updates.map(({ changes, clientID }) => ({ changes: ChangeSet.fromJSON(changes), clientID }));
-			view.dispatch(receiveUpdates(view.state, decoded));
-			if (decoded.some(update => update.clientID === this.info.id)) this.inflight = false;
+	private apply(message: Extract<Incoming, { type: 'updates' | 'join' }>) {
+		const { version, y } = message;
+		if (version < this.version || (message.type === 'updates' && this.version + (message.count ?? message.updates.length) !== version)) throw new Error('version mismatch');
+		this.version = version;
+		if (y) {
+			const changes = mergeBody(this.doc, unpack(y));
+			if (!changes.empty) this.view!.dispatch({
+				changes,
+				annotations: [Transaction.remote.of(true), Transaction.addToHistory.of(false)],
+			});
 		}
-		if (getSyncedVersion(view.state) !== version) throw new Error('version mismatch');
+		if (message.type === 'updates' && message.by === this.info.id && this.outstanding?.op === message.op) {
+			this.outstanding = undefined;
+			this.sent = false;
+		}
 		this.patch({ dirty: this.isDirty() });
 	}
+
 	private isDirty() {
-		return !!this.view && sendableUpdates(this.view.state).length > 0;
+		return Boolean(this.outstanding || this.queue.length);
 	}
 
 	private flushSoon() {
 		if (this.save || this.closed || this.info.ended) return;
-		this.save = window.setTimeout(() => {
-			this.save = undefined;
-			const view = this.view;
-			if (!view || this.inflight || !this.info.online) return;
-			const edits = sendableUpdates(view.state).slice(0, 100);
-			if (!edits.length) {
-				this.paint();
-				this.moveSoon();
-				return;
-			}
-			this.inflight = this.send({ type: 'edit', version: getSyncedVersion(view.state), changes: edits.map(item => item.changes.toJSON()) });
-		}, 110);
+		this.save = window.setTimeout(() => this.sendEdits(), 40);
+	}
+
+	private sendEdits() {
+		window.clearTimeout(this.save);
+		this.save = undefined;
+		if (!this.view || this.sent || !this.info.online || this.info.ended) return;
+		if (!this.outstanding && this.queue.length) {
+			const update = Y.mergeUpdates(this.queue.splice(0, 100));
+			this.outstanding = { op: crypto.randomUUID(), y: pack(update) };
+		}
+		if (this.outstanding) {
+			this.sent = this.send({ type: 'edit', epoch: this.epoch, ...this.outstanding });
+		} else {
+			this.paint();
+			this.moveSoon();
+		}
+	}
+
+	/** Wait for our own durable acknowledgement, then for the shared Markdown checkpoint. */
+	private flushing?: Promise<boolean>;
+	flush(): Promise<boolean> {
+		if (this.flushing) return this.flushing;
+		this.flushing = this.checkpoint().finally(() => { this.flushing = undefined; });
+		return this.flushing;
+	}
+	private async checkpoint() {
+		if (!this.info.online || this.info.ended || !writable(this.info.role)) return !this.isDirty() && this.info.writeback !== 'failed';
+		const until = Date.now() + 10000;
+		this.sendEdits();
+		while (this.isDirty() && Date.now() < until && this.info.online && !this.info.ended) {
+			await new Promise(resolve => window.setTimeout(resolve, 30));
+		}
+		if (this.isDirty() || !this.info.online || this.info.ended) return false;
+		return new Promise<boolean>(resolve => {
+			let done = false;
+			const finish = (result: boolean) => {
+				if (done) return;
+				done = true;
+				stop();
+				window.clearTimeout(timer);
+				this.pending.delete('flush');
+				resolve(result && !this.isDirty());
+			};
+			const stop = this.subscribe(() => {
+				if (!this.info.online || this.info.ended || !this.pending.has('flush')) finish(false);
+			});
+			const timer = window.setTimeout(() => finish(false), 10000);
+			this.command('flush', {}, () => finish(true));
+		});
 	}
 
 	private moveSoon() {
@@ -202,7 +310,7 @@ export class PageChannel {
 			this.cursor = undefined;
 			if (!this.view || !this.info.online || this.isDirty()) return;
 			const { from, to } = this.view.state.selection.main;
-			this.send({ type: 'cursor', from, to, active: this.view.hasFocus, version: getSyncedVersion(this.view.state) });
+			this.send({ type: 'cursor', from, to, active: this.view.hasFocus || this.richActive, version: this.version });
 		}, 70);
 	}
 
@@ -224,13 +332,14 @@ export class PageChannel {
 		if (!this.view || to > this.view.state.doc.length) return;
 		this.view.dispatch({ effects: EditorView.scrollIntoView(from, { y: 'center' }),
 			selection: select ? { anchor: from, head: to } : undefined });
+		this.view.dom.dispatchEvent(new CustomEvent('rn-jump', { detail: { from, to, select } }));
 	}
 
 	selection() {
 		const view = this.view;
 		if (!view || this.isDirty()) return;
 		const { from, to } = view.state.selection.main;
-		if (from < to) return { from, to, quote: view.state.sliceDoc(from, to), version: getSyncedVersion(view.state) };
+		if (from < to) return { from, to, quote: view.state.sliceDoc(from, to), version: this.version };
 	}
 
 	private end(error: string) {
@@ -244,11 +353,14 @@ export class PageChannel {
 
 	close() {
 		this.closed = true;
+		window.removeEventListener('offline', this.offline);
+		window.removeEventListener('online', this.online);
 		window.clearTimeout(this.retry);
 		window.clearTimeout(this.save);
 		window.clearTimeout(this.cursor);
 		this.socket?.close();
 		this.view?.destroy();
+		this.doc.destroy();
 		this.listeners.clear();
 	}
 }

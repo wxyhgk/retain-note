@@ -3,11 +3,15 @@ import { stat } from 'node:fs/promises';
 import { ChangeSet, Text } from '@codemirror/state';
 import { rebaseUpdates } from '@codemirror/collab';
 import { parseRetainNoteDocument } from '@blog/document/parse.ts';
+import { mergeMarkdown } from '@blog/document/three-way-merge.ts';
+import { createYRoom } from './y-room.mjs';
 import { articleProperties } from '../../../articles/schemas.mjs';
 import { t } from '@blog/i18n/index.mjs';
 
 const MAX_SIZE = 1_000_000;
 const LIMIT = 1500;
+const FLUSH_DELAY = 600;
+const conflictNotice = () => t('本机同时改动了同一处。已保留磁盘正文，所有者可在历史版本中恢复协作草稿。');
 const roles = new Set(['view', 'comment', 'edit']);
 const canWrite = peer => peer.role === 'edit' || peer.role === 'owner';
 const plain = value => typeof value === 'string' ? value.trim() : '';
@@ -78,7 +82,26 @@ function diskChange(doc, next) {
 	let from = 0, end = 0;
 	while (from < Math.min(a.length, b.length) && a[from] === b[from]) from++;
 	while (end < Math.min(a.length, b.length) - from && a[a.length - 1 - end] === b[b.length - 1 - end]) end++;
+	// Two emoji may share one half of a surrogate pair. Y.Text must receive
+	// the complete character instead of two unpaired surrogates.
+	if (from && /[\uD800-\uDBFF]/u.test(a[from - 1])) from--;
+	if (end && /[\uDC00-\uDFFF]/u.test(a[a.length - end])) end--;
 	return ChangeSet.of({ from, to: a.length - end, insert: b.slice(from, b.length - end) }, a.length);
+}
+
+// Keep independent characters in a shared paragraph when the two changes
+// do not overlap. Otherwise fall back to the editor's block-aware merge.
+function integrate(base, mine, theirs) {
+	if (theirs.eq(base) || mine.eq(theirs)) return mine;
+	if (mine.eq(base)) return theirs;
+	const local = diskChange(base, mine), remote = diskChange(base, theirs);
+	let before, after;
+	local.iterChanges((a, b) => { before = a; after = b; });
+	let apart;
+	remote.iterChanges((a, b) => { apart = b < before || a > after; });
+	if (apart) return remote.map(local).apply(mine);
+	const merge = mergeMarkdown(base.toString(), mine.toString(), theirs.toString());
+	return merge.conflicts.length ? null : textOf(merge.result());
 }
 
 export class SharedPage {
@@ -101,33 +124,137 @@ export class SharedPage {
 		return task;
 	}
 
+	// Watch notifications may arrive after the next edit (or be missed).
+	// Stat the page and its folder, not its Markdown contents, on the hot path.
+	async checkDisk() {
+		const current = await this.hub.articles.bodyVersion(this.slug).catch(() => null);
+		if (!current || current.stamp !== this.stamp) await this.hub.refresh(this);
+	}
+
 	async refresh(openingAsOwner = false) {
-		const snapshot = await this.hub.articles.snapshot(this.slug);
-		const identity = await pageIdentity(snapshot);
+		const articles = this.hub.articles;
+		const initial = await articles.bodyVersion(this.slug);
+		const snapshot = await articles.snapshot(this.slug);
+		const identity = await pageIdentity(snapshot); // Same persisted format as pre-journal invitations.
+		const final = await articles.bodyVersion(this.slug);
+		if (initial.stamp !== final.stamp) {
+			throw Object.assign(new RoomError(t('页面正在被修改，请稍候再试')), { statusCode: 409 });
+		}
 		if (this.data.identity && this.data.identity !== identity) {
 			await this.retire();
 			if (!openingAsOwner) throw new RoomError(t('页面已更换，原分享链接失效'));
 		}
 		this.data.identity = identity;
-		if (this.revision === snapshot.revision) return;
+		this.folderVersion = final.identity;
+		if (this.revision === snapshot.revision && this.doc) {
+			this.stamp = final.stamp;
+			return;
+		}
 		const { prefix, newline, doc } = split(snapshot.source);
 		check(doc.length <= MAX_SIZE, t('此页超过协作长度限制，请拆分为较短的笔记'));
+		let current = doc;
+		let complete = false;
+		if (this.pending) {
+			const merged = integrate(this.pending, this.doc, doc);
+			if (!merged || merged.length > MAX_SIZE || !merged.toString().isWellFormed() ||
+				split(prefix + merged.sliceString(0, merged.length, newline)).prefix !== prefix) {
+				// Never write a guessed resolution over an AI, Git or local edit.
+				// Commit a recoverable copy before retiring its journal.
+				const draft = this.doc.toString();
+				if (!this.data.conflict || this.data.snapshots[0]?.body !== draft) {
+					this.remember(t('协作草稿（外部修改冲突）'), draft, true);
+				}
+				this.data.conflict = true;
+				await this.hub.persist(this);
+			} else {
+				current = merged;
+			}
+			complete = current.eq(doc);
+			if (!complete) {
+				const journal = await this.hub.journal();
+				journal.rebase(this.slug, identity, doc, diskChange(doc, current));
+				this.pending = doc;
+			}
+		}
+		this.stamp = final.stamp;
 		this.title = articleProperties(snapshot.source, '').title || t('无标题');
 		this.revision = snapshot.revision;
 		this.prefix = prefix;
 		this.newline = newline;
 		if (!this.doc) {
-			this.doc = doc;
+			this.doc = current;
 			if (this.data.revision !== this.revision) this.relocate();
-		} else {
-			if (!doc.eq(this.doc)) {
-				const changes = diskChange(this.doc, doc);
-				this.advance([{ changes, clientID: 'disk' }], doc);
-				this.activity(t('本机'), t('更新了正文'));
-			}
-			this.broadcast();
-			await this.hub.persist(this);
+			return;
 		}
+		if (!current.eq(this.doc)) {
+			this.advance([{ changes: diskChange(this.doc, current), clientID: 'disk' }], current);
+			this.activity(t('本机'), t('更新了正文'));
+		}
+		await this.hub.persist(this);
+		if (complete) await this.checkpoint();
+		this.broadcast();
+	}
+
+	schedule(delay = FLUSH_DELAY) {
+		if (!this.pending || this.flushTimer || this.hub.closing) return;
+		this.flushTimer = setTimeout(() => {
+			this.flushTimer = null;
+			void this.run(() => this.flush()).catch(() => {});
+		}, delay).unref();
+	}
+
+	async checkpoint() {
+		(await this.hub.journal()).clear(this.slug);
+		this.pending = null;
+		this.weight = 0;
+		this.retry = 0;
+		this.failure = '';
+		clearTimeout(this.flushTimer);
+		this.flushTimer = null;
+	}
+
+	async flush() {
+		clearTimeout(this.flushTimer);
+		this.flushTimer = null;
+		if (!this.pending) return this.broadcast();
+		try {
+			// Reconcile even an unreported external write. save() repeats the
+			// revision check under its own per-article lock before atomic rename.
+			await this.hub.refresh(this);
+			if (!this.pending) return;
+			const source = this.prefix + this.doc.sliceString(0, this.doc.length, this.newline);
+			const change = { source, expectedRevision: this.revision, expectedIdentity: this.folderVersion };
+			const saved = await this.hub.articles.save(this.slug, change, {
+				site: this.hub.site, before: original => this.hub.history.keepWritten(this.slug, original),
+			});
+			this.revision = saved.revision;
+			this.stamp = (await this.hub.articles.bodyVersion(this.slug)).stamp;
+			await this.hub.persist(this);
+			await this.checkpoint();
+		} catch {
+			if (!this.pending) return;
+			this.failure = t('协作改动已记入日志，写入笔记失败，正在重试。');
+			this.retry = Math.min(30000, (this.retry || 500) * 2);
+			this.schedule(this.retry);
+			throw new RoomError(this.failure);
+		} finally {
+			this.broadcast();
+		}
+	}
+
+	async finish() {
+		try { await this.flush(); }
+		catch { /* An unflushed journal survives shutdown. */ }
+		this.yRoom?.destroy?.();
+	}
+
+	remember(name, body, force) {
+		const snapshots = this.data.snapshots;
+		if (!force && snapshots.length && snapshots[0].name === name && now() - snapshots[0].at <= 120000) return;
+		snapshots.unshift({ id: randomUUID(), at: now(), name, body });
+		let size = 0;
+		const full = snapshots.findIndex(item => (size += item.body.length) > 2 * MAX_SIZE);
+		snapshots.splice(full === -1 ? 16 : Math.min(16, full));
 	}
 
 	relocate() {
@@ -141,7 +268,17 @@ export class SharedPage {
 	}
 
 	async retire() {
+		if (this.pending) {
+			(await this.hub.journal()).detach(this.slug, this.data.identity, this.doc);
+			this.pending = null;
+		}
+		clearTimeout(this.flushTimer);
+		this.flushTimer = null;
+		this.failure = '';
+		this.retry = 0;
 		for (const peer of this.peers) peer.end(t('共享页面已移除'));
+		this.yRoom?.destroy?.();
+		this.yRoom = null;
 		this.data = this.hub.empty();
 		this.doc = null;
 		this.revision = null;
@@ -169,7 +306,9 @@ export class SharedPage {
 	}
 	broadcast() {
 		const { threads, log, links, snapshots } = this.data;
-		const common = { type: 'room', title: this.title, threads, log, people: this.roster() };
+		const writeback = this.failure ? 'failed' : this.pending ? 'pending' : this.data.conflict ? 'conflict' : 'saved';
+		const writebackError = this.failure || (this.data.conflict ? conflictNotice() : '');
+		const common = { type: 'room', title: this.title, threads, log, people: this.roster(), writeback, writebackError };
 		for (const peer of this.peers) {
 			const extra = peer.role === 'owner' ? {
 				links: links.map(link => this.hub.describe(this, link)),
@@ -201,11 +340,14 @@ export class SharedPage {
 		check(this.peers.size < 50, t('当前页面在线人数已满'));
 		this.peers.add(peer);
 		this.requireAccess(peer);
+		this.yRoom ??= createYRoom(this.doc);
 		const version = resume?.version;
 		const canResume = resume?.epoch === this.epoch && Number.isSafeInteger(version) && version >= this.version - this.updates.length && version <= this.version;
 		peer.send({
+			...this.yRoom.join(peer, canResume ? resume : null),
 			type: 'join', epoch: this.epoch, version: this.version, id: peer.id, author: peer.author, role: peer.role, name: peer.name,
-			...(canResume ? { updates: this.over(version).map(asUpdate) } : { body: this.doc.toString() }),
+			...(canResume ? { updates: peer.yText ? [] : this.over(version).map(asUpdate) }
+				: peer.yText ? {} : { body: this.doc.toString() }),
 		});
 		this.broadcast();
 	}
@@ -227,12 +369,22 @@ export class SharedPage {
 		while (this.retained > 4 * MAX_SIZE || this.updates.length > LIMIT) {
 			this.retained -= this.updates.shift().size;
 		}
-		const packet = { type: 'updates', updates: updates.map(asUpdate), version: this.version };
-		for (const peer of this.peers) peer.send(packet);
+		const packet = { type: 'updates', count: updates.length, updates: [], version: this.version, ...this.yRoom?.advance(updates, next) };
+		let legacy;
+		for (const peer of this.peers) {
+			if (peer.yText) peer.send(packet);
+			else peer.send(legacy ??= { ...packet, updates: updates.map(asUpdate) });
+		}
 	}
 
 	async edit(peer, message) {
 		check(canWrite(peer), t('当前权限不能编辑正文'));
+		if (typeof message.y === 'string') {
+			check(message.epoch === this.epoch, t('协作会话已更新，请先保留草稿，再重新连接'));
+			const { changes, commit } = this.yRoom.edit(peer, message);
+			await this.write(peer, [{ changes, clientID: peer.id }], undefined, commit);
+			return;
+		}
 		const { changes, version } = message;
 		const over = this.over(version);
 		let length = over[0]?.changes.length ?? this.doc.length;
@@ -247,27 +399,38 @@ export class SharedPage {
 		await this.write(peer, updates);
 	}
 
-	async write(peer, updates, action = t('编辑了正文')) {
+	async write(peer, updates, action = t('编辑了正文'), commit) {
 		let next = this.doc;
 		for (const { changes } of updates) {
 			check(changes.length === next.length && changes.newLength <= MAX_SIZE);
 			next = changes.apply(next);
 		}
 		const source = this.prefix + next.sliceString(0, next.length, this.newline);
-		check(split(source).prefix === this.prefix && source.isWellFormed(), t('协作只能修改正文，不能修改页面属性'));
+		check(split(source).prefix === this.prefix && source.isWellFormed() && !source.includes('\0'), t('协作只能修改正文，不能修改页面属性'));
 		const before = this.doc.toString();
-		this.requireAccess(peer);
-		const saved = await this.hub.articles.save(this.slug, { source, expectedRevision: this.revision }, {
-			site: this.hub.site, before: original => this.hub.history.keepWritten(this.slug, original),
-		});
-		const snapshots = this.data.snapshots;
-		if (!snapshots.length || snapshots[0].name !== peer.name || now() - snapshots[0].at > 120000 || action !== t('编辑了正文')) {
-			snapshots.unshift({ id: randomUUID(), at: now(), name: peer.name, body: before });
-			let size = 0;
-			const full = snapshots.findIndex(item => (size += item.body.length) > 2 * MAX_SIZE);
-			snapshots.splice(full === -1 ? 16 : Math.min(16, full));
+		// One durable SQLite commit per batch. Do not yield between the
+		// permission check, persistence and publication of accepted changes.
+		try {
+			const journal = await this.hub.journal();
+			this.requireAccess(peer);
+			if (this.pending && this.weight > 4 * MAX_SIZE) {
+				// A read-only Markdown directory may stay unavailable for hours.
+				// Bound log growth and replay time even while normal writes fail.
+				journal.rebase(this.slug, this.data.identity, this.pending, diskChange(this.pending, next));
+				this.weight = 0;
+			} else {
+				const length = journal.append(this.slug, this.data.identity, this.pending ? null : this.doc, updates);
+				this.weight = (this.weight || 0) + Math.max(4096, length);
+			}
+		} catch (error) {
+			if (error instanceof RoomError) throw error;
+			throw new RoomError(t('协作日志写入失败，请先保留草稿，再检查笔记库空间和写入权限'));
 		}
-		this.revision = saved.revision;
+		this.pending ??= this.doc;
+		this.data.conflict = false;
+		this.schedule();
+		this.remember(peer.name, before, action !== t('编辑了正文'));
+		commit?.();
 		this.advance(updates, next);
 		const delta = next.length - before.length;
 		this.activity(peer.name, action, (delta > 0 ? '+' : '') + delta);
@@ -285,6 +448,10 @@ export class SharedPage {
 	async dispatch(peer, message) {
 		this.requireAccess(peer);
 		const { type } = message;
+		if (type === 'flush') {
+			check(canWrite(peer), t('当前权限不能编辑正文'));
+			return this.flush();
+		}
 		if (type === 'cursor') {
 			peer.active = message.active === true;
 			peer.range = this.rangeOf(message);
@@ -316,7 +483,7 @@ export class SharedPage {
 			check(peer.role !== 'view', t('当前权限仅可查看'));
 			await this.discuss(peer, message);
 		}
-		await this.hub.persist(this);
+		if (type !== 'edit') await this.hub.persist(this);
 		this.broadcast();
 	}
 

@@ -37,6 +37,7 @@ export function followDisk(retainnote: RetainNote, { miniApps, windows, snapshot
 		refreshGit();
 	}
 	watchDisk((changes) => {
+		for (const change of changes) session.invalidatePage(change.slug);
 		refreshDerived();
 		articleList.changedOnDisk(changes);
 		// Every article's, for the plugins that follow more than the open one (a calculation that ended on another page).
@@ -51,11 +52,13 @@ export function followDisk(retainnote: RetainNote, { miniApps, windows, snapshot
 		// other files (a widget's page, the data one reads, an output) shown as they are now, as it works on them.
 		const text = change.paths.filter((path) => ARTICLE_TEXT_FILES.includes(path));
 		const otherText = text.filter((path) => !isOwnWriter(change.writers?.[path]));
-		if (text.length && !chat.hold({ slug: change.slug, paths: otherText })) session.changedOnDisk(change.paths);
+		// The invitation room applies external changes. Its hidden owner editor reloads once on leaving.
+		if (text.length && !document.querySelector('[data-page-share]') && !chat.hold({ slug: change.slug, paths: otherText })) session.changedOnDisk(change.paths);
 		retainnotePlugins.emit('retainnote/files-changed', change.slug, change.paths);
 		officeFilesChanged(change.paths.map((path) => retainnoteFileUrl(change.slug, path)));
 		if (change.paths.includes(BIBLIOGRAPHY_PATH)) void library.load(change.slug);
 	}, () => {
+		session.invalidatePage();
 		// The server restarted or the cursor expired. Read current state and let the editor merge any unsaved changes.
 		refreshDerived();
 		void articleList.load().catch(() => {});
@@ -63,6 +66,6 @@ export function followDisk(retainnote: RetainNote, { miniApps, windows, snapshot
 		if (!slug) return;
 		void filePanel.refresh();
 		void library.load(slug);
-		if (!chat.hold({ slug, paths: ARTICLE_TEXT_FILES })) session.changedOnDisk(ARTICLE_TEXT_FILES);
+		if (!document.querySelector('[data-page-share]') && !chat.hold({ slug, paths: ARTICLE_TEXT_FILES })) session.changedOnDisk(ARTICLE_TEXT_FILES);
 	});
 }

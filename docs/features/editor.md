@@ -529,9 +529,14 @@
 - **代码**：`src/retainnote/state/autosave.ts`（`Autosave`）、`src/retainnote/state/article-session.ts`、`src/retainnote/wiring/keys.ts`（`bindPageKeys`）
 - **测试**：`tests/e2e/autosave.spec.ts`、`tests/retainnote-autosave.test.ts`
 
+### 快速切回笔记
+- 在同一窗口来回切换普通笔记，会先核对文件版本。没变时复用正文和编辑器文档，保留选区、阅读位置和撤销记录。若页面被同名替换，旧草稿不会自动写到新页面。
+- 最近 12 页的响应保存在窗口内存中，按大小提前淘汰。刷新后重新加载。分段长文和协同编辑页沿用各自的编辑器加载方式。
+- 入口见 `src/retainnote/state/recent-articles.ts`、`src/retainnote/state/article-session.ts`、`src/retainnote/server/articles/article-repository.mjs` 和 `tests/e2e/fast-pages.spec.ts`。
+
 ### 每篇自己的撤销
 - **怎么用**：切到别的页面再回来，⌘Z 还能撤回离开前的改动（最近 12 篇）；离开期间文件在别处被改过，就按新文件重读、之前的撤销不再有；分段打开的长文章、实时协同的页面不留。撤销是 RetainNote 自己装的（`editor/undo.ts`：ProseMirror 的撤销，实时协同的页面换成 Yjs 的；Crepe 自带的用 fork 的 `history: false` 关掉）。
-- **代码**：`src/retainnote/editor/retainnote-editor.ts`（`keepShown`、`keptFor`、`KEPT_STATES`）、`src/retainnote/editor/undo.ts`、`packages/editor-kit/undo-boundary.ts`（`undoBoundary`：「这一步单独撤销」两种撤销都认）
+- **代码**：`src/retainnote/editor/retainnote-editor.ts`（`keepShown`、`showKept`、`KEPT_STATES`）、`src/retainnote/editor/undo.ts`、`packages/editor-kit/undo-boundary.ts`（`undoBoundary`：「这一步单独撤销」两种撤销都认）
 - **测试**：`tests/e2e/article-undo.spec.ts`、`tests/e2e/switch-articles.spec.ts`
 
 ### 磁盘上的改动自动合进来

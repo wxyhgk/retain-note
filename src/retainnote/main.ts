@@ -108,6 +108,21 @@ if (!safe.safe) preloadPlugins();
 // 设置 › 插件: how each is doing here, and turning one off or on at once.
 providePlugins({ info: retainnotePluginInfo, setEnabled: setRetainNotePluginEnabled, mods: { list: modsListed, watch: watchModsHere, status: modStatus, refresh: refreshMods }, commands: () => pluginCommands()?.list() ?? [] });
 // The left column, the bar above and the right column's tabs, drawn by React (shell/), before anything looks in them.
+// The invitation editor owns this page until the shared log has been checkpointed.
+// Wait for the regular editor to reload before letting another page replace it.
+let sharing: { owner: typeof import('./sharing/owner'); finished: Promise<void> } | undefined;
+async function leaveSharing() {
+	const active = sharing;
+	if (!active || !active.owner.isSharing()) return true;
+	if (!(await active.owner.closeSharing())) return false;
+	try {
+		await active.finished;
+		return true;
+	} catch {
+		// The sharing command reports the reload error. Keep the current page.
+		return false;
+	}
+}
 mountShell(shell, {
 	search: () => quickFind.open(),
 	showView: (view) => view === 'editor' ? showEditor() : showView(view),
@@ -156,12 +171,26 @@ mountShell(shell, {
 	showVisits: () => openVisits(),
 	sharePage: async () => {
 		const slug = session.slug;
-		if (!slug || !(await session.flush())) return;
+		if (!slug) return;
+		if (sharing) {
+			if (sharing.owner.isSharing()) await sharing.owner.openSharing(slug);
+			return;
+		}
+		if (saveState === 'reviewing') {
+			showToast(t('请先完成当前改动审阅，再进入协作。'));
+			return;
+		}
+		if (saveState === 'loading' || !(await session.flush())) return;
 		try {
-			const { openSharing } = await import('./sharing/owner');
-			if (session.slug !== slug || session.hasUnsavedEdits()) return;
-			await openSharing(slug);
-			if (slug === session.slug && !session.hasUnsavedEdits()) await session.reload();
+			const owner = await import('./sharing/owner');
+			if (sharing || session.slug !== slug || session.hasUnsavedEdits() || shellState.get().view !== 'editor') return;
+			if (editor.shared()) liveCollab.leave();
+			const finished = owner.openSharing(slug).then(async () => {
+				session.invalidatePage(slug);
+				if (slug === session.slug && !session.hasUnsavedEdits()) await session.reload();
+			}).finally(() => { sharing = undefined; });
+			sharing = { owner, finished };
+			await finished;
 		} catch {
 			showToast(t('无法打开共享页面，请检查本机服务'));
 		}
@@ -614,6 +643,7 @@ const session = new ArticleSession(
 		page: THIS_PAGE,
 	},
 	{
+		closeSharing: leaveSharing,
 		async mount(article, body, again) {
 			useArticleContext(article);
 			const scrollTop = editorScroll.scrollTop;
@@ -629,7 +659,7 @@ const session = new ArticleSession(
 			// Shown again (changed on disk): all at once, to be where it was.
 			// By its slug: an article shown before, unchanged since, comes back with its ⌘Z (keptStates).
 			// 实时协同: bound to the page's shared document when it is on (wiring/live-collab.ts).
-			const markdown = await editor.mount(body, again, { from: readingPlace.start(), key: article.slug, collab: liveCollab.joiner(article) });
+			const markdown = await editor.mount(body, again, { from: readingPlace.start(), key: article.pageIdentity ? article.slug + ':' + article.pageIdentity : article.slug, collab: liveCollab.joiner(article) });
 			liveCollab.shown(article);
 			headingFolds.show();
 			// Its 书签 found again, once all of it is there.
@@ -806,6 +836,10 @@ const articleTable = createArticleTable(tableView, {
  * left column lists the conversations for AI 问答, the pages for the others.
  */
 function showView(view: View, folder?: string): void {
+	if (sharing && view !== 'editor') {
+		void leaveSharing().then(ok => { if (ok) showView(view, folder); });
+		return;
+	}
 	const again = shellState.get().view === view;
 	shell.dataset.view = view;
 	shellState.set({ view });

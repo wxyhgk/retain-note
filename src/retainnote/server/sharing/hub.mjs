@@ -5,6 +5,7 @@ import { WebSocketServer } from 'ws';
 import { t } from '@blog/i18n/index.mjs';
 import { allowedUpgrade } from '../collab/live-articles.mjs';
 import { SharedPage, RoomError, memberName, check } from './room.mjs';
+import { JOURNAL_FILE, ShareJournal } from './journal.mjs';
 import { listenForGuests } from './network.mjs';
 import { matchesTarget, publicConfig, publicTarget } from './public-endpoint.mjs';
 
@@ -24,8 +25,8 @@ export class ShareHub {
 		this.unwatch = watcher?.subscribe(changes => {
 			for (const { slug } of changes) {
 				const room = this.rooms.get(slug);
-				if (room && (room.peers.size || room.data.links.length)) {
-					void room.run(() => this.refresh(room)).catch(() => {});
+				if (room && (room.pending || room.peers.size || room.data.links.length)) {
+					void room.run(() => room.checkDisk()).catch(() => {});
 				}
 			}
 		});
@@ -41,6 +42,14 @@ export class ShareHub {
 		// add them to source control if the notebook itself is versioned.
 		await writeFile(join(this.folder, '.gitignore'), '*\n', { flag: 'wx' }).catch(error => {
 			if (error.code !== 'EEXIST') throw error;
+		});
+	}
+
+	async journal() {
+		await (this.prepared ??= this.prepare());
+		return this.openJournal ??= ShareJournal.open(this.folder).catch(error => {
+			this.openJournal = null;
+			throw error;
 		});
 	}
 
@@ -63,6 +72,23 @@ export class ShareHub {
 			data.links = data.links.filter(valid);
 			this.rooms.set(slug, new SharedPage(this, slug, data));
 		}
+		// Recovery must complete before accepting visitors, even if no links
+		// remain or the first owner never got as far as creating an invitation.
+		if (!files.includes(JOURNAL_FILE)) return;
+		const journal = await this.journal();
+		for (const { slug, identity, base, doc } of journal.recover()) {
+			const room = this.rooms.get(slug) ?? new SharedPage(this, slug, this.empty());
+			if (room.data.identity && room.data.identity !== identity) {
+				journal.detach(slug, identity, doc);
+				continue;
+			}
+			this.rooms.set(slug, room);
+			room.data.identity = identity;
+			room.pending = base;
+			room.doc = doc;
+			room.relocate();
+			await room.run(() => room.flush()).catch(() => {}); // A failed write is retried with the journal intact.
+		}
 	}
 
 	ready() {
@@ -74,6 +100,7 @@ export class ShareHub {
 	}
 	async resume() {
 		await this.ready();
+		if (this.closing) return;
 		const jobs = [];
 		if (this.active(null)) jobs.push(this.start());
 		if (this.config.mode !== 'off') {
@@ -142,12 +169,19 @@ export class ShareHub {
 		clearInterval(this.timer);
 		this.timer = undefined;
 	}
-	async close() {
+	close() {
+		return this.closing ??= this.shutdown();
+	}
+
+	async shutdown() {
 		this.unwatch?.();
+		clearInterval(this.timer);
+		await this.loading?.catch(() => {});
 		for (const ws of this.sockets.clients) ws.terminate();
 		this.sockets.close();
-		await Promise.all([...this.rooms.values()].map(room => room.queue));
+		await Promise.all([...this.rooms.values()].map(room => room.run(() => room.finish())));
 		this.stopUnused(true);
+		(await this.openJournal)?.close();
 	}
 	network() {
 		const { urls = [], fingerprint = '' } = this.listener || {};
@@ -172,6 +206,7 @@ export class ShareHub {
 	}
 	async join(peer, message, owner) {
 		await this.ready();
+		check(!this.closing);
 		check(message.type === 'join' && secret(message.client) && secret(message.identity));
 		peer.name = memberName(message.name);
 		let room;
@@ -204,6 +239,7 @@ export class ShareHub {
 			peer.id = sign(room, scope + '/tab/' + message.client);
 			peer.author = sign(room, scope + '/author/' + (owner ? '' : message.identity));
 			for (const prior of room.peers) if (prior.id === peer.id) prior.end(t('此连接已在别处恢复'));
+			peer.yText = message.format === 'y-text';
 			room.join(peer, message.resume);
 		});
 	}
@@ -225,7 +261,13 @@ export class ShareHub {
 				peer.ended = true;
 				clearTimeout(timer);
 				clearInterval(heartbeat);
-				if (peer.room?.peers.delete(peer)) peer.room.presence();
+				if (peer.room?.peers.delete(peer)) {
+					const room = peer.room;
+					room.presence();
+					if (!room.peers.size && room.pending && !this.closing) {
+						void room.run(() => room.flush()).catch(() => {});
+					}
+				}
 			};
 			const peer = {
 				target,
@@ -257,7 +299,7 @@ export class ShareHub {
 				}
 				if (binary || (!peer.room && raw.length > 4096) || ++count > 100 || ++pending > 100 || (bytes += raw.length) > 8_000_000) return ws.terminate();
 				queue = queue.then(async () => {
-					if (peer.ended) return;
+					if (peer.ended || this.closing) return;
 					let message;
 					try {
 						message = JSON.parse(raw.toString());
@@ -270,7 +312,7 @@ export class ShareHub {
 						const room = peer.room;
 						await room.run(async () => {
 							room.requireAccess(peer);
-							if (['edit', 'accept', 'restore', 'comment'].includes(message.type)) await this.refresh(room);
+							if (['edit', 'accept', 'restore', 'comment'].includes(message.type)) await room.checkDisk();
 							await room.dispatch(peer, message);
 						});
 						if (!['edit', 'cursor', 'preview'].includes(message.type)) peer.send({ type: 'ok', action: message.type });

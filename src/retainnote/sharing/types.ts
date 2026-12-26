@@ -24,14 +24,15 @@ export type PageInfo = {
 };
 export type Connection = PageInfo & {
 	id: string; author: string; name: string; online: boolean; dirty: boolean; ended: boolean;
+	writeback?: 'pending' | 'saved' | 'failed' | 'conflict'; writebackError?: string;
 	error: string; preview?: { id: string; body: string; version: number }; following?: string;
 };
 export const writable = (role: Role) => role === 'owner' || role === 'edit';
 export const color = (id: string) => `var(--retainnote-member-${(id.charCodeAt(0) || 0) % 6})`;
 export type WireChange = { clientID: string; changes: unknown };
 export type Incoming =
-	| { type: 'join'; id: string; author: string; name: string; role: Role; epoch: string; version: number; body?: string; updates?: WireChange[] }
-	| { type: 'updates'; version: number; updates: WireChange[] }
+	| { type: 'join'; id: string; author: string; name: string; role: Role; epoch: string; version: number; y: string; body?: string; updates?: WireChange[] }
+	| { type: 'updates'; version: number; y?: string; count?: number; by?: string; op?: string; updates: WireChange[] }
 	| { type: 'presence'; people: Member[] }
 	| { type: 'role'; role: Role }
 	| { type: 'name'; name: string }

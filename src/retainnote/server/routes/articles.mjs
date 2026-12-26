@@ -198,8 +198,9 @@ export function articleRoutes(api, { site, blogRoot, articles, databases: shared
 	api.get('/notes/pictures/:slug/*path', async ({ params, response }) => sendFile(response, await notesIndex.picture(params.slug, params.path)), { streams: true });
 
 	// With who wrote the version it is now, when it was the RetainNote's page here or on another device (last-writers.mjs).
+	api.get('/articles/:slug/body-version', ({ params }) => articles.bodyVersion(params.slug));
 	api.get('/articles/:slug', async ({ params }) => {
-		const article = await articles.read(params.slug);
+		const article = await articles.read(params.slug, { forWindow: true });
 		const writer = writers.of(params.slug, article?.revision);
 		return writer ? { ...article, writer } : article;
 	});

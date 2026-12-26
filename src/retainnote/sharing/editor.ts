@@ -2,7 +2,6 @@ import { EditorState, StateEffect, StateField, type Range as Span, type Text } f
 import { Decoration, EditorView, keymap, WidgetType, MatchDecorator, ViewPlugin } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { markdown, markdownKeymap } from '@codemirror/lang-markdown';
-import { collab } from '@codemirror/collab';
 import { color, type Member, type Thread } from './types';
 
 class Caret extends WidgetType {
@@ -55,11 +54,11 @@ const headings = ViewPlugin.define(view => ({
 	update(update) { this.decorations = headingMatch.updateDeco(update, this.decorations); },
 }), { decorations: value => value.decorations });
 
-export function editorState(body: string, version: number, id: string) {
+export function editorState(body: string, _version?: number, _id?: string) {
 	return EditorState.create({
 		doc: body,
 		extensions: [
-			collab({ startVersion: version, clientID: id }), history(), highlights, headings, EditorView.lineWrapping,
+			history(), highlights, headings, EditorView.lineWrapping,
 			keymap.of([...historyKeymap, ...markdownKeymap, ...defaultKeymap]), markdown(),
 			EditorView.contentAttributes.of({ 'aria-label': 'Markdown', spellcheck: 'true' }),
 		],
