@@ -40,6 +40,7 @@ import { setBlockClipboards } from '@blog/editor-kit/clipboard/blocks.ts';
 import { articleFileDrop, replaceSlashImageItem, type ArticleFileDropHost } from './file-drop';
 import { filesInSlice, pasteFilesPlugin, type PasteFilesHost } from './paste-files';
 import { holdBlocks, movedBlocksPlugins, pageBlockDropPlugins, putBack, takeOut, type HeldBlocks, type PageBlockDrop } from './move-blocks';
+import { addButtonPlugins } from './add-button';
 import { isTouchScreen, touchHandlePlugins } from './touch-handles';
 import { articleLinkPlugins, refreshPageLines, type ArticleLinkHost } from './article-links';
 import { blockToLink, linkTargets, replaceBlock } from './link-embeds';
@@ -750,6 +751,7 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 					if (host.moveBlocks) crepe.editor.use(pageBlockDropPlugins(host.moveBlocks));
 					// A block's handle with a finger: tapped, its menu; held, the block dragged (touch-handles.ts).
 					crepe.editor.use(touchHandlePlugins);
+					crepe.editor.use(addButtonPlugins);
 					// ```database: the pages under this one as a table or a board (database/).
 					crepe.editor.use(databasePlugins);
 					// ⌘F in the article: the places found marked (find-in-article.ts).

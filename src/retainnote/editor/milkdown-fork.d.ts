@@ -48,6 +48,8 @@ declare module '@milkdown/crepe/feature/block-edit' {
 		};
 	};
 	export type BuildBlockMenu = (builder: BlockMenuBuilder, target: BlockMenuTarget) => void;
+	/** The slash menu, opened at a line without `/` typed in it (what the handle's ＋ does). */
+	export const menuAPI: import('@milkdown/kit/utils').$Ctx<{ show: (pos: number) => void; hide: () => void }, 'menuAPICtx'>;
 	export const blockMenuAPI: import('@milkdown/kit/utils').$Ctx<
 		{ toggle: (pos: number, anchor: HTMLElement, placement?: 'beside' | 'below') => void; hide: () => void },
 		'blockMenuAPICtx'

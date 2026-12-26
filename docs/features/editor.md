@@ -103,9 +103,9 @@
 ## 块：手柄、菜单、选中、移动
 
 ### 块的手柄
-- **怎么用**：鼠标放到一块上，左边出现手柄（触屏上点一下块，见「用手指操作块」）；引用里的块、提示块的第一行也有自己的手柄。点手柄（或右键）打开块菜单，按住拖动移动这一块；正在用鼠标选字时不出手柄。
-- **代码**：`third_party/milkdown`（Crepe 的 BlockEdit）、`src/retainnote/editor/block-menu.ts`（`blockFeelPlugins`）、`packages/editor-kit/blocks/block-range.ts`（`selectBlockForHandle`）
-- **测试**：`tests/e2e/block-handle.spec.ts`、`tests/e2e/block-drop-more.spec.ts`、`tests/e2e/block-click.spec.ts`
+- **怎么用**：鼠标放到一块上，左边出现手柄（触屏上点一下块，见「用手指操作块」）；引用里的块、提示块的第一行也有自己的手柄。点手柄（或右键）打开块菜单，按住拖动移动这一块；正在用鼠标选字时不出手柄。手柄左边的 ＋ 在下面加一行并打开斜杠菜单，按住 ⌥（Windows 是 Alt）点加在上面；这一行本来是空的就用这一行，不再多加。鼠标停在两个按钮上会写着它们做什么。
+- **代码**：`third_party/milkdown`（Crepe 的 BlockEdit）、`src/retainnote/editor/block-menu.ts`（`blockFeelPlugins`）、`src/retainnote/editor/add-button.ts`（＋ 加在哪、提示文字）、`packages/editor-kit/blocks/block-range.ts`（`selectBlockForHandle`）
+- **测试**：`tests/e2e/block-handle.spec.ts`、`tests/e2e/editor-notion.spec.ts`、`tests/e2e/block-drop-more.spec.ts`、`tests/e2e/block-click.spec.ts`
 
 ### 块菜单
 - **怎么用**　点手柄或右键打开，能复制块（⌘C）、创建副本（⌘D）、上移、下移、移到…（另一页，见「把块移到另一页」）、颜色…、删除、转换成……；标题有「折叠这一节」「只看这一节」「转成子页面」，表格有「行列互换」「列宽平均分」，代码块有「另存为文件」，单独一行的链接能转成视频或书签。菜单里写着每项的快捷键，键盘也能操作。打开时整块选中，光标本来就在这一块里也一样。

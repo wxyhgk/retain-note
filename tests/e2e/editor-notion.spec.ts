@@ -253,3 +253,44 @@ test('/红色, /蓝色背景, /默认颜色, /创建副本: what the line itself
 	await expect(lines.last().locator('span[data-color="red"]')).toHaveText('红的');
 	expect(await saved(page)).toContain('写字。\n\n写字。\n\n下一段。\n\n<span data-color="red"');
 });
+
+test('the ＋: under the block, over it with ⌥, in an empty line that line itself', async ({ page }) => {
+	await open(page, '甲。\n\n乙。\n\n- 一\n- 二\n\n丙。\n');
+	const lines = editor(page).locator('p');
+	const menu = page.locator('.milkdown-slash-menu[data-show="true"]');
+	const add = async (block: ReturnType<typeof editor>, modifiers: 'Alt'[] = []) => {
+		await block.hover();
+		const plus = page.locator('.milkdown-block-handle[data-show="true"] .operation-item').first();
+		await plus.hover();
+		await expect(plus).toHaveAttribute('title', /加在上面/u);
+		await plus.click({ modifiers });
+		await expect(menu).toBeVisible();
+	};
+	await add(lines.first());
+	await expect(lines).toHaveText(['甲。', '', '乙。', '一', '二', '丙。']);
+	// Beside the empty line now: the menu is for it, no line more.
+	await page.keyboard.press('Escape');
+	await expect(menu).toHaveCount(0);
+	await add(lines.nth(1));
+	await expect(lines).toHaveText(['甲。', '', '乙。', '一', '二', '丙。']);
+	await page.keyboard.type('h2');
+	await expect(menu.locator('li').first()).toContainText('标题 2');
+	await page.keyboard.press('Enter');
+	await page.keyboard.type('小标题');
+	await expect(editor(page).locator('h2')).toHaveText('小标题');
+	await add(editor(page).getByText('乙。'), ['Alt']);
+	await page.keyboard.press('Escape');
+	await page.keyboard.type('乙的上面。');
+	// (Changes within half a second of each other are undone as one.)
+	await page.waitForTimeout(700);
+	await add(editor(page).getByText('二', { exact: true }), ['Alt']);
+	await page.keyboard.press('Escape');
+	await page.keyboard.type('夹在中间');
+	expect(await saved(page)).toBe('甲。\n\n## 小标题\n\n乙的上面。\n\n乙。\n\n- 一\n\n夹在中间\n\n- 二\n\n丙。');
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect(lines).toHaveText(['甲。', '乙的上面。', '乙。', '一', '二', '丙。']);
+	// Over a list's first item: over the list.
+	await add(editor(page).getByText('一', { exact: true }), ['Alt']);
+	await expect(lines).toHaveText(['甲。', '乙的上面。', '乙。', '', '一', '二', '丙。']);
+	await expect(editor(page).locator('ul')).toHaveCount(1);
+});
