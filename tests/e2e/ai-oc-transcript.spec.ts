@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { openRetainNote, resetFixture } from './retainnote.ts';
+import { openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
 
 /**
  * The conversation drawn as OpenChamber draws one (2026-12-08; packages/ui/src/components/chat, MIT): what the author
@@ -186,7 +186,7 @@ test('looks (E2E_SHOTS)', async ({ page }) => {
 	await shoot(page, pane(page), 'panel-command');
 	// The whole page (AI 问答): a few exchanges, the navigator open.
 	for (const said of ['你好 第一句', '长回答']) await exchange(page, said);
-	await page.getByRole('tab', { name: 'AI 问答' }).click();
+	await workspaceMenu(page, 'sidebar-chats');
 	const view = page.locator('#chat-view');
 	await expect(view.locator('.ai-message').first()).toBeVisible();
 	await page.mouse.move(0, 0);

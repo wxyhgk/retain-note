@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { editFixture, editor, openRetainNote, resetFixture } from './retainnote.ts';
+import { editFixture, editor, openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
 
 // AI 问答, as Notion's: the AI tab's panel itself, moved whole into the middle; the left column lists the conversations
 // (chats/) in place of the pages. The AI is a stand-in (fake-agents/fake-acp.mjs).
@@ -22,7 +22,7 @@ test.beforeEach(() => resetFixture());
 test('AI 问答: a conversation whole in the middle, listed on the left; there again once reloaded; 页面 back to the article; deleted', async ({ page }) => {
 	await openRetainNote(page);
 	await expect(view(page)).toBeHidden();
-	await page.getByRole('tab', { name: 'AI 问答' }).click();
+	await workspaceMenu(page, 'sidebar-chats');
 	await expect(view(page)).toBeVisible();
 	await expect(page.locator('.editor-panel')).toBeHidden();
 	await expect(page.locator('#article-list')).toBeHidden();
@@ -62,7 +62,7 @@ test('AI 问答: a conversation whole in the middle, listed on the left; there a
 	await page.reload();
 	await expect(view(page)).toBeVisible();
 	await expect(view(page).locator('.ai-user .ai-bubble')).toHaveText(['几块', '能量图']);
-	await expect(page.getByRole('tab', { name: 'AI 问答' })).toHaveAttribute('aria-selected', 'true');
+	await expect(page.locator('#sidebar-pane-chats')).toBeVisible();
 	await expect(editor(page)).toHaveCount(0);
 	await say(page, '上下文');
 	await expect(view(page).locator('.ai-message').last()).toContainText('收到的是');
@@ -70,12 +70,12 @@ test('AI 问答: a conversation whole in the middle, listed on the left; there a
 	await expect(editor(page)).toHaveCount(0);
 
 	// 页面: the article, its list; AI 问答 again: this conversation.
-	await page.getByRole('tab', { name: '页面' }).click();
+	await workspaceMenu(page, 'sidebar-pages');
 	await expect(view(page)).toBeHidden();
 	await expect(page.locator('#article-title-input')).toHaveValue('RetainNote 测试夹具');
 	await expect(page.locator('#article-list')).toBeVisible();
 	expect(new URL(page.url()).searchParams.get('chat')).toBeNull();
-	await page.getByRole('tab', { name: 'AI 问答' }).click();
+	await workspaceMenu(page, 'sidebar-chats');
 	await expect(view(page).locator('.ai-user .ai-bubble')).toHaveText(['几块', '能量图', '上下文']);
 
 	// Deleted from the list (no asking: 撤销 under the list a while): another shown; its folder gone once 撤销 is.
@@ -100,7 +100,7 @@ test('⤢ in the AI tab: the panel itself whole, in the middle; ⤡ back in the 
 	await expect(view(page)).toBeVisible();
 	await expect(view(page).locator('.ai-user .ai-bubble')).toHaveText('几块 侧边');
 	await expect(view(page).locator('.ai-message .ai-block')).toHaveCount(4);
-	await expect(page.getByRole('tab', { name: 'AI 问答' })).toHaveAttribute('aria-selected', 'true');
+	await expect(page.locator('#sidebar-pane-chats')).toBeVisible();
 	// The very panel of the AI tab, moved: the tab away meanwhile.
 	await expect(view(page).locator('#side-ai')).toHaveCount(1);
 	await expect(page.locator('#side-tab-ai')).toBeHidden();
@@ -132,7 +132,7 @@ test('⤢ in the AI tab: the panel itself whole, in the middle; ⤡ back in the 
 
 test('a conversation is renamed from its menu (its page’s title too); the newest listed first, kept so once reloaded', async ({ page }) => {
 	await openRetainNote(page);
-	await page.getByRole('tab', { name: 'AI 问答' }).click();
+	await workspaceMenu(page, 'sidebar-chats');
 	await expect(view(page)).toBeVisible();
 	const shown = () => new URL(page.url()).searchParams.get('chat');
 	await expect.poll(shown).toMatch(/^chat-/u);
@@ -163,7 +163,7 @@ test('a conversation is renamed from its menu (its page’s title too); the newe
 	// Named, not spoken in: where it was (the order is when they were last spoken in), and so once read again.
 	expect(await place('乙问题')).toBeLessThan(await place('第一个对话'));
 	await page.reload();
-	await page.getByRole('tab', { name: 'AI 问答' }).click();
+	await workspaceMenu(page, 'sidebar-chats');
 	await expect(row('第一个对话')).toHaveCount(1);
 	expect(await place('乙问题')).toBeLessThan(await place('第一个对话'));
 });
@@ -220,7 +220,7 @@ test('显示方式 › 悬浮: the AI panel floats over the RetainNote, moved by
 	await page.getByRole('menuitem', { name: /^全屏/u }).click();
 	await expect(view(page)).toBeVisible();
 	await expect(page.locator('#ai-float')).toBeHidden();
-	await page.locator('#sidebar-pages').click();
+	await workspaceMenu(page, 'sidebar-pages');
 	await expect(page.locator('#ai-float')).toBeVisible();
 	await page.locator('#ai-float').getByRole('button', { name: '显示方式' }).click();
 	await page.getByRole('menuitem', { name: /^侧栏/u }).click();

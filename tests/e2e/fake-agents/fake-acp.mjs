@@ -10,7 +10,7 @@
 import { spawn } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { Readable, Writable } from 'node:stream';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -477,10 +477,10 @@ const app = agent({ name: 'fake' })
 			return { stopReason: 'end_turn' };
 		}
 		// Files given with it: read where the RetainNote says they are, on this machine.
-		const given = [...said.matchAll(/^- (\/.+)$/gmu)].map((match) => match[1]).filter(() => said.includes('用户随这条消息给你的文件'));
+		const given = said.includes('用户随这条消息给你的文件') ? [...said.matchAll(/^- (.+)$/gmu)].map((match) => match[1]).filter(isAbsolute) : [];
 		if (given.length) {
 			const { readFileSync } = await import('node:fs');
-			await words('agent_message_chunk', given.map((path) => `读到 ${path.split('/').pop()}：${readFileSync(path, 'utf8').trim()}`).join('；'));
+			await words('agent_message_chunk', given.map((path) => `读到 ${basename(path)}：${readFileSync(path, 'utf8').trim()}`).join('；'));
 			return { stopReason: 'end_turn' };
 		}
 		if (pictures.length) {

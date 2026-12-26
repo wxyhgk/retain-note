@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { motion } from 'motion/react';
-import { AlarmClock, Blocks, ChevronDown, Eye, Inbox, MessageCircleQuestion, ShieldCheck, FolderUp, Newspaper, Upload, FileText, Globe, House, LayoutGrid, LayoutTemplate, Library, Search, Sparkles, Plus, Settings, SlidersHorizontal, SquarePen, StarOff, Table2, Trash2, type LucideIcon } from 'lucide-react';
+import { AlarmClock, Blocks, ChevronDown, Eye, Inbox, MessageCircleQuestion, ShieldCheck, FolderUp, Newspaper, Upload, FileText, Globe, House, LayoutGrid, LayoutTemplate, Library, Sparkles, Plus, Settings, SlidersHorizontal, SquarePen, StarOff, Table2, Trash2 } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
@@ -14,11 +14,13 @@ import { APP_KEYS, shownKey } from '../common/shortcuts';
 import { keep, kept } from '../common/kept';
 import { toReview } from '../common/to-review';
 import { useStore } from '../common/store';
+import { GroupLinks, ListSwitch, useSidebarLists } from './SidebarLists';
 import { ChatList } from './ChatList';
 import { useStatusOf } from './chat-ui';
 import { pendingRequests } from './chat-status';
 import { lookAhead } from './chat-look-ahead';
-import { AssistantRow } from './AssistantRow';
+import { AssistantMenuItems, FollowUps } from './AssistantRow';
+import { inbox } from '../common/inbox';
 import { ICON_BUTTON, Item, PluginIcon, ROW, functionMenu } from './SidebarButtons';
 import { openCustom, pinnedKeys, sidebarLayout, sidebarPlugins } from './sidebar-layout';
 import { ToReviewItem } from './ToReview';
@@ -147,30 +149,6 @@ function Favorites() {
 	);
 }
 
-/** Only 页面 and AI 问答 switch the list. The remaining rows open their views directly. */
-function NavRow({ id, controls, icon: Icon, label, selected, active, notice, onClick }: { id: string; controls?: string; icon: LucideIcon; label: string; selected?: boolean; active?: boolean; notice?: string; onClick(): void }) {
-	return (
-		<button
-			id={id}
-			type="button"
-			role={controls ? 'tab' : undefined}
-			aria-label={label}
-			aria-description={notice}
-			aria-controls={controls}
-			aria-selected={selected}
-			aria-current={!controls && active ? 'page' : undefined}
-			tabIndex={controls && !selected ? -1 : 0}
-			data-active={active || undefined}
-			className="workspace-nav-row"
-			onClick={onClick}
-		>
-			<Icon aria-hidden size={17} strokeWidth={1.8} />
-			<span className="truncate">{label}</span>
-			{notice && <span aria-hidden className="workspace-nav-notice" />}
-		</button>
-	);
-}
-
 /** A shortcut to the original prompt, never an approval outside its context. */
 function RequestInbox() {
 	const { chats } = useShell();
@@ -204,62 +182,18 @@ function RequestInbox() {
 	);
 }
 
-function WorkspaceNav({ pinned }: { pinned: string[] }) {
-	const act = useActions();
-	const { view, chats, chat } = useShell();
-	const chatting = view === 'chat';
-	const { statusOf, marks } = useStatusOf(chat);
-	const notice = useMemo(() => !chatting && chats?.some((each) => {
-		const status = statusOf(each);
-		return status === 'failed' || status === 'unseen';
-	}), [chatting, chats, chat, marks]);
-	return (
-		<nav id="workspace-nav" aria-label={t('工作区导航')}
-			onPointerOver={event => {
-				if (event.pointerType === 'touch') return;
-				const nav = event.currentTarget;
-				const row = (event.target as Element).closest<HTMLElement>('.workspace-nav-row');
-				if (!row) { delete nav.dataset.hover; return; }
-				if (nav.dataset.hover === row.id) return;
-				nav.style.setProperty('--row-top', row.offsetTop + 'px');
-				nav.dataset.hover = row.id;
-			}}
-			onPointerLeave={event => { delete event.currentTarget.dataset.hover; }}
-		>
-			<div
-				role="tablist"
-				aria-orientation="vertical"
-				aria-label={t('侧边栏')}
-				onKeyDown={(event) => {
-					if (!['ArrowUp', 'ArrowDown', 'ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
-					event.preventDefault();
-					const toChats = event.key === 'End' || (event.key !== 'Home' && !chatting);
-					act.showView(toChats ? 'chat' : 'editor');
-					document.getElementById(toChats ? 'sidebar-chats' : 'sidebar-pages')?.focus();
-				}}
-			>
-				<NavRow id="sidebar-pages" controls="sidebar-pane-pages" icon={House} label={t('页面')} selected={!chatting} active={view === 'table'} onClick={() => act.showView('editor')} />
-				<NavRow id="sidebar-chats" controls="sidebar-pane-chats" icon={Sparkles} label={t('AI 问答')} selected={chatting} active={chatting} notice={notice ? t('有待处理的对话') : undefined} onClick={() => act.showView('chat')} />
-			</div>
-			{!pinned.includes('drive') && <NavRow id="sidebar-drive" icon={Library} label={t('资料库')} active={view === 'drive'} onClick={() => act.showView('drive')} />}
-			{!pinned.includes('apps') && <NavRow id="sidebar-apps" icon={Blocks} label={t('小程序')} active={view === 'apps'} onClick={() => act.showView('apps')} />}
-			<NavRow id="sidebar-automations" icon={AlarmClock} label={t('定时任务')} onClick={act.openAutomations} />
-		</nav>
-	);
-}
-
 /**
  * One of the two lists in the middle of the column (the pages, the conversations). Switching goes straight to the
  * other list, no slide across: a slide over a long list takes as long as the list is long, repainting it all the way.
  * The one left is out of sight and of the keys at once; the one come to fades up in a moment (FADE_IN), so the
  * switch lands without a hard cut. Both stay in the page.
  */
-function Pane({ id, labelledBy, shown, children }: { id: string; labelledBy: string; shown: boolean; children: ReactNode }) {
+function Pane({ id, label, shown, children }: { id: string; label: string; shown: boolean; children: ReactNode }) {
 	return (
 		<motion.div
 			id={id}
-			role="tabpanel"
-			aria-labelledby={labelledBy}
+			role="region"
+			aria-label={label}
 			initial={false}
 			animate={shown ? { opacity: 1, y: 0 } : { opacity: 0, y: 4 }}
 			transition={FADE_IN}
@@ -309,20 +243,54 @@ function useSwipe(host: { current: HTMLElement | null }, chatting: boolean, go: 
 	}, [host]);
 }
 
-/** Workspace menu at the top of the sidebar. */
-function WorkspaceMenu({ siteTitle }: { siteTitle: string }) {
+/** Workspace menu at the foot of the sidebar. */
+function WorkspaceMenu({ siteTitle, show }: { siteTitle: string; show(list: string): void }) {
+	const { view, chats, chat } = useShell();
+	const chatting = view === 'chat';
+	const { statusOf, marks } = useStatusOf(chat);
+	const notice = useMemo(() => !chatting && chats?.some((each) => {
+		const status = statusOf(each);
+		return status === 'failed' || status === 'unseen';
+	}), [chatting, chats, chat, marks]);
+	const { unread } = useStore(inbox);
+	// Open the modal only once the menu has released focus and the Escape key.
+	const after = useRef<(() => void) | null>(null);
 	const act = useActions();
 	const item = 'gap-2.5 [&_svg]:size-3.5 [&_svg]:text-muted-foreground';
 	return (
 		<DropdownMenu>
 			<DropdownMenuTrigger asChild>
-				<Button id="workspace-menu" type="button" variant="ghost" aria-label={siteTitle} title={siteTitle} className="h-8 min-w-0 flex-1 justify-start gap-2 rounded-md px-2 has-[>svg]:px-2 text-(length:--retainnote-fs-body) font-normal text-foreground hover:bg-(--retainnote-hover)">
+				<Button id="workspace-menu" type="button" variant="ghost" aria-label={siteTitle} aria-description={unread ? t('{count} 条未读', { count: unread }) : notice ? t('有待处理的对话') : undefined} title={siteTitle} className="h-8 min-w-0 flex-1 justify-start gap-2 rounded-md px-2 has-[>svg]:px-2 text-(length:--retainnote-fs-body) font-normal text-foreground hover:bg-(--retainnote-hover)">
 					<img src="/favicon.svg" width={20} height={20} alt="" className="size-5 flex-none" />
 					<strong className="min-w-0 truncate font-semibold">{siteTitle}</strong>
 					<ChevronDown aria-hidden className="size-3.5 text-muted-foreground" />
+					{unread > 0 ? <span id="assistant-unread" aria-hidden className="text-(length:--retainnote-fs-caption) text-muted-foreground tabular-nums">{unread > 99 ? '99+' : unread}</span> : notice && <span aria-hidden className="workspace-nav-notice" />}
 				</Button>
 			</DropdownMenuTrigger>
-			<DropdownMenuContent side="bottom" align="start" className="w-56">
+			<DropdownMenuContent
+				side="top" align="start" className="w-56"
+				onCloseAutoFocus={(event) => {
+					if (!after.current) return;
+					event.preventDefault();
+					const launch = after.current;
+					after.current = null;
+					launch();
+				}}
+			>
+				<DropdownMenuItem id="sidebar-pages" className={item} aria-controls="sidebar-pane-pages" aria-current={view === 'editor' ? 'page' : undefined} onSelect={() => { show('pages'); act.showView('editor'); }}>
+					<House aria-hidden />
+					{t('页面')}
+				</DropdownMenuItem>
+				<DropdownMenuItem id="sidebar-chats" className={item} aria-controls="sidebar-pane-chats" aria-current={chatting ? 'page' : undefined} aria-description={notice ? t('有待处理的对话') : undefined} onSelect={() => { show('chats'); act.showView('chat'); }}>
+					<Sparkles aria-hidden />
+					{t('AI 问答')}
+				</DropdownMenuItem>
+				<AssistantMenuItems className={item} />
+				<DropdownMenuItem id="sidebar-automations" className={item} onSelect={() => { after.current = act.openAutomations; }}>
+					<AlarmClock aria-hidden />
+					{t('定时任务')}
+				</DropdownMenuItem>
+				<DropdownMenuSeparator />
 				<DropdownMenuItem id="import-markdown-files" className={item} onSelect={() => act.importMarkdown('files')}>
 					<Upload aria-hidden />
 					{t('导入 Markdown 文件…')}
@@ -442,7 +410,7 @@ function MoreMenu() {
 	);
 }
 
-/** The functions pinned under the search box (自定义侧栏), in the author's order; the right button takes one off. */
+/** The functions explicitly pinned above the lists (自定义侧栏), in the author's order; the right button takes one off. */
 function PinnedRows() {
 	const act = useActions();
 	const { view, count } = useShell();
@@ -489,23 +457,25 @@ function PinnedRows() {
 
 /** Keep navigation and both lists in a single resizable column. */
 export function Sidebar({ siteTitle }: { siteTitle: string }) {
-	const { view, chats, chat, chatLibrary, indexing } = useShell();
+	const { chats, chat, chatLibrary, indexing } = useShell();
 	const act = useActions();
-	const chatting = view === 'chat';
+	const sidebar = useSidebarLists();
+	const chatting = sidebar.selected === 'chats';
+	const searchKey = shownKey(APP_KEYS.find[0]);
+	const searchShortcut = searchKey.replace(/^⌘/u, 'Meta+').replace(/^Ctrl\+/u, 'Control+');
 	const pages = useSection('article-list');
 	const lists = useRef<HTMLDivElement>(null);
-	useSwipe(lists, chatting, (toChats) => act.showView(toChats ? 'chat' : 'editor'));
+	useSwipe(lists, chatting, (toChats) => sidebar.select(toChats ? 'chats' : 'pages'));
 	// The conversation the pointer rests on read ahead: opened at once when clicked.
 	const [looking] = useState(() => lookAhead((id) => act.prefetchChat(id)));
 	const layout = useStore(sidebarLayout);
 	const { list } = useStore(sidebarPlugins);
 	const pinned = pinnedKeys(layout, list.map((entry) => entry.key));
-	const searchKey = shownKey(APP_KEYS.find[0]);
-	const searchShortcut = searchKey.replace(/^⌘/u, 'Meta+').replace(/^Ctrl\+/u, 'Control+');
 	return (
 		<div className="workbench-column">
 			<div className="workspace-heading">
-				<WorkspaceMenu siteTitle={siteTitle} />
+				<img alt="" className="mx-2 size-4 rounded-xs" src="/favicon.svg" />
+				<div className="flex-1" />
 				<RequestInbox />
 				<Tip label={t('新建页面')} side="bottom">
 					<button id="new-article-secondary" type="button" className={ICON_BUTTON} aria-label={t('新建页面')}
@@ -514,15 +484,12 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 					</button>
 				</Tip>
 			</div>
-			{/* Search the whole workspace from either list. AI 问答 also has a filter for conversations only. */}
-			<div className="px-2">
-				<button id="open-search" type="button" aria-haspopup="dialog" aria-keyshortcuts={searchShortcut} aria-label={t('搜索或提问 {key}', { key: searchKey })} className="workspace-nav-row" onClick={act.search}>
-					<Search aria-hidden size={17} strokeWidth={1.8} />
-					<span className="min-w-0 flex-1 truncate">{t('搜索')}</span>
-					<Kbd aria-hidden className="h-5 rounded-xs bg-(--retainnote-hover) px-1.5 text-(length:--retainnote-fs-caption) text-muted-foreground">{searchKey}</Kbd>
-				</button>
-			</div>
-			{/* 按意思搜 indexing in the background (semantic-index.mjs): under the search it is for, while it goes on. */}
+			<button id="open-search" type="button" aria-haspopup="dialog" aria-keyshortcuts={searchShortcut} aria-label={t('搜索或提问 {key}', { key: searchKey })} onClick={act.search}>
+				<span className="truncate">{t('搜索或提问')}</span>
+				<Kbd aria-hidden>{searchKey}</Kbd>
+			</button>
+			<ListSwitch lists={sidebar} />
+			<FollowUps />
 			{indexing && (
 				<div id="semantic-index-progress" className="flex items-center gap-2 px-4 pt-1.5 text-(length:--retainnote-fs-caption) text-muted-foreground" title={t('按意思搜正在给笔记、资料库和 AI 对话建立索引')}>
 					<span className="h-[3px] flex-1 overflow-hidden rounded-full bg-accent">
@@ -531,13 +498,10 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 					<span className="tabular-nums">{t('建立索引 {done}/{total}', { done: indexing.done, total: indexing.total })}</span>
 				</div>
 			)}
-			{/* 助手: its page (what the author said to it, its answers, every notice), how many notices are not read. */}
-			<WorkspaceNav pinned={pinned} />
-			<AssistantRow />
 			<PinnedRows />
 			{/* The pages and the conversations: two lists over each other, switching straight; a swipe along them goes from one to the other. */}
 			<div ref={lists} className="relative mt-1 min-h-0 flex-1 overflow-hidden">
-				<Pane id="sidebar-pane-pages" labelledBy="sidebar-pages" shown={!chatting}>
+				<Pane id="sidebar-pane-pages" label={t('页面')} shown={sidebar.selected === 'pages'}>
 					<Favorites />
 					<Heading
 						title={t('工作区')}
@@ -546,7 +510,7 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 						label={t('新建页面')}
 						onAdd={() => { pages.change(true); act.newPage(); }}
 						onAddMore={act.newFromTemplate}
-						hidden={chatting}
+						hidden={sidebar.selected !== 'pages'}
 						actions={
 							<>
 								<Tip label={t('从模板新建')} side="bottom">
@@ -558,21 +522,26 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 						}
 					/>
 					{/* The pages, as a tree: article-list.ts draws it. */}
-					<nav id="article-list" aria-label={t('页面列表')} data-host hidden={chatting || !pages.expanded} />
+					<nav id="article-list" aria-label={t('页面列表')} data-host hidden={sidebar.selected !== 'pages' || !pages.expanded} />
 				</Pane>
-				<Pane id="sidebar-pane-chats" labelledBy="sidebar-chats" shown={chatting}>
+				<Pane id="sidebar-pane-chats" label={t('AI 问答')} shown={chatting}>
 					{/* The filter, 要你处理, 置顶, 课题, 最近, the undo bar and 「对话管理」 at the foot. */}
 					<ChatList chats={chats} chosen={chat} library={chatLibrary} hidden={!chatting} looking={looking} />
 				</Pane>
+				<GroupLinks lists={sidebar} />
 			</div>
 			{/* The others with the RetainNote open (another device, another window): what each looks at, opened here on a click. */}
 			<DevicesHere />
 			{/* 自定义侧栏, as Notion's: which functions are pinned here, and in what order. */}
+			<button type="button" id="open-sidebar-custom" onClick={openCustom}>
+				<SlidersHorizontal aria-hidden size={16} strokeWidth={1.75} />
+				{t('自定义侧栏')}
+			</button>
 			<div className="workspace-footer">
-				<NavRow id="sidebar-settings" icon={Settings} label={t('设置')} onClick={act.openSettings} />
-				<Tip label={t('自定义侧栏')} side="top">
-					<button type="button" id="open-sidebar-custom" aria-label={t('自定义侧栏')} className={ICON_BUTTON} onClick={openCustom}>
-						<SlidersHorizontal aria-hidden size={16} strokeWidth={1.75} />
+				<WorkspaceMenu siteTitle={siteTitle} show={sidebar.select} />
+				<Tip label={t('设置')} side="top">
+					<button type="button" id="sidebar-settings" className={ICON_BUTTON} aria-label={t('设置')} onClick={act.openSettings}>
+						<Settings aria-hidden size={16} />
 					</button>
 				</Tip>
 				<MoreMenu />

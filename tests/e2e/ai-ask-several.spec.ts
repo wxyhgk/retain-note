@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 
-import { openRetainNote, resetFixture } from './retainnote.ts';
+import { openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
 
 // 同时问几个 AI (the author's own, AskAlso.tsx, AlsoTabs.tsx): ticked 也问 in the AI menu at the input's bottom left
 // (the conversation's own AI is not among them; how each is paid for; the model each is asked with; 上次), what is said
@@ -99,7 +99,7 @@ test('a new author message pauses a waiting handoff without interrupting the par
 
 async function openChats(page: Page): Promise<Locator> {
 	await openRetainNote(page);
-	await page.getByRole('tab', { name: 'AI 问答' }).click();
+	await workspaceMenu(page, 'sidebar-chats');
 	await expect(list(page)).toBeVisible();
 	await expect.poll(() => shown(page)).toMatch(/^chat-/u);
 	const was = shown(page);

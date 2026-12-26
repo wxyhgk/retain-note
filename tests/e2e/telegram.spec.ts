@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 import { telegramStandIn } from '../../src/retainnote/server/notify/telegram-stand-in.mjs';
-import { openSettings, openRetainNote, resetFixture } from './retainnote.ts';
+import { openSettings, openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
 
 // 设置 › 连接 › QQ、Telegram 和主动消息 › Telegram: the author's bot by its token (from @BotFather), bound to the author's
 // chat by a code (the t.me link, `/start <code>`), a test message sent; the 助手 page: what is said on Telegram comes in,
@@ -86,10 +86,12 @@ test('助手: Telegram not set up, no chip; set up and bound, what is said on Te
 	// The settings file was written behind the server's back (a test before had a token): read anew.
 	await put(page, 'telegram', {});
 	const opening = page.waitForResponse('**/api/retainnote/assistant/open');
-	await page.locator('#open-assistant').click();
+	await workspaceMenu(page, 'open-assistant');
 	const opened = await opening;
 	expect(opened.ok(), await opened.text()).toBe(true);
-	await expect(page.locator('#open-assistant')).toHaveAttribute('aria-pressed', 'true');
+	await page.locator('#workspace-menu').click();
+	await expect(page.locator('#open-assistant')).toHaveAttribute('aria-current', 'page');
+	await page.keyboard.press('Escape');
 	await expect(page.locator('#chat-bar-title .ai-assistant-channel[data-channel="qq"]')).toHaveText('QQ 未连接');
 	await expect(page.locator('#chat-bar-title .ai-assistant-channel[data-channel="telegram"]')).toHaveCount(0);
 
@@ -98,7 +100,7 @@ test('助手: Telegram not set up, no chip; set up and bound, what is said on Te
 	await put(page, 'telegram', { on: true });
 	await expect.poll(async () => (await get(page, 'telegram')).state).toBe('connected');
 	await page.reload();
-	await page.locator('#open-assistant').click();
+	await workspaceMenu(page, 'open-assistant');
 	const chip = page.locator('#chat-bar-title .ai-assistant-channel[data-channel="telegram"]');
 	await expect(chip).toHaveText('Telegram 已连接');
 	await expect(page.locator('#chat-bar-title .ai-assistant-channel[data-channel="qq"]')).toHaveText('QQ 未连接');

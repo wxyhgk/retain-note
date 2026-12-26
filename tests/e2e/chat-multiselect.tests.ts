@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 
-import { openRetainNote, resetFixture } from './retainnote.ts';
+import { openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
 
 // Several conversations chosen at once, as in Finder: in the left column's short list (⌘-click, ⇧-click; dragged
 // together onto a folder, their menu, ⌫, Escape) and in 对话管理 (⌘ ⇧ in every place: the top, 最近, 已归档, what the
@@ -54,7 +54,7 @@ const countLine = (page: Page) => manager(page).locator('.cm-count-line');
 
 async function openChats(page: Page): Promise<void> {
 	await openRetainNote(page);
-	await page.getByRole('tab', { name: 'AI 问答' }).click();
+	await workspaceMenu(page, 'sidebar-chats');
 	await expect(column(page)).toBeVisible();
 }
 async function openManager(page: Page): Promise<void> {

@@ -11,22 +11,27 @@ async function open(page: Page) {
 
 test('pointer, keyboard and reduced motion keep navigation stable', async ({ page }, info) => {
 	await open(page);
-	const nav = page.locator('#workspace-nav');
-	const entry = page.locator('#sidebar-drive');
-	const before = await entry.boundingBox();
-	await page.locator('#sidebar-pages').hover();
-	await entry.hover();
-	await expect(nav).toHaveAttribute('data-hover', 'sidebar-drive');
-	const layer = () => nav.evaluate(n => getComputedStyle(n, '::before').content);
-	await expect.poll(layer).not.toBe('none');
-	expect(await entry.boundingBox()).toEqual(before);
+	const trigger = page.locator('#workspace-menu');
+	const tree = page.locator('#article-list');
+	const before = await tree.boundingBox();
 	await page.screenshot({ path: info.outputPath('workspace.png') });
+	await trigger.click();
+	const first = page.locator('#sidebar-pages');
+	await first.hover();
+	await page.locator('#sidebar-chats').hover();
+	expect(await tree.boundingBox()).toEqual(before);
+	await page.keyboard.press('Escape');
+	await expect(first).toHaveCount(0);
 	await page.emulateMedia({ reducedMotion: 'reduce' });
-	await expect.poll(layer).toBe('none');
-	await page.locator('#sidebar-pages').press('ArrowDown');
+	await trigger.press('Enter');
+	await expect(first).toBeFocused();
+	await page.keyboard.press('ArrowDown');
 	await expect(page.locator('#sidebar-chats')).toBeFocused();
 	await page.keyboard.press('Home');
-	await expect(page.locator('#sidebar-pages')).toBeFocused();
+	await expect(first).toBeFocused();
+	await page.keyboard.press('Escape');
+	await expect(trigger).toBeFocused();
+	expect(await tree.boundingBox()).toEqual(before);
 });
 
 test('commands preserve search text and retry an incomplete result without losing focus', async ({ page }, info) => {

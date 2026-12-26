@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { openRetainNote, resetFixture } from './retainnote.ts';
+import { openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
 
 const pane = (page: Page) => page.locator('#side-ai');
 const editor = (page: Page) => pane(page).locator('.ai-input .ProseMirror');
@@ -76,7 +76,7 @@ test('narrow composer keeps page context distinct from files, inserts @ at the c
 test('full page has one header, a shared permissions selection, tool history and an attributed answer', async ({ page }) => {
 	await page.setViewportSize({ width: 1440, height: 920 });
 	await openRetainNote(page);
-	await page.getByRole('tab', { name: 'AI 问答' }).click();
+	await workspaceMenu(page, 'sidebar-chats');
 	const chat = pane(page);
 	const header = page.locator('#chat-bar-title');
 	await expect(header.locator('.ai-title')).toHaveCount(0);
@@ -98,7 +98,7 @@ test('full page has one header, a shared permissions selection, tool history and
 	await page.getByRole('menuitemradio', { name: '每步都问' }).click();
 	await expect(mode).toHaveAttribute('aria-label', '权限：每步都问');
 
-	const nav = await page.locator('#workspace-nav').boundingBox();
+	const nav = await page.locator('.workspace-heading').boundingBox();
 	// Other conversations can still be waiting for approval in the same isolated profile.
 	const inboxCount = () => page.locator('#request-inbox .request-count').evaluateAll(nodes => Number(nodes[0]?.textContent ?? 0));
 	const alreadyWaiting = await inboxCount();
@@ -106,7 +106,7 @@ test('full page has one header, a shared permissions selection, tool history and
 	await editor(page).press('Enter');
 	await expect(header.locator('.ai-session-status')).toHaveText('等你批准');
 	await expect(page.locator('#request-inbox')).toBeVisible();
-	expect(await page.locator('#workspace-nav').boundingBox()).toEqual(nav);
+	expect(await page.locator('.workspace-heading').boundingBox()).toEqual(nav);
 	await page.locator('#request-inbox').click();
 	const request = page.getByRole('menuitem').filter({ hasText: '跑一下' }).filter({ hasText: '等你批准' }).first();
 	await expect(request).toBeVisible();
@@ -135,7 +135,7 @@ test('full page has one header, a shared permissions selection, tool history and
 test('整页问答在矮窗口中预览长引用时固定操作栏', async ({ page }) => {
 	await page.setViewportSize({ width: 1120, height: 640 });
 	await openRetainNote(page);
-	await page.getByRole('tab', { name: 'AI 问答' }).click();
+	await workspaceMenu(page, 'sidebar-chats');
 	const chat = pane(page);
 	await expect(chat.locator('.ai-mode')).toBeVisible();
 	await chat.getByRole('button', { name: '引用内容', exact: true }).click();
@@ -155,7 +155,7 @@ test('提问建议在输入区下方，能查找回答、复制原问题、接�
 	if (browserName === 'chromium') await context.grantPermissions(['clipboard-write', 'clipboard-read']);
 	await page.setViewportSize({ width: 1200, height: 820 });
 	await openRetainNote(page);
-	await page.getByRole('tab', { name: 'AI 问答' }).click();
+	await workspaceMenu(page, 'sidebar-chats');
 	const chat = pane(page);
 	const ideas = chat.locator('.ai-start-tray .ai-welcome-idea');
 	await expect(chat.locator('.ai-mode')).toBeVisible();

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 import { qqStandIn } from '../../src/retainnote/server/notify/qq-stand-in.mjs';
-import { openRetainNote, resetFixture } from './retainnote.ts';
+import { openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
 
 // 助手: a row of the left column under the search box (how many notices are not read at its end), its page one long
 // conversation: what the author said (typed here, or from the phone's QQ: said so), the AI's answers, every notice as
@@ -39,6 +39,7 @@ test.afterEach(async ({ page }) => {
 test('助手: its row counts the notices not read; its page shows them as they came and reads them; typed to, it answers; QQ not connected, said so', async ({ page }) => {
 	await openRetainNote(page);
 	await post(page, 'notices/read', {});
+	await page.locator('#workspace-menu').click();
 	const row = page.locator('#open-assistant');
 	await expect(row).toBeVisible();
 	await expect(page.locator('#assistant-unread')).toHaveCount(0);
@@ -59,7 +60,9 @@ test('助手: its row counts the notices not read; its page shows them as they c
 	const id = (await get(page, 'assistant')).conversation as string;
 	expect(id).toMatch(/^chat-/u);
 	await expect.poll(() => new URL(page.url()).searchParams.get('chat')).toBe(id);
-	await expect(row).toHaveAttribute('aria-pressed', 'true');
+	await page.locator('#workspace-menu').click();
+	await expect(row).toHaveAttribute('aria-current', 'page');
+	await page.keyboard.press('Escape');
 	const cards = view(page).locator('.ai-notified');
 	await expect(cards.last()).toHaveAttribute('data-inbox', second!.id);
 	await expect(cards.last()).toContainText('RetainNote 测试消息');
@@ -86,13 +89,17 @@ test('助手: its row counts the notices not read; its page shows them as they c
 	await expect(view(page).locator('.ai-notified[data-notice="ai-done"]')).toHaveCount(0);
 
 	// Another page, and back by ⌘K: the same conversation.
-	await page.getByRole('tab', { name: '页面' }).click();
-	await expect(row).toHaveAttribute('aria-pressed', 'false');
+	await workspaceMenu(page, 'sidebar-pages');
+	await page.locator('#workspace-menu').click();
+	await expect(row).not.toHaveAttribute('aria-current', 'page');
+	await page.keyboard.press('Escape');
 	await page.keyboard.press('ControlOrMeta+k');
 	await page.locator('#quick-find-input').fill('>打开：助手');
 	await page.locator('#quick-find-dialog .quick-find-item', { hasText: '打开：助手' }).first().click();
 	await expect.poll(() => new URL(page.url()).searchParams.get('chat')).toBe(id);
-	await expect(row).toHaveAttribute('aria-pressed', 'true');
+	await page.locator('#workspace-menu').click();
+	await expect(row).toHaveAttribute('aria-current', 'page');
+	await page.keyboard.press('Escape');
 	expect((await get(page, 'assistant')).conversation).toBe(id);
 
 	await channel.click();
@@ -107,7 +114,7 @@ test('助手: what is said from the phone’s QQ is in its conversation, said to
 	await expect.poll(async () => (await get(page, 'qq')).state).toBe('connected');
 
 	// Shown before the phone speaks: what it says comes in as it is said.
-	await page.locator('#open-assistant').click();
+	await workspaceMenu(page, 'open-assistant');
 	await expect(view(page)).toBeVisible();
 	await expect(page.locator('#chat-bar-title .ai-assistant-channel[data-channel="qq"]')).toHaveText('QQ 已连接');
 	qq.say('the-author', '几块');
@@ -130,7 +137,7 @@ test('助手: what is said from the phone’s QQ is in its conversation, said to
 
 test('助手 sends an image and a file without requiring a caption', async ({ page }) => {
 	await openRetainNote(page);
-	await page.locator('#open-assistant').click();
+	await workspaceMenu(page, 'open-assistant');
 	const chat = view(page);
 	const attach = async (name: string, mimeType: string, buffer: Buffer) => {
 		const chooser = page.waitForEvent('filechooser');

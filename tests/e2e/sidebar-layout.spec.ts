@@ -19,7 +19,7 @@ const pin = async (page: import('@playwright/test').Page, name: string) => {
 
 test('nothing is pinned at first: the functions are in the ⊞ menu; one pinned is a row, taken off by its menu, kept across a reload; 恢复默认 takes all off', async ({ page }) => {
 	await openRetainNote(page);
-	for (const id of ['#open-assistant', '#new-article-secondary', '#open-search', '#sidebar-pages', '#sidebar-chats', '#open-apps-menu']) await expect(page.locator(id)).toBeVisible();
+	for (const id of ['#workspace-menu', '#new-article-secondary', '#open-apps-menu']) await expect(page.locator(id)).toBeVisible();
 	for (const id of ['#open-table', '#open-drive', '#open-apps']) await expect(page.locator(id)).toHaveCount(0);
 	await expect(page.locator('#favorites')).toHaveCount(0);
 
@@ -42,7 +42,9 @@ test('nothing is pinned at first: the functions are in the ⊞ menu; one pinned 
 	await page.locator('#open-drive').click({ button: 'right' });
 	await page.getByRole('menuitem', { name: '从侧栏移除' }).click();
 	await expect(page.locator('#sidebar-pinned #open-drive')).toHaveCount(0);
-	await expect(page.locator('#sidebar-drive')).toBeVisible();
+	await page.locator('#open-apps-menu').click();
+	await expect(page.locator('#open-drive')).toBeVisible();
+	await page.keyboard.press('Escape');
 
 	// Off the column, not off the RetainNote: ⌘K has it.
 	await page.keyboard.press('ControlOrMeta+k');
@@ -92,12 +94,12 @@ test('the pages and the conversations switch straight over; a sideways swipe alo
 	await openRetainNote(page);
 	await page.locator('#article-list').hover();
 	await page.mouse.wheel(150, 0);
-	await expect(page.locator('#sidebar-chats')).toHaveAttribute('aria-selected', 'true');
+	await expect(page.locator('#sidebar-pane-chats')).toBeVisible();
 	await expect(page.locator('#chat-list')).toBeVisible();
 	await expect(page.locator('#article-list')).toBeHidden();
 	await page.locator('#chat-list').hover();
 	await page.waitForTimeout(400);
 	await page.mouse.wheel(-150, 0);
-	await expect(page.locator('#sidebar-pages')).toHaveAttribute('aria-selected', 'true');
+	await expect(page.locator('#sidebar-pane-pages')).toBeVisible();
 	await expect(page.locator('#article-list')).toBeVisible();
 });

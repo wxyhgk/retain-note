@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 
-import { openRetainNote, resetFixture } from './retainnote.ts';
+import { openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
 
 // After t3code (MIT): the chat list says where each conversation is (waiting for the author, at work, done unseen),
 // each conversation its own draft, opened again where it was read, other conversations named with @ (or dragged in),
@@ -19,7 +19,7 @@ const shown = (page: Page) => new URL(page.url()).searchParams.get('chat');
 
 async function openChats(page: Page): Promise<void> {
 	await openRetainNote(page);
-	await page.getByRole('tab', { name: 'AI 问答' }).click();
+	await workspaceMenu(page, 'sidebar-chats');
 	await expect(list(page)).toBeVisible();
 	await expect.poll(() => shown(page)).toMatch(/^chat-/u);
 }

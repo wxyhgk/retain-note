@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 
-import { openRetainNote, resetFixture } from './retainnote.ts';
+import { openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
 
 // 子 AI an AI gave work to (delegate_to_agent, delegation-manager.mjs): the Claude stand-in told 「派给 <AI>：<任务>」 (a
 // line each) hands each task out by its RetainNote MCP (fake-agents/fake-acp.mjs), and waits. Each task is a step of
@@ -22,7 +22,7 @@ const group = (page: Page) => view(page).locator('li.ai-delegate-group');
 
 async function openChats(page: Page): Promise<void> {
 	await openRetainNote(page);
-	await page.getByRole('tab', { name: 'AI 问答' }).click();
+	await workspaceMenu(page, 'sidebar-chats');
 	await expect(list(page)).toBeVisible();
 	await expect.poll(() => shown(page)).toMatch(/^chat-/u);
 }

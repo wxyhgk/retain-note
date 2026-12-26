@@ -9,7 +9,7 @@ import type { ConversationItem, ConversationRecordRead } from '@blog/agent-proto
 
 import { richConversation } from './long-chat.ts';
 import { fakeService } from './fake-agents/fake-service.mjs';
-import { appendToFixture, editFixture, editor, fixtureHas, openSettings, openRetainNote, removeArticle, resetFixture, saveStatus, savedMarkdown, scienceBlock, serviceMenu, writeArticle, writeFixtureFile } from './retainnote.ts';
+import { appendToFixture, editFixture, editor, fixtureHas, openSettings, openRetainNote, removeArticle, resetFixture, saveStatus, savedMarkdown, scienceBlock, serviceMenu, writeArticle, writeFixtureFile, workspaceMenu } from './retainnote.ts';
 
 // The AI tab: a coding agent spoken to over the Agent Client Protocol (a stand-in here:
 // tests/e2e/fake-agents/fake-acp.mjs), which thinks, says what it will do, asks leave to run a command, runs it,
@@ -1158,7 +1158,7 @@ test('an answer laid out to be read (排版样张, ai-prose.css): headings, list
 	expect(await tables.first().locator('td').first().evaluate((node) => getComputedStyle(node).whiteSpace)).toBe('nowrap');
 	// The panel at 13px; AI 问答 (the whole page) at 14px (the author's call: smaller than ChatGPT's 14/16).
 	expect(await answer.evaluate((node) => getComputedStyle(node).fontSize)).toBe('13px');
-	await page.getByRole('tab', { name: 'AI 问答' }).click();
+	await workspaceMenu(page, 'sidebar-chats');
 	const whole = page.locator('#chat-view .ai-message').last();
 	await expect(whole).toContainText('排版好了');
 	expect(await whole.evaluate((node) => getComputedStyle(node).fontSize)).toBe('14px');

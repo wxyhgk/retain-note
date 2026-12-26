@@ -7,6 +7,7 @@ import { Button } from '@retainnote/ui/button';
 import { showContextMenu } from '../common/context-menu';
 import { timeAgo } from '../common/time-ago';
 import { useActions, useShell, type ShellActions, type View, type VisitShown } from './shell-state';
+import { PageStrip } from './PageStrip';
 import { PageBreadcrumb } from './PageBreadcrumb';
 import { APP_KEYS } from '../common/shortcuts';
 import { toggleSidebar } from './sidebar-edge';
@@ -116,7 +117,7 @@ export function TopBar() {
 	const article = view === 'editor';
 	return (
 		<>
-			<div className="flex min-w-0 items-center gap-1 text-(length:--retainnote-fs-ui)">
+			<div className="bar-navigation flex min-w-0 items-center gap-1 text-(length:--retainnote-fs-ui)">
 				<IconButton
 					id="toggle-sidebar"
 					aria-label={sidebarCollapsed ? t('展开侧边栏') : t('收起侧边栏')}
@@ -129,6 +130,9 @@ export function TopBar() {
 				</IconButton>
 				<HistoryButton direction="back" />
 				<HistoryButton direction="forward" />
+				<PageStrip />
+			</div>
+			<div className="bar-path flex min-w-0 flex-1 items-center gap-1 text-(length:--retainnote-fs-ui)">
 				{article && (
 					<>
 						<span id="breadcrumb-title" className="sr-only" aria-hidden>

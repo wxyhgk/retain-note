@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 import { richConversation } from './long-chat.ts';
-import { openRetainNote, resetFixture } from './retainnote.ts';
+import { openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
 
 /**
  * Measures, not checks: run by hand, PERF_OUT=file (skipped otherwise), with E2E_WORKERS=1, in Chromium and WebKit
@@ -181,7 +181,7 @@ test('AI 问答: a conversation opened from the list at the left, timed', async 
 	const mid = seedLong(2, '中对话乙', TURNS.mid);
 	await instrument(page);
 	await openRetainNote(page);
-	await page.getByRole('tab', { name: 'AI 问答' }).click();
+	await workspaceMenu(page, 'sidebar-chats');
 	const row = (id: string) => page.locator(`#chat-list .chat-row[data-chat="${id}"]`);
 	await expect(row(long)).toBeVisible();
 	await expect.poll(() => new URL(page.url()).searchParams.get('chat')).toMatch(/^chat-/u);

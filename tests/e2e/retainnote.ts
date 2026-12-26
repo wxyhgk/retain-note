@@ -147,7 +147,10 @@ export async function runSidebarCommand(page: Page, label: string): Promise<void
 
 export async function workspaceMenu(page: Page, id: string): Promise<void> {
 	await page.locator('#workspace-menu').click();
-	await page.locator(`#${id}`).click();
+	const item = page.locator(`#${id}`);
+	await item.click();
+	// The portal stays mounted during exit. Wait for its focus handoff before the next action.
+	await expect(item).toHaveCount(0);
 }
 
 /** The pages of 设置 (shell/dialogs/settings-registry.ts), as its column lists them. */
