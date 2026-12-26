@@ -59,7 +59,6 @@ html:root {
 	--retainnote-flash-long: 2.4s;
 	--retainnote-flash-short: 900ms;
 
-	--retainnote-inline-code: #af334b;
 	--retainnote-ansi-magenta: #9d34a0;
 	--retainnote-ansi-cyan: #0f7b8a;
 	--retainnote-math-tip: #1c1c1c;
@@ -286,7 +285,6 @@ html:root {
 }
 
 html:root[data-theme='dark'] {
-	--retainnote-inline-code: #ff9090;
 	--retainnote-ansi-magenta: #d684d6;
 	--retainnote-ansi-cyan: #5ac4ce;
 	--retainnote-math-tip: #f3f3f3;
