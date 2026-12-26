@@ -45,7 +45,7 @@ import { autoSlug, freeSlug, isAutoSlug, readableSlug } from '@blog/document/pag
 import { filesNamed } from '@blog/document/files-named.ts';
 import { markdownOutline, markdownSection } from './markdown-section.mjs';
 import { t } from '@blog/i18n/index.mjs';
-import { CACHE_FOLDER, ownEnv, settingsFile } from '../server/own-names.mjs';
+import { codeCache, ownEnv, settingsFile } from '../server/own-names.mjs';
 
 /** A mistake in what was asked: said back as it is, not as a failure of the program. */
 /** How much of a page is given at once (a tool's result is kept to 60 000 characters by pi): a longer one in parts. */
@@ -179,7 +179,7 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 	 */
 	const retainnoteUrl = async () => {
 		const said = (file) => readFile(resolve(projectRoot, file), 'utf8').then((text) => JSON.parse(text).url, () => null);
-		return ownUrl || ownEnv('URL') || (await said(`${CACHE_FOLDER}/server.json`)) || (await said('.astro/dev.json'));
+		return ownUrl || ownEnv('URL') || (await said(codeCache(projectRoot, 'server.json'))) || (await said('.astro/dev.json'));
 	};
 
 	const databases = new Databases({ articles, history, site });

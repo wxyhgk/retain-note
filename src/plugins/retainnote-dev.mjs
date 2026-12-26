@@ -67,7 +67,7 @@ import { SemanticIndex, semanticIndexFile } from '../retainnote/server/semantic/
 import { decodePathComponent, sendFile, sendJson } from '../retainnote/server/api.mjs';
 import { retainnoteApi } from '../retainnote/server/routes/index.mjs';
 import { t } from '@blog/i18n/index.mjs';
-import { cacheFolder, ownEnv } from '../retainnote/server/own-names.mjs';
+import { cacheFolder, codeCache, ownEnv } from '../retainnote/server/own-names.mjs';
 import { trackRequest, watchLoop } from '../retainnote/server/loop-delay.mjs';
 import { cpuSampler } from '../retainnote/server/loop-profile.mjs';
 
@@ -215,7 +215,7 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 			// Those that are projects of their own, each run by its own development server (docs/apps-design.md).
 			const projectApps = new ProjectApps({ env: () => programEnv(null, null) });
 			// Their code as it was before an AI changed it, in the RetainNote's cache (out of git).
-			const appCheckpoints = new AppCheckpoints(resolve(server.config.root, '.retainnote-cache', 'app-checkpoints'));
+			const appCheckpoints = new AppCheckpoints(codeCache(server.config.root, 'app-checkpoints'));
 			const appPackages = new AppPackages(resolve(privateRoot, 'app-packages'));
 			const tasks = new Tasks({
 				stateFile: resolve(privateRoot, '.retainnote-cache', 'tasks.json'),

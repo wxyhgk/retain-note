@@ -22,14 +22,14 @@ import retainnoteDev from '../plugins/retainnote-dev.mjs';
 import { desktopReview as readDesktopReview } from './server/capabilities/desktop-review.mjs';
 import { CLIENT_BASE, CLIENT_TYPES, ClientBuilds, SITE, builtPage } from './client-build.mjs';
 import { PAGES } from './page/page-styles.mjs';
-import { ownEnv } from './server/own-names.mjs';
+import { codeCache, ownEnv } from './server/own-names.mjs';
 import { updatePath } from './updates/catalog.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { askedLocales } from '@blog/i18n/server.mjs';
 import { LocaleSettings, retainnoteSettingsFile } from './server/locale-settings.mjs';
 
 /** Where a running RetainNote says where it is (serve.mjs's SERVER_FILE). */
-const SERVER_FILE = join('.retainnote-cache', 'server.json');
+const SERVER_FILE = 'server.json';
 
 // Vite serves public/ during development. Expose only these exact files on the desktop server.
 const PUBLIC_ASSETS = new Set([
@@ -229,7 +229,7 @@ export async function startProduction({ root = process.cwd(), port = 4321, host 
 	}
 	if (actual === null) throw new Error(t('端口 {port} 起都被人占了', { port }));
 	const url = `http://${host}:${actual}/`;
-	const told = resolve(root, SERVER_FILE);
+	const told = codeCache(root, SERVER_FILE);
 	const forget = () => {
 		try {
 			if (JSON.parse(readFileSync(told, 'utf8')).pid === process.pid) rmSync(told);

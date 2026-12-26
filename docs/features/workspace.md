@@ -2,6 +2,10 @@
 
 编辑器以外、又不是 AI 和插件块的部分：页面树、左栏、⌘K、模板、导入导出、Notion、文件和资料库、终端、右栏和窗口、设置、Mac 应用、其他设备访问。编辑器里打字和块见 [editor.md](editor.md)，AI 见 [ai-panel.md](ai-panel.md)、[ai-setup.md](ai-setup.md)，插件块和小程序见 [plugins.md](plugins.md)。
 
+## 桌面版安装
+
+从 [GitHub Releases](https://github.com/wxyhgk/retain-note/releases/latest) 下载 Windows 安装向导（EXE）、macOS 安装包（PKG）或 Ubuntu / Debian x64 安装包（DEB）。安装包自带运行环境。Windows 安装后有桌面和开始菜单入口，可在系统「已安装的应用」中卸载。升级前从应用菜单退出旧版。详见[安装说明](../../README.md#安装桌面版)。
+
 ## 页面和页面树
 
 ### 新建页面
