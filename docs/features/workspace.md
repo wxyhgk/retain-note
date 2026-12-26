@@ -182,7 +182,7 @@
 - **测试**：`tests/e2e/sidebar-layout.spec.ts`、`tests/e2e/workspace-appearance.spec.ts`、`tests/e2e/workspace-lists.spec.ts`（标签）、`tests/e2e/window-drag.spec.ts`（Mac 顶栏拖动区不盖住浮在上面的按钮）
 
 ### 左栏宽度、收起和从边上滑出
-- **怎么用**：拖左栏右边缘改宽窄（180–480px，记在这台电脑的浏览器里，下次打开还是这么宽；双击边缘恢复默认，焦点在边缘上时 ← → 一次 24px）。⌘\（别的系统 Ctrl+\）或顶栏最左的按钮收起、展开左栏。收起后鼠标移到窗口最左边（顶栏下面），或在顶栏的展开按钮上停一下，左栏以浮层滑出来，能照常点页面、右键；这时点展开按钮，左栏就留在原地；鼠标离开就滑回去（右键菜单开着、正在改名时不回去）；用 ⌘\ 收起时鼠标正在左边缘，要先离开再回来才滑出。窗口窄于 720px 时左栏是抽屉，不能拖、不滑出。照 Ramet 的 `App.tsx`、`sidebar.css`。
+- **怎么用**：拖左栏右边缘改宽窄（180–480px，记在这台电脑的浏览器里，下次打开还是这么宽；双击边缘恢复默认，焦点在边缘上时 ← → 一次 24px）。⌘\（别的系统 Ctrl+\）或顶栏最左的按钮收起、展开左栏。收起后鼠标移到窗口最左边（顶栏下面），或移到顶栏的展开按钮上，左栏以浮层滑出来，能照常点页面、右键；这时点展开按钮，左栏就留在原地；鼠标离开就滑回去（右键菜单开着、正在改名时不回去）；用 ⌘\ 收起时鼠标正在左边缘，要先离开再回来才滑出。窗口窄于 720px 时左栏是抽屉，不能拖、不滑出。照 Ramet 的 `App.tsx`、`sidebar.css`。
 - **代码**：`src/retainnote/shell/sidebar-edge.ts`（`sidebarEdge`、`toggleSidebar`）、`src/retainnote/shell/sidebar-sizes.ts`、`src/retainnote/page/retainnote-page.css`（`.sidebar-resizer`、`.sidebar-zone`、`.sidebar-peek`）、`src/retainnote/page/render.tsx`（打开前先按记下的宽度排好）、`src/retainnote/wiring/keys.ts`
 - **测试**：`tests/e2e/ramet-nav.spec.ts`、`tests/recent-pages.test.ts`（宽度上下限）
 

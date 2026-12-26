@@ -267,7 +267,7 @@ test('the left column: dragged wider and kept, double-click back; ⌘\\ folds it
 	await expect(p.locator('#shortcut-settings [data-shortcut-row]', { hasText: '收起、展开左边栏' }).locator('kbd')).toHaveText([mac ? '⌘\\' : 'Ctrl+\\']);
 });
 
-test('folded, resting on the bar’s button slides the left column out; clicked, it stays there', async ({ page: p }) => {
+test('folded, the pointer on the bar’s button slides the left column out at once; clicked, it stays there', async ({ page: p }) => {
 	await p.setViewportSize({ width: 1400, height: 900 });
 	await openRetainNote(p);
 	const shell = p.locator('.retainnote-shell');
@@ -281,13 +281,14 @@ test('folded, resting on the bar’s button slides the left column out; clicked,
 	await p.mouse.move(at.x + 6, at.y + 12);
 	await p.waitForTimeout(350);
 	await expect(shell).not.toHaveClass(/sidebar-peek/u);
-	// Gone over: not out. Rested on: out, and still out on the way down to it.
+	// Off the button and back, not past the column's width: still not. Past it and back: out at once, and still out on
+	// the way down to it.
+	await p.mouse.move(at.x + 6, at.y + 60);
+	await button.hover();
+	await p.waitForTimeout(100);
+	await expect(shell).not.toHaveClass(/sidebar-peek/u);
 	await p.mouse.move(700, 400);
 	await expect.poll(async () => Math.round((await sidebar.boundingBox())!.width)).toBeLessThanOrEqual(1);
-	await button.hover();
-	await p.mouse.move(700, 400);
-	await p.waitForTimeout(350);
-	await expect(shell).not.toHaveClass(/sidebar-peek/u);
 	await button.hover();
 	await expect(shell).toHaveClass(/sidebar-peek/u);
 	await p.mouse.move(60, 60, { steps: 3 });

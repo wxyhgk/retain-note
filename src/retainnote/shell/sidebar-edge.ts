@@ -15,8 +15,6 @@ export function keptSidebarWidth(): number | null {
 const NARROW = '(max-width: 720px)';
 /** How long the column takes to slide away (as the CSS's sidebar-peek-out). */
 const SLIDE_OUT_MS = 160;
-/** How long the pointer rests on the bar's button before the folded column slides out: not on the way to a click. */
-const REST_MS = 200;
 
 /** Folded or unfolded, by the bar's button or ⌘\; the pointer must leave the edge before the column slides out again. */
 let disarm: (() => void) | null = null;
@@ -116,6 +114,8 @@ export function sidebarEdge(root: HTMLElement): void {
 	// where it is drawn as it slides (a pointer quicker than the slide would be off it, and it would go away again).
 	let peek: 'off' | 'on' | 'out' = 'off';
 	let armed = true;
+	/** How far right the pointer must have been for it to slide out again. */
+	let clear = 0;
 	let timer = 0;
 	// Opacity and pointer-events alone leave an invisible chain of tab stops.
 	const syncFocus = () => {
@@ -139,11 +139,12 @@ export function sidebarEdge(root: HTMLElement): void {
 		window.clearTimeout(timer);
 		timer = window.setTimeout(() => show('off'), SLIDE_OUT_MS);
 	};
-	let resting = 0;
 	disarm = () => {
 		armed = false;
+		// Folded with the button, the pointer still on it: not till it is off the column's width, a slip off the button and
+		// back would have it out again.
+		clear = root.querySelector('#toggle-sidebar:hover') ? sidebar.offsetLeft + sidebar.offsetWidth : 0;
 		window.clearTimeout(timer);
-		window.clearTimeout(resting);
 		// About to be unfolded where it is: put away by the change itself (below), so that it is not seen to go and come back.
 		if (!(peek === 'on' && shellState.get().sidebarCollapsed)) show('off');
 	};
@@ -159,27 +160,18 @@ export function sidebarEdge(root: HTMLElement): void {
 	window.addEventListener('mousemove', (event) => {
 		if (!shellState.get().sidebarCollapsed || narrow.matches) return;
 		const onButton = root.querySelector('#toggle-sidebar:hover') !== null;
-		if (!onButton) window.clearTimeout(resting);
 		const over = onButton || zone.matches(':hover') || (peek === 'on' && (onColumn(event.clientX, event.clientY) || onTheWay(event.clientX, event.clientY)));
 		if (!over) {
-			armed = true;
+			armed ||= event.clientX >= clear;
 			if (!held()) slideOut();
 			return;
 		}
 		if (!armed || peek === 'on') return;
-		const out = () => {
-			window.clearTimeout(timer);
-			if (armed && peek !== 'on' && shellState.get().sidebarCollapsed) show('on');
-		};
-		window.clearTimeout(resting);
-		if (onButton) resting = window.setTimeout(out, REST_MS);
-		else out();
+		window.clearTimeout(timer);
+		show('on');
 	});
 	// Out of the window: away.
-	document.documentElement.addEventListener('mouseleave', () => {
-		window.clearTimeout(resting);
-		if (!held()) slideOut();
-	});
+	document.documentElement.addEventListener('mouseleave', () => !held() && slideOut());
 	// Unfolded (or folded) another way: not out over the page.
 	shellState.subscribe(() => {
 		if (!shellState.get().sidebarCollapsed && peek !== 'off') {

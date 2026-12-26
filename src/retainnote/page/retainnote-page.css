@@ -386,13 +386,13 @@ html .milkdown .milkdown-table-block .selectedCell::after { background-color: va
 .retainnote-shell.sidebar-collapsed .sidebar-resizer { display: none; }
 .sidebar-zone { display: none; position: fixed; z-index: 44; top: var(--workspace-bar-height); bottom: 0; left: 0; width: 12px; }
 .retainnote-shell.sidebar-collapsed .sidebar-zone { display: block; }
-.retainnote-shell.sidebar-collapsed.sidebar-peek .article-sidebar { position: fixed; z-index: 45; top: calc(var(--workspace-bar-height) + 4px); bottom: 12px; left: 0; width: var(--retainnote-sidebar-width); border-radius: 0 var(--retainnote-radius-lg) var(--retainnote-radius-lg) 0; box-shadow: var(--retainnote-shadow-modal); opacity: 1; pointer-events: auto; animation: sidebar-peek-in var(--retainnote-dur) cubic-bezier(0.16, 1, 0.3, 1); }
+.retainnote-shell.sidebar-collapsed.sidebar-peek .article-sidebar { position: fixed; z-index: 45; top: calc(var(--workspace-bar-height) + 15px); bottom: 12px; left: 0; width: var(--retainnote-sidebar-width); border-radius: 0 var(--retainnote-radius-lg) var(--retainnote-radius-lg) 0; box-shadow: var(--retainnote-shadow-modal); opacity: 1; pointer-events: auto; animation: sidebar-peek-in var(--retainnote-dur) cubic-bezier(0.16, 1, 0.3, 1); }
 /* Out of the grid while it lies over the page: the others kept in their columns, not moved up into its place. */
 .retainnote-shell.sidebar-peek > .workspace-main { grid-column: 2; grid-row: 2; }
 .retainnote-shell.sidebar-peek > .side-panel { grid-column: 3; grid-row: 2; }
 .retainnote-shell.sidebar-collapsed.sidebar-peek.sidebar-peek-out .article-sidebar { pointer-events: none; animation: sidebar-peek-out var(--retainnote-dur) ease-in forwards; }
-@keyframes sidebar-peek-in { from { opacity: 0; transform: translateX(-100%); } }
-@keyframes sidebar-peek-out { to { opacity: 0; transform: translateX(-100%); } }
+@keyframes sidebar-peek-in { from { opacity: 0; transform: translateX(calc(20px - 100%)); } }
+@keyframes sidebar-peek-out { to { opacity: 0; transform: translateX(calc(20px - 100%)); } }
 @media (prefers-reduced-motion: reduce) {
 	.retainnote-shell.sidebar-peek .article-sidebar { animation: none !important; }
 }
