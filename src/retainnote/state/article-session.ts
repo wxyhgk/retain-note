@@ -3,6 +3,7 @@ import { mergeMarkdownBody, parseRetainNoteDocument, replaceRetainNoteDocumentBo
 import { mergeMarkdown, mergeSources, type Choice, type Conflict } from '@blog/document/three-way-merge.ts';
 import { rewriteMovedReferences } from '@blog/markdown/articles/article-references.mjs';
 import type { ArticlePayload, ArticleProperties, HistoryReason } from '../types.ts';
+import { RecentArticles } from './recent-articles.ts';
 import { ArticleStore, type ArticleSnapshot } from './article-store.ts';
 import { Autosave, type AutosaveOptions, type SaveOutcome } from './autosave.ts';
 import { trackWrite, writesSettled } from './writes.ts';
@@ -27,9 +28,9 @@ type MoleculeViews = ArticlePayload['chemistryViews'];
 
 /** The server, as far as an open article needs it. */
 export type SessionApi = {
-	getArticle(slug: string): Promise<ArticlePayload>;
+	getArticle(slug: string, previous?: ArticlePayload): Promise<ArticlePayload>;
 	/** `collab`: written by the scribe of a page of 实时协同 (what the pages open on it wrote together). */
-	saveArticle(slug: string, source: string, expectedRevision: string, options?: { collab?: boolean }): Promise<{ revision: string; problems?: string[] }>;
+	saveArticle(slug: string, source: string, expectedRevision: string, options?: { collab?: boolean; expectedIdentity?: string }): Promise<{ revision: string; problems?: string[] }>;
 	saveMoleculeView(
 		slug: string,
 		key: string,
@@ -48,6 +49,8 @@ export type SessionApi = {
 
 /** What the session asks of the page around it. */
 export type SessionHost = {
+	/** Flush an active invitation editor before changing the page. */
+	closeSharing?(): Promise<boolean>;
 	/**
 	 * Shows this Markdown body in the editor and resolves with the Markdown
 	 * the editor writes for it. `again` is the open article shown anew, where
@@ -138,6 +141,7 @@ export function changedProperties(before: ArticleProperties, after: ArticlePrope
  */
 export class ArticleSession {
 	readonly #store = new ArticleStore();
+	readonly #recent = new RecentArticles();
 	readonly #autosave: Autosave;
 	readonly #api: SessionApi;
 	readonly #host: SessionHost;
@@ -171,6 +175,11 @@ export class ArticleSession {
 		this.#api = api;
 		this.#host = host;
 		this.#autosave = new Autosave({ ...autosave, save: () => this.#save() });
+	}
+
+	/** A disk event, or all pages after the connection was reset. Open edits are owned by ArticleStore. */
+	invalidatePage(slug?: string): void {
+		this.#recent.invalidate(slug);
 	}
 
 	get current(): ArticleSnapshot {
@@ -228,7 +237,10 @@ export class ArticleSession {
 		this.#setState({ kind: 'loading' });
 		let article: ArticlePayload;
 		try {
-			article = await this.#api.getArticle(slug);
+			const previous = this.#recent.get(slug);
+			article = await this.#api.getArticle(slug, previous);
+			// A file event may arrive while the metadata check is in flight.
+			if (previous && article === previous && this.#recent.get(slug) !== previous) article = await this.#api.getArticle(slug);
 		} catch (error) {
 			if (request !== this.#openRequest || sequence !== this.#sequence) return;
 			this.#fetchingPage = null;
@@ -349,6 +361,7 @@ export class ArticleSession {
 
 	/** Before the author leaves this article: saves it, or asks to let the edits go if it cannot. */
 	async saveBeforeLeaving(): Promise<boolean> {
+		if (this.#host.closeSharing && !await this.#host.closeSharing()) return false;
 		this.#host.settle();
 		// A review's accepted changes do not enter the session until its last item is decided.
 		if (this.#state === 'reviewing' && !this.#deciding) {
@@ -511,6 +524,7 @@ export class ArticleSession {
 		again: boolean,
 		edited?: { source: string; properties: ArticleProperties },
 	): Promise<void> {
+		this.#recent.keep(article);
 		const source = edited?.source ?? article.source;
 		const properties = edited?.properties ?? article.properties;
 		// Conflicts of the article shown before, still to choose on: over (it is not shown any more).
@@ -581,7 +595,9 @@ export class ArticleSession {
 		const properties = this.#properties ?? article.properties;
 		this.#setState({ kind: 'saving' });
 		try {
-			const result = await trackWrite(() => this.#api.saveArticle(article.slug, source, revision, collab?.scribe ? { collab: true } : undefined));
+			const result = await trackWrite(() => this.#api.saveArticle(article.slug, source, revision, {
+				expectedIdentity: article.pageIdentity, collab: collab?.scribe,
+			}));
 			if (this.slug !== article.slug) return 'saved';
 			this.#store.markSaved(result.revision, source, properties);
 			this.#host.saved(article.slug, properties, result.problems ?? []);
@@ -593,6 +609,10 @@ export class ArticleSession {
 			this.#setState({ kind: 'saved' });
 			return 'saved';
 		} catch (error) {
+			if (error instanceof Error && 'code' in error && error.code === 'page-replaced') {
+				this.#setState({ kind: 'blocked', message: error.message });
+				return 'held';
+			}
 			if (this.#api.isConflict(error)) {
 				this.#setState({ kind: 'conflict' });
 				// The author decides between the two versions; saving goes on after.
@@ -641,9 +661,30 @@ export class ArticleSession {
 		// What was just typed counts as unsaved.
 		this.#host.settle();
 		const sequence = this.#sequence;
-		const article = await this.#api.getArticle(slug);
+		// The watcher may be reporting a change that the open request already read.
+		// Only revalidate the last clean response. Local saves invalidate its stamp.
+		const mounted = this.#store.current.article;
+		const article = await this.#api.getArticle(slug, mounted?.bodyStamp ? mounted : undefined);
 		const current = this.#store.current;
-		if (sequence !== this.#sequence || this.slug !== slug || article.revision === current.revision || !current.article) return;
+		if (sequence !== this.#sequence || this.slug !== slug || !current.article) return;
+		if (article === mounted && current.article !== mounted) return;
+		if (article.pageIdentity && current.article.pageIdentity && article.pageIdentity !== current.article.pageIdentity) {
+			this.invalidatePage(slug);
+			const message = t('同名页面已被替换，请先保留改动，再打开新页面');
+			if (this.#collab || this.#deciding || this.#state === 'reviewing') {
+				this.#host.toast(message);
+				return;
+			}
+			// Account for typing during the read. A replacement must never silently take over a draft.
+			if (this.hasUnsavedEdits()) {
+				this.#setState({ kind: 'blocked', message });
+				return;
+			}
+			await this.#present(article, ++this.#sequence, true);
+			return;
+		}
+		this.#recent.keep(article);
+		if (article.revision === current.revision) return;
 		// 实时协同: the shared body written back by a scribe (it is in the editor already), or, on a page that is not the
 		// scribe, anything: the scribe merges a change from outside into the shared body, which brings it here.
 		if (this.#collab && (article.writer?.collab || !this.#collab.scribe)) {

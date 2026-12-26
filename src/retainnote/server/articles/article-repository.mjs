@@ -653,12 +653,21 @@ export class ArticleRepository {
 		});
 	}
 
-	async read(slug) {
+	/** Metadata only, for a window which already holds a clean page. Does not scan other pages. */
+	async bodyVersion(slug) {
+		return bodyVersion(articleBundlePaths(this.blogRoot, slug));
+	}
+
+	async read(slug, { forWindow = false } = {}) {
 		const paths = articleBundlePaths(this.blogRoot, slug);
-		await assertReadableBundle(paths);
+		const initial = forWindow ? await bodyVersion(paths) : null;
+		if (!initial) await assertReadableBundle(paths);
 		const [source, viewsSource, info] = await Promise.all([readFile(paths.markdown, 'utf8'), readViewsSource(paths.views), stat(paths.markdown)]);
 		const revision = bundleRevision(source, viewsSource);
+		// Only associate bytes with a stamp when both sides of the read agree.
+		const stable = initial && (await bodyVersion(paths)).stamp === initial.stamp;
 		return {
+			...(stable ? { pageIdentity: initial.identity, bodyStamp: initial.stamp } : {}),
 			// When its text last changed, in milliseconds.
 			modified: info.mtimeMs,
 			slug,
@@ -709,7 +718,7 @@ export class ArticleRepository {
 	 * A synchronous transform, instead of a prepared change, reads and edits
 	 * the latest source inside this page's write queue.
 	 * @param {string} slug
-	 * @param {{ source: string, expectedRevision?: string } | ((current: string) => string)} change
+	 * @param {{ source: string, expectedRevision?: string, expectedIdentity?: string } | ((current: string) => string)} change
 	 */
 	async save(slug, change, { site, before } = {}) {
 		const { retitle, ...saved } = await this.exclusive(slug, () => this.#save(slug, change, { before }));
@@ -722,7 +731,13 @@ export class ArticleRepository {
 		const transform = typeof change === 'function';
 		if (!transform && typeof change.source !== 'string') throw new ArticleValidationError(t('页面内容必须是文本'));
 		const paths = articleBundlePaths(this.blogRoot, slug);
-		await assertReadableBundle(paths);
+		const { directory } = await assertReadableBundle(paths);
+		const samePage = folder => {
+			if (!transform && change.expectedIdentity && change.expectedIdentity !== pageIdentity(folder)) {
+				throw Object.assign(new ArticleConflictError(t('同名页面已被替换，请先保留改动，再打开新页面')), { code: 'page-replaced' });
+			}
+		};
+		samePage(directory);
 		const [current, viewsSource] = await Promise.all([readFile(paths.markdown, 'utf8'), readViewsSource(paths.views)]);
 		const currentRevision = bundleRevision(current, viewsSource);
 		const nextSource = transform ? change(current) : change.source;
@@ -743,6 +758,8 @@ export class ArticleRepository {
 		if ((expected || transform) && (await readFile(paths.markdown, 'utf8')) !== current) {
 			throw new ArticleConflictError(t('文件已被其他程序修改，请重新载入后再保存'));
 		}
+		// The history write above may have yielded to a folder replacement with identical bytes.
+		if (!transform && change.expectedIdentity) samePage((await assertReadableBundle(paths)).directory);
 		// Saved even when the properties are wrong, so nothing typed is lost; `problems` says what to fix.
 		await atomicWriteText(paths.markdown, nextSource);
 		const revision = bundleRevision(nextSource, viewsSource);
@@ -816,14 +833,33 @@ export class ArticleRepository {
 	}
 }
 
+function pageIdentity(directory) {
+	return contentRevision([directory.dev, directory.ino, directory.birthtimeNs].join(':'));
+}
+
+async function bodyVersion(paths) {
+	const [{ directory, markdown }, views] = await Promise.all([
+		assertReadableBundle(paths),
+		lstat(paths.views, { bigint: true }).catch(error => {
+			if (error?.code === 'ENOENT') return null;
+			throw error;
+		}),
+	]);
+	if (views && !views.isFile()) throw new RetainNotePathError(t('页面目录包含不允许的符号链接或文件类型'));
+	const identity = pageIdentity(directory);
+	const mark = file => file ? [file.dev, file.ino, file.birthtimeNs, file.ctimeNs, file.mtimeNs, file.size].join(':') : '-';
+	return { identity, stamp: contentRevision([identity, mark(markdown), mark(views)].join('/')) };
+}
+
 async function assertReadableBundle(paths) {
-	const [directory, markdown] = await Promise.all([lstat(paths.directory), lstat(paths.markdown)]).catch((error) => {
+	const [directory, markdown] = await Promise.all([lstat(paths.directory, { bigint: true }), lstat(paths.markdown, { bigint: true })]).catch((error) => {
 		if (error?.code === 'ENOENT') throw new ArticleNotFoundError();
 		throw error;
 	});
 	if (directory.isSymbolicLink() || !directory.isDirectory() || markdown.isSymbolicLink() || !markdown.isFile()) {
 		throw new RetainNotePathError(t('页面目录包含不允许的符号链接或文件类型'));
 	}
+	return { directory, markdown };
 }
 
 /** No article, or anything else, has this folder yet. */

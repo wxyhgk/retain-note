@@ -25,7 +25,11 @@ export async function pageVersion(slug: string): Promise<string> {
 	return (await request<{ version: string }>(`/api/retainnote/articles/${encodeURIComponent(slug)}/page-version`)).version;
 }
 
-export function getArticle(slug: string): Promise<ArticlePayload> {
+export async function getArticle(slug: string, previous?: ArticlePayload): Promise<ArticlePayload> {
+	if (previous?.slug === slug && previous.bodyStamp) {
+		const { stamp } = await request<{ stamp: string }>(`/api/retainnote/articles/${encodeURIComponent(slug)}/body-version`, { cache: 'no-store' });
+		if (previous.bodyStamp === stamp) return previous;
+	}
 	return request<ArticlePayload>(`/api/retainnote/articles/${encodeURIComponent(slug)}`).then((article) => ({
 		...article,
 		source: article.source ?? '',
@@ -158,8 +162,8 @@ export function restoreArticle(trashed: string): Promise<{ slug: string }> {
 export const THIS_PAGE = globalThis.crypto?.randomUUID?.() ?? `page-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
 /** `collab`: written as the scribe of a page of 实时协同 (`x-retainnote-collab`: server/collab/ is told the revision). */
-export function saveArticle(slug: string, source: string, expectedRevision: string, { collab = false }: { collab?: boolean } = {}): Promise<{ revision: string; problems: string[] }> {
-	const options = jsonOptions('PUT', { source, expectedRevision });
+export function saveArticle(slug: string, source: string, expectedRevision: string, { collab = false, expectedIdentity }: { collab?: boolean; expectedIdentity?: string } = {}): Promise<{ revision: string; problems: string[] }> {
+	const options = jsonOptions('PUT', { source, expectedRevision, expectedIdentity });
 	const headers = { ...(options.headers as Record<string, string>), 'x-retainnote-client': THIS_PAGE, ...(collab ? { 'x-retainnote-collab': '1' } : {}) };
 	return articleWriteRequest<{ revision?: string; problems?: string[] }>(`/api/retainnote/articles/${encodeURIComponent(slug)}`, { ...options, headers }).then((result) => ({ revision: result.revision ?? '', problems: result.problems ?? [] }));
 }

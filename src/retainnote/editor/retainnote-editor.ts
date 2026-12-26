@@ -417,7 +417,11 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 	 * Markdown as on disk) is given back as it was, its ⌘Z going back over what was done before it was left. By the key
 	 * `mount` is given; the last `KEPT_STATES`; not a long one (a part at a time) or a book's window.
 	 */
-	const keptStates = new Map<string, EditorState>();
+	// The exact text that produced each document, along with its normalized roundtrip.
+	// Re-opening it can skip both the Markdown parser and the incremental serializer.
+	type Parsed = { body: string; normalized: string };
+	const keptStates = new Map<string, { state: EditorState; parsed?: Parsed }>();
+	let shownText: (Parsed & { doc: ProseNode }) | undefined;
 	/** Which article is shown, and whether it is one to keep so. */
 	let shownKey: string | null = null;
 	let shownKeepable = false;
@@ -431,7 +435,9 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 			const { doc } = ctx.get(editorViewCtx).state;
 			if (reported?.eq(doc)) return;
 			reported = doc;
-			host.changed(whole(markdownOf(crepe!)));
+			const normalized = markdownOf(crepe!);
+			if (shownKeepable) shownText = { doc, body: normalized, normalized };
+			host.changed(whole(normalized));
 		});
 	}
 	/**
@@ -1017,19 +1023,11 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 		if (!shownKey || !shownKeepable) return;
 		const state = shown.editor.action((ctx) => ctx.get(editorViewCtx).state);
 		keptStates.delete(shownKey);
-		keptStates.set(shownKey, state);
+		keptStates.set(shownKey, { state, parsed: shownText?.doc === state.doc ? shownText : undefined });
 		while (keptStates.size > KEPT_STATES) keptStates.delete(keptStates.keys().next().value!);
 	}
 
-	/** The state kept for `key`, if the article is as it was left (read now, `doc`, the same as it was then). */
-	function keptFor(key: string | undefined, doc: ProseNode): EditorState | null {
-		const kept = key ? keptStates.get(key) : undefined;
-		if (!kept || !key) return null;
-		keptStates.delete(key);
-		return kept.doc.eq(doc) ? kept : null;
-	}
-
-	/** A state kept (keptFor) shown again, as showDocument shows a new one. */
+	/** A state kept (keepShown) shown again, as showDocument shows a new one. */
 	function showKept(shown: Crepe, state: EditorState): void {
 		shown.editor.action((ctx) => {
 			const view = ctx.get(editorViewCtx);
@@ -1092,6 +1090,8 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 		let firstEnd = 0;
 		// The article shown before kept with its undo (keptStates), before its body is let go of a shared document.
 		if (crepe && madeWith) keepShown(crepe);
+		shownText = undefined;
+		let parsed: Parsed | undefined;
 		shownKeepable = false;
 		// The article before no longer shared (its plugins off before another state is made with them).
 		unshare();
@@ -1120,10 +1120,16 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 			// drawing: made with it, its blocks were made outside it (the editor is made over a few moments).
 			if (!same) await make(blocks, commands, host.drawing ? '' : opening);
 			if (same || host.drawing) {
-				const doc = readDocument(crepe!, opening);
-				const kept = inParts || !same || shared ? null : keptFor(key, doc);
-				if (kept) showKept(crepe!, kept);
-				else showDocument(crepe!, doc);
+				const kept = key && !inParts && same && !shared ? keptStates.get(key) : undefined;
+				if (key) keptStates.delete(key);
+				if (kept && kept.parsed?.body === opening) {
+					parsed = kept.parsed;
+					showKept(crepe!, kept.state);
+				} else {
+					const doc = readDocument(crepe!, opening);
+					if (kept?.state.doc.eq(doc)) showKept(crepe!, kept.state);
+					else showDocument(crepe!, doc);
+				}
 			}
 			// Shared: the body bound to the shared document, which it then shows (filled from what is shown, if this
 			// page seeds it). Not kept with its undo when left (its undo is Yjs's, over the others' edits too).
@@ -1148,7 +1154,12 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 		await nextFrame();
 		if (showing !== shownCount) return body;
 		host.shown();
-		if (!inParts) return (await writeOpened(mounted, reported!, showing)) ?? body;
+		if (!inParts) {
+			const doc = reported!;
+			const normalized = parsed?.normalized ?? await writeOpened(mounted, doc, showing);
+			if (normalized !== null && showing === shownCount && shownKeepable) shownText = { doc, body, normalized };
+			return normalized ?? body;
+		}
 		const rest = showRest(mounted, body, parts!, reported!, firstEnd, showing);
 		loaded = rest;
 		return (await rest) ?? body;

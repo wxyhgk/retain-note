@@ -101,6 +101,9 @@ export type ArticleIssue = {
 };
 
 export type ArticlePayload = {
+	/** Opaque directory identity and lightweight text/views stamp. Missing means re-read on the next visit. */
+	pageIdentity?: string;
+	bodyStamp?: string;
 	slug: string;
 	source: string;
 	revision: string;

@@ -41,6 +41,7 @@ export class ArticleStore {
 		if (!this.snapshot.article) return;
 		const article = {
 			...this.snapshot.article,
+			bodyStamp: undefined,
 			source,
 			revision,
 			properties: properties ?? this.snapshot.article.properties,
@@ -53,6 +54,7 @@ export class ArticleStore {
 		if (!this.snapshot.article) return;
 		const article = {
 			...this.snapshot.article,
+			bodyStamp: undefined,
 			revision,
 			...(chemistryViews ? { chemistryViews } : {}),
 		};

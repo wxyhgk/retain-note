@@ -8,6 +8,7 @@ import type { Choice, Conflict as MergeConflict } from '../packages/document/thr
 import { filterArticles } from '../src/retainnote/pages/tree/page-tree.ts';
 import { autoSlug, cleanSlug, freeSlug, isAutoSlug, readableSlug } from '@blog/document/page-names.ts';
 import { parseTags } from '../src/retainnote/pages/header/tags.ts';
+import { RecentArticles } from '../src/retainnote/state/recent-articles.ts';
 import { saveStateText } from '../src/retainnote/shell/top-bar.ts';
 
 const SOURCE = "---\ntitle: '笔记'\ndescription: ''\npubDate: '2026-10-14'\ntags: []\ndraft: true\n---\n\n第一段  \n用了 *星号*。\n\n第二段。\n";
@@ -760,4 +761,78 @@ test('no longer shared: what is not written is saved by itself as any edit', asy
 	session.setCollab(null);
 	await eventually(() => api.saves.length === 1);
 	assert.equal(api.disk.source, `${SOURCE}\n留在这里的。\n`);
+});
+
+test('window cache bounds, recency, unversioned payloads and invalidation', () => {
+	const pages = new RecentArticles();
+	const item = (slug: string, source = SOURCE) => ({ slug, bodyStamp: 'stamp', revision: 'r1', properties: PROPERTIES, chemistryViews: {}, source });
+	for (let index = 0; index < 12; index++) pages.keep(item(String(index)));
+	pages.keep(pages.get('0')!);
+	pages.keep(item('new'));
+	assert.ok(pages.get('0'));
+	assert.equal(pages.get('1'), undefined);
+	pages.keep({ ...item('new'), bodyStamp: undefined });
+	assert.equal(pages.get('new'), undefined);
+	pages.keep(item('large', 'x'.repeat(256_001)));
+	assert.equal(pages.get('large'), undefined);
+	for (let index = 1; index <= 10; index++) pages.keep(item('page-' + index, 'x'.repeat(240_000)));
+	assert.equal(pages.get('page-1'), undefined);
+	assert.ok(pages.get('page-10'));
+	pages.invalidate();
+	assert.equal(pages.get('page-10'), undefined);
+});
+
+test('invalidation during a stamp check requires a fresh read, and vetoed sharing never changes the page', async () => {
+	const api = fakeApi();
+	const page = fakeHost();
+	const get = api.api.getArticle;
+	let checks = 0, reads = 0;
+	api.api.getArticle = async (slug, previous) => {
+		if (previous) {
+			checks++;
+			api.write(SOURCE.replace('第二段。', '外部改过。'));
+			session.invalidatePage(slug);
+			return previous;
+		}
+		reads++;
+		return { ...await get(slug), bodyStamp: 'stamp' };
+	};
+	const session = new ArticleSession(api.api, page.host, QUICK);
+	await session.open('one');
+	await session.open('two');
+	page.host.closeSharing = async () => false;
+	await session.open('one');
+	assert.equal(session.slug, 'two');
+	assert.equal(checks, 0);
+	page.host.closeSharing = async () => true;
+	await session.open('one');
+	assert.equal(session.slug, 'one');
+	assert.equal(checks, 1);
+	assert.equal(reads, 3);
+	assert.match(session.current.source, /外部改过/u);
+});
+
+test('a same-name replacement cannot overwrite a pending edit or receive a stale save', async () => {
+	const api = fakeApi();
+	const page = fakeHost();
+	const get = api.api.getArticle;
+	let folder = 'before';
+	api.api.getArticle = async slug => ({ ...await get(slug), pageIdentity: folder });
+	let expected: string | undefined;
+	api.api.saveArticle = async (_slug, _source, _revision, options) => {
+		expected = options?.expectedIdentity;
+		throw Object.assign(new Conflict('page replaced'), { code: 'page-replaced' });
+	};
+	const session = new ArticleSession(api.api, page.host, { setTimer: () => null });
+	await session.open('note');
+	session.editBody('我的草稿');
+	folder = 'after';
+	api.write(SOURCE.replace('第二段。', '同名新文件。'));
+	session.changedOnDisk(['index.md']);
+	await settle();
+	assert.equal(await session.flush(), false);
+	assert.equal(expected, 'before');
+	assert.match(session.current.source, /我的草稿/u);
+	assert.doesNotMatch(session.current.source, /同名新文件/u);
+	assert.equal(page.mounted.length, 1);
 });

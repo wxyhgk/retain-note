@@ -107,7 +107,7 @@ props: { "下一步": "${i % 2 ? '整理' : '评审'}", "负责人": "${i % 2 ? 
 	await expect(tabs).toHaveCount(2);
 
 	// Simulate a failed fetch when closing the rightmost tab. Nothing should be discarded.
-	const request = '**/api/retainnote/articles/' + slug;
+	const request = new RegExp('/api/retainnote/articles/' + slug + '(?:/body-version)?$');
 	await page.route(request, route => route.fulfill({ status: 503, json: { error: '测试加载失败' } }));
 	await second.click({ button: 'middle' });
 	await expect(page.locator('.retainnote-toast')).toContainText('打不开');

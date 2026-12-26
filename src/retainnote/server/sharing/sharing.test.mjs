@@ -1,17 +1,20 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { once } from 'node:events';
+import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, mkdir, rm, rename, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, rename, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer, get as httpGet } from 'node:http';
 import { get } from 'node:https';
 import { WebSocket } from 'ws';
+import * as Y from 'yjs';
 import { ChangeSet } from '@codemirror/state';
 import { ArticleRepository } from '../articles/article-repository.mjs';
 import { ArticleHistory } from '../articles/article-history.mjs';
 import { ShareHub } from './hub.mjs';
+import { pageIdentity } from './room.mjs';
 import { publicConfig, publicTarget, publicUrl } from './public-endpoint.mjs';
 import { acceptsGuest } from './network.mjs';
 import { localCertificate } from '../remote/certificate.mjs';
@@ -73,6 +76,11 @@ async function invite(owner, role) {
 }
 const edit = (version, length, from, insert) => ({ version, changes: [ChangeSet.of({ from, insert }, length).toJSON()] });
 
+async function flush(peer) {
+	peer.send('flush');
+	await peer.next('ok', packet => packet.action === 'flush');
+}
+
 test('concurrent edits, retry, reconnect, external edits and history preserve original attributes and CRLF', async t => {
 	const { url, hub, articles, history, path } = await setup(t);
 	const a = await open(url);
@@ -83,6 +91,7 @@ test('concurrent edits, retry, reconnect, external edits and history preserve or
 	a.send('edit', edit(0, 4, 1, 'A'));
 	b.send('edit', edit(0, 4, 1, 'B'));
 	await b.next('updates', m => m.version === 2);
+	await flush(a);
 	const both = (await articles.snapshot('note')).source;
 	assert.ok([prefix + '一AB二三\r\n', prefix + '一BA二三\r\n'].includes(both));
 	assert.equal((await history.list('note')).length, 1);
@@ -96,6 +105,7 @@ test('concurrent edits, retry, reconnect, external edits and history preserve or
 	await writeFile(path, both.replace('一', '零一'));
 	a.send('edit', edit(2, 6, 5, '四'));
 	await a.next('updates', m => m.version === 4);
+	await flush(a);
 	assert.equal((await articles.snapshot('note')).source, both.replace('一', '零一').replace('三', '三四'));
 	const room = hub.rooms.get('note');
 	assert.equal(room.version, 4);
@@ -124,7 +134,7 @@ test('guest HTTP has no other routes, no metadata or authority, role checks, req
 	const info = await guest.next('room');
 	assert.equal(info.title, '共同笔记');
 	assert.doesNotMatch(JSON.stringify([info, joined]), /私密信息|token|urls|fingerprint|snapshots|links/u);
-	for (const type of ['edit', 'access', 'comment', 'restore', 'preview']) {
+	for (const type of ['edit', 'access', 'comment', 'restore', 'preview', 'flush']) {
 		guest.send(type, { ...edit(0, 4, 1, 'x'), action: 'stop', text: 'x' });
 		assert.equal((await guest.next('error')).action, type);
 	}
@@ -175,6 +185,7 @@ test('comments anchor through edits, suggestions check original text, and only a
 	assert.match((await owner.next('error')).error, /预览/u);
 	owner.send('restore', { id: snapshot, version: 2 });
 	await guest.next('updates', info => info.version === 3);
+	await flush(owner);
 	assert.equal((await articles.snapshot('note')).source, prefix + '一二三\r\n');
 });
 
@@ -225,8 +236,183 @@ test('a guest may not introduce page properties or edit a different page through
 	assert.match((await guest.next('error')).error, /属性/u);
 	guest.send('edit', { ...edit(0, 2, 0, '新'), slug: 'another', role: 'owner' });
 	await guest.next('updates');
+	await flush(guest);
 	assert.equal((await articles.snapshot('note')).source, '新正文');
 	assert.equal((await articles.snapshot('another')).source, '邻页');
+});
+
+test('five accepted batches reach another editor from SQLite before a single Markdown save', async t => {
+	const { url, articles, path, hub } = await setup(t);
+	const a = await open(url), b = await open(url);
+	await a.next('join');
+	await b.next('join');
+	let snapshots = 0, writes = 0;
+	const snapshot = articles.snapshot.bind(articles), save = articles.save.bind(articles);
+	articles.snapshot = (...args) => { snapshots++; return snapshot(...args); };
+	articles.save = (...args) => { writes++; return save(...args); };
+	for (let i = 0; i < 5; i++) a.send('edit', edit(i, 4 + i, 1, '字'));
+	await b.next('updates', data => data.version === 5);
+	assert.equal(snapshots, 0);
+	assert.equal(writes, 0);
+	assert.equal(await readFile(path, 'utf8'), prefix + '一二三\r\n');
+	const journal = await hub.journal();
+	assert.equal(journal.db.prepare('SELECT count(*) n FROM batches').get().n, 5);
+	assert.equal([...journal.recover()][0].doc.toString(), '一字字字字字二三\n');
+	await b.next('room', data => data.writeback === 'pending');
+	await b.next('room', data => data.writeback === 'saved' && data.snapshots.length);
+	assert.equal(writes, 1);
+	assert.equal(snapshots, 1);
+	assert.equal(await readFile(path, 'utf8'), prefix + '一字字字字字二三\r\n');
+	assert.deepEqual([...journal.recover()], []);
+});
+
+test('Yjs WebSocket edits share the journal with legacy editors, reject stale epochs and preserve emoji on external changes', async t => {
+	const { url, hub, path } = await setup(t);
+	const a = await open(url), b = await open(url);
+	const initial = await a.next('join');
+	await b.next('join');
+	const view = new Y.Doc();
+	Y.applyUpdate(view, Buffer.from(initial.y, 'base64'));
+	const shared = view.getText('body');
+	const vector = Y.encodeStateVector(view);
+	shared.insert(0, '🍏');
+	const update = { epoch: initial.epoch, y: Buffer.from(Y.encodeStateAsUpdate(view, vector)).toString('base64'), op: 'start' };
+	a.send('edit', { ...update, epoch: 'old' });
+	assert.match((await a.next('error')).error, /会话/u);
+	a.send('edit', update);
+	assert.equal((await b.next('updates')).by, initial.id);
+	a.send('edit', update);
+	await b.next('updates', data => data.version === 2);
+	b.send('edit', edit(2, 6, 4, '乙'));
+	const ack = await a.next('updates', packet => packet.version === 3);
+	Y.applyUpdate(view, Buffer.from(ack.y, 'base64'));
+	assert.equal(shared.toString(), '🍏一二乙三\n');
+	assert.equal([...(await hub.journal()).recover()][0].doc.toString(), shared.toString());
+	await flush(a);
+	await writeFile(path, prefix + '🍎一二乙三\r\n');
+	await hub.rooms.get('note').run(() => hub.rooms.get('note').checkDisk());
+	const external = await a.next('updates', packet => packet.version === 4);
+	Y.applyUpdate(view, Buffer.from(external.y, 'base64'));
+	assert.equal(shared.toString(), '🍎一二乙三\n');
+	view.destroy();
+});
+
+test('a failed journal transaction cannot publish edits or advance the client version', async t => {
+	const { url, path, hub } = await setup(t);
+	const a = await open(url);
+	await a.next('join');
+	const journal = await hub.journal();
+	journal.db.exec("CREATE TRIGGER fail BEFORE INSERT ON batches BEGIN SELECT RAISE(ABORT, 'test failure'); END");
+	a.send('edit', edit(0, 4, 0, '新'));
+	await a.next('error', data => data.action === 'edit');
+	assert.equal(hub.rooms.get('note').version, 0);
+	assert.deepEqual([...journal.recover()], []);
+	assert.equal(await readFile(path, 'utf8'), prefix + '一二三\r\n');
+	journal.db.exec('DROP TRIGGER fail');
+	a.send('edit', edit(0, 4, 0, '新'));
+	await a.next('updates', data => data.version === 1);
+	await flush(a);
+	assert.equal(await readFile(path, 'utf8'), prefix + '新一二三\r\n');
+});
+
+test('if Markdown stays unwritable, acknowledged changes survive shutdown and replay without any active invitation', async t => {
+	const { url, articles, path, hub, create } = await setup(t);
+	const a = await open(url);
+	await a.next('join');
+	const save = articles.save.bind(articles);
+	articles.save = async () => { throw new Error('simulated disk failure'); };
+	a.send('edit', edit(0, 4, 0, '保留'));
+	await a.next('updates');
+	a.send('flush');
+	const failed = await a.next('room', data => data.writeback === 'failed');
+	assert.match(failed.writebackError, /重试/u);
+	assert.match((await a.next('error', data => data.action === 'flush')).error, /重试/u);
+	await hub.close();
+	assert.equal(await readFile(path, 'utf8'), prefix + '一二三\r\n');
+	articles.save = save;
+	for (let i = 0; i < 2; i++) {
+		const resumed = create();
+		try {
+			await resumed.resume();
+			assert.deepEqual([...(await resumed.journal()).recover()], []);
+			assert.equal(await readFile(path, 'utf8'), prefix + '保留一二三\r\n');
+		} finally { await resumed.close(); }
+	}
+});
+
+test('an interrupted process leaves committed SQLite WAL entries recoverable without an orderly shutdown', async t => {
+	const { articles, hub, root, path } = await setup(t);
+	await hub.prepare();
+	const identity = await pageIdentity(await articles.snapshot('note'));
+	// The child deliberately skips close(), so recovery does not depend on
+	// either the WebSocket disconnect handler or the graceful shutdown path.
+	const child = spawnSync(process.execPath, ['--input-type=module', '-e', `
+		import { ShareJournal } from ${JSON.stringify(new URL('./journal.mjs', import.meta.url).href)};
+		import { Text, ChangeSet } from '@codemirror/state';
+		const journal = await ShareJournal.open(process.argv[1]);
+		const base = Text.of(['一二三', '']);
+		const changes = ChangeSet.of({ from: 1, insert: '已记入日志' }, base.length);
+		journal.append('note', process.argv[2], base, [{ changes }]);
+		process.exit(0);
+	`, join(root, '.cache'), identity], { windowsHide: true, encoding: 'utf8', timeout: 15000 });
+	assert.equal(child.status, 0, child.stderr);
+	assert.equal(await readFile(path, 'utf8'), prefix + '一二三\r\n');
+	await hub.resume();
+	assert.equal(await readFile(path, 'utf8'), prefix + '一已记入日志二三\r\n');
+	assert.deepEqual([...(await hub.journal()).recover()], []);
+});
+
+test('external file edit in the pending interval preserves unrelated characters and the new frontmatter', async t => {
+	const { url, path } = await setup(t);
+	const a = await open(url);
+	await a.next('join');
+	a.send('edit', edit(0, 4, 0, '甲'));
+	await a.next('updates');
+	const external = prefix.replace('共同笔记', '本机改名');
+	await writeFile(path, external + '一二三乙\r\n');
+	await flush(a);
+	assert.equal(await readFile(path, 'utf8'), external + '甲一二三乙\r\n');
+	await a.next('updates', data => data.version === 2 && data.updates[0].clientID === 'disk');
+});
+
+test('a conflicting external replacement wins on disk and keeps the shared draft in owner-only history', async t => {
+	const { url, path, hub } = await setup(t);
+	const owner = await open(url);
+	await owner.next('join');
+	owner.send('edit', { version: 0, changes: [ChangeSet.of({ from: 0, to: 3, insert: '协作修改' }, 4).toJSON()] });
+	await owner.next('updates');
+	await writeFile(path, prefix + '外部修改\r\n');
+	await flush(owner);
+	const conflict = await owner.next('room', data => data.writeback === 'conflict');
+	assert.equal(await readFile(path, 'utf8'), prefix + '外部修改\r\n');
+	assert.equal(hub.rooms.get('note').doc.toString(), '外部修改\n');
+	assert.deepEqual([...(await hub.journal()).recover()], []);
+	owner.send('preview', { id: conflict.snapshots[0].id });
+	const preview = await owner.next('preview');
+	assert.equal(preview.body, '协作修改\n');
+	owner.send('restore', { id: preview.id, version: preview.version });
+	await owner.next('ok', data => data.action === 'restore');
+	await flush(owner);
+	assert.equal(await readFile(path, 'utf8'), prefix + '协作修改\r\n');
+});
+
+test('a replacement folder cannot inherit unflushed edits, even with the exact same original contents', async t => {
+	const { url, root, path, hub } = await setup(t);
+	const owner = await open(url);
+	await owner.next('join');
+	owner.send('edit', edit(0, 4, 0, '旧页'));
+	await owner.next('updates');
+	await rename(join(root, 'note'), join(root, 'old-note'));
+	await mkdir(join(root, 'note'));
+	await writeFile(path, prefix + '一二三\r\n');
+	owner.send('flush');
+	await owner.next('end');
+	const journal = await hub.journal();
+	assert.equal(journal.db.prepare('SELECT draft FROM detached').get().draft, '旧页一二三\n');
+	assert.deepEqual([...journal.recover()], []);
+	const next = await open(url);
+	assert.equal((await next.next('join')).body, '一二三\n');
+	assert.equal(await readFile(path, 'utf8'), prefix + '一二三\r\n');
 });
 
 const advertised = 'https://203.0.113.27:8443/';
