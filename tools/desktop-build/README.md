@@ -8,7 +8,8 @@
 |---|---|
 | `build.mjs` | 安装依赖（根目录 + Electron 壳）→ `@electron/packager` 生成当前架构的应用目录→ 拷到输出目录 → 暂存 bundled 服务器 → macOS 浅签名 |
 | `stage-bundled.mjs` | 把服务器打包进应用：拷贝 `src/packages/plugins/bin/apps/public`、精简的 `node_modules` 闭包（剪测试/源码图/未用包，agent 平台二进制不进包）、按语言预渲染的页面、esbuild 构建的主服务和 AI 进程、终端二进制、内置 node。拷贝保留相对软链原样（框架与工作区包的链接不能被改成构建机绝对路径） |
-| `../../.github/workflows/desktop.yml` | GitHub Actions：三系统矩阵构建并上传 zip；推 `v*` tag 时自动发 Release |
+| `installer.mjs`、`windows.nsi` | 把完整应用制成 EXE、PKG 或 DEB，由当前平台生成对应安装包 |
+| `../../.github/workflows/desktop.yml` | GitHub Actions 在三个系统上构建并验证安装包，推送版本标签后只发布这三个安装文件 |
 
 ## 本地构建
 
@@ -33,12 +34,30 @@ node tools/desktop-build/build.mjs --skip-install
 
 移动 Windows 目录包时请保留整个目录和目录链接。`node_modules/@blog` 下的工作区链接应通过相对路径指向包内的 `packages`。打包脚本会把 npm 在开发机创建的绝对目录链接转成相对路径。用 `node --test tools/desktop-build/stage-bundled.test.mjs` 检查移动后的解析结果。
 
+## 生成安装包
+
+用全新的输出目录构建。版本采用 `v年.月.日.修订号`，推送标签时自动读取，普通分支构建默认为 `0.1.0.0`。每个平台需要 Rust 和上面的 Node 环境。
+
+Windows 在 PowerShell 里运行以下命令。脚本会下载指定版本的 NSIS，核对 SHA-512 后解包到临时目录，也可以直接指定已有的 `MAKENSIS`。
+
+```powershell
+$env:MAKENSIS = & ./tools/desktop-build/nsis.ps1 -Destination (Join-Path $env:TEMP ([guid]::NewGuid().ToString()))
+node tools/desktop-build/build.mjs --target win --installer --version v2026.12.26.2
+./tools/desktop-build/verify-windows.ps1 -Installer tools/desktop-build/out/win/RetainNote-Setup.exe
+```
+
+安装到当前用户的 `%LOCALAPPDATA%\Programs\RetainNote`。升级前请从应用菜单退出，卸载仅按清单删除程序文件。验收时用临时目录及 `/NOINTEGRATION`，跳过创建快捷方式和登记卸载信息。
+
+macOS 在本机用 `pkgbuild`，Ubuntu 用 `dpkg-deb`，均执行 `node tools/desktop-build/build.mjs --installer --version v2026.12.26.2`。前者生成 `out/mac/RetainNote-mac.pkg`，装到 `/Applications`。后者在 x64 上生成 `out/linux/RetainNote-linux-amd64.deb`，装到 `/opt/retainnote`，并登记应用菜单。两个平台的内置服务状态和日志都在 Electron 当前用户数据目录下的 `.retainnote-cache`，笔记缓存仍随笔记库保存。
+
+在仓库根目录运行 `node --test tools/desktop-build/*.test.mjs`。标签发布等待三端验证完成，GitHub 自带的源码下载链接由平台管理。
+
 ## 应用在三个系统上的差异
 
 - **macOS**：隐藏标题栏、红绿灯并入页面顶栏；应用在暂存后浅签名（ad-hoc；深签会对 Electron Framework 报 "unsealed contents" 失败，嵌套签名保留打包器原来的）。
 - **Windows / Linux**：原生窗口边框与系统标题栏按钮；下载落到系统下载文件夹。
 - **bundled 时的笔记位置**：`RETAINNOTE_NOTES_DIR` 未设时用系统「文档」目录下的 `RetainNote`（`app.getPath('documents')`），不存在则建。非 bundled 时用构建时烤进包的仓库路径（`RETAINNOTE_REPO` 环境变量优先），笔记是仓库 `.retainnote-local.json` 指的那份。
 
-## 未做的事
+## 签名
 
-Windows/Linux 的代码签名与公证没有配（CI 里是未签名包，首次打开会被系统拦一下，属预期）；Linux 生成可直接运行的应用目录。构建机上需要 Rust（`retainnote-terminal` 的 cargo 构建，CI 里用 `dtolnay/rust-toolchain`）。
+Windows 和 Linux 安装包未签名。macOS 应用保留临时签名，PKG 未签名，尚未办理 Apple 公证。系统可能提示或阻止安装。模块热更新的发布公钥仅用于验证模块，与安装包代码签名无关。

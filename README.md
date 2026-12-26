@@ -6,7 +6,13 @@ RetainPDF 的笔记软件（2026-11-02 搬进 RetainPDF 仓库的前端目录，
 
 代码在这个仓库，**笔记在另一个文件夹**（你自己的，比如一个 git 仓库）：RetainNote 打开那个文件夹，读写里面的 `blog/`。
 
-## 准备
+## 安装桌面版
+
+[Windows 安装向导](https://github.com/wxyhgk/retain-note/releases/latest/download/RetainNote-Setup.exe) · [macOS 安装包](https://github.com/wxyhgk/retain-note/releases/latest/download/RetainNote-mac.pkg) · [Ubuntu / Debian x64 安装包](https://github.com/wxyhgk/retain-note/releases/latest/download/RetainNote-linux-amd64.deb)
+
+升级前从应用菜单退出旧版。Windows 双击安装到当前用户，macOS 双击安装到「应用程序」。Linux 在下载目录执行 `sudo apt install ./RetainNote-linux-amd64.deb`。Windows 安装包尚未签名，macOS 安装包尚未签名或公证，系统可能会提示或阻止安装。
+
+## 从源码运行前的准备
 
 - Node.js 22.12 或更新（npm 自带）
 - [pnpm](https://pnpm.io)：编辑器（Milkdown 的 fork）要用
