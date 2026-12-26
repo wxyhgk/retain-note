@@ -51,6 +51,21 @@ test('installation excludes local runtime data, recursive or external links', t 
 	}
 });
 
+test('the Windows installer omits test session homes through both package paths', t => {
+	const { app } = fixture(t);
+	const root = join(app, 'resources', 'retainnote');
+	const agents = join(root, 'packages', 'agents');
+	const scope = join(root, 'node_modules', '@blog');
+	mkdirSync(join(agents, 'test', 'fixtures'), { recursive: true });
+	writeFileSync(join(agents, 'test', 'fixtures', 'session.jsonl'), '');
+	writeFileSync(join(agents, 'agent-session.mjs'), '');
+	mkdirSync(scope, { recursive: true });
+	symlinkSync(agents, join(scope, 'agents'), process.platform === 'win32' ? 'junction' : 'dir');
+	const { install, remove } = windowsInventory(app);
+	assert.doesNotMatch(install + remove, /fixtures|session\.jsonl/);
+	assert.equal(install.match(/^File .*agent-session\.mjs/gm)?.length, 2);
+});
+
 test('installer rejects incomplete builds before invoking packaging tools', t => {
 	const { folder } = fixture(t);
 	const target = { win32: 'win', darwin: 'mac', linux: 'linux' }[process.platform];

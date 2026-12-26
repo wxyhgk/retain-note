@@ -156,7 +156,12 @@ const rpc = rpcServer({
 			return { pid: process.pid, version };
 		},
 		loop: () => loop.describe(),
-		health: () => ({ pid: process.pid, version, mainPid: mainAt?.pid ?? null, live: ai.parts.conversations.live().length }),
+		health: () => ({
+			pid: process.pid, version, mainPid: mainAt?.pid ?? null, live: ai.parts.conversations.live().length,
+			// The health POST itself is counted. This is a preflight only. Actual
+			// shutdown still checks for new work after the owner disappears.
+			canQuit: !stopping && pendingWrites === 1 && ai.parts.conversations.canReplaceHost(),
+		}),
 		// The idle check and shutdown run in one event-loop turn here in the
 		// writer process. A separate health request followed by shutdown races
 		// with the next user prompt, permission or scheduled task.

@@ -42,6 +42,9 @@ export function windowsInventory(root) {
 		const subdirs = [];
 		for (const item of readdirSync(dir, { withFileTypes: true })) {
 			const path = join(dir, item.name);
+			// The fake agent home contains very long session names. NSIS can
+			// exceed MAX_PATH at build or install time, including via @blog.
+			if (item.name === 'test' && relative(base, real) === join('resources', 'retainnote', 'packages', 'agents')) continue;
 			if (['.retainnote-cache', '.retainnote-local.json', '.retainnote-settings.json'].includes(item.name)) {
 				throw new Error('Refusing to package runtime data: ' + relative(base, path));
 			}

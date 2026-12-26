@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { createServer as pipeServer } from 'node:net';
 import { once } from 'node:events';
 import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -89,4 +91,102 @@ test('Windows setup waits for locks and asks only its own orphaned agent to quit
 	const transient = await hold(node);
 	setTimeout(() => transient.stdin.end(), 300);
 	assert.equal(await check(), 0, 'short-lived lock');
+});
+
+test('Windows updates bind force consent to one hidden desktop and respect save and idle checks', {
+	skip: process.platform !== 'win32', timeout: 75_000,
+}, async t => {
+	const dir = mkdtempSync(join(tmpdir(), 'rn-update-'));
+	const root = join(dir, '安装 目录');
+	const cache = join(root, 'resources', 'retainnote', '.retainnote-cache');
+	const notes = join(dir, 'notes');
+	const app = join(root, 'RetainNote.exe');
+	const node = join(root, 'resources', 'node.exe');
+	const other = join(dir, 'RetainNote.exe');
+	const children = [];
+	const token = randomUUID();
+	let host, owner, idle = false;
+	const rpc = createServer(rpcServer({ token, methods: {
+		health: () => ({ pid: host.pid, mainPid: owner.pid, live: 1, canQuit: idle }),
+	} }));
+	const name = 'RetainNote-' + 'a'.repeat(32) + randomUUID().replaceAll('-', '').slice(0, 16);
+	let ready = false, commits = 0;
+	const server = pipeServer(socket => socket.once('data', request => {
+		assert.equal(String(request), 'S');
+		if (!ready) return socket.end('B');
+		idle = false;
+		socket.once('data', () => commits++);
+		socket.write('R');
+	}));
+	t.after(async () => {
+		rpc.close();
+		server.close();
+		for (const p of children) {
+			if (p.exitCode !== null || p.signalCode) continue;
+			p.stdin.end();
+			await once(p, 'exit');
+		}
+		rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+	});
+	const helper = compileWindowsUpgrade(dir);
+	mkdirSync(cache, { recursive: true });
+	mkdirSync(join(notes, '.retainnote-cache'), { recursive: true });
+	execFileSync(join(process.env.SystemRoot, 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe'), [
+		'/nologo', '/platform:x64', '/out:' + app, fileURLToPath(new URL('./fixtures/HiddenEditor.cs', import.meta.url)),
+	], { windowsHide: true });
+	copyFileSync(app, other);
+	copyFileSync(process.execPath, node);
+	const hold = async file => {
+		const p = spawn(file, file === node ? ['-e', 'console.log("ready");process.stdin.resume()'] : [], { windowsHide: true });
+		children.push(p);
+		await once(p.stdout, 'data');
+		return p;
+	};
+	const check = async (...args) => {
+		const p = spawn(helper, [root, ...args], {
+			windowsHide: true, env: { ...process.env, RETAINNOTE_NOTES_DIR: notes },
+		});
+		return (await once(p, 'exit'))[0];
+	};
+	const sibling = await hold(other);
+	const original = await hold(app);
+	assert.equal(await check(), 1, 'silent setup and uninstall only check for locks');
+	assert.equal(await check('--force'), 1, 'no confirmation ticket');
+	assert.equal(await check('--upgrade'), 5, 'unsupported legacy shell needs confirmation');
+	assert.equal(original.exitCode, null);
+	original.stdin.end();
+	await once(original, 'exit');
+	const editor = await hold(app);
+	assert.equal(await check('--force'), 1, 'restarted while confirmation was open');
+	assert.equal(await check('--upgrade'), 5);
+	host = await hold(node);
+	owner = await hold(node);
+	rpc.listen(0, '127.0.0.1');
+	await once(rpc, 'listening');
+	writeFileSync(agentHostFile(notes), JSON.stringify({ pid: host.pid, token, url: 'http://127.0.0.1:' + rpc.address().port + '/' }));
+	writeFileSync(join(cache, 'server.json'), JSON.stringify({ pid: owner.pid }));
+	assert.equal(await check('--force'), 7, 'work started during confirmation');
+	assert.equal(editor.exitCode, null);
+	assert.equal(await check('--upgrade'), 7);
+	idle = true;
+	assert.equal(await check('--force'), 1, 'a blocked upgrade invalidates consent');
+	server.listen('\\\\.\\pipe\\' + name);
+	await once(server, 'listening');
+	const endpoint = join(cache, 'upgrade-' + editor.pid);
+	writeFileSync(endpoint, name);
+	assert.equal(await check('--upgrade'), 6, 'save refused');
+	assert.equal(await check('--force'), 1, 'refusal must not issue consent');
+	ready = true;
+	assert.equal(await check('--upgrade'), 7, 'new work after save');
+	assert.equal(commits, 0);
+	assert.equal(editor.exitCode, null);
+	for (const p of [host, owner]) {
+		p.stdin.end();
+		await once(p, 'exit');
+	}
+	rmSync(endpoint);
+	assert.equal(await check('--upgrade'), 5);
+	assert.equal(await check('--force'), 0);
+	assert.notEqual(editor.exitCode, null);
+	assert.equal(sibling.exitCode, null, 'other installation still running');
 });

@@ -10,7 +10,7 @@ RetainPDF 的笔记软件（2026-11-02 搬进 RetainPDF 仓库的前端目录，
 
 [Windows 安装向导](https://github.com/wxyhgk/retain-note/releases/latest/download/RetainNote-Setup.exe) · [macOS 安装包](https://github.com/wxyhgk/retain-note/releases/latest/download/RetainNote-mac.pkg) · [Ubuntu / Debian x64 安装包](https://github.com/wxyhgk/retain-note/releases/latest/download/RetainNote-linux-amd64.deb)
 
-升级前从应用菜单退出旧版。Windows 双击安装到当前用户，macOS 双击安装到「应用程序」。Linux 在下载目录执行 `sudo apt install ./RetainNote-linux-amd64.deb`。Windows 安装包尚未签名，macOS 安装包尚未签名或公证，系统可能会提示或阻止安装。
+Windows 双击安装到当前用户。更新时，安装向导会请求正在运行的 RetainNote 保存笔记并退出。遇到不支持自动退出的旧版时，先保存工作，再确认是否强制退出。macOS 退出旧版后双击安装到「应用程序」。Linux 在下载目录执行 `sudo apt install ./RetainNote-linux-amd64.deb`。Windows 安装包尚未签名，macOS 安装包尚未签名或公证，系统可能会提示或阻止安装。
 
 ## 从源码运行前的准备
 
