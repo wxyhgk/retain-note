@@ -13,7 +13,7 @@ test('a switch that is on is blue with a white knob, in the light and the dark',
 	await openRetainNote(page);
 	const settings = await openSettings(page, 'theme');
 	const on = settings.locator('[data-slot=switch][data-state=checked]').first();
-	for (const [theme, blue] of [['light', 'rgb(35, 131, 226)'], ['dark', 'rgb(82, 156, 202)']] as const) {
+	for (const [theme, blue] of [['light', 'rgb(35, 131, 226)'], ['dark', 'rgb(39, 131, 222)']] as const) {
 		await page.evaluate((name) => { document.documentElement.dataset.theme = name; }, theme);
 		await expect(on).toHaveCSS('background-color', blue);
 		await expect(on.locator('[data-slot=switch-thumb]')).toHaveCSS('background-color', 'rgb(255, 255, 255)');

@@ -76,7 +76,7 @@ test('database actions and checks keep their blues and support a live palette ch
 			await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
 			const fill = colorScheme === 'light' ? 'rgb(40, 118, 204)' : 'rgb(39, 106, 180)';
 			await expect(add).toHaveCSS('background-color', fill);
-			await expect(check).toHaveCSS('background-color', colorScheme === 'light' ? 'rgb(35, 131, 226)' : 'color(srgb 0.188235 0.515686 0.873529)');
+			await expect(check).toHaveCSS('background-color', colorScheme === 'light' ? 'rgb(35, 131, 226)' : 'rgb(39, 131, 222)');
 			await expect(check).toHaveCSS('color', 'rgb(255, 255, 255)');
 			await page.screenshot({ path: info.outputPath('database-' + colorScheme + '.png') });
 		}

@@ -340,7 +340,7 @@ html:root[data-theme='dark'] {
 	--retainnote-select-edge: rgba(55, 148, 255, 0.55);
 	--retainnote-text-select: rgba(35, 131, 226, 0.28);
 	--retainnote-sidebar: var(--retainnote-nav-dark);
-	--retainnote-task-check: #529cca;
+	--retainnote-task-check: #2783de;
 	--retainnote-database-action: #276ab4;
 
 	/* In the dark the ring tells what is raised; the fall under it is faint. */
