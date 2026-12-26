@@ -7,6 +7,7 @@ import { t } from '@blog/i18n/index.mjs';
 import { revealPos } from '@blog/editor-kit/blocks/heading-fold.ts';
 import { moveSection, planOutlineDrop, type OutlineEntry } from '@blog/editor-kit/blocks/heading-sections.ts';
 import { showContextMenu } from '../common/context-menu';
+import { IndentDecrease, IndentIncrease } from '../icons/index.ts';
 import { OutlineTree, type OutlineMove } from './OutlineTree.tsx';
 
 /**
@@ -205,8 +206,8 @@ export function createOutline(scroller: HTMLElement, rail: HTMLElement, book?: O
 		};
 		showContextMenu(
 			[
-				...(entry.level > 1 ? [{ label: t('升一级'), hint: t('连同下面的小标题'), action: () => relevel(entry.level - 1) }] : []),
-				...(entry.level < 6 ? [{ label: t('降一级'), hint: t('连同下面的小标题'), action: () => relevel(entry.level + 1) }] : []),
+				...(entry.level > 1 ? [{ label: t('升一级'), icon: IndentDecrease, hint: t('连同下面的小标题'), action: () => relevel(entry.level - 1) }] : []),
+				...(entry.level < 6 ? [{ label: t('降一级'), icon: IndentIncrease, hint: t('连同下面的小标题'), action: () => relevel(entry.level + 1) }] : []),
 			],
 			at,
 		);

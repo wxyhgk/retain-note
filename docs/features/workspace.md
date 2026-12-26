@@ -14,8 +14,8 @@
 ## 页面和页面树
 
 ### 新建页面
-- **怎么用**：左栏顶上的「新建页面」或「页面」标题旁的 ＋ 新建一篇放在最上层（右键它们、或点旁边的模板按钮：从模板新建，见下面「用模板新建」）；鼠标放到某一页上点它右边的 ＋（或右键「在下面新建页面」）建在它下面。新页面马上打开，标题选中，直接打字；不起名就叫「无标题」。一篇页面都没有时，＋ 一直显示，点右边的「无标题」或空白处也会新建第一篇。
-- 整理目录时想保留当前正文，可以按住 Shift 点普通页面的 ＋，在该行按 Insert，或点 ⋯ 里的「在侧栏新建子页面」。填入标题后按 Enter 或点勾，新页面会出现在上级下面。按 Esc、点叉或点到别处取消。数据库的 ＋ 仍然新建一行。
+- **怎么用**：左栏顶上的「新建页面」或「页面」标题旁的 ＋ 新建一篇放在最上层（右键它们，或点「工作区」标题旁的 ⋯：从模板新建，见下面「用模板新建」）；鼠标放到某一页上点它右边的 ＋（或右键「在下面新建 › 在下面新建页面」）建在它下面。新页面马上打开，标题选中，直接打字；不起名就叫「无标题」。一篇页面都没有时，＋ 一直显示，点右边的「无标题」或空白处也会新建第一篇。
+- 整理目录时想保留当前正文，可以按住 Shift 点普通页面的 ＋，在该行按 Insert，或点 ⋯ 里的「在下面新建 › 在侧栏新建子页面」。填入标题后按 Enter 或点勾，新页面会出现在上级下面。按 Esc、点叉或点到别处取消。数据库的 ＋ 仍然新建一行。
 - **代码**：`src/retainnote/wiring/pages.ts`（`newPage`、`enterNewPage`、`createChildInTree`）、`src/retainnote/pages/tree/PageTree.tsx`（`page-add`、`NewChild`）
 - **测试**：`tests/e2e/page-tree.spec.ts`、`tests/e2e/tree-inline.spec.ts`、`tests/e2e/page-title.spec.ts`、`tests/e2e/articles.spec.ts`（空工作区）
 
@@ -86,7 +86,7 @@
 - **测试**：`tests/e2e/page-title.spec.ts`、`tests/e2e/page-tree.spec.ts`、`tests/e2e/page-block.spec.ts`
 
 ### 顶栏：上级路径和编辑时间
-- 顶栏显示「上级 / 本篇」，点上级跳过去，点 / 列出同级页面。多级路径和窄窗口用路径前的 ··· 选择任意上级。右上角的 ··· 打开页面菜单，「历史版本…」右边写着编辑时间，窗口宽于 1440px 时顶栏上也直接写着。只在保存出错或有改动待审阅时说一声，平时不显示「正在保存」。资料库、全部页面、小程序时写这一页的名字；「AI 问答」时写对话标题，右边是对话记录、新对话、···（AI 面板放进来的，见 [AI 面板](ai-panel.md)「AI 问答（整页）」）。
+- 顶栏显示「上级 / 本篇」，点上级跳过去，点 / 列出它下面的页面；右键其中一级（或 ⇧F10）是那一页的菜单，中键在新标签页打开。多级路径和窄窗口用路径前的 ··· 选择任意上级。右上角的 ··· 打开页面菜单，菜单最底下写着上次编辑是什么时候，窗口宽于 1440px 时顶栏上也直接写着。只在保存出错或有改动待审阅时说一声，平时不显示「正在保存」。资料库、全部页面、小程序时写这一页的名字；「AI 问答」时写对话标题，右边是对话记录、新对话、···（AI 面板放进来的，见 [AI 面板](ai-panel.md)「AI 问答（整页）」）。
 - **代码**：`src/retainnote/shell/TopBar.tsx`、`src/retainnote/shell/PageBreadcrumb.tsx`
 - **测试**：`tests/e2e/page-tree.spec.ts`、`tests/e2e/layout.spec.ts`、`tests/e2e/autosave.spec.ts`
 
@@ -121,11 +121,13 @@
 - **测试**：`tests/e2e/side-article.spec.ts`、`tests/e2e/long-article-webkit.spec.ts`（右栏里的书）
 
 ### 页面菜单（⋯）
-- **怎么用**：顶栏右边的 ⋯，照 Notion 的顺序分组：这一页本身（复制页面内容、复制一份、移到…、加入常用、移到回收站）；怎么显示（全宽、标题编号、中英文之间加空格、把网络图片存到本页）；问这篇；导入、剪藏、导出、发送到 Notion、存为模板、在 Finder 中显示；插件加的项；发布到博客、复制博客链接；最后是「历史版本…」，右边写着上次编辑是多久以前。
+- **怎么用**：顶栏右边的 ⋯，照 Notion 的顺序分组：加入常用；这一页本身（复制链接、复制页面内容、复制一份、移到…、移到回收站）；怎么显示（全宽、标题编号是开关，拨了菜单不关；中英文之间加空格、把网络图片存到本页）；问这篇；「导入到这页下面」「导出」两个子菜单、存为模板、在 Finder 中显示；插件加的项；发布到博客、复制博客链接；历史版本；最底下灰字写着上次编辑是多久以前。
+- **同一页的菜单到处一样**（2026-12-27 起）：页面树的一行、常用里的一行、标签、顶栏路径和这个 ⋯，共有的项（加入常用、复制链接、复制一份、重命名、移到…、移到回收站、在新标签页打开、在旁边打开）名字、图标、顺序都相同，出自 `src/retainnote/pages/page-menu.ts`。「复制链接」复制这一页在 RetainNote 里的地址，贴进别的页面变成写着标题的页面链接。
 - 「复制页面内容」先保存刚打的字，再把这一页的 Markdown 复制到剪贴板（不带开头的属性）。没存成或剪贴板写不进时会提示，不会复制旧内容。「移到…」和页面树里的是同一个。
 - 顶上的「搜索操作…」按名字、拼音或首字母找，↵ 执行第一个，↓ 进到列表。15 项以上的右键菜单都有这个框；触屏上点一下框才弹键盘。
 - 菜单一行 28px（触屏 44px）。「移到回收站」这类会删东西的项平时和别的一样，选到它才变红；触屏上一直是红的。
-- **代码**：`src/retainnote/wiring/pages.ts`（`showPageMenu`）、`src/retainnote/shell/ContextMenu.tsx`
+- **代码**：`src/retainnote/wiring/pages.ts`（`showPageMenu`）、`src/retainnote/pages/page-menu.ts`、`src/retainnote/shell/ContextMenu.tsx`；文件的菜单同样只有一处：`src/retainnote/files/file-menu.ts`
+- **测试**：`tests/page-menu.test.ts`、`tests/e2e/page-menus.spec.ts`、`tests/e2e/context-menu.spec.ts`
 - **测试**：`tests/e2e/navigation.spec.ts`、`tests/e2e/menu-search.spec.ts`、`tests/e2e/layout.spec.ts`、`tests/e2e/web-pictures.spec.ts`、`tests/e2e/cjk-spacing.spec.ts`、`tests/e2e/heading-fold.spec.ts`
 
 ### 全宽
@@ -175,10 +177,10 @@
 - 点列表旁的「＋」，输入名称建空白分组或选择「会议记录」。打开需要的页面后点「添加当前页面」保存快捷方式。分组保存在当前浏览器，移出页面不会删除笔记。移空后可以删除分组。
 - 宽屏笔记上方是标签，最多 24 个。照 Notion：点页面在当前标签里打开，已经在别的标签里的就切过去。要另开标签：右键页面或正文里的页面链接 →「在新标签页打开」，⌘（Ctrl）点正文里的页面链接，鼠标中键点页面树里的一页，或点「＋」查找页面。固定的标签不会被换掉，从它点开的页面另开一个标签。标签平时宽 200px，多了一起变窄，最窄 36px 只剩图标；固定的标签一直只显示图标。切到 AI 问答再回来、刷新窗口或重新打开应用，标签都还在（记在本机）。整页数据库铺满书写区，嵌入的数据库仍跟随正文宽度。
 - 标签的快捷键：⌘T 新标签，⌘W 关闭（只剩一个时关窗口），⇧⌘T 重新打开，⌃Tab 和 ⌃⇧Tab（或 ⇧⌘] ⇧⌘[）换到后一个、前一个，⌘1 到 ⌘8 是第几个，⌘9 是最后一个。别的系统用 Ctrl。用浏览器打开时，其中一些键归浏览器。
-- 拖动标签可排序，蓝线是要落的位置，放下后打开拖的那一个，左右方向键移动焦点，按住 Shift 再按方向键调整顺序。右键或向下键打开标签菜单，可以固定、取消固定、关闭其他、左侧或右侧标签、重新打开刚关闭的页面。固定标签靠左，批量关闭会保留它们。
+- 拖动标签可排序，蓝线是要落的位置，放下后打开拖的那一个，左右方向键移动焦点，按住 Shift 再按方向键调整顺序。右键或向下键打开标签菜单，可以固定、取消固定、加入常用、复制链接、在旁边打开、关闭其他、左侧或右侧标签、重新打开刚关闭的页面。固定标签靠左，批量关闭会保留它们。
 - 点关闭按钮或用鼠标中键关闭标签，不会删除笔记。关闭当前标签会先打开右侧相邻页，右侧没有页面时回到左侧。保存或切页失败时停留原处。始终保留至少一个页面。
-- 点「常用」或页面树上方的「工作区」可以收起该组，键盘聚焦时用 ← 收起、→ 展开。这两项分别记在本机，切回页面或刷新窗口后保留。收起分组不会关闭正在写的页面。
-- 鼠标移入分组、页面行或顶栏，或用 Tab 移到对应按钮时显示次要操作。触屏直接显示这些入口，窄栏从 ⋯ 打开。菜单、块操作和对话框跟随主题、触屏和系统减弱动态效果设置。
+- 点「常用」或页面树上方的「工作区」可以收起该组，键盘聚焦时用 ← 收起、→ 展开。标题旁的 ⋯（或右键、⇧F10）还有新建页面、从模板新建、全部页面、自定义侧栏。这两项分别记在本机，切回页面或刷新窗口后保留。收起分组不会关闭正在写的页面。
+- 鼠标移入分组、页面行或顶栏，或用 Tab 移到对应按钮时显示次要操作。只有图标的按钮，停一下或用 Tab 走到时旁边写出它做什么和快捷键（`src/retainnote/shell/Tips.tsx`）；菜单开着时，打开它的按钮一直亮着、不收起。触屏直接显示这些入口，窄栏从 ⋯ 打开。菜单、块操作和对话框跟随主题、触屏和系统减弱动态效果设置。
 - **代码**：`src/retainnote/shell/Sidebar.tsx`（`Sidebar`、`useSwipe`）、`src/retainnote/shell/TopBar.tsx`
 - **测试**：`tests/e2e/sidebar-layout.spec.ts`、`tests/e2e/workspace-appearance.spec.ts`、`tests/e2e/workspace-lists.spec.ts`（标签）、`tests/e2e/window-drag.spec.ts`（Mac 顶栏拖动区不盖住浮在上面的按钮）
 
@@ -188,7 +190,7 @@
 - **测试**：`tests/e2e/ramet-nav.spec.ts`、`tests/recent-pages.test.ts`（宽度上下限）
 
 ### 常用
-- **怎么用**：顶栏的 ☆（加入后变成金色的 ★）或页面菜单「加入常用」，这一页就出现在左栏「常用」下面，行的大小和页面树一样；拖动调整顺序，蓝线是要落的位置。鼠标停在一行上点右边的 ⋯，或右键：「在新标签页打开」「移出常用」；鼠标中键也在新标签页打开。只记在这台电脑的浏览器里。
+- **怎么用**：顶栏的 ☆（加入后变成金色的 ★）或页面菜单「加入常用」，这一页就出现在左栏「常用」下面，行的大小和页面树一样；拖动调整顺序，蓝线是要落的位置。鼠标停在一行上点右边的 ⋯，或右键、⇧F10，是这一页的菜单（和页面树里的一样）；F2 或「重命名」就地改标题；鼠标中键在新标签页打开。只记在这台电脑的浏览器里。
 - **代码**：`src/retainnote/pages/favorites.ts`、`src/retainnote/shell/Sidebar.tsx`（`Favorites`）
 - **测试**：`tests/e2e/favorites.spec.ts`、`tests/e2e/sidebar-layout.spec.ts`
 
@@ -198,7 +200,7 @@
 - **测试**：`tests/e2e/sidebar-layout.spec.ts`、`tests/e2e/author-prefs.spec.ts`
 
 ### 工作区菜单
-- **怎么用**：点左上角的工作区名字，菜单里有导入 Markdown 文件 / 文件夹、从 Notion 导入、剪藏网页、回收站、博客首页、设置。
+- **怎么用**：点左下角的工作区名字，菜单里有「导入」（子菜单：Markdown 文件 / 文件夹、从 Notion 导入、剪藏网页）、回收站、博客首页、设置。
 - **代码**：`src/retainnote/shell/Sidebar.tsx`（`WorkspaceMenu`）
 - **测试**：`tests/e2e/settings.spec.ts`、`tests/e2e/export-import.spec.ts`
 
@@ -255,7 +257,7 @@
 ## 模板、导入导出
 
 ### 用模板新建（从模板新建）
-- **怎么用**：左栏顶上「新建页面」左边的模板按钮，或右键（触屏长按）「新建页面」、「页面」旁的 ＋，或 ⌘K `>从模板新建…`，打开「从模板新建」：左边按名字（拼音、首字母也行）找，分「我的模板」「内置模板」两组，每个有名字和一句说明；右边（手机上在下面）是选中那个按现在填好的样子；回车、点一下就新建一页（手机上第一下看预览，再点一下新建）。⌘K 打 `>` 和模板名直接选「新建：计算记录」这样的一项也行。模板里的 `{{date}}`、`{{time}}`、`{{datetime}}`、`{{year}}`、`{{month}}`、`{{day}}`、`{{weekday}}`、`{{title}}` 在新建时填好，模板头上的 `tags:` 成了新页面的标签。AI 也可用 `list_templates` 查模板，再用 `create_page` 的 `template` 参数按模板建页，并显式覆盖标题、正文和标签。我的模板是笔记文件夹 `templates/` 里的 `.md`。
+- **怎么用**：「工作区」标题旁的 ⋯ →「从模板新建…」，或右键（触屏长按）「新建页面」、「页面」旁的 ＋，或 ⌘K `>从模板新建…`，打开「从模板新建」：左边按名字（拼音、首字母也行）找，分「我的模板」「内置模板」两组，每个有名字和一句说明；右边（手机上在下面）是选中那个按现在填好的样子；回车、点一下就新建一页（手机上第一下看预览，再点一下新建）。⌘K 打 `>` 和模板名直接选「新建：计算记录」这样的一项也行。模板里的 `{{date}}`、`{{time}}`、`{{datetime}}`、`{{year}}`、`{{month}}`、`{{day}}`、`{{weekday}}`、`{{title}}` 在新建时填好，模板头上的 `tags:` 成了新页面的标签。AI 也可用 `list_templates` 查模板，再用 `create_page` 的 `template` 参数按模板建页，并显式覆盖标题、正文和标签。我的模板是笔记文件夹 `templates/` 里的 `.md`。
 - **内置模板**：实验/计算记录、文献笔记、组会记录、周报、读书笔记、项目计划（写给做计算化学、物理的人：待办、提示块、公式、日期和标签），跟着 RetainNote 走、只读，不写进笔记文件夹；选中一个点「复制为我的模板」，原样（`{{…}}` 不填）复制成 `templates/<名字>.md`，在那里改。周报、读书笔记、项目计划和这个选择框照 Ramet 的 `templates-builtin.ts`、`TemplatePicker.tsx`。
 - **代码**：`src/retainnote/shell/dialogs/TemplatePicker.tsx`、`template-preview.ts`（预览）、`src/retainnote/wiring/templates.ts`（`newFromTemplate`）、`src/retainnote/wiring/quick-commands.ts`、`src/retainnote/wiring/pages.ts`（`newFromTemplate`）、`src/retainnote/server/articles/templates.mjs`、`src/retainnote/server/articles/builtin-templates/`
 - **测试**：`tests/e2e/template-picker.spec.ts`、`tests/e2e/templates.spec.ts`；`src/retainnote/server/articles/templates.test.mjs`
@@ -266,17 +268,17 @@
 - **测试**：`tests/e2e/templates.spec.ts`、`tests/e2e/template-picker.spec.ts`
 
 ### 导入 Markdown
-- **怎么用**：工作区菜单 →「导入 Markdown 文件…」或「…文件夹…」，或页面 ⋯ →「导入 Markdown 到这页下面…」：可以选 `.md`（连同图片）、Notion 或 Obsidian 导出的 `.zip`、整个文件夹。每个 `.md` 变成一页，文件夹变成父页面，图片和文件复制进来、链接跟着改，互相之间的链接改成指向导入的页面。
+- **怎么用**：工作区菜单 →「导入」里的「导入 Markdown 文件…」或「…文件夹…」，或页面 ⋯ →「导入到这页下面」里的同样两项：可以选 `.md`（连同图片）、Notion 或 Obsidian 导出的 `.zip`、整个文件夹。每个 `.md` 变成一页，文件夹变成父页面，图片和文件复制进来、链接跟着改，互相之间的链接改成指向导入的页面。
 - **代码**：`src/retainnote/pages/import-markdown.ts`、`src/retainnote/wiring/pages.ts`（`importMarkdown`）、`src/retainnote/server/articles/article-import.mjs`
 - **测试**：`tests/e2e/export-import.spec.ts`；`src/retainnote/server/articles/article-import.test.mjs`
 
 ### 导出 Markdown
-- **怎么用**：页面 ⋯ →「导出 Markdown」，放进「下载」：没有文件的是一个 `.md`，有图片文件的是 `.zip`；有子页面时还有「导出 Markdown（连同子页面）」，每个子页面一个文件夹，互相的链接改成指向对方的 `.md`。
+- **怎么用**：页面 ⋯ →「导出 › 导出 Markdown」，放进「下载」：没有文件的是一个 `.md`，有图片文件的是 `.zip`；有子页面时还有「导出 Markdown（连同子页面）」，每个子页面一个文件夹，互相的链接改成指向对方的 `.md`。
 - **代码**：`src/retainnote/wiring/pages.ts`（`exportPage`）、`src/retainnote/server/articles/article-export.mjs`
 - **测试**：`tests/e2e/export-import.spec.ts`；`src/retainnote/server/articles/article-export.test.mjs`
 
 ### 剪藏网页
-- **怎么用**：工作区菜单或 ⋯ →「剪藏网页…」（或「剪藏网页到这页下面…」），填网址，网页上的文章（公式、表格、图片）存成一个页面并打开。不读本机和内网的地址。
+- **怎么用**：工作区菜单 →「导入 › 剪藏网页…」，或页面 ⋯ →「导入到这页下面 › 剪藏网页…」，填网址，网页上的文章（公式、表格、图片）存成一个页面并打开。不读本机和内网的地址。
 - **代码**：`src/retainnote/wiring/pages.ts`（`clipWeb`）、`src/retainnote/server/web/web-clip.mjs`
 - **测试**：`tests/e2e/web-clip.spec.ts`；`src/retainnote/server/web/web.test.mjs`
 
@@ -293,12 +295,12 @@
 - **测试**：`tests/e2e/notion.spec.ts`；`src/retainnote/server/notion/notion.test.mjs`
 
 ### 从 Notion 导入
-- **怎么用**：工作区菜单 →「从 Notion 导入…」（⌘K 也有），或页面 ⋯ →「从 Notion 导入到这页下面…」，按标题找，点一下导进来并打开。子页面、数据库（每行一页）、图片和附件一起带过来；导过的标着「已在 RetainNote」。
+- **怎么用**：工作区菜单 →「导入 › 从 Notion 导入…」（⌘K 也有），或页面 ⋯ →「导入到这页下面 › 从 Notion 导入…」，按标题找，点一下导进来并打开。子页面、数据库（每行一页）、图片和附件一起带过来；导过的标着「已在 RetainNote」。
 - **代码**：`src/retainnote/shell/dialogs/NotionDialog.tsx`、`src/retainnote/server/notion/notion-markdown.mjs`
 - **测试**：`tests/e2e/notion.spec.ts`；`src/retainnote/server/notion/notion.test.mjs`
 
 ### 发送到 Notion
-- **怎么用**：页面 ⋯ →「发送到 Notion」：第一次选放到 Notion 哪一页下面，以后再发就是更新那一页；图片和文件一起传，提示里有「在 Notion 中打开」。Notion 那边在上次发送后被改过，会先问要不要盖掉。只发这一页，数据库还不能发。
+- **怎么用**：页面 ⋯ →「导出 › 发送到 Notion」：第一次选放到 Notion 哪一页下面，以后再发就是更新那一页；图片和文件一起传，提示里有「在 Notion 中打开」。Notion 那边在上次发送后被改过，会先问要不要盖掉。只发这一页，数据库还不能发。
 - **代码**：`src/retainnote/wiring/pages.ts`（`sendNotion`）、`src/retainnote/server/notion/markdown-notion.mjs`
 - **测试**：`tests/e2e/notion.spec.ts`；`src/retainnote/server/notion/notion.test.mjs`
 

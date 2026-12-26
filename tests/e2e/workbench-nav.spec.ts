@@ -91,7 +91,7 @@ test('topics expand in place, sort, remember folds and create nested folders', a
 	const folders = page.locator('#chat-list .chat-folder-row[data-section="topics"]');
 	await expect(folders.locator('.chat-folder-title')).toHaveText(['课题 10', '课题 2']);
 	await page.locator('#chat-list-display').click();
-	await page.getByRole('menuitem', { name: '课题按名称排序' }).click();
+	await page.getByRole('menuitemcheckbox', { name: '课题按名称排序' }).click();
 	await expect(folders.locator('.chat-folder-title')).toHaveText(['课题 2', '课题 10']);
 	await folders.first().locator('.chat-folder-toggle').click();
 	const inner = folders.filter({ hasText: '文献' });
@@ -129,7 +129,7 @@ test('unread narrows title search, a single drag keeps both formats and the menu
 	await two.click({ button: 'right' });
 	await page.getByRole('menuitem', { name: '标为未读' }).click();
 	await page.locator('#chat-status-filter').click();
-	await page.getByRole('menuitem', { name: '未读' }).click();
+	await page.getByRole('menuitemcheckbox', { name: '未读' }).click();
 	await expect(two).toBeVisible();
 	await expect(one).toHaveCount(0);
 	await page.locator('#chat-filter').fill('第一份');

@@ -40,9 +40,9 @@ export function Item({ icon: Icon, href, count, end, children, className, ...pro
 	);
 }
 
-/** A button of the top row (新建页面) or the foot (⊞): 28px, 8px round, no box until it is pointed at, filled while its popover is open. */
+/** A button of the top row (新建页面) or the foot (⊞): 28px, 6px round (as the bar's: ui/button.tsx's icon-sm), no box until it is pointed at, filled while its popover is open. */
 export const ICON_BUTTON =
-	'group/icon relative grid size-7 flex-none place-items-center rounded-md border-0 bg-transparent p-0 text-muted-foreground outline-none transition-colors hover:bg-(--retainnote-hover) hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 aria-pressed:bg-accent data-[state=open]:bg-accent data-[state=open]:text-foreground';
+	'group/icon relative grid size-7 flex-none place-items-center rounded-sm border-0 bg-transparent p-0 text-muted-foreground outline-none transition-colors duration-(--retainnote-dur-fast) hover:bg-(--retainnote-hover) hover:text-foreground active:bg-(--retainnote-pressed) focus-visible:ring-2 focus-visible:ring-ring/40 aria-pressed:bg-accent data-menu-open:bg-accent data-menu-open:text-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground';
 
 /**
  * How many, in a button's top-right corner: 16px high, a black dot with the number. `inline`: at the end of a row of

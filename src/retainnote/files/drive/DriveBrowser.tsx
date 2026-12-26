@@ -7,6 +7,7 @@ import { fileSize } from '@blog/ui/file-size.mjs';
 import { useStore, type Store } from '../../common/store';
 import type { DriveEntry } from '../../api/client';
 import { DRIVE_DRAG_TYPE, extension, fileName, parentPath } from '../article-files';
+import { revealLabel } from '../file-menu';
 import { NameInput } from '../shared/NameInput';
 import { useDropZone } from '../shared/use-drop-zone';
 import type { DriveActions, DriveState } from './drive-state';
@@ -80,7 +81,7 @@ export function DriveBrowser({ store, actions, mode }: { store: Store<DriveState
 	const parts = folder ? folder.split('/') : [];
 	const crumbs = [{ label: info?.name ?? t('资料库'), path: '' }, ...parts.map((part, index) => ({ label: part, path: parts.slice(0, index + 1).join('/') }))];
 	const button = (Icon: LucideIcon, title: string, onClick: () => void, hidden = false) => (
-		<button className="drive-button" type="button" title={title} aria-label={title} hidden={hidden} onClick={onClick}>
+		<button className="drive-button" type="button" data-tip={title} aria-label={title} hidden={hidden} onClick={onClick}>
 			<Icon aria-hidden />
 		</button>
 	);
@@ -105,7 +106,7 @@ export function DriveBrowser({ store, actions, mode }: { store: Store<DriveState
 					{button(Upload, t('上传文件到这个文件夹；也可以直接把文件拖进来'), actions.chooseFiles)}
 					{button(FolderPlus, t('新建文件夹'), actions.createFolder)}
 					{button(RefreshCw, t('重新读取'), actions.refresh)}
-					{button(FolderSearch, t('在 Finder 中显示'), actions.revealFolder, Boolean(info?.fixed))}
+					{button(FolderSearch, revealLabel(), actions.revealFolder, Boolean(info?.fixed))}
 				</div>
 			</header>
 			<div className="drive-setup" hidden={!settingUp}>
@@ -145,6 +146,9 @@ export function DriveBrowser({ store, actions, mode }: { store: Store<DriveState
 					} else if ((event.key === 'Delete' || (event.key === 'Backspace' && event.metaKey)) && current) {
 						event.preventDefault();
 						actions.trash(current);
+					} else if (event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)) {
+						event.preventDefault();
+						actions.menu(current, event.currentTarget.querySelector<HTMLElement>('.drive-row[aria-selected="true"]') ?? event.currentTarget);
 					} else if (event.key === 'Backspace' && folder) {
 						event.preventDefault();
 						actions.open(parentPath(folder));

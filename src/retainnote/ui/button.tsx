@@ -22,7 +22,7 @@ const buttonVariants = cva(
         secondary:
           "bg-accent text-secondary-foreground hover:bg-(--retainnote-pressed) active:bg-(--retainnote-pressed)",
         ghost:
-          "hover:bg-(--retainnote-hover) hover:text-accent-foreground active:bg-(--retainnote-pressed) aria-expanded:bg-accent",
+          "hover:bg-(--retainnote-hover) hover:text-accent-foreground active:bg-(--retainnote-pressed) aria-expanded:bg-accent data-menu-open:bg-accent",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {

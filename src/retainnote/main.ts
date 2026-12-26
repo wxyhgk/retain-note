@@ -42,7 +42,7 @@ import { WIDGET_ASK, WIDGET_START, type WidgetAsk, type WidgetStart } from '@blo
 import { useMacros } from '@blog/math/render.ts';
 import { macrosFor } from '@blog/math/macros.mjs';
 import { ArticleSession, type SaveState } from './state/article-session';
-import type { ArticlePayload } from './types';
+import type { ArticlePayload, ArticleSummary } from './types';
 import { createArticleActions } from './pages/article-actions';
 import { favoriteSlugs } from './pages/favorites';
 import { createArticleList } from './pages/article-list';
@@ -224,6 +224,8 @@ mountShell(shell, {
 	back: () => pages.visited.step(-1),
 	openPage: (slug, newTab) => (newTab ? openInNewTab(slug) : openInTab(slug)),
 	pagesUnder: (slug) => articleList.childrenOf(slug),
+	pageActions: (slug, rename) => pages.actionsOf(slug, rename),
+	renamePage: (slug, title) => void pages.retitle(slug, title),
 	toggleFavorite: (slug) => pages.starPage(slug ?? session.slug),
 	moveFavorite: (slug, before) => pages.moveStar(slug, before),
 	forward: () => pages.visited.step(1),
@@ -367,7 +369,20 @@ async function movePagesTo(slugs: string[]): Promise<void> {
 	const target = await quickFind.pickPlace(slugs);
 	if (target !== null) await pages.movePages(slugs, target);
 }
+/** What a page's menu does, wherever it is asked for (pages/page-menu.ts). */
+const pageMenuHost = {
+	isFavorite: (slug: string) => favoriteSlugs().includes(slug),
+	toggleFavorite: (slug: string) => pages.starPage(slug),
+	copyLink: (article: ArticleSummary) => void pages.copyLink(article),
+	duplicate: (article: ArticleSummary) => void articleActions.duplicate(article),
+	remove: (article: ArticleSummary) => void articleActions.remove(article),
+	moveTo: (slugs: string[]) => void movePagesTo(slugs),
+	openInNewTab: (slug: string) => void openInNewTab(slug),
+	openBeside: (slug: string) => openBeside(slug),
+	edited: (slug: string) => (slug === session.slug ? shellState.get().edited : null),
+};
 const articleList = createArticleList(shell.querySelector<HTMLElement>('.article-sidebar')!, {
+	...pageMenuHost,
 	open: (slug) => {
 		showView('editor');
 		// Marked at once, as it is clicked, not once it is shown; back on the one open if it is not opened.
@@ -376,10 +391,6 @@ const articleList = createArticleList(shell.querySelector<HTMLElement>('.article
 			if (session.slug && session.slug !== slug) articleList.select(session.slug);
 		});
 	},
-	openBeside: (slug) => openBeside(slug),
-	openInNewTab: (slug) => void openInNewTab(slug),
-	duplicate: (article) => void articleActions.duplicate(article),
-	remove: (article) => void articleActions.remove(article),
 	commit: (article) => void articleActions.commit(article),
 	createChild: (article) => void pages.newPage(article.slug),
 	createChildInTree: (article, title) => pages.createChildInTree(article.slug, title),
@@ -388,10 +399,7 @@ const articleList = createArticleList(shell.querySelector<HTMLElement>('.article
 	rename: (article, title) => void pages.retitle(article.slug, title),
 	// On disk, the open article too (saved first): what changes is its properties alone, which it takes in quietly.
 	move: (slugs, parent, place) => void pages.movePages(slugs, parent, place),
-	moveTo: (slugs) => void movePagesTo(slugs),
 	removeMany: (articles) => void articleActions.removeMany(articles),
-	isFavorite: (slug) => favoriteSlugs().includes(slug),
-	toggleFavorite: (slug) => pages.starPage(slug),
 	listed: (articles) => {
 		pages.showPath();
 		properties.knowTags(articles.flatMap((article) => article.tags ?? []));
@@ -807,7 +815,7 @@ function useArticleContext(article: ArticlePayload): void {
 }
 
 // The features, once the parts they use are made (wiring/).
-const pages = createPages(retainnote, (selected) => void chat.askNote(selected), (slugs) => void movePagesTo(slugs));
+const pages = createPages(retainnote, (selected) => void chat.askNote(selected), pageMenuHost);
 // 设置 › 维护 › 文件检查: a page opened where it points at a file that is not there.
 providePageOpener((slug, text) => void pages.openAt(slug, text));
 const editorAi = createEditorAi(retainnote);

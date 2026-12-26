@@ -1,9 +1,22 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { Search } from '../icons/index.ts';
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { Check, Search } from '../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '@retainnote/ui/dropdown-menu';
-import { contextMenu, type MenuAsk, type MenuIcon } from '../common/context-menu';
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuLabel,
+	DropdownMenuNote,
+	DropdownMenuSeparator,
+	DropdownMenuShortcut,
+	DropdownMenuSub,
+	DropdownMenuSubContent,
+	DropdownMenuSubTrigger,
+	DropdownMenuSwitchItem,
+	DropdownMenuTrigger,
+} from '@retainnote/ui/dropdown-menu';
+import { contextMenu, isAction, isBranch, menuActions, type MenuAction, type MenuAsk, type MenuBranch, type MenuIcon, type MenuItem } from '../common/context-menu';
 import { fuzzyFilter } from '../common/fuzzy-find';
 import { useStore } from '../common/store';
 
@@ -12,10 +25,10 @@ const SEARCH_FROM = 15;
 /** Fingers only: the field is there to be tapped, not opening the keyboard over the menu. */
 const coarse = () => window.matchMedia('(pointer: coarse)').matches;
 
-/** Closed, if it is still this one (another may have opened meanwhile). */
 /** How long after it opens a scroll is the page settling, not the author scrolling away (ms). */
 const OPENING = 400;
 
+/** Closed, if it is still this one (another may have opened meanwhile). */
 const closer = (round: number) => () => {
 	if (contextMenu.get().ask?.round === round) contextMenu.set({ ask: null });
 };
@@ -32,16 +45,105 @@ function MenuMark({ icon: Icon }: { icon?: MenuIcon }) {
 	);
 }
 
+const ITEM = '[role^="menuitem"]:not([data-disabled])';
+const WIDTH = 'context-menu max-w-[280px] min-w-[190px] text-(length:--retainnote-fs-ui)';
+
+/** An item's words, and at its end its key or value, its tick. */
+function Words({ item, marked }: { item: MenuAction | MenuBranch; marked: boolean }) {
+	return (
+		<>
+			{marked && <MenuMark icon={item.icon} />}
+			<span className="context-menu-label min-w-0 truncate">{item.label}</span>
+			{item.hint && <DropdownMenuShortcut className="max-w-[60%] flex-none pl-4 tracking-normal">{item.hint}</DropdownMenuShortcut>}
+		</>
+	);
+}
+
+/** An item with a menu of its own beside it. */
+function Branch({ item, marked, close, escaped }: { item: MenuBranch; marked: boolean; close(): void; escaped(): void }) {
+	return (
+		<DropdownMenuSub>
+			<DropdownMenuSubTrigger disabled={item.disabled} textValue={item.label}>
+				<Words item={item} marked={marked} />
+			</DropdownMenuSubTrigger>
+			<DropdownMenuSubContent className={WIDTH} onEscapeKeyDown={escaped}>
+				<BranchRows items={item.items} close={close} escaped={escaped} />
+			</DropdownMenuSubContent>
+		</DropdownMenuSub>
+	);
+}
+
+/** Drawn only while it is open: what it holds is made then. */
+function BranchRows({ items, ...rest }: { items: MenuBranch['items']; close(): void; escaped(): void }) {
+	const [made] = useState(() => (typeof items === 'function' ? items() : items));
+	return <Rows items={made} {...rest} />;
+}
+
+/** The items of a menu, or of one beside it. `first`: marked as the one ↵ takes in the field. */
+function Rows({ items, first = false, close, escaped }: { items: readonly MenuItem[]; first?: boolean; close(): void; escaped(): void }) {
+	const [, redraw] = useState(0);
+	const marked = items.some((item) => (isAction(item) || isBranch(item)) && item.icon);
+	return items.map((item, at) => {
+		if (item === 'separator') return <DropdownMenuSeparator key={at} />;
+		if ('heading' in item) return <DropdownMenuLabel key={at}>{item.heading}</DropdownMenuLabel>;
+		if ('note' in item) return <DropdownMenuNote key={at}>{[item.note].flat().map((line, index) => <div key={index}>{line}</div>)}</DropdownMenuNote>;
+		if (isBranch(item)) return <Branch key={at} item={item} marked={marked} close={close} escaped={escaped} />;
+		const { on } = item;
+		const common = {
+			disabled: item.disabled,
+			textValue: item.label,
+			// ↵ in the field takes the first found.
+			className: first && at === 0 ? 'bg-accent' : undefined,
+			// Taken by a click only: the right button let go over it, as the menu opens under the pointer, is not one
+			// (Radix takes an item a press began elsewhere and let go over).
+			onPointerUp: (event: PointerEvent) => event.preventDefault(),
+		};
+		if (on) {
+			return (
+				<DropdownMenuSwitchItem
+					key={at}
+					{...common}
+					checked={on()}
+					onSelect={() => {
+						const again = () => redraw((round) => round + 1);
+						void Promise.resolve(item.action()).finally(again);
+						again();
+					}}
+				>
+					<Words item={item} marked={marked} />
+				</DropdownMenuSwitchItem>
+			);
+		}
+		return (
+			<DropdownMenuItem
+				key={at}
+				{...common}
+				{...(item.checked === undefined ? {} : { role: 'menuitemcheckbox', 'aria-checked': item.checked })}
+				variant={item.danger ? 'destructive' : 'default'}
+				onSelect={() => {
+					close();
+					item.action();
+				}}
+			>
+				<Words item={item} marked={marked} />
+				{item.checked && <Check aria-hidden className={item.hint ? 'flex-none text-foreground' : 'ml-auto flex-none text-foreground'} />}
+			</DropdownMenuItem>
+		);
+	});
+}
+
 function Menu({ ask }: { ask: MenuAsk }) {
 	const close = closer(ask.round);
-	const marked = ask.items.some((item) => item !== 'separator' && item.icon);
 	const content = useRef<HTMLDivElement>(null);
 	const field = useRef<HTMLInputElement>(null);
 	const escaped = useRef(false);
+	const escape = () => {
+		escaped.current = true;
+	};
 	const [query, setQuery] = useState('');
-	const searchable = ask.items.filter((item) => item !== 'separator').length >= SEARCH_FROM;
-	const items = query.trim() ? fuzzyFilter(ask.items.filter((item) => item !== 'separator'), query, { title: (item) => item.label }) : ask.items;
-	const firstItem = () => content.current?.querySelector<HTMLElement>('[role="menuitem"]');
+	const searchable = ask.options.search ?? ask.items.filter((item) => isAction(item) || isBranch(item)).length >= SEARCH_FROM;
+	const found = query.trim() ? fuzzyFilter(menuActions(ask.items), query, { title: (item) => item.label }) : null;
+	const firstItem = () => content.current?.querySelector<HTMLElement>(ITEM);
 
 	/** In the field: ↓ (or Tab) to the items, ↵ the first found; nothing of it is the menu's. */
 	function fieldKeys(event: KeyboardEvent<HTMLInputElement>): void {
@@ -53,16 +155,17 @@ function Menu({ ask }: { ask: MenuAsk }) {
 			firstItem()?.focus();
 		} else if (event.key === 'Enter') {
 			event.preventDefault();
-			const found = items[0];
-			if (!query.trim() || !found || found === 'separator') return;
+			const first = found?.[0];
+			if (!first) return;
 			close();
-			found.action();
+			first.action();
 		}
 	}
 
 	/** On an item (the pointer puts the keys there): what is typed goes in the field; ↑ on the first goes back to it. */
 	function menuKeys(event: KeyboardEvent<HTMLDivElement>): void {
-		if (!searchable || event.target === field.current) return;
+		// The keys of a menu beside one come here too (React's events go up the tree, not the page).
+		if (!searchable || event.target === field.current || !content.current?.contains(event.target as Node)) return;
 		const typed = (event.key.length === 1 && event.key !== ' ') || event.key === 'Backspace';
 		if ((typed && !event.metaKey && !event.ctrlKey && !event.altKey) || (event.key === 'ArrowUp' && event.target === firstItem())) {
 			event.stopPropagation();
@@ -70,6 +173,12 @@ function Menu({ ask }: { ask: MenuAsk }) {
 			field.current?.focus();
 		}
 	}
+
+	// The button it is of looks pressed while it is open, and its row keeps its buttons (`data-menu-open`).
+	useEffect(() => {
+		ask.anchor?.setAttribute('data-menu-open', '');
+		return () => ask.anchor?.removeAttribute('data-menu-open');
+	}, []);
 
 	// The keys on its first item, as the menu opens (Radix's on the menu itself), or in its field.
 	useEffect(() => {
@@ -83,7 +192,8 @@ function Menu({ ask }: { ask: MenuAsk }) {
 		const opened = performance.now();
 		const onScroll = (event: Event) => {
 			if (performance.now() - opened < OPENING) return;
-			if (!(event.target instanceof Node && content.current?.contains(event.target))) close();
+			// Its own, or a menu's beside it.
+			if (!(event.target instanceof Element && event.target.closest('.context-menu'))) close();
 		};
 		window.addEventListener('scroll', onScroll, true);
 		window.addEventListener('blur', close);
@@ -104,13 +214,11 @@ function Menu({ ask }: { ask: MenuAsk }) {
 				align="start"
 				sideOffset={0}
 				collisionPadding={8}
-				className="context-menu max-w-[280px] min-w-[190px] text-(length:--retainnote-fs-ui)"
+				className={WIDTH}
 				// What opened it may put the keys somewhere as it does (a file's row, chosen): not a reason to close.
 				onKeyDownCapture={menuKeys}
 				onFocusOutside={(event) => event.preventDefault()}
-				onEscapeKeyDown={() => {
-					escaped.current = true;
-				}}
+				onEscapeKeyDown={escape}
 				onCloseAutoFocus={(event) => {
 					// Taken (the item may put the keys somewhere) or clicked away: they stay; Escape: back where they were.
 					event.preventDefault();
@@ -136,34 +244,12 @@ function Menu({ ask }: { ask: MenuAsk }) {
 						</label>
 					</div>
 				)}
-				{!items.length && (
+				{found && !found.length && (
 					<p role="status" className="context-menu-none px-2 py-1.5 text-(length:--retainnote-fs-ui) text-muted-foreground">
 						{t('没有找到')}
 					</p>
 				)}
-				{items.map((item, at) =>
-					item === 'separator' ? (
-						<DropdownMenuSeparator key={at} />
-					) : (
-						<DropdownMenuItem
-							key={at}
-							// ↵ in the field takes the first found.
-							className={query.trim() && at === 0 ? 'bg-accent' : undefined}
-							variant={item.danger ? 'destructive' : 'default'}
-							// Taken by a click only: the right button let go over it, as the menu opens under the pointer, is not one
-							// (Radix takes an item a press began elsewhere and let go over).
-							onPointerUp={(event) => event.preventDefault()}
-							onSelect={() => {
-								close();
-								item.action();
-							}}
-						>
-							{marked && <MenuMark icon={item.icon} />}
-							{item.label}
-							{item.hint && <DropdownMenuShortcut className="pl-4 tracking-normal">{item.hint}</DropdownMenuShortcut>}
-						</DropdownMenuItem>
-					),
-				)}
+				<Rows key={found ? 'found' : 'all'} items={found ?? ask.items} first={Boolean(found)} close={close} escaped={escape} />
 			</DropdownMenuContent>
 		</DropdownMenu>
 	);

@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react';
-import { Archive, ArchiveRestore, BellDot, CheckCheck, CircleDot, Clock, FolderInput, FolderOpen, FolderSearch, MessageSquare, PanelRightOpen, PencilLine, Pin, PinOff, Plus, Trash2, Undo2, type LucideIcon } from '../icons/index.ts';
+import { Archive, ArchiveRestore, BellDot, CheckCheck, CircleDot, Clock, FolderInput, FolderOpen, FolderPlus, FolderSearch, Link, MessageSquare, PanelRightOpen, PencilLine, Pin, PinOff, Plus, Trash2, Undo2, type LucideIcon } from '../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { Conversation } from '@blog/agent-protocol/conversation.ts';
 import { cn } from '@retainnote/lib/utils';
 import type { ChatFolder, ChatLibraryShown } from '../api/library';
 import { createStore } from '../common/store';
-import type { MenuItem } from '../common/context-menu';
+import { menuGroups, type MenuItem } from '../common/context-menu';
+import { timeAgo } from '../common/time-ago';
+import { showToast } from '../common/toast';
 import { AgentLogo } from '../ai/logos/AgentLogo';
 import { onDrafts } from '../common/chat-drafts';
 import { chatStatus, folderDot, type ChatStatus, type FolderDot } from './chat-status';
@@ -276,12 +278,20 @@ export function applyDrop(act: ShellActions, library: ChatLibraryShown | null, d
 	return true;
 }
 
+/** A conversation's address here copied: opened, it is this conversation (wiring/ai-chat.ts). */
+function copyChatLink(id: string): void {
+	const link = new URL(`/retainnote?chat=${encodeURIComponent(id)}`, window.location.origin).href;
+	navigator.clipboard.writeText(link).then(() => showToast(t('已复制链接')), () => showToast(t('浏览器不允许写入剪贴板'), true));
+}
+
 /**
- * The menu of conversations and folders chosen (one, or several): 打开, 重命名, 置顶, 移到…, 归档, 删除, and the like.
- * `open`: what 打开 does (none: not offered); `rename`, `move`, `reveal`, `newIn`, `newFolderIn`: offered when given;
- * `read`: 标为已读 or 标为未读 by whether it is unseen (OpenChamber's SessionReadMenuItem), after its name.
+ * The menu of conversations and folders chosen (one, or several), in the order of a page's (pages/page-menu.ts): 置顶;
+ * themselves (the link, the name, the place, 归档, 删除); what is made in a folder; where it opens; at the foot, when it
+ * was last spoken in. `open`: what 打开 does (none: not offered); `rename`, `move`, `reveal`, `newIn`, `newFolderIn`:
+ * offered when given; `read`: 标为已读 or 标为未读 by whether it is unseen (OpenChamber's SessionReadMenuItem);
+ * `erases`: ⌫ is bound to 删除 there, said at its end.
  */
-export function selectionMenu({ chats, folders, library, act, open, rename, read, move, reveal, newIn, newFolderIn, done }: { chats: Conversation[]; folders: ChatFolder[]; library: ChatLibraryShown | null; act: ShellActions; open?(): void; rename?(): void; read?: { unseen: boolean; toggle(): void }; move(): void; reveal?(): void; newIn?(): void; newFolderIn?(): void; done?(): void }): MenuItem[] {
+export function selectionMenu({ chats, folders, library, act, open, rename, read, move, reveal, newIn, newFolderIn, erases, done }: { chats: Conversation[]; folders: ChatFolder[]; library: ChatLibraryShown | null; act: ShellActions; open?(): void; rename?(): void; read?: { unseen: boolean; toggle(): void }; move(): void; reveal?(): void; newIn?(): void; newFolderIn?(): void; erases?: boolean; done?(): void }): MenuItem[] {
 	const count = chats.length + folders.length;
 	const several = count > 1;
 	const placed = (id: string) => library?.chats[id];
@@ -304,21 +314,26 @@ export function selectionMenu({ chats, folders, library, act, open, rename, read
 	const lone = !several && chats.length === 1 ? chats[0]! : null;
 	const loneFolder = !several && folders.length === 1 ? folders[0]! : null;
 	const n = (words: string) => (several ? `${words}${t('（{count} 个）', { count })}` : words);
-	const items: MenuItem[] = [
-		...(open && !several ? [{ label: t('打开'), icon: loneFolder ? FolderOpen : MessageSquare, action: open }] : []),
-		...(lone ? [{ label: t('在右侧分屏打开'), icon: PanelRightOpen, action: () => splitChat(lone.id) }] : []),
-		...(newIn && loneFolder ? [{ label: t('在这里新建对话'), icon: Plus, action: newIn }] : []),
-		...(newFolderIn && loneFolder ? [{ label: t('新建子文件夹'), icon: FolderInput, action: newFolderIn }] : []),
-		...(reveal && lone ? [{ label: t('在对话管理中显示'), icon: FolderSearch, action: reveal }] : []),
-		...(open || reveal || newIn ? (['separator'] as MenuItem[]) : []),
-		...(rename && !several ? [{ label: t('重命名'), icon: PencilLine, action: rename }] : []),
-		...(read && !several ? [{ label: read.unseen ? t('标为已读') : t('标为未读'), icon: read.unseen ? CheckCheck : CircleDot, action: read.toggle }] : []),
-		{ label: n(allPinned ? t('取消置顶') : t('置顶')), icon: allPinned ? PinOff : Pin, action: pin },
-		{ label: n(t('移到…')), icon: FolderInput, action: move },
-		{ label: n(allArchived ? t('取消归档') : t('归档')), icon: allArchived ? ArchiveRestore : Archive, action: archive },
-		...(lone && placed(lone.id)?.by === 'ai' && placed(lone.id)?.was ? [{ label: t('撤销 AI 的归类'), icon: Undo2, action: () => void act.undoChatPlace(lone.id) }] : []),
-		'separator',
-		{ label: several ? n(t('删除')) : loneFolder ? t('删除文件夹') : t('删除这个对话'), danger: true, icon: Trash2, action: remove },
-	];
-	return items;
+	return menuGroups(
+		[{ label: n(allPinned ? t('取消置顶') : t('置顶')), icon: allPinned ? PinOff : Pin, action: pin }],
+		[
+			lone && { label: t('复制链接'), icon: Link, action: () => copyChatLink(lone.id) },
+			rename && !several && { label: t('重命名'), icon: PencilLine, hint: 'F2', action: rename },
+			{ label: n(t('移到…')), icon: FolderInput, action: move },
+			lone && placed(lone.id)?.by === 'ai' && Boolean(placed(lone.id)?.was) && { label: t('撤销 AI 的归类'), icon: Undo2, action: () => void act.undoChatPlace(lone.id) },
+			read && !several && { label: read.unseen ? t('标为已读') : t('标为未读'), icon: read.unseen ? CheckCheck : CircleDot, action: read.toggle },
+			{ label: n(allArchived ? t('取消归档') : t('归档')), icon: allArchived ? ArchiveRestore : Archive, action: archive },
+			{ label: several ? n(t('删除')) : loneFolder ? t('删除文件夹') : t('删除这个对话'), danger: true, icon: Trash2, hint: erases ? '⌫' : undefined, action: remove },
+		],
+		[
+			loneFolder && newIn && { label: t('在这里新建对话'), icon: Plus, action: newIn },
+			loneFolder && newFolderIn && { label: t('新建子文件夹'), icon: FolderPlus, action: newFolderIn },
+		],
+		[
+			open && !several && { label: t('打开'), icon: loneFolder ? FolderOpen : MessageSquare, action: open },
+			lone && { label: t('在右侧分屏打开'), icon: PanelRightOpen, action: () => splitChat(lone.id) },
+			reveal && lone && { label: t('在对话管理中显示'), icon: FolderSearch, action: reveal },
+		],
+		[lone && Boolean(lone.updated) && { note: t('上次说话：{time}', { time: timeAgo(Date.parse(lone.updated)) }) }],
+	);
 }

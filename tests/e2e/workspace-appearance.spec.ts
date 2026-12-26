@@ -38,7 +38,7 @@ test('mouse and keyboard uncover secondary controls without shifting content', a
 	expect(await article.boundingBox()).toEqual(before);
 	await page.locator('#workspace-menu').hover();
 	await expect(tools).toHaveCSS('opacity', '0');
-	await page.locator('#new-from-template').focus();
+	await page.getByRole('button', { name: '工作区 的更多操作' }).focus();
 	await expect(tools).toHaveCSS('opacity', '1');
 	await page.locator('#page-favorite').focus();
 	await expect(page.locator('#page-favorite')).toHaveCSS('opacity', '1');

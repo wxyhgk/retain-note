@@ -3,9 +3,10 @@
 #workbench-tools-actions button, .note-beside-bar button {
 	display: inline-flex; flex: none; align-items: center; justify-content: center;
 	width: var(--retainnote-h-sm); height: var(--retainnote-h-sm); padding: 0; border: 0;
-	border-radius: var(--retainnote-radius-md); background: transparent; color: rgb(var(--gray)); cursor: pointer;
+	border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); cursor: pointer;
 }
-#workbench-tools-actions button:hover, .note-beside-bar button:hover { color: rgb(var(--black)); background: var(--retainnote-hover); }
+:is(#workbench-tools-actions, .note-beside-bar) button:is(:hover, [data-menu-open]) { color: rgb(var(--gray-dark)); background: var(--retainnote-hover); }
+:is(#workbench-tools-actions, .note-beside-bar) button:active { background: var(--retainnote-pressed); }
 #workbench-tools-actions svg, .note-beside-bar svg { flex: none; width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); stroke-width: var(--retainnote-icon-stroke); }
 #workbench-tools-actions .tools-compact { display: none; }
 @media (max-width: 860px) {
@@ -45,11 +46,11 @@
 	flex: 1; justify-content: flex-start; gap: 6px; min-width: 0; width: auto; padding: 0 0 0 8px;
 	font: inherit; font-size: var(--retainnote-fs-caption); text-align: left;
 }
-.tools-tab [role='tab']:hover { background: transparent; }
+.tools-tab [role='tab']:is(:hover, :active) { background: transparent; }
 .tools-tab [role='tab'][aria-selected='true'] { color: rgb(var(--black)); font-weight: 500; }
 .tools-tab [role='tab'] span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.tools-tab button.note-beside-close { width: 19px; height: 19px; border-radius: var(--retainnote-radius-sm); }
-.tools-tab .note-beside-close svg { width: 13px; height: 13px; }
+.tools-tab button.note-beside-close { width: var(--retainnote-sp-20); height: var(--retainnote-sp-20); border-radius: var(--retainnote-radius-xs); }
+.tools-tab .note-beside-close svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
 .tools-tab button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 @media (max-width: 720px), (pointer: coarse) {
 	.note-beside-bar > button, .tools-tab button.note-beside-close { width: 32px; height: 32px; }
