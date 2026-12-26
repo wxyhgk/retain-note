@@ -22,7 +22,7 @@ import { conversationFilesCapability } from '../capabilities/files.mjs';
 import { createAcpAgentCatalogCapability } from './acp-agent-catalog.mjs';
 import { OpenCodeCredentials } from './opencode-credentials.mjs';
 import { ShellAudit } from '../system/shell-audit.mjs';
-import { retainnoteEnv, ownEnv } from '../own-names.mjs';
+import { retainnoteEnv, ownEnv, codeCache } from '../own-names.mjs';
 import { AgentMemory } from './agent-memory.mjs';
 import { AiUsage } from './ai-usage.mjs';
 import { agentDispatch } from './automation-dispatch.mjs';
@@ -119,7 +119,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	// The title of a page, as its page says it (a conversation filed by what it was about; a timer's page).
 	const articleTitle = async (slug) => articleSummary(await readFile(articleBundlePaths(blogRoot, slug).markdown, 'utf8'), '').title || null;
 	// A finished answer as HTML (its macros, its links to pages), kept in the RetainNote's cache.
-	const answerRendering = new AnswerRendering({ articles, cacheDirectory: resolve(projectRoot, '.retainnote-cache', 'answers') });
+	const answerRendering = new AnswerRendering({ articles, cacheDirectory: codeCache(projectRoot, 'answers') });
 	// The AI panel's conversations, with the agents' ACP adapters of the project's dependencies.
 	// Kept in chats/ beside blog/ (out of git), each a page (written as an article's draft: retainnote-agents.mjs);
 	// the browser tests' beside their copy of blog/.
@@ -129,7 +129,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	// A conversation settled (its last turn over a while ago): its title, folder and 要点 tidied then.
 	const settled = new ChatSettled();
 	// The notes before and after each of their turns (what a turn changed, put back), in the RetainNote's cache (out of git).
-	const checkpoints = new TurnCheckpoints(blogRoot, resolve(projectRoot, '.retainnote-cache', 'turn-checkpoints'));
+	const checkpoints = new TurnCheckpoints(blogRoot, codeCache(projectRoot, 'turn-checkpoints'));
 	// A conversation's own working folder (a 子 AI's: its parent's) kept the same way, within limits (workspace-checkpoints.mjs).
 	const ownFolders = workspaceCheckpoints(blogRoot);
 	// The notes kept once, soon after it starts: the first turn then waits for what changed since, not for all of them.
@@ -156,7 +156,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 			protectedPaths: [
 				...privateFiles,
 				resolve(projectRoot, '.git'), resolve(projectRoot, '.retainnote-local.json'),
-				resolve(settingsRoot, '.retainnote-cache'), resolve(projectRoot, '.retainnote-cache'),
+				resolve(settingsRoot, '.retainnote-cache'), codeCache(projectRoot),
 				resolve(projectRoot, 'src'), resolve(projectRoot, 'packages'), resolve(projectRoot, 'plugins'),
 				resolve(projectRoot, 'bin'), resolve(projectRoot, 'tools'), resolve(projectRoot, 'node_modules'),
 				resolve(projectRoot, 'third_party'), resolve(projectRoot, 'package.json'), resolve(projectRoot, 'package-lock.json'),
@@ -183,7 +183,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	};
 	// The agents told where the author is as the RetainNote says it (retainnote-agents.mjs: the article open, its ai/brief.md).
 	// What each of their turns used, as the agent says it (设置 › AI › 用量), in the RetainNote's cache (out of git).
-	const aiUsage = new AiUsage(resolve(projectRoot, '.retainnote-cache', 'ai-usage.jsonl'));
+	const aiUsage = new AiUsage(codeCache(projectRoot, 'ai-usage.jsonl'));
 	// The conversations a scheduled task's run goes on in (agentDispatch adds them): told of by the task, not by the notices.
 	const automating = new Set();
 	// The conversations whose turn was asked from the phone (QQ, Telegram: the 助手 adds them): its end told there, not again here.
@@ -203,7 +203,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	const agentModelSettings = new AgentModelSettings();
 	// 用 DeepSeek 账号登录: RetainNote's own DeepSeek Harness, downloaded when wanted (deepseek-account.mjs).
 	// Signed in, it is among the panel's AIs (设置 › AI on).
-	const deepseekAccount = new DeepSeekAccount(resolve(projectRoot, '.retainnote-cache', 'dsh'), {
+	const deepseekAccount = new DeepSeekAccount(codeCache(projectRoot, 'dsh'), {
 		whenSignedIn: async () => {
 			const { on } = await agentSettings.config(panel.used);
 			if (!on.includes(DEEPSEEK)) await agentSettings.set({ on: [...on, DEEPSEEK] }, panel.used);
@@ -213,7 +213,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	const isolated = testing || process.env.E2E_ISOLATED === '1' || Boolean(process.env.NODE_TEST_CONTEXT);
 	const opencode = isolated
 		? new OpenCodeProgram(null, { env: { ...process.env, RETAINNOTE_OPENCODE_PROGRAM: process.env.RETAINNOTE_OPENCODE_PROGRAM ?? '' } })
-		: new OpenCodeProgram(openCodeFolder(), { legacy: resolve(projectRoot, '.retainnote-cache', 'opencode') });
+		: new OpenCodeProgram(openCodeFolder(), { legacy: codeCache(projectRoot, 'opencode') });
 	const opencodeCredentials = new OpenCodeCredentials({ program: opencode });
 	/**
 	 * Whether the author lets a capability be used (the registry's, the main side's, asks this): the conversation's
@@ -274,11 +274,11 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	const registryFile = ownEnv('ACP_REGISTRY_FILE');
 	const acpCatalog = createAcpAgentCatalogCapability({
 		agentSettings,
-		cacheFolder: resolve(projectRoot, '.retainnote-cache', 'acp-agents'),
+		cacheFolder: codeCache(projectRoot, 'acp-agents'),
 		...(registryFile ? { fetchImpl: async () => new Response(await readFile(registryFile), { headers: { 'content-type': 'application/json' } }) } : {}),
 	});
 	capabilities.register(acpCatalog);
-	const shellAudit = new ShellAudit(resolve(projectRoot, '.retainnote-cache', 'shell-audit.jsonl'), { warn });
+	const shellAudit = new ShellAudit(codeCache(projectRoot, 'shell-audit.jsonl'), { warn });
 	// 记住这条？: after a turn, a preference the author said offered to be remembered in .agents/memory/preferences.md (memory-suggest.mjs).
 	// The browser tests' asks only a stand-in on this machine: a key a test typed for DeepSeek is never tried on DeepSeek.
 	// 记忆: what the AIs remember across conversations, beside the preferences (agent-memory.mjs): told as each turn

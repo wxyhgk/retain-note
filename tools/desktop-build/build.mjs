@@ -4,7 +4,7 @@
  * tools/retainnote-app/build.sh on macOS and .github/workflows/desktop.yml everywhere):
  *
  *   node tools/desktop-build/build.mjs [--target mac|win|linux] [--repo <folder>] [--out <folder>]
- *                                      [--no-bundled] [--skip-install]
+ *                                      [--no-bundled] [--skip-install] [--installer --version vYYYY.MM.DD.N]
  *
  * It installs the Electron shell's dependencies, packages it with @electron/packager (RETAINNOTE_TARGET
  * picks mac/win/linux), copies the result to --out, and unless --no-bundled stages the bundled
@@ -28,6 +28,8 @@ const target = value('--target', process.platform === 'darwin' ? 'mac' : process
 const repo = resolve(value('--repo', join(here, '..', '..')));
 const out = resolve(value('--out', join(here, 'out', target)));
 const bundled = !flag('--no-bundled');
+const installer = flag('--installer');
+if (installer && !bundled) throw new Error('--installer requires a bundled desktop build');
 const skipInstall = flag('--skip-install');
 const shellDir = join(repo, 'tools', 'retainnote-electron');
 const updateKey = value('--update-key', process.env.RETAINNOTE_UPDATE_KEY_FILE);
@@ -94,3 +96,8 @@ if (process.platform === 'darwin') {
 	run('codesign', ['--force', '--sign', '-', destination]);
 }
 console.log(`[build] done: ${destination}${bundled ? ' (bundled)' : ''}`);
+if (installer) {
+	const { buildInstaller } = await import('./installer.mjs');
+	const tag = process.env.GITHUB_REF_TYPE === 'tag' ? process.env.GITHUB_REF_NAME : undefined;
+	buildInstaller({ target, out, version: value('--version', tag) });
+}

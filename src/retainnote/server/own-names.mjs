@@ -22,6 +22,10 @@ export const settingsFile = (root) => resolve(root, SETTINGS_FILE);
 /** The cache folder of `root`, or a path in it. */
 export const cacheFolder = (root, ...path) => resolve(root, CACHE_FOLDER, ...path);
 
+/** System installations are read-only. Only the application's runtime state
+ * moves to the per-user directory. Notebook caches stay with their notebook. */
+export const codeCache = (root, ...path) => cacheFolder(ownEnv('RUNTIME_ROOT') ?? root, ...path);
+
 /** Moves a legacy directory into its RetainNote-named location when the new location is not present. */
 export function moveLegacyDirectory(legacy, current) {
 	if (existsSync(current) || !existsSync(legacy)) return false;

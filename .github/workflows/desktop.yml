@@ -1,5 +1,4 @@
-# Desktop apps: build the bundled Electron app on macOS, Windows and Ubuntu
-# (tools/desktop-build/build.mjs + stage-bundled.mjs), zip each, and on a v* tag
+# Build native installers using the complete Electron application. On a v* tag,
 # publish them as a GitHub Release. Manual runs: Actions -> Desktop apps -> Run workflow.
 name: Desktop apps
 
@@ -31,10 +30,13 @@ jobs:
         include:
           - os: macos-latest
             target: mac
+            installer: RetainNote-mac.pkg
           - os: windows-latest
             target: win
+            installer: RetainNote-Setup.exe
           - os: ubuntu-latest
             target: linux
+            installer: RetainNote-linux-amd64.deb
     runs-on: ${{ matrix.os }}
     steps:
       # The editor is a fork in third_party/milkdown (submodule): the SSR client build aliases
@@ -53,29 +55,50 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
-      - name: Build the bundled app (${{ matrix.target }})
-        shell: bash
-        run: node tools/desktop-build/build.mjs --target ${{ matrix.target }}
-
-      - name: Zip the app (macOS)
-        if: runner.os == 'macOS'
-        shell: bash
-        run: ditto -c -k --keepParent tools/desktop-build/out/mac/RetainNote.app tools/desktop-build/out/RetainNote-mac.zip
-
-      - name: Zip the app (Windows)
+      - name: Prepare checksum-pinned NSIS
         if: runner.os == 'Windows'
         shell: pwsh
-        run: Compress-Archive -Path tools/desktop-build/out/win/RetainNote -DestinationPath tools/desktop-build/out/RetainNote-win.zip
+        run: |
+          $compiler = & ./tools/desktop-build/nsis.ps1 -Destination (Join-Path $env:RUNNER_TEMP 'retainnote-nsis')
+          "MAKENSIS=$compiler" >> $env:GITHUB_ENV
 
-      - name: Zip the app (Linux)
+      - name: Check installer contracts
+        run: node --test tools/desktop-build/installer.test.mjs
+
+      - name: Build the bundled app and installer
+        shell: bash
+        run: node tools/desktop-build/build.mjs --target ${{ matrix.target }} --installer
+
+      - name: Verify Windows install, upgrade and uninstall
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./tools/desktop-build/verify-windows.ps1 -Installer tools/desktop-build/out/win/RetainNote-Setup.exe
+
+      - name: Verify macOS package
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          pkgutil --payload-files tools/desktop-build/out/mac/RetainNote-mac.pkg > "$RUNNER_TEMP/macos-files"
+          grep -F 'RetainNote.app/Contents/MacOS/RetainNote' "$RUNNER_TEMP/macos-files"
+          grep -F 'RetainNote.app/Contents/Resources/retainnote/server.mjs' "$RUNNER_TEMP/macos-files"
+
+      - name: Verify Debian package
         if: runner.os == 'Linux'
         shell: bash
-        run: cd tools/desktop-build/out/linux && zip -r ../RetainNote-linux.zip RetainNote
+        run: |
+          package=tools/desktop-build/out/linux/RetainNote-linux-amd64.deb
+          test "$(dpkg-deb --field "$package" Package)" = retainnote
+          dpkg-deb --extract "$package" "$RUNNER_TEMP/check"
+          test -x "$RUNNER_TEMP/check/opt/retainnote/RetainNote"
+          test -x "$RUNNER_TEMP/check/opt/retainnote/resources/node"
+          test -f "$RUNNER_TEMP/check/opt/retainnote/resources/retainnote/server.mjs"
+          test -f "$RUNNER_TEMP/check/usr/share/applications/retainnote.desktop"
 
       - uses: actions/upload-artifact@v4
         with:
           name: RetainNote-${{ matrix.target }}
-          path: tools/desktop-build/out/RetainNote-${{ matrix.target }}.zip
+          path: tools/desktop-build/out/${{ matrix.target }}/${{ matrix.installer }}
+          compression-level: 0
           if-no-files-found: error
 
   release:
@@ -93,5 +116,9 @@ jobs:
 
       - uses: softprops/action-gh-release@v2
         with:
-          files: '*.zip'
+          fail_on_unmatched_files: true
+          files: |
+            RetainNote-Setup.exe
+            RetainNote-mac.pkg
+            RetainNote-linux-amd64.deb
           generate_release_notes: true

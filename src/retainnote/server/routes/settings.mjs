@@ -1,9 +1,8 @@
 import { appendFile, mkdir } from 'node:fs/promises';
-import { join } from 'node:path';
 
 import { keepLastGood } from '../system/last-good.mjs';
 import { t } from '@blog/i18n/index.mjs';
-import { ownEnv } from '../own-names.mjs';
+import { codeCache, ownEnv } from '../own-names.mjs';
 import { refuse } from '../api.mjs';
 
 /**
@@ -56,8 +55,8 @@ export function settingRoutes(api, { localeSettings, appearanceSettings, project
 	api.post('/notes', async ({ json }) => {
 		const { what } = (await json()) ?? {};
 		if (typeof what !== 'string' || !what) return { kept: false };
-		await mkdir(join(projectRoot, '.retainnote-cache'), { recursive: true });
-		await appendFile(join(projectRoot, '.retainnote-cache', 'retainnote-notes.log'), `==== ${new Date().toISOString()}\n${what.slice(0, 8000)}\n`);
+		await mkdir(codeCache(projectRoot), { recursive: true });
+		await appendFile(codeCache(projectRoot, 'retainnote-notes.log'), `==== ${new Date().toISOString()}\n${what.slice(0, 8000)}\n`);
 		return { kept: true };
 	});
 }

@@ -2,7 +2,7 @@ import { join, resolve } from 'node:path';
 
 import { chatsRootOf, reposRootOf } from '../../../articles/bundle-paths.mjs';
 import { TEXT_FOLDER } from '../drive/drive-text.mjs';
-import { cacheFolder } from '../own-names.mjs';
+import { cacheFolder, codeCache } from '../own-names.mjs';
 import { checkNoteFiles } from '../files/files-check.mjs';
 import { PageErrors } from '../system/page-errors.mjs';
 import { storageUse } from '../system/storage-use.mjs';
@@ -34,7 +34,7 @@ export function upkeepRoutes(api, { blogRoot, notesRoot, projectRoot, testing, m
 			notesCaches: [cacheFolder(privateRoot)],
 			driveText: driveRoot ? join(driveRoot, TEXT_FOLDER) : null,
 			// The code's, when it is not where the notes are (it is, for notes and code in one folder: counted once).
-			codeCaches: resolve(projectRoot) === resolve(privateRoot) ? [] : [cacheFolder(projectRoot)],
+			codeCaches: resolve(projectRoot) === resolve(privateRoot) ? [] : [codeCache(projectRoot)],
 		});
 	});
 }

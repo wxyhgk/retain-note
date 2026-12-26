@@ -1,4 +1,5 @@
 import { resolve } from 'node:path';
+import { codeCache } from '../own-names.mjs';
 
 import { chatsRootOf } from '../../../articles/bundle-paths.mjs';
 import { AiMessages } from './ai-messages.mjs';
@@ -40,7 +41,7 @@ export function assembleNotify({ projectRoot, blogRoot, settingsFile, testing, w
 	// 消息: each of them kept for the author to read in the RetainNote, beside the conversations (chats/notices.json, out
 	// of git), followed by the page (/events).
 	const inbox = new NoticeInbox({ file: resolve(chatsRootOf(blogRoot), 'notices.json') });
-	const notifier = new Notifier({ settingsFile, sentFile: resolve(projectRoot, '.retainnote-cache', 'notify-sent.json'), inbox });
+	const notifier = new Notifier({ settingsFile, sentFile: codeCache(projectRoot, 'notify-sent.json'), inbox });
 	// What an AI writes to the author itself (tell_author), kept from being too many.
 	const aiMessages = new AiMessages({ notifier });
 	// Of the AI panel's conversations: a turn over, the AI waiting for leave or an answer (session-notices.mjs); the

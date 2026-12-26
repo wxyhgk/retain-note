@@ -59,7 +59,7 @@ const SERVER_LOG = '.retainnote-cache/server.log';
 const PREVIOUS_LOG = '.retainnote-cache/server.previous.log';
 const EXIT_LOG = '.retainnote-cache/server-exits.log';
 const SERVE = 'src/retainnote/serve.mjs';
-const LIFELINE = "data:text/javascript,import{readFileSync,rmSync}from'node:fs';import{isMainThread}from'node:worker_threads';if(isMainThread)process.stdin.on('end',()=>{for(const f of['.retainnote-cache/server.json','.astro/dev.json'])try{if(JSON.parse(readFileSync(f,'utf8')).pid===process.pid)rmSync(f)}catch{}process.kill(process.pid,'SIGTERM')}).resume()";
+const LIFELINE = "data:text/javascript,import{readFileSync,rmSync}from'node:fs';import{isMainThread}from'node:worker_threads';if(isMainThread)process.stdin.on('end',()=>{for(const f of[(process.env.RETAINNOTE_RUNTIME_ROOT||'.')+'/.retainnote-cache/server.json','.astro/dev.json'])try{if(JSON.parse(readFileSync(f,'utf8')).pid===process.pid)rmSync(f)}catch{}process.kill(process.pid,'SIGTERM')}).resume()";
 const ZOOMS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
 const REVIEW_TOKEN = randomBytes(32).toString('hex');
 const BROWSER_BRIDGE_TOKEN = randomBytes(32).toString('hex');
@@ -143,6 +143,7 @@ function serverProgram(repo: string): string[] {
 function bundledEnvironment(repo: string, environment: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 	if (!isBundledRepo(repo)) return {};
 	const extra: NodeJS.ProcessEnv = {
+		RETAINNOTE_RUNTIME_ROOT: runtimeRoot(repo),
 		RETAINNOTE_CLIENT: 'built',
 		RETAINNOTE_CLIENT_DIR: join(repo, 'client'),
 		RETAINNOTE_MILKDOWN_BUNDLED: '1',
@@ -517,9 +518,15 @@ function showWorkspace(url: URL): Promise<void> {
 	});
 }
 
+// /Applications and /opt are not writable by ordinary users. The Windows
+// installer is per-user, so its existing service discovery path can stay.
+function runtimeRoot(repo: string): string {
+	return process.platform !== 'win32' && isBundledRepo(repo) ? app.getPath('userData') : repo;
+}
+
 function readLock(repo: string): ServerLock | null {
 	try {
-		const lock = JSON.parse(readFileSync(join(repo, SERVER_LOCK), 'utf8')) as ServerLock;
+		const lock = JSON.parse(readFileSync(join(runtimeRoot(repo), SERVER_LOCK), 'utf8')) as ServerLock;
 		if (!Number.isSafeInteger(lock.pid) || lock.pid < 1 || typeof lock.url !== 'string') return null;
 		const url = new URL(lock.url);
 		if (!['http:', 'https:'].includes(url.protocol) || !['localhost', '127.0.0.1', '::1', '[::1]'].includes(url.hostname)) return null;
@@ -600,13 +607,13 @@ async function waitFor(url: URL, milliseconds: number): Promise<void> {
 }
 
 async function startServer(repo: string): Promise<URL> {
-	const folder = join(repo, '.retainnote-cache');
+	const folder = join(runtimeRoot(repo), '.retainnote-cache');
 	mkdirSync(folder, { recursive: true });
-	try { renameSync(join(repo, SERVER_LOG), join(repo, PREVIOUS_LOG)); } catch {}
+	try { renameSync(join(runtimeRoot(repo), SERVER_LOG), join(runtimeRoot(repo), PREVIOUS_LOG)); } catch {}
 	let environment = fastEnvironment();
 	const node = nodeFor(repo, environment);
 	if (!node) throw new Error('找不到 node。在终端里安装 Node.js 后再打开 RetainNote。');
-	const log = openSync(join(repo, SERVER_LOG), 'w');
+	const log = openSync(join(runtimeRoot(repo), SERVER_LOG), 'w');
 	const processChild = spawn(node, ['--import', LIFELINE, ...serverProgram(repo)], {
 		cwd: repo,
 		env: { ...environment, ...bundledEnvironment(repo, environment), ...browserBridgeEnvironment(), ASTRO_DEV_BACKGROUND: '1' },
@@ -614,7 +621,7 @@ async function startServer(repo: string): Promise<URL> {
 		windowsHide: true,
 	});
 	closeSync(log);
-	const stdoutLog = createWriteStream(join(repo, SERVER_LOG), { flags: 'a' });
+	const stdoutLog = createWriteStream(join(runtimeRoot(repo), SERVER_LOG), { flags: 'a' });
 	processChild.stdout?.pipe(stdoutLog, { end: false });
 	processChild.once('close', () => stdoutLog.end());
 	child = processChild;
@@ -767,7 +774,7 @@ function monitorServer(processChild: ChildProcess, repo: string): void {
 		if (child !== processChild || appIsQuitting) return;
 		child = null;
 		recentExits.splice(0, recentExits.length, ...recentExits.filter((time) => Date.now() - time < 120_000), Date.now());
-		appendFileSync(join(repo, EXIT_LOG), 'RetainNote 服务器退出：' + (signal ?? code ?? 'unknown') + '\n');
+		appendFileSync(join(runtimeRoot(repo), EXIT_LOG), 'RetainNote 服务器退出：' + (signal ?? code ?? 'unknown') + '\n');
 		if (recentExits.length > 3) {
 			showStartPage('服务器两分钟内多次退出，停止自动重启。查看 .retainnote-cache/server-exits.log。', false);
 			return;
