@@ -113,7 +113,7 @@
 - **测试**：`tests/e2e/block-menu.spec.ts`、`tests/e2e/editor-notion.spec.ts`
 
 ### 在块上点右键
-- **怎么用**：在一块上点右键，指针旁边打开它的块菜单，和点手柄一样；选中了几块时是这几块的。光标在哪一块，按 ⇧F10 打开那一块的。这些地方还是系统自己的菜单（拷贝、查询这类）：选中的文字、网址链接、图片、图注这类输入框；指向别的页面的链接是「打开、在旁边打开」那张菜单，数据库、分子画面照它们自己的。别处要系统菜单（比如改拼写），按住 ⇧ 再点右键。触屏上长按照旧是选字。
+- **怎么用**：在一块上点右键，指针旁边打开它的块菜单，和点手柄一样；选中了几块时是这几块的。光标在哪一块，按 ⇧F10 打开那一块的。这些地方还是系统自己的菜单（拷贝、查询这类）：选中的文字、网址链接、图片、图注这类输入框；指向别的页面的链接是「打开、在旁边打开」那张菜单，数据库、分子画面照它们自己的。别处要系统菜单（比如改拼写），按住 ⇧ 再点右键。触屏上长按照旧是选字。 桌面版的系统菜单（拷贝、粘贴、拼写建议、复制图片、打开链接）在 `tools/retainnote-electron/src/text-menu.ts`，测试 `text-menu.test.ts`。
 - **代码**：`src/retainnote/editor/block-context-menu.ts`、`packages/editor-kit/blocks/block-range-drag.ts`（选中几块时的右键）
 - **测试**：`tests/e2e/block-context-menu.spec.ts`、`tests/e2e/block-copy-menu.spec.ts`
 
