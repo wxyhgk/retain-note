@@ -82,6 +82,10 @@ jobs:
           grep -F 'RetainNote.app/Contents/MacOS/RetainNote' "$RUNNER_TEMP/macos-files"
           grep -F 'RetainNote.app/Contents/Resources/retainnote/server.mjs' "$RUNNER_TEMP/macos-files"
           tools/desktop-build/out/mac/RetainNote.app/Contents/Resources/node tools/desktop-build/verify-tools.mjs
+          # Installed in /Applications the code belongs to root: the server must start without writing there.
+          chmod -R a-w tools/desktop-build/out/mac/RetainNote.app/Contents/Resources/retainnote
+          tools/desktop-build/out/mac/RetainNote.app/Contents/Resources/node tools/desktop-build/verify-exit.mjs
+          chmod -R u+w tools/desktop-build/out/mac/RetainNote.app/Contents/Resources/retainnote
 
       - name: Verify Debian package
         if: runner.os == 'Linux'
