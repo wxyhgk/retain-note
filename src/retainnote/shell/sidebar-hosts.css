@@ -32,7 +32,7 @@
  * in WebKit, which it goes through at each layout, and a few hundred rows made it slower to open another page.
  */
 #article-list .page-item:is(:hover, :focus-within, .is-drop-before, .is-drop-after) { position: relative; }
-#article-list .page-item:not(:hover, :focus-within) :is(.page-toggle, .page-add, .page-more) { display: none; }
+#article-list .page-item:not(:hover, :focus-within, :has([data-menu-open])) :is(.page-toggle, .page-add, .page-more) { display: none; }
 /* Icons drawn inside their box, not clipped to it: a clipped box is a layer too. */
 #article-list svg { overflow: visible; }
 #article-list .page-item .page-row { padding-left: calc(var(--retainnote-sp-8) + var(--indent)); }
@@ -65,15 +65,16 @@
 #article-list .page-more svg, #article-list .page-add svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
 #article-list .page-item > .page-add { right: var(--retainnote-sp-30); }
 #article-list .page-item > .page-more { right: var(--retainnote-sp-8); }
-#article-list .page-item:is(:hover, :has(:focus-visible)) :is(.page-add, .page-more) { opacity: 1; }
-#article-list :is(.page-add, .page-more, .page-toggle):hover { background: var(--retainnote-pressed); color: rgb(var(--gray-dark)); }
+#article-list .page-item:is(:hover, :has(:focus-visible, [data-menu-open])) :is(.page-add, .page-more) { opacity: 1; }
+#article-list :is(.page-add, .page-more, .page-toggle):is(:hover, [data-menu-open]) { background: var(--retainnote-selected); color: rgb(var(--gray-dark)); }
+#article-list :is(.page-add, .page-more, .page-toggle):active { background: var(--retainnote-pressed); }
 #article-list .page-icon { display: grid; place-items: center; color: rgb(var(--gray)); }
 #article-list .page-icon svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); stroke-width: var(--retainnote-icon-stroke); }
 /* What git has not got yet: a dot (the ● drawn as one, not as an 8px letter), shown on hover and for the page open. */
 #article-list .page-git { width: var(--retainnote-sp-6); height: var(--retainnote-sp-6); border-radius: var(--retainnote-radius-pill); background: currentColor; font-size: 0; opacity: 0; }
 #article-list .page-item:hover .page-git, #article-list .page-item.active .page-git { opacity: 1; }
 /* The buttons on hover sit where the end of the line is. */
-#article-list .page-item:is(:hover, :has(:focus-visible)) .page-row { padding-right: var(--retainnote-sp-52); }
+#article-list .page-item:is(:hover, :has(:focus-visible, [data-menu-open])) .page-row { padding-right: var(--retainnote-sp-52); }
 @media (pointer: coarse) {
 	#article-list .page-item > .page-add { right: var(--retainnote-sp-32); }
 	#article-list .page-item > .page-more { right: 0; }

@@ -53,7 +53,7 @@ export function menuGroups(...groups: ReadonlyArray<ReadonlyArray<MenuItem | fal
 }
 
 /** The menu open (shell/ContextMenu.tsx draws it): its items, where, and what had the keys before it. */
-export type MenuAsk = { round: number; items: readonly MenuItem[]; at: { x: number; y: number }; returnFocus: HTMLElement | null; options: MenuOptions };
+export type MenuAsk = { round: number; items: readonly MenuItem[]; at: { x: number; y: number }; anchor: HTMLElement | null; returnFocus: HTMLElement | null; options: MenuOptions };
 
 export const contextMenu = createStore<{ ask: MenuAsk | null }>({ ask: null });
 let round = 0;
@@ -68,5 +68,5 @@ export function showContextMenu(items: readonly MenuItem[], at: { x: number; y: 
 		return { x: rect.left + 24, y: rect.bottom };
 	})() : at;
 	const returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-	contextMenu.set({ ask: { round: ++round, items, at: point, returnFocus, options } });
+	contextMenu.set({ ask: { round: ++round, items, at: point, anchor: at instanceof HTMLElement ? at : null, returnFocus, options } });
 }

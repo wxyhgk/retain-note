@@ -644,7 +644,7 @@
 - **测试**：`tests/e2e/chat-list-status.spec.ts`、`tests/e2e/chat-sidebar.spec.ts`、`tests/chat-status.test.ts`、`tests/chat-days.test.ts`
 
 ### 改名、置顶、归档、删除
-- **怎么用**：左边列表里右键：重命名（也可以 F2、双击）、标为已读 / 标为未读、置顶、移到…、归档、在对话管理中显示、删除；鼠标停在一行上点「归档」（按住 ⇧ 点是删除）；左边列表和对话管理里都能一次对选中的好几个做（见上）。删除和归档后下面有「撤销」，过一会儿才真删（一起删的几个一起撤销）。置顶的在左边「置顶」里；归档的只在对话管理的「已归档」里（归档的文件夹点进去看里面的）。
+- **怎么用**：左边列表里右键（或 ⇧F10）：置顶、复制链接、重命名（也可以 F2、双击）、移到…、标为已读 / 标为未读、归档、删除、在右侧分屏打开、在对话管理中显示（文件夹还有在这里新建对话、新建子文件夹、打开），底下写着上次说话的时间；右键分区的名字（置顶、课题、最近）有新建、排序、全部标为已读、收起展开；鼠标停在一行上点「归档」（按住 ⇧ 点是删除）；左边列表和对话管理里都能一次对选中的好几个做（见上）。删除和归档后下面有「撤销」，过一会儿才真删（一起删的几个一起撤销）。置顶的在左边「置顶」里；归档的只在对话管理的「已归档」里（归档的文件夹点进去看里面的）。
 - **代码**：`src/retainnote/shell/chat-ui.tsx`（`selectionMenu`）、`ChatList.tsx`、`ChatManager.tsx`、`chat-list.ts`
 - **测试**：`tests/e2e/chat-folders.spec.ts`、`tests/e2e/chat-manager.spec.ts`、`tests/e2e/chat-list-status.spec.ts`、`tests/e2e/chat-page.spec.ts`
 

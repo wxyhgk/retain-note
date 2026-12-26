@@ -174,6 +174,12 @@ function Menu({ ask }: { ask: MenuAsk }) {
 		}
 	}
 
+	// The button it is of looks pressed while it is open, and its row keeps its buttons (`data-menu-open`).
+	useEffect(() => {
+		ask.anchor?.setAttribute('data-menu-open', '');
+		return () => ask.anchor?.removeAttribute('data-menu-open');
+	}, []);
+
 	// The keys on its first item, as the menu opens (Radix's on the menu itself), or in its field.
 	useEffect(() => {
 		const frame = requestAnimationFrame(() => (searchable && !coarse() ? field.current : firstItem())?.focus({ preventScroll: true }));

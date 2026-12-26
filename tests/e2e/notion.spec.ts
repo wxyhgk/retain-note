@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 
 import { FakeNotion, rich } from '../../src/retainnote/server/notion/fake-notion.mjs';
-import { editor, openSettings, openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
+import { editor, openSettings, openRetainNote, resetFixture, workspaceMenu, menuBranch } from './retainnote.ts';
 
 // 连接 Notion (server/notion/): its key in 设置 › Notion; a page of Notion's brought in; a page sent there and sent
 // again. Notion is a stand-in on this machine (fake-notion.mjs), its address in the RetainNote's settings.
@@ -98,7 +98,7 @@ test('⋯ › 发送到 Notion: the first time under a page chosen; again, that 
 	const inbox = notion.addPage({ title: '收件箱' });
 	await openRetainNote(page);
 	await page.locator('#page-menu').click();
-	await page.getByRole('menuitem', { name: '发送到 Notion', exact: true }).click();
+	await (await menuBranch(page, '导出', '发送到 Notion')).click();
 	const dialog = page.locator('#notion-dialog');
 	await dialog.locator('.notion-result', { hasText: '收件箱' }).click();
 	await expect(page.getByText('已发送到 Notion')).toBeVisible();
@@ -110,7 +110,7 @@ test('⋯ › 发送到 Notion: the first time under a page chosen; again, that 
 
 	// Again: no asking where; the same page, its blocks anew.
 	await page.locator('#page-menu').click();
-	await page.getByRole('menuitem', { name: '发送到 Notion', exact: true }).click();
+	await (await menuBranch(page, '导出', '发送到 Notion')).click();
 	await expect(page.getByText('已更新 Notion 里的这一页')).toBeVisible();
 	await expect(dialog).toHaveCount(0);
 	expect(notion.tree(sent.id).length).toBe(blocks.length);
@@ -123,10 +123,10 @@ test('⋯ › 发送到 Notion: the first time under a page chosen; again, that 
 		void shown.dismiss();
 	});
 	await page.locator('#page-menu').click();
-	await page.getByRole('menuitem', { name: '发送到 Notion', exact: true }).click();
+	await (await menuBranch(page, '导出', '发送到 Notion')).click();
 	await expect.poll(() => asked).toEqual([expect.stringMatching(/Notion 里的这一页在上次发送后改过/u)]);
 	page.once('dialog', (shown) => void shown.accept());
 	await page.locator('#page-menu').click();
-	await page.getByRole('menuitem', { name: '发送到 Notion', exact: true }).click();
+	await (await menuBranch(page, '导出', '发送到 Notion')).click();
 	await expect(page.getByText('已更新 Notion 里的这一页')).toBeVisible();
 });

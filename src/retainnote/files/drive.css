@@ -12,9 +12,10 @@
 .drive-crumb-separator { flex: none; color: rgb(var(--gray)); }
 .drive-actions { display: flex; flex: none; gap: 2px; }
 /* The bar's buttons: icons, their names on hover. */
-.drive-button { display: grid; place-items: center; width: var(--retainnote-h-sm); height: var(--retainnote-h-sm); padding: 0; border: 0; border-radius: var(--retainnote-radius-md); background: transparent; color: rgb(var(--gray)); font: inherit; cursor: pointer; }
+.drive-button { display: grid; place-items: center; width: var(--retainnote-h-sm); height: var(--retainnote-h-sm); padding: 0; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); font: inherit; cursor: pointer; }
 .drive-button svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); }
 .drive-button:hover { background: var(--retainnote-hover); color: rgb(var(--gray-dark)); }
+.drive-button:active { background: var(--retainnote-pressed); }
 .drive-button[hidden] { display: none; }
 .drive--pane .drive-button svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
 

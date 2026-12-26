@@ -5,3 +5,4 @@ export { PAGE_DRAG_TYPE, PAGES_DRAG_TYPE } from '../../common/page-drag';
 export { blockDropOn } from '../../common/block-drop';
 export { arriveNew } from '../../ui/arrive';
 export { NameInput } from '../../shell/chat-ui';
+export { pageActions, pageMenu, pagesMenu } from '../page-menu';

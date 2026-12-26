@@ -149,7 +149,7 @@ export function FilePanel({ store, actions }: { store: Store<FilePanelState>; ac
 		const renaming = editing?.kind === 'rename' && editing.path === entry.path;
 		const className = ['file-row', entry.path === selected && 'is-selected', entry.kind === 'directory' && 'is-folder', entry.locked && 'is-locked', unused && 'is-unused', drop.lit === entry.path && 'is-drop-target'].filter(Boolean).join(' ');
 		const button = (name: string, Icon: LucideIcon, label: string) => (
-			<button className={name} type="button" tabIndex={-1} title={label} aria-label={label}>
+			<button className={name} type="button" tabIndex={-1} title="" data-tip={label} aria-label={label}>
 				<Icon aria-hidden />
 			</button>
 		);
@@ -231,13 +231,13 @@ export function FilePanel({ store, actions }: { store: Store<FilePanelState>; ac
 					{slug ? t('这一页的图片和文件') : t('未打开页面')}
 				</span>
 				<div className="pane-actions">
-					<button id="upload-files" type="button" title={t('上传文件；文件和整个文件夹也可以直接拖进来')} aria-label={t('上传文件')} disabled={!slug} onClick={() => actions.chooseUpload(actions.entryAt(store.get().selected))}>
+					<button id="upload-files" type="button" data-tip={t('上传文件；文件和整个文件夹也可以直接拖进来')} aria-label={t('上传文件')} disabled={!slug} onClick={() => actions.chooseUpload(actions.entryAt(store.get().selected))}>
 						<Upload aria-hidden />
 					</button>
-					<button id="new-folder" type="button" title={t('新建文件夹')} aria-label={t('新建文件夹')} disabled={!slug} onClick={() => actions.startNewFolder(actions.entryAt(store.get().selected))}>
+					<button id="new-folder" type="button" data-tip={t('新建文件夹')} aria-label={t('新建文件夹')} disabled={!slug} onClick={() => actions.startNewFolder(actions.entryAt(store.get().selected))}>
 						<FolderPlus aria-hidden />
 					</button>
-					<button id="refresh-files" type="button" title={t('重新读取文件夹')} aria-label={t('刷新')} disabled={!slug} onClick={actions.refresh}>
+					<button id="refresh-files" type="button" data-tip={t('重新读取文件夹')} aria-label={t('刷新')} disabled={!slug} onClick={actions.refresh}>
 						<RefreshCw aria-hidden />
 					</button>
 				</div>

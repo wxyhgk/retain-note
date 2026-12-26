@@ -64,10 +64,10 @@ function WorkbenchTools({ state, actions, host, narrow }: { state: Tools; action
 
 	return <>
 		{createPortal(<>
-			<button className="tools-direct" type="button" title={pick} aria-label={pick} onClick={actions.pick}><NotebookPen aria-hidden /></button>
-			<button className="tools-direct" type="button" title={terminal} aria-label={terminal} onClick={actions.terminal}><SquareTerminal aria-hidden /></button>
-			{active && state.folded && <button className="tools-direct" type="button" title={fold} aria-label={fold} onClick={actions.fold}><PanelRightOpen aria-hidden /></button>}
-			<button className="tools-compact" type="button" title={t('笔记和终端')} aria-label={t('笔记和终端')} aria-haspopup="menu" onClick={event => menu(event.currentTarget)}><NotebookPen aria-hidden /></button>
+			<button className="tools-direct" type="button" data-tip={pick} aria-label={pick} onClick={actions.pick}><NotebookPen aria-hidden /></button>
+			<button className="tools-direct" type="button" data-tip={terminal} aria-label={terminal} onClick={actions.terminal}><SquareTerminal aria-hidden /></button>
+			{active && state.folded && <button className="tools-direct" type="button" data-tip={fold} aria-label={fold} onClick={actions.fold}><PanelRightOpen aria-hidden /></button>}
+			<button className="tools-compact" type="button" data-tip={t('笔记和终端')} aria-label={t('笔记和终端')} aria-haspopup="menu" onClick={event => menu(event.currentTarget)}><NotebookPen aria-hidden /></button>
 		</>, host)}
 		{active && !state.folded && <>
 			<div className="tools-tabs" ref={tabs} role="tablist" aria-label={t('辅助面板')} onKeyDown={navigate}>
@@ -78,13 +78,13 @@ function WorkbenchTools({ state, actions, host, narrow }: { state: Tools; action
 						<button type="button" role="tab" aria-selected={selected} tabIndex={selected ? 0 : -1} title={title} onClick={() => actions.select(index)}>
 							<Icon aria-hidden /><span>{label}</span>
 						</button>
-						<button type="button" className="note-beside-close" tabIndex={selected ? 0 : -1} title={t('关闭「{title}」', { title: label })} aria-label={selected ? t('关闭') : t('关闭「{title}」', { title: label })} onClick={() => actions.close(index)}><X aria-hidden /></button>
+						<button type="button" className="note-beside-close" tabIndex={selected ? 0 : -1} data-tip={t('关闭「{title}」', { title: label })} aria-label={selected ? t('关闭') : t('关闭「{title}」', { title: label })} onClick={() => actions.close(index)}><X aria-hidden /></button>
 					</div>;
 				})}
 			</div>
-			{active.kind === 'note' && <button type="button" className="note-beside-expand" title={t('整页打开')} aria-label={t('整页打开')} onClick={actions.expand}><ArrowUpRight aria-hidden /></button>}
-			{!narrow && <button type="button" title={maximize} aria-label={maximize} onClick={actions.maximize}>{state.maximized ? <Minimize2 aria-hidden /> : <Maximize2 aria-hidden />}</button>}
-			<button type="button" title={fold} aria-label={fold} onClick={actions.fold}><PanelRightClose aria-hidden /></button>
+			{active.kind === 'note' && <button type="button" className="note-beside-expand" data-tip={t('整页打开')} aria-label={t('整页打开')} onClick={actions.expand}><ArrowUpRight aria-hidden /></button>}
+			{!narrow && <button type="button" data-tip={maximize} aria-label={maximize} onClick={actions.maximize}>{state.maximized ? <Minimize2 aria-hidden /> : <Maximize2 aria-hidden />}</button>}
+			<button type="button" data-tip={fold} aria-label={fold} onClick={actions.fold}><PanelRightClose aria-hidden /></button>
 		</>}
 	</>;
 }

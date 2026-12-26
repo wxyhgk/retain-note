@@ -1,13 +1,14 @@
 // The pages: made, opened, moved, published, starred; where the open one is (the bar's path, ‹ ›); its ⋯ menu.
-import { ClipboardCopy, Copy, Download, FolderInput, FolderSearch, Globe, ImageDown, ListOrdered, MessageCircleQuestion, Newspaper, Space, TextQuote, Upload, History, LayoutTemplate, Link, MoveHorizontal, Send, Star, Trash2 } from '../icons/index.ts';
+import { ClipboardCopy, Download, FolderSearch, FolderUp, Globe, ImageDown, ListOrdered, MessageCircleQuestion, Newspaper, Space, TextQuote, Upload, History, LayoutTemplate, Link, MoveHorizontal, Send } from '../icons/index.ts';
 import { t } from '@blog/i18n/index.mjs';
 import { articleAddress } from '@blog/markdown/articles/rules.mjs';
 import { articleGlance, clipWebPage, createArticle, createDatabase, getArticle, importFromNotion, importMarkdown as importPages, notionLink, notionSending, renderTemplate, revealArticleFile, saveArticle, saveAsTemplate, saveWebPicture, sendToNotion, setArticleParent, RetainNoteApiError, type NotionFound, type PagePlace } from '../api/client';
 import { writeAnswer } from '../ai/panel/clipboard-write';
-import { showContextMenu } from '../common/context-menu';
+import { menuGroups, showContextMenu, type MenuItem } from '../common/context-menu';
 import { keepText, keptText, STORED } from '../common/kept';
 import { timeAgo } from '../common/time-ago';
 import { showToast } from '../common/toast';
+import { pageActions, type PageActions, type PageMenuHost } from '../pages/page-menu';
 import { favoriteSlugs, moveFavorite, toggleFavorite } from '../pages/favorites';
 import { chooseMarkdown, packForImport } from '../pages/import-markdown';
 import { autoSlug, freeSlug, isAutoSlug, readableSlug } from '@blog/document/page-names.ts';
@@ -19,6 +20,7 @@ import { openDialog } from '../shell/dialogs/Dialogs';
 import { shell as shellState, type VisitShown } from '../shell/shell-state';
 import { createVisits, type VisitPlace } from '../pages/visits';
 import { trackWrite } from '../state/writes';
+import { revealLabel } from '../files/file-menu';
 import type { ArticleSummary } from '../types';
 import type { RetainNote } from './retainnote';
 import { rememberRecent } from '../state/recent-pages';
@@ -40,8 +42,8 @@ function rememberOpened(slug: string): void {
 	keepText(LAST_OPENED, slug);
 }
 
-/** `moveTo`: 移到…, the page tree's own: asks where, then moves them there. */
-export function createPages(retainnote: RetainNote, askNote: (selected: boolean) => void, moveTo: (slugs: string[]) => void) {
+/** `menuHost`: what any page's menu does (pages/page-menu.ts), the open one's ⋯ too. */
+export function createPages(retainnote: RetainNote, askNote: (selected: boolean) => void, menuHost: PageMenuHost) {
 	const { session, articleList, articleActions, properties, editorScroll } = retainnote;
 	const slugs = () => articleList.articles().map((article) => article.slug);
 
@@ -638,6 +640,25 @@ export function createPages(retainnote: RetainNote, askNote: (selected: boolean)
 		showToast(count ? t('加了 {count} 处空格（⌘Z 撤回）', { count }) : t('中英文之间都已经有空格了'));
 	}
 
+	function clip(text: string, said: string): void {
+		navigator.clipboard.writeText(text).then(() => showToast(said), () => showToast(t('浏览器不允许写入剪贴板'), true));
+	}
+
+	/** 复制链接: the page's address here; pasted in a note, a link with its title (editor/smart-paste.ts). */
+	function copyLink(article: ArticleSummary): void {
+		const link = new URL('/retainnote', window.location.origin);
+		link.searchParams.set('article', article.slug);
+		// Pasted in a page it is a link to this one (editor/smart-paste.ts), which says where the page is on the blog.
+		if (article.kind === 'wiki') link.searchParams.set('kind', article.kind);
+		clip(link.href, t('已复制链接'));
+	}
+
+	/** What can be done to a page, for its menu in 常用, on its tab, in the bar's path. */
+	function actionsOf(slug: string, rename?: () => void): PageActions | null {
+		const article = articleList.articles().find((entry) => entry.slug === slug);
+		return article ? pageActions(article, menuHost, { rename }) : null;
+	}
+
 	/** ⋯: what can be done to the page, as in Notion's page menu. */
 	function showPageMenu(pageMenu: HTMLElement): void {
 		const article = openSummary();
@@ -645,15 +666,16 @@ export function createPages(retainnote: RetainNote, askNote: (selected: boolean)
 		const address = articleAddress(article.kind, article.slug);
 		const editorPanel = retainnote.shell.querySelector<HTMLElement>('.editor-panel')!;
 		const view = retainnote.editor.view();
-		// In groups, in the order of Notion's: the page itself (copied, moved, starred, to the trash); how it looks; the AI;
-		// in and out of the RetainNote; the plugins'; the blog's; its earlier versions, with when it was last edited.
+		// In groups, in the order of Notion's: starred; the page itself (its link, copied, moved, to the trash); how it
+		// looks; the AI; in and out of the RetainNote; the plugins'; the blog's; its earlier versions; when it was last edited.
+		const page = pageActions(article, menuHost);
 		const publish = { label: properties.isDraft() ? t('发布到博客…') : t('撤回发布'), icon: Globe, action: () => void properties.togglePublished() };
 		const blogLink = {
 			label: t('复制博客链接'),
 			icon: Link,
 			action: () => {
 				const link = new URL(address, import.meta.env.SITE ?? window.location.origin).href;
-				navigator.clipboard.writeText(link).then(() => showToast(t('已复制 {link}', { link })), () => showToast(t('浏览器不允许写入剪贴板'), true));
+				clip(link, t('已复制 {link}', { link }));
 			},
 		};
 		/** 复制页面内容: what is typed saved first, then the page's Markdown as it is now (its properties left out). */
@@ -667,51 +689,61 @@ export function createPages(retainnote: RetainNote, askNote: (selected: boolean)
 			showToast(copied ? t('已复制页面内容') : t('浏览器不允许写入剪贴板'), !copied);
 		};
 		const plugins = (pluginCommands()?.list('page-menu') ?? []).map((command) => ({ label: command.label, icon: command.icon, action: () => runCommand(command, 'page-menu') }));
-		const edited = shellState.get().edited;
-		showContextMenu([
-			{ label: t('复制页面内容'), icon: ClipboardCopy, action: () => void copyContent() },
-			{ label: t('复制一份'), icon: Copy, action: () => void articleActions.duplicate(article) },
-			{ label: t('移到…'), icon: FolderInput, action: () => moveTo([article.slug]) },
-			{ label: favoriteSlugs().includes(article.slug) ? t('移出常用') : t('加入常用'), icon: Star, action: () => starPage(article.slug) },
-			{ label: t('移到回收站'), danger: true, icon: Trash2, action: () => void articleActions.remove(article) },
-			'separator',
-			{
-				label: properties.isWide() ? t('全宽 ✓') : t('全宽'),
-				icon: MoveHorizontal,
-				action: () => {
-					if (properties.setWide(!properties.isWide())) editorPanel.classList.toggle('is-wide', properties.isWide());
-				},
-			},
-			{
-				label: properties.isNumbered() ? t('标题编号 ✓') : t('标题编号'),
-				icon: ListOrdered,
-				action: () => {
-					if (properties.setNumbered(!properties.isNumbered())) showHeadingNumbers(view, properties.isNumbered());
-				},
-			},
-			{ label: t('中英文之间加空格'), icon: Space, action: spaceOut },
-			...(view && webPictures(view).length ? [{ label: t('把网络图片存到本页'), icon: ImageDown, action: () => void keepWebPictures() }] : []),
-			'separator',
-			{ label: t('问这篇'), icon: MessageCircleQuestion, action: () => askNote(false) },
-			...(retainnote.editor.hasSelection() ? [{ label: t('问选中内容'), icon: TextQuote, action: () => askNote(true) }] : []),
-			'separator',
-			{ label: t('导入 Markdown 到这页下面…'), icon: Upload, action: () => void importMarkdown('files', article.slug) },
-			{ label: t('从 Notion 导入到这页下面…'), icon: Upload, action: () => importNotion(article.slug) },
-			{ label: t('剪藏网页到这页下面…'), icon: Newspaper, action: () => void clipWeb(article.slug) },
+		const bringIn: MenuItem[] = [
+			{ label: t('导入 Markdown 文件…'), icon: Upload, action: () => void importMarkdown('files', article.slug) },
+			{ label: t('导入 Markdown 文件夹…'), icon: FolderUp, action: () => void importMarkdown('folder', article.slug) },
+			{ label: t('从 Notion 导入…'), icon: Upload, action: () => importNotion(article.slug) },
+			{ label: t('剪藏网页…'), icon: Newspaper, action: () => void clipWeb(article.slug) },
+		];
+		const takeOut: MenuItem[] = [
 			{ label: t('导出 Markdown'), icon: Download, action: () => void exportPage(article.slug, false) },
-			...(articleList.articles().some((page) => page.parent === article.slug) ? [{ label: t('导出 Markdown（连同子页面）'), icon: Download, action: () => void exportPage(article.slug, true) }] : []),
+			...(articleList.articles().some((entry) => entry.parent === article.slug) ? [{ label: t('导出 Markdown（连同子页面）'), icon: Download, action: () => void exportPage(article.slug, true) }] : []),
 			...(article.type === 'database' ? [] : [{ label: t('发送到 Notion'), icon: Send, action: () => void sendNotion(article.slug) }]),
-			{ label: t('存为模板…'), icon: LayoutTemplate, action: () => void keepAsTemplate(article) },
-			{ label: /Mac/u.test(navigator.platform) ? t('在 Finder 中显示') : t('在文件管理器中显示'), icon: FolderSearch, action: () => void revealArticleFile(article.slug, '') },
-			// The plugins' (`ctx.commands`, `places: ['page-menu']`).
-			...(plugins.length ? ['separator' as const, ...plugins] : []),
-			'separator',
-			publish,
-			blogLink,
-			'separator',
-			{ label: t('历史版本…'), icon: History, ...(edited === null ? {} : { hint: timeAgo(edited) }), action: () => openDialog('history', { slug: article.slug, host: { restore: (source) => void session.restoreVersion(source) } }) },
-		], pageMenu);
+		];
+		showContextMenu(
+			menuGroups(
+				[page.favorite],
+				[page.link, { label: t('复制页面内容'), icon: ClipboardCopy, action: () => void copyContent() }, page.duplicate, page.move, page.remove],
+				[
+					{
+						label: t('全宽'),
+						icon: MoveHorizontal,
+						on: () => properties.isWide(),
+						action: () => {
+							if (properties.setWide(!properties.isWide())) editorPanel.classList.toggle('is-wide', properties.isWide());
+						},
+					},
+					{
+						label: t('标题编号'),
+						icon: ListOrdered,
+						on: () => properties.isNumbered(),
+						action: () => {
+							if (properties.setNumbered(!properties.isNumbered())) showHeadingNumbers(view, properties.isNumbered());
+						},
+					},
+					{ label: t('中英文之间加空格'), icon: Space, action: spaceOut },
+					Boolean(view && webPictures(view).length) && { label: t('把网络图片存到本页'), icon: ImageDown, action: () => void keepWebPictures() },
+				],
+				[
+					{ label: t('问这篇'), icon: MessageCircleQuestion, action: () => askNote(false) },
+					retainnote.editor.hasSelection() && { label: t('问选中内容'), icon: TextQuote, action: () => askNote(true) },
+				],
+				[
+					{ label: t('导入到这页下面'), icon: Upload, items: bringIn },
+					{ label: t('导出'), icon: Download, items: takeOut },
+					{ label: t('存为模板…'), icon: LayoutTemplate, action: () => void keepAsTemplate(article) },
+					{ label: revealLabel(), icon: FolderSearch, action: () => void revealArticleFile(article.slug, '') },
+				],
+				// The plugins' (`ctx.commands`, `places: ['page-menu']`).
+				plugins,
+				[publish, blogLink],
+				[{ label: t('历史版本…'), icon: History, action: () => openDialog('history', { slug: article.slug, host: { restore: (source) => void session.restoreVersion(source) } }) }],
+				[page.edited],
+			),
+			pageMenu,
+			{ search: true },
+		);
 	}
 
-	return { visited, keepWebPictures, spaceOut, importMarkdown, importNotion, clipWeb, openFromList, newPage, createChildInTree, newWith, newDatabase, newFromTemplate, enterNewPage, makeLinkedPage, makePage, subPage, movePages, retitle, showPath, starPage, moveStar, publishAndName, openAt, openHeading, showPageMenu };
+	return { copyLink, actionsOf, visited, keepWebPictures, spaceOut, importMarkdown, importNotion, clipWeb, openFromList, newPage, createChildInTree, newWith, newDatabase, newFromTemplate, enterNewPage, makeLinkedPage, makePage, subPage, movePages, retitle, showPath, starPage, moveStar, publishAndName, openAt, openHeading, showPageMenu };
 }
