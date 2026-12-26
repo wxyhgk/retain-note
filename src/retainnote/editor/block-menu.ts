@@ -11,7 +11,7 @@ import type { Node as ProseNode } from 'prosemirror-model';
 import { blockActionItems, headingEnter, keyHint, planBlockEdit, planTurn, type BlockAction, type BlockEdit } from '@blog/editor-kit/blocks/block-actions.ts';
 import { blockEdgePlugin } from '@blog/editor-kit/blocks/block-edges.ts';
 import { duplicateBlocks, moveBlocks } from '@blog/editor-kit/blocks/block-keys.ts';
-import { BlockRangeSelection, blockRangeKey, coveredRange } from '@blog/editor-kit/blocks/block-range.ts';
+import { BlockRangeSelection, blockRangeKey, coveredRange, selectBlockForHandle } from '@blog/editor-kit/blocks/block-range.ts';
 import { blockRangePlugin, type BlockRangeOptions } from '@blog/editor-kit/blocks/block-range-drag.ts';
 import { paragraphBreakPlugin } from '@blog/editor-kit/blocks/paragraph-breaks.ts';
 import { FIGURE_TYPE } from './figure-block.ts';
@@ -20,6 +20,7 @@ import { blockAddress, onlyLink, targetsFor, type LinkTarget } from './link-embe
 import type { BlockMenuEntry, RetainNoteBlock } from '@blog/kernel/retainnote.ts';
 import { blockAt } from '@blog/editor-kit/blocks/block-at.ts';
 import { t } from '@blog/i18n/index.mjs';
+import { canColor, openBlockColors } from '@blog/editor-kit/color-marks.ts';
 import { INLINE_MARK_NAMES } from '@blog/editor-kit/inline-marks.ts';
 import { focusSection, toggleFold } from '@blog/editor-kit/blocks/heading-fold.ts';
 import { evenWidths, hasWidths, transposeTable } from '@blog/editor-kit/blocks/table-actions.ts';
@@ -158,6 +159,7 @@ function entriesFor(node: ProseNode, pos: number, host: BlockMenuHost): MenuEntr
 	}
 	const moveTo = host.moveTo;
 	if (moveTo) entries.push({ key: 'move-to', label: t('移到…'), current: false, danger: false, turn: false, run: () => moveTo() });
+	if (canColor(node)) entries.push({ key: 'color', label: t('颜色…'), current: false, danger: false, turn: false, run: (view) => openBlockColors(view, pos) });
 	const recognize = host.recognize;
 	if (recognize && PICTURES.includes(node.type.name) && node.attrs.src) {
 		entries.push({ key: 'recognize', label: t('识别…'), current: false, danger: false, turn: false, run: (view) => recognize(view, pos) });
@@ -195,6 +197,16 @@ function entriesFor(node: ProseNode, pos: number, host: BlockMenuHost): MenuEntr
 		run: (view) => void copyBlock(view, node, pos, host.page?.() ?? null),
 	};
 	return [copy, ...own.reduce((held, menu) => menu.entries(node, pos, held), entries), ...askEntry(host)];
+}
+
+/**
+ * The block a menu opens for, selected as a whole when only the caret is in it: the fork's menu leaves a caret there as
+ * it is, and what the menu does to the selected blocks (颜色…, 移到…) had none. Words selected stay so (the toolbar's 转换成).
+ */
+export function selectMenuBlock(view: EditorView, pos: number): void {
+	if (!view.state.selection.empty) return;
+	const selection = selectBlockForHandle(view.state, pos);
+	if (selection) view.dispatch(view.state.tr.setSelection(selection).setMeta('addToHistory', false));
 }
 
 /**

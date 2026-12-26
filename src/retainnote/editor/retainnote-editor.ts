@@ -25,7 +25,7 @@ import { undoBoundary } from '@blog/editor-kit/undo-boundary.ts';
 import { bindCollab, isBound, unbindCollab, type CollabBind } from './collab-binding';
 import type { languages as codeMirrorLanguages } from '@codemirror/language-data';
 import { linkPath } from '../files/article-files';
-import { blockFeelPlugins, buildBlockMenu, buildToolbarAsk, buildToolbarClear, buildToolbarCopy, buildToolbarTurn } from './block-menu';
+import { blockFeelPlugins, buildBlockMenu, selectMenuBlock, buildToolbarAsk, buildToolbarClear, buildToolbarCopy, buildToolbarTurn } from './block-menu';
 import { filesNamed } from '@blog/document/files-named.ts';
 import { headingSection } from './split-section';
 import type { FileClick } from '../files/file-open';
@@ -45,7 +45,7 @@ import { articleLinkPlugins, refreshPageLines, type ArticleLinkHost } from './ar
 import { blockToLink, linkTargets, replaceBlock } from './link-embeds';
 import { smartPastePlugins } from './smart-paste';
 import { BlockRangeSelection } from '@blog/editor-kit/blocks/block-range.ts';
-import { addInlineFormulaItem, buildBlockSlashMenu, buildCommandSlashMenu, type SlashMenuBuilder } from './block-slash-menu';
+import { addInlineFormulaItem, buildBlockSlashMenu, buildCommandSlashMenu, buildLineSlashMenu, type SlashMenuBuilder } from './block-slash-menu';
 import { citationPlugins, setCitationLibrary, type CitationHost } from './citations';
 import { officeCardPlugins } from './office-card-block';
 import type { BibEntry } from '@blog/markdown/references/bibtex.mjs';
@@ -673,7 +673,8 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 			// that folds, past its arrow (heading-fold.ts).
 			// On a touch screen, close to the block: the handle is larger there (touch.css), the margin as narrow.
 			blockHandle: { getOffset: ({ active }) => (active.$pos.parent.type.name === 'column' ? 2 : isTouchScreen() ? 4 : active.$pos.parent.type.name === 'doc' && active.node.type.name === 'heading' ? 28 : 16) },
-			buildBlockMenu: (builder, target) =>
+			buildBlockMenu: (builder, target) => {
+				crepe!.editor.action((ctx) => selectMenuBlock(ctx.get(editorViewCtx), target.pos));
 				buildBlockMenu(builder, target, {
 					page: () => host.files.page(),
 					saveAsFile: { can: canSaveAsFile, run: (view, pos) => void saveAsFile(view, pos) },
@@ -689,10 +690,12 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 						turn: (view, pos, markdown) => replaceBlock(view, pos, markdown, (text) => crepe!.editor.action((ctx) => ctx.get(parserCtx)(text))),
 						back: blockToLink,
 					},
-				}),
+				});
+			},
 			buildMenu: (builder) => {
 				buildBlockSlashMenu(builder as unknown as SlashMenuBuilder, host, blocks, { pick: (view) => host.insertTemplate(view) }, () => host.askAI());
 				buildCommandSlashMenu(builder as unknown as SlashMenuBuilder, commands, (command) => runCommand(command, 'slash'));
+				buildLineSlashMenu(builder as unknown as SlashMenuBuilder);
 				replaceSlashImageItem(builder, fileDrop.chooseImages);
 				addInlineFormulaItem(builder as unknown as Parameters<typeof addInlineFormulaItem>[0]);
 				addSearchWords(builder);

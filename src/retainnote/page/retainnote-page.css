@@ -356,14 +356,16 @@ html .milkdown .milkdown-table-block .selectedCell::after { background-color: va
 .crepe-host .milkdown .crepe-drop-cursor { background-color: rgb(var(--gray-dark)); opacity: 0.4; transition: none; }
 .crepe-host .milkdown .milkdown-block-handle .operation-item { width: 24px; height: 24px; padding: 2px; border-radius: var(--retainnote-radius-xs); }
 .crepe-host .milkdown .milkdown-block-handle .operation-item svg { width: 16px; height: 16px; }
-/* The slash menu, as Notion's: one list under its groups' names; each block a tile, its name, what it is for, and what
-   written in Markdown makes the same. Popped up as the other menus are. */
+/* The slash menu, as Notion's: one list under its groups' names, a line for each block: its icon, its name, what it is
+   for (in what room is left), and what written in Markdown makes the same. Popped up as the other menus are. */
 .crepe-host .milkdown .milkdown-slash-menu { border-radius: var(--retainnote-radius-lg); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-pop); }
 .crepe-host .milkdown .milkdown-slash-menu .menu-groups { scroll-behavior: auto; }
 .crepe-host .milkdown .milkdown-slash-menu .menu-groups .menu-group h6 { color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); letter-spacing: 0.01em; }
-.crepe-host .milkdown .milkdown-slash-menu .menu-groups .menu-group li { border-radius: var(--retainnote-radius-sm); }
+.crepe-host .milkdown .milkdown-slash-menu .menu-groups .menu-group li { min-height: var(--retainnote-menu-row); gap: var(--retainnote-sp-8); padding: var(--retainnote-sp-4) var(--retainnote-sp-8); border-radius: var(--retainnote-radius-sm); }
 .crepe-host .milkdown .milkdown-slash-menu .menu-groups .menu-group li.hover { background: var(--retainnote-selected); }
-.crepe-host .milkdown .milkdown-slash-menu .menu-item-icon { box-shadow: var(--retainnote-shadow-sm); }
+.crepe-host .milkdown .milkdown-slash-menu .menu-groups .menu-group li .menu-item-icon { width: 20px; height: 20px; border-radius: 0; background: none; box-shadow: none; }
+.crepe-host .milkdown .milkdown-slash-menu .menu-groups .menu-group li .menu-item-text { flex-direction: row; align-items: baseline; gap: var(--retainnote-sp-8); }
+.crepe-host .milkdown .milkdown-slash-menu .menu-groups .menu-group li .menu-item-label { flex: none; max-width: 100%; font-weight: 400; }
 .crepe-host .milkdown .milkdown-slash-menu .menu-item-label { color: rgb(var(--black)); font-size: var(--retainnote-fs-body); }
 .crepe-host .milkdown .milkdown-slash-menu .menu-item-description { color: rgb(var(--gray)); font-size: var(--retainnote-fs-footnote); }
 .crepe-host .milkdown .milkdown-slash-menu .menu-item-hint { color: rgb(var(--gray)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); }

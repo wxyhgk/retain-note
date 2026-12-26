@@ -173,3 +173,83 @@ test('the keys that turn a block: ⌥⌘0–8, the caret kept where it was', asy
 	await grip.click();
 	await expect(page.locator('.milkdown-block-menu [data-key="turn-h2"] .hint')).toHaveText(mac ? '⌥⌘2' : 'Ctrl+Shift+2');
 });
+
+test('颜色… in the block menu colours the whole block; ⇧⌘H gives the colour last used', async ({ page }) => {
+	await open(page, '第一段 **粗体** 字。\n\n第二段。\n\n```js\nlet a;\n```\n');
+	const colours = page.locator('.note-color-panel');
+	const menuOf = async (block: ReturnType<typeof editor>) => {
+		await block.hover();
+		await page.locator('.milkdown-block-handle[data-show="true"] .operation-item').last().click();
+		await expect(page.locator('.milkdown-block-menu')).toBeVisible();
+	};
+	const first = editor(page).locator('> p').first();
+	// The caret in the block or not, its menu is for all of it.
+	await first.click();
+	await menuOf(first);
+	await expect(page.locator('.pm-block-range').first()).toBeVisible();
+	await page.locator('.milkdown-block-menu').getByText('颜色…', { exact: true }).click();
+	await expect(colours).toBeVisible();
+	// The keys are in it: the arrows go from colour to colour, Esc closes it and the editor has them again.
+	await expect(colours.locator('.note-color-swatch').first()).toBeFocused();
+	await page.keyboard.press('ArrowRight');
+	await expect(colours.locator('.note-color-swatch').nth(1)).toBeFocused();
+	await page.keyboard.press('Escape');
+	await expect(colours).toHaveCount(0);
+	await expect(editor(page)).toBeFocused();
+	await menuOf(first);
+	await page.locator('.milkdown-block-menu').getByText('颜色…', { exact: true }).click();
+	await colours.locator('[data-color-mark="text_color"] [data-color="red"]').click();
+	await expect(colours).toHaveCount(0);
+	await expect(first.locator('[data-color="red"]').first()).toBeVisible();
+	expect(await first.evaluate((line) => [...line.querySelectorAll('[data-color="red"]')].map((part) => part.textContent).join(''))).toBe('第一段 粗体 字。');
+	// The same again, on words selected.
+	await editor(page).getByText('第二段。').click({ clickCount: 3 });
+	await page.keyboard.press('ControlOrMeta+Shift+h');
+	await expect(editor(page).locator('> p').nth(1).locator('[data-color="red"]')).toHaveText('第二段。');
+	await page.keyboard.press('ControlOrMeta+Shift+h');
+	await expect(editor(page).locator('> p').nth(1).locator('[data-color="red"]')).toHaveCount(0);
+	// Code has no colours to give.
+	await menuOf(editor(page).locator('.milkdown-code-block'));
+	await expect(page.locator('.milkdown-block-menu').getByText('颜色…', { exact: true })).toHaveCount(0);
+	await page.keyboard.press('Escape');
+	const text = await saved(page);
+	expect(text).toContain('data-color="red"');
+	expect(text.split('\n\n').slice(1).join('\n\n')).toBe('第二段。\n\n```js\nlet a;\n```');
+});
+
+test('/红色, /蓝色背景, /默认颜色, /创建副本: what the line itself is given', async ({ page }) => {
+	await open(page, '写字。\n\n下一段。\n');
+	const lines = editor(page).locator('> p');
+	const pick = async (typed: string, label: string) => {
+		await page.keyboard.type(`/${typed}`);
+		const item = page.locator('.milkdown-slash-menu[data-show="true"] li').filter({ hasText: label }).first();
+		await expect(item).toBeVisible();
+		await item.click();
+		await expect(page.locator('.milkdown-slash-menu[data-show="true"]')).toHaveCount(0);
+	};
+	await lines.first().click();
+	await page.keyboard.press('End');
+	// Each of the menu's on a line of its own height: the icon, the name, what it is for beside it.
+	await page.keyboard.type('/h1');
+	const row = page.locator('.milkdown-slash-menu[data-show="true"] li').first();
+	await expect(row).toBeVisible();
+	expect((await row.boundingBox())!.height).toBeLessThanOrEqual(32);
+	for (let i = 0; i < 3; i += 1) await page.keyboard.press('Backspace');
+	await pick('red', '红色');
+	await expect(lines.first().locator('span[data-color="red"]')).toHaveText('写字。');
+	await pick('蓝色背景', '蓝色背景');
+	await expect(lines.first().locator('mark[data-color="blue"]')).toHaveText('写字。');
+	await pick('默认颜色', '默认颜色');
+	await expect(lines.first().locator('[data-color]')).toHaveCount(0);
+	await expect(lines.first()).toHaveText('写字。');
+	await pick('duplicate', '创建副本');
+	await expect(lines).toHaveText(['写字。', '写字。', '下一段。']);
+	// An empty line: what is typed in it next.
+	await lines.last().click();
+	await page.keyboard.press('End');
+	await page.keyboard.press('Enter');
+	await pick('hongse', '红色');
+	await page.keyboard.type('红的');
+	await expect(lines.last().locator('span[data-color="red"]')).toHaveText('红的');
+	expect(await saved(page)).toContain('写字。\n\n写字。\n\n下一段。\n\n<span data-color="red"');
+});

@@ -64,14 +64,14 @@
 - **测试**：`tests/e2e/block-menu.spec.ts`、`tests/e2e/typing-cn.spec.ts`、`tests/e2e/ai-answer-copy.spec.ts`
 
 ### 下划线、高亮、上标、下标、按键
-- **怎么用**：⌘U 下划线、⇧⌘H 高亮、⇧⌘. 上标、⇧⌘, 下标，或点工具条；文件里写成 `<u>`、`<mark>`、`<sup>`、`<sub>`、`<kbd>`，打开时照样显示，没改的段落原样写回。按键画成小键帽。Obsidian 的 `==重点==` 也读成高亮，打完 `==重点==` 马上变高亮（刚变完按 ⌫ 变回去），存回去还是 `==重点==`。
+- **怎么用**：⌘U 下划线、⇧⌘H 高亮（选过颜色以后是再上一次刚用过的那种文字或背景颜色，已经是了就去掉，和 Notion 一样；重新打开页面后又是普通高亮）、⇧⌘. 上标、⇧⌘, 下标，或点工具条；文件里写成 `<u>`、`<mark>`、`<sup>`、`<sub>`、`<kbd>`，打开时照样显示，没改的段落原样写回。按键画成小键帽。Obsidian 的 `==重点==` 也读成高亮，打完 `==重点==` 马上变高亮（刚变完按 ⌫ 变回去），存回去还是 `==重点==`。
 - **代码**：`packages/editor-kit/inline-marks.ts`（`buildToolbarMarks`）、`packages/editor-kit/syntax.ts`、`packages/markdown/plugins/remark-inline-marks.mjs`（`pairEquals`）、`packages/editor-kit/typing/smart-input.ts`（`planInlineMarkdown` 的 `==`）
 - **测试**：`tests/e2e/inline-marks.spec.ts`、`tests/e2e/editor-touches.spec.ts`、`tests/e2e/ramet-editor.spec.ts`、`packages/markdown/test/inline-marks.test.ts`
 
 ### 文字颜色、背景颜色
-- **怎么用**：选中文字，工具条上「颜色」（高亮旁边）打开一个面板：文字颜色（默认和九种：灰、棕、橙、黄、绿、蓝、紫、粉、红）、背景颜色（无和同样九种），点一种就上色，再点「默认颜色」「无背景」去掉；清除格式也去掉。颜色跟着亮色、暗色主题变。文件里写成 `<span data-color="red" style="color: #d44c47">红字</span>`、`<mark data-color="blue" style="background: #e7f3f8">蓝底</mark>`：GitHub、Typora、Obsidian、博客不认名字也按 `style` 显示浅色主题的颜色。
-- **代码**：`packages/editor-kit/color-marks.ts`（`colorToolbarItem`、`setColor`）、`packages/editor-kit/inline-marks.ts`（`text_color`，高亮的 `color`）、`packages/markdown/plugins/note-colors.mjs`、`packages/ui/global.css`（`--note-<颜色>`、`--note-<颜色>-wash`）；照 Ramet 的 `color-marks.ts`
-- **测试**：`tests/e2e/ramet-editor.spec.ts`、`packages/markdown/test/inline-marks.test.ts`
+- **怎么用**：选中文字，工具条上「颜色」（高亮旁边）打开一个面板：文字颜色（默认和九种：灰、棕、橙、黄、绿、蓝、紫、粉、红）、背景颜色（无和同样九种），点一种就上色，再点「默认颜色」「无背景」去掉；清除格式也去掉。整块一起上色：块菜单的「颜色…」，面板里方向键挑、↩ 选、Esc 回到正文；或在这一行打 `/红`、`/red`、`/蓝色背景`、`/默认颜色`，空行里选了就是接着打的字的颜色。Markdown 里颜色写在字上，所以空块和整行的底色没有，代码、图片这些块没有这一项。颜色跟着亮色、暗色主题变。文件里写成 `<span data-color="red" style="color: #d44c47">红字</span>`、`<mark data-color="blue" style="background: #e7f3f8">蓝底</mark>`：GitHub、Typora、Obsidian、博客不认名字也按 `style` 显示浅色主题的颜色。
+- **代码**：`packages/editor-kit/color-marks.ts`（`colorToolbarItem`、`setColor`、`openBlockColors`、`colorLine`、`applyLastColor`）、`packages/editor-kit/inline-marks.ts`（`text_color`，高亮的 `color`）、`packages/markdown/plugins/note-colors.mjs`、`packages/ui/global.css`（`--note-<颜色>`、`--note-<颜色>-wash`）；照 Ramet 的 `color-marks.ts`
+- **测试**：`tests/e2e/ramet-editor.spec.ts`、`packages/markdown/test/inline-marks.test.ts`、`tests/e2e/editor-notion.spec.ts`
 
 ### 清除格式
 - **怎么用**：选中后点工具条最后的「清除格式」，去掉粗体、斜体、删除线、代码这些样式，链接留着。
@@ -91,13 +91,13 @@
 ## 斜杠菜单
 
 ### 打开斜杠菜单、按拼音和英文找
-- **怎么用**：行首打 `/`、`、` 或 `／` 打开菜单（句子中间空格或汉字后面打 `/` 也行）；接着打名字、英文（`/code`、`/h2`、`/todo`）、拼音全拼或首字母（`/daima`、`/dm`）筛选；↑↓ 选、↩ 插入，Esc 关掉；每一项写着它是做什么的、Markdown 里怎么写。在列表项里用也行。搜不到时菜单不消失，显示「没有找到「…」」（不能选），删字回到搜得到时列表回来；接着打空格、↩ 照常写字，菜单关掉。菜单开着时（包括「没有找到」）Esc 只关菜单，打的 `/…` 和光标都不动，不会变成整块选中。
+- **怎么用**：行首打 `/`、`、` 或 `／` 打开菜单（句子中间空格或汉字后面打 `/` 也行）；接着打名字、英文（`/code`、`/h2`、`/todo`）、拼音全拼或首字母（`/daima`、`/dm`）筛选；↑↓ 选、↩ 插入，Esc 关掉；每一项占一行：图标、名字、它是做什么的、Markdown 里怎么写。在列表项里用也行。搜不到时菜单不消失，显示「没有找到「…」」（不能选），删字回到搜得到时列表回来；接着打空格、↩ 照常写字，菜单关掉。菜单开着时（包括「没有找到」）Esc 只关菜单，打的 `/…` 和光标都不动，不会变成整块选中。
 - **代码**：`src/retainnote/editor/slash-search.ts`、`src/retainnote/editor/retainnote-editor.ts`（Crepe 的 BlockEdit 配置，`slashMenu.emptyText`）；菜单本身在 fork 里：`third_party/milkdown/packages/crepe/src/feature/block-edit/menu/`（`component.tsx`、`index.ts`）
-- **测试**：`tests/e2e/slash-menu.spec.ts`、`tests/e2e/slash-menu-empty.spec.ts`、`tests/slash-search.test.ts`、`tests/e2e/block-later.spec.ts`
+- **测试**：`tests/e2e/slash-menu.spec.ts`、`tests/e2e/slash-menu-empty.spec.ts`、`tests/e2e/editor-notion.spec.ts`、`tests/slash-search.test.ts`、`tests/e2e/block-later.spec.ts`
 
 ### 斜杠菜单里能插的块
-- **怎么用**：正文、标题 1–3、引用、分割线、无序 / 有序列表、待办、图片、代码、表格、公式、行内公式；「块」一组里有页面（新建子页面）、模板、提示块、折叠块、两栏、三栏、目录、链接到页面，以及插件的块（数据库、化学、计算、视频、书签、嵌入……见 [plugins.md](plugins.md)）。
-- **代码**：`src/retainnote/editor/block-slash-menu.ts`（`buildBlockSlashMenu`、`addInlineFormulaItem`、`buildCommandSlashMenu`）
+- **怎么用**：正文、标题 1–3、引用、分割线、无序 / 有序列表、待办、图片、代码、表格、公式、行内公式；「块」一组里有页面（新建子页面）、模板、提示块、折叠块、两栏、三栏、目录、链接到页面，以及插件的块（数据库、化学、计算、视频、书签、嵌入……见 [plugins.md](plugins.md)）。最后是对这一行做的：「创建副本」和各种颜色。
+- **代码**：`src/retainnote/editor/block-slash-menu.ts`（`buildBlockSlashMenu`、`buildLineSlashMenu`、`addInlineFormulaItem`、`buildCommandSlashMenu`）
 - **测试**：`tests/e2e/slash-menu.spec.ts`、`tests/e2e/blocks.spec.ts`、`tests/e2e/page-block.spec.ts`、`tests/e2e/templates.spec.ts`
 
 ## 块：手柄、菜单、选中、移动
@@ -108,9 +108,9 @@
 - **测试**：`tests/e2e/block-handle.spec.ts`、`tests/e2e/block-drop-more.spec.ts`、`tests/e2e/block-click.spec.ts`
 
 ### 块菜单
-- **怎么用**　点手柄或右键打开，能复制块（⌘C）、创建副本（⌘D）、上移、下移、移到…（另一页，见「把块移到另一页」）、删除、转换成……；标题有「折叠这一节」「只看这一节」「转成子页面」，表格有「行列互换」「列宽平均分」，代码块有「另存为文件」，单独一行的链接能转成视频或书签。菜单里写着每项的快捷键，键盘也能操作。
-- **代码**：`src/retainnote/editor/block-menu.ts`（`buildBlockMenu`）、`packages/editor-kit/blocks/block-actions.ts`（`blockActionItems`）
-- **测试**：`tests/e2e/block-menu.spec.ts`
+- **怎么用**　点手柄或右键打开，能复制块（⌘C）、创建副本（⌘D）、上移、下移、移到…（另一页，见「把块移到另一页」）、颜色…、删除、转换成……；标题有「折叠这一节」「只看这一节」「转成子页面」，表格有「行列互换」「列宽平均分」，代码块有「另存为文件」，单独一行的链接能转成视频或书签。菜单里写着每项的快捷键，键盘也能操作。打开时整块选中，光标本来就在这一块里也一样。
+- **代码**：`src/retainnote/editor/block-menu.ts`（`buildBlockMenu`、`selectMenuBlock`）、`packages/editor-kit/blocks/block-actions.ts`（`blockActionItems`）
+- **测试**：`tests/e2e/block-menu.spec.ts`、`tests/e2e/editor-notion.spec.ts`
 
 ### 复制块到剪贴板
 - **怎么用**　打开块菜单，点「复制块」或按 Ctrl+C（Mac 用 ⌘C）。多选时一起复制。复制嵌套列表项会带上它的子项，省略父项和同级的其他项。化学、代码、组件等块也能从菜单复制源码。粘贴到纯文本框得到 Markdown，粘贴回笔记时保留结构和附件来源。只需几个字时直接选中文字再复制。想在原处多放一份，用「创建副本」。
