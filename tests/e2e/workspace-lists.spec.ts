@@ -183,3 +183,68 @@ test('点页面在当前标签里打开，另要的才开新标签', async ({ pa
 	await expect(tabs.filter({ hasText: rows[2]! })).toHaveCount(1);
 	await expect(tabs).toHaveCount(4);
 });
+
+test('标签照 Notion 的尺寸、快捷键和拖放；刷新后还在', async ({ page }, info) => {
+	resetFixture();
+	rows.slice(0, 4).forEach((title, i) => writeArticle(rowId(i), `---\ntitle: ${title}\ndescription: ""\npubDate: 2026-12-26\ndraft: true\n---\n\n记录 ${i}\n`));
+	await page.setViewportSize({ width: 1500, height: 900 });
+	await page.goto('/retainnote?article=' + rowId(0));
+	const heading = page.locator('#article-title-input');
+	const items = page.locator('.page-strip .strip-item');
+	const tabs = page.locator('.page-strip .strip-page');
+	const inTree = (i: number) => page.locator(`#article-list .page-item[data-slug="${rowId(i)}"] .page-row`);
+	const width = (i: number) => items.nth(i).evaluate(node => Math.round(node.getBoundingClientRect().width));
+	await expect(heading).toHaveValue(rows[0]!);
+	for (const i of [1, 2, 3]) {
+		await inTree(i).click({ button: 'middle' });
+		await expect(heading).toHaveValue(rows[i]!);
+	}
+	await expect(tabs).toHaveText(rows.slice(0, 4));
+	expect(await width(0)).toBe(200);
+	expect(await page.locator('.bar-navigation').evaluate(node => node.getBoundingClientRect().height)).toBe(36);
+	await page.screenshot({ path: info.outputPath('tabs-light.png'), clip: { x: 0, y: 0, width: 1500, height: 160 } });
+
+	// The keys, from inside the text too.
+	await page.locator('#crepe-editor .ProseMirror').click();
+	await page.keyboard.press('Control+Tab');
+	await expect(heading).toHaveValue(rows[0]!);
+	await page.keyboard.press('Control+Shift+Tab');
+	await expect(heading).toHaveValue(rows[3]!);
+	await page.keyboard.press('ControlOrMeta+2');
+	await expect(heading).toHaveValue(rows[1]!);
+	await page.keyboard.press('ControlOrMeta+9');
+	await expect(heading).toHaveValue(rows[3]!);
+	await page.keyboard.press('ControlOrMeta+w');
+	await expect(heading).toHaveValue(rows[2]!);
+	await expect(tabs).toHaveCount(3);
+	await page.keyboard.press('ControlOrMeta+Shift+t');
+	await expect(heading).toHaveValue(rows[3]!);
+	await expect(tabs).toHaveCount(4);
+	await page.keyboard.press('ControlOrMeta+t');
+	await expect(page.locator('#quick-find-input')).toBeFocused();
+	await page.keyboard.press('Escape');
+
+	// Dropped on the right half of a tab: after it; and it is the one open.
+	const box = (await items.nth(2).boundingBox())!;
+	await tabs.nth(0).dragTo(tabs.nth(2), { targetPosition: { x: box.width - 50, y: 15 } });
+	await expect(tabs).toHaveText([rows[1]!, rows[2]!, rows[0]!, rows[3]!]);
+	await expect(heading).toHaveValue(rows[0]!);
+
+	// Pinned: 36px, its icon alone; what is on its left cannot be closed from the menu.
+	await tabs.nth(3).click({ button: 'right' });
+	await page.getByRole('menuitem', { name: '固定标签页', exact: true }).click();
+	await expect(tabs).toHaveText([rows[3]!, rows[1]!, rows[2]!, rows[0]!]);
+	await expect.poll(() => width(0)).toBe(36);
+	await tabs.nth(3).click({ button: 'right' });
+	await page.getByRole('menuitem', { name: '关闭左侧标签页' }).click();
+	await expect(tabs).toHaveText([rows[3]!, rows[0]!]);
+
+	await page.reload();
+	await expect(heading).toHaveValue(rows[0]!);
+	await expect(tabs).toHaveText([rows[3]!, rows[0]!]);
+	await expect.poll(() => width(0)).toBe(36);
+	await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+	await tabs.nth(1).hover();
+	await page.waitForTimeout(400);
+	await page.screenshot({ path: info.outputPath('tabs-dark.png'), clip: { x: 0, y: 0, width: 1500, height: 160 } });
+});
