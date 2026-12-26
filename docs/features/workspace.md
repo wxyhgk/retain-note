@@ -61,8 +61,8 @@
 - **测试**：`tests/e2e/articles.spec.ts`、`tests/e2e/page-tree.spec.ts`
 
 ### 回收站
-- **怎么用**：左上角工作区菜单 →「回收站」，列出删掉的页面和页面里的文件，可以「恢复」或「彻底删除」；保留 30 天。
-- **代码**：`src/retainnote/shell/dialogs/TrashDialog.tsx`、`src/retainnote/server/files/file-manager.mjs`
+- **怎么用**：左上角工作区菜单 →「回收站」，列出删掉的页面和页面里的文件，顶上的框按名字找（拼音也行），每行右边两个图标是「恢复」和「彻底删除」，彻底删除先在小框里问一句；保留 30 天。读不到时可以「重试」。
+- **代码**：`src/retainnote/shell/dialogs/TrashDialog.tsx`、`src/retainnote/shell/dialogs/Confirm.tsx`（问一句的小框）、`src/retainnote/server/files/file-manager.mjs`
 - **测试**：`tests/e2e/navigation.spec.ts`；`src/retainnote/server/files/file-manager.test.mjs`
 
 ### 转成子页面
