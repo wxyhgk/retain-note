@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { editor, resetFixture, savedMarkdown, saveStatus, slug, writeArticle } from './retainnote.ts';
+import { editor, resetFixture, savedMarkdown, saveStatus, slug, writeArticle, submenuItem } from './retainnote.ts';
 
 // How the writing looks and answers as Notion's: the space between blocks, code, empty blocks' words, the keys and menus
 // that turn and colour a block, the ＋. Sizes as measured on a page Notion publishes (docs/features/editor.md).
@@ -174,12 +174,12 @@ test('the keys that turn a block: ⌥⌘0–8, the caret kept where it was', asy
 	await editor(page).locator('h1').hover();
 	const grip = page.locator('.milkdown-block-handle .operation-item').last();
 	await grip.click();
-	await expect(page.locator('.milkdown-block-menu [data-key="turn-h2"] .hint')).toHaveText(mac ? '⌥⌘2' : 'Ctrl+Shift+2');
+	await expect((await submenuItem(page, 'turn-into', 'turn-h2')).locator('.hint')).toHaveText(mac ? '⌥⌘2' : 'Ctrl+Shift+2');
 });
 
-test('颜色… in the block menu colours the whole block; ⇧⌘H gives the colour last used', async ({ page }) => {
+test('颜色 in the block menu colours the whole block; ⇧⌘H gives the colour last used', async ({ page }) => {
 	await open(page, '第一段 **粗体** 字。\n\n第二段。\n\n```js\nlet a;\n```\n');
-	const colours = page.locator('.note-color-panel');
+	const colours = page.locator('.block-submenu');
 	const menuOf = async (block: ReturnType<typeof editor>) => {
 		await block.hover();
 		await page.locator('.milkdown-block-handle[data-show="true"] .operation-item').last().click();
@@ -190,18 +190,13 @@ test('颜色… in the block menu colours the whole block; ⇧⌘H gives the col
 	await first.click();
 	await menuOf(first);
 	await expect(page.locator('.pm-block-range').first()).toBeVisible();
-	await page.locator('.milkdown-block-menu').getByText('颜色…', { exact: true }).click();
-	await expect(colours).toBeVisible();
-	// The keys are in it: the arrows go from colour to colour, Esc closes it and the editor has them again.
-	await expect(colours.locator('.note-color-swatch').first()).toBeFocused();
-	await page.keyboard.press('ArrowRight');
-	await expect(colours.locator('.note-color-swatch').nth(1)).toBeFocused();
+	await submenuItem(page, 'color', 'text_color-red');
+	// Esc closes the menu when the keys are in it, not in the list; the editor has them again.
 	await page.keyboard.press('Escape');
 	await expect(colours).toHaveCount(0);
 	await expect(editor(page)).toBeFocused();
 	await menuOf(first);
-	await page.locator('.milkdown-block-menu').getByText('颜色…', { exact: true }).click();
-	await colours.locator('[data-color-mark="text_color"] [data-color="red"]').click();
+	await (await submenuItem(page, 'color', 'text_color-red')).click();
 	await expect(colours).toHaveCount(0);
 	await expect(first.locator('[data-color="red"]').first()).toBeVisible();
 	expect(await first.evaluate((line) => [...line.querySelectorAll('[data-color="red"]')].map((part) => part.textContent).join(''))).toBe('第一段 粗体 字。');
@@ -213,7 +208,7 @@ test('颜色… in the block menu colours the whole block; ⇧⌘H gives the col
 	await expect(editor(page).locator('> p').nth(1).locator('[data-color="red"]')).toHaveCount(0);
 	// Code has no colours to give.
 	await menuOf(editor(page).locator('.milkdown-code-block'));
-	await expect(page.locator('.milkdown-block-menu').getByText('颜色…', { exact: true })).toHaveCount(0);
+	await expect(page.locator('.milkdown-block-menu [data-key="color"]')).toHaveCount(0);
 	await page.keyboard.press('Escape');
 	const text = await saved(page);
 	expect(text).toContain('data-color="red"');
@@ -227,9 +222,8 @@ test('a whole block coloured: spans round its words in the file, and the file as
 	const colour = async (block: ReturnType<typeof editor>, mark: 'text_color' | 'highlight', name: string) => {
 		await block.hover();
 		await page.locator('.milkdown-block-handle[data-show="true"] .operation-item').last().click();
-		await page.locator('.milkdown-block-menu').getByText('颜色…', { exact: true }).click();
-		await page.locator(`.note-color-panel [data-color-mark="${mark}"] [data-color="${name}"]`).click();
-		await expect(page.locator('.note-color-panel')).toHaveCount(0);
+		await (await submenuItem(page, 'color', `${mark}-${name}`)).click();
+		await expect(page.locator('.milkdown-block-menu')).toBeHidden();
 	};
 	for (const block of Object.values(blocks)) await colour(block, 'text_color', 'red');
 	await colour(blocks.段落, 'highlight', 'yellow');
@@ -321,4 +315,18 @@ test('the ＋: under the block, over it with ⌥, in an empty line that line its
 	await add(editor(page).getByText('一', { exact: true }), ['Alt']);
 	await expect(lines).toHaveText(['甲。', '乙的上面。', '乙。', '', '一', '二', '丙。']);
 	await expect(editor(page).locator('ul')).toHaveCount(1);
+});
+
+test('the toolbar over selected words: its buttons in Notion’s order, all of them there', async ({ page }) => {
+	await open(page, '一二三四。\n');
+	await editor(page).locator('> p').first().selectText();
+	const toolbar = page.locator('.milkdown-toolbar[data-show="true"]');
+	await expect(toolbar).toBeVisible();
+	const keys = await toolbar.locator('[data-toolbar-item]').evaluateAll((buttons) => buttons.map((button) => (button as HTMLElement).dataset.toolbarItem));
+	expect(keys).toEqual(['turn-into', 'bold', 'italic', 'underline', 'strikethrough', 'code', 'latex', 'link', 'highlight', 'color', 'annotate', 'superscript', 'subscript', 'keyboard', 'copy', 'clear-format', 'ask-ai']);
+	// The panels still find their buttons.
+	await toolbar.locator('[data-toolbar-item="color"]').click();
+	await expect(page.locator('.note-color-panel')).toBeVisible();
+	await page.locator('.note-color-panel [data-color-mark="text_color"] [data-color="blue"]').click();
+	await expect(editor(page).locator('[data-color="blue"]')).toHaveText('一二三四。');
 });

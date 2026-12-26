@@ -5,6 +5,8 @@ import { Plugin, PluginKey } from '@milkdown/prose/state';
 import { Decoration, DecorationSet, type EditorView } from '@milkdown/prose/view';
 import { $prose } from '@milkdown/utils';
 import { t } from '@blog/i18n/index.mjs';
+import { wrap } from '../icons/blocks.ts';
+import { markup } from '../icons/draw.ts';
 import { changedRange } from '@blog/editor-kit/changed-range.ts';
 import { parseFenceMeta, withFenceFlag } from '@blog/markdown/code-files/highlight.mjs';
 
@@ -85,10 +87,6 @@ export const codeWrapPlugin = $prose(
 		}),
 );
 
-/** lucide's (ISC) text-wrap. */
-const WRAP_ICON =
-	'<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 16-3 3 3 3"/><path d="M3 12h14.5a1 1 0 0 1 0 7H13"/><path d="M3 19h6"/><path d="M3 5h18"/></svg>';
-
 /** Where the code block `block` (its view's DOM) is in the article, or null. */
 function positionOf(view: EditorView, block: Element): number | null {
 	try {
@@ -151,7 +149,7 @@ export function codeWrapToggle(): Extension {
 			button.type = 'button';
 			button.className = 'wrap-button';
 			button.title = t('长行自动换行');
-			button.innerHTML = `${WRAP_ICON}<span>${t('换行')}</span>`;
+			button.innerHTML = `${markup(wrap, { size: 14 })}<span>${t('换行')}</span>`;
 			// The click does not take the caret out of the code, nor the focus from where it is.
 			button.addEventListener('mousedown', (event) => event.preventDefault());
 			button.addEventListener('click', press);

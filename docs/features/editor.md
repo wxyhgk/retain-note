@@ -59,9 +59,9 @@
 ## 选中文字的工具条和行内样式
 
 ### 选中文字的工具条
-- **怎么用**：选中一段字，上面弹出一横条（像 Notion）：「AI 改写」、这一块现在是什么（「正文 ⌄」，点开换类型）、粗体、斜体、删除线（⌘⇧S）、下划线、高亮、颜色、上标、下标、按键、行内代码、公式、链接、手绘标注、复制（和 ⌘C 一样，点了变「已复制」一会儿）、清除格式。用鼠标拖着选时等松手才出来。
-- **代码**：`src/retainnote/editor/retainnote-editor.ts`（Crepe 的 Toolbar 配置）、`src/retainnote/editor/block-menu.ts`（`buildToolbarTurn`、`buildToolbarCopy`、`buildToolbarClear`、`buildToolbarAsk`）
-- **测试**：`tests/e2e/block-menu.spec.ts`、`tests/e2e/typing-cn.spec.ts`、`tests/e2e/ai-answer-copy.spec.ts`
+- **怎么用**：选中一段字，上面弹出一横条（像 Notion）：「AI 改写」、这一块现在是什么（「正文 ⌄」，点开就是能换成的类型）；粗体、斜体、下划线、删除线（⌘⇧S）、行内代码、公式、链接；高亮、颜色、手绘标注；上标、下标、按键；复制（和 ⌘C 一样，点了变「已复制」一会儿）、清除格式。用鼠标拖着选时等松手才出来。
+- **代码**：`src/retainnote/editor/retainnote-editor.ts`（Crepe 的 Toolbar 配置）、`src/retainnote/editor/toolbar-order.ts`（按钮的顺序和图标）、`src/retainnote/editor/block-menu.ts`（`buildToolbarTurn`、`buildToolbarCopy`、`buildToolbarClear`、`buildToolbarAsk`）
+- **测试**：`tests/e2e/block-menu.spec.ts`、`tests/e2e/editor-notion.spec.ts`、`tests/e2e/typing-cn.spec.ts`、`tests/e2e/ai-answer-copy.spec.ts`
 
 ### 下划线、高亮、上标、下标、按键
 - **怎么用**：⌘U 下划线、⇧⌘H 高亮（选过颜色以后是再上一次刚用过的那种文字或背景颜色，已经是了就去掉，和 Notion 一样；重新打开页面后又是普通高亮）、⇧⌘. 上标、⇧⌘, 下标，或点工具条；文件里写成 `<u>`、`<mark>`、`<sup>`、`<sub>`、`<kbd>`，打开时照样显示，没改的段落原样写回。按键画成小键帽。Obsidian 的 `==重点==` 也读成高亮，打完 `==重点==` 马上变高亮（刚变完按 ⌫ 变回去），存回去还是 `==重点==`。
@@ -69,8 +69,8 @@
 - **测试**：`tests/e2e/inline-marks.spec.ts`、`tests/e2e/editor-touches.spec.ts`、`tests/e2e/ramet-editor.spec.ts`、`packages/markdown/test/inline-marks.test.ts`
 
 ### 文字颜色、背景颜色
-- **怎么用**：选中文字，工具条上「颜色」（高亮旁边）打开一个面板：文字颜色（默认和九种：灰、棕、橙、黄、绿、蓝、紫、粉、红）、背景颜色（无和同样九种），点一种就上色，再点「默认颜色」「无背景」去掉；清除格式也去掉。整块一起上色：块菜单的「颜色…」，面板里方向键挑、↩ 选、Esc 回到正文；或在这一行打 `/红`、`/red`、`/蓝色背景`、`/默认颜色`，空行里选了就是接着打的字的颜色。Markdown 里颜色写在字上，所以空块和整行的底色没有，代码、图片这些块没有这一项。颜色跟着亮色、暗色主题变（照 Notion 的色值，它比原来更淡的几种字色保留原来的，好读）。整块上色也是给块里的每段字包上下面这样的标签，别的字不动，去掉颜色后文件和原来一样。文件里写成 `<span data-color="red" style="color: #d44c47">红字</span>`、`<mark data-color="blue" style="background: #e7f3f8">蓝底</mark>`：GitHub、Typora、Obsidian、博客不认名字也按 `style` 显示浅色主题的颜色。
-- **代码**：`packages/editor-kit/color-marks.ts`（`colorToolbarItem`、`setColor`、`openBlockColors`、`colorLine`、`applyLastColor`）、`packages/editor-kit/inline-marks.ts`（`text_color`，高亮的 `color`）、`packages/markdown/plugins/note-colors.mjs`、`packages/ui/global.css`（`--note-<颜色>`、`--note-<颜色>-wash`）；照 Ramet 的 `color-marks.ts`
+- **怎么用**：选中文字，工具条上「颜色」（高亮旁边）打开一个面板：文字颜色（默认和九种：灰、棕、橙、黄、绿、蓝、紫、粉、红）、背景颜色（无和同样九种），点一种就上色，再点「默认颜色」「无背景」去掉；清除格式也去掉。整块一起上色：块菜单的「颜色 ›」，旁边展开同样的颜色；或在这一行打 `/红`、`/red`、`/蓝色背景`、`/默认颜色`，空行里选了就是接着打的字的颜色。Markdown 里颜色写在字上，所以空块和整行的底色没有，代码、图片这些块没有这一项。颜色跟着亮色、暗色主题变（照 Notion 的色值，它比原来更淡的几种字色保留原来的，好读）。整块上色也是给块里的每段字包上下面这样的标签，别的字不动，去掉颜色后文件和原来一样。文件里写成 `<span data-color="red" style="color: #d44c47">红字</span>`、`<mark data-color="blue" style="background: #e7f3f8">蓝底</mark>`：GitHub、Typora、Obsidian、博客不认名字也按 `style` 显示浅色主题的颜色。
+- **代码**：`packages/editor-kit/color-marks.ts`（`colorToolbarItem`、`setColor`、`colorLine`、`applyLastColor`）、`packages/editor-kit/inline-marks.ts`（`text_color`，高亮的 `color`）、`packages/markdown/plugins/note-colors.mjs`、`packages/ui/global.css`（`--note-<颜色>`、`--note-<颜色>-wash`）；照 Ramet 的 `color-marks.ts`
 - **测试**：`tests/e2e/ramet-editor.spec.ts`、`packages/markdown/test/inline-marks.test.ts`、`tests/e2e/editor-notion.spec.ts`
 
 ### 清除格式
@@ -96,8 +96,8 @@
 - **测试**：`tests/e2e/slash-menu.spec.ts`、`tests/e2e/slash-menu-empty.spec.ts`、`tests/e2e/editor-notion.spec.ts`、`tests/slash-search.test.ts`、`tests/e2e/block-later.spec.ts`
 
 ### 斜杠菜单里能插的块
-- **怎么用**：正文、标题 1–3、引用、分割线、无序 / 有序列表、待办、图片、代码、表格、公式、行内公式；「块」一组里有页面（新建子页面）、模板、提示块、折叠块、两栏、三栏、目录、链接到页面，以及插件的块（数据库、化学、计算、视频、书签、嵌入……见 [plugins.md](plugins.md)）。最后是对这一行做的：「创建副本」和各种颜色。
-- **代码**：`src/retainnote/editor/block-slash-menu.ts`（`buildBlockSlashMenu`、`buildLineSlashMenu`、`addInlineFormulaItem`、`buildCommandSlashMenu`）
+- **怎么用**：按 Notion 的顺序分组。基本：正文、标题 1–3、无序 / 有序列表、待办、折叠块、页面（新建子页面）、提示块、引用、表格、分割线、链接到页面；AI 写作；媒体：图片、文件（从电脑选任何文件，放进这篇的文件夹）、视频、网页书签、代码、嵌入；数据库；高级：目录、公式、两栏、三栏、模板，以及没有自己分组的插件块；行内公式。后面是插件自己的分组（化学……见 [plugins.md](plugins.md)）和插件命令，最后是对这一行做的：「创建副本」和各种颜色。
+- **代码**：`src/retainnote/editor/block-slash-menu.ts`（`buildBlockSlashMenu`、`buildLineSlashMenu`、`addInlineFormulaItem`、`buildCommandSlashMenu`、`arrangeSlashMenu`）
 - **测试**：`tests/e2e/slash-menu.spec.ts`、`tests/e2e/blocks.spec.ts`、`tests/e2e/page-block.spec.ts`、`tests/e2e/templates.spec.ts`
 
 ## 块：手柄、菜单、选中、移动
@@ -108,9 +108,14 @@
 - **测试**：`tests/e2e/block-handle.spec.ts`、`tests/e2e/editor-notion.spec.ts`、`tests/e2e/block-drop-more.spec.ts`、`tests/e2e/block-click.spec.ts`
 
 ### 块菜单
-- **怎么用**　点手柄或右键打开，能复制块（⌘C）、创建副本（⌘D）、上移、下移、移到…（另一页，见「把块移到另一页」）、颜色…、删除、转换成……；标题有「折叠这一节」「只看这一节」「转成子页面」，表格有「行列互换」「列宽平均分」，代码块有「另存为文件」，单独一行的链接能转成视频或书签。菜单里写着每项的快捷键，键盘也能操作。打开时整块选中，光标本来就在这一块里也一样。
-- **代码**：`src/retainnote/editor/block-menu.ts`（`buildBlockMenu`、`selectMenuBlock`）、`packages/editor-kit/blocks/block-actions.ts`（`blockActionItems`）
+- **怎么用**　点手柄，或在块上点右键（见「在块上点右键」）。最上面写着这一块是什么（选了几块就写几个块），然后是「转换成 ›」「颜色 ›」：鼠标移上去、点一下，或按 → / ↩，在旁边展开，← 或 Esc 收起来。再往下是这种块自己的：标题有「折叠这一节」「只看这一节」「转成子页面」，表格有「行列互换」「列宽平均分」，图片有「换一张图」「写图注」「看大图」「下载图片」「恢复原来的宽度」「识别…」，代码块有「运行」「另存为文件」；都有的：复制块（⌘C）、创建副本（⌘D）、移到…（另一页，见「把块移到另一页」）、上移、下移、删除；最后是「AI 改写…」。「转换成」只列这一块真的能变成的，单独一行的链接能转成视频或书签。每项有图标，写着快捷键，键盘也能操作。打开时整块选中，光标本来就在这一块里也一样。
+- **代码**：`src/retainnote/editor/block-menu.ts`（`buildBlockMenu`、`selectMenuBlock`）、`src/retainnote/editor/block-submenus.ts`（旁边展开的两张单子）、`packages/editor-kit/blocks/block-actions.ts`（`blockActionItems`）
 - **测试**：`tests/e2e/block-menu.spec.ts`、`tests/e2e/editor-notion.spec.ts`
+
+### 在块上点右键
+- **怎么用**：在一块上点右键，指针旁边打开它的块菜单，和点手柄一样；选中了几块时是这几块的。光标在哪一块，按 ⇧F10 打开那一块的。这些地方还是系统自己的菜单（拷贝、查询这类）：选中的文字、网址链接、图片、图注这类输入框；指向别的页面的链接是「打开、在旁边打开」那张菜单，数据库、分子画面照它们自己的。别处要系统菜单（比如改拼写），按住 ⇧ 再点右键。触屏上长按照旧是选字。
+- **代码**：`src/retainnote/editor/block-context-menu.ts`、`packages/editor-kit/blocks/block-range-drag.ts`（选中几块时的右键）
+- **测试**：`tests/e2e/block-context-menu.spec.ts`、`tests/e2e/block-copy-menu.spec.ts`
 
 ### 复制块到剪贴板
 - **怎么用**　打开块菜单，点「复制块」或按 Ctrl+C（Mac 用 ⌘C）。多选时一起复制。复制嵌套列表项会带上它的子项，省略父项和同级的其他项。化学、代码、组件等块也能从菜单复制源码。粘贴到纯文本框得到 Markdown，粘贴回笔记时保留结构和附件来源。只需几个字时直接选中文字再复制。想在原处多放一份，用「创建副本」。
@@ -280,9 +285,9 @@
 - **测试**：`tests/e2e/table-lines.spec.ts`
 
 ### 行、列的把手和整张表的操作
-- **怎么用**：鼠标放到格子上，行左边、列上边各有小把手：上方 / 下方插入行、左侧 / 右侧插入列、左中右对齐、删除；两行两列之间的「+」也能插。整张表的块菜单有「行列互换」，拖过列宽的表还有「列宽平均分」。
-- **代码**：`third_party/milkdown`（Crepe 的 Table，按钮文字在 `src/retainnote/editor/retainnote-editor.ts`）、`packages/editor-kit/blocks/table-actions.ts`
-- **测试**：`tests/e2e/table-lines.spec.ts`
+- **怎么用**：鼠标放到格子上，行左边、列上边各有小把手，点一下选中这一行 / 列并打开一张带字的菜单：上方 / 下方插入行、左侧 / 右侧插入列、左中右对齐、删除；按住拖动换位置；两行两列之间的「+」也能插。整张表的块菜单有「行列互换」，拖过列宽的表还有「列宽平均分」。
+- **代码**：`third_party/milkdown`（Crepe 的 Table）、`src/retainnote/editor/note-crepe.ts`（按钮的文字和图标）、`src/retainnote/editor/table-menus.ts`（菜单留在窗口里）、`packages/editor-kit/blocks/table-actions.ts`
+- **测试**：`tests/e2e/table-lines.spec.ts`、`tests/e2e/links-tables.spec.ts`
 
 ### 从表格边上加行、加列
 - **怎么用**：表格底边、右边各有一条细的「+」条（鼠标在表格上时淡淡地出现，触屏上一直在、手指够得着）。点一下加一行 / 一列；按住往外拖加好几行 / 列，拖的时候虚线格子画出要加的、指针旁写着「5 行 × 3 列」，松手才改，一步撤销；往回拖收掉末尾的空行 / 空列，有字的不收（表头、第一行、第一列总留着）。新列和旁边那列一样对齐；加到每列不到 120px 时表格改成定宽（写进 `<!-- colwidths -->`），伸出正文横着滑，并滑到新加的列。
@@ -334,7 +339,7 @@
 - **测试**：`tests/e2e/editor-files.spec.ts`、`tests/e2e/editor-touches.spec.ts`
 
 ### 图片的工具：对齐、图注、宽度、换图、看大图
-- **怎么用**：单独一行的图片是一张图：鼠标移上去右上角有靠左、居中、靠右、写图注、换一张、看大图（Esc 关）、删除；两边竖条拖着改宽度，写成 `{width=60% align=left}`；有图注的按「图 1、图 2」编号；SVG 也能显示。没碰过的图原样保存。
+- **怎么用**：单独一行的图片是一张图：鼠标移上去右上角有靠左、居中、靠右、写图注、看大图（Esc 关）、下载，⋯ 打开块菜单（换一张图、恢复原来的宽度、复制、删除……）；手机上只留对齐和 ⋯；两边竖条拖着改宽度，写成 `{width=60% align=left}`；有图注的按「图 1、图 2」编号；SVG 也能显示。没碰过的图原样保存。
 - **代码**：`src/retainnote/editor/figure-block.ts`（`figurePlugins`）
 - **测试**：`tests/e2e/figures.spec.ts`、`tests/e2e/figure-tools.spec.ts`、`tests/e2e/files.spec.ts`
 
@@ -371,8 +376,8 @@
 - **测试**：`tests/e2e/page-block.spec.ts`、`tests/e2e/blocks.spec.ts`
 
 ### 点链接、链接的小卡片
-- **怎么用**：点一下链接就打开：网址在浏览器里，文章链接在这里，链到标题的滚到那个标题并闪一下。鼠标停在链接上，下面出现它的地址，旁边有复制、「编辑」（改地址）。
-- **代码**：`src/retainnote/editor/article-links.ts`、`src/retainnote/editor/retainnote-editor.ts`（Crepe 的 LinkTooltip 配置）
+- **怎么用**：点一下链接就打开：网址在浏览器里，文章链接在这里，链到标题的滚到那个标题并闪一下。鼠标停在链接上，下面出现它的地址，点地址也是打开；旁边有复制、「编辑」（改地址）、取消链接（只去掉链接，字留着）。
+- **代码**：`src/retainnote/editor/article-links.ts`、`src/retainnote/editor/retainnote-editor.ts`（Crepe 的 LinkTooltip 配置）、`src/retainnote/editor/link-card.ts`
 - **测试**：`tests/e2e/links-tables.spec.ts`、`tests/e2e/link-glance.spec.ts`
 
 ### 页面链接的预览

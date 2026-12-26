@@ -25,6 +25,9 @@ import { undoBoundary } from '@blog/editor-kit/undo-boundary.ts';
 import { bindCollab, isBound, unbindCollab, type CollabBind } from './collab-binding';
 import type { languages as codeMirrorLanguages } from '@codemirror/language-data';
 import { linkPath } from '../files/article-files';
+import { blockMenuAPI } from '@milkdown/crepe/feature/block-edit';
+import { blockContextMenu } from './block-context-menu.ts';
+import { blockSubmenus } from './block-submenus.ts';
 import { blockFeelPlugins, buildBlockMenu, selectMenuBlock, buildToolbarAsk, buildToolbarClear, buildToolbarCopy, buildToolbarTurn } from './block-menu';
 import { filesNamed } from '@blog/document/files-named.ts';
 import { headingSection } from './split-section';
@@ -42,11 +45,11 @@ import { filesInSlice, pasteFilesPlugin, type PasteFilesHost } from './paste-fil
 import { holdBlocks, movedBlocksPlugins, pageBlockDropPlugins, putBack, takeOut, type HeldBlocks, type PageBlockDrop } from './move-blocks';
 import { addButtonPlugins } from './add-button';
 import { isTouchScreen, touchHandlePlugins } from './touch-handles';
-import { articleLinkPlugins, refreshPageLines, type ArticleLinkHost } from './article-links';
+import { articleLinkPlugins, openArticleLink, refreshPageLines, type ArticleLinkHost } from './article-links';
 import { blockToLink, linkTargets, replaceBlock } from './link-embeds';
 import { smartPastePlugins } from './smart-paste';
 import { BlockRangeSelection } from '@blog/editor-kit/blocks/block-range.ts';
-import { addInlineFormulaItem, buildBlockSlashMenu, buildCommandSlashMenu, buildLineSlashMenu, type SlashMenuBuilder } from './block-slash-menu';
+import { addInlineFormulaItem, arrangeSlashMenu, buildBlockSlashMenu, buildCommandSlashMenu, buildLineSlashMenu, type SlashMenuBuilder } from './block-slash-menu';
 import { citationPlugins, setCitationLibrary, type CitationHost } from './citations';
 import { officeCardPlugins } from './office-card-block';
 import type { BibEntry } from '@blog/markdown/references/bibtex.mjs';
@@ -669,16 +672,19 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 		// Crepe's own config, plus the block menu only the Milkdown fork has.
 		const saveAsFile = saveCodeBlockAsFile(host.files);
 		const filePreview = codeFilePreview(host.codeFile);
+		const submenus = blockSubmenus();
 		const blockEdit: ForkBlockEditFeatureConfig = {
 			// A block in a column has its handle close by, in the gap between the columns; others, in the margin; a heading
 			// that folds, past its arrow (heading-fold.ts).
 			// On a touch screen, close to the block: the handle is larger there (touch.css), the margin as narrow.
 			blockHandle: { getOffset: ({ active }) => (active.$pos.parent.type.name === 'column' ? 2 : isTouchScreen() ? 4 : active.$pos.parent.type.name === 'doc' && active.node.type.name === 'heading' ? 28 : 16) },
 			buildBlockMenu: (builder, target) => {
-				crepe!.editor.action((ctx) => selectMenuBlock(ctx.get(editorViewCtx), target.pos));
-				buildBlockMenu(builder, target, {
+				const view = crepe!.editor.action((ctx) => ctx.get(editorViewCtx));
+				selectMenuBlock(view, target.pos);
+				buildBlockMenu(builder, { ...target, view }, {
 					page: () => host.files.page(),
 					saveAsFile: { can: canSaveAsFile, run: (view, pos) => void saveAsFile(view, pos) },
+					submenus,
 					ask: () => host.askAI(),
 					split: (view, pos) => void splitToPage(view, pos),
 					...(host.moveBlocks ? { moveTo: () => host.moveBlocks!.choose() } : {}),
@@ -700,11 +706,12 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 				replaceSlashImageItem(builder, fileDrop.chooseImages);
 				addInlineFormulaItem(builder as unknown as Parameters<typeof addInlineFormulaItem>[0]);
 				addSearchWords(builder);
+				arrangeSlashMenu(builder as unknown as Parameters<typeof arrangeSlashMenu>[0], fileDrop.chooseFiles);
 			},
 		};
 		crepe = createNoteCrepe({
 			root, opening, scroller,
-			images: { fileUrl: host.fileUrl, upload: files => host.files.upload(files), ...(host.pictureSizes ? { pictureSizes: host.pictureSizes } : {}) },
+			images: { fileUrl: host.fileUrl, upload: files => host.files.upload(files), menu: (pos, anchor) => crepe!.editor.action((ctx) => ctx.get(blockMenuAPI.key).toggle(pos, anchor, 'below')), ...(host.pictureSizes ? { pictureSizes: host.pictureSizes } : {}) },
 			renderPreview: (language: string, content: string, apply: (value: HTMLElement) => void, meta = '') => {
 				const preview = () => {
 					// A plugin's code block (a widget's frame) previews as its plugin says; one changed by what its
@@ -731,6 +738,7 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 					buildToolbarAsk(builder, () => host.askAI());
 				},
 				onCopyLink: () => showToast(t('已复制链接')),
+				openLink: (href, event) => openArticleLink(host, href, event),
 				onUpload: async file => linkPath((await host.files.upload([file]))[0]),
 				blocks(crepe) {
 					for (const block of blocks) if (block.milkdown) crepe.editor.use(block.milkdown as never);
@@ -752,6 +760,9 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 					// A block's handle with a finger: tapped, its menu; held, the block dragged (touch-handles.ts).
 					crepe.editor.use(touchHandlePlugins);
 					crepe.editor.use(addButtonPlugins);
+					// The block menu's lists beside 转换成 and 颜色 (block-submenus.ts), and the menu under a right click (block-context-menu.ts).
+					crepe.editor.use(submenus.plugin);
+					crepe.editor.use(blockContextMenu);
 					// ```database: the pages under this one as a table or a board (database/).
 					crepe.editor.use(databasePlugins);
 					// ⌘F in the article: the places found marked (find-in-article.ts).
