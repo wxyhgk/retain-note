@@ -55,6 +55,9 @@
 .db .db-tab svg { width: 16px; height: 16px; }
 .db .db-tab:hover { background: var(--retainnote-hover); }
 .db .db-tab.is-active { background: var(--retainnote-hover); color: rgb(var(--black)); }
+.db .db-tab.is-drop-before { box-shadow: -3px 0 0 -1px var(--retainnote-select-edge); }
+.db .db-tab.is-drop-after { box-shadow: 3px 0 0 -1px var(--retainnote-select-edge); }
+.db .db-tab:focus-visible { outline: 2px solid var(--retainnote-focus); outline-offset: -2px; }
 .db .db-tab[data-state='open'] { background: var(--retainnote-selected); }
 .db .db-tools { display: flex; align-items: center; gap: 2px; }
 :is(.db, .db-pop) .db-icon-button { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: var(--retainnote-radius-md); color: rgb(var(--gray)); transition: background var(--retainnote-dur-fast); }

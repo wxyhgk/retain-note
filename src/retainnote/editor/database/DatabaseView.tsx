@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { Check, ChevronDown, Copy, Maximize2, Plus, Search, Sparkles, Table2, Trash2, X } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
@@ -794,9 +794,11 @@ const LayoutIcon = ({ type }: { type: ViewType }) => {
 	return <Icon aria-hidden />;
 };
 
+const VIEW_DRAG = 'text/x-retainnote-view';
+
 /**
- * The views, as Notion's tabs over a database: one clicked is shown; the one shown clicked has its menu (its name typed
- * at the top, 布局, 复制, 删除); + adds one (a table, a board or a gallery, all rows, all columns).
+ * The views, as Notion's tabs over a database: one clicked is shown; the one shown clicked (or any,
+ * with the other button) has its menu (its name typed at the top, 布局, 复制, 删除); one dragged, put elsewhere; + adds one (a table, a board or a gallery, all rows, all columns).
  */
 function ViewTabs({ config, change, store, choose }: { config: DatabaseConfig; change(next: DatabaseConfig): void; store(next: DatabaseConfig): void; choose(id: string): void }) {
 	const [menu, setMenu] = useState(false);
@@ -806,6 +808,21 @@ function ViewTabs({ config, change, store, choose }: { config: DatabaseConfig; c
 		const named = withIds(next);
 		store(showView({ ...config, views: named }, 0));
 		choose(named[shown]!.id);
+	};
+	/** The tab another is dragged over, and which side of it. */
+	const [drop, setDrop] = useState<{ at: number; after: boolean } | null>(null);
+	const sideOf = (event: DragEvent) => {
+		const box = event.currentTarget.getBoundingClientRect();
+		return event.clientX > box.left + box.width / 2;
+	};
+	/** A tab put before or after another; the view shown stays the one shown. */
+	const move = (from: number, to: number, after: boolean) => {
+		const moved = views[from];
+		if (!moved || from === to) return;
+		const named = withIds(views);
+		const rest = named.filter((_, index) => index !== from);
+		rest.splice(rest.indexOf(named[to]!) + (after ? 1 : 0), 0, named[from]!);
+		keep(rest, rest.indexOf(named[config.viewIndex]!));
 	};
 	const add = (type: ViewType) => keep([...views, newView(config, type, freeViewName(views, layoutName(type)))], views.length);
 	return (
@@ -817,7 +834,33 @@ function ViewTabs({ config, change, store, choose }: { config: DatabaseConfig; c
 						type="button"
 						role="tab"
 						aria-selected={index === config.viewIndex}
-						className={cn('db-tab', index === config.viewIndex && 'is-active')}
+						className={cn('db-tab', index === config.viewIndex && 'is-active', drop?.at === index && (drop.after ? 'is-drop-after' : 'is-drop-before'))}
+						draggable={views.length > 1}
+						onDragStart={(event) => {
+							event.dataTransfer.setData(VIEW_DRAG, String(index));
+							event.dataTransfer.effectAllowed = 'move';
+						}}
+						onDragOver={(event) => {
+							if (!event.dataTransfer.types.includes(VIEW_DRAG)) return;
+							event.preventDefault();
+							const after = sideOf(event);
+							if (drop?.at !== index || drop.after !== after) setDrop({ at: index, after });
+						}}
+						onDragLeave={() => setDrop(null)}
+						onDragEnd={() => setDrop(null)}
+						onDrop={(event) => {
+							const from = event.dataTransfer.getData(VIEW_DRAG);
+							setDrop(null);
+							if (!from) return;
+							event.preventDefault();
+							move(Number(from), index, sideOf(event));
+						}}
+						onContextMenu={(event) => {
+							// Its menu, whichever is shown (as Notion's): it shown first.
+							event.preventDefault();
+							if (index !== config.viewIndex) choose(view.id);
+							setMenu(true);
+						}}
 						data-database-view-tab={viewName(view)}
 						data-database-view-type={view.type}
 						onClick={index === config.viewIndex ? undefined : () => choose(view.id)}

@@ -183,3 +183,17 @@ test('from a column’s menu: what is worked out under it, the rows grouped by i
 	await expect(block.locator('[data-database-group="完成"] .database-row')).toHaveCount(1);
 	await expect.poll(() => settings().tableGroup).toBe('状态');
 });
+
+test('the views’ tabs: one dragged before another, the one shown still shown; the menu of one not shown, with the other button', async ({ page: p }) => {
+	const block = await open(p, { columns: [STATUS], views: [{ id: 'aaaaaa', name: '一', type: 'table' }, { id: 'bbbbbb', name: '二', type: 'table' }, { id: 'cccccc', name: '三', type: 'gallery' }] });
+	const tab = (name: string) => block.locator(`[data-database-view-tab="${name}"]`);
+	await tab('三').dragTo(tab('一'), { targetPosition: { x: 4, y: 12 } });
+	await expect.poll(() => settings().views.map((view: { name: string }) => view.name)).toEqual(['三', '一', '二']);
+	await expect(tab('一')).toHaveAttribute('aria-selected', 'true');
+	await expect(block.locator('.db-table')).toBeVisible();
+	await tab('二').click({ button: 'right' });
+	await expect(tab('二')).toHaveAttribute('aria-selected', 'true');
+	await expect(p.locator('[data-database-view-name]')).toHaveValue('二');
+	await p.locator('[data-database-view-action="delete"]').click();
+	await expect.poll(() => settings().views.map((view: { name: string }) => view.name)).toEqual(['三', '一']);
+});
