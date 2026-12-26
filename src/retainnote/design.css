@@ -148,6 +148,8 @@ html:root {
 	--retainnote-radius-sm: 6px;
 	--retainnote-radius-md: 8px;
 	--retainnote-radius-lg: 12px;
+	/* A menu's and a pop-over's: round its rows' (6) and the 4px they are set in. */
+	--retainnote-radius-pop: 10px;
 	--retainnote-radius-xl: 16px;
 	--retainnote-radius-pill: 999px;
 	/*
@@ -187,8 +189,8 @@ html:root {
 	--retainnote-h-sm: 28px;
 	--retainnote-h-md: 32px;
 	/* Shared by the React menus, editor menus and side previews. */
-	--retainnote-menu-row: var(--retainnote-h-md);
-	--retainnote-menu-inset: var(--retainnote-sp-6);
+	--retainnote-menu-row: var(--retainnote-h-sm);
+	--retainnote-menu-inset: var(--retainnote-sp-4);
 	--retainnote-menu-text: var(--retainnote-fs-body);
 	--retainnote-shade: rgba(28, 26, 23, 0.24);
 	/* Spacing and sizes for the hand-written CSS (ai-panel.css, panel/composer.css, ai-prose.css, sidebar-hosts.css): every
