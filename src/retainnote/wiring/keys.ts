@@ -1,6 +1,7 @@
 // What the whole page does on its keys (⌘K, ⌘S, ⌫ where nothing takes it) and on leaving.
 import type { ArticleSession } from '../state/article-session';
 import { APP_KEYS, comboKey } from '../common/shortcuts';
+import { desktopBridge } from '../common/desktop-bridge';
 
 /** The keys' names (common/shortcuts.ts, where 设置 › 快捷键 lists them too), as `KeyboardEvent.key` has them. */
 const FIND = APP_KEYS.find.map(comboKey);
@@ -15,6 +16,10 @@ export function bindPageKeys(
 	session: ArticleSession,
 	{ find, go, findInArticle, findEverywhere, toggleSidebar, shortcuts }: { find(): void; go(by: -1 | 1): void; findInArticle(): void; findEverywhere(): void; toggleSidebar(): void; shortcuts(): void },
 ): void {
+	const bridge = desktopBridge();
+	if (bridge?.platform === 'electron') {
+		bridge.electron.window.onPrepareUpgrade?.(async () => await session.flush() && !session.hasUnsavedEdits());
+	}
 	// ⌘K or ⌘P (Ctrl elsewhere) finds an article, from anywhere; ⌘K on text selected in the editor links it instead.
 	document.addEventListener('keydown', (event) => {
 		if (event.defaultPrevented || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || !FIND.includes(event.key.toLowerCase())) return;

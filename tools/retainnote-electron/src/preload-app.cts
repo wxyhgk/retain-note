@@ -18,6 +18,13 @@ const desktop: RetainNoteDesktop = Object.freeze({
 		notify: (input: { title: string; body?: string }) => invoke<void>('desktop:window:notify', input),
 		choose: (action: 'rescue' | 'wait') => invoke<void>('desktop:window:choose', action),
 		toggleMaximize: () => invoke<void>('desktop:window:toggle-maximize'),
+		onPrepareUpgrade: (save: () => Promise<boolean>) => {
+			ipcRenderer.on('desktop:prepare-upgrade', async (_event, request: string) => {
+				let saved = false;
+				try { saved = await save() === true; } catch { /* keep the window open */ }
+				ipcRenderer.send('desktop:upgrade-ready', request, saved);
+			});
+		},
 	}),
 	browser: Object.freeze({
 		listTabs: () => invoke<BrowserTab[]>('desktop:browser:list'),

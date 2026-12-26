@@ -4,7 +4,12 @@
 
 ## 桌面版安装
 
-从 [GitHub Releases](https://github.com/wxyhgk/retain-note/releases/latest) 下载 Windows 安装向导（EXE）、macOS 安装包（PKG）或 Ubuntu / Debian x64 安装包（DEB）。安装包自带运行环境。Windows 安装后有桌面和开始菜单入口，可在系统「已安装的应用」中卸载。升级前从应用菜单退出旧版。详见[安装说明](../../README.md#安装桌面版)。
+从 [GitHub Releases](https://github.com/wxyhgk/retain-note/releases/latest) 下载 Windows 安装向导（EXE）、macOS 安装包（PKG）或 Ubuntu / Debian x64 安装包（DEB）。安装包自带运行环境。Windows 安装后有桌面和开始菜单入口，可在系统「已安装的应用」中卸载。详见[安装说明](../../README.md#安装桌面版)。
+
+### Windows 覆盖升级
+- **怎么用**：运行新安装包，向导会请求旧版保存笔记并退出，窗口被隐藏时也有效。保存失败、独立窗口未关或 AI 正忙时，按提示处理后点「重试」。不支持自动退出的旧版会询问是否强制退出，默认选「否」。强制退出可能丢失未保存的修改。
+- **代码**：`tools/desktop-build/windows.nsi`、`tools/desktop-build/WindowsUpgrade.cs`、`tools/retainnote-electron/src/windows-upgrade.ts`
+- **测试**：`tools/desktop-build/windows-upgrade.test.mjs`、`tests/windows-upgrade.test.ts`
 
 ## 页面和页面树
 

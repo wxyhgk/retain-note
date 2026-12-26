@@ -31,27 +31,48 @@ ShowUninstDetails nevershow
 !insertmacro MUI_LANGUAGE "SimpChinese"
 LangString EditorBusy ${LANG_ENGLISH} "Save your notes, then press Alt in RetainNote and choose RetainNote > Exit. Click Retry when it has closed."
 LangString EditorBusy ${LANG_SIMPCHINESE} "请保存笔记，在 RetainNote 窗口按 Alt，选择 RetainNote → 退出（Exit），然后点“重试”。"
-LangString BackgroundBusy ${LANG_ENGLISH} "RetainNote background tasks are still running. Wait for AI and saves to finish, then click Retry. Restart Windows if the problem persists."
-LangString BackgroundBusy ${LANG_SIMPCHINESE} "RetainNote 后台仍在运行。请等 AI 和保存任务完成后点“重试”。若仍被占用，保存工作后重启电脑再试。"
+LangString BackgroundBusy ${LANG_ENGLISH} "RetainNote background tasks are still running. Wait for AI and saves to finish, then click Retry."
+LangString BackgroundBusy ${LANG_SIMPCHINESE} "RetainNote 后台仍在运行。请等 AI 和保存任务完成后点“重试”。"
+LangString ForceQuit ${LANG_ENGLISH} "This version of RetainNote cannot exit automatically. Force quit and continue the update?$\r$\n$\r$\nUnsaved changes may be lost. Choose No to save your work and exit from the app menu first."
+LangString ForceQuit ${LANG_SIMPCHINESE} "旧版 RetainNote 未能自动退出。要强制退出并继续更新吗？$\r$\n$\r$\n未保存的修改可能会丢失。选“否”可先保存笔记，再从应用菜单退出。"
+LangString Unsaved ${LANG_ENGLISH} "RetainNote could not confirm that your work was saved. Save your notes and close any extra windows, then click Retry."
+LangString Unsaved ${LANG_SIMPCHINESE} "还没确认笔记已保存。请保存笔记并关闭独立窗口，再点“重试”。"
+LangString InUse ${LANG_ENGLISH} "Can't confirm that RetainNote is idle. Finish AI tasks, approvals and saves, then click Retry."
+LangString InUse ${LANG_SIMPCHINESE} "暂时无法确认 RetainNote 已空闲。请等 AI 任务和保存完成，处理待审批请求后点“重试”。"
 LangString FileBusy ${LANG_ENGLISH} "Another program is using the installation files. Close it, then click Retry."
 LangString FileBusy ${LANG_SIMPCHINESE} "安装文件被其他程序占用，请关闭占用文件的程序后点“重试”。"
 LangString NoAccess ${LANG_ENGLISH} "Cannot write to the installation folder. Check its permissions or read-only files, then click Retry."
 LangString NoAccess ${LANG_SIMPCHINESE} "无法写入安装目录。请检查文件夹权限和文件的只读属性后点“重试”。"
 
 ; Do not touch the payload until both executable files can be replaced.
-!macro RequireClosed
+!macro RequireClosed operation
   InitPluginsDir
   File "/oname=$PLUGINSDIR\WindowsUpgrade.exe" "${SCRIPTS}\WindowsUpgrade.exe"
 checkAgain:
+  StrCpy $2 ""
+  !if "${operation}" == "install"
+    IfSilent checkLocks
+    StrCpy $2 "--upgrade"
+  !endif
+checkLocks:
   StrCpy $0 3
   ClearErrors
-  ExecWait '"$PLUGINSDIR\WindowsUpgrade.exe" "$INSTDIR\."' $0
+  ExecWait '"$PLUGINSDIR\WindowsUpgrade.exe" "$INSTDIR\." $2' $0
   ${If} ${Errors}
     StrCpy $0 3
   ${EndIf}
   ${If} $0 == 0
     Goto ready
+  ${ElseIf} $0 == 5
+    MessageBox MB_YESNO|MB_ICONEXCLAMATION|MB_DEFBUTTON2 "$(ForceQuit)" /SD IDNO IDNO manualExit
+    StrCpy $2 "--force"
+    Goto checkLocks
+  ${ElseIf} $0 == 6
+    StrCpy $1 "$(Unsaved)"
+  ${ElseIf} $0 == 7
+    StrCpy $1 "$(InUse)"
   ${ElseIf} $0 == 1
+manualExit:
     StrCpy $1 "$(EditorBusy)"
   ${ElseIf} $0 == 2
     StrCpy $1 "$(BackgroundBusy)"
@@ -68,7 +89,7 @@ ready:
 
 Section "RetainNote"
   SetShellVarContext current
-  !insertmacro RequireClosed
+  !insertmacro RequireClosed install
   !include "${SCRIPTS}\install.nsh"
   SetOutPath "$INSTDIR"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
@@ -93,7 +114,7 @@ SectionEnd
 
 Section "Uninstall"
   SetShellVarContext current
-  !insertmacro RequireClosed
+  !insertmacro RequireClosed uninstall
   ReadRegStr $0 HKCU "${KEY}" "InstallLocation"
   ${If} $0 == $INSTDIR
     Delete "$SMPROGRAMS\RetainNote.lnk"

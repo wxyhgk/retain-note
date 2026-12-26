@@ -25,6 +25,7 @@ import { randomBytes } from 'node:crypto';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { appendFileSync, closeSync, createWriteStream, existsSync, mkdirSync, openSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { createCdpHttpBridge } from './cdp-http.js';
+import { listenForUpgrade } from './windows-upgrade.js';
 import { fastEnvironment as makeFastEnvironment, readLoginPath, resolveNodeExecutable, startupNavigation, waitForReadyLine } from './startup.js';
 import type { Server } from 'node:http';
 import { dirname, join, resolve } from 'node:path';
@@ -794,6 +795,30 @@ function stopOwnedServer(): void {
 	owned.once('close', () => clearTimeout(timer));
 }
 
+function prepareUpgrade(): Promise<boolean> {
+	const view = retainnoteView?.webContents;
+	const win = baseWindow;
+	// A detached view could have edits of its own. Do not silently discard it.
+	if (!view || !win || view.isDestroyed() || childWindows.size || appIsQuitting || view.isLoadingMainFrame()) {
+		return Promise.resolve(false);
+	}
+	const request = randomBytes(16).toString('hex');
+	win.setEnabled(false);
+	return new Promise(resolveSave => {
+		const finish = (ok: boolean) => {
+			clearTimeout(timeout);
+			ipcMain.off('desktop:upgrade-ready', replied);
+			resolveSave(ok);
+		};
+		const replied = (event: Electron.IpcMainEvent, id: string, saved: boolean) => {
+			if (event.sender === view && id === request) finish(saved === true && !childWindows.size);
+		};
+		const timeout = setTimeout(() => finish(false), 8000);
+		ipcMain.on('desktop:upgrade-ready', replied);
+		view.send('desktop:prepare-upgrade', request);
+	});
+}
+
 function setupMenu(): void {
 	const template: Electron.MenuItemConstructorOptions[] = [
 		{ role: 'appMenu' },
@@ -958,6 +983,14 @@ const firstWindow = app.whenReady().then(() => {
 	if (!gotSingleInstanceLock) return;
 	wireDownloads();
 	createMainWindow();
+	if (process.platform === 'win32' && app.isPackaged && !process.env.RETAINNOTE_REPO) {
+		const repo = bundledRepo();
+		if (repo) {
+			const dispose = listenForUpgrade(join(repo, '.retainnote-cache'), prepareUpgrade,
+				() => baseWindow?.setEnabled(true), () => app.quit());
+			app.once('before-quit', dispose);
+		}
+	}
 	app.on('activate', () => {
 		if (!baseWindow || baseWindow.isDestroyed()) createMainWindow();
 		else { baseWindow.show(); baseWindow.focus(); }
