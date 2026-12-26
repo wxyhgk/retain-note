@@ -148,3 +148,28 @@ test('the right column’s tabs: the one shown has its name beside its icon, the
 	expect(await page.locator('.side-tabs').evaluate((bar) => bar.scrollWidth <= bar.clientWidth)).toBe(true);
 	await expect(page.locator('#close-side-panel')).toHaveJSProperty('offsetWidth', 28);
 });
+
+test('the bar as Notion’s: 共享 is a word where there is room, its icon where there is none; a page starred has a gold ★', async ({ page }) => {
+	await openRetainNote(page);
+	const share = page.locator('#share-page');
+	const star = page.locator('#page-favorite');
+	await expect(share.locator('svg')).toBeHidden();
+	await expect(share).toHaveText('共享');
+	const rest = await star.evaluate((node) => getComputedStyle(node).color);
+	await star.click();
+	await page.mouse.move(600, 500);
+	const gold = await page.evaluate(() => {
+		const probe = document.body.appendChild(document.createElement('i'));
+		probe.style.color = 'var(--warning)';
+		const { color } = getComputedStyle(probe);
+		probe.remove();
+		return color;
+	});
+	expect(gold).not.toBe(rest);
+	await expect(star).toHaveCSS('color', gold);
+	await star.click();
+	await page.setViewportSize({ width: 600, height: 800 });
+	await expect(share.locator('svg')).toBeVisible();
+	await expect(share.locator('span')).toBeHidden();
+	await expect(share).toHaveAccessibleName('共享页面');
+});
