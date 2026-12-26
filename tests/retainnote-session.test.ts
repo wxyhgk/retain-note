@@ -836,3 +836,117 @@ test('a same-name replacement cannot overwrite a pending edit or receive a stale
 	assert.doesNotMatch(session.current.source, /同名新文件/u);
 	assert.equal(page.mounted.length, 1);
 });
+test('invitation sharing routes native typing to the room and persists only frontmatter through the room', async () => {
+	const { session, page, api } = await opened();
+	const prefix = SOURCE.slice(0, -body(SOURCE).length);
+	let titlePrefix = '';
+	let typed = '';
+	let dirty = false;
+	const detach = session.attachSharing({
+		changed(value) { typed = value; dirty = true; },
+		async flush() { dirty = false; return true; },
+		dirty: () => dirty,
+		async saveProperties(previous, next) {
+			assert.equal(previous, prefix);
+			titlePrefix = next;
+			return true;
+		},
+	});
+	session.editBody('正文');
+	assert.equal(session.hasUnsavedEdits(), true);
+	assert.equal(typed, '正文');
+	session.editProperties({ ...PROPERTIES, title: '改标题' });
+	session.receiveSharing('正文与协作者\n', prefix, PROPERTIES, 'r2');
+	assert.equal(session.current.dirty, true);
+	assert.match(session.current.source, /改标题/u);
+	assert.equal(await session.flush(), true);
+	assert.match(titlePrefix, /改标题/u);
+	assert.equal(session.current.source, titlePrefix + '正文与协作者\n');
+	assert.equal(session.hasUnsavedEdits(), false);
+	assert.equal(page.saved.at(-1)?.title, '改标题');
+	assert.deepEqual(api.saves, []);
+	session.receiveSharing('新段落\n', prefix, PROPERTIES, 'r3');
+	assert.equal(page.title(), '笔记');
+	assert.equal(session.current.revision, 'r3');
+	await session.reload();
+	session.changedOnDisk(['index.md']);
+	await settle();
+	assert.equal(page.mounted.length, 1);
+	assert.equal(session.current.source, prefix + '新段落\n');
+	detach();
+	session.editBody('普通输入');
+	await session.flush();
+	assert.equal(api.saves.length, 1);
+});
+
+test('a title reverted while a room save is pending survives both its acknowledgement and remote typing', async () => {
+	const original = SOURCE.replaceAll("'", '"');
+	const { session, api } = await opened(fakeApi(original));
+	const prefix = original.slice(0, -body(original).length);
+	const sent = Promise.withResolvers<string>();
+	const ack = Promise.withResolvers<boolean>();
+	const changes: string[] = [];
+	const detach = session.attachSharing({
+		changed() {}, dirty: () => false, flush: async () => true,
+		async saveProperties(_, next) {
+			changes.push(next);
+			sent.resolve(next);
+			return ack.promise;
+		},
+	});
+	const changed = { ...PROPERTIES, title: '改标题' };
+	session.editProperties(changed);
+	const saving = session.flush();
+	const first = await sent.promise;
+	session.editProperties(PROPERTIES);
+	session.receiveSharing('对方输入', first, changed, 'r2');
+	ack.resolve(true);
+	await saving;
+	await session.flush();
+	assert.equal(session.current.source, prefix + '对方输入');
+	assert.deepEqual(changes, [first, prefix]);
+	assert.deepEqual(api.saves, []);
+	detach();
+});
+
+test('failed room property writes retain the draft and never fall back to a whole-document save', async () => {
+	const { session, api } = await opened(fakeApi(SOURCE.replaceAll('\n', '\r\n')));
+	const detach = session.attachSharing({
+		changed() {}, dirty: () => false, flush: async () => true, saveProperties: async () => false,
+	});
+	session.editProperties({ ...PROPERTIES, title: '草稿未保存' });
+	session.receiveSharing('新正文\n');
+	assert.equal(await session.flush(), false);
+	assert.equal(session.hasUnsavedEdits(), true);
+	assert.match(session.current.source, /草稿未保存/u);
+	assert.ok(session.current.source.endsWith('新正文\r\n'));
+	assert.deepEqual(api.saves, []);
+	detach();
+});
+
+test('competing room titles require confirmation before adopting the remote properties and leave the live body intact', async () => {
+	const page = fakeHost([false, true]);
+	let adopt: (() => void) | undefined;
+	page.host.toast = (_, action) => { adopt = action?.run; };
+	const { session, api } = await opened(fakeApi(), page);
+	const detach = session.attachSharing({
+		changed() {}, dirty: () => false, flush: async () => true, saveProperties: async () => false,
+	});
+	session.editProperties({ ...PROPERTIES, title: '本地草稿' });
+	const prefix = SOURCE.slice(0, -body(SOURCE).length).replace('笔记', '对方标题');
+	session.receiveSharing('正文', prefix, { ...PROPERTIES, title: '对方标题' }, 'r2');
+	assert.equal(await session.flush(), false);
+	assert.ok(adopt);
+	adopt();
+	assert.match(page.asked[0]!, /标题/u);
+	assert.equal(page.title(), '本地草稿');
+	assert.equal(session.hasUnsavedEdits(), true);
+	session.receiveSharing('仍在共同编辑的正文', prefix, { ...PROPERTIES, title: '对方标题' }, 'r3');
+	adopt();
+	assert.equal(page.title(), '对方标题');
+	assert.equal(session.current.source, prefix + '仍在共同编辑的正文');
+	assert.equal(session.current.revision, 'r3');
+	assert.equal(await session.flush(), true);
+	assert.deepEqual(api.saves, []);
+	detach();
+});

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Check, Crosshair, History, PencilLine } from 'lucide-react';
 import { t } from '@blog/i18n/index.mjs';
 import { color, roles, type Connection, type Member } from './types';
+import { AccessRequest } from './Invites';
 import type { PageChannel } from './channel';
 
 type Props = { channel: PageChannel; info: Connection };
@@ -15,6 +16,7 @@ export function Members({ channel, info, focus }: Props & { focus: () => void })
 	const [name, setName] = useState(info.name);
 	const [requested, setRequested] = useState(false);
 	return <>
+		{info.role === 'owner' && info.links.map(link => <AccessRequest channel={channel} link={link} key={link.id} />)}
 		{info.people.map(person => <div className="rn-line rn-member" key={person.id}>
 			<Avatar member={person} />
 			<strong className="rn-grow">{person.name}{person.id === info.id && t('（我）')}</strong>

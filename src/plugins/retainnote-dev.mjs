@@ -584,6 +584,7 @@ export default function retainnoteDev({ site, builds, desktopReview } = {}) {
 				semantic,
 				mods,
 				liveArticles,
+				sharing,
 				databases,
 				aiColumns,
 			});

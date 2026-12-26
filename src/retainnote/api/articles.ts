@@ -27,8 +27,8 @@ export async function pageVersion(slug: string): Promise<string> {
 
 export async function getArticle(slug: string, previous?: ArticlePayload): Promise<ArticlePayload> {
 	if (previous?.slug === slug && previous.bodyStamp) {
-		const { stamp } = await request<{ stamp: string }>(`/api/retainnote/articles/${encodeURIComponent(slug)}/body-version`, { cache: 'no-store' });
-		if (previous.bodyStamp === stamp) return previous;
+		const { stamp, shared } = await request<{ stamp: string; shared?: boolean }>(`/api/retainnote/articles/${encodeURIComponent(slug)}/body-version`, { cache: 'no-store' });
+		if (previous.bodyStamp === stamp) return previous.shared === shared ? previous : { ...previous, shared };
 	}
 	return request<ArticlePayload>(`/api/retainnote/articles/${encodeURIComponent(slug)}`).then((article) => ({
 		...article,

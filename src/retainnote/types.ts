@@ -104,6 +104,7 @@ export type ArticlePayload = {
 	/** Opaque directory identity and lightweight text/views stamp. Missing means re-read on the next visit. */
 	pageIdentity?: string;
 	bodyStamp?: string;
+	shared?: boolean;
 	slug: string;
 	source: string;
 	revision: string;

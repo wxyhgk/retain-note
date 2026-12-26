@@ -177,7 +177,8 @@ export class SharedPage {
 			}
 		}
 		this.stamp = final.stamp;
-		this.title = articleProperties(snapshot.source, '').title || t('无标题');
+		this.properties = articleProperties(snapshot.source, '');
+		this.title = this.properties.title || t('无标题');
 		this.revision = snapshot.revision;
 		this.prefix = prefix;
 		this.newline = newline;
@@ -311,6 +312,7 @@ export class SharedPage {
 		const common = { type: 'room', title: this.title, threads, log, people: this.roster(), writeback, writebackError };
 		for (const peer of this.peers) {
 			const extra = peer.role === 'owner' ? {
+				prefix: this.prefix, revision: this.revision, properties: this.properties,
 				links: links.map(link => this.hub.describe(this, link)),
 				snapshots: snapshots.map(({ body, ...info }) => info),
 				...this.hub.network(),
@@ -448,6 +450,24 @@ export class SharedPage {
 	async dispatch(peer, message) {
 		this.requireAccess(peer);
 		const { type } = message;
+		if (type === 'properties') {
+			// Only local owners may edit frontmatter. Serialize it with body checkpoints
+			// and reject stale metadata, even if the other writer was outside this room.
+			check(peer.role === 'owner');
+			check(typeof message.prefix === 'string' && message.prefix.length <= MAX_SIZE);
+			await this.flush();
+			await this.checkDisk();
+			check(message.previous === this.prefix || message.prefix === this.prefix, t('页面属性已在其他窗口修改，请确认后重试'));
+			if (message.prefix === this.prefix) return this.broadcast();
+			const source = message.prefix + this.doc.sliceString(0, this.doc.length, this.newline);
+			const next = split(source);
+			check(next.prefix === message.prefix && next.doc.eq(this.doc), t('页面属性格式无效'));
+			await this.hub.articles.save(this.slug, {
+				source, expectedRevision: this.revision, expectedIdentity: this.folderVersion,
+			}, { site: this.hub.site, before: original => this.hub.history.keepWritten(this.slug, original) });
+			await this.refresh();
+			return;
+		}
 		if (type === 'flush') {
 			check(canWrite(peer), t('当前权限不能编辑正文'));
 			return this.flush();

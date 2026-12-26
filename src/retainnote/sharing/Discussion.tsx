@@ -56,13 +56,13 @@ function Topic({ channel, info, thread, locate }: Props & { thread: Thread; loca
 		{suggestion !== undefined && <div className="rn-proposal">
 			<strong>{thread.accepted ? t('已采纳') : t('修改建议')}</strong>
 			<p>{suggestion || t('删除选中文本')}</p>
-			{writable(info.role) && !resolved && !thread.accepted && <button className="rn-fill" disabled={range?.detached || info.dirty} onClick={() => channel.command('accept', { id })}>{t('采纳建议')}</button>}
+			{writable(info.role) && !resolved && !thread.accepted && <button className="rn-fill" disabled={range?.detached || info.dirty || !info.online} onClick={() => channel.command('accept', { id })}>{t('采纳建议')}</button>}
 		</div>}
 		{posts.map(post => <div key={post.id} className="rn-post">
 			<div className="rn-line">
 				<strong className="rn-grow">{post.name}</strong>
 				<time title={new Date(post.at).toLocaleString()}>{new Date(post.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>
-				<button title={post.reactions.map(r => r.name).join('、') || t('点赞')} aria-label={t('点赞')} disabled={!canComment}
+				<button title={post.reactions.map(r => r.name).join('、') || t('点赞')} aria-label={t('点赞')} disabled={!canComment || !info.online}
 					aria-pressed={post.reactions.some(r => r.author === info.author)} onClick={() => channel.command('react', { id, post: post.id })}>
 					<ThumbsUp />{post.reactions.length || ''}
 				</button>
@@ -70,10 +70,10 @@ function Topic({ channel, info, thread, locate }: Props & { thread: Thread; loca
 			<p>{post.text}</p>
 		</div>)}
 		<div className="rn-line">
-			{(writable(info.role) || (mine && canComment)) && <button onClick={() => channel.command('resolve', { id, resolved: !resolved })}>
+			{(writable(info.role) || (mine && canComment)) && <button disabled={!info.online} onClick={() => channel.command('resolve', { id, resolved: !resolved })}>
 				{resolved ? <RotateCcw /> : <Check />}{resolved ? t('重新打开') : t('解决讨论')}
 			</button>}
-			{(info.role === 'owner' || (canComment && mine && posts.length === 1)) && <button className="rn-danger" aria-label={t('删除讨论')} title={t('删除讨论')} onClick={() => {
+			{(info.role === 'owner' || (canComment && mine && posts.length === 1)) && <button className="rn-danger" disabled={!info.online} aria-label={t('删除讨论')} title={t('删除讨论')} onClick={() => {
 				if (confirm(t('确定删除这条讨论及回复？'))) channel.command('remove', { id });
 			}}><Trash2 /></button>}
 		</div>

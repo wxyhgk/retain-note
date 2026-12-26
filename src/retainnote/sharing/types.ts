@@ -14,6 +14,8 @@ export type Thread = {
 	id: string; range?: Range & { detached?: boolean; quote: string }; posts: Post[]; resolved: boolean; suggestion?: string; accepted?: boolean;
 };
 export type PageInfo = {
+	/** Private frontmatter is sent exclusively to the owner connection. */
+	prefix?: string; revision?: string; properties?: import('../types').ArticleProperties;
 	publicShare?: {
 		mode: 'off' | 'direct' | 'proxy'; url: string; port: number; activeUrl?: string;
 		fingerprint?: string; error?: string; customCert: boolean; managed: boolean;

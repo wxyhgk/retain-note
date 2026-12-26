@@ -52,7 +52,7 @@ export function followDisk(retainnote: RetainNote, { miniApps, windows, snapshot
 		// other files (a widget's page, the data one reads, an output) shown as they are now, as it works on them.
 		const text = change.paths.filter((path) => ARTICLE_TEXT_FILES.includes(path));
 		const otherText = text.filter((path) => !isOwnWriter(change.writers?.[path]));
-		// The invitation room applies external changes. Its hidden owner editor reloads once on leaving.
+		// The room merges external changes into the visible editor through its shared buffer.
 		if (text.length && !document.querySelector('[data-page-share]') && !chat.hold({ slug: change.slug, paths: otherText })) session.changedOnDisk(change.paths);
 		retainnotePlugins.emit('retainnote/files-changed', change.slug, change.paths);
 		officeFilesChanged(change.paths.map((path) => retainnoteFileUrl(change.slug, path)));
