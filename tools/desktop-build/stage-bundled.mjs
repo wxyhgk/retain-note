@@ -162,7 +162,8 @@ export async function stageBundled({ repo, resourcesDir }) {
 	linkBundledWorkspaces(stage);
 	// What the running server never reads: sourcemaps, type declarations, and packages' own tests and
 	// fixtures (together about half of node_modules). The dangling-link sweep below takes the orphans.
-	for (const name of ['@playwright', 'playwright', 'playwright-core', 'typescript', '@typescript', '@openai', 'echarts', '@emoji-mart']) {
+	// check-widgets loads playwright-core dynamically and uses an installed browser.
+	for (const name of ['@playwright', 'playwright', 'typescript', '@typescript', '@openai', 'echarts', '@emoji-mart']) {
 		rmSync(join(stage, 'node_modules', ...name.split('/')), { recursive: true, force: true });
 	}
 	for (const scope of ['@anthropic-ai']) {
@@ -210,10 +211,25 @@ export async function bundleServer(repo, stage) {
 	// A single output file hoists even a dynamic import's external dependencies (including
 	// the entire Pi SDK) into startup. Keep the AI process and on-demand code separate.
 	const esbuild = await import('esbuild');
+	// The plugin loader resolves these files by path at runtime, so esbuild
+	// cannot discover them by traversing the server or CLI module graph.
+	const plugins = {};
+	for (const plugin of readdirSync(join(repo, 'plugins'), { withFileTypes: true })) {
+		if (!plugin.isDirectory()) continue;
+		for (const name of ['build', 'server']) {
+			const path = join(repo, 'plugins', plugin.name, name + '.mjs');
+			if (existsSync(path)) plugins['plugins/' + plugin.name + '/' + name] = path;
+		}
+	}
 	await esbuild.build({
 		entryPoints: {
 			server: join(repo, 'src', 'retainnote', 'production-serve.mjs'),
 			'agent-host': join(repo, 'src', 'retainnote', 'agent-host.mjs'),
+			// Windows setup expands workspace links into node_modules. Bundle the
+			// tools too, so Node never has to strip types from those copies.
+			'bin/retainnote': join(repo, 'bin', 'retainnote.mjs'),
+			'bin/retainnote-mcp': join(repo, 'bin', 'retainnote-mcp.mjs'),
+			...plugins,
 		},
 		outdir: stage,
 		outExtension: { '.js': '.mjs' },
