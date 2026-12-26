@@ -39,7 +39,7 @@ export const keepFocus = (event: Event) => event.preventDefault();
 export const said = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /**
- * A choice's colour, as Notion gives each one its own: one of nine (0, gray; the rest mixed of design.css's series, database.css
+ * A choice's colour, as Notion gives each one its own: one of nine (0, gray; design.css's `--retainnote-tone-*`, by database.css
  * `[data-tone]`), worked out of its name alone, so that it is the same in every view, on its row's page, and nothing more
  * is kept in the file.
  */
