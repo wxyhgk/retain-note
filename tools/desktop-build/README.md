@@ -62,7 +62,7 @@ macOS 在本机用 `pkgbuild`，Ubuntu 用 `dpkg-deb`，均执行 `node tools/de
 
 - **macOS**：隐藏标题栏、红绿灯并入页面顶栏；应用在暂存后浅签名（ad-hoc；深签会对 Electron Framework 报 "unsealed contents" 失败，嵌套签名保留打包器原来的）。
 - **Windows / Linux**：原生窗口边框与系统标题栏按钮；下载落到系统下载文件夹。
-- **bundled 时的笔记位置**：`RETAINNOTE_NOTES_DIR` 未设时用系统「文档」目录下的 `RetainNote`（`app.getPath('documents')`），不存在则建。非 bundled 时用构建时烤进包的仓库路径（`RETAINNOTE_REPO` 环境变量优先），笔记是仓库 `.retainnote-local.json` 指的那份。
+- **bundled 时的笔记位置**：依次看 `RETAINNOTE_NOTES_DIR`、用户数据目录（macOS 为 `~/Library/Application Support/blog.retainnote.app`）里 `.retainnote-local.json` 的 `notes`（`{"notes": "笔记文件夹的路径"}`，重装不丢，文件夹不在时报错；Windows 暂不读它），都没有就用系统「文档」目录下的 `RetainNote`（`app.getPath('documents')`），不存在则建。非 bundled 时用构建时烤进包的仓库路径（`RETAINNOTE_REPO` 环境变量优先），笔记是仓库 `.retainnote-local.json` 指的那份。
 
 ## 签名
 

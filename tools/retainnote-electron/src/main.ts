@@ -26,7 +26,7 @@ import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { appendFileSync, closeSync, createWriteStream, existsSync, mkdirSync, openSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { createCdpHttpBridge } from './cdp-http.js';
 import { listenForUpgrade } from './windows-upgrade.js';
-import { fastEnvironment as makeFastEnvironment, readLoginPath, resolveNodeExecutable, startupNavigation, waitForReadyLine } from './startup.js';
+import { configuredNotes, fastEnvironment as makeFastEnvironment, readLoginPath, resolveNodeExecutable, startupNavigation, waitForReadyLine } from './startup.js';
 import type { Server } from 'node:http';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -151,8 +151,10 @@ function bundledEnvironment(repo: string, environment: NodeJS.ProcessEnv): NodeJ
 		RETAINNOTE_UPDATE_DIR: environment.RETAINNOTE_UPDATE_DIR || join(app.getPath('userData'), 'module-updates'),
 	};
 	if (!environment.RETAINNOTE_NOTES_DIR) {
-		const notes = join(app.getPath('documents'), 'RetainNote');
-		mkdirSync(notes, { recursive: true });
+		// The Windows installer looks for the notes' AI process in the default folder only (WindowsUpgrade.cs).
+		const chosen = process.platform === 'win32' ? null : configuredNotes(app.getPath('userData'));
+		const notes = chosen ?? join(app.getPath('documents'), 'RetainNote');
+		if (!chosen) mkdirSync(notes, { recursive: true });
 		extra.RETAINNOTE_NOTES_DIR = notes;
 	}
 	return extra;
