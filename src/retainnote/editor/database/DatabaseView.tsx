@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, Copy, Ellipsis, LayoutGrid, Maximize2, PencilLine, Plus, Search, Sparkles, SquareKanban, Table2, Trash2, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import { Check, ChevronDown, Copy, Maximize2, Plus, Search, Sparkles, Table2, Trash2, X } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { AiCellEvent, AiColumnStatus, DatabaseColumnsChange } from '@retainnote/api/client';
@@ -11,17 +11,16 @@ import {
 	DropdownMenuItem,
 	DropdownMenuLabel,
 	DropdownMenuSeparator,
-	DropdownMenuSub,
-	DropdownMenuSubContent,
-	DropdownMenuSubTrigger,
 	DropdownMenuTrigger,
 } from '@retainnote/ui/dropdown-menu';
 import { databaseSnapshot } from './database-snapshot';
+import { ChosenBar } from './DatabaseChosen';
 import { DatabasePeek } from './DatabasePeek';
+import { laidOut, LAYOUT_ICONS, SettingsButton } from './DatabaseSettings';
 import { FilterButton, FilterChips, SortButton } from './database-filters';
 import {
 	calcKinds,
-	CARD_SIZES,
+	coerceValue,
 	freeColumnName,
 	freeViewId,
 	hasOptions,
@@ -44,7 +43,6 @@ import {
 	type ViewType,
 } from '@blog/database/config.ts';
 import { keepFocus, MenuLine, MenuRow, Pop, said, typeName } from './database-parts';
-import { copiedText, tableText } from '@blog/database/clipboard.ts';
 import { hotView } from '../../updates/views';
 import { DatabaseGallery as BuiltInDatabaseGallery } from './DatabaseGallery';
 import * as DatabaseGalleryHost from './DatabaseGallery.host';
@@ -118,6 +116,8 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 		slug: string;
 		column: string;
 		initial?: string;
+		/** Typed in the row's peek, not in the table (both show the cell: one field, or each would take the keys from the other). */
+		inPeek?: boolean;
 	} | null>(null);
 	/** The cells chosen in the table, as a spreadsheet's: from `anchor` to `head` (where the keys are). */
 	const [cursor, setCursor] = useState<{ anchor: Spot; head: Spot } | null>(null);
@@ -134,6 +134,8 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 	const [menuFor, setMenuFor] = useState<string | null>(null);
 	/** The filter whose chip is open (one just added: to be filled in). */
 	const [openFilter, setOpenFilter] = useState<number | null>(null);
+	/** The toolbar's list of columns to filter by, open. */
+	const [pickingFilter, setPickingFilter] = useState(false);
 	// The settings as they are now, for what finishes later (a write answered) not to put back older ones; changed here,
 	// at once (two changes one after another: the second on the first).
 	const now = useRef(config);
@@ -231,6 +233,10 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 			if (now.current.openAs === 'page') host.open(slug);
 			else setPeek(slug);
 		},
+		/** A row opened beside the table whatever the database says. */
+		peekRow(slug: string): void {
+			setPeek(slug);
+		},
 		closePeek(): void {
 			setPeek(null);
 		},
@@ -282,6 +288,8 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 		setMenuFor,
 		openFilter,
 		setOpenFilter,
+		pickingFilter,
+		setPickingFilter,
 
 		/** AI 列: a cell as the server is filling it (none: not being filled, nothing failed). */
 		aiCell(row: string, column: string) {
@@ -361,13 +369,17 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 			patch(row.slug, (each) => ({ ...each, title }));
 			await host.setTitle(row.slug, title).catch(failed);
 		},
-		/** A row made (with these values: the board's list it was made in); its title to be typed. */
-		async addRow(props: Record<string, unknown> = {}): Promise<void> {
+		/**
+		 * A row made (with these values: the board's list it was made in; and those the filters ask for, or it would not be
+		 * among the rows shown), before or after another if said; its title to be typed.
+		 */
+		async addRow(props: Record<string, unknown> = {}, place?: { before?: string; after?: string }): Promise<void> {
 			try {
 				const slug = await host.addRow({
-					props,
+					props: { ...askedFor(now.current), ...props },
 					template: now.current.template,
 				});
+				if (place) await host.moveRow(slug, place).catch(failed);
 				await load();
 				setEditing({ slug, column: TITLE });
 			} catch (error) {
@@ -397,8 +409,8 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 			await host.moveRow(slug, place).catch(failed);
 		},
 
-		/** A column of `type` added (at `at`, else at the end), named as its kind, its menu open to name it. */
-		addColumn(type: ColumnType, at = now.current.columns.length): string {
+		/** A column of `type` added (at `at`, else at the end), named as its kind, its menu open to name it (not when `quiet`: opened by who asked). */
+		addColumn(type: ColumnType, at = now.current.columns.length, quiet = false): string {
 			const name = freeColumnName(now.current, typeName(type));
 			const column: Column = {
 				name,
@@ -408,7 +420,7 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 			const columns = [...now.current.columns];
 			columns.splice(at, 0, column);
 			change({ ...now.current, columns });
-			setMenuFor(name);
+			if (!quiet) setMenuFor(name);
 			return name;
 		},
 		/** Renamed: in the settings (what is sorted, filtered, grouped by it too) and in every row. */
@@ -520,6 +532,15 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 				options: [...(had.options ?? []), option],
 			});
 		},
+		/** A choice put before or after another: the order the picker, the sorting by it and the board's lists have. */
+		moveOption(column: Column, option: string, target: string, after: boolean): void {
+			const had = current(column);
+			const options = had.options ?? [];
+			if (option === target || !options.includes(option) || !options.includes(target)) return;
+			const rest = options.filter((each) => each !== option);
+			rest.splice(rest.indexOf(target) + (after ? 1 : 0), 0, option);
+			replaceColumn(column.name, { ...had, options: rest });
+		},
 		renameOption(column: Column, from: string, to: string): void {
 			const had = current(column);
 			replaceColumn(
@@ -587,6 +608,22 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 	};
 }
 
+/** The values a new row has to pass the filters in force (as Notion fills them in): a choice asked for, a box ticked, a value it is to be. */
+export function askedFor(config: Pick<DatabaseConfig, 'columns' | 'filter'>): Record<string, unknown> {
+	const props: Record<string, unknown> = {};
+	for (const { column: name, op, value } of config.filter) {
+		const column = config.columns.find((each) => each.name === name);
+		if (!column || props[name] !== undefined) continue;
+		if (op === 'any' && Array.isArray(value) && value[0]) props[name] = column.type === 'multi' ? [value[0]] : value[0];
+		else if (op === 'checked' && value !== 'false') props[name] = true;
+		else if (op === 'is' && typeof value === 'string' && value.trim()) {
+			const kept = coerceValue(column.type, value.trim());
+			if (kept !== null) props[name] = kept;
+		}
+	}
+	return props;
+}
+
 function renamedIn(value: unknown, from: string, to: string | null): unknown {
 	if (Array.isArray(value)) {
 		const next = value.map((each) => (each === from ? to : each)).filter((each) => each !== null);
@@ -652,7 +689,7 @@ export function DatabaseView({
 							<Sparkles aria-hidden />
 						</button>
 					)}
-					<FilterButton config={config} change={change} opened={database.setOpenFilter} />
+					<FilterButton config={config} change={change} open={database.pickingFilter} setOpen={database.setPickingFilter} opened={database.setOpenFilter} />
 					<SortButton config={config} change={change} />
 					{search === null ? (
 						<button type="button" className="db-icon-button" aria-label={t('搜索')} data-database-search onClick={() => setSearch('')}>
@@ -661,15 +698,12 @@ export function DatabaseView({
 					) : (
 						<SearchField value={search} set={setSearch} />
 					)}
-					<Settings config={config} change={change} host={host} />
+					<SettingsButton database={database} />
 					<NewButton config={config} change={change} host={host} add={() => void database.addRow()} />
 				</div>
 			</div>
-			{database.chosenRows.size > 0 && config.view === 'table' ? (
-				<ChosenBar database={database} rows={visible} />
-			) : (
-				<FilterChips config={config} change={change} openFilter={database.openFilter} setOpenFilter={database.setOpenFilter} />
-			)}
+			<FilterChips config={config} change={change} openFilter={database.openFilter} setOpenFilter={database.setOpenFilter} />
+			{picked && <ChosenBar database={database} rows={visible} />}
 			{database.peek && rows && <DatabasePeek database={database} rows={visible} slug={database.peek} />}
 			{problem ? (
 				<p className="db-note is-error">{problem}</p>
@@ -757,15 +791,16 @@ function freeViewName(views: ViewSettings[], base: string): string {
 	for (let n = 2; ; n += 1) if (!taken.has(`${base} ${n}`)) return `${base} ${n}`;
 }
 
-const LAYOUT_ICONS = { table: Table2, board: SquareKanban, gallery: LayoutGrid } as const;
 const LayoutIcon = ({ type }: { type: ViewType }) => {
 	const Icon = LAYOUT_ICONS[type];
 	return <Icon aria-hidden />;
 };
 
+const VIEW_DRAG = 'text/x-retainnote-view';
+
 /**
- * The views, as Notion's tabs over a database: one clicked is shown; the one shown clicked has its menu (its name typed
- * at the top, 布局, 复制, 删除); + adds one (a table, a board or a gallery, all rows, all columns).
+ * The views, as Notion's tabs over a database: one clicked is shown; the one shown clicked (or any,
+ * with the other button) has its menu (its name typed at the top, 布局, 复制, 删除); one dragged, put elsewhere; + adds one (a table, a board or a gallery, all rows, all columns).
  */
 function ViewTabs({ config, change, store, choose }: { config: DatabaseConfig; change(next: DatabaseConfig): void; store(next: DatabaseConfig): void; choose(id: string): void }) {
 	const [menu, setMenu] = useState(false);
@@ -775,6 +810,21 @@ function ViewTabs({ config, change, store, choose }: { config: DatabaseConfig; c
 		const named = withIds(next);
 		store(showView({ ...config, views: named }, 0));
 		choose(named[shown]!.id);
+	};
+	/** The tab another is dragged over, and which side of it. */
+	const [drop, setDrop] = useState<{ at: number; after: boolean } | null>(null);
+	const sideOf = (event: DragEvent) => {
+		const box = event.currentTarget.getBoundingClientRect();
+		return event.clientX > box.left + box.width / 2;
+	};
+	/** A tab put before or after another; the view shown stays the one shown. */
+	const move = (from: number, to: number, after: boolean) => {
+		const moved = views[from];
+		if (!moved || from === to) return;
+		const named = withIds(views);
+		const rest = named.filter((_, index) => index !== from);
+		rest.splice(rest.indexOf(named[to]!) + (after ? 1 : 0), 0, named[from]!);
+		keep(rest, rest.indexOf(named[config.viewIndex]!));
 	};
 	const add = (type: ViewType) => keep([...views, newView(config, type, freeViewName(views, layoutName(type)))], views.length);
 	return (
@@ -786,7 +836,33 @@ function ViewTabs({ config, change, store, choose }: { config: DatabaseConfig; c
 						type="button"
 						role="tab"
 						aria-selected={index === config.viewIndex}
-						className={cn('db-tab', index === config.viewIndex && 'is-active')}
+						className={cn('db-tab', index === config.viewIndex && 'is-active', drop?.at === index && (drop.after ? 'is-drop-after' : 'is-drop-before'))}
+						draggable={views.length > 1}
+						onDragStart={(event) => {
+							event.dataTransfer.setData(VIEW_DRAG, String(index));
+							event.dataTransfer.effectAllowed = 'move';
+						}}
+						onDragOver={(event) => {
+							if (!event.dataTransfer.types.includes(VIEW_DRAG)) return;
+							event.preventDefault();
+							const after = sideOf(event);
+							if (drop?.at !== index || drop.after !== after) setDrop({ at: index, after });
+						}}
+						onDragLeave={() => setDrop(null)}
+						onDragEnd={() => setDrop(null)}
+						onDrop={(event) => {
+							const from = event.dataTransfer.getData(VIEW_DRAG);
+							setDrop(null);
+							if (!from) return;
+							event.preventDefault();
+							move(Number(from), index, sideOf(event));
+						}}
+						onContextMenu={(event) => {
+							// Its menu, whichever is shown (as Notion's): it shown first.
+							event.preventDefault();
+							if (index !== config.viewIndex) choose(view.id);
+							setMenu(true);
+						}}
 						data-database-view-tab={viewName(view)}
 						data-database-view-type={view.type}
 						onClick={index === config.viewIndex ? undefined : () => choose(view.id)}
@@ -862,11 +938,6 @@ function ViewMenu({
 		keep(renamed(typed.current, next) ?? next, shown);
 		close();
 	};
-	const layout = (type: ViewType) => {
-		if (type === config.view) return;
-		const choices = config.columns.filter((column) => column.type === 'select' || column.type === 'checkbox');
-		change({ ...config, view: type, group: type === 'board' ? (config.group ?? choices[0]?.name ?? null) : config.group });
-	};
 	return (
 		<div className="db-menu">
 			<label className="db-column-name">
@@ -890,7 +961,7 @@ function ViewMenu({
 			</label>
 			<div className="db-menu-caption">{t('布局')}</div>
 			{VIEW_TYPES.map((type) => (
-				<MenuRow key={type} icon={LAYOUT_ICONS[type]} active={config.view === type} note={config.view === type ? <Check aria-hidden /> : null} onClick={() => layout(type)} data-database-view-layout={type}>
+				<MenuRow key={type} icon={LAYOUT_ICONS[type]} active={config.view === type} note={config.view === type ? <Check aria-hidden /> : null} onClick={() => change(laidOut(config, type))} data-database-view-layout={type}>
 					{layoutName(type)}
 				</MenuRow>
 			))}
@@ -963,133 +1034,6 @@ function TemplateItems({ config, change, templates }: { config: DatabaseConfig; 
 	);
 }
 
-/** ⋯: which columns are shown, which template a new row is made from, what the board is by. */
-function Settings({ config, change, host }: { config: DatabaseConfig; change(next: DatabaseConfig): void; host: DatabaseHost }) {
-	const [templates, setTemplates] = useState<Array<{ id: string; name: string }>>([]);
-	const groups = config.columns.filter((column) => column.type === 'select' || column.type === 'checkbox');
-	return (
-		<DropdownMenu onOpenChange={(open) => open && void host.templates().then(setTemplates, () => {})}>
-			<DropdownMenuTrigger asChild>
-				<button type="button" className="db-icon-button" aria-label={t('数据库设置')} data-database-settings>
-					<Ellipsis aria-hidden />
-				</button>
-			</DropdownMenuTrigger>
-			<DropdownMenuContent align="end" className="db-dropdown w-60" onCloseAutoFocus={keepFocus}>
-				<DropdownMenuLabel>{t('显示的属性')}</DropdownMenuLabel>
-				{config.columns.length === 0 && <DropdownMenuItem disabled>{t('还没有属性')}</DropdownMenuItem>}
-				{config.columns.map((column) => (
-					<DropdownMenuCheckboxItem
-						key={column.name}
-						checked={!column.hidden}
-						data-database-shown={column.name}
-						onSelect={(event) => event.preventDefault()}
-						onCheckedChange={(shown) => {
-							const { hidden: _, ...rest } = column;
-							change({
-								...config,
-								columns: config.columns.map((each) => (each.name === column.name ? (shown ? rest : { ...rest, hidden: true }) : each)),
-							});
-						}}
-					>
-						{column.name}
-					</DropdownMenuCheckboxItem>
-				))}
-				<DropdownMenuSeparator />
-				{config.view === 'board' && (
-					<DropdownMenuSub>
-						<DropdownMenuSubTrigger>{config.group ? t('分组：{column}', { column: config.group }) : t('分组…')}</DropdownMenuSubTrigger>
-						<DropdownMenuSubContent className="db-dropdown">
-							{groups.length === 0 && <DropdownMenuItem disabled>{t('先加一个单选或勾选属性')}</DropdownMenuItem>}
-							{groups.map((column) => (
-								<DropdownMenuCheckboxItem key={column.name} checked={config.group === column.name} onCheckedChange={() => change({ ...config, group: column.name })}>
-									{column.name}
-								</DropdownMenuCheckboxItem>
-							))}
-						</DropdownMenuSubContent>
-					</DropdownMenuSub>
-				)}
-				{config.view === 'gallery' && <GallerySettings config={config} change={change} />}
-				<DropdownMenuSub>
-					<DropdownMenuSubTrigger data-database-open-as-menu>{config.openAs === 'page' ? t('打开方式：整页') : t('打开方式：侧边预览')}</DropdownMenuSubTrigger>
-					<DropdownMenuSubContent className="db-dropdown">
-						<DropdownMenuCheckboxItem checked={config.openAs === 'peek'} data-database-open-as="peek" onCheckedChange={() => change({ ...config, openAs: 'peek' })}>
-							{t('侧边预览')}
-						</DropdownMenuCheckboxItem>
-						<DropdownMenuCheckboxItem checked={config.openAs === 'page'} data-database-open-as="page" onCheckedChange={() => change({ ...config, openAs: 'page' })}>
-							{t('整页')}
-						</DropdownMenuCheckboxItem>
-					</DropdownMenuSubContent>
-				</DropdownMenuSub>
-				{config.view === 'table' && (
-					<DropdownMenuSub>
-						<DropdownMenuSubTrigger data-database-table-group-menu>{config.tableGroup ? t('分组：{column}', { column: config.tableGroup }) : t('分组…')}</DropdownMenuSubTrigger>
-						<DropdownMenuSubContent className="db-dropdown">
-							<DropdownMenuCheckboxItem checked={config.tableGroup === null} onCheckedChange={() => change({ ...config, tableGroup: null })}>
-								{t('不分组')}
-							</DropdownMenuCheckboxItem>
-							{groups.length === 0 && <DropdownMenuItem disabled>{t('先加一个单选或勾选属性')}</DropdownMenuItem>}
-							{groups.map((column) => (
-								<DropdownMenuCheckboxItem key={column.name} checked={config.tableGroup === column.name} data-database-table-group={column.name} onCheckedChange={() => change({ ...config, tableGroup: column.name })}>
-									{column.name}
-								</DropdownMenuCheckboxItem>
-							))}
-						</DropdownMenuSubContent>
-					</DropdownMenuSub>
-				)}
-				<DropdownMenuSub>
-					<DropdownMenuSubTrigger>{t('新页面用的模板')}</DropdownMenuSubTrigger>
-					<DropdownMenuSubContent className="db-dropdown">
-						<TemplateItems config={config} change={change} templates={templates} />
-					</DropdownMenuSubContent>
-				</DropdownMenuSub>
-			</DropdownMenuContent>
-		</DropdownMenu>
-	);
-}
-
-const CARD_SIZE_NAMES = { small: () => t('小'), medium: () => t('中'), large: () => t('大') } as const;
-
-/** A gallery's: what its cards show at their top (卡片预览), and how big they are (卡片大小). */
-function GallerySettings({ config, change }: { config: DatabaseConfig; change(next: DatabaseConfig): void }) {
-	const urls = config.columns.filter((column) => column.type === 'url');
-	const coverName = config.cover === 'none' ? t('不显示') : config.cover === 'page' ? t('页面里的图') : config.cover.column;
-	return (
-		<>
-			<DropdownMenuSub>
-				<DropdownMenuSubTrigger data-database-cover-menu>{t('卡片预览：{cover}', { cover: coverName })}</DropdownMenuSubTrigger>
-				<DropdownMenuSubContent className="db-dropdown">
-					<DropdownMenuCheckboxItem checked={config.cover === 'page'} data-database-cover="page" onCheckedChange={() => change({ ...config, cover: 'page' })}>
-						{t('页面里的图')}
-					</DropdownMenuCheckboxItem>
-					{urls.map((column) => (
-						<DropdownMenuCheckboxItem
-							key={column.name}
-							checked={typeof config.cover === 'object' && config.cover.column === column.name}
-							data-database-cover={column.name}
-							onCheckedChange={() => change({ ...config, cover: { column: column.name } })}
-						>
-							{column.name}
-						</DropdownMenuCheckboxItem>
-					))}
-					<DropdownMenuCheckboxItem checked={config.cover === 'none'} data-database-cover="none" onCheckedChange={() => change({ ...config, cover: 'none' })}>
-						{t('不显示')}
-					</DropdownMenuCheckboxItem>
-				</DropdownMenuSubContent>
-			</DropdownMenuSub>
-			<DropdownMenuSub>
-				<DropdownMenuSubTrigger data-database-card-size-menu>{t('卡片大小：{size}', { size: CARD_SIZE_NAMES[config.cardSize]() })}</DropdownMenuSubTrigger>
-				<DropdownMenuSubContent className="db-dropdown">
-					{CARD_SIZES.map((size) => (
-						<DropdownMenuCheckboxItem key={size} checked={config.cardSize === size} data-database-card-size={size} onCheckedChange={() => change({ ...config, cardSize: size })}>
-							{CARD_SIZE_NAMES[size]()}
-						</DropdownMenuCheckboxItem>
-					))}
-				</DropdownMenuSubContent>
-			</DropdownMenuSub>
-		</>
-	);
-}
-
 /** 新建 (a row, from the template chosen), and beside it ▾: which template. */
 function NewButton({ config, change, host, add }: { config: DatabaseConfig; change(next: DatabaseConfig): void; host: DatabaseHost; add(): void }) {
 	const [templates, setTemplates] = useState<Array<{ id: string; name: string }>>([]);
@@ -1114,80 +1058,6 @@ function NewButton({ config, change, host, add }: { config: DatabaseConfig; chan
 					</DropdownMenuItem>
 				</DropdownMenuContent>
 			</DropdownMenu>
-		</div>
-	);
-}
-
-/**
- * The rows chosen by their boxes (as Notion's): how many; a value set in all of them (a choice, a box, today, or
- * emptied); copied as a spreadsheet's rows; deleted (asked once); let go of.
- */
-function ChosenBar({ database, rows }: { database: Database; rows: Row[] }) {
-	const { config, chosenRows, host } = database;
-	const chosen = rows.filter((row) => chosenRows.has(row.slug));
-	const columns = config.columns.filter((column) => !column.hidden);
-	const today = new Date();
-	const day = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-	const copy = () => {
-		const text = tableText([[TITLE, ...columns.map((column) => column.name)], ...chosen.map((row) => [copiedText(row, TITLE), ...columns.map((column) => copiedText(row, column))])]);
-		void navigator.clipboard.writeText(text).then(
-			() => host.toast(t('已复制 {count} 行', { count: chosen.length })),
-			() => host.toast(t('没能复制'), true),
-		);
-	};
-	return (
-		<div className="db-chosen" data-database-chosen>
-			<span className="db-chosen-count">{t('已选 {count} 行', { count: chosen.length })}</span>
-			<DropdownMenu>
-				<DropdownMenuTrigger asChild>
-					<button type="button" className="db-icon-button is-wide" data-database-chosen-edit>
-						<PencilLine aria-hidden />
-						{t('编辑属性')}
-					</button>
-				</DropdownMenuTrigger>
-				<DropdownMenuContent align="start" className="db-dropdown w-56" onCloseAutoFocus={keepFocus}>
-					{columns.length === 0 && <DropdownMenuItem disabled>{t('还没有属性')}</DropdownMenuItem>}
-					{columns.map((column) => (
-						<DropdownMenuSub key={column.name}>
-							<DropdownMenuSubTrigger data-database-chosen-column={column.name}>{column.name}</DropdownMenuSubTrigger>
-							<DropdownMenuSubContent className="db-dropdown">
-								{(column.type === 'select' || column.type === 'multi') &&
-									(column.options ?? []).map((option) => (
-										<DropdownMenuItem key={option} data-database-chosen-value={option} onSelect={() => void database.setChosen(column, column.type === 'multi' ? [option] : option)}>
-											{option}
-										</DropdownMenuItem>
-									))}
-								{column.type === 'checkbox' && (
-									<>
-										<DropdownMenuItem onSelect={() => void database.setChosen(column, true)}>{t('勾上')}</DropdownMenuItem>
-										<DropdownMenuItem onSelect={() => void database.setChosen(column, false)}>{t('取消勾选')}</DropdownMenuItem>
-									</>
-								)}
-								{column.type === 'date' && <DropdownMenuItem onSelect={() => void database.setChosen(column, day)}>{t('今天')}</DropdownMenuItem>}
-								{column.type !== 'checkbox' && (
-									<>
-										{(((column.type === 'select' || column.type === 'multi') && (column.options ?? []).length > 0) || column.type === 'date') && <DropdownMenuSeparator />}
-										<DropdownMenuItem data-database-chosen-empty={column.name} onSelect={() => void database.setChosen(column, null)}>
-											{t('清空')}
-										</DropdownMenuItem>
-									</>
-								)}
-							</DropdownMenuSubContent>
-						</DropdownMenuSub>
-					))}
-				</DropdownMenuContent>
-			</DropdownMenu>
-			<button type="button" className="db-icon-button is-wide" onClick={copy} data-database-chosen-copy>
-				<Copy aria-hidden />
-				{t('复制')}
-			</button>
-			<button type="button" className="db-icon-button is-wide is-danger" onClick={() => void database.removeChosen()} data-database-chosen-delete>
-				<Trash2 aria-hidden />
-				{t('删除')}
-			</button>
-			<button type="button" className="db-icon-button" aria-label={t('取消选择')} onClick={() => database.letRowsGo()} data-database-chosen-close>
-				<X aria-hidden />
-			</button>
 		</div>
 	);
 }

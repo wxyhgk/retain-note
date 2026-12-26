@@ -2,8 +2,11 @@ import { useState, type DragEvent } from 'react';
 import { Check, FileText, Plus } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
-import { cn, boardLists, freeColumnName, shown, shownDate, type Column, type Row, Pill, ROW_DRAG } from './DatabaseBoard.host';
+import { cn, boardLists, freeColumnName, shown, shownDate, type Column, type Row, Pill, ROW_DRAG, toneOf } from './DatabaseBoard.host';
 import type { Database } from './DatabaseView';
+
+/** What a list dragged by its head carries (its choice). */
+const LIST_DRAG = 'text/x-retainnote-list';
 
 /** The card a drag is over in a list (none: past its cards), and whether before or after it (by which half). */
 function cardPlace(event: DragEvent): { card: string | null; after: boolean } {
@@ -26,6 +29,8 @@ export function DatabaseBoard({ database, rows }: { database: Database; rows: Ro
 		card: string | null;
 		after: boolean;
 	} | null>(null);
+	/** The list another is dragged to by its head, and which side of it. */
+	const [listOver, setListOver] = useState<{ list: string; after: boolean } | null>(null);
 	if (!column) return <NoGroup database={database} />;
 	// The rows with none: a list only when there are some.
 	const lists = boardLists(rows, config).filter((list) => list.value !== null || list.rows.length > 0);
@@ -58,18 +63,45 @@ export function DatabaseBoard({ database, rows }: { database: Database; rows: Ro
 					<section
 						key={key}
 						data-board-list={key}
-						className={cn('db-lane', over?.list === key && 'is-over')}
+						data-tone={column.type === 'select' && list.value !== null ? toneOf(list.value) : 0}
+						className={cn('db-lane', over?.list === key && 'is-over', listOver?.list === key && (listOver.after ? 'is-list-after' : 'is-list-before'))}
 						onDragOver={(event) => {
+							if (event.dataTransfer.types.includes(LIST_DRAG)) {
+								if (list.value === null) return;
+								event.preventDefault();
+								const after = rightHalf(event);
+								if (listOver?.list !== key || listOver.after !== after) setListOver({ list: key, after });
+								return;
+							}
 							if (!event.dataTransfer.types.includes(ROW_DRAG)) return;
 							event.preventDefault();
 							const next = { list: key, ...cardPlace(event) };
 							if (over?.list !== next.list || over.card !== next.card || over.after !== next.after) setOver(next);
 						}}
-						onDragLeave={(event) => !event.currentTarget.contains(event.relatedTarget as Node) && setOver((now) => (now?.list === key ? null : now))}
-						onDrop={dropped(list.value)}
+						onDragLeave={(event) => {
+							if (event.currentTarget.contains(event.relatedTarget as Node)) return;
+							setOver((now) => (now?.list === key ? null : now));
+							setListOver((now) => (now?.list === key ? null : now));
+						}}
+						onDrop={(event) => {
+							const moved = event.dataTransfer.getData(LIST_DRAG);
+							setListOver(null);
+							if (!moved) return dropped(list.value)(event);
+							event.preventDefault();
+							if (list.value !== null) database.moveOption(column, moved, list.value, rightHalf(event));
+						}}
 					>
-						<header className="db-lane-head">
-							{list.value === null ? <span className="db-lane-none">{label(null)}</span> : <Pill>{label(list.value)}</Pill>}
+						<header
+							className="db-lane-head"
+							draggable={column.type === 'select' && list.value !== null}
+							onDragStart={(event) => {
+								event.dataTransfer.setData(LIST_DRAG, key);
+								event.dataTransfer.effectAllowed = 'move';
+							}}
+							onDragEnd={() => setListOver(null)}
+							data-board-list-head={key}
+						>
+							{list.value === null ? <span className="db-lane-none">{label(null)}</span> : <Pill tone={column.type === 'checkbox' ? 0 : undefined}>{label(list.value)}</Pill>}
 							<span className="db-lane-count">{list.rows.length}</span>
 							<span className="db-grow" />
 							<button type="button" className="db-icon-button" aria-label={t('在这一组新建')} onClick={() => void database.addRow(list.value === null ? {} : { [column.name]: valueOf(list.value) })}>
@@ -109,6 +141,12 @@ export function DatabaseBoard({ database, rows }: { database: Database; rows: Ro
 			{column.type === 'select' && <NewGroup column={column} database={database} />}
 		</div>
 	);
+}
+
+/** Whether a drag over a list is over its right half (to go after it, not before). */
+function rightHalf(event: DragEvent): boolean {
+	const box = event.currentTarget.getBoundingClientRect();
+	return event.clientX > box.left + box.width / 2;
 }
 
 /** A value on a card: a choice its chip, a box its name ticked, a day as shown; nothing, nothing. */

@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ListFilter, Plus, Trash2, X } from 'lucide-react';
+import { useEffect, useRef, useState, type DragEvent } from 'react';
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, GripVertical, ListFilter, Plus, Trash2, X } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
 import { filterOps, TITLE, type ColumnType, type DatabaseConfig, type Filter, type FilterOp } from '@blog/database/config.ts';
-import { DatePicker, MenuLine, MenuRow, Pop, TYPE_ICONS } from './database-parts';
+import { belowMiddle, Choose, DatePicker, MenuLine, MenuRow, Pill, Pop, TYPE_ICONS } from './database-parts';
 
 /** Filters and order, as Notion's: the toolbar's buttons, the chips of those in force under it, and what each chip opens. */
 
@@ -69,8 +69,7 @@ function PropertyPicker({ config, pick, caption }: Props & { pick(column: string
 }
 
 /** 筛选 in the toolbar: a column picked, its filter added and opened. */
-export function FilterButton({ config, change, opened }: Props & { opened(index: number): void }) {
-	const [open, setOpen] = useState(false);
+export function FilterButton({ config, change, open, setOpen, opened }: Props & { open: boolean; setOpen(open: boolean): void; opened(index: number): void }) {
 	return (
 		<Pop
 			open={open}
@@ -118,9 +117,12 @@ export function SortButton({ config, change }: Props) {
 	);
 }
 
+const SORT_DRAG = 'text/x-retainnote-sort';
+
 /** The order: by which columns, which way (the first deciding, the next between those equal by it…). */
-function SortEditor({ config, change }: Props) {
+export function SortEditor({ config, change }: Props) {
 	const [adding, setAdding] = useState(false);
+	const [drop, setDrop] = useState<{ column: string; after: boolean } | null>(null);
 	const names = [TITLE, ...config.columns.map((column) => column.name)];
 	if (!config.sorts.length || adding) {
 		return (
@@ -141,9 +143,47 @@ function SortEditor({ config, change }: Props) {
 	return (
 		<div className="db-menu">
 			{config.sorts.map((sort, index) => (
-				<div key={sort.column} className="db-sort-row" data-database-sort-row={sort.column}>
-					<select
-						className="db-select"
+				<div
+					key={sort.column}
+					className={cn('db-sort-row', drop?.column === sort.column && (drop.after ? 'is-drop-after' : 'is-drop-before'))}
+					data-database-sort-row={sort.column}
+					onDragOver={(event: DragEvent) => {
+						if (!event.dataTransfer.types.includes(SORT_DRAG)) return;
+						event.preventDefault();
+						const after = belowMiddle(event);
+						if (drop?.column !== sort.column || drop.after !== after) setDrop({ column: sort.column, after });
+					}}
+					onDragLeave={() => setDrop(null)}
+					onDrop={(event) => {
+						const moved = config.sorts.find((each) => each.column === event.dataTransfer.getData(SORT_DRAG));
+						setDrop(null);
+						if (!moved) return;
+						event.preventDefault();
+						if (moved.column === sort.column) return;
+						const rest = config.sorts.filter((each) => each !== moved);
+						rest.splice(rest.findIndex((each) => each.column === sort.column) + (belowMiddle(event) ? 1 : 0), 0, moved);
+						change({ ...config, sorts: rest });
+					}}
+				>
+					{/* Which decides first: dragged, when there are several. */}
+					{config.sorts.length > 1 && (
+						<span
+							className="db-sort-grip"
+							draggable
+							data-database-sort-grip={sort.column}
+							onDragStart={(event) => {
+								event.dataTransfer.setData(SORT_DRAG, sort.column);
+								event.dataTransfer.effectAllowed = 'move';
+								const row = event.currentTarget.parentElement;
+								if (row) event.dataTransfer.setDragImage(row, 8, 16);
+							}}
+							onDragEnd={() => setDrop(null)}
+						>
+							<GripVertical aria-hidden />
+						</span>
+					)}
+					<Choose
+						aria-label={t('按哪个属性排序…')}
 						value={sort.column}
 						onChange={(event) =>
 							change({
@@ -157,9 +197,9 @@ function SortEditor({ config, change }: Props) {
 						{names.map((name) => (
 							<option key={name}>{name}</option>
 						))}
-					</select>
-					<select
-						className="db-select"
+					</Choose>
+					<Choose
+						aria-label={t('升序还是降序')}
 						value={sort.dir}
 						data-database-sort-dir
 						onChange={(event) =>
@@ -171,7 +211,7 @@ function SortEditor({ config, change }: Props) {
 					>
 						<option value="asc">{t('升序')}</option>
 						<option value="desc">{t('降序')}</option>
-					</select>
+					</Choose>
 					<button
 						type="button"
 						className="db-icon-button"
@@ -236,7 +276,8 @@ export function FilterChips({
 					width={filterWidth(typeOf(config, filter.column))}
 					trigger={
 						<button type="button" className={cn('db-chip', filled(filter) && 'is-on')} data-database-filter-chip={filter.column}>
-							{chipText(config, filter)}
+							<FilterIcon config={config} column={filter.column} />
+							<span className="db-chip-text">{chipText(config, filter)}</span>
 							<ChevronDown aria-hidden className="db-chip-caret" />
 						</button>
 					}
@@ -273,10 +314,15 @@ export function FilterChips({
 	);
 }
 
+function FilterIcon({ config, column }: { config: DatabaseConfig; column: string }) {
+	const Icon = TYPE_ICONS[typeOf(config, column)];
+	return <Icon aria-hidden />;
+}
+
 const filterWidth = (type: ColumnType | 'title') => (type === 'date' ? 280 : 260);
 const filled = (filter: Filter) => filter.op === 'empty' || filter.op === 'not-empty' || filter.op === 'checked' || (Array.isArray(filter.value) ? filter.value.length > 0 : filter.value !== '');
 
-function chipText(config: DatabaseConfig, filter: Filter): string {
+export function chipText(config: DatabaseConfig, filter: Filter): string {
 	const type = typeOf(config, filter.column);
 	if (filter.op === 'checked') return `${filter.column}：${filter.value === 'false' ? t('未勾选') : t('已勾选')}`;
 	if (filter.op === 'empty' || filter.op === 'not-empty') return `${filter.column}：${opName(filter.op, type)}`;
@@ -303,13 +349,13 @@ function FilterEditor({ config, change, index, close }: Props & { index: number;
 			<div className="db-filter-head">
 				<span className="db-filter-column">{filter.column}</span>
 				{type !== 'checkbox' && (
-					<select className="db-select is-plain" value={filter.op} data-database-filter-op onChange={(event) => set({ op: event.target.value as FilterOp })}>
+					<Choose className="is-plain" aria-label={t('怎么比')} value={filter.op} data-database-filter-op onChange={(event) => set({ op: event.target.value as FilterOp })}>
 						{filterOps(type).map((op) => (
 							<option key={op} value={op}>
 								{opName(op, type)}
 							</option>
 						))}
-					</select>
+					</Choose>
 				)}
 				<span className="db-grow" />
 				<button
@@ -358,9 +404,7 @@ function FilterEditor({ config, change, index, close }: Props & { index: number;
 								<span className={cn('db-check is-small', on && 'is-checked')} aria-hidden>
 									{on ? '✓' : ''}
 								</span>
-								<span className="db-pill">
-									<span className="db-pill-text">{option}</span>
-								</span>
+								<Pill>{option}</Pill>
 							</button>
 						);
 					})}

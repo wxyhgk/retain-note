@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Calendar, ChevronLeft, ChevronRight, CircleChevronDown, Ellipsis, GripVertical, Hash, Link as LinkIcon, Sparkles, SquareCheck, Tags, Trash2, Type, X, type LucideIcon } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ComponentProps, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { ALargeSmall, Calendar, ChevronDown, ChevronLeft, ChevronRight, CircleChevronDown, Ellipsis, GripVertical, Hash, Link as LinkIcon, List, Sparkles, SquareCheck, TextAlignStart, Trash2, X, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
@@ -9,11 +9,11 @@ import { COLUMN_TYPES, shownDate, type Column, type ColumnType } from '@blog/dat
 /** The pieces the database's table and board are made of: a choice's chip, a menu's rows, the pickers (choices, a day), a cell's field. */
 
 export const TYPE_ICONS: Record<ColumnType | 'title', LucideIcon> = {
-	title: Type,
-	text: Type,
+	title: ALargeSmall,
+	text: TextAlignStart,
 	number: Hash,
 	select: CircleChevronDown,
-	multi: Tags,
+	multi: List,
 	date: Calendar,
 	checkbox: SquareCheck,
 	url: LinkIcon,
@@ -38,10 +38,21 @@ export const keepFocus = (event: Event) => event.preventDefault();
 
 export const said = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-/** A choice, as Notion's (gray, the RetainNote's one colour). */
-export function Pill({ children, onRemove }: { children: ReactNode; onRemove?(): void }) {
+/**
+ * A choice's colour, as Notion gives each one its own: one of nine (0, gray; the rest design.css's series, database.css
+ * `[data-tone]`), worked out of its name alone, so that it is the same in every view, on its row's page, and nothing more
+ * is kept in the file.
+ */
+export function toneOf(option: string): number {
+	let hash = 2166136261;
+	for (const char of option) hash = Math.imul(hash ^ char.codePointAt(0)!, 16777619) >>> 0;
+	return ((hash ^ (hash >>> 15)) >>> 0) % 9;
+}
+
+/** A choice, as Notion's: a chip of its colour. `tone`: another than its name's (0, gray, for what is no choice). */
+export function Pill({ children, onRemove, tone = typeof children === 'string' ? toneOf(children) : 0 }: { children: ReactNode; onRemove?(): void; tone?: number }) {
 	return (
-		<span className="db-pill">
+		<span className="db-pill" data-tone={tone}>
 			<span className="db-pill-text">{children}</span>
 			{onRemove && (
 				<button type="button" className="db-pill-x" aria-label={t('去掉')} onClick={onRemove}>
@@ -50,6 +61,22 @@ export function Pill({ children, onRemove }: { children: ReactNode; onRemove?():
 			)}
 		</span>
 	);
+}
+
+/**
+ * ↑↓ through a menu's rows, as in Notion's menus (from its field too, where they do nothing else): not what is
+ * already taken (the choices' own ↑↓), nor from a `<select>` or several lines of words, nor in one popped up from it.
+ */
+function throughRows(event: KeyboardEvent<HTMLElement>): void {
+	if ((event.key !== 'ArrowDown' && event.key !== 'ArrowUp') || event.defaultPrevented || event.nativeEvent.isComposing) return;
+	const from = event.target as HTMLElement;
+	if (!event.currentTarget.contains(from) || from.matches('select, textarea')) return;
+	const rows = [...event.currentTarget.querySelectorAll<HTMLElement>('button.db-menu-row, button.db-layout')];
+	if (!rows.length) return;
+	event.preventDefault();
+	const at = rows.indexOf(from.closest<HTMLElement>('button')!);
+	const next = event.key === 'ArrowDown' ? (at + 1) % rows.length : at < 0 ? rows.length - 1 : (at - 1 + rows.length) % rows.length;
+	rows[next]!.focus();
 }
 
 /** A popover of the database's (its look: database.css `.db-pop`). */
@@ -77,7 +104,7 @@ export function Pop({
 	return (
 		<Popover open={open} onOpenChange={onOpenChange}>
 			<PopoverTrigger asChild>{trigger}</PopoverTrigger>
-			<PopoverContent align={align} side={side} sideOffset={offset} onCloseAutoFocus={keepFocus} className={cn('db-pop', className)} style={width ? { width } : undefined}>
+			<PopoverContent align={align} side={side} sideOffset={offset} onCloseAutoFocus={keepFocus} onKeyDown={throughRows} className={cn('db-pop', className)} style={width ? { width } : undefined}>
 				{children}
 			</PopoverContent>
 		</Popover>
@@ -107,6 +134,16 @@ export function MenuRow({
 			<span className="db-menu-label">{children}</span>
 			{note !== undefined && <span className="db-menu-note">{note}</span>}
 		</button>
+	);
+}
+
+/** One of a few, picked from the system's list (a sort's column and way, how a filter compares). */
+export function Choose({ className, ...rest }: ComponentProps<'select'>) {
+	return (
+		<span className={cn('db-choose', className)}>
+			<select className="db-select" {...rest} />
+			<ChevronDown aria-hidden />
+		</span>
 	);
 }
 
@@ -190,6 +227,13 @@ export function CellField({ value, numeric, initial, done }: { value: string; nu
 	);
 }
 
+const OPTION_DRAG = 'text/x-retainnote-option';
+/** Whether a drag over a line is over its lower half (to go after it, not before). */
+export function belowMiddle(event: DragEvent): boolean {
+	const box = event.currentTarget.getBoundingClientRect();
+	return event.clientY > box.top + box.height / 2;
+}
+
 /**
  * Choosing (单选, 多选), as Notion's: those chosen at the top (× takes one away), a field to type in; below, the
  * choices there are (typed for, only), and「新建」the one typed when it is not among them. Each choice's ⋯: renamed,
@@ -202,6 +246,7 @@ export function OptionPicker({
 	addOption,
 	renameOption,
 	removeOption,
+	moveOption,
 }: {
 	column: Column;
 	chosen: string[];
@@ -210,7 +255,16 @@ export function OptionPicker({
 	/** Where the choices may be changed (the table, not a row's page): their ⋯. */
 	renameOption?(from: string, to: string): void;
 	removeOption?(option: string): void;
+	/** Its ⋮⋮ dragged: put before or after another (the order they are sorted by, the board's lists too). */
+	moveOption?(option: string, target: string, after: boolean): void;
 }) {
+	const [drop, setDrop] = useState<{ option: string; after: boolean } | null>(null);
+	const over = (option: string) => (event: DragEvent) => {
+		if (!event.dataTransfer.types.includes(OPTION_DRAG)) return;
+		event.preventDefault();
+		const after = belowMiddle(event);
+		if (drop?.option !== option || drop.after !== after) setDrop({ option, after });
+	};
 	const [typed, setTyped] = useState('');
 	const [at, setAt] = useState(0);
 	const many = column.type === 'multi';
@@ -262,9 +316,28 @@ export function OptionPicker({
 			<div className="db-menu">
 				<div className="db-menu-caption">{options.length ? (many ? t('选几个，或新建一个') : t('选一个，或新建一个')) : t('写一个，按 ↩ 新建')}</div>
 				{matching.map((option, index) => (
-					<div key={option} className={cn('db-option-row', index === at && 'is-at')} onMouseEnter={() => setAt(index)}>
+					<div
+						key={option}
+						className={cn('db-option-row', index === at && 'is-at', drop?.option === option && (drop.after ? 'is-drop-after' : 'is-drop-before'))}
+						onMouseEnter={() => setAt(index)}
+						draggable={Boolean(moveOption)}
+						onDragStart={(event) => {
+							event.dataTransfer.setData(OPTION_DRAG, option);
+							event.dataTransfer.effectAllowed = 'move';
+						}}
+						onDragOver={over(option)}
+						onDragLeave={() => setDrop(null)}
+						onDragEnd={() => setDrop(null)}
+						onDrop={(event) => {
+							const moved = event.dataTransfer.getData(OPTION_DRAG);
+							setDrop(null);
+							if (!moved) return;
+							event.preventDefault();
+							moveOption?.(moved, option, belowMiddle(event));
+						}}
+					>
 						<button type="button" className="db-option-pick" data-database-option={option} onClick={() => pick(option)}>
-							<GripVertical aria-hidden className="db-option-grip" />
+							{moveOption && <GripVertical aria-hidden className="db-option-grip" />}
 							<Pill>{option}</Pill>
 						</button>
 						{renameOption && removeOption && <OptionMenu option={option} rename={(to) => renameOption(option, to)} remove={() => removeOption(option)} taken={options} />}

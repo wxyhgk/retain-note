@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { ArrowDown, ArrowLeftToLine, ArrowRightToLine, ArrowUp, ArrowUpRight, Check, ChevronDown, ChevronRight, EyeOff, FileText, GripVertical, ListFilter, Plus, Trash2, WrapText } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { ArrowDown, ArrowDownToLine, ArrowLeftToLine, ArrowRightToLine, ArrowUp, ArrowUpRight, ArrowUpToLine, Check, ChevronDown, ChevronRight, EyeOff, FileText, GripVertical, Group, ListFilter, Maximize2, PanelRight, Plus, Sigma, Trash2, WrapText } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import {
@@ -64,6 +65,26 @@ export function DatabaseTable({ database, rows }: { database: Database; rows: Ro
 	/** The rows as they are shown, in order (those of folded groups left out): what the keys go through. */
 	const shownRows = groups ? groups.flatMap((group) => (folded.has(keyOf(group.value)) ? [] : group.rows)) : rows;
 	const keys = useTableKeys(database, shownRows, columns);
+	/** The row whose menu is open where it was pressed with the other button (as Notion's), and where that was. */
+	const [asked, setAsked] = useState<{ row: Row; x: number; y: number } | null>(null);
+	const [asking, setAsking] = useState(false);
+	const askRow = (event: ReactMouseEvent<HTMLElement>) => {
+		const target = event.target as HTMLElement;
+		// In what it popped up, in words being typed, on a link: the browser's own menu.
+		if (!event.currentTarget.contains(target) || target.closest('input, textarea, a')) return;
+		// From the keys (the menu key, ⇧F10), the table having them: the row of the cell chosen.
+		const cell = target.closest<HTMLElement>('.database-row') ?? event.currentTarget.querySelector<HTMLElement>('.db-td.is-cursor');
+		const slug = cell?.closest<HTMLElement>('.database-row')?.dataset.row;
+		const row = shownRows.find((each) => each.slug === slug);
+		if (!cell || !row) return;
+		event.preventDefault();
+		const box = cell.getBoundingClientRect();
+		const byKeys = cell.classList.contains('is-cursor');
+		setAsked({ row, x: byKeys ? box.left : event.clientX, y: byKeys ? box.bottom : event.clientY });
+		setAsking(true);
+	};
+	/** What a row put beside `row` is given: its group's choice. */
+	const like = (row: Row): Record<string, unknown> => (groupColumn && row.props[groupColumn.name] !== undefined ? { [groupColumn.name]: row.props[groupColumn.name] } : {});
 
 	const over = (row: Row) => (event: DragEvent) => {
 		if (!event.dataTransfer.types.includes(ROW_DRAG)) return;
@@ -93,7 +114,7 @@ export function DatabaseTable({ database, rows }: { database: Database; rows: Ro
 			onDrop={dropped(row)}
 		>
 			<div className={cn('db-td db-td-title', config.titleWrap && 'is-wrap', keys.marks(row.slug, TITLE))} role="cell" data-column={TITLE} style={{ width: titleWidth }} onMouseDown={keys.press(row.slug, TITLE)}>
-				<RowHandle row={row} rows={shownRows} database={database} dragging={(on) => setDragged(on ? row.slug : null)} />
+				<RowHandle row={row} rows={shownRows} like={like(row)} database={database} dragging={(on) => setDragged(on ? row.slug : null)} />
 				<TitleCell row={row} database={database} />
 			</div>
 			{columns.map((column) => (
@@ -106,7 +127,14 @@ export function DatabaseTable({ database, rows }: { database: Database; rows: Ro
 	);
 
 	return (
-		<div className="db-scroll">
+		<div className="db-scroll" onContextMenu={askRow}>
+			{asked &&
+				createPortal(
+					<Pop open={asking} onOpenChange={setAsking} width={220} offset={2} trigger={<span className="db-point" style={{ left: asked.x, top: asked.y }} />}>
+						<RowMenu row={asked.row} like={like(asked.row)} database={database} close={() => setAsking(false)} />
+					</Pop>,
+					document.body,
+				)}
 			{/* Rows of cells as wide as their columns (divs, as Notion's: the editor's table look is not theirs); the keys its
 			    own while no cell is typed in (useTableKeys). */}
 			<div className="db-table" role="table" style={{ width }} tabIndex={-1} ref={database.table} onKeyDown={keys.down} onCopy={keys.copy} onPaste={keys.paste}>
@@ -132,6 +160,7 @@ export function DatabaseTable({ database, rows }: { database: Database; rows: Ro
 							return (
 								<div key={key} className="db-group" data-database-group={key}>
 									<div className="db-tr db-group-head" role="row" style={{ width }}>
+										<span className="db-stays">
 										<button
 											type="button"
 											className="db-group-toggle"
@@ -148,13 +177,16 @@ export function DatabaseTable({ database, rows }: { database: Database; rows: Ro
 										</button>
 										<GroupName column={groupColumn!} value={group.value} />
 										<span className="db-group-count">{group.rows.length}</span>
+										</span>
 									</div>
 									{!shut && group.rows.map((row) => drawRow(row))}
 									{!shut && (
 										<div className="db-tr db-foot" style={{ width }}>
 											<button type="button" className="db-add-row" data-database-group-add={key} onClick={() => void database.addRow(group.value === null ? {} : { [groupColumn!.name]: groupColumn!.type === 'checkbox' ? group.value === 'true' : group.value })}>
-												<Plus aria-hidden />
-												{t('新建')}
+												<span className="db-stays">
+													<Plus aria-hidden />
+													{t('新建')}
+												</span>
 											</button>
 										</div>
 									)}
@@ -165,8 +197,10 @@ export function DatabaseTable({ database, rows }: { database: Database; rows: Ro
 				{!groups && (
 					<div className="db-tr db-foot" style={{ width }}>
 						<button type="button" className="db-add-row" data-database-add-row onClick={() => void database.addRow()}>
-							<Plus aria-hidden />
-							{t('新建')}
+							<span className="db-stays">
+								<Plus aria-hidden />
+								{t('新建')}
+							</span>
 						</button>
 					</div>
 				)}
@@ -359,8 +393,8 @@ function ColumnHead({ column, database, resize, width }: { column: Column; datab
 }
 
 /** A column's menu, as Notion's: its name typed at the top; its kind; filter, order, hide; a column put left or right of it; taken away. */
-function ColumnMenu({ column, database, close }: { column: Column; database: Database; close(): void }) {
-	const [mode, setMode] = useState<'main' | 'type' | 'delete'>('main');
+export function ColumnMenu({ column, database, close }: { column: Column; database: Database; close(): void }) {
+	const [mode, setMode] = useState<'main' | 'type' | 'calc' | 'delete'>('main');
 	const [name, setName] = useState(column.name);
 	const typed = useRef(name);
 	typed.current = name;
@@ -389,6 +423,27 @@ function ColumnMenu({ column, database, close }: { column: Column; database: Dat
 			/>
 		);
 	}
+	const calc = database.config.calcs[column.name] ?? 'none';
+	if (mode === 'calc') {
+		return (
+			<div className="db-menu">
+				{calcKinds(column.type).map((kind) => (
+					<MenuRow
+						key={kind}
+						onClick={() => {
+							database.setCalc(column.name, kind);
+							close();
+						}}
+						note={kind === calc ? <Check aria-hidden /> : null}
+						data-database-column-calc={kind}
+					>
+						{calcName(kind)}
+					</MenuRow>
+				))}
+			</div>
+		);
+	}
+	const grouped = database.config.tableGroup === column.name;
 	if (mode === 'delete') {
 		return (
 			<div className="db-menu">
@@ -446,6 +501,33 @@ function ColumnMenu({ column, database, close }: { column: Column; database: Dat
 			)}
 			<MenuLine />
 			<SortAndFilter database={database} name={column.name} close={close} />
+			{(column.type === 'select' || column.type === 'checkbox') && (
+				<MenuRow
+					icon={Group}
+					onClick={() => {
+						close();
+						database.change({ ...database.config, tableGroup: grouped ? null : column.name });
+					}}
+					note={grouped ? <Check aria-hidden /> : null}
+					data-database-group-by={column.name}
+				>
+					{t('按它分组')}
+				</MenuRow>
+			)}
+			<MenuRow
+				icon={Sigma}
+				onClick={() => setMode('calc')}
+				note={
+					<>
+						{calc === 'none' ? null : calcName(calc)}
+						<ChevronRight aria-hidden />
+					</>
+				}
+				data-database-column-calc-menu
+			>
+				{t('计算')}
+			</MenuRow>
+			<MenuLine />
 			<MenuRow icon={WrapText} onClick={() => database.wrapColumn(column, !column.wrap)} note={column.wrap ? <Check aria-hidden /> : null} data-database-wrap={column.name}>
 				{t('换行显示')}
 			</MenuRow>
@@ -503,7 +585,7 @@ function AddColumn({ database }: { database: Database }) {
  * At a row's left (shown on hover, as Notion's): its box, to choose it with others (⇧, a run of them); ⋮⋮, dragged, the
  * row moved, clicked, its menu (open it, delete it).
  */
-function RowHandle({ row, rows, database, dragging }: { row: Row; rows: Row[]; database: Database; dragging(on: boolean): void }) {
+function RowHandle({ row, rows, like, database, dragging }: { row: Row; rows: Row[]; like: Record<string, unknown>; database: Database; dragging(on: boolean): void }) {
 	const [open, setOpen] = useState(false);
 	const chosen = database.chosenRows.has(row.slug);
 	return (
@@ -523,7 +605,7 @@ function RowHandle({ row, rows, database, dragging }: { row: Row; rows: Row[]; d
 				open={open}
 				onOpenChange={setOpen}
 				side="left"
-				width={200}
+				width={220}
 				trigger={
 					<button
 						type="button"
@@ -544,29 +626,51 @@ function RowHandle({ row, rows, database, dragging }: { row: Row; rows: Row[]; d
 					</button>
 				}
 			>
-				<div className="db-menu">
-					<MenuRow
-						icon={ArrowUpRight}
-						onClick={() => {
-							setOpen(false);
-							database.openRow(row.slug);
-						}}
-					>
-						{t('打开')}
-					</MenuRow>
-					<MenuRow
-						icon={Trash2}
-						danger
-						data-database-delete-row
-						onClick={() => {
-							setOpen(false);
-							void database.removeRow(row);
-						}}
-					>
-						{t('删除')}
-					</MenuRow>
-				</div>
+				<RowMenu row={row} like={like} database={database} close={() => setOpen(false)} />
 			</Pop>
+		</div>
+	);
+}
+
+/** A row's menu, as Notion's (its ⋮⋮ clicked, or the row pressed with the other button): opened beside, whole or in a tab; a row put over or under it (`like`: what it is given); deleted. */
+function RowMenu({ row, like, database, close }: { row: Row; like: Record<string, unknown>; database: Database; close(): void }) {
+	const line = (icon: typeof Plus, text: string, name: string, act: () => void) => (
+		<MenuRow
+			icon={icon}
+			onClick={() => {
+				close();
+				act();
+			}}
+			data-database-row-action={name}
+		>
+			{text}
+		</MenuRow>
+	);
+	return (
+		<div className="db-menu">
+			{line(PanelRight, t('在侧边预览里打开'), 'peek', () => database.peekRow(row.slug))}
+			{line(Maximize2, t('整页打开'), 'page', () => database.host.open(row.slug))}
+			{line(ArrowUpRight, t('在新标签页打开'), 'tab', () => database.host.openInNewTab(row.slug))}
+			<MenuLine />
+			{/* (Sorted, a row goes where the order puts it.) */}
+			{database.config.sorts.length === 0 && (
+				<>
+					{line(ArrowUpToLine, t('在上面插入一行'), 'above', () => void database.addRow(like, { before: row.slug }))}
+					{line(ArrowDownToLine, t('在下面插入一行'), 'below', () => void database.addRow(like, { after: row.slug }))}
+					<MenuLine />
+				</>
+			)}
+			<MenuRow
+				icon={Trash2}
+				danger
+				data-database-delete-row
+				onClick={() => {
+					close();
+					void database.removeRow(row);
+				}}
+			>
+				{t('删除')}
+			</MenuRow>
 		</div>
 	);
 }
@@ -597,8 +701,8 @@ function TitleCell({ row, database }: { row: Row; database: Database }) {
 			<button type="button" className="db-title-text database-title" onClick={() => database.setEditing({ slug: row.slug, column: TITLE })}>
 				{row.title || <span className="db-faint">{t('无标题')}</span>}
 			</button>
-			<button type="button" className="db-open" data-database-open onClick={() => database.openRow(row.slug)}>
-				<ArrowUpRight aria-hidden />
+			<button type="button" className="db-open" data-database-open title={database.config.openAs === 'page' ? t('整页打开') : t('在侧边预览里打开')} onClick={() => database.openRow(row.slug)}>
+				{database.config.openAs === 'page' ? <Maximize2 aria-hidden /> : <PanelRight aria-hidden />}
 				{t('打开')}
 			</button>
 		</div>
@@ -613,12 +717,12 @@ function afterTyping(database: Database, how?: string): void {
 	requestAnimationFrame(() => database.table.current?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: how === 'back-tab', bubbles: true })));
 }
 
-/** A cell: its value as its kind shows it; clicked, edited so (a box ticked at once). */
-export function Cell({ row, column, database }: { row: Row; column: Column; database: Database }) {
+/** A cell: its value as its kind shows it; clicked, edited so (a box ticked at once). `inPeek`: in the row's peek, the keys not the table's after. */
+export function Cell({ row, column, database, inPeek = false }: { row: Row; column: Column; database: Database; inPeek?: boolean }) {
 	const value = row.props[column.name];
 	const [open, setPickerOpen] = useState(false);
 	// Its picker asked for from the keyboard (Enter on it); closed, the keys back to the table.
-	const asked = database.picking?.slug === row.slug && database.picking.column === column.name;
+	const asked = !inPeek && database.picking?.slug === row.slug && database.picking.column === column.name;
 	useEffect(() => {
 		if (!asked) return;
 		setPickerOpen(true);
@@ -626,7 +730,7 @@ export function Cell({ row, column, database }: { row: Row; column: Column; data
 	}, [asked]);
 	const setOpen = (next: boolean) => {
 		setPickerOpen(next);
-		if (!next) database.focusTable();
+		if (!next && !inPeek) database.focusTable();
 	};
 	const set = (next: unknown) => void database.setValue(row, column, next);
 	if (column.type === 'checkbox') {
@@ -689,11 +793,13 @@ export function Cell({ row, column, database }: { row: Row; column: Column; data
 					addOption={(option) => database.addOption(column, option)}
 					renameOption={(from, to) => database.renameOption(column, from, to)}
 					removeOption={(option) => database.removeOption(column, option)}
+					moveOption={(option, target, after) => database.moveOption(column, option, target, after)}
 				/>
 			</Pop>
 		);
 	}
-	const editing = database.editing?.slug === row.slug && database.editing.column === column.name;
+	const editing = database.editing?.slug === row.slug && database.editing.column === column.name && Boolean(database.editing.inPeek) === inPeek;
+	const edit = () => database.setEditing({ slug: row.slug, column: column.name, ...(inPeek ? { inPeek } : {}) });
 	if (editing) {
 		return (
 			<div className="db-cell-edit">
@@ -704,15 +810,15 @@ export function Cell({ row, column, database }: { row: Row; column: Column; data
 					done={(next, how) => {
 						database.setEditing(null);
 						if (next !== null && next.trim() !== shown(value)) set(next.trim() || null);
-						afterTyping(database, how);
+						if (!inPeek) afterTyping(database, how);
 					}}
 				/>
 			</div>
 		);
 	}
-	if (column.type === 'ai') return <AiCell row={row} column={column} database={database} />;
+	if (column.type === 'ai') return <AiCell row={row} column={column} database={database} edit={edit} />;
 	return (
-		<div role="button" tabIndex={-1} className={cn('db-cell', column.type === 'number' && 'is-number')} data-database-cell onClick={() => database.setEditing({ slug: row.slug, column: column.name })}>
+		<div role="button" tabIndex={-1} className={cn('db-cell', column.type === 'number' && 'is-number')} data-database-cell onClick={edit}>
 			{column.type === 'url' && typeof value === 'string' && value ? (
 				<>
 					<span className="db-url">{value}</span>
