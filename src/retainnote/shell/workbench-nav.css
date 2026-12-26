@@ -200,12 +200,14 @@
 }
 
 .page-strip { display: none; }
+/* The sizes of Notion's desktop tabs: a row 36px tall in the sidebar's ground, tabs of 200px that narrow evenly to 36,
+   the open one in the page's colour and joined to it. */
 @media (min-width: 1101px) and (min-height: 600px) {
-	.retainnote-shell:has(.page-strip) { --workspace-bar-height: 80px; }
+	.retainnote-shell:has(.page-strip) { --workspace-bar-height: 76px; }
 	.retainnote-bar:has(.page-strip) {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) auto;
-		grid-template-rows: var(--retainnote-sp-40) var(--retainnote-sp-40);
+		grid-template-rows: var(--retainnote-sp-36) var(--retainnote-sp-40);
 		padding-inline: var(--retainnote-sp-12);
 	}
 	.bar-navigation:has(.page-strip) {
@@ -213,35 +215,55 @@
 		height: 100%;
 		margin-inline: calc(-1 * var(--retainnote-sp-12));
 		padding-inline: var(--retainnote-sp-12);
-		border-bottom: 1px solid var(--retainnote-line);
+		background: var(--retainnote-sidebar);
+		box-shadow: inset 0 -1px var(--retainnote-line);
 	}
-	.page-strip, .strip-items { display: flex; align-items: center; min-width: 0; gap: var(--retainnote-sp-4); }
-	.strip-items { overflow-x: auto; scrollbar-width: none; }
+	.page-strip { display: flex; flex: 1; align-items: center; align-self: stretch; min-width: 0; gap: var(--retainnote-sp-4); margin-inline-start: var(--retainnote-sp-4); }
+	.strip-items { display: flex; flex: 0 1 auto; align-self: stretch; min-width: 0; overflow: auto hidden; scrollbar-width: none; }
 	.strip-item {
-		display: flex;
-		align-items: center;
+		--strip-ground: var(--retainnote-sidebar);
+		position: relative;
+		container-type: inline-size;
 		flex: 0 1 auto;
-		min-width: 88px;
-		max-width: 200px;
-		height: var(--retainnote-h-sm);
-		color: rgb(var(--gray-dark));
-		border-radius: var(--retainnote-radius-sm);
+		width: 200px;
+		min-width: var(--retainnote-sp-36);
+		background: var(--strip-ground);
+		box-shadow: inset 1px 0 var(--retainnote-line), inset 0 -1px var(--retainnote-line);
+		color: var(--retainnote-muted);
 	}
-	.strip-item[data-pinned] { flex: none; min-width: 0; }
-	.strip-item[data-pinned] .truncate { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
-	.strip-item[data-drop] { box-shadow: inset 2px 0 0 var(--retainnote-focus); }
-	.strip-page svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); flex-shrink: 0; }
-	.strip-item:is(:hover, :focus-within), .strip-add:hover, .strip-close:hover { background: var(--retainnote-hover); }
-	.strip-item[data-active] { background: var(--retainnote-selected); color: rgb(var(--black)); font-weight: 500; }
+	.strip-item:last-child { box-shadow: inset 1px 0 var(--retainnote-line), inset -1px 0 var(--retainnote-line), inset 0 -1px var(--retainnote-line); }
+	.strip-item:is(:hover, :focus-within) { --strip-ground: color-mix(in oklab, rgb(var(--gray-dark)) 5%, var(--retainnote-sidebar)); color: rgb(var(--gray-dark)); }
+	.strip-item[data-active] { --strip-ground: var(--surface); box-shadow: inset 1px 0 var(--retainnote-line); color: rgb(var(--gray-dark)); }
+	.strip-item[data-active]:last-child { box-shadow: inset 1px 0 var(--retainnote-line), inset -1px 0 var(--retainnote-line); }
+	.strip-item[data-pinned] { flex: none; width: var(--retainnote-sp-36); }
+	.strip-item[data-pinned] .strip-name { display: none; }
+	.strip-item[data-drop]::after {
+		content: '';
+		position: absolute;
+		z-index: 3;
+		inset-block: 0;
+		inset-inline-start: 0;
+		width: var(--retainnote-sp-4);
+		background: color-mix(in oklab, var(--retainnote-focus) 45%, transparent);
+		pointer-events: none;
+	}
+	.strip-item[data-drop='after']::after { inset-inline: auto 0; }
 	.strip-page {
 		display: flex;
-		gap: var(--retainnote-sp-6);
+		gap: var(--retainnote-sp-8);
 		align-items: center;
-		padding-inline: var(--retainnote-sp-10);
-		min-width: 0;
+		width: 100%;
 		height: 100%;
-		font-size: var(--retainnote-fs-body);
+		padding-inline: var(--retainnote-sp-10);
+		font-size: var(--retainnote-fs-ui);
+		font-weight: 500;
 	}
+	.strip-icon { display: grid; flex: none; place-items: center; width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); opacity: 0.75; }
+	.strip-item:is([data-active], :hover, :focus-within) .strip-icon { opacity: 1; }
+	.strip-icon svg { width: 100%; height: 100%; }
+	/* The open tab's name ends in …, another's fades out. */
+	.strip-name { flex: 1; min-width: 0; overflow: hidden; text-align: start; white-space: nowrap; mask-image: linear-gradient(to right, rgb(var(--black)) calc(100% - 9px), transparent); }
+	.strip-item[data-active] .strip-name { mask-image: none; text-overflow: ellipsis; }
 	.strip-add, .strip-close {
 		display: grid;
 		flex: none;
@@ -251,10 +273,19 @@
 		color: rgb(var(--gray));
 		border-radius: var(--retainnote-radius-sm);
 	}
-	.strip-close { margin-inline-end: var(--retainnote-sp-4); }
+	.strip-add:hover { background: var(--retainnote-hover); }
 	.strip-add svg { width: var(--retainnote-icon-md); }
+	/* Over the end of the name, which fades under it. */
+	.strip-close { position: absolute; z-index: 2; inset-block: 0; inset-inline-end: var(--retainnote-sp-6); margin-block: auto; background: var(--strip-ground); transition: opacity var(--retainnote-dur-fast) var(--retainnote-ease-out); }
+	.strip-close::before { content: ''; position: absolute; inset-block: 0; inset-inline: calc(-1 * var(--retainnote-sp-16)) 100%; background: linear-gradient(to right, transparent, var(--strip-ground)); pointer-events: none; }
+	.strip-close:hover { background: linear-gradient(var(--retainnote-hover), var(--retainnote-hover)) var(--strip-ground); color: rgb(var(--gray-dark)); }
 	.strip-close svg { width: var(--retainnote-icon-sm); }
 	.page-strip button:focus-visible { outline: 2px solid var(--retainnote-focus); outline-offset: -2px; }
+	/* No room for it beside the icon: the open tab alone has one. */
+	@container (max-width: 52px) {
+		.strip-item:not([data-active]) > .strip-close, .strip-close::before { display: none; }
+		.strip-close { inset-inline: 0; margin-inline: auto; }
+	}
 	@media (hover: hover) and (pointer: fine) {
 		.strip-item:not(:hover, :focus-within) .strip-close { opacity: 0; }
 	}

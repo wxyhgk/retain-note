@@ -102,6 +102,10 @@ export function shortcutGroups(commands: readonly KeyedCommand[] = []): Shortcut
 				{ label: t('立刻保存（平时自动保存）'), keys: [...APP_KEYS.save] },
 				{ label: t('后退、前进'), keys: [APP_KEYS.back, APP_KEYS.forward] },
 				{ label: t('按住或右键 ‹ ›：最近去过的页面、全部历史'), keys: [] },
+				{ label: t('在新标签页打开页面'), keys: ['Mod-t'] },
+				{ label: t('重新打开关闭的标签页'), keys: ['Mod-Shift-t'] },
+				{ label: t('下一个、上一个标签页'), keys: ['Ctrl-Tab', 'Ctrl-Shift-Tab'] },
+				{ label: t('第 1 到 8 个、最后一个标签页'), keys: ['Mod-1', 'Mod-9'] },
 				{ label: t('在这一页里查找替换'), keys: [APP_KEYS.findInArticle] },
 				{ label: t('在全部页面里查找替换'), keys: [APP_KEYS.findEverywhere] },
 				{ label: t('对话管理'), keys: [APP_KEYS.manageChats] },
@@ -174,7 +178,7 @@ export function shortcutGroups(commands: readonly KeyedCommand[] = []): Shortcut
 			title: t('Mac 应用'),
 			rows: [
 				{ label: t('放大、缩小、原来大小'), keys: ['Mod-=', 'Mod--', 'Mod-0'] },
-				{ label: t('关掉窗口'), keys: ['Mod-w'] },
+				{ label: t('关闭标签页，只剩一个时关掉窗口'), keys: ['Mod-w'] },
 				{ label: t('退出'), keys: ['Mod-q'] },
 			],
 		});
