@@ -212,21 +212,21 @@ test('设置 › 诊断 › 文件检查: files no page uses go to the trash onl
 	await expect(unused.filter({ hasText: 'plot.html' })).toHaveCount(0);
 
 	// Not moved unless the question is answered yes.
-	page.once('dialog', (dialog) => void dialog.dismiss());
+	const asked = page.locator('#ask-confirm');
 	await unused.filter({ hasText: 'img/lonely.png' }).getByRole('button', { name: '移到回收站' }).click();
+	await asked.locator('[data-confirm="no"]').click();
+	await expect(asked).toHaveCount(0);
 	await expect(unused.filter({ hasText: 'img/lonely.png' })).toBeVisible();
 	expect(fixtureHas('img/lonely.png')).toBe(true);
-	page.once('dialog', (dialog) => void dialog.accept());
 	await unused.filter({ hasText: 'img/lonely.png' }).getByRole('button', { name: '移到回收站' }).click();
+	await asked.locator('[data-confirm="yes"]').click();
 	await expect(unused.filter({ hasText: 'img/lonely.png' })).toHaveCount(0);
 	expect(fixtureHas('img/lonely.png')).toBe(false);
 	// Those chosen, at once.
 	await unused.filter({ hasText: 'assets/old-data.csv' }).getByRole('checkbox').check();
-	page.once('dialog', (dialog) => {
-		expect(dialog.message()).toContain('assets/old-data.csv 移到回收站？');
-		void dialog.accept();
-	});
 	await shown.getByRole('button', { name: '把选中的 1 个移到回收站' }).click();
+	await expect(asked).toContainText('assets/old-data.csv 移到回收站？');
+	await asked.locator('[data-confirm="yes"]').click();
 	await expect(unused.filter({ hasText: 'assets/old-data.csv' })).toHaveCount(0);
 	expect(fixtureHas('assets/old-data.csv')).toBe(false);
 

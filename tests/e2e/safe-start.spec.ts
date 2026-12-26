@@ -86,8 +86,8 @@ test('出错记录: an error nothing caught is told to the server once, counted 
 	await expect(shown.locator('.page-error', { hasText: 'e2e 没人等的失败' })).toContainText('没人处理的失败');
 	await kept.getByRole('button').click();
 	await expect(kept.locator('pre')).toContainText('at draw (http://127.0.0.1/src/retainnote/x.ts?t=1:3:9)');
-	page.once('dialog', (dialog) => void dialog.accept());
 	await shown.getByRole('button', { name: '清空' }).click();
+	await page.locator('#ask-confirm [data-confirm="yes"]').click();
 	await expect(shown).toContainText('没有出错记录。');
 });
 
