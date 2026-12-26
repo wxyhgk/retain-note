@@ -7,6 +7,7 @@ import type { EditorView } from '@milkdown/prose/view';
 import { $prose } from '@milkdown/utils';
 
 import { articlePath } from '@blog/markdown/articles/article-references.mjs';
+import { decoded, isPicture, pictureUrl } from '@blog/answer-text/references.ts';
 import { selectBlockInHand } from '@blog/editor-kit/blocks/block-keys.ts';
 import { BlockRangeSelection, selectableBlock, selectBlockForHandle } from '@blog/editor-kit/blocks/block-range.ts';
 import { htmlWithCopied, readCopied, writeCopied, type Copied } from '@blog/editor-kit/clipboard/copied.ts';
@@ -99,7 +100,7 @@ function movedJson(value: unknown, placed: Readonly<Record<string, string>>): un
 }
 
 /** A picture an AI's answer shows from this machine (`![](/Users/…/plot.png)`, or as the panel serves it). */
-const MACHINE_PICTURE = /(!\[[^\]]*\]\()(\/api\/retainnote\/conversations\/picture\?path=[^)\s]+|\/(?:Users|home|var|tmp|private)\/[^)\s]+?\.(?:png|jpe?g|gif|webp|svg))((?:\s+"[^"]*")?\))/giu;
+const MACHINE_PICTURE = /(!\[[^\]]*\]\()(\/api\/retainnote\/conversations\/picture\?path=[^)\s]+|\/(?:Users|home|var|tmp|private|[a-z]:)\/[^)\s]+?\.(?:png|jpe?g|gif|webp|svg))((?:\s+"[^"]*")?\))/giu;
 
 /** The answer's pictures from this machine put into the page's `img/`, the Markdown pointed at them there. */
 async function withPicturesIn(markdown: string, host: PasteFilesHost, current: () => boolean): Promise<string> {
@@ -107,11 +108,15 @@ async function withPicturesIn(markdown: string, host: PasteFilesHost, current: (
 	for (const match of markdown.matchAll(MACHINE_PICTURE)) {
 		const written = match[2]!;
 		if (placed.has(written)) continue;
-		const address = written.startsWith('/api/') ? written : `/api/retainnote/conversations/picture?path=${encodeURIComponent(written)}`;
-		const response = await fetch(address);
+		// A Windows file URL's pathname has a slash before its drive. Only ask the
+		// panel's existing local image route, never fetch a URL from the clipboard.
+		const source = written.startsWith('/api/') ? new URLSearchParams(written.slice(written.indexOf('?'))).get('path') : decoded(written);
+		if (!source) continue;
+		const path = source.replace(/^file:\/\/(?=\/)/iu, '').replace(/^\/(?=[a-z]:\/)/iu, '');
+		if (!isPicture(path) || /^(?:[/\\]{2}|[a-z][\w+.-]+:)/iu.test(path) || path.split(/[/\\]/u).includes('..')) continue;
+		const response = await fetch(pictureUrl(path));
 		if (!response.ok) continue;
-		const path = decodeURIComponent(/path=([^&]+)/u.exec(address)?.[1] ?? 'picture.png');
-		const name = path.split('/').pop() || 'picture.png';
+		const name = path.split(/[/\\]/u).pop() || 'picture.png';
 		const blob = await response.blob();
 		// upload chooses the page open at the time it is called.
 		if (!current()) break;
