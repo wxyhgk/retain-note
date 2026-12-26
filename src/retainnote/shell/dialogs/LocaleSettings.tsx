@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Languages } from 'lucide-react';
+import { Languages } from '../../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';

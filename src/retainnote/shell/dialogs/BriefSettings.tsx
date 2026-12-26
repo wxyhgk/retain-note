@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { CalendarClock, Clock, FileText, Globe, Inbox, Newspaper, Play, Plus, Tags, Telescope, X } from 'lucide-react';
+import { CalendarClock, Clock, FileText, Globe, Inbox, Newspaper, Play, Plus, Tags, Telescope, X } from '../../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';

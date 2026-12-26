@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { UserRound } from 'lucide-react';
+import { UserRound } from '../../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cancelDeepSeekSignIn, deepseekAccount, installDeepSeek, signInDeepSeek, signOutDeepSeek, type DeepSeekAccountShown } from '../../api/conversations';

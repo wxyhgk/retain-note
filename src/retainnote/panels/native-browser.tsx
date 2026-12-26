@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, ExternalLink, MessageSquarePlus, Plus, RotateCw, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ExternalLink, MessageSquarePlus, Plus, RotateCw, X } from '../icons/index.ts';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 
 import { t } from '@blog/i18n/index.mjs';

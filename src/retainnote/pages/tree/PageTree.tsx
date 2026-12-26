@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react';
 
-import { ArrowUpToLine, Check, ChevronRight, ChevronsDownUp, ChevronsUpDown, Columns2, Copy, Ellipsis, FilePlus2, FileText, FolderInput, GitCommitHorizontal, Merge, PencilLine, Plus, Star, SquareArrowOutUpRight, Table2, Trash2, X } from 'lucide-react';
+import { ArrowUpToLine, Check, ChevronRight, ChevronsDownUp, ChevronsUpDown, Columns2, Copy, Ellipsis, FilePlus2, FileText, FolderInput, GitCommitHorizontal, Merge, PencilLine, Plus, Star, SquareArrowOutUpRight, Table2, Trash2, X } from '../../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import {

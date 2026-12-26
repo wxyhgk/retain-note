@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
-import { Check, ChevronDown, Copy, Maximize2, Plus, Search, Sparkles, Table2, Trash2, X } from 'lucide-react';
+import { Check, ChevronDown, Copy, Maximize2, Plus, Search, Sparkles, Table2, Trash2, X } from '../../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { AiCellEvent, AiColumnStatus, DatabaseColumnsChange } from '@retainnote/api/client';

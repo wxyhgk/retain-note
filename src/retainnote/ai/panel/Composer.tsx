@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 
-import { AlertCircle, ArrowUp, AtSign, ChevronDown, ChevronUp, ClipboardList, Clock, FileText, Goal, Hexagon, Info, Maximize2, MessageCircle, Minimize2, Paperclip, Pause, Play, Plus, Quote, Send, Square, X } from 'lucide-react';
+import { AlertCircle, ArrowUp, AtSign, ChevronDown, ChevronUp, ClipboardList, Clock, FileText, Goal, Hexagon, Info, Maximize2, MessageCircle, Minimize2, Paperclip, Pause, Play, Plus, Quote, Send, Square, X } from '../../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { articleAddress } from '@blog/markdown/articles/rules.mjs';

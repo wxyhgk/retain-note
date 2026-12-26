@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type SVGProps } from 'react';
-import { Copy, Link2, Send, Unlink, type LucideIcon } from 'lucide-react';
+import { Copy, Link2, Send, Unlink, type LucideIcon } from '../../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { Button } from '@retainnote/ui/button';

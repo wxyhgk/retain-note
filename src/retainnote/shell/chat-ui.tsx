@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react';
-import { Archive, ArchiveRestore, BellDot, CheckCheck, CircleDot, Clock, FolderInput, FolderOpen, FolderSearch, MessageSquare, PanelRightOpen, PencilLine, Pin, PinOff, Plus, Trash2, Undo2, type LucideIcon } from 'lucide-react';
+import { Archive, ArchiveRestore, BellDot, CheckCheck, CircleDot, Clock, FolderInput, FolderOpen, FolderSearch, MessageSquare, PanelRightOpen, PencilLine, Pin, PinOff, Plus, Trash2, Undo2, type LucideIcon } from '../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { Conversation } from '@blog/agent-protocol/conversation.ts';

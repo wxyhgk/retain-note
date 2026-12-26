@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import { ChevronDown, Copy, RefreshCw } from 'lucide-react';
+import { ChevronDown, Copy, RefreshCw } from '../../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { Tip } from '../../ui/tooltip';

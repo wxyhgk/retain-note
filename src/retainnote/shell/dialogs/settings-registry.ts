@@ -40,7 +40,7 @@ import {
 	Telescope,
 	WandSparkles,
 	type LucideIcon,
-} from 'lucide-react';
+} from '../../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 

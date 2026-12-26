@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { FolderPlus, FolderSearch, RefreshCw, Upload, type LucideIcon } from 'lucide-react';
+import { FolderPlus, FolderSearch, RefreshCw, Upload, type LucideIcon } from '../../icons/index.ts';
 
 import { locale, t } from '@blog/i18n/index.mjs';
 import { officeKind } from '@blog/office/kinds.mjs';

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { motion } from 'motion/react';
-import { AlarmClock, Blocks, ChevronDown, Ellipsis, Eye, Inbox, MessageCircleQuestion, ShieldCheck, FolderUp, Newspaper, Upload, FileText, Globe, House, LayoutGrid, LayoutTemplate, Library, Sparkles, Plus, Settings, SlidersHorizontal, SquareArrowOutUpRight, SquarePen, StarOff, Table2, Trash2 } from 'lucide-react';
+import { AlarmClock, Blocks, ChevronDown, Ellipsis, Eye, Inbox, MessageCircleQuestion, ShieldCheck, FolderUp, Newspaper, Upload, FileText, Globe, House, LayoutGrid, LayoutTemplate, Library, Sparkles, Plus, Settings, SlidersHorizontal, SquareArrowOutUpRight, SquarePen, StarOff, Table2, Trash2 } from '../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';

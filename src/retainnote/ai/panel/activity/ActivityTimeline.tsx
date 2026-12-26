@@ -1,5 +1,5 @@
 import { memo, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Archive, Hourglass, Info, MessageCircleQuestion, ShieldCheck, ShieldQuestion, ShieldX } from 'lucide-react';
+import { Archive, Hourglass, Info, MessageCircleQuestion, ShieldCheck, ShieldQuestion, ShieldX } from '../../../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';

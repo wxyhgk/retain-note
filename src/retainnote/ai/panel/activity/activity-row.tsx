@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight } from '../../../icons/index.ts';
 
 import { cn } from '@retainnote/lib/utils';
 import type { Approval, StepStatus } from './model';

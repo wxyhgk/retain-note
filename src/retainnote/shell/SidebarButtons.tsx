@@ -1,5 +1,5 @@
 import type { ComponentProps, MouseEvent, ReactNode } from 'react';
-import { EyeOff, SlidersHorizontal, type LucideIcon } from 'lucide-react';
+import { EyeOff, SlidersHorizontal, type LucideIcon } from '../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';

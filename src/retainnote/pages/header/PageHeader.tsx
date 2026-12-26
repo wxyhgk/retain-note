@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 
-import { AlignLeft, Calendar, CircleDashed, Plus, Shapes, Tags } from 'lucide-react';
+import { AlignLeft, Calendar, CircleDashed, Plus, Shapes, Tags } from '../../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { Popover, PopoverAnchor, PopoverContent } from '@retainnote/ui/popover';

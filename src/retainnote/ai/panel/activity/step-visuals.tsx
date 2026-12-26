@@ -1,4 +1,4 @@
-import { ArrowRightLeft, Bot, Brain, Forward, FilePlus, FileText, FileX, Globe, Layers, ListChecks, Pencil, ShieldCheck, ShieldX, SquareTerminal, TextSearch, Wrench, type LucideIcon } from 'lucide-react';
+import { ArrowRightLeft, Bot, Brain, Forward, FilePlus, FileText, FileX, Globe, Layers, ListChecks, Pencil, ShieldCheck, ShieldX, SquareTerminal, TextSearch, Wrench, type LucideIcon } from '../../../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { Approval, ExitMeaning, StepKind, StepStatus, ToolDescriptor } from './model';

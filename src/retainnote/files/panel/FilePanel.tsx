@@ -1,5 +1,5 @@
 import { Fragment, useLayoutEffect, useMemo, useRef, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
-import { Ellipsis, File, Folder, FolderOpen, FolderPlus, Image, RefreshCw, Upload, type LucideIcon } from 'lucide-react';
+import { Ellipsis, File, Folder, FolderOpen, FolderPlus, Image, RefreshCw, Upload, type LucideIcon } from '../../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { fileSize } from '@blog/ui/file-size.mjs';

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Command, FileCode, MousePointerClick, Option, type LucideIcon } from 'lucide-react';
+import { Command, FileCode, MousePointerClick, Option, type LucideIcon } from '../../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { NativeSelect, NativeSelectOption } from '@retainnote/ui/native-select';

@@ -1,4 +1,4 @@
-import { FileText } from 'lucide-react';
+import { FileText } from '../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 

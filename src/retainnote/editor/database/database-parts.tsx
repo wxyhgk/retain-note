@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ComponentProps, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
-import { ALargeSmall, Calendar, ChevronDown, ChevronLeft, ChevronRight, CircleChevronDown, Ellipsis, GripVertical, Hash, Link as LinkIcon, List, Sparkles, SquareCheck, TextAlignStart, Trash2, X, type LucideIcon } from 'lucide-react';
+import { ALargeSmall, Calendar, ChevronDown, ChevronLeft, ChevronRight, CircleChevronDown, Ellipsis, GripVertical, Hash, Link as LinkIcon, List, Sparkles, SquareCheck, TextAlignStart, Trash2, X, type LucideIcon } from '../../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';

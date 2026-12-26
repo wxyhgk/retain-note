@@ -1,4 +1,4 @@
-import { Image, Smile } from 'lucide-react';
+import { Image, Smile } from '../../icons/index.ts';
 import type { ReactNode, RefObject } from 'react';
 import { t } from '@blog/i18n/index.mjs';
 

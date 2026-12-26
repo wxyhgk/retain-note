@@ -1,5 +1,5 @@
 import { useState, type DragEvent } from 'react';
-import { Check, FileText, Plus } from 'lucide-react';
+import { Check, FileText, Plus } from '../../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn, boardLists, freeColumnName, shown, shownDate, type Column, type Row, Pill, ROW_DRAG, toneOf } from './DatabaseBoard.host';

@@ -1,4 +1,4 @@
-import { Eye } from 'lucide-react';
+import { Eye } from '../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@retainnote/ui/popover';

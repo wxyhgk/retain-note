@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Globe, Hammer, NotebookPen, Puzzle, Server, type LucideIcon } from 'lucide-react';
+import { Globe, Hammer, NotebookPen, Puzzle, Server, type LucideIcon } from '../../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { PluginStatus } from '@blog/kernel/index.mjs';

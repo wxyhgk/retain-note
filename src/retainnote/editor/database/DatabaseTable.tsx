@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowDown, ArrowDownToLine, ArrowLeftToLine, ArrowRightToLine, ArrowUp, ArrowUpRight, ArrowUpToLine, Check, ChevronDown, ChevronRight, EyeOff, FileText, GripVertical, Group, ListFilter, Maximize2, PanelRight, Plus, Sigma, Trash2, WrapText } from 'lucide-react';
+import { ArrowDown, ArrowDownToLine, ArrowLeftToLine, ArrowRightToLine, ArrowUp, ArrowUpRight, ArrowUpToLine, Check, ChevronDown, ChevronRight, EyeOff, FileText, GripVertical, Group, ListFilter, Maximize2, PanelRight, Plus, Sigma, Trash2, WrapText } from '../../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import {

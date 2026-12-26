@@ -3,7 +3,7 @@
 import * as React from "react"
 import { Command as CommandPrimitive } from "cmdk"
 import { cn } from "@retainnote/lib/utils"
-import { SearchIcon } from "lucide-react"
+import { Search } from "../icons/index.ts"
 
 import {
   Dialog,
@@ -69,7 +69,7 @@ function CommandInput({
       data-slot="command-input-wrapper"
       className="flex h-9 items-center gap-2 border-b px-3"
     >
-      <SearchIcon className="size-(--retainnote-icon-md) shrink-0 text-muted-foreground" />
+      <Search className="size-(--retainnote-icon-md) shrink-0 text-muted-foreground" />
       <CommandPrimitive.Input
         data-slot="command-input"
         className={cn(

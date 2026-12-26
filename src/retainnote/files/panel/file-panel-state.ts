@@ -1,4 +1,4 @@
-import { AppWindow, Copy, ExternalLink, Eye, History, FolderPlus, FolderSearch, FolderUp, Link2, PenLine, ScanText, Table, Trash2, Upload } from 'lucide-react';
+import { AppWindow, Copy, ExternalLink, Eye, History, FolderPlus, FolderSearch, FolderUp, Link2, PenLine, ScanText, Table, Trash2, Upload } from '../../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { movedPath } from '@blog/markdown/articles/article-references.mjs';

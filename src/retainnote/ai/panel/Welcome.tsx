@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowUpRight, BookOpenText, Gift, KeyRound, RotateCw, Sparkles, UserRound, type LucideIcon } from 'lucide-react';
+import { ArrowUpRight, BookOpenText, Gift, KeyRound, RotateCw, Sparkles, UserRound, type LucideIcon } from '../../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { deepseekAccount, makeWelcomeIdeas, opencodeStatus, servicesFor, useOpenCode, welcomeIdeas, type WelcomeIdea } from '../../api/conversations';

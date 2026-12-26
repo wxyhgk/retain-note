@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CalendarDays, FileText, Folder, House, MessageCircle, Plus, X } from 'lucide-react';
+import { CalendarDays, FileText, Folder, House, MessageCircle, Plus, X } from '../icons/index.ts';
 import { t } from '@blog/i18n/index.mjs';
 import { Popover, PopoverContent, PopoverTrigger } from '@retainnote/ui/popover';
 import { keep, kept } from '../common/kept';

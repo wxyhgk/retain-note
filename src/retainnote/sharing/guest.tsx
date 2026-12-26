@@ -1,7 +1,7 @@
 import './guest.css';
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ArrowRight, UsersRound } from 'lucide-react';
+import { ArrowRight, UsersRound } from '../icons/index.ts';
 import { t } from '@blog/i18n/index.mjs';
 import { PageChannel, nameKey } from './channel';
 import { LivePage } from './LivePage';

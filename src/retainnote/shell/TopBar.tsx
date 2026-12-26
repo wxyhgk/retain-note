@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
-import { ChevronLeft, ChevronRight, Columns2, Ellipsis, ExternalLink, FileText, History, PanelLeft, PanelRight, Star, UsersRound } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Columns2, Ellipsis, ExternalLink, FileText, History, PanelLeft, PanelRight, Star, UsersRound } from '../icons/index.ts';
 
 import { locale, t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';

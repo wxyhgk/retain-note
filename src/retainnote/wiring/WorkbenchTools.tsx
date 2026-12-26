@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { retainnoteRoot } from '../common/page-errors';
-import { ArrowUpRight, FileCode2, FileSpreadsheet, FileText, Folder, Maximize2, Minimize2, NotebookPen, PanelRightClose, PanelRightOpen, SquareTerminal, X } from 'lucide-react';
+import { ArrowUpRight, FileCode2, FileSpreadsheet, FileText, Folder, Maximize2, Minimize2, NotebookPen, PanelRightClose, PanelRightOpen, SquareTerminal, X } from '../icons/index.ts';
 import { t } from '@blog/i18n/index.mjs';
 import { showContextMenu, type MenuItem } from '../common/context-menu';
 import { toolKey, type Tools, type ToolTab } from './workbench-tools-state';

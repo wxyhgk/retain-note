@@ -1,4 +1,4 @@
-import { ALargeSmall, Check, Monitor, Moon, Shirt, Snowflake, Sun, type LucideIcon } from 'lucide-react';
+import { ALargeSmall, Check, Monitor, Moon, Shirt, Snowflake, Sun, type LucideIcon } from '../../icons/index.ts';
 import type { ComponentProps, KeyboardEvent } from 'react';
 import { RadioGroup } from 'radix-ui';
 

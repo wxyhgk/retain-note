@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
 
-import { Bot, Circle, CircleCheck, CircleDashed, CircleDot, CircleSlash, CircleX, ListTodo, type LucideIcon } from 'lucide-react';
+import { Bot, Circle, CircleCheck, CircleDashed, CircleDot, CircleSlash, CircleX, ListTodo, type LucideIcon } from '../../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { ConversationItem, Subagent } from '@blog/agent-protocol/conversation.ts';

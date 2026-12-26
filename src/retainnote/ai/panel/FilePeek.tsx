@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
-import { ArrowUpRight, Folder, TriangleAlert } from 'lucide-react';
+import { ArrowUpRight, Folder, TriangleAlert } from '../../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { fileSize } from '@blog/ui/file-size.mjs';

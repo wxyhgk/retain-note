@@ -1,5 +1,5 @@
 import { useState, type DragEvent } from 'react';
-import { FileText, Plus } from 'lucide-react';
+import { FileText, Plus } from '../../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn, shown, type DatabaseConfig, type Row, CardValue, ROW_DRAG } from './DatabaseGallery.host';

@@ -1,7 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 
 import { createPortal } from 'react-dom';
-import { AppWindow, ArrowLeft, Check, Copy, File, FileArchive, FileCode2, FileImage, FileSpreadsheet, FileText, Folder, FolderSearch, PanelLeftOpen, Presentation, TriangleAlert, X, type LucideIcon } from 'lucide-react';
+import { AppWindow, ArrowLeft, Check, Copy, File, FileArchive, FileCode2, FileImage, FileSpreadsheet, FileText, Folder, FolderSearch, PanelLeftOpen, Presentation, TriangleAlert, X, type LucideIcon } from '../../icons/index.ts';
 
 import { locale, t } from '@blog/i18n/index.mjs';
 import { fileSize } from '@blog/ui/file-size.mjs';

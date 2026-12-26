@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
-import { CodeXml, Image as ImageIcon, Sun } from 'lucide-react';
+import { CodeXml, Image as ImageIcon, Sun } from '../../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { useCodeTokens } from '../code-highlight';

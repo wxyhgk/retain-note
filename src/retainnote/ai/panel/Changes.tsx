@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { FileSearch } from 'lucide-react';
+import { FileSearch } from '../../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { ChangedFile, ConversationItem } from '@blog/agent-protocol/conversation.ts';

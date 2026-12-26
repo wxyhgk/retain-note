@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type Dispatch, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type SetStateAction } from 'react';
 
-import { AlignJustify, AlignLeft, Check, ChevronDown, List, ListCollapse, Minus, Sparkles, TextQuote, type LucideIcon } from 'lucide-react';
+import { AlignJustify, AlignLeft, Check, ChevronDown, List, ListCollapse, Minus, Sparkles, TextQuote, type LucideIcon } from '../../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cutAnswer, FOLD_LEVELS, FOLDED_MARK, render, ruleLadder, worthFolding, type Folded, type FoldLevel } from '@blog/answer-text/fold.ts';

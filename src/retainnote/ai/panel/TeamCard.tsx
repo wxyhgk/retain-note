@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { ChevronRight, CircleAlert, CircleCheck, CircleDashed, CircleSlash, CircleX, Folder, Gauge, KeyRound, LogIn, MessageSquareText, PackageX, PowerOff, RotateCcw, ServerOff, Settings2, ShieldAlert, Timer, Wallet, WifiOff, type LucideIcon } from 'lucide-react';
+import { ChevronRight, CircleAlert, CircleCheck, CircleDashed, CircleSlash, CircleX, Folder, Gauge, KeyRound, LogIn, MessageSquareText, PackageX, PowerOff, RotateCcw, ServerOff, Settings2, ShieldAlert, Timer, Wallet, WifiOff, type LucideIcon } from '../../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { ConversationItem, Delegation } from '@blog/agent-protocol/conversation.ts';

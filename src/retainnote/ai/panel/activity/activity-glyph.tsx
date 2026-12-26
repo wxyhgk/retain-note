@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Feather } from 'lucide-react';
+import { Feather } from '../../../icons/index.ts';
 
 import { cn } from '@retainnote/lib/utils';
 import type { StepStatus } from './model';

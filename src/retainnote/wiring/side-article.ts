@@ -6,7 +6,7 @@ import { t } from '@blog/i18n/index.mjs';
 import { macrosFor } from '@blog/math/macros.mjs';
 import { useMacros } from '@blog/math/render.ts';
 import { keepFormulasFitted } from '@blog/math/browser/fit-formulas.ts';
-import { Columns2, Expand, FileText, PanelRight, RectangleVertical } from 'lucide-react';
+import { Columns2, Expand, FileText, PanelRight, RectangleVertical } from '../icons/index.ts';
 import { getArticle } from '../api/client';
 import { showContextMenu } from '../common/context-menu';
 import { watchDisk } from '../common/disk-events';

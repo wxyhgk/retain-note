@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import type { LucideIcon } from 'lucide-react';
+import type { LucideIcon } from '../../../icons/index.ts';
 
 import { cn } from '@retainnote/lib/utils';
 import type { StepStatus } from './model';

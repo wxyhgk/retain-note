@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bug, FileSearch, HardDrive, Search } from 'lucide-react';
+import { Bug, FileSearch, HardDrive, Search } from '../../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import {

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Bell, CalendarClock, CircleHelp, Cpu, MessageSquareText, Newspaper, Settings, Sparkles, Telescope, type LucideIcon } from 'lucide-react';
+import { Bell, CalendarClock, CircleHelp, Cpu, MessageSquareText, Newspaper, Settings, Sparkles, Telescope, type LucideIcon } from '../../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { ConversationItem } from '@blog/agent-protocol/conversation.ts';

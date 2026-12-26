@@ -1,6 +1,6 @@
 import * as React from "react"
 import { cn } from "@retainnote/lib/utils"
-import { ChevronDownIcon } from "lucide-react"
+import { ChevronDown } from "../icons/index.ts"
 
 function NativeSelect({
   className,
@@ -23,7 +23,7 @@ function NativeSelect({
         )}
         {...props}
       />
-      <ChevronDownIcon
+      <ChevronDown
         className="pointer-events-none absolute top-1/2 right-2.5 size-(--retainnote-icon-sm) -translate-y-1/2 text-muted-foreground select-none peer-disabled:opacity-50"
         aria-hidden="true"
         data-slot="native-select-icon"

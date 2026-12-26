@@ -1,4 +1,4 @@
-import { Bookmark, Calendar, File, FileText, Folder, Hash, History, MessageSquare, Quote, Search, Table2, type LucideIcon } from "lucide-react"
+import { Bookmark, Calendar, File, FileText, Folder, Hash, History, MessageSquare, Quote, Search, Table2, type LucideIcon } from "../icons/index.ts"
 
 import { cn } from "@retainnote/lib/utils"
 

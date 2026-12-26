@@ -1,5 +1,5 @@
 import { useState, type DragEvent, type ReactNode } from 'react';
-import { Check, ChevronLeft, ChevronRight, Eye, EyeOff, FileStack, GalleryThumbnails, GripVertical, Group, Layers, LayoutGrid, ListFilter, PanelRight, Plus, Scaling, Settings2, SquareKanban, Table2, ArrowUpDown, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Eye, EyeOff, FileStack, GalleryThumbnails, GripVertical, Group, Layers, LayoutGrid, ListFilter, PanelRight, Plus, Scaling, Settings2, SquareKanban, Table2, ArrowUpDown, X } from '../../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';

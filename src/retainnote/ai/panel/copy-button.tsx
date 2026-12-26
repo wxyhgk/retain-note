@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { Check, Copy } from 'lucide-react';
+import { Check, Copy } from '../../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 

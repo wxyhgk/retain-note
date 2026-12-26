@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Copy, Globe, Link2, LockKeyhole, Network, QrCode, ShieldCheck, Trash2 } from 'lucide-react';
+import { Check, Copy, Globe, Link2, LockKeyhole, Network, QrCode, ShieldCheck, Trash2 } from '../icons/index.ts';
 import { renderSVG } from 'uqr';
 import { t } from '@blog/i18n/index.mjs';
 import { roles, type Connection, type Invitation } from './types';

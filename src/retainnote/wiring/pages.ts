@@ -1,5 +1,5 @@
 // The pages: made, opened, moved, published, starred; where the open one is (the bar's path, ‹ ›); its ⋯ menu.
-import { ClipboardCopy, Copy, Download, FolderInput, FolderSearch, Globe, ImageDown, ListOrdered, MessageCircleQuestion, Newspaper, Space, TextQuote, Upload, History, LayoutTemplate, Link, MoveHorizontal, Send, Star, Trash2 } from 'lucide-react';
+import { ClipboardCopy, Copy, Download, FolderInput, FolderSearch, Globe, ImageDown, ListOrdered, MessageCircleQuestion, Newspaper, Space, TextQuote, Upload, History, LayoutTemplate, Link, MoveHorizontal, Send, Star, Trash2 } from '../icons/index.ts';
 import { t } from '@blog/i18n/index.mjs';
 import { articleAddress } from '@blog/markdown/articles/rules.mjs';
 import { articleGlance, clipWebPage, createArticle, createDatabase, getArticle, importFromNotion, importMarkdown as importPages, notionLink, notionSending, renderTemplate, revealArticleFile, saveArticle, saveAsTemplate, saveWebPicture, sendToNotion, setArticleParent, RetainNoteApiError, type NotionFound, type PagePlace } from '../api/client';

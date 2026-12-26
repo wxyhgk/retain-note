@@ -1,4 +1,4 @@
-import { Copy, ExternalLink, Eye, FileInput, FolderOpen, FolderPlus, FolderSearch, PenLine, RefreshCw, Sparkles, Trash2, Upload } from 'lucide-react';
+import { Copy, ExternalLink, Eye, FileInput, FolderOpen, FolderPlus, FolderSearch, PenLine, RefreshCw, Sparkles, Trash2, Upload } from '../../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { officeKind } from '@blog/office/kinds.mjs';

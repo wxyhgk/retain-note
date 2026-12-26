@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState, type DragEvent, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 
-import { ArrowDownToLine, Copy } from 'lucide-react';
+import { ArrowDownToLine, Copy } from '../../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import {

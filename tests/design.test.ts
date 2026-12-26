@@ -39,3 +39,9 @@ test('detect embedded sizes and delays, allow zero time and variable names', () 
 	assert.equal('border-radius: 0 6px; font-size: max(1em, 16px); animation-delay: .2s;'.match(fixedStyle)?.length, 3);
 	assert.equal('transition-delay: 0ms; --retainnote-editor-font-size: 16px;'.match(fixedStyle), null);
 });
+
+test('icons come from icons/, not from lucide-react itself', () => {
+	const around = readdirSync(root, { recursive: true, encoding: 'utf8' }).map(file => file.replaceAll('\\', '/'))
+		.filter(file => /\.tsx?$/u.test(file) && !file.startsWith('icons/') && /from ['"]lucide-react['"]/u.test(code(file)));
+	assert.deepEqual(around, [], 'Import them from src/retainnote/icons/index.ts.');
+});

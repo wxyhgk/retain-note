@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ArrowUpDown, CalendarDays, CaseSensitive, ChevronDown, X } from 'lucide-react';
+import { ArrowUpDown, CalendarDays, CaseSensitive, ChevronDown, X } from '../../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';

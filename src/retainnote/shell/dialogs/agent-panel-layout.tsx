@@ -27,7 +27,7 @@
  */
 
 import { isValidElement, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
-import type { LucideIcon } from 'lucide-react';
+import type { LucideIcon } from '../../icons/index.ts';
 
 import { Label } from '@retainnote/ui/label';
 import { cn } from '@retainnote/lib/utils';

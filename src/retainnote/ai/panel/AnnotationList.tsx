@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronUp, MessageSquarePlus, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, MessageSquarePlus, X } from '../../icons/index.ts';
 import { t } from '@blog/i18n/index.mjs';
 import { chatFileRoots, readChatFile } from '../../api/chat-files';
 import { useStore } from '../../common/store';

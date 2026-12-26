@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { ArrowDown, Copy, Search } from 'lucide-react';
+import { ArrowDown, Copy, Search } from '../../icons/index.ts';
 import type { ConversationItem } from '@blog/agent-protocol/conversation.ts';
 
 import { t } from '@blog/i18n/index.mjs';

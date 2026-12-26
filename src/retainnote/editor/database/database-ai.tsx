@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, CircleAlert, KeyRound, LoaderCircle, RefreshCw, Sparkles, Square } from 'lucide-react';
+import { Check, CircleAlert, KeyRound, LoaderCircle, RefreshCw, Sparkles, Square } from '../../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';

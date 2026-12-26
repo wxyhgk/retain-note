@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { Wrench } from 'lucide-react';
+import { Wrench } from '../../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { PluginStatus } from '@blog/kernel/index.mjs';

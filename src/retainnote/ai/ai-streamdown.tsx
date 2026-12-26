@@ -1,7 +1,7 @@
 import { cloneElement, createContext, createElement, isValidElement, memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import type { Element as HastElement, ElementContent, Root as HastRoot, RootContent } from 'hast';
 import type { Root as MdastRoot } from 'mdast';
-import { ArrowDownToLine, Check, Copy } from 'lucide-react';
+import { ArrowDownToLine, Check, Copy } from '../icons/index.ts';
 import { Block, defaultRemarkPlugins, defaultUrlTransform, Streamdown, tableDataToCSV, tableDataToMarkdown, tableDataToTSV, useIsCodeFenceIncomplete, type AnimateOptions, type BlockProps } from 'streamdown';
 import 'streamdown/styles.css';
 import type { Pluggable, PluggableList } from 'unified';

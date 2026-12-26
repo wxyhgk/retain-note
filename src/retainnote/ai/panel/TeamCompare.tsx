@@ -1,6 +1,6 @@
 import { useContext, useEffect, useState } from 'react';
 
-import { Columns3, CornerDownLeft, MessageSquare, RotateCcw, Sparkles, X } from 'lucide-react';
+import { Columns3, CornerDownLeft, MessageSquare, RotateCcw, Sparkles, X } from '../../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { Delegation } from '@blog/agent-protocol/conversation.ts';

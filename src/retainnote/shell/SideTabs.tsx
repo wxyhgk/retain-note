@@ -1,6 +1,6 @@
 import type { KeyboardEvent } from 'react';
 import { flushSync } from 'react-dom';
-import { Folder, Globe, Library, Sparkles, SquareTerminal, X, type LucideIcon } from 'lucide-react';
+import { Folder, Globe, Library, Sparkles, SquareTerminal, X, type LucideIcon } from '../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { Button, useActions, useShell, type SideTab } from './SideTabs.host';

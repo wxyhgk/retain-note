@@ -1,6 +1,6 @@
 import { memo, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
-import { ChevronDown, CircleAlert, CircleStop, Clock, Download, Eye, File, FilePlus2, GitBranch, Info, KeyRound, MessageCircleQuestion, NotebookPen, Paperclip, PencilLine, RotateCcw, Scissors, ServerOff, ShieldAlert, Timer, Undo2, Users, Wallet, WifiOff, type LucideIcon } from 'lucide-react';
+import { ChevronDown, CircleAlert, CircleStop, Clock, Download, Eye, File, FilePlus2, GitBranch, Info, KeyRound, MessageCircleQuestion, NotebookPen, Paperclip, PencilLine, RotateCcw, Scissors, ServerOff, ShieldAlert, Timer, Undo2, Users, Wallet, WifiOff, type LucideIcon } from '../../icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { splitQuiet } from '@blog/agents/quiet.mjs';

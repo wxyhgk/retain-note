@@ -1,4 +1,4 @@
-import { Check, History, Star } from 'lucide-react';
+import { Check, History, Star } from '../../icons/index.ts';
 import { DropdownMenu as DropdownMenuPrimitive } from 'radix-ui';
 
 import { t } from '@blog/i18n/index.mjs';
