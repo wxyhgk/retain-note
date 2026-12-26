@@ -134,3 +134,4 @@ date,area,summary,why,change,commits,verify,status,next
 2026-12-26,editor,补全任意块菜单的复制和 Windows 图片粘贴,嵌套列表、多选和插件块复制会丢结构，盘符图片无法入库,block-menu、paste-files、answer-text,9c1b8d93;29d45953;5f3e18d8,隔离浏览器 block-copy-menu、block-clipboard 通过，Windows 图片连续 8 次取图入库,done,
 2026-12-26,ai-panel/剪贴板,回答按块复制和失败提示,普通段落入口不明显，写剪贴板可能误报成功,block-copy、ServerAnswer、ai-streamdown、clipboard-write,bcdf2470,ai-answer-copy、回答渲染和面板状态测试通过,done,
 2026-12-26,AI/设置,用虚拟控制树管理技能和 MCP 转发,无法预览技能或为某个 AI 关闭连接,AgentToolsSettings、AgentSkills、agent-tools、assemble,49a9c60d,隔离 agent-tools 浏览器测试、受限访问、ACP 转发、重启恢复及跨进程边界测试通过,done,
+2026-12-26,AI/问答和控制树,长文引用操作始终可见，AI 修改外观后各窗口同步,打包后引用按钮被挤出弹窗，独立进程写入设置没有通知窗口,composer.css、agent-host、main-side-rpc、appearance-settings,8868e8fb,独立 Pi 双窗口撤销通过，写作、引用、问答 9 项通过，单元测试 144 项通过，类型和 UI 检查通过,done,
