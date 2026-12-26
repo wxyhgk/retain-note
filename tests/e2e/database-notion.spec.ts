@@ -132,3 +132,54 @@ test('the view’s settings, a panel: laid out another way, a column hidden by i
 	await expect(panel).toHaveAttribute('data-database-settings-page', 'main');
 	await expect(panel.locator('[data-database-filter-menu]')).toContainText('1');
 });
+
+test('sorted by two columns: which decides first dragged by its ⋮⋮; the chips of what is in force in the blue', async ({ page: p }) => {
+	const block = await open(p, { columns: [STATUS, { name: '能量', type: 'number' }], view: 'table', sorts: [{ column: '能量', dir: 'asc' }, { column: '状态', dir: 'asc' }], filter: [{ column: '状态', op: 'any', value: ['完成', '未开始'] }] }, [{ 状态: '完成', 能量: 1 }, { 状态: '未开始', 能量: 2 }, { 状态: '完成', 能量: 0 }]);
+	const order = () => block.locator('.database-row').evaluateAll((rows) => rows.map((each) => each.getAttribute('data-row')));
+	await expect.poll(order).toEqual(['db-look-c', 'db-look-a', 'db-look-b']);
+	const blue = await block.locator('[data-database-filter]').evaluate((element) => getComputedStyle(element).color);
+	for (const chip of ['[data-database-sort-chip]', '[data-database-filter-chip="状态"]']) await expect(block.locator(chip)).toHaveCSS('color', blue);
+	await block.locator('[data-database-sort-chip]').click();
+	await p.locator('[data-database-sort-grip="状态"]').dragTo(p.locator('[data-database-sort-row="能量"]'), { targetPosition: { x: 60, y: 3 } });
+	await expect.poll(() => settings().sorts.map((sort: { column: string }) => sort.column)).toEqual(['状态', '能量']);
+	await expect.poll(order).toEqual(['db-look-b', 'db-look-c', 'db-look-a']);
+});
+
+test('a row pressed with the other button: its menu there; a row put over it, with what the filter asks for; opened beside', async ({ page: p }) => {
+	const block = await open(p, { columns: [STATUS], view: 'table', filter: [{ column: '状态', op: 'any', value: ['完成'] }] }, [{ 状态: '完成' }, { 状态: '完成' }, {}]);
+	await expect(block.locator('.database-row')).toHaveCount(2);
+	const cell = block.locator('[data-row="db-look-b"] [data-column="状态"]');
+	const at = await box(cell);
+	await cell.click({ button: 'right', position: { x: 60, y: 10 } });
+	const above = p.locator('[data-database-row-action="above"]');
+	await expect(above).toBeVisible();
+	const menu = await box(p.locator('.db-pop'));
+	expect(Math.abs(menu.x - (at.x + 60))).toBeLessThan(4);
+	await above.click();
+	await expect(block.locator('[data-database-input]')).toBeFocused();
+	await p.keyboard.type('插进来的');
+	await p.keyboard.press('Enter');
+	await expect(block.locator('.database-title')).toHaveText(['甲', '插进来的', '乙']);
+	const made = (await block.locator('.database-row').nth(1).getAttribute('data-row'))!;
+	try {
+		await expect.poll(() => page(made)).toContain('"状态": "完成"');
+		await block.locator('[data-row="db-look-a"] .db-td-title').click({ button: 'right', position: { x: 60, y: 10 } });
+		await p.locator('[data-database-row-action="peek"]').click();
+		await expect(p.locator('[data-database-peek="db-look-a"]')).toBeVisible();
+	} finally {
+		removeArticle(made);
+	}
+});
+
+test('from a column’s menu: what is worked out under it, the rows grouped by it', async ({ page: p }) => {
+	const block = await open(p, { columns: [STATUS, { name: '能量', type: 'number' }], view: 'table' }, [{ 状态: '完成', 能量: 1 }, { 能量: 2.5 }, {}]);
+	await block.locator('[data-column-head="能量"]').click();
+	await expect(p.locator('[data-database-group-by]')).toHaveCount(0);
+	await p.locator('[data-database-column-calc-menu]').click();
+	await p.locator('[data-database-column-calc="sum"]').click();
+	await expect(block.locator('[data-database-calc="能量"]')).toContainText('3.5');
+	await block.locator('[data-column-head="状态"]').click();
+	await p.locator('[data-database-group-by="状态"]').click();
+	await expect(block.locator('[data-database-group="完成"] .database-row')).toHaveCount(1);
+	await expect.poll(() => settings().tableGroup).toBe('状态');
+});

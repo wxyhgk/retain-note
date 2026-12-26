@@ -20,6 +20,7 @@ import { laidOut, LAYOUT_ICONS, SettingsButton } from './DatabaseSettings';
 import { FilterButton, FilterChips, SortButton } from './database-filters';
 import {
 	calcKinds,
+	coerceValue,
 	freeColumnName,
 	freeViewId,
 	hasOptions,
@@ -230,6 +231,10 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 			if (now.current.openAs === 'page') host.open(slug);
 			else setPeek(slug);
 		},
+		/** A row opened beside the table whatever the database says. */
+		peekRow(slug: string): void {
+			setPeek(slug);
+		},
 		closePeek(): void {
 			setPeek(null);
 		},
@@ -362,13 +367,17 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 			patch(row.slug, (each) => ({ ...each, title }));
 			await host.setTitle(row.slug, title).catch(failed);
 		},
-		/** A row made (with these values: the board's list it was made in); its title to be typed. */
-		async addRow(props: Record<string, unknown> = {}): Promise<void> {
+		/**
+		 * A row made (with these values: the board's list it was made in; and those the filters ask for, or it would not be
+		 * among the rows shown), before or after another if said; its title to be typed.
+		 */
+		async addRow(props: Record<string, unknown> = {}, place?: { before?: string; after?: string }): Promise<void> {
 			try {
 				const slug = await host.addRow({
-					props,
+					props: { ...askedFor(now.current), ...props },
 					template: now.current.template,
 				});
+				if (place) await host.moveRow(slug, place).catch(failed);
 				await load();
 				setEditing({ slug, column: TITLE });
 			} catch (error) {
@@ -595,6 +604,22 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 			});
 		},
 	};
+}
+
+/** The values a new row has to pass the filters in force (as Notion fills them in): a choice asked for, a box ticked, a value it is to be. */
+export function askedFor(config: Pick<DatabaseConfig, 'columns' | 'filter'>): Record<string, unknown> {
+	const props: Record<string, unknown> = {};
+	for (const { column: name, op, value } of config.filter) {
+		const column = config.columns.find((each) => each.name === name);
+		if (!column || props[name] !== undefined) continue;
+		if (op === 'any' && Array.isArray(value) && value[0]) props[name] = column.type === 'multi' ? [value[0]] : value[0];
+		else if (op === 'checked' && value !== 'false') props[name] = true;
+		else if (op === 'is' && typeof value === 'string' && value.trim()) {
+			const kept = coerceValue(column.type, value.trim());
+			if (kept !== null) props[name] = kept;
+		}
+	}
+	return props;
 }
 
 function renamedIn(value: unknown, from: string, to: string | null): unknown {
