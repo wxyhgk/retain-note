@@ -61,6 +61,27 @@ test('a row has ⋯ and ＋ while pointed at or from the keys, not after a click
 	for (const button of [more, add]) await expect(button).toHaveCSS('opacity', '0');
 });
 
+test('a page with no pages under it unfolds too, to say so: its chevron on hover, → and ← from the keys', async ({ page }) => {
+	await openRetainNote(page);
+	const target = row(page, leaf);
+	const toggle = target.locator('.page-toggle');
+	const none = page.locator('#article-list .page-none');
+	await target.hover();
+	await expect(toggle).toHaveCSS('opacity', '1');
+	await expect(target.locator('.page-icon')).toHaveCSS('visibility', 'hidden');
+	await toggle.click();
+	await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+	await expect(none).toHaveText('里面没有页面');
+	await toggle.click();
+	await expect(none).toHaveCount(0);
+	await target.locator('.page-row').focus();
+	await page.keyboard.press('ArrowRight');
+	await expect(none).toBeVisible();
+	await page.keyboard.press('ArrowLeft');
+	await expect(none).toHaveCount(0);
+	await expect(target.locator('.page-row')).toBeFocused();
+});
+
 test('Shift plus drafts a child under a folded parent, Enter confirms exactly once without navigation', async ({ page }) => {
 	await openRetainNote(page);
 	const start = page.url();

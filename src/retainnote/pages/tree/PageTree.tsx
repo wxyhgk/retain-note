@@ -143,6 +143,10 @@ const Row = memo(function Row({ article, deferActions, depth, state, actions, dr
 	const [visited, setVisited] = useState(false);
 	const reveal = deferActions && !visited ? () => setVisited(true) : undefined;
 	const [adding, setAdding] = useState(false);
+	// No pages under it, and unfolded all the same: it says so (as Notion's), for as long as the row is there.
+	const [saysNone, setSaysNone] = useState(false);
+	const showsNone = saysNone && !under.length;
+	const hasToggle = under.length > 0 || !deferActions || visited || active;
 	const createInline = !isDatabase && host.createChildInTree;
 	const canFoldBranch = typeof actions.setBranchFolded === 'function' && under.some((child) => tree.children.has(child.slug));
 	const rename = host.rename;
@@ -213,12 +217,13 @@ const Row = memo(function Row({ article, deferActions, depth, state, actions, dr
 			const rows = [...document.querySelectorAll<HTMLElement>('#article-list .page-row')];
 			rows[rows.indexOf(event.currentTarget) + (event.key === 'ArrowDown' ? 1 : -1)]?.focus();
 		} else if (event.key === 'ArrowRight') {
-			if (!under.length) return;
-			if (isFolded) actions.setFolded(article.slug, false);
-			else if (under.length) actions.focusRow(under[0]!.slug);
+			if (!under.length) setSaysNone(true);
+			else if (isFolded) actions.setFolded(article.slug, false);
+			else actions.focusRow(under[0]!.slug);
 		} else if (event.key === 'ArrowLeft') {
 			const up = tree.placedUnder(article);
-			if (under.length && !isFolded) actions.setFolded(article.slug, true);
+			if (showsNone) setSaysNone(false);
+			else if (under.length && !isFolded) actions.setFolded(article.slug, true);
 			else if (up) actions.focusRow(up);
 			else return;
 		} else if (event.key === 'Backspace' || event.key === 'Delete') {
@@ -247,7 +252,7 @@ const Row = memo(function Row({ article, deferActions, depth, state, actions, dr
 	return (
 		<div className="page-branch">
 			<div
-				className={`page-item${active ? ' active' : ''}${chosen.has(article.slug) ? ' is-chosen' : ''}${under.length ? ' has-children' : ''}${isDatabase ? ' is-database' : ''}${holdsOpen ? ' holds-open' : ''}${naming ? ' is-naming' : ''}${marked}`}
+				className={`page-item${active ? ' active' : ''}${chosen.has(article.slug) ? ' is-chosen' : ''}${under.length ? ' has-children' : ''}${hasToggle ? ' has-toggle' : ''}${isDatabase ? ' is-database' : ''}${holdsOpen ? ' holds-open' : ''}${naming ? ' is-naming' : ''}${marked}`}
 				data-slug={article.slug}
 				onPointerEnter={reveal}
 				onFocusCapture={reveal}
@@ -335,6 +340,18 @@ const Row = memo(function Row({ article, deferActions, depth, state, actions, dr
 					>
 						<ChevronRight aria-hidden />
 					</button>
+				) : hasToggle ? (
+					// Not a stop for Tab: → on the row unfolds it.
+					<button
+						type="button"
+						className="page-toggle"
+						tabIndex={-1}
+						aria-label={showsNone ? t('收起「{title}」', { title: article.title }) : t('展开「{title}」', { title: article.title })}
+						aria-expanded={showsNone}
+						onClick={() => setSaysNone(!showsNone)}
+					>
+						<ChevronRight aria-hidden />
+					</button>
 				) : (
 					<button type="button" className="page-toggle" tabIndex={-1} aria-hidden disabled />
 				)}
@@ -419,6 +436,7 @@ const Row = memo(function Row({ article, deferActions, depth, state, actions, dr
 					}}
 				/>
 			)}
+			{showsNone && !adding && <p className="page-none" style={{ '--depth': String(depth + 1) } as CSSProperties}>{isDatabase ? t('还没有行') : t('里面没有页面')}</p>}
 			{!isFolded && under.map((child) => <Row key={child.slug} article={child} deferActions={deferActions} depth={depth + 1} state={state} actions={actions} drag={drag} setDrag={setDrag} drop={drop} setDrop={setDrop} overPage={overPage} />)}
 		</div>
 	);

@@ -36,7 +36,8 @@
 /* Icons drawn inside their box, not clipped to it: a clipped box is a layer too. */
 #article-list svg { overflow: visible; }
 #article-list .page-item .page-row { padding-left: calc(var(--retainnote-sp-8) + var(--indent)); }
-/* As in Notion: a page with pages under it shows its chevron in place of its icon, on hover (centred where the icon is).
+/* As in Notion: a page shows its chevron in place of its icon, on hover (centred where the icon is), one with no pages
+   under it too (it unfolds to say so); by touch only one that has some.
    With the keys on it too, but not because it was clicked: the page open keeps its icon and its whole title once the
    pointer has left it. Its buttons stay in the way of Tab meanwhile, only not seen. */
 #article-list .page-toggle { position: absolute; top: 50%; left: calc(var(--retainnote-sp-5) + var(--indent)); z-index: 1; display: grid; place-items: center; width: var(--retainnote-sp-20); height: var(--retainnote-sp-20); padding: 0; border: 0; border-radius: var(--retainnote-radius-xs); background: transparent; color: rgb(var(--gray)); cursor: pointer; opacity: 0; transform: translateY(-50%); }
@@ -45,6 +46,12 @@
 #article-list .page-toggle:disabled { display: none; }
 #article-list .page-item.has-children:is(:hover, :has(:focus-visible)) .page-toggle { opacity: 1; }
 #article-list .page-item.has-children:is(:hover, :has(:focus-visible)) .page-icon { visibility: hidden; }
+@media (hover: hover) and (pointer: fine) {
+	#article-list .page-item.has-toggle:is(:hover, :has(:focus-visible)) .page-toggle { opacity: 1; }
+	#article-list .page-item.has-toggle:is(:hover, :has(:focus-visible)) .page-icon { visibility: hidden; }
+}
+/* No pages under it, unfolded: said where the first of them would be. */
+#article-list .page-none { margin: 0; padding: var(--retainnote-sp-4) var(--retainnote-sp-8) var(--retainnote-sp-4) calc(var(--retainnote-sp-8) + var(--depth, 1) * var(--retainnote-sp-16) + var(--retainnote-icon-md) + var(--retainnote-sp-10)); color: rgb(var(--gray)); font-size: var(--retainnote-fs-body); line-height: var(--retainnote-lh-text); }
 /* Where a page dragged will go: a blue line, as far in as it will be, or the page it goes under filled blue, as Notion's. */
 #article-list .page-item.is-drop-before::before, #article-list .page-item.is-drop-after::after { content: ''; position: absolute; right: var(--retainnote-sp-4); left: calc(var(--retainnote-sp-8) + var(--indent)); z-index: 2; height: var(--retainnote-sp-4); border-radius: var(--retainnote-radius-xs); background: var(--retainnote-select-edge); pointer-events: none; }
 #article-list .page-item.is-drop-before::before { top: -3px; }
