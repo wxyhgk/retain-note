@@ -168,10 +168,11 @@ export function TopBar() {
 				</Button>
 				{article && slug && typeof location !== 'undefined' && location.protocol === 'http:' && (
 					<Button id="share-page" variant="ghost" size="sm" aria-label={t('共享页面')} title={t('共享页面')} aria-haspopup="dialog" onClick={() => act.sharePage()}>
-						<UsersRound aria-hidden /><span className="max-[720px]:hidden">{t('共享')}</span>
+						{/* The word alone, as Notion's; its icon where there is no room for the word. */}
+						<UsersRound aria-hidden className="min-[721px]:hidden" /><span className="max-[720px]:hidden">{t('共享')}</span>
 					</Button>
 				)}
-				<IconButton id="page-favorite" aria-pressed={favorite} aria-label={favorite ? t('移出常用') : t('加入常用')} title={favorite ? t('移出常用') : t('加入常用')} hidden={!article} onClick={() => act.toggleFavorite()}>
+				<IconButton id="page-favorite" className="aria-pressed:text-(--warning) aria-pressed:hover:text-(--warning)" aria-pressed={favorite} aria-label={favorite ? t('移出常用') : t('加入常用')} title={favorite ? t('移出常用') : t('加入常用')} hidden={!article} onClick={() => act.toggleFavorite()}>
 					<Star aria-hidden className={favorite ? 'fill-current' : ''} />
 				</IconButton>
 				{/* AI 问答: the panel's 对话记录, 新对话 and ···, put here by it as its title is. */}

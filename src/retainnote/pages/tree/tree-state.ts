@@ -184,7 +184,8 @@ export function createTreeState(host: ArticleListHost) {
 			store.set({ chosenFrom: slug });
 			host.open(slug);
 		},
-		setFolded(slug: string, fold: boolean): void {
+		/** `quiet`: the keys stay where they are (unfolded under something dragged). */
+		setFolded(slug: string, fold: boolean, quiet = false): void {
 			// A database's rows: shown when unfolded (folded till then).
 			if (get().articles.find((page) => page.slug === slug)?.type === 'database') {
 				actions.setOpened(slug, !fold);
@@ -196,7 +197,7 @@ export function createTreeState(host: ArticleListHost) {
 			else next.delete(slug);
 			keepFolded(next);
 			store.set({ folded: next });
-			actions.focusRow(slug);
+			if (!quiet) actions.focusRow(slug);
 		},
 		/** Change a whole branch in one update, including databases whose default is folded. */
 		setBranchFolded(slug: string, fold: boolean): void {

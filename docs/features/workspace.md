@@ -21,17 +21,17 @@
 
 ### 页面树
 - **怎么用**：左栏「页面」下面是所有页面，子页面缩进在上级下面，点三角折叠或展开；折起来的显示下面有几页，草稿和已发布的看得出来，有没提交到 git 的改动会标一个小点。标题里的数字按数字排（「第2章」在「第10章」前面）。
-- 鼠标停在一行上或用键盘聚焦时，点铅笔直接改标题，当前正文保持打开。窄侧栏和触屏可用 ⋯ 里的「重命名」。按住 Alt 点三角可展开或收起整棵分支，多级页面的 ⋯ 里也有这两个选项。展开状态会保留到下次打开。
+- 照 Notion：鼠标停在一行上，或用键盘走到这一行，右边出现 ⋯ 和 ＋，有子页面的行图标换成展开箭头；鼠标移开就收起，点开的那一页仍显示自己的图标和完整标题。改标题用 ⋯ 里的「重命名」或 F2（当前正文保持打开），也可以双击标题。按住 Alt 点三角可展开或收起整棵分支，多级页面的 ⋯ 里也有这两个选项。展开状态会保留到下次打开。
 - **代码**：`src/retainnote/pages/tree/PageTree.tsx`、`src/retainnote/pages/tree/tree-state.ts`、`src/retainnote/pages/tree/page-tree.ts`
 - **测试**：`tests/e2e/page-tree.spec.ts`、`tests/e2e/tree-inline.spec.ts`、`tests/page-tree.test.ts`、`tests/page-family.test.ts`
 
 ### 拖动移动和排序
-- **怎么用**：把一页拖到另一页的上部、下部放在它上面或下面，拖到中间放进去成为子页面，拖到列表下方空白回到最上层；拖的时候有线或框提示落点。放进别的页面时，那页末尾会多一个指向它的页面块，原上级里的页面块去掉。
+- **怎么用**：把一页拖到另一页的上部、下部放在它上面或下面，拖到中间放进去成为子页面，拖到列表下方空白回到最上层；要落在两页之间时那里有一条蓝线，要放进某一页时那一页变成蓝底。拖着停在一个收起的页面上不到一秒，它会自动展开，可以接着放到它下面的某一页旁边（数据库不展开）。放进别的页面时，那页末尾会多一个指向它的页面块，原上级里的页面块去掉。
 - **代码**：`src/retainnote/pages/tree/PageTree.tsx`（`zoneAt`、拖放）、`src/retainnote/wiring/pages.ts`（`movePages`）
 - **测试**：`tests/e2e/page-tree.spec.ts`
 
 ### 把正文里的块拖到一页上
-- **怎么用**：正文里的块（拖手柄，或选中的几块）拖到页面树的一页上，那一页整行框起来，松手就挪到那一页末尾；和拖页面本身分开，拖页面照旧是排序、放进去。块所在的页、块里页面块的那些页和它们下面的页不接收。详见 [editor.md](editor.md)「把块移到另一页」。
+- **怎么用**：正文里的块（拖手柄，或选中的几块）拖到页面树的一页上，那一页变成蓝底，松手就挪到那一页末尾；和拖页面本身分开，拖页面照旧是排序、放进去。块所在的页、块里页面块的那些页和它们下面的页不接收。详见 [editor.md](editor.md)「把块移到另一页」。
 - **代码**：`src/retainnote/pages/tree/PageTree.tsx`（`blockDropOn`）、`src/retainnote/common/block-drop.ts`、`src/retainnote/wiring/move-blocks.ts`
 - **测试**：`tests/e2e/move-blocks.spec.ts`
 
@@ -86,7 +86,7 @@
 - **测试**：`tests/e2e/page-title.spec.ts`、`tests/e2e/page-tree.spec.ts`、`tests/e2e/page-block.spec.ts`
 
 ### 顶栏：上级路径和编辑时间
-- 顶栏显示「上级 / 本篇」，点上级跳过去，点 / 列出同级页面。多级路径和窄窗口用路径前的 ··· 选择任意上级。右上角的 ··· 打开页面菜单，可以查看编辑时间。只在保存出错或有改动待审阅时说一声，平时不显示「正在保存」。资料库、全部页面、小程序时写这一页的名字；「AI 问答」时写对话标题，右边是对话记录、新对话、···（AI 面板放进来的，见 [AI 面板](ai-panel.md)「AI 问答（整页）」）。
+- 顶栏显示「上级 / 本篇」，点上级跳过去，点 / 列出同级页面。多级路径和窄窗口用路径前的 ··· 选择任意上级。右上角的 ··· 打开页面菜单，「历史版本…」右边写着编辑时间，窗口宽于 1440px 时顶栏上也直接写着。只在保存出错或有改动待审阅时说一声，平时不显示「正在保存」。资料库、全部页面、小程序时写这一页的名字；「AI 问答」时写对话标题，右边是对话记录、新对话、···（AI 面板放进来的，见 [AI 面板](ai-panel.md)「AI 问答（整页）」）。
 - **代码**：`src/retainnote/shell/TopBar.tsx`、`src/retainnote/shell/PageBreadcrumb.tsx`
 - **测试**：`tests/e2e/page-tree.spec.ts`、`tests/e2e/layout.spec.ts`、`tests/e2e/autosave.spec.ts`
 
@@ -121,10 +121,11 @@
 - **测试**：`tests/e2e/side-article.spec.ts`、`tests/e2e/long-article-webkit.spec.ts`（右栏里的书）
 
 ### 页面菜单（⋯）
-- **怎么用**：顶栏右边的 ⋯：问这篇、加入常用、全宽、标题编号、复制一份、历史版本、存为模板、在 Finder 中显示、把网络图片存到本页、中英文之间加空格、导入到这页下面、发送到 Notion、导出 Markdown、发布到博客、复制博客链接、移到回收站，还有插件加的项。
+- **怎么用**：顶栏右边的 ⋯，照 Notion 的顺序分组：这一页本身（复制页面内容、复制一份、移到…、加入常用、移到回收站）；怎么显示（全宽、标题编号、中英文之间加空格、把网络图片存到本页）；问这篇；导入、剪藏、导出、发送到 Notion、存为模板、在 Finder 中显示；插件加的项；发布到博客、复制博客链接；最后是「历史版本…」，右边写着上次编辑是多久以前。
+- 「复制页面内容」先保存刚打的字，再把这一页的 Markdown 复制到剪贴板（不带开头的属性）。没存成或剪贴板写不进时会提示，不会复制旧内容。「移到…」和页面树里的是同一个。
 - 顶上的「搜索操作…」按名字、拼音或首字母找，↵ 执行第一个，↓ 进到列表。15 项以上的右键菜单都有这个框；触屏上点一下框才弹键盘。
 - **代码**：`src/retainnote/wiring/pages.ts`（`showPageMenu`）、`src/retainnote/shell/ContextMenu.tsx`
-- **测试**：`tests/e2e/menu-search.spec.ts`、`tests/e2e/layout.spec.ts`、`tests/e2e/web-pictures.spec.ts`、`tests/e2e/cjk-spacing.spec.ts`、`tests/e2e/heading-fold.spec.ts`
+- **测试**：`tests/e2e/navigation.spec.ts`、`tests/e2e/menu-search.spec.ts`、`tests/e2e/layout.spec.ts`、`tests/e2e/web-pictures.spec.ts`、`tests/e2e/cjk-spacing.spec.ts`、`tests/e2e/heading-fold.spec.ts`
 
 ### 全宽
 - **怎么用**：⋯ →「全宽」，这一页的正文铺满宽度，博客上也一样；再点一次还原。
@@ -181,12 +182,12 @@
 - **测试**：`tests/e2e/sidebar-layout.spec.ts`、`tests/e2e/workspace-appearance.spec.ts`、`tests/e2e/workspace-lists.spec.ts`（标签）、`tests/e2e/window-drag.spec.ts`（Mac 顶栏拖动区不盖住浮在上面的按钮）
 
 ### 左栏宽度、收起和从边上滑出
-- **怎么用**：拖左栏右边缘改宽窄（180–480px，记在这台电脑的浏览器里，下次打开还是这么宽；双击边缘恢复默认，焦点在边缘上时 ← → 一次 24px）。⌘\（别的系统 Ctrl+\）或顶栏最左的按钮收起、展开左栏。收起后鼠标移到窗口最左边（顶栏下面），左栏以浮层滑出来，能照常点页面、右键；鼠标离开就滑回去（右键菜单开着、正在改名时不回去）；用 ⌘\ 收起时鼠标正在左边缘，要先离开再回来才滑出。窗口窄于 720px 时左栏是抽屉，不能拖、不滑出。照 Ramet 的 `App.tsx`、`sidebar.css`。
+- **怎么用**：拖左栏右边缘改宽窄（180–480px，记在这台电脑的浏览器里，下次打开还是这么宽；双击边缘恢复默认，焦点在边缘上时 ← → 一次 24px）。⌘\（别的系统 Ctrl+\）或顶栏最左的按钮收起、展开左栏。收起后鼠标移到窗口最左边（顶栏下面），或在顶栏的展开按钮上停一下，左栏以浮层滑出来，能照常点页面、右键；这时点展开按钮，左栏就留在原地；鼠标离开就滑回去（右键菜单开着、正在改名时不回去）；用 ⌘\ 收起时鼠标正在左边缘，要先离开再回来才滑出。窗口窄于 720px 时左栏是抽屉，不能拖、不滑出。照 Ramet 的 `App.tsx`、`sidebar.css`。
 - **代码**：`src/retainnote/shell/sidebar-edge.ts`（`sidebarEdge`、`toggleSidebar`）、`src/retainnote/shell/sidebar-sizes.ts`、`src/retainnote/page/retainnote-page.css`（`.sidebar-resizer`、`.sidebar-zone`、`.sidebar-peek`）、`src/retainnote/page/render.tsx`（打开前先按记下的宽度排好）、`src/retainnote/wiring/keys.ts`
 - **测试**：`tests/e2e/ramet-nav.spec.ts`、`tests/recent-pages.test.ts`（宽度上下限）
 
 ### 常用
-- **怎么用**：顶栏的 ☆ 或页面菜单「加入常用」，这一页就出现在左栏「常用」下面；拖动调整顺序，右键「移出常用」。只记在这台电脑的浏览器里。
+- **怎么用**：顶栏的 ☆（加入后变成金色的 ★）或页面菜单「加入常用」，这一页就出现在左栏「常用」下面，行的大小和页面树一样；拖动调整顺序，蓝线是要落的位置。鼠标停在一行上点右边的 ⋯，或右键：「在新标签页打开」「移出常用」；鼠标中键也在新标签页打开。只记在这台电脑的浏览器里。
 - **代码**：`src/retainnote/pages/favorites.ts`、`src/retainnote/shell/Sidebar.tsx`（`Favorites`）
 - **测试**：`tests/e2e/favorites.spec.ts`、`tests/e2e/sidebar-layout.spec.ts`
 
@@ -356,7 +357,7 @@
 ## 右栏、终端和窗口
 
 ### 右侧面板
-- **怎么用**：顶栏最右的按钮打开右栏，标签是 AI、文件、终端、资料库（Mac 应用里还有浏览器）和插件加的；← → 在标签间换，拖左边缘改宽度，× 收起。默认收着，开没开、开在哪个标签、多宽都记得；窗口窄时浮在正文上面。
+- **怎么用**：顶栏最右的按钮打开右栏，标签是 AI、文件、终端、资料库（Mac 应用里还有浏览器）和插件加的，正显示的那个写出名字，其余只有图标；← → 在标签间换，拖左边缘改宽度，× 收起。默认收着，开没开、开在哪个标签、多宽都记得；窗口窄时浮在正文上面。
 - **代码**：`src/retainnote/panels/side-panel.ts`（`createSidePanel`）、`src/retainnote/shell/SideTabs.tsx`
 - **测试**：`tests/e2e/layout.spec.ts`
 

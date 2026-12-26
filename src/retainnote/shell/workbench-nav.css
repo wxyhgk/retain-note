@@ -90,7 +90,37 @@
 	border-radius: 50%;
 	background: var(--retainnote-fox);
 }
-.workbench-column #favorites { max-height: 26%; overflow-y: auto; }
+/* A function pinned: a row as the others (the page tree's, 常用's). */
+.workbench-column #sidebar-pinned > button { height: var(--retainnote-sp-30); gap: var(--retainnote-sp-10); color: var(--retainnote-muted); font-size: var(--retainnote-fs-body); font-weight: 500; }
+.workbench-column #sidebar-pinned > button[aria-pressed='true'] { color: rgb(var(--black)); }
+.workbench-column #sidebar-pinned > button > :is(svg, span:first-child) { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); }
+/* 常用: the page tree's rows (sidebar-hosts.css), their ⋯ there while pointed at. */
+.workbench-column #favorites { display: grid; flex: none; gap: var(--retainnote-sp-2); max-height: 26%; padding: 1px var(--retainnote-sp-8) var(--retainnote-sp-4); overflow-y: auto; }
+.favorite-item { position: relative; }
+.favorite-item[data-dragged] { opacity: 0.4; }
+.favorite-row { display: flex; align-items: center; gap: var(--retainnote-sp-10); width: 100%; height: var(--retainnote-sp-30); padding-inline: var(--retainnote-sp-8); border-radius: var(--retainnote-radius-sm); color: var(--retainnote-muted); font-size: var(--retainnote-fs-body); font-weight: 500; }
+.favorite-item:hover .favorite-row { background: var(--retainnote-hover); }
+.favorite-row[aria-pressed='true'], .favorite-item:hover .favorite-row[aria-pressed='true'] { background: var(--retainnote-selected); color: rgb(var(--black)); }
+.favorite-icon { display: grid; flex: none; place-items: center; width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); line-height: 1; stroke-width: var(--retainnote-icon-stroke); }
+.favorite-title { flex: 1; min-width: 0; overflow: hidden; text-align: start; text-overflow: ellipsis; white-space: nowrap; }
+.favorite-more { position: absolute; inset-block: 0; inset-inline-end: var(--retainnote-sp-4); display: grid; place-items: center; width: var(--retainnote-sp-20); height: var(--retainnote-sp-20); margin-block: auto; border-radius: var(--retainnote-radius-xs); color: rgb(var(--gray)); }
+.favorite-more:hover { background: var(--retainnote-pressed); color: rgb(var(--gray-dark)); }
+.favorite-more svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
+.favorite-item:is(:hover, :has(:focus-visible)) .favorite-row { padding-inline-end: var(--retainnote-sp-28); }
+.favorite-item :is(.favorite-row, .favorite-more):focus-visible { outline: 2px solid var(--retainnote-focus); outline-offset: -2px; }
+.favorite-item[data-drop]::after { content: ''; position: absolute; z-index: 2; inset-inline: var(--retainnote-sp-4); inset-block-start: -3px; height: var(--retainnote-sp-4); border-radius: var(--retainnote-radius-xs); background: var(--retainnote-select-edge); pointer-events: none; }
+.favorite-item[data-drop='after']::after { inset-block: auto -3px; }
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
+	.favorite-item:not(:hover, :has(:focus-visible)) .favorite-more { opacity: 0; }
+}
+@media (min-height: 740px) and (pointer: fine) {
+	.favorite-row, .workbench-column #sidebar-pinned > button { height: var(--retainnote-h-md); }
+}
+@media (pointer: coarse) {
+	.favorite-row, .workbench-column #sidebar-pinned > button { height: var(--retainnote-sp-40); }
+	.favorite-item .favorite-row { padding-inline-end: var(--retainnote-sp-40); }
+	.favorite-more { width: var(--retainnote-sp-40); height: var(--retainnote-sp-40); inset-inline-end: 0; }
+}
 .workbench-column #article-list .page-row { border-radius: var(--retainnote-radius-sm); column-gap: var(--retainnote-sp-10); grid-template-columns: var(--retainnote-icon-md) minmax(0, 1fr) auto auto; }
 .workbench-column #article-list .page-row .page-title { font-size: var(--retainnote-fs-body); }
 .workbench-column #article-list .page-icon { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); }
@@ -108,8 +138,9 @@
 	flex: none;
 	align-items: center;
 	justify-content: space-between;
-	padding: var(--retainnote-sp-4) var(--retainnote-sp-8);
+	padding: var(--retainnote-sp-8) var(--retainnote-sp-8) var(--retainnote-sp-2);
 }
+.workspace-section h2 { margin: 0; }
 .workspace-section h2 > button {
 	display: flex;
 	align-items: center;
@@ -117,7 +148,7 @@
 	min-height: var(--retainnote-h-xs);
 	padding-inline: var(--retainnote-sp-8);
 	font-size: var(--retainnote-fs-caption);
-	font-weight: 600;
+	font-weight: 500;
 	color: rgb(var(--gray));
 	border-radius: var(--retainnote-radius-sm);
 }

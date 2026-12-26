@@ -267,6 +267,43 @@ test('the left column: dragged wider and kept, double-click back; ⌘\\ folds it
 	await expect(p.locator('#shortcut-settings [data-shortcut-row]', { hasText: '收起、展开左边栏' }).locator('kbd')).toHaveText([mac ? '⌘\\' : 'Ctrl+\\']);
 });
 
+test('folded, resting on the bar’s button slides the left column out; clicked, it stays there', async ({ page: p }) => {
+	await p.setViewportSize({ width: 1400, height: 900 });
+	await openRetainNote(p);
+	const shell = p.locator('.retainnote-shell');
+	const sidebar = p.locator('.article-sidebar');
+	const button = p.locator('#toggle-sidebar');
+	const width = (await sidebar.boundingBox())!.width;
+	await button.click();
+	await expect(shell).toHaveClass(/sidebar-collapsed/u);
+	// Just folded with it: not out again under the pointer still there.
+	const at = (await button.boundingBox())!;
+	await p.mouse.move(at.x + 6, at.y + 12);
+	await p.waitForTimeout(350);
+	await expect(shell).not.toHaveClass(/sidebar-peek/u);
+	// Gone over: not out. Rested on: out, and still out on the way down to it.
+	await p.mouse.move(700, 400);
+	await expect.poll(async () => Math.round((await sidebar.boundingBox())!.width)).toBeLessThanOrEqual(1);
+	await button.hover();
+	await p.mouse.move(700, 400);
+	await p.waitForTimeout(350);
+	await expect(shell).not.toHaveClass(/sidebar-peek/u);
+	await button.hover();
+	await expect(shell).toHaveClass(/sidebar-peek/u);
+	await p.mouse.move(60, 60, { steps: 3 });
+	await p.mouse.move(60, 300, { steps: 5 });
+	await p.waitForTimeout(300);
+	await expect(shell).toHaveClass(/sidebar-peek/u);
+	expect((await sidebar.boundingBox())!.width).toBe(width);
+	await p.mouse.move(700, 400, { steps: 3 });
+	await expect(shell).not.toHaveClass(/sidebar-peek/u);
+	// Clicked while it is out: there for good, its whole width at once.
+	await button.hover();
+	await expect(shell).toHaveClass(/sidebar-peek/u);
+	await button.click();
+	expect(await shell.evaluate((node) => [node.classList.contains('sidebar-collapsed'), node.classList.contains('sidebar-peek'), node.querySelector<HTMLElement>('.article-sidebar')!.offsetWidth])).toEqual([false, false, width]);
+});
+
 test('a page renamed in the tree with a double-click, as its title typed: links follow, its folder kept; Esc gives up', async ({ page: p }) => {
 	page('nav-alpha', '旧标题');
 	page('nav-beta', '另一页');

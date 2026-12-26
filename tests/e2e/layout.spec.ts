@@ -133,3 +133,43 @@ test.describe('the right panel, never opened before', () => {
 		expect(JSON.parse((await page.evaluate(() => localStorage.getItem('retainnote.side-panel'))) ?? '{}')).toMatchObject({ width: 400 });
 	});
 });
+
+test('the right column’s tabs: the one shown has its name beside its icon, the others their icons; a narrow column cuts the name, not the buttons', async ({ page }) => {
+	await openRetainNote(page);
+	const tabs = page.locator('.side-tabs [role="tab"]');
+	const words = () => tabs.evaluateAll((all) => all.filter((tab) => tab.textContent?.trim()).map((tab) => tab.textContent));
+	expect(await words()).toEqual(['文件']);
+	await page.locator('#side-tab-terminal').click();
+	await expect.poll(words).toEqual(['终端']);
+	await page.locator('#side-tab-terminal').press('ArrowRight');
+	await expect(page.locator('#side-tab-drive')).toBeFocused();
+	await expect.poll(words).toEqual(['资料库']);
+	await page.locator('.side-tabs').evaluate((bar) => (bar.style.width = '230px'));
+	expect(await page.locator('.side-tabs').evaluate((bar) => bar.scrollWidth <= bar.clientWidth)).toBe(true);
+	await expect(page.locator('#close-side-panel')).toHaveJSProperty('offsetWidth', 28);
+});
+
+test('the bar as Notion’s: 共享 is a word where there is room, its icon where there is none; a page starred has a gold ★', async ({ page }) => {
+	await openRetainNote(page);
+	const share = page.locator('#share-page');
+	const star = page.locator('#page-favorite');
+	await expect(share.locator('svg')).toBeHidden();
+	await expect(share).toHaveText('共享');
+	const rest = await star.evaluate((node) => getComputedStyle(node).color);
+	await star.click();
+	await page.mouse.move(600, 500);
+	const gold = await page.evaluate(() => {
+		const probe = document.body.appendChild(document.createElement('i'));
+		probe.style.color = 'var(--warning)';
+		const { color } = getComputedStyle(probe);
+		probe.remove();
+		return color;
+	});
+	expect(gold).not.toBe(rest);
+	await expect(star).toHaveCSS('color', gold);
+	await star.click();
+	await page.setViewportSize({ width: 600, height: 800 });
+	await expect(share.locator('svg')).toBeVisible();
+	await expect(share.locator('span')).toBeHidden();
+	await expect(share).toHaveAccessibleName('共享页面');
+});

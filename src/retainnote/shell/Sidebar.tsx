@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { motion } from 'motion/react';
-import { AlarmClock, Blocks, ChevronDown, Eye, Inbox, MessageCircleQuestion, ShieldCheck, FolderUp, Newspaper, Upload, FileText, Globe, House, LayoutGrid, LayoutTemplate, Library, Sparkles, Plus, Settings, SlidersHorizontal, SquarePen, StarOff, Table2, Trash2 } from 'lucide-react';
+import { AlarmClock, Blocks, ChevronDown, Ellipsis, Eye, Inbox, MessageCircleQuestion, ShieldCheck, FolderUp, Newspaper, Upload, FileText, Globe, House, LayoutGrid, LayoutTemplate, Library, Sparkles, Plus, Settings, SlidersHorizontal, SquareArrowOutUpRight, SquarePen, StarOff, Table2, Trash2 } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
@@ -85,8 +85,9 @@ function Heading({ title, section, add, label, onAdd, onAddMore, hidden, actions
 
 /**
  * 常用: the pages starred, as rows like the page tree's, under their heading: each the page's own icon (a document's
- * for none) and its title; a click opens it, the right button unstars it, a row dragged to another's place moves it
- * (the order is kept). The one open is on. None starred: nothing.
+ * for none) and its title; a click opens it (the middle button: in a tab of its own), ⋯ or the right button has what
+ * can be done to it, a row dragged to another's place moves it (a line where it will land; the order is kept). The one
+ * open is on. None starred: nothing.
  */
 function Favorites() {
 	const { favorites, slug } = useShell();
@@ -95,9 +96,15 @@ function Favorites() {
 	const [over, setOver] = useState<string | null>(null);
 	const section = useSection('favorites');
 	if (!favorites.length) return null;
+	const place = (slug: string | null) => favorites.findIndex((page) => page.slug === slug);
+	const menu = (slug: string, at: { x: number; y: number } | HTMLElement) => showContextMenu([
+		{ label: t('在新标签页打开'), icon: SquareArrowOutUpRight, action: () => void act.openPage(slug, true) },
+		'separator',
+		{ label: t('移出常用'), icon: StarOff, action: () => act.toggleFavorite(slug) },
+	], at);
 	const drop = (target: string) => {
-		const from = favorites.findIndex((page) => page.slug === dragged);
-		const to = favorites.findIndex((page) => page.slug === target);
+		const from = place(dragged);
+		const to = place(target);
 		if (dragged && from >= 0 && to >= 0 && from !== to) act.moveFavorite(dragged, from < to ? (favorites[to + 1]?.slug ?? null) : target);
 		setDragged(null);
 		setOver(null);
@@ -105,21 +112,18 @@ function Favorites() {
 	return (
 		<>
 			<Heading title={t('常用')} section={section} hidden={false} />
-			<div id="favorites" hidden={!section.expanded} className="grid flex-none gap-px px-2 pb-1">
+			<div id="favorites" hidden={!section.expanded}>
 				{favorites.map((page) => (
-					<Button
+					<div
 						key={page.slug}
-						type="button"
-						variant="ghost"
+						className="favorite-item"
 						data-slug={page.slug}
-						aria-pressed={page.slug === slug}
+						data-dragged={page.slug === dragged || undefined}
+						data-drop={dragged && over === page.slug && page.slug !== dragged ? (place(dragged) < place(page.slug) ? 'after' : 'before') : undefined}
 						draggable
-						className={cn(ROW, page.slug === dragged && 'opacity-40', over === page.slug && page.slug !== dragged && 'bg-accent')}
-						title={page.title}
-						onClick={() => act.openPage(page.slug)}
 						onContextMenu={(event) => {
 							event.preventDefault();
-							showContextMenu([{ label: t('移出常用'), icon: StarOff, action: () => act.toggleFavorite(page.slug) }], { x: event.clientX, y: event.clientY });
+							menu(page.slug, { x: event.clientX, y: event.clientY });
 						}}
 						onDragStart={(event) => {
 							event.dataTransfer.effectAllowed = 'move';
@@ -140,9 +144,22 @@ function Favorites() {
 							setOver(null);
 						}}
 					>
-						{page.icon ? <span className="grid size-3.5 place-items-center text-(length:--retainnote-fs-body) leading-none">{page.icon}</span> : <FileText aria-hidden className="size-3.5 text-muted-foreground" strokeWidth={1.75} />}
-						<span className="min-w-0 flex-1 truncate text-left">{page.title}</span>
-					</Button>
+						<button
+							type="button"
+							className="favorite-row"
+							aria-pressed={page.slug === slug}
+							title={page.title}
+							onClick={() => act.openPage(page.slug)}
+							onMouseDown={(event) => event.button === 1 && event.preventDefault()}
+							onAuxClick={(event) => event.button === 1 && void act.openPage(page.slug, true)}
+						>
+							{page.icon ? <span aria-hidden className="favorite-icon">{page.icon}</span> : <FileText aria-hidden className="favorite-icon" />}
+							<span className="favorite-title">{page.title}</span>
+						</button>
+						<button type="button" className="favorite-more" title={t('更多操作')} aria-label={t('{title} 的更多操作', { title: page.title })} onClick={(event) => menu(page.slug, event.currentTarget)}>
+							<Ellipsis aria-hidden />
+						</button>
+					</div>
 				))}
 			</div>
 		</>

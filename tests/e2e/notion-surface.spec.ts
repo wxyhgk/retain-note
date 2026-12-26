@@ -54,14 +54,15 @@ description: 沿着河岸，记录城市里的季节变化。
 	const icon = page.locator('#page-icon');
 	const description = page.locator('#article-description');
 	await expect(description).toHaveValue('沿着河岸，记录城市里的季节变化。');
+	// All measured at once: read one by one, a window just narrowed was laid out between two of them.
+	await expect(icon).toBeVisible();
 	const aligned = async () => {
-		const heading = (await title.boundingBox())!;
-		const glyph = (await icon.boundingBox())!;
-		const body = (await first.boundingBox())!;
-		expect(glyph.y + glyph.height).toBeLessThan(heading.y);
-		expect(Math.abs(heading.x - body.x)).toBeLessThan(2);
-		expect(Math.abs(heading.x - (await description.boundingBox())!.x)).toBeLessThan(2);
-		expect(heading.x + heading.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+		const [heading, glyph, body, about] = await first.evaluate((node) => ['#article-title-input', '#page-icon', '', '#article-description']
+			.map((selector) => (selector ? document.querySelector(selector)! : node).getBoundingClientRect().toJSON() as DOMRect));
+		expect(glyph!.bottom).toBeLessThan(heading!.y);
+		expect(Math.abs(heading!.x - body!.x)).toBeLessThan(2);
+		expect(Math.abs(heading!.x - about!.x)).toBeLessThan(2);
+		expect(heading!.right).toBeLessThanOrEqual(page.viewportSize()!.width);
 	};
 	const shot = (name: string) => page.screenshot({ path: info.outputPath(name + '.png'), animations: 'disabled' });
 	await aligned();

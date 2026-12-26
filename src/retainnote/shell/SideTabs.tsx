@@ -11,13 +11,13 @@ const ICONS: Record<string, LucideIcon> = { ai: Sparkles, files: Folder, termina
 /** A tab's icon: the RetainNote's, or the plugin's SVG or character; none, its name. */
 function TabMark({ tab }: { tab: SideTab }) {
 	const Icon = ICONS[tab.key];
-	if (Icon) return <Icon aria-hidden className="size-4" />;
-	if (tab.icon?.trimStart().startsWith('<svg')) return <span aria-hidden className="grid size-4 place-items-center [&_svg]:size-4" dangerouslySetInnerHTML={{ __html: tab.icon }} />;
+	if (Icon) return <Icon aria-hidden className="size-4 flex-none" />;
+	if (tab.icon?.trimStart().startsWith('<svg')) return <span aria-hidden className="grid size-4 flex-none place-items-center [&_svg]:size-4" dangerouslySetInnerHTML={{ __html: tab.icon }} />;
 	if (tab.icon) return <span aria-hidden>{tab.icon}</span>;
-	return <>{tab.label}</>;
+	return <span className="truncate">{tab.label}</span>;
 }
 
-/** The right column's tabs, quiet as Notion's (side-panel.ts says which there are and which is shown; it shows their panes), and ×. */
+/** The right column's tabs, quiet as Notion's: the one shown has its name beside its icon, the others their icons alone (side-panel.ts says which there are and which is shown; it shows their panes), and ×. */
 export function SideTabs() {
 	const { tabs, tab: shown } = useShell();
 	const act = useActions();
@@ -46,14 +46,15 @@ export function SideTabs() {
 					data-panel={entry.id.startsWith('side-tab-plugin-') ? entry.key : undefined}
 					title={entry.label}
 					aria-label={entry.label}
-					className="grid h-7 min-w-8 place-items-center rounded-md px-2 text-(length:--retainnote-fs-caption) whitespace-nowrap text-muted-foreground outline-none transition-colors hover:bg-(--retainnote-hover) hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-selected:bg-accent aria-selected:font-medium aria-selected:text-foreground"
+					className="flex h-7 min-w-8 flex-none items-center justify-center gap-1.5 rounded-md px-2 text-(length:--retainnote-fs-ui) whitespace-nowrap text-muted-foreground outline-none transition-colors hover:bg-(--retainnote-hover) hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-selected:min-w-0 aria-selected:shrink aria-selected:bg-accent aria-selected:font-medium aria-selected:text-foreground"
 					onClick={() => act.chooseTab(entry.key)}
 					onKeyDown={(event) => step(event, at)}
 				>
 					<TabMark tab={entry} />
+					{entry.key === shown && (entry.icon || ICONS[entry.key]) && <span className="truncate">{entry.label}</span>}
 				</button>
 			))}
-			<Button id="close-side-panel" type="button" variant="ghost" size="icon-sm" className="ml-auto size-7 self-center text-muted-foreground hover:text-foreground" aria-label={t('收起右侧面板')} onClick={act.closePanel}>
+			<Button id="close-side-panel" type="button" variant="ghost" size="icon-sm" className="ml-auto size-7 flex-none self-center text-muted-foreground hover:text-foreground" aria-label={t('收起右侧面板')} onClick={act.closePanel}>
 				<X aria-hidden className="size-4" />
 			</Button>
 		</>

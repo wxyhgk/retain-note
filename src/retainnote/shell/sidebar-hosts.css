@@ -3,6 +3,7 @@
  * 8px in from the column's edge, 32px high, 6px round, a 14px icon, 16px further in a level. */
 #article-list { flex: 1; padding: 1px var(--retainnote-sp-8) var(--retainnote-sp-32); overflow-y: auto; }
 #article-list .page-list { display: grid; gap: var(--retainnote-sp-2); }
+#article-list .page-branch > .page-branch { margin-top: var(--retainnote-sp-2); }
 #article-list .page-row { display: grid; grid-template-columns: var(--retainnote-icon-sm) minmax(0, 1fr) auto auto; align-items: center; gap: var(--retainnote-sp-8); width: 100%; min-height: var(--retainnote-sp-30); padding: 0 var(--retainnote-sp-8); border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray-dark)); font: inherit; text-align: left; cursor: pointer; }
 /* Large trees keep every button in the DOM for keyboard focus, find and drag.
  * Skip layout of off-screen rows only. Their branches still take up the full
@@ -16,13 +17,12 @@
 #article-list .page-row:hover { background: var(--retainnote-hover); }
 #article-list .page-row.active { background: var(--retainnote-selected); }
 #article-list .page-row { gap: 10px; border-radius: var(--retainnote-radius-sm); }
-#article-list .page-row.active .page-title { font-weight: 600; }
 @media (min-height: 740px) and (pointer: fine) {
 	#article-list .page-row { min-height: var(--retainnote-h-md); }
 }
 /* Folded, the page open under it (a database's row opened from its table). */
 #article-list .page-item.holds-open > .page-row { background: var(--retainnote-hover); }
-#article-list .page-item.holds-open > .page-row .page-title { color: rgb(var(--black)); font-weight: 500; }
+#article-list .page-item.holds-open > .page-row .page-title { color: rgb(var(--black)); }
 /* Chosen with others: the strongest fill, as the conversations' (ChatList.tsx CHOSEN). */
 #article-list .page-item.is-chosen .page-row { background: var(--retainnote-pressed); }
 #article-list .page-item { --indent: calc(var(--depth, 0) * var(--retainnote-sp-16)); }
@@ -32,44 +32,44 @@
  * in WebKit, which it goes through at each layout, and a few hundred rows made it slower to open another page.
  */
 #article-list .page-item:is(:hover, :focus-within, .is-drop-before, .is-drop-after) { position: relative; }
-#article-list .page-item:not(:hover, :focus-within) :is(.page-toggle, .page-add, .page-more, .page-edit) { display: none; }
+#article-list .page-item:not(:hover, :focus-within) :is(.page-toggle, .page-add, .page-more) { display: none; }
 /* Icons drawn inside their box, not clipped to it: a clipped box is a layer too. */
 #article-list svg { overflow: visible; }
 #article-list .page-item .page-row { padding-left: calc(var(--retainnote-sp-8) + var(--indent)); }
-/* As in Notion: a page with pages under it shows its chevron in place of its icon, on hover (centred where the icon is). */
+/* As in Notion: a page with pages under it shows its chevron in place of its icon, on hover (centred where the icon is).
+   With the keys on it too, but not because it was clicked: the page open keeps its icon and its whole title once the
+   pointer has left it. Its buttons stay in the way of Tab meanwhile, only not seen. */
 #article-list .page-toggle { position: absolute; top: 50%; left: calc(var(--retainnote-sp-5) + var(--indent)); z-index: 1; display: grid; place-items: center; width: var(--retainnote-sp-20); height: var(--retainnote-sp-20); padding: 0; border: 0; border-radius: var(--retainnote-radius-xs); background: transparent; color: rgb(var(--gray)); cursor: pointer; opacity: 0; transform: translateY(-50%); }
 #article-list .page-toggle svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); transition: transform var(--retainnote-dur-fast) var(--retainnote-ease); }
 #article-list .page-toggle[aria-expanded='true'] svg { transform: rotate(90deg); }
 #article-list .page-toggle:disabled { display: none; }
-#article-list .page-item.has-children:is(:hover, :focus-within) .page-toggle { opacity: 1; }
-#article-list .page-item.has-children:is(:hover, :focus-within) .page-icon { visibility: hidden; }
-#article-list .page-item.is-drop-before::before, #article-list .page-item.is-drop-after::after { content: ''; position: absolute; right: var(--retainnote-sp-4); left: calc(var(--retainnote-sp-8) + var(--indent)); z-index: 2; height: var(--retainnote-sp-2); border-radius: var(--retainnote-radius-pill); background: rgb(var(--gray-dark)); pointer-events: none; }
-#article-list .page-item.is-drop-before::before { top: -1px; }
-#article-list .page-item.is-drop-after::after { bottom: -1px; }
-#article-list .page-item.is-drop-into .page-row { background: var(--retainnote-selected); box-shadow: inset 0 0 0 1.5px rgb(var(--gray-dark)); }
-#article-list.is-drop-top .page-list { box-shadow: 0 var(--retainnote-sp-2) 0 rgb(var(--gray-dark)); }
+#article-list .page-item.has-children:is(:hover, :has(:focus-visible)) .page-toggle { opacity: 1; }
+#article-list .page-item.has-children:is(:hover, :has(:focus-visible)) .page-icon { visibility: hidden; }
+/* Where a page dragged will go: a blue line, as far in as it will be, or the page it goes under filled blue, as Notion's. */
+#article-list .page-item.is-drop-before::before, #article-list .page-item.is-drop-after::after { content: ''; position: absolute; right: var(--retainnote-sp-4); left: calc(var(--retainnote-sp-8) + var(--indent)); z-index: 2; height: var(--retainnote-sp-4); border-radius: var(--retainnote-radius-xs); background: var(--retainnote-select-edge); pointer-events: none; }
+#article-list .page-item.is-drop-before::before { top: -3px; }
+#article-list .page-item.is-drop-after::after { bottom: -3px; }
+#article-list .page-item.is-drop-into > .page-row { background: var(--retainnote-select); }
+#article-list .page-item.is-drop-into > .page-row .page-title { color: rgb(var(--black)); }
+#article-list.is-drop-top .page-list { box-shadow: 0 var(--retainnote-sp-4) 0 var(--retainnote-select-edge); }
 #article-list.is-dragging-page { min-height: 120px; }
-/* A row's own buttons (its chevron, ＋, …): 20px, 4px round inside the 6px row, the strongest fill when pointed at. */
-#article-list .page-more, #article-list .page-add, #article-list .page-edit { position: absolute; top: 50%; display: grid; place-items: center; width: var(--retainnote-sp-20); height: var(--retainnote-sp-20); padding: 0; border: 0; border-radius: var(--retainnote-radius-xs); background: transparent; color: rgb(var(--gray)); cursor: pointer; opacity: 0; transform: translateY(-50%); }
-#article-list .page-more svg, #article-list .page-add svg, #article-list .page-edit svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
-#article-list .page-more { right: var(--retainnote-sp-4); }
-#article-list .page-add { right: var(--retainnote-sp-26); }
-#article-list .page-edit { display: none; right: 48px; }
-#article-list .page-item:is(:hover, :focus-within) :is(.page-add, .page-edit, .page-more) { opacity: 1; }
-#article-list :is(.page-add, .page-edit, .page-more, .page-toggle):hover { background: var(--retainnote-pressed); color: rgb(var(--gray-dark)); }
+/* A row's own buttons (its chevron, ⋯, ＋): 20px, 4px round inside the 6px row, the strongest fill when pointed at. */
+#article-list .page-more, #article-list .page-add { position: absolute; top: 50%; display: grid; place-items: center; width: var(--retainnote-sp-20); height: var(--retainnote-sp-20); padding: 0; border: 0; border-radius: var(--retainnote-radius-xs); background: transparent; color: rgb(var(--gray)); cursor: pointer; opacity: 0; transform: translateY(-50%); }
+#article-list .page-more svg, #article-list .page-add svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
+#article-list .page-item > .page-more { right: var(--retainnote-sp-26); }
+#article-list .page-item > .page-add { right: var(--retainnote-sp-4); }
+#article-list .page-item:is(:hover, :has(:focus-visible)) :is(.page-add, .page-more) { opacity: 1; }
+#article-list :is(.page-add, .page-more, .page-toggle):hover { background: var(--retainnote-pressed); color: rgb(var(--gray-dark)); }
 #article-list .page-icon { display: grid; place-items: center; color: rgb(var(--gray)); }
 #article-list .page-icon svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); stroke-width: var(--retainnote-icon-stroke); }
 /* What git has not got yet: a dot (the ● drawn as one, not as an 8px letter), shown on hover and for the page open. */
 #article-list .page-git { width: var(--retainnote-sp-6); height: var(--retainnote-sp-6); border-radius: var(--retainnote-radius-pill); background: currentColor; font-size: 0; opacity: 0; }
 #article-list .page-item:hover .page-git, #article-list .page-item.active .page-git { opacity: 1; }
 /* The buttons on hover sit where the end of the line is. */
-#article-list .page-item:is(:hover, :focus-within) .page-row { padding-right: var(--retainnote-sp-52); }
-/* The pencil is a shortcut on wider desktop sidebars. Touch retains a broad title target and the menu. */
-@media (hover: hover) and (pointer: fine) {
-	@container sidebar (min-width: 206px) {
-		#article-list .page-item:is(:hover, :focus-within):not(.is-naming) .page-edit { display: grid; }
-		#article-list .page-item:is(:hover, :focus-within):not(.is-naming) .page-row { padding-right: 72px; }
-	}
+#article-list .page-item:is(:hover, :has(:focus-visible)) .page-row { padding-right: var(--retainnote-sp-52); }
+@media (pointer: coarse) {
+	#article-list .page-item > .page-more { right: var(--retainnote-sp-32); }
+	#article-list .page-item > .page-add { right: 0; }
 }
 @media (hover: none), (pointer: coarse) {
 	#article-list .page-item.has-children:focus-within .page-icon { visibility: visible; }
@@ -78,16 +78,16 @@
 #article-list .page-git.is-new { color: rgb(var(--gray)); }
 #article-list .page-icon.is-emoji { font-size: var(--retainnote-fs-body); line-height: 1; text-align: center; }
 #article-list .page-count { color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; }
-#article-list .page-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--retainnote-fs-ui); font-weight: 400; color: rgb(var(--gray-dark)); }
-/* The page open: its row a shade darker, its title a little stronger (Notion's 500, not bold). */
-#article-list .page-row.active .page-title { color: rgb(var(--black)); font-weight: 500; }
+#article-list .page-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--retainnote-fs-ui); font-weight: 500; color: var(--retainnote-muted); }
+/* Every title at 500 and quiet, as Notion's; the page open, its row filled and its title in the ink. */
+#article-list .page-row.active .page-title { color: rgb(var(--black)); }
 #article-list .article-list-empty { margin: var(--retainnote-sp-28) var(--retainnote-sp-12); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); line-height: var(--retainnote-lh-text); text-align: center; }
 /* Until the editor has the article (page-snapshot.ts), as the editor's: no empty list. */
 .retainnote-shell:not([data-ready]) #article-list { visibility: hidden; }
 /* A page's title typed in place (pages/tree/PageTree.tsx: double-click, F2, 重命名): a field over the row's words, the row's buttons away meanwhile. */
 #article-list .page-row.is-naming { box-sizing: border-box; cursor: default; }
 #article-list .page-item.is-naming .page-row { padding-right: var(--retainnote-sp-8); }
-#article-list .page-item.is-naming :is(.page-add, .page-more, .page-edit) { display: none; }
+#article-list .page-item.is-naming :is(.page-add, .page-more) { display: none; }
 #article-list .page-rename { grid-column: 2 / -1; min-width: 0; height: var(--retainnote-sp-24); margin: 0; padding: 0 var(--retainnote-sp-6); border: 0; border-radius: var(--retainnote-radius-xs); background: var(--surface); box-shadow: inset 0 0 0 1px var(--retainnote-line-strong); color: rgb(var(--black)); font: inherit; font-size: var(--retainnote-fs-body); font-weight: 400; outline: none; }
 #article-list .page-rename:focus { box-shadow: inset 0 0 0 1px rgb(var(--gray-dark)); }
 
