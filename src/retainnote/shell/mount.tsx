@@ -50,6 +50,8 @@ export function mountShell(root: HTMLElement, actions: ShellActions): void {
 		const collapsed = shell.get().sidebarCollapsed;
 		if (root.classList.contains('sidebar-collapsed') === collapsed) return;
 		const sidebar = root.querySelector<HTMLElement>('.article-sidebar');
+		// Unfolded while it is slid out over the page: there already, it stays put.
+		if (!collapsed && root.classList.contains('sidebar-peek')) return void root.classList.remove('sidebar-collapsed');
 		columnsMotion(root).change(() => root.classList.toggle('sidebar-collapsed', collapsed), sidebar ? { element: sidebar, shown: !collapsed } : undefined);
 	});
 	if (window.matchMedia('(max-width: 720px)').matches) shell.set({ sidebarCollapsed: true });
