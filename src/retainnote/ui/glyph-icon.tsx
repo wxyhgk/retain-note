@@ -23,7 +23,7 @@ const GLYPHS: Record<string, LucideIcon> = {
 
 function GlyphIcon({ icon, className }: { icon: string; className?: string }) {
   const Icon = GLYPHS[icon]
-  return Icon ? <Icon aria-hidden strokeWidth={1.75} className={cn("inline-block size-4 align-[-3px]", className)} /> : <>{icon}</>
+  return Icon ? <Icon aria-hidden className={cn("inline-block size-4 align-[-3px]", className)} /> : <>{icon}</>
 }
 
 export { GlyphIcon, Table2 as DatabaseIcon, FileText as PageIcon }
