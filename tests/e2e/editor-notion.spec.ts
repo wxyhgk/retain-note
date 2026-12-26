@@ -128,3 +128,48 @@ test('an empty heading, to-do or quote says what it is; the words are only shown
 	await expect(word('引用')).toHaveCount(0);
 	expect(await saved(page)).toBe('开头。\n\n##\n\n- 一项\n\n> 一句');
 });
+
+test('the keys that turn a block: ⌥⌘0–8, the caret kept where it was', async ({ page }) => {
+	await open(page, '一二三四。\n\n- 甲\n- 乙乙\n\n> [!TIP]\n> 提示里。\n>\n> 第二行。\n\n| 名 | 值 |\n| --- | --- |\n| 格子 | 1 |\n');
+	const mac = await page.evaluate(() => navigator.platform.includes('Mac'));
+	const turn = (digit: number) => page.keyboard.press(`${mac ? 'Meta+Alt' : 'Control+Shift'}+Digit${digit}`);
+	/** Puts the caret `characters` into the line that says `text`. */
+	const caretIn = async (text: string, characters: number) => {
+		await editor(page).getByText(text, { exact: true }).click();
+		await page.keyboard.press('Home');
+		for (let i = 0; i < characters; i += 1) await page.keyboard.press('ArrowRight');
+	};
+	await caretIn('一二三四。', 2);
+	await turn(2);
+	await page.keyboard.type('，');
+	await expect(editor(page).locator('h2')).toHaveText('一二，三四。');
+	await turn(4);
+	await expect(editor(page).locator('.label.unchecked')).toHaveCount(1);
+	await turn(0);
+	await page.keyboard.type('！');
+	await expect(editor(page).locator('> p').first()).toHaveText('一二，！三四。');
+	await turn(7);
+	await expect(editor(page).locator('.toggle-body > p')).toHaveText('一二，！三四。');
+	// Inside it, the line alone.
+	await turn(3);
+	await expect(editor(page).locator('.toggle-body > h3')).toHaveText('一二，！三四。');
+	// One item of a list; one line of a callout; nothing in a table.
+	await caretIn('乙乙', 1);
+	await turn(1);
+	await page.keyboard.type('-');
+	await expect(editor(page).locator('h1')).toHaveText('乙-乙');
+	await caretIn('第二行。', 0);
+	await turn(5);
+	await expect(editor(page).locator('.callout-body > ul')).toHaveText('第二行。');
+	await caretIn('格子', 0);
+	await turn(1);
+	await expect(editor(page).locator('h1')).toHaveCount(1);
+	const file = await saved(page);
+	expect(file).toContain('- 甲\n\n# 乙-乙\n');
+	expect(file).toMatch(/> 提示里。\n>\n> [-*] 第二行。/u);
+	// The block menu says the key.
+	await editor(page).locator('h1').hover();
+	const grip = page.locator('.milkdown-block-handle .operation-item').last();
+	await grip.click();
+	await expect(page.locator('.milkdown-block-menu [data-key="turn-h2"] .hint')).toHaveText(mac ? '⌥⌘2' : 'Ctrl+Shift+2');
+});

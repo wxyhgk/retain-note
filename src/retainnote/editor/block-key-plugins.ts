@@ -9,6 +9,7 @@ import { NodeSelection, Plugin, Selection, TextSelection, type EditorState } fro
 import type { EditorView } from '@milkdown/prose/view';
 import { $prose } from '@milkdown/utils';
 
+import { turnKeys } from './turn-keys.ts';
 import { typingRulePlugins } from './typing-rules.ts';
 import { smartTyping } from './smart-typing.ts';
 import { BLOCK_KEYS } from '@blog/editor-kit/blocks/block-actions.ts';
@@ -155,5 +156,5 @@ const tightListItems = extendListItemSchemaForTask.extendSchema((schema) => (ctx
 const inlineCodeEnds = inlineCodeSchema.extendSchema((schema) => (ctx) => ({ ...schema(ctx), inclusive: false }));
 
 export function blockKeyPlugins(host?: BlockKeysHost): MilkdownPlugin[] {
-	return [...smartTyping, blockKeysPlugin(host), todoPlugin, ...typingRulePlugins, tightListItems, inlineCodeEnds, dropCaret].flat();
+	return [...smartTyping, turnKeys, blockKeysPlugin(host), todoPlugin, ...typingRulePlugins, tightListItems, inlineCodeEnds, dropCaret].flat();
 }

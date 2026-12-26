@@ -118,9 +118,9 @@
 - **测试**　`tests/e2e/block-copy-menu.spec.ts`、`tests/e2e/block-clipboard.spec.ts`
 
 ### 转换成别的块
-- **怎么用**：块菜单或工具条的「转换成」：正文、标题 1–3、无序 / 有序列表、待办、引用、代码、提示块、折叠块；选中几块一起转（比如变成一个列表），列表里只转那一项。
-- **代码**：`packages/editor-kit/blocks/block-actions.ts`（`planTurn`）、`packages/editor-kit/blocks/containers.ts`
-- **测试**：`tests/e2e/block-menu.spec.ts`、`packages/editor-kit/test/block-actions.test.ts`
+- **怎么用**：直接按 ⌥⌘0 到 ⌥⌘8（Windows 是 Ctrl+Shift+0 到 8，和 Notion 一样）：正文、标题 1–3、待办、无序列表、有序列表、折叠块、代码，光标留在原来的字上，提示块、折叠块、分栏里只转光标所在的那一行；块菜单或工具条的「转换成」：正文、标题 1–3、无序 / 有序列表、待办、引用、代码、提示块、折叠块；选中几块一起转（比如变成一个列表），列表里只转那一项。
+- **代码**：`packages/editor-kit/blocks/block-actions.ts`（`planTurn`、`turnKey`）、`src/retainnote/editor/turn-keys.ts`、`packages/editor-kit/blocks/containers.ts`
+- **测试**：`tests/e2e/editor-notion.spec.ts`、`tests/e2e/block-menu.spec.ts`、`packages/editor-kit/test/block-actions.test.ts`
 
 ### 整块选中
 - **怎么用**：Esc 选中光标所在的块；从页面左边留白拖出框选几块；⇧↑ / ⇧↓ 先选到行首行尾、再扩成整块、继续多选；⇧点另一块选到那里；在一块里拖进另一块也变成整块选中；拖着贴到底边自动滚动。Esc 或 ↩ 回到写字。
