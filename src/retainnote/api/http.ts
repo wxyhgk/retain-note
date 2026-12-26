@@ -19,10 +19,14 @@ export function isOwnWriter(origin: string | undefined): boolean {
 /**
  * The AI's part of the server away for a moment (server/agent-process/launcher.mjs, its `code`): not started yet
  * (`ai-starting`, the server waited for it already), or being replaced: not reached (`ai-not-reached`: nothing of the
- * request got there) or no answer (`ai-no-answer`: it may have been taken). Said gently (not the conversation's error).
+ * request got there) or no answer (`ai-no-answer`: it may have been taken); or another RetainNote's, open on the same
+ * notes (`ai-taken`: this one has it once that is closed). Said gently (not the conversation's error).
  */
-const AI_AWAY = new Set(['ai-starting', 'ai-not-reached', 'ai-no-answer']);
-const awayWords = (code: string) => (code === 'ai-starting' ? t('RetainNote 的 AI 部分还在启动，过一会儿再试') : t('RetainNote 的 AI 部分正在重启，过一会儿再试'));
+const AI_AWAY = new Set(['ai-starting', 'ai-taken', 'ai-not-reached', 'ai-no-answer']);
+const awayWords = (code: string) =>
+	code === 'ai-taken' ? t('AI 正被另一个打开的 RetainNote 使用（同一份笔记）。关掉那一个，这里几秒后会自动接上')
+		: code === 'ai-starting' ? t('RetainNote 的 AI 部分还在启动，过一会儿再试')
+			: t('RetainNote 的 AI 部分正在重启，过一会儿再试');
 
 /** Whether `error` is the AI's part being away for a moment (AI_AWAY): tried again later, nothing taken away meanwhile. */
 export const aiAway = (error: unknown): boolean => error instanceof RetainNoteApiError && AI_AWAY.has(error.code);

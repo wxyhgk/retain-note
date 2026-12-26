@@ -56,6 +56,14 @@ test('not started yet (the server waited already): not asked again, said gently'
 	assert.equal(asked.length, 1);
 });
 
+test('another RetainNote has the AI: said so, away for now, not asked again', async (t) => {
+	const asked = fetchAnswering(t, [[503, { error: 'AI 正被另一个打开的 RetainNote 使用', code: 'ai-taken' }]]);
+	const error = await request('/api/retainnote/agents').catch((caught: unknown) => caught);
+	assert.ok(aiAway(error));
+	assert.match((error as Error).message, /另一个打开的 RetainNote/u);
+	assert.equal(asked.length, 1);
+});
+
 test('another 502 (a site, a service the server asked): as it was, not asked again', async (t) => {
 	const asked = fetchAnswering(t, [[502, { error: '连不上 doi.org，检查一下网络' }]]);
 	const error = await request('/api/retainnote/library/doi').catch((caught: unknown) => caught);
