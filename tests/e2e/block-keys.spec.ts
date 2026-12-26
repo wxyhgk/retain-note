@@ -9,7 +9,7 @@ test.beforeEach(() => resetFixture());
 async function save(page: Page): Promise<string> {
 	await page.keyboard.press('ControlOrMeta+s');
 	await expect(saveStatus(page)).toHaveText('已保存');
-	return savedMarkdown();
+	return savedMarkdown().replaceAll('\r\n', '\n');
 }
 
 /** Three paragraphs after the fixture's last one, the caret at the end of the third. */

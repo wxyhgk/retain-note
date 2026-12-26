@@ -446,12 +446,12 @@ export const CommandGroupRow = memo(function CommandGroupRow({ groupKey, steps, 
  * it is, clicked to look at it (FileView.tsx: its place written whole, the lines read, the step that changed it).
  */
 export function PathLabel({ path, file }: { path: string; file?: { path: string; lines?: { from: number; to: number } | null; tool?: string } }) {
-	const cut = path.replace(/\/$/u, '').lastIndexOf('/');
+	const cut = path.replaceAll('\\', '/').replace(/\/$/u, '').lastIndexOf('/');
 	return (
 		<span
 			className={cn('activity-path', file && 'is-file')}
 			dir="ltr"
-			title={file?.path}
+			title={file?.path ?? path}
 			data-file-path={file?.path}
 			data-file-lines={file?.lines ? `${file.lines.from}-${file.lines.to}` : undefined}
 			data-file-tool={file?.tool}

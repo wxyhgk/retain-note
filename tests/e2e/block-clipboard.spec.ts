@@ -72,7 +72,7 @@ ${F}
 async function save(page: Page): Promise<string> {
 	await page.keyboard.press('ControlOrMeta+s');
 	await expect(saveStatus(page)).toHaveText('已保存');
-	return savedMarkdown();
+	return savedMarkdown().replaceAll('\r\n', '\n');
 }
 
 /** What a copy (or a cut) put on the clipboard, every kind of it: ⌘C pressed (or `key`). */
@@ -428,12 +428,36 @@ test.describe('an AI’s answer copied', () => {
 		appendToFixture('\n目标结尾。\n');
 		await openRetainNote(page);
 		const data = await copyAnswer(page, '画图', '图画好了', 'img');
+		expect(data['text/plain']).toContain('plot.png');
+		await expect.poll(() => pane(page).locator('.ai-answer img[alt="势能曲线"]').last().evaluate((node: HTMLImageElement) => node.naturalWidth)).toBeGreaterThan(0);
 		await editor(page).getByText('目标结尾。', { exact: true }).click();
 		await page.keyboard.press('End');
 		await page.keyboard.press('Enter');
 		await pasteHere(page, data);
 		await expect.poll(() => fixtureHas('img/plot.png')).toBe(true);
 		expect(await save(page)).toContain('![势能曲线](./img/plot.png)');
+	});
+
+	test('Windows drive paths in an answer use only the local picture route', async ({ page }) => {
+		await openRetainNote(page);
+		const requested: string[] = [];
+		await page.route('**/api/retainnote/conversations/picture?**', async (route) => {
+			const path = new URL(route.request().url()).searchParams.get('path')!;
+			if (route.request().resourceType() === 'fetch') requested.push(path);
+			await route.fulfill({ path: 'tests/e2e/fixtures/plot.png', contentType: 'image/png' });
+		});
+		const link = (path: string) => '![](/api/retainnote/conversations/picture?path=' + encodeURIComponent(path) + ')';
+		const markdown = [
+			link('//share/never.png'), link('../outside.png'), link('not-a-picture.txt'),
+			'![原图](/Z:/work%20dir/first.png)', link('/Z:/work dir/second.png'),
+		].join('\n\n');
+		await editor(page).getByText('结尾段落。', { exact: true }).click();
+		await page.keyboard.press('End');
+		await page.keyboard.press('Enter');
+		await pasteHere(page, { 'application/x-retainnote-blocks+json': JSON.stringify({ v: 1, from: null, markdown }) });
+		await expect.poll(() => fixtureHas('img/second.png')).toBe(true);
+		expect(requested).toEqual(['Z:/work dir/first.png', 'Z:/work dir/second.png']);
+		expect(fixtureHas('img/first.png')).toBe(true);
 	});
 });
 

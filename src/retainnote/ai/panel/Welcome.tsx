@@ -1,9 +1,12 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import { ArrowUpRight, BookOpenText, Gift, KeyRound, RotateCw, Sparkles, UserRound, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { deepseekAccount, makeWelcomeIdeas, opencodeStatus, servicesFor, useOpenCode, welcomeIdeas, type WelcomeIdea } from '../../api/conversations';
 import { shell } from '../../shell/shell-state';
+import { placeRows, shelve } from '../../shell/chat-shelf';
+import { STATUS_WORDS, useStatusOf, when } from '../../shell/chat-ui';
 import { OpenCodeSettings, OPENCODE_IN_USE } from '../../shell/dialogs/OpenCodeSettings';
 import { openSettings } from '../../shell/dialogs/ask';
 import { AgentLogo } from '../logos/AgentLogo';
@@ -179,6 +182,38 @@ function useIdeas(agent: string, page: string, on: boolean) {
 	return { ideas, making, again: () => make(++latest.current, true) };
 }
 
+/** Reuse the sidebar index. Wait for its placement data to exclude archived folders. */
+function ContinueChats({ current, resume }: { current?: string; resume(id: string): void }) {
+	const chats = useSyncExternalStore(shell.subscribe, () => shell.get().chats);
+	const library = useSyncExternalStore(shell.subscribe, () => shell.get().chatLibrary);
+	const { statusOf } = useStatusOf(current ?? null);
+	const recent = useMemo(() => {
+		if (!chats || !library) return [];
+		return placeRows(shelve(chats, library), { kind: 'recent' })
+			.flatMap(row => row.kind === 'chat' && row.chat.id !== current && row.chat.title?.trim() ? [row.chat] : [])
+			.slice(0, 4);
+	}, [chats, library, current]);
+	if (!recent.length) return null;
+	return (
+		<section className="ai-pickup" aria-label={t('继续对话')}>
+			<h3>{t('继续对话')}</h3>
+			{recent.map(chat => {
+				const status = statusOf(chat);
+				return (
+					<button key={chat.id} type="button" onClick={() => resume(chat.id)} title={chat.title}>
+						<AgentLogo id={chat.agent.id} name={chat.agent.name} />
+						<span className="ai-pickup-title">{chat.title}</span>
+						<span className="ai-pickup-when" data-status={status ?? undefined}>
+							{status ? STATUS_WORDS[status]() : when(chat.updated)}
+						</span>
+						<ArrowUpRight aria-hidden />
+					</button>
+				);
+			})}
+		</section>
+	);
+}
+
 /** A click puts the whole suggestion into the draft. The mark distinguishes page-specific suggestions. */
 function Ideas({ ideas, making, ask, again }: { ideas: WelcomeIdea[]; making: boolean; ask(text: string): void; again(): void }) {
 	if (!ideas.length) return null;
@@ -208,10 +243,15 @@ function Ideas({ ideas, making, ask, again }: { ideas: WelcomeIdea[]; making: bo
 
 // From OpenChamber: packages/ui/src/components/chat/ChatEmptyState.tsx, DraftPresetChips.tsx (adapted: the RetainNote's
 // greeting, ideas and AIs; its look in composer.css).
-export function Welcome({ agent, agents, page: given = '', ask, choose, takeUp }: { agent: string; agents: Array<{ id: string; name: string }>; page?: string; ask(text: string): void; choose(agent: string): void; takeUp(agent: string, said: string): void }) {
+export function Welcome({ agent, agents, page: given = '', ask, choose, takeUp, tray, current, resume }: {
+	agent: string; agents: Array<{ id: string; name: string }>; page?: string;
+	ask(text: string): void; choose(agent: string): void; takeUp(agent: string, said: string): void;
+	tray?: HTMLElement | null; current?: string; resume(id: string): void;
+}) {
 	const { connected, setConnected } = useConnected(agent);
 	const page = usePage(given);
 	const { ideas, making, again } = useIdeas(agent, page, connected === true);
+	const suggestions = <Ideas ideas={ideas} making={making} ask={ask} again={again} />;
 	return (
 		<div className="ai-welcome" onMouseDown={(event) => {
 			// Blurring a multiline draft can shift the whole welcome pane between
@@ -246,9 +286,12 @@ export function Welcome({ agent, agents, page: given = '', ask, choose, takeUp }
 						/>
 					</div>
 				</>
-			) : (
-				<Ideas ideas={ideas} making={making} ask={ask} again={again} />
-			)}
+			) : tray ? createPortal(
+				<div className="ai-start-content">
+					{suggestions}
+					<ContinueChats current={current} resume={resume} />
+				</div>, tray,
+			) : suggestions}
 		</div>
 	);
 }

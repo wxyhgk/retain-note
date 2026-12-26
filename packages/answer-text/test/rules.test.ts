@@ -151,6 +151,8 @@ describe('what points somewhere', () => {
 	test('pictures: on the web as they are, on this machine through the RetainNote, other schemes not shown', () => {
 		assert.equal(pictureSource('https://example.com/a.png'), 'https://example.com/a.png');
 		assert.equal(pictureSource('ai/work/plot%20a.png'), pictureUrl('ai/work/plot a.png'));
+		assert.equal(pictureSource('/D:/work/plot%20a.png'), pictureUrl('D:/work/plot a.png'));
+		assert.equal(pictureUrl('/tmp/plot.png'), '/api/retainnote/conversations/picture?path=%2Ftmp%2Fplot.png');
 		assert.equal(pictureSource('file:///tmp/a.png', (path) => `got:${path}`), 'got:file:///tmp/a.png');
 		assert.equal(pictureSource('javascript:alert(1)'), null);
 		assert.equal(pictureSource('data:image/png;base64,AAAA'), null);

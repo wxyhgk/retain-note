@@ -317,6 +317,39 @@ export function renderedAnswerTests(): void {
 		expect(requests.of(long).length).toBe(before);
 	});
 
+	for (const mode of ['server', 'streamdown']) {
+		test(`copy a single block in place, including nested Markdown and previews (${mode})`, async ({ page }) => {
+			await page.setViewportSize({ width: 1280, height: 1700 });
+			await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });
+			if (mode === 'streamdown') await page.route(RENDERED, (route) => route.abort());
+			await openChat(page, seed('逐块复制', [RICH]));
+			const reply = message(page, 'm0');
+			if (mode === 'server') await served(reply);
+			else await expect(reply).not.toHaveAttribute('data-rn-answer');
+			// Copying the source doesn't depend on the external molecule renderer finishing.
+			await expect(reply.locator('.ai-preview')).toBeAttached();
+			await page.evaluate(() => document.fonts.ready);
+			const blocks = reply.locator('.ai-block');
+			expect(await blocks.count()).toBeGreaterThan(10);
+			await expect(reply.locator('.ai-block-copy')).toHaveCount(await blocks.count());
+			for (const marker of ['二级标题：列表', '梯度的 **RMS**', 'def rest_energy', 'CCSD(T)', '> 引用', '---', 'CC(=O)', '[x] 做完']) {
+				const block = reply.locator(`.ai-block[data-markdown*="${marker}"]`).last();
+				await block.scrollIntoViewIfNeeded();
+				const source = await block.getAttribute('data-markdown');
+				const before = await block.boundingBox();
+				const button = block.getByRole('button', { name: '复制此块' });
+				await block.hover();
+				await expect(button).toHaveCSS('opacity', '1');
+				const copied = await copiedBy(page, () => button.click());
+				expect(copied['text/plain']).toBe(source);
+				expect(JSON.parse(copied['application/x-retainnote-blocks+json']!).markdown).toBe(source);
+				expect(copied['text/html']).not.toMatch(/<button|ai-block-copy|<iframe/u);
+				await expect(block.locator('.ai-block-copy')).toHaveAttribute('aria-label', '已复制');
+				expect((await block.boundingBox())!.height).toBe(before!.height);
+			}
+		});
+	}
+
 	test('an answer still being written is never asked for: drawn here, as it comes', async ({ page }) => {
 		const before = seed('写完了的', ['第一个回答，写完了。']);
 		const requests = watchRequests(page);
@@ -333,6 +366,8 @@ export function renderedAnswerTests(): void {
 		const id = await answer.getAttribute('data-item');
 		expect(requests.asked.flat()).not.toContain(id);
 		await expect(answer.locator('.ai-message')).not.toHaveAttribute('data-rn-answer');
+		const part = await copiedBy(page, () => answer.locator('.ai-block-copy').first().press('Enter'));
+		expect(part['text/plain']).toContain('第 1 句回答');
 		await expect(answer.locator('.ai-message')).toContainText('第 30 句回答', { timeout: 15_000 });
 		await expect(view(page).locator('.ai-send')).toHaveAttribute('aria-label', '发送');
 	});
@@ -540,6 +575,10 @@ export function renderedAnswerTests(): void {
 		await level(3);
 		await expect(row.locator('.ai-fold-body')).toHaveAttribute('data-fold', '3');
 		await expect(row.locator('.ai-message').first()).not.toHaveAttribute('data-rn-answer');
+		const folded = row.locator('.ai-block[data-copy-original]').first();
+		const data = await copiedBy(page, () => folded.locator('.ai-block-copy').press('Enter'));
+		expect(data['text/plain']).toBe(await folded.getAttribute('data-markdown'));
+		expect(data['text/plain']).not.toBe(await folded.innerText());
 		await level(1);
 		await served(row.locator('.ai-message').first());
 	});

@@ -1,0 +1,71 @@
+import { expect, test } from '@playwright/test';
+import { openFold, openRetainNote, openSettings, resetFixture } from './retainnote.ts';
+
+test.beforeEach(() => resetFixture());
+
+test('导入技能后先预览，启用后出现在只读树，MCP 选择保留到下次打开', async ({ page, browserName, context }) => {
+	if (browserName === 'chromium') await context.grantPermissions(['clipboard-write', 'clipboard-read']);
+	await openRetainNote(page);
+	const dialog = await openSettings(page, 'plugins');
+	await openFold(page, 'agent-skills');
+	const skills = dialog.locator('[data-settings-card="agent-skills"]');
+	const name = 'verify-' + Date.now();
+	const source = '---\nname: ' + name + '\ndescription: 核对引文\n---\n只标出待核对的句子。';
+	await skills.locator('input[type=file]').setInputFiles({ name: 'SKILL.md', mimeType: 'text/markdown', buffer: Buffer.from(source) });
+	await expect(skills.getByLabel('技能名称')).toHaveValue(name);
+	await expect(skills.getByLabel('技能内容')).toHaveValue(source);
+	await expect(skills.getByRole('switch')).not.toBeChecked();
+	await skills.getByRole('button', { name: '保存技能' }).click();
+	const toggle = skills.getByRole('switch', { name: '启用技能 ' + name });
+	await expect(toggle).not.toBeChecked();
+	const read = () => page.evaluate(async path => {
+		const response = await fetch('/api/retainnote/control-tree/read', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ path }) });
+		return { status: response.status, data: await response.json() };
+	}, '/skills/' + name);
+	expect((await read()).status).toBe(404);
+	await toggle.click();
+	await expect(toggle).toBeChecked();
+	expect((await read()).data.body).toEqual(source);
+	await skills.getByRole('searchbox').fill('不存在的技能');
+	await expect(skills.getByText('没有匹配的技能')).toBeVisible();
+	await skills.getByRole('searchbox').fill('核对');
+	if (browserName === 'chromium') {
+		await skills.getByRole('button', { name: '复制路径 /skills/' + name }).click();
+		await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('/skills/' + name);
+	}
+	await openFold(page, 'agent-mcp');
+	const mcp = dialog.locator('[data-settings-card="agent-mcp"]');
+	const claude = mcp.getByRole('switch', { name: '向 Claude 转发 MCP' });
+	await expect(claude).toBeChecked();
+	await claude.click();
+	await expect(claude).not.toBeChecked();
+	await expect(mcp.getByRole('switch', { name: '向 Codex 转发 MCP' })).toBeChecked();
+	await mcp.getByRole('button', { name: 'skills', exact: true }).click();
+	await expect(mcp.getByText(name, { exact: true })).toBeVisible();
+	await mcp.getByRole('button', { name: '上级目录' }).click();
+	await expect(mcp.getByRole('button', { name: 'pages', exact: true })).toBeVisible();
+	await page.keyboard.press('Escape');
+	await openSettings(page, 'plugins');
+	await openFold(page, 'agent-mcp');
+	await expect(claude).not.toBeChecked();
+	await claude.click();
+	await expect(claude).toBeChecked();
+	await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+	await page.setViewportSize({ width: 580, height: 760 });
+	await openFold(page, 'agent-skills');
+	await expect(toggle).toBeChecked();
+	await expect.poll(() => skills.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+	await skills.getByRole('button', { name: new RegExp(name + '.*核对引文') }).click();
+	await skills.getByLabel('技能内容').fill('修订后的内容');
+	await skills.getByRole('button', { name: '保存技能' }).click();
+	await expect(toggle).toBeChecked();
+	expect((await read()).data.body).toEqual('修订后的内容');
+	await toggle.click();
+	await expect(toggle).not.toBeChecked();
+	expect((await read()).status).toBe(404);
+	await skills.getByRole('button', { name: new RegExp(name + '.*核对引文') }).click();
+	await skills.getByRole('button', { name: '删除技能' }).click();
+	await skills.getByRole('button', { name: '确认删除此技能' }).click();
+	await expect(skills.getByRole('button', { name: '新建技能' })).toBeVisible();
+	await expect(toggle).toHaveCount(0);
+});

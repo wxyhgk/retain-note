@@ -74,6 +74,9 @@ export function AiPanel({ store, actions, pane }: { store: Store<PanelState>; ac
 	const bar = state.full ? windowBar(pane) : null;
 	// Where the 要点's chip goes by the title (Transcript.tsx puts it there, scrolled past the 要点).
 	const [digestHost, setDigestHost] = useState<HTMLElement | null>(null);
+	// Keep the Milkdown input mounted across the first send and pane switches.
+	const [startTray, setStartTray] = useState<HTMLDivElement | null>(null);
+	const starting = state.full && !state.opening && !state.items.length;
 	return (
 		<ItemsContext value={context}>
 			<PanelContext value={panel}>
@@ -83,8 +86,9 @@ export function AiPanel({ store, actions, pane }: { store: Store<PanelState>; ac
 				{/* A file the conversation names, the pointer resting on it: a card of it (FilePeek.tsx). */}
 				<FilePeek pane={pane} store={store} />
 				<AiToolbar state={state} actions={actions} digest={setDigestHost} bar={bar} />
-				<Transcript state={state} actions={actions} digestHost={digestHost} />
+				<Transcript state={state} actions={actions} digestHost={digestHost} startTray={starting ? startTray : null} />
 				<Composer state={state} actions={actions} />
+				{starting && <div className="ai-start-tray" ref={setStartTray} />}
 				{/* AI 问答: the column's edges, dragged wider or narrower (ColumnGrips.tsx). */}
 				{state.full && <ColumnGrips pane={pane} />}
 				{/* A file the conversation names, clicked: over it, or beside it where there is room (FileView.tsx). */}

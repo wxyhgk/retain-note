@@ -99,20 +99,25 @@ test('full page has one header, a shared permissions selection, tool history and
 	await expect(mode).toHaveAttribute('aria-label', '权限：每步都问');
 
 	const nav = await page.locator('#workspace-nav').boundingBox();
+	// Other conversations can still be waiting for approval in the same isolated profile.
+	const inboxCount = () => page.locator('#request-inbox .request-count').evaluateAll(nodes => Number(nodes[0]?.textContent ?? 0));
+	const alreadyWaiting = await inboxCount();
 	await editor(page).fill('跑一下');
 	await editor(page).press('Enter');
 	await expect(header.locator('.ai-session-status')).toHaveText('等你批准');
 	await expect(page.locator('#request-inbox')).toBeVisible();
 	expect(await page.locator('#workspace-nav').boundingBox()).toEqual(nav);
 	await page.locator('#request-inbox').click();
-	await expect(page.getByRole('menuitem').filter({ hasText: '等你批准' }).first()).toBeVisible();
-	await page.getByRole('menuitem').filter({ hasText: '等你批准' }).first().click();
+	const request = page.getByRole('menuitem').filter({ hasText: '跑一下' }).filter({ hasText: '等你批准' }).first();
+	await expect(request).toBeVisible();
+	await request.click();
 	await expect(chat.locator('.ai-dock .ai-permission')).toBeVisible();
 	await capture(page, 'awaiting', page.locator('body'));
 	await chat.locator('.ai-dock .ai-permission').getByRole('button', { name: '允许', exact: true }).click();
 	await expect(chat.locator('.ai-answer.is-latest .ai-answer-by')).toHaveText('Claude');
 	await expect(header.locator('.ai-session-status')).toHaveText('已完成');
-	await expect(page.locator('#request-inbox')).toHaveCount(0);
+	await expect.poll(inboxCount).toBe(alreadyWaiting);
+	await expect(chat.locator('.ai-user .ai-bubble').last()).toHaveText('跑一下');
 	const steps = chat.locator('.activity-capsule-label');
 	await expect(steps).toHaveAttribute('aria-expanded', 'false');
 	await steps.click();
@@ -125,4 +130,49 @@ test('full page has one header, a shared permissions selection, tool history and
 	await steps.click();
 	await expect(chat.locator('.activity-timeline')).toHaveCount(0);
 	await expect(chat.locator('.ai-message').last()).toContainText('运行完了');
+});
+
+test('提问建议在输入区下方，能查找回答、复制原问题、接着之前的对话', async ({ page, context, browserName }) => {
+	if (browserName === 'chromium') await context.grantPermissions(['clipboard-write', 'clipboard-read']);
+	await page.setViewportSize({ width: 1200, height: 820 });
+	await openRetainNote(page);
+	await page.getByRole('tab', { name: 'AI 问答' }).click();
+	const chat = pane(page);
+	const ideas = chat.locator('.ai-start-tray .ai-welcome-idea');
+	await expect(chat.locator('.ai-mode')).toBeVisible();
+	await expect(ideas).toHaveCount(4);
+	await expect(ideas.first()).toBeVisible();
+	await expect(editor(page)).toBeVisible();
+	expect((await ideas.first().boundingBox())!.y).toBeGreaterThan((await editor(page).boundingBox())!.y);
+	await ideas.first().click();
+	await expect(editor(page)).not.toHaveText('');
+	for (const text of ['你好 大纲起点', '公式宽表', '你好 第三句']) {
+		await editor(page).fill(text);
+		await editor(page).press('Enter');
+		await expect(chat.locator('.ai-user .ai-bubble').last()).toHaveText(text);
+		await expect(chat.locator('.ai-send')).toHaveAttribute('aria-label', '发送');
+	}
+	await chat.locator('.ai-rail-ticks').click();
+	const filter = chat.getByRole('searchbox', { name: '筛选我的提问' });
+	await filter.fill('证据乙');
+	const result = chat.locator('.ai-rail-mark[data-reply]');
+	await expect(result).toHaveCount(1);
+	await expect(result).toContainText('公式宽表');
+	await expect(result.locator('mark')).toHaveText('证据乙');
+	await capture(page, 'outline', page.locator('body'));
+	if (browserName === 'chromium') {
+		await chat.getByRole('button', { name: '复制提问', exact: true }).click();
+		await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('公式宽表');
+	}
+	await filter.press('Enter');
+	await expect(chat.locator('.ai-answer.is-flashed')).toContainText('证据乙');
+	await page.getByRole('button', { name: '新建对话' }).click();
+	await page.setViewportSize({ width: 900, height: 620 });
+	await page.emulateMedia({ colorScheme: 'dark' });
+	const recent = chat.locator('.ai-pickup button').filter({ hasText: '大纲起点' }).first();
+	await expect(recent).toBeVisible();
+	await capture(page, 'start-dark', page.locator('body'));
+	expect(await chat.locator('.ai-start-tray').evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+	await recent.click();
+	await expect(chat.locator('.ai-user .ai-bubble').last()).toHaveText('你好 第三句');
 });

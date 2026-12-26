@@ -57,7 +57,8 @@ export const TITLE_MARKS = /《([^《》\n]+)》/gu;
 
 /** A picture on this machine, by its path (absolute, or from blog/), as the RetainNote shows it. */
 export function pictureUrl(path: string): string {
-	return `/api/retainnote/conversations/picture?path=${encodeURIComponent(path)}`;
+	// Markdown URL parsing can add one initial slash before an absolute Windows drive path.
+	return `/api/retainnote/conversations/picture?path=${encodeURIComponent(path.replace(/^\/(?=[a-z]:\/)/iu, ''))}`;
 }
 
 /** Whether a path is of a picture the panel shows. */

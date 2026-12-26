@@ -321,6 +321,14 @@ ACP 进程启动阶段计时默认关闭。临时诊断时以 `RETAINNOTE_ACP_ST
 
 ## 给 AI 用的命令和 MCP
 
+### 技能和虚拟文件树
+
+- **设置 → 插件 → 技能 · Skills**　可新建，也可选择本地 `SKILL.md` 预览后保存。名称用小写字母开头，可含数字和短横线，最长 64 个字符，`catalog` 留给目录。导入会保留 Markdown 原文，尝试从简单的 `name` 和 `description` 填写表单。请核对内容，按需打开开关。仅保存文档，不导入脚本或伴随文件。
+- **使用**　复制启用项的路径，在对话里请 AI 按该路径读取技能，例如「请按 `/skills/review-note` 检查当前笔记」。先列 `/skills` 或读 `/skills/catalog` 可发现已启用的技能。停用或删除后该路径立即下线。「高级」里还可以关闭整个 `skills` 能力包。技能文档不授予任何工具权限。
+- **设置 → 插件 → MCP · 虚拟文件树**　可为每个兼容的外部 AI 开关 RetainNote 自带的 MCP 转发，新建连接时生效。现有会话不中断。pi 沿用内置工具。目录浏览器沿用控制树的只读视图，仅列名称和类型，可复制路径，不会自动取值或执行动作。此处不配置任意外部 MCP 服务，也不改写其他 AI 的配置。
+- **本机存储**　设置文件旁的 `.retainnote-skills.json` 保存技能和修订号，`agents.mcpDisabled` 记录关闭转发的 AI。远程请求不能读写这些设置。带桌面审核的宿主需要主窗口令牌才能修改。
+- **验证**　`tests/e2e/agent-tools.spec.ts`、`src/retainnote/server/capabilities/skills.test.mjs`、`src/retainnote/server/ai/assemble.test.mjs`。
+
 ### `retainnote` 命令
 - **怎么用**：RetainNote 的终端里（AI 运行的命令里也是）直接有 `retainnote` 命令：看页面树、读、搜、新建、改、移动、拆分、合并、删除页面，发布前检查、发布、提交（不推送），读网页、网上搜索、剪藏，结果是 JSON。`retainnote help` 列出全部。
 - **代码**：`bin/retainnote`；`bin/retainnote.mjs`；`src/retainnote/ops/operations.mjs`（`OPERATIONS`）；`src/retainnote/ops/retainnote-ops.mjs`；说明在 `docs/ai-tools.md`

@@ -33,6 +33,7 @@ const SHARED_FOR_AI = new Map([
 	[`${server}/refusal.mjs`, 'an error with its HTTP status'],
 	[`${server}/rpc.mjs`, 'how the two processes ask each other'],
 	[`${server}/program-env.mjs`, 'the environment of a program run for an AI, the same on both sides'],
+	[`${server}/project-root.mjs`, 'the stateless package root resolver shared by the desktop server and its AI entry'],
 	[`${server}/capabilities/remote-package.mjs`, 'a package described as data, run where it was registered'],
 	[`${server}/routes/index.mjs`, 'the RetainNote typedef only (JSDoc)'],
 	[`${server}/capabilities/registry.mjs`, 'CapabilityError, and the registry’s type (JSDoc); the registry itself is the main side’s, given in MainSide'],
@@ -79,7 +80,7 @@ function imports(file) {
 	const found = [];
 	for (const match of text.matchAll(/(?:^|\n)\s*(?:import|export)[^'"\n;]*?from\s+['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)/gu)) {
 		const spec = match[1] ?? match[2];
-		if (spec.startsWith('.')) found.push(relative(root, resolve(dirname(join(root, file)), spec)));
+		if (spec.startsWith('.')) found.push(relative(root, resolve(dirname(join(root, file)), spec)).replaceAll('\\', '/'));
 		else if (spec.startsWith('@blog/')) found.push(`packages/${spec.slice('@blog/'.length)}`);
 	}
 	return found;

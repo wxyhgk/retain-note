@@ -17,7 +17,7 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const packageVersion = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
 const path = { type: 'string', description: 'Absolute path in the live RetainNote control tree.' };
 const controls = [
-	['list', 'List live RetainNote control nodes. Start at /.', { path }, []],
+	['list', 'List live RetainNote control nodes. Start at /. For a requested skill, discover it under /skills and use control_read on its path.', { path }, []],
 	['read', 'Read a state path returned by control_list. Use control_list for directories.', { path }, ['path']],
 	['invoke', 'Call a read action by its operation ID from control_list, never a directory path.', { id: { type: 'string' }, args: { type: 'object' } }, ['id', 'args']],
 	['write', 'Request a control write. This MCP connection has read-only access.', { path, value: {} }, ['path', 'value']],

@@ -59,6 +59,29 @@ async function assembled(t, programEnv = () => ({})) {
 	return { ai, root, warned, capabilities };
 }
 
+test('MCP forwarding is chosen per agent for newly prepared sessions without stopping a live session', async (t) => {
+	const { ai, root } = await assembled(t, () => ({ RETAINNOTE_URL: 'http://127.0.0.1:4400' }));
+	const { conversations } = ai.parts;
+	const settings = new AgentSettings(join(root, '.retainnote-settings.json'), { env: {} });
+	const adapter = fileURLToPath(new URL('../../../../tests/e2e/fake-agents/claude-agent-acp', import.meta.url));
+	const log = join(root, 'mcp.jsonl');
+	const start = async () => {
+		const agent = (await settings.config()).list.find(({ id }) => id === 'claude');
+		const options = { agent: { ...agent, acp: JSON.stringify(adapter) }, cwd: join(root, 'blog'), env: { PATH: process.env.PATH, FAKE_ACP_SESSION_LOG: log } };
+		conversations.prepare(options);
+		return conversations.start(options);
+	};
+	const original = await start();
+	await settings.setMcpEnabled('claude', false);
+	const disconnected = await start();
+	assert.equal(original.state, 'idle');
+	await settings.setMcpEnabled('claude', true);
+	await start();
+	assert.equal(disconnected.state, 'idle');
+	const sessions = (await readFile(log, 'utf8')).trim().split('\n').map(line => JSON.parse(line));
+	assert.deepEqual(sessions.map(s => s.mcpServers.map(server => server.name)), [['retainnote'], [], ['retainnote']]);
+});
+
 test('ACP starts and restores compatible panel sessions with the RetainNote MCP configuration', async (t) => {
 	const url = 'http://127.0.0.1:4400';
 	const { ai, root } = await assembled(t, (notes) => ({ RETAINNOTE_URL: url, RETAINNOTE_NOTES_DIR: notes }));

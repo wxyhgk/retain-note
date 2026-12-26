@@ -1,5 +1,6 @@
 import { RetainNoteApi } from '../api.mjs';
 import { controlTreeRoutes } from './control-tree.mjs';
+import { agentToolsRoutes } from './agent-tools.mjs';
 import { capabilityGovernanceRoutes } from './capability-governance.mjs';
 import { aiRoutes } from './ai.mjs';
 import { aiSideRoutes } from './ai-index.mjs';
@@ -88,6 +89,7 @@ import { webRoutes } from './web.mjs';
  * @property {import('../capabilities/registry.mjs').CapabilityRegistry} capabilities
  * @property {import('../capabilities/audit.mjs').CapabilityAudit} capabilityAudit
  * @property {import('../capabilities/package-settings.mjs').CapabilitySettings} capabilitySettings
+ * @property {import('../capabilities/skills.mjs').AgentSkills} agentSkills
  * @property {import('../capabilities/rule-extensions.mjs').RuleExtensions} ruleExtensions
  * @property {(token: unknown) => boolean} [desktopReview]
  * @property {(session: import('@blog/agents/agent-session.mjs').AgentSession, desktop: boolean) => void} [markDesktopTurn]
@@ -124,6 +126,7 @@ import { webRoutes } from './web.mjs';
 export function retainnoteApi(retainnote) {
 	const api = new RetainNoteApi();
 	controlTreeRoutes(api, retainnote.capabilities);
+	agentToolsRoutes(api, retainnote);
 	capabilityGovernanceRoutes(api, retainnote);
 	articleRoutes(api, retainnote);
 	articleFileRoutes(api, retainnote);

@@ -18,6 +18,7 @@ import type { AiPanelHost, AlsoPick, ArticleRef, ChatRef, ChoiceStorage, ModelCh
 import { snapshotLabel } from './context-snapshot.ts';
 import { keepDrafts } from './panel-drafts.ts';
 import { panelOutbox } from './panel-outbox.ts';
+import { writeAnswer } from './clipboard-write.ts';
 import { annotate, sentAnnotations, type FileAnchor, type NoteAnchor } from './annotations.ts';
 import { formAnswer, ownWordsField } from './asked-list.ts';
 import { AGENT_KEY, createModelChoice, FAVORITES_KEY, OPTIONS_KEY, readFavorites } from './model-choice.ts';
@@ -1653,17 +1654,11 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		 * `text` copied; `said`, what is said once it is (null: nothing, the button that copied it says so itself, as
 		 * opencode's and DeepSeek Harness's copy buttons do); whether it was. Not copied is always said.
 		 */
-		copy(text: string, said: string | null = t('已复制 Markdown')): Promise<boolean> {
-			return navigator.clipboard.writeText(text).then(
-				() => {
-					if (said) host.toast(said);
-					return true;
-				},
-				() => {
-					host.toast(t('没能复制'));
-					return false;
-				},
-			);
+		async copy(text: string, said: string | null = t('已复制 Markdown')): Promise<boolean> {
+			const done = await writeAnswer(text);
+			if (!done) host.toast(t('没能复制，请检查剪贴板权限'));
+			else if (said) host.toast(said);
+			return done;
 		},
 		/** 复制 under an answer: the whole of its turn's answer (turnAnswer). */
 		copyTurn(id: string, said: string | null = t('已复制 Markdown')): Promise<boolean> {
