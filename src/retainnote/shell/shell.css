@@ -191,6 +191,7 @@
 		background-color: var(--surface-raised);
 	}
 	:is([data-slot='dropdown-menu-content'], [data-slot='dropdown-menu-sub-content'], [data-slot='context-menu-content']) {
+		background-image: var(--retainnote-shell-raised);
 		padding: var(--retainnote-menu-inset);
 		max-height: min(90dvh, var(--radix-dropdown-menu-content-available-height, 90dvh));
 		overflow-y: auto;
@@ -217,7 +218,7 @@
 	}
 	[data-slot='dialog-close'] { background-color: transparent; }
 	[data-slot='dialog-close']:hover { background-color: var(--retainnote-hover); }
-	[data-slot='dialog-close']:focus-visible { outline: 2px solid var(--retainnote-select-edge); }
+	[data-slot='dialog-close']:focus-visible { outline: 2px solid var(--retainnote-focus); }
 }
 
 /*

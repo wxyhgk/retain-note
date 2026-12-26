@@ -52,13 +52,13 @@ const MAIN_NARROWEST = 320;
 
 /** Lucide's arrow-left-right and x, as the editor's own buttons draw theirs. */
 const svg = (paths: string) =>
-	`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+	`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true">${paths}</svg>`;
 const SWAP_ICON = svg('<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>');
 const CLOSE_ICON = svg('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>');
 const CHEVRONS_RIGHT_ICON = svg('<path d="m6 17 5-5-5-5"/><path d="m13 17 5-5-5-5"/>');
 const EXPAND_ICON = svg('<path d="M15 3h6v6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/><path d="M9 21H3v-6"/>');
-const PANEL_RIGHT_ICON = svg('<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/>');
-const CENTER_ICON = svg('<rect width="14" height="20" x="5" y="2" rx="2"/>');
+const PANEL_RIGHT_ICON = svg('<rect width="18" height="18" x="3" y="3"/><path d="M15 3v18"/>');
+const CENTER_ICON = svg('<rect width="14" height="20" x="5" y="2"/>');
 const CHEV_UP_ICON = svg('<path d="m18 15-6-6-6 6"/>');
 const CHEV_DOWN_ICON = svg('<path d="m6 9 6 6 6-6"/>');
 const CHECK_ICON = svg('<path d="M20 6 9 17l-5-5"/>');

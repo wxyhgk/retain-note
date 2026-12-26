@@ -19,5 +19,5 @@ for (const group of only ? [only] : ['actions', 'objects', 'blocks']) {
 	}
 }
 const sheet = `<section>${cells.join('')}</section>`;
-writeFileSync(out, `<!doctype html><meta charset="utf-8"><style>body{margin:0;font:11px system-ui}section{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;padding:20px;color:#37352f;background:#fff}section+section{color:#d4d4d4;background:#191919}figure{margin:0}div{display:flex;align-items:center;gap:8px;height:36px}i{display:flex;padding-left:8px;border-left:1px solid #8886;opacity:.55}figcaption{opacity:.6}</style>${sheet}${sheet}`);
+writeFileSync(out, `<!doctype html><meta charset="utf-8"><style>body{margin:0;font:11px system-ui}section{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;padding:20px;color:#28292d;background:#fbfbf8}section+section{color:#e6e6e1;background:#26272b}figure{margin:0}div{display:flex;align-items:center;gap:8px;height:36px}i{display:flex;padding-left:8px;border-left:1px solid #8886;opacity:.55}figcaption{opacity:.6}</style>${sheet}${sheet}`);
 console.log(`${cells.length} icons → ${out}`);

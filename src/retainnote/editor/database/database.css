@@ -30,7 +30,7 @@
 .database-block.is-own .db-heading { margin-bottom: var(--retainnote-sp-4); }
 .database-block.is-own .db-title-text { white-space: normal; overflow-wrap: anywhere; }
 
-/* Notion's blue: 新建, a box ticked, a day chosen, a filter in force (words in it: --retainnote-focus, read in both themes). */
+/* The ink: 新建, a box ticked, a day chosen, a filter in force (words in it: --retainnote-focus, read in both themes). */
 .db, .db-pop { --db-range: color-mix(in srgb, var(--retainnote-select) 50%, transparent); --db-blue: var(--retainnote-database-action); --db-blue-text: var(--retainnote-focus); --db-card-radius: calc(var(--retainnote-radius-md) + var(--retainnote-sp-2)); }
 .db { color: rgb(var(--black)); font-size: var(--retainnote-fs-body); line-height: 1.5; white-space: normal; }
 /* (Not in a row's text written in the side peek: the editor's own, as in the middle.) */
@@ -72,7 +72,7 @@
 .db .db-search input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; outline: none; color: rgb(var(--black)); font-size: var(--retainnote-fs-body); }
 .db .db-search-clear { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; }
 .db .db-search-clear svg { width: 12px; height: 12px; }
-.db .db-new { display: flex; height: var(--retainnote-h-sm); margin-left: var(--retainnote-sp-6); overflow: hidden; border-radius: var(--retainnote-radius-sm); background: var(--accent); color: var(--on-accent); --accent: var(--db-blue); --on-accent: var(--retainnote-paper); --accent-dark: color-mix(in srgb, var(--db-blue), var(--retainnote-ink) 12%); }
+.db .db-new { display: flex; height: var(--retainnote-h-sm); margin-left: var(--retainnote-sp-6); overflow: hidden; border-radius: var(--retainnote-radius-sm); background: var(--accent); color: var(--on-accent); --accent: var(--db-blue); --on-accent: var(--surface); --accent-dark: color-mix(in srgb, var(--db-blue), rgb(var(--gray)) 22%); }
 .db .db-new-main { padding: 0 var(--retainnote-sp-8); color: var(--on-accent); font-size: var(--retainnote-fs-body); font-weight: 500; white-space: nowrap; }
 .db .db-new-more { display: grid; place-items: center; width: var(--retainnote-h-xs); border-left: 1px solid color-mix(in srgb, var(--on-accent) 25%, transparent); color: var(--on-accent); }
 .db .db-new-more svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
@@ -183,9 +183,9 @@
 .db .db-cell-field.is-number { text-align: right; font-variant-numeric: tabular-nums; }
 .db .db-td-title .db-cell-field { min-width: 100%; font-weight: 500; }
 
-/* A box: ticked, blue with a white tick, as Notion's. */
-:is(.db, .db-pop) .db-check { --accent: var(--retainnote-task-check); --on-accent: var(--retainnote-paper); }
-:is(.db, .db-pop) .db-check { display: grid; flex: none; place-items: center; width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); border: 1px solid color-mix(in srgb, rgb(var(--black)) 19%, transparent); border-radius: var(--retainnote-radius-xs); color: var(--on-accent); font-size: var(--retainnote-fs-caption); line-height: 1; transition: background var(--retainnote-dur-fast); }
+/* A box: ticked, filled with the ink, its tick cut out of it. */
+:is(.db, .db-pop) .db-check { --accent: var(--retainnote-task-check); --on-accent: var(--surface); }
+:is(.db, .db-pop) .db-check { display: grid; flex: none; place-items: center; width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-xs); color: var(--on-accent); font-size: var(--retainnote-fs-caption); line-height: 1; transition: background var(--retainnote-dur-fast); }
 :is(.db, .db-pop) .db-check svg { width: 12px; height: 12px; stroke-width: 3; }
 :is(.db, .db-pop) .db-check.is-checked { border-color: var(--accent); background: var(--accent); }
 :is(.db, .db-pop) .db-check.is-small { width: 15px; height: 15px; }
@@ -327,7 +327,7 @@
 .db-pop .db-date-day { height: 30px; border-radius: var(--retainnote-radius-sm); font-size: var(--retainnote-fs-ui); font-variant-numeric: tabular-nums; }
 .db-pop .db-date-day:hover { background: var(--retainnote-hover); }
 .db-pop .db-date-day.is-other { color: rgba(var(--gray), 0.6); }
-.db-pop .db-date-day.is-chosen { background: var(--db-blue); color: var(--retainnote-paper); }
+.db-pop .db-date-day.is-chosen { background: var(--db-blue); color: var(--surface); }
 /* Today: a red disc, as Notion's; chosen too, ringed in the blue. */
 .db-pop .db-date-day.is-today { position: relative; z-index: 0; color: var(--retainnote-on-danger); font-weight: 600; }
 .db-pop .db-date-day.is-today::before { content: ''; position: absolute; z-index: -1; top: 50%; left: 50%; width: 24px; height: 24px; border-radius: 50%; background: var(--danger); translate: -50% -50%; }
@@ -411,7 +411,7 @@
 .db-peek .db-grow { flex: 1; }
 .db-peek .db-icon-button.is-wide { display: inline-flex; gap: 4px; width: auto; padding: 0 8px; font-size: var(--retainnote-fs-ui); }
 .db-peek .db-icon-button:disabled { opacity: 0.35; cursor: default; }
-.db-peek .db-peek-view-menu { position: absolute; top: 38px; left: 8px; z-index: 70; width: 232px; padding: var(--retainnote-menu-inset); border: 1px solid transparent; border-radius: var(--retainnote-radius-lg); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-pop); }
+.db-peek .db-peek-view-menu { position: absolute; top: 38px; left: 8px; z-index: 70; width: 232px; padding: var(--retainnote-menu-inset); border: 1px solid transparent; border-radius: var(--retainnote-radius-lg); background: var(--retainnote-shell-raised); box-shadow: var(--retainnote-shadow-pop); }
 .db-peek .db-peek-view-menu button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--retainnote-menu-row); padding: 0 var(--retainnote-sp-8); border-radius: var(--retainnote-radius-sm); color: rgb(var(--black)); text-align: left; font-size: var(--retainnote-menu-text); }
 .db-peek .db-peek-view-menu button:hover, .db-peek .db-peek-view-menu button:focus-visible { background: var(--retainnote-hover); outline: none; }
 .db-peek .db-peek-view-menu button[aria-checked='true'] { font-weight: 500; }

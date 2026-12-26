@@ -285,7 +285,7 @@ export function SearchInput({ id, value, onSearch, placeholder, label, inputRef,
 			}}
 			className={cn('chat-search-field relative flex h-9 min-w-0 flex-1 cursor-text items-center gap-0.5 ps-8 pe-1 text-muted-foreground', atRest ? QUIET_REST_CLASS : FIELD_CLASS)}
 		>
-			<Search aria-hidden className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" strokeWidth={1.75} />
+			<Search aria-hidden className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
 			<input
 				id={id}
 				ref={ref}

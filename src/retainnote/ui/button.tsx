@@ -4,9 +4,10 @@ import { cn } from "@retainnote/lib/utils"
 import { Slot } from "radix-ui"
 
 /**
- * shadcn/ui's Button, on design.css's scale and Notion's sizes: a control's corner (6), the interface's size (14; 12
- * for the smallest), controls 24/28/32 high, the ink's fills for hover (-hover) and press (-pressed), lines of the
- * ink, no shadow (a shadow is a pop-up's). Only colours, its ring and opacity move, quickly (-fast), not `all` (as
+ * shadcn/ui's Button, on design.css's scale: a control's tight corner (4), the interface's size (14; 12 for the
+ * smallest), controls 24/28/32 high. The main one is a key cut from the logo's own tile (lit lip, dark foot), an outlined
+ * one a plate of the ground; both go in when pressed (their light gone, a shade along the top). The rest are flat: the
+ * ink's fills for hover (-hover) and press (-pressed). Only colours, its ring and opacity move, quickly (-fast), not `all` (as
  * codeg's and Open Vetta's: a size or a padding that changes is there at once).
  */
 const buttonVariants = cva(
@@ -14,11 +15,11 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/90 active:bg-primary/85",
+        default: "bg-(image:--retainnote-key) text-primary-foreground shadow-(--retainnote-key-edge) hover:brightness-110 dark:hover:brightness-95 active:shadow-(--retainnote-key-down) active:brightness-95",
         destructive:
           "bg-destructive text-(--retainnote-on-danger) hover:bg-destructive/90 active:bg-destructive/85 focus-visible:ring-destructive/30 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40",
         outline:
-          "border border-input bg-background hover:bg-(--retainnote-hover) hover:text-accent-foreground active:bg-(--retainnote-pressed) aria-expanded:bg-accent dark:bg-transparent",
+          "border border-input bg-(image:--retainnote-plate) shadow-(--retainnote-plate-edge) hover:bg-(--retainnote-hover) hover:text-accent-foreground active:bg-(--retainnote-pressed) active:shadow-(--retainnote-plate-down) aria-expanded:shadow-(--retainnote-plate-down)",
         secondary:
           "bg-accent text-secondary-foreground hover:bg-(--retainnote-pressed) active:bg-(--retainnote-pressed)",
         ghost:

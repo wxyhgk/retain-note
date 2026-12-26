@@ -2,6 +2,7 @@ import { strict as assert } from 'node:assert';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
+import { hard } from '../src/retainnote/icons/draw.ts';
 
 const root = join(import.meta.dirname, '../src/retainnote');
 // Components never opt out by file or color. Document content and independently
@@ -38,6 +39,13 @@ test('workspace styles use type, corner and motion tokens', () => {
 test('detect embedded sizes and delays, allow zero time and variable names', () => {
 	assert.equal('border-radius: 0 6px; font-size: max(1em, 16px); animation-delay: .2s;'.match(fixedStyle)?.length, 3);
 	assert.equal('transition-delay: 0ms; --retainnote-editor-font-size: 16px;'.match(fixedStyle), null);
+});
+
+test('icons are cut, not rounded: a fillet becomes a corner, a circle stays round', () => {
+	assert.equal(hard('M4 4h8a3 3 0 0 1 3 3v8'), 'M4 4L12 4L15 4L15 7L15 15');
+	assert.equal(hard('M4 4c0 .97.78 1.75 1.75 1.75'), 'M4 4L4 5.75L5.75 5.75');
+	assert.equal(hard('M9 8h-3a3 3 0 0 0 0 6h3'), 'M9 8L6 8L3 8L3 14L6 14L9 14');
+	assert.match(hard('M20.5 12A8.5 8.5 0 1 1 12 3.5'), /^M20\.5 12A8\.5/u);
 });
 
 test('icons come from icons/, not from lucide-react itself', () => {

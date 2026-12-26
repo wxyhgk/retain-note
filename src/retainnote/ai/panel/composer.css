@@ -386,8 +386,11 @@ html[data-theme='dark'] {
  */
 .ai-send, .ai-stop-small { display: grid; flex: none; place-items: center; width: var(--retainnote-h-md); height: var(--retainnote-h-md); padding: 0; border: 0; border-radius: var(--retainnote-radius-pill); background: transparent; color: rgb(var(--gray-dark)); cursor: pointer; outline: none; }
 .ai-send:focus-visible, .ai-stop-small:focus-visible { box-shadow: 0 0 0 var(--retainnote-sp-2) var(--retainnote-line-strong); }
-.oc-action-disc { display: grid; place-items: center; width: 100%; height: 100%; border-radius: var(--retainnote-radius-pill); background-color: var(--oc-composer-foreground); color: var(--oc-composer-background); transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
+/* The logo's tile, small: a key when there is something to send. */
+.oc-action-disc { display: grid; place-items: center; width: 100%; height: 100%; border-radius: var(--retainnote-radius-md); background-color: var(--oc-composer-foreground); color: var(--oc-composer-background); transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-send:enabled:hover > .oc-action-disc:not([data-idle]) { background-color: color-mix(in srgb, var(--oc-composer-foreground) 90%, var(--oc-composer-background)); }
+.oc-action-disc:not([data-idle]) { background-image: var(--retainnote-key); box-shadow: var(--retainnote-key-edge); }
+.ai-send:enabled:active > .oc-action-disc:not([data-idle]) { box-shadow: var(--retainnote-key-down); }
 .oc-action-disc[data-idle] { background-color: color-mix(in srgb, var(--oc-composer-foreground) 7%, var(--oc-composer-background)); color: rgb(var(--gray)); }
 html[data-theme='dark'] .oc-action-disc[data-idle] { background-color: color-mix(in srgb, var(--oc-composer-foreground) 9%, var(--oc-composer-background)); }
 .oc-action-disc svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); stroke-width: 2; }

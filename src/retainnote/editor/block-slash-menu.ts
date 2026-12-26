@@ -29,19 +29,19 @@ export type SlashMenuBuilder = {
 };
 
 const icon = (path: string) =>
-	`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
+	`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter">${path}</svg>`;
 
 const ICONS = {
 	writing: icon('<path d="m10 3 2.4 7.6L20 13l-7.6 2.4L10 23l-2.4-7.6L0 13l7.6-2.4Z"/><path d="M19 1v6m-3-3h6"/>'),
-	callout: icon('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M8 10h.01M11 10h5M8 14h8"/>'),
+	callout: icon('<rect x="3" y="5" width="18" height="14"/><path d="M8 10h.01M11 10h5M8 14h8"/>'),
 	toggle: icon('<path d="M6 8l4 4-4 4"/><path d="M13 12h7"/>'),
-	columns: icon('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/>'),
-	columns3: icon('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/>'),
+	columns: icon('<rect x="3" y="4" width="18" height="16"/><path d="M12 4v16"/>'),
+	columns3: icon('<rect x="3" y="4" width="18" height="16"/><path d="M9 4v16M15 4v16"/>'),
 	page: icon('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>'),
 	link: icon('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'),
 	command: icon('<path d="M5 7l5 5-5 5"/><path d="M12 17h7"/>'),
-	database: icon('<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>'),
-	template: icon('<rect x="3" y="3" width="18" height="7" rx="1"/><rect x="3" y="14" width="9" height="7" rx="1"/><rect x="16" y="14" width="5" height="7" rx="1"/>'),
+	database: icon('<ellipse cx="12" cy="5"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>'),
+	template: icon('<rect x="3" y="3" width="18" height="7"/><rect x="3" y="14" width="9" height="7"/><rect x="16" y="14" width="5" height="7"/>'),
 	toc: icon('<path d="M3 6h.01M3 12h.01M3 18h.01"/><path d="M8 6h13M11 12h10M11 18h10"/>'),
 	inlineMath: icon('<path d="M8 21s-4-3-4-9 4-9 4-9"/><path d="M16 3s4 3 4 9-4 9-4 9"/><path d="M15 9l-6 6M9 9l6 6"/>'),
 };
@@ -159,7 +159,7 @@ export function buildLineSlashMenu(builder: SlashMenuBuilder): void {
 	builder.addGroup('line-actions', t('操作')).addItem('line-duplicate', {
 		label: t('创建副本'),
 		description: t('在下面放一份这一块'),
-		icon: icon('<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>'),
+		icon: icon('<rect x="8" y="8" width="13" height="13"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>'),
 		keywords: ['duplicate', 'copy', '复制', 'fuzhi', 'fz'], // i18n-ignore: matched against what is typed
 		hint: keyHint(BLOCK_KEYS.duplicate),
 		onRun: (ctx) => dispatchBlockAction(placed(ctx, 'inline'), { type: 'duplicate' }),
@@ -171,7 +171,7 @@ export function buildLineSlashMenu(builder: SlashMenuBuilder): void {
 	paint('color-none', t('默认颜色'), letter(''), ['default', 'none'], null, null);
 	for (const name of COLOR_NAMES) paint(`color-${name}`, colorLabel(name), letter(`stroke: var(--note-${name})`), [name], 'text_color', name);
 	for (const name of COLOR_NAMES) {
-		paint(`ground-${name}`, t('{color}背景', { color: colorLabel(name) }), letter('', `<rect style="fill: var(--note-${name}-wash); stroke: none" x="1" y="1" width="22" height="22" rx="4"/>`), [`${name}background`, 'background'], 'highlight', name);
+		paint(`ground-${name}`, t('{color}背景', { color: colorLabel(name) }), letter('', `<rect style="fill: var(--note-${name}-wash); stroke: none" x="1" y="1" width="22" height="22"/>`), [`${name}background`, 'background'], 'highlight', name);
 	}
 }
 

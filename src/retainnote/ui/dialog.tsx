@@ -10,7 +10,7 @@ import { FADE, OpenContext, RISE, useOpenState } from "@retainnote/ui/motion"
 
 /**
  * shadcn/ui's Dialog (Radix): its shade fading, itself rising in and out with motion (ui/motion.tsx). A dialog's corner
- * (16) and shadow (--retainnote-shadow-modal, its ring the edge: no border), as design.css has them.
+ * (12) and shadow (--retainnote-shadow-modal, its ring the edge: no border), as design.css has them.
  */
 function Dialog({
   open,

@@ -8,7 +8,8 @@ import { OpenContext, POP, useOpenState } from "@retainnote/ui/motion"
 
 /**
  * shadcn/ui's DropdownMenu (Radix), its menus springing in and out with motion (ui/motion.tsx). On design.css's scale: a
- * menu's corner (10) and shadow (its ring the edge, no border), 4px in, so its rows' corners (6) are concentric; rows 28
+ * menu's corner (8) and shadow (its ring the edge, no border), 4px in, so its rows' corners (4) are concentric; a piece
+ * of the shell's carbon in both themes (design.css's "On carbon"); rows 28
  * high (44 under a finger), the chosen one on the ink's fill (bg-accent). One that destroys is red once it is the chosen
  * one, as Notion's; at rest too where nothing hovers. (Rows, corners and paddings: shell.css.)
  */

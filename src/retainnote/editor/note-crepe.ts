@@ -38,15 +38,16 @@ import { tocPlugins } from '@blog/editor-kit/blocks/toc-block.ts';
 import { EDITOR_KEYS } from '../common/shortcuts.ts';
 import { touchPlugins } from '@blog/editor-kit/blocks/touches.ts';
 import { popCopyButtons } from './editor-touches';
+import { copy } from '../icons/actions.ts';
+import { markup } from '../icons/draw.ts';
+import { globe } from '../icons/objects.ts';
 import { t } from '@blog/i18n/index.mjs';
 
-/** The link preview's: where a link goes (lucide's globe), and copy it (lucide's copy). */
-const GLOBE_ICON =
-	'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>';
+/** The link preview's: where a link goes, and copy it. */
+const GLOBE_ICON = markup(globe);
 /** The fork's: a copy button of its own (the link icon then only shows); spread, the npm types not knowing it. */
 const LINK_COPY = {
-	copyButton:
-		'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>',
+	copyButton: markup(copy),
 };
 
 /** The fork's: Crepe made without its own undo (`history: false`); spread, the npm types not knowing it. */

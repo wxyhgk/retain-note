@@ -52,7 +52,7 @@ function Heading({ title, section, add, label, onAdd, onAddMore, hidden, actions
 						section.change(event.key === 'ArrowRight');
 					}}>
 					{title}
-					<ChevronDown aria-hidden size={14} strokeWidth={1.75} />
+					<ChevronDown aria-hidden size={14} />
 				</button>
 			</h2>
 			<span className="workspace-section-tools flex items-center gap-0.5">
@@ -177,7 +177,7 @@ function RequestInbox() {
 			<DropdownMenuTrigger asChild>
 				<button id="request-inbox" type="button" className={ICON_BUTTON}
 					title={t('待处理请求')} aria-label={t('待处理请求（{count}）', { count: pending.length })}>
-					<Inbox aria-hidden size={16} strokeWidth={1.75} />
+					<Inbox aria-hidden size={16} />
 					<span aria-hidden className="request-count">{pending.length > 99 ? '99+' : pending.length}</span>
 				</button>
 			</DropdownMenuTrigger>
@@ -367,7 +367,7 @@ function MoreMenu() {
 			<Tip label={t('更多功能')} side="top">
 				<DropdownMenuTrigger asChild>
 					<button id="open-apps-menu" type="button" aria-label={t('更多功能')} className={ICON_BUTTON}>
-						<LayoutGrid aria-hidden className="size-4" strokeWidth={1.75} />
+						<LayoutGrid aria-hidden className="size-4" />
 						{pages.length > 0 && <span aria-hidden className="absolute top-0.5 right-0.5 size-[7px] rounded-full bg-foreground ring-2 ring-(--retainnote-sidebar)" />}
 					</button>
 				</DropdownMenuTrigger>
@@ -497,7 +497,7 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 				<Tip label={t('新建页面')} side="bottom">
 					<button id="new-article-secondary" type="button" className={ICON_BUTTON} aria-label={t('新建页面')}
 						onClick={act.newPage} onContextMenu={(event) => { event.preventDefault(); act.newFromTemplate(); }}>
-						<SquarePen aria-hidden size={17} strokeWidth={1.8} />
+						<SquarePen aria-hidden size={17} />
 					</button>
 				</Tip>
 			</div>
@@ -532,7 +532,7 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 							<>
 								<Tip label={t('从模板新建')} side="bottom">
 									<button id="new-from-template" type="button" className={ICON_BUTTON} aria-label={t('从模板新建')} onClick={act.newFromTemplate}>
-										<LayoutTemplate aria-hidden className="size-3.5" strokeWidth={1.75} />
+										<LayoutTemplate aria-hidden className="size-3.5" />
 									</button>
 								</Tip>
 							</>
@@ -551,7 +551,7 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 			<DevicesHere />
 			{/* 自定义侧栏, as Notion's: which functions are pinned here, and in what order. */}
 			<button type="button" id="open-sidebar-custom" onClick={openCustom}>
-				<SlidersHorizontal aria-hidden size={16} strokeWidth={1.75} />
+				<SlidersHorizontal aria-hidden size={16} />
 				{t('自定义侧栏')}
 			</button>
 			<div className="workspace-footer">

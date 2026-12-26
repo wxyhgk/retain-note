@@ -46,7 +46,7 @@ export function LocaleSettings() {
 							type="button"
 							role="radio"
 							aria-checked={chosen === entry.id}
-							className={cn('rounded-md px-2.5 py-1 text-(length:--retainnote-fs-ui) text-muted-foreground transition-colors duration-(--retainnote-dur-fast) hover:text-foreground', chosen === entry.id && 'bg-background font-medium text-foreground shadow-sm')}
+							className={cn('rounded-md px-2.5 py-1 text-(length:--retainnote-fs-ui) text-muted-foreground transition-colors duration-(--retainnote-dur-fast) hover:text-foreground', chosen === entry.id && 'bg-(image:--retainnote-plate) font-medium text-foreground shadow-sm')}
 							onClick={() => choose(entry.id)}
 						>
 							{entry.name}

@@ -144,7 +144,9 @@ html.is-electron-mac :is(
 .search-flash { position: absolute; z-index: 1; border-radius: var(--retainnote-radius-xs); pointer-events: none; animation: search-flash var(--retainnote-flash) ease-out forwards; }
 @keyframes search-flash { from { background: rgba(var(--gray), 0.28); } to { background: transparent; } }
 .crepe-host { min-height: calc(100vh - 210px); background: transparent; }
-.crepe-host .milkdown {
+.crepe-host .milkdown,
+/* Its menus are carbon (design.css), so they work their colours out again from its ink. */
+.crepe-host .milkdown :is(.milkdown-slash-menu, .milkdown-block-menu, .milkdown-toolbar, .milkdown-code-block .list-wrapper, .milkdown-table-block .button-group) {
 	--crepe-color-background: var(--surface);
 	--crepe-color-on-background: rgb(var(--gray-dark));
 	--crepe-color-surface: var(--surface);
@@ -163,8 +165,8 @@ html.is-electron-mac :is(
 	--crepe-font-default: var(--font-text);
 	--crepe-shadow-1: var(--retainnote-shadow-sm);
 	--crepe-shadow-2: var(--retainnote-shadow-pop);
-	min-height: 100%;
 }
+.crepe-host .milkdown { min-height: 100%; }
 
 /*
  * Words selected in an editor (an article's, the AI's input): the blue of design.css's ::selection, which Crepe's own
@@ -314,7 +316,7 @@ html .milkdown .milkdown-table-block .selectedCell::after { background-color: va
 
 /* A line that is only a link to one of the blog's articles: a page, as in Notion, opened with a click (article-links.ts). */
 .crepe-host .milkdown .ProseMirror p.pm-page-link { position: relative; width: fit-content; max-width: 100%; box-sizing: border-box; margin-left: -6px; padding: 2px 8px 2px 1.75em; border-radius: var(--retainnote-radius-sm); }
-.crepe-host .milkdown .ProseMirror p.pm-page-link::before { content: ''; position: absolute; left: 6px; top: 50%; width: 1.05em; height: 1.05em; transform: translateY(-50%); background: currentColor; opacity: 0.65; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 3v5h5M9 13h6M9 17h4'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 3v5h5M9 13h6M9 17h4'/%3E%3C/svg%3E") center / contain no-repeat; pointer-events: none; }
+.crepe-host .milkdown .ProseMirror p.pm-page-link::before { content: ''; position: absolute; left: 6px; top: 50%; width: 1.05em; height: 1.05em; transform: translateY(-50%); background: currentColor; opacity: 0.65; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='butt' stroke-linejoin='miter'%3E%3Cpath d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 3v5h5M9 13h6M9 17h4'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='butt' stroke-linejoin='miter'%3E%3Cpath d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 3v5h5M9 13h6M9 17h4'/%3E%3C/svg%3E") center / contain no-repeat; pointer-events: none; }
 .crepe-host .milkdown .ProseMirror p.pm-page-link:hover { background: var(--retainnote-hover); }
 /* Blocks dragged onto it (移到…, editor/move-blocks.ts): into that page, the page marked, no line of where they would go here. */
 .crepe-host .milkdown .ProseMirror p.pm-page-link.is-blocks-drop { background: var(--retainnote-select); box-shadow: 0 0 0 2px var(--retainnote-select-edge); }
@@ -325,7 +327,7 @@ html .milkdown .milkdown-table-block .selectedCell::after { background-color: va
 /* A page linked in a sentence (Notion's page mention): its icon before it, opened with a click. */
 .crepe-host .milkdown .ProseMirror a:has(.pm-article-mention) { color: inherit; font-weight: 500; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 25%, transparent); text-underline-offset: 3px; cursor: pointer; border-radius: var(--retainnote-radius-xs); }
 .crepe-host .milkdown .ProseMirror a:has(.pm-article-mention):hover { background: var(--retainnote-hover); }
-.crepe-host .milkdown .ProseMirror .pm-article-mention-start::before { content: ''; display: inline-block; width: 1.05em; height: 1.05em; margin-right: 0.2em; vertical-align: -0.17em; background: currentColor; opacity: 0.65; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 3v5h5M9 13h6M9 17h4'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 3v5h5M9 13h6M9 17h4'/%3E%3C/svg%3E") center / contain no-repeat; pointer-events: none; }
+.crepe-host .milkdown .ProseMirror .pm-article-mention-start::before { content: ''; display: inline-block; width: 1.05em; height: 1.05em; margin-right: 0.2em; vertical-align: -0.17em; background: currentColor; opacity: 0.65; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='butt' stroke-linejoin='miter'%3E%3Cpath d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 3v5h5M9 13h6M9 17h4'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='butt' stroke-linejoin='miter'%3E%3Cpath d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 3v5h5M9 13h6M9 17h4'/%3E%3C/svg%3E") center / contain no-repeat; pointer-events: none; }
 /* Figures: the picture's frame takes the width, the edge drags it, the caption is typed under it. */
 .crepe-host .pm-figure { position: relative; }
 .crepe-host .pm-figure .pm-figure-frame { position: relative; width: var(--figure-width, var(--figure-natural, fit-content)); max-width: 100%; margin: 0 auto; }
@@ -376,7 +378,7 @@ html .milkdown .milkdown-table-block .selectedCell::after { background-color: va
 .crepe-host .milkdown .milkdown-block-handle .operation-item svg { width: 16px; height: 16px; }
 /* The slash menu, as Notion's: one list under its groups' names, a line for each block: its icon, its name, what it is
    for (in what room is left), and what written in Markdown makes the same. Popped up as the other menus are. */
-.crepe-host .milkdown .milkdown-slash-menu { border-radius: var(--retainnote-radius-pop); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-pop); }
+.crepe-host .milkdown .milkdown-slash-menu { border-radius: var(--retainnote-radius-pop); background: var(--retainnote-shell-raised); box-shadow: var(--retainnote-shadow-pop); }
 .crepe-host .milkdown .milkdown-slash-menu .menu-groups { padding: var(--retainnote-menu-inset); scroll-behavior: auto; }
 .crepe-host .milkdown .milkdown-slash-menu .menu-groups .menu-group h6 { color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); letter-spacing: 0.01em; }
 .crepe-host .milkdown .milkdown-slash-menu .menu-groups .menu-group li { min-height: var(--retainnote-menu-row); gap: var(--retainnote-sp-8); padding: var(--retainnote-sp-4) var(--retainnote-sp-8); border-radius: var(--retainnote-radius-sm); }
@@ -390,7 +392,7 @@ html .milkdown .milkdown-table-block .selectedCell::after { background-color: va
 .crepe-host .milkdown .milkdown-slash-menu .menu-empty { color: rgb(var(--gray)); font-size: var(--retainnote-fs-body); }
 /* Crepe's other pop-ups as the RetainNote's (design.css): as round, the shadow their edge; the
    block menu's rows, lines and red the shell's menus'. Its table's small handles answer at the scale's speed. */
-.crepe-host .milkdown :is(.milkdown-block-menu, .milkdown-code-block .list-wrapper, .milkdown-table-block .button-group) { border-radius: var(--retainnote-radius-pop); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-pop); }
+.crepe-host .milkdown :is(.milkdown-block-menu, .milkdown-code-block .list-wrapper, .milkdown-table-block .button-group) { border-radius: var(--retainnote-radius-pop); background: var(--retainnote-shell-raised); box-shadow: var(--retainnote-shadow-pop); }
 .crepe-host .milkdown .milkdown-block-menu .menu-groups { padding: var(--retainnote-menu-inset); }
 .crepe-host .milkdown .milkdown-block-menu .menu-group + .menu-group { position: relative; border-top-color: transparent; }
 .crepe-host .milkdown .milkdown-block-menu .menu-group + .menu-group::before { content: ''; position: absolute; top: -1px; inset-inline: var(--retainnote-sp-8); height: 1px; background: var(--retainnote-line); }
@@ -412,7 +414,7 @@ html .milkdown .milkdown-table-block .selectedCell::after { background-color: va
 .crepe-host .milkdown-code-block.preview-only .tools button,
 .crepe-host .milkdown-code-block.preview-only .language-picker { pointer-events: auto; }
 .crepe-host .milkdown-code-block.preview-only .language-button { margin-bottom: 0; }
-.block-menu { position: fixed; z-index: 40; width: 200px; padding: var(--retainnote-menu-inset); border: 1px solid transparent; border-radius: var(--retainnote-radius-pop); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-pop); }
+.block-menu { position: fixed; z-index: 40; width: 200px; padding: var(--retainnote-menu-inset); border: 1px solid transparent; border-radius: var(--retainnote-radius-pop); background: var(--retainnote-shell-raised); box-shadow: var(--retainnote-shadow-pop); }
 .block-menu[hidden] { display: none; }
 .block-menu-section { padding: 8px 8px 2px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 .block-menu-item { display: flex; width: 100%; min-height: var(--retainnote-menu-row); align-items: center; padding: var(--retainnote-sp-4) var(--retainnote-sp-8); border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-menu-text); text-align: left; cursor: pointer; }
@@ -426,7 +428,7 @@ html .milkdown .milkdown-table-block .selectedCell::after { background-color: va
 }
 /* The toolbar over selected text, as Notion's: one row; 「AI 改写」 first in words, then what the block is (正文 ▾, its
    menu), then the marks, the groups apart by a short line. */
-.crepe-host .milkdown .milkdown-toolbar { flex-wrap: nowrap; align-items: center; width: auto; height: 36px; padding: 0 3px; gap: 1px; border: 1px solid transparent; border-radius: var(--retainnote-radius-md); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-pop); white-space: nowrap; }
+.crepe-host .milkdown .milkdown-toolbar { flex-wrap: nowrap; align-items: center; width: auto; height: 36px; padding: 0 3px; gap: 1px; border: 1px solid transparent; border-radius: var(--retainnote-radius-md); background: var(--retainnote-shell-raised); box-shadow: var(--retainnote-shadow-pop); white-space: nowrap; }
 .crepe-host .milkdown .milkdown-toolbar .toolbar-item { display: flex; flex: none; width: 28px; height: 28px; margin: 0; padding: 4px; align-items: center; justify-content: center; border-radius: var(--retainnote-radius-sm); color: rgb(var(--gray-dark)); }
 .crepe-host .milkdown .milkdown-toolbar .toolbar-item svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); }
 /* Icons drawn in lines (underline, highlight, superscript…: inline-marks.ts): no fill, the line in the icon's colour. */
