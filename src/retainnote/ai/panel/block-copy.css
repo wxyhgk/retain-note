@@ -1,0 +1,35 @@
+/* The right gutter mirrors the drag handle. Neither control resizes the
+   message when revealed, including when a virtualized row is measured. */
+.ai-block > .ai-block-copy {
+	position: absolute;
+	top: 0;
+	left: 100%;
+	z-index: 1;
+	display: grid;
+	place-items: center;
+	width: var(--retainnote-sp-16);
+	height: var(--retainnote-sp-24);
+	border: 0;
+	border-radius: var(--retainnote-radius-sm);
+	padding: 0;
+	background: transparent;
+	color: var(--retainnote-muted);
+	cursor: pointer;
+	opacity: 0;
+	transition: opacity var(--retainnote-dur-fast) var(--retainnote-ease), background-color var(--retainnote-dur-fast) var(--retainnote-ease);
+}
+.ai-pane.is-full .ai-block > .ai-block-copy { width: var(--retainnote-sp-24); }
+.ai-block > .ai-block-copy svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); stroke-width: var(--retainnote-icon-stroke); }
+.ai-block:is(:hover, :focus-within, .is-picked) > .ai-block-copy,
+.ai-block > .ai-block-copy.is-copied { opacity: 1; }
+.ai-block > .ai-block-copy:is(:hover, :focus-visible) { color: rgb(var(--gray-dark)); background: var(--retainnote-hover); }
+.ai-block > .ai-block-copy:focus-visible { outline: 2px solid var(--retainnote-focus); outline-offset: -2px; }
+.ai-block > .ai-block-copy:active { background: var(--retainnote-pressed); }
+.ai-block > .ai-block-copy.is-copied { color: var(--success); }
+@media (pointer: coarse) {
+	.ai-pane:not(.is-full) .ai-items { padding-right: var(--retainnote-sp-28); }
+	.ai-block > .ai-block-copy { width: var(--retainnote-sp-24); opacity: 0.75; }
+}
+@media (prefers-reduced-motion: reduce) {
+	.ai-block > .ai-block-copy { transition: none; }
+}

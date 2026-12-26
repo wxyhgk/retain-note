@@ -29,8 +29,8 @@ import {
 	useItems,
 	useRenderedAnswer,
 	type KeptAnswer,
-	copyAs,
-	htmlOfSelection,
+	copyBlock,
+	prepareBlockCopy,
 } from './ServerAnswer.host';
 
 /**
@@ -189,7 +189,12 @@ export function ServerAnswer({ kept }: { kept: KeptAnswer }) {
 		node.replaceChildren(kept.body.cloneNode(true));
 		const live = { on: true };
 		// A handle dragged (the server's says `draggable` without a value: not one by the browser's rule).
-		for (const handle of node.querySelectorAll('.ai-block-handle')) handle.setAttribute('draggable', 'true');
+		for (const handle of node.querySelectorAll('.ai-block-handle')) {
+			handle.setAttribute('draggable', 'true');
+			const button = node.ownerDocument.createElement('button');
+			prepareBlockCopy(button);
+			handle.after(button);
+		}
 		setDrawings(drawingPlaces(node));
 		takeCode(node, live);
 		takeReferences(node, actions.articles(), live);
@@ -280,7 +285,7 @@ export function ServerAnswer({ kept }: { kept: KeptAnswer }) {
 							<span className="ai-block-anchor-point" />
 						</DropdownMenuTrigger>
 						<DropdownMenuContent align="start" className="ai-block-menu" onCloseAutoFocus={(event) => event.preventDefault()}>
-							<DropdownMenuItem onSelect={() => copyAs(source.trim(), htmlOfSelection(wholeOf(menu.block)))}>
+							<DropdownMenuItem onSelect={() => void copyBlock(menu.block)}>
 								<Copy aria-hidden />
 								{t('复制')}
 							</DropdownMenuItem>
