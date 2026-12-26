@@ -122,8 +122,9 @@
 
 ### 页面菜单（⋯）
 - **怎么用**：顶栏右边的 ⋯：问这篇、加入常用、全宽、标题编号、复制一份、历史版本、存为模板、在 Finder 中显示、把网络图片存到本页、中英文之间加空格、导入到这页下面、发送到 Notion、导出 Markdown、发布到博客、复制博客链接、移到回收站，还有插件加的项。
-- **代码**：`src/retainnote/wiring/pages.ts`（`showPageMenu`）
-- **测试**：`tests/e2e/layout.spec.ts`、`tests/e2e/web-pictures.spec.ts`、`tests/e2e/cjk-spacing.spec.ts`、`tests/e2e/heading-fold.spec.ts`
+- 顶上的「搜索操作…」按名字、拼音或首字母找，↵ 执行第一个，↓ 进到列表。15 项以上的右键菜单都有这个框；触屏上点一下框才弹键盘。
+- **代码**：`src/retainnote/wiring/pages.ts`（`showPageMenu`）、`src/retainnote/shell/ContextMenu.tsx`
+- **测试**：`tests/e2e/menu-search.spec.ts`、`tests/e2e/layout.spec.ts`、`tests/e2e/web-pictures.spec.ts`、`tests/e2e/cjk-spacing.spec.ts`、`tests/e2e/heading-fold.spec.ts`
 
 ### 全宽
 - **怎么用**：⋯ →「全宽」，这一页的正文铺满宽度，博客上也一样；再点一次还原。
