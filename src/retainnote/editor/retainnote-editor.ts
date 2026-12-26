@@ -6,7 +6,6 @@ import { diffComponent, diffComponentConfig } from '@milkdown/kit/component/diff
 import {
 	acceptAllDiffsCmd,
 	clearDiffReviewCmd,
-	computeDocDiff,
 	diff,
 	diffConfig,
 	diffPluginKey,
@@ -20,6 +19,7 @@ import { Fragment, Slice, type Node as ProseNode } from '@milkdown/prose/model';
 import { EditorState, Plugin, PluginKey, TextSelection, type Transaction } from '@milkdown/prose/state';
 import { Decoration, DecorationSet, type EditorView } from '@milkdown/prose/view';
 import { $prose, callCommand, insert } from '@milkdown/utils';
+import { nativePatch } from './native-patch';
 import { undoBoundary } from '@blog/editor-kit/undo-boundary.ts';
 import { bindCollab, isBound, unbindCollab, type CollabBind } from './collab-binding';
 import { undoPlugins } from './undo';
@@ -177,6 +177,8 @@ export type RetainNoteEditor = {
 	startNewBlock(text?: string): void;
 	/** Reports the edits not reported yet (`changed` follows the typing by a moment). */
 	settle(): void;
+	/** Current serialized Markdown without triggering a change notification. */
+	markdown(): string;
 	/**
 	 * Shows how `body` differs from the body shown, each change to accept or
 	 * reject; resolves with the Markdown shown once every one is decided.
@@ -1357,35 +1359,8 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 			const view = ctx.get(editorViewCtx);
 			if (diffPluginKey.getState(view.state)?.active) view.dispatch(view.state.tr.setMeta(diffPluginKey, { type: 'clear' }));
 			const next = readDocument(editor, body);
-			const { doc } = view.state;
-			if (doc.eq(next)) return;
-			// What differs, put in from the last to the first (the places before stay where they are): the caret in a
-			// paragraph not changed is mapped along, as it is through any edit.
-			const ignoreAttrs = { heading: ['id'] };
-			// The same but for the ids the editor gives headings (given again as it is edited).
-			const reached = (made: ProseNode) => made.eq(next) || computeDocDiff(made, next, { ignoreAttrs }).length === 0;
-			let tr = view.state.tr;
-			try {
-				const changes = computeDocDiff(doc, next, { ignoreAttrs });
-				if (!changes.length) return;
-				for (let index = changes.length - 1; index >= 0; index -= 1) {
-					const change = changes[index]!;
-					tr.replace(change.fromA, change.toA, next.slice(change.fromB, change.toB));
-				}
-			} catch {
-				// Not one the differences can be put in by: tried as a whole, below.
-			}
-			if (!reached(tr.doc)) {
-				// The one stretch from the first difference to the last, at least.
-				tr = view.state.tr;
-				const start = doc.content.findDiffStart(next.content);
-				const end = doc.content.findDiffEnd(next.content);
-				if (start !== null && end) {
-					const overlap = Math.max(0, start - Math.min(end.a, end.b));
-					tr.replace(start, end.a + overlap, next.slice(start, end.b + overlap));
-				}
-				if (!reached(tr.doc)) tr = view.state.tr.replaceWith(0, doc.content.size, next.content);
-			}
+			const tr = nativePatch(view.state, next);
+			if (!tr) return;
 			// A step of its own to undo, not joined to what was typed just before.
 			if (undoable) undoBoundary(view.state, tr);
 			else tr.setMeta('addToHistory', false);
@@ -1568,6 +1543,7 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 		focusStart,
 		startNewBlock,
 		settle: report,
+		markdown: wholeNow,
 		// A review of a long article waits for all of it to be in; a book's, for all of it to be in the editor (the
 		// differences may be anywhere in it), as a long article's is.
 		async review(body) {

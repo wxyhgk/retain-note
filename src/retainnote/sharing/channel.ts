@@ -3,7 +3,6 @@ import { EditorView } from '@codemirror/view';
 import * as Y from 'yjs';
 import { editBody, mergeBody } from './y-text';
 import { t } from '@blog/i18n/index.mjs';
-import { decorate, editorState } from './editor';
 import { writable, type Connection, type Incoming, type Range } from './types';
 
 function unpack(data: string) {
@@ -35,10 +34,10 @@ export class PageChannel {
 	private queue: Uint8Array[] = [];
 	private outstanding?: { op: string; y: string };
 	private sent = false;
-	private richFocus = false;
-	get richActive() { return this.richFocus; }
-	set richActive(focused: boolean) {
-		this.richFocus = focused;
+	private editorFocus = false;
+	get editorActive() { return this.editorFocus; }
+	set editorActive(focused: boolean) {
+		this.editorFocus = focused;
 		this.moveSoon();
 	}
 	private retry?: number;
@@ -198,7 +197,7 @@ export class PageChannel {
 		this.doc.on('update', (update: Uint8Array, origin: unknown) => {
 			if (origin === 'input') this.queue.push(update);
 		});
-		this.view = new EditorView({ state: editorState(initial, version, id) });
+		this.view = new EditorView({ state: EditorState.create({ doc: initial }) });
 		this.view.dispatch({ effects: StateEffect.appendConfig.of([
 			this.access.of([]),
 			EditorView.updateListener.of(update => {
@@ -271,6 +270,24 @@ export class PageChannel {
 		}
 	}
 
+	/** Keep native title and property changes on the room's serialized write path. */
+	saveProperties(previous: string, prefix: string): Promise<boolean> {
+		if (!this.info.online || this.info.role !== 'owner' || this.pending.has('properties')) return Promise.resolve(false);
+		return new Promise(resolve => {
+			const finish = (saved: boolean) => {
+				stop();
+				window.clearTimeout(timeout);
+				this.pending.delete('properties');
+				resolve(saved);
+			};
+			const stop = this.subscribe(() => {
+				if (!this.info.online || this.info.ended || !this.pending.has('properties')) finish(false);
+			});
+			const timeout = window.setTimeout(() => finish(false), 10000);
+			this.command('properties', { previous, prefix }, () => finish(this.info.prefix === prefix));
+		});
+	}
+
 	/** Wait for our own durable acknowledgement, then for the shared Markdown checkpoint. */
 	private flushing?: Promise<boolean>;
 	flush(): Promise<boolean> {
@@ -310,14 +327,13 @@ export class PageChannel {
 			this.cursor = undefined;
 			if (!this.view || !this.info.online || this.isDirty()) return;
 			const { from, to } = this.view.state.selection.main;
-			this.send({ type: 'cursor', from, to, active: this.view.hasFocus || this.richActive, version: this.version });
+			this.send({ type: 'cursor', from, to, active: this.view.hasFocus || this.editorActive, version: this.version });
 		}, 70);
 	}
 
 	private paint() {
-		const { people, id, threads, following } = this.info;
+		const { people, following } = this.info;
 		if (!this.view || this.isDirty()) return;
-		this.view.dispatch({ effects: decorate(this.view.state.doc, threads, people, id) });
 		if (!following) return;
 		const member = people.find(peer => peer.id === following);
 		if (!member) this.patch({ following: undefined });
@@ -330,14 +346,14 @@ export class PageChannel {
 	}
 	jump({ from, to }: Range, select = false) {
 		if (!this.view || to > this.view.state.doc.length) return;
-		this.view.dispatch({ effects: EditorView.scrollIntoView(from, { y: 'center' }),
-			selection: select ? { anchor: from, head: to } : undefined });
+		if (select) this.view.dispatch({ selection: { anchor: from, head: to } });
 		this.view.dom.dispatchEvent(new CustomEvent('rn-jump', { detail: { from, to, select } }));
 	}
 
 	selection() {
 		const view = this.view;
 		if (!view || this.isDirty()) return;
+		view.dom.dispatchEvent(new Event('rn-capture'));
 		const { from, to } = view.state.selection.main;
 		if (from < to) return { from, to, quote: view.state.sliceDoc(from, to), version: this.version };
 	}

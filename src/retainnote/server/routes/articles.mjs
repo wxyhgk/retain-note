@@ -18,7 +18,7 @@ import { articleGlance, headingAnchors } from '@blog/markdown/articles/heading-a
  * @param {import('../api.mjs').RetainNoteApi} api
  * @param {Pick<import('./index.mjs').RetainNote, 'site' | 'blogRoot' | 'articles' | 'databases' | 'aiColumns' | 'articleFilesText' | 'history' | 'manager' | 'articleGit' | 'library' | 'codeFiles' | 'watcher' | 'appChanges' | 'notesIndex' | 'templates' | 'semantic' | 'aiEvents' | 'toReview' | 'appearanceSettings' | 'authorPrefs' | 'devicesHere' | 'openPage' | 'mods' | 'liveArticles'>} retainnote
  */
-export function articleRoutes(api, { site, blogRoot, articles, databases: sharedDatabases, aiColumns, articleFilesText, history, manager, articleGit, library, codeFiles, watcher, appChanges, notesIndex, templates, semantic, aiEvents, toReview, appearanceSettings, authorPrefs, devicesHere, openPage, mods, liveArticles }) {
+export function articleRoutes(api, { site, blogRoot, articles, databases: sharedDatabases, aiColumns, articleFilesText, history, manager, articleGit, library, codeFiles, watcher, appChanges, notesIndex, templates, semantic, aiEvents, toReview, appearanceSettings, authorPrefs, devicesHere, openPage, mods, liveArticles, sharing }) {
 	/** Who wrote each page's last version through the RetainNote (its page here or on another device). */
 	const writers = new LastWriters();
 	// Changes in blog/ have a slug and paths, with optional `writers` per verified article text file.
@@ -198,11 +198,16 @@ export function articleRoutes(api, { site, blogRoot, articles, databases: shared
 	api.get('/notes/pictures/:slug/*path', async ({ params, response }) => sendFile(response, await notesIndex.picture(params.slug, params.path)), { streams: true });
 
 	// With who wrote the version it is now, when it was the RetainNote's page here or on another device (last-writers.mjs).
-	api.get('/articles/:slug/body-version', ({ params }) => articles.bodyVersion(params.slug));
+	// Reattach the owner's existing editor on return, including a cache hit. Never
+	// issue an invitation or open a listener merely because a page was read.
+	const shared = slug => sharing?.rooms.get(slug)?.data.links.some(link => link.expires > Date.now()) ?? false;
+	api.get('/articles/:slug/body-version', async ({ params }) => ({
+		...await articles.bodyVersion(params.slug), shared: shared(params.slug),
+	}));
 	api.get('/articles/:slug', async ({ params }) => {
 		const article = await articles.read(params.slug, { forWindow: true });
 		const writer = writers.of(params.slug, article?.revision);
-		return writer ? { ...article, writer } : article;
+		return { ...article, ...(writer ? { writer } : {}), shared: shared(params.slug) };
 	});
 	// What was written kept as a version every while (as Notion keeps a page's history). Written by the scribe of a page
 	// of 实时协同 (`x-retainnote-collab`): its shared document told the revision it now stands on (server/collab/).

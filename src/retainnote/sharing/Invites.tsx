@@ -11,6 +11,20 @@ function Level({ value, change, name }: { value: string; change: (role: string) 
 	</select>;
 }
 
+export function AccessRequest({ channel, link }: { channel: PageChannel; link: Invitation }) {
+	if (!link.request) return null;
+	const answer = (approve: boolean) => channel.command('access', {
+		id: link.id, action: approve ? 'role' : 'decline', role: approve ? 'edit' : undefined,
+	});
+	return <div className="rn-request">
+		{t('{name} 申请编辑权限，允许后此链接的所有访客均可编辑', { name: link.request.name })}
+		<div className="rn-line">
+			<button onClick={() => answer(false)}>{t('拒绝')}</button>
+			<button className="rn-fill" onClick={() => answer(true)}>{t('允许编辑')}</button>
+		</div>
+	</div>;
+}
+
 function LinkRow({ channel, link, url }: { channel: PageChannel; link: Invitation; url: string }) {
 	const [show, setShow] = useState(false);
 	const [copied, setCopied] = useState(false);
@@ -42,10 +56,7 @@ function LinkRow({ channel, link, url }: { channel: PageChannel; link: Invitatio
 		{url && copied && <small role="status">{t('链接已复制')}</small>}
 		{url && fallback && <input aria-label={t('邀请链接')} value={address} readOnly onFocus={e => e.target.select()} />}
 		{url && show && <img className="rn-qr" alt={t('邀请二维码')} src={'data:image/svg+xml,' + encodeURIComponent(renderSVG(address))} />}
-		{link.request && <div className="rn-request">
-			{t('{name} 申请编辑权限，允许后此链接的所有访客均可编辑', { name: link.request.name })}
-			<div className="rn-line"><button onClick={() => change('decline')}>{t('拒绝')}</button><button className="rn-fill" onClick={() => change('role', 'edit')}>{t('允许编辑')}</button></div>
-		</div>}
+		<AccessRequest channel={channel} link={link} />
 	</div>;
 }
 

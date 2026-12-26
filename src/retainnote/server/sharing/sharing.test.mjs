@@ -601,3 +601,31 @@ test('direct DNS and IPv6 addresses produce the appropriate certificate name and
 		await owner.next('room', x => !x.publicShare.activeUrl && x.links.length === 1);
 	}
 });
+
+test('native page properties stay private and cannot clobber concurrent edits or the shared body', async t => {
+	const { url, articles } = await setup(t);
+	const owner = await open(url);
+	await owner.next('join');
+	assert.equal((await owner.next('room')).prefix, prefix);
+	const link = await invite(owner, 'edit');
+	const guest = await open(link.url, { token: link.token });
+	await guest.next('join');
+	guest.send('edit', edit(0, 4, 1, '同写'));
+	await owner.next('updates');
+	const next = prefix.replace('共同笔记', '新标题');
+	guest.send('properties', { previous: prefix, prefix: next });
+	assert.equal((await guest.next('error')).action, 'properties');
+	owner.send('properties', { previous: prefix, prefix: next });
+	await owner.next('ok', m => m.action === 'properties');
+	const other = await guest.next('room', m => m.title === '新标题');
+	for (const key of ['prefix', 'revision', 'properties']) assert.ok(!(key in other));
+	const updated = await owner.next('room', m => m.title === '新标题');
+	assert.equal(updated.prefix, next);
+	assert.equal(updated.properties.title, '新标题');
+	assert.equal(updated.revision, (await articles.snapshot('note')).revision);
+	for (const [previous, invalid] of [[prefix, prefix], [next, next + '额外正文']]) {
+		owner.send('properties', { previous, prefix: invalid });
+		await owner.next('error', m => m.action === 'properties');
+	}
+	assert.equal((await articles.snapshot('note')).source, next + '一同写二三\r\n');
+});

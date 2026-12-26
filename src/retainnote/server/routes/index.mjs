@@ -118,6 +118,7 @@ import { webRoutes } from './web.mjs';
  * @property {import('../remote/remote-access.mjs').RemoteAccess} remote 其他设备访问: the door other devices of the author's come in by
  * @property {import('../repos/repositories.mjs').Repositories} repositories 代码仓库: the git repositories the author keeps code in
  * @property {import('../semantic/semantic-index.mjs').SemanticIndex} semantic 按意思搜: the notes, the drive and the conversations by meaning
+ * @property {import('../sharing/hub.mjs').ShareHub} [sharing] Active invitations for the article being opened.
  * @property {import('../mods/mods.mjs').Mods} [mods] 改装: changes to the RetainNote itself, each a version (.retainnote-mods/)
  * @property {(session: any) => boolean} [isDesktopTurn] whether a conversation is at a turn the author began here (not QQ's, not a scheduled task's)
  */

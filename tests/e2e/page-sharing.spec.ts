@@ -6,7 +6,7 @@ import { renderSVG } from 'uqr';
 import { resetFixture, savedMarkdown, slug, writeArticle } from './retainnote';
 
 const button = (page: Page, name: string) => page.locator('.rn-live').getByRole('button', { name, exact: true });
-const field = (page: Page) => page.locator('.rn-source .ProseMirror');
+const field = (page: Page) => page.locator('#crepe-editor .milkdown > .ProseMirror, .rn-source .milkdown > .ProseMirror');
 const listen = (page: Page, errors: string[]) => {
 	page.on('pageerror', error => errors.push(error.message));
 	page.on('response', response => {
@@ -112,14 +112,14 @@ test('owner and guest edit, discuss a selection, change permissions, revoke acce
 	const errors: string[] = [];
 	listen(page, errors);
 	resetFixture();
-	writeArticle(slug, '---\ntitle: 城市散步计划\ntags: [内部标签]\n---\n一路向北，到公园走走。\n\n## 路线\n\n- [ ] 查看天气\n');
+	writeArticle(slug, '---\ntitle: 城市散步计划\ndescription: 规划沿途景点\npubDate: 2026-12-25\ntags: [内部标签]\n---\n一路向北，到公园走走。\n\n## 路线\n\n- [ ] 查看天气\n');
 	await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
 	await page.goto('/retainnote?article=' + slug);
 	await expect(page.locator('#save-status')).toHaveText('已载入');
 	await page.locator('#share-page').click();
 	const url = await invite(page, 'edit');
 	await page.screenshot({ path: info.outputPath('invite.png') });
-	await page.getByRole('button', { name: /进入协作编辑/u }).click();
+	await button(page, '关闭共享窗口').click();
 	const guest = await join(browser, url, '云舟', errors);
 	for (const colorScheme of ['dark', 'light'] as const) {
 		await guest.emulateMedia({ colorScheme });
@@ -136,6 +136,7 @@ test('owner and guest edit, discuss a selection, change permissions, revoke acce
 	await expect(page.locator('.rn-caret span')).toHaveAttribute('data-member', '云舟');
 	await guest.keyboard.press('Control+Home');
 	await guest.keyboard.press('Shift+End');
+	await button(guest, '讨论').click();
 	await button(guest, '建议').click();
 	await guest.getByLabel('建议改为').fill('傍晚，一路向北，到公园走走。');
 	await guest.locator('textarea[aria-label="发表评论"]').fill('@所有者 避开早高峰。');
@@ -156,16 +157,14 @@ test('owner and guest edit, discuss a selection, change permissions, revoke acce
 	await expect(field(guest)).toHaveAttribute('contenteditable', 'false');
 	await guest.setViewportSize({ width: 360, height: 740 });
 	await button(guest, '关闭侧栏').click();
-	await button(guest, '阅读').click();
-	await expect(guest.locator('.rn-read h2')).toHaveText('路线');
+	await expect(field(guest).locator('h2')).toHaveText('路线');
 	await guest.screenshot({ path: info.outputPath('mobile.png') });
 	await button(guest, '在线成员').click();
 	await button(guest, '申请编辑权限').click();
 	await button(page, '允许编辑').click();
 	await expect(field(guest)).toHaveAttribute('contenteditable', 'true');
-	await expect(guest.locator('.rn-read h2')).toHaveText('路线');
+	await expect(field(guest).locator('h2')).toHaveText('路线');
 	await button(guest, '关闭侧栏').click();
-	await button(guest, '正文').click();
 	await expect(field(guest)).toBeEditable();
 	page.once('dialog', dialog => dialog.accept());
 	await button(page, '撤销链接').click();
@@ -189,7 +188,7 @@ test('offline changes converge with a second writer, undo stays local, history r
 	await expect(page.locator('#save-status')).toHaveText('已载入');
 	await page.locator('#share-page').click();
 	const url = await invite(page, 'edit');
-	await page.getByRole('button', { name: /进入协作编辑/u }).click();
+	await button(page, '关闭共享窗口').click();
 	const guest = await browser.newPage({ ignoreHTTPSErrors: true });
 	guest.setDefaultTimeout(10000);
 	listen(guest, errors);
@@ -214,17 +213,18 @@ test('offline changes converge with a second writer, undo stays local, history r
 	await guest.evaluate(() => window.dispatchEvent(new Event('offline-test')));
 	await expect(guest.getByText(/重新连接前/u)).toBeVisible();
 	await guest.keyboard.insertText('甲');
-	await field(page).click();
-	await page.keyboard.press('Control+Home');
+	await field(page).locator('p').first().click();
+	await page.keyboard.press('Home');
 	await page.keyboard.insertText('乙');
 	await expect.poll(savedMarkdown).toContain('乙一路向北');
 	await guest.context().setOffline(false);
 	// Concurrent inserts at the same Y.Text position may be ordered either way by the client IDs.
 	await expect(field(guest)).toHaveText(/^(?:乙甲|甲乙)一路向北/u);
 	await expect(field(page)).toHaveText((await field(guest).textContent())!);
-	await button(guest, '撤销').click();
+	await field(guest).press('Control+z');
 	await expect(field(page)).toContainText('乙一路向北');
 	await expect.poll(savedMarkdown).not.toContain('甲');
+	await button(page, '在线成员').click();
 	await button(page, '活动记录').click();
 	await button(page, '历史版本').click();
 	await page.locator('button.rn-record').last().click();
@@ -234,9 +234,11 @@ test('offline changes converge with a second writer, undo stays local, history r
 	await expect(field(guest)).not.toContainText('乙');
 	await page.locator('#share-page').click();
 	await page.getByLabel('更改链接权限').selectOption('comment');
+	await button(page, '关闭共享窗口').click();
 	await expect(field(guest)).toHaveAttribute('contenteditable', 'false');
 	const line = field(guest).locator('p').first();
 	await line.selectText();
+	await button(guest, '讨论').click();
 	await button(guest, '评论').click();
 	await expect(guest.locator('.rn-message blockquote')).toHaveText('一路向北');
 	await guest.locator('.rn-message textarea').fill('可以');
@@ -269,47 +271,76 @@ test('offline changes converge with a second writer, undo stays local, history r
 	expect(errors).toEqual([]);
 });
 
-test('rich shared page in the existing note column, safe content, Markdown mode and guest formatting', async ({ page, browser }, info) => {
+test('sharing keeps the native note editor mounted, guests use Milkdown with safe content and formatting', async ({ page, browser }, info) => {
 	resetFixture();
 	const source = '一路向北\n\n## 路线\n\n- [ ] 查看天气\n\n**早上** 看日出\n\n![测试图片](https://invalid.example/image.png)\n\n\x60\x60\x60app\n<iframe src="https://invalid.example/"></iframe>\n\x60\x60\x60\n';
-	writeArticle(slug, '---\ntitle: 旅行记录\ndescription: 共同编写\n---\n' + source);
+	writeArticle(slug, '---\ntitle: 旅行记录\npubDate: 2026-12-25\ndescription: 共同编写\n---\n' + source);
 	const errors: string[] = [];
 	listen(page, errors);
 	await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
 	await page.goto('/retainnote?article=' + slug);
 	await expect(page.locator('#save-status')).toHaveText('已载入');
+	const native = await field(page).elementHandle();
 	await page.locator('#share-page').click();
 	const url = await invite(page, 'edit');
-	await page.getByRole('button', { name: /进入协作编辑/u }).click();
+	await button(page, '关闭共享窗口').click();
 	await expect(page.locator('dialog.rn-dialog[open]')).toHaveCount(0);
-	await expect(page.locator('.editor-panel > [data-page-share] .rn-source .ProseMirror')).toBeVisible();
-	await expect(page.locator('.editor-panel .rn-live .rn-title')).toHaveCount(0);
-	await expect(page.locator('.editor-panel .rn-live header .rn-toolbar')).toBeVisible();
-	await expect(page.locator('#crepe-editor')).not.toBeVisible();
+	await expect(field(page)).toBeVisible();
+	expect(await native!.evaluate(element => element.isConnected)).toBeTruthy();
+	await expect(page.locator('.rn-source, .rn-toolbar, .rn-work, .rn-title, .rn-enter')).toHaveCount(0);
+	await expect(page.locator('[data-page-share] + #share-page')).toBeVisible();
 	const guest = await join(browser, url, '晚风', errors);
 	try {
 		await expect(field(guest).locator('h2')).toHaveText('路线');
 		await expect(field(guest).locator('strong')).toHaveText('早上');
-		await expect(field(guest).locator('img, iframe, script')).toHaveCount(0);
+		// ProseMirror adds inert, empty <img> separators around inline atoms.
+		await expect(field(guest).locator('img:not(.ProseMirror-separator), img[src], img[srcset], iframe, script')).toHaveCount(0);
+		await expect(field(guest).locator('.rn-attachment')).toContainText('测试图片');
+		const embed = field(guest).locator('details.rn-embed');
+		await expect(embed.locator('summary')).toBeVisible();
+		await expect(embed).toHaveJSProperty('open', false);
+		await embed.locator('summary').click();
+		await expect(embed.locator('pre')).toBeVisible();
+		await expect(embed.locator('pre')).toContainText('<iframe src="https://invalid.example/"></iframe>');
+		await expect(embed.locator('iframe, script')).toHaveCount(0);
+		await embed.locator('summary').click();
+		await expect(embed).toHaveJSProperty('open', false);
+		await expect(embed.locator('pre')).toBeHidden();
 		await guest.screenshot({ path: info.outputPath('rich-guest.png') });
 		await page.screenshot({ path: info.outputPath('rich-owner.png') });
-		await field(guest).getByRole('checkbox').click();
-		await expect(field(page).getByRole('checkbox')).toHaveAttribute('aria-checked', 'true');
+		await field(guest).locator('input[type=checkbox]').check();
+		await expect(field(guest).locator('li[data-item-type=task]')).toHaveAttribute('data-checked', 'true');
+		await expect(field(page).locator('.milkdown-list-item-block .label.checked')).toBeVisible();
 		await expect.poll(savedMarkdown).toContain(source.replace('[ ]', '[x]'));
-		await button(guest, '切换至 Markdown').click();
-		await expect(guest.locator('.rn-source .cm-content')).toContainText('## 路线');
-		await button(guest, '切换至富文本').click();
-		await expect(field(guest).locator('h2')).toHaveText('路线');
-		await field(guest).locator('p').first().selectText();
-		await button(guest, '粗体').click();
+		await field(guest).locator('p').first().click();
+		await guest.keyboard.press('Home');
+		await guest.keyboard.press('Shift+End');
+		await expect.poll(() => guest.evaluate(() => getSelection()?.toString())).toBe('一路向北');
+		await expect(field(page).locator('p').first().locator('span[style*="background-color"]:not([data-member])')).toHaveText(['一路向北']);
+		await guest.keyboard.press('Control+b');
+		await expect(field(guest).locator('strong')).toHaveText(['一路向北', '早上']);
 		await expect(field(page).locator('strong').first()).toHaveText('一路向北');
 		await expect.poll(savedMarkdown).toContain('**一路向北**');
+		await field(guest).press('Control+z');
+		await expect(field(guest).locator('strong')).toHaveText(['早上']);
+		await expect(field(page).locator('strong')).toHaveText(['早上']);
+		await expect(field(guest).locator('input[type=checkbox]')).toBeChecked();
+		await expect.poll(savedMarkdown).toContain(source.replace('[ ]', '[x]'));
+		await guest.keyboard.press('ArrowRight');
+		await guest.locator('.rn-title').click();
+		await expect.poll(() => guest.evaluate(() => getSelection()?.toString())).toBe('');
 		await guest.setViewportSize({ width: 340, height: 740 });
 		await guest.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
-		expect(await guest.locator('.rn-work').evaluate(el => el.scrollWidth <= el.clientWidth)).toBeTruthy();
+		await expect(embed).toHaveJSProperty('open', false);
+		for (const area of ['.rn-work', '.rn-paper', '.rn-source']) {
+			expect(await guest.locator(area).evaluate(el => el.scrollWidth <= el.clientWidth)).toBeTruthy();
+		}
 		await guest.screenshot({ path: info.outputPath('rich-dark-narrow.png') });
-		await button(page, '关闭共享窗口').click();
-		await expect(page.locator('#crepe-editor')).toBeVisible();
+		await page.locator('#share-page').click();
+		await page.keyboard.press('Escape');
+		await expect(page.locator('dialog.rn-dialog')).toHaveCount(0);
+		expect(await native!.evaluate(element => element.isConnected)).toBeTruthy();
+		await expect(field(page)).toBeEditable();
 		expect(errors).toEqual([]);
 	} finally { await guest.close(); }
 });

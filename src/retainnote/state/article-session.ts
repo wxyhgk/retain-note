@@ -24,6 +24,13 @@ export type SaveState =
 
 export type OpenedArticle = { article: ArticlePayload; properties: ArticleProperties };
 
+type NativeSharing = {
+	changed(markdown: string): void;
+	flush(): Promise<boolean>;
+	dirty(): boolean;
+	saveProperties(previous: string, next: string): Promise<boolean>;
+};
+
 type MoleculeViews = ArticlePayload['chemistryViews'];
 
 /** The server, as far as an open article needs it. */
@@ -170,11 +177,66 @@ export class ArticleSession {
 	 * The others save only the properties typed in them: the body as on disk, theirs.
 	 */
 	#collab: { scribe: boolean } | null = null;
+	/** The invitation room is the sole writer. Only frontmatter remains in the local autosaver. */
+	#sharing?: NativeSharing & {
+		prefix: string; typed: string; sending?: string; body: string; crlf: boolean;
+		remote?: { prefix: string; properties: ArticleProperties; revision?: string };
+	};
 
 	constructor(api: SessionApi, host: SessionHost, autosave: Omit<AutosaveOptions, 'save'> = {}) {
 		this.#api = api;
 		this.#host = host;
 		this.#autosave = new Autosave({ ...autosave, save: () => this.#save() });
+	}
+
+	attachSharing(binding: NativeSharing): () => void {
+		const { source, article, dirty } = this.current;
+		const { body } = parseRetainNoteDocument(source);
+		const typed = source.slice(0, body.start);
+		// Reconnecting can replace the transport while a title draft is still pending.
+		const prefix = dirty && article ? article.source.slice(0, parseRetainNoteDocument(article.source).body.start) : typed;
+		this.#sequence++;
+		this.#incoming = null;
+		this.#autosave.cancel();
+		this.invalidatePage(this.slug ?? undefined);
+		const sharing = this.#sharing = { ...binding, prefix, typed, body: body.raw, crlf: source.includes('\r\n') };
+		if (dirty) this.#autosave.changed();
+		return () => {
+			if (this.#sharing !== sharing) return;
+			this.#autosave.cancel();
+			this.#sharing = undefined;
+			this.#sequence++;
+		};
+	}
+
+	/** A room update can arrive between two keystrokes, even while an earlier title is being saved. */
+	receiveSharing(body: string, prefix?: string, properties?: ArticleProperties, revision?: string): void {
+		const sharing = this.#sharing;
+		const article = this.current.article;
+		if (!sharing || !article) return;
+		const incoming = prefix ?? sharing.prefix;
+		const pending = sharing.sending !== undefined || sharing.typed !== sharing.prefix || !this.#propertiesValid;
+		const accepted = !pending || incoming === sharing.typed || incoming === sharing.sending;
+		const retitled = !pending && incoming !== sharing.prefix && properties;
+		if (!accepted && incoming !== sharing.prefix && properties) {
+			sharing.remote = { prefix: incoming, properties, revision };
+		} else if (accepted || incoming === sharing.prefix) sharing.remote = undefined;
+		if (accepted) {
+			sharing.prefix = incoming;
+			if (!pending) sharing.typed = incoming;
+		}
+		sharing.body = sharing.crlf ? body.replace(/\n/gu, '\r\n') : body;
+		const updated = {
+			...article, bodyStamp: undefined, source: sharing.prefix + sharing.body,
+			properties: accepted && properties ? properties : article.properties,
+			revision: accepted ? revision ?? article.revision : article.revision,
+		};
+		this.#store.load(updated);
+		if (sharing.typed !== sharing.prefix) this.#store.updateSource(sharing.typed + sharing.body);
+		if (retitled) {
+			this.#properties = retitled;
+			this.#host.opened({ article: updated, properties: retitled });
+		}
 	}
 
 	/** A disk event, or all pages after the connection was reset. Open edits are owned by ArticleStore. */
@@ -205,7 +267,7 @@ export class ArticleSession {
 	 */
 	async reload(): Promise<void> {
 		const slug = this.slug;
-		if (!slug) return;
+		if (!slug || this.#sharing) return;
 		if ((this.#state === 'reviewing' || this.#deciding) && !(await this.saveBeforeLeaving())) return;
 		const sequence = ++this.#sequence;
 		this.#setState({ kind: 'loading' });
@@ -226,7 +288,7 @@ export class ArticleSession {
 			stay();
 			return;
 		}
-		if (this.slug === slug || (!discard && !protectedReview && !(await this.saveBeforeLeaving()))) {
+		if (this.slug === slug || ((!discard || this.#sharing) && !protectedReview && !(await this.saveBeforeLeaving()))) {
 			stay();
 			return;
 		}
@@ -269,6 +331,7 @@ export class ArticleSession {
 
 	/** The editor's Markdown, after an edit (on a page of 实时协同, the others' too: the body as it is shared). */
 	editBody(markdown: string): void {
+		if (this.#sharing) return this.#sharing.changed(markdown);
 		const { article, source } = this.#store.current;
 		if (!article) return;
 		const merged = mergeMarkdownBody(parseRetainNoteDocument(article.source).body.raw, markdown);
@@ -302,6 +365,7 @@ export class ArticleSession {
 	 * taken first; nothing is lost, nothing saved.
 	 */
 	async remount(): Promise<void> {
+		if (this.#sharing) return;
 		const { article } = this.#store.current;
 		if (!article) return;
 		const sequence = this.#sequence;
@@ -322,7 +386,9 @@ export class ArticleSession {
 		const { article, source } = this.#store.current;
 		if (!article) return null;
 		try {
-			this.#store.updateSource(updateRetainNoteFrontmatter(source, properties));
+			const next = updateRetainNoteFrontmatter(source, properties);
+			if (this.#sharing) this.#sharing.typed = next.slice(0, parseRetainNoteDocument(next).body.start);
+			this.#store.updateSource(next);
 		} catch (error) {
 			this.#propertiesValid = false;
 			const message = error instanceof Error ? error.message : t('页面属性无效');
@@ -339,9 +405,12 @@ export class ArticleSession {
 	}
 
 	/** Saves now. Whether everything is saved. */
-	flush(): Promise<boolean> {
+	async flush(): Promise<boolean> {
 		this.#host.settle();
-		return this.#autosave.flush();
+		const sharing = this.#sharing;
+		if (!sharing) return this.#autosave.flush();
+		if (!this.#propertiesValid || !(await this.#autosave.flush()) || sharing !== this.#sharing) return false;
+		return await sharing.flush() && sharing === this.#sharing && !this.current.dirty && this.#propertiesValid;
 	}
 
 	/**
@@ -354,6 +423,7 @@ export class ArticleSession {
 	}
 
 	#unsaved(): boolean {
+		if (this.#sharing) return this.#sharing.dirty() || this.current.dirty || !this.#propertiesValid;
 		const { article, source, dirty } = this.#store.current;
 		if (!this.#collab || !dirty || !article) return dirty;
 		return this.#collab.scribe || withBodyOf(source, article.source) !== article.source;
@@ -376,7 +446,7 @@ export class ArticleSession {
 
 	/** Saves a molecule's view, after the text, on the revision that leaves. */
 	async saveView(key: string, format: string, view: number[], display?: unknown): Promise<void> {
-		await this.flush();
+		if (!await this.flush()) throw new Error(t('请先保存当前页面'));
 		const { article, revision } = this.#store.current;
 		if (!article) throw new Error(t('页面尚未载入'));
 		const result = await trackWrite(() => this.#api.saveMoleculeView(article.slug, key, format, view, revision, display));
@@ -391,7 +461,7 @@ export class ArticleSession {
 	 */
 	async fileMoved(from: string, to: string, rewritten: boolean): Promise<void> {
 		const current = this.#store.current;
-		if (!current.article) return;
+		if (!current.article || this.#sharing) return;
 		const edited = rewriteMovedReferences(current.source, from, to);
 		if (!rewritten && edited.changed === 0) return;
 		const properties = this.#properties ?? current.article.properties;
@@ -416,7 +486,7 @@ export class ArticleSession {
 			return;
 		}
 		if (!(await this.#keep(article.slug, [[now, 'before-restore']]))) return;
-		if (this.#collab) {
+		if (this.#collab || this.#sharing) {
 			await this.#applyShared(body);
 			return;
 		}
@@ -443,12 +513,12 @@ export class ArticleSession {
 			this.#host.toast(t('AI 写的和原来一样'));
 			return;
 		}
-		if (this.#collab) {
+		if (this.#collab || this.#sharing) {
 			const sequence = this.#sequence;
 			const accept = previewShared ? await previewShared(body) : this.#host.confirm(t('将 AI 改写应用到实时协同页面？'));
 			if (!accept) return;
 			this.#host.settle();
-			if (!this.#collab || sequence !== this.#sequence || this.#store.current.source !== now || this.slug !== article.slug) {
+			if ((!this.#collab && !this.#sharing) || sequence !== this.#sequence || this.#store.current.source !== now || this.slug !== article.slug) {
 				throw new Error(t('预览时协同页面已变化，请重新改写'));
 			}
 			await this.#applyShared(body);
@@ -469,7 +539,7 @@ export class ArticleSession {
 	 */
 	changedOnDisk(paths: string[], { lookOver = false } = {}): void {
 		const slug = this.slug;
-		if (!slug || !paths.some((path) => ARTICLE_TEXT_FILES.includes(path))) return;
+		if (this.#sharing || !slug || !paths.some((path) => ARTICLE_TEXT_FILES.includes(path))) return;
 		this.#checkDisk(slug, undefined, lookOver);
 	}
 
@@ -586,6 +656,50 @@ export class ArticleSession {
 		if (!article || !dirty) return 'saved';
 		// Conflicts with the disk being chosen on: saved once they are.
 		if (!this.#propertiesValid || this.#deciding) return 'held';
+		const sharing = this.#sharing;
+		if (sharing) {
+			const properties = this.#properties ?? article.properties;
+			const next = sharing.typed;
+			this.#setState({ kind: 'saving' });
+			sharing.sending = next;
+			try {
+				const saved = await trackWrite(() => sharing.saveProperties(sharing.prefix, next));
+				if (sharing !== this.#sharing) return 'held';
+				if (!saved) {
+					this.#setState({ kind: 'blocked', message: t('共享页面属性未保存，请检查连接和其他人的改动') });
+					if (sharing.remote) {
+						this.#host.toast(t('其他窗口也改了页面属性，已保留你的修改。'), {
+							label: t('采用对方属性'),
+							run: () => {
+								const remote = sharing.remote;
+								if (this.#sharing !== sharing || !remote || sharing.sending || !this.#propertiesValid) return;
+								const fields = changedProperties(this.#properties ?? properties, remote.properties);
+								const message = t('采用对方属性将放弃本地未保存的修改（{fields}），保留正文。继续吗？', {
+									fields: fields.join('、') || t('页面属性'),
+								});
+								if (!this.#host.confirm(message)) return;
+								this.#autosave.cancel();
+								sharing.typed = sharing.prefix;
+								this.receiveSharing(sharing.body.replace(/\r\n/gu, '\n'), remote.prefix, remote.properties, remote.revision);
+								this.#setState({ kind: 'saved' });
+							},
+						});
+					}
+					return 'held';
+				}
+				sharing.prefix = next;
+				this.#store.markSaved(this.current.revision, next + sharing.body, properties);
+				this.#host.saved(article.slug, properties, []);
+				const more = sharing.typed !== next;
+				this.#setState({ kind: more ? 'dirty' : 'saved' });
+				return more ? 'more' : 'saved';
+			} catch (error) {
+				this.#setState({ kind: 'failed', message: error instanceof Error ? error.message : t('保存失败') });
+				return 'failed';
+			} finally {
+				sharing.sending = undefined;
+			}
+		}
 		const collab = this.#collab;
 		// 实时协同, not the scribe: the properties typed here, on the body as on disk (the shared body is the scribe's to write).
 		if (collab && !collab.scribe) {
@@ -657,7 +771,7 @@ export class ArticleSession {
 	async #compareWithDisk(slug: string, lookOver: boolean): Promise<void> {
 		// The RetainNote's own writes are not someone else's changes.
 		await writesSettled();
-		if (this.slug !== slug) return;
+		if (this.#sharing || this.slug !== slug) return;
 		// What was just typed counts as unsaved.
 		this.#host.settle();
 		const sequence = this.#sequence;
