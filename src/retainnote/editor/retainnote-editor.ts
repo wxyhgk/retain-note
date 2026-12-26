@@ -1,6 +1,9 @@
-import { Crepe, CrepeFeature } from '@milkdown/crepe';
+import '@milkdown/crepe/theme/common/style.css';
+import '@milkdown/crepe/theme/classic.css';
+import { createNoteCrepe, markdownOf, writerOf, withHeadingIds } from './note-crepe';
+import type { Crepe } from '@milkdown/crepe';
 import type { ForkBlockEditFeatureConfig } from '@milkdown/crepe/feature/block-edit';
-import { editorStateCtx, editorStateOptionsCtx, editorViewCtx, editorViewOptionsCtx, parserCtx, serializerCtx } from '@milkdown/kit/core';
+import { editorStateCtx, editorViewCtx, parserCtx, serializerCtx } from '@milkdown/kit/core';
 import type { Ctx } from '@milkdown/kit/ctx';
 import { diffComponent, diffComponentConfig } from '@milkdown/kit/component/diff';
 import {
@@ -12,9 +15,7 @@ import {
 	getPendingChanges,
 	startDiffReviewCmd,
 } from '@milkdown/kit/plugin/diff';
-import { blockConfig } from '@milkdown/kit/plugin/block';
-import { hardbreakFilterNodes, syncHeadingIds } from '@milkdown/kit/preset/commonmark';
-import { strikethroughKeymap, tableKeymap } from '@milkdown/kit/preset/gfm';
+import { syncHeadingIds } from '@milkdown/kit/preset/commonmark';
 import { Fragment, Slice, type Node as ProseNode } from '@milkdown/prose/model';
 import { EditorState, Plugin, PluginKey, TextSelection, type Transaction } from '@milkdown/prose/state';
 import { Decoration, DecorationSet, type EditorView } from '@milkdown/prose/view';
@@ -22,13 +23,7 @@ import { $prose, callCommand, insert } from '@milkdown/utils';
 import { nativePatch } from './native-patch';
 import { undoBoundary } from '@blog/editor-kit/undo-boundary.ts';
 import { bindCollab, isBound, unbindCollab, type CollabBind } from './collab-binding';
-import { undoPlugins } from './undo';
-import { languages as codeMirrorLanguages } from '@codemirror/language-data';
-import { codeIndentByContent } from './code-indent';
-import { codeWrapPlugin, codeWrapToggle } from './code-wrap';
-import '@milkdown/crepe/theme/common/style.css';
-import '@milkdown/crepe/theme/classic.css';
-import 'katex/contrib/mhchem';
+import type { languages as codeMirrorLanguages } from '@codemirror/language-data';
 import { linkPath } from '../files/article-files';
 import { blockFeelPlugins, buildBlockMenu, buildToolbarAsk, buildToolbarClear, buildToolbarCopy, buildToolbarTurn } from './block-menu';
 import { filesNamed } from '@blog/document/files-named.ts';
@@ -40,10 +35,7 @@ import { findPlugins } from './find-in-article';
 import { annotationPositions } from './annotation-positions';
 import { canSaveAsFile, codeFileLanguageDescriptions, codeFilePath, codeFilePreview, observeCodeFiles, redrawCodeFiles, saveCodeBlockAsFile } from './code-files';
 import type { HastElement } from '@blog/markdown/code-files/render.mjs';
-import { blockwiseMarkdown } from './blockwise-markdown';
 import { isLongArticle, LONG, OPENING, setReach } from '@blog/editor-kit/near-screen.ts';
-import { displayMathPlugins } from '@blog/editor-kit/math/display-math.ts';
-import { formulaCopyPlugins } from '@blog/editor-kit/math/formula-copy.ts';
 import { setBlockClipboards } from '@blog/editor-kit/clipboard/blocks.ts';
 import { articleFileDrop, replaceSlashImageItem, type ArticleFileDropHost } from './file-drop';
 import { filesInSlice, pasteFilesPlugin, type PasteFilesHost } from './paste-files';
@@ -52,23 +44,16 @@ import { isTouchScreen, touchHandlePlugins } from './touch-handles';
 import { articleLinkPlugins, refreshPageLines, type ArticleLinkHost } from './article-links';
 import { blockToLink, linkTargets, replaceBlock } from './link-embeds';
 import { smartPastePlugins } from './smart-paste';
-import { blockKeyPlugins } from './block-key-plugins';
-import { BlockRangeSelection, selectBlockForHandle } from '@blog/editor-kit/blocks/block-range.ts';
+import { BlockRangeSelection } from '@blog/editor-kit/blocks/block-range.ts';
 import { addInlineFormulaItem, buildBlockSlashMenu, buildCommandSlashMenu, type SlashMenuBuilder } from './block-slash-menu';
-import { calloutPlugins } from '@blog/editor-kit/blocks/callout-block.ts';
 import { citationPlugins, setCitationLibrary, type CitationHost } from './citations';
 import { officeCardPlugins } from './office-card-block';
 import type { BibEntry } from '@blog/markdown/references/bibtex.mjs';
-import { FIGURE_TYPE, figurePlugins } from './figure-block';
-import { inlineMathPlugins } from '@blog/editor-kit/math/inline-math.ts';
-import { tableCellBreaks } from '@blog/editor-kit/blocks/table-breaks.ts';
-import { tableEdgePlugins } from '@blog/editor-kit/blocks/table-edges.ts';
+import { FIGURE_TYPE } from './figure-block';
 import { buildToolbarMarks } from '@blog/editor-kit/inline-marks.ts';
-import { annotationPlugins, buildToolbarAnnotate } from '../reading/annotations/index.ts';
-import { setArticleSyntax, syntaxPlugins, tableBreaksRemark } from '@blog/editor-kit/syntax.ts';
-import { foldAt, headingFoldPlugins } from '@blog/editor-kit/blocks/heading-fold.ts';
-import { headingNumberPlugins } from '@blog/editor-kit/blocks/heading-numbers.ts';
-import { addSearchWords, SLASH_INLINE_TRIGGERS, SLASH_TRIGGERS } from './slash-search';
+import { buildToolbarAnnotate } from '../reading/annotations/index.ts';
+import { foldAt } from '@blog/editor-kit/blocks/heading-fold.ts';
+import { addSearchWords } from './slash-search';
 import { clickIntoCodeBlocks } from './code-block-clicks';
 import { withoutTrailingEmptyLines } from '@blog/document/index.ts';
 import { bodyParts } from '@blog/document/parse.ts';
@@ -77,13 +62,7 @@ import { ANCHORED, type Anchored } from '../pages/scroll-anchor.ts';
 import type { MarkdownBlockSlice } from '@blog/document/types.ts';
 import { SELECTION_END, SELECTION_START, shownBlocksOf } from '@blog/document/source-lines.ts';
 import { parseRetainNoteDocument } from '@blog/document/parse.ts';
-import { togglePlugins } from '@blog/editor-kit/blocks/toggle-block.ts';
-import { columnsPlugins } from '@blog/editor-kit/blocks/columns-block.ts';
-import { listDropPlugin } from '@blog/editor-kit/blocks/list-drop.ts';
-import { TOC_TYPE, tocPlugins } from '@blog/editor-kit/blocks/toc-block.ts';
-import { EDITOR_KEYS } from '../common/shortcuts.ts';
-import { touchPlugins } from '@blog/editor-kit/blocks/touches.ts';
-import { popCopyButtons } from './editor-touches';
+import { TOC_TYPE } from '@blog/editor-kit/blocks/toc-block.ts';
 import { sourcePlugins } from './retainpdf-source';
 import { pluginBlocks, pluginSlashCommands } from '../plugins';
 import { runCommand } from '../plugin-ui';
@@ -230,32 +209,6 @@ export type RetainNoteEditor = {
 	redrawCodeFile(path: string): void;
 };
 
-/** Each editor's writer: its blocks' Markdown, remembered (a long article is not written whole at every edit). */
-/** The link preview's: where a link goes (lucide's globe), and copy it (lucide's copy). */
-const GLOBE_ICON =
-	'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>';
-/** The fork's: a copy button of its own (the link icon then only shows); spread, the npm types not knowing it. */
-const LINK_COPY = {
-	copyButton:
-		'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>',
-};
-
-/** The fork's: Crepe made without its own undo (`history: false`); spread, the npm types not knowing it. */
-const WITHOUT_HISTORY = { history: false };
-
-const writers = new WeakMap<Crepe, (doc: ProseNode) => string>();
-
-function writerOf(editor: Crepe): (doc: ProseNode) => string {
-	let write = writers.get(editor);
-	if (!write) writers.set(editor, (write = editor.editor.action((ctx) => blockwiseMarkdown(ctx.get(serializerCtx)))));
-	return write;
-}
-
-/** What the editor holds, as Markdown, without empty lines left at the end. */
-function markdownOf(editor: Crepe): string {
-	return withoutTrailingEmptyLines(writerOf(editor)(editor.editor.action((ctx) => ctx.get(editorViewCtx).state.doc)));
-}
-
 /**
  * A body longer than this (in characters; the longest article in this blog has about 24 000) is shown a part at a
  * time, as SiYuan shows a long document: a book's blocks take seconds to make and lay out, a few screens' a moment.
@@ -345,14 +298,6 @@ const keptSelection = $prose(
 /** ProseMirror's own step of applying a transaction, without the plugins' answers to it (appendTransaction). */
 type Applying = EditorState & { applyInner(tr: Transaction): EditorState };
 
-/**
- * `doc` with the ids the editor gives its headings: given as an article is read, not in an edit of the plugin's own
- * once it is shown, which goes over the whole article again (a tenth of a second for one with many headings).
- */
-function withHeadingIds(ctx: Ctx, doc: ProseNode): ProseNode {
-	const { tr } = EditorState.create({ doc });
-	return syncHeadingIds(ctx, tr) ? tr.doc : doc;
-}
 
 /** Whether two lists hold the same things, in order. */
 const sameItems = (one: readonly unknown[], other: readonly unknown[]) => one.length === other.length && one.every((item, index) => item === other[index]);
@@ -752,226 +697,73 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 				addInlineFormulaItem(builder as unknown as Parameters<typeof addInlineFormulaItem>[0]);
 				addSearchWords(builder);
 			},
-			slashMenu: {
-				triggers: SLASH_TRIGGERS,
-				inlineTriggers: SLASH_INLINE_TRIGGERS,
-				emptyText: (query: string) => t('没有找到「{query}」', { query }),
-			},
-			textGroup: {
-				label: t('文本'),
-				text: { label: t('正文') },
-				h1: { label: t('标题 1') },
-				h2: { label: t('标题 2') },
-				h3: { label: t('标题 3') },
-				h4: null,
-				h5: null,
-				h6: null,
-				quote: { label: t('引用') },
-				divider: { label: t('分割线') },
-			},
-			listGroup: {
-				label: t('列表'),
-				bulletList: { label: t('无序列表') },
-				orderedList: { label: t('有序列表') },
-				taskList: { label: t('待办') },
-			},
-			advancedGroup: {
-				label: t('插入'),
-				image: { label: t('图片') },
-				codeBlock: { label: t('代码') },
-				table: { label: t('表格') },
-				math: { label: t('公式') },
-			},
 		};
-		// Copy buttons pop when clicked, here and in the rest of the RetainNote (editor-touches.ts; once for the window).
-		popCopyButtons();
-		crepe = new Crepe({
-			root,
-			defaultValue: opening,
-			// Undo is the RetainNote's (undo.ts): ProseMirror's, or Yjs's on a page of 实时协同.
-			...WITHOUT_HISTORY,
-			features: {
-				[CrepeFeature.TopBar]: false,
-				[CrepeFeature.AI]: false,
+		crepe = createNoteCrepe({
+			root, opening, scroller,
+			images: { fileUrl: host.fileUrl, upload: files => host.files.upload(files), ...(host.pictureSizes ? { pictureSizes: host.pictureSizes } : {}) },
+			renderPreview: (language: string, content: string, apply: (value: HTMLElement) => void, meta = '') => {
+				const preview = () => {
+					// A plugin's code block (a widget's frame) previews as its plugin says; one changed by what its
+					// preview shows keeps it (undefined: what is shown stays), not drawn again (a frame would load again).
+					if (codeBlocks.some((code) => code.keep?.(language, content, meta))) return undefined;
+					for (const code of codeBlocks) {
+						const shown = code.preview?.(language, content, meta);
+						if (shown) return shown;
+					}
+					return filePreview(language, content, apply, meta);
+				};
+				// Drawn by the code block's own view, after the editor's state is shown: as its article's too.
+				return host.drawing ? host.drawing(preview) : preview();
 			},
-			featureConfigs: {
-				// The system's caret, not one drawn by script (prosemirror-virtual-cursor): that one read where the caret is and
-				// started its blinking again at each key and each selection change anywhere in the window (the AI panel's
-				// too), laying the whole article out twice each time; in the Mac app, with its formulas, that was the lag.
-				[CrepeFeature.Cursor]: { virtual: false },
-				[CrepeFeature.CodeMirror]: {
-					// The plugins' code blocks first (```widget is HTML), then code files', then CodeMirror's.
-					languages: [...(codeBlocks.flatMap((code) => code.languages ?? []) as typeof codeMirrorLanguages), ...codeFileLanguageDescriptions, ...codeMirrorLanguages],
-					// Tab and ⇧Tab by the indent the code already uses (four spaces in Python written so); 换行 in its bar (code-wrap.ts).
-					extensions: [codeIndentByContent(), codeWrapToggle()],
-					copyText: t('复制'),
-					previewLabel: t('预览'),
-					previewLoading: t('正在渲染…'),
-					previewOnlyByDefault: true,
-					previewToggleText: (previewOnly: boolean) => (previewOnly ? t('编辑') : t('收起')),
-					searchPlaceholder: t('搜索语言'),
-					noResultText: t('没有匹配的语言'),
-					// A block that shows a file of the article (`@file ./assets/opt.log`) previews it as the blog does.
-					// It comes later (undefined), once the file is read. The fork passes the fence's
-					// `lines=` and `title=` (meta) too, which the npm release's type does not know.
-					renderPreview: (language: string, content: string, apply: (value: HTMLElement) => void, meta = '') => {
-						const preview = () => {
-							// A plugin's code block (a widget's frame) previews as its plugin says; one changed by what its
-							// preview shows keeps it (undefined: what is shown stays), not drawn again (a frame would load again).
-							if (codeBlocks.some((code) => code.keep?.(language, content, meta))) return undefined;
-							for (const code of codeBlocks) {
-								const shown = code.preview?.(language, content, meta);
-								if (shown) return shown;
-							}
-							return filePreview(language, content, apply, meta);
-						};
-						// Drawn by the code block's own view, after the editor's state is shown: as its article's too.
-						return host.drawing ? host.drawing(preview) : preview();
-					},
+			workspace: {
+				keys: host, blockEdit,
+				languages: [...(codeBlocks.flatMap(code => code.languages ?? []) as typeof codeMirrorLanguages), ...codeFileLanguageDescriptions],
+				buildToolbar: (builder) => {
+					buildToolbarTurn(builder);
+					buildToolbarMarks(builder);
+					buildToolbarAnnotate(builder);
+					buildToolbarCopy(builder);
+					buildToolbarClear(builder);
+					buildToolbarAsk(builder, () => host.askAI());
 				},
-				[CrepeFeature.Placeholder]: {
-					text: t('按空格让 AI 写，输入 / 插入块'),
-					mode: 'block',
+				onCopyLink: () => showToast(t('已复制链接')),
+				onUpload: async file => linkPath((await host.files.upload([file]))[0]),
+				blocks(crepe) {
+					for (const block of blocks) if (block.milkdown) crepe.editor.use(block.milkdown as never);
 				},
-				// Formulas are drawn by inline-math.ts and display-math.ts; a ```latex fence is code.
-				[CrepeFeature.Latex]: { blockPreview: false },
-				[CrepeFeature.Toolbar]: {
-					boldLabel: t('粗体'),
-					italicLabel: t('斜体'),
-					strikethroughLabel: t('删除线'),
-					codeLabel: t('行内代码'),
-					linkLabel: t('链接'),
-					latexLabel: t('公式'),
-					buildToolbar: (builder) => {
-						buildToolbarTurn(builder);
-						buildToolbarMarks(builder);
-						buildToolbarAnnotate(builder);
-						buildToolbarCopy(builder);
-						buildToolbarClear(builder);
-						buildToolbarAsk(builder, () => host.askAI());
-					},
+				blockFeel(crepe) {
+					crepe.editor.use(blockFeelPlugins({ scroller, ignore: ['.document-header'] }));
 				},
-				// Pointed at, a link says where it goes, as Notion's: 🌐 the address, copy, 编辑 (a click opens it: article-links.ts).
-				[CrepeFeature.LinkTooltip]: {
-					inputPlaceholder: t('粘贴链接…'),
-					linkIcon: GLOBE_ICON,
-					...LINK_COPY,
-					editButton: `<span>${t('编辑')}</span>`,
-					removeButton: '',
-					onCopyLink: () => showToast(t('已复制链接')),
+				references(crepe) {
+					crepe.editor.use(citationPlugins(host));
+					// Where a passage quoted from RetainPDF is: its mark (retainpdf-source.ts).
+					crepe.editor.use(sourcePlugins());
+					crepe.editor.use(officeCardPlugins(host.fileUrl));
 				},
-				[CrepeFeature.ImageBlock]: {
-					proxyDomURL: host.fileUrl,
-					onUpload: async (file: File) => linkPath((await host.files.upload([file]))[0]),
-					inlineUploadButton: t('上传'),
-					inlineUploadPlaceholderText: t('或粘贴链接'),
-					blockUploadButton: t('上传图片'),
-					blockCaptionPlaceholderText: t('添加说明'),
-					blockUploadPlaceholderText: t('或粘贴图片链接'),
-					blockConfirmButton: t('确定'),
+				extras(crepe) {
+					crepe.editor.use(articleLinkPlugins(host));
+					// 移到…: blocks held to be moved followed as the page changes; dropped on a page block, into its page (move-blocks.ts).
+					crepe.editor.use(movedBlocksPlugins);
+					if (host.moveBlocks) crepe.editor.use(pageBlockDropPlugins(host.moveBlocks));
+					// A block's handle with a finger: tapped, its menu; held, the block dragged (touch-handles.ts).
+					crepe.editor.use(touchHandlePlugins);
+					// ```database: the pages under this one as a table or a board (database/).
+					crepe.editor.use(databasePlugins);
+					// ⌘F in the article: the places found marked (find-in-article.ts).
+					crepe.editor.use(findPlugins());
+					if (!readonly) crepe.editor.use(annotationPositions);
+					// Ahead of the other pastes: blocks from another page bring its files first.
+					crepe.editor.use(pasteFilesPlugin(host.files));
+					crepe.editor.use(smartPastePlugins({ articleTitle: (slug) => host.articleTitle(slug), links: () => links }));
+					crepe.editor.use(fileDrop.plugin);
+					// 书签, 专注模式 (its Esc before the blocks'): the main editor's.
+					if (host.reading) crepe.editor.use(host.reading as never);
 				},
-				[CrepeFeature.BlockEdit]: blockEdit,
-				// The words of a table's buttons (its row's and column's: 上方插入行…). `labels` is the fork's, not the npm release's.
-				[CrepeFeature.Table]: {
-					labels: {
-						add_row: t('添加行'),
-						add_col: t('添加列'),
-						delete_row: t('删除行'),
-						delete_col: t('删除列'),
-						align_col_left: t('左对齐'),
-						align_col_center: t('居中'),
-						align_col_right: t('右对齐'),
-						insert_row_above: t('上方插入行'),
-						insert_row_below: t('下方插入行'),
-						insert_col_left: t('左侧插入列'),
-						insert_col_right: t('右侧插入列'),
-					},
-				} as never,
 			},
 		});
-		crepe.editor.use(undoPlugins);
-		for (const block of blocks) if (block.milkdown) crepe.editor.use(block.milkdown as never);
-		// A heading's section folded away, or shown alone (heading-fold.ts): ahead of the margin's box-select, its arrow
-		// being in the margin; and of the keys, for Esc.
-		crepe.editor.use(headingFoldPlugins);
-		// 标题编号: shown, not written (heading-numbers.ts).
-		crepe.editor.use(headingNumberPlugins);
-		// The margin's drag: in the page's scrolling box, round the editor; a press on the page's header is never one.
-		crepe.editor.use(blockFeelPlugins({ scroller, ignore: ['.document-header'] }));
-		crepe.editor.use(inlineMathPlugins);
-		crepe.editor.use(displayMathPlugins);
-		// Copied, formulas go as MathML too: pasted into Word they are equations it can edit.
-		crepe.editor.use(formulaCopyPlugins());
-		// How articles are read (\(…\), `**粗体**` next to Chinese punctuation, <sub>, <mark>…), as the AI panel's input
-		// reads them too (@blog/editor-kit/syntax.ts).
-		crepe.editor.use(syntaxPlugins);
-		// 手绘标注: their spans read and written, drawn over the text (reading/annotations/).
-		crepe.editor.use(annotationPlugins);
-		crepe.editor.use(tableCellBreaks);
-		// Wide tables scrolled in a box out to the pane's edges; the「+」bars at each table's bottom and right; Tab in the
-		// last cell adds a row (table-edges.ts, table-grow.ts).
-		crepe.editor.use(tableEdgePlugins({ pane: scroller }));
-		// A code block's 换行: `wrap` on its fence, its lines wrapped (code-wrap.ts).
-		crepe.editor.use(codeWrapPlugin);
-		crepe.editor.use(figurePlugins({ fileUrl: host.fileUrl, upload: (files) => host.files.upload(files), ...(host.pictureSizes ? { pictureSizes: host.pictureSizes } : {}) }));
-		crepe.editor.use(calloutPlugins());
-		crepe.editor.use(citationPlugins(host));
-		// Where a passage quoted from RetainPDF is: its mark (retainpdf-source.ts).
-		crepe.editor.use(sourcePlugins());
-		crepe.editor.use(officeCardPlugins(host.fileUrl));
-		crepe.editor.use(togglePlugins());
-		crepe.editor.use(columnsPlugins());
-		// After columns: a drop beside a block is theirs; one on a list item's line, in three, this one's.
-		crepe.editor.use(listDropPlugin);
-		// 目录 in the page, `[TOC]` in the file (toc-block.ts).
-		crepe.editor.use(tocPlugins);
-		// A task checked springs, a table's column snaps to as wide as the next (ArcMD's touches: touches.ts).
-		crepe.editor.use(touchPlugins());
-		crepe.editor.use(articleLinkPlugins(host));
-		// 移到…: blocks held to be moved followed as the page changes; dropped on a page block, into its page (move-blocks.ts).
-		crepe.editor.use(movedBlocksPlugins);
-		if (host.moveBlocks) crepe.editor.use(pageBlockDropPlugins(host.moveBlocks));
-		// A block's handle with a finger: tapped, its menu; held, the block dragged (touch-handles.ts).
-		crepe.editor.use(touchHandlePlugins);
-		// ```database: the pages under this one as a table or a board (database/).
-		crepe.editor.use(databasePlugins);
-		// ⌘F in the article: the places found marked (find-in-article.ts).
-		crepe.editor.use(findPlugins());
-		if (!readonly) crepe.editor.use(annotationPositions);
-		// Ahead of the other pastes: blocks from another page bring its files first.
-		crepe.editor.use(pasteFilesPlugin(host.files));
-		crepe.editor.use(smartPastePlugins({ articleTitle: (slug) => host.articleTitle(slug), links: () => links }));
-		crepe.editor.use(fileDrop.plugin);
-		// 书签, 专注模式 (its Esc before the blocks'): the main editor's.
-		if (host.reading) crepe.editor.use(host.reading as never);
-		// Last, so Esc and the other keys go to what is open first.
-		crepe.editor.use(blockKeyPlugins(host));
-		// A line in a table's cell (↩ or ⇧↩ there), written `<br>` and read back so (remark-table-breaks.mjs): its reading
-		// last, after the others have read the cells' words.
-		crepe.editor.use(tableBreaksRemark);
 		crepe.editor
 			.config((ctx) => {
-				setArticleSyntax(ctx);
-				ctx.update(editorStateOptionsCtx, (prev) => (options) => {
-					const next = prev(options);
-					return next.doc ? { ...next, doc: withHeadingIds(ctx, next.doc) } : next;
-				});
-				// Notion's key for strikethrough; the toolbar's tooltip follows it.
-				ctx.set(strikethroughKeymap.key, { ToggleStrikethrough: { shortcuts: EDITOR_KEYS.strike } });
-				// In a table, Tab and ⇧Tab go from cell to cell; ⌘[ ⌘] stay the RetainNote's back and forward (keys.ts), not taken
-				// as other ways to the next cell, which left the reader in the table with the page never gone back to.
-				ctx.update(tableKeymap.key, (prev) => ({ ...prev, NextCell: { ...prev.NextCell, shortcuts: 'Tab' }, PrevCell: { ...prev.PrevCell, shortcuts: 'Shift-Tab' }, ExitTable: { ...prev.ExitTable, shortcuts: EDITOR_KEYS.tableExit } }));
-				// Line breaks in a table's cell are the author's (written `<br>`): Milkdown leaves none in a table, a cell being one line.
-				ctx.set(hardbreakFilterNodes.key, ['code_block']);
 				ctx.update(diffConfig.key, (prev) => ({ ...prev, ignoreAttrs: { heading: ['id'] } }));
-				// A block's handle selects as Esc and the margin do: one kind of block selection.
-				ctx.update(blockConfig.key, (prev) => ({ ...prev, selectBlock: selectBlockForHandle }));
-				// Room kept round the caret as it is typed or moved, as SiYuan keeps it: not on the window's edge.
-				ctx.update(editorViewOptionsCtx, (prev) => ({
-					...prev,
-					scrollThreshold: { top: 64, bottom: 120, left: 0, right: 0 },
-					scrollMargin: { top: 64, bottom: 120, left: 0, right: 0 },
-				}));
 				ctx.update(diffComponentConfig.key, (prev) => ({
 					...prev,
 					acceptLabel: t('接受'),

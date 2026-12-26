@@ -194,7 +194,9 @@ export class ShareHub {
 		} };
 	}
 	describe(room, link) {
-		return { ...link, token: sign(room, 'link/' + link.id) };
+		// The file manifest stays on the server, including on frequent room broadcasts.
+		const { imageFiles, ...invitation } = link;
+		return { ...invitation, token: sign(room, 'link/' + link.id) };
 	}
 	async refresh(room, openingAsOwner = false) {
 		try {
@@ -315,7 +317,7 @@ export class ShareHub {
 							if (['edit', 'accept', 'restore', 'comment'].includes(message.type)) await room.checkDisk();
 							await room.dispatch(peer, message);
 						});
-						if (!['edit', 'cursor', 'preview'].includes(message.type)) peer.send({ type: 'ok', action: message.type });
+						if (!['edit', 'cursor', 'preview', 'image'].includes(message.type)) peer.send({ type: 'ok', action: message.type });
 					} catch (error) {
 						const text = error instanceof RoomError ? error.message : t('操作未完成，请确认页面仍存在并重试');
 						if (!peer.room?.peers.has(peer)) return peer.end(text);

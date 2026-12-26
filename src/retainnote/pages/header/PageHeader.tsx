@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 
 import { AlignLeft, Calendar, CircleDashed, Plus, Shapes, Tags } from 'lucide-react';
 
@@ -7,6 +7,7 @@ import { Popover, PopoverAnchor, PopoverContent } from '@retainnote/ui/popover';
 import { showContextMenu } from '../../common/context-menu';
 import { useStore, type Store } from '../../common/store';
 import type { HeaderActions, HeaderState } from './header-state';
+import { PageTitle, useFittedField } from './PageTitle';
 import { parseTags } from './tags';
 import { firstEmoji } from './emoji-search';
 import { CoverPicker, PageCover } from './PageCover';
@@ -82,13 +83,6 @@ function IconPicker({ current, onPick }: { current: string; onPick(icon: string)
 			</Suspense>
 		</>
 	);
-}
-
-/** A field as tall as what is in it. */
-function fitHeight(node: HTMLTextAreaElement | null): void {
-	if (!node) return;
-	node.style.height = 'auto';
-	node.style.height = `${node.scrollHeight}px`;
 }
 
 /**
@@ -185,8 +179,6 @@ export function PageHeader({ store, actions, root }: { store: Store<HeaderState>
 	const addIcon = useRef<HTMLButtonElement>(null);
 	const coverButton = useRef<HTMLButtonElement>(null);
 	const addCover = useRef<HTMLButtonElement>(null);
-	const title = useRef<HTMLTextAreaElement>(null);
-	const description = useRef<HTMLTextAreaElement>(null);
 	const icon = shown?.icon ?? '';
 	const cover = shown?.cover ?? '';
 	const [coverFrom, setCoverFrom] = useState<RefObject<HTMLButtonElement | null>>(addCover);
@@ -195,9 +187,6 @@ export function PageHeader({ store, actions, root }: { store: Store<HeaderState>
 		root?.classList.toggle('has-cover', Boolean(cover));
 		root?.classList.toggle('has-icon', Boolean(icon));
 	}, [cover, icon]);
-	// The title and the description as tall as what they say: a long title on as many lines as it takes, not cut off.
-	useLayoutEffect(() => fitHeight(description.current), [shown?.description]);
-	useLayoutEffect(() => fitHeight(title.current), [shown?.title]);
 
 	// 标签 and 简介 left empty are shown once added (for this article: let go when another is shown).
 	const [added, setAdded] = useState<{ fields: ReadonlySet<'tags' | 'description'>; focus: 'tags' | 'description' | null }>({ fields: new Set(), focus: null });
@@ -206,19 +195,7 @@ export function PageHeader({ store, actions, root }: { store: Store<HeaderState>
 	const showDescription = Boolean(shown?.description) || added.fields.has('description');
 	const published = Boolean(shown && !shown.draft);
 	const add = (field: 'tags' | 'description') => setAdded({ fields: new Set([...added.fields, field]), focus: field });
-	// And again as the column's width changes (the window, a panel beside it): a title wraps where the width ends.
-	useEffect(() => {
-		const widths = new WeakMap<Element, number>();
-		const observer = new ResizeObserver((entries) => {
-			for (const { target, contentRect } of entries) {
-				if (widths.get(target) === contentRect.width) continue;
-				widths.set(target, contentRect.width);
-				fitHeight(target as HTMLTextAreaElement);
-			}
-		});
-		for (const node of [title.current, description.current]) if (node) observer.observe(node);
-		return () => observer.disconnect();
-	}, [showDescription]);
+	const description = useFittedField(shown?.description, showDescription);
 	useEffect(() => {
 		if (added.focus === 'tags') document.querySelector<HTMLInputElement>('#article-tag-input')?.focus();
 		if (added.focus === 'description') description.current?.focus();
@@ -276,13 +253,7 @@ export function PageHeader({ store, actions, root }: { store: Store<HeaderState>
 						setPicking(picking === 'cover' ? null : 'cover');
 					}}
 				/>
-				<textarea
-					ref={title}
-					id="article-title-input"
-					className="article-title-input"
-					rows={1}
-					aria-label={t('页面标题')}
-					placeholder={t('无标题')}
+				<PageTitle
 					disabled={disabled}
 					value={shown?.title ?? ''}
 					// One line, as the title is: what is pasted on several is joined.

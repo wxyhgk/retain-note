@@ -6,6 +6,7 @@ export type Range = { from: number; to: number };
 export type Member = { id: string; name: string; role: Role; active?: boolean; range?: Range };
 export type Invitation = {
 	publicUrl?: string; publicMode?: 'direct' | 'proxy'; managed?: boolean;
+	images?: boolean;
 	id: string; label: string; role: Role; expires: number; token: string; request?: { name: string; at: number };
 };
 type Author = { name: string; author: string };
@@ -14,6 +15,7 @@ export type Thread = {
 	id: string; range?: Range & { detached?: boolean; quote: string }; posts: Post[]; resolved: boolean; suggestion?: string; accepted?: boolean;
 };
 export type PageInfo = {
+	appearance?: { wide: boolean; numbered: boolean; icon?: string };
 	/** Private frontmatter is sent exclusively to the owner connection. */
 	prefix?: string; revision?: string; properties?: import('../types').ArticleProperties;
 	publicShare?: {
@@ -33,6 +35,7 @@ export const writable = (role: Role) => role === 'owner' || role === 'edit';
 export const color = (id: string) => `var(--retainnote-member-${(id.charCodeAt(0) || 0) % 6})`;
 export type WireChange = { clientID: string; changes: unknown };
 export type Incoming =
+	| { type: 'image'; id: string; url: string }
 	| { type: 'join'; id: string; author: string; name: string; role: Role; epoch: string; version: number; y: string; body?: string; updates?: WireChange[] }
 	| { type: 'updates'; version: number; y?: string; count?: number; by?: string; op?: string; updates: WireChange[] }
 	| { type: 'presence'; people: Member[] }

@@ -1,9 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { connect } from 'node:net';
 import { renderSVG } from 'uqr';
-import { resetFixture, savedMarkdown, slug, writeArticle } from './retainnote';
+import { resetFixture, savedMarkdown, slug, writeArticle, writeFixtureFile } from './retainnote';
 
 const button = (page: Page, name: string) => page.locator('.rn-live').getByRole('button', { name, exact: true });
 const field = (page: Page) => page.locator('#crepe-editor .milkdown > .ProseMirror, .rn-source .milkdown > .ProseMirror');
@@ -123,7 +124,7 @@ test('owner and guest edit, discuss a selection, change permissions, revoke acce
 	const guest = await join(browser, url, '云舟', errors);
 	for (const colorScheme of ['dark', 'light'] as const) {
 		await guest.emulateMedia({ colorScheme });
-		await expect(guest.locator('.rn-live')).toHaveCSS('color-scheme', colorScheme);
+		await expect(guest.locator('.rn-work')).toHaveCSS('color-scheme', colorScheme);
 		await expect(field(guest)).toContainText('一路向北');
 	}
 	guest.setDefaultTimeout(8000);
@@ -273,7 +274,8 @@ test('offline changes converge with a second writer, undo stays local, history r
 
 test('sharing keeps the native note editor mounted, guests use Milkdown with safe content and formatting', async ({ page, browser }, info) => {
 	resetFixture();
-	const source = '一路向北\n\n## 路线\n\n- [ ] 查看天气\n\n**早上** 看日出\n\n![测试图片](https://invalid.example/image.png)\n\n\x60\x60\x60app\n<iframe src="https://invalid.example/"></iframe>\n\x60\x60\x60\n';
+	writeFixtureFile('img/trip.png', readFileSync(new URL('./fixtures/plot.png', import.meta.url)));
+	const source = '一路向北\n\n## 路线\n\n- [ ] 查看天气\n\n**早上** 看日出\n\n![测试图片](./img/trip.png)\n\n\x60\x60\x60app\n<iframe src="https://invalid.example/"></iframe>\n\x60\x60\x60\n';
 	writeArticle(slug, '---\ntitle: 旅行记录\npubDate: 2026-12-25\ndescription: 共同编写\n---\n' + source);
 	const errors: string[] = [];
 	listen(page, errors);
@@ -293,23 +295,45 @@ test('sharing keeps the native note editor mounted, guests use Milkdown with saf
 	try {
 		await expect(field(guest).locator('h2')).toHaveText('路线');
 		await expect(field(guest).locator('strong')).toHaveText('早上');
-		// ProseMirror adds inert, empty <img> separators around inline atoms.
-		await expect(field(guest).locator('img:not(.ProseMirror-separator), img[src], img[srcset], iframe, script')).toHaveCount(0);
-		await expect(field(guest).locator('.rn-attachment')).toContainText('测试图片');
-		const embed = field(guest).locator('details.rn-embed');
-		await expect(embed.locator('summary')).toBeVisible();
-		await expect(embed).toHaveJSProperty('open', false);
-		await embed.locator('summary').click();
-		await expect(embed.locator('pre')).toBeVisible();
-		await expect(embed.locator('pre')).toContainText('<iframe src="https://invalid.example/"></iframe>');
-		await expect(embed.locator('iframe, script')).toHaveCount(0);
-		await embed.locator('summary').click();
-		await expect(embed).toHaveJSProperty('open', false);
-		await expect(embed.locator('pre')).toBeHidden();
+		await expect(guest.locator('.rn-work #article-title-input')).toHaveValue('旅行记录');
+		await expect(field(guest).locator('iframe, script, details.rn-embed, .rn-attachment')).toHaveCount(0);
+		await expect(field(guest).locator('.pm-figure-caption')).toHaveValue('测试图片');
+		const image = field(guest).locator('.pm-figure img').first();
+		await image.scrollIntoViewIfNeeded();
+		await expect(image).toHaveAttribute('src', /^data:image\/webp;base64,/);
+		await expect.poll(() => image.evaluate(el => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+		await expect(field(guest).locator('.cm-content')).toContainText('invalid.example');
+		await expect(field(guest).locator('.figure-label')).toHaveText(await field(page).locator('.figure-label').innerText());
+		for (const item of ['p', 'h2', '.milkdown-list-item-block', '.pm-figure-caption', '.cm-content']) {
+			const style = (p: Page) => field(p).locator(item).first().evaluate(node => {
+				const { fontSize, fontFamily, lineHeight, fontWeight, color } = getComputedStyle(node);
+				return { fontSize, fontFamily, lineHeight, fontWeight, color };
+			});
+			expect(await style(guest), item).toEqual(await style(page));
+		}
+		// Compare the document itself at the same usable width. The owner's
+		// workspace columns and private properties are outside this surface.
+		await guest.mouse.move(3, 3);
+		const width = await page.locator('.article-columns > .editor-panel .editor-scroll').first().evaluate(el => el.clientWidth);
+		await guest.setViewportSize({ width, height: 950 });
+		const layout = (p: Page) => field(p).evaluate(root => {
+			const base = root.getBoundingClientRect();
+			return [...root.querySelectorAll(':scope > p:not(:empty), h2, .milkdown-list-item-block, .pm-figure img, .pm-figure-caption, .cm-content')].map(node => {
+				const rect = node.getBoundingClientRect();
+				return [node.tagName, ...[rect.left - base.left, rect.top - base.top, rect.width, rect.height].map(Math.round)];
+			});
+		});
+		await expect.poll(() => layout(guest)).toEqual(await layout(page));
+		const titleStyle = (p: Page) => p.locator('#article-title-input').evaluate(el => {
+			const { fontSize, fontFamily, fontWeight, lineHeight, color } = getComputedStyle(el);
+			return { fontSize, fontFamily, fontWeight, lineHeight, color, width: el.clientWidth };
+		});
+		expect(await titleStyle(guest)).toEqual(await titleStyle(page));
+		await expect(field(guest).locator('.language-button').first()).toHaveCSS('opacity', '1');
 		await guest.screenshot({ path: info.outputPath('rich-guest.png') });
 		await page.screenshot({ path: info.outputPath('rich-owner.png') });
-		await field(guest).locator('input[type=checkbox]').check();
-		await expect(field(guest).locator('li[data-item-type=task]')).toHaveAttribute('data-checked', 'true');
+		await field(guest).locator('.milkdown-list-item-block .label').first().click();
+		await expect(field(guest).locator('.milkdown-list-item-block .label.checked')).toBeVisible();
 		await expect(field(page).locator('.milkdown-list-item-block .label.checked')).toBeVisible();
 		await expect.poll(savedMarkdown).toContain(source.replace('[ ]', '[x]'));
 		await field(guest).locator('p').first().click();
@@ -324,14 +348,13 @@ test('sharing keeps the native note editor mounted, guests use Milkdown with saf
 		await field(guest).press('Control+z');
 		await expect(field(guest).locator('strong')).toHaveText(['早上']);
 		await expect(field(page).locator('strong')).toHaveText(['早上']);
-		await expect(field(guest).locator('input[type=checkbox]')).toBeChecked();
+		await expect(field(guest).locator('.milkdown-list-item-block .label.checked')).toBeVisible();
 		await expect.poll(savedMarkdown).toContain(source.replace('[ ]', '[x]'));
 		await guest.keyboard.press('ArrowRight');
 		await guest.locator('.rn-title').click();
 		await expect.poll(() => guest.evaluate(() => getSelection()?.toString())).toBe('');
 		await guest.setViewportSize({ width: 340, height: 740 });
 		await guest.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
-		await expect(embed).toHaveJSProperty('open', false);
 		for (const area of ['.rn-work', '.rn-paper', '.rn-source']) {
 			expect(await guest.locator(area).evaluate(el => el.scrollWidth <= el.clientWidth)).toBeTruthy();
 		}
@@ -341,6 +364,35 @@ test('sharing keeps the native note editor mounted, guests use Milkdown with saf
 		await expect(page.locator('dialog.rn-dialog')).toHaveCount(0);
 		expect(await native!.evaluate(element => element.isConnected)).toBeTruthy();
 		await expect(field(page)).toBeEditable();
+		expect(errors).toEqual([]);
+	} finally { await guest.close(); }
+});
+
+test('shared quotations, equations and static widgets use native blocks, and viewers cannot edit them', async ({page, browser}, info) => {
+	resetFixture();
+	const source = '一路向北\n\n## 随手记\n\n- [ ] 出发\n\n> 走到山顶。\n\n公式 \\(x^2\\)\n\n~~~widget title="今日行程"\n<div>车站 → 公园</div>\n~~~\n';
+	writeArticle(slug, '---\ntitle: 沿途\npubDate: 2026-12-25\ndraft: true\ndescription: 不共享这段私有简介\n---\n' + source);
+	const errors: string[] = [];
+	listen(page, errors);
+	await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+	await page.goto('/retainnote?article=' + slug);
+	await expect(page.locator('#save-status')).toHaveText('已载入');
+	await page.locator('#share-page').click();
+	const url = await invite(page, 'view');
+	await button(page, '关闭共享窗口').click();
+	const guest = await join(browser, url, '读者', errors);
+	try {
+		await expect(field(guest)).toHaveAttribute('contenteditable', 'false');
+		await expect(guest.getByText('不共享这段私有简介')).toHaveCount(0);
+		await expect(field(guest).locator('blockquote')).toContainText('走到山顶。');
+		await expect(field(guest).locator('.katex').first()).toBeVisible();
+		await expect(field(guest).locator('.note-widget-static').getByText('车站 → 公园')).toBeVisible();
+		await expect(field(guest).locator('.note-widget figcaption')).toHaveText('今日行程');
+		await field(guest).locator('.milkdown-list-item-block .label').click({ force: true });
+		await expect(field(guest).locator('.label.checked')).toHaveCount(0);
+		await expect(field(guest).locator('script,iframe')).toHaveCount(0);
+		await guest.screenshot({path: info.outputPath('native-blocks.png')});
+		await expect.poll(savedMarkdown).toContain(source);
 		expect(errors).toEqual([]);
 	} finally { await guest.close(); }
 });

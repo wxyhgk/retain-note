@@ -81,7 +81,7 @@ export async function listenForGuests(hub, target = null) {
 		res.writeHead(200, {
 			'Content-Type': asset[0] + '; charset=utf-8', 'Cache-Control': 'no-store',
 			'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff',
-			'Content-Security-Policy': "default-src 'none'; script-src 'self'; img-src data:; style-src 'self' 'unsafe-inline'; connect-src 'self' wss://" + req.headers.host + "; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+			'Content-Security-Policy': "default-src 'none'; script-src 'self'; img-src data:; font-src data:; style-src 'self' 'unsafe-inline'; connect-src 'self' wss://" + req.headers.host + "; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
 		});
 		res.end(asset[1]);
 	};
