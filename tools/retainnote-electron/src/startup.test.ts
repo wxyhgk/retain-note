@@ -7,7 +7,7 @@ import { delimiter, join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import test from 'node:test';
 
-import { fastEnvironment, parseReadyUrl, readLoginPath, resolveNodeExecutable, startupNavigation, waitForReadyLine } from './startup.ts';
+import { configuredNotes, fastEnvironment, parseReadyUrl, readLoginPath, resolveNodeExecutable, startupNavigation, waitForReadyLine } from './startup.ts';
 
 test('parses only local RetainNote readiness URLs', () => {
 	assert.equal(parseReadyUrl('RetainNote: http://localhost:4321/retainnote')?.href, 'http://localhost:4321/retainnote');
@@ -110,4 +110,25 @@ test('a cancelled load stays visible to its caller and does not block retry', as
 	await assert.rejects(failed, /aborted/);
 	await retry;
 	assert.ok(loaded);
+});
+
+test('an installed app opens the notes its user data folder names, and says so when they are not there', async (t) => {
+	const folder = await mkdtemp(join(tmpdir(), 'retainnote-notes-'));
+	t.after(() => rm(folder, { recursive: true, force: true }));
+	const file = join(folder, '.retainnote-local.json');
+	assert.equal(configuredNotes(folder), null);
+	const notes = join(folder, 'my notes');
+	await writeFile(file, JSON.stringify({ notes }));
+	assert.throws(() => configuredNotes(folder), /找不到笔记文件夹/u);
+	assert.equal(existsSync(notes), false);
+	await mkdir(notes);
+	assert.equal(configuredNotes(folder), notes);
+	await writeFile(file, JSON.stringify({ notes: 'my notes' }));
+	assert.equal(configuredNotes(folder), notes);
+	await writeFile(file, '{}');
+	assert.equal(configuredNotes(folder), null);
+	await writeFile(file, '{"notes": ""}');
+	assert.throws(() => configuredNotes(folder), /设置不对/u);
+	await writeFile(file, '{');
+	assert.throws(() => configuredNotes(folder), /读不出来/u);
 });

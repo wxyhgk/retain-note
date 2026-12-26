@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess, type SpawnOptions } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import { delimiter, join } from 'node:path';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { delimiter, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import type { Readable } from 'node:stream';
 
@@ -15,6 +15,25 @@ export function startupNavigation() {
 		tail = done.catch(() => {});
 		return done;
 	};
+}
+
+/** The notes an installed app opens, said by `notes` in `.retainnote-local.json` of its user data folder (the same
+ * file a repository has; a relative path is from that folder). Null: not said. A wrong file or a folder that is not
+ * there is an error, not another notebook opened (or made) in silence. */
+export function configuredNotes(folder: string): string | null {
+	const file = join(folder, '.retainnote-local.json');
+	if (!existsSync(file)) return null;
+	let notes: unknown;
+	try {
+		notes = (JSON.parse(readFileSync(file, 'utf8')) as { notes?: unknown } | null)?.notes;
+	} catch {
+		throw new Error(`笔记文件夹的设置读不出来：${file}`);
+	}
+	if (notes === undefined) return null;
+	if (typeof notes !== 'string' || !notes.trim()) throw new Error(`笔记文件夹的设置不对：${file}`);
+	const path = resolve(folder, notes);
+	if (!statSync(path, { throwIfNoEntry: false })?.isDirectory()) throw new Error(`找不到笔记文件夹：${path}（在 ${file} 里设的）`);
+	return path;
 }
 
 export const READY_PREFIX = 'RetainNote: ';
