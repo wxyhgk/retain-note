@@ -89,7 +89,7 @@ export function NotionDialog({ mode, pick, onClose }: NotionAsk & { onClose(): v
 							<li key={each.id}>
 								<button type="button" className="notion-result flex h-9 w-full items-center gap-2.5 rounded-sm px-2 text-left text-(length:--retainnote-fs-ui) hover:bg-(--retainnote-hover) focus-visible:bg-(--retainnote-hover) focus-visible:outline-none" onClick={() => choose(each)}>
 									<span aria-hidden className="w-5 flex-none text-center text-(length:--retainnote-fs-title)">
-										{each.icon || (each.kind === 'database' ? <DatabaseIcon strokeWidth={1.75} className="inline-block size-4 align-[-3px] text-muted-foreground" /> : <PageIcon strokeWidth={1.75} className="inline-block size-4 align-[-3px] text-muted-foreground" />)}
+										{each.icon || (each.kind === 'database' ? <DatabaseIcon className="inline-block size-4 align-[-3px] text-muted-foreground" /> : <PageIcon strokeWidth={1.75} className="inline-block size-4 align-[-3px] text-muted-foreground" />)}
 									</span>
 									<span className="min-w-0 flex-1 truncate">{each.title || t('无标题')}</span>
 									{each.kind === 'database' && <span className="flex-none text-(length:--retainnote-fs-caption) text-muted-foreground">{t('数据库')}</span>}

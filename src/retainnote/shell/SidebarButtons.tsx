@@ -21,7 +21,7 @@ export function Item({ icon: Icon, href, count, end, children, className, ...pro
 	const look = cn(ROW, className);
 	const inside = (
 		<>
-			<Icon aria-hidden className="size-3.5 text-muted-foreground" strokeWidth={1.75} />
+			<Icon aria-hidden className="size-3.5 text-muted-foreground" />
 			<span className="min-w-0 flex-1 truncate text-left">{children}</span>
 			{count !== undefined && count > 0 && <span className="text-(length:--retainnote-fs-caption) text-muted-foreground tabular-nums">{count}</span>}
 			{end}

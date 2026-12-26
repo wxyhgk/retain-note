@@ -15,7 +15,20 @@
 	}
 }
 #article-list .page-row:hover { background: var(--retainnote-hover); }
-#article-list .page-row.active { background: var(--retainnote-selected); }
+#article-list .page-row.active { position: relative; background: var(--retainnote-selected); box-shadow: inset 0 1px var(--retainnote-lip); }
+/* Here: the one mark in the logo's lime, cut as the leg of its R. (A conversation's row, the settings' index: the same.) */
+#article-list .page-row.active::before, .workbench-column .chat-row-box[aria-current]::before, [data-material='carbon'] [aria-current='page']::before {
+	content: '';
+	position: absolute;
+	inset-block: 0;
+	inset-inline-start: 0;
+	width: var(--retainnote-sp-4);
+	height: var(--retainnote-sp-18);
+	margin-block: auto;
+	background: var(--retainnote-here);
+	clip-path: polygon(0 0, 100% 26%, 100% 100%, 0 74%);
+}
+[data-material='carbon'] [aria-current='page'] { position: relative; box-shadow: inset 0 1px var(--retainnote-lip); }
 #article-list .page-row { gap: 10px; border-radius: var(--retainnote-radius-sm); transition: background-color var(--retainnote-dur-fast) ease; }
 @media (min-height: 740px) and (pointer: fine) {
 	#article-list .page-row { min-height: var(--retainnote-h-md); }

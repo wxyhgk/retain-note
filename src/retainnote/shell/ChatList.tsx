@@ -486,7 +486,7 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 		if (row.kind === 'more') {
 			return (
 				<button type="button" key={key} {...common} data-more={key.slice('more:'.length)} onClick={() => (setSelected([]), row.go())} className={cn('chat-more mt-0.5 flex h-7 w-full flex-none items-center gap-1.5 rounded-md ps-[26px] pe-2 text-left text-(length:--retainnote-fs-caption) text-muted-foreground outline-none select-none hover:text-foreground hover:underline', FOCUS_RING)}>
-					{key === 'more:deep' ? <MessageSquareText aria-hidden className="size-3.5 flex-none" strokeWidth={1.75} /> : <Folders aria-hidden className="size-3.5 flex-none" strokeWidth={1.75} />}
+					{key === 'more:deep' ? <MessageSquareText aria-hidden className="size-3.5 flex-none" /> : <Folders aria-hidden className="size-3.5 flex-none" />}
 					<span className="min-w-0 flex-1 truncate">{row.label}</span>
 				</button>
 			);
@@ -821,11 +821,11 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 					className={cn('flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-left text-(length:--retainnote-fs-ui) text-foreground outline-none select-none hover:bg-(--retainnote-hover)', FOCUS_RING)}
 					onClick={() => act.newChat()}
 				>
-					<Plus aria-hidden className="size-4 flex-none text-muted-foreground" strokeWidth={1.75} />
+					<Plus aria-hidden className="size-4 flex-none text-muted-foreground" />
 					<span className="min-w-0 flex-1 truncate">{t('新建对话')}</span>
 				</button>
 				<button id="chat-new-topic" type="button" className={ICON_BUTTON} data-tip={t('新建课题文件夹')} aria-label={t('新建课题文件夹')} onClick={() => setCreating({ parent: null })}>
-					<FolderPlus aria-hidden className="size-4" strokeWidth={1.75} />
+					<FolderPlus aria-hidden className="size-4" />
 				</button>
 				<button id="chat-list-display" type="button" className={ICON_BUTTON} aria-haspopup="menu" data-tip={t('对话列表的显示方式')} aria-label={t('对话列表的显示方式')} onClick={(event) => displayMenu(event.currentTarget)}>
 					<Ellipsis aria-hidden className="size-4" />
@@ -904,7 +904,7 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 					className={cn('relative flex h-7 w-full flex-none items-center gap-2 rounded-md px-2 text-left text-(length:--retainnote-fs-caption) text-muted-foreground outline-none select-none hover:bg-(--retainnote-hover) hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground', FOCUS_RING)}
 					onClick={() => act.manageChats({})}
 				>
-					<Folders aria-hidden className="size-3.5 flex-none" strokeWidth={1.75} />
+					<Folders aria-hidden className="size-3.5 flex-none" />
 					<span className="min-w-0 flex-1 truncate">{t('对话管理')}</span>
 					{total > 0 && <span className="chat-manager-count text-(length:--retainnote-fs-caption) tabular-nums">{total}</span>}
 					<ChevronRight aria-hidden className="size-3.5 flex-none opacity-70" />
