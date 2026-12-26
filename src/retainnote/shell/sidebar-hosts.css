@@ -18,7 +18,7 @@
 #article-list .page-row { gap: 10px; border-radius: var(--retainnote-radius-sm); }
 #article-list .page-row.active .page-title { font-weight: 600; }
 @media (min-height: 740px) and (pointer: fine) {
-	#article-list .page-row { min-height: 34px; }
+	#article-list .page-row { min-height: var(--retainnote-h-md); }
 }
 /* Folded, the page open under it (a database's row opened from its table). */
 #article-list .page-item.holds-open > .page-row { background: var(--retainnote-hover); }

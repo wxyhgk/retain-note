@@ -224,6 +224,27 @@ export function PageHeader({ store, actions, root }: { store: Store<HeaderState>
 		if (added.focus === 'description') description.current?.focus();
 	}, [added]);
 
+	const note = !state.database && !published;
+	const addProperty = (!showTags || !showDescription) && (
+		<button
+			id="add-property"
+			className="property-add"
+			type="button"
+			disabled={disabled}
+			onClick={(event) =>
+				showContextMenu(
+					[
+						...(showTags ? [] : [{ label: t('标签'), icon: Tags, action: () => add('tags') }]),
+						...(showDescription ? [] : [{ label: t('简介'), icon: AlignLeft, action: () => add('description') }]),
+					],
+					event.currentTarget,
+				)
+			}
+		>
+			<Plus aria-hidden />
+			{t('添加属性')}
+		</button>
+	);
 	const error = state.typedError ?? state.problems.join('；');
 	return (
 		<>
@@ -243,6 +264,7 @@ export function PageHeader({ store, actions, root }: { store: Store<HeaderState>
 					{icon}
 				</button>
 				<PageActions
+					addProperty={note && addProperty}
 					addIcon={addIcon}
 					addCover={addCover}
 					disabled={disabled}
@@ -283,7 +305,7 @@ export function PageHeader({ store, actions, root }: { store: Store<HeaderState>
 						actions.host.leaveTitle(true, rest);
 					}}
 				/>
-				<div className="page-properties" data-note={!state.database && !published || undefined} role="group" aria-label={t('属性')}>
+				<div className="page-properties" data-note={note || undefined} role="group" aria-label={t('属性')}>
 					{/* A database's row: its columns first, as Notion has them. */}
 					{state.database && shown && <RowProperties config={state.database.config} props={shown.props} disabled={disabled} edit={(props) => actions.edit({ props })} addOption={actions.addOption} />}
 					{showTags && (
@@ -307,7 +329,7 @@ export function PageHeader({ store, actions, root }: { store: Store<HeaderState>
 								className="property-value"
 								rows={1}
 								aria-label={t('简介')}
-								placeholder={t('空')}
+								placeholder={note ? t('简介') : t('空')}
 								disabled={disabled}
 								value={shown?.description ?? ''}
 								onChange={(event) => actions.edit({ description: event.target.value })}
@@ -346,27 +368,7 @@ export function PageHeader({ store, actions, root }: { store: Store<HeaderState>
 						</>
 					)}
 					<div className="page-meta-tools">
-						{/* The properties left empty, as Notion keeps them: out of the way till added. */}
-						{(!showTags || !showDescription) && (
-							<button
-								id="add-property"
-								className="property-add"
-								type="button"
-								disabled={disabled}
-								onClick={(event) =>
-									showContextMenu(
-										[
-											...(showTags ? [] : [{ label: t('标签'), icon: Tags, action: () => add('tags') }]),
-											...(showDescription ? [] : [{ label: t('简介'), icon: AlignLeft, action: () => add('description') }]),
-										],
-										event.currentTarget,
-									)
-								}
-							>
-								<Plus aria-hidden />
-								{t('添加属性')}
-							</button>
-						)}
+						{!note && addProperty}
 						{/* The articles that link here: backlinks.ts draws them. */}
 						<div id="page-backlinks" className="page-backlinks" data-host hidden />
 					</div>

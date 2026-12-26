@@ -134,13 +134,12 @@ export function SettingsDialog({ section, plugins, models = null, why = '', done
 		setPointed(null);
 	};
 	const info = pageInfo(page);
-	const PageIcon = PAGE_ICONS[page];
 
 	return (
 		<Dialog open onOpenChange={(open) => !open && close()}>
 			<DialogContent
 				id="settings-dialog"
-				className="grid h-[min(680px,calc(100dvh-2rem-var(--kb,0px)))] max-w-[calc(100vw-2rem)] grid-cols-[208px_minmax(0,1fr)] gap-0 overflow-hidden p-0 sm:max-w-[900px] max-[720px]:max-w-[calc(100vw-1rem)] max-[720px]:grid-cols-1 max-[720px]:grid-rows-[auto_minmax(0,1fr)]"
+				className="grid h-[min(680px,calc(100dvh-2rem-var(--kb,0px)))] max-w-[calc(100vw-2rem)] grid-cols-[220px_minmax(0,1fr)] gap-0 overflow-hidden p-0 sm:max-w-[900px] max-[720px]:max-w-[calc(100vw-1rem)] max-[720px]:grid-cols-1 max-[720px]:grid-rows-[auto_minmax(0,1fr)]"
 				onOpenAutoFocus={(event) => {
 					// Opened for an AI setting: the caret goes to the field wanting it (AiSettings), not the search.
 					if (why) event.preventDefault();
@@ -154,8 +153,8 @@ export function SettingsDialog({ section, plugins, models = null, why = '', done
 				}}
 			>
 				{/* On a phone: above the page, its pages in a row scrolled sideways. */}
-				<nav className="flex min-h-0 flex-col gap-3 overflow-y-auto bg-(--retainnote-sidebar) p-2 max-[720px]:max-h-[40dvh] max-[720px]:gap-2 max-[720px]:pr-12" aria-label={t('设置')}>
-					<label className="flex h-8 flex-none items-center gap-2 rounded-md border border-input bg-background px-2.5 text-(length:--retainnote-fs-ui) text-muted-foreground focus-within:border-ring">
+				<nav className="flex min-h-0 flex-col gap-3 overflow-y-auto bg-(--retainnote-sidebar) p-3 max-[720px]:max-h-[40dvh] max-[720px]:gap-2 max-[720px]:pr-12" aria-label={t('设置')}>
+					<label className="flex h-8 flex-none items-center gap-2 rounded-md bg-(--retainnote-fill) px-2 text-(length:--retainnote-fs-ui) text-muted-foreground focus-within:bg-background focus-within:ring-2 focus-within:ring-ring">
 						<Search aria-hidden className="size-3.5 flex-none" />
 						<input
 							id="settings-search"
@@ -231,7 +230,6 @@ export function SettingsDialog({ section, plugins, models = null, why = '', done
 					<div className={cn('mx-auto grid min-w-0 gap-6', page === 'ai' ? 'max-w-[720px]' : 'max-w-[560px]')}>
 						<div>
 							<div className="flex items-center gap-2 pr-6">
-								<PageIcon aria-hidden className="size-5 flex-none text-muted-foreground" />
 								<DialogTitle className="text-(length:--retainnote-fs-heading) font-semibold text-accent-foreground">{info.label}</DialogTitle>
 							</div>
 							<DialogDescription className="sr-only">{info.description}</DialogDescription>

@@ -300,7 +300,8 @@ export function FilePanel({ store, actions }: { store: Store<FilePanelState>; ac
 						{none && (
 							<li className="file-row-empty is-all" role="none" data-drop-folder="">
 								<button className="file-empty-upload" type="button" tabIndex={-1} onClick={() => actions.chooseUpload(null)}>
-									{t('还没有图片和文件：拖进来，或点这里上传')}
+									<Upload aria-hidden />
+									<span>{t('还没有图片和文件：拖进来，或点这里上传')}</span>
 								</button>
 							</li>
 						)}

@@ -90,10 +90,10 @@ export function StateLine({ id, tone, className, children }: { id?: string; tone
 	);
 }
 
-/** An icon in a small framed square: what a card or a page is, at the head of it. */
+/** Section glyphs align with the labels below them. */
 export function IconTile({ icon: Icon, className }: { icon: LucideIcon; className?: string }) {
 	return (
-		<span aria-hidden className={cn('grid size-7 flex-none place-items-center rounded-md border border-border bg-(--retainnote-card) text-muted-foreground', className)}>
+		<span aria-hidden className={cn('grid size-4 flex-none place-items-center text-muted-foreground', className)}>
 			<Icon className="size-(--retainnote-icon-md)" />
 		</span>
 	);
@@ -107,9 +107,9 @@ export function SettingsCard({ id, icon, title, about, hint, control, className,
 	return (
 		<section id={`settings-${id}`} data-settings-card={id} aria-label={typeof title === 'string' ? title : undefined} className={cn('settings-card -m-3 grid gap-3 rounded-lg p-3', className)}>
 			{(title || control) && (
-				<header className="flex min-h-7 items-center gap-2.5">
+				<header className="flex min-h-7 items-center gap-2 border-b border-border pb-2">
 					{icon && <IconTile icon={icon} />}
-					{title && <h3 className="truncate text-(length:--retainnote-fs-ui) font-semibold text-accent-foreground">{title}</h3>}
+					{title && <h3 className="truncate text-(length:--retainnote-fs-body) font-semibold text-accent-foreground">{title}</h3>}
 					{hint && <Hint text={hint} label={typeof title === 'string' ? t('{title}说明', { title }) : undefined} />}
 					{control && <div className="ml-auto flex-none">{control}</div>}
 				</header>
@@ -120,10 +120,10 @@ export function SettingsCard({ id, icon, title, about, hint, control, className,
 	);
 }
 
-/** Rows of settings in one framed group, a hairline between them. */
+/** Keep related settings on the same left edge as their section heading. */
 export function SettingsGroup({ id, className, children }: { id?: string; className?: string; children: ReactNode }) {
 	return (
-		<div id={id} className={cn('grid divide-y divide-border overflow-hidden rounded-lg border border-border bg-(--retainnote-card)', className)}>
+		<div id={id} className={cn('grid min-w-0 gap-1', className)}>
 			{children}
 		</div>
 	);
@@ -135,11 +135,11 @@ export function SettingsGroup({ id, className, children }: { id?: string; classN
  */
 export function SettingRow({ id, icon: Icon, title, about, hint, more, className, children }: { id?: string; icon?: LucideIcon; title: ReactNode; about?: ReactNode; hint?: ReactNode; more?: ReactNode; className?: string; children?: ReactNode }) {
 	return (
-		<div id={id} className={cn('settings-row flex min-h-11 items-center gap-3 px-3 py-2', className)}>
+		<div id={id} className={cn('settings-row flex min-h-11 items-center gap-3 py-2', className)}>
 			{Icon && <Icon aria-hidden className="size-(--retainnote-icon-md) flex-none text-muted-foreground" />}
 			<div className="grid min-w-0 flex-1 gap-0.5">
 				<div className="flex min-w-0 items-center gap-1">
-					<span className="min-w-0 text-(length:--retainnote-fs-ui) font-medium text-foreground">{title}</span>
+					<span className="min-w-0 text-(length:--retainnote-fs-body) text-foreground">{title}</span>
 					{hint && <Hint text={hint} label={typeof title === 'string' ? t('{title}说明', { title }) : undefined} />}
 				</div>
 				{about && <span className="text-pretty text-(length:--retainnote-fs-caption) leading-relaxed text-muted-foreground">{about}</span>}

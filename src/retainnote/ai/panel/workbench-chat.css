@@ -169,9 +169,9 @@
 	container: ai-start / inline-size;
 }
 .ai-start-content { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--retainnote-sp-32); }
-.ai-start-content .ai-welcome-ideas-box { flex-direction: row-reverse; align-items: center; gap: var(--retainnote-sp-8); }
-.ai-start-content .ai-ideas-heading { width: auto; padding: 0; border: 0; }
-.ai-start-content .ai-ideas-heading > span, .ai-start-content .ai-welcome-again span { display: none; }
+.ai-start-content .ai-welcome-ideas-box { flex-direction: column; align-items: stretch; gap: var(--retainnote-sp-4); }
+.ai-start-content .ai-ideas-heading { width: auto; padding-inline-start: var(--retainnote-sp-8); border: 0; color: var(--retainnote-muted); }
+.ai-start-content .ai-welcome-again span { display: none; }
 .ai-start-content .ai-welcome-again {
 	width: var(--retainnote-sp-32);
 	height: var(--retainnote-sp-32);
@@ -180,25 +180,25 @@
 .ai-start-content .ai-welcome-ideas {
 	flex: 1;
 	min-width: 0;
-	grid-template-columns: repeat(4, minmax(0, 1fr));
+	grid-template-columns: repeat(2, minmax(0, 1fr));
 	gap: var(--retainnote-sp-4);
 }
 .ai-start-content .ai-welcome-idea-row { min-width: 0; }
 .ai-start-content .ai-welcome-idea[data-source] {
 	display: flex;
 	align-items: center;
-	justify-content: center;
+	justify-content: flex-start;
 	min-height: var(--retainnote-sp-36);
-	gap: var(--retainnote-sp-6);
+	gap: var(--retainnote-sp-10);
 	padding: var(--retainnote-sp-8);
 	border: 0;
-	border-radius: var(--retainnote-radius-md);
-	background: var(--retainnote-fill);
-	font-size: var(--retainnote-fs-ui);
+	border-radius: var(--retainnote-radius-sm);
+	background: transparent;
+	font-size: var(--retainnote-fs-body);
 }
-.ai-start-content .ai-welcome-idea[data-source]:hover { background: var(--retainnote-selected); }
-.ai-start-content .ai-welcome-idea > span { flex: 0 1 auto; display: block; white-space: nowrap; text-overflow: ellipsis; }
-.ai-start-content .ai-welcome-idea svg:last-child { display: none; }
+.ai-start-content .ai-welcome-idea[data-source]:is(:hover, :focus-visible) { background: var(--retainnote-hover); }
+.ai-start-content .ai-welcome-idea > span { flex: 1; display: block; white-space: nowrap; text-overflow: ellipsis; }
+.ai-start-content .ai-welcome-idea:not(:hover, :focus-visible) svg:last-child { opacity: 0; }
 .ai-pickup h3 {
 	margin: 0 0 var(--retainnote-sp-8);
 	padding-inline: var(--retainnote-sp-8);
@@ -240,7 +240,7 @@
 .ai-pickup button > svg { opacity: 0; }
 .ai-pickup button:is(:hover, :focus-visible) > svg { opacity: 1; }
 @container ai-start (max-width: 600px) {
-	.ai-start-content .ai-welcome-ideas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	.ai-start-content .ai-welcome-ideas { grid-template-columns: minmax(0, 1fr); }
 	.ai-start-content { gap: var(--retainnote-sp-16); }
 }
 @container ai-start (max-width: 380px) {
