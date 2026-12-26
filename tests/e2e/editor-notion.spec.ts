@@ -28,7 +28,7 @@ test.beforeEach(() => resetFixture());
 test.afterAll(() => resetFixture());
 
 test('the space between blocks is even, and the text of lists and toggles starts on one line', async ({ page }) => {
-	const body = '第一段。\n\n第二段。\n\n## 二级\n\n标题下面。\n\n- 甲\n- 乙\n  - 丙\n- 丁\n\n<details>\n<summary>折叠</summary>\n\n里面。\n\n</details>\n\n线上面。\n\n---\n\n线下面。\n\n##### 五级\n\n完。\n';
+	const body = '第一段。\n\n第二段。\n\n## 二级\n\n标题下面。\n\n- 甲\n- 乙\n  - 丙\n- 丁\n\n1. 一\n2. 二\n\n接着。\n\n> 引一。\n\n<details>\n<summary>折叠</summary>\n\n里面。\n\n</details>\n\n线上面。\n\n---\n\n线下面。\n\n##### 五级\n\n完。\n';
 	await open(page, body);
 	/** Each line of text by its words: where its line box starts and ends (without the padding), and its left. */
 	const lines = await editor(page).evaluate((root) =>
@@ -45,8 +45,11 @@ test('the space between blocks is even, and the text of lists and toggles starts
 	expect(gap('第一段。', '第二段。')).toBe(16);
 	expect(gap('第二段。', '二级')).toBe(36);
 	expect(gap('二级', '标题下面。')).toBe(16);
-	// A list's items, a nested one and the one after it: the same step.
-	expect([gap('甲', '乙'), gap('乙', '丙'), gap('丙', '丁'), gap('折叠', '里面。')]).toEqual([11, 11, 11, 11]);
+	// A list's items, a nested one, the one after it, another kind of list right after: the same step.
+	expect([gap('甲', '乙'), gap('乙', '丙'), gap('丙', '丁'), gap('丁', '一'), gap('一', '二')]).toEqual([6, 6, 6, 6, 6]);
+	expect(gap('折叠', '里面。')).toBe(10);
+	expect(gap('二', '接着。')).toBe(16);
+	expect([gap('接着。', '引一。'), gap('引一。', '折叠')]).toEqual([16, 16]);
 	// A divider in the middle of what it parts.
 	expect(gap('线上面。', 'HR')).toBe(gap('HR', '线下面。'));
 	const indent = (name: string) => Math.round(lines[name]!.left - lines['第一段。']!.left);
