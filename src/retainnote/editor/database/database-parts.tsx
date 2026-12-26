@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
-import { ALargeSmall, Calendar, ChevronLeft, ChevronRight, CircleChevronDown, Ellipsis, GripVertical, Hash, Link as LinkIcon, List, Sparkles, SquareCheck, TextAlignStart, Trash2, X, type LucideIcon } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ComponentProps, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { ALargeSmall, Calendar, ChevronDown, ChevronLeft, ChevronRight, CircleChevronDown, Ellipsis, GripVertical, Hash, Link as LinkIcon, List, Sparkles, SquareCheck, TextAlignStart, Trash2, X, type LucideIcon } from 'lucide-react';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
@@ -134,6 +134,16 @@ export function MenuRow({
 			<span className="db-menu-label">{children}</span>
 			{note !== undefined && <span className="db-menu-note">{note}</span>}
 		</button>
+	);
+}
+
+/** One of a few, picked from the system's list (a sort's column and way, how a filter compares). */
+export function Choose({ className, ...rest }: ComponentProps<'select'>) {
+	return (
+		<span className={cn('db-choose', className)}>
+			<select className="db-select" {...rest} />
+			<ChevronDown aria-hidden />
+		</span>
 	);
 }
 

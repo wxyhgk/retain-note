@@ -92,7 +92,11 @@
 :is(.db, .db-pop) .db-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 280px; height: 26px; padding: 0 9px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-pill); color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); white-space: nowrap; }
 :is(.db, .db-pop) .db-chip svg { width: 14px; height: 14px; }
 :is(.db, .db-pop) .db-chip:hover { background: var(--retainnote-hover); }
-:is(.db, .db-pop) .db-chip.is-on { border-color: color-mix(in srgb, rgb(var(--black)) 30%, transparent); background: var(--retainnote-hover); color: rgb(var(--black)); }
+/* In force: the blue, as Notion's. */
+:is(.db, .db-pop) .db-chip.is-on { border-color: color-mix(in srgb, var(--db-blue-text) 32%, transparent); background: color-mix(in srgb, var(--db-blue-text) 8%, var(--surface)); color: var(--db-blue-text); }
+:is(.db, .db-pop) .db-chip.is-on:is(:hover, [data-state='open']) { background: color-mix(in srgb, var(--db-blue-text) 14%, var(--surface)); }
+.db .db-chip:focus-visible { outline: 2px solid var(--retainnote-focus); outline-offset: 1px; }
+.db .db-chip-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .db .db-chip.is-add { border-color: transparent; }
 .db .db-chip-caret { width: 12px !important; height: 12px !important; opacity: 0.6; }
 .db .db-chips-line { width: 1px; height: 18px; background: var(--retainnote-line); }
@@ -227,9 +231,11 @@ html[data-theme='dark'] :is(.db, .db-pop) { --db-tone-fill: 36%; }
 :is(.db, .db-pop) .db-pill-x svg { width: 11px; height: 11px; }
 :is(.db, .db-pop) .db-faint { color: rgba(var(--gray), 0.75); font-weight: 400; }
 
+/* Where a row's menu asked for by the other button is popped up from. */
+.db-point { position: fixed; width: 0; height: 0; pointer-events: none; }
 /* What it pops up: menus, pickers. */
 .db-pop { padding: 0 !important; overflow: hidden; border: 0 !important; border-radius: var(--retainnote-radius-lg) !important; background: var(--surface-raised) !important; box-shadow: var(--retainnote-shadow-pop) !important; color: rgb(var(--black)); font-size: var(--retainnote-fs-body); }
-.db-pop .db-menu { display: flex; flex-direction: column; max-height: 380px; padding: 4px; overflow-y: auto; }
+.db-pop .db-menu { display: flex; flex-direction: column; max-height: min(480px, var(--radix-popover-content-available-height, 480px)); padding: 4px; overflow-y: auto; }
 .db-pop .db-menu-row { display: flex; flex: none; align-items: center; gap: 8px; width: 100%; height: 30px; padding: 0 8px; border-radius: var(--retainnote-radius-sm); font-size: var(--retainnote-fs-body); text-align: left; transition: background var(--retainnote-dur-fast); }
 .db-pop .db-menu-row:hover, .db-pop .db-menu-row.is-at { background: var(--retainnote-selected); }
 .db-pop .db-menu-row:focus-visible { background: var(--retainnote-selected); outline: none; }
@@ -271,11 +277,21 @@ html[data-theme='dark'] :is(.db, .db-pop) { --db-tone-fill: 36%; }
 .db-pop .db-column-name:focus-within { border-color: var(--retainnote-select-edge); box-shadow: 0 0 0 3px var(--retainnote-select); }
 .db-pop .db-column-name svg { width: 16px; height: 16px; }
 .db-pop .db-column-name input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; outline: none; color: rgb(var(--black)); font-size: var(--retainnote-fs-body); }
-.db-pop .db-select { height: 28px; padding: 0 6px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); background: var(--surface); font-size: var(--retainnote-fs-ui); }
-.db-pop .db-select.is-plain { border-color: transparent; background: transparent; color: rgb(var(--gray)); }
-.db-pop .db-select.is-plain:hover { background: var(--retainnote-hover); }
-.db-pop .db-sort-row { display: flex; align-items: center; gap: 6px; padding: 3px 4px; }
-.db-pop .db-sort-row .db-select { flex: 1; min-width: 0; }
+.db-pop .db-choose { position: relative; display: inline-flex; min-width: 0; }
+.db-pop .db-choose > svg { position: absolute; top: 50%; right: 6px; width: 14px; height: 14px; color: rgb(var(--gray)); pointer-events: none; translate: 0 -50%; }
+.db-pop .db-select { width: 100%; min-width: 0; height: 28px; padding: 0 24px 0 8px; appearance: none; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); background: transparent; outline: none; font-size: var(--retainnote-fs-ui); text-overflow: ellipsis; cursor: pointer; }
+.db-pop .db-select:hover { background: var(--retainnote-hover); }
+.db-pop .db-select:focus-visible { border-color: var(--retainnote-select-edge); box-shadow: 0 0 0 3px var(--retainnote-select); }
+.db-pop .db-select option { background: Canvas; color: CanvasText; }
+.db-pop .db-choose.is-plain .db-select { height: 24px; padding: 0 20px 0 4px; border-color: transparent; color: rgb(var(--gray)); }
+.db-pop .db-choose.is-plain > svg { right: 3px; }
+.db-pop .db-sort-row { display: flex; flex: none; align-items: center; gap: 6px; padding: 3px 4px; }
+.db-pop .db-sort-row .db-choose { flex: 1.4; }
+.db-pop .db-sort-row .db-choose + .db-choose { flex: 1; }
+.db-pop .db-sort-row.is-drop-before { box-shadow: 0 -2px 0 0 var(--retainnote-select-edge); }
+.db-pop .db-sort-row.is-drop-after { box-shadow: 0 2px 0 0 var(--retainnote-select-edge); }
+.db-pop .db-sort-grip { display: grid; flex: none; place-items: center; width: 16px; height: 24px; color: rgb(var(--gray)); opacity: .6; cursor: grab; }
+.db-pop .db-sort-grip svg { width: 14px; height: 14px; }
 .db-pop .db-filter-head { display: flex; align-items: center; gap: 2px; padding: 2px 2px 2px 8px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); }
 .db-pop .db-filter-column { font-weight: 500; color: rgb(var(--black)); }
 :is(.db, .db-pop) .db-grow { flex: 1; }
