@@ -21,10 +21,10 @@ test('subagents at work: a row each, what it is doing, how much, how long; done 
 
 	const card = pane(page).locator('.ai-subagents');
 	await expect(card.locator('.ai-subagents-title')).toContainText('2 个子代理并行');
-	// On its turn's timeline as the card it is (codeg's hosted row): the bot for its icon, the card beside it.
+	// On its turn's timeline as the card it is (codeg's hosted row): a moving glyph while at work (the bot once done), the card beside it.
 	const hosted = pane(page).locator('.activity-item[data-kind="subagents"]');
 	await expect(hosted.locator('.ai-subagents')).toHaveCount(1);
-	await expect(hosted.locator('> .activity-marker .rail-glyph')).toHaveClass(/lucide-bot/u);
+	await expect(hosted.locator('> .activity-marker .ai-glyph')).toHaveCount(1);
 	const [scout, planner] = [card.locator('.ai-subagent').nth(0), card.locator('.ai-subagent').nth(1)];
 	await expect(scout).toHaveAttribute('data-status', 'running');
 	await expect(scout.locator('.ai-subagent-name')).toHaveText('scout');
@@ -41,6 +41,7 @@ test('subagents at work: a row each, what it is doing, how much, how long; done 
 	await expect(pane(page).locator('.activity-capsule-label')).toHaveAttribute('aria-expanded', 'false');
 	await pane(page).locator('.activity-capsule-label').click();
 	await expect(scout).toHaveAttribute('data-status', 'completed');
+	await expect(hosted.locator('> .activity-marker .rail-glyph')).toHaveClass(/lucide-bot/u);
 	await expect(card.locator('.ai-subagents-count')).toHaveText('1/2 完成 · 1 个失败');
 	await expect(scout.locator('.ai-subagent-facts')).toHaveText('1 次工具 · 3.5k tokens · $0.004');
 	await expect(scout.locator('.ai-subagent-time')).toHaveText('1 分 12 秒');

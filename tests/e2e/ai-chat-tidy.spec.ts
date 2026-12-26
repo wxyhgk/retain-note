@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { deepSeekStandIn, openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
+import { deepSeekStandIn, openRetainNote, resetFixture, sayTurn, workspaceMenu } from './retainnote.ts';
 
 /**
  * The conversation tidied (2026-12-03, the author's): its 要点 at its very start, scrolled away with it, a chip by its
@@ -55,11 +55,8 @@ async function fakeModel() {
 type Where = { view: Locator; bar: Locator };
 
 async function say(where: Where, text: string, answer: RegExp): Promise<void> {
-	const input = where.view.locator('.ai-input .ProseMirror');
-	await input.fill(text);
-	await input.press('Enter');
-	await expect(where.view.locator('.ai-message').last()).toHaveText(answer, { timeout: 20_000 });
-	await expect(where.view.locator('.ai-send')).toHaveAttribute('aria-label', '发送', { timeout: 20_000 });
+	await sayTurn(where.view, text);
+	await expect(where.view.locator('.ai-message').last()).toHaveText(answer);
 }
 
 /** A conversation long enough to scroll, its 要点 made: two turns, 现在整理, then three that change files and fold. */
@@ -136,7 +133,7 @@ async function walk(page: Page, where: Where, prefix: string): Promise<void> {
 	await row.hover();
 	await expect(row.locator('[data-ui-id="ai.answer.writeNote"]')).toBeInViewport();
 	expect(await row.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
-	const refs = view.locator('.ai-reference-toggle');
+	const refs = view.locator('.ai-reference-toggle', { hasText: '引用内容' });
 	await expect(refs).toBeInViewport();
 	expect(await refs.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
 	// Those before: on hover only.
@@ -216,7 +213,7 @@ test('AI 问答, the whole page: the same, the chip in the window’s bar', asyn
 	test.setTimeout(180_000);
 	const model = await fakeModel();
 	try {
-		await page.setViewportSize({ width: 1440, height: 900 });
+		await page.setViewportSize({ width: 1440, height: 1000 });
 		await openRetainNote(page);
 		deepSeekStandIn(model.url);
 		// Begun in the right column (by the page open: what it changes is the page's), read whole in the middle.

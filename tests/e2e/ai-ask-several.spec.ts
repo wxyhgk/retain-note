@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 
-import { openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
+import { openRetainNote, resetFixture, sayTurn, workspaceMenu } from './retainnote.ts';
 
 // 同时问几个 AI (the author's own, AskAlso.tsx, AlsoTabs.tsx): ticked 也问 in the AI menu at the input's bottom left
 // (the conversation's own AI is not among them; how each is paid for; the model each is asked with; 上次), what is said
@@ -25,7 +25,7 @@ test('individual roles travel only to the chosen read-only child, and a changed 
 	await menu(page).getByRole('textbox', { name: 'Codex 的分工' }).fill('只查引用');
 	await page.keyboard.press('Escape');
 	const sent = page.waitForResponse((res) => res.url().endsWith('/delegations') && res.request().method() === 'POST');
-	await say(scope, '你好，比较这两种方案');
+	await sayTurn(scope, '你好，比较这两种方案');
 	const response = await sent;
 	expect(response.status()).toBe(201);
 	const { delegations } = await response.json();
@@ -40,18 +40,18 @@ test('individual roles travel only to the chosen read-only child, and a changed 
 
 test('a follow-up stays in its read-only child and schedules one handoff', async ({ page, request }) => {
 	const scope = await openChats(page);
-	await askToo(scope, ['Codex']);
+	await askToo(scope, ['pi']);
 	const sent = page.waitForResponse((res) => res.url().endsWith('/delegations') && res.request().method() === 'POST');
-	await say(scope, '比较甲乙方案，花点钱');
+	await sayTurn(scope, '比较甲乙方案，花点钱');
 	const response = await sent;
 	const { delegations: [initial] } = await response.json();
 	const task = async (id: string) => (await request.get(response.url() + '/' + id)).json();
-	await expect(tab(scope, 'Codex')).toHaveAttribute('data-state', 'done');
+	await expect(tab(scope, 'pi')).toHaveAttribute('data-state', 'done');
 	const remote = { headers: { 'x-retainnote-remote': '1' }, data: {} };
 	for (const action of ['follow-up', 'handoff']) {
 		expect((await request.post(response.url() + '/' + initial.id + '/' + action, remote)).status()).toBe(403);
 	}
-	await tab(scope, 'Codex').click();
+	await tab(scope, 'pi').click();
 	const controls = scope.locator('[data-coordination="' + initial.id + '"]');
 	await controls.getByRole('button', { name: '追问这个 AI' }).click();
 	await controls.getByRole('textbox', { name: '追问内容' }).fill('慢慢比较乙方案，花点钱');
@@ -65,7 +65,7 @@ test('a follow-up stays in its read-only child and schedules one handoff', async
 	await controls.getByRole('button', { name: '完成后自动汇总' }).click();
 	expect((await handoff).ok()).toBe(true);
 	await expect.poll(async () => (await task(next.id)).status).toBe('completed');
-	await expect(tab(scope, 'Codex（追问）')).toHaveAttribute('data-state', 'done');
+	await expect(tab(scope, 'pi（追问）')).toHaveAttribute('data-state', 'done');
 	expect((await task(next.id)).childConversationId).toBe((await task(initial.id)).childConversationId);
 	await expect.poll(async () => (await task(initial.id)).handoff).toBe('sent');
 	await expect(scope.locator('[data-via="delegation-summary"]')).toHaveText('多 AI 自动汇总');
@@ -74,7 +74,7 @@ test('a follow-up stays in its read-only child and schedules one handoff', async
 test('a new author message pauses a waiting handoff without interrupting the parent', async ({ page, request }) => {
 	const scope = await openChats(page);
 	await askToo(scope, ['pi']);
-	await say(scope, '比较甲乙方案，花点钱');
+	await sayTurn(scope, '比较甲乙方案，花点钱');
 	await expect(tab(scope, 'pi')).toHaveAttribute('data-state', 'done');
 	await tab(scope, 'pi').click();
 	await scope.getByRole('button', { name: '追问这个 AI' }).click();
@@ -87,7 +87,7 @@ test('a new author message pauses a waiting handoff without interrupting the par
 	await expect.poll(async () => (await (await request.get(base + '/' + task.id)).json()).status).toBe('running');
 	await scope.getByRole('button', { name: '完成后自动汇总' }).click();
 	await expect(scope.getByRole('button', { name: '取消自动汇总' })).toBeVisible();
-	await say(scope, '只回答乙方案，花点钱');
+	await sayTurn(scope, '只回答乙方案，花点钱');
 	await expect(scope.locator('.ai-message').last()).toContainText('乙方案');
 	const state = async () => (await (await request.get(base + '/' + task.followUpOf)).json()).handoff;
 	await expect.poll(state).toBe('paused');
@@ -106,12 +106,6 @@ async function openChats(page: Page): Promise<Locator> {
 	await page.getByRole('button', { name: '新建对话' }).click();
 	await expect.poll(() => shown(page)).not.toBe(was);
 	return view(page);
-}
-
-async function say(scope: Locator, text: string): Promise<void> {
-	await scope.locator('.ai-input .ProseMirror').fill(text);
-	await scope.locator('.ai-input .ProseMirror').press('Enter');
-	await expect(scope.locator('.ai-send')).toHaveAttribute('aria-label', '发送');
 }
 
 /** 也问 ticked for each of `names` in the AI menu, the menu shut. */
@@ -145,7 +139,7 @@ test.afterEach(async ({ request }) => {
 test('也问 ticked in the AI menu (the logos stacked, 「Claude + pi」); what is said goes to the main AI and to them, only reading; one turn, tabs over its answer, the main AI’s first; switched between', async ({ page, request }) => {
 	const scope = await openChats(page);
 	// (Said first: what the others are given as context. The stand-in AI answers 「环境」 at once.)
-	await say(scope, '环境 先说一句');
+	await sayTurn(scope, '环境 先说一句');
 	const picker = scope.locator('.ai-agent');
 	await expect(picker).toHaveAttribute('aria-label', 'AI：Claude');
 	// No ＋AI of its own any more.
@@ -163,7 +157,7 @@ test('也问 ticked in the AI menu (the logos stacked, 「Claude + pi」); what 
 	await expect(picker.locator('.ai-agent-label')).toHaveText('Claude + pi');
 	await expect(picker).toHaveAttribute('aria-label', 'AI：Claude，也问 pi');
 
-	await say(scope, '比较甲乙方案，花点钱');
+	await sayTurn(scope, '比较甲乙方案，花点钱');
 	// Chosen for that message only.
 	await expect(picker).not.toHaveClass(/is-also/u);
 	// One turn: its tabs, the main AI's first and chosen; no card at its end, no line that they are done.
@@ -205,7 +199,7 @@ test('也问 ticked in the AI menu (the logos stacked, 「Claude + pi」); what 
 test('team review requires an explicit choice, then runs a single read-only child with the selected model', async ({ page, request }) => {
 	const scope = await openChats(page);
 	await askToo(scope, ['pi']);
-	await say(scope, '比较甲乙方案，花点钱');
+	await sayTurn(scope, '比较甲乙方案，花点钱');
 	await expect(scope.locator('.ai-message')).toContainText('甲方案');
 	await expect(tab(scope, 'pi')).toHaveAttribute('data-state', 'done');
 	await scope.locator('.ai-also-side').click();
@@ -227,9 +221,9 @@ test('team review requires an explicit choice, then runs a single read-only chil
 
 test('并排 in AI 问答 puts them side by side, the main AI’s first', async ({ page }) => {
 	const scope = await openChats(page);
-	await say(scope, '环境 先说一句');
+	await sayTurn(scope, '环境 先说一句');
 	await askToo(scope, ['pi']);
-	await say(scope, '比较甲乙方案，花点钱');
+	await sayTurn(scope, '比较甲乙方案，花点钱');
 	await expect(tab(scope, 'pi')).toHaveAttribute('data-state', 'done');
 	await scope.locator('.ai-also-side').click();
 	const compare = scope.locator('.ai-compare');
@@ -248,7 +242,7 @@ test('in the narrow side panel: the tabs only (no 并排), one answer at a time'
 	await openRetainNote(page);
 	await page.locator('#side-tab-ai').click();
 	const pane = page.locator('#side-ai');
-	await say(pane, '环境 先说一句');
+	await sayTurn(pane, '环境 先说一句');
 	// The AI menu, opened at the panel's left, whole inside the window (not cut at its right edge).
 	await pane.locator('.ai-agent').click();
 	const opened = (await menu(page).boundingBox())!;
@@ -261,7 +255,7 @@ test('in the narrow side panel: the tabs only (no 并排), one answer at a time'
 	await askToo(pane, ['pi']);
 	await expect(pane.locator('.ai-agent-label')).toBeHidden();
 	await expect(pane.locator('.ai-agent .ai-also-face')).toHaveCount(2);
-	await say(pane, '比较甲乙方案，花点钱');
+	await sayTurn(pane, '比较甲乙方案，花点钱');
 	await expect(tabs(pane)).toHaveCount(2);
 	await expect(tab(pane, 'pi')).toHaveAttribute('data-state', 'done');
 	await expect(pane.locator('.ai-also-side')).toBeHidden();
@@ -271,8 +265,8 @@ test('in the narrow side panel: the tabs only (no 并排), one answer at a time'
 
 test('a tab that failed: its dot and a word, what went wrong under it (去设置, 原话); 重试 tries it again in its tab', async ({ page }) => {
 	const scope = await openChats(page);
-	await say(scope, '环境 先说一句');
-	await say(scope, '比较甲乙方案，花点钱');
+	await sayTurn(scope, '环境 先说一句');
+	await sayTurn(scope, '比较甲乙方案，花点钱');
 	// Both stand-ins can start now. Keep this case independent of available adapters and earlier tests.
 	const id = shown(page)!;
 	const turn = await scope.locator('.ai-user').last().getAttribute('data-said');
@@ -304,7 +298,7 @@ test('a tab that failed: its dot and a word, what went wrong under it (去设置
 
 test('an old conversation’s 「也问了 N 个 AI」 (its tasks as they were kept) is drawn as tabs', async ({ page }) => {
 	const scope = await openChats(page);
-	await say(scope, '整段 先说一句');
+	await sayTurn(scope, '整段 先说一句');
 	const id = shown(page)!;
 	const turn = await scope.locator('.ai-user').last().getAttribute('data-said');
 	const done = new Date().toISOString();
@@ -324,10 +318,10 @@ test('an old conversation’s 「也问了 N 个 AI」 (its tasks as they were k
 
 test('接着和它聊 goes on in its own conversation; ⋯: its answer quoted in the input, 再问一次 the same AIs again', async ({ page }) => {
 	const scope = await openChats(page);
-	await say(scope, '环境 先说一句');
+	await sayTurn(scope, '环境 先说一句');
 	const parent = shown(page)!;
 	await askToo(scope, ['pi']);
-	await say(scope, '比较甲乙方案，花点钱');
+	await sayTurn(scope, '比较甲乙方案，花点钱');
 	await tab(scope, 'pi').click();
 	await expect(tab(scope, 'pi')).toHaveAttribute('data-state', 'done');
 
@@ -356,14 +350,14 @@ test('接着和它聊 goes on in its own conversation; ⋯: its answer quoted in
 
 test('the AI menu: how each AI is paid for; the model each is asked with (those it was seen to have); 上次 at its foot asks them again; chosen as the conversation’s own, no longer asked too', async ({ page }) => {
 	const scope = await openChats(page);
-	await say(scope, '环境 先说一句');
+	await sayTurn(scope, '环境 先说一句');
 	await scope.locator('.ai-agent').click();
 	await expect(menu(page).locator('.ai-pick-row[data-agent="pi"] .ai-also-billing')).toHaveText('按量');
 	await expect(menu(page).locator('.ai-pick-row[data-agent="codex"] .ai-also-billing')).toHaveText('账号');
 	await expect(menu(page).locator('.ai-also-last')).toHaveCount(0);
 	await menu(page).getByRole('menuitemcheckbox', { name: '也问 pi' }).click();
 	await page.keyboard.press('Escape');
-	await say(scope, '环境 第一次');
+	await sayTurn(scope, '环境 第一次');
 	await expect(tab(scope, 'pi')).toHaveAttribute('data-state', 'done');
 
 	// Again: 上次 at the foot; pi's models known now (its conversation of before), one chosen at its right.
@@ -377,7 +371,7 @@ test('the AI menu: how each AI is paid for; the model each is asked with (those 
 	await expect(model).toContainText(/V4 Pro/iu);
 	await page.keyboard.press('Escape');
 	await page.keyboard.press('Escape');
-	await say(scope, '环境 第二次');
+	await sayTurn(scope, '环境 第二次');
 	await expect(scope.locator('.ai-also-turn')).toHaveCount(2);
 	const second = scope.locator('.ai-also-turn').last();
 	await expect(tab(second, 'pi')).toHaveAttribute('data-state', 'done');

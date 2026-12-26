@@ -307,8 +307,8 @@ test('the navigator (OpenChamber’s): five ticks however long the conversation,
 
 async function exerciseRail(page: Page, title: string): Promise<void> {
 	await openAi(page);
-	// Short, so that the list does not show all of it.
-	await page.setViewportSize({ width: 1280, height: 400 });
+	// Short, so that the list does not show all of it (yet some rows, under its search and over its foot).
+	await page.setViewportSize({ width: 1280, height: 560 });
 	await pane(page).getByRole('button', { name: '对话记录' }).click();
 	await page.getByRole('menuitem', { name: new RegExp(title, 'u') }).click();
 	await expect(pane(page).locator('.ai-user .ai-bubble').last()).toHaveText('你好 第 22 句');
@@ -331,7 +331,7 @@ async function exerciseRail(page: Page, title: string): Promise<void> {
 	const here = await list.locator('.ai-rail-mark.is-here').textContent();
 	expect(Number(/第 (\d+) 句/u.exec(here ?? '')?.[1])).toBeGreaterThan(15);
 	// Left, it shuts a moment after.
-	await page.mouse.move(10, 390);
+	await page.mouse.move(10, 550);
 	await expect(list).toHaveCount(0);
 	// The keys, from the input: to what was said before.
 	await input(page).click();

@@ -76,6 +76,9 @@ test('对话整理: switches kept; 现在整理所有对话 titles the seeded co
 	const made: string[] = [];
 	try {
 		await openRetainNote(page);
+		// Those other tests left on this test server: gone over one by one with a pause between, they would take minutes.
+		const { conversations: there } = (await call(page, 'GET', '/api/retainnote/conversations')) as { conversations: Array<{ id: string }> };
+		for (const { id } of there) if (!SEEDED.includes(id)) await call(page, 'POST', `/api/retainnote/conversations/${encodeURIComponent(id)}/delete`, {});
 		deepSeekStandIn(stand.url);
 		const hf = (await call(page, 'POST', '/api/retainnote/library/folders', { name: 'HF 推导' })) as { id: string };
 		made.push(hf.id);

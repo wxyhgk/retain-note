@@ -86,6 +86,7 @@ test('a file written in its own folder: listed under 对话文件夹 beside the 
 	// Gone back to before the first thing said, the files too: asked with both (the folder's said to be there), both
 	// made since taken away.
 	const said = pane(page).locator('.ai-user');
+	await said.first().hover();
 	await said.first().getByRole('button', { name: '回到这里，改一改再问' }).click();
 	const dialog = page.locator('#rewind-dialog');
 	await expect(dialog.locator('#rewind-files li')).toHaveText([note, `对话文件夹/${result}`]);

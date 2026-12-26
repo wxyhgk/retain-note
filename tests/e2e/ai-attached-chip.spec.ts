@@ -48,8 +48,9 @@ async function say(page: Page, scope: Locator, text: string): Promise<{ article?
 async function expectAttached(scope: Locator, attached: boolean): Promise<void> {
 	await expect(toggle(scope)).toHaveAttribute('aria-pressed', String(attached));
 	await expect(chip(scope)).toHaveAttribute('data-attached', String(attached));
-	// Seen, not only told: a dashed line while it is only shown, a solid one once it goes.
-	await expect(chip(scope)).toHaveCSS('border-top-style', attached ? 'solid' : 'dashed');
+	// Seen, not only told: no line round it while it is only shown, a line once it goes.
+	const line = expect(chip(scope));
+	await (attached ? line.not : line).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
 	await expect(chip(scope).locator('.ai-chip-label')).toHaveText(TITLE);
 }
 

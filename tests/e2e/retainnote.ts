@@ -301,3 +301,21 @@ export function deepSeekStandIn(url: string | false): void {
 	const service = { id: 'svc-deepseek-test', preset: 'deepseek', name: 'DeepSeek', baseUrl: url, anthropicUrl: url, apiKey: 'test-key', keyStyle: 'x-api-key', protocols: { chat: false, responses: false, anthropic: true } };
 	writeFileSync(settingsPath(), JSON.stringify(url ? { ...rest, aiServices: { services: [service] } } : rest));
 }
+
+/**
+ * Said in a conversation's input (`scope`: the side panel, or AI 问答), and its turn waited for whole: these words
+ * there, an answer under them, 发送 back. (发送 alone is there too before the turn has begun: what is said next would
+ * then be told into this turn, 插话.)
+ */
+export async function sayTurn(scope: Locator, text: string): Promise<void> {
+	const last = () => scope.locator('.ai-user').evaluateAll((all) => all.at(-1)?.getAttribute('data-said') ?? '');
+	const before = await last();
+	const input = scope.locator('.ai-input .ProseMirror');
+	await input.fill(text);
+	await input.press('Enter');
+	await expect.poll(last).not.toBe(before);
+	await expect
+		.poll(() => scope.locator('.ai-user, .ai-answer').evaluateAll((all) => all.at(-1)?.classList.contains('ai-answer') ?? false), { timeout: 20_000 })
+		.toBe(true);
+	await expect(scope.locator('.ai-send')).toHaveAttribute('aria-label', '发送', { timeout: 20_000 });
+}

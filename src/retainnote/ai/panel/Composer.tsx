@@ -135,6 +135,17 @@ function PromptInput({ draft, placeholder, editor, handlers, onReady }: { draft:
 			editor.current = null;
 			void make();
 		};
+		/** Left by pressing a button near it: not before the press is over (the 插入 button come with the blocks moves those after it, and the click would miss). */
+		const afterPress = (then: () => void) => {
+			if (!document.querySelector(':active')) return then();
+			const over = new AbortController();
+			for (const type of ['pointerup', 'pointercancel']) {
+				document.addEventListener(type, () => {
+					over.abort();
+					window.setTimeout(then);
+				}, { capture: true, signal: over.signal });
+			}
+		};
 		const host: PromptEditorHost = {
 			changed: (markdown, caret) => handlers.current!.changed(markdown, caret),
 			key: (event, sends) => handlers.current!.key(event, sends),
@@ -143,7 +154,7 @@ function PromptInput({ draft, placeholder, editor, handlers, onReady }: { draft:
 			focused: (focus) => {
 				focused = focus;
 				handlers.current!.focused(focus);
-				if (!focus) again();
+				if (!focus) afterPress(again);
 			},
 		};
 		const make = () => createPromptEditor(root.current!, host, latest.current).then((made_) => {

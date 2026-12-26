@@ -259,6 +259,7 @@ export function modsTests(): void {
 		// Added and hidden by id, under what was said and in the panel's bar.
 		await expect(said.locator('[data-ui-id="cards.quote"]')).toBeVisible();
 		await expect(said.locator('[data-ui-id="ai.user.edit"]')).toHaveCount(0);
+		await pane(page).locator('.ai-user').last().hover();
 		await said.locator('[data-ui-id="cards.quote"]').click();
 		await expect(page.locator('.retainnote-toast', { hasText: '引用：整段 先说一句' })).toBeVisible();
 		const bar = pane(page).locator('[data-slot="ai.panel.header"]');
@@ -269,6 +270,8 @@ export function modsTests(): void {
 
 		// A question: its card drawn by the mod (in the conversation and above the input); its own answer without a
 		// click refused, the author's click answering.
+		// (The turn before over: said while it goes on, it would be told into that one, 插话.)
+		await expect(pane(page).locator('.ai-send')).toHaveAttribute('aria-label', '发送');
 		await tell(page, '问我');
 		const drawn = pane(page).locator('.ai-mod-card[data-card="ai.card.question"]');
 		await expect(drawn.locator('.cards-answer').first()).toContainText('改装的回答：用哪个基组？');
@@ -304,6 +307,8 @@ export function modsTests(): void {
 
 		await write(request, 'hider', { 'retainnote.ts': HIDER });
 		await expect.poll(async () => (await modOf(request, 'hider'))?.page?.state).toBe('active');
+		// (The turn before over: said while it goes on, it would be told into that one, 插话.)
+		await expect(pane(page).locator('.ai-send')).toHaveAttribute('aria-label', '发送');
 		await tell(page, '跑一下');
 		const asked = pane(page).locator('.ai-permission').last();
 		await expect(asked.locator('.ai-permission-what')).toHaveText('echo hi');

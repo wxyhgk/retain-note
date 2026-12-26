@@ -85,8 +85,11 @@ test('助手: its row counts the notices not read; its page shows them as they c
 	await expect(view(page).locator('.ai-message').last()).toContainText('能量和质量的关系');
 	await expect(view(page).locator('.ai-send.is-stop')).toHaveCount(0);
 	await expect(view(page).locator('.ai-user-via')).toHaveCount(0);
-	// Its own turn over is not put in it as a notice.
-	await expect(view(page).locator('.ai-notified[data-notice="ai-done"]')).toHaveCount(0);
+	// Its own turn over is kept in the inbox, not put in it as a card. (Cards of other tests' conversations may be there:
+	// the inbox is kept from test to test.)
+	const own = async () => ((await get(page, 'notices')).items as Array<{ id: string; kind: string; conversation: string | null }>).find((notice) => notice.kind === 'ai-done' && notice.conversation === id)?.id;
+	await expect.poll(own).toBeTruthy();
+	await expect(view(page).locator(`.ai-notified[data-inbox="${await own()}"]`)).toHaveCount(0);
 
 	// Another page, and back by ⌘K: the same conversation.
 	await workspaceMenu(page, 'sidebar-pages');

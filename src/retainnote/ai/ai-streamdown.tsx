@@ -24,7 +24,7 @@ import { useCopied } from './panel/copy-button';
 import { copyBlock, prepareBlockCopy } from './panel/block-copy';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { RETAINNOTE_MARKDOWN_DRAG_TYPE } from '../files/article-files';
-import { codeBlockPreview, drawsLanguage } from '../plugins';
+import { blocksReady, codeBlockPreview, drawsLanguage } from '../plugins';
 import { useCodeTokens } from './code-highlight';
 import { COPY_ICON, copyWords } from './copy-icon';
 import { Drawing, drawsPicture } from './drawings/Drawings';
@@ -337,6 +337,18 @@ function PluginPreview({ language, code, meta, drawn }: { language: string; code
 
 export { COPY_ICON, copyWords } from './copy-icon';
 
+/** Drawn again once the plugins have started: a conversation opened with the page may be drawn before them, its molecules then only code. */
+function usePluginBlocks(): void {
+	const [, setStarted] = useState(false);
+	useEffect(() => {
+		let live = true;
+		void blocksReady().then(() => live && setStarted(true));
+		return () => {
+			live = false;
+		};
+	}, []);
+}
+
 type CodeProps = { node?: HastElement; className?: string; children?: ReactNode; 'data-block'?: string; 'data-file-path'?: string };
 
 /**
@@ -349,6 +361,7 @@ type CodeProps = { node?: HastElement; className?: string; children?: ReactNode;
 function Code({ node, className, children, ...props }: CodeProps) {
 	const block = 'data-block' in props;
 	const incomplete = useIsCodeFenceIncomplete();
+	usePluginBlocks();
 	const answer = useContext(BlocksContext)?.answer ?? false;
 	const language = /language-([\w+-]+)/u.exec(className ?? '')?.[1] ?? '';
 	const code = typeof children === 'string' ? children.replace(/\n$/u, '') : '';
