@@ -21,7 +21,7 @@
 
 ### 页面树
 - **怎么用**：左栏「页面」下面是所有页面，子页面缩进在上级下面，点三角折叠或展开；折起来的显示下面有几页，草稿和已发布的看得出来，有没提交到 git 的改动会标一个小点。标题里的数字按数字排（「第2章」在「第10章」前面）。
-- 鼠标停在一行上或用键盘聚焦时，点铅笔直接改标题，当前正文保持打开。窄侧栏和触屏可用 ⋯ 里的「重命名」。按住 Alt 点三角可展开或收起整棵分支，多级页面的 ⋯ 里也有这两个选项。展开状态会保留到下次打开。
+- 照 Notion：鼠标停在一行上，或用键盘走到这一行，右边出现 ⋯ 和 ＋，有子页面的行图标换成展开箭头；鼠标移开就收起，点开的那一页仍显示自己的图标和完整标题。改标题用 ⋯ 里的「重命名」或 F2（当前正文保持打开），也可以双击标题。按住 Alt 点三角可展开或收起整棵分支，多级页面的 ⋯ 里也有这两个选项。展开状态会保留到下次打开。
 - **代码**：`src/retainnote/pages/tree/PageTree.tsx`、`src/retainnote/pages/tree/tree-state.ts`、`src/retainnote/pages/tree/page-tree.ts`
 - **测试**：`tests/e2e/page-tree.spec.ts`、`tests/e2e/tree-inline.spec.ts`、`tests/page-tree.test.ts`、`tests/page-family.test.ts`
 
@@ -185,7 +185,7 @@
 - **测试**：`tests/e2e/ramet-nav.spec.ts`、`tests/recent-pages.test.ts`（宽度上下限）
 
 ### 常用
-- **怎么用**：顶栏的 ☆ 或页面菜单「加入常用」，这一页就出现在左栏「常用」下面；拖动调整顺序，右键「移出常用」。只记在这台电脑的浏览器里。
+- **怎么用**：顶栏的 ☆ 或页面菜单「加入常用」，这一页就出现在左栏「常用」下面，行的大小和页面树一样；拖动调整顺序，蓝线是要落的位置。鼠标停在一行上点右边的 ⋯，或右键：「在新标签页打开」「移出常用」；鼠标中键也在新标签页打开。只记在这台电脑的浏览器里。
 - **代码**：`src/retainnote/pages/favorites.ts`、`src/retainnote/shell/Sidebar.tsx`（`Favorites`）
 - **测试**：`tests/e2e/favorites.spec.ts`、`tests/e2e/sidebar-layout.spec.ts`
 
