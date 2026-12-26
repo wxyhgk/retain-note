@@ -26,12 +26,12 @@
 - **测试**：`tests/e2e/page-tree.spec.ts`、`tests/e2e/tree-inline.spec.ts`、`tests/page-tree.test.ts`、`tests/page-family.test.ts`
 
 ### 拖动移动和排序
-- **怎么用**：把一页拖到另一页的上部、下部放在它上面或下面，拖到中间放进去成为子页面，拖到列表下方空白回到最上层；拖的时候有线或框提示落点。放进别的页面时，那页末尾会多一个指向它的页面块，原上级里的页面块去掉。
+- **怎么用**：把一页拖到另一页的上部、下部放在它上面或下面，拖到中间放进去成为子页面，拖到列表下方空白回到最上层；要落在两页之间时那里有一条蓝线，要放进某一页时那一页变成蓝底。拖着停在一个收起的页面上不到一秒，它会自动展开，可以接着放到它下面的某一页旁边（数据库不展开）。放进别的页面时，那页末尾会多一个指向它的页面块，原上级里的页面块去掉。
 - **代码**：`src/retainnote/pages/tree/PageTree.tsx`（`zoneAt`、拖放）、`src/retainnote/wiring/pages.ts`（`movePages`）
 - **测试**：`tests/e2e/page-tree.spec.ts`
 
 ### 把正文里的块拖到一页上
-- **怎么用**：正文里的块（拖手柄，或选中的几块）拖到页面树的一页上，那一页整行框起来，松手就挪到那一页末尾；和拖页面本身分开，拖页面照旧是排序、放进去。块所在的页、块里页面块的那些页和它们下面的页不接收。详见 [editor.md](editor.md)「把块移到另一页」。
+- **怎么用**：正文里的块（拖手柄，或选中的几块）拖到页面树的一页上，那一页变成蓝底，松手就挪到那一页末尾；和拖页面本身分开，拖页面照旧是排序、放进去。块所在的页、块里页面块的那些页和它们下面的页不接收。详见 [editor.md](editor.md)「把块移到另一页」。
 - **代码**：`src/retainnote/pages/tree/PageTree.tsx`（`blockDropOn`）、`src/retainnote/common/block-drop.ts`、`src/retainnote/wiring/move-blocks.ts`
 - **测试**：`tests/e2e/move-blocks.spec.ts`
 

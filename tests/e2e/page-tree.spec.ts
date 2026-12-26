@@ -174,6 +174,47 @@ test('a page dragged onto another goes under it; dragged below the pages, to the
 	await expect(tab.locator('#review-bar')).toBeHidden();
 });
 
+test('a page dragged marks where it will go in blue; rested on, a folded page unfolds and it goes among those under it', async ({ page: tab }) => {
+	writeArticle('tree-top', page('项目'));
+	writeArticle('tree-method', page('方法', 'parent: tree-top\n'));
+	writeArticle('tree-ai', page('散页'));
+	await openRetainNote(tab);
+	await item(tab, '项目').hover();
+	await item(tab, '项目').locator('.page-toggle').click();
+	await expect(item(tab, '方法')).toHaveCount(0);
+	const data = await tab.evaluateHandle(() => new DataTransfer());
+	const over = async (title: string, at: number) => {
+		const box = (await item(tab, title).boundingBox())!;
+		await item(tab, title).dispatchEvent('dragover', { dataTransfer: data, clientX: box.x + 80, clientY: box.y + box.height * at });
+	};
+	const blue = await tab.evaluate(() => {
+		const probe = document.body.appendChild(document.createElement('i'));
+		probe.style.cssText = 'color: var(--retainnote-select-edge); background: var(--retainnote-select)';
+		const { color, backgroundColor } = getComputedStyle(probe);
+		probe.remove();
+		return { line: color, fill: backgroundColor };
+	});
+	await item(tab, '散页').dispatchEvent('dragstart', { dataTransfer: data });
+	await over('项目', 0.1);
+	await expect(item(tab, '项目')).toHaveClass(/is-drop-before/u);
+	expect(await item(tab, '项目').evaluate((row) => getComputedStyle(row, '::before').backgroundColor)).toBe(blue.line);
+	// Only gone over: still folded.
+	await over('项目', 0.5);
+	await expect(item(tab, '项目').locator('.page-row')).toHaveCSS('background-color', blue.fill);
+	await tab.waitForTimeout(200);
+	await over('项目', 0.1);
+	await tab.waitForTimeout(800);
+	await expect(item(tab, '方法')).toHaveCount(0);
+	// Rested on: unfolded, the drag going on.
+	await over('项目', 0.5);
+	await expect(item(tab, '方法')).toBeVisible();
+	await over('方法', 0.1);
+	await item(tab, '方法').dispatchEvent('drop', { dataTransfer: data, clientX: 80, clientY: (await item(tab, '方法').boundingBox())!.y + 2 });
+	await expect(item(tab, '散页')).toHaveCSS('--depth', '1');
+	await expect.poll(() => source('tree-ai')).toMatch(/parent: "?tree-top"?/u);
+	await expect.poll(() => tab.locator('.page-item .page-title').allTextContents()).toEqual(expect.arrayContaining(['项目', '散页', '方法']));
+});
+
 test('the open page dragged under another is put there as an edit of it, saved', async ({ page: tab }) => {
 	writeArticle('tree-top', page('顶层一页'));
 	await openRetainNote(tab);

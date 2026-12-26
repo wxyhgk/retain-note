@@ -23,6 +23,9 @@ type DropZone = 'before' | 'into' | 'after';
 /** A page being dragged, and the pages that go with it (the pages chosen, when it is one of them). */
 type Drag = { slug: string; group: string[] };
 
+/** How long a page dragged rests on a folded one before that one unfolds, to be put among the pages under it (ms). */
+const UNFOLD_MS = 700;
+
 /** How many pages are under `slug`, all the way down (a database's rows too). */
 function countUnder(state: TreeState, slug: string): number {
 	return (state.tree.children.get(slug) ?? []).reduce((total, child) => total + 1 + countUnder(state, child.slug), 0);
@@ -431,9 +434,19 @@ export function PageTree({ live, actions, root }: { live: TreeState; actions: Tr
 	const [drop, setDrop] = useState<{ slug: string; zone: DropZone } | null>(null);
 	const [dropTop, setDropTop] = useState(false);
 	// What changes while a page is dragged waits for the drop: the page moved from under the pointer would end the drag.
+	// Not what is folded: a page rested on unfolds (below), and the one dragged stays in the list.
 	const kept = useRef(live);
 	if (!drag) kept.current = live;
+	else if (kept.current.folded !== live.folded || kept.current.opened !== live.opened) kept.current = { ...kept.current, folded: live.folded, opened: live.opened };
 	const state = kept.current;
+	// Rested on, a folded page unfolds. Not a database: its rows have the table's order, nothing is put among them here.
+	const resting = drop?.zone === 'into' ? state.articles.find((article) => article.slug === drop.slug) : undefined;
+	const unfolds = resting && resting.type !== 'database' && state.tree.children.has(resting.slug) && foldedIn(resting, state.folded, state.opened) ? resting.slug : null;
+	useEffect(() => {
+		if (!unfolds) return;
+		const timer = window.setTimeout(() => actions.setFolded(unfolds, false, true), UNFOLD_MS);
+		return () => window.clearTimeout(timer);
+	}, [unfolds, actions]);
 	const [pointer] = useState(() => window.matchMedia('(hover: hover) and (pointer: fine)'));
 	const [hover, setHover] = useState(pointer.matches);
 	useEffect(() => {

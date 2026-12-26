@@ -45,11 +45,13 @@
 #article-list .page-toggle:disabled { display: none; }
 #article-list .page-item.has-children:is(:hover, :has(:focus-visible)) .page-toggle { opacity: 1; }
 #article-list .page-item.has-children:is(:hover, :has(:focus-visible)) .page-icon { visibility: hidden; }
-#article-list .page-item.is-drop-before::before, #article-list .page-item.is-drop-after::after { content: ''; position: absolute; right: var(--retainnote-sp-4); left: calc(var(--retainnote-sp-8) + var(--indent)); z-index: 2; height: var(--retainnote-sp-2); border-radius: var(--retainnote-radius-pill); background: rgb(var(--gray-dark)); pointer-events: none; }
-#article-list .page-item.is-drop-before::before { top: -1px; }
-#article-list .page-item.is-drop-after::after { bottom: -1px; }
-#article-list .page-item.is-drop-into .page-row { background: var(--retainnote-selected); box-shadow: inset 0 0 0 1.5px rgb(var(--gray-dark)); }
-#article-list.is-drop-top .page-list { box-shadow: 0 var(--retainnote-sp-2) 0 rgb(var(--gray-dark)); }
+/* Where a page dragged will go: a blue line, as far in as it will be, or the page it goes under filled blue, as Notion's. */
+#article-list .page-item.is-drop-before::before, #article-list .page-item.is-drop-after::after { content: ''; position: absolute; right: var(--retainnote-sp-4); left: calc(var(--retainnote-sp-8) + var(--indent)); z-index: 2; height: var(--retainnote-sp-4); border-radius: var(--retainnote-radius-xs); background: var(--retainnote-select-edge); pointer-events: none; }
+#article-list .page-item.is-drop-before::before { top: -3px; }
+#article-list .page-item.is-drop-after::after { bottom: -3px; }
+#article-list .page-item.is-drop-into > .page-row { background: var(--retainnote-select); }
+#article-list .page-item.is-drop-into > .page-row .page-title { color: rgb(var(--black)); }
+#article-list.is-drop-top .page-list { box-shadow: 0 var(--retainnote-sp-4) 0 var(--retainnote-select-edge); }
 #article-list.is-dragging-page { min-height: 120px; }
 /* A row's own buttons (its chevron, ⋯, ＋): 20px, 4px round inside the 6px row, the strongest fill when pointed at. */
 #article-list .page-more, #article-list .page-add { position: absolute; top: 50%; display: grid; place-items: center; width: var(--retainnote-sp-20); height: var(--retainnote-sp-20); padding: 0; border: 0; border-radius: var(--retainnote-radius-xs); background: transparent; color: rgb(var(--gray)); cursor: pointer; opacity: 0; transform: translateY(-50%); }
