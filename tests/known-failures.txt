@@ -11,3 +11,13 @@ server › app routes wait for the initial app capability scan
 server › a program that will not stop is killed after the server has gone, too
 # Only on Linux: two writes within one tick of the file's time get one mark.
 server › batch marks share one index listing and one mark per article index
+
+# As they were before the icons and the new look (2026-12-27), on the author's Mac too.
+block-click.spec.ts › a drag that starts beside a short line selects text; from the margin, blocks
+block-drop-more.spec.ts › selecting blocks from the margin scrolls while the pointer is held at the bottom edge
+hot-plugins.spec.ts › a plugin added, edited and removed takes effect at once
+hot-plugins.spec.ts › a plugin that fails says why, and starts once it is fixed
+page-sharing.spec.ts › public IP invite uses its external port, QR and same-origin WSS while the test stays on loopback
+page-sharing.spec.ts › owner and guest edit, discuss a selection, change permissions, revoke access and reopen the local note
+page-sharing.spec.ts › offline changes converge with a second writer, undo stays local, history restores and read-only users can select and discuss
+page-sharing.spec.ts › sharing keeps the native note editor mounted, guests use Milkdown with safe content and formatting

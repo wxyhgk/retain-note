@@ -50,6 +50,8 @@ import { t } from '@blog/i18n/index.mjs';
 
 /** An icon as Crepe takes it: the same line at every size, its colour the button's (editor-menus.css). */
 const icon = (drawing: Drawing, size = 16) => markup(drawing, { size });
+/** A to-do's box: all there is to say whether it is done, so it has a name. */
+const box = (drawing: Drawing, name: string) => markup(drawing, { size: 24, attrs: `role="img" aria-label="${name}"` });
 
 /** The link preview's: the fork's copy button, of its own (the link icon then only shows); spread, the npm types not knowing it. */
 const LINK_COPY = { copyButton: icon(actions.copy) };
@@ -179,7 +181,7 @@ export function createNoteCrepe({ root, opening, scroller, images, renderPreview
 				confirmButton: icon(actions.check),
 				onCopyLink: workspace?.onCopyLink,
 			},
-			[CrepeFeature.ListItem]: { checkBoxCheckedIcon: icon(icons.taskDone, 24), checkBoxUncheckedIcon: icon(icons.taskOpen, 24) },
+			[CrepeFeature.ListItem]: { checkBoxCheckedIcon: box(icons.taskDone, t('已完成')), checkBoxUncheckedIcon: box(icons.taskOpen, t('未完成')) },
 			[CrepeFeature.ImageBlock]: {
 				inlineImageIcon: icon(objects.image),
 				blockImageIcon: icon(objects.image),

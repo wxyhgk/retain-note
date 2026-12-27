@@ -136,8 +136,8 @@ test('an answer drawn as written: links end at Chinese, an SVG and a Mermaid dia
 	await expect(diagram).not.toHaveAttribute('src', light!);
 	await expect.poll(() => decoded(diagram)).toBe(true);
 	const dark = decodeURIComponent((await diagram.getAttribute('src'))!);
-	// Written in the dark's ink (design.css --gray-dark).
-	expect(dark).toContain('#d4d4d4');
+	// Written in the dark's ink (design.css --look-text).
+	expect(dark).toContain('#d8d8d3');
 	await page.mouse.move(0, 0);
 	await page.screenshot({ path: test.info().outputPath('dark.png') });
 	await svg.hover();

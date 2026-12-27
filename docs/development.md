@@ -121,7 +121,7 @@ RetainNote 的界面、提示和服务器返回给界面的话，都已经交给
 | `npm run retainnote:serve` | RetainNote 的服务器，<http://localhost:4321/retainnote>（被占着就用下一个端口） |
 | `npm run typecheck` | 根目录安装依赖后检查工作区源码、桌面桥和测试，跳过构建产物 |
 | `npm ls --all` 和 `npm ls --omit=dev --all` | 核对完整依赖树和运行时依赖树。桌面打包前也在 `tools/retainnote-electron` 安装依赖并运行 `npm ls --all` 和 `npm run build` |
-| `npm test` | 单元测试和后端测试 |
+| `npm test` | 单元测试和后端测试。整套（含浏览器测试）开 PR 由 GitHub 跑：`.github/workflows/test.yml` |
 | `npm run test:unit` | 单元测试（`tests/`、`packages/*/test/`、`plugins/*/test/`） |
 | `npm run test:server` | RetainNote 后端的测试 |
 | `npm run test:ai-capabilities` | AI 能力基线回归，含后端、Chromium 和 WebKit，输出机器可读报告 |

@@ -197,8 +197,8 @@ export function component({ name, shapes }: Drawing): IconType {
 
 const attribute = (key: string) => (/^(?:stroke|fill)[A-Z]/u.test(key) ? key.replace(/[A-Z]/gu, (letter) => `-${letter.toLowerCase()}`) : key);
 
-/** As markup, for what is not drawn by React (the editor's menus and toolbar). */
+/** As markup, for what is not drawn by React (the editor's menus and toolbar). Hidden from a screen reader unless `attrs` names it. */
 export function markup({ name, shapes }: Drawing, { size = 24, strokeWidth = WEIGHT.line, attrs = '' }: { size?: number; strokeWidth?: number; attrs?: string } = {}): string {
 	const body = shapes.map(([tag, each]) => `<${tag} ${Object.entries(each).map(([key, value]) => `${attribute(key)}="${value}"`).join(' ')}/>`).join('');
-	return `<svg ${attrs ? `${attrs} ` : ''}xmlns="http://www.w3.org/2000/svg" class="lucide lucide-${name}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${strokeWidth}" aria-hidden="true">${body}</svg>`;
+	return `<svg ${attrs ? `${attrs} ` : ''}xmlns="http://www.w3.org/2000/svg" class="lucide lucide-${name}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${strokeWidth}"${attrs.includes('aria-label') ? '' : ' aria-hidden="true"'}>${body}</svg>`;
 }

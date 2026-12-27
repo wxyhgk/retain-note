@@ -297,6 +297,12 @@ export function renderedAnswerTests(): void {
 		expect(new Set(ids).size).toBe(ids.length);
 		expect(ids.filter((id) => Number(id.slice(1)) >= 32)).toEqual([]);
 
+		// Left at its end: opened again where it was left.
+		await transcript.hover();
+		await expect(async () => {
+			await page.mouse.wheel(0, 100_000);
+			await expect(message(page, 'm39')).toBeInViewport({ timeout: 500 });
+		}).toPass();
 		// Another opened, then this one again: drawn at once from what is kept, not asked for again.
 		const row = (id: string) => page.locator(`#chat-list .chat-row[data-chat="${id}"]`);
 		await row(other).click();

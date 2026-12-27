@@ -101,6 +101,12 @@ async function drag(page: Page, from: Locator, to: Locator): Promise<void> {
 let before = new Set<string>();
 const listed = async (request: APIRequestContext): Promise<string[]> => ((await (await request.get('/api/retainnote/conversations')).json()) as { conversations: Array<{ id: string }> }).conversations.map((chat) => chat.id);
 
+const forget = (request: APIRequestContext, id: string) => request.post(`/api/retainnote/conversations/${encodeURIComponent(id)}/delete`, { data: {} });
+
+// What other files left in this server: the column is counted here.
+test.beforeAll(async ({ request }) => {
+	for (const id of await listed(request)) await forget(request, id);
+});
 test.beforeEach(async ({ request }) => {
 	resetFixture();
 	clean();
@@ -109,7 +115,7 @@ test.beforeEach(async ({ request }) => {
 });
 test.afterEach(async ({ request }) => {
 	// Through the server, so it forgets them too (it keeps those it has read in memory), then off the disk.
-	for (const id of await listed(request)) if (!before.has(id)) await request.post(`/api/retainnote/conversations/${encodeURIComponent(id)}/delete`, { data: {} });
+	for (const id of await listed(request)) if (!before.has(id)) await forget(request, id);
 	clean();
 });
 

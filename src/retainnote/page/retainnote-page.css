@@ -757,6 +757,6 @@ html .milkdown .milkdown-table-block .selectedCell::after { background-color: va
 
 /* ---- After t3code (MIT; THIRD_PARTY_NOTICES.md): the terminal's 问 AI on lines selected (terminal.ts) ---- */
 .terminal-screen { position: relative; }
-.terminal-ask { position: absolute; right: var(--retainnote-sp-16); z-index: 5; height: var(--retainnote-h-xs); padding: 0 var(--retainnote-sp-12); border: 1px solid color-mix(in srgb, var(--retainnote-paper) 25%, transparent); border-radius: var(--retainnote-radius-sm); background: var(--retainnote-terminal-action); color: var(--retainnote-terminal-fg); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; box-shadow: var(--retainnote-shadow-pop); }
+.terminal-ask { position: absolute; right: var(--retainnote-sp-16); z-index: 6; height: var(--retainnote-h-xs); padding: 0 var(--retainnote-sp-12); border: 1px solid color-mix(in srgb, var(--retainnote-paper) 25%, transparent); border-radius: var(--retainnote-radius-sm); background: var(--retainnote-terminal-action); color: var(--retainnote-terminal-fg); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; box-shadow: var(--retainnote-shadow-pop); }
 .terminal-ask:hover { background: var(--retainnote-terminal-hover); }
 .terminal-ask[hidden] { display: none; }
