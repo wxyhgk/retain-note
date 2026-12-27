@@ -56,6 +56,15 @@ const texts = (state: EditorState) => {
 };
 const caretText = (state: EditorState) => state.selection.$from.parent.textContent;
 
+test('⌘⇧↓ at the page’s end: not past the empty line kept there to write on', () => {
+	for (const last of [schema.nodes.blockquote.create(null, p('last')), ul('last'), ul('one', 'last')]) {
+		const start = caretIn(doc(p('first'), last, p('')), 'last');
+		assert.ok(run(start, (state, dispatch) => moveBlocks(state, 1, dispatch)).doc.eq(start.doc));
+	}
+	// The empty line itself, and one that is not the last, are passed as ever.
+	assert.deepEqual(texts(run(caretIn(doc(p('one'), p(''), p('two')), 'one'), (state, dispatch) => moveBlocks(state, 1, dispatch))), ['', 'one', 'two']);
+});
+
 test('⌘⇧↑ / ⌘⇧↓ move the block the caret is in, and the caret with it', () => {
 	const start = caretIn(doc(p('one'), p('two'), p('three')), 'two', 2);
 	const up = run(start, (state, dispatch) => moveBlocks(state, -1, dispatch));

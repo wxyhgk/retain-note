@@ -431,6 +431,29 @@ test('discard opens wait for explicit conflict choices and save only what was ch
 	assert.doesNotMatch(api.disk.source, /第二段，终端的。/u);
 });
 
+test('the page shown takes nothing while the next is read; it does again when that one is there, or could not be read', async () => {
+	const api = fakeApi();
+	const page = fakeHost();
+	const told: boolean[] = [];
+	page.host.leaving = (leaving) => void told.push(leaving);
+	const session = new ArticleSession(api.api, page.host, { setTimer: () => null });
+	await session.open('note');
+	assert.deepEqual(told, []);
+	const release = api.holdReads();
+	const opening = session.open('other');
+	await eventually(() => told.length > 0);
+	assert.deepEqual(told, [true]);
+	release();
+	await opening;
+	assert.deepEqual(told, [true, false]);
+	const read = api.api.getArticle;
+	api.api.getArticle = async () => { throw new Error('连接断了'); };
+	await session.open('note');
+	api.api.getArticle = read;
+	assert.equal(session.slug, 'other');
+	assert.deepEqual(told, [true, false, true, false]);
+});
+
 test('edits made while a discard-open is fetching are saved before navigation', async () => {
 	const api = fakeApi();
 	const { session } = await opened(api);

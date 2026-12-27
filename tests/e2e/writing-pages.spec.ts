@@ -101,3 +101,20 @@ test('a page dragged from the tree into the text: a page block where it is let g
 	await page.mouse.up();
 	expect(await save(page, TO)).toBe('乙页正文。\n\n乙页第二段。\n');
 });
+
+test('written at once after another page is pressed, that one slow to come: nothing goes into the page left', async ({ page }) => {
+	await openPage(page, TO);
+	await page.route(`**/api/retainnote/articles/${UNDER}*`, async (route) => {
+		await new Promise((done) => setTimeout(done, 1000));
+		await route.continue();
+	});
+	await row(page, '写作丙页').click();
+	const text = (await editor(page).getByText('乙页第二段。').boundingBox())!;
+	await page.mouse.click(text.x + 20, text.y + text.height / 2);
+	await page.keyboard.type('写给丙的');
+	await expect(editor(page).getByText('丙页正文。')).toBeVisible();
+	await caretAt(page, '丙页正文。');
+	await page.keyboard.type('接着写。');
+	expect(await save(page, UNDER)).toBe('丙页正文。接着写。\n');
+	expect(bodyOf(TO)).toBe('乙页正文。\n\n乙页第二段。\n');
+});

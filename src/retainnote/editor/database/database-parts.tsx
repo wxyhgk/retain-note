@@ -130,7 +130,7 @@ export function Pop({
 			<PopoverTrigger ref={opener} asChild>
 				{trigger}
 			</PopoverTrigger>
-			<PopoverContent align={align} side={side} sideOffset={offset} onEscapeKeyDown={() => void (escaped.current = true)} onCloseAutoFocus={closed} onKeyDown={throughRows} className={cn('db-pop', className)} style={width ? { width } : undefined}>
+			<PopoverContent align={align} side={side} sideOffset={offset} collisionPadding={8} onEscapeKeyDown={() => void (escaped.current = true)} onCloseAutoFocus={closed} onKeyDown={throughRows} className={cn('db-pop', className)} style={width ? { width } : undefined}>
 				{children}
 			</PopoverContent>
 		</Popover>

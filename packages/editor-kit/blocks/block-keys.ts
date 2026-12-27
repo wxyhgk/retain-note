@@ -68,6 +68,7 @@ function pastTheEdge(state: EditorState, range: { from: number; to: number }, di
 		const $edge = doc.resolve(edge);
 		const next = direction < 0 ? $edge.nodeBefore : $edge.nodeAfter;
 		const list = holder.type.create(holder.type.name === 'ordered_list' ? { ...holder.attrs, order: 1 } : holder.attrs, content);
+		if (direction > 0 && isLastLine(doc, next)) return null;
 		if (next) return { at: edge + direction * next.nodeSize, content: Fragment.from(list), inside: 1 };
 		// The list itself is at the edge of what holds it: out of that, with a list of its own.
 		if (depth < 2 || !leavesAtEdge(outer)) return null;
@@ -78,6 +79,9 @@ function pastTheEdge(state: EditorState, range: { from: number; to: number }, di
 
 /** What a block moved on at its edge goes out of: a toggle, a callout (what stacks blocks), not a column. */
 const leavesAtEdge = (holder: ProseNode): boolean => containerBlock(holder.type.name)?.holds === 'stack' && holder.type.name !== 'column';
+
+/** The empty line kept at the page's end to write on (after a list, a quote, a table): nothing is moved past it, or it would be a line of the text (`<br />`) and another put after. */
+const isLastLine = (doc: ProseNode, node: ProseNode | null): boolean => node !== null && node === doc.lastChild && node.type.name === 'paragraph' && !node.childCount;
 
 /** Moves the blocks in hand past the block before (-1) or after (1) them, keeping what is selected; at the edge of what holds them, out of it. */
 export function moveBlocks(state: EditorState, direction: -1 | 1, dispatch?: Dispatch): boolean {
@@ -94,7 +98,8 @@ export function moveBlocks(state: EditorState, direction: -1 | 1, dispatch?: Dis
 	const end = state.doc.resolve(range.to).index($from.depth);
 	const neighbour = direction < 0 ? (index > 0 ? parent.child(index - 1) : null) : end < parent.childCount ? parent.child(end) : null;
 	if (neighbour) {
-		if (!dispatch) return true;
+		// At the page's end: nowhere to go, and the key is still taken.
+		if (!dispatch || (direction > 0 && isLastLine(state.doc, neighbour))) return true;
 		const blocks = state.doc.slice(range.from, range.to).content;
 		const shift = direction * neighbour.nodeSize;
 		const tr = state.tr.delete(range.from, range.to).insert(range.from + shift, blocks);
