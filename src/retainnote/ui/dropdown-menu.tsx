@@ -51,6 +51,7 @@ function DropdownMenuContent({
   className,
   sideOffset = 4,
   children,
+  onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Content>) {
   const open = React.useContext(OpenContext)
@@ -63,6 +64,12 @@ function DropdownMenuContent({
             asChild
             data-slot="dropdown-menu-content"
             sideOffset={sideOffset}
+            onCloseAutoFocus={(event) => {
+              onCloseAutoFocus?.(event)
+              // Gone only once it has faded: by then the author may be writing in the page. The keyboard stays there.
+              const at = document.activeElement
+              if (at && at !== document.body && !(event.target as Element).contains(at)) event.preventDefault()
+            }}
             className={cn(
               "z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-[8rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-(--retainnote-radius-pop) bg-popover p-1 text-(length:--retainnote-fs-ui) text-popover-foreground shadow-(--retainnote-shadow-pop)",
               className
