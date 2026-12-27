@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, fixtureHas, openRetainNote, resetFixture, saveStatus, savedMarkdown, slug, writeFixtureFile, openFunction, workspaceMenu } from './retainnote.ts';
+import { appendToFixture, editor, fixtureHas, openRetainNote, resetFixture, saveStatus, savedMarkdown, slug, writeFixtureFile, openFunction, workspaceMenu, workIn } from './retainnote.ts';
 import { picturePath } from '../../plugins/app-blocks/app-blocks.mjs';
 
 // 小程序: the tools of apps/ (two to begin with: energy-units, gaussian-input), each in a floating window, in a frame
@@ -517,6 +517,7 @@ test('an app gives the articles a block: its page shows it, changes it in the ar
 			await expect(frame.locator('#n')).toHaveText('1');
 			// The same page all along: marked now, the mark still there after the block is changed.
 			await frame.locator('body').evaluate(() => ((window as { mark?: string }).mark = 'same page'));
+			await workIn(holder);
 			await frame.locator('#up').click();
 			await expect(frame.locator('#up')).toHaveAttribute('data-done', '2');
 			expect(await frame.locator('body').evaluate(() => (window as { mark?: string }).mark)).toBe('same page');
@@ -527,6 +528,7 @@ test('an app gives the articles a block: its page shows it, changes it in the ar
 			expect(savedMarkdown()).toContain('```counter\n{"n":2}\n```');
 			expect(fixtureHas(picturePath('counter', '{"n":2}'))).toBe(true);
 			// Changed again: the picture of what it held before goes (to the trash), the new one is kept.
+			await workIn(holder);
 			await frame.locator('#up').click();
 			await expect(frame.locator('#up')).toHaveAttribute('data-done', '3');
 			await expect.poll(() => fixtureHas(picturePath('counter', '{"n":2}'))).toBe(false);

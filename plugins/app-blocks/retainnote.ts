@@ -2,11 +2,13 @@ import { LanguageDescription } from '@codemirror/language';
 import { languages } from '@codemirror/language-data';
 import type { EditorView } from '@milkdown/prose/view';
 
+import { blockAround, selectAround, stageBlock, stageViews } from '@blog/editor-kit/blocks/block-stage.ts';
 import { t } from '@blog/i18n/index.mjs';
 import type { Context } from '@blog/kernel/index.mjs';
 import type { AppBlockLink, RetainNoteBlock } from '@blog/kernel/retainnote.ts';
 
-import { blockHeight, picturePath, picturePaths, stateHash } from './app-blocks.mjs';
+import { fenceOption, shownWidth, withFenceOption } from '@blog/markdown/widgets/fence-size.mjs';
+import { APP_LANGUAGE, appShown, blockHeight, picturePath, picturePaths, stateHash } from './app-blocks.mjs';
 
 /**
  * The RetainNote: the blocks the author's apps give the articles (app-blocks.mjs), each a fence of its own whose body (its
@@ -39,6 +41,46 @@ function blockOf(view: EditorView, element: Element) {
 	return found as { node: import('@milkdown/prose/model').Node; pos: number } | null;
 }
 
+/** The bar over an app's page (which app it is, 全屏…): the block's height has it in it. */
+const barOf = (root: HTMLElement) => (root.querySelector<HTMLElement>(':scope > .app-block-bar')?.offsetHeight ?? 0) + root.offsetHeight - root.clientHeight;
+
+/**
+ * An app's frame in the article: worked in once let in, and dragged to its size (its fence's `height=` and `width=`);
+ * `written` is told the fence's options as they will be, so that the frame is kept.
+ */
+function stageApp(root: HTMLElement, usual: number, written: (content: string, meta: string) => void): void {
+	const metaNow = () => String(blockAround(root)?.node.attrs.meta ?? '');
+	const show = (height: number, width: number | null) => {
+		root.style.height = `${height}px`;
+		root.style.width = width ? `${width}%` : '';
+		root.style.marginInline = width ? 'auto' : '';
+	};
+	show(blockHeight(metaNow(), usual), shownWidth(fenceOption(metaNow(), 'width')) || null);
+	stageBlock(root, {
+		stage: () => root.querySelector<HTMLElement>(':scope > .app-block-frame'),
+		live: () => true,
+		select: () => selectAround(root),
+		size: {
+			least: 100,
+			most: 1500,
+			show: ({ height, width }) => show(height ? height + barOf(root) : usual, width),
+			read: () => {
+				const meta = metaNow();
+				return { height: fenceOption(meta, 'height') ? blockHeight(meta, usual) - barOf(root) : null, width: shownWidth(fenceOption(meta, 'width')) || null };
+			},
+			write: ({ height, width }) => {
+				const at = blockAround(root);
+				if (!at?.view.editable) return;
+				const was = String(at.node.attrs.meta ?? '');
+				const meta = withFenceOption(withFenceOption(was, 'height', height ? String(height + barOf(root)) : ''), 'width', width ? `${width}%` : '');
+				if (meta === was) return;
+				written(at.node.textContent, meta);
+				at.view.dispatch(at.view.state.tr.setNodeAttribute(at.pos, 'meta', meta));
+			},
+		},
+	});
+}
+
 /** Whether a block of the article (```fence) holds `state`. */
 function holds(view: EditorView, fence: string, state: string): boolean {
 	let found = false;
@@ -63,6 +105,8 @@ export async function apply(ctx: Context): Promise<void> {
 	// Blocks changed by their own page (fence, options, state): their preview kept as it is, the frame not loaded again.
 	const changedByPage = new Set<string>();
 	const keyOf = (fence: string, meta: string, state: string) => `${fence}\n${meta}\n${state}`;
+
+	registerAppPage(ctx, (content, meta) => changedByPage.add(keyOf(APP_LANGUAGE, meta, content)), (content, meta) => changedByPage.delete(keyOf(APP_LANGUAGE, meta, content)));
 
 	type Listed = Awaited<ReturnType<Context['retainnote']['apps']['list']>>;
 	const register = (listed: Listed) => {
@@ -123,6 +167,7 @@ export async function apply(ctx: Context): Promise<void> {
 				ctx.blocks.register({
 					name: `app-block-${fence}`,
 					fence,
+					milkdown: [stageViews()],
 					codeBlock: {
 						languages: [description],
 						preview,
@@ -136,6 +181,7 @@ export async function apply(ctx: Context): Promise<void> {
 								const frame = ctx.retainnote.apps.frame(app.id, block.entry, Number(placeholder.dataset.height) || block.height, linkTo(() => holder));
 								placeholder.replaceWith(frame);
 								holder = frame;
+								stageApp(frame, block.height, (content, meta) => changedByPage.add(keyOf(fence, meta, content)));
 							}
 						};
 						const observer = new MutationObserver(draw);
@@ -176,4 +222,116 @@ export async function apply(ctx: Context): Promise<void> {
 		return;
 	}
 	register(listed);
+}
+
+/** How tall an app is put in, unless its app.json says; how tall at most, whatever it says. */
+const APP_HEIGHT = 480;
+const APP_TALLEST = 720;
+
+/**
+ * 小程序 in the slash menu: any of the author's apps in the page, whole, as its window shows it (```app, its folder's name
+ * the body). Empty, the block is the list of them to choose from.
+ */
+function registerAppPage(ctx: Context, written: (content: string, meta: string) => void, kept: (content: string, meta: string) => boolean): void {
+	const preview = (language: string, content: string): HTMLElement | null => {
+		if (language.toLowerCase() !== APP_LANGUAGE) return null;
+		// Neither empty nor an app's name: someone's own code, shown as code (the list would take its place).
+		if (content.trim() && !appShown(content)) return null;
+		const placeholder = document.createElement('figure');
+		placeholder.className = 'app-block-placeholder';
+		placeholder.dataset.appPage = appShown(content);
+		placeholder.style.minHeight = '120px';
+		return placeholder;
+	};
+	/** The apps to choose from, in the empty block's place. */
+	const chooser = (): HTMLElement => {
+		const root = document.createElement('div');
+		root.className = 'app-block app-block-choose';
+		const say = (text: string) => {
+			const note = document.createElement('p');
+			note.className = 'app-block-note';
+			note.textContent = text;
+			return note;
+		};
+		const fill = () => {
+			root.replaceChildren(say(t('正在读小程序…')));
+			void ctx.retainnote.apps.list().then(
+				(apps) => {
+					// One from someone else runs only in its own window, where what it may do is asked for.
+					const usable = apps.filter((app) => !app.problem && app.kind !== 'package');
+					if (!usable.length) return root.replaceChildren(say(t('还没有小程序：在左栏「小程序」里新建一个')));
+					const list = document.createElement('div');
+					list.className = 'app-block-list';
+					list.setAttribute('role', 'group');
+					list.setAttribute('aria-label', t('选一个小程序放进页面'));
+					for (const app of usable) {
+						const button = document.createElement('button');
+						button.type = 'button';
+						button.title = app.description ?? '';
+						const icon = document.createElement('span');
+						icon.setAttribute('aria-hidden', 'true');
+						icon.textContent = app.icon;
+						button.append(icon, app.name);
+						button.addEventListener('click', () => {
+							const at = blockAround(root);
+							if (!at?.view.editable) return;
+							const height = Math.min(APP_TALLEST, app.height ?? APP_HEIGHT);
+							const { state } = at.view;
+							const block = at.node.type.create({ ...at.node.attrs, meta: withFenceOption(String(at.node.attrs.meta ?? ''), 'height', String(height)) }, state.schema.text(app.id));
+							at.view.dispatch(state.tr.replaceWith(at.pos, at.pos + at.node.nodeSize, block));
+							at.view.focus();
+						});
+						list.append(button);
+					}
+					root.replaceChildren(say(t('选一个小程序放进页面')), list);
+				},
+				(error: unknown) => {
+					const again = document.createElement('button');
+					again.type = 'button';
+					again.textContent = t('再试一次');
+					again.addEventListener('click', fill);
+					root.replaceChildren(say(error instanceof Error ? error.message : t('读不到小程序')), again);
+				},
+			);
+		};
+		fill();
+		return root;
+	};
+	ctx.blocks.register({
+		name: 'app-page',
+		fence: APP_LANGUAGE,
+		milkdown: [stageViews()],
+		clipboard: { text: (node) => node.textContent.trim() || t('小程序') },
+		codeBlock: { preview, keep: (language, content, meta) => language.toLowerCase() === APP_LANGUAGE && kept(content, meta) },
+		observe(root) {
+			const draw = () => {
+				for (const placeholder of root.querySelectorAll<HTMLElement>('figure.app-block-placeholder[data-app-page]')) {
+					const id = placeholder.dataset.appPage;
+					const shown = id ? ctx.retainnote.apps.frame(id, '', APP_HEIGHT, null) : chooser();
+					placeholder.replaceWith(shown);
+					if (id) stageApp(shown, APP_HEIGHT, written);
+				}
+			};
+			const observer = new MutationObserver(draw);
+			observer.observe(root, { childList: true, subtree: true });
+			draw();
+			return () => observer.disconnect();
+		},
+		menu: {
+			key: 'app-page',
+			label: t('小程序'),
+			description: t('把一个小程序放进页面里用'),
+			hint: '```app',
+			icon: ICON,
+			keywords: ['app', 'mini', '小程序', '应用', 'xiaochengxu', 'xcx'], // i18n-ignore: matched against what is typed
+			insert(view: EditorView) {
+				const { state } = view;
+				const type = state.schema.nodes.code_block;
+				if (!type) return;
+				const { $from } = state.selection;
+				view.dispatch(state.tr.replaceWith($from.before(), $from.after(), type.create({ language: APP_LANGUAGE })).scrollIntoView());
+				view.focus();
+			},
+		},
+	} satisfies RetainNoteBlock);
 }

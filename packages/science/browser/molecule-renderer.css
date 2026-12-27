@@ -146,3 +146,6 @@ html[data-theme='dark'] .chem-warning { color: #fdb022; }
 	.chem-view-controls { align-items: flex-start; flex-direction: column; }
 	.chem-view-buttons { width: 100%; justify-content: flex-end; }
 }
+
+/* Made narrower than the text by its corners: as wide as it again where the page is narrow. */
+@media (max-width: 640px) { .chem-viewer.chem-3d { width: auto !important; } }

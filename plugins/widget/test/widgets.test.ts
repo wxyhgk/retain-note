@@ -1,3 +1,4 @@
+import { withFenceOption } from '@blog/markdown/widgets/fence-size.mjs';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -40,6 +41,11 @@ test('a widget fence becomes a sandboxed frame showing its page, with its title 
 	const srcdoc = /srcdoc="([^"]*)"/u.exec(html)?.[1] ?? '';
 	assert.match(srcdoc, /<script>document\.querySelector\(&#x22;#x&#x22;\)/u);
 	assert.ok(!html.replace(srcdoc, '').includes('<script'));
+});
+
+test('a widget dragged to its size is drawn that size on the blog, and does not grow', async () => {
+	const { html } = await render(WIDGET.replace('height=300', 'fixed-height=480 width=60%'));
+	assert.match(html, /^<figure class="note-widget" style="width: 60%"><iframe [^>]*style="height:480px" data-fills="" data-fixed="480"/u);
 });
 
 test('with other HTML in the article, the widget keeps its page and a hand-written frame gets none', async () => {
@@ -215,8 +221,13 @@ test('a frame is given the page’s light or dark from the start (its color-sche
 });
 
 test('fence options', () => {
-	assert.deepEqual(widgetOptions('title="势能 面" height=420'), { title: '势能 面', height: 420 });
-	assert.deepEqual(widgetOptions(''), { title: '', height: 240 });
+	assert.deepEqual(widgetOptions('title="势能 面" height=420'), { title: '势能 面', height: 420, fixedHeight: 0, width: 0 });
+	assert.deepEqual(widgetOptions(''), { title: '', height: 240, fixedHeight: 0, width: 0 });
+	assert.deepEqual(widgetOptions('fixed-height=480 width=60%'), { title: '', height: 240, fixedHeight: 480, width: 60 });
+	assert.equal(withFenceOption('title="势能 面" width=60%', 'fixed-height', '480'), 'title="势能 面" width=60% fixed-height=480');
+	assert.equal(withFenceOption('title="势能  面" width=60% height=300', 'width', '40%'), 'title="势能  面" width=40% height=300');
+	assert.equal(withFenceOption('width=60% title="a"', 'width', ''), 'title="a"');
+	assert.equal(withFenceOption('title="a"', 'width', ''), 'title="a"');
 	assert.equal(widgetOptions('height=99999').height, 2000);
 	assert.equal(widgetOptions('height=abc').height, 240);
 });

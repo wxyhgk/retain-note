@@ -13,6 +13,7 @@ import {
 	PAGE_DRAG_TYPE as DRAGGED_TYPE,
 	PAGES_DRAG_TYPE,
 	blockDropOn,
+	rowDropOn,
 	arriveNew,
 	NameInput,
 } from './PageTree.host';
@@ -272,9 +273,9 @@ const Row = memo(function Row({ article, deferActions, depth, state, actions, dr
 					setDrop(null);
 				}}
 				onDragOver={(event) => {
-					// Blocks of the open page dragged here (not a page of the list): into this page, the whole row marked.
+					// Blocks of the open page, or rows of a database, dragged here (not a page of the list): into this page, the whole row marked.
 					if (!drag) {
-						if (!blockDropOn(article.slug)) return;
+						if (!(rowDropOn(event.dataTransfer, article.slug) ?? blockDropOn(article.slug))) return;
 						event.preventDefault();
 						event.stopPropagation();
 						event.dataTransfer.dropEffect = 'move';
@@ -297,11 +298,11 @@ const Row = memo(function Row({ article, deferActions, depth, state, actions, dr
 				onDrop={(event) => {
 					setDrop(null);
 					if (!drag) {
-						const into = blockDropOn(article.slug);
+						const into = rowDropOn(event.dataTransfer, article.slug) ?? blockDropOn(article.slug);
 						if (!into) return;
 						event.preventDefault();
 						event.stopPropagation();
-						into();
+						void into();
 						return;
 					}
 					const zone = zoneAt(event);

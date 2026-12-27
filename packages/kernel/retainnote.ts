@@ -93,11 +93,12 @@ export type RetainNoteHost = {
 	apps: {
 		/**
 		 * A block of the article shown by the app `id`: its page `entry` in a frame `height` tall, given `retainnote` and the
-		 * block (`link`: its state and options, changed by the page, its picture kept for the blog).
+		 * block (`link`: its state and options, changed by the page, its picture kept for the blog); null: the app's own page,
+		 * put in the article whole, which has no state there.
 		 */
-		frame(id: string, entry: string, height: number, link: AppBlockLink): HTMLElement;
+		frame(id: string, entry: string, height: number, link: AppBlockLink | null): HTMLElement;
 		/** The apps there are, each with the blocks it gives the articles (its app.json's `blocks`), or what is wrong with it. */
-		list(): Promise<Array<{ id: string; name: string; icon: string; problem?: string; blocks: Array<{ fence: string; entry: string; height: number; title: string }> }>>;
+		list(): Promise<Array<{ id: string; name: string; icon: string; description?: string; height?: number; kind?: 'page' | 'project' | 'package'; problem?: string; blocks: Array<{ fence: string; entry: string; height: number; title: string }> }>>;
 	};
 	/** The plugins' API on the dev server (plugins/*\/server.mjs), as JSON; a failed request throws its error. */
 	api: {

@@ -58,7 +58,7 @@ export type Mentioned = { slug: string } | { file: string } | { drive: string } 
 export type QuickFindAsk = { round: number; host: QuickFindHost } & (
 	| { mode: 'find' }
 	| { mode: 'pick'; current?: string | null; done(picked: Picked | null): void }
-	| { mode: 'place'; excluded: Set<string>; placeholder: string; top?: boolean; done(parent: string | null): void }
+	| { mode: 'place'; excluded: Set<string>; placeholder: string; top?: boolean; databases?: boolean; done(parent: string | null): void }
 	| { mode: 'mention'; files: Array<{ path: string; size?: number }>; done(picked: Mentioned | null): void }
 );
 
@@ -222,7 +222,11 @@ export function QuickFindDialog({ ask, onClose }: { ask: QuickFindAsk; onClose()
 			// `top` false (blocks moved to a page: 移到…): no 最上层, which is no page.
 			const top: Row[] = query || ask.top === false ? [] : [{ key: 'p:', slug: '', title: t('最上层'), icon: '⇱', place: '', snippet: t('不放在任何页面下面') }];
 			const pages = filterArticles(host.articles(), query).filter((entry) => !ask.excluded.has(entry.slug));
-			return [...top, ...pages.map((entry) => ({ ...article(entry, query), key: `p:${entry.slug}`, place: entry.slug, snippet: pathOf(entry.slug) || undefined }))];
+			const isDatabase = (entry: ArticleSummary) => entry.type === 'database';
+			const where = (entry: ArticleSummary) => [isDatabase(entry) ? t('数据库') : '', pathOf(entry.slug)].filter(Boolean).join(' · ');
+			const row = (entry: ArticleSummary): Row => ({ ...article(entry, query), key: `p:${entry.slug}`, place: entry.slug, snippet: where(entry) || undefined });
+			if (ask.databases && !query) return [...pages.filter(isDatabase).map(row), ...top, ...pages.filter((entry) => !isDatabase(entry)).map(row)];
+			return [...top, ...pages.map(row)];
 		}
 		if (ask.mode === 'pick' && headingMark(query) >= 0) return headingRows(query);
 		const allArticles = host.articles();

@@ -1,13 +1,14 @@
 import { parseRetainNoteDocument } from '@blog/document/parse.ts';
 import { t } from '@blog/i18n/index.mjs';
 import { freeSlug } from '@blog/document/page-names.ts';
-import { addDatabaseRow, aiColumnStatus, articleFileUrl, cancelAiColumn, changeDatabaseColumns, fillAiColumn, createDatabase, databaseInfo, databaseRows, detachDatabase, duplicateArticle, getArticle, listTemplates, setArticleParent, setDatabaseConfig, setDatabaseTitle, setDatabaseValue, setDatabaseValues } from '../api/client';
+import { addDatabaseRow, aiColumnStatus, articleFileUrl, cancelAiColumn, changeDatabaseColumns, fillAiColumn, createDatabase, databaseInfo, databaseRows, detachDatabase, duplicateArticle, getArticle, listTemplates, setArticleParent, setDatabaseConfig, setDatabaseTitle, setDatabaseValue, setDatabaseValues, type PagePlace } from '../api/client';
 import { showToast } from '../common/toast';
 import { watchAiColumns } from '../common/disk-events';
 import { RetainNoteApiError } from '../api/http';
 import { openSettings } from '../shell/dialogs/ask';
 import { setDatabaseSpace } from '../editor/database/database-block';
 import { setDatabaseDrop } from '../editor/database/database-drop';
+import { setRowMove } from '../common/row-drag';
 import { within } from '../pages/tree/page-tree';
 import type { createPeekEditor } from './peek-editor';
 import type { RetainNote } from './retainnote';
@@ -16,7 +17,9 @@ import type { RetainNote } from './retainnote';
  * 数据库, wired to the RetainNote: pages dragged into one, and what its block asks (its rows, their values, its columns, a
  * database made or taken out of a page). `peekEditor`: where a row's text is being written (wiring/peek-editor.ts).
  */
-export function wireDatabases(retainnote: RetainNote, peekEditor: ReturnType<typeof createPeekEditor>, attachText: (text: string) => void, openInNewTab: (slug: string) => void, movePagesTo: (slugs: string[]) => Promise<void>): void {
+export function wireDatabases(retainnote: RetainNote, peekEditor: ReturnType<typeof createPeekEditor>, attachText: (text: string) => void, openInNewTab: (slug: string) => void, movePagesTo: (slugs: string[]) => Promise<void>, movePages: (slugs: string[], parent: string, place?: PagePlace) => Promise<void>): void {
+	/** The rows moved, one whose text is being written in the side peek saved first. */
+	const saved = (rows: string[], move: () => Promise<void>) => rows.reduce((then, row) => () => peekEditor.around(row, then), move)();
 	// 数据库: a database is a page (`type: database`), its rows the pages under it (server/articles/databases.mjs); its
 	// block in its own page is it, a block in another page shows it.
 	// Pages dragged into a database (a page's line, a page from the tree): rows of it, in order, where they were let go.
@@ -26,19 +29,19 @@ export function wireDatabases(retainnote: RetainNote, peekEditor: ReturnType<typ
 		const articles = retainnote.articleList.articles();
 		const taken = pages.filter((page) => !within(articles, database, page));
 		const moved = taken.filter((page) => !taken.some((other) => other !== page && within(articles, page, other)));
-		const failed: string[] = [];
-		let at = place;
-		for (const page of moved) {
-			try {
-				await setArticleParent(page, database, at);
-				at = { after: page };
-			} catch (error) {
-				failed.push(error instanceof Error ? error.message : t('未知错误'));
-			}
-		}
-		if (failed.length) showToast(t('没能放进数据库：{error}', { error: [...new Set(failed)].join('；') }), true);
-		void retainnote.articleList.load();
-		window.dispatchEvent(new CustomEvent('retainnote:database-rows', { detail: database }));
+		if (moved.length) await movePages(moved, database, place);
+	});
+	// Rows dragged out of a database: onto a page of the tree, among the lines of the page open.
+	setRowMove({
+		accepts(rows, parent) {
+			const articles = retainnote.articleList.articles();
+			return !rows.some((row) => within(articles, parent, row)) && articles.some((article) => rows.includes(article.slug) && article.parent !== parent);
+		},
+		move: (rows, parent, place) => saved(rows, () => movePages(rows, parent, place)),
+		page() {
+			const article = retainnote.session.current.article;
+			return article && article.properties?.type !== 'database' ? article.slug : null;
+		},
 	});
 
 	setDatabaseSpace({
@@ -77,7 +80,8 @@ export function wireDatabases(retainnote: RetainNote, peekEditor: ReturnType<typ
 				await setArticleParent(to, slug, { after: row });
 				void retainnote.articleList.load();
 			},
-			relocateRow: (row) => movePagesTo([row]),
+			relocateRows: (rows) => saved(rows, () => movePagesTo(rows)),
+			takeRows: (rows, place) => saved(rows, () => movePages(rows, slug, place)),
 			async moveRow(row, place) {
 				await setArticleParent(row, slug, place);
 				void retainnote.articleList.load();

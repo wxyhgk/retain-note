@@ -424,29 +424,58 @@ export function createPages(retainnote: RetainNote, askNote: (selected: boolean)
 		return done;
 	}
 
-	async function movePagesNow(moved: string[], parent: string, place: PagePlace): Promise<void> {
+	/**
+	 * `undo`: a move taken back, each page to the one it was under (`from`), just where it was there. A move says where
+	 * they went, with 撤销; put elsewhere among the same pages, nothing is said (it is seen).
+	 */
+	async function movePagesNow(moved: string[], parent: string, place: PagePlace, undo?: Map<string, string>): Promise<void> {
 		// The pages they leave and the one they go under get a page block taken out or put in (as Notion has it): the open
 		// one among them, saved first, is read again after, quietly, not reviewed as a change made by someone else.
-		const left = moved.map((slug) => articleList.articles().find((article) => article.slug === slug)?.parent ?? '');
+		const was = new Map(moved.map((slug) => [slug, articleList.articles().find((article) => article.slug === slug)?.parent ?? '']));
+		const to = (slug: string) => undo?.get(slug) ?? parent;
+		const touched = new Set([...was.values(), ...moved.map(to)]);
 		const open = session.slug ?? '';
-		const changesOpen = Boolean(open) && [parent, ...left].includes(open);
-		if ((moved.includes(open) || changesOpen) && !(await session.flush())) return;
+		const changesOpen = Boolean(open) && touched.has(open);
+		if ((moved.includes(open) || changesOpen) && !(await session.flush())) {
+			showToast(t('这一页还没能保存，先没有移动'), true);
+			return;
+		}
 		let previous: string | null = null;
-		try {
-			await trackWrite(async () => {
-				for (const slug of moved) {
-					const here: PagePlace = previous ? { after: previous } : place;
-					await setArticleParent(slug, parent, here);
+		const done: string[] = [];
+		const failed: string[] = [];
+		const without = new Set<string>();
+		await trackWrite(async () => {
+			for (const slug of moved) {
+				const here: PagePlace = previous ? { after: previous } : place;
+				try {
+					const made = await setArticleParent(slug, to(slug), undo ? { back: true } : here);
+					for (const name of made.without ?? []) without.add(name);
+					done.push(slug);
 					// The next one after this, where it is (with no place given, each goes after those there).
 					if (previous || place.before || place.after) previous = slug;
+				} catch (error) {
+					failed.push(error instanceof Error ? error.message : t('没能移动这个页面'));
 				}
-				if (changesOpen && session.slug === open) await session.reload();
-			});
-		} catch (error) {
-			showToast(error instanceof Error ? error.message : t('没能移动这个页面'), true);
-		}
+			}
+			if (changesOpen && session.slug === open) await session.reload();
+		});
 		await articleList.load();
-		if (moved.length > 1) showToast(t('已移动 {count} 个页面', { count: moved.length }));
+		// The databases shown that they left or went into: their rows, and their choices, read again.
+		for (const page of touched) if (articleList.articles().some((article) => article.slug === page && article.type === 'database')) window.dispatchEvent(new CustomEvent('retainnote:database-rows', { detail: page }));
+		const gone = done.filter((slug) => was.get(slug) !== to(slug));
+		const why = [...new Set(failed)].join('；');
+		const take = { label: t('撤销'), run: () => void takeBack(gone, was) };
+		if (failed.length) showToast(gone.length ? t('移动了 {count} 个，其余没能移动：{error}', { count: gone.length, error: why }) : why, { error: true, ...(gone.length && !undo ? { action: take } : {}) });
+		else if (undo) showToast(t('已放回原处'));
+		else if (gone.length) {
+			const title = articleList.articles().find((article) => article.slug === parent)?.title || t('无标题');
+			const said = !parent ? t('已移到最上层') : gone.length > 1 ? t('已把 {count} 个页面移到《{title}》', { count: gone.length, title }) : t('已移到《{title}》', { title });
+			showToast(without.size ? t('{said}。那里没有「{columns}」列，值还留在页面里', { said, columns: [...without].join('、') }) : said, { action: take });
+		} else if (done.length > 1) showToast(t('已移动 {count} 个页面', { count: done.length }));
+	}
+	/** A move taken back, the last first (each page's block then where it was among the others'). */
+	function takeBack(moved: string[], was: Map<string, string>): void {
+		moving = moving.then(() => movePagesNow([...moved].reverse(), '', {}, was)).catch(() => {});
 	}
 
 	/**

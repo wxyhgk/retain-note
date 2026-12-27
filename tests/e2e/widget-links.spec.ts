@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 
 import { expect, test, type FrameLocator, type Locator, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, openRetainNote, resetFixture } from './retainnote.ts';
+import { appendToFixture, editor, openRetainNote, resetFixture, workIn } from './retainnote.ts';
 
 // A widget's page is a srcdoc: `#`, `?x=1`, `sub.html` are read against the page around it, the RetainNote, which then
 // loaded in the frame. Its links and forms never take the frame anywhere now: a place in it is scrolled to, a web page
@@ -77,6 +77,7 @@ test('in an article: a widget’s links and form never take its frame anywhere',
 	const frame = editor(page).locator('iframe.note-widget-frame').last();
 	await frame.scrollIntoViewIfNeeded();
 	await expect(frame).toHaveAttribute('sandbox', 'allow-scripts allow-forms');
+	await workIn(editor(page).locator('figure.note-widget').last());
 	await staysOnItsPage(page, frame, page.frameLocator('#crepe-editor iframe.note-widget-frame >> nth=-1'));
 });
 

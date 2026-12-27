@@ -4,6 +4,8 @@ import { ArrowDown, ArrowLeftToLine, ArrowRightToLine, ArrowUp, ArrowUpRight, Ch
 import { t } from '@blog/i18n/index.mjs';
 import {
 	cn,
+	carriedRows,
+	ROW_DRAG,
 	boardLists,
 	calcKinds,
 	calcName,
@@ -42,7 +44,6 @@ import {
 import type { Database, Spot } from './DatabaseView';
 
 /** What a row or a column being dragged carries (its folder name, its name). */
-export const ROW_DRAG = 'text/x-retainnote-row';
 const COLUMN_DRAG = 'text/x-retainnote-column';
 const ADD_WIDTH = 44;
 /** A column's width until dragged; the least it is dragged to (a box's, or with ⌥, or one narrower already: NARROWEST). */
@@ -107,7 +108,9 @@ export function DatabaseTable({ database, rows }: { database: Database; rows: Ro
 		setDrop(null);
 		if (!slug) return;
 		event.preventDefault();
-		void database.moveRow(slug, after ? { after: row.slug } : { before: row.slug });
+		const place = after ? { after: row.slug } : { before: row.slug };
+		if (database.foreign(event)) void database.takeRows(carriedRows(event.dataTransfer), place);
+		else void database.moveRow(slug, place);
 	};
 
 	/** A row of the table: its title (box and ⋮⋮ in the margin), its cells. */
@@ -657,8 +660,7 @@ function RowHandle({ row, rows, like, database, dragging }: { row: Row; rows: Ro
 						aria-label={t('拖动，或点开菜单')}
 						data-database-row-handle
 						onDragStart={(event) => {
-							event.dataTransfer.setData(ROW_DRAG, row.slug);
-							event.dataTransfer.effectAllowed = 'move';
+							database.dragRow(event, row, rows);
 							const line = event.currentTarget.closest('.db-tr') as HTMLElement | null;
 							if (line) event.dataTransfer.setDragImage(line, 24, 16);
 							dragging(true);

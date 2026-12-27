@@ -66,12 +66,6 @@ export function articleRoutes(api, { site, blogRoot, articles, migrated, history
 		return articles.exclusive(trashedSlug(trashed), () => manager.restoreArticle(trashed));
 	});
 
-	// Under another page, or at the top (`parent` empty): the tree of pages.
-	api.post('/articles/:slug/parent', async ({ params, json }) => {
-		const { parent, before, after } = await json();
-		const text = (value) => (typeof value === 'string' ? value : '');
-		return articles.setParent(params.slug, text(parent), { before: text(before), after: text(after) });
-	});
 	// 并入上级页面: its text into the page it is under (whose text as it was goes into that page's history), then itself to the trash.
 	api.post('/articles/:slug/merge', async ({ params: { slug } }) => {
 		const merged = await articles.merge(slug, { site, before: (parent, source) => history.keep(parent, source, 'before-change') });

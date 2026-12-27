@@ -37,6 +37,7 @@
  */
 
 import { articlePath } from '@blog/markdown/articles/article-references.mjs';
+import { fenceOption, shownHeight, shownWidth } from '@blog/markdown/widgets/fence-size.mjs';
 import { PUBLISHED_FOLDERS } from '@blog/markdown/articles/rules.mjs';
 
 export const WIDGET_LANGUAGE = 'widget';
@@ -50,9 +51,13 @@ export const WIDGET_SANDBOX = 'allow-scripts allow-forms';
 /** How tall a widget is drawn before it says how tall it is (and without scripts). */
 export const DEFAULT_WIDGET_HEIGHT = 240;
 
-/** `title="…"` and `height=…` from the fence. */
+/**
+ * `title="…"` and `height=…` from the fence (as tall as it is drawn till it says how tall it is); and the size its edges
+ * were dragged to: `fixed-height=480` (that tall whatever it holds, which scrolls in it; 0: as tall as what it holds) and
+ * `width=60%` of the text's (0: all of it).
+ */
 export function widgetOptions(meta) {
-	const options = { title: '', height: DEFAULT_WIDGET_HEIGHT };
+	const options = { title: '', height: DEFAULT_WIDGET_HEIGHT, fixedHeight: shownHeight(fenceOption(meta, 'fixed-height')), width: shownWidth(fenceOption(meta, 'width')) };
 	for (const match of String(meta ?? '').matchAll(/([\w-]+)=(?:"([^"]*)"|'([^']*)'|(\S+))/g)) {
 		const key = match[1].toLowerCase();
 		const value = match[2] ?? match[3] ?? match[4];

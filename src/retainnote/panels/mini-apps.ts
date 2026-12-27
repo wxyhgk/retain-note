@@ -39,15 +39,15 @@ const MESSAGE = 'retainnote-app';
  * options (its info string), changed by the page, and its picture kept for the blog.
  */
 /** A block of an article shown by an app's page, in a frame of its own. */
-type BlockFrame = { app: MiniApp; root: HTMLElement; frame: HTMLIFrameElement; port: MessagePort | null; link: AppBlockLink; errors: string[] };
+type BlockFrame = { app: MiniApp; root: HTMLElement; frame: HTMLIFrameElement; port: MessagePort | null; link: AppBlockLink | null; errors: string[] };
 
-let makeBlockFrame: ((id: string, entry: string, height: number, link: AppBlockLink) => HTMLElement) | null = null;
+let makeBlockFrame: ((id: string, entry: string, height: number, link: AppBlockLink | null) => HTMLElement) | null = null;
 
 /**
  * A block of an article shown by the app `id` (apps/<id>/): its page `entry`, `height` tall, with `retainnote` and the block
  * (`link`). A project app not running yet is started when asked to, not by itself (an article shown starts nothing).
  */
-export function appBlockFrame(id: string, entry: string, height: number, link: AppBlockLink): HTMLElement {
+export function appBlockFrame(id: string, entry: string, height: number, link: AppBlockLink | null): HTMLElement {
 	if (makeBlockFrame) return makeBlockFrame(id, entry, height, link);
 	const waiting = document.createElement('div');
 	waiting.className = 'app-block';
@@ -700,9 +700,16 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 			note.textContent = text;
 			return note;
 		};
+		/** What it shows in place of the app's page (not running yet, gone); the layer over it stays. */
+		const fill = (...shown: HTMLElement[]) => {
+			for (const child of [...root.children]) if (!child.classList.contains('block-stage')) child.remove();
+			root.prepend(...shown);
+		};
 		void listMiniApps().then(async (apps) => {
 			const app = apps.find((candidate) => candidate.id === id);
-			if (!app || app.problem) return root.replaceChildren(say(app?.problem ?? t('没有小程序「{id}」', { id })));
+			if (!app || app.problem) return fill(say(app?.problem ?? t('没有小程序「{id}」', { id })));
+			// One from someone else runs only in its own window (package-frame.ts), where what it may do is asked for.
+			if (app.kind === 'package') return fill(say(t('「{name}」是第三方包，只能在小程序窗口里打开', { name: app.name })));
 			const display = () => {
 				const frame = document.createElement('iframe');
 				frame.className = 'app-block-frame';
@@ -713,11 +720,15 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 				bar.className = 'app-block-bar';
 				const by = document.createElement('span');
 				by.className = 'app-block-by';
-				by.textContent = t('由小程序「{name}」画', { name: app.name });
+				by.textContent = link ? t('由小程序「{name}」画', { name: app.name }) : app.name;
 				const errors = document.createElement('button');
 				errors.type = 'button';
 				errors.className = 'app-block-errors';
 				errors.hidden = true;
+				const large = document.createElement('button');
+				large.type = 'button';
+				large.textContent = t('全屏');
+				large.addEventListener('click', () => void (document.fullscreenElement === root ? document.exitFullscreen() : root.requestFullscreen()).catch(() => {}));
 				const windowed = document.createElement('button');
 				windowed.type = 'button';
 				windowed.textContent = '↗';
@@ -727,13 +738,13 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 				mend.type = 'button';
 				mend.textContent = 'AI';
 				mend.title = t('让 AI 改「{name}」', { name: app.name });
-				bar.append(by, errors, windowed, mend);
+				bar.append(by, errors, large, windowed, mend);
 				const shown: BlockFrame = { app, root, frame, port: null, link, errors: [] };
 				mend.addEventListener('click', () => askToChange(app, shown.errors));
 				errors.addEventListener('click', () => askToChange(app, shown.errors));
 				blockFrames.add(shown);
 				frame.src = `${home(app)}${entry}`;
-				root.replaceChildren(frame, bar);
+				fill(bar, frame);
 			};
 			if (app.kind !== 'project' || (await appServer(app.id, 'status')).state === 'running') return display();
 			const start = document.createElement('button');
@@ -744,12 +755,12 @@ export function createMiniApps(page: HTMLElement, layer: HTMLElement, host: Mini
 				start.textContent = t('启动中…');
 				const status = await appServer(app.id, 'start').catch((error: unknown) => ({ state: 'failed', error: error instanceof Error ? error.message : String(error) }) as const);
 				if (status.state === 'running') display();
-				else root.replaceChildren(say(status.error ?? t('没能启动')), start);
+				else fill(say(status.error ?? t('没能启动')), start);
 				start.disabled = false;
 				start.textContent = t('再试一次');
 			});
-			root.replaceChildren(say(t('这一块由小程序「{name}」画：它还没有启动', { name: app.name })), start);
-		});
+			fill(say(t('这一块由小程序「{name}」画：它还没有启动', { name: app.name })), start);
+		}).catch((error: unknown) => fill(say(error instanceof Error ? error.message : t('读不到小程序'))));
 		return root;
 	};
 

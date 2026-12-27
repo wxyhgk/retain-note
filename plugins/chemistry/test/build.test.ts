@@ -25,3 +25,8 @@ test('chemistry fences are the plugin’s: left as code for the page to draw, no
 	// A structure file of the article stays the block that names it (the page reads it); not a code file's figure.
 	assert.match(await render('```xyz\n@file ./assets/water.xyz\n```\n', blocks), /<pre><code class="language-xyz">@file .\/assets\/water.xyz/u);
 });
+
+test('a block dragged to its size tells the page, whose policy keeps it', async () => {
+	const blocks = await buildBlocks(chemistry);
+	assert.match(await render('```xyz height=360 width=60%\n@file ./assets/water.xyz\n```\n', blocks), /<code class="language-xyz" data-stage-height="360" data-stage-width="60">/u);
+});

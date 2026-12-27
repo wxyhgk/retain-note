@@ -53,7 +53,8 @@ export function widgetFigure(node, file) {
 		const target = locate(path);
 		return target ? readFileSync(target, 'utf8') : null;
 	};
-	const { title, height } = widgetOptions(node.meta);
+	const { title, height, fixedHeight, width } = widgetOptions(node.meta);
+	const properties = { className: ['note-widget'], ...(width ? { style: `width: ${width}%` } : {}) };
 	const place = { place: node.position, source: name };
 	const named = widgetFile(node.value);
 	let source = node.value;
@@ -78,8 +79,8 @@ export function widgetFigure(node, file) {
 	const caption = title ? [{ type: 'element', tagName: 'figcaption', properties: {}, children: [{ type: 'text', value: title }] }] : [];
 	if (widgetIsStatic(source)) {
 		// Nothing in it runs: in the page, in a shadow root written in it (its words the article's; widget-host.ts keeps its links in it).
-		const view = { type: 'element', tagName: 'div', properties: { className: ['note-widget-static'], role: 'group', ariaLabel: title || '交互模块', dataWidgetStatic: staticWidgetShadow(source) }, children: [] }; // i18n-ignore: the blog's page
-		return { type: 'widget', data: { hName: 'figure', hProperties: { className: ['note-widget'] }, hChildren: [view, ...caption] } };
+		const view = { type: 'element', tagName: 'div', properties: { className: ['note-widget-static'], role: 'group', ariaLabel: title || '交互模块', ...(fixedHeight ? { style: `height:${fixedHeight}px;overflow:auto` } : {}), dataWidgetStatic: staticWidgetShadow(source) }, children: [] }; // i18n-ignore: the blog's page
+		return { type: 'widget', data: { hName: 'figure', hProperties: properties, hChildren: [view, ...caption] } };
 	}
 	const frame = {
 		type: 'element',
@@ -89,13 +90,15 @@ export function widgetFigure(node, file) {
 			sandbox: WIDGET_SANDBOX,
 			loading: 'lazy',
 			title: title || '交互模块', // i18n-ignore: the blog's page
-			style: `height:${height || DEFAULT_WIDGET_HEIGHT}px`,
+			style: `height:${fixedHeight || height || DEFAULT_WIDGET_HEIGHT}px`,
+			// That tall whatever it holds (widget-host.ts: it scrolls, and does not grow).
+			...(fixedHeight ? { dataFills: '', dataFixed: String(fixedHeight) } : {}),
 			// Light until the page tells it the theme (widget-host.ts), with the colors it has then.
 			dataWidget: widgetDocument(source, siteColors('light')),
 		},
 		children: [],
 	};
-	return { type: 'widget', data: { hName: 'figure', hProperties: { className: ['note-widget'] }, hChildren: [frame, ...caption] } };
+	return { type: 'widget', data: { hName: 'figure', hProperties: properties, hChildren: [frame, ...caption] } };
 }
 
 /**

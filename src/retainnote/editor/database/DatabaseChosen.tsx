@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Copy, PencilLine, Square, SquareCheck, Trash2, X } from '@blog/icons/index.ts';
+import { Check, Copy, FolderInput, PencilLine, Square, SquareCheck, Trash2, X } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
@@ -49,6 +49,10 @@ export function ChosenBar({ database, rows }: { database: Database; rows: Row[] 
 				<button type="button" className="db-chosen-button" onClick={copy} data-database-chosen-copy>
 					<Copy aria-hidden />
 					{t('复制')}
+				</button>
+				<button type="button" className="db-chosen-button" onClick={() => void database.relocateRows(chosen.map((row) => row.slug))} data-database-chosen-move>
+					<FolderInput aria-hidden />
+					{t('移到…')}
 				</button>
 				<button type="button" className="db-chosen-button is-danger" aria-label={t('删除')} title={t('删除')} onClick={() => void database.removeChosen()} data-database-chosen-delete>
 					<Trash2 aria-hidden />

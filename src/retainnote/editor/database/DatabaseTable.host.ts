@@ -5,3 +5,4 @@ export { CellField, DatePicker, DateText, MenuHead, MenuLine, MenuRow, OptionMen
 export { RowMenu, useRowMenu } from './database-row-menu';
 export { AiCell, AiColumnSettings } from './database-ai';
 export { cellsOf, copiedText, pastedValue, tableText } from '@blog/database/clipboard.ts';
+export { carriedRows, ROW_DRAG } from '../../common/row-drag';

@@ -4,6 +4,7 @@ import { Check, ChevronDown, Copy, Maximize2, Plus, Search, Settings2, Sparkles,
 import { t } from '@blog/i18n/index.mjs';
 import type { AiCellEvent, AiColumnStatus, DatabaseColumnsChange } from '@retainnote/api/client';
 import { cn } from '@retainnote/lib/utils';
+import { carriedRows, carryRows } from '../../common/row-drag';
 import {
 	DropdownMenu,
 	DropdownMenuCheckboxItem,
@@ -71,8 +72,10 @@ export type DatabaseHost = {
 	removeRow(row: string): Promise<void>;
 	/** 复制一份: a copy of a row's page (its values, text and files), a row just after it. */
 	duplicateRow(row: string): Promise<void>;
-	/** 移到…: where a row's page goes, asked, and put there. */
-	relocateRow(row: string): Promise<void>;
+	/** 移到…: where rows' pages go (another database, a page), asked, and put there. */
+	relocateRows(rows: string[]): Promise<void>;
+	/** Rows of another database put in this one. */
+	takeRows(rows: string[], place: { before?: string; after?: string }): Promise<void>;
 	/** Several rows' pages to the trash (asked once). */
 	removeRows(rows: string[]): Promise<void>;
 	/** A row put just before or after another (its page among those under the database). */
@@ -193,6 +196,11 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 		host.rows().then(
 			(next) => {
 				setRows(next);
+				// (One moved away or deleted meanwhile is no longer chosen.)
+				setChosenRows((before) => {
+					const kept = [...before].filter((slug) => next.some((row) => row.slug === slug));
+					return kept.length === before.size ? before : new Set(kept);
+				});
 				setProblem('');
 			},
 			(error: unknown) => setProblem(said(error)),
@@ -406,15 +414,37 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 			await host.duplicateRow(row.slug).catch((error: unknown) => host.toast(said(error), true));
 			await load();
 		},
-		/** 移到…: the row's page put under another (out of the database). */
-		async relocateRow(row: Row): Promise<void> {
-			await host.relocateRow(row.slug).catch((error: unknown) => host.toast(said(error), true));
+		/** 移到…: rows' pages put in another database, or under another page. */
+		async relocateRows(slugs: string[]): Promise<void> {
+			await host.relocateRows(slugs).catch((error: unknown) => host.toast(said(error), true));
+			await load();
+		},
+		/** A row dragged, with the others chosen when it is one of them (they go with it out of the database). */
+		dragRow(event: DragEvent, row: Row, shown: Row[] = []): void {
+			const chosen = chosenRows.has(row.slug) ? shown.filter((each) => chosenRows.has(each.slug)).map((each) => each.slug) : [];
+			carryRows(event.dataTransfer, row.slug, chosen.length ? chosen : [row.slug]);
+		},
+		/** Whether what is dragged is rows of another database (these would become rows of this one). */
+		foreign: (event: DragEvent): boolean => {
+			const carried = carriedRows(event.dataTransfer);
+			return carried.length > 0 && rows !== null && !rows.some((row) => carried.includes(row.slug));
+		},
+		/** Rows of another database put in this one, where they were let go (`set`: the choice of the list they were dropped in). */
+		async takeRows(slugs: string[], place: { before?: string; after?: string } = {}, set?: { column: Column; value: unknown }): Promise<void> {
+			if (!slugs.length) return;
+			try {
+				await host.takeRows(slugs, now.current.sorts.length ? {} : place);
+				if (set) for (const slug of slugs) await host.setValue(slug, set.column, set.value);
+			} catch (error) {
+				host.toast(said(error), true);
+			}
 			await load();
 		},
 		/** A row dragged before or after another: there among the pages (the tree's order, and the rows'). */
 		async moveRow(slug: string, place: { before?: string; after?: string }): Promise<void> {
 			const target = place.before ?? place.after;
 			if (!target || target === slug) return;
+			if (rows && !rows.some((row) => row.slug === slug)) return;
 			if (now.current.sorts.length) {
 				host.toast(t('排着序时不能拖着换位置：先去掉排序'));
 				return;
@@ -719,6 +749,8 @@ export function DatabaseView({
 	const database = useDatabase(config, change, host);
 	const [search, setSearch] = useState<string | null>(null);
 	const { rows, problem } = database;
+	/** Rows of another database held over this one. */
+	const [taking, setTaking] = useState(false);
 	const visible = rows ? visibleRows(rows, config, search ?? '') : [];
 	const picked = config.view === 'table' && database.chosenRows.size > 0;
 	const askLabel = picked ? t('用勾选的可见行问 AI') : t('用当前视图问 AI');
@@ -729,7 +761,25 @@ export function DatabaseView({
 		host.askAi?.(text);
 	};
 	return (
-		<div className="db">
+		<div
+			className={cn('db', taking && 'is-row-drop')}
+			onDragOver={(event) => {
+				if (!database.foreign(event)) return;
+				event.preventDefault();
+				// (Not the editor's: no line of its where a block would go.)
+				event.stopPropagation();
+				event.dataTransfer.dropEffect = 'move';
+				if (!taking) setTaking(true);
+			}}
+			onDragLeave={(event) => !event.currentTarget.contains(event.relatedTarget as Node) && setTaking(false)}
+			onDrop={(event) => {
+				setTaking(false);
+				// Let go of on no row: at the end (on a row, taken by it).
+				if (event.defaultPrevented || !database.foreign(event)) return;
+				event.preventDefault();
+				void database.takeRows(carriedRows(event.dataTransfer));
+			}}
+		>
 			{heading && <Heading heading={heading} />}
 			<div className="db-bar">
 				<ViewTabs config={config} change={change} store={store} choose={choose} settings={() => database.setSettingsOpen(true)} />

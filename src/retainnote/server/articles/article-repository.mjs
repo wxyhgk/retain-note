@@ -25,6 +25,8 @@ const titleOrder = new Intl.Collator('zh-CN', { numeric: true });
 const READ_BATCH = 32;
 /** How many times a page is worked out again when a program that knows no lock (an editor, git) writes it meanwhile. */
 const WRITE_TRIES = 3;
+/** How many pages' last moves can be taken back. */
+const MOVES_KEPT = 200;
 
 /** What the editor must have read for a change to apply: the article's text and its saved views. */
 function bundleRevision(source, viewsSource) {
@@ -67,6 +69,11 @@ export class ArticleRepository {
 	/** Per article, the page it is under as last seen (`followParents`); null till first looked at. */
 	#parents = null;
 	#parentsLoading = null;
+	/**
+	 * Per page, its last move (`setParent`), for taking it back just as it was: where from and to, the order it had, the
+	 * text of the page it left with its page block and without it, whether the one it went under was given one.
+	 */
+	#moves = new Map();
 	/**
 	 * When each article's `index.md` had last changed as the parent index last read it: before a database's rows are
 	 * listed (`children`), the pages changed since — by the RetainNote itself, or by something else while the watcher
@@ -443,8 +450,9 @@ export class ArticleRepository {
 	 * With `before` or `after` (a page under the same one), just there among
 	 * them: those pages are numbered again (`order:` 10, 20, …) in the order
 	 * they then have (put before the first or after the last, only it is). Without, after the pages given an order there, if any.
+	 * `drawn`: its page block was put there already (a row dropped among the page's lines). `back`: its last move taken back (撤销): the order it had, its page block where it was, if that page is still as it was left.
 	 */
-	async setParent(slug, parent, { before = '', after = '' } = {}) {
+	async setParent(slug, parent, { before = '', after = '', back = false, drawn = false } = {}) {
 		assertArticleSlug(slug);
 		if (parent) assertArticleSlug(parent);
 		// The pages around it numbered again, each in its own queue once this one's is done.
@@ -462,7 +470,12 @@ export class ArticleRepository {
 			if ((before || after) && (!next || next.parent !== parent || next.slug === slug)) throw new ArticleValidationError(t('要放在旁边的页面不在那里'));
 			const siblings = pages.filter((page) => page.parent === parent && page.slug !== slug).sort(comparePages);
 			const moved = bySlug.get(slug);
-			const was = { from: moved.parent ?? '', title: moved.title || slug };
+			const was = { from: moved.parent ?? '', title: moved.title || slug, order: moved.order };
+			const last = back ? this.#moves.get(slug) : null;
+			if (last && last.from === parent && last.to === was.from) {
+				await this.#writeFields(slug, { parent, order: typeof last.order === 'number' ? last.order : null });
+				return { ...was, renumbered: [], last };
+			}
 			// Under another page now: no longer a row of a database of the one it left.
 			const left = (moved.parent ?? '') !== parent && moved.database ? { database: null } : {};
 			if (next) {
@@ -482,8 +495,8 @@ export class ArticleRepository {
 				return { ...was, renumbered };
 			}
 			const ordered = siblings.filter((page) => typeof page.order === 'number');
-			const last = ordered.length ? Math.max(...ordered.map((page) => page.order)) : null;
-			await this.#writeFields(slug, { parent, order: last === null ? null : last + 10, ...left });
+			const lastOrder = ordered.length ? Math.max(...ordered.map((page) => page.order)) : null;
+			await this.#writeFields(slug, { parent, order: lastOrder !== null ? lastOrder + 10 : !siblings.length && bySlug.get(parent)?.type === 'database' ? 10 : null, ...left });
 			return { ...was, renumbered: [] };
 		});
 		for (const [page, order] of others.renumbered) await this.#rewrite(page, (source) => withFields(source, { order }));
@@ -491,8 +504,21 @@ export class ArticleRepository {
 		// As Notion has it: a page moved under another is a page block at the end of it, and no longer one in the page
 		// it left (only a line that is just a link to it; a link in a sentence stays).
 		if (others.from !== parent) {
-			if (others.from) await this.#rewrite(others.from, (source) => withoutPageBlock(source, slug));
-			if (parent) await this.#rewrite(parent, (source) => withPageBlock(source, slug, others.title));
+			const { last } = others;
+			const move = { from: others.from, to: parent, order: others.order, left: null, given: false };
+			// (Taken back: one it had there before is let be.)
+			if (others.from && (!last || last.given)) {
+				await this.#rewrite(others.from, (source) => {
+					const without = withoutPageBlock(source, slug);
+					move.left = without === source ? null : { source, without };
+					return without;
+				});
+			}
+			if (last?.left) await this.#rewrite(parent, (source) => (source === last.left.without ? last.left.source : withPageBlock(source, slug, others.title)));
+			else if (parent && !last) move.given = (await this.#rewrite(parent, (source) => withPageBlock(source, slug, others.title))) || drawn;
+			this.#moves.delete(slug);
+			if (!last) this.#moves.set(slug, move);
+			if (this.#moves.size > MOVES_KEPT) this.#moves.delete(this.#moves.keys().next().value);
 		}
 		return { slug, parent };
 	}

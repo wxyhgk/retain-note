@@ -5,8 +5,8 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { VFile } from 'vfile';
 
-import { blockHeight, picturePath, stateHash } from '../app-blocks.mjs';
-import { appBlocks, blockPicture } from '../build.mjs';
+import { appShown, blockHeight, picturePath, stateHash } from '../app-blocks.mjs';
+import { appBlocks, appPage, blockPicture } from '../build.mjs';
 
 test('a block’s picture is named by what it holds: the same state the same, another another', () => {
 	assert.equal(stateHash('{"n":1}\n'), stateHash('{"n":1}'));
@@ -39,4 +39,19 @@ test('the blocks the apps give, read from their app.json; on the blog each is it
 	assert.deepEqual(blockPicture(blocks[0], { type: 'code', lang: 'molblock', value: '{"smiles":"C"}' }, file), { type: 'html', value: '' });
 	assert.equal(file.messages.length, 1);
 	assert.equal(file.messages[0].ruleId, 'app-block-picture');
+});
+
+test('```app: an app’s name is that app, said on the blog; empty is none yet; any other text is code, left as it is', () => {
+	assert.equal(appShown('energy-units\n'), 'energy-units');
+	assert.equal(appShown(''), '');
+	assert.equal(appShown('<iframe src="x"></iframe>'), '');
+	assert.equal(appShown('run\nstop'), '');
+
+	const file = new VFile();
+	assert.equal(appPage({ type: 'code', lang: 'app', value: 'no-such-app' }, file).type, 'paragraph');
+	assert.equal(file.messages[0].ruleId, 'app-block-page');
+	assert.deepEqual(appPage({ type: 'code', lang: 'app', value: '' }, file), { type: 'html', value: '' });
+	const code = { type: 'code', lang: 'app', value: 'run\nstop' };
+	assert.equal(appPage(code, file), code);
+	assert.equal(file.messages.length, 1);
 });

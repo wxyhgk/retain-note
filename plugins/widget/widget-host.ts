@@ -1,3 +1,4 @@
+import { STAGE_LEAVE } from '@blog/markdown/widgets/fence-size.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { WIDGET_ASK, WIDGET_START, WIDGET_STATE, type WidgetAsk, type WidgetStart, type WidgetTold } from '@blog/kernel/widget-events.ts';
 import { WIDGET_MESSAGE, WIDGET_SANDBOX, publicArticlePath, staticWidgetShadow, widgetDocument, widgetIsStatic, widgetLinkAction, widgetOptions } from '@blog/markdown/widgets/widgets.mjs';
@@ -240,6 +241,7 @@ function present(view: HTMLElement, text: string, given: WidgetStart): HTMLEleme
 		if (figure) speaksFor.set(shown, figure);
 		view.replaceWith(shown);
 	}
+	if (shown !== view && shown.dataset.fixed) fixHeight(shown);
 	if (still) drawStatic(shown, text);
 	else show(shown as HTMLIFrameElement, widgetDocument(text, colors(shown), { ...given, theme: theme() }));
 	return shown;
@@ -321,7 +323,8 @@ function fitWidget(frame: HTMLIFrameElement): void {
 	if ('fills' in frame.dataset) {
 		widgetScaled.delete(frame);
 		frame.style.width = '';
-		frame.style.height = '';
+		// Dragged to a height of its own; shown large, as tall as its window.
+		frame.style.height = frame.dataset.fixed ? `${frame.dataset.fixed}px` : '';
 		frame.style.transform = '';
 		frame.style.transformOrigin = '';
 		frame.style.marginBottom = '';
@@ -404,7 +407,11 @@ export function connectWidgets(): void {
 		else if (data.type === 'ask') post(frame, { type: 'asked', id: data.id, said: asked(frame, data.text) });
 		else if (data.type === 'open') openLink(frame, data.url);
 		else if (data.type === 'leaving') leftPage(frame);
-		else if (data.type === 'escape') frame.closest<HTMLDialogElement>('dialog.note-widget-dialog')?.close();
+		else if (data.type === 'escape') {
+			const large = frame.closest<HTMLDialogElement>('dialog.note-widget-dialog');
+			if (large) large.close();
+			else figureOf(frame)?.dispatchEvent(new CustomEvent(STAGE_LEAVE));
+		}
 		else if (data.type === 'state' && typeof data.text === 'string' && data.text.length <= STATE_LENGTH) {
 			let state: unknown;
 			try {
@@ -505,12 +512,42 @@ export function startWidget(figure: Element): void {
 }
 
 /**
+ * Gives a widget the size its edges were dragged to, without starting it over: `height` as tall as that whatever it
+ * holds (null: as tall as what it holds), `width` in percent of the text's (null: all of it).
+ */
+export function sizeWidget(figure: HTMLElement, { height, width }: { height: number | null; width: number | null }, view = figure.querySelector<HTMLElement>(`:scope > :is(${VIEWS})`)): void {
+	figure.style.width = width ? `${width}%` : '';
+	if (!view || (view.dataset.fixed ?? '') === String(height ?? '')) return;
+	if (height) view.dataset.fixed = String(height);
+	else delete view.dataset.fixed;
+	fixHeight(view);
+	if (!(view instanceof HTMLIFrameElement)) return;
+	if (!height) widgetApplied.delete(view);
+	// Told whether it scrolls; it says how tall it is again.
+	if (view.srcdoc) tellTheme(view);
+}
+
+/** A view as tall as it was dragged to (`data-fixed`), or as what it holds. */
+function fixHeight(view: HTMLElement): void {
+	const { fixed } = view.dataset;
+	if (view instanceof HTMLIFrameElement) {
+		if (fixed) {
+			view.dataset.fills = '';
+			fitWidget(view);
+		} else delete view.dataset.fills;
+	} else {
+		view.style.height = fixed ? `${fixed}px` : '';
+		view.style.overflow = fixed ? 'auto' : '';
+	}
+}
+
+/**
  * A widget drawn as the blog draws it, from its source (or the file of the
  * article it is) and its fence's `title=`/`height=`. `later`: its room only, till `startWidget` (as it comes near the
  * screen: what it fetches, not before).
  */
-export function createWidget(widget: { source: string } | { file: string }, meta = '', { later = false } = {}): HTMLElement {
-	const { title, height } = widgetOptions(meta);
+export function createWidget(widget: { source: string } | { file: string }, meta = '', { later = false, expand = false } = {}): HTMLElement {
+	const { title, height, fixedHeight, width } = widgetOptions(meta);
 	const figure = document.createElement('figure');
 	figure.className = 'note-widget';
 	const name = title || t('交互模块');
@@ -518,11 +555,12 @@ export function createWidget(widget: { source: string } | { file: string }, meta
 	let view: HTMLElement = 'source' in widget && widgetIsStatic(widget.source) ? staticView(name) : frameView(name, height);
 	if (view.classList.contains(STATIC_VIEW)) view.style.minHeight = `${height}px`;
 	if ('file' in widget) view.dataset.widgetFile = widget.file;
+	sizeWidget(figure, { height: fixedHeight || null, width: width || null }, view);
 	figure.append(view);
 	const start = () => {
 		view = figure.querySelector<HTMLElement>(`:scope > :is(${VIEWS})`) ?? view;
 		const given = startOf(figure, name);
-		if (given.expand) addExpand(figure, widget, name);
+		if (given.expand || expand) addExpand(figure, widget, name);
 		if ('file' in widget) void loadFile(view, widget.file, given);
 		else view = present(view, widget.source, given);
 	};

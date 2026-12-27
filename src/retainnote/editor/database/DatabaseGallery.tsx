@@ -2,7 +2,7 @@ import { useState, type DragEvent } from 'react';
 import { FileText, Plus } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
-import { cn, shown, type DatabaseConfig, type Row, CardValue, ROW_DRAG, RowMore, useCards, useRowMenu } from './DatabaseGallery.host';
+import { cn, shown, type DatabaseConfig, type Row, CardValue, ROW_DRAG, carriedRows, RowMore, useCards, useRowMenu } from './DatabaseGallery.host';
 import type { Database } from './DatabaseView';
 
 /** The card a drag is over, and whether before or after it (by which half). */
@@ -33,7 +33,9 @@ export function DatabaseGallery({ database, rows }: { database: Database; rows: 
 		setOver(null);
 		if (!slug || !at || at.card === slug) return;
 		event.preventDefault();
-		void database.moveRow(slug, at.after ? { after: at.card } : { before: at.card });
+		const place = at.after ? { after: at.card } : { before: at.card };
+		if (database.foreign(event)) void database.takeRows(carriedRows(event.dataTransfer), place);
+		else void database.moveRow(slug, place);
 	};
 
 	return (
@@ -59,8 +61,7 @@ export function DatabaseGallery({ database, rows }: { database: Database; rows: 
 						data-gallery-card={row.slug}
 						className={cn('db-gallery-card', over?.card === row.slug && (over.after ? 'is-drop-after' : 'is-drop-before'))}
 						onDragStart={(event) => {
-							event.dataTransfer.setData(ROW_DRAG, row.slug);
-							event.dataTransfer.effectAllowed = 'move';
+							database.dragRow(event, row);
 						}}
 						onDragEnd={() => setOver(null)}
 						{...card(row)}

@@ -7,6 +7,7 @@ import { Decoration, DecorationSet, type EditorView } from '@milkdown/prose/view
 import { $prose } from '@milkdown/utils';
 
 import { DRIVE_DRAG_TYPE, fileName, linkPath, readMarkdownReference, RETAINNOTE_FILE_DRAG_TYPE, RETAINNOTE_MARKDOWN_DRAG_TYPE } from '../files/article-files.ts';
+import { rowDropHere } from '../common/row-drag.ts';
 import { PAGE_DRAG_TYPE, PAGES_DRAG_TYPE } from '../common/page-drag.ts';
 import { dropHasFolder } from '../files/dropped-files.ts';
 import { t } from '@blog/i18n/index.mjs';
@@ -108,6 +109,12 @@ function droppedPages(transfer: DataTransfer): string[] {
 		// Only the one, then.
 	}
 	return [transfer.getData(PAGE_DRAG_TYPE)].filter(Boolean);
+}
+
+/** Rows of a database held over the lines of the page (not over a database, nor in a row's peek): what takes them. */
+function rowsOver(view: EditorView, event: DragEvent) {
+	if (view.dom.closest('.db-peek-editor') || (event.target instanceof Element && event.target.closest('.database-block'))) return null;
+	return rowDropHere(event.dataTransfer);
 }
 
 /** Whether a drag carries files (from Finder, the file panel, the drive), and whether all of them are pictures. */
@@ -241,14 +248,16 @@ export function articleFileDrop(host: ArticleFileDropHost) {
 				handleDOMEvents: {
 					// Files dragged over the article: where they would go (editor-touches.ts).
 					dragover(view, event) {
-						const pages = Boolean(event.dataTransfer?.types.includes(PAGE_DRAG_TYPE));
+						// (Rows of a database shown here: out of it, into this page.)
+						const rows = rowsOver(view, event);
+						const pages = Boolean(event.dataTransfer?.types.includes(PAGE_DRAG_TYPE)) || Boolean(rows);
 						const files = pages ? { pictures: false } : draggedFiles(event.dataTransfer);
 						if (!files) return false;
 						const pos = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos;
 						const line = pos === undefined ? null : dropLine(view, pos);
 						if (!line) return false;
 						view.dom.closest('.milkdown')?.classList.add('files-over');
-						showFileDrop(line, { x: event.clientX, y: event.clientY }, pages ? t('松手放一个页面链接') : files.pictures ? t('松手插入图片') : t('松手插入文件'), files.pictures);
+						showFileDrop(line, { x: event.clientX, y: event.clientY }, rows ? t('松手移到这一页') : pages ? t('松手放一个页面链接') : files.pictures ? t('松手插入图片') : t('松手插入文件'), files.pictures);
 						if (pages) {
 							event.preventDefault();
 							event.dataTransfer!.dropEffect = 'move';
@@ -275,6 +284,15 @@ export function articleFileDrop(host: ArticleFileDropHost) {
 						hideFileDrop();
 						const transfer = event.dataTransfer;
 						if (!transfer) return false;
+						// Rows of a database: their pages under this one, a page block for each where they were let go.
+						const rows = rowsOver(view, event);
+						if (rows) {
+							event.preventDefault();
+							const at = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos ?? view.state.selection.from;
+							insertAt(view, at, host.pageLinks(rows.rows), undefined, false);
+							void rows.move();
+							return true;
+						}
 						// Pages of the tree: a page block for each, as `/` 链接页面 puts one (they stay where they are in the tree).
 						if (transfer.types.includes(PAGE_DRAG_TYPE)) {
 							event.preventDefault();

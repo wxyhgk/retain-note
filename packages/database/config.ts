@@ -649,6 +649,30 @@ export function coerceValue(type: string, value: unknown): unknown {
 	}
 }
 
+/**
+ * A value a page brings into a database, as the column of its name there (of kind `type`) has it: a choice alone in a
+ * list or out of it, a number or a day in words… Only what loses nothing and can be read back; any other stays as it
+ * is written (shown so, never thrown away).
+ */
+export function carriedValue(type: ColumnType, value: unknown): unknown {
+	const one = Array.isArray(value) && value.length === 1 ? value[0] : value;
+	switch (type) {
+		case 'multi':
+			return (typeof value === 'string' && value.trim() && !/[,，]/u.test(value)) || typeof value === 'number' ? [String(value)] : value;
+		case 'select':
+			return typeof one === 'string' || typeof one === 'number' ? String(one) : value;
+		case 'number':
+			return typeof one === 'string' && one.trim() && String(Number(one)) === one && Number.isFinite(Number(one)) ? Number(one) : value;
+		case 'checkbox':
+			return one === 'true' ? true : value;
+		case 'date':
+			return typeof one === 'string' && coerceValue('date', one) ? one : value;
+		default:
+			if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+			return Array.isArray(value) && value.every((each) => typeof each === 'string' && !/[,，]/u.test(each)) ? value.join(', ') : value;
+	}
+}
+
 /** The workings a column offers under the table, by its kind (none first: 不计算). */
 export function calcKinds(type: ColumnType | 'title'): CalcKind[] {
 	const common: CalcKind[] = ['none', 'count', 'filled', 'empty', 'unique', 'filled-percent', 'empty-percent'];

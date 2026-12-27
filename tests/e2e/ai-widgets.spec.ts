@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, openRetainNote, resetFixture } from './retainnote.ts';
+import { appendToFixture, editor, openRetainNote, resetFixture, workIn } from './retainnote.ts';
 
 // Widgets in a conversation, as ChatGPT's and Claude's apps: one being written waits for its whole page; done, it may
 // ask the AI (a button in it clicked: said in the conversation) and tell it what it is at (note.tell: told with what
@@ -78,6 +78,7 @@ test('a widget in an article asks the AI: what it asks is put in the AI’s inpu
 	// Started as it comes near the screen.
 	await editor(page).locator('figure.note-widget').last().scrollIntoViewIfNeeded();
 	const widget = page.frameLocator('#crepe-editor iframe.note-widget-frame >> nth=-1');
+	await workIn(editor(page).locator('figure.note-widget').last());
 	await widget.locator('#ask').click();
 	await expect(input(page)).toHaveText('解释一下这条曲线');
 	await expect(editor(page)).toBeVisible();

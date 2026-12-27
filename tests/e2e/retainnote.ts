@@ -139,6 +139,13 @@ export async function openRetainNote(page: Page, { autosaveDelay = 600_000, sett
 	await expect(scienceBlock(page, 'XYZ').locator('.science-block-preview canvas')).toBeVisible();
 }
 
+/** Lets one work in what `block` holds (a widget's page, a 3D molecule, an app): its 点击操作, shown as it is pointed at. */
+export async function workIn(block: Locator): Promise<void> {
+	await block.scrollIntoViewIfNeeded();
+	await block.hover({ position: { x: 20, y: 20 } });
+	await block.getByRole('button', { name: '点击操作' }).click();
+}
+
 /** An entry of the workspace's menu at the foot of the left column (回收站, 设置), by its id. */
 /**
  * Goes to one of the left column's functions (全部页面 `#open-table`, 资料库 `#open-drive`, 小程序 `#open-apps`, 待看

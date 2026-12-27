@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { t } from '@blog/i18n/index.mjs';
 
-import { picturePaths } from './app-blocks.mjs';
+import { APP_LANGUAGE, appShown, picturePaths } from './app-blocks.mjs';
 
 /**
  * The blog's build: an app's block (app-blocks.mjs) is the picture the app kept for it, a figure like any other. One
@@ -37,6 +37,7 @@ export function appBlocks(folder = fileURLToPath(new URL('../../apps', import.me
 }
 
 export function apply(ctx) {
+	ctx.blocks.register({ name: 'app-page', fence: APP_LANGUAGE, remark: appPage });
 	for (const block of appBlocks()) {
 		try {
 			ctx.blocks.register({ name: `app-block-${block.fence}`, fence: block.fence, remark: (node, file) => blockPicture(block, node, file) });
@@ -54,4 +55,18 @@ export function blockPicture(block, node, file) {
 	if (found) return { type: 'paragraph', children: [{ type: 'image', url: `./${found}`, alt: block.title }] };
 	file.message(t('「{title}」块在博客上还没有图：在 RetainNote 里打开这篇，等它画好会自己存一张', { title: block.title }), { place: node.position, source: name, ruleId: 'app-block-picture' });
 	return { type: 'html', value: '' };
+}
+
+/** An app put in the page whole: it runs in the RetainNote alone, so the blog says which it is. Other text in the block is code, left as it is. */
+export function appPage(node, file) {
+	const id = appShown(node.value);
+	if (!id) return String(node.value ?? '').trim() ? node : { type: 'html', value: '' };
+	let title = id;
+	try {
+		title = JSON.parse(readFileSync(join(fileURLToPath(new URL('../../apps', import.meta.url)), id, 'app.json'), 'utf8')).name || id;
+	} catch {
+		// Not among this project's apps: known by its folder's name.
+	}
+	file.message(t('小程序「{title}」只在 RetainNote 里能用，博客上是一行说明', { title }), { place: node.position, source: name, ruleId: 'app-block-page' });
+	return { type: 'paragraph', children: [{ type: 'emphasis', children: [{ type: 'text', value: `小程序「${title}」：在 RetainNote 里打开这一页使用。` }] }] }; // i18n-ignore: the blog's page
 }

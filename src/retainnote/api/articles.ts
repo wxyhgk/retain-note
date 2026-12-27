@@ -105,10 +105,10 @@ export function mergeArticle(slug: string): Promise<{ slug: string; parent: stri
 }
 
 /** Where a page goes among those under the same one: just before or after this one (its folder name). */
-export type PagePlace = { before?: string; after?: string };
+export type PagePlace = { before?: string; after?: string; /** Its page block is in that page already, where it was dropped. */ drawn?: boolean };
 
-/** Puts an article under another page (its folder name), or at the top with `parent` empty; with `place`, there among them. */
-export function setArticleParent(slug: string, parent: string, place: PagePlace = {}): Promise<{ slug: string; parent: string }> {
+/** Puts an article under another page (its folder name), or at the top with `parent` empty; with `place`, there among them (`back`: its last move taken back). `without`: its values the database it went into has no column for. */
+export function setArticleParent(slug: string, parent: string, place: PagePlace & { back?: boolean } = {}): Promise<{ slug: string; parent: string; without?: string[] }> {
 	return articleWriteRequest(`/api/retainnote/articles/${encodeURIComponent(slug)}/parent`, jsonOptions('POST', { parent, ...place }));
 }
 

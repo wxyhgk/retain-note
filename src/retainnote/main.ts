@@ -591,7 +591,7 @@ const peekEditor = createPeekEditor({
 	autosave: testDelay ? { delay: testDelay, maxWait: testDelay } : {},
 });
 
-wireDatabases(retainnote, peekEditor, chat.attachText, (slug) => void openInNewTab(slug), movePagesTo);
+wireDatabases(retainnote, peekEditor, chat.attachText, (slug) => void openInNewTab(slug), movePagesTo, (...asked) => pages.movePages(...asked));
 
 // The files listed anew: the editor's file cards say their sizes.
 filePanel.listed(() => editor.filesListed());

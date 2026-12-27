@@ -28,3 +28,12 @@ export function blockHeight(meta, fallback) {
 	const asked = Number(/(?:^|\s)height=(\d+)/u.exec(String(meta ?? ''))?.[1]);
 	return Number.isFinite(asked) && asked > 0 ? Math.max(120, Math.min(1600, asked)) : fallback;
 }
+
+/** An app's own page put in an article whole: ```app, the app's folder name its body (`height=` and `width=` as a block's). */
+export const APP_LANGUAGE = 'app';
+
+/** The app a ```app block shows; '' while none is chosen, and for any other text: that is code someone wrote, left as it is. */
+export function appShown(body) {
+	const id = String(body ?? '').trim();
+	return /^[\w][\w.-]{0,63}$/u.test(id) ? id : '';
+}

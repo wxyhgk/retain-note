@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, openRetainNote, openSettings, paste, resetFixture, savedMarkdown, saveStatus } from './retainnote.ts';
+import { appendToFixture, editor, openRetainNote, openSettings, paste, resetFixture, savedMarkdown, saveStatus, workIn } from './retainnote.ts';
 
 // Four of Ramet's editor's things, in the RetainNote: words in a colour or on one (color-marks.ts), 目录 in the page
 // (`[TOC]`, toc-block.ts), any page or audio and video file embedded (plugins/embed), and every key listed in 设置.
@@ -132,9 +132,10 @@ test('嵌入: any page in a sandboxed frame, an audio file in its player; never 
 	await expect(page.frameLocator('.embed-block iframe').locator('p')).toHaveText('别的网站');
 	// Taller, without the page loaded again.
 	await block.hover();
-	await block.getByRole('button', { name: '调高度' }).click();
-	await expect(block.locator('.note-embed-frame')).toHaveCSS('height', '720px');
-	expect(await save(page)).toContain('结尾段落。\n\n```embed\nhttps://example.com/board\nheight: 720\n```\n');
+	await block.locator('.block-stage-handle.is-bottom').focus();
+	for (let press = 0; press < 5; press += 1) await page.keyboard.press('ArrowDown');
+	await expect(block.locator('.note-embed-frame')).toHaveCSS('height', '500px');
+	expect(await save(page)).toContain('结尾段落。\n\n```embed\nhttps://example.com/board\nheight: 500\n```\n');
 
 	// An audio file's address pasted alone on its line: 嵌入 first.
 	await editor(page).locator('p', { hasText: '结尾段落' }).click();

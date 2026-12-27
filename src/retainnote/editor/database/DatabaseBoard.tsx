@@ -2,7 +2,7 @@ import { useState, type DragEvent } from 'react';
 import { Check, FileText, Plus } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
-import { cn, boardLists, choicesOf, freeColumnName, shown, shownDate, type Column, type Row, OptionMenu, Pill, ROW_DRAG, RowMore, toneIn, useCards, useRowMenu } from './DatabaseBoard.host';
+import { cn, boardLists, choicesOf, freeColumnName, shown, shownDate, type Column, type Row, OptionMenu, Pill, ROW_DRAG, carriedRows, RowMore, toneIn, useCards, useRowMenu } from './DatabaseBoard.host';
 import type { Database } from './DatabaseView';
 
 /** What a list dragged by its head carries (its choice). */
@@ -47,15 +47,17 @@ export function DatabaseBoard({ database, rows }: { database: Database; rows: Ro
 		// Where it is dropped, from the drop itself: what the last dragover set may not be drawn yet (a drop just after it).
 		const at = cardPlace(event);
 		setOver(null);
-		const row = rows.find((each) => each.slug === slug);
-		if (!row) return;
+		if (!slug) return;
 		event.preventDefault();
+		const beside = at?.card && at.card !== slug && !config.sorts.length ? (at.after ? { after: at.card } : { before: at.card }) : null;
+		const row = rows.find((each) => each.slug === slug);
+		// From another database: a row of this one, of this list's choice.
+		if (!row) return void database.takeRows(carriedRows(event.dataTransfer), beside ?? {}, { column, value: valueOf(list) });
 		const had = column.type === 'checkbox' ? String(row.props[column.name] === true) : shown(row.props[column.name]) || null;
-		const place = at?.card && at.card !== slug && !config.sorts.length ? (at.after ? { after: at.card } : { before: at.card }) : null;
 		// One after the other: both are written into the row's page.
 		void (async () => {
 			if (had !== list) await database.setValue(row, column, valueOf(list));
-			if (place) await database.moveRow(slug, place);
+			if (beside) await database.moveRow(slug, beside);
 		})();
 	};
 
@@ -132,8 +134,7 @@ export function DatabaseBoard({ database, rows }: { database: Database; rows: Ro
 								data-board-card={row.slug}
 								className={cn('db-card', over?.card === row.slug && (over.after ? 'is-drop-after' : 'is-drop-before'))}
 								onDragStart={(event) => {
-									event.dataTransfer.setData(ROW_DRAG, row.slug);
-									event.dataTransfer.effectAllowed = 'move';
+									database.dragRow(event, row);
 								}}
 								{...card(row)}
 							>

@@ -1,10 +1,13 @@
 import { LanguageDescription } from '@codemirror/language';
 import { languages } from '@codemirror/language-data';
+import type { Node as ProseNode } from '@milkdown/prose/model';
 import type { EditorView } from '@milkdown/prose/view';
 
 import { t } from '@blog/i18n/index.mjs';
 import { loadWhenNear } from '@blog/editor-kit/near-screen.ts';
-import { createWidget, startWidget } from './widget-host.ts';
+import { blockAround, selectAround, stageBlock } from '@blog/editor-kit/blocks/block-stage.ts';
+import { withFenceOption } from '@blog/markdown/widgets/fence-size.mjs';
+import { createWidget, sizeWidget, startWidget } from './widget-host.ts';
 import { WIDGET_LANGUAGE, publicArticlePath, widgetFile, widgetOptions } from '@blog/markdown/widgets/widgets.mjs';
 
 /**
@@ -57,6 +60,42 @@ export function widgetPreview(language: string, content: string, meta: string): 
 	return placeholder;
 }
 
+/** Widgets whose size was just dragged (their fence as it now is): shown as they are, not started over. */
+const sizedHere = new Set<string>();
+
+/** Whether a ```widget block was changed only by its edges being dragged: its preview is kept. */
+export function widgetKept(language: string, content: string, meta: string): boolean {
+	return language.toLowerCase() === WIDGET_LANGUAGE && sizedHere.delete(`${meta}\n${content}`);
+}
+
+/** In the article: worked in once let in, and dragged to its size (its fence's `fixed-height=` and `width=`). */
+function stageWidget(figure: HTMLElement): void {
+	stageBlock(figure, {
+		stage: () => figure.querySelector<HTMLElement>(':scope > :is(iframe.note-widget-frame, .note-widget-static)'),
+		// One with nothing that runs is words and pictures of the article: read and copied where it is.
+		live: () => Boolean(figure.querySelector(':scope > iframe.note-widget-frame')),
+		select: () => selectAround(figure),
+		size: {
+			least: 80,
+			most: 2000,
+			show: (size) => sizeWidget(figure, size),
+			read: () => {
+				const { fixedHeight, width } = widgetOptions(String(blockAround(figure)?.node.attrs.meta ?? ''));
+				return { height: fixedHeight || null, width: width || null };
+			},
+			write: ({ height, width }) => {
+				const at = blockAround(figure);
+				if (!at?.view.editable) return;
+				const was = String(at.node.attrs.meta ?? '');
+				const meta = withFenceOption(withFenceOption(was, 'fixed-height', height ? String(height) : ''), 'width', width ? `${width}%` : '');
+				if (meta === was) return;
+				sizedHere.add(`${meta}\n${at.node.textContent}`);
+				at.view.dispatch(at.view.state.tr.setNodeAttribute(at.pos, 'meta', meta));
+			},
+		},
+	});
+}
+
 /** Draws the widgets whose placeholders appear under `root`. */
 export function observeWidgets(root: HTMLElement): () => void {
 	const draw = () => {
@@ -64,9 +103,10 @@ export function observeWidgets(root: HTMLElement): () => void {
 			const widget = waiting.get(placeholder.dataset.widget ?? '');
 			if (!widget) continue;
 			// Started as it comes near the screen (its page, the files it reads, fetched then), in the article it is in.
-			const figure = createWidget(widget.widget, widget.meta, { later: true });
+			const article = placeholder.closest<HTMLElement>('.ProseMirror');
+			const figure = createWidget(widget.widget, widget.meta, { later: true, expand: Boolean(article) });
 			placeholder.replaceWith(figure);
-			const article = figure.closest<HTMLElement>('.ProseMirror');
+			if (article) stageWidget(figure);
 			if (article) loadWhenNear(article, figure, () => startWidget(figure));
 			else startWidget(figure);
 		}
@@ -116,6 +156,45 @@ new ResizeObserver(() => {
 draw();
 </script>`,
 };
+
+/** A page of the article (`assets/plot.html`) shown in it: the block's Markdown. */
+export const widgetMarkdown = (path: string): string => `\`\`\`${WIDGET_LANGUAGE}\n@file ./${path}\n\`\`\``;
+
+/** The .html file of the article a line is a link to and nothing else (its card); null for any other line. */
+export function htmlLine(node: ProseNode): string | null {
+	const only = node.childCount === 1 ? node.firstChild : null;
+	const href = only?.marks.find((mark) => mark.type.name === 'link')?.attrs.href;
+	if (typeof href !== 'string' || !/\.html?$/iu.test(href) || /^[a-z][\w+.-]*:|^\//iu.test(href)) return null;
+	let path = href;
+	try {
+		path = decodeURIComponent(href);
+	} catch {
+		// Written with a % of its own.
+	}
+	return publicArticlePath(path);
+}
+
+/** Shows the page a line is a link to in the line's place (转换成 → 交互模块). */
+export function showHtmlLine(view: EditorView, pos: number, path: string): void {
+	const { state } = view;
+	const line = state.doc.nodeAt(pos);
+	const type = state.schema.nodes.code_block;
+	if (!line || !type) return;
+	view.dispatch(state.tr.replaceWith(pos, pos + line.nodeSize, type.create({ language: WIDGET_LANGUAGE }, state.schema.text(`@file ./${path}`))));
+	view.focus();
+}
+
+/** Puts the link to a widget's file back in its place (转换成 → 文件). */
+export function backToFile(view: EditorView, pos: number, path: string): void {
+	const { state } = view;
+	const block = state.doc.nodeAt(pos);
+	const { paragraph } = state.schema.nodes;
+	const link = state.schema.marks.link;
+	if (!block || !paragraph || !link) return;
+	const text = state.schema.text(path.split('/').pop() ?? path, [link.create({ href: `./${encodeURI(path)}` })]);
+	view.dispatch(state.tr.replaceWith(pos, pos + block.nodeSize, paragraph.create(null, text)));
+	view.focus();
+}
 
 /** Puts a new widget where the caret's (empty) block is. */
 export function insertWidget(view: EditorView): void {

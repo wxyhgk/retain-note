@@ -7,6 +7,13 @@ import { t } from '@blog/i18n/index.mjs';
  * @param {Pick<import('./index.mjs').RetainNote, 'articles' | 'templates' | 'databases' | 'aiColumns' | 'migrated'>} services
  */
 export function databaseRoutes(api, { articles, templates, databases, aiColumns, migrated }) {
+	// Under another page, or at the top (`parent` empty): the tree of pages. Here, as a page put under a database is a
+	// row of it, its values carried into its columns. `back`: the page's last move taken back.
+	api.post('/articles/:slug/parent', async ({ params, json }) => {
+		const { parent, before, after, back, drawn } = await json();
+		const text = (value) => (typeof value === 'string' ? value : '');
+		return databases.movePage(params.slug, text(parent), { before: text(before), after: text(after), back: back === true, drawn: drawn === true });
+	});
 	// 数据库 (databases.mjs): a database is a page (`type: database`), its rows the pages under it. A database made; its
 	// settings, title and icon (asked by a block showing it in another page), its settings changed there; its rows, one
 	// value or title set, a row made, columns renamed, taken away, of another kind, a choice renamed or taken away, in
