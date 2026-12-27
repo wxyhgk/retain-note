@@ -204,6 +204,7 @@ export class ArticleTextIndex {
 		let changed = false;
 		if (sweep) {
 			const started = Date.now();
+			const told = new Set(this.#dirty);
 			this.#dirty.clear();
 			let entries = [];
 			try {
@@ -219,21 +220,24 @@ export class ArticleTextIndex {
 				changed = true;
 			}
 			for (let at = 0; at < slugs.length; at += AT_ONCE) {
-				const results = await Promise.all(slugs.slice(at, at + AT_ONCE).map((slug) => this.#look(slug)));
+				const results = await Promise.all(slugs.slice(at, at + AT_ONCE).map((slug) => this.#look(slug, told.has(slug))));
 				changed ||= results.some(Boolean);
 			}
 			this.#swept = started;
 		} else if (this.#dirty.size) {
 			const slugs = [...this.#dirty];
 			this.#dirty.clear();
-			const results = await Promise.all(slugs.map((slug) => this.#look(slug)));
+			const results = await Promise.all(slugs.map((slug) => this.#look(slug, true)));
 			changed = results.some(Boolean);
 		}
 		if (changed) await this.#saveSoon();
 	}
 
-	/** One page looked at: read again if its file is not as read before, forgotten if gone. Whether it changed. */
-	async #look(slug) {
+	/**
+	 * One page looked at: read again if its file is not as read before, or it was told changed (`told`: two writes of as
+	 * many bytes within one tick of the file's time, some ms on Linux, look the same), forgotten if gone. Whether it changed.
+	 */
+	async #look(slug, told = false) {
 		if (!SLUG_PATTERN.test(slug)) return false;
 		const file = join(this.blogRoot, slug, 'index.md');
 		const known = this.#entries.get(slug);
@@ -244,7 +248,7 @@ export class ArticleTextIndex {
 			if (error?.code !== 'ENOENT' && error?.code !== 'ENOTDIR') throw error;
 			return this.#entries.delete(slug);
 		}
-		if (known && known.size === Number(info.size) && known.mtime === String(info.mtimeNs)) return false;
+		if (!told && known && known.size === Number(info.size) && known.mtime === String(info.mtimeNs)) return false;
 		let source;
 		try {
 			source = await readFile(file, 'utf8');

@@ -135,4 +135,15 @@ test('with a watcher, only the pages it tells of (and the RetainNote’s own wri
 	// Written by the RetainNote: seen at once, before the watcher tells.
 	await atomicWriteText(join(blog, 'one', 'index.md'), "---\ntitle: '一'\n---\n\n第三版。\n");
 	assert.deepEqual(slugs(await text.search('第三版')), ['one']);
+
+	// As many bytes again, at the very same time: told of, it is read all the same.
+	const file = join(blog, 'one', 'index.md');
+	const when = new Date('2026-12-27T00:00:00.000Z');
+	await utimes(file, when, when);
+	tell([{ slug: 'one', paths: ['index.md'] }]);
+	await text.search('第三版');
+	await writeFile(file, "---\ntitle: '一'\n---\n\n第四版。\n");
+	await utimes(file, when, when);
+	tell([{ slug: 'one', paths: ['index.md'] }]);
+	assert.deepEqual(slugs(await text.search('第四版')), ['one']);
 });
