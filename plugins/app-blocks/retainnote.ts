@@ -235,6 +235,8 @@ const APP_TALLEST = 720;
 function registerAppPage(ctx: Context, written: (content: string, meta: string) => void, kept: (content: string, meta: string) => boolean): void {
 	const preview = (language: string, content: string): HTMLElement | null => {
 		if (language.toLowerCase() !== APP_LANGUAGE) return null;
+		// Neither empty nor an app's name: someone's own code, shown as code (the list would take its place).
+		if (content.trim() && !appShown(content)) return null;
 		const placeholder = document.createElement('figure');
 		placeholder.className = 'app-block-placeholder';
 		placeholder.dataset.appPage = appShown(content);
@@ -299,7 +301,7 @@ function registerAppPage(ctx: Context, written: (content: string, meta: string) 
 		name: 'app-page',
 		fence: APP_LANGUAGE,
 		milkdown: [stageViews()],
-		clipboard: { text: (node) => appShown(node.textContent) || t('小程序') },
+		clipboard: { text: (node) => node.textContent.trim() || t('小程序') },
 		codeBlock: { preview, keep: (language, content, meta) => language.toLowerCase() === APP_LANGUAGE && kept(content, meta) },
 		observe(root) {
 			const draw = () => {

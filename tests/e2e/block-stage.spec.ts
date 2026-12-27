@@ -189,3 +189,12 @@ test('an .html file dropped in the article is shown as its page', async ({ page 
 	await expect(page.frameLocator('#crepe-editor iframe.note-widget-frame >> nth=-1').locator('#says')).toHaveText('拖进来的图');
 	expect(await save(page)).toContain('```widget\n@file ./assets/curve.html\n```\n');
 });
+
+test('an ```app block that names no app is the author’s code: shown as code, no list in its place', async ({ page }) => {
+	appendToFixture('\n```app\nrun(1)\nstop()\n```\n');
+	await openRetainNote(page);
+	const code = editor(page).locator('.milkdown-code-block', { hasText: 'run(1)' });
+	await code.scrollIntoViewIfNeeded();
+	await expect(code.locator('.cm-content')).toBeVisible();
+	await expect(code.locator('.app-block, .app-block-choose')).toHaveCount(0);
+});

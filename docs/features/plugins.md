@@ -407,7 +407,7 @@
 - **测试**：`src/retainnote/server/apps/app-packages.test.mjs`、`src/retainnote/server/apps/app-permissions.test.mjs`
 
 ### 把小程序放进页面
-- **怎么用**：斜杠菜单「小程序」，从列出的小程序里选一个，它就整个显示在页面里，点「点击操作」后使用，拖边改大小，上面一条有名字、全屏、↗ 窗口、AI。文件里是 ```` ```app height=480 ````，正文一行是小程序的文件夹名。项目型的没启动时是「启动」按钮。第三方包只能在自己的窗口里开，不列出来。博客上是一行说明（小程序不发布）。
+- **怎么用**：斜杠菜单「小程序」，从列出的小程序里选一个，它就整个显示在页面里，点「点击操作」后使用，拖边改大小，上面一条有名字、全屏、↗ 窗口、AI。文件里是 ```` ```app height=480 ````，正文一行是小程序的文件夹名；写了别的内容的照原样当代码显示。项目型的没启动时是「启动」按钮。第三方包只能在自己的窗口里开，不列出来。博客上是一行说明（小程序不发布）。
 - **代码**：`plugins/app-blocks/retainnote.ts`（`registerAppPage`、`stageApp`）、`plugins/app-blocks/build.mjs`（`appPage`）、`src/retainnote/panels/mini-apps.ts`
 - **测试**：`tests/e2e/block-stage.spec.ts`
 

@@ -57,10 +57,10 @@ export function blockPicture(block, node, file) {
 	return { type: 'html', value: '' };
 }
 
-/** An app put in the page whole: it runs in the RetainNote alone, so the blog says which it is. */
+/** An app put in the page whole: it runs in the RetainNote alone, so the blog says which it is. Other text in the block is code, left as it is. */
 export function appPage(node, file) {
 	const id = appShown(node.value);
-	if (!id) return { type: 'html', value: '' };
+	if (!id) return String(node.value ?? '').trim() ? node : { type: 'html', value: '' };
 	let title = id;
 	try {
 		title = JSON.parse(readFileSync(join(fileURLToPath(new URL('../../apps', import.meta.url)), id, 'app.json'), 'utf8')).name || id;
