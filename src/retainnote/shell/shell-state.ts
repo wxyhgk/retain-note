@@ -51,6 +51,8 @@ export type ShellState = {
 	/** The pages ‹ and › can go to, nearest first, and the one open (wiring/pages.ts): their lists, held down, and 全部历史. */
 	visits: { back: VisitShown[]; forward: VisitShown[]; now: VisitShown | null };
 	panelOpen: boolean;
+	/** The tools beside a conversation shown (AI 问答: wiring/note-beside-chat.ts). */
+	toolsOpen: boolean;
 	/** The right column's tabs not lent elsewhere, in order, and the one shown. */
 	tabs: SideTab[];
 	tab: string;
@@ -165,6 +167,7 @@ function initialState(): ShellState {
 		count: 0,
 		icon: '',
 		panelOpen: true,
+		toolsOpen: false,
 		tabs: [
 			{ key: 'ai', label: 'AI' },
 			{ key: 'files', label: t('文件') },

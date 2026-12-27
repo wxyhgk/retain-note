@@ -28,9 +28,10 @@
 - 分隔线可拖动，键盘左右键可微调，双击或按 Enter 平分。此浏览器记住比例。两栏各放不下 350px 时改用「主对话」「副对话」切换。分屏只在当前窗口保留，刷新后只打开主对话。
 - 代码在 `src/retainnote/wiring/chat-split.ts` 和 `src/retainnote/windows/window-main.ts`，测试见 `tests/e2e/workbench-split.spec.ts`。
 
-### 辅助面板里的笔记、文件和终端
-- 点笔记链接、文件引用或顶栏的「打开笔记」「打开终端」，在问答旁切换标签。可拖动分隔线、收起、最大化，笔记可以直接改，也能「整页打开」。点笔记里的行号引用仍会标出对应行，地址中保留 `?note=…`。辅助面板随主对话保存。终端与页面共用，刷新后要手动恢复终端。
-- 代码在 `src/retainnote/wiring/note-beside-chat.ts`、`WorkbenchTools.tsx` 和 `workbench-tools-state.ts`。
+### 右侧的工具面板：更改、文件、笔记、终端
+- AI 问答里，窗口右上角的按钮打开和收起工具面板。还没开东西时列出能开的：文件（这个对话的文件夹）、笔记、终端、侧面板（当前页的文件、资料库和插件；开着时同一个按钮收起它），下面是「更改」：这个对话改过、还没撤销的文件，最近改的在前，点一个看改动。没改过会说明。开了东西以后变成标签，标签后面的「＋」回到这张单子。
+- 点笔记链接、文件引用也在这里开标签。可拖动分隔线、最大化，笔记可以直接改，也能「整页打开」。点笔记里的行号引用仍会标出对应行，地址中保留 `?note=…`。辅助面板随主对话保存。终端与页面共用，刷新后要手动恢复终端。
+- 代码在 `src/retainnote/wiring/note-beside-chat.ts`、`WorkbenchTools.tsx`、`ToolsStart.tsx`（能开的）、`changed-files.ts`（改过的文件）和 `workbench-tools-state.ts`。
 - 测试见 `tests/e2e/ai-note-beside.spec.ts` 和 `tests/e2e/workbench-tools.spec.ts`。
 
 ### 单独的 AI 窗口
@@ -41,7 +42,7 @@
 ### 顶栏
 - 对话标题旁能看到空闲、运行、等你批准或回答、失败、完成等状态。主动停止显示「已停止」。工作区左上角有待处理请求时显示带数量的收件箱，先列批准请求，再列提问，同类按最近活动时间从早到晚排。点击打开原会话，在原卡片核对和回答。
 - **代码和测试** `src/retainnote/ai/panel/AiToolbar.tsx`、`src/retainnote/shell/Sidebar.tsx`、`tests/chat-status.test.ts`、`tests/e2e/workbench-chat.spec.ts`。
-- 整页问答的顶栏左边是对话名，紧跟着「···」（对话记录、整理笔记、显示方式、设置）。正在做、等你、失败时名字后面写状态，空闲和做完不写。右边是新对话、分屏、笔记和终端。哪个 AI 在答看输入框下面那一行。侧栏和独立窗口的顶栏写对话名、AI 和状态，群聊显示轮次与当前发言者。
+- 整页问答的顶栏左边是对话名，紧跟着「···」（对话记录、整理笔记、显示方式、设置）。正在做、等你、失败时名字后面写状态，空闲和做完不写。右边是新对话、分屏和工具面板。哪个 AI 在答看输入框下面那一行。侧栏和独立窗口的顶栏写对话名、AI 和状态，群聊显示轮次与当前发言者。
 - **代码**：`src/retainnote/ai/panel/AiPanel.tsx`（`Toolbar`、`Title`、`Actions`、`Usage`）、`src/retainnote/ai/panel/composer.css`（照 OpenChamber 的 `layout/Header.tsx`、`HeaderContextUsage.tsx`）
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/chat-page.spec.ts`
 

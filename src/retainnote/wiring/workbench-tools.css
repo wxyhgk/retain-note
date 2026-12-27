@@ -1,18 +1,11 @@
-/* The window bar is shared with the chat. Keep all entry points in a single menu on narrow windows. */
-#workbench-tools-actions:not([hidden]) { display: flex; align-items: center; }
-#workbench-tools-actions button, .note-beside-bar button {
+.note-beside-bar button {
 	display: inline-flex; flex: none; align-items: center; justify-content: center;
 	width: var(--retainnote-h-sm); height: var(--retainnote-h-sm); padding: 0; border: 0;
 	border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); cursor: pointer;
 }
-:is(#workbench-tools-actions, .note-beside-bar) button:is(:hover, [data-menu-open]) { color: rgb(var(--gray-dark)); background: var(--retainnote-hover); }
-:is(#workbench-tools-actions, .note-beside-bar) button:active { background: var(--retainnote-pressed); }
-#workbench-tools-actions svg, .note-beside-bar svg { flex: none; width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); stroke-width: var(--retainnote-icon-stroke); }
-#workbench-tools-actions .tools-compact { display: none; }
-@media (max-width: 860px) {
-	#workbench-tools-actions .tools-direct { display: none; }
-	#workbench-tools-actions .tools-compact { display: inline-flex; }
-}
+.note-beside-bar button:is(:hover, [aria-pressed='true']) { color: rgb(var(--gray-dark)); background: var(--retainnote-hover); }
+.note-beside-bar button:active { background: var(--retainnote-pressed); }
+.note-beside-bar svg { flex: none; width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); stroke-width: var(--retainnote-icon-stroke); }
 
 /* The original editor and its side article stay put. Only one surface is visible in the second column. */
 .note-beside-edge, .note-beside-bar, .workbench-file, .workbench-terminal-resume { display: none; }
@@ -21,7 +14,7 @@
 .retainnote-shell[data-view='chat'][data-workbench-tool] .article-columns { display: flex; flex-direction: column; grid-column: 2; grid-row: 1; border-left: 1px solid var(--retainnote-line); }
 .retainnote-shell[data-view='chat'][data-workbench-tool] .article-columns > :is(.side-article, .side-article-divider) { display: none; }
 .retainnote-shell[data-view='chat'][data-workbench-tool='note'] .article-columns > .editor-panel { display: flex; --retainnote-editor-padding: clamp(28px, 7%, 56px); }
-.retainnote-shell[data-view='chat'][data-workbench-tool='file'] .workbench-file { display: flex; position: relative; flex: 1; min-height: 0; }
+.retainnote-shell[data-view='chat']:is([data-workbench-tool='file'], [data-workbench-tool='start']) .workbench-file { display: flex; position: relative; flex: 1; min-height: 0; }
 .workbench-file > .ai-file-view.is-side { inset: 0; border: 0; z-index: 1; }
 .retainnote-shell[data-view='chat'][data-workbench-tool='terminal'] .workbench-terminal-resume:not([hidden]) {
 	display: block; margin: auto; border: 1px solid var(--retainnote-line); padding: 8px 18px;
@@ -37,7 +30,9 @@
 	display: flex; flex: none; align-items: center; gap: 2px; padding: 0 6px 0 8px;
 	height: 40px; border-bottom: 1px solid var(--retainnote-line); background: var(--surface); color: rgb(var(--gray-dark));
 }
-.tools-tabs { display: flex; align-items: center; gap: 3px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.tools-tabs { display: flex; align-items: center; gap: 3px; flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.tools-title { flex: 1; padding-left: var(--retainnote-sp-8); font-size: var(--retainnote-fs-ui); font-weight: 500; }
+.tools-more { margin-right: auto; }
 .tools-tabs::-webkit-scrollbar { display: none; }
 .tools-tab { display: flex; align-items: center; gap: 2px; min-width: 88px; max-width: min(190px, 100%); padding-right: 4px; border-radius: var(--retainnote-radius-md); }
 .tools-tab:hover { background: var(--retainnote-hover); }
@@ -59,3 +54,28 @@
 @media (hover: hover) {
 	.tools-tab:not(:hover, :focus-within) [aria-selected='false'] + .note-beside-close { opacity: 0; }
 }
+
+/* What can be opened beside the conversation (ToolsStart.tsx): plain rows, then the files it changed. */
+.workbench-start { display: none; }
+.retainnote-shell[data-workbench-tool='start'] .workbench-start { display: block; flex: 1; min-width: 0; overflow-y: auto; }
+.tools-start { box-sizing: border-box; max-width: 480px; margin: 0 auto; padding: var(--retainnote-sp-24) var(--retainnote-sp-16); }
+.tools-start ul { margin: 0; padding: 0; list-style: none; }
+.tools-start-row {
+	display: flex; align-items: center; gap: var(--retainnote-sp-12); box-sizing: border-box; width: 100%; min-height: var(--retainnote-sp-32); padding: var(--retainnote-sp-4) var(--retainnote-sp-8);
+	border: 0; border-radius: var(--retainnote-radius-sm); background: none; color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-ui); text-align: left; cursor: pointer;
+}
+.tools-start-row:hover { background: var(--retainnote-hover); }
+.tools-start-row:active { background: var(--retainnote-pressed); }
+.tools-start-row:focus-visible { outline: 2px solid var(--retainnote-focus); outline-offset: -2px; }
+.tools-start-row:disabled { background: none; opacity: 0.5; cursor: default; }
+.tools-start svg { flex: none; width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); color: rgb(var(--gray)); }
+.tools-start-label { flex: none; }
+.tools-start-hint { min-width: 0; overflow: hidden; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.tools-start-head { display: flex; align-items: center; gap: var(--retainnote-sp-12); margin: var(--retainnote-sp-16) 0 var(--retainnote-sp-4); padding: var(--retainnote-sp-4) var(--retainnote-sp-8); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-ui); font-weight: 500; }
+.tools-start-empty { margin: 0; padding: 0 var(--retainnote-sp-8) 0 calc(var(--retainnote-sp-20) + var(--retainnote-icon-md)); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.tools-start-mark { flex: none; width: var(--retainnote-sp-16); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); text-align: center; }
+.tools-start-path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tools-start-lines { flex: none; font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; }
+.tools-start-lines .is-added { color: var(--success); }
+.tools-start-lines .is-removed { color: var(--danger); }
+@media (pointer: coarse) { .tools-start-row { min-height: 44px; } }

@@ -111,9 +111,10 @@ function useTicking(ms: number): void {
 
 /** The bar above the middle: the sidebar's toggle, where one is, when the article was edited and saved, its menu, the right column's toggle. */
 export function TopBar() {
-	const { view, slug, sidebarCollapsed, title, status, edited, articleHref, panelOpen, favorite, chatManage } = useShell();
+	const { view, slug, sidebarCollapsed, title, status, edited, articleHref, panelOpen, toolsOpen, favorite, chatManage } = useShell();
 	/** 对话管理 in place of the conversation: its name here, not the conversation's (nor its buttons). */
 	const managing = view === 'chat' && Boolean(chatManage);
+	const rightOpen = view === 'chat' && !managing ? toolsOpen || panelOpen : panelOpen;
 	const act = useActions();
 	useTicking(30_000);
 	const article = view === 'editor';
@@ -184,14 +185,13 @@ export function TopBar() {
 				<IconButton id="chat-split" hidden={view !== 'chat' || managing} tip={t('对话分屏')} aria-haspopup="menu">
 					<Columns2 aria-hidden />
 				</IconButton>
-				<div id="workbench-tools-actions" data-host hidden={view !== 'chat' || managing} />
 				{article && (
 					<IconButton id="page-menu" tip={t('页面菜单')} aria-haspopup="menu" onClick={(event) => act.pageMenu(event.currentTarget)}>
 						<Ellipsis aria-hidden />
 					</IconButton>
 				)}
-				{/* At the window's right corner, as the left column's is at its left. */}
-				<IconButton id="toggle-side-panel" className="aria-pressed:bg-(--retainnote-pressed)" aria-pressed={panelOpen} tip={panelOpen ? t('收起右侧面板') : t('展开右侧面板')} onClick={act.togglePanel}>
+				{/* At the window's right corner, as the left column's is at its left. In AI 问答, the tools beside the conversation. */}
+				<IconButton id="toggle-side-panel" className="aria-pressed:bg-(--retainnote-pressed)" aria-pressed={rightOpen} tip={rightOpen ? t('收起右侧面板') : t('展开右侧面板')} onClick={act.togglePanel}>
 					<PanelRight aria-hidden />
 				</IconButton>
 			</div>
