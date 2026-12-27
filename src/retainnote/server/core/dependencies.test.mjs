@@ -74,7 +74,7 @@ test('server imports stay acyclic across files and domains, without reaching bac
 			const reason = `${file} imports ${target}`;
 			if (to === 'modules') assert.equal(file, 'modules/index.mjs', reason);
 			if (to === 'routes') assert.ok(['modules', 'routes'].includes(from), reason);
-			if (from === 'core') assert.ok(['core', 'api.mjs'].includes(to), reason);
+			if (from === 'core') assert.ok(['core', 'router.mjs'].includes(to), reason);
 			if (from !== to) domains.get(from).add(to);
 		}
 	}

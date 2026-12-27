@@ -45,7 +45,8 @@ const AI_CODE = [
 	'src/retainnote/server/capabilities', 'src/retainnote/server/rpc.mjs', 'packages/agents', 'packages/agent-protocol',
 	// Shared rules moved out of routes and notify still affect the running AI.
 	'src/retainnote/server/core/ai-prefixes.mjs', 'src/retainnote/server/core/notice-policy.mjs',
-	'src/retainnote/server/api.mjs', 'src/retainnote/server/request-origin.mjs',
+	'src/retainnote/server/api.mjs', 'src/retainnote/server/api-shared.mjs', 'src/retainnote/server/router.mjs',
+	'src/retainnote/server/request-origin.mjs',
 	// A reused host would keep launching the previous app's CLI and MCP.
 	'bin/retainnote.mjs', 'bin/retainnote-mcp.mjs', 'src/retainnote/ops',
 ];

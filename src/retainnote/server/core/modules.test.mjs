@@ -126,3 +126,57 @@ test('request observers run before forwarding and an unhandled path falls throug
 	assert.deepEqual(calls, ['observed', '/taken', 'observed', '/other', 'next']);
 	await backend.close();
 });
+
+test('the HTTP entrypoint and upgrade listener switch together while old requests finish and services stay busy', async t => {
+	const { createKernel } = await import('./kernel.mjs');
+	const httpServer = new EventEmitter();
+	const entered = Promise.withResolvers(), finish = Promise.withResolvers();
+	const calls = [];
+	const mod = moduleOf('device', (_, life) => {
+		life.onUpgrade(value => calls.push(value));
+		life.onClose(() => calls.push('stop'));
+		return { device: { hold: () => finish.promise } };
+	}, {
+		provides: ['device'], handoff: { version: 1, methods: { device: ['hold'] } },
+		routes: [{ requires: ['device'], register(api, { device }) {
+			api.get('/slow', async () => {
+				entered.resolve();
+				await device.hold();
+				return true;
+			});
+		} }],
+	});
+	const backend = await loadModules([mod], { httpServer, warn: assert.fail });
+	t.after(() => backend.close());
+	const { middleware, services: { device } } = backend;
+	const listener = httpServer.listeners('upgrade')[0];
+	const request = () => ({ url: '/api/retainnote/slow', headers: {}, socket: { remoteAddress: '127.0.0.1' } });
+	const response = { setHeader() {}, end() {} };
+	const pending = middleware(request(), response, assert.fail);
+	await entered.promise;
+	const plan = backend.prepareKernel({ kernelApi: 1, createKernel(input) {
+		const base = createKernel(input);
+		return { ...base,
+			upgrade(name, value) { base.upgrade(name, 'new ' + value); },
+			async middleware(...args) { await base.middleware(...args); calls.push('new request'); },
+		};
+	} });
+	httpServer.emit('upgrade', 'before');
+	plan.commit();
+	assert.deepEqual(httpServer.listeners('upgrade'), [listener]);
+	httpServer.emit('upgrade', 'after');
+	assert.equal(backend.services.device, device);
+	assert.throws(() => backend.prepareReplacement(mod, true), { code: 'UPDATE_BUSY' });
+	finish.resolve();
+	await pending;
+	assert.equal(response.statusCode, 200);
+	assert.deepEqual(calls, ['before', 'new after']);
+	await middleware(request(), response, assert.fail);
+	backend.prepareReplacement(mod, true).commit();
+	backend.prepareKernel().commit();
+	httpServer.emit('upgrade', 'restored');
+	await backend.close();
+	assert.deepEqual(calls, ['before', 'new after', 'new request', 'stop', 'restored', 'stop']);
+	assert.equal(httpServer.listenerCount('upgrade'), 0);
+	assert.throws(() => backend.prepareKernel(), /closed/);
+});

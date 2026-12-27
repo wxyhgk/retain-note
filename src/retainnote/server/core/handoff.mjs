@@ -26,10 +26,23 @@ export function createHooks() {
 }
 
 export async function createHandoff(initial, inputs, life, report) {
-	const shared = new Map();
-	const services = Object.create(null);
-	let current;
-	let busy = 0;
+	const slot = { inputs, life, report, shared: new Map(), services: Object.create(null), current: null, busy: 0 };
+	const { stage, prepare, shutdown } = bindHandoff(slot);
+	const first = await stage(initial);
+	try {
+		prepare(initial, first).commit();
+	} catch (error) {
+		await first.close(true);
+		throw error;
+	}
+	life.onClose(shutdown);
+	return { services: Object.freeze(slot.services), hooks: slot.current.hooks, slot };
+}
+
+// The service facades, outstanding calls and final cleanup all reference this
+// same slot. A new kernel binds its own staging and migration code to it.
+export function bindHandoff(slot) {
+	const { inputs, life, report, shared, services } = slot;
 
 	function release(callbacks) {
 		const pending = [];
@@ -41,22 +54,22 @@ export async function createHandoff(initial, inputs, life, report) {
 
 	function track(result) {
 		if (typeof result?.then !== 'function') return result;
-		busy++;
-		const done = () => { busy--; };
+		slot.busy++;
+		const done = () => { slot.busy--; };
 		Promise.resolve(result).then(done, done);
 		return result;
 	}
 
-	function expose(key, methods) {
+	function expose(key, methods, fields) {
 		const facade = {};
 		for (const method of methods) {
 			facade[method] = (...args) => {
-				const instance = current.exports[key];
+				const instance = slot.current.exports[key];
 				return track(instance[method](...args));
 			};
 		}
-		for (const field of initial.handoff.fields?.[key] ?? []) {
-			Object.defineProperty(facade, field, { get: () => current.exports[key][field] });
+		for (const field of fields) {
+			Object.defineProperty(facade, field, { get: () => slot.current.exports[key][field] });
 		}
 		return Object.freeze(facade);
 	}
@@ -65,7 +78,7 @@ export async function createHandoff(initial, inputs, life, report) {
 	// methods at call time, with the real receiver (including private fields).
 	function forward(key) {
 		const methods = new Map();
-		const get = () => current.exports[key];
+		const get = () => slot.current.exports[key];
 		return new Proxy({}, {
 			get(_, name) {
 				const value = get()[name];
@@ -86,7 +99,7 @@ export async function createHandoff(initial, inputs, life, report) {
 	// Prepare asynchronous dependencies before opening the store transaction.
 	// Mutable state and exclusive handles are only handed over synchronously.
 	async function stage(mod) {
-		let base = current;
+		let base = slot.current;
 		const values = new Map(), stops = [], shutdown = [], starts = [], active = [];
 		let stopped = false, closing, pending = 0;
 		const owner = {
@@ -115,7 +128,7 @@ export async function createHandoff(initial, inputs, life, report) {
 				acquired, values, owner, close,
 				get busy() { return pending > 0; },
 				check() {
-					if (current !== base || stopped || life.stopped) throw new Error('Stale backend resource candidate');
+					if (slot.current !== base || stopped || life.stopped) throw new Error('Stale backend resource candidate');
 				},
 				activate() {
 					base = null;
@@ -133,15 +146,15 @@ export async function createHandoff(initial, inputs, life, report) {
 
 	function prepare(mod, candidate) {
 		candidate?.check();
-		const resources = candidate ?? current.resources;
-		if (busy || (candidate && current?.resources.busy)) throw Object.assign(new Error('Backend service busy'), { code: 'UPDATE_BUSY' });
+		const resources = candidate ?? slot.current.resources;
+		if (slot.busy || (candidate && slot.current?.resources.busy)) throw Object.assign(new Error('Backend service busy'), { code: 'UPDATE_BUSY' });
 		const spec = mod.handoff;
 		if (!Number.isSafeInteger(spec.version) || spec.version < 1) throw new Error('Invalid backend state version');
 		const used = new Set(), stops = [];
 		let state;
-		if (current) {
-			const previous = current.spec;
-			state = structuredClone(sync(previous.snapshot?.(current.exports)));
+		if (slot.current) {
+			const previous = slot.current.spec;
+			state = structuredClone(sync(previous.snapshot?.(slot.current.exports)));
 			if (previous.version !== spec.version) {
 				const migrate = previous.version > spec.version ? previous.downgrade : spec.migrate;
 				if (!migrate) throw new Error('No migration for backend state');
@@ -153,14 +166,14 @@ export async function createHandoff(initial, inputs, life, report) {
 			...register, state, services, track, acquired: resources.acquired,
 			get stopped() { return life.stopped; },
 			get live() { return life.live; },
-			onStart(start) { if (!current) life.onStart(start); },
+			onStart(start) { if (!slot.current) life.onStart(start); },
 			onClose(stop) { stops.push(stop); },
 			// Only inert state or exclusive host handles belong here.
 			keep(key, create, close) {
 				if (!key || used.has(key)) throw new Error('Duplicate backend resource: ' + key);
 				used.add(key);
 				if (!shared.has(key)) {
-					if (current) throw new Error('Unknown backend resource: ' + key);
+					if (slot.current) throw new Error('Unknown backend resource: ' + key);
 					const value = sync(create());
 					shared.set(key, value);
 					if (close) life.onClose(() => close(value));
@@ -170,7 +183,7 @@ export async function createHandoff(initial, inputs, life, report) {
 			resource(key, create, close) {
 				if (!key || used.has(key)) throw new Error('Duplicate backend resource: ' + key);
 				used.add(key);
-				const previous = current?.resources.values;
+				const previous = slot.current?.resources.values;
 				if (previous && !previous.has(key)) throw new Error('Unknown backend resource: ' + key);
 				if (candidate) {
 					const value = sync(create(resources.owner, previous?.get(key)));
@@ -183,7 +196,7 @@ export async function createHandoff(initial, inputs, life, report) {
 		try {
 			const provided = sync(mod.install?.(inputs, scope)) ?? {};
 			scope.state = undefined; // A persistent listener may retain this scope.
-			if (used.size !== shared.size + (current?.resources ?? resources).values.size) throw new Error('Missing backend resource');
+			if (used.size !== shared.size + (slot.current?.resources ?? resources).values.size) throw new Error('Missing backend resource');
 			if (!provided || Object.keys(provided).length !== mod.provides.length) throw new Error('Invalid backend exports');
 			for (const key of mod.provides) {
 				const value = provided[key];
@@ -191,10 +204,10 @@ export async function createHandoff(initial, inputs, life, report) {
 				const methods = spec.methods[key];
 				if (spec.forward?.includes(key)) {
 					if (!value || typeof value !== 'object') throw new Error('Invalid backend service: ' + key);
-					if (!current) services[key] = forward(key);
+					if (!slot.current) services[key] = forward(key);
 					else {
 						// Inspect descriptors without invoking getters that may start work.
-						for (let object = current.exports[key]; object && object !== Object.prototype; object = Object.getPrototypeOf(object)) {
+						for (let object = slot.current.exports[key]; object && object !== Object.prototype; object = Object.getPrototypeOf(object)) {
 							for (const [name, descriptor] of Object.entries(Object.getOwnPropertyDescriptors(object))) {
 								if (name === 'constructor' || typeof descriptor.value !== 'function') continue;
 								if (typeof value[name] !== 'function') throw new Error('Missing backend method: ' + key + '.' + name);
@@ -205,27 +218,27 @@ export async function createHandoff(initial, inputs, life, report) {
 				}
 				if (spec.functions?.includes(key)) {
 					if (typeof value !== 'function') throw new Error('Missing backend function: ' + key);
-					if (!current) services[key] = (...args) => track(current.exports[key](...args));
+					if (!slot.current) services[key] = (...args) => track(slot.current.exports[key](...args));
 					continue;
 				}
 				if (methods && value != null) {
-					if (current && services[key] == null) throw new Error('Changed optional service: ' + key);
+					if (slot.current && services[key] == null) throw new Error('Changed optional service: ' + key);
 					for (const name of methods) {
 						if (typeof value?.[name] !== 'function') throw new Error('Missing backend method: ' + key + '.' + name);
 					}
 					for (const field of spec.fields?.[key] ?? []) {
 						if (!(field in value)) throw new Error('Missing backend field: ' + key + '.' + field);
 					}
-				} else if (current && value !== services[key]) throw new Error('Changed shared service: ' + key);
-				if (!current) services[key] = methods && value != null ? expose(key, methods) : value;
+				} else if (slot.current && value !== services[key]) throw new Error('Changed shared service: ' + key);
+				if (!slot.current) services[key] = methods && value != null ? expose(key, methods, spec.fields?.[key] ?? []) : value;
 			}
 			const next = { spec, exports: provided, stops, hooks, resources };
 			return {
 				hooks,
 				abort: () => Promise.all([release(stops), candidate?.close(false)]),
 				commit() {
-					const old = current;
-					current = next;
+					const old = slot.current;
+					slot.current = next;
 					if (old) void release(old.stops);
 					if (candidate) {
 						void old?.resources.close(false);
@@ -238,13 +251,8 @@ export async function createHandoff(initial, inputs, life, report) {
 			throw error;
 		}
 	}
-	const first = await stage(initial);
-	try {
-		prepare(initial, first).commit();
-	} catch (error) {
-		await first.close(true);
-		throw error;
+	function shutdown() {
+		return Promise.all([release(slot.current.stops), slot.current.resources.close(true)]);
 	}
-	life.onClose(() => Promise.all([release(current.stops), current.resources.close(true)]));
-	return { services: Object.freeze(services), hooks: current.hooks, prepare, stage };
+	return { prepare, stage, shutdown };
 }

@@ -12,7 +12,7 @@ import { bundleServer } from '../desktop-build/stage-bundled.mjs';
 import { createUpdateStore, signUpdate } from '../../src/retainnote/server/updates/store.mjs';
 import { updateDirectory } from '../../src/retainnote/server/updates/config.mjs';
 import { readAgentHostFile } from '../../src/retainnote/server/agent-host-file.mjs';
-import { backendEntries } from '../../src/retainnote/updates/backend-catalog.mjs';
+import { backendEntries, kernelId } from '../../src/retainnote/updates/backend-catalog.mjs';
 import { buildModule, repository } from './build.mjs';
 import { publish } from './publish.mjs';
 
@@ -52,7 +52,7 @@ test('signed production update preserves editor and draft, rejects broken render
 	await cp(join(repository, 'packages'), join(root, 'packages'), { recursive: true, filter: (p) => !p.endsWith('node_modules') });
 	await bundleServer(repository, root);
 	const backendIds = Object.keys(backendEntries);
-	await publish(['publish', ...backendIds, '--dir', dir, '--key', key]);
+	await publish(['publish', kernelId, ...backendIds, '--dir', dir, '--key', key]);
 	const client = process.env.TEST_BUILT_CLIENT ? resolve(process.env.TEST_BUILT_CLIENT) : join(root, 'client');
 	if (!process.env.TEST_BUILT_CLIENT) {
 		delete process.env.RETAINNOTE_MILKDOWN_BUNDLED; // same aliases as the desktop build
@@ -111,7 +111,7 @@ test('signed production update preserves editor and draft, rejects broken render
 		.toBe(target).catch((error) => { console.warn(log.join('').slice(-1100)); throw error; });
 	// Boot with every signed package, then switch one stateless HTTP handler
 	// without replacing its service, losing the draft or restarting the AI.
-	for (const id of backendIds) await active(id, 1);
+	for (const id of [kernelId, ...backendIds]) await active(id, 1);
 	const id = 'backend-repositories';
 	const agent = readAgentHostFile(join(notes, 'blog')).pid;
 	const readRepos = async () => (await page.request.get(url + 'api/retainnote/repos')).json();
@@ -222,6 +222,24 @@ test('signed production update preserves editor and draft, rejects broken render
 		return ws;
 	};
 	const sockets = await Promise.all(['collab', 'page-share'].map(connect));
+	// Exercise a different router inside a signed kernel while both sockets
+	// and the original event stream are open. Updating all modules below also
+	// verifies that the new kernel can perform subsequent state migrations.
+	await edit('router.mjs', 'const raw = (request.url', "response.setHeader('x-test-kernel', 'second'); const raw = (request.url");
+	const kernelHeader = async () => (await page.request.get(api + 'repos')).headers()['x-test-kernel'];
+	assert.equal(await kernelHeader(), undefined);
+	const upgradeKernel = async version => store.install(signUpdate({
+		id: kernelId, version, api: 1, code: await buildModule(kernelId, { root }),
+	}, privateKey));
+	await upgradeKernel(2);
+	await active(kernelId, 2);
+	assert.equal(await kernelHeader(), 'second');
+	// A signed but incompatible router may not change even one route.
+	await edit('router.mjs', 'pattern.source, names, body, streams', 'pattern.source, names, body, streams, 0');
+	await upgradeKernel(3);
+	await expect.poll(async () => (await store.pending())[kernelId], { timeout: 12000 }).toBeUndefined();
+	await active(kernelId, 2);
+	assert.equal(await kernelHeader(), 'second');
 	for (const release of releases) await store.install(release);
 	await Promise.all(releases.map(release => active(release.id, release.version)));
 	assert.deepEqual(await store.pending(), {});
@@ -246,7 +264,13 @@ test('signed production update preserves editor and draft, rejects broken render
 	assert.equal(changed.headers()['x-test-monitor'], 'new-sampler');
 	assert.equal(changed.headers()['x-test-app'], 'live');
 	assert.equal((await changed.json()).updated, true);
-	await stage('restore', ...backendIds);
+	assert.equal(changed.headers()['x-test-kernel'], 'second');
+	await stage('rollback', kernelId);
+	await active(kernelId, 4);
+	assert.equal(await kernelHeader(), undefined);
+	assert.equal((await (await search()).json()).updated, true);
+	await stage('restore', kernelId, ...backendIds);
+	await active(kernelId, 5);
 	await Promise.all(releases.map(release => active(release.id, release.version + 1)));
 	assert.equal((await (await page.request.get(api + 'drive')).json()).transferred, undefined);
 	assert.notEqual((await readRepos()).repositories[0]?.id, 'handoff-test');

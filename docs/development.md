@@ -27,9 +27,9 @@ src/
     collab/           实时协同（试验）：一页和服务器上共用的文档连着（live-page.ts），见下面「实时协同」
     api/              和后端说话：按领域分（http.ts 是请求和出错，events.ts 跟随服务器的事件，其余的和 server/routes/ 大致一一对应）；client.ts 把它们全部转出，给还没改引用的代码
     server/           本机后端，开发版和生产版共用
-      core/           dependencies.mjs 校验依赖与排序，modules.mjs 管理安装、启动、请求分发和资源释放
+      core/           dependencies.mjs 校验依赖与排序，modules.mjs 持有服务和监听器，kernel.mjs 负责请求分发与模块交接
       modules/        index.mjs 汇总模块，每个模块声明安装输入、公开服务和路由依赖
-      routes/         HTTP 接口按业务分组，index.mjs 定义接口使用的服务类型，api.mjs 统一检查请求
+      routes/         HTTP 接口按业务分组，index.mjs 定义接口使用的服务类型，router.mjs 统一检查请求
       articles/       文章：读写、文件、发布前检查（markdown-pipeline.mjs：和博客一样的 Markdown 插件）、git、历史版本、文献库、磁盘监视、全文索引（text-index.mjs）和按词找段落（passage-search.mjs）
       files/ drive/   文章的文件（含回收站）；资料库和它的全文
       ai/             RetainNote 里的 pi（pi-agent.mjs，交给 @blog/agents 的对话用）、交给 @blog/agents 的 RetainNote 约定（retainnote-agents.mjs：告诉 AI 的话、对话页面的格式、推送 helper）、面板里有哪些 AI（agent-settings.mjs）和 AI 设置、识图、定时任务（automations.mjs：到时间把一段话发给 AI，存在 chats/automations.json）；对话本身在 packages/agents；ai/assemble.mjs 组装这些
@@ -110,7 +110,7 @@ RetainNote 的界面、提示和服务器返回给界面的话，都已经交给
 - **写法**：代码里直接写中文，交给 `t()`：`t('已移动到 {path}', { path })`（`@blog/i18n/index.mjs`）。参数用 `{名字}`，不要用模板字符串拼。中文就是原文，不需要翻译表；别的语言是 `packages/i18n/locales/<语言>.json`，从中文原文对到译文，在 `locales/index.mjs` 里登记。表里没有的句子照样显示中文。
 - **不要翻译的中文**：写进文章的内容（标题、图注、参考文献）、匹配用的正则、给 AI 的提示词。在这一行加注释 `i18n-ignore`。
 - **页面**：服务器按设置（或浏览器的语言）定下语言，写在 `<html lang data-retainnote-locale>` 上；`main.ts` 第一个导入 `locale.ts` 设好语言，后面模块里的文字才会用这个语言。页面每个请求都带一个 `retainnote-locale` cookie。
-- **服务器**：`api.mjs` 在请求自己的语言里处理它（`@blog/i18n/server.mjs`，AsyncLocalStorage），所以 `t()` 要在处理请求时调用，不要在模块顶层先算好。
+- **服务器**：`router.mjs` 在请求自己的语言里处理它（`@blog/i18n/server.mjs`，AsyncLocalStorage），所以 `t()` 要在处理请求时调用，不要在模块顶层先算好。
 - **检查**：`packages/i18n/test/i18n.test.ts` 检查 RetainNote 的代码（`src/retainnote`、`src/plugins`、`plugins`、`packages`）里没有漏掉的中文：要么交给 `t()`，要么标 `i18n-ignore`。
 
 ## 命令
@@ -173,7 +173,7 @@ E2E_ISOLATED=1 npx playwright test -c tests/e2e/playwright.config.ts
 
 RetainNote 的前端通过 `/api/retainnote/*` 和后端说话，这些接口只接受本机的请求，也只接受本机页面发来的请求。它们是给 RetainNote 自己用的，没有承诺稳定；程序和 AI 要操作页面，请用 [retainnote 命令或 MCP 服务](ai-tools.md)，它们直接调用同样的后端模块。
 
-接口按领域分在 `src/retainnote/server/routes/` 里（文章、文章的文件、资料库、AI、后台任务和小程序、插件），每个文件用 `api.get('/articles/:slug', …)` 这样登记。安全检查都在 `src/retainnote/server/api.mjs` 里统一做，登记的接口不用自己管：
+接口按领域分在 `src/retainnote/server/routes/` 里（文章、文章的文件、资料库、AI、后台任务和小程序、插件），每个文件用 `api.get('/articles/:slug', …)` 这样登记。安全检查都在 `src/retainnote/server/router.mjs` 里统一做，登记的接口不用自己管：
 - 只接受本机的请求；
 - 只接受 RetainNote 自己页面发来的请求；
 - POST、PUT 必须声明请求类型：默认是 JSON，上传文件的接口登记时写 `{ body: 'application/octet-stream' }`。
@@ -183,6 +183,8 @@ RetainNote 的前端通过 `/api/retainnote/*` 和后端说话，这些接口只
 桌面版按[独立后端包](../tools/hot-update/README.md#22-个独立后端包)构建和升级。新增模块时同步登记[发布清单](../src/retainnote/updates/backend-catalog.mjs)、[入口](../src/retainnote/server/modules/index.mjs)及[私有实现范围](../tools/hot-update/backend.mjs)。
 
 单独更新处理函数时不会重新执行 `install`。跨版本保留的监听器、连接和任务队列由宿主管理。把可替换的业务处理函数声明在模块的 `live` 对象中，放入随本模块构建的 `*.live.mjs` 文件。通过 `life.live` 在每次收到新事件时选择处理函数。中间件用 `life.use` 回调的第四个参数，私有路由用 `life.onRoutes` 回调的第二个参数，保证同一请求沿用同一版本。需要原子重新注册时，`life.onReplace` 的回调必须同步且失败不改变原状态。构建器把路由和指定处理文件排除在安装指纹之外，新增文件后应验证发布包包含它、指纹符合预期、旧连接不丢失以及恢复内置版可用。
+
+[主服务内核](../tools/hot-update/README.md#主服务内核)用 `server-kernel` 单独发布。内核绑定只同步重建调度和路由。注册路由时不得启动后台任务或修改服务。跨内核保留的服务对象、未完成调用计数和资源放在引导层持有的槽位中。`api.mjs` 导出公共 API，`api-shared.mjs` 保证各代路由和业务包使用同一个响应标记。
 
 全部 22 个后端模块均支持[在线交接服务实例](../tools/hot-update/README.md#实例交接)，参考 `modules/settings.mjs`、`modules/databases.mjs` 和 `core/handoff.test.mjs`。
 

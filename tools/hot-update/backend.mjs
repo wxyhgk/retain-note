@@ -3,7 +3,7 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 import { build } from 'esbuild';
 import { parseSync } from 'vite';
-import { backendEntries } from '../../src/retainnote/updates/backend-catalog.mjs';
+import { backendEntries, kernelId, serverPackages } from '../../src/retainnote/updates/backend-catalog.mjs';
 
 const hash = text => createHash('sha256').update(text).digest('hex');
 const server = 'src/retainnote/server/';
@@ -13,6 +13,7 @@ const slash = path => path.replaceAll('\\', '/');
 // types, async contexts, native dependencies and the separate agent stay in the
 // host. A new host import is only usable if the installed build supplies it.
 const owned = {
+	[kernelId]: /^(?:router|core\/(?:handoff|dependencies))\.mjs$/,
 	workspace: /^(?:notion\/|system\/(?:page-errors|storage-use)\.)/,
 	settings: /^(?:author-prefs|devices-here)\./,
 	articles: /^articles\/(?!article-conflict|markdown-pipeline|page-version|last-writers|to-review|databases|ai-columns|article-files|code-file-previews|notes-index)/,
@@ -83,8 +84,8 @@ function resourceFingerprint(main, root, graph) {
 // dependency (including a single copy of i18n and the API reply symbols).
 export async function buildBackend(id, root, { entry, bridges = new Map() } = {}) {
 	root = realpathSync(root); // esbuild resolves imports from the physical directory.
-	const name = id.slice('backend-'.length);
-	const main = resolve(root, entry ?? backendEntries[id]);
+	const name = id === kernelId ? id : id.slice('backend-'.length);
+	const main = resolve(root, entry ?? serverPackages[id]);
 	const imports = new Map();
 	const links = {
 		name: 'backend-package',
@@ -138,13 +139,13 @@ export async function buildBackend(id, root, { entry, bridges = new Map() } = {}
 	return { format: 1, id, setup, source, inputs };
 }
 
-// Build the same 22 independent packages for first install as for publication.
+// Build the same kernel and 22 independent packages for first install as for publication.
 // esbuild links the bridge entries and the host together, so shared state has
 // one owner. The package itself never imports implementation chunks by hash.
 export async function desktopPackages(root) {
 	root = realpathSync(root);
 	const bridges = new Map();
-	const packages = await Promise.all(Object.keys(backendEntries).map(id => buildBackend(id, root, { bridges })));
+	const packages = await Promise.all(Object.keys(serverPackages).map(id => buildBackend(id, root, { bridges })));
 	// The same file used through a bridge is also part of the installed host.
 	// Keep it out of automatic --since releases even if one package bundles it.
 	const shared = new Set([...bridges.values()].map(bridge => slash(relative(root, bridge.target))));
@@ -176,7 +177,11 @@ export async function desktopPackages(root) {
 			builder.onResolve({ filter: /^bridge:/ }, ({ path }) => ({ path: path.slice(7), namespace: 'bridge' }));
 			builder.onLoad({ filter: /.*/, namespace: 'bridge' }, ({ path }) => ({ contents: wrappers.get(path), resolveDir: root }));
 			builder.onResolve({ filter: /^\.\/[a-z]+\.mjs$/ }, ({ path, importer }) => {
-				if (slash(relative(root, importer)) !== server + 'modules/index.mjs') return;
+				const from = slash(relative(root, importer));
+				if (from === server + 'core/modules.mjs' && path === './kernel.mjs') {
+					return { path: './server-parts/' + kernelId + '.mjs', external: true };
+				}
+				if (from !== server + 'modules/index.mjs') return;
 				const id = 'backend-' + path.slice(2, -4);
 				if (Object.hasOwn(backendEntries, id)) return { path: './server-parts/' + id + '.mjs', external: true };
 			});

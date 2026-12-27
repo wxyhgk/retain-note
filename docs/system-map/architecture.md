@@ -8,7 +8,8 @@ flowchart LR
     Device["远程浏览器 / iPad"] --> Proxy["配对 HTTPS 代理"]
     Proxy --> Main["主服务 · Vite 或 Node HTTP"]
     UI -->|"HTTP / SSE"| Main
-    Main --> Modules["模块管理"]
+    Main --> Bootstrap["引导层 · 监听端口、验签、服务引用"]
+    Bootstrap --> Modules["server-kernel · 请求分发、模块交接"]
     Modules --> Domain["笔记、数据库、文件、搜索、扩展、后台任务"]
     Modules --> Shared["配置、事件、权限、日志"]
     Modules <-->|"AI 路由转发与 RPC"| Agent["AI 子进程"]
@@ -43,6 +44,8 @@ flowchart LR
 
 ### 后端发布边界
 
+[引导层](../../src/retainnote/server/core/modules.mjs)保持 HTTP 监听器、已安装模块、服务引用和运行状态。独立签名的 [server-kernel](../../src/retainnote/server/core/kernel.mjs) 根据当前模块重新校验依赖、构建路由，校验通过后一次切换请求、握手及后续模块升级的入口。旧请求自然结束。原模块正在异步准备的资源若跨越内核版本，会释放并重试。内核发布、回退和恢复内置版共用[同一套签名流程](../../tools/hot-update/README.md#主服务内核)。
+
 [构建器](../../tools/hot-update/backend.mjs)分别打包业务入口，公共依赖由桌面宿主提供。开发版继续直接加载源码。生产版按[签名清单](../../src/retainnote/updates/backend-catalog.mjs)选择包，[加载器](../../src/retainnote/server/core/packages.mjs)在装配前校验发布内容、服务声明和依赖，装配后提交版本。22 个模块都可在线切换兼容的路由和处理函数。每次请求使用进入时的路由和中间件，宿主保留已有的连接、任务和监听器。安装指纹变化时，[实例交接](../../src/retainnote/server/core/handoff.mjs)为全部 22 个模块保留资源和服务引用，在相关调用空闲时迁移状态并切换实例、私有路由、请求观察和握手回调。资源指纹变化时，先在事务外准备异步依赖，再在事务内交接数据、订阅和独占句柄。校验通过后启用新版，释放旧版独占资源。失败时清理候选资源。各包的边界见[发布指南](../../tools/hot-update/README.md#22-个独立后端包)。
 
 ## 主要所有权
@@ -50,7 +53,7 @@ flowchart LR
 | 层 | 责任与入口 | 验证入口 |
 |---|---|---|
 | UI、壳与前端 API | `main.ts`、`shell/`、`wiring/` 装配编辑器、AI 面板和其他界面。`api/http.ts` 和 `api/events.ts` 封装 HTTP 和 SSE；`client-build.mjs` 生成可给桌面与远端使用的前端构建。 | [导航](../../tests/e2e/navigation.spec.ts)、[配对设备断线后补发](../../src/retainnote/server/remote/remote-access.test.mjs)、[客户端构建](../../tests/client-build.test.ts) |
-| HTTP 与领域服务 | `server/api.mjs` 负责本机请求来源与路由边界，`server/routes/` 登记具体方法。领域服务持有状态，事件流的恢复由各自的路由决定，例如远程文章事件会按游标补发，游标失效时提示重新同步。 | [API 边界](../../src/retainnote/server/retainnote-api.test.mjs)、[远程事件恢复](../../src/retainnote/server/remote/remote-access.test.mjs) |
+| HTTP 与领域服务 | `server/router.mjs` 负责本机请求来源与路由边界，`server/routes/` 登记具体方法。领域服务持有状态，事件流的恢复由各自的路由决定，例如远程文章事件会按游标补发，游标失效时提示重新同步。 | [API 边界](../../src/retainnote/server/retainnote-api.test.mjs)、[远程事件恢复](../../src/retainnote/server/remote/remote-access.test.mjs) |
 | AI 进程 | 有 HTTP 服务时默认单独启动 `src/retainnote/agent-host.mjs`，AI 一侧（`server/ai/`、`server/notify/`、`packages/agents/`、Pi）都在这里跑。`server/agent-process/launcher.mjs` 按 `routes/ai-prefixes.mjs` 的 `AI_PREFIXES` 转发 AI 路由，两边经 `server/rpc.mjs`（本机 HTTP、带令牌）互相调用。主进程重启时 AI 进程不退，新主进程按笔记根 `.retainnote-cache/agent-host.json` 接回它。设 `RETAINNOTE_AI_PROCESS=0`（排查用）或在中间件模式时，AI 在主进程内装配。两个进程以同一本机用户运行，分进程不是权限隔离。Agent 协议、会话与 Transcript 在 `packages/agents/` 和 `packages/agent-protocol/`。 | [进程边界](../../src/retainnote/server/ai-boundary.test.mjs)、[路由归属](../../src/retainnote/server/routes/ai-index.test.mjs)、[主进程重启时续接 AI](../../src/retainnote/server/agent-process/agent-process.test.mjs) |
 | 扩展内核 | `packages/kernel/` 负责插件注册与作用域，`plugins/` 提供内置块与扩展服务。小程序和声明式规则另有自己的加载与信任边界。 | [插件与计算](extensions/plugins-and-compute.md)、[小程序](extensions/mini-apps.md) |
 | 桌面与设备宿主 | `tools/retainnote-app/` 是 Tauri 桌面宿主，`tools/retainnote-electron/` 提供另一套 Chromium 宿主与浏览器桥，`tools/retainnote-ipad/` 是远程配对客户端。终端面板经 `server/system/terminal-host.mjs` 管理 `tools/retainnote-terminal/` 的 Rust 后台进程。 | [宿主能力](runtime/remote-and-browser.md)、[终端宿主](../../src/retainnote/server/system/terminal-host.test.mjs)、[终端界面](../../tests/e2e/terminal.spec.ts) |

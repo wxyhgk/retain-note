@@ -1,4 +1,4 @@
-import { backendEntries } from './backend-catalog.mjs';
+import { serverPackages } from './backend-catalog.mjs';
 
 // API 1 is the contract between a signed module and the installed shell.
 // Never interpret an id from an update as a file name or an arbitrary import.
@@ -16,7 +16,7 @@ export const views = Object.freeze({
 });
 
 export const services = Object.freeze({
-	...backendEntries,
+	...serverPackages,
 	'server-runtime': 'src/retainnote/server/capabilities/runtime-status.mjs',
 	'compute-xtb': 'plugins/xtb/program.mjs',
 	'compute-crest': 'plugins/crest/program.mjs',
