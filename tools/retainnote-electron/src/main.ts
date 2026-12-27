@@ -1,4 +1,4 @@
-import { app, BaseWindow, clipboard, Menu, Notification, WebContentsView, ipcMain, screen, shell, session } from 'electron';
+import { app, BaseWindow, clipboard, Menu, Notification, Tray, WebContentsView, ipcMain, screen, shell, session } from 'electron';
 
 // The shell's own files live where the Tauri app kept its config (blog.retainnote.app), so window
 // places and zoom carry over from it untouched.
@@ -14,18 +14,14 @@ app.setName('RetainNote');
 // Now it only brings this window forward.
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) app.quit();
-app.on('second-instance', () => {
-	if (baseWindow && !baseWindow.isDestroyed()) {
-		baseWindow.show();
-		baseWindow.focus();
-	}
-});
+app.on('second-instance', () => revealMainWindow());
 import type { IpcMainInvokeEvent } from 'electron';
 import { randomBytes } from 'node:crypto';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { appendFileSync, closeSync, createWriteStream, existsSync, mkdirSync, openSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { createCdpHttpBridge } from './cdp-http.js';
 import { textMenu } from './text-menu.js';
+import { createTray, revealSteps, type DesktopTray } from './tray.js';
 import { listenForUpgrade } from './windows-upgrade.js';
 import { configuredNotes, fastEnvironment as makeFastEnvironment, readLoginPath, resolveNodeExecutable, startupNavigation, waitForReadyLine } from './startup.js';
 import type { Server } from 'node:http';
@@ -85,6 +81,9 @@ let child: ChildProcess | null = null;
 let currentUrl: URL | null = null;
 let ownedReviewToken: string | null = null;
 let appIsQuitting = false;
+let mainWindowStarted = false;
+// Held here for as long as the app runs: a Tray nothing refers to is collected, and its icon goes with it.
+let tray: DesktopTray | null = null;
 
 /** The RetainNote bundled into this app (`Contents/Resources/retainnote`, staged by retainnote-app/build.sh
  *  --bundled): its server and built pages, so the app runs on a machine with neither the repository nor node. */
@@ -273,7 +272,48 @@ function trusted(event: IpcMainInvokeEvent): void {
 	if (!trustedContents.has(event.sender.id)) throw new Error('unauthorized desktop IPC');
 }
 
+/** Brings the main window to the front, made again if it is gone (a second launch, the Dock, the tray). */
+function revealMainWindow(): void {
+	const window = baseWindow && !baseWindow.isDestroyed() ? baseWindow : null;
+	const steps = revealSteps({
+		platform: process.platform,
+		started: mainWindowStarted,
+		quitting: appIsQuitting,
+		window: !window ? 'none' : window.isMinimized() ? 'minimized' : 'other',
+	});
+	for (const step of steps) {
+		if (step === 'create') createMainWindow();
+		else if (step === 'activate') {
+			app.show();
+			app.focus({ steal: true });
+		} else window?.[step]();
+	}
+}
+
+/** The tray's 新建页面: the page makes it, as its own button does. Its menu item is off while no page is there. */
+function newPageFromTray(): void {
+	revealMainWindow();
+	const contents = retainnoteView?.webContents;
+	// Disabled: the installer has had the page save and is about to quit the app (prepareUpgrade).
+	if (appIsQuitting || !contents || contents.isDestroyed() || !baseWindow?.isEnabled()) return;
+	contents.focus();
+	contents.send('desktop:new-page');
+}
+
+function setupTray(): void {
+	tray = createTray(process.platform, {
+		make: (icon) => new Tray(join(app.getAppPath(), 'static', icon)),
+		menu: (template) => Menu.buildFromTemplate(template),
+		// app.quit() is the app menu's own 退出: before-quit below does the rest.
+		act: { open: revealMainWindow, newPage: newPageFromTray, quit: () => app.quit() },
+		warn: (error) => console.warn('[retainnote-electron] no tray:', error instanceof Error ? error.message : String(error)),
+	});
+}
+
 function installIpc(): void {
+	ipcMain.on('desktop:tray', (event, words: unknown) => {
+		if (event.sender === retainnoteView?.webContents) tray?.connected(words);
+	});
 	ipcMain.on('desktop:review-token', (event) => {
 		event.returnValue = trustedContents.has(event.sender.id) && event.sender.id === reviewContentsId ? ownedReviewToken : null;
 	});
@@ -870,6 +910,7 @@ const SMOKE_OUT = process.env.RETAINNOTE_SMOKE_OUT || '';
 const smokeMode = Boolean(SMOKE_OUT || process.env.RETAINNOTE_SMOKE);
 
 function createMainWindow(): void {
+	mainWindowStarted = true;
 	const saved = readPlace();
 	// No native title bar (macOS only; Windows/Linux keep their native frame and caption buttons): the page's
 	// own bar is the title bar, and the traffic lights sit over its left end, where the page leaves them room
@@ -890,6 +931,11 @@ function createMainWindow(): void {
 	retainnoteView = trustedView(() => baseWindow);
 	reviewContentsId = retainnoteView.webContents.id;
 	baseWindow.contentView.addChildView(retainnoteView);
+	retainnoteView.webContents.on('did-start-navigation', ({ isMainFrame, isSameDocument }) => {
+		if (isMainFrame && !isSameDocument) tray?.disconnected();
+	});
+	retainnoteView.webContents.on('render-process-gone', () => tray?.disconnected());
+	retainnoteView.webContents.once('destroyed', () => tray?.disconnected());
 	// At creation on Windows the content view may not be laid out yet (0x0); sizing the view then leaves it blank until the next resize.
 	const syncView = () => {
 		if (!baseWindow || baseWindow.isDestroyed() || !retainnoteView || retainnoteView.webContents.isDestroyed()) return;
@@ -997,6 +1043,7 @@ const firstWindow = app.whenReady().then(() => {
 	if (!gotSingleInstanceLock) return;
 	wireDownloads();
 	createMainWindow();
+	setupTray();
 	if (process.platform === 'win32' && app.isPackaged && !process.env.RETAINNOTE_REPO) {
 		const repo = bundledRepo();
 		if (repo) {
@@ -1005,10 +1052,7 @@ const firstWindow = app.whenReady().then(() => {
 			app.once('before-quit', dispose);
 		}
 	}
-	app.on('activate', () => {
-		if (!baseWindow || baseWindow.isDestroyed()) createMainWindow();
-		else { baseWindow.show(); baseWindow.focus(); }
-	});
+	app.on('activate', revealMainWindow);
 });
 // Only the lock owner may start the packaged server. Overlap Node startup with
 // Electron initialization. createMainWindow joins this same in-flight start.
@@ -1022,5 +1066,10 @@ app.on('before-quit', () => {
 	browserBridge = null;
 	browserBridgeUrl = null;
 	stopOwnedServer();
+});
+// Not in before-quit: what stops a quit after it would leave the app running without its icon.
+app.on('will-quit', () => {
+	tray?.dispose();
+	tray = null;
 });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

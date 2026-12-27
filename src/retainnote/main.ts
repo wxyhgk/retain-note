@@ -97,6 +97,7 @@ import { createDrive } from './wiring/drive';
 import { createLibrary } from './wiring/library';
 import { startPlugins } from './wiring/plugins';
 import { bindPageKeys } from './wiring/keys';
+import { desktopBridge } from './common/desktop-bridge';
 import { createReading } from './wiring/reading';
 import { createReadingPlace } from './pages/reading-place';
 import { createFindBar } from './editor/find-in-article';
@@ -1003,6 +1004,14 @@ const opening = (shellState.get().view === 'chat' ? articleList.load() : pages.o
 	},
 	showInitialArticleError,
 );
+// The desktop app's tray: its words in the page's language, and its 新建页面 as the left column's.
+const desktop = desktopBridge();
+if (desktop?.platform === 'electron') {
+	void opening.then(() => desktop.electron.window.connectTray?.(
+		{ open: t('打开 RetainNote'), newPage: t('新建页面'), quit: t('退出 RetainNote') },
+		() => void pages.newPage(),
+	));
+}
 // Hand off the snapshot once the editor can accept input. Files and
 // backlinks are independent and can still be scanning a large notebook.
 void Promise.race([opening, shown]).then(() => {

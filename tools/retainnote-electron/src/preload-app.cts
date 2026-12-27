@@ -25,6 +25,10 @@ const desktop: RetainNoteDesktop = Object.freeze({
 				ipcRenderer.send('desktop:upgrade-ready', request, saved);
 			});
 		},
+		connectTray: (words: { open: string; newPage: string; quit: string }, newPage: () => void) => {
+			ipcRenderer.on('desktop:new-page', () => newPage());
+			ipcRenderer.send('desktop:tray', words);
+		},
 	}),
 	browser: Object.freeze({
 		listTabs: () => invoke<BrowserTab[]>('desktop:browser:list'),
