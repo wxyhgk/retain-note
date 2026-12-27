@@ -297,11 +297,13 @@ export function renderedAnswerTests(): void {
 		expect(new Set(ids).size).toBe(ids.length);
 		expect(ids.filter((id) => Number(id.slice(1)) >= 32)).toEqual([]);
 
-		// Left at its end: opened again where it was left.
+		// Left at its end, and known to be (reading-place.ts notes it a moment after the scrolling): opened again there.
+		const placeKept = () => page.evaluate((id) => id in JSON.parse(localStorage.getItem('retainnote.ai-reading') ?? '{}'), long);
+		await expect.poll(placeKept).toBe(true);
 		await transcript.hover();
 		await expect(async () => {
 			await page.mouse.wheel(0, 100_000);
-			await expect(message(page, 'm39')).toBeInViewport({ timeout: 500 });
+			await expect.poll(placeKept, { timeout: 2000 }).toBe(false);
 		}).toPass();
 		// Another opened, then this one again: drawn at once from what is kept, not asked for again.
 		const row = (id: string) => page.locator(`#chat-list .chat-row[data-chat="${id}"]`);
