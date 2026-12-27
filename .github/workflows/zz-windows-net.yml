@@ -1,0 +1,17 @@
+name: Windows interfaces (temporary)
+on: { push: { branches: [claude/funny-carson-7oa7j4] } }
+jobs:
+  net:
+    strategy: { fail-fast: false, matrix: { os: [windows-2022, windows-2025] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '26' }
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - shell: bash
+        run: |
+          node -e "for (const [n,e] of Object.entries(require('os').networkInterfaces())) for (const x of e) if (x.family==='IPv4') console.log('NET', JSON.stringify([n,x.address,x.mac,x.internal]))"
+          node -e "import('./src/retainnote/server/remote/remote-access.mjs').then(m=>console.log('FOUND',JSON.stringify(m.reachableAddresses())))"
+          node --test --test-name-pattern="on Windows|on Linux|the addresses another" src/retainnote/server/remote/remote-access.test.mjs
