@@ -297,6 +297,29 @@ test.describe('by the rules', () => {
 		await expect(live.locator('.ai-message')).not.toContainText('好的！下面是');
 	});
 
+	test('scrolled by the reader just after a part is opened: where they go, not taken back to the part kept in place', async ({ page }) => {
+		await openAi(page);
+		const first = await sample(page);
+		await sample(page);
+		const held = part(first, 'Hartree-Fock（HF）方法');
+		await held.scrollIntoViewIfNeeded();
+		await held.hover();
+		await page.keyboard.press('Alt+Digit3');
+		await expect(bar(first)).toHaveAttribute('data-level', '3');
+		// Past the opening and recent-end windows of the conversation's own following (stick-to-end.ts).
+		await page.waitForTimeout(2200);
+		const top = async () => (await held.boundingBox())!.y;
+		const before = await top();
+		// Scrolled as soon as it is being kept in place (LEAVE_END), for half a second.
+		const kept = pane(page).locator('.ai-transcript').evaluate((node) => new Promise<void>((done) => node.addEventListener('ai-leave-end', () => done(), { once: true })));
+		await held.click();
+		await kept;
+		await page.mouse.wheel(0, 300);
+		await expect(held).toHaveAttribute('data-fold-open', '');
+		await page.waitForTimeout(800);
+		expect(await top()).toBeLessThan(before - 200);
+	});
+
 	test('⌘ + the wheel over an answer: through the levels, the part under the pointer where it was; half way, back to the nearer level; ⌘F opens the part with words its level leaves out', async ({ page }) => {
 		await page.setViewportSize({ width: 1400, height: 900 });
 		await openAi(page, 600);

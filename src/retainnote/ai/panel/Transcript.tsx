@@ -619,6 +619,8 @@ export function Transcript({ state, actions, digestHost = null, startTray }: { s
 	// the other's); not found within a few seconds, at its end as before.
 	const placing = useRef<{ id: string; place: ReturnType<typeof placeOf>; since: number; done: boolean } | null>(null);
 	const restoring = useRef(false);
+	/** The conversation put back where it was read, the reader not having moved in it since. */
+	const putBackIn = useRef<string | null>(null);
 	if (conversation && placing.current?.id !== conversation.id) {
 		const place = placeOf(conversation.id);
 		placing.current = { id: conversation.id, place, since: Date.now(), done: !place };
@@ -640,6 +642,7 @@ export function Transcript({ state, actions, digestHost = null, startTray }: { s
 		restoring.current = true;
 		// Read there: not kept at its end (it may have been, its rows found a moment after it was opened).
 		leaveEnd();
+		putBackIn.current = at.id;
 		virtuoso.current?.scrollToIndex({ index: openIndex, align: 'start' });
 		let frame = 0;
 		// Put right in each of a few frames with the row on the page. The first ones may not have it yet, the list still
@@ -706,6 +709,7 @@ export function Transcript({ state, actions, digestHost = null, startTray }: { s
 	runningNow.current = conversation?.state === 'running';
 	const rowCount = useRef(rows.length);
 	rowCount.current = rows.length;
+	const stick = useRef<ReturnType<typeof stickToEnd> | null>(null);
 	useLayoutEffect(() => {
 		const content = scroller?.querySelector<HTMLElement>('.ai-items') ?? (scroller?.firstElementChild as HTMLElement | null | undefined);
 		if (!scroller || !content) return;
@@ -724,18 +728,36 @@ export function Transcript({ state, actions, digestHost = null, startTray }: { s
 			}
 			virtuoso.current?.scrollToIndex({ index: 'LAST', align: 'end', offset: scroller.querySelector<HTMLElement>('.ai-running-clock')?.offsetHeight ?? 0 });
 		};
-		const stick = stickToEnd(scroller, content, {
+		const sticking = stickToEnd(scroller, content, {
 			atEnd: opensAt.current < 0,
 			settle: rowCount.current > 2,
 			over: head,
 			follow: () => runningNow.current,
 			lastIndex: () => rowCount.current - 1,
 		}, toEnd, NEAR_END);
+		stick.current = sticking;
+		// Scrolled, clicked in or taken elsewhere (LEAVE_END) from where it was put back: read there now, by the reader.
+		const moved = () => { putBackIn.current = null; };
+		const moves = ['wheel', 'touchmove', 'pointerdown', 'keydown', LEAVE_END] as const;
+		for (const name of moves) scroller.addEventListener(name, moved, { passive: true });
 		return () => {
-			stick.stop();
+			for (const name of moves) scroller.removeEventListener(name, moved);
+			stick.current = null;
+			sticking.stop();
 			scroller.dispatchEvent(new Event(LEAVE_END));
 		};
 	}, [scroller, conversation?.id]);
+	// Something said anew: a place it was only put back at is given up, as when something came before it was opened
+	// (openAt), and what is said and its answer followed. One the reader scrolled to is kept (↓ shown).
+	const lastSaid = useMemo(() => items.findLast((item) => item.kind === 'user')?.id ?? null, [items]);
+	const saidBefore = useRef({ id: conversation?.id, lastSaid });
+	useLayoutEffect(() => {
+		const before = saidBefore.current;
+		saidBefore.current = { id: conversation?.id, lastSaid };
+		if (before.id !== conversation?.id || !before.lastSaid || !lastSaid || before.lastSaid === lastSaid || putBackIn.current !== conversation?.id) return;
+		putBackIn.current = null;
+		stick.current?.toEndAgain();
+	}, [lastSaid, conversation?.id]);
 	const placeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 	function keepReadingPlace(node: HTMLElement): void {
 		if (placeTimer.current) clearTimeout(placeTimer.current);
