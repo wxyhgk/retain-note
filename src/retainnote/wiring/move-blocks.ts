@@ -14,6 +14,7 @@ import { copyPageFiles } from '../api/article-files';
 import { setBlockDrop } from '../common/block-drop';
 import { showToast } from '../common/toast';
 import { letGo, withBlocksAtEnd, withoutBlocks, type HeldBlocks } from '../editor/move-blocks';
+import { hasPageLine } from '../editor/page-line';
 import { movedText } from '../editor/paste-files';
 import type { createQuickFind } from '../shell/dialogs/ask';
 import { trackWrite } from '../state/writes';
@@ -214,7 +215,7 @@ export function createBlockMoves(retainnote: RetainNote, parts: { readonly quick
 		} catch {
 			return;
 		}
-		const gone = moved.filter((slug) => !left.split('\n').some((line) => line.trim().endsWith(`](/blog/${slug}/)`) && line.trim().startsWith('[')));
+		const gone = moved.filter((slug) => !hasPageLine(left, slug));
 		if (session.slug !== target || !gone.length) return;
 		await reparent(gone, target);
 	}

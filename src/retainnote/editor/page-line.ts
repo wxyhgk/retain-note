@@ -15,3 +15,14 @@ export function pageLinked(node: ProseNode): string | null {
 	});
 	return alone && href ? (ARTICLE_ADDRESS.exec(href)?.[2] ?? null) : null;
 }
+
+/** A line of Markdown that is only a link (in a list, a to-do or a quote too): its address. */
+const LINK_LINE = /^[ \t]*(?:(?:>|[-*+]|\d+[.)])[ \t]+)*(?:\[[ xX]\][ \t]+)?\[(?:\\.|[^\]\\])*\]\(<?([^)\s>]+)>?(?:[ \t]+"[^"]*")?\)[ \t]*$/u;
+
+/** Whether `source` has a page block of `slug`: as `pageLinked` tells one in the editor, whichever address its link has. */
+export function hasPageLine(source: string, slug: string): boolean {
+	return source.split(/\r?\n/u).some((line) => {
+		const href = LINK_LINE.exec(line)?.[1];
+		return href !== undefined && ARTICLE_ADDRESS.exec(href)?.[2] === slug;
+	});
+}
