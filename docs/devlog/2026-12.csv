@@ -169,3 +169,4 @@ date,area,summary,why,change,commits,verify,status,next
 2026-12-27,server/文章索引,说改过的页面一律重读，不再只看大小和时间,Linux 上几毫秒内同样大小的两次写入看起来没变，搜不到新内容，GitHub 上的测试偶尔失败,src/retainnote/server/articles/text-index.mjs；text-index.test.mjs,14b6890,该测试重复 40 次全过（改前 40 次失败 18 次）,done,
 2026-12-27,tests/e2e,「计算台账」测试跑完删掉它写进 blog/ 的文件,文件留在共用的 blog/ 里，同一进程后跑的文章提交测试看到未提交文件而失败,tests/e2e/ai-chat-tidy.spec.ts,ca5281e,类型检查；浏览器测试本地未跑，等 GitHub,partial,
 2026-12-27,server、ui/菜单,取文件时浏览器断开不再让服务器退出；点完菜单马上打字不再落空,PR #3 的整套测试带出来的两处老问题,api-shared（sendFile 总关文件）、dropdown-menu、block-clipboard.spec,,Node 26 压测三轮无遗留；word-count 与 block-clipboard 两条各连跑 6 次通过,partial,看 GitHub 整套测试
+2026-12-27,ai-panel/对话列表,AI 回答里高的交互模块写完后不再反复重画,模块长高时列表先被带到新末尾，虚拟列表仍按旧行高读这次滚动，把整行反复拆下装回，iframe 重载、输入丢失,stick-to-end.ts；ai-widgets.spec.ts；docs/dev/2026-12-27-AI回答里高的交互模块反复重画.md,802cbcf,新用例旧代码 4 次全败、新代码 15 次全过；相关浏览器用例、类型检查、lint:ui 通过；整套测试等 GitHub,partial,看 GitHub 整套测试；WebKit 和打包版未实测；未打包、未热更新
