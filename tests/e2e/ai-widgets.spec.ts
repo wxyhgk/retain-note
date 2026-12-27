@@ -81,3 +81,47 @@ test('a widget in an article asks the AI: what it asks is put in the AI’s inpu
 	await expect(input(page)).toHaveText('解释一下这条曲线');
 	await expect(editor(page)).toBeVisible();
 });
+
+// docs/dev/2026-12-27-AI回答里高的交互模块反复重画.md: as a tall widget took its height, the list was taken to its new end
+// before that height was known to it: every row taken off the page, put back, the widget begun anew, round and round.
+test('a tall widget in an answer stays the same frame as it grows at the conversation’s end: what is typed in it is kept', async ({ page }) => {
+	await openAi(page);
+	// Every frame the widget has been in, frame by frame, and whether its row was off the page once it had been there.
+	await page.evaluate(() => {
+		const seen = { frames: new Set<Element>(), gone: 0 };
+		Object.assign(window, { widgetSeen: seen });
+		const look = () => {
+			const frame = document.querySelector('#side-ai iframe.note-widget-frame');
+			if (frame) seen.frames.add(frame);
+			else if (seen.frames.size) seen.gone += 1;
+			requestAnimationFrame(look);
+		};
+		look();
+	});
+	const seen = () => page.evaluate(() => {
+		const { frames, gone } = (window as unknown as { widgetSeen: { frames: Set<Element>; gone: number } }).widgetSeen;
+		return { frames: frames.size, gone };
+	});
+	await tell(page, '链接模块');
+	const frame = pane(page).locator('iframe.note-widget-frame').first();
+	const height = async () => (await frame.boundingBox())?.height ?? 0;
+	await expect.poll(height).toBeGreaterThan(1600);
+	const typed = page.frameLocator('#side-ai iframe.note-widget-frame >> nth=0').locator('input[name="n"]');
+	await typed.evaluate((input: HTMLInputElement) => { input.value = '5'; });
+
+	// Grown again at the end, its lower height measured by then: whether it did so by itself as the answer came was a matter of a frame.
+	for (let time = 0; time < 5; time += 1) {
+		await frame.evaluate(async (element: HTMLElement) => {
+			const transcript = element.closest<HTMLElement>('.ai-transcript')!;
+			const frames = async (count: number) => { for (let at = 0; at < count; at += 1) await new Promise(requestAnimationFrame); };
+			const tall = element.style.height;
+			element.style.height = '240px';
+			await frames(10);
+			element.style.height = tall;
+			await frames(10);
+			if (element.isConnected && transcript.scrollHeight - transcript.scrollTop - transcript.clientHeight > 4) throw new Error('not kept at its end');
+		});
+	}
+	expect(await seen()).toEqual({ frames: 1, gone: 0 });
+	await expect(typed).toHaveValue('5');
+});
