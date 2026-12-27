@@ -182,6 +182,8 @@ RetainNote 的前端通过 `/api/retainnote/*` 和后端说话，这些接口只
 
 桌面版按[独立后端包](../tools/hot-update/README.md#22-个独立后端包)构建和升级。新增模块时同步登记[发布清单](../src/retainnote/updates/backend-catalog.mjs)、[入口](../src/retainnote/server/modules/index.mjs)及[私有实现范围](../tools/hot-update/backend.mjs)。
 
+每次装配时，模块的 `install` 运行一次，在线更新处理函数时不会重新执行。文件监听器、连接、任务队列等由安装函数创建并通过 `life.onClose` 释放。把可替换的业务处理函数声明在模块的 `live` 对象中，放入随本模块构建的 `*.live.mjs` 文件。通过 `life.live` 在每次收到新事件时选择处理函数。中间件用 `life.use` 回调的第四个参数，私有路由用 `life.onRoutes` 回调的第二个参数，保证同一请求沿用同一版本。需要原子重新注册时，`life.onReplace` 的回调必须同步且失败不改变原状态。构建器把路由和指定处理文件排除在安装指纹之外，新增文件后应验证发布包包含它、指纹符合预期、旧连接不丢失以及恢复内置版可用。
+
 先运行 `npm run backend:deps` 查看各模块的安装依赖和路由依赖。用 `npm run backend:deps -- articles` 查看文章模块所需服务的来源、每组路由的输入和每个服务的使用方。命令只读取声明，不安装模块。示例见[架构与模块边界](system-map/architecture.md#后端依赖)。
 
 1. 在 `server/modules/` 中声明模块，参考[文件模块](../src/retainnote/server/modules/files.mjs)。`name` 同文件名，`requires` 写安装函数第一个参数解构的全部服务，`provides` 写返回对象的全部键。把模块加入[清单](../src/retainnote/server/modules/index.mjs)。[依赖检查](../src/retainnote/server/core/dependencies.mjs)会在安装前核对名称、提供方、缺失服务与安装环，再按依赖排序。清单顺序只影响互不依赖的模块。安装和路由各自拿到只含所声明键的冻结对象，服务实例仍由提供方管理。

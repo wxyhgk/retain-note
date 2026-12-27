@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { WebSocket } from 'ws';
 import { spawn } from 'node:child_process';
 import { generateKeyPairSync } from 'node:crypto';
 import { cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
@@ -129,6 +131,54 @@ test('signed production update preserves editor and draft, rejects broken render
 	assert.equal((await readRepos()).updated, undefined);
 	assert.equal(readAgentHostFile(join(notes, 'blog')).pid, agent);
 	assert.ok(await before.evaluate(node => node.isConnected));
+	// Recompile actual handler changes in a private source tree. Connections
+	// accepted by the installed handlers must survive the concurrent switch.
+	const source = 'src/retainnote/server';
+	await cp(join(repository, source), join(root, source), { recursive: true });
+	async function edit(file, before, after) {
+		const path = join(root, source, file);
+		const text = await readFile(path, 'utf8');
+		assert.ok(text.includes(before), file);
+		await writeFile(path, text.replace(before, after));
+	}
+	await edit('loop-request.live.mjs', 'const done = loop.track', "response.setHeader('x-test-monitor', 'live'); const done = loop.track");
+	await edit('apps/serve.live.mjs', 'const appFileMatch =', "response.setHeader('x-test-app', 'live'); const appFileMatch =");
+	await edit('routes/search.mjs', 'results: await articles.search', 'updated: true, results: await articles.search');
+	await edit('collab/upgrade.live.mjs', "path !== COLLAB_PATH", "path !== COLLAB_PATH + '-next'");
+	await edit('sharing/upgrade.live.mjs', "'/api/retainnote/page-share'", "'/api/retainnote/page-share-next'");
+	const releases = await Promise.all(backendIds.map(async target => signUpdate({
+		id: target, version: target === id ? 5 : 2, api: 1, code: await buildModule(target, { root }),
+	}, privateKey)));
+	const connect = async path => {
+		const ws = new WebSocket(url.replace(/^http/u, 'ws') + 'api/retainnote/' + path, { origin: new URL(url).origin });
+		t.after(() => ws.terminate());
+		await once(ws, 'open', { signal: AbortSignal.timeout(5000) });
+		return ws;
+	};
+	const sockets = await Promise.all(['collab', 'page-share'].map(connect));
+	for (const release of releases) await store.install(release);
+	await Promise.all(releases.map(release => active(release.id, release.version)));
+	assert.deepEqual(await store.pending(), {});
+	for (const ws of sockets) {
+		const pong = once(ws, 'pong', { signal: AbortSignal.timeout(3000) });
+		ws.ping();
+		await pong;
+		ws.close();
+	}
+	for (const path of ['collab-next', 'page-share-next']) (await connect(path)).close();
+	const search = () => page.request.get(url + 'api/retainnote/search?q=fixture');
+	const changed = await search();
+	assert.equal(changed.headers()['x-test-monitor'], 'live');
+	assert.equal(changed.headers()['x-test-app'], 'live');
+	assert.equal((await changed.json()).updated, true);
+	await stage('restore', ...backendIds);
+	await Promise.all(releases.map(release => active(release.id, release.version + 1)));
+	const restored = await search();
+	assert.equal(restored.headers()['x-test-monitor'], undefined);
+	assert.equal(restored.headers()['x-test-app'], undefined);
+	assert.equal((await restored.json()).updated, undefined);
+	assert.equal(readAgentHostFile(join(notes, 'blog')).pid, agent);
+	assert.equal(server.exitCode, null);
 	const original = await buildModule('page-tree');
 	assert.match(original, /page-title/);
 	await store.install(signUpdate({ id: 'page-tree', version: 1, api: 1, code: original.replace('"page-title"', '"page-title update-live"') }, privateKey));

@@ -1,8 +1,10 @@
+import { upgradeShare } from '../sharing/upgrade.live.mjs';
 import { resolve } from 'node:path';
 import { ShareHub } from '../sharing/hub.mjs';
 
 export const sharingModule = {
 	name: 'sharing',
+	live: { upgradeShare },
 	requires: ['projectRoot', 'privateRoot', 'articles', 'history', 'site', 'watcher', 'builds', 'testBlogRoot'],
 	provides: ['sharing'],
 	install: installSharing,
@@ -14,7 +16,7 @@ function installSharing({ projectRoot, privateRoot, articles, history, site, wat
 		folder: resolve(privateRoot, '.retainnote-cache', 'page-sharing'),
 		client: builds?.fixed ? builds.folder : null,
 	});
-	life.onUpgrade((...args) => sharing.upgrade(...args));
+	life.onUpgrade((request, socket, head) => sharing.upgrade(request, socket, head, life.live.upgradeShare));
 	life.onStart(() => sharing.resume());
 	life.onClose(() => sharing.close());
 	return { sharing };

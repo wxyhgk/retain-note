@@ -44,10 +44,16 @@ npm run hot -- restore ai-toolbar --key <private.pem>
 
 [清单](../../src/retainnote/updates/backend-catalog.mjs)中的每个业务模块有一个 `backend-<名称>` 发布号。桌面构建将它们分别放在 `server-parts/backend-*.mjs`。每份更新包含自己的安装函数、路由和私有实现，运行时与内置包共用宿主提供的依赖。安装和路由的服务声明必须与已装版本一致。
 
-| 生效时机 | 模块名称，发布时加 `backend-` |
-|---|---|
-| 仅更新无状态路由时可以在线切换 | `events`、`repositories`、`drive`、`terminal`、`tasks`、`files`、`databases`、`plugins`、`mods` |
-| 在下次后端启动时安装 | `workspace`、`settings`、`articles`、`capabilities`、`ai`、`monitor`、`search`、`browser`、`updates`、`apps`、`remote`、`collaboration`、`sharing` |
+22 个包都能在服务运行时切换下列实现。发布名加 `backend-` 前缀。
+
+| 模块 | 在线升级范围 | 继续使用的资源 |
+|---|---|---|
+| `workspace`、`settings`、`articles`、`search` | 工作区、设置、笔记、搜索接口 | 根目录、写入队列、文件监听、索引 |
+| `capabilities`、`browser` | 能力治理、控制树、规则扩展接口，浏览器和页面能力 | 注册表、审核记录、已开始的调用 |
+| `ai`、`apps` | 主服务 AI 接口与转发、小程序路由、静态文件和代理 | AI 进程、小程序进程、已打开的流 |
+| `monitor`、`updates` | 请求跟踪、业务更新分发 | 采样器、任务、更新队列和已加载的扩展 |
+| `remote`、`collaboration`、`sharing` | 远程配对页与压缩策略、协同和共享的新 WebSocket 握手 | 证书、端口、已连接的客户端、协同文档和共享房间 |
+| `events`、`repositories`、`drive`、`terminal`、`tasks`、`files`、`databases`、`plugins`、`mods` | 各自的 HTTP 路由 | 现有连接、运行中的任务和服务实例 |
 
 ```sh
 # 查看目标。pack 只写出待检查的未签名包，输出目录必须尚不存在。
@@ -61,7 +67,8 @@ npm run hot -- rollback backend-repositories --key <private.pem>
 npm run hot -- restore backend-repositories --key <private.pem>
 ```
 
-- 在第一行所列模块里，安装函数或私有实现改变也会等到下次启动。运行中的实例不会重复注册监听器、迁移数据库或接管同一端口。接口在线切换前核对方法、路径、参数、请求类型和流式标记。已开始的请求沿用旧路由，其他模块的实例与路由不重新创建。
+- 只有安装指纹相同、服务依赖、处理函数和路由契约兼容的版本能在线切换。新请求使用新版本，已进入中间件的请求继续使用原来的中间件和路由。浏览器和页面能力一起校验并重新注册，旧审批只对应原来的调用。
+- 安装函数、长期资源实现或数据库初始化有改动时，更新会等待下次正常启动。新版本若依赖宿主没有提供的接口，需要先更新整包。切勿为消除等待而跳过指纹检查或重复运行安装函数。
 - 看到 `pending` 时，包仍在等待。需重启的更新可以等到正常退出并重开桌面版。没有专门的后台重启动作。启动时先验证签名和模块身份，再按依赖顺序装配，安装与路由登记成功后一次提交本批发布号。以目标版本成为 `active` 且 `pending` 为 0 确认生效。版本号已用但未启用时检查日志中的失败原因。
 - 导入、声明、安装或路由登记失败时，加载器会尝试恢复失败模块的上一版。切换后的后台任务、已写入的数据及迁移副作用不在自动回退范围内。必要时用 `restore` 发布恢复指令。同样的生效条件适用于回退和恢复。
 - `backend-ai` 管理主服务一侧的接入与进程启动，独立 AI 子进程仍用 `agent-host` 发布。`backend-updates` 负责业务侧的更新服务。验签、存储、调度、公共依赖和加载器随宿主发布。旧宿主首次引入本机制时要更新桌面包。

@@ -1,3 +1,4 @@
+import { forwardAi } from '../agent-process/forward.live.mjs';
 import { AgentSettings } from '../ai/agent-settings.mjs';
 import { agentProcess } from '../agent-process/launcher.mjs';
 import { askCheap, cheapReady, noCheapSaid } from '../ai/cheap-model.mjs';
@@ -8,6 +9,7 @@ import { aiSideRoutes } from '../routes/ai-index.mjs';
 
 export const aiModule = {
 	name: 'ai',
+	live: { forwardAi, aiSideRoutes },
 	requires: [
 		'projectRoot', 'notesRoot', 'testing', 'blogRoot', 'privateRoot', 'settingsFile', 'testBlogRoot',
 		'httpServer', 'ownUrl', 'desktopReview', 'warn', 'capabilities', 'setApprovalHandler', 'programEnv',
@@ -62,9 +64,9 @@ async function installAi({
 	life.onStart(() => host.start());
 	setApprovalHandler(ai.approveCapability);
 	if (aiProcess) {
-		life.use((request, response) => aiProcess.handle(request, response));
+		life.use((request, response, path, live) => aiProcess.handle(request, response, live.forwardAi));
 	} else {
-		life.onRoutes(api => aiSideRoutes(api, {
+		life.onRoutes((api, live) => live.aiSideRoutes(api, {
 			projectRoot, notesRoot, blogRoot, testing, agentSettings, aiSettings,
 			capabilities, articles, articleFolder, repositories, ...inProcess.parts,
 		}));

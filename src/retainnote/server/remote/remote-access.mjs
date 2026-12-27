@@ -11,6 +11,8 @@ import { constants as zlib, createBrotliCompress, createGzip } from 'node:zlib';
 
 import { readSettings, updateSettings } from '@blog/kernel/settings-file.mjs';
 import { t } from '@blog/i18n/index.mjs';
+import { compressionFor } from './compression.live.mjs';
+export { compressionFor };
 import { pairingPage } from './pairing-page.mjs';
 import { localCertificate } from './certificate.mjs';
 
@@ -60,7 +62,8 @@ export class RemoteAccess {
 	 *   `folder` keeps the certificate; `target` is the RetainNote's own server's port (null before it listens); `opened`
 	 *   is told when the door opens.
 	 */
-	constructor({ settingsFile, folder, target, opened = () => {}, port, listenHost = '0.0.0.0' }) {
+	constructor({ settingsFile, folder, target, opened = () => {}, port, listenHost = '0.0.0.0' }, handlers = () => ({ pairingPage, compressionFor })) {
+		this.handlers = handlers;
 		this.settingsFile = settingsFile;
 		this.folder = folder;
 		this.target = target;
@@ -217,6 +220,7 @@ export class RemoteAccess {
 	}
 
 	async #handle(request, response) {
+		const { pairingPage, compressionFor } = this.handlers();
 		const path = (request.url ?? '/').split('?', 1)[0];
 		if (request.method === 'POST' && path === '/pair') return this.#pair(request, response);
 		const device = await this.#device(request);
@@ -289,21 +293,6 @@ export class RemoteAccess {
 			side.on('close', end);
 		}
 	}
-}
-
-/** What compresses well (scripts, styles, pages, data, WebAssembly); pictures, videos and archives are already. */
-const COMPRESSIBLE = /^(?:text\/|application\/(?:javascript|json|wasm|xml|manifest\+json)|image\/svg\+xml)/u;
-
-/**
- * How what the RetainNote answers goes on compressed: brotli, else gzip, as the device takes them; or not at all. Only
- * what has a length: an answer that streams (the AI's, a command's output) goes as it comes, nothing held back.
- */
-export function compressionFor(request, answer) {
-	if (request.method === 'HEAD' || answer.statusCode !== 200) return null;
-	if (answer.headers['content-encoding'] || !COMPRESSIBLE.test(answer.headers['content-type'] ?? '')) return null;
-	if (!(Number(answer.headers['content-length']) > 1024)) return null;
-	const accepted = String(request.headers['accept-encoding'] ?? '');
-	return /\bbr\b/u.test(accepted) ? 'br' : /\bgzip\b/u.test(accepted) ? 'gzip' : null;
 }
 
 /**

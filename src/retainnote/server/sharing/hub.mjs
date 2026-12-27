@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { WebSocketServer } from 'ws';
 import { t } from '@blog/i18n/index.mjs';
-import { allowedUpgrade } from '../request-origin.mjs';
+import { upgradeShare } from './upgrade.live.mjs';
 import { SharedPage, memberName } from './room.mjs';
 import { RoomError, check } from './room-error.mjs';
 import { JOURNAL_FILE, ShareJournal } from './journal.mjs';
@@ -247,13 +247,8 @@ export class ShareHub {
 		});
 	}
 
-	upgrade(request, socket, head) {
-		if (request.url !== '/api/retainnote/page-share') return;
-		if (!allowedUpgrade(request) || !request.headers.origin || request.headers['x-retainnote-remote']) {
-			socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
-			return;
-		}
-		this.accept(request, socket, head, true);
+	upgrade(request, socket, head, handle = upgradeShare) {
+		return handle(this, request, socket, head);
 	}
 
 	accept(request, socket, head, owner, target = null) {

@@ -22,10 +22,10 @@ const owned = {
 	tasks: /^tasks\//,
 	capabilities: /^capabilities\/(?!registry|runtime-status|browser|electron-browser|pages|remote-package|settings|files)/,
 	ai: /^(?:agent-process\/|ai\/ai-vision\.)/,
-	monitor: /^loop-(?:delay|profile)\./,
+	monitor: /^loop-(?:delay|profile|request)\./,
 	search: /^(?:semantic\/(?!embedding-settings)|articles\/(?:notes-index|article-files-text)\.)/,
 	browser: /^capabilities\/(?:browser|electron-browser|pages)\./,
-	updates: /^updates\/backend\./,
+	updates: /^updates\/(?:backend|apply\.live)\./,
 	mods: /^mods\//,
 	apps: /^apps\//,
 	files: /^(?:files\/(?:file-manager|file-repository)|articles\/(?:article-files|code-file-previews))\./,
@@ -78,11 +78,17 @@ export async function buildBackend(id, root, { entry, bridges = new Map() } = {}
 		const bridge = imports.get(source.slice(start + 1, end - 1));
 		if (bridge) bridge.all = true;
 	}
-	// Only a direct, declarative route edit can use the live router. Include
-	// private lifecycle handlers in the installer fingerprint.
+	// Only files reached through a replaceable handler can change without
+	// rebuilding long-lived resources. New private files default to restart.
 	const inputs = Object.keys(result.metafile.inputs).sort();
-	const setup = hash(JSON.stringify(inputs.filter(file => !file.startsWith(server + 'routes/') ||
-		/\/(?:control-tree|rule-extensions)\.mjs$/.test(file)).map(file => [file, hash(readFileSync(resolve(root, file)))])));
+	const retained = inputs.filter(path => {
+		if (!path.startsWith(server)) return true;
+		const file = path.slice(server.length);
+		if (file.startsWith('routes/') || file.endsWith('.live.mjs')) return false;
+		if (name === 'browser' && owned.browser.test(file)) return false;
+		return file !== 'remote/pairing-page.mjs' && file !== 'apps/app-proxy.mjs';
+	});
+	const setup = hash(JSON.stringify(retained.map(file => [file, hash(readFileSync(resolve(root, file)))])));
 	return { format: 1, id, setup, source, inputs };
 }
 

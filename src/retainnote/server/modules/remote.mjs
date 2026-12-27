@@ -1,8 +1,11 @@
+import { pairingPage } from '../remote/pairing-page.mjs';
+import { compressionFor } from '../remote/compression.live.mjs';
 import { resolve } from 'node:path';
 import { RemoteAccess } from '../remote/remote-access.mjs';
 
 export const remoteModule = {
 	name: 'remote',
+	live: { pairingPage, compressionFor },
 	requires: ['settingsFile', 'privateRoot', 'httpServer', 'builds', 'testBlogRoot'],
 	provides: ['remote'],
 	install: installRemote,
@@ -18,7 +21,7 @@ function installRemote({ settingsFile, privateRoot, httpServer, builds, testBlog
 		// Open: the RetainNote built for the devices to come (client-build.mjs), before the first one asks.
 		opened: () => builds?.want(),
 		...(testBlogRoot ? { port: 0, listenHost: '127.0.0.1' } : {}),
-	});
+	}, () => life.live);
 	life.onStart(() => remote.resume());
 	life.onClose(() => remote.stop());
 	return { remote };

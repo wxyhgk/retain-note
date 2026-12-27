@@ -1,8 +1,10 @@
+import { upgradeDocument } from '../collab/upgrade.live.mjs';
 import { resolve } from 'node:path';
 import { LiveArticles } from '../collab/live-articles.mjs';
 
 export const collaborationModule = {
 	name: 'collaboration',
+	live: { upgradeDocument },
 	requires: ['privateRoot', 'articles', 'watcher', 'logger'],
 	provides: ['liveArticles'],
 	install: installCollaboration,
@@ -17,7 +19,7 @@ function installCollaboration({ privateRoot, articles, watcher, logger }, life) 
 		watcher,
 		log: (message) => logger.warn(message),
 	});
-	life.onUpgrade((...args) => liveArticles.upgrade(...args));
+	life.onUpgrade((request, socket, head) => liveArticles.upgrade(request, socket, head, life.live.upgradeDocument));
 	life.onClose(() => liveArticles.close());
 	return { liveArticles };
 }

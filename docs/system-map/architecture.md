@@ -43,7 +43,7 @@ flowchart LR
 
 ### 后端发布边界
 
-[构建器](../../tools/hot-update/backend.mjs)分别打包业务入口，公共依赖由桌面宿主提供。开发版继续直接加载源码。生产版按[签名清单](../../src/retainnote/updates/backend-catalog.mjs)选择包，[加载器](../../src/retainnote/server/core/packages.mjs)在装配前校验发布内容、服务声明和依赖，装配后提交版本。只有可安全重新注册且安装实现未变的路由会在运行中切换，其他包在下一次启动时装配。各包的切换时机见[发布指南](../../tools/hot-update/README.md#22-个独立后端包)。
+[构建器](../../tools/hot-update/backend.mjs)分别打包业务入口，公共依赖由桌面宿主提供。开发版继续直接加载源码。生产版按[签名清单](../../src/retainnote/updates/backend-catalog.mjs)选择包，[加载器](../../src/retainnote/server/core/packages.mjs)在装配前校验发布内容、服务声明和依赖，装配后提交版本。22 个模块都可在线切换兼容的路由和处理函数。每次请求使用进入时的路由和中间件，已有连接、任务和监听器仍由原实例持有。影响长期资源初始化的改动在下次正常启动时装配。各包的边界见[发布指南](../../tools/hot-update/README.md#22-个独立后端包)。
 
 ## 主要所有权
 
