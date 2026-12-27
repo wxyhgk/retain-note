@@ -91,8 +91,8 @@ test('`[] ` starts a to-do, ⌘⇧S strikes text through', async ({ page }) => {
 	await page.keyboard.press('Enter');
 	await page.keyboard.type('[x] 读文献');
 	const saved = await save(page);
-	// A list right after another is written with the other bullet, so it stays a list of its own.
-	expect(saved).toContain('丙段\n\n- [ ] 算频率\n- [ ] ~~优化结构~~\n\n* [x] 读文献');
+	// A list begun right under another of its kind is that list going on (join-lists.ts), as in Notion.
+	expect(saved).toContain('丙段\n\n- [ ] 算频率\n- [ ] ~~优化结构~~\n- [x] 读文献');
 });
 
 /** A click in the blank space below the article's last block. */

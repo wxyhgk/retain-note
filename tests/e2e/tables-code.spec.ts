@@ -200,6 +200,21 @@ test('the「+」bars: a click adds a row or a column; dragged out, several; drag
 	await expect.poll(async () => Math.abs((await rowBar.boundingBox())!.y - ((await block.locator('table.children').boundingBox())!.y + (await block.locator('table.children').boundingBox())!.height))).toBeLessThanOrEqual(1);
 });
 
+test('a row or a column added with the「+」bars has the caret in its first cell: what is typed next goes there', async ({ page }) => {
+	appendToFixture(NARROW);
+	await openRetainNote(page);
+	const block = tableBlock(page, '甲');
+	await block.scrollIntoViewIfNeeded();
+	await block.hover();
+	await block.locator('.table-grow-bar.is-row').click();
+	await page.keyboard.type('新行');
+	await expect(block.locator('table.children tr').last().locator('td').first()).toHaveText('新行');
+	await block.hover();
+	await block.locator('.table-grow-bar.is-col').click();
+	await page.keyboard.type('新列');
+	await expect(block.locator('table.children tr').first().locator('th').last()).toHaveText('新列');
+});
+
 test('columns grown past what the text holds: the table takes widths and becomes wide, scrolled to its new columns', async ({ page }) => {
 	appendToFixture(NARROW);
 	await openRetainNote(page);

@@ -27,6 +27,22 @@ export function settingsOf(text) {
 	}
 }
 
+/**
+ * Why a block's settings cannot be read (written by hand or by a program, and broken), or null when they can: a database
+ * shown from them, or written over them, would be one with no columns.
+ * @param {string} text
+ * @returns {string | null}
+ */
+export function settingsProblem(text) {
+	if (!String(text ?? '').trim()) return null;
+	try {
+		const parsed = JSON.parse(text);
+		return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? null : 'not an object';
+	} catch (error) {
+		return error instanceof Error ? error.message : String(error);
+	}
+}
+
 /** The database a block's text names (its folder), or null: the block is a definition. */
 export function sourceOf(text) {
 	const { source } = settingsOf(text);

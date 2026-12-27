@@ -10,6 +10,7 @@ import { DEFAULT_ARTICLE_VIEWS, readMoleculeViews, writeMoleculeView } from '../
 import { articleBundlePaths, assertArticleSlug, resolveInside, RetainNotePathError } from '../../../articles/bundle-paths.mjs';
 import { ARTICLE_FOLDERS, SLUG_PATTERN } from '@blog/markdown/articles/rules.mjs';
 import { findArticleLinks, relinkArticle, retitleArticleLinks } from '@blog/markdown/articles/article-links.mjs';
+import { hasPageBlock } from '@blog/markdown/articles/page-blocks.mjs';
 import { articlePath } from '@blog/markdown/articles/article-references.mjs';
 import { relinkDatabases } from '@blog/database/blocks.mjs';
 import { parseBibtex } from '@blog/markdown/references/bibtex.mjs';
@@ -35,7 +36,7 @@ async function readViewsSource(path) {
 }
 
 /** A line that is only a link to the page `slug`: the page block the editor shows for it. */
-const pageBlockLine = (slug) => new RegExp(`^[ \\t]*\\[(?:\\\\.|[^\\]\\\\\\n])*\\]\\((?:https?://[^)\\s]*)?/(?:blog|wiki)/${slug}/?\\)[ \\t]*$`, 'u');
+const pageBlockLine = (slug) => new RegExp(`^[ \\t]*\\[(?:\\\\.|[^\\]\\\\\\n])*\\]\\((?:https?://[^)\\s]*)?/(?:blog|wiki)/${slug}/?(?:[?#][^)\\s]*)?\\)[ \\t]*$`, 'u');
 
 /**
  * The page `slug` as a page block at the end of `source`, unless one is there already, or `source` is a database's (the
@@ -43,7 +44,7 @@ const pageBlockLine = (slug) => new RegExp(`^[ \\t]*\\[(?:\\\\.|[^\\]\\\\\\n])*\
  */
 export function withPageBlock(source, slug, title) {
 	if (articleSummary(source, '').type === 'database') return source;
-	if (source.split('\n').some((line) => pageBlockLine(slug).test(line))) return source;
+	if (hasPageBlock(source, slug) || source.split('\n').some((line) => pageBlockLine(slug).test(line))) return source;
 	return `${source.replace(/\s*$/u, '')}\n\n[${title.replace(/[[\]\\]/gu, '\\$&')}](/blog/${slug}/)\n`;
 }
 
@@ -417,7 +418,7 @@ export class ArticleRepository {
 	 * `parent` empty, at the top. Not under itself, nor under a page under it.
 	 * With `before` or `after` (a page under the same one), just there among
 	 * them: those pages are numbered again (`order:` 10, 20, …) in the order
-	 * they then have. Without, after the pages given an order there, if any.
+	 * they then have (put before the first or after the last, only it is). Without, after the pages given an order there, if any.
 	 */
 	async setParent(slug, parent, { before = '', after = '' } = {}) {
 		assertArticleSlug(slug);
@@ -442,6 +443,12 @@ export class ArticleRepository {
 			const left = (moved.parent ?? '') !== parent && moved.database ? { database: null } : {};
 			if (next) {
 				const index = siblings.indexOf(next) + (after ? 1 : 0);
+				// Before the first of them: a number less than its, the others' files let be (a database's 新建, however many rows).
+				// After the last, one more.
+				if (typeof next.order === 'number' && (index === 0 || index === siblings.length)) {
+					await this.#writeFields(slug, { parent, order: next.order + (after ? 10 : -10), ...left });
+					return { ...was, renumbered: [] };
+				}
 				const placed = [...siblings.slice(0, index), moved, ...siblings.slice(index)];
 				const renumbered = [];
 				for (const [index, page] of placed.entries()) {

@@ -8,6 +8,7 @@
 // From Ramet: packages/web/src/editor/page-drop.ts (moveBlockToPage: the other page written first, the blocks taken out
 // here only once it has them; never a page into itself or a page under it).
 import { t } from '@blog/i18n/index.mjs';
+import { hasPageBlock } from '@blog/markdown/articles/page-blocks.mjs';
 import { RetainNoteApiError } from '../api/http';
 import { getArticle, saveArticle, setArticleParent } from '../api/articles';
 import { copyPageFiles } from '../api/article-files';
@@ -196,5 +197,34 @@ export function createBlockMoves(retainnote: RetainNote, parts: { readonly quick
 	// The tree's rows take blocks dragged from the open page's editor.
 	setBlockDrop({ dragging: () => Boolean(session.slug && draggedBlocks()), accepts, drop });
 
-	return { accepts, drop, choose };
+	/**
+	 * Page blocks cut from `from` and pasted in the open page: the pages they are, that were under that one, go under this
+	 * (as 移到… and the tree move them), else the tree would still have them where they were cut. Not one whose block is
+	 * back there (the cut undone), nor one this page is under.
+	 */
+	async function cutPages(from: string, pages: string[]): Promise<void> {
+		const target = session.slug;
+		if (!target) return;
+		const parents = new Set<string>();
+		for (let at: string | undefined = target; at && !parents.has(at); at = pageOf(at)?.parent) parents.add(at);
+		const moved = pages.filter((slug) => pageOf(slug)?.parent === from && !parents.has(slug));
+		if (!moved.length || pageOf(target)?.type === 'database') return;
+		// Read again a little later while a block is there still: the page may be open in another window, its cut not saved yet.
+		let gone: string[] = [];
+		for (const wait of [0, 1500, 4000]) {
+			if (wait) await new Promise((done) => setTimeout(done, wait));
+			if (session.slug !== target) return;
+			try {
+				const left = (await getArticle(from)).source;
+				gone = moved.filter((slug) => !hasPageBlock(left, slug));
+			} catch {
+				return;
+			}
+			if (gone.length === moved.length) break;
+		}
+		if (session.slug !== target || !gone.length) return;
+		await reparent(gone, target);
+	}
+
+	return { accepts, drop, choose, cutPages };
 }

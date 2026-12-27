@@ -93,6 +93,11 @@ export type SessionHost = {
 	confirm(message: string): boolean;
 	/** A short message; `action`, a button in it (查看). */
 	toast(message: string, action?: { label: string; run: () => void }): void;
+	/**
+	 * Another article is being read, the one shown still (true): what is written now is meant for the other, so nothing
+	 * is taken in this one. False once the other is to be shown, or this one `stays`.
+	 */
+	leaving?(leaving: boolean, stays?: boolean): void;
 	/** The article in the editor and its properties, once it is there. */
 	opened(opened: OpenedArticle): void;
 	saveState(state: SaveState): void;
@@ -150,6 +155,8 @@ export class ArticleSession {
 	readonly #store = new ArticleStore();
 	readonly #recent = new RecentArticles();
 	readonly #autosave: Autosave;
+	/** The host told another article is being read (`leaving`). */
+	#leaving = false;
 	readonly #api: SessionApi;
 	readonly #host: SessionHost;
 	/** Bumped by every load: a load that finds it changed was overtaken. */
@@ -297,6 +304,7 @@ export class ArticleSession {
 		const sequence = ++this.#sequence;
 		this.#fetchingPage = sequence;
 		this.#setState({ kind: 'loading' });
+		if (this.slug) this.#leave(true);
 		let article: ArticlePayload;
 		try {
 			const previous = this.#recent.get(slug);
@@ -594,6 +602,7 @@ export class ArticleSession {
 		again: boolean,
 		edited?: { source: string; properties: ArticleProperties },
 	): Promise<void> {
+		this.#leave(false);
 		this.#recent.keep(article);
 		const source = edited?.source ?? article.source;
 		const properties = edited?.properties ?? article.properties;
@@ -926,7 +935,14 @@ export class ArticleSession {
 		} else if (notes.length) this.#host.toast(notes.join('；'));
 	}
 
+	#leave(leaving: boolean, stays = false): void {
+		if (this.#leaving === leaving) return;
+		this.#leaving = leaving;
+		this.#host.leaving?.(leaving, stays);
+	}
+
 	#setState(state: SaveState): void {
+		if (state.kind !== 'loading') this.#leave(false, true);
 		this.#state = state.kind;
 		this.#host.saveState(state);
 	}

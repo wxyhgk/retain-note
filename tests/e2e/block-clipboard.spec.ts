@@ -429,7 +429,7 @@ test.describe('an AI’s answer copied', () => {
 	test('a picture it shows from this machine, pasted in the article, is put in the page’s img/', async ({ page }) => {
 		appendToFixture('\n目标结尾。\n');
 		await openRetainNote(page);
-		const data = await copyAnswer(page, '画图', '图画好了', 'img');
+		const data = await copyAnswer(page, '画图', '图画好了', 'img[alt="势能曲线"]');
 		expect(data['text/plain']).toContain('plot.png');
 		await expect.poll(() => pane(page).locator('.ai-answer img[alt="势能曲线"]').last().evaluate((node: HTMLImageElement) => node.naturalWidth)).toBeGreaterThan(0);
 		await editor(page).getByText('目标结尾。', { exact: true }).click();

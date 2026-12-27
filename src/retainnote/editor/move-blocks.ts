@@ -114,7 +114,7 @@ export function blocksAsPage(schema: Schema, doc: ProseNode, from: number, to: n
 }
 
 /** The pages blocks are blocks of: lines that are only a link to a page, anywhere in them (a list, a callout). */
-function pagesIn(page: ProseNode): string[] {
+export function pagesIn(page: Pick<ProseNode, 'descendants'>): string[] {
 	const found = new Set<string>();
 	page.descendants((node) => {
 		const slug = pageLinked(node);

@@ -143,9 +143,9 @@
 - **测试**：`tests/e2e/typing.spec.ts`、`tests/e2e/block-edges.spec.ts`
 
 ### 上下移动、创建副本、复制整块
-- **怎么用**：⌘⇧↑ / ⌘⇧↓ 把块（或选中的几块）上移下移，⌘D 在下面放一份副本；什么都没选时 ⌘C / ⌘X 复制或剪切光标所在的整块。
-- **代码**：`packages/editor-kit/blocks/block-keys.ts`（`moveBlocks`、`duplicateBlocks`）、`src/retainnote/editor/block-key-plugins.ts`（`wholeBlockIfNothing`）
-- **测试**：`tests/e2e/block-keys.spec.ts`、`tests/e2e/block-later.spec.ts`、`packages/editor-kit/test/block-keys.test.ts`
+- **怎么用**：⌘⇧↑ / ⌘⇧↓ 把块（或选中的几块）上移下移，到了列表、折叠块、提示块的边上就移到外面；⌘D 在下面放一份副本；列表项挨着同一种列表时并成一个；什么都没选时 ⌘C / ⌘X 复制或剪切光标所在的整块。
+- **代码**：`packages/editor-kit/blocks/block-keys.ts`（`moveBlocks`、`duplicateBlocks`）、`packages/editor-kit/blocks/join-lists.ts`（`joinListsPlugin`）、`src/retainnote/editor/block-key-plugins.ts`（`wholeBlockIfNothing`）
+- **测试**：`tests/e2e/writing-blocks.spec.ts`（每种块逐项试，结果见[写文章的操作表](../writing/README.md)）、`packages/editor-kit/test/join-lists.test.ts`、`tests/e2e/block-keys.spec.ts`、`tests/e2e/block-later.spec.ts`、`packages/editor-kit/test/block-keys.test.ts`
 
 ### 拖动块
 - **怎么用**：拖手柄移动，选中的几块按住其中任何一块一起拖走；中间一条线显示放在哪；拖到另一块的左右边缘就并排成分栏，按住 ⌥ 是复制；贴近底边自动滚动；放下后光标在它末尾，不留高亮。有序列表的项拖出去还带着编号，段落不会被放进表格的行之间。
@@ -454,13 +454,15 @@
   | 空行 | 这一行换成贴进来的块；最后是画出来的块（分子）时光标在它下面一行 |
   | 段落中间 | 只有段落接进这一行；开头、末尾的标题、代码、公式、画出来的块保持是块，这一行在它们前后断开，后半句不会跑进公式 |
   | 列表项、引用、提示块、折叠块里 | 块放在里面，容器不拆 |
+  | 列表的空项里，贴标题、代码、公式这类块 | 空项换成它，列表从这里分成两段 |
+  | 另一页，贴的是剪切来的子页面块 | 那个子页面在页面树里也挪到这一页下面；复制来的不挪 |
   | 表格格子 | 压成一行字放进这一格，表格不拆：分子是行内代码（插件给的那一行字，能量图是标题）、公式块是 `$…$`、图片（截图也是）是行内图片、几段用换行连；格子或表格复制来的照旧一格格替换 |
   | 标题里 | 一段字插进标题；几块就放到标题下面，标题保持完整 |
   | 代码块里 | 贴进源码；整块代码复制来的只要它的代码，不带围栏 |
   | 公式块的源码里 | 贴进 TeX；整块公式复制来的只要 TeX，不带 `$$` |
   | AI 输入框 | 按 Markdown 读：分子画出来，别的插件块是它的围栏；长的变成附件 |
 - **代码**：`packages/editor-kit/clipboard/fit.ts`（`placePasted`、`blocksAsLine`、`closeWholeEnds`、`unwrapLoneColumn`）、`packages/editor-kit/clipboard/plugins.ts`（`pasteFitPlugins`、代码和公式源码里的粘贴）、`packages/editor-kit/text-paste.ts`（`blocksInPlace`）
-- **测试**：`tests/e2e/block-clipboard.spec.ts`（「the rules of where a paste goes」一条规则一个）、`packages/editor-kit/test/clipboard.test.ts`
+- **测试**：`tests/e2e/block-clipboard.spec.ts`（「the rules of where a paste goes」一条规则一个）、`tests/e2e/writing-blocks.spec.ts`、`tests/e2e/writing-pages.spec.ts`、`packages/editor-kit/test/clipboard.test.ts`
 
 ## 查找和目录
 

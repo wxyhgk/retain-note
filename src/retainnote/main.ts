@@ -610,6 +610,7 @@ const editorHost = editorHosts(retainnote, {
 	insertTemplate: (view) => insertTemplate(retainnote, view),
 	openBeside: (slug, heading) => openBeside(slug, heading),
 	openInNewTab: (slug, heading) => void openInNewTab(slug, heading),
+	cutPages: (from, cut) => void blockMoves.cutPages(from, cut),
 });
 
 const editor = createRetainNoteEditor(
@@ -690,6 +691,9 @@ const reviewBar = createReviewBar(shell, {
 bindTitleFocus(() => properties.focusTitle());
 const mergeReview = createMergeReview(shell);
 
+/** What had the keyboard in the page left, while the next is read. */
+let heldFocus: HTMLElement | null = null;
+let lockTimer = 0;
 const session = new ArticleSession(
 	{
 		getArticle,
@@ -746,6 +750,22 @@ const session = new ArticleSession(
 		settle: () => editor.settle(),
 		confirm: (message) => window.confirm(message),
 		toast: (message, action) => showToast(message, action ? { action } : false),
+		leaving(leaving, stays) {
+			window.clearTimeout(lockTimer);
+			if (leaving) {
+				// The page shown takes neither a press nor a key till the other is there. Not at once: the press that opens it is
+				// still going on (a link's would then be the browser's, to its address), and most pages are there sooner.
+				lockTimer = window.setTimeout(() => {
+					heldFocus = editorScroll.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
+					editorScroll.inert = true;
+				}, 150);
+				return;
+			}
+			editorScroll.inert = false;
+			// The caret back in it, should it stay.
+			if (stays && heldFocus?.isConnected && document.activeElement === document.body) heldFocus.focus({ preventScroll: true });
+			heldFocus = null;
+		},
 		opened({ article, properties: shown }) {
 			openTitle = shown.title || t('无标题');
 			// The AI panel's chip of the article open: told its slug already (the session's), its title only now.

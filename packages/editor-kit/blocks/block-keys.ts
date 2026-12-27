@@ -1,14 +1,16 @@
 import { liftListItem } from '@milkdown/prose/schema-list';
 import { NodeSelection, Selection, TextSelection, type EditorState, type Transaction } from '@milkdown/prose/state';
-import type { Node as ProseNode } from '@milkdown/prose/model';
+import { Fragment, type Node as ProseNode } from '@milkdown/prose/model';
 
 import { BlockRangeSelection, coveredRange, selectableBlock } from './block-range.ts';
+import { containerBlock } from './containers.ts';
 
 /**
  * Notion's keys for whole blocks:
  * - Esc selects the block being written in (then ↑↓, ⇧↑↓, ⌫ as with blocks
  *   picked from the margin; Esc or ↩ goes back to writing);
- * - ⌘⇧↑ / ⌘⇧↓ move the block (or the selected blocks) past their neighbour;
+ * - ⌘⇧↑ / ⌘⇧↓ move the block (or the selected blocks) past their neighbour, and at the edge of a list, a toggle or a
+ *   callout out of it;
  * - ⌘D puts a copy of it under it;
  * - `[] ` at the start of a paragraph makes it a to-do;
  * - ⌫ at the start of a list item makes it a line again;
@@ -44,22 +46,84 @@ function shifted(selection: Selection, doc: ProseNode, shift: number): Selection
 	return TextSelection.create(doc, selection.anchor + shift, selection.head + shift);
 }
 
-/** Moves the blocks in hand past the block before (-1) or after (1) them, keeping what is selected. */
+const LISTS = new Set(['bullet_list', 'ordered_list']);
+
+/**
+ * Where blocks at the edge of what holds them go, moved on: out of it, past it (Notion's). An item at the end of its list
+ * goes past the block next to the list, in a list of its own; one of a list under an item goes out beside that item, in
+ * its list; a block at the edge of a toggle or a callout goes out beside it. Null at the page's own edge, in a column, a
+ * table's cell: nowhere to go.
+ */
+function pastTheEdge(state: EditorState, range: { from: number; to: number }, direction: -1 | 1): { at: number; content: Fragment; inside: number } | null {
+	const { doc } = state;
+	const $from = doc.resolve(range.from);
+	const content = doc.slice(range.from, range.to).content;
+	const holder = $from.parent;
+	const depth = $from.depth;
+	if (!depth) return null;
+	const edge = direction < 0 ? $from.before(depth) : $from.after(depth);
+	if (LISTS.has(holder.type.name)) {
+		const outer = $from.node(depth - 1);
+		if (outer.type.name === 'list_item') return { at: direction < 0 ? $from.before(depth - 1) : $from.after(depth - 1), content, inside: 0 };
+		const $edge = doc.resolve(edge);
+		const next = direction < 0 ? $edge.nodeBefore : $edge.nodeAfter;
+		const list = holder.type.create(holder.type.name === 'ordered_list' ? { ...holder.attrs, order: 1 } : holder.attrs, content);
+		if (direction > 0 && isLastLine(doc, next)) return null;
+		if (next) return { at: edge + direction * next.nodeSize, content: Fragment.from(list), inside: 1 };
+		// The list itself is at the edge of what holds it: out of that, with a list of its own.
+		if (depth < 2 || !leavesAtEdge(outer)) return null;
+		return { at: direction < 0 ? $from.before(depth - 1) : $from.after(depth - 1), content: Fragment.from(list), inside: 1 };
+	}
+	return leavesAtEdge(holder) ? { at: edge, content, inside: 0 } : null;
+}
+
+/** What a block moved on at its edge goes out of: a toggle, a callout (what stacks blocks), not a column. */
+const leavesAtEdge = (holder: ProseNode): boolean => containerBlock(holder.type.name)?.holds === 'stack' && holder.type.name !== 'column';
+
+/** The empty line kept at the page's end to write on (after a list, a quote, a table): nothing is moved past it, or it would be a line of the text (`<br />`) and another put after. */
+const isLastLine = (doc: ProseNode, node: ProseNode | null): boolean => node !== null && node === doc.lastChild && node.type.name === 'paragraph' && !node.childCount;
+
+/** Moves the blocks in hand past the block before (-1) or after (1) them, keeping what is selected; at the edge of what holds them, out of it. */
 export function moveBlocks(state: EditorState, direction: -1 | 1, dispatch?: Dispatch): boolean {
-	const range = blocksInHand(state);
-	if (!range) return false;
+	const inHand = blocksInHand(state);
+	if (!inHand) return false;
+	// All of a list's items are the list: past what is next to it. Under an item they are items still (its line is before them).
+	const covered = coveredRange(state.doc, inHand.from, inHand.to);
+	const list = state.doc.nodeAt(covered.from);
+	const under = state.doc.resolve(covered.from).parent.type.name === 'list_item' && list && LISTS.has(list.type.name) && covered.to === covered.from + list.nodeSize;
+	const range = under ? { from: covered.from + 1, to: covered.to - 1 } : covered;
 	const $from = state.doc.resolve(range.from);
 	const parent = $from.parent;
 	const index = $from.index();
 	const end = state.doc.resolve(range.to).index($from.depth);
 	const neighbour = direction < 0 ? (index > 0 ? parent.child(index - 1) : null) : end < parent.childCount ? parent.child(end) : null;
-	// At the edge of what holds them: nowhere to go, and the key is still taken.
-	if (!neighbour) return true;
-	if (!dispatch) return true;
-	const blocks = state.doc.slice(range.from, range.to).content;
-	const shift = direction * neighbour.nodeSize;
-	const tr = state.tr.delete(range.from, range.to).insert(range.from + shift, blocks);
-	dispatch(tr.setSelection(shifted(state.selection, tr.doc, shift)).scrollIntoView());
+	if (neighbour) {
+		// At the page's end: nowhere to go, and the key is still taken.
+		if (!dispatch || (direction > 0 && isLastLine(state.doc, neighbour))) return true;
+		const blocks = state.doc.slice(range.from, range.to).content;
+		const shift = direction * neighbour.nodeSize;
+		const tr = state.tr.delete(range.from, range.to).insert(range.from + shift, blocks);
+		dispatch(tr.setSelection(shifted(state.selection, tr.doc, shift)).scrollIntoView());
+		return true;
+	}
+	const out = pastTheEdge(state, range, direction);
+	// At the page's edge: nowhere to go, and the key is still taken.
+	if (!out || !dispatch) return true;
+	const { tr } = state;
+	// Put in first where it goes, then taken out from where it was: what held it may go with it (a list left empty).
+	tr.insert(out.at, out.content);
+	const landed = out.at + out.inside;
+	const from = tr.mapping.map(range.from, 1);
+	const to = tr.mapping.map(range.to, -1);
+	const $was = tr.doc.resolve(from);
+	const steps = tr.steps.length;
+	if (from === $was.start() && to === $was.end()) {
+		// All it held: an empty list goes; a toggle or a callout is left with a line to write on.
+		if (LISTS.has($was.parent.type.name)) tr.delete($was.before(), $was.after());
+		else tr.replaceWith(from, to, state.schema.nodes.paragraph!.create());
+	} else tr.delete(from, to);
+	const at = tr.mapping.slice(steps).map(landed, -1);
+	dispatch(tr.setSelection(shifted(state.selection, tr.doc, at - range.from)).scrollIntoView());
 	return true;
 }
 

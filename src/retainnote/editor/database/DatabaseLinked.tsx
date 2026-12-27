@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { DatabaseConfig } from '@blog/database/config.ts';
+import { DatabaseBroken } from './DatabaseBroken';
 import { said } from './database-parts';
 import { DatabaseView, type DatabaseHost } from './DatabaseView';
 
@@ -68,6 +69,7 @@ export function LinkedDatabase({ slug, space }: { slug: string; space: DatabaseS
 			</div>
 		);
 	}
+	if (info.config.broken) return <DatabaseBroken open={() => space.open(slug)} />;
 	const change = (next: DatabaseConfig) => {
 		setInfo((before) => (before ? { ...before, config: next } : before));
 		void space.saveConfig(slug, next).catch((error: unknown) => {

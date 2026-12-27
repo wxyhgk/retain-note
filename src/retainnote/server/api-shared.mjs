@@ -57,7 +57,13 @@ export async function sendFile(response, resource) {
 	response.setHeader('X-Content-Type-Options', 'nosniff');
 	// Chrome's PDF viewer does not open in a sandboxed page; a PDF is not a page that could run the RetainNote's API.
 	if (!String(resource.contentType).startsWith('application/pdf')) response.setHeader('Content-Security-Policy', 'sandbox');
-	await pipeline(resource.body, response);
+	try {
+		await pipeline(resource.body, response);
+	} finally {
+		// The page may have gone before the file was opened: the pipeline then refuses, and leaves the file open. One found
+		// open by the garbage collector ends the whole server (Node 26).
+		resource.body.destroy();
+	}
 }
 
 /** Server-sent events to `response` until the page goes away: `subscribe(send)` returns how to stop. */
