@@ -29,6 +29,8 @@ export type ElectronDesktop = {
 		/** Maximize/unmaximize the window (the Electron shell's title bar double-click; Tauri's goes by invoke). */
 		toggleMaximize?: () => Promise<void>;
 		onPrepareUpgrade?: (save: () => Promise<boolean>) => void;
+		/** The tray's words in the page's language, and what its 新建页面 does here. Called once the page can make pages. */
+		connectTray?: (words: { open: string; newPage: string; quit: string }, newPage: () => void) => void;
 	};
 	browser: BrowserApi;
 };

@@ -11,6 +11,11 @@
 - **代码**：`tools/desktop-build/windows.nsi`、`tools/desktop-build/WindowsUpgrade.cs`、`tools/retainnote-electron/src/windows-upgrade.ts`
 - **测试**：`tools/desktop-build/windows-upgrade.test.mjs`、`tests/windows-upgrade.test.ts`
 
+### 托盘图标（Windows、macOS）
+- **怎么用**：桌面版开着时，Windows 通知区和 macOS 菜单栏里有 RetainNote 的图标。Windows 单击图标打开主窗口，右键出菜单。macOS 点图标出菜单，图标颜色随菜单栏变。菜单有「打开 RetainNote」「新建页面」「退出 RetainNote」。主窗口关掉（藏起来）、最小化时都能从这里叫回来。「新建页面」和左栏的一样，页面还没加载好时是灰的。「退出」和应用菜单的退出是同一个。Windows 可能把图标收进「^」里，拖出来就常驻。Linux 没有托盘图标。
+- **代码**：`tools/retainnote-electron/src/tray.ts`、`tools/retainnote-electron/src/main.ts`（`setupTray`、`revealMainWindow`）、`src/retainnote/main.ts`（`connectTray`，菜单的字和新建页面）；图标由 `npm run icons` 生成
+- **测试**：`tests/desktop-tray.test.ts`（系统托盘本身要在 Windows 和 macOS 上手动看）
+
 ## 页面和页面树
 
 ### 新建页面
