@@ -23,6 +23,8 @@ test('split chats send and restore drafts independently, collapse to tabs, then 
 	const first = current(page);
 	const left = main(page).locator(input);
 	const right = side(page).locator(input);
+	// Its own title: the conversation of a try before this one is still in the list.
+	const energy = `能量图 ${Date.now().toString(36)}`;
 	await left.fill('几块');
 	await left.press('Enter');
 	await expect(main(page).locator('.ai-message .ai-block')).toHaveCount(4);
@@ -30,7 +32,7 @@ test('split chats send and restore drafts independently, collapse to tabs, then 
 	await page.locator('#chat-split').click();
 	await page.getByText('在分屏新建对话', { exact: true }).click();
 	await expect(right).toBeVisible();
-	await right.fill('能量图');
+	await right.fill(energy);
 	await right.press('Enter');
 	await expect(side(page).locator('.ai-preview .note-energy')).toHaveCount(1);
 	await expect(side(page).locator('.note-energy-plot')).toHaveCSS('display', 'block');
@@ -70,13 +72,78 @@ test('split chats send and restore drafts independently, collapse to tabs, then 
 	await expect(left).toHaveText('左边草稿');
 	expect(current(page)).toBe(first);
 	await page.locator('#chat-split').click();
-	await page.getByRole('menuitem', { name: '能量图' }).click();
+	await page.getByRole('menuitem', { name: energy }).click();
 	await expect(right).toHaveText('右边草稿');
 	await side(page).getByRole('button', { name: '在主栏打开' }).click();
 	await expect(page.locator('.chat-split-frame')).toHaveCount(0);
 	await expect(left).toHaveText('右边草稿');
 	await expect.poll(() => current(page)).not.toBe(first);
 	expect(errors).toEqual([]);
+});
+
+test('a draft written just before the split is opened stays, whatever order the server\'s answers come to the split in', async ({ page }) => {
+	await openWhole(page);
+	const left = main(page).locator(input);
+	await left.fill('几块');
+	await left.press('Enter');
+	await expect(main(page).locator('.ai-message .ai-block')).toHaveCount(4);
+	const id = current(page)!;
+
+	// The main chat's draft reaches the server only after the split has read the server's drafts twice (none yet), and
+	// the second of those answers reaches the split only after it was told of the draft.
+	let letSave!: () => void;
+	const save = new Promise<void>((done) => (letSave = done));
+	let saved!: () => void;
+	const kept = new Promise<void>((done) => (saved = done));
+	let reads = 0;
+	let staleRead = false;
+	const fromSplit: string[] = [];
+	await page.route('**/api/retainnote/prefs/drafts**', async (route) => {
+		const request = route.request();
+		const split = request.frame() !== page.mainFrame();
+		if (request.method() === 'PUT') {
+			if (split) fromSplit.push(`${request.url().split('/').at(-1)}: ${request.postDataJSON().text}`);
+			else if (request.postDataJSON().text.trim() === '左边草稿') {
+				await save;
+				await route.fulfill({ response: await route.fetch() });
+				saved();
+				return;
+			}
+			return route.continue();
+		}
+		if (!split) return route.continue();
+		const response = await route.fetch();
+		const drafts = (await response.json()).drafts;
+		reads += 1;
+		if (reads === 2) {
+			staleRead = !(id in drafts);
+			letSave();
+			await kept;
+			// (Time for the news of it to reach the split first.)
+			await page.waitForTimeout(250);
+		}
+		await route.fulfill({ response });
+	});
+	await left.fill('左边草稿');
+	await page.locator('#chat-split').click();
+	await page.getByText('在分屏新建对话', { exact: true }).click();
+	await expect(side(page).locator(input)).toBeVisible();
+	await kept;
+	expect(staleRead).toBe(true);
+	// (Longer than the split waits before it gives a draft to the server: what is not to happen.)
+	await page.waitForTimeout(2500);
+	expect(fromSplit.filter((put) => put === `${id}: `)).toEqual([]);
+	await expect(left).toHaveText('左边草稿');
+	const drafts = await page.evaluate(async () => (await (await fetch('/api/retainnote/prefs/drafts')).json()).drafts);
+	expect(drafts[id]?.text.trim()).toBe('左边草稿');
+
+	// Emptied in the main chat for good: let go everywhere, not given back by the split.
+	await left.fill('');
+	const serverHas = () => page.evaluate(async (chat) => chat in (await (await fetch('/api/retainnote/prefs/drafts')).json()).drafts, id);
+	await expect.poll(serverHas).toBe(false);
+	await page.waitForTimeout(1500);
+	expect(await serverHas()).toBe(false);
+	await expect(left).toHaveText('');
 });
 
 test('an existing conversation can be dragged from the sidebar and selected without duplicating a session', async ({ page }) => {
