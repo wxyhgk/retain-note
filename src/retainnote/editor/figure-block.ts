@@ -191,7 +191,7 @@ const TOOLS = {
 	more: actions.ellipsis,
 } satisfies Record<string, Drawing>;
 
-/** The picture as large as the window holds it, over everything (看大图); a click or Esc and it is gone. */
+/** The picture as large as the window holds it, over everything (看大图); a click, Esc or space and it is gone. */
 function showLarge(src: string, alt: string): void {
 	const cover = document.createElement('div');
 	cover.className = 'pm-figure-large';
@@ -209,7 +209,7 @@ function showLarge(src: string, alt: string): void {
 		void animate(cover, { opacity: 0 }, OUT).finished.then(() => cover.remove());
 	};
 	const onKey = (event: KeyboardEvent) => {
-		if (event.key !== 'Escape') return;
+		if (event.key !== 'Escape' && event.key !== ' ') return;
 		event.preventDefault();
 		event.stopPropagation();
 		close();
@@ -367,7 +367,7 @@ class FigureView implements NodeView {
 		];
 	}
 
-	private large(): void {
+	large(): void {
 		if (this.image.naturalWidth) showLarge(this.image.src, this.node.attrs.alt as string);
 	}
 
@@ -635,6 +635,12 @@ const figureArrows = $prose(
 				handleKeyDown(view, event) {
 					if (event.shiftKey || event.altKey || event.metaKey || event.ctrlKey || event.isComposing) return false;
 					const { selection } = view.state;
+					// Space on it, as Notion's: large.
+					if (event.key === ' ' && selection instanceof NodeSelection && selection.node.type.name === FIGURE_TYPE) {
+						event.preventDefault();
+						if (!event.repeat) figureViews.get(view.nodeDOM(selection.from) as Node)?.large();
+						return true;
+					}
 					let at: number | null = null;
 					if (event.key === 'ArrowDown' && selection instanceof NodeSelection && selection.node.type.name === FIGURE_TYPE) at = selection.from;
 					else if (event.key === 'ArrowUp' && selection instanceof TextSelection && selection.empty && selection.$from.depth > 0 && view.endOfTextblock('up')) {

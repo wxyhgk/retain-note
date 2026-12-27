@@ -96,7 +96,7 @@
 - **测试**：`tests/e2e/slash-menu.spec.ts`、`tests/e2e/slash-menu-empty.spec.ts`、`tests/e2e/editor-notion.spec.ts`、`tests/slash-search.test.ts`、`tests/e2e/block-later.spec.ts`
 
 ### 斜杠菜单里能插的块
-- **怎么用**：按 Notion 的顺序分组。基本：正文、标题 1–3、无序 / 有序列表、待办、折叠块、页面（新建子页面）、提示块、引用、表格、分割线、链接到页面；AI 写作；媒体：图片、文件（从电脑选任何文件，放进这篇的文件夹）、视频、网页书签、代码、嵌入；数据库；高级：目录、公式、两栏、三栏、模板，以及没有自己分组的插件块；行内公式。后面是插件自己的分组（化学……见 [plugins.md](plugins.md)）和插件命令，最后是对这一行做的：「创建副本」和各种颜色。
+- **怎么用**：按 Notion 的顺序分组。基本：正文、标题 1–4、无序 / 有序列表、待办、折叠块、页面（新建子页面）、提示块、引用、表格、分割线、链接到页面；AI 写作；媒体：图片、文件（从电脑选任何文件，放进这篇的文件夹）、视频、网页书签、代码、嵌入；数据库；高级：目录、公式、两栏、三栏、模板，以及没有自己分组的插件块；行内公式。后面是插件自己的分组（化学……见 [plugins.md](plugins.md)）和插件命令，最后是对这一行做的：「创建副本」和各种颜色。
 - **代码**：`src/retainnote/editor/block-slash-menu.ts`（`buildBlockSlashMenu`、`buildLineSlashMenu`、`addInlineFormulaItem`、`buildCommandSlashMenu`、`arrangeSlashMenu`）
 - **测试**：`tests/e2e/slash-menu.spec.ts`、`tests/e2e/blocks.spec.ts`、`tests/e2e/page-block.spec.ts`、`tests/e2e/templates.spec.ts`
 
@@ -123,7 +123,7 @@
 - **测试**　`tests/e2e/block-copy-menu.spec.ts`、`tests/e2e/block-clipboard.spec.ts`
 
 ### 转换成别的块
-- **怎么用**：直接按 ⌥⌘0 到 ⌥⌘8（Windows 是 Ctrl+Shift+0 到 8，和 Notion 一样）：正文、标题 1–3、待办、无序列表、有序列表、折叠块、代码，光标留在原来的字上，提示块、折叠块、分栏里只转光标所在的那一行；块菜单或工具条的「转换成」：正文、标题 1–3、无序 / 有序列表、待办、引用、代码、提示块、折叠块；选中几块一起转（比如变成一个列表），列表里只转那一项。
+- **怎么用**：直接按 ⌥⌘0 到 ⌥⌘8（Windows 是 Ctrl+Shift+0 到 8，和 Notion 一样）：正文、标题 1–3、待办、无序列表、有序列表、折叠块、代码，光标留在原来的字上，提示块、折叠块、分栏里只转光标所在的那一行；块菜单或工具条的「转换成」：正文、标题 1–4、无序 / 有序列表、待办、引用、代码、提示块、折叠块；选中几块一起转（比如变成一个列表），列表里只转那一项。
 - **代码**：`packages/editor-kit/blocks/block-actions.ts`（`planTurn`、`turnKey`）、`src/retainnote/editor/turn-keys.ts`、`packages/editor-kit/blocks/containers.ts`
 - **测试**：`tests/e2e/editor-notion.spec.ts`、`tests/e2e/block-menu.spec.ts`、`packages/editor-kit/test/block-actions.test.ts`
 
@@ -168,9 +168,9 @@
 - **测试**：`tests/e2e/touch.spec.ts`、`tests/touch.test.ts`
 
 ### 块边上的 ⌫ ↩ ↑↓
-- **怎么用**：代码、公式后面按 ⌫ 不会把字并进去；标题开头 ⌫ 一下变正文；引用开头 ⌫ 把第一行移出来；引用中间的空行 ↩ 不拆成两个引用；↑↓ 经过公式、图片、折叠块、代码块时一步步走（进代码块停在差不多的列；化学块、计算块这类整块画出来的只整块选中，不打开）；第一行按 ↑ 到标题；点最后一块下面接着写一行（最后是图片、代码块、公式、数据库、嵌入这些块时也行；最后已经是空行就进那一行，不再加；不写就不改文件，和 Ramet 的 `blank-click.ts` 一样）；写到底部时光标下面留着空。
-- **代码**：`packages/editor-kit/blocks/block-edges.ts`（`blockEdgePlugin`）、`packages/editor-kit/blocks/block-keys.ts`、`src/retainnote/editor/retainnote-editor.ts`（`scrollMargin`）
-- **测试**：`tests/e2e/block-edges.spec.ts`、`tests/e2e/block-later.spec.ts`、`tests/e2e/block-keys.spec.ts`、`tests/e2e/editor-caret.spec.ts`、`tests/e2e/ramet-nav.spec.ts`（最后是各种块）
+- **怎么用**：每种块逐键的结果见[块边上的按键](../writing/keys.md)。代码、公式、子页面、文件后面按 ⌫ 不会把字并进去；标题开头 ⌫ 一下变正文；引用开头 ⌫ 把第一行移出来；引用中间的空行 ↩ 不拆成两个引用；↑↓ 经过公式、图片、折叠块、代码块时一步步走（进代码块停在差不多的列；化学块、计算块这类整块画出来的只整块选中，不打开）；第一行按 ↑ 到标题；点最后一块下面接着写一行（最后是图片、代码块、公式、数据库、嵌入这些块时也行；最后已经是空行就进那一行，不再加；不写就不改文件，和 Ramet 的 `blank-click.ts` 一样）；写到底部时光标下面留着空。
+- **代码**：`packages/editor-kit/blocks/block-edges.ts`（`blockEdgePlugin`）、`packages/editor-kit/blocks/line-nesting.ts`（Tab、⇧Tab、待办的 ↩ 和 ⌘↩）、`packages/editor-kit/blocks/toggle-block.ts`、`packages/editor-kit/blocks/block-keys.ts`、`src/retainnote/editor/retainnote-editor.ts`（`scrollMargin`）
+- **测试**：`tests/e2e/writing-keys.spec.ts`、`tests/e2e/block-edges.spec.ts`、`tests/e2e/block-later.spec.ts`、`tests/e2e/block-keys.spec.ts`、`tests/e2e/editor-caret.spec.ts`、`tests/e2e/ramet-nav.spec.ts`（最后是各种块）
 
 ## 标题、列表、引用、提示块、折叠块、分栏
 
@@ -181,7 +181,7 @@
 - **测试**：`tests/e2e/editor-notion.spec.ts`
 
 ### 标题
-- **怎么用**：`#` 到 `###` 或斜杠菜单；标题里 ⇧↩ 和 ↩ 一样开下一行（标题里不换行）；开头 ⌫ 变回正文。标题有和博客一样的 id，链接能跳到它。
+- **怎么用**：`#` 到 `####` 或斜杠菜单，标题行首再打 `# ` 就换成那一级；标题里 ⇧↩ 和 ↩ 一样开下一行（标题里不换行）；开头 ⌫ 变回正文。标题有和博客一样的 id，链接能跳到它。
 - **代码**：`src/retainnote/editor/block-key-plugins.ts`、`packages/editor-kit/blocks/block-edges.ts`、`src/retainnote/editor/retainnote-editor.ts`（`withHeadingIds`）
 - **测试**：`tests/e2e/typing.spec.ts`、`tests/e2e/block-edges.spec.ts`
 
@@ -206,9 +206,9 @@
 - **测试**：`tests/e2e/split-page.spec.ts`、`tests/split-section.test.ts`
 
 ### 列表和待办
-- **怎么用**：Tab / ⇧Tab 缩进、取消缩进（⌘[ ⌘] 在列表里也是）；空的一项按 ↩ 结束列表；行首 ⌫ 变回普通一行（嵌套的退一级）；⇧↩ 在一项里换行。`[] `、`[x] `、`【】` 变待办，勾上时框弹一下、勾从左画出来（系统设了「减少动态效果」就不动）。新加的列表项写得紧凑，博客上不会变松。
-- **代码**：`packages/editor-kit/blocks/block-keys.ts`（`unlistAtStart`、`todoInputRule`）、`packages/editor-kit/blocks/touches.ts`（`taskCheckSpring`）、`src/retainnote/editor/block-key-plugins.ts`（`tightListItems`）
-- **测试**：`tests/e2e/typing.spec.ts`、`tests/e2e/editor-touches.spec.ts`
+- **怎么用**：符号按层换（实心圆、空心圆、方块；1. a. i.），文件里仍是 `-` 和数字。Tab / ⇧Tab 缩进、取消缩进（⌘[ ⌘] 在列表里也是）；空的一项按 ↩ 结束列表，嵌套的退一级；有下级的一项末尾 ↩ 加第一个下级；待办 ⌘↩ 勾上或取消，勾好的末尾 ↩ 新项没勾；行首打 `1. `、`- `、`# ` 只把这一项转过去；行首 ⌫ 变回普通一行（嵌套的退一级）；⇧↩ 在一项里换行。`[] `、`[x] `、`【】` 变待办，勾上时框弹一下、勾从左画出来（系统设了「减少动态效果」就不动）。新加的列表项写得紧凑，博客上不会变松。
+- **代码**：`packages/editor-kit/blocks/block-keys.ts`（`unlistAtStart`、`todoInputRule`）、`src/retainnote/editor/list-marks.ts`、`packages/editor-kit/blocks/touches.ts`（`taskCheckSpring`）、`src/retainnote/editor/block-key-plugins.ts`（`tightListItems`）
+- **测试**：`tests/e2e/typing.spec.ts`、`tests/e2e/block-marks.spec.ts`、`tests/e2e/editor-touches.spec.ts`
 
 ### 引用
 - **怎么用**：`> ` 或 `》` 开始；开头 ⌫ 把这一行移出引用；中间的空行 ↩ 是引用里新的一行。
@@ -221,7 +221,7 @@
 - **测试**：`tests/e2e/callouts.spec.ts`、`tests/e2e/blocks.spec.ts`、`tests/e2e/block-menu.spec.ts`、`packages/markdown/test/callouts.test.ts`
 
 ### 折叠块
-- **怎么用**：斜杠菜单「折叠块」，标题在原处打，点左边的实心三角收起或展开下面的内容；文件里是 `<details>`，标题里有 HTML 或没有标题的也原样写回。
+- **怎么用**：斜杠菜单「折叠块」，标题在原处打，点左边的实心三角或在标题里按 ⌘↩ 收起、展开下面的内容，⌥⌘T 全部展开或收起；标题里 ↩ 进到里面写，收着时在下面加一个新的；标题开头 ⌫ 变回正文；文件里是 `<details>`，标题里有 HTML 或没有标题的也原样写回。
 - **代码**：`packages/editor-kit/blocks/toggle-block.ts`（`wrapInToggle`）
 - **测试**：`tests/e2e/blocks.spec.ts`、`tests/e2e/block-later.spec.ts`
 
@@ -339,7 +339,7 @@
 - **测试**：`tests/e2e/editor-files.spec.ts`、`tests/e2e/editor-touches.spec.ts`
 
 ### 图片的工具：对齐、图注、宽度、换图、看大图
-- **怎么用**：单独一行的图片是一张图：鼠标移上去右上角有靠左、居中、靠右、写图注、看大图（Esc 关）、下载，⋯ 打开块菜单（换一张图、恢复原来的宽度、复制、删除……）；手机上只留对齐和 ⋯；两边竖条拖着改宽度，写成 `{width=60% align=left}`；有图注的按「图 1、图 2」编号；SVG 也能显示。没碰过的图原样保存。
+- **怎么用**：单独一行的图片是一张图：鼠标移上去右上角有靠左、居中、靠右、写图注、看大图（Esc 关；选中图片按空格也行）、下载，⋯ 打开块菜单（换一张图、恢复原来的宽度、复制、删除……）；手机上只留对齐和 ⋯；两边竖条拖着改宽度，写成 `{width=60% align=left}`；有图注的按「图 1、图 2」编号；SVG 也能显示。没碰过的图原样保存。
 - **代码**：`src/retainnote/editor/figure-block.ts`（`figurePlugins`）
 - **测试**：`tests/e2e/figures.spec.ts`、`tests/e2e/figure-tools.spec.ts`、`tests/e2e/files.spec.ts`
 

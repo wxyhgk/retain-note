@@ -128,7 +128,7 @@ test('⇧Enter in a list item breaks the line inside it', async ({ page }) => {
 for (const [keys, markdown] of [
 	[`${TURN_KEYS}2`, '## 改'],
 	[`${TURN_KEYS}3`, '### 改'],
-	[`${TURN_KEYS}5`, '* 改'],
+	[`${TURN_KEYS}5`, '- 改'],
 	[`${TURN_KEYS}6`, '1. 改'],
 	[`${TURN_KEYS}7`, '<details>\n<summary></summary>\n\n改\n\n</details>'],
 	[`${TURN_KEYS}8`, '```\n改\n```'],

@@ -317,6 +317,7 @@ export const GripHorizontal = /* @__PURE__ */ component(blocks.gripHorizontal);
 export const Heading1 = /* @__PURE__ */ component(blocks.heading1);
 export const Heading2 = /* @__PURE__ */ component(blocks.heading2);
 export const Heading3 = /* @__PURE__ */ component(blocks.heading3);
+export const Heading4 = /* @__PURE__ */ component(blocks.heading4);
 export const Highlighter = /* @__PURE__ */ component(blocks.highlight);
 export const Radical = /* @__PURE__ */ component(blocks.inlineEquation);
 export const Italic = /* @__PURE__ */ component(blocks.italic);

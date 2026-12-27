@@ -5,6 +5,7 @@
 | 文件 | 讲什么 |
 |---|---|
 | [blocks.md](blocks.md) | 20 种块 × 移动、副本、删除、剪切、撤销 |
+| [keys.md](keys.md) | 每种块边上按 ↩、⌫、⌦、Tab、⌘↩，和行首打 `- `、`# ` 会怎样 |
 | [places.md](places.md) | 块贴到哪里变成什么：空行、句子中间、列表、折叠块、引用、另一页 |
 | [pages.md](pages.md) | 页面当作块：剪切粘贴、移到另一页、从页面树拖进正文 |
 | [database.md](database.md) | 数据库里不合规矩的值和设置怎么显示 |
@@ -23,4 +24,4 @@
 - 发现不顺手的操作：先写成测试，修好后改表；暂时不修的写进 [known.md](known.md)。
 - 本机只跑一种块：`E2E_ISOLATED=1 npm run test:e2e -- writing-blocks.spec.ts -g "表格"`。
 
-每个功能怎么用、代码在哪，看 [功能清单](../features/editor.md)；这里只管「做完对不对」。
+Notion 的每种块是什么样，看 [Notion 每种块的参考](../notion-blocks/README.md)。每个功能怎么用、代码在哪，看 [功能清单](../features/editor.md)；这里只管「做完对不对」。

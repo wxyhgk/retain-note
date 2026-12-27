@@ -30,7 +30,7 @@ import { registerContainer } from './containers.ts';
 export const TOGGLE_TYPE = 'toggle';
 
 // Holds blocks one after another; 转换成 wraps blocks in one, untitled and shut (containers.ts).
-registerContainer({ name: TOGGLE_TYPE, holds: 'stack', keepsEmptyLines: true, wraps: { label: t('折叠块'), attrs: { summary: '', open: false } } });
+registerContainer({ name: TOGGLE_TYPE, holds: 'stack', keepsEmptyLines: true, titleTakesCaret: true, wraps: { label: t('折叠块'), attrs: { summary: '', open: false } } });
 
 type MdastNode = { type: string; value?: string; summary?: string; open?: boolean; titled?: boolean; children?: MdastNode[] };
 type RemarkPlugin = ReturnType<Parameters<typeof $remark>[1]>;
@@ -150,15 +150,21 @@ class ToggleView implements NodeView {
 	}
 
 	/** Focuses the title, for a toggle just made. */
-	focusSummary(): void {
+	focusSummary(at?: number): void {
 		this.summary.focus();
+		if (at !== undefined) this.summary.setSelectionRange(at, at);
+	}
+
+	/** The caret after the title's words. */
+	focusSummaryEnd(): void {
+		this.focusSummary(this.summary.value.length);
 	}
 
 	private draw(): void {
 		if (document.activeElement !== this.summary && this.summary.value !== this.node.attrs.summary) this.summary.value = this.node.attrs.summary;
 	}
 
-	private fold(folded: boolean): void {
+	fold(folded: boolean): void {
 		this.dom.classList.toggle('is-folded', folded);
 		this.arrow.setAttribute('aria-expanded', String(!folded));
 		this.arrow.setAttribute('aria-label', folded ? t('展开') : t('折叠'));
@@ -175,7 +181,53 @@ class ToggleView implements NodeView {
 		return this.dom.classList.contains('is-folded');
 	}
 
-	/** Enter or ↓ in the title: into the toggle, opening it. ↑: on to the line above the toggle. */
+	/**
+	 * ↩ in the title, what follows the caret taken along: opened, on a first line in it (the empty one there, or a new
+	 * one); folded, in a new toggle under it, what it holds staying hidden in it. With nothing in it at all, it is a line.
+	 */
+	private enter(): void {
+		const pos = this.getPos();
+		if (pos === undefined) return;
+		const { state } = this.view;
+		const paragraph = state.schema.nodes.paragraph!;
+		const first = this.node.firstChild!;
+		const empty = first.type === paragraph && !first.content.size;
+		if (!this.summary.value && this.node.childCount === 1 && empty) return this.unwrap();
+		const from = this.summary.selectionStart ?? this.summary.value.length;
+		const kept = this.summary.value.slice(0, from);
+		const rest = this.summary.value.slice(this.summary.selectionEnd ?? from);
+		const { tr } = state;
+		if (rest || kept !== this.summary.value) tr.setNodeMarkup(pos, undefined, { ...this.node.attrs, summary: kept });
+		this.summary.value = kept;
+		if (this.folded) {
+			const at = pos + this.node.nodeSize;
+			this.view.dispatch(tr.insert(at, this.node.type.create({ summary: rest, open: false }, paragraph.create())).scrollIntoView());
+			const made = views.get(this.view.nodeDOM(at) as HTMLElement);
+			made?.fold(true);
+			made?.focusSummary(0);
+			return;
+		}
+		if (!empty) tr.insert(pos + 1, paragraph.create());
+		if (rest) tr.insertText(rest, pos + 2);
+		this.view.dispatch(tr.setSelection(TextSelection.create(tr.doc, pos + 2)).scrollIntoView());
+		this.view.focus();
+	}
+
+	/** ⌫ at the start of the title: the title a line, what the toggle held after it. */
+	private unwrap(): void {
+		const pos = this.getPos();
+		if (pos === undefined) return;
+		const { state } = this.view;
+		const title = this.summary.value;
+		const first = this.node.firstChild;
+		const nothing = this.node.childCount === 1 && first?.type.name === 'paragraph' && !first.content.size;
+		const line = state.schema.nodes.paragraph!.create(null, title ? state.schema.text(title) : null);
+		const tr = state.tr.replaceWith(pos, pos + this.node.nodeSize, nothing ? [line] : [line, ...this.node.children]);
+		this.view.dispatch(tr.setSelection(TextSelection.create(tr.doc, pos + 1)).scrollIntoView());
+		this.view.focus();
+	}
+
+	/** ↓ in the title: into the toggle, opening it. ↑: on to the line above the toggle. */
 	private onSummaryKey = (event: KeyboardEvent): void => {
 		if (event.key === 'ArrowUp' && !event.isComposing && !event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey) {
 			event.preventDefault();
@@ -186,7 +238,24 @@ class ToggleView implements NodeView {
 			this.view.focus();
 			return;
 		}
-		if (event.isComposing || (event.key !== 'Enter' && event.key !== 'ArrowDown')) return;
+		if (event.isComposing) return;
+		const held = event.shiftKey || event.altKey || event.metaKey || event.ctrlKey;
+		if (event.key === 'Backspace' && !held && this.summary.selectionStart === 0 && this.summary.selectionEnd === 0) {
+			event.preventDefault();
+			this.unwrap();
+			return;
+		}
+		if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+			event.preventDefault();
+			this.fold(!this.folded);
+			return;
+		}
+		if (event.key === 'Enter') {
+			event.preventDefault();
+			this.enter();
+			return;
+		}
+		if (event.key !== 'ArrowDown') return;
 		event.preventDefault();
 		const pos = this.getPos();
 		if (pos === undefined) return;
@@ -230,6 +299,46 @@ export function wrapInToggle(view: EditorView): boolean {
 	return true;
 }
 
+/** ⌥⌘T, as Notion's: every toggle opened; all open already, every one folded. */
+function foldAll(view: EditorView): boolean {
+	const all = [...view.dom.querySelectorAll<HTMLElement>('.toggle-block')].flatMap((dom) => views.get(dom) ?? []);
+	if (!all.length) return false;
+	const folded = !all.some((toggle) => toggle.folded);
+	for (const toggle of all) toggle.fold(folded);
+	return true;
+}
+
+/**
+ * ⌫ at the start of a toggle's first line, or of the line under a folded one, and ⌦ at the end of the line over one: to
+ * its title, an empty line gone. The toggle is not taken apart (its title was lost with it), nor words put in where they
+ * are not seen.
+ */
+function besideTitle(view: EditorView, back: boolean): boolean {
+	const { selection, doc } = view.state;
+	if (!(selection instanceof TextSelection) || !selection.empty) return false;
+	const { $from } = selection;
+	if ($from.depth < 1 || $from.parent.type.spec.code || $from.parentOffset !== (back ? 0 : $from.parent.content.size)) return false;
+	const toggleAt = (pos: number) => views.get(view.nodeDOM(pos) as HTMLElement);
+	const holder = $from.node(-1);
+	let target: ToggleView | undefined;
+	let alone = false;
+	if (back && holder.type.name === TOGGLE_TYPE && $from.index(-1) === 0) {
+		target = toggleAt($from.before(-1));
+		alone = holder.childCount === 1;
+	} else {
+		const $edge = doc.resolve(back ? $from.before() : $from.after());
+		const beside = back ? $edge.nodeBefore : $edge.nodeAfter;
+		if (beside?.type.name !== TOGGLE_TYPE) return false;
+		target = toggleAt(back ? $edge.pos - beside.nodeSize : $edge.pos);
+		if (back && !target?.folded) return false;
+	}
+	if (!target) return false;
+	if (!$from.parent.content.size && !alone) view.dispatch(view.state.tr.delete($from.before(), $from.after()));
+	if (back) target.focusSummaryEnd();
+	else target.focusSummary(0);
+	return true;
+}
+
 /**
  * The arrows through a toggle's title (as SiYuan takes titles in): ↓ from the
  * line above goes into it, ↑ from the toggle's first line too, and ↑ from the
@@ -238,8 +347,23 @@ export function wrapInToggle(view: EditorView): boolean {
 const toggleArrows = $prose(
 	() =>
 		new Plugin({
+			// A line put in a folded toggle (Tab under it), the caret with it: opened, for what is typed to be seen.
+			view: () => ({
+				update(view, before) {
+					const { selection, doc } = view.state;
+					if (doc === before.doc || !(selection instanceof TextSelection) || !selection.empty) return;
+					const { $from } = selection;
+					for (let depth = $from.depth - 1; depth > 0; depth -= 1) {
+						if ($from.node(depth).type.name !== TOGGLE_TYPE) continue;
+						const toggle = views.get(view.nodeDOM($from.before(depth)) as HTMLElement);
+						if (toggle?.folded) toggle.fold(false);
+					}
+				},
+			}),
 			props: {
 				handleKeyDown(view, event) {
+					if (event.code === 'KeyT' && event.altKey && !event.shiftKey && (event.metaKey || event.ctrlKey) && !event.isComposing) return foldAll(view);
+					if (event.key === 'Backspace' || event.key === 'Delete') return !event.isComposing && besideTitle(view, event.key === 'Backspace');
 					if ((event.key !== 'ArrowUp' && event.key !== 'ArrowDown') || event.shiftKey || event.altKey || event.metaKey || event.ctrlKey || event.isComposing) return false;
 					const { selection, doc } = view.state;
 					if (!(selection instanceof TextSelection) || !selection.empty || selection.$from.depth < 1) return false;

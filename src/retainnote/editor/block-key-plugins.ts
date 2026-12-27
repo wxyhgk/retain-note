@@ -14,6 +14,7 @@ import { typingRulePlugins } from './typing-rules.ts';
 import { smartTyping } from './smart-typing.ts';
 import { BLOCK_KEYS } from '@blog/editor-kit/blocks/block-actions.ts';
 import { comboKey, EDITOR_KEYS } from '../common/shortcuts.ts';
+import { indentLine, outdentLine } from '@blog/editor-kit/blocks/line-nesting.ts';
 import { duplicateBlocks, growIntoBlocks, linkInputRule, moveBlocks, selectBlockInHand, selectTextblock, todoInputRule, unlistAtStart, type Dispatch } from '@blog/editor-kit/blocks/block-keys.ts';
 
 /** ⌘ on a Mac, Ctrl elsewhere. */
@@ -58,6 +59,8 @@ const blockKeysPlugin = (host?: BlockKeysHost) => $prose(
 							return true;
 						}
 					}
+					// After what else Tab is for (out of a pair of brackets, a formula: smart-typing.ts, before this).
+					if (event.key === 'Tab' && !event.altKey && !event.metaKey && !event.ctrlKey) return run(event.shiftKey ? outdentLine : indentLine);
 					if (event.key === 'Backspace' && plain) return run(unlistAtStart);
 					// ⇧Enter in a heading: the line after it, as Enter (SiYuan's): a heading has no line breaks (one was
 					// written as a setext heading, `标题\` over `-`).

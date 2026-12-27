@@ -6,7 +6,7 @@ import { $prose } from '@milkdown/utils';
 import { t } from '@blog/i18n/index.mjs';
 
 /**
- * What an empty block says it is, as Notion's: an empty heading (标题 2), to-do and quote always, so one left empty is
+ * What an empty block says it is, as Notion's: an empty heading (标题 2), to-do, toggle and quote always, so one left empty is
  * seen and told apart; an empty list item, and a line in a callout, a toggle or a column, while the caret is in it.
  * Crepe's own words (按空格让 AI 写…) stay for an empty line of the page, where a space does ask the AI. Shown, never
  * written: a decoration (`data-word`), drawn by retainnote-page.css.
@@ -19,6 +19,7 @@ function wordOf(node: ProseNode, parent: ProseNode | null): string | null {
 	if (!node.isTextblock || node.content.size) return null;
 	if (node.type.name === 'heading') return t('标题 {level}', { level: node.attrs.level ?? 1 });
 	if (node.type.name !== 'paragraph' || parent?.firstChild !== node) return null;
+	if (parent.type.name === 'toggle' && parent.childCount === 1) return t('空的折叠块，在这里写');
 	if (parent.type.name === 'list_item') return parent.attrs.checked == null ? null : t('待办');
 	return parent.type.name === 'blockquote' && parent.childCount === 1 ? t('引用') : null;
 }
