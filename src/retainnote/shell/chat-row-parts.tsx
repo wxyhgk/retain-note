@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
-import { Archive, ChevronDown, ChevronRight, CircleAlert, CircleCheck, CircleHelp, LoaderCircle, Pin, Search, ShieldAlert, Trash2, X } from '../icons/index.ts';
+import { Archive, ChevronDown, ChevronRight, CircleAlert, CircleCheck, CircleHelp, LoaderCircle, Pin, Search, ShieldAlert, Trash2, X } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';

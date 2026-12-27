@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
 
-import { Bot, Circle, CircleCheck, CircleDashed, CircleDot, CircleSlash, CircleX, ListTodo, type LucideIcon } from '../../icons/index.ts';
+import { Bot, Circle, CircleCheck, CircleDashed, CircleDot, CircleSlash, CircleX, ListTodo, type IconType } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { ConversationItem, Subagent } from '@blog/agent-protocol/conversation.ts';
@@ -90,7 +90,7 @@ function tokensOf(count: number): string {
 }
 
 /** How each subagent is going, by an icon (running: a turning mark, CSS); in color only when it is done or failed. */
-const SUBAGENT_MARKS: Record<Subagent['status'], LucideIcon | null> = { waiting: CircleDashed, running: null, completed: CircleCheck, failed: CircleX, interrupted: CircleSlash };
+const SUBAGENT_MARKS: Record<Subagent['status'], IconType | null> = { waiting: CircleDashed, running: null, completed: CircleCheck, failed: CircleX, interrupted: CircleSlash };
 
 /**
  * The subagents a tool call runs (pi's subagent extension), as Claude Code, opencode and Cline show theirs: a row each,
@@ -178,7 +178,7 @@ function SubagentRow({ agent, now }: { agent: Subagent; now: number }) {
 }
 
 /** Each entry of a plan by an icon: done (in green), being done, to do. */
-const PLAN_MARKS: Record<PlanEntry['status'], LucideIcon> = { completed: CircleCheck, in_progress: CircleDot, pending: Circle };
+const PLAN_MARKS: Record<PlanEntry['status'], IconType> = { completed: CircleCheck, in_progress: CircleDot, pending: Circle };
 const PlanIcon = ListTodo;
 const PLAN_STATES: Record<PlanEntry['status'], string> = { completed: t('完成'), in_progress: t('进行中'), pending: t('未开始') };
 

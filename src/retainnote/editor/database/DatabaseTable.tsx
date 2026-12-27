@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { ArrowDown, ArrowLeftToLine, ArrowRightToLine, ArrowUp, ArrowUpRight, Check, ChevronDown, ChevronRight, Copy, EyeOff, FileText, GripVertical, Group, ListFilter, Maximize2, PanelRight, Plus, Sigma, Trash2, WrapText } from '../../icons/index.ts';
+import { ArrowDown, ArrowLeftToLine, ArrowRightToLine, ArrowUp, ArrowUpRight, Check, ChevronDown, ChevronRight, Copy, EyeOff, FileText, GripVertical, Group, ListFilter, Maximize2, PanelRight, Plus, Sigma, Trash2, WrapText } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import {

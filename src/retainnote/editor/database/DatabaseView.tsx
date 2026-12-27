@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
-import { Check, ChevronDown, Copy, Maximize2, Plus, Search, Settings2, Sparkles, Trash2, ViewTable, X } from '../../icons/index.ts';
+import { Check, ChevronDown, Copy, Maximize2, Plus, Search, Settings2, Sparkles, Trash2, ViewTable, X } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { AiCellEvent, AiColumnStatus, DatabaseColumnsChange } from '@retainnote/api/client';

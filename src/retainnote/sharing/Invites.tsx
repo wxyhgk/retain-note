@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Check, ChevronDown, Copy, Globe, Link2, LockKeyhole, Network, QrCode, ShieldCheck, Trash2 } from '../icons/index.ts';
+import { Check, ChevronDown, Copy, Globe, Link2, LockKeyhole, Network, QrCode, ShieldCheck, Trash2 } from '@blog/icons/index.ts';
 import { renderSVG } from 'uqr';
 import { t } from '@blog/i18n/index.mjs';
 import { roles, type Connection, type Invitation } from './types';

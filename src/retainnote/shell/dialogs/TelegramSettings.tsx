@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type SVGProps } from 'react';
-import { Copy, Link2, Send, Unlink, type LucideIcon } from '../../icons/index.ts';
+import { Copy, Link2, Send, Unlink, type IconType } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { Button } from '@retainnote/ui/button';
@@ -128,7 +128,7 @@ export function TelegramSettings() {
 		<section id="telegram-settings" className="grid gap-3">
 			<SettingsGroup>
 				<SettingRow
-					icon={TelegramLogo as unknown as LucideIcon}
+					icon={TelegramLogo as unknown as IconType}
 					title={shown.username ? <span>{t('Telegram 机器人')} <span className="font-normal text-muted-foreground">@{shown.username}</span></span> : t('Telegram 机器人')}
 					about={t('通过 @BotFather 创建机器人。令牌仅存本机。')}
 					more={

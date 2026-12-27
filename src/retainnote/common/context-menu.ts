@@ -1,9 +1,9 @@
-import type { LucideIcon } from '../icons/index.ts';
+import type { IconType } from '@blog/icons/index.ts';
 
 import { createStore } from './store.ts';
 
 /** An item's mark before it, as Notion's menus have: a lucide icon, or a plugin's SVG or character. */
-export type MenuIcon = LucideIcon | string;
+export type MenuIcon = IconType | string;
 
 /** What an item shows: its name, its mark, and at its end its key or what it is set to now (`hint`). */
 type MenuLook = { label: string; hint?: string; icon?: MenuIcon; disabled?: boolean };

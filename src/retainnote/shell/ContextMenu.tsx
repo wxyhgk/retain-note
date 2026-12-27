@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
-import { Check, Search } from '../icons/index.ts';
+import { Check, Search } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import {

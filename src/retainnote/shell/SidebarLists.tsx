@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CalendarDays, Folder, House, MessageCircle, Plus, X } from '../icons/index.ts';
+import { CalendarDays, Folder, House, MessageCircle, Plus, X } from '@blog/icons/index.ts';
 import { t } from '@blog/i18n/index.mjs';
 import { Popover, PopoverContent, PopoverTrigger } from '@retainnote/ui/popover';
 import { showContextMenu } from '../common/context-menu';

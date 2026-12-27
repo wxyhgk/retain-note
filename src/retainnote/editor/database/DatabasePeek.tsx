@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronDown, ChevronUp, ChevronsRight, Expand, Eye, EyeOff, FileText, PanelRight, Plus, RectangleVertical, X } from '../../icons/index.ts';
+import { Check, ChevronDown, ChevronUp, ChevronsRight, Expand, Eye, EyeOff, FileText, PanelRight, Plus, RectangleVertical, X } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';

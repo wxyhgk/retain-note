@@ -1,5 +1,5 @@
 import { useEffect, useState, type DragEvent, type ReactNode } from 'react';
-import { Check, ChevronLeft, ChevronRight, Eye, EyeOff, FileStack, GalleryThumbnails, GripVertical, Group, ListFilter, Maximize2, PanelRight, Plus, Scaling, Settings2, ArrowUpDown, ViewBoard, ViewGallery, ViewTable, X } from '../../icons/index.ts';
+import { Check, ChevronLeft, ChevronRight, Eye, EyeOff, FileStack, GalleryThumbnails, GripVertical, Group, ListFilter, Maximize2, PanelRight, Plus, Scaling, Settings2, ArrowUpDown, ViewBoard, ViewGallery, ViewTable, X } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';

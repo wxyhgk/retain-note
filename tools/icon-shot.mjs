@@ -1,4 +1,4 @@
-// A picture of a local page (the icon sheet): `node tools/icon-shot.mjs <page.html> <out.png>`.
+// A picture of a local page (the icons: packages/icons/dist/preview.html): `node tools/icon-shot.mjs <page.html> <out.png>`.
 import { chromium } from '@playwright/test';
 const [page, out] = process.argv.slice(2);
 const browser = await chromium.launch({ channel: 'chrome' });

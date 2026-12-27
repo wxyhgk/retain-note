@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Globe, Hammer, NotebookPen, Puzzle, Server, type LucideIcon } from '../../icons/index.ts';
+import { Globe, Hammer, NotebookPen, Puzzle, Server, type IconType } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { PluginStatus } from '@blog/kernel/index.mjs';
@@ -27,7 +27,7 @@ export type PluginsHost = {
 
 const ENVIRONMENTS: Record<PluginEntry['entries'][number], string> = { 'build.mjs': t('构建'), 'page.ts': t('博客页面'), 'retainnote.ts': 'RetainNote', 'server.mjs': t('开发服务器') };
 /** Where a plugin runs, as small icons (the words on hover). */
-const PLACE_ICONS: Record<PluginEntry['entries'][number], LucideIcon> = { 'build.mjs': Hammer, 'page.ts': Globe, 'retainnote.ts': NotebookPen, 'server.mjs': Server };
+const PLACE_ICONS: Record<PluginEntry['entries'][number], IconType> = { 'build.mjs': Hammer, 'page.ts': Globe, 'retainnote.ts': NotebookPen, 'server.mjs': Server };
 
 /** How a plugin is doing, in words; `error` when it is not working. */
 function stateOf(plugin: PluginEntry, retainnote: PluginStatus | null): { text: string; error: boolean; off?: boolean } {

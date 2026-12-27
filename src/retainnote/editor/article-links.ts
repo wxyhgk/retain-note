@@ -10,8 +10,8 @@ import { pageLinked } from './page-line.ts';
 import { changedRange } from '@blog/editor-kit/changed-range.ts';
 import { fileKind, fileKindName, fileSize } from '@blog/markdown/files/file-kinds.mjs';
 import { linkedArticleFile } from './file-links';
-import { ellipsis } from '../icons/actions.ts';
-import { markup } from '../icons/draw.ts';
+import { ellipsis } from '@blog/icons/actions.ts';
+import { markup } from '@blog/icons/draw.ts';
 import type { ArticleGlance } from '../api/articles.ts';
 import { linkedHeading, linkPreviewPlugins } from './link-preview.ts';
 

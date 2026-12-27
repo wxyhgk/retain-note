@@ -5,8 +5,8 @@ import { Plugin, PluginKey } from '@milkdown/prose/state';
 import { Decoration, DecorationSet, type EditorView } from '@milkdown/prose/view';
 import { $prose } from '@milkdown/utils';
 import { t } from '@blog/i18n/index.mjs';
-import { wrapText } from '../icons/actions.ts';
-import { markup } from '../icons/draw.ts';
+import { wrapText } from '@blog/icons/actions.ts';
+import { markup } from '@blog/icons/draw.ts';
 import { changedRange } from '@blog/editor-kit/changed-range.ts';
 import { parseFenceMeta, withFenceFlag } from '@blog/markdown/code-files/highlight.mjs';
 

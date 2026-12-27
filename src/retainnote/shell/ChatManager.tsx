@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
-import { Archive, ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Folder, FolderInput, FolderOpen, FolderPlus, LayoutGrid, List, Pin, Plus, Search, Trash2, X } from '../icons/index.ts';
+import { Archive, ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Folder, FolderInput, FolderOpen, FolderPlus, LayoutGrid, List, Pin, Plus, Search, Trash2, X } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';

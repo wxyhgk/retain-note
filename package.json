@@ -7,6 +7,7 @@
   },
   "scripts": {
     "icons": "node scripts/generate-icons.mjs",
+    "icons:pack": "node --experimental-strip-types tools/icon-pack.mjs",
     "typecheck": "tsc --noEmit",
     "lint:ui": "node --experimental-strip-types --test tests/design.test.ts tests/typography.test.ts",
     "test": "npm run test:unit && npm run test:server",
@@ -43,6 +44,7 @@
     "@blog/answer-text": "*",
     "@blog/database": "*",
     "@blog/i18n": "*",
+    "@blog/icons": "*",
     "@blog/markdown": "*",
     "@blog/math": "*",
     "@blog/office": "*",
@@ -92,7 +94,6 @@
     "jszip": "3.10.2",
     "katex": "^0.18.2",
     "lottie-web": "^5.13.0",
-    "lucide-react": "1.61.0",
     "mdast-util-to-hast": "^13.2.1",
     "mermaid": "12.4.1",
     "micromark-util-character": "^2.1.1",

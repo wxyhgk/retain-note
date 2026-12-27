@@ -3,7 +3,7 @@
 import { t } from '@blog/i18n/index.mjs';
 import { textFileLanguage } from '@blog/markdown/code-files/languages.mjs';
 import { openOfficeFile } from '@blog/office/viewer.ts';
-import { Eye } from '../icons/index.ts';
+import { Eye } from '@blog/icons/index.ts';
 import { externalEditors, openArticleFileInApp, revealArticleFile } from '../api/client';
 import { showContextMenu } from '../common/context-menu';
 import { showToast } from '../common/toast';

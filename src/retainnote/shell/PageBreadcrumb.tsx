@@ -1,4 +1,4 @@
-import { Ellipsis } from '../icons/index.ts';
+import { Ellipsis } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { showContextMenu } from '../common/context-menu';

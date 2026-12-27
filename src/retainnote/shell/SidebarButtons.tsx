@@ -1,5 +1,5 @@
 import type { ComponentProps, MouseEvent, ReactNode } from 'react';
-import { EyeOff, SlidersHorizontal, type LucideIcon } from '../icons/index.ts';
+import { EyeOff, SlidersHorizontal, type IconType } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
@@ -17,7 +17,7 @@ export const FOCUS_RING = 'focus-visible:shadow-(--retainnote-ring-strong)';
 
 export const ROW = 'group/row h-[30px] w-full justify-start gap-2 rounded-sm px-2 has-[>svg]:px-2 text-(length:--retainnote-fs-ui) font-normal text-foreground hover:bg-(--retainnote-hover) aria-pressed:bg-accent aria-pressed:text-accent-foreground aria-selected:bg-accent aria-selected:text-accent-foreground';
 
-export function Item({ icon: Icon, href, count, end, children, className, ...props }: { icon: LucideIcon; href?: string; count?: number; end?: ReactNode; children: ReactNode } & ComponentProps<'button'>) {
+export function Item({ icon: Icon, href, count, end, children, className, ...props }: { icon: IconType; href?: string; count?: number; end?: ReactNode; children: ReactNode } & ComponentProps<'button'>) {
 	const look = cn(ROW, className);
 	const inside = (
 		<>

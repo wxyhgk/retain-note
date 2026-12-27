@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BookmarkPlus, Brain, Library, MoonStar } from '../../icons/index.ts';
+import { BookmarkPlus, Brain, Library, MoonStar } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';

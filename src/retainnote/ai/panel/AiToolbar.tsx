@@ -1,7 +1,7 @@
 import { useEffect, useState, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 
-import { Ellipsis, History, ListChecks, Maximize2, NotebookPen, PanelRight, PictureInPicture2, Settings2, SquarePen, UsersRound, X, type LucideIcon } from '../../icons/index.ts';
+import { Ellipsis, History, ListChecks, Maximize2, NotebookPen, PanelRight, PictureInPicture2, Settings2, SquarePen, UsersRound, X, type IconType } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import {
@@ -151,7 +151,7 @@ function Usage({ used, canCompact, onCompact, ...attrs }: UiAttrs & { used: NonN
 // RetainNote's actions and menu, in slots).
 function Actions({ state, actions, whole = false }: { state: PanelState; actions: PanelActions; whole?: boolean }) {
 	const [groupMembers, setGroupMembers] = useState<string[]>([]);
-	const button = (attrs: UiAttrs, label: string, Icon: LucideIcon, onClick: (event: MouseEvent<HTMLButtonElement>) => void, hint = label) => (
+	const button = (attrs: UiAttrs, label: string, Icon: IconType, onClick: (event: MouseEvent<HTMLButtonElement>) => void, hint = label) => (
 		<button {...attrs} type="button" title={hint} aria-label={label} onClick={onClick}>
 			<Icon aria-hidden />
 		</button>

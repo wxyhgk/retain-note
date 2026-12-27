@@ -1,4 +1,4 @@
-import { FileText, Table2 } from '../icons/index.ts';
+import { FileText, Table2 } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 

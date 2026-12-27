@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type Dispatch, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type SetStateAction } from 'react';
 
-import { AlignJustify, AlignLeft, Check, ChevronDown, List, ListCollapse, Minus, Sparkles, TextQuote, type LucideIcon } from '../../icons/index.ts';
+import { AlignJustify, AlignLeft, Check, ChevronDown, List, ListCollapse, Minus, Sparkles, TextQuote, type IconType } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cutAnswer, FOLD_LEVELS, FOLDED_MARK, render, ruleLadder, worthFolding, type Folded, type FoldLevel } from '@blog/answer-text/fold.ts';
@@ -357,7 +357,7 @@ export function FoldPicker({ fold, onOpenChange, ...attrs }: { fold: AnswerFold;
 	);
 }
 
-const ICONS: Record<FoldLevel, LucideIcon> = { 1: AlignJustify, 2: TextQuote, 3: AlignLeft, 4: List, 5: Minus };
+const ICONS: Record<FoldLevel, IconType> = { 1: AlignJustify, 2: TextQuote, 3: AlignLeft, 4: List, 5: Minus };
 
 /**
  * An answer's own bar of the five levels (reader.js's zoom bar, reader.css .zoombar, .zthumb): a segmented control, a

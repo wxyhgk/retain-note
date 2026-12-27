@@ -11,9 +11,9 @@ import { t } from '@blog/i18n/index.mjs';
 import { loadWhenNear } from '@blog/editor-kit/near-screen.ts';
 import { animate } from 'motion';
 import { DUR, EASE_OUT, OUT, SPRING } from '../ui/motion-tokens';
-import * as actions from '../icons/actions.ts';
-import * as icons from '../icons/blocks.ts';
-import { markup, type Drawing } from '../icons/draw.ts';
+import * as actions from '@blog/icons/actions.ts';
+import * as icons from '@blog/icons/blocks.ts';
+import { markup, type Drawing } from '@blog/icons/draw.ts';
 
 /**
  * Pictures as the blog shows them (`src/figures/`): an image alone in its

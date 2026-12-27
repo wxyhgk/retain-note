@@ -1,6 +1,6 @@
 import * as React from "react"
 import { cn } from "@retainnote/lib/utils"
-import { ChevronDown } from "../icons/index.ts"
+import { ChevronDown } from "@blog/icons/index.ts"
 
 function NativeSelect({
   className,

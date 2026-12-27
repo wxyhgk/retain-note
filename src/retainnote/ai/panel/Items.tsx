@@ -1,6 +1,6 @@
 import { memo, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
-import { ChevronDown, CircleAlert, CircleStop, Clock, Download, Eye, File, FilePlus2, GitBranch, Info, KeyRound, MessageCircleQuestion, NotebookPen, Paperclip, PencilLine, RotateCcw, Scissors, ServerOff, ShieldAlert, Timer, Undo2, Users, Wallet, WifiOff, type LucideIcon } from '../../icons/index.ts';
+import { ChevronDown, CircleAlert, CircleStop, Clock, Download, Eye, File, FilePlus2, GitBranch, Info, KeyRound, MessageCircleQuestion, NotebookPen, Paperclip, PencilLine, RotateCcw, Scissors, ServerOff, ShieldAlert, Timer, Undo2, Users, Wallet, WifiOff, type IconType } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { splitQuiet } from '@blog/agents/quiet.mjs';
@@ -505,9 +505,9 @@ export function RawError({ message }: { message: string }) {
  * card): what passes (too many requests, the service down, the network) in amber; what the author has to put right
  * (money, a key, a model) in red; anything else a plain alert.
  */
-const TROUBLE_ICONS: Record<string, LucideIcon> = { 'no-balance': Wallet, 'no-key': KeyRound, 'bad-key': KeyRound, 'no-model': CircleAlert, rate: Timer, busy: ServerOff, network: WifiOff };
+const TROUBLE_ICONS: Record<string, IconType> = { 'no-balance': Wallet, 'no-key': KeyRound, 'bad-key': KeyRound, 'no-model': CircleAlert, rate: Timer, busy: ServerOff, network: WifiOff };
 const PASSING_TROUBLES = new Set(['rate', 'busy', 'network']);
-function TroubleIcon({ kind, icon }: { kind?: string; icon?: LucideIcon }) {
+function TroubleIcon({ kind, icon }: { kind?: string; icon?: IconType }) {
 	const Icon = icon ?? (kind ? TROUBLE_ICONS[kind] : undefined) ?? CircleAlert;
 	return <Icon className="ai-failed-icon" data-tone={kind && PASSING_TROUBLES.has(kind) ? 'wait' : kind === 'limit' ? 'quiet' : 'bad'} aria-hidden />;
 }

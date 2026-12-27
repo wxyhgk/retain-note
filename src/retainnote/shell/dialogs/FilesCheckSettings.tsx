@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { FileQuestion, FileX2, RefreshCw } from '../../icons/index.ts';
+import { FileQuestion, FileX2, RefreshCw } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { fileSize } from '@blog/ui/file-size.mjs';

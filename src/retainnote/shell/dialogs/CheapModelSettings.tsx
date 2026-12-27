@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, Bot, Box, FlaskConical, KeyRound, LoaderCircle, RefreshCw, Route, ShieldAlert } from '../../icons/index.ts';
+import { ArrowRight, Bot, Box, FlaskConical, KeyRound, LoaderCircle, RefreshCw, Route, ShieldAlert } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { Button } from '@retainnote/ui/button';

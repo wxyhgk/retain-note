@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Archive, FolderInput, Heading, ListRestart, Play, Square } from '../../icons/index.ts';
+import { Archive, FolderInput, Heading, ListRestart, Play, Square } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';

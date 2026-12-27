@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeftToLine, ArrowRightToLine, Pin, PinOff, Plus, RotateCcw, X } from '../icons/index.ts';
+import { ArrowLeftToLine, ArrowRightToLine, Pin, PinOff, Plus, RotateCcw, X } from '@blog/icons/index.ts';
 import { motion } from 'motion/react';
 
 import { t } from '@blog/i18n/index.mjs';

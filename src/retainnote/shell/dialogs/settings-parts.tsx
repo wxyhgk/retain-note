@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { ChevronRight, CircleAlert, CircleCheck, CircleDashed, CircleX, Info, LoaderCircle, type LucideIcon } from '../../icons/index.ts';
+import { ChevronRight, CircleAlert, CircleCheck, CircleDashed, CircleX, Info, LoaderCircle, type IconType } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
@@ -56,7 +56,7 @@ export function Hint({ text, label, className }: { text: ReactNode; label?: stri
 /** Where a thing stands, in a word and a colour: can be used, wants something done, under way, off, gone wrong. */
 export type Tone = 'ok' | 'todo' | 'busy' | 'off' | 'error';
 
-const TONE_ICONS: Record<Tone, LucideIcon> = { ok: CircleCheck, todo: CircleAlert, busy: LoaderCircle, off: CircleDashed, error: CircleX };
+const TONE_ICONS: Record<Tone, IconType> = { ok: CircleCheck, todo: CircleAlert, busy: LoaderCircle, off: CircleDashed, error: CircleX };
 
 /** A state as a small icon: green when it works, amber when something is to be done, red when it went wrong, gray else. */
 export function StateIcon({ tone, className }: { tone: Tone; className?: string }) {
@@ -91,7 +91,7 @@ export function StateLine({ id, tone, className, children }: { id?: string; tone
 }
 
 /** Section glyphs align with the labels below them. */
-export function IconTile({ icon: Icon, className }: { icon: LucideIcon; className?: string }) {
+export function IconTile({ icon: Icon, className }: { icon: IconType; className?: string }) {
 	return (
 		<span aria-hidden className={cn('grid size-4 flex-none place-items-center text-muted-foreground', className)}>
 			<Icon className="size-(--retainnote-icon-md)" />
@@ -103,7 +103,7 @@ export function IconTile({ icon: Icon, className }: { icon: LucideIcon; classNam
  * A card of a page: its icon, its name and what it is for in a line under it, then what it sets. `id` is what it is opened at and
  * pointed at by (`data-settings-card`), and its old part's name where it was one: `#settings-<id>` as that part was.
  */
-export function SettingsCard({ id, icon, title, about, hint, control, className, children }: { id: string; icon?: LucideIcon; title?: ReactNode; about?: ReactNode; hint?: ReactNode; control?: ReactNode; className?: string; children?: ReactNode }) {
+export function SettingsCard({ id, icon, title, about, hint, control, className, children }: { id: string; icon?: IconType; title?: ReactNode; about?: ReactNode; hint?: ReactNode; control?: ReactNode; className?: string; children?: ReactNode }) {
 	return (
 		<section id={`settings-${id}`} data-settings-card={id} aria-label={typeof title === 'string' ? title : undefined} className={cn('settings-card -m-3 grid gap-3 rounded-lg p-3', className)}>
 			{(title || control) && (
@@ -133,7 +133,7 @@ export function SettingsGroup({ id, className, children }: { id?: string; classN
  * A setting in a row: its icon and a short name on the left, essential context below, optional help beside it, its control (a
  * switch, a choice) on the right; `more` under that (how its last run went).
  */
-export function SettingRow({ id, icon: Icon, title, about, hint, more, className, children }: { id?: string; icon?: LucideIcon; title: ReactNode; about?: ReactNode; hint?: ReactNode; more?: ReactNode; className?: string; children?: ReactNode }) {
+export function SettingRow({ id, icon: Icon, title, about, hint, more, className, children }: { id?: string; icon?: IconType; title: ReactNode; about?: ReactNode; hint?: ReactNode; more?: ReactNode; className?: string; children?: ReactNode }) {
 	return (
 		<div id={id} className={cn('settings-row flex min-h-11 items-center gap-3 py-2', className)}>
 			{Icon && <Icon aria-hidden className="size-(--retainnote-icon-md) flex-none text-muted-foreground" />}
@@ -184,7 +184,7 @@ export function Fold({ id, label, cards = [], className, children }: { id: strin
 }
 
 /** Tabs over a part of a page (诊断's): each an icon and a name, the one shown underlined. */
-export function SettingsTabs<T extends string>({ label, tabs, shown, onShow, end }: { label: string; tabs: Array<{ id: T; label: string; icon?: LucideIcon }>; shown: T; onShow(id: T): void; end?: ReactNode }) {
+export function SettingsTabs<T extends string>({ label, tabs, shown, onShow, end }: { label: string; tabs: Array<{ id: T; label: string; icon?: IconType }>; shown: T; onShow(id: T): void; end?: ReactNode }) {
 	return (
 		<div className="flex items-center gap-1 overflow-x-auto border-b border-border" role="tablist" aria-label={label}>
 			{tabs.map((tab) => (

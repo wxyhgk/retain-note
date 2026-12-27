@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Bell, BellRing, Bot, Link2, LogOut, QrCode, Send, Unlink } from '../../icons/index.ts';
+import { Bell, BellRing, Bot, Link2, LogOut, QrCode, Send, Unlink } from '@blog/icons/index.ts';
 import { PairingCode } from './PairingCode';
 
 import { t } from '@blog/i18n/index.mjs';

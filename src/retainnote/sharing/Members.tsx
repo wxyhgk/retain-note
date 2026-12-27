@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Crosshair, History, PencilLine } from '../icons/index.ts';
+import { Check, Crosshair, History, PencilLine } from '@blog/icons/index.ts';
 import { t } from '@blog/i18n/index.mjs';
 import { color, roles, type Connection, type Member } from './types';
 import { AccessRequest } from './Invites';

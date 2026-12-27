@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Command, FileCode, MousePointerClick, Option, type LucideIcon } from '../../icons/index.ts';
+import { Command, FileCode, MousePointerClick, Option, type IconType } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { NativeSelect, NativeSelectOption } from '@retainnote/ui/native-select';
@@ -7,7 +7,7 @@ import { externalEditors, type ExternalEditor } from '../../api/article-files';
 import { fileClickLabel, fileOpenWayLabel, fileOpenWays, preferredEditor, rememberEditor, setFileOpenWay, type FileClick, type FileOpenWay } from '../../files/file-open';
 import { SettingRow, SettingsGroup } from './settings-parts';
 
-const CLICKS: Array<{ click: FileClick; icon: LucideIcon }> = [
+const CLICKS: Array<{ click: FileClick; icon: IconType }> = [
 	{ click: 'click', icon: MousePointerClick },
 	{ click: 'mod', icon: Command },
 	{ click: 'alt', icon: Option },

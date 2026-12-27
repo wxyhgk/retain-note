@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { FolderPlus, FolderSearch, RefreshCw, Upload, type LucideIcon } from '../../icons/index.ts';
+import { FolderPlus, FolderSearch, RefreshCw, Upload, type IconType } from '@blog/icons/index.ts';
 
 import { locale, t } from '@blog/i18n/index.mjs';
 import { officeKind } from '@blog/office/kinds.mjs';
@@ -80,7 +80,7 @@ export function DriveBrowser({ store, actions, mode }: { store: Store<DriveState
 	const settingUp = Boolean(info && !info.root);
 	const parts = folder ? folder.split('/') : [];
 	const crumbs = [{ label: info?.name ?? t('资料库'), path: '' }, ...parts.map((part, index) => ({ label: part, path: parts.slice(0, index + 1).join('/') }))];
-	const button = (Icon: LucideIcon, title: string, onClick: () => void, hidden = false) => (
+	const button = (Icon: IconType, title: string, onClick: () => void, hidden = false) => (
 		<button className="drive-button" type="button" data-tip={title} aria-label={title} hidden={hidden} onClick={onClick}>
 			<Icon aria-hidden />
 		</button>

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
-import { ArrowDownAZ, CheckCheck, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Clock, Ellipsis, Folder, FolderOpen, FolderPlus, Folders, ListFilter, MessageSquareText, PanelRightOpen, PencilLine, Plus, SquarePen, Trash2, X } from '../icons/index.ts';
+import { ArrowDownAZ, CheckCheck, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Clock, Ellipsis, Folder, FolderOpen, FolderPlus, Folders, ListFilter, MessageSquareText, PanelRightOpen, PencilLine, Plus, SquarePen, Trash2, X } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { Conversation } from '@blog/agent-protocol/conversation.ts';

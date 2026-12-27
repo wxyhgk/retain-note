@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ArrowLeft, Ellipsis, FlaskConical, Pencil, Plus, RefreshCw, Search, Trash2 } from '../../icons/index.ts';
+import { ArrowLeft, Ellipsis, FlaskConical, Pencil, Plus, RefreshCw, Search, Trash2 } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { markup } from '../../icons/draw.ts';
-import { check } from '../../icons/actions.ts';
+import { markup } from '@blog/icons/draw.ts';
+import { check } from '@blog/icons/actions.ts';
 
-import { Check, Copy } from '../../icons/index.ts';
+import { Check, Copy } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CalendarClock, FileCheck, ListChecks, Notebook, Target } from '../../icons/index.ts';
+import { CalendarClock, FileCheck, ListChecks, Notebook, Target } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { Button } from '@retainnote/ui/button';

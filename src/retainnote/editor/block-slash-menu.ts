@@ -18,10 +18,10 @@ import { insertDatabase } from './database/database-block.ts';
 import type { RetainNoteBlock } from '@blog/kernel/retainnote.ts';
 import type { RetainNoteCommand } from '@blog/kernel/ui.ts';
 import { t } from '@blog/i18n/index.mjs';
-import * as actions from '../icons/actions.ts';
-import * as objects from '../icons/objects.ts';
-import * as icons from '../icons/blocks.ts';
-import { markup, type Drawing, type Shape } from '../icons/draw.ts';
+import * as actions from '@blog/icons/actions.ts';
+import * as objects from '@blog/icons/objects.ts';
+import * as icons from '@blog/icons/blocks.ts';
+import { markup, type Drawing, type Shape } from '@blog/icons/draw.ts';
 
 /** Crepe's slash menu builder (BlockEdit's `buildMenu`), as much of it as is used here. */
 export type SlashMenuBuilder = {

@@ -1,6 +1,6 @@
 import * as React from "react"
 import { cn, uiLayer } from "@retainnote/lib/utils"
-import { X } from "../icons/index.ts"
+import { X } from "@blog/icons/index.ts"
 import { AnimatePresence, motion } from "motion/react"
 import { Dialog as DialogPrimitive } from "radix-ui"
 

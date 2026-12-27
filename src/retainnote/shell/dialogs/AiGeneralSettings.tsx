@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Coins, RotateCcw, Sparkles, Star } from '../../icons/index.ts';
+import { Coins, RotateCcw, Sparkles, Star } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { Switch } from '@retainnote/ui/switch';

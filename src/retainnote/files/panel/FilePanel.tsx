@@ -1,5 +1,5 @@
 import { Fragment, useLayoutEffect, useMemo, useRef, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
-import { Ellipsis, File, Folder, FolderOpen, FolderPlus, Image, RefreshCw, Upload, type LucideIcon } from '../../icons/index.ts';
+import { Ellipsis, File, Folder, FolderOpen, FolderPlus, Image, RefreshCw, Upload, type IconType } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { fileSize } from '@blog/ui/file-size.mjs';
@@ -148,7 +148,7 @@ export function FilePanel({ store, actions }: { store: Store<FilePanelState>; ac
 		const unused = referenced !== null && isUnused(entry, referenced);
 		const renaming = editing?.kind === 'rename' && editing.path === entry.path;
 		const className = ['file-row', entry.path === selected && 'is-selected', entry.kind === 'directory' && 'is-folder', entry.locked && 'is-locked', unused && 'is-unused', drop.lit === entry.path && 'is-drop-target'].filter(Boolean).join(' ');
-		const button = (name: string, Icon: LucideIcon, label: string) => (
+		const button = (name: string, Icon: IconType, label: string) => (
 			<button className={name} type="button" tabIndex={-1} title="" data-tip={label} aria-label={label}>
 				<Icon aria-hidden />
 			</button>

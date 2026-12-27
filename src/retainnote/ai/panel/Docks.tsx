@@ -1,6 +1,6 @@
 import { useContext, useState, type ReactNode } from 'react';
 
-import { ChevronDown, ChevronUp, Hourglass, ListChecks } from '../../icons/index.ts';
+import { ChevronDown, ChevronUp, Hourglass, ListChecks } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { ConversationItem } from '@blog/agent-protocol/conversation.ts';

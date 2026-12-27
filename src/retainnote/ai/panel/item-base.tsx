@@ -1,6 +1,6 @@
 import { createContext, Fragment, useContext, useMemo, useState } from 'react';
 
-import { FileSearch, type LucideIcon } from '../../icons/index.ts';
+import { FileSearch, type IconType } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { Conversation, ConversationItem, Delegation } from '@blog/agent-protocol/conversation.ts';
@@ -43,7 +43,7 @@ export function relativeTo(conversation: Conversation | null, path: string): str
 }
 
 /** A quiet action under something said: its icon, named for those who cannot see it. */
-export function Act({ icon: Icon, label, onClick, ...attrs }: { icon: LucideIcon; label: string; onClick(): void; 'data-ui-id'?: string }) {
+export function Act({ icon: Icon, label, onClick, ...attrs }: { icon: IconType; label: string; onClick(): void; 'data-ui-id'?: string }) {
 	return (
 		<button type="button" aria-label={label} title={label} onClick={onClick} {...attrs}>
 			<Icon aria-hidden />

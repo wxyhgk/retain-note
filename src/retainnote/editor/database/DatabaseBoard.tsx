@@ -1,5 +1,5 @@
 import { useState, type DragEvent } from 'react';
-import { Check, FileText, Plus } from '../../icons/index.ts';
+import { Check, FileText, Plus } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn, boardLists, freeColumnName, shown, shownDate, type Column, type Row, OptionMenu, Pill, ROW_DRAG, RowMore, toneIn, useCards, useRowMenu } from './DatabaseBoard.host';

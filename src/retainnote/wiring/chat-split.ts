@@ -1,5 +1,5 @@
 import { t } from '@blog/i18n/index.mjs';
-import { Columns2, SquarePen, X } from '../icons/index.ts';
+import { Columns2, SquarePen, X } from '@blog/icons/index.ts';
 import type { AiPanelHost, createAiPanel } from '../ai/ai-panel';
 import { showContextMenu, type MenuItem } from '../common/context-menu';
 import { keepText, keptText } from '../common/kept';

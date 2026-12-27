@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Bell, CalendarClock, CircleHelp, Cpu, MessageSquareText, Newspaper, Settings, Sparkles, Telescope, type LucideIcon } from '../../icons/index.ts';
+import { Bell, CalendarClock, CircleHelp, Cpu, MessageSquareText, Newspaper, Settings, Sparkles, Telescope, type IconType } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { ConversationItem } from '@blog/agent-protocol/conversation.ts';
@@ -8,7 +8,7 @@ import { useStore } from '../../common/store';
 import { Markdown, useItems } from './item-base';
 
 /** Each kind's icon. */
-const ICONS: Record<string, LucideIcon> = { job: Cpu, 'ai-done': Sparkles, 'ai-waiting': CircleHelp, automation: CalendarClock, brief: Newspaper, found: Telescope, 'ai-message': MessageSquareText, 'settings-change': Settings };
+const ICONS: Record<string, IconType> = { job: Cpu, 'ai-done': Sparkles, 'ai-waiting': CircleHelp, automation: CalendarClock, brief: Newspaper, found: Telescope, 'ai-message': MessageSquareText, 'settings-change': Settings };
 
 /** When: the time of day, the day too when it was not today. */
 function whenText(at: number): string {

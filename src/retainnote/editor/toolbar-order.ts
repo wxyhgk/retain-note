@@ -1,7 +1,7 @@
-import { link, pencilLine } from '../icons/actions.ts';
-import { bold, code, colour, highlight, inlineEquation, italic, strike, subscript, superscript, underline } from '../icons/blocks.ts';
-import { markup, type Drawing } from '../icons/draw.ts';
-import { keyboard } from '../icons/objects.ts';
+import { link, pencilLine } from '@blog/icons/actions.ts';
+import { bold, code, colour, highlight, inlineEquation, italic, strike, subscript, superscript, underline } from '@blog/icons/blocks.ts';
+import { markup, type Drawing } from '@blog/icons/draw.ts';
+import { keyboard } from '@blog/icons/objects.ts';
 
 type Item = { key: string; icon: string };
 type Group = { key: string; label: string; items: Item[] };

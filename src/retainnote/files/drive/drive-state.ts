@@ -1,4 +1,4 @@
-import { Eye, FileInput, FolderOpen, FolderPlus, FolderSearch, RefreshCw, Sparkles, SquareArrowOutUpRight, Upload } from '../../icons/index.ts';
+import { Eye, FileInput, FolderOpen, FolderPlus, FolderSearch, RefreshCw, Sparkles, SquareArrowOutUpRight, Upload } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { officeKind } from '@blog/office/kinds.mjs';

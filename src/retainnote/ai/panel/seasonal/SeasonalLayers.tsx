@@ -7,7 +7,7 @@ import {
 	createSnowEngine, drawFrost, frostGrowForLength, setupCanvas,
 	type SeasonalThemeId, type SnowEngine,
 } from './seasonal-engines';
-import { X } from '../../../icons/index.ts';
+import { X } from '@blog/icons/index.ts';
 import { drawFrostDecorations, drawSnowDecorations } from './seasonal-themes';
 
 /**

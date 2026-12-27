@@ -1,6 +1,6 @@
 import * as React from "react"
 import { cn, uiLayer } from "@retainnote/lib/utils"
-import { Check, ChevronRight } from "../icons/index.ts"
+import { Check, ChevronRight } from "@blog/icons/index.ts"
 import { AnimatePresence, motion } from "motion/react"
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui"
 

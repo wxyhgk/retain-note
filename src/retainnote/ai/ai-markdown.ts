@@ -1,6 +1,6 @@
 import rehypeStringify from 'rehype-stringify';
-import { markup } from '../icons/draw.ts';
-import { copy } from '../icons/actions.ts';
+import { markup } from '@blog/icons/draw.ts';
+import { copy } from '@blog/icons/actions.ts';
 import remarkRehype from 'remark-rehype';
 import { unified } from 'unified';
 

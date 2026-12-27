@@ -1,5 +1,5 @@
 import { memo, useMemo, type ReactNode } from 'react';
-import { FileSearch, type LucideIcon } from '../../../icons/index.ts';
+import { FileSearch, type IconType } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { ConversationItem } from '@blog/agent-protocol/conversation.ts';
@@ -135,7 +135,7 @@ export const ThoughtRow = memo(function ThoughtRow({ step, last }: { step: Activ
 /* ---- Cards on the rail, words between the steps ---- */
 
 /** A step whose body is a card of its own (subagents, a question, a leave waiting): its icon at its left, the card beside it. */
-export const HostedRow = memo(function HostedRow({ stepKey, icon, status, kindLabel, inset = true, children, kind, glyphKind }: { stepKey: string; icon: LucideIcon; status: StepStatus; kindLabel: string; inset?: boolean; children: ReactNode; kind?: string; glyphKind?: string }) {
+export const HostedRow = memo(function HostedRow({ stepKey, icon, status, kindLabel, inset = true, children, kind, glyphKind }: { stepKey: string; icon: IconType; status: StepStatus; kindLabel: string; inset?: boolean; children: ReactNode; kind?: string; glyphKind?: string }) {
 	return (
 		<li className="activity-item is-hosted" data-marker="ring" data-status={status} data-step-key={stepKey} data-kind={kind} data-body="">
 			<span className="activity-marker">

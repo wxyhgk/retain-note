@@ -3,7 +3,7 @@
 import * as React from "react"
 import { Command as CommandPrimitive } from "cmdk"
 import { cn } from "@retainnote/lib/utils"
-import { Search } from "../icons/index.ts"
+import { Search } from "@blog/icons/index.ts"
 
 import {
   Dialog,

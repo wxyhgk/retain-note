@@ -1,6 +1,6 @@
 import { useState, type KeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowDownToLine, ArrowUpRight, ArrowUpToLine, Copy, Ellipsis, FolderInput, Link, Maximize2, PanelRight, Plus, Trash2 } from '../../icons/index.ts';
+import { ArrowDownToLine, ArrowUpRight, ArrowUpToLine, Copy, Ellipsis, FolderInput, Link, Maximize2, PanelRight, Plus, Trash2 } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { Row } from '@blog/database/config.ts';

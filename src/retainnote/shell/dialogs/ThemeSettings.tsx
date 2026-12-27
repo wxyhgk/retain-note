@@ -1,4 +1,4 @@
-import { ALargeSmall, Check, Monitor, Moon, Shirt, Snowflake, Sun, type LucideIcon } from '../../icons/index.ts';
+import { ALargeSmall, Check, Monitor, Moon, Shirt, Snowflake, Sun, type IconType } from '@blog/icons/index.ts';
 import type { ComponentProps, KeyboardEvent } from 'react';
 import { RadioGroup } from 'radix-ui';
 
@@ -70,7 +70,7 @@ function Preview({ theme }: { theme: ThemeChoice }) {
 /** 设置 › 通用 › 外观: light, dark, or the system's (followed as it changes), each shown as it looks; the article's text size, each in its size; shown at once. */
 export function ThemeSettings() {
 	const { theme: chosen, textSize: size, seasonalTouch, seasonalTheme, canWrite } = useStore(appearance);
-	const choices: Array<{ id: ThemeChoice; label: string; icon: LucideIcon }> = [
+	const choices: Array<{ id: ThemeChoice; label: string; icon: IconType }> = [
 		{ id: 'system', label: t('跟随系统'), icon: Monitor },
 		{ id: 'light', label: t('亮色'), icon: Sun },
 		{ id: 'dark', label: t('暗色'), icon: Moon },

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import type { LucideIcon } from '../../../icons/index.ts';
+import type { IconType } from '@blog/icons/index.ts';
 
 import { cn } from '@retainnote/lib/utils';
 import type { StepStatus } from './model';
@@ -9,7 +9,7 @@ import type { StepStatus } from './model';
  * in toolRow/ToolPartContent.tsx): its kind's glyph, 14px, in the rows' icon colour; a failure's red, a step waiting
  * on the author amber (RetainNote's), one cut off faded. A step going on is told by its words (they shine), not here.
  */
-export function RailIcon({ icon: Icon, glyph, status, label, size = 'md', className }: { icon?: LucideIcon; glyph?: ReactNode; status: StepStatus; label?: string; size?: 'md' | 'sm'; className?: string }) {
+export function RailIcon({ icon: Icon, glyph, status, label, size = 'md', className }: { icon?: IconType; glyph?: ReactNode; status: StepStatus; label?: string; size?: 'md' | 'sm'; className?: string }) {
 	return (
 		<span role={label === undefined ? undefined : 'img'} aria-label={label} aria-hidden={label === undefined ? true : undefined} className={cn('rail-icon', size === 'sm' && 'is-sm', className)} data-status={status}>
 			{glyph ?? (Icon ? <Icon aria-hidden="true" className="rail-glyph" /> : null)}

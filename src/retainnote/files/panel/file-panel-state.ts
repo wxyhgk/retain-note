@@ -1,4 +1,4 @@
-import { Eye, FolderPlus, FolderSearch, FolderUp, Link2, PenLine, ScanText, SquareArrowOutUpRight, Table, Upload } from '../../icons/index.ts';
+import { Eye, FolderPlus, FolderSearch, FolderUp, Link2, PenLine, ScanText, SquareArrowOutUpRight, Table, Upload } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { movedPath } from '@blog/markdown/articles/article-references.mjs';

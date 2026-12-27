@@ -1,7 +1,7 @@
 import { t } from '@blog/i18n/index.mjs';
-import { markup } from '../icons/draw.ts';
-import { x } from '../icons/actions.ts';
-import { bookmark } from '../icons/objects.ts';
+import { markup } from '@blog/icons/draw.ts';
+import { x } from '@blog/icons/actions.ts';
+import { bookmark } from '@blog/icons/objects.ts';
 import { renderMathHtml } from '@blog/math/render.ts';
 import { showContextMenu } from '../common/context-menu';
 import type { Bookmarks } from './bookmarks.ts';

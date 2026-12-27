@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { Puzzle } from '../../icons/index.ts';
+import { Puzzle } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { ConversationItem } from '@blog/agent-protocol/conversation.ts';

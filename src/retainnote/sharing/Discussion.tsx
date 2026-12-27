@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { AtSign, Check, CornerDownLeft, MessageSquare, RotateCcw, ThumbsUp, Trash2, X } from '../icons/index.ts';
+import { AtSign, Check, CornerDownLeft, MessageSquare, RotateCcw, ThumbsUp, Trash2, X } from '@blog/icons/index.ts';
 import { t } from '@blog/i18n/index.mjs';
 import type { PageChannel } from './channel';
 import { Select } from './Invites';

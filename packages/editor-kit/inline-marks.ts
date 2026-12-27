@@ -22,7 +22,7 @@ import { applyLastColor, colorToolbarItem, rememberColor } from './color-marks.t
  */
 type InlineMark = { name: string; tag: string; label: string; shortcut?: string; icon: string; excludes?: string; closed?: boolean; colored?: boolean; button?: false };
 
-/** Solids, drawn as the RetainNote's own icons are (its src/retainnote/icons/blocks.ts). */
+/** Solids, drawn as the RetainNote's own icons are (@blog/icons/blocks.ts). */
 const svg = (body: string) =>
 	`<svg data-stroke xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">${body}</svg>`;
 

@@ -1,5 +1,5 @@
 import type { EditorView } from '@milkdown/prose/view';
-import { Columns2, FileText, SquareArrowOutUpRight } from '../icons/index.ts';
+import { Columns2, FileText, SquareArrowOutUpRight } from '@blog/icons/index.ts';
 import { articleAddress } from '@blog/markdown/articles/rules.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { articleFileHead, articleFileUrl, articleGlance, codeFileFigure, copyPageFiles, uploadArticleFile } from '../api/client';

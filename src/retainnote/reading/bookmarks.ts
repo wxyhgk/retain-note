@@ -1,6 +1,6 @@
 import type { Node as ProseNode } from '@milkdown/prose/model';
-import { markup } from '../icons/draw.ts';
-import { bookmark } from '../icons/objects.ts';
+import { markup } from '@blog/icons/draw.ts';
+import { bookmark } from '@blog/icons/objects.ts';
 import { NodeSelection, Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from '@milkdown/prose/state';
 import { Decoration, DecorationSet, type EditorView } from '@milkdown/prose/view';
 import { $prose } from '@milkdown/utils';

@@ -1,6 +1,6 @@
 import { editorViewCtx } from '@milkdown/kit/core';
-import { markup } from '../../icons/draw.ts';
-import { pencilLine } from '../../icons/actions.ts';
+import { markup } from '@blog/icons/draw.ts';
+import { pencilLine } from '@blog/icons/actions.ts';
 import type { Ctx } from '@milkdown/kit/ctx';
 import type { EditorView } from '@milkdown/prose/view';
 import { t } from '@blog/i18n/index.mjs';

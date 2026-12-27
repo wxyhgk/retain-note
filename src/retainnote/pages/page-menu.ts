@@ -1,4 +1,4 @@
-import { ArrowUpToLine, Columns2, Copy, FileText, FolderInput, Link, PencilLine, SquareArrowOutUpRight, Star, StarOff, Table2, Trash2 } from '../icons/index.ts';
+import { ArrowUpToLine, Columns2, Copy, FileText, FolderInput, Link, PencilLine, SquareArrowOutUpRight, Star, StarOff, Table2, Trash2 } from '@blog/icons/index.ts';
 import { t } from '@blog/i18n/index.mjs';
 import { menuGroups, type MenuAction, type MenuIcon, type MenuItem } from '../common/context-menu.ts';
 import { timeAgo } from '../common/time-ago.ts';

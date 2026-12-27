@@ -41,10 +41,10 @@ import { touchPlugins } from '@blog/editor-kit/blocks/touches.ts';
 import { popCopyButtons } from './editor-touches';
 import { linkCardPlugin } from './link-card.ts';
 import { tableMenus } from './table-menus.ts';
-import * as actions from '../icons/actions.ts';
-import * as objects from '../icons/objects.ts';
-import * as icons from '../icons/blocks.ts';
-import { markup, type Drawing } from '../icons/draw.ts';
+import * as actions from '@blog/icons/actions.ts';
+import * as objects from '@blog/icons/objects.ts';
+import * as icons from '@blog/icons/blocks.ts';
+import { markup, type Drawing } from '@blog/icons/draw.ts';
 import './editor-menus.css';
 import { t } from '@blog/i18n/index.mjs';
 

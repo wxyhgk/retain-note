@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState, type KeyboardEvent } from 'react
 
 import { parseRetainNoteDocument } from '@blog/document/parse.ts';
 import { locale, t } from '@blog/i18n/index.mjs';
-import { History } from '../../icons/index.ts';
+import { History } from '@blog/icons/index.ts';
 import { Button } from '@retainnote/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@retainnote/ui/dialog';
 import { SkeletonLines } from '@retainnote/ui/SkeletonLines';

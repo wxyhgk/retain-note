@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { Box, Brain, Check, ChevronDown, Plus, Search, ShieldAlert, ShieldCheck, Star } from '../../icons/index.ts';
+import { Box, Brain, Check, ChevronDown, Plus, Search, ShieldAlert, ShieldCheck, Star } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';

@@ -2,13 +2,13 @@
 // version only reads it; the column is a column of its own (its editor, its scroller, its outline, its ⌘F), so that it
 // can be given a session (state/article-session.ts) to be written in later, as the article in the middle is.
 import { parseRetainNoteDocument } from '@blog/document/index.ts';
-import { markup } from '../icons/draw.ts';
-import { arrowRightLeft, check, chevronDown, chevronsRight, chevronUp, externalLink, maximize2, panelRight, rectangleVertical, x } from '../icons/actions.ts';
+import { markup } from '@blog/icons/draw.ts';
+import { arrowRightLeft, check, chevronDown, chevronsRight, chevronUp, externalLink, maximize2, panelRight, rectangleVertical, x } from '@blog/icons/actions.ts';
 import { t } from '@blog/i18n/index.mjs';
 import { macrosFor } from '@blog/math/macros.mjs';
 import { useMacros } from '@blog/math/render.ts';
 import { keepFormulasFitted } from '@blog/math/browser/fit-formulas.ts';
-import { Columns2, Expand, FileText, PanelRight, RectangleVertical } from '../icons/index.ts';
+import { Columns2, Expand, FileText, PanelRight, RectangleVertical } from '@blog/icons/index.ts';
 import { getArticle } from '../api/client';
 import { showContextMenu } from '../common/context-menu';
 import { watchDisk } from '../common/disk-events';

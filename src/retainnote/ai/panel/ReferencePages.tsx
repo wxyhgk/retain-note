@@ -1,4 +1,4 @@
-import { Pin, X } from '../../icons/index.ts';
+import { Pin, X } from '@blog/icons/index.ts';
 import { useState } from 'react';
 import { t } from '@blog/i18n/index.mjs';
 import { Popover, PopoverContent, PopoverTrigger } from '../../ui/popover';

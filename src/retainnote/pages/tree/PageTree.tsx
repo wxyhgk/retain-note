@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react';
 
-import { ArrowUpToLine, Check, ChevronRight, ChevronsDownUp, ChevronsUpDown, Ellipsis, FileCurrent, FilePlus2, FileText, GitCommitHorizontal, Merge, Plus, Table2, TableCurrent, X } from '../../icons/index.ts';
+import { ArrowUpToLine, Check, ChevronRight, ChevronsDownUp, ChevronsUpDown, Ellipsis, FileCurrent, FilePlus2, FileText, GitCommitHorizontal, Merge, Plus, Table2, TableCurrent, X } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import {

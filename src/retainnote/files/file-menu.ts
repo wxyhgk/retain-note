@@ -1,4 +1,4 @@
-import { AppWindow, Copy, FolderSearch, History, PencilLine, Trash2 } from '../icons/index.ts';
+import { AppWindow, Copy, FolderSearch, History, PencilLine, Trash2 } from '@blog/icons/index.ts';
 import { t } from '@blog/i18n/index.mjs';
 import { menuGroups, type MenuItem } from '../common/context-menu.ts';
 

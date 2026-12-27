@@ -1,13 +1,13 @@
-// The icons written out where src/ cannot be imported (packages/, plugins/, a stylesheet's mask): each is a copy of one in
-// src/retainnote/icons, written there by `node --experimental-strip-types tools/icon-copies.mjs`. After a change to the
+// The icons written out where no module is imported (a stylesheet's mask, a plugin's own string): each is a copy of one in
+// packages/icons, written there by `node --experimental-strip-types tools/icon-copies.mjs`. After a change to the
 // icons run it again; tests/design.test.ts fails while a copy is behind.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import * as actions from '../src/retainnote/icons/actions.ts';
-import * as blocks from '../src/retainnote/icons/blocks.ts';
-import { block, body, markup, WEIGHT } from '../src/retainnote/icons/draw.ts';
-import * as objects from '../src/retainnote/icons/objects.ts';
-import * as plugins from '../src/retainnote/icons/plugins.ts';
+import * as actions from '@blog/icons/actions.ts';
+import * as blocks from '@blog/icons/blocks.ts';
+import { block, body, markup, WEIGHT } from '@blog/icons/draw.ts';
+import * as objects from '@blog/icons/objects.ts';
+import * as plugins from '@blog/icons/plugins.ts';
 
 const root = join(import.meta.dirname, '..');
 /** The shapes alone, for an `<svg>` of the file's own. */

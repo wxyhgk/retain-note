@@ -1,4 +1,4 @@
-import { AppWindow, Maximize2, PanelRight, PictureInPicture2 } from '../icons/index.ts';
+import { AppWindow, Maximize2, PanelRight, PictureInPicture2 } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { showContextMenu, type MenuAction } from './context-menu.ts';

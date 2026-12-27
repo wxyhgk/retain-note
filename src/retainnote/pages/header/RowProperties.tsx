@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState } from 'react';
-import { Check } from '../../icons/index.ts';
+import { Check } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';

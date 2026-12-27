@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, BookOpen, Check, ChevronRight, Copy, FileText, Folder, Plus, RefreshCw, Upload } from '../../icons/index.ts';
+import { ArrowLeft, BookOpen, Check, ChevronRight, Copy, FileText, Folder, Plus, RefreshCw, Upload } from '@blog/icons/index.ts';
 import { t } from '@blog/i18n/index.mjs';
 import { Button } from '@retainnote/ui/button';
 import { Input } from '@retainnote/ui/input';

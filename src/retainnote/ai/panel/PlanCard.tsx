@@ -1,6 +1,6 @@
 import { useContext, useMemo, useState } from 'react';
 
-import { ChevronDown, ClipboardList, RotateCcw, SquareCheck } from '../../icons/index.ts';
+import { ChevronDown, ClipboardList, RotateCcw, SquareCheck } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { ConversationItem } from '@blog/agent-protocol/conversation.ts';

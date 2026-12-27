@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Copy, PencilLine, Square, SquareCheck, Trash2, X } from '../../icons/index.ts';
+import { Check, Copy, PencilLine, Square, SquareCheck, Trash2, X } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';

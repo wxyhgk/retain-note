@@ -7,7 +7,7 @@ import { t } from '@blog/i18n/index.mjs';
 import { revealPos } from '@blog/editor-kit/blocks/heading-fold.ts';
 import { moveSection, planOutlineDrop, type OutlineEntry } from '@blog/editor-kit/blocks/heading-sections.ts';
 import { showContextMenu } from '../common/context-menu';
-import { IndentDecrease, IndentIncrease } from '../icons/index.ts';
+import { IndentDecrease, IndentIncrease } from '@blog/icons/index.ts';
 import { OutlineTree, type OutlineMove } from './OutlineTree.tsx';
 
 /**

@@ -1,4 +1,4 @@
-import { AppWindow, ArrowUpToLine, Bookmark, Bot, Brain, Calendar, ChevronRight, CircleDot, Ellipsis, File, FileText, Folder, Globe, Hash, History, ImageDown, Keyboard, MessageSquare, Plus, Quote, Search, Settings2, Space, SunMoon, Table2, Upload, type LucideIcon } from "../icons/index.ts"
+import { AppWindow, ArrowUpToLine, Bookmark, Bot, Brain, Calendar, ChevronRight, CircleDot, Ellipsis, File, FileText, Folder, Globe, Hash, History, ImageDown, Keyboard, MessageSquare, Plus, Quote, Search, Settings2, Space, SunMoon, Table2, Upload, type IconType } from "@blog/icons/index.ts"
 
 import { cn } from "@retainnote/lib/utils"
 
@@ -7,7 +7,7 @@ import { cn } from "@retainnote/lib/utils"
  * line icons, as Notion's lists have them (the glyphs of the type looked old, 2026-11-26). Anything else (a page's own
  * emoji) as it is.
  */
-const GLYPHS: Record<string, LucideIcon> = {
+const GLYPHS: Record<string, IconType> = {
   "▤": FileText,
   "▢": File,
   "▫": File,

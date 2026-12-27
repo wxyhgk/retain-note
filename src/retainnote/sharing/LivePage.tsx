@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { CloudOff, Copy, History, MessageSquare, PencilLine, UsersRound, X } from '../icons/index.ts';
+import { CloudOff, Copy, History, MessageSquare, PencilLine, UsersRound, X } from '@blog/icons/index.ts';
 import { t } from '@blog/i18n/index.mjs';
 import { Invites } from './Invites';
 import { Discussion, type Draft } from './Discussion';

@@ -7,7 +7,7 @@ import { Input } from '@retainnote/ui/input';
 import { NativeSelect, NativeSelectOption } from '@retainnote/ui/native-select';
 import { applyPreset, describeRule, inferPreset, presetName, PRESETS, weekdayNames, type FrequencyPreset, type ScheduleRule } from '../../ai/automations/schedule-rules';
 import { createAutomation, deleteAutomation, listAutomations, pauseAutomation, previewAutomation, runAutomation, updateAutomation, type Automation, type AutomationAsked, type AutomationRun, type SchedulePreview } from '../../api/automations';
-import { CalendarClock } from '../../icons/index.ts';
+import { CalendarClock } from '@blog/icons/index.ts';
 import { Actions, Empty, errorText, Frame, Status } from './Frame';
 import { emptyLook, listLook } from './TrashDialog';
 import { askConfirm } from './Confirm';

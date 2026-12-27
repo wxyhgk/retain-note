@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { Bot, ListChecks } from '../icons/index.ts';
+import { Bot, ListChecks } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { assistant, openAssistant } from '../common/assistant';

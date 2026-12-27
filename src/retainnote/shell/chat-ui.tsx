@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react';
-import { Archive, ArchiveRestore, BellDot, CheckCheck, CircleDot, Clock, FolderInput, FolderOpen, FolderPlus, FolderSearch, Link, MessageSquare, PanelRightOpen, PencilLine, Pin, PinOff, Plus, Trash2, Undo2, type LucideIcon } from '../icons/index.ts';
+import { Archive, ArchiveRestore, BellDot, CheckCheck, CircleDot, Clock, FolderInput, FolderOpen, FolderPlus, FolderSearch, Link, MessageSquare, PanelRightOpen, PencilLine, Pin, PinOff, Plus, Trash2, Undo2, type IconType } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { Conversation } from '@blog/agent-protocol/conversation.ts';
@@ -36,7 +36,7 @@ export const DOT_WORDS: Record<Exclude<FolderDot, null>, () => string> = {
 	working: () => t('里面有对话在进行'),
 };
 /** The lists above the folders (对话管理's left pane), and the top's own name. */
-export const SMART: Record<Smart, { name: () => string; icon: LucideIcon }> = {
+export const SMART: Record<Smart, { name: () => string; icon: IconType }> = {
 	recent: { name: () => t('最近'), icon: Clock },
 	attention: { name: () => t('要你处理'), icon: BellDot },
 	archived: { name: () => t('已归档'), icon: Archive },

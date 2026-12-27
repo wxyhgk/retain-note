@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ComponentProps, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
-import { Check, ChevronDown, ChevronLeft, ChevronRight, Ellipsis, GripVertical, PropertyAi, PropertyCheckbox, PropertyDate, PropertyMulti, PropertyNumber, PropertySelect, PropertyText, PropertyTitle, PropertyUrl, Trash2, X, type LucideIcon } from '../../icons/index.ts';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Ellipsis, GripVertical, PropertyAi, PropertyCheckbox, PropertyDate, PropertyMulti, PropertyNumber, PropertySelect, PropertyText, PropertyTitle, PropertyUrl, Trash2, X, type IconType } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
@@ -8,7 +8,7 @@ import { COLUMN_TYPES, OPTION_COLORS, shownDate, type Column, type ColumnType, t
 
 /** The pieces the database's table and board are made of: a choice's chip, a menu's rows, the pickers (choices, a day), a cell's field. */
 
-export const TYPE_ICONS: Record<ColumnType | 'title', LucideIcon> = {
+export const TYPE_ICONS: Record<ColumnType | 'title', IconType> = {
 	title: PropertyTitle,
 	text: PropertyText,
 	number: PropertyNumber,
@@ -148,7 +148,7 @@ export function MenuRow({
 	active,
 	...rest
 }: {
-	icon?: LucideIcon;
+	icon?: IconType;
 	lead?: ReactNode;
 	children: ReactNode;
 	note?: ReactNode;

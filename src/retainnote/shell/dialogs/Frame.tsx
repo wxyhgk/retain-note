@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import type { LucideIcon } from '../../icons/index.ts';
+import type { IconType } from '@blog/icons/index.ts';
 import { cn } from '@retainnote/lib/utils';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@retainnote/ui/dialog';
 
@@ -41,7 +41,7 @@ export function Status({ id, text, error = false }: { id: string; text: string; 
 }
 
 /** Nothing to list yet: a pale icon, what is empty, what will be there. */
-export function Empty({ icon: Icon, title, about }: { icon: LucideIcon; title: string; about?: string }) {
+export function Empty({ icon: Icon, title, about }: { icon: IconType; title: string; about?: string }) {
 	return (
 		<span className="empty-state mx-auto grid max-w-80 justify-items-center gap-1 text-center text-(length:--retainnote-fs-ui) text-muted-foreground">
 			<Icon aria-hidden className="mb-1 size-6 opacity-60" />

@@ -1,6 +1,6 @@
 // From Kettu: src/renderer/src/features/session/markdown/markdown-table.tsx (adapted).
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Maximize2 } from '../../icons/index.ts';
+import { Maximize2 } from '@blog/icons/index.ts';
 import { t } from '@blog/i18n/index.mjs';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '../../ui/dialog';
 import { cellText, tableRows } from '../ai-markdown';

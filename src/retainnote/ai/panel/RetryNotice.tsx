@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 
-import { Hourglass } from '../../icons/index.ts';
+import { Hourglass } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { NoticeRetry } from '@blog/agent-protocol/conversation.ts';

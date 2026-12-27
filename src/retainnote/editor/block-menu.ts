@@ -16,10 +16,10 @@ import { blockRangePlugin, pointerAnchor, type BlockRangeOptions } from '@blog/e
 import { paragraphBreakPlugin } from '@blog/editor-kit/blocks/paragraph-breaks.ts';
 import { FIGURE_TYPE, figureActions } from './figure-block.ts';
 import type { BlockSubmenus, SubmenuGroup } from './block-submenus.ts';
-import { markup, type Drawing } from '../icons/draw.ts';
-import * as actions from '../icons/actions.ts';
-import * as objects from '../icons/objects.ts';
-import * as icons from '../icons/blocks.ts';
+import { markup, type Drawing } from '@blog/icons/draw.ts';
+import * as actions from '@blog/icons/actions.ts';
+import * as objects from '@blog/icons/objects.ts';
+import * as icons from '@blog/icons/blocks.ts';
 import { copyBlock } from './paste-files.ts';
 import { blockAddress, onlyLink, targetsFor, type LinkTarget } from './link-embeds.ts';
 import type { BlockMenuEntry, RetainNoteBlock } from '@blog/kernel/retainnote.ts';
