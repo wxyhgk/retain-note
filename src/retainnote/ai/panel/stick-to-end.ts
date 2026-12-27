@@ -95,8 +95,32 @@ export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd,
 	 * list was left a few pixels up and then not followed, the answer coming in below it out of sight.
 	 */
 	let listHeight = scroller.scrollHeight;
+	/**
+	 * The rows changed height and react-virtuoso has yet to measure them (its next animation frame; the scroll events of
+	 * that frame come before): a scroll it hears of meanwhile it reads by the old heights. The list at its new end was
+	 * then past every row to it: all taken off the page and put back, a tall widget in one begun anew, growing again,
+	 * round and round. Kept from it till it has measured (it reads where the list is as it does), then told.
+	 */
+	let measuring = 0;
+	let withheld = false;
+	let telling = false;
+	const measuredSoon = () => {
+		// Asked for after react-virtuoso's own (its observer is there before this one): run after it, in the same frame.
+		measuring ||= requestAnimationFrame(() => {
+			measuring = 0;
+			if (!withheld) return;
+			withheld = false;
+			telling = true;
+			scroller.dispatchEvent(new Event('scroll'));
+			telling = false;
+		});
+	};
 	const scrolled = (event: Event) => {
-		if (event.target !== scroller) return;
+		if (event.target !== scroller || telling) return;
+		if (measuring) {
+			event.stopImmediatePropagation();
+			withheld = true;
+		}
 		const at = performance.now();
 		if (downward && at - inputAt < READING) {
 			holdProgress();
@@ -154,6 +178,7 @@ export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd,
 		// On a real shrink release the space in this same frame.
 		const size = entries.find((entry) => entry.target === content)?.borderBoxSize[0];
 		const previous = reserved;
+		if (size) measuredSoon();
 		if (space && size) {
 			// At fractional display scales scrollTop snaps to device pixels while the
 			// rows measure in CSS fractions. Leave a pixel of room for rounding in
@@ -214,6 +239,7 @@ export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd,
 	return {
 		stop() {
 			cancelAnimationFrame(frame);
+			cancelAnimationFrame(measuring);
 			scroller.removeEventListener(LEAVE_END, leave);
 			scroller.removeEventListener('scroll', scrolled, true);
 			scroller.removeEventListener('wheel', wheel);
