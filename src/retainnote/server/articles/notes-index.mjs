@@ -162,9 +162,13 @@ export class NotesIndex {
 
 	/**
 	 * @param {string} blogRoot
-	 * @param {{ fences?: () => Iterable<string> | Promise<Iterable<string>> }} [options] the fences plugins claim, asked for each time
+	 * @param {{ fences?: () => Iterable<string> | Promise<Iterable<string>>, cache?: { notes: Map<string, any>, files: Map<string, any> } }} [options] the fences plugins claim, asked for each time
 	 */
-	constructor(blogRoot, { fences = () => [] } = {}) {
+	constructor(blogRoot, { fences = () => [], cache } = {}) {
+		if (cache) {
+			this.#notes = cache.notes;
+			this.#files = cache.files;
+		}
 		this.blogRoot = blogRoot;
 		this.fences = fences;
 	}

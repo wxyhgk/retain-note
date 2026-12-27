@@ -43,7 +43,7 @@ flowchart LR
 
 ### 后端发布边界
 
-[构建器](../../tools/hot-update/backend.mjs)分别打包业务入口，公共依赖由桌面宿主提供。开发版继续直接加载源码。生产版按[签名清单](../../src/retainnote/updates/backend-catalog.mjs)选择包，[加载器](../../src/retainnote/server/core/packages.mjs)在装配前校验发布内容、服务声明和依赖，装配后提交版本。22 个模块都可在线切换兼容的路由和处理函数。每次请求使用进入时的路由和中间件，已有连接、任务和监听器仍由原实例持有。安装指纹变化时，[实例交接](../../src/retainnote/server/core/handoff.mjs)为声明了交接协议的模块保留资源和服务引用，在调用空闲时迁移状态并替换实例。其余模块在下次正常启动时装配。各包的边界见[发布指南](../../tools/hot-update/README.md#22-个独立后端包)。
+[构建器](../../tools/hot-update/backend.mjs)分别打包业务入口，公共依赖由桌面宿主提供。开发版继续直接加载源码。生产版按[签名清单](../../src/retainnote/updates/backend-catalog.mjs)选择包，[加载器](../../src/retainnote/server/core/packages.mjs)在装配前校验发布内容、服务声明和依赖，装配后提交版本。22 个模块都可在线切换兼容的路由和处理函数。每次请求使用进入时的路由和中间件，宿主保留已有的连接、任务和监听器。安装指纹变化时，[实例交接](../../src/retainnote/server/core/handoff.mjs)为全部 22 个模块保留资源和服务引用，在相关调用空闲时迁移状态并切换实例、私有路由、请求观察和握手回调。资源指纹改变时等下次正常启动重新装配。各包的边界见[发布指南](../../tools/hot-update/README.md#22-个独立后端包)。
 
 ## 主要所有权
 

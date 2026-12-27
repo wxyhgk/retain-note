@@ -17,6 +17,7 @@
  * @property {import('../collab/live-articles.mjs').LiveArticles} [liveArticles] 实时协同's shared documents (told the scribe's writes)
  * @property {import('../articles/article-history.mjs').ArticleHistory} history
  * @property {import('../articles/databases.mjs').Databases} [databases] 数据库: the rows' values written one after another per page
+ * @property {(write: Function, data: unknown, name?: string, id?: string) => boolean} [sendEvent] dispatch to a connected event stream
  * @property {import('../articles/ai-columns.mjs').AiColumns} [aiColumns] AI 列: a database's column whose cells the cheap model fills
  * @property {import('../articles/templates.mjs').ArticleTemplates} templates page templates (templates/)
  * @property {import('../files/file-repository.mjs').FileRepository} files

@@ -182,18 +182,20 @@ RetainNote 的前端通过 `/api/retainnote/*` 和后端说话，这些接口只
 
 桌面版按[独立后端包](../tools/hot-update/README.md#22-个独立后端包)构建和升级。新增模块时同步登记[发布清单](../src/retainnote/updates/backend-catalog.mjs)、[入口](../src/retainnote/server/modules/index.mjs)及[私有实现范围](../tools/hot-update/backend.mjs)。
 
-单独更新处理函数时不会重新执行 `install`。文件监听器、连接、任务队列等由安装函数创建并通过 `life.onClose` 释放。把可替换的业务处理函数声明在模块的 `live` 对象中，放入随本模块构建的 `*.live.mjs` 文件。通过 `life.live` 在每次收到新事件时选择处理函数。中间件用 `life.use` 回调的第四个参数，私有路由用 `life.onRoutes` 回调的第二个参数，保证同一请求沿用同一版本。需要原子重新注册时，`life.onReplace` 的回调必须同步且失败不改变原状态。构建器把路由和指定处理文件排除在安装指纹之外，新增文件后应验证发布包包含它、指纹符合预期、旧连接不丢失以及恢复内置版可用。
+单独更新处理函数时不会重新执行 `install`。跨版本保留的监听器、连接和任务队列由宿主管理。把可替换的业务处理函数声明在模块的 `live` 对象中，放入随本模块构建的 `*.live.mjs` 文件。通过 `life.live` 在每次收到新事件时选择处理函数。中间件用 `life.use` 回调的第四个参数，私有路由用 `life.onRoutes` 回调的第二个参数，保证同一请求沿用同一版本。需要原子重新注册时，`life.onReplace` 的回调必须同步且失败不改变原状态。构建器把路由和指定处理文件排除在安装指纹之外，新增文件后应验证发布包包含它、指纹符合预期、旧连接不丢失以及恢复内置版可用。
 
-需要[在线交接服务实例](../tools/hot-update/README.md#实例交接)时，参考 `modules/settings.mjs`、`modules/databases.mjs` 和 `core/handoff.test.mjs`。
+全部 22 个后端模块均支持[在线交接服务实例](../tools/hot-update/README.md#实例交接)，参考 `modules/settings.mjs`、`modules/databases.mjs` 和 `core/handoff.test.mjs`。
 
-- 模块在 `handoff.methods` 中逐个列出对外服务方法，在 `fields` 中声明只读属性。宿主保留这些服务的入口，替换内部实例。其余导出必须保持原引用。
+- 模块在 `handoff.methods` 中逐个列出对外服务方法，在 `fields` 中声明只读属性，独立函数列入 `functions`。宿主保留这些服务的入口，替换内部实例。其余导出必须保持原引用。
 - `handoff.version` 是内存状态版本，独立于发布号。`snapshot(exports)` 返回可用 `structuredClone` 复制的数据。升级用目标版本的 `migrate(state, from, to)`，降级用当前版本的 `downgrade(state, from, to)`。不支持的转换应抛出异常。即使版本相同也要校验状态。不要把凭据写入日志或落盘。
 - 交接安装函数必须同步。通过 `life.state` 读取快照，通过 `life.resource(name, create, close)` 借用宿主持有的连接、订阅和共享队列。创建和释放只在最初装配和最终关闭时各运行一次，资源键必须一致。长期回调通过 `life.services` 调用当前实例，`life.onStart` 只在首次启动时运行。
+- 资源工厂接收宿主生命周期对象 `owner`，用 `owner.onClose` 注册最终清理。需要异步初始化时，参考 AI 和权限模块的 `handoff.acquire`。仅在首次安装时等待该函数，后续通过 `life.acquired` 复用结果。构建器单独计算资源工厂、首次启动逻辑和这些代码引用的包内依赖的指纹。改动这些实现时，等下次正常启动重新建立资源。
+- `life.onRequest`、`life.use`、`life.onRoutes` 和 `life.onUpgrade` 注册到候选版本中。数量和路由签名须与原版本兼容。交接模块的 `life.onReplace` 在首次安装和每次切换时各调用一次。不要在准备阶段另行注册同一批能力或监听器。
 - 业务方法返回的 Promise 自动计入忙碌状态。后台工作可在初次装配时交给 `life.track`，也可以在快照阶段抛出带 `UPDATE_BUSY` 的错误以等待重试。`life.onClose` 只释放这一版独占的对象，候选失败、旧版退休或最终关闭时调用。准备阶段不可改写共享资源、执行磁盘迁移或对外发布副作用。
 
 先运行 `npm run backend:deps` 查看各模块的安装依赖和路由依赖。用 `npm run backend:deps -- articles` 查看文章模块所需服务的来源、每组路由的输入和每个服务的使用方。命令只读取声明，不安装模块。示例见[架构与模块边界](system-map/architecture.md#后端依赖)。
 
-1. 在 `server/modules/` 中声明模块，参考[文件模块](../src/retainnote/server/modules/files.mjs)。`name` 同文件名，`requires` 写安装函数第一个参数解构的全部服务，`provides` 写返回对象的全部键。把模块加入[清单](../src/retainnote/server/modules/index.mjs)。[依赖检查](../src/retainnote/server/core/dependencies.mjs)会在安装前核对名称、提供方、缺失服务与安装环，再按依赖排序。清单顺序只影响互不依赖的模块。安装和路由各自拿到只含所声明键的冻结对象，服务实例仍由提供方管理。
+1. 在 `server/modules/` 中声明模块，参考[文件模块](../src/retainnote/server/modules/files.mjs)。`name` 同文件名，`requires` 写安装函数和可选的 `acquire` 在第一个参数中解构的服务并集，`provides` 写返回对象的全部键。把模块加入[清单](../src/retainnote/server/modules/index.mjs)。[依赖检查](../src/retainnote/server/core/dependencies.mjs)会在安装前核对名称、提供方、缺失服务与安装环，再按依赖排序。清单顺序只影响互不依赖的模块。安装和路由各自拿到只含所声明键的冻结对象，服务实例仍由提供方管理。
 2. 在 `server/routes/` 写接口，在模块的 `routes` 里逐组列出 `register` 和 `requires`。所有模块安装完成后才绑定路由。仅在路由使用的服务放进该组的 `requires`，避免制造启动循环。只使用模块内部状态的回调可用 `life.onRoutes(api => …)`，例如同进程 AI 的私有会话。普通业务接口通过统一的 API 检查。AI 转发、小程序代理、文章静态资源等特殊路径使用 `life.use`，处理完返回 true，其余请求继续传递。
 3. 用 `life.onStart` 在 HTTP 开始监听时启动后台工作，用 `life.onUpgrade` 接 WebSocket。拿到资源时就通过 `life.onClose` 登记释放操作。关闭和安装失败都会按登记的逆序调用清理函数，异步收尾可以返回 Promise。关闭时还没完成的扫描在订阅或发布前检查 `life.stopped`。
 4. 运行 `node --test src/retainnote/server/core/*.test.mjs src/retainnote/server/retainnote-api.test.mjs` 以及改动涉及的领域测试。[依赖测试](../src/retainnote/server/core/dependencies.test.mjs)核对声明与函数参数、未用服务、跨业务目录导入和循环引用。业务模块通过服务传递运行状态，提取共用规则前检查是否已有公共实现。进程分工由 `ai-boundary.test.mjs` 和 `routes/ai-index.test.mjs` 检查。

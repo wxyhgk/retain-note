@@ -26,16 +26,19 @@ test('the complete backend resolves even with reversed registration and has no u
 // Validate against the actual parameter lists. Runtime bundles never parse code
 // or rely on function names to discover dependencies.
 test('installers and route handlers declare exactly the keys they destructure', () => {
-	function check(fn, position, keys) {
+	function parameters(fn, position) {
 		const { program } = parseSync('contract.mjs', fn.toString());
 		const parameter = program.body[0].params[position];
 		assert.equal(parameter.type, 'ObjectPattern', fn.name);
-		assert.deepEqual(parameter.properties.map(p => p.key.name).sort(), [...keys].sort(), fn.name);
-		assert.equal(new Set(keys).size, keys.length, fn.name);
+		return parameter.properties.map(p => p.key.name);
 	}
 	for (const mod of backendModules) {
-		if (mod.install) check(mod.install, 0, mod.requires);
-		for (const route of mod.routes ?? []) check(route.register, 1, route.requires);
+		const inputs = [mod.install, mod.handoff?.acquire].filter(Boolean).flatMap(fn => parameters(fn, 0));
+		assert.deepEqual([...new Set(inputs)].sort(), [...mod.requires].sort(), mod.name);
+		for (const { register, requires } of mod.routes ?? []) {
+			assert.deepEqual(parameters(register, 1).sort(), [...requires].sort(), register.name);
+			assert.equal(new Set(requires).size, requires.length, register.name);
+		}
 	}
 });
 

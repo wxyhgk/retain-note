@@ -141,6 +141,15 @@ test('signed production update preserves editor and draft, rejects broken render
 		assert.ok(text.includes(before), file);
 		await writeFile(path, text.replace(before, after));
 	}
+	// Change the installer fingerprint even on packages normally tested only
+	// with a route edit. Restoring the built-in packages also runs downgrades.
+	for (const name of [
+		'workspace', 'articles', 'tasks', 'capabilities', 'ai', 'monitor', 'search', 'browser',
+		'updates', 'mods', 'plugins', 'apps', 'files', 'collaboration', 'sharing', 'events',
+	]) {
+		await edit('modules/' + name + '.mjs', 'version: 1,', 'version: 2, migrate: state => state, downgrade: state => state,');
+	}
+	await edit('routes/events.mjs', 'write(data, name, id)', "write(name === 'devices' ? { ...data, switched: true } : data, name, id)");
 	await edit('loop-request.live.mjs', 'const done = loop.track', "response.setHeader('x-test-monitor', 'live'); const done = loop.track");
 	await edit('apps/serve.live.mjs', 'const appFileMatch =', "response.setHeader('x-test-app', 'live'); const appFileMatch =");
 	await edit('routes/search.mjs', 'results: await articles.search', 'updated: true, results: await articles.search');
@@ -162,7 +171,32 @@ test('signed production update preserves editor and draft, rejects broken render
 	const api = url + 'api/retainnote/';
 	const report = client => page.request.put(api + 'devices-here', { data: { client, view: { title: client } } });
 	const devices = async () => (await (await page.request.get(api + 'devices-here')).json()).pages;
-	assert.ok((await report('handoff-before')).ok());
+	// No automatic reconnect: all three reports must arrive on this same socket.
+	const stream = await fetch(api + 'events', { signal: AbortSignal.timeout(110_000) });
+	assert.equal(stream.status, 200);
+	const reader = stream.body.pipeThrough(new TextDecoderStream()).getReader();
+	t.after(() => reader.cancel().catch(() => {}));
+	let buffer = '';
+	async function checkStream(client, switched) {
+		assert.ok((await report(client)).ok());
+		for (;;) {
+			const end = buffer.indexOf('\n\n');
+			if (end < 0) {
+				const { value, done } = await reader.read();
+				assert.equal(done, false);
+				buffer += value;
+				continue;
+			}
+			const frame = buffer.slice(0, end);
+			buffer = buffer.slice(end + 2);
+			if (!frame.startsWith('event: devices\n')) continue;
+			const data = JSON.parse(frame.split('data: ')[1]);
+			if (!data.pages.some(item => item.client === client)) continue;
+			assert.equal(data.switched, switched);
+			return;
+		}
+	}
+	await checkStream('handoff-before', undefined);
 	const { port: remotePort, fingerprint } = await (await page.request.put(api + 'remote', { data: { enabled: true } })).json();
 	assert.ok(remotePort && fingerprint);
 	const { code } = await (await page.request.post(api + 'remote/pairing', { data: {} })).json();
@@ -188,7 +222,7 @@ test('signed production update preserves editor and draft, rejects broken render
 	}
 	for (const path of ['collab-next', 'page-share-next']) (await connect(path)).close();
 	assert.equal((await devices()).find(item => item.client === 'handoff-before').migrated, true);
-	assert.ok((await report('handoff-after')).ok());
+	await checkStream('handoff-after', true);
 	assert.equal((await (await page.request.get(api + 'drive')).json()).transferred, true);
 	assert.equal((await readRepos()).repositories[0]?.id, 'handoff-test');
 	assert.ok(!log.join('').includes('repeated database conversion'));
@@ -205,6 +239,8 @@ test('signed production update preserves editor and draft, rejects broken render
 	await Promise.all(releases.map(release => active(release.id, release.version + 1)));
 	assert.equal((await (await page.request.get(api + 'drive')).json()).transferred, undefined);
 	assert.notEqual((await readRepos()).repositories[0]?.id, 'handoff-test');
+	await checkStream('handoff-restored', undefined);
+	await reader.cancel();
 	const after = await devices();
 	for (const client of ['handoff-before', 'handoff-after']) {
 		const device = after.find(item => item.client === client);
