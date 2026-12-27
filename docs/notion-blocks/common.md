@@ -112,7 +112,7 @@
 | ⌘↩ | 打开页面、勾选待办、开合折叠、全屏看图片或嵌入 | 【官方】[快捷键][ks] |
 | 空格 | 全屏看选中的图片，再按退出 | 【官方】[快捷键][ks] |
 | ⌘C ⌘X ⌘V | 复制、剪切、粘贴整块，类型和内容都带着 | 【第三方】[CreateDigitalTools][cdt] |
-| Tab / ⇧Tab | 选中的块整组缩进、取消缩进 | 【未证实】官方只说 Tab 能缩进，没说选中多块时怎样 |
+| Tab / ⇧Tab | 选中的块整组缩进、取消缩进 | 【第三方】[Trupeer][tru]（只写了 Tab）；官方没说选中多块时怎样；⇧Tab【未证实】 |
 | 直接打字 | 替换选中的块 | 【未证实】 |
 | ⌘⇧↑↓ 到了父块边上 | 会不会移出父块、移进邻块 | 【未证实】 |
 
@@ -142,14 +142,15 @@
 
 ### 规则
 
-- 按 Tab，当前块移进**上面紧邻的同级块**，成为它的下级。【官方】[数据模型][dm]
-- 上面没有块，或上面的块不收下级，Tab **没有反应**。【官方】[数据模型][dm]
+- 缩进时，当前块移进**上面紧邻的同级块**，成为它的下级。【官方】[数据模型][dm]；缩进的键是 Tab。【官方】[快捷键][ks]
+- 上面没有块，或上面那块不是列表类（官方把正文、无序列表、待办算作这一类），缩进**没有反应**。【官方】[数据模型][dm] 折叠、引用、提示块在不在这一类里，原文没说；在折叠标题下面按 Tab 能不能进去也没说。
 - 官方把**普通段落**和无序列表、待办归成一类：下级缩进显示在下面。所以段落也能收下级。【官方】[数据模型][dm]
 - ⇧Tab 移出一层。【官方】[快捷键][ks]
-- ⇧Tab 时，原来排在它**后面的同级块**会变成它的下级，看上去位置不动。官方说的是无序和有序列表。【官方】[2021-05-13][r210513]
+- ⇧Tab 时，当前块离开父块，它下面的块按新的层级重新归位。官方说的是无序和有序列表。【官方】[2021-05-13][r210513]
+  - 最可能的意思：原来排在它后面的同级块变成它的下级，看上去位置不动。【未证实】
 - 移动父块，下级一起走。【第三方】[Thomas Frank][tfpc]
 - 所以缩进时，自己的下级也跟着走。【未证实】由「缩进就是移动这一块」推出来的，官方没有单独写。
-- 折叠块、页面、提示块也是同一套父子关系，只是下级的画法不同。【官方】[数据模型][dm]
+- 折叠块、页面也是同一套父子关系，只是下级的画法不同。【官方】[数据模型][dm] 提示块在 API 里也有下级。【官方】[API 块][api]
 - 列表的层数没有上限。【第三方】[Thomas Frank][tfbasic]
 - 普通标题不收下级，折叠标题收。【官方】[增强 Markdown][emd]、[API 块][api]
 
@@ -198,7 +199,7 @@
 | ↩ | 列表项末尾 | 下一块还是同类列表项 | 【第三方】[Thomas Frank][tfbasic] |
 | ↩ | 中间 | 从光标处分成两块；下级归哪块没查到 | 【未证实】 |
 | ↩ | 开头 | 上面多一个空块，光标留在原文 | 【未证实】 |
-| ↩ | 空的列表项 | 先退一层，最外层变成段落 | 【未证实】 |
+| ↩ | 空的列表项 | 先退一层；最外层变成段落 | 退一层【官方】[Notion 的帖子][li]（说的是 bullet）；变成段落【第三方】[AltPlusCtrl][apc] |
 | ⇧↩ | 任意 | 块内换行，不分块 | 【官方】[快捷键][ks] |
 | ⌫ | 空的列表项 | 变回普通段落 | 【第三方】[Thomas Frank][tfbasic] |
 | ⌫ | 空段落 | 删掉空块，光标到上一块末尾 | 【第三方】[CreateDigitalTools][cdt] |
@@ -245,7 +246,8 @@
 | 提示块 | — | 【官方】[转换教程][turn] |
 | 同步块 | — | 【官方】[同步块][sync] |
 | 2–5 栏 | — | 【官方】[2022-07-20][r220720] |
-| 引用、公式 | — | 【未证实】 |
+| 引用 | — | 【第三方】[NoteForms][nf] |
+| 公式块 | — | 含行内公式的块能转【官方】[公式][math]；别的块【未证实】 |
 
 - 「转成页面」可以选放在当前页下，还是别处。【第三方】[Thomas Frank][tfblk]
 
@@ -361,7 +363,7 @@ API 名字【官方】[富文本][apirt]，次序取自【官方】[增强 Markd
 |---|---|---|
 | Markdown 纯文本 | 变成块：标题、列表、`- [ ]` 待办、`>` **引用**、`---`、链接 | 【第三方】[MarkdownFormatting][mdf] |
 | Markdown 删除线 | 粘贴认 `~~字~~`，打字只认 `~字~` | 【第三方】[Markdown Guide][mdg] |
-| Markdown 表格 | 说法不一：常变成带竖线的普通文字 | 【第三方】[RichPaste][rich]、[MarkdownFormatting][mdf] |
+| Markdown 表格 | 说法不一：变成简单表格，或变成带竖线的普通文字 | 前者【第三方】[MarkdownMe][mdme]；后者【第三方】[RichPaste][rich]、[MarkdownFormatting][mdf] |
 | Markdown 图片 | 能用 | 【第三方】[Markdown Guide][mdg] |
 | Markdown 嵌套列表 | 常被压平 | 【第三方】[RichPaste][rich] |
 | 网页、富文本 | 按 HTML 转成块；`<table>` 变成表格，嵌套列表保留 | 【第三方】[RichPaste][rich] |
@@ -472,7 +474,7 @@ API 名字【官方】[富文本][apirt]，次序取自【官方】[增强 Markd
 | 删除线 | ⌘⇧S | Ctrl+⇧+S |
 | 删除线（另一组，【官方】[2022-09-13][r220913]） | ⌘⇧X | Ctrl+⇧+X |
 | 行内代码 | ⌘E | Ctrl+E |
-| 行内公式（【第三方】[MarkdownFormatting][mdf]） | ⌘⇧E | Ctrl+⇧+E |
+| 行内公式（【官方】[公式][math]） | ⌘⇧E | Ctrl+⇧+E |
 | 链接 | ⌘K | Ctrl+K |
 | 上次的颜色 | ⌘⇧H | Ctrl+⇧+H |
 | 评论 | ⌘⇧M | Ctrl+⇧+M |
@@ -543,7 +545,7 @@ Mac 和 Windows 一样。没注明的都是【官方】[快捷键][ks]。
 | `*字*` | 斜体 |
 | `` `字` `` | 行内代码 |
 | `~字~` | 删除线（只要一个波浪号） |
-| `$$式$$` | 行内公式（【第三方】[MarkdownFormatting][mdf]） |
+| `$$式$$` | 行内公式（【官方】[公式][math]） |
 
 **行首**（新行或已有内容的块开头都行）
 
@@ -602,6 +604,8 @@ Mac 和 Windows 一样。没注明的都是【官方】[快捷键][ks]。
 [dup]: https://www.notion.com/help/duplicate-delete-and-restore-content
 [sync]: https://www.notion.com/help/synced-blocks
 [turn]: https://www.notion.com/help/guides/transforming-content-blocks-in-notion
+[math]: https://www.notion.com/help/math-equations
+[li]: https://fi.linkedin.com/posts/notionhq_give-shift-tab-a-rest-pressing-return-activity-6976581972617809920-z7en
 [dm]: https://www.notion.com/blog/data-model-behind-notion
 [api]: https://developers.notion.com/reference/block
 [apic]: https://developers.notion.com/reference/patch-block-children
@@ -652,4 +656,7 @@ Mac 和 Windows 一样。没注明的都是【官方】[快捷键][ks]。
 [carly]: https://www.usecarly.com/blog/how-to-embed-in-notion/
 [vip]: https://www.notion.vip/insights/notion-explained-synced-blocks
 [keys]: https://keyshortcuts.net/notion-shortcuts
+[apc]: https://altplusctrl.com/shortcuts/notion/convert-to-bullet
+[nf]: https://noteforms.com/notion-glossary/quote-block
+[mdme]: https://markdownme.com/tools/markdown-to-notion/markdown-table-to-notion
 [kc]: https://keycombiner.com/collections/notion/

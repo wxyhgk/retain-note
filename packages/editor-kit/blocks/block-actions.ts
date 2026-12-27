@@ -13,6 +13,7 @@ export type BlockTurn =
 	| 'h1'
 	| 'h2'
 	| 'h3'
+	| 'h4'
 	| 'bullet'
 	| 'ordered'
 	| 'task'
@@ -49,6 +50,7 @@ const TURNS: { kind: BlockTurn; label: string }[] = [
 	{ kind: 'h1', label: t('标题 1') },
 	{ kind: 'h2', label: t('标题 2') },
 	{ kind: 'h3', label: t('标题 3') },
+	{ kind: 'h4', label: t('标题 4') },
 	{ kind: 'bullet', label: t('无序列表') },
 	{ kind: 'ordered', label: t('有序列表') },
 	{ kind: 'task', label: t('待办') },
@@ -170,7 +172,7 @@ function nodesFor(paragraphs: ProseNode[], kind: BlockTurn): ProseNode[] {
 	const schema = paragraphs[0]?.type.schema;
 	if (!schema) return [];
 	if (kind === 'paragraph') return paragraphs;
-	if (kind === 'h1' || kind === 'h2' || kind === 'h3') {
+	if (kind === 'h1' || kind === 'h2' || kind === 'h3' || kind === 'h4') {
 		const level = Number(kind.slice(1));
 		return paragraphs.map((paragraph) => schema.nodes.heading.create({ level }, paragraph.content));
 	}

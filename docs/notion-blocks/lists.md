@@ -42,7 +42,7 @@
 - ⇧Tab：这一项离开原来的上级，**它下面的块按新的层级重新归位**。电脑的 ⇧Tab 和手机工具栏的退格缩进按钮一样。【官方】[2021-05-13][r210513]
   - 原文没说得更细。最可能的意思：原来排在后面的同级，变成这一项的下级，画面上位置不动。【未证实】
 - 层级没有上限。【第三方】[Thomas Frank][tf-lists]
-- 列表的第一项（上面没有能当上级的块）按 Tab 没反应。【未证实】
+- 上面没有块，或上面那块不是列表类（正文也算这一类），缩进没反应。【官方】[数据模型][dm]
 - 一次 Tab 只能比上面那块深一级。【未证实】
 - 选中几块再按 Tab，一起缩进。【第三方】[Trupeer][trupeer]
 
@@ -54,7 +54,7 @@
 - 种类可以混着嵌：外层折叠、里面待办。【第三方】[Thomas Frank][tf-toggle]
 - 能放进提示块（2021 年起）。【官方】[2021-07-27][r210727]
 - 能拖进引用块。【官方】[2021-09-08][r210908]
-- 简单表格的格子：导入时不支持无序、有序列表。【官方】[导入][import]。第三方说 2026 年初起格子里能打 `-` 加空格出项目符号，只提到无序。【第三方】[Notion Solutions][ns-table]
+- 简单表格的格子：导入 PDF 时不支持无序、有序列表。【官方】[导入][import]。第三方说 2026 年初起格子里能打 `-` 加空格出项目符号，只提到无序。【第三方】[Notion Solutions][ns-table]
 
 ### 块菜单（⋮⋮ 或 ⌘/Ctrl /）
 
@@ -310,6 +310,7 @@
 [export]: https://www.notion.com/help/export-your-content
 [g-transform]: https://www.notion.com/help/guides/transforming-content-blocks-in-notion
 [li]: https://fi.linkedin.com/posts/notionhq_give-shift-tab-a-rest-pressing-return-activity-6976581972617809920-z7en
+[dm]: https://www.notion.com/blog/data-model-behind-notion
 [r200114]: https://www.notion.com/releases/2020-01-14
 [r200213]: https://www.notion.com/releases/2020-02-13
 [r200407]: https://www.notion.com/releases/2020-04-07

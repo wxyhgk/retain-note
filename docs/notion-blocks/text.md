@@ -22,7 +22,7 @@
 - 快捷输入在新的一行或**已有内容的行首**都能用。【官方】[K]
 - 已有的块：在开头或末尾打 `/turn` 选类型；或 ⌘/（Ctrl+/）后输入类型名；或 ⋮⋮ → Turn into。【官方】[K] [B]
 - 也可以直接打类型，如 `/turncallout`、`/turnintotoggleh1`。【官方】[G] [R2]
-- 转换保留文字，可以转回来。【第三方】[F2]
+- 转换只改类型，内容和属性都留着，可以转回来。【官方】[DM]、【第三方】[F2]
 - 转换父块时，下级块一起被转换或移动。【第三方】[F3] 原文说得笼统，没有逐种块说明。
 - 有下级块的块转成折叠列表，原来的下级内容放进折叠里。【第三方】[MG]
 
@@ -87,7 +87,7 @@
 | ↩ | 空的 | 再多一个空段落【未证实】；嵌套的空段落是否先往外移一层，没查到 |
 | ⇧↩ | 任意 | 同一段里换行【官方】[K] |
 | ⌫ | 开头 | 并进上一块【未证实】；嵌套时是否先往外移，没查到 |
-| ⌫ | 空的 | 删掉这一块，光标到上一块末尾【未证实】 |
+| ⌫ | 空的 | 删掉这一块，光标到上一块末尾【第三方】[CD] |
 | ⌦ | 末尾 | 把下一块并上来【未证实】 |
 | Tab / ⇧Tab | 任意 | 嵌进上面那块 / 移出来【官方】[K] |
 
@@ -141,7 +141,7 @@
 
 | 按键 | 位置 | 做什么 |
 |---|---|---|
-| ↩ | 末尾 | 下面新起一个正文段落【未证实】 |
+| ↩ | 末尾 | 下面新起一个正文段落【第三方】[FW] |
 | ↩ | 中间 | 拆成两块；后一半是标题还是正文，没查到 |
 | ↩ | 开头 | 上面多一个空块，标题往下移【未证实】 |
 | ↩ | 空的 | 没查到 |
@@ -437,6 +437,7 @@
 | R1 | [更新日志 2021-07-14](https://www.notion.com/releases/2021-07-14)：引用大小 | 官方 |
 | R2 | [更新日志 2021-12-23](https://www.notion.com/releases/2021-12-23)：折叠标题 | 官方 |
 | R3 | [更新日志 2026-03-26](https://www.notion.com/releases/2026-03-26)：标题 4 | 官方 |
+| DM | [Notion 的数据模型](https://www.notion.com/blog/data-model-behind-notion) | 官方 |
 | A | [API：块](https://developers.notion.com/reference/block) | 官方 |
 | CL | [API：块的颜色](https://developers.notion.com/changelog/block-colors-are-now-supported-in-the-api) | 官方 |
 | M | [Notion 的 Markdown（v2）](https://developers.notion.com/guides/data-apis/notion-flavored-markdown) | 官方 |
@@ -449,6 +450,8 @@
 | F4 | [Thomas Frank：折叠](https://thomasjfrank.com/learn-notion/toggles/) | 教程 |
 | F5 | [Thomas Frank：提示块](https://thomasjfrank.com/learn-notion/callouts-my-favorite-block/) | 教程 |
 | F6 | [Thomas Frank：17 条美化技巧](https://thomasjfrank.com/17-tips-for-building-your-perfect-notion-aesthetic/) | 教程 |
+| FW | [Thomas Frank：写作和编辑](https://thomasjfrank.com/learn-notion/writing-and-editing-basics/) | 教程 |
+| CD | [Notion Market Hub：快捷键](https://notionmarkethub.com/notion-keyboard-shortcuts-hidden-features/) | 教程 |
 | U | [Notion VIP：折叠标题](https://uno.notion.vip/unwrapping-notions-newest-features) | 教程 |
 | MG | [McGill 大学：折叠](https://classroom-physicists.physics.mcgill.ca/documentation/notes/quick-guide-to-using-notion/toggles) | 教程 |
 | Q | [NoteForms：引用](https://noteforms.com/notion-glossary/quote-block) | 教程 |
@@ -474,6 +477,7 @@
 [R1]: https://www.notion.com/releases/2021-07-14
 [R2]: https://www.notion.com/releases/2021-12-23
 [R3]: https://www.notion.com/releases/2026-03-26
+[DM]: https://www.notion.com/blog/data-model-behind-notion
 [A]: https://developers.notion.com/reference/block
 [CL]: https://developers.notion.com/changelog/block-colors-are-now-supported-in-the-api
 [M]: https://developers.notion.com/guides/data-apis/notion-flavored-markdown
@@ -486,6 +490,8 @@
 [F4]: https://thomasjfrank.com/learn-notion/toggles/
 [F5]: https://thomasjfrank.com/learn-notion/callouts-my-favorite-block/
 [F6]: https://thomasjfrank.com/17-tips-for-building-your-perfect-notion-aesthetic/
+[FW]: https://thomasjfrank.com/learn-notion/writing-and-editing-basics/
+[CD]: https://notionmarkethub.com/notion-keyboard-shortcuts-hidden-features/
 [U]: https://uno.notion.vip/unwrapping-notions-newest-features
 [MG]: https://classroom-physicists.physics.mcgill.ca/documentation/notes/quick-guide-to-using-notion/toggles
 [Q]: https://noteforms.com/notion-glossary/quote-block

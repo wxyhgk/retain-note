@@ -96,7 +96,7 @@
 - **测试**：`tests/e2e/slash-menu.spec.ts`、`tests/e2e/slash-menu-empty.spec.ts`、`tests/e2e/editor-notion.spec.ts`、`tests/slash-search.test.ts`、`tests/e2e/block-later.spec.ts`
 
 ### 斜杠菜单里能插的块
-- **怎么用**：按 Notion 的顺序分组。基本：正文、标题 1–3、无序 / 有序列表、待办、折叠块、页面（新建子页面）、提示块、引用、表格、分割线、链接到页面；AI 写作；媒体：图片、文件（从电脑选任何文件，放进这篇的文件夹）、视频、网页书签、代码、嵌入；数据库；高级：目录、公式、两栏、三栏、模板，以及没有自己分组的插件块；行内公式。后面是插件自己的分组（化学……见 [plugins.md](plugins.md)）和插件命令，最后是对这一行做的：「创建副本」和各种颜色。
+- **怎么用**：按 Notion 的顺序分组。基本：正文、标题 1–4、无序 / 有序列表、待办、折叠块、页面（新建子页面）、提示块、引用、表格、分割线、链接到页面；AI 写作；媒体：图片、文件（从电脑选任何文件，放进这篇的文件夹）、视频、网页书签、代码、嵌入；数据库；高级：目录、公式、两栏、三栏、模板，以及没有自己分组的插件块；行内公式。后面是插件自己的分组（化学……见 [plugins.md](plugins.md)）和插件命令，最后是对这一行做的：「创建副本」和各种颜色。
 - **代码**：`src/retainnote/editor/block-slash-menu.ts`（`buildBlockSlashMenu`、`buildLineSlashMenu`、`addInlineFormulaItem`、`buildCommandSlashMenu`、`arrangeSlashMenu`）
 - **测试**：`tests/e2e/slash-menu.spec.ts`、`tests/e2e/blocks.spec.ts`、`tests/e2e/page-block.spec.ts`、`tests/e2e/templates.spec.ts`
 
@@ -123,7 +123,7 @@
 - **测试**　`tests/e2e/block-copy-menu.spec.ts`、`tests/e2e/block-clipboard.spec.ts`
 
 ### 转换成别的块
-- **怎么用**：直接按 ⌥⌘0 到 ⌥⌘8（Windows 是 Ctrl+Shift+0 到 8，和 Notion 一样）：正文、标题 1–3、待办、无序列表、有序列表、折叠块、代码，光标留在原来的字上，提示块、折叠块、分栏里只转光标所在的那一行；块菜单或工具条的「转换成」：正文、标题 1–3、无序 / 有序列表、待办、引用、代码、提示块、折叠块；选中几块一起转（比如变成一个列表），列表里只转那一项。
+- **怎么用**：直接按 ⌥⌘0 到 ⌥⌘8（Windows 是 Ctrl+Shift+0 到 8，和 Notion 一样）：正文、标题 1–3、待办、无序列表、有序列表、折叠块、代码，光标留在原来的字上，提示块、折叠块、分栏里只转光标所在的那一行；块菜单或工具条的「转换成」：正文、标题 1–4、无序 / 有序列表、待办、引用、代码、提示块、折叠块；选中几块一起转（比如变成一个列表），列表里只转那一项。
 - **代码**：`packages/editor-kit/blocks/block-actions.ts`（`planTurn`、`turnKey`）、`src/retainnote/editor/turn-keys.ts`、`packages/editor-kit/blocks/containers.ts`
 - **测试**：`tests/e2e/editor-notion.spec.ts`、`tests/e2e/block-menu.spec.ts`、`packages/editor-kit/test/block-actions.test.ts`
 
@@ -181,7 +181,7 @@
 - **测试**：`tests/e2e/editor-notion.spec.ts`
 
 ### 标题
-- **怎么用**：`#` 到 `###` 或斜杠菜单；标题里 ⇧↩ 和 ↩ 一样开下一行（标题里不换行）；开头 ⌫ 变回正文。标题有和博客一样的 id，链接能跳到它。
+- **怎么用**：`#` 到 `####` 或斜杠菜单，标题行首再打 `# ` 就换成那一级；标题里 ⇧↩ 和 ↩ 一样开下一行（标题里不换行）；开头 ⌫ 变回正文。标题有和博客一样的 id，链接能跳到它。
 - **代码**：`src/retainnote/editor/block-key-plugins.ts`、`packages/editor-kit/blocks/block-edges.ts`、`src/retainnote/editor/retainnote-editor.ts`（`withHeadingIds`）
 - **测试**：`tests/e2e/typing.spec.ts`、`tests/e2e/block-edges.spec.ts`
 
@@ -206,9 +206,9 @@
 - **测试**：`tests/e2e/split-page.spec.ts`、`tests/split-section.test.ts`
 
 ### 列表和待办
-- **怎么用**：Tab / ⇧Tab 缩进、取消缩进（⌘[ ⌘] 在列表里也是）；空的一项按 ↩ 结束列表，嵌套的退一级；有下级的一项末尾 ↩ 加第一个下级；待办 ⌘↩ 勾上或取消，勾好的末尾 ↩ 新项没勾；行首打 `1. `、`- `、`# ` 只把这一项转过去；行首 ⌫ 变回普通一行（嵌套的退一级）；⇧↩ 在一项里换行。`[] `、`[x] `、`【】` 变待办，勾上时框弹一下、勾从左画出来（系统设了「减少动态效果」就不动）。新加的列表项写得紧凑，博客上不会变松。
-- **代码**：`packages/editor-kit/blocks/block-keys.ts`（`unlistAtStart`、`todoInputRule`）、`packages/editor-kit/blocks/touches.ts`（`taskCheckSpring`）、`src/retainnote/editor/block-key-plugins.ts`（`tightListItems`）
-- **测试**：`tests/e2e/typing.spec.ts`、`tests/e2e/editor-touches.spec.ts`
+- **怎么用**：符号按层换（实心圆、空心圆、方块；1. a. i.），文件里仍是 `-` 和数字。Tab / ⇧Tab 缩进、取消缩进（⌘[ ⌘] 在列表里也是）；空的一项按 ↩ 结束列表，嵌套的退一级；有下级的一项末尾 ↩ 加第一个下级；待办 ⌘↩ 勾上或取消，勾好的末尾 ↩ 新项没勾；行首打 `1. `、`- `、`# ` 只把这一项转过去；行首 ⌫ 变回普通一行（嵌套的退一级）；⇧↩ 在一项里换行。`[] `、`[x] `、`【】` 变待办，勾上时框弹一下、勾从左画出来（系统设了「减少动态效果」就不动）。新加的列表项写得紧凑，博客上不会变松。
+- **代码**：`packages/editor-kit/blocks/block-keys.ts`（`unlistAtStart`、`todoInputRule`）、`src/retainnote/editor/list-marks.ts`、`packages/editor-kit/blocks/touches.ts`（`taskCheckSpring`）、`src/retainnote/editor/block-key-plugins.ts`（`tightListItems`）
+- **测试**：`tests/e2e/typing.spec.ts`、`tests/e2e/block-marks.spec.ts`、`tests/e2e/editor-touches.spec.ts`
 
 ### 引用
 - **怎么用**：`> ` 或 `》` 开始；开头 ⌫ 把这一行移出引用；中间的空行 ↩ 是引用里新的一行。
@@ -339,7 +339,7 @@
 - **测试**：`tests/e2e/editor-files.spec.ts`、`tests/e2e/editor-touches.spec.ts`
 
 ### 图片的工具：对齐、图注、宽度、换图、看大图
-- **怎么用**：单独一行的图片是一张图：鼠标移上去右上角有靠左、居中、靠右、写图注、看大图（Esc 关）、下载，⋯ 打开块菜单（换一张图、恢复原来的宽度、复制、删除……）；手机上只留对齐和 ⋯；两边竖条拖着改宽度，写成 `{width=60% align=left}`；有图注的按「图 1、图 2」编号；SVG 也能显示。没碰过的图原样保存。
+- **怎么用**：单独一行的图片是一张图：鼠标移上去右上角有靠左、居中、靠右、写图注、看大图（Esc 关；选中图片按空格也行）、下载，⋯ 打开块菜单（换一张图、恢复原来的宽度、复制、删除……）；手机上只留对齐和 ⋯；两边竖条拖着改宽度，写成 `{width=60% align=left}`；有图注的按「图 1、图 2」编号；SVG 也能显示。没碰过的图原样保存。
 - **代码**：`src/retainnote/editor/figure-block.ts`（`figurePlugins`）
 - **测试**：`tests/e2e/figures.spec.ts`、`tests/e2e/figure-tools.spec.ts`、`tests/e2e/files.spec.ts`
 

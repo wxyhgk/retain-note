@@ -24,6 +24,7 @@ const ENTRIES = [
 	'@milkdown/kit/plugin/diff',
 	'@milkdown/kit/component/link-tooltip',
 	'@milkdown/kit/component/diff',
+	'@milkdown/kit/component/list-item-block',
 	'@milkdown/kit/prose/state',
 	'@milkdown/kit/prose/model',
 	'@milkdown/prose/state',
