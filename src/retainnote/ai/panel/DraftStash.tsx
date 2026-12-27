@@ -1,18 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
-import { Archive, Plus, Trash2 } from '@blog/icons/index.ts';
+import { Plus, Trash2 } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
-import { Popover, PopoverContent, PopoverTrigger } from '../../ui/popover';
+import { Popover, PopoverAnchor, PopoverContent } from '../../ui/popover';
+import type { OpenedFromAdd } from './ComposerAdd';
 import { changeStash, stashedTexts, stashKey, STASH_LIMIT, type StashChange, type StashedText } from './draft-stash';
 
 /** A separate shelf for each conversation. The composer still owns the one active draft. */
-export function DraftStash({ conversation, draft, attached, replace }: {
+export function DraftStash({ conversation, draft, attached, replace, open, setOpen, anchor }: OpenedFromAdd & {
 	conversation: string;
 	draft: string;
 	attached: boolean;
 	replace(text: string): void;
 }) {
-	const [open, setOpen] = useState(false);
 	const [entries, setEntries] = useState(() => stashedTexts(conversation));
 	const [removed, setRemoved] = useState<StashedText | undefined>();
 	const [error, setError] = useState('');
@@ -24,6 +24,15 @@ export function DraftStash({ conversation, draft, attached, replace }: {
 		window.addEventListener('storage', refresh);
 		return () => window.removeEventListener('storage', refresh);
 	}, [conversation]);
+
+	// Read again each time it opens.
+	useEffect(() => {
+		if (!open) return;
+		returning.current = false;
+		setEntries(stashedTexts(conversation));
+		setError('');
+		setRemoved(undefined);
+	}, [open, conversation]);
 
 	const unavailable = t('无法读写本机暂存的草稿，输入内容已保留');
 	const plain = t('只能暂存和交换纯文字，请先移除附件或引用');
@@ -52,23 +61,10 @@ export function DraftStash({ conversation, draft, attached, replace }: {
 	};
 	const label = t('暂存草稿');
 	return (
-		<Popover open={open} onOpenChange={(next) => {
-			if (next) {
-				returning.current = false;
-				setEntries(stashedTexts(conversation));
-				setError('');
-				setRemoved(undefined);
-			}
-			setOpen(next);
-		}}>
-			<PopoverTrigger asChild>
-				<button type="button" className="ai-draft-stash" aria-label={label} title={label}>
-					<Archive aria-hidden />
-					{entries && entries.length > 0 && <span>{entries.length}</span>}
-				</button>
-			</PopoverTrigger>
+		<Popover open={open} onOpenChange={setOpen}>
+			<PopoverAnchor virtualRef={anchor as React.RefObject<HTMLButtonElement>} />
 			<PopoverContent bare className="ai-stash-panel" side="top" align="start" sideOffset={8} collisionPadding={12}
-				aria-label={label} onCloseAutoFocus={(event) => { if (returning.current) event.preventDefault(); }}>
+				aria-label={label} onCloseAutoFocus={(event) => { event.preventDefault(); if (!returning.current) anchor.current?.focus(); }}>
 				<header>
 					<strong>{label}</strong>
 					<button type="button" onClick={() => change({ kind: 'save' })} disabled={!entries || attached || !draft.trim()}>

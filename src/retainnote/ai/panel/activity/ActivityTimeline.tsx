@@ -22,14 +22,14 @@ import { kindText, toolIcon } from './step-visuals';
 import { toolNameOf } from '../tool-words';
 import { TimelineFoot } from './timeline-foot';
 import { PlanToolRow } from '../PlanCard';
-import { planOf } from '../plan-diff';
+import { planHistory, planOf } from '../plan-diff';
 import { SlotItems, SlotOne, useOnMap, useSlotsVersion } from '../../../slots/Slot';
 import { slotService } from '../../../slots/slot-host';
 
 /**
- * A turn's work as a reply shows it (Transcript.tsx draws one per turn): its capsule, 「执行过程 12 步 · 1 次失败 · 1 分钟
+ * A turn's work as a reply shows it (Transcript.tsx draws one per turn): its capsule, 「运行了 3 条命令 · 1 次失败 · 1 分钟
  * 4 秒」, over a timeline of its steps, a row each on a rail (thoughts, tool calls, the words said between them, the
- * plan, what it asked), ending on a foot: the turning ring while it goes on, then 「收起 12 步 · 1 分钟 4 秒」. The
+ * plan, what it asked), ending on a foot: the turning ring while it goes on, then, of a long one, 「收起 12 步 · 1 分钟 4 秒」. The
  * capsule folds the timeline away (its answer, after it, stays).
  *
  * After codeg's src/components/message/activity/activity-timeline.tsx (`ActivityTimeline`, `StepView`,
@@ -42,6 +42,9 @@ const isTool = (step: ActivityStep): step is ToolStep => Boolean(step.tool);
 
 /** A turn's timeline where it is now in the conversation (the list draws it anew when it folds): by its capsule. */
 const turnFound = (scroller: HTMLElement, id: string) => () => scroller.querySelector<HTMLElement>(`.activity-capsule[data-turn="${CSS.escape(id)}"]`)?.closest<HTMLElement>('.activity-reply') ?? null;
+
+/** A turn of this many rows or more ends on its foot; a shorter one is folded from its line, in sight above it. */
+const FOOT_ROWS = 8;
 
 /** `then` after `count` frames drawn. */
 const afterFrames = (count: number, then: () => void): void => {
@@ -187,7 +190,7 @@ export const ReplyView = memo(function ReplyView({ reply, pictures, onToggle }: 
 						))}
 						{/* The turning ring at the end of the stretch being written (under a capsule or not); a foldable turn done,
 						    the foot that folds it, at the end of its last stretch (one, unless something was said in between). */}
-						{working || (reply.tail && capsuleOf?.foldable) ? <TimelineFoot working={working} what={what} onFold={foldBack} /> : null}
+						{working || (reply.tail && capsuleOf?.foldable && turnRows.length >= FOOT_ROWS) ? <TimelineFoot working={working} what={what} onFold={foldBack} /> : null}
 					</ol>
 				) : null}
 			</div>
@@ -315,6 +318,8 @@ function StepView({ step, last, live }: { step: ActivityStep; last: boolean; liv
 				</NoteRow>
 			);
 		default: {
+			// Leave asked for a step above it: that step says it waits, its card is over the input; not said a third time.
+			if (item.kind === 'permission' && !item.chosen && conversation?.state === 'running' && !planHistory(items, item.toolCallId) && items.some((each) => each.kind === 'tool' && each.id === item.toolCallId)) return null;
 			const props = itemProps(item, items);
 			// A retry gone by, a notice said in the error's card: not drawn (as Item draws them).
 			if (item.kind === 'notice' && ((item.passing && !props.last) || props.inCard)) return null;

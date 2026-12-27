@@ -192,8 +192,7 @@ test('the agent thinks, asks leave to run a command, runs it once allowed, chang
 	// (not a dialog over the page), what it said between them on it too.
 	const reply = pane(page).locator('.activity-reply').first();
 	const capsule = reply.locator('.activity-capsule');
-	await expect(capsule.locator('.activity-capsule-label')).toHaveText('执行过程');
-	await expect(capsule.locator('.activity-capsule-summary')).toHaveText('2 步');
+	await expect(capsule.locator('.activity-capsule-label')).toHaveText('编辑了 1 个文件，运行了 1 条命令');
 	await expect(capsule.locator('.activity-capsule-time')).toHaveText(/^ · \d+ 秒$/u);
 	await expect(capsule.locator('.activity-capsule-label')).toHaveAttribute('aria-expanded', 'false');
 	await expect(reply.locator('.activity-timeline')).toHaveCount(0);
@@ -232,9 +231,9 @@ test('the agent thinks, asks leave to run a command, runs it once allowed, chang
 	await expect(edit.locator('.ai-diff-file')).toHaveText('index.md');
 	await expect(edit.locator('.ai-diff-line .ai-diff-text')).toHaveText(['旧的一行', '新的一行']);
 	await expect(edit.locator('.ai-diff-line .ai-diff-sign')).toHaveText(['−', '+']);
-	// Folded from its foot: 收起 2 步 · N 秒; the capsule and the answer left.
-	await expect(steps.locator('.activity-foot')).toHaveText(/^收起 2 步 · \d+ 秒$/u);
-	await steps.locator('.activity-foot').click();
+	// Short: no foot of its own; folded from its line, which stays with the answer.
+	await expect(steps.locator('.activity-foot')).toHaveCount(0);
+	await capsule.locator('.activity-capsule-label').click();
 	await expect(reply.locator('.activity-timeline')).toHaveCount(0);
 	await expect(capsule.locator('.activity-capsule-label')).toHaveAttribute('aria-expanded', 'false');
 	await expect(pane(page).locator('.ai-message')).toHaveCount(1);
@@ -250,7 +249,8 @@ test('the agent thinks, asks leave to run a command, runs it once allowed, chang
 	// Not allowed: the author's choice, not a failure (the author's call, not codeg's way): not counted, its row says
 	// 已拒绝 in gray, its ring not red. (Done, folded; opened from its capsule.)
 	const second = pane(page).locator('.activity-reply').last();
-	await expect(second.locator('.activity-capsule-summary')).toHaveText('1 步');
+	await expect(second.locator('.activity-capsule-label')).toHaveText('执行过程');
+	await expect(second.locator('.activity-capsule-summary')).toHaveCount(0);
 	await expect(second.locator('.activity-capsule-label')).toHaveAttribute('aria-expanded', 'false');
 	await second.locator('.activity-capsule-label').click();
 	await expect(second.locator('.activity-item[data-kind="note"] .ai-message')).toHaveText('收到（模型 large）。我来运行命令。');
@@ -271,8 +271,8 @@ test('a turn’s timeline, as codeg draws it: thoughts by what they are about, a
 	await tell(page, '抓取');
 	await expect(pane(page).locator('.ai-message').last()).toHaveText('拿到了：这一帖讲的是帖子正文。');
 	const reply = pane(page).locator('.activity-reply');
-	await expect(reply.locator('.activity-capsule-label')).toHaveText('执行过程');
-	await expect(reply.locator('.activity-capsule-summary')).toHaveText('4 步 · 2 次失败');
+	await expect(reply.locator('.activity-capsule-label')).toHaveText('运行了 1 条命令，打开了 2 个网页，用了 1 次工具');
+	await expect(reply.locator('.activity-capsule-summary')).toHaveText('2 次失败');
 	// Done, folded to its capsule; opened from it.
 	await expect(reply.locator('.activity-capsule-label')).toHaveAttribute('aria-expanded', 'false');
 	await reply.locator('.activity-capsule-label').click();
@@ -342,53 +342,50 @@ test('a turn is stopped from the send button; ＋ begins another conversation, t
 	await expect(pane(page).locator('.ai-user .ai-bubble')).toHaveText('慢慢来');
 });
 
-test('the input as OpenChamber\'s: the chips over the input; its footer the paperclip at the left, the AI, its model, how hard it thinks and 发送 at the right (a narrow panel too); the AI chosen from its own button', async ({ page }) => {
+test('the input: the chips over it; in the box ＋ and 发送 alone; the AI, its model and how hard it thinks in a row under it (a narrow panel too); the AI chosen from its own button', async ({ page }) => {
 	await openAi(page);
 	const box = pane(page).locator('.ai-composer-box');
 	const top = box.locator('.ai-composer-top');
 	const outerTop = box.locator('.ai-composer-outer-top');
 	const bar = box.locator('.ai-composer-bar');
+	const below = pane(page).locator('.ai-composer-below');
 	const at = async (selector: string) => (await box.locator(selector).first().boundingBox())!;
-	// On the outer layer over the inner box: the article open (a chip). Under it, the footer: the paperclip at its left; AI, model, effort and
-	// 发送 at its right. (The two-layer card, docs/plans/ai-input-seasonal.md.)
+	// On the outer layer over the inner box: the article open (a chip). In the box ＋ at its left, 发送 at its right;
+	// the AI, its model and effort under it.
 	await expect(outerTop.locator('.ai-article-chip')).toBeVisible();
-	const attach = bar.getByRole('button', { name: '附上文件', exact: true });
-	await expect(attach).toBeVisible();
-	for (const control of ['.ai-agent', '.ai-model', '.ai-effort', '.ai-send']) await expect(bar.locator(control)).toBeVisible();
-	await expect(bar.locator('.ai-agent')).toHaveAttribute('aria-label', 'AI：Claude');
+	await expect(bar.locator('.ai-add')).toBeVisible();
+	await expect(bar.getByRole('button')).toHaveCount(2);
+	for (const control of ['.ai-agent', '.ai-model', '.ai-effort']) await expect(below.locator(control)).toBeVisible();
+	await expect(below.locator('.ai-agent')).toHaveAttribute('aria-label', 'AI：Claude');
 	expect((await at('.ai-composer-outer-top')).y).toBeLessThan((await at('.ai-input')).y);
 	expect((await at('.ai-input')).y).toBeLessThan((await at('.ai-composer-bar')).y);
-	const [agent, model, effort, send] = await Promise.all(['.ai-agent', '.ai-model', '.ai-effort', '.ai-send'].map(at));
-	const clip = (await attach.boundingBox())!;
-	expect(clip.x + clip.width).toBeLessThan(agent.x);
-	expect(agent.x).toBeLessThan(model.x);
-	expect(model.x).toBeLessThan(effort.x);
-	expect(effort.x + effort.width).toBeLessThan(send.x);
-	// 发送 at the inner box's right (the outer card's padding outside it), the paperclip at its left.
-	const whole = (await box.boundingBox())!;
+	const [agent, model, effort] = await Promise.all(['.ai-agent', '.ai-model', '.ai-effort'].map(async (each) => (await below.locator(each).boundingBox())!));
+	expect(agent!.x).toBeLessThan(model!.x);
+	expect(model!.x).toBeLessThan(effort!.x);
+	const [add, send, whole] = [await at('.ai-add'), await at('.ai-send'), (await box.boundingBox())!];
+	expect(agent!.y).toBeGreaterThanOrEqual(whole.y + whole.height);
 	expect(whole.x + whole.width - (send.x + send.width)).toBeLessThan(20);
-	expect(clip.x - whole.x).toBeLessThan(24);
+	expect(add.x - whole.x).toBeLessThan(24);
 
 	// The paperclip: a file chosen, a chip of it in the first row.
 	await box.locator('.ai-attach-file').setInputFiles({ name: 'results.csv', mimeType: 'text/csv', buffer: Buffer.from('a,b\n1,2\n') });
 	await expect(top.locator('.ai-chip', { hasText: 'results.csv' })).toBeVisible();
 
-	// Narrow (the panel's own 340px, and less): all of it in the box, nothing over its edge; the AI by its logo alone.
+	// Narrow (the panel's own 340px, and less): nothing over the column's edge; the AI by its logo alone.
 	for (const width of [340, 300]) {
 		await page.evaluate((px) => document.querySelector<HTMLElement>('.retainnote-shell')!.style.setProperty('--panel-width', `${px}px`), width);
-		await expect(bar.locator('.ai-agent-label')).toBeHidden();
+		await expect(below.locator('.ai-agent-label')).toBeHidden();
 		const edge = (await box.boundingBox())!;
-		for (const control of ['.ai-agent', '.ai-model', '.ai-effort', '.ai-send']) {
-			const shown = (await bar.locator(control).boundingBox())!;
+		for (const control of ['.ai-agent', '.ai-mode', '.ai-model', '.ai-effort']) {
+			const shown = (await below.locator(control).boundingBox())!;
 			expect(shown.x).toBeGreaterThanOrEqual(edge.x);
 			expect(shown.x + shown.width).toBeLessThanOrEqual(edge.x + edge.width);
-			expect(shown.y + shown.height).toBeLessThanOrEqual(edge.y + edge.height);
 		}
-		expect(await bar.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+		expect(await below.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
 		expect(await pane(page).evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
 	}
 	await page.evaluate(() => document.querySelector<HTMLElement>('.retainnote-shell')!.style.setProperty('--panel-width', '480px'));
-	await expect(bar.locator('.ai-agent-label')).toHaveText('Claude');
+	await expect(below.locator('.ai-agent-label')).toHaveText('Claude');
 
 	// The AI chosen from its own button; the model picker no longer has 程序 (its foot keeps 权限).
 	await modelButton(page).click();
@@ -397,7 +394,7 @@ test('the input as OpenChamber\'s: the chips over the input; its footer the pape
 	await page.keyboard.press('Escape');
 	await chooseAgent(page, 'pi');
 	await expect(modelButton(page)).toHaveAttribute('title', /（pi 运行）$/u);
-	await expect(bar.locator('.ai-agent-label')).toHaveText('pi');
+	await expect(below.locator('.ai-agent-label')).toHaveText('pi');
 });
 
 test('an agent whose adapter is missing says so where the answer would be', async ({ page }) => {
@@ -891,7 +888,7 @@ test('a command that ran and exited other than 0 (grep finding nothing) is said 
 	await tell(page, '找一下');
 	await expect(pane(page).locator('.ai-message').last()).toHaveText('没找到。');
 	// Its capsule counts the steps and only the one that failed.
-	await expect(pane(page).locator('.activity-capsule-summary')).toHaveText('2 步 · 1 次失败');
+	await expect(pane(page).locator('.activity-capsule-summary')).toHaveText('1 次失败');
 	// Done, folded to its capsule; opened from it.
 	await pane(page).locator('.activity-capsule-label').click();
 	// The two commands one row (codeg's): 运行了 2 条命令, 1 条失败; opened, each.
@@ -968,7 +965,7 @@ test('a long turn: all its steps on its timeline, searches one after another one
 	await openAi(page);
 	await tell(page, '查很多');
 	await expect(pane(page).locator('.ai-message').last()).toHaveText('查完了。');
-	await expect(pane(page).locator('.activity-capsule-summary')).toHaveText('22 步');
+	await expect(pane(page).locator('.activity-capsule-label')).toContainText('22');
 	// Done, folded to its capsule; opened from it.
 	await pane(page).locator('.activity-capsule-label').click();
 	const body = pane(page).locator('.activity-timeline');
@@ -1007,7 +1004,7 @@ test('a conversation of before turns were kept, opened again: each turn’s step
 	const reply = pane(page).locator('.activity-reply').first();
 	const label = reply.locator('.activity-capsule-label');
 	await expect(label).toHaveAttribute('aria-expanded', 'false');
-	await expect(reply.locator('.activity-capsule-summary')).toHaveText('41 步');
+	await expect(reply.locator('.activity-capsule-label')).toContainText('编辑了 1 个文件');
 	await expect(reply.locator('.activity-capsule-time')).toHaveCount(0);
 	await label.click();
 	// Its 40 steps and the edit of the first turn.

@@ -365,8 +365,9 @@ function Message({ item, last, latest, asides, turn, previousHit, worked, begun,
 		// Its row shown always under the latest answer only; under those before, as the pointer is on it (or focus in it),
 		// or while something of it is open.
 		<div className={`ai-answer${latest ? ' is-latest' : ''}${rail ? ' is-note' : ''}${held > 0 || filesOpen ? ' is-held' : ''}`} data-item={item.id}>
-			{speaker && (!rail || item.speaker) && (
-				<div className={item.speaker ? 'ai-answer-by ai-group-speaker' : 'ai-answer-by'} data-turn-agent={speaker.id === turn?.agent?.id || undefined}>
+			{/* Named only where several speak (群聊): else who answers is under the input, and in the row's details. */}
+			{speaker && item.speaker && (
+				<div className="ai-answer-by ai-group-speaker" data-turn-agent={speaker.id === turn?.agent?.id || undefined}>
 					<AgentLogo id={speaker.id} name={speaker.name} />
 					<span>{speaker.name}</span>
 				</div>

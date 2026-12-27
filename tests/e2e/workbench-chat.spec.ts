@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
+import { composerAdd, openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
 
 const pane = (page: Page) => page.locator('#side-ai');
 const editor = (page: Page) => pane(page).locator('.ai-input .ProseMirror');
@@ -15,11 +15,11 @@ async function capture(page: Page, name: string, target: Locator) {
 
 async function checkFooter(page: Page) {
 	const bar = pane(page).locator('.ai-composer-bar');
-	for (const selector of ['.ai-attach', '.ai-add-mention', '.ai-agent', '.ai-model', '.ai-effort', '.ai-mode', '.ai-send']) {
-		await expect(bar.locator(selector)).toBeVisible();
-	}
+	for (const selector of ['.ai-add', '.ai-send']) await expect(bar.locator(selector)).toBeVisible();
+	const below = pane(page).locator('.ai-composer-below');
+	for (const selector of ['.ai-agent', '.ai-mode', '.ai-model', '.ai-effort']) await expect(below.locator(selector)).toBeVisible();
 	// Cover the two send actions when a turn is running, and plugin actions when present.
-	const clipped = await bar.evaluate((node) => {
+	const clipped = async (row: Locator) => row.evaluate((node) => {
 		const box = node.getBoundingClientRect();
 		const buttons = [...node.querySelectorAll('button')].filter((button) => button.offsetWidth > 0);
 		return buttons.filter((button) => {
@@ -27,7 +27,8 @@ async function checkFooter(page: Page) {
 			return rect.left < box.left || rect.right > box.right || rect.bottom > box.bottom;
 		}).map((button) => button.className);
 	});
-	expect(clipped).toEqual([]);
+	expect(await clipped(bar)).toEqual([]);
+	expect(await clipped(below)).toEqual([]);
 }
 
 test.beforeEach(() => resetFixture());
@@ -41,7 +42,7 @@ test('narrow composer keeps page context distinct from files, inserts @ at the c
 	await capture(page, 'side', side);
 
 	await editor(page).fill('读一下');
-	await side.getByRole('button', { name: '提及页面或对话' }).click();
+	await composerAdd(side, '提及页面或对话');
 	await expect(editor(page)).toHaveText('读一下 @');
 	await expect(side.getByRole('listbox', { name: '最近' })).toBeVisible();
 	await editor(page).press('Enter');
@@ -65,7 +66,7 @@ test('narrow composer keeps page context distinct from files, inserts @ at the c
 	await editor(page).fill('继续追问');
 	await expect(side.locator('.ai-stop-small')).toBeVisible();
 	await checkFooter(page);
-	const attach = (await side.locator('.ai-attach').boundingBox())!;
+	const attach = (await side.locator('.ai-add').boundingBox())!;
 	const send = (await side.locator('.ai-send').boundingBox())!;
 	expect(Math.abs(attach.y + attach.height / 2 - send.y - send.height / 2)).toBeLessThan(1);
 	await capture(page, 'running', side);
@@ -79,8 +80,11 @@ test('full page has one header, a shared permissions selection, tool history and
 	await workspaceMenu(page, 'sidebar-chats');
 	const chat = pane(page);
 	const header = page.locator('#chat-bar-title');
-	await expect(header.locator('.ai-title')).toHaveCount(0);
-	await expect(header.locator('.ai-session-agent')).toHaveText('Claude');
+	// The conversation by its title; which AI is under the input, not said again over it.
+	await expect(header.locator('.ai-title')).toHaveText('新对话');
+	await expect(header.locator('.ai-session-agent')).toHaveCount(0);
+	await expect(chat.locator('.ai-composer-below .ai-agent')).toContainText('Claude');
+	await expect(header.getByRole('button', { name: '更多' })).toBeVisible();
 	await expect(header.locator('.ai-session-status')).toHaveText('空闲');
 	await expect(chat.locator('.ai-toolbar')).toHaveCount(0);
 	await expect(chat.locator('.ai-welcome-idea').first()).toBeVisible();
@@ -114,11 +118,14 @@ test('full page has one header, a shared permissions selection, tool history and
 	await expect(chat.locator('.ai-dock .ai-permission')).toBeVisible();
 	await capture(page, 'awaiting', page.locator('body'));
 	await chat.locator('.ai-dock .ai-permission').getByRole('button', { name: '允许', exact: true }).click();
-	await expect(chat.locator('.ai-answer.is-latest .ai-answer-by')).toHaveText('Claude');
+	await expect(chat.locator('.ai-answer.is-latest')).toContainText('运行完了');
+	await expect(chat.locator('.ai-answer-by')).toHaveCount(0);
+	await expect(header.locator('.ai-title')).toHaveText('问：跑一下');
 	await expect(header.locator('.ai-session-status')).toHaveText('已完成');
 	await expect.poll(inboxCount).toBe(alreadyWaiting);
 	await expect(chat.locator('.ai-user .ai-bubble').last()).toHaveText('跑一下');
 	const steps = chat.locator('.activity-capsule-label');
+	await expect(steps).toHaveText('编辑了 1 个文件，运行了 1 条命令');
 	await expect(steps).toHaveAttribute('aria-expanded', 'false');
 	await steps.click();
 	await expect(chat.locator('.activity-timeline')).toBeVisible();
@@ -138,7 +145,7 @@ test('整页问答在矮窗口中预览长引用时固定操作栏', async ({ pa
 	await workspaceMenu(page, 'sidebar-chats');
 	const chat = pane(page);
 	await expect(chat.locator('.ai-mode')).toBeVisible();
-	await chat.getByRole('button', { name: '引用内容', exact: true }).click();
+	await composerAdd(chat, '引用内容');
 	const pop = page.locator('.ai-excerpt-list');
 	await pop.getByRole('button', { name: /当前页 · retainnote-fixture/u }).click();
 	const attach = pop.getByRole('button', { name: '仅附在下一条提问' });

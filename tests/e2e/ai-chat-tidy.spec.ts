@@ -134,7 +134,7 @@ async function walk(page: Page, where: Where, prefix: string): Promise<void> {
 	await row.hover();
 	await expect(row.locator('[data-ui-id="ai.answer.writeNote"]')).toBeInViewport();
 	expect(await row.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
-	const refs = view.locator('.ai-reference-toggle', { hasText: '引用内容' });
+	const refs = view.locator('.ai-composer-below');
 	await expect(refs).toBeInViewport();
 	expect(await refs.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
 	// Those before: on hover only.

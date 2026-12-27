@@ -41,7 +41,7 @@
 ### 顶栏
 - 对话标题旁能看到空闲、运行、等你批准或回答、失败、完成等状态。主动停止显示「已停止」。工作区左上角有待处理请求时显示带数量的收件箱，先列批准请求，再列提问，同类按最近活动时间从早到晚排。点击打开原会话，在原卡片核对和回答。
 - **代码和测试** `src/retainnote/ai/panel/AiToolbar.tsx`、`src/retainnote/shell/Sidebar.tsx`、`tests/chat-status.test.ts`、`tests/e2e/workbench-chat.spec.ts`。
-- 整页问答的顶栏显示当前 AI、服务和运行状态。鼠标停留可查看对话名。侧栏和独立窗口保留标题，群聊显示轮次与当前发言者。右侧可看上下文用量、打开历史、新建对话或在「更多」里整理笔记和调整设置。整页时「显示方式」在「更多」里。
+- 整页问答的顶栏左边是对话名，紧跟着「···」（对话记录、整理笔记、显示方式、设置）。正在做、等你、失败时名字后面写状态，空闲和做完不写。右边是新对话、分屏、笔记和终端。哪个 AI 在答看输入框下面那一行。侧栏和独立窗口的顶栏写对话名、AI 和状态，群聊显示轮次与当前发言者。
 - **代码**：`src/retainnote/ai/panel/AiPanel.tsx`（`Toolbar`、`Title`、`Actions`、`Usage`）、`src/retainnote/ai/panel/composer.css`（照 OpenChamber 的 `layout/Header.tsx`、`HeaderContextUsage.tsx`）
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/chat-page.spec.ts`
 
@@ -72,8 +72,9 @@
 ## 输入框
 
 ### 输入框和快捷操作
-- 输入框上方区分当前笔记、选中内容、对话目标和排队消息。写消息时可在光标处插入 @ 引用，附上文件、图片或其他对话。发送前可在下方选 AI、模型、思考强度和操作权限。权限选择与模型菜单共用设置。面板变窄时会缩短标签，保留发送、插话或排队、停止等操作。
-- **代码**：`src/retainnote/ai/panel/Composer.tsx`（`Composer`：外卡 `.ai-composer-box` 里的 `.ai-composer-outer-top`、外层的状态/目标/排队行 `StatusStrip`、`GoalLine`、`QueueStrip`，内框 `.ai-composer-inner` 里的 `.ai-composer-top`、`PromptInput`、`.ai-composer-bar`、`SendButtons`）、`ModelMenu.tsx`（`ModelMenu`、`EffortMenu`）、`AskAlso.tsx`（`AgentMenu`）、`src/retainnote/ai/panel/composer.css`（`.oc-action-disc`、`.oc-composer-row`，窄的时候靠 `@container ai-composer-bar`）
+- 输入框里只有「＋」和发送。「＋」的菜单：附上文件或图片、提及页面或对话（@）、引用内容、固定参考页、插入分子、暂存草稿；加上的变成输入框上方的标签。输入框上方还区分当前笔记、选中内容、对话目标和排队消息。
+- 框下面安静的一行：左边选 AI 和操作权限，右边选模型、思考强度，还有上下文用量。权限选择与模型菜单共用设置。面板变窄时这一行只留图标和模型名。
+- **代码**：`src/retainnote/ai/panel/Composer.tsx`（`Composer`：外卡 `.ai-composer-box` 里的 `.ai-composer-outer-top`、外层的状态/目标/排队行 `StatusStrip`、`GoalLine`、`QueueStrip`，内框 `.ai-composer-inner` 里的 `.ai-composer-top`、`PromptInput`、`.ai-composer-bar`、`SendButtons`，框下的 `.ai-composer-below`）、`ComposerAdd.tsx`（「＋」）、`ModelMenu.tsx`（`ModelMenu`、`EffortMenu`）、`AskAlso.tsx`（`AgentMenu`）、`src/retainnote/ai/panel/composer.css`（`.oc-action-disc`、`.oc-composer-row`，窄的时候靠 `@container ai-composer-below`）
 - 测试见 `tests/e2e/workbench-chat.spec.ts`、`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-oc-composer.spec.ts`。
 
 ### 冬天的雪和霜（在输入框上，12 月；可以换装）
@@ -107,10 +108,10 @@
 - **测试**：`tests/e2e/chat-list-status.spec.ts`
 
 ### 仅本次引用正文、选区和数据库
-- 在 AI 输入框上方点「引用内容」，当前页排在最前，也能按标题或页面标识查找别的笔记。在正文中选好文字后，选「仅引用选区」可以只带选中的部分。阅读预览会排出标题、任务和引文，数据库快照会显示成表格。点「查看发送原文」可以核对来源和实际内容。点「仅附在下一条提问」后，仍可从引用标签打开预览。读取当前页前会先保存编辑，读取失败时可返回重选。
+- 点输入框的「＋ › 引用内容」，当前页排在最前，也能按标题或页面标识查找别的笔记。在正文中选好文字后，选「仅引用选区」可以只带选中的部分。阅读预览会排出标题、任务和引文，数据库快照会显示成表格。点「查看发送原文」可以核对来源和实际内容。点「仅附在下一条提问」后，仍可从引用标签打开预览。读取当前页前会先保存编辑，读取失败时可返回重选。
 - 正文不含页面头部的属性。摘录注明来源标题、页面标识，选区有行号时也显示范围。正文和选区各取前 6000 个字符，超出会提示截断。直接打开 AI 或切页不会自动摘录正文。
 - 在数据库工具栏点星光按钮「用当前视图问 AI」，把当前视图按筛选、搜索和排序后的数据放到输入框。表格有勾选时只取仍在视图里的勾选行，没有符合条件的行就提示。快照带视图名和行数，最多 30 行，除标题外最多 12 个可见字段，每格最多 180 个字符，表格约 1 万字符。超出会提示截断。隐藏列和记录页面的正文都不随表发送。
-- 点输入框里的引用标签可以核对原文，点 × 移除。摘录不改问题草稿，切换笔记后仍保留当时的内容。斜杠命令和待答卡片不带这些摘录。发送失败可以带着原文重试，发出后在那条消息中可展开查看。需要每次都提醒 AI 参考某些文件时，用「固定参考页」。
+- 点输入框里的引用标签可以核对原文，点 × 移除。摘录不改问题草稿，切换笔记后仍保留当时的内容。斜杠命令和待答卡片不带这些摘录。发送失败可以带着原文重试，发出后在那条消息中可展开查看。需要每次都提醒 AI 参考某些文件时，用「＋ › 固定参考页」。
 - 代码见 `ai/panel/ContextPicker.tsx`、`ai/panel/context-snapshot.ts`、`editor/database/database-snapshot.ts`、`wiring/databases.ts`。测试见 `tests/context-snapshot.test.ts`、`tests/ai-panel-state.test.ts`、`tests/e2e/note-context.spec.ts`。
 
 ### 当前页面和选中内容的标签
@@ -131,13 +132,13 @@
 - **测试**：`tests/e2e/ai-panel.spec.ts`
 
 ### 粘贴图片
-- **怎么用**：在输入框里粘贴截图或图片，或者点回形针选图片。可以直接发送图片，也可以配上说明。输入框第一行显示缩略图，点 × 去掉。工作区菜单中的「助手」也支持这样发图。
+- **怎么用**：在输入框里粘贴截图或图片，或者点「＋ › 附上文件或图片」。可以直接发送图片，也可以配上说明。输入框第一行显示缩略图，点 × 去掉。工作区菜单中的「助手」也支持这样发图。
 - **代码**：`src/retainnote/ai/panel/Composer.tsx`（`pasted`、图片标签）
 - **测试**：`tests/e2e/ai-panel.spec.ts`
 
 ### 粘贴或拖进文件
-- **怎么用**：把任何文件粘贴或拖进输入框，或者点第一行的回形针选文件，它变成一个带回形针的标签；发出去时文件存进这个对话的文件夹，AI 被告知在哪里，自己去读。
-- **代码**：`src/retainnote/ai/panel/Composer.tsx`（`filesIn`、`addFiles`、回形针 `.ai-attach`）、`src/retainnote/api/conversations.ts`（`keepConversationFile`）
+- **怎么用**：把任何文件粘贴或拖进输入框，或者点「＋ › 附上文件或图片」，它变成一个带回形针的标签；发出去时文件存进这个对话的文件夹，AI 被告知在哪里，自己去读。
+- **代码**：`src/retainnote/ai/panel/Composer.tsx`（`filesIn`、`addFiles`）、`ComposerAdd.tsx`、`src/retainnote/api/conversations.ts`（`keepConversationFile`）
 - **测试**：`tests/e2e/ai-panel.spec.ts`
 
 ### 长粘贴变成标签，能看能改
@@ -146,7 +147,7 @@
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/input-experience.spec.ts`
 
 ### 插入分子
-- **怎么用**：输入框第一行的六边形按钮，选「插入分子」里的一种（比如 SMILES），分子像文章里一样画在输入框里，发出去是它的代码块。
+- **怎么用**：「＋ › 插入分子」里选一种（比如 SMILES），分子像文章里一样画在输入框里，发出去是它的代码块。
 - **代码**：`src/retainnote/ai/panel/Composer.tsx`（`insertables`）、`prompt-editor.ts`
 - **测试**：`tests/e2e/input-experience.spec.ts`
 
@@ -167,7 +168,7 @@
 - **测试**：`tests/e2e/ai-panel.spec.ts`
 
 ### 每个对话自己的草稿
-- **暂存多条**　点「暂存草稿」可保存、取回、删除和撤销删除。取回时会先把当前输入存好。每个会话在本机最多留 20 条纯文字，每条最多 2 万字符。带附件、引用或存储失败时保留输入。暂存内容不会自动发送。见 `DraftStash.tsx`、`draft-stash.ts`。
+- **暂存多条**　点「＋ › 暂存草稿」可保存、取回、删除和撤销删除。取回时会先把当前输入存好。每个会话在本机最多留 20 条纯文字，每条最多 2 万字符。带附件、引用或存储失败时保留输入。暂存内容不会自动发送。见 `DraftStash.tsx`、`draft-stash.ts`。
 - **怎么用**：写了一半去看别的对话，回来还在；刷新后文字也还在。左边列表里有没发的话的对话标着「草稿」。
 - **跟人走**：没发的字（只是文字；图片、文件、引用只留在这台设备这一次）也存在服务器上（笔记文件夹的 `chats/drafts.json`），换一台设备打开这个对话就在。停手约 1 秒、离开这个对话、关页面时送上去；发出去或清空马上送。别处改了：这台的输入框没在打字（没有焦点，或里面还是空的），而且这台从上次和服务器一致以来没改过，就跟着换；正在这台上打的字从不被盖掉，松开焦点后再对一遍。一处发出去，别处没改过的跟着清空。服务器最多留 100 个对话、每个 2 万字、30 天没动的丢掉。
 - **代码**：`src/retainnote/ai/panel/panel-drafts.ts`、`src/retainnote/common/chat-drafts.ts`；服务器 `src/retainnote/server/author-prefs.mjs`、`routes/prefs.mjs`（`GET /api/retainnote/prefs/drafts`、`PUT /api/retainnote/prefs/drafts/:id`，事件 `chat-draft`）
@@ -179,8 +180,8 @@
 - **测试**：`tests/e2e/chat-list-status.spec.ts`
 
 ### 用了多少上下文
-- **怎么用**：面板顶栏右边一个小圆圈和百分比（照 OpenChamber 顶栏的上下文用量；顶栏太窄时只有圆圈），鼠标停上去看用了多少、这次对话花了多少钱；过六成圆圈变黄，快满时变红，点一下用 `/compact` 压缩（AI 有这个命令时）。整页「AI 问答」时它在窗口那一行的按钮里。
-- **代码**：`src/retainnote/ai/panel/AiPanel.tsx`（`Usage`，插槽里的 `ai.header.usage`）
+- **怎么用**：输入框下面那一行最右边一个小圆圈和百分比（面板太窄时只有圆圈），鼠标停上去看用了多少、这次对话花了多少钱；过六成圆圈变黄，快满时变红，点一下用 `/compact` 压缩（AI 有这个命令时）。AI 报告过用量才有。
+- **代码**：`src/retainnote/ai/panel/ContextUsage.tsx`
 - **测试**：`tests/e2e/ai-panel.spec.ts`
 
 ## 发送、停下、排队
@@ -220,7 +221,7 @@
 ## 模型、思考强度、权限
 
 ### 选 AI
-- **怎么用**：输入框第三行最左边是现在用的 AI（logo 和名字，窄面板只有 logo），点开选别的 AI（Claude Code、Codex、pi……），接着这个对话说；AI 在做事时不能换（菜单照样能开，能勾「也问」）。原来在模型菜单底部的「程序」挪到了这里。同一个菜单里每个别的 AI 右边能勾「也问」，见「同时问几个 AI」。
+- **怎么用**：输入框下面那一行最左边是现在用的 AI（logo 和名字，窄面板只有 logo），点开选别的 AI（Claude Code、Codex、pi……），接着这个对话说；AI 在做事时不能换（菜单照样能开，能勾「也问」）。原来在模型菜单底部的「程序」挪到了这里。同一个菜单里每个别的 AI 右边能勾「也问」，见「同时问几个 AI」。
 - **代码**：`src/retainnote/ai/panel/AskAlso.tsx`（`AgentMenu`）、`panel-state.ts`（`chooseAgent`）
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-ask-several.spec.ts`
 
@@ -241,7 +242,7 @@
 - **测试**：`tests/e2e/ai-panel.spec.ts`
 
 ### 什么要问你
-- **怎么用**：模型菜单里的「权限」一栏选 AI 做事前要不要问你：每步都问、自动改文件（命令要问）、自动（只问危险的）、全部允许、只做计划；Codex 是只读到完全访问四档。
+- **怎么用**：输入框下面那一行（或模型菜单里的「权限」一栏）选 AI 做事前要不要问你：每步都问、自动改文件（命令要问）、自动（只问危险的）、全部允许、只做计划；Codex 是只读到完全访问四档。
 - **代码**：`src/retainnote/ai/panel/ModelMenu.tsx`
 - **测试**：`tests/e2e/ai-panel.spec.ts`
 
@@ -271,14 +272,14 @@
 - **代码**：`src/retainnote/ai/panel/activity/rows.tsx`（`ThoughtRow`，照 codeg 的 thought-row）、`activity/model.ts`（`thoughtTitle`、`thoughtShown`）、`ThinkingWindow.tsx`（照 Open Vetta 的 LiveThinkingView）；样子照 OpenChamber 的 `message/parts/ReasoningPart.tsx`；想了多久由服务器记在思考上（`packages/agents/transcript.mjs` 的 `thoughtEnds`）
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-thinking-steady.spec.ts`；`tests/ai-activity.test.ts`
 
-### 每一轮的执行过程（照 codeg）
-- **怎么用**：AI 一轮里干的活收成一行（照 OpenChamber 的 turn fold，2026-12-08；以前是 codeg 的圆角胶囊）：一叠图层的图标（鼠标移上去换成 ›，展开时是 ⌄），「执行过程 12 步 · 1 次失败 · 1 分钟 4 秒」（「执行过程」深一点，其余灰；失败的红字，点它展开到第一个失败的步骤；后来重做成功的写灰色「N 次失败，已恢复」；有中断的写「N 次中断」；你拒绝的步骤不算失败，灰字「已拒绝」）；还在做时写「进行中 N 步」（光扫过）。这一行数的是整轮：中间插了话，插话后面的步骤也算；用时是它一共做了多久，重启、「继续」前做的也算（`TurnRecord.worked`），停着的那段不算。展开后下面是一步一行（见「每一步一行」），还在做时最后一行是 OpenChamber 的转圈（loader），做完换成「⌃ 收起 12 步 · 1 分钟 4 秒」。中间插了话时步骤断成几段，插话上面那段已经过去了：里面不写「正在」、末尾不转圈，转圈只在正在写的最后一段末尾。你看着它做的那一轮做的时候开着，做完就收成一行、只露出回答（作者：思考完就该折叠；codeg 是等你再说一句才收）；你点开的几轮，再说一句话时又都收起；重新打开的对话各轮都收着；点这一行再展开。步骤后面没有回答的一轮（停在一步上）不能收。2026-11-25 以前的对话也一样，只是不写用时。收起时这一行后面带它看过的小图。还没有步骤时，对话最后是 OpenChamber 的状态胶囊「（AI 的 logo）正在做 · 12秒」。展开着往下滚时，这一行钉在对话顶上，随时能点它收起；钉住时它所在那一横条（对话整个宽度，从顶上到它下面一点、再淡出）是实心的底，滚过去的步骤不从它上下左右透出来，点这一条不会收起；没钉住时周围什么都不盖。
-- **代码**：`src/retainnote/ai/panel/activity/ActivityTimeline.tsx`（`ReplyView`；`useStuck` 看这一行是不是钉住了，`.activity-capsule-bar`）、`activity/activity-header.tsx`（照 OpenChamber 的 `engine/native/rows/turnFold.ts`、`foldLine.ts`）、`activity/timeline-foot.tsx`、`turn-layout.ts`、`Transcript.tsx`（做完就收起，说话时收起以前打开的）、`TurnChrome.tsx`（`RunningClock`：照 OpenChamber 的 `StatusRow.tsx`、`WorkingPlaceholder.tsx`）
+### 每一轮的执行过程
+- **怎么用**：AI 一轮里干的活收成一行灰字，没有图标，后面跟着 ›（展开时是 ⌄），说做了什么而不是走了几步：「编辑了 1 个文件，运行了 2 条命令 · 1 次失败 · 1 分钟 4 秒」（2026-12-27 起，照 Claude 桌面版；最多说三类，还有别的加「等」；没用工具的写「执行过程」；失败的红字，点它展开到第一个失败的步骤；后来重做成功的写灰色「N 次失败，已恢复」；有中断的写「N 次中断」；你拒绝的步骤不算失败，灰字「已拒绝」）；还在做时写「进行中 N 步」（光扫过）。这一行数的是整轮：中间插了话，插话后面的步骤也算；用时是它一共做了多久，重启、「继续」前做的也算（`TurnRecord.worked`），停着的那段不算。展开后下面是一步一行（见「每一步一行」），还在做时最后一行是 OpenChamber 的转圈（loader），做完后八行以上的末尾有「⌃ 收起 12 步 · 1 分钟 4 秒」，短的点顶上那一行收起。中间插了话时步骤断成几段，插话上面那段已经过去了：里面不写「正在」、末尾不转圈，转圈只在正在写的最后一段末尾。你看着它做的那一轮做的时候开着，做完就收成一行、只露出回答（作者：思考完就该折叠；codeg 是等你再说一句才收）；你点开的几轮，再说一句话时又都收起；重新打开的对话各轮都收着；点这一行再展开。步骤后面没有回答的一轮（停在一步上）不能收。2026-11-25 以前的对话也一样，只是不写用时。收起时这一行后面带它看过的小图。还没有步骤时，对话最后是 OpenChamber 的状态胶囊「（AI 的 logo）正在做 · 12秒」。展开着往下滚时，这一行钉在对话顶上，随时能点它收起；钉住时它所在那一横条（对话整个宽度，从顶上到它下面一点、再淡出）是实心的底，滚过去的步骤不从它上下左右透出来，点这一条不会收起；没钉住时周围什么都不盖。
+- **代码**：`src/retainnote/ai/panel/activity/ActivityTimeline.tsx`（`ReplyView`；`useStuck` 看这一行是不是钉住了，`.activity-capsule-bar`）、`activity/work-words.ts`（做了什么）、`activity/activity-header.tsx`（照 OpenChamber 的 `engine/native/rows/turnFold.ts`、`foldLine.ts`）、`activity/timeline-foot.tsx`、`turn-layout.ts`、`Transcript.tsx`（做完就收起，说话时收起以前打开的）、`TurnChrome.tsx`（`RunningClock`：照 OpenChamber 的 `StatusRow.tsx`、`WorkingPlaceholder.tsx`）
 - **测试**：`tests/e2e/ai-panel-turns.spec.ts`、`tests/e2e/ai-thought-folds.spec.ts`、`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-subagents.spec.ts`、`tests/e2e/ai-capsule-sticky.spec.ts`、`tests/e2e/ai-turn-display.spec.ts`（插话、重启后接着做、说两遍的思考、还在跑的命令；WebKit：`ai-turn-display-webkit.spec.ts`）；`tests/ai-turns.test.ts`、`tests/ai-activity.test.ts`
 
 ### 谁答的、用了多少
 - **缓存提醒**　同一 AI 和模型连续两轮都成功且报告了缓存读数，输入都达到 2 万 token，才检查命中率。上轮至少 50%，本轮下降至少 25 个百分点、按本轮输入折算少命中至少 1 万 token，且实际缓存读取变少时，用量旁显示下降标记。点开可看前后百分比。见 `turn-words.ts`、`TurnChrome.tsx`。
-- **怎么用**：一轮最后一个回答下面那一行的最前面（照 OpenChamber 回答下面的 facts：先说谁答的，再是按钮）写着 AI 的 logo、哪个 AI、哪个模型、用了多久、用了多少（「Codex · gpt-6.2-sol · 30分41秒 · 11.6M」）；「11.6M」点开是这一轮的 token、缓存命中、花费。这一行放不下时它先让：截短成「…」，全部写在鼠标停上去的提示里，不换行。
+- **怎么用**：回答上面不再署名（群聊除外）。一轮最后一个回答下面那一行（照 OpenChamber 回答下面的 facts：先说谁答的，再是按钮）写着 AI 的 logo、哪个 AI、哪个模型、用了多久、用了多少（「Codex · gpt-6.2-sol · 30分41秒 · 11.6M」）；「11.6M」点开是这一轮的 token、缓存命中、花费。这一行放不下时它先让：截短成「…」，全部写在鼠标停上去的提示里，不换行。
 - **代码**：`src/retainnote/ai/panel/TurnChrome.tsx`（`AnswerDetails`、`UsagePill`）
 - **测试**：`tests/e2e/ai-panel-turns.spec.ts`、`tests/e2e/ai-chat-tidy.spec.ts`
 
@@ -401,7 +402,7 @@
 ## AI 问你的
 
 ### 要不要允许
-- **怎么用**：AI 要做需要你同意的事时，输入框正上方出一张半透明的卡片（照 OpenChamber 的权限卡：顶上一行「需要权限」、右边是哪一步，点这一行能收起成一行、再点展开；几张同时等时写「1/2」），写着要运行的命令（改文件的先显示改动），下面左边「拒绝」、右边「总是允许」「允许」；对话的时间线上那一步圆环变黄、写「等你处理」，下面留一行「在输入框上方等你回答」。回答过后那一步右边写「已批准一次」「总是允许」或「已拒绝」。焦点在卡片上时，回车允许、Esc 拒绝；在输入框里打字按 Enter 不会越过它发出去，见「卡片在等时打字」。
+- **怎么用**：AI 要做需要你同意的事时，输入框正上方出一张半透明的卡片（照 OpenChamber 的权限卡：顶上一行「要允许它这么做吗？」，点这一行能收起成一行、再点展开；几张同时等时写「1/2」），写着要运行的命令（改文件的先显示改动），下面左边「拒绝」、右边「总是允许」「允许」；对话的时间线上那一步圆环变黄、写「等你处理」，不再另写一行。回答过后那一步右边写「已批准一次」「总是允许」或「已拒绝」。焦点在卡片上时，回车允许、Esc 拒绝；在输入框里打字按 Enter 不会越过它发出去，见「卡片在等时打字」。
 - **代码**：`src/retainnote/ai/panel/AskingItems.tsx`、`Docks.tsx`、`question-keys.ts`
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-panel-docks.spec.ts`、`tests/e2e/ai-panel-details.spec.ts`
 

@@ -366,3 +366,9 @@ export const LINE_END = onMac ? 'Meta+ArrowRight' : 'End';
 export const TEXT_START = onMac ? 'Meta+ArrowUp' : 'Control+Home';
 /** The keys that, with a digit, turn a block into a kind (blocks/block-actions.ts turnKey). */
 export const TURN_KEYS = onMac ? 'Meta+Alt+Digit' : 'Control+Shift+Digit';
+
+/** ＋ at the AI input's left: `name` picked in its menu (附上文件或图片, 提及页面或对话, 引用内容, 固定参考页, 插入分子, 暂存草稿). */
+export async function composerAdd(chat: Locator, name: string): Promise<void> {
+	await chat.getByRole('button', { name: '添加', exact: true }).click();
+	await chat.page().locator('[data-slot="ai.composer.add"]').getByRole('menuitem', { name }).click();
+}

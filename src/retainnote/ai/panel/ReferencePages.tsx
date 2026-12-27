@@ -1,29 +1,28 @@
 import { Pin, X } from '@blog/icons/index.ts';
 import { useState } from 'react';
 import { t } from '@blog/i18n/index.mjs';
-import { Popover, PopoverContent, PopoverTrigger } from '../../ui/popover';
+import { Popover, PopoverAnchor, PopoverContent } from '../../ui/popover';
+import type { OpenedFromAdd } from './ComposerAdd';
 import type { PageInfo } from './panel-state';
 
-export function ReferencePages({ id, pages, slugs, toggle }: {
+type Props = {
 	id: string;
 	pages: PageInfo[];
 	slugs: string[];
 	toggle(id: string, slug: string): void;
-}) {
+};
+
+/** The pages every question of the conversation carries, chosen (from ＋). */
+export function ReferencePages({ id, pages, slugs, toggle, open, setOpen, anchor }: Props & OpenedFromAdd) {
 	const [query, setQuery] = useState('');
-	const [open, setOpen] = useState(false);
 	const needle = query.trim().toLocaleLowerCase();
 	const rows = open ? pages.filter(p => slugs.includes(p.slug) || (p.title + ' ' + p.slug).toLocaleLowerCase().includes(needle)) : [];
 	const visible = [...rows.filter(p => slugs.includes(p.slug)), ...rows.filter(p => !slugs.includes(p.slug)).slice(0, 40)];
 	const label = t('固定参考页');
-	return <>
+	return (
 		<Popover open={open} onOpenChange={value => { setOpen(value); setQuery(''); }}>
-			<PopoverTrigger asChild>
-				<button type="button" className="ai-chip ai-reference-toggle" aria-label={label} title={t('每次提问都引用这些页面，仅对当前对话生效')}>
-					<Pin aria-hidden /><span>{label}</span>
-				</button>
-			</PopoverTrigger>
-			<PopoverContent side="top" align="start" className="ai-reference-list" collisionPadding={12} aria-label={label}>
+			<PopoverAnchor virtualRef={anchor as React.RefObject<HTMLButtonElement>} />
+			<PopoverContent side="top" align="start" className="ai-reference-list" collisionPadding={12} aria-label={label} onCloseAutoFocus={() => anchor.current?.focus()}>
 				<input type="search" aria-label={t('搜索参考页')} placeholder={t('搜索参考页')} value={query} onChange={e => setQuery(e.target.value)} />
 				<div>
 					{visible.map(p => {
@@ -38,6 +37,12 @@ export function ReferencePages({ id, pages, slugs, toggle }: {
 				<small>{t('最多 5 页。每次提问都会附上文件路径，AI 可按需读取。斜杠命令除外。')}</small>
 			</PopoverContent>
 		</Popover>
+	);
+}
+
+/** Those pinned, each a chip over the input. */
+export function ReferenceChips({ id, pages, slugs, toggle }: Props) {
+	return <>
 		{slugs.map(slug => {
 			const page = pages.find(p => p.slug === slug);
 			const title = page?.title ?? t('已失效 · {slug}', { slug });

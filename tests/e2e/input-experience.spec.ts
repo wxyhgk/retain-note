@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { blockSheet, closeSheet, openRetainNote, resetFixture, sheetTab } from './retainnote.ts';
+import { composerAdd, blockSheet, closeSheet, openRetainNote, resetFixture, sheetTab } from './retainnote.ts';
 
 // Typing in the RetainNote: the article's editor and the AI panel's input, as one types in Notion or Google Docs.
 
@@ -95,9 +95,7 @@ test('a molecule in what is said to the AI: 插入 › SMILES, drawn as in an ar
 	await page.keyboard.type('这个分子是什么：');
 	// The chemistry plugin's blocks, once it has started (the input made again with them, as it is not typed in).
 	await page.locator('#crepe-editor .ProseMirror').click();
-	const insert = pane.getByRole('button', { name: '插入' });
-	await expect(insert).toBeVisible();
-	await insert.click();
+	await composerAdd(pane, '插入分子');
 	await page.locator('.ai-menu [role="menuitem"]', { hasText: 'SMILES' }).first().click();
 	// Its sheet, as in an article: written in 源码.
 	await sheetTab(page, '源码').click();

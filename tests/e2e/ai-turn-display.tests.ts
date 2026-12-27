@@ -164,7 +164,7 @@ export function turnDisplayTests(): void {
 		await expect(view.locator('.ai-answer').first()).toBeVisible({ timeout: 20_000 });
 		const capsule = capsuleOf(view);
 		// 6 commands (one failed, one cut off by the restart) over both stretches; 17 minutes before the restart, 35 seconds after.
-		await expect(capsule).toContainText('执行过程');
+		await expect(capsule).toContainText('运行了');
 		await expect(capsule).toContainText('6 步');
 		await expect(capsule).toContainText('1 次失败');
 		await expect(capsule).toContainText('1 次中断');
