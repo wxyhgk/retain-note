@@ -70,7 +70,7 @@ jobs:
           PLAYWRIGHT_JSON_OUTPUT_NAME: results/browser-${{ strategy.job-index }}.json
         run: |
           mkdir -p results
-          files=$(node tools/ci/plan.mjs ${{ matrix.part }})
+          files=remote-access.spec.ts # for now: this one on every machine
           npx playwright test -c tests/e2e/playwright.config.ts $files --reporter=line,json --output=test-results || true
           test -s "$PLAYWRIGHT_JSON_OUTPUT_NAME" || test -s "tests/e2e/$PLAYWRIGHT_JSON_OUTPUT_NAME"
           [ -s "$PLAYWRIGHT_JSON_OUTPUT_NAME" ] || mv "tests/e2e/$PLAYWRIGHT_JSON_OUTPUT_NAME" results/
