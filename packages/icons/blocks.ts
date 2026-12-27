@@ -17,6 +17,7 @@ const letterH = [rect(1.75, 4.75, stem, 14.5), rect(12.25 - stem, 4.75, stem, 14
 export const heading1 = drawing('heading-1', block(...letterH, [[21.25 - stem, 4.75], [21.25, 4.75], [21.25, 19.25], [21.25 - stem, 19.25], [21.25 - stem, 8.25], [15.75, 9.75], [15.75, 6.5]]));
 export const heading2 = drawing('heading-2', block(...letterH, strip([[15.25, 6], [21, 6], [21, 12], [16.5, 12], [16.5, 18], [22.25, 18]], WEIGHT.line)));
 export const heading3 = drawing('heading-3', block(...letterH, strip([[15.25, 6], [21, 6], [21, 18], [15.25, 18]], WEIGHT.line), bar(16.5, 12, 3.25, WEIGHT.line)));
+export const heading4 = drawing('heading-4', block(...letterH, strip([[15.5, 4.75], [15.5, 13], [22.75, 13]], WEIGHT.line), rect(20.5 - WEIGHT.line / 2, 4.75, WEIGHT.line, 14.5)));
 export const codeBlock = drawing('square-code', block(body.window, mark.chevron(8, 12, 180, 3.6, WEIGHT.line), mark.chevron(16, 12, 0, 3.6, WEIGHT.line)));
 export const callout = drawing('callout', block(rect(1.75, 4, 20.5, 16), rect(5, 7.25, 3.5, 3.5), bar(11, 9, 8, WEIGHT.mark), bar(5, 15.1, 14, WEIGHT.mark)));
 export const divider = drawing('separator-horizontal', block(rect(4.5, 2, 15, 5.75), bar(1.5, 12, 21, WEIGHT.line), rect(4.5, 16.25, 15, 5.75)));

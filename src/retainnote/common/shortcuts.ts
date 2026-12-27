@@ -139,6 +139,8 @@ export function shortcutGroups(commands: readonly KeyedCommand[] = []): Shortcut
 				{ label: t('表格里：下一格、上一格'), keys: ['Tab', 'Shift-Tab'] },
 				{ label: t('离开表格'), keys: [EDITOR_KEYS.tableExit] },
 				{ label: t('列表里：缩进、取消缩进'), keys: ['Tab', 'Shift-Tab'] },
+				{ label: t('勾选待办；折叠块标题里：展开、收起'), keys: ['Mod-Enter'] },
+				{ label: t('全部折叠块：展开、收起'), keys: ['Mod-Alt-t'] },
 				{ label: t('换行不分段'), keys: ['Shift-Enter'] },
 			],
 		},

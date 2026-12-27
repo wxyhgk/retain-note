@@ -193,7 +193,7 @@ type MenuGroup = { key: string; label: string; items: Array<{ key: string } & Re
 
 /** The menu's order, as Notion's: what is written most first. */
 const ORDER: { key: string; label: () => string; items: string[] }[] = [
-	{ key: 'basic', label: () => t('基本'), items: ['text', 'h1', 'h2', 'h3', 'bullet-list', 'ordered-list', 'task-list', 'toggle', 'page', 'callout', 'quote', 'table', 'divider', 'article-link'] },
+	{ key: 'basic', label: () => t('基本'), items: ['text', 'h1', 'h2', 'h3', 'h4', 'bullet-list', 'ordered-list', 'task-list', 'toggle', 'page', 'callout', 'quote', 'table', 'divider', 'article-link'] },
 	{ key: 'ai', label: () => 'AI', items: ['ai-writing'] },
 	{ key: 'media', label: () => t('媒体'), items: ['image', 'file', 'video', 'bookmark', 'code', 'embed'] },
 	{ key: 'databases', label: () => t('数据库'), items: ['database'] },

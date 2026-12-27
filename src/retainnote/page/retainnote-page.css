@@ -243,6 +243,18 @@ html .milkdown .milkdown-table-block .selectedCell::after { background-color: va
 .crepe-host .milkdown .milkdown-list-item-block > .list-item > .label-wrapper .label { height: 28px; }
 .crepe-host .milkdown .milkdown-list-item-block > .list-item > .label-wrapper .label { padding: 2px 0; }
 .crepe-host .milkdown .milkdown-list-item-block.is-checking > .list-item > .label-wrapper .label.checked::after { top: 8.5px; }
+/* By level, as Notion's: a disc, a ring, a square; 1. a. i. (editor/list-marks.ts); round again from the fourth. */
+.crepe-host .milkdown .ProseMirror .label.bullet svg { display: none; }
+.crepe-host .milkdown .ProseMirror .label.bullet::before { box-sizing: border-box; width: 6px; height: 6px; margin: auto; border: 1.25px solid rgb(var(--gray-dark)); border-radius: 50%; background: rgb(var(--gray-dark)); content: ''; }
+.crepe-host .milkdown .ProseMirror :is(ul, ol) ul .label.bullet::before { border-radius: 50%; background: transparent; }
+.crepe-host .milkdown .ProseMirror :is(ul, ol) :is(ul, ol) ul .label.bullet::before { width: 5px; height: 5px; border-radius: 0; background: rgb(var(--gray-dark)); }
+.crepe-host .milkdown .ProseMirror :is(ul, ol) :is(ul, ol) :is(ul, ol) ul .label.bullet::before { width: 6px; height: 6px; border-radius: 50%; }
+.crepe-host .milkdown .ProseMirror .list-number { white-space: nowrap; }
+.crepe-host .milkdown .ProseMirror :is(ul, ol) ol .list-number > span { display: none; }
+.crepe-host .milkdown .ProseMirror :is(ul, ol) ol .list-number::before { content: attr(data-letter); }
+.crepe-host .milkdown .ProseMirror :is(ul, ol) :is(ul, ol) ol .list-number::before { content: attr(data-roman); }
+.crepe-host .milkdown .ProseMirror :is(ul, ol) :is(ul, ol) :is(ul, ol) ol .list-number > span { display: inline; }
+.crepe-host .milkdown .ProseMirror :is(ul, ol) :is(ul, ol) :is(ul, ol) ol .list-number::before { content: none; }
 /* The box 16px (Crepe's 18). */
 .crepe-host .milkdown .milkdown-list-item-block > .list-item > .label-wrapper .label:is(.checked, .unchecked) svg { transform: scale(0.889); }
 /* What is not text (code, a table, a callout) keeps the same 16px from the lines round it. */

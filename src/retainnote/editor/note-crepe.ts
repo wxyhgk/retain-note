@@ -12,6 +12,7 @@ import { languages as codeMirrorLanguages } from '@codemirror/language-data';
 import { codeIndentByContent } from './code-indent';
 import { CODE_THEME, codeTheme } from './code-theme.ts';
 import { emptyWords } from './empty-words.ts';
+import { numberByLevel } from './list-marks.ts';
 import { codeWrapPlugin, codeWrapToggle } from './code-wrap';
 import 'katex/contrib/mhchem';
 import { blockwiseMarkdown } from './blockwise-markdown';
@@ -210,7 +211,7 @@ export function createNoteCrepe({ root, opening, scroller, images, renderPreview
 					h1: { label: t('标题 1'), icon: icon(icons.heading1) },
 					h2: { label: t('标题 2'), icon: icon(icons.heading2) },
 					h3: { label: t('标题 3'), icon: icon(icons.heading3) },
-					h4: null,
+					h4: { label: t('标题 4'), icon: icon(icons.heading4) },
 					h5: null,
 					h6: null,
 					quote: { label: t('引用'), icon: icon(objects.textQuote) },
@@ -263,6 +264,8 @@ export function createNoteCrepe({ root, opening, scroller, images, renderPreview
 		},
 	});
 	crepe.editor.use(undoPlugins);
+	// A numbered item's number, and what it is written as further in (list-marks.ts).
+	crepe.editor.config(numberByLevel);
 	workspace?.blocks(crepe);
 	// A heading's section folded away, or shown alone (heading-fold.ts): ahead of the margin's box-select, its arrow
 	// being in the margin; and of the keys, for Esc.

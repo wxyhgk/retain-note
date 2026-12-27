@@ -13,6 +13,7 @@ export type BlockTurn =
 	| 'h1'
 	| 'h2'
 	| 'h3'
+	| 'h4'
 	| 'bullet'
 	| 'ordered'
 	| 'task'
@@ -49,6 +50,7 @@ const TURNS: { kind: BlockTurn; label: string }[] = [
 	{ kind: 'h1', label: t('标题 1') },
 	{ kind: 'h2', label: t('标题 2') },
 	{ kind: 'h3', label: t('标题 3') },
+	{ kind: 'h4', label: t('标题 4') },
 	{ kind: 'bullet', label: t('无序列表') },
 	{ kind: 'ordered', label: t('有序列表') },
 	{ kind: 'task', label: t('待办') },
@@ -170,7 +172,7 @@ function nodesFor(paragraphs: ProseNode[], kind: BlockTurn): ProseNode[] {
 	const schema = paragraphs[0]?.type.schema;
 	if (!schema) return [];
 	if (kind === 'paragraph') return paragraphs;
-	if (kind === 'h1' || kind === 'h2' || kind === 'h3') {
+	if (kind === 'h1' || kind === 'h2' || kind === 'h3' || kind === 'h4') {
 		const level = Number(kind.slice(1));
 		return paragraphs.map((paragraph) => schema.nodes.heading.create({ level }, paragraph.content));
 	}
@@ -192,7 +194,7 @@ function nodesFor(paragraphs: ProseNode[], kind: BlockTurn): ProseNode[] {
 		),
 	);
 	if (ordered) return [schema.nodes.ordered_list.create({ order: 1, spread: false }, items)];
-	return [schema.nodes.bullet_list.create({ spread: false }, items)];
+	return [schema.nodes.bullet_list.create({ bullet: '-', spread: false }, items)];
 }
 
 /**
@@ -251,8 +253,22 @@ function turned(nodes: ProseNode[], kind: BlockTurn): ProseNode[] | null {
 		const content = nodes.flatMap((node) => (wrapper(blockKind(node)) ? [...asChildren(node)] : [node]));
 		return [type.create(attrs, content)];
 	}
+	if (LIST_KINDS.has(kind) && nodes.some((node) => LISTS.has(node.type.name))) return [asList(nodes, kind)];
 	const paragraphs = nodes.flatMap(asParagraphs);
 	return paragraphs.length ? nodesFor(paragraphs, kind) : null;
+}
+
+const LIST_KINDS = new Set(['bullet', 'ordered', 'task']);
+
+/** Lists (and lines beside them) as one list of `kind`: each item as it is, what is under it kept under it. */
+function asList(nodes: ProseNode[], kind: BlockTurn): ProseNode {
+	const lists = nodes.flatMap((node) => {
+		if (!LISTS.has(node.type.name)) return nodesFor(asParagraphs(node), kind);
+		const [made] = nodesFor([node.type.schema.nodes.paragraph.create()], kind);
+		const like = made!.firstChild!.attrs;
+		return [made!.copy(Fragment.from(asChildren(node).map((item) => item.type.create({ ...item.attrs, label: like.label, listType: like.listType, checked: kind === 'task' ? (item.attrs.checked ?? false) : null }, item.content))))];
+	});
+	return lists[0]!.copy(Fragment.from(lists.flatMap(asChildren).map((item, index) => (kind === 'ordered' ? item.type.create({ ...item.attrs, label: `${index + 1}.` }, item.content) : item))));
 }
 
 function asChildren(node: ProseNode): ProseNode[] {
