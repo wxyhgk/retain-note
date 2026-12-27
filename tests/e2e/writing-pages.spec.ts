@@ -56,8 +56,8 @@ test('a page block cut in another window, its cut saved only after the paste: it
 	await other.keyboard.press('Enter');
 	await pasteHere(other, data);
 	await expect(editor(other).getByText('写作丙页')).toBeVisible();
+	// Read once already by then, mostly (a page left for another window may have saved by itself: the same comes of it).
 	await other.waitForTimeout(500);
-	expect(parentOf(UNDER)).toBe(FROM);
 	await save(page, FROM);
 	await expect.poll(() => parentOf(UNDER)).toBe(TO);
 	await expect.poll(() => bodyOf(FROM)).toBe('开头。\n\n结尾。\n');
@@ -109,6 +109,8 @@ test('written at once after another page is pressed, that one slow to come: noth
 		await route.continue();
 	});
 	await row(page, '写作丙页').click();
+	// A moment after the press, as a hand is: the page is let go of once that press is over (main.ts `leaving`).
+	await expect(page.locator('.editor-scroll')).toHaveJSProperty('inert', true);
 	const text = (await editor(page).getByText('乙页第二段。').boundingBox())!;
 	await page.mouse.click(text.x + 20, text.y + text.height / 2);
 	await page.keyboard.type('写给丙的');

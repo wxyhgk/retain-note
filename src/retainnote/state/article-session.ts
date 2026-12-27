@@ -95,9 +95,9 @@ export type SessionHost = {
 	toast(message: string, action?: { label: string; run: () => void }): void;
 	/**
 	 * Another article is being read, the one shown still (true): what is written now is meant for the other, so nothing
-	 * is taken in this one. False once the other is to be shown, or this one stays.
+	 * is taken in this one. False once the other is to be shown, or this one `stays`.
 	 */
-	leaving?(leaving: boolean): void;
+	leaving?(leaving: boolean, stays?: boolean): void;
 	/** The article in the editor and its properties, once it is there. */
 	opened(opened: OpenedArticle): void;
 	saveState(state: SaveState): void;
@@ -935,14 +935,14 @@ export class ArticleSession {
 		} else if (notes.length) this.#host.toast(notes.join('；'));
 	}
 
-	#leave(leaving: boolean): void {
+	#leave(leaving: boolean, stays = false): void {
 		if (this.#leaving === leaving) return;
 		this.#leaving = leaving;
-		this.#host.leaving?.(leaving);
+		this.#host.leaving?.(leaving, stays);
 	}
 
 	#setState(state: SaveState): void {
-		if (state.kind !== 'loading') this.#leave(false);
+		if (state.kind !== 'loading') this.#leave(false, true);
 		this.#state = state.kind;
 		this.#host.saveState(state);
 	}

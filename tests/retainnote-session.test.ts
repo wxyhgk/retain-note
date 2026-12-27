@@ -434,8 +434,8 @@ test('discard opens wait for explicit conflict choices and save only what was ch
 test('the page shown takes nothing while the next is read; it does again when that one is there, or could not be read', async () => {
 	const api = fakeApi();
 	const page = fakeHost();
-	const told: boolean[] = [];
-	page.host.leaving = (leaving) => void told.push(leaving);
+	const told: (boolean | 'stays')[] = [];
+	page.host.leaving = (leaving, stays) => void told.push(stays ? 'stays' : leaving);
 	const session = new ArticleSession(api.api, page.host, { setTimer: () => null });
 	await session.open('note');
 	assert.deepEqual(told, []);
@@ -451,7 +451,7 @@ test('the page shown takes nothing while the next is read; it does again when th
 	await session.open('note');
 	api.api.getArticle = read;
 	assert.equal(session.slug, 'other');
-	assert.deepEqual(told, [true, false, true, false]);
+	assert.deepEqual(told, [true, false, true, 'stays']);
 });
 
 test('edits made while a discard-open is fetching are saved before navigation', async () => {

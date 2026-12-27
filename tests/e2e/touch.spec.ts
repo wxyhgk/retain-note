@@ -313,6 +313,8 @@ test.describe('on a phone', () => {
 		// A swipe to the left on it.
 		await tab.locator('#toggle-sidebar').tap();
 		await expect(shell).not.toHaveClass(/sidebar-collapsed/u);
+		// Once it has slid in: before, the finger is on the page under it.
+		await expect.poll(async () => (await tab.locator('.article-sidebar').boundingBox())?.x).toBe(0);
 		const finger = new Finger(tab);
 		await finger.down({ x: 220, y: 600 });
 		for (let step = 1; step <= 6; step += 1) await finger.move({ x: 220 - step * 25, y: 600 + step });

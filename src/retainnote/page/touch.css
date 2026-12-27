@@ -119,8 +119,8 @@ html.is-finger-dragging, html.is-finger-dragging * { user-select: none !importan
 	/* The page beside the drawer shaded: a tap there puts it away (shell/narrow-drawer.ts). */
 	.sidebar-shade { position: fixed; inset: 0; z-index: 39; display: none; background: var(--retainnote-shade); }
 	.retainnote-shell:not(.sidebar-collapsed) > .sidebar-shade { display: block; }
-	/* Swiped left to be put away: its sideways moves are the page's, not the browser's. */
-	.article-sidebar { touch-action: pan-y; }
+	/* Swiped left to be put away: its sideways moves are the page's, not the browser's (nor of the lists that scroll in it). */
+	.article-sidebar, .article-sidebar :where(*) { touch-action: pan-y; }
 	/* Nothing wider than the window. */
 	html, body.retainnote-body { overflow-x: hidden; }
 	.crepe-host .milkdown .ProseMirror { max-width: 100vw; }
