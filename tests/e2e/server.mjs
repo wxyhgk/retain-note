@@ -20,6 +20,11 @@ const repository = fileURLToPath(new URL('../..', import.meta.url));
 const articles = ownEnv('BLOG_DIR') || mkdtempSync(join(tmpdir(), 'retainnote-e2e-'));
 cpSync(fileURLToPath(new URL('./fixtures/blog', import.meta.url)), articles, { recursive: true });
 process.env.RETAINNOTE_BLOG_DIR = articles;
+// Who commits, where the machine's git was never told (GitHub's Linux): a repository made in RetainNote has its first commit.
+for (const who of ['AUTHOR', 'COMMITTER']) {
+	process.env[`GIT_${who}_NAME`] ??= 'RetainNote test';
+	process.env[`GIT_${who}_EMAIL`] ??= 'test@example.com';
+}
 
 /** A root of its own: what Astro reads as the project's own is copied, the rest linked to the repository. */
 function isolatedRoot() {

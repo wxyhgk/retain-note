@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { appendToFixture, editor, openRetainNote, resetFixture } from './retainnote.ts';
+import { appendToFixture, editor, openRetainNote, resetFixture, TEXT_START } from './retainnote.ts';
 
 // A code block as Notion's: a gray box with round corners, so it is seen where it is; a click anywhere in it is in the
 // code (the language laid over its top), the caret on the nearest line.
@@ -22,7 +22,7 @@ test('a code block is a box, and a click anywhere in it is in its code', async (
 	await expect(block.locator('.cm-line').last()).toHaveText('print(np.pi) # 结束');
 	// The top left corner, beside the language.
 	await page.mouse.click(box.x + 4, box.y + 4);
-	await page.keyboard.press('ControlOrMeta+ArrowUp');
+	await page.keyboard.press(TEXT_START);
 	await page.keyboard.type('# 开头\n');
 	await expect(block.locator('.cm-line').first()).toHaveText('# 开头');
 });

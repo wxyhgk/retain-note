@@ -135,7 +135,7 @@ test('paths in what a command printed and in what the AI said; a folder and a fi
 	expect((await opened).status()).toBe(200);
 	expect(((await (await opened).json()) as { path: string }).path).toMatch(/\/组会_瑞士风格\.pptx$/u);
 	const revealed = page.waitForResponse((response) => response.url().endsWith('/file/reveal'));
-	await card.getByRole('button', { name: /在 (?:Finder|文件管理器) 中显示/u }).click();
+	await card.getByRole('button', { name: /在(?: Finder |文件管理器)中显示/u }).click();
 	expect((await revealed).status()).toBe(200);
 	await expect(card).toBeVisible();
 	await page.keyboard.press('Escape');

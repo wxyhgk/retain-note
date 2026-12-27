@@ -44,7 +44,10 @@ test('the memory told as a conversation begins (once, again when it changed); wh
 	await say(page, '上下文 二');
 	await expect(pane(page).locator('.ai-message')).toHaveCount(2);
 	const second = pane(page).locator('.ai-message').last();
-	await expect(second.locator('code')).toHaveText('上下文 二');
+	await expect(second.locator('code')).toContainText('上下文 二');
+	await expect(pane(page).locator('.ai-send')).toHaveAttribute('aria-label', '发送');
+	await expect(second).not.toContainText('是你跨对话的记忆文件夹');
+	await expect(second).not.toContainText('HF 推导做到第三章');
 
 	// The AI remembers something: 记下了, the line it added.
 	await say(page, '记一条 2026-11-22 xtb 预优化后再上 DFT 才收敛（待确认）');

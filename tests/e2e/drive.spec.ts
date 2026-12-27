@@ -137,9 +137,14 @@ test('⌘K finds a file attached to a page by its words (its assets/), after the
 	try {
 		await page.reload();
 		await page.keyboard.press('ControlOrMeta+k');
-		await page.locator('#quick-find-input').fill('收敛四项');
 		const attached = page.locator('.quick-find-item', { has: page.locator('.quick-find-where') });
-		await expect(attached.locator('.quick-find-title')).toHaveText(['组会报告.docx「带附件的页面」的附件'], { timeout: 20_000 });
+		// Looked for again till it is there: the pages' files are looked through at most every five seconds
+		// (article-files-text.mjs `staleAfter`), and the test before may just have searched.
+		await expect(async () => {
+			await page.locator('#quick-find-input').fill('');
+			await page.locator('#quick-find-input').fill('收敛四项');
+			await expect(attached.locator('.quick-find-title')).toHaveText(['组会报告.docx「带附件的页面」的附件'], { timeout: 2000 });
+		}).toPass({ timeout: 20_000 });
 		await expect(attached.locator('.quick-find-snippet')).toHaveText('收敛四项都达标。');
 		// After it, the drive's (they follow the pages' own).
 		const titles = await page.locator('.quick-find-item .quick-find-title').allTextContents();

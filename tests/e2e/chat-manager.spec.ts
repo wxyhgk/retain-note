@@ -295,8 +295,11 @@ test('the keys: ↑↓ through the rows, Enter into a folder, ⌘↑ up (the fol
 	await page.keyboard.press('ControlOrMeta+ArrowUp');
 	await expect(list(page)).toHaveAttribute('data-place', 'root');
 	await expect(item(page, 'folder:f-k')).toHaveAttribute('aria-selected', 'true');
+	// Gone back and forward once it has where to (its buttons say so).
+	await expect(page.locator('#cm-back')).toBeEnabled();
 	await page.keyboard.press('ControlOrMeta+BracketLeft');
 	await expect(list(page)).toHaveAttribute('data-place', 'folder:f-k');
+	await expect(page.locator('#cm-forward')).toBeEnabled();
 	await page.keyboard.press('ControlOrMeta+BracketRight');
 	await expect(list(page)).toHaveAttribute('data-place', 'root');
 	await page.locator('#cm-back').click();
@@ -377,6 +380,8 @@ test('a folder of 2000 conversations: a window of rows drawn, as icons too; End 
 	expect(await list(page).locator('.cm-tile').count()).toBeLessThan(200);
 	await list(page).evaluate((box) => (box.scrollTop = box.scrollHeight));
 	await expect(item(page, `chat:${fake.at(-1)}`)).toBeVisible();
+	// A list asked for as the test ends is let go of.
+	await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
 
 test('how it looks (light and dark): screenshots when CHAT_MANAGER_SHOTS names a folder', async ({ page }) => {
