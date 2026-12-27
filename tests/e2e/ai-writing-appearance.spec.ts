@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test';
-import { editor, resetFixture, slug, writeArticle } from './retainnote.ts';
+import { composerAdd, editor, resetFixture, slug, writeArticle } from './retainnote.ts';
 
 // The editor, the side panel and the portalled preview inherit different theme scopes.
 async function checkButton(button: Locator, dark: boolean) {
@@ -60,7 +60,7 @@ icon: 🗺️
 	const side = page.locator('#side-ai');
 	await side.locator('.ai-input .ProseMirror').fill('把本周的散步安排整理成一张清单。');
 	await checkButton(side.locator('.ai-send .oc-action-disc'), theme === 'dark');
-	await side.getByRole('button', { name: '引用内容', exact: true }).click();
+	await composerAdd(side, '引用内容');
 	const popup = page.locator('.ai-excerpt-list');
 	await popup.getByRole('button', { name: /当前页 · retainnote-fixture/u }).click();
 	await expect(popup.getByRole('img', { name: '已完成' })).toHaveCount(1);

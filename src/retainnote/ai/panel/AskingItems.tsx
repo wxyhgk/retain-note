@@ -155,7 +155,7 @@ export function Permission({ item, tool, docked = false, place }: { item: Extrac
 	const diffs = tool?.content.flatMap((content) => (content.type === 'diff' ? [content] : [])) ?? [];
 	const plan = (tool?.rawInput as { plan?: unknown } | null)?.plan;
 	const texts = tool?.content.flatMap((content) => (content.type === 'content' && content.content.type === 'text' && content.content.text && content.content.text !== what ? [content.content.text] : [])) ?? [];
-	// Over the input (OpenChamber's PermissionDock and PermissionCard): 需要权限, the tool at the header's end; what it
+	// Over the input (OpenChamber's PermissionDock and PermissionCard): the question in its header; what it
 	// would do in a code tile, its change, what it says of it; 拒绝 at the left, 总是允许 and 允许 at the right.
 	if (docked && !item.chosen) {
 		const allow = item.options.find((option) => option.kind === 'allow_once') ?? item.options.find((option) => option.kind.startsWith('allow'));
@@ -178,19 +178,20 @@ export function Permission({ item, tool, docked = false, place }: { item: Extrac
 				onKeyDown={onKeyDown}
 				{...handlers}
 				mark={<CircleHelp className="is-mark" aria-hidden />}
-				title={t('需要权限')}
+				title={t('要允许它这么做吗？')}
+				titleClassName="ai-permission-ask"
 				count={place}
 				folded={folded}
 				onFold={() => setFolded(!folded)}
-				end={
+				// What it is about, where the body does not say it: folded, or the tool named otherwise than what it runs.
+				end={(folded || (tool?.title || item.title || what) !== what) && (
 					<span className="oc-floating-panel-tool">
 						<SquareTerminal aria-hidden />
-						<span>{tool?.title || item.title || t('这一步')}</span>
+						<span>{folded ? what : tool?.title || item.title}</span>
 					</span>
-				}
+				)}
 			>
 				<div className="oc-floating-panel-body">
-					<p className="ai-permission-ask">{t('要允许它这么做吗？')}</p>
 					<code className="ai-permission-what">{what}</code>
 					{(diffs.length > 0 || typeof plan === 'string' || texts.length > 0) && (
 						<div className="ai-permission-detail">

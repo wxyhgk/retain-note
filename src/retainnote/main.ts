@@ -233,7 +233,7 @@ mountShell(shell, {
 	showVisits: () => openVisits(),
 	sharePage: () => sharePage(),
 	chooseTab: (tab) => sidePanel.choose(tab),
-	togglePanel: () => sidePanel.toggle(),
+	togglePanel: () => (shellState.get().view === 'chat' && !shellState.get().chatManage ? chat.toggleTools() : sidePanel.toggle()),
 	closePanel: () => sidePanel.close(),
 });
 const editorScroll = shell.querySelector<HTMLElement>('.editor-scroll')!;

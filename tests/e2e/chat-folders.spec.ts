@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 
-import { openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
+import { chatFilter, openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
 
 // 对话的整理: the left column of AI 问答 keeps a short list (the filter, 要你处理, 置顶, 最近; 「对话管理」 at its foot),
 // the folders are made, renamed, pinned, archived and taken out in 对话管理 (chat-manager.spec.ts for the window
@@ -309,7 +309,7 @@ test('the filter in the column: conversations by title (or pinyin) or their fold
 	for (let at = 0; at < 32; at += 1) seedChat(10 + at, `项目记录 ${at}`, 5 + at / 100);
 	seedLibrary({ folders: [{ id: 'f-top', name: '课题' }, { id: 'f-hf', name: 'HF 推导', parent: 'f-top' }, { id: 'f-x', name: '杂项' }], chats: { [scf]: { folder: 'f-hf' } } });
 	await openChats(page);
-	const filter = page.locator('#chat-filter');
+	const filter = await chatFilter(page);
 
 	await filter.fill('hf');
 	await expect(list(page).locator('.chat-short')).toHaveAttribute('data-place', 'found');
@@ -351,7 +351,7 @@ test('the keys in the column: ↓ from the filter into the list, ↑↓ through 
 	await openChats(page);
 	const focused = () => page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.key ?? null);
 
-	await page.locator('#chat-filter').press('ArrowDown');
+	await (await chatFilter(page)).press('ArrowDown');
 	await expect.poll(focused).not.toBeNull();
 	for (let step = 0, at = await focused(); step < 30 && at !== `chat:${seedId(2)}`; step += 1) {
 		await page.keyboard.press('ArrowDown');
@@ -478,13 +478,15 @@ test('each conversation’s line begins with its AI’s logo (after Vibex’s li
 	}
 	await expect(chatRow(page, '和 Codex 说的')).toHaveCount(1);
 	// The keys go through the lines as before: ↓ from the filter, then on.
-	await page.locator('#chat-filter').fill('说的');
+	await (await chatFilter(page)).fill('说的');
 	await page.locator('#chat-filter').press('ArrowDown');
 	await expect(list(page).locator('.chat-row:focus-within .chat-row-agent')).toHaveCount(1);
 	// The one opened, and the others: all in their own colours (logos not made grey).
-	await page.locator('#chat-filter').fill('');
+	await (await chatFilter(page)).fill('');
 	await list(page).locator(`.chat-row[data-chat="${claude}"]`).click();
 	await expect(list(page).locator(`.chat-row[data-chat="${claude}"]`)).toHaveClass(/\bactive\b/u);
+	// The field left empty by that press: away, the press not missed.
+	await expect(page.locator('#chat-filter')).toHaveCount(0);
 	await expect(logo(claude)).toHaveCSS('filter', 'none');
 	await expect(logo(codex)).toHaveCSS('filter', 'none');
 });

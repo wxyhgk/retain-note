@@ -3,10 +3,10 @@ import { createStore } from '../common/store';
 import { onPref, prefValue, setPref } from '../common/shared-prefs';
 
 /**
- * Which of the functions the author pinned as rows under the two tabs of the left column (全部页面, 资料库, 小程序,
+ * Which of the functions the author pinned as rows under the search of the left column (全部页面, 资料库, 小程序,
  * 待看, the plugins' commands), and in what order: their choice, following them from device to device
  * (common/shared-prefs.ts; kept in this browser too, `retainnote.sidebar.layout`). Nothing is pinned at first, as
- * Notion's column is; what is not pinned is in the ⊞ menu at the foot, and in ⌘K.
+ * Notion's column is; what is not pinned is in the 更多 menu at the top, and in ⌘K.
  */
 
 /** The RetainNote's own functions, in the order the menu lists them. */

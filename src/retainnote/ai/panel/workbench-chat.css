@@ -35,7 +35,17 @@
 .ai-session-status[data-state='waiting']::before { background: var(--warning); }
 .ai-session-status[data-state='failed']::before { background: var(--danger); }
 .chat-bar-title .ai-session-mark { width: var(--retainnote-sp-20); height: var(--retainnote-sp-20); background: none; }
-.chat-bar-title .ai-session-agent { color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-ui); font-weight: 500; }
+.chat-bar-title .ai-title { min-width: 0; max-width: 44ch; overflow: hidden; color: rgb(var(--black)); font-size: var(--retainnote-fs-body); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.chat-bar-title .ai-head-names { display: flex; flex-direction: row; align-items: center; gap: var(--retainnote-sp-10); }
+.chat-bar-title .ai-digest-host:empty { display: none; }
+.chat-bar-title { gap: var(--retainnote-sp-4); }
+/* Told only when there is something to tell: at rest and done, for a screen reader alone. */
+.chat-bar-title .ai-session-status:is([data-state='idle'], [data-state='done']) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.chat-bar-title .ai-more { display: grid; flex: none; align-self: center; place-items: center; width: var(--retainnote-h-sm); height: var(--retainnote-h-sm); padding: 0; border: 0; border-radius: var(--retainnote-radius-md); background: transparent; color: rgb(var(--gray)); cursor: pointer; }
+.chat-bar-title .ai-more:is(:hover, [data-state='open']) { background: var(--retainnote-hover); color: rgb(var(--gray-dark)); }
+.chat-bar-title .ai-more:active { background: var(--retainnote-pressed); }
+.chat-bar-title .ai-more:focus-visible { outline: none; box-shadow: var(--retainnote-ring-focus); }
+.chat-bar-title .ai-more svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); }
 .ai-pane .ai-toolbar .ai-digest-host:not(:empty) { flex: none; }
 @container ai-pane-bar (max-width: 370px) {
 	.ai-session-heading .ai-session-mark { display: none; }
@@ -95,27 +105,18 @@
 	.ai-pane .ai-answer-row:has(.ai-changes-head) > .ai-answer-details:has(.ai-usage-pill) :is(.ai-answer-meta, .ai-answer-sep) { display: none; }
 }
 
-/* The disclosure and its steps share a spine. A selected tool's output stays visually separate from the final answer. */
+/* A turn's work: one quiet line, then, opened, its steps under it at the text's own edge, no spine. */
 .ai-pane .activity-capsule-bar {
 	align-items: center;
 	gap: var(--retainnote-sp-8);
 	padding-block: var(--retainnote-sp-2);
 }
-.ai-pane .activity-capsule.is-toggle { border-radius: var(--retainnote-radius-md); }
-.ai-pane .activity-capsule-label { font-weight: 500; }
-.ai-pane .activity-capsule .activity-marker {
-	width: var(--retainnote-sp-24);
-	height: var(--retainnote-sp-24);
-	border-radius: var(--retainnote-radius-sm);
-	background: var(--retainnote-hover);
-}
-.ai-pane .activity-capsule.is-toggle:hover .activity-marker { background: var(--retainnote-selected); }
-.ai-pane .activity-capsule .activity-chevron { top: var(--retainnote-sp-5); left: var(--retainnote-sp-5); }
-.ai-pane .activity-timeline[data-headed] {
-	margin: var(--retainnote-sp-4) 0 var(--retainnote-sp-4) var(--retainnote-sp-12);
-	padding-left: var(--retainnote-sp-12);
-	border-left: 1px solid var(--retainnote-line-strong);
-}
+.ai-pane .activity-capsule.is-toggle { border-radius: var(--retainnote-radius-sm); }
+.ai-pane .activity-capsule-label { color: var(--oc-tools-description); }
+.ai-pane .activity-capsule-lead { min-width: 0; }
+.ai-pane .activity-capsule-label { flex: 0 1 auto; min-width: 0; }
+.ai-pane .activity-capsule .activity-chevron { position: static; flex: none; margin-left: calc(var(--retainnote-sp-3) * -1); opacity: 1; }
+.ai-pane .activity-capsule.is-toggle:is(:hover, :has(:focus-visible)) :is(.activity-capsule-label:not(.activity-shimmer), .activity-chevron) { color: var(--oc-tools-title); }
 .ai-pane .activity-timeline .activity-head { border-radius: var(--retainnote-radius-sm); }
 .ai-pane .activity-timeline .activity-row-toggle:is(:hover, :focus-visible) { background: var(--retainnote-hover); }
 .ai-pane .activity-item[data-status='failed'] > .activity-head .activity-marker { color: var(--danger); }
@@ -265,7 +266,6 @@
 }
 .ai-pane .ai-composer-box[data-seasonal-auto] :is(.ai-seasonal-frost-canvas, .ai-seasonal-snow-canvas) { opacity: .1; }
 .ai-pane .ai-composer .ai-article-chip[data-attached='false'] { background: var(--retainnote-hover); border-color: transparent; }
-.ai-pane .ai-composer .ai-reference-toggle:not(:hover,:focus-visible,[data-state='open']) { color: var(--retainnote-muted); }
 .ai-pane .ai-toolbar .ai-title { font-weight: 500; }
 @container ai-composer (min-width: 540px) {
 	.ai-pane .ai-composer-bar { padding: var(--retainnote-sp-8) var(--retainnote-sp-12) var(--retainnote-sp-12); }
@@ -274,8 +274,6 @@
 	.ai-pane .ai-input .ProseMirror p, .ai-pane .ai-input-placeholder { font-size: var(--retainnote-sp-15); }
 	.ai-pane .ai-composer-box .ai-composer-outer-top { padding-inline: var(--retainnote-sp-16); }
 	.ai-pane .ai-composer-start { gap: var(--retainnote-sp-4); }
-	.ai-pane .ai-composer-start .ai-attach { background: transparent; }
-	.ai-pane .ai-composer-start .ai-attach:hover { background: var(--retainnote-hover); }
 }
 
 /* The thread outline floats over the scrollport. Its search, status and
@@ -357,8 +355,7 @@
 .ai-pane .activity-path-dir { max-width: 22ch; direction: rtl; unicode-bidi: isolate; }
 .ai-pane .activity-path-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .ai-pane .activity-capsule.is-toggle { padding-right: var(--retainnote-sp-8); }
-.ai-pane .activity-capsule[data-open='true'] .activity-marker { background: var(--retainnote-selected); }
-.ai-pane .activity-timeline[data-headed] { margin-block: var(--retainnote-sp-8); }
+.ai-pane .activity-timeline[data-headed] { margin-block: var(--retainnote-sp-4) var(--retainnote-sp-8); }
 .ai-pane .activity-timeline .activity-head { min-height: var(--retainnote-sp-30); }
 .ai-pane .ai-answer-by { margin-bottom: var(--retainnote-sp-8); }
 .ai-pane .ai-answer-by .agent-logo { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); }

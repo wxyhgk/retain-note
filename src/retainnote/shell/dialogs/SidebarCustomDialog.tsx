@@ -9,7 +9,7 @@ import { Actions, Frame } from './Frame';
 
 /**
  * 自定义侧栏: which functions (全部页面, 资料库, 小程序, 待看, the plugins' commands) are pinned as rows under the two
- * tabs of the left column, and in what order (↑ ↓, the pinned ones). Not pinned, a function is in the ⊞ menu at the
+ * tabs of the left column, and in what order (↑ ↓, the pinned ones). Not pinned, a function is in the 更多 menu at the
  * foot and in ⌘K. Kept at once, on this machine (shell/sidebar-layout.ts); 恢复默认 pins nothing.
  */
 export function SidebarCustomDialog({ onClose }: { onClose(): void }) {
@@ -21,7 +21,7 @@ export function SidebarCustomDialog({ onClose }: { onClose(): void }) {
 	const keys = [...pinned, ...allKeys(plugins).filter((key) => !pinned.includes(key))];
 	const name = (key: string): string => (FUNCTIONS.includes(key as FunctionKey) ? FUNCTION_NAMES[key as FunctionKey]() : (list.find((entry) => entry.key === key)?.label ?? key));
 	return (
-		<Frame id="sidebar-custom" title={t('自定义侧栏')} description={t('选中的会作为一行放在「页面」「AI 问答」下面；没选的，在左下角 ⊞ 的菜单里，⌘K 里也找得到。')} onClose={onClose}>
+		<Frame id="sidebar-custom" title={t('自定义侧栏')} description={t('选中的会作为一行放在「搜索或提问」下面；没选的在「更多」里，⌘K 里也找得到。')} onClose={onClose}>
 			<ul className="grid gap-px">
 				{keys.map((key) => {
 					const on = pinned.includes(key);

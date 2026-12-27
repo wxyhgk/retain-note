@@ -137,7 +137,7 @@ export function turnDisplayTests(): void {
 		await expect(run.locator(':scope > .activity-head')).not.toContainText('全部通过');
 		expect(await turnTrouble(pane(page), true)).toEqual([]);
 
-		// Stopped: nothing turns, nothing 正在; the run 全部通过; the capsule still counts 5.
+		// Stopped: nothing turns, nothing 正在; the run 全部通过; the capsule says all 5.
 		await pane(page).locator('.ai-send').click();
 		await expect(pane(page).locator('.ai-send')).toHaveAttribute('aria-label', '发送', { timeout: 30_000 });
 		await expect(pane(page).locator('.activity-reply.is-live')).toHaveCount(0);
@@ -150,7 +150,7 @@ export function turnDisplayTests(): void {
 		await expect(pane(page).locator('.activity-reply')).toHaveCount(2);
 		const done = pane(page).locator('.activity-item[data-group][data-kind="commands"]').last();
 		await expect(done.locator(':scope > .activity-head')).toContainText('全部通过');
-		await expect(capsuleOf(pane(page))).toContainText('5 步');
+		await expect(capsuleOf(pane(page))).toContainText('运行了 5 条命令');
 		await expect(capsuleOf(pane(page))).not.toContainText('进行中');
 		await shot(page, 'stopped', pane(page));
 		expect(await turnTrouble(pane(page), false)).toEqual([]);
@@ -164,8 +164,7 @@ export function turnDisplayTests(): void {
 		await expect(view.locator('.ai-answer').first()).toBeVisible({ timeout: 20_000 });
 		const capsule = capsuleOf(view);
 		// 6 commands (one failed, one cut off by the restart) over both stretches; 17 minutes before the restart, 35 seconds after.
-		await expect(capsule).toContainText('执行过程');
-		await expect(capsule).toContainText('6 步');
+		await expect(capsule).toContainText('运行了 5 条命令 · 1 次失败 · 1 次中断');
 		await expect(capsule).toContainText('1 次失败');
 		await expect(capsule).toContainText('1 次中断');
 		await expect(capsule).toContainText('17 分钟 35 秒');
