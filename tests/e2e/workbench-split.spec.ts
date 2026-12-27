@@ -138,7 +138,12 @@ test('a draft written just before the split is opened stays, whatever order the 
 	expect(drafts[id]?.text.trim()).toBe('左边草稿');
 
 	// Emptied in the main chat for good: let go everywhere, not given back by the split.
-	await left.fill('');
+	// (By the keys: `fill('')`, the input just taking the focus back from the split, at times only selected the words.)
+	await left.click();
+	await expect(left).toBeFocused();
+	await left.press('ControlOrMeta+a');
+	await left.press('Backspace');
+	await expect(left).toHaveText('');
 	const serverHas = () => page.evaluate(async (chat) => chat in (await (await fetch('/api/retainnote/prefs/drafts')).json()).drafts, id);
 	await expect.poll(serverHas).toBe(false);
 	await page.waitForTimeout(1500);
