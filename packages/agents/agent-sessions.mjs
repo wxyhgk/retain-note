@@ -6,6 +6,7 @@ import { delimiter, resolve } from 'node:path';
 
 import { commandWords, loginShell } from '@blog/process/tasks.mjs';
 import { AgentSession, ASLEEP, spokenTo } from './agent-session.mjs';
+import { hasContent } from './session-record.mjs';
 import { copyGeneratedFile } from './attachments.mjs';
 import { exportConversationClone, importConversationClone } from './conversation-clone.mjs';
 import { leftRunning, listProcesses, shownCommand } from './background-work.mjs';
@@ -56,7 +57,6 @@ const RESTARTS_WINDOW = 5 * 60_000;
 const LONGEST_WAIT = 2 ** 31 - 1;
 
 // Setting a goal is an explicit choice to keep a chat, even before the first prompt.
-const hasContent = (session) => Boolean(session.goal) || spokenTo(session);
 const listed = (session) => !ASLEEP.has(session.state) || hasContent(session);
 
 export class AgentSessions {
@@ -589,11 +589,11 @@ export class AgentSessions {
 	async list() {
 		// Read from chats/ first, what is in memory looked at after: one read back meanwhile (opened as this was
 		// read) is then listed as it is in memory, not left out of both.
-		const records = this.store ? await this.store.list() : [];
+		const heads = this.store ? await this.store.heads() : [];
 		const rank = new Map(((await this.store?.order()) ?? []).map((id, index) => [id, index]));
 		const live = [...this.#sessions.values()].filter(listed).reverse();
 		// A page left empty, with neither messages nor a goal, is still omitted.
-		const kept = records.filter((record) => !this.#sessions.has(record.id) && hasContent(record)).map(AgentSession.summaryOf);
+		const kept = heads.filter((head) => !this.#sessions.has(head.id) && head.content).map((head) => ({ ...head.summary }));
 		const all = [...live.map((session) => session.summary()), ...kept];
 		if (!rank.size) return all;
 		const placed = (entry) => rank.get(entry.id) ?? -1;
@@ -767,10 +767,10 @@ export class AgentSessions {
 		if (typeof cwd !== 'string' || !cwd) return false;
 		const real = async (path) => realpath(path).catch(() => resolve(path));
 		const folder = await real(cwd);
-		const records = this.store ? await this.store.list() : [];
+		const heads = this.store ? await this.store.heads() : [];
 		const cwds = [
 			...[...this.#sessions.values(), ...this.#unlisted].filter((session) => session.id !== except).map((session) => session.cwd),
-			...records.filter((record) => record.id !== except).map((record) => record.cwd),
+			...heads.filter((head) => head.id !== except).map((head) => head.cwd),
 		].filter((each) => typeof each === 'string' && each);
 		for (const each of new Set(cwds)) if (each === cwd || (await real(each)) === folder) return true;
 		return false;

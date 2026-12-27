@@ -4,7 +4,8 @@ import { mkdir, readdir, readFile, rm, stat } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 
 import { atomicWriteText } from './atomic-write.mjs';
-import { parseConversationRecordRead, validateConversationRecord } from './conversation-validation.ts';
+import { parseConversationRecordRead, validateSerializedConversationRecord } from './conversation-validation.ts';
+import { hasContent, summaryOf } from './session-record.mjs';
 import { saidWhole } from './telling.mjs';
 import { t } from '@blog/i18n/index.mjs';
 
@@ -20,6 +21,13 @@ import { t } from '@blog/i18n/index.mjs';
  * A conversation is a folder named for when it began (`chat-20261025-153012`); that name is its id.
  */
 export class ChatStore {
+	/**
+	 * What the list says of each conversation kept, by its id, with the file it was read from (`stamp`): read again only
+	 * once the file is another. Without what was said, which may be many megabytes.
+	 * @type {Map<string, { stamp: string, head: ChatHead }>}
+	 */
+	#heads = new Map();
+
 	/**
 	 * @param {string} root the `chats/` folder
 	 * @param {{ page?: ChatPage }} [options] `page`: how a conversation is written as a page (none: `plainPage`)
@@ -51,17 +59,56 @@ export class ChatStore {
 		return id;
 	}
 
-	/** The conversations kept, as `ai/conversation.json` has them; the latest first. One that cannot be read is left out. */
-	/** @returns {Promise<import('@blog/agent-protocol/conversation.ts').ConversationRecordRead[]>} */
+	/**
+	 * The conversations kept, as `ai/conversation.json` has them, all that was said in them too (`heads` does without);
+	 * the latest first. One that cannot be read is left out.
+	 * @returns {Promise<import('@blog/agent-protocol/conversation.ts').ConversationRecordRead[]>}
+	 */
 	async list() {
-		let names = [];
+		const read = await Promise.all((await this.#ids()).map((id) => this.#readNoting(id).catch(() => null)));
+		return read.filter((record) => record !== null).sort(latestFirst);
+	}
+
+	/**
+	 * What the list says of the conversations kept, the latest first; one that cannot be read is left out. Only the
+	 * files changed since they were last read are read. Not the caller's to change.
+	 * @returns {Promise<ChatHead[]>}
+	 */
+	async heads() {
+		const ids = await this.#ids();
+		const there = new Set(ids);
+		for (const id of this.#heads.keys()) if (!there.has(id)) this.#heads.delete(id);
+		const heads = await Promise.all(ids.map(async (id) => {
+			try {
+				const known = this.#heads.get(id);
+				if (known && known.stamp === stampOf(await stat(this.#record(id)))) return known.head;
+				return headOf(await this.#readNoting(id));
+			} catch {
+				return null;
+			}
+		}));
+		return heads.filter((head) => head !== null).sort(latestFirst);
+	}
+
+	/** The ids of the conversations there are folders of. */
+	async #ids() {
 		try {
-			names = (await readdir(this.root, { withFileTypes: true })).filter((entry) => entry.isDirectory() && isId(entry.name)).map((entry) => entry.name);
+			return (await readdir(this.root, { withFileTypes: true })).filter((entry) => entry.isDirectory() && isId(entry.name)).map((entry) => entry.name);
 		} catch {
 			return [];
 		}
-		const read = await Promise.all(names.map((id) => this.read(id).catch(() => null)));
-		return read.filter((record) => record !== null).sort((a, b) => String(b.updated).localeCompare(String(a.updated)));
+	}
+
+	/** A conversation read, its head kept for `heads`. The file looked at first: written over as it is read, it is read again.
+	 * @param {string} id
+	 */
+	async #readNoting(id) {
+		const before = this.#heads.get(id);
+		const stamp = stampOf(await stat(this.#record(id)));
+		const record = await this.read(id);
+		// Saved or removed meanwhile: what that left stands.
+		if (this.#heads.get(id) === before) this.#heads.set(id, { stamp, head: headOf(record) });
+		return record;
 	}
 
 	/**
@@ -93,18 +140,24 @@ export class ChatStore {
 		const { id } = record;
 		if (!isId(id)) throw new Error(t('对话的名字不对：{id}', { id }));
 		let json;
+		/** @type {ChatHead} */
+		let head;
 		try {
 			json = `${JSON.stringify(record, null, '\t')}\n`;
-			validateConversationRecord(JSON.parse(json));
+			validateSerializedConversationRecord(record, json);
+			// As it is now: the conversation goes on while the file is written.
+			head = headOf(record);
 		} catch (cause) {
 			throw new Error(t('对话「{id}」的记录格式不正确', { id }), { cause });
 		}
 		if (sync) {
 			mkdirSync(join(this.root, id, 'ai'), { recursive: true });
 			writeAtOnce(this.#record(id), json);
+			this.#heads.delete(id);
 		} else {
 			await mkdir(join(this.root, id, 'ai'), { recursive: true });
-			await atomicWriteText(this.#record(id), json);
+			const written = await atomicWriteText(this.#record(id), json);
+			this.#heads.set(id, { stamp: stampOf(written), head });
 		}
 		this.given.delete(id);
 	}
@@ -208,6 +261,7 @@ export class ChatStore {
 	async remove(id) {
 		if (!isId(id)) throw Object.assign(new Error(t('没有这个对话')), { statusCode: 404 });
 		await rm(join(this.root, id), { recursive: true, force: true });
+		this.#heads.delete(id);
 	}
 
 	/** Where a conversation is written as a page. */
@@ -224,6 +278,35 @@ export class ChatStore {
 
 /** @param {string} id */
 const isId = (id) => typeof id === 'string' && /^chat-\d{8}-\d{6}(-\d+)?$/u.test(id);
+
+/**
+ * What is known of a conversation without what was said in it: what the list says (`summary`), whether it is listed
+ * (`content`: something said, or a goal), where it works, which session of its agent's it is.
+ * @typedef {object} ChatHead
+ * @property {string} id
+ * @property {string} [updated]
+ * @property {string} cwd
+ * @property {string | null} [acpSessionId]
+ * @property {boolean} content
+ * @property {import('@blog/agent-protocol/conversation.ts').Conversation} summary
+ */
+
+/** Its own copy, nothing of the record's held on to.
+ * @param {import('@blog/agent-protocol/conversation.ts').ConversationRecordRead} record
+ * @returns {ChatHead}
+ */
+const headOf = (record) => JSON.parse(JSON.stringify({ id: record.id, updated: record.updated, cwd: record.cwd, acpSessionId: record.acpSessionId, content: hasContent(record), summary: summaryOf(record) }));
+
+/** Which file it is: each save puts another in its place.
+ * @param {import('node:fs').Stats} file
+ */
+const stampOf = (file) => `${file.ino}|${file.size}|${file.mtimeMs}`;
+
+/**
+ * @param {{ updated?: string }} a
+ * @param {{ updated?: string }} b
+ */
+const latestFirst = (a, b) => String(b.updated).localeCompare(String(a.updated));
 
 /**
  * @param {string} path

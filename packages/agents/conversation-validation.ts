@@ -366,9 +366,56 @@ export function parseConversationRecordRead(value: unknown, id: string): Convers
 	return goal ? { ...record, id, goal } : { ...record, id };
 }
 
-/** Checks the serialized record before it replaces the last saved copy. */
+/** Checks a record as its file will have it, before it replaces the last saved copy. */
 export function validateConversationRecord(value: unknown): void {
 	conversationRecordSchema.parse(value);
+}
+
+/**
+ * Checks `record`, whose text is `json`, before that replaces the last saved copy. The text is parsed again (tens of
+ * milliseconds for a long conversation, at each save) only when the record itself does not settle it: it holds something
+ * that JSON writes otherwise (a `toJSON`, NaN), or does not pass as it is.
+ */
+export function validateSerializedConversationRecord(record: unknown, json: string): void {
+	const written = asWritten(record);
+	if (written !== OTHERWISE && conversationRecordSchema.safeParse(written).success) return;
+	validateConversationRecord(JSON.parse(json));
+}
+
+/** Not to be told without parsing the text. */
+const OTHERWISE = Symbol('written otherwise');
+
+/**
+ * `value` as JSON gives it back: without the properties that are undefined (one left out may be refused where one
+ * undefined is not), copied only where there are some. OTHERWISE where JSON writes something else.
+ */
+function asWritten(value: unknown): unknown {
+	if (value === null || typeof value === 'string' || typeof value === 'boolean') return value;
+	if (typeof value === 'number') return Number.isFinite(value) ? value : OTHERWISE;
+	if (typeof value !== 'object' || typeof (value as { toJSON?: unknown }).toJSON === 'function') return OTHERWISE;
+	if (Array.isArray(value)) {
+		let copy: unknown[] | null = null;
+		for (let index = 0; index < value.length; index += 1) {
+			const entry = asWritten(value[index]);
+			if (entry === OTHERWISE) return OTHERWISE;
+			if (entry !== value[index]) (copy ??= [...value])[index] = entry;
+		}
+		return copy ?? value;
+	}
+	const prototype = Object.getPrototypeOf(value);
+	if (prototype !== Object.prototype && prototype !== null) return OTHERWISE;
+	const from = value as Record<string, unknown>;
+	let copy: Record<string, unknown> | null = null;
+	for (const key of Object.keys(from)) {
+		if (from[key] === undefined) {
+			delete (copy ??= { ...from })[key];
+			continue;
+		}
+		const property = asWritten(from[key]);
+		if (property === OTHERWISE) return OTHERWISE;
+		if (property !== from[key]) (copy ??= { ...from })[key] = property;
+	}
+	return copy ?? value;
 }
 
 /** Parses the provider-neutral shape returned by one of the external session readers. */
