@@ -145,7 +145,7 @@ html.is-electron-mac :is(
 @keyframes search-flash { from { background: rgba(var(--gray), 0.28); } to { background: transparent; } }
 .crepe-host { min-height: calc(100vh - 210px); background: transparent; }
 .crepe-host .milkdown,
-/* Its menus are carbon (design.css), so they work their colours out again from its ink. */
+/* Its menus are the shell's, carbon in the dark (design.css), so they work their colours out again from its ink. */
 .crepe-host .milkdown :is(.milkdown-slash-menu, .milkdown-block-menu, .milkdown-toolbar, .milkdown-code-block .list-wrapper, .milkdown-table-block .button-group) {
 	--crepe-color-background: var(--surface);
 	--crepe-color-on-background: rgb(var(--gray-dark));

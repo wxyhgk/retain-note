@@ -2,21 +2,26 @@ import { expect, test } from '@playwright/test';
 
 import { openRetainNote, openSettings, removeArticle, resetFixture, writeArticle } from './retainnote.ts';
 
-// The parts every dialog shares, as Notion's: a switch that is on is blue in both themes; the message at the foot waits
+// The parts every dialog shares: a switch that is on is a carbon slot in both themes, its block white; the message at the foot waits
 // under the pointer; a question's buttons are of a size to be pressed, and fit a phone; a menu's rows are 28px and its
 // item that destroys is red once chosen; ⌘K keeps its height; a tooltip comes soon.
 
 test.beforeEach(() => resetFixture());
 test.afterEach(() => removeArticle('looks-page'));
 
-test('a switch that is on is blue with a white knob, in the light and the dark', async ({ page }) => {
+test('a switch that is on is a carbon slot with a white block and its lamp lit, in the light and the dark', async ({ page }) => {
 	await openRetainNote(page);
 	const settings = await openSettings(page, 'theme');
 	const on = settings.locator('[data-slot=switch][data-state=checked]').first();
-	for (const [theme, blue] of [['light', 'rgb(35, 131, 226)'], ['dark', 'rgb(39, 131, 222)']] as const) {
+	for (const [theme, slot, block] of [
+		['light', 'rgb(28, 29, 32)', 'linear-gradient(160deg, rgb(255, 255, 255), rgb(236, 236, 234))'],
+		['dark', 'rgb(8, 9, 10)', 'linear-gradient(160deg, rgb(255, 255, 255), rgb(214, 214, 207))'],
+	] as const) {
 		await page.evaluate((name) => { document.documentElement.dataset.theme = name; }, theme);
-		await expect(on).toHaveCSS('background-color', blue);
-		await expect(on.locator('[data-slot=switch-thumb]')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+		await expect(on).toHaveCSS('background-color', slot);
+		await expect(on.locator('[data-slot=switch-thumb]')).toHaveCSS('background-image', block);
+		const lamp = await on.evaluate((one) => { const { backgroundImage, opacity } = getComputedStyle(one, '::before'); return { backgroundImage, opacity }; });
+		expect(lamp).toEqual({ backgroundImage: 'linear-gradient(160deg, rgb(217, 255, 117), rgb(171, 244, 65))', opacity: '1' });
 	}
 	// 30 by 18, the knob 14 and 2px from the edge.
 	const box = (await on.boundingBox())!;
@@ -42,7 +47,7 @@ test('the message at the foot stays while the pointer is on it, then goes', asyn
 	await said.hover();
 	await page.screenshot({ path: info.outputPath('toast.png'), animations: 'disabled' });
 	await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
-	await expect(said).toHaveCSS('background-color', 'rgb(37, 37, 37)');
+	await expect(said).toHaveCSS('background-color', 'rgb(23, 24, 27)');
 	await page.screenshot({ path: info.outputPath('toast-dark.png'), animations: 'disabled' });
 	await page.clock.runFor(20_000);
 	await expect(said).toBeVisible();

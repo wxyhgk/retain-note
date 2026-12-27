@@ -78,7 +78,7 @@ test('owner respects explicit theme even when OS disagrees, and the invite fits 
 		await page.locator('html').evaluate((h, theme) => { h.dataset.theme = theme; }, theme);
 		await expect(root).toHaveCSS('color-scheme', theme);
 		const card = page.locator('.rn-card');
-		expect(await card.evaluate(n => getComputedStyle(n).backgroundColor)).toBe(theme === 'dark' ? 'rgb(37, 37, 37)' : 'rgb(255, 255, 255)');
+		expect(await card.evaluate(n => getComputedStyle(n).backgroundColor)).toBe(theme === 'dark' ? 'rgb(23, 24, 27)' : 'rgb(255, 255, 255)');
 		await page.screenshot({ path: info.outputPath('invite-' + theme + '.png') });
 	}
 	await page.setViewportSize({ width: 340, height: 560 });

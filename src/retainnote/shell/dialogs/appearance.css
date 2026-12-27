@@ -10,7 +10,7 @@
 }
 .appearance-preview > :first-child {
 	background: var(--preview-nav);
-	border-right: 1px solid color-mix(in srgb, currentColor 8%, transparent);
+	border-right: 1px solid color-mix(in srgb, currentColor 22%, transparent);
 }
 .appearance-choices [role='radio'] {
 	transition: background-color var(--retainnote-dur-fast), border-color var(--retainnote-dur-fast);

@@ -15,8 +15,8 @@
 	}
 }
 #article-list .page-row:hover { background: var(--retainnote-hover); }
-#article-list .page-row.active { position: relative; background: var(--retainnote-selected); box-shadow: inset 0 1px var(--retainnote-lip); }
-[data-material='carbon'] [aria-current='page'] { position: relative; box-shadow: inset 0 1px var(--retainnote-lip); }
+#article-list .page-row.active { position: relative; background: var(--retainnote-selected); box-shadow: var(--retainnote-chosen); }
+[data-material='shell'] [aria-current='page'] { position: relative; box-shadow: var(--retainnote-chosen); }
 #article-list .page-row { gap: 10px; border-radius: var(--retainnote-radius-sm); transition: background-color var(--retainnote-dur-fast) ease; }
 @media (min-height: 740px) and (pointer: fine) {
 	#article-list .page-row { min-height: var(--retainnote-h-md); }
@@ -71,7 +71,7 @@
 #article-list :is(.page-add, .page-more, .page-toggle):active { background: var(--retainnote-pressed); }
 #article-list .page-icon { display: grid; place-items: center; color: rgb(var(--gray)); }
 #article-list .page-icon svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); stroke-width: var(--retainnote-icon-stroke); }
-/* Here: the page open is the logo itself, nearly: a white block on carbon, its foot the lime (icons/objects.ts: fileCurrent). */
+/* Here: the page open is the logo itself, nearly: a solid block (carbon on white, white on carbon), its foot the lime (icons/objects.ts: fileCurrent). */
 #article-list .page-row.active .page-icon { color: rgb(var(--black)); }
 /* What git has not got yet: a dot (the ● drawn as one, not as an 8px letter), shown on hover and for the page open. */
 #article-list .page-git { width: var(--retainnote-sp-6); height: var(--retainnote-sp-6); border-radius: var(--retainnote-radius-pill); background: currentColor; font-size: 0; opacity: 0; }

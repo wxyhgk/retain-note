@@ -153,7 +153,7 @@ export function SettingsDialog({ section, plugins, models = null, why = '', done
 				}}
 			>
 				{/* On a phone: above the page, its pages in a row scrolled sideways. */}
-				<nav data-material="carbon" className="flex min-h-0 flex-col gap-3 overflow-y-auto bg-(image:--retainnote-shell) shadow-[inset_0_1px_var(--retainnote-lip),inset_-1px_0_var(--retainnote-seam)] p-3 max-[720px]:max-h-[40dvh] max-[720px]:gap-2 max-[720px]:pr-12" aria-label={t('设置')}>
+				<nav data-material="shell" className="flex min-h-0 flex-col gap-3 overflow-y-auto bg-(image:--retainnote-shell) shadow-[inset_0_1px_var(--retainnote-lip),inset_-1px_0_var(--retainnote-seam),inset_-2px_0_var(--retainnote-side)] p-3 max-[720px]:max-h-[40dvh] max-[720px]:gap-2 max-[720px]:pr-12" aria-label={t('设置')}>
 					<label className="flex h-8 flex-none items-center gap-2 rounded-md border border-input bg-(--retainnote-well) px-2 text-(length:--retainnote-fs-ui) text-muted-foreground shadow-(--retainnote-well-edge) focus-within:ring-2 focus-within:ring-ring">
 						<Search aria-hidden className="size-3.5 flex-none" />
 						<input
