@@ -1,3 +1,4 @@
+import { trashedSlug } from '../files/file-manager.mjs';
 import { checkArticle } from '../articles/article-check.mjs';
 import { pageVersion } from '../articles/page-version.mjs';
 import { LastWriters, writerOf } from '../articles/last-writers.mjs';
@@ -60,7 +61,10 @@ export function articleRoutes(api, { site, blogRoot, articles, migrated, history
 	});
 	// To the trash, from where it can be put back.
 	api.delete('/articles/:slug', ({ params }) => articles.exclusive(params.slug, () => manager.trashArticle(params.slug)));
-	api.post('/restored-articles', async ({ json }) => manager.restoreArticle((await json()).trashed));
+	api.post('/restored-articles', async ({ json }) => {
+		const { trashed } = await json();
+		return articles.exclusive(trashedSlug(trashed), () => manager.restoreArticle(trashed));
+	});
 
 	// Under another page, or at the top (`parent` empty): the tree of pages.
 	api.post('/articles/:slug/parent', async ({ params, json }) => {
@@ -127,6 +131,6 @@ export function articleRoutes(api, { site, blogRoot, articles, migrated, history
 	api.get('/git', () => articleGit.status());
 	api.post('/articles/:slug/commit', async ({ params: { slug }, json }) => {
 		const { message } = await json();
-		return articles.exclusive(slug, () => articleGit.commit(slug, message));
+		return articles.queued(slug, () => articleGit.commit(slug, message));
 	});
 }

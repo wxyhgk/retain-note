@@ -94,6 +94,23 @@ test('two values of a row set at once: both kept (the writes to a page one after
 	assert.equal(row.title, 'A2');
 });
 
+test('a row’s title set: the whole of the old one replaced, the author’s own properties and the body as they were', async (t) => {
+	const { blogRoot, articles, databases } = await fixture(t);
+	await articles.create({ slug: 'own', title: '甲', parent: 'runs' });
+	const file = join(blogRoot, 'own', 'index.md');
+	const written = (title) => `---\n${title}方法: B3LYP\ndescription: ''\npubDate: 2026-12-27\nparent: runs\n---\ntitle: 正文里的一行\n`;
+	await writeFile(file, written('title: "旧标题\n  的第二行"\n'));
+	await databases.setTitle('own', '新');
+	assert.equal(await readFile(file, 'utf8'), written("title: '新'\n"));
+	await databases.setTitle('own', '');
+	assert.equal(await readFile(file, 'utf8'), written("title: ''\n"), 'none: an empty one, as before');
+	// None written: put with the properties, not over a line of the body.
+	await writeFile(file, written(''));
+	await databases.setTitle('own', '新');
+	assert.equal((await databases.rows('runs')).find((row) => row.slug === 'own').title, '新');
+	assert.match(await readFile(file, 'utf8'), /\n---\ntitle: 正文里的一行\n$/u);
+});
+
 test('a database is a page of its own: its settings in its ```database block, read and changed there, the rest of its text as it was', async (t) => {
 	const { blogRoot, articles, databases } = await fixture(t);
 	assert.match(await readFile(join(blogRoot, 'runs', 'index.md'), 'utf8'), /^type: database$/mu);

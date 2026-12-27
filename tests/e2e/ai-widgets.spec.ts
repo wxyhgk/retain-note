@@ -51,7 +51,8 @@ test('a widget in an answer: kept a place while written; then it asks the AI, te
 	await expect(echo).toContainText('用 a=7 重算');
 	await expect(echo).toContainText('「参数」：{"a":7}');
 
-	// Told once: what is said next, without it.
+	// Told once: what is said next, without it. (The turn over first: said while it runs, it is put in that turn.)
+	await expect(pane(page).locator('.ai-send')).toHaveAttribute('aria-label', '发送');
 	await tell(page, '上下文 再来');
 	await expect(pane(page).locator('.ai-answer').last()).toContainText('上下文 再来');
 	await expect(pane(page).locator('.ai-answer').last()).not.toContainText('「参数」');

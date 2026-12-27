@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { markdownSection } from '../src/retainnote/ops/markdown-section.mjs';
@@ -919,6 +919,110 @@ test('concurrent control-tree edits to separate passages of the same page both a
 		edit({ old: 'ZZ', new: 'Z' }),
 	]);
 	assert.match(readFileSync(join(blog, slug, 'index.md'), 'utf8'), /\nX Y Z\n$/u);
+});
+
+/** Another program writes the page (`change` of its text) once, right after the operation first reads it, or, if it reads it only in the save, right before that. */
+function writtenMeanwhile(t: TestContext, blog: string, slug: string, change: (source: string) => string): void {
+	const file = join(blog, slug, 'index.md');
+	const { read, save } = ArticleRepository.prototype;
+	let written = false;
+	const write = (page: string) => {
+		if (written || page !== slug) return;
+		written = true;
+		const source = readFileSync(file, 'utf8');
+		const next = change(source);
+		assert.notEqual(next, source, 'the other write changes the page');
+		writeFileSync(file, next);
+	};
+	t.mock.method(ArticleRepository.prototype, 'read', async function (this: ArticleRepository, ...args: Parameters<typeof read>) {
+		const page = await read.apply(this, args);
+		write(args[0]);
+		return page;
+	});
+	t.mock.method(ArticleRepository.prototype, 'save', async function (this: ArticleRepository, ...args: Parameters<typeof save>) {
+		write(args[0]);
+		return save.apply(this, args);
+	});
+	t.after(() => assert.ok(written, 'the other write happened'));
+}
+
+const SPLIT_BODY = '前言。\n\n## 方法\n\n用 B3LYP。\n\n## 结果\n\n能量 -76.4。';
+
+test('split_page keeps what is written elsewhere in the page meanwhile', async (t) => {
+	const blog = temporaryBlog(t);
+	const ops = createRetainNoteOps({ root });
+	const { slug } = await ops.createPage({ title: '项目', body: SPLIT_BODY });
+	writtenMeanwhile(t, blog, slug, (source) => source.replace('前言。', '前言。\n\n刚写的一段。').replace('能量 -76.4。', '能量 -76.41。'));
+	const split = await ops.splitPage({ slug, heading: '方法' });
+	assert.deepEqual(split, { slug: split.slug, title: '方法', address: `/blog/${split.slug}/`, parent: slug });
+	const { source } = await readPage(ops, { slug });
+	assert.ok(source.endsWith(`前言。\n\n刚写的一段。\n\n[方法](/blog/${split.slug}/)\n\n## 结果\n\n能量 -76.41。\n`), source);
+	assert.match((await readPage(ops, { slug: split.slug })).source, /用 B3LYP。\n$/u);
+});
+
+for (const [what, change] of [
+	['changed', (source: string) => source.replace('用 B3LYP。', '用 B3LYP，再加色散校正。')],
+	['taken away', (source: string) => source.replace('## 方法\n\n用 B3LYP。\n\n', '')],
+] as const) {
+	test(`split_page refuses when the section itself is ${what} meanwhile, and leaves no page behind`, async (t) => {
+		const blog = temporaryBlog(t);
+		const ops = createRetainNoteOps({ root });
+		const { slug } = await ops.createPage({ title: '项目', body: SPLIT_BODY });
+		const file = join(blog, slug, 'index.md');
+		const expected = change(readFileSync(file, 'utf8'));
+		writtenMeanwhile(t, blog, slug, change);
+		await assert.rejects(ops.splitPage({ slug, heading: '方法' }), { name: 'ArticleConflictError', statusCode: 409, message: /「方法」.*重新读/u });
+		assert.equal(readFileSync(file, 'utf8'), expected, 'the other write is there whole');
+		assert.deepEqual((await ops.listPages()).map((page) => page.slug), [slug]);
+	});
+}
+
+test('create_page and create_database link from the page above as it is by then', async (t) => {
+	const blog = temporaryBlog(t);
+	const ops = createRetainNoteOps({ root });
+	const { slug } = await ops.createPage({ title: '项目', body: SPLIT_BODY });
+	const page = () => readFileSync(join(blog, slug, 'index.md'), 'utf8');
+	await t.test('create_page', async (t) => {
+		writtenMeanwhile(t, blog, slug, (source) => source.replace('前言。', '前言，改过。'));
+		const child = await ops.createPage({ title: '基组', parent: slug, link_after: '方法' });
+		assert.ok(page().includes('前言，改过。'));
+		assert.ok(page().includes(`用 B3LYP。\n\n[基组](/blog/${child.slug}/)\n\n## 结果`));
+	});
+	await t.test('create_database', async (t) => {
+		writtenMeanwhile(t, blog, slug, (source) => source.replace('能量 -76.4。', '能量 -76.41。'));
+		const database = await ops.createDatabase({ title: '记录', parent: slug });
+		assert.ok(page().includes('能量 -76.41。'));
+		assert.ok(page().includes(database.slug));
+	});
+	await t.test('create_page, its place gone meanwhile: refused, nothing left', async (t) => {
+		const before = (await ops.listPages()).length;
+		writtenMeanwhile(t, blog, slug, (source) => source.replace('## 结果', '## 讨论'));
+		await assert.rejects(ops.createPage({ title: '附录', parent: slug, link_after: '结果' }), /link_after/u);
+		assert.ok(page().includes('## 讨论'));
+		assert.equal((await ops.listPages()).length, before);
+	});
+});
+
+test('publishing refuses a text written after its check; unpublishing keeps it', async (t) => {
+	const blog = temporaryBlog(t);
+	const ops = createRetainNoteOps({ root });
+	const { slug } = await ops.createPage({ title: 'Methods', slug: 'methods', body: '第一段。' });
+	const page = () => readFileSync(join(blog, slug, 'index.md'), 'utf8');
+	await t.test('publish_page', async (t) => {
+		writtenMeanwhile(t, blog, slug, (source) => source.replace('第一段。', '第一段。\n\n第二段。'));
+		await assert.rejects(ops.publishPage({ slug }), { name: 'ArticleConflictError' });
+		assert.match(page(), /第二段。/u);
+		assert.equal((await ops.listPages())[0].draft, true);
+	});
+	await t.test('unpublish_page', async (t) => {
+		await ops.publishPage({ slug });
+		assert.equal((await ops.listPages())[0].draft, false);
+		writtenMeanwhile(t, blog, slug, (source) => source.replace('第一段。', '第一段。\n\n第三段。').replace('Methods', 'Methods 2'));
+		await ops.unpublishPage({ slug });
+		assert.match(page(), /第三段。/u);
+		assert.match(page(), /title: .*Methods 2/u);
+		assert.equal((await ops.listPages())[0].draft, true);
+	});
 });
 
 test('templates are discoverable and create_page can apply a template with frontmatter overrides', async (t) => {

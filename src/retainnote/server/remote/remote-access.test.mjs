@@ -413,3 +413,16 @@ test('the addresses another device may come by: the Wi-Fi’s and Tailscale’s,
 	});
 	assert.deepEqual(found, [{ kind: 'lan', host: '192.168.1.5' }, { kind: 'tailscale', host: '100.101.102.103' }]);
 });
+
+test('on Linux: the wire’s and the Wi-Fi’s by any of their names, not a container’s nor a VPN’s', () => {
+	const at = (address) => [{ address, family: 'IPv4', internal: false }];
+	const lan = ['eth0', 'ens5', 'ens5f0np0', 'enp3s0', 'enp0s31f6', 'enP4p65s0', 'eno1', 'end0', 'enx001122aabbcc', 'wlan0', 'wlp2s0', 'wlo1', 'wlx001122aabbcc'];
+	for (const name of lan) assert.deepEqual(reachableAddresses({ [name]: at('192.168.1.5') }), [{ kind: 'lan', host: '192.168.1.5' }], name);
+	for (const name of ['docker0', 'br-0123456789ab', 'veth1a2b3c4', 'virbr0', 'tun0', 'utun4', 'wg0', 'tailscale0']) assert.deepEqual(reachableAddresses({ [name]: at('172.17.0.1') }), [], name);
+	assert.deepEqual(reachableAddresses({
+		lo: [{ address: '127.0.0.1', family: 'IPv4', internal: true }],
+		ens5: at('10.0.0.7'),
+		docker0: at('172.17.0.1'),
+		tailscale0: at('100.101.102.103'),
+	}), [{ kind: 'lan', host: '10.0.0.7' }, { kind: 'tailscale', host: '100.101.102.103' }]);
+});
