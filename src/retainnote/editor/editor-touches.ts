@@ -2,9 +2,8 @@ import './editor-touches.css';
 import { animate } from 'motion';
 // The system's "reduce motion" heeded (motion-tokens.ts sets it for all of motion).
 import '../ui/motion-tokens';
-import { image } from '../icons/blocks.ts';
 import { markup } from '../icons/draw.ts';
-import { fileText } from '../icons/objects.ts';
+import { fileText, image } from '../icons/objects.ts';
 
 /**
  * The RetainNote's small touches of motion, after ArcMD (MIT, Copyright (c) 2026 ArcMD contributors;

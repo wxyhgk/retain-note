@@ -24,7 +24,7 @@ export const inject = ['retainnote', 'blocks'];
 const json = languages.find((language) => language.name === 'JSON');
 
 const ICON =
-	'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M17.5 14v7M14 17.5h7"/></svg>';
+	'<svg xmlns="http://www.w3.org/2000/svg" class="lucide lucide-app-blocks" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M2.5 2.5L10.75 2.5L10.75 10.75L2.5 10.75zM13.25 2.5L21.5 2.5L21.5 10.75L13.25 10.75zM2.5 13.25L10.75 13.25L10.75 21.5L2.5 21.5zM16.15 12.9L18.65 12.9L18.65 16.15L21.9 16.15L21.9 18.65L18.65 18.65L18.65 21.9L16.15 21.9L16.15 18.65L12.9 18.65L12.9 16.15L16.15 16.15z" fill="currentColor" stroke="none" fill-rule="evenodd"/></svg>';
 
 /** The code block `element` is in (a frame the editor's preview shows), found by its DOM. */
 function blockOf(view: EditorView, element: Element) {

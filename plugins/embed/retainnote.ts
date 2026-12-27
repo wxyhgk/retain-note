@@ -7,7 +7,7 @@ import embedCss from './embed.css?raw';
 import { EMBED_TYPE, embedBlockPlugins, embedMarkdown, insertEmbed, setEmbedHost } from './embed-block.ts';
 
 const ICON =
-	'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/><path d="m10 13-2 2 2 2M14 13l2 2-2 2"/></svg>';
+	'<svg xmlns="http://www.w3.org/2000/svg" class="lucide lucide-embed" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M2 3L22 3L22 7.5L2 7.5zM2 9.5L22 9.5L22 21L2 21zM8.38 17.28L10.99 14.67L9.45 14.67L9.45 12.42L14.83 12.42L14.83 17.8L12.58 17.8L12.58 16.26L9.97 18.87z" fill="currentColor" stroke="none" fill-rule="evenodd"/></svg>';
 
 /** The editor's own parts of the block: the link field, the buttons, the caption. */
 const EDITOR_CSS = `

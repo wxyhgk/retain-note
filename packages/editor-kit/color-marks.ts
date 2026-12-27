@@ -125,8 +125,8 @@ export function colorLine(view: EditorView, name: ColorMark | null, color: strin
 }
 
 const ICON_MARK = 'data-color-icon';
-/** Lucide's baseline: an A over a line. */
-const ICON = `<svg ${ICON_MARK} data-stroke xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"><path d="M4 20h16"/><path d="m6 16 6-12 6 12"/><path d="M8 12h8"/></svg>`;
+/** An A over a line. */
+const ICON = `<svg ${ICON_MARK} data-stroke xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M10 1.5L14 1.5L20 15.75L16.55 15.75L15.19 12.19L8.81 12.19L7.45 15.75L4 15.75zM12 4.59L14.17 9.76L9.83 9.76zM3 18.25L21 18.25L21 22.25L3 22.25z" fill="currentColor" stroke="none" fill-rule="evenodd"/></svg>`;
 
 let open: { close(): void } | null = null;
 

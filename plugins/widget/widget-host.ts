@@ -538,7 +538,7 @@ export function createWidget(widget: { source: string } | { file: string }, meta
 	return figure;
 }
 
-const EXPAND_ICON = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>';
+const EXPAND_ICON = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path fill="none" stroke-linecap="butt" stroke-linejoin="miter" d="M13.5 4.75h5.75v5.75M19.25 4.75l-6 6M10.5 19.25H4.75V13.5M4.75 19.25l6-6"/></svg>';
 
 /** A button over a widget that shows it large (where it is narrow: the AI panel), once. */
 function addExpand(figure: HTMLElement, widget: { source: string } | { file: string }, title: string): void {

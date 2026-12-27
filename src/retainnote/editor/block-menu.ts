@@ -18,6 +18,7 @@ import { FIGURE_TYPE, figureActions } from './figure-block.ts';
 import type { BlockSubmenus, SubmenuGroup } from './block-submenus.ts';
 import { markup, type Drawing } from '../icons/draw.ts';
 import * as actions from '../icons/actions.ts';
+import * as objects from '../icons/objects.ts';
 import * as icons from '../icons/blocks.ts';
 import { copyBlock } from './paste-files.ts';
 import { blockAddress, onlyLink, targetsFor, type LinkTarget } from './link-embeds.ts';
@@ -88,33 +89,33 @@ const iconOf = (entry: MenuEntry) => entry.icon ?? (ENTRY_ICONS[entry.key] ? ico
 const ENTRY_ICONS: Record<string, Drawing> = {
 	'copy-block': actions.copy,
 	duplicate: icons.duplicate,
-	'move-up': icons.arrowUp,
-	'move-down': icons.arrowDown,
-	'move-to': icons.moveTo,
-	delete: icons.trash,
-	'ask-ai': icons.sparkle,
+	'move-up': actions.arrowUp,
+	'move-down': actions.arrowDown,
+	'move-to': actions.forward,
+	delete: actions.trash2,
+	'ask-ai': objects.sparkles,
 	'focus-section': icons.focusOn,
-	split: icons.subPage,
+	split: objects.filePlus,
 	transpose: icons.transpose,
 	'even-widths': icons.evenWidths,
-	recognize: icons.recognize,
-	ocr: icons.recognize,
-	'save-file': icons.saveFile,
-	link: icons.link,
+	recognize: objects.scanText,
+	ocr: objects.scanText,
+	'save-file': objects.fileDown,
+	link: actions.link,
 	// The plugins': a chemistry block's source, a code block run.
-	edit: icons.pencil,
-	'run-block': icons.run,
+	edit: actions.pencil,
+	'run-block': actions.play,
 	'turn-paragraph': icons.text,
 	'turn-h1': icons.heading1,
 	'turn-h2': icons.heading2,
 	'turn-h3': icons.heading3,
-	'turn-bullet': icons.bulletList,
-	'turn-ordered': icons.orderedList,
-	'turn-task': icons.todoList,
-	'turn-quote': icons.quote,
+	'turn-bullet': actions.list,
+	'turn-ordered': actions.listOrdered,
+	'turn-task': actions.listTodo,
+	'turn-quote': objects.textQuote,
 	'turn-code': icons.codeBlock,
 	'turn-callout': icons.callout,
-	'turn-toggle': icons.toggleList,
+	'turn-toggle': actions.listCollapse,
 };
 
 /** Crepe's block menu builder (the Milkdown fork), as much of it as is used here. */
@@ -227,7 +228,7 @@ function entriesFor(view: EditorView, node: ProseNode, pos: number, host: BlockM
 	}));
 	const fold = node.type.name === 'heading' ? host.foldAt?.(pos) : null;
 	if (fold) {
-		entries.push({ key: 'fold', icon: icon(fold === 'folded' ? icons.unfold : icons.fold), label: fold === 'folded' ? t('展开这一节') : t('折叠这一节'), current: false, danger: false, turn: false, run: (view) => toggleFold(view, pos) });
+		entries.push({ key: 'fold', icon: icon(fold === 'folded' ? actions.chevronsUpDown : actions.chevronsDownUp), label: fold === 'folded' ? t('展开这一节') : t('折叠这一节'), current: false, danger: false, turn: false, run: (view) => toggleFold(view, pos) });
 		entries.push({ key: 'focus-section', label: t('只看这一节'), current: false, danger: false, turn: false, run: (view) => focusSection(view, pos) });
 	}
 	if (node.type.name === 'table') {
@@ -465,7 +466,7 @@ export function buildToolbarCopy(builder: ToolbarBuilder): void {
 
 /** 「AI 改写」 at the foot of the toolbar over selected text, in words, as Notion's 「Edit with AI」. */
 export function buildToolbarAsk(builder: ToolbarBuilder, ask: () => void): void {
-	builder.addGroup('ask', 'AI').addItem('ask-ai', { icon: markup(icons.sparkle), label: t('AI 改写'), text: () => t('AI 改写'), active: () => false, onRun: () => ask() });
+	builder.addGroup('ask', 'AI').addItem('ask-ai', { icon: markup(objects.sparkles), label: t('AI 改写'), text: () => t('AI 改写'), active: () => false, onRun: () => ask() });
 }
 
 export const writingKeymap = $prose(() =>

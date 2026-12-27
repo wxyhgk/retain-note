@@ -1,17 +1,7 @@
-import { block, circle, disc, dot, drawing, hex, line, mark, mirror, plug, rect, strip, struck, turn, type Outline } from './draw.ts';
+import { ANGLE, WEIGHT, bar, block, body, circle, disc, dot, drawing, head, hex, line, mark, mirror, plug, post, rect, strip, struck, turn, type Outline } from './draw.ts';
 
 // What a button or a menu's item does, and where it goes: arrows, chevrons, ＋, ⋯, copy, delete, panels.
 // What moves is a thick flat line; what is a thing (a bin, a pen, a panel) a solid with a hole. A family shares its shapes.
-
-type Way = 'up' | 'down' | 'left' | 'right';
-const WAYS: Record<Way, readonly [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-
-/** An open head pointing `way`, its tip at (x, y): a chevron by itself, an arrow with a shaft. */
-const head = (way: Way, x: number, y: number, arm: number): string => {
-	const [dx, dy] = WAYS[way];
-	const [backX, backY] = [x - dx * arm, y - dy * arm];
-	return `M${backX - dy * arm} ${backY - dx * arm} ${x} ${y} ${backX + dy * arm} ${backY + dx * arm}`;
-};
 
 /* ---- ＋, ×, ✓ ---- */
 
@@ -20,9 +10,9 @@ export const minus = drawing('minus', line('M3.75 12h16.5'));
 export const x = drawing('x', line('m5.5 5.5 13 13M18.5 5.5l-13 13'));
 export const check = drawing('check', line('m3.75 12.25 5.5 5.5L20.5 6.25'));
 export const checkCheck = drawing('check-check', line('m1.5 12.5 4.75 4.75 9.5-9.75M12 17.25l.5.5L22.5 7.5'));
-export const squareCheck = drawing('square-check', block(rect(3, 3, 18, 18), mark.check(12, 12, 4.75, 2.5)));
+export const squareCheck = drawing('square-check', block(rect(3, 3, 18, 18), mark.check(12, 12, 4.75, WEIGHT.line)));
 export const ellipsis = drawing('ellipsis', dot(4.75, 12, 1.75), dot(12, 12, 1.75), dot(19.25, 12, 1.75));
-export const gripVertical = drawing('grip-vertical', ...[5.5, 12, 18.5].flatMap((y) => [dot(8.5, y, 1.6), dot(15.5, y, 1.6)]));
+export const gripVertical = drawing('grip-vertical', ...[5.5, 12, 18.5].flatMap((y) => [dot(8.5, y), dot(15.5, y)]));
 
 /* ---- Chevrons ---- */
 
@@ -33,7 +23,7 @@ export const chevronRight = drawing('chevron-right', line(head('right', 15, 12, 
 export const chevronsRight = drawing('chevrons-right', line(head('right', 11, 12, 5.75) + head('right', 18.5, 12, 5.75)));
 export const chevronsUpDown = drawing('chevrons-up-down', line(head('up', 12, 4.5, 4.75) + head('down', 12, 19.5, 4.75)));
 export const chevronsDownUp = drawing('chevrons-down-up', line(head('down', 12, 8.5, 4.75) + head('up', 12, 15.5, 4.75)));
-export const circleChevronDown = drawing('circle-chevron-down', block(disc(12, 12, 10), mark.chevron(12, 12.5, 90, 4, 2.5)));
+export const circleChevronDown = drawing('circle-chevron-down', block(body.round, mark.chevron(12, 12.5, 90, 4, WEIGHT.line)));
 
 /* ---- Arrows ---- */
 
@@ -66,41 +56,39 @@ export const minimize2 = drawing('minimize-2', line('M13.75 4.5v5.75h5.75M13.75 
 export const expand = drawing('expand', line('M4.25 9.5V4.25H9.5M14.5 4.25h5.25V9.5M19.75 14.5v5.25H14.5M9.5 19.75H4.25V14.5'));
 export const scaling = drawing('scaling', block(rect(3, 3, 18, 18), [[17, 7], [17, 13], [14.9, 10.9], [10.9, 14.9], [13, 17], [7, 17], [7, 11], [9.1, 13.1], [13.1, 9.1], [11, 7]]));
 export const externalLink = drawing('external-link', OUT);
-export const squareArrowOutUpRight = drawing('square-arrow-out-up-right', OUT);
 export const logIn = drawing('log-in', line(`M13.5 4.25h6.25v15.5H13.5M3 12h10.5${head('right', 13.5, 12, 4.5)}`));
 export const logOut = drawing('log-out', line(`M10.5 4.25H4.25v15.5h6.25M9 12h10.5${head('right', 19.5, 12, 4.5)}`));
 
 const TRAY = 'M4.25 14v5.75h15.5V14';
 export const upload = drawing('upload', line(`${TRAY}M12 15.5V4.5${head('up', 12, 4.5, 5)}`));
 export const download = drawing('download', line(`${TRAY}M12 3v11${head('down', 12, 14, 5)}`));
-export const send = drawing('send', block([[1.75, 10.25], [22.25, 1.75], [13.75, 22.25], [10.75, 13.25]], strip([[11.9, 12.1], [16.5, 7.5]], 1.9)));
+export const send = drawing('send', block([[1.75, 10.25], [22.25, 1.75], [13.75, 22.25], [10.75, 13.25]], strip([[11.9, 12.1], [16.5, 7.5]], WEIGHT.fine)));
 
-const LINKS = strip([[10.25, 7.25], [5, 7.25], [2.5, 12], [5, 16.75], [10.25, 16.75]], 2.6);
-export const link = drawing('link', block(...[LINKS, mirror(LINKS), rect(7.5, 10.7, 9, 2.6)].map((each) => turn(each, -45))));
-export const link2 = drawing('link-2', block(LINKS, mirror(LINKS), rect(7.5, 10.7, 9, 2.6)));
-export const unlink = drawing('unlink', block(...[LINKS, mirror(LINKS)].map((each) => turn(each, -45)), ...[rect(10.8, 1, 2.4, 3.5), rect(10.8, 19.5, 2.4, 3.5)].map((each) => turn(each, -45))));
+const LINKS = strip([[10.25, 7.25], [5, 7.25], [2.5, 12], [5, 16.75], [10.25, 16.75]], WEIGHT.line);
+export const link = drawing('link', block(...[LINKS, mirror(LINKS), bar(7.5, 12, 9, WEIGHT.line)].map((each) => turn(each, -ANGLE.point))));
+export const link2 = drawing('link-2', block(LINKS, mirror(LINKS), bar(7.5, 12, 9, WEIGHT.line)));
+export const unlink = drawing('unlink', block(...[LINKS, mirror(LINKS)].map((each) => turn(each, -ANGLE.point)), ...[post(12, 1, 3.5, WEIGHT.line), post(12, 19.5, 3.5, WEIGHT.line)].map((each) => turn(each, -ANGLE.point))));
 
 /* ---- Doing something to it ---- */
 
-export const copy = drawing('copy', block(rect(8.75, 8.75, 13.25, 13.25), [[2, 2], [15.25, 2], [15.25, 6.5], [6.5, 6.5], [6.5, 15.25], [2, 15.25]]));
+export const copy = drawing('copy', block(body.front, body.behind));
 /** A clipboard: its clip apart from its board. */
 const BOARD: Outline[] = [[[3.75, 3.5], [6, 3.5], [6, 8], [18, 8], [18, 3.5], [20.25, 3.5], [20.25, 22], [3.75, 22]], rect(8, 1.75, 8, 4.25)];
 export const clipboardCopy = drawing('clipboard-copy', block(...BOARD, mark.arrow(12, 15, 90, 4)));
-export const trash2 = drawing('trash-2', block([[8, 1.75], [16, 1.75], [16, 4], [21.5, 4], [21.5, 7], [2.5, 7], [2.5, 4], [8, 4]], [[4, 9], [20, 9], [18.5, 22.25], [5.5, 22.25]], rect(8.4, 11.75, 2.1, 7.25), rect(13.5, 11.75, 2.1, 7.25)));
+export const trash2 = drawing('trash-2', block([[8, 1.75], [16, 1.75], [16, 4], [21.5, 4], [21.5, 7], [2.5, 7], [2.5, 4], [8, 4]], [[4, 9], [20, 9], [18.5, 22.25], [5.5, 22.25]], post(9.45, 11.75, 7.25, WEIGHT.fine), post(14.55, 11.75, 7.25, WEIGHT.fine)));
 export const search = drawing('search', circle(10.25, 10.25, 6.75), line('m15 15 6.5 6.5'));
 
 /** A pencil, its rubber apart. */
 const PENCIL: Outline[] = [[[2.5, 21.5], [3.75, 15.25], [14.25, 4.75], [19.25, 9.75], [8.75, 20.25]], [[15.75, 3.25], [17.5, 1.5], [22.5, 6.5], [20.75, 8.25]]];
-const PEN_LINE = rect(13, 19, 9, 2.5);
+const PEN_LINE = bar(13, 20.25, 9, WEIGHT.line);
 export const pencil = drawing('pencil', block(...PENCIL));
 export const pencilLine = drawing('pencil-line', block(...PENCIL, PEN_LINE));
-export const penLine = drawing('pen-line', block(...PENCIL, PEN_LINE));
 /** A pen over a sheet, the sheet cut away round it. */
 export const PEN_OVER: Outline = [[8, 16], [8.9, 11.6], [18.4, 2.1], [21.9, 5.6], [12.4, 15.1]];
 export const penSheet = (left: number, top: number): Outline => [[left, top], [18 - top, top], [6.75, 11.25], [5.25, 18.75], [12.75, 17.25], [19.5, 10.5], [19.5, 22], [left, 22]];
 export const squarePen = drawing('square-pen', block(penSheet(2, 4.5), PEN_OVER));
 export const scissors = drawing('scissors', block(hex(6, 6, 4.25), hex(6, 6, 1.6), hex(6, 18, 4.25), hex(6, 18, 1.6)), line('M9 7.75 21 18.5M9 16.25 21 5.5'));
-export const mousePointerClick = drawing('mouse-pointer-click', block([[8.25, 8.25], [22.5, 13], [16.25, 16.25], [13, 22.5]], rect(7.5, 1.5, 2.25, 4), rect(1.5, 7.5, 4, 2.25), strip([[2.75, 2.75], [5.75, 5.75]])));
+export const mousePointerClick = drawing('mouse-pointer-click', block([[8.25, 8.25], [22.5, 13], [16.25, 16.25], [13, 22.5]], post(8.62, 1.5, 4), bar(1.5, 8.62, 4, WEIGHT.mark), strip([[2.75, 2.75], [5.75, 5.75]])));
 export const merge = drawing('merge', line(`M5 20.5l7-7.5 7 7.5M12 14V5${head('up', 12, 5, 5)}`));
 
 /* ---- On and off: what is on has its hole closed ---- */
@@ -118,49 +106,49 @@ export const eyeOff = drawing('eye-off', struck(...EYE));
 export const play = drawing('play', block([[5.5, 2.5], [21.5, 12], [5.5, 21.5]]));
 export const pause = drawing('pause', block(rect(5, 3.5, 5, 17), rect(14, 3.5, 5, 17)));
 export const square = drawing('square', block(rect(4, 4, 16, 16), rect(6.5, 6.5, 11, 11)), plug(rect(4, 4, 16, 16)));
-export const circleStop = drawing('circle-stop', block(disc(12, 12, 10), rect(8.5, 8.5, 7, 7)));
+export const circleStop = drawing('circle-stop', block(body.round, rect(8.5, 8.5, 7, 7)));
 
 /* ---- Settings, filters ---- */
 
 const GEAR: Outline = [0, 60, 120, 180, 240, 300].flatMap((at) => ([[7.9, -20], [11, -14], [11, 14], [7.9, 20]] as const).map(([r, off]) => { const angle = ((at + off) * Math.PI) / 180; return [12 + r * Math.cos(angle), 12 + r * Math.sin(angle)] as const; }));
 export const settings = drawing('settings', block(GEAR, hex(12, 12, 4)));
-export const settings2 = drawing('settings-2', block(hex(7, 6.75, 4.5), rect(13, 5.5, 9, 2.5), hex(17, 17.25, 4.5), rect(2, 16, 9, 2.5)));
-export const slidersHorizontal = drawing('sliders-horizontal', block(hex(16, 6.75, 4.5), rect(2, 5.5, 8, 2.5), hex(8, 17.25, 4.5), rect(14, 16, 8, 2.5)));
+export const settings2 = drawing('settings-2', block(hex(7, 6.75, 4.5), bar(13, 6.75, 9, WEIGHT.line), hex(17, 17.25, 4.5), bar(2, 17.25, 9, WEIGHT.line)));
+export const slidersHorizontal = drawing('sliders-horizontal', block(hex(16, 6.75, 4.5), bar(2, 6.75, 8, WEIGHT.line), hex(8, 17.25, 4.5), bar(14, 17.25, 8, WEIGHT.line)));
 export const listFilter = drawing('list-filter', line('M3 6h18M6.5 12h11M10 18h4'));
 
 /* ---- Lines of text, lists ---- */
 
 export const alignLeft = drawing('align-left', line('M3 6h18M3 12h10.5M3 18h14'));
-export const textAlignStart = drawing('text-align-start', line('M3 6h18M3 12h10.5M3 18h14'));
 export const alignJustify = drawing('align-justify', line('M3 6h18M3 12h18M3 18h18'));
 export const wrapText = drawing('wrap-text', line(`M3 5h18M3 18h5M3 11.5h17V18h-6${head('left', 14, 18, 3)}`));
 export const space = drawing('space', line('M3.75 8.5v7h16.5v-7'));
-export const textSearch = drawing('text-search', line('M3 6h18M3 12h5.5M3 18h5.5'), block(...mark.lens(16, 15.25, 4.75, 2.25)));
+export const textSearch = drawing('text-search', line('M3 6h18M3 12h5.5M3 18h5.5'), block(...mark.lens(16, 15.25, 4.75, WEIGHT.mark)));
 export const textSelect = drawing('text-select', line('M2.5 9h9M2.5 15h6'), line('M13.5 4.25h3.25v15.5H13.5M20 4.25h-3.25M20 19.75h-3.25'));
-export const list = drawing('list', ...[6, 12, 18].map((y) => dot(4.25, y, 1.5)), line('M8.5 6H21M8.5 12H21M8.5 18H21'));
-export const listOrdered = drawing('list-ordered', line('M10 6h11M10 18h11'), block(strip([[3, 4.25], [5.5, 4.25], [5.5, 9.75]], 2), strip([[2.75, 14.75], [6, 14.75], [6, 17.5], [3.75, 17.5], [3.75, 20.25], [7, 20.25]], 1.8)));
+export const list = drawing('list', ...[6, 12, 18].map((y) => dot(4.25, y)), line('M8.5 6H21M8.5 12H21M8.5 18H21'));
+export const listOrdered = drawing('list-ordered', line('M10 6h11M10 18h11'), block(strip([[3, 4.25], [5.5, 4.25], [5.5, 9.75]], WEIGHT.fine), strip([[2.75, 14.75], [6, 14.75], [6, 17.5], [3.75, 17.5], [3.75, 20.25], [7, 20.25]], WEIGHT.fine)));
 export const listTodo = drawing('list-todo', block(rect(2.5, 3.5, 7, 7)), line('m2.5 16.75 2.5 2.5 4.75-5M13 7h8.5M13 17h8.5'));
 export const listChecks = drawing('list-checks', line('m2.5 6.75 2.5 2.5 4.75-5M2.5 16.75l2.5 2.5 4.75-5M13 7h8.5M13 17h8.5'));
 export const listCollapse = drawing('list-collapse', line(`M11.5 6H21M11.5 12H21M11.5 18H21${head('right', 6.5, 12, 3.5)}`));
+export const indentIncrease = drawing('list-indent-increase', line(`M3 5h18M12.5 12H21M3 19h18${head('right', 8, 12, 3.75)}`));
+export const indentDecrease = drawing('list-indent-decrease', line(`M3 5h18M12.5 12H21M3 19h18${head('left', 3.75, 12, 3.75)}`));
 export const listRestart = drawing('list-restart', line('M3 6h18M3 12h5M3 18h5M12.25 9.75v4.5h4.5M12.5 14.25a4.25 4.25 0 1 1 .25 3.25'));
 
 /* ---- Panels, columns, layouts: the panel meant is the solid, the rest of the window the hole ---- */
 
-const FRAME = rect(2, 3.75, 20, 16.5);
 const REST_RIGHT = rect(11, 6, 8.75, 12);
-export const panelLeft = drawing('panel-left', block(FRAME, REST_RIGHT));
-export const panelLeftOpen = drawing('panel-left-open', block(FRAME, REST_RIGHT, mark.chevron(15.4, 12, 0, 2.75, 2.1)));
-export const panelRight = drawing('panel-right', block(FRAME, mirror(REST_RIGHT)));
-export const panelRightOpen = drawing('panel-right-open', block(FRAME, mirror(REST_RIGHT), mark.chevron(8.6, 12, 180, 2.75, 2.1)));
-export const panelRightClose = drawing('panel-right-close', block(FRAME, mirror(REST_RIGHT), mark.chevron(8.6, 12, 0, 2.75, 2.1)));
+export const panelLeft = drawing('panel-left', block(body.window, REST_RIGHT));
+export const panelLeftOpen = drawing('panel-left-open', block(body.window, REST_RIGHT, mark.chevron(15.4, 12, 0, 2.75, WEIGHT.fine)));
+export const panelRight = drawing('panel-right', block(body.window, mirror(REST_RIGHT)));
+export const panelRightOpen = drawing('panel-right-open', block(body.window, mirror(REST_RIGHT), mark.chevron(8.6, 12, 180, 2.75, WEIGHT.fine)));
+export const panelRightClose = drawing('panel-right-close', block(body.window, mirror(REST_RIGHT), mark.chevron(8.6, 12, 0, 2.75, WEIGHT.fine)));
 export const columns2 = drawing('columns-2', block(rect(2, 3.75, 9, 16.5), rect(13, 3.75, 9, 16.5)));
 export const columns3 = drawing('columns-3', block(...[2, 9.25, 16.5].map((left) => rect(left, 3.75, 5.5, 16.5))));
 export const pictureInPicture2 = drawing('picture-in-picture-2', block([[2, 3.75], [22, 3.75], [22, 10.5], [10.5, 10.5], [10.5, 20.25], [2, 20.25]], rect(12.5, 12.5, 9.5, 7.75)));
 export const rectangleVertical = drawing('rectangle-vertical', block(rect(5, 2, 14, 20), rect(7.5, 4.5, 9, 15)), plug(rect(5, 2, 14, 20)));
-export const layoutGrid = drawing('layout-grid', block(...[2.5, 13.25].flatMap((y) => [2.5, 13.25].map((left) => rect(left, y, 8.25, 8.25)))));
+export const layoutGrid = drawing('layout-grid', block(...[2.5, 13.25].flatMap((y) => [2.5, 13.25].map((left) => body.tile(left, y)))));
 export const table = drawing('table', block(rect(2, 3.75, 20, 4.75), ...[10.25, 16].flatMap((y) => [2, 12.9].map((left) => rect(left, y, 9.1, 4.25)))));
 export const table2 = drawing('table-2', block(rect(2, 3.75, 20, 5), rect(2, 10.75, 6.25, 9.5), rect(10.25, 10.75, 11.75, 9.5)));
-export const squareKanban = drawing('square-kanban', block(rect(3, 3, 18, 18), rect(6.25, 6.25, 2.5, 11.5), rect(10.75, 6.25, 2.5, 5.5), rect(15.25, 6.25, 2.5, 8.5)));
+export const squareKanban = drawing('square-kanban', block(rect(3, 3, 18, 18), post(7.5, 6.25, 11.5, WEIGHT.line), post(12, 6.25, 5.5, WEIGHT.line), post(16.5, 6.25, 8.5, WEIGHT.line)));
 export const galleryThumbnails = drawing('gallery-thumbnails', block(rect(2, 3.5, 20, 12), rect(2, 17.75, 5.25, 3), rect(9.4, 17.75, 5.25, 3), rect(16.75, 17.75, 5.25, 3)));
 export const group = drawing('group', block(rect(2.5, 2.5, 19, 8.5), rect(2.5, 13, 19, 8.5)));
 

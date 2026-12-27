@@ -41,7 +41,8 @@ import { touchPlugins } from '@blog/editor-kit/blocks/touches.ts';
 import { popCopyButtons } from './editor-touches';
 import { linkCardPlugin } from './link-card.ts';
 import { tableMenus } from './table-menus.ts';
-import { chevronDown, copy, gripVertical, plus, x } from '../icons/actions.ts';
+import * as actions from '../icons/actions.ts';
+import * as objects from '../icons/objects.ts';
 import * as icons from '../icons/blocks.ts';
 import { markup, type Drawing } from '../icons/draw.ts';
 import './editor-menus.css';
@@ -51,7 +52,7 @@ import { t } from '@blog/i18n/index.mjs';
 const icon = (drawing: Drawing, size = 16) => markup(drawing, { size });
 
 /** The link preview's: the fork's copy button, of its own (the link icon then only shows); spread, the npm types not knowing it. */
-const LINK_COPY = { copyButton: icon(copy) };
+const LINK_COPY = { copyButton: icon(actions.copy) };
 
 /** The fork's: Crepe made without its own undo (`history: false`); spread, the npm types not knowing it. */
 const WITHOUT_HISTORY = { history: false };
@@ -127,11 +128,11 @@ export function createNoteCrepe({ root, opening, scroller, images, renderPreview
 				// Tab and ⇧Tab by the indent the code already uses (four spaces in Python written so); 换行 in its bar (code-wrap.ts).
 				extensions: [codeIndentByContent(), codeWrapToggle(), codeTheme()],
 				theme: CODE_THEME,
-				copyIcon: icon(copy, 14),
-				expandIcon: icon(chevronDown, 14),
-				searchIcon: icon(icons.search, 14),
-				clearSearchIcon: icon(x, 14),
-				previewToggleIcon: (previewOnly: boolean) => icon(previewOnly ? icons.pencil : icons.hide, 14),
+				copyIcon: icon(actions.copy, 14),
+				expandIcon: icon(actions.chevronDown, 14),
+				searchIcon: icon(actions.search, 14),
+				clearSearchIcon: icon(actions.x, 14),
+				previewToggleIcon: (previewOnly: boolean) => icon(previewOnly ? actions.pencil : actions.eyeOff, 14),
 				copyText: t('复制'),
 				previewLabel: t('预览'),
 				previewLoading: t('正在渲染…'),
@@ -159,7 +160,7 @@ export function createNoteCrepe({ root, opening, scroller, images, renderPreview
 				strikethroughLabel: t('删除线'),
 				codeIcon: icon(icons.code),
 				codeLabel: t('行内代码'),
-				linkIcon: icon(icons.link),
+				linkIcon: icon(actions.link),
 				linkLabel: t('链接'),
 				latexIcon: icon(icons.inlineEquation),
 				latexLabel: t('公式'),
@@ -171,17 +172,17 @@ export function createNoteCrepe({ root, opening, scroller, images, renderPreview
 			// Pointed at, a link says where it goes, as Notion's: 🌐 the address (it opens it), copy, 编辑, and the link taken off the words (link-card.ts).
 			[CrepeFeature.LinkTooltip]: {
 				inputPlaceholder: t('粘贴链接…'),
-				linkIcon: icon(icons.globe),
+				linkIcon: icon(objects.globe),
 				...LINK_COPY,
 				editButton: `<span>${t('编辑')}</span>`,
-				removeButton: icon(icons.unlink),
-				confirmButton: icon(icons.check),
+				removeButton: icon(actions.unlink),
+				confirmButton: icon(actions.check),
 				onCopyLink: workspace?.onCopyLink,
 			},
 			[CrepeFeature.ListItem]: { checkBoxCheckedIcon: icon(icons.taskDone, 24), checkBoxUncheckedIcon: icon(icons.taskOpen, 24) },
 			[CrepeFeature.ImageBlock]: {
-				inlineImageIcon: icon(icons.image),
-				blockImageIcon: icon(icons.image),
+				inlineImageIcon: icon(objects.image),
+				blockImageIcon: icon(objects.image),
 				blockCaptionIcon: icon(icons.caption),
 				proxyDomURL: images.fileUrl,
 				onUpload: workspace?.onUpload ?? (async () => ''),
@@ -193,8 +194,8 @@ export function createNoteCrepe({ root, opening, scroller, images, renderPreview
 				blockConfirmButton: t('确定'),
 			},
 			[CrepeFeature.BlockEdit]: {
-				handleAddIcon: icon(plus),
-				handleDragIcon: icon(gripVertical),
+				handleAddIcon: icon(actions.plus),
+				handleDragIcon: icon(actions.gripVertical),
 				slashMenu: {
 					triggers: SLASH_TRIGGERS,
 					inlineTriggers: SLASH_INLINE_TRIGGERS,
@@ -209,39 +210,39 @@ export function createNoteCrepe({ root, opening, scroller, images, renderPreview
 					h4: null,
 					h5: null,
 					h6: null,
-					quote: { label: t('引用'), icon: icon(icons.quote) },
+					quote: { label: t('引用'), icon: icon(objects.textQuote) },
 					divider: { label: t('分割线'), icon: icon(icons.divider) },
 				},
 				listGroup: {
 					label: t('列表'),
-					bulletList: { label: t('无序列表'), icon: icon(icons.bulletList) },
-					orderedList: { label: t('有序列表'), icon: icon(icons.orderedList) },
-					taskList: { label: t('待办'), icon: icon(icons.todoList) },
+					bulletList: { label: t('无序列表'), icon: icon(actions.list) },
+					orderedList: { label: t('有序列表'), icon: icon(actions.listOrdered) },
+					taskList: { label: t('待办'), icon: icon(actions.listTodo) },
 				},
 				advancedGroup: {
 					label: t('插入'),
-					image: workspace ? { label: t('图片'), icon: icon(icons.image) } : null,
+					image: workspace ? { label: t('图片'), icon: icon(objects.image) } : null,
 					codeBlock: { label: t('代码'), icon: icon(icons.codeBlock) },
-					table: { label: t('表格'), icon: icon(icons.table) },
-					math: { label: t('公式'), icon: icon(icons.equation) },
+					table: { label: t('表格'), icon: icon(actions.table) },
+					math: { label: t('公式'), icon: icon(objects.sigma) },
 				},
 				...workspace?.blockEdit,
 			},
 			// The words of a table's buttons (its row's and column's: 上方插入行…). `labels` is the fork's, not the npm release's.
 			[CrepeFeature.Table]: {
-				addRowIcon: icon(plus, 14),
-				addColIcon: icon(plus, 14),
-				rowDragHandleIcon: icon(gripVertical, 14),
+				addRowIcon: icon(actions.plus, 14),
+				addColIcon: icon(actions.plus, 14),
+				rowDragHandleIcon: icon(actions.gripVertical, 14),
 				colDragHandleIcon: icon(icons.gripHorizontal, 14),
 				insertRowAboveIcon: icon(icons.rowAbove),
 				insertRowBelowIcon: icon(icons.rowBelow),
 				insertColLeftIcon: icon(icons.columnLeft),
 				insertColRightIcon: icon(icons.columnRight),
-				alignLeftIcon: icon(icons.textLeft),
+				alignLeftIcon: icon(actions.alignLeft),
 				alignCenterIcon: icon(icons.textCenter),
 				alignRightIcon: icon(icons.textRight),
-				deleteRowIcon: icon(icons.trash),
-				deleteColIcon: icon(icons.trash),
+				deleteRowIcon: icon(actions.trash2),
+				deleteColIcon: icon(actions.trash2),
 				labels: {
 					add_row: t('添加行'),
 					add_col: t('添加列'),

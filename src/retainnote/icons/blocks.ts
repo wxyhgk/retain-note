@@ -1,74 +1,84 @@
-import { drawing, type Shape } from './draw.ts';
-import { box, circle, dot, line } from './outline.ts';
+import { WEIGHT, bar, block, body, disc, dot, drawing, head, line, mark, pip, post, rect, strip, type Outline, type Point, type Shape } from './draw.ts';
+import { corners } from './objects.ts';
 
-// The editor's: kinds of blocks (/ menu, 转换成), the toolbar over chosen words, a picture's tools.
+// The editor's own: kinds of blocks (/ menu, 转换成), the toolbar over chosen words, the block menu, a picture's and a
+// table's tools. Only what is drawn nowhere else: a bin, a list, a link are actions.ts's, a globe or a quote objects.ts's.
 
-// Those drawn as solids already, by the names they have here.
-export { list as bulletList, listOrdered as orderedList, listTodo as todoList, columns2, columns3, link, unlink, pencilLine as annotate, trash2 as trash, pencil, arrowUp, arrowDown, arrowUpRight as openOutside, download, search, eyeOff as hide, check, play as run, maximize2 as enlarge, moveHorizontal as fullWidth, wrapText as wrap, listCollapse as toggleList } from './actions.ts';
-export { textQuote as quote, layoutTemplate as template, sparkles as sparkle, keyboard, filePlus2 as subPage, globe, fileSymlink as pageLink, sigma as equation, paperclip as attachment } from './objects.ts';
+const { stem } = WEIGHT;
 
 // Kinds of blocks.
-export const text = drawing('type', line('M5.5 7.5V5.25h13V7.5M12 5.25v13.5M9.5 18.75h5'));
-const letterH = line('M3.75 6v12M12 6v12M3.75 12H12');
-export const heading1 = drawing('heading-1', letterH, line('m16 12.5 2.75-1.75V18'));
-export const heading2 = drawing('heading-2', letterH, line('M16 12.75a2.25 2.25 0 1 1 4.1 1.3L16 18h4.75'));
-export const heading3 = drawing('heading-3', letterH, line('M16.25 10.75h4.25L18.1 13.6A2.25 2.25 0 1 1 16 17'));
-export const codeBlock = drawing('square-code', box(3.25, 4.5, 17.5, 15, 3), line('M9.75 9.25 7 12l2.75 2.75M14.25 9.25 17 12l-2.75 2.75'));
-export const callout = drawing('callout', box(3.25, 5, 17.5, 14, 3), dot(7.75, 10, 1.5), line('M11.5 10h5.25M7 14.5h9.75'));
-const faint = (d: string): Shape => ['path', { d, opacity: 0.4 }];
-export const divider = drawing('separator-horizontal', line('M3.5 12h17'), faint('M6.5 6.5h11M6.5 17.5h11'));
-export const image = drawing('image', box(3.25, 4.5, 17.5, 15, 3), circle(8.5, 9.5, 1.4), line('m3.6 16.9 4-3.6c.66-.6 1.67-.6 2.34 0l1.96 1.75 2.36-2.2c.67-.63 1.71-.63 2.38 0l3.76 3.5'));
-export const table = drawing('table', box(3.25, 4.5, 17.5, 15, 3), line('M3.25 9.5h17.5M3.25 14.5h17.5M9.75 9.5v10'));
-export const database = drawing('database', ['ellipse', { cx: 12, cy: 6.25, rx: 7.5, ry: 2.75 }], line('M4.5 6.25v11.5c0 1.52 3.36 2.75 7.5 2.75s7.5-1.23 7.5-2.75V6.25M4.5 12c0 1.52 3.36 2.75 7.5 2.75s7.5-1.23 7.5-2.75'));
-export const inlineEquation = drawing('radical', line('M3.5 13h2.4l2.6 5.75L12 5.25h8.5M13.25 11.25l5.25 6.25M18.5 11.25l-5.25 6.25'));
-export const contents = drawing('table-of-contents', line('M4 6.5h11M7.5 12H15M7.5 17.5H15'), dot(19.25, 6.5), dot(19.25, 12), dot(19.25, 17.5));
+/** A T: its arms, what hangs from them, its stem (and a foot under that). */
+const letterT = (left: number, right: number, top: number, foot: number, serif: number): Outline[] => {
+	const [middle, under] = [(left + right) / 2, top + stem];
+	return [rect(left, top, right - left, stem), rect(left, under, stem, 2.3), rect(right - stem, under, stem, 2.3), rect(middle - stem / 2, under, stem, foot - under - (serif ? stem : 0)), ...(serif ? [rect(middle - serif, foot - stem, 2 * serif, stem)] : [])];
+};
+export const text = drawing('type', block(...letterT(3.5, 20.5, 3, 21, 4.25)));
+const letterH = [rect(1.75, 4.75, stem, 14.5), rect(12.25 - stem, 4.75, stem, 14.5), bar(1.75 + stem, 12, 10.5 - 2 * stem, stem)];
+export const heading1 = drawing('heading-1', block(...letterH, [[21.25 - stem, 4.75], [21.25, 4.75], [21.25, 19.25], [21.25 - stem, 19.25], [21.25 - stem, 8.25], [15.75, 9.75], [15.75, 6.5]]));
+export const heading2 = drawing('heading-2', block(...letterH, strip([[15.25, 6], [21, 6], [21, 12], [16.5, 12], [16.5, 18], [22.25, 18]], WEIGHT.line)));
+export const heading3 = drawing('heading-3', block(...letterH, strip([[15.25, 6], [21, 6], [21, 18], [15.25, 18]], WEIGHT.line), bar(16.5, 12, 3.25, WEIGHT.line)));
+export const codeBlock = drawing('square-code', block(body.window, mark.chevron(8, 12, 180, 3.6, WEIGHT.line), mark.chevron(16, 12, 0, 3.6, WEIGHT.line)));
+export const callout = drawing('callout', block(rect(1.75, 4, 20.5, 16), rect(5, 7.25, 3.5, 3.5), bar(11, 9, 8, WEIGHT.mark), bar(5, 15.1, 14, WEIGHT.mark)));
+export const divider = drawing('separator-horizontal', block(rect(4.5, 2, 15, 5.75), bar(1.5, 12, 21, WEIGHT.line), rect(4.5, 16.25, 15, 5.75)));
+/** A slice of a drum: the lower half of an ellipse, `tall` of it. */
+const slice = (y: number, tall: number): Outline => {
+	const rim = Array.from({ length: 21 }, (_, at): Point => [12 + 9 * Math.cos((at * 9 * Math.PI) / 180), 3.25 * Math.sin((at * 9 * Math.PI) / 180)]);
+	return [...rim.map(([x, down]): Point => [x, y + down]), ...rim.reverse().map(([x, down]): Point => [x, y + tall + down])];
+};
+export const database = drawing('database', block(disc(12, 5, 9, 3.25), slice(7.25, 4.5), slice(14, 4.5)));
+export const inlineEquation = drawing('radical', block(strip([[1.25, 12.75], [4.25, 12.75], [6.75, 19.5], [8.75, 19.5], [11.75, 4.25], [22.5, 4.25]], WEIGHT.line), mark.cross(17.25, 14, 5.5, WEIGHT.line)));
+export const contents = drawing('table-of-contents', line('M3 6h11.5M7 12h7.5M7 18h7.5'), ...[6, 12, 18].map((y) => dot(19.5, y)));
 /** A plugin's command. */
-export const command = drawing('terminal', line('m5 7.5 4.5 4.5L5 16.5M12 17h7'));
+export const prompt = drawing('prompt', line('m3.5 5.5 6.5 6.5-6.5 6.5M12 19h9'));
 
 // The toolbar over chosen words.
-export const bold = drawing('bold', ['path', { d: 'M7.25 5h5.4a3.4 3.4 0 0 1 0 6.8h-5.4zM7.25 11.8h6.2a3.6 3.6 0 0 1 0 7.2h-6.2z', strokeWidth: 2.4 }]);
-export const italic = drawing('italic', line('M10.25 5h7M6.75 19h7M14 5l-4 14'));
-export const underline = drawing('underline', line('M7 4.5v6a5 5 0 0 0 10 0v-6M5.5 19.75h13'));
-export const strike = drawing('strikethrough', line('M16.4 7.6C15.8 5.9 14.2 5 12.1 5 9.6 5 7.6 6.2 7.6 8.4c0 1 .4 1.75 1.2 2.35M4 12.25h16M15.4 14.2c.7.55 1.1 1.2 1.1 2.1 0 1.85-1.85 2.8-4.35 2.8-2.6 0-4.4-1-4.9-2.9'));
-export const highlight = drawing('highlighter', line('m9 12 6.75-6.75a1.75 1.75 0 0 1 2.5 0l1 1a1.75 1.75 0 0 1 0 2.5L12.5 15.5zM9 12l-1.75 3.5L9 17.25l3.5-1.75M4 20.25h9.5'));
+export const bold = drawing('bold', block([[4.75, 2.75], [14.5, 2.75], [18, 5.75], [18, 9.25], [16, 11.5], [19.5, 14.25], [19.5, 18], [15.75, 21.25], [4.75, 21.25]], rect(8.75, 6, 5.25, 3.75), rect(8.75, 13.25, 6.5, 4.5)));
+const leaning = stem * 1.1;
+export const italic = drawing('italic', block(rect(9, 3, 11.5, stem), [[16.3 - leaning, 3 + stem], [16.3, 3 + stem], [7.7 + leaning, 21 - stem], [7.7, 21 - stem]].map(([x, y]) => [x!, y!] as const), rect(3.5, 21 - stem, 11.5, stem)));
+export const underline = drawing('underline', block(strip([[6.25, 2], [6.25, 11.75], [9.25, 15], [14.75, 15], [17.75, 11.75], [17.75, 2]], stem), bar(3.5, 20.6, 17, stem)));
+export const strike = drawing('strikethrough', block(strip([[19, 4], [6.25, 4], [6.25, 8.75]], stem), bar(1.75, 12, 20.5, WEIGHT.line), strip([[17.75, 15.25], [17.75, 20], [5, 20]], stem)));
+/** A marker, its wide tip apart, over the line it has drawn. */
+export const highlight = drawing('highlighter', block([[10.25, 8.75], [17, 2], [22, 7], [15.25, 13.75]], [[8.75, 10.25], [13.75, 15.25], [11.25, 17.75], [4, 17.75], [7.25, 14.5]], bar(2, 21.25, 20, WEIGHT.line)));
+const letterA = (top: number, foot: number, wide: number): Outline[] => {
+	const [tall, half] = [foot - top, wide / 2];
+	const at = (y: number) => 2 + ((half - 2) * (y - top)) / tall;
+	const [barTop, barFoot] = [top + tall * 0.58, top + tall * 0.75];
+	const inner = (y: number) => at(y) - stem * 1.14;
+	return [
+		[[10, top], [14, top], [12 + half, foot], [12 + half - stem * 1.19, foot], [12 + inner(barFoot), barFoot], [12 - inner(barFoot), barFoot], [12 - half + stem * 1.19, foot], [12 - half, foot]],
+		[[12, top + (tall * 1.3) / (half - 2)], [12 + inner(barTop), barTop], [12 - inner(barTop), barTop]],
+	];
+};
 /** The A alone, for a colour's own row. */
-export const letter = drawing('letter', line('m6 18 6-12.5L18 18M8.25 13.75h7.5'));
-export const colour = drawing('baseline', line('m7 14.75 5-10.5 5 10.5M8.75 11.25h6.5'), ['path', { d: 'M5.5 19.5h13', strokeWidth: 2.75 }]);
-export const superscript = drawing('superscript', line('m4 9 7.75 9.5M11.75 9 4 18.5M15.75 6a1.95 1.95 0 1 1 3.55 1.15L15.75 10.5h4.25'));
-export const subscript = drawing('subscript', line('m4 5.5 7.75 9.5M11.75 5.5 4 15M15.75 15.25a1.95 1.95 0 1 1 3.55 1.15l-3.55 3.35h4.25'));
-export const code = drawing('code', line('M8.25 7 3.5 12l4.75 5M15.75 7l4.75 5-4.75 5'));
-export const clearFormat = drawing('remove-formatting', line('M4.75 7.25V5h11.5v2.25M10.75 5 8.25 19M5.75 19h5M15.25 14.5l4.5 4.5M19.75 14.5l-4.5 4.5'));
+export const letter = drawing('letter', block(...letterA(2.75, 21.25, 19)));
+export const colour = drawing('baseline', block(...letterA(1.5, 15.75, 16), rect(3, 18.25, 18, 4)));
+const small2 = (y: number) => strip([[16.25, y], [20.9, y], [20.9, y + 3.75], [17.35, y + 3.75], [17.35, y + 7.5], [22, y + 7.5]], WEIGHT.fine);
+export const superscript = drawing('superscript', block(mark.cross(7.75, 14.75, 7.75, stem), small2(2.75)));
+export const subscript = drawing('subscript', block(mark.cross(7.75, 9.25, 7.75, stem), small2(13.75)));
+export const code = drawing('code', line('M8.25 5.25 2.25 12l6 6.75M15.75 5.25l6 6.75-6 6.75'));
+export const clearFormat = drawing('remove-formatting', block(...letterT(1.75, 17, 2.75, 21.25, 0), mark.cross(17.75, 16.5, 5.75, WEIGHT.line)));
 
 // The block menu.
-export const turnInto = drawing('repeat', line('M4.5 11v-.75a3.5 3.5 0 0 1 3.5-3.5h11M16.25 4 19 6.75 16.25 9.5M19.5 13v.75a3.5 3.5 0 0 1-3.5 3.5H5M7.75 20 5 17.25l2.75-2.75'));
+export const turnInto = drawing('turn-into', line(`M3.75 11.75V6.5h15.5${head('right', 19.5, 6.5, 4)}M20.25 12.25v5.25H4.75${head('left', 4.5, 17.5, 4)}`));
 /** Two of it: 创建副本 (复制 is actions.ts's `copy`). */
-export const duplicate = drawing('copy-plus', box(8.5, 8.5, 12, 12, 2.75), line('M5.5 15.5h-.25a1.75 1.75 0 0 1-1.75-1.75v-8.5c0-.97.78-1.75 1.75-1.75h8.5c.97 0 1.75.78 1.75 1.75v.25M14.5 11.75v5.5M11.75 14.5h5.5'));
-export const moveTo = drawing('corner-up-right', line('M4.75 18.5v-4a4.5 4.5 0 0 1 4.5-4.5H19M14.75 5.75 19 10l-4.25 4.25'));
-export const fold = drawing('chevrons-down-up', line('m7.75 4.5 4.25 4.25 4.25-4.25M7.75 19.5 12 15.25l4.25 4.25'));
-export const unfold = drawing('chevrons-up-down', line('M7.75 8.75 12 4.5l4.25 4.25M7.75 15.25 12 19.5l4.25-4.25'));
-const corners = 'M4 8.5v-2A2.5 2.5 0 0 1 6.5 4h2M15.5 4h2A2.5 2.5 0 0 1 20 6.5v2M20 15.5v2a2.5 2.5 0 0 1-2.5 2.5h-2M8.5 20h-2A2.5 2.5 0 0 1 4 17.5v-2';
-export const focusOn = drawing('focus-section', line(`${corners}M8.5 9.75h7M8.5 14.25H13`));
-export const recognize = drawing('scan-text', line(`${corners}M8.75 9.75V8.5h6.5v1.25M12 8.5v7`));
-export const transpose = drawing('transpose', box(3.5, 9.75, 5, 10.75, 1.75), box(9.75, 3.5, 10.75, 5, 1.75), line('M18.25 12.5v1.25a4.5 4.5 0 0 1-4.5 4.5H13M15 16l-2.25 2.25L15 20.5'));
-export const evenWidths = drawing('even-widths', line('M4 5v14M20 5v14M7.5 12h9M9.75 9.5 7.25 12l2.5 2.5M14.25 9.5l2.5 2.5-2.5 2.5'));
-const sheet = 'M13.25 3H7.5A2.5 2.5 0 0 0 5 5.5v13A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5V8.75zM13.25 3v4c0 .97.78 1.75 1.75 1.75h4';
-export const saveFile = drawing('file-down', line(`${sheet}M12 11.75v5.5M9.5 14.9l2.5 2.5 2.5-2.5`));
+export const duplicate = drawing('copy-plus', block(body.front, body.behind, mark.plus(15.375, 15.375, 4.1, WEIGHT.line)));
+export const focusOn = drawing('focus-section', corners, block(rect(7.5, 7.5, 9, 9)));
+export const transpose = drawing('transpose', block(rect(2, 9.75, 6, 12.25), rect(9.75, 2, 12.25, 6)), line(`M19 10.5v7.75h-7.25${head('left', 11.75, 18.25, 3.5)}`));
+export const evenWidths = drawing('even-widths', block(post(2.38, 3, 18), post(21.62, 3, 18)), line(`M7.5 12h9${head('left', 7.5, 12, 3)}${head('right', 16.5, 12, 3)}`));
 
-// A picture's tools, a code block's, a link's card, a table's rows and columns.
-const above = 'M4 4.5h16M4 19.5h16';
-export const placeLeft = drawing('align-horizontal-justify-start', line(above), box(4, 8.25, 9, 7.5, 2));
-export const placeCenter = drawing('align-horizontal-justify-center', line(above), box(7.5, 8.25, 9, 7.5, 2));
-export const placeRight = drawing('align-horizontal-justify-end', line(above), box(11, 8.25, 9, 7.5, 2));
-export const caption = drawing('captions', box(3.25, 4, 17.5, 11, 2.75), line('M7 19.5h10'));
-export const replace = drawing('replace', line('M4.5 9h14.25M15.25 5.5 18.75 9M19.5 15H5.25M8.75 18.5 5.25 15'));
-export const textLeft = drawing('text-align-start', line('M4 6h16M4 12h9.5M4 18h13'));
-export const textCenter = drawing('text-align-center', line('M4 6h16M7.25 12h9.5M5.5 18h13'));
-export const textRight = drawing('text-align-end', line('M4 6h16M10.5 12H20M7 18h13'));
-export const rowAbove = drawing('row-above', box(4, 12.75, 16, 7, 2), line('M12 3.75v5.5M9.25 6.5h5.5'));
-export const rowBelow = drawing('row-below', box(4, 4.25, 16, 7, 2), line('M12 14.75v5.5M9.25 17.5h5.5'));
-export const columnLeft = drawing('column-left', box(12.75, 4, 7, 16, 2), line('M3.75 12h5.5M6.5 9.25v5.5'));
-export const columnRight = drawing('column-right', box(4.25, 4, 7, 16, 2), line('M14.75 12h5.5M17.5 9.25v5.5'));
-export const gripHorizontal = drawing('grip-horizontal', ...[6, 12, 18].flatMap((x) => [dot(x, 9, 1.5), dot(x, 15, 1.5)]));
+// A picture's tools, a table's rows and columns.
+const placed = (name: string, x: number) => drawing(name, block(bar(2, 3.75, 20, WEIGHT.line), rect(x, 7.5, 11, 9), bar(2, 20.25, 20, WEIGHT.line)));
+export const placeLeft = placed('align-horizontal-justify-start', 2);
+export const placeCenter = placed('align-horizontal-justify-center', 6.5);
+export const placeRight = placed('align-horizontal-justify-end', 11);
+export const caption = drawing('captions', block(rect(2, 2, 20, 13.5), pip(6.38, 6.12), [[5, 13], [9.25, 8.75], [11.6, 10.9], [15, 6.75], [19, 13]], bar(5.5, 20, 13, stem)));
+export const textCenter = drawing('text-align-center', line('M3 6h18M6.75 12h10.5M5 18h14'));
+export const textRight = drawing('text-align-end', line('M3 6h18M10.5 12H21M7 18h14'));
+export const rowAbove = drawing('row-above', block(rect(2, 13.25, 20, 8.75), mark.plus(12, 6.25, 4.5, WEIGHT.line)));
+export const rowBelow = drawing('row-below', block(rect(2, 2, 20, 8.75), mark.plus(12, 17.75, 4.5, WEIGHT.line)));
+export const columnLeft = drawing('column-left', block(rect(13.25, 2, 8.75, 20), mark.plus(6.25, 12, 4.5, WEIGHT.line)));
+export const columnRight = drawing('column-right', block(rect(2, 2, 8.75, 20), mark.plus(17.75, 12, 4.5, WEIGHT.line)));
+export const gripHorizontal = drawing('grip-horizontal', ...[5.5, 12, 18.5].flatMap((x) => [dot(x, 8.5), dot(x, 15.5)]));
 
 /** A task's box: a small well; done, a solid block with the tick cut out of it (their colours: retainnote-page.css). */
 const part = (name: string, d: string): Shape => ['path', { class: name, d, fill: 'currentColor', stroke: 'none', 'fill-rule': 'evenodd' }];

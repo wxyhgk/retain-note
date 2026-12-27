@@ -9,7 +9,7 @@ import { bindEnergyStructures } from './energy-structure.ts';
 import energyCss from './energy.css?raw';
 
 const ICON =
-	'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M6 15h3M11 7h3M16 17h3"/><path d="M9 15l2-8M14 7l2 10" stroke-dasharray="2 2"/></svg>';
+	'<svg xmlns="http://www.w3.org/2000/svg" class="lucide lucide-energy" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path fill="none" stroke-linecap="butt" stroke-linejoin="miter" d="M3.25 2.5v18.25H22M6.5 14.75h3.75L13 6.25h3l2.25 5H22"/></svg>';
 
 /** The editor's own part: what could not be read, under the diagram. */
 const EDITOR_CSS = `

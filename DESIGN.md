@@ -28,13 +28,16 @@
 
 ## 图标
 
-图标的数据在 `src/retainnote/icons/` 的 `actions.ts`、`objects.ts`、`blocks.ts`、`properties.ts`，React 组件由 `index.ts` 给出，编辑器里要字符串的用 `draw.ts` 的 `markup()`。
+图标全部自己画，数据在 `src/retainnote/icons/`：`actions.ts`（动作）、`objects.ts`（东西和状态）、`blocks.ts`（编辑器）、`properties.ts`（数据库）、`plugins.ts`（插件）。React 组件由 `index.ts` 给出，编辑器里要字符串的用 `draw.ts` 的 `markup()`。
 
-- 东西画成实心块，细节是挖穿的洞（`block(外形, ...洞)`，evenodd），底色从洞里透出来，不用白色去盖。只有箭头、加号、叉、勾这类动作画线：平头、尖角，线宽 2.5。
+- **整套的样子只在 `draw.ts` 顶部改**：粗细 `WEIGHT`（线、块上的记号、最细的字行和缝、字母的笔画、点）、端头和转角 `CORNER`、角度 `ANGLE`、各族的底形 `body`（纸页、文件夹、气泡、六边形、盾、窗口……）。别的文件只引用，不写死粗细；改了 `WEIGHT.line`，把 `design.css` 的 `--retainnote-icon-stroke` 改成同一个数。图标里不写颜色，只用 `currentColor` 和 `design.css` 的变量。
+- **一个图形只画一次、一个名字**：同一个东西直接引用，不起别名再画一份。
+- **`packages/`、`plugins/` 和样式里的 mask** 不能引用 `src/`，里面写的是副本，登记在 `tools/icon-copies.mjs`。改了图标跑一次 `node --experimental-strip-types tools/icon-copies.mjs` 写过去；忘了的话 `npm run lint:ui` 会报。
+
+- 东西画成实心块，细节是挖穿的洞（`block(外形, ...洞)`，evenodd），底色从洞里透出来，不用白色去盖。只有箭头、加号、叉、勾这类动作画线：平头、尖角。
 - 画在 24 的格子上，主体在 3–21 之间。角度只用 0、30、45、90 度，直角不倒圆，点是方的。洞和缝至少 2 个单位，14px 时还看得清；一个图标最多两三个洞。
 - 平时灰（`--retainnote-icon-rest`，碳黑料上再淡一点），指着、选中、按下或在按键上时才变实，这样实心不显重，菜单里也不抢文字。
 - 开关成对的（星、书签）：没开挖空，开了填实，由 `plug()` 处理。
-- `blocks.ts` 和 `properties.ts` 里还有一部分是线条图，用 `outline.ts` 画（自动把圆角改成直角，线宽 2.25）。新图标不要再用它，已有实心版的直接引用。
 - 可以参考别的软件的观感，不要拷贝它们的图标文件或路径数据：仓库是公开的。画完用 `node --experimental-strip-types tools/icon-sheet.mjs <出.html>` 看明暗两面的样张。
 
 ## 尺度
@@ -45,7 +48,7 @@
 | 层次 | 边界用 `--retainnote-line`，输入框用 `-line-strong`（两种料上都有 3:1）。浮层按高度选 `-shadow-sm/pop/modal`。列表靠底色区分，避免每行加阴影 |
 | 文字 | 使用 `--font-text` 和 `--font-mono`。界面字号用 `--retainnote-fs-caption/ui/body/title/heading`，分别为 12、13、14、16、20px。中文不压字距，字重 400、500、600 |
 | 间距 | 优先 `--retainnote-sp-4/8/12/16/24/32` 或对应的 Tailwind 刻度。细边线和光学校正可独立处理 |
-| 形状 | 列表、控件和浮层依次选 `--retainnote-radius-sm/md/lg`。内联键帽用 xs，对话框用 xl（3、4、6、8、10px）。小标签也是小方块，不用胶囊形。图标一律从 `src/retainnote/icons/` 取，14 或 16px，还没画的用同名的 Lucide |
+| 形状 | 列表、控件和浮层依次选 `--retainnote-radius-sm/md/lg`。内联键帽用 xs，对话框用 xl（3、4、6、8、10px）。小标签也是小方块，不用胶囊形。图标一律从 `src/retainnote/icons/` 取，14 或 16px，没有的先画 |
 | 反馈 | 悬停、选中、按下分别用 `--retainnote-hover/selected/pressed`，禁用不可触发。短反馈用 `--retainnote-dur-fast`，位置过渡用 `--retainnote-dur`。遵守 `prefers-reduced-motion` |
 
 ## 交互验收

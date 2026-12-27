@@ -11,7 +11,7 @@ import { t } from '@blog/i18n/index.mjs';
 import { loadWhenNear } from '@blog/editor-kit/near-screen.ts';
 import { animate } from 'motion';
 import { DUR, EASE_OUT, OUT, SPRING } from '../ui/motion-tokens';
-import { ellipsis } from '../icons/actions.ts';
+import * as actions from '../icons/actions.ts';
 import * as icons from '../icons/blocks.ts';
 import { markup, type Drawing } from '../icons/draw.ts';
 
@@ -184,11 +184,11 @@ const TOOLS = {
 	center: icons.placeCenter,
 	right: icons.placeRight,
 	caption: icons.caption,
-	replace: icons.replace,
-	large: icons.enlarge,
-	download: icons.download,
-	remove: icons.trash,
-	more: ellipsis,
+	replace: actions.arrowRightLeft,
+	large: actions.maximize2,
+	download: actions.download,
+	remove: actions.trash2,
+	more: actions.ellipsis,
 } satisfies Record<string, Drawing>;
 
 /** The picture as large as the window holds it, over everything (看大图); a click or Esc and it is gone. */
@@ -357,12 +357,12 @@ class FigureView implements NodeView {
 	/** What its block's menu offers of its own: what its tools do in words, and its width let go. */
 	actions(): FigureAction[] {
 		return [
-			...(this.host.upload ? [{ key: 'figure-replace', label: t('换一张图'), icon: icons.replace, run: () => this.replace() }] : []),
+			...(this.host.upload ? [{ key: 'figure-replace', label: t('换一张图'), icon: actions.arrowRightLeft, run: () => this.replace() }] : []),
 			{ key: 'figure-caption', label: t('写图注'), icon: icons.caption, run: () => this.focusCaption() },
-			{ key: 'figure-large', label: t('看大图'), icon: icons.enlarge, run: () => this.large() },
-			{ key: 'figure-download', label: t('下载图片'), icon: icons.download, run: () => this.download() },
+			{ key: 'figure-large', label: t('看大图'), icon: actions.maximize2, run: () => this.large() },
+			{ key: 'figure-download', label: t('下载图片'), icon: actions.download, run: () => this.download() },
 			...(figureWidth(this.node.attrs.attributes as string)
-				? [{ key: 'figure-width', label: t('恢复原来的宽度'), icon: icons.fullWidth, run: () => this.setAttrs({ attributes: withWidth(this.node.attrs.attributes, null) }) }]
+				? [{ key: 'figure-width', label: t('恢复原来的宽度'), icon: actions.moveHorizontal, run: () => this.setAttrs({ attributes: withWidth(this.node.attrs.attributes, null) }) }]
 				: []),
 		];
 	}

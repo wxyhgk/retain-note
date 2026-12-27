@@ -18,9 +18,10 @@ import { insertDatabase } from './database/database-block.ts';
 import type { RetainNoteBlock } from '@blog/kernel/retainnote.ts';
 import type { RetainNoteCommand } from '@blog/kernel/ui.ts';
 import { t } from '@blog/i18n/index.mjs';
+import * as actions from '../icons/actions.ts';
+import * as objects from '../icons/objects.ts';
 import * as icons from '../icons/blocks.ts';
-import { markup, type Drawing } from '../icons/draw.ts';
-import { fileText } from '../icons/objects.ts';
+import { markup, type Drawing, type Shape } from '../icons/draw.ts';
 
 /** Crepe's slash menu builder (BlockEdit's `buildMenu`), as much of it as is used here. */
 export type SlashMenuBuilder = {
@@ -59,7 +60,7 @@ export function buildBlockSlashMenu(builder: SlashMenuBuilder, links: ArticleLin
 	group.addItem('page', {
 		label: t('页面'),
 		description: t('在这篇下面新建一个子页面'),
-		icon: icon(fileText),
+		icon: icon(objects.fileText),
 		keywords: ['page', 'subpage', 'new page', '子页面', '新页面', '新建页面', 'yemian', 'ziyemian'], // i18n-ignore: matched against what is typed
 		onRun: (ctx) => void insertPage(placed(ctx, 'below'), links),
 	});
@@ -67,7 +68,7 @@ export function buildBlockSlashMenu(builder: SlashMenuBuilder, links: ArticleLin
 		group.addItem('template', {
 			label: t('模板'),
 			description: t('把一个模板的内容放在这里'),
-			icon: icon(icons.template),
+			icon: icon(objects.layoutTemplate),
 			keywords: ['template', '模板', 'muban', 'mb'], // i18n-ignore: matched against what is typed
 			onRun: (ctx) => templates.pick(placed(ctx, 'inline')),
 		});
@@ -76,7 +77,7 @@ export function buildBlockSlashMenu(builder: SlashMenuBuilder, links: ArticleLin
 		group.addItem('ai-writing', {
 			label: t('AI 写作'),
 			description: t('生成、续写或改写，逐处审阅后再采用'),
-			icon: icon(icons.sparkle),
+			icon: icon(objects.sparkles),
 			keywords: ['ai', 'write', 'rewrite', '改写', '生成', '续写', '写作', '小结'], // i18n-ignore: search aliases
 			onRun: (ctx) => {
 				placed(ctx, 'inline');
@@ -93,9 +94,9 @@ export function buildBlockSlashMenu(builder: SlashMenuBuilder, links: ArticleLin
 		onRun: (ctx) => insertDatabase(placed(ctx, 'below')),
 	});
 	group.addItem('callout', { label: t('提示块'), description: t('让一段话醒目'), icon: icon(icons.callout), keywords: ['callout', 'note', 'tip', 'admonition'], onRun: (ctx) => void wrapInCallout(placed(ctx, 'turn'), 'tip') });
-	group.addItem('toggle', { label: t('折叠块'), description: t('把内容收起来，点开再看'), icon: icon(icons.toggleList), keywords: ['toggle', 'details', 'fold', 'collapse'], onRun: (ctx) => void wrapInToggle(placed(ctx, 'turn')) });
-	group.addItem('columns', { label: t('两栏'), description: t('左右并排两块内容'), icon: icon(icons.columns2), keywords: ['columns', 'column', 'split', 'side by side', '双栏', '分栏', '并排', 'shuanglan', 'fenlan', 'bingpai'], onRun: (ctx) => void insertColumns(placed(ctx, 'below'), 2) }); // i18n-ignore: keywords matched against what is typed
-	group.addItem('columns-3', { label: t('三栏'), description: t('并排三块内容'), icon: icon(icons.columns3), keywords: ['columns', 'three', '分栏', '多栏', '并排', 'fenlan', 'duolan'], onRun: (ctx) => void insertColumns(placed(ctx, 'below'), 3) }); // i18n-ignore: keywords matched against what is typed
+	group.addItem('toggle', { label: t('折叠块'), description: t('把内容收起来，点开再看'), icon: icon(actions.listCollapse), keywords: ['toggle', 'details', 'fold', 'collapse'], onRun: (ctx) => void wrapInToggle(placed(ctx, 'turn')) });
+	group.addItem('columns', { label: t('两栏'), description: t('左右并排两块内容'), icon: icon(actions.columns2), keywords: ['columns', 'column', 'split', 'side by side', '双栏', '分栏', '并排', 'shuanglan', 'fenlan', 'bingpai'], onRun: (ctx) => void insertColumns(placed(ctx, 'below'), 2) }); // i18n-ignore: keywords matched against what is typed
+	group.addItem('columns-3', { label: t('三栏'), description: t('并排三块内容'), icon: icon(actions.columns3), keywords: ['columns', 'three', '分栏', '多栏', '并排', 'fenlan', 'duolan'], onRun: (ctx) => void insertColumns(placed(ctx, 'below'), 3) }); // i18n-ignore: keywords matched against what is typed
 	group.addItem('toc', {
 		label: t('目录'),
 		description: t('这一页的标题，点一条跳过去'),
@@ -110,7 +111,7 @@ export function buildBlockSlashMenu(builder: SlashMenuBuilder, links: ArticleLin
 		label: t('链接到页面'),
 		description: t('在光标处链接另一篇'),
 		hint: '[[',
-		icon: icon(icons.pageLink),
+		icon: icon(objects.fileSymlink),
 		keywords: ['link', 'page', 'article', 'mention'],
 		onRun: (ctx) => {
 			const view = placed(ctx, 'inline');
@@ -126,7 +127,7 @@ export function buildCommandSlashMenu(builder: SlashMenuBuilder, commands: Retai
 	for (const command of commands) {
 		group.addItem(`command:${command.id}`, {
 			label: command.label,
-			icon: command.icon ?? icon(icons.command),
+			icon: command.icon ?? icon(icons.prompt),
 			keywords: [command.id, ...(command.keywords ?? [])],
 			onRun: (ctx) => {
 				placed(ctx, 'inline');
@@ -138,7 +139,10 @@ export function buildCommandSlashMenu(builder: SlashMenuBuilder, commands: Retai
 
 /** An A in a colour, or over one. */
 const letter = (color: string | null, back = false) =>
-	icon({ ...icons.letter, shapes: back ? [['rect', { x: 1.5, y: 1.5, width: 21, height: 21, rx: 5, style: `fill: var(--note-${color}-wash); stroke: none` }], ...icons.letter.shapes] : icons.letter.shapes.map(([tag, attrs]) => [tag, color ? { ...attrs, style: `stroke: var(--note-${color})` } : attrs]) });
+	icon({ ...icons.letter, shapes: [
+		...(back ? [['rect', { x: 1.5, y: 1.5, width: 21, height: 21, style: `fill: var(--note-${color}-wash); stroke: none` }] as Shape] : []),
+		...icons.letter.shapes.map(([tag, attrs]): Shape => [tag, color ? { ...attrs, style: back ? 'fill: rgb(var(--retainnote-sheet-ink))' : `fill: var(--note-${color})` } : attrs]),
+	] });
 
 /**
  * What is done to the line itself, last in the menu, as Notion's: 创建副本, and its colour, the words' or the
@@ -214,7 +218,7 @@ export function arrangeSlashMenu(builder: { build(): MenuGroup[] }, chooseFiles:
 		key: 'file',
 		label,
 		description: t('PDF、数据、代码……放进这篇的文件夹'),
-		icon: icon(icons.attachment),
+		icon: icon(objects.paperclip),
 		keywords: ['file', 'attachment', 'upload', 'pdf', '附件', '上传', 'fujian', 'shangchuan', ...pinyinWords(label)], // i18n-ignore: matched against what is typed
 		onRun: chooseFiles,
 	});

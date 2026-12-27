@@ -8,7 +8,7 @@ import { BOOKMARK_TYPE, bookmarkBlockPlugins, bookmarkMarkdown, bookmarkPreview,
 import { LINK_MENTION_TYPE, MENTION_CSS, linkMentionPlugins, mentionMarkdown, setMentionHost, type LinkMeta } from './link-mention.ts';
 
 const ICON =
-	'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>';
+	'<svg xmlns="http://www.w3.org/2000/svg" class="lucide lucide-bookmark" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M4.5 1.75L19.5 1.75L19.5 22.25L12 17.25L4.5 22.25zM7.1 4.35L16.9 4.35L16.9 17.4L12 14.15L7.1 17.4z" fill="currentColor" stroke="none" fill-rule="evenodd"/></svg>';
 
 /** The editor's own parts of the block: the address field, the buttons, the card selected. */
 const EDITOR_CSS = `
