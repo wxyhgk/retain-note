@@ -54,10 +54,15 @@ export function panelOutbox(storage: ChoiceStorage, warn: () => void) {
 		}
 	}
 	/** The write-ahead claim survives a crash/lost HTTP reply. A stale window cannot revive a removed message.
-	 * The server's existing send receipts also collapse simultaneous requests on browsers without Web Locks. */
-	function deliver(chat: string, said: Said, steer: boolean, post: () => Promise<void>): Promise<void> {
-		if (said.order === undefined) return post();
+	 * The server's existing send receipts also collapse simultaneous requests on browsers without Web Locks.
+	 * `ready` is asked once its turn has come, before it is claimed: false, it is neither claimed nor posted. */
+	async function deliver(chat: string, said: Said, steer: boolean, post: () => Promise<void>, ready: () => Promise<boolean> = async () => true): Promise<void> {
+		if (said.order === undefined) {
+			if (await ready()) await post();
+			return;
+		}
 		const run = async () => {
+			if (!(await ready())) return;
 			const current = read(storage.get(key(chat, said.id)));
 			if (!current || current.claim?.id !== said.claim?.id || current.text !== said.text || current.open !== said.open) return;
 			const claimed: Said = { ...current, claim: { id: crypto.randomUUID(), action: steer ? 'steer' : 'prompt' } };
