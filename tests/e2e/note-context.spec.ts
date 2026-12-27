@@ -1,9 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
-import { appendToFixture, caretAfter, editor, openRetainNote, removeArticle, resetFixture, savedMarkdown, slug, writeArticle } from './retainnote.ts';
+import { composerAdd, appendToFixture, caretAfter, editor, openRetainNote, removeArticle, resetFixture, savedMarkdown, slug, writeArticle } from './retainnote.ts';
 
 const side = (page: Page) => page.locator('#side-ai');
 const input = (page: Page) => side(page).locator('.ai-input .ProseMirror');
-const picker = (page: Page) => side(page).getByRole('button', { name: '引用内容', exact: true });
+const quote = (page: Page) => composerAdd(side(page), '引用内容');
 const preview = (page: Page) => page.locator('.ai-excerpt-preview');
 const confirm = (page: Page) => page.getByRole('button', { name: '仅附在下一条提问' });
 
@@ -19,7 +19,7 @@ test('only the confirmed excerpt is attached, removable and inspectable in the n
 	await page.locator('.retainnote-shell').evaluate(shell => (shell as HTMLElement).style.setProperty('--panel-width', '300px'));
 	const sidePanel = side(page);
 	await input(page).fill('这是原稿');
-	await picker(page).click();
+	await quote(page);
 	await expect(page.locator('.ai-excerpt-list')).toBeVisible();
 	await page.locator('.ai-excerpt-list input').fill('单独的一篇');
 	await page.locator('.ai-excerpt-list').getByRole('button', { name: /单独的一篇/u }).click();
@@ -33,7 +33,7 @@ test('only the confirmed excerpt is attached, removable and inspectable in the n
 	await expect(sidePanel.locator('[data-snapshot]')).toHaveCount(0);
 	await editor(page).locator('p', { hasText: '结尾段落' }).click({ clickCount: 3 });
 	await expect(sidePanel.locator('.ai-selection-chip')).toBeVisible();
-	await picker(page).click();
+	await quote(page);
 	await page.getByRole('button', { name: /仅引用选区/u }).click();
 	await expect(preview(page)).toContainText('选区摘录');
 	await expect(preview(page)).toContainText(/第 \d+.*行/u);
@@ -59,7 +59,7 @@ test('the current page is saved before reading, a failed read never attaches sta
 		}
 		return route.continue();
 	});
-	await picker(page).click();
+	await quote(page);
 	const current = page.locator('.ai-excerpt-list').getByRole('button', { name: /当前页 · retainnote-fixture/u });
 	await current.click();
 	await expect(page.locator('.ai-excerpt-list [role=status]')).not.toHaveText('正在读…');

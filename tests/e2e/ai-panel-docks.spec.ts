@@ -58,16 +58,17 @@ test('a change in hunks: each file its own, a line around each change, the lines
 	await expect(made.locator('.ai-diff-body')).toBeVisible();
 });
 
-test('leave asked waits above the input (a line where it was asked), answered there by keys; the plan in a line, opened to all of it', async ({ page }) => {
+test('leave asked waits above the input (said on its step), answered there by keys; the plan in a line, opened to all of it', async ({ page }) => {
 	await openAi(page);
 	await tell(page, '跑一下');
-	// Above the input, its card; in the conversation, a line saying so.
+	// Above the input, its card; in the conversation, said on the step it is about.
 	const asked = dock(page).locator('.ai-permission');
 	await expect(asked).toBeVisible();
 	await expect(asked.locator('.ai-permission-what')).toHaveText('echo hi');
 	await expect(asked.locator('.ai-permission-notes')).toHaveText('总是允许：Always');
-	const note = pane(page).locator('.ai-transcript .ai-asking-note');
-	await expect(note).toHaveText(/要允许它echo hi吗？\s*在输入框上方等你回答/u);
+	const step = pane(page).locator('.ai-transcript .activity-item[data-kind="execute"]');
+	await expect(step.locator('.activity-figure')).toHaveText('等你处理');
+	await expect(pane(page).locator('.ai-transcript .ai-asking-note')).toHaveCount(0);
 	// The plan, its step going on.
 	const pill = dock(page).locator('.ai-plan-pill');
 	await expect(pill.locator('.ai-plan-pill-count')).toHaveText('0/2');
@@ -75,13 +76,12 @@ test('leave asked waits above the input (a line where it was asked), answered th
 	await pill.locator('.ai-plan-pill-row').click();
 	await expect(pill.locator('.ai-plan li')).toHaveText([/运行 echo/u, /说结果/u]);
 	await pill.locator('.ai-plan-pill-row').click();
-	// The line clicked: the card focused; Enter allows.
-	await note.click();
+	// The card focused; Enter allows.
+	await asked.locator('.ai-permission-what').click();
 	await expect(asked).toBeFocused();
 	await page.keyboard.press('Enter');
 	await expect(pane(page).locator('.ai-message').last()).toHaveText(/运行完了/u);
 	await expect(dock(page).locator('.ai-permission')).toHaveCount(0);
-	await expect(note).toHaveCount(0);
 	// Done (folded to its capsule; opened from it): what it asked, answered, said on its step's row (codeg's approval chip).
 	await pane(page).locator('.activity-capsule-label').click();
 	await expect(pane(page).locator('.activity-item[data-kind="execute"] .activity-approval')).toHaveText('已批准一次');

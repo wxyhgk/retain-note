@@ -62,5 +62,5 @@ export function createAiPanel(pane: HTMLElement, host: AiPanelHost) {
 	const { store, actions, panel, models } = createPanelState(pane, host, serverConversations, retainnoteServices);
 	// Drawn at once: what is asked of it next finds it there.
 	flushSync(() => retainnoteRoot(pane, 'ai-panel').render(createElement(AiPanel, { store, actions, pane })));
-	return { ...panel, models };
+	return { ...panel, models, store };
 }

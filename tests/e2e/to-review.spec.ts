@@ -62,7 +62,7 @@ test('a page an AI changed: 待看 still opens it and marks it seen without an e
 		await expect(pane(page).locator('.ai-changes')).toHaveCount(1);
 
 		// In the left column, with how many; opened, the page with what changed and who.
-		// (a dot on ⊞ at the foot; the line in its menu, with the count).
+		// (a dot on 更多; the line in its menu, with the count).
 		await expect(page.locator('#open-apps-menu')).toBeVisible();
 		await openFunction(page, '#open-to-review');
 		const row = page.locator(`#to-review [data-review="${slug}"]`);

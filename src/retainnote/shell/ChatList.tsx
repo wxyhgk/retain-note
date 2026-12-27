@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
-import { ArrowDownAZ, CheckCheck, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Clock, Ellipsis, Folder, FolderOpen, FolderPlus, Folders, ListFilter, MessageSquareText, PanelRightOpen, PencilLine, Plus, SquarePen, Trash2, X } from '@blog/icons/index.ts';
+import { ArrowDownAZ, CheckCheck, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Clock, Ellipsis, Folder, FolderOpen, FolderPlus, Folders, ListFilter, MessageSquareText, PanelRightOpen, PencilLine, Plus, Search, SquarePen, Trash2, X } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { Conversation } from '@blog/agent-protocol/conversation.ts';
@@ -121,6 +121,12 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 	const [reveal, setReveal] = useState<Map<string, number>>(() => new Map());
 	const listBox = useRef<HTMLDivElement>(null);
 	const filterBox = useRef<HTMLInputElement>(null);
+	/** The search field shown: asked for by its icon (or / in the list), away again once left empty. */
+	const [searching, setSearching] = useState(false);
+	const searchButton = useRef<HTMLButtonElement>(null);
+	useEffect(() => {
+		if (searching) filterBox.current?.focus();
+	}, [searching]);
 	const today = useToday();
 	const { statusOf, marks } = useStatusOf(shown);
 	/** The rows chosen (⌘, ⇧), by key; none: just the one shown, as always. Where a ⇧-click runs from. */
@@ -440,7 +446,7 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 			activate(row);
 		} else if (event.key === '/' && !event.metaKey && !event.ctrlKey && !event.altKey) {
 			event.preventDefault();
-			filterBox.current?.focus();
+			openSearch();
 		} else if (event.key === 'ArrowRight' && row.kind === 'folder' && row.kids) {
 			event.preventDefault();
 			if (row.open) moveFocus(index, 1);
@@ -730,6 +736,33 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 		);
 	}
 
+	function openSearch(): void {
+		setSearching(true);
+		filterBox.current?.focus();
+	}
+	function closeSearch(): void {
+		setSearching(false);
+		searchButton.current?.focus();
+	}
+	/** Left empty, the field goes; left by a press on the list, once it is let go (the rows moving up under it, the click missed). */
+	function leftSearch(): void {
+		const away = () => {
+			const field = filterBox.current;
+			if (field && document.activeElement !== field && !field.value.trim()) setSearching(false);
+		};
+		if (!document.querySelector(':active')) return void window.setTimeout(away);
+		const over = new AbortController();
+		for (const end of ['pointerup', 'pointercancel', 'dragend'])
+			window.addEventListener(end, () => {
+				over.abort();
+				window.setTimeout(away);
+			}, { capture: true, signal: over.signal });
+	}
+	function search(next: string): void {
+		setQuery(next);
+		setFoundLimit(FOUND_CHATS_MAX);
+		rowsSeen.current = null;
+	}
 	function chooseStatus(next: ChatStatus): void {
 		setStatus(next);
 		setFoundLimit(FOUND_CHATS_MAX);
@@ -782,37 +815,8 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 	const nothingFound = filtering && !found?.folders.length && !found?.chats.length;
 	return (
 		<>
-			{/* Search and status narrow the same list. */}
-			<div className="chat-search flex flex-none items-center gap-0.5 px-2 pt-2 pb-1" hidden={hidden}>
-				<SearchInput
-					id="chat-filter"
-					inputRef={filterBox}
-					value={query}
-					placeholder={t('搜索对话…')}
-					label={t('找对话或文件夹')}
-					onSearch={(next) => {
-						setQuery(next);
-						setFoundLimit(FOUND_CHATS_MAX);
-						rowsSeen.current = null;
-					}}
-					onClose={() => status ? chooseStatus(null) : filterBox.current?.blur()}
-					onEnter={(typed) => {
-						// The first found opened (a conversation before a folder).
-						const result = find(typed);
-						if (result?.chats[0]) act.openChat(result.chats[0].chat.id);
-						else if (result?.folders[0]) act.manageChats({ place: placeKey({ kind: 'folder', id: result.folders[0].folder.id }) });
-					}}
-					onDown={() => {
-						focusNext.current = FIRST;
-						setFocusRound((round) => round + 1);
-					}}
-				/>
-				<button id="chat-status-filter" type="button" aria-pressed={Boolean(status)} aria-haspopup="menu" className={cn(ICON_BUTTON, 'aria-pressed:text-foreground')} data-tip={t('按状态筛选')} aria-label={t('按状态筛选')} onClick={(event) => statusMenu(event.currentTarget)}>
-					<ListFilter aria-hidden className="size-4" />
-				</button>
-			</div>
-			{/* 新建对话: a row as Kettu's New session, under the search. */}
-			<div className="chat-tree-tools flex flex-none items-center gap-0.5 px-2 pb-1" hidden={hidden}>
+			{/* 新建对话: a row as Kettu's New session, the list's own tools at its end. */}
+			<div className="chat-tree-tools flex flex-none items-center gap-0.5 px-2 pt-2 pb-1" hidden={hidden}>
 				<button
 					id="new-chat"
 					type="button"
@@ -824,6 +828,27 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 					<Plus aria-hidden className="size-4 flex-none text-muted-foreground" />
 					<span className="min-w-0 flex-1 truncate">{t('新建对话')}</span>
 				</button>
+				<button
+					id="chat-search-toggle"
+					ref={searchButton}
+					type="button"
+					className={cn(ICON_BUTTON, 'aria-expanded:text-foreground')}
+					aria-expanded={searching || Boolean(query)}
+					data-tip={t('搜索对话')}
+					aria-label={t('搜索对话')}
+					// The field keeps the focus till the click: left empty by the press, it would go away and be asked for again.
+					onMouseDown={(event) => event.preventDefault()}
+					onClick={() => {
+						if (!searching && !query) return openSearch();
+						search('');
+						closeSearch();
+					}}
+				>
+					<Search aria-hidden className="size-4" />
+				</button>
+				<button id="chat-status-filter" type="button" aria-pressed={Boolean(status)} aria-haspopup="menu" className={cn(ICON_BUTTON, 'aria-pressed:text-foreground')} data-tip={t('按状态筛选')} aria-label={t('按状态筛选')} onClick={(event) => statusMenu(event.currentTarget)}>
+					<ListFilter aria-hidden className="size-4" />
+				</button>
 				<button id="chat-new-topic" type="button" className={ICON_BUTTON} data-tip={t('新建课题文件夹')} aria-label={t('新建课题文件夹')} onClick={() => setCreating({ parent: null })}>
 					<FolderPlus aria-hidden className="size-4" />
 				</button>
@@ -831,6 +856,35 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 					<Ellipsis aria-hidden className="size-4" />
 				</button>
 			</div>
+			{(searching || query) && (
+				<div
+					className="chat-search flex flex-none items-center px-2 pb-1"
+					hidden={hidden}
+					onBlur={(event) => {
+						if (!event.currentTarget.contains(event.relatedTarget)) leftSearch();
+					}}
+				>
+					<SearchInput
+						id="chat-filter"
+						inputRef={filterBox}
+						value={query}
+						placeholder={t('搜索对话…')}
+						label={t('找对话或文件夹')}
+						onSearch={search}
+						onClose={() => (status ? chooseStatus(null) : closeSearch())}
+						onEnter={(typed) => {
+							// The first found opened (a conversation before a folder).
+							const result = find(typed);
+							if (result?.chats[0]) act.openChat(result.chats[0].chat.id);
+							else if (result?.folders[0]) act.manageChats({ place: placeKey({ kind: 'folder', id: result.folders[0].folder.id }) });
+						}}
+						onDown={() => {
+							focusNext.current = FIRST;
+							setFocusRound((round) => round + 1);
+						}}
+					/>
+				</div>
+			)}
 			{creating && !hidden && (
 				<div className="mx-2 mb-1 flex items-center gap-1 px-1 py-1 text-muted-foreground">
 					<FolderPlus aria-hidden className="size-3.5 flex-none" />

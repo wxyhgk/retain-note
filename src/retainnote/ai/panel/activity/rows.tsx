@@ -333,7 +333,7 @@ export const CommandRow = memo(function CommandRow({ step, inGroup = false }: { 
 	const output = useMemo(() => stripAnsi(printed).replace(/\n+$/u, ''), [printed]);
 	const live = isLiveStatus(tool.status);
 	const failed = isFailureStatus(tool.status);
-	const [open, setOpen] = useDisclosure(step.key, { defaultOpen: false, showing: tool.status === 'awaiting' });
+	const [open, setOpen] = useDisclosure(step.key, { defaultOpen: false });
 	const elapsed = useLiveElapsed(step.key, live, item.startedAt);
 	const clock = elapsed !== null && elapsed >= LIVE_CLOCK_AFTER_MS ? formatClock(elapsed) : null;
 	const took = item.startedAt && item.endedAt ? item.endedAt - item.startedAt : 0;
@@ -584,7 +584,7 @@ export const GenericRow = memo(function GenericRow({ step }: { step: ToolStep })
 /** 「更新了计划 · 跑测试   3/5」: the plan being written opens by itself; open, its entries (RetainNote's Plan card). */
 export const PlanRow = memo(function PlanRow({ step, writing }: { step: ActivityStep; writing: boolean }) {
 	const item = step.item as Extract<ConversationItem, { kind: 'plan' }>;
-	const [open, setOpen] = useDisclosure(step.key, { defaultOpen: writing });
+	const [open, setOpen] = useDisclosure(step.key, { defaultOpen: false });
 	if (!item.entries.length) return null;
 	const done = item.entries.filter((entry) => entry.status === 'completed').length;
 	const current = item.entries.find((entry) => entry.status === 'in_progress') ?? item.entries.find((entry) => entry.status !== 'completed');

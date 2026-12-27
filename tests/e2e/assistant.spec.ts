@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 import { qqStandIn } from '../../src/retainnote/server/notify/qq-stand-in.mjs';
-import { openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
+import { composerAdd, openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
 
 // 助手: a row of the left column under the search box (how many notices are not read at its end), its page one long
 // conversation: what the author said (typed here, or from the phone's QQ: said so), the AI's answers, every notice as
@@ -144,7 +144,7 @@ test('助手 sends an image and a file without requiring a caption', async ({ pa
 	const chat = view(page);
 	const attach = async (name: string, mimeType: string, buffer: Buffer) => {
 		const chooser = page.waitForEvent('filechooser');
-		await chat.getByRole('button', { name: '附上文件', exact: true }).click();
+		await composerAdd(chat, '附上文件或图片');
 		await (await chooser).setFiles({ name, mimeType, buffer });
 		await expect(chat.locator('.ai-context').locator(mimeType.startsWith('image/') ? '.ai-picture-chip' : '.ai-paste-chip').last()).toBeVisible();
 		await chat.getByRole('button', { name: '发送', exact: true }).click();

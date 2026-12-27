@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 
-import { openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
+import { composerAdd, openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
 
 // After t3code (MIT): the chat list says where each conversation is (waiting for the author, at work, done unseen),
 // each conversation its own draft, opened again where it was read, other conversations named with @ (or dragged in),
@@ -97,18 +97,17 @@ test('draft stash swaps text within a conversation, keeps attachments intact and
 	await openChats(page);
 	const first = await begin(page, '你好 暂存');
 	await expect(view(page).locator('.ai-message').last()).toBeVisible();
-	const trigger = view(page).getByRole('button', { name: '暂存草稿', exact: true });
 	const stash = page.locator('.ai-stash-panel');
 	const save = stash.getByRole('button', { name: '暂存当前输入' });
 	for (const text of ['第一稿', '第二稿']) {
 		await input(page).fill(text);
-		await trigger.click();
+		await composerAdd(view(page), '暂存草稿');
 		await save.click();
 		await expect(input(page)).toHaveText('');
 		await expect(stash).toBeHidden();
 	}
 	await input(page).fill('正在写');
-	await trigger.click();
+	await composerAdd(view(page), '暂存草稿');
 	await stash.getByRole('button', { name: '第一稿' }).click();
 	await expect(input(page)).toHaveText('第一稿');
 	await expect(stash).toBeHidden();
@@ -116,13 +115,13 @@ test('draft stash swaps text within a conversation, keeps attachments intact and
 
 	await begin(page, '你好 别处');
 	await expect(view(page).locator('.ai-message').last()).toBeVisible();
-	await trigger.click();
+	await composerAdd(view(page), '暂存草稿');
 	await expect(stash).toContainText('此对话还没有暂存的草稿');
 	await page.keyboard.press('Escape');
 	await page.reload();
 	await row(page, first).click();
 	await expect(input(page)).toHaveText('第一稿');
-	await trigger.click();
+	await composerAdd(view(page), '暂存草稿');
 	await expect(stash.locator('li')).toHaveText(['正在写', '第二稿']);
 	await stash.getByRole('button', { name: '删除暂存草稿' }).first().click();
 	await expect(stash.locator('li')).toHaveText(['第二稿']);
@@ -132,7 +131,7 @@ test('draft stash swaps text within a conversation, keeps attachments intact and
 
 	await view(page).locator('input.ai-attach-file').setInputFiles({ name: 'example.txt', mimeType: 'text/plain', buffer: Buffer.from('example') });
 	await expect(view(page).locator('.ai-file-chip')).toBeVisible();
-	await trigger.click();
+	await composerAdd(view(page), '暂存草稿');
 	await expect(save).toBeDisabled();
 	await expect(stash.getByRole('button', { name: '第二稿' })).toBeDisabled();
 	await page.keyboard.press('Escape');

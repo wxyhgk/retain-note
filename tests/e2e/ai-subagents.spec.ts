@@ -70,7 +70,7 @@ test('a step still going when its turn is over (its end never told) says it was 
 	const step = pane(page).locator('.activity-timeline > .activity-item[data-tool]');
 	await expect(step).toHaveAttribute('data-status', 'cancelled');
 	await expect(step.locator('.activity-figure')).toHaveText('已中断');
-	await expect(pane(page).locator('.activity-capsule-summary')).toHaveText('1 步 · 1 次中断');
+	await expect(pane(page).locator('.activity-capsule-summary')).toHaveText('1 次中断');
 	// Gray, not the red of a failure, and not going on (its words not shining, its icon faded).
 	expect(await step.locator('.activity-figure span').evaluate((node) => getComputedStyle(node).color)).not.toMatch(/rgb\(2\d\d, \d{1,2}, \d{1,2}\)/u);
 	await expect(step.locator('.activity-shimmer')).toHaveCount(0);

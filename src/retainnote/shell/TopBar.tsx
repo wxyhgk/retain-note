@@ -67,7 +67,6 @@ function HistoryButton({ direction }: { direction: 'back' | 'forward' }) {
 			keys={keys}
 			data-tip-more={t('按住或右键：最近去过的页面')}
 			disabled={!nav[direction]}
-			className={back ? undefined : 'mr-1'}
 			onPointerDown={(event) => {
 				held.current = false;
 				if (event.button !== 0) return;
@@ -112,27 +111,30 @@ function useTicking(ms: number): void {
 
 /** The bar above the middle: the sidebar's toggle, where one is, when the article was edited and saved, its menu, the right column's toggle. */
 export function TopBar() {
-	const { view, slug, sidebarCollapsed, title, status, edited, articleHref, panelOpen, favorite, chatManage } = useShell();
+	const { view, slug, sidebarCollapsed, title, status, edited, articleHref, panelOpen, toolsOpen, favorite, chatManage } = useShell();
 	/** 对话管理 in place of the conversation: its name here, not the conversation's (nor its buttons). */
 	const managing = view === 'chat' && Boolean(chatManage);
+	const rightOpen = view === 'chat' && !managing ? toolsOpen || panelOpen : panelOpen;
 	const act = useActions();
 	useTicking(30_000);
 	const article = view === 'editor';
 	return (
 		<>
 			<div className="bar-navigation flex min-w-0 items-center gap-1 text-(length:--retainnote-fs-ui)">
-				<IconButton
-					id="toggle-sidebar"
-					tip={sidebarCollapsed ? t('展开侧边栏') : t('收起侧边栏')}
-					keys={keyHint(SIDEBAR_KEY)}
-					aria-pressed={sidebarCollapsed}
-					className="mr-1"
-					onClick={toggleSidebar}
-				>
-					<PanelLeft aria-hidden />
-				</IconButton>
-				<HistoryButton direction="back" />
-				<HistoryButton direction="forward" />
+				{/* At the window's own left corner, the column open or folded (workbench-nav.css): pressed twice, it is there both times. */}
+				<div className="bar-start">
+					<IconButton
+						id="toggle-sidebar"
+						tip={sidebarCollapsed ? t('展开侧边栏') : t('收起侧边栏')}
+						keys={keyHint(SIDEBAR_KEY)}
+						aria-pressed={sidebarCollapsed}
+						onClick={toggleSidebar}
+					>
+						<PanelLeft aria-hidden />
+					</IconButton>
+					<HistoryButton direction="back" />
+					<HistoryButton direction="forward" />
+				</div>
 				<PageStrip />
 			</div>
 			<div className="bar-path flex min-w-0 flex-1 items-center gap-1 text-(length:--retainnote-fs-ui)">
@@ -183,15 +185,15 @@ export function TopBar() {
 				<IconButton id="chat-split" hidden={view !== 'chat' || managing} tip={t('对话分屏')} aria-haspopup="menu">
 					<Columns2 aria-hidden />
 				</IconButton>
-				<div id="workbench-tools-actions" data-host hidden={view !== 'chat' || managing} />
-				<IconButton id="toggle-side-panel" className="aria-pressed:bg-(--retainnote-pressed)" aria-pressed={panelOpen} tip={panelOpen ? t('收起右侧面板') : t('展开右侧面板')} onClick={act.togglePanel}>
-					<PanelRight aria-hidden />
-				</IconButton>
 				{article && (
 					<IconButton id="page-menu" tip={t('页面菜单')} aria-haspopup="menu" onClick={(event) => act.pageMenu(event.currentTarget)}>
 						<Ellipsis aria-hidden />
 					</IconButton>
 				)}
+				{/* At the window's right corner, as the left column's is at its left. In AI 问答, the tools beside the conversation. */}
+				<IconButton id="toggle-side-panel" className="aria-pressed:bg-(--retainnote-pressed)" aria-pressed={rightOpen} tip={rightOpen ? t('收起右侧面板') : t('展开右侧面板')} onClick={act.togglePanel}>
+					<PanelRight aria-hidden />
+				</IconButton>
 			</div>
 		</>
 	);
