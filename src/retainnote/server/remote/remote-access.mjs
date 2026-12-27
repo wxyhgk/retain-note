@@ -42,6 +42,13 @@ const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const hash = (text) => createHash('sha256').update(text).digest();
 const cookieOf = (header) => /(?:^|;\s*)retainnote_device=([A-Za-z0-9_-]{20,})/u.exec(header ?? '')?.[1] ?? null;
 
+/**
+ * The names of a Wi-Fi's or a wire's interface: macOS's (`en0`, `bridge0`), and Linux's, the kernel's own (`eth0`, `wlan0`)
+ * and systemd's, by where the card is (`eno1`, `end0`, `ens5`, `enp3s0`, `wlp2s0`) or by its MAC (`enx…`). Not a
+ * container's (`docker0`, `br-…`, `veth…`) nor a VPN's (`tun0`, `utun4`).
+ */
+const LAN_INTERFACE = /^(?:(?:en|eth|bridge|wlan)\d|(?:en|wl)(?:[ods]\d|(?:P\d+)?p\d+s\d|x[\da-f]{12}$))/u;
+
 /** This machine's addresses another device may reach it by: the Wi-Fi's (and the wire's), Tailscale's (100.64.0.0/10). */
 export function reachableAddresses(interfaces = networkInterfaces()) {
 	const found = [];
@@ -50,7 +57,7 @@ export function reachableAddresses(interfaces = networkInterfaces()) {
 			if (entry.internal || entry.family !== 'IPv4') continue;
 			const [first, second] = entry.address.split('.').map(Number);
 			const tailscale = first === 100 && second >= 64 && second <= 127;
-			if (tailscale || /^(?:en|eth|bridge)\d/u.test(name)) found.push({ kind: tailscale ? 'tailscale' : 'lan', host: entry.address });
+			if (tailscale || LAN_INTERFACE.test(name)) found.push({ kind: tailscale ? 'tailscale' : 'lan', host: entry.address });
 		}
 	}
 	return found;

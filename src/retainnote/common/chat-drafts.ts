@@ -16,6 +16,11 @@ import { deviceId } from './shared-prefs.ts';
  * input is not being typed in for that conversation (focused, with words in it): what is being written here is never
  * written over. A draft emptied elsewhere (sent there) empties it here even then, as long as nothing was changed here
  * since; an input still empty here (opened, focused at once) takes what the server has.
+ *
+ * A chat split beside the main one is a page of its own (wiring/chat-split.ts): another device to the server, on the
+ * same browser storage. So a draft may be read here that the main chat has yet to give, and the server's answers and
+ * its news come in any order: a list read before a change never undoes it (`learned`), and words are given only while
+ * they are still this page's own change.
  */
 
 const KEY = 'retainnote.chat-drafts';
@@ -39,6 +44,8 @@ const withMore = new Set<string>();
 
 /** What the server has, as last heard (once it has been read). */
 const server = new Map<string, { text: string; at: number }>();
+/** Those heard of since the list on its way was asked for: it may have been read before them. */
+let sinceAsked = new Set<string>();
 let following = false;
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
 let sending: Promise<unknown> = Promise.resolve();
@@ -95,6 +102,14 @@ function agree(id: string, text: string): void {
 	keep(SYNCED_KEY, synced);
 }
 
+/** What the server has for `id`, as told by it; false when something later is known already. */
+function learned(id: string, { text, at }: { text: string; at: number }): boolean {
+	if ((server.get(id)?.at ?? 0) > at) return false;
+	server.set(id, { text, at });
+	sinceAsked.add(id);
+	return true;
+}
+
 /** Whether `id`'s words here are as they were when this browser last agreed with the server. */
 const unchangedHere = (id: string): boolean => draftWords(id) === (agreed()[id] ?? '');
 
@@ -139,19 +154,18 @@ function later(id: string): void {
 function send(id: string, leaving = false): void {
 	clearTimeout(timers.get(id));
 	timers.delete(id);
-	const text = draftWords(id);
-	if (leaving) {
-		void setAuthorDraft(id, text, deviceId(), true).then(() => agree(id, text)).catch(() => {});
-		return;
-	}
-	sending = sending
-		.then(() => setAuthorDraft(id, text, deviceId()))
-		.then((saved) => {
-			server.set(id, saved);
-			agree(id, saved.text);
-		})
-		// Not reached (the server restarting, offline): given again when the line to it is back.
-		.catch(() => {});
+	/** The words as they are when it is their turn; none when the server has them, or another device's were taken since. */
+	const give = async () => {
+		if (unchangedHere(id)) return;
+		const saved = await setAuthorDraft(id, draftWords(id), deviceId(), leaving);
+		const latest = learned(id, saved);
+		agree(id, saved.text);
+		// Another device wrote after these, and was heard of first: its words are the ones to go by.
+		if (!latest) reconcile(id);
+	};
+	// Not reached (the server restarting, offline): given again when the line to it is back.
+	if (leaving) void give().catch(() => {});
+	else sending = sending.then(give).catch(() => {});
 }
 
 /** `id`'s words given to the server now, if they wait to be (the conversation left). */
@@ -161,6 +175,9 @@ export function flushDraft(id: string): void {
 
 /** Another device's words for `id` taken here. */
 function take(id: string, text: string): void {
+	// What was written here before is not to be given any more (its timer would give the words taken as if written here).
+	clearTimeout(timers.get(id));
+	timers.delete(id);
 	const had = hasDraft(id);
 	if (draftWords(id) !== text) write(id, text);
 	agree(id, text);
@@ -204,10 +221,16 @@ export function composerFocused(focused: boolean): void {
 /** What the server has, read (at the start, and when the line to it is back: what was missed). */
 function load(): void {
 	sending = sending
-		.then(() => authorDrafts())
+		.then(() => {
+			sinceAsked = new Set();
+			return authorDrafts();
+		})
 		.then(({ drafts }) => {
-			server.clear();
-			for (const [id, draft] of Object.entries(drafts)) server.set(id, draft);
+			// One heard of meanwhile is as heard, unless the list has it later still.
+			for (const id of server.keys()) if (!(id in drafts) && !sinceAsked.has(id)) server.delete(id);
+			for (const [id, draft] of Object.entries(drafts)) {
+				if (!sinceAsked.has(id) || draft.at > server.get(id)!.at) server.set(id, draft);
+			}
 			for (const id of new Set([...server.keys(), ...Object.keys(read()), ...Object.keys(agreed())])) reconcile(id, { fresh: true });
 		})
 		.catch(() => {});
@@ -215,8 +238,7 @@ function load(): void {
 
 function heard({ id, text, at, from }: DraftEvent): void {
 	if (from === deviceId() || typeof id !== 'string' || typeof text !== 'string') return;
-	server.set(id, { text, at });
-	reconcile(id);
+	if (learned(id, { text, at })) reconcile(id);
 }
 
 /** Those waiting to be given to the server, given as the page goes away. */
