@@ -319,6 +319,20 @@ const app = agent({ name: 'fake' })
 		// Where its memory is, as it was told (told once a session: remembered, as a real agent's context keeps it).
 		state.memory = /记忆：(\S+)\/ 是你跨对话的记忆文件夹/u.exec(said)?.[1] ?? state.memory;
 		const run = `run-${state.turns}`;
+		// The AI panel's welcome asking for its suggestions (welcome-suggestions.mjs): its JSON, of the first page and
+		// conversation it was given, and of the page open if it was given one. Before what
+		// is looked for in the words below: the titles it is given are of other tests' conversations (「额度用完」).
+		if (said.includes('欢迎页的建议')) {
+			const recent = /<recent-pages>\n- 《([^》]+)》/u.exec(said)?.[1] ?? '';
+			const chat = /<recent-conversations>\n- 「([^」]+)」/u.exec(said)?.[1] ?? '';
+			const open = /<open-page title="([^"]+)">/u.exec(said)?.[1] ?? '';
+			const daily = recent
+				? [{ label: '假 AI：理一理最近', prompt: `把《${recent}》整理成表` }, { label: '假 AI：接着聊', prompt: `接着「${chat || '上次'}」聊` }, { label: '假 AI：出个题', prompt: `就《${recent}》给我出一道题` }]
+				: [];
+			const page = open ? [{ label: '假 AI：讲这页', prompt: `讲讲《${open}》的思路` }, { label: '假 AI：挑错', prompt: `挑挑《${open}》的错` }] : [];
+			await words('agent_message_chunk', `好的：\n\`\`\`json\n${JSON.stringify({ daily, page })}\n\`\`\``);
+			return { stopReason: 'end_turn' };
+		}
 		if (said.startsWith('测试超出上下文')) {
 			await words('agent_message_chunk', '已经读到一部分');
 			await pause(1200);
@@ -910,19 +924,6 @@ const app = agent({ name: 'fake' })
 				requestedSchema: { type: 'object', properties: { question_0: { type: 'string', title: '基组', oneOf: [{ const: 'def2-SVP', title: 'def2-SVP', description: '快' }, { const: 'def2-TZVP', title: 'def2-TZVP' }] }, question_0_custom: { type: 'string', title: 'Other' } } },
 			});
 			await words('agent_message_chunk', asked.action === 'accept' ? `就用 ${asked.content.question_0_custom || asked.content.question_0}` : `没答（${asked.action}）`);
-			return { stopReason: 'end_turn' };
-		}
-		// The AI panel's welcome asking for its suggestions (welcome-suggestions.mjs): its JSON, of the first page and
-		// conversation it was given, and of the page open if it was given one.
-		if (said.includes('欢迎页的建议')) {
-			const recent = /<recent-pages>\n- 《([^》]+)》/u.exec(said)?.[1] ?? '';
-			const chat = /<recent-conversations>\n- 「([^」]+)」/u.exec(said)?.[1] ?? '';
-			const open = /<open-page title="([^"]+)">/u.exec(said)?.[1] ?? '';
-			const daily = recent
-				? [{ label: '假 AI：理一理最近', prompt: `把《${recent}》整理成表` }, { label: '假 AI：接着聊', prompt: `接着「${chat || '上次'}」聊` }, { label: '假 AI：出个题', prompt: `就《${recent}》给我出一道题` }]
-				: [];
-			const page = open ? [{ label: '假 AI：讲这页', prompt: `讲讲《${open}》的思路` }, { label: '假 AI：挑错', prompt: `挑挑《${open}》的错` }] : [];
-			await words('agent_message_chunk', `好的：\n\`\`\`json\n${JSON.stringify({ daily, page })}\n\`\`\``);
 			return { stopReason: 'end_turn' };
 		}
 		// The AI in the editor's asks: a paragraph rewritten, or one written where the caret is.

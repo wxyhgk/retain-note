@@ -100,9 +100,16 @@ async function pasteHere(page: Page, data: Record<string, string>): Promise<void
 	}, data);
 }
 
+// The video's player is a page of its own, not fetched from outside.
+test.beforeEach(({ page }) => page.route(/^https:\/\/www\.youtube/u, (route) => route.fulfill({ contentType: 'text/html', body: '' })));
+
 /** The caret between the two halves of `before` + `after` (one run of text). */
 async function caretBetween(page: Page, before: string, after: string): Promise<void> {
-	await editor(page).getByText(before + after).first().click();
+	// The page still moves as its blocks load: a press may come down on the video instead, whose frame then has the keys.
+	await expect(async () => {
+		await editor(page).getByText(before + after).first().click();
+		await expect(editor(page)).toBeFocused({ timeout: 500 });
+	}).toPass({ timeout: 10_000 });
 	await page.keyboard.press('End');
 	for (let i = 0; i < after.length; i++) await page.keyboard.press('ArrowLeft');
 }

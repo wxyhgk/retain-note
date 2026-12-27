@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, openRetainNote, removeArticle, resetFixture, savedMarkdown, writeArticle, menuBranch } from './retainnote.ts';
+import { appendToFixture, editor, LINE_START, openRetainNote, removeArticle, resetFixture, savedMarkdown, writeArticle, menuBranch } from './retainnote.ts';
 
 // 数据库 (editor/database/, server/articles/databases.mjs), as Notion's: a page of its own, the pages under it its rows,
 // shown in another page by a block naming it; columns of kinds, named in their menu; values in the rows' own pages;
@@ -623,7 +623,7 @@ test('a long row beside the table, in its editor: its formulas drawn, its pictur
 	// Written at its top, then 整页打开: the page in the middle has it (saved before it was read there).
 	await text.locator('p', { hasText: '第 1 段' }).click();
 	// The line's start (⌘← on a Mac: Home there scrolls).
-	await p.keyboard.press('ControlOrMeta+ArrowLeft');
+	await p.keyboard.press(LINE_START);
 	await p.keyboard.type('开头加的，');
 	await p.locator('[data-database-peek-page]').click();
 	await expect(p.locator('#article-title-input')).toHaveValue('长的');
