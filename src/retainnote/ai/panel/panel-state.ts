@@ -577,10 +577,21 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 	async function dispatchQueued(owner: Conversation, said: Said, steer = false): Promise<void> {
 		if (delivering.has(said.id)) return;
 		delivering.add(said.id);
+		const failures = models.failures(owner.id);
 		try {
 			await outbox.deliver(owner.id, said, steer, () => steer
 				? postMessage(owner.id, { said, steer, post: () => api.tellConversation(owner.id, said.text, {}, { steer: true, requestId: said.id }) })
-				: send(said, owner));
+				: send(said, owner), async () => {
+				// A change of model or options under way waited for before it is claimed: not sent as that failed, it is still
+				// queued, not of unknown outcome. One that failed while another window was sending counts too.
+				if (steer) return true;
+				await models.settled(owner.id);
+				if (models.failures(owner.id) === failures) return true;
+				restoreQueued(owner.id, { said, before: [] });
+				if (get().conversation?.id === owner.id) set({ queueHeld: true });
+				else queues.set(owner.id, { queued: queues.get(owner.id)?.queued ?? [], queueHeld: true });
+				return false;
+			});
 		} catch (error) {
 			host.toast(error instanceof Error ? error.message : t('未收到发送回执，请先核对对话'));
 		} finally {
@@ -763,7 +774,8 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 		const opened = showing;
 		await load();
 		await opened;
-		await models.switched();
+		const changing = get().conversation;
+		if (changing) await models.settled(changing.id);
 		const target = get().conversation;
 		if (shown && shown.id !== target?.id) return shown;
 		if (!shown && opening && opening !== target?.id) return null;
@@ -774,13 +786,23 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 	async function send(said: Said, owner?: Conversation, retry?: Retry['post']): Promise<void> {
 		const { text, mentions: named, quotes, pastes, note } = said;
 		const opening = get().opening;
+		// Another model, how hard it thinks… chosen just before: said once that is done. Waited for from here on, so that
+		// one that fails is known of whatever `addressee` waits for.
+		const to = owner ?? get().conversation;
+		const waits = to !== null && models.isChanging(to.id);
+		const settled = waits ? models.settled(to.id) : null;
+		if (waits && !get().switching) say(t('正在改设置，改好就发出…'));
 		const target = owner ?? await addressee();
+		const notChanged = settled && await settled;
+		if (waits && !notChanged && get().conversation?.id === to.id) sessionSaid();
 		// Its AI not started (said in the status line, 重试 there): what was written kept for when it is.
 		if (!target) return drafts.restore(opening, said);
 		const widgets = said.alone || retry ? [] : toldSince(target.id);
 		// The page open, given or not (the chip only shown): the AI told which it is, not its words (retainnote-agents.mjs).
 		const open = said.alone ? undefined : (said.open ?? (said.order === undefined ? get().currentContext.article?.slug : undefined));
 		try {
+			// Not said to the model (or with the permissions) the author has just chosen to leave: back in the input, to be sent again.
+			if (notChanged) throw new Error(t('没有发出：{error}', { error: notChanged }));
 			// The agent reads from disk. An explicit attachment or @ reference may still be in the autosave window.
 			const editing = host.article()?.slug;
 			if (editing && (note?.article.slug === editing || named.some((page) => page.slug === editing))
@@ -849,6 +871,7 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 	async function again(): Promise<void> {
 		const shown = get().conversation;
 		if (!shown || shown.state === 'running') return;
+		if (models.isChanging(shown.id) && await models.settled(shown.id)) return;
 		try {
 			await api.againConversation(shown.id);
 		} catch (error) {

@@ -227,6 +227,7 @@
 - **测试**：`tests/e2e/ai-panel.spec.ts`、`tests/e2e/ai-ask-several.spec.ts`
 
 ### 模型菜单
+- **换完马上发送**　模型、思考强度或权限还没改完就发送，会等它改完再发，状态行有提示。没改成就不发，话回到输入框，可以重试。见 `model-choice.ts`（`settled`）和 `panel-state.ts`（`send`）。
 - **下轮换模型**　回答过程中可在同一 AI、同一服务内预约下一轮模型，选回当前模型可取消。当前回答照常完成，切换成功后再发送排队消息。切换失败会暂停队列。见 `model-choice.ts` 和 `packages/agents/agent-session.mjs`。
 - **怎么用**：输入框第三行、AI 右边点模型名（或按 ⌘/），打字搜，Enter 选定；换模型、换同一个 AI 的另一家服务都是接着这个对话说。点 ☆ 设为常用，常用的排在前面，⌥⌘↓/⌥⌘↑ 在常用模型之间换；常用模型存在服务器上，各台设备一样，一台改了别的马上跟着变（`common/shared-prefs.ts`）。菜单底部是「权限」（pi 还有命令沙盒的开关）；选 AI 不在这里，见「选 AI」。
 - **代码**：`src/retainnote/ai/panel/ModelMenu.tsx`（`ModelMenu`）、`model-choice.ts`
