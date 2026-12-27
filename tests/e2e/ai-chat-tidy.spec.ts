@@ -1,6 +1,7 @@
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { join } from 'node:path';
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
@@ -188,6 +189,11 @@ async function walk(page: Page, where: Where, prefix: string): Promise<void> {
 }
 
 test.beforeEach(() => resetFixture());
+// What 计算台账 wrote beside the articles (fake-acp.mjs): gone, not left for the tests after (articles.spec.ts commits all there is).
+test.afterEach(() => {
+	const blog = process.env.RETAINNOTE_BLOG_DIR!;
+	for (const name of readdirSync(blog)) if (/^\d+-\d+-ledger(?:-notes)?\.md$/u.test(name)) rmSync(join(blog, name));
+});
 
 test('the side panel at 340px: 要点 at the start, its chip once past; one row under each answer; a fold that keeps bold, its ⋯ chip', async ({ page }) => {
 	test.setTimeout(180_000);
