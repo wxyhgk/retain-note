@@ -47,9 +47,9 @@ test('what is no web address, or one of this machine or its network, is never em
 	}
 	assert.equal(privateHost('example.com'), false);
 	assert.equal(privateHost('[fd00::1]'), true);
-	assert.match(embedProblem({ url: 'http://localhost:4321/', height: '', caption: '' }), /本机和内网/u);
-	assert.match(embedProblem({ url: 'ftp://x', height: '', caption: '' }), /http\(s\)/u);
-	assert.equal(embedProblem({ url: 'https://example.com', height: '', caption: '' }), '');
+	assert.match(embedProblem({ url: 'http://localhost:4321/', height: '', width: '', caption: '' }), /本机和内网/u);
+	assert.match(embedProblem({ url: 'ftp://x', height: '', width: '', caption: '' }), /http\(s\)/u);
+	assert.equal(embedProblem({ url: 'https://example.com', height: '', width: '', caption: '' }), '');
 });
 
 test('only files and sites’ embeds are offered first; any page after a bookmark', () => {
@@ -61,8 +61,11 @@ test('only files and sites’ embeds are offered first; any page after a bookmar
 
 test('the fence: its address, then its height and caption, read and written alike', () => {
 	const text = 'https://example.com/map\nheight: 480\ncaption: 地图';
-	assert.deepEqual(parseEmbed(text), { url: 'https://example.com/map', height: '480', caption: '地图' });
+	assert.deepEqual(parseEmbed(text), { url: 'https://example.com/map', height: '480', width: '', caption: '地图' });
 	assert.equal(writeEmbed(parseEmbed(text)), text);
+	const narrow = 'https://example.com/map\nheight: 480\nwidth: 60%';
+	assert.equal(parseEmbed(narrow).width, '60%');
+	assert.equal(writeEmbed(parseEmbed(narrow)), narrow);
 	assert.equal(writeEmbed({ url: ' https://example.com ', caption: '两\n行' }), 'https://example.com\ncaption: 两 行');
 	assert.equal(embedHeight('480'), 480);
 	assert.equal(embedHeight('480px'), 480);
@@ -88,6 +91,7 @@ test('the blog draws a sandboxed frame, the player, or says what is wrong', asyn
 	assert.doesNotMatch(page.html, /allow-top-navigation/u);
 	assert.match(page.html, /style="height: 500px"/u);
 	assert.deepEqual(page.messages, []);
+	assert.match((await render('```embed\nhttps://example.com/map\nwidth: 60%\n```\n')).html, /<figure class="note-embed is-iframe"[^>]* style="width: 60%"/u);
 	const audio = await render('```embed\nhttps://example.com/a.mp3\ncaption: 录音\n```\n');
 	assert.match(audio.html, /<audio src="https:\/\/example\.com\/a\.mp3" controls/u);
 	assert.match(audio.html, /<figcaption>录音<\/figcaption>/u);

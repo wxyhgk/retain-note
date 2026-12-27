@@ -220,12 +220,18 @@
 - **测试**：`tests/e2e/video.spec.ts`
 
 ### 嵌入：任何网页、音频、视频（embed）
-- **怎么用**：斜杠菜单「嵌入」贴一个链接：网页（Figma、CodePen、Vimeo、Loom、地图……）放进页面里的沙盒框，音频、视频文件（mp3、m4a、wav、mp4、webm……）用浏览器自己的播放器放；B 站、YouTube 也行（同视频块的播放器）。右上角「调高度」（每次高 300 像素，到 1200 回到 300）、「打开」、「改链接」，下面可写说明。音视频文件、Figma 这类的链接单独贴在一行时，弹出的小菜单第一项是「嵌入」。本机和内网的地址（localhost、127.0.0.1、192.168.x、Tailscale……）和 RetainNote 自己的页面不嵌入。文件里是 ```` ```embed ```` 代码块（第一行链接，后面 `height:`、`caption:`），别的 Markdown 软件里就是一个写着链接的代码块；博客上也画成同样的框和播放器。
+- **怎么用**：斜杠菜单「嵌入」贴一个链接：网页（Figma、CodePen、Vimeo、Loom、地图……）放进页面里的沙盒框，音频、视频文件（mp3、m4a、wav、mp4、webm……）用浏览器自己的播放器放；B 站、YouTube 也行（同视频块的播放器）。右上角「全屏」、「打开」、「改链接」，拖底边和两角改大小（见下面「点击操作和拖动调大小」），下面可写说明。音视频文件、Figma 这类的链接单独贴在一行时，弹出的小菜单第一项是「嵌入」。本机和内网的地址（localhost、127.0.0.1、192.168.x、Tailscale……）和 RetainNote 自己的页面不嵌入。文件里是 ```` ```embed ```` 代码块（第一行链接，后面 `height:`、`width:`、`caption:`），别的 Markdown 软件里就是一个写着链接的代码块；博客上也画成同样的框和播放器。
 - **代码**：`plugins/embed/`（`embed.mjs` 的 `embedTarget`、`privateHost`、`EMBED_SANDBOX`；`embed-block.ts`、`retainnote.ts`、`build.mjs`）；照 Ramet 的 `embed.ts`、`embed-url.ts`
 - **测试**：`tests/e2e/ramet-editor.spec.ts`、`plugins/embed/test/embed.test.ts`
 
+### 点击操作和拖动调大小
+- **怎么用**：能在里面操作的块（交互模块、嵌入的网页、三维分子和 Cube、小程序）平时挡着一层：滚轮照常滚页面，点一下是选中块，右键是块菜单，不会误动里面的东西。鼠标指上去中间出现「点击操作」，点它（或双击块；分子双击仍是打开编辑）才能在里面操作，边上有一圈框。点别处或按 Esc 退出；别的网站的页面自己收着按键，Esc 不一定管用，点别处就行。键盘：选中块按 Tab 到「点击操作」，回车。没有脚本的交互模块、平面结构式、B 站和 YouTube 这类播放器不挡。
+- **大小**：拖底边中间的横条改高度，拖左下、右下角连宽度一起改，双击还原，拖的时候按 Esc 不改。焦点在横条上 ↑ ↓ 改高度，在右下角 ← → 改宽度，按住 ⇧ 一次改得多。里面的页面不会重新加载，博客上也是这个大小；窄屏上一律和正文一样宽。写在文件里：交互模块 `fixed-height=480 width=60%`（`height=` 还是画好之前的占位），分子和小程序 `height=360 width=60%`，嵌入是 `height:`、`width:` 两行。
+- **代码**：`packages/editor-kit/blocks/block-stage.ts`（`stageBlock`、`stageViews`）、`packages/markdown/widgets/fence-size.mjs`，样式在 `blocks.css` 的 `.block-stage`
+- **测试**：`tests/e2e/block-stage.spec.ts`；`plugins/widget/test/widgets.test.ts`、`plugins/embed/test/embed.test.ts`
+
 ### 交互模块（widget）
-- **怎么用**：斜杠菜单「交互模块」插入一段 HTML（滑块、画布、脚本），有脚本的在沙盒框里运行，没有脚本的直接画在页面里（见下面），高度自动适应，右上角能放大；大的可以写成 `@file ./assets/….html`，还能读文章发布的文件，文件一改就重新开始。出错时块下面写出哪一行出了什么错。博客上一样能用。
+- **怎么用**：斜杠菜单「交互模块」插入一段 HTML（滑块、画布、脚本），有脚本的在沙盒框里运行，没有脚本的直接画在页面里（见下面），高度自动适应，右上角能放大；大的可以写成 `@file ./assets/….html`，还能读文章发布的文件，文件一改就重新开始。把 `.html` 文件拖进正文，直接显示成网页；已经是文件卡片的，块菜单「转换成 → 显示网页」，反过来是「文件链接」。出错时块下面写出哪一行出了什么错。博客上一样能用。
 - **代码**：`plugins/widget/retainnote.ts`、`plugins/widget/widget-block.ts`、`plugins/widget/widget-host.ts`、`plugins/widget/build.mjs`
 - **测试**：`tests/e2e/widgets.spec.ts`；`plugins/widget/test/widgets.test.ts`
 
@@ -400,8 +406,13 @@
 - **代码**：`src/retainnote/server/apps/app-packages.mjs`、`src/retainnote/panels/mini-apps.ts`
 - **测试**：`src/retainnote/server/apps/app-packages.test.mjs`、`src/retainnote/server/apps/app-permissions.test.mjs`
 
+### 把小程序放进页面
+- **怎么用**：斜杠菜单「小程序」，从列出的小程序里选一个，它就整个显示在页面里，点「点击操作」后使用，拖边改大小，上面一条有名字、全屏、↗ 窗口、AI。文件里是 ```` ```app height=480 ````，正文一行是小程序的文件夹名。项目型的没启动时是「启动」按钮。第三方包只能在自己的窗口里开，不列出来。博客上是一行说明（小程序不发布）。
+- **代码**：`plugins/app-blocks/retainnote.ts`（`registerAppPage`、`stageApp`）、`plugins/app-blocks/build.mjs`（`appPage`）、`src/retainnote/panels/mini-apps.ts`
+- **测试**：`tests/e2e/block-stage.spec.ts`
+
 ### 小程序给文章的块（app-blocks）
-- **怎么用**：小程序在 `app.json` 里写了 `blocks`（比如 ```` ```structura ````），斜杠菜单里按块的名字就能插入；块由小程序的页面画、改，改动直接写回正文，块下面一条可以 ↗ 在窗口里打开或让 AI 改；博客上显示它存下的图。项目型小程序没启动时块上是「启动」按钮。
+- **怎么用**：小程序在 `app.json` 里写了 `blocks`（比如 ```` ```structura ````），斜杠菜单里按块的名字就能插入；块由小程序的页面画、改，改动直接写回正文，块上面一条可以全屏、↗ 在窗口里打开或让 AI 改；博客上显示它存下的图。项目型小程序没启动时块上是「启动」按钮。
 - **代码**：`plugins/app-blocks/retainnote.ts`、`plugins/app-blocks/app-blocks.mjs`（`picturePath`、`stateHash`）、`src/retainnote/panels/mini-apps.ts`（块的框）
 - **测试**：`tests/e2e/mini-apps.spec.ts`；`plugins/app-blocks/test/app-blocks.test.mjs`
 

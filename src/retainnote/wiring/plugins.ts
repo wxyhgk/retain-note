@@ -64,7 +64,7 @@ export function startPlugins(retainnote: RetainNote, { shown, shownAt, safe, ask
 					return session.saveView(key, format, view, display);
 				},
 			},
-			apps: { frame: appBlockFrame, list: () => listMiniApps().catch(() => []) },
+			apps: { frame: appBlockFrame, list: listMiniApps },
 			api: pluginApi,
 		}, off, present, { safe: safe.safe }))
 		.then((problems) => {

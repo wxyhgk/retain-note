@@ -18,7 +18,9 @@ const EDITOR_CSS = `
 .embed-block-form input[type="url"] { flex: 1 1 auto; min-width: 0; border: 0; outline: 0; background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-body); }
 .embed-block button { flex: none; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-sm); background: var(--surface); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); padding: 2px 8px; cursor: pointer; }
 .embed-block button:hover { background: var(--retainnote-hover); }
-.embed-block-actions { position: absolute; top: 8px; right: 8px; display: flex; align-items: center; gap: 4px; opacity: 0; transition: opacity var(--retainnote-dur-fast) var(--retainnote-ease); }
+.embed-block-actions { position: absolute; z-index: 2; top: 8px; right: 8px; display: flex; align-items: center; gap: 4px; opacity: 0; transition: opacity var(--retainnote-dur-fast) var(--retainnote-ease); }
+.embed-block:has(.is-entered) .embed-block-actions { display: none; }
+.note-embed-frame:fullscreen { width: 100%; height: 100% !important; border-radius: 0; }
 .embed-block:hover .embed-block-actions, .embed-block.ProseMirror-selectednode .embed-block-actions, .embed-block-actions:focus-within { opacity: 1; }
 .embed-block .note-embed.is-audio .embed-block-actions { position: static; justify-content: flex-end; margin-top: 4px; }
 .embed-block-caption { display: block; width: 100%; margin-top: 6px; padding: 0 2px; border: 0; border-radius: var(--retainnote-radius-xs); outline: none; background: transparent; color: rgb(var(--gray)); font: inherit; font-size: 0.9em; line-height: 1.5; text-align: center; }

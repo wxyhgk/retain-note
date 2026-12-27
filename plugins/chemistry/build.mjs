@@ -1,3 +1,4 @@
+import { fenceOption, shownHeight, shownWidth } from '@blog/markdown/widgets/fence-size.mjs';
 import { MOLECULE_LANGUAGES } from '@blog/science/parsers/molecule-block.ts';
 
 /**
@@ -10,5 +11,15 @@ export const name = 'block-chemistry';
 export const inject = ['blocks'];
 
 export function apply(ctx) {
-	ctx.blocks.register({ name, fence: [...MOLECULE_LANGUAGES], remark: () => undefined });
+	ctx.blocks.register({ name, fence: [...MOLECULE_LANGUAGES], remark: sized });
+}
+
+/** Left as code, with the size its fence has (`height=360 width=60%`: dragged in the RetainNote) for page.ts to draw it in. */
+function sized(node) {
+	const height = shownHeight(fenceOption(node.meta, 'height'));
+	const width = shownWidth(fenceOption(node.meta, 'width'));
+	if (height || width) {
+		node.data = { ...node.data, hProperties: { ...node.data?.hProperties, ...(height ? { dataStageHeight: String(height) } : {}), ...(width ? { dataStageWidth: String(width) } : {}) } };
+	}
+	return undefined;
 }

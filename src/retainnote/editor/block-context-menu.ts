@@ -67,7 +67,8 @@ export const blockContextMenu = $prose(
 					const target = event.target instanceof Element ? event.target : null;
 					// A finger held down selects words (its menu is the handle's).
 					if (event.defaultPrevented || !target || !view.editable || view.composing || (event as PointerEvent).pointerType === 'touch') return;
-					if (target.closest(OTHERS)) return;
+					// A widget, a molecule or an app at rest is a block like any other (block-stage.ts); worked in, its own.
+					if (!target.closest('.block-stage') && target.closest(OTHERS)) return;
 					const selection = was && was.$from.doc === view.state.doc ? was : view.state.selection;
 					const at = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos;
 					const several = selection instanceof BlockRangeSelection;

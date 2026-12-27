@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, openRetainNote, resetFixture, scienceBlock, writeFixtureFile } from './retainnote.ts';
+import { appendToFixture, openRetainNote, resetFixture, scienceBlock, writeFixtureFile, workIn } from './retainnote.ts';
 
 // A 3D molecule (fast-mol) turned, its view saved in the article (article.views.json) and shown so when it opens again;
 // a view 3Dmol saved before is kept in the file but not read.
@@ -13,10 +13,11 @@ test.beforeEach(() => resetFixture());
 
 const water = (page: Page) => scienceBlock(page, 'XYZ');
 
-/** Drags across the middle of the molecule. */
+/** Drags across the middle of the molecule, let in first when it is not. */
 async function turn(page: Page): Promise<void> {
 	const canvas = water(page).locator('.chem-stage canvas');
 	await canvas.scrollIntoViewIfNeeded();
+	if (!(await water(page).locator('.block-stage.is-entered').count())) await workIn(water(page).locator('.chem-viewer'));
 	const box = (await canvas.boundingBox())!;
 	await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
 	await page.mouse.down();
@@ -133,7 +134,7 @@ test('turned again once the block is selected (a still click selects it): it tur
 		});
 	});
 	// A still click: the block selected (its frame shown), not made draggable as ProseMirror makes a selected node.
-	await canvas.click();
+	await water(page).locator('.block-stage-shield').click({ position: { x: 20, y: 60 } });
 	await expect(water(page)).toHaveClass(/ProseMirror-selectednode/u);
 	await expect(water(page)).not.toHaveAttribute('draggable', 'true');
 	// Then a drag across it: a turn, no drag of the block (its ghost following the pointer).

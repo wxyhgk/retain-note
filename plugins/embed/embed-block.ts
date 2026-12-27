@@ -5,8 +5,10 @@ import type { EditorView, NodeView } from '@milkdown/prose/view';
 import { $view } from '@milkdown/utils';
 
 import { t } from '@blog/i18n/index.mjs';
+import { stageBlock, stageViews, type Stage, type StageSize } from '@blog/editor-kit/blocks/block-stage.ts';
+import { shownWidth } from '@blog/markdown/widgets/fence-size.mjs';
 import { blockButton } from '@blog/ui/dom.ts';
-import { EMBED_LANGUAGE, embedFigure, embedHeight, embedProblem, embedTarget, parseEmbed, writeEmbed, type Embed } from './embed.mjs';
+import { EMBED_LANGUAGE, embedFigure, DEFAULT_HEIGHT, embedHeight, embedProblem, embedTarget, parseEmbed, writeEmbed, type Embed } from './embed.mjs';
 
 /**
  * A ```embed fence in the editor (embed.mjs), as the video block (../video/video-block.ts) is one: empty, it asks for a
@@ -79,6 +81,7 @@ export const embedView = $view(embedSchema.schema.node, () => (initial: ProseNod
 	let embed = parseEmbed(node.textContent);
 	let editing = !embed.url;
 	let caption: HTMLInputElement | null = null;
+	let stage: Stage | null = null;
 	/** What the block shows (its address and height), to tell what a change of the document changes. */
 	let drawn: Embed | null = null;
 	const dom = document.createElement('div');
@@ -103,7 +106,7 @@ export const embedView = $view(embedSchema.schema.node, () => (initial: ProseNod
 		if (!url) return;
 		const target = embedTarget(url);
 		if (!target || ownSite(target.src)) {
-			host?.toast(embedProblem({ url, height: '', caption: '' }) || t('不嵌入 RetainNote 自己的页面'), true);
+			host?.toast(embedProblem({ url, height: '', width: '', caption: '' }) || t('不嵌入 RetainNote 自己的页面'), true);
 			return;
 		}
 		editing = false;
@@ -142,16 +145,29 @@ export const embedView = $view(embedSchema.schema.node, () => (initial: ProseNod
 		return element;
 	};
 
-	/** The height a page's frame is given: its own, then 300 more or less, as the button says. */
-	const taller = () => {
-		const frame = dom.querySelector<HTMLElement>('.note-embed-frame');
-		const now = embedHeight(embed.height) || Math.round(frame?.getBoundingClientRect().height ?? 420);
-		const next = now >= 1200 ? 300 : Math.min(1200, now + 300);
-		embed = { ...embed, height: String(next) };
-		write(embed, false);
+	const select = () => {
+		const pos = getPos();
+		if (pos == null) return;
+		view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)).setMeta('addToHistory', false));
+		view.focus();
+	};
+
+	const sizeOf = (from: Embed): StageSize => ({ height: embedHeight(from.height) || null, width: shownWidth(from.width) || null });
+	/** The frame given a size, its page kept as it is (loaded again by nothing here). */
+	const show = ({ height, width }: StageSize) => {
+		const figure = dom.querySelector<HTMLElement>('.note-embed');
+		const frame = figure?.querySelector<HTMLElement>('.note-embed-frame');
+		if (!figure || !frame) return;
+		figure.style.width = width ? `${width}%` : '';
+		const target = embedTarget(embed.url);
+		if (target?.kind !== 'iframe') return;
+		frame.style.height = height ? `${height}px` : target.ratio ? '' : `${DEFAULT_HEIGHT}px`;
+		frame.style.aspectRatio = !height && target.ratio ? '16 / 9' : '';
 	};
 
 	const paint = () => {
+		stage?.destroy();
+		stage = null;
 		dom.replaceChildren();
 		caption = null;
 		drawn = null;
@@ -193,7 +209,7 @@ export const embedView = $view(embedSchema.schema.node, () => (initial: ProseNod
 
 		const actions = document.createElement('div');
 		actions.className = 'embed-block-actions';
-		if (safe && target?.kind === 'iframe') actions.append(blockButton(t('调高度'), taller, t('高一些（到 1200 像素后回到 300）')));
+		if (safe && target?.kind === 'iframe') actions.append(blockButton(t('全屏'), () => void frame.requestFullscreen?.().catch(() => host?.toast(t('现在不能全屏'), true))));
 		if (safe) actions.append(blockButton(t('打开'), () => window.open(embed.url, '_blank', 'noopener,noreferrer')));
 		actions.append(
 			blockButton(t('改链接'), () => {
@@ -203,6 +219,24 @@ export const embedView = $view(embedSchema.schema.node, () => (initial: ProseNod
 			}),
 		);
 		figure.append(actions);
+		// A page is worked in once let in (a player is played at once, as a picture's own controls); dragged to its size.
+		if (safe && target?.kind === 'iframe') {
+			stage = stageBlock(figure, {
+				stage: () => frame,
+				live: () => !target.ratio,
+				select,
+				size: {
+					least: 120,
+					most: 2000,
+					show,
+					read: () => sizeOf(embed),
+					write: ({ height, width }) => {
+						embed = { ...embed, height: height ? String(height) : '', width: width ? `${width}%` : '' };
+						write(embed, false);
+					},
+				},
+			});
+		}
 	};
 
 	paint();
@@ -218,15 +252,13 @@ export const embedView = $view(embedSchema.schema.node, () => (initial: ProseNod
 			const same = drawn && next.url === drawn.url;
 			embed = next;
 			if (!embed.url) editing = true;
-			// Only its height changed: the frame keeps its page, made taller or shorter.
-			if (same && !editing && next.height !== drawn!.height) {
-				const frame = dom.querySelector<HTMLElement>('.note-embed-frame');
-				const height = embedHeight(next.height);
-				if (frame && embedTarget(next.url)?.kind === 'iframe' && height) frame.style.height = `${height}px`;
-				drawn = { ...drawn!, height: next.height };
+			// Only its size changed: the frame keeps its page, made larger or smaller.
+			if (same && !editing && (next.height !== drawn!.height || next.width !== drawn!.width)) {
+				show(sizeOf(next));
+				drawn = { ...drawn!, height: next.height, width: next.width };
 			}
 			// Its caption being typed, or nothing it shows changed: kept as it is.
-			if (same && !editing && next.height === drawn!.height && (!caption || caption.value === embed.caption || caption === document.activeElement)) {
+			if (same && !editing && (!caption || caption.value === embed.caption || caption === document.activeElement)) {
 				if (caption && caption !== document.activeElement) caption.value = embed.caption;
 				return true;
 			}
@@ -235,14 +267,15 @@ export const embedView = $view(embedSchema.schema.node, () => (initial: ProseNod
 		},
 		selectNode: () => dom.classList.add('ProseMirror-selectednode'),
 		deselectNode: () => dom.classList.remove('ProseMirror-selectednode'),
+		destroy: () => stage?.destroy(),
 		ignoreMutation: () => true,
 		stopEvent: (event) => {
 			const target = event.target;
 			if (!(target instanceof Element)) return false;
 			if (event.type === 'dragstart') return false;
-			return Boolean(target.closest('button, input, form, video, audio, iframe'));
+			return Boolean(target.closest('button, input, form, video, audio, iframe, .block-stage'));
 		},
 	};
 });
 
-export const embedBlockPlugins = [...embedSchema, embedView];
+export const embedBlockPlugins = [...embedSchema, embedView, stageViews()];

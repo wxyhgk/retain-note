@@ -207,3 +207,35 @@
 .block-editor .milkdown .ProseMirror .toc-row[data-level='4'] { padding-left: 64px; }
 .block-editor .milkdown .ProseMirror .toc-row[data-level='5'] { padding-left: 80px; }
 .block-editor .milkdown .ProseMirror .toc-empty { margin: 0; color: rgb(var(--gray)); font-size: 0.94em; }
+
+/* A block with something to work in (block-stage.ts): a layer over it that lets the pointer through only once 点击操作 is clicked. */
+.has-block-stage { position: relative; }
+.block-stage { position: absolute; z-index: 1; left: 0; right: 0; pointer-events: none; user-select: none; -webkit-user-select: none; }
+.block-stage[hidden], .block-stage-shield[hidden] { display: none; }
+.block-stage-shield { position: absolute; inset: 0; display: grid; place-items: center; cursor: default; pointer-events: auto; }
+/* Told whole: the button of the block it is in (an embed's, an app's) has a look of its own. */
+.has-block-stage > .block-stage > .block-stage-shield > .block-stage-enter { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border: 0; border-radius: var(--retainnote-radius-md); background: var(--accent); color: var(--on-accent); font: 500 var(--retainnote-fs-ui) / 1 var(--font-text); white-space: nowrap; box-shadow: var(--retainnote-shadow-pop); cursor: pointer; opacity: 0; transition: opacity var(--retainnote-dur-fast) var(--retainnote-ease); }
+.has-block-stage:is(:hover, .ProseMirror-selectednode *, .milkdown-code-block.selected *) > .block-stage > .block-stage-shield > .block-stage-enter, .has-block-stage > .block-stage > .block-stage-shield > .block-stage-enter:focus-visible { opacity: 1; }
+.block-stage-enter:focus-visible, .block-stage-handle:focus-visible { outline: 2px solid var(--retainnote-focus); outline-offset: 2px; }
+.block-stage.is-entered .block-stage-shield { display: none; }
+.block-stage.is-entered::after { content: ''; position: absolute; inset: 0; border: 2px solid var(--retainnote-focus); border-radius: var(--retainnote-radius-md); }
+.block-stage-handle { position: absolute; bottom: 0; pointer-events: auto; touch-action: none; opacity: 0; transition: opacity var(--retainnote-dur-fast) var(--retainnote-ease); }
+.has-block-stage:hover > .block-stage .block-stage-handle, .ProseMirror-selectednode .block-stage-handle, .milkdown-code-block.selected .block-stage-handle, .block-stage.is-sizing .block-stage-handle, .block-stage-handle:focus-visible { opacity: 1; }
+.block-stage-handle::before { content: ''; position: absolute; box-sizing: border-box; box-shadow: 0 0 0 1px var(--surface); }
+.block-stage-handle.is-bottom { left: 50%; width: 72px; height: 14px; margin-left: -36px; cursor: ns-resize; }
+.block-stage-handle.is-bottom::before { left: 12px; right: 12px; bottom: 5px; height: 4px; border-radius: var(--retainnote-radius-xs); background: var(--retainnote-muted); }
+.block-stage-handle:is(.is-left, .is-right) { width: 20px; height: 20px; }
+.block-stage-handle:is(.is-left, .is-right)::before { bottom: 4px; width: 12px; height: 12px; border: solid var(--retainnote-muted); box-shadow: none; }
+.block-stage-handle.is-left { left: 0; cursor: nesw-resize; }
+.block-stage-handle.is-left::before { left: 4px; border-width: 0 0 3px 3px; }
+.block-stage-handle.is-right { right: 0; cursor: nwse-resize; }
+.block-stage-handle.is-right::before { right: 4px; border-width: 0 3px 3px 0; }
+.block-stage.is-entered .block-stage-handle, .ProseMirror[contenteditable='false'] .block-stage-handle { display: none; }
+/* No pointer to hover with: both always there. */
+@media (hover: none) {
+	.has-block-stage > .block-stage > .block-stage-shield > .block-stage-enter { opacity: 0.92; }
+	.block-stage-handle { opacity: 0.7; }
+}
+@media (prefers-reduced-motion: reduce) {
+	.has-block-stage > .block-stage > .block-stage-shield > .block-stage-enter, .block-stage-handle { transition: none; }
+}

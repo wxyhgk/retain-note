@@ -1,3 +1,4 @@
+import { shownWidth } from '@blog/markdown/widgets/fence-size.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { onlineVideo } from '../video/video.mjs';
 
@@ -19,10 +20,10 @@ import { onlineVideo } from '../video/video.mjs';
 export const EMBED_LANGUAGE = 'embed';
 
 /** The lines after the address, in the order they are written. */
-export const EMBED_FIELDS = /** @type {const} */ (['height', 'caption']);
+export const EMBED_FIELDS = /** @type {const} */ (['height', 'width', 'caption']);
 
 /**
- * @typedef {{ url: string, height: string, caption: string }} Embed
+ * @typedef {{ url: string, height: string, width: string, caption: string }} Embed
  * @typedef {{ kind: 'iframe' | 'video' | 'audio', src: string, provider: string, ratio: boolean }} EmbedTarget
  */
 
@@ -33,7 +34,7 @@ const oneLine = (text) => String(text ?? '').replace(/\s+/gu, ' ').trim();
 export function parseEmbed(text) {
 	const [first = '', ...rest] = String(text ?? '').split('\n');
 	/** @type {Embed} */
-	const embed = { url: first.trim(), height: '', caption: '' };
+	const embed = { url: first.trim(), height: '', width: '', caption: '' };
 	for (const line of rest) {
 		const match = /^([a-z]+):\s?(.*)$/u.exec(line);
 		if (match && EMBED_FIELDS.includes(/** @type {never} */ (match[1]))) embed[/** @type {keyof Embed} */ (match[1])] = match[2].trim();
@@ -165,7 +166,8 @@ export function embedFigure(embed) {
 	const target = embedTarget(embed.url);
 	const height = embedHeight(embed.height);
 	const caption = embed.caption ? [element('figcaption', {}, [text(embed.caption)])] : [];
-	const properties = { className: ['note-embed', `is-${target?.kind ?? 'missing'}`], ...(target ? { dataProvider: target.provider } : {}) };
+	const width = target && target.kind !== 'audio' ? shownWidth(embed.width) : 0;
+	const properties = { className: ['note-embed', `is-${target?.kind ?? 'missing'}`], ...(target ? { dataProvider: target.provider } : {}), ...(width ? { style: `width: ${width}%` } : {}) };
 	let inside;
 	if (!target) {
 		inside = element('div', { className: ['note-embed-missing'] }, [text(embedProblem(embed))]);

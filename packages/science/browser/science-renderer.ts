@@ -48,6 +48,16 @@ export function observeSciencePreviews(root: HTMLElement): () => void {
 	};
 }
 
+/** A 3D picture the size its block was dragged to (`height` in pixels, `width` in percent of the text's; null: its own). */
+export function sizeSciencePreview(figure: HTMLElement, { height, width }: { height: number | null; width: number | null }): void {
+	figure.style.width = width ? `${width}%` : '';
+	figure.style.marginInline = width ? 'auto' : '';
+	const stage = figure.querySelector<HTMLElement>('.chem-stage');
+	if (!stage) return;
+	stage.style.height = height ? `${height}px` : '';
+	stage.style.minHeight = height ? '0' : '';
+}
+
 /** Replace ordinary Markdown code blocks on a generated blog page. */
 export function renderScienceCodeBlocks(root: ParentNode = document): void {
 	const blocks = [...root.querySelectorAll<HTMLElement>('pre > code[class*="language-"]')];
@@ -58,6 +68,9 @@ export function renderScienceCodeBlocks(root: ParentNode = document): void {
 		if (!source) continue;
 		const preview = createSciencePreview(language, source);
 		if (!preview) continue;
+		// The size its fence has (plugins/chemistry/build.mjs).
+		const { stageHeight, stageWidth } = block.dataset;
+		if (preview.classList.contains('chem-3d')) sizeSciencePreview(preview, { height: Number(stageHeight) || null, width: Number(stageWidth) || null });
 		block.parentElement?.replaceWith(preview);
 	}
 	hydrateSciencePreviews(root);

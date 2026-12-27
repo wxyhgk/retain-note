@@ -104,6 +104,8 @@ html.is-finger-dragging, html.is-finger-dragging * { user-select: none !importan
 	.crepe-host .pm-figure-tool { width: 40px; height: 40px; }
 	/* A code block's buttons. */
 	.milkdown .milkdown-code-block .tools .tools-button-group > button, .milkdown .milkdown-code-block .tools .language-button { min-height: 40px; }
+	/* An app's page, under those tools. */
+	.app-block { margin-top: 44px; }
 }
 
 /* A table's「+」bars as wide as a finger (the right one's width is table-grow.ts' barSize), room kept under the table

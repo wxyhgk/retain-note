@@ -7,7 +7,9 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorView, NodeView } from 'prosemirror-view';
 
 import { t } from '@blog/i18n/index.mjs';
-import { createSciencePreview } from '@blog/science/browser/science-renderer.ts';
+import { stageBlock, stageViews, type Stage, type StageSize } from '@blog/editor-kit/blocks/block-stage.ts';
+import { fenceOption, shownHeight, shownWidth, withFenceOption } from '@blog/markdown/widgets/fence-size.mjs';
+import { createSciencePreview, sizeSciencePreview } from '@blog/science/browser/science-renderer.ts';
 import type { OpenSheet } from '@blog/ui/block-sheet.ts';
 import { isMoleculeLanguage } from '@blog/science/parsers/molecule-block.ts';
 import { scienceBlockKeys } from './science-block-menu.ts';
@@ -116,6 +118,39 @@ export const scienceBlockView = $view(scienceBlockSchema.schema.node, (ctx) => {
 
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		let renderedKey: string | null = null;
+		let stage: Stage | null = null;
+		const sizeOf = (from: ProseMirrorNode): StageSize => {
+			const meta = String(from.attrs.meta ?? '');
+			return { height: shownHeight(fenceOption(meta, 'height')) || null, width: shownWidth(fenceOption(meta, 'width')) || null };
+		};
+		/** A 3D picture is turned once let in, and dragged to its size; a flat one has nothing to work in. */
+		const setStage = () => {
+			stage?.destroy();
+			stage = null;
+			const figure = preview.querySelector<HTMLElement>('.chem-viewer.chem-3d');
+			if (!figure) return;
+			sizeSciencePreview(figure, sizeOf(node));
+			stage = stageBlock(figure, {
+				stage: () => figure.querySelector<HTMLElement>('.chem-stage'),
+				live: () => !figure.classList.contains('chem-error'),
+				// A click selects the block and a double click opens its sheet, as everywhere on it.
+				doubleClick: false,
+				select: () => selectBlock(),
+				size: {
+					least: 160,
+					most: 1200,
+					show: (size) => sizeSciencePreview(figure, size),
+					read: () => sizeOf(node),
+					write: ({ height, width }) => {
+						const pos = getPos();
+						const found = current();
+						if (pos == null || !found || !view.editable) return;
+						const meta = withFenceOption(withFenceOption(String(found.attrs.meta ?? ''), 'height', height ? String(height) : ''), 'width', width ? `${width}%` : '');
+						view.dispatch(view.state.tr.setNodeAttribute(pos, 'meta', meta));
+					},
+				},
+			});
+		};
 		const render = (current: ProseMirrorNode) => {
 			const info = String(current.attrs.language ?? '');
 			const key = `${info}\n${current.textContent}`;
@@ -128,8 +163,8 @@ export const scienceBlockView = $view(scienceBlockSchema.schema.node, (ctx) => {
 			const hint = scienceSourceEditor(info).placeholder;
 			if (placeholder.textContent !== hint) placeholder.textContent = hint;
 			paintMolecule(preview, info, current.textContent);
+			setStage();
 		};
-		render(initial);
 
 		let sheet: OpenSheet | null = null;
 		let destroyed = false;
@@ -140,6 +175,8 @@ export const scienceBlockView = $view(scienceBlockSchema.schema.node, (ctx) => {
 			const found = view.state.doc.nodeAt(pos);
 			return found && found.type.name === SCIENCE_FENCE_TYPE ? found : null;
 		};
+
+		render(initial);
 
 		/** Writes the block: its source, and its language when the sheet changed it (SMILES drawn into SDF, made 3D). */
 		const write = (next: { info: string; source: string }) => {
@@ -282,6 +319,8 @@ export const scienceBlockView = $view(scienceBlockSchema.schema.node, (ctx) => {
 				if (updated.type.name !== SCIENCE_FENCE_TYPE) return false;
 				const changed = updated.textContent !== node.textContent || updated.attrs.language !== node.attrs.language;
 				node = updated;
+				const figure = preview.querySelector<HTMLElement>('.chem-viewer.chem-3d');
+				if (figure) sizeSciencePreview(figure, sizeOf(updated));
 				dom.classList.toggle('is-empty', updated.textContent.length === 0);
 				clearTimeout(timer);
 				timer = setTimeout(() => render(updated), PREVIEW_DEBOUNCE_MS);
@@ -300,6 +339,7 @@ export const scienceBlockView = $view(scienceBlockSchema.schema.node, (ctx) => {
 			deselectNode: () => dom.classList.remove('ProseMirror-selectednode'),
 			destroy: () => {
 				destroyed = true;
+				stage?.destroy();
 				clearTimeout(timer);
 				sheet?.close();
 				unregister();
@@ -325,4 +365,5 @@ export const scienceBlockPlugins = [
 	scienceBlockSelectionPlugin,
 	caretPastPastedMolecule,
 	scienceBlockKeys,
+	stageViews(),
 ];

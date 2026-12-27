@@ -2,9 +2,10 @@ import { t } from '@blog/i18n/index.mjs';
 import type { Context } from '@blog/kernel/index.mjs';
 import type { RetainNoteBlock } from '@blog/kernel/retainnote.ts';
 
-import { WIDGET_LANGUAGE } from '@blog/markdown/widgets/widgets.mjs';
+import { stageViews } from '@blog/editor-kit/blocks/block-stage.ts';
+import { WIDGET_LANGUAGE, publicArticlePath, widgetFile } from '@blog/markdown/widgets/widgets.mjs';
 import { setWidgetFiles, showWidgetErrors, widgetFilesChanged } from './widget-host.ts';
-import { insertWidget, observeWidgets, widgetLanguageDescription, widgetPreview } from './widget-block.ts';
+import { backToFile, htmlLine, insertWidget, observeWidgets, showHtmlLine, widgetKept, widgetLanguageDescription, widgetMarkdown, widgetPreview } from './widget-block.ts';
 import widgetCss from './widgets.css?raw';
 
 const ICON =
@@ -41,7 +42,23 @@ export function apply(ctx: Context): void {
 		fence: WIDGET_LANGUAGE,
 		// In a table's cell, its title (its page is not words).
 		clipboard: { text: (node) => /title="([^"]*)"/u.exec(String(node.attrs.meta ?? ''))?.[1] || t('交互模块') },
-		codeBlock: { languages: [widgetLanguageDescription], preview: widgetPreview },
+		codeBlock: { languages: [widgetLanguageDescription], preview: widgetPreview, keep: widgetKept },
+		milkdown: [stageViews()],
+		// A page dropped in, or put in from the file list, is shown, not only named.
+		files: { extensions: ['html', 'htm'], icon: '▤', markdown: widgetMarkdown },
+		// A line that is only a link to one: into the page it names, and back.
+		blockMenu: {
+			nodes: ['paragraph', 'code_block'],
+			entries(node, pos, standard) {
+				if (node.type.name === 'paragraph') {
+					const path = htmlLine(node);
+					return path ? [...standard, { key: 'widget', label: t('显示网页'), turn: true, run: (view) => showHtmlLine(view, pos, path) }] : standard;
+				}
+				const named = String(node.attrs.language ?? '').toLowerCase() === WIDGET_LANGUAGE ? widgetFile(node.textContent) : null;
+				const path = named ? publicArticlePath(named) : null;
+				return path ? [...standard, { key: 'widget-file', label: t('文件链接'), turn: true, run: (view) => backToFile(view, pos, path) }] : standard;
+			},
+		},
 		observe: observeWidgets,
 		menu: {
 			key: 'widget',
