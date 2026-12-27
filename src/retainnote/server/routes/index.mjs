@@ -1,37 +1,13 @@
-import { RetainNoteApi } from '../api.mjs';
-import { controlTreeRoutes } from './control-tree.mjs';
-import { agentToolsRoutes } from './agent-tools.mjs';
-import { capabilityGovernanceRoutes } from './capability-governance.mjs';
-import { aiRoutes } from './ai.mjs';
-import { aiSideRoutes } from './ai-index.mjs';
-import { articleFileRoutes } from './article-files.mjs';
-import { articleRoutes } from './articles.mjs';
-import { bookmarkRoutes } from './bookmarks.mjs';
-import { driveRoutes } from './drive.mjs';
-import { notionRoutes } from './notion.mjs';
-import { pluginRoutes } from './plugins.mjs';
-import { prefRoutes } from './prefs.mjs';
-import { deviceRoutes } from './devices.mjs';
-import { modsRoutes } from './mods.mjs';
-import { ruleExtensionRoutes } from './rule-extensions.mjs';
-import { repoRoutes } from './repos.mjs';
-import { semanticRoutes } from './semantic.mjs';
-import { settingRoutes } from './settings.mjs';
-import { appDataRoutes } from './app-data.mjs';
-import { appPackageRoutes } from './app-packages.mjs';
-import { taskRoutes } from './tasks.mjs';
-import { upkeepRoutes } from './upkeep.mjs';
-import { webRoutes } from './web.mjs';
-
 /**
  * What the RetainNote's server is made of, as the routes use it (put together in
- * src/plugins/retainnote-dev.mjs).
+ * server/modules/).
  * @typedef {object} RetainNote
  * @property {string | undefined} site the blog's address, so links to its articles written in full count as theirs
  * @property {string} projectRoot the RetainNote's code
  * @property {string} notesRoot the author's notes: blog/, apps/, chats/, templates/, settings (notes-root.mjs)
  * @property {string} blogRoot
- * @property {{ tasks: Promise<unknown>, apps: Promise<unknown>, ruleExtensions: Promise<unknown> }} [startupReady]
+ * @property {Promise<void>} appsReady
+ * @property {Promise<unknown>} migrated
  * @property {() => void} onPageStarted the RetainNote's page started (the AI's first snapshot taken a while after)
  * @property {{ blog: boolean, drive: boolean }} testing browser tests' own blog/ and drive: no windows opened
  * @property {(slug: string) => string} articleFolder
@@ -69,7 +45,6 @@ import { webRoutes } from './web.mjs';
  * @property {import('../author-prefs.mjs').AuthorPrefs} authorPrefs what follows the author from device to device: the starred models, the left column, the unsent words
  * @property {import('../articles/reading-bookmarks.mjs').ReadingBookmarks} readingBookmarks 书签 in the margin: places in the articles, kept out of them
  * @property {import('../ai/ai-settings.mjs').AiSettings} aiSettings
- * @property {boolean} [aiRoutesHere] whether the AI's routes are answered here (not when the AI has a process of its own)
  * @property {Pick<ReturnType<typeof import('../ai/assemble.mjs').assembleAi>, 'conversation' | 'turnOf'>} aiSide the AI side, as the main side's routes use it (改装's)
  * @property {{ subscribe(listener: (data: object, name: string) => void): () => void }} [aiEvents] what the AI side tells the page among /events (ai/assemble.mjs's `events`)
  * @property {import('../ai/ai-usage.mjs').AiUsage} aiUsage what the AI panel's conversations used (设置 › AI › 用量)
@@ -122,34 +97,4 @@ import { webRoutes } from './web.mjs';
  * @property {import('../mods/mods.mjs').Mods} [mods] 改装: changes to the RetainNote itself, each a version (.retainnote-mods/)
  * @property {(session: any) => boolean} [isDesktopTurn] whether a conversation is at a turn the author began here (not QQ's, not a scheduled task's)
  */
-
-/** The RetainNote's API (/api/retainnote/…), every route of it. */
-export function retainnoteApi(retainnote) {
-	const api = new RetainNoteApi();
-	controlTreeRoutes(api, retainnote.capabilities);
-	agentToolsRoutes(api, retainnote);
-	capabilityGovernanceRoutes(api, retainnote);
-	articleRoutes(api, retainnote);
-	articleFileRoutes(api, retainnote);
-	driveRoutes(api, retainnote);
-	aiRoutes(api, retainnote);
-	taskRoutes(api, retainnote);
-	appDataRoutes(api, retainnote);
-	appPackageRoutes(api, retainnote);
-	// The AI side's (ai-index.mjs): its own addresses, none of them the main side's. In a process of its own, answered
-	// there (passed on to it: agent-process/launcher.mjs).
-	if (retainnote.aiRoutesHere !== false) aiSideRoutes(api, retainnote);
-	pluginRoutes(api, retainnote);
-	modsRoutes(api, retainnote);
-	ruleExtensionRoutes(api, retainnote.ruleExtensions, retainnote.desktopReview, retainnote.startupReady?.ruleExtensions);
-	settingRoutes(api, retainnote);
-	prefRoutes(api, retainnote);
-	deviceRoutes(api, retainnote);
-	repoRoutes(api, retainnote);
-	notionRoutes(api, retainnote);
-	webRoutes(api, retainnote);
-	semanticRoutes(api, retainnote);
-	bookmarkRoutes(api, retainnote);
-	upkeepRoutes(api, retainnote);
-	return api;
-}
+export {};

@@ -1,7 +1,7 @@
 import { isIP } from 'node:net';
 import { t } from '@blog/i18n/index.mjs';
 import { ownEnv } from '../own-names.mjs';
-import { check, RoomError } from './room.mjs';
+import { check, RoomError } from './room-error.mjs';
 
 export function privateAddress(address = '') {
 	const ip = address.replace(/^::ffff:/u, '');

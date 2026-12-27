@@ -1,0 +1,18 @@
+import { resolve } from 'node:path';
+import { RemoteAccess } from '../remote/remote-access.mjs';
+
+export function installRemote({ settingsFile, privateRoot, httpServer, builds, testBlogRoot }, life) {
+	// 其他设备访问: a door of its own for the author's other devices, off unless turned on (remote-access.mjs). The browser
+	// tests' on a port the system gives and on this machine only.
+	const remote = new RemoteAccess({
+		settingsFile,
+		folder: resolve(privateRoot, '.retainnote-cache', 'remote'),
+		target: () => httpServer?.address()?.port ?? null,
+		// Open: the RetainNote built for the devices to come (client-build.mjs), before the first one asks.
+		opened: () => builds?.want(),
+		...(testBlogRoot ? { port: 0, listenHost: '127.0.0.1' } : {}),
+	});
+	life.onStart(() => remote.resume());
+	life.onClose(() => remote.stop());
+	return { remote };
+}

@@ -5,6 +5,7 @@ import { rebaseUpdates } from '@codemirror/collab';
 import { parseRetainNoteDocument } from '@blog/document/parse.ts';
 import { mergeMarkdown } from '@blog/document/three-way-merge.ts';
 import { captureImages, sendImage } from './shared-images.mjs';
+import { check, RoomError } from './room-error.mjs';
 import { createYRoom } from './y-room.mjs';
 import { articleProperties } from '../../../articles/schemas.mjs';
 import { t } from '@blog/i18n/index.mjs';
@@ -20,10 +21,6 @@ const now = () => Date.now();
 const textOf = body => Text.of(body.split(/\r\n?|\n/u));
 const asUpdate = ({ changes, clientID }) => ({ changes: changes.toJSON(), clientID });
 
-export class RoomError extends Error {}
-export function check(ok, message = t('操作无效，请重新打开共享页面')) {
-	if (!ok) throw new RoomError(message);
-}
 export function memberName(value) {
 	const name = plain(value).replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/gu, '').trim();
 	check(name && name.length <= 32, t('请填写 1 到 32 个字符的显示名称'));

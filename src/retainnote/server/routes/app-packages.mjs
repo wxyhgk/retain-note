@@ -4,9 +4,9 @@ import { refuse } from '../api.mjs';
 /**
  * Import, export and serve third-party static app packages.
  * @param {import('../api.mjs').RetainNoteApi} api
- * @param {Pick<import('./index.mjs').RetainNote, 'appPackages' | 'miniApps' | 'appCapabilities' | 'startupReady'> & { appsReady?: Promise<unknown> }} retainnote
+ * @param {Pick<import('./index.mjs').RetainNote, 'appPackages' | 'miniApps' | 'appCapabilities' | 'appsReady'>} retainnote
  */
-export function appPackageRoutes(api, { appPackages, miniApps, appCapabilities, startupReady, appsReady = startupReady?.apps ?? Promise.resolve() }) {
+export function appPackageRoutes(api, { appPackages, miniApps, appCapabilities, appsReady }) {
 	api.post('/apps/packages', async ({ json }) => {
 		await appsReady;
 		const id = await appPackages.install(await json());

@@ -1,39 +1,12 @@
 import { insertBelowImage } from '../articles/image-insert.mjs';
-import { OCR_COMMAND, startPdfOcr } from '../tasks/pdf-ocr.mjs';
-import { commandWords } from '@blog/process/tasks.mjs';
-import { refuse, reply } from '../api.mjs';
+import { refuse } from '../api.mjs';
 import { t } from '@blog/i18n/index.mjs';
-import { ownEnv } from '../own-names.mjs';
 
 /**
- * What an AI does in the RetainNote beside the AI panel (conversations.mjs), on the
- * pages and files (the main side's): a shell for the 终端 tab, a PDF read into a page,
- * a picture read by the model (设置 › AI › 识别图片) and what it read put under it.
- * The AI's own settings and usage: ai-settings.mjs.
  * @param {import('../api.mjs').RetainNoteApi} api
- * @param {Pick<import('./index.mjs').RetainNote, 'notesRoot' | 'blogRoot' | 'articles' | 'files' | 'history' | 'manager' | 'drive' | 'driveText' | 'terminals' | 'tasks' | 'aiSettings' | 'programEnv' | 'articleFolder'>} retainnote
+ * @param {Pick<import('./index.mjs').RetainNote, 'articles' | 'files' | 'aiSettings' | 'history'>} services
  */
-export function aiRoutes(api, { notesRoot, blogRoot, articles, files, history, manager, drive, driveText, terminals, tasks, aiSettings, programEnv, articleFolder }) {
-	// A shell for the 终端 tab: in the notes' folder, the open article's folder, or the drive.
-	api.post('/terminal', async ({ json }) => {
-		const { cwd, slug } = await json();
-		const driveRoot = await drive.root();
-		if (cwd === 'drive' && !driveRoot) throw refuse(409, t('还没有选择资料库文件夹'));
-		const folder = cwd === 'article' ? articleFolder(slug) : cwd === 'drive' ? driveRoot : notesRoot;
-		if (cwd === 'article') await manager.locate(slug, '');
-		const env = programEnv(cwd === 'article' ? slug : null, driveRoot);
-		// The drive's text brought up to date for what the AI may read.
-		if (driveRoot) void driveText.refresh().catch(() => {});
-		return { ...(await terminals.open(folder, env)), cwd: folder };
-	});
-
-	// A PDF of the article read by PaddleOCR into a page under it, as a task (RETAINNOTE_OCR_COMMAND: browser tests' stand-in).
-	api.post('/articles/:slug/ocr', async ({ params: { slug }, json }) => {
-		const { path } = await json();
-		const command = ownEnv('OCR_COMMAND') ? commandWords(ownEnv('OCR_COMMAND')) : OCR_COMMAND;
-		return reply(202, await startPdfOcr({ tasks, articles, blogRoot, slug, path, env: programEnv(slug, await drive.root()), command }));
-	});
-
+export function aiRoutes(api, { articles, files, aiSettings, history }) {
 	// 识别: a picture of the article (`./img/…` or `./assets/…`) read by the model, as asked by `prompt`.
 	api.post('/articles/:slug/recognize', async ({ params: { slug }, json }) => {
 		const { image, prompt } = await json();

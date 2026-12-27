@@ -1,0 +1,39 @@
+import { mkdirSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { articleBundlePaths } from '../../../articles/bundle-paths.mjs';
+import { retainnoteBlogRoot } from '../articles/page-version.mjs';
+import { retainnoteSettingsFile } from '../locale-settings.mjs';
+import { notesRoot } from '../notes-root.mjs';
+import { programEnvOf } from '../program-env.mjs';
+import { ownEnv } from '../own-names.mjs';
+import { notionRoutes } from '../routes/notion.mjs';
+import { upkeepRoutes } from '../routes/upkeep.mjs';
+import { webRoutes } from '../routes/web.mjs';
+
+export function installWorkspace({ projectRoot, httpServer }, life) {
+	// Browser tests point the RetainNote at a copy of their fixtures instead of blog/.
+	const testBlogRoot = ownEnv('BLOG_DIR') ? resolve(ownEnv('BLOG_DIR')) : null;
+	// The author's notes (blog/, apps/, chats/, templates/, settings…), the code being here (notes-root.mjs).
+	const notes = notesRoot(projectRoot);
+	const blogRoot = retainnoteBlogRoot(projectRoot);
+	// A fresh notes folder (a bundled app's first run) has no blog/ yet: make it, or the watcher and the
+	// repositories below fail on a folder that is not there.
+	mkdirSync(blogRoot, { recursive: true });
+	// The author's own folder of files (资料库), chosen once and kept outside git; the browser tests bring their own.
+	const testDriveRoot = ownEnv('DRIVE_DIR') ? resolve(ownEnv('DRIVE_DIR')) : null;
+	const settingsFile = retainnoteSettingsFile(projectRoot);
+	const privateRoot = testBlogRoot ?? notes;
+	/** Where this server is, once it listens. */
+	const ownUrl = () => {
+		const address = httpServer?.address();
+		if (!address || typeof address !== 'object') return null;
+		const host = address.family === 'IPv6' ? `[${address.address === '::' ? '::1' : address.address}]` : address.address === '0.0.0.0' ? '127.0.0.1' : address.address;
+		return `http://${host}:${address.port}/`;
+	};
+	// The environment of a program the RetainNote runs for an AI (program-env.mjs).
+	const programEnv = programEnvOf({ projectRoot, notes, blogRoot, url: ownUrl });
+	const testing = { blog: Boolean(testBlogRoot), drive: Boolean(testDriveRoot) };
+	const articleFolder = slug => articleBundlePaths(blogRoot, slug).directory;
+	life.routes(upkeepRoutes, webRoutes, notionRoutes);
+	return { notesRoot: notes, blogRoot, settingsFile, privateRoot, testBlogRoot, testDriveRoot, testing, articleFolder, ownUrl, programEnv };
+}
