@@ -26,11 +26,14 @@ src/
     state/            打开的文章：保存、自动保存、审阅、和磁盘上的改动合并（三方合并在 packages/document/three-way-merge.ts）
     collab/           实时协同（试验）：一页和服务器上共用的文档连着（live-page.ts），见下面「实时协同」
     api/              和后端说话：按领域分（http.ts 是请求和出错，events.ts 跟随服务器的事件，其余的和 server/routes/ 大致一一对应）；client.ts 把它们全部转出，给还没改引用的代码
-    server/           RetainNote 的后端：api.mjs 是路由和安全检查，routes/ 是各个接口；模块按领域分：
+    server/           本机后端，开发版和生产版共用
+      core/           modules.mjs 管理模块安装、启动、请求分发、关闭和失败清理
+      modules/        index.mjs 列出加载顺序，每个业务模块登记自己的服务、路由和清理函数
+      routes/         HTTP 接口按业务分组，index.mjs 定义接口使用的服务类型，api.mjs 统一检查请求
       articles/       文章：读写、文件、发布前检查（markdown-pipeline.mjs：和博客一样的 Markdown 插件）、git、历史版本、文献库、磁盘监视、全文索引（text-index.mjs）和按词找段落（passage-search.mjs）
       files/ drive/   文章的文件（含回收站）；资料库和它的全文
       ai/             RetainNote 里的 pi（pi-agent.mjs，交给 @blog/agents 的对话用）、交给 @blog/agents 的 RetainNote 约定（retainnote-agents.mjs：告诉 AI 的话、对话页面的格式、推送 helper）、面板里有哪些 AI（agent-settings.mjs）和 AI 设置、识图、定时任务（automations.mjs：到时间把一段话发给 AI，存在 chats/automations.json）；对话本身在 packages/agents；ai/assemble.mjs 组装这些
-      notify/         消息、主动通知、助手、QQ、Telegram、每天简报、论文推荐；notify/assemble.mjs 组装，retainnote-dev.mjs 把它交给 ai/assemble.mjs 的 `notices`（形状 `Notices` 由 ai 定）：notify 可以用 ai 的模块，ai 不 import notify
+      notify/         消息、主动通知、助手、QQ、Telegram、每天简报、论文推荐；notify/assemble.mjs 组装，modules/ai.mjs 把它交给 ai/assemble.mjs 的 `notices`（形状 `Notices` 由 ai 定）：notify 可以用 ai 的模块，ai 不 import notify
       tasks/ apps/    后台任务和 PDF 识别；小程序
       web/            读网页：剪藏网页（文章转成 Markdown）、给 AI 的 web_fetch / web_search、AI 面板里单独发一个链接时先读好；不读本机和内网的地址
       semantic/       按意思搜：笔记、资料库的文字和 AI 对话按标题切段（chunker.mjs）、交给向量模型（OpenAI 兼容的 /embeddings）、存进笔记文件夹的 .retainnote-cache/semantic-index.sqlite（node:sqlite），改了只重算变了的段；普通搜索默认只查笔记和资料库，Agent 明确指定 chat 才查对话；测试用 fake-embeddings.mjs，不调真的服务
@@ -38,7 +41,8 @@ src/
       collab/         实时协同：每页一份 Yjs 文档（Hocuspocus），先追加 .updates 增量日志，再压成 .yjs 快照；都存在笔记文件夹的 .retainnote-cache/collab/
     ops/              给大模型用的页面操作（见 docs/ai-tools.md）
   retainnote/serve.mjs         RetainNote 自己的服务器（Vite）：页面在 retainnote/page/（render.tsx 画出 /retainnote、/retainnote/window）
-  plugins/retainnote-dev.mjs   组装后端（一个 Vite 插件），接口在 retainnote/server/routes/
+  plugins/retainnote-dev.mjs   Vite 适配器，连接开发服务器与后端模块
+  retainnote/production-serve.mjs  桌面版的 HTTP 服务，直接加载同一套后端模块
 packages/             博客和 RetainNote 共用的包（各有 README）
   markdown/           一篇笔记怎么写：构建、发布前检查、编辑器共用的规则
   science/            化学结构
@@ -156,7 +160,7 @@ E2E_ISOLATED=1 npx playwright test -c tests/e2e/playwright.config.ts
 `src/retainnote/serve.mjs`：一个 Vite 开发服务器，只有 RetainNote 的东西。
 
 - 页面：`/retainnote` 和 `/retainnote/window` 由 `src/retainnote/page/render.tsx` 在服务器上画（外壳先画一遍，页面的脚本接着画）；样式按它列的顺序放进页面，每个都是 `<style data-vite-dev-id>` 加它的模块（和 Astro 开发时一样）：脚本里再引入同一个样式表（编辑器引入 Crepe 的）时改的是原来那个，顺序不乱，改了样式马上生效。
-- 后端：`src/plugins/retainnote-dev.mjs`（组装各个模块、接口、小程序和文章的文件）。
+- 后端清单在 `src/retainnote/server/modules/index.mjs`。Vite 适配器和桌面版都调用 `createBackend()`。
 - 依赖：启动时从 `src/retainnote/**/*.tsx` 找出来预先打包（和 Astro 一样），样式表不算依赖。
 - 它在跑时把进程号和地址写进 `.retainnote-cache/server.json`；RetainNote.app 和 `retainnote` 命令从这里找到它。RetainNote.app 起的服务器，输出在 `.retainnote-cache/server.log`（上一次的在 `server.previous.log`），每次意外退出记进 `.retainnote-cache/server-exits.log`。
 - 默认端口 4321，被占着就用下一个空着的。只听本机。
@@ -174,9 +178,14 @@ RetainNote 的前端通过 `/api/retainnote/*` 和后端说话，这些接口只
 - 只接受 RetainNote 自己页面发来的请求；
 - POST、PUT 必须声明请求类型：默认是 JSON，上传文件的接口登记时写 `{ body: 'application/octet-stream' }`。
 
-`src/plugins/retainnote-dev.mjs` 只负责把各个后端模块组装起来，再把请求交给这个路由。
+### 接入后端模块
 
-**AI 一侧和主进程一侧**（为了以后把 AI 放进单独的进程：[docs/plans/agent-process.md](plans/agent-process.md)）：
+1. 在 `server/modules/` 增加安装函数，参考 [文件模块](../src/retainnote/server/modules/files.mjs)。第一个参数只解构需要的服务，返回对象只列出提供给其他模块或路由的服务。已有名称不能覆盖。在 [模块清单](../src/retainnote/server/modules/index.mjs) 中把提供者放在使用者之前。
+2. 在 `server/routes/` 写接口，模块用 `life.routes(...)` 登记。所有模块安装后才绑定路由，路由能用后来提供的服务。例如文章列表等数据库迁移完成后再返回。普通业务接口通过统一的 API 检查。只有 AI 转发、小程序代理、文章静态资源等特殊路径使用 `life.use`，处理完返回 true，其余请求继续传递。
+3. 用 `life.onStart` 在 HTTP 开始监听时启动后台工作，用 `life.onUpgrade` 接 WebSocket。拿到资源时就通过 `life.onClose` 登记释放操作。关闭和安装失败都会按登记的逆序调用清理函数，异步收尾可以返回 Promise。关闭时还没完成的扫描在订阅或发布前检查 `life.stopped`。
+4. 运行 `node --test src/retainnote/server/core/modules.test.mjs src/retainnote/server/retainnote-api.test.mjs` 以及改动涉及的领域测试。进程分工由 `ai-boundary.test.mjs` 和 `routes/ai-index.test.mjs` 检查。
+
+**AI 一侧和主进程一侧**（默认让 AI 在独立进程运行：[docs/plans/agent-process.md](plans/agent-process.md)）：
 - AI 一侧是 `server/ai/`、`server/notify/`、`packages/agents/`、`routes/ai-index.mjs` 登记的那些路由（地址前缀写在 `AI_PREFIXES`，主进程的路由不能用这些前缀）。
 - AI 用主进程的东西只经 `MainSide`（`ai/assemble.mjs` 末尾）：能力注册表、只读的页面、待看等；主进程碰 AI 只经 `assembleAi` 返回的东西（`aiSide`、`aiEvents`、`approveCapability`、`notify`……）。
 - 主进程的能力和路由碰对话只经对话句柄（`ai/conversation-handle.mjs`，能力的上下文里是 `context.conversation`）。
@@ -211,7 +220,7 @@ RetainNote 的前端通过 `/api/retainnote/*` 和后端说话，这些接口只
 
 设置里打开后（`liveCollab`，跟人走），同一页开在几个窗口、设备上时共用一份 Yjs 文档。Markdown 文件还是唯一的正文，Y.Doc 只在页面开着时用。借鉴（AGPL，作者允许照抄）Ramet 的 `packages/server/src/collab.ts`、`packages/server/src/index.ts`（升级）、`packages/web/src/editor/editor-session.ts`、`collab-url.ts`（abdad24），照抄的文件开头写着出处。
 
-- **服务器**：`src/retainnote/server/collab/live-articles.mjs`（`LiveArticles`），`@hocuspocus/server` 挂在 RetainNote 自己的端口上，WebSocket 的路径 `/api/retainnote/collab`（`retainnote-dev.mjs` 的 `upgrade`；Vite 的 HMR、小程序的转发各认各的）。WebSocket 不受 CORS 管，所以和接口一样查：只听本机、`Origin` 是自己、`Sec-Fetch-Site` 不是别的网站，`Host` 也要是本机的名字（Vite 的 host 检查看不到升级请求）；其他设备从 `remote-access.mjs` 的入口进来（它先认设备、把请求改成本机页面的，带上 `x-retainnote-device`），光标上写设备名（`writerOf`）。文档名 `article:<slug>`，只有正文（`prosemirror` 片段），属性照旧走文件。
+- **服务器**：`src/retainnote/server/collab/live-articles.mjs`（`LiveArticles`），`@hocuspocus/server` 挂在 RetainNote 自己的端口上，WebSocket 的路径 `/api/retainnote/collab`（`server/modules/collaboration.mjs` 的 `life.onUpgrade`；Vite 的 HMR、小程序的转发各认各的）。WebSocket 不受 CORS 管，所以和接口一样查：只听本机、`Origin` 是自己、`Sec-Fetch-Site` 不是别的网站，`Host` 也要是本机的名字（Vite 的 host 检查看不到升级请求）；其他设备从 `remote-access.mjs` 的入口进来（它先认设备、把请求改成本机页面的，带上 `x-retainnote-device`），光标上写设备名（`writerOf`）。文档名 `article:<slug>`，只有正文（`prosemirror` 片段），属性照旧走文件。
 - **Markdown ⇄ Y 在页面里转**（插件的块、忠实的序列化只在浏览器里有）：服务器上没有存着的，让第一个连上的页面填（`seed`：把编辑器按文件显示的正文 `prosemirrorToYXmlFragment` 进去），别的等 `ready`；填好马上存，不然下次加载会再长一份。编辑器的绑定在 `editor/collab-binding.ts`（y-prosemirror 的三个插件加到 view 上、换文章前拿掉），`retainnote-editor.ts` 的 `mount` 在 `mounting` 里先连上再显示（连的时候什么都不报给 session）。
 - **写回**：服务器挑一页当 scribe（作者最后用的那页，`active`；它走了换一页），Hocuspocus 的 `onStoreDocument`（停手 2 秒，最多 10 秒）叫它 `store`：它等自己的改动到了服务器，再按原来的 `PUT /articles/:slug` 存（`expectedRevision` 照旧，加 `x-retainnote-collab`）；`last-writers.mjs` 记成 `collab`，路由把新的 revision 告诉 `LiveArticles.written()`。别的页不自动保存正文（`ArticleSession` 的 `#collab`），只存自己改的属性；它们收到磁盘的改动时只把磁盘上的当成已保存的那版，不合并。终端、AI 改的由 scribe 照旧三方合并，合进编辑器也就进了共用的文档。
 - **存着的**：笔记文件夹的 `.retainnote-cache/collab/<slug>.yjs`（整份状态）、`<slug>.updates`（长度前缀的 Yjs 增量日志）和 `<slug>.json`（`{ revision, body, epoch }`：写回或填的时候文件的 revision 和正文），不进 git（`.retainnote-cache/.gitignore`）、不发布（不在 `blog/` 里）。每次增量先追加到日志，再由快照定时压缩；重启时从快照重放剩余日志，末尾不完整的记录会忽略。打开时文件的 revision 和存的不一样（关着时被改过），丢掉重填（第二阶段再合并）。`epoch` 是这份文档的「代」：重新填过的文档拒绝拿着旧 epoch 回来的页面（`stale`，不然旧状态并进来正文会重一遍），那一页按磁盘上的重新打开。服务器只在有文档开着时跟着磁盘（`BlogWatcher`），scribe 自己写的（revision 对得上）不算外面的改动。

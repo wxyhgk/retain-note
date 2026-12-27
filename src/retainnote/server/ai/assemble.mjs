@@ -75,7 +75,7 @@ function resolveDelegationContextRefs(refs, parentSession) {
 }
 
 /**
- * The RetainNote's AI put together (src/plugins/retainnote-dev.mjs asks for it, the routes are given its parts): the AI panel's
+ * The RetainNote's AI put together (src/retainnote/server/modules/ai.mjs asks for it, the routes are given its parts): the AI panel's
  * conversations (@blog/agents' AgentSessions, told as the RetainNote tells: retainnote-agents.mjs) and what goes on around them:
  * what a turn changed, put back; what it used; 记忆 and 记住这条？; a conversation settled, titled, filed, its 要点;
  * the notices (消息, QQ), what an AI tells the author itself; 定时任务, 每天简报, 论文推荐.
@@ -91,7 +91,7 @@ function resolveDelegationContextRefs(refs, parentSession) {
  *   told there, not again here.
  *
  * The notices (消息, QQ, Telegram, the 助手, 每天简报, 论文推荐) are not made here: `notices` makes them (notify/assemble.mjs,
- * given by src/plugins/retainnote-dev.mjs), told of the conversations through `Notices` below, so the AI does not know them.
+ * given by src/retainnote/server/modules/ai.mjs), told of the conversations through `Notices` below, so the AI does not know them.
  *
  * Made with nothing running: `start()` once the server listens (the browser tests' `testing`: only QQ, to its stand-in,
  * and the scheduled tasks when a test asks for them), `stop()` as it closes.
@@ -590,7 +590,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 			};
 		},
 		/**
-		 * What the AI side tells the page among the main side's events (routes/articles.mjs's /events): each `(data, name)`.
+		 * What the AI side tells the page among the main side's events (routes/events.mjs's /events): each `(data, name)`.
 		 * A follower is told `conversation-list` as it begins (the list may have changed while it was away): each one,
 		 * once these are passed on from another process too.
 		 */

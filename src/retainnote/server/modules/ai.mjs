@@ -1,0 +1,69 @@
+import { AgentSettings } from '../ai/agent-settings.mjs';
+import { agentProcess } from '../agent-process/launcher.mjs';
+import { askCheap, cheapReady, noCheapSaid } from '../ai/cheap-model.mjs';
+import { AiSettings } from '../ai/ai-settings.mjs';
+import { ownEnv } from '../own-names.mjs';
+import { aiRoutes } from '../routes/ai.mjs';
+import { aiSideRoutes } from '../routes/ai-index.mjs';
+
+export async function installAi({
+	projectRoot, blogRoot, privateRoot, settingsFile, testBlogRoot, httpServer, ownUrl, desktopReview, warn,
+	capabilities, setApprovalHandler, programEnv, articles, articleFolder, repositories, toReview, drive, watcher,
+	localeSettings, appearanceSettings, pluginSettings, embeddingSettings,
+}, life) {
+	// Which large model the RetainNote asks (AI 设置); its key stays on this machine.
+	const aiSettings = new AiSettings(settingsFile);
+	const agentSettings = new AgentSettings(settingsFile);
+	// What the AI uses of the rest (ai/assemble.mjs's MainSide): only this, so that it can be asked across processes.
+	const mainSide = { capabilities, programEnv, articles, articleFolder, repositories, toReview, drive };
+	// The AI: in a process of its own (agent-process/launcher.mjs: the main side started again, its conversations go
+	// on), unless RETAINNOTE_AI_PROCESS=0, or there is no HTTP server (Vite in middleware mode, a test of the
+	// routes): here, as before (ai/assemble.mjs). Either way the main side has only its AiSide (`ai`): the same
+	// calls, asked across processes or not.
+	const aiHere = ownEnv('AI_PROCESS') === '0' || !httpServer;
+	let inProcess = null;
+	if (aiHere) {
+		const [{ assembleAi }, { assembleNotify }] = await Promise.all([
+			import('../ai/assemble.mjs'),
+			import('../notify/assemble.mjs'),
+		]);
+		const notices = (shared) => assembleNotify({ projectRoot, blogRoot, settingsFile, testing: Boolean(testBlogRoot), warn, ...shared });
+		inProcess = assembleAi({ projectRoot, blogRoot, settingsFile, testing: Boolean(testBlogRoot), agentSettings, aiSettings, localeSettings, appearanceSettings, pluginSettings, embeddingSettings, notices, warn, main: mainSide });
+	}
+	const aiProcess = aiHere ? null : agentProcess({
+		projectRoot,
+		privateRoot,
+		testing: Boolean(testBlogRoot),
+		mainUrl: ownUrl,
+		main: { capabilities, articles, repositories, toReview, appearanceSettings },
+		warn,
+	});
+	const ai = inProcess ?? aiProcess.aiSide;
+	const host = inProcess ?? aiProcess;
+	life.onClose(() => host.stop());
+	life.onStart(() => host.start());
+	setApprovalHandler(ai.approveCapability);
+	if (aiProcess) {
+		life.use((request, response) => aiProcess.handle(request, response));
+	} else {
+		life.routes((api, services) => aiSideRoutes(api, { ...services, ...inProcess.parts }));
+	}
+	// Only --desktop-review owns this channel. On Windows the pipe isn't a
+	// FIFO, and Electron's preloaded EOF listener terminates this process
+	// synchronously. Record the quit first, while the agent can still see it.
+	if (aiProcess && desktopReview && !process.stdin.isTTY) {
+		const quit = () => aiProcess.quitting();
+		process.stdin.prependOnceListener('end', quit);
+		life.onClose(() => process.stdin.off('end', quit));
+	}
+	// An AI's watch_page (timer-tools.mjs): told of the pages changed, whoever changed them.
+	const unwatchForAi = watcher.subscribe((changes) => void Promise.resolve(ai.pagesChanged(changes, () => articles.list())).catch((error) => warn(error instanceof Error ? error.message : String(error))));
+	life.onClose(unwatchForAi);
+	const answering = inProcess ? () => inProcess.parts.conversations.live().filter(summary => summary.state === 'running').length : null;
+	life.routes(aiRoutes);
+	return {
+		aiSettings, agentSettings, aiProcess, aiSide: ai, aiEvents: ai.events, answering,
+		onPageStarted: inProcess?.parts.onPageStarted ?? ai.onPageStarted,
+		cheap: { ask: askCheap, ready: cheapReady, noneSaid: noCheapSaid },
+	};
+}

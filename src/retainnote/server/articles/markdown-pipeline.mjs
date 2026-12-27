@@ -5,7 +5,7 @@ import { macrosFor } from '@blog/math/macros.mjs';
 
 /**
  * How articles become pages (packages/markdown), for the RetainNote's check before publishing
- * (article-check.mjs, article-pipeline.mjs) and the fences the server leaves to plugins (retainnote-dev.mjs).
+ * (article-check.mjs, article-pipeline.mjs) and the fences the server leaves to plugins (modules/plugins.mjs).
  * Formulas use the site's macros (@blog/math/macros.json); the blocks are those of the project's plugins
  * (plugins/*\/build.mjs), found from the project's root. The notes' own blog builds with its own copy.
  */

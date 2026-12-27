@@ -1,6 +1,6 @@
 /**
  * The RetainNote's production server (the bundled desktop app): the same assembly as the dev server
- * (plugins/retainnote-dev.mjs: its API, the files of articles and 小程序) on a plain HTTP server, serving the
+ * (server/modules/index.mjs: its API, the files of articles and 小程序) on a plain HTTP server, serving the
  * pages built by client-build.mjs (`--ssr` pre-renders the localized shells and retains `ssr/render.mjs`)
  * — no Vite or source serving. Only opt-in signed module updates, no development HMR.
  * the blog's preview server (博客首页: the notes' own astro, not bundled), Vite's dep optimization and
@@ -18,7 +18,8 @@ import { createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, rmS
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import retainnoteDev from '../plugins/retainnote-dev.mjs';
+import { createBackend } from './server/modules/index.mjs';
+import { sayWhyItEnds } from './server/core/exit-log.mjs';
 import { desktopReview as readDesktopReview } from './server/capabilities/desktop-review.mjs';
 import { CLIENT_BASE, CLIENT_TYPES, ClientBuilds, SITE, builtPage } from './client-build.mjs';
 import { PAGES } from './page/page-styles.mjs';
@@ -171,23 +172,9 @@ export async function startProduction({ root = process.cwd(), port = 4321, host 
 		}
 	});
 
-	// The assembly (plugins/retainnote-dev.mjs) against a Vite-shaped shim: what it reads of the server is its
-	// root, its logger, its HTTP server (listening/close/upgrade) and one middleware; its watcher and module
-	// graph are only for hot reload, which a built server has none of.
-	const shim = {
-		config: {
-			root,
-			logger: {
-				warn: (...args) => console.warn(...args),
-				info: () => {},
-				error: (...args) => console.error(...args),
-			},
-		},
-		httpServer,
-		middlewares: { use },
-	};
-	const plugin = retainnoteDev({ site: SITE, builds, desktopReview });
-	await plugin.configureServer(shim);
+	sayWhyItEnds();
+	const backend = await createBackend({ projectRoot: root, site: SITE, builds, desktopReview, httpServer });
+	use(backend.middleware);
 	if (enabled) {
 		try {
 			const { moduleRuntime } = await import('./server/updates/runtime.mjs');
@@ -196,7 +183,7 @@ export async function startProduction({ root = process.cwd(), port = 4321, host 
 			updates = moduleRuntime({
 				...publisherConfig(publicKey, feed),
 				dir: ownEnv('UPDATE_DIR') || defaultUpdateDir(),
-				backend: shim.updateBackend,
+				backend: backend.services.updateBackend,
 			});
 			httpServer.once('listening', () => { void updates.start().catch(console.warn); });
 			httpServer.once('close', () => { void updates.dispose().catch(console.warn); });
@@ -224,10 +211,16 @@ export async function startProduction({ root = process.cwd(), port = 4321, host 
 		try {
 			actual = await listen(candidate);
 		} catch (error) {
-			if (error?.code !== 'EADDRINUSE') throw error;
+			if (error?.code !== 'EADDRINUSE') {
+				await backend.close();
+				throw error;
+			}
 		}
 	}
-	if (actual === null) throw new Error(t('端口 {port} 起都被人占了', { port }));
+	if (actual === null) {
+		await backend.close();
+		throw new Error(t('端口 {port} 起都被人占了', { port }));
+	}
 	const url = `http://${host}:${actual}/`;
 	const told = codeCache(root, SERVER_FILE);
 	const forget = () => {
@@ -246,6 +239,7 @@ export async function startProduction({ root = process.cwd(), port = 4321, host 
 		close: async () => {
 			forget();
 			await new Promise((done) => httpServer.close(done));
+			await backend.close();
 		},
 	};
 }

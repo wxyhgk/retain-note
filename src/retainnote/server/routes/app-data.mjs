@@ -16,9 +16,9 @@ async function fileBody(request) {
 
 /**
  * @param {import('../api.mjs').RetainNoteApi} api
- * @param {Pick<import('./index.mjs').RetainNote, 'miniApps' | 'appPackages' | 'appData' | 'startupReady'> & { appsReady?: Promise<unknown> }} retainnote
+ * @param {Pick<import('./index.mjs').RetainNote, 'miniApps' | 'appPackages' | 'appData' | 'appsReady'>} retainnote
  */
-export function appDataRoutes(api, { miniApps, appPackages, appData, startupReady, appsReady = startupReady?.apps ?? Promise.resolve() }) {
+export function appDataRoutes(api, { miniApps, appPackages, appData, appsReady }) {
 	const readPath = async ({ id, name }) => {
 		await appsReady;
 		const app = await miniApps.get(id) ?? await appPackages?.metadata(id);

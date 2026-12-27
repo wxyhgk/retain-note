@@ -137,7 +137,9 @@ test('signed production update preserves editor and draft, rejects broken render
 	assert.ok(await before.evaluate((node) => node.isConnected));
 	await expect(editor).toContainText('retained draft');
 
-	await page.getByRole('tab', { name: 'AI 问答' }).click();
+	await workspace.click();
+	await page.locator('#sidebar-chats').click();
+	await expect(page.locator('#sidebar-chats')).toHaveCount(0);
 	const composer = page.locator('#chat-view .ai-input .ProseMirror').first();
 	await expect(composer).toBeVisible({ timeout: 12_000 });
 	await composer.fill('几块');

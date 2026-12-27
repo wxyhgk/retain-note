@@ -106,7 +106,7 @@ const keyOf = (database, column, row) => `${database}\u0000${column}\u0000${row}
 
 /**
  * The cheap model as AI 列 asks it (ai/cheap-model.mjs askCheap, cheapReady, noCheapSaid, given by
- * src/plugins/retainnote-dev.mjs): `ask` answers with its words; `ready` says whether there is one, and why not
+ * src/retainnote/server/modules/databases.mjs): `ask` answers with its words; `ready` says whether there is one, and why not
  * (`not-local`: the browser tests' server); `noneSaid` says there is none, and what to do then.
  * @typedef {{
  *   ask: (settings: Record<string, any>, asked: { system: string, content: string, maxTokens?: number, timeout?: number, localOnly?: boolean, signal?: AbortSignal, fetch?: typeof fetch }) => Promise<any>,

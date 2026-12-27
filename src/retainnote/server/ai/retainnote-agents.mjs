@@ -17,7 +17,7 @@ import { INDEX as INDEX_FILE, PREFERENCES as PREFERENCES_FILE } from './agent-me
  * - `NO_PUSH_HELPER` (noPushEnv's `helper`): bin/git-remote-retainnote-ai-may-not-push, on the PATH of the programs the
  *   RetainNote runs for an AI (programEnv), says why a push goes nowhere.
  *
- * Assembled in src/plugins/retainnote-dev.mjs and src/retainnote/server/routes/conversations.mjs.
+ * Assembled in src/retainnote/server/modules/ai.mjs and src/retainnote/server/routes/conversations.mjs.
  */
 
 /** The remote helper an AI's pushes go to (bin/git-remote-retainnote-ai-may-not-push): it says the author pushes. */

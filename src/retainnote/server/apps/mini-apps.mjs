@@ -358,7 +358,7 @@ export function proxyFetch(asked) {
 }
 
 // The notes' font, as the RetainNote's own pages have it (design.css's --font-text): the same Inter the host
-// loads, from the same package (served at /retainnote-apps/fonts/ by retainnote-dev.mjs); where that file is
+// loads, from the same package (served at /retainnote-apps/fonts/ by modules/apps.mjs); where that file is
 // not there (a bundled app), the stack still falls back to the system's, as here the host's would.
 const HOST_FONT = `'Inter Variable','PingFang SC','Hiragino Sans GB','Noto Sans SC',-apple-system,BlinkMacSystemFont,sans-serif`;
 const FONT_FACE = `@font-face { font-family:'Inter Variable'; font-style:normal; font-weight:100 900; font-display:swap; src:url('/retainnote-apps/fonts/inter-latin-wght-normal.woff2') format('woff2-variations'); }`;

@@ -1,16 +1,18 @@
 # 架构与模块边界
 
-RetainNote 是本机 Markdown 工作区。`src/retainnote/serve.mjs` 启动专用 Vite 服务，`page/render.tsx` 在服务端渲染页面，`src/plugins/retainnote-dev.mjs` 组装领域服务和路由。
+RetainNote 是本机 Markdown 工作区。`src/retainnote/serve.mjs` 启动专用 Vite 服务，`page/render.tsx` 在服务端渲染页面，开发版通过 `src/plugins/retainnote-dev.mjs` 接入后端，桌面版由 `production-serve.mjs` 直接接入。两者共用 [模块清单](../../src/retainnote/server/modules/index.mjs) 和 [生命周期管理](../../src/retainnote/server/core/modules.mjs)。
 
 ```mermaid
 flowchart LR
     Desktop["Tauri / Electron / 本机浏览器"] --> UI["RetainNote UI"]
     Device["远程浏览器 / iPad"] --> Proxy["配对 HTTPS 代理"]
-    Proxy --> Main["RetainNote Vite 服务"]
+    Proxy --> Main["主服务 · Vite 或 Node HTTP"]
     UI -->|"HTTP / SSE"| Main
-    Main --> Domain["文章、文件、扩展、后台任务"]
-    Main <-->|"AI 路由转发与 RPC"| Agent["AI 子进程"]
-    Main --> Terminal["Rust 终端服务"]
+    Main --> Modules["模块管理"]
+    Modules --> Domain["笔记、数据库、文件、搜索、扩展、后台任务"]
+    Modules --> Shared["配置、事件、权限、日志"]
+    Modules <-->|"AI 路由转发与 RPC"| Agent["AI 子进程"]
+    Modules --> Terminal["Rust 终端服务"]
     Tools["CLI / MCP stdio"] --> Domain
     Tools -->|"实时控制查询等"| Main
 ```

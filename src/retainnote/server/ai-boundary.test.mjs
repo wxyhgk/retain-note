@@ -64,7 +64,7 @@ const SHARED_FOR_MAIN = new Map([
 ]);
 
 /** Where the two are put together: only these import the AI side as a whole. */
-const PUT_TOGETHER = new Set(['src/plugins/retainnote-dev.mjs', `${server}/routes/index.mjs`]);
+const PUT_TOGETHER = new Set([`${server}/modules/ai.mjs`, `${server}/routes/index.mjs`]);
 
 function files(folder) {
 	return readdirSync(join(root, folder)).flatMap((name) => {
