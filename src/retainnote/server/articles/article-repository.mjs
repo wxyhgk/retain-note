@@ -5,6 +5,7 @@ import { basename, dirname, extname, join, resolve, sep } from 'node:path';
 import { setFrontmatterField, updateRetainNoteFrontmatter } from '@blog/document/frontmatter.ts';
 import { comparePages } from '../../../articles/page-order.mjs';
 import { atomicWriteText, contentRevision, toldMade, toldWritten } from '../files/atomic-write.mjs';
+import { withPageLocks } from './page-lock.mjs';
 import { pictureSizes } from './picture-sizes.mjs';
 import { DEFAULT_ARTICLE_VIEWS, readMoleculeViews, writeMoleculeView } from '../../../articles/article-views.mjs';
 import { articleBundlePaths, assertArticleSlug, resolveInside, RetainNotePathError } from '../../../articles/bundle-paths.mjs';
@@ -20,6 +21,8 @@ import { ArticleTextIndex } from './text-index.mjs';
 
 const titleOrder = new Intl.Collator('zh-CN', { numeric: true });
 const READ_BATCH = 32;
+/** How many times a page is worked out again when a program that knows no lock (an editor, git) writes it meanwhile. */
+const WRITE_TRIES = 3;
 
 /** What the editor must have read for a change to apply: the article's text and its saved views. */
 function bundleRevision(source, viewsSource) {
@@ -123,14 +126,34 @@ export class ArticleRepository {
 	}
 
 	/**
-	 * Runs `task` once the article's earlier writes are done. A write reads
-	 * the article, checks its revision and writes it back; two of them at once
-	 * could both pass the check and the later one silently undo the earlier.
-	 * What changes other articles too changes them each in its own queue,
-	 * after its own (#rewrite): never one queue waiting on another's, which
-	 * two such changes at once could do the other way round, forever.
+	 * Runs `task` once the article's earlier writes are done, and while no other
+	 * program of the RetainNote's (the AI, the `retainnote` command) writes it
+	 * (page-lock.mjs). A write reads the article, checks its revision and writes
+	 * it back; two of them at once could both pass the check and the later one
+	 * silently undo the earlier. Every change to a page goes through here: a lock
+	 * only some of them take protects none.
+	 * What changes other articles too changes them each in its own `exclusive`,
+	 * after its own (#rewrite), or asks for them together (`exclusiveAll`): never
+	 * one inside another's, which two such changes at once could do the other way
+	 * round, forever.
 	 */
 	exclusive(slug, task) {
+		return this.queued(slug, () => withPageLocks(this.blogRoot, slug, task));
+	}
+
+	/** `exclusive` for several articles at once. */
+	exclusiveAll(slugs, task) {
+		const ordered = [...new Set(slugs)].sort();
+		// Each queue inside the one before it, always by name; then their locks, in the same order.
+		const enter = (at) => (at < ordered.length ? this.queued(ordered[at], () => enter(at + 1)) : withPageLocks(this.blogRoot, ordered, task));
+		return enter(0);
+	}
+
+	/**
+	 * Runs `task` once the article's earlier writes here are done, other programs let be: for what only reads the
+	 * page and may take long (a commit, with its hooks).
+	 */
+	queued(slug, task) {
 		const run = (this.#writes.get(slug) ?? Promise.resolve()).then(task);
 		const done = run.catch(() => {});
 		this.#writes.set(slug, done);
@@ -324,6 +347,14 @@ export class ArticleRepository {
 		const paths = articleBundlePaths(this.blogRoot, slug);
 		const source = createArticleSource({ title, parent, body, type, kind, description, tags, props, order, icon, heroImage });
 		// Making the folder is taking the name: two made at once, one of them is refused.
+		await this.exclusive(slug, () => this.#create(paths, source, { parent, body, files, heroImage }));
+		this.#parents?.set(slug, parent);
+		// Its link's words its title, or 无标题 till it has one (they follow it as it is typed: #titleChanged).
+		if (link && parent) await this.#rewrite(parent, (source) => withPageBlock(source, slug, String(title ?? '').trim() || '无标题'), { keep: true }); // i18n-ignore: the words of the link to it
+		return { slug };
+	}
+
+	async #create(paths, source, { parent, body, files, heroImage }) {
 		try {
 			await mkdir(paths.directory);
 		} catch (error) {
@@ -347,10 +378,6 @@ export class ArticleRepository {
 			await rm(paths.directory, { recursive: true, force: true }).catch(() => {});
 			throw error;
 		}
-		this.#parents?.set(slug, parent);
-		// Its link's words its title, or 无标题 till it has one (they follow it as it is typed: #titleChanged).
-		if (link && parent) await this.#rewrite(parent, (source) => withPageBlock(source, slug, String(title ?? '').trim() || '无标题'), { keep: true }); // i18n-ignore: the words of the link to it
-		return { slug };
 	}
 
 	/**
@@ -384,7 +411,9 @@ export class ArticleRepository {
 	 * changes; the pages under it (`parent:` its old name) are put under its new one.
 	 */
 	async rename(slug, to, { site } = {}) {
-		const moved = await this.exclusive(slug, async () => {
+		articleBundlePaths(this.blogRoot, slug);
+		assertArticleSlug(to);
+		const moved = await this.exclusiveAll([slug, to], async () => {
 			const from = articleBundlePaths(this.blogRoot, slug);
 			await assertReadableBundle(from);
 			if (to === slug) return false;
@@ -563,32 +592,32 @@ export class ArticleRepository {
 	 */
 	async merge(slug, { site, before } = {}) {
 		assertArticleSlug(slug);
-		const parent = await this.exclusive(slug, async () => {
-			const own = articleBundlePaths(this.blogRoot, slug);
+		const own = articleBundlePaths(this.blogRoot, slug);
+		await assertReadableBundle(own);
+		const { parent } = articleSummary(await readFile(own.markdown, 'utf8'), slug);
+		if (!parent) throw new ArticleValidationError(t('它不在别的页面下面，没有可以并入的上级'));
+		await this.exclusiveAll([slug, parent], async () => {
 			await assertReadableBundle(own);
 			const source = await readFile(own.markdown, 'utf8');
-			const { title, parent } = articleSummary(source, slug);
-			if (!parent) throw new ArticleValidationError(t('它不在别的页面下面，没有可以并入的上级'));
+			const { title, parent: now } = articleSummary(source, slug);
+			// Moved while it waited: the page it is under now is not one of those held.
+			if (now !== parent) throw new ArticleConflictError(t('文件已被其他程序修改，请重新载入后再保存'));
 			const above = articleBundlePaths(this.blogRoot, parent);
-			// The parent's queue inside this one's: never the other way round (a page is not above its parent).
-			await this.exclusive(parent, async () => {
-				await assertReadableBundle(above);
-				const parentSource = await readFile(above.markdown, 'utf8');
-				// Its files first, so what the section links to is there once the section is; one of the same name
-				// that is another file is copied under another name, and the section's links to it changed.
-				const renamed = await mergeFiles(own.directory, above.directory);
-				const body = relinkFiles(source.replace(/^(?:\uFEFF)?---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/u, '').trim(), renamed);
-				const section = `## ${title}\n\n${body}`.trim();
-				// There already (a merge stopped halfway, asked again): not twice.
-				if (parentSource.includes(section)) return;
-				await before?.(parent, parentSource);
-				const linkLine = new RegExp(`^[ \\t]*\\[[^\\]\\n]*\\]\\((?:https?://[^)\\s]*)?/(?:blog|wiki)/${slug}/?\\)[ \\t]*$`, 'mu');
-				const merged = linkLine.test(parentSource)
-					? parentSource.replace(linkLine, () => section)
-					: `${parentSource.replace(/\s*$/u, '')}\n\n${section}\n`;
-				await atomicWriteText(above.markdown, merged);
-			});
-			return parent;
+			await assertReadableBundle(above);
+			const parentSource = await readFile(above.markdown, 'utf8');
+			// Its files first, so what the section links to is there once the section is; one of the same name
+			// that is another file is copied under another name, and the section's links to it changed.
+			const renamed = await mergeFiles(own.directory, above.directory);
+			const body = relinkFiles(source.replace(/^(?:\uFEFF)?---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/u, '').trim(), renamed);
+			const section = `## ${title}\n\n${body}`.trim();
+			// There already (a merge stopped halfway, asked again): not twice.
+			if (parentSource.includes(section)) return;
+			await before?.(parent, parentSource);
+			const linkLine = new RegExp(`^[ \\t]*\\[[^\\]\\n]*\\]\\((?:https?://[^)\\s]*)?/(?:blog|wiki)/${slug}/?\\)[ \\t]*$`, 'mu');
+			const merged = linkLine.test(parentSource)
+				? parentSource.replace(linkLine, () => section)
+				: `${parentSource.replace(/\s*$/u, '')}\n\n${section}\n`;
+			await this.#replace(above.markdown, parentSource, merged);
 		});
 		for (const child of await this.#children(slug)) await this.#rewrite(child, (source) => withFields(source, { parent }));
 		for (const { slug: page, source: text } of await this.#sources()) {
@@ -607,18 +636,34 @@ export class ArticleRepository {
 	#rewrite(slug, change, { keep = false } = {}) {
 		return this.exclusive(slug, async () => {
 			const { markdown } = articleBundlePaths(this.blogRoot, slug);
-			let source;
-			try {
-				source = await readFile(markdown, 'utf8');
-			} catch (error) {
-				if (error?.code === 'ENOENT') return false;
-				throw error;
-			}
-			const next = change(source);
-			if (next === source) return false;
-			if (keep) await this.#keep(slug, source);
-			await atomicWriteText(markdown, next);
-			return true;
+			return triedAgain(async () => {
+				let source;
+				try {
+					source = await readFile(markdown, 'utf8');
+				} catch (error) {
+					if (error?.code === 'ENOENT') return false;
+					throw error;
+				}
+				const next = change(source);
+				if (next === source) return false;
+				if (keep) await this.#keep(slug, source);
+				await this.#replace(markdown, source, next);
+				return true;
+			});
+		});
+	}
+
+	/**
+	 * Puts `next` in place of a page's text, on the disk, if that is still `was`: an editor or git, which know nothing
+	 * of the page's lock, may have written it since it was read. Every `index.md` changed here is changed through this.
+	 */
+	#replace(markdown, was, next, { before = null } = {}) {
+		return atomicWriteText(markdown, next, {
+			durable: true,
+			before: async () => {
+				await before?.();
+				if ((await readFile(markdown, 'utf8')) !== was) throw new ChangedMeanwhileError();
+			},
 		});
 	}
 
@@ -639,17 +684,19 @@ export class ArticleRepository {
 	/** Sets the article's tree fields (withFields), in its own queue (the caller's). */
 	async #writeFields(slug, fields) {
 		const { markdown } = articleBundlePaths(this.blogRoot, slug);
-		const source = await readFile(markdown, 'utf8');
-		const next = withFields(source, fields);
-		if (next !== source) await atomicWriteText(markdown, next);
+		await triedAgain(async () => {
+			const source = await readFile(markdown, 'utf8');
+			const next = withFields(source, fields);
+			if (next !== source) await this.#replace(markdown, source, next);
+		});
 	}
 
 	/**
 	 * Copies the article, its files and saved views, into a new folder: a
 	 * draft dated today, its title marked 副本, the rest of its text as it is.
 	 */
-	duplicate(slug, to, { now = new Date() } = {}) {
-		return this.exclusive(slug, async () => {
+	async duplicate(slug, to, { now = new Date() } = {}) {
+		return this.exclusiveAll([slug, assertArticleSlug(to)], async () => {
 			const from = articleBundlePaths(this.blogRoot, slug);
 			await assertReadableBundle(from);
 			const target = articleBundlePaths(this.blogRoot, to);
@@ -670,7 +717,7 @@ export class ArticleRepository {
 					pubDate: localDay(now),
 					draft: true,
 				});
-				await atomicWriteText(target.markdown, copy);
+				await this.#replace(target.markdown, source, copy);
 			} catch {
 				// Properties it cannot change (broken YAML): the copy keeps them as they are.
 			}
@@ -729,7 +776,7 @@ export class ArticleRepository {
 	 * within one `exclusive`, or another write may come in between.
 	 */
 	async writeSnapshot(snapshot, { source, viewsSource }) {
-		if (source !== snapshot.source) await atomicWriteText(snapshot.paths.markdown, source);
+		if (source !== snapshot.source) await this.#replace(snapshot.paths.markdown, snapshot.source, source);
 		if (viewsSource !== snapshot.viewsSource) await atomicWriteText(snapshot.paths.views, viewsSource);
 		return bundleRevision(source, viewsSource);
 	}
@@ -746,7 +793,9 @@ export class ArticleRepository {
 	 * @param {{ source: string, expectedRevision?: string, expectedIdentity?: string } | ((current: string) => string)} change
 	 */
 	async save(slug, change, { site, before } = {}) {
-		const { retitle, ...saved } = await this.exclusive(slug, () => this.#save(slug, change, { before }));
+		const { retitle, ...saved } = await this.exclusive(slug, () => typeof change === 'function'
+			? triedAgain(() => this.#save(slug, change, { before }))
+			: this.#save(slug, change, { before }));
 		// The links in the other articles: once this one's queue is done (#rewrite).
 		const retitled = retitle ? await this.#titleChanged(slug, retitle.from, retitle.to, { site }) : 0;
 		return retitled ? { ...saved, retitled } : saved;
@@ -779,14 +828,13 @@ export class ArticleRepository {
 		} catch (error) {
 			console.warn(`[retainnote] 没能存下 ${slug} 的历史版本：${error instanceof Error ? error.message : error}`); // i18n-ignore: developer log
 		}
-		// Another program (the CLI, an AI) may have written it meanwhile: it is not in this queue.
-		if ((expected || transform) && (await readFile(paths.markdown, 'utf8')) !== current) {
-			throw new ArticleConflictError(t('文件已被其他程序修改，请重新载入后再保存'));
-		}
 		// The history write above may have yielded to a folder replacement with identical bytes.
-		if (!transform && change.expectedIdentity) samePage((await assertReadableBundle(paths)).directory);
+		const stillSamePage = async () => {
+			if (!transform && change.expectedIdentity) samePage((await assertReadableBundle(paths)).directory);
+		};
 		// Saved even when the properties are wrong, so nothing typed is lost; `problems` says what to fix.
-		await atomicWriteText(paths.markdown, nextSource);
+		if (expected || transform) await this.#replace(paths.markdown, current, nextSource, { before: stillSamePage });
+		else await atomicWriteText(paths.markdown, nextSource, { durable: true, before: stillSamePage });
 		const revision = bundleRevision(nextSource, viewsSource);
 		// Titles as typed; a page not named is linked to as 无标题 (`/page`), which its links follow from when it is named.
 		const was = articleSummary(current, '').title || '无标题'; // i18n-ignore: the words of the links to it
@@ -855,6 +903,24 @@ export class ArticleRepository {
 		await atomicWriteText(paths.views, nextViewsSource);
 		const revision = bundleRevision(source, nextViewsSource);
 		return { revision, chemistryViews: readMoleculeViews(nextViewsSource) };
+	}
+}
+
+/** Something that takes no lock wrote the page between its being read and its being replaced: it is as that left it. */
+class ChangedMeanwhileError extends ArticleConflictError {
+	constructor() {
+		super(t('文件已被其他程序修改，请重新载入后再保存'));
+	}
+}
+
+/** `attempt`, which reads the page and works out its change, again if the page changed under it; a few times at most. */
+async function triedAgain(attempt) {
+	for (let tries = 1; ; tries += 1) {
+		try {
+			return await attempt();
+		} catch (error) {
+			if (!(error instanceof ChangedMeanwhileError) || tries >= WRITE_TRIES) throw error;
+		}
 	}
 }
 

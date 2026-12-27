@@ -1,60 +1,13 @@
 import { t } from '@blog/i18n/index.mjs';
 import { parseRetainNoteDocument } from './parse.ts';
 import type { ArticleProperties } from './types.ts';
-
-type SourceLine = {
-	start: number;
-	contentEnd: number;
-	end: number;
-	content: string;
-	eol: string;
-};
+import { yamlFields, type YamlField } from './yaml-fields.ts';
 
 const EDITABLE_KEYS = ['title', 'description', 'pubDate', 'tags', 'draft'] as const;
 type EditableKey = typeof EDITABLE_KEYS[number];
 /** Properties a page may go without: written when set, taken out when emptied, left alone when not given. */
 const OPTIONAL_KEYS = { icon: 'icon', cover: 'heroImage', kind: 'kind', wide: 'wide', numbered: 'numbered', parent: 'parent' } as const;
 type OptionalKey = keyof typeof OPTIONAL_KEYS;
-
-function readLines(source: string): SourceLine[] {
-	const lines: SourceLine[] = [];
-	let cursor = 0;
-	while (cursor < source.length) {
-		const start = cursor;
-		while (cursor < source.length && source[cursor] !== '\n' && source[cursor] !== '\r') cursor += 1;
-		const contentEnd = cursor;
-		if (source[cursor] === '\r' && source[cursor + 1] === '\n') cursor += 2;
-		else if (source[cursor] === '\r' || source[cursor] === '\n') cursor += 1;
-		lines.push({
-			start,
-			contentEnd,
-			end: cursor,
-			content: source.slice(start, contentEnd),
-			eol: source.slice(contentEnd, cursor),
-		});
-	}
-	return lines;
-}
-
-function topLevelKey(line: SourceLine): string | null {
-	return /^([A-Za-z_][\w-]*):(?:\s|$)/u.exec(line.content)?.[1] ?? null;
-}
-
-function inlineComment(line: string): string {
-	let quote: 'single' | 'double' | null = null;
-	for (let index = 0; index < line.length; index += 1) {
-		const character = line[index];
-		if (character === "'" && quote !== 'double') {
-			if (quote === 'single' && line[index + 1] === "'") index += 1;
-			else quote = quote === 'single' ? null : 'single';
-		} else if (character === '"' && quote !== 'single' && line[index - 1] !== '\\') {
-			quote = quote === 'double' ? null : 'double';
-		} else if (character === '#' && quote === null && (index === 0 || /\s/u.test(line[index - 1]!))) {
-			return line.slice(index).trimEnd();
-		}
-	}
-	return '';
-}
 
 function encodedValue(key: string, value: unknown): string {
 	if (key === 'draft') return value ? 'true' : 'false';
@@ -65,50 +18,50 @@ function encodedValue(key: string, value: unknown): string {
 	return JSON.stringify(value);
 }
 
-/** Where a top-level field and the lines that continue it end: before the next field, leaving trailing blanks and comments. */
-function fieldEnd(lines: SourceLine[], fieldIndex: number, length: number): number {
-	const field = lines[fieldIndex]!;
-	let end = lines.slice(fieldIndex + 1).find((line) => topLevelKey(line) !== null)?.start ?? length;
-	const between = lines.filter((line) => line.start > field.start && line.start < end);
-	for (let index = between.length - 1; index >= 0; index -= 1) {
-		const line = between[index]!;
-		if (line.content.trim() === '' || line.content.trimStart().startsWith('#')) end = line.start;
-		else break;
-	}
-	return end;
+/** The YAML cannot be told apart around `key`: nothing is written, rather than something lost. */
+function unreadable(key: string): Error {
+	return new Error(t('属性「{key}」附近的 YAML 读不懂，没有改动：请先在源码里改好', { key }));
+}
+
+/** The field `key`, to be written over or taken out; null when there is none. */
+function fieldNamed(fields: YamlField[], key: string): YamlField | null {
+	const field = fields.find((each) => each.name === key) ?? null;
+	if (field?.unclear) throw unreadable(key);
+	return field;
 }
 
 /** Takes a top-level field out, with what continues it. */
 function removeYamlField(yaml: string, key: string): string {
-	const lines = readLines(yaml);
-	const fieldIndex = lines.findIndex((line) => topLevelKey(line) === key);
-	if (fieldIndex < 0) return yaml;
-	return `${yaml.slice(0, lines[fieldIndex]!.start)}${yaml.slice(fieldEnd(lines, fieldIndex, yaml.length))}`;
+	const fields = yamlFields(yaml);
+	if (!fields) {
+		if (new RegExp(`(?:^|[\\s{,"'])${key}["']?[ \\t]*(?::|$)`, 'mu').test(yaml)) throw unreadable(key);
+		return yaml;
+	}
+	const field = fieldNamed(fields, key);
+	if (!field) return yaml;
+	let left = yaml.slice(field.end, field.next);
+	const before = fields[fields.indexOf(field) - 1];
+	// After block text, the blanks and the indented comment left would read as more of that text: the comment is put
+	// at the start of its line, which ends the text.
+	if (before?.blockText && yaml.slice(before.end, field.start).trim() === '' && (before.blockText === 'keep' ? /^\s/u : /^[\r\n]*[ \t]/u).test(left)) left = left.trimStart();
+	return `${yaml.slice(0, field.start)}${left}${yaml.slice(field.next)}`;
 }
 
-/** A field set; a new one written after the field `after` when there is one (where the cover's position goes), else last. */
-function replaceYamlField(yaml: string, key: string, value: unknown, defaultEol: string, after?: string): string {
-	const lines = readLines(yaml);
-	const fieldIndex = lines.findIndex((line) => topLevelKey(line) === key);
-	const replacementValue = encodedValue(key, value);
-	const afterIndex = after === undefined ? -1 : lines.findIndex((line) => topLevelKey(line) === after);
-	if (fieldIndex < 0 && afterIndex >= 0) {
-		const end = fieldEnd(lines, afterIndex, yaml.length);
-		const eol = lines[afterIndex]!.eol || defaultEol;
-		const before = yaml.slice(0, end);
-		return `${before}${before.endsWith('\n') || before.endsWith('\r') ? '' : eol}${key}: ${replacementValue}${eol}${yaml.slice(end)}`;
-	}
-	if (fieldIndex < 0) {
-		const separator = yaml.length > 0 && !yaml.endsWith('\n') && !yaml.endsWith('\r') ? defaultEol : '';
-		return `${yaml}${separator}${key}: ${replacementValue}${defaultEol}`;
-	}
+/** A field set, its value as `written`; a new one put after the field `after` when there is one (where the cover's position goes), else last. */
+function writeYamlField(yaml: string, key: string, written: string, defaultEol: string, after?: string): string {
+	const fields = yamlFields(yaml);
+	if (!fields) throw unreadable(key);
+	const field = fieldNamed(fields, key);
+	if (field) return `${yaml.slice(0, field.start)}${field.key} ${written}${field.comment ? ` ${field.comment}` : ''}${field.eol || defaultEol}${yaml.slice(field.end)}`;
+	const previous = after === undefined ? undefined : fields.find((each) => each.name === after);
+	const at = previous?.end ?? yaml.length;
+	const eol = previous?.eol || defaultEol;
+	const before = yaml.slice(0, at);
+	return `${before}${before === '' || /[\r\n]$/u.test(before) ? '' : eol}${key}: ${written}${eol}${yaml.slice(at)}`;
+}
 
-	const field = lines[fieldIndex]!;
-	const end = fieldEnd(lines, fieldIndex, yaml.length);
-	const comment = inlineComment(field.content);
-	const eol = field.eol || defaultEol;
-	const replacement = `${key}: ${replacementValue}${comment ? ` ${comment}` : ''}${eol}`;
-	return `${yaml.slice(0, field.start)}${replacement}${yaml.slice(end)}`;
+function replaceYamlField(yaml: string, key: string, value: unknown, defaultEol: string, after?: string): string {
+	return writeYamlField(yaml, key, encodedValue(key, value), defaultEol, after);
 }
 
 function validateProperties(properties: ArticleProperties): void {
@@ -128,6 +81,19 @@ export function setFrontmatterField(source: string, key: 'title' | 'parent' | 'o
 	const yaml = value === null || value === ''
 		? removeYamlField(document.frontmatter.yamlRaw, key)
 		: replaceYamlField(document.frontmatter.yamlRaw, key, typeof value === 'number' ? String(value) : value, defaultEol);
+	return `${document.preambleRaw}${document.frontmatter.openingRaw}${yaml}${document.frontmatter.closingRaw}${document.body.raw}`;
+}
+
+/**
+ * A page's title as the database's table sets it: in single quotes, and `''` for none (the field stays); the rest of
+ * the text byte for byte as it was.
+ */
+export function setFrontmatterTitle(source: string, title: string): string {
+	const document = parseRetainNoteDocument(source);
+	if (!document.frontmatter) throw new Error(t('页面缺少 frontmatter，无法修改属性'));
+	const defaultEol = document.frontmatter.openingRaw.endsWith('\r\n') ? '\r\n' : '\n';
+	const written = `'${title.trim().replace(/\s*[\r\n]+\s*/gu, ' ').replaceAll("'", "''")}'`;
+	const yaml = writeYamlField(document.frontmatter.yamlRaw, 'title', written, defaultEol);
 	return `${document.preambleRaw}${document.frontmatter.openingRaw}${yaml}${document.frontmatter.closingRaw}${document.body.raw}`;
 }
 
@@ -174,7 +140,7 @@ export function updateRetainNoteFrontmatter(source: string, properties: ArticleP
 	for (const [property, key] of Object.entries(OPTIONAL_KEYS) as Array<[OptionalKey, string]>) {
 		const value = properties[property];
 		if (value === undefined) continue;
-		const present = readLines(yaml).some((line) => topLevelKey(line) === key);
+		const present = yamlFields(yaml)?.some((field) => field.name === key);
 		// A post is what an article is unless it says otherwise: no `kind: post` is written for it.
 		const empty = !value || (property === 'kind' && value === 'post' && !present);
 		yaml = empty ? removeYamlField(yaml, key) : replaceYamlField(yaml, key, value, defaultEol);
