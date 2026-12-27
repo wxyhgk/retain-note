@@ -186,3 +186,23 @@ test('a conversation’s own folder, within limits: keys never copied, a virtual
 	for (const name of ['1', '2', '3', '4', '5']) await writeFile(join(folder, `${name}.txt`), name);
 	await assert.rejects(checkpoints.take(), { code: 'TOO_MANY_FILES' });
 });
+
+test('what puts a file back runs in `exclusive`, asked for that file', async (t) => {
+	const root = await mkdtemp(join(tmpdir(), 'checkpoints-lock-'));
+	t.after(() => rm(root, { recursive: true, force: true }));
+	const blog = join(root, 'blog');
+	await mkdir(join(blog, 'page'), { recursive: true });
+	await writeFile(join(blog, 'page', 'index.md'), '原来的。\n');
+	const seen = [];
+	const checkpoints = new TurnCheckpoints(blog, join(root, 'cache'), {}, {
+		exclusive: async (path, task) => {
+			seen.push([path, await readFile(join(blog, path), 'utf8')]);
+			await task();
+			seen.push([path, await readFile(join(blog, path), 'utf8')]);
+		},
+	});
+	const before = await checkpoints.take();
+	await writeFile(join(blog, 'page', 'index.md'), 'AI 改的。\n');
+	assert.deepEqual((await checkpoints.restore(before, ['page/index.md'])).restored, ['page/index.md']);
+	assert.deepEqual(seen, [['page/index.md', 'AI 改的。\n'], ['page/index.md', '原来的。\n']]);
+});

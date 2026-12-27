@@ -1,11 +1,12 @@
 import { execFile, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { lstat, mkdir, readdir, realpath, rm, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readdir, realpath, rm } from 'node:fs/promises';
 import { dirname, isAbsolute, join, normalize, relative, sep } from 'node:path';
 import { promisify } from 'node:util';
 
 import { t } from '@blog/i18n/index.mjs';
+import { atomicWriteText } from './atomic-write.mjs';
 
 const run = promisify(execFile);
 
@@ -69,9 +70,12 @@ export class TurnCheckpoints {
 	 * @param {string} root the folder whose files are kept (blog/)
 	 * @param {string} folder where the repository goes (the RetainNote's cache); one for each root, by its path
 	 * @param {Limits} [limits] none: the notes' (all but pictures and large files)
+	 * @param {{ exclusive?: (path: string, task: () => Promise<unknown>) => Promise<unknown> }} [options] `exclusive`: runs
+	 * what puts the file `path` (from the root) back while nothing else writes it (a page's lock)
 	 */
-	constructor(root, folder, { budget = Infinity, maxFiles = Infinity, skipFolders = [], secret = null } = {}) {
+	constructor(root, folder, { budget = Infinity, maxFiles = Infinity, skipFolders = [], secret = null } = {}, { exclusive = (_path, task) => task() } = {}) {
 		this.root = root;
+		this.exclusive = exclusive;
 		this.gitDir = checkpointsGitDir(root, folder);
 		this.limits = { budget, maxFiles, skipFolders: new Set(skipFolders), secret };
 		/** One thing at a time on the index. */
@@ -251,27 +255,29 @@ export class TurnCheckpoints {
 			for (const path of names) {
 				const file = join(this.root, path);
 				try {
-					// Never through a link out of the folder (one made since in its place).
-					if (!(await within(this.root, file))) {
-						failed.push({ path, why: t('它所在的文件夹是指向别处的链接，不放回去') });
-						continue;
-					}
-					if (kept.has(path)) {
-						const content = await this.#git(['cat-file', 'blob', `${tree}:${path}`]);
-						await mkdir(dirname(file), { recursive: true });
-						if (!(await within(this.root, file))) throw new Error(t('它所在的文件夹是指向别处的链接，不放回去'));
-						// A link in its place taken away, not written through.
-						if ((await lstat(file).catch(() => null))?.isSymbolicLink()) await rm(file, { force: true });
-						await writeFile(file, content);
-						restored.push(path);
-					} else if (noted[path]) {
-						const info = await lstat(file).catch(() => null);
-						if (info && info.size === noted[path][0] && Math.round(info.mtimeMs) === noted[path][1]) continue;
-						failed.push({ path, why: t('图片、视频、大文件没有留底，放不回去') });
-					} else {
-						await rm(file, { force: true });
-						restored.push(path);
-					}
+					await this.exclusive(path, async () => {
+						// Never through a link out of the folder (one made since in its place).
+						if (!(await within(this.root, file))) {
+							failed.push({ path, why: t('它所在的文件夹是指向别处的链接，不放回去') });
+							return;
+						}
+						if (kept.has(path)) {
+							const content = await this.#git(['cat-file', 'blob', `${tree}:${path}`]);
+							await mkdir(dirname(file), { recursive: true });
+							if (!(await within(this.root, file))) throw new Error(t('它所在的文件夹是指向别处的链接，不放回去'));
+							// A link in its place taken away, not written through.
+							if ((await lstat(file).catch(() => null))?.isSymbolicLink()) await rm(file, { force: true });
+							await atomicWriteText(file, content);
+							restored.push(path);
+						} else if (noted[path]) {
+							const info = await lstat(file).catch(() => null);
+							if (info && info.size === noted[path][0] && Math.round(info.mtimeMs) === noted[path][1]) return;
+							failed.push({ path, why: t('图片、视频、大文件没有留底，放不回去') });
+						} else {
+							await rm(file, { force: true });
+							restored.push(path);
+						}
+					});
 				} catch (error) {
 					failed.push({ path, why: error instanceof Error ? error.message : String(error) });
 				}

@@ -30,6 +30,14 @@ const MAX_NAME_BYTES = 255;
  * follows a symbolic link, nothing overwrites a file unasked, and removing a
  * file moves it to the trash folder instead of deleting it.
  */
+/** The page a `trashed` of `trashArticle` was: the one to hold (`ArticleRepository.exclusive`) while it is put back. */
+export function trashedSlug(trashed) {
+	const [folder, name, ...rest] = trashedSegments(trashed);
+	const match = TRASH_STAMP.exec(name ?? '');
+	if (folder !== ARTICLE_TRASH || !match || rest.length) throw new RetainNotePathError(t('不是删除的页面'));
+	return name.slice(match[0].length + 1);
+}
+
 /** The trash's folder: beside blog/ (the articles' and their files'), in the drive (its own). */
 export const TRASH_FOLDER = '.retainnote-trash';
 
@@ -289,10 +297,8 @@ export class ArticleFileManager {
 
 	/** Puts back an article `trashArticle` moved away, under its own name, unless another article has taken it. */
 	async restoreArticle(trashed) {
-		const [folder, name, ...rest] = trashedSegments(trashed);
-		const match = TRASH_STAMP.exec(name ?? '');
-		if (folder !== ARTICLE_TRASH || !match || rest.length) throw new RetainNotePathError(t('不是删除的页面'));
-		const slug = name.slice(match[0].length + 1);
+		const slug = trashedSlug(trashed);
+		const [folder, name] = trashedSegments(trashed);
 		const target = articleBundlePaths(this.blogRoot, slug).directory;
 		const source = await existingEntry(this.trashRoot, [folder, name]).catch((error) => {
 			if (error instanceof FileNotFoundError) throw new FileNotFoundError(t('回收站里已经没有这一页了'));
