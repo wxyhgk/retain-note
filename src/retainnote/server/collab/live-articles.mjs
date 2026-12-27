@@ -45,8 +45,9 @@ export class LiveArticles {
 	#outside = new Set();
 	#watcher;
 	/** Following the disk, while a document is open (the watcher runs only while someone listens). */
-	#stopWatching = null;
-	#wss = new WebSocketServer({ noServer: true });
+	#channel;
+	#handlers;
+	#wss;
 	/** Writes of the documents' state under way (drainWrites waits for them). */
 	#pending = new Set();
 
@@ -63,13 +64,21 @@ export class LiveArticles {
 	 * }} options `folder`: where the documents are kept (the notes' .retainnote-cache/collab); `snapshot`: the page's file
 	 * as it is now (articles.snapshot)
 	 */
-	constructor({ folder, snapshot, watcher, debounce = 2000, maxDebounce = 10_000, timeout = 30_000, host = hostname().replace(/\.local$/u, ''), log = (message) => console.warn(message) }) {
+	constructor({ folder, snapshot, watcher, debounce = 2000, maxDebounce = 10_000, timeout = 30_000, host = hostname().replace(/\.local$/u, ''), log = (message) => console.warn(message) }, previous = null) {
 		this.folder = folder;
 		this.snapshot = snapshot;
 		this.host = host;
 		this.log = log;
 		const live = this;
-		this.hocuspocus = new Hocuspocus({
+		const retained = previous?.handoff();
+		this.#channel = retained?.channel ?? { unwatch: null };
+		if (retained) {
+			this.#records = retained.records;
+			this.#outside = retained.outside;
+			this.#pending = retained.pending;
+		}
+		this.#wss = retained?.wss ?? new WebSocketServer({ noServer: true });
+		const handlers = {
 			quiet: true,
 			debounce,
 			maxDebounce,
@@ -153,8 +162,27 @@ export class LiveArticles {
 				live.#records.delete(slugOf(documentName));
 				if (!live.#records.size) live.#unwatch();
 			},
-		});
+		};
+		this.#handlers = handlers;
 		this.#watcher = watcher ?? null;
+		const channel = this.#channel;
+		// Hocuspocus owns the Y documents and active sockets. Dispatch every
+		// subsequent operation through the committed generation's private methods.
+		if (!retained) this.activate();
+		this.hocuspocus = retained?.hocuspocus ?? new Hocuspocus(Object.fromEntries(
+			Object.entries(handlers).map(([key, value]) => [key, typeof value === 'function'
+				? (...args) => channel.handlers[key](...args) : value]),
+		));
+	}
+
+	handoff() {
+		return { channel: this.#channel, records: this.#records, outside: this.#outside, pending: this.#pending,
+			wss: this.#wss, hocuspocus: this.hocuspocus };
+	}
+
+	activate() {
+		this.#channel.handlers = this.#handlers;
+		this.#channel.changed = changes => this.#changedOnDisk(changes);
 	}
 
 	/**
@@ -225,14 +253,14 @@ export class LiveArticles {
 				if (!this.#records.size) this.#unwatch();
 			});
 			// A document open: the disk followed (a page not open is checked against its file as it is opened).
-			this.#stopWatching ??= this.#watcher?.subscribe((changes) => void this.#changedOnDisk(changes)) ?? null;
+			this.#channel.unwatch ??= this.#watcher?.subscribe((changes) => void this.#channel.changed(changes)) ?? null;
 		}
 		return found;
 	}
 
 	#unwatch() {
-		this.#stopWatching?.();
-		this.#stopWatching = null;
+		this.#channel.unwatch?.();
+		this.#channel.unwatch = null;
 	}
 
 	async #load(slug) {

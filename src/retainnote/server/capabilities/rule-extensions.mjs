@@ -50,9 +50,17 @@ export class RuleExtensions {
 	#approved = new Map();
 	#queue = Promise.resolve();
 
-	constructor(registry, folder) {
+	constructor(registry, folder, channel = {}) {
 		this.registry = registry;
 		this.folder = folder;
+		if (channel.current) {
+			const state = channel.current.handoff();
+			this.#pending = state.pending;
+			this.#approved = state.approved;
+			this.#queue = state.queue;
+			return;
+		}
+		channel.current = this;
 		registry.register({
 			id: 'extensions',
 			version: 1,
@@ -65,11 +73,15 @@ export class RuleExtensions {
 					inputSchema: csvRuleSchema,
 					execute: (args, context) => {
 						if (!context?.desktop || context.canWrite?.() === false) throw refuse(403, t('请在桌面对话中提交扩展'));
-						return this.propose(args);
+						return channel.current.propose(args);
 					},
 				},
 			},
 		});
+	}
+
+	handoff() {
+		return { pending: this.#pending, approved: this.#approved, queue: this.#queue };
 	}
 
 	#serial(task) {

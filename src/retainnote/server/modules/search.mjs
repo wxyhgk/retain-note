@@ -8,7 +8,7 @@ import { searchRoutes } from '../routes/search.mjs';
 
 export const searchModule = {
 	name: 'search',
-	handoff: { version: 1, methods: { notesIndex: ['picture', 'code', 'images'] } },
+	handoff: { version: 1, forward: ['semantic', 'articleFilesText'], methods: { notesIndex: ['picture', 'code', 'images'] } },
 	requires: ['blogRoot', 'privateRoot', 'embeddingSettings', 'driveText', 'watcher', 'testBlogRoot', 'warn'],
 	provides: ['semantic', 'notesIndex', 'articleFilesText'],
 	install: installSearch,
@@ -19,7 +19,8 @@ export const searchModule = {
 };
 
 function installSearch({ blogRoot, privateRoot, embeddingSettings, driveText, watcher, testBlogRoot, warn }, life) {
-	const { semantic, articleFilesText } = life.resource('indexing', owner => {
+	const { semantic, articleFilesText } = life.resource('indexing', (owner, previous) => {
+		if (previous?.semantic.running) throw Object.assign(new Error('Indexing in progress'), { code: 'UPDATE_BUSY' });
 		// The words of the files attached to the pages (img/, assets/), for ⌘K: read once something is searched for.
 		const articleFilesText = new ArticleFilesText(blogRoot, articleFilesTextFolder(privateRoot));
 		// 按意思搜: the notes, the drive's words and the conversations, given vectors by the model of 设置 › AI › 按意思搜 (none
@@ -32,6 +33,7 @@ function installSearch({ blogRoot, privateRoot, embeddingSettings, driveText, wa
 			driveText,
 			warn,
 		});
+		if (previous) semantic.listeners = previous.semantic.listeners;
 		// After an edit (a page, a conversation), once it has stayed a moment; as it starts, once it has settled.
 		const unwatchPages = watcher.subscribe(() => semantic.schedule());
 		let chatsWatcher = null;
@@ -54,7 +56,7 @@ function installSearch({ blogRoot, privateRoot, embeddingSettings, driveText, wa
 	// Load publishing plugins only when indexing code or checking a page. Even the
 	// first index needs the actual fences (a molecule or job is not source code).
 	const notesIndex = new NotesIndex(blogRoot, {
-		cache: life.resource('cache', () => ({ notes: new Map(), files: new Map() })),
+		cache: life.keep('cache', () => ({ notes: new Map(), files: new Map() })),
 		fences: () => import('../articles/markdown-pipeline.mjs').then((pipeline) => pipeline.blockFences, () => []),
 	});
 	return { semantic, notesIndex, articleFilesText };

@@ -17,7 +17,7 @@ function installBrowser({ projectRoot, site, capabilities, openPage, articles },
 	const browserBridgeUrl = ownEnv('BROWSER_BRIDGE_URL');
 	const browserBridgeToken = ownEnv('BROWSER_BRIDGE_TOKEN');
 	const ops = life.resource('ops', () => createRetainNoteOps({ root: projectRoot, site }));
-	const slot = life.resource('registration', () => ({ generation: 0, remove: [] }), slot => {
+	const slot = life.keep('registration', () => ({ generation: 0, remove: [] }), slot => {
 		for (const dispose of slot.remove) dispose();
 	});
 	function register(live) {

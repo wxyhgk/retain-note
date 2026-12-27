@@ -62,6 +62,24 @@ export class DiskBackups {
 		this.appearedWait = appearedWait;
 	}
 
+	// Access private slots in the generation that owns their class brand.
+	handoff() {
+		return { known: this.#known, files: this.#files, checks: this.#checks, appearing: this.#appearing, ready: this.#ready, madeHere: this.#madeHere, bornHere: this.#bornHere, filesHere: this.#filesHere };
+	}
+
+	adopt(previous) {
+		if (!previous) return;
+		const state = previous.handoff();
+		this.#known = state.known;
+		this.#files = state.files;
+		this.#checks = state.checks;
+		this.#appearing = state.appearing;
+		this.#ready = state.ready;
+		this.#madeHere = state.madeHere;
+		this.#bornHere = state.bornHere;
+		this.#filesHere = state.filesHere;
+	}
+
 	/** Reads every article once, then follows them; resolves when they are all known. */
 	async start() {
 		this.#stops.push(
@@ -88,6 +106,7 @@ export class DiskBackups {
 				}
 			}),
 		);
+		if (this.#ready) return;
 		const folders = await readdir(this.blogRoot, { withFileTypes: true }).catch(() => []);
 		await Promise.all(
 			folders

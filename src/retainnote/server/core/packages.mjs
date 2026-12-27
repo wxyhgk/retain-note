@@ -7,7 +7,7 @@ import { loadModules } from './modules.mjs';
 function contract(mod) {
 	return JSON.stringify([
 		mod.name, mod.requires, mod.provides, typeof mod.install,
-		mod.handoff && [mod.handoff.methods, mod.handoff.fields, mod.handoff.functions, typeof mod.handoff.acquire, mod.handoff.resources],
+		mod.handoff && [mod.handoff.methods, mod.handoff.fields, mod.handoff.functions, mod.handoff.forward, typeof mod.handoff.acquire, mod.handoff.resources],
 		Object.keys(mod.live ?? {}).sort().map(key => [key, typeof mod.live[key]]),
 		(mod.routes ?? []).map(route => [route.requires, typeof route.register]),
 	]);
@@ -107,6 +107,7 @@ export async function installPackages(modules, context, store) {
 	const deferred = new Map();
 	async function update(id, version) {
 		if (deferred.get(id) === version) return;
+		let resources;
 		try {
 			const code = await store.source(id, version);
 			const original = originals.get(id);
@@ -118,14 +119,18 @@ export async function installPackages(modules, context, store) {
 			}
 			const next = await readPackage(context.projectRoot, original, code);
 			if (next.resourceHash !== selected.get(id).resourceHash) {
-				deferred.set(id, version);
-				context.warn(id + ' v' + version + ' requires restart to replace retained resources');
-				return;
+				if (!next.handoff) {
+					deferred.set(id, version);
+					context.warn(id + ' v' + version + ' requires restart for a legacy installer');
+					return;
+				}
+				resources = await backend.prepareResources(next);
 			}
-			await store.activateBackend(id, version, () => backend.prepareReplacement(next, migrate));
+			await store.activateBackend(id, version, () => backend.prepareReplacement(next, migrate || Boolean(resources), resources));
 			selected.set(id, next);
 			deferred.delete(id);
 		} catch (error) {
+			await resources?.close(false);
 			if (error?.code === 'UPDATE_BUSY') return;
 			context.warn(id + ' v' + version + ' failed: ' + (error?.message ?? String(error)));
 			await store.reject(id, version);

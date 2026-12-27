@@ -19,7 +19,7 @@ export const remoteModule = {
 function installRemote({ settingsFile, privateRoot, httpServer, builds, testBlogRoot }, life) {
 	// 其他设备访问: a door of its own for the author's other devices, off unless turned on (remote-access.mjs). The browser
 	// tests' on a port the system gives and on this machine only.
-	const listener = life.resource('https', () => ({ server: null }), () => life.services.remote?.stop());
+	const listener = life.keep('https', () => ({ server: null }), () => life.services.remote?.stop());
 	const remote = new RemoteAccess({
 		settingsFile,
 		folder: resolve(privateRoot, '.retainnote-cache', 'remote'),

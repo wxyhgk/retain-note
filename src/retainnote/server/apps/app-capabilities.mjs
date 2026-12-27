@@ -47,6 +47,19 @@ export class AppCapabilities {
 		this.appData = appData;
 	}
 
+	// Access private slots in the generation that owns their class brand.
+	handoff() {
+		return { mounted: this.#mounted };
+	}
+
+	adopt(previous) {
+		if (!previous) return;
+		const state = previous.handoff();
+		// Keep the last registration number, but refresh the operations even
+		// if the app manifest is identical.
+		this.#mounted = new Map([...state.mounted].map(([id, entry]) => [id, { ...entry, signature: null }]));
+	}
+
 	async #batch(id) {
 		const stored = await this.appData.readJson(id, 'batch');
 		if (!stored) return null;

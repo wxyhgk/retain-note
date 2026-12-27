@@ -11,10 +11,11 @@ export async function loadModules(modules, context) {
 	const starts = [], stops = [];
 	const { order } = planModules(modules, context);
 	const services = Object.assign(Object.create(null), context);
-	let closed;
+	let closed, started = false;
 	const report = error => warn(error instanceof Error ? error.message : String(error));
 	function start() {
-		for (const run of starts) {
+		started = true;
+		for (const run of starts.splice(0)) {
 			try { Promise.resolve(run()).catch(report); } catch (error) { report(error); }
 		}
 	}
@@ -35,7 +36,12 @@ export async function loadModules(modules, context) {
 		return {
 			get live() { return current.live.get(name); },
 			get stopped() { return Boolean(closed); },
-			onStart(run) { starts.push(run); },
+			onStart(run) {
+				if (!started) starts.push(run);
+				else {
+					try { Promise.resolve(run()).catch(report); } catch (error) { report(error); }
+				}
+			},
 			onClose(stop) { stops.push(stop); },
 		};
 	}
@@ -46,10 +52,16 @@ export async function loadModules(modules, context) {
 		return table;
 	}
 
-	function prepareReplacement(mod, migrate = false) {
+	async function prepareResources(mod) {
 		if (closed) throw new Error('Backend closed');
-		const transfer = migrate ? handoffs.get(mod.name)(mod) : null;
+		return handoffs.get(mod.name).stage(mod);
+	}
+
+	function prepareReplacement(mod, migrate = false, resources) {
+		if (closed) throw new Error('Backend closed');
+		let transfer;
 		try {
+			transfer = migrate ? handoffs.get(mod.name).prepare(mod, resources) : null;
 			const hooks = new Map(current.hooks);
 			const previous = hooks.get(mod.name);
 			const candidate = transfer?.hooks ?? previous;
@@ -75,6 +87,7 @@ export async function loadModules(modules, context) {
 			};
 		} catch (error) {
 			transfer?.abort();
+			void resources?.close(false);
 			throw error;
 		}
 	}
@@ -86,7 +99,7 @@ export async function loadModules(modules, context) {
 			const life = lifecycle(mod.name);
 			const { hooks, register } = createHooks();
 			const handoff = mod.handoff ? await createHandoff(mod, inputs, life, report) : null;
-			if (handoff) handoffs.set(mod.name, handoff.prepare);
+			if (handoff) handoffs.set(mod.name, { prepare: handoff.prepare, stage: handoff.stage });
 			const provided = handoff?.services ?? await mod.install?.(inputs, Object.assign(life, register)) ?? {};
 			current.hooks.set(mod.name, handoff?.hooks ?? hooks);
 			handoff?.hooks.replace?.(mod.live);
@@ -133,5 +146,5 @@ export async function loadModules(modules, context) {
 		}
 		if (!(await api.handle(request, response))) next();
 	}
-	return { middleware, prepareReplacement, services: Object.freeze(services), close };
+	return { middleware, prepareResources, prepareReplacement, services: Object.freeze(services), close };
 }

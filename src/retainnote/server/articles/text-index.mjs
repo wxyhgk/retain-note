@@ -140,6 +140,21 @@ export class ArticleTextIndex {
 		this.saveAfter = saveAfter;
 	}
 
+	// Access private slots in the generation that owns their class brand.
+	handoff() {
+		return { entries: this.#entries, loaded: this.#loaded, dirty: this.#dirty, swept: this.#swept, saving: this.#saving };
+	}
+
+	adopt(previous) {
+		if (!previous) return;
+		const state = previous.handoff();
+		this.#entries = state.entries;
+		this.#loaded = state.loaded;
+		this.#dirty = state.dirty;
+		this.#swept = state.swept;
+		this.#saving = state.saving;
+	}
+
 	/**
 	 * Told of changes by `watcher` (BlogWatcher) and of the RetainNote's own writes at once (atomicWriteText): only the pages
 	 * changed are looked at for the next search. Returns the function that stops it.

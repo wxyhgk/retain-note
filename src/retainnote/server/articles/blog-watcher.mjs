@@ -33,12 +33,32 @@ export class BlogWatcher {
 	#history = [];
 	#writes = new Map();
 	#delivery = Promise.resolve();
+	#delivering = 0;
 
 	constructor(blogRoot, { delay = 120, watchImpl = watch, historyLimit = HISTORY_LIMIT } = {}) {
 		this.blogRoot = blogRoot;
 		this.delay = delay;
 		this.watchImpl = watchImpl;
 		this.historyLimit = historyLimit;
+	}
+
+	// Access private slots in the generation that owns their class brand.
+	handoff() {
+		// A path batch must reach its listeners before the old watch closes.
+		if (this.#pending.size || this.#delivering) {
+			throw Object.assign(new Error('Delivering disk changes'), { code: 'UPDATE_BUSY' });
+		}
+		return { listeners: this.#listeners, epoch: this.#epoch, sequence: this.#sequence, history: this.#history, writes: this.#writes };
+	}
+
+	adopt(previous) {
+		if (!previous) return;
+		const state = previous.handoff();
+		this.#listeners = state.listeners;
+		this.#epoch = state.epoch;
+		this.#sequence = state.sequence;
+		this.#history = state.history;
+		this.#writes = new Map(state.writes);
 	}
 
 	/** @param {(changes: import('../../disk-change.mjs').DiskChange[]) => void} listener */
@@ -149,6 +169,7 @@ export class BlogWatcher {
 		this.#history.push(changes.map(({ slug, paths }) => ({ slug, paths })));
 		if (this.#history.length > this.historyLimit) this.#history.shift();
 		const watcher = this.#watcher;
+		this.#delivering++;
 		this.#delivery = this.#delivery.then(async () => {
 			if (this.#watcher !== watcher) return;
 			const batch = await Promise.all(changes.map(async ({ slug, paths, writes }) => {
@@ -171,7 +192,7 @@ export class BlogWatcher {
 				return Object.keys(writers).length ? { slug, paths, writers } : { slug, paths };
 			}));
 			if (this.#watcher === watcher) for (const listener of this.#listeners) listener(batch);
-		}).catch((error) => console.warn('[retainnote] disk changes:', error));
+		}).catch((error) => console.warn('[retainnote] disk changes:', error)).finally(() => this.#delivering--);
 	}
 }
 

@@ -11,7 +11,7 @@ import { ruleExtensionRoutes } from '../routes/rule-extensions.mjs';
 
 export const capabilitiesModule = {
 	name: 'capabilities',
-	handoff: { version: 1, methods: {}, acquire: acquireCapabilities },
+	handoff: { version: 1, forward: ['agentSkills', 'capabilityAudit', 'capabilitySettings'], methods: {}, acquire: acquireCapabilities },
 	live: { controlTreeRoutes, ruleExtensionRoutes },
 	requires: ['settingsFile', 'privateRoot', 'desktopReview', 'warn'],
 	provides: ['capabilities', 'capabilityAudit', 'capabilitySettings', 'agentSkills', 'setApprovalHandler'],
@@ -22,26 +22,31 @@ export const capabilitiesModule = {
 	],
 };
 
-async function acquireCapabilities({ settingsFile, privateRoot, warn }, life) {
+async function acquireCapabilities({ settingsFile, privateRoot, warn }, life, previous) {
 	const capabilitySettings = new CapabilitySettings(settingsFile);
-	const disabledCapabilities = await capabilitySettings.disabled();
+	const channel = previous?.channel ?? {};
 	// What the AIs (and the 小程序, plugins, MCP) may use of the RetainNote, each use kept in the audit; whether the
 	// author lets one be used, asked of the AI (its conversation's 允许/拒绝 card), once it is made.
 	const capabilityAudit = new CapabilityAudit(resolve(dirname(settingsFile), '.retainnote-cache', 'capability-audit.jsonl'));
-	let approveCapability = () => false;
-	const capabilities = new CapabilityRegistry({
-		disabled: disabledCapabilities,
-		audit: (event) => capabilityAudit.record(event),
-		approve: (request) => approveCapability(request),
+	capabilityAudit.adopt(previous?.capabilityAudit);
+	const capabilities = previous?.capabilities ?? new CapabilityRegistry({
+		disabled: await capabilitySettings.disabled(),
+		audit: (event) => (channel.audit ?? capabilityAudit).record(event),
+		approve: (request) => channel.approve?.(request) ?? false,
 	});
 	const agentSkills = new AgentSkills(resolve(dirname(settingsFile), '.retainnote-skills.json'), capabilities);
-	await agentSkills.load().catch(() => warn('未能加载技能库'));
-	const ruleExtensions = new RuleExtensions(capabilities, resolve(privateRoot, '.retainnote-rule-extensions'));
-	const ready = Promise.withResolvers();
-	life.onStart(() => ruleExtensions.restore().finally(ready.resolve));
-	life.onClose(ready.resolve);
-	const setApprovalHandler = handler => { approveCapability = handler; };
-	return { capabilities, ruleExtensions, ready, capabilityAudit, capabilitySettings, agentSkills, setApprovalHandler };
+	if (previous) agentSkills.adopt(previous.agentSkills);
+	else await agentSkills.load().catch(() => warn('未能加载技能库'));
+	const ruleExtensions = new RuleExtensions(capabilities, resolve(privateRoot, '.retainnote-rule-extensions'), channel);
+	const ready = previous?.ready ?? Promise.withResolvers();
+	if (!previous) life.onStart(() => ruleExtensions.restore().finally(ready.resolve));
+	life.onShutdown(ready.resolve);
+	life.onActive(() => {
+		channel.current = ruleExtensions;
+		channel.audit = capabilityAudit;
+	});
+	const setApprovalHandler = previous?.setApprovalHandler ?? (handler => { channel.approve = handler; });
+	return { channel, capabilities, ruleExtensions, ready, capabilityAudit, capabilitySettings, agentSkills, setApprovalHandler };
 }
 
 function installCapabilities({ desktopReview }, life) {

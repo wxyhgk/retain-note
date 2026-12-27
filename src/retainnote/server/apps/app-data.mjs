@@ -59,6 +59,17 @@ export class AppData {
 		this.root = root;
 	}
 
+	// Access private slots in the generation that owns their class brand.
+	handoff() {
+		return { writes: this.#writes };
+	}
+
+	adopt(previous) {
+		if (!previous) return;
+		const state = previous.handoff();
+		this.#writes = state.writes;
+	}
+
 	async #path(id, name, create) {
 		if (typeof id !== 'string' || !/^[a-z0-9][a-z0-9-]{0,47}$/u.test(id)
 			|| typeof name !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/u.test(name)) {

@@ -39,6 +39,18 @@ export class AgentSkills {
 		this.file = file;
 		this.capabilities = capabilities;
 	}
+
+	// Access private slots in the generation that owns their class brand.
+	handoff() {
+		return { version: this.#version, revision: this.#revision };
+	}
+
+	adopt(previous) {
+		if (!previous) return;
+		const state = previous.handoff();
+		this.#version = state.version;
+		this.#revision = state.revision;
+	}
 	async load() {
 		const saved = library.safeParse(await readSettings(this.file, { strict: true }));
 		if (!saved.success) throw refuse(400, t('技能库格式有误，未加载'));

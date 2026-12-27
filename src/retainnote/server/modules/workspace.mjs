@@ -27,7 +27,7 @@ export const workspaceModule = {
 };
 
 function installWorkspace({ projectRoot, httpServer }, life) {
-	const { notes, blogRoot, settingsFile, privateRoot, testBlogRoot, testDriveRoot, testing } = life.resource('roots', () => {
+	const { notes, blogRoot, settingsFile, privateRoot, testBlogRoot, testDriveRoot, testing } = life.resource('roots', (_, previous) => {
 		// Browser tests point the RetainNote at a copy of their fixtures instead of blog/.
 		const testBlogRoot = ownEnv('BLOG_DIR') ? resolve(ownEnv('BLOG_DIR')) : null;
 		// The author's notes (blog/, apps/, chats/, templates/, settings…), the code being here (notes-root.mjs).
@@ -35,12 +35,12 @@ function installWorkspace({ projectRoot, httpServer }, life) {
 		const blogRoot = retainnoteBlogRoot(projectRoot);
 		// A fresh notes folder (a bundled app's first run) has no blog/ yet: make it, or the watcher and the
 		// repositories below fail on a folder that is not there.
-		mkdirSync(blogRoot, { recursive: true });
+		if (!previous) mkdirSync(blogRoot, { recursive: true });
 		// The author's own folder of files (资料库), chosen once and kept outside git; the browser tests bring their own.
 		const testDriveRoot = ownEnv('DRIVE_DIR') ? resolve(ownEnv('DRIVE_DIR')) : null;
 		const settingsFile = retainnoteSettingsFile(projectRoot);
 		const privateRoot = testBlogRoot ?? notes;
-		const testing = { blog: Boolean(testBlogRoot), drive: Boolean(testDriveRoot) };
+		const testing = previous?.testing ?? { blog: Boolean(testBlogRoot), drive: Boolean(testDriveRoot) };
 		return { notes, blogRoot, settingsFile, privateRoot, testBlogRoot, testDriveRoot, testing };
 	});
 	/** Where this server is, once it listens. */
