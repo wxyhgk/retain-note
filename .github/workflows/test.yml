@@ -1,5 +1,5 @@
-# The tests of a pull request, on GitHub's machines: the browser tests shared out over eighteen machines, the unit and
-# server tests, and one summary (the run's page). It fails for what is not in tests/known-failures.txt.
+# The tests of a pull request, on GitHub's machines: the browser tests shared out over five Macs, the unit and server tests
+# on Linux, and one summary (the run's page). It fails for what is not in tests/known-failures.txt.
 # By hand: Actions -> Tests -> Run workflow.
 name: Tests
 
@@ -19,70 +19,49 @@ env:
 
 jobs:
   browser:
-    name: Browser (${{ matrix.part }})
-    # Not ubuntu-latest: Playwright 1.59 has no browser for 26.04.
-    runs-on: ${{ matrix.part == 'mac' && 'macos-latest' || 'ubuntu-24.04' }}
-    timeout-minutes: 30
+    name: Browser (${{ matrix.shard }}/5)
+    runs-on: macos-latest
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        # Shared out by how long each file took before (tools/ci/plan.mjs); `source`: those that need the page's sources; `mac`: of what a Mac does its own way.
-        part: [1/16, 2/16, 3/16, 4/16, 5/16, 6/16, 7/16, 8/16, 9/16, 10/16, 11/16, 12/16, 13/16, 14/16, 15/16, 16/16, source, mac]
+        shard: [1, 2, 3, 4, 5]
     steps:
-      - name: The network interfaces (for now)
-        run: node -p "process.env.RUNNER_NAME + ' ' + Object.keys(require('os').networkInterfaces()).join(' ')"
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
       - uses: actions/cache@v4
         with:
-          path: |
-            ~/.cache/ms-playwright
-            ~/Library/Caches/ms-playwright
+          path: ~/Library/Caches/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       # By Node 22: under 26 this Playwright never ends unpacking it.
       - run: npx --yes node@22 node_modules/playwright/cli.js install --only-shell chromium
         timeout-minutes: 5
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: ''
-      - uses: actions/cache@v4
-        id: terminal
-        with:
-          path: tools/retainnote-terminal/target/release/retainnote-terminal
-          key: terminal-${{ matrix.part == 'mac' && 'macos-latest' || 'ubuntu-24.04' }}-${{ hashFiles('tools/retainnote-terminal/Cargo.*', 'tools/retainnote-terminal/src/**') }}
       - name: Build the terminal
-        if: steps.terminal.outputs.cache-hit != 'true'
         run: npm run terminal:build
-      - name: Chinese letters
-        if: matrix.part != 'mac'
-        run: sudo apt-get install -y --no-install-recommends fonts-wqy-zenhei || (sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-wqy-zenhei)
-      # The RetainNote as it is given to its users: a page opens in a fraction of the time it takes from its sources.
-      - name: Build the RetainNote
-        if: matrix.part != 'source'
-        run: |
-          node src/retainnote/client-build.mjs --out "$RUNNER_TEMP/client"
-          echo "RETAINNOTE_CLIENT=built" >> "$GITHUB_ENV"
-          echo "RETAINNOTE_CLIENT_DIR=$RUNNER_TEMP/client" >> "$GITHUB_ENV"
       - name: Browser tests
         shell: bash
         env:
           E2E_ISOLATED: '1'
           E2E_WORKERS: '2'
-          PLAYWRIGHT_JSON_OUTPUT_NAME: results/browser-${{ strategy.job-index }}.json
+          PLAYWRIGHT_JSON_OUTPUT_NAME: results/browser-${{ matrix.shard }}.json
         run: |
           mkdir -p results
-          files=remote-access.spec.ts # for now: this one on every machine
-          npx playwright test -c tests/e2e/playwright.config.ts $files --reporter=line,json --output=test-results || true
+          # WebKit's have a browser of their own, and are not run here.
+          files=$(ls tests/e2e/*.spec.ts | grep -vi webkit)
+          npx playwright test -c tests/e2e/playwright.config.ts $files --shard=${{ matrix.shard }}/5 --retries=1 --reporter=line,json --output=test-results || true
           test -s "$PLAYWRIGHT_JSON_OUTPUT_NAME" || test -s "tests/e2e/$PLAYWRIGHT_JSON_OUTPUT_NAME"
           [ -s "$PLAYWRIGHT_JSON_OUTPUT_NAME" ] || mv "tests/e2e/$PLAYWRIGHT_JSON_OUTPUT_NAME" results/
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: results-browser-${{ strategy.job-index }}
+          name: results-browser-${{ matrix.shard }}
           path: results
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: pictures-${{ strategy.job-index }}
+          name: pictures-${{ matrix.shard }}
           path: |
             test-results
             tests/e2e/test-results
