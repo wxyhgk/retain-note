@@ -19,9 +19,15 @@ const valid = link => link.expires > Date.now();
 // Local, trusted owner and untrusted guests deliberately have different listeners.
 // Neither a name, a page identifier nor an owner flag on the wire grants access.
 export class ShareHub {
-	rooms = new Map();
-	sockets = new WebSocketServer({ noServer: true, maxPayload: 4_100_000, perMessageDeflate: false });
-	constructor({ articles, history, root, client, site, folder, localOnly, watcher, config = publicConfig(localOnly ? {} : process.env) }) {
+	constructor({ articles, history, root, client, site, folder, localOnly, watcher, config = publicConfig(localOnly ? {} : process.env) }, previous, dispatch = () => this) {
+		this.dispatch = dispatch;
+		this.rooms = previous?.rooms ?? new Map();
+		this.sockets = previous?.sockets ?? new WebSocketServer({ noServer: true, maxPayload: 4_100_000, perMessageDeflate: false });
+		// Physical listeners, invitation state and the journal belong to the
+		// workspace. Never bind the same endpoint or open the journal twice.
+		if (previous) {
+			for (const key of ['listener', 'publicListener', 'loading', 'openJournal', 'prepared', 'timer']) this[key] = previous[key];
+		}
 		Object.assign(this, { articles, history, root, client, site, folder, localOnly, config });
 		this.unwatch = watcher?.subscribe(changes => {
 			for (const { slug } of changes) {
@@ -31,6 +37,15 @@ export class ShareHub {
 				}
 			}
 		});
+	}
+
+	activate() {
+		for (const room of this.rooms.values()) {
+			room.hub = this;
+			// SharedPage has only public state. Each socket holds the original
+			// room object, including its queue and peers.
+			Object.setPrototypeOf(room, SharedPage.prototype);
+		}
 	}
 
 	empty() {
@@ -122,9 +137,9 @@ export class ShareHub {
 		const pending = target ? 'openingPublic' : 'openingLan';
 		try {
 			await (this.prepared ??= this.prepare());
-			if (!this[slot]) this[slot] = await (this[pending] ??= listenForGuests(this, target));
+			if (!this[slot]) this[slot] = await (this[pending] ??= listenForGuests(this.dispatch(), target));
 			check(this[slot].target?.url === target?.url, t('此服务已有其他公网地址，请先撤销原地址的全部公网链接'));
-			this.timer ??= setInterval(() => this.expire(), 1000).unref();
+			this.timer ??= setInterval(() => this.dispatch().expire(), 1000).unref();
 		} catch (error) {
 			if (error instanceof RoomError) throw error;
 			if (target) throw new RoomError(t('公网共享启动失败，请检查监听端口 {port}、证书和访客资源', { port: target.port }));
@@ -303,7 +318,7 @@ export class ShareHub {
 						message = JSON.parse(raw.toString());
 						check(message && typeof message.type === 'string' && message.type.length <= 20);
 						if (!peer.room) {
-							await this.join(peer, message, owner);
+							await this.dispatch().join(peer, message, owner);
 							clearTimeout(timer);
 							return;
 						}

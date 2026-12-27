@@ -17,7 +17,7 @@ export const terminalModule = {
 };
 
 function installTerminal({ projectRoot }, life) {
-	const session = life.resource('session', () => ({ child: null, ready: null, acks: new Map() }),
+	const session = life.keep('session', () => ({ child: null, ready: null, acks: new Map() }),
 		shared => shared.child?.stdin.end());
 	const terminals = new TerminalHost(resolve(projectRoot, 'tools', 'retainnote-terminal'), { session });
 	return { terminals };

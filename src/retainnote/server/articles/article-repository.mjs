@@ -105,6 +105,22 @@ export class ArticleRepository {
 		this.renamed = renamed;
 	}
 
+	// Access private slots in the generation that owns their class brand.
+	handoff() {
+		return { writes: this.#writes, titles: this.#titles, retitling: this.#retitling, parents: this.#parents, parentsSeen: this.#parentsSeen, links: this.#links };
+	}
+
+	adopt(previous) {
+		if (!previous) return;
+		const state = previous.handoff();
+		this.#writes = state.writes;
+		this.#titles = state.titles;
+		this.#retitling = state.retitling;
+		this.#parents = state.parents;
+		this.#parentsSeen = state.parentsSeen;
+		this.#links = state.links;
+	}
+
 	/**
 	 * Runs `task` once the article's earlier writes are done. A write reads
 	 * the article, checks its revision and writes it back; two of them at once

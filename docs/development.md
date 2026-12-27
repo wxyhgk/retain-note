@@ -186,10 +186,12 @@ RetainNote 的前端通过 `/api/retainnote/*` 和后端说话，这些接口只
 
 全部 22 个后端模块均支持[在线交接服务实例](../tools/hot-update/README.md#实例交接)，参考 `modules/settings.mjs`、`modules/databases.mjs` 和 `core/handoff.test.mjs`。
 
-- 模块在 `handoff.methods` 中逐个列出对外服务方法，在 `fields` 中声明只读属性，独立函数列入 `functions`。宿主保留这些服务的入口，替换内部实例。其余导出必须保持原引用。
+- 模块在 `handoff.methods` 中逐个列出对外服务方法，在 `fields` 中声明只读属性，独立函数列入 `functions`。由资源工厂返回、需转发方法和属性的对象列入 `forward`。宿主保留这些服务的入口，替换内部实例。其余导出必须保持原引用。
 - `handoff.version` 是内存状态版本，独立于发布号。`snapshot(exports)` 返回可用 `structuredClone` 复制的数据。升级用目标版本的 `migrate(state, from, to)`，降级用当前版本的 `downgrade(state, from, to)`。不支持的转换应抛出异常。即使版本相同也要校验状态。不要把凭据写入日志或落盘。
-- 交接安装函数必须同步。通过 `life.state` 读取快照，通过 `life.resource(name, create, close)` 借用宿主持有的连接、订阅和共享队列。创建和释放只在最初装配和最终关闭时各运行一次，资源键必须一致。长期回调通过 `life.services` 调用当前实例，`life.onStart` 只在首次启动时运行。
-- 资源工厂接收宿主生命周期对象 `owner`，用 `owner.onClose` 注册最终清理。需要异步初始化时，参考 AI 和权限模块的 `handoff.acquire`。仅在首次安装时等待该函数，后续通过 `life.acquired` 复用结果。构建器单独计算资源工厂、首次启动逻辑和这些代码引用的包内依赖的指纹。改动这些实现时，等下次正常启动重新建立资源。
+- 安装函数必须同步。通过 `life.state` 读取快照。用 `life.keep(key, create, close)` 为整个宿主生命周期保留数据、订阅集合和独占句柄。长期回调通过 `life.services` 调用当前实例。模块的 `life.onStart` 仅在首次启动运行。
+- 用 `life.resource(key, (owner, previous) => value, close)` 声明可在线重建的资源。仅安装指纹变化时复用资源，资源指纹变化时重新调用工厂。资源键必须一致。首次安装时 `previous` 为空。通过旧实例的方法读取需要转交的数据，避免跨包访问私有字段。不要在准备阶段清空旧队列、关闭旧连接或启动第二个写入进程。
+- 异步准备放在 `handoff.acquire(inputs, owner, previous)`，结果通过 `life.acquired` 使用。准备在版本事务之外运行，候选被取代时会清理。需要阻止资源交接时用 `owner.track(promise)` 或抛出带 `UPDATE_BUSY` 的错误。参考 AI 进程管理器和磁盘事件分发。
+- `owner.onClose` 清理每一版独占的对象，候选失败和旧版退出都要执行。独占句柄由新实例接管时，用 `owner.onShutdown` 登记仅在最终关服时执行的清理。用 `owner.onActive` 接入已提交的新版本，用 `owner.onStart` 在 HTTP 就绪后启动该版后台工作。这两个回调在提交后运行，异常会记录到日志。必须成功的校验放在提交前。
 - `life.onRequest`、`life.use`、`life.onRoutes` 和 `life.onUpgrade` 注册到候选版本中。数量和路由签名须与原版本兼容。交接模块的 `life.onReplace` 在首次安装和每次切换时各调用一次。不要在准备阶段另行注册同一批能力或监听器。
 - 业务方法返回的 Promise 自动计入忙碌状态。后台工作可在初次装配时交给 `life.track`，也可以在快照阶段抛出带 `UPDATE_BUSY` 的错误以等待重试。`life.onClose` 只释放这一版独占的对象，候选失败、旧版退休或最终关闭时调用。准备阶段不可改写共享资源、执行磁盘迁移或对外发布副作用。
 

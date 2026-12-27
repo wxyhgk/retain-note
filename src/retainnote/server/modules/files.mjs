@@ -31,7 +31,7 @@ export const filesModule = {
 
 function installFiles({ blogRoot, articles, privateRoot }, life) {
 	const files = new FileRepository(blogRoot);
-	const codeFiles = new CodeFilePreviews(files, { kept: life.resource('previews', () => new Map()) });
+	const codeFiles = new CodeFilePreviews(files, { kept: life.keep('previews', () => new Map()) });
 	// Removed files wait here, outside blog/ and ignored by git, until someone empties it.
 	const manager = new ArticleFileManager(blogRoot, {
 		trashRoot: resolve(privateRoot, TRASH_FOLDER),

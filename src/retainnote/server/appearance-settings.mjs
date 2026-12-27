@@ -17,9 +17,10 @@ function appearanceOf(settings) {
 }
 
 export class AppearanceSettings {
-	#listeners = new Set();
+	#listeners;
 
-	constructor(settingsFile) {
+	constructor(settingsFile, listeners = new Set()) {
+		this.#listeners = listeners;
 		this.settingsFile = settingsFile;
 	}
 

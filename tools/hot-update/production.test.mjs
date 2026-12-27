@@ -149,8 +149,19 @@ test('signed production update preserves editor and draft, rejects broken render
 	]) {
 		await edit('modules/' + name + '.mjs', 'version: 1,', 'version: 2, migrate: state => state, downgrade: state => state,');
 	}
+	// Force fresh resource generations, including both async acquisitions.
+	for (const name of [
+		'workspace', 'settings', 'articles', 'tasks', 'search', 'browser', 'updates', 'mods', 'plugins',
+		'apps', 'collaboration', 'sharing', 'databases',
+	]) {
+		await edit('modules/' + name + '.mjs', 'life.resource(', 'life.resource(/* next generation */ ');
+	}
+	for (const name of ['ai', 'capabilities']) {
+		await edit('modules/' + name + '.mjs', '}, life, previous) {', '}, life, previous) { if (!previous) throw Error("lost running host");');
+	}
+	await edit('loop-delay.mjs', 'since: new Date(since).toISOString(),', 'since: new Date(since).toISOString(), replacement: "new-sampler",');
 	await edit('routes/events.mjs', 'write(data, name, id)', "write(name === 'devices' ? { ...data, switched: true } : data, name, id)");
-	await edit('loop-request.live.mjs', 'const done = loop.track', "response.setHeader('x-test-monitor', 'live'); const done = loop.track");
+	await edit('loop-request.live.mjs', 'const done = loop.track', "response.setHeader('x-test-monitor', loop.describe().replacement || 'old'); const done = loop.track");
 	await edit('apps/serve.live.mjs', 'const appFileMatch =', "response.setHeader('x-test-app', 'live'); const appFileMatch =");
 	await edit('routes/search.mjs', 'results: await articles.search', 'updated: true, results: await articles.search');
 	await edit('collab/upgrade.live.mjs', "path !== COLLAB_PATH", "path !== COLLAB_PATH + '-next'");
@@ -232,7 +243,7 @@ test('signed production update preserves editor and draft, rejects broken render
 	assert.equal(paired.status(), 200);
 	const search = () => page.request.get(url + 'api/retainnote/search?q=fixture');
 	const changed = await search();
-	assert.equal(changed.headers()['x-test-monitor'], 'live');
+	assert.equal(changed.headers()['x-test-monitor'], 'new-sampler');
 	assert.equal(changed.headers()['x-test-app'], 'live');
 	assert.equal((await changed.json()).updated, true);
 	await stage('restore', ...backendIds);

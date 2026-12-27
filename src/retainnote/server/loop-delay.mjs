@@ -45,17 +45,15 @@ export { addressLabel, trackRequest } from './loop-request.live.mjs';
  *   profile?: ReturnType<typeof import('./loop-profile.mjs').cpuSampler> | null,
  * }} options `profile`: the stalls put down to the functions they were spent in too (`where`), written once a minute.
  */
-export function watchLoop({ name, file = null, context = () => ({}), stallAt = 100, window = WINDOW, now = Date.now, profile = null }) {
-	const since = now();
+export function watchLoop({ name, file = null, context = () => ({}), stallAt = 100, window = WINDOW, now = Date.now, profile = null }, previous = null) {
+	const history = previous?.handoff() ?? { since: now(), going: new Map(), windows: [], stalls: [], next: 0 };
+	const { since, going, windows, stalls } = history;
 	const histogram = monitorEventLoopDelay({ resolution: RESOLUTION });
 	histogram.enable();
 	let utilization = performance.eventLoopUtilization();
 	/** What is going on now (`track`), and what ended since the last tick: what a stall is put down to. */
-	const going = new Map();
 	let ended = [];
 	let gc = [];
-	const windows = [];
-	const stalls = [];
 	let windowStalls = 0;
 	/** Stalls waiting to be put down to their functions (`profile`), with when each was (performance.now()). */
 	let pending = [];
@@ -162,11 +160,11 @@ export function watchLoop({ name, file = null, context = () => ({}), stallAt = 1
 	const minutes = setInterval(closeWindow, window);
 	minutes.unref();
 
-	let next = 0;
 	return {
+		handoff: () => history,
 		/** `label` going on (a request, a job): what a stall in it is put down to. Call what is given back once it ends. */
 		track(label) {
-			const id = (next += 1);
+			const id = ++history.next;
 			going.set(id, { label, started: performance.timeOrigin + performance.now() });
 			return () => {
 				if (going.delete(id)) ended.push(label);

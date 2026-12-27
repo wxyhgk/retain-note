@@ -5,6 +5,7 @@ import { copyFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { runProgram } from '@blog/process/tasks.mjs';
 import { tasksModule } from '../modules/tasks.mjs';
 import { articlesModule } from '../modules/articles.mjs';
 import { databasesModule } from '../modules/databases.mjs';
@@ -22,7 +23,11 @@ async function fixture(t, mod) {
 	const context = { projectRoot: root, privateRoot: root, blogRoot: join(root, 'blog'), settingsFile: join(root, 'settings.json'), warn: assert.fail };
 	const module = { ...mod, routes: [] };
 	backend = await loadModules([module], context);
-	return { root, services: backend.services, replace: () => backend.prepareReplacement(module, true).commit() };
+	return {
+		root, services: backend.services,
+		replace: () => backend.prepareReplacement(module, true).commit(),
+		rebuild: async () => backend.prepareReplacement(module, true, await backend.prepareResources(module)).commit(),
+	};
 }
 
 test('old subscriptions follow new device and draft services and still unsubscribe', async t => {
@@ -93,7 +98,7 @@ test('database handoff waits for conversion, reuses its result and keeps one sub
 });
 
 test('a running task retains its signal, output and original subscriber through two replacements', async t => {
-	const { services: { tasks }, replace } = await fixture(t, tasksModule);
+	const { services: { tasks }, rebuild } = await fixture(t, tasksModule);
 	const started = Promise.withResolvers(), done = Promise.withResolvers();
 	const states = [];
 	const unsubscribe = tasks.subscribe(event => {
@@ -111,15 +116,32 @@ test('a running task retains its signal, output and original subscriber through 
 		return 42;
 	});
 	await started.promise;
-	replace();
+	await rebuild();
 	assert.equal(tasks.get(task.id).state, 'running');
 	gate.resolve();
 	await done.promise;
-	replace();
+	await rebuild();
 	assert.equal(tasks.get(task.id).log, 'startend');
 	assert.equal(tasks.get(task.id).result, 42);
 	assert.deepEqual(states, ['running', 'done']);
 	unsubscribe();
+});
+
+test('a replacement queue can still cancel a process started by its predecessor', { timeout: 15000 }, async t => {
+	const { root, services: { tasks }, rebuild } = await fixture(t, tasksModule);
+	const started = Promise.withResolvers(), ended = Promise.withResolvers();
+	const unsubscribe = tasks.subscribe(event => {
+		if (event.type === 'log') started.resolve();
+		if (event.type === 'task' && event.task.state !== 'running') ended.resolve(event.task.state);
+	});
+	t.after(unsubscribe);
+	const task = tasks.start({ kind: 'test', title: 'cancel after handoff' }, ({ log, signal }) =>
+		runProgram([process.execPath, '-e', 'console.log("ready"); setInterval(() => {}, 1000)'], { cwd: root, log, signal }));
+	await started.promise;
+	await rebuild();
+	assert.equal(tasks.cancel(task.id), true);
+	assert.equal(await ended.promise, 'cancelled');
+	assert.equal(tasks.cancel(task.id), false);
 });
 
 test('the current page, selection, remote flag and timestamp survive an article instance change', async t => {
@@ -201,7 +223,7 @@ test('staged hooks are invisible until commit and failed private routes leave no
 		'stop old', 'upgrade next', 'request next', 'use next', 'stop next']);
 });
 
-test('all installers can hand off twice with in-process AI and a single set of dev watchers', async t => {
+test('all resources can be replaced twice with in-process AI and a single set of dev watchers', { timeout: 15000 }, async t => {
 	const root = await mkdtemp(join(tmpdir(), 'rn-all-handoff-'));
 	const env = {
 		RETAINNOTE_BLOG_DIR: join(root, 'blog'), RETAINNOTE_NOTES_DIR: root, RETAINNOTE_DRIVE_DIR: join(root, 'drive'),
@@ -227,12 +249,22 @@ test('all installers can hand off twice with in-process AI and a single set of d
 	assert.equal(typeof services.answering, 'function');
 	assert.equal(backendModules.length, 22);
 	const before = { ...services };
+	const firstCursor = services.watcher.cursor;
+	const watcherEvents = [];
+	const done = Promise.withResolvers();
+	const unwatch = services.watcher.subscribe(changes => {
+		if (changes.some(change => change.slug === 'hot-resource')) {
+			watcherEvents.push(changes);
+			done.resolve();
+		}
+	});
 	for (let pass = 0; pass < 2; pass++) {
 		for (const mod of backendModules) {
 			assert.ok(mod.handoff, mod.name);
 			for (let retry = 0; ; retry++) {
 				try {
-					backend.prepareReplacement(mod, true).commit();
+					const candidate = await backend.prepareResources(mod);
+					backend.prepareReplacement(mod, true, candidate).commit();
 					break;
 				} catch (error) {
 					if (error.code !== 'UPDATE_BUSY' || retry >= 100) throw error;
@@ -246,6 +278,12 @@ test('all installers can hand off twice with in-process AI and a single set of d
 		assert.equal(watcher.listenerCount('change'), 1);
 		assert.equal(watcher.listenerCount('unlink'), 2);
 	}
+	assert.ok(Array.isArray(services.watcher.changesSince(firstCursor)), 'original cursor still valid');
+	await mkdir(join(env.RETAINNOTE_BLOG_DIR, 'hot-resource'));
+	await done.promise;
+	assert.equal(watcherEvents.length, 1);
+	assert.ok(services.watcher.changesSince(firstCursor).some(change => change.slug === 'hot-resource'));
+	unwatch();
 	await backend.close();
 	assert.equal(httpServer.listenerCount('upgrade'), 0);
 	assert.deepEqual(watcher.eventNames(), []);

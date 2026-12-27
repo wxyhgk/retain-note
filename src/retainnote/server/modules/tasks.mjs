@@ -20,9 +20,13 @@ export const tasksModule = {
 };
 
 function installTasks({ privateRoot, warn }, life) {
-	const tasks = life.resource('queue', () => new Tasks({ stateFile: resolve(privateRoot, '.retainnote-cache', 'tasks.json'), warn }), tasks => {
-		for (const task of tasks.list()) if (task.state === 'running') tasks.cancel(task.id);
-		return tasks.flush();
+	const tasks = life.resource('queue', (owner, previous) => {
+		const queue = new Tasks({ stateFile: resolve(privateRoot, '.retainnote-cache', 'tasks.json'), warn, previous });
+		owner.onShutdown(() => {
+			for (const task of queue.list()) if (task.state === 'running') queue.cancel(task.id);
+			return queue.flush();
+		});
+		return queue;
 	});
 	return { tasks };
 }

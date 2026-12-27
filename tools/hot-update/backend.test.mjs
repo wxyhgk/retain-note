@@ -335,3 +335,63 @@ test('a changed retained resource waits for a clean boot without retiring the ru
 	assert.deepEqual(await store.pending(), {});
 	assert.deepEqual(await get(), ['changed', 'changed']);
 });
+
+test('signed resource upgrades retire only committed generations and preserve the original handle on failure', async t => {
+	const { context, stage, store, calls, warnings } = await fixture(t);
+	function definition(label) {
+		return {
+			name: 'repositories', requires: ['record'], provides: ['service'],
+			handoff: {
+				version: 1, methods: {}, forward: ['service'],
+				async acquire({ record }, owner, previous) {
+					record('prepare ' + label);
+					owner.onClose(() => record('release ' + label));
+					if (label === 'acquire') throw new Error('acquisition failed');
+					return previous ?? new Map();
+				},
+			},
+			install({ record }, life) {
+				const service = life.resource('worker', (owner, previous) => {
+					const handle = previous?.handle ?? {};
+					owner.onClose(() => record('dispose ' + label));
+					owner.onShutdown(() => record('shutdown ' + label));
+					owner.onActive(() => record('activate ' + label));
+					return { handle, read: () => [label, handle, life.acquired.get('key')], set: value => life.acquired.set('key', value) };
+				});
+				if (label === 'install') throw new Error('factory failed');
+				life.onReplace(() => { if (label === 'register') throw new Error('registration failed'); });
+				return { service };
+			},
+		};
+	}
+	const backend = await installPackages([{ ...definition('base'), setupHash: hash, resourceHash: 'initial' }], context, store);
+	t.after(() => backend.close());
+	const { read, set } = backend.services.service;
+	const handle = read()[1];
+	set(42);
+	for (const [i, label] of ['acquire', 'install', 'register', 'new'].entries()) {
+		await stage(i + 1, JSON.stringify({
+			id, format: 1, setup: hash,
+			source: `export const resourceHash = "${label}"; export const repositoriesModule = (${definition})("${label}");`,
+		}));
+		await backend.packages.update(id, i + 1);
+		assert.deepEqual(await store.pending(), {});
+		assert.equal((await store.active())[id] ?? 0, i === 3 ? 4 : 0);
+		assert.deepEqual(read(), [i === 3 ? 'new' : 'base', handle, 42]);
+		assert.equal(read()[1], handle);
+	}
+	assert.match(warnings.join(' '), /acquisition failed.*factory failed.*registration failed/);
+	set(43);
+	await stage(5, builtIn);
+	await backend.packages.update(id, 5);
+	assert.deepEqual(read(), ['base', handle, 43]);
+	assert.equal(read()[1], handle);
+	assert.deepEqual(await store.active(), { [id]: 5 });
+	await backend.close();
+	assert.deepEqual(calls.filter(item => item.startsWith('activate')), ['activate base', 'activate new', 'activate base']);
+	assert.deepEqual(calls.filter(item => item.startsWith('shutdown')), ['shutdown base']);
+	assert.deepEqual(calls.filter(item => item.startsWith('dispose')),
+		['dispose install', 'dispose register', 'dispose base', 'dispose new', 'dispose base']);
+	assert.deepEqual(calls.filter(item => item.startsWith('release')),
+		['release acquire', 'release install', 'release register', 'release base', 'release new', 'release base']);
+});

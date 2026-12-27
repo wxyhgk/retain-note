@@ -22,8 +22,8 @@ function installPlugins({
 	projectRoot, blogRoot, privateRoot, settingsFile, testBlogRoot, logger, pluginSettings,
 	articleFolder, articleTitle, jobProgram, capabilities, notify, devServer, warn,
 }, life) {
-	const { plugins } = life.resource('kernel', owner => {
-		const plugins = pluginSettings.disabled().then((disabled) => serverKernel(projectRoot, {
+	const { plugins } = life.resource('kernel', (owner, previous) => {
+		const services = {
 			projectRoot,
 			jobProgram,
 			blogRoot,
@@ -35,9 +35,15 @@ function installPlugins({
 			// What a plugin tells the author of itself (a calculation over: plugins/job), as the RetainNote's other notices.
 			notify,
 			articleTitle,
-		}, { warn, disabled, capabilities }));
-		owner.onClose(() => plugins.then(kernel => kernel.dispose()));
-		return { plugins };
+		};
+		// The host kernel already owns the loaded plugin fibers. Replace its
+		// service bindings without registering the same capabilities twice.
+		const server = previous?.server ?? services;
+		const plugins = previous?.plugins ?? pluginSettings.disabled().then(disabled =>
+			serverKernel(projectRoot, server, { warn, disabled, capabilities }));
+		owner.onActive(() => Object.assign(server, services));
+		owner.onShutdown(() => plugins.then(kernel => kernel.dispose()));
+		return { server, plugins };
 	});
 	// A plugin's file made or removed: what Vite kept of it is forgotten, so that one written again where one was is read anew.
 	const pluginsFolder = resolve(projectRoot, 'plugins') + sep;

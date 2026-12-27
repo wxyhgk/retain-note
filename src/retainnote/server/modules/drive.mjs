@@ -27,7 +27,7 @@ function installDrive({ projectRoot, notesRoot: notes, blogRoot, settingsFile, t
 		forbidden: [projectRoot, notes, blogRoot],
 	});
 	// The drive's words, for search and for an AI to read: `.retainnote-text/` in the drive.
-	const index = life.resource('textIndex', () => ({ refreshing: null, finished: new Map(), cache: new Map() }));
+	const index = life.keep('textIndex', () => ({ refreshing: null, finished: new Map(), cache: new Map() }));
 	const driveText = new DriveText(drive, { index });
 	return { drive, driveText };
 }
