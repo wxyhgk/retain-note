@@ -47,9 +47,10 @@ export function putBack(stuck: boolean, { left, own }: Scrolled): boolean {
  * `scroller` (the list's scroller; `content`, what grows in it; `over`, what is over its rows) kept at its end while it is read there; `atEnd`, whether
  * it begins so (opened at its end, not where it was read); `settle`, whether its rows are many when it is made (a
  * conversation of before opened, not a new one begun: only then does the list move itself as they are drawn). `toEnd` puts it there (react-virtuoso's scrollToIndex: the
- * rows there drawn). Returns what stops it, and what says the reader is taken elsewhere (`leave`).
+ * rows there drawn). Returns what stops it, what says the reader is taken elsewhere (`leave`), and what takes them to its
+ * end and keeps them there (`toEndAgain`).
  */
-export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd, settle, lastIndex, over = null, follow }: { atEnd: boolean; settle: boolean; lastIndex: () => number; over?: HTMLElement | null; follow?: () => boolean }, toEnd: () => void, near: number): { stop(): void; leave(): void } {
+export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd, settle, lastIndex, over = null, follow }: { atEnd: boolean; settle: boolean; lastIndex: () => number; over?: HTMLElement | null; follow?: () => boolean }, toEnd: () => void, near: number): { stop(): void; leave(): void; toEndAgain(): void } {
 	let stuck = atEnd;
 	// A reader at the actual bottom stays there across late layout changes.
 	// Merely being near it is enough to follow a stream, not to move an idle reader.
@@ -217,6 +218,15 @@ export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd,
 		downward = false;
 		anchor = null;
 	};
+	const toEndAgain = () => {
+		stuck = true;
+		pinned = true;
+		downward = false;
+		anchor = null;
+		// The rows on the way are only guessed at till drawn: put right for a while (REACHED_END_FOR), a turn going on or not.
+		endTouchedAt = performance.now();
+		later();
+	};
 	scroller.addEventListener(LEAVE_END, leave);
 	// Read the user's position before Virtuoso's non-capturing handler redraws the list.
 	scroller.addEventListener('scroll', scrolled, { capture: true, passive: true });
@@ -251,5 +261,6 @@ export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd,
 			above.disconnect();
 		},
 		leave,
+		toEndAgain,
 	};
 }
