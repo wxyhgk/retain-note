@@ -57,11 +57,12 @@ test('the left column customized on one device: the other follows (pinned, order
 	const ipad = await device(browser);
 	for (const page of [mac, ipad]) {
 		await page.goto('/retainnote');
-		await expect(page.locator('#open-sidebar-custom')).toBeVisible({ timeout: 20_000 });
+		await expect(page.locator('#open-apps-menu')).toBeVisible({ timeout: 20_000 });
 	}
 	const order = (page: Page) => page.locator('#sidebar-pinned > button').evaluateAll((rows) => rows.map((row) => row.id));
 	const pin = (page: Page, name: string) => page.locator('#sidebar-custom').getByRole('switch', { name: `固定在侧栏：${name}` }).click();
 
+	await mac.locator('#open-apps-menu').click();
 	await mac.locator('#open-sidebar-custom').click();
 	await pin(mac, '全部页面');
 	await pin(mac, '资料库');
@@ -72,11 +73,12 @@ test('the left column customized on one device: the other follows (pinned, order
 	await mac.keyboard.press('Escape');
 
 	// 恢复默认 on the iPad: nothing pinned on the Mac either, after a reload too.
+	await ipad.locator('#open-apps-menu').click();
 	await ipad.locator('#open-sidebar-custom').click();
 	await ipad.locator('#sidebar-custom-reset').click();
 	await expect.poll(() => order(mac)).toEqual([]);
 	await mac.reload();
-	await expect(mac.locator('#open-sidebar-custom')).toBeVisible({ timeout: 20_000 });
+	await expect(mac.locator('#open-apps-menu')).toBeVisible({ timeout: 20_000 });
 	await expect.poll(() => order(mac)).toEqual([]);
 });
 

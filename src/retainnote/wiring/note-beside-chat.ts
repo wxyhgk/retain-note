@@ -2,8 +2,10 @@
 import { t } from '@blog/i18n/index.mjs';
 import { fileView, type FileDock } from '../ai/panel/file-view-state';
 import { forget, keep, kept } from '../common/kept';
+import { shell as shellState } from '../shell/shell-state';
+import type { ToolsStartProps } from './ToolsStart';
 import { mountToolBar } from './WorkbenchTools';
-import { closeTool, emptyTools, MIN_CHAT, MIN_TOOLS, openTool, readTools, saveTools, toolWidth, type Tools } from './workbench-tools-state';
+import { closeTool, emptyTools, MIN_CHAT, MIN_TOOLS, openTool, readTools, saveTools, toggleTools, toolWidth, type Tools } from './workbench-tools-state';
 
 export type NoteBesideParts = {
 	shell: HTMLElement;
@@ -12,17 +14,26 @@ export type NoteBesideParts = {
 	title(slug: string): string;
 	showPage(): void;
 	lendTerminal(lent: boolean): void;
+	/** The conversation shown (its changed files, its folder). */
+	store: ToolsStartProps['store'];
+	showSidePanel(): void;
 };
+
+const START = { kind: 'start' } as const;
 
 const key = (id: string) => `retainnote.workbench-tools.${id}`;
 
-export function createNoteBeside({ shell, open, showPage, pickNote, title, lendTerminal }: NoteBesideParts) {
+export function createNoteBeside({ shell, open, showPage, pickNote, title, lendTerminal, store, showSidePanel }: NoteBesideParts) {
 	const main = shell.querySelector<HTMLElement>('.workspace-main')!;
 	const columns = shell.querySelector<HTMLElement>('.article-columns')!;
 	const bar = document.createElement('div');
 	bar.className = 'note-beside-bar';
 	const preview = document.createElement('div');
 	preview.className = 'workbench-file';
+	const start = document.createElement('div');
+	start.className = 'workbench-start';
+	// In the file view's own host: a file's row in it is heard as one in the conversation is.
+	preview.append(start);
 	const edge = document.createElement('div');
 	edge.className = 'note-beside-edge';
 	edge.tabIndex = 0;
@@ -48,7 +59,7 @@ export function createNoteBeside({ shell, open, showPage, pickNote, title, lendT
 	let narrow = false;
 	let pending: Promise<boolean> | null = null;
 	const recent = new Map<string, Tools>();
-	const active = () => enabled && !state.folded ? state.tabs[state.selected] : undefined;
+	const active = () => !enabled || state.folded ? undefined : state.start ? START : state.tabs[state.selected];
 
 	function remember() {
 		if (!chat) return;
@@ -75,7 +86,7 @@ export function createNoteBeside({ shell, open, showPage, pickNote, title, lendT
 		close: () => { if (active()?.kind === 'file') remove(state.selected); },
 	};
 
-	const render = mountToolBar(bar, shell.querySelector<HTMLElement>('#workbench-tools-actions')!, {
+	const render = mountToolBar(bar, start, store, {
 		title,
 		async pick() {
 			const before = chat;
@@ -85,10 +96,14 @@ export function createNoteBeside({ shell, open, showPage, pickNote, title, lendT
 		terminal: showTerminal,
 		select: index => {
 			if (state.tabs[index]?.kind === 'terminal') showTerminal();
-			else if (index !== state.selected) void change({ ...state, selected: index });
+			else if (index !== state.selected || state.start) void change({ ...state, selected: index, start: false });
 		},
 		close: remove,
-		fold: () => void change({ ...state, folded: !state.folded }),
+		start: showStart,
+		sidePanel() {
+			toggle();
+			showSidePanel();
+		},
 		maximize() {
 			state = { ...state, maximized: !state.maximized };
 			place();
@@ -100,6 +115,8 @@ export function createNoteBeside({ shell, open, showPage, pickNote, title, lendT
 
 	function draw() {
 		render(state, narrow);
+		const toolsOpen = Boolean(active());
+		if (shellState.get().toolsOpen !== toolsOpen) shellState.set({ toolsOpen });
 	}
 
 	function place() {
@@ -186,6 +203,21 @@ export function createNoteBeside({ shell, open, showPage, pickNote, title, lendT
 		terminal.querySelector<HTMLElement>('.xterm-helper-textarea')?.focus();
 	}
 
+	function focusStart() {
+		requestAnimationFrame(() => start.querySelector<HTMLElement>('button:enabled')?.focus({ preventScroll: true }));
+	}
+
+	function showStart() {
+		void change({ ...state, start: true, folded: false });
+		focusStart();
+	}
+
+	/** Its button at the window's corner (TopBar.tsx), and the one in its own bar. */
+	function toggle() {
+		void change(toggleTools(state));
+		if (state.start) focusStart();
+	}
+
 	function remove(index: number) {
 		void change(closeTool(state, index));
 	}
@@ -229,8 +261,8 @@ export function createNoteBeside({ shell, open, showPage, pickNote, title, lendT
 		if (!opened) {
 			// Revert to the previous tab. Never try opening every remaining note after a failed save.
 			const left = closeTool(state, state.selected);
-			const selected = before ? left.tabs.indexOf(before) : -1;
-			void change(selected >= 0 ? { ...left, selected } : { ...left, folded: left.tabs.length > 0 });
+			const selected = before && before.kind !== 'start' ? left.tabs.indexOf(before) : -1;
+			void change(before?.kind === 'start' ? { ...left, start: true } : selected >= 0 ? { ...left, selected } : { ...left, folded: left.tabs.length > 0 });
 			return false;
 		}
 		draw();
@@ -251,9 +283,11 @@ export function createNoteBeside({ shell, open, showPage, pickNote, title, lendT
 		let tools = chat ? recent.get(chat) ?? readTools(kept(key(chat), null), chat, oldWidth) : emptyTools(oldWidth);
 		// An address with ?note= can arrive before its conversation has loaded (main.ts).
 		if (on && starting?.kind === 'note') tools = openTool(tools, starting);
+		// Opened in a conversation not begun: still open once what is said first gives it its name.
+		else if (on && starting?.kind === 'start') tools = { ...tools, start: true, folded: false };
 		else if (on && first && (first.askedIn ?? first.conversation) === chat) tools = openTool(tools, { kind: 'file', stack: existing, place: {} });
 		void change(tools);
 	}
 
-	return { show, expand, showing, follow, draw, showTerminal };
+	return { show, expand, showing, follow, draw, showTerminal, toggle };
 }

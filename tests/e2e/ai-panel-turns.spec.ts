@@ -33,7 +33,7 @@ async function tell(page: Page, text: string): Promise<void> {
 
 test.beforeEach(() => resetFixture());
 
-test('a turn: its clock while it goes; done, its capsule (执行过程 · how many steps · how long, codeg’s) over its steps, folded as it ends (its answer left), opened from the capsule; its answer’s details and what it used; kept after a reload', async ({ page }) => {
+test('a turn: its clock while it goes; done, its capsule (what it did · how long) over its steps, folded as it ends (its answer left), opened from the capsule; its answer’s details and what it used; kept after a reload', async ({ page }) => {
 	await openAi(page);
 	await tell(page, '干点活 久一点');
 	// Going on: 进行中 on its capsule and how long so far beside it, ticking (not a second clock at the conversation's end,
@@ -51,8 +51,8 @@ test('a turn: its clock while it goes; done, its capsule (执行过程 · how ma
 	// call: not left open till something more is said, as codeg's is); opened from the capsule.
 	await expect(clock).toHaveText('');
 	const label = reply.locator('.activity-capsule-label');
-	await expect(label).toHaveText('执行过程');
-	await expect(reply.locator('.activity-capsule-summary')).toHaveText('2 步');
+	await expect(label).toHaveText('查看了 2 个文件');
+	await expect(reply.locator('.activity-capsule-summary')).toHaveCount(0);
 	// The fake waits 3.2 s, but streaming and scheduling can take this turn into another second.
 	const id = await page.evaluate(() => localStorage.getItem('retainnote.ai.conversation'));
 	const record = join(`${process.env.RETAINNOTE_BLOG_DIR}-chats`, id ?? '', 'ai', 'conversation.json');
@@ -101,7 +101,7 @@ test('a turn: its clock while it goes; done, its capsule (执行过程 · how ma
 	await expect(pane(page).locator('.activity-capsule')).toHaveCount(1);
 	await expect(pane(page).locator('.ai-answer', { hasText: '用了不少' }).locator('.ai-answer-meta')).toHaveText(/^Claude · Small · \d+秒 · \d+(\.\d)? tok\/s$/u);
 	// The whole capsule opens it (not only its words).
-	await reply.locator('.activity-capsule-summary').click();
+	await reply.locator('.activity-capsule-time').click();
 	await expect(label).toHaveAttribute('aria-expanded', 'true');
 	await expect(reply.locator('.activity-timeline')).toHaveCount(1);
 	await label.click();
@@ -119,7 +119,7 @@ test('a turn: its clock while it goes; done, its capsule (执行过程 · how ma
 	// Kept: after a reload, as it was (not the latest: folded).
 	await page.reload();
 	await page.locator('#side-tab-ai').click();
-	await expect(pane(page).locator('.activity-capsule-summary')).toHaveText('2 步');
+	await expect(pane(page).locator('.activity-capsule-label')).toHaveText('查看了 2 个文件');
 	await expect(pane(page).locator('.activity-capsule-time')).toHaveText(` · ${seconds} 秒`);
 	await expect(pane(page).locator('.activity-capsule-label')).toHaveAttribute('aria-expanded', 'false');
 	await expect(pane(page).locator('.ai-switched')).toHaveText('换成了 Claude · Large');
@@ -135,7 +135,7 @@ test('a turn stopped on a step: folded as it stops (the author’s call: not lef
 	await expect(pane(page).locator('.ai-stop')).toContainText('已停止');
 	const reply = pane(page).locator('.activity-reply');
 	// (The fake AI says its command failed as it is stopped.)
-	await expect(reply.locator('.activity-capsule-summary')).toHaveText('1 步 · 1 次失败');
+	await expect(reply.locator('.activity-capsule-summary')).toHaveText('1 次失败');
 	const capsule = reply.locator('button.activity-capsule-label');
 	await expect(capsule).toHaveAttribute('aria-expanded', 'false');
 	const step = reply.locator('.activity-timeline > .activity-item[data-tool]');

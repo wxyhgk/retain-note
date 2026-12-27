@@ -49,15 +49,26 @@ const cookieOf = (header) => /(?:^|;\s*)retainnote_device=([A-Za-z0-9_-]{20,})/u
  */
 const LAN_INTERFACE = /^(?:(?:en|eth|bridge|wlan)\d|(?:en|wl)(?:[ods]\d|(?:P\d+)?p\d+s\d|x[\da-f]{12}$))/u;
 
+/**
+ * Whether an interface of Windows' is a Wi-Fi's or a wire's. Named there in the system's language, and as the author likes:
+ * so any is, but what is known to be made by a program. By name: VMware's, VirtualBox's. By MAC: Hyper-V's switches
+ * (WSL's, Docker's: 00:15:5d; one put on the real card has that card's MAC and its address), VirtualBox's (0a:00:27),
+ * OpenVPN's TAP (00:ff), WireGuard's (none). Hyper-V's by its name too: a Windows in a virtual machine has such a MAC on its own wire.
+ */
+const windowsLan = (name, mac = '') =>
+	!(/^vEthernet\b/iu.test(name) && /^00:15:5d/iu.test(mac)) && !/VMware Network Adapter|VirtualBox Host-Only/iu.test(name) && !/^(?:0a:00:27|00:ff|00:00:00:00:00:00$)/iu.test(mac);
+
 /** This machine's addresses another device may reach it by: the Wi-Fi's (and the wire's), Tailscale's (100.64.0.0/10). */
-export function reachableAddresses(interfaces = networkInterfaces()) {
+export function reachableAddresses(interfaces = networkInterfaces(), platform = process.platform) {
 	const found = [];
 	for (const [name, entries] of Object.entries(interfaces)) {
 		for (const entry of entries ?? []) {
 			if (entry.internal || entry.family !== 'IPv4') continue;
 			const [first, second] = entry.address.split('.').map(Number);
 			const tailscale = first === 100 && second >= 64 && second <= 127;
-			if (tailscale || LAN_INTERFACE.test(name)) found.push({ kind: tailscale ? 'tailscale' : 'lan', host: entry.address });
+			// 169.254: Windows' own, given a card with no network on it.
+			const lan = platform === 'win32' ? windowsLan(name, entry.mac) && !(first === 169 && second === 254) : LAN_INTERFACE.test(name);
+			if (tailscale || lan) found.push({ kind: tailscale ? 'tailscale' : 'lan', host: entry.address });
 		}
 	}
 	return found;

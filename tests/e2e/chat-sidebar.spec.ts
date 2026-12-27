@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 
-import { openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
+import { chatFilter, openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
 
 // The left column's conversations drawn as OpenChamber's session sidebar (ChatList.tsx): zones under bare labels that
 // fold (kept after a reload), the display menu folding and opening them all, 最近 under day headings with 显示更多, a
@@ -120,10 +120,10 @@ test('zones fold under their bare labels (kept after a reload); 「…」 folds 
 	await expect(row(page, today)).toBeVisible();
 
 	// Searching: one flat list, no zones; nothing found said so.
-	await page.locator('#chat-filter').fill('今天说的');
+	await (await chatFilter(page)).fill('今天说的');
 	await expect(list(page).locator('[data-head]')).toHaveCount(0);
 	await expect(row(page, today)).toBeVisible();
-	await page.locator('#chat-filter').fill('没有这样的对话呀');
+	await (await chatFilter(page)).fill('没有这样的对话呀');
 	await expect(list(page).locator('.chat-list-none')).toContainText('没有找到');
 	await page.locator('#chat-filter').press('Escape');
 	await expect(page.locator('#chat-filter')).toHaveValue('');
