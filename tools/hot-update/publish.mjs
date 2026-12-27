@@ -12,7 +12,7 @@ import { builtIn } from '../../src/retainnote/updates/catalog.mjs';
 import { buildModule, entries, repository } from './build.mjs';
 
 const help = `npm run hot -- list
-npm run hot -- pack <backend-id...> --out <new-directory>
+npm run hot -- pack <server-kernel|backend-id...> --out <new-directory>
 npm run hot -- status --key public.pem [--dir path]
 npm run hot -- publish <id...> --key private.pem [--dir path] [--entry file] [--version n] [--out feed.json]
 npm run hot -- publish --since <commit> --key private.pem [--dir path]
@@ -29,6 +29,8 @@ export function modulesForChanges(files, owners = new Map()) {
 		const id = byPath.get(path) ?? owners.get(path);
 		if (!id) throw new Error('Review host or dependency change before publishing: ' + path);
 		targets.add(id);
+		// The independent AI process runs its own copy of the HTTP router.
+		if (path === 'src/retainnote/server/router.mjs') targets.add('agent-host');
 	}
 	return [...targets];
 }

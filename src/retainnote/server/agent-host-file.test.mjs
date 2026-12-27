@@ -10,7 +10,7 @@ test('shared route and policy changes invalidate an older AI host', async t => {
 	t.after(() => rm(root, { recursive: true, force: true }));
 	const server = join(root, 'src/retainnote/server');
 	await mkdir(join(server, 'core'), { recursive: true });
-	for (const file of ['core/ai-prefixes.mjs', 'core/notice-policy.mjs', 'api.mjs', 'request-origin.mjs']) {
+	for (const file of ['core/ai-prefixes.mjs', 'core/notice-policy.mjs', 'api.mjs', 'api-shared.mjs', 'router.mjs', 'request-origin.mjs']) {
 		const before = aiCodeVersion(root);
 		await writeFile(join(server, file), 'export {};');
 		assert.notEqual(aiCodeVersion(root), before, file);

@@ -8,4 +8,9 @@ export const backendNames = Object.freeze([
 
 export const backendEntries = Object.freeze(Object.fromEntries(backendNames.map(name =>
 	['backend-' + name, 'src/retainnote/server/modules/' + name + '.mjs'])));
-export const isBackend = id => Object.hasOwn(backendEntries, id);
+export const kernelId = 'server-kernel';
+export const serverPackages = Object.freeze({
+	...backendEntries,
+	[kernelId]: 'src/retainnote/server/core/kernel.mjs',
+});
+export const isBackend = id => Object.hasOwn(serverPackages, id);

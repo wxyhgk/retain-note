@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { installPackages } from '../../src/retainnote/server/core/packages.mjs';
 import { createUpdateStore, signUpdate } from '../../src/retainnote/server/updates/store.mjs';
-import { backendEntries } from '../../src/retainnote/updates/backend-catalog.mjs';
+import { serverPackages } from '../../src/retainnote/updates/backend-catalog.mjs';
 import { builtIn } from '../../src/retainnote/updates/catalog.mjs';
 import { desktopPackages } from './backend.mjs';
 import { buildModule, repository } from './build.mjs';
@@ -19,11 +19,16 @@ test('the release CLI builds the same independent packages as the installed back
 	const dir = await mkdtemp(join(tmpdir(), 'rn-pack-'));
 	t.after(() => rm(dir, { recursive: true, force: true }));
 	const { packages, owners } = await desktopPackages(repository);
-	assert.equal(packages.length, 22);
-	assert.deepEqual(packages.map(p => p.id), Object.keys(backendEntries));
+	assert.equal(packages.length, 23);
+	assert.deepEqual(packages.map(p => p.id), Object.keys(serverPackages));
 	assert.deepEqual(modulesForChanges(['src/retainnote/server/routes/repos.mjs',
 		'src/retainnote/server/repos/repositories.mjs'], owners), [id]);
 	assert.throws(() => modulesForChanges(['src/retainnote/server/api.mjs'], owners));
+	assert.deepEqual(modulesForChanges(['core/kernel', 'core/handoff', 'core/dependencies']
+		.map(file => 'src/retainnote/server/' + file + '.mjs'), owners), ['server-kernel']);
+	assert.deepEqual(modulesForChanges(['src/retainnote/server/router.mjs'], owners), ['server-kernel', 'agent-host']);
+	assert.throws(() => modulesForChanges(['src/retainnote/server/api-shared.mjs'], owners));
+	assert.throws(() => modulesForChanges(['src/retainnote/server/core/modules.mjs'], owners));
 	assert.throws(() => modulesForChanges(['src/retainnote/server/files/file-repository.mjs'], owners));
 	const out = join(dir, 'output');
 	await publish(['pack', id, '--out', out]);
@@ -394,4 +399,112 @@ test('signed resource upgrades retire only committed generations and preserve th
 		['dispose install', 'dispose register', 'dispose base', 'dispose new', 'dispose base']);
 	assert.deepEqual(calls.filter(item => item.startsWith('release')),
 		['release acquire', 'release install', 'release register', 'release base', 'release new', 'release base']);
+});
+
+const kernelId = 'server-kernel';
+function kernelRelease(body, api = 1) {
+	// Use the actual kernel with an instrumented dispatcher. The packaged
+	// browser test also exercises the independent build and installed bridges.
+	const entry = new URL('../../src/retainnote/server/core/kernel.mjs', import.meta.url);
+	return JSON.stringify({
+		id: kernelId, format: 1, setup: hash,
+		source: `import { createKernel as bind } from ${JSON.stringify(entry.href)};
+			export const kernelApi = ${api};
+			export function createKernel(input) {
+				const base = bind(input);
+				${body}
+			}`,
+	});
+}
+
+test('signed kernel reloads on boot and rejects bad candidates without reinstalling modules', async t => {
+	const { store, stage, calls, boot, get, warnings } = await fixture(t);
+	const release = kernelRelease(`return { ...base,
+		middleware(...args) { input.context.record('new dispatch'); return base.middleware(...args); }
+	};`);
+	await stage(1, release, kernelId);
+	let backend = await boot();
+	assert.deepEqual(await get(), ['base', 'base']);
+	assert.deepEqual(calls, ['install base', 'new dispatch']);
+	await stage(2, kernelRelease('return base;', 2), kernelId);
+	backend = await boot();
+	assert.deepEqual(await get(), ['base', 'base']);
+	assert.deepEqual(calls, ['install base', 'new dispatch', 'close base', 'install base', 'new dispatch']);
+	for (const [i, code] of [
+		kernelRelease('throw new Error("binding failed");'),
+		kernelRelease('return { ...base, upgrade: null };'),
+		kernelRelease('return Promise.reject(new Error("async"));'),
+		kernelRelease('return { ...base, signature: () => "different" };'),
+		JSON.stringify({ ...JSON.parse(release), id }),
+	].entries()) {
+		await stage(i + 3, code, kernelId);
+		await backend.packages.update(kernelId, i + 3);
+		assert.deepEqual(await store.active(), { [kernelId]: 1 });
+		assert.deepEqual(await store.pending(), {});
+		const count = calls.length;
+		await get();
+		assert.deepEqual(calls.slice(count), ['new dispatch']);
+	}
+	assert.equal(warnings.length, 6);
+	await stage(8, builtIn, kernelId);
+	await backend.packages.update(kernelId, 8);
+	assert.deepEqual(await store.active(), { [kernelId]: 8 });
+	const count = calls.length;
+	await get();
+	assert.equal(calls.length, count);
+	// Simulate a formerly active release incompatible with a newly installed host.
+	await stage(9, kernelRelease('return base;', 99), kernelId);
+	await store.activate(kernelId, 9);
+	await boot();
+	assert.deepEqual(await store.active(), { [kernelId]: 8 });
+	assert.deepEqual(calls.slice(count), ['close base', 'install base']);
+});
+
+test('kernel swap overtakes acquisition, retires the stale candidate and retries the module under new code', async t => {
+	const { store, stage, calls, context } = await fixture(t);
+	const entered = Promise.withResolvers(), resume = Promise.withResolvers();
+	context.gate = () => { entered.resolve(); return resume.promise; };
+	function definition(label) {
+		return {
+			name: 'repositories', requires: ['gate', 'record'], provides: ['service'],
+			handoff: {
+				version: 1, methods: { service: ['read'] },
+				async acquire({ gate, record }, owner, previous) {
+					owner.onClose(() => record('release ' + label));
+					owner.onActive(() => record('activate ' + label));
+					if (previous) await gate();
+					return previous ?? {};
+				},
+			},
+			install(_, life) {
+				return { service: { read: () => [label, life.acquired] } };
+			},
+		};
+	}
+	const backend = await installPackages([{ ...definition('first'), setupHash: hash, resourceHash: 'base' }], context, store);
+	t.after(() => backend.close());
+	const { read } = backend.services.service;
+	const handle = read()[1];
+	await stage(1, JSON.stringify({
+		id, format: 1, setup: hash,
+		source: `export const repositoriesModule = (${definition})('second'); export const resourceHash = 'different';`,
+	}));
+	const loading = backend.packages.update(id, 1);
+	await entered.promise;
+	await stage(1, kernelRelease(`return { ...base,
+		prepareReplacement(...args) { input.context.record('new migration'); return base.prepareReplacement(...args); }
+	};`), kernelId);
+	await backend.packages.update(kernelId, 1);
+	resume.resolve();
+	await loading;
+	assert.deepEqual(await store.pending(), { [id]: 1 });
+	assert.deepEqual(calls, ['activate first', 'release second']);
+	assert.deepEqual(read(), ['first', handle]);
+	await backend.packages.update(id, 1);
+	assert.deepEqual(await store.active(), { [id]: 1, [kernelId]: 1 });
+	assert.deepEqual(calls.slice(2), ['new migration', 'release first', 'activate second']);
+	assert.equal(read()[1], handle);
+	assert.equal(read()[0], 'second');
+	await backend.close();
+	assert.deepEqual(calls.slice(5), ['release second']);
 });

@@ -1,13 +1,15 @@
-import { RetainNoteApi } from '../api.mjs';
+import * as builtin from './kernel.mjs';
 import { createHandoff, createHooks } from './handoff.mjs';
 import { planModules, selectServices } from './dependencies.mjs';
 
 export async function loadModules(modules, context) {
 	const { httpServer, warn } = context;
 	let installing;
-	// Each request captures one generation of routes, middleware and observers.
-	let current = { live: new Map(modules.map(mod => [mod.name, mod.live])), hooks: new Map() };
-	const handoffs = new Map(), tables = new Map();
+	let kernel, signature;
+	let generation = 0;
+	const installed = new Map(modules.map(mod => [mod.name, mod]));
+	const prepared = new WeakMap();
+	const hooks = new Map(), slots = new Map();
 	const starts = [], stops = [];
 	const { order } = planModules(modules, context);
 	const services = Object.assign(Object.create(null), context);
@@ -32,9 +34,9 @@ export async function loadModules(modules, context) {
 		}
 		return closed;
 	}
-	function lifecycle(name) {
+	function lifecycle(mod) {
 		return {
-			get live() { return current.live.get(name); },
+			get live() { return installed.get(mod.name).live; },
 			get stopped() { return Boolean(closed); },
 			onStart(run) {
 				if (!started) starts.push(run);
@@ -45,63 +47,41 @@ export async function loadModules(modules, context) {
 			onClose(stop) { stops.push(stop); },
 		};
 	}
-	function bind(mod, hooks) {
-		const table = new RetainNoteApi();
-		for (const register of hooks.routes) register(table, mod.live);
-		for (const { register, requires } of mod.routes ?? []) register(table, selectServices(services, requires));
-		return table;
-	}
-
-	async function prepareResources(mod) {
-		if (closed) throw new Error('Backend closed');
-		return handoffs.get(mod.name).stage(mod);
-	}
-
-	function prepareReplacement(mod, migrate = false, resources) {
-		if (closed) throw new Error('Backend closed');
-		let transfer;
-		try {
-			transfer = migrate ? handoffs.get(mod.name).prepare(mod, resources) : null;
-			const hooks = new Map(current.hooks);
-			const previous = hooks.get(mod.name);
-			const candidate = transfer?.hooks ?? previous;
-			for (const type of ['handlers', 'observers', 'upgrades', 'routes']) {
-				if (candidate[type].length !== previous[type].length || candidate[type].some(fn => typeof fn !== 'function')) {
-					throw new Error('Incompatible backend callbacks: ' + mod.name);
-				}
-			}
-			if (typeof candidate.replace !== typeof previous.replace) throw new Error('Incompatible backend replacement: ' + mod.name);
-			hooks.set(mod.name, candidate);
-			const next = bind(mod, candidate);
-			if (next.signature() !== tables.get(mod.name).signature()) throw new Error('Incompatible backend routes: ' + mod.name);
-			const api = RetainNoteApi.combine([...tables].map(([name, table]) => name === mod.name ? next : table));
-			const live = new Map(current.live).set(mod.name, mod.live);
-			return {
-				abort: transfer?.abort,
-				commit() {
-					candidate.replace?.(mod.live);
-					tables.set(mod.name, next);
-					current = { api, live, hooks };
-					transfer?.commit();
-				},
-			};
-		} catch (error) {
-			transfer?.abort();
-			void resources?.close(false);
-			throw error;
+	// Listeners and service identities outlive the kernel. Only expose stable
+	// entrypoints to the HTTP server and the signed package loader.
+	function bindKernel(candidate) {
+		if (candidate?.kernelApi !== 1 || typeof candidate.createKernel !== 'function') throw new Error('Incompatible server kernel');
+		const next = candidate.createKernel({ modules: new Map(installed), hooks: new Map(hooks), services, context });
+		if (typeof next?.then === 'function') {
+			Promise.resolve(next).catch(() => {});
+			throw new TypeError('Server kernel binding must be synchronous');
 		}
+		for (const key of ['middleware', 'upgrade', 'signature', 'prepareResources', 'prepareReplacement']) {
+			if (typeof next?.[key] !== 'function') throw new Error('Invalid server kernel: ' + key);
+		}
+		return next;
+	}
+
+	function prepareKernel(candidate = builtin) {
+		if (closed) throw new Error('Backend closed');
+		const next = bindKernel(candidate);
+		if (next.signature() !== signature) throw new Error('Incompatible server kernel routes');
+		return { commit() {
+			kernel = next;
+			generation++;
+		} };
 	}
 
 	try {
 		for (const mod of order) {
 			installing = mod.name;
 			const inputs = selectServices(services, mod.requires);
-			const life = lifecycle(mod.name);
-			const { hooks, register } = createHooks();
+			const life = lifecycle(mod);
+			const { hooks: callbacks, register } = createHooks();
 			const handoff = mod.handoff ? await createHandoff(mod, inputs, life, report) : null;
-			if (handoff) handoffs.set(mod.name, { prepare: handoff.prepare, stage: handoff.stage });
+			if (handoff) slots.set(mod.name, handoff.slot);
 			const provided = handoff?.services ?? await mod.install?.(inputs, Object.assign(life, register)) ?? {};
-			current.hooks.set(mod.name, handoff?.hooks ?? hooks);
+			hooks.set(mod.name, handoff?.hooks ?? callbacks);
 			handoff?.hooks.replace?.(mod.live);
 			for (const key of mod.provides) {
 				if (!Object.hasOwn(provided, key)) throw new Error(`Missing export: ${mod.name}.${key}`);
@@ -111,40 +91,52 @@ export async function loadModules(modules, context) {
 				if (!mod.provides.includes(key)) throw new Error(`Undeclared export: ${mod.name}.${key}`);
 			}
 		}
-		for (const mod of order) {
-			installing = mod.name;
-			const hooks = current.hooks.get(mod.name);
-			tables.set(mod.name, bind(mod, hooks));
-			if (hooks.upgrades.length && httpServer) {
-				const dispatch = (...args) => {
-					for (const handle of current.hooks.get(mod.name).upgrades) handle(...args);
-				};
+		Object.freeze(services);
+		kernel = bindKernel(builtin);
+		signature = kernel.signature();
+		for (const { name } of order) {
+			if (hooks.get(name).upgrades.length && httpServer) {
+				const dispatch = (...args) => kernel.upgrade(name, ...args);
 				httpServer.on('upgrade', dispatch);
 				stops.push(() => httpServer.off('upgrade', dispatch));
 			}
 		}
-		current.api = RetainNoteApi.combine([...tables.values()]);
 	} catch (error) {
 		await close();
-		if (error instanceof Error && Object.isExtensible(error)) error.backendModule = installing;
+		if (error instanceof Error && Object.isExtensible(error)) error.backendModule ??= installing;
 		throw error;
 	}
 	httpServer?.once('close', close);
 	if (httpServer?.listening) start();
 	else httpServer?.once('listening', start);
 
-	async function middleware(request, response, next) {
-		const { api, live, hooks } = current;
-		for (const { observers } of hooks.values()) {
-			for (const observe of observers) observe(request, response);
-		}
-		const path = (request.url ?? '/').split('?', 1)[0];
-		for (const [name, { handlers }] of hooks) {
-			for (const handle of handlers) {
-				if (await handle(request, response, path, live.get(name))) return;
+	return {
+		services, close, prepareKernel,
+		middleware: (...args) => kernel.middleware(...args),
+		async prepareResources(mod) {
+			if (closed) throw new Error('Backend closed');
+			const owner = generation;
+			const resources = await kernel.prepareResources(slots.get(mod.name), mod);
+			prepared.set(resources, owner);
+			return resources;
+		},
+		prepareReplacement(mod, migrate, resources) {
+			if (closed) throw new Error('Backend closed');
+			// A kernel switch may have overtaken asynchronous acquisition.
+			// Retry that release under the new implementation, never mix the two.
+			if (resources && prepared.get(resources) !== generation) {
+				throw Object.assign(new Error('Server kernel changed'), { code: 'UPDATE_BUSY' });
 			}
-		}
-		if (!(await api.handle(request, response))) next();
-	}
-	return { middleware, prepareResources, prepareReplacement, services: Object.freeze(services), close };
+			const plan = kernel.prepareReplacement(slots.get(mod.name), mod, migrate, resources);
+			return {
+				abort: plan.abort,
+				commit() {
+					plan.commit();
+					installed.set(mod.name, mod);
+					hooks.set(mod.name, plan.hooks);
+					plan.activate?.();
+				},
+			};
+		},
+	};
 }

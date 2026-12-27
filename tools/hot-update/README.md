@@ -36,9 +36,26 @@ npm run hot -- restore ai-toolbar --key <private.pem>
 | `editor-toolbar` | 编辑器页头的图标和封面操作 |
 | `editor`、`editor-board`、`editor-table` | 数据库画廊、看板和表格 |
 | `compute-xtb`、`compute-crest` | 服务端任务命令、输出和完成通知。当前进程中的在途任务保留创建时版本 |
+| `server-kernel` | 主服务的依赖规划、路由构建、HTTP 中间件和请求处理、WebSocket 握手分发及后续模块交接逻辑 |
 | `server-runtime` | 后台任务、索引状态、事件循环等运行状态接口 |
 | `server-plugin` | 自定义服务能力包，发布时加 `--entry <插件入口.mjs>`。入口导出 `capabilityPackages` 数组，可用独立 Cordis 上下文管理资源，见[示例和测试](../../src/retainnote/server/updates/backend.test.mjs) |
 | `agent-host` | 独立 AI 进程。待空闲后交接，检查新进程身份和版本，启动失败时恢复前一版。切换期间连接可能短暂重连 |
+
+## 主服务内核
+
+首次部署需要安装支持 `server-kernel` 的桌面包。此后可以单独更新[内核](../../src/retainnote/server/core/kernel.mjs)。生产版使用下列命令。
+
+```sh
+npm run hot -- publish server-kernel --key <private.pem>
+npm run hot -- status server-kernel --key <public.pem>
+```
+
+确认 `active` 与新发布号相同且 `pending` 为 0。使用 `rollback server-kernel` 返回上一版，或用 `restore server-kernel` 恢复内置版，再次核对状态。两者保留当前业务包的版本和工作区状态。
+
+- `kernelApi = 1` 的 `createKernel` 在同步事务中从当前模块、服务和回调建立路由，不得重新安装业务模块、申请端口、修改共享对象或启动异步工作。加载器检查导出、接口版本、路由顺序和签名。失败时保留原版本。启动时也会检查已选内核，逐级退回可用版本。
+- 在途 HTTP 请求继续使用进入时的内核。现有连接、事件订阅和任务由原服务持有。新请求、新握手和后续模块迁移交给新内核。与切换交错的异步资源准备会丢弃候选并重试。
+- `router.mjs` 还由独立 AI 进程使用。`--since` 对该文件同时选择 `server-kernel` 和 `agent-host`，后者按自己的空闲交接流程更新。单独发布 `server-kernel` 不改变 AI 进程。
+- 最小引导层负责首次安装、监听器、稳定服务引用、关服、验签和版本指针。它与共享协议、原生依赖及插件运行时仍随桌面包发布。签名代码拥有主服务权限，兼容性检查无法防止业务逻辑错误，发布前应运行隔离生产测试。
 
 ## 22 个独立后端包
 
