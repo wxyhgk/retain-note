@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdtemp, readdir, readFile, rm, utimes, writeFile } from 'node:fs/promises';
-import { hostname, tmpdir } from 'node:os';
+import { syncBuiltinESMExports } from 'node:module';
+import os, { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { ProgramLockBusyError, withProgramLock } from './program-lock.mjs';
@@ -31,6 +32,16 @@ async function goneProcess() {
 }
 
 const left = (pid, more = {}) => JSON.stringify({ pid, thread: 0, host: hostname(), process: 'other', token: '11111111-1111-4111-8111-111111111111', ...more });
+/** The computer started `seconds` ago, as this process is told: a test's machine may have been up for a minute only. */
+function startedAgo(t, seconds) {
+	t.mock.method(os, 'uptime', () => seconds);
+	syncBuiltinESMExports();
+	t.after(() => {
+		t.mock.restoreAll();
+		syncBuiltinESMExports();
+	});
+}
+
 const locksIn = async (folder) => (await readdir(folder)).filter((name) => name.includes('.lock'));
 
 test('one at a time in this process, in the order asked, and nothing left behind', async (t) => {
@@ -84,6 +95,7 @@ test('a program killed while holding: the next one goes on', async (t) => {
 });
 
 test('a holder still running is never robbed, however old its lock; one from before is', async (t) => {
+	startedAgo(t, 24 * 60 * 60);
 	const root = await folder(t);
 	const path = join(root, 'a.lock');
 	const enter = () => withProgramLock(path, () => 'in', { wait: 60 });
@@ -119,4 +131,15 @@ test('one that ended while taking a dead lock away holds nobody up', async (t) =
 	await writeFile(join(root, 'a.lock.11111111'), left(pid, { token: '22222222-2222-4222-8222-222222222222' }));
 	assert.equal(await withProgramLock(join(root, 'a.lock'), () => 'in'), 'in');
 	assert.deepEqual(await locksIn(root), []);
+});
+
+test('a lock from before the computer started is dead, whoever has its process number now', async (t) => {
+	startedAgo(t, 2 * 60);
+	const path = join(await folder(t), 'a.lock');
+	const at = (minutes) => utimes(path, new Date(), new Date(Date.now() - minutes * 60_000));
+	await writeFile(path, left(process.ppid));
+	await at(1);
+	await assert.rejects(withProgramLock(path, () => {}, { wait: 60 }), ProgramLockBusyError);
+	await at(5);
+	assert.equal(await withProgramLock(path, () => 'in'), 'in');
 });
