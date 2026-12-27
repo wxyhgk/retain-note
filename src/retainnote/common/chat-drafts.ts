@@ -41,6 +41,8 @@ const withMore = new Set<string>();
 const server = new Map<string, { text: string; at: number }>();
 let following = false;
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
+/** While the server's list is being read: those it has told of since, whose words in the list may be older. */
+let toldSince: Set<string> | null = null;
 let sending: Promise<unknown> = Promise.resolve();
 /** The conversation shown in the AI panel, and whether its input has the keys. */
 let shown: string | null = null;
@@ -123,10 +125,15 @@ export function onDraftTaken(listener: (id: string, text: string) => void): () =
 	return () => takenListeners.delete(listener);
 }
 
-/** `id`'s words given to the server: a second from now (more typing puts it off), or at once when emptied. */
-function later(id: string): void {
+/** `id`'s words not to be given to the server after all (they are the server's). */
+function notLater(id: string): void {
 	clearTimeout(timers.get(id));
 	timers.delete(id);
+}
+
+/** `id`'s words given to the server: a second from now (more typing puts it off), or at once when emptied. */
+function later(id: string): void {
+	notLater(id);
 	if (unchangedHere(id)) return;
 	if (!draftWords(id).trim()) return send(id);
 	timers.set(id, setTimeout(() => {
@@ -137,8 +144,7 @@ function later(id: string): void {
 
 /** `id`'s words given to the server, after those given before; `leaving`: as the page goes away. */
 function send(id: string, leaving = false): void {
-	clearTimeout(timers.get(id));
-	timers.delete(id);
+	notLater(id);
 	const text = draftWords(id);
 	if (leaving) {
 		void setAuthorDraft(id, text, deviceId(), true).then(() => agree(id, text)).catch(() => {});
@@ -159,8 +165,12 @@ export function flushDraft(id: string): void {
 	if (timers.has(id)) send(id);
 }
 
-/** Another device's words for `id` taken here. */
+/**
+ * Another device's words for `id` taken here. Those written here that waited to be given wait no more: given later, they
+ * would be these, by then maybe older than what the other device has (the split's frame emptied the main chat's draft so).
+ */
 function take(id: string, text: string): void {
+	notLater(id);
 	const had = hasDraft(id);
 	if (draftWords(id) !== text) write(id, text);
 	agree(id, text);
@@ -176,7 +186,10 @@ function take(id: string, text: string): void {
 function reconcile(id: string, { opening = false, fresh = false } = {}): void {
 	const theirs = server.get(id) ?? { text: '', at: 0 };
 	const own = draftWords(id);
-	if (own === theirs.text) return agree(id, own);
+	if (own === theirs.text) {
+		notLater(id);
+		return agree(id, own);
+	}
 	if (unchangedHere(id)) {
 		// Being typed in here (focused, with words of its own): the server's waits until it is let go.
 		if (!opening && typing && shown === id && own && theirs.text) return;
@@ -203,19 +216,25 @@ export function composerFocused(focused: boolean): void {
 
 /** What the server has, read (at the start, and when the line to it is back: what was missed). */
 function load(): void {
+	const since = new Set<string>();
 	sending = sending
-		.then(() => authorDrafts())
+		.then(() => {
+			toldSince = since;
+			return authorDrafts();
+		})
 		.then(({ drafts }) => {
-			server.clear();
-			for (const [id, draft] of Object.entries(drafts)) server.set(id, draft);
+			for (const id of [...server.keys()]) if (!since.has(id)) server.delete(id);
+			for (const [id, draft] of Object.entries(drafts)) if (!since.has(id)) server.set(id, draft);
 			for (const id of new Set([...server.keys(), ...Object.keys(read()), ...Object.keys(agreed())])) reconcile(id, { fresh: true });
 		})
-		.catch(() => {});
+		.catch(() => {})
+		.finally(() => (toldSince = null));
 }
 
 function heard({ id, text, at, from }: DraftEvent): void {
 	if (from === deviceId() || typeof id !== 'string' || typeof text !== 'string') return;
 	server.set(id, { text, at });
+	toldSince?.add(id);
 	reconcile(id);
 }
 

@@ -70,13 +70,57 @@ test('split chats send and restore drafts independently, collapse to tabs, then 
 	await expect(left).toHaveText('左边草稿');
 	expect(current(page)).toBe(first);
 	await page.locator('#chat-split').click();
-	await page.getByRole('menuitem', { name: '能量图' }).click();
+	// The latest first: one of an earlier try may be there too.
+	await page.getByRole('menuitem', { name: '能量图' }).first().click();
 	await expect(right).toHaveText('右边草稿');
 	await side(page).getByRole('button', { name: '在主栏打开' }).click();
 	await expect(page.locator('.chat-split-frame')).toHaveCount(0);
 	await expect(left).toHaveText('右边草稿');
 	await expect.poll(() => current(page)).not.toBe(first);
 	expect(errors).toEqual([]);
+});
+
+test('the split opened while the main chat’s draft is on its way to the server: the draft stays', async ({ page }) => {
+	await openWhole(page);
+	const left = main(page).locator(input);
+	// The split's page reads the drafts twice before the main chat's is taken; the second list comes after it.
+	let read = 0;
+	let bothRead = () => {};
+	const lists = new Promise<void>((resolve) => (bothRead = resolve));
+	let given = () => {};
+	const draft = new Promise<void>((resolve) => (given = resolve));
+	const emptied: string[] = [];
+	await page.route('**/api/retainnote/prefs/drafts**', async (route) => {
+		const request = route.request();
+		const inMain = request.frame() === page.mainFrame();
+		if (request.method() === 'PUT') {
+			if (!inMain && !request.postDataJSON().text) emptied.push(request.url());
+			if (!inMain) return route.continue();
+			await lists;
+			await route.continue();
+			setTimeout(given, 250);
+			return;
+		}
+		if (inMain) return route.continue();
+		const response = await route.fetch();
+		if (++read === 2) {
+			bothRead();
+			await draft;
+		}
+		await route.fulfill({ response });
+	});
+	await left.fill('几块');
+	await left.press('Enter');
+	await expect(main(page).locator('.ai-message .ai-block')).toHaveCount(4);
+	await left.fill('左边草稿');
+	await page.locator('#chat-split').click();
+	await page.getByText('在分屏新建对话', { exact: true }).click();
+	await expect(side(page).locator(input)).toBeVisible();
+	await draft;
+	// Past the second after which the split's page would give what it has.
+	await page.waitForTimeout(2000);
+	await expect(left).toHaveText('左边草稿');
+	expect(emptied).toEqual([]);
 });
 
 test('an existing conversation can be dragged from the sidebar and selected without duplicating a session', async ({ page }) => {
