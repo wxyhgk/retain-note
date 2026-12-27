@@ -32,13 +32,13 @@ test.afterEach(() => removeArticle('other-note'));
 const home = () => `${process.env.RETAINNOTE_BLOG_DIR}-home`;
 const ownRepos = () => `${process.env.RETAINNOTE_BLOG_DIR}-repos`;
 
-/** A git repository at `path`, its files written and committed. */
-function repository(path: string, files: Record<string, string | Buffer>): void {
+/** A git repository at `path`, its files written and committed (long ago: listed after one made now). */
+function repository(path: string, files: Record<string, string | Buffer>, date = '2026-01-02T03:04:05Z'): void {
 	for (const [name, content] of Object.entries(files)) {
 		mkdirSync(join(path, name, '..'), { recursive: true });
 		writeFileSync(join(path, name), content);
 	}
-	const env = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.com' };
+	const env = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.com', GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date };
 	execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: path, env });
 	execFileSync('git', ['add', '.'], { cwd: path, env });
 	execFileSync('git', ['commit', '-q', '-m', '复现 GEDIIS'], { cwd: path, env });

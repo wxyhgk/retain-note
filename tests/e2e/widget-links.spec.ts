@@ -89,5 +89,7 @@ test('in an answer: a widget’s links and form never take its frame anywhere', 
 	await pane.locator('.ai-input .ProseMirror').press('Enter');
 	const frame = pane.locator('figure.note-widget iframe.note-widget-frame').first();
 	await expect(frame).toBeVisible();
+	// The answer whole: until then its widget may be drawn anew, what was typed in it gone.
+	await expect(pane.locator('.ai-send')).toHaveAttribute('aria-label', '发送');
 	await staysOnItsPage(page, frame, page.frameLocator('#side-ai figure.note-widget iframe.note-widget-frame >> nth=0'));
 });

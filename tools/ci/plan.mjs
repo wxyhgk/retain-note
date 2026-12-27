@@ -1,6 +1,7 @@
 // Which browser tests a machine runs (.github/workflows/test.yml), so that all of them end at about the same time:
 //   node tools/ci/plan.mjs 3/16              the files of the third machine of sixteen, by how long each took before
 //   node tools/ci/plan.mjs source            those that need the page's sources, not the RetainNote built
+//   node tools/ci/plan.mjs mac               those of what a Mac does its own way
 //   node tools/ci/plan.mjs timings <folder>  tests/e2e/timings.json written anew from a run's results (its results-* artifacts)
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -9,8 +10,17 @@ import { fileURLToPath } from 'node:url';
 const tests = fileURLToPath(new URL('../../tests/e2e/', import.meta.url));
 const timingsFile = join(tests, 'timings.json');
 
-/** Tests that put a plugin in while the RetainNote runs: one built beforehand does not have it (docs/development.md). */
-const SOURCE = new Set(['hot-plugins.spec.ts']);
+/**
+ * Tests a RetainNote built beforehand does not do for (docs/development.md): a plugin put in while it runs, or one of the
+ * page's own source files asked for by its address.
+ */
+const SOURCE = new Set(['context-menu.spec.ts', 'hot-plugins.spec.ts', 'plugin-ui.spec.ts', 'safe-start.spec.ts', 'settings.spec.ts']);
+
+/** Tests of what a Mac does its own way: how fingers and keys are taken, and letters drawn to the pixel. */
+const MAC = new Set(['ai-rendered-answers.spec.ts', 'touch.spec.ts', 'typing.spec.ts']);
+
+/** The files a machine of their own runs, by its name. */
+export const APART = { source: SOURCE, mac: MAC };
 
 /**
  * `files` shared out among `count` machines, the longest first, each to the one with the least so far; one never timed
@@ -54,9 +64,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 	} else {
 		// WebKit's have a browser of their own, and are not run here.
 		const files = readdirSync(tests).filter((name) => name.endsWith('.spec.ts') && !name.includes('webkit'));
+		const apart = APART[what];
 		const [at, count] = what.split('/').map(Number);
-		if (what !== 'source' && !(at >= 1 && at <= count)) throw new Error(`Which machine, as 3/16: ${what}`);
-		const mine = what === 'source' ? files.filter((name) => SOURCE.has(name)) : shareOut(files.filter((name) => !SOURCE.has(name)), JSON.parse(readFileSync(timingsFile, 'utf8')), count)[at - 1];
+		if (!apart && !(at >= 1 && at <= count)) throw new Error(`Which machine, as 3/16: ${what}`);
+		const mine = apart ? files.filter((name) => apart.has(name)) : shareOut(files.filter((name) => !SOURCE.has(name) && !MAC.has(name)), JSON.parse(readFileSync(timingsFile, 'utf8')), count)[at - 1];
 		console.log(mine.map((name) => `tests/e2e/${name}`).join('\n'));
 	}
 }

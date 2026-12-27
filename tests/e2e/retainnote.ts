@@ -345,3 +345,11 @@ export async function sayTurn(scope: Locator, text: string): Promise<void> {
 		.toBe(true);
 	await expect(scope.locator('.ai-send')).toHaveAttribute('aria-label', '发送', { timeout: 20_000 });
 }
+
+const onMac = process.platform === 'darwin';
+/** The keys to a line's start and end, and to the start of all there is: a Mac's, or Windows' and Linux's (Ctrl+← goes by words there). */
+export const LINE_START = onMac ? 'Meta+ArrowLeft' : 'Home';
+export const LINE_END = onMac ? 'Meta+ArrowRight' : 'End';
+export const TEXT_START = onMac ? 'Meta+ArrowUp' : 'Control+Home';
+/** The keys that, with a digit, turn a block into a kind (blocks/block-actions.ts turnKey). */
+export const TURN_KEYS = onMac ? 'Meta+Alt+Digit' : 'Control+Shift+Digit';

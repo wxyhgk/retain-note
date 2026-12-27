@@ -1,4 +1,4 @@
-# The tests of a pull request, on GitHub's machines: the browser tests shared out over seventeen machines, the unit and
+# The tests of a pull request, on GitHub's machines: the browser tests shared out over eighteen machines, the unit and
 # server tests, and one summary (the run's page). It fails for what is not in tests/known-failures.txt.
 # By hand: Actions -> Tests -> Run workflow.
 name: Tests
@@ -21,19 +21,21 @@ jobs:
   browser:
     name: Browser (${{ matrix.part }})
     # Not ubuntu-latest: Playwright 1.59 has no browser for 26.04.
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.part == 'mac' && 'macos-latest' || 'ubuntu-24.04' }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        # Shared out by how long each file took before (tools/ci/plan.mjs); `source`: those that need the page's sources.
-        part: [1/16, 2/16, 3/16, 4/16, 5/16, 6/16, 7/16, 8/16, 9/16, 10/16, 11/16, 12/16, 13/16, 14/16, 15/16, 16/16, source]
+        # Shared out by how long each file took before (tools/ci/plan.mjs); `source`: those that need the page's sources; `mac`: of what a Mac does its own way.
+        part: [1/16, 2/16, 3/16, 4/16, 5/16, 6/16, 7/16, 8/16, 9/16, 10/16, 11/16, 12/16, 13/16, 14/16, 15/16, 16/16, source, mac]
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
       - uses: actions/cache@v4
         with:
-          path: ~/.cache/ms-playwright
+          path: |
+            ~/.cache/ms-playwright
+            ~/Library/Caches/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       # By Node 22: under 26 this Playwright never ends unpacking it.
       - run: npx --yes node@22 node_modules/playwright/cli.js install --only-shell chromium
@@ -44,11 +46,12 @@ jobs:
         id: terminal
         with:
           path: tools/retainnote-terminal/target/release/retainnote-terminal
-          key: terminal-ubuntu-24.04-${{ hashFiles('tools/retainnote-terminal/Cargo.*', 'tools/retainnote-terminal/src/**') }}
+          key: terminal-${{ matrix.part == 'mac' && 'macos-latest' || 'ubuntu-24.04' }}-${{ hashFiles('tools/retainnote-terminal/Cargo.*', 'tools/retainnote-terminal/src/**') }}
       - name: Build the terminal
         if: steps.terminal.outputs.cache-hit != 'true'
         run: npm run terminal:build
       - name: Chinese letters
+        if: matrix.part != 'mac'
         run: sudo apt-get install -y --no-install-recommends fonts-wqy-zenhei || (sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-wqy-zenhei)
       # The RetainNote as it is given to its users: a page opens in a fraction of the time it takes from its sources.
       - name: Build the RetainNote
