@@ -532,7 +532,7 @@ export function passes(value: unknown, filter: Filter): boolean {
 	if (op === 'any' || op === 'none') {
 		const list = Array.isArray(wanted) ? wanted : wanted ? [wanted] : [];
 		if (!list.length) return true;
-		const has = Array.isArray(value) ? value.map(String) : nothing(value) ? [] : [String(value)];
+		const has = nothing(value) ? [] : (Array.isArray(value) ? value : [value]).map(shown);
 		const hit = list.some((each) => has.includes(each));
 		return op === 'any' ? hit : !hit;
 	}
