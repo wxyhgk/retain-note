@@ -120,7 +120,7 @@ RetainNote 的界面、提示和服务器返回给界面的话，都已经交给
 
 | 命令 | 作用 |
 |---|---|
-| `npm run icons` | 修改图标源文件 `public/favicon.svg` 后，重新生成网页、桌面和 iPhone/iPad 图标。桌面应用图标在打包时写入，无法单独热更新 |
+| `npm run icons` | 修改图标源文件 `public/favicon.svg` 后，重新生成网页、桌面（含托盘）和 iPhone/iPad 图标。桌面应用图标在打包时写入，无法单独热更新 |
 | `npm run icons:pack` | 改了 `packages/icons/` 里的图标后：重写 `svg/`，在 `dist/`（不进 git）生成预览页和图标包 zip |
 | `npm run retainnote:serve` | RetainNote 的服务器，<http://localhost:4321/retainnote>（被占着就用下一个端口） |
 | `npm run typecheck` | 根目录安装依赖后检查工作区源码、桌面桥和测试，跳过构建产物 |

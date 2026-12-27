@@ -28,7 +28,12 @@ export type ElectronDesktop = {
 		choose(action: 'rescue' | 'wait'): Promise<void>;
 		/** Maximize/unmaximize the window (the Electron shell's title bar double-click; Tauri's goes by invoke). */
 		toggleMaximize?: () => Promise<void>;
+		/** What saves the page before the app goes: the installer's upgrade, a quit with edits not saved. */
 		onPrepareUpgrade?: (save: () => Promise<boolean>) => void;
+		/** Whether the page has edits not saved yet: with some, a quit has them saved first. */
+		tellUnsaved?: (unsaved: boolean) => void;
+		/** The tray's words in the page's language, and what its 新建页面 does here. Called once the page can make pages. */
+		connectTray?: (words: { open: string; newPage: string; quit: string }, newPage: () => void) => void;
 	};
 	browser: BrowserApi;
 };
