@@ -1,0 +1,20 @@
+name: Setup
+description: Node, the packages, and the editor's fork with its own.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '26'
+        cache: npm
+    - name: The editor's fork (the other submodules are only read from)
+      shell: bash
+      run: git submodule update --init --depth 1 third_party/milkdown
+    - name: Packages
+      shell: bash
+      run: |
+        npm ci --no-audit --no-fund
+        version=$(node -p "require('./third_party/milkdown/package.json').packageManager")
+        npm install --global --no-audit --no-fund "$version"
+        pnpm --dir third_party/milkdown install --frozen-lockfile
+        pnpm --dir third_party/milkdown --filter @milkdown/prose build
