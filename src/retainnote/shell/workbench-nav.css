@@ -49,7 +49,7 @@
 	line-height: var(--retainnote-sp-16); border-radius: var(--retainnote-radius-pill); padding-inline: var(--retainnote-sp-4);
 	background: var(--accent); color: var(--on-accent); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums;
 }
-.workbench-column #sidebar-pinned { max-height: 22%; overflow-y: auto; }
+.workbench-column #sidebar-pinned { max-height: 22vh; overflow-y: auto; }
 /* New, search, the pinned functions and 更多: rows as the lists' below (one height, one inset, one icon size), so the
    column reads as a single run of lines. A key is said quietly at the end, not drawn as a cap. */
 .workspace-nav { position: relative; display: grid; flex: none; padding: 0 var(--retainnote-sp-8) var(--retainnote-sp-4); }
