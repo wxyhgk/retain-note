@@ -25,7 +25,7 @@
  */
 
 import { t } from '@blog/i18n/index.mjs';
-import { DATABASE_ID } from './blocks.mjs';
+import { DATABASE_ID, settingsProblem } from './blocks.mjs';
 
 /** `ai`: words an AI writes for each row (as Ramet's AI 属性), kept as a text column keeps them; typed over by hand too. */
 export type ColumnType = 'text' | 'number' | 'select' | 'multi' | 'date' | 'checkbox' | 'url' | 'ai';
@@ -124,6 +124,8 @@ export type DatabaseConfig = {
 	 */
 	views: ViewSettings[];
 	viewIndex: number;
+	/** Its settings could not be read (broken JSON): what is here is a new database's, not to be shown nor written over them. */
+	broken?: true;
 };
 
 /** What is worked out of a column's values under the table, as Notion's 计算. */
@@ -215,7 +217,7 @@ export function readConfig(text: string): DatabaseConfig {
 		const parsed = JSON.parse(text || '{}');
 		if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) raw = parsed;
 	} catch {
-		// Written by hand and broken: as a new one, its text kept until it is changed here.
+		// Written by hand and broken: said so (`broken`), its text kept until it is mended.
 	}
 	const columns = Array.isArray(raw.columns)
 		? (raw.columns as Column[])
@@ -250,7 +252,7 @@ export function readConfig(text: string): DatabaseConfig {
 		if (view.id && ids.has(view.id)) view.id = '';
 		if (view.id) ids.add(view.id);
 	}
-	return showView(
+	const config = showView(
 		{
 			id: typeof raw.id === 'string' && DATABASE_ID.test(raw.id) ? raw.id : null,
 			title: typeof raw.title === 'string' ? raw.title : '',
@@ -261,6 +263,7 @@ export function readConfig(text: string): DatabaseConfig {
 		},
 		0,
 	);
+	return settingsProblem(text) ? { ...config, broken: true } : config;
 }
 
 const VIEW_ID = /^[a-z0-9]{6}$/u;
@@ -495,11 +498,22 @@ export function valueOf(row: Row, column: string): unknown {
 	return column === TITLE ? row.title : row.props[column];
 }
 
-/** A value as it is shown and found by: a list's items joined, a box `true`. */
+/**
+ * A value as it is shown and found by: a list's items joined, a box `true`; a number without what a sum leaves at its end
+ * (0.1 + 0.2 is 0.3); what no column has (an object, written by hand or by a program) as it is written, not `[object Object]`.
+ */
 export function shown(value: unknown): string {
 	if (value === null || value === undefined) return '';
-	if (Array.isArray(value)) return value.join(', ');
+	if (Array.isArray(value)) return value.map(shown).filter(Boolean).join(', ');
+	if (typeof value === 'number' && !Number.isInteger(value)) return String(Number(value.toPrecision(15)));
+	if (typeof value === 'object') return JSON.stringify(value);
 	return String(value);
+}
+
+/** The choices a value in a 单选 or 多选 column is (each once), however it was written: one, several, a year as a number. */
+export function choicesOf(value: unknown): string[] {
+	if (typeof value === 'boolean') return [];
+	return [...new Set((Array.isArray(value) ? value : [value]).map(shown).filter(Boolean))];
 }
 
 const nothing = (value: unknown) => value === null || value === undefined || value === '' || value === false || (Array.isArray(value) && value.length === 0);
@@ -595,7 +609,8 @@ export function boardLists(rows: Row[], config: DatabaseConfig): Array<{ value: 
 
 /** `2026-10-20` as it is shown: 2026年10月20日. */
 export function shownDate(value: unknown): string {
-	const match = typeof value === 'string' ? /^(\d{4})-(\d{2})-(\d{2})$/u.exec(value) : null;
+	// (A day with no quotes round it in the page's properties is read as midnight of it.)
+	const match = typeof value === 'string' ? /^(\d{4})-(\d{2})-(\d{2})(?:T00:00:00(?:\.000)?Z)?$/u.exec(value) : null;
 	return match ? t('{year}年{month}月{day}日', { year: match[1], month: Number(match[2]), day: Number(match[3]) }) : shown(value);
 }
 

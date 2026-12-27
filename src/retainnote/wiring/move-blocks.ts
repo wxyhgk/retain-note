@@ -196,5 +196,28 @@ export function createBlockMoves(retainnote: RetainNote, parts: { readonly quick
 	// The tree's rows take blocks dragged from the open page's editor.
 	setBlockDrop({ dragging: () => Boolean(session.slug && draggedBlocks()), accepts, drop });
 
-	return { accepts, drop, choose };
+	/**
+	 * Page blocks cut from `from` and pasted in the open page: the pages they are, that were under that one, go under this
+	 * (as 移到… and the tree move them), else the tree would still have them where they were cut. Not one whose block is
+	 * back there (the cut undone), nor one this page is under.
+	 */
+	async function cutPages(from: string, pages: string[]): Promise<void> {
+		const target = session.slug;
+		if (!target) return;
+		const parents = new Set<string>();
+		for (let at: string | undefined = target; at && !parents.has(at); at = pageOf(at)?.parent) parents.add(at);
+		const moved = pages.filter((slug) => pageOf(slug)?.parent === from && !parents.has(slug));
+		if (!moved.length || pageOf(target)?.type === 'database') return;
+		let left: string;
+		try {
+			left = (await getArticle(from)).source;
+		} catch {
+			return;
+		}
+		const gone = moved.filter((slug) => !left.split('\n').some((line) => line.trim().endsWith(`](/blog/${slug}/)`) && line.trim().startsWith('[')));
+		if (session.slug !== target || !gone.length) return;
+		await reparent(gone, target);
+	}
+
+	return { accepts, drop, choose, cutPages };
 }

@@ -7,6 +7,7 @@ import { Decoration, DecorationSet, type EditorView } from '@milkdown/prose/view
 import { $prose } from '@milkdown/utils';
 
 import { DRIVE_DRAG_TYPE, fileName, linkPath, readMarkdownReference, RETAINNOTE_FILE_DRAG_TYPE, RETAINNOTE_MARKDOWN_DRAG_TYPE } from '../files/article-files.ts';
+import { PAGE_DRAG_TYPE, PAGES_DRAG_TYPE } from '../common/page-drag.ts';
 import { dropHasFolder } from '../files/dropped-files.ts';
 import { t } from '@blog/i18n/index.mjs';
 import { blocksAsLine } from '@blog/editor-kit/clipboard/fit.ts';
@@ -25,6 +26,8 @@ export type ArticleFileDropHost = {
 	 * into the article, their links pointed there.
 	 */
 	withPictures(markdown: string): Promise<string>;
+	/** Links to these pages, each a line of its own (a page block); not to the open one. */
+	pageLinks(slugs: readonly string[]): string[];
 	/** The start of a file of the open article, to tell what wrote it (a Gaussian output among other logs). */
 	head(path: string): Promise<string | null>;
 	/** Something went wrong, or something the author should know happened. */
@@ -94,6 +97,17 @@ function dropLine(view: EditorView, pos: number): DropLine | null {
 	const style = getComputedStyle(view.dom);
 	const left = box.left + parseFloat(style.paddingLeft);
 	return { y: (at.top + at.bottom) / 2, left, width: box.right - parseFloat(style.paddingRight) - left };
+}
+
+/** The pages dragged from the tree, once let go of (while they are dragged over, only that they are pages is known). */
+function droppedPages(transfer: DataTransfer): string[] {
+	try {
+		const list: unknown = JSON.parse(transfer.getData(PAGES_DRAG_TYPE) || 'null');
+		if (Array.isArray(list)) return list.filter((each): each is string => typeof each === 'string');
+	} catch {
+		// Only the one, then.
+	}
+	return [transfer.getData(PAGE_DRAG_TYPE)].filter(Boolean);
 }
 
 /** Whether a drag carries files (from Finder, the file panel, the drive), and whether all of them are pictures. */
@@ -227,13 +241,19 @@ export function articleFileDrop(host: ArticleFileDropHost) {
 				handleDOMEvents: {
 					// Files dragged over the article: where they would go (editor-touches.ts).
 					dragover(view, event) {
-						const files = draggedFiles(event.dataTransfer);
+						const pages = Boolean(event.dataTransfer?.types.includes(PAGE_DRAG_TYPE));
+						const files = pages ? { pictures: false } : draggedFiles(event.dataTransfer);
 						if (!files) return false;
 						const pos = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos;
 						const line = pos === undefined ? null : dropLine(view, pos);
 						if (!line) return false;
 						view.dom.closest('.milkdown')?.classList.add('files-over');
-						showFileDrop(line, { x: event.clientX, y: event.clientY }, files.pictures ? t('松手插入图片') : t('松手插入文件'), files.pictures);
+						showFileDrop(line, { x: event.clientX, y: event.clientY }, pages ? t('松手放一个页面链接') : files.pictures ? t('松手插入图片') : t('松手插入文件'), files.pictures);
+						if (pages) {
+							event.preventDefault();
+							event.dataTransfer!.dropEffect = 'move';
+							return true;
+						}
 						return false;
 					},
 					dragleave(view) {
@@ -255,6 +275,17 @@ export function articleFileDrop(host: ArticleFileDropHost) {
 						hideFileDrop();
 						const transfer = event.dataTransfer;
 						if (!transfer) return false;
+						// Pages of the tree: a page block for each, as `/` 链接页面 puts one (they stay where they are in the tree).
+						if (transfer.types.includes(PAGE_DRAG_TYPE)) {
+							event.preventDefault();
+							const links = host.pageLinks(droppedPages(transfer));
+							const at = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos ?? view.state.selection.from;
+							if (links.length) {
+								insertAt(view, at, links, undefined, false);
+								view.focus();
+							}
+							return true;
+						}
 						// Blocks of what an AI said (the AI panel): their Markdown made blocks here, as pasted Markdown is.
 						const said = transfer.getData(RETAINNOTE_MARKDOWN_DRAG_TYPE);
 						if (said) {

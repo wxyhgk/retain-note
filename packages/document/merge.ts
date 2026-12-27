@@ -319,7 +319,8 @@ function joinBlocks(pieces: ReadonlyArray<{ raw: string; original?: number }>): 
 			const newline = /\r\n/u.test(body) ? '\r\n' : '\n';
 			body += body.endsWith('\n') ? newline : newline + newline;
 		}
-		body += piece.raw;
+		// The blank lines the body began with are the body's (withOriginalEnds), not its first block's: moved down, it does not take them.
+		body += index > 0 && piece.original === 0 ? piece.raw.replace(LEADING, '') : piece.raw;
 		previous = piece.original;
 	}
 	return body;

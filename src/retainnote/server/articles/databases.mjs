@@ -1,7 +1,7 @@
 import { setFrontmatterDatabase, setFrontmatterField, setFrontmatterProps } from '@blog/document/frontmatter.ts';
 import { coerceValue, COLUMN_TYPES, readConfig, writeConfig } from '@blog/database/config.ts';
 import { articleSummary, parseArticleSource } from '../../../articles/schemas.mjs';
-import { databaseBlocks, definitionText, mapDatabaseBlocks, referenceText, sourceOf, withDefinitionText } from '@blog/database/blocks.mjs';
+import { databaseBlocks, definitionText, mapDatabaseBlocks, referenceText, settingsProblem, sourceOf, withDefinitionText } from '@blog/database/blocks.mjs';
 import { autoSlug, freeSlug } from '@blog/document/page-names.ts';
 import { t } from '@blog/i18n/index.mjs';
 
@@ -80,6 +80,8 @@ export class Databases {
 		await this.#rewrite(slug, (source) => {
 			if (parseArticleSource(source).frontmatter?.type !== 'database') throw new DatabaseError(t('这一页不是数据库'), 404);
 			const before = readConfig(definitionText(source) ?? '');
+			// Written over, the columns and views it had would be gone.
+			if (before.broken) throw new DatabaseError(t('这个数据库的设置写坏了，读不出来；先在它自己的页面里改好'), 409);
 			config = change(before);
 			return config === before ? source : withDefinitionText(source, writeConfig(config));
 		});
@@ -223,6 +225,7 @@ export class Databases {
 	async detach(page, text, { unnamed = false } = {}) {
 		if (sourceOf(text)) throw new DatabaseError(t('这个块已经指向一个数据库'));
 		const config = readConfig(text);
+		if (config.broken) throw new DatabaseError(t('这个数据库的设置写坏了，读不出来；先在它自己的页面里改好'), 409);
 		const all = await this.articles.list();
 		if (!all.some((article) => article.slug === page)) throw new DatabaseError(t('页面不存在'), 404);
 		let made = null;
@@ -250,10 +253,12 @@ export class Databases {
 			if (articleSummary(source, slug).type === 'database') continue;
 			const blocks = databaseBlocks(source);
 			if (!blocks.some((block) => !block.source)) continue;
+			// One that cannot be read is left as it is, and said so where it is shown.
+			const broken = blocks.map((block) => !block.source && settingsProblem(block.text) !== null);
 			// As before ids: the first block naming no id had the pages under the page naming no database as its rows.
 			const firstUnnamed = blocks.findIndex((block) => !block.source && !block.id);
 			const slugs = [];
-			for (const [at, block] of blocks.entries()) slugs.push(block.source ? null : (await this.detach(slug, block.text, { unnamed: at === firstUnnamed })).slug);
+			for (const [at, block] of blocks.entries()) slugs.push(block.source || broken[at] ? null : (await this.detach(slug, block.text, { unnamed: at === firstUnnamed })).slug);
 			await this.#rewrite(slug, (current) => mapDatabaseBlocks(current, (inner, at) => (!sourceOf(inner) && slugs[at] ? referenceText(slugs[at]) : undefined)));
 			made[slug] = slugs.filter(Boolean);
 		}

@@ -10,6 +10,8 @@ import { blockClipboardOf, sourceLine } from './blocks.ts';
  * - in a table's cell, blocks are one line of words in the cell (a molecule its source as code, a formula block a
  *   formula in the line, paragraphs one under another by line breaks): the table is not split round them;
  * - in a heading, words go in the heading; blocks go under it, the heading kept whole;
+ * - in a list item with nothing in it, blocks take its place, as Notion's empty bullet: a list's items are items of the
+ *   list, a heading or a table stands between what was before the item and what was after it (a paragraph goes in the item);
  * - pasted into a line (not on one of its own), only a paragraph runs into it: a heading, a code block, a formula or a
  *   block drawn whole at either end of what is pasted stays a block (the line is split round it), not words of the
  *   line, and the rest of the line does not run into it.
@@ -111,7 +113,7 @@ export function placePasted(view: EditorView, slice: Slice): boolean {
 	const { $from } = view.state.selection;
 	if ($from.parent.type.spec.code) return false;
 	const place = placeOf($from);
-	if (!place) return false;
+	if (!place) return placeForEmptyItem(view, slice);
 	const words = wordsOf(slice);
 	if (words) {
 		// Words in a heading or a cell: as they would go anyway, but one heading pasted in a heading is its words.
@@ -133,6 +135,42 @@ export function placePasted(view: EditorView, slice: Slice): boolean {
 	const after = tr.mapping.map($from.after(place.depth));
 	tr = tr.insert(after, content);
 	tr = tr.setSelection(TextSelection.near(tr.doc.resolve(after + content.size), -1));
+	view.dispatch(tr.scrollIntoView());
+	return true;
+}
+
+/**
+ * Blocks pasted in a list item with nothing in it: in the item's place, at its list's level, the list in two round them
+ * (lists of its kind among them joined to it again: join-lists.ts). False when it is no such item, or what is pasted
+ * begins with a paragraph (the item's own line then).
+ */
+function placeForEmptyItem(view: EditorView, slice: Slice): boolean {
+	const { state } = view;
+	const { $from, empty } = state.selection;
+	if (!empty || $from.parent.type.name !== 'paragraph' || $from.parent.content.size || $from.depth < 3) return false;
+	const item = $from.node(-1);
+	if (item.type.name !== 'list_item' || item.childCount !== 1) return false;
+	const content = closed(slice).content;
+	const first = content.firstChild;
+	if (!first || first.isInline || first.type.name === 'paragraph' || first.type.name === 'list_item') return false;
+	const list = $from.node(-2);
+	const outer = $from.node(-3);
+	const index = $from.index(-2);
+	const part = (from: number, to: number): ProseMirrorNode[] => {
+		const items: ProseMirrorNode[] = [];
+		for (let at = from; at < to; at++) items.push(list.child(at));
+		return items.length ? [list.type.create(from && list.type.name === 'ordered_list' ? { ...list.attrs, order: 1 } : list.attrs, items)] : [];
+	};
+	const before = part(0, index);
+	const blocks: ProseMirrorNode[] = [];
+	content.forEach((node) => blocks.push(node));
+	const whole = Fragment.from([...before, ...blocks, ...part(index + 1, list.childCount)]);
+	const at = $from.index(-3);
+	if (!outer.canReplace(at, at + 1, whole)) return false;
+	const start = $from.before(-2);
+	const tr = state.tr.replaceWith(start, start + list.nodeSize, whole);
+	const end = start + Fragment.from([...before, ...blocks]).size;
+	tr.setSelection(TextSelection.near(tr.doc.resolve(end), -1));
 	view.dispatch(tr.scrollIntoView());
 	return true;
 }

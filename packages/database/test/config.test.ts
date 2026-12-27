@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { boardLists, freeColumnName, newView, readConfig, renamedInViews, shownDate, switchView, visibleRows, writeConfig, type Row } from '../config.ts';
+import { boardLists, choicesOf, freeColumnName, newView, readConfig, renamedInViews, shown, shownDate, switchView, visibleRows, writeConfig, type Row } from '../config.ts';
 
 const rows: Row[] = [
 	{ slug: 'a', title: 'TS1', icon: '', props: { 方法: 'B3LYP', 能量: -76.4, 标签: ['opt', 'ts'], 完成: true, 日期: '2026-10-20' } },
@@ -16,7 +16,7 @@ test('settings read as far as they are right; written back without what a new on
 	assert.deepEqual(config.sorts, []);
 	assert.equal(config.group, null);
 	const { views, viewIndex, ...broken } = readConfig('not json');
-	assert.deepEqual(broken, { id: null, title: '', columns: [], view: 'table', sorts: [], filter: [], group: null, template: null, titleWrap: false, titleWidth: null, openAs: 'peek', tableGroup: null, calcs: {}, cover: 'page', cardSize: 'medium' });
+	assert.deepEqual(broken, { id: null, title: '', columns: [], view: 'table', sorts: [], filter: [], group: null, template: null, titleWrap: false, titleWidth: null, openAs: 'peek', tableGroup: null, calcs: {}, cover: 'page', cardSize: 'medium', broken: true });
 	assert.equal(views.length, 1);
 	assert.equal(viewIndex, 0);
 	assert.deepEqual(JSON.parse(writeConfig(readConfig(''))), { columns: [], view: 'table' });
@@ -186,4 +186,24 @@ test('an AI column keeps its instruction and 自动更新 (the database’s, in 
 	assert.deepEqual(two.columns[0], { name: '结论', type: 'ai', prompt: '用一句话总结', auto: true, width: 300 });
 	assert.deepEqual(switchView(two, 1).columns[0], { name: '结论', type: 'ai', prompt: '用一句话总结', auto: true });
 	assert.ok(readConfig(JSON.stringify({ columns: [{ name: 'x', type: 'ai', prompt: 'a'.repeat(3000) }] })).columns[0]!.prompt!.length === 2000);
+});
+
+test('a value no column has is shown as it is written, a sum without its tail, a choice written as a number as a choice', () => {
+	assert.equal(shown({ a: 1 }), '{"a":1}');
+	assert.equal(shown([null, 1, 'x']), '1, x');
+	assert.equal(shown(0.1 + 0.2), '0.3');
+	assert.equal(shown(-1234.56789012345), '-1234.56789012345');
+	assert.equal(shown(1e21), '1e+21');
+	assert.deepEqual(choicesOf(2024), ['2024']);
+	assert.deepEqual(choicesOf(['a', null, 'a', 3]), ['a', '3']);
+	assert.deepEqual(choicesOf(null), []);
+	assert.deepEqual(choicesOf(true), []);
+	assert.equal(shownDate('2026-10-20T00:00:00.000Z'), shownDate('2026-10-20'));
+});
+
+test('settings that do not read are said to be broken; none written yet are not', () => {
+	assert.equal(readConfig('{"columns": [').broken, true);
+	assert.equal(readConfig('[]').broken, true);
+	assert.equal('broken' in readConfig(''), false);
+	assert.equal('broken' in readConfig('{}'), false);
 });

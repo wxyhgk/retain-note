@@ -610,6 +610,7 @@ const editorHost = editorHosts(retainnote, {
 	insertTemplate: (view) => insertTemplate(retainnote, view),
 	openBeside: (slug, heading) => openBeside(slug, heading),
 	openInNewTab: (slug, heading) => void openInNewTab(slug, heading),
+	cutPages: (from, cut) => void blockMoves.cutPages(from, cut),
 });
 
 const editor = createRetainNoteEditor(

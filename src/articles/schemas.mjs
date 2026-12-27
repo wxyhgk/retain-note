@@ -53,7 +53,18 @@ const creationFields = retainnoteArticleFrontmatterSchema.pick({ order: true, ic
 
 export function parseArticleSource(source) {
 	if (typeof source !== 'string') throw new TypeError('文章内容必须是文本');
-	return parseFrontmatter(source, { frontmatter: 'preserve' });
+	const parsed = parseFrontmatter(source, { frontmatter: 'preserve' });
+	const props = parsed.frontmatter?.props;
+	return props && typeof props === 'object' && !Array.isArray(props) ? { ...parsed, frontmatter: { ...parsed.frontmatter, props: daysAsWritten(props) } } : parsed;
+}
+
+/**
+ * A row's values with their days as a 日期 column has them, `2026-12-27`: YAML reads one with no quotes round it (an AI's, one
+ * written by hand) as a moment, which was shown, and written back when another value changed, as `2026-12-27T00:00:00.000Z`.
+ */
+function daysAsWritten(props) {
+	const day = (value) => (value instanceof Date && !Number.isNaN(value.getTime()) && value.getTime() % 86_400_000 === 0 ? value.toISOString().slice(0, 10) : value);
+	return Object.fromEntries(Object.entries(props).map(([name, value]) => [name, Array.isArray(value) ? value.map(day) : day(value)]));
 }
 
 /**

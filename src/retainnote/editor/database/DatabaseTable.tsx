@@ -8,6 +8,7 @@ import {
 	calcKinds,
 	calcName,
 	calculate,
+	choicesOf,
 	filterOps,
 	shown,
 	TITLE,
@@ -764,7 +765,7 @@ export function Cell({ row, column, database, inPeek = false }: { row: Row; colu
 		);
 	}
 	if (column.type === 'select' || column.type === 'multi') {
-		const chosen = Array.isArray(value) ? value.map(String) : typeof value === 'string' && value ? [value] : [];
+		const chosen = choicesOf(value);
 		return (
 			<Pop
 				open={open}

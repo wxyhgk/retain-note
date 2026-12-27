@@ -8,8 +8,9 @@ import { createElement } from 'react';
 import { retainnoteRoot } from '../../common/page-errors';
 
 import { t } from '@blog/i18n/index.mjs';
-import { referenceText, sourceOf } from '@blog/database/blocks.mjs';
+import { referenceText, settingsProblem, sourceOf } from '@blog/database/blocks.mjs';
 import { readConfig, writeConfig, type DatabaseConfig } from '@blog/database/config.ts';
+import { DatabaseBroken } from './DatabaseBroken';
 import { LinkedDatabase, type DatabaseSpace } from './DatabaseLinked';
 import { said } from './database-parts';
 import { DatabaseView } from './DatabaseView';
@@ -124,6 +125,11 @@ export const databaseView = $view(databaseSchema.schema.node, () => (initial: Pr
 		if (source) {
 			dom.dataset.database = source;
 			root.render(createElement(LinkedDatabase, { key: source, slug: source, space }));
+		} else if (settingsProblem(text)) {
+			// Broken by hand or by a program: not shown as a database with no columns, which the next change would make it.
+			if (page.database) dom.dataset.database = page.slug;
+			else delete dom.dataset.database;
+			root.render(createElement(DatabaseBroken, { key: 'broken', text, ...(view.editable ? { save: write } : {}) }));
 		} else if (page.database) {
 			dom.dataset.database = page.slug;
 			root.render(createElement(DatabaseView, { key: page.slug, slug: page.slug, config: readConfig(text), change, host: space.host(page.slug) }));

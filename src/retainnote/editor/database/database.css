@@ -390,6 +390,9 @@
 .db .db-empty { padding: 20px 4px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-body); }
 .db .db-empty p { margin: 0 0 10px; }
 .db .db-empty-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.db .db-broken-text { display: block; width: 100%; margin: 0 0 10px; padding: var(--retainnote-sp-8); border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); background: transparent; color: rgb(var(--black)); font-family: var(--font-mono); font-size: var(--retainnote-fs-ui); line-height: 1.5; resize: vertical; }
+.db .db-broken-text:focus-visible { outline: 2px solid var(--retainnote-focus); outline-offset: -1px; }
+.db .db-chip:disabled { opacity: 0.55; cursor: default; }
 .db .db-note { margin: 0; padding: 14px 4px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); }
 .db .db-note.is-error { color: var(--danger); }
 

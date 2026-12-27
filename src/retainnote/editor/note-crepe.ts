@@ -34,6 +34,7 @@ import { SLASH_INLINE_TRIGGERS, SLASH_TRIGGERS } from './slash-search';
 import { withoutTrailingEmptyLines } from '@blog/document/index.ts';
 import { togglePlugins } from '@blog/editor-kit/blocks/toggle-block.ts';
 import { columnsPlugins } from '@blog/editor-kit/blocks/columns-block.ts';
+import { joinListsPlugin } from '@blog/editor-kit/blocks/join-lists.ts';
 import { listDropPlugin } from '@blog/editor-kit/blocks/list-drop.ts';
 import { tocPlugins } from '@blog/editor-kit/blocks/toc-block.ts';
 import { EDITOR_KEYS } from '../common/shortcuts.ts';
@@ -295,6 +296,7 @@ export function createNoteCrepe({ root, opening, scroller, images, renderPreview
 	crepe.editor.use(columnsPlugins());
 	// After columns: a drop beside a block is theirs; one on a list item's line, in three, this one's.
 	crepe.editor.use(listDropPlugin);
+	crepe.editor.use(joinListsPlugin);
 	// 目录 in the page, `[TOC]` in the file (toc-block.ts).
 	crepe.editor.use(tocPlugins);
 	// A task checked springs, a table's column snaps to as wide as the next (ArcMD's touches: touches.ts).

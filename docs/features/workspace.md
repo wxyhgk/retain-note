@@ -30,6 +30,11 @@
 - **代码**：`src/retainnote/pages/tree/PageTree.tsx`（`zoneAt`、拖放）、`src/retainnote/wiring/pages.ts`（`movePages`）
 - **测试**：`tests/e2e/page-tree.spec.ts`
 
+### 把一页拖进正文
+- **怎么用**：从页面树把一页（或 ⌘ 点选的几页）拖到正文里，松手处放下它的页面块，⌘Z 撤销；它在页面树里不动。拖到数据库上则成为数据库的一行。
+- **代码**：`src/retainnote/editor/file-drop.ts`（`droppedPages`）
+- **测试**：`tests/e2e/writing-pages.spec.ts`
+
 ### 把正文里的块拖到一页上
 - **怎么用**：正文里的块（拖手柄，或选中的几块）拖到页面树的一页上，那一页变成蓝底，松手就挪到那一页末尾；和拖页面本身分开，拖页面照旧是排序、放进去。块所在的页、块里页面块的那些页和它们下面的页不接收。详见 [editor.md](editor.md)「把块移到另一页」。
 - **代码**：`src/retainnote/pages/tree/PageTree.tsx`（`blockDropOn`）、`src/retainnote/common/block-drop.ts`、`src/retainnote/wiring/move-blocks.ts`
