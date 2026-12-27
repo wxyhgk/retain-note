@@ -20,7 +20,8 @@ env:
 jobs:
   browser:
     name: Browser (${{ matrix.part }})
-    runs-on: ubuntu-latest
+    # Not ubuntu-latest: Playwright 1.59 has no browser for 26.04.
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -43,7 +44,7 @@ jobs:
         id: terminal
         with:
           path: tools/retainnote-terminal/target/release/retainnote-terminal
-          key: terminal-${{ runner.os }}-${{ hashFiles('tools/retainnote-terminal/Cargo.*', 'tools/retainnote-terminal/src/**') }}
+          key: terminal-ubuntu-24.04-${{ hashFiles('tools/retainnote-terminal/Cargo.*', 'tools/retainnote-terminal/src/**') }}
       - name: Build the terminal
         if: steps.terminal.outputs.cache-hit != 'true'
         run: npm run terminal:build
