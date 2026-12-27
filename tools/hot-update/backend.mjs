@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 import { build } from 'esbuild';
 import { parseSync } from 'vite';
@@ -35,9 +35,54 @@ const owned = {
 	databases: /^articles\/(?:databases|ai-columns|database-tools)\./,
 };
 
+// A retained object still executes the code that constructed it. Fingerprint
+// the one-time factories separately, including their bundled imports. A change
+// to a handler, migration or synchronous installer can still go live.
+function resourceFingerprint(main, root, graph) {
+	const text = readFileSync(main, 'utf8');
+	const { program } = parseSync(main, text);
+	const factories = [], names = new Set(), files = new Set();
+	function walk(node, retained = false) {
+		if (!node || typeof node !== 'object') return;
+		const call = node.type === 'CallExpression' && node.callee.object?.name === 'life'
+			&& ['resource', 'onStart'].includes(node.callee.property?.name);
+		const acquire = node.type === 'Property' && node.key.name === 'acquire';
+		if (!retained && (call || acquire)) {
+			factories.push(text.slice(node.start, node.end));
+			retained = true;
+		}
+		if (retained && node.type === 'Identifier') names.add(node.name);
+		for (const child of Object.values(node)) walk(child, retained);
+	}
+	walk(program);
+	// Named acquire functions and other module-level helpers called by a
+	// factory are part of that factory even when declared below the installer.
+	const helpers = program.body.filter(node => node.type === 'FunctionDeclaration');
+	for (const name of names) {
+		const helper = helpers.find(node => node.id.name === name);
+		if (!helper) continue;
+		factories.push(text.slice(helper.start, helper.end));
+		walk(helper, true);
+	}
+	function include(path) {
+		// Retained hubs expose live handlers as defaults for standalone use.
+		// The installed module supplies the current implementation on each call.
+		if (files.has(path) || !graph[path] || path.endsWith('.live.mjs')) return;
+		files.add(path);
+		for (const dependency of graph[path].imports) if (!dependency.external) include(dependency.path);
+	}
+	for (const statement of program.body) {
+		if (statement.type !== 'ImportDeclaration' || !statement.specifiers.some(item => names.has(item.local.name))) continue;
+		include(slash(relative(root, resolve(main, '..', statement.source.value))));
+	}
+	const imports = [...files].sort().map(path => [path, hash(readFileSync(resolve(root, path)))]);
+	return hash(JSON.stringify([factories, imports]));
+}
+
 // A bridge per host import lets signed packages reuse the exact installed
 // dependency (including a single copy of i18n and the API reply symbols).
 export async function buildBackend(id, root, { entry, bridges = new Map() } = {}) {
+	root = realpathSync(root); // esbuild resolves imports from the physical directory.
 	const name = id.slice('backend-'.length);
 	const main = resolve(root, entry ?? backendEntries[id]);
 	const imports = new Map();
@@ -63,7 +108,8 @@ export async function buildBackend(id, root, { entry, bridges = new Map() } = {}
 		bundle: true, write: false, metafile: true, minify: true, plugins: [links], logLevel: 'silent',
 		define: { 'import.meta.url': '__backendModuleURL' },
 	});
-	const source = result.outputFiles[0].text;
+	const fingerprint = resourceFingerprint(main, root, result.metafile.inputs);
+	const source = result.outputFiles[0].text + 'export const resourceHash = ' + JSON.stringify(fingerprint) + ';\n';
 	const parsed = parseSync('backend.mjs', source).module;
 	for (const item of parsed.staticImports) {
 		const bridge = imports.get(item.moduleRequest.value);
@@ -96,6 +142,7 @@ export async function buildBackend(id, root, { entry, bridges = new Map() } = {}
 // esbuild links the bridge entries and the host together, so shared state has
 // one owner. The package itself never imports implementation chunks by hash.
 export async function desktopPackages(root) {
+	root = realpathSync(root);
 	const bridges = new Map();
 	const packages = await Promise.all(Object.keys(backendEntries).map(id => buildBackend(id, root, { bridges })));
 	// The same file used through a bridge is also part of the installed host.

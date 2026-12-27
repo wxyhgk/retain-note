@@ -4,6 +4,7 @@ import { modsRoutes } from '../routes/mods.mjs';
 
 export const modsModule = {
 	name: 'mods',
+	handoff: { version: 1, methods: {} },
 	requires: ['projectRoot', 'capabilities', 'warn'],
 	provides: ['mods'],
 	install: installMods,
@@ -15,9 +16,19 @@ export const modsModule = {
 function installMods({ projectRoot, capabilities, warn }, life) {
 	// 改装: changes to the RetainNote itself (by an AI of its panel, or by hand), kept beside its code, out of git
 	// (RETAINNOTE_MODS_DIR elsewhere: the browser tests' are their own root's); each change a version, undoable.
-	const mods = new Mods({ root: modsRoot(projectRoot), warn });
-	capabilities.register(createModsCapability({ mods }));
-	const unfollowMods = mods.follow();
-	life.onClose(() => unfollowMods.then(stop => stop()));
+	const { mods } = life.resource('files', owner => {
+		const mods = new Mods({ root: modsRoot(projectRoot), warn });
+		const unfollowMods = mods.follow();
+		owner.onClose(() => unfollowMods.then(stop => stop()));
+		return { mods };
+	});
+	const slot = life.resource('registration', () => ({ version: 0 }), slot => slot.remove?.());
+	const definition = createModsCapability({ mods });
+	if (definition.id !== 'mods') throw new Error('Unexpected mods capability');
+	life.onReplace(() => {
+		const version = Math.max(slot.version + 1, definition.version);
+		slot.remove = capabilities.register({ ...definition, version });
+		slot.version = version;
+	});
 	return { mods };
 }

@@ -11,6 +11,7 @@ import { ruleExtensionRoutes } from '../routes/rule-extensions.mjs';
 
 export const capabilitiesModule = {
 	name: 'capabilities',
+	handoff: { version: 1, methods: {}, acquire: acquireCapabilities },
 	live: { controlTreeRoutes, ruleExtensionRoutes },
 	requires: ['settingsFile', 'privateRoot', 'desktopReview', 'warn'],
 	provides: ['capabilities', 'capabilityAudit', 'capabilitySettings', 'agentSkills', 'setApprovalHandler'],
@@ -21,7 +22,7 @@ export const capabilitiesModule = {
 	],
 };
 
-async function installCapabilities({ settingsFile, privateRoot, desktopReview, warn }, life) {
+async function acquireCapabilities({ settingsFile, privateRoot, warn }, life) {
 	const capabilitySettings = new CapabilitySettings(settingsFile);
 	const disabledCapabilities = await capabilitySettings.disabled();
 	// What the AIs (and the 小程序, plugins, MCP) may use of the RetainNote, each use kept in the audit; whether the
@@ -39,8 +40,13 @@ async function installCapabilities({ settingsFile, privateRoot, desktopReview, w
 	const ready = Promise.withResolvers();
 	life.onStart(() => ruleExtensions.restore().finally(ready.resolve));
 	life.onClose(ready.resolve);
+	const setApprovalHandler = handler => { approveCapability = handler; };
+	return { capabilities, ruleExtensions, ready, capabilityAudit, capabilitySettings, agentSkills, setApprovalHandler };
+}
+
+function installCapabilities({ desktopReview }, life) {
+	const { capabilities, ruleExtensions, ready, capabilityAudit, capabilitySettings, agentSkills, setApprovalHandler } = life.acquired;
 	life.onRoutes((api, live) => live.controlTreeRoutes(api, capabilities));
 	life.onRoutes((api, live) => live.ruleExtensionRoutes(api, ruleExtensions, desktopReview, ready.promise));
-	const setApprovalHandler = handler => { approveCapability = handler; };
 	return { capabilities, capabilityAudit, capabilitySettings, agentSkills, setApprovalHandler };
 }

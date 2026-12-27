@@ -9,6 +9,18 @@ import { articleFileRoutes } from '../routes/article-files.mjs';
 
 export const filesModule = {
 	name: 'files',
+	handoff: {
+		version: 1,
+		methods: {
+			files: ['list', 'open', 'read', 'snapshot', 'stream'],
+			manager: [
+				'uploadLimitFor', 'list', 'upload', 'copyFrom', 'createFolder', 'move', 'trash', 'restore',
+				'trashArticle', 'restoreArticle', 'listTrash', 'purge', 'locate',
+			],
+			codeFiles: ['figure'], articleFiles: ['move'],
+		},
+		fields: { files: ['blogRoot', 'sizeLimit'], manager: ['blogRoot', 'trashRoot', 'history', 'uploadSizeLimit'] },
+	},
 	requires: ['blogRoot', 'articles', 'privateRoot'],
 	provides: ['files', 'manager', 'codeFiles', 'articleFiles'],
 	install: installFiles,
@@ -19,7 +31,7 @@ export const filesModule = {
 
 function installFiles({ blogRoot, articles, privateRoot }, life) {
 	const files = new FileRepository(blogRoot);
-	const codeFiles = new CodeFilePreviews(files);
+	const codeFiles = new CodeFilePreviews(files, { kept: life.resource('previews', () => new Map()) });
 	// Removed files wait here, outside blog/ and ignored by git, until someone empties it.
 	const manager = new ArticleFileManager(blogRoot, {
 		trashRoot: resolve(privateRoot, TRASH_FOLDER),
@@ -32,7 +44,7 @@ function installFiles({ blogRoot, articles, privateRoot }, life) {
 			const slug = decodePathComponent(publicFileMatch[1]);
 			const root = decodePathComponent(publicFileMatch[2]);
 			const resourcePath = decodePathComponent(publicFileMatch[3]);
-			await sendFile(response, await files.stream(slug, root, resourcePath, { range: request.headers.range }));
+			await sendFile(response, await life.services.files.stream(slug, root, resourcePath, { range: request.headers.range }));
 		} catch (error) {
 			const message = error instanceof Error ? error.message : t('页面资源读取失败');
 			const status = Number.isInteger(error?.statusCode) ? error.statusCode : 500;

@@ -7,7 +7,7 @@ import { loadModules } from './modules.mjs';
 function contract(mod) {
 	return JSON.stringify([
 		mod.name, mod.requires, mod.provides, typeof mod.install,
-		mod.handoff && [mod.handoff.methods, mod.handoff.fields, mod.handoff.resources],
+		mod.handoff && [mod.handoff.methods, mod.handoff.fields, mod.handoff.functions, typeof mod.handoff.acquire, mod.handoff.resources],
 		Object.keys(mod.live ?? {}).sort().map(key => [key, typeof mod.live[key]]),
 		(mod.routes ?? []).map(route => [route.requires, typeof route.register]),
 	]);
@@ -44,7 +44,7 @@ async function readPackage(root, original, code) {
 		]);
 		const mod = namespace[original.name + 'Module'];
 		if (!mod || contract(mod) !== contract(original)) throw new Error('Incompatible backend contract: ' + id);
-		return { ...mod, setupHash: setup };
+		return { ...mod, setupHash: setup, resourceHash: namespace.resourceHash };
 	} finally {
 		clearTimeout(timer);
 	}
@@ -117,6 +117,11 @@ export async function installPackages(modules, context, store) {
 				return;
 			}
 			const next = await readPackage(context.projectRoot, original, code);
+			if (next.resourceHash !== selected.get(id).resourceHash) {
+				deferred.set(id, version);
+				context.warn(id + ' v' + version + ' requires restart to replace retained resources');
+				return;
+			}
 			await store.activateBackend(id, version, () => backend.prepareReplacement(next, migrate));
 			selected.set(id, next);
 			deferred.delete(id);

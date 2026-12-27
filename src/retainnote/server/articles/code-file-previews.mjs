@@ -19,10 +19,11 @@ const KEPT = 16;
  * a short one. A drawing is kept until its file changes.
  */
 export class CodeFilePreviews {
-	#kept = new Map();
+	#kept;
 
 	/** @param {import('../files/file-repository.mjs').FileRepository} files */
-	constructor(files, { sizeLimit = CODE_FILE_SIZE_LIMIT } = {}) {
+	constructor(files, { sizeLimit = CODE_FILE_SIZE_LIMIT, kept = new Map() } = {}) {
+		this.#kept = kept;
 		this.files = files;
 		this.sizeLimit = sizeLimit;
 	}

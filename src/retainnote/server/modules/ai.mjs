@@ -9,6 +9,14 @@ import { aiSideRoutes } from '../routes/ai-index.mjs';
 
 export const aiModule = {
 	name: 'ai',
+	handoff: {
+		version: 1,
+		acquire: acquireAi,
+		methods: {
+			aiProcess: ['loop', 'replace'], aiSide: ['conversation', 'turnOf'], cheap: ['ask', 'ready', 'noneSaid'],
+		},
+		functions: ['notify'],
+	},
 	live: { forwardAi, aiSideRoutes },
 	requires: [
 		'projectRoot', 'notesRoot', 'testing', 'blogRoot', 'privateRoot', 'settingsFile', 'testBlogRoot',
@@ -26,8 +34,8 @@ export const aiModule = {
 	],
 };
 
-async function installAi({
-	projectRoot, notesRoot, testing, blogRoot, privateRoot, settingsFile, testBlogRoot, httpServer, ownUrl, desktopReview, warn,
+async function acquireAi({
+	projectRoot, blogRoot, privateRoot, settingsFile, testBlogRoot, httpServer, ownUrl, desktopReview, warn,
 	capabilities, setApprovalHandler, programEnv, articles, articleFolder, repositories, toReview, drive, watcher,
 	localeSettings, appearanceSettings, pluginSettings, embeddingSettings,
 }, life) {
@@ -63,14 +71,6 @@ async function installAi({
 	life.onClose(() => host.stop());
 	life.onStart(() => host.start());
 	setApprovalHandler(ai.approveCapability);
-	if (aiProcess) {
-		life.use((request, response, path, live) => aiProcess.handle(request, response, live.forwardAi));
-	} else {
-		life.onRoutes((api, live) => live.aiSideRoutes(api, {
-			projectRoot, notesRoot, blogRoot, testing, agentSettings, aiSettings,
-			capabilities, articles, articleFolder, repositories, ...inProcess.parts,
-		}));
-	}
 	// Only --desktop-review owns this channel. On Windows the pipe isn't a
 	// FIFO, and Electron's preloaded EOF listener terminates this process
 	// synchronously. Record the quit first, while the agent can still see it.
@@ -83,6 +83,19 @@ async function installAi({
 	const unwatchForAi = watcher.subscribe((changes) => void Promise.resolve(ai.pagesChanged(changes, () => articles.list())).catch((error) => warn(error instanceof Error ? error.message : String(error))));
 	life.onClose(unwatchForAi);
 	const answering = inProcess ? () => inProcess.parts.conversations.live().filter(summary => summary.state === 'running').length : null;
+	return { aiSettings, agentSettings, aiProcess, ai, inProcess, answering };
+}
+
+function installAi({ projectRoot, notesRoot, blogRoot, testing, capabilities, articles, articleFolder, repositories }, life) {
+	const { aiSettings, agentSettings, aiProcess, ai, inProcess, answering } = life.acquired;
+	if (aiProcess) {
+		life.use((request, response, path, live) => aiProcess.handle(request, response, live.forwardAi));
+	} else {
+		life.onRoutes((api, live) => live.aiSideRoutes(api, {
+			projectRoot, notesRoot, blogRoot, testing, agentSettings, aiSettings,
+			capabilities, articles, articleFolder, repositories, ...inProcess.parts,
+		}));
+	}
 	return {
 		aiSettings, agentSettings, aiEvents: ai.events, answering,
 		aiProcess: aiProcess && {

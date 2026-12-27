@@ -8,7 +8,25 @@ function sync(value) {
 	return value;
 }
 
-export function createHandoff(initial, inputs, life, report) {
+// Candidate callbacks are inert until the whole module has been validated.
+export function createHooks() {
+	const hooks = { routes: [], upgrades: [], observers: [], handlers: [], replace: null };
+	const register = {
+		onRoutes(fn) { hooks.routes.push(fn); },
+		onUpgrade(fn) { hooks.upgrades.push(fn); },
+		onRequest(fn) { hooks.observers.push(fn); },
+		use(fn) { hooks.handlers.push(fn); },
+		onReplace(fn) {
+			if (hooks.replace) throw new Error('Duplicate backend replacement callback');
+			if (typeof fn !== 'function') throw new TypeError('Invalid backend replacement callback');
+			hooks.replace = live => sync(fn(live));
+		},
+	};
+	return { hooks, register };
+}
+
+export async function createHandoff(initial, inputs, life, report) {
+	const acquired = await initial.handoff.acquire?.(inputs, life);
 	const resources = new Map();
 	const services = Object.create(null);
 	let current;
@@ -59,8 +77,10 @@ export function createHandoff(initial, inputs, life, report) {
 				state = structuredClone(sync(migrate(state, previous.version, spec.version)));
 			}
 		}
+		const { hooks, register } = createHooks();
 		const scope = {
-			state, services, track,
+			...register, state, services, track, acquired,
+			get stopped() { return life.stopped; },
 			get live() { return life.live; },
 			onStart(start) { if (!current) life.onStart(start); },
 			onClose(stop) { stops.push(stop); },
@@ -69,7 +89,7 @@ export function createHandoff(initial, inputs, life, report) {
 				used.add(key);
 				if (!resources.has(key)) {
 					if (current) throw new Error('Unknown backend resource: ' + key);
-					const value = sync(create());
+					const value = sync(create(life));
 					resources.set(key, value);
 					if (close) life.onClose(() => close(value));
 				}
@@ -77,7 +97,7 @@ export function createHandoff(initial, inputs, life, report) {
 			},
 		};
 		try {
-			const provided = sync(mod.install(inputs, scope));
+			const provided = sync(mod.install?.(inputs, scope)) ?? {};
 			scope.state = undefined; // A persistent listener may retain this scope.
 			if (used.size !== resources.size) throw new Error('Missing backend resource');
 			if (!provided || Object.keys(provided).length !== mod.provides.length) throw new Error('Invalid backend exports');
@@ -85,7 +105,13 @@ export function createHandoff(initial, inputs, life, report) {
 				const value = provided[key];
 				if (!Object.hasOwn(provided, key)) throw new Error('Missing backend export: ' + key);
 				const methods = spec.methods[key];
-				if (methods) {
+				if (spec.functions?.includes(key)) {
+					if (typeof value !== 'function') throw new Error('Missing backend function: ' + key);
+					if (!current) services[key] = (...args) => track(current.exports[key](...args));
+					continue;
+				}
+				if (methods && value != null) {
+					if (current && services[key] == null) throw new Error('Changed optional service: ' + key);
 					for (const name of methods) {
 						if (typeof value?.[name] !== 'function') throw new Error('Missing backend method: ' + key + '.' + name);
 					}
@@ -93,10 +119,11 @@ export function createHandoff(initial, inputs, life, report) {
 						if (!(field in value)) throw new Error('Missing backend field: ' + key + '.' + field);
 					}
 				} else if (current && value !== services[key]) throw new Error('Changed shared service: ' + key);
-				if (!current) services[key] = methods ? expose(key, methods) : value;
+				if (!current) services[key] = methods && value != null ? expose(key, methods) : value;
 			}
-			const next = { spec, exports: provided, stops };
+			const next = { spec, exports: provided, stops, hooks };
 			return {
+				hooks,
 				abort: () => release(stops),
 				commit() {
 					const old = current;
@@ -111,5 +138,5 @@ export function createHandoff(initial, inputs, life, report) {
 	}
 	prepare(initial).commit();
 	life.onClose(() => release(current.stops));
-	return { services: Object.freeze(services), prepare };
+	return { services: Object.freeze(services), hooks: current.hooks, prepare };
 }

@@ -4,6 +4,7 @@ import { LiveArticles } from '../collab/live-articles.mjs';
 
 export const collaborationModule = {
 	name: 'collaboration',
+	handoff: { version: 1, methods: {} },
 	live: { upgradeDocument },
 	requires: ['privateRoot', 'articles', 'watcher', 'logger'],
 	provides: ['liveArticles'],
@@ -13,13 +14,12 @@ export const collaborationModule = {
 function installCollaboration({ privateRoot, articles, watcher, logger }, life) {
 	// 实时协同（试验）: the pages open with it on share one document per page (server/collab/), by a WebSocket on this
 	// port; kept in the notes' .retainnote-cache/collab (the browser tests': beside their blog/).
-	const liveArticles = new LiveArticles({
+	const liveArticles = life.resource('hub', () => new LiveArticles({
 		folder: resolve(privateRoot, '.retainnote-cache', 'collab'),
 		snapshot: (slug) => articles.snapshot(slug),
 		watcher,
 		log: (message) => logger.warn(message),
-	});
+	}), hub => hub.close());
 	life.onUpgrade((request, socket, head) => liveArticles.upgrade(request, socket, head, life.live.upgradeDocument));
-	life.onClose(() => liveArticles.close());
 	return { liveArticles };
 }

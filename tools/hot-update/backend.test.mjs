@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { generateKeyPairSync } from 'node:crypto';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -294,4 +294,44 @@ test('signed installer migration waits for writes, keeps handles and rolls back 
 	assert.deepEqual(await store.active(), { [id]: 6 });
 	await backend.close();
 	assert.deepEqual(calls, ['open', 'close 2', 'close 1', 'close 2', 'close 1', 'release']);
+});
+
+test('only changes to retained constructors and their bundled dependencies require fresh resources', async t => {
+	const root = await mkdtemp(join(tmpdir(), 'rn-resource-'));
+	t.after(() => rm(root, { recursive: true, force: true }));
+	const folder = 'src/retainnote/server';
+	await cp(join(repository, folder), join(root, folder), { recursive: true });
+	const fingerprint = async () => {
+		const { source } = JSON.parse(await buildModule('backend-monitor', { root }));
+		return source.match(/export const resourceHash = "([a-f0-9]{64})"/u)[1];
+	};
+	const before = await fingerprint();
+	const path = join(root, folder, 'modules/monitor.mjs');
+	const original = await readFile(path, 'utf8');
+	await writeFile(path, original.replace('life.onRequest', 'void 42; life.onRequest'));
+	assert.equal(await fingerprint(), before);
+	await writeFile(path, original.replace("name: 'main'", "name: 'new'"));
+	assert.notEqual(await fingerprint(), before);
+	await writeFile(path, original);
+	const live = join(root, folder, 'loop-request.live.mjs');
+	await writeFile(live, await readFile(live, 'utf8') + '\n// changed request handler');
+	assert.equal(await fingerprint(), before);
+	const loop = join(root, folder, 'loop-delay.mjs');
+	await writeFile(loop, await readFile(loop, 'utf8') + '\n// changed sampler');
+	assert.notEqual(await fingerprint(), before);
+});
+
+test('a changed retained resource waits for a clean boot without retiring the running instance', async t => {
+	const { store, stage, boot, get, warnings } = await fixture(t);
+	const { packages } = await boot();
+	const next = JSON.parse(release('changed'));
+	next.source += 'export const resourceHash = "changed";';
+	await stage(1, JSON.stringify(next));
+	await packages.update(id, 1);
+	assert.deepEqual(await store.pending(), { [id]: 1 });
+	assert.match(warnings.join(' '), /requires restart/);
+	assert.deepEqual(await get(), ['base', 'base']);
+	await boot();
+	assert.deepEqual(await store.pending(), {});
+	assert.deepEqual(await get(), ['changed', 'changed']);
 });

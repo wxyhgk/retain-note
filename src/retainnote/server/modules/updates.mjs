@@ -3,6 +3,7 @@ import { createUpdateBackend } from '../updates/backend.mjs';
 
 export const updatesModule = {
 	name: 'updates',
+	handoff: { version: 1, methods: {}, functions: ['jobProgram'] },
 	live: { applyRelease },
 	requires: ['capabilities', 'aiProcess', 'warn', 'semantic', 'tasks', 'loop'],
 	provides: ['updateBackend', 'jobProgram'],
@@ -10,14 +11,13 @@ export const updatesModule = {
 };
 
 function installUpdates({ capabilities, aiProcess, warn, semantic, tasks, loop }, life) {
-	const updateBackend = createUpdateBackend({
+	const updateBackend = life.resource('backend', owner => createUpdateBackend({
 		capabilities, aiProcess, warn,
 		runtime: {
 			semantic,
 			tasks,
 			loops: async () => [loop?.describe(), ...(aiProcess ? [await aiProcess.loop()] : [])].filter(Boolean),
 		},
-	}, () => life.live);
-	life.onClose(() => updateBackend.dispose());
+	}, () => owner.live), backend => backend.dispose());
 	return { updateBackend, jobProgram: original => updateBackend.program(original) };
 }

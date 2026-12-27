@@ -31,7 +31,7 @@ const entries = {
 };
 export const backendModules = Object.freeze(backendNames.map(name => {
 	const entry = entries[name];
-	return { ...entry[name + 'Module'], setupHash: entry.setupHash };
+	return { ...entry[name + 'Module'], setupHash: entry.setupHash, resourceHash: entry.resourceHash };
 }));
 
 export function backendContext({ projectRoot, httpServer, site, builds, desktopReview, devServer, logger = console } = {}) {

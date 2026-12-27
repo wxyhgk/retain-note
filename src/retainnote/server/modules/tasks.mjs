@@ -5,6 +5,11 @@ import { ocrRoutes } from '../routes/ocr.mjs';
 
 export const tasksModule = {
 	name: 'tasks',
+	handoff: {
+		version: 1,
+		methods: { tasks: ['list', 'get', 'start', 'cancel', 'subscribe', 'flush'] },
+		fields: { tasks: ['ready'] },
+	},
 	requires: ['privateRoot', 'warn'],
 	provides: ['tasks'],
 	install: installTasks,
@@ -15,8 +20,7 @@ export const tasksModule = {
 };
 
 function installTasks({ privateRoot, warn }, life) {
-	const tasks = new Tasks({ stateFile: resolve(privateRoot, '.retainnote-cache', 'tasks.json'), warn });
-	life.onClose(() => {
+	const tasks = life.resource('queue', () => new Tasks({ stateFile: resolve(privateRoot, '.retainnote-cache', 'tasks.json'), warn }), tasks => {
 		for (const task of tasks.list()) if (task.state === 'running') tasks.cancel(task.id);
 		return tasks.flush();
 	});
