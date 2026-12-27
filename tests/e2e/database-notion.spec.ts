@@ -564,6 +564,10 @@ test('values not as their columns have them are shown as they are written, the s
 	const row = block.locator('.database-row').first();
 	await expect(row.locator('.db-pill')).toHaveText(['2024']);
 	await expect(row.locator('[data-column="能量"]')).toHaveText('0.3');
+	// Edited, it is there to its last digit.
+	await row.locator('[data-column="能量"] [data-database-cell]').click();
+	await expect(p.locator('.db-cell-edit :is(input, textarea)')).toHaveValue('0.30000000000000004');
+	await p.keyboard.press('Escape');
 	await expect(row.locator('[data-column="说明"]')).toHaveText('{"a":1}');
 	await expect(row.getByRole('checkbox', { checked: true })).toHaveCount(0);
 	await open(p, { columns, view: 'gallery' }, values);
