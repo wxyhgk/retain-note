@@ -49,7 +49,8 @@ const scrollerOf = (element: Element): HTMLElement | null => element.closest<HTM
 
 /**
  * `anchor` (a part by its key, or an element) kept at its place on the screen for a moment: the conversation scrolled
- * each frame by however far it is off (at once, not smoothly).
+ * each frame by however far it is off (at once, not smoothly). Not once the reader scrolls or presses in it meanwhile:
+ * they were taken back to it, a menu just opened there out of sight with its block.
  */
 function hold(box: HTMLElement, anchor: { element: Element | null; key: string | null; top: number }): void {
 	const scroller = scrollerOf(box);
@@ -58,12 +59,21 @@ function hold(box: HTMLElement, anchor: { element: Element | null; key: string |
 	scroller.dispatchEvent(new Event(LEAVE_END));
 	const find = () => (anchor.key ? box.querySelector(`[data-fold-key="${CSS.escape(anchor.key)}"]`) : anchor.element?.isConnected ? anchor.element : null);
 	const until = performance.now() + MOVE + 240;
+	// (⌘ or Ctrl + the wheel: the gesture through the levels, held as it goes.)
+	const taken = new AbortController();
+	const wheel = (event: WheelEvent) => {
+		if (!event.ctrlKey && !event.metaKey) taken.abort();
+	};
+	scroller.addEventListener('wheel', wheel, { passive: true, signal: taken.signal });
+	scroller.addEventListener('pointerdown', () => taken.abort(), { passive: true, signal: taken.signal });
 	const step = () => {
+		if (taken.signal.aborted) return;
 		const element = find();
-		if (!element) return;
+		if (!element) return taken.abort();
 		const off = element.getBoundingClientRect().top - anchor.top;
 		if (Math.abs(off) > 0.5) scroller.scrollTo({ top: scroller.scrollTop + off, behavior: 'instant' });
 		if (performance.now() < until) requestAnimationFrame(step);
+		else taken.abort();
 	};
 	step();
 }
