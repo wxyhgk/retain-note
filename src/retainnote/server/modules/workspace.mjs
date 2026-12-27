@@ -10,7 +10,22 @@ import { notionRoutes } from '../routes/notion.mjs';
 import { upkeepRoutes } from '../routes/upkeep.mjs';
 import { webRoutes } from '../routes/web.mjs';
 
-export function installWorkspace({ projectRoot, httpServer }, life) {
+export const workspaceModule = {
+	name: 'workspace',
+	requires: ['projectRoot', 'httpServer'],
+	provides: [
+		'notesRoot', 'blogRoot', 'settingsFile', 'privateRoot', 'testBlogRoot', 'testDriveRoot', 'testing',
+		'articleFolder', 'ownUrl', 'programEnv',
+	],
+	install: installWorkspace,
+	routes: [
+		{ register: upkeepRoutes, requires: ['blogRoot', 'notesRoot', 'projectRoot', 'testing', 'manager', 'drive'] },
+		{ register: webRoutes, requires: ['articles'] },
+		{ register: notionRoutes, requires: ['projectRoot', 'blogRoot', 'articles', 'history', 'manager', 'site'] },
+	],
+};
+
+function installWorkspace({ projectRoot, httpServer }, life) {
 	// Browser tests point the RetainNote at a copy of their fixtures instead of blog/.
 	const testBlogRoot = ownEnv('BLOG_DIR') ? resolve(ownEnv('BLOG_DIR')) : null;
 	// The author's notes (blog/, apps/, chats/, templates/, settings…), the code being here (notes-root.mjs).
@@ -34,6 +49,5 @@ export function installWorkspace({ projectRoot, httpServer }, life) {
 	const programEnv = programEnvOf({ projectRoot, notes, blogRoot, url: ownUrl });
 	const testing = { blog: Boolean(testBlogRoot), drive: Boolean(testDriveRoot) };
 	const articleFolder = slug => articleBundlePaths(blogRoot, slug).directory;
-	life.routes(upkeepRoutes, webRoutes, notionRoutes);
 	return { notesRoot: notes, blogRoot, settingsFile, privateRoot, testBlogRoot, testDriveRoot, testing, articleFolder, ownUrl, programEnv };
 }

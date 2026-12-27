@@ -7,7 +7,7 @@ import { fileWorkspace, keepGeneratedFile, openGeneratedFile } from '@blog/agent
 import { articleBundlePaths } from '../../../articles/bundle-paths.mjs';
 import { refuse } from '../refusal.mjs';
 import { validateResourcePath } from '../files/file-repository.mjs';
-import { QQ_DIRECT_FILE_LIMIT } from '../notify/qq-bot.mjs';
+import { QQ_DIRECT_FILE_LIMIT } from '../core/notice-policy.mjs';
 
 const DELIVERABLE = new Set(['.pdf', '.zip', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp']);
 

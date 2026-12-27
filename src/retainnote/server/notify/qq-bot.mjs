@@ -1,6 +1,9 @@
 import { t } from '@blog/i18n/index.mjs';
 import { onThisMachine } from '../on-this-machine.mjs';
 import { plainOf } from './assistant-messages.mjs';
+import { QQ_DIRECT_FILE_LIMIT } from '../core/notice-policy.mjs';
+
+export { QQ_DIRECT_FILE_LIMIT };
 
 /**
  * QQ 机器人 (QQ's official bot platform, bot.q.qq.com): how the RetainNote talks to the author on their phone. The bot is
@@ -23,8 +26,6 @@ import { plainOf } from './assistant-messages.mjs';
 export const QQ_TOKEN_BASE = 'https://bots.qq.com';
 /** QQ's API: the one domain since 2026-08 (its changelog); the older one, which SDKs still use, if that cannot be reached. */
 export const QQ_API_BASES = ['https://api.sgroup.qq.com', 'https://api.bot.qq.com'];
-/** Local binary uploads over the C2C files endpoint. Larger files use a different API. */
-export const QQ_DIRECT_FILE_LIMIT = 5_000_000;
 /** GROUP_AND_C2C_EVENT: one-to-one and group messages. */
 const INTENTS = 1 << 25;
 /** Waits before connecting again, growing; the last one kept. */

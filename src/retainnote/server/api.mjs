@@ -2,6 +2,7 @@ import { pipeline } from 'node:stream/promises';
 import { inRequestLocale } from '@blog/i18n/server.mjs';
 import { RetainNotePathError } from '../../articles/bundle-paths.mjs';
 import { t } from '@blog/i18n/index.mjs';
+import { fromRetainNote } from './request-origin.mjs';
 import { refuse } from './refusal.mjs';
 import { WRITE_ORIGIN_HEADER } from '../disk-change.mjs';
 import { withWriteOrigin } from './files/write-origin.mjs';
@@ -180,21 +181,6 @@ export function decodePathComponent(component) {
 	} catch {
 		throw new RetainNotePathError(t('资源 URL 编码无效'));
 	}
-}
-
-/**
- * Whether a request to the API comes from the RetainNote's own pages. Its `Origin`, if it has one, is this server's
- * (scheme, host, port: the Host it was asked by, which Vite has checked), so a page of another local server (another
- * port) is refused; and the browser does not say it came from another site (`Sec-Fetch-Site`, which comes with
- * requests that have no Origin, an image's say). Programs on this machine (no Origin) are let through: they could
- * read the files anyway, and what the RetainNote itself fetches for an app never reaches here (mini-apps.mjs).
- */
-function fromRetainNote(request) {
-	const origin = request.headers.origin;
-	const host = request.headers.host;
-	if (origin !== undefined && origin !== `http://${host}` && origin !== `https://${host}`) return false;
-	const site = request.headers['sec-fetch-site'];
-	return site === undefined || site === 'same-origin' || site === 'none';
 }
 
 /** Streams a file (of an article, of the drive): a log of hundreds of megabytes is served like a picture. */

@@ -15,7 +15,28 @@ import { appDataRoutes } from '../routes/app-data.mjs';
 import { appPackageRoutes } from '../routes/app-packages.mjs';
 import { appRoutes } from '../routes/apps.mjs';
 
-export function installApps({ projectRoot, notesRoot: notes, privateRoot, programEnv, capabilities, logger }, life) {
+export const appsModule = {
+	name: 'apps',
+	requires: ['projectRoot', 'notesRoot', 'privateRoot', 'programEnv', 'capabilities', 'logger'],
+	provides: [
+		'miniApps', 'appPackages', 'appData', 'projectApps', 'appCapabilities', 'appCheckpoints',
+		'appChanges', 'appsReady',
+	],
+	install: installApps,
+	routes: [
+		{
+			register: appRoutes,
+			requires: [
+				'notesRoot', 'tasks', 'appsReady', 'miniApps', 'appPackages', 'projectApps', 'appCapabilities',
+				'appCheckpoints', 'programEnv', 'articleFolder', 'testing',
+			],
+		},
+		{ register: appDataRoutes, requires: ['miniApps', 'appPackages', 'appData', 'appsReady'] },
+		{ register: appPackageRoutes, requires: ['appPackages', 'miniApps', 'appCapabilities', 'appsReady'] },
+	],
+};
+
+function installApps({ projectRoot, notesRoot: notes, privateRoot, programEnv, capabilities, logger }, life) {
 	// 小程序: the tools of the notes' apps/ and the RetainNote's own (代码库, 图片库…), each in a floating window.
 	const appsFolder = resolve(notes, 'apps');
 	const builtInApps = resolve(projectRoot, 'apps');
@@ -111,7 +132,6 @@ export function installApps({ projectRoot, notesRoot: notes, privateRoot, progra
 		if (!appFileMatch) return false;
 		return (await serveApp(resources, request, response, rawPathname, appFileMatch)) !== false;
 	});
-	life.routes(appRoutes, appDataRoutes, appPackageRoutes);
 	return { miniApps, appPackages, appData, projectApps, appCapabilities, appCheckpoints, appChanges, appsReady };
 }
 

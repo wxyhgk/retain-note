@@ -7,7 +7,17 @@ import { decodePathComponent, sendFile, sendJson } from '../api.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { articleFileRoutes } from '../routes/article-files.mjs';
 
-export function installFiles({ blogRoot, articles, privateRoot }, life) {
+export const filesModule = {
+	name: 'files',
+	requires: ['blogRoot', 'articles', 'privateRoot'],
+	provides: ['files', 'manager', 'codeFiles', 'articleFiles'],
+	install: installFiles,
+	routes: [
+		{ register: articleFileRoutes, requires: ['files', 'manager', 'articleFiles', 'drive', 'testing', 'blogRoot'] },
+	],
+};
+
+function installFiles({ blogRoot, articles, privateRoot }, life) {
 	const files = new FileRepository(blogRoot);
 	const codeFiles = new CodeFilePreviews(files);
 	// Removed files wait here, outside blog/ and ignored by git, until someone empties it.
@@ -30,6 +40,5 @@ export function installFiles({ blogRoot, articles, privateRoot }, life) {
 		}
 		return true;
 	});
-	life.routes(articleFileRoutes);
 	return { files, manager, codeFiles, articleFiles };
 }

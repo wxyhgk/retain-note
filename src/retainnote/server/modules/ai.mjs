@@ -6,8 +6,26 @@ import { ownEnv } from '../own-names.mjs';
 import { aiRoutes } from '../routes/ai.mjs';
 import { aiSideRoutes } from '../routes/ai-index.mjs';
 
-export async function installAi({
-	projectRoot, blogRoot, privateRoot, settingsFile, testBlogRoot, httpServer, ownUrl, desktopReview, warn,
+export const aiModule = {
+	name: 'ai',
+	requires: [
+		'projectRoot', 'notesRoot', 'testing', 'blogRoot', 'privateRoot', 'settingsFile', 'testBlogRoot',
+		'httpServer', 'ownUrl', 'desktopReview', 'warn', 'capabilities', 'setApprovalHandler', 'programEnv',
+		'articles', 'articleFolder', 'repositories', 'toReview', 'drive', 'watcher', 'localeSettings',
+		'appearanceSettings', 'pluginSettings', 'embeddingSettings',
+	],
+	provides: [
+		'aiSettings', 'agentSettings', 'aiEvents', 'answering', 'aiProcess', 'aiSide', 'notify',
+		'onPageStarted', 'cheap',
+	],
+	install: installAi,
+	routes: [
+		{ register: aiRoutes, requires: ['articles', 'files', 'aiSettings', 'history'] },
+	],
+};
+
+async function installAi({
+	projectRoot, notesRoot, testing, blogRoot, privateRoot, settingsFile, testBlogRoot, httpServer, ownUrl, desktopReview, warn,
 	capabilities, setApprovalHandler, programEnv, articles, articleFolder, repositories, toReview, drive, watcher,
 	localeSettings, appearanceSettings, pluginSettings, embeddingSettings,
 }, life) {
@@ -46,7 +64,10 @@ export async function installAi({
 	if (aiProcess) {
 		life.use((request, response) => aiProcess.handle(request, response));
 	} else {
-		life.routes((api, services) => aiSideRoutes(api, { ...services, ...inProcess.parts }));
+		life.onRoutes(api => aiSideRoutes(api, {
+			projectRoot, notesRoot, blogRoot, testing, agentSettings, aiSettings,
+			capabilities, articles, articleFolder, repositories, ...inProcess.parts,
+		}));
 	}
 	// Only --desktop-review owns this channel. On Windows the pipe isn't a
 	// FIFO, and Electron's preloaded EOF listener terminates this process
@@ -60,9 +81,17 @@ export async function installAi({
 	const unwatchForAi = watcher.subscribe((changes) => void Promise.resolve(ai.pagesChanged(changes, () => articles.list())).catch((error) => warn(error instanceof Error ? error.message : String(error))));
 	life.onClose(unwatchForAi);
 	const answering = inProcess ? () => inProcess.parts.conversations.live().filter(summary => summary.state === 'running').length : null;
-	life.routes(aiRoutes);
 	return {
-		aiSettings, agentSettings, aiProcess, aiSide: ai, aiEvents: ai.events, answering,
+		aiSettings, agentSettings, aiEvents: ai.events, answering,
+		aiProcess: aiProcess && {
+			loop: () => aiProcess.loop(),
+			replace: (version, code) => aiProcess.replace(version, code),
+		},
+		aiSide: {
+			conversation: id => ai.conversation(id),
+			turnOf: (id, token) => ai.turnOf(id, token),
+		},
+		notify: notice => ai.notify(notice),
 		onPageStarted: inProcess?.parts.onPageStarted ?? ai.onPageStarted,
 		cheap: { ask: askCheap, ready: cheapReady, noneSaid: noCheapSaid },
 	};

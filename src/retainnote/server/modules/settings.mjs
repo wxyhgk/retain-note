@@ -10,7 +10,22 @@ import { prefRoutes } from '../routes/prefs.mjs';
 import { deviceRoutes } from '../routes/devices.mjs';
 import { settingRoutes } from '../routes/settings.mjs';
 
-export function installSettings({ blogRoot, settingsFile }, life) {
+export const settingsModule = {
+	name: 'settings',
+	requires: ['blogRoot', 'settingsFile'],
+	provides: [
+		'localeSettings', 'appearanceSettings', 'authorPrefs', 'devicesHere', 'embeddingSettings',
+		'pluginSettings',
+	],
+	install: installSettings,
+	routes: [
+		{ register: settingRoutes, requires: ['localeSettings', 'appearanceSettings', 'projectRoot', 'remote', 'onPageStarted'] },
+		{ register: prefRoutes, requires: ['authorPrefs'] },
+		{ register: deviceRoutes, requires: ['devicesHere'] },
+	],
+};
+
+function installSettings({ blogRoot, settingsFile }, life) {
 	// Those turned off in the RetainNote (插件) are not applied.
 	const pluginSettings = new PluginSettings(settingsFile);
 	const localeSettings = new LocaleSettings(settingsFile);
@@ -20,6 +35,5 @@ export function installSettings({ blogRoot, settingsFile }, life) {
 	// Who has the RetainNote open now (this machine's windows, other devices) and what each looks at.
 	const devicesHere = new DevicesHere();
 	const embeddingSettings = new EmbeddingSettings(settingsFile);
-	life.routes(settingRoutes, prefRoutes, deviceRoutes);
 	return { localeSettings, appearanceSettings, authorPrefs, devicesHere, embeddingSettings, pluginSettings };
 }

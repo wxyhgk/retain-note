@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { WebSocketServer } from 'ws';
 import { t } from '@blog/i18n/index.mjs';
-import { allowedUpgrade } from '../collab/live-articles.mjs';
+import { allowedUpgrade } from '../request-origin.mjs';
 import { SharedPage, memberName } from './room.mjs';
 import { RoomError, check } from './room-error.mjs';
 import { JOURNAL_FILE, ShareJournal } from './journal.mjs';

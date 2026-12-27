@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { availableLocales, t } from '@blog/i18n/index.mjs';
-import { KINDS, quietWindow } from '../notify/notifier.mjs';
+import { KINDS, quietWindow } from '../core/notice-policy.mjs';
 import { THEMES, TEXT_SIZES } from '../../common/appearance-values.mjs';
 
 const MAX_UNDO = 200;

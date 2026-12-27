@@ -1,15 +1,12 @@
 import { RetainNoteApi } from '../api.mjs';
+import { planModules, selectServices } from './dependencies.mjs';
 
-/**
- * Install in dependency order. Each module sees an immutable snapshot of the
- * services provided so far. Routes bind after setup, when all providers exist.
- * No module owns the HTTP server or needs to know who will close it.
- */
 export async function loadModules(modules, context) {
 	const { httpServer, warn } = context;
 	const api = new RetainNoteApi();
 	const starts = [], stops = [], routes = [], observers = [], handlers = [];
-	let services = Object.freeze({ ...context });
+	const { order } = planModules(modules, context);
+	const services = Object.assign(Object.create(null), context);
 	let closed;
 	const report = error => warn(error instanceof Error ? error.message : String(error));
 	function start() {
@@ -38,19 +35,25 @@ export async function loadModules(modules, context) {
 			httpServer?.on('upgrade', handle);
 			stops.push(() => httpServer?.off('upgrade', handle));
 		},
-		routes(...register) { routes.push(...register); },
+		onRoutes(register) { routes.push(register); },
 		onRequest(observe) { observers.push(observe); },
 		use(handle) { handlers.push(handle); },
 	};
 	try {
-		for (const setup of modules) {
-			const provided = await setup(services, lifecycle);
-			for (const key of Object.keys(provided ?? {})) {
-				if (Object.hasOwn(services, key)) throw new Error(`Duplicate backend service: ${key} (${setup.name})`);
+		for (const mod of order) {
+			const provided = await mod.install?.(selectServices(services, mod.requires), lifecycle) ?? {};
+			for (const key of mod.provides) {
+				if (!Object.hasOwn(provided, key)) throw new Error(`Missing export: ${mod.name}.${key}`);
+				services[key] = provided[key];
 			}
-			services = Object.freeze({ ...services, ...provided });
+			for (const key of Object.keys(provided)) {
+				if (!mod.provides.includes(key)) throw new Error(`Undeclared export: ${mod.name}.${key}`);
+			}
+			for (const { register, requires } of mod.routes ?? []) {
+				routes.push(api => register(api, selectServices(services, requires)));
+			}
 		}
-		for (const register of routes) register(api, services);
+		for (const register of routes) register(api);
 	} catch (error) {
 		await close();
 		throw error;
@@ -67,5 +70,5 @@ export async function loadModules(modules, context) {
 		}
 		if (!(await api.handle(request, response))) next();
 	}
-	return { middleware, services, close };
+	return { middleware, services: Object.freeze(services), close };
 }
