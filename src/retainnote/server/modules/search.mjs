@@ -6,7 +6,18 @@ import { SemanticIndex, semanticIndexFile } from '../semantic/semantic-index.mjs
 import { semanticRoutes } from '../routes/semantic.mjs';
 import { searchRoutes } from '../routes/search.mjs';
 
-export function installSearch({ blogRoot, privateRoot, embeddingSettings, driveText, watcher, testBlogRoot, warn }, life) {
+export const searchModule = {
+	name: 'search',
+	requires: ['blogRoot', 'privateRoot', 'embeddingSettings', 'driveText', 'watcher', 'testBlogRoot', 'warn'],
+	provides: ['semantic', 'notesIndex', 'articleFilesText'],
+	install: installSearch,
+	routes: [
+		{ register: searchRoutes, requires: ['articles', 'history', 'blogRoot', 'site', 'articleFilesText', 'notesIndex'] },
+		{ register: semanticRoutes, requires: ['semantic'] },
+	],
+};
+
+function installSearch({ blogRoot, privateRoot, embeddingSettings, driveText, watcher, testBlogRoot, warn }, life) {
 	// The words of the files attached to the pages (img/, assets/), for ⌘K: read once something is searched for.
 	const articleFilesText = new ArticleFilesText(blogRoot, articleFilesTextFolder(privateRoot));
 	// Load publishing plugins only when indexing code or checking a page. Even the
@@ -41,6 +52,5 @@ export function installSearch({ blogRoot, privateRoot, embeddingSettings, driveT
 		chatsWatcher?.close();
 		semantic.close();
 	});
-	life.routes(searchRoutes, semanticRoutes);
 	return { semantic, notesIndex, articleFilesText };
 }

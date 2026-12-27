@@ -27,8 +27,8 @@ src/
     collab/           实时协同（试验）：一页和服务器上共用的文档连着（live-page.ts），见下面「实时协同」
     api/              和后端说话：按领域分（http.ts 是请求和出错，events.ts 跟随服务器的事件，其余的和 server/routes/ 大致一一对应）；client.ts 把它们全部转出，给还没改引用的代码
     server/           本机后端，开发版和生产版共用
-      core/           modules.mjs 管理模块安装、启动、请求分发、关闭和失败清理
-      modules/        index.mjs 列出加载顺序，每个业务模块登记自己的服务、路由和清理函数
+      core/           dependencies.mjs 校验依赖与排序，modules.mjs 管理安装、启动、请求分发和资源释放
+      modules/        index.mjs 汇总模块，每个模块声明安装输入、公开服务和路由依赖
       routes/         HTTP 接口按业务分组，index.mjs 定义接口使用的服务类型，api.mjs 统一检查请求
       articles/       文章：读写、文件、发布前检查（markdown-pipeline.mjs：和博客一样的 Markdown 插件）、git、历史版本、文献库、磁盘监视、全文索引（text-index.mjs）和按词找段落（passage-search.mjs）
       files/ drive/   文章的文件（含回收站）；资料库和它的全文
@@ -180,10 +180,12 @@ RetainNote 的前端通过 `/api/retainnote/*` 和后端说话，这些接口只
 
 ### 接入后端模块
 
-1. 在 `server/modules/` 增加安装函数，参考 [文件模块](../src/retainnote/server/modules/files.mjs)。第一个参数只解构需要的服务，返回对象只列出提供给其他模块或路由的服务。已有名称不能覆盖。在 [模块清单](../src/retainnote/server/modules/index.mjs) 中把提供者放在使用者之前。
-2. 在 `server/routes/` 写接口，模块用 `life.routes(...)` 登记。所有模块安装后才绑定路由，路由能用后来提供的服务。例如文章列表等数据库迁移完成后再返回。普通业务接口通过统一的 API 检查。只有 AI 转发、小程序代理、文章静态资源等特殊路径使用 `life.use`，处理完返回 true，其余请求继续传递。
+先运行 `npm run backend:deps` 查看各模块的安装依赖和路由依赖。用 `npm run backend:deps -- articles` 查看文章模块所需服务的来源、每组路由的输入和每个服务的使用方。命令只读取声明，不安装模块。示例见[架构与模块边界](system-map/architecture.md#后端依赖)。
+
+1. 在 `server/modules/` 中声明模块，参考[文件模块](../src/retainnote/server/modules/files.mjs)。`name` 同文件名，`requires` 写安装函数第一个参数解构的全部服务，`provides` 写返回对象的全部键。把模块加入[清单](../src/retainnote/server/modules/index.mjs)。[依赖检查](../src/retainnote/server/core/dependencies.mjs)会在安装前核对名称、提供方、缺失服务与安装环，再按依赖排序。清单顺序只影响互不依赖的模块。安装和路由各自拿到只含所声明键的冻结对象，服务实例仍由提供方管理。
+2. 在 `server/routes/` 写接口，在模块的 `routes` 里逐组列出 `register` 和 `requires`。所有模块安装完成后才绑定路由。仅在路由使用的服务放进该组的 `requires`，避免制造启动循环。只使用模块内部状态的回调可用 `life.onRoutes(api => …)`，例如同进程 AI 的私有会话。普通业务接口通过统一的 API 检查。AI 转发、小程序代理、文章静态资源等特殊路径使用 `life.use`，处理完返回 true，其余请求继续传递。
 3. 用 `life.onStart` 在 HTTP 开始监听时启动后台工作，用 `life.onUpgrade` 接 WebSocket。拿到资源时就通过 `life.onClose` 登记释放操作。关闭和安装失败都会按登记的逆序调用清理函数，异步收尾可以返回 Promise。关闭时还没完成的扫描在订阅或发布前检查 `life.stopped`。
-4. 运行 `node --test src/retainnote/server/core/modules.test.mjs src/retainnote/server/retainnote-api.test.mjs` 以及改动涉及的领域测试。进程分工由 `ai-boundary.test.mjs` 和 `routes/ai-index.test.mjs` 检查。
+4. 运行 `node --test src/retainnote/server/core/*.test.mjs src/retainnote/server/retainnote-api.test.mjs` 以及改动涉及的领域测试。[依赖测试](../src/retainnote/server/core/dependencies.test.mjs)核对声明与函数参数、未用服务、跨业务目录导入和循环引用。业务模块通过服务传递运行状态，提取共用规则前检查是否已有公共实现。进程分工由 `ai-boundary.test.mjs` 和 `routes/ai-index.test.mjs` 检查。
 
 **AI 一侧和主进程一侧**（默认让 AI 在独立进程运行：[docs/plans/agent-process.md](plans/agent-process.md)）：
 - AI 一侧是 `server/ai/`、`server/notify/`、`packages/agents/`、`routes/ai-index.mjs` 登记的那些路由（地址前缀写在 `AI_PREFIXES`，主进程的路由不能用这些前缀）。

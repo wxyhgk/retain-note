@@ -1,6 +1,13 @@
 import { createUpdateBackend } from '../updates/backend.mjs';
 
-export function installUpdates({ capabilities, aiProcess, warn, semantic, tasks, loop }, life) {
+export const updatesModule = {
+	name: 'updates',
+	requires: ['capabilities', 'aiProcess', 'warn', 'semantic', 'tasks', 'loop'],
+	provides: ['updateBackend', 'jobProgram'],
+	install: installUpdates,
+};
+
+function installUpdates({ capabilities, aiProcess, warn, semantic, tasks, loop }, life) {
 	const updateBackend = createUpdateBackend({
 		capabilities, aiProcess, warn,
 		runtime: {
@@ -10,5 +17,5 @@ export function installUpdates({ capabilities, aiProcess, warn, semantic, tasks,
 		},
 	});
 	life.onClose(() => updateBackend.dispose());
-	return { updateBackend };
+	return { updateBackend, jobProgram: original => updateBackend.program(original) };
 }

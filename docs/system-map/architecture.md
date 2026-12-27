@@ -17,6 +17,30 @@ flowchart LR
     Tools -->|"实时控制查询等"| Main
 ```
 
+## 后端依赖
+
+从项目根运行 `npm run backend:deps` 可查看所有模块的直接依赖。加上 `-- plugins` 可反查插件拿到的具体服务及其使用方。两种输出都读取[实际声明](../../src/retainnote/server/modules/index.mjs)。安装时按依赖顺序创建服务，路由在所有服务就绪后统一登记。异步扫描或迁移有各自的就绪信号。
+
+下面的箭头从使用方指向提供方。实线表示安装需要的服务，虚线表示路由登记时注入的服务。图中只画了几条容易误判成循环的关系。
+
+```mermaid
+flowchart LR
+    DB[数据库] -->|articles / history / watcher| Notes[文章]
+    DB -->|cheap| AI[AI]
+    Notes -.->|migrated| DB
+    Search[搜索] -->|driveText| Drive[资料库]
+    Drive -.->|semantic| Search
+    AI -->|capabilities / setApprovalHandler| Caps[能力管理]
+    Caps -.->|agentSettings| AI
+    Plugins[插件] -->|notify| AI
+    Plugins -->|articleTitle| Notes
+    Plugins -->|jobProgram| Updates[更新]
+```
+
+- 文章服务可独立创建。数据库从它读取页面，文章列表请求再等待数据库迁移完成。资料库写入后通过路由通知语义索引刷新。
+- 能力注册表先建立，审批回调默认拒绝。AI 安装时交给它审批处理函数。注册工具的路由稍后才需要 AI 设置。插件只拿到发通知和选择运行程序的函数，无法通过这两个入口操作 AI 进程或更新器。
+- [请求来源检查](../../src/retainnote/server/request-origin.mjs)由 HTTP、协作和分享共用，WebSocket 还要求回环地址和本机主机名。能力校验与通知共用[通知规则](../../src/retainnote/server/core/notice-policy.mjs)。直接跨业务目录复用的实现由[边界测试](../../src/retainnote/server/core/dependencies.test.mjs)逐项核对。检查范围是后端源码内的相对导入，包括以字符串字面量指定的动态导入。
+
 ## 主要所有权
 
 | 层 | 责任与入口 | 验证入口 |

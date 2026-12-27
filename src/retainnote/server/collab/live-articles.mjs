@@ -13,6 +13,7 @@ import { WebSocketServer } from 'ws';
 import * as Y from 'yjs';
 
 import { SLUG_PATTERN } from '@blog/markdown/articles/rules.mjs';
+import { allowedUpgrade } from '../request-origin.mjs';
 import { writerOf } from '../articles/last-writers.mjs';
 
 /** Where the pages' WebSocket comes in, on the RetainNote's own port. */
@@ -474,22 +475,4 @@ async function writeAtomically(path, content) {
 		await rm(aside, { force: true }).catch(() => {});
 		throw error;
 	}
-}
-
-/** The Host this server answers to by default (Vite's: localhost, *.localhost, an address): not a name pointed here. */
-function localHost(host) {
-	const name = String(host ?? '').replace(/:\d+$/u, '').replace(/^\[|\]$/gu, '').toLowerCase();
-	return name === 'localhost' || name.endsWith('.localhost') || /^[\d.]+$/u.test(name) || /^[\da-f:]+$/u.test(name);
-}
-
-/** As api.mjs: from this machine, by the RetainNote's own page (its Origin, the browser's Sec-Fetch-Site), on a local name. */
-export function allowedUpgrade(request) {
-	const address = request.socket?.remoteAddress ?? '';
-	const loopback = address === '::1' || address === '127.0.0.1' || address.startsWith('::ffff:127.');
-	if (!loopback) return false;
-	const { origin, host } = request.headers;
-	if (!localHost(host)) return false;
-	if (origin !== undefined && origin !== `http://${host}` && origin !== `https://${host}`) return false;
-	const site = request.headers['sec-fetch-site'];
-	return site === undefined || site === 'same-origin' || site === 'none';
 }

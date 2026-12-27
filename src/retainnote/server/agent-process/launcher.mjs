@@ -9,7 +9,7 @@ import { rmSync, writeFileSync } from 'node:fs';
 import { aiCodeVersion, bundledAiVersion, agentHostFile, agentHostQuitFile, readAgentHostFile, running } from '../agent-host-file.mjs';
 import { reviveCapabilityError } from '../capabilities/remote-package.mjs';
 import { cacheFolder } from '../own-names.mjs';
-import { AI_PREFIXES } from '../routes/ai-prefixes.mjs';
+import { AI_PREFIXES } from '../core/ai-prefixes.mjs';
 import { RPC_HEADER, rpcClient, rpcServer } from '../rpc.mjs';
 import { aiSideClient } from './ai-side-client.mjs';
 import { mainSideMethods } from './main-side-rpc.mjs';

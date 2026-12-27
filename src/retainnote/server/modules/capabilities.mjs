@@ -9,7 +9,18 @@ import { agentToolsRoutes } from '../routes/agent-tools.mjs';
 import { capabilityGovernanceRoutes } from '../routes/capability-governance.mjs';
 import { ruleExtensionRoutes } from '../routes/rule-extensions.mjs';
 
-export async function installCapabilities({ settingsFile, privateRoot, desktopReview, warn }, life) {
+export const capabilitiesModule = {
+	name: 'capabilities',
+	requires: ['settingsFile', 'privateRoot', 'desktopReview', 'warn'],
+	provides: ['capabilities', 'capabilityAudit', 'capabilitySettings', 'agentSkills', 'setApprovalHandler'],
+	install: installCapabilities,
+	routes: [
+		{ register: agentToolsRoutes, requires: ['agentSkills', 'agentSettings', 'desktopReview'] },
+		{ register: capabilityGovernanceRoutes, requires: ['capabilities', 'capabilityAudit', 'desktopReview'] },
+	],
+};
+
+async function installCapabilities({ settingsFile, privateRoot, desktopReview, warn }, life) {
 	const capabilitySettings = new CapabilitySettings(settingsFile);
 	const disabledCapabilities = await capabilitySettings.disabled();
 	// What the AIs (and the 小程序, plugins, MCP) may use of the RetainNote, each use kept in the audit; whether the
@@ -27,9 +38,8 @@ export async function installCapabilities({ settingsFile, privateRoot, desktopRe
 	const ready = Promise.withResolvers();
 	life.onStart(() => ruleExtensions.restore().finally(ready.resolve));
 	life.onClose(ready.resolve);
-	life.routes(api => controlTreeRoutes(api, capabilities));
-	life.routes(api => ruleExtensionRoutes(api, ruleExtensions, desktopReview, ready.promise));
+	life.onRoutes(api => controlTreeRoutes(api, capabilities));
+	life.onRoutes(api => ruleExtensionRoutes(api, ruleExtensions, desktopReview, ready.promise));
 	const setApprovalHandler = handler => { approveCapability = handler; };
-	life.routes(agentToolsRoutes, capabilityGovernanceRoutes);
-	return { capabilities, capabilityAudit, capabilitySettings, agentSkills, ruleExtensions, setApprovalHandler };
+	return { capabilities, capabilityAudit, capabilitySettings, agentSkills, setApprovalHandler };
 }

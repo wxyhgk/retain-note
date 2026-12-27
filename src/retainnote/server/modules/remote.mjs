@@ -1,7 +1,14 @@
 import { resolve } from 'node:path';
 import { RemoteAccess } from '../remote/remote-access.mjs';
 
-export function installRemote({ settingsFile, privateRoot, httpServer, builds, testBlogRoot }, life) {
+export const remoteModule = {
+	name: 'remote',
+	requires: ['settingsFile', 'privateRoot', 'httpServer', 'builds', 'testBlogRoot'],
+	provides: ['remote'],
+	install: installRemote,
+};
+
+function installRemote({ settingsFile, privateRoot, httpServer, builds, testBlogRoot }, life) {
 	// 其他设备访问: a door of its own for the author's other devices, off unless turned on (remote-access.mjs). The browser
 	// tests' on a port the system gives and on this machine only.
 	const remote = new RemoteAccess({

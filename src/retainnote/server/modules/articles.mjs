@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import { articleSummary } from '../../../articles/schemas.mjs';
 import { resolve } from 'node:path';
 import { ArticleGit } from '../articles/article-git.mjs';
 import { ArticleHistory } from '../articles/article-history.mjs';
@@ -9,14 +11,36 @@ import { BlogWatcher } from '../articles/blog-watcher.mjs';
 import { textIndexFile } from '../articles/text-index.mjs';
 import { DiskBackups } from '../articles/disk-backups.mjs';
 import { ToReview } from '../articles/to-review.mjs';
-import { chatsRootOf } from '../../../articles/bundle-paths.mjs';
+import { articleBundlePaths, chatsRootOf } from '../../../articles/bundle-paths.mjs';
 import { OpenPage } from '../articles/open-page.mjs';
 import { articleRoutes } from '../routes/articles.mjs';
 import { bookmarkRoutes } from '../routes/bookmarks.mjs';
 import { templateRoutes } from '../routes/templates.mjs';
 import { articleTransferRoutes } from '../routes/article-transfer.mjs';
 
-export function installArticles({ notesRoot: notes, blogRoot, settingsFile, testBlogRoot, articleFolder }, life) {
+export const articlesModule = {
+	name: 'articles',
+	requires: ['notesRoot', 'blogRoot', 'settingsFile', 'testBlogRoot', 'articleFolder'],
+	provides: [
+		'articles', 'history', 'readingBookmarks', 'templates', 'articleGit', 'library', 'watcher',
+		'toReview', 'openPage', 'articleTitle',
+	],
+	install: installArticles,
+	routes: [
+		{
+			register: articleRoutes,
+			requires: [
+				'site', 'blogRoot', 'articles', 'migrated', 'history', 'manager', 'articleGit', 'library',
+				'codeFiles', 'toReview', 'openPage', 'liveArticles', 'sharing',
+			],
+		},
+		{ register: templateRoutes, requires: ['templates', 'articles'] },
+		{ register: articleTransferRoutes, requires: ['articles', 'blogRoot', 'manager', 'site'] },
+		{ register: bookmarkRoutes, requires: ['readingBookmarks'] },
+	],
+};
+
+function installArticles({ notesRoot: notes, blogRoot, settingsFile, testBlogRoot, articleFolder }, life) {
 	const history = new ArticleHistory(blogRoot);
 	// What the RetainNote rewrites in other pages (links that follow a page) is kept as a version first; links
 	// follow a title once it has stayed a few seconds as typed.
@@ -56,7 +80,8 @@ export function installArticles({ notesRoot: notes, blogRoot, settingsFile, test
 			if (written.length) articles.followParents(written).catch((error) => console.warn(`[retainnote] ${error instanceof Error ? error.message : error}`));
 		});
 	}).catch(error => console.warn(error));
+	// The title of an article, as its page says it (a plugin's notice).
+	const articleTitle = async (slug) => articleSummary(await readFile(articleBundlePaths(blogRoot, slug).markdown, 'utf8'), '').title || null;
 	const openPage = new OpenPage({ articles, blogRoot, articleFolder });
-	life.routes(articleRoutes, templateRoutes, articleTransferRoutes, bookmarkRoutes);
-	return { articles, history, readingBookmarks, templates, articleGit, library, watcher, toReview, openPage };
+	return { articles, history, readingBookmarks, templates, articleGit, library, watcher, toReview, openPage, articleTitle };
 }

@@ -1,25 +1,37 @@
-import { readFile } from 'node:fs/promises';
 import { resolve, sep } from 'node:path';
-import { articleSummary } from '../../../articles/schemas.mjs';
-import { articleBundlePaths, resolveInside } from '../../../articles/bundle-paths.mjs';
+import { resolveInside } from '../../../articles/bundle-paths.mjs';
 import { atomicWriteText } from '../files/atomic-write.mjs';
 import { serverKernel } from '@blog/kernel/node.mjs';
 import { pluginRoutes } from '../routes/plugins.mjs';
 
-export function installPlugins({ projectRoot, blogRoot, privateRoot, settingsFile, testBlogRoot, logger, pluginSettings, updateBackend, capabilities, aiSide: ai, devServer, warn }, life) {
-	// The title of an article, as its page says it (a plugin's notice).
-	const articleTitle = async (slug) => articleSummary(await readFile(articleBundlePaths(blogRoot, slug).markdown, 'utf8'), '').title || null;
+export const pluginsModule = {
+	name: 'plugins',
+	requires: [
+		'projectRoot', 'blogRoot', 'privateRoot', 'settingsFile', 'testBlogRoot', 'logger', 'pluginSettings',
+		'articleFolder', 'articleTitle', 'jobProgram', 'capabilities', 'notify', 'devServer', 'warn',
+	],
+	provides: ['plugins'],
+	install: installPlugins,
+	routes: [
+		{ register: pluginRoutes, requires: ['projectRoot', 'plugins', 'pluginSettings', 'capabilities', 'capabilitySettings'] },
+	],
+};
+
+function installPlugins({
+	projectRoot, blogRoot, privateRoot, settingsFile, testBlogRoot, logger, pluginSettings,
+	articleFolder, articleTitle, jobProgram, capabilities, notify, devServer, warn,
+}, life) {
 	const plugins = pluginSettings.disabled().then((disabled) => serverKernel(projectRoot, {
 		projectRoot,
-		jobProgram: (original) => updateBackend.program(original),
+		jobProgram,
 		blogRoot,
 		settingsFile,
 		privateFile: (name) => resolve(privateRoot, name),
 		testing: Boolean(testBlogRoot),
-		files: { articleFolder: (slug) => articleBundlePaths(blogRoot, slug).directory, inside: resolveInside, writeText: atomicWriteText },
+		files: { articleFolder, inside: resolveInside, writeText: atomicWriteText },
 		logger,
 		// What a plugin tells the author of itself (a calculation over: plugins/job), as the RetainNote's other notices.
-		notify: (notice) => ai.notify(notice),
+		notify,
 		articleTitle,
 	}, { warn, disabled, capabilities }));
 	life.onClose(() => plugins.then(kernel => kernel.dispose()));
@@ -45,6 +57,5 @@ export function installPlugins({ projectRoot, blogRoot, privateRoot, settingsFil
 			life.onClose(() => watcher.off(event, refreshServerPlugin));
 		}
 	}
-	life.routes(pluginRoutes);
 	return { plugins };
 }

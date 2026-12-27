@@ -183,7 +183,7 @@ export async function startProduction({ root = process.cwd(), port = 4321, host 
 			updates = moduleRuntime({
 				...publisherConfig(publicKey, feed),
 				dir: ownEnv('UPDATE_DIR') || defaultUpdateDir(),
-				backend: backend.services.updateBackend,
+				backend: backend.updateBackend,
 			});
 			httpServer.once('listening', () => { void updates.start().catch(console.warn); });
 			httpServer.once('close', () => { void updates.dispose().catch(console.warn); });
