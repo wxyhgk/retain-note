@@ -10,6 +10,7 @@ import { bundleServer } from '../desktop-build/stage-bundled.mjs';
 import { createUpdateStore, signUpdate } from '../../src/retainnote/server/updates/store.mjs';
 import { updateDirectory } from '../../src/retainnote/server/updates/config.mjs';
 import { readAgentHostFile } from '../../src/retainnote/server/agent-host-file.mjs';
+import { backendEntries } from '../../src/retainnote/updates/backend-catalog.mjs';
 import { buildModule, repository } from './build.mjs';
 import { publish } from './publish.mjs';
 
@@ -48,6 +49,8 @@ test('signed production update preserves editor and draft, rejects broken render
 	await cp(join(repository, 'public'), join(root, 'public'), { recursive: true });
 	await cp(join(repository, 'packages'), join(root, 'packages'), { recursive: true, filter: (p) => !p.endsWith('node_modules') });
 	await bundleServer(repository, root);
+	const backendIds = Object.keys(backendEntries);
+	await publish(['publish', ...backendIds, '--dir', dir, '--key', key]);
 	const client = process.env.TEST_BUILT_CLIENT ? resolve(process.env.TEST_BUILT_CLIENT) : join(root, 'client');
 	if (!process.env.TEST_BUILT_CLIENT) {
 		delete process.env.RETAINNOTE_MILKDOWN_BUNDLED; // same aliases as the desktop build
@@ -104,6 +107,28 @@ test('signed production update preserves editor and draft, rejects broken render
 	const stage = (...args) => publish([...args, '--dir', dir, '--key', key]);
 	const active = (id, target) => expect.poll(async () => (await store.active())[id], { timeout: 32_000, message: id })
 		.toBe(target).catch((error) => { console.warn(log.join('').slice(-1100)); throw error; });
+	// Boot with every signed package, then switch one stateless HTTP handler
+	// without replacing its service, losing the draft or restarting the AI.
+	for (const id of backendIds) await active(id, 1);
+	const id = 'backend-repositories';
+	const agent = readAgentHostFile(join(notes, 'blog')).pid;
+	const readRepos = async () => (await page.request.get(url + 'api/retainnote/repos')).json();
+	assert.ok(Array.isArray((await readRepos()).repositories));
+	const candidate = JSON.parse(await buildModule(id));
+	candidate.source = candidate.source.replace('repositories:await', 'updated:true,repositories:await');
+	assert.match(candidate.source, /updated:true/);
+	await store.install(signUpdate({ id, version: 2, api: 1, code: JSON.stringify(candidate) }, privateKey));
+	await active(id, 2);
+	assert.equal((await readRepos()).updated, true);
+	assert.equal((await store.active())['backend-articles'], 1);
+	await stage('rollback', id);
+	await active(id, 3);
+	assert.equal((await readRepos()).updated, undefined);
+	await stage('restore', id);
+	await active(id, 4);
+	assert.equal((await readRepos()).updated, undefined);
+	assert.equal(readAgentHostFile(join(notes, 'blog')).pid, agent);
+	assert.ok(await before.evaluate(node => node.isConnected));
 	const original = await buildModule('page-tree');
 	assert.match(original, /page-title/);
 	await store.install(signUpdate({ id: 'page-tree', version: 1, api: 1, code: original.replace('"page-title"', '"page-title update-live"') }, privateKey));

@@ -41,6 +41,10 @@ flowchart LR
 - 能力注册表先建立，审批回调默认拒绝。AI 安装时交给它审批处理函数。注册工具的路由稍后才需要 AI 设置。插件只拿到发通知和选择运行程序的函数，无法通过这两个入口操作 AI 进程或更新器。
 - [请求来源检查](../../src/retainnote/server/request-origin.mjs)由 HTTP、协作和分享共用，WebSocket 还要求回环地址和本机主机名。能力校验与通知共用[通知规则](../../src/retainnote/server/core/notice-policy.mjs)。直接跨业务目录复用的实现由[边界测试](../../src/retainnote/server/core/dependencies.test.mjs)逐项核对。检查范围是后端源码内的相对导入，包括以字符串字面量指定的动态导入。
 
+### 后端发布边界
+
+[构建器](../../tools/hot-update/backend.mjs)分别打包业务入口，公共依赖由桌面宿主提供。开发版继续直接加载源码。生产版按[签名清单](../../src/retainnote/updates/backend-catalog.mjs)选择包，[加载器](../../src/retainnote/server/core/packages.mjs)在装配前校验发布内容、服务声明和依赖，装配后提交版本。只有可安全重新注册且安装实现未变的路由会在运行中切换，其他包在下一次启动时装配。各包的切换时机见[发布指南](../../tools/hot-update/README.md#22-个独立后端包)。
+
 ## 主要所有权
 
 | 层 | 责任与入口 | 验证入口 |

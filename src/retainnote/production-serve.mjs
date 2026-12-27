@@ -173,18 +173,34 @@ export async function startProduction({ root = process.cwd(), port = 4321, host 
 	});
 
 	sayWhyItEnds();
-	const backend = await createBackend({ projectRoot: root, site: SITE, builds, desktopReview, httpServer });
-	use(backend.middleware);
+	let publisher, store;
 	if (enabled) {
 		try {
-			const { moduleRuntime } = await import('./server/updates/runtime.mjs');
-			const { publisherConfig, defaultUpdateDir } = await import('./server/updates/config.mjs');
+			const { publisherConfig, defaultUpdateDir, updateDirectory } = await import('./server/updates/config.mjs');
+			const { createUpdateStore } = await import('./server/updates/store.mjs');
 			const { publicKey, feed } = JSON.parse(readFileSync(publisherFile, 'utf8'));
-			updates = moduleRuntime({
-				...publisherConfig(publicKey, feed),
-				dir: ownEnv('UPDATE_DIR') || defaultUpdateDir(),
-				backend: backend.updateBackend,
-			});
+			const dir = ownEnv('UPDATE_DIR') || defaultUpdateDir();
+			publisher = { ...publisherConfig(publicKey, feed), dir };
+			store = createUpdateStore({ dir: updateDirectory(dir, publicKey), publicKey });
+		} catch (error) {
+			console.warn('[updates] Disabled', error);
+		}
+	}
+	const options = { projectRoot: root, site: SITE, builds, desktopReview, httpServer };
+	let backend;
+	try {
+		backend = await createBackend({ ...options, store });
+	} catch (error) {
+		if (!store) throw error;
+		console.warn('[updates] Starting with installed backend', error.message);
+		store = null;
+		backend = await createBackend(options);
+	}
+	use(backend.middleware);
+	if (store) {
+		try {
+			const { moduleRuntime } = await import('./server/updates/runtime.mjs');
+			updates = moduleRuntime({ ...publisher, backend: backend.updateBackend, packages: backend.packages });
 			httpServer.once('listening', () => { void updates.start().catch(console.warn); });
 			httpServer.once('close', () => { void updates.dispose().catch(console.warn); });
 		} catch (error) {

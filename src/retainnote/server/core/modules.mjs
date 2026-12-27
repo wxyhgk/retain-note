@@ -3,8 +3,9 @@ import { planModules, selectServices } from './dependencies.mjs';
 
 export async function loadModules(modules, context) {
 	const { httpServer, warn } = context;
-	const api = new RetainNoteApi();
-	const starts = [], stops = [], routes = [], observers = [], handlers = [];
+	let api, installing;
+	const tables = new Map();
+	const starts = [], stops = [], privateRoutes = new Map(), observers = [], handlers = [];
 	const { order } = planModules(modules, context);
 	const services = Object.assign(Object.create(null), context);
 	let closed;
@@ -35,12 +36,34 @@ export async function loadModules(modules, context) {
 			httpServer?.on('upgrade', handle);
 			stops.push(() => httpServer?.off('upgrade', handle));
 		},
-		onRoutes(register) { routes.push(register); },
+		onRoutes(register) {
+			if (!privateRoutes.has(installing)) privateRoutes.set(installing, []);
+			privateRoutes.get(installing).push(register);
+		},
 		onRequest(observe) { observers.push(observe); },
 		use(handle) { handlers.push(handle); },
 	};
+	function bind(mod) {
+		const table = new RetainNoteApi();
+		for (const register of privateRoutes.get(mod.name) ?? []) register(table);
+		for (const { register, requires } of mod.routes ?? []) register(table, selectServices(services, requires));
+		return table;
+	}
+
+	function prepareRoutes(mod) {
+		if (closed) throw new Error('Backend closed');
+		if (privateRoutes.has(mod.name)) throw new Error('Private routes require a restart');
+		const next = bind(mod);
+		if (next.signature() !== tables.get(mod.name).signature()) throw new Error('Incompatible backend routes: ' + mod.name);
+		return () => {
+			tables.set(mod.name, next);
+			api = RetainNoteApi.combine([...tables.values()]);
+		};
+	}
+
 	try {
 		for (const mod of order) {
+			installing = mod.name;
 			const provided = await mod.install?.(selectServices(services, mod.requires), lifecycle) ?? {};
 			for (const key of mod.provides) {
 				if (!Object.hasOwn(provided, key)) throw new Error(`Missing export: ${mod.name}.${key}`);
@@ -49,13 +72,15 @@ export async function loadModules(modules, context) {
 			for (const key of Object.keys(provided)) {
 				if (!mod.provides.includes(key)) throw new Error(`Undeclared export: ${mod.name}.${key}`);
 			}
-			for (const { register, requires } of mod.routes ?? []) {
-				routes.push(api => register(api, selectServices(services, requires)));
-			}
 		}
-		for (const register of routes) register(api);
+		for (const mod of order) {
+			installing = mod.name;
+			tables.set(mod.name, bind(mod));
+		}
+		api = RetainNoteApi.combine([...tables.values()]);
 	} catch (error) {
 		await close();
+		if (error instanceof Error && Object.isExtensible(error)) error.backendModule = installing;
 		throw error;
 	}
 	httpServer?.once('close', close);
@@ -63,12 +88,13 @@ export async function loadModules(modules, context) {
 	else httpServer?.once('listening', start);
 
 	async function middleware(request, response, next) {
+		const router = api;
 		for (const observe of observers) observe(request, response);
 		const path = (request.url ?? '/').split('?', 1)[0];
 		for (const handle of handlers) {
 			if (await handle(request, response, path)) return;
 		}
-		if (!(await api.handle(request, response))) next();
+		if (!(await router.handle(request, response))) next();
 	}
-	return { middleware, services: Object.freeze(services), close };
+	return { middleware, prepareRoutes, services: Object.freeze(services), close };
 }

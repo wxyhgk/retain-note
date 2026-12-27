@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { createUpdateStore } from './store.mjs';
 import { followFeed } from './feed.mjs';
 import { updateDirectory } from './config.mjs';
+import { isBackend } from '../../updates/backend-catalog.mjs';
 import { views, services, builtIn } from '../../updates/catalog.mjs';
 
 const view = (id) => Object.hasOwn(views, id);
@@ -10,7 +11,7 @@ const local = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 
 /** A local publisher and the HTTPS feed both stage signed envelopes in the same
  * store. Only this server changes activation pointers. No upload API. */
-export function moduleRuntime({ dir, publicKey, feed, backend, warn = console.warn, pollMs = 1800 }) {
+export function moduleRuntime({ dir, publicKey, feed, backend, packages, warn = console.warn, pollMs = 1800 }) {
 	const store = createUpdateStore({ dir: updateDirectory(dir, publicKey), publicKey });
 	const token = randomUUID();
 	const current = new Map();
@@ -82,6 +83,12 @@ export function moduleRuntime({ dir, publicKey, feed, backend, warn = console.wa
 		const ids = new Set([...Object.keys(active), ...Object.keys(pending)]);
 		for (const id of ids) {
 			if (jobs.has(id)) continue;
+			if (isBackend(id)) {
+				if (packages && pending[id]) {
+					void serialize(id, () => packages.update(id, pending[id])).catch(warn);
+				}
+				continue;
+			}
 			if (active[id] === current.get(id) && pending[id] === candidates.get(id)) continue;
 			void serialize(id, async () => {
 				if (active[id] && !current.has(id)) {

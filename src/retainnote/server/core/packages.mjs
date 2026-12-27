@@ -1,0 +1,132 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { builtIn } from '../../updates/catalog.mjs';
+import { loadModules } from './modules.mjs';
+
+// Only these registrations are stateless. Apps, article writers, settings,
+// capabilities and the AI keep state or private routes in their closures.
+const liveRoutes = new Set(['events', 'repositories', 'drive', 'terminal', 'tasks', 'files', 'databases', 'plugins', 'mods']);
+
+function contract(mod) {
+	return JSON.stringify([
+		mod.name, mod.requires, mod.provides, typeof mod.install,
+		(mod.routes ?? []).map(route => [route.requires, typeof route.register]),
+	]);
+}
+
+// The store has authenticated the exact bytes and the (id, version) pair.
+// Load from memory, never from a path supplied by an update. The build links
+// shared dependencies by stable name against the installed host.
+function unpack(original, code) {
+	if (code === builtIn) return { setup: original.setupHash };
+	const { format, id, source, setup } = JSON.parse(code);
+	if (format !== 1 || id !== 'backend-' + original.name || typeof source !== 'string' ||
+		typeof setup !== 'string' || !/^[a-f0-9]{64}$/.test(setup)) throw new Error('Invalid backend package');
+	return { id, source, setup };
+}
+
+async function readPackage(root, original, code) {
+	if (code === builtIn) return original;
+	const { id, source, setup } = unpack(original, code);
+	const folder = join(root, 'server-parts');
+	const location = pathToFileURL(join(folder, id + '.mjs')).href;
+	const linked = 'const __backendModuleURL = ' + JSON.stringify(location) + ';\n' + source.replace(/"\.\/(host-[a-f0-9]{24}\.mjs)"/gu, (_, file) => {
+		const path = join(folder, file);
+		if (!existsSync(path)) throw new Error('Missing installed backend dependency: ' + file);
+		return JSON.stringify(pathToFileURL(path).href);
+	});
+	let timer;
+	try {
+		const namespace = await Promise.race([
+			import('data:text/javascript;base64,' + Buffer.from(linked).toString('base64')),
+			new Promise((_, reject) => {
+				timer = setTimeout(() => reject(new Error('Backend package import timed out')), 10_000);
+			}),
+		]);
+		const mod = namespace[original.name + 'Module'];
+		if (!mod || contract(mod) !== contract(original)) throw new Error('Incompatible backend contract: ' + id);
+		return { ...mod, setupHash: setup };
+	} finally {
+		clearTimeout(timer);
+	}
+}
+
+export async function installPackages(modules, context, store) {
+	const originals = new Map(modules.map(mod => ['backend-' + mod.name, mod]));
+	const selected = new Map(originals);
+	const pending = await store.pending();
+	const active = await store.active();
+	const candidates = new Map();
+
+	async function select(id) {
+		while (pending[id] || active[id]) {
+			const version = pending[id] || active[id];
+			try {
+				const code = await store.source(id, version);
+				selected.set(id, await readPackage(context.projectRoot, originals.get(id), code));
+				if (pending[id]) candidates.set(id, version);
+				return;
+			} catch (error) {
+				await discard(id, error);
+			}
+		}
+		selected.set(id, originals.get(id));
+	}
+
+	async function discard(id, error) {
+		context.warn(id + ' v' + (pending[id] || active[id]) + ' failed: ' + error.message);
+		if (pending[id]) {
+			await store.reject(id, pending[id]);
+			candidates.delete(id);
+			delete pending[id];
+		} else active[id] = await store.rollback(id);
+	}
+
+	for (const id of originals.keys()) await select(id);
+	let backend;
+	for (;;) {
+		try {
+			backend = await loadModules([...selected.values()], context);
+			break;
+		} catch (error) {
+			// loadModules has already released all partial resources.
+			const id = 'backend-' + error.backendModule;
+			if (!originals.has(id) || (!pending[id] && !active[id])) throw error;
+			await discard(id, error);
+			await select(id);
+		}
+	}
+	try {
+		if (candidates.size) await store.activateBatch(candidates);
+	} catch (error) {
+		await backend.close();
+		throw error;
+	}
+
+	// In-flight requests retain their router. Never run an installer twice on
+	// a live workspace. A different installer remains pending until next boot.
+	const deferred = new Map();
+	async function update(id, version) {
+		if (deferred.get(id) === version) return;
+		try {
+			const code = await store.source(id, version);
+			const original = originals.get(id);
+			const { setup } = unpack(original, code);
+			if (!liveRoutes.has(original.name) || !setup || setup !== selected.get(id).setupHash) {
+				deferred.set(id, version);
+				return;
+			}
+			const next = await readPackage(context.projectRoot, original, code);
+			const commit = backend.prepareRoutes(next);
+			await store.activate(id, version);
+			commit();
+			selected.set(id, next);
+			deferred.delete(id);
+		} catch (error) {
+			context.warn(id + ' v' + version + ' failed: ' + error.message);
+			await store.reject(id, version);
+		}
+	}
+	return { ...backend, packages: { update } };
+}

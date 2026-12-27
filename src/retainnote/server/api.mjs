@@ -34,6 +34,19 @@ export class RetainNoteApi {
 	/** @type {Array<{ method: string, pattern: RegExp, names: string[], handler: Function, body: string, streams: boolean }>} */
 	#routes = [];
 
+	// Route tables are immutable once published. Keep handlers and their state
+	// for every unchanged module, including already-open event streams.
+	static combine(groups) {
+		const api = new RetainNoteApi();
+		api.#routes = groups.flatMap(group => group.#routes);
+		return api;
+	}
+
+	signature() {
+		return JSON.stringify(this.#routes.map(({ method, pattern, names, body, streams }) =>
+			[method, pattern.source, names, body, streams]));
+	}
+
 	/**
 	 * @param {string} method
 	 * @param {string} path under /api/retainnote
