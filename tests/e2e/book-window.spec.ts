@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { appendToFixture, editor, openRetainNote, resetFixture, savedMarkdown, saveStatus } from './retainnote.ts';
 
@@ -10,8 +10,29 @@ const PAGE = (n: number) =>
 
 test.beforeEach(() => resetFixture());
 
+/**
+ * Wheeled on, `by` at a time, till `goal` is near the screen, not only in the editor: a chunk comes in screens away from
+ * what is shown, and what is more than three screens away (KEPT_SCREENS in retainnote-editor.ts) is let go again once
+ * the scrolling stops. Stopped as soon as it was in, the test found it gone or not by how fast the machine was. No number
+ * of wheels is its limit, for the same reason: the test's time is.
+ */
+async function wheelTo(page: Page, goal: Locator, by: number, each?: () => Promise<void>): Promise<void> {
+	// Let go between found and measured, it is at 0: not near.
+	const near = () =>
+		goal.evaluateAll((found) => {
+			const screen = document.querySelector('.editor-scroll')!.getBoundingClientRect();
+			return found.some((element) => element.isConnected && Math.abs(element.getBoundingClientRect().top - screen.top) < 2 * screen.height);
+		});
+	while (!(await near())) {
+		await page.mouse.wheel(0, by);
+		await page.waitForTimeout(30);
+		await each?.();
+	}
+	await expect(goal).toHaveCount(1);
+}
+
 test('a book: a window of it in the editor, scrolled to its end and back; an edit far in saved where it is', async ({ page }) => {
-	test.setTimeout(480_000);
+	test.setTimeout(360_000);
 	appendToFixture(Array.from({ length: 700 }, (_, index) => PAGE(index + 1)).join(''));
 	const before = savedMarkdown();
 	await openRetainNote(page);
@@ -24,12 +45,9 @@ test('a book: a window of it in the editor, scrolled to its end and back; an edi
 	await editor(page).hover();
 	const last = editor(page).locator('h2', { hasText: /^第 700 页$/u });
 	let most = 0;
-	for (let step = 0; step < 400 && !(await last.count()); step += 1) {
-		await page.mouse.wheel(0, 1600);
-		await page.waitForTimeout(30);
+	await wheelTo(page, last, 1600, async () => {
 		most = Math.max(most, await blocks());
-	}
-	await expect(last).toHaveCount(1);
+	});
 	expect(most).toBeLessThan(600);
 	await expect(editor(page).locator('h2', { hasText: /^第 1 页$/u })).toHaveCount(0);
 
@@ -45,12 +63,7 @@ test('a book: a window of it in the editor, scrolled to its end and back; an edi
 
 	// Back up to the start: the first page there again, where the page is still.
 	const first = editor(page).locator('h2', { hasText: /^第 1 页$/u });
-	// For as long as it takes, not so many wheels: a chunk goes in above only once the wheel rests, over a minute in all, and twice that on a slow machine.
-	for (const until = Date.now() + 240_000; Date.now() < until && !(await first.count());) {
-		await page.mouse.wheel(0, -1600);
-		await page.waitForTimeout(30);
-	}
-	await expect(first).toHaveCount(1);
+	await wheelTo(page, first, -1600);
 	await expect(editor(page).locator('h2', { hasText: /^第 690 页（读过）$/u })).toHaveCount(0);
 });
 

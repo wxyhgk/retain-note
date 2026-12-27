@@ -333,3 +333,56 @@ test('a long answer coming in a new conversation is followed to its end as it gr
 	await expect.poll(left).toBeLessThan(5);
 	await expect(pane(page).locator('.ai-latest')).toHaveCount(0);
 });
+
+for (const moved of [false, true]) {
+	test(moved ? 'put back where it was read after a reload, then scrolled by the reader: said anew, left there, ↓ with a dot' : 'put back where it was read after a reload: said anew at once, what is said and its answer followed to the end', async ({ page }) => {
+		await openAi(page);
+		for (let count = 1; count <= 3; count += 1) {
+			await tell(page, '折叠样张');
+			// (Only the rows near the screen are on the page: counted by what was said.)
+			await expect(pane(page).locator('.ai-log')).toHaveAttribute('data-said', String(count));
+			await expect(pane(page).locator('.ai-send')).toHaveAttribute('aria-label', '发送');
+			await expect(pane(page).locator('.ai-answer').last()).toContainText('希望对你有帮助');
+		}
+		const scroller = pane(page).locator('.ai-transcript');
+		const left = () => scroller.evaluate((node) => node.scrollHeight - node.scrollTop - node.clientHeight);
+		const top = () => scroller.evaluate((node) => node.scrollTop);
+		// Up to its start by the wheel, further from its end than the rows drawn beyond the screen: a new answer there is
+		// on the page only if it is followed.
+		await scroller.hover();
+		await expect(async () => {
+			await page.mouse.wheel(0, -10_000);
+			expect(await top()).toBeLessThan(5);
+			expect(await left()).toBeGreaterThan(1800);
+		}).toPass();
+		// That place kept, and gone back to.
+		await expect.poll(() => page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('retainnote.ai-reading') ?? '{}')).length)).toBe(1);
+		await page.reload();
+		await page.locator('#side-tab-ai').click();
+		await expect(scroller.locator('[data-index="1"] .ai-answer')).toBeVisible();
+		await expect.poll(left).toBeGreaterThan(1800);
+		if (moved) {
+			await scroller.hover();
+			await page.mouse.wheel(0, 120);
+			await expect.poll(top).toBeGreaterThan(60);
+		}
+		await tell(page, '折叠样张 慢慢');
+		await expect(pane(page).locator('.ai-log')).toHaveAttribute('data-said', '4');
+		const live = pane(page).locator('.ai-answer', { hasText: '好的！下面是' }).last();
+		const latest = pane(page).locator('.ai-latest');
+		if (moved) {
+			await expect(latest).toHaveClass(/is-fresh/u);
+			await expect(pane(page).locator('.ai-send')).toHaveAttribute('aria-label', '发送');
+			expect(await top()).toBeLessThan(400);
+			return;
+		}
+		await expect(pane(page).locator('.ai-user .ai-bubble').last()).toHaveText('折叠样张 慢慢');
+		await expect(live).toBeVisible();
+		// As it grows, and once it is whole.
+		await expect.poll(left).toBeLessThan(5);
+		await expect(pane(page).locator('.ai-send')).toHaveAttribute('aria-label', '发送');
+		await expect(pane(page).locator('.ai-answer').last()).toContainText('希望对你有帮助');
+		await expect.poll(left).toBeLessThan(5);
+		await expect(latest).toBeHidden();
+	});
+}
