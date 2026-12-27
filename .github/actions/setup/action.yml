@@ -5,7 +5,8 @@ runs:
   steps:
     - uses: actions/setup-node@v4
       with:
-        node-version: '26'
+        # What the desktop app ships with. With 26 this Playwright never ends unpacking its browser.
+        node-version: '22'
         cache: npm
     - name: The editor's fork (the other submodules are only read from)
       shell: bash
