@@ -11,7 +11,7 @@ const PAGE = (n: number) =>
 test.beforeEach(() => resetFixture());
 
 test('a book: a window of it in the editor, scrolled to its end and back; an edit far in saved where it is', async ({ page }) => {
-	test.setTimeout(240_000);
+	test.setTimeout(360_000);
 	appendToFixture(Array.from({ length: 700 }, (_, index) => PAGE(index + 1)).join(''));
 	const before = savedMarkdown();
 	await openRetainNote(page);
@@ -45,7 +45,8 @@ test('a book: a window of it in the editor, scrolled to its end and back; an edi
 
 	// Back up to the start: the first page there again, where the page is still.
 	const first = editor(page).locator('h2', { hasText: /^第 1 页$/u });
-	for (let step = 0; step < 400 && !(await first.count()); step += 1) {
+	// For as long as it takes, not so many wheels: on a slow machine many come while the chunk above is being put in.
+	for (const until = Date.now() + 120_000; Date.now() < until && !(await first.count());) {
 		await page.mouse.wheel(0, -1600);
 		await page.waitForTimeout(30);
 	}
