@@ -9,26 +9,18 @@
  * .oc-action-disc, .oc-glass-popover, .oc-composer-row, .oc-tile) and the Tailwind classes of chat/ChatInput.tsx,
  * chat/composer/**, QueuedMessagesStrip.tsx, ComposerStatusStrip.tsx, SessionGoalRow.tsx, PermissionDock.tsx,
  * FormDock.tsx, CommandAutocomplete.tsx, FileMentionAutocomplete.tsx, ModelControls.tsx, layout/Header.tsx (adapted:
- * RetainNote's colours and type scale, nothing under 12px, weights 400/500/600; `html[data-theme='dark']` for `.dark`).
+ * RetainNote's colours and type scale, nothing under 12px, weights 400/500/600).
  */
 
 /* Use the shared shadow levels for temporary panels and retry controls. */
 :root {
-	--oc-glass-blur: var(--retainnote-sp-22);
-	--oc-glass-saturation: 1.24;
-	--oc-glass-popover-opacity: 82%;
-	/* The composer's fill: in light themes the page's own (a raised control takes the canvas and lifts on its ring). */
-	--oc-composer-background: var(--surface);
-	--oc-composer-foreground: rgb(var(--black));
-	--oc-tile-tone: 4%;
-}
-html[data-theme='dark'] {
-	--oc-glass-blur: var(--retainnote-sp-26);
-	--oc-glass-saturation: 1.16;
-	--oc-glass-popover-opacity: 84%;
-	/* In the dark the elevated fill stood out as a bright block: 40% of the way from the page to it. */
+	--oc-glass-blur: var(--retainnote-sp-24);
+	--oc-glass-saturation: 1.2;
+	--oc-glass-popover-opacity: 83%;
+	/* The composer's fill: 40% of the way from the page to what is raised (whole, it stood out in the dark as a bright block). */
 	--oc-composer-background: color-mix(in oklab, var(--surface-raised) 40%, var(--surface));
-	--oc-tile-tone: 3%;
+	--oc-composer-foreground: rgb(var(--black));
+	--oc-tile-tone: 3.5%;
 }
 
 /* A surface shown for a while over the conversation (a menu, the @ list, a dock): glass, the floating level. */
@@ -68,12 +60,12 @@ html[data-theme='dark'] {
 	position: relative; display: flex; flex-direction: column; min-width: 0;
 	border-radius: var(--retainnote-radius-xl);
 	background-color: var(--surface-soft); color: var(--oc-composer-foreground);
-	box-shadow: var(--retainnote-shadow-sm), 0 0 0 1px var(--retainnote-line);
+	box-shadow: var(--retainnote-shadow-sm), var(--retainnote-rim);
 	transition: box-shadow var(--retainnote-dur-fast) var(--retainnote-ease);
 }
-.ai-composer-box:hover { box-shadow: var(--retainnote-shadow-sm), 0 0 0 1px var(--retainnote-line-strong); }
+.ai-composer-box:hover { box-shadow: var(--retainnote-shadow-sm), var(--retainnote-rim-strong); }
 .ai-composer-box:focus-within {
-	box-shadow: 0 0 0 1px var(--retainnote-focus);
+	box-shadow: var(--retainnote-rim-focus);
 }
 .ai-composer-box[data-seasonal-auto] .ai-seasonal-snow-canvas { opacity: .32; }
 .ai-composer-box[data-seasonal-auto] .ai-seasonal-frost-canvas { opacity: .28; }
@@ -103,7 +95,7 @@ html[data-theme='dark'] {
 	.ai-context .ai-reference-toggle span { display: none; }
 	.ai-context:has(> .ai-reference-toggle) > .ai-article-chip:only-of-type { max-width: calc(100% - 86px); }
 }
-.ai-composer.is-dropping .ai-composer-box { box-shadow: 0 0 0 var(--retainnote-sp-2) var(--surface), 0 0 0 var(--retainnote-sp-4) rgb(var(--gray-dark)); }
+.ai-composer.is-dropping .ai-composer-box { box-shadow: var(--retainnote-focus-ring); }
 /*
  * The two-layer card (docs/plans/ai-input-seasonal.md, after Antigravity's agent input box): the outer
  * card carries where the author is speaking from (the article/selection chips) and the input's state
@@ -171,7 +163,7 @@ html[data-theme='dark'] {
 .ai-composer-dock[data-dock-masked] { position: relative; background: var(--surface); }
 .ai-composer-dock[data-dock-masked]::before {
 	position: absolute; right: 0; bottom: 100%; left: 0; height: var(--retainnote-sp-40);
-	background: linear-gradient(var(--surface), transparent); content: ''; pointer-events: none;
+	background: var(--surface); mask-image: linear-gradient(currentColor, transparent); content: ''; pointer-events: none;
 }
 .ai-composer-dock > [data-dock-leaving] { animation: ai-dock-leaving var(--retainnote-dur) var(--retainnote-ease-in) both; }
 @keyframes ai-dock-leaving { to { opacity: 0; transform: translateY(calc(var(--retainnote-sp-4) * -1)); } }
@@ -328,7 +320,7 @@ html[data-theme='dark'] {
 .ai-composer-end { display: flex; flex: 1 1 auto; align-items: center; justify-content: flex-end; gap: var(--retainnote-sp-8); min-width: 0; }
 .ai-composer-choices { display: flex; flex: 0 1 auto; align-items: center; gap: var(--retainnote-sp-2); min-width: 0; }
 .ai-composer-start :is(.ai-attach, .ai-add-mention, .ai-insert, .ai-draft-stash) { display: grid; flex: none; place-items: center; width: var(--retainnote-h-sm); height: var(--retainnote-h-sm); padding: 0; border: 0; border-radius: var(--retainnote-radius-md); background: transparent; color: rgb(var(--gray)); cursor: pointer; }
-.ai-composer-start .ai-attach { background: var(--retainnote-fill); color: rgb(var(--gray-dark)); }
+.ai-composer-start .ai-attach { background: var(--retainnote-hover); color: rgb(var(--gray-dark)); }
 .ai-composer-start button:is(:hover, [data-state='open']) { color: rgb(var(--black)); background: var(--retainnote-selected); }
 .ai-composer-bar button:focus-visible { outline: 1px solid rgb(var(--gray)); outline-offset: -1px; }
 .ai-composer-start button svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); }
@@ -367,7 +359,7 @@ html[data-theme='dark'] {
 }
 .ai-composer-choices button:is(:hover:not(:disabled), [data-state='open']) { background: var(--retainnote-selected); }
 .ai-agent { flex: 0 1 auto; min-width: var(--retainnote-h-sm); max-width: 35%; }
-.ai-model { flex: 0 1 auto; min-width: var(--retainnote-h-md); background: var(--retainnote-fill); }
+.ai-model { flex: 0 1 auto; min-width: var(--retainnote-h-md); background: var(--retainnote-hover); }
 .ai-agent-label, .ai-model-label, .ai-mode > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .ai-model .ai-logo, .ai-agent .agent-logo { flex: none; }
 .ai-model-chevron { flex: none; width: var(--retainnote-sp-12); height: var(--retainnote-sp-12); color: rgb(var(--gray)); }
@@ -386,11 +378,11 @@ html[data-theme='dark'] {
  */
 .ai-send, .ai-stop-small { display: grid; flex: none; place-items: center; width: var(--retainnote-h-md); height: var(--retainnote-h-md); padding: 0; border: 0; border-radius: var(--retainnote-radius-pill); background: transparent; color: rgb(var(--gray-dark)); cursor: pointer; outline: none; }
 .ai-send:focus-visible, .ai-stop-small:focus-visible { border-radius: var(--retainnote-radius-md); outline: 2px solid var(--retainnote-focus); outline-offset: 2px; }
-.oc-action-disc { display: grid; place-items: center; width: 100%; height: 100%; border-radius: var(--retainnote-radius-md); background: var(--retainnote-key-main) var(--accent); box-shadow: var(--retainnote-key-main-edge); color: var(--on-accent); transition: box-shadow var(--retainnote-dur-fast) var(--retainnote-ease), translate var(--retainnote-dur-fast) var(--retainnote-ease); }
+.oc-action-disc { display: grid; place-items: center; width: 100%; height: 100%; border-radius: var(--retainnote-radius-md); background: var(--retainnote-key-main) var(--accent); box-shadow: var(--retainnote-key-main-edge); color: var(--retainnote-on-key); transition: box-shadow var(--retainnote-dur-fast) var(--retainnote-ease), translate var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-send:enabled:hover > .oc-action-disc:not([data-idle]) { background: var(--retainnote-key-main-hover) var(--accent); }
 .ai-send:enabled:active > .oc-action-disc { translate: 0 var(--retainnote-key-travel); }
 .ai-send:enabled:active > .oc-action-disc:not([data-idle]) { box-shadow: var(--retainnote-key-main-down); }
-.oc-action-disc[data-idle] { background: var(--retainnote-fill); box-shadow: inset 0 0 0 1px var(--retainnote-line); color: rgb(var(--gray)); }
+.oc-action-disc[data-idle] { background: var(--retainnote-hover); box-shadow: var(--retainnote-ring); color: rgb(var(--gray)); }
 .oc-action-disc svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); stroke-width: var(--retainnote-icon-stroke); }
 .ai-send.is-stop .oc-action-disc svg, .ai-stop-small svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); color: var(--danger); }
 .ai-stop-small:hover svg { opacity: 0.8; }
@@ -481,8 +473,7 @@ html[data-theme='dark'] {
 .ai-dock .oc-button { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: var(--retainnote-sp-4); height: var(--retainnote-sp-24); padding: 0 var(--retainnote-sp-8); border: 1px solid transparent; border-radius: var(--retainnote-radius-md); background: transparent; color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-caption); font-weight: 500; white-space: nowrap; cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease), color var(--retainnote-dur-fast) var(--retainnote-ease), opacity var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-dock .oc-button svg { flex: none; width: var(--retainnote-sp-13); height: var(--retainnote-sp-13); }
 .ai-dock .oc-button:hover:not(:disabled) { background: var(--retainnote-hover); }
-.ai-dock .oc-button.is-outline { border-color: var(--retainnote-line-strong); background: var(--surface); }
-html[data-theme='dark'] .ai-dock .oc-button.is-outline { background: transparent; }
+.ai-dock .oc-button.is-outline { border-color: var(--retainnote-line-strong); }
 .ai-dock .oc-button.is-outline:hover:not(:disabled) { background: var(--retainnote-hover); }
 .ai-dock .oc-button.is-primary { background: var(--accent); color: var(--on-accent); }
 .ai-dock .oc-button.is-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 90%, transparent); }
@@ -531,8 +522,8 @@ html[data-theme='dark'] .ai-dock .oc-button.is-outline { background: transparent
 .ai-dock .ai-permission:focus-within .ai-keys-hint, .ai-dock .ai-question:focus-within .ai-keys-hint { visibility: visible; }
 /* Enter pressed in the input while it waits: brought into sight and flashed (panel-state.ts nudged). */
 .ai-dock [data-asking].is-flashed { animation: oc-dock-flash var(--retainnote-flash-short) var(--retainnote-ease-out); }
-@keyframes oc-dock-flash { 0%, 40% { box-shadow: var(--retainnote-shadow-pop), 0 0 0 var(--retainnote-sp-2) var(--warning); } 100% { box-shadow: var(--retainnote-shadow-pop); } }
-@media (prefers-reduced-motion: reduce) { .ai-dock [data-asking].is-flashed { animation: none; box-shadow: var(--retainnote-shadow-pop), 0 0 0 var(--retainnote-sp-2) var(--warning); } }
+@keyframes oc-dock-flash { 0%, 40% { box-shadow: var(--retainnote-shadow-pop), var(--retainnote-rim-warning); } 100% { box-shadow: var(--retainnote-shadow-pop); } }
+@media (prefers-reduced-motion: reduce) { .ai-dock [data-asking].is-flashed { animation: none; box-shadow: var(--retainnote-shadow-pop), var(--retainnote-rim-warning); } }
 
 /* The plan in a line (2/5 · the step it is at), opened to all of it: a folded floating panel. */
 .ai-plan-pill .ai-plan-pill-count { flex: none; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; }
@@ -556,7 +547,7 @@ html[data-theme='dark'] .ai-dock .oc-button.is-outline { background: transparent
 .ai-pane .ai-toolbar .pane-actions button, .chat-bar-actions .pane-actions button { display: inline-flex; align-items: center; justify-content: center; width: var(--retainnote-sp-28); height: var(--retainnote-sp-28); padding: 0; border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); cursor: pointer; transition: color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-pane .ai-toolbar .pane-actions button:hover, .chat-bar-actions .pane-actions button:hover, .ai-pane .ai-toolbar .pane-actions button[data-state='open'], .chat-bar-actions .pane-actions button[data-state='open'] { background: var(--retainnote-hover); color: rgb(var(--gray-dark)); }
 .ai-pane .ai-toolbar .pane-actions button:active, .chat-bar-actions .pane-actions button:active { background: var(--retainnote-pressed); color: rgb(var(--gray-dark)); }
-.ai-pane .ai-toolbar .pane-actions button:focus-visible, .chat-bar-actions .pane-actions button:focus-visible { outline: none; box-shadow: 0 0 0 var(--retainnote-sp-2) var(--retainnote-line-strong); }
+.ai-pane .ai-toolbar .pane-actions button:focus-visible, .chat-bar-actions .pane-actions button:focus-visible { outline: none; box-shadow: var(--retainnote-ring-focus); }
 .ai-pane .ai-toolbar .pane-actions button svg, .chat-bar-actions .pane-actions button svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); }
 /* ··· by the title (`h-[1.125rem] w-6`, muted, the ink on hover). */
 .ai-head-more { display: inline-flex; flex: none; align-items: center; justify-content: center; width: var(--retainnote-sp-24); height: var(--retainnote-sp-18); padding: 0; border: 0; border-radius: var(--retainnote-radius-xs); background: transparent; color: rgb(var(--gray)); cursor: pointer; }
@@ -594,7 +585,7 @@ html[data-theme='dark'] .ai-dock .oc-button.is-outline { background: transparent
 .ai-opencode-download { display: grid; justify-items: start; gap: var(--retainnote-sp-8); width: 100%; max-width: 40rem; color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-ui); }
 .ai-opencode-download p { margin: 0; overflow-wrap: anywhere; }
 .ai-opencode-download progress { width: 100%; height: var(--retainnote-sp-6); }
-.ai-opencode-download button { padding: var(--retainnote-sp-4) var(--retainnote-sp-10); border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); font: inherit; background: var(--retainnote-fill); color: inherit; cursor: pointer; }
+.ai-opencode-download button { padding: var(--retainnote-sp-4) var(--retainnote-sp-10); border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); font: inherit; background: var(--retainnote-hover); color: inherit; cursor: pointer; }
 .ai-opencode-download button:hover { background: var(--retainnote-hover); }
 .ai-opencode-notice { display: flex; gap: var(--retainnote-sp-6); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 .ai-opencode-notice svg { flex: none; width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); color: var(--warning); }
@@ -628,7 +619,7 @@ html[data-theme='dark'] .ai-dock .oc-button.is-outline { background: transparent
 .ai-welcome-again.is-making svg { animation: ai-spin var(--retainnote-spin-period) linear infinite; }
 .ai-welcome-agents { display: flex; flex-wrap: wrap; align-items: center; gap: var(--retainnote-sp-4); }
 .ai-welcome-agent { height: var(--retainnote-h-md); max-width: 100%; padding: 0 var(--retainnote-sp-8); border-radius: var(--retainnote-radius-md); }
-.ai-welcome-agent.is-on { background: var(--retainnote-fill); color: rgb(var(--gray-dark)); font-weight: 500; }
+.ai-welcome-agent.is-on { background: var(--retainnote-hover); color: rgb(var(--gray-dark)); font-weight: 500; }
 .ai-welcome-agent.is-on > span:last-child { overflow: hidden; text-overflow: ellipsis; }
 @media (prefers-reduced-motion: reduce) { .ai-welcome-again.is-making svg { animation: none; } }
 .ai-welcome-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--retainnote-sp-6); width: 100%; max-width: 40rem; }
@@ -679,7 +670,7 @@ html[data-theme='dark'] .ai-dock .oc-button.is-outline { background: transparent
 
 /* The model picker's other bits by the input. */
 .ai-composer .ai-also-face { border-color: var(--oc-composer-background); background: var(--oc-composer-background); }
-.ai-queued-dot { flex: none; width: var(--retainnote-sp-14); height: var(--retainnote-sp-14); background: radial-gradient(circle, rgb(var(--gray)) 0 var(--retainnote-sp-2), transparent 2.5px); }
+.ai-queued-dot { flex: none; width: var(--retainnote-sp-14); height: var(--retainnote-sp-14); padding: var(--retainnote-sp-5); border-radius: 50%; background: rgb(var(--gray)) content-box; }
 /* The keys a menu by the input takes, at its foot (ModelControls' `border-t typography-micro`). */
 .ai-menu-keys { margin: var(--retainnote-sp-4) calc(var(--retainnote-sp-4) * -1) calc(var(--retainnote-sp-4) * -1); padding: var(--retainnote-sp-4) var(--retainnote-sp-12) var(--retainnote-sp-6); border-top: 1px solid var(--retainnote-line); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); white-space: nowrap; }
 /* The dock's marks (PermissionDock's amber question, FormDock's question in the ink, the plan's muted). */
@@ -716,7 +707,7 @@ html[data-theme='dark'] .ai-dock .oc-button.is-outline { background: transparent
 	border-radius: var(--retainnote-radius-md);
 	background: var(--surface-soft);
 }
-.ai-excerpt-search:focus-within { box-shadow: inset 0 0 0 1px rgb(var(--gray)); }
+.ai-excerpt-search:focus-within { box-shadow: var(--retainnote-ring-ink); }
 .ai-excerpt-search > input {
 	width: 100%;
 	min-width: 0;

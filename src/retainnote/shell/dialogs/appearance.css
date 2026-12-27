@@ -1,16 +1,8 @@
-.appearance-preview[data-preview-theme='light'] {
-	background: var(--retainnote-page-light);
-	color: rgb(var(--retainnote-text-light));
-	--preview-nav: var(--retainnote-nav-light);
-}
-.appearance-preview[data-preview-theme='dark'] {
-	background: var(--retainnote-page-dark);
-	color: rgb(var(--retainnote-text-dark));
-	--preview-nav: var(--retainnote-nav-dark);
-}
+/* Each theme's own colours, whatever is shown now: design.css gives a preview its look by data-preview-theme. */
+.appearance-preview { background: var(--surface); color: rgb(var(--gray-dark)); }
 .appearance-preview > :first-child {
-	background: var(--preview-nav);
-	border-right: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+	background: var(--retainnote-shell);
+	border-right: 1px solid var(--retainnote-seam);
 }
 .appearance-choices [role='radio'] {
 	transition: background-color var(--retainnote-dur-fast), border-color var(--retainnote-dur-fast);

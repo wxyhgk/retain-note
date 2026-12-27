@@ -9,7 +9,7 @@ import { OpenContext, POP, useOpenState } from "@retainnote/ui/motion"
 /**
  * shadcn/ui's DropdownMenu (Radix), its menus springing in and out with motion (ui/motion.tsx). On design.css's scale: a
  * menu's corner (8) and shadow (its ring the edge, no border), 4px in, so its rows' corners (4) are concentric; a piece
- * of the shell (white, or carbon in the dark: design.css's "On carbon"); rows 28
+ * of the shell (white, or carbon in the dark: design.css's two grounds); rows 28
  * high (44 under a finger), the chosen one on the ink's fill (bg-accent). One that destroys is red once it is the chosen
  * one, as Notion's; at rest too where nothing hovers. A choice's tick, a switch, a key or a value are at a row's end; a
  * menu beside a row opens over its own edge where neither side has room (a phone). (Rows, corners and paddings: shell.css.)
@@ -160,9 +160,9 @@ function DropdownMenuSwitchItem({
         aria-hidden
         data-slot="dropdown-menu-switch"
         data-state={state}
-        className="group/switch ml-auto inline-flex h-4 w-7 flex-none items-center rounded-full border-2 border-transparent transition-[background-color] duration-(--retainnote-dur-fast) ease-(--retainnote-ease) data-[state=checked]:bg-(--retainnote-task-check) data-[state=unchecked]:bg-(--retainnote-line-strong) dark:data-[state=unchecked]:bg-(--retainnote-pressed)"
+        className="group/switch ml-auto inline-flex h-4 w-7 flex-none items-center rounded-[calc(var(--retainnote-radius-sm)+1px)] border-2 border-transparent transition-[background-color] duration-(--retainnote-dur-fast) ease-(--retainnote-ease) data-[state=checked]:bg-(--retainnote-slot-on) data-[state=unchecked]:bg-(--retainnote-slot)"
       >
-        <span className="block size-3 rounded-full bg-background transition-transform duration-(--retainnote-dur) ease-(--retainnote-ease-out) group-data-[state=checked]/switch:translate-x-3 group-data-[state=checked]/switch:bg-(--retainnote-paper) dark:group-data-[state=unchecked]/switch:bg-foreground" />
+        <span className="block size-3 rounded-xs bg-(image:--retainnote-block-off) shadow-(--retainnote-block-edge) transition-transform duration-(--retainnote-dur) ease-(--retainnote-ease-out) group-data-[state=checked]/switch:translate-x-3 group-data-[state=checked]/switch:bg-(image:--retainnote-block)" />
       </span>
     </DropdownMenuItem>
   )

@@ -35,7 +35,7 @@
 	--color-popover: var(--surface-raised);
 	--color-popover-foreground: rgb(var(--gray-dark));
 	--color-primary: var(--accent);
-	--color-primary-foreground: var(--on-accent);
+	--color-primary-foreground: var(--retainnote-on-key);
 	--color-secondary: var(--surface-hover);
 	--color-secondary-foreground: rgb(var(--gray-dark));
 	--color-muted: var(--surface-soft);

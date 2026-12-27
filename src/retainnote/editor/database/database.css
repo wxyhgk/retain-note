@@ -6,9 +6,9 @@
  */
 .database-block { margin: 10px 0 14px; outline: none; }
 /* Chosen as a block: framed only while the editor is being used (a page opened on it has it chosen, not by the author). */
-.ProseMirror-focused .database-block.is-selected { border-radius: var(--retainnote-radius-md); box-shadow: 0 0 0 2px var(--retainnote-select-edge); }
+.ProseMirror-focused .database-block.is-selected { border-radius: var(--retainnote-radius-md); box-shadow: var(--retainnote-drop); }
 /* Pages dragged over it, to be its rows (database-drop.ts). */
-.database-block.is-page-drop { border-radius: var(--retainnote-radius-md); background: var(--retainnote-select); box-shadow: 0 0 0 2px var(--retainnote-select-edge); }
+.database-block.is-page-drop { border-radius: var(--retainnote-radius-md); background: var(--retainnote-select); box-shadow: var(--retainnote-drop); }
 /* A database's own page: the database is the page, not a block chosen in it. */
 .database-block.is-own.is-selected { box-shadow: none; }
 /* A standalone database uses the whole writing column. Embedded tables follow the surrounding text. */
@@ -31,7 +31,7 @@
 .database-block.is-own .db-title-text { white-space: normal; overflow-wrap: anywhere; }
 
 /* The ink: 新建, a box ticked, a day chosen, a filter in force (words in it: --retainnote-focus, read in both themes). */
-.db, .db-pop { --db-range: color-mix(in srgb, var(--retainnote-select) 50%, transparent); --db-blue: var(--retainnote-database-action); --db-blue-text: var(--retainnote-focus); --db-card-radius: calc(var(--retainnote-radius-md) + var(--retainnote-sp-2)); }
+.db, .db-pop { --db-range: var(--retainnote-select-soft); --db-blue: var(--accent); --db-blue-text: var(--retainnote-focus); --db-card-radius: calc(var(--retainnote-radius-md) + var(--retainnote-sp-2)); }
 .db { color: rgb(var(--black)); font-size: var(--retainnote-fs-body); line-height: 1.5; white-space: normal; }
 /* (Not in a row's text written in the side peek: the editor's own, as in the middle.) */
 :is(.db, .db-pop) :is(button, input, textarea, select):where(:not(.db-peek-editor *)) { box-sizing: border-box; margin: 0; font: inherit; letter-spacing: inherit; color: inherit; }
@@ -57,8 +57,8 @@
 .db .db-tab-name { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
 .db .db-tab:hover { background: var(--retainnote-hover); }
 .db .db-tab.is-active { background: var(--retainnote-hover); color: rgb(var(--black)); }
-.db .db-tab.is-drop-before { box-shadow: -3px 0 0 -1px var(--retainnote-select-edge); }
-.db .db-tab.is-drop-after { box-shadow: 3px 0 0 -1px var(--retainnote-select-edge); }
+.db .db-tab.is-drop-before { box-shadow: var(--retainnote-drop-left); }
+.db .db-tab.is-drop-after { box-shadow: var(--retainnote-drop-right); }
 .db .db-tab:focus-visible { outline: 2px solid var(--retainnote-focus); outline-offset: -2px; }
 .db .db-tab[data-state='open'] { background: var(--retainnote-selected); }
 .db .db-tools { display: flex; flex: none; align-items: center; gap: 2px; min-height: 36px; margin-left: auto; }
@@ -72,7 +72,7 @@
 .db .db-search input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; outline: none; color: rgb(var(--black)); font-size: var(--retainnote-fs-body); }
 .db .db-search-clear { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; }
 .db .db-search-clear svg { width: 12px; height: 12px; }
-.db .db-new { display: flex; height: var(--retainnote-h-sm); margin-left: var(--retainnote-sp-6); overflow: hidden; border-radius: var(--retainnote-radius-sm); background: var(--accent); color: var(--on-accent); --accent: var(--db-blue); --on-accent: var(--surface); --accent-dark: color-mix(in srgb, var(--db-blue), rgb(var(--gray)) 22%); }
+.db .db-new { display: flex; height: var(--retainnote-h-sm); margin-left: var(--retainnote-sp-6); overflow: hidden; border-radius: var(--retainnote-radius-sm); background: var(--accent); color: var(--on-accent); --accent-dark: color-mix(in srgb, var(--db-blue), rgb(var(--gray)) 22%); }
 .db .db-new-main { padding: 0 var(--retainnote-sp-8); color: var(--on-accent); font-size: var(--retainnote-fs-body); font-weight: 500; white-space: nowrap; }
 .db .db-new-more { display: grid; place-items: center; width: var(--retainnote-h-xs); border-left: 1px solid color-mix(in srgb, var(--on-accent) 25%, transparent); color: var(--on-accent); }
 .db .db-new-more svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
@@ -110,7 +110,7 @@
  * editor (--db-out, database-block.ts), scrolled sideways there. */
 .db .db-scroll { margin-right: calc(-1 * var(--db-out, 0px)); margin-left: -56px; padding-left: 56px; padding-bottom: 6px; overflow-x: auto; overflow-y: hidden; }
 /* The titles stay at the left as the table is scrolled sideways (past the room for the ⋮⋮, which they cover). */
-.db .db-tr > .db-th:first-child, .db .db-tr > .db-td-title { position: sticky; left: 0; z-index: 3; background: var(--surface); box-shadow: -56px 0 0 var(--surface); }
+.db .db-tr > .db-th:first-child, .db .db-tr > .db-td-title { position: sticky; left: 0; z-index: 3; background: var(--surface); box-shadow: var(--retainnote-cover-left); }
 /* A column on as many lines as its values take. */
 .db .db-td.is-wrap .db-cell-text, .db .db-td.is-wrap .db-title-text { white-space: normal; overflow-wrap: anywhere; }
 .db .db-td.is-wrap .db-cell-pills { flex-wrap: wrap; }
@@ -127,15 +127,15 @@
 .db .db-th-button svg { width: 16px; height: 16px; opacity: 0.85; }
 .db .db-th-button:hover, .db .db-th-button[data-state='open'] { background: var(--retainnote-hover); }
 .db .db-th-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.db .db-th.is-drop-before { box-shadow: inset 3px 0 0 var(--retainnote-select-edge); }
-.db .db-th.is-drop-after { box-shadow: inset -3px 0 0 var(--retainnote-select-edge); }
+.db .db-th.is-drop-before { box-shadow: var(--retainnote-drop-in-left); }
+.db .db-th.is-drop-after { box-shadow: var(--retainnote-drop-in-right); }
 .db .db-th-add { display: grid; place-items: center; }
 .db .db-resize { position: absolute; top: 0; right: -4px; z-index: 2; width: 7px; height: 100%; cursor: col-resize; }
 .db .db-resize::after { content: ''; position: absolute; top: 0; bottom: 0; left: 2px; width: 3px; border-radius: var(--retainnote-radius-pill); background: var(--retainnote-select-edge); opacity: 0; transition: opacity var(--retainnote-dur-fast); }
 .db .db-resize:hover::after, .db .db-resize:active::after { opacity: 1; }
 .db .db-td { min-height: 36px; border-bottom: 1px solid var(--retainnote-line); }
-.db .db-tr.is-drop-before > .db-td { box-shadow: inset 0 3px 0 -1px var(--retainnote-select-edge); }
-.db .db-tr.is-drop-after > .db-td { box-shadow: inset 0 -3px 0 -1px var(--retainnote-select-edge); }
+.db .db-tr.is-drop-before > .db-td { box-shadow: var(--retainnote-drop-in-top); }
+.db .db-tr.is-drop-after > .db-td { box-shadow: var(--retainnote-drop-in-bottom); }
 .db .db-tr.is-dragged { opacity: 0.4; }
 /* The cells chosen (useTableKeys): a block of them light blue, the one the keys are at ringed, while the table has the keys. */
 .db .db-table:focus { outline: none; }
@@ -151,8 +151,8 @@
 .db .db-tr:hover .db-row-box, .db .db-row-gutter.is-choosing .db-row-box, .db .db-row-box:focus-visible { opacity: 1; }
 .db .db-tr.is-chosen > .db-td { background: var(--retainnote-select); }
 /* (The titles over the cells scrolled under them: the blue on the page's own ground, or their words would show through.) */
-.db .db-tr.is-chosen > .db-td-title { background: linear-gradient(var(--retainnote-select), var(--retainnote-select)), var(--surface); }
-.db .db-tr > .db-td-title.is-in-range { background: linear-gradient(var(--db-range), var(--db-range)), var(--surface); }
+.db .db-tr.is-chosen > .db-td-title { background: var(--retainnote-wash-select), var(--surface); }
+.db .db-tr > .db-td-title.is-in-range { background: var(--retainnote-wash-range), var(--surface); }
 .db .db-row-handle { display: grid; place-items: center; width: 18px; height: 24px; border-radius: var(--retainnote-radius-sm); color: rgba(var(--gray), 0.8); cursor: grab; opacity: 0; transition: opacity var(--retainnote-dur-fast); }
 .db .db-row-handle svg { width: 15px; height: 15px; }
 .db .db-row-handle:hover { background: var(--retainnote-hover); }
@@ -171,7 +171,7 @@
 /* A cell: its value; chosen (a picker open on it), ringed. */
 .db .db-cell { display: flex; align-items: center; gap: 4px; width: 100%; min-height: 36px; padding: 7px 8px; overflow: hidden; text-align: left; cursor: default; }
 .db .db-cell.is-number { justify-content: flex-end; font-variant-numeric: tabular-nums; }
-.db .db-cell.is-active { box-shadow: inset 0 0 0 2px var(--retainnote-select-edge); }
+.db .db-cell.is-active { box-shadow: var(--retainnote-drop-in); }
 .db .db-cell-text, .db .db-url { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .db .db-url { text-decoration: underline; text-decoration-color: rgba(var(--gray), 0.4); text-underline-offset: 3px; }
 .db .db-url-open { display: none; flex: none; place-items: center; width: 22px; height: 22px; margin-left: auto; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-sm); background: var(--surface); color: rgb(var(--gray)); }
@@ -184,8 +184,7 @@
 .db .db-td-title .db-cell-field { min-width: 100%; font-weight: 500; }
 
 /* A box: ticked, filled with the ink, its tick cut out of it. */
-:is(.db, .db-pop) .db-check { --accent: var(--retainnote-task-check); --on-accent: var(--surface); }
-:is(.db, .db-pop) .db-check { display: grid; flex: none; place-items: center; width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-xs); box-shadow: var(--retainnote-well-edge); color: var(--on-accent); font-size: var(--retainnote-fs-caption); line-height: 1; transition: background var(--retainnote-dur-fast); }
+:is(.db, .db-pop) .db-check { display: grid; flex: none; place-items: center; width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-xs); box-shadow: var(--retainnote-well-edge); color: var(--retainnote-on-key); font-size: var(--retainnote-fs-caption); line-height: 1; transition: background var(--retainnote-dur-fast); }
 :is(.db, .db-pop) .db-check svg { width: 12px; height: 12px; stroke-width: 3; }
 :is(.db, .db-pop) .db-check.is-checked { border-color: var(--accent); background: var(--retainnote-key-main) var(--accent); box-shadow: none; }
 :is(.db, .db-pop) .db-check.is-small { width: 15px; height: 15px; }
@@ -256,7 +255,7 @@
 .db-pop .db-menu-note { display: flex; align-items: center; gap: 2px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); }
 .db-pop .db-menu-note svg { width: 14px; height: 14px; }
 /* A colour in a choice's menu, as its chip's. */
-.db-pop .db-swatch { display: block; width: 16px; height: 16px; border-radius: var(--retainnote-radius-xs); background: var(--tone); box-shadow: inset 0 0 0 1px var(--tone-edge); }
+.db-pop .db-swatch { display: block; width: 16px; height: 16px; border-radius: var(--retainnote-radius-xs); background: var(--tone); box-shadow: var(--retainnote-tone-ring); }
 /* A panel's head: back, its name, × . */
 .db-pop .db-panel-head { display: flex; flex: none; align-items: center; gap: 4px; min-height: 32px; padding: 0 2px 2px; }
 .db-pop .db-panel-head .db-icon-button { width: 24px; height: 24px; }
@@ -268,41 +267,41 @@
 .db-pop .db-switch-row { cursor: pointer; }
 /* 布局: a tile for each, the one it is now ringed. */
 .db-pop .db-layouts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 4px 4px 8px; }
-.db-pop .db-layout { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; height: 56px; border-radius: var(--retainnote-radius-md); box-shadow: inset 0 0 0 1px var(--retainnote-line-strong); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); transition: background var(--retainnote-dur-fast); }
+.db-pop .db-layout { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; height: 56px; border-radius: var(--retainnote-radius-md); box-shadow: var(--retainnote-ring-strong); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); transition: background var(--retainnote-dur-fast); }
 .db-pop .db-layout svg { width: 20px; height: 20px; }
 .db-pop .db-layout:is(:hover, :focus-visible) { background: var(--retainnote-hover); outline: none; }
-.db-pop .db-layout[aria-checked='true'] { box-shadow: inset 0 0 0 2px var(--db-blue-text); color: var(--db-blue-text); font-weight: 500; }
+.db-pop .db-layout[aria-checked='true'] { box-shadow: var(--retainnote-ring-focus); color: var(--db-blue-text); font-weight: 500; }
 /* 显示的属性: each its ⋮⋮ and its eye. */
 .db-pop .db-shown-head { display: flex; justify-content: space-between; }
 .db-pop .db-shown-head button { color: var(--db-blue-text); }
 .db-pop .db-shown-head button:hover { text-decoration: underline; }
 .db-pop .db-shown-row { display: flex; flex: none; align-items: center; padding-left: 4px; border-radius: var(--retainnote-radius-sm); }
-.db-pop .db-shown-row.is-drop-before { box-shadow: 0 -2px 0 0 var(--retainnote-select-edge); }
-.db-pop .db-shown-row.is-drop-after { box-shadow: 0 2px 0 0 var(--retainnote-select-edge); }
+.db-pop .db-shown-row.is-drop-before { box-shadow: var(--retainnote-drop-top); }
+.db-pop .db-shown-row.is-drop-after { box-shadow: var(--retainnote-drop-bottom); }
 .db-pop .db-shown-row .db-menu-row { flex: 1; width: auto; min-width: 0; }
 .db-pop .db-shown-row .db-menu-row[aria-pressed='false'] { color: rgb(var(--gray)); }
 .db-pop .db-menu-line { flex: none; height: 1px; margin: 4px -4px; background: var(--retainnote-line); }
 .db-pop .db-menu-caption { padding: 6px 8px 4px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 .db-pop .db-menu-text { margin: 0; padding: 6px 8px 8px; color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-ui); line-height: 1.55; }
 :is(.db, .db-pop) .db-field { flex: none; width: calc(100% - 8px); height: 30px; margin: 4px; padding: 0 9px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); background: var(--retainnote-hover); outline: none; font-size: var(--retainnote-fs-body); }
-:is(.db, .db-pop) .db-field:focus { border-color: var(--retainnote-select-edge); box-shadow: 0 0 0 3px var(--retainnote-select); }
+:is(.db, .db-pop) .db-field:focus { border-color: var(--retainnote-select-edge); box-shadow: var(--retainnote-select-halo); }
 .db-pop .db-column-name { display: flex; flex: none; align-items: center; gap: 6px; height: 32px; margin: 4px 4px 6px; padding: 0 9px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); background: var(--retainnote-hover); color: rgb(var(--gray)); }
-.db-pop .db-column-name:focus-within { border-color: var(--retainnote-select-edge); box-shadow: 0 0 0 3px var(--retainnote-select); }
+.db-pop .db-column-name:focus-within { border-color: var(--retainnote-select-edge); box-shadow: var(--retainnote-select-halo); }
 .db-pop .db-column-name svg { width: 16px; height: 16px; }
 .db-pop .db-column-name input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; outline: none; color: rgb(var(--black)); font-size: var(--retainnote-fs-body); }
 .db-pop .db-choose { position: relative; display: inline-flex; min-width: 0; }
 .db-pop .db-choose > svg { position: absolute; top: 50%; right: 6px; width: 14px; height: 14px; color: rgb(var(--gray)); pointer-events: none; translate: 0 -50%; }
 .db-pop .db-select { width: 100%; min-width: 0; height: 28px; padding: 0 24px 0 8px; appearance: none; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); background: transparent; outline: none; font-size: var(--retainnote-fs-ui); text-overflow: ellipsis; cursor: pointer; }
 .db-pop .db-select:hover { background: var(--retainnote-hover); }
-.db-pop .db-select:focus-visible { border-color: var(--retainnote-select-edge); box-shadow: 0 0 0 3px var(--retainnote-select); }
+.db-pop .db-select:focus-visible { border-color: var(--retainnote-select-edge); box-shadow: var(--retainnote-select-halo); }
 .db-pop .db-select option { background: Canvas; color: CanvasText; }
 .db-pop .db-choose.is-plain .db-select { height: 24px; padding: 0 20px 0 4px; border-color: transparent; color: rgb(var(--gray)); }
 .db-pop .db-choose.is-plain > svg { right: 3px; }
 .db-pop .db-sort-row { display: flex; flex: none; align-items: center; gap: 6px; padding: 3px 4px; }
 .db-pop .db-sort-row .db-choose { flex: 1.4; }
 .db-pop .db-sort-row .db-choose + .db-choose { flex: 1; }
-.db-pop .db-sort-row.is-drop-before { box-shadow: 0 -2px 0 0 var(--retainnote-select-edge); }
-.db-pop .db-sort-row.is-drop-after { box-shadow: 0 2px 0 0 var(--retainnote-select-edge); }
+.db-pop .db-sort-row.is-drop-before { box-shadow: var(--retainnote-drop-top); }
+.db-pop .db-sort-row.is-drop-after { box-shadow: var(--retainnote-drop-bottom); }
 .db-pop .db-sort-grip { display: grid; flex: none; place-items: center; width: 16px; height: 24px; color: rgb(var(--gray)); opacity: .6; cursor: grab; }
 .db-pop .db-sort-grip svg { width: 14px; height: 14px; }
 .db-pop .db-filter-head { display: flex; align-items: center; gap: 2px; padding: 2px 2px 2px 8px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); }
@@ -314,8 +313,8 @@
 .db-pop .db-options-input { flex: 1; min-width: 80px; height: 24px; border: 0; background: transparent; outline: none; font-size: var(--retainnote-fs-body); }
 .db-pop .db-option-row { display: flex; flex: none; align-items: center; height: 30px; padding: 0 2px 0 4px; border-radius: var(--retainnote-radius-sm); }
 .db-pop .db-option-row.is-at { background: var(--retainnote-selected); }
-.db-pop .db-option-row.is-drop-before { box-shadow: 0 -2px 0 0 var(--retainnote-select-edge); }
-.db-pop .db-option-row.is-drop-after { box-shadow: 0 2px 0 0 var(--retainnote-select-edge); }
+.db-pop .db-option-row.is-drop-before { box-shadow: var(--retainnote-drop-top); }
+.db-pop .db-option-row.is-drop-after { box-shadow: var(--retainnote-drop-bottom); }
 .db-pop .db-option-pick { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; height: 100%; text-align: left; }
 .db-pop .db-option-grip { width: 14px; height: 14px; color: rgb(var(--gray)); opacity: 0.45; cursor: grab; }
 .db-pop .db-option-more { width: 24px; height: 24px; opacity: 0; }
@@ -342,8 +341,8 @@
 .db .db-board { display: flex; align-items: flex-start; gap: 12px; padding: 8px 0 12px; overflow-x: auto; }
 .db .db-lane { display: flex; flex: none; flex-direction: column; gap: 8px; width: 276px; padding: 0 8px 8px; border-radius: var(--db-card-radius); background: var(--tone-lane); transition: background var(--retainnote-dur-fast); }
 .db .db-lane.is-over { background: var(--tone-edge); }
-.db .db-lane.is-list-before { box-shadow: -5px 0 0 -2px var(--retainnote-select-edge); }
-.db .db-lane.is-list-after { box-shadow: 5px 0 0 -2px var(--retainnote-select-edge); }
+.db .db-lane.is-list-before { box-shadow: var(--retainnote-drop-left); }
+.db .db-lane.is-list-after { box-shadow: var(--retainnote-drop-right); }
 .db .db-lane-head[draggable='true'] { cursor: grab; }
 .db .db-lane-head { display: flex; align-items: center; gap: 6px; height: 40px; margin-bottom: -8px; }
 .db .db-lane-head .db-icon-button { width: 24px; height: 24px; opacity: 0; }
@@ -355,18 +354,18 @@
 .db .db-card-more { position: absolute; top: 6px; right: 6px; z-index: 1; opacity: 0; transition: opacity var(--retainnote-dur-fast); }
 .db :is(.db-card, .db-gallery-card):is(:hover, :focus-visible) .db-card-more, .db .db-card-more:is(:focus-within, :has([data-state='open'])) { opacity: 1; }
 /* (Over a picture, a ground of its own.) */
-.db .db-card-more .db-icon-button { width: 26px; height: 26px; background: var(--surface-raised); box-shadow: 0 0 0 1px var(--retainnote-line), var(--retainnote-shadow-sm); }
-.db .db-card { display: flex; flex-direction: column; gap: 8px; min-height: 40px; box-sizing: border-box; padding: 8px 10px; border-radius: var(--db-card-radius); background: var(--surface); box-shadow: 0 0 0 1px var(--tone-edge), var(--retainnote-shadow-sm); cursor: pointer; transition: background var(--retainnote-dur-fast); }
-.db .db-card:hover { background: linear-gradient(var(--retainnote-hover), var(--retainnote-hover)), var(--surface); }
-.db .db-card.is-drop-before { box-shadow: 0 -3px 0 -1px var(--retainnote-select-edge), 0 0 0 1px var(--retainnote-line); }
-.db .db-card.is-drop-after { box-shadow: 0 3px 0 -1px var(--retainnote-select-edge), 0 0 0 1px var(--retainnote-line); }
+.db .db-card-more .db-icon-button { width: 26px; height: 26px; background: var(--surface-raised); box-shadow: var(--retainnote-rim), var(--retainnote-shadow-sm); }
+.db .db-card { display: flex; flex-direction: column; gap: 8px; min-height: 40px; box-sizing: border-box; padding: 8px 10px; border-radius: var(--db-card-radius); background: var(--surface); box-shadow: var(--retainnote-tone-rim), var(--retainnote-shadow-sm); cursor: pointer; transition: background var(--retainnote-dur-fast); }
+.db .db-card:hover { background: var(--retainnote-wash-hover), var(--surface); }
+.db .db-card.is-drop-before { box-shadow: var(--retainnote-drop-top), var(--retainnote-rim); }
+.db .db-card.is-drop-after { box-shadow: var(--retainnote-drop-bottom), var(--retainnote-rim); }
 .db .db-card-title { display: flex; align-items: flex-start; gap: 6px; font-weight: 500; line-height: 1.45; overflow-wrap: anywhere; }
 .db .db-card-title .db-row-icon { height: 20px; }
 .db .db-card-pills { display: flex; flex-wrap: wrap; gap: 6px; }
 .db .db-card-line { display: flex; align-items: center; gap: 4px; color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-ui); overflow-wrap: anywhere; }
 .db .db-card-line.is-number { font-variant-numeric: tabular-nums; }
 .db .db-card-check { width: 14px; height: 14px; }
-.db .db-lane-new { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 10px; border-radius: var(--db-card-radius); box-shadow: inset 0 0 0 1px var(--tone-edge); color: rgb(var(--gray)); font-size: var(--retainnote-fs-body); text-align: left; }
+.db .db-lane-new { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 10px; border-radius: var(--db-card-radius); box-shadow: var(--retainnote-tone-ring); color: rgb(var(--gray)); font-size: var(--retainnote-fs-body); text-align: left; }
 .db .db-lane-new svg { width: 16px; height: 16px; }
 .db .db-lane-new:hover { background: var(--retainnote-hover); }
 .db .db-lane-add { display: flex; flex: none; align-items: center; gap: 6px; width: 220px; height: 34px; padding: 0 8px; border-radius: var(--retainnote-radius-md); color: rgb(var(--gray)); font-size: var(--retainnote-fs-body); }
@@ -377,10 +376,10 @@
 .db .db-gallery { --db-card-width: 260px; --db-cover-height: 148px; display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--db-card-width), 1fr)); gap: 16px; padding: 16px 0 12px; }
 .db .db-gallery.is-small { --db-card-width: 180px; --db-cover-height: 100px; }
 .db .db-gallery.is-large { --db-card-width: 320px; --db-cover-height: 180px; }
-.db .db-gallery-card { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border-radius: var(--db-card-radius); background: var(--surface); box-shadow: 0 0 0 1px var(--retainnote-line); cursor: pointer; transition: background var(--retainnote-dur-fast); }
+.db .db-gallery-card { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border-radius: var(--db-card-radius); background: var(--surface); box-shadow: var(--retainnote-rim); cursor: pointer; transition: background var(--retainnote-dur-fast); }
 .db .db-gallery-card:hover { background: var(--retainnote-hover); }
-.db .db-gallery-card.is-drop-before { box-shadow: -3px 0 0 -1px var(--retainnote-select-edge), 0 0 0 1px var(--retainnote-line); }
-.db .db-gallery-card.is-drop-after { box-shadow: 3px 0 0 -1px var(--retainnote-select-edge), 0 0 0 1px var(--retainnote-line); }
+.db .db-gallery-card.is-drop-before { box-shadow: var(--retainnote-drop-left), var(--retainnote-rim); }
+.db .db-gallery-card.is-drop-after { box-shadow: var(--retainnote-drop-right), var(--retainnote-rim); }
 .db .db-gallery-cover { height: var(--db-cover-height); flex: none; border-bottom: 1px solid var(--retainnote-line); background: var(--retainnote-hover); }
 .db .db-gallery-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .db .db-gallery-body { display: flex; flex-direction: column; gap: 8px; padding: 8px 10px; }
@@ -415,7 +414,7 @@
 .db.db-peek.is-centered { top: 6vh; right: auto; bottom: 6vh; left: 50%; width: min(960px, calc(100vw - 144px)); border: 1px solid transparent; border-radius: var(--retainnote-radius-xl); translate: -50% 0; }
 .db-peek .db-peek-bar { position: relative; display: flex; flex: none; align-items: center; gap: 2px; height: 44px; padding: 0 10px; }
 .db-peek .db-peek-bar .db-icon-button { width: 24px; height: 24px; border-radius: var(--retainnote-radius-sm); }
-.db-peek .db-peek-sep { flex: none; width: 1px; height: 14px; margin: 0 6px; background: var(--retainnote-hairline); }
+.db-peek .db-peek-sep { flex: none; width: 1px; height: 14px; margin: 0 6px; background: var(--retainnote-line); }
 /* The mode switch and ^v: only seen while the pointer is in the bar, as Notion's peek has them. */
 .db-peek .peek-hover-group { display: inline-flex; align-items: center; gap: 2px; opacity: 0; transition: opacity var(--retainnote-dur-fast) var(--retainnote-ease-out); }
 .db-peek .db-peek-bar:hover .peek-hover-group, .db-peek .db-peek-bar:focus-within .peek-hover-group, .db-peek .db-peek-bar.is-menu-open .peek-hover-group { opacity: 1; }
@@ -491,7 +490,7 @@
 .db .db-ai-cell { position: relative; }
 .db .db-ai-spin { width: 14px; height: 14px; color: rgb(var(--gray)); animation: db-ai-turn var(--retainnote-spin-period) linear infinite; }
 .db .db-ai-cell.is-ai-busy .db-cell-text { color: rgb(var(--gray)); }
-.db .db-ai-cell.is-ai-busy::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 0%, var(--retainnote-hover) 45%, transparent 90%); background-size: 200% 100%; animation: db-ai-shimmer var(--retainnote-shimmer-period) ease-in-out infinite; pointer-events: none; }
+.db .db-ai-cell.is-ai-busy::before { content: ''; position: absolute; inset: 0; background: var(--retainnote-shimmer-band); background-size: 200% 100%; animation: db-ai-shimmer var(--retainnote-shimmer-period) ease-in-out infinite; pointer-events: none; }
 .db .db-ai-error-text { min-width: 0; overflow: hidden; color: var(--danger); font-size: var(--retainnote-fs-ui); text-overflow: ellipsis; white-space: nowrap; }
 .db .db-ai-error-mark { display: grid; flex: none; place-items: center; color: var(--danger); }
 .db .db-ai-error-mark svg { width: 14px; height: 14px; }
@@ -506,7 +505,7 @@
 }
 .db-pop .db-ai-settings { display: flex; flex-direction: column; }
 .db-pop .db-ai-prompt { flex: none; width: calc(100% - 8px); min-height: 66px; margin: 0 4px 2px; padding: 6px 9px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); background: var(--retainnote-hover); outline: none; font: inherit; font-size: var(--retainnote-fs-body); line-height: 1.5; resize: vertical; }
-.db-pop .db-ai-prompt:focus { border-color: var(--retainnote-select-edge); box-shadow: 0 0 0 3px var(--retainnote-select); }
+.db-pop .db-ai-prompt:focus { border-color: var(--retainnote-select-edge); box-shadow: var(--retainnote-select-halo); }
 .db-pop .db-ai-note { margin: 0; padding: 4px 8px 6px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); line-height: 1.5; }
 .db-pop .db-ai-model { overflow: hidden; padding: 0 8px 6px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); text-overflow: ellipsis; white-space: nowrap; }
 .db-pop .db-ai-model.is-missing { display: flex; align-items: center; gap: 8px; color: var(--danger); white-space: normal; }

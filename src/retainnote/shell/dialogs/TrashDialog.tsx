@@ -106,7 +106,7 @@ export function TrashDialog({ host, onClose }: { host: TrashHost; onClose(): voi
 
 	return (
 		<Frame id="trash-dialog" title={t('回收站')} description={t('删除的页面和文件保留 30 天')} className="sm:max-w-[560px]" onClose={onClose} focus={() => field.current}>
-			<label className="flex h-8 items-center gap-2 rounded-sm border border-input bg-(--retainnote-fill) px-2 text-muted-foreground focus-within:border-(--retainnote-focus) focus-within:shadow-[0_0_0_1px_var(--retainnote-focus)]">
+			<label className="flex h-8 items-center gap-2 rounded-sm border border-input bg-(--retainnote-hover) px-2 text-muted-foreground focus-within:border-(--retainnote-focus) focus-within:shadow-(--retainnote-rim-focus)">
 				<Search aria-hidden className="size-(--retainnote-icon-sm) flex-none" />
 				<input
 					ref={field}

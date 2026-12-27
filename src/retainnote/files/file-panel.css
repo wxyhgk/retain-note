@@ -6,9 +6,9 @@
 .file-tree .file-row { display: grid; grid-template-columns: var(--retainnote-icon-sm) minmax(0, 1fr) auto auto; align-items: center; gap: 8px; min-height: var(--retainnote-h-md); padding: 0 4px 0 calc(8px + var(--depth, 0) * 16px); border-radius: var(--retainnote-radius-sm); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-ui); cursor: default; user-select: none; }
 .file-tree .file-row:hover { background: var(--retainnote-hover); }
 .file-tree .file-row:focus { outline: none; }
-.file-tree .file-row:focus-visible { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 60%, transparent); }
+.file-tree .file-row:focus-visible { box-shadow: var(--retainnote-ring-focus); }
 .file-tree .file-row.is-selected { background: var(--retainnote-selected); }
-.file-tree .file-row.is-drop-target { background: var(--retainnote-selected); box-shadow: inset 0 0 0 1.5px rgb(var(--gray-dark)); }
+.file-tree .file-row.is-drop-target { background: var(--retainnote-selected); box-shadow: var(--retainnote-ring-bold); }
 .file-tree .file-row.is-folder { font-weight: 500; }
 .file-tree .file-row.is-locked:not(.is-folder .file-name) { color: rgb(var(--gray)); }
 .file-tree .file-row.is-unused .file-name, .file-tree .file-row.is-unused .file-icon { opacity: 0.45; }
@@ -37,7 +37,7 @@
 }
 .file-empty-upload svg { width: var(--retainnote-sp-24); height: var(--retainnote-sp-24); stroke-width: var(--retainnote-icon-stroke); }
 .file-tree .file-empty-upload:is(:hover, :focus-visible) { background: var(--retainnote-hover); color: rgb(var(--black)); }
-.file-tree .file-name-input { grid-column: 2 / -1; min-width: 0; height: var(--retainnote-h-xs); padding: 0 6px; border: 1px solid var(--accent); border-radius: var(--retainnote-radius-xs); background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-weight: 400; outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent); }
+.file-tree .file-name-input { grid-column: 2 / -1; min-width: 0; height: var(--retainnote-h-xs); padding: 0 6px; border: 1px solid var(--accent); border-radius: var(--retainnote-radius-xs); background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-weight: 400; outline: none; box-shadow: var(--retainnote-select-halo); }
 .file-tree .file-tree-empty { margin: 28px 12px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); line-height: var(--retainnote-lh-text); text-align: center; }
 .files-status { flex: none; min-height: 16px; margin: 0; padding: 8px 12px; overflow: hidden; border-top: 1px solid var(--retainnote-line); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); text-overflow: ellipsis; white-space: nowrap; }
 .files-status:empty::before { content: var(--word-drop-files); opacity: 0.7; }

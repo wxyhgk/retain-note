@@ -42,7 +42,7 @@
 	display: grid;
 	place-items: center;
 	padding: 0;
-	color: var(--on-accent);
+	color: var(--retainnote-on-key);
 	background: var(--retainnote-key-main) var(--accent);
 	box-shadow: var(--retainnote-key-main-edge);
 	width: var(--retainnote-h-md);
@@ -60,7 +60,7 @@
 	margin: 4px 0 4px auto;
 	padding-inline: var(--retainnote-sp-8);
 	color: rgb(var(--gray-dark));
-	box-shadow: inset 0 0 0 1px var(--retainnote-line);
+	box-shadow: var(--retainnote-ring);
 }
 .inline-ai .inline-ai-status { margin: 6px 0; }
 .inline-ai .inline-ai-draft {

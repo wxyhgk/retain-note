@@ -13,13 +13,10 @@ test('a switch that is on is a carbon slot with a white block and its lamp lit, 
 	await openRetainNote(page);
 	const settings = await openSettings(page, 'theme');
 	const on = settings.locator('[data-slot=switch][data-state=checked]').first();
-	for (const [theme, slot, block] of [
-		['light', 'rgb(28, 29, 32)', 'linear-gradient(160deg, rgb(255, 255, 255), rgb(236, 236, 234))'],
-		['dark', 'rgb(8, 9, 10)', 'linear-gradient(160deg, rgb(255, 255, 255), rgb(214, 214, 207))'],
-	] as const) {
+	for (const [theme, slot] of [['light', 'rgb(28, 29, 32)'], ['dark', 'rgb(8, 9, 10)']] as const) {
 		await page.evaluate((name) => { document.documentElement.dataset.theme = name; }, theme);
 		await expect(on).toHaveCSS('background-color', slot);
-		await expect(on.locator('[data-slot=switch-thumb]')).toHaveCSS('background-image', block);
+		await expect(on.locator('[data-slot=switch-thumb]')).toHaveCSS('background-image', 'linear-gradient(160deg, rgb(255, 255, 255), rgb(226, 226, 222))');
 		const lamp = await on.evaluate((one) => { const { backgroundImage, opacity } = getComputedStyle(one, '::before'); return { backgroundImage, opacity }; });
 		expect(lamp).toEqual({ backgroundImage: 'linear-gradient(160deg, rgb(217, 255, 117), rgb(171, 244, 65))', opacity: '1' });
 	}
@@ -47,7 +44,7 @@ test('the message at the foot stays while the pointer is on it, then goes', asyn
 	await said.hover();
 	await page.screenshot({ path: info.outputPath('toast.png'), animations: 'disabled' });
 	await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
-	await expect(said).toHaveCSS('background-color', 'rgb(23, 24, 27)');
+	await expect(said).toHaveCSS('background-color', 'color(srgb 0.0894902 0.0931765 0.0968627)');
 	await page.screenshot({ path: info.outputPath('toast-dark.png'), animations: 'disabled' });
 	await page.clock.runFor(20_000);
 	await expect(said).toBeVisible();

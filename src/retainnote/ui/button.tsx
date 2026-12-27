@@ -10,14 +10,14 @@ import { Slot } from "radix-ui"
  * the ink's fills for hover (-hover) and press (-pressed). Only colours, edges and that travel move, quickly (-fast).
  */
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-sm text-(length:--retainnote-fs-body) font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow,opacity,translate] duration-(--retainnote-dur-fast) ease-(--retainnote-ease) outline-none focus-visible:shadow-[0_0_0_2px_var(--surface),0_0_0_4px_var(--retainnote-focus)] disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-(--retainnote-icon-md)",
+  "inline-flex shrink-0 items-center justify-center gap-2 rounded-sm text-(length:--retainnote-fs-body) font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow,opacity,translate] duration-(--retainnote-dur-fast) ease-(--retainnote-ease) outline-none focus-visible:shadow-(--retainnote-focus-ring) disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/30 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-(--retainnote-icon-md)",
   {
     variants: {
       variant: {
         default:
           "bg-primary bg-(image:--retainnote-key-main) text-primary-foreground shadow-(--retainnote-key-main-edge) hover:bg-(image:--retainnote-key-main-hover) active:translate-y-(--retainnote-key-travel) active:shadow-(--retainnote-key-main-down)",
         destructive:
-          "bg-destructive text-(--retainnote-on-danger) shadow-(--retainnote-key-main-edge) hover:bg-destructive/90 active:translate-y-(--retainnote-key-travel) active:bg-destructive/85 active:shadow-(--retainnote-key-main-down) dark:shadow-(--retainnote-key-edge) focus-visible:ring-destructive/30 dark:focus-visible:ring-destructive/40",
+          "bg-destructive text-(--retainnote-on-danger) shadow-(--retainnote-key-main-edge) hover:bg-destructive/90 active:translate-y-(--retainnote-key-travel) active:bg-destructive/85 active:shadow-(--retainnote-key-main-down) focus-visible:ring-destructive/30",
         outline:
           "border border-input bg-background bg-(image:--retainnote-key) shadow-(--retainnote-key-edge) hover:text-accent-foreground hover:border-foreground/70 active:translate-y-(--retainnote-key-travel) active:shadow-(--retainnote-key-down) aria-expanded:shadow-(--retainnote-key-down)",
         secondary:

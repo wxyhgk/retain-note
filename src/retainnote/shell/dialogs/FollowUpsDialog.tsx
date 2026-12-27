@@ -74,7 +74,7 @@ export default function FollowUpsDialog({ onClose }: { onClose(): void }) {
 				{error && <p role="alert" className="py-2 text-destructive">{error}</p>}
 				{!data && busy && <p role="status">{t('正在读取…')}</p>}
 				{!hidden && data?.brief && (
-					<details className="mb-2 rounded-md bg-(--retainnote-fill) px-3 py-2">
+					<details className="mb-2 rounded-md bg-(--retainnote-hover) px-3 py-2">
 						<summary className="cursor-pointer font-medium">{t('最近简报')} · {data.brief.date}</summary>
 						<p className="pt-2 whitespace-pre-wrap [overflow-wrap:anywhere]">{data.brief.text}</p>
 					</details>

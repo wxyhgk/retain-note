@@ -59,7 +59,7 @@
 #article-list .page-item.is-drop-after::after { bottom: -3px; }
 #article-list .page-item.is-drop-into > .page-row { background: var(--retainnote-select); }
 #article-list .page-item.is-drop-into > .page-row .page-title { color: rgb(var(--black)); }
-#article-list.is-drop-top .page-list { box-shadow: 0 var(--retainnote-sp-4) 0 var(--retainnote-select-edge); }
+#article-list.is-drop-top .page-list { box-shadow: var(--retainnote-drop-band); }
 #article-list.is-dragging-page { min-height: 120px; }
 /* A row's own buttons (its chevron, ＋, ⋯): 20px, 4px round inside the 6px row, the strongest fill when pointed at. */
 #article-list .page-more, #article-list .page-add { position: absolute; top: 50%; display: grid; place-items: center; width: var(--retainnote-sp-20); height: var(--retainnote-sp-20); padding: 0; border: 0; border-radius: var(--retainnote-radius-xs); background: transparent; color: rgb(var(--gray)); cursor: pointer; opacity: 0; transform: translateY(-50%); }
@@ -99,8 +99,8 @@
 #article-list .page-row.is-naming { box-sizing: border-box; cursor: default; }
 #article-list .page-item.is-naming .page-row { padding-right: var(--retainnote-sp-8); }
 #article-list .page-item.is-naming :is(.page-add, .page-more) { display: none; }
-#article-list .page-rename { grid-column: 2 / -1; min-width: 0; height: var(--retainnote-sp-24); margin: 0; padding: 0 var(--retainnote-sp-6); border: 0; border-radius: var(--retainnote-radius-xs); background: var(--surface); box-shadow: inset 0 0 0 1px var(--retainnote-line-strong); color: rgb(var(--black)); font: inherit; font-size: var(--retainnote-fs-body); font-weight: 400; outline: none; }
-#article-list .page-rename:focus { box-shadow: inset 0 0 0 1px rgb(var(--gray-dark)); }
+#article-list .page-rename { grid-column: 2 / -1; min-width: 0; height: var(--retainnote-sp-24); margin: 0; padding: 0 var(--retainnote-sp-6); border: 0; border-radius: var(--retainnote-radius-xs); background: var(--surface); box-shadow: var(--retainnote-ring-strong); color: rgb(var(--black)); font: inherit; font-size: var(--retainnote-fs-body); font-weight: 400; outline: none; }
+#article-list .page-rename:focus { box-shadow: var(--retainnote-ring-ink); }
 
 /* A new child is named below its parent without reducing the editor's working width. */
 #article-list .page-child-draft {

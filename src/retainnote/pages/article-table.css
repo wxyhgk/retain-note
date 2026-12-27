@@ -54,7 +54,7 @@ th[aria-sort='ascending'] .table-sort, th[aria-sort='descending'] .table-sort { 
 .board-name { color: rgb(var(--gray-dark)); font-weight: 600; }
 .board-card { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); background: var(--surface); color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .board-card:hover, .board-card:focus-visible { background: var(--retainnote-hover); outline: none; }
-.board-card.is-current { border-color: var(--retainnote-line-strong); box-shadow: inset 0 0 0 1px var(--retainnote-line-strong); }
+.board-card.is-current { border-color: var(--retainnote-line-strong); box-shadow: var(--retainnote-ring-strong); }
 .board-card .table-name { font-weight: 500; white-space: normal; }
 .board-description { display: -webkit-box; overflow: hidden; color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); line-height: 1.5; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .board-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }

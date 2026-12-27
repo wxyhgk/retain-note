@@ -227,7 +227,7 @@ function Menu({ ask }: { ask: MenuAsk }) {
 			>
 				{searchable && (
 					<div className="context-menu-search min-w-[228px] sticky top-0 z-10 mb-1 bg-popover">
-						<label className="flex h-7 items-center gap-2 rounded-sm border border-input bg-(--retainnote-fill) px-2 text-muted-foreground focus-within:border-(--retainnote-focus)">
+						<label className="flex h-7 items-center gap-2 rounded-sm border border-input bg-(--retainnote-hover) px-2 text-muted-foreground focus-within:border-(--retainnote-focus)">
 							<Search aria-hidden className="size-(--retainnote-icon-sm) flex-none" />
 							<input
 								ref={field}

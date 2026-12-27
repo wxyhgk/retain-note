@@ -47,8 +47,8 @@
 /* A block gone to, lit up for a moment: held 400 ms, faded over 800 ms (ArcMD's flashHold, flashFade). */
 .crepe-host .milkdown .ProseMirror > .is-bookmark-flash { border-radius: var(--retainnote-radius-sm); animation: bookmark-flash var(--retainnote-flash) linear; }
 @keyframes bookmark-flash {
-	0%, 33.3% { background-color: rgba(var(--gray), 0.16); box-shadow: 0 0 0 6px rgba(var(--gray), 0.16); }
-	100% { background-color: rgba(var(--gray), 0); box-shadow: 0 0 0 6px rgba(var(--gray), 0); }
+	0%, 33.3% { background-color: rgba(var(--gray), 0.16); box-shadow: var(--retainnote-halo-strong); }
+	100% { background-color: rgba(var(--gray), 0); box-shadow: 0 0 0 6px transparent; }
 }
 
 /* 书签 · N, under the outline's headings. */

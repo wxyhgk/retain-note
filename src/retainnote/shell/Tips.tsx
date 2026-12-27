@@ -81,7 +81,7 @@ export function Tips() {
 			ref={bubble}
 			aria-hidden
 			data-slot="tip"
-			className="pointer-events-none fixed top-0 left-0 z-[70] w-fit max-w-[300px] rounded-sm bg-foreground px-2 py-1 text-(length:--retainnote-fs-caption) leading-[18px] font-medium whitespace-pre-line text-background dark:bg-popover dark:text-foreground dark:shadow-(--retainnote-shadow-pop)"
+			className="pointer-events-none fixed top-0 left-0 z-[70] w-fit max-w-[300px] rounded-sm bg-(--retainnote-note) px-2 py-1 text-(length:--retainnote-fs-caption) leading-[18px] font-medium whitespace-pre-line text-(--retainnote-on-note) shadow-(--retainnote-note-edge)"
 		>
 			{shown.text}
 			{shown.keys && <span className="ml-1.5 opacity-60">{shown.keys}</span>}

@@ -36,6 +36,47 @@ test('workspace styles use type, corner and motion tokens', () => {
 	check(styles, /--[\w-]+:\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(?=[;}])/gu);
 });
 
+/** Shadows and gradients a part writes itself: a shadow is one of design.css's (or none, or clear, for one that fades away);
+ *  a gradient only cuts (a mask has no colour). */
+function ownMaterial(css: string) {
+	const found: string[] = [];
+	for (const [whole, name, value] of css.matchAll(/(?<![\w-])([\w-]+)\s*:\s*([^;{}]+)/gu)) {
+		if (name === 'box-shadow') {
+			const plain = value.replace('!important', '').replace(/var\(--[\w-]+\)/gu, 'var').split(',').map(part => part.trim());
+			if (!plain.every(part => /^(?:var|none|inherit|(?:inset )?[\w.() -]+ transparent)$/u.test(part))) found.push(whole);
+		} else if (/\b(?:linear|radial|conic)-gradient\(|\bdrop-shadow\(/u.test(value) && !name.endsWith('mask-image') && !name.endsWith('mask')) found.push(whole);
+	}
+	return found;
+}
+
+test('components take shadows and gradients from design.css, and never its --look-… sources', () => {
+	const errors: string[] = [];
+	for (const file of files.filter(file => !file.startsWith('server/apps/templates/'))) {
+		const text = code(file);
+		if (file.endsWith('.css')) errors.push(...ownMaterial(text).map(found => file + ' ' + found));
+		// Tailwind's own: shadow-(--retainnote-…), bg-(image:--retainnote-…).
+		else errors.push(...[...text.matchAll(/\b(?:drop-)?shadow-\[[^\]]*\]|\bbg-(?:linear|radial|conic|gradient)[\w-]*|\bbg-\[[^\]]*gradient[^\]]*\]/gu)].map(found => file + ' ' + found[0]));
+		errors.push(...[...text.matchAll(/--look-[\w-]+/gu)].map(found => file + ' ' + found[0]));
+	}
+	assert.deepEqual(errors, [], 'Use (or add) a --retainnote-… of design.css, part 2.\n' + errors.join('\n'));
+	assert.equal(ownMaterial('a { box-shadow: 0 1px 2px var(--retainnote-line); background: linear-gradient(var(--surface), transparent); }').length, 2);
+	assert.equal(ownMaterial('a { box-shadow: var(--retainnote-rim), var(--retainnote-shadow-sm) !important; mask-image: linear-gradient(currentColor, transparent); }').length, 0);
+});
+
+test('each theme gives the whole look, and nothing else gives any of it', () => {
+	const css = code('design.css');
+	const blocks = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/gu)]
+		.map(([, selector, body]) => ({ selector: selector.trim(), names: [...body.matchAll(/(--look-[\w-]+)\s*:/gu)].map(found => found[1]) }))
+		.filter(block => block.names.length);
+	assert.equal(blocks.length, 2, 'One block for the light, one for the dark: ' + blocks.map(block => block.selector).join(' | '));
+	const [light, dark] = blocks;
+	assert.match(dark.selector, /data-theme='dark'/u);
+	assert.deepEqual([...dark.names].sort(), [...light.names].sort());
+	assert.equal(new Set(light.names).size, light.names.length, 'A name twice.');
+	const used = new Set([...css.matchAll(/var\((--look-[\w-]+)/gu)].map(found => found[1]));
+	assert.deepEqual([...used].sort(), [...light.names].sort(), 'Used and not given, or given and not used.');
+});
+
 test('detect embedded sizes and delays, allow zero time and variable names', () => {
 	assert.equal('border-radius: 0 6px; font-size: max(1em, 16px); animation-delay: .2s;'.match(fixedStyle)?.length, 3);
 	assert.equal('transition-delay: 0ms; --retainnote-editor-font-size: 16px;'.match(fixedStyle), null);

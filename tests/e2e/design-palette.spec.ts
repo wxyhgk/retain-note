@@ -77,7 +77,7 @@ test('database actions and checks are carbon in the light, white in the dark, an
 			const fill = colorScheme === 'light' ? 'rgb(38, 39, 43)' : 'rgb(250, 250, 246)';
 			await expect(add).toHaveCSS('background-color', fill);
 			await expect(check).toHaveCSS('background-color', fill);
-			await expect(check).toHaveCSS('color', colorScheme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(10, 11, 12)');
+			await expect(check).toHaveCSS('color', colorScheme === 'light' ? 'rgb(250, 250, 246)' : 'rgb(23, 24, 27)');
 			await page.screenshot({ path: info.outputPath('database-' + colorScheme + '.png') });
 		}
 	} finally {

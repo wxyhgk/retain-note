@@ -67,7 +67,7 @@ type Line =
 type PickRow = Extract<Line, { kind: 'chat' }> | Extract<Line, { kind: 'folder' }>;
 
 /** The place a drag would go: lit. */
-const LIT = 'bg-accent shadow-[inset_0_0_0_1.5px_rgb(var(--gray-dark))] hover:bg-accent';
+const LIT = 'bg-accent shadow-(--retainnote-ring-bold) hover:bg-accent';
 /** Into the list from the search field: its first line, once the rows of what was just searched for are drawn. */
 const FIRST = '\u0000first';
 

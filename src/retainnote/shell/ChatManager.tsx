@@ -90,7 +90,7 @@ const ICON_BUTTON = `${ROW_ICON} disabled:pointer-events-none disabled:opacity-3
 /** A line of the tree (the left pane). */
 const TREE_ROW = `group/tree flex h-7 w-full flex-none cursor-default items-center gap-1.5 rounded-sm pr-2 text-left text-(length:--retainnote-fs-ui) text-foreground outline-none select-none hover:bg-(--retainnote-hover) ${FOCUS_RING}`;
 /** The place a drag would go: lit. */
-const LIT = 'bg-accent shadow-[inset_0_0_0_1.5px_rgb(var(--gray-dark))] hover:bg-accent';
+const LIT = 'bg-accent shadow-(--retainnote-ring-bold) hover:bg-accent';
 
 /**
  * 对话管理: the conversations of AI 问答 and their folders as a Finder window, in the middle in place of the

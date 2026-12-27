@@ -152,7 +152,7 @@ export function NameInput({ initial, label, className, onDone }: { initial: stri
 			value={value}
 			aria-label={label}
 			placeholder={label}
-			className={cn('h-6 min-w-0 flex-1 rounded-xs bg-background px-1.5 text-(length:--retainnote-fs-ui) shadow-[inset_0_0_0_1px_rgb(var(--gray-dark)/0.25)] outline-none placeholder:text-muted-foreground', className)}
+			className={cn('h-6 min-w-0 flex-1 rounded-xs bg-background px-1.5 text-(length:--retainnote-fs-ui) shadow-(--retainnote-ring-strong) outline-none placeholder:text-muted-foreground', className)}
 			onChange={(event) => setValue(event.target.value)}
 			onFocus={(event) => event.currentTarget.select()}
 			onBlur={(event) => {

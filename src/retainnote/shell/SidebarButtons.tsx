@@ -13,7 +13,7 @@ import { openCustom, setPinned } from './sidebar-layout';
  * icon a quiet gray; hovered and chosen as every list's rows.
  */
 /** A row's focus ring (the conversation and folder rows, 对话管理's lines): an inset hairline of the ink. */
-export const FOCUS_RING = 'focus-visible:shadow-[inset_0_0_0_1px_rgb(var(--gray-dark)/0.35)]';
+export const FOCUS_RING = 'focus-visible:shadow-(--retainnote-ring-strong)';
 
 export const ROW = 'group/row h-[30px] w-full justify-start gap-2 rounded-sm px-2 has-[>svg]:px-2 text-(length:--retainnote-fs-ui) font-normal text-foreground hover:bg-(--retainnote-hover) aria-pressed:bg-accent aria-pressed:text-accent-foreground aria-selected:bg-accent aria-selected:text-accent-foreground';
 
@@ -50,7 +50,7 @@ export const ICON_BUTTON =
  */
 export function CountBadge({ children, inline = false, ...props }: { children: ReactNode; inline?: boolean } & ComponentProps<'span'>) {
 	return (
-		<span {...props} aria-hidden className={cn('pointer-events-none grid h-4 min-w-4 place-items-center rounded-full bg-(--retainnote-fill-2) px-1 text-(length:--retainnote-fs-caption) leading-none font-normal text-muted-foreground tabular-nums', inline ? 'flex-none' : 'absolute -top-0.5 -right-0.5')}>
+		<span {...props} aria-hidden className={cn('pointer-events-none grid h-4 min-w-4 place-items-center rounded-full bg-(--retainnote-selected) px-1 text-(length:--retainnote-fs-caption) leading-none font-normal text-muted-foreground tabular-nums', inline ? 'flex-none' : 'absolute -top-0.5 -right-0.5')}>
 			{children}
 		</span>
 	);
