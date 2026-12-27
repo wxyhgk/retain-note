@@ -383,6 +383,7 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 		 * A row made (with these values: the board's list it was made in; and those the filters ask for, or it would not be
 		 * among the rows shown), before or after another if said; its title to be typed.
 		 */
+		/** 新建: a row more, at the end (the + under the rows) or at `place` (新建 at the top: before the first, as Notion's). */
 		async addRow(props: Record<string, unknown> = {}, place?: { before?: string; after?: string }): Promise<void> {
 			try {
 				const slug = await host.addRow({
@@ -748,7 +749,7 @@ export function DatabaseView({
 						<SearchField value={search} set={setSearch} />
 					)}
 					<SettingsButton database={database} />
-					<NewButton config={config} change={change} host={host} add={() => void database.addRow()} />
+					<NewButton config={config} change={change} host={host} add={() => void database.addRow({}, rows?.[0] && { before: rows[0].slug })} />
 				</div>
 			</div>
 			<FilterChips config={config} change={change} openFilter={database.openFilter} setOpenFilter={database.setOpenFilter} />

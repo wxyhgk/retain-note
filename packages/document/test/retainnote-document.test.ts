@@ -168,6 +168,12 @@ test('a last block put where blocks from the middle were does not leave a blank 
 	assert.equal(mergeMarkdownBody(original, '前\n\n甲乙\n').body, '前\n\n甲乙\n');
 });
 
+test('the first block moved down leaves the blank line the body began with where it was', () => {
+	const toggle = '<details>\n<summary>甲</summary>\n\n内容。\n\n</details>';
+	assert.equal(mergeMarkdownBody(`\n${toggle}\n\n上面。\n\n下面。\n`, `上面。\n\n${toggle}\n\n下面。\n`).body, `\n上面。\n\n${toggle}\n\n下面。\n`);
+	assert.equal(mergeMarkdownBody('\n一。\n\n二。\n', '二。\n\n一。\n').body, '\n二。\n\n一。\n');
+});
+
 test('an edited block keeps the blank lines after it', () => {
 	assert.equal(mergeMarkdownBody('一\n\n\n## 二\n', '一改了\n\n## 二\n').body, '一改了\n\n\n## 二\n');
 });

@@ -278,7 +278,7 @@
 - **测试**：`tests/e2e/database-block.spec.ts`；`packages/database/test/clipboard.test.ts`
 
 ### 筛选、排序、搜索、分组、底部计算
-- **怎么用**：右上角按钮筛选（按列的类型：含、=、早于、是其中之一……）、排序（可以好几条，拖 ⋮⋮ 换先后）、搜索，用着的显示成蓝色小标签；筛选着新建一行，会带上筛选要的值（选项、勾选、「是」什么）；视图设置的「分组」按单选或勾选列分组、可折叠；每列底下选一种计算（计数、求和、平均、最早……），按筛选后的行算。
+- **怎么用**：右上角按钮筛选（按列的类型：含、=、早于、是其中之一……）、排序（可以好几条，拖 ⋮⋮ 换先后）、搜索，用着的显示成蓝色小标签；右上角的「新建」把新的一行放在最前，行下面的「+ 新建」放在最后，看板里列头的「+」和列底的「新建」同理（排着序时按排序）；筛选着新建一行，会带上筛选要的值（选项、勾选、「是」什么）；视图设置的「分组」按单选或勾选列分组、可折叠；每列底下选一种计算（计数、求和、平均、最早……），按筛选后的行算。
 - **代码**：`src/retainnote/editor/database/database-filters.tsx`、`packages/database/config.ts`（`filterOps`、`calculate`）
 - **测试**：`tests/e2e/database-block.spec.ts`；`packages/database/test/config.test.ts`
 
@@ -296,6 +296,11 @@
 - **怎么用**：点行上的「打开」或看板/画廊的卡片，这一行从右边滑出（也可以改成居中、整页或新标签）：改标题和各列的值，点属性名出它的菜单（改名、换类型……），「添加属性」加一列，视图里隐藏的属性点开也能看，下面直接写正文（公式、图片都能用），↑↓ 换行；占窗口的一半，拖它的左边缘（或在上面按 ← →）改宽窄，这台电脑上记着，双击恢复；窄屏时占满整个窗口；整页打开时，标题下面列出数据库的各列，在那里改也一样。
 - **代码**：`src/retainnote/editor/database/DatabasePeek.tsx`、`src/retainnote/editor/database/PeekEdge.tsx`（宽窄）、`src/retainnote/pages/header/RowProperties.tsx`
 - **测试**：`tests/e2e/database-block.spec.ts`、`tests/e2e/database-notion.spec.ts`
+
+### 设置写坏了、值和列对不上
+- **怎么用**：数据库块里的设置读不出来时，说明原因并给出原文，改到能读就用它；在别的页面里显示时给一个去那一页的按钮。写坏期间不会被空设置盖掉。值和列的类型对不上时照写的样子显示，逐条见[写文章的操作表](../writing/database.md)。
+- **代码**：`src/retainnote/editor/database/DatabaseBroken.tsx`、`packages/database/blocks.mjs`（`settingsProblem`）、`packages/database/config.ts`（`shown`、`choicesOf`）
+- **测试**：`tests/e2e/database-notion.spec.ts`、`packages/database/test/config.test.ts`
 
 ### 把页面拖进数据库
 - **怎么用**：正文里一行页面链接按住把手拖到表格或看板上，或从页面树拖页面上来（⌘ 点选几篇一起拖），松手处成了新行，那行链接去掉（⌘Z 能找回）。

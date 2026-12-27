@@ -20,6 +20,8 @@ export type Copied = {
 	slice?: unknown;
 	/** The page's files it shows (`assets/paper.pdf`), to go with it to another page. */
 	files?: string[];
+	/** Cut, not copied: the pages it is blocks of go with it to another page. */
+	cut?: true;
 };
 
 function parsed(text: string): Copied | null {
@@ -31,6 +33,7 @@ function parsed(text: string): Copied | null {
 			from: typeof value.from === 'string' ? value.from : null,
 			markdown: value.markdown,
 			...(value.slice !== undefined ? { slice: value.slice } : {}),
+			...(value.cut === true ? { cut: true as const } : {}),
 			...(Array.isArray(value.files) ? { files: value.files.filter((file): file is string => typeof file === 'string') } : {}),
 		};
 	} catch {

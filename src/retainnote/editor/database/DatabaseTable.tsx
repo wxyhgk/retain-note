@@ -8,6 +8,7 @@ import {
 	calcKinds,
 	calcName,
 	calculate,
+	choicesOf,
 	filterOps,
 	shown,
 	TITLE,
@@ -764,7 +765,7 @@ export function Cell({ row, column, database, inPeek = false }: { row: Row; colu
 		);
 	}
 	if (column.type === 'select' || column.type === 'multi') {
-		const chosen = Array.isArray(value) ? value.map(String) : typeof value === 'string' && value ? [value] : [];
+		const chosen = choicesOf(value);
 		return (
 			<Pop
 				open={open}
@@ -801,15 +802,17 @@ export function Cell({ row, column, database, inPeek = false }: { row: Row; colu
 	const editing = database.editing?.slug === row.slug && database.editing.column === column.name && Boolean(database.editing.inPeek) === inPeek;
 	const edit = () => database.setEditing({ slug: row.slug, column: column.name, ...(inPeek ? { inPeek } : {}) });
 	if (editing) {
+		// A number to its last digit, though the cell leaves out what a sum put there.
+		const written = typeof value === 'number' ? String(value) : shown(value);
 		return (
 			<div className="db-cell-edit">
 				<CellField
-					value={shown(value)}
+					value={written}
 					numeric={column.type === 'number'}
 					initial={database.editing?.initial}
 					done={(next, how) => {
 						database.setEditing(null);
-						if (next !== null && next.trim() !== shown(value)) set(next.trim() || null);
+						if (next !== null && next.trim() !== written) set(next.trim() || null);
 						if (!inPeek) afterTyping(database, how);
 					}}
 				/>

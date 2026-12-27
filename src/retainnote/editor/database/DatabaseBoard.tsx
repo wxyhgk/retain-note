@@ -2,7 +2,7 @@ import { useState, type DragEvent } from 'react';
 import { Check, FileText, Plus } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
-import { cn, boardLists, freeColumnName, shown, shownDate, type Column, type Row, OptionMenu, Pill, ROW_DRAG, RowMore, toneIn, useCards, useRowMenu } from './DatabaseBoard.host';
+import { cn, boardLists, choicesOf, freeColumnName, shown, shownDate, type Column, type Row, OptionMenu, Pill, ROW_DRAG, RowMore, toneIn, useCards, useRowMenu } from './DatabaseBoard.host';
 import type { Database } from './DatabaseView';
 
 /** What a list dragged by its head carries (its choice). */
@@ -121,7 +121,7 @@ export function DatabaseBoard({ database, rows }: { database: Database; rows: Ro
 									remove={() => database.removeOption(column, list.value!)}
 								/>
 							)}
-							<button type="button" className="db-icon-button" aria-label={t('在这一组新建')} title={t('在这一组新建')} onClick={() => void database.addRow(list.value === null ? {} : { [column.name]: valueOf(list.value) })}>
+							<button type="button" className="db-icon-button" aria-label={t('在这一组新建')} title={t('在这一组新建')} onClick={() => void database.addRow(list.value === null ? {} : { [column.name]: valueOf(list.value) }, list.rows[0] && { before: list.rows[0].slug })}>
 								<Plus aria-hidden />
 							</button>
 						</header>
@@ -171,15 +171,19 @@ function rightHalf(event: DragEvent): boolean {
 export function CardValue({ column, value }: { column: Column; value: unknown }) {
 	if (value === undefined || value === null || value === '' || value === false || (Array.isArray(value) && !value.length)) return null;
 	if (column.type === 'select' || column.type === 'multi') {
+		const chosen = choicesOf(value);
+		if (!chosen.length) return null;
 		return (
 			<div className="db-card-pills">
-				{(Array.isArray(value) ? value : [value]).map((option) => (
-					<Pill key={String(option)} tone={toneIn(column, String(option))}>{String(option)}</Pill>
+				{chosen.map((option) => (
+					<Pill key={option} tone={toneIn(column, option)}>{option}</Pill>
 				))}
 			</div>
 		);
 	}
 	if (column.type === 'checkbox') {
+		// Ticked as in the table: nothing else is.
+		if (value !== true) return null;
 		return (
 			<div className="db-card-line">
 				<Check aria-hidden className="db-card-check" />

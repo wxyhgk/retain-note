@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
@@ -537,4 +537,74 @@ test('no row passes the filter: said so', async ({ page: p }) => {
 	writeArticle(DB, `---\ntitle: '看样子'\ndescription: ''\npubDate: 2026-10-01\ndraft: true\ntype: database\nparent: retainnote-fixture\n---\n\n\`\`\`database\n${JSON.stringify({ columns: [STATUS], view: 'table', filter: [{ column: '状态', op: 'any', value: ['完成'] }] })}\n\`\`\`\n`);
 	await p.goto(`/retainnote?article=${DB}`);
 	await expect(editor(p).locator('.database-block [data-database-none]')).toHaveText('没有符合条件的行');
+});
+
+test('settings broken by hand: said so, not a table with no columns; mended there, all of it back', async ({ page: p }) => {
+	const front = (title: string, type = '') => `---\ntitle: '${title}'\ndescription: ''\npubDate: 2026-10-01\ndraft: true\n${type}parent: retainnote-fixture\n---\n\n`;
+	writeArticle(ROWS[0]!, `---\ntitle: '甲'\npubDate: 2026-10-01\ndraft: true\nparent: ${DB}\nprops: { 状态: 完成 }\n---\n\n正文。\n`);
+	writeArticle(DB, `${front('看样子', 'type: database\n')}\`\`\`database\n{"columns": [{"name": "状态", "type": "select", "options": ["完成"]}\n\`\`\`\n`);
+	await p.addInitScript(() => void ((window as { RETAINNOTE_AUTOSAVE_DELAY?: number }).RETAINNOTE_AUTOSAVE_DELAY = 200));
+	await p.goto(`/retainnote?article=${DB}`);
+	const block = editor(p).locator('.database-block');
+	await expect(block.locator('[data-database-broken]')).toContainText('写坏了');
+	await expect(block.locator('.database-row')).toHaveCount(0);
+	const mend = block.locator('[data-database-mend]');
+	await expect(mend).toBeDisabled();
+	await block.locator('textarea').fill('{"columns": [{"name": "状态", "type": "select", "options": ["完成"]}]}');
+	await mend.click();
+	await expect(block.locator('.database-row .db-pill')).toHaveText(['完成']);
+	await expect.poll(() => page(DB)).toContain('"完成"]}]}');
+	expect(settings().columns).toHaveLength(1);
+});
+
+test('values not as their columns have them are shown as they are written, the same in the table and on a card', async ({ page: p }) => {
+	const columns = [{ name: '年份', type: 'select', options: ['2024'] }, { name: '能量', type: 'number' }, { name: '完成', type: 'checkbox' }, { name: '说明', type: 'text' }];
+	const values = [{ 年份: 2024, 能量: 0.30000000000000004, 完成: 'yes', 说明: { a: 1 } }];
+	const block = await open(p, { columns, view: 'table' }, values);
+	const row = block.locator('.database-row').first();
+	await expect(row.locator('.db-pill')).toHaveText(['2024']);
+	await expect(row.locator('[data-column="能量"]')).toHaveText('0.3');
+	// Edited, it is there to its last digit.
+	await row.locator('[data-column="能量"] [data-database-cell]').click();
+	await expect(p.locator('.db-cell-edit :is(input, textarea)')).toHaveValue('0.30000000000000004');
+	await p.keyboard.press('Escape');
+	await expect(row.locator('[data-column="说明"]')).toHaveText('{"a":1}');
+	await expect(row.getByRole('checkbox', { checked: true })).toHaveCount(0);
+	await open(p, { columns, view: 'gallery' }, values);
+	const card = block.locator('.db-gallery-card').first();
+	await expect(card.locator('.db-pill')).toHaveText(['2024']);
+	await expect(card).toContainText('0.3');
+	await expect(card).toContainText('{"a":1}');
+	await expect(card).not.toContainText('完成');
+});
+
+test('新建 at the top puts the row first, the + under the rows last; on a board, so in its list', async ({ page: p }) => {
+	const columns = [STATUS];
+	const made = () => readdirSync(process.env.RETAINNOTE_BLOG_DIR!).filter((folder) => !had.includes(folder));
+	const values = [{ 状态: '完成' }, { 状态: '完成' }];
+	const block = await open(p, { columns, view: 'table' }, values);
+	const had = readdirSync(process.env.RETAINNOTE_BLOG_DIR!);
+	const rows = block.locator('.database-row');
+	try {
+		await block.locator('.db-new').getByRole('button', { name: '新建', exact: true }).first().click();
+		await expect(rows).toHaveCount(3);
+		await p.keyboard.type('最前');
+		await p.keyboard.press('Enter');
+		await expect(rows.first()).toContainText('最前');
+		await p.keyboard.press('Escape');
+		await block.locator('[data-database-add-row]').click();
+		await expect(rows).toHaveCount(4);
+		await p.keyboard.type('最后');
+		await p.keyboard.press('Enter');
+		await expect(rows.last()).toContainText('最后');
+		await expect(rows.first()).toContainText('最前');
+		await open(p, { columns, view: 'board', group: '状态' }, values);
+		const lane = block.locator('[data-board-list="完成"]');
+		await expect(lane.locator('.db-card')).toHaveCount(2);
+		await lane.getByRole('button', { name: '在这一组新建' }).click();
+		await expect(lane.locator('.db-card')).toHaveCount(3);
+		await expect(lane.locator('.db-card').nth(1)).toContainText('甲');
+	} finally {
+		for (const folder of made()) removeArticle(folder);
+	}
 });

@@ -391,6 +391,20 @@ test('a page moved under another is a page block at its end (as Notion has it), 
 	assert.equal(await body('other'), '\n别处的话。\n');
 });
 
+test('a page moved under one that has its page block already gets no second, however that one is written; one to a heading leaves with it', async (t) => {
+	const blog = await temporaryBlog(t);
+	const repository = new ArticleRepository(blog);
+	await repository.create({ slug: 'notes', title: '笔记' });
+	const bodyOf = async (slug) => (await readFile(articleBundlePaths(blog, slug).markdown, 'utf8')).replace(/^---[\s\S]*?---\n/u, '').trim();
+	for (const [index, body] of ['- 一\n- [笔记](/blog/notes/)', '> [笔记](/blog/notes/)', '[笔记][n]\n\n[n]: /blog/notes/', '话。\n\n[笔记](/blog/notes/#节)'].entries()) {
+		await repository.create({ slug: `page-${index}`, title: `页${index}`, body });
+		await repository.setParent('notes', `page-${index}`);
+		assert.equal(await bodyOf(`page-${index}`), body);
+	}
+	await repository.setParent('notes', '');
+	assert.equal(await bodyOf('page-3'), '话。');
+});
+
 test('a page put before or after another under the same page goes just there, the pages there numbered again', async (t) => {
 	const blog = await temporaryBlog(t);
 	const repository = new ArticleRepository(blog);

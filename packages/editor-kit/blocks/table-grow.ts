@@ -9,7 +9,7 @@ import { t } from '@blog/i18n/index.mjs';
 /**
  * A table grown from its edges: a thin「+」bar along its bottom and one along its right. A click adds a row or a
  * column; pressed and dragged outward, as many as it is dragged over; dragged back, the last rows or columns go, only
- * as long as they are empty (never one with something in it). Tab in the last cell adds a row too (Typora's).
+ * as long as they are empty (never one with something in it). The caret goes to what was added, to be typed in. Tab in the last cell adds a row too (Typora's).
  *
  * While the bar is dragged nothing in the article changes: a preview follows it (dashed cells for what is added, the
  * rows or columns that would go in red, 「3 行 × 4 列」 by the pointer); let go, one transaction, undone in one step.
@@ -167,6 +167,13 @@ export function growCols(tablePos: number, delta: number, measured: readonly num
 		}
 		return true;
 	};
+}
+
+/** The caret put in the first cell of the row (or the column) `index` of the table at `pos`. */
+export function caretInAdded(tr: Transaction, pos: number, axis: 'row' | 'col', index: number): Transaction {
+	const rect = rectAt(tr.doc, pos);
+	const cell = rect?.map.map[axis === 'row' ? index * rect.map.width : index];
+	return rect && cell !== undefined ? tr.setSelection(TextSelection.near(tr.doc.resolve(rect.tableStart + cell + 1), 1)) : tr;
 }
 
 /** Whether the caret is in the last cell of the table's last row. */
@@ -393,7 +400,10 @@ export function tableGrowBars({ view, block, scroller, table, body, position, ed
 			const pos = position();
 			if (count === 0 || pos === null || view.isDestroyed) return;
 			const command = axis === 'row' ? growRows(pos, count) : growCols(pos, count, measuredWidths());
-			command(view.state, view.dispatch);
+			// The caret in what was added, its first cell (a finger's: left, or its keyboard would come up over the table).
+			const typed = count > 0 && event.pointerType !== 'touch';
+			command(view.state, (tr) => view.dispatch(typed ? caretInAdded(tr, pos, axis, axis === 'row' ? rows : columns) : tr));
+			if (typed) view.focus();
 			// Columns added past what is seen: scrolled to them.
 			if (axis === 'col' && count > 0 && scroller.scrollWidth > scroller.clientWidth) scroller.scrollLeft = scroller.scrollWidth;
 		};

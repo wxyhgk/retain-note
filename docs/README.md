@@ -7,6 +7,7 @@ RetainNote 是一个只在本机用的写作工具。笔记都是普通 Markdown
 | [RetainNote 使用说明](retainnote.md) | 打开 RetainNote，写文章，整理页面树，发布和提交 |
 | [给大模型用的接口](ai-tools.md) | `retainnote` 命令和 MCP 服务：让 AI 建页、拆分、移动、发布 |
 | [开发和测试](development.md) | 目录结构、命令、测试怎么跑 |
+| [写文章的操作表](writing/README.md) | 每种块移动、复制、贴到别处的结果，页面和数据库的边角情况，还没做好的 |
 | [系统地图](system-map/README.md) | 按领域记录已实现功能、前后端入口、持久化位置、测试和当前边界，便于后续逐项对照 |
 | [开发日志](devlog/README.md) | 每次改动为什么、验了什么、留了什么：按月一张 CSV，关键取舍单独一张表 |
 | [超长文章：开发记录](long-articles.md) | 500 页的文章怎么做到点开就看见、滚动和打字不卡，侧边栏切换文章怎么不卡；改编辑器时要守的规矩 |

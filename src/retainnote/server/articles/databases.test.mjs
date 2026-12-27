@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -192,4 +192,41 @@ test('a row’s picture for a gallery: its cover, else the first picture in its 
 	assert.equal(firstPicture('~~~\n![a](a.png)\n~~~\n![b](<./img/b.png>)'), './img/b.png');
 	assert.equal(firstPicture('````\n```\n![a](a.png)\n````\n'), '');
 	assert.equal(firstPicture('没有图，[链接](./a.png)'), '');
+});
+
+test('a day written with no quotes, a year as a choice: as their columns have them, and kept so when another value is set', async (t) => {
+	const { blogRoot, databases } = await fixture(t);
+	await databases.addRow('runs', { slug: 'a', title: 'A' });
+	const file = join(blogRoot, 'a', 'index.md');
+	await writeFile(file, (await readFile(file, 'utf8')).replace(/^---\n/u, '---\nprops: { 日期: 2026-12-27, 年份: 2024 }\n'));
+	assert.deepEqual((await databases.rows('runs'))[0].props, { 日期: '2026-12-27', 年份: 2024 });
+	await databases.setValues('a', [{ column: '备注', type: 'text', value: 'x' }]);
+	assert.match(await readFile(file, 'utf8'), /^props: \{ "日期": "2026-12-27", "年份": 2024, "备注": "x" \}$/mu);
+});
+
+test('a database whose settings are broken is not written over: its page stays as it is', async (t) => {
+	const { blogRoot, databases } = await fixture(t);
+	const file = join(blogRoot, 'runs', 'index.md');
+	const broken = (await readFile(file, 'utf8')).replace(/```database[\s\S]*```/u, '```database\n{ "columns": [ {"name": "能量", }\n```');
+	await writeFile(file, broken);
+	assert.equal((await databases.info('runs')).config.broken, true);
+	await assert.rejects(databases.setConfig('runs', { columns: [{ name: '新', type: 'text' }], view: 'table' }), /写坏了/u);
+	await assert.rejects(databases.addOption('runs', '能量', 'x'), /写坏了/u);
+	await assert.rejects(databases.detach('runs', '{ "columns": ['), /写坏了/u);
+	assert.equal(await readFile(file, 'utf8'), broken);
+});
+
+test('a row put before the first: only its own file is written, the others keep theirs', async (t) => {
+	const { blogRoot, databases } = await fixture(t);
+	for (const slug of ['a', 'b', 'c']) await databases.addRow('runs', { slug, title: slug });
+	await databases.articles.setParent('b', 'runs', { after: 'a' });
+	const text = (slug) => readFile(join(blogRoot, slug, 'index.md'), 'utf8');
+	const before = await Promise.all(['a', 'b', 'c'].map(text));
+	for (const slug of ['x', 'y']) {
+		const [first] = await databases.rows('runs');
+		await databases.addRow('runs', { slug, title: slug });
+		await databases.articles.setParent(slug, 'runs', { before: first.slug });
+	}
+	assert.deepEqual((await databases.rows('runs')).map((row) => row.slug), ['y', 'x', 'a', 'b', 'c']);
+	assert.deepEqual(await Promise.all(['a', 'b', 'c'].map(text)), before);
 });

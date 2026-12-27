@@ -15,7 +15,7 @@ import { closeWholeEnds, placePasted, unwrapLoneColumn } from '@blog/editor-kit/
 import { adopted, blockClipboardOf } from '@blog/editor-kit/clipboard/blocks.ts';
 import { linkPath } from '../files/article-files.ts';
 import { linkedArticleFile } from './file-links.ts';
-import { blocksAsPage } from './move-blocks.ts';
+import { blocksAsPage, pagesIn } from './move-blocks.ts';
 import { showToast } from '../common/toast.ts';
 import { t } from '@blog/i18n/index.mjs';
 
@@ -36,6 +36,8 @@ export type PasteFilesHost = {
 	fromPage(from: string, paths: readonly string[]): Promise<Record<string, string>>;
 	/** Files put into the open page (pictures into `img/`): their paths in it. */
 	upload(files: File[]): Promise<string[]>;
+	/** Page blocks cut from page `from` are in the open page now: the pages they are, that were under that one, go under this. */
+	cutPages(from: string, pages: string[]): void;
 	report(message: string, error?: boolean): void;
 };
 
@@ -218,7 +220,8 @@ export function pasteFilesPlugin(host: PasteFilesHost) {
 			if (selection.empty) return;
 			// Preserve the editor's native open wrappers for columns and other containers.
 			if (selection instanceof BlockRangeSelection && selection.$from.nodeAfter?.type.name === 'list_item') {
-				writeBlock(data, blockPayload(view, state.doc, selection.from, selection.to, host.page()));
+				const payload = blockPayload(view, state.doc, selection.from, selection.to, host.page());
+				writeBlock(data, event.type === 'cut' ? { ...payload, copied: { ...payload.copied, cut: true } } : payload);
 				return;
 			}
 			const slice = selection.content();
@@ -231,7 +234,7 @@ export function pasteFilesPlugin(host: PasteFilesHost) {
 			} catch {
 				// Not Markdown of its own: the plain text, as it is.
 			}
-			writeCopied(data, { from: host.page(), markdown, slice: slice.toJSON(), files: filesInSlice(slice) });
+			writeCopied(data, { from: host.page(), markdown, slice: slice.toJSON(), files: filesInSlice(slice), ...(event.type === 'cut' ? { cut: true } : {}) });
 		};
 		/** What was copied, as a slice of this editor: its own slice if it can take it, else its Markdown read. */
 		const sliceOf = (from: Copied, placed: Readonly<Record<string, string>>): Slice | null => {
@@ -252,8 +255,11 @@ export function pasteFilesPlugin(host: PasteFilesHost) {
 			const slice = sliceOf(from, placed);
 			if (!slice) return;
 			const fitted = closeWholeEnds(unwrapLoneColumn(adopted(slice, view.state.doc)));
-			if (placePasted(view, fitted)) return;
-			view.dispatch(view.state.tr.replaceSelection(fitted).scrollIntoView().setMeta('uiEvent', 'paste'));
+			if (!placePasted(view, fitted)) view.dispatch(view.state.tr.replaceSelection(fitted).scrollIntoView().setMeta('uiEvent', 'paste'));
+			const page = host.page();
+			if (!from.cut || !from.from || !page || from.from === page) return;
+			const pages = pagesIn(slice.content);
+			if (pages.length) host.cutPages(from.from, pages);
 		};
 		return new Plugin({
 			view(view) {

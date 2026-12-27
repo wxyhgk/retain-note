@@ -25,6 +25,8 @@ export type EditorHostParts = {
 	openBeside(slug: string, heading?: string): void;
 	/** 在新标签页打开: the page open stays in its own tab (shell/new-tab.ts). */
 	openInNewTab(slug: string, heading?: string): void;
+	/** Page blocks cut from `from` and pasted in the open page: their pages under it (wiring/move-blocks.ts). */
+	cutPages(from: string, pages: string[]): void;
 };
 
 /**
@@ -68,6 +70,15 @@ export function editorHosts(retainnote: RetainNote, parts: EditorHostParts): (sl
 						void retainnote.filePanel.refresh();
 					}
 				},
+				// (The article's in the middle only: a database row's in the side peek saves its own page, not yet written then.)
+				cutPages: (from, pages) => {
+					if (slugOf() !== null && slugOf() === retainnote.session.slug) parts.cutPages(from, pages);
+				},
+				pageLinks: (slugs) =>
+					slugs.flatMap((slug) => {
+						const article = slug === slugOf() ? undefined : retainnote.articleList.articles().find((entry) => entry.slug === slug);
+						return article ? [`[${(article.title || t('无标题')).replace(/[[\]\\]/gu, '\\$&')}](${articleAddress(article.kind, article.slug)})`] : [];
+					}),
 				report: showToast,
 			},
 			fileUrl: (src) => {
