@@ -29,6 +29,8 @@ jobs:
         # Shared out by how long each file took before (tools/ci/plan.mjs); `source`: those that need the page's sources; `mac`: of what a Mac does its own way.
         part: [1/16, 2/16, 3/16, 4/16, 5/16, 6/16, 7/16, 8/16, 9/16, 10/16, 11/16, 12/16, 13/16, 14/16, 15/16, 16/16, source, mac]
     steps:
+      - name: The network interfaces (for now)
+        run: node -p "process.env.RUNNER_NAME + ' ' + Object.keys(require('os').networkInterfaces()).join(' ')"
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
       - uses: actions/cache@v4
