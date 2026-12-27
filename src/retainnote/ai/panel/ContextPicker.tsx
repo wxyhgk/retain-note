@@ -3,10 +3,11 @@ import { BookOpen, ChevronLeft, FileText, TextSelect, X, Check, CodeXml, Eye, Se
 import { t } from '@blog/i18n/index.mjs';
 import { parseRetainNoteDocument } from '@blog/document/parse.ts';
 import { getArticle } from '../../api/articles';
-import { Popover, PopoverContent, PopoverTrigger } from '../../ui/popover';
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '../../ui/popover';
 import { Button } from '../../ui/button';
 import { cellsOf } from '@blog/database/clipboard.ts';
 import { clip, excerptSnapshot, SNAPSHOT_MARKERS } from './context-snapshot';
+import type { OpenedFromAdd } from './ComposerAdd';
 import type { PageInfo, PanelActions } from './panel-state';
 import type { ArticleRef, CurrentEditorContext } from './panel-types';
 
@@ -18,16 +19,11 @@ type Props = {
 
 /** An explicit one-turn copy of the chosen text. The pinned pages beside it are
  * file references, not a promise to send their whole contents on every turn. */
-export function ContextPicker({ current, pages, actions }: Props) {
-	const [open, setOpen] = useState(false);
+export function ContextPicker({ current, pages, actions, open, setOpen, anchor }: Props & OpenedFromAdd) {
 	return (
 		<Popover open={open} onOpenChange={setOpen}>
-			<PopoverTrigger asChild>
-				<button type="button" className="ai-chip ai-reference-toggle" aria-label={t('引用内容')} title={t('仅本次引用选区或笔记正文')}>
-					<BookOpen aria-hidden /><span>{t('引用内容')}</span>
-				</button>
-			</PopoverTrigger>
-			<PopoverContent className="ai-excerpt-list" side="top" align="start" collisionPadding={12} aria-label={t('选择本次引用')}>
+			<PopoverAnchor virtualRef={anchor as React.RefObject<HTMLButtonElement>} />
+			<PopoverContent className="ai-excerpt-list" side="top" align="start" collisionPadding={12} aria-label={t('选择本次引用')} onCloseAutoFocus={() => anchor.current?.focus()}>
 				{open && <PickerBody current={current} pages={pages} actions={actions} add={text => {
 					actions.paste(text);
 					setOpen(false);

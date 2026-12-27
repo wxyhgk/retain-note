@@ -110,9 +110,10 @@ test('⤢ in the AI tab: the panel itself whole, in the middle; ⤡ back in the 
 	// the panel's actions; the panel's own bar not drawn under it.
 	const bar = page.locator('.retainnote-bar');
 	await expect(view(page).locator('.ai-toolbar')).toHaveCount(0);
-	await expect(bar.locator('#chat-bar-title .ai-title')).toHaveCount(0);
+	await expect(bar.locator('#chat-bar-title .ai-title')).toHaveCount(1);
 	await expect(bar.getByText('AI 问答', { exact: true })).toHaveCount(0);
-	for (const name of ['对话记录', '新对话', '更多']) await expect(bar.locator('#chat-bar-actions').getByRole('button', { name, exact: true })).toBeVisible();
+	await expect(bar.locator('#chat-bar-actions').getByRole('button', { name: '新对话', exact: true })).toBeVisible();
+	await expect(bar.locator('#chat-bar-title').getByRole('button', { name: '更多', exact: true })).toBeVisible();
 	await expect(bar.getByRole('button', { name: '显示方式' })).toHaveCount(0);
 	// ··· › 显示方式 › 侧栏: back in the side, as it was; the article in the middle.
 	await bar.getByRole('button', { name: '更多' }).click();

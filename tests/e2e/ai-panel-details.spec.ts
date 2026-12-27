@@ -58,7 +58,7 @@ test('a leave asked, answered by keys with focus in its card: Enter allows, Esc 
 	await tell(page, '再跑一下');
 	const again = pane(page).locator('.ai-permission').last();
 	await expect(again.locator('button', { hasText: '允许' }).first()).toBeEnabled();
-	await again.locator('.ai-permission-ask').click();
+	await again.locator('.ai-permission-what').click();
 	await page.keyboard.press('Escape');
 	// Esc was the card's: the turn not stopped, it said so.
 	await expect(pane(page).locator('.ai-message').last()).toHaveText('好，不运行了。');

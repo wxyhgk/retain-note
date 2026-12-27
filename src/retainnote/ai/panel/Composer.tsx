@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 
-import { AlertCircle, ArrowUp, AtSign, ChevronDown, ChevronUp, ClipboardList, Clock, FileText, Goal, Hexagon, Info, Maximize2, MessageCircle, Minimize2, Paperclip, Pause, Play, Plus, Quote, Send, Square, X } from '@blog/icons/index.ts';
+import { AlertCircle, ArrowUp, ChevronDown, ChevronUp, ClipboardList, Clock, FileText, Goal, Info, Maximize2, MessageCircle, Minimize2, Paperclip, Pause, Play, Plus, Quote, Send, Square, X } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { articleAddress } from '@blog/markdown/articles/rules.mjs';
@@ -15,8 +15,7 @@ import { AnnotateSelection, Annotations } from './AnnotationList';
 import { createPromptEditor, inputBlocksThere, type PromptCaret, type PromptEditor, type PromptEditorHost } from './prompt-editor';
 import { blocksReady, observePluginBlocks } from '../../plugins';
 import type { SlashEntry } from '@blog/kernel/retainnote.ts';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '../../ui/dropdown-menu';
-import { SlotItems, type UiAttrs } from '../../slots/Slot';
+import { SlotItems } from '../../slots/Slot';
 import { Markdown, PageChip, SettingsFix } from './Items';
 import { PageIcon } from './PagePeek';
 import { troubleOf } from './troubles';
@@ -28,7 +27,9 @@ import { dockHasContent } from './composer-dock';
 import { ComposerGrip } from './ComposerGrip';
 import { ContextPicker, SnapshotChip } from './ContextPicker';
 import { snapshotLabel } from './context-snapshot';
-import { ReferencePages } from './ReferencePages';
+import { ReferenceChips, ReferencePages } from './ReferencePages';
+import { ComposerAdd, type AddPanel } from './ComposerAdd';
+import { ContextUsage } from './ContextUsage';
 import { DraftStash } from './DraftStash';
 import { composerSize, setComposerExpanded } from './composer-size';
 import { appearance, changeAppearance } from '../../common/appearance';
@@ -47,7 +48,7 @@ import './composer.css';
  * what waits for an answer over it (Docks.tsx), then a two-layer card (docs/plans/ai-input-seasonal.md): the outer
  * card holds where the author is speaking from (the article/selection chips) and the input's own rows (the status,
  * the goal, what is queued); the inner box holds what goes with what is said (chips, quotes), the input, and its
- * footer (attachments and mentions at the left, the AI, its model, effort, permissions and 发送 at the right).
+ * footer (＋ at the left, 发送 at the right); under the card, the AI, its permissions, model, effort and context used.
  * Its look is composer.css.
  */
 // From OpenChamber: packages/ui/src/components/chat/ChatInput.tsx, chat/composer/input/renderComposerForm.tsx,
@@ -481,6 +482,9 @@ const KEYS_HINT = () => t('↑↓ 选 · Enter 选定 · Esc 关闭');
  * pictures, files, quotes), the model and effort menus, the goal, what is queued.
  */
 export function Composer({ state, actions }: { state: PanelState; actions: PanelActions }) {
+	/** What ＋ opened, at its button (ComposerAdd.tsx). */
+	const [adding, setAdding] = useState<AddPanel | null>(null);
+	const addButton = useRef<HTMLButtonElement>(null);
 	const { conversation, note, draft, pictures, files, quotes, pastes, chats: chatsNamed } = state;
 	const editor = useRef<PromptEditor | null>(null);
 	/** The blocks the input takes (its insert menu), once it is made with them. */
@@ -635,9 +639,9 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 		chips.push(<PasteChip key={`paste-${at}`} paste={paste} onSave={(text) => actions.editPaste(at, text)} onInline={(text) => actions.inlinePaste(at, text)} onRemove={() => actions.unpaste(at)} />);
 	});
 
-	if (conversation && !conversation.groupChat && !state.rewinding && !asking) contextChips.push(
-		<ContextPicker key={`excerpt-${conversation.id}-${currentArticle?.slug}`} actions={actions} pages={pages} current={{ ...state.currentContext, selection: currentSelectionVisible ? currentSelection : '' }} />,
-		<ReferencePages key={`references-${conversation.id}`} id={conversation.id} pages={pages} slugs={state.referenceSlugs} toggle={actions.toggleReference} />,
+	const quoting = Boolean(conversation && !conversation.groupChat && !state.rewinding && !asking);
+	if (conversation && quoting && state.referenceSlugs.length) contextChips.push(
+		<ReferenceChips key="references" id={conversation.id} pages={pages} slugs={state.referenceSlugs} toggle={actions.toggleReference} />,
 	);
 	// Other conversations named (@, or dragged in from the list): what was said in each given with what is said.
 	for (const chat of chatsNamed) {
@@ -845,6 +849,7 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 	]);
 	const effort = conversation?.configOptions.find((option) => option.type === 'select' && option.category === 'thought_level');
 	const mode = conversation?.configOptions.find((option) => option.type === 'select' && option.category === 'mode');
+	const fromAdd = (panel: AddPanel) => ({ open: adding === panel, setOpen: (open: boolean) => setAdding(open ? panel : null), anchor: addButton });
 	const steerHere = Boolean(conversation?.canSteer && !state.alsoAsk.length);
 	return (
 		<div
@@ -1029,64 +1034,40 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 							}
 						/>
 						<div className="ai-composer-bar" data-chat-input-footer="">
-							{/* At its left the ways to add to what is said (ComposerAttachmentControls.tsx): a slot (slots/Slot.tsx), what plugins and 改装 put here too. */}
+							{/* At its left ＋, everything that can go with what is said (ComposerAdd.tsx): a slot (slots/Slot.tsx), what plugins and 改装 put here too. */}
 							<div className="ai-composer-start" data-slot="ai.composer.buttons">
 								<SlotItems
 									name="ai.composer.buttons"
 									props={{ conversation: conversation?.id ?? null, running }}
 									builtins={[
 										{
-											id: 'ai.composer.attach',
+											id: 'ai.composer.add',
 											render: (attrs) => (
-												<button {...attrs} type="button" className="ai-attach" data-motion-press="" title={t('附上文件或图片（也可以粘贴、拖进来）')} aria-label={t('附上文件')} onClick={() => fileInput.current?.click()}>
-													<Paperclip aria-hidden />
-												</button>
-											),
-										},
-										{
-											id: 'ai.composer.mention',
-											render: (attrs) => (
-												<button {...attrs} type="button" className="ai-add-mention" data-motion-press="" title={t('提及页面或对话（@）')} aria-label={t('提及页面或对话')}
-													onMouseDown={(event) => event.preventDefault()}
-													onClick={() => {
+												<ComposerAdd
+													{...attrs}
+													button={addButton}
+													conversation={conversation?.id ?? null}
+													running={running}
+													panels={[...(quoting ? ['excerpt', 'references'] as const : []), ...(conversation && !state.opening ? ['stash'] as const : [])]}
+													insertables={insertables}
+													attach={() => fileInput.current?.click()}
+													mention={() => {
 														setMentionAt(0);
 														setMentionsClosed(false);
 														if (naming(caret.before, caret.before.length)) editor.current?.focus();
 														else editor.current?.replaceBefore(0, /\S$/u.test(caret.before) ? ' @' : '@');
 													}}
-												>
-													<AtSign aria-hidden />
-												</button>
+													insert={(entry) => editor.current?.insert(entry)}
+													show={setAdding}
+												/>
 											),
 										},
-										// A block put in what is said (a molecule, drawn as in an article): the plugins' blocks the input takes.
-										...(insertables.length > 0
-											? [
-													{
-														id: 'ai.composer.insert',
-														render: (attrs: UiAttrs) => (
-															<DropdownMenu>
-																<DropdownMenuTrigger asChild>
-																	<button {...attrs} type="button" className="ai-insert" data-motion-press="" title={t('插入分子等')} aria-label={t('插入')}>
-																		<Hexagon aria-hidden />
-																	</button>
-																</DropdownMenuTrigger>
-																<DropdownMenuContent side="top" align="start" className="ai-menu oc-glass-popover">
-																	<DropdownMenuLabel>{t('插入分子')}</DropdownMenuLabel>
-																	{insertables.map((entry) => (
-																		<DropdownMenuItem key={entry.key} className="ai-menu-item" onSelect={() => editor.current?.insert(entry)}>
-																			<span>{entry.label}</span>
-																			{entry.hint && <span className="ai-menu-hint">{entry.hint.replace(/^```/u, '')}</span>}
-																		</DropdownMenuItem>
-																	))}
-																</DropdownMenuContent>
-															</DropdownMenu>
-														),
-													},
-												]
-											: []),
 									]}
 								/>
+								{conversation && quoting && <>
+									<ContextPicker key={`excerpt-${conversation.id}-${currentArticle?.slug}`} actions={actions} pages={pages} current={{ ...state.currentContext, selection: currentSelectionVisible ? currentSelection : '' }} {...fromAdd('excerpt')} />
+									<ReferencePages key={`references-${conversation.id}`} id={conversation.id} pages={pages} slugs={state.referenceSlugs} toggle={actions.toggleReference} {...fromAdd('references')} />
+								</>}
 								{conversation && !state.opening && (
 									<DraftStash
 										key={conversation.id}
@@ -1097,6 +1078,7 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 											recall.current = null;
 											actions.ask(text);
 										}}
+										{...fromAdd('stash')}
 									/>
 								)}
 								<input
@@ -1113,19 +1095,26 @@ export function Composer({ state, actions }: { state: PanelState; actions: Panel
 									}}
 								/>
 							</div>
-							{/* At its right (ModelControls.tsx): which AI, its model, how hard it thinks; then 发送. */}
 							<div className="ai-composer-end">
-								<div className="ai-composer-choices">
-									{conversation?.groupChat ? <span className="ai-agent-label ai-agent-label-group">{t('群聊')}</span> : <>
-										<AgentMenu state={state} actions={actions} />
-										<ModelMenu state={state} actions={actions} />
-										{effort && <EffortMenu key={`${conversation?.id}:${String(effort.currentValue)}`} option={effort} onChange={(value) => actions.setOption(effort.id, value)} />}
-										{mode && <PermissionMenu key={conversation?.id} mode={mode} actions={actions} />}
-									</>}
-								</div>
 								<SendButtons running={running} typed={typed} steer={steerHere} actions={actions} />
 							</div>
 						</div>
+					</div>
+				</div>
+				{/* Under the box, quiet: who answers and what it may do at the left; its model, how hard it thinks and how full its context is at the right. */}
+				<div className="ai-composer-below">
+					<div className="ai-composer-choices">
+						{conversation?.groupChat ? <span className="ai-agent-label ai-agent-label-group">{t('群聊')}</span> : <>
+							<AgentMenu state={state} actions={actions} />
+							{mode && <PermissionMenu key={conversation?.id} mode={mode} actions={actions} />}
+						</>}
+					</div>
+					<div className="ai-composer-choices is-model">
+						{!conversation?.groupChat && <>
+							<ModelMenu state={state} actions={actions} />
+							{effort && <EffortMenu key={`${conversation?.id}:${String(effort.currentValue)}`} option={effort} onChange={(value) => actions.setOption(effort.id, value)} />}
+						</>}
+						<ContextUsage conversation={conversation} actions={actions} />
 					</div>
 				</div>
 			</div>

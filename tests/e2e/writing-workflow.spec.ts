@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { editor, openRetainNote, removeArticle, resetFixture, saveStatus, savedMarkdown, writeArticle } from './retainnote.ts';
+import { composerAdd, editor, openRetainNote, removeArticle, resetFixture, saveStatus, savedMarkdown, writeArticle } from './retainnote.ts';
 
 test.beforeEach(() => resetFixture());
 test.afterEach(() => removeArticle('writing-reference'));
@@ -14,7 +14,7 @@ test('pinned references travel with chat questions and can be removed without mo
 	await page.locator('#side-tab-ai').click();
 	const pane = page.locator('#side-ai');
 	const input = pane.locator('.ai-input .ProseMirror');
-	await pane.getByRole('button', { name: '固定参考页' }).click();
+	await composerAdd(pane, '固定参考页');
 	const picker = page.locator('.ai-reference-list');
 	await picker.getByRole('searchbox').fill('写作参考');
 	await picker.getByRole('checkbox', { name: /写作参考/u }).check();

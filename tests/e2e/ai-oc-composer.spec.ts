@@ -100,7 +100,7 @@ test('leave asked: a dock over the box that folds to its header and back; answer
 	await tell(page, '跑一下');
 	const asked = pane(page).locator('.ai-dock .ai-permission');
 	await expect(asked).toHaveClass(/oc-floating-panel/u);
-	await expect(asked.locator('.oc-floating-panel-title')).toHaveText('需要权限');
+	await expect(asked.locator('.oc-floating-panel-title')).toHaveText('要允许它这么做吗？');
 	await expect(asked.locator('.ai-permission-what')).toHaveText('echo hi');
 	await expect(asked.locator('.ai-permission-choices button')).toHaveText(['拒绝', '总是允许', '允许']);
 	await shoot(page, 'composer-permission');

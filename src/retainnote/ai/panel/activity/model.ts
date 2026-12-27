@@ -437,7 +437,38 @@ export type ActivitySummary = {
 	running: boolean;
 	firstUnrecoveredKey: string | null;
 	recoveredKeys: ReadonlySet<string>;
+	/** What was done, by kind: the line a finished turn folds into (work-words.ts). */
+	work: ActivityWork;
 };
+
+/** How much of each kind of work: the files and pages each counted once. */
+export type ActivityWork = { edited: number; commands: number; read: number; searches: number; pages: number; delegated: number; other: number };
+
+function countWork(steps: ActivityStep[]): ActivityWork {
+	const edited = new Set<string>();
+	const read = new Set<string>();
+	const pages = new Set<string>();
+	const work = { commands: 0, searches: 0, delegated: 0, other: 0 };
+	for (const { key, tool } of steps) {
+		if (!tool || tool.status === 'rejected' || tool.status === 'cancelled') continue;
+		switch (tool.kind) {
+			case 'edit':
+			case 'delete':
+			case 'move':
+				for (const file of tool.diff?.files.length ? tool.diff.files : [tool.target?.path ?? tool.target?.full ?? key]) edited.add(file);
+				break;
+			case 'command': work.commands += 1; break;
+			case 'read': read.add(tool.target?.path ?? tool.target?.full ?? key); break;
+			case 'fetch': pages.add(tool.target?.full ?? key); break;
+			case 'search':
+			case 'web-search': work.searches += 1; break;
+			case 'delegate':
+			case 'subagents': work.delegated += 1; break;
+			default: work.other += 1;
+		}
+	}
+	return { ...work, edited: edited.size, read: read.size, pages: pages.size };
+}
 
 /** What makes a later call the same one tried again (codeg's retrySignature). */
 function retrySignature(tool: ToolDescriptor): string | null {
@@ -487,7 +518,7 @@ export function summarizeActivity(steps: ActivityStep[]): ActivitySummary {
 		if (later !== undefined && later > failure.index) recoveredKeys.add(failure.key);
 		else firstUnrecoveredKey ??= failure.key;
 	}
-	return { steps: count, failed: failures.length, unrecovered: failures.length - recoveredKeys.size, interrupted, running, firstUnrecoveredKey, recoveredKeys };
+	return { steps: count, failed: failures.length, unrecovered: failures.length - recoveredKeys.size, interrupted, running, firstUnrecoveredKey, recoveredKeys, work: countWork(steps) };
 }
 
 /** The keys to open so the step `key` is in view: its own, and its group's when it is folded into one. */

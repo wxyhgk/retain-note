@@ -224,6 +224,7 @@ export function createSidePanel(shell: HTMLElement, { shown: onShown }: { shown?
 			folded.now = fold;
 			applyLayout();
 		},
+		open: (): void => update({ open: true }),
 		close: (): void => update({ open: false }),
 		/**
 		 * The tab's pane shown elsewhere (`lent`: moved out of the panel by the caller), its tab away meanwhile, the

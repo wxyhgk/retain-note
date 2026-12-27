@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { closeTool, emptyTools, openTool, readTools, saveTools, toolWidth, type ToolTab } from '../src/retainnote/wiring/workbench-tools-state.ts';
+import { closeTool, emptyTools, openTool, readTools, saveTools, toggleTools, toolWidth, type ToolTab } from '../src/retainnote/wiring/workbench-tools-state.ts';
+import { changedIn } from '../src/retainnote/wiring/changed-files.ts';
 import { backFileView, closeFileView, fileView, openFileView } from '../src/retainnote/ai/panel/file-view-state.ts';
 
 const note = (slug: string): ToolTab => ({ kind: 'note', slug });
@@ -64,4 +65,22 @@ test('folders use the same back stack in the workbench and in the usual file vie
 		assert.deepEqual(fileView.get().stack, []);
 	}
 	assert.equal(closed, 1);
+});
+
+test('one button: what can be opened, shut, the tabs as they were', () => {
+	const opened = toggleTools(emptyTools(480));
+	assert.equal(opened.start, true);
+	assert.deepEqual(toggleTools(opened), emptyTools(480));
+	const tab = openTool(opened, note('a'));
+	assert.equal(tab.start, false);
+	const shut = toggleTools({ ...tab, start: true });
+	assert.deepEqual([shut.folded, shut.start, shut.tabs.length], [true, false, 1]);
+	assert.deepEqual(toggleTools(shut), tab);
+	assert.equal(saveTools({ ...tab, start: true }).start, false);
+});
+
+test('a conversation’s changes: each file once, by its last turn, those put back left out', () => {
+	const change = (id: string, paths: string[], undone: string[] = [], workspace: string[] = []) => ({ kind: 'changes', id, from: '', to: '', undone, files: paths.map(path => ({ path, status: 'changed', copied: true })), workspace: { from: '', to: '', files: workspace.map(path => ({ path, status: 'added', copied: false })) } }) as never;
+	const found = changedIn([change('one', ['a', 'b', 'c']), change('two', ['a', 'b'], ['b'], ['a'])]);
+	assert.deepEqual(found.map(each => `${each.item}:${each.where}:${each.file.path}`), ['two:workspace:a', 'two:notes:a', 'one:notes:c', 'one:notes:b']);
 });

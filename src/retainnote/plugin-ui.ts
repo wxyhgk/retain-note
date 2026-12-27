@@ -34,7 +34,7 @@ export function showPluginUi(host: PluginUiHost): void {
 	if (!panels || !commands) return;
 
 	const drawPanels = () => host.setPanels(panels.list());
-	// The commands shown in the left column: the column draws them itself (shell/Sidebar.tsx), pinned as rows or in its ⊞ menu.
+	// The commands shown in the left column: the column draws them itself (shell/Sidebar.tsx), pinned as rows or in its 更多 menu.
 	const drawSidebar = () => {
 		sidebarPlugins.set({ list: commands.list('sidebar').map((command) => ({ key: pluginKey(command.id), label: command.label, icon: command.icon, run: () => runCommand(command, 'sidebar') })) });
 	};

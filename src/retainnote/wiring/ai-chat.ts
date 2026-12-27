@@ -183,6 +183,8 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 			return retainnote.session.slug === slug;
 		},
 		showPage: () => retainnote.showView('editor'),
+		store: aiPanel.store,
+		showSidePanel: () => retainnote.sidePanel.open(),
 	});
 	function updateCurrentContext(): void {
 		const currentArticle = article();
@@ -681,6 +683,8 @@ export function createAiChat(retainnote: RetainNote, { withArticlePictures, newP
 		showChat,
 		/** A note beside the conversation (AI 问答), and whether one is. */
 		noteBeside,
+		/** The right corner's button, here: the page's side panel shut when it was opened from the tools, else the tools. */
+		toggleTools: () => (shellStore.get().panelOpen ? retainnote.sidePanel.close() : noteBeside.toggle()),
 		hold,
 		showAi,
 		attachText(text: string): void {

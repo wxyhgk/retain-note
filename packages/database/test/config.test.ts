@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { boardLists, choicesOf, freeColumnName, newView, readConfig, renamedInViews, shown, shownDate, switchView, visibleRows, writeConfig, type Row } from '../config.ts';
+import { boardLists, choicesOf, freeColumnName, newView, readConfig, renamedInViews, shown, shownDate, switchView, visibleRows, writeConfig, type Row, passes } from '../config.ts';
 
 const rows: Row[] = [
 	{ slug: 'a', title: 'TS1', icon: '', props: { 方法: 'B3LYP', 能量: -76.4, 标签: ['opt', 'ts'], 完成: true, 日期: '2026-10-20' } },
@@ -210,4 +210,11 @@ test('settings that do not read are said to be broken; none written yet are not'
 
 test('a number is shown with every digit it has, but for what a sum leaves at its end', () => {
 	for (const [value, text] of [[0.1 + 0.2, '0.3'], [1.1 * 3, '3.3'], [1.2345678901234567, '1.2345678901234567'], [-76.42698765432101, '-76.42698765432101'], [1 / 3, '0.3333333333333333'], [1e21, '1e+21'], [1e-7, '1e-7'], [2024, '2024']] as const) assert.equal(shown(value), text);
+});
+
+test('a choice filter finds a row by its value as shown', () => {
+	const by = (op: 'any' | 'none', value: string[]) => ({ column: 'n', op, value });
+	assert.ok(passes(0.1 + 0.2, by('any', ['0.3'])) && passes([0.1 + 0.2, 'a'], by('any', ['0.3'])));
+	assert.ok(!passes(0.1 + 0.2, by('none', ['0.3'])));
+	assert.ok(!passes([], by('any', ['0.3'])) && passes(null, by('none', ['0.3'])));
 });

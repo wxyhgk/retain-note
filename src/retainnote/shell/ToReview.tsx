@@ -48,7 +48,7 @@ function Row({ page }: { page: ReviewPage }) {
 
 /**
  * 待看, with how many: there only while there is one. Pinned (自定义侧栏), a row of the left column; else it is opened
- * from the ⊞ menu or ⌘K, over the foot of the column. Opened, the pages an AI made or changed that the author has not
+ * from the 更多 menu or ⌘K, beside 更多. Opened, the pages an AI made or changed that the author has not
  * looked at, the latest first; each opened, or let go (看过了).
  */
 export function ToReviewItem({ pinned }: { pinned: boolean }) {
@@ -65,10 +65,10 @@ export function ToReviewItem({ pinned }: { pinned: boolean }) {
 				</PopoverTrigger>
 			) : (
 				<PopoverAnchor asChild>
-					<span aria-hidden className="pointer-events-none absolute right-2 bottom-2 size-0" />
+					<span aria-hidden className="pointer-events-none absolute right-2 bottom-8 size-0" />
 				</PopoverAnchor>
 			)}
-			<PopoverContent id="to-review" align={pinned ? 'start' : 'end'} side="right" sideOffset={8} collisionPadding={8} className="flex max-h-[min(520px,calc(100vh-80px))] w-[340px] flex-col p-0" onOpenAutoFocus={(event) => event.preventDefault()}>
+			<PopoverContent id="to-review" align="start" side="right" sideOffset={8} collisionPadding={8} className="flex max-h-[min(520px,calc(100vh-80px))] w-[340px] flex-col p-0" onOpenAutoFocus={(event) => event.preventDefault()}>
 				<div className="flex h-10 flex-none items-center border-b border-border px-3">
 					<h2 className="text-(length:--retainnote-fs-ui) font-semibold text-foreground">{t('待看')}</h2>
 					<span className="ml-2 text-(length:--retainnote-fs-caption) text-muted-foreground">{t('AI 写的、改的，你还没看过')}</span>

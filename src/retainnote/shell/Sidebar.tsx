@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { motion } from 'motion/react';
-import { AlarmClock, Blocks, ChevronDown, ChevronsDownUp, ChevronsUpDown, Ellipsis, Eye, Inbox, MessageCircleQuestion, ShieldCheck, FolderUp, Newspaper, Upload, FileText, Globe, House, LayoutGrid, LayoutTemplate, Library, Sparkles, Plus, Settings, SlidersHorizontal, SquarePen, Table2, Trash2 } from '@blog/icons/index.ts';
+import { AlarmClock, Blocks, ChevronDown, ChevronsDownUp, ChevronsUpDown, Ellipsis, Eye, Inbox, MessageCircleQuestion, ShieldCheck, FolderUp, Newspaper, Upload, FileText, Globe, House, LayoutTemplate, Library, Sparkles, Plus, Search, Settings, SlidersHorizontal, SquarePen, Table2, Trash2 } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
 import { Button } from '@retainnote/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@retainnote/ui/dropdown-menu';
-import { Kbd } from '@retainnote/ui/kbd';
 import { FADE_IN } from '@retainnote/ui/motion';
 import { Tip } from '@retainnote/ui/tooltip';
 import { menuGroups, showContextMenu, type MenuItem } from '../common/context-menu';
@@ -408,7 +407,7 @@ function WorkspaceMenu({ siteTitle, show }: { siteTitle: string; show(list: stri
 const Count = ({ n }: { n: number }) => (n > 0 ? <span className="ml-auto text-(length:--retainnote-fs-caption) text-muted-foreground tabular-nums">{n}</span> : null);
 
 /**
- * ⊞ at the foot, as Notion's apps button: the functions that are not pinned as rows (全部页面, 资料库, 小程序, 待看
+ * 更多, the last of the rows at the top: the functions that are not pinned as rows (全部页面, 资料库, 小程序, 待看
  * while there is one, the plugins' commands) in a menu; a dot on it while 待看 has something.
  */
 function MoreMenu() {
@@ -423,17 +422,14 @@ function MoreMenu() {
 	const plugins = list.filter((entry) => !pinned.includes(entry.key));
 	return (
 		<DropdownMenu>
-			<Tip label={t('更多功能')} side="top">
-				<DropdownMenuTrigger asChild>
-					<button id="open-apps-menu" type="button" aria-label={t('更多功能')} className={ICON_BUTTON}>
-						<LayoutGrid aria-hidden className="size-4" />
-						{pages.length > 0 && <span aria-hidden className="absolute top-0.5 right-0.5 size-[7px] rounded-full bg-foreground ring-2 ring-(--retainnote-sidebar)" />}
-					</button>
-				</DropdownMenuTrigger>
-			</Tip>
+			<DropdownMenuTrigger asChild>
+				<Item id="open-apps-menu" icon={Ellipsis} aria-label={t('更多功能')} end={pages.length > 0 && <span aria-hidden className="size-1.5 flex-none rounded-full bg-foreground" />}>
+					{t('更多')}
+				</Item>
+			</DropdownMenuTrigger>
 			<DropdownMenuContent
-				side="top"
-				align="end"
+				side="bottom"
+				align="start"
 				className="w-52"
 				onCloseAutoFocus={(event) => {
 					if (!after.current) return;
@@ -480,6 +476,12 @@ function MoreMenu() {
 						{command.label}
 					</DropdownMenuItem>
 				))}
+				<DropdownMenuSeparator />
+				{/* Which functions are pinned here, and in what order. Opened once the menu has let go of the focus. */}
+				<DropdownMenuItem id="open-sidebar-custom" onSelect={() => { after.current = openCustom; }}>
+					<SlidersHorizontal aria-hidden />
+					{t('自定义侧栏')}
+				</DropdownMenuItem>
 			</DropdownMenuContent>
 		</DropdownMenu>
 	);
@@ -495,7 +497,7 @@ function PinnedRows() {
 	const toggle = (to: 'drive' | 'table') => () => act.showView(view === to ? 'editor' : to);
 	const menu = (key: string) => ({ onContextMenu: (event: MouseEvent) => functionMenu(key, event) });
 	return (
-		<div id="sidebar-pinned" className="grid gap-px px-2 pt-1" hidden={!keys.length}>
+		<div id="sidebar-pinned" className="grid" hidden={!keys.length}>
 			{keys.map((key) => {
 				if (key === 'table')
 					return (
@@ -548,22 +550,25 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 	const pinned = pinnedKeys(layout, list.map((entry) => entry.key));
 	return (
 		<div className="workbench-column">
+			{/* The window's first row, over the column: its buttons are the bar's (TopBar.tsx: .bar-start); the rest drags the window. */}
+			<div aria-hidden className="workbench-chrome" />
 			<div className="workspace-heading">
-				<img alt="" className="mx-2 size-4 rounded-xs" src="/favicon.svg" />
-				<div className="flex-1" />
+				<ListSwitch lists={sidebar} />
 				<RequestInbox />
-				<Tip label={t('新建页面')} side="bottom">
-					<button id="new-article-secondary" type="button" className={ICON_BUTTON} aria-label={t('新建页面')}
-						onClick={act.newPage} onContextMenu={(event) => { event.preventDefault(); act.newFromTemplate(); }}>
-						<SquarePen aria-hidden size={17} />
-					</button>
-				</Tip>
 			</div>
-			<button id="open-search" type="button" aria-haspopup="dialog" aria-keyshortcuts={searchShortcut} aria-label={t('搜索或提问 {key}', { key: searchKey })} onClick={act.search}>
-				<span className="truncate">{t('搜索或提问')}</span>
-				<Kbd aria-hidden>{searchKey}</Kbd>
-			</button>
-			<ListSwitch lists={sidebar} />
+			{/* What can be done from anywhere, as plain rows of one kind: the pinned functions among them, the rest in 更多. */}
+			<div className="workspace-nav">
+				<Item id="new-article-secondary" icon={SquarePen} onClick={act.newPage} onContextMenu={(event) => { event.preventDefault(); act.newFromTemplate(); }}>
+					{t('新建页面')}
+				</Item>
+				<Item id="open-search" icon={Search} aria-haspopup="dialog" aria-keyshortcuts={searchShortcut} aria-label={t('搜索或提问 {key}', { key: searchKey })} onClick={act.search} end={<kbd aria-hidden className="workspace-nav-key">{searchKey}</kbd>}>
+					{t('搜索或提问')}
+				</Item>
+				<PinnedRows />
+				<MoreMenu />
+				{/* 待看 opened from 更多 (or ⌘K) opens beside it; pinned, it opens at its row. */}
+				{!pinned.includes('review') && <ToReviewItem pinned={false} />}
+			</div>
 			<FollowUps />
 			{indexing && (
 				<div id="semantic-index-progress" className="flex items-center gap-2 px-4 pt-1.5 text-(length:--retainnote-fs-caption) text-muted-foreground" title={t('按意思搜正在给笔记、资料库和 AI 对话建立索引')}>
@@ -573,7 +578,6 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 					<span className="tabular-nums">{t('建立索引 {done}/{total}', { done: indexing.done, total: indexing.total })}</span>
 				</div>
 			)}
-			<PinnedRows />
 			{/* The pages and the conversations: two lists over each other, switching straight; a swipe along them goes from one to the other. */}
 			<div ref={lists} className="relative mt-1 min-h-0 flex-1 overflow-hidden">
 				<Pane id="sidebar-pane-pages" label={t('页面')} shown={sidebar.selected === 'pages'}>
@@ -603,11 +607,6 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 			</div>
 			{/* The others with the RetainNote open (another device, another window): what each looks at, opened here on a click. */}
 			<DevicesHere />
-			{/* 自定义侧栏, as Notion's: which functions are pinned here, and in what order. */}
-			<button type="button" id="open-sidebar-custom" onClick={openCustom}>
-				<SlidersHorizontal aria-hidden size={16} />
-				{t('自定义侧栏')}
-			</button>
 			<div className="workspace-footer">
 				<WorkspaceMenu siteTitle={siteTitle} show={sidebar.select} />
 				<Tip label={t('设置')} side="top">
@@ -615,9 +614,6 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 						<Settings aria-hidden size={16} />
 					</button>
 				</Tip>
-				<MoreMenu />
-				{/* 待看 opened from the ⊞ menu (or ⌘K) opens over this foot; pinned, it opens at its row. */}
-				{!pinned.includes('review') && <ToReviewItem pinned={false} />}
 			</div>
 		</div>
 	);

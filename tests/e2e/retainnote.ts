@@ -142,7 +142,7 @@ export async function openRetainNote(page: Page, { autosaveDelay = 600_000, sett
 /** An entry of the workspace's menu at the foot of the left column (回收站, 设置), by its id. */
 /**
  * Goes to one of the left column's functions (全部页面 `#open-table`, 资料库 `#open-drive`, 小程序 `#open-apps`, 待看
- * `#open-to-review`): its row if the author pinned it there, else its line in the ⊞ menu at the foot (nothing is pinned at first).
+ * `#open-to-review`): its row if the author pinned it there, else its line in the 更多 menu (nothing is pinned at first).
  */
 export async function openFunction(page: Page, selector: '#open-table' | '#open-drive' | '#open-apps' | '#open-to-review'): Promise<void> {
 	const target = page.locator(selector);
@@ -152,7 +152,7 @@ export async function openFunction(page: Page, selector: '#open-table' | '#open-
 	await target.click();
 }
 
-/** The plugin commands shown in the left column (`places: ['sidebar']`) now, by label: they are in the ⊞ menu at the foot unless pinned. */
+/** The plugin commands shown in the left column (`places: ['sidebar']`) now, by label: they are in the 更多 menu unless pinned. */
 export async function sidebarCommands(page: Page): Promise<string[]> {
 	await page.locator('#open-apps-menu').click();
 	const labels = await page.locator('[role="menuitem"][data-command]').allTextContents();
@@ -161,7 +161,7 @@ export async function sidebarCommands(page: Page): Promise<string[]> {
 	return labels.map((label) => label.trim());
 }
 
-/** Runs a plugin's command of the left column, from the ⊞ menu. */
+/** Runs a plugin's command of the left column, from the 更多 menu. */
 export async function runSidebarCommand(page: Page, label: string): Promise<void> {
 	await page.locator('#open-apps-menu').click();
 	await page.locator('[role="menuitem"][data-command]', { hasText: label }).click();
@@ -366,3 +366,17 @@ export const LINE_END = onMac ? 'Meta+ArrowRight' : 'End';
 export const TEXT_START = onMac ? 'Meta+ArrowUp' : 'Control+Home';
 /** The keys that, with a digit, turn a block into a kind (blocks/block-actions.ts turnKey). */
 export const TURN_KEYS = onMac ? 'Meta+Alt+Digit' : 'Control+Shift+Digit';
+
+/** ＋ at the AI input's left: `name` picked in its menu (附上文件或图片, 提及页面或对话, 引用内容, 固定参考页, 插入分子, 暂存草稿). */
+export async function composerAdd(chat: Locator, name: string): Promise<void> {
+	await chat.getByRole('button', { name: '添加', exact: true }).click();
+	await chat.page().locator('[data-slot="ai.composer.add"]').getByRole('menuitem', { name }).click();
+}
+
+/** The search field over the conversations' list, shown by its icon when it is not. */
+export async function chatFilter(page: Page): Promise<Locator> {
+	const field = page.locator('#chat-filter');
+	if (!(await field.count())) await page.locator('#chat-search-toggle').click();
+	await expect(field).toBeVisible();
+	return field;
+}
