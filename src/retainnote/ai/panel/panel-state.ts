@@ -577,13 +577,16 @@ export function createPanelState(pane: HTMLElement, host: AiPanelHost, api: Conv
 	async function dispatchQueued(owner: Conversation, said: Said, steer = false): Promise<void> {
 		if (delivering.has(said.id)) return;
 		delivering.add(said.id);
+		const failures = models.failures(owner.id);
 		try {
 			await outbox.deliver(owner.id, said, steer, () => steer
 				? postMessage(owner.id, { said, steer, post: () => api.tellConversation(owner.id, said.text, {}, { steer: true, requestId: said.id }) })
 				: send(said, owner), async () => {
 				// A change of model or options under way waited for before it is claimed: not sent as that failed, it is still
-				// queued, not of unknown outcome.
-				if (steer || !models.isChanging(owner.id) || !(await models.settled(owner.id))) return true;
+				// queued, not of unknown outcome. One that failed while another window was sending counts too.
+				if (steer) return true;
+				await models.settled(owner.id);
+				if (models.failures(owner.id) === failures) return true;
 				restoreQueued(owner.id, { said, before: [] });
 				if (get().conversation?.id === owner.id) set({ queueHeld: true });
 				else queues.set(owner.id, { queued: queues.get(owner.id)?.queued ?? [], queueHeld: true });

@@ -905,7 +905,8 @@ test('the turn over while an option is still being changed: the queue waits for 
 	}
 });
 
-test('an option changed while another window holds the queue, and refused: the word queued is held, not claimed', async () => {
+for (const when of ['once the queue is free', 'while it waits', 'while it waits, asked before the turn was over'])
+test(`an option changed while another window holds the queue, refused ${when}: the word queued is held, not claimed`, async () => {
 	let free = () => {};
 	const locked = new Promise<void>((resolve) => (free = resolve));
 	const before = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
@@ -916,13 +917,15 @@ test('an option changed while another window holds the queue, and refused: the w
 		panel.tell({ type: 'session', session: { ...held.idle, state: 'running' } });
 		panel.actions.type('下一条');
 		panel.actions.submit(true);
+		if (when.endsWith('over')) panel.actions.setOption('effort', 'high');
 		panel.tell({ type: 'session', session: held.idle });
 		await settled();
-		panel.actions.setOption('effort', 'high');
-		free();
-		await settled();
-		held.waiting[0]!.fail('没改成');
-		await settled();
+		if (!when.endsWith('over')) panel.actions.setOption('effort', 'high');
+		const refused = () => held.waiting[0]!.fail('没改成');
+		for (const step of when.startsWith('once') ? [free, refused] : [refused, free]) {
+			step();
+			await settled();
+		}
 		assert.equal(panel.named('tellConversation').length, 0);
 		assert.deepEqual(panel.state().queued.map((entry) => [entry.text, entry.claim]), [['下一条', undefined]]);
 		assert.equal(panel.state().queueHeld, true);

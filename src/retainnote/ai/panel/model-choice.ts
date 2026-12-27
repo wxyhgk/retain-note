@@ -80,9 +80,14 @@ export function createModelChoice({ get, set, say, host, api, remember, remember
 	 * of them failed, null when none did.
 	 */
 	const changing = new Map<string, Promise<string | null>>();
+	/** How many of them have failed, by conversation: for one that waits on something else too, and so may miss it. */
+	const failures = new Map<string, number>();
 	function changed(id: string, run: (failed: (why: string) => void) => Promise<boolean>): Promise<boolean> {
 		let why: string | null = null;
-		const going = run((said) => (why = said));
+		const going = run((said) => {
+			why = said;
+			failures.set(id, (failures.get(id) ?? 0) + 1);
+		});
 		const ended: Promise<string | null> = Promise.all([changing.get(id), going]).then(([before]) => before ?? why);
 		changing.set(id, ended);
 		void ended.then(() => {
@@ -194,6 +199,7 @@ export function createModelChoice({ get, set, say, host, api, remember, remember
 		setOption,
 		/** Whether a change to the conversation `id` is under way. */
 		isChanging: (id: string): boolean => changing.has(id),
+		failures: (id: string): number => failures.get(id) ?? 0,
 		/** Resolves once no change to the conversation `id` is under way: with why one of those waited for failed, else null. */
 		async settled(id: string): Promise<string | null> {
 			let why: string | null = null;
