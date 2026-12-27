@@ -12,7 +12,9 @@ import { parseRetainNoteDocument } from '@blog/document/parse.ts';
 import { replaceRetainNoteDocumentBody } from '@blog/document/serialize.ts';
 import { setFrontmatterField, setFrontmatterProps, updateRetainNoteFrontmatter } from '@blog/document/frontmatter.ts';
 import { databaseBlocks, referenceText } from '@blog/database/blocks.mjs';
-import { pageLinkLine, withLinkAt } from './page-link.mjs';
+import { editBlocks, setTableCell, viewBlock } from '@blog/document/block-edits.ts';
+import { findSection, indexBlocks } from '@blog/document/block-ids.ts';
+import { hasPageLink, pageLinkLine, sectionTakenOut, withBlockAtEnd, withLinkAt } from '@blog/document/page-links.ts';
 import { LIST_PAGE_FIELDS, PAGE_TREE_SORTS } from './operations.mjs';
 import { describePageTree } from './page-tree.mjs';
 import { MAX_PAGE_EDITS } from './operations.mjs';
@@ -78,6 +80,11 @@ export class RetainNoteOpsError extends Error {
 	}
 }
 
+/** One refused for a reason a program can tell (`code`), with what to do about it (`hint`) and what it is about (`candidates`). */
+function refusedAs(code, message, hint, candidates) {
+	return Object.assign(new RetainNoteOpsError(message), { code, hint, ...(candidates ? { candidates } : {}) });
+}
+
 /** @typedef {{ old: string, new: string, all?: boolean }} PageReplacement */
 
 /** Match every edit before changing the text, so a later edit cannot match text added by an earlier one. */
@@ -125,7 +132,7 @@ function planPageEdits(source, edits, slug) {
 function linkedFrom(page, slug, title, after) {
 	const document = parseRetainNoteDocument(page.source);
 	const line = pageLinkLine(slug, title || '无标题'); // i18n-ignore: the words of the link to it
-	if (document.body.raw.includes(`](/blog/${slug}/)`)) return null;
+	if (hasPageLink(document.body.raw, slug)) return null;
 	try {
 		return replaceRetainNoteDocumentBody(document, withLinkAt(document.body.raw, line, after));
 	} catch (error) {
@@ -264,6 +271,50 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 		if (typeof next !== 'function' && !original?.revision) throw new TypeError('write: a text needs the page it was worked out from'); // i18n-ignore: a mistake in this code
 		await articles.save(slug, typeof next === 'function' ? next : { source: next, expectedRevision: original.revision }, keepBeforeChange(slug));
 	};
+	/** Which of `slugs` are under the page `slug`: a link to one, on a line of its own, is that page's block; to any other, a link. */
+	const pagesUnder = async (slug) => new Map((await pages()).filter((page) => page.parent === slug).map((page) => [page.slug, page.title]));
+	/** The page's text as its blocks, a part of up to PAGE_PART characters at a time (`offset`: from which block). */
+	const readBlocks = async (slug, page, { heading, offset, limit }) => {
+		const { body } = parseRetainNoteDocument(page.source);
+		const index = indexBlocks(body.raw);
+		const under = await pagesUnder(slug);
+		const told = (view) => ({
+			...view,
+			...(view.type === 'page_link' && under.has(view.page) ? { type: 'child_page' } : {}),
+			...(view.blocks ? { blocks: view.blocks.map(told) } : {}),
+		});
+		const section = typeof heading === 'string' && heading.trim() ? findSection(index, heading) : null;
+		const all = index.root.children.slice(section?.from ?? 0, section?.to);
+		const from = Math.max(0, Math.min(Number.isInteger(offset) ? offset : 0, all.length));
+		const most = Math.max(1, Math.min(Number.isInteger(limit) ? limit : PAGE_PART, PAGE_PART));
+		const views = [];
+		let length = 0;
+		for (const node of all.slice(from)) {
+			const view = told(viewBlock(index, node));
+			length += JSON.stringify(view).length;
+			if (views.length && length > most) break;
+			views.push(view);
+		}
+		const next = from + views.length;
+		return { slug, blocks: views, ...(next < all.length || from ? { total: all.length, next: next < all.length ? next : null } : {}), properties: page.properties, problems: page.problems, revision: page.revision };
+	};
+	/** A page's text changed by its blocks (`change`: of the text without the properties), the one before kept in its history; what `change` says, with the page's line numbers. */
+	const saveBody = async (slug, change) => {
+		let done;
+		let above = 0;
+		try {
+			const saved = await articles.save(slug, (source) => {
+				const document = parseRetainNoteDocument(source);
+				done = change(document.body.raw);
+				above = source.slice(0, document.body.start).split(/\r\n|\r|\n/u).length - 1;
+				return replaceRetainNoteDocumentBody(document, done.body);
+			}, keepBeforeChange(slug));
+			return { done, above, problems: saved.problems, revision: saved.revision };
+		} catch (error) {
+			if (error?.name === 'ArticleNotFoundError') throw refusedAs('PAGE_NOT_FOUND', t('没有文件夹名为 {slug} 的页面', { slug }), t('用 search_pages 或 list_pages 找到它的 slug'));
+			throw error;
+		}
+	};
 	/** The page `made` just now put in its parent's text (`change`, as `write` takes it); that refused, `made` goes to the trash. */
 	const writeParentOf = async (made, parent, change) => {
 		try {
@@ -334,11 +385,13 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 		/**
 		 * A page: its Markdown, its properties, what is wrong with them, how long it is. A long one in parts (up to
 		 * PAGE_PART characters, cut at a line's end), each saying where the next begins and the heading after it;
-		 * `outline`: its headings only; `heading`: the section that heading begins; `offset`, `limit`: a part of it.
-		 * @param {{ slug: string, outline?: boolean, heading?: string, offset?: number, limit?: number }} args
+		 * `outline`: its headings only; `heading`: the section that heading begins; `offset`, `limit`: a part of it;
+		 * `blocks`: its text as blocks, each with what editBlocks calls it.
+		 * @param {{ slug: string, outline?: boolean, blocks?: boolean, heading?: string, offset?: number, limit?: number }} args
 		 */
-		async readPage({ slug, outline = false, heading, offset, limit }) {
+		async readPage({ slug, outline = false, blocks = false, heading, offset, limit }) {
 			const page = await articles.read(slug);
+			if (blocks) return readBlocks(slug, page, { heading, offset, limit });
 			const { source } = page;
 			// Its headings in the text after its properties (`---` … `---`), where they are in the whole of it.
 			const start = /^---\r?\n[\s\S]*?\r?\n---\r?\n/u.exec(source)?.[0].length ?? 0;
@@ -609,6 +662,58 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 		},
 
 		/**
+		 * A page's text changed by its blocks (@blog/document/block-edits.ts), all of `edits` or none: `ids` in the
+		 * result are what the blocks of each edit are called now. A change that takes away the block of a page under this
+		 * one is refused unless it says what becomes of that page (`child_pages`: 'keep', only the block goes; 'trash').
+		 * @param {{ slug: string, edits: import('@blog/document/block-edits.ts').BlockEdit[], child_pages?: 'keep' | 'trash' }} args
+		 */
+		async editBlocks({ slug, edits, child_pages: childPages }) {
+			if (!Array.isArray(edits) || !edits.length || edits.length > MAX_PAGE_EDITS || edits.some((edit) => !edit || typeof edit !== 'object')) {
+				throw refusedAs('INVALID_ARGUMENTS', t('edits 要给 1 到 {limit} 条改动', { limit: MAX_PAGE_EDITS }), t('每条写成 {"op": "insert", "section": "标题", "markdown": "内容"} 这样'));
+			}
+			if (childPages !== undefined && childPages !== 'keep' && childPages !== 'trash') throw refusedAs('INVALID_ARGUMENTS', t('child_pages 只能是 keep 或 trash'), t('keep 只去掉块，trash 把页面也移到回收站'));
+			const under = await pagesUnder(slug);
+			let going = [];
+			const { done, above, problems, revision } = await saveBody(slug, (body) => {
+				const plan = editBlocks(body, edits);
+				going = plan.lostPages.filter((page) => under.has(page));
+				if (going.length && !childPages) {
+					throw refusedAs('CHILD_PAGE_AFFECTED', t('没有改：这样会去掉 {count} 个子页面的块', { count: going.length }), t('要去掉就写明 child_pages：keep 只去掉块，页面还在；trash 把页面移到回收站'), going.map((page) => ({ slug: page, title: under.get(page) })));
+				}
+				return plan;
+			});
+			// The text is saved by now: a page that will not go is said, not a failure of the whole.
+			const trashed = [];
+			const left = [];
+			for (const page of childPages === 'trash' ? going : []) {
+				try {
+					trashed.push(...(await this.deletePage({ slug: page })).trashed);
+				} catch (error) {
+					left.push({ slug: page, error: error instanceof Error ? error.message : String(error) });
+				}
+			}
+			return {
+				slug,
+				edits: done.results.map(({ line, ...result }) => ({ ...result, ...(line ? { line: line + above } : {}) })),
+				...(done.merged.length ? { merged: done.merged, note: '相邻的列表并成了一个（merged 是它现在的编号）' } : {}), // i18n-ignore: for the AI
+				...(done.activated.length ? { activated: done.activated } : {}),
+				...(going.length ? { childPages: going, ...(trashed.length ? { trashed } : {}), ...(left.length ? { notTrashed: left } : {}) } : {}),
+				problems,
+				revision,
+			};
+		},
+
+		/**
+		 * One cell of one table of a page's text: the table by its block (`table`), or the only one in a section or the page.
+		 * @param {{ slug: string, table?: string, section?: string, row: number | string, column: number | string, value: string }} args
+		 */
+		async setCell({ slug, ...cell }) {
+			const { done, above, problems, revision } = await saveBody(slug, (body) => setTableCell(body, cell));
+			const { body: _body, id, line, ...changed } = done;
+			return { slug, table: id, ...changed, line: line + above, problems, revision };
+		},
+
+		/**
 		 * A database (数据库): a page of its own, its rows the pages made under it; its columns (`columns`: name, type,
 		 * options), shown as a table. Under `parent` when given, and shown in that page (a block at its end naming it)
 		 * unless `show` is false (then a page under it, as a full-page database).
@@ -620,7 +725,10 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 			if (!Array.isArray(columns)) throw new RetainNoteOpsError(t('columns 要写成列表：[{"name": "方法", "type": "select", "options": ["B3LYP"]}]'));
 			const { slug } = await databases.create({ title: title.trim(), parent, config: { columns } });
 			if (parent && show) {
-				await writeParentOf(slug, parent, (source) => `${source.replace(/\s*$/u, '')}\n\n\`\`\`database\n${referenceText(slug)}\n\`\`\`\n`);
+				await writeParentOf(slug, parent, (source) => {
+					const document = parseRetainNoteDocument(source);
+					return replaceRetainNoteDocumentBody(document, withBlockAtEnd(document.body.raw, `\`\`\`database\n${referenceText(slug)}\n\`\`\``));
+				});
 			}
 			return { slug, address: `/blog/${slug}/`, parent, columns: (await databases.config(slug))?.columns ?? [] };
 		},
@@ -752,20 +860,19 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 		 */
 		async splitPage({ slug, heading }) {
 			const { raw } = parseRetainNoteDocument((await articles.read(slug)).source).body;
-			const section = markdownSection(raw, heading);
-			if (!section) throw new RetainNoteOpsError(t('这篇里没有标题「{heading}」', { heading }));
+			const section = sectionTakenOut(raw, heading);
+			if (!section) throw new RetainNoteOpsError(markdownSection(raw, heading) ? t('标题「{heading}」在折叠块或分栏里，不能单独拆出去：先把它移到外面', { heading }) : t('这篇里没有标题「{heading}」', { heading }));
 			const all = await pages();
 			const folder = freeSlug(autoSlug(), all.map((page) => page.slug));
 			await articles.create({ slug: folder, title: section.title, parent: slug, body: section.text, files: filesNamed(section.text) });
 			// The page as it is by now: what else was written in it stays; the section itself changed, it is not the one copied.
 			await writeParentOf(folder, slug, (source) => {
 				const document = parseRetainNoteDocument(source);
-				const body = document.body.raw;
-				const now = markdownSection(body, heading);
-				if (!now || body.slice(now.from, now.to).trimEnd() !== raw.slice(section.from, section.to).trimEnd()) {
+				const now = sectionTakenOut(document.body.raw, heading);
+				if (now?.whole !== section.whole) {
 					throw new ArticleConflictError(t('「{heading}」这一节刚被别处改过，没有拆，正文没动：重新读这一页，确认后再拆一次', { heading }));
 				}
-				return replaceRetainNoteDocumentBody(document, `${body.slice(0, now.from)}[${section.title}](/blog/${folder}/)\n\n${body.slice(now.to).replace(/^\s+/u, '')}`);
+				return replaceRetainNoteDocumentBody(document, now.without(pageLinkLine(folder, section.title)));
 			});
 			return { slug: folder, title: section.title, address: `/blog/${folder}/`, parent: slug };
 		},

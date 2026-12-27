@@ -4,6 +4,7 @@ import type { Node as ProseNode } from '@milkdown/prose/model';
 import { Plugin, Selection, TextSelection } from '@milkdown/prose/state';
 import type { EditorView, NodeView, NodeViewConstructor, ViewMutationRecord } from '@milkdown/prose/view';
 import { $nodeSchema, $prose, $remark } from '@milkdown/utils';
+import { groupToggles } from '@blog/document/html-blocks.ts';
 import { t } from '@blog/i18n/index.mjs';
 
 import { registerContainer } from './containers.ts';
@@ -35,55 +36,8 @@ type MdastNode = { type: string; value?: string; summary?: string; open?: boolea
 type RemarkPlugin = ReturnType<Parameters<typeof $remark>[1]>;
 type MarkdownState = { containerFlow(node: unknown, info: unknown): string };
 
-const OPENING = /^<details(\s+open)?\s*>\s*(?:<summary>([\s\S]*?)<\/summary>)?\s*$/iu;
-const CLOSING = /^<\/details>\s*$/iu;
-
-function decodeHtml(text: string): string {
-	return text.replace(/&lt;/gu, '<').replace(/&gt;/gu, '>').replace(/&quot;/gu, '"').replace(/&#39;/gu, "'").replace(/&amp;/gu, '&');
-}
-
 function encodeHtml(text: string): string {
 	return text.replace(/&/gu, '&amp;').replace(/</gu, '&lt;').replace(/>/gu, '&gt;');
-}
-
-/**
- * The HTML a block is: an `html` node, or a paragraph holding only one,
- * as Milkdown wraps HTML in a paragraph before this runs.
- */
-function htmlOf(node: MdastNode): string | null {
-	if (node.type === 'html') return node.value ?? '';
-	if (node.type === 'paragraph' && node.children?.length === 1 && node.children[0].type === 'html') return node.children[0].value ?? '';
-	return null;
-}
-
-/** The blocks between `<details>` and its `</details>`, made one toggle; inner ones too. */
-export function groupToggles(node: MdastNode): void {
-	const children = node.children;
-	if (!children) return;
-	for (let index = 0; index < children.length; index += 1) {
-		const child = children[index];
-		const opening = OPENING.exec(htmlOf(child) ?? '');
-		// A title with tags in it is kept as the HTML it is.
-		if (!opening || opening[2]?.includes('<')) continue;
-		let depth = 1;
-		let end = index + 1;
-		for (; end < children.length; end += 1) {
-			const value = htmlOf(children[end]) ?? '';
-			if (OPENING.test(value)) depth += 1;
-			else if (CLOSING.test(value) && --depth === 0) break;
-		}
-		if (end >= children.length) continue;
-		const inner = children.slice(index + 1, end);
-		const toggle: MdastNode = {
-			type: 'toggle',
-			summary: decodeHtml((opening[2] ?? '').trim()),
-			open: Boolean(opening[1]),
-			titled: opening[2] !== undefined,
-			children: inner.length ? inner : [{ type: 'paragraph', children: [] }],
-		};
-		children.splice(index, end - index + 1, toggle);
-	}
-	children.forEach(groupToggles);
 }
 
 function writeToggle(node: MdastNode, _parent: unknown, state: MarkdownState, info: unknown): string {

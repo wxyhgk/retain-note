@@ -10,6 +10,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
+import { errorDetail } from '../src/retainnote/ops/error-detail.mjs';
 import { commandName, OPERATIONS } from '../src/retainnote/ops/operations.mjs';
 import { IdempotencyLedger, idempotencyUuid } from '../src/retainnote/ops/idempotency-ledger.mjs';
 import { cacheFolder } from '../src/retainnote/server/own-names.mjs';
@@ -242,6 +243,7 @@ function report(problem) {
 		return;
 	}
 	console.error(`RetainNote · ${problem.error}${problem.hint ? '  ' + problem.hint : ''}`);
+	for (const candidate of problem.candidates ?? []) console.error(`  ${Object.values(candidate).filter(Boolean).join('  ')}`);
 }
 const packageVersion = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 if (command === '--version' || command === '-V' || command === 'version') {
@@ -292,6 +294,6 @@ try {
 	}
 	console.log(jsonText(result, 2));
 } catch (error) {
-	report({ error: error instanceof Error ? error.message : String(error), code: error?.code ?? 'OPERATION_FAILED', hint: error?.hint });
+	report({ error: error instanceof Error ? error.message : String(error), code: error?.code ?? 'OPERATION_FAILED', ...errorDetail(error) });
 	process.exit(1);
 }
