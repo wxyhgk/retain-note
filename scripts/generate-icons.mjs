@@ -38,3 +38,13 @@ await writeFile(file('public/apple-touch-icon.png'), await apple(180));
 await writeFile(file('tools/retainnote-electron/static/icon.png'), await png(256));
 await writeFile(file('tools/retainnote-app/icons/icon.png'), await png(1024));
 await writeFile(file('tools/retainnote-ipad/RetainNote.swiftpm/App/Assets.xcassets/AppIcon.appiconset/AppIcon.png'), await apple(1024));
+
+// The desktop tray. Windows: the app's own icon, a picture for each display scale from 100% to 400%.
+await writeFile(file('tools/retainnote-electron/static/tray.ico'), await ico([16, 20, 24, 28, 32, 40, 48, 64]));
+// macOS: a template image, the R alone in black on clear (the menu bar gives it its colour), 18 points with 1 clear above and below.
+const mark = svg.match(/<g [^>]*>[\s\S]*<\/g>/)?.[0].replace(/fill="(?:#FAFAF6|url\(#lime\))"/g, 'fill="#000"');
+if (!mark || (mark.match(/fill="#000"/g) ?? []).length !== 2) throw new Error('Expected the R in two fills in public/favicon.svg');
+const template = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="168.5 147.5 693 693">' + mark + '</svg>';
+for (const [size, scale] of [[18, ''], [36, '@2x']]) {
+	await writeFile(file(`tools/retainnote-electron/static/trayTemplate${scale}.png`), await sharp(Buffer.from(template), { density: 300 }).resize(size, size).png().toBuffer());
+}

@@ -116,6 +116,8 @@ export function createPeekEditor({ api, hostFor, whole, toast, saved, autosave }
 		leave,
 		/** What is typed and not yet saved, saved now (⌘S, the window closing). */
 		flush: () => session.flush(),
+		hasUnsavedEdits: () => session.hasUnsavedEdits(),
+		subscribe: (listener: (now: { dirty: boolean }) => void) => session.subscribe(listener),
 		/**
 		 * A write to the page of the row `slug` by the database (a value, its title): when its text is being written here,
 		 * that saved first and read again after, so the one does not find the page changed under it and the other not undo it.
