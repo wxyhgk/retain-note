@@ -8,13 +8,13 @@
 // From Ramet: packages/web/src/editor/page-drop.ts (moveBlockToPage: the other page written first, the blocks taken out
 // here only once it has them; never a page into itself or a page under it).
 import { t } from '@blog/i18n/index.mjs';
+import { hasPageBlock } from '@blog/markdown/articles/page-blocks.mjs';
 import { RetainNoteApiError } from '../api/http';
 import { getArticle, saveArticle, setArticleParent } from '../api/articles';
 import { copyPageFiles } from '../api/article-files';
 import { setBlockDrop } from '../common/block-drop';
 import { showToast } from '../common/toast';
 import { letGo, withBlocksAtEnd, withoutBlocks, type HeldBlocks } from '../editor/move-blocks';
-import { hasPageLine } from '../editor/page-line';
 import { movedText } from '../editor/paste-files';
 import type { createQuickFind } from '../shell/dialogs/ask';
 import { trackWrite } from '../state/writes';
@@ -209,13 +209,19 @@ export function createBlockMoves(retainnote: RetainNote, parts: { readonly quick
 		for (let at: string | undefined = target; at && !parents.has(at); at = pageOf(at)?.parent) parents.add(at);
 		const moved = pages.filter((slug) => pageOf(slug)?.parent === from && !parents.has(slug));
 		if (!moved.length || pageOf(target)?.type === 'database') return;
-		let left: string;
-		try {
-			left = (await getArticle(from)).source;
-		} catch {
-			return;
+		// Read again a little later while a block is there still: the page may be open in another window, its cut not saved yet.
+		let gone: string[] = [];
+		for (const wait of [0, 1500, 4000]) {
+			if (wait) await new Promise((done) => setTimeout(done, wait));
+			if (session.slug !== target) return;
+			try {
+				const left = (await getArticle(from)).source;
+				gone = moved.filter((slug) => !hasPageBlock(left, slug));
+			} catch {
+				return;
+			}
+			if (gone.length === moved.length) break;
 		}
-		const gone = moved.filter((slug) => !hasPageLine(left, slug));
 		if (session.slug !== target || !gone.length) return;
 		await reparent(gone, target);
 	}

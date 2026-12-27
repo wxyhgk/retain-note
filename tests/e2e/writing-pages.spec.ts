@@ -46,6 +46,24 @@ test('a page block cut and pasted in another page: its page goes under that one,
 	expect(bodyOf(TO)).toBe(`乙页正文。\n\n${LINK}\n\n乙页第二段。接着写。\n`);
 });
 
+test('a page block cut in another window, its cut saved only after the paste: its page goes under that one all the same', async ({ page, context }) => {
+	await openPage(page, FROM);
+	await selectTried(page);
+	const data = await copied(page, 'x');
+	const other = await context.newPage();
+	await openPage(other, TO);
+	await caretAt(other, '乙页正文。');
+	await other.keyboard.press('Enter');
+	await pasteHere(other, data);
+	await expect(editor(other).getByText('写作丙页')).toBeVisible();
+	await other.waitForTimeout(500);
+	expect(parentOf(UNDER)).toBe(FROM);
+	await save(page, FROM);
+	await expect.poll(() => parentOf(UNDER)).toBe(TO);
+	await expect.poll(() => bodyOf(FROM)).toBe('开头。\n\n结尾。\n');
+	await expect.poll(() => bodyOf(TO)).toBe(`乙页正文。\n\n${LINK}\n\n乙页第二段。\n`);
+});
+
 test('a page block copied, or cut and put back before the paste: its page stays where it is', async ({ page }) => {
 	await openPage(page, FROM);
 	await selectTried(page);

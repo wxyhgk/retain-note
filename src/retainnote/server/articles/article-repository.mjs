@@ -10,6 +10,7 @@ import { DEFAULT_ARTICLE_VIEWS, readMoleculeViews, writeMoleculeView } from '../
 import { articleBundlePaths, assertArticleSlug, resolveInside, RetainNotePathError } from '../../../articles/bundle-paths.mjs';
 import { ARTICLE_FOLDERS, SLUG_PATTERN } from '@blog/markdown/articles/rules.mjs';
 import { findArticleLinks, relinkArticle, retitleArticleLinks } from '@blog/markdown/articles/article-links.mjs';
+import { hasPageBlock } from '@blog/markdown/articles/page-blocks.mjs';
 import { articlePath } from '@blog/markdown/articles/article-references.mjs';
 import { relinkDatabases } from '@blog/database/blocks.mjs';
 import { parseBibtex } from '@blog/markdown/references/bibtex.mjs';
@@ -35,7 +36,7 @@ async function readViewsSource(path) {
 }
 
 /** A line that is only a link to the page `slug`: the page block the editor shows for it. */
-const pageBlockLine = (slug) => new RegExp(`^[ \\t]*\\[(?:\\\\.|[^\\]\\\\\\n])*\\]\\((?:https?://[^)\\s]*)?/(?:blog|wiki)/${slug}/?\\)[ \\t]*$`, 'u');
+const pageBlockLine = (slug) => new RegExp(`^[ \\t]*\\[(?:\\\\.|[^\\]\\\\\\n])*\\]\\((?:https?://[^)\\s]*)?/(?:blog|wiki)/${slug}/?(?:[?#][^)\\s]*)?\\)[ \\t]*$`, 'u');
 
 /**
  * The page `slug` as a page block at the end of `source`, unless one is there already, or `source` is a database's (the
@@ -43,7 +44,7 @@ const pageBlockLine = (slug) => new RegExp(`^[ \\t]*\\[(?:\\\\.|[^\\]\\\\\\n])*\
  */
 export function withPageBlock(source, slug, title) {
 	if (articleSummary(source, '').type === 'database') return source;
-	if (source.split('\n').some((line) => pageBlockLine(slug).test(line))) return source;
+	if (hasPageBlock(source, slug) || source.split('\n').some((line) => pageBlockLine(slug).test(line))) return source;
 	return `${source.replace(/\s*$/u, '')}\n\n[${title.replace(/[[\]\\]/gu, '\\$&')}](/blog/${slug}/)\n`;
 }
 
