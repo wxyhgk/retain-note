@@ -9,7 +9,7 @@ import test, { type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { markdownSection } from '../src/retainnote/ops/markdown-section.mjs';
-import { withLinkAt } from '../src/retainnote/ops/page-link.mjs';
+import { withLinkAt } from '@blog/document/page-links.ts';
 import { createRetainNoteOps } from '../src/retainnote/ops/retainnote-ops.mjs';
 import { RetainNoteApi } from '../src/retainnote/server/api.mjs';
 import { ArticleRepository } from '../src/retainnote/server/articles/article-repository.mjs';

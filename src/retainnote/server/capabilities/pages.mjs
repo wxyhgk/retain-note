@@ -1,5 +1,6 @@
 import { t } from '@blog/i18n/index.mjs';
 import { refuse } from '../refusal.mjs';
+import { saidWhole } from '../../ops/error-detail.mjs';
 import { OPERATIONS } from '../../ops/operations.mjs';
 
 const MAX_PAGES = 50;
@@ -9,7 +10,7 @@ const READS = [
 	'page_tree', 'search_pages', 'search_passages', 'backlinks', 'list_trash', 'check_page', 'list_history', 'read_history', 'read_database', 'preview_page',
 ];
 READS.push('list_templates', 'list_pending_review');
-const WRITES = ['create_page', 'edit_page', 'update_page', 'move_page', 'rename_page', 'split_page', 'merge_page', 'delete_page', 'restore_page', 'create_database', 'set_row_props', 'edit_database', 'publish_page', 'unpublish_page', 'commit_page'];
+const WRITES = ['create_page', 'edit_page', 'edit_blocks', 'set_cell', 'update_page', 'move_page', 'rename_page', 'split_page', 'merge_page', 'delete_page', 'restore_page', 'create_database', 'set_row_props', 'edit_database', 'publish_page', 'unpublish_page', 'commit_page'];
 
 /**
  * `openPage` (open-page.mjs): what the author has open now, a state to read (/pages/open), for an AI to know what
@@ -26,7 +27,7 @@ export function createPagesCapability(articles, notesOps, openPage = null) {
 			actions[name] = {
 				description: operation.description, access: WRITES.includes(name) ? 'write' : 'read',
 				inputSchema: { ...operation.input, additionalProperties: false },
-				execute: (args) => operation.run(notesOps, args),
+				execute: (args) => saidWhole(() => operation.run(notesOps, args)),
 			};
 		}
 	}
