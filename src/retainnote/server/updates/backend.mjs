@@ -1,3 +1,4 @@
+import { applyRelease } from './apply.live.mjs';
 import { randomUUID } from 'node:crypto';
 import { applyPlugins, Context } from '@blog/kernel/index.mjs';
 
@@ -19,29 +20,16 @@ async function load(code, fresh = false) {
 	}
 }
 
-function checkProgram(name, program) {
-	if (program?.name !== name || !program.label || typeof program.command !== 'function'
-		|| typeof program.output !== 'string' || !Array.isArray(program.live) || !Array.isArray(program.scratch)) {
-		throw new TypeError('Invalid computation program');
-	}
-	const probe = program.command('input.xyz', program.starter ?? '', 1);
-	if (!Array.isArray(probe) || probe[0] !== name || !probe.every((value) => typeof value === 'string')) {
-		throw new TypeError('Invalid computation command');
-	}
-}
-
 /** Stable server-owned services. Publishing a new capability redirects new calls in
  * one registerAll operation. Retired calls keep the implementation that accepted
  * them until they finish, independent of a subsequent rollback. */
-export function createUpdateBackend({ capabilities, runtime, aiProcess, warn = console.warn }) {
-	const programs = new Map();
-	const loaded = new Map();
-	const retiring = new Set();
+export function createUpdateBackend({ capabilities, runtime, aiProcess, warn = console.warn }, handlers = () => ({ applyRelease }), retained) {
+	const resources = retained ?? { programs: new Map(), loaded: new Map(), retiring: new Set(), pending: new Map(), serial: 1 };
+	const { programs, loaded, retiring, pending } = resources;
 	// Registration order always moves forwards, even when returning to a lower
 	// signed release. An old, outstanding permission cannot apply to a new handler.
-	let serial = 1;
 	const builtin = () => createRuntimeStatusCapability(runtime);
-	loaded.set('server-runtime', { remove: [capabilities.register(builtin())] });
+	if (!retained) loaded.set('server-runtime', { remove: [capabilities.register(builtin())] });
 
 	function retire(entry) {
 		if (!entry) return;
@@ -74,7 +62,7 @@ export function createUpdateBackend({ capabilities, runtime, aiProcess, warn = c
 				fiber = started.fiber;
 				if (started.state !== 'active') throw new Error(started.error ?? started.state);
 			}
-			const generation = ++serial;
+			const generation = ++resources.serial;
 			const remove = capabilities.registerAll(packages.map((item) => ({ ...item, version: generation })), core ? 'runtime-status' : 'update:server-plugin');
 			loaded.set(id, { remove, fiber });
 		} catch (error) {
@@ -85,37 +73,18 @@ export function createUpdateBackend({ capabilities, runtime, aiProcess, warn = c
 	}
 
 	let stopped = false;
-	const pending = new Map();
-	async function apply(id, version, code) {
-		if (stopped) throw new Error('Update backend closed');
-		if (!Number.isSafeInteger(version) || version < 0 || (version === 0 ? code !== null : typeof code !== 'string' || !code.trim())) {
-			throw new TypeError('Invalid module release');
-		}
-		if (id === 'agent-host') {
-			if (!aiProcess) throw new Error('Agent update requires a dedicated AI process');
-			await aiProcess.replace(version, code);
-			return;
-		}
-		if (id === 'server-runtime' || id === 'server-plugin') {
-			// A plugin may hold resources at module scope. On rollback the old
-			// instance can still be draining, so it must not share that state.
-			await publish(id, code === null ? null : await load(code, id === 'server-plugin'));
-			return;
-		}
-		if (id !== 'compute-xtb' && id !== 'compute-crest') throw new Error('Unknown backend module');
-		const name = id.slice('compute-'.length);
-		if (code === null) programs.delete(name);
-		else {
-			const program = (await load(code))[name];
-			checkProgram(name, program);
-			programs.set(name, program);
-		}
-	}
+	const state = { aiProcess, publish, programs, load };
+
 	return {
+		state: resources,
 		// Called at the start of a job. An update cannot revive a disabled program.
 		program: (original) => original && (programs.get(original.name) ?? original),
 		apply(id, version, code) {
-			const next = (pending.get(id) ?? Promise.resolve()).then(() => apply(id, version, code));
+			const { applyRelease } = handlers();
+			const next = (pending.get(id) ?? Promise.resolve()).then(() => {
+				if (stopped) throw new Error('Update backend closed');
+				return applyRelease(state, id, version, code);
+			});
 			const cleanup = () => { if (pending.get(id) === next) pending.delete(id); };
 			pending.set(id, next);
 			next.then(cleanup, cleanup);

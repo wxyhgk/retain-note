@@ -52,6 +52,18 @@ export class ProjectApps {
 		this.grace = grace;
 	}
 
+	// Access private slots in the generation that owns their class brand.
+	handoff() {
+		return { apps: this.#apps, listeners: this.#listeners };
+	}
+
+	adopt(previous) {
+		if (!previous) return;
+		const state = previous.handoff();
+		this.#apps = state.apps;
+		this.#listeners = state.listeners;
+	}
+
 	/** @returns {AppStatus} */
 	status(id) {
 		const app = this.#apps.get(id);

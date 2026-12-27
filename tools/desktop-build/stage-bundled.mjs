@@ -10,7 +10,7 @@
  *                 Windows/Linux unpacked: resources/)
  */
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readFileSync, readlinkSync, readdirSync, rmSync, statSync, symlinkSync, unlinkSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readlinkSync, readdirSync, rmSync, writeFileSync, statSync, symlinkSync, unlinkSync } from 'node:fs';
 import { isAbsolute, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { aiCodeVersion } from '../../src/retainnote/server/agent-host-file.mjs';
@@ -213,6 +213,8 @@ export async function bundleServer(repo, stage) {
 	const esbuild = await import('esbuild');
 	// The plugin loader resolves these files by path at runtime, so esbuild
 	// cannot discover them by traversing the server or CLI module graph.
+	const { desktopPackages } = await import('../hot-update/backend.mjs');
+	const backend = await desktopPackages(repo);
 	const plugins = {};
 	for (const plugin of readdirSync(join(repo, 'plugins'), { withFileTypes: true })) {
 		if (!plugin.isDirectory()) continue;
@@ -230,7 +232,9 @@ export async function bundleServer(repo, stage) {
 			'bin/retainnote': join(repo, 'bin', 'retainnote.mjs'),
 			'bin/retainnote-mcp': join(repo, 'bin', 'retainnote-mcp.mjs'),
 			...plugins,
+			...backend.entries,
 		},
+		plugins: [backend.plugin],
 		outdir: stage,
 		outExtension: { '.js': '.mjs' },
 		splitting: true,
@@ -239,6 +243,9 @@ export async function bundleServer(repo, stage) {
 		define: { 'import.meta.retainnoteAiVersion': JSON.stringify(aiCodeVersion(stage)) },
 		...nodeBundleOptions(),
 	});
+	for (const { id, setup, source } of backend.packages) {
+		writeFileSync(join(stage, 'server-parts', id + '.mjs'), 'const __backendModuleURL = import.meta.url;\n' + source + '\nexport const setupHash = ' + JSON.stringify(setup) + ';\n');
+	}
 	// These modules read their assets relative to import.meta.url in shared parts.
 	cpSync(join(repo, 'packages', 'ui', 'global.css'), join(stage, 'server-parts', 'global.css'));
 	cpSync(join(repo, 'src', 'retainnote', 'server', 'articles', 'builtin-templates'), join(stage, 'server-parts', 'builtin-templates'), { recursive: true });

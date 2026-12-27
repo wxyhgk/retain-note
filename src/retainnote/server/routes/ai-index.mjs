@@ -17,7 +17,7 @@ import { reachRoutes } from './reach.mjs';
 import { telegramRoutes } from './telegram.mjs';
 import { welcomeRoutes } from './welcome.mjs';
 
-export { AI_PREFIXES } from './ai-prefixes.mjs';
+export { AI_PREFIXES } from '../core/ai-prefixes.mjs';
 
 /**
  * The AI side's routes (routes/index.mjs puts them with the main side's).

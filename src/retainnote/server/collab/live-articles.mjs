@@ -13,10 +13,9 @@ import { WebSocketServer } from 'ws';
 import * as Y from 'yjs';
 
 import { SLUG_PATTERN } from '@blog/markdown/articles/rules.mjs';
-import { writerOf } from '../articles/last-writers.mjs';
+import { upgradeDocument } from './upgrade.live.mjs';
 
-/** Where the pages' WebSocket comes in, on the RetainNote's own port. */
-export const COLLAB_PATH = '/api/retainnote/collab';
+export { COLLAB_PATH } from './upgrade.live.mjs';
 /** A page's document: `article:<slug>`, its body only (its properties stay the file's). */
 export const DOC_PREFIX = 'article:';
 /** The body's fragment, as y-prosemirror names it by default. */
@@ -46,8 +45,9 @@ export class LiveArticles {
 	#outside = new Set();
 	#watcher;
 	/** Following the disk, while a document is open (the watcher runs only while someone listens). */
-	#stopWatching = null;
-	#wss = new WebSocketServer({ noServer: true });
+	#channel;
+	#handlers;
+	#wss;
 	/** Writes of the documents' state under way (drainWrites waits for them). */
 	#pending = new Set();
 
@@ -64,13 +64,21 @@ export class LiveArticles {
 	 * }} options `folder`: where the documents are kept (the notes' .retainnote-cache/collab); `snapshot`: the page's file
 	 * as it is now (articles.snapshot)
 	 */
-	constructor({ folder, snapshot, watcher, debounce = 2000, maxDebounce = 10_000, timeout = 30_000, host = hostname().replace(/\.local$/u, ''), log = (message) => console.warn(message) }) {
+	constructor({ folder, snapshot, watcher, debounce = 2000, maxDebounce = 10_000, timeout = 30_000, host = hostname().replace(/\.local$/u, ''), log = (message) => console.warn(message) }, previous = null) {
 		this.folder = folder;
 		this.snapshot = snapshot;
 		this.host = host;
 		this.log = log;
 		const live = this;
-		this.hocuspocus = new Hocuspocus({
+		const retained = previous?.handoff();
+		this.#channel = retained?.channel ?? { unwatch: null };
+		if (retained) {
+			this.#records = retained.records;
+			this.#outside = retained.outside;
+			this.#pending = retained.pending;
+		}
+		this.#wss = retained?.wss ?? new WebSocketServer({ noServer: true });
+		const handlers = {
 			quiet: true,
 			debounce,
 			maxDebounce,
@@ -154,8 +162,27 @@ export class LiveArticles {
 				live.#records.delete(slugOf(documentName));
 				if (!live.#records.size) live.#unwatch();
 			},
-		});
+		};
+		this.#handlers = handlers;
 		this.#watcher = watcher ?? null;
+		const channel = this.#channel;
+		// Hocuspocus owns the Y documents and active sockets. Dispatch every
+		// subsequent operation through the committed generation's private methods.
+		if (!retained) this.activate();
+		this.hocuspocus = retained?.hocuspocus ?? new Hocuspocus(Object.fromEntries(
+			Object.entries(handlers).map(([key, value]) => [key, typeof value === 'function'
+				? (...args) => channel.handlers[key](...args) : value]),
+		));
+	}
+
+	handoff() {
+		return { channel: this.#channel, records: this.#records, outside: this.#outside, pending: this.#pending,
+			wss: this.#wss, hocuspocus: this.hocuspocus };
+	}
+
+	activate() {
+		this.#channel.handlers = this.#handlers;
+		this.#channel.changed = changes => this.#changedOnDisk(changes);
 	}
 
 	/**
@@ -165,16 +192,8 @@ export class LiveArticles {
 	 * (api.mjs `fromRetainNote`), the Host's too (Vite's host check does not see an upgrade: a page of another name made to
 	 * point at this machine would pass the Origin check alone).
 	 */
-	upgrade(request, socket, head) {
-		const path = (request.url ?? '/').split('?', 1)[0];
-		if (path !== COLLAB_PATH) return false;
-		if (!allowedUpgrade(request)) {
-			socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
-			return true;
-		}
-		const { device } = writerOf(request.headers);
-		this.#wss.handleUpgrade(request, socket, head, (ws) => this.hocuspocus.handleConnection(ws, request, { device, remote: Boolean(request.headers['x-retainnote-remote']) }));
-		return true;
+	upgrade(request, socket, head, handle = upgradeDocument) {
+		return handle(this.#wss, this.hocuspocus, request, socket, head);
 	}
 
 	/**
@@ -234,14 +253,14 @@ export class LiveArticles {
 				if (!this.#records.size) this.#unwatch();
 			});
 			// A document open: the disk followed (a page not open is checked against its file as it is opened).
-			this.#stopWatching ??= this.#watcher?.subscribe((changes) => void this.#changedOnDisk(changes)) ?? null;
+			this.#channel.unwatch ??= this.#watcher?.subscribe((changes) => void this.#channel.changed(changes)) ?? null;
 		}
 		return found;
 	}
 
 	#unwatch() {
-		this.#stopWatching?.();
-		this.#stopWatching = null;
+		this.#channel.unwatch?.();
+		this.#channel.unwatch = null;
 	}
 
 	async #load(slug) {
@@ -474,22 +493,4 @@ async function writeAtomically(path, content) {
 		await rm(aside, { force: true }).catch(() => {});
 		throw error;
 	}
-}
-
-/** The Host this server answers to by default (Vite's: localhost, *.localhost, an address): not a name pointed here. */
-function localHost(host) {
-	const name = String(host ?? '').replace(/:\d+$/u, '').replace(/^\[|\]$/gu, '').toLowerCase();
-	return name === 'localhost' || name.endsWith('.localhost') || /^[\d.]+$/u.test(name) || /^[\da-f:]+$/u.test(name);
-}
-
-/** As api.mjs: from this machine, by the RetainNote's own page (its Origin, the browser's Sec-Fetch-Site), on a local name. */
-export function allowedUpgrade(request) {
-	const address = request.socket?.remoteAddress ?? '';
-	const loopback = address === '::1' || address === '127.0.0.1' || address.startsWith('::ffff:127.');
-	if (!loopback) return false;
-	const { origin, host } = request.headers;
-	if (!localHost(host)) return false;
-	if (origin !== undefined && origin !== `http://${host}` && origin !== `https://${host}`) return false;
-	const site = request.headers['sec-fetch-site'];
-	return site === undefined || site === 'same-origin' || site === 'none';
 }

@@ -1,6 +1,6 @@
 import * as Y from 'yjs';
 import { editBody, mergeBody } from '../../sharing/y-text.ts';
-import { check } from './room.mjs';
+import { check } from './room-error.mjs';
 
 const pack = bytes => Buffer.from(bytes).toString('base64');
 const snapshot = doc => Y.encodeStateAsUpdate(doc);

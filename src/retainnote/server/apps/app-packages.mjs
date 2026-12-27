@@ -45,9 +45,28 @@ export class AppPackages {
 	#server;
 	#listening;
 	#tickets = new Map();
+	#dispatch = { serve: (...args) => this.#serve(...args) };
 
 	constructor(folder) {
 		this.folder = folder;
+	}
+
+	// Access private slots in the generation that owns their class brand.
+	handoff() {
+		return { server: this.#server, listening: this.#listening, tickets: this.#tickets, dispatch: this.#dispatch };
+	}
+
+	adopt(previous) {
+		if (!previous) return;
+		const state = previous.handoff();
+		this.#server = state.server;
+		this.#listening = state.listening;
+		this.#tickets = state.tickets;
+		this.#dispatch = state.dispatch;
+	}
+
+	activate() {
+		this.#dispatch.serve = (...args) => this.#serve(...args);
 	}
 
 	async ids() {
@@ -155,6 +174,35 @@ export class AppPackages {
 		return bytes ? { type: extname(path).toLowerCase(), body: bytes } : null;
 	}
 
+	#serve(http, request, response) {
+		if (request.headers.host !== '127.0.0.1:' + http.address()?.port) {
+			response.writeHead(403).end();
+			return;
+		}
+		const [, ticket, ...parts] = (request.url ?? '').split('?', 1)[0].split('/');
+		const view = this.#tickets.get(ticket);
+		const entry = parts.join('/') || 'app.html';
+		if (request.method !== 'GET' || !view || !safeEntry(entry)) return response.writeHead(404).end();
+		const staticFile = view.files.get(entry);
+		if (!staticFile) return response.writeHead(404).end();
+		const origin = 'http://' + request.headers.host;
+		const source = origin + '/' + ticket + '/';
+		const { type, body } = appAsset(entry, staticFile, ticket);
+		const csp = [
+			'sandbox allow-scripts', "default-src 'none'", "base-uri 'none'", "form-action 'none'",
+			`script-src 'unsafe-inline' ${source}`, `style-src 'unsafe-inline' ${source}`,
+			`img-src data: blob: ${source}`, `font-src data: ${source}`, `connect-src ${source}`,
+		].join('; ');
+		response.writeHead(200, {
+			'Content-Type': type,
+			'Content-Security-Policy': csp,
+			'Access-Control-Allow-Origin': '*',
+			'Cache-Control': 'no-store',
+			'Referrer-Policy': 'no-referrer',
+			'X-Content-Type-Options': 'nosniff',
+		}).end(body);
+	}
+
 	async view(id, entry = '') {
 		const pkg = await this.read(id);
 		if (!pkg) throw refuse(404, t('没有这个小程序'));
@@ -162,34 +210,8 @@ export class AppPackages {
 		if (!safeEntry(selected) || !pkg.files.has(selected)) throw refuse(404, t('没有这个小程序页面'));
 		// The assets server has no routes to the notes, plugins or host APIs.
 		if (!this.#listening) {
-			const http = createServer((request, response) => {
-				if (request.headers.host !== '127.0.0.1:' + http.address()?.port) {
-					response.writeHead(403).end();
-					return;
-				}
-				const [, ticket, ...parts] = (request.url ?? '').split('?', 1)[0].split('/');
-				const view = this.#tickets.get(ticket);
-				const entry = parts.join('/') || 'app.html';
-				if (request.method !== 'GET' || !view || !safeEntry(entry)) return response.writeHead(404).end();
-				const staticFile = view.files.get(entry);
-				if (!staticFile) return response.writeHead(404).end();
-				const origin = 'http://' + request.headers.host;
-				const source = origin + '/' + ticket + '/';
-				const { type, body } = appAsset(entry, staticFile, ticket);
-				const csp = [
-					'sandbox allow-scripts', "default-src 'none'", "base-uri 'none'", "form-action 'none'",
-					`script-src 'unsafe-inline' ${source}`, `style-src 'unsafe-inline' ${source}`,
-					`img-src data: blob: ${source}`, `font-src data: ${source}`, `connect-src ${source}`,
-				].join('; ');
-				response.writeHead(200, {
-					'Content-Type': type,
-					'Content-Security-Policy': csp,
-					'Access-Control-Allow-Origin': '*',
-					'Cache-Control': 'no-store',
-					'Referrer-Policy': 'no-referrer',
-					'X-Content-Type-Options': 'nosniff',
-				}).end(body);
-			});
+			const dispatch = this.#dispatch;
+			const http = createServer((request, response) => dispatch.serve(http, request, response));
 			this.#server = http;
 			this.#listening = new Promise((resolve, reject) => {
 				http.once('error', reject);

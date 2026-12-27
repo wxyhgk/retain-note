@@ -21,14 +21,22 @@ function viewOf(view) {
 export class DevicesHere {
 	/** @type {Map<string, { client: string, device: string | null, view: ReturnType<typeof viewOf>, active: boolean, seen: number }>} */
 	#pages = new Map();
-	#listeners = new Set();
+	#channel;
 	/** Pages that said they went: what they said before it and comes after (another connection) is not taken. */
 	#left = new Set();
 	#now;
-	#timer = null;
 
-	constructor({ now = () => Date.now() } = {}) {
+	constructor({ now = () => Date.now() } = {}, channel, state) {
 		this.#now = now;
+		this.#channel = channel ?? { listeners: new Set(), timer: null, expire: () => this.expire() };
+		if (state) {
+			this.#pages = new Map(state.pages);
+			this.#left = new Set(state.left);
+		}
+	}
+
+	snapshot() {
+		return { pages: [...this.#pages], left: [...this.#left] };
 	}
 
 	/**
@@ -63,17 +71,28 @@ export class DevicesHere {
 
 	/** Calls `listener` with the list each time it changes; returns the function that stops it. */
 	subscribe(listener) {
-		this.#listeners.add(listener);
-		this.#watchGone();
+		const channel = this.#channel;
+		channel.listeners.add(listener);
+		if (!channel.timer) {
+			channel.timer = setInterval(channel.expire, 15_000);
+			channel.timer.unref?.();
+		}
 		return () => {
-			this.#listeners.delete(listener);
-			if (!this.#listeners.size) this.close();
+			channel.listeners.delete(listener);
+			if (!channel.listeners.size) {
+				clearInterval(channel.timer);
+				channel.timer = null;
+			}
 		};
 	}
 
 	close() {
-		clearInterval(this.#timer);
-		this.#timer = null;
+		clearInterval(this.#channel.timer);
+		this.#channel.timer = null;
+	}
+
+	expire() {
+		if (this.#forgetGone()) this.#told();
 	}
 
 	#forgetGone() {
@@ -88,17 +107,8 @@ export class DevicesHere {
 		return gone;
 	}
 
-	/** Those not heard from looked for every while someone listens: their going told too. */
-	#watchGone() {
-		if (this.#timer) return;
-		this.#timer = setInterval(() => {
-			if (this.#forgetGone()) this.#told();
-		}, 15_000);
-		this.#timer.unref?.();
-	}
-
 	#told() {
 		const list = this.list();
-		for (const listener of this.#listeners) listener(list);
+		for (const listener of this.#channel.listeners) listener(list);
 	}
 }

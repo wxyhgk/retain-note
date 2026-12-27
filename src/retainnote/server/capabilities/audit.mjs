@@ -11,6 +11,17 @@ export class CapabilityAudit {
 		this.file = file;
 	}
 
+	// Access private slots in the generation that owns their class brand.
+	handoff() {
+		return { pending: this.#pending };
+	}
+
+	adopt(previous) {
+		if (!previous) return;
+		const state = previous.handoff();
+		this.#pending = state.pending;
+	}
+
 	record(event) {
 		const write = this.#pending.then(async () => {
 			await mkdir(dirname(this.file), { recursive: true, mode: 0o700 });

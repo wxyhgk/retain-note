@@ -475,7 +475,7 @@
 ## 启动、安全模式和磁盘上的改动
 
 ### 桌面版单独更新界面和服务
-- **怎么用** 在构建时指定了发布公钥的 Electron 版中，已签名的本机更新或配置的 HTTPS 更新会在后台检查。页面树、侧栏标签、AI 回答和工具栏、部分设置和编辑器视图可以单独替换。正在操作的表单和忙碌的 AI 会暂缓切换。安全模式跳过当前页面的界面更新。支持的 15 个入口和恢复步骤见[模块更新](../../tools/hot-update/README.md)。
+- **怎么用** 在构建时指定了发布公钥的 Electron 版中，已签名的本机更新或配置的 HTTPS 更新会在后台检查。页面树、侧栏标签、AI 回答和工具栏、部分设置和编辑器视图可以单独替换。正在操作的表单和忙碌的 AI 会暂缓切换。安全模式跳过当前页面的界面更新。22 个后端业务模块都能独立发布并在线切换兼容的处理逻辑，保留在途请求、协同连接和运行中的任务。这些模块也都能在资源兼容时在线交接服务实例，保留当前页、选区、AI 会话和事件订阅。采样器、文件监听和 AI 进程管理器等常驻资源也能在线替换。正在处理的写入或索引完成后自动重试。宿主接口或原生依赖变化时仍需更新桌面包。支持的 37 个入口和恢复步骤见[模块更新](../../tools/hot-update/README.md)。
 - **代码** [界面](../../src/retainnote/updates/views.tsx)、[更新服务](../../src/retainnote/server/updates/runtime.mjs)、[后台模块](../../src/retainnote/server/updates/backend.mjs)。
 - **测试** [生产包](../../tools/hot-update/production.test.mjs)、[视图回退](../../tests/e2e/hot-views.spec.ts)、[Agent 进程](../../src/retainnote/server/agent-process/agent-process.test.mjs)。
 

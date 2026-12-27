@@ -106,7 +106,7 @@ export function createUpdateStore({ dir, publicKey }) {
 
 	// Transactions serialize competing launchers as well as multiple requests.
 	// No open DB handle between operations, and no await inside a transaction.
-	async function transaction(write, run) {
+	async function transaction(write, run, committed) {
 		const { DatabaseSync } = await import('node:sqlite');
 		mkdirSync(folder, { recursive: true, mode: 0o700 });
 		const db = new DatabaseSync(join(folder, 'modules.sqlite'));
@@ -116,6 +116,7 @@ export function createUpdateStore({ dir, publicKey }) {
 			db.exec(write ? 'BEGIN IMMEDIATE' : 'BEGIN');
 			const result = run(db);
 			db.exec('COMMIT');
+			committed?.();
 			return result;
 		} finally {
 			db.close(); // Also rolls back an uncommitted transaction on error.
@@ -129,6 +130,18 @@ export function createUpdateStore({ dir, publicKey }) {
 		const envelope = checked(JSON.parse(row.envelope), key);
 		if (envelope.id !== id || envelope.version !== version) throw new Error('Mismatched module package');
 		return envelope;
+	}
+
+	function activate(db, id, version) {
+		read(db, id, version);
+		const before = current(db, id)?.version ?? 0;
+		if (before === version) return version;
+		if (version !== highest(db, id)) stale();
+		db.prepare('UPDATE modules SET active = 0 WHERE id = ? AND active = 1').run(id);
+		const { changes } = db.prepare('UPDATE modules SET active = 1, parent = ? WHERE id = ? AND version = ? AND parent IS NULL')
+			.run(before, id, version);
+		if (!changes) stale();
+		return version;
 	}
 
 	return {
@@ -174,16 +187,27 @@ export function createUpdateStore({ dir, publicKey }) {
 			db.prepare('SELECT id, version FROM modules WHERE active = 1').all().map(({ id, version }) => [moduleId(id), revision(version)]),
 		)),
 		previous: (id) => transaction(false, (db) => current(db, id)?.parent ?? 0),
-		activate: (id, version) => transaction(true, (db) => {
-			read(db, id, version);
-			const before = current(db, id)?.version ?? 0;
-			if (before === version) return version;
-			if (version !== highest(db, id)) stale();
-			db.prepare('UPDATE modules SET active = 0 WHERE id = ? AND active = 1').run(id);
-			const { changes } = db.prepare('UPDATE modules SET active = 1, parent = ? WHERE id = ? AND version = ? AND parent IS NULL')
-				.run(before, id, version);
-			if (!changes) stale();
-			return version;
+		activate: (id, version) => transaction(true, db => activate(db, id, version)),
+		// Build a candidate against the most recent state while the version is
+		// reserved. No await between snapshot, durable activation and dispatch.
+		async activateBackend(id, version, prepare) {
+			let plan, committed = false;
+			try {
+				await transaction(true, db => {
+					activate(db, id, version);
+					plan = prepare();
+				}, () => {
+					committed = true;
+					plan.commit();
+				});
+			} catch (error) {
+				plan?.abort?.();
+				if (committed) await this.rollback(id);
+				throw error;
+			}
+		},
+		activateBatch: releases => transaction(true, db => {
+			for (const [id, version] of releases) activate(db, id, version);
 		}),
 		rollback: (id) => transaction(true, (db) => {
 			const before = current(db, id);

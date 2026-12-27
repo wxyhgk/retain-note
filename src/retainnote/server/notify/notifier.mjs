@@ -4,6 +4,9 @@ import { dirname } from 'node:path';
 import { readSettings, updateSettings } from '@blog/kernel/settings-file.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { atomicWriteText } from '../files/atomic-write.mjs';
+import { KINDS, quietWindow } from '../core/notice-policy.mjs';
+
+export { KINDS, quietWindow };
 
 /**
  * 主动告诉你: what the RetainNote tells the author of itself, where they are: a calculation over, the AI done or waiting
@@ -46,7 +49,6 @@ import { atomicWriteText } from '../files/atomic-write.mjs';
 
 /** @typedef {{ name: string, ready(): boolean, accepts?(notice: Notice): boolean, send(notice: Notice): Promise<void> }} Channel */
 
-export const KINDS = ['job', 'ai-done', 'ai-waiting', 'automation', 'brief', 'found', 'ai-message'];
 /**
  * Kinds the page says by itself as they happen, to an author at the Mac (a calculation over: plugins/job; the AI done
  * or waiting: the AI panel's dot, its message, the Mac's notification): kept in the inbox as read then, so that one
@@ -57,15 +59,6 @@ const SAID_BY_THE_PAGE = new Set(['job', 'ai-done', 'ai-waiting']);
 const AWAY_AFTER = 10;
 /** Keys of what was sent, the latest kept. */
 const SENT_MAX = 2000;
-
-/** `HH:MM-HH:MM` (it may cross midnight) as minutes of the day; null when it is not one. */
-export function quietWindow(text) {
-	const found = /^\s*(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})\s*$/u.exec(String(text ?? ''));
-	if (!found) return null;
-	const [from, to] = [Number(found[1]) * 60 + Number(found[2]), Number(found[3]) * 60 + Number(found[4])];
-	if (from >= 24 * 60 || to >= 24 * 60 || from === to) return null;
-	return { from, to };
-}
 
 /** Whether `now` is in the window, and when it ends (ms), if it is. */
 export function inQuiet(window, now) {

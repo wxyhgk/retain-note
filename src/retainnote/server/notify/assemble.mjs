@@ -15,7 +15,7 @@ import { TelegramLink } from './telegram-link.mjs';
 import { SessionNotices } from './session-notices.mjs';
 
 /**
- * The notices put together (src/plugins/retainnote-dev.mjs hands them to the AI: ai/assemble.mjs's `notices`, whose
+ * The notices put together (src/retainnote/server/modules/ai.mjs hands them to the AI: ai/assemble.mjs's `notices`, whose
  * shape, `Notices`, is the AI's): 消息 (inbox), what is sent to the author where they are (notifier), what an AI tells
  * them itself; the 助手 and its channels (QQ, Telegram); 每天简报 and 论文推荐.
  *

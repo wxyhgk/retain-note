@@ -106,7 +106,7 @@ const keyOf = (database, column, row) => `${database}\u0000${column}\u0000${row}
 
 /**
  * The cheap model as AI 列 asks it (ai/cheap-model.mjs askCheap, cheapReady, noCheapSaid, given by
- * src/plugins/retainnote-dev.mjs): `ask` answers with its words; `ready` says whether there is one, and why not
+ * src/retainnote/server/modules/databases.mjs): `ask` answers with its words; `ready` says whether there is one, and why not
  * (`not-local`: the browser tests' server); `noneSaid` says there is none, and what to do then.
  * @typedef {{
  *   ask: (settings: Record<string, any>, asked: { system: string, content: string, maxTokens?: number, timeout?: number, localOnly?: boolean, signal?: AbortSignal, fetch?: typeof fetch }) => Promise<any>,
@@ -129,7 +129,13 @@ export class AiColumns {
 	 * }} options `localOnly`: the browser tests' server (a model only at an address of this machine); `cheap`: the cheap
 	 * model (CheapModel above); `fetch`: for tests
 	 */
-	constructor({ databases, articles, settingsFile, localOnly = false, cheap: { ask, ready, noneSaid }, fetch, atOnce = AT_ONCE, wait = AUTO_WAIT }) {
+	constructor({ databases, articles, settingsFile, localOnly = false, cheap: { ask, ready, noneSaid }, fetch, atOnce = AT_ONCE, wait = AUTO_WAIT }, listeners = new Set(), state) {
+		this.#listeners = listeners;
+		if (state) {
+			this.#errors = state.errors;
+			this.#seen = state.seen;
+			this.#remembered = state.remembered;
+		}
 		this.databases = databases;
 		this.articles = articles;
 		this.settingsFile = settingsFile;
@@ -149,7 +155,7 @@ export class AiColumns {
 	#active = 0;
 	/** What went wrong with a cell, till it is asked again: by `keyOf`. */
 	#errors = new Map();
-	#listeners = new Set();
+	#listeners;
 	/** 自动更新: what each row was made of when last seen (rowFacts' `inputs`), by its folder name. */
 	#seen = new Map();
 	/** The databases whose rows are in #seen. */
@@ -162,8 +168,9 @@ export class AiColumns {
 
 	/** `listener` told of each cell's state (`{ database, column, row, state, value?, error? }`); the function that stops it. */
 	subscribe(listener) {
-		this.#listeners.add(listener);
-		return () => this.#listeners.delete(listener);
+		const listeners = this.#listeners;
+		listeners.add(listener);
+		return () => listeners.delete(listener);
 	}
 
 	#tell(job, state, extra = {}) {
@@ -370,22 +377,33 @@ export class AiColumns {
 	 * @param {{ subscribe(listener: (changes: Array<{ slug: string, paths: string[] }>) => void): () => void }} watcher
 	 */
 	watch(watcher) {
-		const stop = watcher.subscribe((changes) => {
-			const written = changes.filter((change) => change.paths.includes('') || change.paths.includes('index.md')).map((change) => change.slug);
-			if (!written.length) return;
-			// One look at a time, in the order told (a row's news not before its database's).
-			this.#looking += 1;
-			this.#looked = this.#looked
-				.then(() => this.changed(written))
-				.catch((error) => console.warn(`[retainnote] AI 列：${error instanceof Error ? error.message : error}`)) // i18n-ignore: developer log
-				.finally(() => {
-					this.#looking -= 1;
-					this.#settle();
-				});
-		});
-		this.#starting = this.#rememberAll().catch((error) => console.warn(`[retainnote] AI 列：${error instanceof Error ? error.message : error}`)); // i18n-ignore: developer log
-		this.#unwatch = stop;
+		this.#unwatch = watcher.subscribe(changes => this.observe(changes));
+		this.initialize();
 		return () => this.close();
+	}
+
+	initialize() {
+		this.#starting = this.#rememberAll().catch((error) => console.warn(`[retainnote] AI 列：${error instanceof Error ? error.message : error}`)); // i18n-ignore: developer log
+		return this.#starting;
+	}
+
+	snapshot() {
+		if (this.#busy() || this.#active) throw Object.assign(new Error('AI columns busy'), { code: 'UPDATE_BUSY' });
+		return { errors: this.#errors, seen: this.#seen, remembered: this.#remembered };
+	}
+
+	observe(changes) {
+		const written = changes.filter((change) => change.paths.includes('') || change.paths.includes('index.md')).map((change) => change.slug);
+		if (!written.length) return;
+		// One look at a time, in the order told (a row's news not before its database's).
+		this.#looking += 1;
+		this.#looked = this.#looked
+			.then(() => this.changed(written))
+			.catch((error) => console.warn(`[retainnote] AI 列：${error instanceof Error ? error.message : error}`)) // i18n-ignore: developer log
+			.finally(() => {
+				this.#looking -= 1;
+				this.#settle();
+			});
 	}
 
 	#starting = Promise.resolve();

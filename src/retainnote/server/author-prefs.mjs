@@ -52,12 +52,11 @@ const conversationId = (id) => typeof id === 'string' && /^[\w.-]{1,200}$/u.test
 const fromOf = (from) => (typeof from === 'string' ? from.slice(0, 100) : '');
 
 export class AuthorPrefs {
-	#listeners = new Set();
-	/** Drafts written one after another. */
-	#writing = Promise.resolve();
+	#channel;
 
 	/** @param {{ settingsFile: string, draftsFile?: string | null, now?: () => number }} options `draftsFile`: none, drafts kept in memory only */
-	constructor({ settingsFile, draftsFile = null, now = Date.now }) {
+	constructor({ settingsFile, draftsFile = null, now = Date.now }, channel = { listeners: new Set(), writing: Promise.resolve() }) {
+		this.#channel = channel;
 		this.settingsFile = settingsFile;
 		this.draftsFile = draftsFile;
 		this.now = now;
@@ -67,12 +66,13 @@ export class AuthorPrefs {
 
 	/** Told of each change: `{ kind: 'pref', key, value, from }` or `{ kind: 'draft', id, text, at, from }`. Returns the function that stops. */
 	subscribe(listener) {
-		this.#listeners.add(listener);
-		return () => this.#listeners.delete(listener);
+		const { listeners } = this.#channel;
+		listeners.add(listener);
+		return () => listeners.delete(listener);
 	}
 
 	#tell(event) {
-		for (const listener of this.#listeners) {
+		for (const listener of this.#channel.listeners) {
 			try {
 				listener(event);
 			} catch {
@@ -133,7 +133,7 @@ export class AuthorPrefs {
 
 	/** Every conversation's draft: `{ [id]: { text, at } }`. */
 	async drafts() {
-		await this.#writing;
+		await this.#channel.writing;
 		return this.#bounded(await this.#readDrafts());
 	}
 
@@ -141,7 +141,7 @@ export class AuthorPrefs {
 	setDraft(id, text, { from } = {}) {
 		if (!conversationId(id)) return Promise.reject(refuse(400, t('对话的 id 无效')));
 		if (typeof text !== 'string' || text.length > DRAFT_WORDS_MAX) return Promise.reject(refuse(400, t('草稿太长或无效')));
-		const done = this.#writing.then(async () => {
+		const done = this.#channel.writing.then(async () => {
 			const drafts = await this.#readDrafts();
 			const before = drafts[id]?.text ?? '';
 			const words = text.trim() ? text : '';
@@ -158,7 +158,7 @@ export class AuthorPrefs {
 			if (before !== words) this.#tell({ kind: 'draft', id, text: words, at, from: fromOf(from) });
 			return { id, text: words, at };
 		});
-		this.#writing = done.catch(() => {});
+		this.#channel.writing = done.catch(() => {});
 		return done;
 	}
 }

@@ -1,19 +1,49 @@
 # 架构与模块边界
 
-RetainNote 是本机 Markdown 工作区。`src/retainnote/serve.mjs` 启动专用 Vite 服务，`page/render.tsx` 在服务端渲染页面，`src/plugins/retainnote-dev.mjs` 组装领域服务和路由。
+RetainNote 是本机 Markdown 工作区。`src/retainnote/serve.mjs` 启动专用 Vite 服务，`page/render.tsx` 在服务端渲染页面，开发版通过 `src/plugins/retainnote-dev.mjs` 接入后端，桌面版由 `production-serve.mjs` 直接接入。两者共用 [模块清单](../../src/retainnote/server/modules/index.mjs) 和 [生命周期管理](../../src/retainnote/server/core/modules.mjs)。
 
 ```mermaid
 flowchart LR
     Desktop["Tauri / Electron / 本机浏览器"] --> UI["RetainNote UI"]
     Device["远程浏览器 / iPad"] --> Proxy["配对 HTTPS 代理"]
-    Proxy --> Main["RetainNote Vite 服务"]
+    Proxy --> Main["主服务 · Vite 或 Node HTTP"]
     UI -->|"HTTP / SSE"| Main
-    Main --> Domain["文章、文件、扩展、后台任务"]
-    Main <-->|"AI 路由转发与 RPC"| Agent["AI 子进程"]
-    Main --> Terminal["Rust 终端服务"]
+    Main --> Modules["模块管理"]
+    Modules --> Domain["笔记、数据库、文件、搜索、扩展、后台任务"]
+    Modules --> Shared["配置、事件、权限、日志"]
+    Modules <-->|"AI 路由转发与 RPC"| Agent["AI 子进程"]
+    Modules --> Terminal["Rust 终端服务"]
     Tools["CLI / MCP stdio"] --> Domain
     Tools -->|"实时控制查询等"| Main
 ```
+
+## 后端依赖
+
+从项目根运行 `npm run backend:deps` 可查看所有模块的直接依赖。加上 `-- plugins` 可反查插件拿到的具体服务及其使用方。两种输出都读取[实际声明](../../src/retainnote/server/modules/index.mjs)。安装时按依赖顺序创建服务，路由在所有服务就绪后统一登记。异步扫描或迁移有各自的就绪信号。
+
+下面的箭头从使用方指向提供方。实线表示安装需要的服务，虚线表示路由登记时注入的服务。图中只画了几条容易误判成循环的关系。
+
+```mermaid
+flowchart LR
+    DB[数据库] -->|articles / history / watcher| Notes[文章]
+    DB -->|cheap| AI[AI]
+    Notes -.->|migrated| DB
+    Search[搜索] -->|driveText| Drive[资料库]
+    Drive -.->|semantic| Search
+    AI -->|capabilities / setApprovalHandler| Caps[能力管理]
+    Caps -.->|agentSettings| AI
+    Plugins[插件] -->|notify| AI
+    Plugins -->|articleTitle| Notes
+    Plugins -->|jobProgram| Updates[更新]
+```
+
+- 文章服务可独立创建。数据库从它读取页面，文章列表请求再等待数据库迁移完成。资料库写入后通过路由通知语义索引刷新。
+- 能力注册表先建立，审批回调默认拒绝。AI 安装时交给它审批处理函数。注册工具的路由稍后才需要 AI 设置。插件只拿到发通知和选择运行程序的函数，无法通过这两个入口操作 AI 进程或更新器。
+- [请求来源检查](../../src/retainnote/server/request-origin.mjs)由 HTTP、协作和分享共用，WebSocket 还要求回环地址和本机主机名。能力校验与通知共用[通知规则](../../src/retainnote/server/core/notice-policy.mjs)。直接跨业务目录复用的实现由[边界测试](../../src/retainnote/server/core/dependencies.test.mjs)逐项核对。检查范围是后端源码内的相对导入，包括以字符串字面量指定的动态导入。
+
+### 后端发布边界
+
+[构建器](../../tools/hot-update/backend.mjs)分别打包业务入口，公共依赖由桌面宿主提供。开发版继续直接加载源码。生产版按[签名清单](../../src/retainnote/updates/backend-catalog.mjs)选择包，[加载器](../../src/retainnote/server/core/packages.mjs)在装配前校验发布内容、服务声明和依赖，装配后提交版本。22 个模块都可在线切换兼容的路由和处理函数。每次请求使用进入时的路由和中间件，宿主保留已有的连接、任务和监听器。安装指纹变化时，[实例交接](../../src/retainnote/server/core/handoff.mjs)为全部 22 个模块保留资源和服务引用，在相关调用空闲时迁移状态并切换实例、私有路由、请求观察和握手回调。资源指纹变化时，先在事务外准备异步依赖，再在事务内交接数据、订阅和独占句柄。校验通过后启用新版，释放旧版独占资源。失败时清理候选资源。各包的边界见[发布指南](../../tools/hot-update/README.md#22-个独立后端包)。
 
 ## 主要所有权
 

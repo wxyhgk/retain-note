@@ -34,7 +34,7 @@ async function assembled(t, programEnv = () => ({})) {
 	await mkdir(blogRoot);
 	const settingsFile = join(root, '.retainnote-settings.json');
 	const warned = [];
-	// The main side's registry, as src/plugins/retainnote-dev.mjs makes it: whether a capability may be used, asked of the AI.
+	// The main side's registry, as src/retainnote/server/modules/capabilities.mjs makes it: whether a capability may be used, asked of the AI.
 	const capabilities = new CapabilityRegistry({ approve: (request) => ai.approveCapability(request) });
 	const ai = assembleAi({
 		projectRoot: root,
