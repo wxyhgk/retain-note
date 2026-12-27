@@ -22,18 +22,19 @@ import { applyLastColor, colorToolbarItem, rememberColor } from './color-marks.t
  */
 type InlineMark = { name: string; tag: string; label: string; shortcut?: string; icon: string; excludes?: string; closed?: boolean; colored?: boolean; button?: false };
 
+/** Solids, drawn as the RetainNote's own icons are (its src/retainnote/icons/blocks.ts). */
 const svg = (body: string) =>
-	`<svg data-stroke xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter">${body}</svg>`;
+	`<svg data-stroke xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">${body}</svg>`;
 
 export const INLINE_MARKS: InlineMark[] = [
-	{ name: 'underline', tag: 'u', label: t('下划线'), shortcut: 'Mod-u', icon: svg('<path d="M6 4v6a6 6 0 0 0 12 0V4"/><path d="M4 20h16"/>') },
+	{ name: 'underline', tag: 'u', label: t('下划线'), shortcut: 'Mod-u', icon: svg('<path d="M4.8 2L4.8 12.32L8.62 16.45L15.38 16.45L19.2 12.32L19.2 2L16.3 2L16.3 11.18L14.12 13.55L9.88 13.55L7.7 11.18L7.7 2zM3.5 19.15L20.5 19.15L20.5 22.05L3.5 22.05z" fill="currentColor" stroke="none" fill-rule="evenodd"/>') },
 	{
 		name: 'highlight',
 		tag: 'mark',
 		colored: true,
 		label: t('高亮'),
 		shortcut: 'Mod-Shift-h',
-		icon: svg('<path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/>'),
+		icon: svg('<path d="M10.25 8.75L17 2L22 7L15.25 13.75zM8.75 10.25L13.75 15.25L11.25 17.75L4 17.75L7.25 14.5zM2 20L22 20L22 22.5L2 22.5z" fill="currentColor" stroke="none" fill-rule="evenodd"/>'),
 	},
 	{
 		name: 'superscript',
@@ -42,7 +43,7 @@ export const INLINE_MARKS: InlineMark[] = [
 		shortcut: 'Mod-Shift-.',
 		excludes: 'superscript subscript',
 		closed: true,
-		icon: svg('<path d="m4 19 8-8"/><path d="m12 19-8-8"/><path d="M20 12h-4c0-1.5.44-2 1.5-2.5S20 8.33 20 7c0-.47-.17-.93-.48-1.29a2.11 2.11 0 0 0-2.62-.44c-.42.24-.74.62-.9 1.07"/>'),
+		icon: svg('<path d="M12.2 8.24L14.26 10.3L9.8 14.75L14.26 19.2L12.2 21.26L7.75 16.8L3.3 21.26L1.24 19.2L5.7 14.75L1.24 10.3L3.3 8.24L7.75 12.7zM16.25 3.75L19.9 3.75L19.9 5.5L16.35 5.5L16.35 11.25L22 11.25L22 9.25L18.35 9.25L18.35 7.5L21.9 7.5L21.9 1.75L16.25 1.75z" fill="currentColor" stroke="none" fill-rule="evenodd"/>'),
 	},
 	{
 		name: 'subscript',
@@ -51,14 +52,14 @@ export const INLINE_MARKS: InlineMark[] = [
 		shortcut: 'Mod-Shift-,',
 		excludes: 'superscript subscript',
 		closed: true,
-		icon: svg('<path d="m4 5 8 8"/><path d="m12 5-8 8"/><path d="M20 19h-4c0-1.5.44-2 1.5-2.5S20 15.33 20 14c0-.47-.17-.93-.48-1.29a2.11 2.11 0 0 0-2.62-.44c-.42.24-.74.62-.9 1.07"/>'),
+		icon: svg('<path d="M12.2 2.74L14.26 4.8L9.8 9.25L14.26 13.7L12.2 15.76L7.75 11.3L3.3 15.76L1.24 13.7L5.7 9.25L1.24 4.8L3.3 2.74L7.75 7.2zM16.25 14.75L19.9 14.75L19.9 16.5L16.35 16.5L16.35 22.25L22 22.25L22 20.25L18.35 20.25L18.35 18.5L21.9 18.5L21.9 12.75L16.25 12.75z" fill="currentColor" stroke="none" fill-rule="evenodd"/>'),
 	},
 	{
 		name: 'keyboard',
 		tag: 'kbd',
 		closed: true,
 		label: t('按键'),
-		icon: svg('<rect width="20" height="16" x="2" y="4"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10"/>'),
+		icon: svg('<path d="M1.25 5L22.75 5L22.75 19L1.25 19zM4.15 7.9L6.65 7.9L6.65 10.4L4.15 10.4zM8.55 7.9L11.05 7.9L11.05 10.4L8.55 10.4zM12.95 7.9L15.45 7.9L15.45 10.4L12.95 10.4zM17.35 7.9L19.85 7.9L19.85 10.4L17.35 10.4zM7 13.28L17 13.28L17 15.53L7 15.53z" fill="currentColor" stroke="none" fill-rule="evenodd"/>'),
 	},
 	// Words in a colour: `<span data-color="red" style="…">` (From Ramet: packages/web/src/editor/color-marks.ts `textColorSchema`).
 	{ name: 'text_color', tag: 'span', colored: true, button: false, label: t('文字颜色'), icon: '' },

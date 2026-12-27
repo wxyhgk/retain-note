@@ -1,5 +1,5 @@
 // The icons drawn in src/retainnote/icons, beside lucide's of the same name: `node --experimental-strip-types
-// tools/icon-sheet.mjs <out.html> [actions|objects|blocks|properties]`. Open it in a browser (light above, dark under it).
+// tools/icon-sheet.mjs <out.html> [actions|objects|blocks|properties|plugins]`. Open it in a browser (light above, dark under it).
 import { writeFileSync } from 'node:fs';
 import { icons as lucide } from 'lucide-react';
 import { createElement } from 'react';
@@ -10,7 +10,7 @@ const [out, only] = process.argv.slice(2);
 if (!out) throw new Error('node --experimental-strip-types tools/icon-sheet.mjs <out.html> [group]');
 const pascal = (name) => name.replace(/(^|-)([a-z0-9])/gu, (_all, _dash, letter) => letter.toUpperCase());
 const cells = [];
-for (const group of only ? [only] : ['actions', 'objects', 'blocks', 'properties']) {
+for (const group of only ? [only] : ['actions', 'objects', 'blocks', 'properties', 'plugins']) {
 	for (const each of Object.values(await import(`../src/retainnote/icons/${group}.ts`))) {
 		if (!each?.shapes) continue;
 		const theirs = lucide[pascal(each.name)];

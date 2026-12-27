@@ -5,7 +5,7 @@ import { Plugin, PluginKey } from '@milkdown/prose/state';
 import { Decoration, DecorationSet, type EditorView } from '@milkdown/prose/view';
 import { $prose } from '@milkdown/utils';
 import { t } from '@blog/i18n/index.mjs';
-import { wrap } from '../icons/blocks.ts';
+import { wrapText } from '../icons/actions.ts';
 import { markup } from '../icons/draw.ts';
 import { changedRange } from '@blog/editor-kit/changed-range.ts';
 import { parseFenceMeta, withFenceFlag } from '@blog/markdown/code-files/highlight.mjs';
@@ -149,7 +149,7 @@ export function codeWrapToggle(): Extension {
 			button.type = 'button';
 			button.className = 'wrap-button';
 			button.title = t('长行自动换行');
-			button.innerHTML = `${markup(wrap, { size: 14 })}<span>${t('换行')}</span>`;
+			button.innerHTML = `${markup(wrapText, { size: 14 })}<span>${t('换行')}</span>`;
 			// The click does not take the caret out of the code, nor the focus from where it is.
 			button.addEventListener('mousedown', (event) => event.preventDefault());
 			button.addEventListener('click', press);

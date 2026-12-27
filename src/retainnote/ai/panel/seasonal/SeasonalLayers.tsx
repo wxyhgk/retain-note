@@ -7,6 +7,7 @@ import {
 	createSnowEngine, drawFrost, frostGrowForLength, setupCanvas,
 	type SeasonalThemeId, type SnowEngine,
 } from './seasonal-engines';
+import { X } from '../../../icons/index.ts';
 import { drawFrostDecorations, drawSnowDecorations } from './seasonal-themes';
 
 /**
@@ -202,9 +203,7 @@ export function SnowLayer({ targetRef, enabled, theme, fraction, textLength, onH
 				onClick={onHide}
 			>
 				<span>{t('藏起雪景')}</span>
-				<svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden="true">
-					<path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-				</svg>
+				<X size={11} aria-hidden />
 			</button>
 		</div>
 	);

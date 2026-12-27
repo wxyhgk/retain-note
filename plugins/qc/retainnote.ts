@@ -8,7 +8,7 @@ import { insertQc, qcBlockPlugins, qcFilesChanged, QC_TYPE, setQcHost } from './
 import qcCss from './qc.css?raw';
 
 const ICON =
-	'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z"/><path d="M9 17v-3M12 17v-6M15 17v-2"/></svg>';
+	'<svg xmlns="http://www.w3.org/2000/svg" class="lucide lucide-file-chart-column" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M4 1.75L12.5 1.75L20 6.08L20 22.25L4 22.25zM6.99 14.5L9.24 14.5L9.24 18.75L6.99 18.75zM10.91 9.5L13.16 9.5L13.16 18.75L10.91 18.75zM14.81 12L17.06 12L17.06 18.75L14.81 18.75z" fill="currentColor" stroke="none" fill-rule="evenodd"/></svg>';
 
 /** The editor's own part: the empty block, the sheet's 设置. */
 const EDITOR_CSS = `

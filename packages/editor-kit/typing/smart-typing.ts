@@ -355,7 +355,7 @@ function tabOutBadge(): HTMLElement {
 	const badge = document.createElement('span');
 	badge.className = 'pm-tab-out-badge';
 	// ⇥ drawn, not a character: an arrow to a bar.
-	badge.innerHTML = '<svg viewBox="0 0 12 10" width="10" height="8"><path d="M1 5h7.5M5.5 2l3 3-3 3M11 1.5v7" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="square" stroke-linejoin="miter"/></svg>';
+	badge.innerHTML = '<svg viewBox="0 0 12 10" width="10" height="8"><path d="M1 5h7.5M5.5 2l3 3-3 3M11 1.5v7" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
 	holder.append(badge);
 	return holder;
 }

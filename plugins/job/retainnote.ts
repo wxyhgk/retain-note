@@ -10,7 +10,7 @@ import { insertJob, jobBlockPlugins, jobFilesChanged, jobProgramsChanged, reveal
 import { watchJobEnds } from './retainnote/job-watch.ts';
 
 const ICON =
-	'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v5L4.5 18a2 2 0 0 0 1.8 3h11.4a2 2 0 0 0 1.8-3L14 8V3"/><path d="M10 15l2-2 2 2"/></svg>';
+	'<svg xmlns="http://www.w3.org/2000/svg" class="lucide lucide-job" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M7 1.75L17 1.75L17 4.25L15.5 4.25L15.5 8.75L21.75 19L20 22.25L4 22.25L2.25 19L8.5 8.75L8.5 4.25L7 4.25zM10.88 19.65L10.88 16.16L9.89 17.15L8.3 15.56L12 11.85L15.7 15.56L14.11 17.15L13.13 16.16L13.13 19.65z" fill="currentColor" stroke="none" fill-rule="evenodd"/></svg>';
 
 /**
  * The RetainNote: ```job blocks in the editor (retainnote/job-block.ts), in the

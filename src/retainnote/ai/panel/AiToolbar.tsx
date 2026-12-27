@@ -135,7 +135,7 @@ function Usage({ used, canCompact, onCompact, ...attrs }: UiAttrs & { used: NonN
 		<button {...attrs} type="button" className={cn('ai-usage-ring', full && 'is-full')} data-tone={full ? 'critical' : share >= FILLING ? 'warn' : 'safe'} title={detail} aria-label={detail} onClick={() => full && canCompact && onCompact()}>
 			<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden>
 				<circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeOpacity="0.2" strokeWidth="2" />
-				<circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray={`${share * ring} ${ring}`} transform="rotate(-90 8 8)" strokeLinecap="round" />
+				<circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray={`${share * ring} ${ring}`} transform="rotate(-90 8 8)" />
 			</svg>
 			<span>{Math.round(share * 100)}%</span>
 		</button>

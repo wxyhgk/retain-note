@@ -293,8 +293,8 @@ class CalloutView implements NodeView {
 		this.arrow = document.createElement('button');
 		this.arrow.type = 'button';
 		this.arrow.className = 'callout-fold';
-		// Lucide's chevron-right, turned down while open (blocks.css).
-		this.arrow.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
+		// A chevron, turned down while open (blocks.css).
+		this.arrow.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path fill="none" stroke-linecap="butt" stroke-linejoin="miter" d="M9 6 15 12 9 18"/></svg>';
 		this.arrow.addEventListener('mousedown', (event) => event.preventDefault());
 		this.arrow.addEventListener('click', () => {
 			const pos = this.getPos();

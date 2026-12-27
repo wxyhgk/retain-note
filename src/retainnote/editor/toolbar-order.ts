@@ -1,5 +1,7 @@
-import { strike, bold, italic, underline, code, inlineEquation, link, highlight, colour, annotate, superscript, subscript, keyboard } from '../icons/blocks.ts';
+import { link, pencilLine } from '../icons/actions.ts';
+import { bold, code, colour, highlight, inlineEquation, italic, strike, subscript, superscript, underline } from '../icons/blocks.ts';
 import { markup, type Drawing } from '../icons/draw.ts';
+import { keyboard } from '../icons/objects.ts';
 
 type Item = { key: string; icon: string };
 type Group = { key: string; label: string; items: Item[] };
@@ -7,7 +9,7 @@ type Group = { key: string; label: string; items: Item[] };
 /** The buttons over selected words, group by group, as Notion's: how the words are set, their colours, the rarer marks. */
 const ORDER: { key: string; items: Record<string, Drawing> }[] = [
 	{ key: 'formatting', items: { bold, italic, underline, strikethrough: strike, code, latex: inlineEquation, link } },
-	{ key: 'colours', items: { highlight, color: colour, annotate } },
+	{ key: 'colours', items: { highlight, color: colour, annotate: pencilLine } },
 	{ key: 'marks', items: { superscript, subscript, keyboard } },
 ];
 
