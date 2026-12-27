@@ -32,6 +32,26 @@ const pageEdits = {
 	type: 'array', minItems: 1, maxItems: MAX_PAGE_EDITS,
 	items: { type: 'object', properties: pageReplacement, required: ['old', 'new'], additionalProperties: false },
 };
+const blockEdits = {
+	type: 'array', minItems: 1, maxItems: MAX_PAGE_EDITS,
+	description: '要做的改动，按顺序；里面的编号都是 read_page 加 blocks: true 读出来的（按改动之前算）', // i18n-ignore: for the AI
+	items: {
+		type: 'object',
+		properties: {
+			op: { type: 'string', enum: ['insert', 'replace', 'replace_text', 'delete'], description: 'insert 插入；replace 整块换掉（可换成多块）；replace_text 改块里几个字；delete 删除' }, // i18n-ignore: for the AI
+			id: text('replace、replace_text、delete 改的那一块的编号'), // i18n-ignore: for the AI
+			markdown: text('insert、replace 的内容（Markdown）。放在列表项旁边或替换列表项时写成「- 内容」'), // i18n-ignore: for the AI
+			old: { type: 'string', minLength: 1, description: 'replace_text：这一块里要改的原文，恰好出现一次' }, // i18n-ignore: for the AI
+			new: text('replace_text：改成的文字，空字符串是去掉'), // i18n-ignore: for the AI
+			before: text('insert：放在这一块前面（编号）'), // i18n-ignore: for the AI
+			after: text('insert：放在这一块后面（编号）'), // i18n-ignore: for the AI
+			section: text('insert：放进这一节，写标题的文字；有重名标题时写标题那一块的编号'), // i18n-ignore: for the AI
+			at: { type: 'string', enum: ['start', 'end'], description: 'insert：section 或整页（不给 section）的开头还是末尾，默认 end' }, // i18n-ignore: for the AI
+		},
+		required: ['op'],
+		additionalProperties: false,
+	},
+};
 export const PAGE_TREE_SORTS = ['sidebar', 'modified', 'references'];
 
 /**
@@ -77,12 +97,13 @@ export const OPERATIONS = [
 	},
 	{
 		name: 'read_page',
-		description: '读一个页面：Markdown（含开头的属性）、属性、属性里的问题、总长度。长页面一次只给一部分（4 万字以内），带 next（下一部分从哪开始）和 nextHeading（后面第一个标题）。outline 只要目录（每个标题和它在第几行）；heading 只读那个标题开始的一节；offset/limit 读其中一段。长页面先看目录再按节读。', // i18n-ignore: for the AI
+		description: '读一个页面：Markdown（含开头的属性）、属性、属性里的问题、总长度。长页面一次只给一部分（4 万字以内），带 next（下一部分从哪开始）和 nextHeading（后面第一个标题）。outline 只要目录（每个标题和它在第几行）；heading 只读那个标题开始的一节；offset/limit 读其中一段。长页面先看目录再按节读。blocks 把正文拆成一块一块（段落、列表项、表格……），每块带编号 id，交给 edit_blocks、set_cell 用；可配 heading 只读一节。', // i18n-ignore: for the AI
 		input: {
 			type: 'object',
 			properties: {
 				slug,
 				outline: { type: 'boolean', description: '只要目录' }, // i18n-ignore: for the AI
+				blocks: { type: 'boolean', description: '按块读，每块带编号；这时 offset 是从第几块开始' }, // i18n-ignore: for the AI
 				heading: text('只读这个标题开始的一节（标题的文字，不含 #）'), // i18n-ignore: for the AI
 				offset: { type: 'number', description: '从第几个字符开始读（上一次给的 next）' }, // i18n-ignore: for the AI
 				limit: { type: 'number', description: '最多读多少字符（不超过 40000）' }, // i18n-ignore: for the AI
@@ -215,6 +236,37 @@ export const OPERATIONS = [
 			],
 		},
 		run: (ops, args) => ops.editPage(args),
+	},
+	{
+		name: 'edit_blocks',
+		description: '按块改一篇页面的正文：插入、整块替换、改块里几个字、删除。一次可以改多处，全做或全不做；其余部分一个字都不变。在某节或整页的开头、末尾插入不用先读编号；改已有的块先用 read_page 加 blocks: true 读出编号。返回每条改动的新编号 ids，接着改用新的；没改的块旧编号继续能用。页面被别人改过、认不准是哪一块时会拒绝，并在 candidates 里给出现在的编号，挑对的重发。会去掉子页面的块时默认拒绝，要写明 child_pages。', // i18n-ignore: for the AI
+		input: {
+			type: 'object',
+			properties: {
+				slug,
+				edits: blockEdits,
+				child_pages: { type: 'string', enum: ['keep', 'trash'], description: '改动会去掉子页面的块时怎么办：keep 只去掉块，页面还在；trash 把那些页面（连同下面的）移到回收站。作者没说要删页面就不要写 trash' }, // i18n-ignore: for the AI
+			},
+			required: ['slug', 'edits'],
+		},
+		run: (ops, args) => ops.editBlocks(args),
+	},
+	{
+		name: 'set_cell',
+		description: '改正文里一个 Markdown 表格的一格，别的格子和对齐都不动。表格用 table（编号）指明，或者用 section（那一节里只有一个表格），整页只有一个表格时都不用给。数据库里的值用 set_row_props 改。', // i18n-ignore: for the AI
+		input: {
+			type: 'object',
+			properties: {
+				slug,
+				table: text('表格的编号（read_page 加 blocks: true）'), // i18n-ignore: for the AI
+				section: text('表格所在的那一节的标题'), // i18n-ignore: for the AI
+				row: text('那一行第一格的文字，或第几行的数字：1 是表头下面的第一行，0 是表头；第一格本身是数字、分不清时写 #2 表示第 2 行'), // i18n-ignore: for the AI
+				column: text('表头的文字，或第几列的数字（从 1 数）；分不清时写 #2'), // i18n-ignore: for the AI
+				value: text('这一格的新内容（Markdown）；竖线不用转义，换行会写成 <br>，空字符串是清空'), // i18n-ignore: for the AI
+			},
+			required: ['slug', 'row', 'column', 'value'],
+		},
+		run: (ops, args) => ops.setCell(args),
 	},
 	{
 		name: 'create_database',

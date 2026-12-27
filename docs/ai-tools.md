@@ -106,7 +106,7 @@ MCP 工具名和命令一一对应（下划线换成连字符）。参数后面�
 |---|---|---|---|
 | `list_pages` | `retainnote list-pages` | `parent`?、`kind`?、`draft`?、`limit`?、`fields`? | 按标题列出页面。用 `limit` 限制条数，用 `fields` 指定字段（CLI 用逗号分隔，MCP 用数组）。 |
 | `page_tree` | `retainnote page-tree` | `sort`?、`references`?、`depth`?、`compact`? | 页面树。默认按侧栏排序，`modified` 和 `references` 可按修改时间或反链页面数排列同级页面。每页带 `modified`（毫秒时间戳）、`childCount` 和有上级时的 `parent`、`parentTitle`。有同名页或数据库无标题时给 `displayTitle`，原来的 `title` 和 `slug` 保留。按反链数排序或指定 `references: true` 时，`referenceCount` 表示链接到此页的不同页面数。`depth: 1` 只看顶层，`compact: true` 省略地址和空的 `children`。 |
-| `read_page` | `retainnote read-page` | `slug` | 读一个页面：完整的 Markdown（含开头的属性）、属性、属性里的问题。 |
+| `read_page` | `retainnote read-page` | `slug`、`outline`?、`heading`?、`blocks`?、`offset`?、`limit`? | 读一个页面：完整的 Markdown（含开头的属性）、属性、属性里的问题。`outline` 只要目录，`heading` 只读一节。`blocks: true` 按块读：每块带编号、类型和 Markdown，列表、引用等再列出里面的块；这时 `offset` 从第几块算起。 |
 | `search_pages` | `retainnote search-pages` | `query`、`limit`? | 找标题或正文里有这些字的页面（空格隔开的几个词都要有），标题里有的在前，每篇带上出现的几行。查的是 RetainNote 存下的各页文字（笔记文件夹的 `.retainnote-cache/text-index.json`），只重读改过的页面。 |
 | `search_passages` | `retainnote search-passages` | `query`、`limit`?、`scope`? | 按词找段落。按 BM25 给段落打分，少见的词、几个词在一起的排在前面。连续 3 到 6 个汉字的短语要求覆盖大部分相邻字对，过滤零碎匹配。每段带页面、标题、行号和开头几行，`scope` 可限定在一页及其子树。 |
 | `semantic_search` | `retainnote semantic-search` | `query`、`limit`?、`kinds`? | 按意思找：默认只查笔记页面和资料库文件。只有明确传 `kinds: ["chat"]` 才查 AI 对话，也可传 `page`、`drive`、`chat` 的组合。每段带来源和正文。要在 RetainNote 的「设置 › AI › 按意思搜」里设好向量模型；索引由开着的 RetainNote 在后台建，这个命令只搜。 |
@@ -115,6 +115,8 @@ MCP 工具名和命令一一对应（下划线换成连字符）。参数后面�
 | `create_page` | `retainnote create-page` | `title` 或 `template`，以及 `parent`?、`body`?、`tags`?、`slug`?、`order`?、`icon`?、`heroImage`?、`props`? | 新建一个草稿页面。可先用 `list_templates` 查模板 ID，再传 `template`；模板提供标题、正文和标签，显式传入的 title/body/tags 覆盖它们。可一次设置同级顺序、图标和封面路径；正文或封面引用父页的 `img/`、`assets/` 文件会复制过来。给了 parent 就放在那个页面下面并按需添加页面链接；数据库父页的新页面成为一行，`props` 是这一行的值。文件夹名自动起，也可以用 slug 指定。 |
 | `update_page` | `retainnote update-page` | `slug`、`body`?、`title`?、`description`?、`tags`?、`icon`?、`props`? | 改一个页面：body 换掉整个正文；title、description、tags、icon 改属性；`props` 改它在数据库里那一行的值（只改给出的列，`null` 去掉）（改了 title，别的文章里文字是旧标题、指向它的链接跟着改成新标题）。改之前的版本存进它的历史版本；RetainNote 里开着这篇时，作者会看到改动并逐处接受或拒绝。返回 `slug`、`address`（页面地址）、`revision`、`modified`（毫秒时间戳）和 `problems`；用同一份内容再调一次不重复写入、返回同样的 `revision`。 |
 | `edit_page` | `retainnote edit-page` | `slug`，以及 `edits` 或 `old`、`new`、`all`? | 局部改正文。`edits` 最多 100 条（CLI 用 JSON 数组），每条填 `old`、`new`，可选 `all`。每条都按同一份原文匹配。找不到、匹配多处（除非指定 `all`）或范围重叠时整批取消。一次保存并保留修改前的历史，返回原文行号、匹配次数、修改前后片段和保存后的 `revision`。 |
+| `edit_blocks` | `retainnote edit-blocks` | `slug`、`edits`、`child_pages`? | 按块改正文，最多 100 处，全做或全不做，其余部分一个字节都不变。写法见[按块改正文](#按块改正文)。 |
+| `set_cell` | `retainnote set-cell` | `slug`、`row`、`column`、`value`、`table`? 或 `section`? | 改 Markdown 表格的一格。行写第一格的文字或数字（1 是表头下第一行，0 是表头），列写表头的文字或数字；分不清时写 `#2`。竖线自动转义，换行写成 `<br>`。整页或那一节只有一个表格时不用给编号。 |
 | `create_database` | `retainnote create-database` | `title`、`parent`?、`columns`?、`show`? | 新建一个数据库：它自己是一页（`type: database`），下面的页面是各行；`columns` 是列（`{"name", "type", "options"}`）。给了 parent 就在那一页末尾放一个显示它的块（`show: false` 不放）。 |
 | `read_database` | `retainnote read-database` | `database`、`view`?、`where`?、`sort`?、`query`?、`offset`?、`limit`? | 读一个数据库：列、视图、各行（slug、标题、`props`）。`view` 按那个视图的筛选和排序；`where` 是条件列表（`{"column", "op", "value"}`，op 用 contains、is、gt、before、any、checked、empty……或 `= != > <`），`sort` 换掉排序，`query` 在标题和值里找字；默认 50 行，带 `next`。给只显示了一个数据库的页面也行。 |
 | `set_row_props` | `retainnote set-row-props` | `rows`、`props`?、`title`? | 改同一个数据库里一行或几行（最多 100）的值：按列的类型检查（数字、勾选 true/false、日期 YYYY-MM-DD、单选一个、多选列表），一个不对就都不改；`null` 清空；单选、多选的新选项加进列里。`title` 只在改一行时给。和表格里改一格一样写（存历史）。 |
@@ -175,3 +177,37 @@ MCP 服务里只给 AI 面板里的 AI（凭对话的令牌，只在那个对话
 ## 加一个新操作
 
 在 `src/retainnote/ops/retainnote-ops.mjs` 里写好操作，再在 `src/retainnote/ops/operations.mjs` 的表里加一项（名字、说明、参数的 JSON schema、怎么调用）。命令行和 MCP 都从这张表读，不用分别改。测试在 `tests/retainnote-ops.test.ts`。
+
+## 按块改正文
+
+`edit_blocks` 的 `edits` 每条写一个 `op`：
+
+| `op` | 写什么 | 做什么 |
+|---|---|---|
+| `insert` | `markdown`，加上 `before`、`after`（编号）或 `section`（标题）、`at`（`start`、`end`，默认 `end`） | 插入。只给 `at` 就是整页的开头或末尾 |
+| `replace` | `id`、`markdown` | 整块换掉，可以换成几块 |
+| `replace_text` | `id`、`old`、`new` | 改这一块里的几个字，`old` 在块里恰好出现一次 |
+| `delete` | `id` | 删除 |
+
+```sh
+retainnote read-page --slug hf-project --blocks true --heading 结果
+retainnote edit-blocks --slug hf-project --edits '[{"op":"insert","section":"结果","markdown":"能垒 12.3 kcal/mol。"}]'
+retainnote set-cell --slug hf-project --section 结果 --row HF --column 能量 --value -76.41
+```
+
+- 编号由 `read_page` 加 `blocks: true` 给出，只用来接着改，不要保存。里面的编号都按改之前算；改过的块在结果的 `ids` 里给新编号，没改的旧编号继续能用。
+- 放在列表项旁边，或者替换列表项时，内容写成 `- 内容`；符号、编号和松紧跟着原来的列表。
+- 页面读过以后被改了、认不准是哪一块时，什么都不改，`candidates` 里给出可能的几块和新编号，挑对的重发。
+- 去掉子页面的块要写明 `child_pages`：`keep` 只去掉块，`trash` 把那些页面移到回收站。
+
+被拒绝时返回 `code`、`hint`（下一步怎么做），有的带 `candidates`：
+
+| `code` | 什么时候 |
+|---|---|
+| `PAGE_NOT_FOUND` | 没有这一页 |
+| `INVALID_ARGUMENTS` | 参数不对 |
+| `BLOCK_CHANGED` | 这一块变了或不在了 |
+| `AMBIGUOUS_TARGET` | 有几处都像，或有重名的标题 |
+| `STRUCTURE_CHANGED` | 会牵动别的块，例如内容里有没合上的代码块，或去掉了正文还在用的脚注 |
+| `CHILD_PAGE_AFFECTED` | 会去掉子页面的块，没写明怎么办 |
+| `PAGE_BUSY` | 别的程序正在写这一页，稍后重试 |

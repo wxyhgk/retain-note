@@ -21,9 +21,16 @@ async function say(page: Page, scope: Locator, text: string): Promise<{ context:
 	const body = JSON.parse((await request).postData() ?? '{}') as { context?: { article?: string; open?: string } };
 	await expect(scope.locator('.ai-message')).toHaveCount(before + 1);
 	await expect(scope.locator('.ai-message').last()).toContainText('收到的是');
-	// Its turn over: all of what it was told said back.
+	// Its turn over.
 	await expect(scope.locator('.ai-send')).not.toHaveAttribute('aria-label', '停下');
-	return { context: body.context ?? {}, told: (await scope.locator('.ai-message').last().textContent()) ?? '' };
+	// And all of it shown: an answer come at once is let out over about a second, a step each 24 ms (paced-text.ts).
+	let told = '';
+	await expect.poll(async () => {
+		const before = told;
+		told = (await scope.locator('.ai-message').last().textContent()) ?? '';
+		return told === before;
+	}, { intervals: [500] }).toBe(true);
+	return { context: body.context ?? {}, told };
 }
 
 test.beforeEach(() => resetFixture());

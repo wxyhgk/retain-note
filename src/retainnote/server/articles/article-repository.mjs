@@ -11,7 +11,9 @@ import { DEFAULT_ARTICLE_VIEWS, readMoleculeViews, writeMoleculeView } from '../
 import { articleBundlePaths, assertArticleSlug, resolveInside, RetainNotePathError } from '../../../articles/bundle-paths.mjs';
 import { ARTICLE_FOLDERS, SLUG_PATTERN } from '@blog/markdown/articles/rules.mjs';
 import { findArticleLinks, relinkArticle, retitleArticleLinks } from '@blog/markdown/articles/article-links.mjs';
-import { hasPageBlock } from '@blog/markdown/articles/page-blocks.mjs';
+import { hasPageLink, pageLinkLine, withBlockAtEnd, withoutPageLink, withPageInstead } from '@blog/document/page-links.ts';
+import { parseRetainNoteDocument } from '@blog/document/parse.ts';
+import { replaceRetainNoteDocumentBody } from '@blog/document/serialize.ts';
 import { articlePath } from '@blog/markdown/articles/article-references.mjs';
 import { relinkDatabases } from '@blog/database/blocks.mjs';
 import { parseBibtex } from '@blog/markdown/references/bibtex.mjs';
@@ -40,28 +42,21 @@ async function readViewsSource(path) {
 	}
 }
 
-/** A line that is only a link to the page `slug`: the page block the editor shows for it. */
-const pageBlockLine = (slug) => new RegExp(`^[ \\t]*\\[(?:\\\\.|[^\\]\\\\\\n])*\\]\\((?:https?://[^)\\s]*)?/(?:blog|wiki)/${slug}/?(?:[?#][^)\\s]*)?\\)[ \\t]*$`, 'u');
-
 /**
  * The page `slug` as a page block at the end of `source`, unless one is there already, or `source` is a database's (the
  * pages under it are its rows, not links in it).
  */
 export function withPageBlock(source, slug, title) {
 	if (articleSummary(source, '').type === 'database') return source;
-	if (hasPageBlock(source, slug) || source.split('\n').some((line) => pageBlockLine(slug).test(line))) return source;
-	return `${source.replace(/\s*$/u, '')}\n\n[${title.replace(/[[\]\\]/gu, '\\$&')}](/blog/${slug}/)\n`;
+	const document = parseRetainNoteDocument(source);
+	if (hasPageLink(document.body.raw, slug)) return source;
+	return replaceRetainNoteDocumentBody(document, withBlockAtEnd(document.body.raw, pageLinkLine(slug, title)));
 }
 
 /** `source` without the page blocks of `slug` (lines that are only a link to it), nor the blank line each leaves. */
 export function withoutPageBlock(source, slug) {
-	const lines = source.split('\n');
-	for (let at = lines.length - 1; at >= 0; at -= 1) {
-		if (!pageBlockLine(slug).test(lines[at])) continue;
-		lines.splice(at, 1);
-		if (lines[at - 1] === '' && (lines[at] === '' || at === lines.length)) lines.splice(at - 1, 1);
-	}
-	return lines.join('\n');
+	const document = parseRetainNoteDocument(source);
+	return replaceRetainNoteDocumentBody(document, withoutPageLink(document.body.raw, slug));
 }
 
 export class ArticleRepository {
@@ -636,13 +631,11 @@ export class ArticleRepository {
 			const renamed = await mergeFiles(own.directory, above.directory);
 			const body = relinkFiles(source.replace(/^(?:\uFEFF)?---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/u, '').trim(), renamed);
 			const section = `## ${title}\n\n${body}`.trim();
+			const document = parseRetainNoteDocument(parentSource);
 			// There already (a merge stopped halfway, asked again): not twice.
-			if (parentSource.includes(section)) return;
+			if (document.body.raw.replace(/\r\n/gu, '\n').includes(section.replace(/\r\n/gu, '\n'))) return;
 			await before?.(parent, parentSource);
-			const linkLine = new RegExp(`^[ \\t]*\\[[^\\]\\n]*\\]\\((?:https?://[^)\\s]*)?/(?:blog|wiki)/${slug}/?\\)[ \\t]*$`, 'mu');
-			const merged = linkLine.test(parentSource)
-				? parentSource.replace(linkLine, () => section)
-				: `${parentSource.replace(/\s*$/u, '')}\n\n${section}\n`;
+			const merged = replaceRetainNoteDocumentBody(document, withPageInstead(document.body.raw, slug, section));
 			await this.#replace(above.markdown, parentSource, merged);
 		});
 		for (const child of await this.#children(slug)) await this.#rewrite(child, (source) => withFields(source, { parent }));

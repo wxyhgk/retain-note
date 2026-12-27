@@ -3,6 +3,7 @@ import type { Fragment, Node as ProseNode, ResolvedPos, Slice } from '@milkdown/
 import { Plugin, PluginKey, Selection, TextSelection, type EditorState, type Transaction } from '@milkdown/prose/state';
 import type { EditorView, NodeView, ViewMutationRecord } from '@milkdown/prose/view';
 import { $nodeSchema, $prose, $remark, $view } from '@milkdown/utils';
+import { groupColumns } from '@blog/document/html-blocks.ts';
 import { t } from '@blog/i18n/index.mjs';
 
 import { registerContainer } from './containers.ts';
@@ -48,91 +49,6 @@ registerContainer({ name: COLUMN_TYPE, holds: 'stack' });
 type MdastNode = { type: string; value?: string; width?: number | null; widths?: number[] | null; children?: MdastNode[] };
 type RemarkPlugin = ReturnType<Parameters<typeof $remark>[1]>;
 type MarkdownState = { containerFlow(node: unknown, info: unknown): string };
-type Tag = { kind: 'columns' | 'end' } | { kind: 'column'; width: number | null };
-
-/** The HTML a block is: an `html` node, or a paragraph holding only one (Milkdown wraps HTML in a paragraph). */
-function htmlOf(node: MdastNode): string | null {
-	if (node.type === 'html') return node.value ?? '';
-	if (node.type === 'paragraph' && node.children?.length === 1 && node.children[0].type === 'html') return node.children[0].value ?? '';
-	return null;
-}
-
-/** The tags of a block that is only `<div class="columns">`, `<div>` (or `<div style="flex: 2">`) and `</div>` lines (several share a block when no blank line parts them); null for any other. */
-export function columnTags(node: MdastNode): Tag[] | null {
-	const html = htmlOf(node);
-	if (html === null) return null;
-	const tags: Tag[] = [];
-	for (const line of html.split('\n')) {
-		const text = line.trim();
-		if (!text) continue;
-		const share = /^<div\s+style=(["'])\s*flex:\s*(\d+(?:\.\d+)?)\s*;?\s*\1\s*>$/iu.exec(text);
-		if (/^<div\s+class=(["'])columns\1\s*>$/iu.test(text)) tags.push({ kind: 'columns' });
-		else if (/^<div\s*>$/iu.test(text)) tags.push({ kind: 'column', width: null });
-		else if (share && Number(share[2]) > 0) tags.push({ kind: 'column', width: Number(share[2]) });
-		else if (/^<\/div\s*>$/iu.test(text)) tags.push({ kind: 'end' });
-		else return null;
-	}
-	return tags.length ? tags : null;
-}
-
-/**
- * The blocks from `<div class="columns">` to its last `</div>`, made one
- * `columns` with a `column` for each `<div>…</div>` in it; inner ones too.
- * What does not close as it opened is left as the HTML it is.
- */
-export function groupColumns(node: MdastNode): void {
-	const children = node.children;
-	if (!children) return;
-	for (let index = 0; index < children.length; index += 1) {
-		const first = columnTags(children[index]);
-		if (first?.[0]!.kind !== 'columns') continue;
-		const grouped = readColumns(children, index);
-		if (!grouped) continue;
-		children.splice(index, grouped.end - index + 1, grouped.node);
-	}
-	children.forEach(groupColumns);
-}
-
-/**
- * The columns opened at `children[start]`, and the index of the block that
- * closes them; null if they do not close as they should. Columns in a column
- * are read the same way.
- */
-function readColumns(children: MdastNode[], start: number): { node: MdastNode; end: number } | null {
-	const columns: MdastNode[] = [];
-	let column: MdastNode[] | null = null;
-	let width: number | null = null;
-	// Before the opening, between columns, or inside one.
-	let place: 'outside' | 'between' | 'inside' = 'outside';
-	for (let index = start; index < children.length; index += 1) {
-		const tags = columnTags(children[index]);
-		if (place === 'inside' && (!tags || tags[0]!.kind === 'columns')) {
-			const inner = tags ? readColumns(children, index) : null;
-			if (tags && !inner) return null;
-			column!.push(inner ? inner.node : children[index]);
-			if (inner) index = inner.end;
-			continue;
-		}
-		if (!tags) return null;
-		for (let at = 0; at < tags.length; at += 1) {
-			const tag = tags[at]!;
-			if (place === 'outside' && tag.kind === 'columns') place = 'between';
-			else if (place === 'between' && tag.kind === 'column') {
-				column = [];
-				width = tag.width;
-				place = 'inside';
-			} else if (place === 'inside' && tag.kind === 'end') {
-				columns.push({ type: COLUMN_TYPE, width, children: column!.length ? column! : [{ type: 'paragraph', children: [] }] });
-				column = null;
-				place = 'between';
-			} else if (place === 'between' && tag.kind === 'end' && at === tags.length - 1 && columns.length >= 2) {
-				const widths = columns.map((each) => each.width ?? 1);
-				return { node: { type: COLUMNS_TYPE, widths: widths.every((share) => share === 1) ? null : widths, children: columns }, end: index };
-			} else return null;
-		}
-	}
-	return null;
-}
 
 export function writeColumns(node: MdastNode, _parent: unknown, state: MarkdownState, info: unknown): string {
 	const widths = node.widths?.length === node.children?.length ? node.widths : null;

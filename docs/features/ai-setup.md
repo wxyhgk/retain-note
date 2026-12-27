@@ -334,6 +334,11 @@ ACP 进程启动阶段计时默认关闭。临时诊断时以 `RETAINNOTE_ACP_ST
 - **代码**：`bin/retainnote`；`bin/retainnote.mjs`；`src/retainnote/ops/operations.mjs`（`OPERATIONS`）；`src/retainnote/ops/retainnote-ops.mjs`；说明在 `docs/ai-tools.md`
 - **测试**：`tests/retainnote-ops.test.ts`
 
+### AI 按块改正文、改表格一格
+- **怎么用**：AI 不用重写整篇，也不用照抄原文去匹配：在某一节末尾加一段、换掉一块、改块里几个字、删一块，或者只改表格的一格，其余部分一个字节都不变。你同时在别处改了页面，也能找对地方；认不准就不改，让 AI 重新挑。会去掉子页面的块时，AI 要写明页面留着还是进回收站。改之前的版本照旧存进历史。
+- **代码**：`packages/document/block-edits.ts`、`block-ids.ts`、`block-tree.ts`；`src/retainnote/ops/retainnote-ops.mjs`（`editBlocks`、`setCell`、`readBlocks`）；写法见 `docs/ai-tools.md`
+- **测试**：`packages/document/test/block-edits.test.ts`、`tests/block-operations.test.ts`
+
 ### Windows 命令输出、搜索和控制树
 
 - Windows 启动器使用 UTF-8，中文和表情在 JSON 中直接显示。只能读 ASCII 的旧管道可设 `RETAINNOTE_CLI_ASCII=1`。PowerShell 默认简短报错，脚本用 `retainnote --json-errors <命令>` 读取结构化错误。直接调用 Node 并重定向时仍默认返回 JSON，`--text-errors` 可以改用文字。
