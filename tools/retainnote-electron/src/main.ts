@@ -1,4 +1,4 @@
-import { app, BaseWindow, clipboard, Menu, Notification, Tray, WebContentsView, ipcMain, screen, shell, session } from 'electron';
+import { app, BaseWindow, clipboard, dialog, Menu, Notification, Tray, WebContentsView, webContents, ipcMain, screen, shell, session } from 'electron';
 
 // The shell's own files live where the Tauri app kept its config (blog.retainnote.app), so window
 // places and zoom carry over from it untouched.
@@ -22,6 +22,7 @@ import { appendFileSync, closeSync, createWriteStream, existsSync, mkdirSync, op
 import { createCdpHttpBridge } from './cdp-http.js';
 import { textMenu } from './text-menu.js';
 import { createTray, revealSteps, type DesktopTray } from './tray.js';
+import { createQuitSave } from './quit-save.js';
 import { listenForUpgrade } from './windows-upgrade.js';
 import { configuredNotes, fastEnvironment as makeFastEnvironment, readLoginPath, resolveNodeExecutable, startupNavigation, waitForReadyLine } from './startup.js';
 import type { Server } from 'node:http';
@@ -311,6 +312,9 @@ function setupTray(): void {
 }
 
 function installIpc(): void {
+	ipcMain.on('desktop:unsaved', (event, unsaved: unknown) => {
+		if (trustedContents.has(event.sender.id)) quitSave.said(event.sender.id, unsaved === true);
+	});
 	ipcMain.on('desktop:tray', (event, words: unknown) => {
 		if (event.sender === retainnoteView?.webContents) tray?.connected(words);
 	});
@@ -429,11 +433,15 @@ function trustedView(owner?: () => BaseWindow | null): WebContentsView {
 			backgroundThrottling: false,
 		},
 	});
-	trustedContents.add(view.webContents.id);
+	const { id } = view.webContents;
+	trustedContents.add(id);
+	view.webContents.on('did-start-navigation', ({ isMainFrame, isSameDocument }) => { if (isMainFrame && !isSameDocument) quitSave.gone(id); });
+	view.webContents.on('render-process-gone', () => quitSave.gone(id));
 	if (owner) viewOwners.set(view.webContents.id, owner);
 	view.webContents.once('destroyed', () => {
-		trustedContents.delete(view.webContents.id);
-		viewOwners.delete(view.webContents.id);
+		trustedContents.delete(id);
+		viewOwners.delete(id);
+		quitSave.gone(id);
 	});
 	const contents = view.webContents;
 	contents.on('context-menu', (_event, asked) => {
@@ -856,8 +864,13 @@ function prepareUpgrade(): Promise<boolean> {
 	if (!view || !win || view.isDestroyed() || childWindows.size || appIsQuitting || view.isLoadingMainFrame()) {
 		return Promise.resolve(false);
 	}
-	const request = randomBytes(16).toString('hex');
 	win.setEnabled(false);
+	return askToSave(view).then((saved) => saved && !childWindows.size);
+}
+
+/** Has a page save what is written on it; false when it could not, or said nothing in time. */
+function askToSave(view: Electron.WebContents): Promise<boolean> {
+	const request = randomBytes(16).toString('hex');
 	return new Promise(resolveSave => {
 		const finish = (ok: boolean) => {
 			clearTimeout(timeout);
@@ -865,13 +878,35 @@ function prepareUpgrade(): Promise<boolean> {
 			resolveSave(ok);
 		};
 		const replied = (event: Electron.IpcMainEvent, id: string, saved: boolean) => {
-			if (event.sender === view && id === request) finish(saved === true && !childWindows.size);
+			if (event.sender === view && id === request) finish(saved === true);
 		};
 		const timeout = setTimeout(() => finish(false), 8000);
 		ipcMain.on('desktop:upgrade-ready', replied);
 		view.send('desktop:prepare-upgrade', request);
 	});
 }
+
+const quitSave = createQuitSave({
+	save: (id) => {
+		const contents = webContents.fromId(id);
+		return contents && !contents.isDestroyed() ? askToSave(contents) : Promise.resolve(false);
+	},
+	quitAnyway: async () => {
+		revealMainWindow();
+		const options: Electron.MessageBoxOptions = {
+			type: 'warning',
+			message: '还有内容没保存，先不退出',
+			detail: '刚写的内容没能保存。回到页面看看保存状态，处理好再退出。仍要退出的话，没保存的内容会丢失。',
+			buttons: ['返回', '仍要退出'],
+			defaultId: 0,
+			cancelId: 0,
+			noLink: true,
+		};
+		const { response } = await (baseWindow && !baseWindow.isDestroyed() ? dialog.showMessageBox(baseWindow, options) : dialog.showMessageBox(options));
+		return response === 1;
+	},
+	quit: () => app.quit(),
+});
 
 function setupMenu(): void {
 	const template: Electron.MenuItemConstructorOptions[] = [
@@ -1049,7 +1084,8 @@ const firstWindow = app.whenReady().then(() => {
 		if (repo) {
 			const dispose = listenForUpgrade(join(repo, '.retainnote-cache'), prepareUpgrade,
 				() => baseWindow?.setEnabled(true), () => app.quit());
-			app.once('before-quit', dispose);
+			// Not at before-quit: a quit put off (quitSave) goes on answering the installer.
+			app.once('will-quit', dispose);
 		}
 	}
 	app.on('activate', revealMainWindow);
@@ -1057,7 +1093,12 @@ const firstWindow = app.whenReady().then(() => {
 // Only the lock owner may start the packaged server. Overlap Node startup with
 // Electron initialization. createMainWindow joins this same in-flight start.
 if (gotSingleInstanceLock && !process.env.RETAINNOTE_REPO && bundledRepo()) void startOrReuse();
-app.on('before-quit', () => {
+app.on('before-quit', (event) => {
+	// First what is not saved: the server that saves it is stopped below.
+	if (!appIsQuitting && quitSave.putOff()) {
+		event.preventDefault();
+		return;
+	}
 	appIsQuitting = true;
 	savePlace();
 	for (const window of childWindows) if (!window.isDestroyed()) window.destroy();

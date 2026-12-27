@@ -97,6 +97,7 @@ import { createDrive } from './wiring/drive';
 import { createLibrary } from './wiring/library';
 import { startPlugins } from './wiring/plugins';
 import { bindPageKeys } from './wiring/keys';
+import { saveForDesktop } from './wiring/desktop-saving';
 import { desktopBridge } from './common/desktop-bridge';
 import { createReading } from './wiring/reading';
 import { createReadingPlace } from './pages/reading-place';
@@ -973,6 +974,7 @@ function showView(view: View, folder?: string): void {
 	}
 }
 
+saveForDesktop([session, peekEditor]);
 bindPageKeys(session, {
 	find: () => quickFind.open(),
 	go: (by) => pages.visited.step(by),

@@ -16,6 +16,11 @@
 - **代码**：`tools/retainnote-electron/src/tray.ts`、`tools/retainnote-electron/src/main.ts`（`setupTray`、`revealMainWindow`）、`src/retainnote/main.ts`（`connectTray`，菜单的字和新建页面）；图标由 `npm run icons` 生成
 - **测试**：`tests/desktop-tray.test.ts`（系统托盘本身要在 Windows 和 macOS 上手动看）
 
+### 退出前先保存（桌面版）
+- **怎么用**：打完字马上退出也不会丢：有没存的内容时先存好再退。存不了就不退，打开窗口提示，可以「返回」处理，也可以「仍要退出」（没保存的会丢）。没有未保存的内容时立刻退出。
+- **代码**：`tools/retainnote-electron/src/quit-save.ts`、`tools/retainnote-electron/src/main.ts`（`quitSave`、`askToSave`）、`src/retainnote/wiring/desktop-saving.ts`
+- **测试**：`tests/desktop-quit-save.test.ts`
+
 ## 页面和页面树
 
 ### 新建页面
