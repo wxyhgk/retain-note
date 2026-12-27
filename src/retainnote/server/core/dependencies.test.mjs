@@ -100,11 +100,11 @@ test('server imports stay acyclic across files and domains, without reaching bac
 test('business domains import only their documented cross-domain dependencies', () => {
 	const allowed = {
 		'agent-process': ['capabilities/remote-package'],
-		ai: ['articles/to-review', 'capabilities/files', 'capabilities/remote-package', 'capabilities/settings',
+		ai: ['articles/page-lock', 'articles/to-review', 'capabilities/files', 'capabilities/remote-package', 'capabilities/settings',
 			'files/atomic-write', 'files/file-repository', 'mods/mods-capability', 'system/shell-audit', 'web/web-clip'],
 		apps: ['capabilities/csv-rules', 'files/atomic-write'],
 		articles: ['drive/drive-text', 'files/atomic-write', 'files/file-manager', 'files/file-repository',
-			'files/history-stamp', 'files/safe-fs', 'files/write-origin', 'system/headless-browser'],
+			'files/history-stamp', 'files/program-lock', 'files/safe-fs', 'files/write-origin', 'system/headless-browser'],
 		capabilities: ['files/atomic-write', 'files/file-repository', 'web/web-fetch', 'web/web-render'],
 		collab: ['articles/last-writers'],
 		drive: ['files/file-manager', 'files/file-repository', 'files/safe-fs'],

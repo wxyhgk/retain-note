@@ -48,6 +48,7 @@ const SHARED_FOR_AI = new Map([
 	[`${server}/appearance-settings.mjs`, 'a settings file’s class'],
 	[`${server}/plugin-settings.mjs`, 'a settings file’s class'],
 	[`${server}/semantic/embedding-settings.mjs`, 'a settings file’s class'],
+	[`${server}/articles/page-lock.mjs`, 'a page’s lock, a file both processes take'],
 	[`${server}/articles/to-review.mjs`, 'filesByPage, a function of a turn’s changes; ToReview itself is in MainSide'],
 	[`${server}/mods/mods-capability.mjs`, 'modsApprovalTitle and modsLeave: how a mod change is asked of the author'],
 	[`${server}/system/shell-audit.mjs`, 'appends what the AIs’ commands did to a file of its own'],

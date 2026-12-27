@@ -1,4 +1,4 @@
-import { setFrontmatterDatabase, setFrontmatterField, setFrontmatterProps } from '@blog/document/frontmatter.ts';
+import { setFrontmatterDatabase, setFrontmatterField, setFrontmatterProps, setFrontmatterTitle } from '@blog/document/frontmatter.ts';
 import { coerceValue, COLUMN_TYPES, readConfig, writeConfig } from '@blog/database/config.ts';
 import { articleSummary, parseArticleSource } from '../../../articles/schemas.mjs';
 import { databaseBlocks, definitionText, mapDatabaseBlocks, referenceText, settingsProblem, sourceOf, withDefinitionText } from '@blog/database/blocks.mjs';
@@ -182,8 +182,7 @@ export class Databases {
 
 	/** A page's title set (a row's, a database's): its own (the links to it follow, as when it is retitled in the RetainNote). */
 	async setTitle(slug, title) {
-		const escaped = String(title ?? '').trim().replaceAll("'", "''");
-		await this.#rewrite(slug, (source) => source.replace(/^(---\r?\n[\s\S]*?^)title:.*$/mu, (_whole, before) => `${before}title: '${escaped}'`));
+		await this.#rewrite(slug, (source) => setFrontmatterTitle(source, String(title ?? '')));
 		return { title: String(title ?? '').trim() };
 	}
 

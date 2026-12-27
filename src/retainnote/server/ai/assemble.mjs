@@ -12,6 +12,7 @@ import { TurnCheckpoints } from '@blog/agents/turn-checkpoints.mjs';
 import { listPlugins } from '@blog/kernel/node.mjs';
 import { articleBundlePaths, chatsRootOf, preferencesFileOf } from '../../../articles/bundle-paths.mjs';
 import { articleSummary } from '../../../articles/schemas.mjs';
+import { SLUG_PATTERN } from '@blog/markdown/articles/rules.mjs';
 import { FileRepository } from '../files/file-repository.mjs';
 import { AnswerRendering } from './answer-rendering.mjs';
 import { checkNoteWrite } from './note-write-check.mjs';
@@ -46,6 +47,7 @@ import { ModelMetadata, modelMetadataFile } from './model-metadata.mjs';
 import { DeepSeekAccount } from './deepseek-account.mjs';
 import { OpenCodeProgram, openCodeFolder } from './opencode-program.mjs';
 import { retainnoteChatPage, retainnoteTell } from './retainnote-agents.mjs';
+import { withPageLocks } from '../articles/page-lock.mjs';
 import { filesByPage } from '../articles/to-review.mjs';
 import { acpCatalogProfile, DEEPSEEK, OPENCODE, profileOf } from './agent-settings.mjs';
 import { ACCOUNT_PROVIDER } from './deepseek-account.mjs';
@@ -129,7 +131,13 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 	// A conversation settled (its last turn over a while ago): its title, folder and 要点 tidied then.
 	const settled = new ChatSettled();
 	// The notes before and after each of their turns (what a turn changed, put back), in the RetainNote's cache (out of git).
-	const checkpoints = new TurnCheckpoints(blogRoot, codeCache(projectRoot, 'turn-checkpoints'));
+	const checkpoints = new TurnCheckpoints(blogRoot, codeCache(projectRoot, 'turn-checkpoints'), {}, {
+		// Put back as any other change to a page: not while something writes it.
+		exclusive: (path, task) => {
+			const [slug, inside] = path.split('/', 2);
+			return inside && SLUG_PATTERN.test(slug) ? withPageLocks(blogRoot, slug, task) : task();
+		},
+	});
 	// A conversation's own working folder (a 子 AI's: its parent's) kept the same way, within limits (workspace-checkpoints.mjs).
 	const ownFolders = workspaceCheckpoints(blogRoot);
 	// The notes kept once, soon after it starts: the first turn then waits for what changed since, not for all of them.
