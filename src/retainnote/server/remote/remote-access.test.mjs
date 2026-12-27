@@ -410,19 +410,31 @@ test('the addresses another device may come by: the Wi-Fi’s and Tailscale’s,
 		en0: [{ address: '192.168.1.5', family: 'IPv4', internal: false }, { address: 'fe80::1', family: 'IPv6', internal: false }],
 		utun4: [{ address: '100.101.102.103', family: 'IPv4', internal: false }],
 		utun2: [{ address: '10.8.0.2', family: 'IPv4', internal: false }],
-	});
+	}, 'darwin');
 	assert.deepEqual(found, [{ kind: 'lan', host: '192.168.1.5' }, { kind: 'tailscale', host: '100.101.102.103' }]);
 });
 
 test('on Linux: the wire’s and the Wi-Fi’s by any of their names, not a container’s nor a VPN’s', () => {
 	const at = (address) => [{ address, family: 'IPv4', internal: false }];
 	const lan = ['eth0', 'ens5', 'ens5f0np0', 'enp3s0', 'enp0s31f6', 'enP4p65s0', 'eno1', 'end0', 'enx001122aabbcc', 'wlan0', 'wlp2s0', 'wlo1', 'wlx001122aabbcc'];
-	for (const name of lan) assert.deepEqual(reachableAddresses({ [name]: at('192.168.1.5') }), [{ kind: 'lan', host: '192.168.1.5' }], name);
-	for (const name of ['docker0', 'br-0123456789ab', 'veth1a2b3c4', 'virbr0', 'tun0', 'utun4', 'wg0', 'tailscale0']) assert.deepEqual(reachableAddresses({ [name]: at('172.17.0.1') }), [], name);
+	for (const name of lan) assert.deepEqual(reachableAddresses({ [name]: at('192.168.1.5') }, 'linux'), [{ kind: 'lan', host: '192.168.1.5' }], name);
+	for (const name of ['docker0', 'br-0123456789ab', 'veth1a2b3c4', 'virbr0', 'tun0', 'utun4', 'wg0', 'tailscale0']) assert.deepEqual(reachableAddresses({ [name]: at('172.17.0.1') }, 'linux'), [], name);
 	assert.deepEqual(reachableAddresses({
 		lo: [{ address: '127.0.0.1', family: 'IPv4', internal: true }],
 		ens5: at('10.0.0.7'),
 		docker0: at('172.17.0.1'),
 		tailscale0: at('100.101.102.103'),
-	}), [{ kind: 'lan', host: '10.0.0.7' }, { kind: 'tailscale', host: '100.101.102.103' }]);
+	}, 'linux'), [{ kind: 'lan', host: '10.0.0.7' }, { kind: 'tailscale', host: '100.101.102.103' }]);
+});
+
+test('on Windows: the wire’s and the Wi-Fi’s whatever they are named, not a virtual machine’s, a container’s nor a VPN’s', () => {
+	const found = (name, mac, address = '192.168.1.5') => reachableAddresses({ [name]: [{ address, mac, family: 'IPv4', internal: false }] }, 'win32').map((entry) => entry.kind);
+	const card = '3c:52:82:11:22:33';
+	for (const name of ['Ethernet', 'Ethernet 2', '以太网', '以太网 2', 'Wi-Fi', 'WLAN', '本地连接', 'Conexión de red', '书房的网线']) assert.deepEqual(found(name, card), ['lan'], name);
+	// Hyper-V's switch on the real card: the machine's own address is there; and a Windows in a virtual machine.
+	assert.deepEqual(found('vEthernet (External)', card), ['lan']);
+	assert.deepEqual(found('Ethernet', '00:15:5d:01:02:03'), ['lan']);
+	for (const [name, mac] of [['vEthernet (WSL (Hyper-V firewall))', '00:15:5d:01:02:03'], ['vEthernet (Default Switch)', '00:15:5d:04:05:06'], ['VMware Network Adapter VMnet8', '00:50:56:c0:00:08'], ['VirtualBox Host-Only Network', '0a:00:27:00:00:0b'], ['以太网 3', '0a:00:27:00:00:0c'], ['OpenVPN TAP-Windows6', '00:ff:12:34:56:78'], ['wg-home', '00:00:00:00:00:00']]) assert.deepEqual(found(name, mac), [], name);
+	assert.deepEqual(found('以太网', card, '169.254.10.20'), []);
+	assert.deepEqual(found('Tailscale', '00:00:00:00:00:00', '100.101.102.103'), ['tailscale']);
 });
