@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
 import { ChatStore, plainPage } from '../chat-store.mjs';
+import { validateSerializedConversationRecord } from '../conversation-validation.ts';
+import { summaryOf } from '../session-record.mjs';
 import { saidWhole } from '../telling.mjs';
 
 const record = (store, title = '') => ({ id: store.newId(new Date('2026-11-20T10:00:00')), title, created: '2026-11-20T10:00:00.000Z' });
@@ -106,6 +108,85 @@ test('a save validates the serialized record before replacing it, during autosav
 	assert.deepEqual(await store.read(saved.id), saved);
 	await store.save({ ...saved, title: '已重试' }, { sync: true });
 	assert.equal((await store.read(saved.id)).title, '已重试');
+});
+
+/** A store that counts the conversations it reads whole. */
+class CountingStore extends ChatStore {
+	reads = [];
+	read(id) {
+		this.reads.push(id);
+		return super.read(id);
+	}
+}
+
+const full = (id, more = {}) => ({ id, agent: { id: 'pi', name: 'pi' }, cwd: '/work', acpSessionId: null, slug: null, title: id, created: '2026-11-20T10:00:00.000Z', updated: '2026-11-20T10:00:00.000Z', service: null, configOptions: [], items: turn, pageThrough: null, ...more });
+
+test('the heads of the conversations: as their records say, read again only once their files are others', async (t) => {
+	const root = await mkdtemp(join(tmpdir(), 'chat-store-'));
+	t.after(() => rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
+	const [a, b, c] = ['chat-20261101-120000', 'chat-20261101-120001', 'chat-20261101-120002'];
+	const writer = new ChatStore(root);
+	assert.deepEqual(await new ChatStore(join(root, 'none')).heads(), []);
+	await writer.save(full(a, { updated: '2026-11-20T10:00:01.000Z', acpSessionId: 'acp' }));
+	await writer.save(full(b, { updated: '2026-11-20T10:00:02.000Z', goal: { objective: '目标', status: 'active', updated: '' } }));
+	await writer.save(full(c, { items: [] }));
+
+	const store = new CountingStore(root);
+	const heads = await store.heads();
+	assert.deepEqual(heads.map((head) => head.id), [b, a, c]);
+	assert.deepEqual(heads.map((head) => head.summary), (await writer.list()).map((record) => JSON.parse(JSON.stringify(summaryOf(record)))));
+	assert.deepEqual(heads.map((head) => head.content), [true, true, false]);
+	assert.equal(heads[1].acpSessionId, 'acp');
+	assert.equal('items' in heads[0], false);
+	assert.deepEqual(store.reads.splice(0).sort(), [a, b, c]);
+	await store.heads();
+	assert.deepEqual(store.reads, []);
+
+	// Saved here: known without reading it back, as it was when it was saved.
+	const saved = full(a, { title: '改过', items: [...turn] });
+	const saving = store.save(saved);
+	saved.title = '还在说';
+	await saving;
+	assert.equal((await store.heads()).find((head) => head.id === a).summary.title, (await writer.read(a)).title);
+	assert.deepEqual(store.reads, []);
+
+	// Written by another, put in place of the file: read again, that one only.
+	const file = join(root, b, 'ai', 'conversation.json');
+	await writeFile(`${file}.new`, JSON.stringify(full(b, { title: '别处改的' })));
+	await rename(`${file}.new`, file);
+	assert.equal((await store.heads()).find((head) => head.id === b).summary.title, '别处改的');
+	assert.deepEqual(store.reads.splice(0), [b]);
+
+	// Saved as the server stops: read again.
+	await store.save(full(c, { title: '停之前' }), { sync: true });
+	assert.equal((await store.heads()).find((head) => head.id === c).summary.title, '停之前');
+
+	// Broken, then mended; removed.
+	await writeFile(file, '{');
+	assert.deepEqual((await store.heads()).map((head) => head.id).sort(), [a, c]);
+	await writeFile(file, JSON.stringify(full(b)));
+	assert.equal((await store.heads()).length, 3);
+	await store.remove(b);
+	assert.deepEqual((await store.heads()).map((head) => head.id).sort(), [a, c]);
+});
+
+test('a record is checked as its file will have it, its text parsed again only when it must be', (t) => {
+	const parse = t.mock.method(JSON, 'parse');
+	const check = (record) => {
+		const json = JSON.stringify(record);
+		const before = parse.mock.callCount();
+		validateSerializedConversationRecord(record, json);
+		return parse.mock.callCount() - before;
+	};
+	const tool = { kind: 'tool', id: 't', title: '', toolKind: '', status: 'completed', content: [], locations: [], rawInput: { a: undefined, b: [1, null] }, output: '', exitCode: 0 };
+	assert.equal(check(full('x', { named: undefined, items: [...turn, tool] })), 0);
+	// NaN is written null, which an exit code may be; a date as text.
+	assert.equal(check(full('x', { items: [{ ...tool, exitCode: Number.NaN }] })), 1);
+	assert.equal(check(full('x', { items: [{ ...tool, rawInput: { at: new Date(0) } }] })), 1);
+	assert.throws(() => check(full('x', { created: new Date(0), items: [{ kind: 'message', id: 'm', text: 42 }] })));
+	assert.throws(() => check(full('x', { cwd: undefined })));
+	// A tool with no input: its file, which leaves that out, could not be read back.
+	assert.throws(() => check(full('x', { items: [{ ...tool, rawInput: undefined }] })));
 });
 
 test('what the author said, whole: what they quoted before their words, what they pasted after, each fenced long enough', () => {

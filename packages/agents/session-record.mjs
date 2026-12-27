@@ -12,6 +12,11 @@ import { titleFrom, trimmedDiff } from './item-text.mjs';
  */
 export const spokenTo = (session) => session.items.some((item) => item.kind === 'user');
 
+/** Whether there is anything in a conversation to list it for: something said, or a goal.
+ * @param {{ items: import('@blog/agent-protocol/conversation.ts').ConversationItem[], goal?: unknown }} session
+ */
+export const hasContent = (session) => Boolean(session.goal) || spokenTo(session);
+
 /** What has been said in a conversation, in short: its items (the last one's length grows as it is written) and asides.
  * @param {{ items: import('@blog/agent-protocol/conversation.ts').ConversationItem[], asides?: import('@blog/agent-protocol/conversation.ts').AsideRecord[] }} session
  */

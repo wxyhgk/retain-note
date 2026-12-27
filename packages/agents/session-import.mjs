@@ -290,7 +290,7 @@ export class SessionImport {
 		const db = this.db();
 		try {
 			const { sessions, truncated } = await scanSessions({ roots: this.roots, fs: this.fs, db });
-			const records = await this.store.list();
+			const records = await this.store.heads();
 			const imported = importedOf(records);
 			const own = new Set(records.filter((record) => record.acpSessionId).map((record) => record.acpSessionId));
 			this.found = new Map(sessions.map((session) => [`${session.source}:${session.externalId}`, session]));
@@ -327,7 +327,7 @@ export class SessionImport {
 		const db = this.db();
 		try {
 			const importers = createSessionImporters(this.fs, this.roots, db);
-			const imported = importedOf(await this.store.list());
+			const imported = importedOf(await this.store.heads());
 			const done = [];
 			const failed = [];
 			for (const key of keys) {
@@ -352,8 +352,10 @@ export class SessionImport {
 		const number = numberOf(summary.source, summary.externalId);
 		const before = imported.get(number);
 		if (before) {
-			const completed = await this.store.rewrite(before, before.items, { onlyIfMissing: true });
-			return { id: before.id, title: before.title, imported: completed };
+			// Known by its head till now: what was said in it is read for the page.
+			const kept = await this.store.read(before.id);
+			const completed = await this.store.rewrite(kept, kept.items, { onlyIfMissing: true });
+			return { id: kept.id, title: kept.title, imported: completed };
 		}
 		const importer = importers.filter((each) => each.source === summary.source).find((each) => each.owns?.(summary) ?? true);
 		let converted;
