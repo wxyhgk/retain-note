@@ -4,6 +4,10 @@ import { terminalRoutes } from '../routes/terminal.mjs';
 
 export const terminalModule = {
 	name: 'terminal',
+	handoff: {
+		version: 1,
+		methods: { terminals: ['open', 'close'] },
+	},
 	requires: ['projectRoot'],
 	provides: ['terminals'],
 	install: installTerminal,
@@ -13,7 +17,8 @@ export const terminalModule = {
 };
 
 function installTerminal({ projectRoot }, life) {
-	const terminals = new TerminalHost(resolve(projectRoot, 'tools', 'retainnote-terminal'));
-	life.onClose(() => terminals.close());
+	const session = life.resource('session', () => ({ child: null, ready: null, acks: new Map() }),
+		shared => shared.child?.stdin.end());
+	const terminals = new TerminalHost(resolve(projectRoot, 'tools', 'retainnote-terminal'), { session });
 	return { terminals };
 }

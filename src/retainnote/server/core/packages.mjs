@@ -7,6 +7,7 @@ import { loadModules } from './modules.mjs';
 function contract(mod) {
 	return JSON.stringify([
 		mod.name, mod.requires, mod.provides, typeof mod.install,
+		mod.handoff && [mod.handoff.methods, mod.handoff.fields, mod.handoff.resources],
 		Object.keys(mod.live ?? {}).sort().map(key => [key, typeof mod.live[key]]),
 		(mod.routes ?? []).map(route => [route.requires, typeof route.register]),
 	]);
@@ -72,7 +73,7 @@ export async function installPackages(modules, context, store) {
 	}
 
 	async function discard(id, error) {
-		context.warn(id + ' v' + (pending[id] || active[id]) + ' failed: ' + error.message);
+		context.warn(id + ' v' + (pending[id] || active[id]) + ' failed: ' + (error?.message ?? String(error)));
 		if (pending[id]) {
 			await store.reject(id, pending[id]);
 			candidates.delete(id);
@@ -101,8 +102,8 @@ export async function installPackages(modules, context, store) {
 		throw error;
 	}
 
-	// In-flight requests retain their router. Never run an installer twice on
-	// a live workspace. A different installer remains pending until next boot.
+	// In-flight requests retain their router. Only a module declaring resource
+	// ownership and migration can replace an installer on a live workspace.
 	const deferred = new Map();
 	async function update(id, version) {
 		if (deferred.get(id) === version) return;
@@ -110,23 +111,18 @@ export async function installPackages(modules, context, store) {
 			const code = await store.source(id, version);
 			const original = originals.get(id);
 			const { setup } = unpack(original, code);
-			if (!setup || setup !== selected.get(id).setupHash) {
+			const migrate = setup !== selected.get(id).setupHash;
+			if (!setup || (migrate && !original.handoff)) {
 				deferred.set(id, version);
 				return;
 			}
 			const next = await readPackage(context.projectRoot, original, code);
-			const commit = backend.prepareReplacement(next);
-			await store.activate(id, version);
-			try {
-				commit();
-			} catch (error) {
-				await store.rollback(id);
-				throw error;
-			}
+			await store.activateBackend(id, version, () => backend.prepareReplacement(next, migrate));
 			selected.set(id, next);
 			deferred.delete(id);
 		} catch (error) {
-			context.warn(id + ' v' + version + ' failed: ' + error.message);
+			if (error?.code === 'UPDATE_BUSY') return;
+			context.warn(id + ' v' + version + ' failed: ' + (error?.message ?? String(error)));
 			await store.reject(id, version);
 		}
 	}

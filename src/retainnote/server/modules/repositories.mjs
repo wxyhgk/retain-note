@@ -4,6 +4,10 @@ import { repoRoutes } from '../routes/repos.mjs';
 
 export const repositoriesModule = {
 	name: 'repositories',
+	handoff: {
+		version: 1,
+		methods: { repositories: ['list', 'discover', 'add', 'remove', 'create', 'tree', 'file', 'raw'] },
+	},
 	requires: ['blogRoot', 'settingsFile', 'testBlogRoot'],
 	provides: ['repositories'],
 	install: installRepositories,

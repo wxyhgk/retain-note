@@ -147,16 +147,16 @@ export class DriveText {
 	 *   `textFolder`: where the words are kept (`.retainnote-text/` in the folder read); `include`: which files and folders
 	 *   are read (a folder left out, nothing in it).
 	 */
-	constructor(drive, { pdftotext = findPdftotext(), staleAfter = 30_000, textFolder = (root) => join(root, TEXT_FOLDER), include = () => true } = {}) {
+	constructor(drive, { pdftotext = findPdftotext(), staleAfter = 30_000, textFolder = (root) => join(root, TEXT_FOLDER), include = () => true, index } = {}) {
 		this.drive = drive;
 		this.textFolder = textFolder;
 		this.include = include;
 		this.pdftotext = pdftotext;
 		this.staleAfter = staleAfter;
-		this.refreshing = null;
-		this.finished = new Map();
+		this.index = index ?? { refreshing: null, finished: new Map(), cache: new Map() };
+		this.finished = this.index.finished;
 		/** Each file's words, read once: path → { stamp, text }. */
-		this.cache = new Map();
+		this.cache = this.index.cache;
 	}
 
 	async #manifest(root) {
@@ -197,10 +197,10 @@ export class DriveText {
 
 	/** Reads again what changed since the last time, and forgets what is gone. */
 	refresh() {
-		this.refreshing ??= this.#refresh().finally(() => {
-			this.refreshing = null;
+		this.index.refreshing ??= this.#refresh().finally(() => {
+			this.index.refreshing = null;
 		});
-		return this.refreshing;
+		return this.index.refreshing;
 	}
 
 	async #refresh() {
@@ -246,9 +246,9 @@ export class DriveText {
 	/** Starts a refresh when the last one is old, and waits for it up to `wait` ms; whether one is still running. */
 	async #fresh(root, wait) {
 		const stale = Date.now() - (this.finished.get(root) ?? 0) > this.staleAfter || !existsSync(join(this.textFolder(root), MANIFEST));
-		if (!this.refreshing && stale) void this.refresh().catch(() => {});
-		if (this.refreshing) await Promise.race([this.refreshing.catch(() => {}), new Promise((resolve) => setTimeout(resolve, wait))]);
-		return Boolean(this.refreshing);
+		if (!this.index.refreshing && stale) void this.refresh().catch(() => {});
+		if (this.index.refreshing) await Promise.race([this.index.refreshing.catch(() => {}), new Promise((resolve) => setTimeout(resolve, wait))]);
+		return Boolean(this.index.refreshing);
 	}
 
 	async #text(root, path, stamp) {

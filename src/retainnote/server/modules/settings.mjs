@@ -12,6 +12,14 @@ import { settingRoutes } from '../routes/settings.mjs';
 
 export const settingsModule = {
 	name: 'settings',
+	handoff: {
+		version: 1,
+		methods: {
+			devicesHere: ['subscribe', 'report', 'list', 'leave', 'expire', 'close'],
+			authorPrefs: ['subscribe', 'shown', 'set', 'drafts', 'setDraft'],
+		},
+		snapshot: ({ devicesHere }) => devicesHere.snapshot(),
+	},
 	requires: ['blogRoot', 'settingsFile'],
 	provides: [
 		'localeSettings', 'appearanceSettings', 'authorPrefs', 'devicesHere', 'embeddingSettings',
@@ -27,13 +35,17 @@ export const settingsModule = {
 
 function installSettings({ blogRoot, settingsFile }, life) {
 	// Those turned off in the RetainNote (插件) are not applied.
-	const pluginSettings = new PluginSettings(settingsFile);
-	const localeSettings = new LocaleSettings(settingsFile);
-	const appearanceSettings = new AppearanceSettings(settingsFile);
+	const pluginSettings = life.resource('pluginSettings', () => new PluginSettings(settingsFile));
+	const localeSettings = life.resource('localeSettings', () => new LocaleSettings(settingsFile));
+	const appearanceSettings = life.resource('appearanceSettings', () => new AppearanceSettings(settingsFile));
 	// What follows the author from device to device: the starred models, the left column, each conversation's unsent words.
-	const authorPrefs = new AuthorPrefs({ settingsFile, draftsFile: resolve(chatsRootOf(blogRoot), 'drafts.json') });
+	const drafts = life.resource('drafts', () => ({ listeners: new Set(), writing: Promise.resolve() }));
+	const authorPrefs = new AuthorPrefs({ settingsFile, draftsFile: resolve(chatsRootOf(blogRoot), 'drafts.json') }, drafts);
 	// Who has the RetainNote open now (this machine's windows, other devices) and what each looks at.
-	const devicesHere = new DevicesHere();
-	const embeddingSettings = new EmbeddingSettings(settingsFile);
+	const presence = life.resource('presence', () => ({
+		listeners: new Set(), timer: null, expire: () => life.services.devicesHere.expire(),
+	}), channel => clearInterval(channel.timer));
+	const devicesHere = new DevicesHere({}, presence, life.state);
+	const embeddingSettings = life.resource('embeddingSettings', () => new EmbeddingSettings(settingsFile));
 	return { localeSettings, appearanceSettings, authorPrefs, devicesHere, embeddingSettings, pluginSettings };
 }

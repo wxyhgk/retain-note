@@ -220,3 +220,78 @@ test('private handlers switch together, preserve in-flight middleware and revert
 	await backend.close();
 	assert.deepEqual(calls, ['installed', 'closed']);
 });
+
+test('signed installer migration waits for writes, keeps handles and rolls back the latest state', async t => {
+	const { context, store, stage, calls, warnings } = await fixture(t);
+	const gate = Promise.withResolvers();
+	context.gate = () => gate.promise;
+	function definition(version, failure) {
+		return {
+			name: 'repositories', requires: ['record', 'gate'], provides: ['counter'],
+			handoff: {
+				version, methods: { counter: ['read', 'write'] },
+				snapshot: ({ counter }) => counter.data,
+				migrate(state) {
+					if (failure === 'migrate') {
+						state.count = -999;
+						throw Error('broken migration');
+					}
+					return { total: state.count };
+				},
+				downgrade: state => ({ count: state.total }),
+			},
+			install({ record, gate }, life) {
+				const resource = life.resource(failure === 'handle' ? 'other' : 'connection', () => {
+					record('open');
+					return {};
+				}, () => record('release'));
+				life.onClose(() => record('close ' + version));
+				if (failure === 'installer') throw Error('broken candidate');
+				const field = version === 1 ? 'count' : 'total';
+				const data = life.state ?? { [field]: 0 };
+				return { counter: {
+					data,
+					read: () => [version, data[field], resource],
+					async write() { await gate(); data[field]++; },
+				} };
+			},
+		};
+	}
+	const backend = await installPackages([{ ...definition(1), setupHash: hash }], context, store);
+	t.after(() => backend.close());
+	const { read, write } = backend.services.counter;
+	const handle = read()[2];
+	const update = async (version, failure = '') => {
+		await stage(version, JSON.stringify({
+			id, format: 1, setup: String(version).repeat(64),
+			source: `export const repositoriesModule = (${definition})(2,"${failure}");`,
+		}));
+		await backend.packages.update(id, version);
+	};
+	const writing = write();
+	await update(1);
+	assert.deepEqual(await store.active(), {});
+	assert.deepEqual(await store.pending(), { [id]: 1 });
+	assert.deepEqual(calls, ['open']);
+	gate.resolve();
+	await writing;
+	for (const [n, failure] of ['migrate', 'handle', 'installer'].entries()) {
+		await update(n + 2, failure);
+		assert.deepEqual(await store.active(), {});
+		assert.deepEqual(await store.pending(), {});
+		assert.equal(read()[1], 1);
+		assert.equal(read()[2], handle);
+	}
+	assert.match(warnings.join(' '), /broken migration.*Unknown backend resource.*broken candidate/);
+	await update(5);
+	assert.deepEqual(read().slice(0, 2), [2, 1]);
+	assert.equal(read()[2], handle);
+	await write();
+	await stage(6, builtIn);
+	await backend.packages.update(id, 6);
+	assert.deepEqual(read().slice(0, 2), [1, 2]);
+	assert.equal(read()[2], handle);
+	assert.deepEqual(await store.active(), { [id]: 6 });
+	await backend.close();
+	assert.deepEqual(calls, ['open', 'close 2', 'close 1', 'close 2', 'close 1', 'release']);
+});
