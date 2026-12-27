@@ -45,6 +45,17 @@ export function resetFixture(): void {
 }
 
 /**
+ * The article put back in a new folder, which ends its sharing: a shared page is known by its folder itself
+ * (server/sharing/room.mjs `pageIdentity`), and one shared by a test stays shared for the next. The old one gone for a
+ * moment before the new one is made, for Node's watching on Linux to see both (as resetFixture says).
+ */
+export async function resetFixtureFolder(): Promise<void> {
+	rmSync(join(articles(), slug), { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+	await new Promise((resolve) => setTimeout(resolve, 200));
+	resetFixture();
+}
+
+/**
  * What follows the author from device to device (server/author-prefs.mjs: the starred models, the left column, the
  * unsent words) let go, as a test before may have left them: kept by the server, not in the test's own browser.
  */
