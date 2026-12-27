@@ -810,6 +810,115 @@ test('a same-service reservation keeps the local queue behind the new model, hol
 	}
 });
 
+/** A change of an option held back until `done` or `fail`; the conversation it answers with is on the option chosen. */
+function heldOptions() {
+	const waiting: Array<{ done(): void; fail(why: string): void }> = [];
+	const options = [
+		{ id: 'model', category: 'model', type: 'select' as const, name: 'Model', currentValue: 'small', options: [{ value: 'small', name: 'Small' }, { value: 'large', name: 'Large' }] },
+		{ id: 'effort', category: 'thought_level', type: 'select' as const, name: 'Thinking', currentValue: 'low', options: [{ value: 'low', name: 'Low' }, { value: 'high', name: 'High' }] },
+	];
+	const setConversationOption = (id: string, option: string, value: string | boolean) =>
+		new Promise<Conversation>((resolve, reject) => {
+			waiting.push({
+				done: () => resolve(conversation('idle', { id, configOptions: options.map((entry) => (entry.id === option ? { ...entry, currentValue: String(value) } : entry)) })),
+				fail: (why) => reject(new Error(why)),
+			});
+		});
+	return { waiting, idle: conversation('idle', { configOptions: options }), setConversationOption };
+}
+
+for (const [what, change] of [
+	['another model of the same service', (panel) => panel.actions.switchTo({ agent: 'pi', provider: null, value: 'large', name: 'Large' })],
+	['how hard it thinks', (panel) => panel.actions.cycleEffort()],
+	['the permissions', (panel) => panel.actions.setOption('mode', 'plan')],
+] as Array<[string, (panel: Awaited<ReturnType<typeof shownPanel>>) => void]>) {
+	test(`${what}, chosen just before: what is said waits for it, and is sent once it is done`, async () => {
+		const held = heldOptions();
+		const panel = await shownPanel({ items: [said('u1', '你好')], answers: { setConversationOption: held.setConversationOption } });
+		panel.tell({ type: 'session', session: held.idle });
+		change(panel);
+		panel.actions.type('下一条');
+		panel.actions.submit();
+		await settled();
+		assert.equal(panel.named('tellConversation').length, 0);
+		assert.equal(panel.state().status.text, '正在改设置，改好就发出…');
+		held.waiting[0]!.done();
+		await settled();
+		assert.equal(panel.named('tellConversation').length, 1);
+		assert.equal(panel.state().status.text, '');
+	});
+
+	test(`${what} that cannot be had: what was said meanwhile is not sent, back in the input; sent again, it goes`, async () => {
+		const held = heldOptions();
+		const panel = await shownPanel({ items: [said('u1', '你好')], answers: { setConversationOption: held.setConversationOption } });
+		panel.tell({ type: 'session', session: held.idle });
+		change(panel);
+		panel.actions.type('下一条');
+		panel.actions.submit();
+		await settled();
+		held.waiting[0]!.fail('没换成');
+		await settled();
+		assert.equal(panel.named('tellConversation').length, 0);
+		assert.equal(panel.state().draft, '下一条');
+		assert.deepEqual(panel.toasts, ['没换成']);
+		assert.deepEqual(panel.state().status, { text: '没有发出：没换成', error: true, retry: 'send' });
+		panel.actions.retryStatus();
+		await settled();
+		assert.equal(panel.named('tellConversation').length, 1);
+	});
+}
+
+test('two options changed at once: both waited for', async () => {
+	const held = heldOptions();
+	const panel = await shownPanel({ items: [said('u1', '你好')], answers: { setConversationOption: held.setConversationOption } });
+	panel.tell({ type: 'session', session: held.idle });
+	panel.actions.switchTo({ agent: 'pi', provider: null, value: 'large', name: 'Large' });
+	panel.actions.setOption('effort', 'high');
+	panel.actions.type('下一条');
+	panel.actions.submit();
+	await settled();
+	held.waiting[1]!.done();
+	await settled();
+	assert.equal(panel.named('tellConversation').length, 0);
+	held.waiting[0]!.done();
+	await settled();
+	assert.equal(panel.named('tellConversation').length, 1);
+});
+
+test('the turn over while an option is still being changed: the queue waits for it; not changed, it is held', async () => {
+	for (const failed of [false, true]) {
+		const held = heldOptions();
+		const panel = await shownPanel({ items: [said('u1', '你好')], answers: { setConversationOption: held.setConversationOption } });
+		panel.tell({ type: 'session', session: { ...held.idle, state: 'running' } });
+		panel.actions.type('下一条');
+		panel.actions.submit(true);
+		panel.actions.setOption('effort', 'high');
+		panel.tell({ type: 'session', session: held.idle });
+		await settled();
+		assert.equal(panel.named('tellConversation').length, 0);
+		if (failed) held.waiting[0]!.fail('没改成');
+		else held.waiting[0]!.done();
+		await settled();
+		assert.equal(panel.named('tellConversation').length, failed ? 0 : 1);
+		assert.deepEqual(panel.state().queued.map((entry) => [entry.text, entry.claim]), failed ? [['下一条', undefined]] : []);
+		assert.equal(panel.state().queueHeld, failed);
+	}
+});
+
+test('another AI that cannot be switched to: what was said meanwhile is not sent to the one before', async () => {
+	let fail = (_: Error) => {};
+	const panel = await shownPanel({ items: [said('u1', '你好')], answers: { switchConversation: () => new Promise((_, reject) => (fail = reject)) } });
+	panel.actions.switchTo(claude);
+	panel.actions.type('下一条');
+	panel.actions.submit();
+	await settled();
+	fail(new Error('没有这个 AI'));
+	await settled();
+	assert.equal(panel.named('tellConversation').length, 0);
+	assert.equal(panel.state().draft, '下一条');
+	assert.deepEqual(panel.state().status, { text: '没有发出：没有这个 AI', error: true, retry: 'send' });
+});
+
 test('another AI while it works: not switched', async () => {
 	const panel = await shownPanel({ items: [said('u1', '你好')] });
 	panel.tell({ type: 'session', session: conversation('running') });

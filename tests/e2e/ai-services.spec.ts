@@ -262,6 +262,57 @@ test('three services of three kinds added on the AIs’ pages: the API chosen (a
 	}
 });
 
+test('another model of the same service chosen, and said at once: sent only once it is changed, answered by the new one; not changed, not sent', async ({ page }) => {
+	const bing = await fakeService({ name: '丙', chat: false, anthropic: true, key: 'sk-wait-1', models: ['bing-pro', 'bing-mini'] });
+	try {
+		await openRetainNote(page);
+		await page.locator('#side-tab-ai').click();
+		const { card } = await openServices(page, 'claude');
+		await addService(card, 'claude', { name: '丙', base: bing.base, key: 'sk-wait-1' });
+		await page.keyboard.press('Escape');
+		await modelButton(page).click();
+		await pickIn(page, '丙', 'Bing Pro');
+		await expect(where(page)).toHaveText('丙');
+		await tell(page, '问服务');
+		await expect(message(page)).toHaveText('问到：丙 收到（bing-pro）');
+		await expect(pane(page).getByRole('button', { name: '发送' })).toBeVisible();
+
+		// The change answered late.
+		const order: string[] = [];
+		await page.route('**/api/retainnote/conversations/*/options', async (route) => {
+			order.push('options');
+			await new Promise((resolve) => setTimeout(resolve, 1500));
+			const response = await route.fetch();
+			order.push('changed');
+			await route.fulfill({ response });
+		});
+		page.on('request', (request) => {
+			if (/\/conversations\/[^/]+\/prompt$/u.test(new URL(request.url()).pathname)) order.push('prompt');
+		});
+		await modelButton(page).click();
+		await pickIn(page, '丙', 'Bing Mini');
+		await tell(page, '问服务');
+		await expect(message(page)).toHaveText('问到：丙 收到（bing-mini）');
+		expect(order).toEqual(['options', 'changed', 'prompt']);
+
+		// Refused: what was said is back in the input, not answered by the model left.
+		await page.unroute('**/api/retainnote/conversations/*/options');
+		await page.route('**/api/retainnote/conversations/*/options', async (route) => {
+			await new Promise((resolve) => setTimeout(resolve, 800));
+			await route.fulfill({ status: 500, json: { error: '换不了' } });
+		});
+		await modelButton(page).click();
+		await pickIn(page, '丙', 'Bing Pro');
+		await tell(page, '问服务');
+		await expect(pane(page).getByText('没有发出：换不了')).toBeVisible();
+		await expect(input(page)).toHaveText('问服务');
+		expect(order).toEqual(['options', 'changed', 'prompt']);
+	} finally {
+		await clearServices(page).catch(() => {});
+		await bing.close();
+	}
+});
+
 test('two relays for Claude Code: a tab each in the model menu; a tab clicked, the conversation on that one at once, the model kept; ＋ opens 设置 at the kinds to add', async ({ page }) => {
 	const bing = await fakeService({ name: '丙', chat: false, anthropic: true, key: 'sk-tab-1', models: ['bing-pro', 'bing-mini'] });
 	const ding = await fakeService({ name: '丁', chat: false, anthropic: true, key: 'sk-tab-2', models: ['bing-pro', 'ding-only'] });
