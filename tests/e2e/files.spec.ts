@@ -238,15 +238,15 @@ test('设置 › 诊断 › 文件检查: files no page uses go to the trash onl
 });
 
 test('设置 › 诊断 › 存储占用: the space taken by kind, the biggest files first', async ({ page }) => {
-	writeFixtureFile('assets/big-output.log', Buffer.alloc(3 * 1024 * 1024, 120));
+	writeFixtureFile('assets/big-output.log', Buffer.alloc(12 * 1024 * 1024, 120));
 	await openRetainNote(page);
 	const shown = await openSettings(page, 'upkeep-storage');
 	await expect(shown.locator('#storage-total')).toHaveText(/MB$/u);
 	const attachments = shown.locator('.storage-kind[data-kind="attachments"]');
 	await expect(attachments).toContainText('图片和附件');
-	await expect(attachments.locator('.storage-size')).toHaveText(/^3\.\d MB$/u);
+	await expect(attachments.locator('.storage-size')).toHaveText(/^12(?:\.\d)? MB$/u);
 	await expect(shown.locator('.storage-kind[data-kind="pages"]')).toContainText('页面正文');
-	// The biggest by far, first; named from its kind's folder, no more.
+	// The biggest by far (the page built for other devices, when another test had it built, is 5 MB), first; named from its kind's folder, no more.
 	await expect(shown.locator('#storage-biggest li').first()).toContainText('retainnote-fixture/assets/big-output.log');
-	await expect(shown.locator('#storage-biggest li').first()).toContainText('3.0 MB');
+	await expect(shown.locator('#storage-biggest li').first()).toContainText(/12(?:\.0)? MB/u);
 });

@@ -21,3 +21,6 @@ page-sharing.spec.ts › public IP invite uses its external port, QR and same-or
 page-sharing.spec.ts › owner and guest edit, discuss a selection, change permissions, revoke access and reopen the local note
 page-sharing.spec.ts › offline changes converge with a second writer, undo stays local, history restores and read-only users can select and discuss
 page-sharing.spec.ts › sharing keeps the native note editor mounted, guests use Milkdown with safe content and formatting
+
+# Playwright 1.59's own Chromium (1217) leaves the tests' made-up device out of a WebSocket's headers; with 1243 it passes.
+collab.spec.ts › another device comes in by 其他设备访问: its caret named by its name here
