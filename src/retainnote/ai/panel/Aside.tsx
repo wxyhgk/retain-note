@@ -1,6 +1,6 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 
-import { ArrowUp, ChevronDown, ChevronUp, FilePlus2, Square, TextQuote, X } from 'lucide-react';
+import { ArrowUp, ChevronDown, ChevronUp, FilePlus2, Square, TextQuote, X } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { Tip } from '../../ui/tooltip';

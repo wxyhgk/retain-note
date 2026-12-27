@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
-import { ArrowDownAZ, Check, CheckCheck, ChevronRight, ChevronsDownUp, ChevronsUpDown, Clock, Ellipsis, Folder, FolderOpen, FolderPlus, Folders, ListFilter, MessageSquareText, PanelRightOpen, PencilLine, Plus, Trash2, X } from 'lucide-react';
+import { ArrowDownAZ, CheckCheck, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Clock, Ellipsis, Folder, FolderOpen, FolderPlus, Folders, ListFilter, MessageSquareText, PanelRightOpen, PencilLine, Plus, SquarePen, Trash2, X } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { Conversation } from '@blog/agent-protocol/conversation.ts';
@@ -7,7 +7,8 @@ import { cn } from '@retainnote/lib/utils';
 import { arriveNew } from '@retainnote/ui/arrive';
 import type { ChatLibraryShown } from '../api/library';
 import { acceptSuggestion, dismissSuggestion } from '../api/chat-tidy';
-import { showContextMenu, type MenuItem } from '../common/context-menu';
+import { APP_KEYS, shownKey as keyShown } from '../common/shortcuts';
+import { menuGroups, showContextMenu, type MenuItem } from '../common/context-menu';
 import { useStore } from '../common/store';
 import { keep, kept } from '../common/kept';
 import { hasDraft } from '../common/chat-drafts';
@@ -21,7 +22,7 @@ import { agoCompact, dayBreaks, localDayStart, type ChatDay } from './chat-days'
 import { lastTook, noteWork, workingSince } from './chat-timing';
 import { ActivityDuration, DayHeading, PinnedMark, QuickArchive, RowAction, SearchInput, ShowMore, StatusMark, ZoneHeader } from './chat-row-parts';
 import { NameInput, TeamLogos, applyDrop, chatDrag, selectionMenu, splitChat, startDrag, suggestionOf, useStatusOf, when } from './chat-ui';
-import { FOCUS_RING } from './SidebarButtons';
+import { FOCUS_RING, ICON_BUTTON } from './SidebarButtons';
 import { useActions, useShell } from './shell-state';
 
 /** 要你处理 in the column: at most this many (the rest in 对话管理). */
@@ -66,8 +67,7 @@ type Line =
 type PickRow = Extract<Line, { kind: 'chat' }> | Extract<Line, { kind: 'folder' }>;
 
 /** The place a drag would go: lit. */
-const LIT = 'bg-accent shadow-[inset_0_0_0_1.5px_rgb(var(--gray-dark))] hover:bg-accent';
-const HEADER_BUTTON = 'grid size-7 flex-none place-items-center rounded-md text-muted-foreground outline-none hover:bg-(--retainnote-hover) hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40';
+const LIT = 'bg-accent shadow-(--retainnote-ring-bold) hover:bg-accent';
 /** Into the list from the search field: its first line, once the rows of what was just searched for are drawn. */
 const FIRST = '\u0000first';
 
@@ -385,6 +385,7 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 					library,
 					act,
 					move: () => setPicker({ ids: chatsChosen.map((chat) => chat.id), folders: foldersChosen.map((folder) => folder.id), at: point }),
+					erases: true,
 					done: () => setSelected([]),
 				}),
 				at,
@@ -470,7 +471,7 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 
 	function line(row: Line): ReactNode {
 		const key = row.key;
-		if (row.kind === 'head') return <ZoneHeader key={key} zone={row.zone} title={row.title} count={row.count} collapsed={row.collapsed} onToggle={() => toggleZone(row.zone)} hidden={hiddenMark(row.statuses)} />;
+		if (row.kind === 'head') return <ZoneHeader key={key} zone={row.zone} title={row.title} count={row.count} collapsed={row.collapsed} onToggle={() => toggleZone(row.zone)} onMenu={(at) => zoneMenu(row, at)} hidden={hiddenMark(row.statuses)} />;
 		if (row.kind === 'day') return <DayHeading key={key} day={row.day} />;
 		if (row.kind === 'reveal') return <ShowMore key={key} rowKey={key} depth={row.depth} onClick={row.go} hidden={hiddenMark(row.hidden.map(statusOf))} />;
 		const isChosen = selected.includes(key);
@@ -485,7 +486,7 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 		if (row.kind === 'more') {
 			return (
 				<button type="button" key={key} {...common} data-more={key.slice('more:'.length)} onClick={() => (setSelected([]), row.go())} className={cn('chat-more mt-0.5 flex h-7 w-full flex-none items-center gap-1.5 rounded-md ps-[26px] pe-2 text-left text-(length:--retainnote-fs-caption) text-muted-foreground outline-none select-none hover:text-foreground hover:underline', FOCUS_RING)}>
-					{key === 'more:deep' ? <MessageSquareText aria-hidden className="size-3.5 flex-none" strokeWidth={1.75} /> : <Folders aria-hidden className="size-3.5 flex-none" strokeWidth={1.75} />}
+					{key === 'more:deep' ? <MessageSquareText aria-hidden className="size-3.5 flex-none" /> : <Folders aria-hidden className="size-3.5 flex-none" />}
 					<span className="min-w-0 flex-1 truncate">{row.label}</span>
 				</button>
 			);
@@ -741,27 +742,39 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 			counts.set(value, (counts.get(value) ?? 0) + 1);
 		}
 		const choices = Object.keys(FILTERS) as NonNullable<ChatStatus>[];
-		showContextMenu([
-			{ label: t('全部状态'), icon: !status ? Check : undefined, action: () => chooseStatus(null) },
-			'separator',
-			...choices.map((key) => ({ label: FILTERS[key](), icon: status === key ? Check : undefined, hint: String(counts.get(key) ?? 0), action: () => chooseStatus(key) })),
-		], at);
+		showContextMenu(menuGroups(
+			[{ label: t('全部状态'), checked: !status, action: () => chooseStatus(null) }],
+			choices.map((key) => ({ label: FILTERS[key](), checked: status === key, hint: String(counts.get(key) ?? 0), action: () => chooseStatus(key) })),
+		), at);
 	}
 	function orderBy(next: FolderSort): void {
 		setSort(next);
 		keep(SORT_KEY, next);
 	}
 	/** Sort the folders and their contents. 最近 always keeps its day headings in chronological order. */
+	const sorting = (): MenuItem[] => [
+		{ label: t('课题按更新时间排序'), icon: Clock, checked: sort === 'time', action: () => orderBy('time') },
+		{ label: t('课题按名称排序'), icon: ArrowDownAZ, checked: sort === 'name', action: () => orderBy('name') },
+	];
+	const folding = (): MenuItem[] => [
+		{ label: t('全部折叠'), icon: ChevronsDownUp, action: () => changeFolds(() => ({ zones: [...ZONES], open: [] })) },
+		{ label: t('全部展开'), icon: ChevronsUpDown, action: () => changeFolds(() => ({ zones: [], open: shelf.folders.map((folder) => folder.id) })) },
+	];
+	const reading = anyUnseen && { label: t('全部标为已读'), icon: CheckCheck, action: markAllSeen };
 	function displayMenu(at: HTMLElement): void {
-		const items: MenuItem[] = [
-			{ label: t('课题按更新时间排序'), icon: Clock, hint: sort === 'time' ? '✓' : undefined, action: () => orderBy('time') },
-			{ label: t('课题按名称排序'), icon: ArrowDownAZ, hint: sort === 'name' ? '✓' : undefined, action: () => orderBy('name') },
-			'separator',
-			{ label: t('全部折叠'), icon: ChevronsDownUp, action: () => changeFolds(() => ({ zones: [...ZONES], open: [] })) },
-			{ label: t('全部展开'), icon: ChevronsUpDown, action: () => changeFolds(() => ({ zones: [], open: shelf.folders.map((folder) => folder.id) })) },
-			...(anyUnseen ? (['separator', { label: t('全部标为已读'), icon: CheckCheck, action: markAllSeen }] as MenuItem[]) : []),
-		];
-		showContextMenu(items, at);
+		showContextMenu(menuGroups(sorting(), folding(), [reading]), at);
+	}
+	/** A zone's name right-clicked (or ⇧F10): what is made in it, how it is sorted, folded. */
+	function zoneMenu(row: Extract<Line, { kind: 'head' }>, at: { x: number; y: number } | HTMLElement): void {
+		const topics = row.zone === 'topics';
+		showContextMenu(
+			menuGroups(
+				[topics ? { label: t('新建课题文件夹'), icon: FolderPlus, action: () => setCreating({ parent: null }) } : row.zone === 'recent' && { label: t('新建对话'), icon: SquarePen, action: () => act.newChat() }],
+				topics ? sorting() : [reading],
+				[{ label: row.collapsed ? t('展开这一组') : t('收起这一组'), icon: row.collapsed ? ChevronDown : ChevronRight, action: () => toggleZone(row.zone) }, ...folding()],
+			),
+			at,
+		);
 	}
 
 	if (!chats) return null;
@@ -794,7 +807,7 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 						setFocusRound((round) => round + 1);
 					}}
 				/>
-				<button id="chat-status-filter" type="button" aria-pressed={Boolean(status)} aria-haspopup="menu" className={cn(HEADER_BUTTON, 'aria-pressed:bg-accent aria-pressed:text-foreground')} title={t('按状态筛选')} aria-label={t('按状态筛选')} onClick={(event) => statusMenu(event.currentTarget)}>
+				<button id="chat-status-filter" type="button" aria-pressed={Boolean(status)} aria-haspopup="menu" className={cn(ICON_BUTTON, 'aria-pressed:text-foreground')} data-tip={t('按状态筛选')} aria-label={t('按状态筛选')} onClick={(event) => statusMenu(event.currentTarget)}>
 					<ListFilter aria-hidden className="size-4" />
 				</button>
 			</div>
@@ -803,18 +816,18 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 				<button
 					id="new-chat"
 					type="button"
-					title={managedFolder && !managedFolder.archived ? t('在「{name}」里新建对话', { name: managedFolder.name }) : t('新建对话')}
+					data-tip={managedFolder && !managedFolder.archived ? t('在「{name}」里新建对话', { name: managedFolder.name }) : t('新建对话')}
 					aria-label={managedFolder && !managedFolder.archived ? t('在「{name}」里新建对话', { name: managedFolder.name }) : t('新建对话')}
 					className={cn('flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-left text-(length:--retainnote-fs-ui) text-foreground outline-none select-none hover:bg-(--retainnote-hover)', FOCUS_RING)}
 					onClick={() => act.newChat()}
 				>
-					<Plus aria-hidden className="size-4 flex-none text-muted-foreground" strokeWidth={1.75} />
+					<Plus aria-hidden className="size-4 flex-none text-muted-foreground" />
 					<span className="min-w-0 flex-1 truncate">{t('新建对话')}</span>
 				</button>
-				<button id="chat-new-topic" type="button" className={HEADER_BUTTON} title={t('新建课题文件夹')} aria-label={t('新建课题文件夹')} onClick={() => setCreating({ parent: null })}>
-					<FolderPlus aria-hidden className="size-4" strokeWidth={1.75} />
+				<button id="chat-new-topic" type="button" className={ICON_BUTTON} data-tip={t('新建课题文件夹')} aria-label={t('新建课题文件夹')} onClick={() => setCreating({ parent: null })}>
+					<FolderPlus aria-hidden className="size-4" />
 				</button>
-				<button id="chat-list-display" type="button" className={HEADER_BUTTON} aria-haspopup="menu" title={t('对话列表的显示方式')} aria-label={t('对话列表的显示方式')} onClick={(event) => displayMenu(event.currentTarget)}>
+				<button id="chat-list-display" type="button" className={ICON_BUTTON} aria-haspopup="menu" data-tip={t('对话列表的显示方式')} aria-label={t('对话列表的显示方式')} onClick={(event) => displayMenu(event.currentTarget)}>
 					<Ellipsis aria-hidden className="size-4" />
 				</button>
 			</div>
@@ -886,11 +899,12 @@ export function ChatList({ chats: all, chosen: shown, library, hidden, looking }
 					id="open-chat-manager"
 					type="button"
 					aria-pressed={Boolean(chatManage)}
-					title={t('对话管理（⌘⇧O）')}
+					data-tip={t('对话管理')}
+					data-tip-keys={keyShown(APP_KEYS.manageChats)}
 					className={cn('relative flex h-7 w-full flex-none items-center gap-2 rounded-md px-2 text-left text-(length:--retainnote-fs-caption) text-muted-foreground outline-none select-none hover:bg-(--retainnote-hover) hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground', FOCUS_RING)}
 					onClick={() => act.manageChats({})}
 				>
-					<Folders aria-hidden className="size-3.5 flex-none" strokeWidth={1.75} />
+					<Folders aria-hidden className="size-3.5 flex-none" />
 					<span className="min-w-0 flex-1 truncate">{t('对话管理')}</span>
 					{total > 0 && <span className="chat-manager-count text-(length:--retainnote-fs-caption) tabular-nums">{total}</span>}
 					<ChevronRight aria-hidden className="size-3.5 flex-none opacity-70" />

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
-import { Archive, ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Folder, FolderInput, FolderOpen, FolderPlus, LayoutGrid, List, Pin, Plus, Search, Trash2, X } from 'lucide-react';
+import { Archive, ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Folder, FolderInput, FolderOpen, FolderPlus, LayoutGrid, List, Pin, Plus, Search, Trash2, X } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
@@ -8,7 +8,8 @@ import { showContextMenu, type MenuItem } from '../common/context-menu';
 import { keep, kept } from '../common/kept';
 import { useStore } from '../common/store';
 import { AgentLogo } from '../ai/logos/AgentLogo';
-import { FOCUS_RING } from './SidebarButtons';
+import { FOCUS_RING, ICON_BUTTON as ROW_ICON } from './SidebarButtons';
+import { APP_KEYS, shownKey } from '../common/shortcuts';
 import { ChatFolderPicker } from './ChatFolderPicker';
 import {
 	DEPTH_MAX,
@@ -85,11 +86,11 @@ const LASSO_FROM = 4;
 type Lasso = { pointer: number; from: { x: number; y: number }; client: { x: number; y: number }; how: 'replace' | 'add' | 'toggle'; before: string[]; on: boolean; frame: number };
 
 const COLUMN_NAMES: Record<SortBy, () => string> = { name: () => t('名称'), agent: () => t('AI'), time: () => t('修改时间'), status: () => t('状态') };
-const ICON_BUTTON = `grid size-7 flex-none place-items-center rounded-md text-muted-foreground outline-none hover:bg-(--retainnote-hover) hover:text-foreground disabled:pointer-events-none disabled:opacity-35 aria-pressed:bg-accent aria-pressed:text-foreground ${FOCUS_RING}`;
+const ICON_BUTTON = `${ROW_ICON} disabled:pointer-events-none disabled:opacity-35 aria-pressed:text-foreground`;
 /** A line of the tree (the left pane). */
 const TREE_ROW = `group/tree flex h-7 w-full flex-none cursor-default items-center gap-1.5 rounded-sm pr-2 text-left text-(length:--retainnote-fs-ui) text-foreground outline-none select-none hover:bg-(--retainnote-hover) ${FOCUS_RING}`;
 /** The place a drag would go: lit. */
-const LIT = 'bg-accent shadow-[inset_0_0_0_1.5px_rgb(var(--gray-dark))] hover:bg-accent';
+const LIT = 'bg-accent shadow-(--retainnote-ring-bold) hover:bg-accent';
 
 /**
  * 对话管理: the conversations of AI 问答 and their folders as a Finder window, in the middle in place of the
@@ -350,6 +351,7 @@ function Manager({ state, manage }: { state: ShellState; manage: NonNullable<She
 				open: lone ? () => openRow(lone) : undefined,
 				rename: lone ? () => setRenaming(lone.key) : undefined,
 				move: () => moveChosen(at, list),
+				erases: true,
 				newIn: lone?.kind === 'folder' && !archivedFolder(shelf, lone.folder.id) ? () => act.newChatIn(lone.folder.id) : undefined,
 				done: () => setSelected([]),
 			}),
@@ -599,7 +601,7 @@ function Manager({ state, manage }: { state: ShellState; manage: NonNullable<She
 		} else if (event.key === 'Delete' || event.key === 'Backspace') {
 			if (chosen.length) removeChosen();
 		} else if (event.key === 'Escape' && selected.length) setSelected([]);
-		else if (event.key === 'ContextMenu' && cursorRow) {
+		else if ((event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)) && cursorRow) {
 			const element = scroller.current?.querySelector<HTMLElement>(`[data-key="${CSS.escape(cursorRow.key)}"]`);
 			const box = element?.getBoundingClientRect();
 			if (box) rowMenu({ preventDefault() {}, clientX: box.left + 24, clientY: box.bottom } as unknown as MouseEvent, cursorRow);
@@ -660,7 +662,7 @@ function Manager({ state, manage }: { state: ShellState; manage: NonNullable<She
 			if (each) parts.push(crumb(each, crumbs.indexOf(each)));
 			else
 				parts.push(
-					<button key="more" type="button" className="cm-crumb-more h-7 flex-none rounded-sm px-1.5 text-muted-foreground hover:bg-(--retainnote-hover) hover:text-foreground" title={hidden.map((each) => each.name).join(' / ')} aria-label={t('上层文件夹')} onClick={(event) => showContextMenu(hidden.map((each) => ({ label: each.name, icon: Folder, action: () => go(each.place) })), event.currentTarget)}>
+					<button key="more" type="button" className="cm-crumb-more h-7 flex-none rounded-sm px-1.5 text-muted-foreground hover:bg-(--retainnote-hover) hover:text-foreground" data-tip={hidden.map((each) => each.name).join(' / ')} aria-label={t('上层文件夹')} aria-haspopup="menu" onClick={(event) => showContextMenu(hidden.map((each) => ({ label: each.name, icon: Folder, action: () => go(each.place) })), event.currentTarget)}>
 						…
 					</button>,
 				);
@@ -735,7 +737,7 @@ function Manager({ state, manage }: { state: ShellState; manage: NonNullable<She
 						<ChevronRight className={cn('cm-disclosure size-3.5 transition-transform', isOpen && 'rotate-90')} />
 					</span>
 				) : null}
-				<Icon aria-hidden className="size-4 flex-none text-muted-foreground" strokeWidth={1.75} />
+				<Icon aria-hidden className="size-4 flex-none text-muted-foreground" />
 				<span className="min-w-0 flex-1 truncate">{name}</span>
 				<Dot dot={dot ?? null} />
 				{count !== undefined && count > 0 && <span className={cn('cm-pane-count flex-none text-(length:--retainnote-fs-caption) tabular-nums', place.kind === 'attention' ? 'font-medium text-foreground' : 'text-muted-foreground')}>{count}</span>}
@@ -773,7 +775,7 @@ function Manager({ state, manage }: { state: ShellState; manage: NonNullable<She
 					className={cn('cm-row cm-folder-row flex h-[30px] cursor-default items-center gap-3 rounded-sm px-2 select-none hover:bg-(--retainnote-hover)', isChosen && 'bg-accent hover:bg-accent', key === cursor && 'cm-cursor', lit === key && LIT, isDragged(row) && 'opacity-50')}
 				>
 					<span className="flex min-w-0 flex-1 items-center gap-2">
-						<Folder aria-hidden className="cm-grab size-4 flex-none text-muted-foreground" strokeWidth={1.75} />
+						<Folder aria-hidden className="cm-grab size-4 flex-none text-muted-foreground" />
 						{naming ? (
 							<NameInput initial={folder.name} label={t('文件夹的名字')} className="cm-name" onDone={(name) => renamed(row, name)} />
 						) : (
@@ -909,10 +911,10 @@ function Manager({ state, manage }: { state: ShellState; manage: NonNullable<She
 			<section className="cm-main @container flex min-w-0 flex-1 flex-col" aria-label={placeName}>
 				{/* ← →, the path; what is chosen pinned, moved, archived, deleted; the search; 列表 / 图标; 新建文件夹, ＋. */}
 				<div className="cm-toolbar flex h-11 flex-none items-center gap-1 border-b border-border px-2">
-					<button id="cm-back" type="button" className={ICON_BUTTON} disabled={!history.back.length} title={t('后退（⌘[）')} aria-label={t('后退')} onClick={back}>
+					<button id="cm-back" type="button" className={ICON_BUTTON} disabled={!history.back.length} data-tip={t('后退')} data-tip-keys={shownKey(APP_KEYS.back)} aria-label={t('后退')} onClick={back}>
 						<ChevronLeft aria-hidden className="size-4" />
 					</button>
-					<button id="cm-forward" type="button" className={ICON_BUTTON} disabled={!history.forward.length} title={t('前进（⌘]）')} aria-label={t('前进')} onClick={forward}>
+					<button id="cm-forward" type="button" className={ICON_BUTTON} disabled={!history.forward.length} data-tip={t('前进')} data-tip-keys={shownKey(APP_KEYS.forward)} aria-label={t('前进')} onClick={forward}>
 						<ChevronRight aria-hidden className="size-4" />
 					</button>
 					<nav aria-label={t('对话的位置')} className="cm-crumbs ml-1 flex min-w-0 flex-1 items-center overflow-hidden">
@@ -920,17 +922,17 @@ function Manager({ state, manage }: { state: ShellState; manage: NonNullable<She
 					</nav>
 					{chosen.length > 0 && (
 						<div className="cm-chosen-actions flex flex-none items-center gap-0.5 border-r border-border pr-1.5 mr-0.5">
-							<button type="button" className={ICON_BUTTON} title={t('置顶')} aria-label={t('置顶')} onClick={() => pinChosen()}>
-								<Pin aria-hidden className="size-4" strokeWidth={1.75} />
+							<button type="button" className={ICON_BUTTON} data-tip={t('置顶')} aria-label={t('置顶')} onClick={() => pinChosen()}>
+								<Pin aria-hidden className="size-4" />
 							</button>
-							<button type="button" className={ICON_BUTTON} title={t('移到…')} aria-label={t('移到…')} onClick={(event) => moveChosen(pointOf(event.currentTarget))}>
-								<FolderInput aria-hidden className="size-4" strokeWidth={1.75} />
+							<button type="button" className={ICON_BUTTON} data-tip={t('移到…')} aria-label={t('移到…')} onClick={(event) => moveChosen(pointOf(event.currentTarget))}>
+								<FolderInput aria-hidden className="size-4" />
 							</button>
-							<button type="button" className={ICON_BUTTON} title={t('归档')} aria-label={t('归档')} onClick={() => archiveChosen()}>
-								<Archive aria-hidden className="size-4" strokeWidth={1.75} />
+							<button type="button" className={ICON_BUTTON} data-tip={t('归档')} aria-label={t('归档')} onClick={() => archiveChosen()}>
+								<Archive aria-hidden className="size-4" />
 							</button>
-							<button type="button" className={cn(ICON_BUTTON, 'hover:text-destructive')} title={t('删除')} aria-label={t('删除')} onClick={() => removeChosen()}>
-								<Trash2 aria-hidden className="size-4" strokeWidth={1.75} />
+							<button type="button" className={cn(ICON_BUTTON, 'hover:text-destructive')} data-tip={t('删除')} aria-label={t('删除')} onClick={() => removeChosen()}>
+								<Trash2 aria-hidden className="size-4" />
 							</button>
 						</div>
 					)}
@@ -976,29 +978,30 @@ function Manager({ state, manage }: { state: ShellState; manage: NonNullable<She
 						)}
 					</div>
 					<div className="ml-0.5 flex flex-none items-center gap-0.5" role="group" aria-label={t('显示方式')}>
-						<button id="cm-look-list" type="button" className={ICON_BUTTON} aria-pressed={look === 'list'} title={t('列表')} aria-label={t('列表')} onClick={() => setLook('list')}>
-							<List aria-hidden className="size-4" strokeWidth={1.75} />
+						<button id="cm-look-list" type="button" className={ICON_BUTTON} aria-pressed={look === 'list'} data-tip={t('列表')} aria-label={t('列表')} onClick={() => setLook('list')}>
+							<List aria-hidden className="size-4" />
 						</button>
-						<button id="cm-look-icons" type="button" className={ICON_BUTTON} aria-pressed={look === 'icons'} title={t('图标')} aria-label={t('图标')} onClick={() => setLook('icons')}>
-							<LayoutGrid aria-hidden className="size-4" strokeWidth={1.75} />
+						<button id="cm-look-icons" type="button" className={ICON_BUTTON} aria-pressed={look === 'icons'} data-tip={t('图标')} aria-label={t('图标')} onClick={() => setLook('icons')}>
+							<LayoutGrid aria-hidden className="size-4" />
 						</button>
 						{tiles && (
 							<button
 								id="cm-sort"
 								type="button"
 								className={ICON_BUTTON}
-								title={t('排序')}
+								data-tip={t('排序')}
+								aria-haspopup="menu"
 								aria-label={t('排序')}
-								onClick={(event) => showContextMenu(SORTS.map((by) => ({ label: COLUMN_NAMES[by](), icon: sort.by === by ? (sort.desc ? ArrowDown : ArrowUp) : undefined, action: () => setSort((was) => (was.by === by ? { by, desc: !was.desc } : { by, desc: by === 'time' })) })), event.currentTarget)}
+								onClick={(event) => showContextMenu(SORTS.map((by) => ({ label: COLUMN_NAMES[by](), icon: sort.by === by ? (sort.desc ? ArrowDown : ArrowUp) : undefined, checked: sort.by === by, action: () => setSort((was) => (was.by === by ? { by, desc: !was.desc } : { by, desc: by === 'time' })) })), event.currentTarget)}
 							>
-								<ArrowUpDown aria-hidden className="size-4" strokeWidth={1.75} />
+								<ArrowUpDown aria-hidden className="size-4" />
 							</button>
 						)}
 					</div>
-					<button id="cm-new-folder" type="button" className={ICON_BUTTON} disabled={!canNameFolder} title={newIn ? t('在「{name}」里新建文件夹', { name: shelf.byId.get(newIn)?.name ?? '' }) : t('新建文件夹')} aria-label={t('新建文件夹')} onClick={() => setNaming(true)}>
-						<FolderPlus aria-hidden className="size-4" strokeWidth={1.75} />
+					<button id="cm-new-folder" type="button" className={ICON_BUTTON} disabled={!canNameFolder} data-tip={newIn ? t('在「{name}」里新建文件夹', { name: shelf.byId.get(newIn)?.name ?? '' }) : t('新建文件夹')} aria-label={t('新建文件夹')} onClick={() => setNaming(true)}>
+						<FolderPlus aria-hidden className="size-4" />
 					</button>
-					<button id="cm-new-chat" type="button" className={ICON_BUTTON} title={newIn ? t('在「{name}」里新建对话', { name: shelf.byId.get(newIn)?.name ?? '' }) : t('新建对话')} aria-label={t('在这里新建对话')} onClick={() => (newIn ? act.newChatIn(newIn) : act.newChat())}>
+					<button id="cm-new-chat" type="button" className={ICON_BUTTON} data-tip={newIn ? t('在「{name}」里新建对话', { name: shelf.byId.get(newIn)?.name ?? '' }) : t('新建对话')} aria-label={t('在这里新建对话')} onClick={() => (newIn ? act.newChatIn(newIn) : act.newChat())}>
 						<Plus aria-hidden className="size-4" />
 					</button>
 				</div>
@@ -1012,7 +1015,7 @@ function Manager({ state, manage }: { state: ShellState; manage: NonNullable<She
 				)}
 				{naming && (
 					<div className="cm-naming flex h-9 flex-none items-center gap-2 border-b border-border px-4">
-						<Folder aria-hidden className="size-4 flex-none text-muted-foreground" strokeWidth={1.75} />
+						<Folder aria-hidden className="size-4 flex-none text-muted-foreground" />
 						<NameInput initial="" label={t('新文件夹的名字')} className="cm-folder-name max-w-80" onDone={named} />
 					</div>
 				)}

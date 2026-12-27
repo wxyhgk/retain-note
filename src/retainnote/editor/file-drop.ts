@@ -310,13 +310,13 @@ export function articleFileDrop(host: ArticleFileDropHost) {
 		});
 	});
 
-	/** The slash menu's 图片: choose pictures, upload them, and put them where the menu was opened. */
-	function chooseImages(ctx: Ctx): void {
+	/** The slash menu's 图片 (`accept` pictures) and 文件: choose some, upload them, and put them where the menu was opened. */
+	function choose(ctx: Ctx, accept: string): void {
 		placePick(ctx, 'below');
 		const view = ctx.get(editorViewCtx);
 		const input = document.createElement('input');
 		input.type = 'file';
-		input.accept = 'image/*';
+		input.accept = accept;
 		input.multiple = true;
 		input.addEventListener('change', () => {
 			const files = [...(input.files ?? [])];
@@ -325,7 +325,7 @@ export function articleFileDrop(host: ArticleFileDropHost) {
 		input.click();
 	}
 
-	return { plugin, chooseImages };
+	return { plugin, chooseImages: (ctx: Ctx) => choose(ctx, 'image/*'), chooseFiles: (ctx: Ctx) => choose(ctx, '') };
 }
 
 type SlashMenuItems = { getGroup(key: string): { group: { items: Array<{ key: string; onRun?: (ctx: Ctx) => void }> } } };

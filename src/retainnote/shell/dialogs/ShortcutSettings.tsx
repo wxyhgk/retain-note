@@ -20,7 +20,7 @@ export function ShortcutSettings({ commands = [] }: { commands?: readonly KeyedC
 								{row.keys.length > 0 && (
 									<span className="flex flex-none flex-wrap items-center justify-end gap-1" aria-label={t('按键')}>
 										{row.keys.map((key, index) => (
-											<kbd key={`${key}-${index}`} className="rounded-sm border border-border bg-(--retainnote-card) px-1.5 py-px font-mono text-(length:--retainnote-fs-caption) leading-5 text-foreground shadow-[0_1px_0_var(--border)]">
+											<kbd key={`${key}-${index}`} className="rounded-sm border border-border bg-(--retainnote-card) px-1.5 py-px font-mono text-(length:--retainnote-fs-caption) leading-5 text-foreground shadow-(--retainnote-line-below)">
 												{shownKey(key)}
 											</kbd>
 										))}

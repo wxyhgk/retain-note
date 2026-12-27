@@ -5,6 +5,7 @@ import { agentCatalog, connectCatalogAgent, type CatalogAgent } from '../../api/
 import { AgentLogo } from '../../ai/logos/AgentLogo';
 import { agentLogo } from '../../ai/logos/agent-logos';
 import { errorText } from './Frame';
+import { askConfirm } from './Confirm';
 
 /** The registry's AIs RetainNote has already, under ids of its own (agent-settings.mjs's presets): not listed again. */
 const BUILT_IN = new Set(['claude-acp', 'codex-acp', 'pi-acp', 'opencode']);
@@ -40,7 +41,7 @@ export function AgentCatalog({ connected, onConnected }: { connected: Set<string
 	async function connect(agent: CatalogAgent): Promise<void> {
 		const run = runWith(agent);
 		if (!run) return;
-		if (!window.confirm(t('接入 {name}？\n\n第一次用它时，会在这台电脑上下载并运行：\n{what}', { name: agent.name, what: run.what }))) return;
+		if (!(await askConfirm(t('接入 {name}？\n第一次用它时，会在这台电脑上下载并运行：\n{what}', { name: agent.name, what: run.what }), t('接入'), { danger: false }))) return;
 		setBusy(agent.id);
 		try {
 			await connectCatalogAgent(run.choice);

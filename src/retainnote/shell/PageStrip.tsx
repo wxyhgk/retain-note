@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { FileText, Pin, PinOff, Plus, RotateCcw, X } from 'lucide-react';
+import { ArrowLeftToLine, ArrowRightToLine, Pin, PinOff, Plus, RotateCcw, X } from '@blog/icons/index.ts';
 import { motion } from 'motion/react';
 
 import { t } from '@blog/i18n/index.mjs';
-import { showContextMenu, type MenuItem } from '../common/context-menu';
+import { menuGroups, showContextMenu } from '../common/context-menu';
+import { shownKey } from '../common/shortcuts';
 import { SETTLE } from '../ui/motion-tokens';
+import { PathIcon } from './CurrentPage';
 import { takeNewTab } from './new-tab';
 import { useActions, useShell } from './shell-state';
 
@@ -134,26 +136,29 @@ export function PageStrip() {
 		});
 	}
 	function menu(tab: Tab, index: number, at: HTMLElement | { x: number; y: number }) {
-		const items: MenuItem[] = [];
-		if (tab.pinned || visible.filter(item => item.pinned).length < limit - 1) {
-			items.push({
-				label: tab.pinned ? t('取消固定标签页') : t('固定标签页'), icon: tab.pinned ? PinOff : Pin,
-				action: () => setTabs(old => {
-					const rest = old.filter(item => item.key !== tab.key);
-					return [...rest.filter(item => item.pinned), { ...tab, pinned: !tab.pinned }, ...rest.filter(item => !item.pinned)];
-				}),
-			});
-		}
-		if (reopen) items.push({ label: t('重新打开关闭的标签页'), icon: RotateCcw, action: () => void act.openPage(reopen, true) });
-		if (items.length && visible.length > 1) items.push('separator');
-		if (visible.length > 1) items.push({ label: t('关闭标签页'), icon: X, action: () => void close([tab]) });
+		const page = act.pageActions(tab.key);
 		const others = visible.filter(item => item !== tab && !item.pinned);
-		if (others.length) items.push({ label: t('关闭其他标签页'), action: () => void close(others) });
 		const left = visible.slice(0, index).filter(item => !item.pinned);
-		if (left.length) items.push({ label: t('关闭左侧标签页'), action: () => void close(left) });
 		const right = visible.slice(index + 1).filter(item => !item.pinned);
-		if (right.length) items.push({ label: t('关闭右侧标签页'), action: () => void close(right) });
-		showContextMenu(items, at);
+		const closing = (label: string, tabs: Tab[], more = {}) => tabs.length > 0 && { label, ...more, action: () => void close(tabs) };
+		const pinning = (tab.pinned || visible.filter(item => item.pinned).length < limit - 1) && {
+			label: tab.pinned ? t('取消固定标签页') : t('固定标签页'), icon: tab.pinned ? PinOff : Pin,
+			action: () => setTabs(old => {
+				const rest = old.filter(item => item.key !== tab.key);
+				return [...rest.filter(item => item.pinned), { ...tab, pinned: !tab.pinned }, ...rest.filter(item => !item.pinned)];
+			}),
+		};
+		showContextMenu(menuGroups(
+			[pinning, reopen !== undefined && { label: t('重新打开关闭的标签页'), icon: RotateCcw, hint: shownKey('Mod-Shift-t'), action: () => void act.openPage(reopen, true) }],
+			// Its page's, as in the tree.
+			[page?.favorite, page?.link, tab.key !== slug && page?.beside],
+			[
+				closing(t('关闭标签页'), visible.length > 1 ? [tab] : [], { icon: X, hint: tab.key === slug ? shownKey('Mod-w') : undefined }),
+				closing(t('关闭其他标签页'), others),
+				closing(t('关闭左侧标签页'), left, { icon: ArrowLeftToLine }),
+				closing(t('关闭右侧标签页'), right, { icon: ArrowRightToLine }),
+			],
+		), at);
 	}
 
 	return (
@@ -204,15 +209,15 @@ export function PageStrip() {
 									else event.currentTarget.closest('.strip-items')?.querySelectorAll<HTMLButtonElement>('.strip-page')[at]?.focus();
 								}
 							}}>
-							<span className="strip-icon" aria-hidden>{page?.icon || <FileText />}</span>
+							<span className="strip-icon" aria-hidden><PathIcon icon={page?.icon} database={pages.get(tab.key)?.type === 'database'} /></span>
 							<span className="strip-name">{name}</span>
 						</button>
-						{visible.length > 1 && !tab.pinned && <button type="button" className="strip-close" title={t('关闭标签页')} aria-label={t('关闭标签页') + ' ' + name}
+						{visible.length > 1 && !tab.pinned && <button type="button" className="strip-close" data-tip={t('关闭标签页')} data-tip-keys={active ? shownKey('Mod-w') : undefined} aria-label={t('关闭标签页') + ' ' + name}
 							onClick={() => void close([tab])}><X aria-hidden /></button>}
 					</motion.div>;
 				})}
 			</motion.div>
-			<button type="button" className="strip-add" title={t('在新标签页打开页面')} aria-label={t('在新标签页打开页面')} onClick={act.searchForTab}><Plus aria-hidden /></button>
+			<button type="button" className="strip-add" data-tip={t('在新标签页打开页面')} data-tip-keys={shownKey('Mod-t')} aria-label={t('在新标签页打开页面')} onClick={act.searchForTab}><Plus aria-hidden /></button>
 		</nav>
 	);
 }

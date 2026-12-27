@@ -60,8 +60,8 @@ button.ai-assistant-channel:hover { background: var(--retainnote-hover); color: 
 	pointer-events: none; content: ''; opacity: 0;
 	transition: opacity var(--retainnote-dur) var(--retainnote-ease);
 }
-.ai-log::before { top: 0; background: linear-gradient(var(--ai-log-bg, var(--surface)), transparent); }
-.ai-log::after { bottom: 0; background: linear-gradient(transparent, var(--ai-log-bg, var(--surface))); }
+.ai-log::before { top: 0; background: var(--ai-log-bg, var(--surface)); mask-image: linear-gradient(currentColor, transparent); }
+.ai-log::after { bottom: 0; background: var(--ai-log-bg, var(--surface)); mask-image: linear-gradient(transparent, currentColor); }
 .ai-log[data-fade-top]::before, .ai-log[data-fade-bottom]::after { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .ai-log::before, .ai-log::after { transition: none; } }
 .ai-empty { box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; min-height: 100%; padding: var(--retainnote-sp-16) var(--retainnote-sp-16) var(--retainnote-sp-8); }
@@ -96,7 +96,7 @@ button.ai-assistant-channel:hover { background: var(--retainnote-hover); color: 
 /* What the author said, as Kettu draws a prompt: a bubble at the right, 80% wide at most (70% in AI 问答), rounded 12px
    on every corner, a 4% ink fill and no edge; 20px above it; its actions under it on hover, in a row 32px high. */
 .ai-user { display: flex; justify-content: flex-end; padding-top: var(--retainnote-sp-20); }
-.ai-bubble { max-width: 80%; padding: var(--retainnote-sp-10) var(--retainnote-sp-14); border: 0; border-radius: var(--retainnote-radius-lg); background: var(--retainnote-fill); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-body); line-height: 1.6; overflow-wrap: anywhere; }
+.ai-bubble { max-width: 80%; padding: var(--retainnote-sp-10) var(--retainnote-sp-14); border: 0; border-radius: var(--retainnote-radius-lg); background: var(--retainnote-hover); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-body); line-height: 1.6; overflow-wrap: anywhere; }
 .ai-pane.is-full .ai-bubble { max-width: 70%; padding: var(--retainnote-sp-12) var(--retainnote-sp-16); }
 /* What was said, drawn from its Markdown: its lines as they were written. */
 .ai-bubble p { margin: 0; white-space: pre-wrap; }
@@ -132,7 +132,7 @@ button.ai-assistant-channel:hover { background: var(--retainnote-hover); color: 
 .ai-expanded-table .ai-message .ai-table table { border-collapse: separate; }
 .ai-expanded-table .ai-message .ai-table th { position: sticky; top: 0; z-index: 2; background: var(--surface); }
 .ai-expanded-table .ai-message .ai-table [data-pin] td:first-child,
-.ai-expanded-table .ai-message .ai-table [data-pin] th:first-child { position: sticky; left: 0; background: var(--surface-raised); box-shadow: 1px 0 var(--retainnote-line); z-index: 1; }
+.ai-expanded-table .ai-message .ai-table [data-pin] th:first-child { position: sticky; left: 0; background: var(--surface-raised); box-shadow: var(--retainnote-line-after); z-index: 1; }
 .ai-expanded-table .ai-message .ai-table [data-pin] th:first-child { z-index: 3; background: var(--surface); }
 /* While words come in (Streamdown's caret, its --streamdown-caret on what holds them): a dot after the last of them, not
    after a code block or a table still being written (data-sd-caret-hidden). */
@@ -146,7 +146,7 @@ button.ai-assistant-channel:hover { background: var(--retainnote-hover); color: 
 }
 /* Each block of what the AI said (its room: ai-prose.css): a handle at its left on hover, to drag it into the article or click to put it there. */
 .ai-block-handle { position: absolute; top: var(--retainnote-sp-2); left: calc(var(--retainnote-sp-16) * -1); width: var(--retainnote-sp-14); height: var(--retainnote-sp-20); padding: 0; border: 0; border-radius: var(--retainnote-radius-xs); background: transparent; color: rgb(var(--gray)); opacity: 0; cursor: grab; transition: opacity var(--retainnote-dur-fast) var(--retainnote-ease), background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
-.ai-block-handle::before { display: block; width: 100%; height: 100%; background: currentColor; content: ''; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 10'%3E%3Cg fill='black'%3E%3Ccircle cx='1' cy='1' r='1'/%3E%3Ccircle cx='5' cy='1' r='1'/%3E%3Ccircle cx='1' cy='5' r='1'/%3E%3Ccircle cx='5' cy='5' r='1'/%3E%3Ccircle cx='1' cy='9' r='1'/%3E%3Ccircle cx='5' cy='9' r='1'/%3E%3C/g%3E%3C/svg%3E") center / var(--retainnote-sp-6) var(--retainnote-sp-10) no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 10'%3E%3Cg fill='black'%3E%3Ccircle cx='1' cy='1' r='1'/%3E%3Ccircle cx='5' cy='1' r='1'/%3E%3Ccircle cx='1' cy='5' r='1'/%3E%3Ccircle cx='5' cy='5' r='1'/%3E%3Ccircle cx='1' cy='9' r='1'/%3E%3Ccircle cx='5' cy='9' r='1'/%3E%3C/g%3E%3C/svg%3E") center / var(--retainnote-sp-6) var(--retainnote-sp-10) no-repeat; }
+.ai-block-handle::before { display: block; width: 100%; height: 100%; background: currentColor; content: ''; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 10'%3E%3Cg fill='black'%3E%3Crect x='0' y='0' width='2' height='2'/%3E%3Crect x='4' y='0' width='2' height='2'/%3E%3Crect x='0' y='4' width='2' height='2'/%3E%3Crect x='4' y='4' width='2' height='2'/%3E%3Crect x='0' y='8' width='2' height='2'/%3E%3Crect x='4' y='8' width='2' height='2'/%3E%3C/g%3E%3C/svg%3E") center / var(--retainnote-sp-6) var(--retainnote-sp-10) no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 10'%3E%3Cg fill='black'%3E%3Crect x='0' y='0' width='2' height='2'/%3E%3Crect x='4' y='0' width='2' height='2'/%3E%3Crect x='0' y='4' width='2' height='2'/%3E%3Crect x='4' y='4' width='2' height='2'/%3E%3Crect x='0' y='8' width='2' height='2'/%3E%3Crect x='4' y='8' width='2' height='2'/%3E%3C/g%3E%3C/svg%3E") center / var(--retainnote-sp-6) var(--retainnote-sp-10) no-repeat; }
 .ai-block:hover > .ai-block-handle, .ai-block-handle:focus-visible { opacity: 1; }
 .ai-block-handle:hover { background: var(--retainnote-hover); color: rgb(var(--gray-dark)); }
 .ai-block-handle[aria-expanded='true'], .ai-block.is-picked > .ai-block-handle { opacity: 1; }
@@ -353,7 +353,7 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
    a light blue edge and a soft glow round it a moment (the blue of blocks selected), then fading away slowly. */
 #settings-dialog [data-settings-card] { transition: box-shadow var(--retainnote-flash-short) var(--retainnote-ease); }
 /* A ring round it with room inside (6px of the card's colour first): what is at its edge (a heading) not against the ring. */
-#settings-dialog [data-settings-card].is-pointed { border-radius: var(--retainnote-radius-md); box-shadow: 0 0 0 var(--retainnote-sp-6) var(--retainnote-select), 0 0 0 var(--retainnote-sp-7) var(--retainnote-select-edge); transition-duration: var(--retainnote-dur); }
+#settings-dialog [data-settings-card].is-pointed { border-radius: var(--retainnote-radius-md); box-shadow: var(--retainnote-pointed); transition-duration: var(--retainnote-dur); }
 /* 设置's headings sit in a row with an icon and ⓘ: not the blog's (global.css) half a line under them. */
 #settings-dialog :is(h2, h3) { margin: 0; }
 /* ⓘ in a form of the AI page: a bare icon, not one of the form's buttons. */
@@ -479,7 +479,7 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .ai-page-link:hover, .ai-page-link:focus-visible { background: var(--retainnote-hover); outline: none; }
 .ai-page-link .ai-page-title { font-weight: 500; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 30%, transparent); text-underline-offset: var(--retainnote-sp-3); }
 .ai-page-icon { display: inline-block; margin-right: var(--retainnote-sp-4); line-height: 1; vertical-align: -0.1em; }
-.ai-page-icon:empty, .page-peek-icon:empty { width: 1em; height: 1em; background: currentColor; opacity: 0.55; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 3v5h5M9 13h6M9 17h4'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 3v5h5M9 13h6M9 17h4'/%3E%3C/svg%3E") center / contain no-repeat; }
+.ai-page-icon:empty, .page-peek-icon:empty { width: 1em; height: 1em; background: currentColor; opacity: 0.55; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Cpath fill-rule='evenodd' d='M4 1.75L12.5 1.75L20 6.08L20 22.25L4 22.25zM7.5 10.26L16.5 10.26L16.5 12.51L7.5 12.51zM7.5 15.26L13 15.26L13 17.51L7.5 17.51z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Cpath fill-rule='evenodd' d='M4 1.75L12.5 1.75L20 6.08L20 22.25L4 22.25zM7.5 10.26L16.5 10.26L16.5 12.51L7.5 12.51zM7.5 15.26L13 15.26L13 17.51L7.5 17.51z'/%3E%3C/svg%3E") center / contain no-repeat; }
 .ai-page-chip { display: inline-flex; align-items: center; min-width: 0; max-width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .ai-page-context-chip { box-sizing: border-box; max-width: min(100%, 240px); }
 .ai-page-chip .ai-page-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -509,7 +509,7 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .file-peek-number { position: sticky; left: 0; padding: 0 var(--retainnote-sp-10) 0 var(--retainnote-sp-6); background: var(--surface-raised); color: rgb(var(--gray)); text-align: right; font-variant-numeric: tabular-nums; user-select: none; }
 .file-peek-text { padding-right: var(--retainnote-sp-12); white-space: pre; }
 .file-peek-line.is-marked { background: color-mix(in srgb, var(--warning) 13%, transparent); }
-.file-peek-line.is-marked .file-peek-number { background: color-mix(in srgb, var(--warning) 22%, var(--surface-raised)); color: rgb(var(--black)); box-shadow: inset var(--retainnote-sp-2) 0 0 var(--warning); }
+.file-peek-line.is-marked .file-peek-number { background: color-mix(in srgb, var(--warning) 22%, var(--surface-raised)); color: rgb(var(--black)); box-shadow: var(--retainnote-mark-warning); }
 .file-peek-foot { display: flex; flex: none; align-items: center; justify-content: space-between; gap: var(--retainnote-sp-8); padding: var(--retainnote-sp-4) var(--retainnote-sp-12); border-top: 1px solid var(--retainnote-line); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; }
 .file-peek-link { flex: none; padding: 0; border: 0; background: none; color: rgb(var(--gray-dark)); font: inherit; font-weight: 500; cursor: pointer; }
 .file-peek-link:hover { color: rgb(var(--black)); text-decoration: underline; text-underline-offset: var(--retainnote-sp-2); }
@@ -525,7 +525,7 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .file-peek-entry-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .file-peek-more { color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 .file-peek-loading { display: flex; flex-direction: column; gap: var(--retainnote-sp-8); padding: var(--retainnote-sp-12) var(--retainnote-sp-14); }
-.file-peek-loading span { height: var(--retainnote-sp-10); border-radius: var(--retainnote-radius-xs); background: var(--retainnote-fill-2); }
+.file-peek-loading span { height: var(--retainnote-sp-10); border-radius: var(--retainnote-radius-xs); background: var(--retainnote-selected); }
 .file-peek-loading span:nth-child(1) { width: 75%; }
 .file-peek-loading span:nth-child(2) { width: 90%; }
 .file-peek-loading span:nth-child(3) { width: 60%; }
@@ -545,7 +545,7 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .cite-peek-title { min-width: 0; overflow: hidden; color: rgb(var(--black)); font-size: var(--retainnote-fs-body); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .cite-peek-section { flex: 1 1 auto; min-width: 0; overflow: hidden; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); text-overflow: ellipsis; white-space: nowrap; }
 .cite-peek-lines { position: relative; max-height: 168px; margin-top: var(--retainnote-sp-8); padding-left: var(--retainnote-sp-12); overflow: hidden; border-left: var(--retainnote-sp-2) solid var(--retainnote-line); overflow-wrap: anywhere; }
-.cite-peek-lines.is-cut::after { position: absolute; right: 0; bottom: 0; left: 0; height: var(--retainnote-sp-28); background: linear-gradient(transparent, var(--surface-raised)); content: ''; pointer-events: none; }
+.cite-peek-lines.is-cut::after { position: absolute; right: 0; bottom: 0; left: 0; height: var(--retainnote-sp-28); background: var(--surface-raised); mask-image: linear-gradient(transparent, currentColor); content: ''; pointer-events: none; }
 .cite-peek-lines > :first-child { margin-top: 0; }
 .cite-peek-lines > :last-child { margin-bottom: 0; }
 .cite-peek-lines p, .cite-peek-lines ul, .cite-peek-lines ol { margin: 0 0 var(--retainnote-sp-6); }
@@ -564,7 +564,7 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .ai-quote-row .ai-quote { flex: 1; min-width: 0; }
 .ai-user-quote { max-width: 88%; margin-bottom: var(--retainnote-sp-2); color: rgb(var(--gray)); }
 /* Over what is selected of an answer: 引用 and 问问. */
-.ai-selection-bar { position: fixed; z-index: 60; display: inline-flex; gap: var(--retainnote-sp-2); padding: var(--retainnote-sp-2); transform: translateX(-50%); border-radius: var(--retainnote-radius-md); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-pop); }
+.ai-selection-bar { position: fixed; z-index: 60; display: inline-flex; gap: var(--retainnote-sp-2); padding: var(--retainnote-sp-2); transform: translateX(-50%); border-radius: var(--retainnote-radius-md); background: var(--retainnote-shell-raised); box-shadow: var(--retainnote-shadow-pop); }
 .ai-selection-bar > button { display: inline-flex; align-items: center; gap: var(--retainnote-sp-4); white-space: nowrap; height: var(--retainnote-h-sm); padding: 0 var(--retainnote-sp-8); border: 0; border-radius: var(--retainnote-radius-sm); background: none; color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-ui); cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-selection-bar > button:hover { background: var(--retainnote-hover); }
 .ai-selection-bar svg { width: var(--retainnote-sp-14); height: var(--retainnote-sp-14); }
@@ -611,7 +611,7 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .ai-question-choices { display: flex; flex-direction: column; gap: var(--retainnote-sp-4); }
 .ai-question-choices button { display: flex; flex-direction: column; align-items: flex-start; gap: var(--retainnote-sp-2); padding: var(--retainnote-sp-8) var(--retainnote-sp-12); border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); background: var(--surface); color: rgb(var(--gray-dark)); font: inherit; font-size: var(--retainnote-fs-ui); text-align: left; cursor: pointer; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease), border-color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-question-choices button:hover:not(:disabled) { background: var(--retainnote-hover); }
-.ai-question-choices button.is-chosen { border-color: rgb(var(--black)); color: rgb(var(--black)); box-shadow: inset 0 0 0 1px rgb(var(--black)); }
+.ai-question-choices button.is-chosen { border-color: rgb(var(--black)); color: rgb(var(--black)); box-shadow: var(--retainnote-ring-ink); }
 .ai-question-note { color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 .ai-question-words { width: 100%; box-sizing: border-box; padding: var(--retainnote-sp-4) var(--retainnote-sp-8); border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); background: var(--surface); color: inherit; font: inherit; font-size: var(--retainnote-fs-ui); }
 .ai-question-actions { display: flex; gap: var(--retainnote-sp-8); }
@@ -624,7 +624,7 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 /* At the bottom right of the conversation: what was asked in it (Transcript.tsx AskedList), a round floating button as
    OpenChamber's floating surfaces (opaque: nothing blurred under it as words stream past). */
 .ai-corner { position: absolute; right: var(--retainnote-sp-20); bottom: var(--retainnote-sp-12); z-index: 3; display: flex; gap: var(--retainnote-sp-8); align-items: center; }
-.ai-asked-button { position: relative; display: grid; place-items: center; width: var(--retainnote-h-sm); height: var(--retainnote-h-sm); padding: 0; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-pill); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-sm); color: rgb(var(--gray)); cursor: pointer; transition: color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-asked-button { position: relative; display: grid; place-items: center; width: var(--retainnote-h-sm); height: var(--retainnote-h-sm); padding: 0; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); background: var(--retainnote-key) var(--surface-raised); box-shadow: var(--retainnote-key-edge); color: rgb(var(--gray)); cursor: pointer; transition: color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-asked-button svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
 .ai-asked-button:hover, .ai-asked-button.is-open { color: rgb(var(--black)); }
 /* Away from the end (OpenChamber's ScrollToBottomButton): a pill over the column's foot, centred in it, its arrow in a
@@ -672,9 +672,9 @@ pre.ai-subagent-error { max-height: 160px; overflow: auto; white-space: pre-wrap
 .ai-rail-filter { min-width: 0; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-sm); }
 .ai-rail-snippet { display: block; overflow: hidden; text-overflow: ellipsis; color: rgb(var(--gray)); }
 .ai-rail-mark mark { background: color-mix(in srgb, var(--retainnote-annotation) 28%, transparent); color: inherit; }
-.ai-rail-mark.is-highlighted { box-shadow: inset 0 0 0 1px var(--retainnote-line); }
+.ai-rail-mark.is-highlighted { box-shadow: var(--retainnote-ring); }
 .ai-user.is-flashed .ai-bubble { animation: ai-said-flash var(--retainnote-flash) ease-out; }
-@keyframes ai-said-flash { from { box-shadow: 0 0 0 var(--retainnote-sp-2) rgb(var(--gray-dark)); } to { box-shadow: 0 0 0 var(--retainnote-sp-2) transparent; } }
+@keyframes ai-said-flash { from { box-shadow: var(--retainnote-halo-ink); } to { box-shadow: 0 0 0 var(--retainnote-sp-2) transparent; } }
 
 
 /* What it asks leave for, to be read before it is allowed. */
@@ -744,7 +744,7 @@ details.ai-compaction > summary:hover { color: var(--oc-tools-title, rgb(var(--g
 .ai-paste > pre { max-height: 240px; margin: var(--retainnote-sp-4) 0 0; padding: var(--retainnote-sp-8) var(--retainnote-sp-12); overflow: auto; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); background: var(--retainnote-card); color: rgb(var(--gray-dark)); font-family: var(--font-mono); font-size: var(--retainnote-fs-caption); white-space: pre; }
 
 /* An article named with @ in the input: a link to it, drawn as its mention (its page, its title). */
-.ai-input .ProseMirror a[href^="/blog/"], .ai-input .ProseMirror a[href^="/wiki/"] { padding: 0 var(--retainnote-sp-2) 0 1.2em; border-radius: var(--retainnote-radius-xs); background: var(--retainnote-hover) no-repeat 0.2em center / 0.9em; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23908f8b' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 3v5h5M9 13h6M9 17h4'/%3E%3C/svg%3E"); color: inherit; font-weight: 500; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 30%, transparent); text-underline-offset: var(--retainnote-sp-3); }
+.ai-input .ProseMirror a[href^="/blog/"], .ai-input .ProseMirror a[href^="/wiki/"] { padding: 0 var(--retainnote-sp-2) 0 1.2em; border-radius: var(--retainnote-radius-xs); background: var(--retainnote-hover) no-repeat 0.2em center / 0.9em; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23908f8b'%3E%3Cpath fill-rule='evenodd' d='M4 1.75L12.5 1.75L20 6.08L20 22.25L4 22.25zM7.5 10.26L16.5 10.26L16.5 12.51L7.5 12.51zM7.5 15.26L13 15.26L13 17.51L7.5 17.51z'/%3E%3C/svg%3E"); color: inherit; font-weight: 500; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 30%, transparent); text-underline-offset: var(--retainnote-sp-3); }
 
 /* The makers' logos (logos.ts): one colour under the input, their own in the picker. */
 .ai-logo { display: inline-grid; flex: none; place-items: center; width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); font-size: var(--retainnote-icon-md); line-height: 1; }
@@ -915,7 +915,7 @@ details.ai-compaction > summary:hover { color: var(--oc-tools-title, rgb(var(--g
 .ai-digest-error { display: block; margin: var(--retainnote-sp-2) 0 0; color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); }
 /* Where a line of it is from, shown a moment. */
 .ai-answer.is-flashed { border-radius: var(--retainnote-radius-xs); animation: ai-answer-flash var(--retainnote-flash) var(--retainnote-ease-out); }
-@keyframes ai-answer-flash { from { background: rgba(var(--black), 0.07); box-shadow: 0 0 0 var(--retainnote-sp-6) rgba(var(--black), 0.07); } to { background: transparent; box-shadow: 0 0 0 var(--retainnote-sp-6) transparent; } }
+@keyframes ai-answer-flash { from { background: rgba(var(--black), 0.07); box-shadow: var(--retainnote-halo); } to { background: transparent; box-shadow: 0 0 0 var(--retainnote-sp-6) transparent; } }
 @media (prefers-reduced-motion: reduce) {
 	.ai-answer.is-flashed, .ai-digest-icon .is-spinning { animation: none; }
 }
@@ -1140,7 +1140,7 @@ details.ai-compaction > summary:hover { color: var(--oc-tools-title, rgb(var(--g
 .ai-plan-card-bar { display: flex; align-items: center; gap: var(--retainnote-sp-8); margin-top: var(--retainnote-sp-8); }
 .ai-plan-views { display: inline-flex; padding: var(--retainnote-sp-2); border-radius: var(--retainnote-radius-md); background: var(--retainnote-hover); }
 .ai-plan-views button { height: var(--retainnote-sp-22); padding: 0 var(--retainnote-sp-8); border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; }
-.ai-plan-views button[aria-pressed="true"] { background: var(--surface); color: rgb(var(--black)); box-shadow: 0 0 0 1px var(--retainnote-line); }
+.ai-plan-views button[aria-pressed="true"] { background: var(--surface); color: rgb(var(--black)); box-shadow: var(--retainnote-rim); }
 .ai-plan-card-copy { margin-left: auto; }
 .ai-plan-card-copy button { display: inline-flex; align-items: center; gap: var(--retainnote-sp-4); height: var(--retainnote-sp-22); padding: 0 var(--retainnote-sp-6); border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; }
 .ai-plan-card-copy button:hover { background: var(--retainnote-hover); color: rgb(var(--gray-dark)); }
@@ -1228,7 +1228,7 @@ html[data-theme='dark'] .agent-logo-dark + .agent-logo-light { display: none; }
 .agent-logo.cm-tile-logo { width: var(--retainnote-sp-24); height: var(--retainnote-sp-24); }
 .agent-logo.cm-logo.is-letter, .agent-logo.cm-tile-logo.is-letter { border-radius: var(--retainnote-radius-xs); filter: none; }
 /* The row the arrows are at, while the list has the keys: a thin ring. */
-#cm-list:focus-visible .cm-cursor { box-shadow: inset 0 0 0 1px rgb(var(--gray-dark) / 0.35); }
+#cm-list:focus-visible .cm-cursor { box-shadow: var(--retainnote-ring-strong); }
 @media (prefers-reduced-motion: reduce) {
 	.cm-disclosure { transition: none; }
 }
@@ -1287,7 +1287,7 @@ html[data-theme='dark'] .agent-logo-dark + .agent-logo-light { display: none; }
 	--activity-secondary: var(--oc-tools-description);
 	--activity-muted-strong: var(--oc-tools-description);
 	--activity-accent: rgb(var(--black));
-	--activity-surface: var(--retainnote-fill);
+	--activity-surface: var(--retainnote-hover);
 	--activity-danger-surface: var(--oc-status-error-background);
 }
 .activity-reply { display: flex; flex-direction: column; min-width: 0; }
@@ -1388,7 +1388,7 @@ html[data-theme='dark'] .agent-logo-dark + .agent-logo-light { display: none; }
 .activity-approval[data-decision='rejected'] svg { color: rgb(var(--gray)); }
 .activity-thumb { flex: none; width: var(--retainnote-sp-24); height: var(--retainnote-sp-18); border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-xs); object-fit: cover; }
 /* A running step's words: quiet, a light sweeping across them in the ink. */
-.activity-shimmer { background-image: linear-gradient(90deg, var(--oc-tools-description) 0%, var(--oc-tools-description) 40%, var(--activity-accent) 50%, var(--oc-tools-description) 60%, var(--oc-tools-description) 100%); background-size: 250% 100%; background-position: 100% 0; -webkit-background-clip: text; background-clip: text; color: transparent; animation: activity-shimmer var(--retainnote-shimmer-period) linear infinite; }
+.activity-shimmer { background-image: var(--retainnote-shimmer-ink); background-size: 250% 100%; background-position: 100% 0; -webkit-background-clip: text; background-clip: text; color: transparent; animation: activity-shimmer var(--retainnote-shimmer-period) linear infinite; }
 @keyframes activity-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
 .oc-busy-dots { display: inline-flex; color: var(--oc-tools-description); }
 /* The foot while the steps go on: OpenChamber's loader turning in the icons' column. */
@@ -1451,7 +1451,7 @@ html[data-theme='dark'] .agent-logo-dark + .agent-logo-light { display: none; }
 .ai-ansi-red { color: var(--danger); }
 .ai-ansi-green { color: var(--success); }
 .ai-ansi-yellow { color: var(--warning); }
-.ai-ansi-blue { color: var(--retainnote-focus); }
+.ai-ansi-blue { color: var(--retainnote-ansi-blue); }
 .ai-ansi-magenta { color: var(--retainnote-ansi-magenta); }
 .ai-ansi-cyan { color: var(--retainnote-ansi-cyan); }
 
@@ -1477,7 +1477,7 @@ html[data-theme='dark'] .agent-logo-dark + .agent-logo-light { display: none; }
 .activity-capsule-bar { position: relative; display: flex; min-width: 0; }
 .activity-reply[data-open] > .activity-capsule-bar { position: sticky; top: 0; z-index: 3; }
 .activity-reply[data-stuck] > .activity-capsule-bar::before { content: ''; position: absolute; z-index: -1; top: calc(var(--retainnote-sp-8) * -1); right: -100vmax; bottom: calc(var(--retainnote-sp-4) * -1); left: -100vmax; background: var(--ai-log-bg, var(--surface)); }
-.activity-reply[data-stuck] > .activity-capsule-bar::after { content: ''; position: absolute; z-index: -1; top: calc(100% + var(--retainnote-sp-4)); right: -100vmax; left: -100vmax; height: var(--retainnote-sp-12); background: linear-gradient(var(--ai-log-bg, var(--surface)), transparent); pointer-events: none; }
+.activity-reply[data-stuck] > .activity-capsule-bar::after { content: ''; position: absolute; z-index: -1; top: calc(100% + var(--retainnote-sp-4)); right: -100vmax; left: -100vmax; height: var(--retainnote-sp-12); background: var(--ai-log-bg, var(--surface)); mask-image: linear-gradient(currentColor, transparent); pointer-events: none; }
 .activity-capsule-words { display: flex; align-items: center; min-width: 0; }
 .activity-capsule-lead { display: flex; align-items: center; gap: var(--retainnote-sp-6); min-width: 0; }
 .activity-capsule-label { flex: none; max-width: 100%; overflow: hidden; padding: 0; border: 0; border-radius: var(--retainnote-radius-xs); background-color: transparent; color: var(--oc-tools-title); font: inherit; text-overflow: ellipsis; white-space: nowrap; cursor: inherit; }
@@ -1505,12 +1505,12 @@ button.activity-capsule-failed:hover { text-decoration: underline; }
 /* Folded, a part shows it opens (a click); opened, it closes. */
 .ai-fold-body[data-fold] [data-fold-key] { cursor: zoom-in; }
 .ai-fold-body[data-fold] [data-fold-key][data-fold-open] { cursor: zoom-out; }
-.ai-fold-body [data-fold-key][data-fold-open] { margin-left: calc(var(--retainnote-sp-8) * -1); padding-left: var(--retainnote-sp-8); border-radius: var(--retainnote-radius-xs); background: color-mix(in srgb, var(--retainnote-focus) 6%, transparent); box-shadow: inset var(--retainnote-sp-2) 0 0 var(--retainnote-select-edge); }
+.ai-fold-body [data-fold-key][data-fold-open] { margin-left: calc(var(--retainnote-sp-8) * -1); padding-left: var(--retainnote-sp-8); border-radius: var(--retainnote-radius-xs); background: color-mix(in srgb, var(--retainnote-focus) 6%, transparent); box-shadow: var(--retainnote-mark-select); }
 .ai-fold-ghost { z-index: 0; }
 .ai-fold-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--retainnote-sp-4) var(--retainnote-sp-8); margin-top: var(--retainnote-sp-4); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); font-weight: 400; line-height: var(--retainnote-sp-20); }
 .ai-fold-count { font-variant-numeric: tabular-nums; }
 /* The bar: a segmented control; its thumb moved by the position (its CSS var), a slide at rest, none while dragged. */
-.ai-fold-bar { position: relative; display: grid; flex: none; grid-template-columns: repeat(5, var(--retainnote-sp-24)); padding: var(--retainnote-sp-2); border-radius: var(--retainnote-radius-pill); background: var(--retainnote-fill); box-shadow: inset 0 1px var(--retainnote-sp-2) var(--retainnote-hover); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.ai-fold-bar { position: relative; display: grid; flex: none; grid-template-columns: repeat(5, var(--retainnote-sp-24)); padding: var(--retainnote-sp-2); border-radius: var(--retainnote-radius-pill); background: var(--retainnote-hover); box-shadow: var(--retainnote-well-edge); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 .ai-fold-bar:focus-visible { outline: var(--retainnote-sp-2) solid var(--retainnote-select-edge); outline-offset: 1px; }
 .ai-fold-bar.is-moving { cursor: grabbing; }
 .ai-fold-thumb { position: absolute; top: var(--retainnote-sp-2); bottom: var(--retainnote-sp-2); left: var(--retainnote-sp-2); width: var(--retainnote-sp-24); border-radius: var(--retainnote-radius-pill); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-sm); pointer-events: none; transform: translateX(calc((var(--fold-pos, 1) - 1) * var(--retainnote-sp-24))); transition: transform var(--retainnote-dur) var(--retainnote-ease); will-change: transform; }
@@ -1529,7 +1529,7 @@ button.activity-capsule-failed:hover { text-decoration: underline; }
 .ai-fold-better svg { width: var(--retainnote-sp-12); height: var(--retainnote-sp-12); color: var(--retainnote-focus); stroke-width: var(--retainnote-icon-stroke); }
 /* Where a fold cut a part short (ai-streamdown.tsx foldMarks): a quiet ⋯ chip, not a … read as the AI trailing off;
    the part it ends opens clicked (in the blue as the pointer is on the part). Its ⋯ drawn here: not copied, not found. */
-.ai-fold-more { display: inline-block; min-width: var(--retainnote-sp-20); height: var(--retainnote-sp-15); margin-left: var(--retainnote-sp-4); padding: 0 var(--retainnote-sp-5); border-radius: var(--retainnote-radius-pill); background: var(--retainnote-fill); color: rgb(var(--gray)); font-size: var(--retainnote-sp-12); font-weight: 600; line-height: var(--retainnote-sp-14); text-align: center; text-indent: 0; vertical-align: 1px; cursor: zoom-in; user-select: none; -webkit-user-select: none; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease), color var(--retainnote-dur-fast) var(--retainnote-ease); }
+.ai-fold-more { display: inline-block; min-width: var(--retainnote-sp-20); height: var(--retainnote-sp-15); margin-left: var(--retainnote-sp-4); padding: 0 var(--retainnote-sp-5); border-radius: var(--retainnote-radius-pill); background: var(--retainnote-hover); color: rgb(var(--gray)); font-size: var(--retainnote-sp-12); font-weight: 600; line-height: var(--retainnote-sp-14); text-align: center; text-indent: 0; vertical-align: 1px; cursor: zoom-in; user-select: none; -webkit-user-select: none; transition: background-color var(--retainnote-dur-fast) var(--retainnote-ease), color var(--retainnote-dur-fast) var(--retainnote-ease); }
 .ai-fold-more::before { content: '⋯'; }
 .ai-fold-body [data-fold-key]:hover .ai-fold-more { background: var(--retainnote-select); color: var(--retainnote-focus); }
 /* Its level's panel, over the row: the bar of the five levels, what this one shows, how much; AI 概括, AI 折得更准. */
@@ -1644,7 +1644,7 @@ pre.ai-compare-error { margin: 0; color: var(--danger); font-size: var(--retainn
 .ai-file-modes { display: inline-flex; gap: var(--retainnote-sp-2); padding: var(--retainnote-sp-2); border-radius: var(--retainnote-radius-md); background: var(--retainnote-hover); }
 .ai-file-mode { height: var(--retainnote-sp-22); padding: 0 var(--retainnote-sp-8); border: 0; border-radius: var(--retainnote-radius-sm); background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-caption); cursor: pointer; }
 .ai-file-mode:hover { color: rgb(var(--black)); }
-.ai-file-mode.is-on { background: var(--surface); color: rgb(var(--black)); font-weight: 500; box-shadow: 0 0 0 1px var(--retainnote-line); }
+.ai-file-mode.is-on { background: var(--surface); color: rgb(var(--black)); font-weight: 500; box-shadow: var(--retainnote-rim); }
 .ai-file-outside { display: inline-flex; align-items: center; gap: var(--retainnote-sp-4); color: var(--warning); font-weight: 500; }
 .ai-file-outside svg { width: var(--retainnote-sp-13); height: var(--retainnote-sp-13); }
 .ai-file-size { margin-left: auto; color: rgb(var(--gray)); font-variant-numeric: tabular-nums; }
@@ -1662,7 +1662,7 @@ select.ai-file-encoding { padding: var(--retainnote-sp-2) var(--retainnote-sp-4)
 .ai-file-number { position: sticky; left: 0; padding: 0 var(--retainnote-sp-10) 0 var(--retainnote-sp-6); background: var(--surface); color: rgb(var(--gray-light)); text-align: right; font-variant-numeric: tabular-nums; user-select: none; }
 .ai-file-text { padding-right: var(--retainnote-sp-16); white-space: pre; }
 .ai-file-line.is-marked { background: color-mix(in srgb, var(--warning) 13%, transparent); }
-.ai-file-line.is-marked .ai-file-number { background: color-mix(in srgb, var(--warning) 22%, var(--surface)); color: rgb(var(--black)); box-shadow: inset var(--retainnote-sp-2) 0 0 var(--warning); }
+.ai-file-line.is-marked .ai-file-number { background: color-mix(in srgb, var(--warning) 22%, var(--surface)); color: rgb(var(--black)); box-shadow: var(--retainnote-mark-warning); }
 .ai-file-diff { padding: var(--retainnote-sp-8) var(--retainnote-sp-10) var(--retainnote-sp-16); }
 .ai-file-diff .ai-diff { border: 0; }
 .ai-file-diff .ai-diff-body { max-height: none; overflow: visible; }

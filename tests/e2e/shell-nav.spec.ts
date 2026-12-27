@@ -44,7 +44,7 @@ test.describe('‹ › and the history', () => {
 		await page.locator('.page-rename').fill('甲页改了名');
 		await page.keyboard.press('Enter');
 		await expect(pageRow(page, '甲页改了名')).toBeVisible();
-		await expect(page.locator('#go-back')).toHaveAttribute('title', /后退到「甲页改了名」/u);
+		await expect(page.locator('#go-back')).toHaveAttribute('data-tip', /后退到「甲页改了名」/u);
 
 		// Held (as a browser's): listed, and letting go does not step too.
 		const back = await page.locator('#go-back').boundingBox();

@@ -4,11 +4,14 @@ import { Plugin, PluginKey, TextSelection } from '@milkdown/prose/state';
 import { Decoration, DecorationSet, type EditorView } from '@milkdown/prose/view';
 import { $prose } from '@milkdown/utils';
 
+import { t } from '@blog/i18n/index.mjs';
 import { ARTICLE_ADDRESS } from '@blog/markdown/articles/rules.mjs';
 import { pageLinked } from './page-line.ts';
 import { changedRange } from '@blog/editor-kit/changed-range.ts';
 import { fileKind, fileKindName, fileSize } from '@blog/markdown/files/file-kinds.mjs';
 import { linkedArticleFile } from './file-links';
+import { ellipsis } from '@blog/icons/actions.ts';
+import { markup } from '@blog/icons/draw.ts';
 import type { ArticleGlance } from '../api/articles.ts';
 import { linkedHeading, linkPreviewPlugins } from './link-preview.ts';
 
@@ -104,7 +107,8 @@ function fileCardMeta(path: string, size: number | null): HTMLElement {
 	more.type = 'button';
 	more.className = 'pm-file-card-more';
 	more.dataset.fileMenu = path;
-	more.textContent = '⋯';
+	more.innerHTML = markup(ellipsis, { size: 16 });
+	Object.assign(more, { title: t('更多'), ariaLabel: t('更多') });
 	meta.append(more);
 	return meta;
 }
@@ -209,6 +213,17 @@ async function mentionAt(view: EditorView, host: ArticleLinkHost, at: number): P
 	view.focus();
 }
 
+/** A link to a page clicked: the page opened here, at the heading it names (⌘: in a tab of its own); false for any other link. */
+export function openArticleLink(host: ArticleLinkHost, href: string, event: MouseEvent): boolean {
+	const slug = ARTICLE_ADDRESS.exec(href)?.[2];
+	if (!slug) return false;
+	const heading = linkedHeading(href);
+	if ((event.metaKey || event.ctrlKey) && host.openInNewTab) host.openInNewTab(slug, heading || undefined);
+	else if (heading) host.openArticle(slug, heading);
+	else host.openArticle(slug);
+	return true;
+}
+
 export function articleLinkPlugins(host: ArticleLinkHost): MilkdownPlugin[] {
 	const plugin = $prose(
 		() =>
@@ -262,13 +277,8 @@ export function articleLinkPlugins(host: ArticleLinkHost): MilkdownPlugin[] {
 						if (event.shiftKey || event.button !== 0) return false;
 						const link = (event.target as Element | null)?.closest?.('a[href]');
 						const href = link?.getAttribute('href') ?? '';
-						const slug = ARTICLE_ADDRESS.exec(href)?.[2];
-						if (slug) {
+						if (openArticleLink(host, href, event)) {
 							event.preventDefault();
-							const heading = linkedHeading(href);
-							if ((event.metaKey || event.ctrlKey) && host.openInNewTab) host.openInNewTab(slug, heading || undefined);
-							else if (heading) host.openArticle(slug, heading);
-							else host.openArticle(slug);
 							return true;
 						}
 						if (!/^(?:https?:|mailto:)/iu.test(href)) return false;

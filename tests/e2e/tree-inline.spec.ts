@@ -208,6 +208,7 @@ test.describe('touch sidebar', () => {
 		const start = page.url();
 		const target = row(page, parent);
 		await target.locator('.page-more').tap();
+		await page.getByRole('menuitem', { name: '在下面新建', exact: true }).tap();
 		await page.getByRole('menuitem', { name: '在侧栏新建子页面' }).tap();
 		const name = draft(page).locator('input');
 		await expect(name).toBeFocused();
@@ -215,6 +216,7 @@ test.describe('touch sidebar', () => {
 		await draft(page).getByRole('button', { name: '取消' }).tap();
 		await expect(draft(page)).toHaveCount(0);
 		await target.locator('.page-more').tap();
+		await page.getByRole('menuitem', { name: '在下面新建', exact: true }).tap();
 		await page.getByRole('menuitem', { name: '在侧栏新建子页面' }).tap();
 		await name.fill('手指创建');
 		await draft(page).getByRole('button', { name: '创建子页面' }).tap();

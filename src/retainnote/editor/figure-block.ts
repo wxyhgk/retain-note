@@ -11,6 +11,9 @@ import { t } from '@blog/i18n/index.mjs';
 import { loadWhenNear } from '@blog/editor-kit/near-screen.ts';
 import { animate } from 'motion';
 import { DUR, EASE_OUT, OUT, SPRING } from '../ui/motion-tokens';
+import * as actions from '@blog/icons/actions.ts';
+import * as icons from '@blog/icons/blocks.ts';
+import { markup, type Drawing } from '@blog/icons/draw.ts';
 
 /**
  * Pictures as the blog shows them (`src/figures/`): an image alone in its
@@ -175,17 +178,18 @@ export function welcomeFigures(view: EditorView, positions: readonly number[], c
 	positions.forEach((pos, index) => figureViews.get(view.nodeDOM(pos) as Node)?.arrive(caption && index === positions.length - 1));
 }
 
-/** lucide's (ISC) icons for the picture's tools, drawn in the text's colour. */
-const ICON = (body: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
-const ICONS = {
-	left: ICON('<path d="M21 5H3"/><path d="M15 12H3"/><path d="M17 19H3"/>'),
-	center: ICON('<path d="M21 5H3"/><path d="M17 12H7"/><path d="M19 19H5"/>'),
-	right: ICON('<path d="M21 5H3"/><path d="M21 12H9"/><path d="M21 19H7"/>'),
-	caption: ICON('<path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/>'),
-	replace: ICON('<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>'),
-	large: ICON('<path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/>'),
-	remove: ICON('<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>'),
-};
+/** The picture's tools, each with its icon. */
+const TOOLS = {
+	left: icons.placeLeft,
+	center: icons.placeCenter,
+	right: icons.placeRight,
+	caption: icons.caption,
+	replace: actions.arrowRightLeft,
+	large: actions.maximize2,
+	download: actions.download,
+	remove: actions.trash2,
+	more: actions.ellipsis,
+} satisfies Record<string, Drawing>;
 
 /** The picture as large as the window holds it, over everything (看大图); a click or Esc and it is gone. */
 function showLarge(src: string, alt: string): void {
@@ -222,7 +226,12 @@ export type FigureHost = {
 	pictureSizes?(): Record<string, [number, number]> | undefined;
 	/** Pictures put in the page's folder (`img/`): the paths they got there. */
 	upload?(files: readonly File[]): Promise<string[]>;
+	/** The block's menu, under the ⋯ of its tools; without one (a guest's page), 换一张图 and 删除图片 are among the tools. */
+	menu?(pos: number, anchor: HTMLElement): void;
 };
+
+/** What is done with a picture, as its block's menu has it (block-menu.ts). */
+export type FigureAction = { key: string; label: string; icon: Drawing; run(): void };
 
 class FigureView implements NodeView {
 	readonly dom: HTMLElement;
@@ -292,20 +301,20 @@ class FigureView implements NodeView {
 		figureViews.set(this.dom, this);
 	}
 
-	/** Its tools, over its top right when pointed at (as Notion's): where it sits, its caption, another picture, larger, away. */
+	/** Its tools, over its top right when pointed at (as Notion's): where it sits, its caption, larger, a file of it, the rest in ⋯. */
 	private tools(): HTMLElement {
 		const bar = document.createElement('div');
 		bar.className = 'pm-figure-tools';
 		bar.setAttribute('role', 'toolbar');
 		bar.setAttribute('aria-label', t('图片'));
-		const button = (name: keyof typeof ICONS, label: string, act: () => void) => {
+		const button = (name: keyof typeof TOOLS, label: string, act: () => void) => {
 			const made = document.createElement('button');
 			made.type = 'button';
 			made.className = 'pm-figure-tool';
 			made.dataset.figureTool = name;
 			made.title = label;
 			made.setAttribute('aria-label', label);
-			made.innerHTML = ICONS[name];
+			made.innerHTML = markup(TOOLS[name], { size: 16 });
 			// Pressed, not taken by the editor (its selection, its focus): the tool's.
 			made.addEventListener('mousedown', (event) => event.preventDefault());
 			made.addEventListener('click', (event) => {
@@ -316,16 +325,21 @@ class FigureView implements NodeView {
 			return made;
 		};
 		const line = () => Object.assign(document.createElement('span'), { className: 'pm-figure-tools-line' });
+		const menu = this.host.menu;
+		const more = button('more', t('更多'), () => {
+			const pos = this.getPos();
+			if (pos !== undefined) menu?.(pos, more);
+		});
+		more.setAttribute('aria-haspopup', 'menu');
 		bar.append(
 			button('left', t('靠左'), () => this.align('left')),
 			button('center', t('居中'), () => this.align(null)),
 			button('right', t('靠右'), () => this.align('right')),
 			line(),
 			button('caption', t('写图注'), () => this.focusCaption()),
-			...(this.host.upload ? [button('replace', t('换一张图'), () => this.replace())] : []),
-			button('large', t('看大图'), () => { if (this.image.naturalWidth) showLarge(this.image.src, this.node.attrs.alt as string); }),
-			line(),
-			button('remove', t('删除图片'), () => this.remove()),
+			button('large', t('看大图'), () => this.large()),
+			button('download', t('下载图片'), () => this.download()),
+			...(menu ? [more] : [...(this.host.upload ? [button('replace', t('换一张图'), () => this.replace())] : []), line(), button('remove', t('删除图片'), () => this.remove())]),
 		);
 		return bar;
 	}
@@ -333,11 +347,46 @@ class FigureView implements NodeView {
 	syncAccess(): void {
 		const readonly = !this.view.editable;
 		this.caption.readOnly = readonly;
-		for (const element of this.frame.querySelectorAll<HTMLElement>('.pm-figure-handle, .pm-figure-tool:not([data-figure-tool="large"]), .pm-figure-tools-line')) {
+		for (const element of this.frame.querySelectorAll<HTMLElement>('.pm-figure-handle, .pm-figure-tool:not([data-figure-tool="large"], [data-figure-tool="download"]), .pm-figure-tools-line')) {
 			if (element instanceof HTMLButtonElement) element.disabled = readonly;
 			if (readonly) element.style.display = 'none';
 			else element.style.removeProperty('display');
 		}
+	}
+
+	/** What its block's menu offers of its own: what its tools do in words, and its width let go. */
+	actions(): FigureAction[] {
+		return [
+			...(this.host.upload ? [{ key: 'figure-replace', label: t('换一张图'), icon: actions.arrowRightLeft, run: () => this.replace() }] : []),
+			{ key: 'figure-caption', label: t('写图注'), icon: icons.caption, run: () => this.focusCaption() },
+			{ key: 'figure-large', label: t('看大图'), icon: actions.maximize2, run: () => this.large() },
+			{ key: 'figure-download', label: t('下载图片'), icon: actions.download, run: () => this.download() },
+			...(figureWidth(this.node.attrs.attributes as string)
+				? [{ key: 'figure-width', label: t('恢复原来的宽度'), icon: actions.moveHorizontal, run: () => this.setAttrs({ attributes: withWidth(this.node.attrs.attributes, null) }) }]
+				: []),
+		];
+	}
+
+	private large(): void {
+		if (this.image.naturalWidth) showLarge(this.image.src, this.node.attrs.alt as string);
+	}
+
+	/** Its file saved, under its own name: read first, for a link to another site's would open it instead. */
+	private download(): void {
+		const address = this.image.currentSrc || this.image.src;
+		if (!address) return;
+		const name = decodeURIComponent((this.node.attrs.src as string).split(/[?#]/u)[0]!.split('/').pop() || 'image');
+		const save = (href: string) => Object.assign(document.createElement('a'), { href, download: name, target: '_blank', rel: 'noreferrer' }).click();
+		void fetch(address)
+			.then((response) => (response.ok ? response.blob() : Promise.reject(new Error(String(response.status)))))
+			.then(
+				(blob) => {
+					const href = URL.createObjectURL(blob);
+					save(href);
+					window.setTimeout(() => URL.revokeObjectURL(href), 10_000);
+				},
+				() => save(address),
+			);
 	}
 
 	private align(side: 'left' | 'right' | null): void {
@@ -601,6 +650,11 @@ const figureArrows = $prose(
 			},
 		}),
 );
+
+/** What the figure at `pos` offers in its block's menu. */
+export function figureActions(view: EditorView, pos: number): FigureAction[] {
+	return figureViews.get(view.nodeDOM(pos) as Node)?.actions() ?? [];
+}
 
 /** Changing an invitation's role leaves the existing node views mounted. */
 export function syncFigureAccess(view: EditorView): void {

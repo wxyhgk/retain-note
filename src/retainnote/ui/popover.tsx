@@ -27,7 +27,7 @@ function PopoverTrigger({
 }
 
 /**
- * A menu's corner (10) and shadow, its ring the edge (no border), as design.css has them. `bare`: none of that look
+ * A menu's corner (8) and shadow, its ring the edge (no border), as design.css has them. `bare`: none of that look
  * (its width, padding, corner, shadow), the caller's class alone.
  */
 function PopoverContent({

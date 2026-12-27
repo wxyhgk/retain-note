@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp } from 'lucide-react';
+import { ArrowDown, ArrowUp } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { Button } from '@retainnote/ui/button';

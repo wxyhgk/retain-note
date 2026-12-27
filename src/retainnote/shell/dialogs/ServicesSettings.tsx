@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ArrowLeft, Ellipsis, FlaskConical, Pencil, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
+import { ArrowLeft, Ellipsis, FlaskConical, Pencil, Plus, RefreshCw, Search, Trash2 } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
@@ -14,6 +14,7 @@ import { Field, KeyLink, Result, failure, quiet, type Said } from './models-part
 import { Fold, StateIcon, StateLine } from './settings-parts';
 import type { ModelsHost } from './ModelsSettings';
 import { CodexCatalogError, CodexSourceChoice, codexDefaultSource, codexFailureReason, codexModelNote, codexPublished, codexSourceName, codexSummary, type CodexSource } from './codex-catalog-parts';
+import { askConfirm } from './Confirm';
 
 // The services of 设置 › AI, on each AI's own page (2026-12-03: an AI first, then what it runs on — 「Claude Code ·
 // DeepSeek」 — not one page of keys for all): Claude Code's, Codex's, pi's, OpenCode's own setting and the services added
@@ -618,10 +619,10 @@ export function AgentServices({ kind, shown, onShown, host, own, begin = false, 
 		);
 	}
 
-	function remove(service: AiService): void {
+	async function remove(service: AiService): Promise<void> {
 		const others = service.usedBy.filter((each) => each !== kind);
-		const asked = others.length ? t('不让 {ai} 用「{name}」了？{others} 还在用它，key 留着。', { ai, name: service.name, others: others.map(kindName).join('、') }) : t('删掉「{name}」和它的 key？用它的对话要在模型菜单里换一个才能接着说。', { name: service.name });
-		if (!window.confirm(asked)) return;
+		const asked = others.length ? t('不让 {ai} 用「{name}」了？\n{others} 还在用它，key 留着。', { ai, name: service.name, others: others.map(kindName).join('、') }) : t('删掉「{name}」和它的 key？\n用它的对话要在模型菜单里换一个才能接着说。', { name: service.name });
+		if (!(await askConfirm(asked, others.length ? t('不用了') : t('删掉')))) return;
 		if (open === service.id) setOpen(null);
 		void act(() => deleteAiService(service.id, kind), (next) => (next.gone ? t('已删掉「{name}」', { name: service.name }) : t('{ai} 不用「{name}」了', { ai, name: service.name })));
 	}

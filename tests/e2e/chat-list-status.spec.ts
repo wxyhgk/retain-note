@@ -148,12 +148,16 @@ test('reopening at a narrower width keeps the paragraph being read, even far int
 	await expect(scroller.locator('.ai-message').last()).toContainText('第 45 段');
 	await expect(view(page).locator('.ai-stop')).toHaveCount(0);
 	const paragraph = scroller.locator('.ai-message .ai-block[data-markdown]').filter({ hasText: '第 21 段' }).first();
-	const width = await paragraph.evaluate((block) => {
-		const node = block.closest('.ai-transcript')!;
-		const box = block.getBoundingClientRect();
-		node.scrollTop += box.top - node.getBoundingClientRect().top + 3;
-		return box.width;
-	});
+	// Tried again: the answer just ended may be drawn anew at that moment (the block taken off the page).
+	let width = 0;
+	await expect(async () => {
+		width = await paragraph.evaluate((block) => {
+			const node = block.closest('.ai-transcript')!;
+			const box = block.getBoundingClientRect();
+			node.scrollTop += box.top - node.getBoundingClientRect().top + 3;
+			return box.width;
+		});
+	}).toPass();
 	await expect.poll(() => page.evaluate((id) => JSON.parse(localStorage.getItem('retainnote.ai-reading') ?? '{}')[id]?.block?.width, long)).toBe(width);
 	await begin(page, '你好 别处');
 	await expect(view(page).locator('.ai-message').last()).toBeVisible();

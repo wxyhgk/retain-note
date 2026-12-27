@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, openRetainNote, resetFixture, savedMarkdown, saveStatus, scienceBlock } from './retainnote.ts';
+import { appendToFixture, editor, openRetainNote, resetFixture, savedMarkdown, saveStatus, scienceBlock, submenuItem } from './retainnote.ts';
 
 // A click on a block's drag handle opens its menu; a chemistry block's ⋯
 // button opens the same one.
@@ -30,8 +30,8 @@ test.beforeEach(async ({ page }) => {
 test('the drag handle opens the block menu; an entry turns the block into another kind', async ({ page }) => {
 	await clickHandleOf(page, '结尾段落。');
 	await expect(menu(page)).toBeVisible();
-	await expect(item(page, 'turn-paragraph')).toHaveClass(/current/);
-	await item(page, 'turn-h2').click();
+	await expect(await submenuItem(page, 'turn-into', 'turn-paragraph')).toHaveClass(/current/);
+	await (await submenuItem(page, 'turn-into', 'turn-h2')).click();
 	await expect(menu(page)).toBeHidden();
 	await expect(editor(page).locator('h2', { hasText: '结尾段落。' })).toBeVisible();
 
@@ -59,9 +59,9 @@ test('a chemistry block’s ⋯ opens the menu for chemistry blocks', async ({ p
 	await xyz.hover();
 	await xyz.locator('.science-block-menu-button').click();
 	await expect(item(page, 'edit')).toBeVisible();
-	await expect(item(page, 'convert-xyz')).toHaveClass(/current/);
-	await expect(item(page, 'turn-h2')).toHaveCount(0);
-	await item(page, 'convert-sdf').click();
+	await expect(await submenuItem(page, 'turn-into', 'convert-xyz')).toHaveClass(/current/);
+	await expect(page.locator('.block-submenu [data-key="turn-h2"]')).toHaveCount(0);
+	await (await submenuItem(page, 'turn-into', 'convert-sdf')).click();
 	await expect(scienceBlock(page, 'SDF')).toHaveCount(2);
 	await expect(scienceBlock(page, 'XYZ')).toHaveCount(0);
 });
@@ -76,7 +76,7 @@ test('the menu moves a block, tells each action’s key, and turns a block into 
 	await expect(menu(page)).toBeHidden();
 
 	await clickHandleOf(page, '结尾段落。');
-	await item(page, 'turn-callout').click();
+	await (await submenuItem(page, 'turn-into', 'turn-callout')).click();
 	await expect(editor(page).locator('aside.callout-tip .callout-body')).toHaveText('结尾段落。');
 	await page.keyboard.press('ControlOrMeta+s');
 	await expect(saveStatus(page)).toHaveText('已保存');
@@ -84,7 +84,7 @@ test('the menu moves a block, tells each action’s key, and turns a block into 
 	expect(savedMarkdown().replaceAll('\r\n', '\n')).toContain('> [!TIP]\n> 结尾段落。\n\n```xyz');
 });
 
-test('「转换成」 in the toolbar over selected text opens the block’s menu below it', async ({ page }) => {
+test('「转换成」 in the toolbar over selected text opens what the block can become, by it', async ({ page }) => {
 	const paragraph = editor(page).getByText('结尾段落。', { exact: true });
 	// In view, as when a person selects it: the menu closes when the page scrolls.
 	await paragraph.scrollIntoViewIfNeeded();
@@ -94,8 +94,13 @@ test('「转换成」 in the toolbar over selected text opens the block’s menu
 	await expect(turn).toHaveText('正文');
 	await expect(page.locator('.milkdown-toolbar [aria-label="删除线"]')).toHaveAttribute('title', /⇧⌘S|Ctrl\+Shift\+S/u);
 	await expect(page.locator('.milkdown-toolbar [aria-label="AI 改写"]')).toBeVisible();
+	const button = (await turn.boundingBox())!;
 	await turn.click();
 	await expect(menu(page)).toBeVisible();
+	// Only that, under the button or over it.
+	await expect(menu(page).locator('li:not([data-key^="turn-"])')).toHaveCount(0);
+	const box = (await menu(page).boundingBox())!;
+	expect(Math.min(Math.abs(box.y - button.y - button.height), Math.abs(button.y - box.y - box.height))).toBeLessThan(8);
 	await item(page, 'turn-h3').click();
 	await expect(editor(page).locator('h3', { hasText: '结尾段落。' })).toBeVisible();
 });
@@ -135,9 +140,46 @@ test('in a list, the block menu turns only the item it is for', async ({ page })
 	appendToFixture('\n- 甲\n- 乙\n- 丙\n');
 	await reload(page);
 	await clickHandleOf(page, '乙');
-	await item(page, 'turn-h3').click();
+	await expect(await submenuItem(page, 'turn-into', 'turn-bullet')).toHaveClass(/current/);
+	await (await submenuItem(page, 'turn-into', 'turn-h3')).click();
 	await expect(editor(page).locator('h3', { hasText: '乙' })).toBeVisible();
 	await page.keyboard.press('ControlOrMeta+s');
 	await expect(saveStatus(page)).toHaveText('已保存');
 	expect(savedMarkdown().replaceAll('\r\n', '\n')).toMatch(/\n- 甲\n\n### 乙\n\n- 丙\n$/u);
+});
+
+test('转换成 › and 颜色 › by the keys: → opens the list beside, ← and Esc close it alone, ↩ takes one', async ({ page }) => {
+	await clickHandleOf(page, '结尾段落。');
+	const lists = page.locator('.block-submenu');
+	await expect(menu(page).locator('h6').first()).toHaveText('正文');
+	await expect(item(page, 'turn-into')).toHaveAttribute('aria-expanded', 'false');
+	await page.mouse.move(5, 5);
+	await page.keyboard.press('ArrowRight');
+	await expect(lists.locator('.hover')).toHaveAttribute('data-key', 'turn-paragraph');
+	await expect(item(page, 'turn-into')).toHaveAttribute('aria-expanded', 'true');
+	await page.keyboard.press('ArrowLeft');
+	await expect(lists).toHaveCount(0);
+	await expect(menu(page)).toBeVisible();
+	await page.keyboard.press('ArrowDown');
+	await page.keyboard.press('Enter');
+	await expect(lists.locator('.hover')).toHaveAttribute('data-key', 'text_color-none');
+	await page.keyboard.press('Escape');
+	await expect(lists).toHaveCount(0);
+	await expect(menu(page)).toBeVisible();
+	await page.keyboard.press('ArrowUp');
+	await page.keyboard.press('ArrowRight');
+	await page.keyboard.press('ArrowDown');
+	await page.keyboard.press('Enter');
+	await expect(menu(page)).toBeHidden();
+	await expect(editor(page).locator('h1', { hasText: '结尾段落。' })).toBeVisible();
+	await expect(editor(page)).toBeFocused();
+});
+
+test('a table is offered only what it can become', async ({ page }) => {
+	appendToFixture('\n| 甲 | 乙 |\n| --- | --- |\n| 1 | 2 |\n');
+	await reload(page);
+	await clickHandleOf(page, '甲');
+	await expect(menu(page).locator('h6').first()).toHaveText('表格');
+	await submenuItem(page, 'turn-into', 'turn-callout');
+	await expect(page.locator('.block-submenu [data-key="turn-h1"]')).toHaveCount(0);
 });

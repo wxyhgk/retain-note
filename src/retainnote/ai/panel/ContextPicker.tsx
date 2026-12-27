@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BookOpen, ChevronLeft, FileText, TextSelect, X, Check, CodeXml, Eye, Search } from 'lucide-react';
+import { BookOpen, ChevronLeft, FileText, TextSelect, X, Check, CodeXml, Eye, Search } from '@blog/icons/index.ts';
 import { t } from '@blog/i18n/index.mjs';
 import { parseRetainNoteDocument } from '@blog/document/parse.ts';
 import { getArticle } from '../../api/articles';

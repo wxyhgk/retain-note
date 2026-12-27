@@ -1,4 +1,4 @@
-import { ALargeSmall, Check, Monitor, Moon, Shirt, Snowflake, Sun, type LucideIcon } from 'lucide-react';
+import { ALargeSmall, Check, Monitor, Moon, Shirt, Snowflake, Sun, type IconType } from '@blog/icons/index.ts';
 import type { ComponentProps, KeyboardEvent } from 'react';
 import { RadioGroup } from 'radix-ui';
 
@@ -43,9 +43,9 @@ function Look({ theme }: { theme: 'light' | 'dark' }) {
 		<span data-preview-theme={theme} className="appearance-preview flex h-full min-w-0 flex-1">
 			<span className="w-1/4 flex-none" />
 			<span className="grid flex-1 content-start gap-1 p-2">
-				<span className="h-1.5 w-3/5 rounded-full bg-current opacity-60" />
-				<span className="h-1 w-full rounded-full bg-current opacity-20" />
-				<span className="h-1 w-4/5 rounded-full bg-current opacity-20" />
+				<span className="h-1.5 w-3/5 rounded-[1px] bg-current opacity-60" />
+				<span className="h-1 w-full rounded-[1px] bg-current opacity-20" />
+				<span className="h-1 w-4/5 rounded-[1px] bg-current opacity-20" />
 			</span>
 		</span>
 	);
@@ -70,7 +70,7 @@ function Preview({ theme }: { theme: ThemeChoice }) {
 /** 设置 › 通用 › 外观: light, dark, or the system's (followed as it changes), each shown as it looks; the article's text size, each in its size; shown at once. */
 export function ThemeSettings() {
 	const { theme: chosen, textSize: size, seasonalTouch, seasonalTheme, canWrite } = useStore(appearance);
-	const choices: Array<{ id: ThemeChoice; label: string; icon: LucideIcon }> = [
+	const choices: Array<{ id: ThemeChoice; label: string; icon: IconType }> = [
 		{ id: 'system', label: t('跟随系统'), icon: Monitor },
 		{ id: 'light', label: t('亮色'), icon: Sun },
 		{ id: 'dark', label: t('暗色'), icon: Moon },
@@ -87,11 +87,11 @@ export function ThemeSettings() {
 						data-theme-choice={choice.id}
 						className={cn(
 							'relative grid min-w-0 gap-2 rounded-lg border border-input p-2 text-(length:--retainnote-fs-ui) text-muted-foreground',
-							chosen === choice.id && 'border-foreground font-medium text-foreground',
+							chosen === choice.id && 'border-foreground font-medium text-foreground ring-1 ring-foreground',
 						)}
 					>
 						<Preview theme={choice.id} />
-						<RadioGroup.Indicator className="absolute right-3 top-3 grid size-4 place-items-center rounded-full bg-primary text-primary-foreground shadow-sm">
+						<RadioGroup.Indicator className="absolute right-3 top-3 grid size-4 place-items-center rounded-xs bg-primary bg-(image:--retainnote-key-main) text-primary-foreground shadow-(--retainnote-key-main-edge)">
 							<Check className="size-3" aria-hidden />
 						</RadioGroup.Indicator>
 						<span className="flex items-center justify-center gap-1">
@@ -114,7 +114,7 @@ export function ThemeSettings() {
 								title={each === DEFAULT_TEXT_SIZE ? t('{size}（默认）', { size: each }) : undefined}
 								className={cn(
 									'relative grid h-8 min-w-8 place-items-center rounded-md border border-transparent px-1 leading-none text-muted-foreground',
-									size === each && 'border-foreground bg-background font-medium text-foreground',
+									size === each && 'border-input bg-background bg-(image:--retainnote-key) font-medium text-foreground shadow-(--retainnote-key-edge)',
 								)}
 								style={{ fontSize: Math.min(each, 18) }}
 							>
@@ -143,7 +143,7 @@ export function ThemeSettings() {
 								data-seasonal-theme={choice.id}
 								className={cn(
 									'grid h-8 place-items-center rounded-md border border-transparent px-2 leading-none text-muted-foreground',
-									seasonalTheme === choice.id && 'border-foreground bg-background font-medium text-foreground',
+									seasonalTheme === choice.id && 'border-input bg-background bg-(image:--retainnote-key) font-medium text-foreground shadow-(--retainnote-key-edge)',
 								)}
 							>
 								{choice.label}

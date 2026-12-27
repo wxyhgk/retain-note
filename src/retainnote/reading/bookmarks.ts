@@ -1,4 +1,6 @@
 import type { Node as ProseNode } from '@milkdown/prose/model';
+import { markup } from '@blog/icons/draw.ts';
+import { bookmark } from '@blog/icons/objects.ts';
 import { NodeSelection, Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from '@milkdown/prose/state';
 import { Decoration, DecorationSet, type EditorView } from '@milkdown/prose/view';
 import { $prose } from '@milkdown/utils';
@@ -109,8 +111,7 @@ export type BookmarksOptions = {
 	keys: string;
 };
 
-const BOOKMARK_ICON =
-	'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg>';
+const BOOKMARK_ICON = markup(bookmark);
 
 /** The editor's bookmarks: its plugin, and what the rest of the RetainNote does with them. */
 export function createBookmarks(options: BookmarksOptions) {

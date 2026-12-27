@@ -1,6 +1,6 @@
 import * as React from "react"
 import { cn, uiLayer } from "@retainnote/lib/utils"
-import { CheckIcon, ChevronRightIcon, CircleIcon } from "lucide-react"
+import { Check, ChevronRight } from "@blog/icons/index.ts"
 import { AnimatePresence, motion } from "motion/react"
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui"
 
@@ -8,9 +8,11 @@ import { OpenContext, POP, useOpenState } from "@retainnote/ui/motion"
 
 /**
  * shadcn/ui's DropdownMenu (Radix), its menus springing in and out with motion (ui/motion.tsx). On design.css's scale: a
- * menu's corner (10) and shadow (its ring the edge, no border), 4px in, so its rows' corners (6) are concentric; rows 28
+ * menu's corner (8) and shadow (its ring the edge, no border), 4px in, so its rows' corners (4) are concentric; a piece
+ * of the shell (white, or carbon in the dark: design.css's two grounds); rows 28
  * high (44 under a finger), the chosen one on the ink's fill (bg-accent). One that destroys is red once it is the chosen
- * one, as Notion's; at rest too where nothing hovers. (Rows, corners and paddings: shell.css.)
+ * one, as Notion's; at rest too where nothing hovers. A choice's tick, a switch, a key or a value are at a row's end; a
+ * menu beside a row opens over its own edge where neither side has room (a phone). (Rows, corners and paddings: shell.css.)
  */
 function DropdownMenu({
   open,
@@ -116,19 +118,53 @@ function DropdownMenuCheckboxItem({
     <DropdownMenuPrimitive.CheckboxItem
       data-slot="dropdown-menu-checkbox-item"
       className={cn(
-        "relative flex min-h-7 cursor-default items-center gap-2 rounded-sm py-1 pr-2 pl-8 text-(length:--retainnote-fs-ui) outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "relative flex min-h-7 cursor-default items-center gap-2 rounded-sm py-1 pr-8 pl-2 text-(length:--retainnote-fs-ui) outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className
       )}
       checked={checked}
       {...props}
     >
-      <span className="pointer-events-none absolute left-2 flex size-3.5 items-center justify-center">
+      <span className="pointer-events-none absolute right-2 flex size-(--retainnote-icon-md) items-center justify-center">
         <DropdownMenuPrimitive.ItemIndicator>
-          <CheckIcon className="size-(--retainnote-icon-sm)" />
+          <Check aria-hidden />
         </DropdownMenuPrimitive.ItemIndicator>
       </span>
       {children}
     </DropdownMenuPrimitive.CheckboxItem>
+  )
+}
+
+/**
+ * One turned on or off in place, its switch at its end (drawn as ui/switch.tsx's, small; the row is what is pressed).
+ * Taking it leaves the menu open.
+ */
+function DropdownMenuSwitchItem({
+  children,
+  checked,
+  onSelect,
+  ...props
+}: React.ComponentProps<typeof DropdownMenuItem> & { checked: boolean }) {
+  const state = checked ? "checked" : "unchecked"
+  return (
+    <DropdownMenuItem
+      role="menuitemcheckbox"
+      aria-checked={checked}
+      onSelect={(event) => {
+        event.preventDefault()
+        onSelect?.(event)
+      }}
+      {...props}
+    >
+      {children}
+      <span
+        aria-hidden
+        data-slot="dropdown-menu-switch"
+        data-state={state}
+        className="group/switch ml-auto inline-flex h-4 w-7 flex-none items-center rounded-[calc(var(--retainnote-radius-sm)+1px)] border-2 border-transparent transition-[background-color] duration-(--retainnote-dur-fast) ease-(--retainnote-ease) data-[state=checked]:bg-(--retainnote-slot-on) data-[state=unchecked]:bg-(--retainnote-slot)"
+      >
+        <span className="block size-3 rounded-xs bg-(image:--retainnote-block-off) shadow-(--retainnote-block-edge) transition-transform duration-(--retainnote-dur) ease-(--retainnote-ease-out) group-data-[state=checked]/switch:translate-x-3 group-data-[state=checked]/switch:bg-(image:--retainnote-block)" />
+      </span>
+    </DropdownMenuItem>
   )
 }
 
@@ -152,14 +188,14 @@ function DropdownMenuRadioItem({
     <DropdownMenuPrimitive.RadioItem
       data-slot="dropdown-menu-radio-item"
       className={cn(
-        "relative flex min-h-7 cursor-default items-center gap-2 rounded-sm py-1 pr-2 pl-8 text-(length:--retainnote-fs-ui) outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "relative flex min-h-7 cursor-default items-center gap-2 rounded-sm py-1 pr-8 pl-2 text-(length:--retainnote-fs-ui) outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className
       )}
       {...props}
     >
-      <span className="pointer-events-none absolute left-2 flex size-3.5 items-center justify-center">
+      <span className="pointer-events-none absolute right-2 flex size-(--retainnote-icon-md) items-center justify-center">
         <DropdownMenuPrimitive.ItemIndicator>
-          <CircleIcon className="size-2 fill-current" />
+          <Check aria-hidden />
         </DropdownMenuPrimitive.ItemIndicator>
       </span>
       {children}
@@ -200,6 +236,20 @@ function DropdownMenuSeparator({
   )
 }
 
+/** Gray words at a menu's foot (when a page was last edited), not an item. */
+function DropdownMenuNote({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="dropdown-menu-note"
+      className={cn(
+        "px-2 py-1 text-(length:--retainnote-fs-caption) leading-[18px] break-words text-muted-foreground select-none",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
 function DropdownMenuShortcut({
   className,
   ...props
@@ -208,7 +258,7 @@ function DropdownMenuShortcut({
     <span
       data-slot="dropdown-menu-shortcut"
       className={cn(
-        "ml-auto text-(length:--retainnote-fs-caption) text-muted-foreground",
+        "ml-auto min-w-0 truncate text-(length:--retainnote-fs-caption) text-muted-foreground",
         className
       )}
       {...props}
@@ -243,23 +293,39 @@ function DropdownMenuSubTrigger({
       data-slot="dropdown-menu-sub-trigger"
       data-inset={inset}
       className={cn(
-        "flex min-h-7 cursor-default items-center gap-2 rounded-sm px-2 py-1 text-(length:--retainnote-fs-ui) outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-[inset]:pl-8 data-[state=open]:bg-accent data-[state=open]:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground",
+        "flex min-h-7 cursor-default items-center gap-2 rounded-sm px-2 py-1 text-(length:--retainnote-fs-ui) outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[inset]:pl-8 data-[state=open]:bg-accent data-[state=open]:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground",
         className
       )}
       {...props}
     >
       {children}
-      <ChevronRightIcon className="ml-auto size-(--retainnote-icon-sm) text-muted-foreground" />
+      <ChevronRight aria-hidden className="ml-auto size-(--retainnote-icon-sm) text-muted-foreground [[data-slot=dropdown-menu-shortcut]+&]:ml-0" />
     </DropdownMenuPrimitive.SubTrigger>
   )
 }
 
+/** Room kept between a menu and the window's edge, and between a row and the menu beside it (px). */
+const EDGE = 8
+const BESIDE = 2
+
+/**
+ * The menu beside a row: right of it, left where the right has no room (Radix's), its first row level with it. With
+ * room on neither side (a phone), over the menu it is of, on the side with more, as far as it must.
+ */
 function DropdownMenuSubContent({
   className,
   children,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.SubContent>) {
   const open = React.useContext(OpenContext)
+  const [offset, setOffset] = React.useState(BESIDE)
+  const fit = React.useCallback((menu: HTMLDivElement | null) => {
+    const row = menu && document.getElementById(menu.getAttribute("aria-labelledby") ?? "")
+    if (!row) return
+    const box = row.getBoundingClientRect()
+    const room = Math.max(window.innerWidth - box.right, box.left) - EDGE
+    setOffset(Math.min(BESIDE, Math.floor(room - menu.offsetWidth)))
+  }, [])
   return (
     <AnimatePresence>
       {open && (
@@ -268,13 +334,16 @@ function DropdownMenuSubContent({
             forceMount
             asChild
             data-slot="dropdown-menu-sub-content"
+            sideOffset={offset}
+            alignOffset={-4}
+            collisionPadding={EDGE}
             className={cn(
               "z-50 min-w-[8rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-hidden rounded-(--retainnote-radius-pop) bg-popover p-1 text-(length:--retainnote-fs-ui) text-popover-foreground shadow-(--retainnote-shadow-pop)",
               className
             )}
             {...props}
           >
-            <motion.div {...POP}>{children}</motion.div>
+            <motion.div ref={fit} {...POP}>{children}</motion.div>
           </DropdownMenuPrimitive.SubContent>
         </DropdownMenuPrimitive.Portal>
       )}
@@ -291,6 +360,8 @@ export {
   DropdownMenuLabel,
   DropdownMenuItem,
   DropdownMenuCheckboxItem,
+  DropdownMenuSwitchItem,
+  DropdownMenuNote,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,

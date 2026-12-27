@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ArrowUpDown, CalendarDays, CaseSensitive, ChevronDown, X } from 'lucide-react';
+import { ArrowUpDown, CalendarDays, CaseSensitive, ChevronDown, X } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
@@ -27,7 +27,7 @@ export function filterLines<T extends { modified?: number; group?: string }>(lin
 
 const chip = (on: boolean) =>
 	cn(
-		'inline-flex h-6 flex-none items-center gap-1 rounded-full border border-input px-2 text-(length:--retainnote-fs-caption) text-muted-foreground outline-none transition-colors duration-(--retainnote-dur-fast) hover:bg-(--retainnote-hover) focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-(--retainnote-icon-sm)',
+		'inline-flex h-6 flex-none items-center gap-1 rounded-sm border border-input px-2 text-(length:--retainnote-fs-caption) text-muted-foreground outline-none transition-colors duration-(--retainnote-dur-fast) hover:bg-(--retainnote-hover) focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-(--retainnote-icon-sm)',
 		on && 'border-transparent bg-(--retainnote-select) text-(--retainnote-focus) hover:bg-(--retainnote-select)',
 	);
 

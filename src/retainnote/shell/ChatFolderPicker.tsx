@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Folder, FolderMinus, FolderPlus, Search } from 'lucide-react';
+import { Check, Folder, FolderMinus, FolderPlus, Search } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';

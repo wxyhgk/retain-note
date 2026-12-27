@@ -2,8 +2,8 @@ import { expect, test } from '@playwright/test';
 
 import { appendToFixture, editor, openRetainNote, resetFixture, savedMarkdown, writeFixtureFile } from './retainnote.ts';
 
-// A picture's tools, as Notion's (figure-block.ts): over it when pointed at — where it sits, its caption, another
-// picture, larger, away; its width dragged at either edge. A file card's long name on one line.
+// A picture's tools, as Notion's (figure-block.ts): over it when pointed at — where it sits, its caption,
+// larger, a file of it, and ⋯ its block's menu (another picture, away); its width dragged at either edge. A file card's long name on one line.
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 
@@ -45,16 +45,29 @@ test('a picture: to the left and back to the middle, its caption written, shown 
 
 	// Another picture: put in the page's img/, shown here, its width and caption kept.
 	await figure.hover();
+	const inMenu = (key: string) => page.locator(`.milkdown-block-menu[data-show="true"] [data-key="${key}"]`);
+	const download = page.waitForEvent('download');
+	await tool('download').click();
+	expect((await download).suggestedFilename()).toBe('plot.png');
+	await tool('more').click();
 	const chooser = page.waitForEvent('filechooser');
-	await tool('replace').click();
+	await inMenu('figure-replace').click();
 	await (await chooser).setFiles({ name: 'new plot.png', mimeType: 'image/png', buffer: PNG });
 	await expect(figure.locator('img')).toHaveAttribute('data-path', './img/new-plot.png');
 	await page.keyboard.press('ControlOrMeta+s');
 	await expect.poll(savedMarkdown).toMatch(/!\[能量图\]\(\.\/img\/new-plot\.png\)\{width=60%\}/u);
 
+	// As wide as it is again.
+	await figure.hover();
+	await tool('more').click();
+	await inMenu('figure-width').click();
+	await page.keyboard.press('ControlOrMeta+s');
+	await expect.poll(savedMarkdown).toMatch(/!\[能量图\]\(\.\/img\/new-plot\.png\)\n/u);
+
 	// Away.
 	await figure.hover();
-	await tool('remove').click();
+	await tool('more').click();
+	await inMenu('delete').click();
 	await expect(editor(page).locator('.pm-figure')).toHaveCount(0);
 	await page.keyboard.press('ControlOrMeta+s');
 	await expect.poll(savedMarkdown).not.toContain('能量图');

@@ -18,7 +18,7 @@
 .quick-find-modes button:hover { color: rgb(var(--black)); }
 .quick-find-modes button:focus-visible { outline: 2px solid var(--retainnote-focus); }
 .quick-find-modes button[aria-pressed='true'] {
-	background: var(--surface-raised);
+	background: var(--retainnote-key);
 	color: rgb(var(--black));
 	box-shadow: var(--retainnote-shadow-sm);
 }

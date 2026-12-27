@@ -6,7 +6,7 @@ import { TableMap } from '@milkdown/prose/tables';
 import type { EditorView } from '@milkdown/prose/view';
 import { $prose } from '@milkdown/utils';
 
-import { ARTICLE_ADDRESS } from '@blog/markdown/articles/rules.mjs';
+import { ARTICLE_ADDRESS, articleAddress } from '@blog/markdown/articles/rules.mjs';
 import type { ArticleLinkHost } from './article-links.ts';
 import { offerLinkTargets, type LinkTarget } from './link-embeds.ts';
 import { formulasAsText } from '@blog/editor-kit/math/formula-paste.ts';
@@ -62,6 +62,9 @@ export function ownArticlePath(address: string, origins: string[]): string | nul
 			return null;
 		}
 		if (!origins.includes(url.origin)) return null;
+		// 复制链接 (pages/page-menu.ts): the RetainNote's own address of a page.
+		const slug = /^\/retainnote\/?$/u.test(url.pathname) && url.searchParams.get('article');
+		if (slug) return articleAddress(url.searchParams.get('kind') ?? 'blog', slug);
 		path = `${url.pathname}${url.search}${url.hash}`;
 		try {
 			// As it is read: /wiki/slug/#一节, not #%E4%B8%80….

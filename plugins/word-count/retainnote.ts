@@ -17,8 +17,8 @@ export const name = 'word-count';
 export const description = t('字数统计：右栏一个页签，随着打字实时数中文字、英文词、阅读时间，以及标题、公式、图片、代码块；还能把统计写成一行插进正文。');
 export const inject = ['retainnote', 'panels', 'commands', 'styles'];
 
-/** Its tab's and its commands' mark: a bar chart (lucide's). */
-const CHART_ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/></svg>';
+/** Its tab's and its commands' mark: a bar chart. */
+const CHART_ICON = '<svg xmlns="http://www.w3.org/2000/svg" class="lucide lucide-word-count" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M2.75 13L7.5 13L7.5 21L2.75 21zM9.65 3L14.4 3L14.4 21L9.65 21zM16.5 8.5L21.25 8.5L21.25 21L16.5 21z" fill="currentColor" stroke="none" fill-rule="evenodd"/></svg>';
 
 const STYLE = `
 .word-count { display: flex; flex-direction: column; gap: 14px; padding: 14px 16px; color: rgb(var(--gray-dark)); }

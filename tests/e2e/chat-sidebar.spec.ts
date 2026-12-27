@@ -201,3 +201,36 @@ test('a row’s hover action: 归档 (undone from under the list); ⇧ held, 删
 	await page.locator('.chat-undo-button').click();
 	await expect(row(page, id)).toHaveCount(1);
 });
+
+test('a conversation’s menu in a page’s order, its link opening it; a zone’s name has the zone’s menu, by ⇧F10 too', async ({ page, context }) => {
+	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+	const chat = seedChat(1, '拿链接的那个', Date.now() + HOUR);
+	seedLibrary([{ id: 'f-menu', name: '课题' }], {});
+	await openChats(page);
+	await row(page, chat).click({ button: 'right' });
+	const labels = (await page.locator('.context-menu [role="menuitem"]').allTextContents()).map((text) => text.replace(/(F2|⌫)$/u, ''));
+	expect(labels.slice(0, 4)).toEqual(['置顶', '复制链接', '重命名', '移到…']);
+	expect(labels.indexOf('归档')).toBe(labels.indexOf('删除这个对话') - 1);
+	expect(labels.indexOf('在右侧分屏打开')).toBeGreaterThan(labels.indexOf('删除这个对话'));
+	await expect(page.locator('.context-menu')).toContainText('上次说话：');
+	if (process.env.E2E_SHOTS) {
+		await page.screenshot({ path: `${process.env.E2E_SHOTS}/menu-chat.png`, animations: 'disabled' });
+		await page.evaluate(() => (document.documentElement.dataset.theme = 'dark'));
+		await page.screenshot({ path: `${process.env.E2E_SHOTS}/menu-chat-dark.png`, animations: 'disabled' });
+	}
+	await page.getByRole('menuitem', { name: '复制链接' }).click();
+	await expect(page.locator('.retainnote-toast')).toContainText('已复制链接');
+	const link = await page.evaluate(() => navigator.clipboard.readText());
+
+	await head(page, 'topics').click({ button: 'right' });
+	await expect(page.getByRole('menuitem', { name: '新建课题文件夹' })).toBeVisible();
+	await expect(page.getByRole('menuitemcheckbox', { name: '课题按更新时间排序' })).toHaveAttribute('aria-checked', 'true');
+	await page.keyboard.press('Escape');
+	await head(page, 'recent').focus();
+	await page.keyboard.press('Shift+F10');
+	await page.getByRole('menuitem', { name: '收起这一组' }).click();
+	await expect(head(page, 'recent')).toHaveAttribute('aria-expanded', 'false');
+
+	await page.goto(link);
+	await expect(page.locator('#chat-view .ai-user')).toContainText('拿链接的那个');
+});

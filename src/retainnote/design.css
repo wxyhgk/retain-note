@@ -1,45 +1,382 @@
 /*
- * The RetainNote's look (only the RetainNote's: the blog keeps global.css's). Black and white as Notion's (2026-11-26: the
- * author found the cool, Apple gray of before old): its warm neutrals, ink rgb(55, 53, 47) on white, a sidebar a shade
- * warmer than the page, lines and fills of that ink at low alpha; in the dark its #191919 page, a lighter sidebar
- * (#202020) and lighter pop-ups (#252525). Inter (with its display cut for large titles) and the system's Chinese; one
- * type scale in whole pixels; controls on a 4px grid; a few corners, nested ones concentric (a 12px pop-up with 4px
- * inside holds 8px rows); three shadows, each a ring and a soft fall, as Notion's; short motion that settles.
+ * The RetainNote's look (only the RetainNote's: the blog keeps global.css's), made as its logo is (2026-12): one block
+ * with a sheet let into it. The block is what the program is: the left column, the tabs' strip, the settings' index, every
+ * menu and tool bar. The sheet is what is read and written: the page, the conversation, dialogs, cards; flat and quiet.
+ *   light  both are white, told apart by how they are made: a scribed line where they meet, the faintest shade on the
+ *          sheet's edge, a slant of light over the block one hardly sees. Carbon is for what is small and solid only: the
+ *          main key, a ticked box, a switch's slot, the page open in the tree.
+ *   dark   the block is the logo's carbon, the sheet deeper still; a dark seam and a lit edge keep them apart.
+ * What is pressed is a key (a shaded face, lit along its top, dark along its foot, 1px of travel); what is filled in or
+ * switched is a well cut into the ground; all else is flat. The logo's lime says two things only, "here" (the page open in
+ * the tree) and "on, at work" (a switch, the AI running), always small and against carbon: on paper it is 1.2:1.
+ * Inter (with its display cut for large titles) and the system's Chinese; one type scale in whole pixels; a 4px grid;
+ * nested corners concentric (an 8px menu with 4px inside holds 4px rows); short motion that settles.
  *
- * global.css's colours are set here anew, so what reads them (the shell's Tailwind theme, Crepe's, the panels')
- * takes these; the rest are the RetainNote's own (--retainnote-…).
+ * In four parts: the look (--look-…, a set for each theme: the only place to change it), what it is used for (global.css's
+ * names, which plugins set too, and --retainnote-…: what components take), sizes, and colours of a meaning of their own.
+ */
+/*
+ * 1. The look itself: all of it, one set for each theme, nowhere else. Another look is other values here (DESIGN.md,
+ * 怎么换一套样子); each theme gives every one of them (tests/design.test.ts). No component reads these: the uses below do.
+ */
+html:root, .appearance-preview[data-preview-theme='light'] {
+	/* The sheet: the page; its quiet ground (a code block, a table's head); what is raised off it (a dialog, a card). */
+	--look-paper: #ffffff;
+	--look-soft: #f7f7f6;
+	--look-raised: #ffffff;
+	/* Ink on the sheet, as r, g, b: headings; text; what is said quietly, and icons; a solid line. */
+	--look-ink: 23, 24, 27;
+	--look-text: 40, 41, 45;
+	--look-quiet: 101, 102, 107;
+	--look-line: 229, 229, 228;
+	/* The shell (column, tabs' strip, menus, tool bars): the two ends of its slant of light; ink on it; red words on it. */
+	--look-shell-from: #ffffff;
+	--look-shell-to: #f7f7f6;
+	--look-shell-ink: 23, 24, 27;
+	--look-shell-text: 40, 41, 45;
+	--look-shell-quiet: 101, 102, 107;
+	--look-shell-danger: #c4281c;
+	/* How much ink a hovered row takes (chosen and pressed ones from it), and a control's outline (3:1 at least). */
+	--look-wash: 0.05;
+	--look-outline: 0.48;
+	/* Edges: a lit one; the line scribed where shell and sheet meet; the one round what is open or chosen. */
+	--look-lit: #ffffff;
+	--look-seam: #c4c4c2;
+	--look-here: #adadab;
+	/* Where the light comes from; the shade things cast, as r, g, b; how deep (1 on white, about 3 on carbon). */
+	--look-slant: 160deg;
+	--look-cast: 16, 17, 20;
+	--look-depth: 1;
+	/* The main key: the two ends of its face, the words on it; its flat colour (a tick, a filled mark). Any other key. */
+	--look-key-from: #3b3c41;
+	--look-key-to: #17181b;
+	--look-key-ink: #fafaf6;
+	--look-accent: #26272b;
+	--look-cap: #fdfdfc;
+	/* The lamp ("here", "on"): its two ends, and the dark seat it lies in, a switched-on slot's too. */
+	--look-lamp-from: #d9ff75;
+	--look-lamp-to: #abf441;
+	--look-lamp-seat: #1c1d20;
+	/* The focus ring, seen on sheet and shell alike; blocks and words selected, where a drag lands (r, g, b). */
+	--look-focus: #26272b;
+	--look-select: 64, 98, 148;
+	/* Gone wrong or destroying; done; waiting. */
+	--look-danger: #d92d20;
+	--look-success: #277a4f;
+	--look-warning: #b7791f;
+	/* Shape: a row's corner (the others from it); how much is cut off the open tab. */
+	--look-radius: 4px;
+	--look-cut: 8px;
+	/* Icons, how solid: at rest, pointed at, chosen or on a key. */
+	--look-icon-rest: 0.74;
+	--look-icon-hover: 1;
+	--look-icon-on: 1;
+}
+html:root[data-theme='dark'], .appearance-preview[data-preview-theme='dark'] {
+	/* The sheet: the page; its quiet ground (a code block, a table's head); what is raised off it (a dialog, a card). */
+	--look-paper: #0a0b0c;
+	--look-soft: #151619;
+	--look-raised: #17181b;
+	/* Ink on the sheet, as r, g, b: headings; text; what is said quietly, and icons; a solid line. */
+	--look-ink: 250, 250, 246;
+	--look-text: 216, 216, 211;
+	--look-quiet: 163, 163, 161;
+	--look-line: 46, 47, 52;
+	/* The shell (column, tabs' strip, menus, tool bars): the two ends of its slant of light; ink on it; red words on it. */
+	--look-shell-from: #303135;
+	--look-shell-to: #1a1b1e;
+	--look-shell-ink: 250, 250, 246;
+	--look-shell-text: 236, 236, 231;
+	--look-shell-quiet: 202, 202, 198;
+	--look-shell-danger: #ffb8b0;
+	/* How much ink a hovered row takes (chosen and pressed ones from it), and a control's outline (3:1 at least). */
+	--look-wash: 0.062;
+	--look-outline: 0.4;
+	/* Edges: a lit one; the line scribed where shell and sheet meet; the one round what is open or chosen. */
+	--look-lit: rgba(255, 255, 255, 0.16);
+	--look-seam: #000000;
+	--look-here: rgba(255, 255, 255, 0.2);
+	/* Where the light comes from; the shade things cast, as r, g, b; how deep (1 on white, about 3 on carbon). */
+	--look-slant: 160deg;
+	--look-cast: 0, 0, 0;
+	--look-depth: 3;
+	/* The main key: the two ends of its face, the words on it; its flat colour (a tick, a filled mark). Any other key. */
+	--look-key-from: #ffffff;
+	--look-key-to: #dcdcd5;
+	--look-key-ink: #17181b;
+	--look-accent: #fafaf6;
+	--look-cap: #3b3c41;
+	/* The lamp ("here", "on"): its two ends, and the dark seat it lies in, a switched-on slot's too. */
+	--look-lamp-from: #d9ff75;
+	--look-lamp-to: #abf441;
+	--look-lamp-seat: #08090a;
+	/* The focus ring, seen on sheet and shell alike; blocks and words selected, where a drag lands (r, g, b). */
+	--look-focus: #fafaf6;
+	--look-select: 140, 172, 220;
+	/* Gone wrong or destroying; done; waiting. */
+	--look-danger: #ff6961;
+	--look-success: #5cbf8a;
+	--look-warning: #e3b341;
+	/* Shape: a row's corner (the others from it); how much is cut off the open tab. */
+	--look-radius: 4px;
+	--look-cut: 8px;
+	/* Icons, how solid: at rest, pointed at, chosen or on a key. */
+	--look-icon-rest: 0.7;
+	--look-icon-hover: 1;
+	--look-icon-on: 1;
+}
+
+/*
+ * 2. What it is used for: worked out from the above, in one way for both themes. Components take these.
+ */
+html:root, .appearance-preview {
+	/* What is filled in, or the main thing to press. */
+	--accent: var(--look-accent);
+	--accent-dark: color-mix(in srgb, var(--look-accent) 25%, var(--look-key-to));
+	--on-accent: var(--look-key-ink);
+	/* Words on a main key, wherever it lies (-accent is the ink's own on the shell). */
+	--retainnote-on-key: var(--on-accent);
+	--retainnote-focus: var(--look-focus);
+	--success: var(--look-success);
+	--warning: var(--look-warning);
+	--retainnote-on-danger: var(--look-paper);
+	/* Words that wait to be seen to: the amber, dark enough to read. */
+	--retainnote-attention: color-mix(in srgb, var(--look-warning) 75%, rgb(var(--look-ink)));
+	--retainnote-select: rgba(var(--look-select), 0.16);
+	--retainnote-select-soft: rgba(var(--look-select), 0.08);
+	--retainnote-select-edge: rgba(var(--look-select), 0.6);
+	--retainnote-text-select: rgba(var(--look-select), 0.28);
+	--retainnote-shade: rgba(var(--look-cast), calc(0.37 + 0.07 * var(--look-depth)));
+
+	/* The shell: one slant of light from corner to corner of the window (drawn `fixed`), so that column and strip are one;
+	   a menu, a piece of it nearer the light. */
+	--retainnote-shell: linear-gradient(var(--look-slant), var(--look-shell-from), var(--look-shell-to));
+	--retainnote-shell-raised: linear-gradient(var(--look-slant), color-mix(in srgb, var(--look-shell-from) 97%, white), color-mix(in srgb, var(--look-shell-from) 48%, var(--look-shell-to)));
+	--retainnote-seam: var(--look-seam);
+	--retainnote-sheet-fall: inset 7px 0 7px -7px rgba(var(--look-cast), calc(0.17 * var(--look-depth)));
+
+	/* Keys: a shaded face, lit along its top, dark along its foot, 1px of travel. The main one here; the ground's own below. */
+	--retainnote-key-main: linear-gradient(var(--look-slant), var(--look-key-from), var(--look-key-to));
+	--retainnote-key-main-hover: linear-gradient(var(--look-slant), color-mix(in srgb, var(--look-key-from) 94%, white), color-mix(in srgb, var(--look-key-to) 72%, var(--look-key-from)));
+	--retainnote-key-main-edge: inset 0 1px 0 rgba(255, 255, 255, 0.2), inset 0 -1px 0 color-mix(in srgb, var(--look-key-to) 70%, black), 0 1px 1px rgba(var(--look-cast), calc(0.25 * var(--look-depth))), 0 2px 3px rgba(var(--look-cast), calc(0.1 * var(--look-depth)));
+	--retainnote-key-main-down: inset 0 1px 2px rgba(0, 0, 0, 0.55), 0 1px 0 color-mix(in srgb, var(--look-lit) 45%, transparent);
+	--retainnote-key-edge: inset 0 1px 0 var(--look-lit), inset 0 -1px 0 rgba(var(--look-cast), calc(0.09 * var(--look-depth))), 0 1px 1px rgba(var(--look-cast), calc(0.13 * var(--look-depth)));
+	--retainnote-key-down: inset 0 1px 2px rgba(var(--look-cast), calc(0.2 * var(--look-depth))), 0 1px 0 color-mix(in srgb, var(--look-lit) 45%, transparent);
+	--retainnote-key-travel: 1px;
+	/* A key's cap drawn on a face (⌘K); a key named in an article. */
+	--retainnote-cap-edge: inset 0 1px 0 var(--look-lit), 0 0 0 1px rgba(var(--look-cast), calc(0.05 + 0.1 * var(--look-depth))), 0 1px 0 1px rgba(var(--look-cast), calc(0.02 + 0.1 * var(--look-depth)));
+	--retainnote-cap-foot: 0 1.5px 0 rgba(var(--look-quiet), 0.28);
+
+	/* Wells, milled into the ground: an input, a checkbox (their line: -line-strong); a switch's slot and the block in it. A
+	   dark ground wants more shade than a white one to show it. */
+	--retainnote-well: rgba(var(--look-cast), calc(0.1325 * var(--look-depth) - 0.0975));
+	--retainnote-well-edge: inset 0 1px 1.5px rgba(var(--look-cast), calc(0.205 * var(--look-depth) - 0.065)), 0 1px 0 color-mix(in srgb, var(--look-lit) 40%, transparent);
+	--retainnote-slot: rgba(var(--look-cast), calc(0.15 * var(--look-depth) - 0.05));
+	--retainnote-slot-on: var(--look-lamp-seat);
+	--retainnote-block: linear-gradient(var(--look-slant), #ffffff, #e2e2de);
+	--retainnote-block-off: linear-gradient(var(--look-slant), color-mix(in srgb, #ffffff 62%, var(--look-paper)), color-mix(in srgb, #e2e2de 52%, var(--look-paper)));
+	--retainnote-block-edge: inset 0 -1px 0 rgba(var(--look-cast), 0.16), 0 0 0 1px rgba(var(--look-cast), 0.2), 0 1px 2px rgba(var(--look-cast), calc(0.25 * var(--look-depth)));
+
+	/* The lamp, slanted as the logo has it, in a dark seat of its own; flat in an icon's foot. Never a ground, a line or
+	   words: on white it is 1.2:1. */
+	--retainnote-lamp: linear-gradient(var(--look-slant), var(--look-lamp-from), var(--look-lamp-to));
+	--retainnote-lamp-seat: 0 0 0 1.5px var(--look-lamp-seat);
+	--retainnote-lime: color-mix(in srgb, var(--look-lamp-from) 30%, var(--look-lamp-to));
+
+	/* A word said over everything (a tooltip, the message at the foot): a dark plate in both themes. */
+	--retainnote-note: color-mix(in srgb, var(--look-lamp-seat) 94%, white);
+	--retainnote-on-note: color-mix(in srgb, white 92%, var(--look-lamp-seat));
+	--retainnote-note-edge: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 6px 16px -4px rgba(var(--look-cast), calc(0.2 * var(--look-depth)));
+
+	/* Corners, from a row's (4): inline (code, a key) 3, a control by itself 6, a card 8, a menu 8 (round its rows' and the 4px
+	   they are set in), a dialog 10; a chip is a tile, 6. */
+	--retainnote-radius-xs: calc(var(--look-radius) * 0.75);
+	--retainnote-radius-sm: var(--look-radius);
+	--retainnote-radius-md: calc(var(--look-radius) * 1.5);
+	--retainnote-radius-lg: calc(var(--look-radius) * 2);
+	--retainnote-radius-pop: calc(var(--look-radius) + var(--retainnote-menu-inset));
+	--retainnote-radius-xl: calc(var(--look-radius) * 2.5);
+	--retainnote-radius-pill: calc(var(--look-radius) * 1.5);
+	--retainnote-radius-mark: calc(var(--look-radius) * 0.5);
+	/* The open tab's outline, one corner cut off, and what lies within its scribed edge. */
+	--retainnote-tab-shape: polygon(0 0, calc(100% - var(--look-cut)) 0, 100% calc(var(--look-cut) * 1.75), 100% 100%, 0 100%);
+	--retainnote-tab-face: polygon(0 0, calc(100% - var(--look-cut) + 0.4px) 0, 100% calc(var(--look-cut) * 1.75 - 0.7px), 100% 100%, 0 100%);
+
+	/* Icons (icons/draw.ts: solids, and thick flat lines): 14 in a row of text, 16 in a button; 2.5 of 24 thick. A solid weighs
+	   more than an outline, so it is paler at rest than the words beside it. */
+	--retainnote-icon-sm: 14px;
+	--retainnote-icon-md: 16px;
+	--retainnote-icon-stroke: 2.5;
+	--retainnote-icon-rest: var(--look-icon-rest);
+	--retainnote-icon-hover: var(--look-icon-hover);
+	--retainnote-icon-on: var(--look-icon-on);
+}
+
+/*
+ * The two grounds. The sheet: what is read and written, and what holds words or fields (a dialog, a card on hover); flat.
+ * The shell: what the program is. Told by what a thing is, not where it is drawn: a menu is the program's wherever it opens.
+ */
+html:root, .appearance-preview {
+	--surface: var(--look-paper);
+	--surface-soft: var(--look-soft);
+	--surface-raised: var(--look-raised);
+	--black: var(--look-ink);
+	--gray-dark: var(--look-text);
+	--gray: var(--look-quiet);
+	--gray-light: var(--look-line);
+	--danger: var(--look-danger);
+	--ground-ink: var(--look-ink);
+	--ground-cap: var(--look-cap);
+	--retainnote-shadow-pop: inset 0 1px color-mix(in srgb, var(--look-lit) 35%, transparent), 0 0 0 1px rgba(var(--look-ink), 0.16), 0 1px 0 0 rgba(var(--look-cast), 0.24), 0 3px 6px rgba(var(--look-cast), calc(0.07 * var(--look-depth))), 0 16px 32px -10px rgba(var(--look-cast), calc(0.24 * var(--look-depth)));
+	/* The page as a plugin may have set it (kernel/theme.ts), for the piece of it that lies within the shell: the open tab. */
+	--retainnote-sheet: var(--surface);
+	--retainnote-sheet-black: var(--black);
+	--retainnote-sheet-ink: var(--gray-dark);
+	--retainnote-sheet-gray: var(--gray);
+}
+html:root :where(.article-sidebar, .bar-navigation:has(.page-strip), [data-material='shell'],
+	[data-slot='dropdown-menu-content'], [data-slot='dropdown-menu-sub-content'], [data-slot='context-menu-content'],
+	.block-menu, .side-peek-mode-menu, .db-peek-view-menu, .ai-selection-bar,
+	.crepe-host .milkdown :is(.milkdown-slash-menu, .milkdown-block-menu, .milkdown-toolbar, .milkdown-code-block .list-wrapper, .milkdown-table-block .button-group)) {
+	--surface: var(--look-shell-to);
+	--surface-soft: color-mix(in srgb, rgb(var(--look-shell-ink)) 5%, var(--look-shell-to));
+	--surface-raised: color-mix(in srgb, var(--look-shell-from), var(--look-shell-to));
+	--black: var(--look-shell-ink);
+	--gray-dark: var(--look-shell-text);
+	--gray: var(--look-shell-quiet);
+	--danger: var(--look-shell-danger);
+	/* A tick, a count: the shell's ink, which shows on it whatever the sheet's accent is. */
+	--accent: rgb(var(--look-shell-ink));
+	--on-accent: var(--look-shell-to);
+	--ground-ink: var(--look-shell-ink);
+	--ground-cap: color-mix(in srgb, var(--look-shell-from) 97%, white);
+	--retainnote-shadow-pop: inset 0 1px var(--look-lit), inset 0 0 0 1px color-mix(in srgb, var(--look-lit) 40%, transparent), 0 0 0 1px color-mix(in srgb, var(--look-seam) 70%, transparent), 0 1px 0 0 rgba(var(--look-cast), 0.24), 0 3px 6px rgba(var(--look-cast), calc(0.07 * var(--look-depth))), 0 16px 32px -10px rgba(var(--look-cast), calc(0.24 * var(--look-depth)));
+	color: rgb(var(--gray-dark));
+}
+/* The sheet again, within the shell: the open tab; the strip's buttons in a window too small for the strip, where they
+   are in the page's own bar. */
+.strip-item[data-active] {
+	--surface: var(--retainnote-sheet);
+	--black: var(--retainnote-sheet-black);
+	--gray-dark: var(--retainnote-sheet-ink);
+	--gray: var(--retainnote-sheet-gray);
+	--accent: var(--look-accent);
+	--ground-ink: var(--look-ink);
+}
+@media (max-width: 1100px), (max-height: 599px) {
+	.retainnote-bar .bar-navigation:has(.page-strip) {
+		--surface: var(--retainnote-sheet);
+		--black: var(--retainnote-sheet-black);
+		--gray-dark: var(--retainnote-sheet-ink);
+		--gray: var(--retainnote-sheet-gray);
+		--ground-ink: var(--look-ink);
+		color: inherit;
+	}
+}
+
+/* What is worked out on each ground from its own ink. */
+html:root, .appearance-preview, .strip-item[data-active], html:root :where(.article-sidebar, .bar-navigation:has(.page-strip), [data-material='shell'],
+	[data-slot='dropdown-menu-content'], [data-slot='dropdown-menu-sub-content'], [data-slot='context-menu-content'],
+	.block-menu, .side-peek-mode-menu, .db-peek-view-menu, .ai-selection-bar,
+	.crepe-host .milkdown :is(.milkdown-slash-menu, .milkdown-block-menu, .milkdown-toolbar, .milkdown-code-block .list-wrapper, .milkdown-table-block .button-group)) {
+	--retainnote-muted: color-mix(in srgb, rgb(var(--gray-dark)) 12%, rgb(var(--gray)));
+	--surface-hover: color-mix(in srgb, rgb(var(--ground-ink)) 8%, var(--surface));
+	--retainnote-sidebar: color-mix(in srgb, var(--look-shell-from), var(--look-shell-to));
+	/*
+	 * Lines and fills: the ink at a low alpha, not a solid grey (right on any ground). -line between things, -strong where a
+	 * line is the control (an input, a checkbox). A row hovered, chosen, pressed; a card's ground (told apart by it, not by a
+	 * shadow).
+	 */
+	--retainnote-line: rgba(var(--ground-ink), 0.11);
+	--retainnote-line-strong: rgba(var(--ground-ink), var(--look-outline));
+	--retainnote-hover: rgba(var(--ground-ink), var(--look-wash));
+	--retainnote-selected: rgba(var(--ground-ink), calc(var(--look-wash) * 1.7));
+	--retainnote-pressed: rgba(var(--ground-ink), calc(var(--look-wash) * 2.7));
+	--retainnote-card: rgba(var(--ground-ink), calc(var(--look-wash) * 0.6));
+	/* The same laid over a ground of one's own: `background: var(--retainnote-wash-hover), var(--surface)`. */
+	--retainnote-wash-hover: linear-gradient(var(--retainnote-hover), var(--retainnote-hover));
+	--retainnote-wash-pressed: linear-gradient(var(--retainnote-pressed), var(--retainnote-pressed));
+	--retainnote-wash-select: linear-gradient(var(--retainnote-select), var(--retainnote-select));
+	--retainnote-wash-range: linear-gradient(var(--retainnote-select-soft), var(--retainnote-select-soft));
+	/* A key of the ground's own stuff, a sheen over it. */
+	--retainnote-key: linear-gradient(var(--look-slant), rgba(255, 255, 255, 0.06), rgba(0, 0, 0, 0.055)), linear-gradient(var(--ground-cap), var(--ground-cap));
+
+	/* Edges, for box-shadow (several: a comma between). Within: -ring; round it: -rim. */
+	--retainnote-ring: inset 0 0 0 1px var(--retainnote-line);
+	--retainnote-ring-strong: inset 0 0 0 1px var(--retainnote-line-strong);
+	--retainnote-ring-wide: inset 0 0 0 2px var(--retainnote-line-strong);
+	--retainnote-ring-ink: inset 0 0 0 1px rgb(var(--gray-dark));
+	--retainnote-ring-bold: inset 0 0 0 1.5px rgb(var(--gray-dark));
+	--retainnote-ring-focus: inset 0 0 0 2px var(--retainnote-focus);
+	--retainnote-rim: 0 0 0 1px var(--retainnote-line);
+	--retainnote-rim-strong: 0 0 0 1px var(--retainnote-line-strong);
+	--retainnote-rim-quiet: 0 0 0 1px rgb(var(--gray));
+	--retainnote-rim-ink: 0 0 0 1px rgb(var(--black));
+	--retainnote-rim-focus: 0 0 0 1px var(--retainnote-focus);
+	--retainnote-rim-warning: 0 0 0 2px var(--warning);
+	--retainnote-rim-soft: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent);
+	--retainnote-rim-ground: 0 0 0 2px var(--surface);
+	--retainnote-line-under: inset 0 -1px var(--retainnote-line);
+	--retainnote-line-below: 0 1px 0 var(--retainnote-line);
+	--retainnote-line-after: 1px 0 var(--retainnote-line);
+	/* Focused: a ring clear of a button; an input's own line, thicker. */
+	--retainnote-focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px var(--retainnote-focus);
+	--retainnote-focus-field: inset 0 0 0 1px var(--retainnote-focus), 0 0 0 1px var(--retainnote-focus);
+	/* Where a drag lands: round it, within it, at one of its edges (outside, inside). */
+	--retainnote-drop: 0 0 0 2px var(--retainnote-select-edge);
+	--retainnote-drop-in: inset 0 0 0 2px var(--retainnote-select-edge);
+	--retainnote-drop-top: 0 -3px 0 -1px var(--retainnote-select-edge);
+	--retainnote-drop-bottom: 0 3px 0 -1px var(--retainnote-select-edge);
+	--retainnote-drop-left: -3px 0 0 -1px var(--retainnote-select-edge);
+	--retainnote-drop-right: 3px 0 0 -1px var(--retainnote-select-edge);
+	--retainnote-drop-in-top: inset 0 3px 0 -1px var(--retainnote-select-edge);
+	--retainnote-drop-in-bottom: inset 0 -3px 0 -1px var(--retainnote-select-edge);
+	--retainnote-drop-in-left: inset 3px 0 0 var(--retainnote-select-edge);
+	--retainnote-drop-in-right: inset -3px 0 0 var(--retainnote-select-edge);
+	--retainnote-drop-band: 0 4px 0 var(--retainnote-select-edge);
+	/* A field being typed in; a thing pointed out; a line marked at its start; a light that dies away round what was found. */
+	--retainnote-select-halo: 0 0 0 3px var(--retainnote-select);
+	--retainnote-pointed: 0 0 0 6px var(--retainnote-select), 0 0 0 7px var(--retainnote-select-edge);
+	--retainnote-mark-warning: inset 2px 0 0 var(--warning);
+	--retainnote-mark-select: inset 2px 0 0 var(--retainnote-select-edge);
+	--retainnote-halo: 0 0 0 6px rgba(var(--black), 0.07);
+	--retainnote-halo-strong: 0 0 0 6px rgba(var(--gray), 0.16);
+	--retainnote-halo-ink: 0 0 0 2px rgb(var(--gray-dark));
+	/* What scrolls under a pinned column is hidden left of it. */
+	--retainnote-cover-left: -56px 0 0 var(--surface);
+
+	/* Raised a little (a card, a picture); popped up is -shadow-pop, above; a dialog, a drawer. */
+	--retainnote-shadow-sm: 0 1px 2px rgba(var(--look-cast), calc(0.08 * var(--look-depth))), 0 0 0 1px rgba(var(--ground-ink), 0.13);
+	--retainnote-shadow-modal: 0 32px 64px -20px rgba(var(--look-cast), min(0.7, calc(0.42 * var(--look-depth)))), 0 6px 14px rgba(var(--look-cast), calc(0.1 * var(--look-depth))), 0 0 0 1px rgba(var(--ground-ink), 0.2);
+
+	/* The shell's workmanship: chosen (a row, a tile); the column's face and its scribed right edge (from under the sheet's
+	   corner, --seam-from); the strip's edges and its tabs'; the sheet's rounded corner; a groove across; an index's edges. */
+	--retainnote-chosen: inset 0 1px 0 color-mix(in srgb, var(--look-here) 60%, transparent), inset 0 0 0 1px rgba(var(--ground-ink), 0.04);
+	--retainnote-column: linear-gradient(var(--look-lit), var(--look-lit)) right bottom / 1px calc(100% - var(--seam-from, 0px)) no-repeat, var(--retainnote-shell) fixed;
+	--retainnote-column-line: linear-gradient(transparent var(--seam-from, 0px), var(--look-seam) 0) 1;
+	--retainnote-column-edge: inset 0 1px var(--look-lit);
+	--retainnote-strip-edge: inset 0 1px var(--look-lit), inset 0 -1px var(--look-seam), inset 0 -2px var(--look-lit);
+	--retainnote-tab-edge: var(--look-here);
+	--retainnote-tab-foot: inset 0 -1px var(--look-seam);
+	--retainnote-tab-line: inset 1px 0 var(--retainnote-line), inset 0 -1px var(--look-seam);
+	--retainnote-tab-line-last: inset 1px 0 var(--retainnote-line), inset -1px 0 var(--retainnote-line), inset 0 -1px var(--look-seam);
+	--retainnote-tab-hover: color-mix(in srgb, rgb(var(--gray-dark)) 8%, var(--retainnote-sidebar));
+	--retainnote-corner: radial-gradient(circle at 100% 100%, var(--look-seam) calc(var(--shell-corner, 0px) + 1px), var(--look-lit) calc(var(--shell-corner, 0px) + 1.5px) calc(var(--shell-corner, 0px) + 2px), transparent calc(var(--shell-corner, 0px) + 2.5px)), var(--retainnote-shell) fixed;
+	--retainnote-groove-edge: inset 0 1px var(--look-lit);
+	--retainnote-index-edge: inset 0 1px var(--look-lit), inset -1px 0 var(--look-seam), inset -2px 0 var(--look-lit);
+
+	--retainnote-scrollbar-thumb: var(--retainnote-line);
+	--retainnote-scrollbar-thumb-hover: rgba(var(--gray), 0.35);
+	--retainnote-scrollbar-thumb-active: rgba(var(--gray), 0.6);
+	/* A light passing over words, in their own ink; over a cell. */
+	--retainnote-shimmer-ink: linear-gradient(105deg, rgb(var(--gray)) 37.5%, color-mix(in srgb, rgb(var(--black)) 16%, rgb(var(--gray))) 41%, color-mix(in srgb, rgb(var(--black)) 46%, rgb(var(--gray))) 44%, color-mix(in srgb, rgb(var(--black)) 83%, rgb(var(--gray))) 47%, rgb(var(--black)) 50%, color-mix(in srgb, rgb(var(--black)) 83%, rgb(var(--gray))) 53%, color-mix(in srgb, rgb(var(--black)) 46%, rgb(var(--gray))) 56%, color-mix(in srgb, rgb(var(--black)) 16%, rgb(var(--gray))) 59%, rgb(var(--gray)) 62.5%);
+	--retainnote-shimmer-band: linear-gradient(90deg, transparent 0%, var(--retainnote-hover) 45%, transparent 90%);
+}
+
+/*
+ * 3. Sizes and movement, of no theme.
  */
 html:root {
-	/* Fixed media colours, also used on light paper and in QR codes. */
-	--retainnote-paper: #fff;
-	--retainnote-ink: #000;
-	--retainnote-media-label: rgb(0 0 0 / 60%);
-	--retainnote-media-backdrop: rgb(0 0 0 / 82%);
-	--retainnote-media-shadow: 0 10px 40px rgb(0 0 0 / 40%);
-	--retainnote-telegram: #2aabee;
-
-	/* The previews in Settings show both themes at once. */
-	--retainnote-page-light: var(--retainnote-paper);
-	--retainnote-page-dark: #191919;
-	--retainnote-nav-light: #f9f8f7;
-	--retainnote-task-check: #2383e2;
-	--retainnote-database-action: #2876cc;
-	--retainnote-database-title: 32px;
-	--retainnote-nav-dark: #202020;
-	--retainnote-text-light: 55, 53, 47;
-	--retainnote-text-dark: 212, 212, 212;
-
-	/* The built-in terminal keeps a dark canvas. xterm also reads these as hex. */
-	--retainnote-terminal-bg: #16181d;
-	--retainnote-terminal-fg: #d7dae0;
-	--retainnote-terminal-selection: #3a4250;
-	--retainnote-terminal-match: #f9c36b;
-	--retainnote-terminal-mark: #9fa6b4;
-	--retainnote-terminal-success: #7ee2a8;
-	--retainnote-terminal-error: #ff867d;
-	--retainnote-terminal-action: #2a2e36;
-	--retainnote-terminal-hover: #3a3f49;
-
 	/* Document previews, large page symbols and small non-text marks. */
 	--retainnote-preview-title: 28px;
 	--retainnote-preview-heading: 22px;
@@ -47,7 +384,6 @@ html:root {
 	--retainnote-page-symbol: 64px;
 	--retainnote-peek-symbol: 44px;
 	--retainnote-file-mark: 6px;
-	--retainnote-radius-mark: 2px;
 
 	/* Repeating activity and one-time location cues outlast a hover. */
 	--retainnote-spin-period: 900ms;
@@ -58,73 +394,10 @@ html:root {
 	--retainnote-flash: 1.6s;
 	--retainnote-flash-long: 2.4s;
 	--retainnote-flash-short: 900ms;
+	--retainnote-database-title: 32px;
 
-	--retainnote-ansi-magenta: #9d34a0;
-	--retainnote-ansi-cyan: #0f7b8a;
-	--retainnote-math-tip: #1c1c1c;
-	--retainnote-code-comment: #6e7781;
-	--retainnote-code-keyword: #cf222e;
-	--retainnote-code-string: #0a3069;
-	--retainnote-code-string2: #116329;
-	--retainnote-code-number: #0550ae;
-	--retainnote-code-type: #953800;
-	--retainnote-code-name: #8250df;
-	--retainnote-code-property: var(--retainnote-code-number);
-	--retainnote-code-meta: var(--retainnote-code-type);
-	--retainnote-code-inserted: var(--retainnote-code-string2);
-	--retainnote-code-deleted: #82071e;
-
-	/* Notion's ink: the strongest words (--black), the text (--gray-dark), what is said quietly (--gray), lines. */
-	--accent: #2f2e2b;
-	--accent-dark: #1f1e1c;
-	--on-accent: #ffffff;
-	--retainnote-focus: #2274c5;
-	--retainnote-muted: #6a6863;
-	--retainnote-annotation: #dcb759;
-	--retainnote-member-0: #a64729;
-	--retainnote-member-1: #226989;
-	--retainnote-member-2: #826014;
-	--retainnote-member-3: #247257;
-	--retainnote-member-4: #a93863;
-	--retainnote-member-5: #535f91;
-	--black: 44, 43, 40;
-	--gray: 120, 119, 116;
-	--gray-light: 233, 233, 231;
-	--gray-dark: var(--retainnote-text-light);
-	--surface: var(--retainnote-page-light);
-	--surface-soft: #f9f9f8;
-	--surface-hover: #f0f0ee;
-	/* What pops up over the page (a menu, a dialog): white here, a shade lighter than the page in the dark. */
-	--surface-raised: #ffffff;
-	--danger: #d92d20;
-	--retainnote-on-danger: #ffffff;
-	--retainnote-attention: #92570f;
-	/* What went well and what waits (a step done, +N lines; 等待, a retry counting down): as few places as --danger, in
-	   Notion's green and amber (Open Vetta's DESIGN.md allows emerald and amber beside its red, nothing else). */
-	--success: #2f8a5b;
-	--warning: #b7791f;
 	--font-text: 'Inter Variable', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
 	--font-mono: 'SF Mono', ui-monospace, Menlo, monospace;
-
-	/* Fills over whatever is under them: a row hovered, pressed, chosen. */
-	--retainnote-fill: rgba(55, 53, 47, 0.05);
-	--retainnote-fill-2: rgba(55, 53, 47, 0.08);
-	--retainnote-fill-3: rgba(55, 53, 47, 0.13);
-	--retainnote-hairline: #f0efed;
-	/* Blocks selected, and the box dragged out to select them: a light blue, as Notion's (the one colour asked for). */
-	--retainnote-select: rgba(35, 131, 226, 0.14);
-	--retainnote-select-edge: rgba(35, 131, 226, 0.45);
-	--retainnote-text-select: rgba(35, 131, 226, 0.25);
-	/* The left column's ground, as Notion's secondary surface. */
-	--retainnote-sidebar: var(--retainnote-nav-light);
-
-	/*
-	 * Raised a little (a card, a picture); popped up (a menu, a picker, a card on hover); a dialog, a drawer. As Notion's:
-	 * a ring of its warm ink (1px, not a gray hairline), a short shadow under it and a long soft one.
-	 */
-	--retainnote-shadow-sm: 0 2px 4px rgba(25, 25, 25, 0.039), 0 0 0 1px rgba(42, 28, 0, 0.07);
-	--retainnote-shadow-pop: 0 8px 12px rgba(25, 25, 25, 0.029), 0 2px 6px rgba(25, 25, 25, 0.029), 0 0 0 1px rgba(42, 28, 0, 0.07);
-	--retainnote-shadow-modal: 0 20px 24px rgba(25, 25, 25, 0.051), 0 5px 8px rgba(25, 25, 25, 0.027), 0 0 0 1px rgba(42, 28, 0, 0.07);
 
 	/*
 	 * Scrollbars, one set for the whole RetainNote (the rules below; retainnote-page.css used to have another, thinner
@@ -132,41 +405,6 @@ html:root {
 	 * rest, there under the pointer, darker held.
 	 */
 	--retainnote-scrollbar-size: 8px;
-	--retainnote-scrollbar-thumb: var(--retainnote-line);
-	--retainnote-scrollbar-thumb-hover: rgba(var(--gray), 0.35);
-	--retainnote-scrollbar-thumb-active: rgba(var(--gray), 0.6);
-
-	/*
-	 * The scale (2026-11-30, after codeg's, Open Vetta's and Vibex's: a few corners, sizes and fills, kept to everywhere,
-	 * is most of what reads as finish). Every corner, size, line, fill and duration of the RetainNote's styles is one of
-	 * these; nothing in between (no 5px corner, no 12.5px text).
-	 * Corners: 4 inline (code, a key), 6 a row (a menu's, a list's, a chip), 8 a control (a button, an input, a small
-	 * card), 12 a card or a pop-up (a menu, a popover, a panel), 16 a dialog; a pill. Nested ones concentric.
-	 */
-	--retainnote-radius-xs: 4px;
-	--retainnote-radius-sm: 6px;
-	--retainnote-radius-md: 8px;
-	--retainnote-radius-lg: 12px;
-	/* A menu's and a pop-over's: round its rows' (6) and the 4px they are set in. */
-	--retainnote-radius-pop: 10px;
-	--retainnote-radius-xl: 16px;
-	--retainnote-radius-pill: 999px;
-	/*
-	 * Lines: the ink at a low alpha, not a solid grey (right on any ground: the page, the sidebar, a card, a pop-up, the
-	 * dark). --retainnote-line between things; -strong where a line is the control (an input, a checkbox).
-	 * Fills, over whatever is under them: a row hovered (-hover), chosen (-selected), pressed (-pressed); a card's ground
-	 * (-card: a card is told apart by its ground, not a shadow).
-	 */
-	--retainnote-line: var(--retainnote-hairline);
-	--retainnote-line-strong: rgba(55, 53, 47, 0.16);
-	--retainnote-hover: var(--retainnote-fill);
-	--retainnote-selected: var(--retainnote-fill-2);
-	--retainnote-pressed: var(--retainnote-fill-3);
-	--retainnote-card: rgba(55, 53, 47, 0.025);
-	/* Icons (lucide's line icons): 14 in a row of text, 16 in a button; a stroke of 1.75, not lucide's 2. */
-	--retainnote-icon-sm: 14px;
-	--retainnote-icon-md: 16px;
-	--retainnote-icon-stroke: 1.75;
 
 	/*
 	 * Type: notes, small print, the interface, its body (the left column, menus, dialogs). Set for Chinese, not only
@@ -191,7 +429,6 @@ html:root {
 	--retainnote-menu-row: var(--retainnote-h-sm);
 	--retainnote-menu-inset: var(--retainnote-sp-4);
 	--retainnote-menu-text: var(--retainnote-fs-body);
-	--retainnote-shade: rgba(28, 26, 23, 0.24);
 	/* Spacing and sizes for the hand-written CSS (ai-panel.css, panel/composer.css, ai-prose.css, sidebar-hosts.css): every
 	   length of 2px or more there is one of these, named by its px. 1px hairlines and fractions stay literal (structural), as do
 	   one-off layout sizes of 100px and up (each defined where it is used) and @container preludes (a variable cannot stand there). */
@@ -250,7 +487,55 @@ html:root {
 	 * window crossing the words lets through; the ink is the words' own tint under it.
 	 */
 	--retainnote-shimmer-mask: linear-gradient(105deg, transparent 37.5%, rgb(0 0 0 / 0.16) 41%, rgb(0 0 0 / 0.46) 44%, rgb(0 0 0 / 0.83) 47%, #000 50%, rgb(0 0 0 / 0.83) 53%, rgb(0 0 0 / 0.46) 56%, rgb(0 0 0 / 0.16) 59%, transparent 62.5%);
-	--retainnote-shimmer-ink: linear-gradient(105deg, rgb(var(--gray)) 37.5%, color-mix(in srgb, rgb(var(--black)) 16%, rgb(var(--gray))) 41%, color-mix(in srgb, rgb(var(--black)) 46%, rgb(var(--gray))) 44%, color-mix(in srgb, rgb(var(--black)) 83%, rgb(var(--gray))) 47%, rgb(var(--black)) 50%, color-mix(in srgb, rgb(var(--black)) 83%, rgb(var(--gray))) 53%, color-mix(in srgb, rgb(var(--black)) 46%, rgb(var(--gray))) 56%, color-mix(in srgb, rgb(var(--black)) 16%, rgb(var(--gray))) 59%, rgb(var(--gray)) 62.5%);
+}
+
+/*
+ * 4. Not the look: colours that mean something of their own (code, a database's choices, charts, a person, a brand, a
+ * terminal, a picture's ground), each in light and dark. A new look leaves them be.
+ */
+html:root {
+	/* Fixed media colours, also used on light paper and in QR codes. */
+	--retainnote-paper: #fff;
+	--retainnote-ink: #000;
+	--retainnote-media-label: rgb(0 0 0 / 60%);
+	--retainnote-media-backdrop: rgb(0 0 0 / 82%);
+	--retainnote-media-shadow: 0 10px 40px rgb(0 0 0 / 40%);
+	--retainnote-telegram: #2aabee;
+
+	/* The built-in terminal keeps a dark canvas. xterm also reads these as hex. */
+	--retainnote-terminal-bg: #16181d;
+	--retainnote-terminal-fg: #d7dae0;
+	--retainnote-terminal-selection: #3a4250;
+	--retainnote-terminal-match: #f9c36b;
+	--retainnote-terminal-mark: #9fa6b4;
+	--retainnote-terminal-success: #7ee2a8;
+	--retainnote-terminal-error: #ff867d;
+	--retainnote-terminal-action: #2a2e36;
+	--retainnote-terminal-hover: #3a3f49;
+
+	--retainnote-ansi-blue: #2274c5;
+	--retainnote-ansi-magenta: #9d34a0;
+	--retainnote-ansi-cyan: #0f7b8a;
+	--retainnote-math-tip: #1c1c1c;
+	--retainnote-code-comment: #636b74;
+	--retainnote-code-keyword: #cf222e;
+	--retainnote-code-string: #0a3069;
+	--retainnote-code-string2: #116329;
+	--retainnote-code-number: #0550ae;
+	--retainnote-code-type: #953800;
+	--retainnote-code-name: #7a4ad8;
+	--retainnote-code-property: var(--retainnote-code-number);
+	--retainnote-code-meta: var(--retainnote-code-type);
+	--retainnote-code-inserted: var(--retainnote-code-string2);
+	--retainnote-code-deleted: #82071e;
+
+	--retainnote-annotation: #dcb759;
+	--retainnote-member-0: #a64729;
+	--retainnote-member-1: #226989;
+	--retainnote-member-2: #826014;
+	--retainnote-member-3: #247257;
+	--retainnote-member-4: #a93863;
+	--retainnote-member-5: #535f91;
 
 	/*
 	 * Charts (设置 › AI › 用量): a series' colour, by its place (its AI's or model's, kept whatever is filtered), the
@@ -283,8 +568,8 @@ html:root {
 	--retainnote-heat-3: #257de0;
 	--retainnote-heat-4: #1757ac;
 }
-
 html:root[data-theme='dark'] {
+	--retainnote-ansi-blue: #84bbf3;
 	--retainnote-ansi-magenta: #d684d6;
 	--retainnote-ansi-cyan: #5ac4ce;
 	--retainnote-math-tip: #f3f3f3;
@@ -300,11 +585,6 @@ html:root[data-theme='dark'] {
 	--retainnote-code-inserted: var(--retainnote-code-string2);
 	--retainnote-code-deleted: #fdaeb7;
 
-	--accent: #e9e9e7;
-	--accent-dark: #ffffff;
-	--on-accent: #191919;
-	--retainnote-focus: #84bbf3;
-	--retainnote-muted: #aba9a5;
 	--retainnote-annotation: #e6be58;
 	--retainnote-member-0: #f39b79;
 	--retainnote-member-1: #7dc0df;
@@ -312,39 +592,6 @@ html:root[data-theme='dark'] {
 	--retainnote-member-3: #75cea9;
 	--retainnote-member-4: #f598b9;
 	--retainnote-member-5: #abb9f6;
-	--black: 240, 239, 237;
-	--gray: 155, 155, 155;
-	--gray-light: 47, 47, 47;
-	--gray-dark: var(--retainnote-text-dark);
-	--surface: var(--retainnote-page-dark);
-	--surface-soft: #202020;
-	--surface-hover: #2c2c2c;
-	--surface-raised: #252525;
-	--retainnote-shade: rgba(0, 0, 0, 0.48);
-	--danger: #ff6961;
-	--retainnote-on-danger: #191919;
-	--retainnote-attention: var(--warning);
-	--success: #5cbf8a;
-	--warning: #e3b341;
-
-	--retainnote-fill: rgba(255, 255, 255, 0.055);
-	--retainnote-fill-2: rgba(255, 255, 255, 0.085);
-	--retainnote-fill-3: rgba(255, 255, 255, 0.13);
-	--retainnote-hairline: rgba(255, 255, 255, 0.094);
-	--retainnote-line-strong: rgba(255, 255, 255, 0.16);
-	--retainnote-card: rgba(255, 255, 255, 0.03);
-	/* The same blue and strength as in the light: chosen blocks stand out as much there, and words on them read better. */
-	--retainnote-select: rgba(35, 131, 226, 0.14);
-	--retainnote-select-edge: rgba(55, 148, 255, 0.55);
-	--retainnote-text-select: rgba(35, 131, 226, 0.28);
-	--retainnote-sidebar: var(--retainnote-nav-dark);
-	--retainnote-task-check: #2783de;
-	--retainnote-database-action: #276ab4;
-
-	/* In the dark the ring tells what is raised; the fall under it is faint. */
-	--retainnote-shadow-sm: 0 0 0 1px rgb(56, 56, 54), 0 2px 4px rgba(25, 25, 25, 0.079);
-	--retainnote-shadow-pop: 0 0 0 1px rgb(56, 56, 54), 0 14px 28px -6px rgba(25, 25, 25, 0.2), 0 2px 4px -1px rgba(25, 25, 25, 0.119);
-	--retainnote-shadow-modal: 0 0 0 1px rgb(56, 56, 54), 0 16px 40px -8px rgba(0, 0, 0, 0.5), 0 32px 80px -12px rgba(0, 0, 0, 0.6);
 
 	--retainnote-series-1: #338ced;
 	--retainnote-series-2: #e76624;
@@ -370,12 +617,14 @@ html:root[data-theme='dark'] {
 	--retainnote-heat-3: #338ced;
 	--retainnote-heat-4: #84b9f3;
 }
-
-/* The writing surface, panels and floating menus share one palette. */
-.article-sidebar { --gray-dark: 94, 93, 90; }
-html[data-theme='dark'] .article-sidebar { --gray-dark: 178, 177, 174; }
+/* At work, in the lists: the fox's orange. */
 .article-sidebar, .ai-pane { --retainnote-fox: #f2581b; }
 html[data-theme='dark'] :is(.article-sidebar, .ai-pane) { --retainnote-fox: #ff6a2b; }
+/* The line round a database choice's colour (database.css gives --tone-edge). */
+:is(.db, .db-pop) [data-tone] {
+	--retainnote-tone-ring: inset 0 0 0 1px var(--tone-edge);
+	--retainnote-tone-rim: 0 0 0 1px var(--tone-edge);
+}
 
 /* Inter with the system's Chinese, cut for its size (a large title in the display cut), as the system draws it. */
 html:root body {
@@ -399,7 +648,7 @@ html:root :is(h1, h2, h3, h4, h5, h6) { letter-spacing: 0; }
 .retainnote-broken-part { display: grid; gap: 8px; justify-items: start; padding: 12px 14px; color: rgb(var(--gray-dark)); font-size: 13px; line-height: 1.5; }
 .retainnote-broken-part p { margin: 0; }
 /* In place of what is drawn over the page (dialogs, menus, the message at the bottom): where that message would be. */
-#ui-layer > .retainnote-broken-part { position: fixed; z-index: 95; bottom: 16px; left: 50%; max-width: min(480px, calc(100vw - 32px)); border: 1px solid rgb(var(--gray-light)); border-radius: 8px; background: var(--surface); box-shadow: var(--retainnote-shadow-pop); transform: translateX(-50%); }
+#ui-layer > .retainnote-broken-part { position: fixed; z-index: 95; bottom: 16px; left: 50%; max-width: min(480px, calc(100vw - 32px)); border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-lg); background: var(--surface); box-shadow: var(--retainnote-shadow-pop); transform: translateX(-50%); }
 .retainnote-broken-part-error { max-width: 100%; overflow-wrap: anywhere; color: var(--danger); font: 12px/1.5 ui-monospace, Menlo, monospace; }
 .retainnote-broken-part button { padding: 2px 10px; border: 1px solid rgb(var(--gray-light)); border-radius: 6px; background: var(--surface); color: inherit; font: inherit; cursor: pointer; }
 
@@ -409,9 +658,19 @@ html:root :is(h1, h2, h3, h4, h5, h6) { letter-spacing: 0; }
  * system asks for less.
  */
 
-/* lucide's line icons at the scale's stroke (1.75, not lucide's 2): only those left at lucide's own 2 (an icon given a
-   stroke of its own keeps it), and of no weight (a part's own `stroke-width` wins: a check's 3, a file's 1.75). */
-:where(svg.lucide[stroke-width='2']) { stroke-width: var(--retainnote-icon-stroke); }
+/* Icons (icons/draw.ts: solids with holes, thick flat lines). The lines of all at one stroke, whatever thinner one a part
+   asks for (of no weight: a part's own CSS wins, a tick's 3; one drawn thinner on purpose has it on its shapes). What is
+   still lucide's or a plugin's own outline: as thick, with square ends and sharp corners, so that it sits with the rest.
+   At rest grayer than the words beside it, whole once pointed at, chosen, or on a key. */
+:where(svg:is(.lucide, [stroke='currentColor'][viewBox='0 0 24 24'])) { stroke-linecap: square; stroke-linejoin: miter; }
+:where(svg:is(.lucide, [stroke='currentColor'][viewBox='0 0 24 24']):is([stroke-width='2'], [stroke-width^='1'])) { stroke-width: var(--retainnote-icon-stroke); }
+:where(svg.lucide) { opacity: var(--retainnote-icon-rest); }
+:where(button, a, [role^='menuitem'], [role='option'], [role='tab'], [role='treeitem'], .page-row):is(:hover, :focus-visible, [data-highlighted]) :where(svg.lucide) { opacity: var(--retainnote-icon-hover); }
+:where(button, a, [role^='menuitem'], [role='option'], [role='tab'], [role='treeitem'], .page-row):is([aria-pressed='true'], [aria-selected='true'], [aria-checked='true'], [aria-expanded='true'], [data-state='open'], [aria-current], .active) :where(svg.lucide),
+:where([data-variant='default'], [data-variant='destructive'], [data-active], .oc-action-disc, .ai-page-icon, .strip-icon, .label-wrapper, [data-slot='radio-group-indicator']) :where(svg.lucide) { opacity: var(--retainnote-icon-on); }
+
+/* The lamp (--retainnote-lamp above): what is on or at work now. */
+.rn-lamp { border-radius: 50%; background: var(--retainnote-lamp); box-shadow: var(--retainnote-lamp-seat); }
 
 /*
  * Scrollbars: a thumb 6px across (in a 10px bar: what is under it does not move), round, faint at rest, there under the
@@ -428,6 +687,9 @@ html:root :is(h1, h2, h3, h4, h5, h6) { letter-spacing: 0; }
 @supports not selector(::-webkit-scrollbar) {
 	* { scrollbar-width: thin; scrollbar-color: var(--retainnote-line-strong) transparent; }
 }
+
+/* The browser's own ring, where a part draws none: in the ink, not its blue. */
+:where(:focus-visible) { outline-color: var(--retainnote-focus); }
 
 /* Words chosen: the light blue of blocks chosen in the editor (--retainnote-select), not the system's, in the page,
    the panels and the inputs alike. */

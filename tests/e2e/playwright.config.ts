@@ -83,8 +83,9 @@ export default defineConfig({
 	testMatch: '*.spec.ts',
 	// A test file runs in one worker, its tests in turn; the files are shared out.
 	workers,
-	timeout: 60_000,
-	expect: { timeout: 15_000 },
+	// GitHub's machines (.github/workflows/test.yml) take about twice as long.
+	timeout: process.env.CI ? 120_000 : 60_000,
+	expect: { timeout: process.env.CI ? 30_000 : 15_000 },
 	reporter: process.env.CI ? 'github' : 'list',
 	use: {
 		baseURL: `http://localhost:${portOf(slot)}`,

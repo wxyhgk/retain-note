@@ -1,0 +1,14 @@
+{
+  "name": "@blog/icons",
+  "private": true,
+  "description": "RetainNote's icons: drawn on one 24 grid as the logo is, solid blocks with holes cut in them. As React components, as markup, and as SVG files.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./*": "./*"
+  },
+  "peerDependencies": {
+    "react": ">=18"
+  }
+}

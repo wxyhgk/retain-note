@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { appendToFixture, editor, openRetainNote, resetFixture, saveStatus, savedMarkdown, writeArticle } from './retainnote.ts';
+import { appendToFixture, editor, openRetainNote, removeArticle, resetFixture, saveStatus, savedMarkdown, writeArticle } from './retainnote.ts';
 
 // As SiYuan and Notion have it: a link to another page pointed at shows a card with the page's first words, or the
 // words under the heading it goes to; links go to a page's heading (`/blog/<slug>/#<id>`, the blog's id), written
@@ -29,6 +29,7 @@ test.beforeEach(() => {
 	resetFixture();
 	writeArticle('target-page', TARGET);
 });
+test.afterAll(() => removeArticle('target-page'));
 
 test('a link to a page, pointed at, shows its first words; one to a heading, the words under it; a click opens it there', async ({ page }) => {
 	appendToFixture('\n见 [目标页](/blog/target-page/) 和 [方法那节](/blog/target-page/#计算方法)。\n');

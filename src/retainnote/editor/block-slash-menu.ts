@@ -9,6 +9,7 @@ import { BLOCK_KEYS, keyHint } from '@blog/editor-kit/blocks/block-actions.ts';
 import { colorLabel, colorLine, type ColorMark } from '@blog/editor-kit/color-marks.ts';
 import { COLOR_NAMES } from '@blog/markdown/plugins/note-colors.mjs';
 import { dispatchBlockAction } from './block-menu.ts';
+import { pinyinWords } from './slash-search.ts';
 import { wrapInCallout } from '@blog/editor-kit/blocks/callout-block.ts';
 import { insertColumns } from '@blog/editor-kit/blocks/columns-block.ts';
 import { wrapInToggle } from '@blog/editor-kit/blocks/toggle-block.ts';
@@ -17,6 +18,10 @@ import { insertDatabase } from './database/database-block.ts';
 import type { RetainNoteBlock } from '@blog/kernel/retainnote.ts';
 import type { RetainNoteCommand } from '@blog/kernel/ui.ts';
 import { t } from '@blog/i18n/index.mjs';
+import * as actions from '@blog/icons/actions.ts';
+import * as objects from '@blog/icons/objects.ts';
+import * as icons from '@blog/icons/blocks.ts';
+import { markup, type Drawing, type Shape } from '@blog/icons/draw.ts';
 
 /** Crepe's slash menu builder (BlockEdit's `buildMenu`), as much of it as is used here. */
 export type SlashMenuBuilder = {
@@ -28,23 +33,7 @@ export type SlashMenuBuilder = {
 	};
 };
 
-const icon = (path: string) =>
-	`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
-
-const ICONS = {
-	writing: icon('<path d="m10 3 2.4 7.6L20 13l-7.6 2.4L10 23l-2.4-7.6L0 13l7.6-2.4Z"/><path d="M19 1v6m-3-3h6"/>'),
-	callout: icon('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M8 10h.01M11 10h5M8 14h8"/>'),
-	toggle: icon('<path d="M6 8l4 4-4 4"/><path d="M13 12h7"/>'),
-	columns: icon('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/>'),
-	columns3: icon('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/>'),
-	page: icon('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>'),
-	link: icon('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'),
-	command: icon('<path d="M5 7l5 5-5 5"/><path d="M12 17h7"/>'),
-	database: icon('<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>'),
-	template: icon('<rect x="3" y="3" width="18" height="7" rx="1"/><rect x="3" y="14" width="9" height="7" rx="1"/><rect x="16" y="14" width="5" height="7" rx="1"/>'),
-	toc: icon('<path d="M3 6h.01M3 12h.01M3 18h.01"/><path d="M8 6h13M11 12h10M11 18h10"/>'),
-	inlineMath: icon('<path d="M8 21s-4-3-4-9 4-9 4-9"/><path d="M16 3s4 3 4 9-4 9-4 9"/><path d="M15 9l-6 6M9 9l6 6"/>'),
-};
+const icon = (drawing: Drawing) => markup(drawing, { size: 20 });
 
 /** The editor, the `/…` typed taken away and room made for what was picked (`how`: see `MenuPlace`). */
 function placed(ctx: never, how: MenuPlace): EditorView {
@@ -71,7 +60,7 @@ export function buildBlockSlashMenu(builder: SlashMenuBuilder, links: ArticleLin
 	group.addItem('page', {
 		label: t('页面'),
 		description: t('在这篇下面新建一个子页面'),
-		icon: ICONS.page,
+		icon: icon(objects.fileText),
 		keywords: ['page', 'subpage', 'new page', '子页面', '新页面', '新建页面', 'yemian', 'ziyemian'], // i18n-ignore: matched against what is typed
 		onRun: (ctx) => void insertPage(placed(ctx, 'below'), links),
 	});
@@ -79,7 +68,7 @@ export function buildBlockSlashMenu(builder: SlashMenuBuilder, links: ArticleLin
 		group.addItem('template', {
 			label: t('模板'),
 			description: t('把一个模板的内容放在这里'),
-			icon: ICONS.template,
+			icon: icon(objects.layoutTemplate),
 			keywords: ['template', '模板', 'muban', 'mb'], // i18n-ignore: matched against what is typed
 			onRun: (ctx) => templates.pick(placed(ctx, 'inline')),
 		});
@@ -88,7 +77,7 @@ export function buildBlockSlashMenu(builder: SlashMenuBuilder, links: ArticleLin
 		group.addItem('ai-writing', {
 			label: t('AI 写作'),
 			description: t('生成、续写或改写，逐处审阅后再采用'),
-			icon: ICONS.writing,
+			icon: icon(objects.sparkles),
 			keywords: ['ai', 'write', 'rewrite', '改写', '生成', '续写', '写作', '小结'], // i18n-ignore: search aliases
 			onRun: (ctx) => {
 				placed(ctx, 'inline');
@@ -100,19 +89,19 @@ export function buildBlockSlashMenu(builder: SlashMenuBuilder, links: ArticleLin
 	group.addItem('database', {
 		label: t('数据库'),
 		description: t('在这里放一个新数据库（它自己是一页，在这一页下面）'),
-		icon: ICONS.database,
+		icon: icon(icons.database),
 		keywords: ['database', 'table', 'board', 'kanban', 'gallery', '数据库', '表格', '看板', '画廊', 'shujuku', 'sjk'], // i18n-ignore: matched against what is typed
 		onRun: (ctx) => insertDatabase(placed(ctx, 'below')),
 	});
-	group.addItem('callout', { label: t('提示块'), description: t('让一段话醒目'), icon: ICONS.callout, keywords: ['callout', 'note', 'tip', 'admonition'], onRun: (ctx) => void wrapInCallout(placed(ctx, 'turn'), 'tip') });
-	group.addItem('toggle', { label: t('折叠块'), description: t('把内容收起来，点开再看'), icon: ICONS.toggle, keywords: ['toggle', 'details', 'fold', 'collapse'], onRun: (ctx) => void wrapInToggle(placed(ctx, 'turn')) });
-	group.addItem('columns', { label: t('两栏'), description: t('左右并排两块内容'), icon: ICONS.columns, keywords: ['columns', 'column', 'split', 'side by side', '双栏', '分栏', '并排', 'shuanglan', 'fenlan', 'bingpai'], onRun: (ctx) => void insertColumns(placed(ctx, 'below'), 2) }); // i18n-ignore: keywords matched against what is typed
-	group.addItem('columns-3', { label: t('三栏'), description: t('并排三块内容'), icon: ICONS.columns3, keywords: ['columns', 'three', '分栏', '多栏', '并排', 'fenlan', 'duolan'], onRun: (ctx) => void insertColumns(placed(ctx, 'below'), 3) }); // i18n-ignore: keywords matched against what is typed
+	group.addItem('callout', { label: t('提示块'), description: t('让一段话醒目'), icon: icon(icons.callout), keywords: ['callout', 'note', 'tip', 'admonition'], onRun: (ctx) => void wrapInCallout(placed(ctx, 'turn'), 'tip') });
+	group.addItem('toggle', { label: t('折叠块'), description: t('把内容收起来，点开再看'), icon: icon(actions.listCollapse), keywords: ['toggle', 'details', 'fold', 'collapse'], onRun: (ctx) => void wrapInToggle(placed(ctx, 'turn')) });
+	group.addItem('columns', { label: t('两栏'), description: t('左右并排两块内容'), icon: icon(actions.columns2), keywords: ['columns', 'column', 'split', 'side by side', '双栏', '分栏', '并排', 'shuanglan', 'fenlan', 'bingpai'], onRun: (ctx) => void insertColumns(placed(ctx, 'below'), 2) }); // i18n-ignore: keywords matched against what is typed
+	group.addItem('columns-3', { label: t('三栏'), description: t('并排三块内容'), icon: icon(actions.columns3), keywords: ['columns', 'three', '分栏', '多栏', '并排', 'fenlan', 'duolan'], onRun: (ctx) => void insertColumns(placed(ctx, 'below'), 3) }); // i18n-ignore: keywords matched against what is typed
 	group.addItem('toc', {
 		label: t('目录'),
 		description: t('这一页的标题，点一条跳过去'),
 		hint: '[TOC]',
-		icon: ICONS.toc,
+		icon: icon(icons.contents),
 		keywords: ['toc', 'contents', 'table of contents', 'outline', '目录', '大纲', 'mulu', 'ml', 'dagang'], // i18n-ignore: matched against what is typed
 		onRun: (ctx) => insertToc(placed(ctx, 'below')),
 	});
@@ -122,7 +111,7 @@ export function buildBlockSlashMenu(builder: SlashMenuBuilder, links: ArticleLin
 		label: t('链接到页面'),
 		description: t('在光标处链接另一篇'),
 		hint: '[[',
-		icon: ICONS.link,
+		icon: icon(objects.fileSymlink),
 		keywords: ['link', 'page', 'article', 'mention'],
 		onRun: (ctx) => {
 			const view = placed(ctx, 'inline');
@@ -138,7 +127,7 @@ export function buildCommandSlashMenu(builder: SlashMenuBuilder, commands: Retai
 	for (const command of commands) {
 		group.addItem(`command:${command.id}`, {
 			label: command.label,
-			icon: command.icon ?? ICONS.command,
+			icon: command.icon ?? icon(icons.prompt),
 			keywords: [command.id, ...(command.keywords ?? [])],
 			onRun: (ctx) => {
 				placed(ctx, 'inline');
@@ -149,7 +138,11 @@ export function buildCommandSlashMenu(builder: SlashMenuBuilder, commands: Retai
 }
 
 /** An A in a colour, or over one. */
-const letter = (style: string, back = '') => icon(`${back}<path style="fill: none; ${style}" d="m6 18 6-13 6 13"/><path style="${style}" d="M8.3 13h7.4"/>`);
+const letter = (color: string | null, back = false) =>
+	icon({ ...icons.letter, shapes: [
+		...(back ? [['rect', { x: 1.5, y: 1.5, width: 21, height: 21, style: `fill: var(--note-${color}-wash); stroke: none` }] as Shape] : []),
+		...icons.letter.shapes.map(([tag, attrs]): Shape => [tag, color ? { ...attrs, style: back ? 'fill: rgb(var(--retainnote-sheet-ink))' : `fill: var(--note-${color})` } : attrs]),
+	] });
 
 /**
  * What is done to the line itself, last in the menu, as Notion's: 创建副本, and its colour, the words' or the
@@ -159,7 +152,7 @@ export function buildLineSlashMenu(builder: SlashMenuBuilder): void {
 	builder.addGroup('line-actions', t('操作')).addItem('line-duplicate', {
 		label: t('创建副本'),
 		description: t('在下面放一份这一块'),
-		icon: icon('<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>'),
+		icon: icon(icons.duplicate),
 		keywords: ['duplicate', 'copy', '复制', 'fuzhi', 'fz'], // i18n-ignore: matched against what is typed
 		hint: keyHint(BLOCK_KEYS.duplicate),
 		onRun: (ctx) => dispatchBlockAction(placed(ctx, 'inline'), { type: 'duplicate' }),
@@ -168,10 +161,10 @@ export function buildLineSlashMenu(builder: SlashMenuBuilder): void {
 	const colors = builder.addGroup('line-colors', t('颜色'));
 	const paint = (key: string, label: string, svg: string, keywords: string[], mark: ColorMark | null, color: string | null) =>
 		colors.addItem(key, { label, icon: svg, keywords: ['color', '颜色', 'yanse', ...keywords], onRun: (ctx) => colorLine(placed(ctx, 'inline'), mark, color) }); // i18n-ignore: search aliases
-	paint('color-none', t('默认颜色'), letter(''), ['default', 'none'], null, null);
-	for (const name of COLOR_NAMES) paint(`color-${name}`, colorLabel(name), letter(`stroke: var(--note-${name})`), [name], 'text_color', name);
+	paint('color-none', t('默认颜色'), letter(null), ['default', 'none'], null, null);
+	for (const name of COLOR_NAMES) paint(`color-${name}`, colorLabel(name), letter(name), [name], 'text_color', name);
 	for (const name of COLOR_NAMES) {
-		paint(`ground-${name}`, t('{color}背景', { color: colorLabel(name) }), letter('', `<rect style="fill: var(--note-${name}-wash); stroke: none" x="1" y="1" width="22" height="22" rx="4"/>`), [`${name}background`, 'background'], 'highlight', name);
+		paint(`ground-${name}`, t('{color}背景', { color: colorLabel(name) }), letter(name, true), [`${name}background`, 'background'], 'highlight', name);
 	}
 }
 
@@ -189,9 +182,55 @@ export function addInlineFormulaItem(builder: ItemsOf): void {
 		label: t('行内公式'),
 		description: t('句子里的公式，⌘⇧E'),
 		hint: '$…$',
-		icon: ICONS.inlineMath,
+		icon: icon(icons.inlineEquation),
 		// 行 read hang here (pinyin-pro reads it xing).
 		keywords: ['inline math', 'inline', 'math', 'formula', 'equation', 'latex', 'tex', 'katex', '公式', 'hangnei', 'hangneigongshi', 'hngs', 'gongshi', 'gs'], // i18n-ignore: matched against what is typed
 		onRun: (ctx: never) => void insertInlineFormula(placed(ctx, 'inline')),
 	});
+}
+
+type MenuGroup = { key: string; label: string; items: Array<{ key: string } & Record<string, unknown>> };
+
+/** The menu's order, as Notion's: what is written most first. */
+const ORDER: { key: string; label: () => string; items: string[] }[] = [
+	{ key: 'basic', label: () => t('基本'), items: ['text', 'h1', 'h2', 'h3', 'bullet-list', 'ordered-list', 'task-list', 'toggle', 'page', 'callout', 'quote', 'table', 'divider', 'article-link'] },
+	{ key: 'ai', label: () => 'AI', items: ['ai-writing'] },
+	{ key: 'media', label: () => t('媒体'), items: ['image', 'file', 'video', 'bookmark', 'code', 'embed'] },
+	{ key: 'databases', label: () => t('数据库'), items: ['database'] },
+	{ key: 'more', label: () => t('高级'), items: ['toc', 'math', 'columns', 'columns-3', 'template'] },
+	{ key: 'inline', label: () => t('行内'), items: ['inline-math'] },
+];
+
+/**
+ * The items as they were added put in the menu's groups, last of all (what adds to a group of Crepe's by its key is done
+ * by then). 文件 is added here; the plugins' blocks without a group of their own end 高级, those with one (化学) keep it.
+ */
+export function arrangeSlashMenu(builder: { build(): MenuGroup[] }, chooseFiles: (ctx: never) => void): void {
+	const groups = builder.build();
+	const held = new Map<string, MenuGroup['items'][number]>();
+	for (const key of ['text', 'list', 'advanced', 'notion']) {
+		const at = groups.findIndex((group) => group.key === key);
+		if (at < 0) continue;
+		for (const item of groups.splice(at, 1)[0]!.items) held.set(item.key, item);
+	}
+	const label = t('文件');
+	held.set('file', {
+		key: 'file',
+		label,
+		description: t('PDF、数据、代码……放进这篇的文件夹'),
+		icon: icon(objects.paperclip),
+		keywords: ['file', 'attachment', 'upload', 'pdf', '附件', '上传', 'fujian', 'shangchuan', ...pinyinWords(label)], // i18n-ignore: matched against what is typed
+		onRun: chooseFiles,
+	});
+	const arranged = ORDER.map(({ key, label, items }) => ({
+		key,
+		label: label(),
+		items: items.flatMap((each) => {
+			const item = held.get(each);
+			held.delete(each);
+			return item ? [item] : [];
+		}),
+	}));
+	arranged.find((group) => group.key === 'more')!.items.push(...held.values());
+	groups.unshift(...arranged.filter((group) => group.items.length));
 }

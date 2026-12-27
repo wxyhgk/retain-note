@@ -1,10 +1,10 @@
 import { Fragment, useEffect, useState } from 'react';
-import { Check } from 'lucide-react';
+import { Check } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
 import { coerceValue, shown, type Column, type DatabaseConfig } from '@blog/database/config.ts';
-import { OptionPicker, Pill, Pop, TYPE_ICONS } from '../../editor/database/database-parts';
+import { OptionPicker, Pill, Pop, toneIn, TYPE_ICONS } from '../../editor/database/database-parts';
 import '../../editor/database/database.css';
 
 /**
@@ -63,7 +63,7 @@ function RowValue({ column, value, disabled, set, addOption }: { column: Column;
 				offset={-30}
 				trigger={
 					<button type="button" className="property-value db-row-pills" data-row-value={column.name} disabled={disabled}>
-						{chosen.length ? chosen.map((option) => <Pill key={option}>{option}</Pill>) : <span className="db-faint">{t('空')}</span>}
+						{chosen.length ? chosen.map((option) => <Pill key={option} tone={toneIn(column, option)}>{option}</Pill>) : <span className="db-faint">{t('空')}</span>}
 					</button>
 				}
 			>

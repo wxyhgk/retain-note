@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { Bot, ListChecks } from 'lucide-react';
+import { Bot, ListChecks } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { assistant, openAssistant } from '../common/assistant';
@@ -16,7 +16,7 @@ export function FollowUps() {
 	return open ? <Suspense fallback={null}><FollowUpsDialog onClose={() => followUpWindow.set({ open: false })} /></Suspense> : null;
 }
 
-export function AssistantMenuItems({ className }: { className: string }) {
+export function AssistantMenuItems() {
 	const { view, chat } = useShell();
 	const { conversation } = useStore(assistant);
 	const { unread } = useStore(inbox);
@@ -24,7 +24,6 @@ export function AssistantMenuItems({ className }: { className: string }) {
 	return (
 		<>
 			<DropdownMenuItem
-				className={className}
 				id="open-assistant"
 				aria-current={shown ? 'page' : undefined}
 				aria-label={t('助手')}
@@ -35,7 +34,7 @@ export function AssistantMenuItems({ className }: { className: string }) {
 				{t('助手')}
 				{unread > 0 && <span className="ml-auto text-muted-foreground tabular-nums">{unread > 99 ? '99+' : unread}</span>}
 			</DropdownMenuItem>
-			<DropdownMenuItem className={className} id="open-follow-ups" aria-haspopup="dialog" onSelect={() => openFollowUps()}>
+			<DropdownMenuItem id="open-follow-ups" aria-haspopup="dialog" onSelect={() => openFollowUps()}>
 				<ListChecks aria-hidden />
 				{t('今日跟进')}
 			</DropdownMenuItem>

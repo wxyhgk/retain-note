@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { Check, ChevronLeft, Copy, PencilLine, Square, SquareCheck, Trash2, X } from 'lucide-react';
+import { Check, Copy, PencilLine, Square, SquareCheck, Trash2, X } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
 import { copiedText, tableText } from '@blog/database/clipboard.ts';
 import { TITLE, type Column, type Row } from '@blog/database/config.ts';
-import { DatePicker, MenuLine, MenuRow, Pill, Pop, TYPE_ICONS } from './database-parts';
+import { DatePicker, MenuHead, MenuLine, MenuRow, Pill, Pop, toneIn, TYPE_ICONS } from './database-parts';
 import type { Database } from './DatabaseView';
 
 /**
@@ -98,19 +98,14 @@ function ChosenEditor({ name, setName, columns, chosen, database, close }: { nam
 	const typing = column.type === 'text' || column.type === 'number' || column.type === 'url' || column.type === 'ai';
 	return (
 		<div className="db-menu">
-			<div className="db-panel-head">
-				<button type="button" className="db-icon-button" aria-label={t('返回')} onClick={() => setName(null)}>
-					<ChevronLeft aria-hidden />
-				</button>
-				<span className="db-panel-title">{column.name}</span>
-			</div>
+			<MenuHead title={column.name} back={() => setName(null)} />
 			{(column.type === 'select' || column.type === 'multi') && options.length === 0 && <div className="db-menu-caption">{t('这一列还没有选项')}</div>}
 			{(column.type === 'select' || column.type === 'multi') &&
 				options.map((option) => {
 					const all = chosen.length > 0 && chosen.every((row) => listOf(row).includes(option));
 					return (
 						<button key={option} type="button" className="db-menu-row" data-database-chosen-value={option} onClick={() => (column.type === 'multi' ? toggle(option) : set(option))}>
-							<Pill>{option}</Pill>
+							<Pill tone={toneIn(column, option)}>{option}</Pill>
 							<span className="db-grow" />
 							{all && <Check aria-hidden className="db-menu-icon" />}
 						</button>

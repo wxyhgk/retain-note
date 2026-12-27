@@ -93,16 +93,23 @@ test('the page menu makes the page full width, on the blog too, and says when it
 	await openRetainNote(page);
 	await expect(page.locator('#edited-at')).toHaveText(/^编辑于/u);
 	await page.locator('#page-menu').click();
-	await page.getByRole('menuitem', { name: '全宽' }).click();
+	const wide = page.getByRole('menuitemcheckbox', { name: '全宽' });
+	await expect(wide).toHaveAttribute('aria-checked', 'false');
+	await wide.click();
 	await expect(page.locator('.editor-panel')).toHaveClass(/is-wide/);
+	// A switch: the menu stays, turned on in it.
+	await expect(wide).toHaveAttribute('aria-checked', 'true');
+	await page.keyboard.press('Escape');
 	await page.keyboard.press('ControlOrMeta+s');
 	await expect(saveStatus(page)).toHaveText('已保存');
 	expect(savedMarkdown()).toMatch(/^wide: true$/mu);
 	await expect(page.locator('#edited-at')).toHaveText('编辑于刚刚');
 
 	await page.locator('#page-menu').click();
-	await page.getByRole('menuitem', { name: '全宽 ✓' }).click();
+	await expect(wide).toHaveAttribute('aria-checked', 'true');
+	await wide.click();
 	await expect(page.locator('.editor-panel')).not.toHaveClass(/is-wide/);
+	await page.keyboard.press('Escape');
 	await page.keyboard.press('ControlOrMeta+s');
 	await expect(saveStatus(page)).toHaveText('已保存');
 	expect(savedMarkdown()).not.toMatch(/^wide:/mu);

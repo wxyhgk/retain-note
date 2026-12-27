@@ -1,6 +1,6 @@
 import * as React from "react"
 import { cn } from "@retainnote/lib/utils"
-import { ChevronDownIcon } from "lucide-react"
+import { ChevronDown } from "@blog/icons/index.ts"
 
 function NativeSelect({
   className,
@@ -16,14 +16,14 @@ function NativeSelect({
         data-slot="native-select"
         data-size={size}
         className={cn(
-          "peer h-8 w-full min-w-0 appearance-none rounded-sm border border-input bg-transparent px-2.5 py-1 pr-8 text-(length:--retainnote-fs-body) transition-[color,background-color,border-color,box-shadow] duration-(--retainnote-dur-fast) ease-(--retainnote-ease) outline-none placeholder:text-muted-foreground hover:bg-(--retainnote-hover) disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 data-[size=sm]:h-7 dark:bg-(--retainnote-hover) dark:hover:bg-(--retainnote-selected)",
-          "focus-visible:border-transparent focus-visible:shadow-[inset_0_0_0_1px_var(--retainnote-focus),0_0_0_1px_var(--retainnote-focus)]",
-          "aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40",
+          "peer h-8 w-full min-w-0 appearance-none rounded-sm border border-input bg-background bg-(image:--retainnote-key) px-2.5 shadow-(--retainnote-key-edge) py-1 pr-8 text-(length:--retainnote-fs-body) transition-[color,background-color,border-color,box-shadow] duration-(--retainnote-dur-fast) ease-(--retainnote-ease) outline-none placeholder:text-muted-foreground hover:border-foreground/70 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 data-[size=sm]:h-7",
+          "focus-visible:border-transparent focus-visible:shadow-(--retainnote-focus-field)",
+          "aria-invalid:border-destructive aria-invalid:ring-destructive/30",
           className
         )}
         {...props}
       />
-      <ChevronDownIcon
+      <ChevronDown
         className="pointer-events-none absolute top-1/2 right-2.5 size-(--retainnote-icon-sm) -translate-y-1/2 text-muted-foreground select-none peer-disabled:opacity-50"
         aria-hidden="true"
         data-slot="native-select-icon"

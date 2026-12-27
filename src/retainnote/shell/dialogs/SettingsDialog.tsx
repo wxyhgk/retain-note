@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bug, FileSearch, HardDrive, Search } from 'lucide-react';
+import { Bug, FileSearch, HardDrive, Search } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import {
@@ -153,8 +153,8 @@ export function SettingsDialog({ section, plugins, models = null, why = '', done
 				}}
 			>
 				{/* On a phone: above the page, its pages in a row scrolled sideways. */}
-				<nav className="flex min-h-0 flex-col gap-3 overflow-y-auto bg-(--retainnote-sidebar) p-3 max-[720px]:max-h-[40dvh] max-[720px]:gap-2 max-[720px]:pr-12" aria-label={t('设置')}>
-					<label className="flex h-8 flex-none items-center gap-2 rounded-md bg-(--retainnote-fill) px-2 text-(length:--retainnote-fs-ui) text-muted-foreground focus-within:bg-background focus-within:ring-2 focus-within:ring-ring">
+				<nav data-material="shell" className="flex min-h-0 flex-col gap-3 overflow-y-auto bg-(image:--retainnote-shell) shadow-(--retainnote-index-edge) p-3 max-[720px]:max-h-[40dvh] max-[720px]:gap-2 max-[720px]:pr-12" aria-label={t('设置')}>
+					<label className="flex h-8 flex-none items-center gap-2 rounded-md border border-input bg-(--retainnote-well) px-2 text-(length:--retainnote-fs-ui) text-muted-foreground shadow-(--retainnote-well-edge) focus-within:ring-2 focus-within:ring-ring">
 						<Search aria-hidden className="size-3.5 flex-none" />
 						<input
 							id="settings-search"

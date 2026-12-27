@@ -1,4 +1,4 @@
-import { ArrowRightLeft, Bot, Brain, Forward, FilePlus, FileText, FileX, Globe, Layers, ListChecks, Pencil, ShieldCheck, ShieldX, SquareTerminal, TextSearch, Wrench, type LucideIcon } from 'lucide-react';
+import { ArrowRightLeft, Bot, Brain, Forward, FilePlus, FileText, FileX, Globe, Layers, ListChecks, Pencil, ShieldCheck, ShieldX, SquareTerminal, TextSearch, Wrench, type IconType } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { Approval, ExitMeaning, StepKind, StepStatus, ToolDescriptor } from './model';
@@ -14,7 +14,7 @@ import type { Approval, ExitMeaning, StepKind, StepStatus, ToolDescriptor } from
  * OpenChamber's (message/parts/toolPresentation.tsx getToolIconName, its Remix icons as lucide's nearest).
  */
 
-export function toolIcon(tool: ToolDescriptor): LucideIcon {
+export function toolIcon(tool: ToolDescriptor): IconType {
 	switch (tool.kind) {
 		case 'read':
 			return FileText;
@@ -163,6 +163,6 @@ export function ApprovalChip({ approval }: { approval: Approval }) {
 }
 
 /** The icon of a kind of tool call as ACP names it (a subagent's steps, which come as kind and title only). */
-export function iconOfAcpKind(kind: string): LucideIcon {
-	return ({ read: FileText, edit: Pencil, delete: FileX, move: ArrowRightLeft, execute: SquareTerminal, search: TextSearch, fetch: Globe, think: Brain, switch_mode: ArrowRightLeft } as Record<string, LucideIcon>)[kind] ?? Wrench;
+export function iconOfAcpKind(kind: string): IconType {
+	return ({ read: FileText, edit: Pencil, delete: FileX, move: ArrowRightLeft, execute: SquareTerminal, search: TextSearch, fetch: Globe, think: Brain, switch_mode: ArrowRightLeft } as Record<string, IconType>)[kind] ?? Wrench;
 }

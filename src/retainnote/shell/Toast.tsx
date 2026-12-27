@@ -22,7 +22,7 @@ function Message({ shown }: { shown: ToastShown }) {
 			role={shown.error ? 'alert' : 'status'}
 			className={cn(
 				'retainnote-toast fixed bottom-6 left-1/2 z-[60] flex min-h-10 max-w-[min(560px,calc(100vw-32px))] -translate-x-1/2 items-center gap-3 rounded-md px-4 py-2 text-(length:--retainnote-fs-body) leading-normal shadow-(--retainnote-shadow-modal) animate-in fade-in-0 slide-in-from-bottom-2',
-				shown.error ? 'is-error bg-destructive text-(--retainnote-on-danger)' : 'bg-foreground text-background dark:bg-popover dark:text-foreground',
+				shown.error ? 'is-error bg-destructive text-(--retainnote-on-danger)' : 'bg-(--retainnote-note) text-(--retainnote-on-note)',
 			)}
 		>
 			<span>{shown.message}</span>

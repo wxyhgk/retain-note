@@ -1,22 +1,23 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { motion } from 'motion/react';
-import { AlarmClock, Blocks, ChevronDown, Ellipsis, Eye, Inbox, MessageCircleQuestion, ShieldCheck, FolderUp, Newspaper, Upload, FileText, Globe, House, LayoutGrid, LayoutTemplate, Library, Sparkles, Plus, Settings, SlidersHorizontal, SquareArrowOutUpRight, SquarePen, StarOff, Table2, Trash2 } from 'lucide-react';
+import { AlarmClock, Blocks, ChevronDown, ChevronsDownUp, ChevronsUpDown, Ellipsis, Eye, Inbox, MessageCircleQuestion, ShieldCheck, FolderUp, Newspaper, Upload, FileText, Globe, House, LayoutGrid, LayoutTemplate, Library, Sparkles, Plus, Settings, SlidersHorizontal, SquarePen, Table2, Trash2 } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
 import { Button } from '@retainnote/ui/button';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@retainnote/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@retainnote/ui/dropdown-menu';
 import { Kbd } from '@retainnote/ui/kbd';
 import { FADE_IN } from '@retainnote/ui/motion';
 import { Tip } from '@retainnote/ui/tooltip';
-import { showContextMenu } from '../common/context-menu';
+import { menuGroups, showContextMenu, type MenuItem } from '../common/context-menu';
+import { pageMenu } from '../pages/page-menu';
 import { APP_KEYS, shownKey } from '../common/shortcuts';
 import { keep, kept } from '../common/kept';
 import { toReview } from '../common/to-review';
 import { useStore } from '../common/store';
 import { GroupLinks, ListSwitch, useSidebarLists } from './SidebarLists';
 import { ChatList } from './ChatList';
-import { useStatusOf } from './chat-ui';
+import { NameInput, useStatusOf } from './chat-ui';
 import { pendingRequests } from './chat-status';
 import { lookAhead } from './chat-look-ahead';
 import { AssistantMenuItems, FollowUps } from './AssistantRow';
@@ -40,23 +41,48 @@ function useSection(id: 'favorites' | 'article-list') {
 	return { id, expanded, change };
 }
 
-function Heading({ title, section, add, label, onAdd, onAddMore, hidden, actions }: { title: string; section: ReturnType<typeof useSection>; add?: string; label?: string; onAdd?(): void; onAddMore?(): void; hidden: boolean; actions?: ReactNode }) {
+/**
+ * A section's name, which folds it; at its end, there while pointed at, ⋯ (`menu`: what can be done to the section; the
+ * right button on it too) and ＋.
+ */
+function Heading({ title, section, add, label, onAdd, onAddMore, hidden, menu }: { title: string; section: ReturnType<typeof useSection>; add?: string; label?: string; onAdd?(): void; onAddMore?(): void; hidden: boolean; menu?: MenuItem[] }) {
+	const more = (at: { x: number; y: number } | HTMLElement) =>
+		showContextMenu(
+			menuGroups(
+				menu ?? [],
+				[
+					{ label: section.expanded ? t('收起这一组') : t('展开这一组'), icon: section.expanded ? ChevronsDownUp : ChevronsUpDown, action: () => section.change(!section.expanded) },
+					{ label: t('自定义侧栏…'), icon: SlidersHorizontal, action: openCustom },
+				],
+			),
+			at,
+		);
 	return (
-		<div className="workspace-section" hidden={hidden}>
+		<div className="workspace-section" hidden={hidden}
+			onContextMenu={(event) => {
+				event.preventDefault();
+				more({ x: event.clientX, y: event.clientY });
+			}}>
 			<h2>
 				<button type="button" aria-expanded={section.expanded} aria-controls={section.id}
 					onClick={() => section.change(!section.expanded)}
 					onKeyDown={(event) => {
+						if (event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)) {
+							event.preventDefault();
+							return more(event.currentTarget);
+						}
 						if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
 						event.preventDefault();
 						section.change(event.key === 'ArrowRight');
 					}}>
 					{title}
-					<ChevronDown aria-hidden size={14} strokeWidth={1.75} />
+					<ChevronDown aria-hidden size={14} />
 				</button>
 			</h2>
 			<span className="workspace-section-tools flex items-center gap-0.5">
-				{actions}
+				<Button type="button" variant="ghost" size="icon-xs" className="workspace-section-more text-muted-foreground hover:text-foreground" data-tip={t('更多操作')} aria-label={t('{title} 的更多操作', { title })} aria-haspopup="menu" onClick={(event) => more(event.currentTarget)}>
+					<Ellipsis aria-hidden />
+				</Button>
 				{onAdd && (
 					<Button
 						id={add}
@@ -64,18 +90,19 @@ function Heading({ title, section, add, label, onAdd, onAddMore, hidden, actions
 						variant="ghost"
 						size="icon-xs"
 						className="text-muted-foreground hover:text-foreground"
-						title={label}
+						data-tip={label}
 						aria-label={label}
 						onClick={onAdd}
 						onContextMenu={
 							onAddMore &&
 							((event) => {
 								event.preventDefault();
+								event.stopPropagation();
 								onAddMore();
 							})
 						}
 					>
-						<Plus aria-hidden className="size-3.5" />
+						<Plus aria-hidden />
 					</Button>
 				)}
 			</span>
@@ -90,18 +117,24 @@ function Heading({ title, section, add, label, onAdd, onAddMore, hidden, actions
  * open is on. None starred: nothing.
  */
 function Favorites() {
-	const { favorites, slug } = useShell();
+	const { favorites, slug, pageIndex } = useShell();
 	const act = useActions();
 	const [dragged, setDragged] = useState<string | null>(null);
 	const [over, setOver] = useState<string | null>(null);
 	const section = useSection('favorites');
+	/** The one whose title is being typed. */
+	const [naming, setNaming] = useState<string | null>(null);
 	if (!favorites.length) return null;
 	const place = (slug: string | null) => favorites.findIndex((page) => page.slug === slug);
-	const menu = (slug: string, at: { x: number; y: number } | HTMLElement) => showContextMenu([
-		{ label: t('在新标签页打开'), icon: SquareArrowOutUpRight, action: () => void act.openPage(slug, true) },
-		'separator',
-		{ label: t('移出常用'), icon: StarOff, action: () => act.toggleFavorite(slug) },
-	], at);
+	const menu = (slug: string, at: { x: number; y: number } | HTMLElement) => {
+		const page = act.pageActions(slug, () => setNaming(slug));
+		if (page) showContextMenu(pageMenu({ ...page, ...(page.rename && { rename: { ...page.rename, hint: 'F2' } }) }), at);
+	};
+	const mark = (page: { slug: string; icon?: string }) => {
+		if (page.icon) return <span aria-hidden className="favorite-icon">{page.icon}</span>;
+		const Mark = pageIndex.get(page.slug)?.type === 'database' ? Table2 : FileText;
+		return <Mark aria-hidden className="favorite-icon" />;
+	};
 	const drop = (target: string) => {
 		const from = place(dragged);
 		const to = place(target);
@@ -120,7 +153,7 @@ function Favorites() {
 						data-slug={page.slug}
 						data-dragged={page.slug === dragged || undefined}
 						data-drop={dragged && over === page.slug && page.slug !== dragged ? (place(dragged) < place(page.slug) ? 'after' : 'before') : undefined}
-						draggable
+						draggable={naming !== page.slug}
 						onContextMenu={(event) => {
 							event.preventDefault();
 							menu(page.slug, { x: event.clientX, y: event.clientY });
@@ -144,21 +177,41 @@ function Favorites() {
 							setOver(null);
 						}}
 					>
-						<button
-							type="button"
-							className="favorite-row"
-							aria-pressed={page.slug === slug}
-							title={page.title}
-							onClick={() => act.openPage(page.slug)}
-							onMouseDown={(event) => event.button === 1 && event.preventDefault()}
-							onAuxClick={(event) => event.button === 1 && void act.openPage(page.slug, true)}
-						>
-							{page.icon ? <span aria-hidden className="favorite-icon">{page.icon}</span> : <FileText aria-hidden className="favorite-icon" />}
-							<span className="favorite-title">{page.title}</span>
-						</button>
-						<button type="button" className="favorite-more" title={t('更多操作')} aria-label={t('{title} 的更多操作', { title: page.title })} onClick={(event) => menu(page.slug, event.currentTarget)}>
-							<Ellipsis aria-hidden />
-						</button>
+						{naming === page.slug ? (
+							<div className="favorite-row is-naming">
+								{mark(page)}
+								<NameInput initial={pageIndex.get(page.slug)?.untitled ? '' : page.title} label={t('页面的新标题')} className="favorite-rename" onDone={(title) => {
+									setNaming(null);
+									const typed = title?.trim();
+									if (typed && typed !== page.title) act.renamePage(page.slug, typed);
+								}} />
+							</div>
+						) : (
+							<>
+								<button
+									type="button"
+									className="favorite-row"
+									aria-pressed={page.slug === slug}
+									aria-keyshortcuts="F2 Shift+F10"
+									title={page.title}
+									onClick={() => act.openPage(page.slug)}
+									onMouseDown={(event) => event.button === 1 && event.preventDefault()}
+									onAuxClick={(event) => event.button === 1 && void act.openPage(page.slug, true)}
+									onKeyDown={(event) => {
+										if (event.key === 'F2') setNaming(page.slug);
+										else if (event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)) menu(page.slug, event.currentTarget);
+										else return;
+										event.preventDefault();
+									}}
+								>
+									{mark(page)}
+									<span className="favorite-title">{page.title}</span>
+								</button>
+								<button type="button" className="favorite-more" data-tip={t('更多操作')} aria-label={t('{title} 的更多操作', { title: page.title })} aria-haspopup="menu" onClick={(event) => menu(page.slug, event.currentTarget)}>
+									<Ellipsis aria-hidden />
+								</button>
+							</>
+						)}
 					</div>
 				))}
 			</div>
@@ -176,8 +229,8 @@ function RequestInbox() {
 		<DropdownMenu>
 			<DropdownMenuTrigger asChild>
 				<button id="request-inbox" type="button" className={ICON_BUTTON}
-					title={t('待处理请求')} aria-label={t('待处理请求（{count}）', { count: pending.length })}>
-					<Inbox aria-hidden size={16} strokeWidth={1.75} />
+					data-tip={t('待处理请求')} aria-label={t('待处理请求（{count}）', { count: pending.length })}>
+					<Inbox aria-hidden size={16} />
 					<span aria-hidden className="request-count">{pending.length > 99 ? '99+' : pending.length}</span>
 				</button>
 			</DropdownMenuTrigger>
@@ -273,7 +326,6 @@ function WorkspaceMenu({ siteTitle, show }: { siteTitle: string; show(list: stri
 	// Open the modal only once the menu has released focus and the Escape key.
 	const after = useRef<(() => void) | null>(null);
 	const act = useActions();
-	const item = 'gap-2.5 [&_svg]:size-3.5 [&_svg]:text-muted-foreground';
 	return (
 		<DropdownMenu>
 			<DropdownMenuTrigger asChild>
@@ -294,48 +346,56 @@ function WorkspaceMenu({ siteTitle, show }: { siteTitle: string; show(list: stri
 					launch();
 				}}
 			>
-				<DropdownMenuItem id="sidebar-pages" className={item} aria-controls="sidebar-pane-pages" aria-current={view === 'editor' ? 'page' : undefined} onSelect={() => { show('pages'); act.showView('editor'); }}>
+				<DropdownMenuItem id="sidebar-pages" aria-controls="sidebar-pane-pages" aria-current={view === 'editor' ? 'page' : undefined} onSelect={() => { show('pages'); act.showView('editor'); }}>
 					<House aria-hidden />
 					{t('页面')}
 				</DropdownMenuItem>
-				<DropdownMenuItem id="sidebar-chats" className={item} aria-controls="sidebar-pane-chats" aria-current={chatting ? 'page' : undefined} aria-description={notice ? t('有待处理的对话') : undefined} onSelect={() => { show('chats'); act.showView('chat'); }}>
+				<DropdownMenuItem id="sidebar-chats" aria-controls="sidebar-pane-chats" aria-current={chatting ? 'page' : undefined} aria-description={notice ? t('有待处理的对话') : undefined} onSelect={() => { show('chats'); act.showView('chat'); }}>
 					<Sparkles aria-hidden />
 					{t('AI 问答')}
 				</DropdownMenuItem>
-				<AssistantMenuItems className={item} />
-				<DropdownMenuItem id="sidebar-automations" className={item} onSelect={() => { after.current = act.openAutomations; }}>
+				<AssistantMenuItems />
+				<DropdownMenuItem id="sidebar-automations" onSelect={() => { after.current = act.openAutomations; }}>
 					<AlarmClock aria-hidden />
 					{t('定时任务')}
 				</DropdownMenuItem>
 				<DropdownMenuSeparator />
-				<DropdownMenuItem id="import-markdown-files" className={item} onSelect={() => act.importMarkdown('files')}>
-					<Upload aria-hidden />
-					{t('导入 Markdown 文件…')}
-				</DropdownMenuItem>
-				<DropdownMenuItem id="import-markdown-folder" className={item} onSelect={() => act.importMarkdown('folder')}>
-					<FolderUp aria-hidden />
-					{t('导入 Markdown 文件夹…')}
-				</DropdownMenuItem>
-				<DropdownMenuItem id="import-notion" className={item} onSelect={act.importNotion}>
-					<Upload aria-hidden />
-					{t('从 Notion 导入…')}
-				</DropdownMenuItem>
-				<DropdownMenuItem id="clip-web" className={item} onSelect={act.clipWeb}>
-					<Newspaper aria-hidden />
-					{t('剪藏网页…')}
-				</DropdownMenuItem>
-				<DropdownMenuItem id="open-trash" className={item} onSelect={act.openTrash}>
+				<DropdownMenuSub>
+					<DropdownMenuSubTrigger id="import-menu">
+						<Upload aria-hidden />
+						{t('导入')}
+					</DropdownMenuSubTrigger>
+					<DropdownMenuSubContent>
+						<DropdownMenuItem id="import-markdown-files" onSelect={() => act.importMarkdown('files')}>
+							<Upload aria-hidden />
+							{t('导入 Markdown 文件…')}
+						</DropdownMenuItem>
+						<DropdownMenuItem id="import-markdown-folder" onSelect={() => act.importMarkdown('folder')}>
+							<FolderUp aria-hidden />
+							{t('导入 Markdown 文件夹…')}
+						</DropdownMenuItem>
+						<DropdownMenuItem id="import-notion" onSelect={act.importNotion}>
+							<Upload aria-hidden />
+							{t('从 Notion 导入…')}
+						</DropdownMenuItem>
+						<DropdownMenuItem id="clip-web" onSelect={act.clipWeb}>
+							<Newspaper aria-hidden />
+							{t('剪藏网页…')}
+						</DropdownMenuItem>
+					</DropdownMenuSubContent>
+				</DropdownMenuSub>
+				<DropdownMenuItem id="open-trash" onSelect={act.openTrash}>
 					<Trash2 aria-hidden />
 					{t('回收站')}
 				</DropdownMenuItem>
 				<DropdownMenuSeparator />
-				<DropdownMenuItem asChild className={item}>
+				<DropdownMenuItem asChild>
 					<a href="/blog/">
 						<Globe aria-hidden />
 						{t('博客首页')}
 					</a>
 				</DropdownMenuItem>
-				<DropdownMenuItem id="open-settings" className={item} onSelect={act.openSettings}>
+				<DropdownMenuItem id="open-settings" onSelect={act.openSettings}>
 					<Settings aria-hidden />
 					{t('设置')}
 				</DropdownMenuItem>
@@ -358,7 +418,6 @@ function MoreMenu() {
 	const layout = useStore(sidebarLayout);
 	const { list } = useStore(sidebarPlugins);
 	const pinned = pinnedKeys(layout, list.map((entry) => entry.key));
-	const item = 'gap-2.5 [&_svg]:size-3.5 [&_svg]:text-muted-foreground';
 	// 待看 opens a popover over the foot: once the menu has closed and given the keys back, not while it does.
 	const after = useRef<(() => void) | null>(null);
 	const plugins = list.filter((entry) => !pinned.includes(entry.key));
@@ -367,7 +426,7 @@ function MoreMenu() {
 			<Tip label={t('更多功能')} side="top">
 				<DropdownMenuTrigger asChild>
 					<button id="open-apps-menu" type="button" aria-label={t('更多功能')} className={ICON_BUTTON}>
-						<LayoutGrid aria-hidden className="size-4" strokeWidth={1.75} />
+						<LayoutGrid aria-hidden className="size-4" />
 						{pages.length > 0 && <span aria-hidden className="absolute top-0.5 right-0.5 size-[7px] rounded-full bg-foreground ring-2 ring-(--retainnote-sidebar)" />}
 					</button>
 				</DropdownMenuTrigger>
@@ -384,20 +443,20 @@ function MoreMenu() {
 				}}
 			>
 				{!pinned.includes('table') && (
-					<DropdownMenuItem id="open-table" className={item} onSelect={() => act.showView(view === 'table' ? 'editor' : 'table')}>
+					<DropdownMenuItem id="open-table" onSelect={() => act.showView(view === 'table' ? 'editor' : 'table')}>
 						<Table2 aria-hidden />
 						{t('全部页面')}
 						<Count n={count} />
 					</DropdownMenuItem>
 				)}
 				{!pinned.includes('drive') && (
-					<DropdownMenuItem id="open-drive" className={item} onSelect={() => act.showView(view === 'drive' ? 'editor' : 'drive')}>
+					<DropdownMenuItem id="open-drive" onSelect={() => act.showView(view === 'drive' ? 'editor' : 'drive')}>
 						<Library aria-hidden />
 						{t('资料库')}
 					</DropdownMenuItem>
 				)}
 				{!pinned.includes('apps') && (
-					<DropdownMenuItem id="open-apps" className={item} onSelect={() => act.showView('apps')}>
+					<DropdownMenuItem id="open-apps" onSelect={() => act.showView('apps')}>
 						<Blocks aria-hidden />
 						{t('小程序')}
 					</DropdownMenuItem>
@@ -405,7 +464,6 @@ function MoreMenu() {
 				{pages.length > 0 && !pinned.includes('review') && (
 					<DropdownMenuItem
 						id="open-to-review"
-						className={item}
 						onSelect={() => {
 							after.current = () => toReview.set({ open: true });
 						}}
@@ -417,8 +475,8 @@ function MoreMenu() {
 				)}
 				{plugins.length > 0 && <DropdownMenuSeparator />}
 				{plugins.map((command) => (
-					<DropdownMenuItem key={command.key} data-command={command.key} className={item} onSelect={command.run}>
-						<PluginIcon icon={command.icon} className="size-3.5 text-muted-foreground" />
+					<DropdownMenuItem key={command.key} data-command={command.key} onSelect={command.run}>
+						<PluginIcon icon={command.icon} className="size-4 text-muted-foreground" />
 						{command.label}
 					</DropdownMenuItem>
 				))}
@@ -474,7 +532,7 @@ function PinnedRows() {
 
 /** Keep navigation and both lists in a single resizable column. */
 export function Sidebar({ siteTitle }: { siteTitle: string }) {
-	const { chats, chat, chatLibrary, indexing } = useShell();
+	const { chats, chat, chatLibrary, indexing, count } = useShell();
 	const act = useActions();
 	const sidebar = useSidebarLists();
 	const chatting = sidebar.selected === 'chats';
@@ -497,7 +555,7 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 				<Tip label={t('新建页面')} side="bottom">
 					<button id="new-article-secondary" type="button" className={ICON_BUTTON} aria-label={t('新建页面')}
 						onClick={act.newPage} onContextMenu={(event) => { event.preventDefault(); act.newFromTemplate(); }}>
-						<SquarePen aria-hidden size={17} strokeWidth={1.8} />
+						<SquarePen aria-hidden size={17} />
 					</button>
 				</Tip>
 			</div>
@@ -528,15 +586,11 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 						onAdd={() => { pages.change(true); act.newPage(); }}
 						onAddMore={act.newFromTemplate}
 						hidden={sidebar.selected !== 'pages'}
-						actions={
-							<>
-								<Tip label={t('从模板新建')} side="bottom">
-									<button id="new-from-template" type="button" className={ICON_BUTTON} aria-label={t('从模板新建')} onClick={act.newFromTemplate}>
-										<LayoutTemplate aria-hidden className="size-3.5" strokeWidth={1.75} />
-									</button>
-								</Tip>
-							</>
-						}
+						menu={[
+							{ label: t('新建页面'), icon: SquarePen, action: () => { pages.change(true); act.newPage(); } },
+							{ label: t('从模板新建…'), icon: LayoutTemplate, action: act.newFromTemplate },
+							{ label: t('全部页面'), icon: Table2, hint: count ? String(count) : undefined, action: () => act.showView('table') },
+						]}
 					/>
 					{/* The pages, as a tree: article-list.ts draws it. */}
 					<nav id="article-list" aria-label={t('页面列表')} data-host hidden={sidebar.selected !== 'pages' || !pages.expanded} />
@@ -551,7 +605,7 @@ export function Sidebar({ siteTitle }: { siteTitle: string }) {
 			<DevicesHere />
 			{/* 自定义侧栏, as Notion's: which functions are pinned here, and in what order. */}
 			<button type="button" id="open-sidebar-custom" onClick={openCustom}>
-				<SlidersHorizontal aria-hidden size={16} strokeWidth={1.75} />
+				<SlidersHorizontal aria-hidden size={16} />
 				{t('自定义侧栏')}
 			</button>
 			<div className="workspace-footer">

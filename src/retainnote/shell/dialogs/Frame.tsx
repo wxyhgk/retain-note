@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 
+import type { IconType } from '@blog/icons/index.ts';
 import { cn } from '@retainnote/lib/utils';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@retainnote/ui/dialog';
 
@@ -36,6 +37,17 @@ export function Status({ id, text, error = false }: { id: string; text: string; 
 		<p id={id} className={cn('min-h-4 text-(length:--retainnote-fs-caption) text-muted-foreground', error && 'is-error text-destructive')} role="status" aria-live="polite">
 			{text}
 		</p>
+	);
+}
+
+/** Nothing to list yet: a pale icon, what is empty, what will be there. */
+export function Empty({ icon: Icon, title, about }: { icon: IconType; title: string; about?: string }) {
+	return (
+		<span className="empty-state mx-auto grid max-w-80 justify-items-center gap-1 text-center text-(length:--retainnote-fs-ui) text-muted-foreground">
+			<Icon aria-hidden className="mb-1 size-6 opacity-60" />
+			<span className="font-medium text-foreground">{title}</span>
+			{about && <span className="text-(length:--retainnote-fs-caption) leading-(--retainnote-lh-text)">{about}</span>}
+		</span>
 	);
 }
 

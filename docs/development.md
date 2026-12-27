@@ -52,6 +52,7 @@ packages/             博客和 RetainNote 共用的包（各有 README）
   kernel/             插件内核
   i18n/               RetainNote 的多语言：t('中文原文')，各语言的翻译表在 locales/
   ui/                 共用的页面部件
+  icons/              图标：全部自己画，React 组件、字符串、SVG 文件；npm run icons:pack 打成图标包
   agent-protocol/     AI 面板里一段对话的数据类型（服务器和页面共用，只有类型）
   answer-text/        AI 回答的文字：改字的规则表（带版本）、边收边切块、面板画的块、回答折叠、认路径和文章（服务器和页面共用，不碰 DOM）
   agents/             服务器上的 AI 对话：AI 面板的会话（ACP）、对话存进 chats/、每一轮的快照、交接、编辑器里的 AI、问问
@@ -120,10 +121,11 @@ RetainNote 的界面、提示和服务器返回给界面的话，都已经交给
 | 命令 | 作用 |
 |---|---|
 | `npm run icons` | 修改图标源文件 `public/favicon.svg` 后，重新生成网页、桌面和 iPhone/iPad 图标。桌面应用图标在打包时写入，无法单独热更新 |
+| `npm run icons:pack` | 改了 `packages/icons/` 里的图标后：重写 `svg/`，在 `dist/`（不进 git）生成预览页和图标包 zip |
 | `npm run retainnote:serve` | RetainNote 的服务器，<http://localhost:4321/retainnote>（被占着就用下一个端口） |
 | `npm run typecheck` | 根目录安装依赖后检查工作区源码、桌面桥和测试，跳过构建产物 |
 | `npm ls --all` 和 `npm ls --omit=dev --all` | 核对完整依赖树和运行时依赖树。桌面打包前也在 `tools/retainnote-electron` 安装依赖并运行 `npm ls --all` 和 `npm run build` |
-| `npm test` | 单元测试和后端测试 |
+| `npm test` | 单元测试和后端测试。整套（含浏览器测试）开 PR 由 GitHub 跑：`.github/workflows/test.yml` |
 | `npm run test:unit` | 单元测试（`tests/`、`packages/*/test/`、`plugins/*/test/`） |
 | `npm run test:server` | RetainNote 后端的测试 |
 | `npm run test:ai-capabilities` | AI 能力基线回归，含后端、Chromium 和 WebKit，输出机器可读报告 |

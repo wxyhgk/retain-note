@@ -4,6 +4,7 @@ import { t } from '@blog/i18n/index.mjs';
 import type { Conversation } from '@blog/agent-protocol/conversation.ts';
 import type { ChatFolder, ChatLibraryShown, PlaceChange } from '../api/library.ts';
 import { createStore, useStore } from '../common/store.ts';
+import type { PageActions } from '../pages/page-menu.ts';
 import type { VisitPlace } from '../pages/visits.ts';
 
 /** What the middle shows: the article, the drive, the table of all articles, AI 问答, or the 小程序. */
@@ -46,7 +47,7 @@ export type ShellState = {
 	count: number;
 	/** Whether there is a page to go back to, or forward to. */
 	nav: { back: boolean; forward: boolean };
-	pageIndex: ReadonlyMap<string, { title: string; icon?: string }>;
+	pageIndex: ReadonlyMap<string, { title: string; icon?: string; type?: string; untitled?: boolean }>;
 	/** The pages ‹ and › can go to, nearest first, and the one open (wiring/pages.ts): their lists, held down, and 全部历史. */
 	visits: { back: VisitShown[]; forward: VisitShown[]; now: VisitShown | null };
 	panelOpen: boolean;
@@ -125,7 +126,11 @@ export type ShellActions = {
 	openPage(slug: string, newTab?: boolean): Promise<boolean>;
 	/** The strip's ＋: ⌘K, the page chosen in a tab of its own. */
 	searchForTab(): void;
-	pagesUnder(slug: string): Array<{ slug: string; title: string }>;
+	pagesUnder(slug: string): Array<{ slug: string; title: string; icon?: string }>;
+	/** What can be done to a page, for its menu wherever it is shown (pages/page-menu.ts); null: no such page. */
+	pageActions(slug: string, rename?: () => void): PageActions | null;
+	/** A page's title, typed where it is listed, as if typed in its header. */
+	renamePage(slug: string, title: string): void;
 	/** ☆: the page (the open one, unless named) starred in 常用, or no longer. */
 	toggleFavorite(slug?: string): void;
 	/** 常用's tile dragged: this page now before that one (at the end for none). */
@@ -220,6 +225,8 @@ export const ActionsContext = createContext<ShellActions>({
 	toggleFavorite: nothing,
 	moveFavorite: nothing,
 	pagesUnder: () => [],
+	pageActions: () => null,
+	renamePage: nothing,
 	forward: nothing,
 	goToPlace: nothing,
 	showVisits: nothing,

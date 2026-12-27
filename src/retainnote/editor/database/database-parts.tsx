@@ -1,23 +1,23 @@
 import { useEffect, useMemo, useRef, useState, type ComponentProps, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
-import { ALargeSmall, Calendar, ChevronDown, ChevronLeft, ChevronRight, CircleChevronDown, Ellipsis, GripVertical, Hash, Link as LinkIcon, List, Sparkles, SquareCheck, TextAlignStart, Trash2, X, type LucideIcon } from 'lucide-react';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Ellipsis, GripVertical, PropertyAi, PropertyCheckbox, PropertyDate, PropertyMulti, PropertyNumber, PropertySelect, PropertyText, PropertyTitle, PropertyUrl, Trash2, X, type IconType } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
 import { Popover, PopoverContent, PopoverTrigger } from '@retainnote/ui/popover';
-import { COLUMN_TYPES, shownDate, type Column, type ColumnType } from '@blog/database/config.ts';
+import { COLUMN_TYPES, OPTION_COLORS, shownDate, type Column, type ColumnType, type OptionColor } from '@blog/database/config.ts';
 
 /** The pieces the database's table and board are made of: a choice's chip, a menu's rows, the pickers (choices, a day), a cell's field. */
 
-export const TYPE_ICONS: Record<ColumnType | 'title', LucideIcon> = {
-	title: ALargeSmall,
-	text: TextAlignStart,
-	number: Hash,
-	select: CircleChevronDown,
-	multi: List,
-	date: Calendar,
-	checkbox: SquareCheck,
-	url: LinkIcon,
-	ai: Sparkles,
+export const TYPE_ICONS: Record<ColumnType | 'title', IconType> = {
+	title: PropertyTitle,
+	text: PropertyText,
+	number: PropertyNumber,
+	select: PropertySelect,
+	multi: PropertyMulti,
+	date: PropertyDate,
+	checkbox: PropertyCheckbox,
+	url: PropertyUrl,
+	ai: PropertyAi,
 };
 
 export function typeName(type: ColumnType): string {
@@ -40,14 +40,24 @@ export const said = (error: unknown) => (error instanceof Error ? error.message 
 
 /**
  * A choice's colour, as Notion gives each one its own: one of nine (0, gray; design.css's `--retainnote-tone-*`, by database.css
- * `[data-tone]`), worked out of its name alone, so that it is the same in every view, on its row's page, and nothing more
- * is kept in the file.
+ * `[data-tone]`), worked out of its name alone, so that it is the same in every view and on its row's page, and nothing more
+ * is kept in the file; another given to it by hand is (the column's `colors`: toneIn).
  */
 export function toneOf(option: string): number {
 	let hash = 2166136261;
 	for (const char of option) hash = Math.imul(hash ^ char.codePointAt(0)!, 16777619) >>> 0;
 	return ((hash ^ (hash >>> 15)) >>> 0) % 9;
 }
+
+/** A choice's colour in its column: the one given to it by hand, else its name's. */
+export function toneIn(column: Pick<Column, 'colors'>, option: string): number {
+	const given = column.colors?.[option];
+	return given ? OPTION_COLORS.indexOf(given) : toneOf(option);
+}
+
+/** The nine as they are listed to pick one: gray, then round the wheel, as Notion's. */
+const COLORS_LISTED: OptionColor[] = ['gray', 'brown', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink', 'red'];
+const colorName = (color: OptionColor) => ({ gray: t('灰色'), brown: t('棕色'), orange: t('橙色'), yellow: t('黄色'), green: t('绿色'), blue: t('蓝色'), purple: t('紫色'), pink: t('粉色'), red: t('红色') })[color];
 
 /** A choice, as Notion's: a chip of its colour. `tone`: another than its name's (0, gray, for what is no choice). */
 export function Pill({ children, onRemove, tone = typeof children === 'string' ? toneOf(children) : 0 }: { children: ReactNode; onRemove?(): void; tone?: number }) {
@@ -90,6 +100,7 @@ export function Pop({
 	className,
 	side,
 	offset = 4,
+	restore,
 }: {
 	trigger: ReactNode;
 	children: ReactNode;
@@ -100,20 +111,36 @@ export function Pop({
 	className?: string;
 	side?: 'bottom' | 'top' | 'right' | 'left';
 	offset?: number;
+	/** Closed with Esc and the keys nowhere: where they go (else back to what opened it). */
+	restore?(): void;
 }) {
+	const opener = useRef<HTMLButtonElement>(null);
+	const escaped = useRef(false);
+	/** Closed: the keys not taken from what has them by then (a cell typed in); given up with Esc, not left nowhere. */
+	const closed = (event: Event) => {
+		event.preventDefault();
+		const given = escaped.current;
+		escaped.current = false;
+		if (!given || (document.activeElement && document.activeElement !== document.body)) return;
+		if (restore) restore();
+		else opener.current?.focus({ preventScroll: true });
+	};
 	return (
 		<Popover open={open} onOpenChange={onOpenChange}>
-			<PopoverTrigger asChild>{trigger}</PopoverTrigger>
-			<PopoverContent align={align} side={side} sideOffset={offset} onCloseAutoFocus={keepFocus} onKeyDown={throughRows} className={cn('db-pop', className)} style={width ? { width } : undefined}>
+			<PopoverTrigger ref={opener} asChild>
+				{trigger}
+			</PopoverTrigger>
+			<PopoverContent align={align} side={side} sideOffset={offset} onEscapeKeyDown={() => void (escaped.current = true)} onCloseAutoFocus={closed} onKeyDown={throughRows} className={cn('db-pop', className)} style={width ? { width } : undefined}>
 				{children}
 			</PopoverContent>
 		</Popover>
 	);
 }
 
-/** A menu's row: an icon, what it does, a note at the end (what is chosen now). */
+/** A menu's row: an icon (or `lead`: a colour), what it does, a note at the end (what is chosen now). */
 export function MenuRow({
 	icon: Icon,
+	lead,
 	children,
 	note,
 	onClick,
@@ -121,7 +148,8 @@ export function MenuRow({
 	active,
 	...rest
 }: {
-	icon?: LucideIcon;
+	icon?: IconType;
+	lead?: ReactNode;
 	children: ReactNode;
 	note?: ReactNode;
 	onClick?(): void;
@@ -130,7 +158,7 @@ export function MenuRow({
 } & Record<`data-${string}`, string | boolean | undefined>) {
 	return (
 		<button type="button" className={cn('db-menu-row', danger && 'is-danger', active && 'is-active')} onClick={onClick} {...rest}>
-			{Icon ? <Icon aria-hidden className="db-menu-icon" /> : <span className="db-menu-icon" />}
+			{Icon ? <Icon aria-hidden className="db-menu-icon" /> : <span className="db-menu-icon">{lead}</span>}
 			<span className="db-menu-label">{children}</span>
 			{note !== undefined && <span className="db-menu-note">{note}</span>}
 		</button>
@@ -149,6 +177,18 @@ export function Choose({ className, ...rest }: ComponentProps<'select'>) {
 
 export const MenuLine = () => <div className="db-menu-line" />;
 
+/** The head of a menu's page gone to from another: ‹ back, its name. */
+export function MenuHead({ title, back }: { title: ReactNode; back(): void }) {
+	return (
+		<div className="db-panel-head">
+			<button type="button" className="db-icon-button" aria-label={t('返回')} data-database-menu-back onClick={back}>
+				<ChevronLeft aria-hidden />
+			</button>
+			<span className="db-panel-title">{title}</span>
+		</div>
+	);
+}
+
 /** The kinds a column can be, to pick one (a column added, its kind changed); those typed for, only. */
 export function TypeList({ pick, chosen }: { pick(type: ColumnType): void; chosen?: ColumnType }) {
 	const [query, setQuery] = useState('');
@@ -166,7 +206,7 @@ export function TypeList({ pick, chosen }: { pick(type: ColumnType): void; chose
 			/>
 			<div className="db-menu-caption">{t('属性类型')}</div>
 			{shownTypes.map((type) => (
-				<MenuRow key={type} icon={TYPE_ICONS[type]} onClick={() => pick(type)} active={type === chosen} data-database-column-type={type}>
+				<MenuRow key={type} icon={TYPE_ICONS[type]} onClick={() => pick(type)} active={type === chosen} note={type === chosen ? <Check aria-hidden /> : undefined} data-database-column-type={type}>
 					{typeName(type)}
 				</MenuRow>
 			))}
@@ -236,8 +276,8 @@ export function belowMiddle(event: DragEvent): boolean {
 
 /**
  * Choosing (单选, 多选), as Notion's: those chosen at the top (× takes one away), a field to type in; below, the
- * choices there are (typed for, only), and「新建」the one typed when it is not among them. Each choice's ⋯: renamed,
- * taken away (from the column, and the rows that have it).
+ * choices there are (typed for, only), and「新建」the one typed when it is not among them. Each choice's ⋯: renamed, given
+ * another colour, taken away (from the column, and the rows that have it).
  */
 export function OptionPicker({
 	column,
@@ -245,6 +285,7 @@ export function OptionPicker({
 	set,
 	addOption,
 	renameOption,
+	colorOption,
 	removeOption,
 	moveOption,
 }: {
@@ -254,6 +295,7 @@ export function OptionPicker({
 	addOption(option: string): void;
 	/** Where the choices may be changed (the table, not a row's page): their ⋯. */
 	renameOption?(from: string, to: string): void;
+	colorOption?(option: string, color: OptionColor): void;
 	removeOption?(option: string): void;
 	/** Its ⋮⋮ dragged: put before or after another (the order they are sorted by, the board's lists too). */
 	moveOption?(option: string, target: string, after: boolean): void;
@@ -284,7 +326,7 @@ export function OptionPicker({
 		<div className="db-options">
 			<div className="db-options-top">
 				{chosen.map((option) => (
-					<Pill key={option} onRemove={() => set(chosen.filter((each) => each !== option))}>
+					<Pill key={option} tone={toneIn(column, option)} onRemove={() => set(chosen.filter((each) => each !== option))}>
 						{option}
 					</Pill>
 				))}
@@ -338,9 +380,11 @@ export function OptionPicker({
 					>
 						<button type="button" className="db-option-pick" data-database-option={option} onClick={() => pick(option)}>
 							{moveOption && <GripVertical aria-hidden className="db-option-grip" />}
-							<Pill>{option}</Pill>
+							<Pill tone={toneIn(column, option)}>{option}</Pill>
+							<span className="db-grow" />
+							{chosen.includes(option) && <Check aria-hidden className="db-option-check" />}
 						</button>
-						{renameOption && removeOption && <OptionMenu option={option} rename={(to) => renameOption(option, to)} remove={() => removeOption(option)} taken={options} />}
+						{renameOption && colorOption && removeOption && <OptionMenu className="db-option-more" option={option} column={column} rename={(to) => renameOption(option, to)} color={(color) => colorOption(option, color)} remove={() => removeOption(option)} />}
 					</div>
 				))}
 				{creating && (
@@ -360,54 +404,99 @@ export function OptionPicker({
 	);
 }
 
-function OptionMenu({ option, rename, remove, taken }: { option: string; rename(to: string): void; remove(): void; taken: string[] }) {
+/**
+ * A choice's ⋯ (in the list to choose from, on its list of the board, on its group in the table), as Notion's: its name
+ * typed at the top, taken away (asked first: the rows lose it), its colour.
+ */
+export function OptionMenu({ className, side = 'right', ...editor }: { className?: string; side?: 'right' | 'bottom' } & Omit<OptionEditing, 'close'>) {
 	const [open, setOpen] = useState(false);
-	const [name, setName] = useState(option);
-	const commit = () => {
-		const to = name.trim();
-		if (to && to !== option && !taken.includes(to)) rename(to);
-		else setName(option);
-	};
 	return (
 		<Pop
 			open={open}
-			onOpenChange={(next) => {
-				if (!next) commit();
-				setOpen(next);
-			}}
-			side="right"
-			width={200}
+			onOpenChange={setOpen}
+			side={side}
+			width={220}
 			trigger={
-				<button type="button" className="db-icon-button db-option-more" aria-label={t('这个选项…')}>
+				<button type="button" className={cn('db-icon-button', className)} aria-label={t('这个选项…')} data-database-option-menu={editor.option}>
 					<Ellipsis aria-hidden />
 				</button>
 			}
 		>
+			<OptionEditor {...editor} close={() => setOpen(false)} />
+		</Pop>
+	);
+}
+
+type OptionEditing = { option: string; column: Column; rename(to: string): void; color(color: OptionColor): void; remove(): void; close(): void };
+
+function OptionEditor({ option, column, rename, color, remove, close }: OptionEditing) {
+	const [asking, setAsking] = useState(false);
+	const [name, setName] = useState(option);
+	const field = useRef<HTMLInputElement>(null);
+	useEffect(() => field.current?.select(), []);
+	// Its name, kept as the menu closes (however it does); not of one taken away.
+	const gone = useRef(false);
+	const latest = useRef({ name, rename, taken: column.options ?? [] });
+	latest.current = { name, rename, taken: column.options ?? [] };
+	useEffect(
+		() => () => {
+			const { name, rename, taken } = latest.current;
+			const to = name.trim();
+			if (!gone.current && to && to !== option && !taken.includes(to)) rename(to);
+		},
+		[],
+	);
+	if (asking) {
+		return (
 			<div className="db-menu">
-				<input
-					className="db-field"
-					value={name}
-					autoFocus
-					onChange={(event) => setName(event.target.value)}
-					onKeyDown={(event) => {
-						if (event.nativeEvent.isComposing || event.key !== 'Enter') return;
-						commit();
-						setOpen(false);
-					}}
-					data-database-option-name
-				/>
+				<p className="db-menu-text">{t('删除选项「{name}」？有它的行里也会去掉（各页改之前都存了历史版本）。', { name: option })}</p>
 				<MenuRow
 					icon={Trash2}
 					danger
 					onClick={() => {
-						setOpen(false);
+						gone.current = true;
+						close();
 						remove();
 					}}
+					data-database-confirm-delete-option
 				>
-					{t('删除这个选项')}
+					{t('删除')}
 				</MenuRow>
+				<MenuRow onClick={() => setAsking(false)}>{t('取消')}</MenuRow>
 			</div>
-		</Pop>
+		);
+	}
+	const tone = toneIn(column, option);
+	return (
+		<div className="db-menu">
+			<input
+				ref={field}
+				className="db-field"
+				aria-label={t('选项的名字')}
+				value={name}
+				autoFocus
+				onChange={(event) => setName(event.target.value)}
+				onKeyDown={(event) => {
+					if (event.nativeEvent.isComposing || event.key !== 'Enter') return;
+					event.preventDefault();
+					close();
+				}}
+				data-database-option-name
+			/>
+			<MenuRow icon={Trash2} danger onClick={() => setAsking(true)} data-database-delete-option>
+				{t('删除')}
+			</MenuRow>
+			<MenuLine />
+			<div className="db-menu-caption">{t('颜色')}</div>
+			{COLORS_LISTED.map((each) => {
+				const index = OPTION_COLORS.indexOf(each);
+				return (
+					<MenuRow key={each} lead={<span className="db-swatch" data-tone={index} />} note={index === tone ? <Check aria-hidden /> : null} onClick={() => color(each)} data-database-option-color={each}>
+						{colorName(each)}
+					</MenuRow>
+				);
+			})}
+		</div>
 	);
 }
 

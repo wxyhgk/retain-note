@@ -34,6 +34,16 @@ test('settings read as far as they are right; written back without what a new on
 	assert.deepEqual(before.filter, [{ column: '标题', op: 'contains', value: 'TS' }]);
 });
 
+test('a choice’s colour given by hand: kept for a choice there is, one of the nine; none kept where there is none', () => {
+	const read = (column: object) => readConfig(JSON.stringify({ columns: [{ name: '状态', type: 'select', options: ['完成', '进行中'], ...column }] })).columns[0]!;
+	assert.deepEqual(read({ colors: { 完成: 'red', 进行中: 'teal', 没有的: 'blue' } }).colors, { 完成: 'red' });
+	assert.equal('colors' in read({ colors: {} }), false);
+	assert.equal('colors' in read({ colors: 'red' }), false);
+	assert.equal('colors' in read({ type: 'text', colors: { 完成: 'red' } }), false);
+	const written = writeConfig(readConfig(JSON.stringify({ columns: [{ name: '状态', type: 'select', options: ['完成'], colors: { 完成: 'pink' } }] })));
+	assert.deepEqual(JSON.parse(written).columns, [{ name: '状态', type: 'select', options: ['完成'], colors: { 完成: 'pink' } }]);
+});
+
 test('rows sorted (a number as one, the empty last, by a second when equal) and filtered by kind', () => {
 	const config = readConfig(JSON.stringify({ columns: [{ name: '方法', type: 'select', options: ['PBE0', 'B3LYP'] }, { name: '能量', type: 'number' }, { name: '标签', type: 'multi' }, { name: '完成', type: 'checkbox' }, { name: '日期', type: 'date' }], sorts: [{ column: '能量', dir: 'asc' }] }));
 	const slugs = (next: Partial<typeof config>, search = '') => visibleRows(rows, { ...config, ...next }, search).map((row) => row.slug);

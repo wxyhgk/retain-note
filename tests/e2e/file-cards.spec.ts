@@ -14,7 +14,8 @@ test('a file alone on its line is a card: what it is, how large; a click on it o
 	await openRetainNote(page);
 	const card = editor(page).locator('p.pm-file-card[data-file-kind="pdf"]');
 	await expect(card).toContainText('论文全文');
-	await expect(card.locator('.pm-file-card-meta')).toHaveText(/^PDF · 2\.9 KB⋯$/u);
+	await expect(card.locator('.pm-file-card-meta')).toHaveText('PDF · 2.9 KB');
+	await expect(card.locator('.pm-file-card-more')).toHaveAttribute('aria-label', '更多');
 	// Its words after the name: as a click on its link (the setting's 单击: in the RetainNote).
 	await card.locator('.pm-file-card-meta').click({ position: { x: 4, y: 6 } });
 	await expect(blockSheet(page).locator('iframe.file-preview-frame')).toBeVisible();

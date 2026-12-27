@@ -3,12 +3,13 @@
 import { t } from '@blog/i18n/index.mjs';
 import { textFileLanguage } from '@blog/markdown/code-files/languages.mjs';
 import { openOfficeFile } from '@blog/office/viewer.ts';
-import { AppWindow, Copy, Eye, FolderSearch, History } from 'lucide-react';
+import { Eye } from '@blog/icons/index.ts';
 import { externalEditors, openArticleFileInApp, revealArticleFile } from '../api/client';
 import { showContextMenu } from '../common/context-menu';
 import { showToast } from '../common/toast';
 import { openFileEditor } from '../files/file-editor';
 import { openFileHistory } from '../files/file-history-view';
+import { fileMenu } from '../files/file-menu';
 import { fileOpenWayFor, openExternalEditor, preferredEditor, type FileClick } from '../files/file-open';
 import { openFilePreview } from '../files/file-preview';
 import type { RetainNote } from './retainnote';
@@ -78,14 +79,13 @@ export function createArticleFiles(retainnote: RetainNote, attachText: (text: st
 		const slug = retainnote.session.slug;
 		if (!slug) return;
 		showContextMenu(
-			[
-				{ label: t('打开'), icon: Eye, action: () => preview(path) },
-				{ label: t('用默认程序打开'), icon: AppWindow, action: () => void openArticleFileInApp(slug, path).catch(failed) },
-				{ label: /Mac/u.test(navigator.platform) ? t('在 Finder 中显示') : t('在文件管理器中显示'), icon: FolderSearch, action: () => void revealArticleFile(slug, path).catch(failed) },
-				{ label: t('历史版本…'), icon: History, action: () => history(path) },
-				'separator',
-				{ label: t('复制路径'), icon: Copy, action: () => void navigator.clipboard.writeText(`./${path}`).then(() => showToast(t('已复制路径')), failed) },
-			],
+			fileMenu({
+				open: [{ label: t('打开'), icon: Eye, action: () => preview(path) }],
+				inApp: () => void openArticleFileInApp(slug, path).catch(failed),
+				reveal: () => void revealArticleFile(slug, path).catch(failed),
+				history: () => history(path),
+				copyPath: () => void navigator.clipboard.writeText(`./${path}`).then(() => showToast(t('已复制路径')), failed),
+			}),
 			anchor,
 		);
 	}
