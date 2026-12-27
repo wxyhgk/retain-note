@@ -505,7 +505,11 @@ export function valueOf(row: Row, column: string): unknown {
 export function shown(value: unknown): string {
 	if (value === null || value === undefined) return '';
 	if (Array.isArray(value)) return value.map(shown).filter(Boolean).join(', ');
-	if (typeof value === 'number' && !Number.isInteger(value)) return String(Number(value.toPrecision(15)));
+	if (typeof value === 'number') {
+		// Only that: digits the author has (a computed energy to 16 of them) are all shown, and are what is edited.
+		const [whole, short] = [String(value), String(Number(value.toPrecision(15)))];
+		return whole.length - short.length > 4 ? short : whole;
+	}
 	if (typeof value === 'object') return JSON.stringify(value);
 	return String(value);
 }

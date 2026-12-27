@@ -207,3 +207,7 @@ test('settings that do not read are said to be broken; none written yet are not'
 	assert.equal('broken' in readConfig(''), false);
 	assert.equal('broken' in readConfig('{}'), false);
 });
+
+test('a number is shown with every digit it has, but for what a sum leaves at its end', () => {
+	for (const [value, text] of [[0.1 + 0.2, '0.3'], [1.1 * 3, '3.3'], [1.2345678901234567, '1.2345678901234567'], [-76.42698765432101, '-76.42698765432101'], [1 / 3, '0.3333333333333333'], [1e21, '1e+21'], [1e-7, '1e-7'], [2024, '2024']] as const) assert.equal(shown(value), text);
+});

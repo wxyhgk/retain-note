@@ -1,6 +1,7 @@
 import type { Node as ProseNode } from '@milkdown/prose/model';
 
 import { ARTICLE_ADDRESS } from '@blog/markdown/articles/rules.mjs';
+import { parseArticle } from '@blog/markdown/syntax.mjs';
 
 /** The article a paragraph links to when it is that link and nothing else; null for any other block. */
 export function pageLinked(node: ProseNode): string | null {
@@ -16,13 +17,31 @@ export function pageLinked(node: ProseNode): string | null {
 	return alone && href ? (ARTICLE_ADDRESS.exec(href)?.[2] ?? null) : null;
 }
 
-/** A line of Markdown that is only a link (in a list, a to-do or a quote too): its address. */
-const LINK_LINE = /^[ \t]*(?:(?:>|[-*+]|\d+[.)])[ \t]+)*(?:\[[ xX]\][ \t]+)?\[(?:\\.|[^\]\\])*\]\(<?([^)\s>]+)>?(?:[ \t]+"[^"]*")?\)[ \t]*$/u;
+type MarkdownNode = { type: string; url?: string; identifier?: string; value?: string; children?: MarkdownNode[] };
 
-/** Whether `source` has a page block of `slug`: as `pageLinked` tells one in the editor, whichever address its link has. */
+/**
+ * Whether `source` has a page block of `slug`: a paragraph (in a list or a quote too) that is only its link, as
+ * `pageLinked` tells one in the editor. Read as Markdown, so whichever way the link is written.
+ */
 export function hasPageLine(source: string, slug: string): boolean {
-	return source.split(/\r?\n/u).some((line) => {
-		const href = LINK_LINE.exec(line)?.[1];
-		return href !== undefined && ARTICLE_ADDRESS.exec(href)?.[2] === slug;
+	const root = parseArticle(source) as MarkdownNode;
+	const defined = new Map<string, string>();
+	const every = (node: MarkdownNode, visit: (node: MarkdownNode) => void) => {
+		visit(node);
+		for (const child of node.children ?? []) every(child, visit);
+	};
+	every(root, (node) => {
+		if (node.type === 'definition' && node.identifier && !defined.has(node.identifier)) defined.set(node.identifier, node.url ?? '');
 	});
+	const isIts = (node: MarkdownNode) => {
+		const address = node.type === 'link' ? node.url : node.type === 'linkReference' ? defined.get(node.identifier ?? '') : undefined;
+		return ARTICLE_ADDRESS.exec(address ?? '')?.[2] === slug;
+	};
+	let found = false;
+	every(root, (node) => {
+		if (node.type !== 'paragraph') return;
+		const parts = (node.children ?? []).filter((child) => !(child.type === 'text' && !child.value?.trim()));
+		if (parts.length && parts.every(isIts)) found = true;
+	});
+	return found;
 }
