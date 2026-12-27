@@ -3,12 +3,13 @@ import { SchemaReady, prosePluginsCtx } from '@milkdown/kit/core';
 import { splitBlock } from '@milkdown/prose/commands';
 import { keymap } from '@milkdown/prose/keymap';
 import type { Node as ProseNode, ResolvedPos } from '@milkdown/prose/model';
-import { NodeSelection, Selection, TextSelection, type EditorState, type Transaction } from '@milkdown/prose/state';
+import { NodeSelection, Plugin, Selection, TextSelection, type EditorState, type Transaction } from '@milkdown/prose/state';
 import type { EditorView } from '@milkdown/prose/view';
 import { liftTarget } from '@milkdown/prose/transform';
 
 import { isFormulaBlock } from '../math/formula-block.ts';
 import { containerBlock } from './containers.ts';
+import { enterInTask, enterOverChildren, liftEmptyItem, toggleTask } from './line-nesting.ts';
 
 // ⌫, ⌦ and ↩ at the edges of blocks, as SiYuan has them: text is never
 // merged into what is not text, a heading is a line again in one press, and a
@@ -38,6 +39,8 @@ function caretInText(state: EditorState): ResolvedPos | null {
 
 /** On the block at `pos`: one with no text selected whole; in a table or columns, the caret at its near end. */
 function selectionOn(doc: ProseNode, pos: number, node: ProseNode, side: -1 | 1): Selection {
+	// Code: written in, at its near end (selected whole, the caret went to its first line).
+	if (node.isTextblock && node.type.spec.code && !node.isAtom && !isFormulaBlock(node)) return TextSelection.create(doc, side < 0 ? pos + node.nodeSize - 1 : pos + 1);
 	if (!isLayout(node) && NodeSelection.isSelectable(node)) return NodeSelection.create(doc, pos);
 	return Selection.near(doc.resolve(side < 0 ? pos + node.nodeSize : pos), side);
 }
@@ -99,6 +102,74 @@ export function liftOutAtStart(state: EditorState, dispatch?: Dispatch): boolean
 	if (!range || target == null) return false;
 	dispatch?.(state.tr.lift(range, target).scrollIntoView());
 	return true;
+}
+
+/**
+ * ⌦ at the end of a line whose next is in or out of a holder (the line after a quote, a list's next item): its words
+ * come up to this line, as ⌫ at its start does, not the block itself into the holder as one more line. What is under an
+ * item so joined goes up with it. A block that cannot be joined (a toggle, a callout: their titles would be lost) is
+ * left, and the key taken.
+ */
+export function deleteIntoNext(state: EditorState, dispatch?: Dispatch): boolean {
+	const $at = caretInText(state);
+	if (!$at || $at.parentOffset !== $at.parent.content.size) return false;
+	let depth = $at.depth;
+	while (depth > 0 && $at.index(depth - 1) === $at.node(depth - 1).childCount - 1) {
+		if (isLayout($at.node(depth - 1)) || containerBlock($at.node(depth - 1).type.name)?.holds === 'side-by-side' || $at.node(depth - 1).type.name === 'column') return false;
+		depth -= 1;
+	}
+	if (depth === 0) return false;
+	let pos = $at.after(depth);
+	let next = state.doc.nodeAt(pos);
+	if (!next || (depth === $at.depth && next.isTextblock)) return false;
+	const from = depth;
+	while (next && !next.isTextblock && !next.isAtom) {
+		// Its title is not in its blocks.
+		const container = containerBlock(next.type.name);
+		if (container) return !container.titleTakesCaret;
+		if (isLayout(next)) return from !== $at.depth;
+		pos += 1;
+		next = state.doc.nodeAt(pos);
+	}
+	if (!next || holdsNoProse(next)) return false;
+	if (!dispatch) return true;
+	const $next = state.doc.resolve(pos);
+	const holder = $next.parent;
+	const rest = holder.type.name === 'list_item' ? holder.content.cut(next.nodeSize) : null;
+	// The largest block that holds nothing but this line.
+	let start = pos;
+	let end = pos + next.nodeSize;
+	for (let up = $next.depth; up > 0 && ($next.node(up).childCount === 1 || (up === $next.depth && rest)); up -= 1) {
+		start = $next.before(up);
+		end = $next.after(up);
+	}
+	const { tr } = state;
+	tr.delete(start, end);
+	if (rest?.size) tr.insert($at.after(), rest);
+	tr.insert($at.pos, next.content);
+	dispatch(tr.setSelection(TextSelection.create(tr.doc, $at.pos)).scrollIntoView());
+	return true;
+}
+
+/** ↩ on a block selected whole (a divider, a figure): a line under it to write on; the first of a page had it over it. */
+export function lineUnderSelected(state: EditorState, dispatch?: Dispatch): boolean {
+	const { selection } = state;
+	const paragraph = state.schema.nodes.paragraph;
+	if (!paragraph || !(selection instanceof NodeSelection) || !selection.node.isBlock || selection.node.isTextblock) return false;
+	const { $to } = selection;
+	if (!$to.parent.canReplaceWith($to.indexAfter(), $to.indexAfter(), paragraph)) return false;
+	const tr = state.tr.insert(selection.to, paragraph.create());
+	dispatch?.(tr.setSelection(TextSelection.create(tr.doc, selection.to + 1)).scrollIntoView());
+	return true;
+}
+
+/** A letter typed with a block selected whole: written on a line under it, as with several selected; the block is not lost. */
+export function typeUnderSelected(state: EditorState, text: string): Transaction | null {
+	let made: Transaction | null = null;
+	lineUnderSelected(state, (tr) => {
+		made = tr.insertText(text);
+	});
+	return made;
 }
 
 /** ⌫ at the start of a heading: a line of text, in one press (not a bigger heading, then another). */
@@ -197,11 +268,35 @@ export const blockEdgePlugin: MilkdownPlugin = (ctx) => async () => {
 	await ctx.wait(SchemaReady);
 	const plugin = keymap({
 		Backspace: first(headingToText, liftOutAtStart, backspaceAfterBlock),
-		Delete: deleteBeforeBlock,
-		Enter: enterInsideHolder,
+		Delete: first(deleteBeforeBlock, deleteIntoNext),
+		Enter: first(enterInsideHolder, enterOverChildren, enterInTask, liftEmptyItem, lineUnderSelected),
+		'Mod-Enter': toggleTask,
 		ArrowUp: intoCode(-1),
 		ArrowDown: intoCode(1),
 	});
-	ctx.update(prosePluginsCtx, (plugins) => [plugin, ...plugins]);
-	return () => ctx.update(prosePluginsCtx, (plugins) => plugins.filter((item) => item !== plugin));
+	const typing = new Plugin({
+		props: {
+			handleTextInput(view, _from, _to, text) {
+				const tr = typeUnderSelected(view.state, text);
+				if (tr) view.dispatch(tr);
+				return tr !== null;
+			},
+			handleDOMEvents: {
+				// An input method, or a character no key gives, writes past handleTextInput: the line is there before it does.
+				compositionstart(view) {
+					lineUnderSelected(view.state, (tr) => view.dispatch(tr));
+					return false;
+				},
+				beforeinput(view, event) {
+					const tr = event.inputType === 'insertText' && event.data ? typeUnderSelected(view.state, event.data) : null;
+					if (!tr) return false;
+					event.preventDefault();
+					view.dispatch(tr);
+					return true;
+				},
+			},
+		},
+	});
+	ctx.update(prosePluginsCtx, (plugins) => [plugin, typing, ...plugins]);
+	return () => ctx.update(prosePluginsCtx, (plugins) => plugins.filter((item) => item !== plugin && item !== typing));
 };

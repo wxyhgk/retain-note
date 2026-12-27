@@ -18,6 +18,8 @@ export type ContainerBlock = {
 	liftsAtStart?: boolean;
 	/** As a quote: ↩ on an empty line in its middle is a new line there, not the block split in two. */
 	keepsEmptyLines?: boolean;
+	/** Its title takes the caret from the lines beside it, by keys of its own (a toggle's): they are left to it. */
+	titleTakesCaret?: boolean;
 	/**
 	 * In the block menu's 转换成, under `label`: blocks turned into it are wrapped in a new one (with `attrs`) as they
 	 * are; turned from it into another kind, what it held. In the order the containers are registered, after

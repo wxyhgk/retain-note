@@ -10,6 +10,7 @@ import { pageLinked } from './page-line.ts';
 import { changedRange } from '@blog/editor-kit/changed-range.ts';
 import { fileKind, fileKindName, fileSize } from '@blog/markdown/files/file-kinds.mjs';
 import { linkedArticleFile } from './file-links';
+import { BlockRangeSelection } from '@blog/editor-kit/blocks/block-range.ts';
 import { ellipsis } from '@blog/icons/actions.ts';
 import { markup } from '@blog/icons/draw.ts';
 import type { ArticleGlance } from '../api/articles.ts';
@@ -224,11 +225,36 @@ export function openArticleLink(host: ArticleLinkHost, href: string, event: Mous
 	return true;
 }
 
+/**
+ * ⌫ at the start of the line after a page's or a file's own line, ⌦ at the end of the one before: that block selected
+ * (the next ⌫ deletes it), an empty line gone. The words went into its line, which was then a link in a sentence.
+ */
+function besideCard(view: EditorView, back: boolean): boolean {
+	const { selection, doc } = view.state;
+	if (!(selection instanceof TextSelection) || !selection.empty) return false;
+	const { $from } = selection;
+	if ($from.depth < 1 || !$from.parent.isTextblock || $from.parent.type.spec.code || $from.parentOffset !== (back ? 0 : $from.parent.content.size)) return false;
+	const $edge = doc.resolve(back ? $from.before() : $from.after());
+	const card = back ? $edge.nodeBefore : $edge.nodeAfter;
+	if (!card || (!pageLinked(card) && !fileLined(card))) return false;
+	const { tr } = view.state;
+	if (!$from.parent.content.size) tr.delete($from.before(), $from.after());
+	const at = tr.mapping.map(back ? $edge.pos - card.nodeSize : $edge.pos);
+	const chosen = BlockRangeSelection.tryCreate(tr.doc, at, at);
+	if (!chosen) return false;
+	view.dispatch(tr.setSelection(chosen).scrollIntoView());
+	return true;
+}
+
 export function articleLinkPlugins(host: ArticleLinkHost): MilkdownPlugin[] {
 	const plugin = $prose(
 		() =>
 			new Plugin({
 				props: {
+					handleKeyDown(view, event) {
+						if ((event.key !== 'Backspace' && event.key !== 'Delete') || event.isComposing || event.shiftKey || event.altKey || event.metaKey || event.ctrlKey) return false;
+						return besideCard(view, event.key === 'Backspace');
+					},
 					// `[[`, or `【【` as a Chinese input method types it (one that pairs
 					// brackets types `【】` at each press: the `】`s go too).
 					handleTextInput(view, from, to, text) {

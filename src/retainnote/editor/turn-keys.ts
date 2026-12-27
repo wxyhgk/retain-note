@@ -1,4 +1,4 @@
-import { Plugin, TextSelection } from '@milkdown/prose/state';
+import { Plugin, TextSelection, type Selection, type Transaction } from '@milkdown/prose/state';
 import type { Node as ProseNode } from '@milkdown/prose/model';
 import type { EditorView } from '@milkdown/prose/view';
 import { $prose } from '@milkdown/utils';
@@ -23,8 +23,7 @@ function turnOf(event: KeyboardEvent): BlockTurn | null {
 }
 
 /** The change `kind` makes to what is selected; a line in a callout, a toggle or a column on its own, not the whole of that. */
-function planFor(view: EditorView, kind: BlockTurn): BlockEdit | null {
-	const { doc, selection } = view.state;
+function planFor(doc: ProseNode, selection: Selection, kind: BlockTurn): BlockEdit | null {
 	const { $from, from, to } = selection;
 	for (let depth = $from.depth; depth > 0; depth -= 1) if ($from.node(depth).type.name.startsWith('table')) return null;
 	if (selection instanceof TextSelection && $from.sameParent(selection.$to) && $from.depth > 1 && containerBlock($from.node(-1).type.name)) {
@@ -43,12 +42,13 @@ function linesIn(doc: ProseNode, from: number, to: number): { start: number; siz
 	return lines;
 }
 
-function turn(view: EditorView, kind: BlockTurn): void {
-	const edit = planFor(view, kind);
-	if (!edit) return;
-	const { doc, selection } = view.state;
+/** What `tr` has selected turned into `kind`, in it, the caret kept among the words it was in; null if it is that already. */
+export function turnIn(tr: Transaction, kind: BlockTurn): Transaction | null {
+	const { doc, selection } = tr;
+	const edit = planFor(doc, selection, kind);
+	if (!edit) return null;
 	const { $from, $to } = selection;
-	const tr = view.state.tr.replaceWith(edit.from, edit.to, edit.nodes);
+	tr.replaceWith(edit.from, edit.to, edit.nodes);
 	const made = linesIn(tr.doc, edit.from, edit.from + edit.nodes.reduce((size, node) => size + node.nodeSize, 0));
 	// The words turned are as many lines in as they were (the items over one in its list stay); in one block of code, all in one.
 	const at = linesIn(doc, edit.from, edit.to).findIndex((line) => line.start === $from.start());
@@ -56,7 +56,12 @@ function turn(view: EditorView, kind: BlockTurn): void {
 	if (selection instanceof TextSelection && $from.sameParent($to) && line) {
 		tr.setSelection(TextSelection.create(tr.doc, line.start + Math.min($from.parentOffset, line.size), line.start + Math.min($to.parentOffset, line.size)));
 	} else tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(edit.cursor, tr.doc.content.size))));
-	view.dispatch(tr.scrollIntoView());
+	return tr.scrollIntoView();
+}
+
+function turn(view: EditorView, kind: BlockTurn): void {
+	const tr = turnIn(view.state.tr, kind);
+	if (tr) view.dispatch(tr);
 }
 
 export const turnKeys = $prose(

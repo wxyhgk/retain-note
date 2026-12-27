@@ -168,9 +168,9 @@
 - **测试**：`tests/e2e/touch.spec.ts`、`tests/touch.test.ts`
 
 ### 块边上的 ⌫ ↩ ↑↓
-- **怎么用**：代码、公式后面按 ⌫ 不会把字并进去；标题开头 ⌫ 一下变正文；引用开头 ⌫ 把第一行移出来；引用中间的空行 ↩ 不拆成两个引用；↑↓ 经过公式、图片、折叠块、代码块时一步步走（进代码块停在差不多的列；化学块、计算块这类整块画出来的只整块选中，不打开）；第一行按 ↑ 到标题；点最后一块下面接着写一行（最后是图片、代码块、公式、数据库、嵌入这些块时也行；最后已经是空行就进那一行，不再加；不写就不改文件，和 Ramet 的 `blank-click.ts` 一样）；写到底部时光标下面留着空。
-- **代码**：`packages/editor-kit/blocks/block-edges.ts`（`blockEdgePlugin`）、`packages/editor-kit/blocks/block-keys.ts`、`src/retainnote/editor/retainnote-editor.ts`（`scrollMargin`）
-- **测试**：`tests/e2e/block-edges.spec.ts`、`tests/e2e/block-later.spec.ts`、`tests/e2e/block-keys.spec.ts`、`tests/e2e/editor-caret.spec.ts`、`tests/e2e/ramet-nav.spec.ts`（最后是各种块）
+- **怎么用**：每种块逐键的结果见[块边上的按键](../writing/keys.md)。代码、公式、子页面、文件后面按 ⌫ 不会把字并进去；标题开头 ⌫ 一下变正文；引用开头 ⌫ 把第一行移出来；引用中间的空行 ↩ 不拆成两个引用；↑↓ 经过公式、图片、折叠块、代码块时一步步走（进代码块停在差不多的列；化学块、计算块这类整块画出来的只整块选中，不打开）；第一行按 ↑ 到标题；点最后一块下面接着写一行（最后是图片、代码块、公式、数据库、嵌入这些块时也行；最后已经是空行就进那一行，不再加；不写就不改文件，和 Ramet 的 `blank-click.ts` 一样）；写到底部时光标下面留着空。
+- **代码**：`packages/editor-kit/blocks/block-edges.ts`（`blockEdgePlugin`）、`packages/editor-kit/blocks/line-nesting.ts`（Tab、⇧Tab、待办的 ↩ 和 ⌘↩）、`packages/editor-kit/blocks/toggle-block.ts`、`packages/editor-kit/blocks/block-keys.ts`、`src/retainnote/editor/retainnote-editor.ts`（`scrollMargin`）
+- **测试**：`tests/e2e/writing-keys.spec.ts`、`tests/e2e/block-edges.spec.ts`、`tests/e2e/block-later.spec.ts`、`tests/e2e/block-keys.spec.ts`、`tests/e2e/editor-caret.spec.ts`、`tests/e2e/ramet-nav.spec.ts`（最后是各种块）
 
 ## 标题、列表、引用、提示块、折叠块、分栏
 
@@ -206,7 +206,7 @@
 - **测试**：`tests/e2e/split-page.spec.ts`、`tests/split-section.test.ts`
 
 ### 列表和待办
-- **怎么用**：Tab / ⇧Tab 缩进、取消缩进（⌘[ ⌘] 在列表里也是）；空的一项按 ↩ 结束列表；行首 ⌫ 变回普通一行（嵌套的退一级）；⇧↩ 在一项里换行。`[] `、`[x] `、`【】` 变待办，勾上时框弹一下、勾从左画出来（系统设了「减少动态效果」就不动）。新加的列表项写得紧凑，博客上不会变松。
+- **怎么用**：Tab / ⇧Tab 缩进、取消缩进（⌘[ ⌘] 在列表里也是）；空的一项按 ↩ 结束列表，嵌套的退一级；有下级的一项末尾 ↩ 加第一个下级；待办 ⌘↩ 勾上或取消，勾好的末尾 ↩ 新项没勾；行首打 `1. `、`- `、`# ` 只把这一项转过去；行首 ⌫ 变回普通一行（嵌套的退一级）；⇧↩ 在一项里换行。`[] `、`[x] `、`【】` 变待办，勾上时框弹一下、勾从左画出来（系统设了「减少动态效果」就不动）。新加的列表项写得紧凑，博客上不会变松。
 - **代码**：`packages/editor-kit/blocks/block-keys.ts`（`unlistAtStart`、`todoInputRule`）、`packages/editor-kit/blocks/touches.ts`（`taskCheckSpring`）、`src/retainnote/editor/block-key-plugins.ts`（`tightListItems`）
 - **测试**：`tests/e2e/typing.spec.ts`、`tests/e2e/editor-touches.spec.ts`
 
@@ -221,7 +221,7 @@
 - **测试**：`tests/e2e/callouts.spec.ts`、`tests/e2e/blocks.spec.ts`、`tests/e2e/block-menu.spec.ts`、`packages/markdown/test/callouts.test.ts`
 
 ### 折叠块
-- **怎么用**：斜杠菜单「折叠块」，标题在原处打，点左边的实心三角收起或展开下面的内容；文件里是 `<details>`，标题里有 HTML 或没有标题的也原样写回。
+- **怎么用**：斜杠菜单「折叠块」，标题在原处打，点左边的实心三角或在标题里按 ⌘↩ 收起、展开下面的内容，⌥⌘T 全部展开或收起；标题里 ↩ 进到里面写，收着时在下面加一个新的；标题开头 ⌫ 变回正文；文件里是 `<details>`，标题里有 HTML 或没有标题的也原样写回。
 - **代码**：`packages/editor-kit/blocks/toggle-block.ts`（`wrapInToggle`）
 - **测试**：`tests/e2e/blocks.spec.ts`、`tests/e2e/block-later.spec.ts`
 

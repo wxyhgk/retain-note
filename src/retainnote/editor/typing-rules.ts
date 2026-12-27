@@ -1,9 +1,10 @@
 import { schemaCtx } from '@milkdown/kit/core';
 import { InputRule, inputRules, textblockTypeInputRule, wrappingInputRule } from '@milkdown/prose/inputrules';
-import { Plugin, PluginKey, type Transaction } from '@milkdown/prose/state';
+import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from '@milkdown/prose/state';
 import { $prose } from '@milkdown/utils';
 
 import { todoInputRule } from '@blog/editor-kit/blocks/block-keys.ts';
+import { turnIn } from './turn-keys.ts';
 import { undoBoundary } from '@blog/editor-kit/undo-boundary.ts';
 
 /**
@@ -20,6 +21,35 @@ export const fullWidthRules = $prose((ctx) => {
 	if (code) rules.push(textblockTypeInputRule(/^···([\w+#-]*)\s$/u, code, (match) => ({ language: match[1] ?? '' })));
 	return inputRules({ rules });
 });
+
+/**
+ * A shortcut typed at the start of a line that is something already (a heading, a list's item): the line is that now, as
+ * Notion's, and not `- ` left in its words. `# ` in a heading says its level, not how much deeper. Null in a plain line:
+ * the rules after this one.
+ */
+function turnedByRule(state: EditorState, start: number, end: number, kind: string): Transaction | null {
+	const $start = state.doc.resolve(start);
+	const line = $start.parent;
+	const item = $start.depth > 1 && $start.node(-1).type.name === 'list_item' && $start.index(-1) === 0 ? $start.node(-1) : null;
+	if ($start.parentOffset !== 0 || (line.type.name !== 'heading' && !item)) return null;
+	const now = line.type.name === 'heading' ? `h${line.attrs.level}` : item!.attrs.checked != null ? 'task' : $start.node(-2).type.name === 'ordered_list' ? 'ordered' : 'bullet';
+	const tr = state.tr.delete(start, end);
+	tr.setSelection(TextSelection.create(tr.doc, start));
+	if (now === kind) return line.type.name === 'heading' ? tr : null;
+	return turnIn(tr, kind);
+}
+
+const turnRules = $prose(() =>
+	inputRules({
+		rules: [
+			new InputRule(/^(#{1,3})\s$/u, (state, match, start, end) => turnedByRule(state, start, end, `h${match[1]!.length}`)),
+			new InputRule(/^[-+*]\s$/u, (state, _match, start, end) => turnedByRule(state, start, end, 'bullet')),
+			new InputRule(/^1\.\s$/u, (state, _match, start, end) => turnedByRule(state, start, end, 'ordered')),
+			new InputRule(/^\[ ?\]\s$/u, (state, _match, start, end) => (state.doc.resolve(start).parent.type.name === 'heading' ? turnedByRule(state, start, end, 'task') : null)),
+			new InputRule(/^>\s$/u, (state, _match, start, end) => turnedByRule(state, start, end, 'quote')),
+		],
+	}),
+);
 
 const apartKey = new PluginKey<boolean>('typing-rule-apart');
 
@@ -49,4 +79,4 @@ export const ruleStepApart = $prose(
 		}),
 );
 
-export const typingRulePlugins = [fullWidthRules, ruleStepApart];
+export const typingRulePlugins = [turnRules, fullWidthRules, ruleStepApart];
