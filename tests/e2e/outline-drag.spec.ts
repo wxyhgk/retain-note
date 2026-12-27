@@ -26,6 +26,9 @@ async function entry(page: Page, text: string) {
 
 /** `from` dragged by the pointer onto `to`, `at` of the way down it (its upper edge: above it; its middle: into it). */
 async function drag(page: Page, from: string, to: string, at: number) {
+	// The outline is drawn a moment after the article changes (an undo): measured before, `to` is where another heading comes.
+	const order = (await headings(page)).map((heading) => heading.replace(/^#+ /u, ''));
+	await expect(page.locator('#editor-outline a.outline-item')).toHaveText(order);
 	const source = (await (await entry(page, from)).boundingBox())!;
 	const target = (await (await entry(page, to)).boundingBox())!;
 	await page.mouse.move(source.x + 60, source.y + source.height / 2);

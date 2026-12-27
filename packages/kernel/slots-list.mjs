@@ -35,16 +35,29 @@ export function slotList() {
 		},
 		{
 			name: 'ai.composer.buttons',
-			where: t('AI 面板输入框上面那一排（附上文件、插入分子）'),
+			where: t('AI 面板输入框左下角那一排（＋）'),
 			props: '{ conversation: string | null, running: boolean }',
 			builtins: [
-				{ id: 'ai.composer.attach', what: t('附上文件') },
-				{ id: 'ai.composer.insert', what: t('插入分子等') },
+				{ id: 'ai.composer.add', what: t('＋：添加文件、页面和引用') },
+			],
+		},
+		{
+			name: 'ai.composer.add',
+			where: t('AI 面板输入框 ＋ 的菜单'),
+			props: '{ conversation: string | null, running: boolean }',
+			menu: true,
+			builtins: [
+				{ id: 'ai.composer.attach', what: t('附上文件或图片') },
+				{ id: 'ai.composer.mention', what: t('提及页面或对话') },
+				{ id: 'ai.composer.excerpt', what: t('引用内容') },
+				{ id: 'ai.composer.references', what: t('固定参考页') },
+				{ id: 'ai.composer.insert', what: t('插入分子') },
+				{ id: 'ai.composer.stash', what: t('暂存草稿') },
 			],
 		},
 		{
 			name: 'ai.turn.header',
-			where: t('AI 面板里每一轮的头（「执行过程 N 步 · 用时」）'),
+			where: t('AI 面板里每一轮的头（「运行了 2 条命令 · 用时」）'),
 			props: '{ conversation: string | null, turn: string, steps: number, failed: number, completed: boolean, elapsed: string | null }',
 			builtins: [{ id: 'ai.turn.capsule', what: t('执行过程的胶囊') }],
 		},
@@ -54,6 +67,7 @@ export function slotList() {
 			props: '{ conversation: string | null }',
 			menu: true,
 			builtins: [
+				{ id: 'ai.menu.history', what: t('对话记录（整页时）') },
 				{ id: 'ai.menu.group-chat', what: t('新建群聊') },
 				{ id: 'ai.menu.organize', what: t('整理成笔记') },
 				{ id: 'ai.menu.digest', what: t('整理要点') },

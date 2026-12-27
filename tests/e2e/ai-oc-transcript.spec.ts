@@ -55,9 +55,10 @@ test('a step is a line of its icon, its title and what it is about; pointed at, 
 	await tell(page, '抓取');
 	await expect(pane(page).locator('.ai-message').last()).toHaveText('拿到了：这一帖讲的是帖子正文。');
 	const reply = pane(page).locator('.activity-reply');
-	// The turn's line: its stack of layers, 执行过程 and what it came to; no pill round it.
+	// The turn's line: quiet words, no icon, a chevron after them; no pill round it.
 	const line = reply.locator('.activity-capsule');
-	await expect(line.locator('.activity-marker .rail-glyph')).toHaveClass(/lucide-layers/u);
+	await expect(line.locator('.activity-marker')).toHaveCount(0);
+	await expect(line.locator('.activity-capsule-chevron')).toBeVisible();
 	await expect(line).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 	await line.locator('.activity-capsule-label').click();
 	const rows = reply.locator('.activity-timeline > .activity-item');

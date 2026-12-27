@@ -141,7 +141,7 @@
 - **测试**：`tests/e2e/layout.spec.ts`
 
 ### 全部页面（表格和看板）
-- **怎么用**：⊞ 菜单或固定在左栏的「全部页面」：所有页面排成一张表，点列头排序；也能换成按状态或类型分组的看板，按状态、类型、标签和文字筛选。点一行打开那页。
+- **怎么用**：「更多」菜单或固定在左栏的「全部页面」：所有页面排成一张表，点列头排序；也能换成按状态或类型分组的看板，按状态、类型、标签和文字筛选。点一行打开那页。
 - **代码**：`src/retainnote/pages/article-table.ts`
 - **测试**：`tests/e2e/database.spec.ts`
 
@@ -178,7 +178,8 @@
 ## 左栏
 
 ### 左栏的样子：页面和 AI 问答
-- 左上方的搜索框也能提问（⌘K 或 Ctrl+K）。房子和气泡按钮切换左栏的页面树和会话列表，也可用方向键或两指左右滑。打开某条会话或点「新建对话」才切换主区。左下角的工作区名称打开完整菜单，可切换主区、打开助手、今日跟进、定时任务、导入和回收站。未读数显示在名称旁。
+- 收起、展开左栏的按钮固定在窗口左上角（Mac 上挨着红绿灯，后面是后退、前进），右侧面板的固定在右上角；栏开着还是收着，按钮都不动。测试：`tests/e2e/window-corners.spec.ts`。
+- 左栏列表上方的房子和气泡按钮切换左栏的页面树和会话列表，也可用方向键或两指左右滑。打开某条会话或点「新建对话」才切换主区。下面是「新建页面」「搜索或提问」（⌘K 或 Ctrl+K）、固定的功能和「更多」，和列表同一种行。左下角的工作区名称打开完整菜单，可切换主区、打开助手、今日跟进、定时任务、导入和回收站。未读数显示在名称旁。
 - 点列表旁的「＋」，输入名称建空白分组或选择「会议记录」。打开需要的页面后点「添加当前页面」保存快捷方式。分组保存在当前浏览器，移出页面不会删除笔记。移空后可以删除分组。
 - 宽屏笔记上方是标签，最多 24 个。照 Notion：点页面在当前标签里打开，已经在别的标签里的就切过去。要另开标签：右键页面或正文里的页面链接 →「在新标签页打开」，⌘（Ctrl）点正文里的页面链接，鼠标中键点页面树里的一页，或点「＋」查找页面。固定的标签不会被换掉，从它点开的页面另开一个标签。标签平时宽 200px，多了一起变窄，最窄 36px 只剩图标；固定的标签一直只显示图标。切到 AI 问答再回来、刷新窗口或重新打开应用，标签都还在（记在本机）。整页数据库铺满书写区，嵌入的数据库仍跟随正文宽度。
 - 标签的快捷键：⌘T 新标签，⌘W 关闭（只剩一个时关窗口），⇧⌘T 重新打开，⌃Tab 和 ⌃⇧Tab（或 ⇧⌘] ⇧⌘[）换到后一个、前一个，⌘1 到 ⌘8 是第几个，⌘9 是最后一个。别的系统用 Ctrl。用浏览器打开时，其中一些键归浏览器。
@@ -199,8 +200,8 @@
 - **代码**：`src/retainnote/pages/favorites.ts`、`src/retainnote/shell/Sidebar.tsx`（`Favorites`）
 - **测试**：`tests/e2e/favorites.spec.ts`、`tests/e2e/sidebar-layout.spec.ts`
 
-### 自定义侧栏和 ⊞ 菜单
-- **怎么用**：「全部页面」「资料库」「小程序」「待看」和插件的命令都可以从左下角 ⊞ 菜单找到。「自定义侧栏」里打开开关就把它固定成左栏的一行，↑↓ 排顺序，「恢复默认」全部收回。固定的行右键可以「从侧栏移除」。跟人走：存在服务器上，各台设备一样，一台改了别的马上跟着变。
+### 自定义侧栏和「更多」菜单
+- **怎么用**：「全部页面」「资料库」「小程序」「待看」和插件的命令都可以从左栏上方的「更多」找到，菜单最后一项是「自定义侧栏」，里面打开开关就把它固定成左栏的一行，↑↓ 排顺序，「恢复默认」全部收回。固定的行右键可以「从侧栏移除」。跟人走：存在服务器上，各台设备一样，一台改了别的马上跟着变。
 - **代码**：`src/retainnote/shell/sidebar-layout.ts`、`src/retainnote/shell/dialogs/SidebarCustomDialog.tsx`、`src/retainnote/shell/Sidebar.tsx`（`MoreMenu`、`PinnedRows`）
 - **测试**：`tests/e2e/sidebar-layout.spec.ts`、`tests/e2e/author-prefs.spec.ts`
 
@@ -215,7 +216,7 @@
 - **测试**：`tests/e2e/assistant.spec.ts`、`tests/e2e/reach.spec.ts`、`tests/e2e/sidebar-layout.spec.ts`、`src/retainnote/server/notify/assistant.test.mjs`
 
 ### 待看
-- **怎么用**：AI 新建或改过、你还没看的页面会列在「待看」里（只在有的时候出现，在 ⊞ 菜单或 ⌘K 里），写着谁改的、改了哪些文件；点一页打开，或「看过了」放掉。
+- **怎么用**：AI 新建或改过、你还没看的页面会列在「待看」里（只在有的时候出现，在「更多」菜单或 ⌘K 里），写着谁改的、改了哪些文件；点一页打开，或「看过了」放掉。
 - **代码**：`src/retainnote/shell/ToReview.tsx`、`src/retainnote/common/to-review.ts`
 - **测试**：`tests/e2e/to-review.spec.ts`
 
@@ -224,7 +225,7 @@
 可直接点「命令」，也能在搜索框输入 `>`。再点一次回到文字搜索，保留关键词。点「按意思」或按 Tab 切换语义搜索。搜索期间先列本地标题，部分来源失败时已有结果仍能打开，点「重试」后焦点回到输入框。见 `tests/e2e/ui-system.spec.ts`。
 
 ### ⌘K 搜页面
-- **怎么用**：⌘K（或 ⌘P，或点左栏搜索框）打开搜索：什么都没打时，先按打开的日子列这台电脑上最近打开过的页面（今天、昨天、过去 7 天、过去 30 天、更早，最多 20 个，不含正开着的和已经删掉的；没记下时间的旧记录归在「最近打开」），再列「页面」；打字后先列标题对上的页面（拼音全拼、首字母、打一半都行），再列正文里有这些字的页面（带上那一行），AI 对话也在里面；回车打开，⌘↵ 在旁边打开，⌘ 点击（或中键）在新标签页打开。标题后面写上级页面，行尾是打开或编辑的日子，选中的那行换成 ↵。编辑器里选中文字时 ⌘K 是加链接。
+- **怎么用**：⌘K（或 ⌘P，或点左栏的「搜索或提问」）打开搜索：什么都没打时，先按打开的日子列这台电脑上最近打开过的页面（今天、昨天、过去 7 天、过去 30 天、更早，最多 20 个，不含正开着的和已经删掉的；没记下时间的旧记录归在「最近打开」），再列「页面」；打字后先列标题对上的页面（拼音全拼、首字母、打一半都行），再列正文里有这些字的页面（带上那一行），AI 对话也在里面；回车打开，⌘↵ 在旁边打开，⌘ 点击（或中键）在新标签页打开。标题后面写上级页面，行尾是打开或编辑的日子，选中的那行换成 ↵。编辑器里选中文字时 ⌘K 是加链接。
 - 输入框下面可以「只搜标题」（不搜正文和文件）、按编辑时间排序、只看今天 / 过去 7 天 / 过去 30 天编辑过的页面，「清除」全部放开；每次打开都从不筛开始。找命令和按意思搜时没有这一行。
 - **代码**：`src/retainnote/shell/dialogs/QuickFindDialog.tsx`、`src/retainnote/shell/dialogs/FindFilters.tsx`（筛选和排序）、`src/retainnote/shell/dialogs/Finder.tsx`（`group`：分组的小标题）、`src/retainnote/common/days.ts`、`src/retainnote/state/recent-pages.ts`（`recentAmong`、`recentTimes`；页面换了文件夹名时 `renameRecent` 跟着改）、`src/retainnote/common/fuzzy-find.ts`、`src/retainnote/wiring/keys.ts`
 - **测试**：`tests/e2e/find-filters.spec.ts`、`tests/e2e/navigation.spec.ts`、`tests/e2e/ramet-nav.spec.ts`、`tests/fuzzy-find.test.ts`、`tests/recent-pages.test.ts`、`tests/days.test.ts`
@@ -348,7 +349,7 @@
 - **测试**：`tests/e2e/file-editor.spec.ts`、`tests/e2e/file-preview.spec.ts`；`src/retainnote/server/files/file-history.test.mjs`
 
 ### 资料库
-- **怎么用**：选电脑上的一个文件夹（比如 iCloud 云盘、Dropbox 里的）当资料库，在 RetainNote 里浏览、预览、上传、新建文件夹、移动、删到资料库自己的回收站再放回；右键「插入到《当前页》」把文件复制进这一页，也能直接拖进正文；「问 AI」在资料库里开终端问它。左栏 ⊞ 菜单打开整页，右栏也有它的标签。
+- **怎么用**：选电脑上的一个文件夹（比如 iCloud 云盘、Dropbox 里的）当资料库，在 RetainNote 里浏览、预览、上传、新建文件夹、移动、删到资料库自己的回收站再放回；右键「插入到《当前页》」把文件复制进这一页，也能直接拖进正文；「问 AI」在资料库里开终端问它。左栏 「更多」菜单打开整页，右栏也有它的标签。
 - **代码**：`src/retainnote/files/drive/DriveBrowser.tsx`、`src/retainnote/files/drive/drive-state.ts`、`src/retainnote/wiring/drive.ts`、`src/retainnote/server/drive/drive.mjs`
 - **测试**：`tests/e2e/drive.spec.ts`；`src/retainnote/server/drive/drive.test.mjs`
 
@@ -505,7 +506,7 @@
 - **测试**：`tests/e2e/disk.spec.ts`
 
 ### 建立索引的进度
-- **怎么用**：「按意思搜」在后台给笔记、资料库和 AI 对话建索引超过一会儿时，左栏搜索框下面出一条进度「建立索引 12/80」，建完就消失。对话只会在 Agent 明确指定搜索范围时出现在结果里。
+- **怎么用**：「按意思搜」在后台给笔记、资料库和 AI 对话建索引超过一会儿时，左栏「更多」下面出一条进度「建立索引 12/80」，建完就消失。对话只会在 Agent 明确指定搜索范围时出现在结果里。
 - **代码**：`src/retainnote/wiring/indexing-progress.ts`（`showIndexingProgress`）、`src/retainnote/shell/Sidebar.tsx`
 - **测试**：无
 
@@ -543,7 +544,7 @@
   测试：`packages/agents/test/conversation-pages.test.mjs`。页面共用的 `GET /api/retainnote/events` 在连接时及对话新增、改名、删除或重排时发 `conversation-list`，前端收到后可重新读取对话列表。主机保存和运行会话，配对设备需要连到这台主机。
 - **两台设备同时开着**：对话的内容、一轮进行中的样子、等你批准的卡片在哪台上点都行（另一台上的卡片随之消失）；一台上新建、改名、删掉对话，另一台的列表跟着变（页面收到 `conversation-list` 就重读列表）；正开着的对话在别处删掉了，这台上说「这个对话在别处删掉了」并换到最近的对话（整页时）或新对话。笔记：一台保存后另一台马上合进来；这边正在写也照样合，不进「查看/审阅」，只轻轻提示「我的 iPad 上改了这一页，已合进来」（这台 Mac 上的另一个窗口写的说「另一个窗口里」）；两台改了同一处时让你选，选项写「用我的 iPad 上的」而不是「用磁盘上的」。打开「实时协同（试验）」后，同一页在两台上边打边同步、看得到对方的光标和名字，不用再选（见 [editor.md](editor.md)「实时协同（试验）」）。服务器记着每一页最后一版是哪个页面、哪台设备存的（`server/articles/last-writers.mjs`，只记在内存里；设备名由其他设备访问的入口带上 `x-retainnote-device`），AI、终端、Finder 改的照旧说「磁盘上的改动」。跟人走、存在服务器上的（`src/retainnote/server/author-prefs.mjs`：常用模型、自定义侧栏在设置文件的 `authorPrefs` 里，没发的字在 `chats/drafts.json`；页面共用的事件流发 `prefs`、`chat-draft`，`src/retainnote/common/shared-prefs.ts`、`chat-drafts.ts` 跟着改，本机浏览器里也留一份，第一次打开时浏览器里有、服务器上没有的送上去）：常用模型、自定义侧栏、输入框里没发的字（规则见 [ai-panel.md](ai-panel.md)「每个对话自己的草稿」）。各台自己存的（本机浏览器里）：面板布局和宽度、页面的常用（顶栏的 ☆）。测试：`tests/e2e/multi-device.spec.ts`、`tests/e2e/author-prefs.spec.ts`。
 - **笔记断线重连**：同一主机上的页面事件流用 `Last-Event-ID` 补发断线期间的文件变化，页面树和打开的笔记自动跟上。主机重启或游标过期时，重新读取列表和正在看的笔记，编辑器按现有合并规则保留未保存的字。主机在内存里留最近 128 批文件变化。
-- **其他设备在看什么、接力**：左栏底部（「自定义侧栏」上面）列出别的开着 RetainNote 的页面：别的设备写它配对时的名字（「我的 iPad」），在 iPad 上看这台 Mac 的写 Mac 的名字，这台电脑上的另一个窗口写「另一个窗口」；后面是它在看什么（「在看《某篇》」「在聊「某个对话」」），图标旁一个小圆点，绿的是正在用的那台。点一行，这里就打开它在看的那篇或那个对话。最多列 3 个，多的写「还有 N 个」；没有别的就不显示。每个页面换了看的东西 2 秒内说一声、平时每 25 秒说一声、关掉时说一声（`navigator.sendBeacon`），服务器 70 秒没听到就当它走了；只记在内存里（`server/devices-here.mjs`，事件流 `devices`）。代码：`src/retainnote/wiring/devices-here.ts`、`src/retainnote/shell/DevicesHere.tsx`。测试：`tests/e2e/devices-here.spec.ts`、`src/retainnote/server/devices-here.test.mjs`。
+- **其他设备在看什么、接力**：左栏底部（工作区名称上面）列出别的开着 RetainNote 的页面：别的设备写它配对时的名字（「我的 iPad」），在 iPad 上看这台 Mac 的写 Mac 的名字，这台电脑上的另一个窗口写「另一个窗口」；后面是它在看什么（「在看《某篇》」「在聊「某个对话」」），图标旁一个小圆点，绿的是正在用的那台。点一行，这里就打开它在看的那篇或那个对话。最多列 3 个，多的写「还有 N 个」；没有别的就不显示。每个页面换了看的东西 2 秒内说一声、平时每 25 秒说一声、关掉时说一声（`navigator.sendBeacon`），服务器 70 秒没听到就当它走了；只记在内存里（`server/devices-here.mjs`，事件流 `devices`）。代码：`src/retainnote/wiring/devices-here.ts`、`src/retainnote/shell/DevicesHere.tsx`。测试：`tests/e2e/devices-here.spec.ts`、`src/retainnote/server/devices-here.test.mjs`。
 - **代码**：`src/retainnote/shell/dialogs/RemoteSettings.tsx`、`src/retainnote/server/remote/remote-access.mjs`、`src/retainnote/server/remote/pairing-page.mjs`
 - **测试**：`tests/e2e/remote-access.spec.ts`；`src/retainnote/server/remote/remote-access.test.mjs`
 

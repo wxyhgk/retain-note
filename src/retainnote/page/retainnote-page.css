@@ -61,13 +61,12 @@ body.retainnote-body { height: 100vh; overflow: hidden; font-size: var(--retainn
 }
 /* In the Mac app (render.tsx's early script): the traffic lights sit over the bar's left end (main.rs's
    traffic_light_position) and the bar drags the window; its controls do not. */
-html:is(.is-tauri, .is-electron-mac) .sidebar-collapsed .retainnote-bar { padding-left: 82px; }
-html:is(.is-tauri, .is-electron-mac) .retainnote-shell:not(.sidebar-peek) .workspace-heading { padding-top: 32px; }
 @media (max-width: 720px) {
 	html:is(.is-tauri, .is-electron-mac) .retainnote-bar { padding-left: 82px; }
+	html:is(.is-tauri, .is-electron-mac) .workbench-column { padding-top: var(--retainnote-sp-28); }
 }
 /* Electron on macOS: the bar drags the window natively (the shell's hidden title bar), its controls do not. */
-html.is-electron-mac .retainnote-bar { -webkit-app-region: drag; }
+html.is-electron-mac :is(.retainnote-bar, .article-sidebar .workbench-chrome) { -webkit-app-region: drag; }
 html.is-electron-mac .retainnote-bar :is(button, a, input, select, textarea, label, [role="button"], [contenteditable]) { -webkit-app-region: no-drag; }
 /* The drag area is made of the elements' boxes alone, whatever is painted over them: a press on what floats over the bar
    would drag the window and never reach it. Each surface that can be there says so (tests/e2e/window-drag.spec.ts);

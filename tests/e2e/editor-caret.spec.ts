@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, blockSheet, caretAfter, closeSheet, editor, openRetainNote, paste, resetFixture, savedMarkdown, sheetTab } from './retainnote.ts';
+import { composerAdd, appendToFixture, blockSheet, caretAfter, closeSheet, editor, openRetainNote, paste, resetFixture, savedMarkdown, sheetTab } from './retainnote.ts';
 
 // Where the caret goes as one goes on writing: the arrow keys past a chemistry block (selected, not opened), and the
 // caret after a table or code just pasted (not left in its last cell), in the article and the AI's input alike.
@@ -85,9 +85,7 @@ test.describe('arrow keys past a chemistry block', () => {
 		await page.keyboard.type('这个分子：');
 		// The chemistry plugin's blocks, once it has started (input-experience.spec.ts).
 		await page.locator('#crepe-editor .ProseMirror').click();
-		const insert = pane.getByRole('button', { name: '插入' });
-		await expect(insert).toBeVisible();
-		await insert.click();
+		await composerAdd(pane, '插入分子');
 		await page.locator('.ai-menu [role="menuitem"]', { hasText: 'SMILES' }).first().click();
 		await sheetTab(page, '源码').click();
 		await blockSheet(page).locator('.science-sheet-source').fill('CCO');
