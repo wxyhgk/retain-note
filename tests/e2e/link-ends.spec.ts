@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, openRetainNote, resetFixture, savedMarkdown, writeFixtureFile } from './retainnote.ts';
+import { appendToFixture, editor, LINE_END, openRetainNote, resetFixture, savedMarkdown, writeFixtureFile } from './retainnote.ts';
 
 // What is typed right after a link (a file's, a page's, the web's) is not more of the link: typed, or put by an input
 // method (Chinese), as Notion and Google Docs have it.
@@ -13,8 +13,8 @@ async function caretAtEnd(page: Page, words: string): Promise<void> {
 	const lines = await editor(page).locator('p').allTextContents();
 	const below = lines.findIndex((text) => text.includes(words)) - lines.findIndex((text) => text.includes('结尾段落'));
 	for (let step = 0; step < below; step += 1) await page.keyboard.press('ArrowDown');
-	// The line's end: ⌘→ (End moves nothing in WebKit on a Mac).
-	await page.keyboard.press('ControlOrMeta+ArrowRight');
+	// The line's end (on a Mac ⌘→: End moves nothing in WebKit there).
+	await page.keyboard.press(LINE_END);
 }
 
 test('typed right after a link at the end of a line: outside it', async ({ page }) => {

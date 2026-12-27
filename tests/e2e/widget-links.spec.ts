@@ -89,5 +89,12 @@ test('in an answer: a widget’s links and form never take its frame anywhere', 
 	await pane.locator('.ai-input .ProseMirror').press('Enter');
 	const frame = pane.locator('figure.note-widget iframe.note-widget-frame').first();
 	await expect(frame).toBeVisible();
+	// As an answer ends, the conversation takes its row out and in again for up to a second or two (its widget begun anew each
+	// time, what was typed in it gone): till the frame is the same one for a second.
+	await expect(async () => {
+		const now = await frame.elementHandle({ timeout: 1000 });
+		await page.waitForTimeout(1000);
+		expect(await now!.evaluate((element) => element.isConnected)).toBe(true);
+	}).toPass({ timeout: 20_000 });
 	await staysOnItsPage(page, frame, page.frameLocator('#side-ai figure.note-widget iframe.note-widget-frame >> nth=0'));
 });

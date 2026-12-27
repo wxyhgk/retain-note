@@ -121,10 +121,12 @@ test('done with the RetainNote behind another app’s window: in RetainNote.app,
 	// In front, only away to the files: the dot and the message, no notification.
 	await page.locator('#side-tab-files').click();
 	await expect(page.locator('#side-tab-ai')).toHaveAttribute('data-attention', 'done', { timeout: 20_000 });
+	const told = Date.now();
 	expect(await notices()).toEqual([]);
 	await page.locator('#side-tab-ai').click();
 	await expect(pane(page).locator('.ai-send')).toHaveAttribute('aria-label', '发送');
-	// Behind another app's window.
+	// Behind another app's window. A conversation is said to be done once in ten seconds (wiring/ai-chat.ts `tell`): past them.
+	await page.waitForTimeout(Math.max(0, told + 10_000 - Date.now()));
 	await input(page).fill('长回答，再来一遍');
 	await input(page).press('Enter');
 	await page.evaluate(() => {

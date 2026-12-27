@@ -17,10 +17,6 @@ block-click.spec.ts › a drag that starts beside a short line selects text; fro
 block-drop-more.spec.ts › selecting blocks from the margin scrolls while the pointer is held at the bottom edge
 hot-plugins.spec.ts › a plugin added, edited and removed takes effect at once
 hot-plugins.spec.ts › a plugin that fails says why, and starts once it is fixed
-page-sharing.spec.ts › public IP invite uses its external port, QR and same-origin WSS while the test stays on loopback
-page-sharing.spec.ts › owner and guest edit, discuss a selection, change permissions, revoke access and reopen the local note
-page-sharing.spec.ts › offline changes converge with a second writer, undo stays local, history restores and read-only users can select and discuss
-page-sharing.spec.ts › sharing keeps the native note editor mounted, guests use Milkdown with safe content and formatting
 
 # Playwright 1.59's own Chromium (1217) leaves the tests' made-up device out of a WebSocket's headers; with 1243 it passes.
 collab.spec.ts › another device comes in by 其他设备访问: its caret named by its name here

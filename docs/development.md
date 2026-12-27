@@ -143,6 +143,7 @@ RetainNote 的界面、提示和服务器返回给界面的话，都已经交给
 E2E_ISOLATED=1 npx playwright test -c tests/e2e/playwright.config.ts
 ```
 
+- 在 GitHub 上（`.github/workflows/test.yml`）：16 台 Linux 跑打包版，`source` 一台跑要读页面源码的，`mac` 一台跑 Mac 特有的；哪个文件归哪台由 `tools/ci/plan.mjs` 按 `tests/e2e/timings.json` 里的用时分。某台明显比别的慢时，下载一轮的 `results-browser-*`，运行 `node tools/ci/plan.mjs timings <文件夹>` 更新用时。测试里按行首、行尾等键用 `retainnote.ts` 的 `LINE_START`、`LINE_END`，不要只写 Mac 的按法。
 - 只跑一个文件：在后面加文件名，比如 `tests/e2e/page-tree.spec.ts`；只跑名字里有某些字的测试：加 `-g "关键字"`。
 - 默认同时开几个测试服务器（核数的六成，最多 6 个：端口 4400、4420、4440……），各用各的文件夹，测试文件分给它们跑。这台 10 核的机器开 6 个，全部跑一遍大约 4 分半钟。`E2E_WORKERS=n` 自己定几个。改代码时只跑相关的文件，提交前再全部跑一遍。
 - 浏览器是 Playwright 自带的无头 Chromium，不是系统里的 Chrome：Google Chrome 启动时会带起自动更新和崩溃上报程序，它们在浏览器关掉后还占着它的输出好几分钟，测试进程要等它们，三个并行时一轮多等了十几分钟。缓存里没有这个 Playwright 要的那一版时，用缓存里最接近的一版（`~/Library/Caches/ms-playwright`），不会去下载。`E2E_CHROME_CHANNEL=chrome` 换回系统的 Chrome。

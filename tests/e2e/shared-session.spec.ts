@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { editFixture, editor, removeArticle, resetFixture, savedMarkdown, slug, writeArticle } from './retainnote.ts';
+import { editFixture, editor, removeArticle, resetFixtureFolder, savedMarkdown, slug, writeArticle } from './retainnote.ts';
 
 const other = 'shared-session-other';
 const pageText = '---\ntitle: 春日散步\npubDate: 2026-12-25\ndraft: true\ndescription: 共享样例\ntags: [生活]\n---\n从河边出发。\n\n## 路线\n\n- [ ] 准备相机\n';
@@ -28,14 +28,14 @@ async function enter(page: Page) {
 	await expect(page.locator('dialog.rn-dialog')).toBeHidden();
 	await expect(page.locator('#open-search')).toBeVisible();
 }
-test.beforeEach(() => {
-	resetFixture();
+test.beforeEach(async () => {
+	await resetFixtureFolder();
 	writeArticle(slug, pageText);
 	writeArticle(other, '---\ntitle: 带回的照片\npubDate: 2026-12-26\ndraft: true\ndescription: 另一个页面\n---\n第二页。\n');
 });
-test.afterEach(() => {
+test.afterEach(async () => {
 	removeArticle(other);
-	resetFixture();
+	await resetFixtureFolder();
 });
 
 test('switching a tab while typing checkpoints the current shared page before opening another one', async ({ page }, info) => {

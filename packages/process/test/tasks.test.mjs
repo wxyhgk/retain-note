@@ -14,7 +14,7 @@ const over = (tasks, id) => new Promise((resolve) => {
 
 test('a task runs a program, its output in its log and to who follows it; what it returns is its result', async (t) => {
 	const folder = await mkdtemp(join(tmpdir(), 'retainnote-tasks-'));
-	t.after(() => rm(folder, { recursive: true, force: true }));
+	t.after(() => rm(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
 	const tasks = new Tasks();
 	const events = [];
 	tasks.subscribe((event) => events.push(event));
@@ -37,7 +37,7 @@ test('a task runs a program, its output in its log and to who follows it; what i
 
 test('task history survives restart and an unfinished task is marked interrupted without rerunning', async (t) => {
 	const folder = await mkdtemp(join(tmpdir(), 'retainnote-tasks-history-'));
-	t.after(() => rm(folder, { recursive: true, force: true }));
+	t.after(() => rm(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
 	const stateFile = join(folder, 'tasks.json');
 	let runs = 0;
 	const first = new Tasks({ stateFile });
@@ -78,7 +78,7 @@ test('task history survives restart and an unfinished task is marked interrupted
 
 test('missing or corrupt task history does not prevent task service startup', async (t) => {
 	const folder = await mkdtemp(join(tmpdir(), 'retainnote-tasks-invalid-'));
-	t.after(() => rm(folder, { recursive: true, force: true }));
+	t.after(() => rm(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
 	const stateFile = join(folder, 'tasks.json');
 	const missing = new Tasks({ stateFile });
 	await missing.ready;

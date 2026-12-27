@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { editor, openRetainNote, paste, resetFixture, savedMarkdown, saveStatus } from './retainnote.ts';
+import { editor, LINE_START, openRetainNote, paste, resetFixture, savedMarkdown, saveStatus, TURN_KEYS } from './retainnote.ts';
 
 // Writing as in Notion: Markdown typed at the start of a line turns the line into its block, marks typed
 // around text apply them, and Enter, ⌫ and Tab on empty or listed lines do what one means.
@@ -80,7 +80,7 @@ test('⌫ at the start of a list item makes it a line again, not part of the ite
 	await page.keyboard.type('不是列表');
 	await page.keyboard.press('Enter');
 	await page.keyboard.type('- 二项');
-	await page.keyboard.press('ControlOrMeta+ArrowLeft');
+	await page.keyboard.press(LINE_START);
 	await page.keyboard.press('Backspace');
 	expect(await written(page)).toBe('- 一项\n\n不是列表\n\n二项');
 });
@@ -91,7 +91,7 @@ test('⌫ at the start of a nested item takes it one level out', async ({ page }
 	await page.keyboard.press('Enter');
 	await page.keyboard.press('Tab');
 	await page.keyboard.type('里');
-	await page.keyboard.press('ControlOrMeta+ArrowLeft');
+	await page.keyboard.press(LINE_START);
 	await page.keyboard.press('Backspace');
 	expect(await written(page)).toBe('- 外\n- 里');
 });
@@ -126,12 +126,12 @@ test('⇧Enter in a list item breaks the line inside it', async ({ page }) => {
 });
 
 for (const [keys, markdown] of [
-	['ControlOrMeta+Alt+2', '## 改'],
-	['ControlOrMeta+Alt+3', '### 改'],
-	['ControlOrMeta+Alt+5', '* 改'],
-	['ControlOrMeta+Alt+6', '1. 改'],
-	['ControlOrMeta+Alt+7', '<details>\n<summary></summary>\n\n改\n\n</details>'],
-	['ControlOrMeta+Alt+8', '```\n改\n```'],
+	[`${TURN_KEYS}2`, '## 改'],
+	[`${TURN_KEYS}3`, '### 改'],
+	[`${TURN_KEYS}5`, '* 改'],
+	[`${TURN_KEYS}6`, '1. 改'],
+	[`${TURN_KEYS}7`, '<details>\n<summary></summary>\n\n改\n\n</details>'],
+	[`${TURN_KEYS}8`, '```\n改\n```'],
 	['ControlOrMeta+Shift+b', '> 改'],
 ] as const) {
 	test(`${keys} turns the line`, async ({ page }) => {

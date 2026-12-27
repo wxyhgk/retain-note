@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { connect } from 'node:net';
 import { renderSVG } from 'uqr';
-import { resetFixture, savedMarkdown, slug, writeArticle, writeFixtureFile } from './retainnote';
+import { resetFixtureFolder, savedMarkdown, slug, writeArticle, writeFixtureFile } from './retainnote';
 
 const button = (page: Page, name: string) => page.locator('.rn-live').getByRole('button', { name, exact: true });
 const field = (page: Page) => page.locator('#crepe-editor .milkdown > .ProseMirror, .rn-source .milkdown > .ProseMirror');
@@ -35,8 +35,11 @@ async function join(browser: Browser, url: string, name: string, errors: string[
 	return page;
 }
 
+// Not left shared for the tests after.
+test.afterEach(resetFixtureFolder);
+
 test('public IP invite uses its external port, QR and same-origin WSS while the test stays on loopback', async ({ page, browser }, info) => {
-	resetFixture();
+	await resetFixtureFolder();
 	writeArticle(slug, '---\ntitle: 公网协作\ndescription: 测试页面\n---\n一路向北\n');
 	await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
 	const errors: string[] = [];
@@ -112,7 +115,7 @@ test('owner and guest edit, discuss a selection, change permissions, revoke acce
 	page.setDefaultTimeout(8000);
 	const errors: string[] = [];
 	listen(page, errors);
-	resetFixture();
+	await resetFixtureFolder();
 	writeArticle(slug, '---\ntitle: 城市散步计划\ndescription: 规划沿途景点\npubDate: 2026-12-25\ntags: [内部标签]\n---\n一路向北，到公园走走。\n\n## 路线\n\n- [ ] 查看天气\n');
 	await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
 	await page.goto('/retainnote?article=' + slug);
@@ -182,7 +185,7 @@ test('offline changes converge with a second writer, undo stays local, history r
 	page.setDefaultTimeout(10000);
 	const errors: string[] = [];
 	listen(page, errors);
-	resetFixture();
+	await resetFixtureFolder();
 	writeArticle(slug, '---\ntitle: 再出发\ndescription: 同行笔记\n---\n一路向北\n');
 	await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
 	await page.goto('/retainnote?article=' + slug);
@@ -273,7 +276,7 @@ test('offline changes converge with a second writer, undo stays local, history r
 });
 
 test('sharing keeps the native note editor mounted, guests use Milkdown with safe content and formatting', async ({ page, browser }, info) => {
-	resetFixture();
+	await resetFixtureFolder();
 	writeFixtureFile('img/trip.png', readFileSync(new URL('./fixtures/plot.png', import.meta.url)));
 	const source = '一路向北\n\n## 路线\n\n- [ ] 查看天气\n\n**早上** 看日出\n\n![测试图片](./img/trip.png)\n\n\x60\x60\x60app\n<iframe src="https://invalid.example/"></iframe>\n\x60\x60\x60\n';
 	writeArticle(slug, '---\ntitle: 旅行记录\npubDate: 2026-12-25\ndescription: 共同编写\n---\n' + source);
@@ -369,7 +372,7 @@ test('sharing keeps the native note editor mounted, guests use Milkdown with saf
 });
 
 test('shared quotations, equations and static widgets use native blocks, and viewers cannot edit them', async ({page, browser}, info) => {
-	resetFixture();
+	await resetFixtureFolder();
 	const source = '一路向北\n\n## 随手记\n\n- [ ] 出发\n\n> 走到山顶。\n\n公式 \\(x^2\\)\n\n~~~widget title="今日行程"\n<div>车站 → 公园</div>\n~~~\n';
 	writeArticle(slug, '---\ntitle: 沿途\npubDate: 2026-12-25\ndraft: true\ndescription: 不共享这段私有简介\n---\n' + source);
 	const errors: string[] = [];

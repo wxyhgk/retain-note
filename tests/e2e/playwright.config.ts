@@ -78,11 +78,22 @@ process.env.RETAINNOTE_BLOG_DIR = process.env[`RETAINNOTE_BLOG_DIR_${slot}`];
 process.env.RETAINNOTE_DRIVE_DIR = process.env[`RETAINNOTE_DRIVE_DIR_${slot}`];
 if (process.env.E2E_ISOLATED === '1') process.env.E2E_ROOT_PARENT = process.env[`E2E_ROOT_PARENT_${slot}`];
 
+/**
+ * On GitHub's machines a failure is tried once more, but not one that is known (tests/known-failures.txt): it would only
+ * be waited for twice. Playwright looks for `grep` in a test's file, groups and name with spaces between.
+ */
+function knownFailures(): RegExp | null {
+	const names = readFileSync(new URL('../known-failures.txt', import.meta.url), 'utf8').split('\n').map((line) => line.trim()).filter((line) => /^[\w-]+\.spec\.ts › /u.test(line));
+	return names.length ? new RegExp(names.map((name) => name.split(' › ').map((part) => part.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')).join(' ')).join('|'), 'u') : null;
+}
+const known = process.env.CI ? knownFailures() : null;
+
 export default defineConfig({
 	testDir: '.',
 	testMatch: '*.spec.ts',
 	// A test file runs in one worker, its tests in turn; the files are shared out.
 	workers,
+	...(process.env.CI ? { projects: known ? [{ name: '', grepInvert: known, retries: 1 }, { name: 'known failures', grep: known, retries: 0 }] : [{ name: '', retries: 1 }] } : {}),
 	// GitHub's machines (.github/workflows/test.yml) take about twice as long.
 	timeout: process.env.CI ? 120_000 : 60_000,
 	expect: { timeout: process.env.CI ? 30_000 : 15_000 },
