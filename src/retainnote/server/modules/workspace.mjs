@@ -21,7 +21,7 @@ export const workspaceModule = {
 	routes: [
 		{ register: upkeepRoutes, requires: ['blogRoot', 'notesRoot', 'projectRoot', 'testing', 'manager', 'drive'] },
 		{ register: webRoutes, requires: ['articles'] },
-		{ register: notionRoutes, requires: ['projectRoot', 'blogRoot', 'articles', 'history', 'manager', 'site'] },
+		{ register: notionRoutes, requires: ['projectRoot', 'blogRoot', 'articles', 'manager', 'databases'] },
 	],
 };
 

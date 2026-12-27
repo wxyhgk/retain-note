@@ -1,3 +1,5 @@
+import { ArticleConflictError } from './article-conflict.mjs';
+export { ArticleConflictError };
 import { cp, lstat, mkdir, readdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join, resolve, sep } from 'node:path';
 import { setFrontmatterField, updateRetainNoteFrontmatter } from '@blog/document/frontmatter.ts';
@@ -878,14 +880,6 @@ export class ArticleNotFoundError extends Error {
 		super(message);
 		this.name = 'ArticleNotFoundError';
 		this.statusCode = 404;
-	}
-}
-
-export class ArticleConflictError extends Error {
-	constructor(message) {
-		super(message);
-		this.name = 'ArticleConflictError';
-		this.statusCode = 409;
 	}
 }
 

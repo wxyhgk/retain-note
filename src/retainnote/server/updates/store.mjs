@@ -131,6 +131,18 @@ export function createUpdateStore({ dir, publicKey }) {
 		return envelope;
 	}
 
+	function activate(db, id, version) {
+		read(db, id, version);
+		const before = current(db, id)?.version ?? 0;
+		if (before === version) return version;
+		if (version !== highest(db, id)) stale();
+		db.prepare('UPDATE modules SET active = 0 WHERE id = ? AND active = 1').run(id);
+		const { changes } = db.prepare('UPDATE modules SET active = 1, parent = ? WHERE id = ? AND version = ? AND parent IS NULL')
+			.run(before, id, version);
+		if (!changes) stale();
+		return version;
+	}
+
 	return {
 		async install(update) {
 			const envelope = checked(update, key);
@@ -174,16 +186,9 @@ export function createUpdateStore({ dir, publicKey }) {
 			db.prepare('SELECT id, version FROM modules WHERE active = 1').all().map(({ id, version }) => [moduleId(id), revision(version)]),
 		)),
 		previous: (id) => transaction(false, (db) => current(db, id)?.parent ?? 0),
-		activate: (id, version) => transaction(true, (db) => {
-			read(db, id, version);
-			const before = current(db, id)?.version ?? 0;
-			if (before === version) return version;
-			if (version !== highest(db, id)) stale();
-			db.prepare('UPDATE modules SET active = 0 WHERE id = ? AND active = 1').run(id);
-			const { changes } = db.prepare('UPDATE modules SET active = 1, parent = ? WHERE id = ? AND version = ? AND parent IS NULL')
-				.run(before, id, version);
-			if (!changes) stale();
-			return version;
+		activate: (id, version) => transaction(true, db => activate(db, id, version)),
+		activateBatch: releases => transaction(true, db => {
+			for (const [id, version] of releases) activate(db, id, version);
 		}),
 		rollback: (id) => transaction(true, (db) => {
 			const before = current(db, id);

@@ -1,4 +1,4 @@
-import { ArticleConflictError } from './article-repository.mjs';
+import { ArticleConflictError } from './article-conflict.mjs';
 import { moveMoleculeViews } from '../../../articles/article-views.mjs';
 import { managedSegments } from '../files/file-manager.mjs';
 import { rewriteMovedReferences } from '@blog/markdown/articles/article-references.mjs';

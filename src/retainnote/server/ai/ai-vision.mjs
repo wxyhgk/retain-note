@@ -1,4 +1,3 @@
-import Anthropic from '@anthropic-ai/sdk';
 import { t } from '@blog/i18n/index.mjs';
 
 /** What the services read: the kinds of picture they take. */
@@ -31,7 +30,7 @@ export function answerText(text) {
  * Asks the model set in 「设置 › AI › 识别图片」 about a picture.
  * @param {import('./ai-settings.mjs').AiConfig} config
  * @param {{ image: Buffer, mediaType: string, prompt: string }} question
- * @param {{ fetch?: typeof fetch, anthropic?: (options: object) => Anthropic }} [seams] for tests
+ * @param {{ fetch?: typeof fetch, anthropic?: (options: object) => import('@anthropic-ai/sdk').default }} [seams] for tests
  * @returns {Promise<string>}
  */
 export async function askAboutImage(config, { image, mediaType, prompt }, seams = {}) {
@@ -41,7 +40,11 @@ export async function askAboutImage(config, { image, mediaType, prompt }, seams 
 	return answerText(text);
 }
 
-async function askClaude(config, data, mediaType, prompt, make = (options) => new Anthropic(options)) {
+async function askClaude(config, data, mediaType, prompt, make) {
+	// A backend package is a single file. Keep the optional SDK behind the
+	// provider call even when the image route is bundled with the installer.
+	const { default: Anthropic } = await import('@anthropic-ai/sdk');
+	make ??= options => new Anthropic(options);
 	// No key here: the SDK finds ANTHROPIC_API_KEY, or the profile of `ant auth login`.
 	// A key of the whole organization says which workspace it is used in.
 	const workspace = config.workspaceId || process.env.ANTHROPIC_WORKSPACE_ID;
@@ -73,13 +76,13 @@ async function askClaude(config, data, mediaType, prompt, make = (options) => ne
 			],
 		});
 	} catch (error) {
-		throw claudeError(error);
+		throw claudeError(error, Anthropic);
 	}
 	if (response.stop_reason === 'refusal') throw new AiError(t('大模型拒绝了这个请求'));
 	return response.content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('');
 }
 
-function claudeError(error) {
+function claudeError(error, Anthropic) {
 	if (error instanceof Anthropic.AuthenticationError) return new AiError(t('Anthropic 的 key 不对或没有给（在「设置 › AI › 识别图片」里填，或者设 ANTHROPIC_API_KEY）'), 401);
 	if (error instanceof Anthropic.PermissionDeniedError) return new AiError(t('这个 key 没有用这个模型的权限'), 403);
 	if (error instanceof Anthropic.NotFoundError) return new AiError(t('没有这个模型，看看「设置 › AI › 识别图片」里的模型名'), 404);

@@ -1,4 +1,3 @@
-import { Databases } from '../articles/databases.mjs';
 import { retainnoteSettingsFile } from '../locale-settings.mjs';
 import { NotionConnector } from '../notion/notion-connector.mjs';
 import { autoSlug, freeSlug } from '@blog/document/page-names.ts';
@@ -9,15 +8,15 @@ import { t } from '@blog/i18n/index.mjs';
  * 连接 Notion (notion/notion-connector.mjs): its key kept, whom it lets in, the pages and databases shared with it
  * found, one brought in as pages here, a page here sent there.
  * @param {import('../api.mjs').RetainNoteApi} api
- * @param {Pick<import('./index.mjs').RetainNote, 'projectRoot' | 'blogRoot' | 'articles' | 'history' | 'manager' | 'site'>} retainnote
+ * @param {Pick<import('./index.mjs').RetainNote, 'projectRoot' | 'blogRoot' | 'articles' | 'manager' | 'databases'>} retainnote
  */
-export function notionRoutes(api, { projectRoot, blogRoot, articles, history, manager, site }) {
+export function notionRoutes(api, { projectRoot, blogRoot, articles, manager, databases }) {
 	const notion = new NotionConnector({
 		settingsFile: retainnoteSettingsFile(projectRoot),
 		blogRoot,
 		articles,
 		manager,
-		databases: new Databases({ articles, history, site }),
+		databases,
 		slugs: (taken) => freeSlug(autoSlug(), taken),
 	});
 	// The key: set on this machine only, never by a device let in by 其他设备访问.

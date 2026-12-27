@@ -21,7 +21,7 @@ npm run hot -- restore ai-toolbar --key <private.pem>
 ```
 
 - `publish` 只编译指定入口，签名后暂存。一次指定多个模块时每个模块独立验证和切换，发布者需要保证过渡期间的兼容性。
-- 在已跟踪文件无改动的分支上，`publish --since <上次发布提交> --key <private.pem>` 从该提交与 HEAD 的差异选择入口。文档和测试不触发更新。改到共享依赖、宿主接口等未登记的文件时会停下，先核对兼容性，必要时打整包。不会执行 Git 合并或推送。
+- 在已跟踪文件无改动的分支上，`publish --since <上次发布提交> --key <private.pem>` 从该提交与 HEAD 的差异选择入口。文档和测试不触发更新。后端还会根据构建输入找到私有实现所属的模块。改到共享依赖、宿主接口等未登记的文件时会停下，先核对兼容性，必要时打整包。不会执行 Git 合并或推送。
 - `status` 的 `active` 是已启用的发布号，`pending` 为等待启用的版本，`previous` 为前一版，`highest` 包括已拒绝的版本。0 表示没有相应的发布记录。界面需要开着正常模式的本机页面才能确认，未打开的视图在首次显示时仍有错误边界。某个窗口正在编辑时可能晚于其他窗口切换。
 - `rollback` 把该机上一版内容作为新的更高版本重新签发，`restore` 签发恢复安装包内置实现的指令。二者均不修改笔记版本。检查状态时会看到新的发布号。
 - 给多台机器分发时使用 `--out` 和递增的 `--version` 导出静态 JSON 文件。把文件放在构建时指定的 HTTPS 地址，详见[分发与故障恢复](SECURITY.md)。服务器不接收可执行文件上传。
@@ -39,6 +39,32 @@ npm run hot -- restore ai-toolbar --key <private.pem>
 | `server-runtime` | 后台任务、索引状态、事件循环等运行状态接口 |
 | `server-plugin` | 自定义服务能力包，发布时加 `--entry <插件入口.mjs>`。入口导出 `capabilityPackages` 数组，可用独立 Cordis 上下文管理资源，见[示例和测试](../../src/retainnote/server/updates/backend.test.mjs) |
 | `agent-host` | 独立 AI 进程。待空闲后交接，检查新进程身份和版本，启动失败时恢复前一版。切换期间连接可能短暂重连 |
+
+## 22 个独立后端包
+
+[清单](../../src/retainnote/updates/backend-catalog.mjs)中的每个业务模块有一个 `backend-<名称>` 发布号。桌面构建将它们分别放在 `server-parts/backend-*.mjs`。每份更新包含自己的安装函数、路由和私有实现，运行时与内置包共用宿主提供的依赖。安装和路由的服务声明必须与已装版本一致。
+
+| 生效时机 | 模块名称，发布时加 `backend-` |
+|---|---|
+| 仅更新无状态路由时可以在线切换 | `events`、`repositories`、`drive`、`terminal`、`tasks`、`files`、`databases`、`plugins`、`mods` |
+| 在下次后端启动时安装 | `workspace`、`settings`、`articles`、`capabilities`、`ai`、`monitor`、`search`、`browser`、`updates`、`apps`、`remote`、`collaboration`、`sharing` |
+
+```sh
+# 查看目标。pack 只写出待检查的未签名包，输出目录必须尚不存在。
+npm run hot -- list
+npm run hot -- pack backend-articles backend-files --out <新目录>
+
+# publish 从源码重新构建并签名。本机更新沿用安装时的公钥。
+npm run hot -- publish backend-repositories --key <private.pem>
+npm run hot -- status backend-repositories --key <public.pem>
+npm run hot -- rollback backend-repositories --key <private.pem>
+npm run hot -- restore backend-repositories --key <private.pem>
+```
+
+- 在第一行所列模块里，安装函数或私有实现改变也会等到下次启动。运行中的实例不会重复注册监听器、迁移数据库或接管同一端口。接口在线切换前核对方法、路径、参数、请求类型和流式标记。已开始的请求沿用旧路由，其他模块的实例与路由不重新创建。
+- 看到 `pending` 时，包仍在等待。需重启的更新可以等到正常退出并重开桌面版。没有专门的后台重启动作。启动时先验证签名和模块身份，再按依赖顺序装配，安装与路由登记成功后一次提交本批发布号。以目标版本成为 `active` 且 `pending` 为 0 确认生效。版本号已用但未启用时检查日志中的失败原因。
+- 导入、声明、安装或路由登记失败时，加载器会尝试恢复失败模块的上一版。切换后的后台任务、已写入的数据及迁移副作用不在自动回退范围内。必要时用 `restore` 发布恢复指令。同样的生效条件适用于回退和恢复。
+- `backend-ai` 管理主服务一侧的接入与进程启动，独立 AI 子进程仍用 `agent-host` 发布。`backend-updates` 负责业务侧的更新服务。验签、存储、调度、公共依赖和加载器随宿主发布。旧宿主首次引入本机制时要更新桌面包。
 
 ## 维护边界
 

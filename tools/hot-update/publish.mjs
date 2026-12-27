@@ -1,16 +1,18 @@
 #!/usr/bin/env node
 import { createPrivateKey, createPublicKey } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { defaultUpdateDir, updateDirectory } from '../../src/retainnote/server/updates/config.mjs';
 import { createUpdateStore, signUpdate } from '../../src/retainnote/server/updates/store.mjs';
+import { isBackend } from '../../src/retainnote/updates/backend-catalog.mjs';
 import { builtIn } from '../../src/retainnote/updates/catalog.mjs';
 import { buildModule, entries, repository } from './build.mjs';
 
 const help = `npm run hot -- list
+npm run hot -- pack <backend-id...> --out <new-directory>
 npm run hot -- status --key public.pem [--dir path]
 npm run hot -- publish <id...> --key private.pem [--dir path] [--entry file] [--version n] [--out feed.json]
 npm run hot -- publish --since <commit> --key private.pem [--dir path]
@@ -19,23 +21,26 @@ npm run hot -- restore <id...> --key private.pem [--dir path]`;
 
 // A shared dependency may affect many registered views as well as non-swappable
 // code. Never silently ship only part of an incompatible change.
-export function modulesForChanges(files) {
+export function modulesForChanges(files, owners = new Map()) {
 	const byPath = new Map(Object.entries(entries).filter(([, file]) => file).map(([id, file]) => [file, id]));
 	const targets = new Set();
 	for (const path of files) {
 		if (!path || /^(?:docs|tests)\//.test(path) || /\.test\.[cm]?[jt]sx?$/.test(path)) continue;
-		const id = byPath.get(path);
+		const id = byPath.get(path) ?? owners.get(path);
 		if (!id) throw new Error('Review host or dependency change before publishing: ' + path);
 		targets.add(id);
 	}
 	return [...targets];
 }
 
-function changedSince(ref) {
+async function changedSince(ref) {
 	const git = (...args) => execFileSync('git', args, { cwd: repository, encoding: 'utf8', windowsHide: true });
 	const commit = git('rev-parse', '--verify', '--end-of-options', ref + '^{commit}').trim();
 	if (git('status', '--porcelain', '--untracked-files=no')) throw new Error('--since requires a clean tracked tree');
-	return modulesForChanges(git('diff', '--name-only', '-z', '--no-renames', commit, 'HEAD', '--').split('\0'));
+	const files = git('diff', '--name-only', '-z', '--no-renames', commit, 'HEAD', '--').split('\0');
+	if (!files.some(file => file.startsWith('src/retainnote/server/'))) return modulesForChanges(files);
+	const { desktopPackages } = await import('./backend.mjs');
+	return modulesForChanges(files, (await desktopPackages(repository)).owners);
 }
 
 // A rollback is a fresh signed release of the previous code. Versions are never
@@ -48,10 +53,21 @@ export async function publish(args) {
 	} });
 	if (values.help || !action) return console.log(help);
 	if (action === 'list') return console.table(entries);
+	if (action === 'pack') {
+		if (!values.out || !ids.length || !ids.every(isBackend) || new Set(ids).size !== ids.length ||
+			Object.keys(values).some(key => key !== 'out')) throw new Error(help);
+		const packages = await Promise.all(ids.map(id => buildModule(id)));
+		// Unsigned build output is for inspection and reproducibility, never loaded by the host.
+		await mkdir(values.out);
+		for (const [index, id] of ids.entries()) {
+			await writeFile(resolve(values.out, id + '.json'), packages[index], { flag: 'wx' });
+		}
+		return console.log('Built', ids.length, 'unsigned backend packages.');
+	}
 	if (!['publish', 'status', 'rollback', 'restore'].includes(action) || !values.key) throw new Error(help);
 	if (values.since !== undefined) {
 		if (action !== 'publish' || ids.length || values.entry) throw new Error(help);
-		ids.push(...changedSince(values.since));
+		ids.push(...await changedSince(values.since));
 		if (!ids.length) return console.log('No module changes.');
 	}
 	if (values.entry && (ids.length !== 1 || action !== 'publish')) throw new Error('--entry requires exactly one publish target');
