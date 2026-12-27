@@ -55,6 +55,7 @@ export const ActivityHeader = forwardRef<HTMLDivElement, { summary: ActivitySumm
 					) : (
 						<span className={cn('activity-capsule-label', !completed && 'activity-shimmer')}>{label}</span>
 					)}
+					{hasSummary && completed ? <span className="activity-capsule-summary-dot">{SEPARATOR}</span> : null}
 					{hasSummary ? (
 						<span className="activity-capsule-summary">
 							{pieces.join(SEPARATOR)}

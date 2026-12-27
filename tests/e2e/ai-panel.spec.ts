@@ -965,7 +965,7 @@ test('a long turn: all its steps on its timeline, searches one after another one
 	await openAi(page);
 	await tell(page, '查很多');
 	await expect(pane(page).locator('.ai-message').last()).toHaveText('查完了。');
-	await expect(pane(page).locator('.activity-capsule-label')).toContainText('22');
+	await expect(pane(page).locator('.activity-capsule-label')).toHaveText('运行了 7 条命令，查看了 7 个文件，搜索了 8 次');
 	// Done, folded to its capsule; opened from it.
 	await pane(page).locator('.activity-capsule-label').click();
 	const body = pane(page).locator('.activity-timeline');

@@ -43,7 +43,8 @@ const isTool = (step: ActivityStep): step is ToolStep => Boolean(step.tool);
 /** A turn's timeline where it is now in the conversation (the list draws it anew when it folds): by its capsule. */
 const turnFound = (scroller: HTMLElement, id: string) => () => scroller.querySelector<HTMLElement>(`.activity-capsule[data-turn="${CSS.escape(id)}"]`)?.closest<HTMLElement>('.activity-reply') ?? null;
 
-/** A turn of this many rows or more ends on its foot; a shorter one is folded from its line, in sight above it. */
+/** A turn of this many rows or more ends on its foot; a shorter one is folded from its line, in sight above it (unless something
+    was said in between: its line is above that). */
 const FOOT_ROWS = 8;
 
 /** `then` after `count` frames drawn. */
@@ -190,7 +191,7 @@ export const ReplyView = memo(function ReplyView({ reply, pictures, onToggle }: 
 						))}
 						{/* The turning ring at the end of the stretch being written (under a capsule or not); a foldable turn done,
 						    the foot that folds it, at the end of its last stretch (one, unless something was said in between). */}
-						{working || (reply.tail && capsuleOf?.foldable && turnRows.length >= FOOT_ROWS) ? <TimelineFoot working={working} what={what} onFold={foldBack} /> : null}
+						{working || (reply.tail && capsuleOf?.foldable && (!head || turnRows.length >= FOOT_ROWS)) ? <TimelineFoot working={working} what={what} onFold={foldBack} /> : null}
 					</ol>
 				) : null}
 			</div>

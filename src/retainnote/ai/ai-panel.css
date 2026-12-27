@@ -1483,6 +1483,7 @@ html[data-theme='dark'] .agent-logo-dark + .agent-logo-light { display: none; }
 .activity-capsule-label { flex: none; max-width: 100%; overflow: hidden; padding: 0; border: 0; border-radius: var(--retainnote-radius-xs); background-color: transparent; color: var(--oc-tools-title); font: inherit; text-overflow: ellipsis; white-space: nowrap; cursor: inherit; }
 .activity-capsule-label.activity-shimmer { color: transparent; }
 .activity-capsule-label:focus-visible { outline: var(--retainnote-sp-2) solid rgb(var(--black)); outline-offset: 1px; }
+.activity-capsule-summary-dot { flex: none; color: var(--oc-tools-description); }
 .activity-capsule-summary { min-width: 0; overflow: hidden; color: var(--oc-tools-description); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
 .activity-capsule-failed { padding: 0; border: 0; background: none; color: var(--danger); font: inherit; cursor: pointer; text-underline-offset: var(--retainnote-sp-2); }
 button.activity-capsule-failed:hover { text-decoration: underline; }
