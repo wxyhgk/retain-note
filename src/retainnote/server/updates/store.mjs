@@ -106,7 +106,7 @@ export function createUpdateStore({ dir, publicKey }) {
 
 	// Transactions serialize competing launchers as well as multiple requests.
 	// No open DB handle between operations, and no await inside a transaction.
-	async function transaction(write, run) {
+	async function transaction(write, run, committed) {
 		const { DatabaseSync } = await import('node:sqlite');
 		mkdirSync(folder, { recursive: true, mode: 0o700 });
 		const db = new DatabaseSync(join(folder, 'modules.sqlite'));
@@ -116,6 +116,7 @@ export function createUpdateStore({ dir, publicKey }) {
 			db.exec(write ? 'BEGIN IMMEDIATE' : 'BEGIN');
 			const result = run(db);
 			db.exec('COMMIT');
+			committed?.();
 			return result;
 		} finally {
 			db.close(); // Also rolls back an uncommitted transaction on error.
@@ -187,6 +188,24 @@ export function createUpdateStore({ dir, publicKey }) {
 		)),
 		previous: (id) => transaction(false, (db) => current(db, id)?.parent ?? 0),
 		activate: (id, version) => transaction(true, db => activate(db, id, version)),
+		// Build a candidate against the most recent state while the version is
+		// reserved. No await between snapshot, durable activation and dispatch.
+		async activateBackend(id, version, prepare) {
+			let plan, committed = false;
+			try {
+				await transaction(true, db => {
+					activate(db, id, version);
+					plan = prepare();
+				}, () => {
+					committed = true;
+					plan.commit();
+				});
+			} catch (error) {
+				plan?.abort?.();
+				if (committed) await this.rollback(id);
+				throw error;
+			}
+		},
 		activateBatch: releases => transaction(true, db => {
 			for (const [id, version] of releases) activate(db, id, version);
 		}),

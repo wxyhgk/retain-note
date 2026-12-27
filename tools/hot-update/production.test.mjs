@@ -146,6 +146,27 @@ test('signed production update preserves editor and draft, rejects broken render
 	await edit('routes/search.mjs', 'results: await articles.search', 'updated: true, results: await articles.search');
 	await edit('collab/upgrade.live.mjs', "path !== COLLAB_PATH", "path !== COLLAB_PATH + '-next'");
 	await edit('sharing/upgrade.live.mjs', "'/api/retainnote/page-share'", "'/api/retainnote/page-share-next'");
+	// Change the state format and the actual installer. The existing HTTPS
+	// listener must dispatch to the new class without binding another port.
+	await edit('modules/settings.mjs', 'version: 1,', `version: 2,
+		migrate: state => ({ ...state, online: state.pages }),
+		downgrade: state => ({ ...state, pages: state.online }),`);
+	await edit('devices-here.mjs', 'new Map(state.pages)', 'new Map(state.online)');
+	await edit('devices-here.mjs', 'pages: [...this.#pages]', 'online: [...this.#pages]');
+	await edit('devices-here.mjs', 'client, device, view, active, seen }));', 'client, device, view, active, seen, migrated: true }));');
+	await edit('remote/remote-access.mjs', 'const path = (request.url', "response.setHeader('x-test-remote', 'migrated'); const path = (request.url");
+	await edit('drive/drive.mjs', 'fixed: Boolean(this.fixedRoot)', 'fixed: Boolean(this.fixedRoot), transferred: true');
+	await edit('repos/repositories.mjs', 'async list() {', "async list() { return [{ id: 'handoff-test' }];");
+	await edit('articles/databases.mjs', 'async migrate() {', "async migrate() { throw new Error('repeated database conversion');");
+	await edit('system/terminal-host.mjs', 'export class TerminalHost {', 'export class TerminalHost { /* next install */');
+	const api = url + 'api/retainnote/';
+	const report = client => page.request.put(api + 'devices-here', { data: { client, view: { title: client } } });
+	const devices = async () => (await (await page.request.get(api + 'devices-here')).json()).pages;
+	assert.ok((await report('handoff-before')).ok());
+	const { port: remotePort, fingerprint } = await (await page.request.put(api + 'remote', { data: { enabled: true } })).json();
+	assert.ok(remotePort && fingerprint);
+	const { code } = await (await page.request.post(api + 'remote/pairing', { data: {} })).json();
+	assert.ok(code);
 	const releases = await Promise.all(backendIds.map(async target => signUpdate({
 		id: target, version: target === id ? 5 : 2, api: 1, code: await buildModule(target, { root }),
 	}, privateKey)));
@@ -166,6 +187,15 @@ test('signed production update preserves editor and draft, rejects broken render
 		ws.close();
 	}
 	for (const path of ['collab-next', 'page-share-next']) (await connect(path)).close();
+	assert.equal((await devices()).find(item => item.client === 'handoff-before').migrated, true);
+	assert.ok((await report('handoff-after')).ok());
+	assert.equal((await (await page.request.get(api + 'drive')).json()).transferred, true);
+	assert.equal((await readRepos()).repositories[0]?.id, 'handoff-test');
+	assert.ok(!log.join('').includes('repeated database conversion'));
+	const pair = () => page.request.post('https://127.0.0.1:' + remotePort + '/pair', { data: { code }, ignoreHTTPSErrors: true });
+	const paired = await pair();
+	assert.equal(paired.headers()['x-test-remote'], 'migrated');
+	assert.equal(paired.status(), 200);
 	const search = () => page.request.get(url + 'api/retainnote/search?q=fixture');
 	const changed = await search();
 	assert.equal(changed.headers()['x-test-monitor'], 'live');
@@ -173,6 +203,21 @@ test('signed production update preserves editor and draft, rejects broken render
 	assert.equal((await changed.json()).updated, true);
 	await stage('restore', ...backendIds);
 	await Promise.all(releases.map(release => active(release.id, release.version + 1)));
+	assert.equal((await (await page.request.get(api + 'drive')).json()).transferred, undefined);
+	assert.notEqual((await readRepos()).repositories[0]?.id, 'handoff-test');
+	const after = await devices();
+	for (const client of ['handoff-before', 'handoff-after']) {
+		const device = after.find(item => item.client === client);
+		assert.equal(device.view.title, client);
+		assert.equal(device.migrated, undefined);
+	}
+	const remote = await (await page.request.get(api + 'remote')).json();
+	assert.equal(remote.port, remotePort);
+	assert.equal(remote.fingerprint, fingerprint);
+	const replay = await pair();
+	assert.equal(replay.status(), 403);
+	assert.equal(replay.headers()['x-test-remote'], undefined);
+	assert.ok((await page.request.put(api + 'remote', { data: { enabled: false } })).ok());
 	const restored = await search();
 	assert.equal(restored.headers()['x-test-monitor'], undefined);
 	assert.equal(restored.headers()['x-test-app'], undefined);

@@ -95,7 +95,7 @@ test('a staged terminal works without Rust, pauses pending output and accepts in
 	if (windows) await ready;
 	const log = 'x'.repeat(92);
 	input(windows ? '@for /L %i in (1,1,2400) do @echo %i' + log + '\r'
-		: 'i=0; while [ $i -lt 2400 ]; do echo "$i' + log + '"; i=$((i+1)); done\r');
+		: 'i=0; while [ $i -lt 2400 ]; do echo "${i}' + log + '"; i=$((i+1)); done\r');
 	await full;
 	await new Promise(resolve => setTimeout(resolve, 200));
 	const held = bytes;

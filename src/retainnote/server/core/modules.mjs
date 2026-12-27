@@ -1,4 +1,5 @@
 import { RetainNoteApi } from '../api.mjs';
+import { createHandoff } from './handoff.mjs';
 import { planModules, selectServices } from './dependencies.mjs';
 
 export async function loadModules(modules, context) {
@@ -7,7 +8,7 @@ export async function loadModules(modules, context) {
 	// A request captures both the router and the middleware implementations.
 	// Installers and their resources have the lifetime of the server.
 	let current = { live: new Map(modules.map(mod => [mod.name, mod.live])) };
-	const replacements = new Map();
+	const replacements = new Map(), handoffs = new Map();
 	const tables = new Map();
 	const starts = [], stops = [], privateRoutes = new Map(), observers = [], handlers = [];
 	const { order } = planModules(modules, context);
@@ -58,27 +59,33 @@ export async function loadModules(modules, context) {
 		return table;
 	}
 
-	function prepareReplacement(mod) {
+	function prepareReplacement(mod, migrate = false) {
 		if (closed) throw new Error('Backend closed');
 		const next = bind(mod);
 		if (next.signature() !== tables.get(mod.name).signature()) throw new Error('Incompatible backend routes: ' + mod.name);
-		return () => {
-			if (closed) throw new Error('Backend closed');
-			// Another module may have committed while awaiting the store. Merge
-			// against the latest snapshot, never the one used for preparation.
-			const api = RetainNoteApi.combine([...tables].map(([name, table]) => name === mod.name ? next : table));
-			const live = new Map(current.live).set(mod.name, mod.live);
-			// One synchronous, all-or-nothing registration (browser capabilities).
-			replacements.get(mod.name)?.(mod.live);
-			tables.set(mod.name, next);
-			current = { api, live };
+		// Called synchronously after the signed candidate wins the version
+		// check. Neither requests nor competing activations can interleave.
+		const api = RetainNoteApi.combine([...tables].map(([name, table]) => name === mod.name ? next : table));
+		const live = new Map(current.live).set(mod.name, mod.live);
+		const transfer = migrate ? handoffs.get(mod.name).prepare(mod) : null;
+		return {
+			abort: transfer?.abort,
+			commit() {
+				replacements.get(mod.name)?.(mod.live);
+				tables.set(mod.name, next);
+				current = { api, live };
+				transfer?.commit();
+			},
 		};
 	}
 
 	try {
 		for (const mod of order) {
 			installing = mod.name;
-			const provided = await mod.install?.(selectServices(services, mod.requires), lifecycle(mod.name)) ?? {};
+			const inputs = selectServices(services, mod.requires);
+			const life = lifecycle(mod.name);
+			if (mod.handoff) handoffs.set(mod.name, createHandoff(mod, inputs, life, report));
+			const provided = handoffs.get(mod.name)?.services ?? await mod.install?.(inputs, life) ?? {};
 			for (const key of mod.provides) {
 				if (!Object.hasOwn(provided, key)) throw new Error(`Missing export: ${mod.name}.${key}`);
 				services[key] = provided[key];

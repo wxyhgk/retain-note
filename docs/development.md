@@ -182,7 +182,14 @@ RetainNote 的前端通过 `/api/retainnote/*` 和后端说话，这些接口只
 
 桌面版按[独立后端包](../tools/hot-update/README.md#22-个独立后端包)构建和升级。新增模块时同步登记[发布清单](../src/retainnote/updates/backend-catalog.mjs)、[入口](../src/retainnote/server/modules/index.mjs)及[私有实现范围](../tools/hot-update/backend.mjs)。
 
-每次装配时，模块的 `install` 运行一次，在线更新处理函数时不会重新执行。文件监听器、连接、任务队列等由安装函数创建并通过 `life.onClose` 释放。把可替换的业务处理函数声明在模块的 `live` 对象中，放入随本模块构建的 `*.live.mjs` 文件。通过 `life.live` 在每次收到新事件时选择处理函数。中间件用 `life.use` 回调的第四个参数，私有路由用 `life.onRoutes` 回调的第二个参数，保证同一请求沿用同一版本。需要原子重新注册时，`life.onReplace` 的回调必须同步且失败不改变原状态。构建器把路由和指定处理文件排除在安装指纹之外，新增文件后应验证发布包包含它、指纹符合预期、旧连接不丢失以及恢复内置版可用。
+单独更新处理函数时不会重新执行 `install`。文件监听器、连接、任务队列等由安装函数创建并通过 `life.onClose` 释放。把可替换的业务处理函数声明在模块的 `live` 对象中，放入随本模块构建的 `*.live.mjs` 文件。通过 `life.live` 在每次收到新事件时选择处理函数。中间件用 `life.use` 回调的第四个参数，私有路由用 `life.onRoutes` 回调的第二个参数，保证同一请求沿用同一版本。需要原子重新注册时，`life.onReplace` 的回调必须同步且失败不改变原状态。构建器把路由和指定处理文件排除在安装指纹之外，新增文件后应验证发布包包含它、指纹符合预期、旧连接不丢失以及恢复内置版可用。
+
+需要[在线交接服务实例](../tools/hot-update/README.md#实例交接)时，参考 `modules/settings.mjs`、`modules/databases.mjs` 和 `core/handoff.test.mjs`。
+
+- 模块在 `handoff.methods` 中逐个列出对外服务方法，在 `fields` 中声明只读属性。宿主保留这些服务的入口，替换内部实例。其余导出必须保持原引用。
+- `handoff.version` 是内存状态版本，独立于发布号。`snapshot(exports)` 返回可用 `structuredClone` 复制的数据。升级用目标版本的 `migrate(state, from, to)`，降级用当前版本的 `downgrade(state, from, to)`。不支持的转换应抛出异常。即使版本相同也要校验状态。不要把凭据写入日志或落盘。
+- 交接安装函数必须同步。通过 `life.state` 读取快照，通过 `life.resource(name, create, close)` 借用宿主持有的连接、订阅和共享队列。创建和释放只在最初装配和最终关闭时各运行一次，资源键必须一致。长期回调通过 `life.services` 调用当前实例，`life.onStart` 只在首次启动时运行。
+- 业务方法返回的 Promise 自动计入忙碌状态。后台工作可在初次装配时交给 `life.track`，也可以在快照阶段抛出带 `UPDATE_BUSY` 的错误以等待重试。`life.onClose` 只释放这一版独占的对象，候选失败、旧版退休或最终关闭时调用。准备阶段不可改写共享资源、执行磁盘迁移或对外发布副作用。
 
 先运行 `npm run backend:deps` 查看各模块的安装依赖和路由依赖。用 `npm run backend:deps -- articles` 查看文章模块所需服务的来源、每组路由的输入和每个服务的使用方。命令只读取声明，不安装模块。示例见[架构与模块边界](system-map/architecture.md#后端依赖)。
 
