@@ -2,9 +2,9 @@ import { expect, test } from '@playwright/test';
 
 import { openRetainNote, removeArticle, resetFixture, slug, writeArticle } from './retainnote.ts';
 
-// The left column as Notion's: 新建页面 at the top, the search box, 助手, two icon tabs (页面, AI 问答), 常用 as
-// rows (dragged into an order), nothing pinned until the author pins it (自定义侧栏), the other functions in the ⊞
-// menu at the foot; the two lists switching straight over, a sideways swipe going from one to the other.
+// The left column as Notion's: two icon tabs (页面, AI 问答) at the top, 新建页面 and the search as rows, 助手, 常用 as
+// rows (dragged into an order), nothing pinned until the author pins it (自定义侧栏), the other functions in the
+// 更多 menu; the two lists switching straight over, a sideways swipe going from one to the other.
 
 const other = 'sidebar-layout-other';
 test.beforeEach(() => {
@@ -17,7 +17,7 @@ const pin = async (page: import('@playwright/test').Page, name: string) => {
 	await page.locator('#sidebar-custom').getByRole('switch', { name: `固定在侧栏：${name}` }).click();
 };
 
-test('nothing is pinned at first: the functions are in the ⊞ menu; one pinned is a row, taken off by its menu, kept across a reload; 恢复默认 takes all off', async ({ page }) => {
+test('nothing is pinned at first: the functions are in the 更多 menu; one pinned is a row, taken off by its menu, kept across a reload; 恢复默认 takes all off', async ({ page }) => {
 	await openRetainNote(page);
 	for (const id of ['#workspace-menu', '#new-article-secondary', '#open-apps-menu']) await expect(page.locator(id)).toBeVisible();
 	for (const id of ['#open-table', '#open-drive', '#open-apps']) await expect(page.locator(id)).toHaveCount(0);
@@ -25,8 +25,6 @@ test('nothing is pinned at first: the functions are in the ⊞ menu; one pinned 
 
 	await page.locator('#open-apps-menu').click();
 	for (const id of ['#open-table', '#open-drive', '#open-apps']) await expect(page.locator(id)).toBeVisible();
-	await page.keyboard.press('Escape');
-
 	await page.locator('#open-sidebar-custom').click();
 	await pin(page, '资料库');
 	await expect(page.locator('#sidebar-pinned #open-drive')).toBeVisible();
@@ -52,6 +50,7 @@ test('nothing is pinned at first: the functions are in the ⊞ menu; one pinned 
 	await page.locator('#quick-find-dialog [cmdk-item]', { hasText: '打开：资料库' }).click();
 	await expect(page.locator('#drive-view')).toBeVisible();
 
+	await page.locator('#open-apps-menu').click();
 	await page.locator('#open-sidebar-custom').click();
 	await pin(page, '全部页面');
 	await expect(page.locator('#sidebar-pinned #open-table')).toBeVisible();
@@ -61,6 +60,7 @@ test('nothing is pinned at first: the functions are in the ⊞ menu; one pinned 
 
 test('the order chosen in 自定义侧栏 is the order of the pinned rows, and is kept', async ({ page }) => {
 	await openRetainNote(page);
+	await page.locator('#open-apps-menu').click();
 	await page.locator('#open-sidebar-custom').click();
 	await pin(page, '全部页面');
 	await pin(page, '资料库');
