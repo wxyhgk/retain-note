@@ -39,7 +39,7 @@ import { ChatStore } from '@blog/agents/chat-store.mjs';
 import { DriveText } from '../server/drive/drive-text.mjs';
 import { EmbeddingSettings } from '../server/semantic/embedding-settings.mjs';
 import { SemanticIndex, semanticIndexFile } from '../server/semantic/semantic-index.mjs';
-import { ArticleFileManager, TRASH_FOLDER } from '../server/files/file-manager.mjs';
+import { ArticleFileManager, TRASH_FOLDER, trashedSlug } from '../server/files/file-manager.mjs';
 import { retainnoteBlogRoot } from '../server/articles/page-version.mjs';
 import { notesRoot } from '../server/notes-root.mjs';
 import { autoSlug, freeSlug, isAutoSlug, readableSlug } from '@blog/document/page-names.ts';
@@ -802,8 +802,8 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 		},
 
 		/** Brings back a page from the trash (`trashed` as listed). */
-		restorePage({ trashed }) {
-			return manager.restoreArticle(trashed);
+		async restorePage({ trashed }) {
+			return articles.exclusive(trashedSlug(trashed), () => manager.restoreArticle(trashed));
 		},
 
 		/** What would stop the blog's build, or show broken on the page, if it were published as it is now. */
