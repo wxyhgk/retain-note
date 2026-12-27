@@ -145,6 +145,38 @@ test('a database shown in another page: moved under it, a row gets no link in it
 	assert.deepEqual((await databases.rows('runs-2026')).map((row) => row.slug), ['loose']);
 });
 
+test('a row moved into another database: its values in the columns of the same names, new choices added, the rest kept; taken back, just as it was', async (t) => {
+	const { blogRoot, articles, databases } = await fixture(t);
+	const text = async (slug) => (await readFile(join(blogRoot, slug, 'index.md'), 'utf8')).replace(/^parent: "(.*)"$/mu, 'parent: $1');
+	await databases.setConfig('runs', { columns: [{ name: '方法', type: 'select', options: ['DFT'] }, { name: '年份', type: 'text' }, { name: '能量', type: 'number' }] });
+	await databases.create({ slug: 'papers', title: '文献', config: { columns: [{ name: '方法', type: 'multi', options: ['综述'] }, { name: '年份', type: 'number' }] } });
+	await databases.addRow('runs', { slug: 'a', title: '甲', props: { 方法: 'DFT', 年份: '2024', 能量: -76.4 } });
+	await databases.addRow('runs', { slug: 'b', title: '乙', props: { 年份: '去年' } });
+	const before = [await text('a'), await text('runs')];
+	const moved = await databases.movePage('a', 'papers');
+	assert.deepEqual(moved.without, ['能量']);
+	assert.deepEqual((await databases.rows('papers')).map((row) => [row.slug, row.props]), [['a', { 方法: ['DFT'], 年份: 2024, 能量: -76.4 }]]);
+	assert.deepEqual((await databases.config('papers')).columns[0].options, ['综述', 'DFT']);
+	assert.deepEqual((await databases.rows('runs')).map((row) => row.slug), ['b']);
+	// What its column cannot have is left as it is written.
+	await databases.movePage('b', 'papers', { before: 'a' });
+	assert.deepEqual((await databases.rows('papers')).map((row) => row.slug), ['b', 'a']);
+	assert.equal((await databases.rows('papers'))[0].props.年份, '去年');
+	await databases.movePage('b', 'runs', { back: true });
+	await databases.movePage('a', 'runs', { back: true });
+	assert.deepEqual([await text('a'), await text('runs')], before);
+	assert.deepEqual((await databases.rows('runs')).map((row) => row.slug), ['a', 'b']);
+	// Out of a page: its page block back on the line it was on.
+	await articles.create({ slug: 'project', title: '项目', body: '前面。\n\n[散页](/blog/loose/)\n\n后面。' });
+	await articles.create({ slug: 'loose', title: '散页', parent: 'project' });
+	const project = await text('project');
+	await databases.movePage('loose', 'papers');
+	assert.doesNotMatch(await text('project'), /loose/u);
+	await databases.movePage('loose', 'project', { back: true });
+	assert.equal(await text('project'), project);
+	assert.doesNotMatch(await text('papers'), /loose/u);
+});
+
 test('blocks from before databases were pages made databases of their own: their rows under them, the block naming them; done once', async (t) => {
 	const { blogRoot, articles, history, databases } = await fixture(t);
 	const block = (settings) => '```database\n' + JSON.stringify(settings) + '\n```';

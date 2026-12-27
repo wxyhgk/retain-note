@@ -1,5 +1,5 @@
 import { setFrontmatterDatabase, setFrontmatterField, setFrontmatterProps, setFrontmatterTitle } from '@blog/document/frontmatter.ts';
-import { coerceValue, COLUMN_TYPES, readConfig, writeConfig } from '@blog/database/config.ts';
+import { carriedValue, coerceValue, COLUMN_TYPES, readConfig, writeConfig } from '@blog/database/config.ts';
 import { articleSummary, parseArticleSource } from '../../../articles/schemas.mjs';
 import { databaseBlocks, definitionText, mapDatabaseBlocks, referenceText, settingsProblem, sourceOf, withDefinitionText } from '@blog/database/blocks.mjs';
 import { autoSlug, freeSlug } from '@blog/document/page-names.ts';
@@ -127,6 +127,53 @@ export class Databases {
 			};
 		}));
 		return rows.sort((left, right) => (left.order ?? Infinity) - (right.order ?? Infinity) || left.title.localeCompare(right.title, 'zh-CN', { numeric: true }));
+	}
+
+	/** Per page, the values it had before it was last moved into a database, for taking the move back. */
+	#carried = new Map();
+
+	/**
+	 * A page put under another (articles.setParent). Under a database it was not in: a row of it, its values those of the
+	 * columns of the same names, as those columns have them (`carriedValue`), a choice new to one added to its choices;
+	 * those with no such column stay in the page (`without`: their names), shown once there is one. `back`: its last move
+	 * taken back, its values as they were.
+	 */
+	async movePage(slug, parent, { before = '', after = '', back = false, drawn = false } = {}) {
+		const from = (await this.articles.read(slug)).properties.parent ?? '';
+		// Into a database, nowhere said: after its last row (rows from before may have no order, then numbered: addRow).
+		const last = parent && parent !== from && !before && !after && !back && (await this.info(parent)) ? ((await this.rows(parent)).at(-1)?.slug ?? '') : '';
+		const moved = await this.articles.setParent(slug, parent, { before, after: after || last, back, drawn });
+		if (from === parent) return moved;
+		const had = back ? this.#carried.get(slug) : null;
+		this.#carried.delete(slug);
+		if (had?.from === parent) {
+			await this.#rewrite(slug, (source) => setFrontmatterProps(source, had.props));
+			return moved;
+		}
+		const config = parent ? await this.config(parent) : null;
+		if (!config || config.broken) return moved;
+		const props = parseArticleSource((await this.articles.read(slug)).source).frontmatter?.props;
+		if (!props || typeof props !== 'object' || Array.isArray(props)) return moved;
+		const columns = new Map(config.columns.map((column) => [column.name, column]));
+		const next = Object.fromEntries(Object.entries(props).map(([name, value]) => [name, columns.has(name) ? carriedValue(columns.get(name).type, value) : value]));
+		this.#carried.set(slug, { from, props });
+		if (this.#carried.size > 200) this.#carried.delete(this.#carried.keys().next().value);
+		if (JSON.stringify(next) !== JSON.stringify(props)) await this.#rewrite(slug, (source) => setFrontmatterProps(source, next));
+		const fresh = (column) => {
+			const value = next[column.name];
+			const asked = column.type === 'multi' && Array.isArray(value) ? value : column.type === 'select' ? [value] : [];
+			return asked.filter((each) => typeof each === 'string' && each.trim() && !(column.options ?? []).includes(each));
+		};
+		if (config.columns.some((column) => fresh(column).length)) {
+			await this.#changeConfig(parent, (now) => ({
+				...now,
+				columns: now.columns.map((column) => {
+					const more = fresh(column);
+					return more.length ? { ...column, options: [...(column.options ?? []), ...more] } : column;
+				}),
+			}));
+		}
+		return { ...moved, without: Object.keys(next).filter((name) => !columns.has(name)) };
 	}
 
 	/** The writes to each page, one after another (two cells of a row changed at once: both kept). */

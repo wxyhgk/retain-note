@@ -156,7 +156,7 @@ let givenUp: (() => void) | null = null;
 
 /** ⌘K, and the questions asked through it (shell/dialogs/QuickFindDialog.tsx): which article to link, where pages go. */
 export function createQuickFind(host: QuickFindHost) {
-	function ask<T>(mode: 'pick' | 'place' | 'mention', more: { excluded?: Set<string>; placeholder?: string; top?: boolean; files?: Array<{ path: string; size?: number }>; current?: string | null } = {}): Promise<T | null> {
+	function ask<T>(mode: 'pick' | 'place' | 'mention', more: { excluded?: Set<string>; placeholder?: string; top?: boolean; databases?: boolean; files?: Array<{ path: string; size?: number }>; current?: string | null } = {}): Promise<T | null> {
 		givenUp?.();
 		return new Promise((resolve) => {
 			let answered = false;
@@ -189,6 +189,8 @@ export function createQuickFind(host: QuickFindHost) {
 		pickPlace(moving: string[]): Promise<string | null> {
 			const all = host.articles();
 			const excluded = new Set(moving);
+			// (Where all of them are already is no place to go.)
+			const parents = new Set(all.filter((article) => excluded.has(article.slug)).map((article) => article.parent ?? ''));
 			// And all under them.
 			for (let grew = true; grew; ) {
 				grew = false;
@@ -199,7 +201,11 @@ export function createQuickFind(host: QuickFindHost) {
 					}
 				}
 			}
-			return ask<string>('place', { excluded, placeholder: moving.length > 1 ? t('把 {count} 个页面移到哪个页面下面…', { count: moving.length }) : t('移到哪个页面下面…') });
+			const [from] = parents;
+			if (parents.size === 1 && from) excluded.add(from);
+			// Rows of a database: the other databases first.
+			const databases = all.some((article) => article.type === 'database' && parents.has(article.slug));
+			return ask<string>('place', { excluded, databases, placeholder: moving.length > 1 ? t('把 {count} 个页面移到哪个页面或数据库…', { count: moving.length }) : t('移到哪个页面或数据库…') });
 		},
 		/**
 		 * 移到… for blocks (wiring/move-blocks.ts): asks which page they go to, by its title (each shown with its path):

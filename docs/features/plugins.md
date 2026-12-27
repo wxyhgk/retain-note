@@ -283,9 +283,10 @@
 - **测试**：`tests/e2e/database-block.spec.ts`；`packages/database/test/config.test.ts`
 
 ### 行：拖动排序、多选批量改、删除
-- **怎么用**：行左边的 ⋮⋮ 拖动排顺序；点它，或右键这一行：在侧边预览、整页、新标签页打开，复制链接（粘到笔记里就指向这一页）、复制一份、移到别的页面下面，在上面、下面插入一行，删除。看板和画廊的卡片右上角的 ⋯ 或右键是同一份菜单；键盘选中卡片后方向键换卡片，↩ 打开，⇧F10 出菜单。行左边的小方框选几行（⇧ 选一串），表头上浮出操作条：「编辑属性」给这几行一起改（多选是加上或去掉一个，文字、数字、日期直接写），复制，删除。
-- **代码**：`src/retainnote/editor/database/DatabaseTable.tsx`（`RowMenu`）、`src/retainnote/editor/database/DatabaseChosen.tsx`、`src/retainnote/editor/database/DatabaseView.tsx`（`askedFor`）
-- **测试**：`tests/e2e/database-block.spec.ts`、`tests/e2e/database-notion.spec.ts`
+- **怎么用**：行左边的 ⋮⋮ 拖动排顺序；点它，或右键这一行：在侧边预览、整页、新标签页打开，复制链接（粘到笔记里就指向这一页）、复制一份、移到别的页面或另一个数据库，在上面、下面插入一行，删除。看板和画廊的卡片右上角的 ⋯ 或右键是同一份菜单；键盘选中卡片后方向键换卡片，↩ 打开，⇧F10 出菜单。行左边的小方框选几行（⇧ 选一串），表头上浮出操作条：「编辑属性」给这几行一起改（多选是加上或去掉一个，文字、数字、日期直接写），复制，移到…，删除。
+- **移到另一个数据库**：「移到…」或直接拖过去（也能拖到看板的一列、页面树、正文）；同名的列带着值，没有的列值留在页面里；提示条能撤销。各种情况见[数据库](../writing/database.md)。
+- **代码**：`src/retainnote/common/row-drag.ts`、`src/retainnote/server/articles/databases.mjs`（`movePage`）、`src/retainnote/editor/database/DatabaseTable.tsx`（`RowMenu`）、`src/retainnote/editor/database/DatabaseChosen.tsx`、`src/retainnote/editor/database/DatabaseView.tsx`（`askedFor`）
+- **测试**：`tests/e2e/database-move.spec.ts`、`tests/e2e/database-block.spec.ts`、`tests/e2e/database-notion.spec.ts`
 
 ### 视图：表格、看板、画廊
 - **怎么用**：表头上面一排标签，一个数据库可以有好几个视图（各自的布局、筛选、排序、隐藏的列），拖着排顺序，右键（或再点一下开着的）改名、打开视图设置、换布局、复制、删除。右上角的滑杆图标是「视图设置」：布局（全部换行、打开方式、画廊的图和卡片大小）、显示的属性（眼睛显示或隐藏，拖 ⋮⋮ 排顺序）、筛选、排序、分组、新页面用的模板，每项一页，↑↓ 能走。看板按单选或勾选列分成几列，列的底色跟着选项的颜色，卡片拖到另一列就改了值，拖列头排列的顺序；画廊每行一张卡片，图取自页面里的图或某个网址列，卡片大小可选。

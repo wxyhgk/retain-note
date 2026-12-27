@@ -9,6 +9,9 @@
 .ProseMirror-focused .database-block.is-selected { border-radius: var(--retainnote-radius-md); box-shadow: var(--retainnote-drop); }
 /* Pages dragged over it, to be its rows (database-drop.ts). */
 .database-block.is-page-drop { border-radius: var(--retainnote-radius-md); background: var(--retainnote-select); box-shadow: var(--retainnote-drop); }
+/* Rows of another database held over it: they would go in it. */
+.db.is-row-drop { border-radius: var(--retainnote-radius-md); box-shadow: var(--retainnote-drop); }
+.milkdown:has(.db.is-row-drop) .crepe-drop-cursor { display: none !important; }
 /* A database's own page: the database is the page, not a block chosen in it. */
 .database-block.is-own.is-selected { box-shadow: none; }
 /* A standalone database uses the whole writing column. Embedded tables follow the surrounding text. */

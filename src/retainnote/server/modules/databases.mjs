@@ -8,7 +8,7 @@ export const databasesModule = {
 	handoff: {
 		version: 1,
 		methods: {
-			databases: ['info', 'config', 'setConfig', 'addOption', 'rows', 'setValue', 'setValues', 'setTitle', 'addRow', 'create', 'detach', 'changeColumns'],
+			databases: ['info', 'config', 'setConfig', 'addOption', 'rows', 'setValue', 'setValues', 'setTitle', 'addRow', 'create', 'movePage', 'detach', 'changeColumns'],
 			aiColumns: ['subscribe', 'status', 'fill', 'cancel', 'observe'],
 		},
 		snapshot: ({ aiColumns }) => aiColumns.snapshot(),

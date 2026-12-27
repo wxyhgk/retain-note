@@ -34,7 +34,7 @@ export function RowMenu({ row, like, database, close }: { row: Row; like: Record
 			<MenuLine />
 			{line(Link, t('复制链接'), 'link', () => copyLink(row, database))}
 			{line(Copy, t('复制一份'), 'duplicate', () => void database.duplicateRow(row))}
-			{line(FolderInput, t('移到…'), 'move', () => void database.relocateRow(row))}
+			{line(FolderInput, t('移到…'), 'move', () => void database.relocateRows([row.slug]))}
 			<MenuLine />
 			{/* (Sorted, a row goes where the order puts it.) */}
 			{database.config.sorts.length === 0 && (
