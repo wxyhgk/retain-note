@@ -372,3 +372,11 @@ export async function composerAdd(chat: Locator, name: string): Promise<void> {
 	await chat.getByRole('button', { name: '添加', exact: true }).click();
 	await chat.page().locator('[data-slot="ai.composer.add"]').getByRole('menuitem', { name }).click();
 }
+
+/** The search field over the conversations' list, shown by its icon when it is not. */
+export async function chatFilter(page: Page): Promise<Locator> {
+	const field = page.locator('#chat-filter');
+	if (!(await field.count())) await page.locator('#chat-search-toggle').click();
+	await expect(field).toBeVisible();
+	return field;
+}

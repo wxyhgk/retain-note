@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
-import { openRetainNote, resetFixture, workspaceMenu, openFunction } from './retainnote.ts';
+import { chatFilter, openRetainNote, resetFixture, workspaceMenu, openFunction } from './retainnote.ts';
 
 const chats = () => `${process.env.RETAINNOTE_BLOG_DIR}-chats`;
 const library = () => join(chats(), 'library.json');
@@ -72,7 +72,7 @@ test('workspace navigation shares one column with the page list and follows side
 	await page.setViewportSize({ width: 390, height: 720 });
 	if (await page.locator('.article-sidebar').evaluate((node) => node.hasAttribute('inert'))) await page.locator('#toggle-sidebar').click();
 	await expect(nav).toBeInViewport();
-	await expect(page.locator('#chat-filter')).toBeInViewport();
+	await expect(page.locator('#chat-search-toggle')).toBeInViewport();
 	await workspaceMenu(page, 'sidebar-pages');
 	await expect(page.locator('#article-list')).toBeVisible();
 });
@@ -132,11 +132,20 @@ test('unread narrows title search, a single drag keeps both formats and the menu
 	await page.getByRole('menuitemcheckbox', { name: '未读' }).click();
 	await expect(two).toBeVisible();
 	await expect(one).toHaveCount(0);
-	await page.locator('#chat-filter').fill('第一份');
+	await (await chatFilter(page)).fill('第一份');
 	await expect(page.locator('.chat-list-none')).toBeVisible();
 	await page.locator('#chat-clear-status').click();
 	await expect(one).toBeVisible();
+	// Emptied by Esc, away by another, the focus back on its icon.
 	await page.locator('#chat-filter').press('Escape');
+	await page.locator('#chat-filter').press('Escape');
+	await expect(page.locator('#chat-filter')).toHaveCount(0);
+	await expect(page.locator('#chat-search-toggle')).toBeFocused();
+	// Its icon opens and shuts it; left empty, it goes.
+	await page.locator('#chat-search-toggle').click();
+	await expect(page.locator('#chat-filter')).toBeFocused();
+	await page.locator('#chat-search-toggle').click();
+	await expect(page.locator('#chat-filter')).toHaveCount(0);
 	await expect(two).toBeVisible();
 	const payload = await two.evaluate((row) => {
 		const dataTransfer = new DataTransfer();

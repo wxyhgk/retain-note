@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 
-import { openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
+import { chatFilter, openRetainNote, resetFixture, workspaceMenu } from './retainnote.ts';
 
 // 对话管理 (the author's call, 2026-12-02): the conversations and their folders as a Finder window in the middle of AI
 // 问答, the left column keeping a short list. On the left 最近, 要你处理, 已归档 and the folders as a tree (opened and
@@ -274,7 +274,7 @@ test('the search finds in every folder, with where each is; cleared, back in the
 	await list(page).press('Escape');
 
 	// The column's filter: found with where each is.
-	await page.locator('#chat-filter').fill('SCF');
+	await (await chatFilter(page)).fill('SCF');
 	await expect(page.locator(`#chat-list .chat-row[data-chat="${scf}"] .chat-row-folder`)).toHaveText('课题 / HF 推导');
 });
 
@@ -337,7 +337,7 @@ test('from the column: a pinned folder opens 对话管理 there; 在对话管理
 	await list(page).press('Escape');
 
 	// Found in the column (other files' conversations may push it out of 最近).
-	await page.locator('#chat-filter').fill('藏在深处');
+	await (await chatFilter(page)).fill('藏在深处');
 	await page.locator(`#chat-list .chat-row[data-chat="${far}"]`).click({ button: 'right' });
 	await page.getByRole('menuitem', { name: '在对话管理中显示' }).click();
 	await expect(list(page)).toHaveAttribute('data-place', 'folder:f-b');
