@@ -7,7 +7,7 @@ import { readFile } from 'node:fs/promises';
 import { relative, resolve } from 'node:path';
 
 import { articleAddress } from '@blog/markdown/articles/rules.mjs';
-import { parseArticleSource } from '../../articles/schemas.mjs';
+import { articleProperties, parseArticleSource } from '../../articles/schemas.mjs';
 import { parseRetainNoteDocument } from '@blog/document/parse.ts';
 import { replaceRetainNoteDocumentBody } from '@blog/document/serialize.ts';
 import { setFrontmatterField, setFrontmatterProps, updateRetainNoteFrontmatter } from '@blog/document/frontmatter.ts';
@@ -19,6 +19,7 @@ import { MAX_PAGE_EDITS } from './operations.mjs';
 import { checkArticle } from '../server/articles/article-check.mjs';
 import { previewArticle } from '../server/articles/article-preview.mjs';
 import { checkWidgets } from '../server/articles/widget-check.mjs';
+import { ArticleConflictError } from '../server/articles/article-conflict.mjs';
 import { ArticleGit } from '../server/articles/article-git.mjs';
 import { ArticleHistory } from '../server/articles/article-history.mjs';
 import { ArticleRepository } from '../server/articles/article-repository.mjs';
@@ -251,10 +252,28 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 	};
 	const address = (page) => articleAddress(page.kind, page.slug);
 	const keepBeforeChange = (slug) => ({ before: (source) => history.keep(slug, source, 'before-change') });
-	/** A change written by these operations: what was there kept in the page's history first, as the RetainNote keeps it. */
+	/**
+	 * A change written by these operations: what was there kept in the page's history first, as the RetainNote keeps it.
+	 * `next`: worked out from the text as it is then (a function of it), or a text worked out from `original`, the page
+	 * as read before; the page changed since that read, it is refused, never written over.
+	 * @param {string} slug
+	 * @param {string | ((source: string) => string)} next
+	 * @param {{ revision: string }} [original]
+	 */
 	const write = async (slug, next, original) => {
-		const { revision } = original ?? await articles.read(slug);
-		await articles.save(slug, { source: next, expectedRevision: revision }, keepBeforeChange(slug));
+		if (typeof next !== 'function' && !original?.revision) throw new TypeError('write: a text needs the page it was worked out from'); // i18n-ignore: a mistake in this code
+		await articles.save(slug, typeof next === 'function' ? next : { source: next, expectedRevision: original.revision }, keepBeforeChange(slug));
+	};
+	/** The page `made` just now put in its parent's text (`change`, as `write` takes it); that refused, `made` goes to the trash. */
+	const writeParentOf = async (made, parent, change) => {
+		try {
+			await write(parent, change);
+		} catch (error) {
+			await articles.exclusive(made, () => manager.trashArticle(made)).catch((failed) => {
+				console.warn(`[retainnote] 没能收走刚建的 ${made}：${failed instanceof Error ? failed.message : failed}`); // i18n-ignore: developer log
+			});
+			throw error;
+		}
 	};
 
 	return {
@@ -534,7 +553,7 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 			const linked = parent && link !== false && above?.type !== 'database' ? linkedFrom(await articles.read(parent), folder, pageTitle, after) : null;
 			await articles.create({ slug: folder, title: pageTitle, parent, body: pageBody, description, tags: pageTags, props: values, files: parent && typeof pageBody === 'string' ? filesNamed(pageBody) : [], order, icon, heroImage });
 			// Linked from the page above, as Notion's page block (a database's rows are not: its table lists them).
-			if (linked) await write(parent, linked);
+			if (linked) await writeParentOf(folder, parent, (source) => linkedFrom({ source }, folder, pageTitle, after) ?? source);
 			const saved = await articles.read(folder);
 			return { slug: folder, address: `/blog/${folder}/`, parent, revision: saved.revision, modified: saved.modified, ...(rendered ? { title: pageTitle, template: rendered.id } : {}), ...(linked ? { linked: true } : {}) };
 		},
@@ -601,8 +620,7 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 			if (!Array.isArray(columns)) throw new RetainNoteOpsError(t('columns 要写成列表：[{"name": "方法", "type": "select", "options": ["B3LYP"]}]'));
 			const { slug } = await databases.create({ title: title.trim(), parent, config: { columns } });
 			if (parent && show) {
-				const { source } = await articles.read(parent);
-				await write(parent, `${source.replace(/\s*$/u, '')}\n\n\`\`\`database\n${referenceText(slug)}\n\`\`\`\n`);
+				await writeParentOf(slug, parent, (source) => `${source.replace(/\s*$/u, '')}\n\n\`\`\`database\n${referenceText(slug)}\n\`\`\`\n`);
 			}
 			return { slug, address: `/blog/${slug}/`, parent, columns: (await databases.config(slug))?.columns ?? [] };
 		},
@@ -730,18 +748,25 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 		 * 转成子页面: the section a heading begins (its text `heading`, the first
 		 * so if several; to the next heading as high or higher) made a page under
 		 * this one, the heading its title, the files it names copied; in its
-		 * place, a link to the new page.
+		 * place, a link to the new page. The section changed meanwhile: refused, no page made.
 		 */
 		async splitPage({ slug, heading }) {
-			const { source } = await articles.read(slug);
-			const document = parseRetainNoteDocument(source);
-			const section = markdownSection(document.body.raw, heading);
+			const { raw } = parseRetainNoteDocument((await articles.read(slug)).source).body;
+			const section = markdownSection(raw, heading);
 			if (!section) throw new RetainNoteOpsError(t('这篇里没有标题「{heading}」', { heading }));
 			const all = await pages();
 			const folder = freeSlug(autoSlug(), all.map((page) => page.slug));
 			await articles.create({ slug: folder, title: section.title, parent: slug, body: section.text, files: filesNamed(section.text) });
-			const body = `${document.body.raw.slice(0, section.from)}[${section.title}](/blog/${folder}/)\n\n${document.body.raw.slice(section.to).replace(/^\s+/u, '')}`;
-			await write(slug, replaceRetainNoteDocumentBody(document, body));
+			// The page as it is by now: what else was written in it stays; the section itself changed, it is not the one copied.
+			await writeParentOf(folder, slug, (source) => {
+				const document = parseRetainNoteDocument(source);
+				const body = document.body.raw;
+				const now = markdownSection(body, heading);
+				if (!now || body.slice(now.from, now.to).trimEnd() !== raw.slice(section.from, section.to).trimEnd()) {
+					throw new ArticleConflictError(t('「{heading}」这一节刚被别处改过，没有拆，正文没动：重新读这一页，确认后再拆一次', { heading }));
+				}
+				return replaceRetainNoteDocumentBody(document, `${body.slice(0, now.from)}[${section.title}](/blog/${folder}/)\n\n${body.slice(now.to).replace(/^\s+/u, '')}`);
+			});
 			return { slug: folder, title: section.title, address: `/blog/${folder}/`, parent: slug };
 		},
 
@@ -804,15 +829,16 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 
 		/**
 		 * Published: no longer a draft, after the check before publishing (refused
-		 * when it finds what would stop the build). A page with a made-up folder
+		 * when it finds what would stop the build, or the page changed since it was checked). A page with a made-up folder
 		 * name gets one read from its title, its address from now on (the links
 		 * to it follow). The site goes up once it is pushed.
 		 */
 		async publishPage({ slug }) {
-			const { source, properties } = await articles.read(slug);
+			const original = await articles.read(slug);
+			const { source, properties } = original;
 			const errors = (await checkArticle(blogRoot, slug, source)).filter((issue) => issue.severity === 'error');
 			if (errors.length) throw new RetainNoteOpsError(t('发布前检查没通过：{problems}', { problems: errors.map((issue) => issue.message).join('；') }));
-			await write(slug, updateRetainNoteFrontmatter(source, { ...properties, draft: false }));
+			await write(slug, updateRetainNoteFrontmatter(source, { ...properties, draft: false }), original);
 			let at = slug;
 			if (isAutoSlug(slug)) {
 				const wanted = readableSlug(properties.title);
@@ -827,8 +853,7 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 
 		/** A draft again: off the blog at its next build. */
 		async unpublishPage({ slug }) {
-			const { source, properties } = await articles.read(slug);
-			await write(slug, updateRetainNoteFrontmatter(source, { ...properties, draft: true }));
+			await write(slug, (source) => updateRetainNoteFrontmatter(source, { ...articleProperties(source), draft: true }));
 			return { slug, draft: true };
 		},
 
