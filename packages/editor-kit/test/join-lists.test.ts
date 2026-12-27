@@ -18,7 +18,7 @@ const schema = new Schema({
 		paragraph: { content: 'inline*', group: 'block' },
 		toggle: { content: 'block+', group: 'block' },
 		list_item: { content: 'paragraph block*' },
-		bullet_list: { content: 'list_item+', group: 'block' },
+		bullet_list: { content: 'list_item+', group: 'block', attrs: { bullet: { default: '' } } },
 		ordered_list: { content: 'list_item+', group: 'block', attrs: { order: { default: 1 } } },
 	},
 });
@@ -119,4 +119,17 @@ test('two lists side by side in the file stay two while they are written in; a p
 	const quiet = at([ul('a'), p('x')], 'x');
 	const { $from } = quiet.selection;
 	assert.equal(short(quiet.applyTransaction(quiet.tr.replaceWith($from.before(), $from.after(), ul('b')).setMeta('addToHistory', false)).state.doc), 'ul(a) ul(b)');
+});
+
+test('a list just made that joins one the author wrote takes its mark; two written keep the first’s', () => {
+	const marked = (bullet: string, text: string) => nodes.bullet_list.create({ bullet }, [li(text)]);
+	const bullet = (first: string, second: string) => {
+		const state = at([marked(first, 'a'), p('x'), marked(second, 'b')], 'x');
+		const from = marked(first, 'a').nodeSize;
+		return state.applyTransaction(state.tr.delete(from, from + p('x').nodeSize)).state.doc.firstChild!;
+	};
+	assert.equal(short(bullet('', '-')), 'ul(a b)');
+	assert.equal(bullet('', '-').attrs.bullet, '-');
+	assert.equal(bullet('+', '-').attrs.bullet, '+');
+	assert.equal(bullet('', '').attrs.bullet, '');
 });

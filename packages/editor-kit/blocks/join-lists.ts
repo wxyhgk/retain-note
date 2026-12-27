@@ -70,7 +70,13 @@ export function joinNewNeighbours(transactions: readonly Transaction[], before: 
 	const places = newNeighbours(transactions, before, state);
 	if (!places.length) return null;
 	const { tr } = state;
-	for (const pos of places) tr.join(pos);
+	for (const pos of places) {
+		const first = tr.doc.resolve(pos).nodeBefore!;
+		const second = tr.doc.resolve(pos).nodeAfter!;
+		tr.join(pos);
+		// The mark the author wrote (`-`, `1)`) stays when the first is a list just made, which has none of its own.
+		for (const mark of ['bullet', 'delimiter']) if (first.attrs[mark] === '' && second.attrs[mark]) tr.setNodeAttribute(pos - first.nodeSize, mark, second.attrs[mark]);
+	}
 	return tr;
 }
 
