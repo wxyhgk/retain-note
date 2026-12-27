@@ -4,13 +4,10 @@ import { pathToFileURL } from 'node:url';
 import { builtIn } from '../../updates/catalog.mjs';
 import { loadModules } from './modules.mjs';
 
-// Only these registrations are stateless. Apps, article writers, settings,
-// capabilities and the AI keep state or private routes in their closures.
-const liveRoutes = new Set(['events', 'repositories', 'drive', 'terminal', 'tasks', 'files', 'databases', 'plugins', 'mods']);
-
 function contract(mod) {
 	return JSON.stringify([
 		mod.name, mod.requires, mod.provides, typeof mod.install,
+		Object.keys(mod.live ?? {}).sort().map(key => [key, typeof mod.live[key]]),
 		(mod.routes ?? []).map(route => [route.requires, typeof route.register]),
 	]);
 }
@@ -113,14 +110,19 @@ export async function installPackages(modules, context, store) {
 			const code = await store.source(id, version);
 			const original = originals.get(id);
 			const { setup } = unpack(original, code);
-			if (!liveRoutes.has(original.name) || !setup || setup !== selected.get(id).setupHash) {
+			if (!setup || setup !== selected.get(id).setupHash) {
 				deferred.set(id, version);
 				return;
 			}
 			const next = await readPackage(context.projectRoot, original, code);
-			const commit = backend.prepareRoutes(next);
+			const commit = backend.prepareReplacement(next);
 			await store.activate(id, version);
-			commit();
+			try {
+				commit();
+			} catch (error) {
+				await store.rollback(id);
+				throw error;
+			}
 			selected.set(id, next);
 			deferred.delete(id);
 		} catch (error) {

@@ -166,3 +166,57 @@ test('a superseding publish during boot cannot partially commit a batch', async 
 	assert.deepEqual(await store.active(), {});
 	assert.deepEqual(await store.pending(), { [id]: 1, 'backend-apps': 2 });
 });
+
+test('private handlers switch together, preserve in-flight middleware and revert a failed registration', async t => {
+	const { context, store, stage, calls, warnings } = await fixture(t);
+	const started = Promise.withResolvers(), finish = Promise.withResolvers();
+	const target = 'backend-apps';
+	const builtin = {
+		name: 'apps', requires: [], provides: [], setupHash: hash, live: { label: () => 'base' },
+		install(_, life) {
+			calls.push('installed');
+			life.onReplace(live => {
+				if (live.label() === 'bad') throw new Error('Registration failed');
+			});
+			life.onRoutes((api, live) => api.get('/value', () => live.label()));
+			life.use(async (request, response, path, live) => {
+				if (request.wait) {
+					started.resolve();
+					await finish.promise;
+				}
+				response.seen = live.label();
+			});
+			life.onClose(() => calls.push('closed'));
+		},
+	};
+	const backend = await installPackages([builtin], context, store);
+	t.after(() => backend.close());
+	async function get(wait = false) {
+		const req = { wait, url: '/api/retainnote/value', headers: {}, socket: { remoteAddress: '127.0.0.1' } };
+		const res = { setHeader() {}, end(body) { this.value = JSON.parse(body); } };
+		await backend.middleware(req, res, assert.fail);
+		return [res.seen, res.value];
+	}
+	async function update(version, live) {
+		await stage(version, JSON.stringify({
+			format: 1, id: target, setup: hash,
+			source: `export const appsModule = {name:'apps',requires:[],provides:[],install(){throw Error('reinstalled')},live:{${live}}};`,
+		}), target);
+		await backend.packages.update(target, version);
+	}
+	const pending = get(true);
+	await started.promise;
+	await update(1, "label: () => 'next'");
+	assert.deepEqual(await get(), ['next', 'next']);
+	finish.resolve();
+	assert.deepEqual(await pending, ['base', 'base']);
+	await update(2, "label: () => 'bad'");
+	await update(3, "label: 'not callable'");
+	assert.deepEqual(await get(), ['next', 'next']);
+	assert.deepEqual(await store.active(), { [target]: 1 });
+	assert.deepEqual(await store.pending(), {});
+	assert.match(warnings[0], /Registration failed/);
+	assert.match(warnings[1], /Incompatible backend contract/);
+	await backend.close();
+	assert.deepEqual(calls, ['installed', 'closed']);
+});

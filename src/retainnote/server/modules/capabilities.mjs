@@ -11,6 +11,7 @@ import { ruleExtensionRoutes } from '../routes/rule-extensions.mjs';
 
 export const capabilitiesModule = {
 	name: 'capabilities',
+	live: { controlTreeRoutes, ruleExtensionRoutes },
 	requires: ['settingsFile', 'privateRoot', 'desktopReview', 'warn'],
 	provides: ['capabilities', 'capabilityAudit', 'capabilitySettings', 'agentSkills', 'setApprovalHandler'],
 	install: installCapabilities,
@@ -38,8 +39,8 @@ async function installCapabilities({ settingsFile, privateRoot, desktopReview, w
 	const ready = Promise.withResolvers();
 	life.onStart(() => ruleExtensions.restore().finally(ready.resolve));
 	life.onClose(ready.resolve);
-	life.onRoutes(api => controlTreeRoutes(api, capabilities));
-	life.onRoutes(api => ruleExtensionRoutes(api, ruleExtensions, desktopReview, ready.promise));
+	life.onRoutes((api, live) => live.controlTreeRoutes(api, capabilities));
+	life.onRoutes((api, live) => live.ruleExtensionRoutes(api, ruleExtensions, desktopReview, ready.promise));
 	const setApprovalHandler = handler => { approveCapability = handler; };
 	return { capabilities, capabilityAudit, capabilitySettings, agentSkills, setApprovalHandler };
 }

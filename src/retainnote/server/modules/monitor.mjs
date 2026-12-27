@@ -1,9 +1,11 @@
 import { cacheFolder, ownEnv } from '../own-names.mjs';
-import { trackRequest, watchLoop } from '../loop-delay.mjs';
+import { trackRequest } from '../loop-request.live.mjs';
+import { watchLoop } from '../loop-delay.mjs';
 import { cpuSampler } from '../loop-profile.mjs';
 
 export const monitorModule = {
 	name: 'monitor',
+	live: { trackRequest },
 	requires: ['httpServer', 'projectRoot', 'privateRoot', 'tasks', 'answering'],
 	provides: ['loop'],
 	install: installMonitor,
@@ -24,6 +26,6 @@ function installMonitor({ httpServer, projectRoot, privateRoot, tasks, answering
 		}),
 	}) : null;
 	life.onClose(() => { loop?.flush(); loop?.stop(); });
-	life.onRequest((request, response) => trackRequest(loop, request, response));
+	life.onRequest((request, response) => life.live.trackRequest(loop, request, response));
 	return { loop };
 }

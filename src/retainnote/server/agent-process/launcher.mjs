@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { closeSync, existsSync, mkdirSync, openSync } from 'node:fs';
-import { request as httpRequest } from 'node:http';
+import { forwardAi } from './forward.live.mjs';
 import { spawn } from 'node:child_process';
 import { resolve } from 'node:path';
 
@@ -10,7 +10,7 @@ import { aiCodeVersion, bundledAiVersion, agentHostFile, agentHostQuitFile, read
 import { reviveCapabilityError } from '../capabilities/remote-package.mjs';
 import { cacheFolder } from '../own-names.mjs';
 import { AI_PREFIXES } from '../core/ai-prefixes.mjs';
-import { RPC_HEADER, rpcClient, rpcServer } from '../rpc.mjs';
+import { rpcClient, rpcServer } from '../rpc.mjs';
 import { aiSideClient } from './ai-side-client.mjs';
 import { mainSideMethods } from './main-side-rpc.mjs';
 
@@ -255,7 +255,7 @@ export function agentProcess({ projectRoot, privateRoot, testing, mainUrl, main,
 		 * Answers `request` if it is the AI's (true): the AI process's calls to the main side (/rpc/…), the AI's addresses
 		 * passed on to it.
 		 */
-		async handle(request, response) {
+		async handle(request, response, forward = forwardAi) {
 			if (await served(request, response)) return true;
 			const pathname = (request.url ?? '/').split('?', 1)[0];
 			if (!isAiAddress(pathname)) return false;
@@ -272,7 +272,7 @@ export function agentProcess({ projectRoot, privateRoot, testing, mainUrl, main,
 				writes++;
 				response.once('close', () => { writes--; });
 			}
-			passOn(request, response, host);
+			forward(request, response, host);
 			return true;
 		},
 		/**
@@ -362,38 +362,4 @@ export function agentProcess({ projectRoot, privateRoot, testing, mainUrl, main,
 		where: () => (host ? { pid: host.pid, version: host.version } : null),
 		file: () => agentHostFile(privateRoot),
 	};
-}
-
-/** The AI's process not there to connect to (gone, or not yet listening): what was asked never reached it. */
-const REFUSED = new Set(['ECONNREFUSED', 'ENOENT', 'EHOSTUNREACH', 'EADDRNOTAVAIL']);
-
-/** Said of one connection, not passed on (Node's own say how each side's body goes). */
-const HOP = new Set(['connection', 'keep-alive', 'transfer-encoding', 'upgrade', 'proxy-connection']);
-const passed = (headers) => Object.fromEntries(Object.entries(headers).filter(([name]) => !HOP.has(name.toLowerCase())));
-
-/** `request` passed on to the AI's process as it is (its headers, its body, an answer that streams), with its token. */
-function passOn(request, response, host) {
-	const target = new URL(request.url ?? '/', host.url);
-	const upstream = httpRequest(target, {
-		method: request.method,
-		headers: { ...passed(request.headers), [RPC_HEADER]: host.token },
-	}, (answer) => {
-		response.writeHead(answer.statusCode ?? 502, passed(answer.headers));
-		response.flushHeaders?.();
-		answer.pipe(response);
-	});
-	upstream.on('error', (error) => {
-		if (!response.headersSent) {
-			response.writeHead(502, { 'Content-Type': 'application/json; charset=utf-8' });
-			// `code`: not reached at all (`ai-not-reached`: nothing of the request got there, so the page may send it again,
-			// whatever it was), or lost on the way (`ai-no-answer`: it may have been taken; only a read is asked again).
-			const code = REFUSED.has(/** @type {NodeJS.ErrnoException} */ (error).code ?? '') ? 'ai-not-reached' : 'ai-no-answer';
-			response.end(JSON.stringify({ error: `RetainNote 的 AI 部分没有回应：${error.message}`, code })); // i18n-ignore: rare
-		} else response.destroy(error);
-	});
-	// The page gone (an event stream closed): what was asked of the AI's process let go too.
-	response.once('close', () => {
-		if (!response.writableFinished) upstream.destroy();
-	});
-	request.pipe(upstream);
 }

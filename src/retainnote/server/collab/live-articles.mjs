@@ -13,11 +13,9 @@ import { WebSocketServer } from 'ws';
 import * as Y from 'yjs';
 
 import { SLUG_PATTERN } from '@blog/markdown/articles/rules.mjs';
-import { allowedUpgrade } from '../request-origin.mjs';
-import { writerOf } from '../articles/last-writers.mjs';
+import { upgradeDocument } from './upgrade.live.mjs';
 
-/** Where the pages' WebSocket comes in, on the RetainNote's own port. */
-export const COLLAB_PATH = '/api/retainnote/collab';
+export { COLLAB_PATH } from './upgrade.live.mjs';
 /** A page's document: `article:<slug>`, its body only (its properties stay the file's). */
 export const DOC_PREFIX = 'article:';
 /** The body's fragment, as y-prosemirror names it by default. */
@@ -166,16 +164,8 @@ export class LiveArticles {
 	 * (api.mjs `fromRetainNote`), the Host's too (Vite's host check does not see an upgrade: a page of another name made to
 	 * point at this machine would pass the Origin check alone).
 	 */
-	upgrade(request, socket, head) {
-		const path = (request.url ?? '/').split('?', 1)[0];
-		if (path !== COLLAB_PATH) return false;
-		if (!allowedUpgrade(request)) {
-			socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
-			return true;
-		}
-		const { device } = writerOf(request.headers);
-		this.#wss.handleUpgrade(request, socket, head, (ws) => this.hocuspocus.handleConnection(ws, request, { device, remote: Boolean(request.headers['x-retainnote-remote']) }));
-		return true;
+	upgrade(request, socket, head, handle = upgradeDocument) {
+		return handle(this.#wss, this.hocuspocus, request, socket, head);
 	}
 
 	/**
