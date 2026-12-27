@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { fileSize } from '@blog/ui/file-size.mjs';

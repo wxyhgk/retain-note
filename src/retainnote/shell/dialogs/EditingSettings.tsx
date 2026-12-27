@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Brackets, Space, Users } from 'lucide-react';
+import { Brackets, Space, Users } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { Switch, setTypingSettings, typingSettings, liveCollabOn, setLiveCollab, SettingRow, SettingsGroup } from './EditingSettings.host';

@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { Ban, Columns3, Hourglass, MessageSquare, RotateCcw, Sparkles, Square } from 'lucide-react';
+import { Ban, Columns3, Hourglass, MessageSquare, RotateCcw, Sparkles, Square } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { Delegation } from '@blog/agent-protocol/conversation.ts';

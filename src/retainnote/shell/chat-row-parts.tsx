@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
-import { Archive, ChevronDown, ChevronRight, CircleAlert, CircleCheck, CircleHelp, LoaderCircle, Pin, Search, ShieldAlert, Trash2, X } from 'lucide-react';
+import { Archive, ChevronDown, ChevronRight, CircleAlert, CircleCheck, CircleHelp, LoaderCircle, Pin, Search, ShieldAlert, Trash2, X } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
@@ -144,9 +144,10 @@ export function QuickArchive({ onArchive, onDelete, archived }: { onArchive(): v
 			type="button"
 			tabIndex={-1}
 			data-action={shift ? 'delete' : 'archive'}
-			className={cn('chat-row-archive inline-flex size-4 items-center justify-center rounded-xs outline-none', shift ? 'text-destructive hover:text-destructive' : 'text-muted-foreground hover:text-foreground')}
+			className={cn('chat-row-archive inline-flex size-4 items-center justify-center rounded-xs outline-none active:bg-(--retainnote-pressed)', shift ? 'text-destructive hover:text-destructive' : 'text-muted-foreground hover:text-foreground')}
 			aria-label={label}
-			title={shift ? label : t('{label}（⇧ 点删除）', { label })}
+			title=""
+			data-tip={shift ? label : t('{label}（⇧ 点删除）', { label })}
 			{...stopRow}
 			onClick={(event) => {
 				event.preventDefault();
@@ -166,9 +167,10 @@ export function RowAction({ label, onClick, danger, children }: { label: string;
 		<button
 			type="button"
 			tabIndex={-1}
-			className={cn('inline-flex size-6 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-(--retainnote-hover)', danger ? 'hover:text-destructive' : 'hover:text-foreground')}
+			className={cn('inline-flex size-6 items-center justify-center rounded-xs text-muted-foreground outline-none hover:bg-(--retainnote-selected) active:bg-(--retainnote-pressed)', danger ? 'hover:text-destructive' : 'hover:text-foreground')}
 			aria-label={label}
-			title={label}
+			title=""
+			data-tip={label}
 			{...stopRow}
 			onClick={(event) => {
 				event.preventDefault();
@@ -188,10 +190,25 @@ export function RowAction({ label, onClick, danger, children }: { label: string;
  * chevron after the word, always while the zone is folded and on hover while it is open; folded, the most urgent mark of
  * what it hides. A click folds or opens it.
  */
-export function ZoneHeader({ zone, title, count, collapsed, onToggle, hidden }: { zone: string; title: string; count?: number; collapsed: boolean; onToggle(): void; hidden?: ReactNode }) {
+export function ZoneHeader({ zone, title, count, collapsed, onToggle, onMenu, hidden }: { zone: string; title: string; count?: number; collapsed: boolean; onToggle(): void; onMenu(at: { x: number; y: number } | HTMLElement): void; hidden?: ReactNode }) {
 	return (
 		<div className="chat-head relative flex-none" data-zone={zone}>
-			<button type="button" data-head={zone} onClick={onToggle} aria-expanded={!collapsed} className="group/zone flex w-full items-center gap-1 rounded-md py-1.5 ps-2 pe-3.5 text-start outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/40">
+			<button
+				type="button"
+				data-head={zone}
+				onClick={onToggle}
+				onContextMenu={(event) => {
+					event.preventDefault();
+					onMenu({ x: event.clientX, y: event.clientY });
+				}}
+				onKeyDown={(event) => {
+					if (event.key !== 'ContextMenu' && !(event.key === 'F10' && event.shiftKey)) return;
+					event.preventDefault();
+					event.stopPropagation();
+					onMenu(event.currentTarget);
+				}}
+				aria-expanded={!collapsed}
+				className="group/zone flex w-full items-center gap-1 rounded-md py-1.5 ps-2 pe-3.5 text-start outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/40">
 				<span className="min-w-0 truncate text-(length:--retainnote-fs-caption) font-semibold text-muted-foreground">{title}</span>
 				{count !== undefined && <span className="chat-head-count text-(length:--retainnote-fs-caption) text-foreground tabular-nums">{count}</span>}
 				{collapsed ? <ChevronRight aria-hidden className="size-3.5 text-muted-foreground" /> : <ChevronDown aria-hidden className="size-3.5 text-muted-foreground opacity-0 group-hover/zone:opacity-100 group-focus-visible/zone:opacity-100" />}
@@ -285,7 +302,7 @@ export function SearchInput({ id, value, onSearch, placeholder, label, inputRef,
 			}}
 			className={cn('chat-search-field relative flex h-9 min-w-0 flex-1 cursor-text items-center gap-0.5 ps-8 pe-1 text-muted-foreground', atRest ? QUIET_REST_CLASS : FIELD_CLASS)}
 		>
-			<Search aria-hidden className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" strokeWidth={1.75} />
+			<Search aria-hidden className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
 			<input
 				id={id}
 				ref={ref}

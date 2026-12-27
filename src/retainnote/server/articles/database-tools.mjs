@@ -303,7 +303,7 @@ export function plannedEdits(config, rows, steps) {
 						const value = props[column.name];
 						return Array.isArray(value) ? value.map(String) : value === undefined || value === null || value === '' || typeof value === 'boolean' ? [] : [String(value)];
 					});
-					const next = { name: column.name, type, ...(hasOptions(type) ? { options: [...new Set([...(column.options ?? []), ...optionsOf(step.options), ...had])] } : {}) };
+					const next = { name: column.name, type, ...(hasOptions(type) ? { options: [...new Set([...(column.options ?? []), ...optionsOf(step.options), ...had])], ...(column.colors ? { colors: column.colors } : {}) } : {}) };
 					columns = columns.map((each) => (each === column ? next : each));
 					views = views.map((view) => ({ ...view, filter: view.filter.filter((each) => each.column !== column.name) }));
 					said.push(t('列「{name}」改成 {type}', { name: column.name, type }));

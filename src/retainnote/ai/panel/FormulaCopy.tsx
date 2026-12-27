@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, Copy } from 'lucide-react';
+import { Check, Copy } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { uiLayer } from '@retainnote/lib/utils';

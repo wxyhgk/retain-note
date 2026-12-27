@@ -8,7 +8,7 @@ import { insertWidget, observeWidgets, widgetLanguageDescription, widgetPreview 
 import widgetCss from './widgets.css?raw';
 
 const ICON =
-	'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/><path d="M8 14l-2 2 2 2M16 14l2 2-2 2"/></svg>';
+	'<svg xmlns="http://www.w3.org/2000/svg" class="lucide lucide-widget" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M2 3L22 3L22 7.5L2 7.5zM2 9.5L22 9.5L22 21L2 21zM10.75 17.35L8.64 15.25L10.75 13.15L9.15 11.55L5.46 15.25L9.15 18.95zM13.25 13.15L15.36 15.25L13.25 17.35L14.85 18.95L18.54 15.25L14.85 11.55z" fill="currentColor" stroke="none" fill-rule="evenodd"/></svg>';
 
 /**
  * The RetainNote: ```widget blocks are code blocks whose HTML is edited as HTML

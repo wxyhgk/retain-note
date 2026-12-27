@@ -38,7 +38,7 @@ test('mouse and keyboard uncover secondary controls without shifting content', a
 	expect(await article.boundingBox()).toEqual(before);
 	await page.locator('#workspace-menu').hover();
 	await expect(tools).toHaveCSS('opacity', '0');
-	await page.locator('#new-from-template').focus();
+	await page.getByRole('button', { name: '工作区 的更多操作' }).focus();
 	await expect(tools).toHaveCSS('opacity', '1');
 	await page.locator('#page-favorite').focus();
 	await expect(page.locator('#page-favorite')).toHaveCSS('opacity', '1');
@@ -53,14 +53,14 @@ test('menus and dialogs share the type scale, elevated surface and reduced-motio
 	await page.locator('#workspace-menu').click();
 	const menu = page.getByRole('menu').last();
 	await expect(menu).toBeVisible();
-	await expect(menu).toHaveCSS('border-radius', '10px');
+	await expect(menu).toHaveCSS('border-radius', '8px');
 	await expect(menu.getByRole('menuitem').first()).toHaveCSS('font-size', '14px');
 	await expect(menu.getByRole('menuitem').first()).toHaveCSS('min-height', '28px');
 	await page.keyboard.press('Escape');
 	await page.locator('#open-search').click();
 	const dialog = page.locator('#quick-find-dialog');
 	await expect(dialog).toBeVisible();
-	await expect(dialog).toHaveCSS('border-radius', '16px');
+	await expect(dialog).toHaveCSS('border-radius', '10px');
 	await expect(page.locator('[data-slot="dialog-overlay"]').last()).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 	await page.keyboard.press('Escape');
 	await expect(dialog).toBeHidden();

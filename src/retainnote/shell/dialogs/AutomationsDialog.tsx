@@ -7,8 +7,10 @@ import { Input } from '@retainnote/ui/input';
 import { NativeSelect, NativeSelectOption } from '@retainnote/ui/native-select';
 import { applyPreset, describeRule, inferPreset, presetName, PRESETS, weekdayNames, type FrequencyPreset, type ScheduleRule } from '../../ai/automations/schedule-rules';
 import { createAutomation, deleteAutomation, listAutomations, pauseAutomation, previewAutomation, runAutomation, updateAutomation, type Automation, type AutomationAsked, type AutomationRun, type SchedulePreview } from '../../api/automations';
-import { Actions, errorText, Frame, Status } from './Frame';
+import { CalendarClock } from '@blog/icons/index.ts';
+import { Actions, Empty, errorText, Frame, Status } from './Frame';
 import { emptyLook, listLook } from './TrashDialog';
+import { askConfirm } from './Confirm';
 
 /**
  * 定时任务 (the AI panel's 对话记录 menu): `open` shows a run's conversation in the AI panel; `chosen`, the AI and options
@@ -123,7 +125,7 @@ export function AutomationsDialog({ open, chosen, agents, models, onClose }: Aut
 			onClose={onClose}
 		>
 			<ul id="automations-list" className={cn(listLook, 'max-h-[60vh]')} aria-label={t('定时任务')}>
-				{tasks && !tasks.length && <li className={emptyLook}>{t('还没有定时任务')}</li>}
+				{tasks && !tasks.length && <li className={emptyLook}><Empty icon={CalendarClock} title={t('还没有定时任务')} /></li>}
 				{tasks?.map((task) => {
 					const last = task.runs[0];
 					const model = task.options.model ? ` · ${task.options.model}` : '';
@@ -162,8 +164,8 @@ export function AutomationsDialog({ open, chosen, agents, models, onClose }: Aut
 										variant="ghost"
 										size="sm"
 										className="automation-delete h-7 px-2 text-(length:--retainnote-fs-caption)"
-										onClick={() => {
-											if (!window.confirm(t('删除定时任务「{name}」？\n它的运行记录也会删掉；它说过话的对话还在。', { name: task.name }))) return;
+										onClick={async () => {
+											if (!(await askConfirm(t('删除定时任务「{name}」？\n它的运行记录也会删掉；它说过话的对话还在。', { name: task.name }), t('删除')))) return;
 											void act(() => deleteAutomation(task.id));
 										}}
 									>

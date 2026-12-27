@@ -55,3 +55,6 @@ materials/sources/
 
 # Generated desktop bundles (each contains a staged copy of the app).
 /tools/desktop-build/out*/
+
+# the icon pack, built (npm run icons:pack)
+packages/icons/dist/

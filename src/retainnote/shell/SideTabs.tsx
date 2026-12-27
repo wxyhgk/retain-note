@@ -1,12 +1,12 @@
 import type { KeyboardEvent } from 'react';
 import { flushSync } from 'react-dom';
-import { Folder, Globe, Library, Sparkles, SquareTerminal, X, type LucideIcon } from 'lucide-react';
+import { Folder, Globe, Library, Sparkles, SquareTerminal, X, type IconType } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { Button, useActions, useShell, type SideTab } from './SideTabs.host';
 
 /** The RetainNote's own tabs' icons; a plugin's tab has its own (or shows its name). */
-const ICONS: Record<string, LucideIcon> = { ai: Sparkles, files: Folder, terminal: SquareTerminal, drive: Library, 'web-browser': Globe };
+const ICONS: Record<string, IconType> = { ai: Sparkles, files: Folder, terminal: SquareTerminal, drive: Library, 'web-browser': Globe };
 
 /** A tab's icon: the RetainNote's, or the plugin's SVG or character; none, its name. */
 function TabMark({ tab }: { tab: SideTab }) {
@@ -44,9 +44,9 @@ export function SideTabs() {
 					aria-selected={entry.key === shown}
 					tabIndex={entry.key === shown ? 0 : -1}
 					data-panel={entry.id.startsWith('side-tab-plugin-') ? entry.key : undefined}
-					title={entry.label}
+					data-tip={entry.key === shown ? undefined : entry.label}
 					aria-label={entry.label}
-					className="flex h-7 min-w-8 flex-none items-center justify-center gap-1.5 rounded-md px-2 text-(length:--retainnote-fs-ui) whitespace-nowrap text-muted-foreground outline-none transition-colors hover:bg-(--retainnote-hover) hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-selected:min-w-0 aria-selected:shrink aria-selected:bg-accent aria-selected:font-medium aria-selected:text-foreground"
+					className="flex h-7 min-w-8 flex-none items-center justify-center gap-1.5 rounded-sm px-2 text-(length:--retainnote-fs-ui) whitespace-nowrap text-muted-foreground outline-none transition-colors hover:bg-(--retainnote-hover) hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-selected:min-w-0 aria-selected:shrink aria-selected:bg-accent aria-selected:font-medium aria-selected:text-foreground"
 					onClick={() => act.chooseTab(entry.key)}
 					onKeyDown={(event) => step(event, at)}
 				>
@@ -54,7 +54,7 @@ export function SideTabs() {
 					{entry.key === shown && (entry.icon || ICONS[entry.key]) && <span className="truncate">{entry.label}</span>}
 				</button>
 			))}
-			<Button id="close-side-panel" type="button" variant="ghost" size="icon-sm" className="ml-auto size-7 flex-none self-center text-muted-foreground hover:text-foreground" aria-label={t('收起右侧面板')} onClick={act.closePanel}>
+			<Button id="close-side-panel" type="button" variant="ghost" size="icon-sm" className="ml-auto size-7 flex-none self-center text-muted-foreground hover:text-foreground" data-tip={t('收起右侧面板')} aria-label={t('收起右侧面板')} onClick={act.closePanel}>
 				<X aria-hidden className="size-4" />
 			</Button>
 		</>

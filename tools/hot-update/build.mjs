@@ -2,6 +2,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { nodeBundleOptions } from '../desktop-build/stage-bundled.mjs';
+import { isBackend } from '../../src/retainnote/updates/backend-catalog.mjs';
 import { views, services } from '../../src/retainnote/updates/catalog.mjs';
 
 export const repository = fileURLToPath(new URL('../../', import.meta.url));
@@ -34,6 +35,11 @@ function sharedImports(id) {
 export async function buildModule(id, { root = repository, entry } = {}) {
 	if (!Object.hasOwn(entries, id)) throw new Error('Unknown update target: ' + id);
 	if (!entry && !entries[id]) throw new Error('Missing --entry for ' + id);
+	if (isBackend(id)) {
+		const { buildBackend } = await import('./backend.mjs');
+		const { format, setup, source } = await buildBackend(id, root, { entry });
+		return JSON.stringify({ format, id, setup, source });
+	}
 	const view = Object.hasOwn(views, id);
 	const options = view
 		? { platform: 'browser', jsx: 'automatic', target: 'es2022', plugins: [sharedImports(id)] }

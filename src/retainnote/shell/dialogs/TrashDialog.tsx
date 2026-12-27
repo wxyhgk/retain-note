@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Search, Trash2, Undo2 } from 'lucide-react';
+import { Search, Trash2, Undo2 } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
@@ -11,7 +11,7 @@ import type { TrashEntry } from '../../types';
 import { fuzzyFilter } from '../../common/fuzzy-find';
 import { timeAgo } from '../../common/time-ago';
 import { Confirm } from './Confirm';
-import { errorText, Frame, Status } from './Frame';
+import { Empty, errorText, Frame, Status } from './Frame';
 import { GlyphIcon } from '@retainnote/ui/glyph-icon';
 
 /** What the trash needs from the RetainNote around it. */
@@ -106,7 +106,7 @@ export function TrashDialog({ host, onClose }: { host: TrashHost; onClose(): voi
 
 	return (
 		<Frame id="trash-dialog" title={t('回收站')} description={t('删除的页面和文件保留 30 天')} className="sm:max-w-[560px]" onClose={onClose} focus={() => field.current}>
-			<label className="flex h-8 items-center gap-2 rounded-sm border border-input bg-(--retainnote-fill) px-2 text-muted-foreground focus-within:border-(--retainnote-focus) focus-within:shadow-[0_0_0_1px_var(--retainnote-focus)]">
+			<label className="flex h-8 items-center gap-2 rounded-sm border border-input bg-(--retainnote-hover) px-2 text-muted-foreground focus-within:border-(--retainnote-focus) focus-within:shadow-(--retainnote-rim-focus)">
 				<Search aria-hidden className="size-(--retainnote-icon-sm) flex-none" />
 				<input
 					ref={field}
@@ -147,7 +147,7 @@ export function TrashDialog({ host, onClose }: { host: TrashHost; onClose(): voi
 						</Tip>
 					</Row>
 				))}
-				{entries?.length === 0 && <li className={emptyLook}>{t('回收站是空的')}</li>}
+				{entries?.length === 0 && <li className={cn(emptyLook, 'self-center')}><Empty icon={Trash2} title={t('回收站是空的')} /></li>}
 				{!!entries?.length && !listed.length && <li className={emptyLook}>{t('没有找到「{query}」', { query: query.trim() })}</li>}
 				{failed && entries === null && (
 					<li className={emptyLook}>

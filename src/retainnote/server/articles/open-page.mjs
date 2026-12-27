@@ -18,12 +18,23 @@ export class OpenPage {
 
 	/**
 	 * @param {{ articles: { list(): Promise<Array<{ slug: string, title?: string }>> }, blogRoot: string, articleFolder: (slug: string) => string }} parts
+	 * @param {ReturnType<OpenPage["snapshot"]>} [state]
 	 */
-	constructor({ articles, blogRoot, articleFolder }) {
+	constructor({ articles, blogRoot, articleFolder }, state = null) {
+		if (state !== null) {
+			if (typeof state?.slug !== 'string' || !state.slug || typeof state.remote !== 'boolean' ||
+				!Number.isSafeInteger(state.at) || Number.isNaN(new Date(state.at).getTime())) {
+				throw new TypeError('Invalid open page snapshot');
+			}
+			this.set(state, { remote: state.remote });
+			if (this.#now) this.#now.at = state.at;
+		}
 		this.#articles = articles;
 		this.#blogRoot = blogRoot;
 		this.#articleFolder = articleFolder;
 	}
+
+	snapshot() { return this.#now; }
 
 	/**
 	 * What the page says is open: a slug (none: no page open), the lines selected in it if any.

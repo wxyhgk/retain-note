@@ -13,6 +13,10 @@ export type ArticleListHost = {
 	openBeside?(slug: string): void;
 	/** 在新标签页打开: the page open stays in its own tab. */
 	openInNewTab?(slug: string): void;
+	/** Its address copied: opened, it is this page; pasted in a note, a link with its title. */
+	copyLink?(article: ArticleSummary): void;
+	/** When it was last edited, better known than the list has it (the page open). */
+	edited?(slug: string): number | null;
 	duplicate(article: ArticleSummary): void;
 	remove(article: ArticleSummary): void;
 	/** Commits it to git; offered when git has changes of it to commit. */

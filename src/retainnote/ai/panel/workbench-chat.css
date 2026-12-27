@@ -14,7 +14,7 @@
 	width: var(--retainnote-h-sm);
 	height: var(--retainnote-h-sm);
 	border-radius: var(--retainnote-radius-md);
-	background: var(--retainnote-fill);
+	background: var(--retainnote-hover);
 }
 .ai-session-mark > svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); }
 .ai-session-info { font-size: var(--retainnote-fs-caption); color: rgb(var(--gray)); line-height: 1.3; }
@@ -29,9 +29,8 @@
 	border-radius: 50%;
 	background: currentColor;
 }
-.ai-session-status[data-state='running']::before { background: var(--retainnote-focus); }
-.ai-session-status[data-state='done']::before { background: var(--success); }
-.ai-session-status[data-state='idle']::before { background: transparent; box-shadow: inset 0 0 0 1px currentColor; }
+.ai-session-status[data-state='running']::before { background: var(--retainnote-lamp); box-shadow: var(--retainnote-lamp-seat); }
+.ai-session-status[data-state='idle']::before { background: transparent; outline: 1px solid currentColor; outline-offset: -1px; }
 .ai-session-status:is([data-state='waiting'], [data-state='failed']) { color: rgb(var(--black)); font-weight: 500; }
 .ai-session-status[data-state='waiting']::before { background: var(--warning); }
 .ai-session-status[data-state='failed']::before { background: var(--danger); }
@@ -55,7 +54,7 @@
 	background: color-mix(in srgb, rgb(var(--gray-dark)) 7%, transparent);
 }
 .ai-pane.is-full .ai-user .ai-bubble { max-width: 76%; font-size: var(--retainnote-sp-15); }
-.ai-pane .ai-user[data-steer] .ai-bubble { background: var(--retainnote-card); box-shadow: inset 0 0 0 1px var(--retainnote-line-strong); }
+.ai-pane .ai-user[data-steer] .ai-bubble { background: var(--retainnote-card); box-shadow: var(--retainnote-ring-strong); }
 .ai-pane .ai-user-files .ai-chip { max-width: 100%; }
 .ai-pane .ai-user-selection { border: 0; border-left: var(--retainnote-sp-2) solid var(--retainnote-line-strong); background: var(--retainnote-card); }
 .ai-pane .ai-row:has(> .ai-user, > .activity-reply) { padding-bottom: var(--retainnote-sp-8); }
@@ -108,7 +107,7 @@
 	width: var(--retainnote-sp-24);
 	height: var(--retainnote-sp-24);
 	border-radius: var(--retainnote-radius-sm);
-	background: var(--retainnote-fill);
+	background: var(--retainnote-hover);
 }
 .ai-pane .activity-capsule.is-toggle:hover .activity-marker { background: var(--retainnote-selected); }
 .ai-pane .activity-capsule .activity-chevron { top: var(--retainnote-sp-5); left: var(--retainnote-sp-5); }
@@ -123,7 +122,7 @@
 .ai-pane .activity-detail .activity-box:not([data-tone='danger']) {
 	padding: var(--retainnote-sp-4) var(--retainnote-sp-8);
 	background: var(--retainnote-card);
-	box-shadow: inset 0 0 0 1px var(--retainnote-line);
+	box-shadow: var(--retainnote-ring);
 }
 
 /* New conversations keep the composer at a stable height while the local shelf
@@ -255,16 +254,17 @@
 /* The same writing surface in the workspace, split and notebook sidebar. */
 .ai-pane .ai-composer-box {
 	background: var(--surface-raised);
-	box-shadow: var(--retainnote-shadow-pop), inset 0 0 0 1px var(--retainnote-line);
+	box-shadow: var(--retainnote-rim-strong), var(--retainnote-shadow-sm);
 }
-.ai-pane .ai-composer-box:focus-within { box-shadow: var(--retainnote-shadow-pop), 0 0 0 1px var(--retainnote-line-strong); }
+.ai-pane .ai-composer-box:focus-within { box-shadow: var(--retainnote-rim-quiet), var(--retainnote-shadow-sm); }
 .ai-pane .ai-composer-box .ai-composer-outer-top { padding: var(--retainnote-sp-12) var(--retainnote-sp-12) 0; }
 .ai-pane .ai-composer-outer-top ~ .ai-composer-inner {
 	border-top: 0;
-	background-color: transparent;
+	background: transparent;
+	box-shadow: none;
 }
 .ai-pane .ai-composer-box[data-seasonal-auto] :is(.ai-seasonal-frost-canvas, .ai-seasonal-snow-canvas) { opacity: .1; }
-.ai-pane .ai-composer .ai-article-chip[data-attached='false'] { background: var(--retainnote-fill); border-color: transparent; }
+.ai-pane .ai-composer .ai-article-chip[data-attached='false'] { background: var(--retainnote-hover); border-color: transparent; }
 .ai-pane .ai-composer .ai-reference-toggle:not(:hover,:focus-visible,[data-state='open']) { color: var(--retainnote-muted); }
 .ai-pane .ai-toolbar .ai-title { font-weight: 500; }
 @container ai-composer (min-width: 540px) {

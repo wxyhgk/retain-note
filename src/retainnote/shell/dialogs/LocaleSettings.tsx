@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Languages } from 'lucide-react';
+import { Languages } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
@@ -39,14 +39,14 @@ export function LocaleSettings() {
 				<div className="grid min-w-0 flex-1 gap-0.5">
 					<span className="text-(length:--retainnote-fs-ui) font-semibold text-accent-foreground">{t('语言')}</span>
 				</div>
-				<div id="retainnote-locale" role="radiogroup" aria-label={t('语言')} className="flex flex-none flex-wrap gap-1 rounded-lg bg-(--retainnote-fill) p-1">
+				<div id="retainnote-locale" role="radiogroup" aria-label={t('语言')} className="flex flex-none flex-wrap gap-1 rounded-md border border-input bg-(--retainnote-well) p-[2px] shadow-(--retainnote-well-edge)">
 					{options.map((entry) => (
 						<button
 							key={entry.id}
 							type="button"
 							role="radio"
 							aria-checked={chosen === entry.id}
-							className={cn('rounded-md px-2.5 py-1 text-(length:--retainnote-fs-ui) text-muted-foreground transition-colors duration-(--retainnote-dur-fast) hover:text-foreground', chosen === entry.id && 'bg-background font-medium text-foreground shadow-sm')}
+							className={cn('rounded-sm px-2.5 py-1 text-(length:--retainnote-fs-ui) text-muted-foreground transition-colors duration-(--retainnote-dur-fast) hover:text-foreground', chosen === entry.id && 'bg-(image:--retainnote-key) font-medium text-foreground shadow-sm')}
 							onClick={() => choose(entry.id)}
 						>
 							{entry.name}

@@ -14,8 +14,7 @@ export const SCIENCE_SLASH_LANGUAGES = SCIENCE_BLOCK_KINDS.map((kind) => ({
 }));
 
 const scienceSlashIcon =
-	'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"' +
-	' fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3h6M10 3v5L4.5 18a2 2 0 0 0 1.8 3h11.4a2 2 0 0 0 1.8-3L14 8V3"/></svg>';
+	'<svg xmlns="http://www.w3.org/2000/svg" class="lucide lucide-flask-conical" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M7 1.75L17 1.75L17 4.25L15.5 4.25L15.5 8.75L21.75 19L20 22.25L4 22.25L2.25 19L8.5 8.75L8.5 4.25L7 4.25zM11 4.25L13 4.25L13 9.5L15.4 13.5L8.6 13.5L11 9.5z" fill="currentColor" stroke="none" fill-rule="evenodd"/></svg>';
 
 /** A new, empty chemistry block of this language where the caret's (emptied) line is, the caret in it. */
 function insertScienceBlock(view: EditorView, info: string): void {

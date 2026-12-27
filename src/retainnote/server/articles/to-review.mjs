@@ -44,6 +44,19 @@ export class ToReview {
 		this.now = now;
 	}
 
+	// Access private slots in the generation that owns their class brand.
+	handoff() {
+		return { writing: this.#writing, kept: this.#kept, listeners: this.#listeners };
+	}
+
+	adopt(previous) {
+		if (!previous) return;
+		const state = previous.handoff();
+		this.#writing = state.writing;
+		this.#kept = state.kept;
+		this.#listeners = state.listeners;
+	}
+
 	/** Told `{ type: 'page', slug, page }` (`page` null: looked at, or gone); returns the function that stops it. */
 	subscribe(listener) {
 		this.#listeners.add(listener);

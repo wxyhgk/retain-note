@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Archive, Plus, Trash2 } from 'lucide-react';
+import { Archive, Plus, Trash2 } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { Popover, PopoverContent, PopoverTrigger } from '../../ui/popover';

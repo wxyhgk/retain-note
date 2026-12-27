@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import { test } from 'node:test';
 
 import { RetainNoteApi } from '../api.mjs';
+import { appRoutes } from './apps.mjs';
 import { taskRoutes } from './tasks.mjs';
 
 async function serve(api, t) {
@@ -15,7 +16,7 @@ async function serve(api, t) {
 	await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 	t.after(() => server.close());
 	return {
-		request: (path) => fetch('http://127.0.0.1:' + server.address().port + '/api/retainnote' + path),
+		request: (path, options) => fetch('http://127.0.0.1:' + server.address().port + '/api/retainnote' + path, options),
 		requestReceived,
 	};
 }
@@ -32,13 +33,6 @@ test('task routes wait for persisted tasks before reading task state', async (t)
 	const api = new RetainNoteApi();
 	taskRoutes(api, {
 		tasks: { ready: readiness.promise, get: () => ({ restored }) },
-		miniApps: {},
-		appPackages: {},
-		projectApps: {},
-		appCapabilities: {},
-		appCheckpoints: {},
-		programEnv: () => ({}),
-		articleFolder: () => '',
 	});
 	const server = await serve(api, t);
 	const response = server.request('/tasks/task-1');
@@ -49,25 +43,27 @@ test('task routes wait for persisted tasks before reading task state', async (t)
 	assert.deepEqual(await (await response).json(), { restored: true });
 });
 
-test('app routes wait for the initial app capability scan', async (t) => {
+test('listing manifests does not wait for capabilities, but creating an app does', { timeout: 5000 }, async (t) => {
 	const readiness = pending();
-	let listed = false;
 	const api = new RetainNoteApi();
-	taskRoutes(api, {
-		tasks: { ready: Promise.resolve() },
-		startupReady: { apps: readiness.promise },
-		miniApps: { list: async () => { listed = true; return [{ id: 'sample' }]; } },
+	let created = false;
+	appRoutes(api, {
+		appsReady: readiness.promise,
+		miniApps: {
+			list: async () => [{ id: 'sample' }],
+			create: async ({ name }) => { created = true; return { name }; },
+		},
 		appPackages: { list: async () => [] },
-		projectApps: {},
-		appCapabilities: {},
-		appCheckpoints: {},
-		programEnv: () => ({}),
-		articleFolder: () => '',
 	});
 	const server = await serve(api, t);
-	const response = server.request('/apps');
+	const creating = server.request('/apps', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'new' }) });
 	await server.requestReceived;
-	assert.equal(listed, false);
-	readiness.resolve();
-	assert.deepEqual(await (await response).json(), { apps: [{ id: 'sample' }] });
+	try {
+		assert.deepEqual(await (await server.request('/apps')).json(), { apps: [{ id: 'sample' }] });
+		assert.equal(created, false);
+	} finally {
+		readiness.resolve();
+	}
+	assert.deepEqual(await (await creating).json(), { name: 'new' });
+	assert.equal(created, true);
 });

@@ -6,7 +6,7 @@ import { SPRING } from '../../ui/motion';
 import { Tabs as TabsPrimitive } from 'radix-ui';
 import { Popover, PopoverContent, PopoverTrigger } from '../../ui/popover';
 
-import { Check, Copy, CornerUpLeft, MessagesSquare, MessageCircleQuestion, TextQuote } from 'lucide-react';
+import { Check, Copy, CornerUpLeft, MessagesSquare, MessageCircleQuestion, TextQuote } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { WIDGET_ASK, WIDGET_START, WIDGET_STATE, type WidgetAsk, type WidgetStart, type WidgetTold } from '@blog/kernel/widget-events.ts';

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ShieldAlert } from 'lucide-react';
+import { ShieldAlert } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { installOpenCode, opencodeStatus, useOpenCode, type OpenCodeShown } from '../../api/conversations';

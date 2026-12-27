@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { Search } from 'lucide-react';
+import { Search } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { Kbd } from '@retainnote/ui/kbd';

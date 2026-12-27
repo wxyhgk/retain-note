@@ -1,4 +1,4 @@
-import { app, BaseWindow, Menu, Notification, WebContentsView, ipcMain, screen, shell, session } from 'electron';
+import { app, BaseWindow, clipboard, Menu, Notification, WebContentsView, ipcMain, screen, shell, session } from 'electron';
 
 // The shell's own files live where the Tauri app kept its config (blog.retainnote.app), so window
 // places and zoom carry over from it untouched.
@@ -25,6 +25,7 @@ import { randomBytes } from 'node:crypto';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { appendFileSync, closeSync, createWriteStream, existsSync, mkdirSync, openSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { createCdpHttpBridge } from './cdp-http.js';
+import { textMenu } from './text-menu.js';
 import { listenForUpgrade } from './windows-upgrade.js';
 import { configuredNotes, fastEnvironment as makeFastEnvironment, readLoginPath, resolveNodeExecutable, startupNavigation, waitForReadyLine } from './startup.js';
 import type { Server } from 'node:http';
@@ -393,6 +394,17 @@ function trustedView(owner?: () => BaseWindow | null): WebContentsView {
 	view.webContents.once('destroyed', () => {
 		trustedContents.delete(view.webContents.id);
 		viewOwners.delete(view.webContents.id);
+	});
+	const contents = view.webContents;
+	contents.on('context-menu', (_event, asked) => {
+		const items = textMenu(asked, {
+			replace: (word) => contents.replaceMisspelling(word),
+			learn: (word) => { contents.session.addWordToSpellCheckerDictionary(word); },
+			copyImage: (x, y) => contents.copyImageAt(x, y),
+			copyText: (text) => clipboard.writeText(text),
+			open: (url) => { void shell.openExternal(url); },
+		});
+		if (items.length) Menu.buildFromTemplate(items).popup();
 	});
 	view.webContents.setWindowOpenHandler(({ url }) => {
 		const parsed = new URL(url);

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Globe, MonitorSmartphone, Network, QrCode, ShieldCheck, Tablet, Wifi } from 'lucide-react';
+import { Globe, MonitorSmartphone, Network, QrCode, ShieldCheck, Tablet, Wifi } from '@blog/icons/index.ts';
 import { PairingCode } from './PairingCode';
 
 import { t } from '@blog/i18n/index.mjs';

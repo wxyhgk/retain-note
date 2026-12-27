@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, openRetainNote, paste, resetFixture, savedMarkdown, saveStatus } from './retainnote.ts';
+import { appendToFixture, editor, openRetainNote, paste, resetFixture, savedMarkdown, saveStatus, submenuItem } from './retainnote.ts';
 
 // A web page named in a sentence (the bookmark plugin's link-mention.ts): its site's icon and its title, one piece;
 // in the file a plain link titled `mention`. 提及 among what an address pasted alone on its line may become.
@@ -83,8 +83,7 @@ test('a line that is only a link turns into a mention from the block menu (转�
 	const handle = page.locator('.milkdown-block-handle .operation-item').last();
 	await expect(handle).toBeVisible();
 	await handle.click();
-	const menu = page.locator('.milkdown-block-menu');
-	await menu.locator('[data-key="link-link_mention"]').click();
+	await (await submenuItem(page, 'turn-into', 'link-link_mention')).click();
 	await expect(editor(page).locator('.link-mention .link-mention-title')).toHaveText('一篇论文');
 	expect(await save(page)).toContain('\n[一篇论文](https://example.com/paper "mention")\n');
 });

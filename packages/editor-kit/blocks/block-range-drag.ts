@@ -520,7 +520,7 @@ function dragGhost(view: EditorView): HTMLElement | null {
 }
 
 /** A point on the page for a menu to open at: where the pointer is. */
-function pointerAnchor(x: number, y: number): HTMLElement {
+export function pointerAnchor(x: number, y: number): HTMLElement {
 	anchor ??= Object.assign(document.createElement('div'), { className: 'pm-pointer-anchor' });
 	Object.assign(anchor.style, { position: 'fixed', left: `${x}px`, top: `${y}px`, width: '0', height: '0', pointerEvents: 'none' });
 	if (!anchor.isConnected) document.body.append(anchor);

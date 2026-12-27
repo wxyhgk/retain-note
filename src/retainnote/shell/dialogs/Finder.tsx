@@ -1,6 +1,6 @@
 import { useRef, type ReactNode } from 'react';
 import { Command as CommandPrimitive } from 'cmdk';
-import { CornerDownLeft } from 'lucide-react';
+import { CornerDownLeft } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';

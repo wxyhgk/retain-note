@@ -21,11 +21,10 @@ export class TerminalUnavailableError extends Error {
  * closing its stdin makes it exit.
  */
 export class TerminalHost {
-	#child = null;
-	#ready = null;
-	#acks = new Map();
+	#session;
 
-	constructor(crateRoot, { cargo = 'cargo', binary = join(crateRoot, 'target', 'release', process.platform === 'win32' ? 'retainnote-terminal.exe' : 'retainnote-terminal'), spawnImpl = spawn } = {}) {
+	constructor(crateRoot, { cargo = 'cargo', binary = join(crateRoot, 'target', 'release', process.platform === 'win32' ? 'retainnote-terminal.exe' : 'retainnote-terminal'), spawnImpl = spawn, session = { child: null, ready: null, acks: new Map() } } = {}) {
+		this.#session = session;
 		this.crateRoot = crateRoot;
 		this.cargo = cargo;
 		this.binary = binary;
@@ -41,40 +40,41 @@ export class TerminalHost {
 		const port = await this.#start();
 		const ticket = randomBytes(32).toString('hex');
 		const granted = new Promise((resolve, reject) => {
-			this.#acks.set(ticket, resolve);
+			this.#session.acks.set(ticket, resolve);
 			setTimeout(() => {
-				if (this.#acks.delete(ticket)) reject(new TerminalUnavailableError(t('终端程序没有响应')));
+				if (this.#session.acks.delete(ticket)) reject(new TerminalUnavailableError(t('终端程序没有响应')));
 			}, 5000);
 		});
 		// Gone between its start and now (it crashed): the next terminal starts it again.
-		if (!this.#child?.stdin.writable) {
-			this.#acks.delete(ticket);
+		if (!this.#session.child?.stdin.writable) {
+			this.#session.acks.delete(ticket);
 			throw new TerminalUnavailableError(t('终端程序刚刚退出了，再试一次'));
 		}
-		this.#child.stdin.write(`${JSON.stringify({ ticket, cwd, env })}\n`);
+		this.#session.child.stdin.write(`${JSON.stringify({ ticket, cwd, env })}\n`);
 		await granted;
 		return { url: `ws://127.0.0.1:${port}/pty?ticket=${ticket}` };
 	}
 
 	close() {
-		this.#child?.stdin.end();
-		this.#child = null;
-		this.#ready = null;
+		this.#session.child?.stdin.end();
+		this.#session.child = null;
+		this.#session.ready = null;
 	}
 
 	#start() {
-		this.#ready ??= this.#launch().catch((error) => {
-			this.#ready = null;
+		this.#session.ready ??= this.#launch().catch((error) => {
+			this.#session.ready = null;
 			throw error;
 		});
-		return this.#ready;
+		return this.#session.ready;
 	}
 
 	async #launch() {
 		// The desktop stage ships a prebuilt host, with no Rust sources or toolchain.
 		if (existsSync(join(this.crateRoot, 'Cargo.toml')) || !existsSync(this.binary)) await this.#build();
+		const session = this.#session;
 		const child = this.spawnImpl(this.binary, [], { stdio: ['pipe', 'pipe', 'inherit'], windowsHide: true });
-		this.#child = child;
+		session.child = child;
 		// Written to as it exits: the write fails (EPIPE), the server goes on.
 		child.stdin.on('error', () => {});
 		const lines = createInterface({ input: child.stdout });
@@ -98,14 +98,14 @@ export class TerminalHost {
 			} catch {
 				return;
 			}
-			const ack = this.#acks.get(message.granted);
-			if (ack && this.#acks.delete(message.granted)) ack();
+			const ack = session.acks.get(message.granted);
+			if (ack && session.acks.delete(message.granted)) ack();
 		});
 		child.on('exit', () => {
 			// Gone (crashed, or killed by hand): the next terminal starts it again.
-			if (this.#child === child) {
-				this.#child = null;
-				this.#ready = null;
+			if (session.child === child) {
+				session.child = null;
+				session.ready = null;
 			}
 		});
 		return port;

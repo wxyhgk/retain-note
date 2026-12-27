@@ -90,7 +90,8 @@ test('只看这一节: that heading and its section alone, the bar or Esc back t
 test('标题编号 in the page menu numbers the headings as shown, from the highest used, written only as numbered: true', async ({ page }) => {
 	await openRetainNote(page);
 	await page.locator('#page-menu').click();
-	await page.getByRole('menuitem', { name: '标题编号' }).click();
+	await page.getByRole('menuitemcheckbox', { name: '标题编号' }).click();
+	await page.keyboard.press('Escape');
 	await expect(heading(page, '第一节')).toHaveAttribute('data-number', '1');
 	await expect(editor(page).locator('h3', { hasText: '小节' })).toHaveAttribute('data-number', '1.1');
 	await expect(heading(page, '第二节')).toHaveAttribute('data-number', '2');
@@ -111,7 +112,10 @@ test('标题编号 in the page menu numbers the headings as shown, from the high
 	await page.reload();
 	await expect(heading(page, '第二节')).toHaveAttribute('data-number', '3');
 	await page.locator('#page-menu').click();
-	await page.getByRole('menuitem', { name: '标题编号 ✓' }).click();
+	const numbered = page.getByRole('menuitemcheckbox', { name: '标题编号' });
+	await expect(numbered).toHaveAttribute('aria-checked', 'true');
+	await numbered.click();
+	await page.keyboard.press('Escape');
 	await expect(heading(page, '第二节')).not.toHaveAttribute('data-number');
 	await page.keyboard.press('ControlOrMeta+s');
 	await expect(saveStatus(page)).toHaveText('已保存');

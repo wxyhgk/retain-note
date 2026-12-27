@@ -27,14 +27,14 @@
  */
 
 import { isValidElement, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
-import type { LucideIcon } from 'lucide-react';
+import type { IconType } from '@blog/icons/index.ts';
 
 import { Label } from '@retainnote/ui/label';
 import { cn } from '@retainnote/lib/utils';
 import { Hint } from './settings-parts';
 
 interface HeaderProps {
-	icon?: LucideIcon | ReactNode;
+	icon?: IconType | ReactNode;
 	title?: ReactNode;
 	description?: ReactNode;
 	/** Ties the title to the control it labels, so clicking the title works it. */
@@ -48,7 +48,7 @@ interface HeaderProps {
 function PanelHeader({ icon: Icon, title, description, htmlFor, control, as = 'div' }: HeaderProps) {
 	if (!title && !description && !control) return null;
 	const glyph = !Icon ? null : isValidElement(Icon) ? Icon : (() => {
-		const Glyph = Icon as LucideIcon;
+		const Glyph = Icon as IconType;
 		return <Glyph className="size-(--retainnote-icon-sm) shrink-0 text-muted-foreground" aria-hidden="true" />;
 	})();
 	const heading = title ? (
@@ -105,7 +105,7 @@ export function AgentPanelGroup({ title, description, actions, children, classNa
 interface AgentPanelCardProps extends Omit<ComponentProps<'div'>, 'title'> {
 	/** Small glyph in front of the title; leave it out when the option has no
 	 *  natural icon rather than inventing one. */
-	icon?: LucideIcon | ReactNode;
+	icon?: IconType | ReactNode;
 	title?: ReactNode;
 	/** One line on what the card is for, under the title. */
 	description?: ReactNode;

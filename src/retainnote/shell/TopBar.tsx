@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
-import { ChevronLeft, ChevronRight, Columns2, Ellipsis, ExternalLink, FileText, History, PanelLeft, PanelRight, Star, UsersRound } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Columns2, Ellipsis, ExternalLink, FileText, History, PanelLeft, PanelRight, Star, UsersRound } from '@blog/icons/index.ts';
 
 import { locale, t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
@@ -20,8 +20,9 @@ function viewName(view: Exclude<View, 'editor'>): string {
 	return names[view];
 }
 
-function IconButton({ className, ...props }: ComponentProps<'button'>) {
-	return <Button type="button" variant="ghost" size="icon-sm" className={cn('text-muted-foreground hover:text-foreground active:bg-(--retainnote-pressed) aria-pressed:text-foreground disabled:opacity-40', className)} {...props} />;
+/** `tip`, `keys`: what it does and its key, said beside it (Tips.tsx). */
+function IconButton({ className, tip, keys, ...props }: ComponentProps<'button'> & { tip: string; keys?: string }) {
+	return <Button type="button" variant="ghost" size="icon-sm" data-tip={tip} data-tip-keys={keys} aria-label={tip} className={cn('text-muted-foreground hover:text-foreground aria-pressed:text-foreground data-menu-open:text-foreground disabled:opacity-40', className)} {...props} />;
 }
 
 // From Kettu: src/renderer/src/features/shell/back-forward.tsx (adapted): ‹ and › step as they did; held down (as a
@@ -62,7 +63,9 @@ function HistoryButton({ direction }: { direction: 'back' | 'forward' }) {
 			id={back ? 'go-back' : 'go-forward'}
 			aria-label={label}
 			aria-haspopup="menu"
-			title={`${next ? (back ? t('后退到「{title}」', { title: next.title }) : t('前进到「{title}」', { title: next.title })) : label} (${keys})\n${t('按住或右键：最近去过的页面')}`}
+			tip={next ? (back ? t('后退到「{title}」', { title: next.title }) : t('前进到「{title}」', { title: next.title })) : label}
+			keys={keys}
+			data-tip-more={t('按住或右键：最近去过的页面')}
 			disabled={!nav[direction]}
 			className={back ? undefined : 'mr-1'}
 			onPointerDown={(event) => {
@@ -120,8 +123,8 @@ export function TopBar() {
 			<div className="bar-navigation flex min-w-0 items-center gap-1 text-(length:--retainnote-fs-ui)">
 				<IconButton
 					id="toggle-sidebar"
-					aria-label={sidebarCollapsed ? t('展开侧边栏') : t('收起侧边栏')}
-					title={`${sidebarCollapsed ? t('展开侧边栏') : t('收起侧边栏')} (${keyHint(SIDEBAR_KEY)})`}
+					tip={sidebarCollapsed ? t('展开侧边栏') : t('收起侧边栏')}
+					keys={keyHint(SIDEBAR_KEY)}
 					aria-pressed={sidebarCollapsed}
 					className="mr-1"
 					onClick={toggleSidebar}
@@ -161,31 +164,31 @@ export function TopBar() {
 				>
 					{status.text}
 				</span>
-				<Button asChild variant="ghost" size="icon-sm" className="text-muted-foreground hover:text-foreground active:bg-(--retainnote-pressed) max-[720px]:hidden">
-					<a id="open-article" href={articleHref} target="_blank" hidden={!article} title={t('在博客上打开')} aria-label={t('在博客上打开')}>
+				<Button asChild variant="ghost" size="icon-sm" className="text-muted-foreground hover:text-foreground max-[720px]:hidden">
+					<a id="open-article" href={articleHref} target="_blank" hidden={!article} data-tip={t('在博客上打开')} aria-label={t('在博客上打开')}>
 						<ExternalLink aria-hidden />
 					</a>
 				</Button>
 				{article && slug && typeof location !== 'undefined' && location.protocol === 'http:' && (
-					<Button id="share-page" variant="ghost" size="sm" aria-label={t('共享页面')} title={t('共享页面')} aria-haspopup="dialog" onClick={() => act.sharePage()}>
+					<Button id="share-page" variant="ghost" size="sm" aria-label={t('共享页面')} data-tip={t('共享页面')} aria-haspopup="dialog" onClick={() => act.sharePage()}>
 						{/* The word alone, as Notion's; its icon where there is no room for the word. */}
 						<UsersRound aria-hidden className="min-[721px]:hidden" /><span className="max-[720px]:hidden">{t('共享')}</span>
 					</Button>
 				)}
-				<IconButton id="page-favorite" className="aria-pressed:text-(--warning) aria-pressed:hover:text-(--warning)" aria-pressed={favorite} aria-label={favorite ? t('移出常用') : t('加入常用')} title={favorite ? t('移出常用') : t('加入常用')} hidden={!article} onClick={() => act.toggleFavorite()}>
+				<IconButton id="page-favorite" className="aria-pressed:text-(--warning) aria-pressed:hover:text-(--warning)" aria-pressed={favorite} tip={favorite ? t('移出常用') : t('加入常用')} hidden={!article} onClick={() => act.toggleFavorite()}>
 					<Star aria-hidden className={favorite ? 'fill-current' : ''} />
 				</IconButton>
 				{/* AI 问答: the panel's 对话记录, 新对话 and ···, put here by it as its title is. */}
 				<div id="chat-bar-actions" className="chat-bar-actions" data-host hidden={view !== 'chat' || managing} />
-				<IconButton id="chat-split" hidden={view !== 'chat' || managing} title={t('对话分屏')} aria-label={t('对话分屏')} aria-haspopup="menu">
+				<IconButton id="chat-split" hidden={view !== 'chat' || managing} tip={t('对话分屏')} aria-haspopup="menu">
 					<Columns2 aria-hidden />
 				</IconButton>
 				<div id="workbench-tools-actions" data-host hidden={view !== 'chat' || managing} />
-				<IconButton id="toggle-side-panel" className="aria-pressed:bg-(--retainnote-pressed)" aria-pressed={panelOpen} aria-label={panelOpen ? t('收起右侧面板') : t('展开右侧面板')} title={panelOpen ? t('收起右侧面板') : t('展开右侧面板')} onClick={act.togglePanel}>
+				<IconButton id="toggle-side-panel" className="aria-pressed:bg-(--retainnote-pressed)" aria-pressed={panelOpen} tip={panelOpen ? t('收起右侧面板') : t('展开右侧面板')} onClick={act.togglePanel}>
 					<PanelRight aria-hidden />
 				</IconButton>
 				{article && (
-					<IconButton id="page-menu" aria-label={t('页面菜单')} title={t('页面菜单')} onClick={(event) => act.pageMenu(event.currentTarget)}>
+					<IconButton id="page-menu" tip={t('页面菜单')} aria-haspopup="menu" onClick={(event) => act.pageMenu(event.currentTarget)}>
 						<Ellipsis aria-hidden />
 					</IconButton>
 				)}

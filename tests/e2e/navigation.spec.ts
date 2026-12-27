@@ -83,8 +83,12 @@ test('a row’s ⋯ opens what can be done to it', async ({ page }) => {
 	const item = row(page, TITLE);
 	await item.hover();
 	await item.locator('.page-more').click();
-	await expect(page.getByRole('menuitem')).toHaveText(['在新标签页打开', '在旁边打开', '重命名F2', '在下面新建页面', '在侧栏新建子页面Insert', '在下面新建数据库', '加入常用', '移到…', '复制一份', '移到回收站']);
+	await expect(page.getByRole('menuitem')).toHaveText(['加入常用', '复制链接', '复制一份', '重命名F2', '移到…', '移到回收站⌫', '在下面新建', '在新标签页打开', '在旁边打开']);
+	await expect(page.locator('.context-menu')).toContainText(/上次编辑：/u);
+	await page.getByRole('menuitem', { name: '在下面新建' }).press('ArrowRight');
+	await expect(page.locator('.context-menu, [data-slot="dropdown-menu-sub-content"]').last().getByRole('menuitem')).toHaveText(['在下面新建页面', '在侧栏新建子页面Insert', '在下面新建数据库']);
 	await page.keyboard.press('Escape');
+	await expect(page.getByRole('menuitem')).toHaveCount(0);
 });
 
 /** The page's ⋯ opened, and one of its lines taken. */
@@ -93,15 +97,20 @@ async function fromPageMenu(page: Page, name: string): Promise<void> {
 	await page.getByRole('menuitem', { name, exact: true }).click();
 }
 
-test('the page’s ⋯ in Notion’s order: the page itself first, then how it looks, the AI, in and out, the blog, its versions with when it was edited', async ({ page }) => {
+test('the page’s ⋯ in Notion’s order: the page itself first, then how it looks, the AI, in and out, the blog, its versions, when it was edited at the foot', async ({ page }) => {
 	await openRetainNote(page);
 	await page.locator('#page-menu').click();
-	const lines = await page.getByRole('menuitem').allTextContents();
-	expect(lines.slice(0, 9)).toEqual(['复制页面内容', '复制一份', '移到…', '加入常用', '移到回收站', '全宽', '标题编号', '中英文之间加空格', '问这篇']);
+	const lines = await page.locator('.context-menu [role^="menuitem"]').allTextContents();
+	expect(lines.slice(0, 10)).toEqual(['加入常用', '复制链接', '复制页面内容', '复制一份', '移到…', '移到回收站', '全宽', '标题编号', '中英文之间加空格', '问这篇']);
 	// Nothing it had before is gone.
-	for (const line of ['导入 Markdown 到这页下面…', '从 Notion 导入到这页下面…', '剪藏网页到这页下面…', '导出 Markdown', '发送到 Notion', '存为模板…', '发布到博客…', '复制博客链接']) expect(lines).toContain(line);
+	for (const line of ['导入到这页下面', '导出', '存为模板…', '发布到博客…', '复制博客链接']) expect(lines).toContain(line);
 	expect(lines.some((line) => /^在 ?(Finder|文件管理器) ?中显示$/u.test(line))).toBe(true);
-	expect(lines.at(-1)).toMatch(/^历史版本…(刚刚|.+前|昨天|前天)$/u);
+	expect(lines.at(-1)).toBe('历史版本…');
+	await expect(page.locator('.context-menu')).toContainText(/上次编辑：(刚刚|.+前|昨天|前天)$/u);
+	await page.getByRole('menuitem', { name: '导入到这页下面' }).click();
+	for (const name of ['导入 Markdown 文件…', '导入 Markdown 文件夹…', '从 Notion 导入…', '剪藏网页…']) await expect(page.getByRole('menuitem', { name })).toBeVisible();
+	await page.getByRole('menuitem', { name: '导出', exact: true }).click();
+	for (const name of ['导出 Markdown', '发送到 Notion']) await expect(page.getByRole('menuitem', { name, exact: true })).toBeVisible();
 });
 
 test('⋯ › 复制页面内容 saves what was just typed, then copies the page’s Markdown; refused, or not saved, it says so', async ({ page }) => {

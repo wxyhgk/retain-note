@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { localCertificate } from '../remote/certificate.mjs';
 import { buildGuest } from './guest-build.mjs';
 import { privateAddress } from './public-endpoint.mjs';
-import { RoomError } from './room.mjs';
+import { RoomError } from './room-error.mjs';
 
 export function addresses() {
 	return [...new Set(Object.values(networkInterfaces()).flat().filter(ip =>

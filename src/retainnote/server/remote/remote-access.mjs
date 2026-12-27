@@ -11,6 +11,8 @@ import { constants as zlib, createBrotliCompress, createGzip } from 'node:zlib';
 
 import { readSettings, updateSettings } from '@blog/kernel/settings-file.mjs';
 import { t } from '@blog/i18n/index.mjs';
+import { compressionFor } from './compression.live.mjs';
+export { compressionFor };
 import { pairingPage } from './pairing-page.mjs';
 import { localCertificate } from './certificate.mjs';
 
@@ -60,17 +62,26 @@ export class RemoteAccess {
 	 *   `folder` keeps the certificate; `target` is the RetainNote's own server's port (null before it listens); `opened`
 	 *   is told when the door opens.
 	 */
-	constructor({ settingsFile, folder, target, opened = () => {}, port, listenHost = '0.0.0.0' }) {
+	constructor({ settingsFile, folder, target, opened = () => {}, port, listenHost = '0.0.0.0' }, handlers = () => ({ pairingPage, compressionFor }), { listener, state, dispatch } = {}) {
+		this.listener = listener ?? { server: null };
+		this.dispatch = dispatch ?? (() => this);
+		this.handlers = handlers;
 		this.settingsFile = settingsFile;
 		this.folder = folder;
 		this.target = target;
 		this.opened = opened;
 		this.wanted = port;
 		this.listenHost = listenHost;
-		this.server = null;
+		this.fingerprint = state?.fingerprint;
 		/** The pairing code shown now: `{ code, expires, tries }`. */
-		this.code = null;
-		this.seen = new Map();
+		this.code = state?.code ?? null;
+		this.seen = new Map(state?.seen);
+	}
+
+	get server() { return this.listener.server; }
+
+	snapshot() {
+		return { code: this.code, seen: [...this.seen], fingerprint: this.fingerprint };
 	}
 
 	async #settings() {
@@ -132,8 +143,9 @@ export class RemoteAccess {
 		if (this.server) return;
 		const { key, cert, fingerprint } = await this.#certificate();
 		this.fingerprint = fingerprint;
-		const server = createServer({ key, cert }, (request, response) => void this.#handle(request, response));
-		server.on('upgrade', (request, socket, head) => void this.#upgrade(request, socket, head));
+		const dispatch = this.dispatch;
+		const server = createServer({ key, cert }, (request, response) => void dispatch().handle(request, response));
+		server.on('upgrade', (request, socket, head) => void dispatch().upgrade(request, socket, head));
 		const port = this.wanted ?? (await this.#settings()).port;
 		await new Promise((done, failed) => {
 			server.once('error', failed);
@@ -142,14 +154,14 @@ export class RemoteAccess {
 				done();
 			});
 		});
-		this.server = server;
+		this.listener.server = server;
 		this.opened();
 	}
 
 	async stop() {
 		this.code = null;
 		const server = this.server;
-		this.server = null;
+		this.listener.server = null;
 		if (!server) return;
 		server.closeAllConnections?.();
 		await new Promise((done) => server.close(() => done()));
@@ -216,7 +228,8 @@ export class RemoteAccess {
 		return send(response, 200, { id: device.id, key });
 	}
 
-	async #handle(request, response) {
+	async handle(request, response) {
+		const { pairingPage, compressionFor } = this.handlers();
 		const path = (request.url ?? '/').split('?', 1)[0];
 		if (request.method === 'POST' && path === '/pair') return this.#pair(request, response);
 		const device = await this.#device(request);
@@ -264,7 +277,7 @@ export class RemoteAccess {
 	}
 
 	/** A WebSocket (the terminal, Vite's line to the page): let through as the RetainNote's own page's, once the device is known. */
-	async #upgrade(request, socket, head) {
+	async upgrade(request, socket, head) {
 		const port = this.target();
 		const device = port ? await this.#device(request) : null;
 		if (!port || !device) {
@@ -289,21 +302,6 @@ export class RemoteAccess {
 			side.on('close', end);
 		}
 	}
-}
-
-/** What compresses well (scripts, styles, pages, data, WebAssembly); pictures, videos and archives are already. */
-const COMPRESSIBLE = /^(?:text\/|application\/(?:javascript|json|wasm|xml|manifest\+json)|image\/svg\+xml)/u;
-
-/**
- * How what the RetainNote answers goes on compressed: brotli, else gzip, as the device takes them; or not at all. Only
- * what has a length: an answer that streams (the AI's, a command's output) goes as it comes, nothing held back.
- */
-export function compressionFor(request, answer) {
-	if (request.method === 'HEAD' || answer.statusCode !== 200) return null;
-	if (answer.headers['content-encoding'] || !COMPRESSIBLE.test(answer.headers['content-type'] ?? '')) return null;
-	if (!(Number(answer.headers['content-length']) > 1024)) return null;
-	const accepted = String(request.headers['accept-encoding'] ?? '');
-	return /\bbr\b/u.test(accepted) ? 'br' : /\bgzip\b/u.test(accepted) ? 'gzip' : null;
 }
 
 /**

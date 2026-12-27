@@ -1,4 +1,4 @@
-import { Copy, ExternalLink, Eye, FileInput, FolderOpen, FolderPlus, FolderSearch, PenLine, RefreshCw, Sparkles, Trash2, Upload } from 'lucide-react';
+import { Eye, FileInput, FolderOpen, FolderPlus, FolderSearch, RefreshCw, Sparkles, SquareArrowOutUpRight, Upload } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { officeKind } from '@blog/office/kinds.mjs';
@@ -19,10 +19,12 @@ import {
 	type DriveEntry,
 	type DriveInfo,
 } from '../../api/client.ts';
-import { showContextMenu, type MenuItem } from '../../common/context-menu.ts';
+import { menuGroups, showContextMenu } from '../../common/context-menu.ts';
+import { shownKey } from '../../common/shortcuts.ts';
 import { showToast } from '../../common/toast.ts';
 import { createStore, type Store } from '../../common/store.ts';
 import { fileName, parentPath } from '../article-files.ts';
+import { fileMenu, revealLabel } from '../file-menu.ts';
 import { errorMessage, NO_STATUS, statusLine, type Status } from '../shared/status.ts';
 
 export type DriveBrowserHost = {
@@ -236,19 +238,35 @@ export function createDriveState(host: DriveBrowserHost) {
 		menu(entry: DriveEntry | null, at: { x: number; y: number } | HTMLElement): void {
 			const { info } = get();
 			const article = host.article();
-			const items: MenuItem[] = [];
-			if (entry) {
-				items.push({ label: entry.kind === 'directory' ? t('打开') : officeKind(entry.path) ? t('预览') : t('在新标签页打开'), icon: entry.kind === 'directory' ? FolderOpen : officeKind(entry.path) ? Eye : ExternalLink, action: () => activate(entry) });
-				if (entry.kind === 'file' && article) items.push({ label: t('插入到《{title}》', { title: article.title }), icon: FileInput, action: () => void insert(entry) });
-				if (entry.kind === 'file') items.push({ label: t('问 AI'), hint: t('终端'), icon: Sparkles, action: () => host.askAI(entry.path) });
-				items.push('separator', { label: t('重命名'), hint: 'F2', icon: PenLine, action: () => actions.rename(entry) });
-				if (!info?.fixed) items.push({ label: t('在 Finder 中显示'), icon: FolderSearch, action: () => reveal(entry.path) });
-				items.push({ label: t('复制路径'), icon: Copy, action: () => void navigator.clipboard.writeText(`${info?.root ?? ''}/${entry.path}`).then(() => say(t('已复制路径'))) });
-				items.push('separator', { label: t('移到回收站'), danger: true, icon: Trash2, action: () => trash(entry) });
-			} else {
-				items.push({ label: t('上传文件…'), icon: Upload, action: () => picker.input?.click() }, { label: t('新建文件夹'), icon: FolderPlus, action: () => void createFolder() }, { label: t('重新读取'), icon: RefreshCw, action: () => void open(get().folder) });
+			if (!entry) {
+				return showContextMenu(
+					menuGroups(
+						[
+							{ label: t('上传文件…'), icon: Upload, action: () => picker.input?.click() },
+							{ label: t('新建文件夹'), icon: FolderPlus, action: () => void createFolder() },
+						],
+						[!info?.fixed && { label: revealLabel(), icon: FolderSearch, action: () => reveal(get().folder) }, { label: t('重新读取'), icon: RefreshCw, action: () => void open(get().folder) }],
+					),
+					at,
+				);
 			}
-			showContextMenu(items, at);
+			const folder = entry.kind === 'directory';
+			const office = !folder && officeKind(entry.path);
+			showContextMenu(
+				fileMenu({
+					open: [{ label: folder ? t('打开') : office ? t('预览') : t('在新标签页打开'), icon: folder ? FolderOpen : office ? Eye : SquareArrowOutUpRight, action: () => activate(entry) }],
+					...(!info?.fixed && { reveal: () => reveal(entry.path) }),
+					own: [
+						!folder && article && { label: t('插入到《{title}》', { title: article.title }), icon: FileInput, action: () => void insert(entry) },
+						!folder && { label: t('问 AI'), hint: t('终端'), icon: Sparkles, action: () => host.askAI(entry.path) },
+					],
+					copyPath: () => void navigator.clipboard.writeText(`${info?.root ?? ''}/${entry.path}`).then(() => say(t('已复制路径')), () => say(t('浏览器不允许写入剪贴板'), 'error')),
+					rename: () => actions.rename(entry),
+					trash: () => trash(entry),
+					keys: { rename: 'F2', trash: shownKey('Mod-Backspace') },
+				}),
+				at,
+			);
 		},
 	};
 

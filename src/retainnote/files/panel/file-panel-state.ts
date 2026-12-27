@@ -1,4 +1,4 @@
-import { AppWindow, Copy, ExternalLink, Eye, History, FolderPlus, FolderSearch, FolderUp, Link2, PenLine, ScanText, Table, Trash2, Upload } from 'lucide-react';
+import { Eye, FolderPlus, FolderSearch, FolderUp, Link2, PenLine, ScanText, SquareArrowOutUpRight, Table, Upload } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { movedPath } from '@blog/markdown/articles/article-references.mjs';
@@ -17,11 +17,12 @@ import {
 	trashArticleFile,
 	uploadArticleFile,
 } from '../../api/client.ts';
-import type { MenuItem } from '../../common/context-menu.ts';
+import { menuGroups, type MenuItem } from '../../common/context-menu.ts';
 import { showToast } from '../../common/toast.ts';
 import { createStore, type Store } from '../../common/store.ts';
 import type { ArticleFileEntry } from '../../types.ts';
 import { fileName, markdownReference, parentPath, readMarkdownReference } from '../article-files.ts';
+import { fileMenu, revealLabel } from '../file-menu.ts';
 import { pickedItems, type UploadItem } from '../dropped-files.ts';
 import { referenceCount, uploadFolderFor } from '../file-tree.ts';
 import { referencedFilesReader } from '../referenced-files.ts';
@@ -77,8 +78,6 @@ export type FilePanelState = {
 };
 
 const STATUS_CLEAR_MS = 6000;
-const FINDER = () => (/Mac/u.test(navigator.platform) ? t('在 Finder 中显示') : t('在文件管理器中显示'));
-
 /**
  * The 文件 tab's state, and what changes it: the open article's folder as a tree. Files can be uploaded (button, or
  * dropped from the desktop), renamed, moved by dragging onto a folder, and moved to the trash; folders can be made.
@@ -334,43 +333,51 @@ export function createFilePanelState(host: FilePanelHost) {
 
 	function menuFor(entry: ArticleFileEntry | null): MenuItem[] {
 		if (!entry) {
-			return [
-				{ label: t('上传文件…'), icon: Upload, action: () => chooseUpload(null) },
-				{ label: t('上传文件夹…'), icon: FolderUp, action: () => chooseUpload(null, true) },
-				{ label: t('新建文件夹'), icon: FolderPlus, action: () => startNewFolder(null) },
-				'separator',
-				{ label: FINDER(), icon: FolderSearch, action: () => reveal('') },
-			];
-		}
-		const items: MenuItem[] = [];
-		const published = entry.path.startsWith('img/') || entry.path.startsWith('assets/');
-		if (entry.kind === 'directory') {
-			items.push(
-				{ label: t('上传文件到这里…'), icon: Upload, action: () => chooseUpload(entry) },
-				{ label: t('上传文件夹到这里…'), icon: FolderUp, action: () => chooseUpload(entry, true) },
-				{ label: t('新建子文件夹'), icon: FolderPlus, action: () => startNewFolder(entry) },
+			return menuGroups(
+				[
+					{ label: t('上传文件…'), icon: Upload, action: () => chooseUpload(null) },
+					{ label: t('上传文件夹…'), icon: FolderUp, action: () => chooseUpload(null, true) },
+					{ label: t('新建文件夹'), icon: FolderPlus, action: () => startNewFolder(null) },
+				],
+				[{ label: revealLabel(), icon: FolderSearch, action: () => reveal('') }],
 			);
-		} else {
-			const reference = markdownReference(entry.path);
-			const slug = get().slug;
-			if (published && slug) {
-				if (officeKind(entry.path)) items.push({ label: t('预览'), icon: Eye, action: () => openFile(entry) });
-				else if (textFileLanguage(entry.path)) items.push({ label: t('编辑'), icon: PenLine, action: () => host.editFile(entry.path) });
-				else items.push({ label: t('在新标签页打开'), icon: ExternalLink, action: () => window.open(retainnoteFileUrl(slug, entry.path), '_blank', 'noopener') });
-			}
-			items.push({ label: t('用默认程序打开'), icon: AppWindow, action: () => openInApp(entry.path) });
-			if (published) items.push({ label: t('历史版本…'), icon: History, action: () => host.fileHistory(entry.path) });
-			if (published && tableSource(entry.path)) items.push({ label: t('插入为表格'), icon: Table, action: () => insertTable(entry) });
-			if (/\.pdf$/iu.test(entry.path)) items.push({ label: t('OCR 成子页面（PaddleOCR）'), icon: ScanText, action: () => host.ocr(entry.path) });
-			// A plugin's block may tell the file by what it says (a Gaussian output among other logs): read when copied.
-			const article = get().slug;
-			if (reference && article) items.push({ label: t('复制 Markdown 引用'), icon: Link2, action: () => void readMarkdownReference(entry.path, (path) => articleFileHead(article, path)).then((read) => copy(read ?? reference, t('已复制 Markdown 引用'))) });
 		}
-		items.push({ label: t('复制路径'), icon: Copy, action: () => void copy(entry.kind === 'directory' ? `./${entry.path}/` : `./${entry.path}`, t('已复制路径')) });
-		if (!entry.locked) items.push({ label: t('重命名'), hint: 'F2', icon: PenLine, action: () => startRename(entry) });
-		items.push('separator', { label: FINDER(), icon: FolderSearch, action: () => reveal(entry.path) });
-		if (!entry.locked) items.push('separator', { label: t('移到回收站'), hint: '⌫', danger: true, icon: Trash2, action: () => trash(entry) });
-		return items;
+		const { path } = entry;
+		const itself = {
+			reveal: () => reveal(path),
+			copyPath: () => void copy(entry.kind === 'directory' ? `./${path}/` : `./${path}`, t('已复制路径')),
+			...(!entry.locked && { rename: () => startRename(entry), trash: () => trash(entry), keys: { rename: 'F2', trash: '⌫' } }),
+		};
+		if (entry.kind === 'directory') {
+			return fileMenu({
+				open: [
+					{ label: t('上传文件到这里…'), icon: Upload, action: () => chooseUpload(entry) },
+					{ label: t('上传文件夹到这里…'), icon: FolderUp, action: () => chooseUpload(entry, true) },
+					{ label: t('新建子文件夹'), icon: FolderPlus, action: () => startNewFolder(entry) },
+				],
+				...itself,
+			});
+		}
+		const slug = get().slug;
+		const published = path.startsWith('img/') || path.startsWith('assets/');
+		const reference = markdownReference(path);
+		const open: MenuItem = officeKind(path)
+			? { label: t('预览'), icon: Eye, action: () => openFile(entry) }
+			: textFileLanguage(path)
+				? { label: t('编辑'), icon: PenLine, action: () => host.editFile(path) }
+				: { label: t('在新标签页打开'), icon: SquareArrowOutUpRight, action: () => window.open(retainnoteFileUrl(slug!, path), '_blank', 'noopener') };
+		return fileMenu({
+			open: [published && Boolean(slug) && open],
+			inApp: () => openInApp(path),
+			own: [
+				published && tableSource(path) && { label: t('插入为表格'), icon: Table, action: () => insertTable(entry) },
+				/\.pdf$/iu.test(path) && { label: t('OCR 成子页面（PaddleOCR）'), icon: ScanText, action: () => host.ocr(path) },
+			],
+			...(published && { history: () => host.fileHistory(path) }),
+			// A plugin's block may tell the file by what it says (a Gaussian output among other logs): read when copied.
+			copies: [Boolean(reference && slug) && { label: t('复制 Markdown 引用'), icon: Link2, action: () => void readMarkdownReference(path, (file) => articleFileHead(slug!, file)).then((read) => copy(read ?? reference!, t('已复制 Markdown 引用'))) }],
+			...itself,
+		});
 	}
 
 	const actions = {

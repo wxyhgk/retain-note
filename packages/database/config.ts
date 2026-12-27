@@ -34,6 +34,8 @@ export type Column = {
 	type: ColumnType;
 	/** A choice's (单选, 多选) choices, in their order. */
 	options?: string[];
+	/** The colours given to its choices by hand, by name; those not here have their name's own (database-parts.tsx toneOf). */
+	colors?: Record<string, OptionColor>;
 	/** Its width in the table, as dragged (px); none: as a new one. */
 	width?: number;
 	/** Not in the table nor on the cards (still the rows'). */
@@ -45,6 +47,9 @@ export type Column = {
 	/** An AI column's: a row's cell filled again by itself once the row is added or its other values change (自动更新). */
 	auto?: boolean;
 };
+/** A choice's colours, in the order design.css and database.css number them (`[data-tone]`). */
+export const OPTION_COLORS = ['gray', 'blue', 'orange', 'brown', 'yellow', 'pink', 'green', 'purple', 'red'] as const;
+export type OptionColor = (typeof OPTION_COLORS)[number];
 export type Sort = { column: string; dir: 'asc' | 'desc' };
 /**
  * A row is shown when its value in `column` is as `op` says of `value`: words held (`contains`), a number or a date
@@ -166,11 +171,24 @@ const isType = (type: unknown): type is ColumnType => COLUMN_TYPES.includes(type
 export const hasOptions = (type: ColumnType) => type === 'select' || type === 'multi';
 
 /**
- * What of a column is the database's (the same in every view): its name, kind, choices, an AI column's instruction and
+ * What of a column is the database's (the same in every view): its name, kind, choices and their colours, an AI column's instruction and
  * 自动更新; not its width, hidden, wrap (each view's own).
  */
-export function ownColumn({ name, type, options, prompt, auto }: Column): Column {
-	return { name, type, ...(options ? { options } : {}), ...(type === 'ai' && prompt ? { prompt } : {}), ...(type === 'ai' && auto ? { auto: true } : {}) };
+export function ownColumn({ name, type, options, colors, prompt, auto }: Column): Column {
+	return { name, type, ...(options ? { options } : {}), ...(options && colors && Object.keys(colors).length ? { colors } : {}), ...(type === 'ai' && prompt ? { prompt } : {}), ...(type === 'ai' && auto ? { auto: true } : {}) };
+}
+
+/** A column's choices as written, and their colours. */
+function readOptions({ options, colors }: Column): Pick<Column, 'options' | 'colors'> {
+	const kept = Array.isArray(options) ? [...new Set(options.filter((option) => typeof option === 'string' && option.trim()))] : [];
+	return { options: kept, ...readColors(colors, kept) };
+}
+
+/** The colours of a column's choices as written: those of the nine, for the choices there are. */
+function readColors(raw: unknown, options: string[]): { colors?: Record<string, OptionColor> } {
+	if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+	const kept = Object.entries(raw).filter(([option, color]) => options.includes(option) && OPTION_COLORS.includes(color as OptionColor));
+	return kept.length ? { colors: Object.fromEntries(kept) as Record<string, OptionColor> } : {};
 }
 
 /** What `op`s a column of `type` is filtered by, the first the one a new filter starts with. */
@@ -205,7 +223,7 @@ export function readConfig(text: string): DatabaseConfig {
 				.map((column) => ({
 					name: column.name.trim(),
 					type: column.type,
-					...(hasOptions(column.type) ? { options: Array.isArray(column.options) ? [...new Set(column.options.filter((option) => typeof option === 'string' && option.trim()))] : [] } : {}),
+					...(hasOptions(column.type) ? readOptions(column) : {}),
 					...(typeof column.width === 'number' && column.width >= 60 ? { width: Math.round(Math.min(column.width, 1200)) } : {}),
 					...(column.hidden === true ? { hidden: true } : {}),
 					...(column.wrap === true ? { wrap: true } : {}),

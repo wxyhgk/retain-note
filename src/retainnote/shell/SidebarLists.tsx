@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { CalendarDays, FileText, Folder, House, MessageCircle, Plus, X } from 'lucide-react';
+import { CalendarDays, Folder, House, MessageCircle, Plus, X } from '@blog/icons/index.ts';
 import { t } from '@blog/i18n/index.mjs';
 import { Popover, PopoverContent, PopoverTrigger } from '@retainnote/ui/popover';
+import { showContextMenu } from '../common/context-menu';
 import { keep, kept } from '../common/kept';
+import { pageMenu } from '../pages/page-menu';
+import { PathIcon } from './CurrentPage';
 import { useActions, useShell } from './shell-state';
 
 type Link = { slug: string; title: string };
@@ -60,7 +63,7 @@ export function ListSwitch({ lists }: { lists: Lists }) {
 		<div className="list-switch">
 			<div className="list-switch-options" role="group" aria-label={t('切换侧栏列表')}>
 				{options.map(({ id, name, icon: Icon }, index) => (
-					<button key={id} type="button" data-list={id} title={name} aria-label={name} aria-pressed={lists.selected === id}
+					<button key={id} type="button" data-list={id} data-tip={name} aria-label={name} aria-pressed={lists.selected === id}
 						ref={lists.selected === id ? selected : undefined}
 						onClick={() => lists.select(id)}
 						onKeyDown={event => {
@@ -76,7 +79,7 @@ export function ListSwitch({ lists }: { lists: Lists }) {
 			</div>
 			<Popover open={open} onOpenChange={value => { setOpen(value); setQuery(''); }}>
 				<PopoverTrigger asChild>
-					<button type="button" id="add-sidebar-group" title={t('添加侧栏分组')} aria-label={t('添加侧栏分组')}><Plus aria-hidden /></button>
+					<button type="button" id="add-sidebar-group" data-tip={t('添加侧栏分组')} aria-label={t('添加侧栏分组')}><Plus aria-hidden /></button>
 				</PopoverTrigger>
 				<PopoverContent align="start" className="w-64 max-w-[calc(100vw-2rem)] p-2" aria-label={t('添加侧栏分组')}>
 					<form onSubmit={event => { event.preventDefault(); create(query); }} className="grid gap-1">
@@ -105,18 +108,29 @@ export function GroupLinks({ lists }: { lists: Lists }) {
 		<section className="absolute inset-0 overflow-y-auto px-2 text-sm" aria-label={group.name}>
 			<div className="flex h-9 items-center justify-between gap-2 px-2 text-muted-foreground">
 				<strong className="truncate text-xs">{group.name}</strong>
-				{!group.links.length && <button type="button" className="rounded-sm p-1 hover:bg-accent" aria-label={t('移除空分组')} title={t('移除空分组')} onClick={() => {
+				{!group.links.length && <button type="button" className="rounded-sm p-1 hover:bg-accent" aria-label={t('移除空分组')} data-tip={t('移除空分组')} onClick={() => {
 					lists.select('pages');
 					lists.save(lists.groups.filter(each => each.id !== group.id));
 				}}><X className="size-4" /></button>}
 			</div>
 			{group.links.map(link => {
 				const label = (link.slug === slug ? title : pageIndex.get(link.slug)?.title) || link.title;
-				return <div key={link.slug} className="group flex items-center gap-1 rounded-sm hover:bg-accent">
-					<button type="button" className="flex h-8 min-w-0 flex-1 items-center gap-2 px-2" onClick={() => act.openPage(link.slug)}>
-						<FileText aria-hidden className="size-4 shrink-0 text-muted-foreground" /><span className="truncate">{label}</span>
+				const drop = () => update(group.links.filter(each => each !== link));
+				const menu = (at: { x: number; y: number } | HTMLElement) => {
+					const page = act.pageActions(link.slug);
+					const out = { label: t('移出分组'), icon: X, action: drop };
+					showContextMenu(page ? pageMenu(page, [out]) : [out], at);
+				};
+				return <div key={link.slug} className="group flex items-center gap-1 rounded-sm hover:bg-accent" onContextMenu={event => { event.preventDefault(); menu({ x: event.clientX, y: event.clientY }); }}>
+					<button type="button" className="flex h-8 min-w-0 flex-1 items-center gap-2 px-2" onClick={() => act.openPage(link.slug)}
+						onKeyDown={event => {
+							if (event.key !== 'ContextMenu' && !(event.key === 'F10' && event.shiftKey)) return;
+							event.preventDefault();
+							menu(event.currentTarget);
+						}}>
+						<span className="grid size-4 shrink-0 place-items-center text-muted-foreground"><PathIcon icon={pageIndex.get(link.slug)?.icon} database={pageIndex.get(link.slug)?.type === 'database'} /></span><span className="truncate">{label}</span>
 					</button>
-					<button type="button" className="rounded-sm p-1 text-muted-foreground hover:bg-accent" aria-label={t('移出分组')} title={t('移出分组')} onClick={() => update(group.links.filter(each => each !== link))}><X className="size-4" /></button>
+					<button type="button" className="rounded-xs p-1 text-muted-foreground hover:bg-accent active:bg-(--retainnote-pressed)" aria-label={t('移出分组')} data-tip={t('移出分组')} onClick={drop}><X className="size-4" /></button>
 				</div>;
 			})}
 			<button type="button" disabled={view !== 'editor' || !slug || hasCurrent} className="flex h-8 w-full items-center gap-2 rounded-sm px-2 text-muted-foreground enabled:hover:bg-accent disabled:opacity-60" onClick={() => update([...group.links, { slug, title }])}>

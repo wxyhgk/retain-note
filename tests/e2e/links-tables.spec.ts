@@ -54,6 +54,49 @@ test('编辑 in the link preview changes where it goes', async ({ page }) => {
 	expect(savedMarkdown()).toContain('[示例网站](https://example.org/)');
 });
 
+test('a link’s card: a page’s address opens it here, the last button takes the link off its words', async ({ page }) => {
+	writeArticle('other-note', '---\ntitle: 另一篇笔记\npubDate: 2026-01-01\n---\n\n另一篇的正文。\n');
+	appendToFixture('\n去 [示例网站](https://example.com/page) 看看，或者 [另一篇](/blog/other-note/)。\n');
+	await openRetainNote(page);
+	const web = editor(page).locator('a', { hasText: '示例网站' });
+	await web.scrollIntoViewIfNeeded();
+	await web.hover();
+	const unlink = preview(page).locator('.link-remove-button');
+	await unlink.hover();
+	await expect(unlink).toHaveAttribute('title', '取消链接');
+	await unlink.click();
+	await expect(web).toHaveCount(0);
+	await page.keyboard.press('ControlOrMeta+s');
+	await expect(saveStatus(page)).toHaveText('已保存');
+	expect(savedMarkdown()).toContain('去 示例网站 看看，或者 [另一篇](/blog/other-note/)。');
+
+	await editor(page).locator('a', { hasText: '另一篇' }).hover();
+	await preview(page).locator('.link-display').click();
+	await expect(page).toHaveURL(/article=other-note/u);
+	expect(page.context().pages()).toHaveLength(1);
+});
+
+test('a table’s column menu says what each does, and does it', async ({ page }) => {
+	appendToFixture(`\n${TABLE}`);
+	await openRetainNote(page);
+	const table = editor(page).locator('.milkdown-table-block table.children');
+	await table.scrollIntoViewIfNeeded();
+	await table.locator('td').first().hover();
+	await page.locator('[data-role="col-drag-handle"]').click();
+	const items = page.locator('[data-role="col-drag-handle"] .button-group[data-show="true"] button');
+	await expect(items).toHaveCount(6);
+	const boxes = await Promise.all([0, 1, 5].map(async (at) => (await items.nth(at).boundingBox())!));
+	// One under another, each as wide as the menu: its words are in it.
+	expect(boxes[1]!.y).toBeGreaterThanOrEqual(boxes[0]!.y + boxes[0]!.height);
+	expect(boxes[2]!.width).toBeGreaterThan(120);
+	expect(await items.nth(5).evaluate((button) => getComputedStyle(button, '::after').content)).toBe('"删除列"');
+	// All of it in the window, though the table is at its foot.
+	const last = (await items.nth(5).boundingBox())!;
+	expect(last.y + last.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+	await items.nth(1).click();
+	await expect(table.locator('th')).toHaveCount(4);
+});
+
 const TABLE = '| 名字 | 说明 | 数 |\n| --- | --- | --- |\n| 甲 | 很长很长很长很长很长的说明文字 | 1 |\n| 乙 | 短 | 2 |\n';
 
 test('a column dragged at its edge is made narrower; the widths are saved before the table and kept when it is opened again', async ({ page }) => {

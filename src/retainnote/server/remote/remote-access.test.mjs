@@ -14,7 +14,7 @@ import { ChatStore } from '@blog/agents/chat-store.mjs';
 import { RetainNoteApi } from '../api.mjs';
 import { BlogWatcher } from '../articles/blog-watcher.mjs';
 import { atomicWriteText } from '../files/atomic-write.mjs';
-import { articleRoutes } from '../routes/articles.mjs';
+import { eventRoutes } from '../routes/events.mjs';
 import { conversationRoutes } from '../routes/conversations.mjs';
 import { reachableAddresses, RemoteAccess } from './remote-access.mjs';
 
@@ -135,7 +135,7 @@ test('paired devices share a conversation and catch up after reconnecting', { ti
 		const emptySource = { subscribe: () => () => {} };
 		// The AI side's events among /events (ai/assemble.mjs's `events`): here only the conversation list's.
 		const aiEvents = { subscribe: (listener) => conversations.subscribeList(() => listener({}, 'conversation-list')) };
-		articleRoutes(api, { blogRoot: folder, articles: { list: async () => [] }, appChanges: emptySource, watcher: emptySource, aiEvents });
+		eventRoutes(api, { blogRoot: folder, articles: { list: async () => [] }, appChanges: emptySource, watcher: emptySource, aiEvents });
 		conversationRoutes(api, {
 			conversations, blogRoot: folder, panel: {},
 			agentSettings: { config: async () => ({ listed: members }) },
@@ -221,7 +221,7 @@ test('the paired device stream replays missed article changes and resets an expi
 		const api = new RetainNoteApi();
 		const watcher = new BlogWatcher(blogRoot);
 		const stop = watcher.subscribe(() => {}); // The text index keeps watching when every device disconnects.
-		articleRoutes(api, { blogRoot, articles: { list: async () => [] }, watcher, appChanges: { subscribe: () => () => {} } });
+		eventRoutes(api, { blogRoot, articles: { list: async () => [] }, watcher, appChanges: { subscribe: () => () => {} } });
 		const server = createServer((request, response) => void api.handle(request, response));
 		await new Promise((done) => server.listen(0, '::1', done));
 		t.after(() => {

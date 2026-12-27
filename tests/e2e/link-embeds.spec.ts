@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, openRetainNote, paste, resetFixture, savedMarkdown, saveStatus } from './retainnote.ts';
+import { appendToFixture, editor, openRetainNote, paste, resetFixture, savedMarkdown, saveStatus, submenuItem } from './retainnote.ts';
 
 // Links as Notion takes them (link-embeds.ts): an address pasted alone on its line offers what the plugins make of
 // it, a video's player before a bookmark's card; a line that is only a link and those blocks turn into one another.
@@ -97,15 +97,15 @@ test('a line that is only a link turns into its card or player from the block me
 		await expect(menu).toBeVisible();
 	};
 	await openMenuOf(editor(page).getByText('B 站演示', { exact: true }));
-	await expect(menu.locator('[data-key="link-bookmark_block"]')).toBeVisible();
-	await menu.locator('[data-key="link-video_block"]').click();
+	await submenuItem(page, 'turn-into', 'link-bookmark_block');
+	await (await submenuItem(page, 'turn-into', 'link-video_block')).click();
 	const video = editor(page).locator('.video-block');
 	await expect(video.locator('iframe')).toHaveAttribute('src', /player\.bilibili\.com\/player\.html\?bvid=BV1GJ411x7h7/u);
 
 	// A video turns into its card, or back into the link.
 	await openMenuOf(video.locator('.video-block-caption'));
-	await expect(menu.locator('[data-key="link-video_block"]')).toHaveClass(/current/u);
-	await menu.locator('[data-key="link"]').click();
+	await expect(await submenuItem(page, 'turn-into', 'link-video_block')).toHaveClass(/current/u);
+	await (await submenuItem(page, 'turn-into', 'link')).click();
 	await expect(editor(page).locator('a[href="https://www.bilibili.com/video/BV1GJ411x7h7"]')).toBeVisible();
 	await expect(video).toHaveCount(0);
 	expect(await save(page)).toContain('\n\n<https://www.bilibili.com/video/BV1GJ411x7h7>\n');

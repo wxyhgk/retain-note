@@ -1,8 +1,27 @@
 /* The workspace and its lists share a single resizable column. */
+/* The shell (design.css): the column and the tabs' strip are one block, so its slant of light runs over the window, not
+   over each of them; its upper lip lit, a line scribed where it ends. The sheet lies in it, a little lower: its corner
+   rounded where the two meet, the block's shadow on its edge. */
 .retainnote-shell .article-sidebar {
-	background: var(--retainnote-sidebar);
-	border-inline-end: 1px solid var(--retainnote-line);
+	/* From where the sheet's corner ends: above it, column and strip run on into each other. */
+	--seam-from: calc(var(--shell-top, 0px) + var(--shell-corner, 0px));
+	background: var(--retainnote-column);
+	border-inline-end: 1px solid;
+	border-image: var(--retainnote-column-line);
+	box-shadow: var(--retainnote-column-edge);
 }
+.retainnote-shell::after {
+	content: '';
+	/* Not in the grid: a child of its own there would move the columns. */
+	position: fixed;
+	z-index: 11;
+	inset: var(--shell-top, 0px) 0 0 var(--sidebar);
+	border-start-start-radius: var(--shell-corner, 0);
+	box-shadow: var(--retainnote-sheet-fall);
+	pointer-events: none;
+}
+.retainnote-shell.sidebar-collapsed::after { content: none; }
+@media (max-width: 720px) { .retainnote-shell::after { content: none; } }
 .workbench-column {
 	container: sidebar / inline-size;
 	display: flex;
@@ -25,7 +44,8 @@
 .workbench-column #new-article-secondary:hover { background: var(--retainnote-hover); }
 .workspace-footer #workspace-menu { color: rgb(var(--black)); }
 .workspace-footer #workspace-menu img { border-radius: var(--retainnote-radius-sm); }
-.workspace-footer { padding-block: var(--retainnote-sp-6); border-top: 1px solid var(--retainnote-line); }
+/* A groove across the block: its far edge in shade, its near one lit. */
+.workspace-footer { padding-block: var(--retainnote-sp-6); border-top: 1px solid var(--retainnote-seam); box-shadow: var(--retainnote-groove-edge); }
 .request-count {
 	position: absolute; inset-block-start: -4px; inset-inline-end: -4px; min-width: var(--retainnote-sp-16);
 	line-height: var(--retainnote-sp-16); border-radius: var(--retainnote-radius-pill); padding-inline: var(--retainnote-sp-4);
@@ -49,10 +69,11 @@
 	margin: var(--retainnote-sp-6) var(--retainnote-sp-12) var(--retainnote-sp-12);
 	border: 1px solid var(--retainnote-line-strong);
 	border-radius: var(--retainnote-radius-md);
+	background: var(--retainnote-well);
+	box-shadow: var(--retainnote-well-edge);
 }
 .workbench-column #open-search kbd {
-	height: var(--retainnote-sp-20);
-	background: var(--retainnote-fill-2);
+	height: var(--retainnote-sp-18);
 	color: var(--retainnote-muted);
 	font-size: var(--retainnote-fs-caption);
 }
@@ -70,8 +91,7 @@
 	border-radius: var(--retainnote-radius-md);
 }
 .list-switch button svg { width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); stroke-width: var(--retainnote-icon-stroke); }
-.list-switch button[aria-pressed='true'] { background: var(--retainnote-selected); color: rgb(var(--black)); }
-.list-switch button[aria-pressed='true'] svg { fill: currentColor; }
+.list-switch button[aria-pressed='true'] { background: var(--retainnote-selected); box-shadow: var(--retainnote-chosen); color: rgb(var(--black)); }
 .list-switch button:focus-visible, .workbench-column :is(#open-sidebar-custom, #open-search):focus-visible {
 	outline: 2px solid var(--retainnote-focus);
 	outline-offset: -2px;
@@ -104,14 +124,19 @@
 .favorite-icon { display: grid; flex: none; place-items: center; width: var(--retainnote-icon-md); height: var(--retainnote-icon-md); line-height: 1; stroke-width: var(--retainnote-icon-stroke); }
 .favorite-title { flex: 1; min-width: 0; overflow: hidden; text-align: start; text-overflow: ellipsis; white-space: nowrap; }
 .favorite-more { position: absolute; inset-block: 0; inset-inline-end: var(--retainnote-sp-8); display: grid; place-items: center; width: var(--retainnote-sp-20); height: var(--retainnote-sp-20); margin-block: auto; border-radius: var(--retainnote-radius-xs); color: rgb(var(--gray)); }
-.favorite-more:hover { background: var(--retainnote-pressed); color: rgb(var(--gray-dark)); }
+.favorite-more:is(:hover, [data-menu-open]) { background: var(--retainnote-selected); color: rgb(var(--gray-dark)); }
+.favorite-more:active { background: var(--retainnote-pressed); }
 .favorite-more svg { width: var(--retainnote-icon-sm); height: var(--retainnote-icon-sm); }
-.favorite-item:is(:hover, :has(:focus-visible)) .favorite-row { padding-inline-end: var(--retainnote-sp-32); }
+.favorite-item:is(:hover, :has(:focus-visible, [data-menu-open])) .favorite-row { padding-inline-end: var(--retainnote-sp-32); }
 .favorite-item :is(.favorite-row, .favorite-more):focus-visible { outline: 2px solid var(--retainnote-focus); outline-offset: -2px; }
+/* Its title typed in place, as the page tree's (.page-rename). */
+.favorite-item .favorite-row.is-naming { padding-inline-end: var(--retainnote-sp-8); background: var(--retainnote-hover); }
+.favorite-rename { flex: 1; min-width: 0; height: var(--retainnote-sp-24); padding-inline: var(--retainnote-sp-6); border-radius: var(--retainnote-radius-xs); background: var(--surface); box-shadow: var(--retainnote-ring-strong); color: rgb(var(--black)); font-size: var(--retainnote-fs-body); outline: none; }
+.favorite-rename:focus { box-shadow: var(--retainnote-ring-ink); }
 .favorite-item[data-drop]::after { content: ''; position: absolute; z-index: 2; inset-inline: var(--retainnote-sp-4); inset-block-start: -3px; height: var(--retainnote-sp-4); background: var(--retainnote-select-edge); pointer-events: none; }
 .favorite-item[data-drop='after']::after { inset-block: auto -3px; }
 @media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
-	.favorite-item:not(:hover, :has(:focus-visible)) .favorite-more { opacity: 0; }
+	.favorite-item:not(:hover, :has(:focus-visible, [data-menu-open])) .favorite-more { opacity: 0; }
 }
 @media (min-height: 740px) and (pointer: fine) {
 	.favorite-row, .workbench-column #sidebar-pinned > button { height: var(--retainnote-h-md); }
@@ -130,9 +155,9 @@
 .workbench-column .chat-search-field { height: 32px; }
 .workbench-column .chat-search-field:focus-within { border-color: var(--retainnote-line-strong); }
 .workbench-column .chat-row[data-split] .chat-row-box {
-	box-shadow: inset 0 0 0 1px var(--retainnote-line-strong);
+	box-shadow: var(--retainnote-ring-strong);
 }
-/* Section headers keep their width when the add and template actions fade in. */
+/* Section headers keep their width when their ⋯ and ＋ fade in. */
 .workspace-section {
 	display: flex;
 	flex: none;
@@ -170,7 +195,7 @@
 		transition: opacity var(--retainnote-dur-fast) var(--retainnote-ease), background-color var(--retainnote-dur-fast) var(--retainnote-ease);
 	}
 	/* No page yet: the list says to press ＋, so it is there to press. */
-	.workspace-section:not(:hover, :focus-within, :has(+ #article-list .article-list-empty)) .workspace-section-tools,
+	.workspace-section:not(:hover, :focus-within, :has([data-menu-open]), :has(+ #article-list .article-list-empty)) .workspace-section-tools,
 	.workspace-section:not(:hover, :focus-within) [aria-expanded='true'] svg,
 	.retainnote-bar:not(:hover, :focus-within) #open-article { opacity: 0; }
 }
@@ -246,26 +271,44 @@
 		height: 100%;
 		margin-inline: calc(-1 * var(--retainnote-sp-12));
 		padding-inline: var(--retainnote-sp-12);
-		background: var(--retainnote-sidebar);
-		box-shadow: inset 0 -1px var(--retainnote-line);
+		position: relative;
+		background: var(--retainnote-shell) fixed;
+		box-shadow: var(--retainnote-strip-edge);
+	}
+	/* The sheet's rounded corner: the block's own stuff around it, its seam along it. */
+	.retainnote-shell:has(.page-strip) { --shell-top: var(--retainnote-sp-36); --shell-corner: var(--retainnote-sp-10); }
+	.retainnote-shell:not(.sidebar-collapsed) .bar-navigation:has(.page-strip)::after {
+		content: '';
+		position: absolute;
+		/* Its scribed line runs on into the strip's and the column's, each the last pixel of theirs. */
+		inset-block-start: calc(100% - 1px);
+		inset-inline-start: -1px;
+		width: calc(var(--shell-corner) + 1px);
+		height: calc(var(--shell-corner) + 1px);
+		background: var(--retainnote-corner);
+		mask-image: radial-gradient(circle at 100% 100%, transparent calc(var(--shell-corner) - 0.25px), rgb(var(--black)) calc(var(--shell-corner) + 0.25px));
+		pointer-events: none;
 	}
 	.page-strip { display: flex; flex: 1; align-items: center; align-self: stretch; min-width: 0; gap: var(--retainnote-sp-4); margin-inline-start: var(--retainnote-sp-4); }
 	.strip-items { display: flex; flex: 0 1 auto; align-self: stretch; min-width: 0; overflow: auto hidden; scrollbar-width: none; }
 	.strip-item {
-		--strip-ground: var(--retainnote-sidebar);
+		/* None of its own at rest: the block's light goes on through it. */
+		--strip-ground: transparent;
 		position: relative;
 		container-type: inline-size;
 		flex: 0 1 auto;
 		width: 200px;
 		min-width: var(--retainnote-sp-36);
 		background: var(--strip-ground);
-		box-shadow: inset 1px 0 var(--retainnote-line), inset 0 -1px var(--retainnote-line);
+		box-shadow: var(--retainnote-tab-line);
 		color: var(--retainnote-muted);
 	}
-	.strip-item:last-child { box-shadow: inset 1px 0 var(--retainnote-line), inset -1px 0 var(--retainnote-line), inset 0 -1px var(--retainnote-line); }
-	.strip-item:is(:hover, :focus-within) { --strip-ground: color-mix(in oklab, rgb(var(--gray-dark)) 5%, var(--retainnote-sidebar)); color: rgb(var(--gray-dark)); }
-	.strip-item[data-active] { --strip-ground: var(--surface); box-shadow: inset 1px 0 var(--retainnote-line); color: rgb(var(--gray-dark)); }
-	.strip-item[data-active]:last-child { box-shadow: inset 1px 0 var(--retainnote-line), inset -1px 0 var(--retainnote-line); }
+	.strip-item:last-child { box-shadow: var(--retainnote-tab-line-last); }
+	.strip-item:is(:hover, :focus-within) { --strip-ground: var(--retainnote-tab-hover); color: rgb(var(--gray-dark)); }
+	/* A tongue of the sheet, one corner cut off at the logo's angle, its edge scribed. */
+	.strip-item[data-active], .strip-item[data-active]:last-child { --strip-ground: var(--surface); isolation: isolate; background: var(--retainnote-tab-edge); box-shadow: none; clip-path: var(--retainnote-tab-shape); color: rgb(var(--black)); }
+	.strip-item[data-active]::before { content: ''; position: absolute; z-index: -1; inset: 1px 1px 0; background: var(--strip-ground); clip-path: var(--retainnote-tab-face); }
+	.strip-item[data-active] + .strip-item { box-shadow: var(--retainnote-tab-foot); }
 	.strip-item[data-pinned] { flex: none; width: var(--retainnote-sp-36); }
 	.strip-item[data-pinned] .strip-name { display: none; }
 	.strip-item[data-drop]::after {
@@ -293,7 +336,7 @@
 	.strip-item:is([data-active], :hover, :focus-within) .strip-icon { opacity: 1; }
 	.strip-icon svg { width: 100%; height: 100%; }
 	/* The open tab's name ends in …, another's fades out. */
-	.strip-name { flex: 1; min-width: 0; overflow: hidden; text-align: start; white-space: nowrap; mask-image: linear-gradient(to right, rgb(var(--black)) calc(100% - 9px), transparent); }
+	.strip-name { flex: 1; min-width: 0; overflow: hidden; text-align: start; white-space: nowrap; mask-image: linear-gradient(to right, currentColor calc(100% - 9px), transparent); }
 	.strip-item[data-active] .strip-name { mask-image: none; text-overflow: ellipsis; }
 	.strip-add, .strip-close {
 		display: grid;
@@ -304,12 +347,14 @@
 		color: rgb(var(--gray));
 		border-radius: var(--retainnote-radius-sm);
 	}
-	.strip-add:hover { background: var(--retainnote-hover); }
+	.strip-add:hover { background: var(--retainnote-hover); color: rgb(var(--gray-dark)); }
+	.strip-add:active { background: var(--retainnote-pressed); }
 	.strip-add svg { width: var(--retainnote-icon-md); }
 	/* Over the end of the name, which fades under it. */
 	.strip-close { position: absolute; z-index: 2; inset-block: 0; inset-inline-end: var(--retainnote-sp-6); margin-block: auto; background: var(--strip-ground); transition: opacity var(--retainnote-dur-fast) var(--retainnote-ease-out); }
-	.strip-close::before { content: ''; position: absolute; inset-block: 0; inset-inline: calc(-1 * var(--retainnote-sp-16)) 100%; background: linear-gradient(to right, transparent, var(--strip-ground)); pointer-events: none; }
-	.strip-close:hover { background: linear-gradient(var(--retainnote-hover), var(--retainnote-hover)) var(--strip-ground); color: rgb(var(--gray-dark)); }
+	.strip-close::before { content: ''; position: absolute; inset-block: 0; inset-inline: calc(-1 * var(--retainnote-sp-16)) 100%; background: var(--strip-ground); mask-image: linear-gradient(to right, transparent, currentColor); pointer-events: none; }
+	.strip-close:hover { background: var(--retainnote-wash-hover), var(--strip-ground); color: rgb(var(--gray-dark)); }
+	.strip-close:active { background: var(--retainnote-wash-pressed), var(--strip-ground); }
 	.strip-close svg { width: var(--retainnote-icon-sm); }
 	.page-strip button:focus-visible { outline: 2px solid var(--retainnote-focus); outline-offset: -2px; }
 	/* No room for it beside the icon: the open tab alone has one. */

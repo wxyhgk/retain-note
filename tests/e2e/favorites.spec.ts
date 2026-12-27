@@ -65,7 +65,7 @@ test('常用’s rows are the tree’s: as tall, as large, ⋯ while pointed at;
 
 		await items.last().hover();
 		await more.click();
-		await expect(page.getByRole('menuitem')).toHaveText(['在新标签页打开', '移出常用']);
+		await expect(page.getByRole('menuitem')).toHaveText(['移出常用', '复制链接', '复制一份', '重命名F2', '移到…', '移到回收站', '在新标签页打开', '在旁边打开']);
 		await page.getByRole('menuitem', { name: '移出常用' }).click();
 		await expect(items).toHaveCount(1);
 	} finally {

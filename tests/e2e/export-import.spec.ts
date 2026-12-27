@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import JSZip from 'jszip';
 
-import { appendToFixture, openRetainNote, removeArticle, resetFixture, writeArticle, writeFixtureFile } from './retainnote.ts';
+import { appendToFixture, openRetainNote, removeArticle, resetFixture, writeArticle, writeFixtureFile, menuBranch, workspaceMenu } from './retainnote.ts';
 
 // 导出 Markdown (article-export.mjs) and 导入 Markdown (article-import.mjs).
 
@@ -16,7 +16,7 @@ test('⋯ › 导出 Markdown: a page with files is a zip of its .md and its fil
 		await openRetainNote(page);
 		await page.locator('#page-menu').click();
 		const saving = page.waitForEvent('download');
-		await page.getByRole('menuitem', { name: '导出 Markdown', exact: true }).click();
+		await (await menuBranch(page, '导出', '导出 Markdown')).click();
 		const download = await saving;
 		expect(download.suggestedFilename()).toBe('RetainNote 测试夹具.zip');
 		const zip = await JSZip.loadAsync(readFileSync(await download.path()));
@@ -28,7 +28,7 @@ test('⋯ › 导出 Markdown: a page with files is a zip of its .md and its fil
 
 		await page.locator('#page-menu').click();
 		const both = page.waitForEvent('download');
-		await page.getByRole('menuitem', { name: '导出 Markdown（连同子页面）' }).click();
+		await (await menuBranch(page, '导出', '导出 Markdown（连同子页面）')).click();
 		const withChildren = await JSZip.loadAsync(readFileSync(await (await both).path()));
 		expect(Object.keys(withChildren.files)).toContain('子页面/子页面.md');
 	} finally {
@@ -43,9 +43,8 @@ test('导入 Markdown 文件: .md files and the picture they show, made pages; t
 	const before = blogFolders();
 	try {
 		await openRetainNote(page);
-		await page.locator('#workspace-menu').click();
 		const choosing = page.waitForEvent('filechooser');
-		await page.locator('#import-markdown-files').click();
+		await workspaceMenu(page, 'import-markdown-files');
 		await (await choosing).setFiles([
 			{ name: '导入的笔记.md', mimeType: 'text/markdown', buffer: Buffer.from('# 导入的笔记\n\n一段话。\n\n![图](plot.png)\n\n见 [另一条](另一条.md)。\n') },
 			{ name: '另一条.md', mimeType: 'text/markdown', buffer: Buffer.from('另一条的正文。\n') },
@@ -71,7 +70,7 @@ test('导入 Markdown 到这页下面: a zip (a Notion export) made pages under 
 		await openRetainNote(page);
 		await page.locator('#page-menu').click();
 		const choosing = page.waitForEvent('filechooser');
-		await page.getByRole('menuitem', { name: '导入 Markdown 到这页下面…' }).click();
+		await (await menuBranch(page, '导入到这页下面', '导入 Markdown 文件…')).click();
 		await (await choosing).setFiles([{ name: 'export.zip', mimeType: 'application/zip', buffer: await zip.generateAsync({ type: 'nodebuffer' }) }]);
 		await expect(page.locator('.retainnote-toast')).toContainText('导入了 2 个页面');
 		await expect(page.locator('#breadcrumb-title')).toHaveText('一本书');

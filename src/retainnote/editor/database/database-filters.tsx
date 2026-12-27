@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react';
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, GripVertical, ListFilter, Plus, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, GripVertical, ListFilter, Plus, Trash2, X } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
 import { filterOps, TITLE, type ColumnType, type DatabaseConfig, type Filter, type FilterOp } from '@blog/database/config.ts';
-import { belowMiddle, Choose, DatePicker, MenuLine, MenuRow, Pill, Pop, TYPE_ICONS } from './database-parts';
+import { belowMiddle, Choose, DatePicker, MenuLine, MenuRow, Pill, Pop, toneIn, TYPE_ICONS } from './database-parts';
 
 /** Filters and order, as Notion's: the toolbar's buttons, the chips of those in force under it, and what each chip opens. */
 
@@ -77,7 +77,7 @@ export function FilterButton({ config, change, open, setOpen, opened }: Props & 
 			align="end"
 			width={240}
 			trigger={
-				<button type="button" className={cn('db-icon-button', config.filter.length > 0 && 'is-on')} aria-label={t('筛选')} data-database-filter>
+				<button type="button" className={cn('db-icon-button', config.filter.length > 0 && 'is-on')} aria-label={t('筛选')} title={t('筛选')} data-database-filter>
 					<ListFilter aria-hidden />
 				</button>
 			}
@@ -107,7 +107,7 @@ export function SortButton({ config, change }: Props) {
 			align="end"
 			width={config.sorts.length ? 340 : 240}
 			trigger={
-				<button type="button" className={cn('db-icon-button', config.sorts.length > 0 && 'is-on')} aria-label={t('排序')} data-database-sort>
+				<button type="button" className={cn('db-icon-button', config.sorts.length > 0 && 'is-on')} aria-label={t('排序')} title={t('排序')} data-database-sort>
 					<ArrowUpDown aria-hidden />
 				</button>
 			}
@@ -342,7 +342,7 @@ function FilterEditor({ config, change, index, close }: Props & { index: number;
 			...config,
 			filter: config.filter.map((each, at) => (at === index ? { ...each, ...next } : each)),
 		});
-	const options = config.columns.find((column) => column.name === filter.column)?.options ?? [];
+	const { options = [], colors } = config.columns.find((column) => column.name === filter.column) ?? {};
 	const asked = filter.op !== 'empty' && filter.op !== 'not-empty';
 	return (
 		<div className="db-menu db-filter">
@@ -376,10 +376,10 @@ function FilterEditor({ config, change, index, close }: Props & { index: number;
 			</div>
 			{type === 'checkbox' ? (
 				<>
-					<MenuRow active={filter.value !== 'false'} onClick={() => set({ value: 'true' })} note={filter.value !== 'false' ? '✓' : undefined}>
+					<MenuRow active={filter.value !== 'false'} onClick={() => set({ value: 'true' })} note={filter.value !== 'false' ? <Check aria-hidden /> : undefined}>
 						{t('已勾选')}
 					</MenuRow>
-					<MenuRow active={filter.value === 'false'} onClick={() => set({ value: 'false' })} note={filter.value === 'false' ? '✓' : undefined}>
+					<MenuRow active={filter.value === 'false'} onClick={() => set({ value: 'false' })} note={filter.value === 'false' ? <Check aria-hidden /> : undefined}>
 						{t('未勾选')}
 					</MenuRow>
 				</>
@@ -402,9 +402,9 @@ function FilterEditor({ config, change, index, close }: Props & { index: number;
 								}
 							>
 								<span className={cn('db-check is-small', on && 'is-checked')} aria-hidden>
-									{on ? '✓' : ''}
+									{on && <Check aria-hidden />}
 								</span>
-								<Pill>{option}</Pill>
+								<Pill tone={toneIn({ colors }, option)}>{option}</Pill>
 							</button>
 						);
 					})}

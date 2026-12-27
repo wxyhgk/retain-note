@@ -55,6 +55,14 @@ export function resetAuthorPrefs(): void {
 	writeFileSync(settingsPath(), JSON.stringify(saved));
 }
 
+/** What the block menu, open, has beside one of its entries (`turn-into`, `color`), opened by pointing at it. */
+export async function submenuItem(page: Page, owner: 'turn-into' | 'color', key: string): Promise<Locator> {
+	await page.locator(`.milkdown-block-menu [data-key="${owner}"]`).hover();
+	const item = page.locator(`.block-submenu [data-key="${key}"]`);
+	await expect(item).toBeVisible();
+	return item;
+}
+
 /** Whether the copy of blog/ has an article in this folder. */
 export function blogHasArticle(folder: string): boolean {
 	return existsSync(join(articles(), folder, 'index.md'));
@@ -148,10 +156,28 @@ export async function runSidebarCommand(page: Page, label: string): Promise<void
 
 export async function workspaceMenu(page: Page, id: string): Promise<void> {
 	await page.locator('#workspace-menu').click();
+	// What brings pages in is in a menu of its own there.
+	if (/^import-|^clip-web$/u.test(id)) await page.locator('#import-menu').click();
 	const item = page.locator(`#${id}`);
 	await item.click();
 	// The portal stays mounted during exit. Wait for its focus handoff before the next action.
 	await expect(item).toHaveCount(0);
+}
+
+/** An item of a menu beside the one open, `branch` opened first: the pointer moved to it as a hand does, not at once. */
+export async function menuBranch(page: Page, branch: string, name: string): Promise<Locator> {
+	await page.getByRole('menuitem', { name: branch, exact: true }).click();
+	const item = page.getByRole('menuitem', { name, exact: true });
+	await expect(item).toBeVisible();
+	const box = (await item.boundingBox())!;
+	await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 12 });
+	return item;
+}
+
+/** The menu of a heading of the left column (工作区, 常用), an item taken. */
+export async function sectionMenu(page: Page, heading: string, name: string): Promise<void> {
+	await page.getByRole('button', { name: `${heading} 的更多操作` }).click();
+	await page.getByRole('menuitem', { name, exact: true }).click();
 }
 
 /** The pages of 设置 (shell/dialogs/settings-registry.ts), as its column lists them. */

@@ -6,21 +6,27 @@ import { keymap } from '@milkdown/prose/keymap';
 import { TextSelection } from '@milkdown/prose/state';
 import type { EditorView } from '@milkdown/prose/view';
 import { $prose } from '@milkdown/utils';
-import type { Node as ProseNode } from 'prosemirror-model';
+import { Fragment, type Node as ProseNode } from 'prosemirror-model';
 
-import { blockActionItems, headingEnter, keyHint, planBlockEdit, planTurn, type BlockAction, type BlockEdit } from '@blog/editor-kit/blocks/block-actions.ts';
+import { blockActionItems, blockKind, headingEnter, keyHint, planBlockEdit, planTurn, type BlockAction, type BlockEdit, type BlockMenuItem } from '@blog/editor-kit/blocks/block-actions.ts';
 import { blockEdgePlugin } from '@blog/editor-kit/blocks/block-edges.ts';
 import { duplicateBlocks, moveBlocks } from '@blog/editor-kit/blocks/block-keys.ts';
 import { BlockRangeSelection, blockRangeKey, coveredRange, selectBlockForHandle } from '@blog/editor-kit/blocks/block-range.ts';
-import { blockRangePlugin, type BlockRangeOptions } from '@blog/editor-kit/blocks/block-range-drag.ts';
+import { blockRangePlugin, pointerAnchor, type BlockRangeOptions } from '@blog/editor-kit/blocks/block-range-drag.ts';
 import { paragraphBreakPlugin } from '@blog/editor-kit/blocks/paragraph-breaks.ts';
-import { FIGURE_TYPE } from './figure-block.ts';
+import { FIGURE_TYPE, figureActions } from './figure-block.ts';
+import type { BlockSubmenus, SubmenuGroup } from './block-submenus.ts';
+import { markup, type Drawing } from '@blog/icons/draw.ts';
+import * as actions from '@blog/icons/actions.ts';
+import * as objects from '@blog/icons/objects.ts';
+import * as icons from '@blog/icons/blocks.ts';
 import { copyBlock } from './paste-files.ts';
 import { blockAddress, onlyLink, targetsFor, type LinkTarget } from './link-embeds.ts';
 import type { BlockMenuEntry, RetainNoteBlock } from '@blog/kernel/retainnote.ts';
 import { blockAt } from '@blog/editor-kit/blocks/block-at.ts';
 import { t } from '@blog/i18n/index.mjs';
-import { canColor, openBlockColors } from '@blog/editor-kit/color-marks.ts';
+import { canColor, colorInSelection, colorLabel, rememberColor, setColor, type ColorMark } from '@blog/editor-kit/color-marks.ts';
+import { COLOR_NAMES } from '@blog/markdown/plugins/note-colors.mjs';
 import { INLINE_MARK_NAMES } from '@blog/editor-kit/inline-marks.ts';
 import { focusSection, toggleFold } from '@blog/editor-kit/blocks/heading-fold.ts';
 import { evenWidths, hasWidths, transposeTable } from '@blog/editor-kit/blocks/table-actions.ts';
@@ -71,8 +77,46 @@ export function dispatchBlockAction(view: EditorView, action: BlockAction): void
 	dispatchBlockEdit(view, edit);
 }
 
-type MenuEntry = BlockMenuEntry;
+/** An entry with its icon (markup); a plugin's has its by its key (`ENTRY_ICONS`), or none. */
+type MenuEntry = BlockMenuEntry & { icon?: string };
 
+const icon = (drawing: Drawing) => markup(drawing, { size: 16 });
+
+/** An entry's icon: its own, else its key's. */
+const iconOf = (entry: MenuEntry) => entry.icon ?? (ENTRY_ICONS[entry.key] ? icon(ENTRY_ICONS[entry.key]!) : undefined);
+
+/** Each entry's icon, by its key. */
+const ENTRY_ICONS: Record<string, Drawing> = {
+	'copy-block': actions.copy,
+	duplicate: icons.duplicate,
+	'move-up': actions.arrowUp,
+	'move-down': actions.arrowDown,
+	'move-to': actions.forward,
+	delete: actions.trash2,
+	'ask-ai': objects.sparkles,
+	'focus-section': icons.focusOn,
+	split: objects.filePlus,
+	transpose: icons.transpose,
+	'even-widths': icons.evenWidths,
+	recognize: objects.scanText,
+	ocr: objects.scanText,
+	'save-file': objects.fileDown,
+	link: actions.link,
+	// The plugins': a chemistry block's source, a code block run.
+	edit: actions.pencil,
+	'run-block': actions.play,
+	'turn-paragraph': icons.text,
+	'turn-h1': icons.heading1,
+	'turn-h2': icons.heading2,
+	'turn-h3': icons.heading3,
+	'turn-bullet': actions.list,
+	'turn-ordered': actions.listOrdered,
+	'turn-task': actions.listTodo,
+	'turn-quote': objects.textQuote,
+	'turn-code': icons.codeBlock,
+	'turn-callout': icons.callout,
+	'turn-toggle': actions.listCollapse,
+};
 
 /** Crepe's block menu builder (the Milkdown fork), as much of it as is used here. */
 export type BlockMenuBuilder = {
@@ -82,7 +126,7 @@ export type BlockMenuBuilder = {
 	) => {
 		addItem: (
 			key: string,
-			item: { label: string; current?: boolean; danger?: boolean; hint?: string; onRun: (ctx: Ctx) => void },
+			item: { label: string; icon?: string; current?: boolean; danger?: boolean; hint?: string; onRun: (ctx: Ctx) => void },
 		) => unknown;
 	};
 };
@@ -103,6 +147,8 @@ export type BlockMenuHost = {
 	recognize?: (view: EditorView, pos: number) => void;
 	/** OCR 成子页面: the PDF the line at `pos` links to (`path` in the article) read into a page under the article. */
 	ocr?: (view: EditorView, pos: number, path: string) => void;
+	/** Where the lists beside 转换成 and 颜色 are put (block-submenus.ts); without it, 转换成's are in the menu itself. */
+	submenus?: BlockSubmenus;
 	/** The plugins' blocks: one may hold its own node's menu (a chemistry block's). */
 	blocks?: RetainNoteBlock[];
 	/**
@@ -134,11 +180,47 @@ function askEntry(host: BlockMenuHost): MenuEntry[] {
 	return ask ? [{ key: 'ask-ai', label: t('AI 改写…'), current: false, danger: false, turn: false, hint: keyHint('Mod-j'), run: () => ask() }] : [];
 }
 
-function entriesFor(node: ProseNode, pos: number, host: BlockMenuHost): MenuEntry[] {
-	const entries = blockActionItems(node).map((item): MenuEntry => ({
+/** What a block is, as 转换成 has it: an item of a list is what its list is (the handle's block is the item). */
+function kindOf(node: ProseNode): string {
+	if (node.type.name !== 'list_item') return blockKind(node);
+	if (node.attrs.checked != null) return 'task';
+	return node.attrs.listType === 'ordered' ? 'ordered' : 'bullet';
+}
+
+/** What the menu says it is for, over its first entries, as Notion's: the block's kind, or how many are selected. */
+function nameOf(view: EditorView, node: ProseNode, pos: number): string {
+	const { doc, selection } = view.state;
+	if (selection instanceof BlockRangeSelection && (selection.from < pos || selection.to > pos + node.nodeSize)) {
+		let count = 0;
+		doc.nodesBetween(selection.from, selection.to, (inner, at) => {
+			if (!inner.isBlock || at < selection.from || at + inner.nodeSize > selection.to) return true;
+			if (inner.type.name === 'bullet_list' || inner.type.name === 'ordered_list') return true;
+			count += 1;
+			return false;
+		});
+		if (count > 1) return t('{count} 个块', { count });
+	}
+	const kind = kindOf(node);
+	const turn = blockActionItems(node).find((item) => item.id === `turn-${kind}`);
+	if (turn) return turn.label;
+	const names: Record<string, string> = { table: t('表格'), [FIGURE_TYPE]: t('图片'), 'image-block': t('图片'), hr: t('分割线'), database: t('数据库') };
+	return names[node.type.name] ?? '';
+}
+
+/** Whether 转换成 `kind` would change what is selected: a table or a picture is wrapped (a callout, a toggle), never made a heading. */
+function turnsTo(view: EditorView, kind: string): boolean {
+	const { doc, selection } = view.state;
+	const edit = planTurn(doc, selection.from, selection.to, kind);
+	return edit !== null && !doc.slice(edit.from, edit.to).content.eq(Fragment.from(edit.nodes));
+}
+
+function entriesFor(view: EditorView, node: ProseNode, pos: number, host: BlockMenuHost): MenuEntry[] {
+	const kind = kindOf(node);
+	const becomes = ({ action }: BlockMenuItem) => action.type !== 'turn' || action.kind === kind || turnsTo(view, action.kind);
+	const entries = blockActionItems(node).filter(becomes).map((item): MenuEntry => ({
 		key: item.id,
 		label: item.label,
-		current: item.current,
+		current: item.action.type === 'turn' && item.action.kind === kind,
 		danger: item.danger,
 		turn: item.section === '转换成', // i18n-ignore: group key
 		hint: item.shortcut ? keyHint(item.shortcut) : undefined,
@@ -146,7 +228,7 @@ function entriesFor(node: ProseNode, pos: number, host: BlockMenuHost): MenuEntr
 	}));
 	const fold = node.type.name === 'heading' ? host.foldAt?.(pos) : null;
 	if (fold) {
-		entries.push({ key: 'fold', label: fold === 'folded' ? t('展开这一节') : t('折叠这一节'), current: false, danger: false, turn: false, run: (view) => toggleFold(view, pos) });
+		entries.push({ key: 'fold', icon: icon(fold === 'folded' ? actions.chevronsUpDown : actions.chevronsDownUp), label: fold === 'folded' ? t('展开这一节') : t('折叠这一节'), current: false, danger: false, turn: false, run: (view) => toggleFold(view, pos) });
 		entries.push({ key: 'focus-section', label: t('只看这一节'), current: false, danger: false, turn: false, run: (view) => focusSection(view, pos) });
 	}
 	if (node.type.name === 'table') {
@@ -159,7 +241,10 @@ function entriesFor(node: ProseNode, pos: number, host: BlockMenuHost): MenuEntr
 	}
 	const moveTo = host.moveTo;
 	if (moveTo) entries.push({ key: 'move-to', label: t('移到…'), current: false, danger: false, turn: false, run: () => moveTo() });
-	if (canColor(node)) entries.push({ key: 'color', label: t('颜色…'), current: false, danger: false, turn: false, run: (view) => openBlockColors(view, pos) });
+	// The picture's own (its tools over it have the ones used most).
+	for (const act of node.type.name === FIGURE_TYPE ? figureActions(view, pos) : []) {
+		entries.push({ key: act.key, icon: icon(act.icon), label: act.label, current: false, danger: false, turn: false, run: () => act.run() });
+	}
 	const recognize = host.recognize;
 	if (recognize && PICTURES.includes(node.type.name) && node.attrs.src) {
 		entries.push({ key: 'recognize', label: t('识别…'), current: false, danger: false, turn: false, run: (view) => recognize(view, pos) });
@@ -209,32 +294,80 @@ export function selectMenuBlock(view: EditorView, pos: number): void {
 	if (selection) view.dispatch(view.state.tr.setSelection(selection).setMeta('addToHistory', false));
 }
 
+/** What a colour looks like, before its name: an A in it, or on it. */
+function swatch(name: ColorMark, color: string | null): string {
+	const look = color === null ? '' : name === 'text_color' ? `color: var(--note-${color})` : `background: var(--note-${color}-wash)`;
+	return `<span class="block-submenu-swatch" style="${look}">A</span>`;
+}
+
+/** 颜色 ›: the words' colour, then what is under them, for all of the selected blocks' words, which stay selected. */
+function colorLists(view: EditorView): SubmenuGroup[] {
+	const list = (name: ColorMark, label: string, none: string): SubmenuGroup => {
+		const chosen = colorInSelection(view.state, name);
+		return {
+			label,
+			entries: [null, ...COLOR_NAMES].map((color) => ({
+				key: `${name}-${color ?? 'none'}`,
+				label: color === null ? none : name === 'text_color' ? colorLabel(color) : t('{color}背景', { color: colorLabel(color) }),
+				icon: swatch(name, color),
+				current: color === null ? !chosen : chosen === color,
+				run: (at) => {
+					const { selection } = at.state;
+					const tr = setColor(at.state, name, color);
+					rememberColor(name, color);
+					if (tr) at.dispatch(tr.setSelection(selection.map(tr.doc, tr.mapping)));
+				},
+			})),
+		};
+	};
+	return [list('text_color', t('文字颜色'), t('默认颜色')), list('highlight', t('背景颜色'), t('无背景'))];
+}
+
+/** The keys of what is done with a block whatever it is, in the menu's order; the others, the block's own, before them. */
+const COMMON = ['copy-block', 'duplicate', 'move-to', 'move-up', 'move-down'];
+
+/** Asked for by the toolbar's 「正文 ⌄」: the menu now built holds what the block can become and nothing else. */
+let onlyTurns = false;
+
 /**
- * What a block's menu holds, opened from the drag handle (or a plugin
- * block's ⋯ button): duplicate it, turn it into another kind, delete it;
- * save a code block as a file; a plugin's block holds its own.
+ * What a block's menu holds, opened from the drag handle, a right click on the block or a plugin block's ⋯ button; a
+ * plugin's block holds its own. As Notion orders it: what the block is, 转换成 and 颜色 (their lists beside them), what
+ * only its kind has, what is done with any block (复制, 移到…, 删除), then the AI.
  */
-export function buildBlockMenu(builder: BlockMenuBuilder, { node, pos }: { node: ProseNode; pos: number }, host: BlockMenuHost = {}): void {
-	const entries = entriesFor(node, pos, host);
-	// As Notion orders it: what is done to the block first, then the long list of what it can become.
-	const groups = [
-		{ key: 'actions', label: '', entries: entries.filter((entry) => !entry.turn && !entry.danger) },
-		{ key: 'remove', label: '', entries: entries.filter((entry) => entry.danger) },
-		{ key: 'turn', label: t('转换成'), entries: entries.filter((entry) => entry.turn) },
-	];
-	for (const group of groups) {
-		if (!group.entries.length) continue;
-		const added = builder.addGroup(group.key, group.label);
-		for (const entry of group.entries) {
+export function buildBlockMenu(builder: BlockMenuBuilder, { view, node, pos }: { view: EditorView; node: ProseNode; pos: number }, host: BlockMenuHost = {}): void {
+	const entries = entriesFor(view, node, pos, host);
+	const turns = entries.filter((entry) => entry.turn);
+	const put = (key: string, label: string, held: MenuEntry[]) => {
+		if (!held.length) return;
+		const added = builder.addGroup(key, label);
+		for (const entry of held) {
 			added.addItem(entry.key, {
 				label: entry.label,
+				icon: iconOf(entry),
 				current: entry.current,
 				danger: entry.danger,
 				hint: entry.hint,
 				onRun: (ctx) => entry.run(ctx.get(editorViewCtx)),
 			});
 		}
+	};
+	const submenus = host.submenus;
+	if (onlyTurns || !submenus) {
+		submenus?.set({});
+		put('turn', t('转换成'), turns);
+		if (onlyTurns) return;
+	} else {
+		const lists: Record<string, SubmenuGroup[]> = {};
+		if (turns.length) lists['turn-into'] = [{ label: '', entries: turns.map((entry) => ({ ...entry, current: entry.current ?? false, icon: iconOf(entry) })) }];
+		if (canColor(node)) lists.color = colorLists(view);
+		submenus.set(lists);
+		const opens = (key: string, label: string, drawn: Drawing): MenuEntry[] => (lists[key] ? [{ key, label, icon: icon(drawn), run: () => {} }] : []);
+		put('kind', nameOf(view, node, pos), [...opens('turn-into', t('转换成'), icons.turnInto), ...opens('color', t('颜色'), icons.colour)]);
 	}
+	const rest = entries.filter((entry) => !entry.turn && !entry.danger && entry.key !== 'ask-ai');
+	put('own', '', rest.filter((entry) => !COMMON.includes(entry.key)));
+	put('actions', '', [...COMMON.flatMap((key) => rest.find((entry) => entry.key === key) ?? []), ...entries.filter((entry) => entry.danger)]);
+	put('ask', '', entries.filter((entry) => entry.key === 'ask-ai'));
 }
 
 /** Crepe's toolbar builder, as much of it as is used here (`text`: words after the icon, the fork's). */
@@ -247,8 +380,6 @@ type ToolbarBuilder = {
 
 /** Marks the icon, so its button is found by it, whatever the button is labelled. */
 const TURN_MARK = 'data-retainnote-turn';
-const TURN_ICON =
-	`<svg ${TURN_MARK} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path d="M4 6h10v2h-4v11H8V8H4z"/><path d="M15 12h6l-3 3.5z"/></svg>`;
 
 /** What the block the selection starts in is (正文, 标题 1, 引用…), as its menu's 转换成 marks it. */
 function kindOfSelected(ctx: Ctx): string {
@@ -260,11 +391,11 @@ function kindOfSelected(ctx: Ctx): string {
 
 /**
  * Notion's「正文 ›」at the top of the toolbar over selected text: what the
- * block the selection starts in is; clicked, its block menu, next to it.
+ * block the selection starts in is; clicked, what it can become, under it.
  */
 export function buildToolbarTurn(builder: ToolbarBuilder): void {
 	builder.addGroup('turn', t('转换成')).addItem('turn-into', {
-		icon: TURN_ICON,
+		icon: markup(icons.text, { attrs: TURN_MARK }),
 		label: t('转换成'),
 		text: kindOfSelected,
 		active: () => false,
@@ -272,28 +403,27 @@ export function buildToolbarTurn(builder: ToolbarBuilder): void {
 			const view = ctx.get(editorViewCtx);
 			const target = blockAt(view.state.doc, view.state.selection.from);
 			const button = document.querySelector(`.milkdown-toolbar [${TURN_MARK}]`)?.closest<HTMLElement>('button');
-			if (target && button) ctx.get(blockMenuAPI.key).toggle(target.pos, button, 'below');
+			if (!target || !button) return;
+			// Where the button is now: the toolbar goes as the menu takes the keys, before the menu is placed.
+			const { left, top, width, height } = button.getBoundingClientRect();
+			const anchor = pointerAnchor(left, top);
+			Object.assign(anchor.style, { width: `${width}px`, height: `${height}px` });
+			onlyTurns = true;
+			ctx.get(blockMenuAPI.key).toggle(target.pos, anchor, 'below');
+			onlyTurns = false;
 		},
 	});
 	const groups = builder.build();
 	groups.unshift(...groups.splice(-1));
 }
 
-const ASK_ICON =
-	'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path d="M11 3l1.9 5.1L18 10l-5.1 1.9L11 17l-1.9-5.1L4 10l5.1-1.9z"/><path d="M18.5 14l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/></svg>';
-
-const COPY_ICON =
-	'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path style="fill: none" d="M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z"/><path style="fill: none" d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>';
-
-const CLEAR_ICON =
-	'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V4h16v3"/><path d="M5 20h6"/><path d="M13 4 8 20"/><path d="m15 15 5 5"/><path d="m20 15-5 5"/></svg>';
 /** The marks 清除格式 takes off: how the words are set, not where they link to. */
 const FORMATTING = ['strong', 'emphasis', 'strike_through', 'inlineCode', ...INLINE_MARK_NAMES];
 
 /** 清除格式 after the toolbar's others (Notion's Tx): bold, italic, strikethrough, code, highlight and the rest taken off what is selected. */
 export function buildToolbarClear(builder: ToolbarBuilder): void {
 	builder.getGroup('function').addItem('clear-format', {
-		icon: CLEAR_ICON,
+		icon: markup(icons.clearFormat),
 		label: t('清除格式'),
 		active: () => false,
 		onRun: (ctx) => {
@@ -315,7 +445,7 @@ export function buildToolbarClear(builder: ToolbarBuilder): void {
  */
 export function buildToolbarCopy(builder: ToolbarBuilder): void {
 	builder.getGroup('function').addItem('copy', {
-		icon: COPY_ICON,
+		icon: markup(actions.copy),
 		label: t('复制'),
 		active: () => false,
 		onRun: (ctx) => {
@@ -336,7 +466,7 @@ export function buildToolbarCopy(builder: ToolbarBuilder): void {
 
 /** 「AI 改写」 at the foot of the toolbar over selected text, in words, as Notion's 「Edit with AI」. */
 export function buildToolbarAsk(builder: ToolbarBuilder, ask: () => void): void {
-	builder.addGroup('ask', 'AI').addItem('ask-ai', { icon: ASK_ICON, label: t('AI 改写'), text: () => t('AI 改写'), active: () => false, onRun: () => ask() });
+	builder.addGroup('ask', 'AI').addItem('ask-ai', { icon: markup(objects.sparkles), label: t('AI 改写'), text: () => t('AI 改写'), active: () => false, onRun: () => ask() });
 }
 
 export const writingKeymap = $prose(() =>

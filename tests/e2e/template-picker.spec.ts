@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
-import { editor, openRetainNote, removeArticle, resetFixture } from './retainnote.ts';
+import { editor, openRetainNote, removeArticle, resetFixture, sectionMenu } from './retainnote.ts';
 
 // 从模板新建 (shell/dialogs/TemplatePicker.tsx): opened from the left column, ⌘K and /模板; the author's templates and
 // the RetainNote's own in two groups, the one chosen drawn beside them, found by name; a page made from one, one put in
@@ -34,9 +34,9 @@ test.afterEach(() => {
 	rmSync(templates(), { recursive: true, force: true });
 });
 
-test('the left column’s button: both groups, a preview filled in, found by name, ↵ makes the page with its title and tags', async ({ page }) => {
+test('工作区’s ⋯ › 从模板新建…: both groups, a preview filled in, found by name, ↵ makes the page with its title and tags', async ({ page }) => {
 	await openRetainNote(page);
-	await page.locator('#new-from-template').click();
+	await sectionMenu(page, '工作区', '从模板新建…');
 	await expect(picker(page)).toBeVisible();
 	await expect(picker(page).getByRole('heading', { name: '从模板新建' })).toBeVisible();
 	await expect(picker(page).locator('.template-picker-group')).toHaveText(['我的模板', '内置模板']);
@@ -134,7 +134,7 @@ test('/模板: 插入模板, the one chosen put at the caret with the page’s t
 
 test('复制为我的模板: a built-in one copied into templates/ as it is, then listed among the author’s', async ({ page }) => {
 	await openRetainNote(page);
-	await page.locator('#new-from-template').click();
+	await sectionMenu(page, '工作区', '从模板新建…');
 	await row(page, 'builtin:weekly').hover();
 	await expect(page.locator('#template-picker-copy')).toBeVisible();
 	await page.locator('#template-picker-copy').click();

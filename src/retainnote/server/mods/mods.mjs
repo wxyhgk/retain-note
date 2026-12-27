@@ -139,6 +139,22 @@ export class Mods {
 		this.#warn = warn;
 	}
 
+	// Access private slots in the generation that owns their class brand.
+	handoff() {
+		return { status: this.#status, errors: this.#errors, listeners: this.#listeners, waiting: this.#waiting, uiMap: this.#uiMap, queue: this.#queue };
+	}
+
+	adopt(previous) {
+		if (!previous) return;
+		const state = previous.handoff();
+		this.#status = state.status;
+		this.#errors = state.errors;
+		this.#listeners = state.listeners;
+		this.#waiting = state.waiting;
+		this.#uiMap = state.uiMap;
+		this.#queue = state.queue;
+	}
+
 	#folder(name) {
 		return join(this.root, checkName(name));
 	}

@@ -14,7 +14,7 @@ test('appearance previews keep both palettes, arrow keys change a choice, disabl
 	const darkPage = dark.locator('.appearance-preview');
 	await expect(follow).toBeEnabled();
 	await expect(lightPage).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-	await expect(darkPage).toHaveCSS('background-color', 'rgb(25, 25, 25)');
+	await expect(darkPage).toHaveCSS('background-color', 'rgb(10, 11, 12)');
 	await expect(follow.locator('.appearance-preview')).toHaveCount(2);
 	await page.screenshot({ path: info.outputPath('settings-light.png') });
 	await follow.press('ArrowRight');
@@ -25,7 +25,7 @@ test('appearance previews keep both palettes, arrow keys change a choice, disabl
 	await expect(dark).toHaveAttribute('aria-checked', 'true');
 	await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 	await expect(lightPage).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-	await expect(darkPage).toHaveCSS('background-color', 'rgb(25, 25, 25)');
+	await expect(darkPage).toHaveCSS('background-color', 'rgb(10, 11, 12)');
 	await expect(dark).toHaveCSS('outline-style', 'solid');
 	await page.screenshot({ path: info.outputPath('settings-dark.png') });
 	await dark.press('Home');
@@ -59,7 +59,7 @@ test('appearance previews keep both palettes, arrow keys change a choice, disabl
 	await page.screenshot({ path: info.outputPath('settings-choices.png') });
 });
 
-test('database actions and checks keep their blues and support a live palette change', async ({ page }, info) => {
+test('database actions and checks are carbon in the light, white in the dark, and support a live palette change', async ({ page }, info) => {
 	const db = 'palette-database';
 	const item = 'palette-row';
 	try {
@@ -74,10 +74,10 @@ test('database actions and checks keep their blues and support a live palette ch
 		for (const colorScheme of ['light', 'dark'] as const) {
 			await page.emulateMedia({ colorScheme });
 			await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
-			const fill = colorScheme === 'light' ? 'rgb(40, 118, 204)' : 'rgb(39, 106, 180)';
+			const fill = colorScheme === 'light' ? 'rgb(38, 39, 43)' : 'rgb(250, 250, 246)';
 			await expect(add).toHaveCSS('background-color', fill);
-			await expect(check).toHaveCSS('background-color', colorScheme === 'light' ? 'rgb(35, 131, 226)' : 'rgb(39, 131, 222)');
-			await expect(check).toHaveCSS('color', 'rgb(255, 255, 255)');
+			await expect(check).toHaveCSS('background-color', fill);
+			await expect(check).toHaveCSS('color', colorScheme === 'light' ? 'rgb(250, 250, 246)' : 'rgb(23, 24, 27)');
 			await page.screenshot({ path: info.outputPath('database-' + colorScheme + '.png') });
 		}
 	} finally {

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
-import { appendToFixture, editor, openRetainNote, removeArticle, resetFixture, savedMarkdown, writeArticle } from './retainnote.ts';
+import { appendToFixture, editor, openRetainNote, removeArticle, resetFixture, savedMarkdown, writeArticle, menuBranch } from './retainnote.ts';
 
 // 数据库 (editor/database/, server/articles/databases.mjs), as Notion's: a page of its own, the pages under it its rows,
 // shown in another page by a block naming it; columns of kinds, named in their menu; values in the rows' own pages;
@@ -155,7 +155,7 @@ test('a whole-page database made from the tree: its columns and rows made in it,
 	const fixture = p.locator('#article-list .page-item[data-slug="retainnote-fixture"]');
 	await fixture.hover();
 	await fixture.locator('.page-more').click();
-	await p.getByRole('menuitem', { name: '在下面新建数据库' }).click();
+	await (await menuBranch(p, '在下面新建', '在下面新建数据库')).click();
 	// Opened, its title to type; the database the page.
 	await expect(p.locator('#article-title-input')).toBeFocused();
 	await p.keyboard.type('文献');

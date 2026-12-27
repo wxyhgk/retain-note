@@ -8,7 +8,7 @@ import videoCss from './video.css?raw';
 import { insertVideo, setVideoHost, VIDEO_TYPE, videoBlockPlugins, videoMarkdown } from './video-block.ts';
 
 const ICON =
-	'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="15" height="14" rx="2"/><path d="M17 10l5-3v10l-5-3z"/></svg>';
+	'<svg xmlns="http://www.w3.org/2000/svg" class="lucide lucide-video" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M1.5 5L16 5L16 19L1.5 19zM18 10.25L22.75 6.5L22.75 17.5L18 13.75z" fill="currentColor" stroke="none" fill-rule="evenodd"/></svg>';
 
 /** The editor's own parts of the block: the link field, the buttons, the caption, what is being done. */
 const EDITOR_CSS = `

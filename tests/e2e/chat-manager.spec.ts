@@ -220,8 +220,8 @@ test('＋ begins a conversation in the folder chosen (the column’s ＋ too whi
 	await openChats(page);
 	await openManager(page);
 	await pane(page, 'folder:f-here').click();
-	await expect(page.locator('#new-chat')).toHaveAttribute('title', '在「课题」里新建对话');
-	await expect(page.locator('#cm-new-chat')).toHaveAttribute('title', '在「课题」里新建对话');
+	await expect(page.locator('#new-chat')).toHaveAttribute('data-tip', '在「课题」里新建对话');
+	await expect(page.locator('#cm-new-chat')).toHaveAttribute('data-tip', '在「课题」里新建对话');
 	const was = address(page, 'chat');
 	await page.locator('#cm-new-chat').click();
 	// The conversation shown, 对话管理 closed.

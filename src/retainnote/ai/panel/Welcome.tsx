@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowUpRight, BookOpenText, Gift, KeyRound, RotateCw, Sparkles, UserRound, type LucideIcon } from 'lucide-react';
+import { ArrowUpRight, BookOpenText, Gift, KeyRound, RotateCw, Sparkles, UserRound, type IconType } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { deepseekAccount, makeWelcomeIdeas, opencodeStatus, servicesFor, useOpenCode, welcomeIdeas, type WelcomeIdea } from '../../api/conversations';
@@ -58,7 +58,7 @@ function useConnected(agent: string) {
 }
 
 /** A large card: an icon, what it is, a line of what it does (codeg's BigCard, in grey). */
-function Card({ icon: Icon, title, hint, onClick, badge, ...attrs }: { icon: LucideIcon; title: string; hint: string; onClick(): void; badge?: string; 'data-ui-id'?: string }) {
+function Card({ icon: Icon, title, hint, onClick, badge, ...attrs }: { icon: IconType; title: string; hint: string; onClick(): void; badge?: string; 'data-ui-id'?: string }) {
 	return (
 		<button {...attrs} type="button" className="ai-welcome-card" onClick={onClick}>
 			<Icon aria-hidden />

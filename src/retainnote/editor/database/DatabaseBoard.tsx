@@ -1,8 +1,8 @@
 import { useState, type DragEvent } from 'react';
-import { Check, FileText, Plus } from 'lucide-react';
+import { Check, FileText, Plus } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
-import { cn, boardLists, freeColumnName, shown, shownDate, type Column, type Row, Pill, ROW_DRAG, toneOf } from './DatabaseBoard.host';
+import { cn, boardLists, freeColumnName, shown, shownDate, type Column, type Row, OptionMenu, Pill, ROW_DRAG, RowMore, toneIn, useCards, useRowMenu } from './DatabaseBoard.host';
 import type { Database } from './DatabaseView';
 
 /** What a list dragged by its head carries (its choice). */
@@ -31,6 +31,10 @@ export function DatabaseBoard({ database, rows }: { database: Database; rows: Ro
 	} | null>(null);
 	/** The list another is dragged to by its head, and which side of it. */
 	const [listOver, setListOver] = useState<{ list: string; after: boolean } | null>(null);
+	/** What a row put beside `row` is given: its list's choice. */
+	const like = (row: Row): Record<string, unknown> => (column && row.props[column.name] !== undefined ? { [column.name]: row.props[column.name] } : {});
+	const rowMenu = useRowMenu(database, like);
+	const card = useCards(database, rowMenu.ask);
 	if (!column) return <NoGroup database={database} />;
 	// The rows with none: a list only when there are some.
 	const lists = boardLists(rows, config).filter((list) => list.value !== null || list.rows.length > 0);
@@ -57,13 +61,14 @@ export function DatabaseBoard({ database, rows }: { database: Database; rows: Ro
 
 	return (
 		<div className="db-board">
+			{rowMenu.menu}
 			{lists.map((list) => {
 				const key = list.value ?? '';
 				return (
 					<section
 						key={key}
 						data-board-list={key}
-						data-tone={column.type === 'select' && list.value !== null ? toneOf(list.value) : 0}
+						data-tone={column.type === 'select' && list.value !== null ? toneIn(column, list.value) : 0}
 						className={cn('db-lane', over?.list === key && 'is-over', listOver?.list === key && (listOver.after ? 'is-list-after' : 'is-list-before'))}
 						onDragOver={(event) => {
 							if (event.dataTransfer.types.includes(LIST_DRAG)) {
@@ -95,16 +100,28 @@ export function DatabaseBoard({ database, rows }: { database: Database; rows: Ro
 							className="db-lane-head"
 							draggable={column.type === 'select' && list.value !== null}
 							onDragStart={(event) => {
+								// (Not words dragged in its menu, which React tells it of too.)
+								if (event.target !== event.currentTarget) return;
 								event.dataTransfer.setData(LIST_DRAG, key);
 								event.dataTransfer.effectAllowed = 'move';
 							}}
 							onDragEnd={() => setListOver(null)}
 							data-board-list-head={key}
 						>
-							{list.value === null ? <span className="db-lane-none">{label(null)}</span> : <Pill tone={column.type === 'checkbox' ? 0 : undefined}>{label(list.value)}</Pill>}
+							{list.value === null ? <span className="db-lane-none">{label(null)}</span> : <Pill tone={column.type === 'checkbox' ? 0 : toneIn(column, list.value)}>{label(list.value)}</Pill>}
 							<span className="db-lane-count">{list.rows.length}</span>
 							<span className="db-grow" />
-							<button type="button" className="db-icon-button" aria-label={t('在这一组新建')} onClick={() => void database.addRow(list.value === null ? {} : { [column.name]: valueOf(list.value) })}>
+							{column.type === 'select' && list.value !== null && (
+								<OptionMenu
+									side="bottom"
+									option={list.value}
+									column={column}
+									rename={(to) => database.renameOption(column, list.value!, to)}
+									color={(color) => database.colorOption(column, list.value!, color)}
+									remove={() => database.removeOption(column, list.value!)}
+								/>
+							)}
+							<button type="button" className="db-icon-button" aria-label={t('在这一组新建')} title={t('在这一组新建')} onClick={() => void database.addRow(list.value === null ? {} : { [column.name]: valueOf(list.value) })}>
 								<Plus aria-hidden />
 							</button>
 						</header>
@@ -118,8 +135,9 @@ export function DatabaseBoard({ database, rows }: { database: Database; rows: Ro
 									event.dataTransfer.setData(ROW_DRAG, row.slug);
 									event.dataTransfer.effectAllowed = 'move';
 								}}
-								onClick={() => database.openRow(row.slug)}
+								{...card(row)}
 							>
+								<RowMore row={row} like={like(row)} database={database} />
 								<div className="db-card-title">
 									<span className="db-row-icon" aria-hidden>
 										{row.icon || <FileText />}
@@ -156,7 +174,7 @@ export function CardValue({ column, value }: { column: Column; value: unknown })
 		return (
 			<div className="db-card-pills">
 				{(Array.isArray(value) ? value : [value]).map((option) => (
-					<Pill key={String(option)}>{String(option)}</Pill>
+					<Pill key={String(option)} tone={toneIn(column, String(option))}>{String(option)}</Pill>
 				))}
 			</div>
 		);

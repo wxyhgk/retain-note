@@ -1,0 +1,110 @@
+# The tests of a pull request, on GitHub's machines: the browser tests shared out over five Macs, the unit and server tests
+# on Linux, and one summary (the run's page). It fails for what is not in tests/known-failures.txt.
+# By hand: Actions -> Tests -> Run workflow.
+name: Tests
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+
+jobs:
+  browser:
+    name: Browser (${{ matrix.shard }}/5)
+    runs-on: macos-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      # By Node 22: under 26 this Playwright never ends unpacking it.
+      - run: npx --yes node@22 node_modules/playwright/cli.js install --only-shell chromium
+        timeout-minutes: 5
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: ''
+      - name: Build the terminal
+        run: npm run terminal:build
+      - name: Browser tests
+        shell: bash
+        env:
+          E2E_ISOLATED: '1'
+          E2E_WORKERS: '2'
+          PLAYWRIGHT_JSON_OUTPUT_NAME: results/browser-${{ matrix.shard }}.json
+        run: |
+          mkdir -p results
+          # WebKit's have a browser of their own, and are not run here.
+          files=$(ls tests/e2e/*.spec.ts | grep -vi webkit)
+          npx playwright test -c tests/e2e/playwright.config.ts $files --shard=${{ matrix.shard }}/5 --retries=1 --reporter=line,json --output=test-results || true
+          test -s "$PLAYWRIGHT_JSON_OUTPUT_NAME" || test -s "tests/e2e/$PLAYWRIGHT_JSON_OUTPUT_NAME"
+          [ -s "$PLAYWRIGHT_JSON_OUTPUT_NAME" ] || mv "tests/e2e/$PLAYWRIGHT_JSON_OUTPUT_NAME" results/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-browser-${{ matrix.shard }}
+          path: results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures-${{ matrix.shard }}
+          path: |
+            test-results
+            tests/e2e/test-results
+          if-no-files-found: ignore
+
+  code:
+    name: Types, unit and server
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: npm run typecheck
+      - run: npm run lint:ui
+      - name: Unit and server tests
+        shell: bash
+        run: |
+          mkdir -p results
+          npm run -s test:unit 2>&1 | tee results/unit.log || true
+          npm run -s test:server 2>&1 | tee results/server.log || true
+          grep -q '^ℹ tests' results/unit.log && grep -q '^ℹ tests' results/server.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-code
+          path: results
+
+  summary:
+    name: Summary
+    needs: [browser, code]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: results-*
+          path: results
+          merge-multiple: true
+      - run: node tools/ci/summary.mjs results
+      - name: A part that did not finish
+        if: needs.browser.result != 'success' || needs.code.result != 'success'
+        run: exit 1

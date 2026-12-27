@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Command as CommandPrimitive } from 'cmdk';
-import { LayoutTemplate } from 'lucide-react';
+import { LayoutTemplate } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';

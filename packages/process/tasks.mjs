@@ -29,31 +29,32 @@ const RESULT_LIMIT = 256 * 1024;
  */
 
 export class Tasks {
-	#tasks = new Map();
-	#listeners = new Set();
-	#controllers = new Map();
-	#next = 1;
+	#queue;
 	#stateFile;
-	#writeQueue = Promise.resolve();
-	#persistTimer = null;
 	#persistError;
-	#writeBlocked = false;
 	ready;
 
-	constructor({ stateFile, warn = () => {} } = {}) {
+	constructor({ stateFile, warn = () => {}, previous = null } = {}) {
+		// The callbacks of jobs already running still write into the same queue.
+		this.#queue = previous?.handoff() ?? {
+			tasks: new Map(), listeners: new Set(), controllers: new Map(), next: 1,
+			writeQueue: Promise.resolve(), persistTimer: null, writeBlocked: false,
+		};
 		this.#stateFile = stateFile;
 		this.#persistError = warn;
-		this.ready = this.#restore();
+		this.ready = previous?.ready ?? this.#restore();
 	}
+
+	handoff() { return this.#queue; }
 
 	/** Every task, newest first, without their logs (`get` has them). */
 	list() {
-		return [...this.#tasks.values()].reverse().map(({ log, ...task }) => ({ ...task, logSize: log.length }));
+		return [...this.#queue.tasks.values()].reverse().map(({ log, ...task }) => ({ ...task, logSize: log.length }));
 	}
 
 	/** @returns {Task | null} */
 	get(id) {
-		return this.#tasks.get(id) ?? null;
+		return this.#queue.tasks.get(id) ?? null;
 	}
 
 	/**
@@ -63,12 +64,12 @@ export class Tasks {
 	 * @returns {Task}
 	 */
 	start({ kind, title, slug = null }, run) {
-		const id = `task-${Date.now().toString(36)}-${this.#next++}`;
+		const id = `task-${Date.now().toString(36)}-${this.#queue.next++}`;
 		/** @type {Task} */
 		const task = { id, kind, title, slug, state: 'running', started: Date.now(), ended: null, log: '', error: null, result: null };
-		this.#tasks.set(id, task);
+		this.#queue.tasks.set(id, task);
 		const controller = new AbortController();
-		this.#controllers.set(id, controller);
+		this.#queue.controllers.set(id, controller);
 		this.#emit({ type: 'task', task: this.#summary(task) });
 		const log = (text) => {
 			if (!text) return;
@@ -87,7 +88,7 @@ export class Tasks {
 				task.error = controller.signal.aborted ? null : error instanceof Error ? error.message : String(error);
 			} finally {
 				task.ended = Date.now();
-				this.#controllers.delete(id);
+				this.#queue.controllers.delete(id);
 				this.#emit({ type: 'task', task: this.#summary(task) });
 				this.#forgetOld();
 				await this.#persist();
@@ -98,7 +99,7 @@ export class Tasks {
 
 	/** Stops a running task; whether there was one. */
 	cancel(id) {
-		const controller = this.#controllers.get(id);
+		const controller = this.#queue.controllers.get(id);
 		if (!controller) return false;
 		controller.abort();
 		return true;
@@ -106,8 +107,8 @@ export class Tasks {
 
 	/** Calls `listener` with each change: `{ type: 'task', task }` (without its log) or `{ type: 'log', id, text }`. */
 	subscribe(listener) {
-		this.#listeners.add(listener);
-		return () => this.#listeners.delete(listener);
+		this.#queue.listeners.add(listener);
+		return () => this.#queue.listeners.delete(listener);
 	}
 
 	#summary({ log, ...task }) {
@@ -115,12 +116,12 @@ export class Tasks {
 	}
 
 	#emit(event) {
-		for (const listener of this.#listeners) listener(event);
+		for (const listener of this.#queue.listeners) listener(event);
 	}
 
 	#forgetOld() {
-		const over = [...this.#tasks.values()].filter((task) => task.state !== 'running');
-		for (const task of over.slice(0, Math.max(0, over.length - KEPT))) this.#tasks.delete(task.id);
+		const over = [...this.#queue.tasks.values()].filter((task) => task.state !== 'running');
+		for (const task of over.slice(0, Math.max(0, over.length - KEPT))) this.#queue.tasks.delete(task.id);
 	}
 
 	async #restore() {
@@ -130,13 +131,13 @@ export class Tasks {
 			source = await readFile(this.#stateFile, 'utf8');
 		} catch (error) {
 			if (error?.code !== 'ENOENT') {
-				this.#writeBlocked = true;
+				this.#queue.writeBlocked = true;
 				this.#persistError(`task history could not be read: ${error.message}`);
 			}
 			return;
 		}
 		if (Buffer.byteLength(source) > STORE_LIMIT) {
-			this.#writeBlocked = true;
+			this.#queue.writeBlocked = true;
 			this.#persistError('task history exceeded the size limit and was ignored');
 			return;
 		}
@@ -144,25 +145,25 @@ export class Tasks {
 		try {
 			parsed = JSON.parse(source);
 		} catch (error) {
-			this.#writeBlocked = true;
+			this.#queue.writeBlocked = true;
 			this.#persistError(`task history is invalid JSON: ${error.message}`);
 			return;
 		}
 		if (!parsed || parsed.version !== STORE_VERSION || !Array.isArray(parsed.tasks)) {
-			this.#writeBlocked = true;
+			this.#queue.writeBlocked = true;
 			this.#persistError('task history has an unsupported format and was ignored');
 			return;
 		}
 		for (const saved of parsed.tasks.slice(-KEPT)) {
 			if (!this.#validSavedTask(saved)) continue;
-			this.#next = Math.max(this.#next, Number(saved.id.slice(saved.id.lastIndexOf('-') + 1)) + 1);
+			this.#queue.next = Math.max(this.#queue.next, Number(saved.id.slice(saved.id.lastIndexOf('-') + 1)) + 1);
 			const task = { ...saved, log: saved.log.slice(-LOG_KEPT) };
 			if (task.state === 'running') {
 				task.state = 'interrupted';
 				task.ended = Date.now();
 				task.error = t('服务重启时任务仍在运行，已标记为中断；不会自动重新执行');
 			}
-			this.#tasks.set(task.id, task);
+			this.#queue.tasks.set(task.id, task);
 		}
 		this.#schedulePersist();
 	}
@@ -180,17 +181,17 @@ export class Tasks {
 	}
 
 	#schedulePersist() {
-		if (!this.#stateFile || this.#persistTimer) return;
-		this.#persistTimer = setTimeout(() => {
-			this.#persistTimer = null;
+		if (!this.#stateFile || this.#queue.persistTimer) return;
+		this.#queue.persistTimer = setTimeout(() => {
+			this.#queue.persistTimer = null;
 			void this.#persist();
 		}, 200);
-		this.#persistTimer.unref?.();
+		this.#queue.persistTimer.unref?.();
 	}
 
 	#persist() {
-		if (!this.#stateFile || this.#writeBlocked) return Promise.resolve();
-		const tasks = [...this.#tasks.values()].map((task) => {
+		if (!this.#stateFile || this.#queue.writeBlocked) return Promise.resolve();
+		const tasks = [...this.#queue.tasks.values()].map((task) => {
 			let result = null;
 			try {
 				const encoded = JSON.stringify(task.result ?? null);
@@ -205,7 +206,7 @@ export class Tasks {
 			this.#persistError('task history exceeded the size limit and was not saved');
 			return Promise.resolve();
 		}
-		const write = this.#writeQueue.catch(() => {}).then(async () => {
+		const write = this.#queue.writeQueue.catch(() => {}).then(async () => {
 			await mkdir(dirname(this.#stateFile), { recursive: true });
 			const temporary = `${this.#stateFile}.${randomUUID()}.tmp`;
 			try {
@@ -216,15 +217,15 @@ export class Tasks {
 				throw error;
 			}
 		});
-		this.#writeQueue = write;
+		this.#queue.writeQueue = write;
 		return write.catch((error) => this.#persistError(`task history could not be saved: ${error.message}`));
 	}
 
 	async flush() {
-		clearTimeout(this.#persistTimer);
-		this.#persistTimer = null;
+		clearTimeout(this.#queue.persistTimer);
+		this.#queue.persistTimer = null;
 		await this.#persist();
-		await this.#writeQueue.catch(() => {});
+		await this.#queue.writeQueue.catch(() => {});
 	}
 }
 

@@ -1,6 +1,6 @@
 import * as React from "react"
 import { cn, uiLayer } from "@retainnote/lib/utils"
-import { XIcon } from "lucide-react"
+import { X } from "@blog/icons/index.ts"
 import { AnimatePresence, motion } from "motion/react"
 import { Dialog as DialogPrimitive } from "radix-ui"
 
@@ -10,7 +10,7 @@ import { FADE, OpenContext, RISE, useOpenState } from "@retainnote/ui/motion"
 
 /**
  * shadcn/ui's Dialog (Radix): its shade fading, itself rising in and out with motion (ui/motion.tsx). A dialog's corner
- * (16) and shadow (--retainnote-shadow-modal, its ring the edge: no border), as design.css has them.
+ * (12) and shadow (--retainnote-shadow-modal, its ring the edge: no border), as design.css has them.
  */
 function Dialog({
   open,
@@ -87,7 +87,7 @@ function DialogContent({
                   data-slot="dialog-close"
                   className="absolute top-4 right-4 z-10 grid size-7 bg-background place-items-center rounded-md text-muted-foreground outline-none transition-colors duration-(--retainnote-dur-fast) ease-(--retainnote-ease) hover:bg-(--retainnote-hover) hover:text-foreground active:bg-(--retainnote-pressed) focus-visible:ring-2 focus-visible:ring-ring/40 disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-(--retainnote-icon-md)"
                 >
-                  <XIcon />
+                  <X />
                   <span className="sr-only">{t('关闭')}</span>
                 </DialogPrimitive.Close>
               )}

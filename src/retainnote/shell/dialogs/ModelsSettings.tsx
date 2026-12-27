@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ChartColumnBig, Plus, RotateCw, ScanSearch, ScanText, Search } from 'lucide-react';
+import { ChartColumnBig, Plus, RotateCw, ScanSearch, ScanText, Search } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';

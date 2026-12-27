@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { ChevronRight, CircleAlert, CircleCheck, CircleDashed, CircleSlash, CircleX, Folder, Gauge, KeyRound, LogIn, MessageSquareText, PackageX, PowerOff, RotateCcw, ServerOff, Settings2, ShieldAlert, Timer, Wallet, WifiOff, type LucideIcon } from 'lucide-react';
+import { ChevronRight, CircleAlert, CircleCheck, CircleDashed, CircleSlash, CircleX, Folder, Gauge, KeyRound, LogIn, MessageSquareText, PackageX, PowerOff, RotateCcw, ServerOff, Settings2, ShieldAlert, Timer, Wallet, WifiOff, type IconType } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import type { ConversationItem, Delegation } from '@blog/agent-protocol/conversation.ts';
@@ -81,9 +81,9 @@ export function TaskCoordination({ record, summaryOnly = false }: { record: Dele
 export type TaskStatus = Delegation['status'] | 'approval' | 'retrying' | 'starting';
 type Status = TaskStatus;
 
-export const MARKS: Record<Status, LucideIcon | null> = { approval: CircleAlert, queued: CircleDashed, running: null, retrying: null, starting: null, blocked: CircleAlert, completed: CircleCheck, failed: CircleX, cancelled: CircleSlash, interrupted: CircleSlash };
+export const MARKS: Record<Status, IconType | null> = { approval: CircleAlert, queued: CircleDashed, running: null, retrying: null, starting: null, blocked: CircleAlert, completed: CircleCheck, failed: CircleX, cancelled: CircleSlash, interrupted: CircleSlash };
 /** What went wrong, by an icon (as the turn's own failure card has them, Items.tsx). */
-const TROUBLE_ICONS: Record<string, LucideIcon> = { 'no-balance': Wallet, 'no-key': KeyRound, 'bad-key': KeyRound, 'no-model': CircleAlert, rate: Timer, busy: ServerOff, network: WifiOff, 'no-start': PowerOff, 'no-program': PackageX, 'no-login': LogIn, timeout: Timer, interrupted: CircleSlash, 'too-much': Gauge, other: CircleX };
+const TROUBLE_ICONS: Record<string, IconType> = { 'no-balance': Wallet, 'no-key': KeyRound, 'bad-key': KeyRound, 'no-model': CircleAlert, rate: Timer, busy: ServerOff, network: WifiOff, 'no-start': PowerOff, 'no-program': PackageX, 'no-login': LogIn, timeout: Timer, interrupted: CircleSlash, 'too-much': Gauge, other: CircleX };
 
 export const statusOf = (record: Delegation, retrying: boolean): Status => (retrying ? 'retrying' : record.approval === 'waiting' && record.status === 'queued' ? 'approval' : isStarting(record) ? 'starting' : record.status);
 
@@ -171,7 +171,7 @@ export function useNow(going: boolean): number {
  * A 子 AI's latest step as its row says it: the icon of its kind (the timeline's, step-visuals.tsx) and a few words, a
  * verb and what it acts on (运行 xtb input.xyz, 读取 input.xyz); a thought by its title; its answer being written.
  */
-export function stepShown(step: ConversationItem, relative: (path: string) => string): { icon: LucideIcon; glyph: GlyphKind; words: string } | null {
+export function stepShown(step: ConversationItem, relative: (path: string) => string): { icon: IconType; glyph: GlyphKind; words: string } | null {
 	switch (step.kind) {
 		case 'tool': {
 			const tool = describeTool(step, undefined, relative);

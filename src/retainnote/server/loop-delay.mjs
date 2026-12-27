@@ -32,12 +32,7 @@ const BUSY_STALL = 0.5;
 const RESOLUTION = 10;
 const delay = (ns) => Math.max(0, Math.round((ns / 1e6 - RESOLUTION) * 100) / 100);
 
-/** A request's address, said without its pages' and conversations' names: `GET /api/retainnote/conversations/*\/prompt`. */
-export function addressLabel(method, url) {
-	const pathname = (url ?? '/').split('?', 1)[0];
-	const parts = pathname.split('/').filter(Boolean).slice(0, 6).map((part) => (/^[A-Za-z][A-Za-z.-]{0,30}$/u.test(part) ? part : '*'));
-	return `${method ?? 'GET'} /${parts.join('/')}`;
-}
+export { addressLabel, trackRequest } from './loop-request.live.mjs';
 
 /**
  * @param {{
@@ -50,17 +45,15 @@ export function addressLabel(method, url) {
  *   profile?: ReturnType<typeof import('./loop-profile.mjs').cpuSampler> | null,
  * }} options `profile`: the stalls put down to the functions they were spent in too (`where`), written once a minute.
  */
-export function watchLoop({ name, file = null, context = () => ({}), stallAt = 100, window = WINDOW, now = Date.now, profile = null }) {
-	const since = now();
+export function watchLoop({ name, file = null, context = () => ({}), stallAt = 100, window = WINDOW, now = Date.now, profile = null }, previous = null) {
+	const history = previous?.handoff() ?? { since: now(), going: new Map(), windows: [], stalls: [], next: 0 };
+	const { since, going, windows, stalls } = history;
 	const histogram = monitorEventLoopDelay({ resolution: RESOLUTION });
 	histogram.enable();
 	let utilization = performance.eventLoopUtilization();
 	/** What is going on now (`track`), and what ended since the last tick: what a stall is put down to. */
-	const going = new Map();
 	let ended = [];
 	let gc = [];
-	const windows = [];
-	const stalls = [];
 	let windowStalls = 0;
 	/** Stalls waiting to be put down to their functions (`profile`), with when each was (performance.now()). */
 	let pending = [];
@@ -167,11 +160,11 @@ export function watchLoop({ name, file = null, context = () => ({}), stallAt = 1
 	const minutes = setInterval(closeWindow, window);
 	minutes.unref();
 
-	let next = 0;
 	return {
+		handoff: () => history,
 		/** `label` going on (a request, a job): what a stall in it is put down to. Call what is given back once it ends. */
 		track(label) {
-			const id = (next += 1);
+			const id = ++history.next;
 			going.set(id, { label, started: performance.timeOrigin + performance.now() });
 			return () => {
 				if (going.delete(id)) ended.push(label);
@@ -206,12 +199,4 @@ function safely(context) {
 	} catch {
 		return {};
 	}
-}
-
-/** A request followed by `loop` (watchLoop) till its answer ends or it is let go of. */
-export function trackRequest(loop, request, response) {
-	// A test's stand-in answer may not say when it ends: not followed.
-	if (!loop || typeof response?.once !== 'function') return;
-	const done = loop.track(addressLabel(request.method, request.url));
-	response.once('close', done);
 }

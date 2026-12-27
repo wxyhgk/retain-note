@@ -20,7 +20,7 @@ button.rn-usage-legend-item:hover { background: var(--retainnote-hover); }
 
 /* The trend's plot: the SVG fills it, drawn as it is measured. */
 .rn-usage-plot { position: relative; height: 208px; border-radius: var(--retainnote-radius-sm); outline: none; }
-.rn-usage-plot:focus-visible { box-shadow: 0 0 0 2px var(--retainnote-select-edge); }
+.rn-usage-plot:focus-visible { box-shadow: var(--retainnote-drop); }
 .rn-usage-plot > svg { position: absolute; inset: 0; overflow: visible; }
 .rn-usage-weekend { fill: var(--retainnote-card); }
 .rn-usage-base { stroke: var(--retainnote-line-strong); }
@@ -37,8 +37,8 @@ button.rn-usage-legend-item:hover { background: var(--retainnote-hover); }
 .rn-usage-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
 .rn-usage-foot b { font-weight: 500; color: rgb(var(--gray-dark)); font-variant-numeric: tabular-nums; }
 .rn-usage-swatch { display: inline-block; width: 10px; height: 10px; border-radius: var(--retainnote-radius-mark); }
-.rn-usage-swatch[data-weekend] { background: var(--retainnote-card); box-shadow: inset 0 0 0 1px var(--retainnote-line-strong); }
-.rn-usage-swatch[data-band] { background: var(--retainnote-fill-2); }
+.rn-usage-swatch[data-weekend] { background: var(--retainnote-card); box-shadow: var(--retainnote-ring-strong); }
+.rn-usage-swatch[data-band] { background: var(--retainnote-selected); }
 
 /* The year: 53 week columns, the months above, three weekdays beside. */
 .rn-usage-heat-legend { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
@@ -50,8 +50,8 @@ button.rn-usage-legend-item:hover { background: var(--retainnote-hover); }
 .rn-usage-heat-months > span { white-space: nowrap; }
 .rn-usage-heat-days { display: grid; grid-row: 2; grid-column: 1; grid-template-rows: repeat(7, minmax(0, 1fr)); row-gap: 2px; align-items: center; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); line-height: 1; }
 .rn-usage-heat-grid { display: grid; grid-row: 2; grid-column: 2; grid-auto-flow: column; grid-template-columns: repeat(var(--weeks), minmax(0, 1fr)); grid-template-rows: repeat(7, auto); gap: 2px; min-width: 0; border-radius: var(--retainnote-radius-mark); outline: none; }
-.rn-usage-heat-grid:focus-visible { box-shadow: 0 0 0 2px var(--retainnote-select-edge); }
-.rn-usage-heat-grid i, .rn-usage-heat-legend i { display: block; aspect-ratio: 1; border-radius: var(--retainnote-radius-mark); background: var(--retainnote-fill-2); }
+.rn-usage-heat-grid:focus-visible { box-shadow: var(--retainnote-drop); }
+.rn-usage-heat-grid i, .rn-usage-heat-legend i { display: block; aspect-ratio: 1; border-radius: var(--retainnote-radius-mark); background: var(--retainnote-selected); }
 .rn-usage-heat-grid i[data-v='1'], .rn-usage-heat-legend i[data-v='1'] { background: var(--retainnote-heat-1); }
 .rn-usage-heat-grid i[data-v='2'], .rn-usage-heat-legend i[data-v='2'] { background: var(--retainnote-heat-2); }
 .rn-usage-heat-grid i[data-v='3'], .rn-usage-heat-legend i[data-v='3'] { background: var(--retainnote-heat-3); }
@@ -63,7 +63,7 @@ button.rn-usage-legend-item:hover { background: var(--retainnote-hover); }
 .rn-usage-heat-grid i[data-out][data-v='4'] { background: rgba(var(--gray), 0.9); }
 .rn-usage-heat-grid i[data-today] { outline: 1px solid rgb(var(--gray-dark)); outline-offset: 1px; }
 .rn-usage-heat-grid i[data-on] { outline: 1.5px solid var(--retainnote-select-edge); outline-offset: 1px; }
-.rn-usage-heat-grid i[data-later] { background: none; box-shadow: inset 0 0 0 1px var(--retainnote-line); }
+.rn-usage-heat-grid i[data-later] { background: none; box-shadow: var(--retainnote-ring); }
 
 /* Five facts in rows of three (the settings' column is narrow; Kettu's in one row with lines between). */
 .rn-usage-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 12px; margin: 0; font-size: var(--retainnote-fs-caption); }
@@ -75,7 +75,7 @@ button.rn-usage-legend-item:hover { background: var(--retainnote-hover); }
 /* The hours of the day: the busiest nine shaded behind the bars, the busiest in the first series' colour. */
 .rn-usage-hours { display: flex; flex-direction: column; }
 .rn-usage-hours-bars { position: relative; display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); align-items: end; height: 104px; border-bottom: 1px solid var(--retainnote-line-strong); }
-.rn-usage-hours-band { position: absolute; top: 0; bottom: 0; background: var(--retainnote-fill); pointer-events: none; }
+.rn-usage-hours-band { position: absolute; top: 0; bottom: 0; background: var(--retainnote-hover); pointer-events: none; }
 .rn-usage-hours-bar { position: relative; display: flex; align-items: flex-end; justify-content: center; height: 100%; }
 .rn-usage-hours-bar > i { display: block; width: calc(100% - 3px); border-radius: var(--retainnote-radius-xs) var(--retainnote-radius-xs) 0 0; background: rgba(var(--gray), 0.55); transition: opacity var(--retainnote-dur-fast) var(--retainnote-ease); }
 .rn-usage-hours-bar[data-peak] > i { background: var(--retainnote-series-1); }

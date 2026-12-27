@@ -390,6 +390,8 @@ test.describe('an AI’s answer copied', () => {
 		await input(page).press('Enter');
 		await expect(pane(page).locator('.ai-answer').last()).toContainText(ends);
 		if (shows) await expect(pane(page).locator('.ai-answer').last().locator(shows).first()).toBeVisible();
+		// Whole: a picture still being written has no address yet.
+		await expect(pane(page).locator('.ai-stop')).toHaveCount(0);
 		await page.evaluate(() => {
 			const message = [...document.querySelectorAll('#side-ai .ai-answer')].at(-1)!.querySelector('.ai-message')!;
 			const range = document.createRange();

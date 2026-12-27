@@ -28,7 +28,7 @@ export function ChartTip({ at, children }: { at: DOMRect | null; children: React
 		<div
 			ref={box}
 			role="presentation"
-			className="rn-usage-tip pointer-events-none fixed z-[70] grid max-w-72 gap-0.5 rounded-sm bg-foreground px-2 py-1.5 text-(length:--retainnote-fs-caption) leading-[18px] text-background dark:bg-popover dark:text-foreground dark:shadow-(--retainnote-shadow-pop)"
+			className="rn-usage-tip pointer-events-none fixed z-[70] grid max-w-72 gap-0.5 rounded-sm bg-(--retainnote-note) px-2 py-1.5 text-(length:--retainnote-fs-caption) leading-[18px] text-(--retainnote-on-note) shadow-(--retainnote-note-edge)"
 			style={{ left: place?.left ?? -9999, top: place?.top ?? -9999 }}
 		>
 			{children}

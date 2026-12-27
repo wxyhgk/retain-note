@@ -1,5 +1,5 @@
 import { t } from '@blog/i18n/index.mjs';
-import { Columns2, SquarePen, X } from 'lucide-react';
+import { Columns2, SquarePen, X } from '@blog/icons/index.ts';
 import type { AiPanelHost, createAiPanel } from '../ai/ai-panel';
 import { showContextMenu, type MenuItem } from '../common/context-menu';
 import { keepText, keptText } from '../common/kept';
@@ -182,7 +182,7 @@ export function createChatSplit(view: HTMLElement, primary: Panel, host: AiPanel
 		const items: MenuItem[] = [{ label: t('在分屏新建对话'), icon: SquarePen, action: () => open(null) }];
 		if (frame) items.push({ label: t('关闭分屏'), icon: X, action: close });
 		const recent = (shell.get().chats ?? []).filter(({ id }) => id !== primary.current() && id !== target).slice(0, 8);
-		if (recent.length) items.push('separator');
+		if (recent.length) items.push('separator', { heading: t('最近的对话') });
 		for (const chat of recent) items.push({ label: chat.title || t('新对话'), icon: Columns2, action: () => open(chat.id) });
 		showContextMenu(items, button);
 	});

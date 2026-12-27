@@ -8,6 +8,7 @@ import { ContextMenu } from './ContextMenu';
 import { Dialogs } from './dialogs/Dialogs';
 import { ActionsContext, shell, type ShellActions } from './shell-state';
 import { Sidebar } from './Sidebar';
+import { Tips } from './Tips';
 import { Toast } from './Toast';
 import { TopBar } from './TopBar';
 import { barDrag } from './bar-drag';
@@ -37,6 +38,7 @@ export function mountShell(root: HTMLElement, actions: ShellActions): void {
 				<Dialogs />
 				<ContextMenu />
 				<Toast />
+				<Tips />
 			</>,
 		],
 	];

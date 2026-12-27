@@ -39,8 +39,8 @@ import {
 	Table2,
 	Telescope,
 	WandSparkles,
-	type LucideIcon,
-} from 'lucide-react';
+	type IconType,
+} from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 
@@ -109,7 +109,7 @@ export function placeOf(section: SettingsSection, card?: string): { page: Settin
 }
 
 /** A page's icon (the column's, its title's). */
-export const PAGE_ICONS: Record<SettingsPage, LucideIcon> = { general: Settings2, ai: Sparkles, auto: WandSparkles, connect: Plug, plugins: Puzzle, upkeep: Stethoscope };
+export const PAGE_ICONS: Record<SettingsPage, IconType> = { general: Settings2, ai: Sparkles, auto: WandSparkles, connect: Plug, plugins: Puzzle, upkeep: Stethoscope };
 
 /** A page as the column names it, and what it is (in ⓘ beside its title). */
 export function pageInfo(page: SettingsPage): { label: string; description: string } {
@@ -133,7 +133,7 @@ export function pageInfo(page: SettingsPage): { label: string; description: stri
  * A card of 设置, as a search finds it: its page, its name, the words it is found by besides. `point`: false for one
  * that is a whole page (插件), only shown, not pointed at.
  */
-export type SettingsCardEntry = { id: string; page: SettingsPage; label: string; words: string; icon: LucideIcon; point?: false };
+export type SettingsCardEntry = { id: string; page: SettingsPage; label: string; words: string; icon: IconType; point?: false };
 
 /** Every card, in the order of the pages. */
 export function settingsCards(): SettingsCardEntry[] {
@@ -183,7 +183,7 @@ export function settingsCards(): SettingsCardEntry[] {
 }
 
 /** A card's icon (its head's, the search's), by its id. */
-export function cardIcon(id: string): LucideIcon | undefined {
+export function cardIcon(id: string): IconType | undefined {
 	return settingsCards().find((card) => card.id === id)?.icon;
 }
 

@@ -2,13 +2,14 @@ import { Fragment, useEffect, useRef, useState, type KeyboardEvent } from 'react
 
 import { parseRetainNoteDocument } from '@blog/document/parse.ts';
 import { locale, t } from '@blog/i18n/index.mjs';
+import { History } from '@blog/icons/index.ts';
 import { Button } from '@retainnote/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@retainnote/ui/dialog';
 import { SkeletonLines } from '@retainnote/ui/SkeletonLines';
 import { articleFileUrl, listVersions, readVersion } from '../../api/client';
 import type { HistoryEntry, HistoryReason } from '../../types';
 import { timeAgo } from '../../common/time-ago';
-import { errorText } from './Frame';
+import { Empty, errorText } from './Frame';
 import { drawTemplatePreview } from './template-preview';
 
 /** What the history needs from the RetainNote around it. */
@@ -143,7 +144,11 @@ export function HistoryDialog({ slug, host, onClose }: { slug: string; host: His
 							</Button>
 						</div>
 					)}
-					{entries?.length === 0 && <p className="history-empty m-auto max-w-80 text-center text-(length:--retainnote-fs-ui) leading-(--retainnote-lh-text) text-muted-foreground">{t('还没有历史版本。写作时每 10 分钟自动存一份；终端、AI 或别的编辑器改动这一页前，也会先把原来的存在这里。')}</p>}
+					{entries?.length === 0 && (
+						<div className="history-empty m-auto">
+							<Empty icon={History} title={t('还没有历史版本')} about={t('写作时每 10 分钟自动存一份；终端、AI 或别的编辑器改动这一页前，也会先把原来的存在这里。')} />
+						</div>
+					)}
 					<div ref={body} className="template-preview" data-host />
 				</section>
 				<aside className="history-side">

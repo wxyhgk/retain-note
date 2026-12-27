@@ -1,5 +1,5 @@
 import { renderToString } from 'react-dom/server';
-import { ChevronDown, ChevronUp, RotateCw, Search, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, RotateCw, Search, X } from '@blog/icons/index.ts';
 import type { ReactElement } from 'react';
 
 import { SITE_TITLE } from '../../consts';

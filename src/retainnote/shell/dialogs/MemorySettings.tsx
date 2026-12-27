@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Archive, Check, FilePlus2, Pencil, Plus, Settings2, Trash2, Undo2 } from 'lucide-react';
+import { Archive, Check, FilePlus2, Pencil, Plus, Settings2, Trash2, Undo2 } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
@@ -30,6 +30,7 @@ import {
 import { blocksOf, CHAT_ID, entryHas, entryLine, NOTE_ID, type MemoryBlock, type MemoryEntry } from '../../common/memory-entries';
 import { memoryHost, openSettings } from './ask';
 import { errorText, Status } from './Frame';
+import { askConfirm } from './Confirm';
 
 /** Where 记忆 is opened at: the proposals (`tidy`), 改动记录, the entries set aside; a file, an entry of it (its line). */
 export type MemoryFocus = { tab?: 'files' | 'tidy' | 'history' | 'archived'; path?: string; line?: string };
@@ -472,7 +473,7 @@ function MemoryFileCard({ file, query, unconfirmedOnly, flashed, sources, doing,
 						<Button type="button" variant="ghost" size="sm" className="memory-raw h-6 px-1.5 text-(length:--retainnote-fs-caption)" onClick={() => setRaw(file.text)}>
 							{t('原文')}
 						</Button>
-						<RowAction label={t('删除这个文件')} onClick={() => window.confirm(t('删除 {path}？里面的记忆都会删掉（在「改动记录」里能撤销）。', { path: file.path })) && void doing(() => removeMemoryFile(file.path), t('删掉了 {path}', { path: file.path }), t('没能删除'))}>
+						<RowAction label={t('删除这个文件')} onClick={async () => (await askConfirm(t('删除 {path}？\n里面的记忆都会删掉（在「改动记录」里能撤销）。', { path: file.path }), t('删除'))) && void doing(() => removeMemoryFile(file.path), t('删掉了 {path}', { path: file.path }), t('没能删除'))}>
 							<Trash2 aria-hidden className="size-3.5" />
 						</RowAction>
 					</span>
@@ -582,7 +583,7 @@ function BlockRow({ path, block, flashed, sources, doing }: { path: string; bloc
 				<RowAction label={t('归档：放一边，不再告诉 AI')} className="memory-archive" onClick={() => void doing(() => archiveMemoryEntry(path, entry.line), t('归档了：在「已归档」里能放回去'), t('没能归档'))}>
 					<Archive aria-hidden className="size-3.5" />
 				</RowAction>
-				<RowAction label={t('删除')} className="memory-delete" onClick={() => window.confirm(t('删除这条记忆？\n{text}\n（在「改动记录」里能撤销）', { text: entry.text })) && void change(null, t('删掉了'))}>
+				<RowAction label={t('删除')} className="memory-delete" onClick={async () => (await askConfirm(t('删除这条记忆？\n{text}\n（在「改动记录」里能撤销）', { text: entry.text }), t('删除'))) && void change(null, t('删掉了'))}>
 					<Trash2 aria-hidden className="size-3.5" />
 				</RowAction>
 			</span>
@@ -656,7 +657,7 @@ function History({ changes, sources, doing }: { changes: MemoryChange[]; sources
 									size="sm"
 									className="memory-undo-anyway h-6 px-1.5 text-(length:--retainnote-fs-caption)"
 									title={t('这个文件在这之后又改过')}
-									onClick={() => window.confirm(t('{path} 在这之后又改过。还是恢复成这次改动之前的样子？之后的改动会一起丢掉（这一步也能再撤销）。', { path: change.path })) && void doing(() => undoMemoryChange(change.id, true), t('恢复了'), t('没能恢复'))}
+									onClick={async () => (await askConfirm(t('{path} 在这之后又改过。还是恢复成这次改动之前的样子？\n之后的改动会一起丢掉（这一步也能再撤销）。', { path: change.path }), t('恢复'))) && void doing(() => undoMemoryChange(change.id, true), t('恢复了'), t('没能恢复'))}
 								>
 									{t('之后又改过 · 还是撤销')}
 								</Button>

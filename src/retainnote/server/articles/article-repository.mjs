@@ -1,3 +1,5 @@
+import { ArticleConflictError } from './article-conflict.mjs';
+export { ArticleConflictError };
 import { cp, lstat, mkdir, readdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join, resolve, sep } from 'node:path';
 import { setFrontmatterField, updateRetainNoteFrontmatter } from '@blog/document/frontmatter.ts';
@@ -101,6 +103,22 @@ export class ArticleRepository {
 		this.searchCache = searchCache;
 		this.searchSaveAfter = searchSaveAfter;
 		this.renamed = renamed;
+	}
+
+	// Access private slots in the generation that owns their class brand.
+	handoff() {
+		return { writes: this.#writes, titles: this.#titles, retitling: this.#retitling, parents: this.#parents, parentsSeen: this.#parentsSeen, links: this.#links };
+	}
+
+	adopt(previous) {
+		if (!previous) return;
+		const state = previous.handoff();
+		this.#writes = state.writes;
+		this.#titles = state.titles;
+		this.#retitling = state.retitling;
+		this.#parents = state.parents;
+		this.#parentsSeen = state.parentsSeen;
+		this.#links = state.links;
 	}
 
 	/**
@@ -878,14 +896,6 @@ export class ArticleNotFoundError extends Error {
 		super(message);
 		this.name = 'ArticleNotFoundError';
 		this.statusCode = 404;
-	}
-}
-
-export class ArticleConflictError extends Error {
-	constructor(message) {
-		super(message);
-		this.name = 'ArticleConflictError';
-		this.statusCode = 409;
 	}
 }
 
