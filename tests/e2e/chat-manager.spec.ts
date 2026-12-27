@@ -380,6 +380,8 @@ test('a folder of 2000 conversations: a window of rows drawn, as icons too; End 
 	expect(await list(page).locator('.cm-tile').count()).toBeLessThan(200);
 	await list(page).evaluate((box) => (box.scrollTop = box.scrollHeight));
 	await expect(item(page, `chat:${fake.at(-1)}`)).toBeVisible();
+	// A list asked for as the test ends is let go of.
+	await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
 
 test('how it looks (light and dark): screenshots when CHAT_MANAGER_SHOTS names a folder', async ({ page }) => {

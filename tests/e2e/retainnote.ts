@@ -1,4 +1,4 @@
-import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -36,8 +36,10 @@ export function driveHas(path: string): boolean {
 /** Put the fixture article back as it was, whatever the last test saved. */
 export function resetFixture(): void {
 	const target = join(articles(), slug);
+	// The folder itself is kept, only what is in it taken away: on Linux Node's watching of a folder deleted and made again
+	// misses some of what is written in it after (docs/dev/2026-12-27-测试在GitHub上跑得慢.md).
 	// The server may still be writing in it (a version kept as the last test saved, in ai/history): tried again a moment later.
-	rmSync(target, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+	for (const name of existsSync(target) ? readdirSync(target) : []) rmSync(join(target, name), { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
 	cpSync(fixture, target, { recursive: true });
 	resetAuthorPrefs();
 }
