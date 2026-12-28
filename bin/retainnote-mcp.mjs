@@ -128,7 +128,7 @@ const hasResources = !controlsOnly && !panelReadOnly;
 // The AI panel's AIs: besides reading, their delegation tools (delegate_to_agent, get_delegation_status,
 // cancel_delegation: the same as pi's, src/retainnote/server/ai/delegation-tools.mjs) and their own timers (set_timer,
 // list_timers, cancel_timer: timer-tools.mjs), called on the RetainNote server for the conversation it was started
-// for, with that conversation's token (delegation-access.mjs). Nothing else writes.
+// for, with that conversation's token (delegation-access.mjs); and those that write notes, below.
 const delegationToken = ownEnv('DELEGATION_TOKEN');
 const delegationConversation = ownEnv('CONVERSATION');
 const delegates = panelReadOnly && Boolean(delegationToken && delegationConversation);
@@ -156,6 +156,11 @@ const modelSetupTools = delegates ? await Promise.all([
 		{ name: setup.CHAT_MODEL_TOOL, description: setup.chatModelSetup.description, input: setup.chatModelSetup.inputSchema },
 		...agents.agentModelTools.map(({ name, description, inputSchema }) => ({ name, description, input: inputSchema })),
 	]) : [];
+
+// Those that write notes: each asked of the running RetainNote first, which goes by the conversation's permission mode
+// and asks the author where it says so (note-tools.mjs); then done here, as the command does it.
+const noteWrites = delegates ? (await import('../src/retainnote/server/ai/note-tools.mjs')).NOTE_WRITES : new Set();
+tools.push(...OPERATIONS.filter(({ name }) => noteWrites.has(name)));
 
 async function approvedSessionRequest(path, body) {
 	const address = ownEnv('URL');
@@ -279,7 +284,7 @@ async function handle(message) {
 				protocolVersion: VERSIONS.includes(asked) ? asked : VERSIONS[0],
 				capabilities: { tools: {}, ...(hasResources ? { resources: { subscribe: false, listChanged: false } } : {}) },
 				serverInfo: { name: 'retainnote', version: packageVersion },
-				instructions: panelReadOnly ? `Read-only RetainNote note and control tools. Start with search_pages for a title or phrase, list_pages with fields ["slug","title","description"] for a compact catalog, or control_list for live controls. Which note the author has open now in RetainNote (and the lines selected): control_read /pages/open — read it when they say "this page" / 「当前」「这篇」, instead of looking at the screen.${delegates ? ' Use delegate_to_agent, get_delegation_status and cancel_delegation to hand independent sub-tasks to other AIs of RetainNote. Use set_timer (list_timers, cancel_timer) to be reminded in this conversation later, instead of waiting in a turn. Use configure_chat_model for Pi, OpenCode, Claude Code or Codex. For an ACP agent such as Qwen Code, use agents.list and agents.set_model. Configuration writes require local confirmation.' : ''} These tools only read pages: to create, change or publish a page use the retainnote command in your terminal (create-page, update-page, edit-page, edit-blocks, set-cell, set-row-props, edit-database; on Windows bin/retainnote.cmd or bin/retainnote.ps1 when bin/ is on PATH). Before writing a kind of block you do not know (molecules, callouts, video), call block_guide; use a built-in block rather than writing a widget, and never search RetainNote's source or install folder. Read the target page before editing. For new pages use retainnote create-page --title "Title" --body "@body.md". For an existing page with only frontmatter use retainnote update-page --slug SLUG --body "@body.md". For partial edits use retainnote edit-page --slug SLUG --edits "@edits.json". Use UTF-8 files and quote the whole @path, especially in PowerShell. Verify the write before reporting success. A database (数据库) is read with read_database.${modding ? ' To change RetainNote itself (a button, a card, its words, its look) when the author asks: mods_* tools (改装): mods_ui_map shows the slots on screen and their ids, mods_write writes a mod (the author is asked first), mods_check and mods_list say how it loaded, mods_undo undoes it. Never edit RetainNote\'s own code for that.' : ''}` : INSTRUCTIONS,
+				instructions: panelReadOnly ? `${delegates ? 'RetainNote note and control tools' : 'Read-only RetainNote note and control tools'}. Start with search_pages for a title or phrase, list_pages with fields ["slug","title","description"] for a compact catalog, or control_list for live controls. Which note the author has open now in RetainNote (and the lines selected): control_read /pages/open — read it when they say "this page" / 「当前」「这篇」, instead of looking at the screen.${delegates ? ' Use delegate_to_agent, get_delegation_status and cancel_delegation to hand independent sub-tasks to other AIs of RetainNote. Use set_timer (list_timers, cancel_timer) to be reminded in this conversation later, instead of waiting in a turn. Use configure_chat_model for Pi, OpenCode, Claude Code or Codex. For an ACP agent such as Qwen Code, use agents.list and agents.set_model. Configuration writes require local confirmation.' : ''}${delegates ? ' To write notes call create_page, edit_page, edit_blocks, update_page, set_cell, set_row_props, edit_database, move_page, add_file and the others directly: RetainNote asks the author itself when this conversation\'s permission mode says so, which may take minutes; if they refuse, do not write it another way. Publishing and commits are only in the retainnote command, for when the author asks. Only if a tool is missing, use that command in your terminal.' : ' These tools only read pages: to create, change or publish a page use the retainnote command in your terminal (create-page, update-page, edit-page, edit-blocks, set-cell, set-row-props, edit-database; on Windows bin/retainnote.cmd or bin/retainnote.ps1 when bin/ is on PATH).'} Before writing a kind of block you do not know (molecules, callouts, video), call block_guide; use a built-in block rather than writing a widget, and never search RetainNote's source or install folder. Read the target page before editing. With the command: for new pages use retainnote create-page --title "Title" --body "@body.md". For an existing page with only frontmatter use retainnote update-page --slug SLUG --body "@body.md". For partial edits use retainnote edit-page --slug SLUG --edits "@edits.json". Use UTF-8 files and quote the whole @path, especially in PowerShell. Verify the write before reporting success. A database (数据库) is read with read_database.${modding ? ' To change RetainNote itself (a button, a card, its words, its look) when the author asks: mods_* tools (改装): mods_ui_map shows the slots on screen and their ids, mods_write writes a mod (the author is asked first), mods_check and mods_list say how it loaded, mods_undo undoes it. Never edit RetainNote\'s own code for that.' : ''}` : INSTRUCTIONS,
 			});
 		}
 		case 'ping':
@@ -341,6 +346,7 @@ async function handle(message) {
 			try {
 				if (audited) currentOps = await operations();
 				if (missing.length) throw Object.assign(new Error(`缺少参数：${missing.join('、')}`), { code: 'INVALID_ARGUMENTS', statusCode: 400 });
+				if (noteWrites.has(operation.name)) await approvedSessionRequest('note-tools/allow', { name: operation.name, arguments: args });
 				currentOps ??= await operations();
 				const result = await operation.run(currentOps, args, id);
 				if (audited) {

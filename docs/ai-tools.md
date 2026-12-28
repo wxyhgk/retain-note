@@ -11,7 +11,18 @@ AI 可以通过 MCP 和命令行使用同一套笔记操作（`src/retainnote/op
 
 ## MCP 服务
 
-AI 面板启动或恢复支持 MCP 的 ACP 会话时，会登记只读的 `retainnote` 服务。可用 `search_pages` 找笔记，用 `list_pages` 或 `page_tree` 浏览，再用 `read_page` 读正文，用 `list_files`、`search_files`、`read_page_file` 找和读附件，`read_database` 读数据库，`list_pending_review` 看哪些页 AI 改过、作者还没看过（编辑器里逐处接受/拒绝与否报不出来，这里只有待看在不在）。这个连接里没有写页面的工具：新建、修改、发布一律用下面的 `retainnote` 命令——正文为空（只有属性）的页面改不了局部编辑（`edit-page` 的 `old` 无可匹配），用 `update-page --body "@文件"` 整篇替换。它还带着这个对话自己的委派工具和定时工具（`set_timer`、`watch_page`、`list_timers`、`cancel_timer`，见下面）。随消息附上的文章会带上标题、slug 和相对于 `blog/` 的文件路径；没附上时也告诉 AI 作者开着哪篇（只有标题和路径）。需要创建、修改或发布笔记时，用 `retainnote` 命令。
+AI 面板启动或恢复支持 MCP 的 ACP 会话时，会登记 `retainnote` 服务。可用 `search_pages` 找笔记，用 `list_pages` 或 `page_tree` 浏览，再用 `read_page` 读正文，用 `list_files`、`search_files`、`read_page_file` 找和读附件，`read_database` 读数据库，`list_pending_review` 看哪些页 AI 改过、作者还没看过（编辑器里逐处接受/拒绝与否报不出来，这里只有待看在不在）。写笔记的工具也在（新建、改正文和属性、块、表格、数据库、附件、移动、拆并、删除和恢复），见下面「面板里的 AI 写笔记」。正文为空（只有属性）的页面改不了局部编辑（`edit_page` 的 `old` 无可匹配），用 `update_page` 给 `body` 整篇替换。它还带着这个对话自己的委派工具和定时工具（`set_timer`、`watch_page`、`list_timers`、`cancel_timer`，见下面）。随消息附上的文章会带上标题、slug 和相对于 `blog/` 的文件路径；没附上时也告诉 AI 作者开着哪篇（只有标题和路径）。
+
+**面板里的 AI 写笔记**：每次写之前，MCP 先拿对话的令牌问 RetainNote（`/api/retainnote/note-tools/allow`，规则在 `src/retainnote/server/ai/note-tools.mjs`），按这个对话的权限模式决定：
+
+| 权限 | 普通改动 | 会去掉或盖掉东西的 |
+|---|---|---|
+| 全部允许、完全访问 | 直接写 | 直接写 |
+| 自动改文件、自动、可改文件夹 | 直接写 | 先问 |
+| 每步都问、只读（改动都要问）、AI 没有权限模式 | 先问，点「总是允许」后这个对话里不再问 | 先问 |
+| 只做计划 | 不写 | 不写 |
+
+「会去掉或盖掉东西的」是删除、并入上级、改文件夹名、恢复历史版本、换掉整个正文、替换已有附件、把子页面移到回收站，以及数据库的删列、删行、删视图、改列类型。AI 自己为这些工具发的询问由 RetainNote 代答，同一件事只问一次。只读的对话、委派出去的子 AI 都不能写。手机上或定时任务开始的一轮没法弹卡片，要问的一律拒绝。连不上 RetainNote 时也不写。发布、提交 git 和仓库操作不在这里，作者要求时用 `retainnote` 命令。
 
 控制树通过 `control_list`、`control_read` 和 `control_invoke` 访问。从根路径 `/` 查看当前能力。作者现在开着哪篇、选中了哪几行，读 `/pages/open`（标题、slug、相对于 `blog/` 的路径、选中的行；没开就是 `{ open: false }`），由页面在换文章、改选中时告诉服务器。MCP 与进程内 Pi 查询同一个宿主注册表，MCP 控制面使用只读权限。外部 MCP 客户端可用 `RETAINNOTE_URL` 指向指定的本机实例。
 

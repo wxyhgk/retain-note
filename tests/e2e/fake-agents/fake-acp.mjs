@@ -432,11 +432,11 @@ const app = agent({ name: 'fake' })
 			await words('agent_message_chunk', guided ? '笔记已保存，核对无误。' : '本轮缺少操作指引。');
 			return { stopReason: 'end_turn' };
 		}
-		// Only the decision is scripted. Discover and read via the conversation's MCP and write via the real CLI.
+		// Only the decision is scripted. Discover, read and write by the conversation's MCP, as its tools let it.
 		if (said.startsWith('校对海湾观测记录')) {
 			try {
 				const answer = await withMcp(async (call) => {
-					if (!process.env.RETAINNOTE_BLOG_DIR || call.tools.some(tool => tool.name === 'edit_page')) throw Error('需要隔离笔记和只读 MCP');
+					if (!process.env.RETAINNOTE_BLOG_DIR || !call.tools.some(tool => tool.name === 'edit_page')) throw Error('需要隔离笔记和能写笔记的 MCP');
 					const found = (await call('search_pages', { query: 'bay-qa-314' })).structuredContent.items;
 					if (found.length !== 1 || found[0].slug !== 'bay-qa-target') throw Error('无法唯一定位测试笔记');
 					const { slug } = found[0];
@@ -448,18 +448,15 @@ const app = agent({ name: 'fake' })
 						{ old: conflict ? '记录为旧值' : '记录为 13 条', new: '记录为 17 条' },
 					];
 					if (!before.includes(edits[0].old)) throw Error('原文不匹配');
-					const { execFile } = await import('node:child_process');
-					const cli = fileURLToPath(new URL('../../../bin/retainnote.mjs', import.meta.url));
-					const result = await new Promise(resolve => execFile(process.execPath,
-						[cli, 'edit-page', '--slug', slug, '--edits', JSON.stringify(edits)],
-						{ encoding: 'utf8', env: { ...process.env, FORCE_COLOR: undefined }, windowsHide: true, timeout: 15000 },
-						(error, stdout, stderr) => resolve({ error, stdout, stderr })));
+					const result = await call('edit_page', { slug, edits }).then(({ structuredContent }) => structuredContent, (error) => ({ error }));
 					const after = await read();
 					if (result.error) {
-						if (conflict && after === before && /正文里没有这段/u.test(JSON.parse(result.stderr).error)) return '第二处原文已过期，整批未写入。';
+						if (after !== before) throw Error('没写成，正文却变了');
+						if (conflict && /正文里没有这段/u.test(result.error.message)) return '第二处原文已过期，整批未写入。';
+						if (/作者没有同意/u.test(result.error.message)) return '作者没有同意，正文没有改。';
 						throw result.error;
 					}
-					if (conflict || JSON.parse(result.stdout).changed !== 2 || !edits.every(edit => after.includes(edit.new))) throw Error('回读校验失败');
+					if (conflict || result.changed !== 2 || !edits.every(edit => after.includes(edit.new))) throw Error('回读校验失败');
 					return '已通过搜索定位目标页，回读确认两处修改。';
 				});
 				await words('agent_message_chunk', answer);
@@ -468,7 +465,7 @@ const app = agent({ name: 'fake' })
 			}
 			return { stopReason: 'end_turn' };
 		}
-		// 整理成笔记: the note made as it was told, by the `retainnote` command (the panel's RetainNote MCP only reads; an
+		// 整理成笔记: the note made as it was told, by the `retainnote` command (an
 		// AI's conversation works in its own empty folder, not in blog/), under the page it was told, the conversation it
 		// was given counted. This repository's command, and only into a browser test's notes (RETAINNOTE_BLOG_DIR): a test
 		// of the conversations alone has none, and the command would find the author's.

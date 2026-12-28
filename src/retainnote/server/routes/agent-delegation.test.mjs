@@ -274,8 +274,8 @@ test('an AI by the RetainNote MCP has the delegation tools and lists the AIs to 
 	const init = (await ask('initialize', { protocolVersion: '2025-06-18' })).result;
 	assert.match(init.instructions, /delegate_to_agent/u);
 	const names = (await ask('tools/list')).result.tools.map((tool) => tool.name);
-	for (const name of ['delegate_to_agent', 'get_delegation_status', 'cancel_delegation', 'search_pages', 'read_page', 'read_database']) assert.ok(names.includes(name), name);
-	for (const name of ['control_write', 'create_page', 'set_row_props', 'edit_database', 'notes.create', 'notes.update']) assert.equal(names.includes(name), false, name);
+	for (const name of ['delegate_to_agent', 'get_delegation_status', 'cancel_delegation', 'search_pages', 'read_page', 'read_database', 'create_page', 'set_row_props', 'edit_database']) assert.ok(names.includes(name), name);
+	for (const name of ['control_write', 'publish_page', 'commit_page', 'notes.create', 'notes.update']) assert.equal(names.includes(name), false, name);
 	const delegate = (await ask('tools/list')).result.tools.find((tool) => tool.name === 'delegate_to_agent');
 	assert.match(delegate.description, /- pi（pi）：读写笔记；按量计费，作者同意后才开始/u);
 	assert.match(delegate.description, /- codex（Codex）：写代码；不另外花钱/u);
@@ -287,7 +287,7 @@ test('without its token the MCP has no delegation tools', async (t) => {
 	const { url } = await serve(t);
 	const { ask } = mcp(t, { RETAINNOTE_URL: url, RETAINNOTE_CONVERSATION: 'chat-a' });
 	const names = (await ask('tools/list')).result.tools.map((tool) => tool.name);
-	assert.equal(names.includes('delegate_to_agent'), false);
+	for (const name of ['delegate_to_agent', 'create_page', 'edit_page']) assert.equal(names.includes(name), false, name);
 });
 
 test('delegating by the MCP starts a task of its own conversation; status waits; cancel is its own', async (t) => {

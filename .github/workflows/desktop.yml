@@ -74,6 +74,11 @@ jobs:
         shell: pwsh
         run: ./tools/desktop-build/verify-windows.ps1 -Installer tools/desktop-build/out/win/RetainNote-Setup.exe
 
+      - name: Verify Windows install on small disks
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./tools/desktop-build/verify-windows-space.ps1 -Installer tools/desktop-build/out/win/RetainNote-Setup.exe
+
       - name: Verify macOS package
         if: runner.os == 'macOS'
         shell: bash

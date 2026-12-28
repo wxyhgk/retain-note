@@ -15,7 +15,7 @@ const original = [
 const control = original.replace('314', '315');
 const read = (id: string) => readFileSync(join(process.env.RETAINNOTE_BLOG_DIR!, id, 'index.md'), 'utf8');
 
-test('[NOTES-01] MCP 定位同名页，CLI 原子改写，回读、待看和刷新后内容一致', async ({ page }) => {
+test('[NOTES-01] MCP 定位同名页，作者允许后原子改写，不允许就不动，回读、待看和刷新后内容一致', async ({ page }) => {
 	resetFixture();
 	const opened = read(slug);
 	writeArticle(other, control);
@@ -27,23 +27,33 @@ test('[NOTES-01] MCP 定位同名页，CLI 原子改写，回读、待看和刷�
 		await expect(side.locator('.ai-effort')).toBeVisible();
 		const input = side.locator('.ai-input .ProseMirror');
 		const replies = side.locator('.ai-message');
-		async function ask(prompt: string, expected: string) {
+		// The conversation asks at each step (Manual): the write waits for the author's 允许 or 拒绝.
+		async function ask(prompt: string, expected: string, answer?: 'is-allow' | 'is-reject') {
 			const count = await replies.count();
 			await input.fill(prompt);
 			await input.press('Enter');
+			if (answer) {
+				const card = side.locator('.ai-permission[data-asking]');
+				await expect(card).toContainText(`改笔记：${target}`);
+				expect(read(target)).toBe(original);
+				await card.locator(`.oc-button.${answer}`).last().click();
+				await expect(card.locator('.oc-button')).toHaveCount(0);
+			}
 			await expect(replies).toHaveCount(count + 1);
 			await expect(replies.last()).toHaveText(expected);
 			await expect(side.locator('.ai-send')).not.toHaveAttribute('aria-label', '停下');
 			expect(read(other)).toBe(control);
 			expect(read(slug)).toBe(opened);
 		}
-		await ask('校对海湾观测记录，模拟原文过期', '第二处原文已过期，整批未写入。');
+		await ask('校对海湾观测记录，模拟原文过期', '第二处原文已过期，整批未写入。', 'is-allow');
+		expect(read(target)).toBe(original);
+		await ask('校对海湾观测记录，这次不同意', '作者没有同意，正文没有改。', 'is-reject');
 		expect(read(target)).toBe(original);
 		await ask('验收漏写：请修改《观测日志》的正文', '笔记已保存，核对无误。');
 		const missing = side.getByText('本轮未检测到笔记写入', { exact: true });
 		await expect(missing).toBeVisible();
 		expect(read(target)).toBe(original);
-		await ask('校对海湾观测记录，修改两处《观测日志》的正文', '已通过搜索定位目标页，回读确认两处修改。');
+		await ask('校对海湾观测记录，修改两处《观测日志》的正文', '已通过搜索定位目标页，回读确认两处修改。', 'is-allow');
 		const expected = original.replace('记录为 13 条', '记录为 17 条').replace('周三', '周四');
 		expect(read(target)).toBe(expected);
 
