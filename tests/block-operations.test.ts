@@ -116,6 +116,39 @@ test('去掉子页面的块要写明怎么办；普通页面链接直接去掉',
 	assert.equal((await ops.listTrash()).length, 1);
 });
 
+test('移动块：Windows 换行不变；子页面的块在页内移动不用写 child_pages，页面还在原来的上级下面', async (t) => {
+	const { ops, file, text, blocks } = setUp(t);
+	const { slug } = await ops.createPage({ title: '项目', body: '## 甲\n\n一\n\n## 乙\n\n二' });
+	const { slug: child } = await ops.createPage({ title: '子页', parent: slug });
+	writeFileSync(file(slug), text(slug).replaceAll('\n', '\r\n'));
+	const before = text(slug);
+	const link = `[子页](/blog/${child}/)`;
+	const views = await blocks(slug);
+	const page = views.find(({ type }) => type === 'child_page')!;
+	const done = await ops.editBlocks({ slug, edits: [{ op: 'move', id: page.id, section: '甲', at: 'start' }] });
+	assert.equal(text(slug), before.replace(`\r\n\r\n${link}`, '').replace('## 甲\r\n\r\n', `## 甲\r\n\r\n${link}\r\n\r\n`));
+	assert.equal('childPages' in done, false);
+	assert.deepEqual((await ops.listPages({ parent: slug })).map((each) => each.slug), [child]);
+	const { ids } = (done.edits as Array<{ ids: string[] }>)[0]!;
+	const again = await ops.editBlocks({ slug, edits: [{ op: 'move', id: ids[0]!, at: 'end' }] });
+	assert.equal(text(slug), before);
+	const same = await ops.editBlocks({ slug, edits: [{ op: 'move', id: (again.edits as Array<{ ids: string[] }>)[0]!.ids[0]!, at: 'end' }] });
+	assert.equal((same.edits as Array<{ unchanged?: boolean }>)[0]!.unchanged, true);
+	assert.equal(text(slug), before);
+	// What the AI is told it may send.
+	const { OPERATIONS } = await import('../src/retainnote/ops/operations.mjs');
+	const { op, through } = OPERATIONS.find(({ name }) => name === 'edit_blocks')!.input.properties.edits.items.properties;
+	assert.ok(op.enum.includes('move') && through);
+});
+
+test('拆出去的一节带走脚注和链接定义，原处还在用的留下', async (t) => {
+	const { ops, text } = setUp(t);
+	const { slug } = await ops.createPage({ title: '项目', body: '开头[^1]。\n\n## 结果\n\n能量[^1][^2]。\n\n## 说明\n\n尾。\n\n[^1]: 注一\n\n[^2]: 注二' });
+	const { slug: child } = await ops.splitPage({ slug, heading: '结果' });
+	assert.match(text(child), /---\n\n能量\[\^1\]\[\^2\]。\n\n\[\^1\]: 注一\n\n\[\^2\]: 注二\n$/u);
+	assert.match(text(slug), /尾。\n\n\[\^1\]: 注一\n$/u);
+});
+
 test('长页面按块分几次读，接起来是整页', async (t) => {
 	const { ops, text } = setUp(t);
 	const body = Array.from({ length: 30 }, (_, at) => `第 ${at} 段${'字'.repeat(40)}`).join('\n\n');

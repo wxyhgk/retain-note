@@ -191,6 +191,16 @@ export function findBlock(index: BlockIndex, id: unknown, going = false): BlockN
 	throw new BlockEditError('BLOCK_CHANGED', t('这一块读过以后改了，或者不在了'), t('重新读这一页（read_page 加 blocks: true，可用 heading 只读一节），看过现在的内容再改'), candidatesOf(index, near.map((entry) => entry.node)));
 }
 
+/** The blocks from `id` to `through`, one beside another in the same block (only `id`'s when `through` is not given); each found as one to be taken from where it is. */
+export function findRun(index: BlockIndex, id: unknown, through?: unknown): BlockNode[] {
+	const first = findBlock(index, id, true);
+	if (through === undefined) return [first];
+	const last = findBlock(index, through, true);
+	const beside = first.parent!.children!;
+	if (last.parent !== first.parent || last.from < first.from) throw new BlockEditError('INVALID_ARGUMENTS', t('id 和 through 要在同一层，through 在后面'), t('id 写第一块，through 写挨着的最后一块；不在同一层的分几条移'));
+	return beside.slice(beside.indexOf(first), beside.indexOf(last) + 1);
+}
+
 /** The heading a section is named by (its words, or its block's id), and the blocks under it: to the next heading as high. */
 export function findSection(index: BlockIndex, named: string): { heading: BlockNode; from: number; to: number } {
 	const blocks = index.root.children!;
