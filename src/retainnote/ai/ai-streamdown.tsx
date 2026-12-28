@@ -11,7 +11,7 @@ import { articleSyntax } from '@blog/markdown/syntax.mjs';
 import { renderMathHtml } from '@blog/math/render.ts';
 import { citationsInText, linesLabel } from '@blog/document/note-citations.ts';
 import { checkCited } from './cited-lines.ts';
-import { blockClass, displayBlocks, withOriginals } from '@blog/answer-text/display-blocks.ts';
+import { blockClass, displayBlockReader, displayBlocks, withOriginals, type DisplayBlock } from '@blog/answer-text/display-blocks.ts';
 import { looksLikePath } from '@blog/answer-text/paths.ts';
 import { FOLDED_MARK } from '@blog/answer-text/fold.ts';
 import { answerLinkSyntax } from '@blog/answer-text/cjk-links.ts';
@@ -50,14 +50,14 @@ type Meta = { className: string; source: string; folded?: boolean; key?: string 
 
 /** Each block's class and Markdown (blocks), by its place; what a handle does with it; how words are copied; whether
  * it is an answer (`blocks`: its code with a bar). */
-const BlocksContext = createContext<{ metas: { current: Meta[] }; insert(markdown: string): void; copy(text: string): Promise<boolean>; answer: boolean; originals?: unknown } | null>(null);
+const BlocksContext = createContext<{ metas: { current: Meta[] }; insert(markdown: string): void; copy(text: string): Promise<boolean>; answer: boolean; originals?: unknown; rehypePlugins: PluggableList } | null>(null);
 
 /**
  * Markdown as its blocks: each top block (each item of a list too, if `items`), with the link definitions it may need
  * (@blog/answer-text/display-blocks.ts: the server cuts an answer the same way).
  */
-function splitBlocks(markdown: string, items: boolean): { contents: string[]; metas: Meta[] } {
-	const blocks = displayBlocks(markdown, items);
+function splitBlocks(markdown: string, read: (words: string) => DisplayBlock[]): { contents: string[]; metas: Meta[] } {
+	const blocks = read(markdown);
 	return { contents: blocks.map((block) => block.content), metas: blocks.map((block) => ({ className: blockClass(block), source: block.source })) };
 }
 
@@ -511,8 +511,28 @@ export const isWhole = (range: Range, block: HTMLElement) => {
  * RetainNote's own kind: pasted in an article it is the block again), 插入到页面 (where the article's caret is).
  */
 function AnswerBlock(props: BlockProps) {
+	const { metas, rehypePlugins } = useContext(BlocksContext)!;
+	const meta = metas.current[props.index];
+	// Words fade in at the answer's end alone. A block with FADING after it is drawn as it stays, without a <span> around
+	// each word: a long answer had thousands of them to style and lay out at every word, and to take off once it was over.
+	const block = props.animatePlugin && props.index < metas.current.length - FADING ? { ...props, animatePlugin: null, rehypePlugins } : props;
+	return meta ? <HandledBlock block={block} meta={meta} /> : <Block {...block} />;
+}
+
+/** How many blocks at an answer's end their words fade in in. */
+const FADING = 2;
+
+const same = (a: object, b: object, but?: string) => {
+	const keys = Object.keys(a);
+	return keys.length === Object.keys(b).length && keys.every((key) => key === but || (a as Record<string, unknown>)[key] === (b as Record<string, unknown>)[key]);
+};
+
+/**
+ * The block and its handle, drawn again only when it is another: at each word that comes in, Streamdown draws every
+ * block of the answer again. (`animatePlugin`: whether there is one, as Streamdown's own Block compares it.)
+ */
+const HandledBlock = memo(function HandledBlock({ block: props, meta }: { block: BlockProps; meta: Meta }) {
 	const context = useContext(BlocksContext)!;
-	const meta = context.metas.current[props.index];
 	const holder = useRef<HTMLDivElement>(null);
 	const [menu, setMenu] = useState(false);
 	const [picked, setPicked] = useState(false);
@@ -527,7 +547,6 @@ function AnswerBlock(props: BlockProps) {
 		document.addEventListener('selectionchange', changed);
 		return () => document.removeEventListener('selectionchange', changed);
 	}, [picked]);
-	if (!meta) return <Block {...props} />;
 	const pick = () => {
 		const block = holder.current;
 		const selection = document.getSelection();
@@ -587,7 +606,7 @@ function AnswerBlock(props: BlockProps) {
 			<Block {...props} />
 		</div>
 	);
-}
+}, (before, after) => same(before.meta, after.meta) && same(before.block, after.block, 'animatePlugin') && !before.block.animatePlugin === !after.block.animatePlugin);
 
 /**
  * While words come in, each new one fades in (Streamdown's animate plugin and its styles.css: 150 ms; what was there
@@ -613,20 +632,26 @@ export function AnswerMarkdown({ text: markdown, className, pages, blocks = fals
 	const folds = useRef(originals);
 	folds.current = originals;
 	// Streamdown cuts what it is given (the words so far, closed) with this: our blocks, by our Markdown's rules.
+	// While they come in, only their end read again (displayBlockReader); all of them once, when they are all there.
+	const read = useMemo(() => {
+		const reader = streaming ? displayBlockReader(blocks) : (words: string) => displayBlocks(words, blocks);
+		let last: { words: string; blocks: DisplayBlock[] } | null = null;
+		return (words: string) => (last?.words === words ? last : (last = { words, blocks: reader(words) })).blocks;
+	}, [blocks, streaming]);
 	const split = useMemo(
 		() => (words: string) => {
-			const { contents, metas: found } = splitBlocks(words, blocks);
+			const { contents, metas: found } = splitBlocks(words, read);
 			metas.current = folds.current?.length ? withOriginals(found, folds.current) : found;
 			return contents;
 		},
-		[blocks],
+		[read],
 	);
 	// A fold's parts known anew (opened, another level) with the same words: its blocks told again (Streamdown keeps a
 	// block drawn while its words are the same; a new context draws its blocks again).
 	useMemo(() => {
-		if (originals?.length) metas.current = withOriginals(splitBlocks(shown, blocks).metas, originals);
-	}, [shown, originals, blocks]);
-	const context = useMemo(() => ({ metas, insert, copy, answer: blocks, originals }), [insert, copy, blocks, originals]);
+		if (originals?.length) metas.current = withOriginals(splitBlocks(shown, read).metas, originals);
+	}, [shown, originals, read]);
+	const context = useMemo(() => ({ metas, insert, copy, answer: blocks, originals, rehypePlugins }), [insert, copy, blocks, originals, rehypePlugins]);
 	return (
 		<BlocksContext.Provider value={context}>
 			<Streamdown

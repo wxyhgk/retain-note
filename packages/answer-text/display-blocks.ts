@@ -29,37 +29,106 @@ export type DisplayBlock = {
 
 const KINDS: Record<string, DisplayKind> = { heading: 'heading', thematicBreak: 'rule', paragraph: 'paragraph', blockquote: 'quote', code: 'code', math: 'math', table: 'table', list: 'list' };
 
-/** Markdown as its blocks: each top block (each item of a list too, if `items`), with the link definitions it may need. */
-export function displayBlocks(markdown: string, items: boolean): DisplayBlock[] {
-	const shown = maskTableMathPipes(markdown);
-	const tree = articleParser.parse(shown) as MdastRoot;
-	const sliceOf = (input: string) => (node: { position?: { start: { offset?: number }; end: { offset?: number } } }) => {
-		const { start, end } = node.position ?? {};
-		return start?.offset === undefined || end?.offset === undefined ? '' : input.slice(start.offset, end.offset).trim();
+/** A top block (or an item of a list) as read: its words as written, those drawn, before the rules. */
+type Part = {
+	kind: DisplayKind;
+	source: string;
+	text: string;
+	ordinal?: number;
+	lastItem?: boolean;
+	/** A link definition: no block of its own, given to every other. */
+	definition?: true;
+	/** What it was drawn as last (the same object while the answer's definitions are the same). */
+	drawn?: { definitions: string; block: DisplayBlock };
+};
+/** What the parser read from `offset` on: a top node's parts, and where it starts. */
+type Read = { start: number; column: number; parts: Part[] };
+
+/** The top nodes of `shown` (`markdown`, its tables' formulas masked) from `offset` on, a line's start. */
+function readBlocks(markdown: string, shown: string, offset: number, items: boolean): Read[] {
+	const tree = articleParser.parse(offset ? shown.slice(offset) : shown) as MdastRoot;
+	const partOf = (kind: DisplayKind, node: { position?: { start: { offset?: number }; end: { offset?: number } } }, more: Partial<Part> = {}): Part[] => {
+		const start = node.position?.start.offset;
+		const end = node.position?.end.offset;
+		if (start === undefined || end === undefined) return [];
+		const source = markdown.slice(offset + start, offset + end).trim();
+		return source ? [{ kind, source, text: shown.slice(offset + start, offset + end).trim(), ...more }] : [];
 	};
-	const sourceOf = sliceOf(markdown);
-	const displayOf = sliceOf(shown);
-	const definitions = tree.children.filter((node) => node.type === 'definition').map(sourceOf).join('\n');
+	return tree.children.map((node) => ({
+		start: offset + (node.position?.start.offset ?? 0),
+		column: node.position?.start.column ?? 0,
+		parts:
+			node.type === 'definition'
+				? partOf('other', node, { definition: true })
+				: node.type === 'list' && items
+					? // A list, an item a block: each a list of one, numbered on from where it is (2. for the second).
+						node.children.flatMap((item, at) => partOf('list-item', item, { ...(node.ordered ? { ordinal: (node.start ?? 1) + at } : {}), ...(at === node.children.length - 1 ? { lastItem: true } : {}) }))
+					: partOf(KINDS[node.type] ?? 'other', node),
+	}));
+}
+
+/** The parts as blocks: the rules applied, each given all the answer's link definitions. */
+function drawn(parts: Part[]): DisplayBlock[] {
+	const definitions = parts.filter((part) => part.definition).map((part) => part.source).join('\n');
 	const out: DisplayBlock[] = [];
-	for (const node of tree.children) {
-		if (node.type === 'definition') continue;
-		if (node.type !== 'list' || !items) {
-			const source = sourceOf(node);
-			if (!source) continue;
-			const kind = KINDS[node.type] ?? 'other';
-			out.push({ kind, source, content: applyRules({ kind, text: shown === markdown ? source : displayOf(node) }, { definitions }, 'display').text });
-			continue;
+	for (const part of parts) {
+		if (part.definition) continue;
+		if (part.drawn?.definitions !== definitions) {
+			const { kind, source, text, ordinal, lastItem } = part;
+			const content = applyRules({ kind, text }, { definitions, ...(ordinal === undefined ? {} : { ordinal }) }, 'display').text;
+			part.drawn = { definitions, block: { kind, source, content, ...(lastItem ? { lastItem } : {}) } };
 		}
-		// A list, an item a block: each a list of one, numbered on from where it is (2. for the second).
-		node.children.forEach((item, at) => {
-			const source = sourceOf(item);
-			if (!source) return;
-			const ordinal = node.ordered ? (node.start ?? 1) + at : undefined;
-			const content = applyRules({ kind: 'list-item', text: shown === markdown ? source : displayOf(item) }, { definitions, ...(ordinal === undefined ? {} : { ordinal }) }, 'display').text;
-			out.push({ kind: 'list-item', source, content, ...(at === node.children.length - 1 ? { lastItem: true } : {}) });
-		});
+		out.push(part.drawn!.block);
 	}
 	return out;
+}
+
+/** Markdown as its blocks: each top block (each item of a list too, if `items`), with the link definitions it may need. */
+export function displayBlocks(markdown: string, items: boolean): DisplayBlock[] {
+	return drawn(readBlocks(markdown, maskTableMathPipes(markdown), 0, items).flatMap((read) => read.parts));
+}
+
+/**
+ * A line that starts the same block whatever came before it: words, a heading, a fence, a formula, a table's row. Not a
+ * number or a dash: `2. …` is a list at the start of a text, and words after some blocks.
+ */
+const PLAIN_START = /^(?:[\p{L}（「『《【“$|]|\*\*\S|#{1,6} |`|~~~)/u;
+/** Within a line's reach: a blank line ends just before `at`. */
+const afterBlank = (text: string, at: number) => /\n[ \t]*\r?\n$/u.test(text.slice(Math.max(0, at - 80), at));
+
+/**
+ * `displayBlocks` for an answer as its words come in: called with all of them each time, it reads again only its end
+ * (the whole of 20 000 characters took 60 ms, at every word). What it returns is the same as displayBlocks', always:
+ * a block is done with (settled) once two others have begun after it, the next after a blank line and with PLAIN_START,
+ * where Markdown reads on as from the start of a text. Words changed within what is settled (an answer put
+ * otherwise): all read again. A list, a table, a code block still coming is one block, read whole each time.
+ */
+export function displayBlockReader(items: boolean): (markdown: string) => DisplayBlock[] {
+	/** The words settled, and the first line after them (what makes it a block's start). */
+	let known = '';
+	let offset = 0;
+	let settled: Part[] = [];
+	return (markdown) => {
+		if (!markdown.startsWith(known)) {
+			known = '';
+			offset = 0;
+			settled = [];
+		}
+		// All of it masked: whether a line is in a table is known from those before (no parse, a fraction of a millisecond).
+		const shown = maskTableMathPipes(markdown);
+		const reads = readBlocks(markdown, shown, offset, items);
+		const parts = [...settled, ...reads.flatMap((read) => read.parts)];
+		for (let at = reads.length - 2; at > 0; at -= 1) {
+			const { start, column } = reads[at]!;
+			const line = markdown.indexOf('\n', start);
+			if (column !== 1 || line < 0 || !PLAIN_START.test(markdown.slice(start, start + 8)) || !afterBlank(markdown, start)) continue;
+			settled = [...settled, ...reads.slice(0, at).flatMap((read) => read.parts)];
+			offset = start;
+			known = markdown.slice(0, line + 1);
+			break;
+		}
+		return drawn(parts);
+	};
 }
 
 /** A block's class in the panel (`.ai-block`; what follows a heading or a rule comes close under it: ai-prose.css). */

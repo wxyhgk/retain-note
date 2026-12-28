@@ -283,6 +283,23 @@ test('while an answer comes in, a dot after its last words and each new word fad
 	await expect(message.locator('[data-sd-animate]')).toHaveCount(0);
 });
 
+test('a long answer coming in: words fade in in its last two blocks alone; those before are left as they are', async ({ page }) => {
+	await openAi(page);
+	await tell(page, '压测');
+	const message = pane(page).locator('.ai-message').last();
+	await expect(message).toContainText('第 3 部分', { timeout: 30_000 });
+	const seen = await message.evaluate((element) => {
+		const blocks = [...element.querySelectorAll('.ai-block')];
+		const heading = blocks.find((block) => block.textContent === '第 1 部分')!.querySelector('h2')!;
+		(window as unknown as { __words: Node }).__words = heading.firstChild!;
+		return { words: heading.firstChild!.nodeName, fading: blocks.slice(0, -2).filter((block) => block.querySelector('[data-sd-animate]')).length, blocks: blocks.length };
+	});
+	expect(seen).toMatchObject({ words: '#text', fading: 0 });
+	expect(seen.blocks).toBeGreaterThan(8);
+	await expect(message).toContainText('第 5 部分', { timeout: 30_000 });
+	expect(await page.evaluate(() => (window as unknown as { __words: Node }).__words.isConnected)).toBe(true);
+});
+
 test('the navigator (OpenChamber’s): five ticks however long the conversation, its list scrolling in itself with where one is in its middle; ⌘⌥[ and ⌘⌥] go to what was said before and after', async ({ page }) => {
 	const id = 'chat-20261118-080000';
 	const title = '消息定位测试';
