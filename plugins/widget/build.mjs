@@ -19,6 +19,8 @@ import {
 	widgetReads,
 } from '@blog/markdown/widgets/widgets.mjs';
 
+import { guide } from './guide.mjs';
+
 /**
  * The blog's build: ```widget fences become their frame (widgets.mjs): a
  * figure with a sandboxed iframe, and the fence's title under it. The page
@@ -37,7 +39,7 @@ export const name = 'block-widget';
 export const inject = ['blocks'];
 
 export function apply(ctx) {
-	ctx.blocks.register({ name, fence: WIDGET_LANGUAGE, remark: widgetFigure, rehype: widgetFrames });
+	ctx.blocks.register({ name, fence: WIDGET_LANGUAGE, remark: widgetFigure, rehype: widgetFrames, guide });
 }
 
 export function widgetFigure(node, file) {

@@ -5,6 +5,7 @@ import { parseQcOutput } from '@blog/compute/parsers/qc/qc.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { privatePath } from '../qc/qc-card.mjs';
 import { ENERGY_LANGUAGE, energyFigure, parseEnergy } from './energy.mjs';
+import { guide } from './guide.mjs';
 
 /**
  * The blog's build: an ```energy fence becomes its diagram (energy.mjs), SVG
@@ -17,7 +18,7 @@ export const name = 'block-energy';
 export const inject = ['blocks'];
 
 export function apply(ctx) {
-	ctx.blocks.register({ name, fence: ENERGY_LANGUAGE, remark: energyBlock });
+	ctx.blocks.register({ name, fence: ENERGY_LANGUAGE, remark: energyBlock, guide });
 }
 
 export function energyBlock(node, file) {

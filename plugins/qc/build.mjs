@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 
 import { parseQcOutput } from '@blog/compute/parsers/qc/qc.mjs';
 import { t } from '@blog/i18n/index.mjs';
+import { guide } from './guide.mjs';
 import { QC_LANGUAGE, parseQcFence, privatePath, qcCard, qcFilePath, qcProblem } from './qc-card.mjs';
 import { orcaTrajectoryPath, pathChart, pathData, pathPlot } from './qc-path-data.mjs';
 
@@ -20,7 +21,7 @@ export const name = 'block-qc';
 export const inject = ['blocks'];
 
 export function apply(ctx) {
-	ctx.blocks.register({ name, fence: QC_LANGUAGE, remark: qcFigure });
+	ctx.blocks.register({ name, fence: QC_LANGUAGE, remark: qcFigure, guide });
 }
 
 export function qcFigure(node, file) {

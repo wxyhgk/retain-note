@@ -928,6 +928,12 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 			return checkWidgets(articleBundlePaths(blogRoot, slug).directory, source, { only: Number.isInteger(widget) ? widget : null, steps: steps ?? null });
 		},
 
+		/** How each kind of block is written (block-guide.mjs: loaded when asked, with the plugins that tell theirs). */
+		async blockGuide({ kind } = {}) {
+			const { blockGuide } = await import('../server/articles/block-guide.mjs');
+			return blockGuide(kind);
+		},
+
 		/** How the page shows, block by block, in words (article-preview.mjs). */
 		async previewPage({ slug, from }) {
 			const { source } = await articles.read(slug);

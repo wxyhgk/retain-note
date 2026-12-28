@@ -137,7 +137,8 @@ MCP 工具名和命令一一对应（下划线换成连字符）。参数后面�
 | `remove_repo` | `retainnote remove-repo` | `id` | 把加进来的本机仓库从列表拿掉，文件夹不动。 |
 | `read_conversation` | `retainnote read-conversation` | `id`、`turns`? | 读一个 AI 对话（`chats/<id>/`）最近几轮：作者说的话、AI 最后的回答、用了几个工具、对话里记下的通知。只读。 |
 | `tell_author` | `retainnote tell-author`（或 `retainnote tell "标题" --body …`） | `title`、`body`?、`urgent`?、`conversation`? | 主动告诉作者一件事：放进 RetainNote 的「助手」，作者不在电脑前时发到 QQ（`urgent` 免打扰时也发）。只在作者要你告诉他、长任务做完或卡住时用。`conversation` 默认是 AI 所在的对话（RetainNote 起的 agent 环境里有 `RETAINNOTE_CONVERSATION`）。同一个对话每分钟最多一条，一天最多 20 条，多了拒绝。要 RetainNote 开着（环境里的 `RETAINNOTE_URL`，或 `.retainnote-cache/server.json`）。 |
-| `preview_page` | `retainnote preview-page` | `slug`、`from`? | 逐块描述页面。 `citations` 显示整篇文章实际采用的文献编号和对应的键，`mathWarnings` 给出该块的公式诊断和原文行号。第一页另附发布检查结果；后续切片沿用整篇文章的编号和宏。控制树上是 `/pages/preview-page`。 |
+| `block_guide` | `retainnote block-guide` | `kind`? | 查块怎么写。不给 `kind` 列出全部种类，每种一行；给名字或代码块语言（`retainnote block-guide 分子`、`xyz`、`表格`、`提示块`、`小程序`）返回格式、全部参数、能照抄的例子、常见错误、和相近的块怎么选；没有这种就给名字最接近的几个。控制树上是 `/pages/block-guide`。 |
+| `preview_page` | `retainnote preview-page` | `slug`、`from`? | 逐块描述页面。自带的块说明读不读得出来：三维分子用画它的同一个解析器读（「分子（xyz），3 个原子，能画，三维」「分子（sdf）读不出来：第 4 行：……」），二维分子要浏览器里的 RDKit 才知道，写「要在页面里看」；写错、写错地方的参数逐个指出。HTML 说明编辑器里哪些显示成源码、博客上会去掉哪些标签和属性。`citations` 显示整篇文章实际采用的文献编号和对应的键，`mathWarnings` 给出该块的公式诊断和原文行号。第一页另附发布检查结果；后续切片沿用整篇文章的编号和宏。控制树上是 `/pages/preview-page`。 |
 | `check_widgets` | `retainnote check-widgets` | `slug`、`widget`?、`steps`? | 把页面里的交互模块在后台浏览器（Playwright 的 Chromium；它要的那版没下载时用它缓存里最近的一版，都没有才用本机的 Chrome）里真的运行一遍：每个的报错（模块源码的第几行）、控制台的错、画出来多高、显示的字、画布有几个是空的、一张截图（存在文章的 `ai/shots/`）。给 `steps`（和 `widget`）时，加载完后像作者那样一步步做（`click`、`set` 滑块和输入框、`check`/`uncheck`、`press` 按键、`wait`），每步之后给显示的字、这一步新出的错和一张截图（`widget-N-step-K.png`）；命令行写 `--steps '[{"click":"text=下一步"}]'`。给看不到页面的 AI 验自己写的模块。 |
 | `publish_page` | `retainnote publish-page` | `slug` | 发布：先做发布前检查，有 error 就不发布；草稿改成已发布；文件夹名还是自动起的就按标题改成可读的网址（链接跟着改）。推送到 GitHub 之后网站才更新。 |
 | `unpublish_page` | `retainnote unpublish-page` | `slug` | 撤回发布：改回草稿，下次构建后从博客上消失。 |
@@ -172,11 +173,19 @@ MCP 服务里只给 AI 面板里的 AI（凭对话的令牌，只在那个对话
 - 发布前一定做检查，有会让博客构建失败的问题就不发布。
 - 可以提交到 git，但**不会推送**；推送由作者做。
 - 读网页（`clip_url`、`web_fetch`、`web_search`）不读本机和内网的地址（localhost、私有 IP、带用户名密码的网址，以及域名解析到这些地址的），读过的网页 15 分钟内不重新下载。
-- AI 在 `blog/` 里写作的其他约定见笔记文件夹里的 `blog/AGENTS.md`，写法细节在那里 `.agents/skills/` 的技能里。
+- 块怎么写用 `block_guide` 查，不用翻源码。作者自己的写作约定可以放在笔记文件夹的 `blog/AGENTS.md`，细节放在那里 `.agents/skills/` 的技能里；这个文件不一定有，RetainNote 不会自动创建，外部 MCP 的说明只在它存在时才提到它。
 
 ## 加一个新操作
 
 在 `src/retainnote/ops/retainnote-ops.mjs` 里写好操作，再在 `src/retainnote/ops/operations.mjs` 的表里加一项（名字、说明、参数的 JSON schema、怎么调用）。命令行和 MCP 都从这张表读，不用分别改。测试在 `tests/retainnote-ops.test.ts`。
+
+## 给块写说明（block_guide）
+
+- **插件的块**：说明放在插件自己的文件夹（`plugins/<名字>/guide.mjs`），由 `build.mjs` 注册块时一起交出去：`ctx.blocks.register({ name, fence, remark, guide })`。后端本来就为发布检查载入 `build.mjs`，所以不碰插件的浏览器代码，也没有另外的名单；装进 `plugins/` 的别人的插件同样有效，没给说明的在目录里写着「没有提供写法说明」。字段见 `packages/kernel/blocks.d.mts` 的 `BlockGuide`：`name`、`words`（别的叫法）、`when`、`format`、`options`（`in` 说写在代码块那一行还是块里，`ok` 判断值对不对，`preview_page` 用它指出写错的参数）、`examples`、`mistakes`、`choose`。
+- **预览**：块可以再给 `preview(node, article)`，返回几句话说它画成什么（例子见 `plugins/chemistry/guide.mjs`）；不给时 `preview_page` 说名字、行数和发布检查在这一块发现的问题。不开浏览器就不知道的，要写明「要在页面里看」。
+- **只在编辑器里有的块**（没有 `remark`）：也要有 `build.mjs`，`fence: []` 只交说明（例子见 `plugins/run-blocks/`）。
+- **Markdown、提示块、分栏、公式、文献、HTML 等**：在 `src/retainnote/server/articles/core-block-guides.mjs`。
+- 测试 `src/retainnote/server/articles/block-guide.test.mjs`：每个例子都过一遍发布流程和预览，内置插件有块没说明就失败。加例子时在 `DRAWN` 里写它在博客上应该成为什么。
 
 ## 按块改正文
 

@@ -5,6 +5,8 @@ import { FINISHED_STATES, JOB_LANGUAGE, parseJobFence, runFolder } from '@blog/c
 import { JobPrograms } from '@blog/compute/programs.mjs';
 import { t } from '@blog/i18n/index.mjs';
 
+import { guide } from './guide.mjs';
+
 /**
  * The blog's build: ```job fences (@blog/compute) become a figure the page
  * draws (page.ts): the job's name and what it does, the run the fence names
@@ -25,7 +27,7 @@ export const inject = ['blocks'];
 export async function apply(ctx) {
 	await ctx.plugin(JobPrograms);
 	const programs = ctx.get('jobs');
-	ctx.blocks.register({ name, fence: JOB_LANGUAGE, remark: (node, file) => jobFigure(node, file, programs) });
+	ctx.blocks.register({ name, fence: JOB_LANGUAGE, remark: (node, file) => jobFigure(node, file, programs), guide });
 }
 
 /** What the check says of a run shown that has not finished, by its state. */

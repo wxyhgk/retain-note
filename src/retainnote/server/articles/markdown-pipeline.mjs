@@ -12,6 +12,9 @@ import { macrosFor } from '@blog/math/macros.mjs';
 const { blocks, checks } = await buildKernel(projectRoot);
 export const publishChecks = checks;
 
+/** The blocks themselves: how each is written and shows, for the AI (block-guide.mjs, article-preview.mjs). */
+export const pluginBlocks = blocks.list();
+
 /** The fences the plugins claim: Shiki leaves them to their plugins (a molecule is drawn in the page from its text). */
 export const blockFences = blocks.fences();
 

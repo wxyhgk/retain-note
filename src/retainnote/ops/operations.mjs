@@ -167,7 +167,7 @@ export const OPERATIONS = [
 	},
 	{
 		name: 'create_page',
-		description: '新建一个草稿页面。至少给 title 或 template；通过 list_templates 查模板 ID，模板提供标题、正文、标签，显式参数可覆盖。可同时给 order、icon 和 heroImage。给了 parent 就放在那个页面下面，并在上级页面里放链接：默认放在正文末尾，link_after 写上级里的一个标题或一句话；link: false 不放。正文和封面引用的父页文件会复制过来。parent 是数据库（type: database）时，新页面就是它的一行（不放链接），用 props 写这一行的值。文件夹名自动起，也可用 slug 指定。返回 slug、address、revision 和 modified。命令行可用 --idempotency-key 安全重试同一次创建（相同 key 与参数返回原结果）。', // i18n-ignore: for the AI
+		description: '新建一个草稿页面。至少给 title 或 template；通过 list_templates 查模板 ID，模板提供标题、正文、标签，显式参数可覆盖。可同时给 order、icon 和 heroImage。给了 parent 就放在那个页面下面，并在上级页面里放链接：默认放在正文末尾，link_after 写上级里的一个标题或一句话；link: false 不放。正文和封面引用的父页文件会复制过来。parent 是数据库（type: database）时，新页面就是它的一行（不放链接），用 props 写这一行的值。文件夹名自动起，也可用 slug 指定。返回 slug、address、revision 和 modified。命令行可用 --idempotency-key 安全重试同一次创建（相同 key 与参数返回原结果）。正文里要写分子、视频、提示块这类不熟悉的块，先用 block_guide 查写法；有自带的块就不要自己写交互模块。', // i18n-ignore: for the AI
 		input: {
 			type: 'object',
 			properties: createPageFields,
@@ -239,7 +239,7 @@ export const OPERATIONS = [
 	},
 	{
 		name: 'edit_blocks',
-		description: '按块改一篇页面的正文：插入、整块替换、改块里几个字、删除。一次可以改多处，全做或全不做；其余部分一个字都不变。在某节或整页的开头、末尾插入不用先读编号；改已有的块先用 read_page 加 blocks: true 读出编号。返回每条改动的新编号 ids，接着改用新的；没改的块旧编号继续能用。页面被别人改过、认不准是哪一块时会拒绝，并在 candidates 里给出现在的编号，挑对的重发。会去掉子页面的块时默认拒绝，要写明 child_pages。', // i18n-ignore: for the AI
+		description: '按块改一篇页面的正文：插入、整块替换、改块里几个字、删除。一次可以改多处，全做或全不做；其余部分一个字都不变。在某节或整页的开头、末尾插入不用先读编号；改已有的块先用 read_page 加 blocks: true 读出编号。返回每条改动的新编号 ids，接着改用新的；没改的块旧编号继续能用。页面被别人改过、认不准是哪一块时会拒绝，并在 candidates 里给出现在的编号，挑对的重发。会去掉子页面的块时默认拒绝，要写明 child_pages。不熟悉的块先用 block_guide 查写法。', // i18n-ignore: for the AI
 		input: {
 			type: 'object',
 			properties: {
@@ -332,7 +332,7 @@ export const OPERATIONS = [
 	},
 	{
 		name: 'update_page',
-		description: '改一个页面：body 换掉整个正文；title、description、tags、icon 改属性；props 改它在数据库里那一行的值。改之前的版本存进它的历史版本；RetainNote 里开着这篇时，作者会看到改动并逐处接受或拒绝。用同一份内容再调一次是安全的：内容已与要求相同则不重复写入、不重复存历史。返回 slug、address（页面地址）、revision（保存后的版本）、modified（修改时间，毫秒）和 problems。', // i18n-ignore: for the AI
+		description: '改一个页面：body 换掉整个正文；title、description、tags、icon 改属性；props 改它在数据库里那一行的值。改之前的版本存进它的历史版本；RetainNote 里开着这篇时，作者会看到改动并逐处接受或拒绝。用同一份内容再调一次是安全的：内容已与要求相同则不重复写入、不重复存历史。返回 slug、address（页面地址）、revision（保存后的版本）、modified（修改时间，毫秒）和 problems。不熟悉的块先用 block_guide 查写法。', // i18n-ignore: for the AI
 		input: {
 			type: 'object',
 			properties: {
@@ -401,8 +401,15 @@ export const OPERATIONS = [
 		run: (ops, args) => ops.checkPage(args),
 	},
 	{
+		name: 'block_guide',
+		description: '查页面里的块怎么写：格式、全部参数、能照抄的例子、常见错误、和相近的块怎么选。不给 kind 返回全部种类，每种一行；kind 写名字或代码块语言，如「分子」「xyz」「表格」「提示块」「小程序」。写不熟悉的块之前先查它，不要去翻 RetainNote 的源码或安装目录。', // i18n-ignore: for the AI
+		positional: 'kind',
+		input: { type: 'object', properties: { kind: text('哪种块：中文名、英文名或代码块语言；不给就列出全部') } }, // i18n-ignore: for the AI
+		run: (ops, args) => ops.blockGuide(args),
+	},
+	{
 		name: 'preview_page',
-		description: '用文字预览页面：逐块给出开始的行号、标题、段落、页面链接、图、公式、表格、代码块和交互模块。citations 列出该块实际显示的文献编号和对应引用键，编号按整篇文章计算。mathWarnings 给出 KaTeX 和公式标签问题的位置。第一页另带全篇发布检查的 issues。长页面一次给 200 块，带 next（下次传给 from 的起始行）。用 check_widgets 验证交互模块实际运行。', // i18n-ignore: for the AI
+		description: '用文字预览页面：逐块给出开始的行号、标题、段落、页面链接、图、公式、表格、代码块和交互模块。分子等自带的块说明读不读得出来、能不能画、哪个参数写错了；HTML 说明编辑器里和博客上各怎样、会去掉什么；写着「要在页面里看」的是这里验不了的。citations 列出该块实际显示的文献编号和对应引用键，编号按整篇文章计算。mathWarnings 给出 KaTeX 和公式标签问题的位置。第一页另带全篇发布检查的 issues。长页面一次给 200 块，带 next（下次传给 from 的起始行）。用 check_widgets 验证交互模块实际运行。', // i18n-ignore: for the AI
 		input: { type: 'object', properties: { slug, from: { type: 'integer', description: '从这一行开始看（上次给的 next）' } }, required: ['slug'] }, // i18n-ignore: for the AI
 		run: (ops, args) => ops.previewPage(args),
 	},

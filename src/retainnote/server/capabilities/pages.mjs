@@ -7,7 +7,7 @@ const MAX_PAGES = 50;
 const MAX_TEXT = 50_000;
 
 const READS = [
-	'page_tree', 'search_pages', 'search_passages', 'backlinks', 'list_trash', 'check_page', 'list_history', 'read_history', 'read_database', 'preview_page',
+	'page_tree', 'search_pages', 'search_passages', 'backlinks', 'list_trash', 'check_page', 'list_history', 'read_history', 'read_database', 'preview_page', 'block_guide',
 ];
 READS.push('list_templates', 'list_pending_review');
 const WRITES = ['create_page', 'edit_page', 'edit_blocks', 'set_cell', 'update_page', 'move_page', 'rename_page', 'split_page', 'merge_page', 'delete_page', 'restore_page', 'create_database', 'set_row_props', 'edit_database', 'publish_page', 'unpublish_page', 'commit_page'];

@@ -140,6 +140,9 @@ test('each answer is asked where in the notes it comes from, as the panel draws 
 	assert.match(instructions, /一次 edit_page 调用里交出 edits 数组。只提供终端时，用 retainnote edit-page --slug 页面 --edits "@edits\.json"/u);
 	assert.match(instructions, /retainnote create-page --title "标题" --body "@body\.md"/u);
 	assert.match(instructions, /retainnote update-page --slug 页面 --body "@body\.md"/u);
+	// How a block is written is asked for, not looked for in the program's source (12-28: over twenty searches for a molecule's).
+	assert.match(instructions, /block_guide 查写法（retainnote block-guide 分子）.*不要自己写交互模块.*不要去翻 RetainNote 的源码/u);
+	assert.doesNotMatch(retainnoteTell.editing({ title: '方法', path: 'method/index.md' }), /AGENTS\.md/u);
 	assert.equal(contextBlock({ cite: true }, 'message'), '');
 	assert.match(withContext('你好', { cite: true }), /^你好\n\n<retainnote-context>[\s\S]*\[文件夹名#L12-L18\]/u);
 	assert.doesNotMatch(withContext('你好', { article: { title: '方法', path: 'hf/index.md' } }), /文件夹名#L12/u);
@@ -197,7 +200,7 @@ test('a conversation’s goal (/goal): told with each thing said, paused told so
 
 test('the editor names RetainNote and keeps the actual note title, path and writing guide', () => {
 	const told = promptFor({ mode: 'rewrite', instruction: '改得更简洁', article: { title: '方法', path: 'method/index.md' }, selected: '一段。' }, retainnoteTell);
-	assert.match(told, /^你在 RetainNote 里帮作者修改 Markdown 笔记《方法》，文件 method\/index\.md。写法见 blog\/AGENTS\.md。\n\n/u);
+	assert.match(told, /^你在 RetainNote 里帮作者修改 Markdown 笔记《方法》，文件 method\/index\.md。不熟悉的块先用 block_guide（命令 retainnote block-guide）查写法。\n\n/u);
 });
 
 test('a conversation’s page as an article’s draft: what the author said in ```ask blocks, the pictures after, the answers as they came', async (t) => {
