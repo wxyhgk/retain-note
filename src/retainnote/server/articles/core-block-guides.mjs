@@ -155,7 +155,7 @@ export const CORE_GUIDES = [
 	},
 	{
 		name: '数据库', // i18n-ignore: for the AI
-		words: ['数据库视图', '看板', '日历', '列表视图', 'board', 'calendar'], // i18n-ignore: for the AI
+		words: ['数据库视图', '看板', '日历', '时间线', '甘特图', '列表视图', 'board', 'calendar', 'timeline'], // i18n-ignore: for the AI
 		fences: ['database'],
 		when: '每行是一个页面的表：筛选、排序、分组', // i18n-ignore: for the AI
 		format: '先用 create_database 建，它会在 parent 页放好显示它的块。在别的页面再显示一次：代码块 database，里面是 {"source": "数据库页面的文件夹名"}。', // i18n-ignore: for the AI

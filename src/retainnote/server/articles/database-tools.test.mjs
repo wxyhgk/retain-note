@@ -299,6 +299,26 @@ test('edit_database: a calendar by a column of days, a list; the column renamed,
 	assert.ok(!page(database).includes('calendarBy'));
 });
 
+test('edit_database: a timeline from one date column to another, grouped; its columns renamed, of another kind, taken away', async (t) => {
+	const { ops, database, page } = await calculations(t);
+	const done = await ops.editDatabase({ database, ops: [
+		{ op: 'add_column', name: '截止', type: 'date' },
+		{ op: 'add_view', name: '排期', type: 'timeline', endBy: '截止', timelineScale: 'quarter', timelineTitles: false, group: '方法' },
+		{ op: 'rename_column', column: '截止', name: '到期' },
+	] });
+	const said = { type: 'timeline', tableGroup: '方法', calendarBy: '日期', endBy: '到期', timelineScale: 'quarter', timelineTitles: false };
+	assert.deepEqual(done.views[1], { id: done.views[1].id, name: '排期', ...said });
+	assert.deepEqual((await ops.readDatabase({ database })).views[1], done.views[1]);
+	assert.deepEqual(settings(page(database)).views[1].endBy, '到期');
+	await ops.editDatabase({ database, ops: [{ op: 'update_view', view: '排期', endBy: null, timelineTitles: true, timelineScale: 'month' }] });
+	const { endBy, timelineTitles, timelineScale } = settings(page(database)).views[1];
+	assert.deepEqual([endBy, timelineTitles, timelineScale], [undefined, undefined, undefined]);
+	await ops.editDatabase({ database, ops: [{ op: 'update_view', view: '排期', endBy: '到期' }, { op: 'set_type', column: '到期', type: 'text' }] });
+	assert.ok(!page(database).includes('endBy'));
+	await ops.editDatabase({ database, ops: [{ op: 'set_type', column: '到期', type: 'date' }, { op: 'update_view', view: '排期', endBy: '到期' }, { op: 'remove_column', column: '到期' }] });
+	assert.ok(!page(database).includes('endBy'));
+});
+
 test('edit_database: a view step not right says which and why, not a byte of any page changed', async (t) => {
 	const { blog, ops, database } = await calculations(t);
 	await ops.editDatabase({ database, ops: [{ op: 'add_view', name: '看板', type: 'board' }, { op: 'add_view', name: '画廊', type: 'gallery' }] });
@@ -309,7 +329,10 @@ test('edit_database: a view step not right says which and why, not a byte of any
 	for (const [step, why] of [
 		[{ op: 'add_view' }, /name 不能为空/u],
 		[{ op: 'add_view', name: '看板' }, /已经有一个视图叫「看板」/u],
-		[add({ type: 'timeline' }), /type 不能是 "timeline"：能用 table、board、gallery、calendar、list/u],
+		[add({ type: 'gantt' }), /type 不能是 "gantt"：能用 table、board、gallery、calendar、timeline、list/u],
+		[add({ type: 'timeline', endBy: '方法' }), /不能当结束日期/u],
+		[add({ type: 'timeline', endBy: '日期' }), /不能是同一列「日期」/u],
+		[add({ type: 'timeline', timelineScale: 'day' }), /timelineScale 不能是 "day"/u],
 		[add({ type: 'calendar', group: '方法' }), /日历不能分组/u],
 		[add({ type: 'calendar', calendarBy: '方法' }), /不是日期列/u],
 		[add({ after: '没有' }), /没有视图「没有」：有 表格、看板、画廊/u],

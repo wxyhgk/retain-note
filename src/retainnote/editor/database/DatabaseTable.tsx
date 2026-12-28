@@ -1108,7 +1108,7 @@ function CalcMenu({ type, kind, pick, back }: { type: Column['type'] | 'title'; 
 }
 
 /** A group's name at its head: its choice as a chip, a box ticked or not, or none (无「列名」). */
-function GroupName({ column, value }: { column: Column; value: string | null }) {
+export function GroupName({ column, value }: { column: Column; value: string | null }) {
 	if (value === null) return <span className="db-group-none">{t('无「{column}」', { column: column.name })}</span>;
 	if (column.type === 'checkbox')
 		return (

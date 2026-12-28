@@ -1,30 +1,31 @@
 import { useEffect, useState, type DragEvent, type ReactNode } from 'react';
-import { Check, ChevronLeft, ChevronRight, Eye, EyeOff, FileStack, GalleryThumbnails, GripVertical, Group, ListFilter, Maximize2, PanelRight, Plus, Scaling, Settings2, ArrowUpDown, ViewBoard, ViewCalendar, ViewGallery, ViewList, ViewTable, X } from '@blog/icons/index.ts';
+import { Check, ChevronLeft, ChevronRight, Eye, EyeOff, FileStack, GalleryThumbnails, GripVertical, Group, ListFilter, Maximize2, PanelRight, Plus, Scaling, Settings2, ArrowUpDown, ViewBoard, ViewCalendar, ViewGallery, ViewList, ViewTable, ViewTimeline, X } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
 import { Switch } from '@retainnote/ui/switch';
 import { CARD_SIZES, countRules, layoutName, TITLE, VIEW_TYPES, type CardSize, type Column, type DatabaseConfig, type ViewType } from '@blog/database/config.ts';
-import { calendarColumn } from '@blog/database/calendar.ts';
+import { calendarColumn, endColumn } from '@blog/database/calendar.ts';
 import { advancedName, chipText, SortEditor } from './database-filters';
+import { Choice, DateChoices, EndChoices } from './database-dates';
 import { belowMiddle, MenuLine, MenuRow, Pop, TYPE_ICONS } from './database-parts';
 import type { Database } from './DatabaseView';
 
-export const LAYOUT_ICONS = { table: ViewTable, board: ViewBoard, gallery: ViewGallery, calendar: ViewCalendar, list: ViewList } as const;
+export const LAYOUT_ICONS = { table: ViewTable, board: ViewBoard, gallery: ViewGallery, calendar: ViewCalendar, timeline: ViewTimeline, list: ViewList } as const;
 
-/** The view shown laid out as `type` (a board by the column it was by, else the first choice there is; a calendar the same, of days). */
+/** The view shown laid out as `type` (a board by the column it was by, else the first choice there is; a calendar and a timeline the same, of days). */
 export function laidOut(config: DatabaseConfig, type: ViewType): DatabaseConfig {
 	if (type === config.view) return config;
-	const dated = type === 'calendar' ? calendarColumn(config) : null;
+	const dated = type === 'calendar' || type === 'timeline' ? calendarColumn(config) : null;
 	return { ...config, view: type, group: type === 'board' ? (config.group ?? groupColumns(config)[0]?.name ?? null) : config.group, ...(dated ? { calendarBy: dated.name } : {}) };
 }
 
 const groupColumns = (config: DatabaseConfig) => config.columns.filter((column) => column.type === 'select' || column.type === 'checkbox');
 const cardSizeName = (size: CardSize) => ({ small: t('小'), medium: t('中'), large: t('大') })[size];
 
-type Page = 'main' | 'layout' | 'shown' | 'filter' | 'sort' | 'group' | 'open' | 'cover' | 'size' | 'date' | 'template';
+type Page = 'main' | 'layout' | 'shown' | 'filter' | 'sort' | 'group' | 'open' | 'cover' | 'size' | 'date' | 'end' | 'template';
 /** The page one goes back to from each (those not said: the first). */
-const BACK: Partial<Record<Page, Page>> = { open: 'layout', cover: 'layout', size: 'layout', date: 'layout' };
+const BACK: Partial<Record<Page, Page>> = { open: 'layout', cover: 'layout', size: 'layout', date: 'layout', end: 'layout' };
 
 /**
  * The view's settings, as Notion's panel from the sliders at the top right: a line for each (布局, 显示的属性, 筛选, 排序,
@@ -43,8 +44,10 @@ export function SettingsButton({ database }: { database: Database }) {
 		void host.templates().then(setTemplates, () => {});
 	}, [open]);
 	const shownCount = config.columns.filter((column) => !column.hidden).length;
-	const group = config.view === 'board' ? config.group : config.view === 'table' ? config.tableGroup : null;
+	const group = config.view === 'board' ? config.group : config.view === 'table' || config.view === 'timeline' ? config.tableGroup : null;
 	const template = config.template === null ? t('空白页') : (templates.find((each) => each.id === config.template)?.name ?? config.template);
+	/** (With an end too, said as the start.) */
+	const dated = config.view === 'timeline' || endColumn(config) !== null;
 	const titles: Record<Page, string> = {
 		main: t('视图设置'),
 		layout: t('布局'),
@@ -55,7 +58,8 @@ export function SettingsButton({ database }: { database: Database }) {
 		open: t('打开方式'),
 		cover: t('卡片预览'),
 		size: t('卡片大小'),
-		date: t('按哪个日期'),
+		date: dated ? t('开始日期') : t('按哪个日期'),
+		end: t('结束日期'),
 		template: t('新页面用的模板'),
 	};
 	const line = (to: Page, icon: typeof Plus, note: ReactNode, mark: `data-${string}`) => (
@@ -103,7 +107,7 @@ export function SettingsButton({ database }: { database: Database }) {
 						{line('shown', Eye, shownCount, 'data-database-shown-menu')}
 						{line('filter', ListFilter, config.filter.length + (config.filterGroup ? countRules(config.filterGroup) : 0) || '', 'data-database-filter-menu')}
 						{line('sort', ArrowUpDown, config.sorts.length || '', 'data-database-sort-menu')}
-						{(config.view === 'table' || config.view === 'board') && line('group', Group, group ?? t('无'), 'data-database-table-group-menu')}
+						{(config.view === 'table' || config.view === 'board' || config.view === 'timeline') && line('group', Group, group ?? t('无'), 'data-database-table-group-menu')}
 						<MenuLine />
 						{line('template', FileStack, template, 'data-database-template-menu')}
 					</>
@@ -128,7 +132,12 @@ export function SettingsButton({ database }: { database: Database }) {
 								{line('size', Scaling, cardSizeName(config.cardSize), 'data-database-card-size-menu')}
 							</>
 						)}
-						{config.view === 'calendar' && line('date', TYPE_ICONS.date, calendarColumn(config)?.name ?? t('无'), 'data-database-calendar-by-menu')}
+						{(config.view === 'calendar' || config.view === 'timeline') && (
+							<>
+								{line('date', TYPE_ICONS.date, calendarColumn(config)?.name ?? t('无'), 'data-database-calendar-by-menu')}
+								{line('end', TYPE_ICONS.date, endColumn(config)?.name ?? t('无'), 'data-database-end-by-menu')}
+							</>
+						)}
 						{line('open', PanelRight, config.openAs === 'page' ? t('整页') : t('侧边预览'), 'data-database-open-as-menu')}
 					</>
 				)}
@@ -215,6 +224,7 @@ export function SettingsButton({ database }: { database: Database }) {
 						</Choice>
 					))}
 				{page === 'date' && <DateChoices config={config} change={change} />}
+				{page === 'end' && <EndChoices config={config} change={change} />}
 				{page === 'template' && (
 					<>
 						<Choice on={config.template === null} pick={() => change({ ...config, template: null })}>
@@ -229,15 +239,6 @@ export function SettingsButton({ database }: { database: Database }) {
 				)}
 			</div>
 		</Pop>
-	);
-}
-
-/** One of several, the one it is now ticked. */
-function Choice({ on, icon, pick, mark = {}, children }: { on: boolean; icon?: typeof Plus; pick(): void; mark?: Record<`data-${string}`, string>; children: ReactNode }) {
-	return (
-		<MenuRow icon={icon} active={on} note={on ? <Check aria-hidden /> : null} onClick={pick} {...mark}>
-			{children}
-		</MenuRow>
 	);
 }
 
@@ -284,17 +285,6 @@ function GroupChoices({ config, change }: { config: DatabaseConfig; change(next:
 			))}
 		</>
 	);
-}
-
-/** The date column a calendar's rows are put on the days by. */
-function DateChoices({ config, change }: { config: DatabaseConfig; change(next: DatabaseConfig): void }) {
-	const dates = config.columns.filter((column) => column.type === 'date');
-	if (!dates.length) return <div className="db-menu-caption">{t('先加一个日期属性')}</div>;
-	return dates.map((column) => (
-		<Choice key={column.name} icon={TYPE_ICONS.date} on={calendarColumn(config)?.name === column.name} pick={() => change({ ...config, calendarBy: column.name })} mark={{ 'data-database-calendar-by': column.name }}>
-			{column.name}
-		</Choice>
-	));
 }
 
 const SHOWN_DRAG = 'text/x-retainnote-shown';

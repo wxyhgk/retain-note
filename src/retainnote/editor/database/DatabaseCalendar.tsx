@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { ChevronLeft, ChevronRight, Plus } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
-import { calendarColumn, cn, dayIn, freeColumnName, locale, monthAfter, monthDays, rowsByDay, shownDate, TITLE, today, typeName, weekday, weekdays, weekStart, type Column, type Row, CardValue, ROW_DRAG, carriedRows, RowMore, RowTitle, useCards, useRowMenu } from './DatabaseCalendar.host';
+import { calendarColumn, cn, dayAfter, dayIn, dayNumber, endColumn, freeColumnName, locale, movedDays, spanOf, monthAfter, monthDays, rowsByDay, shownDate, TITLE, today, typeName, weekday, weekdays, weekStart, type Column, type Row, CardValue, ROW_DRAG, carriedRows, RowMore, RowTitle, useCards, useDayWrites, useRowMenu } from './DatabaseCalendar.host';
 import type { Database } from './DatabaseView';
 
 /** The most rows a day shows; with more, one less and 还有 N 条. */
@@ -17,13 +17,16 @@ export function DatabaseCalendar({ database, rows }: { database: Database; rows:
 }
 
 /**
- * The calendar, as Notion's: a month in whole weeks, each row on its day; ‹ 今天 › to go through the months. A day's +
+ * The calendar, as Notion's: a month in whole weeks, each row on its day (with a column they end on, on every day from
+ * its start to its end, moved whole); ‹ 今天 › to go through the months. A day's +
  * (on hover) makes a row of that day; a row dragged to another day takes it (撤销 in the message, or ⌘Z, puts it back);
  * a day with many shows a few and how many more. The rows with no day are counted at the top right and listed there.
  * Where there is no room for seven days beside each other, the days that have rows, one under another (database.css).
  */
 function Calendar({ database, rows, column }: { database: Database; rows: Row[]; column: Column }) {
 	const { config } = database;
+	const end = endColumn(config);
+	const spanOn = (row: Row) => spanOf(row, column.name, end?.name ?? null);
 	const root = useRef<HTMLDivElement>(null);
 	const now = today();
 	const [month, setMonth] = useState(() => now.slice(0, 7));
@@ -32,8 +35,8 @@ function Calendar({ database, rows, column }: { database: Database; rows: Row[];
 	const [noneShown, setNoneShown] = useState(false);
 	/** The day a row is held over (NONE: those with none). */
 	const [over, setOver] = useState<string | null>(null);
-	/** What puts the last row dragged back on its day. */
-	const undo = useRef<(() => void) | null>(null);
+	/** The day a row was taken from (it may be on several). */
+	const taken = useRef<string | null>(null);
 	/** What a row put beside `row` is given: its day. */
 	const like = (row: Row): Record<string, unknown> => {
 		const day = dayIn(row.props[column.name]);
@@ -41,15 +44,15 @@ function Calendar({ database, rows, column }: { database: Database; rows: Row[];
 	};
 	const rowMenu = useRowMenu(database, like);
 	const card = useCards(database, rowMenu.ask);
-	const others = config.columns.filter((each) => each.name !== column.name && !each.hidden);
-	const { days, none } = rowsByDay(rows, column.name);
+	const others = config.columns.filter((each) => each.name !== column.name && each.name !== end?.name && !each.hidden);
 	const shownDays = monthDays(month, weekStart(locale()));
+	const { days, none } = rowsByDay(rows, column.name, end?.name ?? null, shownDays);
 	const names = weekdays(0);
 
 	// A row whose title is being typed (one just made): where it is, shown.
 	const typed = database.editing?.column === TITLE && !database.editing.inPeek ? database.editing.slug : null;
 	const typedRow = typed ? rows.find((row) => row.slug === typed) : undefined;
-	const typedOn = typedRow && dayIn(typedRow.props[column.name]);
+	const typedOn = typedRow && spanOn(typedRow).from;
 	useEffect(() => {
 		if (!typedRow) return;
 		if (!typedOn) setNoneShown(true);
@@ -67,22 +70,17 @@ function Calendar({ database, rows, column }: { database: Database; rows: Row[];
 	const focusRow = (slug: string) =>
 		requestAnimationFrame(() => (root.current?.querySelector<HTMLElement>(`[data-calendar-row="${CSS.escape(slug)}"]`) ?? root.current)?.focus({ preventScroll: true }));
 
-	/** A row put on another day (null: on none), said so with a way back. */
-	const put = async (row: Row, day: string | null) => {
-		const had = row.props[column.name];
+	const writes = useDayWrites(database, focusRow);
+	/** A row put on another day (null: on none; both its days moved as far), said so with a way back. */
+	const put = (row: Row, day: string | null) => {
+		const span = spanOn(row);
+		const names = [column.name, ...(end ? [end.name] : [])];
+		const by = day && span.from ? dayNumber(day) - dayNumber(taken.current ?? span.from) : 0;
+		if (day && span.from && !by) return;
+		const next = !day ? Object.fromEntries(names.map((name) => [name, null])) : span.from ? movedDays(row, column.name, end?.name ?? null, 'all', by) : { [column.name]: day };
 		if (day) toggle(day, true);
 		focusRow(row.slug);
-		if (!(await database.setValue(row, column, day))) return;
-		const back = () => {
-			if (undo.current !== back) return;
-			undo.current = null;
-			// (What was no day, 「去年」, as it was written: as a date it would be dropped.)
-			const was = dayIn(had);
-			void database.setValue(row, was || typeof had !== 'string' ? column : { ...column, type: 'text' }, was ?? had ?? null);
-			focusRow(row.slug);
-		};
-		undo.current = back;
-		database.host.toast(day ? t('已改到 {day}', { day: shownDate(day) }) : t('已去掉日期'), false, back);
+		void writes.write(row, next, day ? t('已改到 {day}', { day: shownDate(span.from ? dayAfter(span.from, by) : day) }) : t('已去掉日期'));
 	};
 	const place = (day: string) => ({
 		onDragOver: (event: DragEvent) => {
@@ -100,13 +98,24 @@ function Calendar({ database, rows, column }: { database: Database; rows: Row[];
 			// From another database: a row of this one, on this day.
 			if (database.foreign(event)) return void database.takeRows(carriedRows(event.dataTransfer), {}, { column, value: to });
 			const row = rows.find((each) => each.slug === slug);
-			if (row && dayIn(row.props[column.name]) !== to) void put(row, to);
+			if (row) put(row, to);
 		},
 	});
 
-	const event = (row: Row) => (
-		<article key={row.slug} draggable data-calendar-row={row.slug} className="db-event" onDragStart={(drag) => database.dragRow(drag, row)} onDragEnd={() => setOver(null)} {...card(row)}>
-			<RowTitle row={row} database={database} />
+	const event = (row: Row, day: string | null = null) => (
+		<article
+			key={row.slug}
+			draggable
+			data-calendar-row={row.slug}
+			className={cn('db-event', day && spanOn(row).from! < day && 'is-before', day && spanOn(row).to! > day && 'is-after')}
+			onDragStart={(drag) => {
+				taken.current = day;
+				database.dragRow(drag, row);
+			}}
+			onDragEnd={() => setOver(null)}
+			{...card(row)}
+		>
+			<RowTitle row={row} database={database} still={day !== null && day !== (shownDays.includes(spanOn(row).from!) ? spanOn(row).from : shownDays[0])} />
 			<div className="db-event-values">
 				{others.map((each) => (
 					<CardValue key={each.name} column={each} value={row.props[each.name]} />
@@ -137,7 +146,7 @@ function Calendar({ database, rows, column }: { database: Database; rows: Row[];
 						<Plus aria-hidden />
 					</button>
 				</header>
-				{shown.map(event)}
+				{shown.map((row) => event(row, day))}
 				{all.length > MOST && (
 					<button type="button" className="db-day-more" aria-expanded={!cut} data-calendar-more={day} onClick={() => toggle(day, cut)}>
 						{cut ? t('还有 {count} 条', { count: all.length - shown.length }) : t('收起')}
@@ -147,16 +156,9 @@ function Calendar({ database, rows, column }: { database: Database; rows: Row[];
 		);
 	};
 
-	const undone = (key: KeyboardEvent) => {
-		if (key.key.toLowerCase() !== 'z' || !(key.metaKey || key.ctrlKey) || key.shiftKey || key.altKey || !undo.current) return;
-		if (!root.current?.contains(key.target as Node) || (key.target as Element).matches('input, textarea')) return;
-		key.preventDefault();
-		key.stopPropagation();
-		undo.current();
-	};
 	const inMonth = shownDays.some((day) => day.startsWith(month) && (days.has(day) || day === now));
 	return (
-		<div ref={root} className="db-calendar" data-database-calendar={month} tabIndex={-1} onKeyDown={undone}>
+		<div ref={root} className="db-calendar" data-database-calendar={month} tabIndex={-1} onKeyDown={writes.undone}>
 			{rowMenu.menu}
 			<div className="db-calendar-head">
 				<span className="db-calendar-month" aria-live="polite">
@@ -179,7 +181,7 @@ function Calendar({ database, rows, column }: { database: Database; rows: Row[];
 			</div>
 			{noneShown && none.length > 0 && (
 				<section className={cn('db-undated', over === NONE && 'is-over')} aria-label={t('没有日期的行')} data-calendar-undated {...place(NONE)}>
-					{none.map(event)}
+					{none.map((row) => event(row))}
 				</section>
 			)}
 			<div className="db-weekdays" aria-hidden>

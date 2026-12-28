@@ -161,7 +161,7 @@ test('a gallery: its cover (the page’s picture, a 网址 column’s, none) and
 	// What a new one has: not written.
 	assert.deepEqual(JSON.parse(writeConfig(readConfig(JSON.stringify({ columns, view: 'gallery' })))), { columns, view: 'gallery' });
 	// A layout not known: a table.
-	assert.equal(readConfig(JSON.stringify({ view: 'timeline' })).view, 'table');
+	assert.equal(readConfig(JSON.stringify({ view: 'gantt' })).view, 'table');
 	// Several views: the gallery's own settings in it, the table's untouched.
 	const table = readConfig(JSON.stringify({ columns }));
 	const gallery = { ...newView(table, 'gallery', '画廊'), cover: 'none' as const, cardSize: 'small' as const };
