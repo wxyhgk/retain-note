@@ -205,11 +205,15 @@ function spentSaid(spent) {
 	};
 }
 
-/** pi in this process: the stream to speak to it over, and how to stop it (its sessions let go). */
-export function piInProcess(env, { capabilities, capabilityContext, bashSandbox, extraTools = [], services = null } = {}) {
+/**
+ * pi in this process: the stream to speak to it over, and how to stop it (its sessions let go). `trial`: the AI on trial
+ * (ai/trial/trial-child.mjs): `refuse(event)` asked before each tool runs (its words: why not; null: it may), `watch(event)`
+ * told each of pi's own events.
+ */
+export function piInProcess(env, { capabilities, capabilityContext, bashSandbox, extraTools = [], services = null, trial = null } = {}) {
 	const toAgent = new TransformStream();
 	const toClient = new TransformStream();
-	const stop = servePi(ndJsonStream(toClient.writable, toAgent.readable), env, capabilities, capabilityContext, bashSandbox, extraTools, services);
+	const stop = servePi(ndJsonStream(toClient.writable, toAgent.readable), env, capabilities, capabilityContext, bashSandbox, extraTools, services, trial);
 	return { stream: ndJsonStream(toAgent.writable, toClient.readable), stop };
 }
 
@@ -245,7 +249,7 @@ async function compactedIfOver(session) {
 }
 
 /** Serves pi's sessions as ACP on `stream`; returns how to stop. */
-function servePi(stream, env, capabilities, capabilityContext, bashSandbox, extraTools = [], services = null) {
+function servePi(stream, env, capabilities, capabilityContext, bashSandbox, extraTools = [], services = null, trial = null) {
 	childPi({ ...env, ...(bashSandbox ? { RETAINNOTE_PI_BASH_POLICY: JSON.stringify(bashSandbox) } : {}) });
 	const readOnly = env[READ_ONLY_ENV] === '1';
 	const agentDir = env.PI_CODING_AGENT_DIR || undefined;
@@ -342,6 +346,8 @@ function servePi(stream, env, capabilities, capabilityContext, bashSandbox, extr
 					const articles = bashSandbox ? articleGuard({ tools: true }) : null;
 					pi.on('tool_result', (event) => articles?.after(event));
 					pi.on('tool_call', async (event, context) => {
+						const refused = await trial?.refuse(event);
+						if (refused) return { block: true, reason: refused };
 						// A session that only reads (another AI looking at an answer: InlineAi.take's `readOnly`): what is not
 						// reading, searching or fetching refused, whatever it is (a command, a write, a page changed, a subagent).
 						const activity = capability?.activity(event.toolName, event.input);
@@ -380,12 +386,14 @@ function servePi(stream, env, capabilities, capabilityContext, bashSandbox, extr
 		opened.sessionId = session.sessionId;
 		const entry = { session, cwd, where, cancelled: false, stopping: Promise.resolve(), stop: () => {}, turning: false, spent: null };
 		const send = (update) => void client.notify('session/update', { sessionId: session.sessionId, update }).catch(() => {});
+		const watching = trial ? session.subscribe(trial.watch) : () => {};
 		const follow = session.subscribe(translator(cwd, send, session, capability?.activity));
 		// What each answer of the turn going on used, said with the turn's end (`turn`).
 		const counting = session.subscribe((event) => {
 			if (event.type === 'message_end' && entry.turning) entry.spent = spentOn(entry.spent, event.message);
 		});
 		entry.stop = () => {
+			watching();
 			follow();
 			counting();
 		};

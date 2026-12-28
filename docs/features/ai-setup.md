@@ -473,6 +473,15 @@ ACP 进程启动阶段计时默认关闭。临时诊断时以 `RETAINNOTE_ACP_ST
 - **代码**：`src/retainnote/shell/dialogs/MemorySwitches.tsx`；`src/retainnote/shell/dialogs/MemorySettings.tsx`（记忆窗口）；`src/retainnote/shell/dialogs/BriefSettings.tsx`；`src/retainnote/shell/dialogs/ChatTidySettings.tsx`；`src/retainnote/shell/dialogs/SettingsDialog.tsx`（`AutoPage`）；`src/retainnote/shell/dialogs/CheapModelSettings.tsx`
 - **测试**：`tests/e2e/memory.spec.ts`；`tests/e2e/brief.spec.ts`；`tests/e2e/chat-tidy.spec.ts`；`tests/e2e/settings.spec.ts`；`tests/e2e/cheap-model.spec.ts`
 
+### AI 每天试用
+- **怎么用**：「设置 › 自动帮你做 › AI 每天试用」，默认关。打开后每天到点（默认 03:30，电脑睡着就等醒来后补一次）让 AI 做 3 件常见的事（整理文献、画反应路径、改数据库、读 Excel 附件、显示分子、移动一节……共 8 件轮着来），也可以点「现在试用一次」。有问题的那件再做一遍，两遍都出现的才写进报告，同类的合并，一天最多 3 条，以前报过的只提一句。报告在这里看。
+  - **不碰你的笔记**：每件事在系统临时文件夹里新建一个编好的笔记本，做完就删；AI 不能运行命令、不能读写笔记本以外的文件，也用不了发布、联网、代码仓库和「告诉作者」。它试过的会记成「绕路」。
+  - **不上传**：报告和原始记录只存在本机 `.retainnote-cache/ai-trial/`（`<日期>.md`、`<日期>.json`），留最近 60 份。题目内容会发给你选的模型服务。
+  - **用量**：用「便宜的模型」，要是一个填了 key 的服务（面板里的 AI 不行）。每件事最多 30 次调用、5 分钟、50 万 tokens；一天超过 150 万 tokens 就不再开始新的（含重复读的缓存）。
+  - 报告里的问题不一定是软件的错，也可能是模型弱；报告写着用的是哪个模型。
+- **代码**：`src/retainnote/server/ai/trial/`（`trial-tasks.mjs` 题目和检查，`trial-child.mjs` 单独进程里做一件（入口 `bin/retainnote-trial.mjs`），`trial-run.mjs` 启动它，`trial-report.mjs` 判断和报告）；`src/retainnote/server/notify/daily-trial.mjs`（每天一次、存报告）；`src/retainnote/server/routes/reach.mjs`（`/api/retainnote/trial`）；`src/retainnote/shell/dialogs/TrialSettings.tsx`
+- **测试**：`src/retainnote/server/ai/trial/trial-run.test.mjs`；`src/retainnote/server/notify/daily-trial.test.mjs`；`tests/e2e/ai-trial.spec.ts`
+
 ### 独立运行「帮我留意」
 
 - **怎么用**：配置希望持续关注的主题，运行独立进程。发现值得看的新资料时，连同可尝试的下一步发到 QQ 私聊。[配置与部署](../interest-worker.md)

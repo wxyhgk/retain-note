@@ -37,6 +37,7 @@ import {
 	Star,
 	Stethoscope,
 	Table2,
+	FlaskConical,
 	Telescope,
 	WandSparkles,
 	type IconType,
@@ -164,6 +165,7 @@ export function settingsCards(): SettingsCardEntry[] {
 		{ id: 'ai-chats', page: 'auto', label: t('对话整理'), icon: MessagesSquare, words: t('chat folder 对话 整理 归类 文件夹 标题 起名 归档 自动 archive tidy') },
 		{ id: 'ai-brief', page: 'auto', label: t('每天简报'), icon: Newspaper, words: t('brief 简报 早报 日报 每天 手机 qq 推送') },
 		{ id: 'found', page: 'auto', label: t('论文推荐'), icon: Telescope, words: t('推荐 论文 arxiv 感兴趣 关注 方向 订阅 每周 found paper') },
+		{ id: 'ai-trial', page: 'auto', label: t('AI 每天试用'), icon: FlaskConical, words: t('trial 试用 测试 报告 问题 每天 自动 bug') },
 
 		{ id: 'reach', page: 'connect', label: t('QQ、Telegram 和主动消息'), icon: MessageCircle, words: t('qq telegram tg 电报 机器人 bot botfather token 手机 通知 提醒 消息 推送 主动 免打扰 扫码 绑定 appid notify') },
 		{ id: 'remote', page: 'connect', label: t('其他设备访问'), icon: MonitorSmartphone, words: t('ipad iphone 远程 remote tailscale 局域网 配对 扫码 二维码 手机 平板 浏览器 电脑 browser 网页') },

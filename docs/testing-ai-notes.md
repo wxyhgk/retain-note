@@ -66,3 +66,9 @@ Windows 实测使用 [llama.cpp b13708](https://github.com/ggml-org/llama.cpp/re
 2. 任何阶段失败、缺少指定文件的通过记录、意外跳过或出现仅运行单项的浏览器测试，整轮失败。非 Windows 环境允许跳过专属 PowerShell 用例，并显示跳过数量。失败后仍继续独立阶段，浏览器不自动重试。
 3. 浏览器错误详情在同目录的 `playwright.json` 和 `browser/` 截图。先对照实际请求、目标页、原始文件和操作后的文件，再检查待看与编辑器显示。不要只根据 AI 回复或工具的完成状态判断。
 4. 修复后先单跑失败阶段，再跑完整流程。保留首次失败和复验结果，在[问题记录](dev/README.md)写明适用平台、触发条件和未测范围。
+
+## 每天试用（软件里的）
+
+上面是开发时手动跑的。软件里另有「AI 每天试用」（见 [features/ai-setup.md](features/ai-setup.md)）：用面板里同一个 AI 内核、同样的工具和提示，在临时笔记本里做题，把能重现的问题写成本机报告。
+
+加一道题：在 `src/retainnote/server/ai/trial/trial-tasks.mjs` 里加，再在 `trial-run.test.mjs` 的 `RIGHT` 里给一套正确做法。测试会核对正确做法没有问题、什么都不做会被发现。
