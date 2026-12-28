@@ -231,6 +231,7 @@ export async function bundleServer(repo, stage) {
 			// tools too, so Node never has to strip types from those copies.
 			'bin/retainnote': join(repo, 'bin', 'retainnote.mjs'),
 			'bin/retainnote-mcp': join(repo, 'bin', 'retainnote-mcp.mjs'),
+			'bin/retainnote-trial': join(repo, 'bin', 'retainnote-trial.mjs'),
 			...plugins,
 			...backend.entries,
 		},

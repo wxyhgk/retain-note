@@ -6,7 +6,7 @@ import { MAX_SCIENCE_FILE_BYTES, scienceFileText, scienceFileTooLarge } from '@b
 /** How a molecule is written, for the AI (block_guide). */
 export const guide = {
 	name: '分子', // i18n-ignore: for the AI
-	words: ['化学', '化学分子', '分子结构', '三维分子', '轨道', 'molecule', 'chemistry', 'structure', 'orbital', 'pdb'], // i18n-ignore: for the AI
+	words: ['化学', '化学分子', '分子结构', '三维分子', '轨道', 'molecule', 'chemistry', 'structure', 'orbital', 'pdb', '轨迹', 'trajectory'], // i18n-ignore: for the AI
 	when: '显示分子结构、轨迹、轨道：二维结构式、能转动缩放的三维结构', // i18n-ignore: for the AI
 	format: '代码块，语言是格式名，里面放结构。二维（RDKit）：smiles、sdf-2d、mol-2d。三维（鼠标能转、能缩放）：xyz、gjf、com、cube、xyz-3d、sdf-3d、mol-3d、cube-3d。sdf、mol 看 z 坐标自动选二维或三维。xyz：第一行原子个数，第二行说明，然后每行「元素 x y z」（Å）；多帧接着写就是轨迹。', // i18n-ignore: for the AI
 	options: [
@@ -22,7 +22,7 @@ export const guide = {
 	mistakes: [
 		'xyz 第一行的原子个数和下面的行数不一致；漏了第二行说明', // i18n-ignore: for the AI
 		'sdf、mol 开头固定三行（名称、程序、备注，可以空着），第 4 行是计数行，坐标按固定列宽对齐。三维只认 V2000', // i18n-ignore: for the AI
-		'@file 要单独一行，文件在 assets/ 或 img/ 里，不超过 8 MB；三维最多 4000 个原子；语言要和文件内容一致（.smi 用 smiles）。smiles 和二维的 sdf 里有多个结构时只画第一个', // i18n-ignore: for the AI
+		'@file 要单独一行，文件在 assets/ 或 img/ 里，不超过 8 MB；三维最多 4000 个原子；语言要和文件内容一致（.smi 用 smiles）。smiles 和二维的 sdf 里有多个结构时只画第一个；xyz 里首尾相接写多帧（各帧原子一样）就是轨迹，下面有播放和拖动条', // i18n-ignore: for the AI
 		'不认 pdb、mol2、cif：先转成 xyz 或 sdf。gjf 只认笛卡尔坐标。没有 title 参数，说明写在块外面', // i18n-ignore: for the AI
 	],
 	choose: [

@@ -84,6 +84,8 @@ async function checkDrawn(page: Page, where: string): Promise<void> {
 		await shoot(figure, `${where}-${file.replace('.', '-')}`);
 	}
 	await expect(figureOf(page, 'mol.smi').locator('.chem-warning')).toHaveText('文件里有 2 个结构，只画第一个');
+	await expect(figureOf(page, 'path.xyz').locator('.chem-frames-at')).toHaveText('第 1 / 2 帧');
+	await expect(figureOf(page, 'water.xyz').locator('.chem-frames')).toHaveCount(0);
 	// The size on the fence, the one known to be in space only once read too.
 	expect((await figureOf(page, 'water.xyz').locator('.chem-stage').boundingBox())!.height).toBe(300);
 	expect((await figureOf(page, 'space.mol').locator('.chem-stage').boundingBox())!.height).toBe(280);

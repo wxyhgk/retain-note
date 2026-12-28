@@ -283,7 +283,7 @@ export const scienceBlockView = $view(scienceBlockSchema.schema.node, (ctx) => {
 		});
 
 		const onViewerControl = (target: EventTarget | null): boolean =>
-			target instanceof Element && Boolean(target.closest('button, a, input, .chem-view-controls, .cube-controls'));
+			target instanceof Element && Boolean(target.closest('button, a, input, .chem-frames, .chem-view-controls, .cube-controls'));
 
 		let press: { x: number; y: number; spatial: boolean } | null = null;
 		const spatialTarget = (target: EventTarget | null): boolean =>

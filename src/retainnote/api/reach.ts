@@ -119,6 +119,9 @@ export type ReachRun = {
 	topics?: number;
 	candidates?: number;
 	picked?: number;
+	/** The AI's trial: the things done, the problems told as new. */
+	tried?: number;
+	problems?: number;
 };
 
 type Model = { service: string; model: string } | null;
@@ -126,6 +129,8 @@ type Model = { service: string; model: string } | null;
 export type Kept = { date: string; text: string } | null;
 
 export type BriefShown = { on: boolean; at: string; whenNothing: 'skip' | 'line'; model: Model; running: boolean; lastRun: ReachRun | null; latest: Kept };
+
+export type TrialShown = { on: boolean; at: string; model: Model; running: boolean; lastRun: ReachRun | null; latest: Kept };
 
 export type Topic = { name: string; query: string };
 export type FoundShown = {
@@ -170,4 +175,18 @@ export function saveFound(change: Partial<Pick<FoundShown, 'on' | 'at' | 'every'
 /** Looked for now (begun; asked again till it is over). */
 export function runFound(): Promise<FoundShown> {
 	return request('/api/retainnote/found/run', jsonOptions('POST', {}));
+}
+
+/** AI 每天试用 (server/notify/daily-trial.mjs). */
+export function trialShown(): Promise<TrialShown> {
+	return request('/api/retainnote/trial');
+}
+
+export function saveTrial(change: Partial<Pick<TrialShown, 'on' | 'at'>>): Promise<TrialShown> {
+	return request('/api/retainnote/trial', jsonOptions('PUT', change));
+}
+
+/** One now (begun; asked again till it is over). */
+export function runTrial(): Promise<TrialShown> {
+	return request('/api/retainnote/trial/run', jsonOptions('POST', {}));
 }
