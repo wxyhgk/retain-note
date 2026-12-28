@@ -1,5 +1,6 @@
 import { t } from '@blog/i18n/index.mjs';
 import { parseCubeBlock } from '../parsers/index.ts';
+import { explainStructureError } from '../parsers/structure-error.ts';
 import {
 	CUBE_DISPLAY_DEFAULTS,
 	CUBE_ISOVALUE_MAX,
@@ -14,9 +15,7 @@ import {
 } from '../cube-display.mjs';
 import { createMoleculeViewer, type FastMolViewer } from './fast-mol.ts';
 import { fastMolViewControl, mountViewControls, readSavedMoleculeDisplay } from './molecule-renderer.ts';
-import { resolveScienceResourceUrl } from './resource-context.ts';
-
-const MAX_FETCHED_CUBE_BYTES = 8 * 1024 * 1024;
+import { fetchScienceResource, keepScienceResourceBase } from './resource-context.ts';
 
 type CubePreviewPayload =
 	| { kind: 'inline'; source: string; label: string }
@@ -52,23 +51,11 @@ export function createCubePreview(language: string, source: string): HTMLElement
 		const figure = createCubeFigure(payload.label, t('正在载入 Cube 体数据…'));
 		// @file previews contain only a small validated bundle path, never the multi-megabyte file.
 		figure.dataset.sciencePreview = JSON.stringify(payload);
+		keepScienceResourceBase(figure);
 		return figure;
 	} catch (error) {
 		return errorFigure('CUBE', error instanceof Error ? error.message : t('无法解析 Cube 内容'));
 	}
-}
-
-async function fetchCube(path: string): Promise<string> {
-	const url = resolveScienceResourceUrl(path);
-	const response = await fetch(url, { credentials: 'same-origin' });
-	if (!response.ok) throw new Error(t('Cube 文件读取失败（HTTP {status}）', { status: response.status }));
-	const declaredSize = Number(response.headers.get('content-length'));
-	if (Number.isFinite(declaredSize) && declaredSize > MAX_FETCHED_CUBE_BYTES) {
-		throw new Error(t('Cube 文件超过 8 MB 渲染上限'));
-	}
-	const source = await response.text();
-	if (source.length > MAX_FETCHED_CUBE_BYTES) throw new Error(t('Cube 文件超过 8 MB 渲染上限'));
-	return source;
 }
 
 /** How the molecule under the surfaces is drawn, by the names the article saves (3Dmol's, before). */
@@ -203,14 +190,20 @@ export async function hydrateCubePreview(figure: HTMLElement): Promise<void> {
 	if (!stage || !figure.dataset.sciencePreview) return;
 	try {
 		const payload = JSON.parse(figure.dataset.sciencePreview) as CubePreviewPayload;
-		const source = payload.kind === 'file' ? await fetchCube(payload.path) : payload.source;
-		if (!figure.isConnected) return;
+		const source = payload.kind === 'file' ? await fetchScienceResource(figure, payload.path) : payload.source;
+		if (source === null || !figure.isConnected) return;
 		stage.textContent = '';
 		const viewer = await createMoleculeViewer(stage);
 		if (!figure.isConnected) return viewer.dispose();
 		const viewIdentity = payload.kind === 'file' ? payload.path : source;
 		const settings = normalizeCubeDisplaySettings(readSavedMoleculeDisplay('cube', viewIdentity));
-		viewer.volume.load(source, { iso: settings.isovalue });
+		try {
+			viewer.volume.load(source, { iso: settings.isovalue });
+		} catch (error) {
+			viewer.dispose();
+			const { problem, line } = explainStructureError(error instanceof Error ? error.message : String(error), source);
+			throw new Error(t('画不出来：{problem}', { problem: line ? t('第 {line} 行，{problem}', { line, problem }) : problem }));
+		}
 		applyCubeDisplay(figure, viewer, settings);
 		stage.setAttribute('aria-label', t('Cube 分子轨道：分子骨架与正负等值面，可拖动旋转和滚轮缩放'));
 		const interaction = mountViewControls(figure, stage, fastMolViewControl(viewer), 'cube', viewIdentity, { getDisplay: () => ({ ...settings }) });

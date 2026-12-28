@@ -136,7 +136,7 @@ export async function openRetainNote(page: Page, { autosaveDelay = 600_000, sett
 	if (settled) await expect(page.locator('#save-status')).toHaveText('已载入');
 	await expect(scienceBlock(page, 'SMILES').locator('.science-block-preview svg').first()).toBeVisible();
 	await expect(scienceBlock(page, 'SDF').locator('.science-block-preview svg').first()).toBeVisible();
-	await expect(scienceBlock(page, 'XYZ').locator('.science-block-preview canvas')).toBeVisible();
+	await expect(scienceBlock(page, 'XYZ').locator('.science-block-preview canvas').first()).toBeVisible();
 }
 
 /** Lets one work in what `block` holds (a widget's page, a 3D molecule, an app): its 点击操作, shown as it is pointed at. */

@@ -1,10 +1,12 @@
 import { t } from '@blog/i18n/index.mjs';
 import { parseMoleculeBlock } from '../parsers/index.ts';
-import { prepareMoleculeRenderInput } from '../rendering/index.ts';
+import { explainStructureError } from '../parsers/structure-error.ts';
+import { prepareMoleculeRenderInput, type ReadyMoleculeRenderInput } from '../rendering/index.ts';
 import { describeRDKitError } from '../rendering/rdkit-messages.ts';
 import { moleculeViewKey } from '../view-key.mjs';
 import { isFastMolView } from '../view-state.mjs';
 import { createMoleculeViewer, type FastMolViewer } from './fast-mol.ts';
+import { fetchScienceResource, keepScienceResourceBase } from './resource-context.ts';
 
 export type RDKitMol = {
 	is_valid(): boolean;
@@ -278,6 +280,30 @@ function errorFigure(label: string, message: string): HTMLElement {
 	return createFigure('chem-error', label, message);
 }
 
+/**
+ * Sent by a figure once its file says whether it is flat or in space (```sdf, ```mol): its class is `chem-2d` or
+ * `chem-3d` from then on, and what sizes it or lets one turn it is to look again.
+ */
+export const SCIENCE_KIND_EVENT = 'science-kind';
+
+/** Its class while an `@file` is read, told by the language alone where it can be. */
+const PENDING_KIND = { '2d': 'chem-2d', '3d': 'chem-3d', auto: 'chem-resource' } as const;
+
+const drawingText = (renderer: ReadyMoleculeRenderInput['renderer']) => (renderer === 'rdkit' ? t('正在生成二维结构…') : t('正在加载三维结构…'));
+
+function say(stage: HTMLElement, text: string): void {
+	stage.textContent = text;
+	stage.setAttribute('aria-label', text);
+}
+
+/** Why fast-mol did not read the structure, with the line of the block or file it is on. */
+function structureProblem(error: unknown, input: ReadyMoleculeRenderInput): Error {
+	const { problem, line } = explainStructureError(error instanceof Error ? error.message : String(error), input.source, -(input.added ?? 0));
+	// GJF is read as the XYZ made of it: a line of that is none of the author's.
+	const known = line && input.block.language !== 'gjf' && input.block.language !== 'com';
+	return new Error(t('画不出来：{problem}', { problem: known ? t('第 {line} 行，{problem}', { line, problem }) : problem }));
+}
+
 /** Build a sanitizer-safe placeholder for Milkdown or a ready error/resource figure. */
 export function createMoleculePreview(language: string, source: string): HTMLElement | null {
 	try {
@@ -285,13 +311,17 @@ export function createMoleculePreview(language: string, source: string): HTMLEle
 		if (!block) return null;
 		const renderInput = prepareMoleculeRenderInput(block);
 		if (renderInput.status === 'needs-resource') {
-			return createFigure('chem-resource', renderInput.resource.path, t('页面资源将在文件解析器接入后显示'));
+			// Only the path is kept in the page, never the file.
+			const figure = createFigure(PENDING_KIND[renderInput.requestedView], renderInput.resource.path, t('正在读取结构文件…'));
+			figure.dataset.sciencePreview = JSON.stringify(renderInput);
+			keepScienceResourceBase(figure);
+			return figure;
 		}
 
 		const figure = createFigure(
 			renderInput.renderer === 'rdkit' ? 'chem-2d' : 'chem-3d',
 			renderInput.label,
-			renderInput.renderer === 'rdkit' ? t('正在生成二维结构…') : t('正在加载三维结构…'),
+			drawingText(renderInput.renderer),
 		);
 		figure.dataset.sciencePreview = JSON.stringify(renderInput);
 		return figure;
@@ -305,8 +335,18 @@ export async function hydrateMoleculePreview(figure: HTMLElement): Promise<void>
 	if (!stage || !figure.dataset.sciencePreview) return;
 
 	try {
-		const renderInput = JSON.parse(figure.dataset.sciencePreview) as ReturnType<typeof prepareMoleculeRenderInput>;
-		if (renderInput.status !== 'ready') return;
+		let renderInput = JSON.parse(figure.dataset.sciencePreview) as ReturnType<typeof prepareMoleculeRenderInput>;
+		if (renderInput.status === 'needs-resource') {
+			const text = await fetchScienceResource(figure, renderInput.resource.path);
+			if (text === null) return;
+			renderInput = prepareMoleculeRenderInput(renderInput.block, text);
+			if (renderInput.status !== 'ready') return;
+			say(stage, drawingText(renderInput.renderer));
+			if (figure.classList.contains('chem-resource')) {
+				figure.classList.replace('chem-resource', renderInput.renderer === 'rdkit' ? 'chem-2d' : 'chem-3d');
+				figure.dispatchEvent(new CustomEvent(SCIENCE_KIND_EVENT, { bubbles: true }));
+			}
+		}
 
 		if (renderInput.renderer === 'rdkit') {
 			const RDKit = await loadRDKit();
@@ -320,11 +360,12 @@ export async function hydrateMoleculePreview(figure: HTMLElement): Promise<void>
 				mol.delete();
 			}
 			figure.querySelector('.chem-warning')?.remove();
-			if (problem) {
+			const said = [problem && t('结构有问题，按原样显示：{problem}', { problem }), renderInput.note].filter(Boolean);
+			if (said.length) {
 				const warning = document.createElement('p');
 				warning.className = 'chem-warning';
 				warning.setAttribute('role', 'note');
-				warning.textContent = t('结构有问题，按原样显示：{problem}', { problem });
+				warning.textContent = said.join(t('；'));
 				stage.after(warning);
 			}
 			return;
@@ -333,11 +374,16 @@ export async function hydrateMoleculePreview(figure: HTMLElement): Promise<void>
 		stage.textContent = '';
 		const viewer = await createMoleculeViewer(stage);
 		if (!figure.isConnected) return viewer.dispose();
-		viewer.loadText(renderInput.source, renderInput.format);
+		try {
+			viewer.loadText(renderInput.source, renderInput.format);
+		} catch (error) {
+			viewer.dispose();
+			throw structureProblem(error, renderInput);
+		}
 		stage.setAttribute('aria-label', t('{format} 三维分子结构，可拖动旋转和滚轮缩放', { format: renderInput.format }));
-		mountViewControls(figure, stage, fastMolViewControl(viewer), renderInput.format, renderInput.source);
+		mountViewControls(figure, stage, fastMolViewControl(viewer), renderInput.format, renderInput.block.resource.kind === 'file' ? renderInput.block.resource.path : renderInput.source);
 	} catch (error) {
-		stage.textContent = error instanceof Error ? error.message : t('分子结构渲染失败');
+		say(stage, error instanceof Error ? error.message : t('分子结构渲染失败'));
 		figure.classList.add('chem-error');
 	}
 }

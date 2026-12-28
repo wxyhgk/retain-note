@@ -1,7 +1,7 @@
 import { fenceOption, shownHeight, shownWidth } from '@blog/markdown/widgets/fence-size.mjs';
-import { parseCubeBlock } from '@blog/science/parsers/cube.ts';
 import { checkMolecule } from '@blog/science/parsers/molecule-check.ts';
 import { parseMoleculeBlock } from '@blog/science/parsers/molecule-block.ts';
+import { MAX_SCIENCE_FILE_BYTES, scienceFileText, scienceFileTooLarge } from '@blog/science/parsers/resource-text.ts';
 
 /** How a molecule is written, for the AI (block_guide). */
 export const guide = {
@@ -16,12 +16,13 @@ export const guide = {
 	examples: [
 		{ says: '三维，拖动旋转', markdown: '```xyz height=360 width=60%\n3\nwater\nO  0.0000  0.0000  0.1173\nH  0.0000  0.7572 -0.4692\nH  0.0000 -0.7572 -0.4692\n```' }, // i18n-ignore: for the AI
 		{ says: '二维结构式', markdown: '```smiles\nCC(=O)Oc1ccccc1C(=O)O\n```' }, // i18n-ignore: for the AI
+		{ says: '画文章里的结构文件（.xyz、.sdf、.mol、.smi、.gjf、.cube）', markdown: '```xyz height=360\n@file ./assets/water.xyz\n```' }, // i18n-ignore: for the AI
 		{ says: '轨道、密度：cube 文件放进 assets/', markdown: '```cube height=420\n@file ./assets/homo.cube\n```' }, // i18n-ignore: for the AI
 	],
 	mistakes: [
 		'xyz 第一行的原子个数和下面的行数不一致；漏了第二行说明', // i18n-ignore: for the AI
-		'sdf、mol 开头三行是名称、程序、备注，第 4 行是计数行；名称空着会被去掉，后面就全错位。三维只认 V2000', // i18n-ignore: for the AI
-		'除了 cube，@file 引用的结构文件现在只显示路径、不画出来：把文件内容直接写进块里。cube 文件不超过 8 MB', // i18n-ignore: for the AI
+		'sdf、mol 开头固定三行（名称、程序、备注，可以空着），第 4 行是计数行，坐标按固定列宽对齐。三维只认 V2000', // i18n-ignore: for the AI
+		'@file 要单独一行，文件在 assets/ 或 img/ 里，不超过 8 MB；三维最多 4000 个原子；语言要和文件内容一致（.smi 用 smiles）。smiles 和二维的 sdf 里有多个结构时只画第一个', // i18n-ignore: for the AI
 		'不认 pdb、mol2、cif：先转成 xyz 或 sdf。gjf 只认笛卡尔坐标。没有 title 参数，说明写在块外面', // i18n-ignore: for the AI
 	],
 	choose: [
@@ -33,11 +34,8 @@ export const guide = {
 const SAY = {
 	file: (path) => `文章里的文件 ./${path}`, // i18n-ignore: for the AI
 	noFile: (path) => `读不出来：./${path} 不在文章里`, // i18n-ignore: for the AI
-	pathOnly: '这一块画不出来：除了 cube，@file 引用的结构只显示路径；把文件内容直接写进块里', // i18n-ignore: for the AI
-	tooLarge: 'cube 文件超过 8 MB，不画', // i18n-ignore: for the AI
 	flat: 'height、width 只对三维的有用，二维的不起作用', // i18n-ignore: for the AI
 };
-const MOST_CUBE = 8 * 1024 * 1024;
 
 /** What preview_page says of one: the atoms counted, whether it is drawn, and why not. */
 export async function preview(node, article) {
@@ -57,16 +55,20 @@ export async function preview(node, article) {
 		const file = await article.file(path);
 		if (!file) return [`${name}${SAY.noFile(path)}`];
 		has.push(SAY.file(path));
-		// The page fetches a cube's file alone (@blog/science/browser: cube-renderer.ts, molecule-renderer.ts).
-		if (!parseCubeBlock(language, node.value)) has.push(SAY.pathOnly);
-		else if (file.size > MOST_CUBE) return [broken(SAY.tooLarge), ...has];
-		source = await file.text();
+		// Read as the page reads it (@blog/science/browser/resource-context.ts).
+		try {
+			if (file.size > MAX_SCIENCE_FILE_BYTES) throw scienceFileTooLarge();
+			source = scienceFileText(await file.bytes());
+		} catch (error) {
+			return [broken(error.message), ...has];
+		}
 	}
-	const { view, drawn, atoms, frames, problem, line } = checkMolecule(language, source, path ? { named: block.resource.path } : {});
+	const { view, drawn, atoms, frames, problem, line, note } = checkMolecule(language, source, path ? { named: block.resource.path } : {});
 	if (view === '2d' && (fenceOption(node.meta, 'height') || fenceOption(node.meta, 'width'))) has.push(SAY.flat);
+	if (note) has.push(note);
 	const doubt = problem ? `${line ? `第 ${line} 行：` : ''}${problem}` : ''; // i18n-ignore: for the AI
 	if (drawn === 'no') return [broken(problem, line), ...has];
 	const counted = atoms ? `，${atoms} 个原子${frames > 1 ? `，${frames} 帧` : ''}` : ''; // i18n-ignore: for the AI
-	const answer = drawn === 'yes' ? (has.includes(SAY.pathOnly) ? '结构读得出来，但不会画' : '能画，三维') : doubt ? '多半画不出来' : '二维，能不能画出来要在页面里看'; // i18n-ignore: for the AI
+	const answer = drawn === 'yes' ? '能画，三维' : doubt ? '多半画不出来' : '二维，能不能画出来要在页面里看'; // i18n-ignore: for the AI
 	return [`${name}${counted}，${answer}`, ...(doubt ? [doubt] : []), ...has];
 }

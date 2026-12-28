@@ -79,9 +79,9 @@
 - **测试**：`tests/e2e/chemistry.spec.ts`；`plugins/chemistry/test/science-retainnote-block.test.ts`
 
 ### 结构来自文章里的文件（@file）
-- **怎么用**：块里写 `@file ./assets/轨道.cube` 就画这个文件（目前只有 cube 会画，`.xyz`、`.sdf` 等只显示路径，要画就把内容直接写进块里）；把 `.xyz`、`.sdf`、`.mol`、`.smi`、`.gjf`、`.cube` 等文件拖进正文或从文件栏插入，自动变成这样的块，文件栏里用 ⬡ 标出。路径不对时文章照常打开，那一块说明原因。
-- **代码**：`plugins/chemistry/retainnote.ts`（`files`）、`packages/science/parsers/resource-reference.ts`、`packages/science/browser/resource-context.ts`
-- **测试**：`tests/e2e/editor-files.spec.ts`、`tests/e2e/chemistry.spec.ts`
+- **怎么用**：块里写 `@file ./assets/水.xyz` 就画这个文件，编辑器里和博客上都和把内容写进块里一样（二维或三维、尺寸、存下的视角）；`sdf`、`mol` 看文件内容决定画二维还是三维，`.smi` 和二维的 `.sdf` 里有多个结构时画第一个并说明；把 `.xyz`、`.sdf`、`.mol`、`.smi`、`.gjf`、`.cube` 等文件拖进正文或从文件栏插入，自动变成这样的块，文件栏里用 ⬡ 标出。路径不对、文件不在、是空的、超过 8 MB、三维超过 4000 个原子或读不懂时文章照常打开，那一块说明原因。
+- **代码**：`plugins/chemistry/retainnote.ts`（`files`）、`packages/science/browser/molecule-renderer.ts`（`hydrateMoleculePreview`）、`packages/science/parsers/resource-text.ts`、`packages/science/parsers/resource-reference.ts`、`packages/science/browser/resource-context.ts`（`fetchScienceResource`）
+- **测试**：`tests/e2e/molecule-files.spec.ts`、`tests/e2e/editor-files.spec.ts`、`tests/e2e/chemistry.spec.ts`
 
 ### 三维视角存进文章
 - **怎么用**：三维分子转到满意的角度，点「保存视角到页面」，下次打开（和博客上）还是这个角度；「重置视角」回到自动视角。视角存在文章的 `article.views.json`。

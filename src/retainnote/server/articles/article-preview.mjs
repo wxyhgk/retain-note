@@ -199,7 +199,7 @@ export async function previewArticle(blogRoot, slug, source, { from = 1 } = {}) 
 	/** A file of the article, for a block that says how it shows. */
 	const file = async (path) => {
 		const found = await fileOf(directory, path);
-		return found && { size: found.size, text: () => readFile(found.file, 'utf8') };
+		return found && { size: found.size, text: () => readFile(found.file, 'utf8'), bytes: () => readFile(found.file) };
 	};
 	/** A block that has a way of its own to show: said by its plugin, or its name with what the publishing check found in it. */
 	const describeBlock = async (node, { guide, block }, lines, wrong) => {

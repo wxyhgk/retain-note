@@ -9,6 +9,7 @@ import type { EditorView, NodeView } from 'prosemirror-view';
 import { t } from '@blog/i18n/index.mjs';
 import { stageBlock, stageViews, type Stage, type StageSize } from '@blog/editor-kit/blocks/block-stage.ts';
 import { fenceOption, shownHeight, shownWidth, withFenceOption } from '@blog/markdown/widgets/fence-size.mjs';
+import { SCIENCE_KIND_EVENT } from '@blog/science/browser/molecule-renderer.ts';
 import { createSciencePreview, sizeSciencePreview } from '@blog/science/browser/science-renderer.ts';
 import type { OpenSheet } from '@blog/ui/block-sheet.ts';
 import { isMoleculeLanguage } from '@blog/science/parsers/molecule-block.ts';
@@ -151,6 +152,8 @@ export const scienceBlockView = $view(scienceBlockSchema.schema.node, (ctx) => {
 				},
 			});
 		};
+		// A ```sdf or ```mol of a file is known to be in space only once it is read.
+		preview.addEventListener(SCIENCE_KIND_EVENT, setStage);
 		const render = (current: ProseMirrorNode) => {
 			const info = String(current.attrs.language ?? '');
 			const key = `${info}\n${current.textContent}`;
