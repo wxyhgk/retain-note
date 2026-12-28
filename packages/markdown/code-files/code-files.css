@@ -24,6 +24,18 @@ figure.code-file pre.astro-code code {
 	color: inherit;
 	font-size: inherit;
 }
+/* The words under a code block or a diagram (`caption="…"`, captions.mjs), as a picture's are (figures.css). */
+figure.captioned-code {
+	margin: 14px 0;
+}
+figure.captioned-code > figcaption.code-caption {
+	margin-top: 8px;
+	color: rgb(var(--gray));
+	font-size: 0.9em;
+	line-height: 1.5;
+	text-align: center;
+	overflow-wrap: anywhere;
+}
 /* `wrap` on the fence (the editor's 换行): long lines wrapped, not scrolled sideways. */
 figure.code-file.is-wrapped pre {
 	white-space: pre-wrap;

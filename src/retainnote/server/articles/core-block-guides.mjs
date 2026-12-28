@@ -10,6 +10,7 @@ import { COLOR_NAMES } from '@blog/markdown/plugins/note-colors.mjs';
  */
 const FILE_META = [
 	{ name: 'title', in: 'fence', values: '标题，带引号；有标题就带复制、下载条' }, // i18n-ignore: for the AI
+	{ name: 'caption', in: 'fence', values: '图注，带引号，显示在块下面' }, // i18n-ignore: for the AI
 	{ name: 'lines', in: 'fence', values: '120-180，只显示文件的这几行' }, // i18n-ignore: for the AI
 	{ name: 'match', in: 'fence', values: '"SCF Done|Normal"，只显示含这些字的行；context=3 带上前后几行' }, // i18n-ignore: for the AI
 	{ name: 'from / to', in: 'fence', values: 'from="…" to="…"，从含这些字的一行到另一行；加 last 只要最后一段' }, // i18n-ignore: for the AI

@@ -741,6 +741,7 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 				onCopyLink: () => showToast(t('已复制链接')),
 				openLink: (href, event) => openArticleLink(host, href, event),
 				pickIcon,
+				claimed: blocks.flatMap((block) => [block.fence].flat().map(String)),
 				onUpload: async file => linkPath((await host.files.upload([file]))[0]),
 				blocks(crepe) {
 					for (const block of blocks) if (block.milkdown) crepe.editor.use(block.milkdown as never);

@@ -20,6 +20,8 @@ import { markup, type Drawing } from '@blog/icons/draw.ts';
 import * as actions from '@blog/icons/actions.ts';
 import * as objects from '@blog/icons/objects.ts';
 import * as icons from '@blog/icons/blocks.ts';
+import { captionable, writeCaption } from './code-captions.ts';
+import { codeCaption } from '@blog/markdown/code-files/captions.mjs';
 import { copyBlock } from './paste-files.ts';
 import { blockAddress, onlyLink, targetsFor, type LinkTarget } from './link-embeds.ts';
 import type { BlockMenuEntry, RetainNoteBlock } from '@blog/kernel/retainnote.ts';
@@ -124,6 +126,7 @@ const ENTRY_ICONS: Record<string, Drawing> = {
 	'turn-columns': actions.columns2,
 	'free-columns': actions.alignLeft,
 	'callout-look': objects.palette,
+	'code-caption': icons.caption,
 };
 
 /** Crepe's block menu builder (the Milkdown fork), as much of it as is used here. */
@@ -252,6 +255,9 @@ function entriesFor(view: EditorView, node: ProseNode, pos: number, host: BlockM
 	const callout = node.type.name === CALLOUT_TYPE ? pos : $pos.parent.type.name === CALLOUT_TYPE ? $pos.before() : null;
 	if (callout !== null) {
 		entries.push({ key: 'callout-look', label: t('提示块的图标和底色…'), current: false, danger: false, turn: false, run: (view) => openCalloutMenu(view, callout) });
+	}
+	if (captionable(view, node)) {
+		entries.push({ key: 'code-caption', label: codeCaption(node.attrs.meta) ? t('改图注') : t('写图注'), current: false, danger: false, turn: false, run: (view) => writeCaption(view, pos) });
 	}
 	const split = host.split;
 	if (split && node.type.name === 'heading') {

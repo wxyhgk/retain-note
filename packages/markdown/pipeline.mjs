@@ -3,6 +3,7 @@ import rehypeKatexMhchem from '@blog/math/plugins/rehype-katex-mhchem.mjs';
 import rehypeArticleHtml from './plugins/rehype-article-html.mjs';
 import remarkCallouts from './plugins/remark-callouts.mjs';
 import remarkCitations from './plugins/remark-citations.mjs';
+import remarkCodeCaptions from './plugins/remark-code-captions.mjs';
 import remarkCodeFiles from './plugins/remark-code-files.mjs';
 import remarkFigures from './plugins/remark-figures.mjs';
 import remarkLinkMentions from './plugins/remark-link-mentions.mjs';
@@ -20,7 +21,7 @@ import { articleSyntax } from './syntax.mjs';
 
 /**
  * The plugins, for unified or Astro: GitHub's Markdown with our options,
- * formulas, the blocks plugins claim (`blocks`, @blog/kernel: chemistry,
+ * formulas, code blocks' captions, the blocks plugins claim (`blocks`, @blog/kernel: chemistry,
  * widgets, calculations…), code files, figures, office cards and file links,
  * callouts and citations, link mentions, passages quoted from RetainPDF said where they are from; then raw HTML made safe (no scripts, event
  * handlers or javascript: links), the blocks finished (a widget's page put
@@ -32,7 +33,7 @@ import { articleSyntax } from './syntax.mjs';
 export function markdownPlugins({ macrosFor, blocks = null } = {}) {
 	return {
 		// A fence a plugin claims is its own, even left as it is (a molecule drawn in the page): not a code file.
-		remarkPlugins: [...articleSyntax, [remarkBlocks, { blocks }], [remarkCodeFiles, { skip: blocks?.fences() ?? [] }], remarkFigures, remarkOfficeCards, remarkCallouts, remarkCitations, remarkLinkMentions, remarkRetainpdfSources],
+		remarkPlugins: [...articleSyntax, [remarkCodeCaptions, { claimed: blocks?.fences() ?? [] }], [remarkBlocks, { blocks }], [remarkCodeFiles, { skip: blocks?.fences() ?? [] }], remarkFigures, remarkOfficeCards, remarkCallouts, remarkCitations, remarkLinkMentions, remarkRetainpdfSources],
 		rehypePlugins: [rehypeArticleHtml, [rehypeBlocks, { blocks }], [rehypeKatexMhchem, { macrosFor }]],
 	};
 }

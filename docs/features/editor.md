@@ -335,6 +335,12 @@
 - **代码**：`src/retainnote/editor/code-indent.ts`（`codeIndentByContent`）
 - **测试**：`tests/e2e/typing.spec.ts`、`tests/code-indent.test.ts`
 
+### 代码块和 Mermaid 图的图注
+- **怎么用**：块菜单里点「写图注」，块下面出来一行，直接打字；回车、Esc 或 ↓ 到下面接着写，↑ 选中这一块；清空就没有了。分子、能量图这些有自己标题的块不带图注
+- **文件里**：写在围栏那一行，```` ```python caption="收敛曲线" ````；别的软件只认第一个词是语言，照样显示代码。没写语言的块会补上 `text`。博客上也显示在块下面
+- **代码**：`src/retainnote/editor/code-captions.ts`（`codeCaptions`、`writeCaption`）、`packages/markdown/code-files/captions.mjs`、`packages/markdown/plugins/remark-code-captions.mjs`
+- **测试**：`packages/markdown/test/code-captions.test.ts`、`tests/e2e/code-captions.spec.ts`
+
 ### 代码块显示文章里的文件、另存为文件
 - **怎么用**：代码块里只写一行 `@file ./assets/opt.py`，就显示那个文件的内容（行号、可折叠，`lines=`、`title=` 选显示哪几行和标题，VASP 的 INCAR 这类按博客的方式上色），「编辑」打开文件改。普通代码块的块菜单「另存为文件」把内容存进 `assets/`，原处换成 `@file`。
 - **代码**：`src/retainnote/editor/code-files.ts`（`codeFilePreview`、`saveCodeBlockAsFile`）

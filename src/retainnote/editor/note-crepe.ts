@@ -13,6 +13,7 @@ import { codeIndentByContent } from './code-indent';
 import { CODE_THEME, codeTheme } from './code-theme.ts';
 import { emptyWords } from './empty-words.ts';
 import { numberByLevel } from './list-marks.ts';
+import { codeCaptions } from './code-captions.ts';
 import { codeWrapPlugin, codeWrapToggle } from './code-wrap';
 import 'katex/contrib/mhchem';
 import { blockwiseMarkdown } from './blockwise-markdown';
@@ -99,6 +100,8 @@ type Workspace = {
 	onUpload(file: File): Promise<string>;
 	/** The emoji picker, for a callout's icon. */
 	pickIcon: CalloutHost['pickIcon'];
+	/** The fences plugins have made theirs: code blocks of these take no caption, Mermaid's aside. */
+	claimed: readonly string[];
 	// Plugin order determines which node view or key handler gets first refusal.
 	blocks(crepe: Crepe): void;
 	blockFeel(crepe: Crepe): void;
@@ -299,6 +302,8 @@ export function createNoteCrepe({ root, opening, scroller, images, renderPreview
 	crepe.editor.use(tableMenus);
 	// A code block's 换行: `wrap` on its fence, its lines wrapped (code-wrap.ts).
 	crepe.editor.use(codeWrapPlugin);
+	// The words under a code block or a diagram: `caption="…"` on its fence (code-captions.ts).
+	crepe.editor.use(codeCaptions(workspace?.claimed));
 	crepe.editor.use(figurePlugins(images));
 	// What each button of a link's card does, said; a page's address opened here.
 	crepe.editor.use(linkCardPlugin(workspace?.openLink));
