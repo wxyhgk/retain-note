@@ -312,6 +312,7 @@ export const Database = /* @__PURE__ */ component(blocks.database);
 export const SeparatorHorizontal = /* @__PURE__ */ component(blocks.divider);
 export const CopyPlus = /* @__PURE__ */ component(blocks.duplicate);
 export const EvenWidths = /* @__PURE__ */ component(blocks.evenWidths);
+export const FitWidths = /* @__PURE__ */ component(blocks.fitWidths);
 export const FocusSection = /* @__PURE__ */ component(blocks.focusOn);
 export const GripHorizontal = /* @__PURE__ */ component(blocks.gripHorizontal);
 export const Heading1 = /* @__PURE__ */ component(blocks.heading1);

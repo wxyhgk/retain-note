@@ -108,7 +108,7 @@
 - **测试**：`tests/e2e/block-handle.spec.ts`、`tests/e2e/editor-notion.spec.ts`、`tests/e2e/block-drop-more.spec.ts`、`tests/e2e/block-click.spec.ts`
 
 ### 块菜单
-- **怎么用**　点手柄，或在块上点右键（见「在块上点右键」）。最上面写着这一块是什么（选了几块就写几个块），然后是「转换成 ›」「颜色 ›」：鼠标移上去、点一下，或按 → / ↩，在旁边展开，← 或 Esc 收起来。再往下是这种块自己的：标题有「折叠这一节」「只看这一节」「转成子页面」，表格有「行列互换」「列宽平均分」，图片有「换一张图」「写图注」「看大图」「下载图片」「恢复原来的宽度」「识别…」，代码块有「运行」「另存为文件」；都有的：复制块（⌘C）、创建副本（⌘D）、移到…（另一页，见「把块移到另一页」）、上移、下移、删除；最后是「AI 改写…」。「转换成」只列这一块真的能变成的，单独一行的链接能转成视频或书签。每项有图标，写着快捷键，键盘也能操作。打开时整块选中，光标本来就在这一块里也一样。
+- **怎么用**　点手柄，或在块上点右键（见「在块上点右键」）。最上面写着这一块是什么（选了几块就写几个块），然后是「转换成 ›」「颜色 ›」：鼠标移上去、点一下，或按 → / ↩，在旁边展开，← 或 Esc 收起来。再往下是这种块自己的：标题有「折叠这一节」「只看这一节」「转成子页面」，表格有「行列互换」「按内容定宽」「列宽平均分」，图片有「换一张图」「写图注」「看大图」「下载图片」「恢复原来的宽度」「识别…」，代码块有「运行」「另存为文件」；都有的：复制块（⌘C）、创建副本（⌘D）、移到…（另一页，见「把块移到另一页」）、上移、下移、删除；最后是「AI 改写…」。「转换成」只列这一块真的能变成的，单独一行的链接能转成视频或书签。每项有图标，写着快捷键，键盘也能操作。打开时整块选中，光标本来就在这一块里也一样。
 - **代码**：`src/retainnote/editor/block-menu.ts`（`buildBlockMenu`、`selectMenuBlock`）、`src/retainnote/editor/block-submenus.ts`（旁边展开的两张单子）、`packages/editor-kit/blocks/block-actions.ts`（`blockActionItems`）
 - **测试**：`tests/e2e/block-menu.spec.ts`、`tests/e2e/editor-notion.spec.ts`
 
@@ -285,14 +285,19 @@
 - **测试**：`tests/e2e/table-lines.spec.ts`
 
 ### 行、列的把手和整张表的操作
-- **怎么用**：鼠标放到格子上，行左边、列上边各有小把手，点一下选中这一行 / 列并打开一张带字的菜单：上方 / 下方插入行、左侧 / 右侧插入列、左中右对齐、删除；按住拖动换位置；两行两列之间的「+」也能插。整张表的块菜单有「行列互换」，拖过列宽的表还有「列宽平均分」。
-- **代码**：`third_party/milkdown`（Crepe 的 Table）、`src/retainnote/editor/note-crepe.ts`（按钮的文字和图标）、`src/retainnote/editor/table-menus.ts`（菜单留在窗口里）、`packages/editor-kit/blocks/table-actions.ts`
-- **测试**：`tests/e2e/table-lines.spec.ts`、`tests/e2e/links-tables.spec.ts`
+- **怎么用**：鼠标放到格子上，行左边、列上边各有小把手，点一下选中这一行 / 列并打开一张带字的菜单：上方 / 下方插入行、左侧 / 右侧插入列、左中右对齐、底色、删除；按住拖动换位置（列宽、底色跟着走，在表格左边的空白里松手也算）；两行两列之间的「+」也能插。整张表的块菜单有「行列互换」「按内容定宽」，定过列宽的表还有「列宽平均分」（回到和正文一样宽、各列平分）。
+- **代码**：`third_party/milkdown`（Crepe 的 Table）、`src/retainnote/editor/note-crepe.ts`（按钮的文字和图标）、`src/retainnote/editor/table-menus.ts`（菜单留在窗口里、底色、拖到空白也能放下）、`packages/editor-kit/blocks/table-actions.ts`、`packages/editor-kit/blocks/table-widths.ts`（`columnsKept`：列宽跟着列走）
+- **测试**：`tests/e2e/table-lines.spec.ts`、`tests/e2e/links-tables.spec.ts`、`tests/e2e/table-shape.spec.ts`
+
+### 行、列的底色
+- **怎么用**：点行或列的把手，菜单里「底色」一排：无、浅灰、中灰、深灰。行的盖过列的；挪行挪列、行列互换都跟着走，插进来的格子随所在的行列。记在表格前一行看不见的注释里（`<!-- tableshades: row 3 dark, column 1 light -->`，从 1 数，表头是第 1 行），表格本身还是普通的竖线表格，别的软件里只是没有底色；手写表头那一行（`row 1`）也认，菜单里没有它。
+- **代码**：`packages/editor-kit/blocks/table-shades.ts`（`tableShadesSyntax` 读写，`tableShadesShown` 显示）、`src/retainnote/editor/table-menus.ts`、`src/retainnote/design.css`（`--retainnote-shade-…`）
+- **测试**：`tests/e2e/table-shape.spec.ts`、`packages/editor-kit/test/table-shades.test.ts`
 
 ### 从表格边上加行、加列
-- **怎么用**：表格底边、右边各有一条细的「+」条（鼠标在表格上时淡淡地出现，触屏上一直在、手指够得着）。点一下加一行 / 一列；按住往外拖加好几行 / 列，拖的时候虚线格子画出要加的、指针旁写着「5 行 × 3 列」，松手才改，一步撤销；往回拖收掉末尾的空行 / 空列，有字的不收（表头、第一行、第一列总留着）。新列和旁边那列一样对齐；加到每列不到 120px 时表格改成定宽（写进 `<!-- colwidths -->`），伸出正文横着滑，并滑到新加的列。
-- **代码**：`packages/editor-kit/blocks/table-grow.ts`（`tableGrowBars`、`growRows`、`growCols`、`shrinkableRows`、`shrinkableCols`）、`packages/editor-kit/blocks/table-edges.ts`（`tableEdgePlugins`）；照 Ramet 的 `table-grow.ts`、`table-ops.ts`、`table-nav.ts`
-- **测试**：`tests/e2e/tables-code.spec.ts`、`packages/editor-kit/test/table-grow.test.ts`
+- **怎么用**：表格底边、右边各有一条细的「+」条（鼠标在表格上时淡淡地出现，触屏上一直在、手指够得着）。点一下加一行 / 一列；按住往外拖加好几行 / 列，拖的时候虚线格子画出要加的、指针旁写着「5 行 × 3 列」，松手才改，一步撤销；往回拖收掉末尾的空行 / 空列，有字的不收（表头、第一行、第一列总留着）。右下角的小「+」两样一起：点一下加一行一列，斜着拖加减多行多列，也是一步撤销。新列和旁边那列一样对齐；加到每列不到 120px 时表格改成定宽（写进 `<!-- colwidths -->`），伸出正文横着滑，并滑到新加的列。
+- **代码**：`packages/editor-kit/blocks/table-grow.ts`（`tableGrowBars`、`growRows`、`growCols`、`growTable`、`shrinkableRows`、`shrinkableCols`）、`packages/editor-kit/blocks/table-edges.ts`（`tableEdgePlugins`）；照 Ramet 的 `table-grow.ts`、`table-ops.ts`、`table-nav.ts`
+- **测试**：`tests/e2e/tables-code.spec.ts`、`tests/e2e/table-shape.spec.ts`、`packages/editor-kit/test/table-grow.test.ts`
 
 ### 宽表格伸出正文
 - **怎么用**：比正文宽的表格（拖过列宽、列加多了），左右滑动的那一层伸到编辑区两边，表格左边还和正文对齐；滑动时格子滑进两边的空白，不在正文边上截断，滑到头表格右边和正文右边对齐。窄的表格不变。左栏、右栏开着关着、窗口变宽变窄、手机上都跟着编辑区。只有文章最外层的表格这样，列表、引用、提示块里的在自己的宽度里滑。
@@ -300,14 +305,14 @@
 - **测试**：`tests/e2e/tables-code.spec.ts`
 
 ### 拖动列宽
-- **怎么用**：鼠标移到两列之间的竖线上拖，改左边那列的宽；接近下一列的宽度时吸过去并显示 `50% · 50%`；宽度记在表格前一行看不见的注释里（`<!-- colwidths: … -->`），删掉注释就回到平分。
-- **代码**：`third_party/milkdown`（preset-gfm 的 table）、`packages/editor-kit/blocks/touches.ts`（`tableColumnSnap`）
-- **测试**：`tests/e2e/links-tables.spec.ts`、`tests/e2e/editor-touches.spec.ts`
+- **怎么用**：鼠标移到两列之间的竖线上拖，改左边那列的宽；接近下一列的宽度时吸过去并显示 `50% · 50%`；双击竖线，左边那列按最长的格子定宽（最多和正文一样宽，再长就折行），别的列不动；宽度记在表格前一行看不见的注释里（`<!-- colwidths: … -->`），删掉注释就回到平分。
+- **代码**：`third_party/milkdown`（preset-gfm 的 table）、`packages/editor-kit/blocks/touches.ts`（`tableColumnSnap`）、`packages/editor-kit/blocks/table-widths.ts`（`fitColumns`）
+- **测试**：`tests/e2e/links-tables.spec.ts`、`tests/e2e/table-shape.spec.ts`、`tests/e2e/editor-touches.spec.ts`
 
 ### 往表格里粘贴几格
-- **怎么用**：从表格、电子表格或几列文字复制一块，贴进表格的某一格，从这一格起一格格替换，表格不会被拆开或变大。
-- **代码**：`src/retainnote/editor/smart-paste.ts`（`clipboardCells`）
-- **测试**：`tests/e2e/typing.spec.ts`
+- **怎么用**：从表格、电子表格或几列文字复制一块，贴进表格的某一格，从这一格起一格格替换，表格不会被拆开或变大。从自己的表格里复制的格子连粗体、链接、公式一起贴；带图片或文件的格子、从别处来的，只贴文字。
+- **代码**：`src/retainnote/editor/smart-paste.ts`（`clipboardCells`、`ownCells`）
+- **测试**：`tests/e2e/typing.spec.ts`、`tests/e2e/table-shape.spec.ts`
 
 ## 代码块
 
