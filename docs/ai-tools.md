@@ -116,6 +116,7 @@ MCP 工具名和命令一一对应（下划线换成连字符）。参数后面�
 | `update_page` | `retainnote update-page` | `slug`、`body`?、`title`?、`description`?、`tags`?、`icon`?、`props`? | 改一个页面：body 换掉整个正文；title、description、tags、icon 改属性；`props` 改它在数据库里那一行的值（只改给出的列，`null` 去掉）（改了 title，别的文章里文字是旧标题、指向它的链接跟着改成新标题）。改之前的版本存进它的历史版本；RetainNote 里开着这篇时，作者会看到改动并逐处接受或拒绝。返回 `slug`、`address`（页面地址）、`revision`、`modified`（毫秒时间戳）和 `problems`；用同一份内容再调一次不重复写入、返回同样的 `revision`。 |
 | `edit_page` | `retainnote edit-page` | `slug`，以及 `edits` 或 `old`、`new`、`all`? | 局部改正文。`edits` 最多 100 条（CLI 用 JSON 数组），每条填 `old`、`new`，可选 `all`。每条都按同一份原文匹配。找不到、匹配多处（除非指定 `all`）或范围重叠时整批取消。一次保存并保留修改前的历史，返回原文行号、匹配次数、修改前后片段和保存后的 `revision`。 |
 | `edit_blocks` | `retainnote edit-blocks` | `slug`、`edits`、`child_pages`? | 按块改正文，最多 100 处，全做或全不做，其余部分一个字节都不变。写法见[按块改正文](#按块改正文)。 |
+| `move_blocks` | `retainnote move-blocks` | `slug`、`to`、`heading` 或 `id`+`through`?、`before`/`after`/`section`/`at`? | 把几块或一整节移到另一页，脚注、图片和附件一起带走，两页一起改好或都不改。写法见[按块改正文](#按块改正文)。 |
 | `set_cell` | `retainnote set-cell` | `slug`、`row`、`column`、`value`、`table`? 或 `section`? | 改 Markdown 表格的一格。行写第一格的文字或数字（1 是表头下第一行，0 是表头），列写表头的文字或数字；分不清时写 `#2`。竖线自动转义，换行写成 `<br>`。整页或那一节只有一个表格时不用给编号。 |
 | `create_database` | `retainnote create-database` | `title`、`parent`?、`columns`?、`show`? | 新建一个数据库：它自己是一页（`type: database`），下面的页面是各行；`columns` 是列（`{"name", "type", "options"}`）。给了 parent 就在那一页末尾放一个显示它的块（`show: false` 不放）。 |
 | `read_database` | `retainnote read-database` | `database`、`view`?、`where`?、`sort`?、`query`?、`offset`?、`limit`? | 读一个数据库：列、视图（id、名字、类型和各自的设置，没写的就是默认）、各行（slug、标题、`props`）。`view` 按那个视图的筛选和排序；`where` 是条件列表（`{"column", "op", "value"}`，op 用 contains、is、gt、before、any、checked、empty……或 `= != > <`），`sort` 换掉排序，`query` 在标题和值里找字；默认 50 行，带 `next`。给只显示了一个数据库的页面也行。 |
@@ -213,6 +214,7 @@ retainnote set-cell --slug hf-project --section 结果 --row HF --column 能量 
 - `move` 移到原来的位置，正文不变，结果里写 `unchanged: true`；移到自己里面、同一块又移又改、放在同一次也要移走的块旁边，都会拒绝。放在同一次被删或被替换的块旁边，就落在它原来的位置。
 - 页内移动子页面的块不影响那个页面，不用写 `child_pages`。
 - 页面读过以后被改了、认不准是哪一块时，什么都不改，`candidates` 里给出可能的几块和新编号，挑对的重发。
+- 移到另一页用 `move_blocks`：移一整节写 `heading`，移几块写 `id`、`through`，放的位置写法同 `insert`。脚注、链接定义、图片和附件一起带走，和那一页重名而内容不同的自动改名（结果里的 `renamedNotes`、`renamedFiles`）；子页面的块移过去，页面也挂到那一页下面（`movedPages`）。两页一起改好，中断了下次接着做。指向原页标题的链接（`#标题`）不改。
 - 去掉子页面的块要写明 `child_pages`：`keep` 只去掉块，`trash` 把那些页面移到回收站。
 
 被拒绝时返回 `code`、`hint`（下一步怎么做），有的带 `candidates`：

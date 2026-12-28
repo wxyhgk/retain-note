@@ -212,3 +212,43 @@ test('拆出去再并回来：标题里的括号、代码块里的示例、Windo
 	assert.ok(text(slug).includes(`开头。\r\n\r\n\`\`\`md\r\n[x](/blog/${child}/)\r\n\`\`\`\r\n\r\n## 结果 [一]\r\n\r\n能量。\r\n\r\n## 说明`));
 	assert.doesNotMatch(text(slug), /(?<!\r)\n/u);
 });
+
+test('move_blocks：移到另一页，脚注、文件、子页面一起走，重名的改名', async (t) => {
+	const { blog, ops, text, blocks } = setUp(t);
+	const { slug } = await ops.createPage({ title: '源', body: '占位' });
+	const { slug: to } = await ops.createPage({ title: '目标', body: '前文[^1]。\n\n## 收集\n\n已有。\n\n[^1]: 目标的注。' });
+	const { slug: child } = await ops.createPage({ title: '子页', parent: slug });
+	writeFileSync(join(blog, slug, 'img', 'a.png'), 'one');
+	writeFileSync(join(blog, to, 'img', 'a.png'), 'two');
+	await ops.updatePage({ slug, body: `留下。\n\n## 结果\n\n能量[^1]。\n\n![图](./img/a.png)\n\n[子页](/blog/${child}/)\n\n## 尾声\n\n完。\n\n[^1]: 源的注。` });
+
+	const done = await ops.moveBlocks({ slug, to, heading: '结果', section: '收集' }) as Record<string, unknown>;
+	assert.match(text(slug), /留下。\n\n## 尾声\n\n完。\s*$/u);
+	assert.match(text(to), /已有。[\s\S]*\n\n## 结果\n\n能量\[\^1-2\]。\n\n!\[图\]\(\.\/img\/a-2\.png\)/u);
+	assert.match(text(to), /\[\^1-2\]: 源的注。/u);
+	assert.equal(readFileSync(join(blog, to, 'img', 'a-2.png'), 'utf8'), 'one');
+	assert.equal(readFileSync(join(blog, to, 'img', 'a.png'), 'utf8'), 'two');
+	assert.deepEqual([done.movedPages, done.renamedFiles], [[child], { 'img/a.png': 'img/a-2.png' }]);
+	assert.equal(text(to).split('\n')[(done.line as number) - 1], '## 结果');
+	assert.equal((await ops.readPage({ slug: child }) as unknown as { properties: { parent: string } }).properties.parent, to);
+	assert.equal(((await ops.listHistory({ slug })) as unknown[]).length >= 1, true);
+
+	// Refused, both pages as they were: a page's block under that page itself; the same page; neither said.
+	const was = [text(to), text(child)];
+	const block = (await blocks(to)).flatMap((each) => [each, ...(each.blocks ?? [])]).find((each) => each.page === child)!;
+	await assert.rejects(ops.moveBlocks({ slug: to, to: child, id: block.id }));
+	assert.equal((await refusal(ops.moveBlocks({ slug: to, to, id: block.id }))).code, 'INVALID_ARGUMENTS');
+	assert.equal((await refusal(ops.moveBlocks({ slug: to, to: child }))).code, 'INVALID_ARGUMENTS');
+	assert.equal((await refusal(ops.moveBlocks({ slug: to, to: 'nowhere', heading: '结果' }))).code, 'PAGE_NOT_FOUND');
+	assert.deepEqual([text(to), text(child)], was);
+});
+
+test('merge_page：和上级重名的脚注改名，各说各的', async (t) => {
+	const { ops, text } = setUp(t);
+	const { slug } = await ops.createPage({ title: '上级', body: '甲[^1]。\n\n[^1]: 上级的注。' });
+	const { slug: child } = await ops.createPage({ title: '下级', parent: slug, body: '乙[^1]。\n\n[^1]: 下级的注。' });
+	await ops.mergePage({ slug: child });
+	assert.match(text(slug), /甲\[\^1\]。/u);
+	assert.match(text(slug), /乙\[\^1-2\]。\n\n\[\^1-2\]: 下级的注。/u);
+	assert.match(text(slug), /\[\^1\]: 上级的注。/u);
+});

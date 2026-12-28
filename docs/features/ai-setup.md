@@ -344,6 +344,11 @@ ACP 进程启动阶段计时默认关闭。临时诊断时以 `RETAINNOTE_ACP_ST
 - **代码**：`packages/document/block-edits.ts`、`block-ids.ts`、`block-tree.ts`；`src/retainnote/ops/retainnote-ops.mjs`（`editBlocks`、`setCell`、`readBlocks`）；写法见 `docs/ai-tools.md`
 - **测试**：`packages/document/test/block-edits.test.ts`、`tests/block-operations.test.ts`
 
+### AI 把几块或一节移到另一页
+- **怎么用**：让 AI 把一节、几块移到另一篇（`move_blocks`）：用到的脚注、图片和附件一起带走，重名的自动改名，子页面的块移过去时页面也挂过去。两页一起改好或都不改，中途断电下次打开接着做完。指向原页标题的链接（`#标题`）不会跟着改。
+- **代码**：`packages/document/block-moves.ts`、`src/retainnote/server/articles/article-repository.mjs`（`moveBlocks`）
+- **测试**：`tests/block-operations.test.ts`、`src/retainnote/server/articles/page-operations.test.mjs`
+
 ### AI 恢复历史版本、复制页面
 - **怎么用**：让 AI「把这页恢复成昨天的样子」或「照这页再做一份」。恢复只换正文，标题、位置、草稿状态和数据库里的值不变；恢复前的版本先存进历史，随时能退回来。复制和菜单里的「复制一份」一样：文件一起复制，新页是草稿，不带子页面；可以指定标题和放在哪页下面。
 - **代码**：`src/retainnote/ops/retainnote-ops.mjs`（`restoreHistory`、`duplicatePage`）；`src/retainnote/server/articles/article-repository.mjs`（`duplicate`）；`src/retainnote/server/articles/article-history.mjs`

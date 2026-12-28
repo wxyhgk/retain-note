@@ -253,6 +253,26 @@ export const OPERATIONS = [
 		run: (ops, args) => ops.editBlocks(args),
 	},
 	{
+		name: 'move_blocks',
+		description: '把一页里的几块或一整节移到另一页，内容原样搬走：用到的脚注、链接定义和图片、附件一起带过去，重名的自动改名；子页面的块移过去，那个页面也跟着挂到另一页下面。两页一起改好，或者都不改。移一整节写 heading；移几块写 id（连续几块再写 through），编号用 read_page 加 blocks: true 读出。放在哪里：to 那一页的 before、after（编号）或 section（标题）加 at，都不写就放在末尾。不要自己在一页删、另一页加。在同一页里移动用 edit_blocks 的 move；要变成新的子页面用 split_page。', // i18n-ignore: for the AI
+		input: {
+			type: 'object',
+			properties: {
+				slug,
+				to: text('移到哪一页（文件夹名）'), // i18n-ignore: for the AI
+				heading: text('移一整节：那个标题的文字（不含 #），有重名时写标题那一块的编号'), // i18n-ignore: for the AI
+				id: text('移一块，或连续几块的第一块：编号'), // i18n-ignore: for the AI
+				through: text('连续几块的最后一块：编号，和 id 在同一层'), // i18n-ignore: for the AI
+				before: text('放在 to 那一页的这一块前面（编号）'), // i18n-ignore: for the AI
+				after: text('放在 to 那一页的这一块后面（编号）'), // i18n-ignore: for the AI
+				section: text('放进 to 那一页的这一节（标题的文字）'), // i18n-ignore: for the AI
+				at: { type: 'string', enum: ['start', 'end'], description: 'section 或整页的开头还是末尾，默认 end' }, // i18n-ignore: for the AI
+			},
+			required: ['slug', 'to'],
+		},
+		run: (ops, args) => ops.moveBlocks(args),
+	},
+	{
 		name: 'set_cell',
 		description: '改正文里一个 Markdown 表格的一格，别的格子和对齐都不动。表格用 table（编号）指明，或者用 section（那一节里只有一个表格），整页只有一个表格时都不用给。数据库里的值用 set_row_props 改。', // i18n-ignore: for the AI
 		input: {

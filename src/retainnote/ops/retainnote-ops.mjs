@@ -702,6 +702,31 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 		},
 
 		/**
+		 * Blocks of the page `slug` moved to the page `to` (ArticleRepository.moveBlocks): the block `id`, those from it to
+		 * `through`, or the section `heading` begins; put where `before`, `after`, `section`, `at` say (its end without).
+		 * @param {{ slug: string, to: string, id?: string, through?: string, heading?: string, before?: string, after?: string, section?: string, at?: 'start' | 'end' }} args
+		 */
+		async moveBlocks({ slug, to, id, through, heading, ...place }) {
+			if (slug === to) throw refusedAs('INVALID_ARGUMENTS', t('两页是同一页'), t('在一页里移动用 edit_blocks 的 move'));
+			if ((id === undefined) === (heading === undefined) || (heading !== undefined && through !== undefined)) {
+				throw refusedAs('INVALID_ARGUMENTS', t('要移哪些没写清楚'), t('写 id（连续几块再加 through），或者只写 heading 移一整节'));
+			}
+			const all = new Set((await pages()).map((page) => page.slug));
+			for (const page of [slug, to]) if (!all.has(page)) throw noPage(page);
+			const where = Object.fromEntries(Object.entries(place).filter(([, value]) => value !== undefined));
+			const { target, source, children, copied, renamed, above } = await articles.moveBlocks(slug, to, heading !== undefined ? { section: heading } : { id, through }, Object.keys(where).length ? where : { at: 'end' });
+			return {
+				slug, to, ids: target.ids,
+				...(target.line ? { line: target.line + above } : {}),
+				...(target.merged.length || source.merged.length ? { merged: { [slug]: source.merged, [to]: target.merged }, note: '相邻的列表并成了一个（merged 是它现在的编号）' } : {}), // i18n-ignore: for the AI
+				...(target.activated.length ? { activated: target.activated } : {}),
+				...(renamed.length ? { renamedNotes: renamed } : {}),
+				...(Object.keys(copied).length ? { renamedFiles: copied } : {}),
+				...(children.length ? { movedPages: children } : {}),
+			};
+		},
+
+		/**
 		 * One cell of one table of a page's text: the table by its block (`table`), or the only one in a section or the page.
 		 * @param {{ slug: string, table?: string, section?: string, row: number | string, column: number | string, value: string }} args
 		 */

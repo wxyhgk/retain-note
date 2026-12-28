@@ -56,6 +56,8 @@ const PAGES = {
 /** Every operation that writes several pages, on PAGES. */
 const OPERATIONS = {
 	'split_page': (ops) => ops.splitPage({ slug: 'project', heading: '结果' }),
+	'move_blocks': (ops) => ops.moveBlocks({ slug: 'project', to: 'home', heading: '结果' }),
+	'move_blocks, a page under it among them': async (ops) => ops.moveBlocks({ slug: 'project', to: 'home', id: (await ops.readPage({ slug: 'project', blocks: true })).blocks[1].id }),
 	'merge_page': (ops) => ops.mergePage({ slug: 'method' }),
 	'rename_page': (ops) => ops.renamePage({ slug: 'method', to: 'methods' }),
 	'move_page': (ops) => ops.movePage({ slug: 'method', parent: 'home' }),

@@ -15,6 +15,7 @@ import { DEFAULT_ARTICLE_VIEWS, readMoleculeViews, writeMoleculeView } from '../
 import { articleBundlePaths, assertArticleSlug, resolveInside, RetainNotePathError } from '../../../articles/bundle-paths.mjs';
 import { ARTICLE_FOLDERS, SLUG_PATTERN } from '@blog/markdown/articles/rules.mjs';
 import { findArticleLinks, relinkArticle, retitleArticleLinks } from '@blog/markdown/articles/article-links.mjs';
+import { moveBlocksToPage, withDefinitionsFor } from '@blog/document/block-moves.ts';
 import { hasPageLink, pageLinkLine, withBlockAtEnd, withoutPageLink, withPageInstead } from '@blog/document/page-links.ts';
 import { parseRetainNoteDocument } from '@blog/document/parse.ts';
 import { replaceRetainNoteDocumentBody } from '@blog/document/serialize.ts';
@@ -648,8 +649,61 @@ export class ArticleRepository {
 		return { slug, parent };
 	}
 
-	/** What `setParent` changes, in `pages`; the move, for taking it back (null: under the same page still). */
-	#planMove(pages, slug, parent, { before = '', after = '', back = false, drawn = false } = {}) {
+	/**
+	 * Blocks of the page `slug` moved to the page `to` (@blog/document/block-moves.ts: `what`, `place`), with the
+	 * footnotes and links they use and copies of the files they name; a page under `slug` whose block is among them
+	 * goes under `to`. Both pages are changed, or neither.
+	 * @param {string} slug
+	 * @param {string} to
+	 * @param {import('@blog/document/block-moves.ts').BlocksToMove} what
+	 * @param {import('@blog/document/block-edits.ts').BlockPlace} place
+	 */
+	async moveBlocks(slug, to, what, place) {
+		const [from, into] = [slug, to].map((page) => articleBundlePaths(this.blogRoot, page));
+		if (slug === to) throw new ArticleValidationError(t('两页是同一页'));
+		const bodyOf = (source) => parseRetainNoteDocument(source).body.raw;
+		const planned = (pages, files = {}) => {
+			const made = moveBlocksToPage(bodyOf(pages.source(slug)), bodyOf(pages.source(to)), what, place, { files });
+			return { ...made, children: made.pages.filter((page) => page !== slug && pages.has(page) && (pages.summary(page).parent ?? '') === slug) };
+		};
+		const done = await this.#changeAmong((pages) => [slug, to, ...planned(pages).children], async (pages) => {
+			await Promise.all([from, into].map(assertReadableBundle));
+			const [source, target] = [slug, to].map((page) => bodyOf(pages.source(page)));
+			const first = planned(pages);
+			// Refused before a file is copied: a page cannot go under itself.
+			for (const child of first.children) if (child === to || pages.below(child).includes(to)) throw new ArticleValidationError(t('不能放到它自己或它下面的页面下面'));
+			// The files first, so what is moved finds them there; under another name where that page has another of the name.
+			const cites = (text) => text.match(CITATIONS)?.length ?? 0;
+			const files = {};
+			for (const file of [...first.files, ...(cites(first.target.body) > cites(target) ? ['assets/refs.bib'] : [])]) {
+				const name = await bringFile(from.directory, into.directory, file);
+				if (name && name !== file) files[file] = name;
+			}
+			const made = planned(pages, files);
+			const withBody = (text, body) => replaceRetainNoteDocumentBody(parseRetainNoteDocument(text), body);
+			pages.change(to, (text) => withBody(text, moveBlocksToPage(source, bodyOf(text), what, place, { files }).target.body), { keep: true });
+			pages.change(slug, (text) => {
+				// What leaves is what the other page was given, or it stays.
+				const again = moveBlocksToPage(bodyOf(text), target, what, place, { files });
+				if (again.target.body !== made.target.body) throw new ChangedMeanwhileError();
+				return withBody(text, again.source.body);
+			}, { keep: true, needs: [to] });
+			for (const child of made.children) this.#planMove(pages, child, to, { needs: [to], placed: true });
+			const above = pages.source(to).slice(0, parseRetainNoteDocument(pages.source(to)).body.start).split(/\r\n|\r|\n/u).length - 1;
+			return { ...made, copied: files, above };
+		});
+		for (const child of done.children) {
+			this.#moves.delete(child);
+			this.#parents?.set(child, to);
+		}
+		return done;
+	}
+
+	/**
+	 * What `setParent` changes, in `pages`; the move, for taking it back (null: under the same page still). `placed`:
+	 * its page block has moved already; `needs`: the pages to be written first.
+	 */
+	#planMove(pages, slug, parent, { before = '', after = '', back = false, drawn = false, placed = false, needs = [] } = {}) {
 		if (!pages.has(slug)) throw new ArticleNotFoundError();
 		if (parent) {
 			if (!pages.has(parent)) throw new ArticleNotFoundError(t('上级页面不存在'));
@@ -666,7 +720,7 @@ export class ArticleRepository {
 		const undone = last && last.from === parent && last.to === from ? last : null;
 		// Under another page now: no longer a row of a database of the one it left.
 		const left = from !== parent && moved.database ? { database: null } : {};
-		const place = (order) => pages.change(slug, (source) => withFields(source, { parent, order, ...left }));
+		const place = (order) => pages.change(slug, (source) => withFields(source, { parent, order, ...left }), { needs });
 		/** The pages around it numbered again. */
 		const renumbered = [];
 		if (undone) pages.change(slug, (source) => withFields(source, { parent, order: typeof undone.order === 'number' ? undone.order : null }));
@@ -690,6 +744,7 @@ export class ArticleRepository {
 				place(orders.length ? Math.max(...orders) + 10 : !siblings.length && parent && pages.summary(parent).type === 'database' ? 10 : null);
 			}
 		}
+		if (placed) return null;
 		// As Notion has it: a page moved under another is a page block at the end of it, and no longer one in the page
 		// it left (only a line that is just a link to it; a link in a sentence stays). There first, then no longer here.
 		const move = from === parent ? null : { from, to: parent, order: moved.order, left: null, given: false, back: Boolean(undone) };
@@ -866,7 +921,8 @@ export class ArticleRepository {
 				const document = parseRetainNoteDocument(text);
 				// There already (a merge stopped halfway, asked again): not twice.
 				if (document.body.raw.replace(/\r\n/gu, '\n').includes(section.replace(/\r\n/gu, '\n'))) return text;
-				return replaceRetainNoteDocumentBody(document, withPageInstead(document.body.raw, slug, section));
+				// Its footnotes and link definitions beside that page's: one of the same name that says something else gets another.
+				return replaceRetainNoteDocumentBody(document, withPageInstead(document.body.raw, slug, withDefinitionsFor(document.body.raw, section).markdown));
 			}, { keep: before ? (page, text) => before(page, text) : true });
 			for (const page of following) {
 				if (page === slug) continue;
@@ -1234,6 +1290,7 @@ async function assertFree(directory, said = t('已经有一个叫 {name} 的页�
 
 /** A citation in Markdown: `[@key]`, `[see @key, p. 3]`. */
 const CITATION = /\[[^\]\n]*@[\w:.-]/u;
+const CITATIONS = new RegExp(CITATION, 'gu');
 
 function isInside(root, path) {
 	return path === root || path.startsWith(root + sep);
@@ -1295,33 +1352,39 @@ async function mergeFiles(from, into) {
 	const renamed = new Map();
 	for (const folder of ['img', 'assets']) {
 		for (const file of await filesUnder(join(from, folder), `${folder}/`)) {
-			const source = resolveInside(from, file);
-			const target = resolveInside(into, file);
-			const there = await lstat(target).catch(() => null);
-			if (!there) {
-				await mkdir(dirname(target), { recursive: true });
-				await copyWhole(source, target);
-				continue;
-			}
-			if (there.isFile() && (await sameFile(source, target))) continue;
-			if (file === 'assets/refs.bib' && there.isFile()) {
-				await atomicWriteText(target, mergedLibrary(await readFile(target, 'utf8'), await readFile(source, 'utf8')), { durable: true });
-				continue;
-			}
-			const extension = extname(file);
-			const stem = file.slice(0, file.length - extension.length);
-			for (let number = 2; ; number += 1) {
-				const name = `${stem}-${number}${extension}`;
-				const other = resolveInside(into, name);
-				const taken = await lstat(other).catch(() => null);
-				if (taken && !(taken.isFile() && (await sameFile(source, other)))) continue;
-				if (!taken) await copyWhole(source, other);
-				renamed.set(file, name);
-				break;
-			}
+			const name = await bringFile(from, into, file);
+			if (name && name !== file) renamed.set(file, name);
 		}
 	}
 	return renamed;
+}
+
+/** One file of an article copied to another's folder: its name there; null when it has none such, or it leads out of the article. */
+async function bringFile(from, into, file) {
+	const source = await realpath(resolveInside(from, file)).catch(() => null);
+	if (!source || !isInside(await realpath(from), source) || !(await lstat(source)).isFile()) return null;
+	const target = resolveInside(into, file);
+	const there = await lstat(target).catch(() => null);
+	if (!there) {
+		await mkdir(dirname(target), { recursive: true });
+		await copyWhole(source, target);
+		return file;
+	}
+	if (there.isFile() && (await sameFile(source, target))) return file;
+	if (file === 'assets/refs.bib' && there.isFile()) {
+		await atomicWriteText(target, mergedLibrary(await readFile(target, 'utf8'), await readFile(source, 'utf8')), { durable: true });
+		return file;
+	}
+	const extension = extname(file);
+	const stem = file.slice(0, file.length - extension.length);
+	for (let number = 2; ; number += 1) {
+		const name = `${stem}-${number}${extension}`;
+		const other = resolveInside(into, name);
+		const taken = await lstat(other).catch(() => null);
+		if (taken && !(taken.isFile() && (await sameFile(source, other)))) continue;
+		if (!taken) await copyWhole(source, other);
+		return name;
+	}
 }
 
 /** `kept`'s library with the entries of `added` whose keys it lacks (one it has keeps its own). */
