@@ -229,3 +229,4 @@ date,area,summary,why,change,commits,verify,status,next
 2026-12-28,AI,写错的参数会拒绝；一次改表格几格；Excel 说明有几张图,作者转来 AI 的第二份试用反馈：写错键名时内容放到页末还说成功,edit_blocks、edit_database 和所有工具拒绝不认识的键；set_cell 加 cells 和 #2；create_database 加 slug；set_row_props 加 database；search_files 跳过 base64；read_page_file 说有几张浮动图片,,新测试照反馈的写法重现过；相关测试和类型检查,完成,AI 不能清空回收站，是有意的；试用发现的问题自动记成 issue
 2026-12-28,AI,工具参数写法不对时不再悄悄做错；自己试用了一轮,作者不想再自己让 AI 试用、复制反馈；先由我在临时笔记本里试,新的 operation-arguments.mjs 统一核对参数；read_database 的排序和条件写错就拒绝；edit_page 只差引号时给出原文；read_page 的标题可带 ##，重名时说明,,试用里的错误写成新测试；相关测试和类型检查,完成,每天自动试用的云端任务等作者批准
 2026-12-28,ai,回答不停顿时对话也按时存盘,只有防抖没有上限，连续输出时崩溃会丢掉整段回答,从第一个没存的变化起最多等 2 秒；大对话随存盘耗时放宽，封顶 15 秒,,新测试在旧代码上失败、改后通过；packages/agents 224 条通过；类型检查,done,只写变了的部分
+2026-12-28,docs,四个提速和减体积的技能,把 acpira 的优化做法对照我们的现状整理出来，以后改这些地方不用从头查,.agents/skills 下加 retainnote-perf-method、streaming-ui、backend-speed、package-size；development.md 指向它们,,核对了主要的代码出处和文中每个路径；没有按它们实际做过一次改动,done,按技能先做：流式只解析末尾、安装包去掉多余依赖
