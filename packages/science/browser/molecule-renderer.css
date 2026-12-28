@@ -34,6 +34,22 @@ html[data-theme='dark'] .chem-2d .chem-stage svg { filter: invert(1) hue-rotate(
 	font-size: 0.7em;
 }
 
+.chem-frames {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.45em 1em;
+	padding: 0.45em 0.7em;
+	border-top: 1px solid var(--retainnote-line, rgb(var(--gray-light)));
+	color: rgb(var(--gray));
+	font-size: 0.7em;
+}
+
+.chem-frames input { flex: 1; min-width: 6em; margin: 0; accent-color: rgb(var(--gray-dark)); }
+.chem-frames-at { text-align: right; font-variant-numeric: tabular-nums; }
+.chem-frames-says { flex: 0 0 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.chem-frames button,
 .chem-view-controls button {
 	padding: 0.28em 0.65em;
 	border: 1px solid var(--retainnote-line-strong, rgb(var(--gray-light)));
@@ -43,6 +59,7 @@ html[data-theme='dark'] .chem-2d .chem-stage svg { filter: invert(1) hue-rotate(
 	cursor: pointer;
 }
 
+.chem-frames button:hover,
 .chem-view-controls button:hover {
 	color: rgb(var(--black));
 	border-color: rgb(var(--gray));

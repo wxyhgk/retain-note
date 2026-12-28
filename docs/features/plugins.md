@@ -83,6 +83,11 @@
 - **代码**：`plugins/chemistry/retainnote.ts`（`files`）、`packages/science/browser/molecule-renderer.ts`（`hydrateMoleculePreview`）、`packages/science/parsers/resource-text.ts`、`packages/science/parsers/resource-reference.ts`、`packages/science/browser/resource-context.ts`（`fetchScienceResource`）
 - **测试**：`tests/e2e/molecule-files.spec.ts`、`tests/e2e/editor-files.spec.ts`、`tests/e2e/chemistry.spec.ts`
 
+### 播放多帧轨迹
+- **怎么用**：xyz 里有多帧（优化、动力学、IRC 的轨迹，各帧原子一样），图下面多一行「播放」、拖动条和「第 3 / 120 帧」；文件里每帧第二行写了能量之类的，也跟着显示。拖动条能用方向键、Home、End。放到最后一帧停下，再点从头放；每帧 0.18 秒，帧数多时放快，全程最多约 20 秒，画不过来就跳帧。键按当前这一帧的距离算，断开、生成都看得见。不会自己播放；放到哪一帧不写进文章，重新打开从第一帧开始。博客上一样。
+- **代码**：`packages/science/browser/frame-player.ts`（`createFramePlayer`：计时，计算结果的「路径」也用它；`mountFrameControls`：图下面那一行）
+- **测试**：`tests/e2e/molecule-frames.spec.ts`、`tests/e2e/molecule-files.spec.ts`（博客）、`tests/e2e/qc-path.spec.ts`
+
 ### 三维视角存进文章
 - **怎么用**：三维分子转到满意的角度，点「保存视角到页面」，下次打开（和博客上）还是这个角度；「重置视角」回到自动视角。视角存在文章的 `article.views.json`。
 - **代码**：`packages/science/browser/molecule-renderer.ts`（`setMoleculeViewContext`）、`packages/science/view-state.mjs`、`packages/science/view-key.mjs`
