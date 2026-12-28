@@ -6,11 +6,11 @@ import { TITLE, type Row } from '@blog/database/config.ts';
 import { CellField } from './database-parts';
 import type { Database } from './DatabaseView';
 
-/** A row's icon and title in a calendar or a list; just made, its title typed in place (then the keys on its card). */
-export function RowTitle({ row, database }: { row: Row; database: Database }) {
+/** A row's icon and title in a calendar, a timeline or a list; just made, its title typed in place (then the keys on its card; `still`: typed elsewhere). */
+export function RowTitle({ row, database, still = false }: { row: Row; database: Database; still?: boolean }) {
 	const at = useRef<HTMLDivElement>(null);
 	const editing = database.editing;
-	if (editing?.slug === row.slug && editing.column === TITLE && !editing.inPeek) {
+	if (!still && editing?.slug === row.slug && editing.column === TITLE && !editing.inPeek) {
 		return (
 			// (What is pressed in the field is not the card's: it would open.)
 			<div ref={at} className="db-cell-edit" onClick={(event) => event.stopPropagation()}>

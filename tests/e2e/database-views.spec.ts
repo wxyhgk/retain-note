@@ -209,3 +209,18 @@ test('rows of another database dropped on a day, and among the list', async ({ p
 	await expect.poll(others).toEqual(['db-view-b']);
 	await expect.poll(() => on(p, 10)).toEqual(['db-view-a']);
 });
+
+test('another view’s tab clicked with this one’s menu open: that view shown, no menu over it', async ({ page: p }) => {
+	database(DB, '计算', { columns: [{ name: '截止', type: 'date' }], views: [{ id: 'aaaaaa', name: '一', type: 'table' }, { id: 'bbbbbb', name: '二', type: 'list' }] });
+	await open(p);
+	const tab = (name: string) => block(p).locator(`[data-database-view-tab="${name}"]`);
+	const menu = p.locator('[data-database-view-name]');
+	await tab('二').click();
+	await expect(tab('二')).toHaveAttribute('aria-selected', 'true');
+	await expect(menu).toHaveCount(0);
+	await tab('二').click();
+	await expect(menu).toHaveValue('二');
+	await tab('一').click();
+	await expect(tab('一')).toHaveAttribute('aria-selected', 'true');
+	await expect(menu).toHaveCount(0);
+});
