@@ -365,6 +365,20 @@ export const OPERATIONS = [
 		run: (ops, args) => ops.renamePage(args),
 	},
 	{
+		name: 'duplicate_page',
+		description: '复制一页，和界面里的「复制一份」一样：正文、属性、图片和其他文件都复制到一个新文件夹（原文件夹名加 -copy），原页不变。新页是草稿，日期是今天，标题默认是原标题加「（副本）」，放在同一个上级下面。只复制这一页，不带它下面的页面；所以复制数据库只有列和视图，没有各行。返回新页的 slug、address、revision。', // i18n-ignore: for the AI
+		input: {
+			type: 'object',
+			properties: {
+				slug,
+				title: { ...text('新页的标题；不给就是原标题加「（副本）」'), minLength: 1 }, // i18n-ignore: for the AI
+				parent: text('放到哪个页面下面（文件夹名），会像 move_page 那样在那一页末尾放链接；空字符串是最上层；不给就和原页同一个上级，不放链接'), // i18n-ignore: for the AI
+			},
+			required: ['slug'],
+		},
+		run: (ops, args) => ops.duplicatePage(args),
+	},
+	{
 		name: 'split_page',
 		description: '转成子页面：把某个标题开始的一节（到下一个同级或更高级的标题为止）变成这一页下面的新页面，标题作新页面的标题，用到的图片数据一起复制，原处留一条指向它的链接。', // i18n-ignore: for the AI
 		input: { type: 'object', properties: { slug, heading: text('那个标题的文字（不含 #）') }, required: ['slug', 'heading'] }, // i18n-ignore: for the AI
@@ -459,6 +473,12 @@ export const OPERATIONS = [
 		description: '读一个历史版本的完整 Markdown。', // i18n-ignore: for the AI
 		input: { type: 'object', properties: { slug, name: text('list_history 给出的 name') }, required: ['slug', 'name'] }, // i18n-ignore: for the AI
 		run: (ops, args) => ops.readHistory(args),
+	},
+	{
+		name: 'restore_history',
+		description: '把一页的正文恢复成 list_history 里的某一版。只换正文：标题、标签、上级、顺序、草稿状态、数据库里的值都保持现在的。恢复前先把现在的版本存进历史，返回的 kept 就是它，再用它恢复一次就能退回来。正文本来就一样时不写入（restored 为 false）。恢复时页面正被别处改动会拒绝，什么都不写，重新读过再试。先用 read_history 看清楚是不是要的那一版。', // i18n-ignore: for the AI
+		input: { type: 'object', properties: { slug, name: text('list_history 给出的 name') }, required: ['slug', 'name'] }, // i18n-ignore: for the AI
+		run: (ops, args) => ops.restoreHistory(args),
 	},
 	{
 		name: 'list_pending_review',
