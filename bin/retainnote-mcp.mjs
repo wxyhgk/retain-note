@@ -11,7 +11,7 @@ import { cacheFolder, ownEnv } from '../src/retainnote/server/own-names.mjs';
 import { retainnoteBlogRoot } from '../src/retainnote/server/articles/page-version.mjs';
 
 import { errorDetail } from '../src/retainnote/ops/error-detail.mjs';
-import { OPERATIONS } from '../src/retainnote/ops/operations.mjs';
+import { hintsOf, OPERATIONS } from '../src/retainnote/ops/operations.mjs';
 import { IdempotencyLedger, idempotencyUuid } from '../src/retainnote/ops/idempotency-ledger.mjs';
 import { McpAudit, sanitizeMcpAuditEvent } from '../src/retainnote/ops/mcp-audit.mjs';
 
@@ -108,12 +108,22 @@ const notesTools = [
 	},
 ];
 const panelNoteOperations = new Set([
-	'list_pages', 'page_tree', 'search_pages', 'search_passages', 'backlinks', 'read_page', 'read_database', 'preview_page', 'block_guide', 'list_templates', 'list_pending_review',
+	'list_pages', 'page_tree', 'search_pages', 'search_passages', 'backlinks', 'read_page', 'read_database', 'preview_page', 'block_guide', 'list_templates', 'list_pending_review', 'page_changes',
 	'list_files', 'search_files', 'read_page_file',
 ]);
 const tools = panelReadOnly ? [...controls.filter(({ name }) => name !== 'control_write'), ...OPERATIONS.filter(({ name }) => panelNoteOperations.has(name))]
 	: controlsOnly ? controls
 		: notesOnly ? notesTools : [...OPERATIONS, ...controls, ...notesTools];
+/** What each tool may do, for a client to know which it need not ask before; none said for those of the running RetainNote. */
+const READS_ONLY = { readOnlyHint: true, openWorldHint: false };
+const ANNOTATIONS = new Map([
+	...OPERATIONS.map(({ name }) => [name, hintsOf(name)]),
+	...controls.map(({ name }) => [name, READS_ONLY]),
+	['notes.search', READS_ONLY],
+	['notes.get', READS_ONLY],
+	['notes.create', { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }],
+	['notes.update', { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false }],
+]);
 const hasResources = !controlsOnly && !panelReadOnly;
 // The AI panel's AIs: besides reading, their delegation tools (delegate_to_agent, get_delegation_status,
 // cancel_delegation: the same as pi's, src/retainnote/server/ai/delegation-tools.mjs) and their own timers (set_timer,
@@ -250,7 +260,8 @@ const INSTRUCTIONS = [
 	...(existsSync(join(retainnoteBlogRoot(root), 'AGENTS.md')) ? ['作者自己的写作约定见 blog/AGENTS.md。'] : []),
 	'改页面优先用这些工具：它们会顺带改好链接、存历史版本、复制图片。',
 	'作者现在在 RetainNote 里开着哪篇、选中了哪几行：control_read 读 /pages/open（作者说「当前」「这篇」时先读它，不要截屏去看）。',
-	'页面的附件（表格、PDF、分子文件……）用 list_files、search_files、read_page_file 找和读，不要在硬盘上搜。',
+	'页面的附件（表格、PDF、分子文件……）用 list_files、search_files、read_page_file 找和读，不要在硬盘上搜；放一个新附件用 add_file。',
+	'想知道一页最近改了什么，用 page_changes。',
 	'Agent API 另有 notes.create、notes.search、notes.get、notes.update；note:// URI 指向笔记。notes.create/update 必须带 idempotencyKey，重试同一请求时复用原 key。',
 ].join('\n');
 
@@ -279,6 +290,7 @@ async function handle(message) {
 				description: operation.description,
 				inputSchema: operation.input,
 				...(operation.output ? { outputSchema: operation.output } : {}),
+				...(ANNOTATIONS.has(operation.name) ? { annotations: ANNOTATIONS.get(operation.name) } : {}),
 			})) });
 		case 'resources/list': {
 			if (!hasResources) return fail(id, -32601, '当前 MCP 连接没有开放笔记资源');

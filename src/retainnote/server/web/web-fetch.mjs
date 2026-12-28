@@ -180,11 +180,26 @@ const kept = new Map();
  * @param {{ allowLocal?: boolean, timeout?: number, maxBytes?: number, fresh?: boolean, resolve?: typeof lookup, accept?: string }} [options]
  * @returns {Promise<{ url: string, finalUrl: string, status: number, contentType: string, text: string, bytes: number }>}
  */
-export async function fetchPage(raw, { allowLocal = localAllowed(), timeout = TIMEOUT, maxBytes = MAX_BYTES, fresh = false, resolve = lookup, accept = 'text/html,application/xhtml+xml,application/xml;q=0.9,text/*;q=0.8,*/*;q=0.5' } = {}) {
-	const asked = normalizeFetchUrl(raw, { allowLocal });
-	const key = asked.href;
+export async function fetchPage(raw, { fresh = false, ...options } = {}) {
+	const { href: key } = normalizeFetchUrl(raw, { allowLocal: options.allowLocal ?? localAllowed() });
 	const known = kept.get(key);
 	if (!fresh && known && Date.now() - known.at < KEPT_FOR) return known.page;
+	const { body, ...got } = await fetchBytes(raw, options);
+	const page = { ...got, text: decoded(body, charsetOf(got.contentType, body)) };
+	kept.delete(key);
+	kept.set(key, { at: Date.now(), page });
+	while (kept.size > KEPT_MAX) kept.delete(kept.keys().next().value);
+	return page;
+}
+
+/**
+ * What is at `raw`, as its bytes, looked after as `fetchPage` does; nothing of it kept.
+ * @param {string} raw
+ * @param {{ allowLocal?: boolean, timeout?: number, maxBytes?: number, resolve?: typeof lookup, accept?: string }} [options]
+ * @returns {Promise<{ url: string, finalUrl: string, status: number, contentType: string, body: Buffer, bytes: number }>}
+ */
+export async function fetchBytes(raw, { allowLocal = localAllowed(), timeout = TIMEOUT, maxBytes = MAX_BYTES, resolve = lookup, accept = 'text/html,application/xhtml+xml,application/xml;q=0.9,text/*;q=0.8,*/*;q=0.5' } = {}) {
+	const asked = normalizeFetchUrl(raw, { allowLocal });
 	const signal = AbortSignal.timeout(timeout);
 	let url = asked;
 	let response;
@@ -225,11 +240,7 @@ export async function fetchPage(raw, { allowLocal = localAllowed(), timeout = TI
 	}
 	const body = Buffer.concat(chunks);
 	const contentType = response.headers.get('content-type') ?? '';
-	const page = { url: asked.href, finalUrl: url.href, status: response.status, contentType, text: decoded(body, charsetOf(contentType, body)), bytes };
-	kept.delete(key);
-	kept.set(key, { at: Date.now(), page });
-	while (kept.size > KEPT_MAX) kept.delete(kept.keys().next().value);
-	return page;
+	return { url: asked.href, finalUrl: url.href, status: response.status, contentType, body, bytes };
 }
 
 /** Whether a Content-Type is of text (text/*, JSON, XML, JavaScript, CSV); none said counts as text. */

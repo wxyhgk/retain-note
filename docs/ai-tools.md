@@ -27,6 +27,8 @@ AI 面板启动或恢复支持 MCP 的 ACP 会话时，会登记只读的 `retai
 
 AI 面板里的 Agent 还可用 `configure_chat_model` 配置 RetainNote 管理的 Pi、OpenCode、Claude Code 和 Codex。ACP Agent 用 `agents.list` 查看不含密钥的原生配置摘要，用 `agents.set_model` 配置已声明的适配器（目前支持 Qwen Code）。写配置前会先请求本机批准，再用短请求验证；Qwen 配置会备份并原子更新。
 
+每个页面工具都带 MCP 的 `annotations`：只读（`readOnlyHint`）、会去掉或盖掉东西（`destructiveHint`）、重复做一样（`idempotentHint`）、会连外网（`openWorldHint`）。客户端可以据此少问或多问。写在 `src/retainnote/ops/operations.mjs` 的 `hintsOf`，新操作没登记就按会改东西算。
+
 ### Agent 笔记 API
 
 MCP 初始化返回 RetainNote 的语义版本和 capabilities。默认服务保留既有工具，并额外提供 `notes.create`、`notes.search`、`notes.get`、`notes.update` 四个输入/输出均带 JSON Schema 的工具，以及 `note://{id}` resources。搜索使用 query 绑定的 cursor。资源列表也支持 MCP cursor 分页。
@@ -107,13 +109,13 @@ MCP 工具名和命令一一对应（下划线换成连字符）。参数后面�
 | `list_pages` | `retainnote list-pages` | `parent`?、`kind`?、`draft`?、`limit`?、`fields`? | 按标题列出页面。用 `limit` 限制条数，用 `fields` 指定字段（CLI 用逗号分隔，MCP 用数组）。 |
 | `page_tree` | `retainnote page-tree` | `sort`?、`references`?、`depth`?、`compact`? | 页面树。默认按侧栏排序，`modified` 和 `references` 可按修改时间或反链页面数排列同级页面。每页带 `modified`（毫秒时间戳）、`childCount` 和有上级时的 `parent`、`parentTitle`。有同名页或数据库无标题时给 `displayTitle`，原来的 `title` 和 `slug` 保留。按反链数排序或指定 `references: true` 时，`referenceCount` 表示链接到此页的不同页面数。`depth: 1` 只看顶层，`compact: true` 省略地址和空的 `children`。 |
 | `read_page` | `retainnote read-page` | `slug`、`outline`?、`heading`?、`blocks`?、`offset`?、`limit`? | 读一个页面：完整的 Markdown（含开头的属性）、属性、属性里的问题；有附件时带 `files`（个数和前 10 个路径）。`outline` 只要目录，`heading` 只读一节。`blocks: true` 按块读：每块带编号、类型和 Markdown，列表、引用等再列出里面的块；这时 `offset` 从第几块算起。 |
-| `search_pages` | `retainnote search-pages` | `query`、`limit`? | 找标题或正文里有这些字的页面（空格隔开的几个词都要有），标题里有的在前，每篇带上出现的几行。查的是 RetainNote 存下的各页文字（笔记文件夹的 `.retainnote-cache/text-index.json`），只重读改过的页面。 |
+| `search_pages` | `retainnote search-pages` | `query`、`limit`?、`under`?、`tag`?、`draft`?、`title_only`?、`modified_after`?、`modified_before`? | 后六个是筛选：某一页和它下面的、某个标签、草稿或已发布、只看标题、改动时间。 找标题或正文里有这些字的页面（空格隔开的几个词都要有），标题里有的在前，每篇带上出现的几行。查的是 RetainNote 存下的各页文字（笔记文件夹的 `.retainnote-cache/text-index.json`），只重读改过的页面。 |
 | `search_passages` | `retainnote search-passages` | `query`、`limit`?、`scope`? | 按词找段落。按 BM25 给段落打分，少见的词、几个词在一起的排在前面。连续 3 到 6 个汉字的短语要求覆盖大部分相邻字对，过滤零碎匹配。每段带页面、标题、行号和开头几行，`scope` 可限定在一页及其子树。 |
 | `semantic_search` | `retainnote semantic-search` | `query`、`limit`?、`kinds`? | 按意思找：默认只查笔记页面和资料库文件。只有明确传 `kinds: ["chat"]` 才查 AI 对话，也可传 `page`、`drive`、`chat` 的组合。每段带来源和正文。要在 RetainNote 的「设置 › AI › 按意思搜」里设好向量模型；索引由开着的 RetainNote 在后台建，这个命令只搜。 |
 | `backlinks` | `retainnote backlinks` | `slug`、`summary`? | 列出链接到这一页的页面和每处链接的行号及上下文。带 `--summary true`（MCP 传 `summary: true`）时，返回去重后的引用页面数 `referringPages`、已发布数 `publishedPages`、草稿数 `draftPages`、链接次数 `mentionCount` 及原列表 `backlinks`。 |
 | `list_templates` | `retainnote list-templates` | — | 列出个人和内置模板，返回模板 ID、名称、简介和默认标题。 |
 | `create_page` | `retainnote create-page` | `title` 或 `template`，以及 `parent`?、`body`?、`tags`?、`slug`?、`order`?、`icon`?、`heroImage`?、`props`? | 新建一个草稿页面。可先用 `list_templates` 查模板 ID，再传 `template`；模板提供标题、正文和标签，显式传入的 title/body/tags 覆盖它们。可一次设置同级顺序、图标和封面路径；正文或封面引用父页的 `img/`、`assets/` 文件会复制过来。给了 parent 就放在那个页面下面并按需添加页面链接；数据库父页的新页面成为一行，`props` 是这一行的值。文件夹名自动起，也可以用 slug 指定。 |
-| `update_page` | `retainnote update-page` | `slug`、`body`?、`title`?、`description`?、`tags`?、`icon`?、`props`? | 改一个页面：body 换掉整个正文；title、description、tags、icon 改属性；`props` 改它在数据库里那一行的值（只改给出的列，`null` 去掉）（改了 title，别的文章里文字是旧标题、指向它的链接跟着改成新标题）。改之前的版本存进它的历史版本；RetainNote 里开着这篇时，作者会看到改动并逐处接受或拒绝。返回 `slug`、`address`（页面地址）、`revision`、`modified`（毫秒时间戳）和 `problems`；用同一份内容再调一次不重复写入、返回同样的 `revision`。 |
+| `update_page` | `retainnote update-page` | `slug`、`body`?、`title`?、`description`?、`tags`?、`icon`?、`heroImage`?、`props`? | 改一个页面：`heroImage` 换封面（这一页里已有的图）；body 换掉整个正文；title、description、tags、icon 改属性；`props` 改它在数据库里那一行的值（只改给出的列，`null` 去掉）（改了 title，别的文章里文字是旧标题、指向它的链接跟着改成新标题）。改之前的版本存进它的历史版本；RetainNote 里开着这篇时，作者会看到改动并逐处接受或拒绝。返回 `slug`、`address`（页面地址）、`revision`、`modified`（毫秒时间戳）和 `problems`；用同一份内容再调一次不重复写入、返回同样的 `revision`。 |
 | `edit_page` | `retainnote edit-page` | `slug`，以及 `edits` 或 `old`、`new`、`all`? | 局部改正文。`edits` 最多 100 条（CLI 用 JSON 数组），每条填 `old`、`new`，可选 `all`。每条都按同一份原文匹配。找不到、匹配多处（除非指定 `all`）或范围重叠时整批取消。一次保存并保留修改前的历史，返回原文行号、匹配次数、修改前后片段和保存后的 `revision`。 |
 | `edit_blocks` | `retainnote edit-blocks` | `slug`、`edits`、`child_pages`? | 按块改正文，最多 100 处，全做或全不做，其余部分一个字节都不变。写法见[按块改正文](#按块改正文)。 |
 | `move_blocks` | `retainnote move-blocks` | `slug`、`to`、`heading` 或 `id`+`through`?、`before`/`after`/`section`/`at`? | 把几块或一整节移到另一页，脚注、图片和附件一起带走，两页一起改好或都不改。写法见[按块改正文](#按块改正文)。 |
@@ -146,11 +148,13 @@ MCP 工具名和命令一一对应（下划线换成连字符）。参数后面�
 | `unpublish_page` | `retainnote unpublish-page` | `slug` | 撤回发布：改回草稿，下次构建后从博客上消失。 |
 | `commit_page` | `retainnote commit-page` | `slug`、`message` | 把这一页的文件夹提交到 git（连同已经删掉的页面的文件夹），不推送。 |
 | `git_status` | `retainnote git-status` | — | git 里还没提交的页面：changed 是有改动的页面（new 为新页面），vanished 是已经删掉的页面。 |
+| `page_changes` | `retainnote page-changes` | `slug`、`since`?、`name`? | 一页改了什么：现在和以前的一版逐行比，每处给行号、去掉的行、加上的行。不给 `since`、`name` 就和最近存的一版比；`since` 和那以后最早存的一版比，自己写的约每 10 分钟存一版，所以是近似的。 |
 | `list_history` | `retainnote list-history` | `slug` | 一个页面存下的历史版本（写作时每 10 分钟自动存的，每次被外部改动前、恢复前存的），新的在前。 |
 | `read_history` | `retainnote read-history` | `slug`、`name` | 读一个历史版本的完整 Markdown。 |
 | `restore_history` | `retainnote restore-history` | `slug`、`name` | 把正文恢复成某个历史版本；标题、上级、顺序、草稿状态、数据库里的值保持现在的。恢复前的版本先存进历史，返回的 `kept` 是它的名字，用它再恢复一次就退回来。正文一样时不写入（`restored: false`）。页面正被别处改动时拒绝，正文不动。没有这个版本时 `code` 是 `VERSION_NOT_FOUND`。 |
 | `list_pending_review` | `retainnote list-pending-review` | `slug`? | 待看：AI 改过、作者还没看过的页面（改动的文件、是谁改的、时间）。给 `slug` 只看这一页还在不在待看（`pending`）。要 RetainNote 开着才准（关着时这份名单不更新）；编辑器内逐处接受/拒绝报不出来。 |
 | `search_drive` | `retainnote search-drive` | `query`、`limit`? | 在资料库（作者选的本地文件夹，放论文、数据等）里按文件名和文字找文件；给出资料库的路径和每个文件在里面的路径。 |
+| `add_file` | `retainnote add-file` | `slug`、`name`?、`content` 或 `url`、`replace`? | 给一页放一个附件：文字内容，或公开网址上的文件（最大 50 MB，本机和内网的网址不行）。图片进 `img/`，别的进 `assets/`。同名时编号，`replace: true` 才换掉（旧的进文件历史）。只放文件，返回 `path` 和能写进正文的 `markdown`。 |
 | `list_files` | `retainnote list-files` | `slug` 或 `name`、`offset`?、`limit`? | 页面的附件（`img/`、`assets/` 里的文件）。给 `slug` 列一页的；不给时按文件名 `name` 在所有页面里找，空格隔开的几个词都要有，不分大小写、全角半角和空格，`*` 当空格。每个文件给路径、种类、大小、修改时间和 `used`（正文第几行用到它）。默认 50 个，带 `total`、`next`。 |
 | `search_files` | `retainnote search-files` | `query`、`slug`?、`offset`?、`limit`? | 在附件的内容里找字（表格、Word、PPT、PDF、文本、日志、分子文件），给出页面、路径和命中的几行：`line` 是行号，可作 `read_page_file` 的 `offset`；表格给工作表名。和 ⌘K 用同一份索引，RetainNote 没开时命令自己读。`indexing: true` 是还没读完，过会儿再搜；`unread` 是读不了的文件和原因。 |
 | `read_page_file` | `retainnote read-page-file` | `slug`、`path`、`sheet`?、`range`?、`offset`?、`limit`? | 读一个附件。见[读附件](#读附件)。 |
