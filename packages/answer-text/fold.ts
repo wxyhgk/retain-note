@@ -19,6 +19,7 @@
 import type { List, ListItem, Root as MdastRoot, RootContent } from 'mdast';
 
 import { t } from '@blog/i18n/index.mjs';
+import { readCalloutLook } from '@blog/markdown/callouts/callouts.mjs';
 import { articleParser } from '@blog/markdown/syntax.mjs';
 import { isClosingPleasantry, isOpeningPleasantry, lineEndings } from './rules.ts';
 import { balance, CJK_ALL, CJK_END, isCjk, joinLines, joinSentences, pastWhole, plain, sentencesOf } from './sentences.ts';
@@ -103,11 +104,12 @@ export function blocks(md: string, options: FoldOptions = {}): Block[] {
 	return out;
 }
 
-/** A quote's lines without their `>`; a callout's marker line (`[!TIP] 标题`) apart. */
+/** A quote's lines without their `>`; a callout's marker line (`[!TIP] 标题`) apart, with the comment of its own look under it. */
 function quoteParts(source: string): { callout: string | null; text: string } {
 	const lines = source.split('\n').map((line) => line.replace(/^\s*>\s?/u, ''));
 	const callout = /^\[![A-Za-z]+\][+-]?/u.test(lines[0]?.trim() ?? '');
-	return { callout: callout ? lines[0]!.trim() : null, text: joinLines(callout ? lines.slice(1) : lines) };
+	const head = !callout ? 0 : readCalloutLook(lines[1]) ? 2 : 1;
+	return { callout: callout ? lines.slice(0, head).map((line) => line.trim()).join('\n> ') : null, text: joinLines(lines.slice(head)) };
 }
 
 /** An answer's units, in reading order (each item of a list, nested ones too), an AI's pleasantries taken off them. */

@@ -29,6 +29,7 @@ import { canColor, colorInSelection, colorLabel, rememberColor, setColor, type C
 import { COLOR_NAMES } from '@blog/markdown/plugins/note-colors.mjs';
 import { INLINE_MARK_NAMES } from '@blog/editor-kit/inline-marks.ts';
 import { focusSection, toggleFold } from '@blog/editor-kit/blocks/heading-fold.ts';
+import { CALLOUT_TYPE, openCalloutMenu } from '@blog/editor-kit/blocks/callout-block.ts';
 import { columnBlocks, COLUMNS_TYPE } from '@blog/editor-kit/blocks/columns-block.ts';
 import { fitColumns } from '@blog/editor-kit/blocks/table-widths.ts';
 import { evenWidths, hasWidths, transposeTable } from '@blog/editor-kit/blocks/table-actions.ts';
@@ -122,6 +123,7 @@ const ENTRY_ICONS: Record<string, Drawing> = {
 	'turn-toggle': actions.listCollapse,
 	'turn-columns': actions.columns2,
 	'free-columns': actions.alignLeft,
+	'callout-look': objects.palette,
 };
 
 /** Crepe's block menu builder (the Milkdown fork), as much of it as is used here. */
@@ -244,6 +246,12 @@ function entriesFor(view: EditorView, node: ProseNode, pos: number, host: BlockM
 	}
 	if (node.type.name === COLUMNS_TYPE) {
 		entries.push({ key: 'free-columns', label: t('取消分栏'), current: false, danger: false, turn: false, run: (view) => dispatchBlockEdit(view, { from: pos, to: pos + node.nodeSize, nodes: columnBlocks(node), cursor: pos + 1 }) });
+	}
+	// The callout's, or that of the callout a line is in: a line is what the keys select in one.
+	const $pos = view.state.doc.resolve(pos);
+	const callout = node.type.name === CALLOUT_TYPE ? pos : $pos.parent.type.name === CALLOUT_TYPE ? $pos.before() : null;
+	if (callout !== null) {
+		entries.push({ key: 'callout-look', label: t('提示块的图标和底色…'), current: false, danger: false, turn: false, run: (view) => openCalloutMenu(view, callout) });
 	}
 	const split = host.split;
 	if (split && node.type.name === 'heading') {

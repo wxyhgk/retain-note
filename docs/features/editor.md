@@ -217,7 +217,9 @@
 
 ### 提示块
 - **怎么用**：斜杠菜单「提示块」或「转换成」，一个按种类上色、带图标的框。点图标打开菜单：换种类（GitHub 的说明、提示、重要、警告、小心，和 Obsidian 的摘要、信息、待办、成功、问题、失败、危险、缺陷、示例、引述）、「添加标题」、折叠（不折叠 / 默认展开 / 默认收起，写进文件）。标题在框顶上直接改，↩ 进正文；标题只到标记那一行为止，下一行起是正文。有标题、正文还空着的只显示标题那一条，点它（标题、图标、箭头以外的地方）或在标题里按 ↩ 就进正文写。能折叠的右边有箭头，点了收起、展开：只记在这台设备的浏览器里（按文章、提示块的种类和标题），不改文件；文件里只写「能不能折、一开始收着还是开着」。文件里写成 `> [!TIP]`、`> [!faq]- 标题`（Obsidian 的写法：`+` 默认展开、`-` 默认收起），GitHub 的写法原样不动；Obsidian 的别名（hint、attention、summary、tldr、check、done、help、faq、fail、missing、error、cite）和不认识的词也认（不认识的画成说明），写回时词照原样。博客上一样：标题在第一行，能折叠的是 `<details>`，`-` 的一开始收着。
-- **代码**：`packages/editor-kit/blocks/callout-block.ts`（`CalloutView`、`calloutFolds`、`foldCallouts`、`wrapInCallout`）、`packages/markdown/callouts/callouts.mjs`（`takeCallout`、`groupCallouts`、`writeCallout`）、`packages/markdown/plugins/remark-callouts.mjs`（博客）、`src/retainnote/pages/heading-folds.ts`（记住折叠）；照 Ramet 的 `callout.ts`、`fold-state.ts`
+- **自选图标和底色**：同一个菜单里「换图标…」（和页面图标是同一个表情选择器）、「去掉图标」、「用类型的图标」，底色从九种里选，虚线那格是跟着类型；选底色时菜单不关，可以一个个试。没有图标的，指着或写着它时右上角出一个小笑脸，点它开菜单。换类型就换成那种类型的样子，自选的不留。只用键盘：光标在提示块里按 ⇧F10，选「提示块的图标和底色…」，方向键在菜单里走。共享页的访客能选底色、去掉图标，不能从表情里选。
+- **自选的写在文件里**：标记下面一行注释，`> <!-- callout: icon 🧪, color blue -->`，两项可以只有一项，不要图标是 `icon none`；没自选的不写，旧文章一字不变。注释在引用里面，移动、复制、AI 按块改都跟着走；别的软件不显示它，照样是那个种类的提示块。AI 整块重写同一种类的提示块时没带这行，会自动留下。
+- **代码**：`packages/editor-kit/blocks/callout-block.ts`（`CalloutView`、`openCalloutMenu`、`calloutFolds`、`foldCallouts`、`wrapInCallout`）、`packages/markdown/callouts/callouts.mjs`（`takeCallout`、`readCalloutLook`、`groupCallouts`、`writeCallout`）、`src/retainnote/pages/header/IconPicker.tsx`（`pickIcon`）、`packages/markdown/plugins/remark-callouts.mjs`（博客）、`src/retainnote/pages/heading-folds.ts`（记住折叠）；照 Ramet 的 `callout.ts`、`fold-state.ts`
 - **测试**：`tests/e2e/callouts.spec.ts`、`tests/e2e/blocks.spec.ts`、`tests/e2e/block-menu.spec.ts`、`packages/markdown/test/callouts.test.ts`
 
 ### 折叠块

@@ -1,4 +1,5 @@
 import { t } from '@blog/i18n/index.mjs';
+import { calloutLookComment, type CalloutLook } from '@blog/markdown/callouts/callouts.mjs';
 
 import { blockId, BlockEditError, candidatesOf, findBlock, findRun, findSection, firstLine, idOf, indexBlocks, type BlockIndex } from './block-ids.ts';
 import { blocksIn, isSimple, linePrefix, ownText, readBlockTree, wordsOf, type BlockNode, type MdNode } from './block-tree.ts';
@@ -65,6 +66,19 @@ function given(markdown: unknown, op: string): string {
 	const text = typeof markdown === 'string' ? markdown.replace(/^\uFEFF/u, '').replace(/\r\n?/gu, '\n').replace(/^(?:[ \t]*\n)+/u, '').trimEnd() : '';
 	if (!text) throw new BlockEditError('INVALID_ARGUMENTS', t('markdown 不能为空'), op === 'replace' ? t('要去掉这一块，用 delete') : t('写要插入的内容'));
 	return text;
+}
+
+/**
+ * A callout written anew as one of the same kind, without a word of its icon and colour: the ones the author gave it
+ * (callouts.mjs) are kept. One of another kind looks as that kind does, as it does changed in the editor.
+ */
+function withOwnLook(was: BlockNode, text: string): string {
+	const look = was.type === 'callout' ? calloutLookComment(was.read as CalloutLook) : '';
+	if (!look) return text;
+	const [now, ...more] = readBlockTree(text).children!;
+	if (now?.type !== 'callout' || more.length || now.read.kind !== was.read.kind || calloutLookComment(now.read as CalloutLook)) return text;
+	const [marker, ...rest] = text.split('\n');
+	return [marker, `> ${look}`, ...rest].join('\n');
 }
 
 /** `text` read by itself, where the names in `names` (`[r]`, `[^a]`) are defined. */
@@ -492,7 +506,7 @@ export function editBlocks(body: string, edits: readonly BlockEdit[]): BlockEdit
 		if (edit.op === 'replace') {
 			const node = findBlock(index, edit.id);
 			touch(node, number);
-			change.slot(node).instead = change.added(number, edit.markdown, 'replace', node);
+			change.slot(node).instead = change.added(number, withOwnLook(node, given(edit.markdown, 'replace')), 'replace', node);
 			return;
 		}
 		if (edit.op === 'delete') {
@@ -547,7 +561,7 @@ export function editBlocks(body: string, edits: readonly BlockEdit[]): BlockEdit
 }
 
 /** A block as it is told: what to call it, what it is, and its Markdown, or the blocks in it. */
-export type BlockView = { id?: string; type: string; markdown?: string; title?: string; language?: string; page?: string; checked?: boolean; ordered?: boolean; blocks?: BlockView[] };
+export type BlockView = { id?: string; type: string; markdown?: string; title?: string; language?: string; page?: string; checked?: boolean; ordered?: boolean; icon?: string; color?: string; blocks?: BlockView[] };
 
 export function viewBlock(index: BlockIndex, node: BlockNode): BlockView {
 	const entry = index.of.get(node);
@@ -560,6 +574,9 @@ export function viewBlock(index: BlockIndex, node: BlockNode): BlockView {
 		if (node.type === 'list_item' && typeof read.checked === 'boolean') view.checked = read.checked;
 		if (node.type === 'toggle') view.title = String(read.summaryHtml ?? read.summary ?? '');
 		if (node.type === 'callout') view.title = `[!${String(read.written)}]${String(read.fold ?? '')}${read.title ? ` ${String(read.title)}` : ''}`;
+		// A callout's own icon and colour, where they are not its kind's.
+		if (node.type === 'callout' && read.icon) view.icon = String(read.icon);
+		if (node.type === 'callout' && read.color) view.color = String(read.color);
 		if (node.type === 'footnote_def') view.title = `[^${String(read.label)}]`;
 		view.blocks = node.children.map((child) => viewBlock(index, child));
 	} else view.markdown = ownText(index.body, node).text;

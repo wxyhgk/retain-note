@@ -271,6 +271,8 @@ describe('our answers: Chinese, formulas, the plugins’ blocks, callouts, pleas
 	test('a callout keeps its [!TIP] line and the point under it', () => {
 		const md = '> [!TIP] 小提示\n> 先跑一个小基组的测试。再提交。\n> 最后推送。';
 		assert.equal(fold(md, 3).text, '> [!TIP] 小提示\n> 先跑一个小基组的测试。…');
+		// The comment of its own icon and colour goes with the line, not among the words.
+		assert.equal(fold(md.replace('小提示\n', '小提示\n> <!-- callout: icon 🧪 -->\n'), 3).text, '> [!TIP] 小提示\n> <!-- callout: icon 🧪 -->\n> 先跑一个小基组的测试。…');
 		assert.equal(fold('> 这是一句引用的话。后面的话。', 3).text, '> 这是一句引用的话。…');
 	});
 

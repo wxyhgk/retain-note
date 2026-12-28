@@ -20,7 +20,7 @@ import { displayMathPlugins } from '@blog/editor-kit/math/display-math.ts';
 import { formulaCopyPlugins } from '@blog/editor-kit/math/formula-copy.ts';
 import { blockKeyPlugins, type BlockKeysHost } from './block-key-plugins';
 import { selectBlockForHandle } from '@blog/editor-kit/blocks/block-range.ts';
-import { calloutPlugins } from '@blog/editor-kit/blocks/callout-block.ts';
+import { calloutPlugins, type CalloutHost } from '@blog/editor-kit/blocks/callout-block.ts';
 import { figurePlugins, type FigureHost } from './figure-block';
 import { inlineMathPlugins } from '@blog/editor-kit/math/inline-math.ts';
 import { tableCellBreaks } from '@blog/editor-kit/blocks/table-breaks.ts';
@@ -97,6 +97,8 @@ type Workspace = {
 	/** A page's address clicked in a link's card: opened here; false for what is not a page's. */
 	openLink(href: string, event: MouseEvent): boolean;
 	onUpload(file: File): Promise<string>;
+	/** The emoji picker, for a callout's icon. */
+	pickIcon: CalloutHost['pickIcon'];
 	// Plugin order determines which node view or key handler gets first refusal.
 	blocks(crepe: Crepe): void;
 	blockFeel(crepe: Crepe): void;
@@ -300,7 +302,7 @@ export function createNoteCrepe({ root, opening, scroller, images, renderPreview
 	crepe.editor.use(figurePlugins(images));
 	// What each button of a link's card does, said; a page's address opened here.
 	crepe.editor.use(linkCardPlugin(workspace?.openLink));
-	crepe.editor.use(calloutPlugins());
+	crepe.editor.use(calloutPlugins({ pickIcon: workspace?.pickIcon }));
 	workspace?.references(crepe);
 	crepe.editor.use(togglePlugins());
 	crepe.editor.use(columnsPlugins({ openMenu: (ctx, pos, anchor) => ctx.get(blockMenuAPI.key).toggle(pos, anchor) }));

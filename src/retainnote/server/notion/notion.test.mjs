@@ -124,6 +124,7 @@ test('the RetainNote’s Markdown as Notion’s blocks, and back as it was', asy
 	assert.equal(words[7].text.link.url, 'https://example.com');
 	assert.equal(blocks[3].children[0].type, 'numbered_list_item');
 	assert.deepEqual(blocks[5].callout.icon, { type: 'emoji', emoji: '⚠️' });
+	assert.deepEqual((await markdownToNotion('> [!TIP]\n> <!-- callout: icon 🧪, color pink -->\n> 内容', writing)).map(({ callout }) => [callout.icon.emoji, callout.color, callout.rich_text[0].text.content, callout.children?.length ?? 0]), [['🧪', 'pink_background', '内容', 0]]);
 	assert.equal(blocks[7].toggle.rich_text[0].text.content, '推导');
 	assert.equal(blocks[8].children.length, 2);
 	assert.deepEqual([blocks[9].code.language, blocks[9].code.caption[0].text.content], ['plain text', 'xyz']);

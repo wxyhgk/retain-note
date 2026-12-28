@@ -68,6 +68,7 @@ import { SELECTION_END, SELECTION_START, shownBlocksOf } from '@blog/document/so
 import { parseRetainNoteDocument } from '@blog/document/parse.ts';
 import { TOC_TYPE } from '@blog/editor-kit/blocks/toc-block.ts';
 import { sourcePlugins } from './retainpdf-source';
+import { pickIcon } from '../pages/header/IconPicker';
 import { pluginBlocks, pluginSlashCommands } from '../plugins';
 import { runCommand } from '../plugin-ui';
 import { t } from '@blog/i18n/index.mjs';
@@ -739,6 +740,7 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 				},
 				onCopyLink: () => showToast(t('已复制链接')),
 				openLink: (href, event) => openArticleLink(host, href, event),
+				pickIcon,
 				onUpload: async file => linkPath((await host.files.upload([file]))[0]),
 				blocks(crepe) {
 					for (const block of blocks) if (block.milkdown) crepe.editor.use(block.milkdown as never);
