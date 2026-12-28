@@ -20,6 +20,8 @@ import { markup, type Drawing } from '@blog/icons/draw.ts';
 import * as actions from '@blog/icons/actions.ts';
 import * as objects from '@blog/icons/objects.ts';
 import * as icons from '@blog/icons/blocks.ts';
+import { captionable, writeCaption } from './code-captions.ts';
+import { codeCaption } from '@blog/markdown/code-files/captions.mjs';
 import { copyBlock } from './paste-files.ts';
 import { pdfLined, showPdf } from './pdf-view.ts';
 import { blockAddress, onlyLink, targetsFor, type LinkTarget } from './link-embeds.ts';
@@ -30,6 +32,7 @@ import { canColor, colorInSelection, colorLabel, rememberColor, setColor, type C
 import { COLOR_NAMES } from '@blog/markdown/plugins/note-colors.mjs';
 import { INLINE_MARK_NAMES } from '@blog/editor-kit/inline-marks.ts';
 import { focusSection, toggleFold } from '@blog/editor-kit/blocks/heading-fold.ts';
+import { CALLOUT_TYPE, openCalloutMenu } from '@blog/editor-kit/blocks/callout-block.ts';
 import { columnBlocks, COLUMNS_TYPE } from '@blog/editor-kit/blocks/columns-block.ts';
 import { fitColumns } from '@blog/editor-kit/blocks/table-widths.ts';
 import { evenWidths, hasWidths, transposeTable } from '@blog/editor-kit/blocks/table-actions.ts';
@@ -123,6 +126,8 @@ const ENTRY_ICONS: Record<string, Drawing> = {
 	'turn-toggle': actions.listCollapse,
 	'turn-columns': actions.columns2,
 	'free-columns': actions.alignLeft,
+	'callout-look': objects.palette,
+	'code-caption': icons.caption,
 };
 
 /** Crepe's block menu builder (the Milkdown fork), as much of it as is used here. */
@@ -245,6 +250,15 @@ function entriesFor(view: EditorView, node: ProseNode, pos: number, host: BlockM
 	}
 	if (node.type.name === COLUMNS_TYPE) {
 		entries.push({ key: 'free-columns', label: t('取消分栏'), current: false, danger: false, turn: false, run: (view) => dispatchBlockEdit(view, { from: pos, to: pos + node.nodeSize, nodes: columnBlocks(node), cursor: pos + 1 }) });
+	}
+	// The callout's, or that of the callout a line is in: a line is what the keys select in one.
+	const $pos = view.state.doc.resolve(pos);
+	const callout = node.type.name === CALLOUT_TYPE ? pos : $pos.parent.type.name === CALLOUT_TYPE ? $pos.before() : null;
+	if (callout !== null) {
+		entries.push({ key: 'callout-look', label: t('提示块的图标和底色…'), current: false, danger: false, turn: false, run: (view) => openCalloutMenu(view, callout) });
+	}
+	if (captionable(view, node)) {
+		entries.push({ key: 'code-caption', label: codeCaption(node.attrs.meta) ? t('改图注') : t('写图注'), current: false, danger: false, turn: false, run: (view) => writeCaption(view, pos) });
 	}
 	const split = host.split;
 	if (split && node.type.name === 'heading') {

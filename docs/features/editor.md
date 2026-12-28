@@ -217,7 +217,9 @@
 
 ### 提示块
 - **怎么用**：斜杠菜单「提示块」或「转换成」，一个按种类上色、带图标的框。点图标打开菜单：换种类（GitHub 的说明、提示、重要、警告、小心，和 Obsidian 的摘要、信息、待办、成功、问题、失败、危险、缺陷、示例、引述）、「添加标题」、折叠（不折叠 / 默认展开 / 默认收起，写进文件）。标题在框顶上直接改，↩ 进正文；标题只到标记那一行为止，下一行起是正文。有标题、正文还空着的只显示标题那一条，点它（标题、图标、箭头以外的地方）或在标题里按 ↩ 就进正文写。能折叠的右边有箭头，点了收起、展开：只记在这台设备的浏览器里（按文章、提示块的种类和标题），不改文件；文件里只写「能不能折、一开始收着还是开着」。文件里写成 `> [!TIP]`、`> [!faq]- 标题`（Obsidian 的写法：`+` 默认展开、`-` 默认收起），GitHub 的写法原样不动；Obsidian 的别名（hint、attention、summary、tldr、check、done、help、faq、fail、missing、error、cite）和不认识的词也认（不认识的画成说明），写回时词照原样。博客上一样：标题在第一行，能折叠的是 `<details>`，`-` 的一开始收着。
-- **代码**：`packages/editor-kit/blocks/callout-block.ts`（`CalloutView`、`calloutFolds`、`foldCallouts`、`wrapInCallout`）、`packages/markdown/callouts/callouts.mjs`（`takeCallout`、`groupCallouts`、`writeCallout`）、`packages/markdown/plugins/remark-callouts.mjs`（博客）、`src/retainnote/pages/heading-folds.ts`（记住折叠）；照 Ramet 的 `callout.ts`、`fold-state.ts`
+- **自选图标和底色**：同一个菜单里「换图标…」（和页面图标是同一个表情选择器）、「去掉图标」、「用类型的图标」，底色从九种里选，虚线那格是跟着类型；选底色时菜单不关，可以一个个试。没有图标的，指着或写着它时右上角出一个小笑脸，点它开菜单。换类型就换成那种类型的样子，自选的不留。只用键盘：光标在提示块里按 ⇧F10，选「提示块的图标和底色…」，方向键在菜单里走。共享页的访客能选底色、去掉图标，不能从表情里选。
+- **自选的写在文件里**：标记下面一行注释，`> <!-- callout: icon 🧪, color blue -->`，两项可以只有一项，不要图标是 `icon none`；没自选的不写，旧文章一字不变。注释在引用里面，移动、复制、AI 按块改都跟着走；别的软件不显示它，照样是那个种类的提示块。AI 整块重写同一种类的提示块时没带这行，会自动留下。
+- **代码**：`packages/editor-kit/blocks/callout-block.ts`（`CalloutView`、`openCalloutMenu`、`calloutFolds`、`foldCallouts`、`wrapInCallout`）、`packages/markdown/callouts/callouts.mjs`（`takeCallout`、`readCalloutLook`、`groupCallouts`、`writeCallout`）、`src/retainnote/pages/header/IconPicker.tsx`（`pickIcon`）、`packages/markdown/plugins/remark-callouts.mjs`（博客）、`src/retainnote/pages/heading-folds.ts`（记住折叠）；照 Ramet 的 `callout.ts`、`fold-state.ts`
 - **测试**：`tests/e2e/callouts.spec.ts`、`tests/e2e/blocks.spec.ts`、`tests/e2e/block-menu.spec.ts`、`packages/markdown/test/callouts.test.ts`
 
 ### 折叠块
@@ -332,6 +334,12 @@
 - **怎么用**：代码块里 Tab / ⇧Tab 按这段代码已经用的缩进来（四个空格写的 Python 就是四个），还没有缩进时按语言定。
 - **代码**：`src/retainnote/editor/code-indent.ts`（`codeIndentByContent`）
 - **测试**：`tests/e2e/typing.spec.ts`、`tests/code-indent.test.ts`
+
+### 代码块和 Mermaid 图的图注
+- **怎么用**：块菜单里点「写图注」，块下面出来一行，直接打字；回车、Esc 或 ↓ 到下面接着写，↑ 选中这一块；清空就没有了。分子、能量图这些有自己标题的块不带图注
+- **文件里**：写在围栏那一行，```` ```python caption="收敛曲线" ````；别的软件只认第一个词是语言，照样显示代码。没写语言的块会补上 `text`。博客上也显示在块下面
+- **代码**：`src/retainnote/editor/code-captions.ts`（`codeCaptions`、`writeCaption`）、`packages/markdown/code-files/captions.mjs`、`packages/markdown/plugins/remark-code-captions.mjs`
+- **测试**：`packages/markdown/test/code-captions.test.ts`、`tests/e2e/code-captions.spec.ts`
 
 ### 代码块显示文章里的文件、另存为文件
 - **怎么用**：代码块里只写一行 `@file ./assets/opt.py`，就显示那个文件的内容（行号、可折叠，`lines=`、`title=` 选显示哪几行和标题，VASP 的 INCAR 这类按博客的方式上色），「编辑」打开文件改。普通代码块的块菜单「另存为文件」把内容存进 `assets/`，原处换成 `@file`。

@@ -386,6 +386,13 @@ html .milkdown .milkdown-table-block .selectedCell::after { background-color: va
 .crepe-host .pm-figure-caption:placeholder-shown { min-width: 6em; }
 .crepe-host .pm-figure-caption::placeholder { color: rgb(var(--gray)); opacity: 0.6; }
 .crepe-host .pm-figure:not(:hover):not(.is-selected) .pm-figure-caption:placeholder-shown:not(:focus) { visibility: hidden; }
+/* The words under a code block or a diagram (code-captions.ts), as a picture's; folded away with it. */
+.crepe-host .code-caption { display: flex; justify-content: center; margin: -6px 0 14px; color: rgb(var(--gray)); font-size: 0.9em; line-height: 1.5; }
+.crepe-host .fold-hidden + .code-caption { display: none; }
+.crepe-host .code-caption-field { field-sizing: content; min-width: 1ch; max-width: 100%; padding: 0 2px; border: 0; border-radius: var(--retainnote-radius-xs); outline: none; background: transparent; color: inherit; font: inherit; text-align: center; }
+.crepe-host .code-caption-field:focus { background: var(--retainnote-hover); }
+.crepe-host .code-caption-field:placeholder-shown { min-width: 6em; }
+.crepe-host .code-caption-field::placeholder { color: rgb(var(--gray)); opacity: 0.6; }
 /* The handle and the menus show and go at once, with no fading: whatever is done right after (a press just
    after a drag, a click as a menu opens) finds them there. Crepe's own `transition: all` is undone too. */
 .crepe-host .milkdown .milkdown-block-handle { margin-left: -2px; gap: 0; transition: none; }

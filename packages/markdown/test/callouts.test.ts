@@ -7,13 +7,13 @@ import remarkRehype from 'remark-rehype';
 import remarkStringify from 'remark-stringify';
 import { unified } from 'unified';
 
-import { CALLOUT_ALIASES, CALLOUT_KINDS, calloutMarker, calloutMarkerLine, calloutType, groupCallouts, takeCalloutMarker, writeCallout } from '../callouts/callouts.mjs';
+import { CALLOUT_ALIASES, CALLOUT_KINDS, calloutLookComment, calloutMarker, calloutMarkerLine, calloutType, groupCallouts, readCalloutLook, takeCalloutMarker, writeCallout } from '../callouts/callouts.mjs';
 import remarkCallouts from '../plugins/remark-callouts.mjs';
 
 const render = async (markdown: string) =>
 	String(await unified().use(remarkParse).use(remarkCallouts).use(remarkRehype).use(rehypeStringify).process(markdown));
 
-type Node = { type: string; kind?: string; written?: string; fold?: string; title?: string; gap?: boolean; value?: string; children?: Node[] };
+type Node = { type: string; kind?: string; written?: string; fold?: string; title?: string; gap?: boolean; icon?: string; color?: string; value?: string; children?: Node[] };
 
 /** Read as the editor reads it (callout-block.ts: `groupCallouts` with the source), and written back as it writes it. */
 const read = (markdown: string) => {
@@ -134,4 +134,35 @@ test('the title is the rest of the marker’s own line: the paragraph’s next l
 		'<aside class="callout callout-success" role="note" aria-label="成功"><span class="callout-icon" aria-hidden="true">✅</span><div class="callout-body"><div class="callout-title">成功</div><p>下一行</p></div></aside>',
 	);
 	assert.match((await render('> [!NOTE]\n> 下一行\n')).replace(/\n/gu, ''), /<div class="callout-body"><p>下一行<\/p><\/div>/u);
+});
+
+test('an icon and a colour of its own: a comment under the marker’s line, read, written back exactly, gone when there is neither', () => {
+	for (const markdown of [
+		'> [!TIP]\n> <!-- callout: icon 🧪, color blue -->\n> 内容。\n',
+		'> [!faq]- 标题\n> <!-- callout: color pink -->\n> 内容。\n>\n> 第二段。\n',
+		'> [!NOTE]\n> <!-- callout: icon none -->\n>\n> 注释后空一行。\n',
+		'> [!NOTE]\n> <!-- callout: icon 👨‍👩‍👧 -->\n> - 一项\n> - 二项\n',
+		'> [!TIP]\n> <!-- callout: color red -->\n',
+		'- 列表里\n\n  > [!TIP] 标题\n  > <!-- callout: icon 🧪 -->\n  > 内容\n',
+		// Not one of ours, or not where ours is: the author's own HTML.
+		'> [!TIP]\n> <!-- 自己的注释 -->\n',
+		'> [!TIP]\n> <!-- callout: color teal -->\n',
+		'> [!TIP]\n> <!-- callout: icon 两个字 -->\n',
+	]) assert.equal(roundTrip(markdown), markdown, markdown);
+	const [callout] = read('> [!TIP] 标题\n> <!-- callout: icon 🧪, color blue -->\n> 内容。\n').children!;
+	assert.deepEqual([callout!.icon, callout!.color, callout!.title, callout!.children!.length], ['🧪', 'blue', '标题', 1]);
+	Object.assign(callout!, { icon: '', color: '' });
+	assert.equal(write({ type: 'root', children: [callout!] }), '> [!TIP] 标题\n> 内容。\n');
+	const [plain] = read('> [!TIP]\n> 内容。\n').children!;
+	assert.ok(!('icon' in plain!) && !('color' in plain!));
+	assert.equal(calloutLookComment({ icon: '-->', color: 'teal' }), '');
+	assert.deepEqual(readCalloutLook('<!-- callout: color blue, icon none -->'), { color: 'blue', icon: 'none' });
+	assert.equal(readCalloutLook('<!-- callout: icon 🧪, icon 💡 -->'), null);
+});
+
+test('the blog: its own icon and colour, or no icon; the comment never shown', async () => {
+	const own = (await render('> [!TIP]\n> <!-- callout: icon 🧪, color blue -->\n> 内容。\n')).replace(/\n/gu, '');
+	assert.equal(own, '<aside class="callout callout-tip" role="note" aria-label="提示" data-color="blue"><span class="callout-icon" aria-hidden="true">🧪</span><div class="callout-body"><p>内容。</p></div></aside>');
+	const none = (await render('> [!TIP]- 标题\n> <!-- callout: icon none -->\n> 内容。\n')).replace(/\n/gu, '');
+	assert.equal(none, '<aside class="callout callout-tip" role="note" aria-label="标题"><details class="callout-body callout-fold"><summary class="callout-title">标题</summary><p>内容。</p></details></aside>');
 });

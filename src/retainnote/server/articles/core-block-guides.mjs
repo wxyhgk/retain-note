@@ -10,6 +10,7 @@ import { COLOR_NAMES } from '@blog/markdown/plugins/note-colors.mjs';
  */
 const FILE_META = [
 	{ name: 'title', in: 'fence', values: '标题，带引号；有标题就带复制、下载条' }, // i18n-ignore: for the AI
+	{ name: 'caption', in: 'fence', values: '图注，带引号，显示在块下面' }, // i18n-ignore: for the AI
 	{ name: 'lines', in: 'fence', values: '120-180，只显示文件的这几行' }, // i18n-ignore: for the AI
 	{ name: 'match', in: 'fence', values: '"SCF Done|Normal"，只显示含这些字的行；context=3 带上前后几行' }, // i18n-ignore: for the AI
 	{ name: 'from / to', in: 'fence', values: 'from="…" to="…"，从含这些字的一行到另一行；加 last 只要最后一段' }, // i18n-ignore: for the AI
@@ -52,13 +53,14 @@ export const CORE_GUIDES = [
 		name: '提示块', // i18n-ignore: for the AI
 		words: ['提示', '警告', '标注', 'callout', 'admonition', ...Object.keys(CALLOUT_KINDS)], // i18n-ignore: for the AI
 		when: '带颜色和图标的提醒、警告、结论', // i18n-ignore: for the AI
-		format: `引用的第一行写 [!种类]，后面可以跟标题。种类：${Object.keys(CALLOUT_KINDS).join('、')}。种类后面紧跟 - 是收起、+ 是展开的可折叠提示。`, // i18n-ignore: for the AI
+		format: `引用的第一行写 [!种类]，后面可以跟标题。种类：${Object.keys(CALLOUT_KINDS).join('、')}。种类后面紧跟 - 是收起、+ 是展开的可折叠提示。要换图标或底色，标记下面一行写 > <!-- callout: icon 🧪, color blue -->，两项可以只写一项；icon none 是不要图标；颜色：${COLOR_NAMES.join('、')}。`, // i18n-ignore: for the AI
 		options: [],
 		examples: [
 			{ says: '带标题', markdown: '> [!TIP] 小技巧\n> 先用小基组优化，再用大基组算单点。' }, // i18n-ignore: for the AI
+			{ says: '自选图标和底色', markdown: '> [!NOTE] 实验记录\n> <!-- callout: icon 🧪, color purple -->\n> 换了溶剂，其他条件不变。' }, // i18n-ignore: for the AI
 			{ says: '收起的', markdown: '> [!WARNING]- 注意单位\n> 能量是 Hartree。' }, // i18n-ignore: for the AI
 		],
-		mistakes: ['没有的种类按 note 显示', '每一行都要以 > 开头，中间的空行也是'], // i18n-ignore: for the AI
+		mistakes: ['没有的种类按 note 显示', '改已有的提示块时，把里面的 <!-- callout: … --> 那行留着：那是作者自选的图标和底色', '每一行都要以 > 开头，中间的空行也是'], // i18n-ignore: for the AI
 		choose: ['只要折叠、不要颜色用折叠块'], // i18n-ignore: for the AI
 	},
 	{

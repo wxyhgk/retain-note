@@ -60,7 +60,7 @@ const DRAWN = {
 	基本文字: [/<h2>方法<\/h2>[\s\S]*<strong>粗体<\/strong>[\s\S]*<ul>\n<li>一项\n<ul>[\s\S]*type="checkbox"[\s\S]*<blockquote>[\s\S]*<hr>[\s\S]*data-footnotes/u],
 	高亮和颜色: [/<sub>2<\/sub>[\s\S]*<mark>高亮<\/mark>[\s\S]*<span data-color="red"[^>]*>红字<\/span>/u],
 	表格: [/<table>[\s\S]*<td align="right">-76\.41<\/td>/u],
-	提示块: [/class="callout callout-tip"[\s\S]*callout-title">小技巧/u, /callout-warning[\s\S]*<details class="callout-body callout-fold">/u],
+	提示块: [/class="callout callout-tip"[\s\S]*callout-title">小技巧/u, /callout-note"[^>]*data-color="purple">\s*<span class="callout-icon"[^>]*>🧪</u, /callout-warning[\s\S]*<details class="callout-body callout-fold">/u],
 	折叠块: [/<details>\s*<summary>推导过程<\/summary>[\s\S]*<strong>Markdown<\/strong>[\s\S]*katex[\s\S]*<\/details>/u],
 	分栏: [/<div class="columns">\s*<div>\s*<p>左边<\/p>\s*<\/div>\s*<div style="flex: 2">\s*<p>右边/u],
 	目录: [/\[TOC\]/u],
