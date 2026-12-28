@@ -4,8 +4,8 @@ import { Check, ChevronLeft, ChevronRight, Eye, EyeOff, FileStack, GalleryThumbn
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
 import { Switch } from '@retainnote/ui/switch';
-import { CARD_SIZES, layoutName, TITLE, VIEW_TYPES, type CardSize, type Column, type DatabaseConfig, type ViewType } from '@blog/database/config.ts';
-import { chipText, SortEditor } from './database-filters';
+import { CARD_SIZES, countRules, layoutName, TITLE, VIEW_TYPES, type CardSize, type Column, type DatabaseConfig, type ViewType } from '@blog/database/config.ts';
+import { advancedName, chipText, SortEditor } from './database-filters';
 import { belowMiddle, MenuLine, MenuRow, Pop, TYPE_ICONS } from './database-parts';
 import type { Database } from './DatabaseView';
 
@@ -98,7 +98,7 @@ export function SettingsButton({ database }: { database: Database }) {
 					<>
 						{line('layout', LAYOUT_ICONS[config.view], layoutName(config.view), 'data-database-layout-menu')}
 						{line('shown', Eye, shownCount, 'data-database-shown-menu')}
-						{line('filter', ListFilter, config.filter.length || '', 'data-database-filter-menu')}
+						{line('filter', ListFilter, config.filter.length + (config.filterGroup ? countRules(config.filterGroup) : 0) || '', 'data-database-filter-menu')}
 						{line('sort', ArrowUpDown, config.sorts.length || '', 'data-database-sort-menu')}
 						{config.view !== 'gallery' && line('group', Group, group ?? t('无'), 'data-database-table-group-menu')}
 						<MenuLine />
@@ -146,7 +146,7 @@ export function SettingsButton({ database }: { database: Database }) {
 								{chipText(config, filter)}
 							</MenuRow>
 						))}
-						{config.filter.length === 0 && <div className="db-menu-caption">{t('还没有筛选，显示所有行')}</div>}
+						{config.filter.length === 0 && !config.filterGroup && <div className="db-menu-caption">{t('还没有筛选，显示所有行')}</div>}
 						<MenuRow
 							icon={Plus}
 							onClick={() => {
@@ -156,6 +156,17 @@ export function SettingsButton({ database }: { database: Database }) {
 							data-database-settings-add-filter
 						>
 							{t('添加筛选')}
+						</MenuRow>
+						<MenuRow
+							icon={ListFilter}
+							note={<ChevronRight aria-hidden />}
+							onClick={() => {
+								close();
+								requestAnimationFrame(() => database.setOpenFilter('advanced'));
+							}}
+							data-database-settings-advanced
+						>
+							{advancedName(config)}
 						</MenuRow>
 					</>
 				)}

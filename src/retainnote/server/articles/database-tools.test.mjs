@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 import { definitionText } from '@blog/database/blocks.mjs';
 import { keptViews, readConfig } from '@blog/database/config.ts';
-import { checkedValue, pickedRows, plannedEdits } from './database-tools.mjs';
+import { checkedValue, described, pickedRows, plannedEdits } from './database-tools.mjs';
 
 // A database as an AI reads and changes it: read_database, set_row_props, edit_database (ops/retainnote-ops.mjs), on a
 // blog of the test's own; and what they are worked out by (database-tools.mjs).
@@ -411,4 +411,26 @@ test('move_page: rows into another database, as the RetainNote moves them: value
 	// From the command line.
 	execFileSync(process.execPath, [join(root, 'bin', 'retainnote.mjs'), 'move-page', '--slugs', `${rows.CH4},${rows.NH3}`, '--parent', database], { env: process.env, encoding: 'utf8' });
 	assert.deepEqual((await ops.readDatabase({ database })).rows.map((row) => [row.title, row.props]), [['CH4', { 方法: 'B3LYP', 能量: -40.5, 标签: ['溶剂'] }], ['NH3', { 方法: 'PBE0', 能量: -56.5 }]]);
+});
+
+test('conditions with 或: read by, kept in a view, following a column renamed, of another kind, gone', () => {
+	const config = readConfig(JSON.stringify({ columns: [{ name: '方法', type: 'select', options: ['B3LYP', 'PBE0'] }, { name: '能量', type: 'number' }, { name: '日期', type: 'date' }], views: [{ id: 'aaaaaa', name: '全部', type: 'table' }, { id: 'bbbbbb', name: '或', type: 'table', filterGroup: { match: 'any', rules: [{ column: '方法', op: 'any', value: ['PBE0'] }, { column: '能量', op: 'gt', value: '0' }] } }] }));
+	const rows = [['a', { 方法: 'B3LYP', 能量: 1 }], ['b', { 方法: 'PBE0', 能量: -1 }], ['c', { 方法: 'B3LYP', 能量: -1 }]].map(([slug, props]) => ({ slug, title: slug, icon: '', props }));
+	const slugs = (asked) => pickedRows(rows, config, asked).rows.map((row) => row.slug);
+	assert.deepEqual(slugs({ view: '或' }), ['a', 'b']);
+	assert.deepEqual(slugs({ view: '或', where: [{ column: '方法', op: '=', value: 'B3LYP' }] }), ['a']);
+	const either = { match: 'any', rules: [{ column: '标题', op: 'is', value: 'c' }, { match: 'all', rules: [{ column: '方法', op: '=', value: 'B3LYP' }, { column: '能量', op: '>', value: 0 }] }] };
+	assert.deepEqual(slugs({ where: [either] }), ['a', 'c']);
+	assert.deepEqual(slugs({ view: '或', where: [either] }), ['a']);
+	assert.deepEqual(described(config).views[1].filterGroup, config.views[1].filterGroup);
+	for (const [where, why] of [[[{ match: 'or', rules: [either] }], /match/u], [[{ match: 'any', rules: [] }], /至少一条/u], [[{ match: 'any', rules: [either, either].map((each) => ({ match: 'all', rules: [each] })) }], /两层/u]]) assert.throws(() => pickedRows(rows, config, { where }), why);
+
+	const edited = (...ops) => plannedEdits(config, rows, ops).config.views[1];
+	// What read_database says of a view is what `where` takes; one with no 或 is kept as simple filters are.
+	assert.deepEqual(edited({ op: 'update_view', view: 'bbbbbb', where: [config.views[1].filterGroup] }), config.views[1]);
+	const plain = edited({ op: 'update_view', view: 'bbbbbb', where: [{ match: 'all', rules: [{ column: '能量', op: 'lt', value: 0 }, { column: '日期', op: 'is', value: 'this-week' }] }] });
+	assert.deepEqual([plain.filter, 'filterGroup' in plain], [[{ column: '能量', op: 'lt', value: '0' }, { column: '日期', op: 'is', value: 'this-week' }], false]);
+	assert.throws(() => edited({ op: 'update_view', view: 'bbbbbb', where: [{ match: 'any', rules: [{ column: '日期', op: 'is', value: 'someday' }] }] }), /日期/u);
+	assert.equal(edited({ op: 'rename_column', column: '方法', name: '泛函' }).filterGroup.rules[0].column, '泛函');
+	for (const op of [{ op: 'remove_column', column: '方法' }, { op: 'set_type', column: '方法', type: 'text' }]) assert.deepEqual(edited(op).filterGroup.rules, [config.views[1].filterGroup.rules[1]]);
 });

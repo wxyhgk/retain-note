@@ -18,17 +18,19 @@ import { databaseSnapshot } from './database-snapshot';
 import { ChosenBar } from './DatabaseChosen';
 import { DatabasePeek } from './DatabasePeek';
 import { laidOut, LAYOUT_ICONS, SettingsButton } from './DatabaseSettings';
-import { FilterButton, FilterChips, SortButton } from './database-filters';
+import { FilterButton, FilterChips, SortButton, type OpenFilter } from './database-filters';
 import {
+	askedFor,
 	calcKinds,
-	coerceValue,
 	freeColumnName,
 	freeViewId,
 	hasOptions,
 	keptViews,
 	layoutName,
+	mapFilters,
 	newView,
 	OPTION_COLORS,
+	renamedChoice,
 	renamedInViews,
 	showView,
 	switchView,
@@ -36,10 +38,13 @@ import {
 	VIEW_TYPES,
 	viewName,
 	visibleRows,
+	withMade,
+	withoutFiltersOn,
 	type CalcKind,
 	type Column,
 	type ColumnType,
 	type DatabaseConfig,
+	type Filters,
 	type OptionColor,
 	type Row,
 	type ViewSettings,
@@ -141,8 +146,10 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 	const table = useRef<HTMLDivElement | null>(null);
 	/** The column whose menu is open (one just added: to be named). */
 	const [menuFor, setMenuFor] = useState<string | null>(null);
-	/** The filter whose chip is open (one just added: to be filled in). */
-	const [openFilter, setOpenFilter] = useState<number | null>(null);
+	/** The filter whose chip is open (one just added: to be filled in), or 高级筛选's. */
+	const [openFilter, setOpenFilter] = useState<OpenFilter>(null);
+	/** The rows made here since the filters and the words searched for last changed: shown though they do not pass. */
+	const [made, setMade] = useState<ReadonlySet<string>>(new Set());
 	/** The view's settings (the sliders at the top right), open. */
 	const [settingsOpen, setSettingsOpen] = useState(false);
 	/** The toolbar's list of columns to filter by, open. */
@@ -230,6 +237,11 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 			...extra,
 			columns: now.current.columns.map((each) => (each.name === name ? next : each)),
 		});
+	/** The filters changed (a choice renamed, a column gone) in the view shown and in every other. */
+	const refilter = (next: (filters: Filters) => Filters) => ({
+		...next(now.current),
+		views: now.current.views.map((view) => ({ ...view, ...next(view) })),
+	});
 	const current = (column: Column) => now.current.columns.find((each) => each.name === column.name) ?? column;
 
 	return {
@@ -304,6 +316,8 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 		setMenuFor,
 		openFilter,
 		setOpenFilter,
+		made,
+		forgetMade: () => setMade((before) => (before.size ? new Set() : before)),
 		pickingFilter,
 		setPickingFilter,
 		settingsOpen,
@@ -398,6 +412,7 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 					props: { ...askedFor(now.current), ...props },
 					template: now.current.template,
 				});
+				setMade((before) => new Set([...before, slug]));
 				if (place) await host.moveRow(slug, place).catch(failed);
 				await load();
 				setEditing({ slug, column: TITLE });
@@ -501,7 +516,7 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 				{ ...current(column), name: to },
 				{
 					sorts: config.sorts.map((each) => (each.column === column.name ? { ...each, column: to } : each)),
-					filter: config.filter.map((each) => (each.column === column.name ? { ...each, column: to } : each)),
+					...mapFilters(config, (each) => (each.column === column.name ? { ...each, column: to } : each)),
 					group: config.group === column.name ? to : config.group,
 					tableGroup: config.tableGroup === column.name ? to : config.tableGroup,
 					calcs: Object.fromEntries(Object.entries(config.calcs).map(([name, kind]) => [name === column.name ? to : name, kind])),
@@ -531,7 +546,7 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 			const config = now.current;
 			const grouped = config.group === column.name && type !== 'select' && type !== 'checkbox';
 			replaceColumn(column.name, next, {
-				filter: config.filter.filter((each) => each.column !== column.name),
+				...refilter((filters) => withoutFiltersOn(filters, column.name)),
 				group: grouped ? null : config.group,
 				tableGroup: config.tableGroup === column.name && type !== 'select' && type !== 'checkbox' ? null : config.tableGroup,
 				// What was worked out of it, kept if its new kind offers it too.
@@ -545,7 +560,7 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 				...config,
 				columns: config.columns.filter((each) => each.name !== column.name),
 				sorts: config.sorts.filter((each) => each.column !== column.name),
-				filter: config.filter.filter((each) => each.column !== column.name),
+				...withoutFiltersOn(config, column.name),
 				group: config.group === column.name ? null : config.group,
 				tableGroup: config.tableGroup === column.name ? null : config.tableGroup,
 				calcs: Object.fromEntries(Object.entries(config.calcs).filter(([name]) => name !== column.name)),
@@ -621,16 +636,7 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 					colors: coloured(others, to, OPTION_COLORS[toneIn(had, from)]!),
 					options: (had.options ?? []).map((each) => (each === from ? to : each)),
 				},
-				{
-					filter: now.current.filter.map((each) =>
-						each.column === column.name && Array.isArray(each.value)
-							? {
-									...each,
-									value: each.value.map((value) => (value === from ? to : value)),
-								}
-							: each,
-					),
-				},
+				refilter((filters) => renamedChoice(filters, column.name, from, to)),
 			);
 			setRows(
 				(before) =>
@@ -654,16 +660,7 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 					colors,
 					options: (had.options ?? []).filter((each) => each !== option),
 				},
-				{
-					filter: now.current.filter.map((each) =>
-						each.column === column.name && Array.isArray(each.value)
-							? {
-									...each,
-									value: each.value.filter((value) => value !== option),
-								}
-							: each,
-					),
-				},
+				refilter((filters) => renamedChoice(filters, column.name, option, null)),
 			);
 			setRows(
 				(before) =>
@@ -686,22 +683,6 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 function coloured(colors: Column['colors'], option: string, color: OptionColor): Record<string, OptionColor> {
 	const { [option]: _, ...others } = colors ?? {};
 	return OPTION_COLORS[toneOf(option)] === color ? others : { ...others, [option]: color };
-}
-
-/** The values a new row has to pass the filters in force (as Notion fills them in): a choice asked for, a box ticked, a value it is to be. */
-export function askedFor(config: Pick<DatabaseConfig, 'columns' | 'filter'>): Record<string, unknown> {
-	const props: Record<string, unknown> = {};
-	for (const { column: name, op, value } of config.filter) {
-		const column = config.columns.find((each) => each.name === name);
-		if (!column || props[name] !== undefined) continue;
-		if (op === 'any' && Array.isArray(value) && value[0]) props[name] = column.type === 'multi' ? [value[0]] : value[0];
-		else if (op === 'checked' && value !== 'false') props[name] = true;
-		else if (op === 'is' && typeof value === 'string' && value.trim()) {
-			const kept = coerceValue(column.type, value.trim());
-			if (kept !== null) props[name] = kept;
-		}
-	}
-	return props;
 }
 
 function renamedIn(value: unknown, from: string, to: string | null): unknown {
@@ -751,7 +732,11 @@ export function DatabaseView({
 	const { rows, problem } = database;
 	/** Rows of another database held over this one. */
 	const [taking, setTaking] = useState(false);
-	const visible = rows ? visibleRows(rows, config, search ?? '') : [];
+	const passing = rows ? visibleRows(rows, config, search ?? '') : [];
+	// A row just made is not gone from sight for not passing: there, and said so, till the filters change.
+	const visible = rows ? withMade(passing, rows, config, database.made) : [];
+	const asking = JSON.stringify([config.viewIndex, config.filter, config.filterGroup, search]);
+	useEffect(() => database.forgetMade(), [asking]);
 	const picked = config.view === 'table' && database.chosenRows.size > 0;
 	const askLabel = picked ? t('用勾选的可见行问 AI') : t('用当前视图问 AI');
 	const ask = () => {
@@ -802,7 +787,7 @@ export function DatabaseView({
 					<NewButton config={config} change={change} host={host} add={() => void database.addRow({}, rows?.[0] && { before: rows[0].slug })} />
 				</div>
 			</div>
-			<FilterChips config={config} change={change} openFilter={database.openFilter} setOpenFilter={database.setOpenFilter} />
+			<FilterChips config={config} change={change} openFilter={database.openFilter} setOpenFilter={database.setOpenFilter} kept={visible.length - passing.length} />
 			{picked && <ChosenBar database={database} rows={visible} />}
 			{database.peek && rows && <DatabasePeek database={database} rows={visible} slug={database.peek} />}
 			{problem ? (

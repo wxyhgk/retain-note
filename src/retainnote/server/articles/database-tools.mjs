@@ -1,4 +1,4 @@
-import { calcKinds, CARD_SIZES, COLUMN_TYPES, filterOps, hasOptions, keptViews, newView, ownColumn, readConfig, renamedInViews, showView, TITLE, VIEW_TYPES, viewName, visibleRows, writeConfig } from '@blog/database/config.ts';
+import { calcKinds, CARD_SIZES, COLUMN_TYPES, filterOps, foldedFilters, hasOptions, isRelativeDay, keptViews, newView, ownColumn, readConfig, renamedInViews, showView, TITLE, VIEW_TYPES, viewName, visibleRows, withoutFiltersOn, writeConfig } from '@blog/database/config.ts';
 import { t } from '@blog/i18n/index.mjs';
 
 /**
@@ -64,6 +64,28 @@ function filterOf(config, asked) {
 	return { column: column.name, op, value: value === null || value === undefined ? '' : Array.isArray(value) ? value.map(String).join(', ') : String(value) };
 }
 
+/**
+ * Conditions as asked (`where`: all of them hold), as a view keeps them: those by themselves its `filter`, the groups
+ * among them (`{ match: 'any' | 'all', rules }`, in them groups of conditions once more) its `filterGroup`. `one` reads a condition.
+ */
+function filtersOf(where, one) {
+	const group = (asked, inner) => {
+		if (asked.match !== 'any' && asked.match !== 'all') throw refuse(t('条件组的 match 要写 "any"（满足一条就行）或 "all"（都要满足）'));
+		if (!Array.isArray(asked.rules) || !asked.rules.length) throw refuse(t('条件组的 rules 要写成条件的列表，至少一条'));
+		return { match: asked.match, rules: asked.rules.map((each) => {
+			if (!grouped(each)) return one(each);
+			if (inner) throw refuse(t('条件组最多套两层'));
+			return group(each, true);
+		}) };
+	};
+	const grouped = (each) => Boolean(each) && typeof each === 'object' && ('rules' in each || 'match' in each);
+	const groups = where.filter(grouped).map((each) => group(each, false));
+	return foldedFilters({
+		filter: where.filter((each) => !grouped(each)).map(one),
+		filterGroup: groups.length > 1 ? { match: 'all', rules: groups } : groups[0],
+	});
+}
+
 /** A sort as asked (`{ column, dir }`). */
 function sortOf(config, asked) {
 	const column = asked && typeof asked === 'object' ? columnOf(config, asked.column) : null;
@@ -90,6 +112,7 @@ export function described(config) {
 			name: viewName(view),
 			type: view.type,
 			...(view.filter.length ? { filter: view.filter } : {}),
+			...(view.filterGroup ? { filterGroup: view.filterGroup } : {}),
 			...(view.sorts.length ? { sorts: view.sorts } : {}),
 			...(view.group ? { group: view.group } : {}),
 			...(view.hidden.length ? { hidden: view.hidden } : {}),
@@ -111,18 +134,21 @@ export function described(config) {
  * words in the title or a value. Then `offset`, `limit` of them; `next` where the rest begin.
  */
 export function pickedRows(rows, config, { view, where, sort, query, offset = 0, limit = ROWS_DEFAULT } = {}) {
-	const shown = view === undefined || view === null || view === '' ? { ...config, filter: [], sorts: [] } : showView({ ...config, views: keptViews(config) }, viewIndex(config, view));
+	const shown = view === undefined || view === null || view === '' ? { ...config, filter: [], filterGroup: undefined, sorts: [] } : showView({ ...config, views: keptViews(config) }, viewIndex(config, view));
 	if (where !== undefined && !Array.isArray(where)) throw refuse(t('where 要写成列表'));
 	if (sort !== undefined && !Array.isArray(sort)) throw refuse(t('sort 要写成列表'));
-	const filter = [...shown.filter, ...(where ?? []).map((each) => filterOf(config, each))];
+	const asked = filtersOf(where ?? [], (each) => filterOf(config, each));
+	const filter = [...shown.filter, ...asked.filter];
+	const filterGroup = shown.filterGroup && asked.filterGroup ? { match: 'all', rules: [shown.filterGroup, asked.filterGroup] } : (shown.filterGroup ?? asked.filterGroup);
 	const sorts = sort?.length ? sort.map((each) => sortOf(config, each)) : shown.sorts;
 	const from = Number.isSafeInteger(offset) && offset > 0 ? offset : 0;
 	const count = Number.isSafeInteger(limit) && limit > 0 ? Math.min(limit, ROWS_MAX) : ROWS_DEFAULT;
-	const kept = visibleRows(rows, { ...shown, filter, sorts }, typeof query === 'string' ? query : '');
+	const kept = visibleRows(rows, { ...shown, filter, filterGroup, sorts }, typeof query === 'string' ? query : '');
 	const part = kept.slice(from, from + count);
 	return {
 		...(shown.views.length > 1 || view ? { view: viewName(shown.views[shown.viewIndex]) } : {}),
 		...(filter.length ? { filter } : {}),
+		...(filterGroup ? { filterGroup } : {}),
 		...(sorts.length ? { sorts } : {}),
 		total: kept.length,
 		rows: part.map(({ slug, title, icon, props }) => ({ slug, title, ...(icon ? { icon } : {}), props })),
@@ -205,7 +231,7 @@ function withoutColumn(views, name) {
 	return views.map((view) => ({
 		...view,
 		sorts: view.sorts.filter((each) => other(each.column)),
-		filter: view.filter.filter((each) => other(each.column)),
+		...withoutFiltersOn(view, name),
 		group: view.group === name ? null : view.group,
 		tableGroup: view.tableGroup === name ? null : view.tableGroup,
 		calcs: drop(view.calcs),
@@ -295,6 +321,7 @@ function viewFilter(config, values, asked) {
 		if (missing.length) throw refuse(t('「{name}」没有选项 {missing}：有 {options}（要新选项先用 add_options 加）', { name: column.name, missing: missing.join(t('、')), options: options.join(t('、')) || t('（没有选项）') }));
 		return filter;
 	}
+	if (column.type === 'date' && isRelativeDay(filter.value)) return filter;
 	return column.type === 'number' || column.type === 'date' ? { ...filter, value: String(checkedValue(column, filter.value).value) } : filter;
 }
 
@@ -350,7 +377,7 @@ function viewWith(config, values, view, step, own) {
 	}
 	if (step.where !== undefined) {
 		if (!Array.isArray(step.where)) throw refuse(t('where 要写成列表'));
-		next.filter = step.where.map((each) => viewFilter(config, values, each));
+		next = { ...next, ...filtersOf(step.where, (each) => viewFilter(config, values, each)) };
 	}
 	if (step.sort !== undefined) {
 		if (!Array.isArray(step.sort)) throw refuse(t('sort 要写成列表'));
@@ -472,7 +499,7 @@ export function plannedEdits(config, rows, steps) {
 					columns = columns.map((each) => (each === column ? next : each));
 					// (No longer a choice: nothing is grouped by it, for the steps after to see.)
 					const ungrouped = (group) => (group === column.name && !groupable(next) ? null : group);
-					views = views.map((view) => ({ ...view, filter: view.filter.filter((each) => each.column !== column.name), group: ungrouped(view.group), tableGroup: ungrouped(view.tableGroup) }));
+					views = views.map((view) => ({ ...view, ...withoutFiltersOn(view, column.name), group: ungrouped(view.group), tableGroup: ungrouped(view.tableGroup) }));
 					said.push(t('列「{name}」改成 {type}', { name: column.name, type }));
 					break;
 				}
