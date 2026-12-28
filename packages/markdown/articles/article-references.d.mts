@@ -1,4 +1,4 @@
-export type ReferenceKind = 'image' | 'link' | 'definition' | 'html' | 'file' | 'frontmatter';
+export type ReferenceKind = 'image' | 'link' | 'definition' | 'html' | 'file' | 'frontmatter' | 'original';
 
 /** A path the article names, and where it is written in `index.md`. */
 export type ArticleReference = {

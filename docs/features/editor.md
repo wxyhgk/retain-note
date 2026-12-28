@@ -341,9 +341,22 @@
 - **测试**：`tests/e2e/editor-files.spec.ts`、`tests/e2e/editor-touches.spec.ts`
 
 ### 图片的工具：对齐、图注、宽度、换图、看大图
-- **怎么用**：单独一行的图片是一张图：鼠标移上去右上角有靠左、居中、靠右、写图注、看大图（Esc 关；选中图片按空格也行）、下载，⋯ 打开块菜单（换一张图、恢复原来的宽度、复制、删除……）；手机上只留对齐和 ⋯；两边竖条拖着改宽度，写成 `{width=60% align=left}`；有图注的按「图 1、图 2」编号；SVG 也能显示。没碰过的图原样保存。
-- **代码**：`src/retainnote/editor/figure-block.ts`（`figurePlugins`）
+- **怎么用**：单独一行的图片是一张图：鼠标移上去右上角有靠左、居中、靠右、裁剪、写图注、看大图（Esc 关；选中图片按空格、双击图片也行）、下载，⋯ 打开块菜单（换一张图、替代文字、恢复原来的宽度、复制、删除……）；手机上只留对齐和 ⋯；两边竖条拖着改宽度（拖着时 Esc 不改），写成 `{width=60% align=left}`，博客上也按这个宽度和左右放；有图注的按「图 1、图 2」编号；SVG 也能显示。没碰过的图原样保存。
+- **代码**：`src/retainnote/editor/figure-block.ts`（`figurePlugins`）、`packages/markdown/figures/figures.mjs`
 - **测试**：`tests/e2e/figures.spec.ts`、`tests/e2e/figure-tools.spec.ts`、`tests/e2e/files.spec.ts`
+
+### 裁剪图片
+- **怎么用**：图片工具条（手机上在 ⋯ 里）的「裁剪」，在原位拖四边四角、拖框挪位置；按 Tab 走到每条边，方向键 1 像素、⇧ 方向键 10 像素；↩ 或「完成」确认，Esc 或「取消」不改。再点「裁剪」从原图接着调，「还原」加「完成」、或 ⋯ 里的「恢复原图」回到整张。
+- **怎么存**：裁好的另存成 `img/<原名>-crop.png`（格式跟原图），原图不动；正文写成 `![图注](./img/a-crop.png){original="./img/a.png" crop=x,y,宽,高}`（原图的像素），所以博客和别的软件看到的就是裁好的。原图算作用到的文件：文件检查不列成没用到，改名、复制到别的页时跟着走。
+- **不能裁的不显示按钮**：SVG、GIF、网上的图（先「把网络图片存到本页」）、找不到的图；会动的 PNG、WebP 点了会说明。重新裁过几次，前几次的图留在 `img/`（给 ⌘Z 用），文件检查里能清。
+- **代码**：`src/retainnote/editor/figure-crop.ts`、`crop-box.ts`、`figure-block.ts`（`crop`）
+- **测试**：`tests/e2e/figure-crop.spec.ts`、`tests/crop-box.test.ts`、`packages/markdown/test/figures.test.ts`
+
+### 图片的替代文字
+- **怎么用**：⋯ 里的「替代文字」，写图里是什么，↩ 或点别处保存，Esc 不改，清空就去掉。没写时用图注。
+- **怎么存**：方括号里仍是图注，替代文字写在后面：`![图注](./img/a.png){alt="一条先升后降的曲线"}`（和 Pandoc 一样）；博客上图片的 `alt` 用它。
+- **代码**：`figure-block.ts`（`editAlt`）、`packages/markdown/plugins/remark-figures.mjs`
+- **测试**：`tests/e2e/figure-crop.spec.ts`、`packages/markdown/test/figures.test.ts`
 
 ### 把文件拖进文章
 - **怎么用**：从 Finder、右栏「文件」或资料库把文件拖进来，拖的时候显示一条虚线说放在哪、旁边一张小卡片；脚本、数据、PDF 成为链接，Word / PPT / Excel 成为卡片，CSV、Excel 的第一张表变成表格，结构文件成为化学块（见 [plugins.md](plugins.md)）；从「文件」栏拖来的不重新上传。

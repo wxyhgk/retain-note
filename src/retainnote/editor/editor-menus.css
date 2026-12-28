@@ -63,5 +63,5 @@
 }
 /* A phone: a picture is narrower than all its tools as large as a finger; what ⋯ has too is left to it. */
 @media (pointer: coarse) and (max-width: 640px) {
-	.crepe-host .pm-figure-tools:has([data-figure-tool='more']) :is([data-figure-tool='caption'], [data-figure-tool='large'], [data-figure-tool='download']) { display: none; }
+	.crepe-host .pm-figure-tools:has([data-figure-tool='more']) :is([data-figure-tool='crop'], [data-figure-tool='caption'], [data-figure-tool='large'], [data-figure-tool='download']) { display: none; }
 }

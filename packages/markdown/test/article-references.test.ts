@@ -139,3 +139,9 @@ test('both structure comparison paths follow a file or folder rename', () => {
 	assert.deepEqual([...referencedPaths(source)], ['assets/run/ref structure.xyz', 'assets/run/target.out']);
 	assert.equal(rewriteMovedReferences(source, 'assets/run', 'assets/final').source, source.replaceAll('assets/run', 'assets/final'));
 });
+
+test('what a cropped picture was cut from is one of its files, moved with the rest', () => {
+	const source = '![图](./img/a-crop.png){width=60% original="./img/my\\_a.png" crop=1,2,3,4}\n\n![图](./img/b.png)\n';
+	assert.deepEqual(findArticleReferences(source).map(({ kind, path }) => `${kind} ${path}`), ['image img/a-crop.png', 'original img/my_a.png', 'image img/b.png']);
+	assert.equal(rewriteMovedReferences(source, 'img/my_a.png', 'img/old/c.png').source, source.replace('./img/my\\_a.png', './img/old/c.png'));
+});

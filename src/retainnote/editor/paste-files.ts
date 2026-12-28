@@ -7,6 +7,7 @@ import type { EditorView } from '@milkdown/prose/view';
 import { $prose } from '@milkdown/utils';
 
 import { articlePath } from '@blog/markdown/articles/article-references.mjs';
+import { figureOriginal, withOriginal } from '@blog/markdown/figures/figures.mjs';
 import { decoded, isPicture, pictureUrl } from '@blog/answer-text/references.ts';
 import { selectBlockInHand } from '@blog/editor-kit/blocks/block-keys.ts';
 import { BlockRangeSelection, selectableBlock, selectBlockForHandle } from '@blog/editor-kit/blocks/block-range.ts';
@@ -54,6 +55,9 @@ export function filesInSlice(slice: Slice): string[] {
 				const path = typeof value === 'string' ? linkedArticleFile(value) : null;
 				if (path) found.add(path);
 			}
+		const original = figureOriginal(node.attrs.attributes as string | undefined);
+		const whole = original && linkedArticleFile(original.src);
+		if (whole) found.add(whole);
 		if (node.isText)
 			for (const match of (node.text ?? '').matchAll(FILE_DIRECTIVE)) {
 				const path = articlePath(match[2]!);
@@ -92,6 +96,10 @@ function movedJson(value: unknown, placed: Readonly<Record<string, string>>): un
 			const path = typeof written === 'string' ? linkedArticleFile(written) : null;
 			if (path && placed[path] && placed[path] !== path) attrs[name] = linkPath(placed[path]!);
 		}
+		// What a cropped picture was cut from.
+		const original = typeof attrs.attributes === 'string' ? figureOriginal(attrs.attributes) : null;
+		const whole = original && linkedArticleFile(original.src);
+		if (whole && placed[whole] && placed[whole] !== whole) attrs.attributes = withOriginal(attrs.attributes as string, { ...original, src: linkPath(placed[whole]!) });
 		next.attrs = attrs;
 	}
 	if (typeof node.text === 'string') next.text = movedText(node.text, placed);

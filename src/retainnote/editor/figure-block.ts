@@ -5,20 +5,27 @@ import { NodeSelection, Plugin, PluginKey, TextSelection } from '@milkdown/prose
 import { Decoration, DecorationSet, type EditorView, type NodeView, type NodeViewConstructor } from '@milkdown/prose/view';
 import { $nodeSchema, $prose, $remark } from '@milkdown/utils';
 
-import { figureAlign, figureCaption, figureLabel, figureWidth, standaloneImage, withAlign, withWidth } from '@blog/markdown/figures/figures.mjs';
+import { figureAlign, figureAlt, figureCaption, figureLabel, figureOriginal, figureWidth, standaloneImage, withAlign, withAlt, withOriginal, withWidth, type CropBox } from '@blog/markdown/figures/figures.mjs';
 import '@blog/markdown/figures/figures.css';
 import { t } from '@blog/i18n/index.mjs';
+import { decoded } from '@blog/answer-text/references.ts';
 import { loadWhenNear } from '@blog/editor-kit/near-screen.ts';
 import { animate } from 'motion';
+import { showToast } from '../common/toast.ts';
+import { linkPath } from '../files/article-files.ts';
 import { DUR, EASE_OUT, OUT, SPRING } from '../ui/motion-tokens';
 import * as actions from '@blog/icons/actions.ts';
 import * as icons from '@blog/icons/blocks.ts';
 import { markup, type Drawing } from '@blog/icons/draw.ts';
+import { isWhole } from './crop-box.ts';
+import { cropStage, cutPicture, isAnimated, type CropStage } from './figure-crop.ts';
 
 /**
  * Pictures as the blog shows them (`src/figures/`): an image alone in its
  * paragraph is a figure, with its width (`{width=60%}`, dragged at its edge)
- * and its caption (the alt text, typed under it), numbered 图 1, 图 2….
+ * and its caption (the alt text, typed under it), numbered 图 1, 图 2…. Words
+ * of its own for who cannot see it (替代文字) are `{alt="…"}`; one cropped is a
+ * new picture beside the old, which it names (`{original="…" crop=…}`).
  */
 
 export const FIGURE_TYPE = 'figure_image';
@@ -184,6 +191,7 @@ const TOOLS = {
 	center: icons.placeCenter,
 	right: icons.placeRight,
 	caption: icons.caption,
+	crop: actions.crop,
 	replace: actions.arrowRightLeft,
 	large: actions.maximize2,
 	download: actions.download,
@@ -209,10 +217,11 @@ function showLarge(src: string, alt: string): void {
 		void animate(cover, { opacity: 0 }, OUT).finished.then(() => cover.remove());
 	};
 	const onKey = (event: KeyboardEvent) => {
-		if (event.key !== 'Escape' && event.key !== ' ') return;
+		// The window's own (⌘R, ⌘W) as ever; what else is typed is not for the page behind.
+		if (event.metaKey || event.ctrlKey) return;
 		event.preventDefault();
 		event.stopPropagation();
-		close();
+		if (event.key === 'Escape' || (event.key === ' ' && !event.repeat)) close();
 	};
 	cover.addEventListener('click', close);
 	document.addEventListener('keydown', onKey, true);
@@ -229,6 +238,20 @@ export type FigureHost = {
 	/** The block's menu, under the ⋯ of its tools; without one (a guest's page), 换一张图 and 删除图片 are among the tools. */
 	menu?(pos: number, anchor: HTMLElement): void;
 };
+
+/** What a canvas can cut and stay what it is: not SVG (drawn, not dots), not GIF (it may move). */
+const CUTTABLE = /\.(?:png|jpe?g|webp|avif|bmp)$/iu;
+/** Of the page's own folder: not the web's, whose dots a page may not read. */
+const isOwn = (src: string): boolean => !/^(?:[a-z][\w+.-]*:|\/|#)/iu.test(src);
+
+const pathOf = (src: string): string => src.split(/[?#]/u)[0]!;
+const fileName = (src: string): string => decoded(pathOf(src)).split('/').pop() || 'image';
+const stemOf = (src: string): string => fileName(src).replace(/\.[^.]+$/u, '');
+
+/** A picture's words with another file in its place: kept, unless they only named the file it was (they would become a caption). */
+function wordsFor(alt: string, was: string, src: string): string {
+	return !figureCaption(alt, was) && figureCaption(alt, src) ? stemOf(src) : alt;
+}
 
 /** What is done with a picture, as its block's menu has it (block-menu.ts). */
 export type FigureAction = { key: string; label: string; icon: Drawing; run(): void };
@@ -249,6 +272,11 @@ class FigureView implements NodeView {
 	private pendingSrc?: string;
 	/** Where its number comes from (`figureNumbers`). */
 	private decorations: readonly Decoration[] = [];
+	/** Being cropped: its stage, and the picture (`src`) it was when it began; and one being got ready. */
+	private cropping: (CropStage & { src: string; close(): void }) | null = null;
+	private cropAsked = 0;
+	private altField: HTMLElement | null = null;
+	private gone = false;
 
 	constructor(node: ProseNode, view: EditorView, getPos: () => number | undefined, decorations: readonly Decoration[], host: FigureHost) {
 		this.node = node;
@@ -263,7 +291,12 @@ class FigureView implements NodeView {
 		frame.className = 'pm-figure-frame';
 		this.frame = frame;
 		this.image = document.createElement('img');
-		this.image.addEventListener('load', () => this.loadedPreview());
+		this.image.addEventListener('load', () => {
+			this.loadedPreview();
+			this.syncCrop();
+		});
+		this.image.addEventListener('error', () => this.syncCrop());
+		this.image.addEventListener('dblclick', () => this.large());
 		this.image.draggable = false;
 		this.image.decoding = 'async';
 		// Its width dragged at either edge, as Notion's (the edge away from where it sits, when it sits to a side).
@@ -336,6 +369,7 @@ class FigureView implements NodeView {
 			button('center', t('居中'), () => this.align(null)),
 			button('right', t('靠右'), () => this.align('right')),
 			line(),
+			...(this.host.upload ? [button('crop', t('裁剪'), () => void this.crop())] : []),
 			button('caption', t('写图注'), () => this.focusCaption()),
 			button('large', t('看大图'), () => this.large()),
 			button('download', t('下载图片'), () => this.download()),
@@ -352,12 +386,31 @@ class FigureView implements NodeView {
 			if (readonly) element.style.display = 'none';
 			else element.style.removeProperty('display');
 		}
+		if (readonly) {
+			this.cropping?.close();
+			this.closeAlt();
+		}
+		this.syncCrop();
+	}
+
+	private canCrop(): boolean {
+		const src = this.node.attrs.src as string;
+		return this.view.editable && Boolean(this.host.upload) && isOwn(src) && CUTTABLE.test(pathOf(src)) && this.image.naturalWidth > 1;
+	}
+
+	/** 裁剪 there only for a picture that can be: loaded, of the page's own, of dots. */
+	private syncCrop(): void {
+		const tool = this.frame.querySelector<HTMLElement>('[data-figure-tool="crop"]');
+		if (tool) tool.hidden = !this.canCrop();
 	}
 
 	/** What its block's menu offers of its own: what its tools do in words, and its width let go. */
 	actions(): FigureAction[] {
 		return [
 			...(this.host.upload ? [{ key: 'figure-replace', label: t('换一张图'), icon: actions.arrowRightLeft, run: () => this.replace() }] : []),
+			...(this.canCrop() ? [{ key: 'figure-crop', label: t('裁剪'), icon: actions.crop, run: () => void this.crop() }] : []),
+			...(this.view.editable && figureOriginal(this.node.attrs.attributes as string) ? [{ key: 'figure-uncrop', label: t('恢复原图'), icon: actions.rotateCcw, run: () => this.uncrop() }] : []),
+			...(this.view.editable ? [{ key: 'figure-alt', label: t('替代文字'), icon: icons.altText, run: () => this.editAlt() }] : []),
 			{ key: 'figure-caption', label: t('写图注'), icon: icons.caption, run: () => this.focusCaption() },
 			{ key: 'figure-large', label: t('看大图'), icon: actions.maximize2, run: () => this.large() },
 			{ key: 'figure-download', label: t('下载图片'), icon: actions.download, run: () => this.download() },
@@ -368,14 +421,19 @@ class FigureView implements NodeView {
 	}
 
 	large(): void {
-		if (this.image.naturalWidth) showLarge(this.image.src, this.node.attrs.alt as string);
+		if (this.image.naturalWidth) showLarge(this.image.src, this.words());
+	}
+
+	/** What it says to who cannot see it: its own words, or its caption. */
+	private words(): string {
+		return figureAlt(this.node.attrs.attributes as string) ?? (this.node.attrs.alt as string);
 	}
 
 	/** Its file saved, under its own name: read first, for a link to another site's would open it instead. */
 	private download(): void {
 		const address = this.image.currentSrc || this.image.src;
 		if (!address) return;
-		const name = decodeURIComponent((this.node.attrs.src as string).split(/[?#]/u)[0]!.split('/').pop() || 'image');
+		const name = fileName(this.node.attrs.src as string);
 		const save = (href: string) => Object.assign(document.createElement('a'), { href, download: name, target: '_blank', rel: 'noreferrer' }).click();
 		void fetch(address)
 			.then((response) => (response.ok ? response.blob() : Promise.reject(new Error(String(response.status)))))
@@ -403,11 +461,187 @@ class FigureView implements NodeView {
 			const file = input.files?.[0];
 			if (!file) return;
 			upload([file]).then(
-				([path]) => path && this.setAttrs({ src: `./${path}` }),
-				() => {},
+				([path]) => {
+					if (!path || this.gone) return;
+					const src = linkPath(path);
+					// Not the one that was cropped any more.
+					this.setAttrs({ src, alt: wordsFor(this.node.attrs.alt as string, this.node.attrs.src as string, src), attributes: withOriginal(this.node.attrs.attributes as string, null) });
+				},
+				(error: unknown) => showToast(error instanceof Error ? error.message : t('上传失败'), true),
 			);
 		});
 		input.click();
+	}
+
+	/** The picture at `src` read whole, to be cut; its dots the page's own to read (a copy of the file, not the address). */
+	private async readPicture(src: string): Promise<{ picture: HTMLImageElement; blob: Blob; url: string }> {
+		const response = await fetch(await this.host.fileUrl(src));
+		if (!response.ok) throw new Error(String(response.status));
+		const blob = await response.blob();
+		const url = URL.createObjectURL(blob);
+		try {
+			const picture = Object.assign(new Image(), { src: url });
+			await picture.decode();
+			return { picture, blob, url };
+		} catch (error) {
+			URL.revokeObjectURL(url);
+			throw error;
+		}
+	}
+
+	/**
+	 * 裁剪: the whole picture in its place, the part kept chosen on it (figure-crop.ts). One cropped before starts from what
+	 * it was cut from, with the part it is; that file gone, from the picture as it is.
+	 */
+	private async crop(): Promise<void> {
+		if (this.cropping || !this.canCrop()) return;
+		this.closeAlt();
+		const asked = ++this.cropAsked;
+		const { src, attributes } = this.node.attrs as { src: string; attributes: string };
+		const was = figureOriginal(attributes);
+		let from = was?.src ?? src;
+		let read: Awaited<ReturnType<FigureView['readPicture']>>;
+		try {
+			read = await this.readPicture(from).catch((error) => {
+				if (from === src) throw error;
+				from = src;
+				return this.readPicture(src);
+			});
+		} catch {
+			showToast(t('没能读出这张图片'), true);
+			return;
+		}
+		const { picture, blob, url } = read;
+		const moves = await isAnimated(blob);
+		if (moves) showToast(t('会动的图片不能裁剪'));
+		if (moves || this.gone || asked !== this.cropAsked || this.node.attrs.src !== src || !this.view.editable) {
+			URL.revokeObjectURL(url);
+			return;
+		}
+		const start = from === src ? null : was!.crop;
+		const size = { width: picture.naturalWidth, height: picture.naturalHeight };
+		// As large as it is shown, what was cut round it; not too small to work on, nor taller than is seen at once.
+		const column = this.dom.clientWidth;
+		const shown = (this.frame.clientWidth * size.width) / (start?.width ?? size.width);
+		const most = Math.min(column, (window.innerHeight * 0.65 * size.width) / size.height);
+		this.dom.style.setProperty('--crop-width', `${Math.max(Math.min(column, 120), Math.min(most, Math.max(shown, Math.min(320, column))))}px`);
+
+		const close = () => {
+			this.cropping = null;
+			stage.stage.remove();
+			stage.bar.remove();
+			this.dom.classList.remove('is-cropping');
+			this.dom.style.removeProperty('--crop-width');
+			URL.revokeObjectURL(url);
+		};
+		const stage = cropStage(picture, start, {
+			cancel: () => {
+				close();
+				this.select();
+			},
+			done: (box) => {
+				const same = start ? (['x', 'y', 'width', 'height'] as const).every((each) => start[each] === box[each]) : isWhole(box, size);
+				if (same || (from !== src && isWhole(box, size))) {
+					close();
+					if (!same) this.uncrop();
+					this.select();
+					return;
+				}
+				stage.busy(true);
+				this.putCropped(picture, box, blob.type, from).then(
+					() => {
+						// Undone, moved or let go of meanwhile: closed already.
+						if (this.cropping !== stage) return;
+						close();
+						this.select();
+					},
+					(error: unknown) => {
+						stage.busy(false);
+						showToast(t('没能保存裁剪后的图片：{error}', { error: error instanceof Error ? error.message : t('未知错误') }), true);
+					},
+				);
+			},
+		}) as CropStage & { src: string; close(): void };
+		Object.assign(stage, { src, close });
+		this.cropping = stage;
+		// Chosen as a picture, not washed over as a block the menu was opened for.
+		this.select();
+		this.dom.classList.add('is-cropping');
+		this.frame.append(stage.stage);
+		this.frame.after(stage.bar);
+		stage.focus();
+		this.dom.scrollIntoView({ block: 'nearest' });
+	}
+
+	/** The part cut put in the page's folder as a picture of its own, and shown here instead: one step of ⌘Z. */
+	private async putCropped(picture: HTMLImageElement, box: CropBox, type: string, from: string): Promise<void> {
+		const file = await cutPicture(picture, box, type, `${stemOf(from)}-crop`);
+		if (this.gone || !this.cropping) return;
+		const [path] = await this.host.upload!([file]);
+		if (!path || this.gone || !this.cropping) return;
+		const src = linkPath(path);
+		rememberPictureSize(src, [box.width, box.height], URL.createObjectURL(file));
+		const { alt, src: was, attributes } = this.node.attrs as { alt: string; src: string; attributes: string };
+		this.cropping.src = src;
+		this.setAttrs({ src, alt: wordsFor(alt, was, src), attributes: withOriginal(attributes, { src: from, crop: box }) });
+	}
+
+	/** The picture it was cut from, whole again. The one cut stays in the folder, for ⌘Z. */
+	private uncrop(): void {
+		const { alt, src, attributes } = this.node.attrs as { alt: string; src: string; attributes: string };
+		const original = figureOriginal(attributes);
+		if (original) this.setAttrs({ src: original.src, alt: wordsFor(alt, src, original.src), attributes: withOriginal(attributes, null) });
+	}
+
+	/** 替代文字: a small field over the picture; ↩ (or leaving it) keeps what is written, Esc does not. */
+	private editAlt(): void {
+		if (this.altField || !this.view.editable) return;
+		this.cropping?.close();
+		const field = document.createElement('div');
+		field.className = 'pm-figure-alt';
+		const input = document.createElement('input');
+		const before = figureAlt(this.node.attrs.attributes as string) ?? '';
+		input.value = before;
+		input.placeholder = figureCaption(this.node.attrs.alt, this.node.attrs.src) ? t('说说图里是什么，不写就用图注') : t('说说图里是什么，给看不见图的人');
+		input.setAttribute('aria-label', t('替代文字'));
+		input.enterKeyHint = 'done';
+		const finish = (keep: boolean, back: boolean) => {
+			if (this.altField !== field) return;
+			const written = input.value;
+			this.closeAlt();
+			if (keep && written.trim() !== before) this.setAttrs({ attributes: withAlt(this.node.attrs.attributes, written) });
+			if (back) this.select();
+		};
+		input.addEventListener('keydown', (event) => {
+			if (event.key === 'Tab') return event.stopPropagation();
+			if (event.isComposing || (event.key !== 'Enter' && event.key !== 'Escape')) return;
+			event.preventDefault();
+			event.stopPropagation();
+			finish(event.key === 'Enter', true);
+		});
+		input.addEventListener('blur', () => finish(true, false));
+		field.append(input);
+		this.select();
+		this.altField = field;
+		this.dom.append(field);
+		this.dom.classList.add('is-describing');
+		input.focus();
+		input.select();
+	}
+
+	private closeAlt(): void {
+		const field = this.altField;
+		this.altField = null;
+		field?.remove();
+		this.dom.classList.remove('is-describing');
+	}
+
+	/** The picture selected as a whole, the keys the editor's again. */
+	private select(): void {
+		const pos = this.getPos();
+		if (pos === undefined) return;
+		this.view.dispatch(this.view.state.tr.setSelection(NodeSelection.create(this.view.state.doc, pos)));
+		this.view.focus();
 	}
 
 	private remove(): void {
@@ -442,6 +676,8 @@ class FigureView implements NodeView {
 	update(node: ProseNode, decorations: readonly Decoration[]): boolean {
 		if (node.type !== this.node.type) return false;
 		this.node = node;
+		// Another picture here now (⌘Z, another hand): what was being cut is not it.
+		if (this.cropping && this.cropping.src !== node.attrs.src) this.cropping.close();
 		this.draw(decorations);
 		return true;
 	}
@@ -457,7 +693,7 @@ class FigureView implements NodeView {
 	/** Typing in the caption and dragging the edge are the figure's own. */
 	stopEvent(event: Event): boolean {
 		const target = event.target as Element | null;
-		return Boolean(target?.closest('.pm-figure-caption, .pm-figure-handle, .pm-figure-tools'));
+		return Boolean(target?.closest('.pm-figure-caption, .pm-figure-handle, .pm-figure-tools, .pm-figure-crop, .pm-figure-crop-bar, .pm-figure-alt'));
 	}
 
 	ignoreMutation(): boolean {
@@ -465,9 +701,11 @@ class FigureView implements NodeView {
 	}
 
 	destroy(): void {
+		this.gone = true;
 		this.pendingSrc = undefined;
-		window.removeEventListener('pointermove', this.onResizeMove);
-		window.removeEventListener('pointerup', this.onResizeEnd);
+		this.cropping?.close();
+		this.closeAlt();
+		this.stopResize();
 	}
 
 	private draw(decorations: readonly Decoration[] = this.decorations): void {
@@ -503,7 +741,7 @@ class FigureView implements NodeView {
 				}
 			}
 			// Not before: a picture without one shows its words in its place.
-			this.image.alt = alt;
+			this.image.alt = this.words();
 		}
 		const width = figureWidth(attributes);
 		if (width) this.dom.style.setProperty('--figure-width', width);
@@ -512,6 +750,7 @@ class FigureView implements NodeView {
 		if (side) this.dom.dataset.align = side;
 		else delete this.dom.dataset.align;
 		for (const tool of this.dom.querySelectorAll<HTMLElement>('[data-figure-tool="left"], [data-figure-tool="center"], [data-figure-tool="right"]')) tool.setAttribute('aria-pressed', String((tool.dataset.figureTool === 'center' ? null : tool.dataset.figureTool) === side));
+		this.syncCrop();
 		const caption = figureCaption(alt, src);
 		// The caption field holds what the blog shows: a file name is not a caption.
 		if (document.activeElement !== this.caption && this.caption.value !== caption) this.caption.value = caption;
@@ -534,7 +773,11 @@ class FigureView implements NodeView {
 	private setAttrs(attrs: Record<string, unknown>): void {
 		const pos = this.getPos();
 		if (pos === undefined) return;
-		this.view.dispatch(this.view.state.tr.setNodeMarkup(pos, undefined, { ...this.node.attrs, ...attrs }));
+		const { selection } = this.view.state;
+		const tr = this.view.state.tr.setNodeMarkup(pos, undefined, { ...this.node.attrs, ...attrs });
+		// Selected, it stays so (a node changed is another to the selection).
+		if (selection instanceof NodeSelection && selection.from === pos) tr.setSelection(NodeSelection.create(tr.doc, pos));
+		this.view.dispatch(tr);
 	}
 
 	private onCaption = (): void => {
@@ -567,27 +810,41 @@ class FigureView implements NodeView {
 	};
 
 	private dragged: number | null = null;
-	/** The edge dragged. */
-	private side: 'left' | 'right' = 'right';
+	/** The edge dragged: by which pointer, and where that pressed. */
+	private grip: { id: number; x: number } | null = null;
 
 	private resize = (event: PointerEvent): void => {
-		if (event.button !== 0) return;
+		if (event.button !== 0 || this.grip) return;
 		event.preventDefault();
 		event.stopPropagation();
-		this.side = (event.currentTarget as HTMLElement).dataset.side === 'left' ? 'left' : 'right';
-		this.dom.classList.add('is-resizing');
+		this.grip = { id: event.pointerId, x: event.clientX };
 		window.addEventListener('pointermove', this.onResizeMove);
 		window.addEventListener('pointerup', this.onResizeEnd);
-		this.onResizeMove(event);
+		window.addEventListener('pointercancel', this.onResizeCancel);
+		window.addEventListener('keydown', this.onResizeKey, true);
 	};
+
+	private stopResize(): number | null {
+		window.removeEventListener('pointermove', this.onResizeMove);
+		window.removeEventListener('pointerup', this.onResizeEnd);
+		window.removeEventListener('pointercancel', this.onResizeCancel);
+		window.removeEventListener('keydown', this.onResizeKey, true);
+		this.dom.classList.remove('is-resizing');
+		const dragged = this.dragged;
+		this.dragged = null;
+		this.grip = null;
+		return dragged;
+	}
 
 	/**
 	 * Centred, its width is twice the distance from the centre to the pointer (either edge); to a side, the distance
-	 * from that side.
+	 * from that side. Only pressed, not moved, it stays as wide as it is.
 	 */
 	private onResizeMove = (event: PointerEvent): void => {
 		const column = this.dom.getBoundingClientRect();
-		if (!column.width) return;
+		if (!this.grip || event.pointerId !== this.grip.id || !column.width) return;
+		if (this.dragged === null && Math.abs(event.clientX - this.grip.x) < 3) return;
+		this.dom.classList.add('is-resizing');
 		const side = figureAlign(this.node.attrs.attributes as string);
 		const across = side === 'left' ? event.clientX - column.left : side === 'right' ? column.right - event.clientX : 2 * Math.abs(event.clientX - (column.left + column.width / 2));
 		const percent = Math.round((across / column.width) * 100 / SNAP) * SNAP;
@@ -596,16 +853,28 @@ class FigureView implements NodeView {
 		this.badge.textContent = `${this.dragged}%`;
 	};
 
-	private onResizeEnd = (): void => {
-		window.removeEventListener('pointermove', this.onResizeMove);
-		window.removeEventListener('pointerup', this.onResizeEnd);
-		this.dom.classList.remove('is-resizing');
-		const dragged = this.dragged;
-		this.dragged = null;
+	private onResizeEnd = (event: PointerEvent): void => {
+		if (event.pointerId !== this.grip?.id) return;
+		const dragged = this.stopResize();
 		if (dragged === null) return;
-		const attributes = withWidth(this.node.attrs.attributes, dragged >= 100 ? null : `${dragged}%`);
+		// As wide as the column: without a width when it is so by itself, a small picture with one.
+		const byItself = dragged >= 100 && this.image.naturalWidth >= this.dom.clientWidth;
+		const attributes = withWidth(this.node.attrs.attributes, byItself ? null : `${dragged}%`);
 		if (attributes === this.node.attrs.attributes) this.draw();
 		else this.setAttrs({ attributes });
+	};
+
+	/** The finger taken by the page's scrolling, or Esc: as it was. */
+	private onResizeCancel = (): void => {
+		this.stopResize();
+		this.draw();
+	};
+
+	private onResizeKey = (event: KeyboardEvent): void => {
+		if (event.key !== 'Escape') return;
+		event.preventDefault();
+		event.stopPropagation();
+		this.onResizeCancel();
 	};
 }
 

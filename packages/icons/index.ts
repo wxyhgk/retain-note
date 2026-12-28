@@ -48,6 +48,7 @@ export const RotateCw = /* @__PURE__ */ component(actions.rotateCw);
 export const RefreshCw = /* @__PURE__ */ component(actions.refreshCw);
 export const Maximize2 = /* @__PURE__ */ component(actions.maximize2);
 export const Minimize2 = /* @__PURE__ */ component(actions.minimize2);
+export const Crop = /* @__PURE__ */ component(actions.crop);
 export const Expand = /* @__PURE__ */ component(actions.expand);
 export const Scaling = /* @__PURE__ */ component(actions.scaling);
 export const ExternalLink = /* @__PURE__ */ component(actions.externalLink);
@@ -302,6 +303,7 @@ export const FilePlay = /* @__PURE__ */ component(objects.fileVideo);
 // blocks.ts
 export const Bold = /* @__PURE__ */ component(blocks.bold);
 export const Callout = /* @__PURE__ */ component(blocks.callout);
+export const AltText = /* @__PURE__ */ component(blocks.altText);
 export const Captions = /* @__PURE__ */ component(blocks.caption);
 export const RemoveFormatting = /* @__PURE__ */ component(blocks.clearFormat);
 export const Code = /* @__PURE__ */ component(blocks.code);
