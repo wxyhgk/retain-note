@@ -293,14 +293,14 @@
 - **测试**：`tests/e2e/database-block.spec.ts`；`packages/database/test/clipboard.test.ts`
 
 ### 筛选、排序、搜索、分组、底部计算
-- **怎么用**：右上角按钮筛选（按列的类型：含、=、早于、是其中之一……）、排序（可以好几条，拖 ⋮⋮ 换先后）、搜索，用着的显示成蓝色小标签；右上角的「新建」把新的一行放在最前，行下面的「+ 新建」放在最后，看板里列头的「+」和列底的「新建」同理（排着序时按排序）；筛选着新建一行，会带上筛选要的值（选项、勾选、「是」什么）；视图设置的「分组」按单选或勾选列分组、可折叠；每列底下选一种计算（计数、求和、平均、最早……），按筛选后的行算。
-- **代码**：`src/retainnote/editor/database/database-filters.tsx`、`packages/database/config.ts`（`filterOps`、`calculate`）
-- **测试**：`tests/e2e/database-block.spec.ts`；`packages/database/test/config.test.ts`
+- **怎么用**：右上角按钮筛选（按列的类型：含、=、早于、是其中之一……）、排序（可以好几条，拖 ⋮⋮ 换先后）、搜索，用着的显示成蓝色小标签；右上角的「新建」把新的一行放在最前，行下面的「+ 新建」放在最后，看板里列头的「+」和列底的「新建」同理（排着序时按排序）；筛选着新建一行，会带上筛选要的值（选项、勾选、「是」什么）；日期能按「今天、本周、过去 7 天……」筛，存的是这个词，按打开那天算；要「或」用「高级筛选」（筛选菜单的最下面，或在一个筛选标签里「转成高级筛选」）：每行以「当」「且」「或」开头，能复制、删除，能加条件组；视图设置的「分组」按单选或勾选列分组、可折叠；每列底下选一种计算（计数、求和、平均、最早……），按筛选后的行算。
+- **代码**：`src/retainnote/editor/database/database-filters.tsx`、`src/retainnote/editor/database/database-advanced-filter.tsx`（高级筛选）、`src/retainnote/editor/database/database-filter-value.tsx`、`packages/database/filters.ts`（条件组、相对日期）、`packages/database/config.ts`（`filterOps`、`passes`、`calculate`）
+- **测试**：`tests/e2e/database-filters.spec.ts`、`tests/e2e/database-block.spec.ts`；`packages/database/test/filters.test.ts`、`packages/database/test/config.test.ts`
 
 ### 行：拖动排序、多选批量改、删除
 - **怎么用**：行左边的 ⋮⋮ 拖动排顺序；点它，或右键这一行：在侧边预览、整页、新标签页打开，复制链接（粘到笔记里就指向这一页）、复制一份、移到别的页面或另一个数据库，在上面、下面插入一行，删除。看板和画廊的卡片右上角的 ⋯ 或右键是同一份菜单；键盘选中卡片后方向键换卡片，↩ 打开，⇧F10 出菜单。行左边的小方框选几行（⇧ 选一串），表头上浮出操作条：「编辑属性」给这几行一起改（多选是加上或去掉一个，文字、数字、日期直接写），复制，移到…，删除。
 - **移到另一个数据库**：「移到…」或直接拖过去（也能拖到看板的一列、页面树、正文）；同名的列带着值，没有的列值留在页面里；提示条能撤销。各种情况见[数据库](../writing/database.md)。
-- **代码**：`src/retainnote/common/row-drag.ts`、`src/retainnote/server/articles/databases.mjs`（`movePage`）、`src/retainnote/editor/database/DatabaseTable.tsx`（`RowMenu`）、`src/retainnote/editor/database/DatabaseChosen.tsx`、`src/retainnote/editor/database/DatabaseView.tsx`（`askedFor`）
+- **代码**：`src/retainnote/common/row-drag.ts`、`src/retainnote/server/articles/databases.mjs`（`movePage`）、`src/retainnote/editor/database/DatabaseTable.tsx`（`RowMenu`）、`src/retainnote/editor/database/DatabaseChosen.tsx`、`packages/database/config.ts`（`askedFor`、`withMade`）
 - **测试**：`tests/e2e/database-move.spec.ts`、`tests/e2e/database-block.spec.ts`、`tests/e2e/database-notion.spec.ts`
 
 ### 视图：表格、看板、画廊、日历、列表

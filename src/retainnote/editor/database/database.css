@@ -310,6 +310,45 @@
 .db-pop .db-filter-head { display: flex; align-items: center; gap: 2px; padding: 2px 2px 2px 8px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); }
 .db-pop .db-filter-column { font-weight: 500; color: rgb(var(--black)); }
 :is(.db, .db-pop) .db-grow { flex: 1; }
+.db .db-chips-note { color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); }
+/* A day by a word (今天, 本周…), over the calendar. */
+.db-pop .db-day-words { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 8px 0; }
+.db-pop .db-day-word { height: 26px; padding: 0 8px; border-radius: var(--retainnote-radius-sm); box-shadow: var(--retainnote-ring-strong); font-size: var(--retainnote-fs-ui); }
+.db-pop .db-day-word:hover { background: var(--retainnote-hover); }
+.db-pop .db-day-word:focus-visible { outline: 2px solid var(--retainnote-focus); outline-offset: 1px; }
+.db-pop .db-day-word[aria-pressed='true'] { background: var(--retainnote-selected); font-weight: 500; }
+.db-pop.db-advanced { max-width: calc(100vw - 16px); }
+/* 高级筛选: a line for each condition: 当, 且 or 或; its column, how, of what; copied, taken away. */
+.db-pop .db-rules { display: flex; flex-direction: column; gap: 6px; padding: 4px; }
+.db-pop .db-rule { display: flex; align-items: flex-start; gap: 6px; }
+.db-pop .db-rule-lead { display: flex; flex: none; align-items: center; justify-content: flex-end; width: 52px; height: 28px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); }
+.db-pop .db-rule-lead > span:not(.db-choose) { padding-right: 8px; }
+.db-pop .db-rule-lead .db-choose { width: 100%; }
+.db-pop .db-rule-parts { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; }
+.db-pop .db-rule-parts > .db-rule-column { flex: 0 1 130px; }
+.db-pop .db-rule-parts > .db-rule-op { flex: 0 1 112px; }
+.db-pop .db-rule-parts > .db-rule-value { flex: 1; width: auto; min-width: 0; height: 28px; margin: 0; }
+.db-pop .db-rule-pick { display: flex; align-items: center; gap: 4px; padding: 0 6px 0 8px; overflow: hidden; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); font-size: var(--retainnote-fs-ui); text-align: left; white-space: nowrap; }
+.db-pop .db-rule-pick:hover { background: var(--retainnote-hover); }
+.db-pop .db-rule-pick:focus-visible { border-color: var(--retainnote-select-edge); outline: none; box-shadow: var(--retainnote-select-halo); }
+.db-pop .db-rule-pick > svg { flex: none; width: 14px; height: 14px; margin-left: auto; color: rgb(var(--gray)); }
+.db-pop .db-rule-tools { display: flex; flex: none; align-items: center; height: 28px; }
+.db-pop .db-rule-group { flex: 1; min-width: 0; border-radius: var(--retainnote-radius-md); background: var(--retainnote-hover); }
+.db-pop .db-rule-add { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; height: 28px; padding: 0 8px; border-radius: var(--retainnote-radius-sm); color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); }
+.db-pop .db-rule-add svg { width: 14px; height: 14px; }
+.db-pop .db-rule-add:is(:hover, :focus-visible) { background: var(--retainnote-selected); outline: none; }
+/* Little room: the column and the tools on a line, how and of what under them. */
+@media (max-width: 640px) {
+	.db-pop .db-rule { display: grid; grid-template-columns: 46px minmax(0, 2fr) minmax(0, 3fr) auto; gap: 4px; }
+	.db-pop .db-rule-lead { width: 46px; }
+	.db-pop .db-rule-parts { display: contents; }
+	.db-pop .db-rule-parts > .db-rule-column { grid-column: 2 / 4; }
+	.db-pop .db-rule-tools { grid-area: 1 / 4; }
+	.db-pop .db-rule-parts > .db-rule-op { grid-area: 2 / 2; }
+	.db-pop .db-rule-parts > .db-rule-value { grid-area: 2 / 3 / auto / -1; }
+	.db-pop .db-rule-parts > .db-rule-column + .db-rule-value { grid-column-start: 2; }
+	.db-pop .db-rule-group { grid-area: 2 / 1 / auto / -1; }
+}
 
 /* Choosing: those chosen and a field at the top, the choices under. */
 .db-pop .db-options-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 38px; padding: 6px 9px; border-bottom: 1px solid var(--retainnote-line); background: var(--retainnote-hover); }
@@ -621,4 +660,6 @@
 	.db .db-list-row, .db .db-event { min-height: 40px; }
 	.db .db-event { justify-content: center; }
 	.db .db-calendar-head .db-icon-button, .db .db-day-more { min-width: 40px; height: 40px; }
+	.db-pop .db-rule-lead, .db-pop .db-rule-tools, .db-pop .db-rule-add, .db-pop .db-day-word, .db-pop .db-rule .db-select, .db-pop .db-rule-parts > .db-rule-value { height: 40px; }
+	.db-pop .db-rule-tools .db-icon-button { width: 36px; height: 40px; }
 }

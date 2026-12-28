@@ -26,6 +26,9 @@
 
 import { t } from '@blog/i18n/index.mjs';
 import { DATABASE_ID, settingsProblem } from './blocks.mjs';
+import { asks, dayText, isGroup, isRelativeDay, mapFilters, readGroup, relativeDays, type Filter, type FilterGroup, type FilterOp, type FilterRule } from './filters.ts';
+
+export * from './filters.ts';
 
 /** `ai`: words an AI writes for each row (as Ramet's AI 属性), kept as a text column keeps them; typed over by hand too. */
 export type ColumnType = 'text' | 'number' | 'select' | 'multi' | 'date' | 'checkbox' | 'url' | 'ai';
@@ -51,12 +54,6 @@ export type Column = {
 export const OPTION_COLORS = ['gray', 'blue', 'orange', 'brown', 'yellow', 'pink', 'green', 'purple', 'red'] as const;
 export type OptionColor = (typeof OPTION_COLORS)[number];
 export type Sort = { column: string; dir: 'asc' | 'desc' };
-/**
- * A row is shown when its value in `column` is as `op` says of `value`: words held (`contains`), a number or a date
- * compared, one of some choices (`any`, `value` a list), a box ticked or not (`checked`, `"true"`), nothing in it.
- */
-export type FilterOp = 'contains' | 'not-contains' | 'is' | 'is-not' | 'gt' | 'lt' | 'ge' | 'le' | 'before' | 'after' | 'any' | 'none' | 'checked' | 'empty' | 'not-empty';
-export type Filter = { column: string; op: FilterOp; value: string | string[] };
 export type ViewType = 'table' | 'board' | 'gallery' | 'calendar' | 'list';
 export const VIEW_TYPES: ViewType[] = ['table', 'board', 'gallery', 'calendar', 'list'];
 /**
@@ -76,6 +73,8 @@ export type ViewSettings = {
 	type: ViewType;
 	sorts: Sort[];
 	filter: Filter[];
+	/** 高级筛选: conditions with 或, or in groups; those of `filter` must hold besides (filters.ts). */
+	filterGroup?: FilterGroup;
 	group: string | null;
 	tableGroup: string | null;
 	calcs: Record<string, CalcKind>;
@@ -103,6 +102,7 @@ export type DatabaseConfig = {
 	/** The order, the first deciding, the next between those equal by it…; none: the tree's. */
 	sorts: Sort[];
 	filter: Filter[];
+	filterGroup?: FilterGroup;
 	/** The column the board's lists are by (a single choice, a box). */
 	group: string | null;
 	/** The template a new row is made from (templates/), or none. */
@@ -240,6 +240,11 @@ export function readConfig(text: string): DatabaseConfig {
 	const unique = columns.filter((column, index) => columns.findIndex((other) => other.name === column.name) === index);
 	const shared = unique.map(ownColumn);
 	const several = Array.isArray(raw.views) && raw.views.some((each) => each && typeof each === 'object');
+	// A second view added by a RetainNote from before `filterGroup`: it left the first one's at the top.
+	if (several && !('view' in raw) && raw.filterGroup) {
+		const first = (raw.views as unknown[]).findIndex((each) => each && typeof each === 'object' && !Array.isArray(each));
+		raw.views = (raw.views as object[]).map((each, index) => (index === first ? { filterGroup: raw.filterGroup, ...each } : each));
+	}
 	const viewsOwn = Object.fromEntries(Object.entries(raw).filter(([name]) => VIEW_FIELDS.has(name)));
 	/** The settings at the top (as written with one view; a view's, handed around as `DatabaseConfig`) as a view's. */
 	const atTop = (view: Record<string, unknown>) =>
@@ -278,8 +283,8 @@ const VIEW_ID = /^[a-z0-9]{6}$/u;
  * The settings known here, of a view and of a database (`sort`: from before `sorts`). Any other (a program's own, a
  * later RetainNote's) is handed around and written back as it is: what does not know it must not throw it away.
  */
-const VIEW_FIELDS = new Set(['id', 'name', 'type', 'sorts', 'sort', 'filter', 'group', 'tableGroup', 'calcs', 'titleWrap', 'titleWidth', 'openAs', 'hidden', 'wrap', 'widths', 'cover', 'cardSize', 'calendarBy']);
-const CONFIG_FIELDS = new Set(['id', 'title', 'columns', 'view', 'sorts', 'sort', 'filter', 'group', 'template', 'titleWrap', 'titleWidth', 'openAs', 'tableGroup', 'calcs', 'cover', 'cardSize', 'calendarBy', 'views', 'viewIndex', 'broken']);
+const VIEW_FIELDS = new Set(['id', 'name', 'type', 'sorts', 'sort', 'filter', 'filterGroup', 'group', 'tableGroup', 'calcs', 'titleWrap', 'titleWidth', 'openAs', 'hidden', 'wrap', 'widths', 'cover', 'cardSize', 'calendarBy']);
+const CONFIG_FIELDS = new Set(['id', 'title', 'columns', 'view', 'sorts', 'sort', 'filter', 'filterGroup', 'group', 'template', 'titleWrap', 'titleWidth', 'openAs', 'tableGroup', 'calcs', 'cover', 'cardSize', 'calendarBy', 'views', 'viewIndex', 'broken']);
 const unknownIn = (settings: object | undefined, known: Set<string>) => Object.fromEntries(Object.entries(settings ?? {}).filter(([name]) => !known.has(name)));
 
 /** A view's settings as written, checked against the database's columns: what is not right, as a new view has it. */
@@ -289,7 +294,12 @@ function readView(raw: Record<string, unknown>, columns: Column[]): ViewSettings
 	const names = (list: unknown) => (Array.isArray(list) ? [...new Set(list.filter((name): name is string => typeof name === 'string' && named.has(name) && name !== TITLE))] : []);
 	// `sort` (one) as it was written before `sorts`.
 	const sorts = (Array.isArray(raw.sorts) ? raw.sorts : raw.sort ? [raw.sort] : []) as Sort[];
-	const filters = (Array.isArray(raw.filter) ? raw.filter : []) as Array<Partial<Filter>>;
+	const readFilter = (asked: unknown): Filter | null => {
+		const each = asked as Partial<Filter> | null;
+		if (!each || typeof each.column !== 'string' || !named.has(each.column)) return null;
+		return { column: each.column, op: OPS.includes(each.op as FilterOp) ? (each.op as FilterOp) : 'contains', value: Array.isArray(each.value) ? each.value.map(String) : typeof each.value === 'string' ? each.value : '' };
+	};
+	const filterGroup = readGroup(raw.filterGroup, readFilter);
 	const widths = raw.widths && typeof raw.widths === 'object' && !Array.isArray(raw.widths) ? (raw.widths as Record<string, unknown>) : {};
 	return {
 		...unknownIn(raw, VIEW_FIELDS),
@@ -297,9 +307,8 @@ function readView(raw: Record<string, unknown>, columns: Column[]): ViewSettings
 		name: typeof raw.name === 'string' ? raw.name.trim().slice(0, 80) : '',
 		type: VIEW_TYPES.includes(raw.type as ViewType) ? (raw.type as ViewType) : 'table',
 		sorts: sorts.filter((sort, index) => sort && named.has(sort.column) && (sort.dir === 'asc' || sort.dir === 'desc') && sorts.findIndex((other) => other?.column === sort.column) === index).map((sort) => ({ column: sort.column, dir: sort.dir })),
-		filter: filters
-			.filter((each) => each && typeof each.column === 'string' && named.has(each.column))
-			.map((each) => ({ column: each.column!, op: OPS.includes(each.op as FilterOp) ? (each.op as FilterOp) : 'contains', value: Array.isArray(each.value) ? each.value.map(String) : typeof each.value === 'string' ? each.value : '' })),
+		filter: (Array.isArray(raw.filter) ? raw.filter : []).map(readFilter).filter((each): each is Filter => each !== null),
+		...(filterGroup ? { filterGroup } : {}),
 		group: choice(raw.group) ? (raw.group as string) : null,
 		tableGroup: choice(raw.tableGroup) ? (raw.tableGroup as string) : null,
 		calcs: Object.fromEntries(
@@ -351,6 +360,7 @@ export function showView(config: Pick<DatabaseConfig, 'id' | 'title' | 'columns'
 		view: view.type,
 		sorts: view.sorts,
 		filter: view.filter,
+		...(view.filterGroup ? { filterGroup: view.filterGroup } : {}),
 		group: view.group,
 		tableGroup: view.tableGroup,
 		calcs: view.calcs,
@@ -375,6 +385,7 @@ export function keptViews(config: DatabaseConfig): ViewSettings[] {
 		type: config.view,
 		sorts: config.sorts,
 		filter: config.filter,
+		...(config.filterGroup ? { filterGroup: config.filterGroup } : {}),
 		group: config.group,
 		tableGroup: config.tableGroup,
 		calcs: config.calcs,
@@ -404,7 +415,7 @@ export function renamedInViews(views: ViewSettings[], from: string, to: string):
 	return views.map((view) => ({
 		...view,
 		sorts: view.sorts.map((each) => ({ ...each, column: named(each.column) })),
-		filter: view.filter.map((each) => ({ ...each, column: named(each.column) })),
+		...mapFilters(view, (each) => ({ ...each, column: named(each.column) })),
 		group: view.group === null ? null : named(view.group),
 		tableGroup: view.tableGroup === null ? null : named(view.tableGroup),
 		calcs: Object.fromEntries(Object.entries(view.calcs).map(([name, kind]) => [named(name), kind])),
@@ -472,6 +483,7 @@ export function writeConfig(config: DatabaseConfig): string {
 		kept.view = shown.view;
 		if (shown.sorts.length) kept.sorts = shown.sorts;
 		if (shown.filter.length) kept.filter = shown.filter;
+		if (shown.filterGroup) kept.filterGroup = shown.filterGroup;
 		if (shown.group) kept.group = shown.group;
 		if (config.template) kept.template = config.template;
 		if (shown.titleWrap) kept.titleWrap = true;
@@ -503,6 +515,7 @@ function viewText(view: ViewSettings): Record<string, unknown> {
 	kept.type = view.type;
 	if (view.sorts.length) kept.sorts = view.sorts;
 	if (view.filter.length) kept.filter = view.filter;
+	if (view.filterGroup) kept.filterGroup = view.filterGroup;
 	if (view.group) kept.group = view.group;
 	if (view.titleWrap) kept.titleWrap = true;
 	if (view.titleWidth) kept.titleWidth = view.titleWidth;
@@ -547,8 +560,11 @@ export function choicesOf(value: unknown): string[] {
 
 const nothing = (value: unknown) => value === null || value === undefined || value === '' || value === false || (Array.isArray(value) && value.length === 0);
 
-/** Whether a row's value passes a filter (one not filled in yet lets all through). */
-export function passes(value: unknown, filter: Filter): boolean {
+/**
+ * Whether a row's value passes a filter (one not filled in yet lets all through). `type`: its column's kind; a date's is
+ * compared by its day, and to the days a word (今天, 本周…) means now.
+ */
+export function passes(value: unknown, filter: Filter, type?: ColumnType): boolean {
 	const { op } = filter;
 	if (op === 'empty') return nothing(value);
 	if (op === 'not-empty') return !nothing(value);
@@ -563,6 +579,12 @@ export function passes(value: unknown, filter: Filter): boolean {
 	}
 	const text = Array.isArray(wanted) ? wanted.join(', ') : wanted;
 	if (text === '') return true;
+	if (type === 'date' && (op === 'is' || op === 'before' || op === 'after')) {
+		if (nothing(value)) return false;
+		const day = shown(value).replace(/^(\d{4}-\d{2}-\d{2})T.*$/u, '$1');
+		const { from, to } = isRelativeDay(text) ? relativeDays(text) : { from: text, to: text };
+		return op === 'before' ? day < from : op === 'after' ? day > to : day >= from && day <= to;
+	}
 	if (op === 'gt' || op === 'lt' || op === 'ge' || op === 'le' || ((op === 'is' || op === 'is-not') && typeof value === 'number')) {
 		if (nothing(value) || !Number.isFinite(Number(text))) return op === 'is-not';
 		const a = Number(value);
@@ -587,16 +609,27 @@ export function passes(value: unknown, filter: Filter): boolean {
 	}
 }
 
+/** Whether a row passes a group; null: nothing is asked in it yet (it has no say). */
+function passesGroup(row: Row, group: FilterGroup, typeOf: (column: string) => ColumnType): boolean | null {
+	const said = group.rules
+		.map((rule) => (isGroup(rule) ? passesGroup(row, rule, typeOf) : asks(rule) ? passes(valueOf(row, rule.column), rule, typeOf(rule.column)) : null))
+		.filter((each) => each !== null);
+	if (!said.length) return null;
+	return group.match === 'any' ? said.includes(true) : !said.includes(false);
+}
+
 /** The rows shown: those the filters and the words searched for let through, in the sorts' order (else the tree's). */
 export function visibleRows(rows: Row[], config: DatabaseConfig, search = ''): Row[] {
 	const sought = search.trim().toLocaleLowerCase('zh-CN');
+	const typeOf = (name: string) => config.columns.find((column) => column.name === name)?.type ?? 'text';
+	const { filterGroup } = config;
 	const kept = rows.filter(
 		(row) =>
-			config.filter.every((filter) => passes(valueOf(row, filter.column), filter)) &&
+			config.filter.every((filter) => passes(valueOf(row, filter.column), filter, typeOf(filter.column))) &&
+			(!filterGroup || passesGroup(row, filterGroup, typeOf) !== false) &&
 			(!sought || [row.title, ...Object.values(row.props).map(shown)].some((text) => text.toLocaleLowerCase('zh-CN').includes(sought))),
 	);
 	if (!config.sorts.length) return kept;
-	const typeOf = (name: string) => config.columns.find((column) => column.name === name)?.type ?? 'text';
 	return [...kept].sort((left, right) => {
 		for (const sort of config.sorts) {
 			const a = valueOf(left, sort.column);
@@ -614,6 +647,44 @@ export function visibleRows(rows: Row[], config: DatabaseConfig, search = ''): R
 		}
 		return 0;
 	});
+}
+
+/** The rows shown (`shown`, of visibleRows), and those just made (`made`) though they do not pass, where they would be. */
+export function withMade(shown: Row[], rows: Row[], config: DatabaseConfig, made: ReadonlySet<string>): Row[] {
+	const here = new Set(shown.map((row) => row.slug));
+	if (!rows.some((row) => made.has(row.slug) && !here.has(row.slug))) return shown;
+	return visibleRows(rows, { ...config, filter: [], filterGroup: undefined }).filter((row) => here.has(row.slug) || made.has(row.slug));
+}
+
+/**
+ * The values a new row has to pass the filters in force (as Notion fills them in): a choice asked for, a box ticked, a
+ * value it is to be, a day (today, when it is among those asked for). Of conditions any of which will do, none: which
+ * one is meant is not known (withMade keeps the row in sight).
+ */
+export function askedFor(config: Pick<DatabaseConfig, 'columns' | 'filter' | 'filterGroup'>): Record<string, unknown> {
+	const props: Record<string, unknown> = {};
+	const ask = (rule: FilterRule): void => {
+		if (isGroup(rule)) {
+			const said = rule.rules.filter(asks);
+			if (rule.match === 'all' || said.length === 1) said.forEach(ask);
+			return;
+		}
+		const { column: name, op, value } = rule;
+		const column = config.columns.find((each) => each.name === name);
+		if (!column || props[name] !== undefined) return;
+		if (op === 'any' && Array.isArray(value) && value[0]) props[name] = column.type === 'multi' ? [value[0]] : value[0];
+		else if (op === 'checked' && value !== 'false') props[name] = true;
+		else if (op === 'is' && column.type === 'date' && isRelativeDay(value)) {
+			const [{ from, to }, today] = [relativeDays(value), dayText(new Date())];
+			props[name] = from <= today && today <= to ? today : from;
+		} else if (op === 'is' && typeof value === 'string' && value.trim()) {
+			const kept = coerceValue(column.type, value.trim());
+			if (kept !== null) props[name] = kept;
+		}
+	};
+	config.filter.forEach(ask);
+	if (config.filterGroup) ask(config.filterGroup);
+	return props;
 }
 
 /**

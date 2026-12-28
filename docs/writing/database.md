@@ -63,6 +63,45 @@
 | 多选，有几个 | 单选 | 照原样留着，不改 |
 | 任何值 | 没有这一列 | 留在页面里，提示条里写着是哪几列；以后加了同名的列就显示 |
 
+## 筛选
+
+只有「都要满足」的条件写在视图的 `filter` 里；用了「或」或条件组才多一项 `filterGroup`，两项都有时都要满足：
+
+```json
+"filterGroup": { "match": "any", "rules": [
+  { "column": "状态", "op": "any", "value": ["完成"] },
+  { "match": "all", "rules": [{ "column": "能量", "op": "lt", "value": "-76" }, { "column": "日期", "op": "is", "value": "this-week" }] }
+] }
+```
+
+| 情形 | 结果 |
+|---|---|
+| `match` | `any` 满足一条就行，`all` 都要满足 |
+| 条件还没填值 | 不算数，在「或」里也不会放进所有行 |
+| 高级筛选里只剩「且」，没有条件组 | 关上后变回一排小标签，写回 `filter` |
+| 改列名、改选项名、删选项 | 每个视图、组里的条件一起改 |
+| 删列、改列的类型 | 每个视图、组里这一列的条件去掉 |
+| 没有「组」这回事的旧版 RetainNote | 不认识 `filterGroup`：只按 `filter` 筛（会多显示一些行），改别的设置时原样写回；在那里改列名，组里的不会跟着改 |
+
+日期的值除了 `2026-10-20`，还能是一个词，文件里存的就是这个词，显示时按这台电脑当天的日期算：
+
+| 词 | 是哪几天 |
+|---|---|
+| `today`、`yesterday`、`tomorrow` | 今天、昨天、明天 |
+| `past-7-days`、`next-7-days` | 过去、未来 7 天，都含今天 |
+| `this-week` | 本周，周一到周日 |
+| `this-month` | 本月 |
+
+「早于」一段日子是在它第一天之前，「晚于」是在最后一天之后。旧版不认识这些词，把它们当成日期的字来比：「是」一行也不显示，文件不会改坏。
+
+筛选着新建一行：
+
+| 筛选 | 新的一行 |
+|---|---|
+| 都要满足的条件（组里的「且」也算） | 带上要的选项、勾选、「是」的值；日期的词带上今天（今天不在里面就是那段的第一天） |
+| 「或」 | 不替你猜，什么都不填 |
+| 建好后不符合筛选 | 先留在原处，标签那一排写着有几行；换了筛选、视图或重新打开后收起 |
+
 ## 不合规矩的值
 
 列的类型和值对不上，多半是 AI 或手写改了 `props:`，或者列换过类型。原则是照它写的样子显示，不改文件。
@@ -86,4 +125,4 @@
 
 写坏期间不会拿空设置盖掉它：加列、加选项这类操作会报错，各行的页面不受影响。
 
-测试：`tests/e2e/database-views.spec.ts`、`tests/e2e/database-move.spec.ts`、`tests/e2e/database-notion.spec.ts`、`packages/database/test/config.test.ts`、`src/retainnote/server/articles/databases.test.mjs`。
+测试：`tests/e2e/database-views.spec.ts`、`tests/e2e/database-move.spec.ts`、`tests/e2e/database-notion.spec.ts`、`tests/e2e/database-filters.spec.ts`、`packages/database/test/config.test.ts`、`packages/database/test/filters.test.ts`、`src/retainnote/server/articles/databases.test.mjs`。
