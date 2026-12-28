@@ -1454,3 +1454,33 @@ test('each turn kept with what was said to begin it: when, by which AI and model
 	const read = await again.find(old.id);
 	assert.ok(read.items.length > 0 && read.items.every((item) => !('turn' in item)));
 });
+
+test('an answer that never pauses is written as it comes, not only once it is over', async (t) => {
+	const cwd = await mkdtemp(join(tmpdir(), 'agent-steady-'));
+	const store = new ChatStore(join(cwd, 'chats'));
+	const sessions = new AgentSessions({ binFolder: cwd, store });
+	t.after(async () => {
+		sessions.closeAll();
+		await removed(cwd);
+	});
+	const session = await sessions.start({ agent, cwd });
+	const saved = [];
+	const save = store.save.bind(store);
+	store.save = (record, options) => {
+		saved.push({ at: performance.now(), running: session.state === 'running', words: JSON.stringify(record.items).length });
+		return save(record, options);
+	};
+	const from = performance.now();
+	// Words every 15 ms for some seconds, never 400 ms apart.
+	const turn = session.prompt('压测');
+	await new Promise((resolve) => setTimeout(resolve, 5000));
+	assert.equal(session.state, 'running');
+	const during = saved.filter(({ running }) => running);
+	// The first within two seconds or so, then again; not at every word.
+	assert.ok(during.length >= 2 && during.length <= 4, JSON.stringify(saved));
+	assert.ok(during[0].at - from < 3000, JSON.stringify(saved));
+	assert.ok(during.at(-1).words > during[0].words);
+	assert.match(await readFile(join(cwd, 'chats', session.id, 'ai', 'conversation.json'), 'utf8'), /第 1 步/u);
+	await session.cancel();
+	await turn;
+});
