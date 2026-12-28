@@ -4,7 +4,8 @@
 // made on disk (an article open in it shows the change to accept or reject).
 import { createHash, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { relative, resolve } from 'node:path';
+import { extname, relative, resolve } from 'node:path';
+import { Readable } from 'node:stream';
 
 import { articleAddress } from '@blog/markdown/articles/rules.mjs';
 import { articleProperties, parseArticleSource } from '../../articles/schemas.mjs';
@@ -47,8 +48,10 @@ import { ArticleFilesText, articleFilesTextFolder } from '../server/articles/art
 import { attachedPaths } from '../server/articles/attached-names.mjs';
 import { PageFiles } from '../server/articles/page-files.mjs';
 import { retainnoteBlogRoot } from '../server/articles/page-version.mjs';
+import { webPictureName } from '../server/files/web-picture.mjs';
 import { notesRoot } from '../server/notes-root.mjs';
 import { autoSlug, freeSlug, isAutoSlug, readableSlug } from '@blog/document/page-names.ts';
+import { diffLines } from '@blog/document/text-diff.ts';
 import { filesNamed } from '@blog/document/files-named.ts';
 import { markdownOutline, markdownSection } from './markdown-section.mjs';
 import { t } from '@blog/i18n/index.mjs';
@@ -78,6 +81,27 @@ function decodeNoteCursor(cursor, query) {
 
 /** Reading the web (server/web/), loaded when first asked for: the command line and the MCP server start without it. */
 const web = () => Promise.all([import('../server/web/web-article.mjs'), import('../server/web/web-clip.mjs'), import('../server/web/web-search.mjs')]).then(([article, clip, search]) => ({ ...article, ...clip, ...search }));
+
+/** The most add_file takes from an address. */
+const ADD_FILE_BYTES = 50 * 1024 * 1024;
+const PICTURE_FILE = /\.(?:png|jpe?g|gif|webp|svg|avif|bmp|tiff?)$/iu;
+
+/** The last part of an address's path, as a file's name; '' for none. */
+function lastPart(address) {
+	const part = new URL(address).pathname.split('/').at(-1);
+	try {
+		return decodeURIComponent(part);
+	} catch {
+		return part;
+	}
+}
+
+/** A time asked for, in ms: a day alone is its midnight here, not in UTC. */
+function timeOf(asked, field) {
+	const time = typeof asked === 'string' ? new Date(/^\d{4}-\d{2}-\d{2}$/u.test(asked) ? `${asked}T00:00` : asked).getTime() : NaN;
+	if (Number.isNaN(time)) throw Object.assign(new RetainNoteOpsError(t('{field} 要写成 YYYY-MM-DD 或 ISO 时间', { field })), { statusCode: 400, code: 'INVALID_ARGUMENTS' });
+	return time;
+}
 
 export class RetainNoteOpsError extends Error {
 	constructor(message) {
@@ -339,6 +363,30 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 		}
 	};
 
+	/** Pages found for `query`, only those the filters keep (search_pages'): looked for among all, then the first `limit`. */
+	const searchKept = async (query, limit, { under, tag, draft, title_only: titleOnly, modified_after: after, modified_before: before }) => {
+		if ([under, tag, draft, titleOnly, after, before].every((filter) => filter === undefined)) return articles.search(query, { limit });
+		const from = after === undefined ? -Infinity : timeOf(after, 'modified_after');
+		const to = before === undefined ? Infinity : timeOf(before, 'modified_before');
+		const all = new Map((await pages()).map((page) => [page.slug, page]));
+		if (under !== undefined && !all.has(under)) throw noPage(under);
+		const isUnder = (slug) => {
+			const seen = new Set();
+			for (let at = slug; at && !seen.has(at); at = all.get(at)?.parent) {
+				if (at === under) return true;
+				seen.add(at);
+			}
+			return false;
+		};
+		const words = String(query ?? '').trim().toLowerCase().split(/\s+/u);
+		const found = (await articles.search(query, { limit: 10_000 })).filter(({ slug }) => {
+			const page = all.get(slug);
+			return page && (under === undefined || isUnder(slug)) && (tag === undefined || page.tags?.includes(tag)) && (draft === undefined || Boolean(page.draft) === draft)
+				&& (!titleOnly || words.every((word) => page.title.toLowerCase().includes(word))) && page.modified >= from && page.modified < to;
+		});
+		return found.slice(0, Math.max(1, Number.isInteger(limit) ? limit : 30));
+	};
+
 	const operations = {
 		async controlTree(method, input) {
 			const address = await retainnoteUrl();
@@ -442,9 +490,9 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 		},
 
 		/** The pages whose title or text holds every word of `query`, with the lines they are on. */
-		/** @param {{ query: string, limit?: number }} args */
-		async searchPages({ query, limit }) {
-			const pages = await articles.search(query, { limit });
+		/** @param {{ query: string, limit?: number, under?: string, tag?: string, draft?: boolean, title_only?: boolean, modified_after?: string, modified_before?: string }} args */
+		async searchPages({ query, limit, ...filters }) {
+			const pages = await searchKept(query, limit, filters);
 			const words = typeof query === 'string' ? query.trim().toLowerCase().split(/\s+/u) : [];
 			return pages.map((page) => {
 				// matches keeps its existing meaning: only real lines in the Markdown body.
@@ -851,18 +899,25 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 		 * after the properties), and any of `title`, `description`, `tags`,
 		 * `icon`. The text before is kept in its history.
 		 */
-		/** @param {{ slug: string, body?: string, title?: string, description?: string, tags?: string[], icon?: string, props?: Record<string, unknown> }} args */
-		async updatePage({ slug, body, title, description, tags, icon, props }) {
+		/** @param {{ slug: string, body?: string, title?: string, description?: string, tags?: string[], icon?: string, heroImage?: string, props?: Record<string, unknown> }} args */
+		async updatePage({ slug, body, title, description, tags, icon, heroImage, props }) {
 			const original = await articles.read(slug);
+			if (heroImage) {
+				const path = heroImage.replace(/^\.\//u, '');
+				if (!(await manager.list(slug)).some((entry) => entry.path === path && entry.kind === 'file')) {
+					throw refusedAs('FILE_NOT_FOUND', t('这一页没有 {path}', { path }), t('先用 add_file 把图放进这一页，再写它返回的路径'));
+				}
+			}
 			const { source, properties } = original;
 			let next = source;
-			if (title !== undefined || description !== undefined || tags !== undefined || icon !== undefined) {
+			if (title !== undefined || description !== undefined || tags !== undefined || icon !== undefined || heroImage !== undefined) {
 				next = updateRetainNoteFrontmatter(next, {
 					...properties,
 					...(title !== undefined ? { title } : {}),
 					...(description !== undefined ? { description } : {}),
 					...(tags !== undefined ? { tags } : {}),
 					...(icon !== undefined ? { icon } : {}),
+					...(heroImage !== undefined ? { cover: heroImage && `./${heroImage.replace(/^\.\//u, '')}` } : {}),
 				});
 			}
 			if (body !== undefined) next = replaceRetainNoteDocumentBody(parseRetainNoteDocument(next), `${body.replace(/\s*$/u, '')}\n`);
@@ -1095,6 +1150,70 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 			if (!slug) return review.list();
 			const page = await review.page(slug);
 			return { slug, pending: page !== null, ...(page ? { page } : {}) };
+		},
+
+		/**
+		 * What became of a page since a version of it kept: `name`'s, else the first kept from `since` on (a version is
+		 * what was there before a change, so that one is what the page was then), else the newest.
+		 * @param {{ slug: string, since?: string, name?: string }} args
+		 */
+		async pageChanges({ slug, since, name }) {
+			await attachedPage(slug);
+			const from = since === undefined ? null : timeOf(since, 'since');
+			const [page, versions] = await Promise.all([articles.read(slug), history.list(slug)]);
+			const version = name !== undefined ? versions.find((entry) => entry.name === name) : from === null ? versions[0] : versions.findLast((entry) => new Date(entry.time).getTime() >= from);
+			if (name !== undefined && !version) throw refusedAs('VERSION_NOT_FOUND', t('找不到这个历史版本'), t('用 list_history 看这一页有哪些版本'));
+			if (!version) {
+				const newer = from === null || page.modified >= from;
+				return { slug, from: null, added: 0, removed: 0, changes: [], note: newer ? '没有可以比的历史版本：可能是新建的，或者改之前没有存' : '这段时间没有改过' }; // i18n-ignore: for the AI
+			}
+			const lines = (text) => text.split(/\r\n|\r|\n/u);
+			const changes = [];
+			let line = 1;
+			let open = null;
+			let added = 0;
+			let removed = 0;
+			for (const { op, text } of diffLines(lines(await history.read(slug, version.name)), lines(page.source))) {
+				if (op === 'same') {
+					open = null;
+					line += 1;
+					continue;
+				}
+				if (!open) changes.push((open = { line, removed: [], added: [] }));
+				open[op].push(text);
+				if (op === 'added') {
+					added += 1;
+					line += 1;
+				} else removed += 1;
+			}
+			// The first of a page rewritten; the whole of either is read_page's and read_history's.
+			let length = 0;
+			const shown = changes.filter((change) => (length += JSON.stringify(change).length) <= PAGE_PART);
+			return { slug, from: { name: version.name, time: version.time, reason: version.reason }, added, removed, changes: shown, ...(shown.length < changes.length ? { cut: changes.length - shown.length } : {}), revision: page.revision };
+		},
+
+		/**
+		 * A file put in a page's folder: words given, or what is at a public address (as Notion's create-attachment).
+		 * The page's text stays as it is.
+		 * @param {{ slug: string, name?: string, content?: string, url?: string, replace?: boolean }} args
+		 */
+		async addFile({ slug, name, content, url, replace = false }) {
+			await attachedPage(slug);
+			if ((content === undefined) === (url === undefined)) throw refusedAs('INVALID_ARGUMENTS', t('content 和 url 要给一个，只给一个'), t('文字内容用 content，网上的文件用 url'));
+			if (url === undefined && !name) throw refusedAs('INVALID_ARGUMENTS', t('给 content 时要写文件名 name'), t('例如 能量.csv'));
+			let body;
+			let file = name;
+			if (url !== undefined) {
+				const { fetchBytes } = await import('../server/web/web-fetch.mjs');
+				const got = await fetchBytes(url, { maxBytes: ADD_FILE_BYTES, timeout: 60_000, accept: '*/*' });
+				body = got.body;
+				file ||= /^image\//iu.test(got.contentType) ? webPictureName(got.finalUrl, got.contentType) : lastPart(got.finalUrl);
+				if (!extname(file)) throw refusedAs('INVALID_ARGUMENTS', t('从网址看不出文件名，请写 name'), t('带扩展名，例如 论文.pdf'));
+			} else body = Buffer.from(content, 'utf8');
+			const picture = PICTURE_FILE.test(file);
+			const saved = await manager.upload(slug, picture ? 'img' : 'assets', file, Readable.from([body]), { replace });
+			const shown = saved.path.split('/').at(-1);
+			return { slug, path: saved.path, size: saved.size, markdown: `${picture ? '!' : ''}[${shown.replace(/[\\[\]]/gu, '\\$&')}](<./${saved.path}>)` };
 		},
 
 		/**

@@ -84,7 +84,7 @@ const KINDS = {
 	list_pages: 'read', page_tree: 'read', read_page: 'read', list_templates: 'read', list_trash: 'read', list_history: 'read', read_history: 'read', git_status: 'read', check_page: 'read', preview_page: 'read', block_guide: 'read', check_widgets: 'read', list_apps: 'read', app_status: 'read', list_repos: 'read', show_picture: 'read', read_database: 'read',
 	search_pages: 'search', search_passages: 'search', semantic_search: 'search', backlinks: 'search', search_drive: 'search', web_search: 'search', web_fetch: 'fetch',
 	read_conversation: 'read', tell_author: 'other',
-	list_files: 'read', search_files: 'search', read_page_file: 'read',
+	list_files: 'read', search_files: 'search', read_page_file: 'read', page_changes: 'read', list_pending_review: 'read', add_file: 'edit',
 	create_page: 'edit', clip_url: 'edit', add_repo: 'edit', create_repo: 'edit', remove_repo: 'edit', edit_page: 'edit', edit_blocks: 'edit', move_blocks: 'edit', set_cell: 'edit', update_page: 'edit', create_database: 'edit', set_row_props: 'edit', edit_database: 'edit', move_page: 'edit', rename_page: 'edit', duplicate_page: 'edit', split_page: 'edit', merge_page: 'edit', restore_page: 'edit', restore_history: 'edit',
 };
 /** The kinds of tool a session that only reads may use. */
@@ -96,7 +96,7 @@ const operationNames = () => ({
 	list_trash: t('看回收站'), restore_page: t('恢复页面'), check_page: t('检查页面'), preview_page: t('看页面怎么显示'), block_guide: t('查块的写法'), check_widgets: t('运行交互模块看看'), list_apps: t('列出小程序'), app_status: t('看小程序的状态'), list_repos: t('列出代码仓库'), add_repo: t('添加代码仓库'), create_repo: t('新建代码仓库'), remove_repo: t('从代码仓库移除'), publish_page: t('发布页面'), unpublish_page: t('取消发布'), commit_page: t('提交页面'),
 	git_status: t('看 git 状态'), list_history: t('看历史版本'), read_history: t('读历史版本'), restore_history: t('恢复历史版本'), search_drive: t('搜资料库'), show_picture: t('给作者看图'),
 	clip_url: t('剪藏网页'), create_database: t('新建数据库'), read_database: t('读数据库'), set_row_props: t('改数据库的值'), edit_database: t('改数据库'), web_fetch: t('读网页'), web_search: t('搜网页'), read_conversation: t('读对话'), tell_author: t('告诉作者'),
-	list_files: t('列出附件'), search_files: t('搜附件内容'), read_page_file: t('读附件'),
+	list_files: t('列出附件'), search_files: t('搜附件内容'), read_page_file: t('读附件'), add_file: t('放附件'), page_changes: t('看改了什么'),
 });
 /**
  * The RetainNote's operations as pi's tools, on the project `cwd` (blog/) is in; and show_picture. `env`: its

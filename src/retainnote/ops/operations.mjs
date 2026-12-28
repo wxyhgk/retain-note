@@ -53,6 +53,15 @@ const blockEdits = {
 		additionalProperties: false,
 	},
 };
+/** What search_pages can be kept to (as Notion's search filters). */
+const searchFilters = {
+	under: text('只找这个页面（文件夹名）和它下面的各层页面'), // i18n-ignore: for the AI
+	tag: text('只找带这个标签的页面'), // i18n-ignore: for the AI
+	draft: { type: 'boolean', description: 'true 只找草稿，false 只找已发布的' }, // i18n-ignore: for the AI
+	title_only: { type: 'boolean', description: '只在标题里找' }, // i18n-ignore: for the AI
+	modified_after: text('只找这个时间以后改过的：YYYY-MM-DD（本机时间那天的零点起）或 ISO 时间'), // i18n-ignore: for the AI
+	modified_before: text('只找这个时间以前改的，写法同上，不含这个时间'), // i18n-ignore: for the AI
+};
 export const PAGE_TREE_SORTS = ['sidebar', 'modified', 'references'];
 
 /**
@@ -115,8 +124,8 @@ export const OPERATIONS = [
 	},
 	{
 		name: 'search_pages',
-		description: '找标题或正文里有这些字的页面（空格隔开的几个词都要有），标题里有的在前，matchedIn 列出命中的位置（title 标题、slug 文件夹名、body 正文）。matches 只列正文行，单独命中标题或文件夹名时为空。', // i18n-ignore: for the AI
-		input: { type: 'object', properties: { query: text('要找的字'), limit: { type: 'number', description: '最多几篇，默认 30' } }, required: ['query'] }, // i18n-ignore: for the AI
+		description: '找标题或正文里有这些字的页面（空格隔开的几个词都要有），标题里有的在前，matchedIn 列出命中的位置（title 标题、slug 文件夹名、body 正文）。matches 只列正文行，单独命中标题或文件夹名时为空。可以只在某一页下面、某个标签、某段时间改过的页面里找。', // i18n-ignore: for the AI
+		input: { type: 'object', properties: { query: text('要找的字'), limit: { type: 'number', description: '最多几篇，默认 30' }, ...searchFilters }, required: ['query'] }, // i18n-ignore: for the AI
 		run: (ops, args) => ops.searchPages(args),
 	},
 	{
@@ -363,6 +372,7 @@ export const OPERATIONS = [
 				description: text('简介'), // i18n-ignore: for the AI
 				tags: { type: 'array', items: { type: 'string' }, description: '标签' }, // i18n-ignore: for the AI
 				icon: text('图标，一个 emoji；空字符串去掉'), // i18n-ignore: for the AI
+				heroImage: text('封面图，这一页里的路径，例如 ./img/cover.webp（先用 add_file 放进来）；空字符串去掉'), // i18n-ignore: for the AI
 				props: { ...props, description: `${props.description}；只改给出的列，值写 null 去掉这一列的值` }, // i18n-ignore: for the AI
 			},
 			required: ['slug'],
@@ -508,6 +518,12 @@ export const OPERATIONS = [
 		run: (ops, args) => ops.restoreHistory(args),
 	},
 	{
+		name: 'page_changes',
+		description: '一页改了什么：现在的正文和属性，和以前的一版逐行比。不给 since、name 就和最近存的一版比。since 给一个时间，和那以后最早存的一版比（每次被 AI 或外部改动前存一版，自己写时约每 10 分钟存一版，所以是近似的）。返回比的是哪一版（from）、加了几行、删了几行，和每处改动：line 是现在的行号，removed、added 是去掉和加上的行。', // i18n-ignore: for the AI
+		input: { type: 'object', properties: { slug, since: text('从什么时候起：YYYY-MM-DD 或 ISO 时间'), name: text('和哪一版比：list_history 给出的 name') }, required: ['slug'] }, // i18n-ignore: for the AI
+		run: (ops, args) => ops.pageChanges(args),
+	},
+	{
 		name: 'list_pending_review',
 		description: '列出作者还没看过的、AI 改过的页面（待看）：每页带改动的文件、是谁改的和时间。给 slug 只看这一页是否还在待看（pending）。要 RetainNote 开着（关着时这份名单不会更新）。编辑器里逐处接受/拒绝的状态报不出来，这里只有“看过没有”。', // i18n-ignore: for the AI
 		input: { type: 'object', properties: { slug: text('只看这一页（文件夹名）') } }, // i18n-ignore: for the AI
@@ -518,6 +534,22 @@ export const OPERATIONS = [
 		description: '在资料库（作者选的本地文件夹，放论文、数据等）里按文件名和文字找文件；给出资料库的路径和每个文件在里面的路径。', // i18n-ignore: for the AI
 		input: { type: 'object', properties: { query: text('要找的字'), limit: { type: 'number', description: '最多几个，默认 30' } }, required: ['query'] }, // i18n-ignore: for the AI
 		run: (ops, args) => ops.searchDrive(args),
+	},
+	{
+		name: 'add_file',
+		description: '给一页放一个附件：文字内容（content，CSV、HTML、SVG、xyz、脚本……）或公开网址上的文件（url，图片、PDF、表格……，最大 50 MB）。图片放进 img/，别的放进 assets/。同名的不会被盖掉，新的名字后面加编号；replace: true 才换掉旧的（旧的存进文件历史）。只放文件，不改正文：返回 path 和 markdown（放进正文的写法），再用 edit_blocks 或 edit_page 放到要的位置。', // i18n-ignore: for the AI
+		input: {
+			type: 'object',
+			properties: {
+				slug,
+				name: text('文件名，带扩展名，例如 能量.csv；给 url 时可以不写'), // i18n-ignore: for the AI
+				content: { type: 'string', maxLength: 1_000_000, description: '文件的全部文字（UTF-8）；和 url 二选一' }, // i18n-ignore: for the AI
+				url: text('文件的网址（http、https，不能是本机或内网）；和 content 二选一'), // i18n-ignore: for the AI
+				replace: { type: 'boolean', description: '有同名文件时换掉它，默认 false' }, // i18n-ignore: for the AI
+			},
+			required: ['slug'],
+		},
+		run: (ops, args) => ops.addFile(args),
 	},
 	{
 		name: 'list_files',
@@ -635,3 +667,22 @@ export const OPERATIONS = [
 
 /** The command-line name of an operation: `list_pages` → `list-pages`. */
 export const commandName = (name) => name.replaceAll('_', '-');
+
+/** Operations that change nothing. */
+const READS = new Set([
+	'list_pages', 'page_tree', 'read_page', 'search_pages', 'search_passages', 'semantic_search', 'backlinks', 'list_templates', 'web_fetch', 'web_search',
+	'read_database', 'list_trash', 'check_page', 'block_guide', 'preview_page', 'check_widgets', 'git_status', 'list_history', 'read_history', 'page_changes',
+	'list_pending_review', 'search_drive', 'list_files', 'search_files', 'read_page_file', 'read_conversation', 'list_apps', 'app_status', 'list_repos',
+]);
+/** Those that take away or write over something there, or undo what others see: a client may ask before them. */
+const DESTRUCTIVE = new Set(['update_page', 'delete_page', 'merge_page', 'rename_page', 'edit_database', 'restore_history', 'publish_page', 'unpublish_page', 'remove_repo', 'add_file']);
+/** Those that done twice alike leave what done once does. */
+const IDEMPOTENT = new Set(['update_page', 'set_cell', 'set_row_props', 'restore_history', 'publish_page', 'unpublish_page']);
+/** Those that reach beyond this computer. */
+const OPEN_WORLD = new Set(['web_fetch', 'web_search', 'clip_url', 'add_file', 'tell_author']);
+
+/** What an operation may do, as MCP says it of a tool (`annotations`). */
+export function hintsOf(name) {
+	const readOnlyHint = READS.has(name);
+	return { readOnlyHint, ...(readOnlyHint ? {} : { destructiveHint: DESTRUCTIVE.has(name), idempotentHint: IDEMPOTENT.has(name) }), openWorldHint: OPEN_WORLD.has(name) };
+}
