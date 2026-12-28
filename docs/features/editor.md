@@ -96,7 +96,7 @@
 - **测试**：`tests/e2e/slash-menu.spec.ts`、`tests/e2e/slash-menu-empty.spec.ts`、`tests/e2e/editor-notion.spec.ts`、`tests/slash-search.test.ts`、`tests/e2e/block-later.spec.ts`
 
 ### 斜杠菜单里能插的块
-- **怎么用**：按 Notion 的顺序分组。基本：正文、标题 1–4、无序 / 有序列表、待办、折叠块、页面（新建子页面）、提示块、引用、表格、分割线、链接到页面；AI 写作；媒体：图片、文件（从电脑选任何文件，放进这篇的文件夹）、视频、网页书签、代码、嵌入；数据库；高级：目录、公式、两栏到五栏、模板，以及没有自己分组的插件块；行内公式。后面是插件自己的分组（化学……见 [plugins.md](plugins.md)）和插件命令，最后是对这一行做的：「创建副本」和各种颜色。
+- **怎么用**：按 Notion 的顺序分组。基本：正文、标题 1–4、无序 / 有序列表、待办、折叠块、页面（新建子页面）、提示块、引用、表格、分割线、链接到页面；AI 写作；媒体：图片、文件（从电脑选任何文件，放进这篇的文件夹）、视频、网页书签、代码、嵌入；数据库；高级：折叠标题 1–4、目录、公式、两栏到五栏、模板，以及没有自己分组的插件块；行内公式。后面是插件自己的分组（化学……见 [plugins.md](plugins.md)）和插件命令，最后是对这一行做的：「创建副本」和各种颜色。
 - **代码**：`src/retainnote/editor/block-slash-menu.ts`（`buildBlockSlashMenu`、`buildLineSlashMenu`、`addInlineFormulaItem`、`buildCommandSlashMenu`、`arrangeSlashMenu`）
 - **测试**：`tests/e2e/slash-menu.spec.ts`、`tests/e2e/blocks.spec.ts`、`tests/e2e/page-block.spec.ts`、`tests/e2e/templates.spec.ts`
 
@@ -189,6 +189,12 @@
 - **怎么用**：鼠标放到标题上，左边出现三角，点它折起标题下面到下一个同级标题为止的内容，再点展开；块菜单里也有。折叠只是看的方式，不写进文章，重新打开还折着（记在这个浏览器里）；⌘F 找到折起来的内容会自动展开。
 - **代码**：`packages/editor-kit/blocks/heading-fold.ts`、`src/retainnote/pages/heading-folds.ts`
 - **测试**：`tests/e2e/heading-fold.spec.ts`
+
+### 折叠标题
+- **怎么用**：斜杠菜单（高级）或「转换成」里的「折叠标题 1–4」：三角一直在标题那一行，点它或在标题里按 ⌘↩ 收起、展开下面这一节；提示块、分栏、折叠块里也行。手柄、⌘D、⌘⇧↑↓、剪切、删除、移到… 都带着整节走，⌘⇧↑↓ 越过旁边的整节，不会把别人的正文收进来；颜色和转成别的标题只管标题这一行。转成「标题」就变回普通标题，和折叠块可以互转；⌥⌘T 连它一起全部收起、展开。展开还是收起只记在本机，不改文件。
+- **文件里**：普通标题上面紧挨着一行 `<!-- toggle -->`，管到下一个同级或更高的标题（或所在那一块的末尾）。目录、链接、搜索、标题编号和别的 Markdown 软件看到的还是普通标题。博客上是 `<details class="toggle-heading">`，一开始收着，不用脚本。
+- **代码**：`packages/markdown/plugins/remark-toggle-headings.mjs`（读写）、`rehype-toggle-headings.mjs`（博客）、`packages/editor-kit/blocks/toggle-heading.ts`、`heading-fold.ts`、`heading-sections.ts`（`endWithSections`、`besideSection`）
+- **测试**：`tests/e2e/toggle-headings.spec.ts`、`packages/markdown/test/toggle-headings.test.ts`、`packages/editor-kit/test/toggle-heading.test.ts`、`packages/document/test/toggle-headings.test.ts`
 
 ### 只看这一节
 - **怎么用**：标题的块菜单「只看这一节」，页面只显示这个标题和它下面的内容，上面一条横栏或 Esc 回到整篇。

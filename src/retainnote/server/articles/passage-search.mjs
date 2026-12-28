@@ -140,7 +140,8 @@ function blocksOf(body) {
 			close(number, true);
 			return;
 		}
-		if (!line.trim()) close(number - 1);
+		// What says the heading under it is a toggle heading: no words of the page (remark-toggle-headings.mjs).
+		if (!line.trim() || /^\s*<!--\s*toggle\s*-->\s*$/u.test(line)) close(number - 1);
 		else open(number);
 	});
 	close(lines.length);

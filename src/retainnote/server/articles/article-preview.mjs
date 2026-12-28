@@ -41,7 +41,7 @@ const QUOTED = 60;
 
 /** The words the preview says, for the AI. */
 const SAY = {
-	heading: (depth, text) => `${depth} 级标题「${text}」`, // i18n-ignore: for the AI
+	heading: (depth, text, toggle) => `${depth} 级${toggle ? '折叠' : ''}标题「${text}」`, // i18n-ignore: for the AI
 	paragraph: (text) => `段落：${text}`, // i18n-ignore: for the AI
 	pageLine: (link) => `单独一行的页面链接（页面图标加标题，单击打开那篇）：${link}`, // i18n-ignore: for the AI
 	mention: (link) => `句子里的页面链接（文字前有页面图标，单击打开那篇）：${link}`, // i18n-ignore: for the AI
@@ -161,7 +161,7 @@ export async function previewArticle(blogRoot, slug, source, { from = 1 } = {}) 
 	const describe = async (node) => {
 		switch (node.type) {
 			case 'heading':
-				return [SAY.heading(node.depth, shortened(words(node))), ...inside(node)];
+				return [SAY.heading(node.depth, shortened(words(node)), node.toggle), ...inside(node)];
 			case 'paragraph': {
 				const children = node.children.filter((child) => !(child.type === 'text' && !child.value.trim()));
 				// A line that is one link to an article: a page.

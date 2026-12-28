@@ -9,6 +9,7 @@ import { t } from '@blog/i18n/index.mjs';
 import { joinLists } from './block-actions.ts';
 import { selectBlockForHandle } from './block-range.ts';
 import { registerContainer } from './containers.ts';
+import { inSections } from './heading-sections.ts';
 import { hideSplitPill, NARROWEST_COLUMN_PX, showSplitPill, snapSplit } from './touches.ts';
 
 /**
@@ -226,8 +227,10 @@ export function columnsAround(blocks: readonly ProseNode[]): { node: ProseNode; 
 	const paragraph = schema?.nodes.paragraph;
 	if (!column || !columns || !paragraph) return null;
 	const parts: ProseNode[][] = [];
-	for (const block of blocks) {
-		if (block.type === columns) block.forEach((held) => void parts.push([...held.content.content]));
+	for (const [block, ...under] of inSections(blocks) as [ProseNode, ...ProseNode[]][]) {
+		// A toggle heading, with what it holds.
+		if (under.length) parts.push([block, ...under]);
+		else if (block.type === columns) block.forEach((held) => void parts.push([...held.content.content]));
 		else if (['bullet_list', 'ordered_list'].includes(block.type.name)) {
 			// An item numbered as it was.
 			block.forEach((item, _offset, index) => void parts.push([block.type.create(block.attrs.order == null ? block.attrs : { ...block.attrs, order: Number(block.attrs.order) + index }, item)]));

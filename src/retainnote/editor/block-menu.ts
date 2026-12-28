@@ -3,7 +3,7 @@ import { editorViewCtx } from '@milkdown/kit/core';
 import { showCopied } from '../ai/panel/copy-button';
 import type { Ctx } from '@milkdown/kit/ctx';
 import { keymap } from '@milkdown/prose/keymap';
-import { TextSelection } from '@milkdown/prose/state';
+import { TextSelection, type EditorState } from '@milkdown/prose/state';
 import type { EditorView } from '@milkdown/prose/view';
 import { $prose } from '@milkdown/utils';
 import { Fragment, type Node as ProseNode } from 'prosemirror-model';
@@ -11,7 +11,7 @@ import { Fragment, type Node as ProseNode } from 'prosemirror-model';
 import { blockActionItems, blockKind, headingEnter, keyHint, planBlockEdit, planTurn, type BlockAction, type BlockEdit, type BlockMenuItem } from '@blog/editor-kit/blocks/block-actions.ts';
 import { blockEdgePlugin } from '@blog/editor-kit/blocks/block-edges.ts';
 import { duplicateBlocks, moveBlocks } from '@blog/editor-kit/blocks/block-keys.ts';
-import { BlockRangeSelection, blockRangeKey, coveredRange, selectBlockForHandle } from '@blog/editor-kit/blocks/block-range.ts';
+import { BlockRangeSelection, blockRangeKey, coveredRange, pickedEnd, selectBlockForHandle } from '@blog/editor-kit/blocks/block-range.ts';
 import { blockRangePlugin, pointerAnchor, type BlockRangeOptions } from '@blog/editor-kit/blocks/block-range-drag.ts';
 import { paragraphBreakPlugin } from '@blog/editor-kit/blocks/paragraph-breaks.ts';
 import { FIGURE_TYPE, figureActions } from './figure-block.ts';
@@ -24,6 +24,7 @@ import { copyBlock } from './paste-files.ts';
 import { blockAddress, onlyLink, targetsFor, type LinkTarget } from './link-embeds.ts';
 import type { BlockMenuEntry, RetainNoteBlock } from '@blog/kernel/retainnote.ts';
 import { blockAt } from '@blog/editor-kit/blocks/block-at.ts';
+import { undoBoundary } from '@blog/editor-kit/undo-boundary.ts';
 import { t } from '@blog/i18n/index.mjs';
 import { canColor, colorInSelection, colorLabel, rememberColor, setColor, type ColorMark } from '@blog/editor-kit/color-marks.ts';
 import { COLOR_NAMES } from '@blog/markdown/plugins/note-colors.mjs';
@@ -40,8 +41,9 @@ export function bindTitleFocus(handler: () => void): void {
 	focusTitle = handler;
 }
 
+/** What the menu does is a step of its own to undo, however soon after what was done before it. */
 function dispatchBlockEdit(view: EditorView, edit: BlockEdit): void {
-	let tr = view.state.tr;
+	let tr = undoBoundary(view.state, view.state.tr);
 	tr = edit.nodes.length ? tr.replaceWith(edit.from, edit.to, edit.nodes) : tr.delete(edit.from, edit.to);
 	const cursor = Math.max(0, Math.min(edit.cursor, tr.doc.content.size));
 	tr = tr.setSelection(TextSelection.near(tr.doc.resolve(cursor))).scrollIntoView();
@@ -52,8 +54,8 @@ function dispatchBlockEdit(view: EditorView, edit: BlockEdit): void {
 export function dispatchBlockAction(view: EditorView, action: BlockAction): void {
 	if (action.type === 'turn') {
 		// What is selected turns: several blocks, or the items of a list.
-		const { from, to } = view.state.selection;
-		const edit = planTurn(view.state.doc, from, to, action.kind);
+		const { selection } = view.state;
+		const edit = planTurn(view.state.doc, selection.from, pickedEnd(selection), action.kind);
 		if (edit) dispatchBlockEdit(view, edit);
 		return;
 	}
@@ -113,6 +115,11 @@ const ENTRY_ICONS: Record<string, Drawing> = {
 	'turn-h1': icons.heading1,
 	'turn-h2': icons.heading2,
 	'turn-h3': icons.heading3,
+	'turn-h4': icons.heading4,
+	'turn-toggle-h1': icons.toggleHeading1,
+	'turn-toggle-h2': icons.toggleHeading2,
+	'turn-toggle-h3': icons.toggleHeading3,
+	'turn-toggle-h4': icons.toggleHeading4,
 	'turn-bullet': actions.list,
 	'turn-ordered': actions.listOrdered,
 	'turn-task': actions.listTodo,
@@ -196,10 +203,11 @@ function kindOf(node: ProseNode): string {
 /** What the menu says it is for, over its first entries, as Notion's: the block's kind, or how many are selected. */
 function nameOf(view: EditorView, node: ProseNode, pos: number): string {
 	const { doc, selection } = view.state;
-	if (selection instanceof BlockRangeSelection && (selection.from < pos || selection.to > pos + node.nodeSize)) {
+	const end = pickedEnd(selection);
+	if (selection instanceof BlockRangeSelection && (selection.from < pos || end > pos + node.nodeSize)) {
 		let count = 0;
-		doc.nodesBetween(selection.from, selection.to, (inner, at) => {
-			if (!inner.isBlock || at < selection.from || at + inner.nodeSize > selection.to) return true;
+		doc.nodesBetween(selection.from, end, (inner, at) => {
+			if (!inner.isBlock || at < selection.from || at + inner.nodeSize > end) return true;
 			if (inner.type.name === 'bullet_list' || inner.type.name === 'ordered_list') return true;
 			count += 1;
 			return false;
@@ -216,7 +224,7 @@ function nameOf(view: EditorView, node: ProseNode, pos: number): string {
 /** Whether 转换成 `kind` would change what is selected: a table or a picture is wrapped (a callout, a toggle), never made a heading. */
 function turnsTo(view: EditorView, kind: string): boolean {
 	const { doc, selection } = view.state;
-	const edit = planTurn(doc, selection.from, selection.to, kind);
+	const edit = planTurn(doc, selection.from, pickedEnd(selection), kind);
 	return edit !== null && !doc.slice(edit.from, edit.to).content.eq(Fragment.from(edit.nodes));
 }
 
@@ -310,10 +318,17 @@ function swatch(name: ColorMark, color: string | null): string {
 	return `<span class="block-submenu-swatch" style="${look}">A</span>`;
 }
 
+/** The editor with the words selected that a colour is for: the blocks picked, a toggle heading's own words and not its section's. */
+function coloured(state: EditorState): EditorState {
+	const { selection } = state;
+	const end = pickedEnd(selection);
+	return end === selection.to ? state : state.apply(state.tr.setSelection(TextSelection.between(state.doc.resolve(selection.from), state.doc.resolve(end))));
+}
+
 /** 颜色 ›: the words' colour, then what is under them, for all of the selected blocks' words, which stay selected. */
 function colorLists(view: EditorView): SubmenuGroup[] {
 	const list = (name: ColorMark, label: string, none: string): SubmenuGroup => {
-		const chosen = colorInSelection(view.state, name);
+		const chosen = colorInSelection(coloured(view.state), name);
 		return {
 			label,
 			entries: [null, ...COLOR_NAMES].map((color) => ({
@@ -323,9 +338,12 @@ function colorLists(view: EditorView): SubmenuGroup[] {
 				current: color === null ? !chosen : chosen === color,
 				run: (at) => {
 					const { selection } = at.state;
-					const tr = setColor(at.state, name, color);
+					const made = setColor(coloured(at.state), name, color);
 					rememberColor(name, color);
-					if (tr) at.dispatch(tr.setSelection(selection.map(tr.doc, tr.mapping)));
+					if (!made) return;
+					const tr = at.state.tr;
+					for (const step of made.steps) tr.step(step);
+					at.dispatch(tr.setSelection(selection.map(tr.doc, tr.mapping)));
 				},
 			})),
 		};

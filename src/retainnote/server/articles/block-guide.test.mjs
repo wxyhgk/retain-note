@@ -56,7 +56,7 @@ async function exampleFiles({ img, assets }) {
 
 /** What the blog has an example of each kind as: that it was read as that kind, not as plain words or code. */
 const DRAWN = {
-	基本文字: [/<h2>方法<\/h2>[\s\S]*<strong>粗体<\/strong>[\s\S]*<ul>\n<li>一项\n<ul>[\s\S]*type="checkbox"[\s\S]*<blockquote>[\s\S]*<hr>[\s\S]*data-footnotes/u],
+	基本文字: [/<details class="toggle-heading"><summary[^>]*><h2 [^>]*>推导<\/h2><\/summary>\s*<p>点开才看到的内容。<\/p>\s*<\/details>\s*<h2>结论/u, /<h2>方法<\/h2>[\s\S]*<strong>粗体<\/strong>[\s\S]*<ul>\n<li>一项\n<ul>[\s\S]*type="checkbox"[\s\S]*<blockquote>[\s\S]*<hr>[\s\S]*data-footnotes/u],
 	高亮和颜色: [/<sub>2<\/sub>[\s\S]*<mark>高亮<\/mark>[\s\S]*<span data-color="red"[^>]*>红字<\/span>/u],
 	表格: [/<table>[\s\S]*<td align="right">-76\.41<\/td>/u],
 	提示块: [/class="callout callout-tip"[\s\S]*callout-title">小技巧/u, /callout-warning[\s\S]*<details class="callout-body callout-fold">/u],
