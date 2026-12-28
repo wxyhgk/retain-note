@@ -36,7 +36,8 @@ function turnedByRule(state: EditorState, start: number, end: number, kind: stri
 	const tr = state.tr.delete(start, end);
 	tr.setSelection(TextSelection.create(tr.doc, start));
 	if (now === kind) return line.type.name === 'heading' ? tr : null;
-	return turnIn(tr, kind);
+	// A toggle heading's level: it stays one.
+	return turnIn(tr, line.attrs.toggle && /^h\d$/u.test(kind) ? `toggle-${kind}` : kind);
 }
 
 const turnRules = $prose(() =>

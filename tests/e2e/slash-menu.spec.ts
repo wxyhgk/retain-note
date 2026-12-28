@@ -209,7 +209,7 @@ test('`/` where the caret is in the middle of a line; what follows stays', async
 test('each block says what it is for, and what in Markdown makes it', async ({ page }) => {
 	await newBlock(page);
 	await page.keyboard.type('/bt1');
-	const row = menu(page).locator('.menu-groups li', { hasText: '标题 1' });
+	const row = menu(page).locator('.menu-groups li', { hasText: /^\s*标题 1/u });
 	await expect(row.locator('.menu-item-description')).toHaveText('大标题');
 	await expect(row.locator('.menu-item-hint')).toHaveText('#');
 	await expect(menu(page).locator('.tab-group')).toHaveCount(0);

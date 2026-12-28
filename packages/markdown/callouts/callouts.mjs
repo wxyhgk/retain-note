@@ -1,5 +1,6 @@
 // From Ramet: packages/web/src/editor/callout.ts (the kinds Obsidian has and their aliases, the `+` / `-` after the marker,
 // a title on the marker's line)
+import { isColorName } from '../plugins/note-colors.mjs';
 
 /**
  * Callouts, as GitHub writes them (its "alerts") and Obsidian too, shown as Notion shows a callout: a tinted box with
@@ -17,6 +18,16 @@
  * back as it was. After it, Obsidian's `+` (folds, starts open) or `-` (folds, starts
  * folded), then a title on the same line. Whether a callout is folded on this screen is the reader's, not the file's:
  * only the `+` or `-` is written.
+ *
+ * One given an icon or a colour of its own says so in a comment on the line under the marker's:
+ *
+ *     > [!TIP] 标题
+ *     > <!-- callout: icon 🧪, color blue -->
+ *     > 先用小基组跑通。
+ *
+ * (`icon none`: without one.) In the quote, so that it goes wherever the callout goes; a comment, so that GitHub and
+ * Obsidian show the callout of its kind and nothing of this. Obsidian's own place for more, `[!tip|…]`, is no alert to
+ * GitHub, which shows a plain quote with the marker as words. A callout with neither is written as it always was.
  */
 
 /**
@@ -109,9 +120,51 @@ export function calloutMarkerLine(callout) {
 	return `[!${word}]${fold}${title ? ` ${title}` : ''}`;
 }
 
+const COMMENT = /^<!--\s*callout:\s*(.*?)\s*-->$/u;
+const graphemes = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+
+/** Whether `value` can be a callout's icon: one sign (an emoji), at most 16 UTF-16 units as a page's, that the comment can hold. */
+export function isCalloutIcon(value) {
+	return typeof value === 'string' && /^[^\s,<>-]{1,16}$/u.test(value) && value.length <= 16 && (graphemes ? [...graphemes.segment(value)].length === 1 : true);
+}
+
+/**
+ * The comment that says a callout's own icon (an emoji; `none`: without one) and colour; '' for one with neither.
+ * @param {{ icon?: string; color?: string }} look
+ */
+export function calloutLookComment({ icon, color }) {
+	const said = [icon === 'none' || isCalloutIcon(icon) ? `icon ${icon}` : '', isColorName(color) ? `color ${color}` : ''].filter(Boolean);
+	return said.length ? `<!-- callout: ${said.join(', ')} -->` : '';
+}
+
+/**
+ * What such a comment says; null when it is not one, or says anything else (it is then left as it is).
+ * @param {unknown} html
+ * @returns {{ icon?: string; color?: string } | null}
+ */
+export function readCalloutLook(html) {
+	const found = COMMENT.exec(String(html ?? '').trim());
+	if (!found) return null;
+	/** @type {{ icon?: string; color?: string }} */
+	const look = {};
+	for (const part of found[1].split(',')) {
+		const [name, value, ...more] = part.trim().split(/\s+/u);
+		const known = name === 'icon' ? value === 'none' || isCalloutIcon(value) : name === 'color' && isColorName(value);
+		if (!known || more.length || name in look) return null;
+		look[/** @type {'icon' | 'color'} */ (name)] = value;
+	}
+	return look;
+}
+
+/** The HTML a block is, alone (the editor has put it in a paragraph of its own by then). */
+function htmlNodeOf(/** @type {MdNode | undefined} */ node) {
+	const html = node?.type === 'paragraph' && node.children?.length === 1 ? node.children[0] : node;
+	return html?.type === 'html' ? html : null;
+}
+
 /**
  * @typedef {{ type: string; value?: string; children?: MdNode[]; position?: { start: { line: number; offset?: number }; end: { line: number; offset?: number } } }} MdNode
- * @typedef {{ kind: string; written: string; fold: '' | '+' | '-'; title: string; titleNodes: MdNode[]; gap: boolean }} Callout
+ * @typedef {{ kind: string; written: string; fold: '' | '+' | '-'; title: string; titleNodes: MdNode[]; gap: boolean; icon?: string; color?: string }} Callout
  */
 
 /** Plain words of inline nodes, for a title read without its source. */
@@ -124,6 +177,7 @@ function wordsOf(/** @type {MdNode[]} */ nodes) {
  * paragraph too, if nothing else was in it). Returns what the line said, the title's inline nodes as they were read
  * (for the blog to draw), and whether a blank line was between that line and what follows (written back so); or null
  * and leaves it be. `source`, the Markdown it was read from, gives the title as it was written (`a\*b` stays so).
+ * `icon` and `color` are there only when the callout has its own (the comment under its marker's line, taken out too).
  * @param {{ children: MdNode[] }} blockquote
  * @param {string} [source]
  * @returns {Callout | null}
@@ -178,9 +232,13 @@ export function takeCallout(blockquote, source) {
 	first.children = left;
 	if (!left.length) blockquote.children.shift();
 	// A blank line between the marker's line (a paragraph of its own) and the next block.
+	const comment = left.length ? null : htmlNodeOf(blockquote.children[0]);
+	const look = comment && readCalloutLook(comment.value);
+	if (look) blockquote.children.shift();
+	const headEnd = look ? comment.position?.end.line : firstLine;
 	const next = blockquote.children[0]?.position?.start.line;
-	const gap = !left.length && typeof firstLine === 'number' && paragraphEnd === firstLine && typeof next === 'number' && next > firstLine + 1;
-	return { kind: opening[1].toLowerCase(), written: opening[1], fold: /** @type {'' | '+' | '-'} */ (opening[2]), title, titleNodes, gap };
+	const gap = !left.length && typeof headEnd === 'number' && paragraphEnd === firstLine && typeof next === 'number' && next > headEnd + 1;
+	return { kind: opening[1].toLowerCase(), written: opening[1], fold: /** @type {'' | '+' | '-'} */ (opening[2]), title, titleNodes, gap, ...look };
 }
 
 /**
@@ -198,7 +256,7 @@ export function takeCalloutMarker(blockquote) {
 
 /**
  * The callouts in a Markdown tree made nodes of their own, for the editor: `{ type: 'callout', kind, written, fold,
- * title, gap }`, holding the quote's blocks.
+ * title, gap }`, with its own `icon` and `color` if it has them, holding the quote's blocks.
  * @param {MdNode} tree
  * @param {string} [source]
  */
@@ -217,9 +275,9 @@ export function groupCallouts(tree, source) {
 }
 
 /**
- * Writes a callout node (`groupCallouts`) back as a quote: its marker's line, then its blocks, each line quoted. A
+ * Writes a callout node (`groupCallouts`) back as a quote: its marker's line, the comment of its own look, then its blocks, each line quoted. A
  * handler for mdast-util-to-markdown.
- * @param {MdNode & { kind?: string; written?: string; fold?: string; title?: string; gap?: boolean }} node
+ * @param {MdNode & { kind?: string; written?: string; fold?: string; title?: string; gap?: boolean; icon?: string; color?: string }} node
  * @param {unknown} _parent
  * @param {{ enter(name: string): () => void; createTracker(info: unknown): { move(text: string): void; shift(count: number): void; current(): unknown }; containerFlow(node: unknown, info: unknown): string; indentLines(value: string, map: (line: string, index: number, blank: boolean) => string): string }} state
  * @param {unknown} info
@@ -231,7 +289,8 @@ export function writeCallout(node, _parent, state, info) {
 	tracker.shift(2);
 	const value = state.containerFlow(node, tracker.current());
 	exit();
-	const marker = calloutMarkerLine(node);
+	const look = calloutLookComment(node);
+	const marker = `${calloutMarkerLine(node)}${look ? `\n${look}` : ''}`;
 	const written = value ? `${marker}\n${node.gap ? '\n' : ''}${value}` : marker;
 	return state.indentLines(written, (line, _index, blank) => `>${blank ? '' : ' '}${line}`);
 }

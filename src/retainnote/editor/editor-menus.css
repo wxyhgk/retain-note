@@ -38,7 +38,7 @@
 .crepe-host .milkdown .milkdown-link-preview .link-remove-button { padding: 0 5px; }
 
 /* ---- a file card's ⋯ ---- */
-.pm-file-card-more { display: inline-grid; place-items: center; padding: 0; vertical-align: middle; }
+.pm-file-card-more, .pm-file-card-tool { display: inline-grid; place-items: center; padding: 0; vertical-align: middle; }
 
 /* ---- a table's row and column menus: Crepe's row of icons, one under another, each with its words ---- */
 /* A press on a handle takes no selection away: cells selected, the browser put its caret elsewhere, and the table's view

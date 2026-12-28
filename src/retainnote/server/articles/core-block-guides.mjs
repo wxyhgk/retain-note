@@ -10,6 +10,7 @@ import { COLOR_NAMES } from '@blog/markdown/plugins/note-colors.mjs';
  */
 const FILE_META = [
 	{ name: 'title', in: 'fence', values: '标题，带引号；有标题就带复制、下载条' }, // i18n-ignore: for the AI
+	{ name: 'caption', in: 'fence', values: '图注，带引号，显示在块下面' }, // i18n-ignore: for the AI
 	{ name: 'lines', in: 'fence', values: '120-180，只显示文件的这几行' }, // i18n-ignore: for the AI
 	{ name: 'match', in: 'fence', values: '"SCF Done|Normal"，只显示含这些字的行；context=3 带上前后几行' }, // i18n-ignore: for the AI
 	{ name: 'from / to', in: 'fence', values: 'from="…" to="…"，从含这些字的一行到另一行；加 last 只要最后一段' }, // i18n-ignore: for the AI
@@ -20,11 +21,11 @@ const FILE_META = [
 export const CORE_GUIDES = [
 	{
 		name: '基本文字', // i18n-ignore: for the AI
-		words: ['markdown', '标题', '列表', '待办', '任务列表', '引用', '分割线', '脚注', '粗体', '段落', 'heading', 'list', 'todo', 'quote', 'footnote'], // i18n-ignore: for the AI
+		words: ['markdown', '标题', '列表', '待办', '任务列表', '引用', '分割线', '脚注', '粗体', '段落', '折叠标题', 'heading', 'list', 'todo', 'quote', 'footnote'], // i18n-ignore: for the AI
 		when: '标题、列表、待办、引用、分割线、脚注、粗体', // i18n-ignore: for the AI
-		format: '普通 Markdown（CommonMark 加 GitHub 的扩展）。页面标题在属性 title 里，正文从 ## 开始。块与块之间空一行。', // i18n-ignore: for the AI
+		format: '普通 Markdown（CommonMark 加 GitHub 的扩展）。页面标题在属性 title 里，正文从 ## 开始。块与块之间空一行。标题的上一行写 <!-- toggle -->（中间不空行）是折叠标题：到下一个同级或更高的标题之前都收在它下面，点开再看。', // i18n-ignore: for the AI
 		options: [],
-		examples: [{ says: '常用的', markdown: '## 方法\n\n**粗体**、*斜体*、~~删除~~、`代码`，脚注[^1]。\n\n- 一项\n  - 下一级\n\n1. 第一步\n2. 第二步\n\n- [ ] 没做\n- [x] 做完\n\n> 引用\n\n---\n\n[^1]: 脚注的内容。' }], // i18n-ignore: for the AI
+		examples: [{ says: '折叠标题', markdown: '<!-- toggle -->\n## 推导\n\n点开才看到的内容。\n\n## 结论' }, { says: '常用的', markdown: '## 方法\n\n**粗体**、*斜体*、~~删除~~、`代码`，脚注[^1]。\n\n- 一项\n  - 下一级\n\n1. 第一步\n2. 第二步\n\n- [ ] 没做\n- [x] 做完\n\n> 引用\n\n---\n\n[^1]: 脚注的内容。' }], // i18n-ignore: for the AI
 		mistakes: ['下一级列表要缩进到上一级文字的位置：- 缩 2 格，1. 缩 3 格'], // i18n-ignore: for the AI
 		choose: ['要醒目的提醒用提示块，要收起来的用折叠块'], // i18n-ignore: for the AI
 	},
@@ -42,7 +43,7 @@ export const CORE_GUIDES = [
 		name: '表格', // i18n-ignore: for the AI
 		words: ['table', '单元格', 'csv'], // i18n-ignore: for the AI
 		when: '固定内容的小表', // i18n-ignore: for the AI
-		format: 'Markdown 表格：表头、分隔行（:--- 左、:---: 中、---: 右）、每行一行。格子里换行写 <br>，竖线写 \\|。', // i18n-ignore: for the AI
+		format: 'Markdown 表格：表头、分隔行（:--- 左、:---: 中、---: 右）、每行一行。格子里换行写 <br>，竖线写 \\|。第一列也是标题：表格上一行写 <!-- tablehead: column -->。', // i18n-ignore: for the AI
 		options: [],
 		examples: [{ says: '数字靠右', markdown: '| 方法 | 能量 / Eh |\n| :--- | ---: |\n| HF | -76.02 |\n| B3LYP | -76.41 |' }], // i18n-ignore: for the AI
 		mistakes: ['没有合并单元格；<table> 在编辑器里显示成源码', '表格前面要空一行'], // i18n-ignore: for the AI
@@ -52,13 +53,14 @@ export const CORE_GUIDES = [
 		name: '提示块', // i18n-ignore: for the AI
 		words: ['提示', '警告', '标注', 'callout', 'admonition', ...Object.keys(CALLOUT_KINDS)], // i18n-ignore: for the AI
 		when: '带颜色和图标的提醒、警告、结论', // i18n-ignore: for the AI
-		format: `引用的第一行写 [!种类]，后面可以跟标题。种类：${Object.keys(CALLOUT_KINDS).join('、')}。种类后面紧跟 - 是收起、+ 是展开的可折叠提示。`, // i18n-ignore: for the AI
+		format: `引用的第一行写 [!种类]，后面可以跟标题。种类：${Object.keys(CALLOUT_KINDS).join('、')}。种类后面紧跟 - 是收起、+ 是展开的可折叠提示。要换图标或底色，标记下面一行写 > <!-- callout: icon 🧪, color blue -->，两项可以只写一项；icon none 是不要图标；颜色：${COLOR_NAMES.join('、')}。`, // i18n-ignore: for the AI
 		options: [],
 		examples: [
 			{ says: '带标题', markdown: '> [!TIP] 小技巧\n> 先用小基组优化，再用大基组算单点。' }, // i18n-ignore: for the AI
+			{ says: '自选图标和底色', markdown: '> [!NOTE] 实验记录\n> <!-- callout: icon 🧪, color purple -->\n> 换了溶剂，其他条件不变。' }, // i18n-ignore: for the AI
 			{ says: '收起的', markdown: '> [!WARNING]- 注意单位\n> 能量是 Hartree。' }, // i18n-ignore: for the AI
 		],
-		mistakes: ['没有的种类按 note 显示', '每一行都要以 > 开头，中间的空行也是'], // i18n-ignore: for the AI
+		mistakes: ['没有的种类按 note 显示', '改已有的提示块时，把里面的 <!-- callout: … --> 那行留着：那是作者自选的图标和底色', '每一行都要以 > 开头，中间的空行也是'], // i18n-ignore: for the AI
 		choose: ['只要折叠、不要颜色用折叠块'], // i18n-ignore: for the AI
 	},
 	{
@@ -128,11 +130,12 @@ export const CORE_GUIDES = [
 		name: '链接和文件', // i18n-ignore: for the AI
 		words: ['页面链接', '子页面', '附件', '文件', 'pdf', 'word', 'excel', 'ppt', 'link', 'file'], // i18n-ignore: for the AI
 		when: '链接到别的页面、网址，放可下载的附件', // i18n-ignore: for the AI
-		format: '页面链接 [标题](/blog/文件夹名/)，单独成段就是一块页面链接；文件 [名字](./assets/x.pdf)，单独成段就是文件卡片。', // i18n-ignore: for the AI
+		format: '页面链接 [标题](/blog/文件夹名/)，单独成段就是一块页面链接；文件 [名字](./assets/x.pdf)，单独成段就是文件卡片。PDF 想在页面里直接看，在链接标题里写 "view=inline"，可加 height=像素、width=百分比。', // i18n-ignore: for the AI
 		options: [],
 		examples: [
 			{ says: '页面链接', markdown: '[牛顿法](/blog/newton/)' }, // i18n-ignore: for the AI
 			{ says: '文件卡片', markdown: '[原始数据](./assets/data.csv)' }, // i18n-ignore: for the AI
+			{ says: '直接看的 PDF', markdown: '[论文](./assets/paper.pdf "view=inline height=640")' }, // i18n-ignore: for the AI
 		],
 		mistakes: ['不要写本机的绝对路径', '草稿页面的链接在博客上打不开'], // i18n-ignore: for the AI
 		choose: ['外面的网页要做成卡片用网页书签；新建子页面用 create_page，它会自己放链接'], // i18n-ignore: for the AI
@@ -152,7 +155,7 @@ export const CORE_GUIDES = [
 	},
 	{
 		name: '数据库', // i18n-ignore: for the AI
-		words: ['数据库视图', '看板', '日历', 'board'], // i18n-ignore: for the AI
+		words: ['数据库视图', '看板', '日历', '列表视图', 'board', 'calendar'], // i18n-ignore: for the AI
 		fences: ['database'],
 		when: '每行是一个页面的表：筛选、排序、分组', // i18n-ignore: for the AI
 		format: '先用 create_database 建，它会在 parent 页放好显示它的块。在别的页面再显示一次：代码块 database，里面是 {"source": "数据库页面的文件夹名"}。', // i18n-ignore: for the AI

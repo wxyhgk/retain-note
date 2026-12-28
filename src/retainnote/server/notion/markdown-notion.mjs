@@ -1,7 +1,7 @@
 import { readTitle } from '@blog/document/toggle-title.ts';
 import { articlePath } from '@blog/markdown/articles/article-references.mjs';
 import { ARTICLE_ADDRESS, PUBLISHED_FOLDERS } from '@blog/markdown/articles/rules.mjs';
-import { CALLOUT_KINDS, takeCalloutMarker } from '@blog/markdown/callouts/callouts.mjs';
+import { CALLOUT_KINDS, takeCallout, takeCalloutMarker } from '@blog/markdown/callouts/callouts.mjs';
 import { parseArticle } from '@blog/markdown/syntax.mjs';
 import { notionLanguage } from './notion-languages.mjs';
 
@@ -282,9 +282,11 @@ async function one(node, writing) {
 			return [block('equation', { expression: node.value })];
 		case 'blockquote': {
 			const quote = structuredClone(node);
+			const { icon, color } = takeCallout(structuredClone(node)) ?? {};
 			const kind = takeCalloutMarker(quote);
 			const { words, rest } = await wordsAndRest(quote.children, writing);
-			if (kind) return [block('callout', { rich_text: words, icon: { type: 'emoji', emoji: CALLOUT_KINDS[kind].icon } }, rest)];
+			// Its own icon and colour, where it has them: Notion's nine are the notes'.
+			if (kind) return [block('callout', { rich_text: words, icon: icon === 'none' ? null : { type: 'emoji', emoji: icon ?? CALLOUT_KINDS[kind].icon }, ...(color ? { color: `${color}_background` } : {}) }, rest)];
 			return [block('quote', { rich_text: words }, rest)];
 		}
 		case 'list': {

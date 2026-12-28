@@ -488,3 +488,19 @@ test('改表格一格：只有那一格变；行列用数字或文字；竖线�
 	assert.equal(setTableCell('| 1 |\n|---|\n| 2 |\n| 1 |\n', { row: '#1', column: '#1', value: 'x' }).body, '| 1 |\n|---|\n| x |\n| 1 |\n');
 	assert.equal(cellMarkdown('$|x|$ 和 $\\|x\\|$ 和 a\\|b 和 c|d'), '$\\vert x\\vert $ 和 $\\|x\\|$ 和 a\\|b 和 c\\|d');
 });
+
+test('提示块自选的图标和底色：告诉 AI；整块换掉、改里面的块、移动时留着，换了种类就不留', () => {
+	const look = '> <!-- callout: icon 🧪, color blue -->';
+	const body = `> [!TIP] 标题\n${look}\n> 正文一\n>\n> 正文二\n\n末尾\n`;
+	const index = indexBlocks(body);
+	const [callout, last] = index.root.children!;
+	const id = (node: typeof callout) => blockId(index, index.of.get(node!)!);
+	assert.deepEqual([viewBlock(index, callout!).icon, viewBlock(index, callout!).color], ['🧪', 'blue']);
+	const change = (edit: BlockEdit) => editBlocks(body, [edit]).body;
+	assert.equal(change({ op: 'replace', id: id(callout), markdown: '> [!TIP] 新标题\n> 新正文' }), `> [!TIP] 新标题\n${look}\n> 新正文\n\n末尾\n`);
+	assert.equal(change({ op: 'replace', id: id(callout), markdown: '> [!TIP]\n> <!-- callout: icon none -->\n> 新正文' }), '> [!TIP]\n> <!-- callout: icon none -->\n> 新正文\n\n末尾\n');
+	assert.equal(change({ op: 'replace', id: id(callout), markdown: '> [!WARNING]\n> 新正文' }), '> [!WARNING]\n> 新正文\n\n末尾\n');
+	assert.equal(change({ op: 'replace', id: id(callout!.children![0]), markdown: '改过' }), body.replace('正文一', '改过'));
+	assert.equal(change({ op: 'insert', before: id(callout!.children![0]), markdown: '最前' }), body.replace('> 正文一', '> 最前\n>\n> 正文一'));
+	assert.equal(change({ op: 'move', id: id(callout), after: id(last) }), `末尾\n\n> [!TIP] 标题\n${look}\n> 正文一\n>\n> 正文二\n`);
+});

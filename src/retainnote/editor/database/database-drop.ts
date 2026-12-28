@@ -42,8 +42,8 @@ const databaseAt = (target: EventTarget | null): HTMLElement | null => (target i
 
 /** Where among the rows a drop goes: before or after the row (or card) under the pointer; else at the end. */
 function placeAt(target: EventTarget | null, y: number): { before?: string; after?: string } {
-	const row = target instanceof Element ? target.closest<HTMLElement>('[data-row], [data-board-card]') : null;
-	const slug = row?.dataset.row ?? row?.dataset.boardCard;
+	const row = target instanceof Element ? target.closest<HTMLElement>('[data-row], [data-board-card], [data-list-row]') : null;
+	const slug = row?.dataset.row ?? row?.dataset.boardCard ?? row?.dataset.listRow;
 	if (!row || !slug) return {};
 	const box = row.getBoundingClientRect();
 	return y < box.top + box.height / 2 ? { before: slug } : { after: slug };

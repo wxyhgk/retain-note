@@ -2,7 +2,7 @@ import { lstat, readFile } from 'node:fs/promises';
 
 import { parseArticle } from '@blog/markdown/syntax.mjs';
 import { ARTICLE_ADDRESS, PUBLISHED_FOLDERS } from '@blog/markdown/articles/rules.mjs';
-import { calloutMarker, calloutType } from '@blog/markdown/callouts/callouts.mjs';
+import { calloutType, takeCallout } from '@blog/markdown/callouts/callouts.mjs';
 import { settingsProblem, sourceOf } from '@blog/database/blocks.mjs';
 import { groupColumns, groupToggles } from '@blog/document/html-blocks.ts';
 import { articleBundlePaths } from '../../../articles/bundle-paths.mjs';
@@ -41,7 +41,7 @@ const QUOTED = 60;
 
 /** The words the preview says, for the AI. */
 const SAY = {
-	heading: (depth, text) => `${depth} 级标题「${text}」`, // i18n-ignore: for the AI
+	heading: (depth, text, toggle) => `${depth} 级${toggle ? '折叠' : ''}标题「${text}」`, // i18n-ignore: for the AI
 	paragraph: (text) => `段落：${text}`, // i18n-ignore: for the AI
 	pageLine: (link) => `单独一行的页面链接（页面图标加标题，单击打开那篇）：${link}`, // i18n-ignore: for the AI
 	mention: (link) => `句子里的页面链接（文字前有页面图标，单击打开那篇）：${link}`, // i18n-ignore: for the AI
@@ -74,6 +74,7 @@ const SAY = {
 	databaseBroken: (reason) => `数据库读不出来：里面不是正确的 JSON（${reason}）`, // i18n-ignore: for the AI
 	databaseBlog: '博客上不显示', // i18n-ignore: for the AI
 	callout: (kind, known) => (known ? `提示块（${known}）` : `没有「${kind}」这种提示块，按 note 显示`), // i18n-ignore: for the AI
+	calloutLook: ({ icon, color }) => `自选的样子：${[icon === 'none' ? '没有图标' : icon && `图标 ${icon}`, color && `底色 ${color}`].filter(Boolean).join('，')}`, // i18n-ignore: for the AI
 	toc: 'RetainNote 里是目录；博客上只显示 [TOC] 这几个字', // i18n-ignore: for the AI
 	htmlSource: (tags) => `RetainNote 编辑器里显示成源码，不渲染：${tags.join('、')}；博客上会渲染`, // i18n-ignore: for the AI
 	htmlDropped: (dropped) => `博客上会去掉：${dropped.join('、')}`, // i18n-ignore: for the AI
@@ -161,7 +162,7 @@ export async function previewArticle(blogRoot, slug, source, { from = 1 } = {}) 
 	const describe = async (node) => {
 		switch (node.type) {
 			case 'heading':
-				return [SAY.heading(node.depth, shortened(words(node))), ...inside(node)];
+				return [SAY.heading(node.depth, shortened(words(node)), node.toggle), ...inside(node)];
 			case 'paragraph': {
 				const children = node.children.filter((child) => !(child.type === 'text' && !child.value.trim()));
 				// A line that is one link to an article: a page.
@@ -179,8 +180,9 @@ export async function previewArticle(blogRoot, slug, source, { from = 1 } = {}) 
 			case 'list':
 				return [SAY.list(node.ordered, node.children.length), ...inside(node)];
 			case 'blockquote': {
-				const callout = calloutMarker(words(node));
-				return [SAY.quote(shortened(words(node))), ...(callout ? [SAY.callout(callout.written, calloutType(callout.kind))] : []), ...inside(node)];
+				// (Of a copy: the quote is said with its marker.)
+				const callout = takeCallout(structuredClone(node));
+				return [SAY.quote(shortened(words(node))), ...(callout ? [SAY.callout(callout.written, calloutType(callout.kind)), ...(callout.icon || callout.color ? [SAY.calloutLook(callout)] : [])] : []), ...inside(node)];
 			}
 			case 'table':
 				return [SAY.table(node.children.length, node.children[0]?.children.length ?? 0), ...inside(node)];

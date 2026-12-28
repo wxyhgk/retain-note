@@ -139,3 +139,81 @@ test('a titled callout with nothing under its title shows the title only; a pres
 	await expect(danger).not.toHaveClass(/is-empty-body/);
 	expect(await save(page)).toContain('> [!danger] 危险\n> 别碰。\n\n> [!success] 成功\n> 下一行就是正文。\n');
 });
+
+test('its own icon and colour: from the icon’s menu, the page’s emoji picker for the icon; one step to undo; a kind picked, that kind’s look again', async ({ page }) => {
+	appendToFixture('\n> [!TIP]\n> 提示的内容。\n\n> [!NOTE] 有标题\n> <!-- callout: icon 🧪, color pink -->\n> 文件里写好的。\n');
+	await openRetainNote(page);
+	const tip = editor(page).locator('aside.callout').first();
+	const note = editor(page).locator('aside.callout').nth(1);
+	const menu = page.locator('.callout-menu');
+	await expect(note.locator('.callout-icon')).toHaveText('🧪');
+	await expect(note).toHaveAttribute('data-color', 'pink');
+	await expect(note.locator('.callout-body')).toHaveText('文件里写好的。');
+
+	// The colour, seen as it is tried: the menu stays.
+	await tip.locator('.callout-icon').click();
+	await menu.locator('.note-color-swatch[data-color="purple"]').click();
+	await expect(tip).toHaveAttribute('data-color', 'purple');
+	await expect(menu.locator('.note-color-swatch[data-color="purple"]')).toHaveAttribute('aria-pressed', 'true');
+	await expect(tip).toHaveCSS('background-color', 'rgb(243, 235, 249)');
+	await menu.locator('[data-icon="pick"]').click();
+	await expect(menu).toBeHidden();
+	const picker = page.locator('.icon-picker');
+	await picker.locator('input').first().fill('🚀');
+	await page.keyboard.press('Enter');
+	await expect(picker).toHaveCount(0);
+	await expect(tip.locator('.callout-icon')).toHaveText('🚀');
+	await touchEnd(page);
+	expect(await save(page)).toContain('> [!TIP]\n> <!-- callout: icon 🚀, color purple -->\n> 提示的内容。\n\n> [!NOTE] 有标题\n> <!-- callout: icon 🧪, color pink -->\n> 文件里写好的。\n');
+
+	// No icon: its words at the edge; what opens the menu in the corner, over the box.
+	await tip.locator('.callout-icon').click();
+	await menu.locator('[data-icon="none"]').click();
+	await expect(tip).toHaveClass(/no-icon/);
+	const box = (await tip.boundingBox())!;
+	expect((await tip.locator('.callout-body p').boundingBox())!.x - box.x).toBeLessThan(20);
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect(tip.locator('.callout-icon')).toHaveText('🚀');
+	await page.keyboard.press('ControlOrMeta+Shift+z');
+	await expect(tip).toHaveClass(/no-icon/);
+	await tip.hover();
+	await tip.locator('.callout-icon').click();
+	await expect(menu.locator('[data-icon="none"]')).toHaveCount(0);
+	await menu.locator('.callout-menu-item[data-kind="warning"]').click();
+	await expect(tip.locator('.callout-icon')).toHaveText('⚠️');
+	await expect(tip).not.toHaveAttribute('data-color');
+	expect(await save(page)).toContain('> [!WARNING]\n> 提示的内容。\n');
+});
+
+test('its own look goes with it copied; the block menu opens the icon’s menu for the keys', async ({ page }) => {
+	const own = '> [!TIP] 标题\n> <!-- callout: icon 🧪, color blue -->\n> 样子要带走。\n';
+	appendToFixture(`\n${own}`);
+	await openRetainNote(page);
+	const callouts = editor(page).locator('aside.callout');
+	await callouts.first().locator('.callout-body p').click();
+	// Nothing selected: the block the caret is in, whole.
+	await page.keyboard.press('ControlOrMeta+c');
+	await editor(page).locator('p', { hasText: '结尾段落' }).click();
+	await page.keyboard.press('End');
+	await page.keyboard.press('Enter');
+	await page.keyboard.press('ControlOrMeta+v');
+	await expect(callouts).toHaveCount(2);
+	for (const at of [0, 1]) {
+		await expect(callouts.nth(at).locator('.callout-icon')).toHaveText('🧪');
+		await expect(callouts.nth(at)).toHaveAttribute('data-color', 'blue');
+	}
+	expect((await save(page)).split(own.trimEnd()).length).toBe(3);
+
+	await callouts.first().locator('.callout-body p').click();
+	await page.keyboard.press('Shift+F10');
+	await page.locator('.milkdown-block-menu [data-key="callout-look"]').click();
+	const menu = page.locator('.callout-menu');
+	await expect(menu.locator('[data-kind="note"]')).toBeFocused();
+	await page.keyboard.press('ArrowRight');
+	await expect(menu.locator('[data-kind="tip"]')).toBeFocused();
+	await page.keyboard.press('ArrowDown');
+	await expect(menu.locator('[data-kind="caution"]')).toBeFocused();
+	await page.keyboard.press('Escape');
+	await expect(menu).toHaveCount(0);
+	await expect(editor(page)).toBeFocused();
+});

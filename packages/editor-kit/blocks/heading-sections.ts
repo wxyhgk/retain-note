@@ -13,18 +13,77 @@ export type OutlineEntry = { pos: number; level: number };
 const clampLevel = (level: number) => Math.min(6, Math.max(1, level));
 const levelOf = (node: ProseNode) => Number(node.attrs.level) || 1;
 
-/** Where the section of the heading at `pos` (a block of the article) ends: at the next heading as high or higher, or the end. */
+/** Where the section of the heading at `pos` ends: at the next heading as high or higher beside it, or the end of what it is in. */
 export function sectionEnd(doc: ProseNode, pos: number): number {
 	const heading = doc.nodeAt(pos);
 	if (heading?.type.name !== 'heading') return pos;
 	const level = levelOf(heading);
+	const $pos = doc.resolve(pos);
+	const { parent } = $pos;
 	let at = pos + heading.nodeSize;
-	for (let index = doc.resolve(pos).index(0) + 1; index < doc.childCount; index += 1) {
-		const node = doc.child(index);
+	for (let index = $pos.index() + 1; index < parent.childCount; index += 1) {
+		const node = parent.child(index);
 		if (node.type.name === 'heading' && levelOf(node) <= level) return at;
 		at += node.nodeSize;
 	}
-	return doc.content.size;
+	return at;
+}
+
+/** Whether a block is a toggle heading (`<!-- toggle -->` over it in the file): one that holds its section. */
+export const isToggleHeading = (node: ProseNode | null | undefined): boolean => node?.type.name === 'heading' && Boolean(node.attrs.toggle);
+
+/** Where what a toggle heading at `pos` takes along ends: its section, not the empty line kept at the page's end to write on. */
+function takenEnd(doc: ProseNode, pos: number): number {
+	const end = sectionEnd(doc, pos);
+	const last = doc.lastChild!;
+	return end === doc.content.size && last.type.name === 'paragraph' && !last.childCount ? end - last.nodeSize : end;
+}
+
+/**
+ * Where the blocks `from`–`to` (side by side) end with what the toggle headings among them hold: a toggle heading taken
+ * (moved, copied, deleted) takes its section, as Notion's does, and not only its words.
+ */
+export function endWithSections(doc: ProseNode, from: number, to: number): number {
+	const $from = doc.resolve(from);
+	let end = to;
+	let at = from;
+	for (let index = $from.index(); index < $from.parent.childCount && at < to; index += 1) {
+		const node = $from.parent.child(index);
+		if (isToggleHeading(node)) end = Math.max(end, takenEnd(doc, at));
+		at += node.nodeSize;
+	}
+	return end;
+}
+
+/** `blocks` with each toggle heading's section in one with it: `[[heading, …what it holds], [block], …]`. */
+export function inSections(blocks: readonly ProseNode[]): ProseNode[][] {
+	const parts: ProseNode[][] = [];
+	let level = 0;
+	for (const block of blocks) {
+		if (level && !(block.type.name === 'heading' && levelOf(block) <= level)) parts.at(-1)!.push(block);
+		else {
+			parts.push([block]);
+			level = isToggleHeading(block) ? levelOf(block) : 0;
+		}
+	}
+	return parts;
+}
+
+/**
+ * Where a toggle heading's section moved on (`direction`) goes, from `from`–`to`: over the whole section beside it, not
+ * into the middle of it, whose rest would then be its own. Null: there is none it can go over.
+ */
+export function besideSection(doc: ProseNode, from: number, to: number, direction: -1 | 1): number | null {
+	const level = levelOf(doc.nodeAt(from)!);
+	const $at = doc.resolve(direction < 0 ? from : to);
+	if (direction > 0) return $at.nodeAfter?.type.name === 'heading' ? takenEnd(doc, to) : null;
+	let at = from;
+	for (let index = $at.index() - 1; index >= 0; index -= 1) {
+		const node = $at.parent.child(index);
+		at -= node.nodeSize;
+		if (node.type.name === 'heading' && levelOf(node) <= level) return at;
+	}
+	return null;
 }
 
 /** Each entry's parent in the outline: the nearest one before it that is higher (a lower level); -1 for none. */

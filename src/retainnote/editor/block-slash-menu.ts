@@ -10,6 +10,7 @@ import { colorLabel, colorLine, type ColorMark } from '@blog/editor-kit/color-ma
 import { COLOR_NAMES } from '@blog/markdown/plugins/note-colors.mjs';
 import { dispatchBlockAction } from './block-menu.ts';
 import { pinyinWords } from './slash-search.ts';
+import { turn } from './turn-keys.ts';
 import { wrapInCallout } from '@blog/editor-kit/blocks/callout-block.ts';
 import { insertColumns } from '@blog/editor-kit/blocks/columns-block.ts';
 import { wrapInToggle } from '@blog/editor-kit/blocks/toggle-block.ts';
@@ -90,11 +91,20 @@ export function buildBlockSlashMenu(builder: SlashMenuBuilder, links: ArticleLin
 		label: t('数据库'),
 		description: t('在这里放一个新数据库（它自己是一页，在这一页下面）'),
 		icon: icon(icons.database),
-		keywords: ['database', 'table', 'board', 'kanban', 'gallery', '数据库', '表格', '看板', '画廊', 'shujuku', 'sjk'], // i18n-ignore: matched against what is typed
+		keywords: ['database', 'table', 'board', 'kanban', 'gallery', 'calendar', '数据库', '表格', '看板', '画廊', '日历', 'shujuku', 'sjk'], // i18n-ignore: matched against what is typed
 		onRun: (ctx) => insertDatabase(placed(ctx, 'below')),
 	});
 	group.addItem('callout', { label: t('提示块'), description: t('让一段话醒目'), icon: icon(icons.callout), keywords: ['callout', 'note', 'tip', 'admonition'], onRun: (ctx) => void wrapInCallout(placed(ctx, 'turn'), 'tip') });
 	group.addItem('toggle', { label: t('折叠块'), description: t('把内容收起来，点开再看'), icon: icon(actions.listCollapse), keywords: ['toggle', 'details', 'fold', 'collapse'], onRun: (ctx) => void wrapInToggle(placed(ctx, 'turn')) });
+	for (const [level, drawn] of [[1, icons.toggleHeading1], [2, icons.toggleHeading2], [3, icons.toggleHeading3], [4, icons.toggleHeading4]] as const) {
+		group.addItem(`toggle-h${level}`, {
+			label: t('折叠标题 {level}', { level }),
+			description: t('标题，点开再看它下面的内容'),
+			icon: icon(drawn),
+			keywords: ['toggle heading', `toggle heading ${level}`, `th${level}`, `h${level}`, 'fold', 'collapse'],
+			onRun: (ctx) => turn(placed(ctx, 'turn'), `toggle-h${level}`),
+		});
+	}
 	for (const [key, count, label, description, drawn, words] of [
 		['columns', 2, t('两栏'), t('左右并排两块内容'), actions.columns2, ['split', 'side by side', '双栏', 'shuanglan']], // i18n-ignore: keywords matched against what is typed
 		['columns-3', 3, t('三栏'), t('并排三块内容'), actions.columns3, ['three', '多栏', 'duolan']], // i18n-ignore: keywords matched against what is typed
@@ -203,7 +213,7 @@ const ORDER: { key: string; label: () => string; items: string[] }[] = [
 	{ key: 'ai', label: () => 'AI', items: ['ai-writing'] },
 	{ key: 'media', label: () => t('媒体'), items: ['image', 'file', 'video', 'bookmark', 'code', 'embed'] },
 	{ key: 'databases', label: () => t('数据库'), items: ['database'] },
-	{ key: 'more', label: () => t('高级'), items: ['toc', 'math', 'columns', 'columns-3', 'columns-4', 'columns-5', 'template'] },
+	{ key: 'more', label: () => t('高级'), items: ['toggle-h1', 'toggle-h2', 'toggle-h3', 'toggle-h4', 'toc', 'math', 'columns', 'columns-3', 'columns-4', 'columns-5', 'template'] },
 	{ key: 'inline', label: () => t('行内'), items: ['inline-math'] },
 ];
 

@@ -36,6 +36,7 @@ export const BLOCKS: readonly BlockSample[] = [
 	{ name: '能量图', group: '科研', markdown: `${F}energy\n甲反应物 0\nTS1 12.3\n${F}`, lineAfter: true },
 	{ name: 'Mermaid 图', group: '嵌入', markdown: `${F}mermaid\nflowchart LR\n  甲 --> 乙\n${F}`, lineAfter: true },
 	{ name: '文件', group: '页面', markdown: '[甲论文](./assets/paper.pdf)', files: { 'assets/paper.pdf': '%PDF-1.4\n' } },
+	{ name: '直接看的 PDF', group: '页面', markdown: '[甲论文](./assets/paper.pdf "view=inline height=300")', files: { 'assets/paper.pdf': '%PDF-1.4\n' } },
 	{ name: '子页面', group: '页面', markdown: '[写作另一页](/blog/writing-other/)' },
 	{ name: '目录', group: '页面', markdown: '[TOC]' },
 ];

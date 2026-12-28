@@ -96,7 +96,7 @@
 - **测试**：`tests/e2e/slash-menu.spec.ts`、`tests/e2e/slash-menu-empty.spec.ts`、`tests/e2e/editor-notion.spec.ts`、`tests/slash-search.test.ts`、`tests/e2e/block-later.spec.ts`
 
 ### 斜杠菜单里能插的块
-- **怎么用**：按 Notion 的顺序分组。基本：正文、标题 1–4、无序 / 有序列表、待办、折叠块、页面（新建子页面）、提示块、引用、表格、分割线、链接到页面；AI 写作；媒体：图片、文件（从电脑选任何文件，放进这篇的文件夹）、视频、网页书签、代码、嵌入；数据库；高级：目录、公式、两栏到五栏、模板，以及没有自己分组的插件块；行内公式。后面是插件自己的分组（化学……见 [plugins.md](plugins.md)）和插件命令，最后是对这一行做的：「创建副本」和各种颜色。
+- **怎么用**：按 Notion 的顺序分组。基本：正文、标题 1–4、无序 / 有序列表、待办、折叠块、页面（新建子页面）、提示块、引用、表格、分割线、链接到页面；AI 写作；媒体：图片、文件（从电脑选任何文件，放进这篇的文件夹）、视频、网页书签、代码、嵌入；数据库；高级：折叠标题 1–4、目录、公式、两栏到五栏、模板，以及没有自己分组的插件块；行内公式。后面是插件自己的分组（化学……见 [plugins.md](plugins.md)）和插件命令，最后是对这一行做的：「创建副本」和各种颜色。
 - **代码**：`src/retainnote/editor/block-slash-menu.ts`（`buildBlockSlashMenu`、`buildLineSlashMenu`、`addInlineFormulaItem`、`buildCommandSlashMenu`、`arrangeSlashMenu`）
 - **测试**：`tests/e2e/slash-menu.spec.ts`、`tests/e2e/blocks.spec.ts`、`tests/e2e/page-block.spec.ts`、`tests/e2e/templates.spec.ts`
 
@@ -108,7 +108,7 @@
 - **测试**：`tests/e2e/block-handle.spec.ts`、`tests/e2e/editor-notion.spec.ts`、`tests/e2e/block-drop-more.spec.ts`、`tests/e2e/block-click.spec.ts`
 
 ### 块菜单
-- **怎么用**　点手柄，或在块上点右键（见「在块上点右键」）。最上面写着这一块是什么（选了几块就写几个块），然后是「转换成 ›」「颜色 ›」：鼠标移上去、点一下，或按 → / ↩，在旁边展开，← 或 Esc 收起来。再往下是这种块自己的：标题有「折叠这一节」「只看这一节」「转成子页面」，表格有「行列互换」「按内容定宽」「列宽平均分」，图片有「换一张图」「写图注」「看大图」「下载图片」「恢复原来的宽度」「识别…」，代码块有「运行」「另存为文件」；都有的：复制块（⌘C）、创建副本（⌘D）、移到…（另一页，见「把块移到另一页」）、上移、下移、删除；最后是「AI 改写…」。「转换成」只列这一块真的能变成的，单独一行的链接能转成视频或书签。每项有图标，写着快捷键，键盘也能操作。打开时整块选中，光标本来就在这一块里也一样。
+- **怎么用**　点手柄，或在块上点右键（见「在块上点右键」）。最上面写着这一块是什么（选了几块就写几个块），然后是「转换成 ›」「颜色 ›」：鼠标移上去、点一下，或按 → / ↩，在旁边展开，← 或 Esc 收起来。再往下是这种块自己的：标题有「折叠这一节」「只看这一节」「转成子页面」，表格有「标题列」「行列互换」「按内容定宽」「列宽平均分」，图片有「换一张图」「写图注」「看大图」「下载图片」「恢复原来的宽度」「识别…」，代码块有「运行」「另存为文件」；都有的：复制块（⌘C）、创建副本（⌘D）、移到…（另一页，见「把块移到另一页」）、上移、下移、删除；最后是「AI 改写…」。「转换成」只列这一块真的能变成的，单独一行的链接能转成视频或书签。每项有图标，写着快捷键，键盘也能操作。打开时整块选中，光标本来就在这一块里也一样。
 - **代码**：`src/retainnote/editor/block-menu.ts`（`buildBlockMenu`、`selectMenuBlock`）、`src/retainnote/editor/block-submenus.ts`（旁边展开的两张单子）、`packages/editor-kit/blocks/block-actions.ts`（`blockActionItems`）
 - **测试**：`tests/e2e/block-menu.spec.ts`、`tests/e2e/editor-notion.spec.ts`
 
@@ -190,6 +190,12 @@
 - **代码**：`packages/editor-kit/blocks/heading-fold.ts`、`src/retainnote/pages/heading-folds.ts`
 - **测试**：`tests/e2e/heading-fold.spec.ts`
 
+### 折叠标题
+- **怎么用**：斜杠菜单（高级）或「转换成」里的「折叠标题 1–4」：三角一直在标题那一行，点它或在标题里按 ⌘↩ 收起、展开下面这一节；提示块、分栏、折叠块里也行。手柄、⌘D、⌘⇧↑↓、剪切、删除、移到… 都带着整节走，⌘⇧↑↓ 越过旁边的整节，不会把别人的正文收进来；颜色和转成别的标题只管标题这一行。转成「标题」就变回普通标题，和折叠块可以互转；⌥⌘T 连它一起全部收起、展开。展开还是收起只记在本机，不改文件。
+- **文件里**：普通标题上面紧挨着一行 `<!-- toggle -->`，管到下一个同级或更高的标题（或所在那一块的末尾）。目录、链接、搜索、标题编号和别的 Markdown 软件看到的还是普通标题。博客上是 `<details class="toggle-heading">`，一开始收着，不用脚本。
+- **代码**：`packages/markdown/plugins/remark-toggle-headings.mjs`（读写）、`rehype-toggle-headings.mjs`（博客）、`packages/editor-kit/blocks/toggle-heading.ts`、`heading-fold.ts`、`heading-sections.ts`（`endWithSections`、`besideSection`）
+- **测试**：`tests/e2e/toggle-headings.spec.ts`、`packages/markdown/test/toggle-headings.test.ts`、`packages/editor-kit/test/toggle-heading.test.ts`、`packages/document/test/toggle-headings.test.ts`
+
 ### 只看这一节
 - **怎么用**：标题的块菜单「只看这一节」，页面只显示这个标题和它下面的内容，上面一条横栏或 Esc 回到整篇。
 - **代码**：`packages/editor-kit/blocks/heading-fold.ts`、`src/retainnote/editor/block-menu.ts`
@@ -217,7 +223,9 @@
 
 ### 提示块
 - **怎么用**：斜杠菜单「提示块」或「转换成」，一个按种类上色、带图标的框。点图标打开菜单：换种类（GitHub 的说明、提示、重要、警告、小心，和 Obsidian 的摘要、信息、待办、成功、问题、失败、危险、缺陷、示例、引述）、「添加标题」、折叠（不折叠 / 默认展开 / 默认收起，写进文件）。标题在框顶上直接改，↩ 进正文；标题只到标记那一行为止，下一行起是正文。有标题、正文还空着的只显示标题那一条，点它（标题、图标、箭头以外的地方）或在标题里按 ↩ 就进正文写。能折叠的右边有箭头，点了收起、展开：只记在这台设备的浏览器里（按文章、提示块的种类和标题），不改文件；文件里只写「能不能折、一开始收着还是开着」。文件里写成 `> [!TIP]`、`> [!faq]- 标题`（Obsidian 的写法：`+` 默认展开、`-` 默认收起），GitHub 的写法原样不动；Obsidian 的别名（hint、attention、summary、tldr、check、done、help、faq、fail、missing、error、cite）和不认识的词也认（不认识的画成说明），写回时词照原样。博客上一样：标题在第一行，能折叠的是 `<details>`，`-` 的一开始收着。
-- **代码**：`packages/editor-kit/blocks/callout-block.ts`（`CalloutView`、`calloutFolds`、`foldCallouts`、`wrapInCallout`）、`packages/markdown/callouts/callouts.mjs`（`takeCallout`、`groupCallouts`、`writeCallout`）、`packages/markdown/plugins/remark-callouts.mjs`（博客）、`src/retainnote/pages/heading-folds.ts`（记住折叠）；照 Ramet 的 `callout.ts`、`fold-state.ts`
+- **自选图标和底色**：同一个菜单里「换图标…」（和页面图标是同一个表情选择器）、「去掉图标」、「用类型的图标」，底色从九种里选，虚线那格是跟着类型；选底色时菜单不关，可以一个个试。没有图标的，指着或写着它时右上角出一个小笑脸，点它开菜单。换类型就换成那种类型的样子，自选的不留。只用键盘：光标在提示块里按 ⇧F10，选「提示块的图标和底色…」，方向键在菜单里走。共享页的访客能选底色、去掉图标，不能从表情里选。
+- **自选的写在文件里**：标记下面一行注释，`> <!-- callout: icon 🧪, color blue -->`，两项可以只有一项，不要图标是 `icon none`；没自选的不写，旧文章一字不变。注释在引用里面，移动、复制、AI 按块改都跟着走；别的软件不显示它，照样是那个种类的提示块。AI 整块重写同一种类的提示块时没带这行，会自动留下。
+- **代码**：`packages/editor-kit/blocks/callout-block.ts`（`CalloutView`、`openCalloutMenu`、`calloutFolds`、`foldCallouts`、`wrapInCallout`）、`packages/markdown/callouts/callouts.mjs`（`takeCallout`、`readCalloutLook`、`groupCallouts`、`writeCallout`）、`src/retainnote/pages/header/IconPicker.tsx`（`pickIcon`）、`packages/markdown/plugins/remark-callouts.mjs`（博客）、`src/retainnote/pages/heading-folds.ts`（记住折叠）；照 Ramet 的 `callout.ts`、`fold-state.ts`
 - **测试**：`tests/e2e/callouts.spec.ts`、`tests/e2e/blocks.spec.ts`、`tests/e2e/block-menu.spec.ts`、`packages/markdown/test/callouts.test.ts`
 
 ### 折叠块
@@ -282,7 +290,7 @@
 - **测试**：`tests/e2e/editor-input.spec.ts`
 
 ### 在格子里写
-- **怎么用**：点格子光标就在点的地方，不会把原来的字整格替换；↩ 或 ⇧↩ 在格子里换行（存成 `<br>`），Tab / ⇧Tab 换格（最后一格按 Tab 加一行，光标在新行第一格），⌘↩ 离开表格在下面接着写。
+- **怎么用**：点格子光标就在点的地方，不会把原来的字整格替换；↩ 或 ⇧↩ 在格子里换行（存成 `<br>`），Tab / ⇧Tab 换格（最后一格按 Tab 加一行，光标在新行第一格），⌘↩ 离开表格在下面接着写。↑↓ 走到上下的格子、走进走出表格都停在差不多的横坐标（`packages/editor-kit/blocks/table-arrows.ts`）。
 - **代码**：`packages/editor-kit/blocks/table-breaks.ts`（`tableCellBreaks`）、`src/retainnote/editor/retainnote-editor.ts`（`tableKeymap`）、`packages/editor-kit/blocks/table-grow.ts`（`tabAtLastCell`）
 - **测试**：`tests/e2e/table-lines.spec.ts`
 
@@ -295,6 +303,12 @@
 - **怎么用**：点行或列的把手，菜单里「底色」一排：无、浅灰、中灰、深灰。行的盖过列的；挪行挪列、行列互换都跟着走，插进来的格子随所在的行列。记在表格前一行看不见的注释里（`<!-- tableshades: row 3 dark, column 1 light -->`，从 1 数，表头是第 1 行），表格本身还是普通的竖线表格，别的软件里只是没有底色；手写表头那一行（`row 1`）也认，菜单里没有它。
 - **代码**：`packages/editor-kit/blocks/table-shades.ts`（`tableShadesSyntax` 读写，`tableShadesShown` 显示）、`src/retainnote/editor/table-menus.ts`、`src/retainnote/design.css`（`--retainnote-shade-…`）
 - **测试**：`tests/e2e/table-shape.spec.ts`、`packages/editor-kit/test/table-shades.test.ts`
+
+### 标题列
+- **怎么用**：表格的块菜单「标题列」，第一列加粗、和标题行同一个底色，再点一次取消。跟着表格走：换到最前面的那一列就是标题列。
+- **文件里**：表格前面一行 `<!-- tablehead: column -->`（在底色、列宽的注释之前），表格还是普通 Markdown 表格；博客上每行第一格是 `<th scope="row">`。
+- **代码**：`packages/markdown/plugins/remark-table-head-column.mjs`、`packages/editor-kit/blocks/table-head-column.ts`、`table-shades.ts`（画出来）
+- **测试**：`packages/markdown/test/table-head-column.test.ts`、`tests/e2e/table-shape.spec.ts`
 
 ### 从表格边上加行、加列
 - **怎么用**：表格底边、右边各有一条细的「+」条（鼠标在表格上时淡淡地出现，触屏上一直在、手指够得着）。点一下加一行 / 一列；按住往外拖加好几行 / 列，拖的时候虚线格子画出要加的、指针旁写着「5 行 × 3 列」，松手才改，一步撤销；往回拖收掉末尾的空行 / 空列，有字的不收（表头、第一行、第一列总留着）。右下角的小「+」两样一起：点一下加一行一列，斜着拖加减多行多列，也是一步撤销。新列和旁边那列一样对齐；加到每列不到 120px 时表格改成定宽（写进 `<!-- colwidths -->`），伸出正文横着滑，并滑到新加的列。
@@ -332,6 +346,12 @@
 - **怎么用**：代码块里 Tab / ⇧Tab 按这段代码已经用的缩进来（四个空格写的 Python 就是四个），还没有缩进时按语言定。
 - **代码**：`src/retainnote/editor/code-indent.ts`（`codeIndentByContent`）
 - **测试**：`tests/e2e/typing.spec.ts`、`tests/code-indent.test.ts`
+
+### 代码块和 Mermaid 图的图注
+- **怎么用**：块菜单里点「写图注」，块下面出来一行，直接打字；回车、Esc 或 ↓ 到下面接着写，↑ 选中这一块；清空就没有了。分子、能量图这些有自己标题的块不带图注
+- **文件里**：写在围栏那一行，```` ```python caption="收敛曲线" ````；别的软件只认第一个词是语言，照样显示代码。没写语言的块会补上 `text`。博客上也显示在块下面
+- **代码**：`src/retainnote/editor/code-captions.ts`（`codeCaptions`、`writeCaption`）、`packages/markdown/code-files/captions.mjs`、`packages/markdown/plugins/remark-code-captions.mjs`
+- **测试**：`packages/markdown/test/code-captions.test.ts`、`tests/e2e/code-captions.spec.ts`
 
 ### 代码块显示文章里的文件、另存为文件
 - **怎么用**：代码块里只写一行 `@file ./assets/opt.py`，就显示那个文件的内容（行号、可折叠，`lines=`、`title=` 选显示哪几行和标题，VASP 的 INCAR 这类按博客的方式上色），「编辑」打开文件改。普通代码块的块菜单「另存为文件」把内容存进 `assets/`，原处换成 `@file`。
@@ -372,6 +392,14 @@
 - **怎么用**：单独一行的文件链接显示成卡片：类型图标、名字（太长用 … 收尾，悬停看全名）、是什么、多大，⋯ 里有打开、用默认程序打开、在 Finder 中显示、历史版本、复制路径；写在句子里的前面带一个类型小图标。Word、PowerPoint、Excel 的卡片还显示文件开头。Markdown 里都是普通链接。
 - **代码**：`src/retainnote/editor/article-links.ts`（文件卡片的装饰）、`src/retainnote/editor/office-card-block.ts`（`officeCardPlugins`）
 - **测试**：`tests/e2e/file-cards.spec.ts`、`tests/e2e/figure-tools.spec.ts`、`tests/e2e/office.spec.ts`
+
+### PDF 直接在页面里看
+- **怎么用**：贴入、拖入、上传的 PDF 先是文件卡片；指着它点右上角的眼睛，或在块菜单里选「直接看 PDF」，就在名字下面打开，再点「只显示文件名」收回，⌘Z 一步撤销。平时滚轮滚的是正文，点「点击操作」才能在里面翻页、跳页、缩放、搜索，点别处退出；拖底边和两角改大小，右上角有全屏，用默认程序打开在 ⋯ 里。滚到附近才读文件。
+- **怎么存**：仍是一行普通链接，标题里记怎么显示：`[论文](./assets/paper.pdf "view=inline height=640 width=80%")`；别的软件里照样点得开。没有这个标题的链接（旧文章）还是卡片，一个字不改。
+- **博客**：卡片下面嵌出 PDF；手机、平板和打印时只有卡片。共享页的访客看到的是链接。
+- **限制**：用浏览器自带的 PDF 查看器，样子由浏览器定。手机、平板、没有查看器的浏览器，以及找不到、空的、不是 PDF、超过 100 MB 的文件，会说明原因，链接还在。别的网站的 PDF（`.pdf` 结尾，或 arXiv）要那个网站允许别的页面读才显示，博客上只给链接。
+- **代码**：`src/retainnote/editor/pdf-view.ts`、`packages/markdown/files/pdf-view.mjs`、`packages/markdown/plugins/remark-office-cards.mjs`
+- **测试**：`tests/e2e/pdf-view.spec.ts`、`packages/markdown/test/pdf-view.test.ts`
 
 ### 点文件链接打开
 - **怎么用**：单击在 RetainNote 里打开（脚本、文本能改，⌘S 存回文件；PDF、图片、表格、Office 预览），⌘ 单击用默认程序打开，⌥ 单击在 Finder 中显示；每种点法打开成什么在「设置 › 通用 › 更多 › 打开文件」里改。⇧ 单击照旧是选字。
