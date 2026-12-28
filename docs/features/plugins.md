@@ -204,7 +204,7 @@
 - **只读和共享页**：一样画图；换看法只改这一眼，不写回；点图就放大。共享页的 Mermaid 是单独一个文件，页面上有图才取。
 - **博客**：构建时留着代码，页面上靠近屏幕时画（在构建时画要开浏览器，明暗还要各画一张）；没有脚本或画不出来时显示代码。
 - **代码**：`plugins/mermaid/diagram.ts`（`createDiagram`：画、放大）、`plugins/mermaid/diagram-blocks.ts`（编辑器和共享页里的块）、`plugins/mermaid/mermaid.mjs`（`view=`、错在哪行）、`plugins/mermaid/build.mjs`、`plugins/mermaid/page.ts`；画图和 AI 回答共用 `packages/ui/mermaid-render.ts`；共享页 `src/retainnote/sharing/guest-preview.ts`、`src/retainnote/server/sharing/guest-build.mjs`
-- **测试**：`tests/e2e/mermaid.spec.ts`、`tests/e2e/page-sharing.spec.ts`；`plugins/mermaid/test/mermaid.test.ts`
+- **测试**：`tests/e2e/mermaid.spec.ts`、`tests/e2e/mermaid-published.spec.ts`、`tests/e2e/page-sharing.spec.ts`；`plugins/mermaid/test/mermaid.test.ts`
 
 ## 其他块和工具
 

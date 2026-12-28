@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { openRetainNote, resetFixture, slug } from './retainnote.ts';
+import { asksForMermaid, openRetainNote, resetFixture, slug } from './retainnote.ts';
 
 // What an answer draws as pictures (ai/drawings/): its bare links ending where the Chinese around them begins, an
 // ```svg as its picture (an <img>: nothing in it runs; in the dark, one in dark ink on a light sheet), a ```mermaid as
@@ -94,7 +94,7 @@ test('an answer drawn as written: links end at Chinese, an SVG and a Mermaid dia
 	// Mermaid is not loaded as the RetainNote starts, only for a diagram (the package asked for; not our mermaid-render.ts, nor plugins/mermaid).
 	let mermaidAsked = false;
 	page.on('request', (request) => {
-		if (/mermaid/u.test(request.url().split('/node_modules/')[1] ?? '')) mermaidAsked = true;
+		if (asksForMermaid(request.url())) mermaidAsked = true;
 	});
 	await openRetainNote(page);
 	expect(mermaidAsked).toBe(false);

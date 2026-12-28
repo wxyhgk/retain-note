@@ -387,3 +387,6 @@ export async function chatFilter(page: Page): Promise<Locator> {
 	await expect(field).toBeVisible();
 	return field;
 }
+
+/** Whether `url` is of the Mermaid package itself (not of our code that uses it): from its sources, or as built. */
+export const asksForMermaid = (url: string): boolean => /mermaid/u.test(url.split('/node_modules/')[1] ?? '') || /\/mermaid\.core-[\w-]+\.js/u.test(url);
