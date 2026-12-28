@@ -73,6 +73,8 @@ export const placeLeft = placed('align-horizontal-justify-start', 2);
 export const placeCenter = placed('align-horizontal-justify-center', 6.5);
 export const placeRight = placed('align-horizontal-justify-end', 11);
 export const caption = drawing('captions', block(rect(2, 2, 20, 13.5), pip(6.38, 6.12), [[5, 13], [9.25, 8.75], [11.6, 10.9], [15, 6.75], [19, 13]], bar(5.5, 20, 13, stem)));
+/** A picture said in words. */
+export const altText = drawing('alt-text', block(body.window, ...letterA(6.75, 17.25, 12.5)));
 export const textCenter = drawing('text-align-center', line('M3 6h18M6.75 12h10.5M5 18h14'));
 export const textRight = drawing('text-align-end', line('M3 6h18M10.5 12H21M7 18h14'));
 export const rowAbove = drawing('row-above', block(rect(2, 13.25, 20, 8.75), mark.plus(12, 6.25, 4.5, WEIGHT.line)));

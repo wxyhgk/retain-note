@@ -55,6 +55,8 @@ export const maximize2 = drawing('maximize-2', line('M13.5 4.75h5.75v5.75M19.25 
 export const minimize2 = drawing('minimize-2', line('M13.75 4.5v5.75h5.75M13.75 10.25l6.5-6.5M10.25 19.5v-5.75H4.5M10.25 13.75l-6.5 6.5'));
 export const expand = drawing('expand', line('M4.25 9.5V4.25H9.5M14.5 4.25h5.25V9.5M19.75 14.5v5.25H14.5M9.5 19.75H4.25V14.5'));
 export const scaling = drawing('scaling', block(rect(3, 3, 18, 18), [[17, 7], [17, 13], [14.9, 10.9], [10.9, 14.9], [13, 17], [7, 17], [7, 11], [9.1, 13.1], [13.1, 9.1], [11, 7]]));
+/** Two of a carpenter's squares, one over the other: what is between them stays. */
+export const crop = drawing('crop', line('M6.75 1.75v15.5h15.5M1.75 6.75h15.5v15.5'));
 export const externalLink = drawing('external-link', OUT);
 export const logIn = drawing('log-in', line(`M13.5 4.25h6.25v15.5H13.5M3 12h10.5${head('right', 13.5, 12, 4.5)}`));
 export const logOut = drawing('log-out', line(`M10.5 4.25H4.25v15.5h6.25M9 12h10.5${head('right', 19.5, 12, 4.5)}`));

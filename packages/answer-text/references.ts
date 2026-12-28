@@ -1,5 +1,6 @@
 import type { NoteRef } from '@blog/document/note-citations.ts';
 import { ARTICLE_ADDRESS } from '@blog/markdown/articles/rules.mjs';
+import { figureAlign, figureAlt, figureOriginal, figureWidth, leadingAttributes } from '@blog/markdown/figures/figures.mjs';
 
 /**
  * What in an AI's answer points somewhere, as the panel reads it (ai-streamdown.tsx, ai-markdown.ts) and the server
@@ -77,11 +78,16 @@ export function pictureSource(src: string, picture: (path: string) => string = p
 /** What stands for a picture not shown: its alt words in brackets. */
 export const pictureWords = (alt: string): string => (alt ? `[${alt}]` : '');
 
-/** A picture's width as the editor writes it after it (`![图](./img/a.png){width=60%}`): the CSS width, and the words after it. */
+/**
+ * What the editor writes after a picture (`![图](./img/a.png){width=60%}`, its place, its crop): the CSS width (`''` when
+ * it has none), and the words after it. Null when what follows is only words.
+ */
 export function widthAfter(after: string): { width: string; rest: string } | null {
-	const size = /^\{width=(\d+(?:\.\d+)?(?:%|px)?)\}/u.exec(after);
-	if (!size) return null;
-	return { width: /\d$/u.test(size[1]!) ? `${size[1]}px` : size[1]!, rest: after.slice(size[0].length) };
+	const found = leadingAttributes(after);
+	if (!found) return null;
+	const width = figureWidth(found.attributes);
+	if (!width && !figureAlign(found.attributes) && !figureOriginal(found.attributes) && figureAlt(found.attributes) === null) return null;
+	return { width: width ?? '', rest: after.slice(found.length) };
 }
 
 /**

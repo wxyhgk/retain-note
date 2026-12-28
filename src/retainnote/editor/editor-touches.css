@@ -14,6 +14,54 @@
 .crepe-host .pm-figure .pm-figure-frame[style*='background-image'] { border-radius: var(--retainnote-radius-md); background-size: 100% 100%; }
 /* Its caption, empty, is shown to be written (hidden otherwise till the picture is pointed at: retainnote-page.css). */
 .crepe-host .pm-figure.is-arriving:not(:hover):not(.is-selected) .pm-figure-caption:placeholder-shown:not(:focus) { visibility: visible; }
+/* The tools of a small picture at the left: out over the empty room beside it, not off the column's left edge. */
+.crepe-host .pm-figure[data-align='left'] .pm-figure-tools { right: min(8px, calc(100% - 244px)); }
+/* ---- 裁剪 (figure-crop.ts): the whole picture in its place, what goes dimmed, the part kept in a box, a bar under it ---- */
+.crepe-host .pm-figure-tool[hidden] { display: none; }
+.crepe-host .pm-figure .pm-figure-handle { touch-action: none; }
+.crepe-host .pm-figure.is-cropping .pm-figure-frame { width: var(--crop-width); background-image: none !important; }
+.crepe-host .pm-figure.is-cropping .pm-figure-frame > :not(.pm-figure-crop) { display: none !important; }
+.pm-figure-crop { position: relative; width: 100%; user-select: none; -webkit-user-select: none; }
+.crepe-host .pm-figure .pm-figure-frame .pm-figure-crop-picture { display: block; width: 100%; height: 100%; max-width: none; border-radius: 0; }
+.pm-figure-crop-veil { position: absolute; inset: 0; background: var(--retainnote-media-label); pointer-events: none; }
+.pm-figure-crop-box { position: absolute; box-sizing: border-box; border: 1px solid var(--retainnote-paper); outline: 1px solid var(--retainnote-media-label); cursor: move; touch-action: none; }
+.pm-figure-crop-box:focus-visible { outline: 2px solid var(--retainnote-focus); }
+.pm-figure-crop-grip { position: absolute; box-sizing: border-box; width: 12px; height: 12px; border: 1px solid var(--retainnote-media-label); border-radius: var(--retainnote-radius-xs); background: var(--retainnote-paper); transform: translate(-50%, -50%); touch-action: none; }
+/* Taken a little beside it too, more with a finger. */
+.pm-figure-crop-grip::before { content: ''; position: absolute; inset: -7px; }
+.pm-figure-crop-grip:focus-visible { outline: 2px solid var(--retainnote-focus); outline-offset: 1px; }
+.pm-figure-crop-grip:is(.is-top, .is-bottom) { left: 50%; width: min(28px, 40%); height: 7px; cursor: ns-resize; }
+.pm-figure-crop-grip:is(.is-left, .is-right) { top: 50%; width: 7px; height: min(28px, 40%); cursor: ew-resize; }
+.pm-figure-crop-grip.is-left { left: 0; }
+.pm-figure-crop-grip.is-right { left: 100%; }
+.pm-figure-crop-grip.is-top { top: 0; }
+.pm-figure-crop-grip.is-bottom { top: 100%; }
+.pm-figure-crop-grip:is(.is-top, .is-bottom):is(.is-left, .is-right) { width: 12px; height: 12px; }
+.pm-figure-crop-grip:is(.is-left.is-top, .is-right.is-bottom) { cursor: nwse-resize; }
+.pm-figure-crop-grip:is(.is-right.is-top, .is-left.is-bottom) { cursor: nesw-resize; }
+.crepe-host .pm-figure-crop-bar { display: flex; width: fit-content; max-width: 100%; align-items: center; gap: var(--retainnote-sp-4); margin: var(--retainnote-sp-12) auto 0; padding: var(--retainnote-sp-4); border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); background: var(--surface); box-shadow: var(--retainnote-shadow-sm); font-family: var(--font-text); font-size: var(--retainnote-fs-ui); user-select: none; -webkit-user-select: none; }
+.crepe-host .pm-figure[data-align='left'] .pm-figure-crop-bar { margin-left: 0; }
+.crepe-host .pm-figure[data-align='right'] .pm-figure-crop-bar { margin-right: 0; }
+.pm-figure-crop-size { min-width: 84px; padding: 0 var(--retainnote-sp-8); color: var(--retainnote-muted); font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; text-align: left; white-space: nowrap; }
+.pm-figure-crop-bar button { min-height: 28px; padding: 0 var(--retainnote-sp-8); border: 0; border-radius: var(--retainnote-radius-sm); background: none; color: rgb(var(--gray-dark)); font: inherit; white-space: nowrap; cursor: pointer; }
+.pm-figure-crop-bar button:hover { background: var(--retainnote-hover); }
+.pm-figure-crop-bar button[aria-disabled='true'] { opacity: 0.45; cursor: default; }
+.pm-figure-crop-bar button:focus-visible { outline: 2px solid var(--retainnote-focus); outline-offset: 1px; }
+.pm-figure-crop-bar button[data-crop='done'] { background: var(--accent); color: var(--on-accent); font-weight: 500; }
+.pm-figure-crop-bar[aria-busy='true'] button { opacity: 0.6; cursor: progress; }
+/* ---- 替代文字: its field over the picture, in place of its tools ---- */
+.crepe-host .pm-figure-alt { position: absolute; z-index: 2; top: 8px; left: 50%; width: min(360px, calc(100% - 16px)); padding: var(--retainnote-sp-4); border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); background: var(--surface); box-shadow: var(--retainnote-shadow-pop); transform: translateX(-50%); }
+.crepe-host .pm-figure[data-align='left'] .pm-figure-alt { left: 8px; transform: none; }
+.crepe-host .pm-figure[data-align='right'] .pm-figure-alt { right: 8px; left: auto; transform: none; }
+.pm-figure-alt input { display: block; box-sizing: border-box; width: 100%; height: 30px; padding: 0 var(--retainnote-sp-8); border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-sm); outline: none; background: var(--surface); color: rgb(var(--black)); font-family: var(--font-text); font-size: var(--retainnote-fs-ui); }
+.pm-figure-alt input:focus { border-color: var(--retainnote-focus); }
+.pm-figure-alt input::placeholder { color: var(--retainnote-muted); }
+.crepe-host .pm-figure.is-describing :is(.pm-figure-tools, .pm-figure-handle) { display: none; }
+@media (pointer: coarse) {
+	.pm-figure-crop-grip::before { inset: -16px; }
+	.crepe-host .pm-figure-crop-bar { margin-top: var(--retainnote-sp-24); }
+	.pm-figure-crop-bar button, .pm-figure-alt input { min-height: 40px; }
+}
 @media (prefers-reduced-motion: reduce) {
 	.file-drop-card { transform: none; }
 }

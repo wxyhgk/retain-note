@@ -161,6 +161,9 @@ describe('what points somewhere', () => {
 		assert.deepEqual(widthAfter('{width=60%} 后面'), { width: '60%', rest: ' 后面' });
 		assert.deepEqual(widthAfter('{width=320}'), { width: '320px', rest: '' });
 		assert.equal(widthAfter(' {width=60%}'), null);
+		assert.deepEqual(widthAfter('{width=60% align=left alt="一条线"}后面'), { width: '60%', rest: '后面' });
+		assert.deepEqual(widthAfter('{original="./img/a.png" crop=0,0,10,10}'), { width: '', rest: '' });
+		assert.equal(widthAfter('{x}'), null);
 	});
 
 	test('links: the web, within the answer, else kept to be read (a file: its path)', () => {

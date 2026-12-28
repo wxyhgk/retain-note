@@ -27,6 +27,8 @@ test('an article whose files are there and formulas sound has nothing to fix', a
 	const source = `${PROPERTIES}
 ![势能面](./img/plot.png){width=60%}
 
+![裁过](./img/plot.png){original="./img/thrown-away.png" crop=0,0,1,1}
+
 $$
 E = mc^2 \\tag{1} \\label{eq:energy}
 $$

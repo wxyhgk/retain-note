@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
@@ -296,6 +296,27 @@ test.describe('the RetainNote’s own kind on the clipboard', () => {
 	const OTHER = 'clip-other';
 	const other = () => readFileSync(join(process.env.RETAINNOTE_BLOG_DIR!, OTHER, 'index.md'), 'utf8');
 	test.afterEach(() => removeArticle(OTHER));
+
+	test('a cropped picture pasted in another page takes along what it was cut from, named beside what is there', async ({ page }) => {
+		writeArticle(OTHER, '---\ntitle: 另一页\npubDate: 2026-10-01\ndraft: true\n---\n\n另一页的正文。\n');
+		mkdirSync(join(process.env.RETAINNOTE_BLOG_DIR!, OTHER, 'img'), { recursive: true });
+		writeFileSync(join(process.env.RETAINNOTE_BLOG_DIR!, OTHER, 'img', 'plot.png'), 'another');
+		const plot = readFileSync(new URL('./fixtures/plot.png', import.meta.url));
+		for (const name of ['plot', 'plot-crop']) writeFixtureFile(`img/${name}.png`, plot);
+		appendToFixture('\n![裁过的图](./img/plot-crop.png){original="./img/plot.png" crop=0,0,480,280}\n');
+		await openRetainNote(page);
+		await selectByHandle(page, editor(page).locator('figure.pm-figure').first());
+		const data = await copied(page);
+		await page.locator('#article-list .page-row', { hasText: '另一页' }).click();
+		await editor(page).getByText('另一页的正文。', { exact: true }).click();
+		await page.keyboard.press('End');
+		await page.keyboard.press('Enter');
+		await pasteHere(page, data);
+		await expect(editor(page).locator('.pm-figure')).toHaveCount(1);
+		await page.keyboard.press('ControlOrMeta+s');
+		await expect.poll(other).toContain('![裁过的图](./img/plot-crop.png){original="./img/plot-1.png" crop=0,0,480,280}');
+		expect(readFileSync(join(process.env.RETAINNOTE_BLOG_DIR!, OTHER, 'img', 'plot-1.png')).equals(plot)).toBe(true);
+	});
 
 	test('attachment clipboard retains the source page and file list on cut', async ({ page }) => {
 		writeArticle(OTHER, '---\ntitle: 另一页\npubDate: 2026-10-01\ndraft: true\n---\n\n另一页的正文。\n');
