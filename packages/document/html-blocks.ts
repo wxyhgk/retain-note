@@ -5,11 +5,18 @@
  * does too. Callouts have theirs in @blog/markdown/callouts/.
  */
 
+import { isPlainTitle, readToggleHead, titleWords, writeTitle, type TitleNode } from './toggle-title.ts';
+
 type Place = { start: { offset?: number }; end: { offset?: number } };
 type MdastNode = {
 	type: string;
 	value?: string;
+	/** A toggle's title: its words, `summaryHtml` with its formats when it has any, `titleNodes` as the editor takes them in. */
 	summary?: string;
+	summaryHtml?: string;
+	titleNodes?: TitleNode[];
+	/** A toggle's first lines as they stand in the file. */
+	head?: string;
 	open?: boolean;
 	titled?: boolean;
 	width?: number | null;
@@ -38,10 +45,6 @@ function htmlOf(node: MdastNode): string | null {
 	return null;
 }
 
-function decodeHtml(text: string): string {
-	return text.replace(/&lt;/gu, '<').replace(/&gt;/gu, '>').replace(/&quot;/gu, '"').replace(/&#39;/gu, "'").replace(/&amp;/gu, '&');
-}
-
 /** The blocks between `<details>` and its `</details>`, made one toggle; inner ones too. */
 export function groupToggles(node: MdastNode): void {
 	const children = node.children;
@@ -49,8 +52,9 @@ export function groupToggles(node: MdastNode): void {
 	for (let index = 0; index < children.length; index += 1) {
 		const child = children[index];
 		const opening = OPENING.exec(htmlOf(child) ?? '');
-		// A title with tags in it is kept as the HTML it is.
-		if (!opening || opening[2]?.includes('<')) continue;
+		// A title with more in it than one is edited with (another tag, an attribute) is kept as the HTML it is.
+		const head = opening && readToggleHead(opening[0]);
+		if (!opening || !head) continue;
 		let depth = 1;
 		let end = index + 1;
 		for (; end < children.length; end += 1) {
@@ -62,9 +66,12 @@ export function groupToggles(node: MdastNode): void {
 		const inner = children.slice(index + 1, end);
 		const toggle: MdastNode = {
 			type: 'toggle',
-			summary: decodeHtml((opening[2] ?? '').trim()),
-			open: Boolean(opening[1]),
-			titled: opening[2] !== undefined,
+			summary: titleWords(head.nodes ?? []),
+			...(head.nodes && !isPlainTitle(head.nodes) ? { summaryHtml: writeTitle(head.nodes) } : {}),
+			titleNodes: head.nodes ?? [],
+			head: opening[0].trim().replace(/\r\n?/gu, '\n'),
+			open: head.open,
+			titled: head.nodes !== null,
 			children: inner.length ? inner : [{ type: 'paragraph', children: [] }],
 			...across(child, children[end]!),
 		};

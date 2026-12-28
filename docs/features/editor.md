@@ -221,9 +221,11 @@
 - **测试**：`tests/e2e/callouts.spec.ts`、`tests/e2e/blocks.spec.ts`、`tests/e2e/block-menu.spec.ts`、`packages/markdown/test/callouts.test.ts`
 
 ### 折叠块
-- **怎么用**：斜杠菜单「折叠块」，标题在原处打，点左边的实心三角或在标题里按 ⌘↩ 收起、展开下面的内容，⌥⌘T 全部展开或收起；标题里 ↩ 进到里面写，收着时在下面加一个新的；标题开头 ⌫ 变回正文；文件里是 `<details>`，标题里有 HTML 或没有标题的也原样写回。
-- **代码**：`packages/editor-kit/blocks/toggle-block.ts`（`wrapInToggle`）
-- **测试**：`tests/e2e/blocks.spec.ts`、`tests/e2e/block-later.spec.ts`
+- **怎么用**：斜杠菜单「折叠块」。标题是一行正文，照样用快捷键、工具栏、打字规则：加粗、斜体、删除线、代码、链接、行内公式、高亮、颜色、上下标；`# `、`- `、`> ` 这些在标题里只是字，不变成别的块。图片、文献引用放不进标题，粘贴来的块放到标题下面。点左边的实心三角或在标题里按 ⌘↩ 收起、展开，⌥⌘T 全部展开或收起；标题里 ↩ 进到里面写，收着时在下面加一个新的；标题开头 ⌫ 变回正文，格式留着；转换成别的块时标题是第一行。
+- **记住展开还是收起**：只记在这台设备的浏览器里（按文章、标题的字和第几个，和折叠标题、提示块一起），重开页面还是上次的样子；点三角不改文件，也不影响博客。文件里的 `open` 只说博客上一开始是不是展开。标题改了字，记着的就对不上，下次是展开的。
+- **文件里**：`<details>` 加 `<summary>`。`<summary>` 那一行是 HTML，里面的 Markdown 多数软件不认，所以格式写成 `<strong>`、`<em>`、`<del>`、`<code>`、`<a href>`、`<br>`、`<mark>`、`<u>`、`<sup>`、`<sub>`、`<kbd>`；公式写成 `<code class="language-math math-inline">E=mc^2</code>`：博客画成公式，别的软件显示成代码样子的 TeX。没改过的标题一个字不动（`<b>` 还是 `<b>`）；标题里有别的标签或属性（`<h3>`、`<img>`、`class=…`）的，整块仍是 HTML，原样保留；没有标题的也原样写回。
+- **代码**：`packages/editor-kit/blocks/toggle-block.ts`（`toggle_title`、`shapeToggles`、`foldedToggles`、`foldToggles`、`wrapInToggle`）、`packages/document/toggle-title.ts`（标题的 HTML 读和写）、`packages/document/html-blocks.ts`（`groupToggles`）、`src/retainnote/pages/heading-folds.ts`（记住折叠）
+- **测试**：`tests/e2e/toggles.spec.ts`、`tests/e2e/blocks.spec.ts`、`tests/e2e/block-later.spec.ts`、`tests/e2e/collab.spec.ts`、`packages/document/test/toggle-title.test.ts`、`packages/editor-kit/test/toggle-block.test.ts`
 
 ### 分栏
 - **怎么用**：斜杠菜单「两栏」「三栏」，或把一块拖到另一块的左右边缘；拖中缝改宽度，接近一半一半时吸过去并显示 `50% · 50%`；「＋」加一栏；空的一栏按 ⌫ 去掉，只剩一栏时内容回到正文。文件里是 `<div class="columns">` 包着 Markdown。

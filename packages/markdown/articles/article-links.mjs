@@ -19,6 +19,30 @@ const CONTEXT = 110;
  */
 
 /**
+ * The links in a toggle's title, which is HTML (`<summary>见 <a href="/blog/x/">标题</a></summary>`): where each one's
+ * address and words are in `source`, and as they read.
+ * @param {string} source
+ * @param {any} node
+ * @returns {{ url: string, start: number, end: number, words: string, wordsStart: number, title: string }[]}
+ */
+function titleLinks(source, node) {
+	const from = node.position?.start.offset;
+	const to = node.position?.end.offset;
+	if (node.type !== 'html' || from == null || to == null) return [];
+	const summary = /<summary>([\s\S]*?)<\/summary>/iu.exec(source.slice(from, to));
+	if (!summary) return [];
+	const at = from + summary.index + '<summary>'.length;
+	return [...summary[1].matchAll(/(<a\s+href=")([^"]*)("[^>]*>)([\s\S]*?)<\/a>/giu)].map((found) => {
+		const start = at + found.index + found[1].length;
+		const wordsStart = start + found[2].length + found[3].length;
+		return { url: unescapeHtml(found[2]), start, end: start + found[2].length, words: found[4], wordsStart, title: unescapeHtml(summary[1].replace(/<[^>]*>/gu, '')) };
+	});
+}
+
+const unescapeHtml = (text) => text.replace(/&lt;/gu, '<').replace(/&gt;/gu, '>').replace(/&quot;/gu, '"').replace(/&nbsp;/gu, ' ').replace(/&amp;/gu, '&');
+const escapeHtml = (text) => text.replace(/&/gu, '&amp;').replace(/</gu, '&lt;').replace(/>/gu, '&gt;');
+
+/**
  * The links in an article to the blog's articles: `[标题](/blog/<slug>/)`,
  * `/wiki/<slug>/#eq-1`, and with `site` (the blog's own address) the same
  * written in full, `https://…/blog/<slug>/` (bare too). What is in code or a
@@ -31,6 +55,10 @@ export function findArticleLinks(source, { site } = {}) {
 	const origin = site ? new URL(site).origin : null;
 	const links = [];
 	visitParents(parseArticle(source), (node, ancestors) => {
+		for (const link of titleLinks(source, node)) {
+			const match = ARTICLE_ADDRESS.exec(origin && link.url.startsWith(`${origin}/`) ? link.url.slice(origin.length) : link.url);
+			if (match) links.push({ url: link.url, section: match[1], slug: match[2], line: node.position?.start.line, text: unescapeHtml(link.words.replace(/<[^>]*>/gu, '')), context: link.title });
+		}
 		if ((node.type !== 'link' && node.type !== 'definition') || typeof node.url !== 'string') return;
 		const address = origin && node.url.startsWith(`${origin}/`) ? node.url.slice(origin.length) : node.url;
 		const match = ARTICLE_ADDRESS.exec(address);
@@ -63,6 +91,10 @@ export function relinkArticle(source, from, to, { site } = {}) {
 	const origin = site ? new URL(site).origin : null;
 	const spans = [];
 	visitParents(parseArticle(source), (node) => {
+		for (const link of titleLinks(source, node)) {
+			const match = ARTICLE_ADDRESS.exec(origin && link.url.startsWith(`${origin}/`) ? link.url.slice(origin.length) : link.url);
+			if (match?.[2] === from) spans.push({ start: link.start, end: link.end, section: match[1] });
+		}
 		if ((node.type !== 'link' && node.type !== 'definition') || typeof node.url !== 'string') return;
 		const address = origin && node.url.startsWith(`${origin}/`) ? node.url.slice(origin.length) : node.url;
 		const match = ARTICLE_ADDRESS.exec(address);
@@ -104,6 +136,10 @@ export function retitleArticleLinks(source, slug, from, to, { site } = {}) {
 	const origin = site ? new URL(site).origin : null;
 	const spans = [];
 	visitParents(parseArticle(source), (node) => {
+		for (const link of titleLinks(source, node)) {
+			const address = origin && link.url.startsWith(`${origin}/`) ? link.url.slice(origin.length) : link.url;
+			if (ARTICLE_ADDRESS.exec(address)?.[2] === slug && !link.words.includes('<') && unescapeHtml(link.words) === from) spans.push({ start: link.wordsStart, end: link.wordsStart + link.words.length, words: escapeHtml(to) });
+		}
 		if (node.type !== 'link' || typeof node.url !== 'string') return;
 		const address = origin && node.url.startsWith(`${origin}/`) ? node.url.slice(origin.length) : node.url;
 		if (ARTICLE_ADDRESS.exec(address)?.[2] !== slug) return;
@@ -111,11 +147,11 @@ export function retitleArticleLinks(source, slug, from, to, { site } = {}) {
 		if (more.length || words?.type !== 'text' || words.value !== from) return;
 		const start = words.position?.start.offset;
 		const end = words.position?.end.offset;
-		if (start != null && end != null) spans.push({ start, end });
+		if (start != null && end != null) spans.push({ start, end, words: to.replace(SPECIAL, '\\$&') });
 	});
 	let next = source;
 	// From the last, so that the places of those before stay.
-	for (const { start, end } of spans.sort((a, b) => b.start - a.start)) next = `${next.slice(0, start)}${to.replace(SPECIAL, '\\$&')}${next.slice(end)}`;
+	for (const { start, end, words } of spans.sort((a, b) => b.start - a.start)) next = `${next.slice(0, start)}${words}${next.slice(end)}`;
 	return { source: next, changed: spans.length };
 }
 

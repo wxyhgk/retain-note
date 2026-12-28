@@ -3,7 +3,7 @@ import { NodeSelection, Selection, TextSelection, type EditorState, type Transac
 import { Fragment, type Node as ProseNode } from '@milkdown/prose/model';
 
 import { BlockRangeSelection, coveredRange, selectableBlock } from './block-range.ts';
-import { containerBlock } from './containers.ts';
+import { containerBlock, isContainerTitle } from './containers.ts';
 
 /**
  * Notion's keys for whole blocks:
@@ -96,7 +96,8 @@ export function moveBlocks(state: EditorState, direction: -1 | 1, dispatch?: Dis
 	const parent = $from.parent;
 	const index = $from.index();
 	const end = state.doc.resolve(range.to).index($from.depth);
-	const neighbour = direction < 0 ? (index > 0 ? parent.child(index - 1) : null) : end < parent.childCount ? parent.child(end) : null;
+	// A toggle's title stays first: a block under it goes out over the toggle.
+	const neighbour = direction < 0 ? (index > 0 && !isContainerTitle(parent.child(index - 1)) ? parent.child(index - 1) : null) : end < parent.childCount ? parent.child(end) : null;
 	if (neighbour) {
 		// At the page's end: nowhere to go, and the key is still taken.
 		if (!dispatch || (direction > 0 && isLastLine(state.doc, neighbour))) return true;

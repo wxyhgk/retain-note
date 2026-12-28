@@ -18,8 +18,9 @@ const word = (text: string) => ({ class: 'pm-empty-word', 'data-word': text });
 function wordOf(node: ProseNode, parent: ProseNode | null): string | null {
 	if (!node.isTextblock || node.content.size) return null;
 	if (node.type.name === 'heading') return t('标题 {level}', { level: node.attrs.level ?? 1 });
+	if (node.type.name === 'toggle_title') return t('折叠块');
+	if (node.type.name === 'paragraph' && parent?.type.name === 'toggle' && parent.childCount === 2 && parent.lastChild === node) return t('空的折叠块，在这里写');
 	if (node.type.name !== 'paragraph' || parent?.firstChild !== node) return null;
-	if (parent.type.name === 'toggle' && parent.childCount === 1) return t('空的折叠块，在这里写');
 	if (parent.type.name === 'list_item') return parent.attrs.checked == null ? null : t('待办');
 	return parent.type.name === 'blockquote' && parent.childCount === 1 ? t('引用') : null;
 }

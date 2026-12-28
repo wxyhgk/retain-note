@@ -11,7 +11,7 @@ import WebSocket from 'ws';
 import * as Y from 'yjs';
 
 import { RemoteAccess } from '../remote/remote-access.mjs';
-import { BODY, COLLAB_PATH, LiveArticles, bodyOf } from './live-articles.mjs';
+import { BODY, BODY_FORMAT, COLLAB_PATH, LiveArticles, bodyOf } from './live-articles.mjs';
 
 // 实时协同's server (live-articles.mjs): pages (Hocuspocus providers, as the RetainNote's page has them) sharing a
 // page's document over the RetainNote's port; who fills it, who writes it back, what is kept and when it is let go.
@@ -93,13 +93,13 @@ async function start(disk, options = {}) {
 }
 
 /** A page joining the document: what the server tells it gathered (`told`), its body's fragment. */
-function page(server, { client = `page-${Math.random().toString(36).slice(2, 10)}`, epoch = null } = {}) {
+function page(server, { client = `page-${Math.random().toString(36).slice(2, 10)}`, epoch = null, format = BODY_FORMAT } = {}) {
 	const told = [];
 	const socket = new HocuspocusProviderWebsocket({ url: `ws://127.0.0.1:${server.port}${COLLAB_PATH}`, parameters: { client }, WebSocketPolyfill: WebSocket });
 	const provider = new HocuspocusProvider({
 		websocketProvider: socket,
 		name: `article:${SLUG}`,
-		token: () => JSON.stringify(epoch ? { epoch } : {}),
+		token: () => JSON.stringify({ format, ...(epoch ? { epoch } : {}) }),
 		broadcast: false,
 	});
 	const failed = [];
@@ -294,6 +294,15 @@ test('what was kept for a file changed since is let go: seeded again from the fi
 	await assert.rejects(stat(join(kept, `${SLUG}.json`)));
 });
 
+test('a window left open since before a toggle’s title was a line is not let in: its editor would delete the titles', async () => {
+	const server = await start(file());
+	const old = page(server, { format: null });
+	await until(() => old.failed.length, 'refused');
+	assert.deepEqual(old.failed, ['stale']);
+	const now = page(server);
+	await until(() => now.said('seed').length, 'let in');
+});
+
 test('the scribe’s own write is not a change from outside; a write by anything else is (and, not open, lets go what was kept)', async () => {
 	const disk = file();
 	const changes = watcher();
@@ -359,7 +368,7 @@ test('a page through 其他设备访问 is named by its device; this machine is 
 			super(url, protocols, { headers: { 'x-retainnote-remote': '1', 'x-retainnote-device': encodeURIComponent('我的 iPad') } });
 		}
 	} });
-	const ipad = new HocuspocusProvider({ websocketProvider: ipadSocket, name: `article:${SLUG}`, token: () => '{}', broadcast: false });
+	const ipad = new HocuspocusProvider({ websocketProvider: ipadSocket, name: `article:${SLUG}`, token: () => JSON.stringify({ format: BODY_FORMAT }), broadcast: false });
 	const said = [];
 	ipad.on('stateless', ({ payload }) => said.push(JSON.parse(payload)));
 	pages.push({ destroy: () => { ipad.destroy(); ipadSocket.destroy(); } });
@@ -382,7 +391,7 @@ test('another device paired by 其他设备访问 comes through its door to the 
 		}
 	};
 	const socket = new HocuspocusProviderWebsocket({ url: door, parameters: { client: 'ipad-page-3' }, WebSocketPolyfill: through });
-	const ipad = new HocuspocusProvider({ websocketProvider: socket, name: `article:${SLUG}`, token: () => '{}', broadcast: false });
+	const ipad = new HocuspocusProvider({ websocketProvider: socket, name: `article:${SLUG}`, token: () => JSON.stringify({ format: BODY_FORMAT }), broadcast: false });
 	pages.push({ destroy: () => { ipad.destroy(); socket.destroy(); } });
 	const said = [];
 	ipad.on('stateless', ({ payload }) => said.push(JSON.parse(payload)));

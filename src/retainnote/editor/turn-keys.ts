@@ -4,7 +4,7 @@ import type { EditorView } from '@milkdown/prose/view';
 import { $prose } from '@milkdown/utils';
 
 import { planBlockEdit, planTurn, TURN_DIGITS, type BlockEdit, type BlockTurn } from '@blog/editor-kit/blocks/block-actions.ts';
-import { containerBlock } from '@blog/editor-kit/blocks/containers.ts';
+import { containerBlock, isContainerTitle } from '@blog/editor-kit/blocks/containers.ts';
 
 /**
  * ⌥⌘0–8 (Ctrl+Shift+0–8 elsewhere): the block being written in, or those selected, turned into another kind, as
@@ -26,9 +26,11 @@ function turnOf(event: KeyboardEvent): BlockTurn | null {
 function planFor(doc: ProseNode, selection: Selection, kind: BlockTurn): BlockEdit | null {
 	const { $from, from, to } = selection;
 	for (let depth = $from.depth; depth > 0; depth -= 1) if ($from.node(depth).type.name.startsWith('table')) return null;
-	if (selection instanceof TextSelection && $from.sameParent(selection.$to) && $from.depth > 1 && containerBlock($from.node(-1).type.name)) {
+	if (selection instanceof TextSelection && $from.sameParent(selection.$to) && $from.depth > 1 && !isContainerTitle($from.parent) && containerBlock($from.node(-1).type.name)) {
 		return planBlockEdit(doc, $from.before(), { type: 'turn', kind });
 	}
+	// In a toggle's title: its toggle.
+	if (selection instanceof TextSelection && $from.sameParent(selection.$to) && isContainerTitle($from.parent)) return planBlockEdit(doc, $from.before(-1), { type: 'turn', kind });
 	return planTurn(doc, from, to, kind);
 }
 

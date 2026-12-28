@@ -38,15 +38,18 @@ test('a toggle folds the blocks under its title; the title is typed in place and
 	appendToFixture('\n<details>\n<summary>推导过程</summary>\n\n第一步。\n\n第二步。\n\n</details>\n');
 	await openRetainNote(page);
 	const toggle = editor(page).locator('.toggle-block');
-	await expect(toggle.locator('.toggle-summary')).toHaveValue('推导过程');
+	await expect(toggle.locator('.toggle-summary')).toHaveText('推导过程');
 	await expect(toggle.locator('.toggle-body p')).toHaveText(['第一步。', '第二步。']);
 
 	await toggle.locator('.toggle-arrow').click();
-	await expect(toggle.locator('.toggle-body')).toBeHidden();
+	await expect(toggle.locator('.toggle-body p').first()).toBeHidden();
+	await expect(toggle.locator('.toggle-summary')).toBeVisible();
 	await toggle.locator('.toggle-arrow').click();
-	await expect(toggle.locator('.toggle-body')).toBeVisible();
+	await expect(toggle.locator('.toggle-body p').first()).toBeVisible();
 
-	await toggle.locator('.toggle-summary').fill('Hartree–Fock <推导>');
+	await toggle.locator('.toggle-summary').click();
+	await page.keyboard.press('ControlOrMeta+a');
+	await page.keyboard.type('Hartree–Fock <推导>');
 	await toggle.locator('.toggle-body p').last().click();
 	await page.keyboard.press('End');
 	await page.keyboard.type('然后收敛。');

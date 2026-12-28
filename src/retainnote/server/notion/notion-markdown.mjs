@@ -2,6 +2,7 @@ import remarkStringify from 'remark-stringify';
 import { unified } from 'unified';
 
 import { articleSyntax } from '@blog/markdown/syntax.mjs';
+import { writeTitle } from '@blog/document/toggle-title.ts';
 import { referenceText } from '@blog/database/blocks.mjs';
 import { fenceOfNotion } from './notion-languages.mjs';
 
@@ -28,9 +29,6 @@ const calloutWord = (kind) => `RETAINNOTECALLOUT${kind}X`;
 const stringifier = unified()
 	.use(remarkStringify, { bullet: '-', emphasis: '*', strong: '*', fence: '`', fences: true, rule: '-', listItemIndent: 'one', incrementListMarker: true })
 	.use(articleSyntax);
-
-/** Text the page shows as it is, safe in HTML (a toggle's title). */
-const escapeHtml = (text) => text.replace(/&/gu, '&amp;').replace(/</gu, '&lt;').replace(/>/gu, '&gt;');
 
 /** The page a Notion address is of (`https://www.notion.so/Title-<32 hex>`), as an id; null for other addresses. */
 export function notionPageId(href) {
@@ -128,7 +126,7 @@ async function one(block, reading) {
 		case 'heading_2':
 		case 'heading_3': {
 			const depth = Number(block.type.slice(-1));
-			if (value.is_toggleable) return toggle(plainText(value.rich_text), await children());
+			if (value.is_toggleable) return toggle(await inline(value.rich_text, reading), await children());
 			return [{ type: 'heading', depth, children: await inline(value.rich_text, reading) }];
 		}
 		case 'bulleted_list_item':
@@ -138,7 +136,7 @@ async function one(block, reading) {
 			return [{ type: 'list', ordered: block.type === 'numbered_list_item', start: 1, spread: false, children: [item] }];
 		}
 		case 'toggle':
-			return toggle(plainText(value.rich_text), await children());
+			return toggle(await inline(value.rich_text, reading), await children());
 		case 'quote':
 			return [{ type: 'blockquote', children: [paragraph(await inline(value.rich_text, reading)), ...(await children())] }];
 		case 'callout': {
@@ -215,9 +213,9 @@ async function one(block, reading) {
 	}
 }
 
-/** A toggle: `<details>`, its title, what is in it. */
+/** A toggle: `<details>`, its title (its formats as HTML), what is in it. */
 function toggle(title, inside) {
-	return [html(`<details>\n<summary>${escapeHtml(title)}</summary>`), ...inside, html('</details>')];
+	return [html(`<details>\n<summary>${writeTitle(title)}</summary>`), ...inside, html('</details>')];
 }
 
 /** A page's blocks (each with its `children` read) as the RetainNote's Markdown. */

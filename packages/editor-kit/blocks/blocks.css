@@ -7,16 +7,14 @@
  * RetainNote's selection (--retainnote-select, --retainnote-select-edge); sizes the RetainNote's editor's (--retainnote-editor-width,
  * --retainnote-editor-padding, --retainnote-fs-caption, --retainnote-radius-xs). Callouts' look is @blog/markdown/callouts/callouts.css.
  */
-/* Toggles: a triangle and a title, the blocks under them folded away or not. */
-.block-editor .toggle-block { margin: 4px 0; }
-.block-editor .toggle-head { display: flex; align-items: center; gap: 2px; }
-.block-editor .toggle-arrow { width: 24px; height: 24px; flex: none; padding: 0; border: 0; border-radius: var(--retainnote-radius-xs, 4px); background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-body, 14px); line-height: 24px; cursor: pointer; transition: transform 200ms var(--retainnote-ease-out, ease-out); transform: rotate(90deg); }
-.block-editor .toggle-block.is-folded > .toggle-head .toggle-arrow { transform: none; }
+/* Toggles: a triangle, and beside it a title, the blocks under it folded away or not. */
+.block-editor .toggle-block { display: flex; align-items: flex-start; gap: 2px; margin: 4px 0; }
+.block-editor .toggle-arrow { width: 24px; height: 24px; flex: none; margin-top: 2px; padding: 0; border: 0; border-radius: var(--retainnote-radius-xs, 4px); background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-body, 14px); line-height: 24px; cursor: pointer; transition: transform 200ms var(--retainnote-ease-out, ease-out); transform: rotate(90deg); }
+.block-editor .toggle-block.is-folded > .toggle-arrow { transform: none; }
 .block-editor .toggle-arrow:hover { background: var(--retainnote-hover, var(--surface-soft)); }
-.block-editor .toggle-summary { flex: 1; min-width: 0; padding: 2px 2px; border: 0; background: transparent; color: rgb(var(--gray-dark)); font: inherit; outline: none; }
-.block-editor .toggle-summary::placeholder { color: rgb(var(--gray)); opacity: 0.6; }
-.block-editor .toggle-body { padding-left: 26px; }
-.block-editor .toggle-block.is-folded > .toggle-body { display: none; }
+.block-editor .toggle-summary { padding: 2px 0; color: rgb(var(--gray-dark)); }
+.block-editor .toggle-body { flex: 1; min-width: 0; }
+.block-editor .toggle-block.is-folded > .toggle-body > :not(.toggle-summary) { display: none !important; }
 /* Callouts (callout-block.ts): the icon opens their menu; a head over the blocks with the title typed in place and, for
    one that folds, its arrow; shown when there is a title, it folds, or a title is being typed. */
 .block-editor .callout-icon { cursor: pointer; border-radius: var(--retainnote-radius-sm, 4px); }

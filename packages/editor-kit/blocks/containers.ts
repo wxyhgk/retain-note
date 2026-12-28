@@ -18,6 +18,8 @@ export type ContainerBlock = {
 	liftsAtStart?: boolean;
 	/** As a quote: ↩ on an empty line in its middle is a new line there, not the block split in two. */
 	keepsEmptyLines?: boolean;
+	/** The node its title is, the first of what it holds (a toggle's): a line of words, not one of its blocks. */
+	title?: string;
 	/** Its title takes the caret from the lines beside it, by keys of its own (a toggle's): they are left to it. */
 	titleTakesCaret?: boolean;
 	/**
@@ -43,4 +45,9 @@ export function containerBlock(name: string): ContainerBlock | undefined {
 /** The containers registered, in the order they were. */
 export function containerBlocks(): ContainerBlock[] {
 	return [...containers.values()];
+}
+
+/** Whether the node is a container's title (`title`): it goes where its container goes, and turns into nothing by itself. */
+export function isContainerTitle(node: { type: { name: string } } | null | undefined): boolean {
+	return node != null && containerBlocks().some((block) => block.title === node.type.name);
 }

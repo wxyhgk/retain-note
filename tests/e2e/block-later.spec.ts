@@ -76,16 +76,18 @@ test('the slash menu works in a list item, its pick taking the line out of the l
 test('↓ from the line above a toggle goes into its title, ↓ again into it, ↑ back to the title and above', async ({ page }) => {
 	appendToFixture('\n上一行。\n\n<details>\n<summary>推导</summary>\n\n第一步。\n\n</details>\n');
 	await openRetainNote(page);
-	const title = page.locator('.toggle-summary').last();
+	/** What the line the caret is in is. */
+	const line = () => page.evaluate(() => (getSelection()?.focusNode?.parentElement?.closest('.toggle-summary, p') ?? null)?.className);
 	await caretIn(page, '上一行。', 0.5);
 	await page.keyboard.press('ArrowDown');
-	await expect(title).toBeFocused();
+	await expect.poll(line).toContain('toggle-summary');
 	await page.keyboard.press('ArrowDown');
 	await page.keyboard.type('甲');
 	await expect(editor(page).locator('.toggle-body p', { hasText: /甲/u })).toHaveCount(1);
 	await page.keyboard.press('ArrowUp');
-	await expect(title).toBeFocused();
+	await expect.poll(line).toContain('toggle-summary');
 	await page.keyboard.press('ArrowUp');
+	await page.keyboard.press('End');
 	await page.keyboard.type('乙');
 	await expect(editor(page).getByText('上一行。乙', { exact: true })).toBeVisible();
 });
