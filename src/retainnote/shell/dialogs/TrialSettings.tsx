@@ -18,7 +18,7 @@ function trialLine(run: ReachRun | null, running: boolean): string {
 	return t('上次：{when}，做了 {count} 件事，新问题 {problems} 个', { when: at, count: run.tried ?? 0, problems: run.problems ?? 0 });
 }
 
-/** 设置 › 自动帮你做 › AI 每天试用 (server/trial/daily-trial.mjs): on or off, when, how the last went, one now, the latest report read here. */
+/** 设置 › 自动帮你做 › AI 每天试用 (server/notify/daily-trial.mjs): on or off, when, how the last went, one now, the latest report read here. */
 export function TrialSettings() {
 	const [trial, setTrial] = useState<TrialShown | null>(null);
 	const [status, setStatus] = useState({ text: '', error: false });

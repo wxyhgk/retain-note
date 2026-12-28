@@ -71,4 +71,4 @@ Windows 实测使用 [llama.cpp b13708](https://github.com/ggml-org/llama.cpp/re
 
 上面是开发时手动跑的。软件里另有「AI 每天试用」（见 [features/ai-setup.md](features/ai-setup.md)）：用面板里同一个 AI 内核、同样的工具和提示，在临时笔记本里做题，把能重现的问题写成本机报告。
 
-加一道题：在 `src/retainnote/server/trial/trial-tasks.mjs` 里加，再在 `trial-run.test.mjs` 的 `RIGHT` 里给一套正确做法。测试会核对正确做法没有问题、什么都不做会被发现。
+加一道题：在 `src/retainnote/server/ai/trial/trial-tasks.mjs` 里加，再在 `trial-run.test.mjs` 的 `RIGHT` 里给一套正确做法。测试会核对正确做法没有问题、什么都不做会被发现。

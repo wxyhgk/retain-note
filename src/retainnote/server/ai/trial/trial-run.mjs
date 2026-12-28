@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { t } from '@blog/i18n/index.mjs';
-import { projectRoot } from '../project-root.mjs';
+import { projectRoot } from '../../project-root.mjs';
 
 /** The program one thing of the trial is done in (bundled in the desktop package: tools/desktop-build/stage-bundled.mjs). */
 const CHILD = join(projectRoot, 'bin', 'retainnote-trial.mjs');

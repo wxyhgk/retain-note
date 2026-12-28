@@ -5,8 +5,8 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import { DailyTrial, trialService } from './daily-trial.mjs';
-import { causeOf, problemsOf, reportOf, trail } from './trial-report.mjs';
-import { TRIAL_TASKS } from './trial-tasks.mjs';
+import { causeOf, problemsOf, reportOf, trail } from '../ai/trial/trial-report.mjs';
+import { TRIAL_TASKS } from '../ai/trial/trial-tasks.mjs';
 
 const call = (name, more = {}) => ({ name, args: '{}', ok: true, ms: 1, size: 10, said: '', ...more });
 const result = (more = {}) => ({ task: 'x', ms: 2000, stopped: '', error: '', answer: '好了', spent: { input: 0, output: 0, cached: 0, total: 1000 }, calls: [call('read_page'), call('edit_page')], wrong: [], broken: [], pages: {}, ...more });

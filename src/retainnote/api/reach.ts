@@ -177,7 +177,7 @@ export function runFound(): Promise<FoundShown> {
 	return request('/api/retainnote/found/run', jsonOptions('POST', {}));
 }
 
-/** AI 每天试用 (server/trial/daily-trial.mjs). */
+/** AI 每天试用 (server/notify/daily-trial.mjs). */
 export function trialShown(): Promise<TrialShown> {
 	return request('/api/retainnote/trial');
 }

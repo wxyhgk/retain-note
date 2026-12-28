@@ -6,10 +6,10 @@ import { updateSettings } from '@blog/kernel/settings-file.mjs';
 import { cheapChoice, cheapShown } from '../ai/cheap-model.mjs';
 import { findService, protocolFor, servicesIn } from '../ai/ai-services.mjs';
 import { atomicWriteText } from '../files/atomic-write.mjs';
-import { dayOf, ScheduledRun, timeOf } from '../notify/scheduled-run.mjs';
-import { findings, reportOf } from './trial-report.mjs';
-import { runTrial } from './trial-run.mjs';
-import { TRIAL_TASKS } from './trial-tasks.mjs';
+import { dayOf, ScheduledRun, timeOf } from './scheduled-run.mjs';
+import { findings, reportOf } from '../ai/trial/trial-report.mjs';
+import { runTrial } from '../ai/trial/trial-run.mjs';
+import { TRIAL_TASKS } from '../ai/trial/trial-tasks.mjs';
 
 /**
  * AI 每天试用: once a day (off until the author turns it on), the RetainNote's AI does a few of the things an author asks of
@@ -48,7 +48,7 @@ export class DailyTrial extends ScheduledRun {
 	#ending = new AbortController();
 
 	/**
-	 * @param {{ settingsFile: string, folder: string, localOnly?: boolean, now?: () => number, checkEvery?: number, tasks?: import('./trial-tasks.mjs').TrialTask[], run?: typeof runTrial }} options
+	 * @param {{ settingsFile: string, folder: string, localOnly?: boolean, now?: () => number, checkEvery?: number, tasks?: import('../ai/trial/trial-tasks.mjs').TrialTask[], run?: typeof runTrial }} options
 	 * `folder`: the reports (`<day>.md`), what each day's rest on (`<day>.json`) and the state; `run`: for tests
 	 */
 	constructor({ settingsFile, folder, localOnly = false, now = Date.now, checkEvery, tasks = TRIAL_TASKS, run = runTrial }) {

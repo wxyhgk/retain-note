@@ -207,7 +207,7 @@ function spentSaid(spent) {
 
 /**
  * pi in this process: the stream to speak to it over, and how to stop it (its sessions let go). `trial`: the AI on trial
- * (trial/trial-child.mjs): `refuse(event)` asked before each tool runs (its words: why not; null: it may), `watch(event)`
+ * (ai/trial/trial-child.mjs): `refuse(event)` asked before each tool runs (its words: why not; null: it may), `watch(event)`
  * told each of pi's own events.
  */
 export function piInProcess(env, { capabilities, capabilityContext, bashSandbox, extraTools = [], services = null, trial = null } = {}) {

@@ -100,7 +100,7 @@ test('server imports stay acyclic across files and domains, without reaching bac
 test('business domains import only their documented cross-domain dependencies', () => {
 	const allowed = {
 		'agent-process': ['capabilities/remote-package'],
-		ai: ['articles/page-lock', 'articles/to-review', 'capabilities/files', 'capabilities/remote-package', 'capabilities/settings',
+		ai: ['articles/attached-names', 'articles/page-lock', 'articles/to-review', 'capabilities/files', 'capabilities/remote-package', 'capabilities/settings',
 			'files/atomic-write', 'files/file-repository', 'mods/mods-capability', 'system/shell-audit', 'web/web-clip'],
 		apps: ['capabilities/csv-rules', 'files/atomic-write'],
 		articles: ['drive/drive-text', 'files/atomic-write', 'files/file-manager', 'files/file-repository',
@@ -108,7 +108,7 @@ test('business domains import only their documented cross-domain dependencies', 
 		capabilities: ['files/atomic-write', 'files/file-repository', 'web/web-fetch', 'web/web-render'],
 		collab: ['articles/last-writers'],
 		drive: ['files/file-manager', 'files/file-repository', 'files/safe-fs'],
-		notify: ['ai/cheap-model', 'ai/memory-compare', 'articles/to-review', 'files/atomic-write', 'web/web-search'],
+		notify: ['ai/ai-services', 'ai/cheap-model', 'ai/memory-compare', 'ai/trial/trial-report', 'ai/trial/trial-run', 'ai/trial/trial-tasks', 'articles/to-review', 'files/atomic-write', 'web/web-search'],
 		repos: ['files/file-repository'],
 		sharing: ['remote/certificate'],
 		system: ['files/atomic-write'],

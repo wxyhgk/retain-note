@@ -479,8 +479,8 @@ ACP 进程启动阶段计时默认关闭。临时诊断时以 `RETAINNOTE_ACP_ST
   - **不上传**：报告和原始记录只存在本机 `.retainnote-cache/ai-trial/`（`<日期>.md`、`<日期>.json`），留最近 60 份。题目内容会发给你选的模型服务。
   - **用量**：用「便宜的模型」，要是一个填了 key 的服务（面板里的 AI 不行）。每件事最多 30 次调用、5 分钟、50 万 tokens；一天超过 150 万 tokens 就不再开始新的（含重复读的缓存）。
   - 报告里的问题不一定是软件的错，也可能是模型弱；报告写着用的是哪个模型。
-- **代码**：`src/retainnote/server/trial/`（`trial-tasks.mjs` 题目和检查，`trial-child.mjs` 单独进程里做一件（入口 `bin/retainnote-trial.mjs`），`trial-run.mjs` 启动它，`trial-report.mjs` 判断和报告，`daily-trial.mjs` 每天一次）；`src/retainnote/server/routes/reach.mjs`（`/api/retainnote/trial`）；`src/retainnote/shell/dialogs/TrialSettings.tsx`
-- **测试**：`src/retainnote/server/trial/*.test.mjs`；`tests/e2e/ai-trial.spec.ts`
+- **代码**：`src/retainnote/server/ai/trial/`（`trial-tasks.mjs` 题目和检查，`trial-child.mjs` 单独进程里做一件（入口 `bin/retainnote-trial.mjs`），`trial-run.mjs` 启动它，`trial-report.mjs` 判断和报告）；`src/retainnote/server/notify/daily-trial.mjs`（每天一次、存报告）；`src/retainnote/server/routes/reach.mjs`（`/api/retainnote/trial`）；`src/retainnote/shell/dialogs/TrialSettings.tsx`
+- **测试**：`src/retainnote/server/ai/trial/trial-run.test.mjs`；`src/retainnote/server/notify/daily-trial.test.mjs`；`tests/e2e/ai-trial.spec.ts`
 
 ### 独立运行「帮我留意」
 

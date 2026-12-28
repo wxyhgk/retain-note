@@ -13,7 +13,7 @@ import { Assistant, untoldNotices } from './assistant.mjs';
 import { QQLink } from './qq-link.mjs';
 import { TelegramLink } from './telegram-link.mjs';
 import { SessionNotices } from './session-notices.mjs';
-import { DailyTrial } from '../trial/daily-trial.mjs';
+import { DailyTrial } from './daily-trial.mjs';
 
 /**
  * The notices put together (src/retainnote/server/modules/ai.mjs hands them to the AI: ai/assemble.mjs's `notices`, whose

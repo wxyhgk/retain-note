@@ -5,14 +5,14 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
 import { client, PROTOCOL_VERSION } from '@agentclientprotocol/sdk';
 
 import { t } from '@blog/i18n/index.mjs';
-import { articleBundlePaths } from '../../../articles/bundle-paths.mjs';
-import { createRetainNoteOps } from '../../ops/retainnote-ops.mjs';
-import { attachedPaths, filesSaid } from '../articles/attached-names.mjs';
-import { PI_MODEL_ENV, PI_SERVICE_ENV, valueFor } from '../ai/ai-services.mjs';
-import { needsNoteWorkflow, NOTE_WORKFLOW } from '../ai/note-workflow.mjs';
-import { piInProcess } from '../ai/pi-agent.mjs';
-import { contextBlock, withContext } from '../ai/retainnote-agents.mjs';
-import { FileRepository } from '../files/file-repository.mjs';
+import { articleBundlePaths } from '../../../../articles/bundle-paths.mjs';
+import { createRetainNoteOps } from '../../../ops/retainnote-ops.mjs';
+import { attachedPaths, filesSaid } from '../../articles/attached-names.mjs';
+import { PI_MODEL_ENV, PI_SERVICE_ENV, valueFor } from '../ai-services.mjs';
+import { needsNoteWorkflow, NOTE_WORKFLOW } from '../note-workflow.mjs';
+import { piInProcess } from '../pi-agent.mjs';
+import { contextBlock, withContext } from '../retainnote-agents.mjs';
+import { FileRepository } from '../../files/file-repository.mjs';
 import { taskById } from './trial-tasks.mjs';
 
 /**
@@ -81,7 +81,6 @@ export function refusing({ notes, cwd, detour }) {
 	};
 }
 
-const front = ({ title }) => `---\ntitle: ${JSON.stringify(title)}\ndescription: ''\npubDate: '2026-01-05'\ndraft: true\n---\n\n`;
 const bodyOf = (source) => source.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/u, '').replace(/^\s*\n/u, '');
 
 /** A link to a draft: only a matter of publishing, and every page made here is one (article-check.mjs says it so). */
@@ -99,18 +98,14 @@ export async function doTrial(job) {
 	await Promise.all([blog, cwd, agentDir].map((folder) => mkdir(folder, { recursive: true })));
 	process.env.RETAINNOTE_BLOG_DIR = blog;
 	process.env.RETAINNOTE_NOTES_DIR = notes;
-	for (const [slug, page] of Object.entries(task.pages)) {
-		const { directory, markdown } = articleBundlePaths(blog, slug);
-		await mkdir(directory, { recursive: true });
-		await writeFile(markdown, `${front(page)}${page.body}\n`);
-	}
+	const ops = createRetainNoteOps({ root: notes });
+	for (const [slug, page] of Object.entries(task.pages)) await ops.createPage({ slug, ...page });
 	for (const [path, content] of Object.entries(task.files ?? {})) {
 		const [slug, ...rest] = path.split('/');
 		const file = join(articleBundlePaths(blog, slug).directory, ...rest);
 		await mkdir(dirname(file), { recursive: true });
 		await writeFile(file, content());
 	}
-	const ops = createRetainNoteOps({ root: notes });
 	await task.seed?.(ops);
 	const listed = async () => (await ops.listPages({ limit: 200 })).map(({ slug, title, parent, type }) => ({ slug, title, parent: parent ?? '', ...(type ? { type } : {}) }));
 	const issuesOf = async (pages) => Object.fromEntries(await Promise.all(pages.map(async ({ slug }) => [slug, (await ops.checkPage({ slug })).issues.map((issue) => issue.message).filter((message) => !toDraft(message))])));

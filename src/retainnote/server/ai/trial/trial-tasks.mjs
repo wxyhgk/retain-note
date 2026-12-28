@@ -1,7 +1,7 @@
 import * as XLSX from 'xlsx';
 
 /**
- * The things the AI is asked to do in its trial (daily-trial.mjs), each in a notebook made for it (trial-child.mjs): the
+ * The things the AI is asked to do in its trial (notify/daily-trial.mjs), each in a notebook made for it (trial-child.mjs): the
  * pages there (`pages`: folder name → title and body), the files beside them (`files`), what else is made by the
  * operations first (`seed`), the page open (`open`), what the author would say (`ask`), how many calls a straight way
  * takes (`steps`: more than twice as many is a detour), and what must be true after (`check`: `[what went wrong if

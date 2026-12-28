@@ -56,6 +56,9 @@ test('AI 每天试用: off at first; turned on, one done now, the problems met b
 		expect(asked).toHaveLength(6);
 		expect(asked.join('')).not.toContain(process.env.RETAINNOTE_BLOG_DIR!);
 	} finally {
+		// The server is the other tests' too: its services and cheap model as they were.
+		const { aiServices: _services, cheapModel: _cheap, aiTrial: _trial, ...rest } = JSON.parse(readFileSync(settingsFile(), 'utf8'));
+		writeFileSync(settingsFile(), JSON.stringify(rest));
 		await new Promise<void>((resolve) => (model.close(() => resolve()), model.closeAllConnections()));
 	}
 });
