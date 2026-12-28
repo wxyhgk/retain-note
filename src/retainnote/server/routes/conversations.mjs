@@ -19,7 +19,7 @@ import { retainnoteSideSession } from '../ai/retainnote-agents.mjs';
 import { transcriptOf } from '../ai/chat-digest.mjs';
 import { followChildSteps } from '../ai/delegation-steps.mjs';
 import { refuse, reply, sendEvents, sendFile, sendJson } from '../api.mjs';
-import { attachedPaths, filesSaid } from '../articles/page-files.mjs';
+import { attachedPaths, filesSaid } from '../articles/attached-names.mjs';
 import { byteRange, FileRepository, resourceContentType } from '../files/file-repository.mjs';
 import { textFileLanguage } from '@blog/markdown/code-files/languages.mjs';
 import { officeKind } from '@blog/office/kinds.mjs';

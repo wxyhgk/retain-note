@@ -352,7 +352,7 @@ ACP 进程启动阶段计时默认关闭。临时诊断时以 `RETAINNOTE_ACP_ST
 ### AI 找附件、读附件
 - **怎么用**：对 AI 说「帮我把里面的分子可视化」就行。它一开始就知道打开的页面（和 @ 提到的页面）有哪些附件，能直接读 Excel、CSV、PDF、Word、日志和分子文件，不用在硬盘上搜，也不用你点允许。也能按文件名或内容在所有页面的附件里找。附件只读，不改。
 - **限制**：表格文件最大 25 MB；读 PDF 要本机有 `pdftotext`；图片只告诉 AI 尺寸和位置。
-- **代码**：`src/retainnote/server/articles/page-files.mjs`（`PageFiles`、`filesSaid`）；`src/retainnote/server/articles/article-files-text.mjs`（`lines`）；`packages/office/sheet-values.ts`；`src/retainnote/ops/operations.mjs`（`list_files`、`search_files`、`read_page_file`）；写法见 `docs/ai-tools.md`
+- **代码**：`src/retainnote/server/articles/page-files.mjs`（`PageFiles`）、`attached-names.mjs`（`filesSaid`）；`src/retainnote/server/articles/article-files-text.mjs`（`lines`）；`packages/office/sheet-values.ts`；`src/retainnote/ops/operations.mjs`（`list_files`、`search_files`、`read_page_file`）；写法见 `docs/ai-tools.md`
 - **测试**：`tests/page-files.test.ts`；`src/retainnote/server/ai/conversation-workspace-routes.test.mjs`；`src/retainnote/server/ai/retainnote-agents.test.mjs`
 
 ### AI 恢复历史版本、复制页面

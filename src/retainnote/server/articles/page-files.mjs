@@ -3,7 +3,6 @@ import { TextDecoder } from 'node:util';
 
 import { findArticleReferences } from '@blog/markdown/articles/article-references.mjs';
 import { PUBLISHED_FOLDERS } from '@blog/markdown/articles/rules.mjs';
-import { fileKind } from '@blog/markdown/files/file-kinds.mjs';
 import { OFFICE_PREVIEW_LIMIT } from '@blog/office/bytes.ts';
 import { officeKind, tableSource } from '@blog/office/kinds.mjs';
 import { previewText } from '@blog/office/preview-text.mjs';
@@ -13,6 +12,7 @@ import { articleBundlePaths, resolveInside } from '../../../articles/bundle-path
 import { extractText, findPdftotext, MAX_SOURCE_BYTES } from '../drive/drive-text.mjs';
 import { assertPublicResourceRoot, validateResourcePath } from '../files/file-repository.mjs';
 import { normalized } from './article-files-text.mjs';
+import { attachedPaths, kindOf } from './attached-names.mjs';
 import { pictureFileSize } from './picture-sizes.mjs';
 
 /**
@@ -32,8 +32,6 @@ const MAX_SHEETS = 20;
 const WHOLE_WORKBOOK = 2 * 1024 * 1024;
 /** Text up to this size is read to its end to count its lines; a larger file only as far as asked. */
 const WHOLE_TEXT = 8 * 1024 * 1024;
-
-const kindOf = (path) => (officeKind(path) === 'sheet' ? 'table' : fileKind(path));
 
 function mistaken(message, hint, candidates) {
 	return Object.assign(new Error(message), { statusCode: 400, code: 'INVALID_ARGUMENTS', ...(hint ? { hint } : {}), ...(candidates ? { candidates } : {}) });
@@ -58,25 +56,6 @@ const nameKey = (name) => normalized(name).replace(/\s+/gu, '');
 function namedBy(name) {
 	const words = normalized(name).split(/[\s*?]+/u).filter(Boolean);
 	return (path) => words.every((word) => nameKey(word.includes('/') ? path : path.slice(path.lastIndexOf('/') + 1)).includes(word));
-}
-
-/** What a page has attached, in a few words for the AI's context: pictures only counted, they are seen in its text. */
-export function filesSaid(paths, most = 5) {
-	const pictures = paths.filter((path) => kindOf(path) === 'image').length;
-	const others = paths.filter((path) => kindOf(path) !== 'image');
-	const said = [];
-	if (others.length) said.push(others.slice(0, most).join('、'));
-	if (others.length > most) said.push(`共 ${paths.length} 个，用 list_files 看`); // i18n-ignore: for the AI
-	else if (pictures) said.push(`${pictures} 张图片`); // i18n-ignore: for the AI
-	return said.join('；');
-}
-
-/** The paths of a page's attached files (`FileRepository.list`), the ones that are not pictures first. */
-export async function attachedPaths(files, slug) {
-	const listed = await files.list(slug);
-	const paths = PUBLISHED_FOLDERS.flatMap((folder) => listed[folder].filter((path) => !path.split('/').some((name) => name.startsWith('.'))).map((path) => `${folder}/${path}`));
-	const picture = (path) => Number(kindOf(path) === 'image');
-	return paths.sort((left, right) => picture(left) - picture(right) || left.localeCompare(right, 'zh-CN', { numeric: true }));
 }
 
 export class PageFiles {

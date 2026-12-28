@@ -44,7 +44,8 @@ import { SemanticIndex, semanticIndexFile } from '../server/semantic/semantic-in
 import { ArticleFileManager, TRASH_FOLDER, trashedSlug } from '../server/files/file-manager.mjs';
 import { FileRepository } from '../server/files/file-repository.mjs';
 import { ArticleFilesText, articleFilesTextFolder } from '../server/articles/article-files-text.mjs';
-import { attachedPaths, PageFiles } from '../server/articles/page-files.mjs';
+import { attachedPaths } from '../server/articles/attached-names.mjs';
+import { PageFiles } from '../server/articles/page-files.mjs';
 import { retainnoteBlogRoot } from '../server/articles/page-version.mjs';
 import { notesRoot } from '../server/notes-root.mjs';
 import { autoSlug, freeSlug, isAutoSlug, readableSlug } from '@blog/document/page-names.ts';
