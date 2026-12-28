@@ -34,11 +34,46 @@
 
 一行一篇：图标、标题，右边是显示的属性。没有排序规则时能拖着换位置；右键或行尾的 ⋯ 是和表格一样的菜单。
 
+## 图表
+
+把当前筛选、搜索下的行画成竖柱、横条、折线、环形或散点。设置在「视图设置 › 图表」，选了就生效；改了行的值，图跟着变。
+
+| 设置 | 写在 `chart` 里 | 说明 |
+|---|---|---|
+| 图形 | `kind`：`bar` 横条、`line` 折线、`donut` 环形、`scatter` 散点 | 竖柱不写 |
+| 横轴 | `x`：列名或「标题」 | 单选、多选、勾选按选项，文字按值 |
+| 按 | `by`：日期 `day`、`week`（周一起）、`month`、`year`；数字 `"value"` 每个值，或每段的宽度 | 不写：日期按月，数字自动分段。中间空着的月份、段也占位置 |
+| 纵轴 | `calc`：`sum`、`average`、`median`、`min`、`max`，`y`：哪个数字列 | 不写是行数；环形只有行数、求和 |
+| 分成系列 | `series`：单选、多选、勾选、文本列 | 行数、求和堆叠，`grouped: true` 并排；其余总是并排 |
+| 显示「未填」 | `hideEmpty: true` 是不显示 | |
+| 用对数 | `logX`（只有散点）、`logY` | 不大于 0 的画不出，图下写着有几处 |
+
+散点的 `x`、`y` 是两个数字列，一行一个点。
+
+```json
+{ "name": "每月误差", "type": "chart", "chart": { "kind": "line", "x": "日期", "calc": "average", "y": "误差", "series": "方法" } }
+```
+
+| 情形 | 结果 |
+|---|---|
+| 点一根柱子、一块、一个点（或 Enter） | 下面列出那几行，点开和列表一样；Esc 收起 |
+| 键盘 | Tab 进图，方向键走，Home、End 到头尾 |
+| 多选列，一行有几项 | 每一项都算它；合计只算一次，图下写明 |
+| 那个数字没填，或写的不是数字 | 不算进去，图下写着几行，点了列出 |
+| 类太多 | 柱子横向滚动，最多 200 组；系列最多 8 个、环形最多 9 块，其余收成「其他」 |
+| 按天归太多画不下 | 改按周、月、年，图下写明 |
+| 环形里有负数、全是 0 | 不画，说明原因 |
+| 散点缺数字列 | 说明缺什么，点一下就地加 |
+| 改列名 | 设置跟着改 |
+| 删列、改成不合适的类型 | 去掉这一项，其余留着；比如 `y` 没了就画行数 |
+
+选项用它自己的颜色，另有纹理、点的形状和文字分辨。还不能导出成图片。
+
 ## 视图写在哪、旧版软件打开
 
-视图的类型写在数据库页面的设置里：`"type": "calendar"`、`"calendarBy": "截止"`，列表是 `"type": "list"`。原有的视图不会多出任何字。
+视图的类型写在数据库页面的设置里：`"type": "calendar"`、`"calendarBy": "截止"`，列表是 `"type": "list"`，图表是 `"type": "chart"` 和 `chart`。原有的视图不会多出任何字。
 
-没有日历、列表的旧版把它们显示成表格。只看不改，文件不变；在旧版里改了这个数据库的设置（加列、改筛选、拖列宽……），这个视图的类型就写成表格，名字、筛选、排序、隐藏的列和 `calendarBy` 都还在，回到新版把布局换回来就行。各行的值不受影响。
+没有日历、列表、图表的旧版把它们显示成表格。只看不改，文件不变；在旧版里改了这个数据库的设置（加列、改筛选、拖列宽……），这个视图的类型就写成表格，名字、筛选、排序、隐藏的列和 `calendarBy`、`chart` 都还在，回到新版把布局换回来就行。在旧版里改了列名，`chart` 里的不会跟着改，回到新版要重选那一列。各行的值不受影响。
 
 ## 把行移到别处
 
@@ -125,4 +160,4 @@
 
 写坏期间不会拿空设置盖掉它：加列、加选项这类操作会报错，各行的页面不受影响。
 
-测试：`tests/e2e/database-views.spec.ts`、`tests/e2e/database-move.spec.ts`、`tests/e2e/database-notion.spec.ts`、`tests/e2e/database-filters.spec.ts`、`packages/database/test/config.test.ts`、`packages/database/test/filters.test.ts`、`src/retainnote/server/articles/databases.test.mjs`。
+测试：`tests/e2e/database-views.spec.ts`、`tests/e2e/database-chart.spec.ts`、`packages/database/test/chart.test.ts`、`tests/e2e/database-move.spec.ts`、`tests/e2e/database-notion.spec.ts`、`tests/e2e/database-filters.spec.ts`、`packages/database/test/config.test.ts`、`packages/database/test/filters.test.ts`、`src/retainnote/server/articles/databases.test.mjs`。

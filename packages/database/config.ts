@@ -16,7 +16,7 @@
  * Its name is its page's title. The rows are the pages under its page (server/articles/databases.mjs), each row's
  * values its own.
  *
- * Several views (as Notion's: 表格, 看板, 画廊, 日历, 列表, each its own filters, order, groups, workings, hidden columns and widths): the
+ * Several views (as Notion's: 表格, 看板, 画廊, 日历, 列表, 图表, each its own filters, order, groups, workings, hidden columns and widths): the
  * columns (names, kinds, choices) and the template stay the database's, the rest each view's own, in `views`:
  *
  *     { "columns": [...], "views": [{ "id": "a1b2c3", "name": "全部", "type": "table" }, { "id": "d4e5f6", "name": "按状态", "type": "board", "group": "状态", "hidden": ["能量"] }] }
@@ -26,9 +26,11 @@
 
 import { t } from '@blog/i18n/index.mjs';
 import { DATABASE_ID, settingsProblem } from './blocks.mjs';
+import { newChart, readChart, renamedChart, type ChartSettings } from './chart-settings.ts';
 import { asks, dayText, isGroup, isRelativeDay, mapFilters, readGroup, relativeDays, type Filter, type FilterGroup, type FilterOp, type FilterRule } from './filters.ts';
 
 export * from './filters.ts';
+export * from './chart-settings.ts';
 
 /** `ai`: words an AI writes for each row (as Ramet's AI 属性), kept as a text column keeps them; typed over by hand too. */
 export type ColumnType = 'text' | 'number' | 'select' | 'multi' | 'date' | 'checkbox' | 'url' | 'ai';
@@ -54,8 +56,8 @@ export type Column = {
 export const OPTION_COLORS = ['gray', 'blue', 'orange', 'brown', 'yellow', 'pink', 'green', 'purple', 'red'] as const;
 export type OptionColor = (typeof OPTION_COLORS)[number];
 export type Sort = { column: string; dir: 'asc' | 'desc' };
-export type ViewType = 'table' | 'board' | 'gallery' | 'calendar' | 'list';
-export const VIEW_TYPES: ViewType[] = ['table', 'board', 'gallery', 'calendar', 'list'];
+export type ViewType = 'table' | 'board' | 'gallery' | 'calendar' | 'list' | 'chart';
+export const VIEW_TYPES: ViewType[] = ['table', 'board', 'gallery', 'calendar', 'list', 'chart'];
 /**
  * What a gallery's cards show at their top (as Notion's 卡片预览): the row's page's picture (its cover, else the first
  * picture in it), a 网址 column's (a picture's address), or nothing.
@@ -90,6 +92,8 @@ export type ViewSettings = {
 	cardSize: CardSize;
 	/** A calendar's: the date column its rows are put on the days by; none said: the first there is (calendar.ts). */
 	calendarBy?: string;
+	/** A chart's: what it shows, and how (chart-settings.ts). */
+	chart?: ChartSettings;
 };
 
 export type DatabaseConfig = {
@@ -122,6 +126,8 @@ export type DatabaseConfig = {
 	cardSize: CardSize;
 	/** A calendar's: the date column its rows are put on the days by. */
 	calendarBy?: string;
+	/** A chart's: what it shows, and how. */
+	chart?: ChartSettings;
 	/**
 	 * All its views, the one shown (`viewIndex`; the first, as read and as handed around) among them: the fields above
 	 * are that one's, and are what is kept of it when written.
@@ -283,8 +289,8 @@ const VIEW_ID = /^[a-z0-9]{6}$/u;
  * The settings known here, of a view and of a database (`sort`: from before `sorts`). Any other (a program's own, a
  * later RetainNote's) is handed around and written back as it is: what does not know it must not throw it away.
  */
-const VIEW_FIELDS = new Set(['id', 'name', 'type', 'sorts', 'sort', 'filter', 'filterGroup', 'group', 'tableGroup', 'calcs', 'titleWrap', 'titleWidth', 'openAs', 'hidden', 'wrap', 'widths', 'cover', 'cardSize', 'calendarBy']);
-const CONFIG_FIELDS = new Set(['id', 'title', 'columns', 'view', 'sorts', 'sort', 'filter', 'filterGroup', 'group', 'template', 'titleWrap', 'titleWidth', 'openAs', 'tableGroup', 'calcs', 'cover', 'cardSize', 'calendarBy', 'views', 'viewIndex', 'broken']);
+const VIEW_FIELDS = new Set(['id', 'name', 'type', 'sorts', 'sort', 'filter', 'filterGroup', 'group', 'tableGroup', 'calcs', 'titleWrap', 'titleWidth', 'openAs', 'hidden', 'wrap', 'widths', 'cover', 'cardSize', 'calendarBy', 'chart']);
+const CONFIG_FIELDS = new Set(['id', 'title', 'columns', 'view', 'sorts', 'sort', 'filter', 'filterGroup', 'group', 'template', 'titleWrap', 'titleWidth', 'openAs', 'tableGroup', 'calcs', 'cover', 'cardSize', 'calendarBy', 'chart', 'views', 'viewIndex', 'broken']);
 const unknownIn = (settings: object | undefined, known: Set<string>) => Object.fromEntries(Object.entries(settings ?? {}).filter(([name]) => !known.has(name)));
 
 /** A view's settings as written, checked against the database's columns: what is not right, as a new view has it. */
@@ -300,6 +306,7 @@ function readView(raw: Record<string, unknown>, columns: Column[]): ViewSettings
 		return { column: each.column, op: OPS.includes(each.op as FilterOp) ? (each.op as FilterOp) : 'contains', value: Array.isArray(each.value) ? each.value.map(String) : typeof each.value === 'string' ? each.value : '' };
 	};
 	const filterGroup = readGroup(raw.filterGroup, readFilter);
+	const chart = readChart(raw.chart, columns);
 	const widths = raw.widths && typeof raw.widths === 'object' && !Array.isArray(raw.widths) ? (raw.widths as Record<string, unknown>) : {};
 	return {
 		...unknownIn(raw, VIEW_FIELDS),
@@ -329,6 +336,7 @@ function readView(raw: Record<string, unknown>, columns: Column[]): ViewSettings
 		cover: readCover(raw.cover, columns),
 		cardSize: CARD_SIZES.includes(raw.cardSize as CardSize) ? (raw.cardSize as CardSize) : 'medium',
 		...(columns.some((column) => column.name === raw.calendarBy && column.type === 'date') ? { calendarBy: raw.calendarBy as string } : {}),
+		...(chart ? { chart } : {}),
 	};
 }
 
@@ -370,6 +378,7 @@ export function showView(config: Pick<DatabaseConfig, 'id' | 'title' | 'columns'
 		cover: view.cover,
 		cardSize: view.cardSize,
 		...(view.calendarBy ? { calendarBy: view.calendarBy } : {}),
+		...(view.chart ? { chart: view.chart } : {}),
 		views: config.views,
 		viewIndex: at,
 	} as DatabaseConfig;
@@ -398,6 +407,7 @@ export function keptViews(config: DatabaseConfig): ViewSettings[] {
 		cover: config.cover ?? 'page',
 		cardSize: config.cardSize ?? 'medium',
 		...(config.calendarBy ? { calendarBy: config.calendarBy } : {}),
+		...(config.chart ? { chart: config.chart } : {}),
 	};
 	const shared = columns.map(ownColumn);
 	const views = config.views.length ? config.views : [shownView];
@@ -424,6 +434,7 @@ export function renamedInViews(views: ViewSettings[], from: string, to: string):
 		widths: Object.fromEntries(Object.entries(view.widths).map(([name, width]) => [named(name), width])),
 		cover: typeof view.cover === 'object' ? { column: named(view.cover.column) } : view.cover,
 		...(view.calendarBy ? { calendarBy: named(view.calendarBy) } : {}),
+		...(view.chart ? { chart: renamedChart(view.chart, from, to) } : {}),
 	}));
 }
 
@@ -435,7 +446,7 @@ export function freeViewId(taken: ViewSettings[]): string {
 	}
 }
 
-/** A new view of `type`: all rows, all columns, the tree's order (a board by the first choice column, a calendar by the first of days). */
+/** A new view of `type`: all rows, all columns, the tree's order (a board by the first choice column, a calendar by the first of days, a chart by the first of choices). */
 export function newView(config: DatabaseConfig, type: ViewType, name: string): ViewSettings {
 	const views = keptViews(config);
 	const dated = type === 'calendar' && config.columns.find((column) => column.type === 'date');
@@ -457,6 +468,7 @@ export function newView(config: DatabaseConfig, type: ViewType, name: string): V
 		cover: 'page',
 		cardSize: 'medium',
 		...(dated ? { calendarBy: dated.name } : {}),
+		...(type === 'chart' ? { chart: newChart(config.columns) } : {}),
 	};
 }
 
@@ -465,9 +477,9 @@ export function viewName(view: Pick<ViewSettings, 'name' | 'type'>): string {
 	return view.name || layoutName(view.type);
 }
 
-/** A layout's name: 表格, 看板, 画廊, 日历, 列表. */
+/** A layout's name: 表格, 看板, 画廊, 日历, 列表, 图表. */
 export function layoutName(type: ViewType): string {
-	return { table: t('表格'), board: t('看板'), gallery: t('画廊'), calendar: t('日历'), list: t('列表') }[type];
+	return { table: t('表格'), board: t('看板'), gallery: t('画廊'), calendar: t('日历'), list: t('列表'), chart: t('图表') }[type];
 }
 
 /** The settings as the block keeps them: what is as a new one has it left out. */
@@ -494,6 +506,7 @@ export function writeConfig(config: DatabaseConfig): string {
 		if (shown.cover !== 'page') kept.cover = shown.cover;
 		if (shown.cardSize !== 'medium') kept.cardSize = shown.cardSize;
 		if (shown.calendarBy) kept.calendarBy = shown.calendarBy;
+		if (shown.chart) kept.chart = shown.chart;
 		return JSON.stringify({ ...kept, ...unknownIn(views[0], VIEW_FIELDS), ...unknownIn(config, CONFIG_FIELDS) }, null, 2);
 	}
 	kept.columns = config.columns.map(ownColumn);
@@ -528,6 +541,7 @@ function viewText(view: ViewSettings): Record<string, unknown> {
 	if (view.cover !== 'page') kept.cover = view.cover;
 	if (view.cardSize !== 'medium') kept.cardSize = view.cardSize;
 	if (view.calendarBy) kept.calendarBy = view.calendarBy;
+	if (view.chart) kept.chart = view.chart;
 	return { ...kept, ...unknownIn(view, VIEW_FIELDS) };
 }
 
@@ -558,7 +572,7 @@ export function choicesOf(value: unknown): string[] {
 	return [...new Set((Array.isArray(value) ? value : [value]).map(shown).filter(Boolean))];
 }
 
-const nothing = (value: unknown) => value === null || value === undefined || value === '' || value === false || (Array.isArray(value) && value.length === 0);
+export const nothing = (value: unknown) => value === null || value === undefined || value === '' || value === false || (Array.isArray(value) && value.length === 0);
 
 /**
  * Whether a row's value passes a filter (one not filled in yet lets all through). `type`: its column's kind; a date's is
@@ -843,22 +857,31 @@ export function calculate(kind: CalcKind, rows: Row[], column: Column | null): s
 		if (kind === 'latest') return shownDate(days.at(-1));
 		return t('{count} 天', { count: Math.round((Date.parse(days.at(-1)!) - Date.parse(days[0]!)) / 86_400_000) });
 	}
-	const numbers = filled.map(Number).filter(Number.isFinite).sort((a, b) => a - b);
-	if (!numbers.length) return '';
+	const worked = workedOut(kind, numbersIn(values));
+	return worked === null ? '' : figure(worked);
+}
+
+/** The numbers among a column's values. */
+export const numbersIn = (values: unknown[]): number[] => values.filter((value) => !nothing(value)).map(Number).filter(Number.isFinite);
+
+/** What a working of numbers makes of them, not rounded; null: of none. (The foot's `calculate`, and a chart's: chart.ts.) */
+export function workedOut(kind: 'sum' | 'average' | 'median' | 'min' | 'max' | 'range', values: number[]): number | null {
+	if (!values.length) return null;
+	const numbers = [...values].sort((a, b) => a - b);
 	const sum = numbers.reduce((total, value) => total + value, 0);
 	const middle = Math.floor(numbers.length / 2);
 	switch (kind) {
 		case 'sum':
-			return figure(sum);
+			return sum;
 		case 'average':
-			return figure(sum / numbers.length);
+			return sum / numbers.length;
 		case 'median':
-			return figure(numbers.length % 2 ? numbers[middle]! : (numbers[middle - 1]! + numbers[middle]!) / 2);
+			return numbers.length % 2 ? numbers[middle]! : (numbers[middle - 1]! + numbers[middle]!) / 2;
 		case 'min':
-			return figure(numbers[0]!);
+			return numbers[0]!;
 		case 'max':
-			return figure(numbers.at(-1)!);
+			return numbers.at(-1)!;
 		default:
-			return figure(numbers.at(-1)! - numbers[0]!);
+			return numbers.at(-1)! - numbers[0]!;
 	}
 }

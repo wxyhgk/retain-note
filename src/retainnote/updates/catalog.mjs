@@ -14,6 +14,7 @@ export const views = Object.freeze({
 	'editor-table': 'editor/database/DatabaseTable.tsx',
 	'editor-calendar': 'editor/database/DatabaseCalendar.tsx',
 	'editor-list': 'editor/database/DatabaseList.tsx',
+	'editor-chart': 'editor/database/DatabaseChart.tsx',
 	'editor-toolbar': 'pages/header/PageActions.tsx',
 });
 

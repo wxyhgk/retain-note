@@ -1,4 +1,4 @@
-import { calcKinds, CARD_SIZES, COLUMN_TYPES, filterOps, foldedFilters, hasOptions, isRelativeDay, keptViews, layoutName, newView, ownColumn, readConfig, renamedInViews, showView, TITLE, VIEW_TYPES, viewName, visibleRows, withoutFiltersOn, writeConfig } from '@blog/database/config.ts';
+import { calcKinds, CARD_SIZES, CHART_CALCS, CHART_KINDS, chartOf, COLUMN_TYPES, filterOps, fitsBy, foldedFilters, hasOptions, isRelativeDay, keptViews, layoutName, newChart, newView, ownColumn, readChart, readConfig, renamedInViews, seriesColumns, showView, TITLE, VIEW_TYPES, viewName, visibleRows, withoutFiltersOn, writeConfig } from '@blog/database/config.ts';
 import { calendarColumn } from '@blog/database/calendar.ts';
 import { t } from '@blog/i18n/index.mjs';
 
@@ -126,7 +126,25 @@ export function described(config) {
 			...(view.cover !== 'page' ? { cover: view.cover } : {}),
 			...(view.cardSize !== 'medium' ? { cardSize: view.cardSize } : {}),
 			...(view.type === 'calendar' && calendarColumn({ ...config, calendarBy: view.calendarBy }) ? { calendarBy: calendarColumn({ ...config, calendarBy: view.calendarBy }).name } : {}),
+			...(view.type === 'chart' ? { chart: chartSaid(config, view.chart) } : {}),
 		})),
+	};
+}
+
+/** A chart's settings as chart in update_view takes them, what is not written in the view said too: what it shows now. */
+function chartSaid(config, settings) {
+	const { kind, x, by, calc, y, series, logX, logY } = chartOf({ ...config, chart: settings });
+	return {
+		kind,
+		...(x ? { x: x.name } : {}),
+		...(by ? { by } : {}),
+		...(kind === 'scatter' ? {} : { calc }),
+		...(y ? { y: y.name } : {}),
+		...(series ? { series: series.name } : {}),
+		...(settings?.grouped ? { grouped: true } : {}),
+		...(settings?.hideEmpty ? { hideEmpty: true } : {}),
+		...(logX ? { logX } : {}),
+		...(logY ? { logY } : {}),
 	};
 }
 
@@ -227,12 +245,13 @@ export function withOptions(config, added) {
 }
 
 /** What every view says of the column `name` (taken away) gone: its sorts, filters, groups, workings, widths… */
-function withoutColumn(views, name) {
+function withoutColumn(views, name, columns) {
 	const other = (each) => each !== name;
 	const drop = (record) => Object.fromEntries(Object.entries(record).filter(([key]) => other(key)));
-	return views.map(({ calendarBy, ...view }) => ({
+	return views.map(({ calendarBy, chart, ...view }) => ({
 		...view,
 		...(calendarBy && other(calendarBy) ? { calendarBy } : {}),
+		...(readChart(chart, columns) ? { chart: readChart(chart, columns) } : {}),
 		sorts: view.sorts.filter((each) => other(each.column)),
 		...withoutFiltersOn(view, name),
 		group: view.group === name ? null : view.group,
@@ -272,7 +291,7 @@ function existing(config, asked) {
 }
 
 /** What add_view and update_view set of a view, besides which one (`view`) and where (`after`). */
-const VIEW_SETTINGS = ['name', 'type', 'where', 'sort', 'group', 'columns', 'hidden', 'wrap', 'widths', 'calcs', 'openAs', 'cover', 'cardSize', 'calendarBy'];
+const VIEW_SETTINGS = ['name', 'type', 'where', 'sort', 'group', 'columns', 'hidden', 'wrap', 'widths', 'calcs', 'openAs', 'cover', 'cardSize', 'calendarBy', 'chart'];
 /** The longest name a view keeps (config.ts cuts it there), and the widths a column may be dragged to. */
 const VIEW_NAME_MAX = 80;
 const WIDTH_MAX = 1200;
@@ -350,6 +369,35 @@ function oneOf(key, asked, allowed) {
 	return asked;
 }
 
+const CHART_SETTINGS = ['kind', 'x', 'by', 'calc', 'y', 'series', 'grouped', 'hideEmpty', 'logX', 'logY'];
+
+/** A chart's settings as asked (all of them: what is not said is as a new chart has it), each checked against the columns. */
+function chartAsked(config, asked) {
+	if (!asked || typeof asked !== 'object' || Array.isArray(asked)) throw refuse(t('chart 要写成 {"kind": 图形, "x": 列名, …}'));
+	const strange = Object.keys(asked).filter((key) => !CHART_SETTINGS.includes(key));
+	if (strange.length) throw refuse(t('chart 里不认识 {names}：能用 {allowed}', { names: strange.join(t('、')), allowed: CHART_SETTINGS.join(t('、')) }));
+	const kind = asked.kind === undefined ? 'column' : oneOf('chart.kind', asked.kind, CHART_KINDS);
+	const x = asked.x === undefined ? null : asked.x === TITLE ? { name: TITLE, type: 'title' } : existing(config, asked.x);
+	const y = asked.y === undefined ? null : existing(config, asked.y);
+	if (y && y.type !== 'number') throw refuse(t('「{name}」不是数字列，不能当 chart.y', { name: y.name }));
+	if (kind === 'scatter') {
+		if (x?.type !== 'number' || !y || x.name === y.name) throw refuse(t('散点图（scatter）的 chart.x 和 chart.y 要是两个不同的数字列'));
+		if (asked.calc !== undefined || asked.by !== undefined) throw refuse(t('散点图（scatter）一行一个点，没有 calc 和 by'));
+	} else {
+		const calc = asked.calc === undefined ? 'count' : oneOf('chart.calc', asked.calc, kind === 'donut' ? ['count', 'sum'] : CHART_CALCS);
+		if ((calc === 'count') !== !y) throw refuse(y ? t('给了 chart.y 就要写 chart.calc（{allowed}）', { allowed: CHART_CALCS.filter((each) => each !== 'count').join(t('、')) }) : t('chart.calc 是 {calc} 时要用 chart.y 说是哪个数字列', { calc }));
+		if (asked.logX !== undefined) throw refuse(t('chart.logX 只有散点图（scatter）能用'));
+		if (kind === 'donut' && (asked.series !== undefined || asked.logY !== undefined)) throw refuse(t('环形图（donut）没有 series 和 logY'));
+	}
+	if (asked.by !== undefined && !fitsBy(x?.type, asked.by)) throw refuse(t('chart.by 不能是 {value}：x 是日期列写 day、week、month、year，是数字列写 "value" 或每段的宽度（正数），别的列没有 by', { value: JSON.stringify(asked.by) ?? '' }));
+	if (asked.series !== undefined) {
+		const series = existing(config, asked.series);
+		if (!seriesColumns(config.columns, kind).some((column) => column.name === series.name) || series.name === x?.name) throw refuse(t('「{name}」不能当 chart.series：要单选、多选（散点图不行）、勾选或文本列，而且不是 x', { name: series.name }));
+	}
+	for (const key of ['grouped', 'hideEmpty', 'logX', 'logY']) if (asked[key] !== undefined) oneOf(`chart.${key}`, asked[key], [true, false]);
+	return newChart(config.columns, readChart(asked, config.columns) ?? {});
+}
+
 /** What `view` is grouped by, as asked: a board's lists and a table's groups are two settings, as in the view's menu. */
 function groupedBy(config, view, asked) {
 	if (view.type !== 'board' && view.type !== 'table') {
@@ -380,6 +428,7 @@ function viewWith(config, values, view, step, own) {
 		// A calendar the same, of days.
 		const dated = next.type === 'calendar' && calendarColumn({ ...config, calendarBy: view.calendarBy });
 		if (dated) next.calendarBy = dated.name;
+		if (next.type === 'chart') next.chart = newChart(config.columns, view.chart);
 	}
 	if (step.where !== undefined) {
 		if (!Array.isArray(step.where)) throw refuse(t('where 要写成列表'));
@@ -426,6 +475,7 @@ function viewWith(config, values, view, step, own) {
 		if (column.type !== 'date') throw refuse(t('「{name}」不是日期列，日历不能按它排', { name: column.name }));
 		next.calendarBy = column.name;
 	}
+	if (step.chart !== undefined) next.chart = chartAsked(config, step.chart);
 	if (step.cover !== undefined) {
 		if (step.cover === 'page' || step.cover === 'none') next.cover = step.cover;
 		else {
@@ -491,7 +541,7 @@ export function plannedEdits(config, rows, steps) {
 				case 'remove_column': {
 					const column = existing(now(), step.column);
 					columns = columns.filter((each) => each !== column);
-					views = withoutColumn(views, column.name);
+					views = withoutColumn(views, column.name, columns);
 					origin.delete(column.name);
 					for (const props of values.values()) delete props[column.name];
 					said.push(t('删了列「{name}」', { name: column.name }));

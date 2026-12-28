@@ -101,7 +101,8 @@ function busy(id: string) {
 		case 'editor-board':
 		case 'editor-table':
 		case 'editor-calendar':
-		case 'editor-list': return Boolean(focus?.closest('.db input, .db textarea, .db [contenteditable=true], .db-dropdown, .db-menu'));
+		case 'editor-list':
+		case 'editor-chart': return Boolean(focus?.closest('.db input, .db textarea, .db [contenteditable=true], .db-dropdown, .db-menu'));
 		case 'ai-toolbar': return Boolean(document.querySelector('.ai-toolbar-menu[data-state=open]'));
 		case 'ai-answer': {
 			const selection = document.getSelection();
