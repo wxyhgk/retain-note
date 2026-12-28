@@ -98,7 +98,7 @@ export const OPERATIONS = [
 	},
 	{
 		name: 'read_page',
-		description: '读一个页面：Markdown（含开头的属性）、属性、属性里的问题、总长度。长页面一次只给一部分（4 万字以内），带 next（下一部分从哪开始）和 nextHeading（后面第一个标题）。outline 只要目录（每个标题和它在第几行）；heading 只读那个标题开始的一节；offset/limit 读其中一段。长页面先看目录再按节读。blocks 把正文拆成一块一块（段落、列表项、表格……），每块带编号 id，交给 edit_blocks、set_cell 用；可配 heading 只读一节。', // i18n-ignore: for the AI
+		description: '读一个页面：Markdown（含开头的属性）、属性、属性里的问题、总长度，有附件时带 files（个数和路径）。长页面一次只给一部分（4 万字以内），带 next（下一部分从哪开始）和 nextHeading（后面第一个标题）。outline 只要目录（每个标题和它在第几行）；heading 只读那个标题开始的一节；offset/limit 读其中一段。长页面先看目录再按节读。blocks 把正文拆成一块一块（段落、列表项、表格……），每块带编号 id，交给 edit_blocks、set_cell 用；可配 heading 只读一节。', // i18n-ignore: for the AI
 		input: {
 			type: 'object',
 			properties: {
@@ -518,6 +518,52 @@ export const OPERATIONS = [
 		description: '在资料库（作者选的本地文件夹，放论文、数据等）里按文件名和文字找文件；给出资料库的路径和每个文件在里面的路径。', // i18n-ignore: for the AI
 		input: { type: 'object', properties: { query: text('要找的字'), limit: { type: 'number', description: '最多几个，默认 30' } }, required: ['query'] }, // i18n-ignore: for the AI
 		run: (ops, args) => ops.searchDrive(args),
+	},
+	{
+		name: 'list_files',
+		description: '页面的附件（页面文件夹 img/、assets/ 里的文件：表格、PDF、分子、日志、图片……）。给 slug 列出这一页的；不给 slug 时按文件名 name 在所有页面里找。每个文件给出路径、种类、大小（字节）、修改时间（毫秒）和 used（正文第几行用到它，空列表是没用到）。找附件用它，不要在硬盘上搜。', // i18n-ignore: for the AI
+		input: {
+			type: 'object',
+			properties: {
+				slug: text('只列这一页（文件夹名）的'), // i18n-ignore: for the AI
+				name: text('文件名里的字：空格隔开的几个词都要有，不分大小写、全角半角和空格；可以带扩展名，比如 .xlsx'), // i18n-ignore: for the AI
+				offset: { type: 'integer', minimum: 0, description: '跳过前几个（上一次给的 next）' }, // i18n-ignore: for the AI
+				limit: { type: 'integer', minimum: 1, maximum: 200, description: '最多几个，默认 50' }, // i18n-ignore: for the AI
+			},
+		},
+		run: (ops, args) => ops.listFiles(args),
+	},
+	{
+		name: 'search_files',
+		description: '在页面附件的内容里找字（表格、Word、PPT、PDF、文本、日志、分子文件），空格隔开的几个词都要有。每个文件给出页面、路径、命中几行（matches）和前几行：line 是行号，可作 read_page_file 的 offset；表格给所在的工作表 sheet。indexing 为 true 表示还没读完，这时没找到不等于没有；unread 是读不了的文件和原因。按文件名找用 list_files；资料库里的文件用 search_drive。', // i18n-ignore: for the AI
+		input: {
+			type: 'object',
+			properties: {
+				query: text('要找的字'), // i18n-ignore: for the AI
+				slug: text('只找这一页（文件夹名）的附件'), // i18n-ignore: for the AI
+				offset: { type: 'integer', minimum: 0, description: '跳过前几个文件（上一次给的 next）' }, // i18n-ignore: for the AI
+				limit: { type: 'integer', minimum: 1, maximum: 100, description: '最多几个文件，默认 20' }, // i18n-ignore: for the AI
+			},
+			required: ['query'],
+		},
+		run: (ops, args) => ops.searchFiles(args),
+	},
+	{
+		name: 'read_page_file',
+		description: '读一个页面附件的内容，不用自己写脚本。表格（xlsx、xls、ods、csv、tsv）按工作表给出行数 rowCount、列数 columnCount、表头 header 和各行 rows：数字是原来的精度，公式是算好的值，日期写成 YYYY-MM-DD，空单元格是 null（行尾的省略），空行是 []，合并的单元格只有第一格有值（范围在 merges）。PDF、Word、PPT 给文字；文本、日志、分子文件（xyz、sdf、mol、gjf……）给原文。一次给一部分，next 不是 null 就传给 offset 接着读。图片只给尺寸；读不了的给原因。file 是它的绝对路径。', // i18n-ignore: for the AI
+		input: {
+			type: 'object',
+			properties: {
+				slug,
+				path: text('附件的路径，比如 assets/数据.xlsx（list_files 给出的）；只写文件名也行，要在这一页里不重名'), // i18n-ignore: for the AI
+				sheet: text('只读这个工作表（名字）；不给就读每个没隐藏的'), // i18n-ignore: for the AI
+				range: text('表格：只要这个范围，比如 B2:D20、A:C、2:10'), // i18n-ignore: for the AI
+				offset: { type: 'integer', minimum: 1, description: '从第几行开始（从 1 数；表格是工作表里的行号），上一次给的 next' }, // i18n-ignore: for the AI
+				limit: { type: 'integer', minimum: 1, description: '最多几行；表格默认 200，最多 1000' }, // i18n-ignore: for the AI
+			},
+			required: ['slug', 'path'],
+		},
+		run: (ops, args) => ops.readPageFile(args),
 	},
 	{
 		name: 'read_conversation',

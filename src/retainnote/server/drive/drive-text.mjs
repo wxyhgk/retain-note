@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { lstat, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, extname, join } from 'node:path';
@@ -6,6 +7,7 @@ import { dirname, extname, join } from 'node:path';
 import JSZip from 'jszip';
 import * as XLSX from 'xlsx';
 import { t } from '@blog/i18n/index.mjs';
+import { previewText } from '@blog/office/preview-text.mjs';
 
 /**
  * The drive's files as text, to search and for an AI to read: Word, PowerPoint
@@ -24,7 +26,7 @@ export const TEXT_FOLDER = '.retainnote-text';
 const MANIFEST = 'index.json';
 const VERSION = 1;
 /** Files bigger than this are not read for their words. */
-const MAX_SOURCE_BYTES = 100 * 1024 * 1024;
+export const MAX_SOURCE_BYTES = 100 * 1024 * 1024;
 /** How much of a file's words are kept. */
 const MAX_TEXT_CHARS = 2_000_000;
 
@@ -123,7 +125,8 @@ export async function extractText(file, { pdftotext = null } = {}) {
 	if (extension === 'docx') return docxText(bytes);
 	if (extension === 'pptx') return pptxText(bytes);
 	if (SHEETS.has(extension)) return sheetText(bytes);
-	return bytes.toString('utf8');
+	// A CSV of a Chinese Windows is often GBK, not UTF-8.
+	return previewText(bytes)?.text ?? bytes.toString('utf8');
 }
 
 /** The part of `text` around `at`, on one line, for a search result. */
@@ -175,7 +178,8 @@ export class DriveText {
 	async #save(root, manifest) {
 		const target = join(this.textFolder(root), MANIFEST);
 		await mkdir(dirname(target), { recursive: true });
-		const temporary = `${target}.${process.pid}.tmp`;
+		// Its own name each time: the server and an AI's operations in it may both keep this index.
+		const temporary = `${target}.${process.pid}-${randomUUID()}.tmp`;
 		await writeFile(temporary, JSON.stringify(manifest));
 		await rename(temporary, target);
 	}
@@ -209,6 +213,7 @@ export class DriveText {
 		const manifest = await this.#manifest(root);
 		const files = await this.#files(root);
 		let unsaved = 0;
+		let saved = Date.now();
 		for (const path of Object.keys(manifest.files)) {
 			if (files.has(path)) continue;
 			delete manifest.files[path];
@@ -234,9 +239,11 @@ export class DriveText {
 			manifest.files[path] = entry;
 			this.cache.delete(path);
 			unsaved += 1;
-			if (unsaved >= 20) {
+			// Now and then as it goes: a command that ends before all is read leaves what it read to the next one.
+			if (unsaved >= 20 || Date.now() - saved > 2000) {
 				await this.#save(root, manifest);
 				unsaved = 0;
+				saved = Date.now();
 			}
 		}
 		if (unsaved || !existsSync(join(this.textFolder(root), MANIFEST))) await this.#save(root, manifest);
@@ -269,6 +276,16 @@ export class DriveText {
 		if (!root) return { root: null, files: [] };
 		const manifest = await this.#manifest(root);
 		return { root, files: Object.entries(manifest.files).filter(([, entry]) => entry.text).map(([path, entry]) => ({ path, stamp: `${entry.size}:${entry.modified}` })) };
+	}
+
+	/** The files known that no words are kept of, though their kind has some: each why, when reading it failed. */
+	async unread() {
+		const root = await this.drive.root();
+		if (!root) return [];
+		const manifest = await this.#manifest(root);
+		return Object.entries(manifest.files)
+			.filter(([path, entry]) => !entry.text && hasText(path, { pdftotext: 'any' }))
+			.map(([path, entry]) => ({ path, size: entry.size, ...(entry.error ? { error: entry.error } : {}), pdftotext: Boolean(this.pdftotext) }));
 	}
 
 	/** A file's words as kept (`texts` gave its path); empty when they are gone. */

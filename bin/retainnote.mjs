@@ -293,6 +293,8 @@ try {
 		result = await operation.run(ops, args);
 	}
 	console.log(jsonText(result, 2));
+	// Attached files still being read: what is read so far is kept, the next search goes on; not waited for here.
+	if (operation?.name === 'search_files' && result.indexing) process.stdout.write('', () => process.exit(0));
 } catch (error) {
 	report({ error: error instanceof Error ? error.message : String(error), code: error?.code ?? 'OPERATION_FAILED', ...errorDetail(error) });
 	process.exit(1);

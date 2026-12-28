@@ -21,7 +21,7 @@ const known = new Map();
 export const sizeOf = pictureSize;
 
 /** A picture file's size, read once while it stays as it is; null for none, or one not known. */
-async function fileSize(path) {
+export async function pictureFileSize(path) {
 	let info;
 	try {
 		info = await stat(path);
@@ -72,7 +72,7 @@ export async function pictureSizes(folder, source) {
 			} catch {
 				return;
 			}
-			const size = await fileSize(path);
+			const size = await pictureFileSize(path);
 			if (size?.width > 0 && size.height > 0) sizes[src] = [size.width, size.height];
 		}),
 	);

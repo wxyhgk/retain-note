@@ -11,6 +11,7 @@ import { AgentSessions } from '@blog/agents/agent-sessions.mjs';
 import { ChatStore } from '@blog/agents/chat-store.mjs';
 import { promptFor } from '@blog/agents/inline-ai.mjs';
 import { noPushEnv } from '@blog/agents/risky-commands.mjs';
+import { filesSaid } from '../articles/page-files.mjs';
 import { CITE_RULE, contextBlock, NO_PUSH_HELPER, retainnoteChatPage, retainnoteTell, withContext } from './retainnote-agents.mjs';
 import { citationsIn } from '@blog/document/note-citations.ts';
 
@@ -249,4 +250,23 @@ test('the memory is where the author is: what it is for and how it is kept, then
 	assert.match(contextBlock({ memory: { ...memory, cut: true } }, 'standing'), /MEMORY\.md 该精简了/u);
 	// What is in it cannot close its fence.
 	assert.match(contextBlock({ memory: { ...memory, index: '```js\nx\n```' } }, 'standing'), /````markdown\n```js\nx\n```\n````/u);
+});
+
+test('the files attached to the page open and to those named with @, a line of names; none, nothing said of them', () => {
+	const page = { title: '方法', slug: 'method', path: 'method/index.md' };
+	const attached = filesSaid(['assets/数据.xlsx', 'img/a.png', 'img/b.png']);
+	assert.equal(attached, 'assets/数据.xlsx；2 张图片');
+	assert.equal(filesSaid(['img/a.png']), '1 张图片');
+	assert.equal(filesSaid(['a.csv', 'b.csv', 'c.csv'].map((name) => `assets/${name}`), 2), 'assets/a.csv、assets/b.csv；共 3 个，用 list_files 看');
+	assert.equal(filesSaid([]), '');
+	for (const [where, part] of [[{ article: { ...page, attached } }, 'standing'], [{ open: { ...page, attached } }, 'standing'], [{ mentions: [{ ...page, attached }] }, 'message']]) {
+		const told = contextBlock(where, part);
+		assert.equal(told.split('；附件：assets/数据.xlsx；2 张图片').length, 2, part);
+		const without = contextBlock(JSON.parse(JSON.stringify(where), (key, value) => (key === 'attached' ? undefined : value)), part);
+		assert.equal(told.replace(`；附件：${attached}`, ''), without);
+		assert.doesNotMatch(without, /附件/u);
+	}
+	// Said once with the article, not again with each thing said.
+	assert.doesNotMatch(contextBlock({ article: { ...page, attached } }, 'message'), /附件/u);
+	assert.match(contextBlock({ cite: true }, 'standing'), /list_files、search_files、read_page_file.*不要在硬盘上搜/u);
 });

@@ -109,6 +109,7 @@ const notesTools = [
 ];
 const panelNoteOperations = new Set([
 	'list_pages', 'page_tree', 'search_pages', 'search_passages', 'backlinks', 'read_page', 'read_database', 'preview_page', 'block_guide', 'list_templates', 'list_pending_review',
+	'list_files', 'search_files', 'read_page_file',
 ]);
 const tools = panelReadOnly ? [...controls.filter(({ name }) => name !== 'control_write'), ...OPERATIONS.filter(({ name }) => panelNoteOperations.has(name))]
 	: controlsOnly ? controls
@@ -249,6 +250,7 @@ const INSTRUCTIONS = [
 	...(existsSync(join(retainnoteBlogRoot(root), 'AGENTS.md')) ? ['作者自己的写作约定见 blog/AGENTS.md。'] : []),
 	'改页面优先用这些工具：它们会顺带改好链接、存历史版本、复制图片。',
 	'作者现在在 RetainNote 里开着哪篇、选中了哪几行：control_read 读 /pages/open（作者说「当前」「这篇」时先读它，不要截屏去看）。',
+	'页面的附件（表格、PDF、分子文件……）用 list_files、search_files、read_page_file 找和读，不要在硬盘上搜。',
 	'Agent API 另有 notes.create、notes.search、notes.get、notes.update；note:// URI 指向笔记。notes.create/update 必须带 idempotencyKey，重试同一请求时复用原 key。',
 ].join('\n');
 
