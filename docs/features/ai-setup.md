@@ -381,9 +381,9 @@ ACP 进程启动阶段计时默认关闭。临时诊断时以 `RETAINNOTE_ACP_ST
 
 ### 面板里的 Claude Code、Codex 自动拿到 RetainNote 的工具
 - PowerShell 中可通过管道传入正文，用 `--body "@正文.md"` 或 `--edits "@改动.json"` 读取 UTF-8 文件。更新已有笔记时空白管道会被拒绝，明确清空用 `--body=`。
-- **怎么用**：支持 MCP 的 ACP 会话新建或恢复时自动拿到笔记搜索、列表、读取、读数据库（`read_database`）、待看列表（`list_pending_review`：哪些页 AI 改过、作者还没看过）和只读控制树工具，以及凭这个对话的令牌用的委派工具和定时工具（`set_timer`、`watch_page`、`list_timers`、`cancel_timer`）。写笔记、改数据库用 `retainnote` 命令。随消息附上的文章会提供标题、slug 和文件路径。
-- **代码**：`src/retainnote/server/ai/assemble.mjs`（`mcpServersOf`）；`bin/retainnote-mcp.mjs`（`RETAINNOTE_MCP_PANEL_READ_ONLY`）；`src/retainnote/server/routes/control-tree.mjs`
-- **测试**：`src/retainnote/server/ai/assemble.test.mjs`；`tests/retainnote-ops.test.ts`
+- **怎么用**：支持 MCP 的 ACP 会话新建或恢复时自动拿到笔记搜索、列表、读取、读数据库（`read_database`）、待看列表（`list_pending_review`：哪些页 AI 改过、作者还没看过）和只读控制树工具，以及凭这个对话的令牌用的委派工具和定时工具（`set_timer`、`watch_page`、`list_timers`、`cancel_timer`）。也能直接写笔记、改数据库：按对话的权限模式，该问的先弹「允许 / 不要」，点「总是允许」后这个对话里不再问；删除、换掉整篇这类每次都问（「全部允许」除外）。发布和提交仍用 `retainnote` 命令。随消息附上的文章会提供标题、slug 和文件路径。
+- **代码**：`src/retainnote/server/ai/assemble.mjs`（`mcpServersOf`）；`bin/retainnote-mcp.mjs`（`RETAINNOTE_MCP_PANEL_READ_ONLY`）；`src/retainnote/server/ai/note-tools.mjs`、`src/retainnote/server/routes/note-tools.mjs`（写笔记前问不问）；`src/retainnote/server/routes/control-tree.mjs`
+- **测试**：`src/retainnote/server/ai/assemble.test.mjs`；`src/retainnote/server/ai/note-tools.test.mjs`；`tests/retainnote-ops.test.ts`
 
 ### pi 直接用 RetainNote 的操作
 - **怎么用**：pi 不用跑命令，页面操作就是它自己的工具，还能用 `show_picture` 把图片放进对话、用 RetainNote 的能力（读设置、查后台任务进度等）。它也知道你正打开哪篇、选中了哪几行。

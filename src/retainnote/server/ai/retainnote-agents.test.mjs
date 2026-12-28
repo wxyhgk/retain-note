@@ -137,7 +137,7 @@ test('a conversation given the RetainNote’s tell is told where the author is s
 test('each answer is asked where in the notes it comes from, as the panel draws it: standing, so pi has it in its system prompt', () => {
 	assert.ok(contextBlock({ cite: true }, 'standing').includes(CITE_RULE));
 	const instructions = contextBlock({ cite: true }, 'standing');
-	assert.match(instructions, /面板 MCP 的页面工具只读/u);
+	assert.match(instructions, /读写笔记直接调用 RetainNote 的页面工具.*没有同意时，不要改用命令再写/u);
 	assert.match(instructions, /一次 edit_page 调用里交出 edits 数组。只提供终端时，用 retainnote edit-page --slug 页面 --edits "@edits\.json"/u);
 	assert.match(instructions, /retainnote create-page --title "标题" --body "@body\.md"/u);
 	assert.match(instructions, /retainnote update-page --slug 页面 --body "@body\.md"/u);
