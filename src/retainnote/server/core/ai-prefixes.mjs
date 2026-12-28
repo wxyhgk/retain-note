@@ -8,5 +8,5 @@ export const AI_PREFIXES = Object.freeze([
 	'agent-delegation', 'agents', 'ai', 'ai-services', 'asides', 'assistant', 'automations', 'brief', 'chat-files',
 	'chat-model-setup', 'chat-tidy', 'cheap-model', 'conversations', 'deepseek-account', 'found', 'group-chats', 'inline',
 	'library', 'memory', 'memory-suggest', 'notices', 'notify', 'opencode', 'panel-models', 'presence', 'qq', 'telegram',
-	'welcome',
+	'trial', 'welcome',
 ]);

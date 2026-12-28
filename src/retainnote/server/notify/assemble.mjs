@@ -13,6 +13,7 @@ import { Assistant, untoldNotices } from './assistant.mjs';
 import { QQLink } from './qq-link.mjs';
 import { TelegramLink } from './telegram-link.mjs';
 import { SessionNotices } from './session-notices.mjs';
+import { DailyTrial } from '../trial/daily-trial.mjs';
 
 /**
  * The notices put together (src/retainnote/server/modules/ai.mjs hands them to the AI: ai/assemble.mjs's `notices`, whose
@@ -77,8 +78,10 @@ export function assembleNotify({ projectRoot, blogRoot, settingsFile, testing, w
 			// away; kept beside the conversations (chats/briefs/, chats/found/, their state in chats/*.json: out of git). Not
 			// on their own in the browser tests (by hand only, of stand-ins on this machine).
 			const interestFinder = new InterestFinder({ settingsFile, chatsRoot: chatsRootOf(blogRoot), blogRoot, memory, notifier, localOnly: testing });
+			// AI 每天试用: the AI tried in notebooks made for it, its reports in the RetainNote's cache.
+			const dailyTrial = new DailyTrial({ settingsFile, folder: codeCache(projectRoot, 'ai-trial'), localOnly: testing });
 			return {
-				parts: { notifier, inbox, aiMessages, assistant, qq, telegram, dailyBrief, interestFinder },
+				parts: { notifier, inbox, aiMessages, assistant, qq, telegram, dailyBrief, interestFinder, dailyTrial },
 				// Where a conversation's files may be sent (capabilities/files.mjs): the bound QQ, 消息.
 				delivery: { qq, inbox },
 				start() {
@@ -88,12 +91,14 @@ export function assembleNotify({ projectRoot, blogRoot, settingsFile, testing, w
 						followUps.start(warn);
 						dailyBrief.start();
 						interestFinder.start();
+						dailyTrial.start();
 					}
 				},
 				stop() {
 					followUps.stop();
 					dailyBrief.stop();
 					interestFinder.stop();
+					dailyTrial.stop();
 					notifier.stop();
 					qq.stop();
 					telegram.stop();

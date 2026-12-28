@@ -15,6 +15,7 @@ import {
 	type AgentsGeneral,
 	openMemory,
 	BriefSettings,
+	TrialSettings,
 	ChatTidySettings,
 	CheapModelSettings,
 	ModelsSettings,
@@ -311,7 +312,7 @@ function GeneralPage({ plugins, onCheap, agents }: { plugins: PluginsHost | null
 
 /**
  * 自动帮你做: 便宜的模型 first (which it is, chosen there: what all the rest asks); 记忆's switches and 管理记忆…, 对话整理,
- * 每天简报, 论文推荐.
+ * 每天简报, 论文推荐, AI 每天试用.
  */
 function AutoPage({ onKey, onManageMemory }: { onKey(): void; onManageMemory(): void }) {
 	return (
@@ -327,6 +328,9 @@ function AutoPage({ onKey, onManageMemory }: { onKey(): void; onManageMemory(): 
 			</SettingsCard>
 			<SettingsCard id="ai-brief" icon={cardIcon('ai-brief')} title={t('简报和论文推荐')} about={t('离开电脑时，推送到已连接的手机。')}>
 				<BriefSettings />
+			</SettingsCard>
+			<SettingsCard id="ai-trial" icon={cardIcon('ai-trial')} title={t('AI 每天试用')} about={t('让 AI 在临时笔记本里做几件常见的事，把能重现的问题写成报告。不碰你的笔记，报告只存在本机。')}>
+				<TrialSettings />
 			</SettingsCard>
 		</div>
 	);

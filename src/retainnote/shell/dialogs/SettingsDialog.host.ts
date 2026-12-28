@@ -7,6 +7,7 @@ export { useStore } from '../../common/store';
 export { AiGeneralCard, GoOnCard, useAgentsGeneral, type AgentsGeneral } from './AiGeneralSettings';
 export { openMemory } from './ask';
 export { BriefSettings } from './BriefSettings';
+export { TrialSettings } from './TrialSettings';
 export { ChatTidySettings } from './ChatTidySettings';
 export { CheapModelSettings } from './CheapModelSettings';
 export { ModelsSettings, type ModelsHost } from './ModelsSettings';

@@ -12,10 +12,10 @@ import { errorText, Status } from './Frame';
 import { Hint, SettingRow, SettingsGroup, StateIcon, type Tone } from './settings-parts';
 
 /** While a run goes on, how often it is asked whether it is over. */
-const RUNNING_EVERY = 2000;
+export const RUNNING_EVERY = 2000;
 
 /** A time as the page says it: 今天 08:00, 昨天 08:00, 11-20 08:00. */
-function when(ms: number): string {
+export function when(ms: number): string {
 	const date = new Date(ms);
 	const pad = (value: number) => String(value).padStart(2, '0');
 	const time = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
@@ -273,7 +273,7 @@ function Chip({ kind, name, title, onRemove }: { kind: 'made' | 'own'; name: str
 }
 
 /** A time of day, saved once a whole one is typed. */
-function TimeInput({ id, label, value, onChange }: { id: string; label: string; value: string; onChange(value: string): void }) {
+export function TimeInput({ id, label, value, onChange }: { id: string; label: string; value: string; onChange(value: string): void }) {
 	const [typed, setTyped] = useState(value);
 	useEffect(() => setTyped(value), [value]);
 	return (
@@ -291,7 +291,7 @@ function TimeInput({ id, label, value, onChange }: { id: string; label: string; 
 }
 
 /** How the last run went (its state as an icon, red when it failed; what went partly wrong under it), the button to run it now, the latest kept (`children`). */
-function RunLine({ id, line, tone, more = '', action, disabled, onRun, children }: { id: string; line: string; tone: Tone; more?: string; action: string; disabled: boolean; onRun(): void; children?: ReactNode }) {
+export function RunLine({ id, line, tone, more = '', action, disabled, onRun, children }: { id: string; line: string; tone: Tone; more?: string; action: string; disabled: boolean; onRun(): void; children?: ReactNode }) {
 	return (
 		<div className="grid gap-1.5 px-3 py-2">
 			<div className="flex min-h-7 items-center gap-3">
@@ -317,7 +317,7 @@ function RunLine({ id, line, tone, more = '', action, disabled, onRun, children 
 }
 
 /** The latest kept (chats/briefs/, chats/found/), read here when asked. */
-function Latest({ id, kept, label }: { id: string; kept: Kept; label: string }) {
+export function Latest({ id, kept, label }: { id: string; kept: Kept; label: string }) {
 	const [open, setOpen] = useState(false);
 	if (!kept) return null;
 	return (
