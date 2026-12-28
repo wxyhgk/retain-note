@@ -122,20 +122,26 @@ function launchBrowser() {
  */
 const HOST_URL = 'http://widget-check.invalid/';
 
-/** The page around a widget in the browser: its frame, and the page's half of the bridge (its files, its height, its errors). */
-function hostPage(document) {
-	return `<!doctype html><html><head><meta charset="utf-8"><style>body { margin: 0; background: #fff; } iframe { display: block; width: ${WIDTH}px; height: 240px; border: 0; }</style></head><body>
+/**
+ * The page around a widget in the browser: its frame, and the page's half of the bridge (its files, its height, its
+ * errors). The frame as large as the fence says, as the article has it: `width=` of the column; `height=` till the
+ * widget says how tall it is; `fixed-height=` that tall whatever it says (so 100vh in it is what it is in the article).
+ */
+function hostPage(document, { height, fixedHeight, width }) {
+	return `<!doctype html><html><head><meta charset="utf-8"><style>body { margin: 0; background: #fff; } iframe { display: block; width: ${Math.round(WIDTH * (width || 100) / 100)}px; height: ${fixedHeight || height}px; border: 0; }</style></head><body>
 <iframe sandbox="${WIDGET_SANDBOX}" id="widget"></iframe>
 <script>
 const KIND = ${JSON.stringify(WIDGET_MESSAGE)};
 const frame = document.getElementById('widget');
 window.__errors = [];
 window.__widths = [];
+window.__tall = 0;
 addEventListener('message', async (event) => {
 	const data = event.data;
 	if (event.source !== frame.contentWindow || !data || data.kind !== KIND) return;
 	if (data.type === 'height' && Number.isFinite(data.height)) {
-		frame.style.height = Math.max(24, Math.min(4000, Math.ceil(data.height))) + 'px';
+		window.__tall = Math.ceil(data.height);
+		if (!${Boolean(fixedHeight)}) frame.style.height = Math.max(24, Math.min(4000, Math.ceil(data.height))) + 'px';
 		if (Number.isFinite(data.width)) window.__widths.push(data.width);
 	}
 	else if (data.type === 'error') window.__errors.push({ message: String(data.message ?? ''), line: data.line ?? null, missing: data.missing ?? null });
@@ -221,7 +227,7 @@ export async function checkWidgets(folder, source, { only = null, steps = null, 
 			});
 			await page.exposeFunction('__readFile', readPublished);
 			try {
-				const host = hostPage(widgetDocument(html, COLORS, { canAsk: false }));
+				const host = hostPage(widgetDocument(html, COLORS, { canAsk: false }), widget);
 				await page.route(HOST_URL, (route) => route.fulfill({ contentType: 'text/html; charset=utf-8', body: host }));
 				await page.goto(HOST_URL, { waitUntil: 'load', timeout: LOAD_WAIT });
 				const frame = page.frameLocator('#widget');
@@ -235,6 +241,12 @@ export async function checkWidgets(folder, source, { only = null, steps = null, 
 				// The page's own errors (a script not loaded) the bridge told already; the rest of the console's.
 				const more = logged.filter((text) => !errors.some((error) => text.includes(error.message)));
 				const result = { ...told, errors, ...(more.length ? { console: more.slice(0, 10) } : {}), height: Math.round(box?.height ?? 0), shows: shown, picture };
+				if (widget.fixedHeight) {
+					result.fixedHeight = widget.fixedHeight;
+					// Taller than its fixed height: the reader has to scroll in it, and the picture does not show the rest.
+					const tall = await page.evaluate(() => window.__tall);
+					if (tall > widget.fixedHeight) result.scrolls = tall - widget.fixedHeight;
+				}
 				if (toDo) result.steps = await runSteps(page, frame, toDo, { widget: widget.index, shots, stepSettle, seen: errors.length });
 				// At the narrowest it will actually be shown (the AI panel): how much wider than 320px it draws.
 				// Absent from the result when nothing overflows there.

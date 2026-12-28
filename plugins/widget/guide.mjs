@@ -9,7 +9,7 @@ export const guide = {
 	options: [
 		{ name: 'title', in: 'fence', values: '显示在下面的标题，带引号', ok: () => true }, // i18n-ignore: for the AI
 		{ name: 'height', in: 'fence', values: '40–2000，载入前先占的像素高，默认 240；之后跟着内容变高', ok: (value) => /^\d+$/u.test(value) && Number(value) >= 40 && Number(value) <= 2000 }, // i18n-ignore: for the AI
-		{ name: 'fixed-height', in: 'fence', values: '80–2000，固定的像素高，里面超出就滚动', ok: (value) => shownHeight(value) > 0 }, // i18n-ignore: for the AI
+		{ name: 'fixed-height', in: 'fence', values: '80–2000，固定的像素高，里面超出就滚动；要用 100vh 撑满就写它，不写时框跟着内容变高，100vh 没有意义', ok: (value) => shownHeight(value) > 0 }, // i18n-ignore: for the AI
 		{ name: 'width', in: 'fence', values: '20%–99%，要带 %', ok: (value) => shownWidth(value) > 0 }, // i18n-ignore: for the AI
 	],
 	inside: [
