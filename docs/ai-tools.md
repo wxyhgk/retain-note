@@ -123,6 +123,7 @@ MCP 工具名和命令一一对应（下划线换成连字符）。参数后面�
 | `edit_database` | `retainnote edit-database` | `database`、`ops` | 按顺序做几步：`add_column`、`rename_column`、`remove_column`、`set_type`、`add_options`、`rename`（数据库的名字）、`add_row`、`remove_row`（进回收站）；一步不行就全部不改。改列名时视图的设置和各行的值跟着改。命令行的 `--ops` 写 JSON。 |
 | `move_page` | `retainnote move-page` | `slug`、`parent`?、`before`?、`after`? | 把页面放到另一个页面下面（parent），或放到最上层（parent 为空）；给了 before 或 after（同一个上级下面的页面）就排在它前面或后面。不能放到它自己或它下面的页面下面。 |
 | `rename_page` | `retainnote rename-page` | `slug`、`to` | 改页面的文件夹名（也就是网址）；别的页面里指向它的链接跟着改。已经发布的页面改名后旧网址会失效。 |
+| `duplicate_page` | `retainnote duplicate-page` | `slug`、`title`?、`parent`? | 复制一页，和界面里的「复制一份」一样：正文、属性、图片和其他文件复制到新文件夹（原文件夹名加 `-copy`），原页不变。新页是草稿，日期是今天，标题默认是原标题加「（副本）」，和原页同一个上级；给了别的 `parent` 就像 `move_page` 那样放过去。不带下面的页面，所以复制数据库只有列和视图，没有各行。返回 `slug`、`address`、`title`、`parent`、`draft`、`from`（原页）、`revision`、`modified` 和 `problems`。 |
 | `split_page` | `retainnote split-page` | `slug`、`heading` | 转成子页面：把某个标题开始的一节（到下一个同级或更高级的标题为止）变成这一页下面的新页面，标题作新页面的标题，用到的图片数据一起复制，原处留一条指向它的链接。 |
 | `merge_page` | `retainnote merge-page` | `slug` | 并入上级页面：把这一页的正文作为一节放回上级页面（替换上级里指向它的那条链接，没有就接在末尾），它下面的页面挂到上级下面，指向它的链接改指向上级，它自己移到回收站。 |
 | `delete_page` | `retainnote delete-page` | `slug`、`children`? | 把页面移到回收站（30 天内能用 restore_page 恢复）。children 为 delete（默认）时连同它下面的页面一起；为 lift 时只删这一页，下面的页面挂到它的上级下面。 |
@@ -145,6 +146,7 @@ MCP 工具名和命令一一对应（下划线换成连字符）。参数后面�
 | `git_status` | `retainnote git-status` | — | git 里还没提交的页面：changed 是有改动的页面（new 为新页面），vanished 是已经删掉的页面。 |
 | `list_history` | `retainnote list-history` | `slug` | 一个页面存下的历史版本（写作时每 10 分钟自动存的，每次被外部改动前、恢复前存的），新的在前。 |
 | `read_history` | `retainnote read-history` | `slug`、`name` | 读一个历史版本的完整 Markdown。 |
+| `restore_history` | `retainnote restore-history` | `slug`、`name` | 把正文恢复成某个历史版本；标题、上级、顺序、草稿状态、数据库里的值保持现在的。恢复前的版本先存进历史，返回的 `kept` 是它的名字，用它再恢复一次就退回来。正文一样时不写入（`restored: false`）。页面正被别处改动时拒绝，正文不动。没有这个版本时 `code` 是 `VERSION_NOT_FOUND`。 |
 | `list_pending_review` | `retainnote list-pending-review` | `slug`? | 待看：AI 改过、作者还没看过的页面（改动的文件、是谁改的、时间）。给 `slug` 只看这一页还在不在待看（`pending`）。要 RetainNote 开着才准（关着时这份名单不更新）；编辑器内逐处接受/拒绝报不出来。 |
 | `search_drive` | `retainnote search-drive` | `query`、`limit`? | 在资料库（作者选的本地文件夹，放论文、数据等）里按文件名和文字找文件；给出资料库的路径和每个文件在里面的路径。 |
 | `clip_url` | `retainnote clip-url` | `url`、`parent`?、`link`?、`link_after`? | 剪藏网页：把网址上的文章（正文转成 Markdown，图片保留为链接，公式保留）存成一个新的草稿页面，属性里记下 `source`（来源网址）和 `site`（网站）。正文太短（要运行 JavaScript 的网页）先用后台浏览器打开再读，还读不到就说明原因。约 2.4 万字以上截断。 |

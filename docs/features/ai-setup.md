@@ -339,6 +339,11 @@ ACP 进程启动阶段计时默认关闭。临时诊断时以 `RETAINNOTE_ACP_ST
 - **代码**：`packages/document/block-edits.ts`、`block-ids.ts`、`block-tree.ts`；`src/retainnote/ops/retainnote-ops.mjs`（`editBlocks`、`setCell`、`readBlocks`）；写法见 `docs/ai-tools.md`
 - **测试**：`packages/document/test/block-edits.test.ts`、`tests/block-operations.test.ts`
 
+### AI 恢复历史版本、复制页面
+- **怎么用**：让 AI「把这页恢复成昨天的样子」或「照这页再做一份」。恢复只换正文，标题、位置、草稿状态和数据库里的值不变；恢复前的版本先存进历史，随时能退回来。复制和菜单里的「复制一份」一样：文件一起复制，新页是草稿，不带子页面；可以指定标题和放在哪页下面。
+- **代码**：`src/retainnote/ops/retainnote-ops.mjs`（`restoreHistory`、`duplicatePage`）；`src/retainnote/server/articles/article-repository.mjs`（`duplicate`）；`src/retainnote/server/articles/article-history.mjs`
+- **测试**：`tests/restore-duplicate.test.ts`
+
 ### Windows 命令输出、搜索和控制树
 
 - Windows 启动器使用 UTF-8，中文和表情在 JSON 中直接显示。只能读 ASCII 的旧管道可设 `RETAINNOTE_CLI_ASCII=1`。PowerShell 默认简短报错，脚本用 `retainnote --json-errors <命令>` 读取结构化错误。直接调用 Node 并重定向时仍默认返回 JSON，`--text-errors` 可以改用文字。

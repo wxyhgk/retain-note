@@ -315,6 +315,7 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 			throw error;
 		}
 	};
+	const noPage = (slug) => refusedAs('PAGE_NOT_FOUND', t('没有文件夹名为 {slug} 的页面', { slug }), t('用 search_pages 或 list_pages 找到它的 slug'));
 	/** The page `made` just now put in its parent's text (`change`, as `write` takes it); that refused, `made` goes to the trash. */
 	const writeParentOf = async (made, parent, change) => {
 		try {
@@ -853,6 +854,32 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 		},
 
 		/**
+		 * 复制一份, as the RetainNote's menu does (ArticleRepository.duplicate): the page alone, not those under it, where
+		 * it is in the tree. `title`: the copy's; `parent`: put under that page ('' the top), as movePage puts one there.
+		 * @param {{ slug: string, title?: string, parent?: string }} args
+		 */
+		async duplicatePage({ slug, title, parent }) {
+			if (title !== undefined && (typeof title !== 'string' || !title.trim())) throw refusedAs('INVALID_ARGUMENTS', t('标题不能为空'), t('不给 title 就用原标题加「（副本）」'));
+			const all = await pages();
+			const page = all.find((entry) => entry.slug === slug);
+			if (!page) throw noPage(slug);
+			if (parent && !all.some((entry) => entry.slug === parent)) throw noPage(parent);
+			const { slug: made } = await articles.duplicate(slug, freeSlug(`${slug}-copy`, all.map((entry) => entry.slug)), { title: title?.trim() });
+			if (parent !== undefined && parent !== (page.parent ?? '')) {
+				try {
+					await articles.setParent(made, parent);
+				} catch (error) {
+					await articles.exclusive(made, () => manager.trashArticle(made)).catch((failed) => {
+						console.warn(`[retainnote] 没能收走刚建的 ${made}：${failed instanceof Error ? failed.message : failed}`); // i18n-ignore: developer log
+					});
+					throw error;
+				}
+			}
+			const copy = await articles.read(made);
+			return { slug: made, address: address({ slug: made, kind: copy.properties.kind }), title: copy.properties.title, parent: copy.properties.parent, draft: copy.properties.draft, from: slug, revision: copy.revision, modified: copy.modified, problems: copy.problems };
+		},
+
+		/**
 		 * 转成子页面: the section a heading begins (its text `heading`, the first
 		 * so if several; to the next heading as high or higher) made a page under
 		 * this one, the heading its title, the files it names copied; in its
@@ -987,6 +1014,34 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 		/** One kept version of a page: its whole Markdown. */
 		async readHistory({ slug, name }) {
 			return { slug, name, source: await history.read(slug, name) };
+		},
+
+		/**
+		 * An earlier version's text brought back, as the RetainNote's 历史版本 does (ArticleSession.restoreVersion): the
+		 * text only, so the page stays where it is in the tree, a draft or not, with its title and values. What is there
+		 * now is kept in the history first; that failing, or the page changed meanwhile, nothing is written.
+		 * @param {{ slug: string, name: string }} args
+		 */
+		async restoreHistory({ slug, name }) {
+			let version;
+			let page;
+			try {
+				// Read before anything is kept: keeping one more may drop the oldest, which may be this one.
+				version = await history.read(slug, name);
+				page = await articles.read(slug);
+			} catch (error) {
+				if (error?.name === 'ArticleNotFoundError') throw noPage(slug);
+				if (error?.statusCode === 404) throw refusedAs('VERSION_NOT_FOUND', error.message, t('用 list_history 看这一页有哪些版本'));
+				if (error?.statusCode === 400) throw refusedAs('INVALID_ARGUMENTS', error.message, t('slug 是页面的文件夹名，name 照 list_history 给出的写'));
+				throw error;
+			}
+			const now = parseRetainNoteDocument(page.source);
+			const { raw } = parseRetainNoteDocument(version).body;
+			if (raw === now.body.raw) return { slug, name, restored: false, note: '正文和这个版本一样，没有改动', revision: page.revision, problems: page.problems }; // i18n-ignore: for the AI
+			// Not by the save's `before`, which lets a version that cannot be kept go: here it is the way back.
+			const kept = (await history.keep(slug, page.source, 'before-restore')).name ?? (await history.list(slug))[0].name;
+			const { revision, problems } = await articles.save(slug, { source: replaceRetainNoteDocumentBody(now, raw), expectedRevision: page.revision });
+			return { slug, name, restored: true, kept, revision, problems };
 		},
 
 		/**

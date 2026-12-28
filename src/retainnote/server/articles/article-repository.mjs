@@ -1,5 +1,6 @@
 import { ArticleConflictError } from './article-conflict.mjs';
 export { ArticleConflictError };
+import { randomUUID } from 'node:crypto';
 import { cp, lstat, mkdir, readdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join, resolve, sep } from 'node:path';
 import { setFrontmatterField, updateRetainNoteFrontmatter } from '@blog/document/frontmatter.ts';
@@ -17,7 +18,7 @@ import { replaceRetainNoteDocumentBody } from '@blog/document/serialize.ts';
 import { articlePath } from '@blog/markdown/articles/article-references.mjs';
 import { relinkDatabases } from '@blog/database/blocks.mjs';
 import { parseBibtex } from '@blog/markdown/references/bibtex.mjs';
-import { ArticleValidationError, articleListSummary, articleMacros, articleProblems, articleProperties, articleSummary, createArticleSource, localDay } from '../../../articles/schemas.mjs';
+import { ArticleValidationError, articleListSummary, articleMacros, articleProblems, articleProperties, articleSummary, createArticleSource, localDay, parseArticleSource } from '../../../articles/schemas.mjs';
 import { t } from '@blog/i18n/index.mjs';
 import { ArticleTextIndex } from './text-index.mjs';
 
@@ -712,9 +713,14 @@ export class ArticleRepository {
 
 	/**
 	 * Copies the article, its files and saved views, into a new folder: a
-	 * draft dated today, its title marked 副本, the rest of its text as it is.
+	 * draft dated today, its title marked 副本 (or `title`), the rest of its text
+	 * as it is. An id of the notes API (`retainnoteId`) names one page only: the
+	 * copy gets its own, and is not what the first one's creation asked for.
+	 * @param {string} slug
+	 * @param {string} to
+	 * @param {{ now?: Date, title?: string }} [options]
 	 */
-	async duplicate(slug, to, { now = new Date() } = {}) {
+	async duplicate(slug, to, { now = new Date(), title } = {}) {
 		return this.exclusiveAll([slug, assertArticleSlug(to)], async () => {
 			const from = articleBundlePaths(this.blogRoot, slug);
 			await assertReadableBundle(from);
@@ -730,12 +736,15 @@ export class ArticleRepository {
 			const source = await readFile(target.markdown, 'utf8');
 			const properties = articleProperties(source, slug);
 			try {
-				const copy = updateRetainNoteFrontmatter(source, {
+				let copy = updateRetainNoteFrontmatter(source, {
 					...properties,
-					title: `${properties.title || '无标题'}（副本）`, // i18n-ignore: written into the article
+					title: title ?? `${properties.title || '无标题'}（副本）`, // i18n-ignore: written into the article
 					pubDate: localDay(now),
 					draft: true,
 				});
+				if (parseArticleSource(source).frontmatter?.retainnoteId !== undefined) {
+					copy = setFrontmatterField(setFrontmatterField(copy, 'retainnoteId', randomUUID()), 'retainnoteCreateDigest', null);
+				}
 				await this.#replace(target.markdown, source, copy);
 			} catch {
 				// Properties it cannot change (broken YAML): the copy keeps them as they are.
