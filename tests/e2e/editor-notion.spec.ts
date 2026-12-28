@@ -36,7 +36,7 @@ test('the space between blocks is even, and the text of lists and toggles starts
 			[...root.querySelectorAll<HTMLElement>('p, h2, h5, hr, .toggle-summary')].map((element) => {
 				const box = element.getBoundingClientRect();
 				const style = getComputedStyle(element);
-				const name = element instanceof HTMLInputElement ? element.value : element.textContent || element.tagName;
+				const name = element.textContent || element.tagName;
 				return [name, { top: box.top + parseFloat(style.paddingTop), bottom: box.bottom - parseFloat(style.paddingBottom), left: box.left + parseFloat(style.paddingLeft), size: parseFloat(style.fontSize) }];
 			}),
 		),

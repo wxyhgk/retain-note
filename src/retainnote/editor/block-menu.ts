@@ -29,6 +29,8 @@ import { canColor, colorInSelection, colorLabel, rememberColor, setColor, type C
 import { COLOR_NAMES } from '@blog/markdown/plugins/note-colors.mjs';
 import { INLINE_MARK_NAMES } from '@blog/editor-kit/inline-marks.ts';
 import { focusSection, toggleFold } from '@blog/editor-kit/blocks/heading-fold.ts';
+import { columnBlocks, COLUMNS_TYPE } from '@blog/editor-kit/blocks/columns-block.ts';
+import { fitColumns } from '@blog/editor-kit/blocks/table-widths.ts';
 import { evenWidths, hasWidths, transposeTable } from '@blog/editor-kit/blocks/table-actions.ts';
 
 let focusTitle: (() => void) | null = null;
@@ -63,9 +65,10 @@ export function dispatchBlockAction(view: EditorView, action: BlockAction): void
 	}
 	const target = blockAt(view.state.doc, view.state.selection.from);
 	if (!target) return;
-	// Several blocks selected: all of them are deleted or copied, not the first.
+	// Several blocks selected: all of them are deleted or copied, not the first. One deleted as ⌫ deletes it (the last of a
+	// column goes with the column).
 	const { selection } = view.state;
-	if (selection instanceof BlockRangeSelection && coveredRange(view.state.doc, selection.from, selection.to).to > target.pos + target.node.nodeSize) {
+	if (selection instanceof BlockRangeSelection && (action.type === 'delete' || coveredRange(view.state.doc, selection.from, selection.to).to > target.pos + target.node.nodeSize)) {
 		const dispatch = (tr: EditorView['state']['tr']) => view.dispatch(tr);
 		if (action.type === 'delete') blockRangeKey(view.state, { key: 'Backspace' }, dispatch);
 		else duplicateBlocks(view.state, dispatch);
@@ -97,6 +100,7 @@ const ENTRY_ICONS: Record<string, Drawing> = {
 	'focus-section': icons.focusOn,
 	split: objects.filePlus,
 	transpose: icons.transpose,
+	'fit-widths': icons.fitWidths,
 	'even-widths': icons.evenWidths,
 	recognize: objects.scanText,
 	ocr: objects.scanText,
@@ -116,6 +120,8 @@ const ENTRY_ICONS: Record<string, Drawing> = {
 	'turn-code': icons.codeBlock,
 	'turn-callout': icons.callout,
 	'turn-toggle': actions.listCollapse,
+	'turn-columns': actions.columns2,
+	'free-columns': actions.alignLeft,
 };
 
 /** Crepe's block menu builder (the Milkdown fork), as much of it as is used here. */
@@ -203,7 +209,7 @@ function nameOf(view: EditorView, node: ProseNode, pos: number): string {
 	const kind = kindOf(node);
 	const turn = blockActionItems(node).find((item) => item.id === `turn-${kind}`);
 	if (turn) return turn.label;
-	const names: Record<string, string> = { table: t('表格'), [FIGURE_TYPE]: t('图片'), 'image-block': t('图片'), hr: t('分割线'), database: t('数据库') };
+	const names: Record<string, string> = { table: t('表格'), [FIGURE_TYPE]: t('图片'), 'image-block': t('图片'), hr: t('分割线'), database: t('数据库'), [COLUMNS_TYPE]: t('分栏') };
 	return names[node.type.name] ?? '';
 }
 
@@ -233,7 +239,11 @@ function entriesFor(view: EditorView, node: ProseNode, pos: number, host: BlockM
 	}
 	if (node.type.name === 'table') {
 		entries.push({ key: 'transpose', label: t('行列互换'), current: false, danger: false, turn: false, run: (view) => transposeTable(view, pos) });
+		entries.push({ key: 'fit-widths', label: t('按内容定宽'), current: false, danger: false, turn: false, run: (view) => { fitColumns(view, pos); view.focus(); } });
 		if (hasWidths(node)) entries.push({ key: 'even-widths', label: t('列宽平均分'), current: false, danger: false, turn: false, run: (view) => evenWidths(view, pos) });
+	}
+	if (node.type.name === COLUMNS_TYPE) {
+		entries.push({ key: 'free-columns', label: t('取消分栏'), current: false, danger: false, turn: false, run: (view) => dispatchBlockEdit(view, { from: pos, to: pos + node.nodeSize, nodes: columnBlocks(node), cursor: pos + 1 }) });
 	}
 	const split = host.split;
 	if (split && node.type.name === 'heading') {

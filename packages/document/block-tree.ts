@@ -45,8 +45,8 @@ const HOLDS: Record<string, BlockType> = {
 const PLAIN: Record<string, BlockType> = {
 	paragraph: 'paragraph', heading: 'heading', table: 'table', code: 'code', math: 'math', thematicBreak: 'divider', definition: 'link_def',
 };
-/** Where it is, how it is drawn, and whether blank lines part it: none of them what a block says. */
-const NOT_MEANING = new Set(['position', 'data', 'spread', 'gap', 'titleNodes']);
+/** Where it is, how it is drawn, whether blank lines part it, a toggle's first lines letter for letter: none of them what a block says. */
+const NOT_MEANING = new Set(['position', 'data', 'spread', 'gap', 'titleNodes', 'head']);
 
 function meaning(node: MdNode, without?: 'children'): string {
 	return JSON.stringify(node, function (key, value) {

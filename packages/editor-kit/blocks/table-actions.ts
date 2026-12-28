@@ -3,7 +3,7 @@ import type { EditorView } from '@milkdown/prose/view';
 
 /**
  * What the table's own block menu does to the whole of it (SiYuan's 表格菜单): 行列互换, the first column then the
- * header; 列宽平均分, the widths dragged at its edges let go (`<!-- colwidths -->` no longer written), the columns
+ * header, its shades with it; 列宽平均分, the widths dragged at its edges let go (`<!-- colwidths -->` no longer written), the columns
  * sharing the width.
  */
 
@@ -18,6 +18,11 @@ function cells(table: ProseNode): ProseNode[][] {
 	return rows;
 }
 
+/** A cell's attrs once its row is a column: aligned as the table, what shaded its row its column's (table-shades.ts). */
+function turnedAttrs({ rowShade, colShade, ...attrs }: ProseNode['attrs'], alignment: unknown): ProseNode['attrs'] {
+	return { ...attrs, alignment, ...(rowShade !== undefined ? { rowShade: colShade, colShade: rowShade } : {}) };
+}
+
 /** The table turned over its diagonal: row i column j now row j column i; the first column its header. Null when it cannot be (cells merged). */
 export function transposed(table: ProseNode): ProseNode | null {
 	const schema = table.type.schema;
@@ -30,7 +35,7 @@ export function transposed(table: ProseNode): ProseNode | null {
 	const alignment = rows[0]![0]!.attrs.alignment;
 	const turned = Array.from({ length: width }, (_, column) => {
 		const type = column === 0 ? header : cell;
-		const made = rows.map((each) => type.create({ ...each[column]!.attrs, alignment }, each[column]!.content));
+		const made = rows.map((each) => type.create(turnedAttrs(each[column]!.attrs, alignment), each[column]!.content));
 		return (column === 0 ? headerRow : row).create(null, made);
 	});
 	return table.type.create({ ...table.attrs, widths: null }, turned);

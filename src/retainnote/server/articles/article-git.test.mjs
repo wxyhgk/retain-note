@@ -110,3 +110,14 @@ test('an article gone whose removal was staged already is committed with the nex
 	assert.deepEqual((await articles.commit('first', 'content: first')).vanished, ['second']);
 	assert.deepEqual(git('show', '--name-only', '--format=', 'HEAD').trim().split('\n'), ['blog/first/index.md', 'blog/second/index.md']);
 });
+
+test('what a cropped picture was cut from, and its earlier crops, are never committed; one the page shows is', async (t) => {
+	const { blog, git, articles } = await repository(t);
+	const folder = join(blog, 'first');
+	for (const name of ['a.png', 'a-crop.png', 'a-crop-2.png', 'b.png', 'b-crop.png']) await writeFile(join(folder, 'img', name), name);
+	await writeFile(join(folder, 'index.md'), '![](./img/a-crop-2.png){original="./img/a.png" crop=0,0,2,2}\n\n![](./img/b-crop.png){original="./img/b.png" crop=0,0,2,2}\n\n![](./img/b.png)\n');
+	await articles.commit('first', 'content: first');
+	assert.deepEqual(git('ls-files', 'blog/first').trim().split('\n'), ['blog/first/img/a-crop-2.png', 'blog/first/img/b-crop.png', 'blog/first/img/b.png', 'blog/first/index.md']);
+	// Nothing left to commit: the files kept back do not count as changes.
+	assert.deepEqual(await articles.status(), { available: true, changed: {}, vanished: [] });
+});

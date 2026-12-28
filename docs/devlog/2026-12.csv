@@ -197,3 +197,9 @@ date,area,summary,why,change,commits,verify,status,next
 2026-12-27,desktop/托盘,桌面版加系统托盘：Windows 通知区、macOS 菜单栏,关窗只是藏起来，Windows 又没有显示菜单栏，藏起来后不好叫回，也不好退出,tools/retainnote-electron/src/tray.ts、main.ts、preload-app.cts；src/retainnote/main.ts；scripts/generate-icons.mjs,9d45e97,typecheck、壳 tsc、lint:ui 过；desktop-tray 7/7；Linux 虚拟屏幕里跑真的 Electron（只让托盘模块按 win32 走，图标换成 png，点击由脚本触发）：关窗后唤回、重复启动、新建页面、刷新、退出和服务随之停都对；asar 里有三个图标,done,Windows 和 macOS 上未实测；最小化后唤回只有单元测试；退出前一秒内打的字会丢，直接 app.quit() 也一样，未改
 2026-12-27,desktop/electron,桌面版打完字马上退出不再丢字：先保存再退，存不了就提示,做托盘时发现；自动保存要等停手 800 毫秒，退出时直接停了服务器,quit-save、desktop-saving；数据库侧边里正在写的行也存；docs/dev/2026-12-27-打完字马上退出桌面版丢字.md,,真 Electron 加虚拟屏幕：修复前 2 次都丢，修复后 2 次都存上；没改动立刻退出；保存失败时留下并提示；单元测试 6 条,done,要打整包；Windows、macOS 上手动核对
 2026-12-27,repo,PR 的整套测试没有新增失败，就自动合入 GitHub 的 main,作者定的：以后自动合并，不用每次再问；原来的规则写着推送 main 要作者明确要求,AGENTS.md,,只改文档；本机未跑测试,done,
+2026-12-28,编辑器/折叠块,折叠块标题能有格式，记住展开还是收起,标题只能是纯文字；开合重开就丢,toggle-title.ts、toggle-block.ts、heading-folds.ts；共享编辑的格式版本,,toggles 七条、双窗口协同一条、文档往返单测；整套在 GitHub,done,中文输入法和真实 Notion 同步没试
+2026-12-28,编辑器/Mermaid,正文里的 Mermaid 代码块画成图，博客和共享页也是,AI 回答里能画，正文里只是代码,plugins/mermaid、packages/ui/mermaid-render.ts,,mermaid.spec、page-sharing、ai-drawings；整套在 GitHub,done,真的博客站上看一遍
+2026-12-28,编辑器/分栏,选几块转成分栏，2 到 5 栏，整个分栏能选中移动复制删除,分栏没有自己的手柄，只能一栏一栏拖出来,columns-block.ts、block-range.ts、block-menu.ts,,columns.spec、writing-blocks 的分栏行；整套在 GitHub,done,触屏长按拖动整个分栏
+2026-12-28,编辑器/表格,按内容定宽、右下角加减多行多列、行列底色,对照 Notion 差的几处；挪列时列宽没跟着走,table-shades.ts、table-widths.ts、table-grow.ts,,table-shape.spec、links-tables、tables-code；整套在 GitHub,done,↑↓ 不保持横向位置
+2026-12-28,编辑器/图片,裁剪并能恢复原图，替代文字；裁掉的部分不随文章提交,对照 Notion；提交会带上整个 img 文件夹，仓库是公开的,figure-crop.ts、figures.mjs、article-git.mjs,,figure-crop.spec、figures、article-git 单测；整套在 GitHub,done,固定比例裁剪
+2026-12-28,ai-panel/查找,AI 还在回答时按 ⌘F，停在找到的那一处,跟随末尾的最后一次滚动通知晚到，又把跟随打开,stick-to-end.ts 的 away；docs/dev/2026-12-28-边回答边查找时被拉回末尾.md,,单测先在旧代码上失败；ai-panel-find 连跑 24 次；整套在 GitHub,done,

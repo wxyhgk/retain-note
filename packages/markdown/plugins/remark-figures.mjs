@@ -1,12 +1,14 @@
-import { figureCaption, figureLabel, figureWidth, leadingAttributes, standaloneImage } from '../figures/figures.mjs';
+import { figureAlign, figureAlt, figureCaption, figureLabel, figureWidth, leadingAttributes, standaloneImage } from '../figures/figures.mjs';
 
 function makeFigure(paragraph, { image, attributes }, number) {
 	const width = figureWidth(attributes);
+	const side = figureAlign(attributes);
 	const caption = figureCaption(image.alt, image.url);
 	paragraph.data = {
 		hName: 'figure',
-		hProperties: { className: ['article-figure'], ...(width ? { style: `--figure-width: ${width}` } : {}) },
+		hProperties: { className: ['article-figure'], ...(width ? { style: `--figure-width: ${width}` } : {}), ...(side ? { dataAlign: side } : {}) },
 	};
+	image.alt = figureAlt(attributes) ?? image.alt;
 	paragraph.children = [image];
 	if (!caption) return false;
 	paragraph.children.push({
@@ -29,6 +31,7 @@ function sizeInlineImages(paragraph) {
 		if (!found) return;
 		const width = figureWidth(found.attributes);
 		if (width) child.data = { ...child.data, hProperties: { ...child.data?.hProperties, style: `width: ${width}` } };
+		child.alt = figureAlt(found.attributes) ?? child.alt;
 		next.value = next.value.slice(found.length);
 	});
 }
@@ -36,7 +39,8 @@ function sizeInlineImages(paragraph) {
 /**
  * Pictures as figures (`src/figures/figures.mjs`): an image alone in its
  * paragraph becomes a figure, its alt text the caption numbered 图 1, 图 2…,
- * and `{width=60%}` after an image sets its width.
+ * and `{width=60%}` after an image sets its width, `{align=left}` its place,
+ * `{alt="…"}` its alt text when that is not the caption.
  */
 export default function remarkFigures() {
 	return (tree) => {

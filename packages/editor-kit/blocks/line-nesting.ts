@@ -1,10 +1,10 @@
-import type { Node as ProseNode, ResolvedPos } from '@milkdown/prose/model';
+import { NodeRange, type Node as ProseNode, type ResolvedPos } from '@milkdown/prose/model';
 import { liftListItem, sinkListItem, splitListItem } from '@milkdown/prose/schema-list';
 import { TextSelection, type EditorState, type Transaction } from '@milkdown/prose/state';
 import { liftTarget } from '@milkdown/prose/transform';
 
 import { BlockRangeSelection, selectableBlock } from './block-range.ts';
-import { containerBlock } from './containers.ts';
+import { containerBlock, isContainerTitle } from './containers.ts';
 
 // Lines under lines, as Notion nests blocks, as far as Markdown can write it: Tab puts a line under the item, the quote,
 // the callout or the toggle over it; ⇧Tab takes it out. Nowhere to go, the key does nothing: it wrote spaces, which the
@@ -23,6 +23,9 @@ function lineAt(state: EditorState): ResolvedPos | null {
 	for (let depth = $from.depth; depth > 0; depth -= 1) if ($from.node(depth).type.name.startsWith('table')) return null;
 	return $from;
 }
+
+/** How deep the line at `$at` is as a block: a toggle's title is its toggle, which goes in and out whole. */
+const depthOf = ($at: ResolvedPos): number => (isContainerTitle($at.parent) ? $at.depth - 1 : $at.depth);
 
 /** Whether a line can be put in this block, or taken out of it: a quote, a callout, a toggle (not a column). */
 const holdsLines = (node: ProseNode): boolean => node.type.name === 'blockquote' || (containerBlock(node.type.name)?.holds === 'stack' && node.type.name !== 'column');
@@ -51,22 +54,24 @@ export function indentLine(state: EditorState, dispatch?: Dispatch): boolean {
 	if (type && state.selection instanceof TextSelection && !state.selection.$from.sameParent(state.selection.$to)) return sinkListItem(type)(state, dispatch) || true;
 	const $at = lineAt(state);
 	if (!$at) return false;
-	if (type && $at.depth > 2 && $at.node(-1).type === type && $at.index(-1) === 0) {
+	const depth = depthOf($at);
+	const line = $at.node(depth);
+	if (type && depth > 2 && $at.node(depth - 1).type === type && $at.index(depth - 1) === 0) {
 		sinkListItem(type)(state, dispatch);
 		return true;
 	}
-	const index = $at.index(-1);
-	const over = index > 0 ? $at.node(-1).child(index - 1) : null;
+	const index = $at.index(depth - 1);
+	const over = index > 0 ? $at.node(depth - 1).child(index - 1) : null;
 	if (!over) return true;
 	const item = LISTS.has(over.type.name) ? over.lastChild : null;
 	const into = item ?? (holdsLines(over) ? over : null);
-	if (!into || !into.type.contentMatch.matchFragment(into.content)?.matchType($at.parent.type)) return true;
+	if (!into || !into.type.contentMatch.matchFragment(into.content)?.matchType(line.type)) return true;
 	if (!dispatch) return true;
-	const from = $at.before();
+	const from = $at.before(depth);
 	// The end of what the last item, or the holder, has in it.
 	const end = from - (item ? 2 : 1);
 	const { tr } = state;
-	tr.delete(from, $at.after()).insert(end, $at.parent);
+	tr.delete(from, $at.after(depth)).insert(end, line);
 	const { selection } = state;
 	const shift = end - from;
 	dispatch(tr.setSelection(TextSelection.create(tr.doc, selection.anchor + shift, selection.head + shift)).scrollIntoView());
@@ -83,27 +88,29 @@ export function outdentLine(state: EditorState, dispatch?: Dispatch): boolean {
 		return true;
 	}
 	const $at = lineAt(state);
-	if (!$at || $at.depth < 2) return false;
-	const holder = $at.node(-1);
-	const index = $at.index(-1);
+	if (!$at || depthOf($at) < 2) return false;
+	const depth = depthOf($at);
+	const line = $at.node(depth);
+	const holder = $at.node(depth - 1);
+	const index = $at.index(depth - 1);
 	if (type && holder.type === type) {
 		if (index === 0) return false;
 		// Lines after it are under the item still: only the last goes out.
 		if (index < holder.childCount - 1) return true;
-		const range = $at.blockRange();
-		const target = range && liftTarget(range);
-		if (range && target != null) dispatch?.(state.tr.lift(range, target).scrollIntoView());
+		const range = new NodeRange($at, $at, depth - 1);
+		const target = liftTarget(range);
+		if (target != null) dispatch?.(state.tr.lift(range, target).scrollIntoView());
 		return true;
 	}
 	// A quote's first line is the quote.
 	if (!holdsLines(holder) || (index === 0 && holder.type.name === 'blockquote')) return true;
 	if (!dispatch) return true;
 	const { tr, selection } = state;
-	const from = $at.before();
-	const out = $at.after(-1);
-	tr.insert(out, $at.parent);
-	if (holder.childCount === 1) tr.replaceWith(from, $at.after(), state.schema.nodes.paragraph!.create());
-	else tr.delete(from, $at.after());
+	const from = $at.before(depth);
+	const out = $at.after(depth - 1);
+	tr.insert(out, line);
+	if (holder.childCount === 1) tr.replaceWith(from, $at.after(depth), state.schema.nodes.paragraph!.create());
+	else tr.delete(from, $at.after(depth));
 	const shift = tr.mapping.map(out, -1) - from;
 	dispatch(tr.setSelection(TextSelection.create(tr.doc, selection.anchor + shift, selection.head + shift)).scrollIntoView());
 	return true;

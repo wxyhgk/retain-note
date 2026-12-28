@@ -96,7 +96,7 @@
 - **测试**：`tests/e2e/slash-menu.spec.ts`、`tests/e2e/slash-menu-empty.spec.ts`、`tests/e2e/editor-notion.spec.ts`、`tests/slash-search.test.ts`、`tests/e2e/block-later.spec.ts`
 
 ### 斜杠菜单里能插的块
-- **怎么用**：按 Notion 的顺序分组。基本：正文、标题 1–4、无序 / 有序列表、待办、折叠块、页面（新建子页面）、提示块、引用、表格、分割线、链接到页面；AI 写作；媒体：图片、文件（从电脑选任何文件，放进这篇的文件夹）、视频、网页书签、代码、嵌入；数据库；高级：目录、公式、两栏、三栏、模板，以及没有自己分组的插件块；行内公式。后面是插件自己的分组（化学……见 [plugins.md](plugins.md)）和插件命令，最后是对这一行做的：「创建副本」和各种颜色。
+- **怎么用**：按 Notion 的顺序分组。基本：正文、标题 1–4、无序 / 有序列表、待办、折叠块、页面（新建子页面）、提示块、引用、表格、分割线、链接到页面；AI 写作；媒体：图片、文件（从电脑选任何文件，放进这篇的文件夹）、视频、网页书签、代码、嵌入；数据库；高级：目录、公式、两栏到五栏、模板，以及没有自己分组的插件块；行内公式。后面是插件自己的分组（化学……见 [plugins.md](plugins.md)）和插件命令，最后是对这一行做的：「创建副本」和各种颜色。
 - **代码**：`src/retainnote/editor/block-slash-menu.ts`（`buildBlockSlashMenu`、`buildLineSlashMenu`、`addInlineFormulaItem`、`buildCommandSlashMenu`、`arrangeSlashMenu`）
 - **测试**：`tests/e2e/slash-menu.spec.ts`、`tests/e2e/blocks.spec.ts`、`tests/e2e/page-block.spec.ts`、`tests/e2e/templates.spec.ts`
 
@@ -108,7 +108,7 @@
 - **测试**：`tests/e2e/block-handle.spec.ts`、`tests/e2e/editor-notion.spec.ts`、`tests/e2e/block-drop-more.spec.ts`、`tests/e2e/block-click.spec.ts`
 
 ### 块菜单
-- **怎么用**　点手柄，或在块上点右键（见「在块上点右键」）。最上面写着这一块是什么（选了几块就写几个块），然后是「转换成 ›」「颜色 ›」：鼠标移上去、点一下，或按 → / ↩，在旁边展开，← 或 Esc 收起来。再往下是这种块自己的：标题有「折叠这一节」「只看这一节」「转成子页面」，表格有「行列互换」「列宽平均分」，图片有「换一张图」「写图注」「看大图」「下载图片」「恢复原来的宽度」「识别…」，代码块有「运行」「另存为文件」；都有的：复制块（⌘C）、创建副本（⌘D）、移到…（另一页，见「把块移到另一页」）、上移、下移、删除；最后是「AI 改写…」。「转换成」只列这一块真的能变成的，单独一行的链接能转成视频或书签。每项有图标，写着快捷键，键盘也能操作。打开时整块选中，光标本来就在这一块里也一样。
+- **怎么用**　点手柄，或在块上点右键（见「在块上点右键」）。最上面写着这一块是什么（选了几块就写几个块），然后是「转换成 ›」「颜色 ›」：鼠标移上去、点一下，或按 → / ↩，在旁边展开，← 或 Esc 收起来。再往下是这种块自己的：标题有「折叠这一节」「只看这一节」「转成子页面」，表格有「行列互换」「按内容定宽」「列宽平均分」，图片有「换一张图」「写图注」「看大图」「下载图片」「恢复原来的宽度」「识别…」，代码块有「运行」「另存为文件」；都有的：复制块（⌘C）、创建副本（⌘D）、移到…（另一页，见「把块移到另一页」）、上移、下移、删除；最后是「AI 改写…」。「转换成」只列这一块真的能变成的，单独一行的链接能转成视频或书签。每项有图标，写着快捷键，键盘也能操作。打开时整块选中，光标本来就在这一块里也一样。
 - **代码**：`src/retainnote/editor/block-menu.ts`（`buildBlockMenu`、`selectMenuBlock`）、`src/retainnote/editor/block-submenus.ts`（旁边展开的两张单子）、`packages/editor-kit/blocks/block-actions.ts`（`blockActionItems`）
 - **测试**：`tests/e2e/block-menu.spec.ts`、`tests/e2e/editor-notion.spec.ts`
 
@@ -123,7 +123,7 @@
 - **测试**　`tests/e2e/block-copy-menu.spec.ts`、`tests/e2e/block-clipboard.spec.ts`
 
 ### 转换成别的块
-- **怎么用**：直接按 ⌥⌘0 到 ⌥⌘8（Windows 是 Ctrl+Shift+0 到 8，和 Notion 一样）：正文、标题 1–3、待办、无序列表、有序列表、折叠块、代码，光标留在原来的字上，提示块、折叠块、分栏里只转光标所在的那一行；块菜单或工具条的「转换成」：正文、标题 1–4、无序 / 有序列表、待办、引用、代码、提示块、折叠块；选中几块一起转（比如变成一个列表），列表里只转那一项。
+- **怎么用**：直接按 ⌥⌘0 到 ⌥⌘8（Windows 是 Ctrl+Shift+0 到 8，和 Notion 一样）：正文、标题 1–3、待办、无序列表、有序列表、折叠块、代码，光标留在原来的字上，提示块、折叠块、分栏里只转光标所在的那一行；块菜单或工具条的「转换成」：正文、标题 1–4、无序 / 有序列表、待办、引用、代码、提示块、折叠块、分栏；选中几块一起转（比如变成一个列表，或每块一栏），列表里只转那一项。
 - **代码**：`packages/editor-kit/blocks/block-actions.ts`（`planTurn`、`turnKey`）、`src/retainnote/editor/turn-keys.ts`、`packages/editor-kit/blocks/containers.ts`
 - **测试**：`tests/e2e/editor-notion.spec.ts`、`tests/e2e/block-menu.spec.ts`、`packages/editor-kit/test/block-actions.test.ts`
 
@@ -138,7 +138,7 @@
 - **测试**：`tests/e2e/block-selected.spec.ts`
 
 ### ⌘A 先选这一块，再选全部
-- **怎么用**：⌘A 第一下选中这一块的文字，第二下把全部块选中（之后 ⌫ 清空整篇）。
+- **怎么用**：⌘A 第一下选中这一块的文字，第二下把全部块选中（在分栏里先选这一栏的块，再选整个分栏，然后才是全部；之后 ⌫ 清空整篇）。
 - **代码**：`packages/editor-kit/blocks/block-keys.ts`（`selectTextblock`）
 - **测试**：`tests/e2e/typing.spec.ts`、`tests/e2e/block-edges.spec.ts`
 
@@ -221,13 +221,15 @@
 - **测试**：`tests/e2e/callouts.spec.ts`、`tests/e2e/blocks.spec.ts`、`tests/e2e/block-menu.spec.ts`、`packages/markdown/test/callouts.test.ts`
 
 ### 折叠块
-- **怎么用**：斜杠菜单「折叠块」，标题在原处打，点左边的实心三角或在标题里按 ⌘↩ 收起、展开下面的内容，⌥⌘T 全部展开或收起；标题里 ↩ 进到里面写，收着时在下面加一个新的；标题开头 ⌫ 变回正文；文件里是 `<details>`，标题里有 HTML 或没有标题的也原样写回。
-- **代码**：`packages/editor-kit/blocks/toggle-block.ts`（`wrapInToggle`）
-- **测试**：`tests/e2e/blocks.spec.ts`、`tests/e2e/block-later.spec.ts`
+- **怎么用**：斜杠菜单「折叠块」。标题是一行正文，照样用快捷键、工具栏、打字规则：加粗、斜体、删除线、代码、链接、行内公式、高亮、颜色、上下标；`# `、`- `、`> ` 这些在标题里只是字，不变成别的块。图片、文献引用放不进标题，粘贴来的块放到标题下面。点左边的实心三角或在标题里按 ⌘↩ 收起、展开，⌥⌘T 全部展开或收起；标题里 ↩ 进到里面写，收着时在下面加一个新的；标题开头 ⌫ 变回正文，格式留着；转换成别的块时标题是第一行。
+- **记住展开还是收起**：只记在这台设备的浏览器里（按文章、标题的字和第几个，和折叠标题、提示块一起），重开页面还是上次的样子；点三角不改文件，也不影响博客。文件里的 `open` 只说博客上一开始是不是展开。标题改了字，记着的就对不上，下次是展开的。
+- **文件里**：`<details>` 加 `<summary>`。`<summary>` 那一行是 HTML，里面的 Markdown 多数软件不认，所以格式写成 `<strong>`、`<em>`、`<del>`、`<code>`、`<a href>`、`<br>`、`<mark>`、`<u>`、`<sup>`、`<sub>`、`<kbd>`；公式写成 `<code class="language-math math-inline">E=mc^2</code>`：博客画成公式，别的软件显示成代码样子的 TeX。没改过的标题一个字不动（`<b>` 还是 `<b>`）；标题里有别的标签或属性（`<h3>`、`<img>`、`class=…`）的，整块仍是 HTML，原样保留；没有标题的也原样写回。
+- **代码**：`packages/editor-kit/blocks/toggle-block.ts`（`toggle_title`、`shapeToggles`、`foldedToggles`、`foldToggles`、`wrapInToggle`）、`packages/document/toggle-title.ts`（标题的 HTML 读和写）、`packages/document/html-blocks.ts`（`groupToggles`）、`src/retainnote/pages/heading-folds.ts`（记住折叠）
+- **测试**：`tests/e2e/toggles.spec.ts`、`tests/e2e/blocks.spec.ts`、`tests/e2e/block-later.spec.ts`、`tests/e2e/collab.spec.ts`、`packages/document/test/toggle-title.test.ts`、`packages/editor-kit/test/toggle-block.test.ts`
 
 ### 分栏
-- **怎么用**：斜杠菜单「两栏」「三栏」，或把一块拖到另一块的左右边缘；拖中缝改宽度，接近一半一半时吸过去并显示 `50% · 50%`；「＋」加一栏；空的一栏按 ⌫ 去掉，只剩一栏时内容回到正文。文件里是 `<div class="columns">` 包着 Markdown。
-- **代码**：`packages/editor-kit/blocks/columns-block.ts`（`insertColumns`）、`packages/editor-kit/blocks/touches.ts`（`snapSplit`）
+- **怎么用**：斜杠菜单「两栏」到「五栏」（`/col4` 也行），或把一块拖到另一块的左右边缘，或选中几块「转换成 › 分栏」，每块一栏（列表的每一项算一块；超过五块时分成五栏，按原来的顺序尽量平均；只选一块时它在左边，右边空一栏接着写；栏里的块不再转分栏）；拖中缝改宽度，接近一半一半时吸过去并显示 `50% · 50%`；鼠标移上去，右上角有「⋮⋮」和「＋」：「＋」加一栏；「⋮⋮」是整个分栏的手柄，拖它移动，点它打开菜单（副本、上移、下移、删除，「取消分栏」把里面的块按顺序放回正文）。整个分栏拖到别的分栏上时放在它上面或下面，不放进栏里。空的一栏按 ⌫ 去掉，选中一栏的全部块删除或剪切也去掉这一栏，只剩一栏时内容回到正文。手机宽度（640px 以下）一栏接一栏往下排，和博客一样。文件里是 `<div class="columns">` 包着 Markdown。
+- **代码**：`packages/editor-kit/blocks/columns-block.ts`（`insertColumns`、`columnsAround`、`columnBlocks`）、`packages/editor-kit/blocks/touches.ts`（`snapSplit`）
 - **测试**：`tests/e2e/columns.spec.ts`、`tests/e2e/editor-touches.spec.ts`、`packages/editor-kit/test/columns.test.ts`
 
 ## 公式
@@ -285,14 +287,19 @@
 - **测试**：`tests/e2e/table-lines.spec.ts`
 
 ### 行、列的把手和整张表的操作
-- **怎么用**：鼠标放到格子上，行左边、列上边各有小把手，点一下选中这一行 / 列并打开一张带字的菜单：上方 / 下方插入行、左侧 / 右侧插入列、左中右对齐、删除；按住拖动换位置；两行两列之间的「+」也能插。整张表的块菜单有「行列互换」，拖过列宽的表还有「列宽平均分」。
-- **代码**：`third_party/milkdown`（Crepe 的 Table）、`src/retainnote/editor/note-crepe.ts`（按钮的文字和图标）、`src/retainnote/editor/table-menus.ts`（菜单留在窗口里）、`packages/editor-kit/blocks/table-actions.ts`
-- **测试**：`tests/e2e/table-lines.spec.ts`、`tests/e2e/links-tables.spec.ts`
+- **怎么用**：鼠标放到格子上，行左边、列上边各有小把手，点一下选中这一行 / 列并打开一张带字的菜单：上方 / 下方插入行、左侧 / 右侧插入列、左中右对齐、底色、删除；按住拖动换位置（列宽、底色跟着走，在表格左边的空白里松手也算）；两行两列之间的「+」也能插。整张表的块菜单有「行列互换」「按内容定宽」，定过列宽的表还有「列宽平均分」（回到和正文一样宽、各列平分）。
+- **代码**：`third_party/milkdown`（Crepe 的 Table）、`src/retainnote/editor/note-crepe.ts`（按钮的文字和图标）、`src/retainnote/editor/table-menus.ts`（菜单留在窗口里、底色、拖到空白也能放下）、`packages/editor-kit/blocks/table-actions.ts`、`packages/editor-kit/blocks/table-widths.ts`（`columnsKept`：列宽跟着列走）
+- **测试**：`tests/e2e/table-lines.spec.ts`、`tests/e2e/links-tables.spec.ts`、`tests/e2e/table-shape.spec.ts`
+
+### 行、列的底色
+- **怎么用**：点行或列的把手，菜单里「底色」一排：无、浅灰、中灰、深灰。行的盖过列的；挪行挪列、行列互换都跟着走，插进来的格子随所在的行列。记在表格前一行看不见的注释里（`<!-- tableshades: row 3 dark, column 1 light -->`，从 1 数，表头是第 1 行），表格本身还是普通的竖线表格，别的软件里只是没有底色；手写表头那一行（`row 1`）也认，菜单里没有它。
+- **代码**：`packages/editor-kit/blocks/table-shades.ts`（`tableShadesSyntax` 读写，`tableShadesShown` 显示）、`src/retainnote/editor/table-menus.ts`、`src/retainnote/design.css`（`--retainnote-shade-…`）
+- **测试**：`tests/e2e/table-shape.spec.ts`、`packages/editor-kit/test/table-shades.test.ts`
 
 ### 从表格边上加行、加列
-- **怎么用**：表格底边、右边各有一条细的「+」条（鼠标在表格上时淡淡地出现，触屏上一直在、手指够得着）。点一下加一行 / 一列；按住往外拖加好几行 / 列，拖的时候虚线格子画出要加的、指针旁写着「5 行 × 3 列」，松手才改，一步撤销；往回拖收掉末尾的空行 / 空列，有字的不收（表头、第一行、第一列总留着）。新列和旁边那列一样对齐；加到每列不到 120px 时表格改成定宽（写进 `<!-- colwidths -->`），伸出正文横着滑，并滑到新加的列。
-- **代码**：`packages/editor-kit/blocks/table-grow.ts`（`tableGrowBars`、`growRows`、`growCols`、`shrinkableRows`、`shrinkableCols`）、`packages/editor-kit/blocks/table-edges.ts`（`tableEdgePlugins`）；照 Ramet 的 `table-grow.ts`、`table-ops.ts`、`table-nav.ts`
-- **测试**：`tests/e2e/tables-code.spec.ts`、`packages/editor-kit/test/table-grow.test.ts`
+- **怎么用**：表格底边、右边各有一条细的「+」条（鼠标在表格上时淡淡地出现，触屏上一直在、手指够得着）。点一下加一行 / 一列；按住往外拖加好几行 / 列，拖的时候虚线格子画出要加的、指针旁写着「5 行 × 3 列」，松手才改，一步撤销；往回拖收掉末尾的空行 / 空列，有字的不收（表头、第一行、第一列总留着）。右下角的小「+」两样一起：点一下加一行一列，斜着拖加减多行多列，也是一步撤销。新列和旁边那列一样对齐；加到每列不到 120px 时表格改成定宽（写进 `<!-- colwidths -->`），伸出正文横着滑，并滑到新加的列。
+- **代码**：`packages/editor-kit/blocks/table-grow.ts`（`tableGrowBars`、`growRows`、`growCols`、`growTable`、`shrinkableRows`、`shrinkableCols`）、`packages/editor-kit/blocks/table-edges.ts`（`tableEdgePlugins`）；照 Ramet 的 `table-grow.ts`、`table-ops.ts`、`table-nav.ts`
+- **测试**：`tests/e2e/tables-code.spec.ts`、`tests/e2e/table-shape.spec.ts`、`packages/editor-kit/test/table-grow.test.ts`
 
 ### 宽表格伸出正文
 - **怎么用**：比正文宽的表格（拖过列宽、列加多了），左右滑动的那一层伸到编辑区两边，表格左边还和正文对齐；滑动时格子滑进两边的空白，不在正文边上截断，滑到头表格右边和正文右边对齐。窄的表格不变。左栏、右栏开着关着、窗口变宽变窄、手机上都跟着编辑区。只有文章最外层的表格这样，列表、引用、提示块里的在自己的宽度里滑。
@@ -300,14 +307,14 @@
 - **测试**：`tests/e2e/tables-code.spec.ts`
 
 ### 拖动列宽
-- **怎么用**：鼠标移到两列之间的竖线上拖，改左边那列的宽；接近下一列的宽度时吸过去并显示 `50% · 50%`；宽度记在表格前一行看不见的注释里（`<!-- colwidths: … -->`），删掉注释就回到平分。
-- **代码**：`third_party/milkdown`（preset-gfm 的 table）、`packages/editor-kit/blocks/touches.ts`（`tableColumnSnap`）
-- **测试**：`tests/e2e/links-tables.spec.ts`、`tests/e2e/editor-touches.spec.ts`
+- **怎么用**：鼠标移到两列之间的竖线上拖，改左边那列的宽；接近下一列的宽度时吸过去并显示 `50% · 50%`；双击竖线，左边那列按最长的格子定宽（最多和正文一样宽，再长就折行），别的列不动；宽度记在表格前一行看不见的注释里（`<!-- colwidths: … -->`），删掉注释就回到平分。
+- **代码**：`third_party/milkdown`（preset-gfm 的 table）、`packages/editor-kit/blocks/touches.ts`（`tableColumnSnap`）、`packages/editor-kit/blocks/table-widths.ts`（`fitColumns`）
+- **测试**：`tests/e2e/links-tables.spec.ts`、`tests/e2e/table-shape.spec.ts`、`tests/e2e/editor-touches.spec.ts`
 
 ### 往表格里粘贴几格
-- **怎么用**：从表格、电子表格或几列文字复制一块，贴进表格的某一格，从这一格起一格格替换，表格不会被拆开或变大。
-- **代码**：`src/retainnote/editor/smart-paste.ts`（`clipboardCells`）
-- **测试**：`tests/e2e/typing.spec.ts`
+- **怎么用**：从表格、电子表格或几列文字复制一块，贴进表格的某一格，从这一格起一格格替换，表格不会被拆开或变大。从自己的表格里复制的格子连粗体、链接、公式一起贴；带图片或文件的格子、从别处来的，只贴文字。
+- **代码**：`src/retainnote/editor/smart-paste.ts`（`clipboardCells`、`ownCells`）
+- **测试**：`tests/e2e/typing.spec.ts`、`tests/e2e/table-shape.spec.ts`
 
 ## 代码块
 
@@ -339,9 +346,22 @@
 - **测试**：`tests/e2e/editor-files.spec.ts`、`tests/e2e/editor-touches.spec.ts`
 
 ### 图片的工具：对齐、图注、宽度、换图、看大图
-- **怎么用**：单独一行的图片是一张图：鼠标移上去右上角有靠左、居中、靠右、写图注、看大图（Esc 关；选中图片按空格也行）、下载，⋯ 打开块菜单（换一张图、恢复原来的宽度、复制、删除……）；手机上只留对齐和 ⋯；两边竖条拖着改宽度，写成 `{width=60% align=left}`；有图注的按「图 1、图 2」编号；SVG 也能显示。没碰过的图原样保存。
-- **代码**：`src/retainnote/editor/figure-block.ts`（`figurePlugins`）
+- **怎么用**：单独一行的图片是一张图：鼠标移上去右上角有靠左、居中、靠右、裁剪、写图注、看大图（Esc 关；选中图片按空格、双击图片也行）、下载，⋯ 打开块菜单（换一张图、替代文字、恢复原来的宽度、复制、删除……）；手机上只留对齐和 ⋯；两边竖条拖着改宽度（拖着时 Esc 不改），写成 `{width=60% align=left}`，博客上也按这个宽度和左右放；有图注的按「图 1、图 2」编号；SVG 也能显示。没碰过的图原样保存。
+- **代码**：`src/retainnote/editor/figure-block.ts`（`figurePlugins`）、`packages/markdown/figures/figures.mjs`
 - **测试**：`tests/e2e/figures.spec.ts`、`tests/e2e/figure-tools.spec.ts`、`tests/e2e/files.spec.ts`
+
+### 裁剪图片
+- **怎么用**：图片工具条（手机上在 ⋯ 里）的「裁剪」，在原位拖四边四角、拖框挪位置；按 Tab 走到每条边，方向键 1 像素、⇧ 方向键 10 像素；↩ 或「完成」确认，Esc 或「取消」不改。再点「裁剪」从原图接着调，「还原」加「完成」、或 ⋯ 里的「恢复原图」回到整张。裁过的图，原图和以前裁的几版只留在本机：RetainNote 的「提交」不带它们（裁之前已经提交过的，git 历史里还有）。
+- **怎么存**：裁好的另存成 `img/<原名>-crop.png`（格式跟原图），原图不动；正文写成 `![图注](./img/a-crop.png){original="./img/a.png" crop=x,y,宽,高}`（原图的像素），所以博客和别的软件看到的就是裁好的。原图算作用到的文件：文件检查不列成没用到，改名、复制到别的页时跟着走。
+- **不能裁的不显示按钮**：SVG、GIF、网上的图（先「把网络图片存到本页」）、找不到的图；会动的 PNG、WebP 点了会说明。重新裁过几次，前几次的图留在 `img/`（给 ⌘Z 用），文件检查里能清。
+- **代码**：`src/retainnote/editor/figure-crop.ts`、`crop-box.ts`、`figure-block.ts`（`crop`）
+- **测试**：`tests/e2e/figure-crop.spec.ts`、`tests/crop-box.test.ts`、`packages/markdown/test/figures.test.ts`
+
+### 图片的替代文字
+- **怎么用**：⋯ 里的「替代文字」，写图里是什么，↩ 或点别处保存，Esc 不改，清空就去掉。没写时用图注。
+- **怎么存**：方括号里仍是图注，替代文字写在后面：`![图注](./img/a.png){alt="一条先升后降的曲线"}`（和 Pandoc 一样）；博客上图片的 `alt` 用它。
+- **代码**：`figure-block.ts`（`editAlt`）、`packages/markdown/plugins/remark-figures.mjs`
+- **测试**：`tests/e2e/figure-crop.spec.ts`、`packages/markdown/test/figures.test.ts`
 
 ### 把文件拖进文章
 - **怎么用**：从 Finder、右栏「文件」或资料库把文件拖进来，拖的时候显示一条虚线说放在哪、旁边一张小卡片；脚本、数据、PDF 成为链接，Word / PPT / Excel 成为卡片，CSV、Excel 的第一张表变成表格，结构文件成为化学块（见 [plugins.md](plugins.md)）；从「文件」栏拖来的不重新上传。

@@ -8,7 +8,7 @@ import { $prose } from '@milkdown/utils';
 
 import { writeAtEnd } from './block-keys.ts';
 import { BlockRangeSelection, blockRangeKey, selectableBlock } from './block-range.ts';
-import { containerBlock } from './containers.ts';
+import { containerBlock, isContainerTitle } from './containers.ts';
 import { foldArrowAt } from './heading-fold.ts';
 
 /** What the selecting by dragging needs from the page round the editor. */
@@ -192,18 +192,25 @@ export function blockAtPoint(view: EditorView, x: number, y: number): number | n
 			const box = dom.getBoundingClientRect();
 			// Not drawn (in a toggle that is shut): not there to be found.
 			if (!box.width && !box.height) return;
-			const [low, high, at] = across ? [box.left, box.right, x] : [box.top, box.bottom, y];
-			const distance = at < low ? low - at : at > high ? at - high : 0;
+			const side = away(box.left, box.right, x);
+			const down = away(box.top, box.bottom, y);
+			// Across the page, the one the pointer is in line with; of columns one under another (a phone), the nearer.
+			const distance = across ? side * 10_000 + down : down;
 			if (!best || distance < best.distance) best = { pos, node, distance };
 		});
 		if (!best) return found;
 		const chosen: { pos: number; node: ProseNode } = best;
+		// Beside its title: the toggle whole.
+		if (isContainerTitle(chosen.node)) return found;
 		found = chosen.pos;
 		if (!chosen.node.childCount || !(holdsBlocks(chosen.node) || sideBySide(chosen.node))) return found;
 		container = chosen.node;
 		base = chosen.pos + 1;
 	}
 }
+
+/** How far `at` is outside `low`–`high`. */
+const away = (low: number, high: number, at: number): number => (at < low ? low - at : at > high ? at - high : 0);
 
 /** The blocks from the one at `a` to the one at `b`, at the deepest level that holds both (holdsBlocks). */
 export function blocksBetween(doc: ProseNode, a: number, b: number): BlockRangeSelection | null {

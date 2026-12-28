@@ -83,7 +83,7 @@ test('a table’s column menu says what each does, and does it', async ({ page }
 	await table.scrollIntoViewIfNeeded();
 	await table.locator('td').first().hover();
 	await page.locator('[data-role="col-drag-handle"]').click();
-	const items = page.locator('[data-role="col-drag-handle"] .button-group[data-show="true"] button');
+	const items = page.locator('[data-role="col-drag-handle"] .button-group[data-show="true"] > button');
 	await expect(items).toHaveCount(6);
 	const boxes = await Promise.all([0, 1, 5].map(async (at) => (await items.nth(at).boundingBox())!));
 	// One under another, each as wide as the menu: its words are in it.

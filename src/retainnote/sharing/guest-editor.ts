@@ -9,6 +9,7 @@ import { showHeadingNumbers } from '@blog/editor-kit/blocks/heading-numbers.ts';
 import { t } from '@blog/i18n/index.mjs';
 import { createNoteCrepe, markdownOf, withHeadingIds } from '../editor/note-crepe';
 import { syncFigureAccess } from '../editor/figure-block';
+import { diagramEditor } from '../../../plugins/mermaid/diagram-blocks.ts';
 import { nativePatch } from '../editor/native-patch';
 import type { PageChannel } from './channel';
 import { bindMarkdown } from './native-binding';
@@ -123,7 +124,8 @@ export function mountGuest(element: HTMLElement, channel: PageChannel): () => vo
 				compositionend() { queueMicrotask(settle); return false; },
 			},
 		}));
-	}).use(inertLink).use(guestViews).use(report);
+	}).use(inertLink).use(guestViews).use(report)
+		.use(diagramEditor());
 
 	const markdown = () => markdownOf(crepe);
 	function settle() {

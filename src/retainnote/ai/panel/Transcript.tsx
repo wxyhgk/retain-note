@@ -1131,7 +1131,8 @@ export function Transcript({ state, actions, digestHost = null, startTray }: { s
 						items,
 						rows,
 						topRow: () => topRow.current,
-						leaveEnd,
+						leaveEnd: () => { leaveEnd(); stick.current?.away(); },
+						back: () => stick.current?.back(),
 						openTurn: (id) => setTurnsOpen((now) => new Map(now).set(id, true)),
 					}}
 					onClose={() => setFinding(false)}

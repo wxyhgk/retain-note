@@ -1,11 +1,11 @@
 import { Crepe, CrepeFeature, type CrepeConfig } from '@milkdown/crepe';
-import type { ForkBlockEditFeatureConfig } from '@milkdown/crepe/feature/block-edit';
+import { blockMenuAPI, type ForkBlockEditFeatureConfig } from '@milkdown/crepe/feature/block-edit';
 import { editorStateOptionsCtx, editorViewCtx, editorViewOptionsCtx, serializerCtx } from '@milkdown/kit/core';
 import type { Ctx } from '@milkdown/kit/ctx';
 import { blockConfig } from '@milkdown/kit/plugin/block';
 import { hardbreakFilterNodes, syncHeadingIds } from '@milkdown/kit/preset/commonmark';
 import { strikethroughKeymap, tableKeymap } from '@milkdown/kit/preset/gfm';
-import type { Node as ProseNode } from '@milkdown/prose/model';
+import type { Node as ProseNode, ResolvedPos } from '@milkdown/prose/model';
 import { EditorState } from '@milkdown/prose/state';
 import { undoPlugins } from './undo';
 import { languages as codeMirrorLanguages } from '@codemirror/language-data';
@@ -33,6 +33,7 @@ import { headingFoldPlugins } from '@blog/editor-kit/blocks/heading-fold.ts';
 import { headingNumberPlugins } from '@blog/editor-kit/blocks/heading-numbers.ts';
 import { SLASH_INLINE_TRIGGERS, SLASH_TRIGGERS } from './slash-search';
 import { withoutTrailingEmptyLines } from '@blog/document/index.ts';
+import { isContainerTitle } from '@blog/editor-kit/blocks/containers.ts';
 import { togglePlugins } from '@blog/editor-kit/blocks/toggle-block.ts';
 import { columnsPlugins } from '@blog/editor-kit/blocks/columns-block.ts';
 import { joinListsPlugin } from '@blog/editor-kit/blocks/join-lists.ts';
@@ -42,6 +43,8 @@ import { EDITOR_KEYS } from '../common/shortcuts.ts';
 import { touchPlugins } from '@blog/editor-kit/blocks/touches.ts';
 import { popCopyButtons } from './editor-touches';
 import { linkCardPlugin } from './link-card.ts';
+import { tableShadesShown } from '@blog/editor-kit/blocks/table-shades.ts';
+import { tableWidths } from '@blog/editor-kit/blocks/table-widths.ts';
 import { tableMenus } from './table-menus.ts';
 import * as actions from '@blog/icons/actions.ts';
 import * as objects from '@blog/icons/objects.ts';
@@ -287,6 +290,10 @@ export function createNoteCrepe({ root, opening, scroller, images, renderPreview
 	// Wide tables scrolled in a box out to the pane's edges; the「+」bars at each table's bottom and right; Tab in the
 	// last cell adds a row (table-edges.ts, table-grow.ts).
 	crepe.editor.use(tableEdgePlugins({ pane: scroller }));
+	// A double click on a column's edge, its width by what is in it; widths going with their columns (table-widths.ts).
+	crepe.editor.use(tableWidths);
+	// Rows' and columns' 底色 (table-shades.ts).
+	crepe.editor.use(tableShadesShown);
 	crepe.editor.use(tableMenus);
 	// A code block's 换行: `wrap` on its fence, its lines wrapped (code-wrap.ts).
 	crepe.editor.use(codeWrapPlugin);
@@ -296,7 +303,7 @@ export function createNoteCrepe({ root, opening, scroller, images, renderPreview
 	crepe.editor.use(calloutPlugins());
 	workspace?.references(crepe);
 	crepe.editor.use(togglePlugins());
-	crepe.editor.use(columnsPlugins());
+	crepe.editor.use(columnsPlugins({ openMenu: (ctx, pos, anchor) => ctx.get(blockMenuAPI.key).toggle(pos, anchor) }));
 	// After columns: a drop beside a block is theirs; one on a list item's line, in three, this one's.
 	crepe.editor.use(listDropPlugin);
 	crepe.editor.use(joinListsPlugin);
@@ -326,8 +333,8 @@ export function createNoteCrepe({ root, opening, scroller, images, renderPreview
 			ctx.update(tableKeymap.key, (prev) => ({ ...prev, NextCell: { ...prev.NextCell, shortcuts: 'Tab' }, PrevCell: { ...prev.PrevCell, shortcuts: 'Shift-Tab' }, ExitTable: { ...prev.ExitTable, shortcuts: EDITOR_KEYS.tableExit } }));
 			// Line breaks in a table's cell are the author's (written `<br>`): Milkdown leaves none in a table, a cell being one line.
 			ctx.set(hardbreakFilterNodes.key, ['code_block']);
-			// A block's handle selects as Esc and the margin do: one kind of block selection.
-			ctx.update(blockConfig.key, (prev) => ({ ...prev, selectBlock: selectBlockForHandle }));
+			// A toggle's title has no handle of its own: its toggle's. A block's handle selects as Esc and the margin do: one kind of block selection.
+			ctx.update(blockConfig.key, (prev) => ({ ...prev, selectBlock: selectBlockForHandle, filterNodes: (pos: ResolvedPos, node: ProseNode) => !isContainerTitle(node) && prev.filterNodes(pos, node) }));
 			// Room kept round the caret as it is typed or moved, as SiYuan keeps it: not on the window's edge.
 			ctx.update(editorViewOptionsCtx, (prev) => ({
 				...prev,

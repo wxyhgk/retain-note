@@ -7,7 +7,8 @@ import { parseArticle } from '../syntax.mjs';
 /**
  * Where an article's `index.md` points at its own files: images and links,
  * reference definitions, `src` and `href` in inline HTML, `heroImage` in the
- * frontmatter, and the `@file ./assets/…` directives in chemistry blocks.
+ * frontmatter, the `@file ./assets/…` directives in chemistry blocks, and the
+ * picture a cropped one was cut from (`{original="./img/a.png" crop=…}` after it).
  *
  * Each reference carries the article-relative path it names (`img/a.png`)
  * and, when it can be edited in place, where that path is written in the
@@ -17,11 +18,13 @@ import { parseArticle } from '../syntax.mjs';
  */
 
 const HTML_ATTRIBUTE = /\b(?:src|href|poster)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/giu;
+/** In the braces right after an image (figures/figures.mjs `figureOriginal`). */
+const ORIGINAL = /^(\{(?:[^{}\n]*?\s)?original\s*=\s*)(?:"([^"{}\n]*)"|'([^'{}\n]*)'|([^\s"'{}]+))[^{}\n]*\}/u;
 const FILE_DIRECTIVE = /^@file[ \t]+(.+?)[ \t]*$/u;
 const HERO_IMAGE = /^heroImage:[ \t]*(["']?)([^"'#\r\n]*?)\1[ \t]*(?:#.*)?$/u;
 
 /**
- * @typedef {'image' | 'link' | 'definition' | 'html' | 'file' | 'frontmatter'} ReferenceKind
+ * @typedef {'image' | 'link' | 'definition' | 'html' | 'file' | 'frontmatter' | 'original'} ReferenceKind
  * @typedef {{ path: string, kind: ReferenceKind, start: number, end: number, raw: string } } ArticleReference
  */
 
@@ -60,6 +63,12 @@ export function findArticleReferences(source) {
 			for (const directive of fileDirectives(node.value, written, node.lang.toLowerCase() === 'compare')) {
 				add(references, 'file', directive.raw, written, at, directive);
 			}
+		}
+		if (node.type === 'image') {
+			const match = ORIGINAL.exec(body.slice(end).split('\n', 1)[0]);
+			const raw = match?.[2] ?? match?.[3] ?? match?.[4];
+			// Markdown may have escaped it (`my\_plot.png`).
+			if (raw) add(references, 'original', raw.replace(/\\(?=[!-/:-@[-`{-~])/gu, ''), '', bodyStart + end, { offset: match[1].length + (match[4] === undefined ? 1 : 0), raw });
 		}
 	});
 	return references.sort((left, right) => left.start - right.start);

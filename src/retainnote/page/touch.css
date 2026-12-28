@@ -53,7 +53,7 @@ html.is-finger-dragging, html.is-finger-dragging * { user-select: none !importan
 	.pm-file-card-more { opacity: 0.6; }
 	.crepe-host .pm-figure-tools { opacity: 0.85; pointer-events: auto; }
 	.crepe-host .pm-figure-handle { opacity: 0.6; }
-	.block-editor .milkdown .ProseMirror .columns-add { opacity: 0.6; }
+	.block-editor .milkdown .ProseMirror .columns-tools { opacity: 0.6; }
 	/* A code block's language and its buttons (Crepe's). */
 	.milkdown .milkdown-code-block .tools .language-button, .milkdown .milkdown-code-block .tools .tools-button-group > button { opacity: 0.75; }
 	/* The files tab's row buttons. */
@@ -111,7 +111,7 @@ html.is-finger-dragging, html.is-finger-dragging * { user-select: none !importan
 /* A table's「+」bars as wide as a finger (the right one's width is table-grow.ts' barSize), room kept under the table
    for the bottom one. */
 @media (pointer: coarse) {
-	.milkdown .milkdown-table-block .table-grow-bar.is-row { height: 28px; }
+	.milkdown .milkdown-table-block .table-grow-bar:is(.is-row, .is-both) { height: 28px; }
 	.crepe-host .milkdown .ProseMirror > .milkdown-table-block { margin-bottom: calc(1em + 14px); }
 	.milkdown .ProseMirror .milkdown-table-block.is-bleeding .table-wrapper { padding-bottom: 28px; }
 }
