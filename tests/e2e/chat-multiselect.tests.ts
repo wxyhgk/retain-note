@@ -315,5 +315,7 @@ export function multiselectTests(): void {
 		await look(Math.floor((2 + last) / 2), true);
 		await look(last, true);
 		await look(last + 1, false);
+		// A list asked for as the test ends is let go of.
+		await page.unrouteAll({ behavior: 'ignoreErrors' });
 	});
 }

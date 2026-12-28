@@ -4,6 +4,7 @@
  */
 
 import type { Column, DatabaseConfig, Row } from './config.ts';
+import { spanOf } from './timeline.ts';
 
 const pad = (n: number, to = 2) => String(n).padStart(to, '0');
 const said = (date: Date) => `${pad(date.getUTCFullYear(), 4)}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
@@ -60,21 +61,34 @@ export function weekStart(locale: string): number {
 	return /^en\b/iu.test(locale) ? 0 : 1;
 }
 
-/** The column a calendar is by: the one its view says, else the first there is of days; null: none. */
-export function calendarColumn(config: Pick<DatabaseConfig, 'columns' | 'calendarBy'>): Column | null {
+/** The column a calendar or a timeline is by: the one its view says, else the first there is of days (but its end's); null: none. */
+export function calendarColumn(config: Pick<DatabaseConfig, 'columns' | 'calendarBy' | 'endBy'>): Column | null {
 	const dates = config.columns.filter((column) => column.type === 'date');
-	return dates.find((column) => column.name === config.calendarBy) ?? dates[0] ?? null;
+	return dates.find((column) => column.name === config.calendarBy) ?? dates.find((column) => column.name !== config.endBy) ?? dates[0] ?? null;
 }
 
-/** The rows on each day, in the order they are in, and those with no day. */
-export function rowsByDay(rows: Row[], column: string): { days: Map<string, Row[]>; none: Row[] } {
+/** The column their rows end on; null: none said (or the one they start on), each row on one day. */
+export function endColumn(config: Pick<DatabaseConfig, 'columns' | 'calendarBy' | 'endBy'>): Column | null {
+	const column = config.columns.find((each) => each.name === config.endBy && each.type === 'date');
+	return column && column.name !== calendarColumn(config)?.name ? column : null;
+}
+
+/**
+ * The rows on each day of `among` (in order), in the order they are in, and those with no day at all. With a column they
+ * end on, a row is on every day from its start to its end.
+ */
+export function rowsByDay(rows: Row[], column: string, end: string | null, among: string[]): { days: Map<string, Row[]>; none: Row[] } {
 	const days = new Map<string, Row[]>();
 	const none: Row[] = [];
 	for (const row of rows) {
-		const day = dayIn(row.props[column]);
-		if (!day) none.push(row);
-		else if (days.has(day)) days.get(day)!.push(row);
-		else days.set(day, [row]);
+		const span = spanOf(row, column, end);
+		if (!span.from) none.push(row);
+		else
+			for (const day of among) {
+				if (day < span.from || day > span.to) continue;
+				if (days.has(day)) days.get(day)!.push(row);
+				else days.set(day, [row]);
+			}
 	}
 	return { days, none };
 }

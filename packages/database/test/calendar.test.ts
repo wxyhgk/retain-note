@@ -25,7 +25,17 @@ test('a week starts as the language has it', () => {
 test('rows on their days in their order; what is no day there is, among those with none', () => {
 	assert.deepEqual(['2026-12-05', '2026-12-05T00:00:00.000Z', '2026-02-31', '去年', '', null, 2026, ['2026-12-05']].map(dayIn), ['2026-12-05', '2026-12-05', null, null, null, null, null, null]);
 	const row = (slug: string, day: unknown) => ({ slug, title: slug, icon: '', props: { 日期: day } });
-	const { days, none } = rowsByDay([row('b', '2026-12-05'), row('x', '去年'), row('a', '2026-12-05'), row('c', '2026-12-06'), row('y', undefined)], '日期');
+	const { days, none } = rowsByDay([row('b', '2026-12-05'), row('x', '去年'), row('a', '2026-12-05'), row('c', '2026-12-06'), row('y', undefined)], '日期', null, monthDays('2026-12', 1));
 	assert.deepEqual([...days].map(([day, rows]) => [day, rows.map((each) => each.slug)]), [['2026-12-05', ['b', 'a']], ['2026-12-06', ['c']]]);
 	assert.deepEqual(none.map((each) => each.slug), ['x', 'y']);
+});
+
+test('rows from a day to another are on each, over the weeks’ and the months’ ends', () => {
+	const row = (slug: string, from: unknown, to: unknown) => ({ slug, title: slug, icon: '', props: { 始: from, 止: to } });
+	const { days, none } = rowsByDay([row('a', '2026-11-20', '2026-12-01'), row('b', '2026-12-05', '2026-12-08'), row('c', '2026-12-09', '2026-12-01'), row('d', null, null), row('e', '0001-01-01', '9999-12-31')], '始', '止', monthDays('2026-12', 1));
+	assert.deepEqual([...days].filter(([, rows]) => rows.some((each) => each.slug === 'a')).map(([day]) => day), ['2026-11-30', '2026-12-01']);
+	assert.deepEqual([...days].filter(([, rows]) => rows.some((each) => each.slug === 'b')).map(([day]) => day), ['2026-12-05', '2026-12-06', '2026-12-07', '2026-12-08']);
+	assert.deepEqual(days.get('2026-12-09')!.map((each) => each.slug), ['c', 'e']);
+	assert.deepEqual(none.map((each) => each.slug), ['d']);
+	assert.equal(days.size, 35);
 });

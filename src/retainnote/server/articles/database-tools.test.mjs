@@ -299,6 +299,57 @@ test('edit_database: a calendar by a column of days, a list; the column renamed,
 	assert.ok(!page(database).includes('calendarBy'));
 });
 
+test('edit_database: a chart made, read, changed; its columns renamed, of another kind, taken away; one not right refused, saying why', async (t) => {
+	const { ops, database, page } = await calculations(t);
+	const chart = { kind: 'line', x: '日期', by: 'week', calc: 'average', y: '能量', series: '方法', hideEmpty: true };
+	const done = await ops.editDatabase({ database, ops: [{ op: 'add_view', name: '趋势', type: 'chart', chart }, { op: 'add_view', name: '各方法', type: 'chart' }, { op: 'add_column', name: '耗时', type: 'number' }, { op: 'add_view', name: '误差', type: 'chart', chart: { kind: 'scatter', x: '耗时', y: '能量', logX: true } }] });
+	assert.deepEqual(done.views.map((view) => view.chart), [undefined, chart, { kind: 'column', x: '方法', calc: 'count' }, { kind: 'scatter', x: '耗时', y: '能量', logX: true }]);
+	assert.deepEqual(settings(page(database)).views.map((view) => view.chart), [undefined, chart, { x: '方法' }, { kind: 'scatter', x: '耗时', y: '能量', logX: true }]);
+	const refused = async (asked, why) => assert.rejects(ops.editDatabase({ database, ops: [{ op: 'update_view', view: '各方法', chart: asked }] }), why);
+	const before = page(database);
+	await refused([], /chart 要写成/u);
+	await refused({ type: 'line' }, /不认识 type：能用 kind/u);
+	await refused({ kind: 'pie' }, /chart.kind 不能是 "pie"：能用 column、bar、line、donut、scatter/u);
+	await refused({ x: '温度' }, /没有列「温度」/u);
+	await refused({ x: '方法', calc: 'sum' }, /要用 chart.y 说是哪个数字列/u);
+	await refused({ x: '方法', y: '能量' }, /就要写 chart.calc/u);
+	await refused({ x: '方法', calc: 'sum', y: '日期' }, /不是数字列/u);
+	await refused({ x: '方法', by: 'month' }, /chart.by 不能是 "month"/u);
+	await refused({ x: '方法', series: '日期' }, /不能当 chart.series/u);
+	await refused({ kind: 'scatter', x: '方法', y: '能量' }, /两个不同的数字列/u);
+	await refused({ kind: 'donut', x: '方法', calc: 'average', y: '能量' }, /能用 count、sum/u);
+	await refused({ x: '方法', logY: 'yes' }, /chart.logY 不能是 "yes"/u);
+	assert.equal(page(database), before);
+	// Set whole: what is not said is as in a new one.
+	await ops.editDatabase({ database, ops: [{ op: 'update_view', view: '趋势', chart: { x: '标题', calc: 'max', y: '能量' } }, { op: 'rename_column', column: '能量', name: 'E' }, { op: 'update_view', view: '各方法', chart: { x: '日期', by: 'year', series: '方法' } }] });
+	assert.deepEqual(settings(page(database)).views.slice(1).map((view) => view.chart), [{ x: '标题', calc: 'max', y: 'E' }, { x: '日期', by: 'year', series: '方法' }, { kind: 'scatter', x: '耗时', y: 'E', logX: true }]);
+	await ops.editDatabase({ database, ops: [{ op: 'remove_column', column: 'E' }, { op: 'set_type', column: '日期', type: 'text' }] });
+	assert.deepEqual(settings(page(database)).views.slice(1).map((view) => view.chart), [{ x: '标题', calc: 'max' }, { x: '日期', series: '方法' }, { kind: 'scatter', x: '耗时', logX: true }]);
+	// A table made one: by the first choices.
+	const made = await ops.editDatabase({ database, ops: [{ op: 'update_view', view: '表格', type: 'chart' }] });
+	assert.deepEqual(made.views[0].chart, { kind: 'column', x: '方法', calc: 'count' });
+});
+
+test('edit_database: a timeline from one date column to another, grouped; its columns renamed, of another kind, taken away', async (t) => {
+	const { ops, database, page } = await calculations(t);
+	const done = await ops.editDatabase({ database, ops: [
+		{ op: 'add_column', name: '截止', type: 'date' },
+		{ op: 'add_view', name: '排期', type: 'timeline', endBy: '截止', timelineScale: 'quarter', timelineTitles: false, group: '方法' },
+		{ op: 'rename_column', column: '截止', name: '到期' },
+	] });
+	const said = { type: 'timeline', tableGroup: '方法', calendarBy: '日期', endBy: '到期', timelineScale: 'quarter', timelineTitles: false };
+	assert.deepEqual(done.views[1], { id: done.views[1].id, name: '排期', ...said });
+	assert.deepEqual((await ops.readDatabase({ database })).views[1], done.views[1]);
+	assert.deepEqual(settings(page(database)).views[1].endBy, '到期');
+	await ops.editDatabase({ database, ops: [{ op: 'update_view', view: '排期', endBy: null, timelineTitles: true, timelineScale: 'month' }] });
+	const { endBy, timelineTitles, timelineScale } = settings(page(database)).views[1];
+	assert.deepEqual([endBy, timelineTitles, timelineScale], [undefined, undefined, undefined]);
+	await ops.editDatabase({ database, ops: [{ op: 'update_view', view: '排期', endBy: '到期' }, { op: 'set_type', column: '到期', type: 'text' }] });
+	assert.ok(!page(database).includes('endBy'));
+	await ops.editDatabase({ database, ops: [{ op: 'set_type', column: '到期', type: 'date' }, { op: 'update_view', view: '排期', endBy: '到期' }, { op: 'remove_column', column: '到期' }] });
+	assert.ok(!page(database).includes('endBy'));
+});
+
 test('edit_database: a view step not right says which and why, not a byte of any page changed', async (t) => {
 	const { blog, ops, database } = await calculations(t);
 	await ops.editDatabase({ database, ops: [{ op: 'add_view', name: '看板', type: 'board' }, { op: 'add_view', name: '画廊', type: 'gallery' }] });
@@ -309,9 +360,13 @@ test('edit_database: a view step not right says which and why, not a byte of any
 	for (const [step, why] of [
 		[{ op: 'add_view' }, /name 不能为空/u],
 		[{ op: 'add_view', name: '看板' }, /已经有一个视图叫「看板」/u],
-		[add({ type: 'timeline' }), /type 不能是 "timeline"：能用 table、board、gallery、calendar、list/u],
+		[add({ type: 'gantt' }), /type 不能是 "gantt"：能用 table、board、gallery、calendar、timeline、list、chart/u],
+		[add({ type: 'timeline', endBy: '方法' }), /不能当结束日期/u],
+		[add({ type: 'timeline', endBy: '日期' }), /不能是同一列「日期」/u],
+		[add({ type: 'timeline', timelineScale: 'day' }), /timelineScale 不能是 "day"/u],
 		[add({ type: 'calendar', group: '方法' }), /日历不能分组/u],
 		[add({ type: 'calendar', calendarBy: '方法' }), /不是日期列/u],
+		[add({ type: 'chart', group: '方法' }), /图表不能分组/u],
 		[add({ after: '没有' }), /没有视图「没有」：有 表格、看板、画廊/u],
 		[add({ filter: [] }), /不认识的设置 filter：能用 .*where/u],
 		[add({ where: {} }), /where 要写成列表/u],

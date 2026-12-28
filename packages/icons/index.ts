@@ -294,7 +294,13 @@ export const ViewTable = Table;
 export const ViewBoard = /* @__PURE__ */ component(properties.viewBoard);
 export const ViewGallery = LayoutGrid;
 export const ViewCalendar = CalendarDays;
+export const ViewTimeline = /* @__PURE__ */ component(properties.viewTimeline);
 export const ViewList = List;
+export const ViewChart = ChartColumnBig;
+export const ChartBars = /* @__PURE__ */ component(properties.chartBars);
+export const ChartLine = /* @__PURE__ */ component(properties.chartLine);
+export const ChartDonut = /* @__PURE__ */ component(properties.chartDonut);
+export const ChartScatter = /* @__PURE__ */ component(properties.chartScatter);
 
 // objects.ts, what a file is
 export const FileMusic = /* @__PURE__ */ component(objects.fileAudio);
