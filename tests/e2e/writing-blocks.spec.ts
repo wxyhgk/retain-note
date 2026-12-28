@@ -6,7 +6,7 @@ import { AROUND, body, bodyOf, caretAt, cleanPages, copied, OTHER, openPage, pas
 /**
  * Every kind of block (writing/blocks.ts) moved, duplicated, deleted, cut, and copied into every kind of place, and each
  * undone: what the page's file has after is the block as it was, where it should be, the rest untouched. The table of
- * it: docs/writing/blocks.md. (Columns are not here: their handle holds the block in the column.)
+ * it: docs/writing/blocks.md. (Columns are picked by the grip of their own: writing/page.ts, selectTried.)
  */
 const { above, below, places } = AROUND;
 
@@ -15,7 +15,7 @@ test.afterEach(() => cleanPages());
 /** The lines with `prefix` before each (the blank ones with none, or `blank`). */
 const under = (text: string, prefix: string, blank = '') => text.split('\n').map((line) => (line ? prefix + line : blank)).join('\n');
 
-for (const sample of BLOCKS.filter((each) => each.name !== '分栏'))
+for (const sample of BLOCKS)
 	test(`${sample.name}: moved, duplicated, deleted, cut, pasted anywhere, and undone`, async ({ page }) => {
 		test.slow();
 		const X = sample.markdown;

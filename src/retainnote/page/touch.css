@@ -53,7 +53,7 @@ html.is-finger-dragging, html.is-finger-dragging * { user-select: none !importan
 	.pm-file-card-more { opacity: 0.6; }
 	.crepe-host .pm-figure-tools { opacity: 0.85; pointer-events: auto; }
 	.crepe-host .pm-figure-handle { opacity: 0.6; }
-	.block-editor .milkdown .ProseMirror .columns-add { opacity: 0.6; }
+	.block-editor .milkdown .ProseMirror .columns-tools { opacity: 0.6; }
 	/* A code block's language and its buttons (Crepe's). */
 	.milkdown .milkdown-code-block .tools .language-button, .milkdown .milkdown-code-block .tools .tools-button-group > button { opacity: 0.75; }
 	/* The files tab's row buttons. */

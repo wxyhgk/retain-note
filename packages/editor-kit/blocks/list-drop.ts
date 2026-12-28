@@ -96,7 +96,7 @@ export function itemLineAt(view: EditorView, x: number, y: number): { pos: numbe
 			const dom = view.nodeDOM(pos);
 			if (!(dom instanceof HTMLElement)) return;
 			const box = dom.getBoundingClientRect();
-			if (!box.height || (across ? x < box.left || x > box.right : y < box.top || y > box.bottom)) return;
+			if (!box.height || y < box.top || y > box.bottom || (across && (x < box.left || x > box.right))) return;
 			if (isItem(node)) {
 				const first = view.nodeDOM(pos + 1);
 				const under = node.childCount > 1 ? view.nodeDOM(pos + 1 + node.child(0).nodeSize) : null;

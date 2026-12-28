@@ -50,10 +50,10 @@ test('callouts, toggles and columns register themselves as containers', () => {
 		['callout', 'toggle', 'columns', 'column'].map((name) => containerBlock(name)?.holds),
 		['stack', 'stack', 'side-by-side', 'stack'],
 	);
-	// 转换成 offers the wrapping ones after Markdown's kinds, in the order they were registered.
+	// 转换成 offers the wrapping ones and the parting one (columns) after Markdown's kinds, in the order they were registered.
 	const turns = blockActionItems(p('a')).filter((item) => item.section === '转换成').map((item) => item.id); // i18n-ignore: group key
-	assert.deepEqual(turns.slice(-2), ['turn-callout', 'turn-toggle']);
-	assert.equal(turns.includes('turn-columns'), false);
+	assert.deepEqual(turns.slice(-3), ['turn-callout', 'turn-toggle', 'turn-columns']);
+	assert.equal(turns.includes('turn-column'), false);
 });
 
 test('the keys at the edges of blocks ask the registered containers', () => {

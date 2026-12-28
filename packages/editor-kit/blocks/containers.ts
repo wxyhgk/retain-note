@@ -1,3 +1,6 @@
+import type { Node as ProseNode } from '@milkdown/prose/model';
+import type { Transaction } from '@milkdown/prose/state';
+
 /**
  * The blocks that hold other blocks, beyond Markdown's own (a quote, a list): a callout, a toggle, columns and each
  * column. Each registers itself here when its module is loaded (callout-block.ts, toggle-block.ts, columns-block.ts),
@@ -28,6 +31,13 @@ export type ContainerBlock = {
 	 * Markdown's own kinds.
 	 */
 	wraps?: { label: string; attrs: Record<string, unknown> };
+	/**
+	 * In the block menu's 转换成 too, under `label`: the blocks turned into it are parted among what it holds (columns:
+	 * each in one of its own), not all put in one. `around` makes it, and says where in it the caret goes.
+	 */
+	spreads?: { label: string; around(blocks: readonly ProseNode[]): { node: ProseNode; caret: number } | null };
+	/** Takes blocks (`from`–`to`, side by side in it) away, when it goes with the last of them (a column); without it they are only deleted. */
+	takeOut?(tr: Transaction, from: number, to: number): Transaction;
 };
 
 const containers = new Map<string, ContainerBlock>();

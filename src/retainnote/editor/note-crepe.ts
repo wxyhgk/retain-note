@@ -1,5 +1,5 @@
 import { Crepe, CrepeFeature, type CrepeConfig } from '@milkdown/crepe';
-import type { ForkBlockEditFeatureConfig } from '@milkdown/crepe/feature/block-edit';
+import { blockMenuAPI, type ForkBlockEditFeatureConfig } from '@milkdown/crepe/feature/block-edit';
 import { editorStateOptionsCtx, editorViewCtx, editorViewOptionsCtx, serializerCtx } from '@milkdown/kit/core';
 import type { Ctx } from '@milkdown/kit/ctx';
 import { blockConfig } from '@milkdown/kit/plugin/block';
@@ -297,7 +297,7 @@ export function createNoteCrepe({ root, opening, scroller, images, renderPreview
 	crepe.editor.use(calloutPlugins());
 	workspace?.references(crepe);
 	crepe.editor.use(togglePlugins());
-	crepe.editor.use(columnsPlugins());
+	crepe.editor.use(columnsPlugins({ openMenu: (ctx, pos, anchor) => ctx.get(blockMenuAPI.key).toggle(pos, anchor) }));
 	// After columns: a drop beside a block is theirs; one on a list item's line, in three, this one's.
 	crepe.editor.use(listDropPlugin);
 	crepe.editor.use(joinListsPlugin);

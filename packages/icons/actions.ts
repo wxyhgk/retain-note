@@ -143,6 +143,8 @@ export const panelRightOpen = drawing('panel-right-open', block(body.window, mir
 export const panelRightClose = drawing('panel-right-close', block(body.window, mirror(REST_RIGHT), mark.chevron(8.6, 12, 0, 2.75, WEIGHT.fine)));
 export const columns2 = drawing('columns-2', block(rect(2, 3.75, 9, 16.5), rect(13, 3.75, 9, 16.5)));
 export const columns3 = drawing('columns-3', block(...[2, 9.25, 16.5].map((left) => rect(left, 3.75, 5.5, 16.5))));
+export const columns4 = drawing('columns-4', block(...[2, 7.5, 13, 18.5].map((left) => rect(left, 3.75, 3.5, 16.5))));
+export const columns5 = drawing('columns-5', block(...[2, 6.4, 10.8, 15.2, 19.6].map((left) => rect(left, 3.75, 2.4, 16.5))));
 export const pictureInPicture2 = drawing('picture-in-picture-2', block([[2, 3.75], [22, 3.75], [22, 10.5], [10.5, 10.5], [10.5, 20.25], [2, 20.25]], rect(12.5, 12.5, 9.5, 7.75)));
 export const rectangleVertical = drawing('rectangle-vertical', block(rect(5, 2, 14, 20), rect(7.5, 4.5, 9, 15)), plug(rect(5, 2, 14, 20)));
 export const layoutGrid = drawing('layout-grid', block(...[2.5, 13.25].flatMap((y) => [2.5, 13.25].map((left) => body.tile(left, y)))));
