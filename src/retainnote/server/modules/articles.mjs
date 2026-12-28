@@ -18,6 +18,9 @@ import { bookmarkRoutes } from '../routes/bookmarks.mjs';
 import { templateRoutes } from '../routes/templates.mjs';
 import { articleTransferRoutes } from '../routes/article-transfer.mjs';
 
+/** How often the server looks for a change to several pages that another program (a command, an AI) was cut off in. */
+const INTERRUPTED_EVERY = 30_000;
+
 export const articlesModule = {
 	name: 'articles',
 	handoff: {
@@ -84,7 +87,13 @@ function installArticles({ notesRoot: notes, blogRoot, settingsFile, testBlogRoo
 			unwatchText();
 			backups.stop();
 		});
-		owner.onActive(() => owner.track(articles.followParents()).then(() => {
+		// Before anything is learned of the pages: half a change would be taken for the author's own.
+		owner.onActive(() => {
+			const looking = setInterval(() => void owner.track(articles.finishInterrupted()), INTERRUPTED_EVERY);
+			looking.unref?.();
+			owner.onClose(() => clearInterval(looking));
+		});
+		owner.onActive(() => owner.track(articles.finishInterrupted().then(() => articles.followParents())).then(() => {
 			if (owner.stopped) return;
 			unfollow = watcher.subscribe((changes) => {
 				const written = changes.filter((change) => change.paths.includes('') || change.paths.includes('index.md')).map((change) => change.slug);

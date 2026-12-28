@@ -1,10 +1,14 @@
-import { ArticleConflictError } from './article-conflict.mjs';
-export { ArticleConflictError };
+import { ArticleConflictError, ArticleNotFoundError } from './article-conflict.mjs';
+export { ArticleConflictError, ArticleNotFoundError };
+import { randomUUID } from 'node:crypto';
 import { cp, lstat, mkdir, readdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
-import { basename, dirname, extname, join, resolve, sep } from 'node:path';
+import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { setFrontmatterField, updateRetainNoteFrontmatter } from '@blog/document/frontmatter.ts';
 import { comparePages } from '../../../articles/page-order.mjs';
-import { atomicWriteText, contentRevision, toldMade, toldWritten } from '../files/atomic-write.mjs';
+import { atomicWriteText, contentRevision, syncFile, syncFolder, toldMade } from '../files/atomic-write.mjs';
+import { ArticleHistory } from './article-history.mjs';
+import { PageDraft } from './page-draft.mjs';
+import { PageOperations } from './page-operations.mjs';
 import { withPageLocks } from './page-lock.mjs';
 import { pictureSizes } from './picture-sizes.mjs';
 import { DEFAULT_ARTICLE_VIEWS, readMoleculeViews, writeMoleculeView } from '../../../articles/article-views.mjs';
@@ -25,6 +29,8 @@ const titleOrder = new Intl.Collator('zh-CN', { numeric: true });
 const READ_BATCH = 32;
 /** How many times a page is worked out again when a program that knows no lock (an editor, git) writes it meanwhile. */
 const WRITE_TRIES = 3;
+/** A page last written longer ago than this (ms) shows by its file's time that it was written since: times are too coarse for one just written. */
+const SETTLED = 2_000;
 /** How many pages' last moves can be taken back. */
 const MOVES_KEPT = 200;
 
@@ -90,6 +96,8 @@ export class ArticleRepository {
 	#sourcesPending = null;
 	/** The pages' words, for search (made when first searched). */
 	#textIndex = null;
+	/** The changes to several pages at once, written down till they are done (page-operations.mjs). */
+	#operations;
 
 	/**
 	 * @param {string} blogRoot
@@ -109,6 +117,15 @@ export class ArticleRepository {
 		this.searchCache = searchCache;
 		this.searchSaveAfter = searchSaveAfter;
 		this.renamed = renamed;
+		this.#operations = new PageOperations(this.blogRoot, {
+			carry: (step, how) => this.#carry(step, how),
+			// Its text is still in the page it was to be taken from.
+			takeBack: ({ slug }) => rm(articleBundlePaths(this.blogRoot, slug).directory, { recursive: true, force: true }),
+			stash: ({ slug, next }) => new ArticleHistory(this.blogRoot).keep(slug, next, 'unsaved'),
+			titleOf: async (slug) => articleSummary(await readFile(articleBundlePaths(this.blogRoot, slug).markdown, 'utf8').catch(() => ''), slug).title || slug,
+			hold: (slugs, task) => this.exclusiveAll(slugs, task),
+			settle: (owed) => this.#settle(owed),
+		});
 	}
 
 	// Access private slots in the generation that owns their class brand.
@@ -134,8 +151,8 @@ export class ArticleRepository {
 	 * it back; two of them at once could both pass the check and the later one
 	 * silently undo the earlier. Every change to a page goes through here: a lock
 	 * only some of them take protects none.
-	 * What changes other articles too changes them each in its own `exclusive`,
-	 * after its own (#rewrite), or asks for them together (`exclusiveAll`): never
+	 * What changes other articles too asks for them together (`exclusiveAll`,
+	 * `changeTogether`): never
 	 * one inside another's, which two such changes at once could do the other way
 	 * round, forever.
 	 */
@@ -149,6 +166,144 @@ export class ArticleRepository {
 		// Each queue inside the one before it, always by name; then their locks, in the same order.
 		const enter = (at) => (at < ordered.length ? this.queued(ordered[at], () => enter(at + 1)) : withPageLocks(this.blogRoot, ordered, task));
 		return enter(0);
+	}
+
+	/**
+	 * Changes several pages as one: all of it, or nothing; cut off in the middle (a crash, a power cut), the rest is
+	 * done once any program of the RetainNote's looks (`finishInterrupted`). `plan` is given the pages `slugs` as they
+	 * are, held till it is all written, and says what each is to be (page-draft.mjs):
+	 *
+	 *     await articles.changeTogether(['from', 'to'], (pages) => {
+	 *       pages.change('to', (source) => withBlock(source, block), { keep: true });
+	 *       pages.change('from', (source) => withoutBlock(source, block), { keep: true, needs: ['to'] });
+	 *     });
+	 *
+	 * Written in the order asked: what is added first, what is taken away after it, with `needs` naming the pages that
+	 * must have it by then. `plan` throwing, nothing is written; what it returns is returned. Each change is a function
+	 * of the page's text, asked again when an editor (which knows no lock) writes the page meanwhile. Not to be asked
+	 * while holding a page (`exclusive`), nor to wait in `plan` for anything but the disk.
+	 * @template T
+	 * @param {string[]} slugs
+	 * @param {(pages: PageDraft) => T | Promise<T>} plan
+	 * @returns {Promise<T>}
+	 */
+	async changeTogether(slugs, plan) {
+		await this.finishInterrupted();
+		return this.exclusiveAll(slugs, async () => {
+			const sources = [];
+			for (const slug of new Set(slugs)) {
+				const source = await readFile(articleBundlePaths(this.blogRoot, slug).markdown, 'utf8').catch((error) => {
+					if (error?.code === 'ENOENT') return null;
+					throw error;
+				});
+				if (source !== null) sources.push({ slug, source });
+			}
+			return this.#commit(new PageDraft(sources), plan);
+		});
+	}
+
+	/**
+	 * `changeTogether` where which pages it takes is only known from all of them (who links to a page, who is beside
+	 * it): `touched` tells them from the pages as they are, then, those held, the plan is made from the pages read
+	 * again. One more by then (a link just written): asked again with it.
+	 */
+	async #changeAmong(touched, plan) {
+		await this.finishInterrupted();
+		const summaries = new Map();
+		const settled = Date.now() - SETTLED;
+		const before = await this.#sources();
+		// The pages not written for a while need no reading twice.
+		const known = new Map(before.filter(({ modified }) => modified < settled).map((page) => [page.slug, page]));
+		let slugs = await touched(new PageDraft(before, summaries));
+		for (let tries = 1; ; tries += 1) {
+			const held = new Set(slugs);
+			const done = await this.exclusiveAll(slugs, async () => {
+				// Read here, not shared with a scan begun before these were held.
+				const sources = await this.#readSources(known);
+				const now = await touched(new PageDraft(sources, summaries));
+				if (now.some((slug) => !held.has(slug))) return { more: now };
+				return { value: await this.#commit(new PageDraft(sources, summaries), plan) };
+			});
+			if (!done.more) return done.value;
+			if (tries >= WRITE_TRIES) throw new ChangedMeanwhileError();
+			slugs = [...held, ...done.more];
+		}
+	}
+
+	async #commit(draft, plan) {
+		const value = await plan(draft);
+		const left = await this.#operations.commit(draft.steps);
+		if (left.length) throw new ArticleConflictError(t('{pages} 刚被别处改过，没有写入，要写的那份存进了它的历史版本；其他页面已经改好', { pages: left.join(t('、')) }));
+		return value;
+	}
+
+	/**
+	 * Does the rest of the changes to several pages that a program ended in the middle of (page-operations.mjs). Asked
+	 * by whoever starts, or is about to make another. Never throws, and leaves alone what a program still running does.
+	 */
+	finishInterrupted() {
+		return this.#operations.recover();
+	}
+
+	/** What the author is to know of the changes finished so (a page that had been changed since), given to `tell` once. */
+	tellInterrupted(tell) {
+		return this.#operations.tellLeft(tell);
+	}
+
+	/** One step of a change to several pages (page-draft.mjs), its page held; done already, it is only found so. */
+	async #carry(step, { live, again }) {
+		const paths = articleBundlePaths(this.blogRoot, step.slug);
+		if (step.do === 'renamed') {
+			// Kept outside the pages, and not worth undoing the rename for.
+			await Promise.resolve(this.renamed?.(step.slug, step.to)).catch((error) => console.warn(`[retainnote] ${error instanceof Error ? error.message : error}`));
+			return 'done';
+		}
+		if (step.do === 'move') return this.#moveFolder(paths, step);
+		const readNow = () => readFile(paths.markdown, 'utf8').catch((error) => {
+			if (error?.code === 'ENOENT') return null;
+			throw error;
+		});
+		if (step.do === 'make') {
+			const there = live ? null : await readNow();
+			// Its text goes in last: with it, the page is whole.
+			if (there !== null) return there === step.next ? 'done' : 'changed';
+			await this.#create(paths, step.next, step, { begun: !live });
+			return 'done';
+		}
+		return triedAgain(async () => {
+			const source = await readNow();
+			if (source === null) return 'gone';
+			if (source === step.next) return 'done';
+			if (source !== step.was) {
+				// Only who thought of it can say what it makes of another text.
+				if (!step.change) return 'changed';
+				const next = step.change(source);
+				if (next === source) return 'done';
+				Object.assign(step, { was: source, next });
+				await again(step);
+			}
+			if (step.keep) await this.#keep(step.slug, source, step.keepWith);
+			await this.#replace(paths.markdown, source, step.next);
+			return 'done';
+		});
+	}
+
+	/** A page's folder moved (another name, the trash), unless its text is not the one it was to be moved with. */
+	async #moveFolder(paths, { to, was, folder }) {
+		const target = resolve(this.blogRoot, to);
+		const look = (path) => lstat(path, { bigint: true }).catch((error) => {
+			if (error?.code === 'ENOENT') return null;
+			throw error;
+		});
+		const [from, there] = await Promise.all([look(paths.directory), look(target)]);
+		// There, and it is that folder: the one under the old name now, if any, is another page.
+		if (there && (!from || String(there.ino) === folder)) return 'done';
+		if (!from) return 'gone';
+		if (there || (await readFile(paths.markdown, 'utf8').catch(() => null)) !== was) return 'changed';
+		await mkdir(dirname(target), { recursive: true });
+		await rename(paths.directory, target);
+		for (const parent of new Set([dirname(target), this.blogRoot])) await syncFolder(parent);
+		return 'done';
 	}
 
 	/**
@@ -181,8 +336,12 @@ export class ArticleRepository {
 		return articles;
 	}
 
-	/** Every page's Markdown and modification time, shared with concurrent startup consumers. */
-	sources() {
+	/**
+	 * Every page's Markdown and modification time, shared with concurrent startup consumers: whole, what a program was
+	 * cut off in the middle of finished first (the old databases are made pages from these).
+	 */
+	async sources() {
+		await this.finishInterrupted();
 		return this.#sources();
 	}
 
@@ -290,7 +449,8 @@ export class ArticleRepository {
 		return reading;
 	}
 
-	async #readSources() {
+	/** `known`: pages read before, by folder name, not read again while their file is the same by its time and length. */
+	async #readSources(known = null) {
 		let entries;
 		try {
 			entries = await readdir(this.blogRoot, { withFileTypes: true });
@@ -306,8 +466,13 @@ export class ArticleRepository {
 			const batch = await Promise.all(pages.slice(start, start + READ_BATCH).map(async ({ name: slug }) => {
 				const markdown = articleBundlePaths(this.blogRoot, slug).markdown;
 				try {
+					const was = known?.get(slug);
+					if (was) {
+						const info = await stat(markdown);
+						if (info.mtimeMs === was.modified && info.size === was.size) return was;
+					}
 					const [source, info] = await Promise.all([readFile(markdown, 'utf8'), stat(markdown)]);
-					return { slug, source, modified: info.mtimeMs };
+					return { slug, source, modified: info.mtimeMs, size: info.size };
 				} catch (error) {
 					if (error?.code !== 'ENOENT') throw error;
 					return null;
@@ -341,40 +506,50 @@ export class ArticleRepository {
 	 * its own folder, where its `./img/…` links then find them. With `link`, the
 	 * page it is under links to it at its end (as Notion's page block; a
 	 * database's rows not: its table lists them), what that page was kept first.
+	 * `inParent` (its text in, its text out) says what else becomes of that page
+	 * (the section taken out of it): both are written, or, when it throws, neither.
 	 */
-	async create({ slug, title, parent = '', body = '', files = [], type = '', kind = '', link = false, description, tags, props, order, icon, heroImage }) {
+	async create({ slug, title, parent = '', body = '', files = [], type = '', kind = '', link = false, inParent = null, description, tags, props, order, icon, heroImage }) {
 		assertArticleSlug(slug);
 		if (parent) assertArticleSlug(parent);
 		if (typeof body !== 'string' || !Array.isArray(files)) throw new ArticleValidationError(t('新页面的内容无效'));
 		const paths = articleBundlePaths(this.blogRoot, slug);
 		const source = createArticleSource({ title, parent, body, type, kind, description, tags, props, order, icon, heroImage });
-		// Making the folder is taking the name: two made at once, one of them is refused.
-		await this.exclusive(slug, () => this.#create(paths, source, { parent, body, files, heroImage }));
-		this.#parents?.set(slug, parent);
+		const make = { parent, body, files, heroImage };
 		// Its link's words its title, or 无标题 till it has one (they follow it as it is typed: #titleChanged).
-		if (link && parent) await this.#rewrite(parent, (source) => withPageBlock(source, slug, String(title ?? '').trim() || '无标题'), { keep: true }); // i18n-ignore: the words of the link to it
+		const change = inParent ?? (link ? (text) => withPageBlock(text, slug, String(title ?? '').trim() || '无标题') : null); // i18n-ignore: the words of the link to it
+		// Making the folder is taking the name: two made at once, one of them is refused.
+		if (!parent || !change) await this.exclusive(slug, () => this.#create(paths, source, make));
+		else {
+			await this.changeTogether([slug, parent], async (pages) => {
+				await assertFree(paths.directory, t('该页面目录已经存在'));
+				pages.make(slug, source, make);
+				pages.change(parent, change, { keep: true, needs: [slug] });
+			});
+		}
+		this.#parents?.set(slug, parent);
 		return { slug };
 	}
 
-	async #create(paths, source, { parent, body, files, heroImage }) {
+	/** `begun`: by a program that ended before it was whole: its folder is this page's. */
+	async #create(paths, source, { parent, body, files, heroImage }, { begun = false } = {}) {
 		try {
 			await mkdir(paths.directory);
 		} catch (error) {
-			if (error?.code === 'EEXIST') throw new ArticleConflictError(t('该页面目录已经存在'));
-			throw error;
+			if (error?.code !== 'EEXIST') throw error;
+			if (!begun) throw new ArticleConflictError(t('该页面目录已经存在'));
+			for (const file of await filesUnder(paths.directory)) if (file.endsWith('.tmp')) await rm(join(paths.directory, file), { force: true });
 		}
 		try {
 			await Promise.all(ARTICLE_FOLDERS.map((name) => mkdir(paths[name], { recursive: true })));
-			await Promise.all([
-				writeFile(paths.markdown, source, { encoding: 'utf8', flag: 'wx' }),
-				writeFile(paths.views, DEFAULT_ARTICLE_VIEWS, { encoding: 'utf8', flag: 'wx' }),
-			]);
-			// The RetainNote's own page (disk-backups.mjs: not one made outside it).
-			toldWritten(paths.markdown, source);
+			await writeFile(paths.views, DEFAULT_ARTICLE_VIEWS, { encoding: 'utf8', flag: begun ? 'w' : 'wx' });
 			if (parent) {
 				const cover = heroImage ? articlePath(heroImage) : null;
 				await this.#copyParentFiles(parent, paths.directory, body, cover ? [...files, cover] : files);
 			}
+			// Last, and on the disk: a page is there once its text is, and what it was made from may be taken away then.
+			await atomicWriteText(paths.markdown, source, { durable: true });
+			await syncFolder(this.blogRoot);
 		} catch (error) {
 			// Not half an article.
 			await rm(paths.directory, { recursive: true, force: true }).catch(() => {});
@@ -402,8 +577,7 @@ export class ArticleRepository {
 			}
 			const target = resolveInside(into, file);
 			await mkdir(dirname(target), { recursive: true });
-			await cp(real, target, { errorOnExist: false, force: false });
-			toldMade(target);
+			if (!(await lstat(target).catch(() => null))) await copyWhole(real, target);
 		}
 	}
 
@@ -413,35 +587,37 @@ export class ArticleRepository {
 	 * changes; the pages under it (`parent:` its old name) are put under its new one.
 	 */
 	async rename(slug, to, { site } = {}) {
-		articleBundlePaths(this.blogRoot, slug);
+		const from = articleBundlePaths(this.blogRoot, slug);
 		assertArticleSlug(to);
-		const moved = await this.exclusiveAll([slug, to], async () => {
-			const from = articleBundlePaths(this.blogRoot, slug);
-			await assertReadableBundle(from);
-			if (to === slug) return false;
-			const target = articleBundlePaths(this.blogRoot, to);
-			await assertFree(target.directory);
-			await rename(from.directory, target.directory);
-			return true;
+		await assertReadableBundle(from);
+		if (to === slug) return { slug, relinked: 0 };
+		const target = articleBundlePaths(this.blogRoot, to).directory;
+		/** The pages whose links followed it. */
+		const relinked = new Set();
+		await this.#changeAmong((pages) => [slug, to, ...pages.under(slug), ...pages.mentioning(slug)], async (pages) => {
+			const { directory } = await assertReadableBundle(from);
+			await assertFree(target);
+			const touched = new Set([...pages.under(slug), ...pages.mentioning(slug)]);
+			pages.rename(slug, to, { path: relative(this.blogRoot, target), folder: directory.ino });
+			for (const page of touched) {
+				if (page !== slug && pages.summary(page).parent === slug) pages.change(page, (source) => withFields(source, { parent: to }), { needs: [slug] });
+				// The links to it in the articles (its own too) follow it to its new address; a database's blocks in
+				// other pages name it by its folder.
+				const at = page === slug ? to : page;
+				pages.change(at, (source) => {
+					const next = relinkDatabases(relinkArticle(source, slug, to, { site }).source, slug, to);
+					if (next !== source) relinked.add(at);
+					return next;
+				}, { keep: true, needs: [slug] });
+			}
 		});
-		if (!moved) return { slug, relinked: 0 };
-		// Kept outside it, and not worth undoing the rename for.
-		await Promise.resolve(this.renamed?.(slug, to)).catch((error) => console.warn(`[retainnote] ${error instanceof Error ? error.message : error}`));
-		for (const child of await this.#children(slug)) await this.#rewrite(child, (source) => withFields(source, { parent: to }));
 		if (this.#parents?.has(slug)) {
 			const parent = this.#parents.get(slug);
 			this.#parents.delete(slug);
 			this.#parents.set(to, parent);
 			for (const [child, place] of this.#parents) if (place === slug) this.#parents.set(child, to);
 		}
-		// The links to it in the articles (its own too) follow it to its new address.
-		let relinked = 0;
-		for (const { slug: page, source } of await this.#sources()) {
-			if (!source.includes(slug)) continue;
-			// A database's blocks in other pages name it by its folder.
-			if (await this.#rewrite(page, (text) => relinkDatabases(relinkArticle(text, slug, to, { site }).source, slug, to), { keep: true })) relinked += 1;
-		}
-		return { slug: to, relinked };
+		return { slug: to, relinked: relinked.size };
 	}
 
 	/**
@@ -452,75 +628,126 @@ export class ArticleRepository {
 	 * they then have (put before the first or after the last, only it is). Without, after the pages given an order there, if any.
 	 * `drawn`: its page block was put there already (a row dropped among the page's lines). `back`: its last move taken back (撤销): the order it had, its page block where it was, if that page is still as it was left.
 	 */
-	async setParent(slug, parent, { before = '', after = '', back = false, drawn = false } = {}) {
+	async setParent(slug, parent, options = {}) {
 		assertArticleSlug(slug);
 		if (parent) assertArticleSlug(parent);
-		// The pages around it numbered again, each in its own queue once this one's is done.
-		const others = await this.exclusive(slug, async () => {
-			await assertReadableBundle(articleBundlePaths(this.blogRoot, slug));
-			const pages = (await this.#sources()).map(({ slug: page, source }) => ({ slug: page, source, ...articleSummary(source, page) }));
-			const bySlug = new Map(pages.map((page) => [page.slug, page]));
-			if (parent) {
-				if (!bySlug.has(parent)) throw new ArticleNotFoundError(t('上级页面不存在'));
-				for (let at = parent, steps = 0; at && steps <= pages.length; at = bySlug.get(at)?.parent ?? '', steps += 1) {
-					if (at === slug) throw new ArticleValidationError(t('不能放到它自己或它下面的页面下面'));
-				}
-			}
-			const next = bySlug.get(before || after);
-			if ((before || after) && (!next || next.parent !== parent || next.slug === slug)) throw new ArticleValidationError(t('要放在旁边的页面不在那里'));
-			const siblings = pages.filter((page) => page.parent === parent && page.slug !== slug).sort(comparePages);
-			const moved = bySlug.get(slug);
-			const was = { from: moved.parent ?? '', title: moved.title || slug, order: moved.order };
-			const last = back ? this.#moves.get(slug) : null;
-			if (last && last.from === parent && last.to === was.from) {
-				await this.#writeFields(slug, { parent, order: typeof last.order === 'number' ? last.order : null });
-				return { ...was, renumbered: [], last };
-			}
-			// Under another page now: no longer a row of a database of the one it left.
-			const left = (moved.parent ?? '') !== parent && moved.database ? { database: null } : {};
-			if (next) {
-				const index = siblings.indexOf(next) + (after ? 1 : 0);
-				// Before the first of them: a number less than its, the others' files let be (a database's 新建, however many rows).
-				// After the last, one more.
-				if (typeof next.order === 'number' && (index === 0 || index === siblings.length)) {
-					await this.#writeFields(slug, { parent, order: next.order + (after ? 10 : -10), ...left });
-					return { ...was, renumbered: [] };
-				}
-				const placed = [...siblings.slice(0, index), moved, ...siblings.slice(index)];
-				const renumbered = [];
-				for (const [index, page] of placed.entries()) {
-					if (page === moved) await this.#writeFields(slug, { parent, order: (index + 1) * 10, ...left });
-					else if (page.order !== (index + 1) * 10) renumbered.push([page.slug, (index + 1) * 10]);
-				}
-				return { ...was, renumbered };
-			}
-			const ordered = siblings.filter((page) => typeof page.order === 'number');
-			const lastOrder = ordered.length ? Math.max(...ordered.map((page) => page.order)) : null;
-			await this.#writeFields(slug, { parent, order: lastOrder !== null ? lastOrder + 10 : !siblings.length && bySlug.get(parent)?.type === 'database' ? 10 : null, ...left });
-			return { ...was, renumbered: [] };
-		});
-		for (const [page, order] of others.renumbered) await this.#rewrite(page, (source) => withFields(source, { order }));
+		await assertReadableBundle(articleBundlePaths(this.blogRoot, slug));
+		const move = await this.#changeAmong(
+			(pages) => {
+				this.#planMove(pages, slug, parent, options);
+				return [slug, ...pages.touched];
+			},
+			(pages) => this.#planMove(pages, slug, parent, options),
+		);
 		this.#parents?.set(slug, parent);
-		// As Notion has it: a page moved under another is a page block at the end of it, and no longer one in the page
-		// it left (only a line that is just a link to it; a link in a sentence stays).
-		if (others.from !== parent) {
-			const { last } = others;
-			const move = { from: others.from, to: parent, order: others.order, left: null, given: false };
-			// (Taken back: one it had there before is let be.)
-			if (others.from && (!last || last.given)) {
-				await this.#rewrite(others.from, (source) => {
-					const without = withoutPageBlock(source, slug);
-					move.left = without === source ? null : { source, without };
-					return without;
-				});
-			}
-			if (last?.left) await this.#rewrite(parent, (source) => (source === last.left.without ? last.left.source : withPageBlock(source, slug, others.title)));
-			else if (parent && !last) move.given = (await this.#rewrite(parent, (source) => withPageBlock(source, slug, others.title))) || drawn;
+		if (move) {
 			this.#moves.delete(slug);
-			if (!last) this.#moves.set(slug, move);
+			if (!move.back) this.#moves.set(slug, move);
 			if (this.#moves.size > MOVES_KEPT) this.#moves.delete(this.#moves.keys().next().value);
 		}
 		return { slug, parent };
+	}
+
+	/** What `setParent` changes, in `pages`; the move, for taking it back (null: under the same page still). */
+	#planMove(pages, slug, parent, { before = '', after = '', back = false, drawn = false } = {}) {
+		if (!pages.has(slug)) throw new ArticleNotFoundError();
+		if (parent) {
+			if (!pages.has(parent)) throw new ArticleNotFoundError(t('上级页面不存在'));
+			for (let at = parent, steps = 0; at && steps <= pages.size; at = pages.has(at) ? pages.summary(at).parent ?? '' : '', steps += 1) {
+				if (at === slug) throw new ArticleValidationError(t('不能放到它自己或它下面的页面下面'));
+			}
+		}
+		const moved = pages.summary(slug);
+		const from = moved.parent ?? '';
+		const title = moved.title || slug;
+		const next = before || after;
+		if (next && (!pages.has(next) || pages.summary(next).parent !== parent || next === slug)) throw new ArticleValidationError(t('要放在旁边的页面不在那里'));
+		const last = back ? this.#moves.get(slug) : null;
+		const undone = last && last.from === parent && last.to === from ? last : null;
+		// Under another page now: no longer a row of a database of the one it left.
+		const left = from !== parent && moved.database ? { database: null } : {};
+		const place = (order) => pages.change(slug, (source) => withFields(source, { parent, order, ...left }));
+		/** The pages around it numbered again. */
+		const renumbered = [];
+		if (undone) pages.change(slug, (source) => withFields(source, { parent, order: typeof undone.order === 'number' ? undone.order : null }));
+		else {
+			const siblings = pages.under(parent).filter((page) => page !== slug).map((page) => ({ ...pages.summary(page), slug: page })).sort(comparePages);
+			if (next) {
+				const beside = siblings.find((page) => page.slug === next);
+				const index = siblings.indexOf(beside) + (after ? 1 : 0);
+				// Before the first of them: a number less than its, the others' files let be (a database's 新建, however many rows).
+				// After the last, one more.
+				if (typeof beside.order === 'number' && (index === 0 || index === siblings.length)) place(beside.order + (after ? 10 : -10));
+				else {
+					place((index + 1) * 10);
+					for (const [at, page] of siblings.entries()) {
+						const order = (at < index ? at + 1 : at + 2) * 10;
+						if (page.order !== order) renumbered.push([page.slug, order]);
+					}
+				}
+			} else {
+				const orders = siblings.map((page) => page.order).filter((order) => typeof order === 'number');
+				place(orders.length ? Math.max(...orders) + 10 : !siblings.length && parent && pages.summary(parent).type === 'database' ? 10 : null);
+			}
+		}
+		// As Notion has it: a page moved under another is a page block at the end of it, and no longer one in the page
+		// it left (only a line that is just a link to it; a link in a sentence stays). There first, then no longer here.
+		const move = from === parent ? null : { from, to: parent, order: moved.order, left: null, given: false, back: Boolean(undone) };
+		if (move && parent && undone?.left) pages.change(parent, (source) => (source === undone.left.without ? undone.left.source : withPageBlock(source, slug, title)), { needs: [slug] });
+		else if (move && parent && !undone) {
+			pages.change(parent, (source) => {
+				const given = withPageBlock(source, slug, title);
+				move.given = given !== source || drawn;
+				return given;
+			}, { needs: [slug] });
+		}
+		// (Taken back: one it had there before is let be.)
+		if (move && from && pages.has(from) && (!undone || undone.given)) {
+			pages.change(from, (source) => {
+				const without = withoutPageBlock(source, slug);
+				move.left = without === source ? null : { source, without };
+				return without;
+			}, { needs: [slug] });
+		}
+		for (const [page, order] of renumbered) pages.change(page, (source) => withFields(source, { order }));
+		return move;
+	}
+
+	/**
+	 * To the trash: the page with those under it, or (`lift`) alone, those under it put under the page it was under.
+	 * `place`: where in the trash a page goes (`ArticleFileManager.trashPlace`). The pages gone, and their names there,
+	 * the lowest first.
+	 * @param {string} slug
+	 * @param {{ lift?: boolean, place: (slug: string) => Promise<{ trashed: string, trashedTo: string }> }} options
+	 */
+	async trash(slug, { lift = false, place }) {
+		const planned = (pages) => {
+			if (!pages.has(slug)) throw new ArticleNotFoundError();
+			if (!lift) return [slug, ...pages.below(slug)];
+			const above = pages.summary(slug).parent ?? '';
+			for (const child of pages.under(slug)) this.#planMove(pages, child, pages.has(above) ? above : '');
+			return [slug];
+		};
+		return this.#changeAmong(
+			(pages) => {
+				const going = planned(pages);
+				return [...going, ...pages.touched];
+			},
+			async (pages) => {
+				const deleted = planned(pages);
+				const trashed = [];
+				for (const page of [...deleted].reverse()) trashed.push(await this.#planTrash(pages, page, place));
+				return { deleted, trashed };
+			},
+		);
+	}
+
+	/** The page put in the trash once those it `needs` are written; its name there. */
+	async #planTrash(pages, slug, place, needs = []) {
+		const { directory } = await assertReadableBundle(articleBundlePaths(this.blogRoot, slug));
+		const { trashed, trashedTo } = await place(slug);
+		pages.move(slug, { path: relative(this.blogRoot, trashedTo), folder: directory.ino, needs });
+		return trashed;
 	}
 
 	/**
@@ -545,8 +772,10 @@ export class ArticleRepository {
 			const from = this.#parents.get(slug);
 			this.#parents.set(slug, parent);
 			if (from === undefined || from === parent) continue;
-			if (from) await this.#rewrite(from, (text) => withoutPageBlock(text, slug));
-			if (parent) await this.#rewrite(parent, (text) => withPageBlock(text, slug, title || '无标题')); // i18n-ignore: the words of the link to it
+			await this.changeTogether([from, parent].filter(Boolean), (pages) => {
+				if (pages.has(parent)) pages.change(parent, (text) => withPageBlock(text, slug, title || '无标题')); // i18n-ignore: the words of the link to it
+				if (pages.has(from)) pages.change(from, (text) => withoutPageBlock(text, slug));
+			});
 		}
 	}
 
@@ -609,67 +838,44 @@ export class ArticleRepository {
 	 * that page's folder (its own names kept: one there already stays), the
 	 * pages under it go under that page, and links to it go to that page.
 	 * `before(parent, source)` is told the parent's text as it was, first. The
-	 * article itself is left for the caller to put in the trash.
+	 * article itself goes to the trash with `trash` (where in it: `trash`'s
+	 * `place`), once all that is written; without, it is left for the caller to.
+	 * @param {string} slug
+	 * @param {{ site?: string, before?: (parent: string, source: string) => unknown, trash?: ((slug: string) => Promise<{ trashed: string, trashedTo: string }>) | null }} [options]
 	 */
-	async merge(slug, { site, before } = {}) {
+	async merge(slug, { site, before, trash = null } = {}) {
 		assertArticleSlug(slug);
 		const own = articleBundlePaths(this.blogRoot, slug);
 		await assertReadableBundle(own);
 		const { parent } = articleSummary(await readFile(own.markdown, 'utf8'), slug);
 		if (!parent) throw new ArticleValidationError(t('它不在别的页面下面，没有可以并入的上级'));
-		await this.exclusiveAll([slug, parent], async () => {
+		const above = articleBundlePaths(this.blogRoot, parent);
+		const trashed = await this.#changeAmong((pages) => [slug, parent, ...pages.under(slug), ...pages.mentioning(slug)], async (pages) => {
 			await assertReadableBundle(own);
-			const source = await readFile(own.markdown, 'utf8');
-			const { title, parent: now } = articleSummary(source, slug);
 			// Moved while it waited: the page it is under now is not one of those held.
-			if (now !== parent) throw new ArticleConflictError(t('文件已被其他程序修改，请重新载入后再保存'));
-			const above = articleBundlePaths(this.blogRoot, parent);
+			if (pages.summary(slug).parent !== parent) throw new ArticleConflictError(t('文件已被其他程序修改，请重新载入后再保存'));
 			await assertReadableBundle(above);
-			const parentSource = await readFile(above.markdown, 'utf8');
+			const source = pages.source(slug);
 			// Its files first, so what the section links to is there once the section is; one of the same name
 			// that is another file is copied under another name, and the section's links to it changed.
 			const renamed = await mergeFiles(own.directory, above.directory);
 			const body = relinkFiles(source.replace(/^(?:\uFEFF)?---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/u, '').trim(), renamed);
-			const section = `## ${title}\n\n${body}`.trim();
-			const document = parseRetainNoteDocument(parentSource);
-			// There already (a merge stopped halfway, asked again): not twice.
-			if (document.body.raw.replace(/\r\n/gu, '\n').includes(section.replace(/\r\n/gu, '\n'))) return;
-			await before?.(parent, parentSource);
-			const merged = replaceRetainNoteDocumentBody(document, withPageInstead(document.body.raw, slug, section));
-			await this.#replace(above.markdown, parentSource, merged);
+			const section = `## ${pages.summary(slug).title}\n\n${body}`.trim();
+			const following = new Set([...pages.under(slug), ...pages.mentioning(slug)]);
+			pages.change(parent, (text) => {
+				const document = parseRetainNoteDocument(text);
+				// There already (a merge stopped halfway, asked again): not twice.
+				if (document.body.raw.replace(/\r\n/gu, '\n').includes(section.replace(/\r\n/gu, '\n'))) return text;
+				return replaceRetainNoteDocumentBody(document, withPageInstead(document.body.raw, slug, section));
+			}, { keep: before ? (page, text) => before(page, text) : true });
+			for (const page of following) {
+				if (page === slug) continue;
+				if (pages.summary(page).parent === slug) pages.change(page, (text) => withFields(text, { parent }), { needs: page === parent ? [] : [parent] });
+				pages.change(page, (text) => relinkArticle(text, slug, parent, { site }).source, { keep: true, needs: page === parent ? [] : [parent] });
+			}
+			return trash ? this.#planTrash(pages, slug, trash, [parent]) : null;
 		});
-		for (const child of await this.#children(slug)) await this.#rewrite(child, (source) => withFields(source, { parent }));
-		for (const { slug: page, source: text } of await this.#sources()) {
-			if (page === slug || !text.includes(slug)) continue;
-			await this.#rewrite(page, (current) => relinkArticle(current, slug, parent, { site }).source, { keep: true });
-		}
-		return { slug, parent };
-	}
-
-	/**
-	 * Changes another article than the one whose queue this runs in: in its own queue, read again there
-	 * (whatever was saved meanwhile is what is changed), its text kept as a version first when `keep`.
-	 * Whether it changed; an article gone meanwhile is left gone.
-	 * @param {(source: string) => string} change
-	 */
-	#rewrite(slug, change, { keep = false } = {}) {
-		return this.exclusive(slug, async () => {
-			const { markdown } = articleBundlePaths(this.blogRoot, slug);
-			return triedAgain(async () => {
-				let source;
-				try {
-					source = await readFile(markdown, 'utf8');
-				} catch (error) {
-					if (error?.code === 'ENOENT') return false;
-					throw error;
-				}
-				const next = change(source);
-				if (next === source) return false;
-				if (keep) await this.#keep(slug, source);
-				await this.#replace(markdown, source, next);
-				return true;
-			});
-		});
+		return { slug, parent, ...(trashed ? { trashed } : {}) };
 	}
 
 	/**
@@ -687,27 +893,12 @@ export class ArticleRepository {
 	}
 
 	/** Keeps a version of the article; one that cannot be kept stops nothing (it is said in the server's log). */
-	async #keep(slug, source) {
+	async #keep(slug, source, keep = this.keep) {
 		try {
-			await this.keep?.(slug, source);
+			await keep?.(slug, source);
 		} catch (error) {
 			console.warn(`[retainnote] 没能存下 ${slug} 的历史版本：${error instanceof Error ? error.message : error}`); // i18n-ignore: developer log
 		}
-	}
-
-	/** The folder names of the pages right under `slug`. */
-	async #children(slug) {
-		return (await this.#sources()).filter(({ source, slug: page }) => articleSummary(source, page).parent === slug).map(({ slug: page }) => page);
-	}
-
-	/** Sets the article's tree fields (withFields), in its own queue (the caller's). */
-	async #writeFields(slug, fields) {
-		const { markdown } = articleBundlePaths(this.blogRoot, slug);
-		await triedAgain(async () => {
-			const source = await readFile(markdown, 'utf8');
-			const next = withFields(source, fields);
-			if (next !== source) await this.#replace(markdown, source, next);
-		});
 	}
 
 	/**
@@ -813,14 +1004,14 @@ export class ArticleRepository {
 	 */
 	async save(slug, change, { site, before } = {}) {
 		const { retitle, ...saved } = await this.exclusive(slug, () => typeof change === 'function'
-			? triedAgain(() => this.#save(slug, change, { before }))
-			: this.#save(slug, change, { before }));
-		// The links in the other articles: once this one's queue is done (#rewrite).
-		const retitled = retitle ? await this.#titleChanged(slug, retitle.from, retitle.to, { site }) : 0;
+			? triedAgain(() => this.#save(slug, change, { site, before }))
+			: this.#save(slug, change, { site, before }));
+		// The links in the other articles: once this one's queue is done, those articles held themselves.
+		const retitled = retitle ? await this.#titleChanged(slug, retitle.from, retitle.to, { site, owed: retitle.owed }) : 0;
 		return retitled ? { ...saved, retitled } : saved;
 	}
 
-	async #save(slug, change, { before }) {
+	async #save(slug, change, { site, before }) {
 		const transform = typeof change === 'function';
 		if (!transform && typeof change.source !== 'string') throw new ArticleValidationError(t('页面内容必须是文本'));
 		const paths = articleBundlePaths(this.blogRoot, slug);
@@ -851,14 +1042,43 @@ export class ArticleRepository {
 		const stillSamePage = async () => {
 			if (!transform && change.expectedIdentity) samePage((await assertReadableBundle(paths)).directory);
 		};
-		// Saved even when the properties are wrong, so nothing typed is lost; `problems` says what to fix.
-		if (expected || transform) await this.#replace(paths.markdown, current, nextSource, { before: stillSamePage });
-		else await atomicWriteText(paths.markdown, nextSource, { durable: true, before: stillSamePage });
-		const revision = bundleRevision(nextSource, viewsSource);
 		// Titles as typed; a page not named is linked to as 无标题 (`/page`), which its links follow from when it is named.
 		const was = articleSummary(current, '').title || '无标题'; // i18n-ignore: the words of the links to it
 		const is = articleSummary(nextSource, '').title || '无标题'; // i18n-ignore: the words of the links to it
-		return { revision, problems: articleProblems(nextSource), ...(was !== is ? { retitle: { from: was, to: is } } : {}) };
+		// Written down before the title is: this program ending before the links have followed it, nothing would say what
+		// they were called. Once while a title is typed, from what it was at first.
+		const owed = was !== is && !this.#titles.has(slug) ? await this.#oweLinks({ slug, from: was, site }) : null;
+		try {
+			// Saved even when the properties are wrong, so nothing typed is lost; `problems` says what to fix.
+			if (expected || transform) await this.#replace(paths.markdown, current, nextSource, { before: stillSamePage });
+			else await atomicWriteText(paths.markdown, nextSource, { durable: true, before: stillSamePage });
+		} catch (error) {
+			await owed?.paid().catch(() => {});
+			throw error;
+		}
+		const revision = bundleRevision(nextSource, viewsSource);
+		return { revision, problems: articleProblems(nextSource), ...(was !== is ? { retitle: { from: was, to: is, owed } } : {}) };
+	}
+
+	/** That the links to a page are to follow its title, written down (`PageOperations.owe`); not there to be written, the title is saved all the same. */
+	async #oweLinks(owed) {
+		try {
+			return await this.#operations.owe({ links: owed });
+		} catch (error) {
+			console.warn(`[retainnote] ${error instanceof Error ? error.message : error}`);
+			return null;
+		}
+	}
+
+	/** Something owed by a program that ended: the links to a page follow the title it has now. */
+	async #settle({ links: { slug, from, site } }) {
+		const source = await readFile(articleBundlePaths(this.blogRoot, slug).markdown, 'utf8').catch((error) => {
+			if (error?.code === 'ENOENT') return null;
+			throw error;
+		});
+		if (source === null) return;
+		const now = articleSummary(source, '').title || '无标题'; // i18n-ignore: the words of the links to it
+		if (now !== from) await this.#retitleLinks(slug, from, now, { site });
 	}
 
 	/**
@@ -866,28 +1086,31 @@ export class ArticleRepository {
 	 * once (in how many articles), or once the title has stayed `retitleAfter` ms (0 then): from the title it
 	 * had before it began to change, so links that happen to read as a title half typed are left alone.
 	 */
-	async #titleChanged(slug, from, to, { site }) {
-		if (!this.retitleAfter) return this.#retitleLinks(slug, from, to, { site });
+	async #titleChanged(slug, from, to, { site, owed = null }) {
+		if (!this.retitleAfter) return this.#followTitle(slug, from, to, { site, owed });
 		const waiting = this.#titles.get(slug);
 		clearTimeout(waiting?.timer);
+		// Two saves at once each wrote it down: the first says from what.
+		if (waiting?.owed) await owed?.paid();
 		const first = waiting?.from ?? from;
+		const paper = waiting?.owed ?? owed;
 		if (first === to) {
 			this.#titles.delete(slug);
+			await paper?.paid();
 			return 0;
 		}
 		const timer = setTimeout(() => {
 			this.#titles.delete(slug);
-			const run = this.#retitleLinks(slug, first, to, { site })
+			const run = this.#followTitle(slug, first, to, { site, owed: paper })
 				.catch((error) => console.warn(`[retainnote] 链接文字没能跟着 ${slug} 的新标题改：${error?.message ?? error}`)) // i18n-ignore: developer log
 				.finally(() => this.#retitling.delete(run));
 			this.#retitling.add(run);
 		}, this.retitleAfter);
 		timer.unref?.();
-		this.#titles.set(slug, { from: first, timer });
+		this.#titles.set(slug, { from: first, timer, owed: paper });
 		return 0;
 	}
 
-	/** The links to `slug` in the other articles whose words are `from`, in words `to`; in how many articles. */
 	/** Resolves once no title is waited on (`retitleAfter`) and the links that follow one are written. For tests. */
 	async settled() {
 		while (this.#titles.size || this.#retitling.size) {
@@ -896,14 +1119,32 @@ export class ArticleRepository {
 		}
 	}
 
-	async #retitleLinks(slug, from, to, { site }) {
-		let retitled = 0;
-		for (const { slug: page, source } of await this.#sources()) {
-			// Not parsed unless it may link there: a book's text takes a while to parse.
-			if (page === slug || !source.includes(slug)) continue;
-			if (await this.#rewrite(page, (text) => retitleArticleLinks(text, slug, from, to, { site }).source, { keep: true })) retitled += 1;
+	/** `#retitleLinks`, and what was written down of it done with; not done now, left for the next program to do. */
+	async #followTitle(slug, from, to, { site, owed }) {
+		try {
+			const retitled = await this.#retitleLinks(slug, from, to, { site });
+			await owed?.paid();
+			return retitled;
+		} catch (error) {
+			await owed?.leave();
+			throw error;
 		}
-		return retitled;
+	}
+
+	/** The links to `slug` in the other articles whose words are `from`, in words `to`; in how many articles. */
+	async #retitleLinks(slug, from, to, { site }) {
+		const linking = (pages) => pages.mentioning(slug).filter((page) => page !== slug);
+		const retitled = new Set();
+		await this.#changeAmong(linking, (pages) => {
+			for (const page of linking(pages)) {
+				pages.change(page, (source) => {
+					const next = retitleArticleLinks(source, slug, from, to, { site }).source;
+					if (next !== source) retitled.add(page);
+					return next;
+				}, { keep: true });
+			}
+		});
+		return retitled.size;
 	}
 
 	saveMoleculeView(slug, key, change) {
@@ -973,22 +1214,14 @@ async function assertReadableBundle(paths) {
 }
 
 /** No article, or anything else, has this folder yet. */
-async function assertFree(directory) {
+async function assertFree(directory, said = t('已经有一个叫 {name} 的页面了', { name: basename(directory) })) {
 	try {
 		await lstat(directory);
 	} catch (error) {
 		if (error?.code === 'ENOENT') return;
 		throw error;
 	}
-	throw new ArticleConflictError(t('已经有一个叫 {name} 的页面了', { name: basename(directory) }));
-}
-
-export class ArticleNotFoundError extends Error {
-	constructor(message = t('页面不存在')) {
-		super(message);
-		this.name = 'ArticleNotFoundError';
-		this.statusCode = 404;
-	}
+	throw new ArticleConflictError(said);
 }
 
 /** A citation in Markdown: `[@key]`, `[see @key, p. 3]`. */
@@ -1023,6 +1256,20 @@ async function filesUnder(folder, prefix = '') {
 	return found;
 }
 
+/** `source` copied to `target`, where there is nothing: whole or not at all, else one cut short would be taken for another file next time. */
+async function copyWhole(source, target) {
+	const temporary = `${target}.${randomUUID()}.tmp`;
+	try {
+		await cp(source, temporary);
+		await syncFile(temporary);
+		await rename(temporary, target);
+	} catch (error) {
+		await rm(temporary, { force: true }).catch(() => {});
+		throw error;
+	}
+	toldMade(target);
+}
+
 async function sameFile(left, right) {
 	const [a, b] = await Promise.all([stat(left), stat(right)]);
 	if (a.size !== b.size) return false;
@@ -1045,13 +1292,12 @@ async function mergeFiles(from, into) {
 			const there = await lstat(target).catch(() => null);
 			if (!there) {
 				await mkdir(dirname(target), { recursive: true });
-				await cp(source, target, { errorOnExist: true, force: false });
-				toldMade(target);
+				await copyWhole(source, target);
 				continue;
 			}
 			if (there.isFile() && (await sameFile(source, target))) continue;
 			if (file === 'assets/refs.bib' && there.isFile()) {
-				await atomicWriteText(target, mergedLibrary(await readFile(target, 'utf8'), await readFile(source, 'utf8')));
+				await atomicWriteText(target, mergedLibrary(await readFile(target, 'utf8'), await readFile(source, 'utf8')), { durable: true });
 				continue;
 			}
 			const extension = extname(file);
@@ -1061,10 +1307,7 @@ async function mergeFiles(from, into) {
 				const other = resolveInside(into, name);
 				const taken = await lstat(other).catch(() => null);
 				if (taken && !(taken.isFile() && (await sameFile(source, other)))) continue;
-				if (!taken) {
-					await cp(source, other, { errorOnExist: true, force: false });
-					toldMade(other);
-				}
+				if (!taken) await copyWhole(source, other);
 				renamed.set(file, name);
 				break;
 			}

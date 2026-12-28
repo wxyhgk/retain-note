@@ -29,7 +29,7 @@ const REPOSITORY = 'src/retainnote/server/articles/article-repository.mjs';
 
 test('a page’s index.md is written only in the repository', () => {
 	assert.deepEqual(places(/\b(?:writeFile|writeFileSync|appendFile|appendFileSync|atomicWriteText)\([^;\n]*?(?:\bmarkdown\b|index\.md)/gu), {
-		// A page made (`wx`), a save with no revision to compare, and `#replace`, which all the others go through.
+		// A page made, a save with no revision to compare, and `#replace`, which all the others go through.
 		[REPOSITORY]: 3,
 	});
 });
@@ -39,6 +39,8 @@ test('a page is put in the trash and brought back only while its lock is held', 
 	const held = places(/\bexclusive\([^\n]*?=> manager\.(?:trashArticle|restoreArticle)\(/gu);
 	assert.deepEqual(held, every);
 	assert.deepEqual(Object.keys(every).sort(), ['src/retainnote/ops/retainnote-ops.mjs', 'src/retainnote/server/routes/articles.mjs']);
+	// As a part of something larger the repository moves it, holding it (`trash`, `merge`): it is only told where to.
+	assert.deepEqual(places(/\bmanager\.trashPlace\(/gu), places(/\barticles\.(?:trash|merge)\([^;]*?=> manager\.trashPlace\(/gu));
 });
 
 test('an article’s files are written along with it only by who holds it', () => {

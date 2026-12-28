@@ -46,6 +46,24 @@ async function sync(handle) {
 	}
 }
 
+/** The file at `path`, written another way (a copy), on the disk before what counts on it is. */
+export async function syncFile(path) {
+	const handle = await open(path, 'r+');
+	try {
+		await sync(handle);
+	} finally {
+		await handle.close();
+	}
+}
+
+/** What was made, renamed or deleted in `folder`, on the disk too, where that can be asked (not on Windows). Never throws: it is done already. */
+export async function syncFolder(folder) {
+	if (process.platform === 'win32') return;
+	const handle = await open(folder, 'r').catch(() => null);
+	await handle?.sync().catch(() => {});
+	await handle?.close().catch(() => {});
+}
+
 /**
  * Puts `content` at `targetPath`, whole or not at all.
  * `durable`: on the disk before it takes the old one's place, so a power cut leaves the one or the other, not an
@@ -79,12 +97,8 @@ export async function atomicWriteText(targetPath, content, { durable = false, be
 			}
 		}
 		for (const listener of writeListeners) listener(targetPath, content);
-		// That it took its place, on the disk too (Windows has no such thing for a folder). It is written: nothing to throw for.
-		if (durable && process.platform !== 'win32') {
-			const folder = await open(dirname(targetPath), 'r').catch(() => null);
-			await folder?.sync().catch(() => {});
-			await folder?.close().catch(() => {});
-		}
+		// That it took its place, on the disk too.
+		if (durable) await syncFolder(dirname(targetPath));
 	} catch (error) {
 		await rm(temporaryPath, { force: true }).catch(() => {});
 		throw error;

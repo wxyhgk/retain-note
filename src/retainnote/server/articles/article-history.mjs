@@ -1,6 +1,6 @@
 import { lstat, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 
-import { ArticleNotFoundError } from './article-repository.mjs';
+import { ArticleNotFoundError } from './article-conflict.mjs';
 import { stamp, stampTime } from '../files/history-stamp.mjs';
 import { articleBundlePaths, resolveInside } from '../../../articles/bundle-paths.mjs';
 import { t } from '@blog/i18n/index.mjs';

@@ -287,12 +287,18 @@ export class ArticleFileManager {
 	 */
 	async trashArticle(slug) {
 		const { directory } = await this.#article(slug);
+		const place = await this.trashPlace(slug);
+		await rename(directory, place.trashedTo);
+		return { slug, ...place };
+	}
+
+	/** Where in the trash the article would go, for who moves it there as a part of something larger (`ArticleRepository.trash`, `merge`). */
+	async trashPlace(slug) {
 		const trashed = `${ARTICLE_TRASH}/${trashStamp()}-${slug}`;
 		const trashedTo = join(this.trashRoot, ...trashed.split('/'));
 		await mkdir(dirname(trashedTo), { recursive: true });
-		await rename(directory, trashedTo);
 		await this.#sweep();
-		return { slug, trashedTo, trashed };
+		return { trashedTo, trashed };
 	}
 
 	/** Puts back an article `trashArticle` moved away, under its own name, unless another article has taken it. */
