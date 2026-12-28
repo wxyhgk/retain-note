@@ -55,15 +55,6 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
-      - name: Released installer on small disks (temporary)
-        if: runner.os == 'Windows'
-        continue-on-error: true
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory old | Out-Null
-          Invoke-WebRequest "https://github.com/${{ github.repository }}/releases/download/v2026.12.28.5/RetainNote-Setup.exe" -OutFile old/Setup.exe
-          ./tools/desktop-build/verify-windows-space.ps1 -Installer old/Setup.exe
-
       - name: Prepare checksum-pinned NSIS
         if: runner.os == 'Windows'
         shell: pwsh
