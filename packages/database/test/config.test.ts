@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { boardLists, choicesOf, freeColumnName, newView, readConfig, renamedInViews, shown, shownDate, switchView, visibleRows, writeConfig, type Row, passes } from '../config.ts';
+import { calendarColumn } from '../calendar.ts';
 
 const rows: Row[] = [
 	{ slug: 'a', title: 'TS1', icon: '', props: { 方法: 'B3LYP', 能量: -76.4, 标签: ['opt', 'ts'], 完成: true, 日期: '2026-10-20' } },
@@ -160,7 +161,7 @@ test('a gallery: its cover (the page’s picture, a 网址 column’s, none) and
 	// What a new one has: not written.
 	assert.deepEqual(JSON.parse(writeConfig(readConfig(JSON.stringify({ columns, view: 'gallery' })))), { columns, view: 'gallery' });
 	// A layout not known: a table.
-	assert.equal(readConfig(JSON.stringify({ view: 'calendar' })).view, 'table');
+	assert.equal(readConfig(JSON.stringify({ view: 'timeline' })).view, 'table');
 	// Several views: the gallery's own settings in it, the table's untouched.
 	const table = readConfig(JSON.stringify({ columns }));
 	const gallery = { ...newView(table, 'gallery', '画廊'), cover: 'none' as const, cardSize: 'small' as const };
@@ -173,6 +174,27 @@ test('a gallery: its cover (the page’s picture, a 网址 column’s, none) and
 	assert.equal(again.cardSize, 'small');
 	// Its cover column renamed with the column.
 	assert.deepEqual(renamedInViews([{ ...gallery, cover: { column: '图' } }], '图', '结构图')[0]!.cover, { column: '结构图' });
+});
+
+test('a calendar and a list: the calendar’s date column kept, renamed with it, gone with it; other views say nothing of it', () => {
+	const columns = [{ name: '开始', type: 'date' }, { name: '截止', type: 'date' }, { name: '备注', type: 'text' }];
+	const one = { columns, view: 'calendar', calendarBy: '截止' };
+	assert.deepEqual(JSON.parse(writeConfig(readConfig(JSON.stringify(one)))), one);
+	assert.equal(calendarColumn(readConfig(JSON.stringify(one)))!.name, '截止');
+	// None said, or not one of days: the first there is; none: none.
+	assert.equal(calendarColumn(readConfig(JSON.stringify({ columns, view: 'calendar', calendarBy: '备注' })))!.name, '开始');
+	assert.equal(calendarColumn(readConfig(JSON.stringify({ columns: [], view: 'calendar' }))), null);
+	const table = readConfig(JSON.stringify({ columns }));
+	const views = [table.views[0]!, newView(table, 'calendar', '日历'), newView(table, 'list', '列表')];
+	const written = JSON.parse(writeConfig({ ...table, views }));
+	assert.deepEqual(written.views.map(({ id: _, ...view }: { id: string }) => view), [{ type: 'table' }, { name: '日历', type: 'calendar', calendarBy: '开始' }, { name: '列表', type: 'list' }]);
+	assert.deepEqual(renamedInViews(views, '开始', '起').map((view) => view.calendarBy), [undefined, '起', undefined]);
+	const fewer = readConfig(JSON.stringify({ ...written, columns: columns.slice(1) }));
+	assert.deepEqual(fewer.views.map((view) => view.calendarBy), [undefined, undefined, undefined]);
+	// Shown, and sent whole as the table sends it.
+	const shown = switchView(readConfig(JSON.stringify(written)), 1);
+	assert.equal(shown.calendarBy, '开始');
+	assert.deepEqual(JSON.parse(writeConfig(readConfig(JSON.stringify(shown)))), written);
 });
 
 test('an AI column keeps its instruction and 自动更新 (the database’s, in one view or several); other kinds have none', () => {

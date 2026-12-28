@@ -157,7 +157,7 @@ export function useCards(database: Database, ask: ReturnType<typeof useRowMenu>[
 function cardToward(card: HTMLElement, [dx, dy]: [number, number]): HTMLElement | null {
 	const from = card.getBoundingClientRect();
 	let nearest: { card: HTMLElement; far: number } | null = null;
-	for (const other of card.closest('.db-board, .db-gallery')?.querySelectorAll<HTMLElement>('.db-card, .db-gallery-card') ?? []) {
+	for (const other of card.closest('.db-board, .db-gallery, .db-calendar, .db-list')?.querySelectorAll<HTMLElement>('.db-card, .db-gallery-card, .db-event, .db-list-row') ?? []) {
 		const to = other.getBoundingClientRect();
 		// (By their left and top edges: the cards of a list are as wide as each other, those of a line begin at one height.)
 		const along = (to.left - from.left) * dx + (to.top - from.top) * dy;

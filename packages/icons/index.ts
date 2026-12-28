@@ -293,6 +293,8 @@ export const PropertyAi = /* @__PURE__ */ component(properties.propertyAi);
 export const ViewTable = Table;
 export const ViewBoard = /* @__PURE__ */ component(properties.viewBoard);
 export const ViewGallery = LayoutGrid;
+export const ViewCalendar = CalendarDays;
+export const ViewList = List;
 
 // objects.ts, what a file is
 export const FileMusic = /* @__PURE__ */ component(objects.fileAudio);

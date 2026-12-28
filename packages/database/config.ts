@@ -16,7 +16,7 @@
  * Its name is its page's title. The rows are the pages under its page (server/articles/databases.mjs), each row's
  * values its own.
  *
- * Several views (as Notion's: 表格, 看板, 画廊, each its own filters, order, groups, workings, hidden columns and widths): the
+ * Several views (as Notion's: 表格, 看板, 画廊, 日历, 列表, each its own filters, order, groups, workings, hidden columns and widths): the
  * columns (names, kinds, choices) and the template stay the database's, the rest each view's own, in `views`:
  *
  *     { "columns": [...], "views": [{ "id": "a1b2c3", "name": "全部", "type": "table" }, { "id": "d4e5f6", "name": "按状态", "type": "board", "group": "状态", "hidden": ["能量"] }] }
@@ -57,8 +57,8 @@ export type Sort = { column: string; dir: 'asc' | 'desc' };
  */
 export type FilterOp = 'contains' | 'not-contains' | 'is' | 'is-not' | 'gt' | 'lt' | 'ge' | 'le' | 'before' | 'after' | 'any' | 'none' | 'checked' | 'empty' | 'not-empty';
 export type Filter = { column: string; op: FilterOp; value: string | string[] };
-export type ViewType = 'table' | 'board' | 'gallery';
-export const VIEW_TYPES: ViewType[] = ['table', 'board', 'gallery'];
+export type ViewType = 'table' | 'board' | 'gallery' | 'calendar' | 'list';
+export const VIEW_TYPES: ViewType[] = ['table', 'board', 'gallery', 'calendar', 'list'];
 /**
  * What a gallery's cards show at their top (as Notion's 卡片预览): the row's page's picture (its cover, else the first
  * picture in it), a 网址 column's (a picture's address), or nothing.
@@ -89,6 +89,8 @@ export type ViewSettings = {
 	/** A gallery's: what its cards show at their top, and how big they are. */
 	cover: CoverSource;
 	cardSize: CardSize;
+	/** A calendar's: the date column its rows are put on the days by; none said: the first there is (calendar.ts). */
+	calendarBy?: string;
 };
 
 export type DatabaseConfig = {
@@ -118,6 +120,8 @@ export type DatabaseConfig = {
 	/** A gallery's: what its cards show at their top, and how big they are. */
 	cover: CoverSource;
 	cardSize: CardSize;
+	/** A calendar's: the date column its rows are put on the days by. */
+	calendarBy?: string;
 	/**
 	 * All its views, the one shown (`viewIndex`; the first, as read and as handed around) among them: the fields above
 	 * are that one's, and are what is kept of it when written.
@@ -274,8 +278,8 @@ const VIEW_ID = /^[a-z0-9]{6}$/u;
  * The settings known here, of a view and of a database (`sort`: from before `sorts`). Any other (a program's own, a
  * later RetainNote's) is handed around and written back as it is: what does not know it must not throw it away.
  */
-const VIEW_FIELDS = new Set(['id', 'name', 'type', 'sorts', 'sort', 'filter', 'group', 'tableGroup', 'calcs', 'titleWrap', 'titleWidth', 'openAs', 'hidden', 'wrap', 'widths', 'cover', 'cardSize']);
-const CONFIG_FIELDS = new Set(['id', 'title', 'columns', 'view', 'sorts', 'sort', 'filter', 'group', 'template', 'titleWrap', 'titleWidth', 'openAs', 'tableGroup', 'calcs', 'cover', 'cardSize', 'views', 'viewIndex', 'broken']);
+const VIEW_FIELDS = new Set(['id', 'name', 'type', 'sorts', 'sort', 'filter', 'group', 'tableGroup', 'calcs', 'titleWrap', 'titleWidth', 'openAs', 'hidden', 'wrap', 'widths', 'cover', 'cardSize', 'calendarBy']);
+const CONFIG_FIELDS = new Set(['id', 'title', 'columns', 'view', 'sorts', 'sort', 'filter', 'group', 'template', 'titleWrap', 'titleWidth', 'openAs', 'tableGroup', 'calcs', 'cover', 'cardSize', 'calendarBy', 'views', 'viewIndex', 'broken']);
 const unknownIn = (settings: object | undefined, known: Set<string>) => Object.fromEntries(Object.entries(settings ?? {}).filter(([name]) => !known.has(name)));
 
 /** A view's settings as written, checked against the database's columns: what is not right, as a new view has it. */
@@ -315,6 +319,7 @@ function readView(raw: Record<string, unknown>, columns: Column[]): ViewSettings
 		),
 		cover: readCover(raw.cover, columns),
 		cardSize: CARD_SIZES.includes(raw.cardSize as CardSize) ? (raw.cardSize as CardSize) : 'medium',
+		...(columns.some((column) => column.name === raw.calendarBy && column.type === 'date') ? { calendarBy: raw.calendarBy as string } : {}),
 	};
 }
 
@@ -354,6 +359,7 @@ export function showView(config: Pick<DatabaseConfig, 'id' | 'title' | 'columns'
 		openAs: view.openAs,
 		cover: view.cover,
 		cardSize: view.cardSize,
+		...(view.calendarBy ? { calendarBy: view.calendarBy } : {}),
 		views: config.views,
 		viewIndex: at,
 	} as DatabaseConfig;
@@ -380,6 +386,7 @@ export function keptViews(config: DatabaseConfig): ViewSettings[] {
 		widths: Object.fromEntries(columns.filter((column) => column.width).map((column) => [column.name, column.width!])),
 		cover: config.cover ?? 'page',
 		cardSize: config.cardSize ?? 'medium',
+		...(config.calendarBy ? { calendarBy: config.calendarBy } : {}),
 	};
 	const shared = columns.map(ownColumn);
 	const views = config.views.length ? config.views : [shownView];
@@ -405,6 +412,7 @@ export function renamedInViews(views: ViewSettings[], from: string, to: string):
 		wrap: view.wrap.map(named),
 		widths: Object.fromEntries(Object.entries(view.widths).map(([name, width]) => [named(name), width])),
 		cover: typeof view.cover === 'object' ? { column: named(view.cover.column) } : view.cover,
+		...(view.calendarBy ? { calendarBy: named(view.calendarBy) } : {}),
 	}));
 }
 
@@ -416,9 +424,10 @@ export function freeViewId(taken: ViewSettings[]): string {
 	}
 }
 
-/** A new view of `type`: all rows, all columns, the tree's order (a board by the first choice column). */
+/** A new view of `type`: all rows, all columns, the tree's order (a board by the first choice column, a calendar by the first of days). */
 export function newView(config: DatabaseConfig, type: ViewType, name: string): ViewSettings {
 	const views = keptViews(config);
+	const dated = type === 'calendar' && config.columns.find((column) => column.type === 'date');
 	return {
 		id: freeViewId(views),
 		name,
@@ -436,6 +445,7 @@ export function newView(config: DatabaseConfig, type: ViewType, name: string): V
 		widths: {},
 		cover: 'page',
 		cardSize: 'medium',
+		...(dated ? { calendarBy: dated.name } : {}),
 	};
 }
 
@@ -444,9 +454,9 @@ export function viewName(view: Pick<ViewSettings, 'name' | 'type'>): string {
 	return view.name || layoutName(view.type);
 }
 
-/** A layout's name: 表格, 看板, 画廊. */
+/** A layout's name: 表格, 看板, 画廊, 日历, 列表. */
 export function layoutName(type: ViewType): string {
-	return type === 'board' ? t('看板') : type === 'gallery' ? t('画廊') : t('表格');
+	return { table: t('表格'), board: t('看板'), gallery: t('画廊'), calendar: t('日历'), list: t('列表') }[type];
 }
 
 /** The settings as the block keeps them: what is as a new one has it left out. */
@@ -471,6 +481,7 @@ export function writeConfig(config: DatabaseConfig): string {
 		if (Object.keys(shown.calcs).length) kept.calcs = shown.calcs;
 		if (shown.cover !== 'page') kept.cover = shown.cover;
 		if (shown.cardSize !== 'medium') kept.cardSize = shown.cardSize;
+		if (shown.calendarBy) kept.calendarBy = shown.calendarBy;
 		return JSON.stringify({ ...kept, ...unknownIn(views[0], VIEW_FIELDS), ...unknownIn(config, CONFIG_FIELDS) }, null, 2);
 	}
 	kept.columns = config.columns.map(ownColumn);
@@ -503,6 +514,7 @@ function viewText(view: ViewSettings): Record<string, unknown> {
 	if (Object.keys(view.widths).length) kept.widths = view.widths;
 	if (view.cover !== 'page') kept.cover = view.cover;
 	if (view.cardSize !== 'medium') kept.cardSize = view.cardSize;
+	if (view.calendarBy) kept.calendarBy = view.calendarBy;
 	return { ...kept, ...unknownIn(view, VIEW_FIELDS) };
 }
 

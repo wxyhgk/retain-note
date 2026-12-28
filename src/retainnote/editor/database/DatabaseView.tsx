@@ -45,6 +45,7 @@ import {
 	type ViewSettings,
 	type ViewType,
 } from '@blog/database/config.ts';
+import { calendarColumn, today } from '@blog/database/calendar.ts';
 import { keepFocus, MenuLine, MenuRow, Pop, said, toneIn, toneOf, typeName } from './database-parts';
 import { hotView } from '../../updates/views';
 import { DatabaseGallery as BuiltInDatabaseGallery } from './DatabaseGallery';
@@ -53,10 +54,16 @@ import { DatabaseTable as BuiltInDatabaseTable } from './DatabaseTable';
 import * as DatabaseTableHost from './DatabaseTable.host';
 import { DatabaseBoard as BuiltInDatabaseBoard } from './DatabaseBoard';
 import * as DatabaseBoardHost from './DatabaseBoard.host';
+import { DatabaseCalendar as BuiltInDatabaseCalendar } from './DatabaseCalendar';
+import * as DatabaseCalendarHost from './DatabaseCalendar.host';
+import { DatabaseList as BuiltInDatabaseList } from './DatabaseList';
+import * as DatabaseListHost from './DatabaseList.host';
 
 const DatabaseBoard = hotView('editor-board', 'DatabaseBoard', BuiltInDatabaseBoard, DatabaseBoardHost);
 const DatabaseTable = hotView('editor-table', 'DatabaseTable', BuiltInDatabaseTable, DatabaseTableHost);
 const DatabaseGallery = hotView('editor', 'DatabaseGallery', BuiltInDatabaseGallery, DatabaseGalleryHost);
+const DatabaseCalendar = hotView('editor-calendar', 'DatabaseCalendar', BuiltInDatabaseCalendar, DatabaseCalendarHost);
+const DatabaseList = hotView('editor-list', 'DatabaseList', BuiltInDatabaseList, DatabaseListHost);
 
 /** What the database's view needs from the RetainNote around the editor. */
 export type DatabaseHost = {
@@ -94,7 +101,8 @@ export type DatabaseHost = {
 	 */
 	writeRow?: { show(into: HTMLElement, slug: string, close: () => void): Promise<void>; leave(): Promise<void> };
 	templates(): Promise<Array<{ id: string; name: string }>>;
-	toast(message: string, error?: boolean): void;
+	/** `undo`: with a 撤销 that does it. */
+	toast(message: string, error?: boolean, undo?: () => void): void;
 	/** The AI columns' (server/articles/ai-columns.mjs): their cells filled by the cheap model on the server. None: not here. */
 	ai?: {
 		status(): Promise<AiColumnStatus>;
@@ -355,8 +363,8 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 			replaceColumn(name, auto ? { ...rest, auto: true } : rest);
 		},
 
-		/** A value changed: shown at once, written to its page; on failure, the rows as they are. */
-		async setValue(row: Row, column: Column, value: unknown): Promise<void> {
+		/** A value changed: shown at once, written to its page; on failure, the rows as they are. Whether it was written. */
+		async setValue(row: Row, column: Column, value: unknown): Promise<boolean> {
 			// Typed over by hand: what failed of it before forgotten.
 			if (column.type === 'ai') setAiCells((before) => (before.has(aiKey(column.name, row.slug)) ? new Map([...before].filter(([key]) => key !== aiKey(column.name, row.slug))) : before));
 			patch(row.slug, (each) => ({
@@ -369,8 +377,10 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 					...each,
 					props: { ...each.props, [column.name]: kept },
 				}));
+				return true;
 			} catch (error) {
 				failed(error);
+				return false;
 			}
 		},
 		/** Several values of a row at once (a block pasted): shown at once, written in one go; on failure, the rows as they are. */
@@ -503,6 +513,7 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 					sorts: config.sorts.map((each) => (each.column === column.name ? { ...each, column: to } : each)),
 					filter: config.filter.map((each) => (each.column === column.name ? { ...each, column: to } : each)),
 					group: config.group === column.name ? to : config.group,
+					...(config.calendarBy === column.name ? { calendarBy: to } : {}),
 					tableGroup: config.tableGroup === column.name ? to : config.tableGroup,
 					calcs: Object.fromEntries(Object.entries(config.calcs).map(([name, kind]) => [name === column.name ? to : name, kind])),
 					// The other views' settings too (the one shown's are the fields above).
@@ -533,6 +544,7 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 			replaceColumn(column.name, next, {
 				filter: config.filter.filter((each) => each.column !== column.name),
 				group: grouped ? null : config.group,
+				...(config.calendarBy === column.name ? { calendarBy: undefined } : {}),
 				tableGroup: config.tableGroup === column.name && type !== 'select' && type !== 'checkbox' ? null : config.tableGroup,
 				// What was worked out of it, kept if its new kind offers it too.
 				calcs: config.calcs[column.name] && !calcKinds(type).includes(config.calcs[column.name]!) ? Object.fromEntries(Object.entries(config.calcs).filter(([name]) => name !== column.name)) : config.calcs,
@@ -547,6 +559,7 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 				sorts: config.sorts.filter((each) => each.column !== column.name),
 				filter: config.filter.filter((each) => each.column !== column.name),
 				group: config.group === column.name ? null : config.group,
+				...(config.calendarBy === column.name ? { calendarBy: undefined } : {}),
 				tableGroup: config.tableGroup === column.name ? null : config.tableGroup,
 				calcs: Object.fromEntries(Object.entries(config.calcs).filter(([name]) => name !== column.name)),
 			});
@@ -717,7 +730,7 @@ export type DatabaseHeading = { title: string; icon: string; rename(title: strin
 
 /**
  * A database (database-block.ts), as Notion's: its name (shown in another page; its own page's title is it there); its
- * views (表格, 看板, 画廊) and, at their right, filters, order, searching, its settings, 新建; the filters and order in force
+ * views (表格, 看板, 画廊, 日历, 列表) and, at their right, filters, order, searching, its settings, 新建; the filters and order in force
  * as chips under them; then the rows as the view has them. Its columns and view are its settings (`config`, `change`);
  * the rows' values are the pages' own (`host`).
  */
@@ -753,6 +766,11 @@ export function DatabaseView({
 	const [taking, setTaking] = useState(false);
 	const visible = rows ? visibleRows(rows, config, search ?? '') : [];
 	const picked = config.view === 'table' && database.chosenRows.size > 0;
+	/** 新建 at the top: before the first; in a calendar, on today (else it would be on no day), but what the filters ask for. */
+	const add = () => {
+		const dated = config.view === 'calendar' ? calendarColumn(config) : null;
+		void database.addRow(dated ? { [dated.name]: today(), ...askedFor(config) } : {}, rows?.[0] && { before: rows[0].slug });
+	};
 	const askLabel = picked ? t('用勾选的可见行问 AI') : t('用当前视图问 AI');
 	const ask = () => {
 		const title = heading?.title || host.title?.() || config.title || slug;
@@ -799,7 +817,7 @@ export function DatabaseView({
 						<SearchField value={search} set={setSearch} />
 					)}
 					<SettingsButton database={database} />
-					<NewButton config={config} change={change} host={host} add={() => void database.addRow({}, rows?.[0] && { before: rows[0].slug })} />
+					<NewButton config={config} change={change} host={host} add={add} />
 				</div>
 			</div>
 			<FilterChips config={config} change={change} openFilter={database.openFilter} setOpenFilter={database.setOpenFilter} />
@@ -820,6 +838,10 @@ export function DatabaseView({
 				<DatabaseBoard database={database} rows={visible} />
 			) : config.view === 'gallery' ? (
 				<DatabaseGallery database={database} rows={visible} />
+			) : config.view === 'calendar' ? (
+				<DatabaseCalendar database={database} rows={visible} />
+			) : config.view === 'list' ? (
+				<DatabaseList database={database} rows={visible} />
 			) : (
 				<DatabaseTable database={database} rows={visible} />
 			)}
@@ -912,7 +934,7 @@ const VIEW_DRAG = 'text/x-retainnote-view';
 
 /**
  * The views, as Notion's tabs over a database: one clicked is shown; the one shown clicked (or any,
- * with the other button) has its menu (its name typed at the top, 布局, 复制, 删除); one dragged, put elsewhere; + adds one (a table, a board or a gallery, all rows, all columns).
+ * with the other button) has its menu (its name typed at the top, 布局, 复制, 删除); one dragged, put elsewhere; + adds one (of any layout, all rows, all columns).
  */
 function ViewTabs({ config, change, store, choose, settings }: { settings(): void; config: DatabaseConfig; change(next: DatabaseConfig): void; store(next: DatabaseConfig): void; choose(id: string): void }) {
 	const [menu, setMenu] = useState(false);

@@ -303,10 +303,10 @@
 - **代码**：`src/retainnote/common/row-drag.ts`、`src/retainnote/server/articles/databases.mjs`（`movePage`）、`src/retainnote/editor/database/DatabaseTable.tsx`（`RowMenu`）、`src/retainnote/editor/database/DatabaseChosen.tsx`、`src/retainnote/editor/database/DatabaseView.tsx`（`askedFor`）
 - **测试**：`tests/e2e/database-move.spec.ts`、`tests/e2e/database-block.spec.ts`、`tests/e2e/database-notion.spec.ts`
 
-### 视图：表格、看板、画廊
-- **怎么用**：表头上面一排标签，一个数据库可以有好几个视图（各自的布局、筛选、排序、隐藏的列），拖着排顺序，右键（或再点一下开着的）改名、打开视图设置、换布局、复制、删除。右上角的滑杆图标是「视图设置」：布局（全部换行、打开方式、画廊的图和卡片大小）、显示的属性（眼睛显示或隐藏，拖 ⋮⋮ 排顺序）、筛选、排序、分组、新页面用的模板，每项一页，↑↓ 能走。看板按单选或勾选列分成几列，列的底色跟着选项的颜色，卡片拖到另一列就改了值，拖列头排列的顺序；画廊每行一张卡片，图取自页面里的图或某个网址列，卡片大小可选。
-- **代码**：`src/retainnote/editor/database/DatabaseView.tsx`、`src/retainnote/editor/database/DatabaseSettings.tsx`、`src/retainnote/editor/database/DatabaseBoard.tsx`、`src/retainnote/editor/database/DatabaseGallery.tsx`、`packages/database/config.ts`（`cover`、`cardSize`）
-- **测试**：`tests/e2e/database-block.spec.ts`、`tests/e2e/database-notion.spec.ts`
+### 视图：表格、看板、画廊、日历、列表
+- **怎么用**：表头上面一排标签，一个数据库可以有好几个视图（各自的布局、筛选、排序、隐藏的列），拖着排顺序，右键（或再点一下开着的）改名、打开视图设置、换布局、复制、删除。右上角的滑杆图标是「视图设置」：布局（全部换行、打开方式、画廊的图和卡片大小）、显示的属性（眼睛显示或隐藏，拖 ⋮⋮ 排顺序）、筛选、排序、分组、新页面用的模板，每项一页，↑↓ 能走。看板按单选或勾选列分成几列，列的底色跟着选项的颜色，卡片拖到另一列就改了值，拖列头排列的顺序；画廊每行一张卡片，图取自页面里的图或某个网址列，卡片大小可选。日历按一个日期列把行放到月历上（周几开头跟界面语言走），拖到别的日子就改日期，提示条「撤销」或 ⌘Z 退回，格子里的「+」新建当天的一行，一天超过 4 条时显示「还有 N 条」，没填日期的在右上角「没有日期 N」里；窄的地方按天列出。列表一行一篇：图标、标题，右边是显示的属性，拖着排顺序。逐条见[数据库](../writing/database.md)。
+- **代码**：`src/retainnote/editor/database/DatabaseView.tsx`、`src/retainnote/editor/database/DatabaseSettings.tsx`、`src/retainnote/editor/database/DatabaseBoard.tsx`、`src/retainnote/editor/database/DatabaseGallery.tsx`、`src/retainnote/editor/database/DatabaseCalendar.tsx`、`src/retainnote/editor/database/DatabaseList.tsx`、`packages/database/config.ts`（`cover`、`cardSize`、`calendarBy`）、`packages/database/calendar.ts`
+- **测试**：`tests/e2e/database-views.spec.ts`、`packages/database/test/calendar.test.ts`、`tests/e2e/database-block.spec.ts`、`tests/e2e/database-notion.spec.ts`
 
 ### 打开一行：侧边预览和整页
 - **怎么用**：点行上的「打开」或看板/画廊的卡片，这一行从右边滑出（也可以改成居中、整页或新标签）：改标题和各列的值，点属性名出它的菜单（改名、换类型……），「添加属性」加一列，视图里隐藏的属性点开也能看，下面直接写正文（公式、图片都能用），↑↓ 换行；占窗口的一半，拖它的左边缘（或在上面按 ← →）改宽窄，这台电脑上记着，双击恢复；窄屏时占满整个窗口；整页打开时，标题下面列出数据库的各列，在那里改也一样。
