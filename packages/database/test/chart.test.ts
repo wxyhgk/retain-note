@@ -186,3 +186,10 @@ test('a thousand rows of fifty kinds are worked out at once', () => {
 	for (let time = 0; time < 10; time += 1) chartData(rows, chart({ x: '备注', series: '方法', calc: 'median', y: '能量' }));
 	assert.ok(performance.now() - begun < 1000);
 });
+
+test('a view added by a RetainNote from before charts: the chart it left at the top is the first one’s again', () => {
+	const columns = [{ name: '方法', type: 'select', options: ['HF'] }];
+	const config = readConfig(JSON.stringify({ columns, views: [{ id: 'aaaaaa', type: 'table' }, { id: 'bbbbbb', name: '二', type: 'table' }], chart: { x: '方法', hideEmpty: true } }));
+	assert.deepEqual(config.views.map((view) => view.chart), [{ x: '方法', hideEmpty: true }, undefined]);
+	assert.deepEqual(Object.keys(JSON.parse(writeConfig(config))), ['columns', 'views']);
+});

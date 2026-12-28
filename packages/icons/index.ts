@@ -294,6 +294,7 @@ export const ViewTable = Table;
 export const ViewBoard = /* @__PURE__ */ component(properties.viewBoard);
 export const ViewGallery = LayoutGrid;
 export const ViewCalendar = CalendarDays;
+export const ViewTimeline = /* @__PURE__ */ component(properties.viewTimeline);
 export const ViewList = List;
 export const ViewChart = ChartColumnBig;
 export const ChartBars = /* @__PURE__ */ component(properties.chartBars);

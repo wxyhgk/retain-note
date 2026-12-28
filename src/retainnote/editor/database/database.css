@@ -459,6 +459,9 @@
 .db .db-day:hover .db-day-add, .db .db-day-add:focus-visible { opacity: 1; }
 .db .db-event { position: relative; display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 3px 6px; border-radius: var(--retainnote-radius-sm); background: var(--surface); box-shadow: var(--retainnote-rim); font-size: var(--retainnote-fs-ui); cursor: pointer; transition: background var(--retainnote-dur-fast); }
 .db .db-event:hover { background: var(--retainnote-wash-hover), var(--surface); }
+/* (On several days: on each, open on the side it goes on.) */
+.db .db-event.is-before { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -4px; padding-left: 10px; }
+.db .db-event.is-after { border-top-right-radius: 0; border-bottom-right-radius: 0; margin-right: -4px; }
 /* (Narrow as a day is: two lines of title, no icon but one of its own.) */
 .db .db-day .db-event-title > span:last-child { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
 .db .db-day .db-row-icon:has(svg) { display: none; }
@@ -485,10 +488,94 @@
 	.db .db-day-name { display: block; flex: 1; color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); font-weight: 500; }
 	.db .db-day.is-today .db-day-name { color: rgb(var(--black)); font-weight: 600; }
 	.db .db-day-add { opacity: 1; }
+	.db .db-event:is(.is-before, .is-after) { margin-inline: 0; border-radius: var(--retainnote-radius-sm); }
 	.db .db-event { padding: 7px 10px; font-size: var(--retainnote-fs-body); }
 	.db .db-day .db-cell-field { right: auto !important; left: -1px !important; }
 	.db .db-month-empty { display: block; }
 }
+
+/*
+ * The timeline: scrolled in a box of its own both ways, the days along its top and the titles at its left staying. Lines of
+ * one height (DatabaseTimeline.tsx puts them there), a bar on each; a title with no room in its bar goes after it.
+ */
+.db .db-timeline { --db-tl-ground: var(--surface); padding: 4px 0 12px; outline: none; }
+.db .db-tl-bar-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; min-height: 40px; }
+.db .db-tl-bar-tools .db-icon-button { white-space: nowrap; }
+.db .db-tl-space { flex: 1; }
+.db .db-icon-button.db-tl-pick { display: inline-flex; align-items: center; gap: 4px; width: auto; padding: 0 8px; font-size: var(--retainnote-fs-ui); }
+.db .db-tl-pick svg { width: 12px; height: 12px; }
+.db .db-tl-scroll { position: relative; max-height: max(320px, calc(100vh - 240px)); margin-right: calc(-1 * var(--db-out, 0px)); overflow: auto; overscroll-behavior-x: contain; border: 1px solid var(--retainnote-line); border-radius: var(--retainnote-radius-md); background: var(--db-tl-ground); }
+.database-block.is-own .db-tl-scroll { margin-right: 0; }
+.db .db-tl-canvas { position: relative; }
+.db .db-tl-head { position: sticky; top: 0; z-index: 6; border-bottom: 1px solid var(--retainnote-line); background: var(--db-tl-ground); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.db .db-tl-corner { position: sticky; left: 0; z-index: 2; display: flex; align-items: flex-end; height: 100%; box-sizing: border-box; padding: 0 12px 6px; border-right: 1px solid var(--retainnote-line); background: var(--db-tl-ground); }
+.db .db-tl-over { position: absolute; top: 0; height: 26px; line-height: 26px; box-sizing: border-box; border-left: 1px solid var(--retainnote-line); }
+.db .db-tl-over span { position: sticky; margin-left: 8px; padding-right: 8px; color: rgb(var(--gray-dark)); font-weight: 500; white-space: nowrap; }
+.db .db-tl-under { position: absolute; top: 26px; display: flex; align-items: center; justify-content: center; gap: 4px; height: 26px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.db .db-tl-under.is-week { justify-content: flex-start; padding-left: 4px; box-sizing: border-box; }
+.db .db-tl-under.is-today span { display: grid; place-items: center; min-width: 22px; height: 22px; border-radius: var(--retainnote-radius-pill); background: var(--accent); color: var(--on-accent); font-weight: 600; }
+/* The days a bar is being given, over the days. */
+.db .db-tl-tip { position: absolute; top: 26px; z-index: 1; height: 26px; background: var(--retainnote-select); }
+.db .db-tl-tip span { position: sticky; display: inline-block; height: 22px; margin: 2px 0; padding: 0 8px; border-radius: var(--retainnote-radius-sm); background: var(--accent); color: var(--on-accent); line-height: 22px; white-space: nowrap; }
+.db .db-tl-body { position: relative; }
+.db .db-tl-grid :is(i, b) { position: absolute; top: 0; bottom: 0; pointer-events: none; }
+.db .db-tl-grid i { box-sizing: border-box; border-left: 1px solid var(--retainnote-line); }
+.db .db-tl-grid i.is-weekend { background: var(--retainnote-hover); }
+.db .db-tl-grid b { width: 2px; margin-left: -1px; background: var(--accent); }
+.db .db-tl-line { position: absolute; left: 0; display: flex; align-items: center; width: 100%; }
+.db .db-tl-line.is-drop-before { box-shadow: var(--retainnote-drop-top); }
+.db .db-tl-line.is-drop-after { box-shadow: var(--retainnote-drop-bottom); }
+.db .db-tl-title { position: sticky; left: 0; z-index: 3; display: flex; flex: none; align-items: center; height: 100%; box-sizing: border-box; padding: 0 8px 0 12px; border-right: 1px solid var(--retainnote-line); background: var(--db-tl-ground); outline: none; cursor: pointer; }
+.db .db-tl-title:hover { background: var(--retainnote-wash-hover), var(--db-tl-ground); }
+.db .db-tl-title:focus-visible { outline: 2px solid var(--retainnote-focus); outline-offset: -2px; }
+.db .db-tl-title.is-typed { z-index: 4; }
+.db .db-tl-title > :is(.db-event-title, .db-cell-edit) { flex: 1; min-height: 28px; }
+.db .db-tl-title .db-cell-field { min-width: 100%; min-height: 30px; padding-block: 3px; }
+.db .db-tl-title .db-card-more { top: 50%; translate: 0 -50%; }
+.db .db-tl-line:hover .db-card-more { opacity: 1; }
+.db .db-tl-stays { position: sticky; left: 0; z-index: 3; display: flex; flex: none; align-items: center; gap: 6px; height: 100%; box-sizing: border-box; padding: 0 12px; background: var(--db-tl-ground); }
+.db .has-titles .is-new .db-tl-stays { padding: 0; border-right: 1px solid var(--retainnote-line); }
+.db .has-titles .is-group .db-tl-stays { padding-left: 8px; }
+.db .db-tl-stays .db-add-row { width: 100%; height: 100%; }
+.db .db-tl-track { position: absolute; top: 0; right: 0; bottom: 0; cursor: copy; }
+.db .db-tl-bar { position: absolute; top: 4px; bottom: 4px; z-index: 1; min-width: 4px; box-sizing: border-box; border-radius: var(--retainnote-radius-sm); background: var(--surface-raised); box-shadow: var(--retainnote-ring-strong), var(--retainnote-shadow-sm); font-size: var(--retainnote-fs-ui); cursor: grab; user-select: none; -webkit-user-select: none; }
+.db .db-tl-bar:hover { background: var(--retainnote-wash-hover), var(--surface-raised); }
+.db .db-tl-bar:focus { outline: none; }
+.db .db-tl-bar:focus-visible, .db .db-tl-none:focus-visible { outline: 2px solid var(--retainnote-focus); outline-offset: 1px; }
+.db .db-tl-bar.is-sliver { background: rgb(var(--gray)); }
+.db .db-tl-bar.is-wrong { outline: 1px dashed var(--danger); outline-offset: 1px; }
+.db .db-tl-bar.is-wrong:focus-visible { outline: 2px solid var(--retainnote-focus); }
+.db .db-tl-bar.is-moving { z-index: 2; box-shadow: var(--retainnote-drop); }
+.db .db-tl-bar.is-ghost { background: var(--retainnote-select); box-shadow: var(--retainnote-drop-in); pointer-events: none; }
+.db .is-dragging, .db .is-dragging :is(.db-tl-bar, .db-tl-track) { cursor: grabbing; }
+.db .db-tl-end { position: absolute; top: 0; bottom: 0; z-index: 2; width: 8px; cursor: ew-resize; }
+.db .db-tl-end.is-from { left: 0; }
+.db .db-tl-end.is-to { right: 0; }
+.db .is-thin .db-tl-end.is-from { left: -8px; }
+.db .is-thin .db-tl-end.is-to { right: -8px; }
+.db .db-tl-end::after { content: ''; position: absolute; top: 25%; bottom: 25%; left: 3px; width: 2px; border-radius: var(--retainnote-radius-xs); background: rgb(var(--gray)); opacity: 0; }
+.db .db-tl-bar:hover .db-tl-end::after { opacity: 1; }
+.db .db-tl-label { display: flex; align-items: center; height: 100%; min-width: 0; overflow: clip; }
+.db .db-tl-label.is-out { position: absolute; top: 0; left: 100%; width: max-content; max-width: 360px; padding-left: 4px; overflow: visible; }
+.db .is-thin .db-tl-label.is-out { padding-left: 8px; }
+.db .db-tl-words { position: sticky; display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; padding: 0 8px; box-sizing: border-box; }
+.db .db-tl-words .db-event-title { flex: none; max-width: 260px; }
+.db .is-out .db-event-values { max-width: 180px; }
+.db .db-tl-words .db-pill { height: 18px; font-size: var(--retainnote-fs-caption); line-height: 18px; }
+.db .db-tl-words .db-card-line { font-size: var(--retainnote-fs-caption); }
+.db :is(.db-tl-words, .db-tl-none) .db-cell-edit { width: 220px; min-height: 28px; }
+.db :is(.db-tl-words, .db-tl-none) .db-cell-field { min-height: 28px; padding-block: 2px; }
+.db :is(.db-tl-words, .db-tl-none) .db-card-more { position: static; }
+.db .db-tl-problem { display: inline-flex; flex: none; align-items: center; gap: 4px; color: var(--danger); font-size: var(--retainnote-fs-caption); white-space: nowrap; }
+.db .db-tl-problem svg { width: 14px; height: 14px; }
+.db .db-tl-none { position: sticky; z-index: 1; display: flex; flex: none; align-items: center; gap: 8px; height: 24px; padding: 0 8px; border-radius: var(--retainnote-radius-sm); background: var(--db-tl-ground); font-size: var(--retainnote-fs-caption); white-space: nowrap; cursor: pointer; }
+.db .db-tl-none .db-event-title { max-width: 180px; font-size: var(--retainnote-fs-ui); }
+.db .db-tl-none:hover { background: var(--retainnote-wash-hover), var(--db-tl-ground); }
+/* An arrow to a bar out of sight. */
+.db .db-tl-away { position: sticky; z-index: 2; width: 24px; height: 24px; background: var(--surface-raised); box-shadow: var(--retainnote-rim), var(--retainnote-shadow-sm); }
+.db .db-tl-away.is-named { display: inline-flex; align-items: center; gap: 4px; width: auto; max-width: 160px; padding: 0 8px; font-size: var(--retainnote-fs-ui); }
+.db .db-tl-away span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.db .db-tl-away.is-after { right: 4px; margin-left: auto; }
 
 /* The list: a line for each row, its title at the left, its values at the right (under it where there is no room). */
 .db .db-list { container: db-list / inline-size; padding: 4px 0 8px; }
@@ -512,7 +599,7 @@
 /* A chart (DatabaseChart.tsx): thin marks on hairlines, the words in the ink's grays; a mark in its choice's own colour
    (between its chip's ground and its words, so that it shows on the page), else in grays; series laid over with lines or
    dots too, their points of unlike shapes, so that no one is told by its colour alone. */
-.db .db-chart { --db-chart-ink: 58%; --db-chart-none: 42%; padding: 8px 0 12px; }
+.db .db-chart { --db-chart-ink: 58%; --db-chart-none: 47%; padding: 8px 0 12px; }
 html[data-theme='dark'] .db .db-chart { --db-chart-ink: 38%; --db-chart-none: 40%; }
 .db .db-chart [data-tone] { --mark: color-mix(in srgb, var(--tone-ink) var(--db-chart-ink), var(--tone)); }
 /* (A thin line needs more of its colour than a chip does.) */
@@ -748,7 +835,9 @@ html[data-theme='dark'] .db .db-chart { --db-chart-ink: 38%; --db-chart-none: 40
 	.db .db-th-button, .db .db-calc-button { height: 40px; }
 	.db .db-list-row, .db .db-event { min-height: 40px; }
 	.db .db-event { justify-content: center; }
-	.db .db-calendar-head .db-icon-button, .db .db-day-more { min-width: 40px; height: 40px; }
+	.db .db-calendar-head .db-icon-button, .db .db-day-more, .db .db-tl-bar-tools .db-icon-button, .db .db-group-toggle { min-width: 40px; height: 40px; }
+	.db .db-tl-away { min-width: 32px; height: 32px; }
+	.db .db-tl-line .db-card-more .db-icon-button { width: 36px; height: 36px; }
 	.db .db-chart-notes button { min-height: 40px; }
 	.db-pop .db-chart-setting :is(.db-select, .db-chart-width) { height: 40px; }
 	.db-pop .db-rule-lead, .db-pop .db-rule-tools, .db-pop .db-rule-add, .db-pop .db-day-word, .db-pop .db-rule .db-select, .db-pop .db-rule-parts > .db-rule-value { height: 40px; }

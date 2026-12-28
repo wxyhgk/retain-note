@@ -217,3 +217,6 @@ date,area,summary,why,change,commits,verify,status,next
 2026-12-28,chemistry,多帧 xyz 轨迹能播放、拖动,只显示第一帧，后面的看不到,packages/science/browser/frame-player.ts；计算结果「路径」的播放也改用它，帧数多时不再放好几分钟,,molecule-frames 3 条、qc-path 3 条、molecule-files、molecule-views；明暗和窄屏截图看过；4000 个原子每帧约 50 毫秒；整套在 GitHub,done,没有循环播放和调速；桌面版没试
 2026-12-28,ai,AI 每天试用：临时笔记本里做题，能重现的问题写成本机报告,作者想让 AI 自己天天用笔记软件、找出问题；先做前两步，发 issue 和自动修等看过一周报告再定,src/retainnote/server/ai/trial/；bin/retainnote-trial.mjs；pi-agent.mjs 的 trial；reach 路由；TrialSettings.tsx；stage-bundled.mjs,,8 道题各用模拟模型跑过正确做法和什么都不做；挡住命令和笔记本外的文件；浏览器测试；模拟的安装目录里能跑（不单独打包时会因 node_modules 里的 .ts 起不来）,done,没有用真实模型跑过；没在 Windows、macOS 上跑过；跑一周看报告有没有用，再定第 3、4 步
 2026-12-28,编辑器/标题,折叠标题写进文件，博客和别人打开也能折；表格标题列，↑↓ 保持横坐标,折叠只记在浏览器里；↑↓ 会跳到格子开头,heading-fold.ts、heading-sections.ts、rehype-toggle-headings；标题前一行 toggle 注释，普通标题照旧,,toggle-headings.spec、table-shape.spec、往返单测；整套在 GitHub,done,真实博客页面没看；从 Notion 导入仍是折叠块
+2026-12-28,数据库/时间线,时间线视图：拖横条改起止日期，周月季年四档；日历能跨天,对照 Notion,timeline.ts、DatabaseTimeline；起止是两个日期列，值的写法不变,,database-timeline.spec、timeline 单测；整套在 GitHub,done,触屏拖动；500 行快速滚动掉帧，时间多在整页的 :has() 样式重算
+2026-12-28,数据库/图表,图表视图：竖柱、横条、折线、环形、散点，点一处列出那几行,对照 Notion；散点给计算结果用,chart.ts、chart-settings.ts、DatabaseChart,,database-chart.spec、chart 单测；整套在 GitHub,done,导出成图片
+2026-12-28,数据库/视图,开着视图菜单时点别的标签，菜单不再跟过去,菜单的开合没有随标签切换关上,DatabaseView.tsx,,database-views.spec 新加一条，旧代码上失败,done,

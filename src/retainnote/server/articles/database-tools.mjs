@@ -1,5 +1,5 @@
-import { calcKinds, CARD_SIZES, CHART_CALCS, CHART_KINDS, chartOf, COLUMN_TYPES, filterOps, fitsBy, foldedFilters, hasOptions, isRelativeDay, keptViews, layoutName, newChart, newView, ownColumn, readChart, readConfig, renamedInViews, seriesColumns, showView, TITLE, VIEW_TYPES, viewName, visibleRows, withoutFiltersOn, writeConfig } from '@blog/database/config.ts';
-import { calendarColumn } from '@blog/database/calendar.ts';
+import { calcKinds, CARD_SIZES, CHART_CALCS, CHART_KINDS, chartOf, COLUMN_TYPES, filterOps, fitsBy, foldedFilters, hasOptions, isRelativeDay, keptViews, layoutName, newChart, newView, ownColumn, readChart, readConfig, renamedInViews, seriesColumns, showView, TIMELINE_SCALES, TITLE, VIEW_TYPES, viewName, visibleRows, withoutFiltersOn, writeConfig } from '@blog/database/config.ts';
+import { calendarColumn, endColumn } from '@blog/database/calendar.ts';
 import { t } from '@blog/i18n/index.mjs';
 
 /**
@@ -103,6 +103,16 @@ function viewIndex(config, asked) {
 	return at;
 }
 
+/** The views whose rows are on days. */
+const onDays = (type) => type === 'calendar' || type === 'timeline';
+
+/** The date columns such a view goes by, as it is shown (those not said among them). */
+function daysOf(config, view) {
+	const said = { ...config, calendarBy: view.calendarBy, endBy: view.endBy };
+	const [start, end] = [calendarColumn(said), endColumn(said)];
+	return { ...(start ? { calendarBy: start.name } : {}), ...(end ? { endBy: end.name } : {}) };
+}
+
 /** What read_database says of a database's columns and views. */
 export function described(config) {
 	return {
@@ -118,14 +128,16 @@ export function described(config) {
 			...(view.group ? { group: view.group } : {}),
 			...(view.hidden.length ? { hidden: view.hidden } : {}),
 			// The rest as update_view takes it, 标题 named as the columns are; what is as a new view has it left out.
-			...(view.type === 'table' && view.tableGroup ? { tableGroup: view.tableGroup } : {}),
+			...((view.type === 'table' || view.type === 'timeline') && view.tableGroup ? { tableGroup: view.tableGroup } : {}),
 			...(view.titleWrap || view.wrap.length ? { wrap: [...(view.titleWrap ? [TITLE] : []), ...view.wrap] } : {}),
 			...(view.titleWidth || Object.keys(view.widths).length ? { widths: { ...(view.titleWidth ? { [TITLE]: view.titleWidth } : {}), ...view.widths } } : {}),
 			...(Object.keys(view.calcs).length ? { calcs: view.calcs } : {}),
 			...(view.openAs !== 'peek' ? { openAs: view.openAs } : {}),
 			...(view.cover !== 'page' ? { cover: view.cover } : {}),
 			...(view.cardSize !== 'medium' ? { cardSize: view.cardSize } : {}),
-			...(view.type === 'calendar' && calendarColumn({ ...config, calendarBy: view.calendarBy }) ? { calendarBy: calendarColumn({ ...config, calendarBy: view.calendarBy }).name } : {}),
+			...(onDays(view.type) ? daysOf(config, view) : {}),
+			...(view.type === 'timeline' && view.timelineScale ? { timelineScale: view.timelineScale } : {}),
+			...(view.type === 'timeline' && view.timelineTitles === false ? { timelineTitles: false } : {}),
 			...(view.type === 'chart' ? { chart: chartSaid(config, view.chart) } : {}),
 		})),
 	};
@@ -248,10 +260,11 @@ export function withOptions(config, added) {
 function withoutColumn(views, name, columns) {
 	const other = (each) => each !== name;
 	const drop = (record) => Object.fromEntries(Object.entries(record).filter(([key]) => other(key)));
-	return views.map(({ calendarBy, chart, ...view }) => ({
+	return views.map(({ calendarBy, chart, endBy, ...view }) => ({
 		...view,
 		...(calendarBy && other(calendarBy) ? { calendarBy } : {}),
 		...(readChart(chart, columns) ? { chart: readChart(chart, columns) } : {}),
+		...(endBy && other(endBy) ? { endBy } : {}),
 		sorts: view.sorts.filter((each) => other(each.column)),
 		...withoutFiltersOn(view, name),
 		group: view.group === name ? null : view.group,
@@ -291,7 +304,7 @@ function existing(config, asked) {
 }
 
 /** What add_view and update_view set of a view, besides which one (`view`) and where (`after`). */
-const VIEW_SETTINGS = ['name', 'type', 'where', 'sort', 'group', 'columns', 'hidden', 'wrap', 'widths', 'calcs', 'openAs', 'cover', 'cardSize', 'calendarBy', 'chart'];
+const VIEW_SETTINGS = ['name', 'type', 'where', 'sort', 'group', 'columns', 'hidden', 'wrap', 'widths', 'calcs', 'openAs', 'cover', 'cardSize', 'calendarBy', 'chart', 'endBy', 'timelineScale', 'timelineTitles'];
 /** The longest name a view keeps (config.ts cuts it there), and the widths a column may be dragged to. */
 const VIEW_NAME_MAX = 80;
 const WIDTH_MAX = 1200;
@@ -398,9 +411,9 @@ function chartAsked(config, asked) {
 	return newChart(config.columns, readChart(asked, config.columns) ?? {});
 }
 
-/** What `view` is grouped by, as asked: a board's lists and a table's groups are two settings, as in the view's menu. */
+/** What `view` is grouped by, as asked: a board's lists and a table's (a timeline's) groups are two settings, as in the view's menu. */
 function groupedBy(config, view, asked) {
-	if (view.type !== 'board' && view.type !== 'table') {
+	if (view.type !== 'board' && view.type !== 'table' && view.type !== 'timeline') {
 		if (asked === null) return {};
 		throw refuse(t('{layout}不能分组', { layout: layoutName(view.type) }));
 	}
@@ -425,9 +438,8 @@ function viewWith(config, values, view, step, own) {
 		next.type = oneOf('type', step.type, VIEW_TYPES);
 		// A board by the column it was by, else the first choice there is (DatabaseSettings.tsx laidOut).
 		if (next.type === 'board') next.group = view.group ?? config.columns.find(groupable)?.name ?? null;
-		// A calendar the same, of days.
-		const dated = next.type === 'calendar' && calendarColumn({ ...config, calendarBy: view.calendarBy });
-		if (dated) next.calendarBy = dated.name;
+		// A calendar and a timeline the same, of days.
+		if (onDays(next.type)) Object.assign(next, daysOf(config, view));
 		if (next.type === 'chart') next.chart = newChart(config.columns, view.chart);
 	}
 	if (step.where !== undefined) {
@@ -472,10 +484,19 @@ function viewWith(config, values, view, step, own) {
 	if (step.cardSize !== undefined) next.cardSize = oneOf('cardSize', step.cardSize, CARD_SIZES);
 	if (step.calendarBy !== undefined) {
 		const column = existing(config, step.calendarBy);
-		if (column.type !== 'date') throw refuse(t('「{name}」不是日期列，日历不能按它排', { name: column.name }));
+		if (column.type !== 'date') throw refuse(t('「{name}」不是日期列，日历和时间线不能按它排', { name: column.name }));
 		next.calendarBy = column.name;
 	}
 	if (step.chart !== undefined) next.chart = chartAsked(config, step.chart);
+	if (step.endBy === null) delete next.endBy;
+	else if (step.endBy !== undefined) {
+		const column = existing(config, step.endBy);
+		if (column.type !== 'date') throw refuse(t('「{name}」不是日期列，不能当结束日期', { name: column.name }));
+		next.endBy = column.name;
+	}
+	if ((step.endBy || step.calendarBy !== undefined) && next.endBy && next.endBy === calendarColumn({ ...config, ...next, columns: config.columns })?.name) throw refuse(t('calendarBy（开始）和 endBy（结束）不能是同一列「{name}」', { name: next.endBy }));
+	if (step.timelineScale !== undefined) next.timelineScale = oneOf('timelineScale', step.timelineScale, TIMELINE_SCALES);
+	if (step.timelineTitles !== undefined) next.timelineTitles = oneOf('timelineTitles', step.timelineTitles, [true, false]) ? undefined : false;
 	if (step.cover !== undefined) {
 		if (step.cover === 'page' || step.cover === 'none') next.cover = step.cover;
 		else {

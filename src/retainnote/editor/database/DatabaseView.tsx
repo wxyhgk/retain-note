@@ -63,6 +63,8 @@ import { DatabaseBoard as BuiltInDatabaseBoard } from './DatabaseBoard';
 import * as DatabaseBoardHost from './DatabaseBoard.host';
 import { DatabaseCalendar as BuiltInDatabaseCalendar } from './DatabaseCalendar';
 import * as DatabaseCalendarHost from './DatabaseCalendar.host';
+import { DatabaseTimeline as BuiltInDatabaseTimeline } from './DatabaseTimeline';
+import * as DatabaseTimelineHost from './DatabaseTimeline.host';
 import { DatabaseList as BuiltInDatabaseList } from './DatabaseList';
 import * as DatabaseListHost from './DatabaseList.host';
 import { DatabaseChart as BuiltInDatabaseChart } from './DatabaseChart';
@@ -72,6 +74,7 @@ const DatabaseBoard = hotView('editor-board', 'DatabaseBoard', BuiltInDatabaseBo
 const DatabaseTable = hotView('editor-table', 'DatabaseTable', BuiltInDatabaseTable, DatabaseTableHost);
 const DatabaseGallery = hotView('editor', 'DatabaseGallery', BuiltInDatabaseGallery, DatabaseGalleryHost);
 const DatabaseCalendar = hotView('editor-calendar', 'DatabaseCalendar', BuiltInDatabaseCalendar, DatabaseCalendarHost);
+const DatabaseTimeline = hotView('editor-timeline', 'DatabaseTimeline', BuiltInDatabaseTimeline, DatabaseTimelineHost);
 const DatabaseList = hotView('editor-list', 'DatabaseList', BuiltInDatabaseList, DatabaseListHost);
 const DatabaseChart = hotView('editor-chart', 'DatabaseChart', BuiltInDatabaseChart, DatabaseChartHost);
 
@@ -402,14 +405,16 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 				return false;
 			}
 		},
-		/** Several values of a row at once (a block pasted): shown at once, written in one go; on failure, the rows as they are. */
-		async setValues(row: Row, entries: Array<{ column: Column; value: unknown }>): Promise<void> {
+		/** Several values of a row at once (a block pasted, a bar dragged): shown at once, written in one go; on failure, the rows as they are. Whether they were written. */
+		async setValues(row: Row, entries: Array<{ column: Column; value: unknown }>): Promise<boolean> {
 			patch(row.slug, (each) => ({ ...each, props: { ...each.props, ...Object.fromEntries(entries.map(({ column, value }) => [column.name, value])) } }));
 			try {
 				const kept = await host.setValues(row.slug, entries);
 				patch(row.slug, (each) => ({ ...each, props: { ...each.props, ...Object.fromEntries(entries.map(({ column }, at) => [column.name, kept[at]])) } }));
+				return true;
 			} catch (error) {
 				failed(error);
+				return false;
 			}
 		},
 		async setTitle(row: Row, title: string): Promise<void> {
@@ -535,6 +540,7 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 					group: config.group === column.name ? to : config.group,
 					...(config.calendarBy === column.name ? { calendarBy: to } : {}),
 					...(config.chart ? { chart: renamedChart(config.chart, column.name, to) } : {}),
+					...(config.endBy === column.name ? { endBy: to } : {}),
 					tableGroup: config.tableGroup === column.name ? to : config.tableGroup,
 					calcs: Object.fromEntries(Object.entries(config.calcs).map(([name, kind]) => [name === column.name ? to : name, kind])),
 					// The other views' settings too (the one shown's are the fields above).
@@ -567,6 +573,7 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 				group: grouped ? null : config.group,
 				...(config.calendarBy === column.name ? { calendarBy: undefined } : {}),
 				chart: readChart(config.chart, config.columns.map((each) => (each.name === column.name ? next : each))),
+				...(config.endBy === column.name ? { endBy: undefined } : {}),
 				tableGroup: config.tableGroup === column.name && type !== 'select' && type !== 'checkbox' ? null : config.tableGroup,
 				// What was worked out of it, kept if its new kind offers it too.
 				calcs: config.calcs[column.name] && !calcKinds(type).includes(config.calcs[column.name]!) ? Object.fromEntries(Object.entries(config.calcs).filter(([name]) => name !== column.name)) : config.calcs,
@@ -583,6 +590,7 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 				group: config.group === column.name ? null : config.group,
 				...(config.calendarBy === column.name ? { calendarBy: undefined } : {}),
 				chart: readChart(config.chart, config.columns.filter((each) => each.name !== column.name)),
+				...(config.endBy === column.name ? { endBy: undefined } : {}),
 				tableGroup: config.tableGroup === column.name ? null : config.tableGroup,
 				calcs: Object.fromEntries(Object.entries(config.calcs).filter(([name]) => name !== column.name)),
 			});
@@ -719,7 +727,7 @@ export type DatabaseHeading = { title: string; icon: string; rename(title: strin
 
 /**
  * A database (database-block.ts), as Notion's: its name (shown in another page; its own page's title is it there); its
- * views (表格, 看板, 画廊, 日历, 列表, 图表) and, at their right, filters, order, searching, its settings, 新建; the filters and order in force
+ * views (表格, 看板, 画廊, 日历, 时间线, 列表, 图表) and, at their right, filters, order, searching, its settings, 新建; the filters and order in force
  * as chips under them; then the rows as the view has them. Its columns and view are its settings (`config`, `change`);
  * the rows' values are the pages' own (`host`).
  */
@@ -759,9 +767,9 @@ export function DatabaseView({
 	const asking = JSON.stringify([config.viewIndex, config.filter, config.filterGroup, search]);
 	useEffect(() => database.forgetMade(), [asking]);
 	const picked = config.view === 'table' && database.chosenRows.size > 0;
-	/** 新建 at the top: before the first; in a calendar, on today (else it would be on no day), but what the filters ask for. */
+	/** 新建 at the top: before the first; in a calendar or a timeline, on today (else it would be on no day), but what the filters ask for. */
 	const add = () => {
-		const dated = config.view === 'calendar' ? calendarColumn(config) : null;
+		const dated = config.view === 'calendar' || config.view === 'timeline' ? calendarColumn(config) : null;
 		void database.addRow(dated ? { [dated.name]: today(), ...askedFor(config) } : {}, rows?.[0] && { before: rows[0].slug });
 	};
 	const askLabel = picked ? t('用勾选的可见行问 AI') : t('用当前视图问 AI');
@@ -833,6 +841,8 @@ export function DatabaseView({
 				<DatabaseGallery database={database} rows={visible} />
 			) : config.view === 'calendar' ? (
 				<DatabaseCalendar database={database} rows={visible} />
+			) : config.view === 'timeline' ? (
+				<DatabaseTimeline database={database} rows={visible} />
 			) : config.view === 'list' ? (
 				<DatabaseList database={database} rows={visible} />
 			) : config.view === 'chart' ? (
@@ -994,7 +1004,11 @@ function ViewTabs({ config, change, store, choose, settings }: { settings(): voi
 						}}
 						data-database-view-tab={viewName(view)}
 						data-database-view-type={view.type}
-						onClick={index === config.viewIndex ? undefined : () => choose(view.id)}
+						onClick={index === config.viewIndex ? undefined : () => {
+							// The menu of the view left does not follow to this one's tab.
+							setMenu(false);
+							choose(view.id);
+						}}
 					>
 						<LayoutIcon type={view.type} />
 						<span className="db-tab-name">{viewName(view)}</span>
