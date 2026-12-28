@@ -230,3 +230,4 @@ date,area,summary,why,change,commits,verify,status,next
 2026-12-28,AI,工具参数写法不对时不再悄悄做错；自己试用了一轮,作者不想再自己让 AI 试用、复制反馈；先由我在临时笔记本里试,新的 operation-arguments.mjs 统一核对参数；read_database 的排序和条件写错就拒绝；edit_page 只差引号时给出原文；read_page 的标题可带 ##，重名时说明,,试用里的错误写成新测试；相关测试和类型检查,完成,每天自动试用的云端任务等作者批准
 2026-12-28,ai,回答不停顿时对话也按时存盘,只有防抖没有上限，连续输出时崩溃会丢掉整段回答,从第一个没存的变化起最多等 2 秒；大对话随存盘耗时放宽，封顶 15 秒,,新测试在旧代码上失败、改后通过；packages/agents 224 条通过；类型检查,done,只写变了的部分
 2026-12-28,docs,四个提速和减体积的技能,把 acpira 的优化做法对照我们的现状整理出来，以后改这些地方不用从头查,.agents/skills 下加 retainnote-perf-method、streaming-ui、backend-speed、package-size；development.md 指向它们,,核对了主要的代码出处和文中每个路径；没有按它们实际做过一次改动,done,按技能先做：流式只解析末尾、安装包去掉多余依赖
+2026-12-28,ai,检查小组件时等框排好版再跑,正式版 Chrome 里小组件的脚本可能读到 0x0 的窗口，GitHub 上偶发失败,widget-check 等两帧再设 srcdoc,,沙盒框单独进程时，原来 200 次里 169 次 0x0，改后 240 次没有,done,查文章里的小组件会不会也这样
