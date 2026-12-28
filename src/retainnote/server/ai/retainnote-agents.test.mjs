@@ -11,7 +11,7 @@ import { AgentSessions } from '@blog/agents/agent-sessions.mjs';
 import { ChatStore } from '@blog/agents/chat-store.mjs';
 import { promptFor } from '@blog/agents/inline-ai.mjs';
 import { noPushEnv } from '@blog/agents/risky-commands.mjs';
-import { filesSaid } from '../articles/page-files.mjs';
+import { filesSaid } from '../articles/attached-names.mjs';
 import { CITE_RULE, contextBlock, NO_PUSH_HELPER, retainnoteChatPage, retainnoteTell, withContext } from './retainnote-agents.mjs';
 import { citationsIn } from '@blog/document/note-citations.ts';
 

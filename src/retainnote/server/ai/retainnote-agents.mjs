@@ -49,7 +49,7 @@ const EDIT_RULE = [
 /** An AI told nothing of them looked for a page's workbook all over the disk, and wrote a script to read it. */
 const FILES_RULE = '找附件、读附件（表格、PDF、Word、分子文件……）用 list_files、search_files、read_page_file（终端是 retainnote list-files、search-files、read-page-file），不要在硬盘上搜。'; // i18n-ignore: for the AI
 
-/** The files attached to an article (page-files.mjs filesSaid), when it has some. */
+/** The files attached to an article (attached-names.mjs filesSaid), when it has some. */
 const attachedOf = ({ attached }) => (attached ? `；附件：${attached}` : ''); // i18n-ignore: for the AI
 
 /** Whether an article has its ai/brief.md (blog/AGENTS.md: read it first), said, so that one not there is not tried for. */
