@@ -9,7 +9,7 @@
 import * as XLSX from 'xlsx';
 import { holdsEncryptedPackage, isOle2, type DocumentFailure } from './bytes.ts';
 import { DEFAULT_COL, DEFAULT_ROW, MAX_COLS, MAX_ROWS, NUMBER, SIGNAL, TEXT, type SheetData, type SheetOptions } from './sheet-data.ts';
-import { previewText } from './preview-text.mjs';
+import { previewText, type PreviewEncoding } from './preview-text.mjs';
 import { chartReader, checkedArchive } from './sheet-charts.ts';
 
 const ZIP_START = [0x50, 0x4b];
@@ -92,38 +92,54 @@ export function failureOf(error: unknown): DocumentFailure {
 	return /password|encrypt/iu.test(message) ? 'encrypted' : 'invalid';
 }
 
+export type OpenedWorkbook = { book: XLSX.WorkBook; hidden(at: number): boolean; encoding?: PreviewEncoding };
+
 /**
- * Each visible sheet of a workbook (a chart sheet, a hidden one left out), handed to `each` as it is packed; a CSV or
- * TSV (`delimiter`) as one sheet. Throws what SheetJS throws; an encrypted file is said so without trying.
+ * A workbook's bytes read with SheetJS as `parsing` asks, checked first: an encrypted file is said so without trying, an
+ * archive that would grow past its bounds is refused. `wanted`: which sheets are parsed (an archive's only; any other is
+ * read whole). A CSV or TSV (`delimiter`) as one sheet. Throws what SheetJS throws.
  */
-export function parseWorkbook(bytes: Uint8Array, each: (sheet: SheetData) => void, { delimiter, encoding }: SheetOptions = {}): { failed: DocumentFailure } | null {
-	const options: XLSX.ParsingOptions = { dense: true, cellStyles: true, cellFormula: false, cellHTML: false };
+export function openWorkbook(bytes: Uint8Array, parsing: XLSX.ParsingOptions, { delimiter, encoding }: SheetOptions, wanted: (name: string, hidden: boolean) => boolean): { failed: DocumentFailure } | OpenedWorkbook {
 	if (delimiter) {
 		// As text: SheetJS reads a CSV's bytes as Latin-1, which garbles everything else.
 		const preview = previewText(bytes, { encoding });
 		if (!preview) return { failed: 'invalid' };
-		const book = XLSX.read(preview.text, { ...options, type: 'string', FS: delimiter } as XLSX.ParsingOptions);
-		const name = book.SheetNames[0];
-		if (name && book.Sheets[name]) each({ ...packSheet(name, book.Sheets[name]), encoding: preview.encoding });
-		return null;
+		const book = XLSX.read(preview.text, { ...parsing, type: 'string', FS: delimiter } as XLSX.ParsingOptions);
+		return { book, hidden: () => false, encoding: preview.encoding };
 	}
 	if (isOle2(bytes) && holdsEncryptedPackage(bytes)) return { failed: 'encrypted' };
 	const archive = ZIP_START.every((byte, i) => bytes[i] === byte);
 	const input = archive ? checkedArchive(bytes) : bytes;
 	if (!input) return { failed: 'invalid' };
 	// A workbook archive says which sheets are hidden without parsing them; any other is read whole.
-	const visible = archive
+	const sheets = archive
 		? (() => {
 				const index = XLSX.read(input, { type: 'array', sheets: [] } as XLSX.ParsingOptions);
-				return index.SheetNames.flatMap((_, i) => (index.Workbook?.Sheets?.[i]?.Hidden ? [] : [i]));
+				return index.SheetNames.flatMap((name, i) => (wanted(name, Boolean(index.Workbook?.Sheets?.[i]?.Hidden)) ? [i] : []));
 			})()
 		: undefined;
-	const book = XLSX.read(input, { ...options, type: 'array', bookFiles: archive, ...(visible ? { sheets: visible } : {}) });
+	const book = XLSX.read(input, { ...parsing, type: 'array', bookFiles: archive, ...(sheets ? { sheets } : {}) });
+	return { book, hidden: (at) => Boolean(book.Workbook?.Sheets?.[at]?.Hidden) };
+}
+
+/**
+ * Each visible sheet of a workbook (a chart sheet, a hidden one left out), handed to `each` as it is packed; a CSV or
+ * TSV (`delimiter`) as one sheet. Throws what SheetJS throws; an encrypted file is said so without trying.
+ */
+export function parseWorkbook(bytes: Uint8Array, each: (sheet: SheetData) => void, options: SheetOptions = {}): { failed: DocumentFailure } | null {
+	const opened = openWorkbook(bytes, { dense: true, cellStyles: true, cellFormula: false, cellHTML: false }, options, (_, hidden) => !hidden);
+	if ('failed' in opened) return opened;
+	const { book, hidden, encoding } = opened;
+	if (options.delimiter) {
+		const name = book.SheetNames[0];
+		if (name && book.Sheets[name]) each({ ...packSheet(name, book.Sheets[name]), encoding });
+		return null;
+	}
 	const charts = chartReader(book);
 	book.SheetNames.forEach((name, i) => {
 		const sheet = book.Sheets[name];
 		// A chart sheet has no cells.
-		if (!sheet || book.Workbook?.Sheets?.[i]?.Hidden || (sheet as { '!type'?: string })['!type'] === 'chart') return;
+		if (!sheet || hidden(i) || (sheet as { '!type'?: string })['!type'] === 'chart') return;
 		each(packSheet(name, sheet, charts(name, sheet)));
 	});
 	return null;

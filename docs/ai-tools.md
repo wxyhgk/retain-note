@@ -11,7 +11,7 @@ AI 可以通过 MCP 和命令行使用同一套笔记操作（`src/retainnote/op
 
 ## MCP 服务
 
-AI 面板启动或恢复支持 MCP 的 ACP 会话时，会登记只读的 `retainnote` 服务。可用 `search_pages` 找笔记，用 `list_pages` 或 `page_tree` 浏览，再用 `read_page` 读正文，`read_database` 读数据库，`list_pending_review` 看哪些页 AI 改过、作者还没看过（编辑器里逐处接受/拒绝与否报不出来，这里只有待看在不在）。这个连接里没有写页面的工具：新建、修改、发布一律用下面的 `retainnote` 命令——正文为空（只有属性）的页面改不了局部编辑（`edit-page` 的 `old` 无可匹配），用 `update-page --body "@文件"` 整篇替换。它还带着这个对话自己的委派工具和定时工具（`set_timer`、`watch_page`、`list_timers`、`cancel_timer`，见下面）。随消息附上的文章会带上标题、slug 和相对于 `blog/` 的文件路径；没附上时也告诉 AI 作者开着哪篇（只有标题和路径）。需要创建、修改或发布笔记时，用 `retainnote` 命令。
+AI 面板启动或恢复支持 MCP 的 ACP 会话时，会登记只读的 `retainnote` 服务。可用 `search_pages` 找笔记，用 `list_pages` 或 `page_tree` 浏览，再用 `read_page` 读正文，用 `list_files`、`search_files`、`read_page_file` 找和读附件，`read_database` 读数据库，`list_pending_review` 看哪些页 AI 改过、作者还没看过（编辑器里逐处接受/拒绝与否报不出来，这里只有待看在不在）。这个连接里没有写页面的工具：新建、修改、发布一律用下面的 `retainnote` 命令——正文为空（只有属性）的页面改不了局部编辑（`edit-page` 的 `old` 无可匹配），用 `update-page --body "@文件"` 整篇替换。它还带着这个对话自己的委派工具和定时工具（`set_timer`、`watch_page`、`list_timers`、`cancel_timer`，见下面）。随消息附上的文章会带上标题、slug 和相对于 `blog/` 的文件路径；没附上时也告诉 AI 作者开着哪篇（只有标题和路径）。需要创建、修改或发布笔记时，用 `retainnote` 命令。
 
 控制树通过 `control_list`、`control_read` 和 `control_invoke` 访问。从根路径 `/` 查看当前能力。作者现在开着哪篇、选中了哪几行，读 `/pages/open`（标题、slug、相对于 `blog/` 的路径、选中的行；没开就是 `{ open: false }`），由页面在换文章、改选中时告诉服务器。MCP 与进程内 Pi 查询同一个宿主注册表，MCP 控制面使用只读权限。外部 MCP 客户端可用 `RETAINNOTE_URL` 指向指定的本机实例。
 
@@ -106,7 +106,7 @@ MCP 工具名和命令一一对应（下划线换成连字符）。参数后面�
 |---|---|---|---|
 | `list_pages` | `retainnote list-pages` | `parent`?、`kind`?、`draft`?、`limit`?、`fields`? | 按标题列出页面。用 `limit` 限制条数，用 `fields` 指定字段（CLI 用逗号分隔，MCP 用数组）。 |
 | `page_tree` | `retainnote page-tree` | `sort`?、`references`?、`depth`?、`compact`? | 页面树。默认按侧栏排序，`modified` 和 `references` 可按修改时间或反链页面数排列同级页面。每页带 `modified`（毫秒时间戳）、`childCount` 和有上级时的 `parent`、`parentTitle`。有同名页或数据库无标题时给 `displayTitle`，原来的 `title` 和 `slug` 保留。按反链数排序或指定 `references: true` 时，`referenceCount` 表示链接到此页的不同页面数。`depth: 1` 只看顶层，`compact: true` 省略地址和空的 `children`。 |
-| `read_page` | `retainnote read-page` | `slug`、`outline`?、`heading`?、`blocks`?、`offset`?、`limit`? | 读一个页面：完整的 Markdown（含开头的属性）、属性、属性里的问题。`outline` 只要目录，`heading` 只读一节。`blocks: true` 按块读：每块带编号、类型和 Markdown，列表、引用等再列出里面的块；这时 `offset` 从第几块算起。 |
+| `read_page` | `retainnote read-page` | `slug`、`outline`?、`heading`?、`blocks`?、`offset`?、`limit`? | 读一个页面：完整的 Markdown（含开头的属性）、属性、属性里的问题；有附件时带 `files`（个数和前 10 个路径）。`outline` 只要目录，`heading` 只读一节。`blocks: true` 按块读：每块带编号、类型和 Markdown，列表、引用等再列出里面的块；这时 `offset` 从第几块算起。 |
 | `search_pages` | `retainnote search-pages` | `query`、`limit`? | 找标题或正文里有这些字的页面（空格隔开的几个词都要有），标题里有的在前，每篇带上出现的几行。查的是 RetainNote 存下的各页文字（笔记文件夹的 `.retainnote-cache/text-index.json`），只重读改过的页面。 |
 | `search_passages` | `retainnote search-passages` | `query`、`limit`?、`scope`? | 按词找段落。按 BM25 给段落打分，少见的词、几个词在一起的排在前面。连续 3 到 6 个汉字的短语要求覆盖大部分相邻字对，过滤零碎匹配。每段带页面、标题、行号和开头几行，`scope` 可限定在一页及其子树。 |
 | `semantic_search` | `retainnote semantic-search` | `query`、`limit`?、`kinds`? | 按意思找：默认只查笔记页面和资料库文件。只有明确传 `kinds: ["chat"]` 才查 AI 对话，也可传 `page`、`drive`、`chat` 的组合。每段带来源和正文。要在 RetainNote 的「设置 › AI › 按意思搜」里设好向量模型；索引由开着的 RetainNote 在后台建，这个命令只搜。 |
@@ -149,6 +149,9 @@ MCP 工具名和命令一一对应（下划线换成连字符）。参数后面�
 | `restore_history` | `retainnote restore-history` | `slug`、`name` | 把正文恢复成某个历史版本；标题、上级、顺序、草稿状态、数据库里的值保持现在的。恢复前的版本先存进历史，返回的 `kept` 是它的名字，用它再恢复一次就退回来。正文一样时不写入（`restored: false`）。页面正被别处改动时拒绝，正文不动。没有这个版本时 `code` 是 `VERSION_NOT_FOUND`。 |
 | `list_pending_review` | `retainnote list-pending-review` | `slug`? | 待看：AI 改过、作者还没看过的页面（改动的文件、是谁改的、时间）。给 `slug` 只看这一页还在不在待看（`pending`）。要 RetainNote 开着才准（关着时这份名单不更新）；编辑器内逐处接受/拒绝报不出来。 |
 | `search_drive` | `retainnote search-drive` | `query`、`limit`? | 在资料库（作者选的本地文件夹，放论文、数据等）里按文件名和文字找文件；给出资料库的路径和每个文件在里面的路径。 |
+| `list_files` | `retainnote list-files` | `slug` 或 `name`、`offset`?、`limit`? | 页面的附件（`img/`、`assets/` 里的文件）。给 `slug` 列一页的；不给时按文件名 `name` 在所有页面里找，空格隔开的几个词都要有，不分大小写、全角半角和空格，`*` 当空格。每个文件给路径、种类、大小、修改时间和 `used`（正文第几行用到它）。默认 50 个，带 `total`、`next`。 |
+| `search_files` | `retainnote search-files` | `query`、`slug`?、`offset`?、`limit`? | 在附件的内容里找字（表格、Word、PPT、PDF、文本、日志、分子文件），给出页面、路径和命中的几行：`line` 是行号，可作 `read_page_file` 的 `offset`；表格给工作表名。和 ⌘K 用同一份索引，RetainNote 没开时命令自己读。`indexing: true` 是还没读完，过会儿再搜；`unread` 是读不了的文件和原因。 |
+| `read_page_file` | `retainnote read-page-file` | `slug`、`path`、`sheet`?、`range`?、`offset`?、`limit`? | 读一个附件。见[读附件](#读附件)。 |
 | `clip_url` | `retainnote clip-url` | `url`、`parent`?、`link`?、`link_after`? | 剪藏网页：把网址上的文章（正文转成 Markdown，图片保留为链接，公式保留）存成一个新的草稿页面，属性里记下 `source`（来源网址）和 `site`（网站）。正文太短（要运行 JavaScript 的网页）先用后台浏览器打开再读，还读不到就说明原因。约 2.4 万字以上截断。 |
 | `web_fetch` | `retainnote web-fetch` | `url`、`offset`?、`limit`? | 读一个网页：HTML 转成可读的 Markdown，别的文字照原样；一次一部分（默认 2.4 万字），带 `next`。 |
 | `web_search` | `retainnote web-search` | `query`、`limit`?、`allowed_domains`?、`blocked_domains`? | 网上搜索：明确的 GitHub/开源项目查询优先搜 GitHub 仓库，其他查询用 DuckDuckGo；可配置 SearXNG 备用。返回标题、网址、摘要；可以只要或不要某些网站的结果。 |
@@ -175,6 +178,17 @@ MCP 服务里只给 AI 面板里的 AI（凭对话的令牌，只在那个对话
 - 可以提交到 git，但**不会推送**；推送由作者做。
 - 读网页（`clip_url`、`web_fetch`、`web_search`）不读本机和内网的地址（localhost、私有 IP、带用户名密码的网址，以及域名解析到这些地址的），读过的网页 15 分钟内不重新下载。
 - AI 在 `blog/` 里写作的其他约定见笔记文件夹里的 `blog/AGENTS.md`，写法细节在那里 `.agents/skills/` 的技能里。
+
+## 读附件
+
+`read_page_file` 只读页面 `img/`、`assets/` 里的文件；`../`、绝对路径、符号链接、`ai/` 都拒绝。`path` 只写文件名也行，要在这一页里不重名。结果都带 `file`（绝对路径），要用程序处理时直接交给它。
+
+- **表格**（xlsx、xlsm、xls、ods、csv、tsv）：`sheets` 里每个工作表有 `rowCount`、`columnCount`、`headerRow`、`header`、`from`、`rows`、`next`。`header` 是第一个有内容的行，每一页都带。`rows` 从第 `from` 行起一行一个列表：数字是文件里存的精度，公式是存下的值（没存就给 `=公式` 并在 `note` 里说），日期写成 `YYYY-MM-DD`，空单元格是 `null`（行尾的省略），空行是 `[]`；合并的单元格只有第一格有值，范围在 `merges`。CSV 的每格都是原文，`007` 不会变成 7。
+- `sheet` 选工作表，`range` 选范围（`B2:D20`、`A:C`、`2:10`），`offset` 是工作表里的行号。隐藏的工作表只列在 `hiddenSheets`，写明名字才读。
+- **PDF、Word、PPT** 给文字；**文本、日志、分子文件**给原文（认 UTF-8、UTF-16、GBK）。`offset`、`limit` 按行算。
+- **图片**只给尺寸。读不了的给 `readable: false` 和 `reason`。
+- 一次最多约 4 万字符，`next` 不是 `null` 就传给 `offset`。表格文件上限 25 MB，PDF 和 Word 100 MB，纯文本不限大小。超过 2 MB 的表格只解析到要的那几行，行数按文件自己写的算。
+- 读 PDF 要本机有 `pdftotext`（poppler），或用环境变量 `PDFTOTEXT` 指明。
 
 ## 加一个新操作
 

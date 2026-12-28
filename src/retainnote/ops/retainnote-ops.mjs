@@ -42,6 +42,9 @@ import { DriveText } from '../server/drive/drive-text.mjs';
 import { EmbeddingSettings } from '../server/semantic/embedding-settings.mjs';
 import { SemanticIndex, semanticIndexFile } from '../server/semantic/semantic-index.mjs';
 import { ArticleFileManager, TRASH_FOLDER, trashedSlug } from '../server/files/file-manager.mjs';
+import { FileRepository } from '../server/files/file-repository.mjs';
+import { ArticleFilesText, articleFilesTextFolder } from '../server/articles/article-files-text.mjs';
+import { attachedPaths, PageFiles } from '../server/articles/page-files.mjs';
 import { retainnoteBlogRoot } from '../server/articles/page-version.mjs';
 import { notesRoot } from '../server/notes-root.mjs';
 import { autoSlug, freeSlug, isAutoSlug, readableSlug } from '@blog/document/page-names.ts';
@@ -53,6 +56,8 @@ import { codeCache, ownEnv, settingsFile } from '../server/own-names.mjs';
 /** A mistake in what was asked: said back as it is, not as a failure of the program. */
 /** How much of a page is given at once (a tool's result is kept to 60 000 characters by pi): a longer one in parts. */
 const PAGE_PART = 40_000;
+/** How many of a page's attached files read_page names. */
+const READ_PAGE_FILES = 10;
 const NOTE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 
 function encodeNoteCursor(query, offset) {
@@ -185,6 +190,10 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 	// Search reads only the pages changed since the words were kept (text-index.mjs), and keeps them before answering.
 	const articles = new ArticleRepository(blogRoot, { keep: (slug, source) => history.keep(slug, source, 'before-change'), searchCache: textIndexFile(testBlog ?? notes), searchSaveAfter: 0, renamed: (from, to) => readingBookmarks.renamed(from, to) });
 	const manager = new ArticleFileManager(blogRoot, { trashRoot: testBlog ? resolve(testBlog, TRASH_FOLDER) : resolve(notes, TRASH_FOLDER) });
+	const attached = new FileRepository(blogRoot);
+	const pageFiles = new PageFiles({ files: attached, manager, articles });
+	// The index ⌘K has (server/modules/search.mjs): what one of them read, the other need not.
+	const filesText = new ArticleFilesText(blogRoot, articleFilesTextFolder(testBlog ?? notes));
 	const git = new ArticleGit(blogRoot);
 	// 代码仓库: as the RetainNote has them (its own beside blog/; those added, in its settings); the tests' with no home of the author's looked through.
 	const repositories = new Repositories({ ownRoot: reposRootOf(blogRoot), settingsFile: settingsPath, home: testBlog ? `${blogRoot}-home` : undefined });
@@ -324,6 +333,10 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 		}
 	};
 	const noPage = (slug) => refusedAs('PAGE_NOT_FOUND', t('没有文件夹名为 {slug} 的页面', { slug }), t('用 search_pages 或 list_pages 找到它的 slug'));
+	/** The page `slug` is there, before its files are looked at. */
+	const attachedPage = async (slug) => {
+		if (!(await pages()).some((page) => page.slug === slug)) throw noPage(slug);
+	};
 	/** The page `made` just now put in its parent's text (`change`, as `write` takes it); that refused, `made` goes to the trash. */
 	const writeParentOf = async (made, parent, change) => {
 		try {
@@ -400,14 +413,17 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 		 */
 		async readPage({ slug, outline = false, blocks = false, heading, offset, limit }) {
 			const page = await articles.read(slug);
-			if (blocks) return readBlocks(slug, page, { heading, offset, limit });
+			const files = await attachedPaths(attached, slug).catch(() => []);
+			// Which files it has, for one not to be looked for on the disk; a page with none says nothing of them.
+			const withFiles = files.length ? { files: { total: files.length, paths: files.slice(0, READ_PAGE_FILES) } } : {};
+			if (blocks) return { ...(await readBlocks(slug, page, { heading, offset, limit })), ...withFiles };
 			const { source } = page;
 			// Its headings in the text after its properties (`---` … `---`), where they are in the whole of it.
 			const start = /^---\r?\n[\s\S]*?\r?\n---\r?\n/u.exec(source)?.[0].length ?? 0;
 			const skipped = source.slice(0, start).split('\n').length - 1;
 			const headings = markdownOutline(source.slice(start)).map((entry) => ({ ...entry, line: entry.line + skipped, offset: entry.offset + start }));
 			// After what is read (a reader that keeps only the start of a result keeps that).
-			const about = { properties: page.properties, problems: page.problems, length: source.length, lines: source.split('\n').length };
+			const about = { properties: page.properties, problems: page.problems, length: source.length, lines: source.split('\n').length, ...withFiles };
 			const headingAfter = (at) => headings.find((entry) => entry.offset >= at)?.title ?? null;
 			if (outline) return { slug, outline: headings.map(({ depth, title, line }) => ({ depth, title, line })), ...about };
 			if (typeof heading === 'string' && heading.trim()) {
@@ -1066,6 +1082,54 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 			if (!slug) return review.list();
 			const page = await review.page(slug);
 			return { slug, pending: page !== null, ...(page ? { page } : {}) };
+		},
+
+		/**
+		 * The files attached to a page, or those of every page with `name` in their names.
+		 * @param {{ slug?: string, name?: string, offset?: number, limit?: number }} args
+		 */
+		async listFiles({ slug, name, offset, limit } = {}) {
+			if (slug) await attachedPage(slug);
+			return pageFiles.list({ slug, name, offset, limit });
+		},
+
+		/**
+		 * The attached files whose words hold those of `query`, with the lines they are on.
+		 * @param {{ query: string, slug?: string, offset?: number, limit?: number, wait?: number }} args `wait`: how long
+		 * files not read yet are waited for (ms); not one of the operation's own, for the tests
+		 */
+		async searchFiles({ query, slug, offset = 0, limit = 20, wait }) {
+			if (typeof query !== 'string' || !query.trim()) throw new RetainNoteOpsError(t('要给出找什么（query）'));
+			if (slug) await attachedPage(slug);
+			const from = Math.max(0, Math.trunc(Number(offset)) || 0);
+			const most = Math.max(1, Math.min(Math.trunc(Number(limit)) || 20, 100));
+			const { results, indexing, unread } = await filesText.lines(query, { slug, wait });
+			const titles = new Map((await pages()).map((page) => [page.slug, page.title]));
+			return {
+				files: results.slice(from, from + most).map(({ slug: page, path, ...found }) => ({ slug: page, title: titles.get(page) ?? page, path, ...found })),
+				total: results.length,
+				next: from + most < results.length ? from + most : null,
+				...(indexing ? { indexing: true, note: '还有附件没读完，这里没有的不等于没有：过一会儿用同样的参数再搜一次' } : {}), // i18n-ignore: for the AI
+				...(unread.length ? {
+					unread: {
+						total: unread.length,
+						files: unread.slice(0, 10).map((file) => ({
+							slug: file.slug,
+							path: file.path,
+							reason: file.error ?? (/\.pdf$/iu.test(file.path) && !file.pdftotext ? t('读 PDF 的文字要用 pdftotext（poppler），这台电脑上没有找到') : t('文件太大，没有读')),
+						})),
+					},
+				} : {}),
+			};
+		},
+
+		/**
+		 * What is in a file attached to a page, a part at a time (page-files.mjs).
+		 * @param {{ slug: string, path: string, sheet?: string, range?: string, offset?: number, limit?: number }} args
+		 */
+		async readPageFile({ slug, path, sheet, range, offset, limit }) {
+			await attachedPage(slug);
+			return pageFiles.read({ slug, path, sheet, range, offset, limit });
 		},
 
 		/** Files in the drive (资料库) whose name or words hold `query`: where the drive is, and each file's path in it. */

@@ -529,7 +529,7 @@ test('panel MCP searches and reads notes but rejects write tools', async (t) => 
 	assert.ok(replies.get(0)?.result.instructions.includes('retainnote edit-page --slug SLUG --edits "@edits.json"'));
 	const tools = replies.get(1)?.result.tools;
 	assert.deepEqual(tools.map(({ name }: { name: string }) => name).sort(),
-		['backlinks', 'control_invoke', 'control_list', 'control_read', 'list_pages', 'list_pending_review', 'list_templates', 'page_tree', 'preview_page', 'read_database', 'read_page', 'search_pages', 'search_passages']);
+		['backlinks', 'control_invoke', 'control_list', 'control_read', 'list_files', 'list_pages', 'list_pending_review', 'list_templates', 'page_tree', 'preview_page', 'read_database', 'read_page', 'read_page_file', 'search_files', 'search_pages', 'search_passages']);
 	const schema = tools.find(({ name }: { name: string }) => name === 'list_pages').inputSchema;
 	assert.equal(schema.properties.limit.minimum, 1);
 	assert.ok(schema.properties.fields.items.enum.includes('slug'));
