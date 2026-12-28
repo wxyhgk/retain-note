@@ -8,6 +8,7 @@ import remarkMathBrackets from '@blog/math/plugins/remark-math-brackets.mjs';
 import { gfmOptions } from './plugins/markdown-gfm.mjs';
 import remarkCjkEmphasis from './plugins/remark-cjk-emphasis.mjs';
 import remarkTableBreaks from './plugins/remark-table-breaks.mjs';
+import remarkTableHeadColumn from './plugins/remark-table-head-column.mjs';
 import remarkToggleHeadings from './plugins/remark-toggle-headings.mjs';
 
 /**
@@ -23,7 +24,7 @@ import remarkToggleHeadings from './plugins/remark-toggle-headings.mjs';
  * (The editor is Milkdown's own parser, given the same options:
  * src/retainnote/editor/retainnote-editor.ts.)
  */
-export const articleSyntax = [[remarkGfm, gfmOptions], remarkCjkEmphasis, remarkTableBreaks, remarkMath, remarkMathBrackets, remarkToggleHeadings];
+export const articleSyntax = [[remarkGfm, gfmOptions], remarkCjkEmphasis, remarkTableBreaks, remarkMath, remarkMathBrackets, remarkToggleHeadings, remarkTableHeadColumn];
 
 export const articleParser = unified().use(remarkParse).use(articleSyntax).freeze();
 

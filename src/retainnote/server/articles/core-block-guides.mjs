@@ -42,7 +42,7 @@ export const CORE_GUIDES = [
 		name: '表格', // i18n-ignore: for the AI
 		words: ['table', '单元格', 'csv'], // i18n-ignore: for the AI
 		when: '固定内容的小表', // i18n-ignore: for the AI
-		format: 'Markdown 表格：表头、分隔行（:--- 左、:---: 中、---: 右）、每行一行。格子里换行写 <br>，竖线写 \\|。', // i18n-ignore: for the AI
+		format: 'Markdown 表格：表头、分隔行（:--- 左、:---: 中、---: 右）、每行一行。格子里换行写 <br>，竖线写 \\|。第一列也是标题：表格上一行写 <!-- tablehead: column -->。', // i18n-ignore: for the AI
 		options: [],
 		examples: [{ says: '数字靠右', markdown: '| 方法 | 能量 / Eh |\n| :--- | ---: |\n| HF | -76.02 |\n| B3LYP | -76.41 |' }], // i18n-ignore: for the AI
 		mistakes: ['没有合并单元格；<table> 在编辑器里显示成源码', '表格前面要空一行'], // i18n-ignore: for the AI

@@ -32,6 +32,7 @@ import { INLINE_MARK_NAMES } from '@blog/editor-kit/inline-marks.ts';
 import { focusSection, toggleFold } from '@blog/editor-kit/blocks/heading-fold.ts';
 import { columnBlocks, COLUMNS_TYPE } from '@blog/editor-kit/blocks/columns-block.ts';
 import { fitColumns } from '@blog/editor-kit/blocks/table-widths.ts';
+import { toggleHeadColumn } from '@blog/editor-kit/blocks/table-head-column.ts';
 import { evenWidths, hasWidths, transposeTable } from '@blog/editor-kit/blocks/table-actions.ts';
 
 let focusTitle: (() => void) | null = null;
@@ -101,6 +102,7 @@ const ENTRY_ICONS: Record<string, Drawing> = {
 	'ask-ai': objects.sparkles,
 	'focus-section': icons.focusOn,
 	split: objects.filePlus,
+	'head-column': icons.columnLeft,
 	transpose: icons.transpose,
 	'fit-widths': icons.fitWidths,
 	'even-widths': icons.evenWidths,
@@ -246,6 +248,7 @@ function entriesFor(view: EditorView, node: ProseNode, pos: number, host: BlockM
 		entries.push({ key: 'focus-section', label: t('只看这一节'), current: false, danger: false, turn: false, run: (view) => focusSection(view, pos) });
 	}
 	if (node.type.name === 'table') {
+		entries.push({ key: 'head-column', label: t('标题列'), current: Boolean(node.attrs.headColumn), danger: false, turn: false, run: (view) => toggleHeadColumn(view, pos) });
 		entries.push({ key: 'transpose', label: t('行列互换'), current: false, danger: false, turn: false, run: (view) => transposeTable(view, pos) });
 		entries.push({ key: 'fit-widths', label: t('按内容定宽'), current: false, danger: false, turn: false, run: (view) => { fitColumns(view, pos); view.focus(); } });
 		if (hasWidths(node)) entries.push({ key: 'even-widths', label: t('列宽平均分'), current: false, danger: false, turn: false, run: (view) => evenWidths(view, pos) });
