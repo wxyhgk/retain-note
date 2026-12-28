@@ -1,4 +1,4 @@
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
 import { openRetainNote, resetFixture } from './retainnote.ts';
@@ -174,4 +174,32 @@ test('perf: a long conversation opened, scrolled, switched, found in; typing whi
 	await answered(page, 2);
 	note('stream-ms', Date.now() - began);
 	note('frames-streaming', await stopFrames(page));
+});
+
+/** Work done by the page (Chromium: its scripts, all its tasks, in ms) as an answer of 40 parts comes: PERF_PROFILE=file for a CPU profile. */
+test('perf: an answer of some 20 000 characters streams', async ({ page, browserName }) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await openAi(page);
+	await input(page).fill('压测 长');
+	const cdp = browserName === 'chromium' ? await page.context().newCDPSession(page) : null;
+	const work = async () => Object.fromEntries(((await cdp?.send('Performance.getMetrics'))?.metrics ?? []).map(({ name, value }) => [name, value]));
+	await cdp?.send('Performance.enable');
+	const profile = process.env.PERF_PROFILE;
+	if (cdp && profile) {
+		await cdp.send('Profiler.enable');
+		await cdp.send('Profiler.setSamplingInterval', { interval: 500 });
+		await cdp.send('Profiler.start');
+	}
+	const before = await work();
+	await startFrames(page);
+	const began = Date.now();
+	await input(page).press('Enter');
+	await expect(pane(page).locator('.ai-message', { hasText: '第 40 部分' })).toHaveCount(1, { timeout: 200_000 });
+	await expect(pane(page).locator('[data-streaming]')).toHaveCount(0, { timeout: 60_000 });
+	note('long-answer-ms', Date.now() - began);
+	note('long-answer-frames', await stopFrames(page));
+	if (!cdp) return;
+	const after = await work();
+	note('long-answer-work-ms', Object.fromEntries(['ScriptDuration', 'LayoutDuration', 'RecalcStyleDuration', 'TaskDuration'].map((name) => [name, Math.round((after[name]! - before[name]!) * 1000)])));
+	if (profile) writeFileSync(profile, JSON.stringify((await cdp.send('Profiler.stop')).profile));
 });

@@ -711,8 +711,9 @@ const app = agent({ name: 'fake' })
 		// A long answer streamed as a model does (a few characters every 15 ms for some seconds): a long thought, runs of
 		// steps, then words with tables, formulas and code (webkit-perf's measures).
 		if (said.startsWith('压测')) {
+			// 压测长: some 20 000 characters, more of them at a time (else it would take a minute and a half).
 			const drip = async (kind, text, id) => {
-				for (const piece of text.match(/.{1,6}/gsu) ?? []) {
+				for (const piece of text.match(said.includes('长') ? /.{1,16}/gsu : /.{1,6}/gsu) ?? []) {
 					if (state.cancelled) return;
 					await update({ sessionUpdate: kind, content: { type: 'text', text: piece }, messageId: id });
 					await pause(15);
@@ -725,7 +726,7 @@ const app = agent({ name: 'fake' })
 			}
 			const table = `| 构象 | 能量 / Hartree | ΔE / kcal·mol⁻¹ |\n|---|---|---|\n${Array.from({ length: 8 }, (_, at) => `| c${at} | -76.40${at} | ${(at * 0.37).toFixed(2)} |`).join('\n')}\n`;
 			const part = (at) => `## 第 ${at} 部分\n\n能量 $E = \\langle \\Psi | \\hat H | \\Psi \\rangle$，修正后\n\n$$\\Delta G = \\Delta H - T\\Delta S$$\n\n${table}\n\`\`\`python\nfor i in range(${at}):\n    print(i)\n\`\`\`\n\n${'这一部分说明计算的做法和结果。'.repeat(6)}\n\n`;
-			await drip('agent_message_chunk', Array.from({ length: said.includes('短') ? 1 : 6 }, (_, at) => part(at + 1)).join(''), `perf-answer-${state.turns}`);
+			await drip('agent_message_chunk', Array.from({ length: said.includes('短') ? 1 : said.includes('长') ? 40 : 6 }, (_, at) => part(at + 1)).join(''), `perf-answer-${state.turns}`);
 			return { stopReason: 'end_turn', usage: { inputTokens: 800, outputTokens: 4200, cachedReadTokens: 11200, cachedWriteTokens: 0, totalTokens: 16200 } };
 		}
 		if (said.startsWith('你好')) {
