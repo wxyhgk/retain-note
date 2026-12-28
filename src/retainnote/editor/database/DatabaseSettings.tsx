@@ -1,28 +1,29 @@
 import { useEffect, useState, type DragEvent, type ReactNode } from 'react';
-import { Check, ChevronLeft, ChevronRight, Eye, EyeOff, FileStack, GalleryThumbnails, GripVertical, Group, ListFilter, Maximize2, PanelRight, Plus, Scaling, Settings2, ArrowUpDown, ViewBoard, ViewCalendar, ViewGallery, ViewList, ViewTable, X } from '@blog/icons/index.ts';
+import { Check, ChevronLeft, ChevronRight, Eye, EyeOff, FileStack, GalleryThumbnails, GripVertical, Group, ListFilter, Maximize2, PanelRight, Plus, Scaling, Settings2, ArrowUpDown, ViewBoard, ViewCalendar, ViewChart, ViewGallery, ViewList, ViewTable, X } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
 import { Switch } from '@retainnote/ui/switch';
-import { CARD_SIZES, countRules, layoutName, TITLE, VIEW_TYPES, type CardSize, type Column, type DatabaseConfig, type ViewType } from '@blog/database/config.ts';
+import { CARD_SIZES, countRules, chartOf, layoutName, newChart, TITLE, VIEW_TYPES, type CardSize, type Column, type DatabaseConfig, type ViewType } from '@blog/database/config.ts';
 import { calendarColumn } from '@blog/database/calendar.ts';
+import { ChartChoices, chartKindName } from './DatabaseChartSettings';
 import { advancedName, chipText, SortEditor } from './database-filters';
 import { belowMiddle, MenuLine, MenuRow, Pop, TYPE_ICONS } from './database-parts';
 import type { Database } from './DatabaseView';
 
-export const LAYOUT_ICONS = { table: ViewTable, board: ViewBoard, gallery: ViewGallery, calendar: ViewCalendar, list: ViewList } as const;
+export const LAYOUT_ICONS = { table: ViewTable, board: ViewBoard, gallery: ViewGallery, calendar: ViewCalendar, list: ViewList, chart: ViewChart } as const;
 
-/** The view shown laid out as `type` (a board by the column it was by, else the first choice there is; a calendar the same, of days). */
+/** The view shown laid out as `type` (a board by the column it was by, else the first choice there is; a calendar the same, of days; a chart by the first of choices). */
 export function laidOut(config: DatabaseConfig, type: ViewType): DatabaseConfig {
 	if (type === config.view) return config;
 	const dated = type === 'calendar' ? calendarColumn(config) : null;
-	return { ...config, view: type, group: type === 'board' ? (config.group ?? groupColumns(config)[0]?.name ?? null) : config.group, ...(dated ? { calendarBy: dated.name } : {}) };
+	return { ...config, view: type, group: type === 'board' ? (config.group ?? groupColumns(config)[0]?.name ?? null) : config.group, ...(dated ? { calendarBy: dated.name } : {}), ...(type === 'chart' ? { chart: newChart(config.columns, config.chart) } : {}) };
 }
 
 const groupColumns = (config: DatabaseConfig) => config.columns.filter((column) => column.type === 'select' || column.type === 'checkbox');
 const cardSizeName = (size: CardSize) => ({ small: t('小'), medium: t('中'), large: t('大') })[size];
 
-type Page = 'main' | 'layout' | 'shown' | 'filter' | 'sort' | 'group' | 'open' | 'cover' | 'size' | 'date' | 'template';
+type Page = 'main' | 'layout' | 'chart' | 'shown' | 'filter' | 'sort' | 'group' | 'open' | 'cover' | 'size' | 'date' | 'template';
 /** The page one goes back to from each (those not said: the first). */
 const BACK: Partial<Record<Page, Page>> = { open: 'layout', cover: 'layout', size: 'layout', date: 'layout' };
 
@@ -48,6 +49,7 @@ export function SettingsButton({ database }: { database: Database }) {
 	const titles: Record<Page, string> = {
 		main: t('视图设置'),
 		layout: t('布局'),
+		chart: t('图表'),
 		shown: t('显示的属性'),
 		filter: t('筛选'),
 		sort: t('排序'),
@@ -100,6 +102,7 @@ export function SettingsButton({ database }: { database: Database }) {
 				{page === 'main' && (
 					<>
 						{line('layout', LAYOUT_ICONS[config.view], layoutName(config.view), 'data-database-layout-menu')}
+						{config.view === 'chart' && line('chart', ViewChart, chartKindName(chartOf(config).kind), 'data-database-chart-menu')}
 						{line('shown', Eye, shownCount, 'data-database-shown-menu')}
 						{line('filter', ListFilter, config.filter.length + (config.filterGroup ? countRules(config.filterGroup) : 0) || '', 'data-database-filter-menu')}
 						{line('sort', ArrowUpDown, config.sorts.length || '', 'data-database-sort-menu')}
@@ -132,6 +135,7 @@ export function SettingsButton({ database }: { database: Database }) {
 						{line('open', PanelRight, config.openAs === 'page' ? t('整页') : t('侧边预览'), 'data-database-open-as-menu')}
 					</>
 				)}
+				{page === 'chart' && <ChartChoices config={config} change={change} />}
 				{page === 'shown' && <ShownColumns database={database} />}
 				{page === 'filter' && (
 					<>

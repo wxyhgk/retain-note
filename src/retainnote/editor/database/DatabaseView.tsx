@@ -30,6 +30,8 @@ import {
 	mapFilters,
 	newView,
 	OPTION_COLORS,
+	readChart,
+	renamedChart,
 	renamedChoice,
 	renamedInViews,
 	showView,
@@ -63,12 +65,15 @@ import { DatabaseCalendar as BuiltInDatabaseCalendar } from './DatabaseCalendar'
 import * as DatabaseCalendarHost from './DatabaseCalendar.host';
 import { DatabaseList as BuiltInDatabaseList } from './DatabaseList';
 import * as DatabaseListHost from './DatabaseList.host';
+import { DatabaseChart as BuiltInDatabaseChart } from './DatabaseChart';
+import * as DatabaseChartHost from './DatabaseChart.host';
 
 const DatabaseBoard = hotView('editor-board', 'DatabaseBoard', BuiltInDatabaseBoard, DatabaseBoardHost);
 const DatabaseTable = hotView('editor-table', 'DatabaseTable', BuiltInDatabaseTable, DatabaseTableHost);
 const DatabaseGallery = hotView('editor', 'DatabaseGallery', BuiltInDatabaseGallery, DatabaseGalleryHost);
 const DatabaseCalendar = hotView('editor-calendar', 'DatabaseCalendar', BuiltInDatabaseCalendar, DatabaseCalendarHost);
 const DatabaseList = hotView('editor-list', 'DatabaseList', BuiltInDatabaseList, DatabaseListHost);
+const DatabaseChart = hotView('editor-chart', 'DatabaseChart', BuiltInDatabaseChart, DatabaseChartHost);
 
 /** What the database's view needs from the RetainNote around the editor. */
 export type DatabaseHost = {
@@ -529,6 +534,7 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 					...mapFilters(config, (each) => (each.column === column.name ? { ...each, column: to } : each)),
 					group: config.group === column.name ? to : config.group,
 					...(config.calendarBy === column.name ? { calendarBy: to } : {}),
+					...(config.chart ? { chart: renamedChart(config.chart, column.name, to) } : {}),
 					tableGroup: config.tableGroup === column.name ? to : config.tableGroup,
 					calcs: Object.fromEntries(Object.entries(config.calcs).map(([name, kind]) => [name === column.name ? to : name, kind])),
 					// The other views' settings too (the one shown's are the fields above).
@@ -560,6 +566,7 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 				...refilter((filters) => withoutFiltersOn(filters, column.name)),
 				group: grouped ? null : config.group,
 				...(config.calendarBy === column.name ? { calendarBy: undefined } : {}),
+				chart: readChart(config.chart, config.columns.map((each) => (each.name === column.name ? next : each))),
 				tableGroup: config.tableGroup === column.name && type !== 'select' && type !== 'checkbox' ? null : config.tableGroup,
 				// What was worked out of it, kept if its new kind offers it too.
 				calcs: config.calcs[column.name] && !calcKinds(type).includes(config.calcs[column.name]!) ? Object.fromEntries(Object.entries(config.calcs).filter(([name]) => name !== column.name)) : config.calcs,
@@ -575,6 +582,7 @@ function useDatabase(config: DatabaseConfig, change: (next: DatabaseConfig) => v
 				...withoutFiltersOn(config, column.name),
 				group: config.group === column.name ? null : config.group,
 				...(config.calendarBy === column.name ? { calendarBy: undefined } : {}),
+				chart: readChart(config.chart, config.columns.filter((each) => each.name !== column.name)),
 				tableGroup: config.tableGroup === column.name ? null : config.tableGroup,
 				calcs: Object.fromEntries(Object.entries(config.calcs).filter(([name]) => name !== column.name)),
 			});
@@ -711,7 +719,7 @@ export type DatabaseHeading = { title: string; icon: string; rename(title: strin
 
 /**
  * A database (database-block.ts), as Notion's: its name (shown in another page; its own page's title is it there); its
- * views (表格, 看板, 画廊, 日历, 列表) and, at their right, filters, order, searching, its settings, 新建; the filters and order in force
+ * views (表格, 看板, 画廊, 日历, 列表, 图表) and, at their right, filters, order, searching, its settings, 新建; the filters and order in force
  * as chips under them; then the rows as the view has them. Its columns and view are its settings (`config`, `change`);
  * the rows' values are the pages' own (`host`).
  */
@@ -827,6 +835,8 @@ export function DatabaseView({
 				<DatabaseCalendar database={database} rows={visible} />
 			) : config.view === 'list' ? (
 				<DatabaseList database={database} rows={visible} />
+			) : config.view === 'chart' ? (
+				<DatabaseChart database={database} rows={visible} />
 			) : (
 				<DatabaseTable database={database} rows={visible} />
 			)}

@@ -509,6 +509,95 @@
 	.db .db-list-row .db-event-values { max-width: 100%; padding-left: 24px; }
 }
 
+/* A chart (DatabaseChart.tsx): thin marks on hairlines, the words in the ink's grays; a mark in its choice's own colour
+   (between its chip's ground and its words, so that it shows on the page), else in grays; series laid over with lines or
+   dots too, their points of unlike shapes, so that no one is told by its colour alone. */
+.db .db-chart { --db-chart-ink: 58%; --db-chart-none: 42%; padding: 8px 0 12px; }
+html[data-theme='dark'] .db .db-chart { --db-chart-ink: 38%; --db-chart-none: 40%; }
+.db .db-chart [data-tone] { --mark: color-mix(in srgb, var(--tone-ink) var(--db-chart-ink), var(--tone)); }
+/* (A thin line needs more of its colour than a chip does.) */
+@supports (color: oklch(from red l c h)) {
+	.db .db-chart [data-tone] { --mark: oklch(from color-mix(in srgb, var(--tone-ink) var(--db-chart-ink), var(--tone)) l calc(c * 1.7) h); }
+}
+.db .db-chart [data-gray] { --mark: color-mix(in srgb, rgb(var(--black)) 74%, var(--surface)); }
+.db .db-chart [data-gray='1'] { --mark: color-mix(in srgb, rgb(var(--black)) 49%, var(--surface)); }
+.db .db-chart [data-gray='2'] { --mark: color-mix(in srgb, rgb(var(--black)) 90%, var(--surface)); }
+.db .db-chart [data-gray='3'] { --mark: color-mix(in srgb, rgb(var(--black)) 60%, var(--surface)); }
+.db .db-chart [data-gray='4'] { --mark: color-mix(in srgb, rgb(var(--black)) 46%, var(--surface)); }
+.db .db-chart [data-gray='5'] { --mark: color-mix(in srgb, rgb(var(--black)) 68%, var(--surface)); }
+.db .db-chart [data-gray='none'] { --mark: color-mix(in srgb, rgb(var(--black)) var(--db-chart-none), var(--surface)); }
+.db .db-chart [data-gray='other'] { --mark: color-mix(in srgb, rgb(var(--black)) 50%, var(--surface)); }
+.db .db-chart-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; padding: 0 4px 4px; }
+.db .db-chart-name { color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); font-weight: 500; overflow-wrap: anywhere; }
+.db .db-chart-name.is-across { padding: 2px 4px 0; text-align: center; }
+.db :is(.db-chart-legend, .db-chart-shares) { margin: 0; padding: 0; list-style: none; font-size: var(--retainnote-fs-ui); }
+.db .db-chart-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; min-width: 0; }
+.db .db-chart-legend li { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 200px; margin: 0; }
+.db .db-chart-legend li > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.db .db-chart-frame { position: relative; min-width: 0; }
+.db .db-chart-canvas { display: flex; min-width: 0; }
+.db .db-chart-scroll { flex: 1; min-width: 0; overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: thin; }
+.db .db-chart-canvas svg { display: block; font-size: var(--retainnote-fs-caption); font-variant-numeric: tabular-nums; }
+.db .db-chart-words { fill: rgb(var(--gray)); }
+.db .db-chart-value { fill: rgb(var(--gray-dark)); }
+.db .db-chart-grid { stroke: var(--retainnote-line); shape-rendering: crispEdges; }
+.db .db-chart-zero { stroke: rgba(var(--gray), 0.6); shape-rendering: crispEdges; }
+.db .db-chart-hit { fill: transparent; }
+.db .db-chart-fill { fill: var(--mark); }
+.db .db-chart-texture { fill: var(--surface); opacity: 0.55; }
+.db .db-chart-line { fill: none; stroke: var(--mark); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.db .db-chart-line.is-rest { stroke-dasharray: 5 4; }
+.db .db-chart-dot { fill: var(--mark); stroke: var(--surface); stroke-width: 1.5; paint-order: stroke; }
+.db .db-chart-dot.is-dense { opacity: 0; }
+.db .db-chart-said { pointer-events: none; }
+.db .db-chart-mark { cursor: pointer; outline: none; }
+.db .db-chart-mark:hover .db-chart-hit { fill: var(--retainnote-hover); }
+.db .db-chart-mark:hover .db-chart-dot, .db .db-chart-mark:focus-visible .db-chart-dot { opacity: 1; stroke: rgb(var(--black)); }
+.db .db-chart-mark:focus-visible .db-chart-fill { stroke: var(--retainnote-focus); stroke-width: 2.5; }
+.db .db-chart-mark:focus-visible .db-chart-dot { stroke: var(--retainnote-focus); stroke-width: 3; }
+.db .db-chart-mark:focus-visible .db-chart-hit { fill: var(--retainnote-selected); }
+.db .db-chart-swatch { flex: none; }
+/* What is pointed at. */
+.db .db-chart-tip { position: absolute; z-index: 5; width: max-content; max-width: 220px; padding: 6px 10px; border-radius: var(--retainnote-radius-md); background: var(--surface-raised); box-shadow: var(--retainnote-shadow-pop); font-size: var(--retainnote-fs-ui); line-height: 1.5; pointer-events: none; translate: -50% calc(-100% - 8px); will-change: transform; }
+.db .db-chart-tip.is-under { translate: -50% 8px; }
+.db .db-chart-tip-title { color: rgb(var(--gray)); overflow-wrap: anywhere; }
+.db .db-chart-tip-line { display: flex; align-items: baseline; gap: 6px; color: rgb(var(--gray)); }
+.db .db-chart-tip-line .db-chart-swatch { align-self: center; }
+.db .db-chart-tip-line b { color: rgb(var(--gray-dark)); font-weight: 500; font-variant-numeric: tabular-nums; }
+.db .db-chart-tip-line.is-on b { color: rgb(var(--black)); font-weight: 600; }
+.db .db-chart-tip-line span { min-width: 0; overflow-wrap: anywhere; }
+/* A ring: all of it in the middle, its slices named at its right (under it, where it is narrow). */
+.db .db-chart-frame.is-ring { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 32px; padding: 8px 4px; }
+.db .is-ring .db-chart-canvas { position: relative; flex: none; margin: 0 auto; }
+.db .is-ring .db-chart-fill { stroke: var(--surface); stroke-width: 2; }
+.db .db-chart-centre { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; margin: 22%; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); text-align: center; overflow-wrap: anywhere; pointer-events: none; }
+.db .db-chart-centre strong { max-width: 100%; color: rgb(var(--black)); font-size: var(--retainnote-fs-title); font-weight: 600; line-height: 1.3; }
+.db .db-chart-shares { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; flex: 1 1 240px; gap: 6px 10px; align-items: center; min-width: 0; max-width: 420px; margin-inline: auto; }
+.db .db-chart-shares li { display: contents; }
+.db .db-chart-shares .db-chart-swatch .db-chart-fill { stroke: none; }
+.db .db-chart-share-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.db .db-chart-share-value { font-variant-numeric: tabular-nums; text-align: right; }
+.db .db-chart-share-part { color: rgb(var(--gray)); font-variant-numeric: tabular-nums; text-align: right; }
+.db .db-chart-notes { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 4px 0; color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); }
+.db .db-chart-notes button { color: inherit; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
+.db .db-chart-notes button:hover { color: rgb(var(--black)); }
+.db .db-chart-notes button:focus-visible { outline: 2px solid var(--retainnote-focus); outline-offset: 2px; }
+/* The rows of what was clicked, as in the list. */
+.db .db-chart-list { margin-top: 10px; border-top: 1px solid var(--retainnote-line); }
+.db .db-chart-list-head { display: flex; align-items: center; gap: 8px; min-height: 40px; padding-left: 8px; }
+.db .db-chart-list-head > span { flex: 1; min-width: 0; overflow: hidden; color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.db .db-chart-list .db-list { padding: 0; }
+.db .db-chart-list .db-day-more:focus-visible { outline: 2px solid var(--retainnote-focus); outline-offset: -2px; }
+/* The same numbers for who does not see it: read out, not seen. */
+.db .db-chart { position: relative; }
+.db .db-chart-table { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Its settings (视图设置 › 图表): a name, what is chosen at its right. */
+.db-pop .db-chart-setting { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 8px; font-size: var(--retainnote-fs-body); }
+.db-pop .db-chart-setting > span:first-child { flex: 1; min-width: 0; }
+.db-pop .db-chart-setting > :is(.db-choose, .db-chart-width) { flex: none; width: 160px; }
+.db-pop .db-chart-width { height: 28px; padding: 0 8px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); background: transparent; outline: none; font-size: var(--retainnote-fs-ui); }
+.db-pop .db-chart-width:focus { border-color: var(--retainnote-select-edge); box-shadow: var(--retainnote-select-halo); }
+
 .db .db-empty { padding: 20px 4px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-body); }
 .db .db-empty p { margin: 0 0 10px; }
 .db .db-empty-actions { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -660,6 +749,8 @@
 	.db .db-list-row, .db .db-event { min-height: 40px; }
 	.db .db-event { justify-content: center; }
 	.db .db-calendar-head .db-icon-button, .db .db-day-more { min-width: 40px; height: 40px; }
+	.db .db-chart-notes button { min-height: 40px; }
+	.db-pop .db-chart-setting :is(.db-select, .db-chart-width) { height: 40px; }
 	.db-pop .db-rule-lead, .db-pop .db-rule-tools, .db-pop .db-rule-add, .db-pop .db-day-word, .db-pop .db-rule .db-select, .db-pop .db-rule-parts > .db-rule-value { height: 40px; }
 	.db-pop .db-rule-tools .db-icon-button { width: 36px; height: 40px; }
 }

@@ -34,7 +34,7 @@ npm run hot -- restore ai-toolbar --key <private.pem>
 | `page-tree`、`side-tabs` | 左侧页面树和右侧栏标签 |
 | `settings`、`settings-dialog` | 编辑偏好与设置弹窗。弹窗容器等已打开的表单关闭后再换 |
 | `editor-toolbar` | 编辑器页头的图标和封面操作 |
-| `editor`、`editor-board`、`editor-table`、`editor-calendar`、`editor-list` | 数据库画廊、看板、表格、日历和列表 |
+| `editor`、`editor-board`、`editor-table`、`editor-calendar`、`editor-list`、`editor-chart` | 数据库画廊、看板、表格、日历、列表和图表 |
 | `compute-xtb`、`compute-crest` | 服务端任务命令、输出和完成通知。当前进程中的在途任务保留创建时版本 |
 | `server-kernel` | 主服务的依赖规划、路由构建、HTTP 中间件和请求处理、WebSocket 握手分发及后续模块交接逻辑 |
 | `server-runtime` | 后台任务、索引状态、事件循环等运行状态接口 |
