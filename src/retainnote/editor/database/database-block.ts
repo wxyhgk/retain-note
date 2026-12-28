@@ -81,6 +81,13 @@ export const databaseView = $view(databaseSchema.schema.node, () => (initial: Pr
 	// Focus taken by it, not the editor: a press on a card or a cell would else focus the editor, which then scrolls back
 	// to its caret (wherever it was), the press's drag lost.
 	dom.tabIndex = -1;
+	// Chosen whole (its handle, ⌘A, the arrows come to it), the browser would drag the block itself, or what is selected of
+	// it, from a press anywhere in it: a timeline bar's own drag cut short. Only what is there to be dragged is.
+	dom.addEventListener('dragstart', (event) => {
+		const from = event.target instanceof Element ? event.target : (event.target as Node).parentElement;
+		const carried = from?.closest('[draggable="true"], a[href], input, textarea');
+		if (!carried || carried === dom || !dom.contains(carried)) event.preventDefault();
+	}, true);
 	const root = retainnoteRoot(dom, 'database');
 	// As Notion's: the table out to the right of the editor (the text column's width is too narrow for many columns),
 	// how far told it as --db-out; its title and tools stay over the text.

@@ -341,6 +341,7 @@ function Timeline({ database, rows, start, end }: { database: Database; rows: Ro
 			window.removeEventListener('pointercancel', cancel);
 			window.removeEventListener('blur', cancel);
 			window.removeEventListener('keydown', escape, true);
+			window.removeEventListener('dragstart', still, true);
 			setDragging(false);
 			if (moving) {
 				// (The click that comes of it is not one on the bar.)
@@ -356,6 +357,8 @@ function Timeline({ database, rows, start, end }: { database: Database; rows: Ro
 		};
 		const up = () => done(true);
 		const cancel = () => done(false);
+		// (A picture or a link on the bar is not taken out of it.)
+		const still = (drag: globalThis.DragEvent) => drag.preventDefault();
 		const escape = (key: globalThis.KeyboardEvent) => {
 			if (key.key !== 'Escape') return;
 			key.preventDefault();
@@ -368,6 +371,7 @@ function Timeline({ database, rows, start, end }: { database: Database; rows: Ro
 		window.addEventListener('pointercancel', cancel);
 		window.addEventListener('blur', cancel);
 		window.addEventListener('keydown', escape, true);
+		window.addEventListener('dragstart', still, true);
 	};
 
 	// A row dragged by its title: its place among the others; one of another database, on a day too.

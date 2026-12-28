@@ -310,3 +310,35 @@ test('the calendar with an end column: a row on each of its days, over a week’
 	await undo(p).click();
 	await expect.poll(shown).toEqual(nine);
 });
+
+test('the whole block chosen (the arrows come to it, all of the page): a bar and a column’s edge are dragged as ever', async ({ page: p }) => {
+	database(DB, '计算', { ...TIMELINE, view: undefined, views: [{ id: 'aaaaaa', name: '线', type: 'timeline', calendarBy: '开始', endBy: '结束' }, { id: 'bbbbbb', name: '表', type: 'table' }] });
+	row('tl-a', '甲', 10, { 开始: day(1), 结束: day(6) });
+	await open(p);
+	const choose: Array<() => Promise<void>> = [
+		() => p.keyboard.press('ArrowDown'),
+		async () => { for (let n = 0; n < 2; n += 1) await p.keyboard.press('ControlOrMeta+a'); },
+	];
+	let end = 6;
+	for (const chosen of choose) {
+		await editor(p).getByText('开头。').click();
+		await chosen();
+		await expect(block(p)).toHaveClass(/is-selected|pm-block-range/u);
+		end -= 1;
+		await drag(p, 'tl-a', -3, -DAY);
+		await expect.poll(() => kept('tl-a')).toEqual([day(1), day(end)]);
+	}
+	await block(p).locator('[data-database-view-tab="表"]').click();
+	const edge = block(p).locator('[data-database-resize="开始"]');
+	await expect(edge).toBeAttached();
+	await editor(p).getByText('开头。').click();
+	await choose[1]!();
+	await expect(block(p)).toHaveClass(/pm-block-range/u);
+	const box = (await edge.boundingBox())!;
+	const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+	await p.mouse.move(at.x, at.y);
+	await p.mouse.down();
+	await p.mouse.move(at.x + 60, at.y, { steps: 6 });
+	await p.mouse.up();
+	await expect.poll(() => text(DB)).toMatch(/"widths": \{\s*"开始": \d+/u);
+});
