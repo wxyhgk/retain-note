@@ -287,7 +287,7 @@ export const OPERATIONS = [
 	// (third_party/Ramet: packages/server/src/mcp/tools/collections.mjs).
 	{
 		name: 'read_database',
-		description: '读一个数据库：它的列（名字、类型、单选/多选的选项）、视图（各自的筛选、排序、分组），和各行（每行是数据库下面的一个页面：文件夹名 slug、标题、props 里各列的值）。不给 view 就读全部行、按页面树的顺序；给 view 按那个视图的筛选和排序读。也可以临时筛选：where 是条件列表（同时满足），每条 {"column": 列名, "op": 运算, "value": 值}，列名可以是「标题」；op 用 contains、not-contains、is、is-not、gt、lt、ge、le（数字）、before、after（日期）、any、none（单选/多选里有没有其中一个，value 写列表）、checked（勾选，value 写 true/false）、empty、not-empty，也可以写 = != > < >= <= 包含 不包含 为空 不为空；sort 是 [{"column": 列名, "dir": "asc" 或 "desc"}]，换掉视图的排序；query 是在标题和各列的值里找的字。默认最多 50 行（最多 200），还有更多时带 next，传给 offset 接着读。数据库大时用条件筛，不要一页页翻。每行的正文用 read_page 读；改值用 set_row_props，改列、加删行用 edit_database。', // i18n-ignore: for the AI
+		description: '读一个数据库：它的列（名字、类型、单选/多选的选项）、视图（各自的 id、名字、类型、筛选 filter、排序 sorts、看板的分组 group、表格的分组 tableGroup、不显示的列 hidden……，没写的就是默认），和各行（每行是数据库下面的一个页面：文件夹名 slug、标题、props 里各列的值）。不给 view 就读全部行、按页面树的顺序；给 view 按那个视图的筛选和排序读。也可以临时筛选：where 是条件列表（同时满足），每条 {"column": 列名, "op": 运算, "value": 值}，列名可以是「标题」；op 用 contains、not-contains、is、is-not、gt、lt、ge、le（数字）、before、after（日期）、any、none（单选/多选里有没有其中一个，value 写列表）、checked（勾选，value 写 true/false）、empty、not-empty，也可以写 = != > < >= <= 包含 不包含 为空 不为空；sort 是 [{"column": 列名, "dir": "asc" 或 "desc"}]，换掉视图的排序；query 是在标题和各列的值里找的字。默认最多 50 行（最多 200），还有更多时带 next，传给 offset 接着读。数据库大时用条件筛，不要一页页翻。每行的正文用 read_page 读；改值用 set_row_props，改列、改视图、加删行用 edit_database，把行移到别的数据库用 move_page。', // i18n-ignore: for the AI
 		input: {
 			type: 'object',
 			properties: {
@@ -319,12 +319,12 @@ export const OPERATIONS = [
 	},
 	{
 		name: 'edit_database',
-		description: '改一个数据库的结构，也能加行、删行（只改值用 set_row_props）。ops 是按顺序做的步骤（后面的步骤看得到前面刚加的列），有一步不行就整批不改，并说是第几步、为什么：{"op": "add_column", "name": 列名, "type": text|number|select|multi|date|checkbox|url, "options": [单选/多选的选项], "after": 放在哪一列后面} 加列；{"op": "rename_column", "column": 原名, "name": 新名} 改列名（视图里的筛选、排序、分组跟着改，各行的值跟着搬）；{"op": "remove_column", "column": 列名} 删列（各行这一列的值也删掉，可以从页面的历史版本找回）；{"op": "set_type", "column": 列名, "type": 新类型, "options"?: [...]} 改列的类型（各行的值换成新类型，换不了的清空；改成单选/多选时各行已有的值成为选项）；{"op": "add_options", "column": 列名, "options": [...]} 给单选/多选加选项；{"op": "rename", "title": 新名字} 改数据库的名字；{"op": "add_row", "title": 标题, "props": {列名: 值}} 加一行（排在最后，值的写法同 set_row_props）；{"op": "remove_row", "row": 行的文件夹名} 删一行（移到回收站，30 天内能用 restore_page 恢复）。和作者在表格里改一样写进页面（改之前的版本存进历史），RetainNote 里开着的数据库跟着更新。', // i18n-ignore: for the AI
+		description: '改一个数据库的结构（列、视图），也能加行、删行（只改值用 set_row_props）。ops 是按顺序做的步骤（后面的步骤看得到前面刚加的列），有一步不行就整批不改，并说是第几步、为什么：{"op": "add_column", "name": 列名, "type": text|number|select|multi|date|checkbox|url, "options": [单选/多选的选项], "after": 放在哪一列后面} 加列；{"op": "rename_column", "column": 原名, "name": 新名} 改列名（视图里的筛选、排序、分组跟着改，各行的值跟着搬）；{"op": "remove_column", "column": 列名} 删列（各行这一列的值也删掉，可以从页面的历史版本找回）；{"op": "set_type", "column": 列名, "type": 新类型, "options"?: [...]} 改列的类型（各行的值换成新类型，换不了的清空；改成单选/多选时各行已有的值成为选项）；{"op": "add_options", "column": 列名, "options": [...]} 给单选/多选加选项；{"op": "add_view", "name": 视图名, "type": table|board|gallery, "after"?: 放在哪个视图后面} 加视图（表格、看板、画廊，不给 type 是表格），{"op": "update_view", "view": 视图的名字或 id, "name"?: 新名字, "type"?: 新类型} 改视图，{"op": "remove_view", "view": 视图的名字或 id} 删视图（各行不受影响，最后一个视图不能删）。add_view、update_view 还能给这些设置，没给的不动，给了就整个换掉：where 筛选、sort 排序（写法同 read_database 的 where、sort，[] 是清空；视图里的筛选值要对得上：数字、日期、已有的选项）；group 按哪一列分组（单选或勾选列；表格写 null 不分组，看板必须有，画廊没有）；columns 只显示这些列，或 hidden 不显示这些列（二选一）；wrap 换行显示的列；widths {列名: 像素}；calcs {列名: 表格底部的计算，如 sum、average、count、filled、checked}；openAs 行的打开方式 peek（侧边）|page（整页）；cover 画廊卡片的图 "page"（页面里的图）|"none"|{"column": 网址列}；cardSize 画廊卡片 small|medium|large；{"op": "rename", "title": 新名字} 改数据库的名字；{"op": "add_row", "title": 标题, "props": {列名: 值}} 加一行（排在最后，值的写法同 set_row_props）；{"op": "remove_row", "row": 行的文件夹名} 删一行（移到回收站，30 天内能用 restore_page 恢复）。和作者在表格里改一样写进页面（改之前的版本存进历史），RetainNote 里开着的数据库跟着更新。', // i18n-ignore: for the AI
 		input: {
 			type: 'object',
 			properties: {
 				database: text('数据库页面的文件夹名；给一个只显示了一个数据库的页面也行'), // i18n-ignore: for the AI
-				ops: { type: 'array', minItems: 1, maxItems: 100, description: '按顺序做的步骤，见工具说明', items: { type: 'object', properties: { op: { type: 'string', enum: ['add_column', 'rename_column', 'remove_column', 'set_type', 'add_options', 'rename', 'add_row', 'remove_row'] } }, required: ['op'] } }, // i18n-ignore: for the AI
+				ops: { type: 'array', minItems: 1, maxItems: 100, description: '按顺序做的步骤，见工具说明', items: { type: 'object', properties: { op: { type: 'string', enum: ['add_column', 'rename_column', 'remove_column', 'set_type', 'add_options', 'add_view', 'update_view', 'remove_view', 'rename', 'add_row', 'remove_row'] } }, required: ['op'] } }, // i18n-ignore: for the AI
 			},
 			required: ['database', 'ops'],
 		},
@@ -350,11 +350,10 @@ export const OPERATIONS = [
 	},
 	{
 		name: 'move_page',
-		description: '把页面放到另一个页面下面（parent），或放到最上层（parent 为空）；给了 before 或 after（同一个上级下面的页面）就排在它前面或后面。不能放到它自己或它下面的页面下面。', // i18n-ignore: for the AI
+		description: '把页面放到另一个页面下面（parent），或放到最上层（parent 为空）；给了 before 或 after（同一个上级下面的页面）就排在它前面或后面。不能放到它自己或它下面的页面下面。一次移几页用 slugs（按这个顺序排在一起，有一页不能移就都不移）。也用它把行移到另一个数据库（parent 给那个数据库），或把普通页面移进数据库成为一行（没给 before、after 就排在最后）：值按列名对应，同名的列带着值，类型不同的能不丢东西地换就换（换不了的照原样留着），单选/多选里那边没有的选项会加上；那边没有的列，值不会丢，留在页面里，返回的 without 写着是哪几列（一次移几页时按页面写），那边以后加了同名的列就显示。移到普通页面下面，值也都留在页面里。', // i18n-ignore: for the AI
 		input: {
 			type: 'object',
-			properties: { slug, parent: text('上级页面的文件夹名；空字符串是最上层'), before: text('排在这一页前面'), after: text('排在这一页后面') }, // i18n-ignore: for the AI
-			required: ['slug'],
+			properties: { slug, slugs: { type: 'array', minItems: 1, maxItems: 100, items: { type: 'string' }, description: '一次移几页：它们的文件夹名，按要排的先后；和 slug 二选一' }, parent: text('上级页面的文件夹名；空字符串是最上层'), before: text('排在这一页前面'), after: text('排在这一页后面') }, // i18n-ignore: for the AI
 		},
 		run: (ops, args) => ops.movePage(args),
 	},

@@ -236,9 +236,10 @@ export function readConfig(text: string): DatabaseConfig {
 	const unique = columns.filter((column, index) => columns.findIndex((other) => other.name === column.name) === index);
 	const shared = unique.map(ownColumn);
 	const several = Array.isArray(raw.views) && raw.views.some((each) => each && typeof each === 'object');
+	const viewsOwn = Object.fromEntries(Object.entries(raw).filter(([name]) => VIEW_FIELDS.has(name)));
 	/** The settings at the top (as written with one view; a view's, handed around as `DatabaseConfig`) as a view's. */
 	const atTop = (view: Record<string, unknown>) =>
-		readView({ ...raw, name: view.name, id: view.id, type: raw.view, hidden: unique.filter((each) => each.hidden).map((each) => each.name), wrap: unique.filter((each) => each.wrap).map((each) => each.name), widths: Object.fromEntries(unique.filter((each) => each.width).map((each) => [each.name, each.width])) }, shared);
+		readView({ ...unknownIn(view, VIEW_FIELDS), ...viewsOwn, name: view.name, id: view.id, type: raw.view, hidden: unique.filter((each) => each.hidden).map((each) => each.name), wrap: unique.filter((each) => each.wrap).map((each) => each.name), widths: Object.fromEntries(unique.filter((each) => each.width).map((each) => [each.name, each.width])) }, shared);
 	const views = several
 		? (raw.views as unknown[]).filter((each): each is Record<string, unknown> => Boolean(each) && typeof each === 'object' && !Array.isArray(each)).map((each) => readView(each, shared))
 		: [atTop({ name: '', id: '' })];
@@ -254,6 +255,7 @@ export function readConfig(text: string): DatabaseConfig {
 	}
 	const config = showView(
 		{
+			...unknownIn(raw, CONFIG_FIELDS),
 			id: typeof raw.id === 'string' && DATABASE_ID.test(raw.id) ? raw.id : null,
 			title: typeof raw.title === 'string' ? raw.title : '',
 			columns: shared,
@@ -268,6 +270,14 @@ export function readConfig(text: string): DatabaseConfig {
 
 const VIEW_ID = /^[a-z0-9]{6}$/u;
 
+/**
+ * The settings known here, of a view and of a database (`sort`: from before `sorts`). Any other (a program's own, a
+ * later RetainNote's) is handed around and written back as it is: what does not know it must not throw it away.
+ */
+const VIEW_FIELDS = new Set(['id', 'name', 'type', 'sorts', 'sort', 'filter', 'group', 'tableGroup', 'calcs', 'titleWrap', 'titleWidth', 'openAs', 'hidden', 'wrap', 'widths', 'cover', 'cardSize']);
+const CONFIG_FIELDS = new Set(['id', 'title', 'columns', 'view', 'sorts', 'sort', 'filter', 'group', 'template', 'titleWrap', 'titleWidth', 'openAs', 'tableGroup', 'calcs', 'cover', 'cardSize', 'views', 'viewIndex', 'broken']);
+const unknownIn = (settings: object | undefined, known: Set<string>) => Object.fromEntries(Object.entries(settings ?? {}).filter(([name]) => !known.has(name)));
+
 /** A view's settings as written, checked against the database's columns: what is not right, as a new view has it. */
 function readView(raw: Record<string, unknown>, columns: Column[]): ViewSettings {
 	const named = new Set([TITLE, ...columns.map((column) => column.name)]);
@@ -278,6 +288,7 @@ function readView(raw: Record<string, unknown>, columns: Column[]): ViewSettings
 	const filters = (Array.isArray(raw.filter) ? raw.filter : []) as Array<Partial<Filter>>;
 	const widths = raw.widths && typeof raw.widths === 'object' && !Array.isArray(raw.widths) ? (raw.widths as Record<string, unknown>) : {};
 	return {
+		...unknownIn(raw, VIEW_FIELDS),
 		id: typeof raw.id === 'string' && VIEW_ID.test(raw.id) ? raw.id : '',
 		name: typeof raw.name === 'string' ? raw.name.trim().slice(0, 80) : '',
 		type: VIEW_TYPES.includes(raw.type as ViewType) ? (raw.type as ViewType) : 'table',
@@ -322,6 +333,7 @@ export function showView(config: Pick<DatabaseConfig, 'id' | 'title' | 'columns'
 	const at = Math.max(0, Math.min(index, config.views.length - 1));
 	const view = config.views[at]!;
 	return {
+		...unknownIn(config, CONFIG_FIELDS),
 		id: config.id,
 		title: config.title,
 		template: config.template,
@@ -351,6 +363,7 @@ export function showView(config: Pick<DatabaseConfig, 'id' | 'title' | 'columns'
 export function keptViews(config: DatabaseConfig): ViewSettings[] {
 	const columns = config.columns;
 	const shownView: ViewSettings = {
+		...unknownIn(config.views[config.viewIndex], VIEW_FIELDS),
 		id: config.views[config.viewIndex]?.id ?? '',
 		name: config.views[config.viewIndex]?.name ?? '',
 		type: config.view,
@@ -458,7 +471,7 @@ export function writeConfig(config: DatabaseConfig): string {
 		if (Object.keys(shown.calcs).length) kept.calcs = shown.calcs;
 		if (shown.cover !== 'page') kept.cover = shown.cover;
 		if (shown.cardSize !== 'medium') kept.cardSize = shown.cardSize;
-		return JSON.stringify(kept, null, 2);
+		return JSON.stringify({ ...kept, ...unknownIn(views[0], VIEW_FIELDS), ...unknownIn(config, CONFIG_FIELDS) }, null, 2);
 	}
 	kept.columns = config.columns.map(ownColumn);
 	if (config.template) kept.template = config.template;
@@ -468,7 +481,7 @@ export function writeConfig(config: DatabaseConfig): string {
 		ids.push({ ...view, id });
 		return { ...viewText(view), id };
 	});
-	return JSON.stringify(kept, null, 2);
+	return JSON.stringify({ ...kept, ...unknownIn(config, CONFIG_FIELDS) }, null, 2);
 }
 
 /** A view's settings as written: what is as a new view has it left out. */
@@ -490,7 +503,7 @@ function viewText(view: ViewSettings): Record<string, unknown> {
 	if (Object.keys(view.widths).length) kept.widths = view.widths;
 	if (view.cover !== 'page') kept.cover = view.cover;
 	if (view.cardSize !== 'medium') kept.cardSize = view.cardSize;
-	return kept;
+	return { ...kept, ...unknownIn(view, VIEW_FIELDS) };
 }
 
 /** A row's value in a column: its title for 标题. */
