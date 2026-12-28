@@ -1,9 +1,10 @@
 import { execFile } from 'node:child_process';
-import { lstat, realpath } from 'node:fs/promises';
+import { lstat, readFile, readdir, realpath } from 'node:fs/promises';
 import { relative, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
 import { assertArticleSlug } from '../../../articles/bundle-paths.mjs';
 import { t } from '@blog/i18n/index.mjs';
+import { findArticleReferences } from '@blog/markdown/articles/article-references.mjs';
 
 const run = promisify(execFile);
 
@@ -38,6 +39,7 @@ export class ArticleGit {
 		const output = await this.#git(root, ['status', '--porcelain=v1', '-z', '--untracked-files=all', '--', this.#blog, this.#private(root)]);
 		const changed = {};
 		const touched = new Set();
+		const uncut = new Map();
 		const entries = output.split('\0');
 		for (let index = 0; index < entries.length; index += 1) {
 			const entry = entries[index];
@@ -50,6 +52,8 @@ export class ArticleGit {
 				const slug = this.#slugOf(root, path);
 				if (!slug) continue;
 				touched.add(slug);
+				if (!uncut.has(slug)) uncut.set(slug, new Set((await uncutPictures(resolve(this.#blog, slug))).map((file) => resolve(this.#blog, slug, file))));
+				if (uncut.get(slug).has(resolve(root, path))) continue;
 				changed[slug] = code === '??' && changed[slug] !== 'modified' ? 'new' : 'modified';
 			}
 		}
@@ -85,9 +89,10 @@ export class ArticleGit {
 		// A folder gone whose removal is staged already is neither on disk nor in the index: `add` would not find it.
 		const indexed = [];
 		for (const folder of folders.slice(1)) if ((await this.#git(root, ['ls-files', '--', folder])).trim()) indexed.push(folder);
-		await this.#git(root, ['add', '-A', '--', folders[0], ...indexed, this.#private(root)]);
+		const kept = (await uncutPictures(folders[0])).map((file) => `:(top,exclude,literal)${relative(root, resolve(folders[0], file)).split(sep).join('/')}`);
+		await this.#git(root, ['add', '-A', '--', folders[0], ...indexed, this.#private(root), ...kept]);
 		// With paths, only they are committed: whatever else was staged stays staged.
-		await this.#git(root, ['commit', '--quiet', '-m', message.trim(), '--', ...folders, this.#private(root)]);
+		await this.#git(root, ['commit', '--quiet', '-m', message.trim(), '--', ...folders, this.#private(root), ...kept]);
 		const commit = (await this.#git(root, ['rev-parse', '--short', 'HEAD'])).trim();
 		return { commit, vanished };
 	}
@@ -122,6 +127,25 @@ export class ArticleGit {
 			throw new GitError(said ? `git：${said}` : t('git 命令失败'), 500);
 		}
 	}
+}
+
+/**
+ * The pictures of an article kept here only: what a cropped one was cut from, and its earlier crops, none of them shown
+ * in the page. What the author cut away is not to be read in a public repository.
+ */
+async function uncutPictures(folder) {
+	const source = await readFile(resolve(folder, 'index.md'), 'utf8').catch(() => '');
+	if (!source.includes('original=')) return [];
+	const references = findArticleReferences(source);
+	const shown = new Set(references.filter(({ kind }) => kind !== 'original').map(({ path }) => path));
+	const originals = [...new Set(references.filter(({ kind }) => kind === 'original').map(({ path }) => path))];
+	const files = new Set(originals);
+	for (const original of originals) {
+		const at = original.lastIndexOf('/') + 1;
+		const earlier = `${original.slice(at).replace(/\.[^.]+$/u, '')}-crop`;
+		for (const name of await readdir(resolve(folder, original.slice(0, at))).catch(() => [])) if (name.startsWith(earlier)) files.add(original.slice(0, at) + name);
+	}
+	return [...files].filter((file) => !shown.has(file));
 }
 
 async function exists(path) {
