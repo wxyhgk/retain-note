@@ -150,7 +150,12 @@ addEventListener('message', async (event) => {
 		frame.contentWindow.postMessage({ kind: KIND, type: 'file', id: data.id, ...answer }, '*');
 	}
 });
-frame.srcdoc = ${JSON.stringify(document).replace(/</gu, '\\u003c')};
+// Once the frame is laid out: Chrome runs a sandboxed frame in a process of its own, where a script at the document's
+// start could otherwise read a window of 0 × 0.
+requestAnimationFrame(() => requestAnimationFrame(() => {
+	frame.srcdoc = ${JSON.stringify(document).replace(/</gu, '\\u003c')};
+	window.__begun = true;
+}));
 </script></body></html>`;
 }
 
@@ -230,6 +235,7 @@ export async function checkWidgets(folder, source, { only = null, steps = null, 
 				const host = hostPage(widgetDocument(html, COLORS, { canAsk: false }), widget);
 				await page.route(HOST_URL, (route) => route.fulfill({ contentType: 'text/html; charset=utf-8', body: host }));
 				await page.goto(HOST_URL, { waitUntil: 'load', timeout: LOAD_WAIT });
+				await page.waitForFunction(() => window.__begun, null, { timeout: LOAD_WAIT });
 				const frame = page.frameLocator('#widget');
 				await frame.locator('body').waitFor({ state: 'attached', timeout: LOAD_WAIT });
 				await page.waitForTimeout(settle);

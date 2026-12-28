@@ -7,6 +7,9 @@ AGENTS.md             给 AI 的总说明（改代码的规矩）
 apps/                 RetainNote 自带的小程序（代码库、图片库、能量单位换算、Gaussian 输入生成）：每个一个文件夹（app.json + app.html）；
                       作者自己的在笔记文件夹的 apps/，同名的用作者的（见 .agents/skills/retainnote-mini-apps）
 .agents/skills/retainnote-mini-apps/   小程序怎么写（给 AI 的技能；笔记文件夹里也放一份，AI 在那里干活时读）
+.agents/skills/     改代码时用的技能，动手前先读对应的那份：
+                      retainnote-perf-method（怎么量快慢、证明变快）、retainnote-streaming-ui（AI 回答和长对话不卡）、
+                      retainnote-backend-speed（存盘、搜索、推送、内存）、retainnote-package-size（安装包、依赖、启动）
 src/
   articles/           文章的属性规则、页面树（parent、order）等
   retainnote/             RetainNote 的前端；main.ts 造出各部分，plugins.ts、plugin-ui.ts 接插件
