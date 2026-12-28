@@ -157,6 +157,14 @@ async function rowValues(databases, parent, kept, given) {
 	return values;
 }
 
+/** The pages move_page takes together (`slugs`), each once; with `slug` too, which goes first is not said: refused. */
+function movedTogether(slug, slugs) {
+	const asked = Array.isArray(slugs) ? [...new Set(slugs)] : [];
+	if (slug !== undefined || !asked.length || asked.some((each) => typeof each !== 'string' || !each)) throw new RetainNoteOpsError(t('slug（一页）和 slugs（几页的列表）给一个'));
+	if (asked.length > CHANGED_MAX) throw new RetainNoteOpsError(t('一次最多移 {count} 页', { count: CHANGED_MAX }));
+	return asked;
+}
+
 /**
  * @param {{ root?: string, site?: string, conversation?: string | null, url?: string | null }} [options] `conversation`:
  * the AI panel's conversation of the AI using them (tell_author's default; none: RETAINNOTE_CONVERSATION); `url`: the
@@ -782,7 +790,7 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 
 		/**
 		 * The database `database` changed by `ops`, in order (database-tools.mjs's plannedEdits): columns added, renamed,
-		 * taken away, of another kind, choices added; its name; rows added and taken away (to the trash). All worked out
+		 * taken away, of another kind, choices added; views added, changed, taken away; its name; rows added and taken away (to the trash). All worked out
 		 * first: one step not right, nothing written. Then written as the table writes them: its settings
 		 * (Databases.setConfig), every row's values (changeColumns), each kept in its page's history first; rows made as
 		 * its 新建 makes them (addRow, last), taken away as a page is deleted.
@@ -804,7 +812,7 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 			const removed = [];
 			for (const row of plan.removes) removed.push(...(await this.deletePage({ slug: row })).trashed);
 			const config = (await databases.config(slug)) ?? plan.config;
-			return { database: slug, done: plan.said, columns: described(config).columns, ...(added.length ? { rowsAdded: added } : {}), ...(removed.length ? { trashed: removed } : {}) };
+			return { database: slug, done: plan.said, ...described(config), ...(added.length ? { rowsAdded: added } : {}), ...(removed.length ? { trashed: removed } : {}) };
 		},
 
 		/**
@@ -841,11 +849,14 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 		/**
 		 * Puts a page under another (`parent`, a folder name), or at the top with
 		 * `parent` empty; with `before` or `after` (a page under the same one),
-		 * just there. Not under itself, nor under a page under it.
+		 * just there. Not under itself, nor under a page under it. Under a database, a row of it, as in the RetainNote
+		 * (Databases.movePage). `slugs`: several at once, in this order (Databases.movePages).
 		 */
-		/** @param {{ slug: string, parent?: string, before?: string, after?: string }} args */
-		movePage({ slug, parent = '', before, after }) {
-			return articles.setParent(slug, parent, { before: before ?? '', after: after ?? '' });
+		/** @param {{ slug?: string, slugs?: string[], parent?: string, before?: string, after?: string }} args */
+		async movePage({ slug, slugs, parent = '', before, after }) {
+			const place = { before: before ?? '', after: after ?? '' };
+			if (slug !== undefined && slugs === undefined) return databases.movePage(slug, parent, place);
+			return databases.movePages(movedTogether(slug, slugs), parent, place);
 		},
 
 		/** Another folder name (its address on the blog): the links to it in the other pages follow it. */

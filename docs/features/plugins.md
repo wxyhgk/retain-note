@@ -315,7 +315,7 @@
 - **测试**：`tests/e2e/database-block.spec.ts`；`tests/database-drop.test.ts`
 
 ### AI 读、改数据库
-- **怎么用**：AI 能读一个数据库的列、视图和各行（`read_database`，可按视图或条件筛），改各行的值（`set_row_props`，按列的类型检查），加、改、删列和加、删行（`edit_database`），和你在表格里改一样存历史；开着的数据库跟着重读。详见 [ai-setup.md](ai-setup.md)「AI 读、改数据库」。
+- **怎么用**：AI 能读一个数据库的列、视图和各行（`read_database`，可按视图或条件筛），改各行的值（`set_row_props`，按列的类型检查），加、改、删列和视图，加、删行（`edit_database`），把行移到另一个数据库（`move_page`），和你在表格里改一样存历史；开着的数据库跟着重读。详见 [ai-setup.md](ai-setup.md)「AI 读、改数据库」。
 - **代码**：`src/retainnote/server/articles/database-tools.mjs`；`src/retainnote/ops/retainnote-ops.mjs`（`readDatabase`、`setRowProps`、`editDatabase`）
 - **测试**：`src/retainnote/server/articles/database-tools.test.mjs`；`tests/e2e/database-block.spec.ts`
 

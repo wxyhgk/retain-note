@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { readConfig } from '@blog/database/config.ts';
+import { definitionText } from '@blog/database/blocks.mjs';
+import { keptViews, readConfig } from '@blog/database/config.ts';
 import { checkedValue, pickedRows, plannedEdits } from './database-tools.mjs';
 
 // A database as an AI reads and changes it: read_database, set_row_props, edit_database (ops/retainnote-ops.mjs), on a
@@ -218,4 +219,196 @@ test('edit steps worked out: a column renamed in every view; taken away and name
 	assert.deepEqual(moved.config.columns, [{ name: 'B', type: 'select', options: ['1'] }]);
 
 	assert.throws(() => plannedEdits(config, rows, [{ op: 'rename_column', column: 'A', name: 'T' }, { op: 'rename_column', column: 'B', name: 'A' }, { op: 'rename_column', column: 'T', name: 'B' }]), /互换/u);
+});
+
+/** The database's settings as the RetainNote reads them from its page (the same reader the table uses). */
+const settings = (text) => readConfig(definitionText(text));
+
+test('edit_database: views added, changed, taken away, as the RetainNote reads them; steps of one batch see the columns as they are by then', async (t) => {
+	const { ops, database, page, history } = await calculations(t);
+	const before = history(database);
+	const done = await ops.editDatabase({
+		database,
+		ops: [
+			{ op: 'add_view', name: '收敛的', where: [{ column: '收敛', op: 'checked', value: true }, { column: '能量', op: '<', value: '-50' }, { column: '日期', op: '>', value: '2026-01-01' }], sort: [{ column: '能量', dir: 'desc' }], group: '方法', columns: ['方法', '能量'], wrap: ['标题', '方法'], widths: { 标题: 300, 方法: 120 }, calcs: { 能量: 'average' }, openAs: 'page' },
+			{ op: 'add_view', name: '按方法', type: 'board', group: '方法', hidden: ['日期'], after: '表格' },
+			{ op: 'add_column', name: '图', type: 'url' },
+			{ op: 'add_view', name: '图库', type: 'gallery', cover: { column: '图' }, cardSize: 'large' },
+		],
+	});
+	assert.equal(done.done.length, 4);
+	assert.ok(history(database) > before, 'the settings before kept in its history');
+	const views = settings(page(database)).views;
+	assert.deepEqual(views.map((view) => [view.name, view.type]), [['', 'table'], ['按方法', 'board'], ['收敛的', 'table'], ['图库', 'gallery']]);
+	assert.equal(new Set(views.map((view) => view.id)).size, 4);
+	assert.deepEqual([views[1].group, views[1].hidden], ['方法', ['日期']]);
+	const { id, ...kept } = views[2];
+	assert.match(id, /^[a-z0-9]{6}$/u);
+	assert.deepEqual(kept, {
+		name: '收敛的', type: 'table', filter: [{ column: '收敛', op: 'checked', value: 'true' }, { column: '能量', op: 'lt', value: '-50' }, { column: '日期', op: 'after', value: '2026-01-01' }],
+		sorts: [{ column: '能量', dir: 'desc' }], group: null, tableGroup: '方法', calcs: { 能量: 'average' }, titleWrap: true, titleWidth: 300, openAs: 'page', hidden: ['收敛', '日期', '标签'], wrap: ['方法'], widths: { 方法: 120 }, cover: 'page', cardSize: 'medium',
+	});
+	assert.deepEqual([views[3].cover, views[3].cardSize], [{ column: '图' }, 'large']);
+	// Read as the view shows them, and said so an AI can change them.
+	assert.deepEqual((await ops.readDatabase({ database, view: '收敛的' })).rows.map((row) => row.title), ['H2O']);
+	const said = (await ops.readDatabase({ database })).views;
+	assert.deepEqual(said, done.views);
+	assert.deepEqual(said[2], { id, name: '收敛的', type: 'table', filter: kept.filter, sorts: kept.sorts, hidden: kept.hidden, tableGroup: '方法', wrap: ['标题', '方法'], widths: { 标题: 300, 方法: 120 }, calcs: { 能量: 'average' }, openAs: 'page' });
+
+	// What a step does not say stays; what it says is as given (its own words of a view given back: the same view).
+	await ops.editDatabase({ database, ops: [{ op: 'update_view', view: id, name: '低能量', sort: [], where: said[2].filter.slice(1) }, { op: 'update_view', view: '低能量', group: null }] });
+	const changed = settings(page(database)).views[2];
+	assert.deepEqual(changed, { ...views[2], name: '低能量', sorts: [], filter: kept.filter.slice(1), tableGroup: null });
+
+	// With the columns changed in the same batch: named as they are by then, the views following.
+	await ops.editDatabase({
+		database,
+		ops: [
+			{ op: 'rename_column', column: '能量', name: 'E' },
+			{ op: 'update_view', view: '低能量', type: 'board', sort: [{ column: 'E' }] },
+			{ op: 'add_options', column: '方法', options: ['M06-2X'] },
+			{ op: 'add_view', name: '待删列', where: [{ column: '方法', op: 'any', value: ['M06-2X'] }, { column: 'E', op: 'gt', value: 0 }], sort: [{ column: '日期' }], group: '方法' },
+			{ op: 'remove_column', column: '日期' },
+			{ op: 'rename_column', column: '方法', name: '泛函' },
+			{ op: 'remove_view', view: '图库' },
+		],
+	});
+	const config = settings(page(database));
+	assert.deepEqual(config.views.map((view) => view.name), ['', '按方法', '低能量', '待删列']);
+	assert.deepEqual([config.views[2].type, config.views[2].group, config.views[2].filter, config.views[2].sorts], ['board', '泛函', [{ column: 'E', op: 'lt', value: '-50' }], [{ column: 'E', dir: 'asc' }]]);
+	assert.deepEqual([config.views[3].filter, config.views[3].sorts, config.views[3].tableGroup], [[{ column: '泛函', op: 'any', value: ['M06-2X'] }, { column: 'E', op: 'gt', value: '0' }], [], '泛函']);
+	assert.equal(config.views[1].group, '泛函');
+	assert.deepEqual(keptViews(config), config.views);
+
+	// Down to one; the last stays, as in the RetainNote.
+	await ops.editDatabase({ database, ops: ['按方法', '低能量', '待删列'].map((view) => ({ op: 'remove_view', view })) });
+	const last = page(database);
+	await assert.rejects(ops.editDatabase({ database, ops: [{ op: 'remove_view', view: '表格' }] }), /第 1 步（remove_view）不行，什么都没改：「表格」是最后一个视图/u);
+	assert.equal(page(database), last);
+	assert.equal(settings(last).views.length, 1);
+});
+
+test('edit_database: a view step not right says which and why, not a byte of any page changed', async (t) => {
+	const { blog, ops, database } = await calculations(t);
+	await ops.editDatabase({ database, ops: [{ op: 'add_view', name: '看板', type: 'board' }, { op: 'add_view', name: '画廊', type: 'gallery' }] });
+	const everything = () => Object.fromEntries(readdirSync(blog, { recursive: true }).filter((path) => /\.[a-z]+$/u.test(path)).sort().map((path) => [path, readFileSync(join(blog, path), 'utf8')]));
+	const before = everything();
+	const add = (settings) => ({ op: 'add_view', name: '新', ...settings });
+	const update = (settings) => ({ op: 'update_view', view: '表格', ...settings });
+	for (const [step, why] of [
+		[{ op: 'add_view' }, /name 不能为空/u],
+		[{ op: 'add_view', name: '看板' }, /已经有一个视图叫「看板」/u],
+		[add({ type: 'calendar' }), /type 不能是 "calendar"：能用 table、board、gallery/u],
+		[add({ after: '没有' }), /没有视图「没有」：有 表格、看板、画廊/u],
+		[add({ filter: [] }), /不认识的设置 filter：能用 .*where/u],
+		[add({ where: {} }), /where 要写成列表/u],
+		[add({ where: [{ column: '温度', op: '=', value: 1 }] }), /没有列「温度」/u],
+		[add({ where: [{ column: '收敛', op: 'gt', value: 1 }] }), /不能用 gt/u],
+		[add({ where: [{ column: '收敛', op: 'checked', value: '是' }] }), /要写 true 或 false/u],
+		[add({ where: [{ column: '能量', op: '<', value: '很低' }] }), /「能量」是数字列/u],
+		[add({ where: [{ column: '日期', op: 'after', value: '去年' }] }), /「日期」是日期/u],
+		[add({ where: [{ column: '能量', op: '<' }] }), /要给 value/u],
+		[add({ where: [{ column: '方法', op: 'any', value: ['HF'] }] }), /「方法」没有选项 HF：有 B3LYP、PBE0/u],
+		[add({ sort: [{ column: '温度' }] }), /sort 的每一条/u],
+		[add({ sort: [{ column: '能量', dir: 'down' }] }), /dir 不能是 "down"/u],
+		[add({ sort: [{ column: '能量' }, { column: '能量', dir: 'desc' }] }), /写了两次/u],
+		[add({ group: '能量' }), /不能用来分组/u],
+		[add({ columns: ['温度'] }), /没有列「温度」/u],
+		[add({ columns: ['方法'], hidden: ['能量'] }), /只能给一个/u],
+		[add({ hidden: ['标题'] }), /总是显示/u],
+		[add({ widths: { 方法: 10 } }), /60 到 1200/u],
+		[add({ calcs: { 方法: 'sum' } }), /calcs\.方法 不能是 "sum"/u],
+		[add({ openAs: 'window' }), /openAs 不能是/u],
+		[add({ cover: { column: '方法' } }), /不是网址列/u],
+		[add({ cardSize: 'huge' }), /cardSize 不能是/u],
+		[update({}), /要给出改什么/u],
+		[update({ name: '画廊' }), /已经有一个视图叫「画廊」/u],
+		[update({ view: '没有', name: 'x' }), /没有视图「没有」/u],
+		[{ op: 'update_view', view: '看板', group: null }, /看板一定要/u],
+		[{ op: 'update_view', view: '画廊', group: '方法' }, /画廊不能分组/u],
+		[{ op: 'remove_view', view: '没有' }, /没有视图「没有」/u],
+	]) {
+		// After steps that would do: they are not done either.
+		await assert.rejects(ops.editDatabase({ database, ops: [{ op: 'add_column', name: '备注' }, { op: 'add_view', name: '先加的' }, step] }), (error) => {
+			assert.match(error.message, why, JSON.stringify(step));
+			assert.match(error.message, new RegExp(`^第 3 步（${step.op}）不行，什么都没改：`, 'u'));
+			return true;
+		});
+	}
+	// A column of the batch's own, gone or not there yet.
+	await assert.rejects(ops.editDatabase({ database, ops: [{ op: 'remove_column', column: '能量' }, add({ sort: [{ column: '能量' }] })] }), /第 2 步（add_view）/u);
+	await assert.rejects(ops.editDatabase({ database, ops: [add({ group: '状态' }), { op: 'add_column', name: '状态', type: 'select' }] }), /第 1 步（add_view）.*没有列「状态」/u);
+	await assert.rejects(ops.editDatabase({ database, ops: [{ op: 'set_type', column: '方法', type: 'text' }, add({ type: 'board', group: '方法' })] }), /第 2 步（add_view）.*不能用来分组/u);
+	assert.deepEqual(everything(), before);
+});
+
+test('edit_database: what is written in the settings and not known here is kept, with one view and with several', async (t) => {
+	const { blog, ops, database, page } = await calculations(t);
+	const write = (config) => writeFileSync(join(blog, database, 'index.md'), page(database).replace(/```database[\s\S]*```/u, `\`\`\`database\n${JSON.stringify(config, null, 2)}\n\`\`\``));
+	const written = () => JSON.parse(definitionText(page(database)));
+	const columns = [{ name: '方法', type: 'select', options: ['B3LYP'] }];
+	write({ columns, view: 'table', later: { a: 1 } });
+	await ops.editDatabase({ database, ops: [{ op: 'update_view', view: '表格', sort: [{ column: '方法' }] }] });
+	assert.deepEqual(written(), { columns, view: 'table', sorts: [{ column: '方法', dir: 'asc' }], later: { a: 1 } });
+
+	write({ columns, later: { a: 1 }, views: [{ id: 'aaaaaa', name: '全部', type: 'table', rowHeight: 40 }, { id: 'bbbbbb', name: '另一个', type: 'table', frozen: ['方法'] }] });
+	await ops.editDatabase({ database, ops: [{ op: 'rename_column', column: '方法', name: '泛函' }, { op: 'update_view', view: 'bbbbbb', type: 'board' }, { op: 'add_view', name: '新' }] });
+	const { later, views } = written();
+	assert.deepEqual(later, { a: 1 });
+	assert.deepEqual(views.slice(0, 2), [{ id: 'aaaaaa', name: '全部', type: 'table', rowHeight: 40 }, { id: 'bbbbbb', name: '另一个', type: 'board', group: '泛函', frozen: ['方法'] }]);
+	assert.deepEqual(Object.keys(views[2]).sort(), ['id', 'name', 'type']);
+
+	// Two of a name (the RetainNote lets them): not a guess which.
+	write({ columns, views: [{ id: 'aaaaaa', name: '同名', type: 'table' }, { id: 'bbbbbb', name: '同名', type: 'table' }] });
+	await assert.rejects(ops.editDatabase({ database, ops: [{ op: 'remove_view', view: '同名' }] }), /有 2 个视图都叫「同名」：用 id 指明（aaaaaa、bbbbbb）/u);
+	await ops.editDatabase({ database, ops: [{ op: 'remove_view', view: 'aaaaaa' }] });
+	assert.deepEqual(written().views.map((view) => view.id), ['bbbbbb']);
+});
+
+test('move_page: rows into another database, as the RetainNote moves them: values by column name, what has no column kept and said; several in their order; none when one cannot be', async (t) => {
+	const { ops, database, rows, page } = await calculations(t);
+	const { slug: papers } = await ops.createDatabase({ title: '文献', columns: [{ name: '方法', type: 'multi', options: ['综述'] }, { name: '能量', type: 'text' }, { name: '日期', type: 'number' }] });
+	const { slug: first } = await ops.createPage({ title: '已有', parent: papers });
+	const inside = async () => (await ops.readDatabase({ database: papers })).rows.map((row) => [row.title, row.props]);
+
+	// Of another kind there: made that kind when nothing is lost, else as it is written.
+	const one = await ops.movePage({ slug: rows.H2O, parent: papers });
+	assert.deepEqual(one, { slug: rows.H2O, parent: papers, without: ['收敛'] });
+	assert.deepEqual(await inside(), [['已有', {}], ['H2O', { 方法: ['B3LYP'], 能量: '-76.4', 收敛: true, 日期: '2026-12-01' }]]);
+	assert.deepEqual((await ops.readDatabase({ database: papers })).columns[0].options, ['综述', 'B3LYP']);
+
+	// None moved when one cannot be.
+	const was = Object.values(rows).map(page);
+	await assert.rejects(ops.movePage({ slugs: [rows.CH4, 'nothing-here'], parent: papers }), /没有文件夹名为 nothing-here/u);
+	await assert.rejects(ops.movePage({ slugs: [rows.CH4, database], parent: rows.NH3 }), /不能放到它自己或它下面/u);
+	await assert.rejects(ops.movePage({ slugs: [rows.CH4], parent: papers, after: rows.NH3 }), /不在那里/u);
+	await assert.rejects(ops.movePage({ slugs: [rows.CH4], parent: 'nowhere' }), /上级页面不存在/u);
+	await assert.rejects(ops.movePage({ slug: rows.H2O, slugs: [rows.CH4], parent: papers }), /给一个/u);
+	await assert.rejects(ops.movePage({ slugs: [], parent: papers }), /给一个/u);
+	await assert.rejects(ops.movePage({ parent: papers }), /给一个/u);
+	assert.deepEqual(Object.values(rows).map(page), was);
+
+	const several = await ops.movePage({ slugs: [rows.NH3, rows.CH4], parent: papers, after: first });
+	assert.deepEqual(several, { slugs: [rows.NH3, rows.CH4], parent: papers, without: { [rows.CH4]: ['标签'] } });
+	assert.deepEqual((await inside()).map(([title]) => title), ['已有', 'NH3', 'CH4', 'H2O']);
+	assert.deepEqual((await inside())[1][1], { 方法: ['PBE0'], 能量: '-56.5' });
+	assert.deepEqual((await ops.readDatabase({ database: papers })).columns[0].options, ['综述', 'B3LYP', 'PBE0']);
+	assert.equal((await ops.readDatabase({ database })).total, 0);
+
+	// A column of that name added since: the value kept is its.
+	await ops.editDatabase({ database: papers, ops: [{ op: 'add_column', name: '收敛', type: 'checkbox' }] });
+	assert.deepEqual((await ops.readDatabase({ database: papers, where: [{ column: '收敛', op: 'checked', value: true }] })).rows.map((row) => row.slug), [rows.H2O]);
+
+	// Out of databases: under a page, its values all in it still; and a page into one, last, not linked in it.
+	const { slug: plain } = await ops.createPage({ title: '普通' });
+	assert.deepEqual(await ops.movePage({ slug: rows.H2O, parent: plain }), { slug: rows.H2O, parent: plain });
+	assert.match(page(rows.H2O), /^props: .*"收敛": true/mu);
+	assert.match(page(plain), new RegExp(rows.H2O, 'u'));
+	assert.deepEqual(await ops.movePage({ slug: plain, parent: papers }), { slug: plain, parent: papers });
+	assert.deepEqual((await inside()).map(([title]) => title), ['已有', 'NH3', 'CH4', '普通']);
+	assert.doesNotMatch(page(papers), new RegExp(plain, 'u'));
+
+	// From the command line.
+	execFileSync(process.execPath, [join(root, 'bin', 'retainnote.mjs'), 'move-page', '--slugs', `${rows.CH4},${rows.NH3}`, '--parent', database], { env: process.env, encoding: 'utf8' });
+	assert.deepEqual((await ops.readDatabase({ database })).rows.map((row) => [row.title, row.props]), [['CH4', { 方法: 'B3LYP', 能量: -40.5, 标签: ['溶剂'] }], ['NH3', { 方法: 'PBE0', 能量: -56.5 }]]);
 });

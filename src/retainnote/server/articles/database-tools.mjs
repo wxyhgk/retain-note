@@ -1,4 +1,4 @@
-import { COLUMN_TYPES, filterOps, hasOptions, keptViews, ownColumn, readConfig, renamedInViews, showView, TITLE, viewName, visibleRows, writeConfig } from '@blog/database/config.ts';
+import { calcKinds, CARD_SIZES, COLUMN_TYPES, filterOps, hasOptions, keptViews, newView, ownColumn, readConfig, renamedInViews, showView, TITLE, VIEW_TYPES, viewName, visibleRows, writeConfig } from '@blog/database/config.ts';
 import { t } from '@blog/i18n/index.mjs';
 
 /**
@@ -93,6 +93,14 @@ export function described(config) {
 			...(view.sorts.length ? { sorts: view.sorts } : {}),
 			...(view.group ? { group: view.group } : {}),
 			...(view.hidden.length ? { hidden: view.hidden } : {}),
+			// The rest as update_view takes it, 标题 named as the columns are; what is as a new view has it left out.
+			...(view.type === 'table' && view.tableGroup ? { tableGroup: view.tableGroup } : {}),
+			...(view.titleWrap || view.wrap.length ? { wrap: [...(view.titleWrap ? [TITLE] : []), ...view.wrap] } : {}),
+			...(view.titleWidth || Object.keys(view.widths).length ? { widths: { ...(view.titleWidth ? { [TITLE]: view.titleWidth } : {}), ...view.widths } } : {}),
+			...(Object.keys(view.calcs).length ? { calcs: view.calcs } : {}),
+			...(view.openAs !== 'peek' ? { openAs: view.openAs } : {}),
+			...(view.cover !== 'page' ? { cover: view.cover } : {}),
+			...(view.cardSize !== 'medium' ? { cardSize: view.cardSize } : {}),
 		})),
 	};
 }
@@ -234,6 +242,163 @@ function existing(config, asked) {
 	return column;
 }
 
+/** What add_view and update_view set of a view, besides which one (`view`) and where (`after`). */
+const VIEW_SETTINGS = ['name', 'type', 'where', 'sort', 'group', 'columns', 'hidden', 'wrap', 'widths', 'calcs', 'openAs', 'cover', 'cardSize'];
+/** The longest name a view keeps (config.ts cuts it there), and the widths a column may be dragged to. */
+const VIEW_NAME_MAX = 80;
+const WIDTH_MAX = 1200;
+
+const groupable = (column) => column?.type === 'select' || column?.type === 'checkbox';
+
+/**
+ * The view of `views` a step names (its id, its name, or its tab's words). Unlike the one read_database shows, never a
+ * guess: with two of the name, the wrong one would be changed.
+ */
+function viewNamed(views, asked) {
+	const wanted = typeof asked === 'string' ? asked.trim() : '';
+	const byId = wanted && views.find((view) => view.id === wanted);
+	if (byId) return byId;
+	const found = wanted ? views.filter((view) => viewName(view) === wanted) : [];
+	if (found.length > 1) throw refuse(t('有 {count} 个视图都叫「{name}」：用 id 指明（{ids}）', { count: found.length, name: wanted, ids: found.map((view) => view.id).join(t('、')) }));
+	if (!found.length) throw refuse(t('没有视图「{name}」：有 {views}', { name: wanted, views: views.map((view) => viewName(view)).join(t('、')) }));
+	return found[0];
+}
+
+/** A view's name as asked: words, none other's (`but`: the one being renamed), as steps and read_database name views by it. */
+function freshViewName(views, asked, but = null) {
+	const name = typeof asked === 'string' ? asked.trim() : '';
+	if (!name) throw refuse(t('视图的 name 不能为空'));
+	if (name.length > VIEW_NAME_MAX) throw refuse(t('视图的 name 最多 {count} 个字', { count: VIEW_NAME_MAX }));
+	if (views.some((view) => view !== but && viewName(view) === name)) throw refuse(t('已经有一个视图叫「{name}」', { name }));
+	return name;
+}
+
+/**
+ * A condition a view keeps: as read_database's (`filterOf`), its value looked at too. There a wrong one only finds
+ * nothing once; kept, it would leave the view empty, or let every row through (`passes`), for as long as it is there.
+ */
+function viewFilter(config, values, asked) {
+	const filter = filterOf(config, asked);
+	const column = columnOf(config, filter.column);
+	const { op } = filter;
+	if (op === 'empty' || op === 'not-empty') return { ...filter, value: '' };
+	if (op === 'checked') {
+		if (![undefined, true, false, 'true', 'false'].includes(asked.value)) throw refuse(t('「{name}」是勾选列，value 要写 true 或 false', { name: column.name }));
+		return filter;
+	}
+	if (!filter.value.length) throw refuse(t('「{name}」的条件 {op} 要给 value', { name: column.name, op }));
+	if (op === 'any' || op === 'none') {
+		// Those a row has though not among the choices too: the board has a list for them as well.
+		const had = [...values.values()].flatMap((props) => props[column.name] ?? []).map(String);
+		const options = [...new Set([...(column.options ?? []), ...had])];
+		const missing = filter.value.filter((each) => !options.includes(each));
+		if (missing.length) throw refuse(t('「{name}」没有选项 {missing}：有 {options}（要新选项先用 add_options 加）', { name: column.name, missing: missing.join(t('、')), options: options.join(t('、')) || t('（没有选项）') }));
+		return filter;
+	}
+	return column.type === 'number' || column.type === 'date' ? { ...filter, value: String(checkedValue(column, filter.value).value) } : filter;
+}
+
+/** The columns a setting `key` names, each there (标题 only where `title`: it is always shown). */
+function columnNames(config, key, asked, { title = false } = {}) {
+	if (!Array.isArray(asked)) throw refuse(t('{key} 要写成列名的列表', { key }));
+	for (const name of asked) {
+		if (name === TITLE && !title) throw refuse(t('{key} 里不能写「{name}」：它总是显示', { key, name: TITLE }));
+		if (!columnOf(config, name)) throw refuse(t('数据库没有列「{name}」：有 {names}', { name: String(name ?? ''), names: names(config) }));
+	}
+	return [...new Set(asked)];
+}
+
+/** A setting `key` given by column (`{ 列名: value }`), each column there. */
+function byColumn(config, key, asked) {
+	if (!asked || typeof asked !== 'object' || Array.isArray(asked)) throw refuse(t('{key} 要写成 {"列名": 值}', { key }));
+	columnNames(config, key, Object.keys(asked), { title: true });
+	return Object.entries(asked);
+}
+
+function oneOf(key, asked, allowed) {
+	if (!allowed.includes(asked)) throw refuse(t('{key} 不能是 {value}：能用 {allowed}', { key, value: JSON.stringify(asked) ?? '', allowed: allowed.join(t('、')) }));
+	return asked;
+}
+
+/** What `view` is grouped by, as asked: a board's lists and a table's groups are two settings, as in the view's menu. */
+function groupedBy(config, view, asked) {
+	if (view.type === 'gallery') {
+		if (asked === null) return {};
+		throw refuse(t('画廊不能分组'));
+	}
+	if (asked === null) {
+		if (view.type === 'board') throw refuse(t('看板一定要按一列分组，group 不能是 null'));
+		return { tableGroup: null };
+	}
+	const column = existing(config, asked);
+	if (!groupable(column)) throw refuse(t('「{name}」不能用来分组：只能按单选或勾选列', { name: column.name }));
+	return view.type === 'board' ? { group: column.name } : { tableGroup: column.name };
+}
+
+/**
+ * `view` with what the step `step` says of it, checked against the columns as they are by then; what it does not say
+ * stays, whatever else is written in the view among it. `own`: what the step has besides (`view`, `after`).
+ */
+function viewWith(config, values, view, step, own) {
+	const strange = Object.keys(step).filter((key) => key !== 'op' && !own.includes(key) && !VIEW_SETTINGS.includes(key));
+	if (strange.length) throw refuse(t('不认识的设置 {names}：能用 {allowed}', { names: strange.join(t('、')), allowed: [...own, ...VIEW_SETTINGS].join(t('、')) }));
+	let next = { ...view };
+	if (step.type !== undefined && step.type !== view.type) {
+		next.type = oneOf('type', step.type, VIEW_TYPES);
+		// A board by the column it was by, else the first choice there is (DatabaseSettings.tsx laidOut).
+		if (next.type === 'board') next.group = view.group ?? config.columns.find(groupable)?.name ?? null;
+	}
+	if (step.where !== undefined) {
+		if (!Array.isArray(step.where)) throw refuse(t('where 要写成列表'));
+		next.filter = step.where.map((each) => viewFilter(config, values, each));
+	}
+	if (step.sort !== undefined) {
+		if (!Array.isArray(step.sort)) throw refuse(t('sort 要写成列表'));
+		next.sorts = step.sort.map((each) => {
+			const sort = sortOf(config, each);
+			if (each.dir !== undefined) oneOf('dir', each.dir, ['asc', 'desc']);
+			return sort;
+		});
+		const twice = next.sorts.find((sort, index) => next.sorts.findIndex((other) => other.column === sort.column) !== index);
+		if (twice) throw refuse(t('sort 里「{name}」写了两次', { name: twice.column }));
+	}
+	if (step.group !== undefined) next = { ...next, ...groupedBy(config, next, step.group) };
+	if (step.columns !== undefined && step.hidden !== undefined) throw refuse(t('columns（只显示这些列）和 hidden（不显示这些列）只能给一个'));
+	if (step.columns !== undefined) {
+		const shown = columnNames(config, 'columns', step.columns, { title: true });
+		next.hidden = config.columns.map((column) => column.name).filter((name) => !shown.includes(name));
+	}
+	if (step.hidden !== undefined) next.hidden = columnNames(config, 'hidden', step.hidden);
+	if (step.wrap !== undefined) {
+		const wrapped = columnNames(config, 'wrap', step.wrap, { title: true });
+		next.titleWrap = wrapped.includes(TITLE);
+		next.wrap = wrapped.filter((name) => name !== TITLE);
+	}
+	if (step.widths !== undefined) {
+		const widths = byColumn(config, 'widths', step.widths).map(([name, width]) => {
+			const least = name === TITLE ? 80 : 60;
+			if (typeof width !== 'number' || !(width >= least && width <= WIDTH_MAX)) throw refuse(t('「{name}」的宽度要是 {least} 到 {most} 的数', { name, least, most: WIDTH_MAX }));
+			return [name, Math.round(width)];
+		});
+		next.titleWidth = widths.find(([name]) => name === TITLE)?.[1] ?? null;
+		next.widths = Object.fromEntries(widths.filter(([name]) => name !== TITLE));
+	}
+	if (step.calcs !== undefined) {
+		next.calcs = Object.fromEntries(byColumn(config, 'calcs', step.calcs).map(([name, kind]) => [name, oneOf(`calcs.${name}`, kind, calcKinds(columnOf(config, name).type))]));
+	}
+	if (step.openAs !== undefined) next.openAs = oneOf('openAs', step.openAs, ['peek', 'page']);
+	if (step.cardSize !== undefined) next.cardSize = oneOf('cardSize', step.cardSize, CARD_SIZES);
+	if (step.cover !== undefined) {
+		if (step.cover === 'page' || step.cover === 'none') next.cover = step.cover;
+		else {
+			const column = existing(config, step.cover?.column);
+			if (column.type !== 'url') throw refuse(t('「{name}」不是网址列，不能当卡片预览', { name: column.name }));
+			next.cover = { column: column.name };
+		}
+	}
+	return next;
+}
+
 /**
  * The steps of edit_database (`steps`, in order, each seeing what those before it did) worked out on the database's
  * settings `config` and rows `rows` (Databases.rows'), nothing written: the settings after them (normalized, as the
@@ -242,7 +407,7 @@ function existing(config, asked) {
  * refused, saying which.
  *
  * As the table's menus do it (DatabaseView.tsx): a column renamed, in every view's settings too; one of another kind,
- * the filters on it dropped, its choices those the rows have; one taken away, from the views too.
+ * the filters on it dropped, its choices those the rows have; one taken away, from the views too; the last view stays.
  */
 export function plannedEdits(config, rows, steps) {
 	if (!Array.isArray(steps) || !steps.length) throw refuse(t('ops 要写成步骤的列表，至少一步'));
@@ -305,7 +470,9 @@ export function plannedEdits(config, rows, steps) {
 					});
 					const next = { name: column.name, type, ...(hasOptions(type) ? { options: [...new Set([...(column.options ?? []), ...optionsOf(step.options), ...had])], ...(column.colors ? { colors: column.colors } : {}) } : {}) };
 					columns = columns.map((each) => (each === column ? next : each));
-					views = views.map((view) => ({ ...view, filter: view.filter.filter((each) => each.column !== column.name) }));
+					// (No longer a choice: nothing is grouped by it, for the steps after to see.)
+					const ungrouped = (group) => (group === column.name && !groupable(next) ? null : group);
+					views = views.map((view) => ({ ...view, filter: view.filter.filter((each) => each.column !== column.name), group: ungrouped(view.group), tableGroup: ungrouped(view.tableGroup) }));
 					said.push(t('列「{name}」改成 {type}', { name: column.name, type }));
 					break;
 				}
@@ -316,6 +483,32 @@ export function plannedEdits(config, rows, steps) {
 					if (!options.length) throw refuse(t('options 不能为空'));
 					columns = columns.map((each) => (each === column ? { ...each, options: [...new Set([...(each.options ?? []), ...options])] } : each));
 					said.push(t('列「{name}」加了选项 {options}', { name: column.name, options: options.join(t('、')) }));
+					break;
+				}
+				case 'add_view': {
+					const name = freshViewName(views, step.name);
+					const at = step.after === undefined ? views.length : views.indexOf(viewNamed(views, step.after)) + 1;
+					const type = oneOf('type', step.type ?? 'table', VIEW_TYPES);
+					const view = viewWith(now(), values, newView({ ...now(), views }, type, name), step, ['after']);
+					views = [...views.slice(0, at), view, ...views.slice(at)];
+					said.push(t('加了视图「{name}」（{type}）', { name, type }));
+					break;
+				}
+				case 'update_view': {
+					const view = viewNamed(views, step.view);
+					const asked = viewWith(now(), values, view, step, ['view']);
+					// (One never named, called by its kind: given the name it goes by, it stays so.)
+					const next = step.name === undefined || step.name === viewName(view) ? asked : { ...asked, name: freshViewName(views, step.name, view) };
+					if (Object.keys(step).every((key) => key === 'op' || key === 'view')) throw refuse(t('要给出改什么：{allowed}', { allowed: VIEW_SETTINGS.join(t('、')) }));
+					views = views.map((each) => (each === view ? next : each));
+					said.push(t('改了视图「{name}」', { name: viewName(next) }));
+					break;
+				}
+				case 'remove_view': {
+					const view = viewNamed(views, step.view);
+					if (views.length === 1) throw refuse(t('「{name}」是最后一个视图，不能删', { name: viewName(view) }));
+					views = views.filter((each) => each !== view);
+					said.push(t('删了视图「{name}」', { name: viewName(view) }));
 					break;
 				}
 				case 'rename': {
@@ -342,7 +535,7 @@ export function plannedEdits(config, rows, steps) {
 					break;
 				}
 				default:
-					throw refuse(t('不认识的步骤：{op}（能用 add_column、rename_column、remove_column、set_type、add_options、rename、add_row、remove_row）', { op: String(step.op ?? '') }));
+					throw refuse(t('不认识的步骤：{op}（能用 add_column、rename_column、remove_column、set_type、add_options、add_view、update_view、remove_view、rename、add_row、remove_row）', { op: String(step.op ?? '') }));
 			}
 		} catch (error) {
 			if (error instanceof DatabaseToolError) throw refuse(t('第 {index} 步（{op}）不行，什么都没改：{error}', { index: index + 1, op: String(step?.op ?? ''), error: error.message }));
@@ -365,6 +558,6 @@ export function plannedEdits(config, rows, steps) {
 	if (Object.values(renames).some((to) => to in renames)) throw refuse(t('一次不能把列的名字互换或接连改到别的列原来的名字上：分两次做'));
 	const removed = original.map((column) => column.name).filter((name) => !kept.has(name));
 	// As the block keeps them: what the views say of columns there are no more taken out (readConfig).
-	const settings = readConfig(writeConfig(showView({ id: config.id, title: config.title, template: config.template, columns, views }, 0)));
+	const settings = readConfig(writeConfig(showView({ ...config, columns, views }, 0)));
 	return { config: settings, removed, renames, types, title, adds, removes, said };
 }

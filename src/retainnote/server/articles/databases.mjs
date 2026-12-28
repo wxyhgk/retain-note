@@ -176,6 +176,36 @@ export class Databases {
 		return { ...moved, without: Object.keys(next).filter((name) => !columns.has(name)) };
 	}
 
+	/**
+	 * Several pages, in this order, put under `parent`, one after the other when a place is given (else after those
+	 * there), as the RetainNote moves rows chosen together (wiring/pages.ts movePagesNow). For an AI, which has no
+	 * 撤销: all looked at first, and none moved when one cannot be. `without`: per page, its values with no column there.
+	 */
+	async movePages(slugs, parent, { before = '', after = '' } = {}) {
+		const pages = new Map((await this.articles.list()).map((page) => [page.slug, page]));
+		for (const slug of slugs) if (!pages.has(slug)) throw new DatabaseError(t('没有文件夹名为 {slug} 的页面', { slug }), 404);
+		if (parent && !pages.has(parent)) throw new DatabaseError(t('上级页面不存在'), 404);
+		const above = new Set();
+		for (let at = parent; at && !above.has(at); at = pages.get(at)?.parent ?? '') above.add(at);
+		const under = slugs.find((slug) => above.has(slug));
+		if (under) throw new DatabaseError(t('{slug} 不能放到它自己或它下面的页面下面', { slug: under }));
+		const beside = before || after;
+		if (beside && (slugs.includes(beside) || !pages.has(beside) || (pages.get(beside).parent ?? '') !== parent)) throw new DatabaseError(t('要放在旁边的页面不在那里'));
+		const without = {};
+		const moved = [];
+		for (const slug of slugs) {
+			try {
+				const made = await this.movePage(slug, parent, beside && moved.length ? { after: moved.at(-1) } : { before, after });
+				if (made.without?.length) without[slug] = made.without;
+			} catch (error) {
+				if (!moved.length) throw error;
+				throw new DatabaseError(t('{slug} 没能移动：{error}。它前面的已经移好了：{moved}', { slug, error: error instanceof Error ? error.message : String(error), moved: moved.join(t('、')) }), 409);
+			}
+			moved.push(slug);
+		}
+		return { slugs: moved, parent, ...(Object.keys(without).length ? { without } : {}) };
+	}
+
 	/** The writes to each page, one after another (two cells of a row changed at once: both kept). */
 	#queues = new Map();
 
