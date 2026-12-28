@@ -1,8 +1,8 @@
 import type { MermaidConfig } from 'mermaid';
 
 /**
- * Mermaid diagrams in an AI's answer, drawn as pictures (MermaidBlock in Drawings.tsx): Mermaid loaded the first time
- * one is drawn (never as the RetainNote starts: it is large), at its strict security level (labels sanitized, no
+ * Mermaid diagrams drawn as pictures, in an AI's answer (MermaidBlock in src/retainnote/ai/drawings/Drawings.tsx) and
+ * in the articles, in the editor, a shared page and on the blog (plugins/mermaid): Mermaid loaded the first time one is drawn (never as the RetainNote starts: it is large), at its strict security level (labels sanitized, no
  * click handlers), its colours the RetainNote's own (light or dark, the ground it is drawn on), one diagram at a time
  * (its configuration is global), each drawn once for its words and colours (a bounded cache: a conversation opened
  * again shows them at once). The picture is an `<img>` of the SVG, so nothing in it runs.
@@ -18,14 +18,15 @@ export type MermaidPicture = {
 	xml: string;
 };
 
-export type MermaidRenderResult = MermaidPicture | { error: string };
+/** `line`: where Mermaid stopped, counted in the text as it read it (plugins/mermaid/mermaid.mjs: `sourceLine`). */
+export type MermaidRenderResult = MermaidPicture | { error: string; line?: number };
 
 /** Mermaid's ids for what it draws: the temporary `d${id}` holder it puts in the page, removed after. */
 export const MERMAID_RENDER_ID_PREFIX = 'retainnote-mermaid-';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 /** Changes when the configuration below does, so no cached picture of another is shown. */
-const RENDER_CONFIG_VERSION = 'v1|strict|base|htmlLabels:false|padding:14';
+const RENDER_CONFIG_VERSION = 'v2|strict|base|htmlLabels:false|padding:14';
 const IDLE_TIMEOUT_MS = 120;
 const CACHE_LIMITS = { maxEntries: 64, maxBytes: 8 * 1024 * 1024 };
 
@@ -143,7 +144,8 @@ export function buildMermaidConfig(variables: Record<string, string>): MermaidCo
 		// Labels as SVG text: an `<img>` draws no HTML in a `foreignObject` as the page does.
 		htmlLabels: false,
 		flowchart: { htmlLabels: false, padding: 14 },
-		themeCSS: '.node rect, .node polygon { rx: 6px; ry: 6px; } .cluster rect { rx: 8px; ry: 8px; }',
+		// The line under an edge's words hidden by their ground; a sequence's boxes flat as the others.
+		themeCSS: '.edgeLabel rect { opacity: 1 !important; } .actor { filter: none !important; } .node rect, .node polygon { rx: 6px; ry: 6px; } .cluster rect { rx: 8px; ry: 8px; }',
 	};
 }
 
@@ -252,6 +254,14 @@ type Job = {
 	resolve(result: MermaidRenderResult): void;
 };
 
+/** What went wrong, and on which line: where the token it stopped at began (its own message says where that one ended). */
+export function failure(error: unknown): { error: string; line?: number } {
+	const said = error instanceof Error ? error.message : String(error);
+	const from = (error as { hash?: { loc?: { first_line?: unknown } } } | null)?.hash?.loc?.first_line;
+	const line = Number(from ?? /\bon line (\d+)/iu.exec(said)?.[1]);
+	return line > 0 ? { error: said, line } : { error: said };
+}
+
 const CANCELLED: MermaidRenderResult = { error: 'Cancelled' };
 
 /** After the next frame (what was opened painted first), when the page is idle, or soon after. */
@@ -321,7 +331,7 @@ export function createMermaidRenderer(deps: MermaidRendererDeps) {
 			result = toPicture(svg, job.variables.background ?? '');
 			if (!('error' in result)) cache.set(job.key, result);
 		} catch (error) {
-			result = { error: error instanceof Error ? error.message : String(error) };
+			result = failure(error);
 		} finally {
 			cleanup(renderId);
 			if (inFlight.get(job.key) === job) inFlight.delete(job.key);
@@ -384,7 +394,11 @@ let configured: string | null = null;
 
 const renderer = createMermaidRenderer({
 	async renderSvg(id, code, variables, themeKey) {
-		loaded ??= import('mermaid').then((module) => module.default);
+		loaded ??= import('mermaid').then((module) => module.default).catch((error) => {
+			// Not there this time (a connection gone): asked for again with the next one.
+			loaded = null;
+			throw error;
+		});
 		const mermaid = await loaded;
 		if (configured !== themeKey) {
 			mermaid.initialize(buildMermaidConfig(variables));

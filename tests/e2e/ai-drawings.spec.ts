@@ -91,10 +91,10 @@ async function looksDrawn(page: Page, answer: Locator): Promise<void> {
 test.beforeEach(() => resetFixture());
 
 test('an answer drawn as written: links end at Chinese, an SVG and a Mermaid diagram as pictures, their source, light and dark', async ({ page }) => {
-	// Mermaid is not loaded as the RetainNote starts, only for a diagram (its module asked for; not our mermaid-render.ts).
+	// Mermaid is not loaded as the RetainNote starts, only for a diagram (the package asked for; not our mermaid-render.ts, nor plugins/mermaid).
 	let mermaidAsked = false;
 	page.on('request', (request) => {
-		if (/mermaid/u.test(request.url()) && !/mermaid-render/u.test(request.url())) mermaidAsked = true;
+		if (/mermaid/u.test(request.url().split('/node_modules/')[1] ?? '')) mermaidAsked = true;
 	});
 	await openRetainNote(page);
 	expect(mermaidAsked).toBe(false);

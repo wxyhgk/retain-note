@@ -7,7 +7,7 @@ import { t } from '@blog/i18n/index.mjs';
 import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { localCertificate } from '../remote/certificate.mjs';
-import { buildGuest } from './guest-build.mjs';
+import { buildGuest, GUEST_FILES } from './guest-build.mjs';
 import { privateAddress } from './public-endpoint.mjs';
 import { RoomError } from './room-error.mjs';
 
@@ -68,8 +68,15 @@ export async function listenForGuests(hub, target = null) {
 	if (!hub.client) await buildGuest(hub.root, folder);
 	const assets = new Map([
 		['/', ['text/html', html]],
-		['/guest.js', ['text/javascript', await readFile(join(folder, 'guest.js'))]],
-		['/guest.css', ['text/css', await readFile(join(folder, 'guest.css'))]],
+		...(await Promise.all(Object.entries(GUEST_FILES).map(async ([name, type]) => {
+			try {
+				return [['/' + name, [type, await readFile(join(folder, name))]]];
+			} catch (error) {
+				// A client built before diagrams were drawn (this module updated under it): the page goes without them.
+				if (name === 'guest-mermaid.js' && error.code === 'ENOENT') return [];
+				throw error;
+			}
+		}))).flat(),
 	]);
 	const allowed = req => acceptsGuest(req, target, hosts);
 	const serve = (req, res) => {

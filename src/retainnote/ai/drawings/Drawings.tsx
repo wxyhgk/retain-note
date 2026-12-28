@@ -4,7 +4,7 @@ import { CodeXml, Image as ImageIcon, Sun } from '@blog/icons/index.ts';
 import { t } from '@blog/i18n/index.mjs';
 import { useCodeTokens } from '../code-highlight';
 import { COPY_ICON, copyWords } from '../copy-icon';
-import { getCachedMermaidPicture, mermaidCacheKey, mermaidThemeKey, mermaidVariables, readTokens, requestMermaidPicture, type MermaidRenderResult } from './mermaid-render';
+import { getCachedMermaidPicture, mermaidCacheKey, mermaidThemeKey, mermaidVariables, readTokens, requestMermaidPicture, type MermaidRenderResult } from '@blog/ui/mermaid-render.ts';
 import { pictureOf } from './svg-picture';
 
 /**

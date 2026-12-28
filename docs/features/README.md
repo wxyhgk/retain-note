@@ -10,7 +10,7 @@ RetainNote 现在能做什么，按区域分文件，一条条列到用户能点
 | [agent-collaboration.md](agent-collaboration.md) | 行内写作、固定参考页、回答写回、子任务追问与自动汇总、今日跟进 |
 | [ai-setup.md](ai-setup.md) | 接 AI：各家 AI、账号和模型、接入更多 AI、识别图片、给 AI 用的命令和 MCP |
 | [workspace.md](workspace.md) | 页面和工作区：页面树、侧栏、⌘K、模板、导入导出、Notion、文件、终端、窗口、设置、Mac 应用 |
-| [plugins.md](plugins.md) | 插件块：化学（分子、结构编辑、RetainMol、xtb、CREST、量化）、计算任务、数据库、小程序、视频、书签、能量图…… |
+| [plugins.md](plugins.md) | 插件块：化学（分子、结构编辑、RetainMol、xtb、CREST、量化）、计算任务、数据库、小程序、视频、书签、能量图、Mermaid 图…… |
 
 ## 每一条怎么写
 
