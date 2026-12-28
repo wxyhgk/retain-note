@@ -77,6 +77,20 @@ test('a Notion page as the RetainNote’s Markdown: its marks, lists, callouts, 
 	);
 });
 
+test('a toggle’s title keeps its formats to Notion and back; other HTML in it goes as its words', async () => {
+	const title = '推导 <strong>第一步</strong>，<code>x &lt; y</code>，<code class="language-math math-inline">E=mc^2</code>，<a href="https://example.com">网页</a>';
+	const markdown = `<details>\n<summary>${title}</summary>\n\n内容\n\n</details>`;
+	const [toggle] = await markdownToNotion(markdown, writing);
+	const words = toggle.toggle.rich_text;
+	assert.deepEqual(words.map((part) => part.equation?.expression ?? part.text.content), ['推导 ', '第一步', '，', 'x < y', '，', 'E=mc^2', '，', '网页']);
+	assert.equal(words[1].annotations.bold, true);
+	assert.equal(words[3].annotations.code, true);
+	assert.equal(words[7].text.link.url, 'https://example.com');
+	assert.equal(await notionToMarkdown([toggle], reading), markdown);
+	const [other] = await markdownToNotion('<details>\n<summary><h3>大</h3></summary>\n\n内容\n\n</details>', writing);
+	assert.equal(other.toggle.rich_text[0].text.content, '大');
+});
+
 test('the RetainNote’s Markdown as Notion’s blocks, and back as it was', async () => {
 	const markdown = [
 		'## 方法',

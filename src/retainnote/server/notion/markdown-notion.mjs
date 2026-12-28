@@ -1,3 +1,4 @@
+import { readTitle } from '@blog/document/toggle-title.ts';
 import { articlePath } from '@blog/markdown/articles/article-references.mjs';
 import { ARTICLE_ADDRESS, PUBLISHED_FOLDERS } from '@blog/markdown/articles/rules.mjs';
 import { CALLOUT_KINDS, takeCalloutMarker } from '@blog/markdown/callouts/callouts.mjs';
@@ -191,6 +192,12 @@ const BETWEEN = /^<\/div>\s*<div(?:\s[^>]*)?>$/iu;
 const COLUMNS_END = /^<\/div>\s*<\/div>$/iu;
 const unescapeHtml = (value) => value.replace(/<[^>]+>/gu, '').replace(/&lt;/gu, '<').replace(/&gt;/gu, '>').replace(/&quot;/gu, '"').replace(/&#39;/gu, "'").replace(/&amp;/gu, '&');
 
+/** A toggle's title, with its formats; one with other HTML in it, its words. */
+function titleText(html, writing) {
+	const nodes = readTitle(html);
+	return nodes ? inline(nodes, writing) : text(unescapeHtml(html).trim());
+}
+
 /** Blocks, a toggle's or columns' HTML gathered with what is between. */
 async function blocks(nodes = [], writing) {
 	const out = [];
@@ -210,7 +217,7 @@ async function blocks(nodes = [], writing) {
 						depth -= 1;
 					}
 				}
-				out.push(block('toggle', { rich_text: text(unescapeHtml(details[1] ?? '').trim()) }, await blocks(nodes.slice(at + 1, end), writing)));
+				out.push(block('toggle', { rich_text: titleText(details[1] ?? '', writing) }, await blocks(nodes.slice(at + 1, end), writing)));
 				at = end;
 				continue;
 			}

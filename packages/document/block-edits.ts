@@ -457,7 +457,7 @@ export function viewBlock(index: BlockIndex, node: BlockNode): BlockView {
 	if (node.children?.length && !isSimple(node)) {
 		if (node.type === 'list') view.ordered = Boolean(read.ordered);
 		if (node.type === 'list_item' && typeof read.checked === 'boolean') view.checked = read.checked;
-		if (node.type === 'toggle') view.title = String(read.summary ?? '');
+		if (node.type === 'toggle') view.title = String(read.summaryHtml ?? read.summary ?? '');
 		if (node.type === 'callout') view.title = `[!${String(read.written)}]${String(read.fold ?? '')}${read.title ? ` ${String(read.title)}` : ''}`;
 		if (node.type === 'footnote_def') view.title = `[^${String(read.label)}]`;
 		view.blocks = node.children.map((child) => viewBlock(index, child));

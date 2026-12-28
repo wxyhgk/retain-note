@@ -8,7 +8,7 @@ import { $prose } from '@milkdown/utils';
 
 import { writeAtEnd } from './block-keys.ts';
 import { BlockRangeSelection, blockRangeKey, selectableBlock } from './block-range.ts';
-import { containerBlock } from './containers.ts';
+import { containerBlock, isContainerTitle } from './containers.ts';
 import { foldArrowAt } from './heading-fold.ts';
 
 /** What the selecting by dragging needs from the page round the editor. */
@@ -198,6 +198,8 @@ export function blockAtPoint(view: EditorView, x: number, y: number): number | n
 		});
 		if (!best) return found;
 		const chosen: { pos: number; node: ProseNode } = best;
+		// Beside its title: the toggle whole.
+		if (isContainerTitle(chosen.node)) return found;
 		found = chosen.pos;
 		if (!chosen.node.childCount || !(holdsBlocks(chosen.node) || sideBySide(chosen.node))) return found;
 		container = chosen.node;

@@ -5,7 +5,7 @@ import type { Ctx } from '@milkdown/kit/ctx';
 import { blockConfig } from '@milkdown/kit/plugin/block';
 import { hardbreakFilterNodes, syncHeadingIds } from '@milkdown/kit/preset/commonmark';
 import { strikethroughKeymap, tableKeymap } from '@milkdown/kit/preset/gfm';
-import type { Node as ProseNode } from '@milkdown/prose/model';
+import type { Node as ProseNode, ResolvedPos } from '@milkdown/prose/model';
 import { EditorState } from '@milkdown/prose/state';
 import { undoPlugins } from './undo';
 import { languages as codeMirrorLanguages } from '@codemirror/language-data';
@@ -33,6 +33,7 @@ import { headingFoldPlugins } from '@blog/editor-kit/blocks/heading-fold.ts';
 import { headingNumberPlugins } from '@blog/editor-kit/blocks/heading-numbers.ts';
 import { SLASH_INLINE_TRIGGERS, SLASH_TRIGGERS } from './slash-search';
 import { withoutTrailingEmptyLines } from '@blog/document/index.ts';
+import { isContainerTitle } from '@blog/editor-kit/blocks/containers.ts';
 import { togglePlugins } from '@blog/editor-kit/blocks/toggle-block.ts';
 import { columnsPlugins } from '@blog/editor-kit/blocks/columns-block.ts';
 import { joinListsPlugin } from '@blog/editor-kit/blocks/join-lists.ts';
@@ -326,8 +327,8 @@ export function createNoteCrepe({ root, opening, scroller, images, renderPreview
 			ctx.update(tableKeymap.key, (prev) => ({ ...prev, NextCell: { ...prev.NextCell, shortcuts: 'Tab' }, PrevCell: { ...prev.PrevCell, shortcuts: 'Shift-Tab' }, ExitTable: { ...prev.ExitTable, shortcuts: EDITOR_KEYS.tableExit } }));
 			// Line breaks in a table's cell are the author's (written `<br>`): Milkdown leaves none in a table, a cell being one line.
 			ctx.set(hardbreakFilterNodes.key, ['code_block']);
-			// A block's handle selects as Esc and the margin do: one kind of block selection.
-			ctx.update(blockConfig.key, (prev) => ({ ...prev, selectBlock: selectBlockForHandle }));
+			// A toggle's title has no handle of its own: its toggle's. A block's handle selects as Esc and the margin do: one kind of block selection.
+			ctx.update(blockConfig.key, (prev) => ({ ...prev, selectBlock: selectBlockForHandle, filterNodes: (pos: ResolvedPos, node: ProseNode) => !isContainerTitle(node) && prev.filterNodes(pos, node) }));
 			// Room kept round the caret as it is typed or moved, as SiYuan keeps it: not on the window's edge.
 			ctx.update(editorViewOptionsCtx, (prev) => ({
 				...prev,

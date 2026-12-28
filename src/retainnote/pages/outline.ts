@@ -88,7 +88,7 @@ export function createOutline(scroller: HTMLElement, rail: HTMLElement, book?: O
 				if (parent.classList.contains('toggle-block')) toggles.push(parent);
 			}
 			for (const toggle of toggles.reverse()) {
-				const arrow = toggle.querySelector<HTMLButtonElement>(':scope > .toggle-head > .toggle-arrow');
+				const arrow = toggle.querySelector<HTMLButtonElement>(':scope > .toggle-arrow');
 				if (arrow?.getAttribute('aria-expanded') === 'false') arrow.click();
 			}
 		}

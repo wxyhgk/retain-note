@@ -2,6 +2,8 @@ import type { Node as ProseNode } from '@milkdown/prose/model';
 import { Selection, SelectionRange, TextSelection, type EditorState } from '@milkdown/prose/state';
 import type { Mappable } from '@milkdown/prose/transform';
 
+import { isContainerTitle } from './containers.ts';
+
 function topBlock(doc: ProseNode, pos: number): { pos: number; node: ProseNode } | null {
 	if (!doc.childCount) return null;
 	const clamped = Math.max(0, Math.min(pos, doc.content.size));
@@ -33,6 +35,8 @@ export function selectableBlock(doc: ProseNode, pos: number): { pos: number; nod
 	const clamped = Math.max(0, Math.min(pos, doc.content.size));
 	const $at = doc.resolve(clamped);
 	const after = $at.nodeAfter;
+	// A toggle's title is no block of its own: its toggle.
+	if (isContainerTitle(after)) return { pos: $at.before($at.depth), node: $at.parent };
 	if (after && LIST.has(after.type.name) && after.firstChild) {
 		return { pos: clamped + 1, node: after.firstChild };
 	}
@@ -48,6 +52,7 @@ export function selectableBlock(doc: ProseNode, pos: number): { pos: number; nod
 	}
 	const inside = clamped === doc.content.size ? clamped - 1 : clamped;
 	const $pos = doc.resolve(Math.max(0, inside));
+	if (isContainerTitle($pos.parent)) return { pos: $pos.before(-1), node: $pos.node(-1) };
 	for (let depth = $pos.depth; depth >= 1; depth -= 1) {
 		const node = $pos.node(depth);
 		const name = node.type.name;

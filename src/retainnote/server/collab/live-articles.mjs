@@ -20,6 +20,12 @@ export { COLLAB_PATH } from './upgrade.live.mjs';
 export const DOC_PREFIX = 'article:';
 /** The body's fragment, as y-prosemirror names it by default. */
 export const BODY = 'prosemirror';
+/**
+ * How the body's blocks are put in it, said by the page that joins (its token's `format`). 2: a toggle's title is a line
+ * in it (toggle-block.ts). A window left open since before does not know that line, and its editor deletes from the
+ * shared document what it does not know: it is refused, and goes on with the file alone.
+ */
+export const BODY_FORMAT = 2;
 /** Compact the append-only update log after this many CRDT changes, even during continuous typing. */
 export const UPDATE_COMPACT_THRESHOLD = 200;
 
@@ -94,6 +100,7 @@ export class LiveArticles {
 				} catch {
 					throw refusal('unknown-page');
 				}
+				if (told(token)?.format !== BODY_FORMAT) throw refusal('stale');
 				const held = epochOf(token);
 				if (held && held !== record.epoch) throw refusal('stale');
 			},
@@ -463,13 +470,18 @@ function slugOf(documentName) {
 	return SLUG_PATTERN.test(slug) ? slug : null;
 }
 
-function epochOf(token) {
+/** What a page's token says; null for none that can be read. */
+function told(token) {
 	try {
-		const epoch = JSON.parse(token)?.epoch;
-		return typeof epoch === 'string' && epoch ? epoch : null;
+		return JSON.parse(token);
 	} catch {
 		return null;
 	}
+}
+
+function epochOf(token) {
+	const epoch = told(token)?.epoch;
+	return typeof epoch === 'string' && epoch ? epoch : null;
 }
 
 /** Refused, with why (the page reads it: `stale` joins afresh). */

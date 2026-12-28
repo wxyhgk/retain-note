@@ -77,9 +77,7 @@ for (const [group, tries] of Object.entries(KEYS))
 		const errors: string[] = [];
 		page.on('pageerror', (error) => errors.push(error.message));
 		const click = async (words: string) => {
-			const title = editor(page).locator('.toggle-summary');
-			if ((await title.count()) && (await title.first().inputValue()) === words) await title.first().click();
-			else await editor(page).getByText(words, { exact: true }).first().click();
+			await editor(page).getByText(words, { exact: true }).first().click();
 		};
 		for (const each of tries) {
 			removeArticle(mine(PAGE));

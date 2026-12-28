@@ -2,7 +2,7 @@ import { Fragment, Slice, type Node as ProseNode } from 'prosemirror-model';
 import { TextSelection, type EditorState } from 'prosemirror-state';
 import { t } from '@blog/i18n/index.mjs';
 
-import { containerBlock, containerBlocks } from './containers.ts';
+import { containerBlock, containerBlocks, isContainerTitle } from './containers.ts';
 
 /**
  * What a block turns into from its menu (转换成): Markdown's own kinds, or the name of a container registered to wrap
@@ -148,6 +148,8 @@ function asParagraphs(node: ProseNode): ProseNode[] {
 	const name = node.type.name;
 	if (name === 'paragraph') return [node.copy(node.content)];
 	if (name === 'heading') return [paragraph(node.content)];
+	// A toggle's title: a line of its own, over what the toggle held.
+	if (isContainerTitle(node)) return node.content.size ? [paragraph(node.content)] : [];
 	// A code block, or a plugin's block that is code (a chemistry block): its text.
 	if (name === 'code_block' || node.type.spec.code) {
 		const text = node.textContent;
@@ -166,6 +168,12 @@ function asParagraphs(node: ProseNode): ProseNode[] {
 		return blocks.length ? blocks : [paragraph(Fragment.empty)];
 	}
 	return [];
+}
+
+/** The blocks a container that wraps blocks holds, to be held by another: its title, when it has one, a line first. */
+function held(node: ProseNode): ProseNode[] {
+	const blocks = asChildren(node).flatMap((child) => (isContainerTitle(child) ? asParagraphs(child) : [child]));
+	return blocks.length ? blocks : [node.type.schema.nodes.paragraph.create()];
 }
 
 function nodesFor(paragraphs: ProseNode[], kind: BlockTurn): ProseNode[] {
@@ -204,6 +212,8 @@ function nodesFor(paragraphs: ProseNode[], kind: BlockTurn): ProseNode[] {
 export function planBlockEdit(doc: ProseNode, pos: number, action: BlockAction): BlockEdit | null {
 	const node = doc.nodeAt(pos);
 	if (!node?.isBlock || doc.resolve(pos).nodeAfter !== node) return null;
+	// A toggle's title is its toggle.
+	if (isContainerTitle(node)) return planBlockEdit(doc, doc.resolve(pos).before(), action);
 	const from = pos;
 	const to = pos + node.nodeSize;
 	if (action.type === 'duplicate') {
@@ -223,7 +233,7 @@ export function planBlockEdit(doc: ProseNode, pos: number, action: BlockAction):
 		// A callout or a toggle holds the block as it is; from the other one, what that held.
 		const type = node.type.schema.nodes[action.kind];
 		if (!type) return null;
-		const content = wrapper(blockKind(node)) ? node.content : Fragment.from(node);
+		const content = wrapper(blockKind(node)) ? Fragment.from(held(node)) : Fragment.from(node);
 		return { from, to, nodes: [type.create(attrs, content)], cursor: from + 2 };
 	}
 	const paragraphs = asParagraphs(node);
@@ -250,7 +260,7 @@ function turned(nodes: ProseNode[], kind: BlockTurn): ProseNode[] | null {
 		const type = schema.nodes[kind];
 		if (!type) return null;
 		// From the other wrapper, what it held.
-		const content = nodes.flatMap((node) => (wrapper(blockKind(node)) ? [...asChildren(node)] : [node]));
+		const content = nodes.flatMap((node) => (wrapper(blockKind(node)) ? held(node) : [node]));
 		return [type.create(attrs, content)];
 	}
 	if (LIST_KINDS.has(kind) && nodes.some((node) => LISTS.has(node.type.name))) return [asList(nodes, kind)];
