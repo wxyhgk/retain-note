@@ -30,6 +30,14 @@ const KEPT_OVER = 20;
 /** How long after a change a conversation is written to chats/ (another change in that time, later). */
 const SAVE_AFTER = 400;
 /**
+ * However many changes follow: no longer than this after the first not yet written (an answer that never pauses would
+ * else be written only at its end, and lost whole with the program). A record that takes long to write, less often:
+ * SAVE_SHARE of the time at most goes to it, up to SAVE_LATEST.
+ */
+const SAVE_WITHIN = 2000;
+const SAVE_LATEST = 15_000;
+const SAVE_SHARE = 0.05;
+/**
  * An adapter left running takes 100–300 MB (Codex's two processes): those of conversations not spoken in for this
  * long are stopped, and of the others no more than so many are kept; each is woken (its session loaded again, about
  * 1.5 s) when spoken to next.
@@ -71,6 +79,9 @@ export class AgentSessions {
 	#waking = new Map();
 	/** Conversations changed and not yet written: each one's timer. */
 	#saving = new Map();
+	/** When the first change of each not yet written was made, and how long its last writing took. */
+	#changed = new WeakMap();
+	#saveTook = new WeakMap();
 	/** The last write per conversation. A goal change and a pending transcript save must land in order. */
 	#writing = new Map();
 	#failedSaves = new Set();
@@ -833,11 +844,14 @@ export class AgentSessions {
 		if (!this.store) return;
 		clearTimeout(this.#saving.get(session));
 		this.#saving.delete(session);
+		this.#changed.delete(session);
 		const previous = this.#writing.get(session);
 		const write = async () => {
 			if (this.#removed.has(session)) return;
+			const from = performance.now();
 			const record = session.record();
 			await this.store.save(record);
+			this.#saveTook.set(session, performance.now() - from);
 			if (record.goal && !session.madePage && !spokenTo(session)) {
 				// Saved sessions have a page. Never overwrite one created by a first turn racing this save.
 				await this.store.rewrite(record, [], { onlyIfMissing: true });
@@ -871,11 +885,14 @@ export class AgentSessions {
 			// After this event has reached every follower: the page written tells them after it, not before.
 			if (session.state !== 'running' && session.state !== 'starting') setImmediate(() => !this.#closed && !this.#removed.has(session) && this.#page(session));
 			clearTimeout(this.#saving.get(session));
+			const now = performance.now();
+			if (!this.#changed.has(session)) this.#changed.set(session, now);
+			const within = Math.min(SAVE_LATEST, Math.max(SAVE_WITHIN, (this.#saveTook.get(session) ?? 0) / SAVE_SHARE));
 			this.#saving.set(session, setTimeout(() => {
 				this.#saving.delete(session);
 				if (this.#removed.has(session)) return;
 				this.saveNow(session).catch(() => {});
-			}, SAVE_AFTER));
+			}, Math.max(0, Math.min(SAVE_AFTER, this.#changed.get(session) + within - now))));
 		});
 	}
 
