@@ -68,18 +68,23 @@ test('a bar dragged moves both days, by an end that one; one 撤销 or ⌘Z puts
 	await undo(p).click();
 	await expect.poll(() => kept('tl-a')).toEqual(before);
 	await expect(bar(p, 'tl-a')).toBeFocused();
+	// (Drawn back too, before where it is is asked.)
+	await expect.poll(() => days(p, 'tl-a')).toEqual(before);
 
-	await drag(p, 'tl-a', -3, 2 * DAY);
-	await expect.poll(() => text('tl-a')).toContain(day(8));
-	expect(await days(p, 'tl-a')).toEqual([day(1), day(8)]);
+	// (Away from the edge, where a pointer held scrolls it.)
+	await drag(p, 'tl-a', -3, -2 * DAY);
+	await expect.poll(() => text('tl-a')).toContain(day(4));
+	expect(await days(p, 'tl-a')).toEqual([day(1), day(4)]);
 	await bar(p, 'tl-a').focus();
 	await p.keyboard.press('ControlOrMeta+z');
 	await expect.poll(() => kept('tl-a')).toEqual(before);
+	await expect.poll(() => days(p, 'tl-a')).toEqual(before);
 	// By its beginning, not past its end.
 	await drag(p, 'tl-a', 3, 9 * DAY);
 	await expect.poll(() => days(p, 'tl-a')).toEqual([day(6), day(6)]);
 	await undo(p).last().click();
 	await expect.poll(() => kept('tl-a')).toEqual(before);
+	await expect.poll(() => days(p, 'tl-a')).toEqual(before);
 
 	await drag(p, 'tl-a', 60, 4 * DAY, false);
 	expect(await days(p, 'tl-a')).toEqual([day(1), day(6)]);
