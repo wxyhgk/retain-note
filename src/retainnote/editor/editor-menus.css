@@ -41,6 +41,9 @@
 .pm-file-card-more { display: inline-grid; place-items: center; padding: 0; vertical-align: middle; }
 
 /* ---- a table's row and column menus: Crepe's row of icons, one under another, each with its words ---- */
+/* A press on a handle takes no selection away: cells selected, the browser put its caret elsewhere, and the table's view
+   was made again under the pointer, neither clicked nor dragged. */
+.crepe-host .milkdown .milkdown-table-block .cell-handle { -webkit-user-select: none; user-select: none; }
 .crepe-host .milkdown .milkdown-table-block .cell-handle .button-group { top: calc(100% + 4px); flex-direction: column; min-width: 168px; padding: var(--retainnote-menu-inset); cursor: default; }
 .crepe-host .milkdown .milkdown-table-block .cell-handle .button-group::after { top: -8px; bottom: auto; left: 0; }
 .crepe-host .milkdown .milkdown-table-block .cell-handle[data-role='row-drag-handle'] .button-group { top: 0; left: calc(100% + 4px); transform: none; }
@@ -54,9 +57,22 @@
 .crepe-host .milkdown .milkdown-table-block .cell-handle .button-group button:last-child::before { content: ''; position: absolute; top: -5px; inset-inline: var(--retainnote-sp-8); height: 1px; background: var(--retainnote-line); }
 .crepe-host .milkdown .milkdown-table-block .cell-handle .button-group button:last-child:hover { color: var(--danger); }
 
+/* 底色 in them (table-menus.ts): its name, then none and the three grays, in a row. */
+.crepe-host .milkdown .milkdown-table-block .cell-handle .table-shades { display: flex; align-items: center; gap: var(--retainnote-sp-4); min-height: var(--retainnote-menu-row); padding: 0 var(--retainnote-sp-8); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-body); line-height: 20px; white-space: nowrap; }
+.crepe-host .milkdown .milkdown-table-block .cell-handle .table-shades > span { margin-right: auto; padding-right: var(--retainnote-sp-8); }
+.crepe-host .milkdown .milkdown-table-block .cell-handle .table-shades > button.table-shade { position: relative; flex: none; width: 22px; min-width: 0; height: 22px; min-height: 0; margin: 0; padding: 0; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-xs); background: transparent; }
+.crepe-host .milkdown .milkdown-table-block .cell-handle .table-shades > button.table-shade::before,
+.crepe-host .milkdown .milkdown-table-block .cell-handle .table-shades > button.table-shade::after { content: none; }
+.crepe-host .milkdown .milkdown-table-block .cell-handle .table-shades > button.table-shade[data-shade='light'] { background: var(--retainnote-shade-light); }
+.crepe-host .milkdown .milkdown-table-block .cell-handle .table-shades > button.table-shade[data-shade='medium'] { background: var(--retainnote-shade-medium); }
+.crepe-host .milkdown .milkdown-table-block .cell-handle .table-shades > button.table-shade[data-shade='dark'] { background: var(--retainnote-shade-dark); }
+.crepe-host .milkdown .milkdown-table-block .cell-handle .table-shades > button.table-shade:is(:hover, [aria-pressed='true']) { border-color: rgb(var(--gray-dark)); }
+.crepe-host .milkdown .milkdown-table-block .cell-handle .table-shades > button.table-shade[aria-pressed='true'] { outline: 1px solid rgb(var(--gray-dark)); }
+
 @media (pointer: coarse) {
 	.block-submenu-item { min-height: 40px; }
 	.crepe-host .milkdown .milkdown-table-block .cell-handle .button-group button { min-height: 40px; }
+	.crepe-host .milkdown .milkdown-table-block .cell-handle .table-shades > button.table-shade { width: 36px; height: 36px; }
 }
 @media (hover: none) {
 	.crepe-host .milkdown .milkdown-table-block .cell-handle .button-group button:last-child { color: var(--danger); }

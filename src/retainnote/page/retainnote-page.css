@@ -276,6 +276,10 @@ html .milkdown .milkdown-table-block .selectedCell::after { background-color: va
 .crepe-host .milkdown .ProseMirror .milkdown-table-block :is(th, td) { padding: 6px 10px; border-color: var(--retainnote-line); vertical-align: top; }
 .crepe-host .milkdown .ProseMirror .milkdown-table-block :is(th, td) p { padding: 0; line-height: 1.5; }
 .crepe-host .milkdown .ProseMirror .milkdown-table-block th { background: var(--retainnote-card); color: rgb(var(--gray-dark)); font-weight: 600; text-align: left; }
+/* Rows and columns shaded (table-shades.ts), over the header's own ground. */
+.crepe-host .milkdown .ProseMirror .milkdown-table-block :is(th, td).is-shade-light { background: var(--retainnote-shade-light); }
+.crepe-host .milkdown .ProseMirror .milkdown-table-block :is(th, td).is-shade-medium { background: var(--retainnote-shade-medium); }
+.crepe-host .milkdown .ProseMirror .milkdown-table-block :is(th, td).is-shade-dark { background: var(--retainnote-shade-dark); }
 /* A column's edge, pointed at: dragged to make it wider or narrower (the fork's table view), in the selection's blue. */
 .crepe-host .milkdown .milkdown-table-block .column-width-handle::after { background: var(--retainnote-select-edge); opacity: 1; }
 .crepe-host .milkdown .ProseMirror blockquote { box-sizing: border-box; padding: 0 22px; border-left: 3px solid currentColor; }

@@ -152,9 +152,12 @@
 .milkdown .milkdown-table-block .table-grow-anchor { position: relative; height: 0; }
 .milkdown .milkdown-table-block .table-grow-bar { position: absolute; z-index: 3; display: grid; place-items: center; box-sizing: border-box; color: rgb(var(--gray)); cursor: pointer; opacity: 0; touch-action: none; user-select: none; -webkit-user-select: none; transition: opacity var(--retainnote-dur-fast, 120ms) var(--retainnote-ease, ease); }
 .milkdown .milkdown-table-block .table-grow-bar.is-row { height: 16px; }
+.milkdown .milkdown-table-block .table-grow-bar.is-both { height: 16px; cursor: nwse-resize; }
 .milkdown .milkdown-table-block .table-grow-bar[hidden] { display: none; }
 .milkdown .milkdown-table-block .table-grow-bar::before { content: ''; position: absolute; inset: 4px 0 0; border-radius: var(--retainnote-radius-xs, 3px); background: var(--retainnote-hover, var(--surface-soft)); }
 .milkdown .milkdown-table-block .table-grow-bar.is-col::before { inset: 0 0 0 4px; }
+.milkdown .milkdown-table-block .table-grow-bar.is-both::before { inset: 4px 0 0 4px; }
+.milkdown .milkdown-table-block .table-grow-bar.is-both > svg { width: 10px; height: 10px; margin: 4px 0 0 4px; }
 .milkdown .milkdown-table-block .table-grow-bar > svg { position: relative; fill: none; stroke: currentColor; }
 .milkdown .milkdown-table-block:hover .table-grow-bar { opacity: 0.6; }
 .milkdown .milkdown-table-block .table-grow-bar:hover, .milkdown .milkdown-table-block .table-grow-bar.is-dragging { color: rgb(var(--gray-dark)); opacity: 1; }
@@ -170,6 +173,7 @@
 .table-grow-handle { position: fixed; z-index: 60; display: grid; place-items: center; border-radius: var(--retainnote-radius-xs, 3px); background: var(--retainnote-pressed, var(--surface-soft)); color: rgb(var(--gray-dark)); pointer-events: none; }
 .table-grow-handle.is-row { height: 12px; margin-top: 4px; }
 .table-grow-handle.is-col { width: 12px; margin-left: 4px; }
+.table-grow-handle.is-both { width: 12px; height: 12px; margin: 4px 0 0 4px; }
 .table-grow-label { position: fixed; z-index: 61; padding: 2px 8px; border-radius: var(--retainnote-radius-sm, 4px); background: rgb(var(--gray-dark)); color: var(--surface); box-shadow: var(--retainnote-shadow-sm); font: 500 var(--retainnote-fs-caption, 12px)/20px var(--font-text, system-ui); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
 .split-pill { position: fixed; z-index: 60; box-sizing: border-box; height: 22px; padding: 0 7px; transform: translateX(-50%); border-radius: var(--retainnote-radius-pill, 6px); background: rgb(var(--gray-dark)); color: var(--surface); font: 600 var(--retainnote-fs-caption, 12px)/22px var(--font-text, system-ui); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; box-shadow: var(--retainnote-shadow-sm); }
 .split-pill[data-snapped] { box-shadow: 0 0 0 1px var(--surface), 0 0 0 2px rgb(var(--gray-dark)); }

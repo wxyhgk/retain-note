@@ -1,6 +1,6 @@
 import type { Ctx, MilkdownPlugin } from '@milkdown/ctx';
 import { parserCtx } from '@milkdown/kit/core';
-import type { Mark } from '@milkdown/prose/model';
+import { Fragment, Slice, type Mark } from '@milkdown/prose/model';
 import { Plugin, TextSelection, type Transaction } from '@milkdown/prose/state';
 import { TableMap } from '@milkdown/prose/tables';
 import type { EditorView } from '@milkdown/prose/view';
@@ -12,6 +12,7 @@ import { offerLinkTargets, type LinkTarget } from './link-embeds.ts';
 import { formulasAsText } from '@blog/editor-kit/math/formula-paste.ts';
 import { wordListsAsLists } from '@blog/editor-kit/word-paste.ts';
 import { caretPastPastedBlocksPlugin } from '@blog/editor-kit/blocks/caret-past-pasted.ts';
+import { readCopied } from '@blog/editor-kit/clipboard/copied.ts';
 import { pasteFitPlugins } from '@blog/editor-kit/clipboard/plugins.ts';
 import { MARKDOWN, blocksInPlace, markdownAsHtml, pasteMarkdown, pastedTable, tableMarkdown } from '@blog/editor-kit/text-paste.ts';
 
@@ -101,8 +102,33 @@ export function clipboardCells(html: string, text: string): string[][] | null {
 	return lines.some((line) => line.includes('\t')) ? lines.map((line) => line.split('\t')) : null;
 }
 
+/**
+ * Cells copied here (rows of a table, selected as cells), as they are: bold, links and formulas kept, which their text
+ * alone loses (`$x^2$` pasted as `x2`). Null for anything else, and for cells with files of another page: their text.
+ */
+function ownCells(view: EditorView, data: DataTransfer): Fragment[][] | null {
+	const copied = readCopied(data);
+	if (!copied?.slice || copied.files?.length) return null;
+	try {
+		let { content } = Slice.fromJSON(view.state.schema, copied.slice as Parameters<typeof Slice.fromJSON>[1]);
+		if (content.childCount === 1 && content.firstChild!.type.spec.tableRole === 'table') content = content.firstChild!.content;
+		const rows: Fragment[][] = [];
+		let cells = content.childCount > 0;
+		content.forEach((row) => {
+			if (row.type.spec.tableRole !== 'row') cells = false;
+			const own: Fragment[] = [];
+			row.forEach((cell) => own.push(cell.content));
+			rows.push(own);
+		});
+		return cells ? rows : null;
+	} catch {
+		// Of another editor (another schema): their text.
+		return null;
+	}
+}
+
 /** `rows` put into the cells of the table the caret is in, from its cell on; false when it is in none. */
-function pasteIntoCells(view: EditorView, rows: string[][]): boolean {
+function pasteIntoCells(view: EditorView, rows: Array<Array<string | Fragment>>): boolean {
 	const { $from } = view.state.selection;
 	let cellDepth = -1;
 	let tableDepth = -1;
@@ -120,24 +146,23 @@ function pasteIntoCells(view: EditorView, rows: string[][]): boolean {
 	const map = TableMap.get(table);
 	const at = map.findCell($from.before(cellDepth) - start);
 	const { schema } = view.state;
-	const edits: Array<{ from: number; to: number; text: string; cell: number }> = [];
+	const edits: Array<{ from: number; to: number; put: string | Fragment; cell: number }> = [];
 	rows.forEach((row, down) => {
 		const y = at.top + down;
 		if (y >= map.height) return;
-		row.forEach((text, across) => {
+		row.forEach((put, across) => {
 			const x = at.left + across;
 			if (x >= map.width) return;
 			const pos = map.map[y * map.width + x]!;
 			const cell = table.nodeAt(pos)!;
-			edits.push({ from: start + pos + 1, to: start + pos + cell.nodeSize - 1, text, cell: start + pos });
+			edits.push({ from: start + pos + 1, to: start + pos + cell.nodeSize - 1, put, cell: start + pos });
 		});
 	});
 	if (!edits.length) return false;
 	// From the last back, so that what is put in does not move where the others go.
 	let tr: Transaction = view.state.tr;
 	for (const edit of [...edits].sort((a, b) => b.from - a.from)) {
-		const paragraph = schema.nodes.paragraph!.create(null, edit.text ? schema.text(edit.text) : null);
-		tr = tr.replaceWith(edit.from, edit.to, paragraph);
+		tr = tr.replaceWith(edit.from, edit.to, typeof edit.put === 'string' ? schema.nodes.paragraph!.create(null, edit.put ? schema.text(edit.put) : null) : edit.put);
 	}
 	// The caret where it was: in the cell it pasted from, at the end of what went in.
 	const first = tr.mapping.map(edits[0]!.cell);
@@ -162,7 +187,7 @@ function paste(ctx: Ctx, view: EditorView, event: ClipboardEvent, host: SmartPas
 	const { selection } = view.state;
 	const { $from } = selection;
 	const cells = clipboardCells(clipboard.getData('text/html'), clipboard.getData('text/plain'));
-	if (cells && pasteIntoCells(view, cells)) {
+	if (cells && pasteIntoCells(view, ownCells(view, clipboard) ?? cells)) {
 		event.preventDefault();
 		return true;
 	}

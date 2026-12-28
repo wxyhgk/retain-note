@@ -2,6 +2,8 @@ import { Plugin, PluginKey } from '@milkdown/prose/state';
 import type { EditorView } from '@milkdown/prose/view';
 import { $prose } from '@milkdown/utils';
 
+import { t } from '@blog/i18n/index.mjs';
+
 import { tableGrowBars, tableTabKeymap, type TableGrow } from './table-grow.ts';
 
 /**
@@ -85,6 +87,7 @@ class TableEdges {
 		const table = body?.parentElement;
 		if (!scroller || !body || !table) return;
 		const view = this.#view;
+		block.querySelector('.column-width-handle')?.setAttribute('title', t('拖动改列宽，双击按内容定宽'));
 		const grow = tableGrowBars({
 			view,
 			block,

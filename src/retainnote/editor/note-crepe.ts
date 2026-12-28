@@ -43,6 +43,8 @@ import { EDITOR_KEYS } from '../common/shortcuts.ts';
 import { touchPlugins } from '@blog/editor-kit/blocks/touches.ts';
 import { popCopyButtons } from './editor-touches';
 import { linkCardPlugin } from './link-card.ts';
+import { tableShadesShown } from '@blog/editor-kit/blocks/table-shades.ts';
+import { tableWidths } from '@blog/editor-kit/blocks/table-widths.ts';
 import { tableMenus } from './table-menus.ts';
 import * as actions from '@blog/icons/actions.ts';
 import * as objects from '@blog/icons/objects.ts';
@@ -288,6 +290,10 @@ export function createNoteCrepe({ root, opening, scroller, images, renderPreview
 	// Wide tables scrolled in a box out to the pane's edges; the「+」bars at each table's bottom and right; Tab in the
 	// last cell adds a row (table-edges.ts, table-grow.ts).
 	crepe.editor.use(tableEdgePlugins({ pane: scroller }));
+	// A double click on a column's edge, its width by what is in it; widths going with their columns (table-widths.ts).
+	crepe.editor.use(tableWidths);
+	// Rows' and columns' 底色 (table-shades.ts).
+	crepe.editor.use(tableShadesShown);
 	crepe.editor.use(tableMenus);
 	// A code block's 换行: `wrap` on its fence, its lines wrapped (code-wrap.ts).
 	crepe.editor.use(codeWrapPlugin);

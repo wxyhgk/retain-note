@@ -66,6 +66,8 @@ export const duplicate = drawing('copy-plus', block(body.front, body.behind, mar
 export const focusOn = drawing('focus-section', corners, block(rect(7.5, 7.5, 9, 9)));
 export const transpose = drawing('transpose', block(rect(2, 9.75, 6, 12.25), rect(9.75, 2, 12.25, 6)), line(`M19 10.5v7.75h-7.25${head('left', 11.75, 18.25, 3.5)}`));
 export const evenWidths = drawing('even-widths', block(post(2.38, 3, 18), post(21.62, 3, 18)), line(`M7.5 12h9${head('left', 7.5, 12, 3)}${head('right', 16.5, 12, 3)}`));
+/** The edges come to what is between them: 按内容定宽. */
+export const fitWidths = drawing('fit-widths', block(post(8.75, 3, 18), post(15.25, 3, 18)), line(`M1 12h5.5${head('right', 6.5, 12, 3)}M23 12h-5.5${head('left', 17.5, 12, 3)}`));
 
 // A picture's tools, a table's rows and columns.
 const placed = (name: string, x: number) => drawing(name, block(bar(2, 3.75, 20, WEIGHT.line), rect(x, 7.5, 11, 9), bar(2, 20.25, 20, WEIGHT.line)));

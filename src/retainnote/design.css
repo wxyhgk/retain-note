@@ -293,6 +293,10 @@ html:root, .appearance-preview, .strip-item[data-active], html:root :where(.arti
 	--retainnote-selected: rgba(var(--ground-ink), calc(var(--look-wash) * 1.7));
 	--retainnote-pressed: rgba(var(--ground-ink), calc(var(--look-wash) * 2.7));
 	--retainnote-card: rgba(var(--ground-ink), calc(var(--look-wash) * 0.6));
+	/* A table's row or column shaded by its author (底色): three grays, each plainly another from the next. */
+	--retainnote-shade-light: rgba(var(--ground-ink), calc(var(--look-wash) * 1.2));
+	--retainnote-shade-medium: rgba(var(--ground-ink), calc(var(--look-wash) * 2.6));
+	--retainnote-shade-dark: rgba(var(--ground-ink), calc(var(--look-wash) * 4.4));
 	/* The same laid over a ground of one's own: `background: var(--retainnote-wash-hover), var(--surface)`. */
 	--retainnote-wash-hover: linear-gradient(var(--retainnote-hover), var(--retainnote-hover));
 	--retainnote-wash-pressed: linear-gradient(var(--retainnote-pressed), var(--retainnote-pressed));
