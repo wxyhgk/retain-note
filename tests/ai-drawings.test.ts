@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { buildMermaidConfig, createMermaidRenderer, mermaidCacheKey, mermaidThemeKey, mermaidVariables, MermaidPictureCache, mixColor, parseColor, type MermaidPicture } from '../src/retainnote/ai/drawings/mermaid-render.ts';
+import { buildMermaidConfig, createMermaidRenderer, mermaidCacheKey, mermaidThemeKey, mermaidVariables, MermaidPictureCache, mixColor, parseColor, type MermaidPicture } from '../packages/ui/mermaid-render.ts';
 import { colorLuminance, isLength, styleProp, viewBoxSize } from '../src/retainnote/ai/drawings/svg-picture.ts';
 
 /** An answer's SVGs and Mermaid diagrams drawn as pictures (ai/drawings/): what of it is not the browser's. */
@@ -115,7 +115,7 @@ describe('drawing', () => {
 		gone.cancel();
 		assert.deepEqual(await gone.promise, { error: 'Cancelled' });
 		await step();
-		assert.deepEqual(await bad.promise, { error: 'Parse error on line 1' });
+		assert.deepEqual(await bad.promise, { error: 'Parse error on line 1', line: 1 });
 		await step();
 		assert.equal((await kept.promise as MermaidPicture).url, 'data:kept');
 		assert.deepEqual(drawn, ['bad', 'kept']);

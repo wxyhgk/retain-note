@@ -133,7 +133,7 @@ function citationsFromText(state: EditorState, before: ProseNode): Transaction |
 	const found: { from: number; to: number; value: string }[] = [];
 	state.doc.nodesBetween(range.from, Math.min(range.toAfter, state.doc.content.size), (node, pos, parent) => {
 		if (node.type.spec.code || node.marks.some((mark) => mark.type.spec.code || mark.type.name === 'link')) return false;
-		if (!node.isText || !parent?.isTextblock || parent.type.spec.code || !node.text?.includes('[@')) return;
+		if (!node.isText || !parent?.isTextblock || parent.type.spec.code || !parent.type.contentMatch.matchType(type) || !node.text?.includes('[@')) return;
 		for (const match of node.text.matchAll(CITATION)) {
 			if (parseCitation(match[1]!)) found.push({ from: pos + match.index!, to: pos + match.index! + match[0].length, value: match[0] });
 		}

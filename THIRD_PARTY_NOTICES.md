@@ -700,7 +700,7 @@ emoji 选择器用 npm 包 emoji-mart 5.6.0 和 @emoji-mart/data 1.2.1（<https:
 | `packages/answer-text/cjk-links.ts`（网址到中文标点、到粘着下一个网址的汉字断开；`trimLink`） | `src/renderer/src/features/session/markdown/glued-links.ts`、`cjk-plugin.ts` 的做法，`composer/chips.ts` 的 `trimLink`、`linkParts`（Kettu 到中文标点断开靠 `@streamdown/cjk`，这里没用它，自己断） |
 | `packages/answer-text/inline-svg.ts`（直接写的 `<svg>` 变成代码块，边收边改） | `src/renderer/src/features/session/markdown/inline-svg.ts`、`code-fence.ts` |
 | `src/retainnote/ai/drawings/svg-picture.ts`、`Drawings.tsx` 的 `SvgBlock`（SVG 画成 `<img>`、暗色下的白纸） | `src/renderer/src/features/session/markdown/svg-block.tsx` |
-| `src/retainnote/ai/drawings/mermaid-render.ts`、`Drawings.tsx` 的 `MermaidBlock`（按需加载、strict、颜色、一张一张画、有上限的缓存、写到一半的占位、画不出时显示源码） | `src/renderer/src/features/session/markdown/mermaid-render.ts`、`mermaid-block.tsx`，分派照 `code-frame.tsx`（Kettu 用 `@streamdown/mermaid`，这里直接用 mermaid） |
+| `packages/ui/mermaid-render.ts`、`src/retainnote/ai/drawings/Drawings.tsx` 的 `MermaidBlock`（按需加载、strict、颜色、一张一张画、有上限的缓存、写到一半的占位、画不出时显示源码） | `src/renderer/src/features/session/markdown/mermaid-render.ts`、`mermaid-block.tsx`，分派照 `code-frame.tsx`（Kettu 用 `@streamdown/mermaid`，这里直接用 mermaid） |
 | `src/retainnote/pages/visits.ts`（‹ › 能去的页面、最近的在前、删掉的跳过，一步跳到列表里的一页）、`src/retainnote/wiring/pages.ts` 的 `visited`（按页面现在的名字列出） | `src/renderer/src/app/history.ts`（`historyPlaces`、`goToPlace`）、`src/renderer/src/features/shell/place-title.ts`（名字跟着改名变：这里跟着页面列表） |
 | `src/retainnote/shell/TopBar.tsx` 的 `HistoryButton`、`showPlaces`（按住约半秒、右键或 ↓ 列出页面，最后「全部历史…」；松手不再多走一步） | `src/renderer/src/features/shell/back-forward.tsx` |
 | `src/retainnote/shell/dialogs/VisitsDialog.tsx`（全部历史：› 能去的、现在这页、‹ 能去的，打字筛） | `src/renderer/src/features/shell/history-dialog.tsx` |

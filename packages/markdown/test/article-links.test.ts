@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { findArticleLinks, relinkArticle } from '../articles/article-links.mjs';
+import { findArticleLinks, relinkArticle, retitleArticleLinks } from '../articles/article-links.mjs';
 
 const source = [
 	'---',
@@ -85,4 +85,19 @@ test('read as the blog reads it: a bare address written in full is a link and fo
 	const { source: next, changed } = relinkArticle(source, 'old-name', 'new-name', { site: 'https://example.org' });
 	assert.equal(changed, 2);
 	assert.equal(next, source.replace('https://example.org/blog/old-name/', 'https://example.org/blog/new-name/').replace('[旧](/blog/old-name/)', '[旧](/blog/new-name/)'));
+});
+
+test('a link in a toggle’s title (HTML) is one of the article’s: told of, followed when the page moves or is renamed', () => {
+	const source = [
+		'> <details>',
+		'> <summary>见 <strong>这里</strong>：<a href="/blog/old-name/">旧 &amp; 标题</a></summary>',
+		'>',
+		'> 内容',
+		'>',
+		'> </details>',
+		'',
+	].join('\n');
+	assert.deepEqual(findArticleLinks(source).map(({ slug, text, context }) => ({ slug, text, context })), [{ slug: 'old-name', text: '旧 & 标题', context: '见 这里：旧 & 标题' }]);
+	assert.deepEqual(relinkArticle(source, 'old-name', 'new-name'), { source: source.replace('/blog/old-name/', '/blog/new-name/'), changed: 1 });
+	assert.deepEqual(retitleArticleLinks(source, 'old-name', '旧 & 标题', '新 <标题>'), { source: source.replace('旧 &amp; 标题', '新 &lt;标题&gt;'), changed: 1 });
 });

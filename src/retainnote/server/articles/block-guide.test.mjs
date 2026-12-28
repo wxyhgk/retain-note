@@ -74,6 +74,7 @@ const DRAWN = {
 	分子: [/language-xyz" data-stage-height="360" data-stage-width="60"/u, /language-smiles/u, /language-cube" data-stage-height="420"/u],
 	结构比较: [/data-compare-target="assets\/target\.xyz"/u],
 	嵌入网页: [/<iframe src="https:\/\/www\.desmos\.com[\s\S]*函数作图/u],
+	'Mermaid 图': [/language-mermaid[\s\S]*建模/u],
 	反应能量图: [/<svg[\s\S]*TS1/u],
 	计算: [/note-job-title">水的结构优化/u],
 	计算结果: [/水的频率计算/u],

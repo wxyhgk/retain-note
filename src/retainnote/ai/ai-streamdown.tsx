@@ -205,7 +205,7 @@ function rehypeAnswer(options: { pages?: string } = {}) {
 				const after = parent.children[at + 1];
 				const size = after?.type === 'text' ? widthAfter(after.value) : null;
 				if (size && after?.type === 'text') {
-					node.properties!.style = `width: ${size.width}`;
+					if (size.width) node.properties!.style = `width: ${size.width}`;
 					after.value = size.rest;
 				}
 			}

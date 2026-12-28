@@ -163,8 +163,9 @@ export type RetainNoteBlock = Block & {
 	/**
 	 * A fence edited as code, previewed by `preview` (its placeholder, drawn by `observe`). `keep`: the block was changed
 	 * by what its preview shows (an app's page writing its state back): the preview shown is kept, not drawn again.
+	 * `answers: false`: only in the articles; an AI's answer shows this language its own way (its Mermaid diagrams).
 	 */
-	codeBlock?: { languages?: unknown[]; preview?(language: string, content: string, meta: string): HTMLElement | null; keep?(language: string, content: string, meta: string): boolean };
+	codeBlock?: { languages?: unknown[]; answers?: false; preview?(language: string, content: string, meta: string): HTMLElement | null; keep?(language: string, content: string, meta: string): boolean };
 	/**
 	 * Links it shows, as Notion takes them: an address pasted alone on its line offers to become this
 	 * block (`label`; offered first when `specific`, its sites' addresses only being its own: a video,

@@ -7,8 +7,8 @@ import { $prose } from '@milkdown/utils';
 import { t } from '@blog/i18n/index.mjs';
 
 /**
- * A table grown from its edges: a thin「+」bar along its bottom and one along its right. A click adds a row or a
- * column; pressed and dragged outward, as many as it is dragged over; dragged back, the last rows or columns go, only
+ * A table grown from its edges: a thin「+」bar along its bottom and one along its right, and a small one at the corner
+ * between them, which does both at once (Notion's). A click adds a row or a column (the corner, one of each); pressed and dragged outward, as many as it is dragged over; dragged back, the last rows or columns go, only
  * as long as they are empty (never one with something in it). The caret goes to what was added, to be typed in. Tab in the last cell adds a row too (Typora's).
  *
  * While the bar is dragged nothing in the article changes: a preview follows it (dashed cells for what is added, the
@@ -94,24 +94,21 @@ function addBodyRow(tr: Transaction, rect: TableRect): number {
 	return at;
 }
 
+/** `delta` rows added at the end of the table at `tablePos`, or that many of the last taken away, in `tr`. */
+function putRows(tr: Transaction, tablePos: number, delta: number): void {
+	if (delta > 0) {
+		for (let index = 0; index < delta; index += 1) addBodyRow(tr, rectAt(tr.doc, tablePos)!);
+	} else if (delta < 0) {
+		const { table, tableStart } = rectAt(tr.doc, tablePos)!;
+		let from = tableStart;
+		for (let index = 0; index < table.childCount + delta; index += 1) from += table.child(index).nodeSize;
+		tr.delete(from, tableStart + table.content.size);
+	}
+}
+
 /** `delta` > 0: that many rows added at the end; < 0: that many of the last (empty) rows taken away. */
 export function growRows(tablePos: number, delta: number): Command {
-	return (state, dispatch) => {
-		const rect = rectAt(state.doc, tablePos);
-		if (!rect || delta === 0 || -delta > shrinkableRows(rect.table)) return false;
-		if (dispatch) {
-			const tr = state.tr;
-			if (delta > 0) {
-				for (let index = 0; index < delta; index += 1) addBodyRow(tr, rectAt(tr.doc, tablePos)!);
-			} else {
-				let from = rect.tableStart;
-				for (let index = 0; index < rect.table.childCount + delta; index += 1) from += rect.table.child(index).nodeSize;
-				tr.delete(from, rect.tableStart + rect.table.content.size);
-			}
-			dispatch(tr);
-		}
-		return true;
-	};
+	return growTable(tablePos, delta, 0);
 }
 
 /** The table's widths, one a column (a column added since its widths were dragged has the last one's). */
@@ -128,45 +125,58 @@ function widthsOf(table: ProseNode, columns: number): number[] | null {
  * becomes wider than the page, scrolled sideways, as Notion's does.
  */
 export function growCols(tablePos: number, delta: number, measured: readonly number[] = []): Command {
+	return growTable(tablePos, 0, delta, measured);
+}
+
+/** Both at once (the corner's handle), in one step: `rows` and `columns` added, or the empty last ones taken away. */
+export function growTable(tablePos: number, rows: number, columns: number, measured: readonly number[] = []): Command {
 	return (state, dispatch) => {
-		const start = rectAt(state.doc, tablePos);
-		if (!start || delta === 0 || -delta > shrinkableCols(start.table)) return false;
+		const rect = rectAt(state.doc, tablePos);
+		if (!rect || (rows === 0 && columns === 0) || -rows > shrinkableRows(rect.table) || -columns > shrinkableCols(rect.table)) return false;
 		if (dispatch) {
 			const tr = state.tr;
-			const columns = start.map.width;
-			if (delta > 0) {
-				// addColumn places by the table before and maps through what it did: each at the end of the one before.
-				for (let index = 0; index < delta; index += 1) addColumn(tr, start, columns);
-				// Aligned as the column they were put beside (prosemirror-tables makes them left-aligned, written `:-`).
-				const grown = rectAt(tr.doc, tablePos)!;
-				for (let row = 0; row < grown.map.height; row += 1) {
-					const beside = grown.table.nodeAt(grown.map.map[row * grown.map.width + columns - 1]!);
-					for (let column = columns; column < columns + delta; column += 1) {
-						const pos = grown.tableStart + grown.map.map[row * grown.map.width + column]!;
-						const cell = tr.doc.nodeAt(pos);
-						if (cell && beside && cell.attrs.alignment !== beside.attrs.alignment) tr.setNodeMarkup(pos, undefined, { ...cell.attrs, alignment: beside.attrs.alignment });
-					}
-				}
-			} else {
-				for (let index = 0; index < -delta; index += 1) {
-					const now = rectAt(tr.doc, tablePos)!;
-					removeColumn(tr, now, now.map.width - 1);
-				}
-			}
-			let widths = widthsOf(start.table, columns);
-			if (!widths && delta > 0 && measured.length === columns) {
-				const total = measured.reduce((sum, width) => sum + width, 0);
-				if (total / (columns + delta) < NARROWEST_SHARED) widths = measured.map((width) => Math.round(width));
-			}
-			const table = tr.doc.nodeAt(tablePos);
-			if (widths && table) {
-				const next = delta > 0 ? [...widths, ...range(delta).map(() => NEW_COL_WIDTH)] : widths.slice(0, columns + delta);
-				tr.setNodeMarkup(tablePos, undefined, { ...table.attrs, widths: next });
-			}
+			// The columns first: addColumn places by the table as it was before the transaction.
+			if (columns) putCols(tr, tablePos, columns, measured);
+			if (rows) putRows(tr, tablePos, rows);
 			dispatch(tr);
 		}
 		return true;
 	};
+}
+
+/** Columns added at the end or taken away, as growCols says, in `tr` (nothing else done in it yet). */
+function putCols(tr: Transaction, tablePos: number, delta: number, measured: readonly number[]): void {
+	const start = rectAt(tr.doc, tablePos)!;
+	const columns = start.map.width;
+	if (delta > 0) {
+		// addColumn places by the table before and maps through what it did: each at the end of the one before.
+		for (let index = 0; index < delta; index += 1) addColumn(tr, start, columns);
+		// Aligned as the column they were put beside (prosemirror-tables makes them left-aligned, written `:-`).
+		const grown = rectAt(tr.doc, tablePos)!;
+		for (let row = 0; row < grown.map.height; row += 1) {
+			const beside = grown.table.nodeAt(grown.map.map[row * grown.map.width + columns - 1]!);
+			for (let column = columns; column < columns + delta; column += 1) {
+				const pos = grown.tableStart + grown.map.map[row * grown.map.width + column]!;
+				const cell = tr.doc.nodeAt(pos);
+				if (cell && beside && cell.attrs.alignment !== beside.attrs.alignment) tr.setNodeMarkup(pos, undefined, { ...cell.attrs, alignment: beside.attrs.alignment });
+			}
+		}
+	} else {
+		for (let index = 0; index < -delta; index += 1) {
+			const now = rectAt(tr.doc, tablePos)!;
+			removeColumn(tr, now, now.map.width - 1);
+		}
+	}
+	let widths = widthsOf(start.table, columns);
+	if (!widths && delta > 0 && measured.length === columns) {
+		const total = measured.reduce((sum, width) => sum + width, 0);
+		if (total / (columns + delta) < NARROWEST_SHARED) widths = measured.map((width) => Math.round(width));
+	}
+	const table = tr.doc.nodeAt(tablePos);
+	if (widths && table) {
+		const next = delta > 0 ? [...widths, ...range(delta).map(() => NEW_COL_WIDTH)] : widths.slice(0, columns + delta);
+		tr.setNodeMarkup(tablePos, undefined, { ...table.attrs, widths: next });
+	}
 }
 
 /** The caret put in the first cell of the row (or the column) `index` of the table at `pos`. */
@@ -213,6 +223,8 @@ export function tabAtLastCell(state: EditorState, dispatch?: (tr: Transaction) =
 export const tableTabKeymap = $prose(() => keymap({ Tab: tabAtLastCell }));
 
 type Axis = 'row' | 'col';
+/** What a handle adds: rows (the bottom bar), columns (the right one), or both (the corner between them). */
+type Grip = Axis | 'both';
 
 /** A plus: thick, its ends flat. */
 const PLUS =
@@ -244,17 +256,22 @@ export type TableGrow = {
 	destroy(): void;
 };
 
-/** The two bars of a table, put in its block, and their drag. */
+/** The two bars of a table and the corner between them, put in its block, and their drag. */
 export function tableGrowBars({ view, block, scroller, table, body, position, edge }: TableGrowParts): TableGrow {
-	const makeBar = (axis: Axis): HTMLElement => {
+	const words: Record<Grip, [label: string, title: string]> = {
+		row: [t('添加行'), t('点击加一行，拖动加多行')],
+		col: [t('添加列'), t('点击加一列，拖动加多列')],
+		both: [t('添加行和列'), t('点击加一行一列，拖动加多行多列')],
+	};
+	const makeBar = (grip: Grip): HTMLElement => {
 		const bar = document.createElement('div');
-		bar.className = `table-grow-bar is-${axis}`;
+		bar.className = `table-grow-bar is-${grip}`;
 		bar.contentEditable = 'false';
 		bar.setAttribute('role', 'button');
-		bar.setAttribute('aria-label', axis === 'row' ? t('添加行') : t('添加列'));
-		bar.title = axis === 'row' ? t('点击加一行，拖动加多行') : t('点击加一列，拖动加多列');
+		bar.setAttribute('aria-label', words[grip][0]);
+		bar.title = words[grip][1];
 		bar.innerHTML = PLUS;
-		bar.addEventListener('pointerdown', (event) => start(axis, event));
+		bar.addEventListener('pointerdown', (event) => start(grip, event));
 		// Not the editor's: no caret put, no selection started, nothing dragged.
 		bar.addEventListener('mousedown', (event) => {
 			event.preventDefault();
@@ -288,6 +305,8 @@ export function tableGrowBars({ view, block, scroller, table, body, position, ed
 		const shown = room >= 8 && (!scrolls || (box.right <= seen.right + 1 && box.right >= seen.left));
 		colBar.hidden = !shown;
 		Object.assign(colBar.style, { left: `${x(box.right)}px`, top: `${y(box.top)}px`, height: `${box.height}px`, width: `${Math.max(0, room)}px` });
+		corner.hidden = !shown;
+		Object.assign(corner.style, { left: `${x(box.right)}px`, top: `${y(box.bottom)}px`, width: `${Math.max(0, room)}px` });
 	};
 
 	/** A new row's height, as tall as the lowest row under the header (one line, mostly). */
@@ -312,28 +331,38 @@ export function tableGrowBars({ view, block, scroller, table, body, position, ed
 
 	let cancel: (() => void) | null = null;
 
-	const start = (axis: Axis, event: PointerEvent): void => {
+	const start = (grip: Grip, event: PointerEvent): void => {
 		const at = position();
 		const node = at === null ? null : view.state.doc.nodeAt(at);
 		if (!view.editable || event.button !== 0 || !node) return;
 		event.preventDefault();
 		event.stopPropagation();
-		const bar = axis === 'row' ? rowBar : colBar;
+		const bar = { row: rowBar, col: colBar, both: corner }[grip];
 		bar.setPointerCapture(event.pointerId);
 		const rows = node.childCount;
 		const columns = node.firstChild?.childCount ?? 0;
-		const step = axis === 'row' ? rowStep() : NEW_COL_WIDTH;
-		const back = trailing(axis, axis === 'row' ? shrinkableRows(node) : shrinkableCols(node));
-		const origin = axis === 'row' ? event.clientY : event.clientX;
-		let count = 1; // let go without moving: one added
-		let shrunk = 0; // px taken back (count < 0)
+		/** Along one axis: how many are added (or taken away) where the pointer is, and how many px were taken back. */
+		const along = (axis: Axis) => ({
+			on: grip === axis || grip === 'both',
+			step: axis === 'row' ? rowStep() : NEW_COL_WIDTH,
+			back: trailing(axis, axis === 'row' ? shrinkableRows(node) : shrinkableCols(node)),
+			count: 0,
+			shrunk: 0,
+		});
+		const down = along('row');
+		const across = along('col');
 		let moved = false;
 
-		const ghost = document.createElement('div');
-		ghost.className = `table-grow-ghost is-${axis}`;
-		ghost.style.setProperty('--step', `${step}px`);
+		const makeGhost = (axis: Axis): HTMLElement => {
+			const ghost = document.createElement('div');
+			ghost.className = `table-grow-ghost is-${axis}`;
+			ghost.style.setProperty('--step', `${(axis === 'row' ? down : across).step}px`);
+			return ghost;
+		};
+		const rowGhost = makeGhost('row');
+		const colGhost = makeGhost('col');
 		const handle = document.createElement('div');
-		handle.className = `table-grow-handle is-${axis}`;
+		handle.className = `table-grow-handle is-${grip}`;
 		handle.innerHTML = PLUS;
 		const label = document.createElement('div');
 		label.className = 'table-grow-label';
@@ -350,47 +379,52 @@ export function tableGrowBars({ view, block, scroller, table, body, position, ed
 				if (width !== null) element.style.width = `${width}px`;
 				if (height !== null) element.style.height = `${height}px`;
 			};
-			if (axis === 'row') {
-				const edgeAt = count >= 0 ? box.bottom + count * step : box.bottom - shrunk;
-				place(ghost, left, Math.min(edgeAt, box.bottom), right - left, Math.abs(edgeAt - box.bottom));
-				place(handle, left, edgeAt, right - left, null);
-			} else {
-				const edgeAt = count >= 0 ? right + count * step : right - shrunk;
-				place(ghost, Math.min(edgeAt, right), box.top, Math.abs(edgeAt - right), box.height);
-				place(handle, edgeAt, box.top, null, box.height);
+			const bottomAt = down.count >= 0 ? box.bottom + down.count * down.step : box.bottom - down.shrunk;
+			const rightAt = across.count >= 0 ? right + across.count * across.step : right - across.shrunk;
+			// The rows' as wide as the table will be, the columns' as tall as what stays of it: they never overlap.
+			place(rowGhost, left, Math.min(bottomAt, box.bottom), (down.count < 0 ? Math.max(right, rightAt) : rightAt) - left, Math.abs(bottomAt - box.bottom));
+			place(colGhost, Math.min(rightAt, right), box.top, Math.abs(rightAt - right), (down.count < 0 ? bottomAt : box.bottom) - box.top);
+			if (grip === 'row') place(handle, left, bottomAt, right - left, null);
+			else if (grip === 'col') place(handle, rightAt, box.top, null, box.height);
+			else place(handle, rightAt, bottomAt, null, null);
+			for (const [ghost, { count }] of [[rowGhost, down], [colGhost, across]] as const) {
+				ghost.hidden = count === 0;
+				ghost.classList.toggle('is-remove', count < 0);
 			}
-			ghost.hidden = count === 0;
-			ghost.classList.toggle('is-remove', count < 0);
-			label.textContent = t('{rows} 行 × {columns} 列', { rows: rows + (axis === 'row' ? count : 0), columns: columns + (axis === 'col' ? count : 0) });
+			label.textContent = t('{rows} 行 × {columns} 列', { rows: rows + down.count, columns: columns + across.count });
 			Object.assign(label.style, { left: `${moving.clientX + 14}px`, top: `${moving.clientY + 14}px` });
 		};
+		/** How many, the pointer `distance` px out from where it was pressed. */
+		const count = (axis: ReturnType<typeof along>, distance: number): void => {
+			if (!axis.on) return;
+			axis.shrunk = 0;
+			if (distance >= 0) {
+				axis.count = Math.round(distance / axis.step);
+				return;
+			}
+			// Back over the last rows or columns, each past its half: that one goes (only the empty ones).
+			let taken = 0;
+			while (taken < axis.back.length && -distance >= axis.shrunk + axis.back[taken]! / 2) axis.shrunk += axis.back[taken++]!;
+			axis.count = taken ? -taken : 0;
+		};
 		const move = (moving: PointerEvent): void => {
-			const distance = (axis === 'row' ? moving.clientY : moving.clientX) - origin;
-			if (!moved && Math.abs(distance) < CLICK_SLOP) return;
+			const x = moving.clientX - event.clientX;
+			const y = moving.clientY - event.clientY;
+			if (!moved && Math.max(down.on ? Math.abs(y) : 0, across.on ? Math.abs(x) : 0) < CLICK_SLOP) return;
 			if (!moved) {
-				document.body.append(ghost, handle, label);
+				document.body.append(...(down.on ? [rowGhost] : []), ...(across.on ? [colGhost] : []), handle, label);
 				block.classList.add('is-growing');
 			}
 			moved = true;
-			if (distance >= 0) {
-				count = Math.round(distance / step);
-				shrunk = 0;
-			} else {
-				// Back over the last rows or columns, each past its half: that one goes (only the empty ones).
-				let taken = 0;
-				shrunk = 0;
-				while (taken < back.length && -distance >= shrunk + back[taken]! / 2) shrunk += back[taken++]!;
-				count = -taken;
-			}
+			count(down, y);
+			count(across, x);
 			paint(moving);
 		};
 		const end = (): void => {
 			bar.removeEventListener('pointermove', move);
 			bar.removeEventListener('pointerup', up);
 			bar.removeEventListener('pointercancel', end);
-			ghost.remove();
-			handle.remove();
-			label.remove();
+			for (const element of [rowGhost, colGhost, handle, label]) element.remove();
 			bar.classList.remove('is-dragging');
 			block.classList.remove('is-growing');
 			cancel = null;
@@ -398,14 +432,16 @@ export function tableGrowBars({ view, block, scroller, table, body, position, ed
 		const up = (): void => {
 			end();
 			const pos = position();
-			if (count === 0 || pos === null || view.isDestroyed) return;
-			const command = axis === 'row' ? growRows(pos, count) : growCols(pos, count, measuredWidths());
+			// Let go without moving: one added.
+			const addRows = moved ? down.count : Number(down.on);
+			const addCols = moved ? across.count : Number(across.on);
+			if ((!addRows && !addCols) || pos === null || view.isDestroyed) return;
 			// The caret in what was added, its first cell (a finger's: left, or its keyboard would come up over the table).
-			const typed = count > 0 && event.pointerType !== 'touch';
-			command(view.state, (tr) => view.dispatch(typed ? caretInAdded(tr, pos, axis, axis === 'row' ? rows : columns) : tr));
+			const typed = (addRows > 0 || addCols > 0) && event.pointerType !== 'touch';
+			growTable(pos, addRows, addCols, measuredWidths())(view.state, (tr) => view.dispatch(typed ? (addRows > 0 ? caretInAdded(tr, pos, 'row', rows) : caretInAdded(tr, pos, 'col', columns)) : tr));
 			if (typed) view.focus();
 			// Columns added past what is seen: scrolled to them.
-			if (axis === 'col' && count > 0 && scroller.scrollWidth > scroller.clientWidth) scroller.scrollLeft = scroller.scrollWidth;
+			if (addCols > 0 && scroller.scrollWidth > scroller.clientWidth) scroller.scrollLeft = scroller.scrollWidth;
 		};
 		bar.addEventListener('pointermove', move);
 		bar.addEventListener('pointerup', up);
@@ -415,6 +451,7 @@ export function tableGrowBars({ view, block, scroller, table, body, position, ed
 
 	const rowBar = makeBar('row');
 	const colBar = makeBar('col');
+	const corner = makeBar('both');
 
 	return {
 		layout,

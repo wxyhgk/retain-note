@@ -47,11 +47,15 @@ export function putBack(stuck: boolean, { left, own }: Scrolled): boolean {
  * `scroller` (the list's scroller; `content`, what grows in it; `over`, what is over its rows) kept at its end while it is read there; `atEnd`, whether
  * it begins so (opened at its end, not where it was read); `settle`, whether its rows are many when it is made (a
  * conversation of before opened, not a new one begun: only then does the list move itself as they are drawn). `toEnd` puts it there (react-virtuoso's scrollToIndex: the
- * rows there drawn). Returns what stops it, what says the reader is taken elsewhere (`leave`), and what takes them to its
+ * rows there drawn). Returns what stops it, what says the reader is taken elsewhere (`leave`; `away`: to a place found, kept there
+ * until they move the list themselves, however near its end, or till `back`), and what takes them to its
  * end and keeps them there (`toEndAgain`).
  */
-export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd, settle, lastIndex, over = null, follow }: { atEnd: boolean; settle: boolean; lastIndex: () => number; over?: HTMLElement | null; follow?: () => boolean }, toEnd: () => void, near: number): { stop(): void; leave(): void; toEndAgain(): void } {
+export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd, settle, lastIndex, over = null, follow }: { atEnd: boolean; settle: boolean; lastIndex: () => number; over?: HTMLElement | null; follow?: () => boolean }, toEnd: () => void, near: number): { stop(): void; leave(): void; away(): void; back(): void; toEndAgain(): void } {
 	let stuck = atEnd;
+	// Taken to a place found (`away`), nothing done by the reader since: a scroll near the end is that going-to's, or the
+	// following's last, told of after it.
+	let gone = false;
 	// A reader at the actual bottom stays there across late layout changes.
 	// Merely being near it is enough to follow a stream, not to move an idle reader.
 	let pinned = atEnd;
@@ -139,18 +143,20 @@ export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd,
 		// scrollTop during that swap even when the final scrollHeight is unchanged, so no
 		// ResizeObserver fires. Check once before paint if this scroll actually hit the end.
 		if (now.left <= END_TOLERANCE || putBack(stuck, now)) later();
-		stuck = stuckAfter(stuck, now, near);
+		stuck = !gone && stuckAfter(stuck, now, near);
 		if (now.left <= END_TOLERANCE) pinned = true;
 		else if (!own) pinned = false;
 		before = scroller.scrollTop;
 	};
 	const input = () => {
+		gone = false;
 		inputAt = performance.now();
 		downward = false;
 		anchor = null;
 	};
 	const wheel = (event: WheelEvent) => {
 		if (event.ctrlKey || event.metaKey || event.shiftKey || event.deltaY <= 0) return input();
+		gone = false;
 		const at = performance.now();
 		if (at - inputAt >= READING) anchor = null;
 		inputAt = at;
@@ -214,11 +220,17 @@ export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd,
 	});
 	// Something of what is read folded or opened where it is (回答折叠, AnswerFold.tsx): read there, not taken to the end.
 	const leave = () => {
+		gone = false;
 		stuck = false;
 		downward = false;
 		anchor = null;
 	};
+	const away = () => {
+		leave();
+		gone = true;
+	};
 	const toEndAgain = () => {
+		gone = false;
 		stuck = true;
 		pinned = true;
 		downward = false;
@@ -261,6 +273,8 @@ export function stickToEnd(scroller: HTMLElement, content: HTMLElement, { atEnd,
 			above.disconnect();
 		},
 		leave,
+		away,
+		back: () => { gone = false; },
 		toEndAgain,
 	};
 }

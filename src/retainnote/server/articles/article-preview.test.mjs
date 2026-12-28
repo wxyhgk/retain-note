@@ -173,10 +173,10 @@ test('HTML says what the editor shows as source and what the blog leaves out; to
 	const { blocks } = await preview(page([
 		'<div onclick="x()" class="a"><script>1</script><a href="javascript:1">a</a><iframe srcdoc="b"></iframe></div>',
 		'一个 <font color="red">红</font> 字，<mark>高亮</mark><br>换行。',
-		'<details>\n<summary>标题</summary>',
+		'<details>\n<summary><strong>标题</strong></summary>',
 		'里面',
 		'</details>',
-		'<details>\n<summary><b>标题</b></summary>',
+		'<details>\n<summary><h3>标题</h3></summary>',
 		'里面',
 		'</details>',
 		'> [!FOO] 没有的\n> 字',

@@ -1,5 +1,6 @@
 import { Fragment, type Node as ProseMirrorNode } from '@milkdown/prose/model';
 
+import { isContainerTitle } from '../../blocks/containers.ts';
 import { createFormulaBlock } from '../formula-block.ts';
 import { dollarIndex, escapingBackslash, formulaText, formulaValue, markAtOffset, readMathSource, textBeforeCaret } from './source.ts';
 import { literalDollarMarkName, type LiveRange } from './state.ts';
@@ -234,6 +235,8 @@ export function planDollarBlock(
 	if (pos < 0 || pos > doc.content.size) return null;
 	const $pos = doc.resolve(pos);
 	if (!$pos.parent.isTextblock || $pos.parent.type.spec.code) return null;
+	// A toggle's title stays the words it is.
+	if (isContainerTitle($pos.parent)) return null;
 	if ($pos.parent.textContent !== '$$' || $pos.parentOffset !== $pos.parent.content.size) return null;
 	const code = doc.type.schema.nodes.code_block;
 	if (!code) return null;

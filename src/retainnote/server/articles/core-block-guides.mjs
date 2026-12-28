@@ -65,17 +65,17 @@ export const CORE_GUIDES = [
 		name: '折叠块', // i18n-ignore: for the AI
 		words: ['折叠', '展开', 'toggle', 'details', 'summary'], // i18n-ignore: for the AI
 		when: '点标题展开、收起一段内容', // i18n-ignore: for the AI
-		format: '<details>（默认展开写 <details open>）下一行 <summary>标题</summary>，空一行，里面写 Markdown，空一行，</details>。', // i18n-ignore: for the AI
+		format: '<details>（默认展开写 <details open>）下一行 <summary>标题</summary>，空一行，里面写 Markdown，空一行，</details>。标题里的格式写成标签：<strong>、<em>、<del>、<code>、<a href>、<mark>、<u>、<sup>、<sub>、<kbd>；公式写 <code class="language-math math-inline">E=mc^2</code>。', // i18n-ignore: for the AI
 		options: [],
 		examples: [{ says: '一个折叠块', markdown: '<details>\n<summary>推导过程</summary>\n\n先写 **Markdown**，再写公式 $E=mc^2$。\n\n</details>' }], // i18n-ignore: for the AI
-		mistakes: ['标题后面、</details> 前面不空行，里面的 Markdown 就不认', '标题里写了标签（<b> 等），编辑器里整块显示成源码'], // i18n-ignore: for the AI
+		mistakes: ['标题后面、</details> 前面不空行，里面的 Markdown 就不认', '标题里写 **粗体** 这类 Markdown 不认，要写标签；写了别的标签或属性（<h3>、<img>、class=…），编辑器里整块显示成源码'], // i18n-ignore: for the AI
 		choose: [],
 	},
 	{
 		name: '分栏', // i18n-ignore: for the AI
 		words: ['并排', '两栏', 'columns', 'column', '列'], // i18n-ignore: for the AI
 		when: '左右并排放几块内容', // i18n-ignore: for the AI
-		format: '<div class="columns">，每栏一对 <div>…</div>（占两份宽写 <div style="flex: 2">），最后 </div>。标签各占一行，和里面的 Markdown 之间空一行。至少两栏。', // i18n-ignore: for the AI
+		format: '<div class="columns">，每栏一对 <div>…</div>（占两份宽写 <div style="flex: 2">），最后 </div>。标签各占一行，和里面的 Markdown 之间空一行。两栏到五栏。', // i18n-ignore: for the AI
 		options: [],
 		examples: [{ says: '两栏', markdown: '<div class="columns">\n<div>\n\n左边\n\n</div>\n<div style="flex: 2">\n\n右边，两倍宽\n\n</div>\n</div>' }], // i18n-ignore: for the AI
 		mistakes: ['<div> 带别的 class 或样式就不认成分栏，编辑器里显示成源码'], // i18n-ignore: for the AI

@@ -203,3 +203,9 @@ date,area,summary,why,change,commits,verify,status,next
 2026-12-28,server/articles,跨页操作写到一半中断，下次启动接着做完,拆页、并入、改名、移动、删除断电会留下改了一半的页面（规范第 3 步）,page-operations.mjs、page-draft.mjs、changeTogether；docs/dev/2026-12-28-拆页改名移动中途断电只做了一半.md,,每次写盘前各断一次；真子进程 SIGKILL；真服务器试一次,done,没有真断电；Windows、macOS 没试；2000 页移动一页从 0.37 秒变 0.48 秒
 2026-12-28,ai/ops,AI 能查每种块怎么写，预览说清分子画没画出来,AI 写分子页面前搜索、读文件二十多次,block_guide、插件的 guide.mjs、article-preview；docs/dev/2026-12-28-AI写分子页面前翻了二十多次源码.md,,block-guide、article-preview 测试；命令行走一遍 4 条命令,done,@file 引用的 xyz、sdf 不画，只有 cube 画
 2026-12-28,ai/ops,AI 能直接列出、搜索、读取页面附件,AI 用通配符搜硬盘找 Excel,list_files、search_files、read_page_file；打开的页面有哪些附件写进上下文；docs/dev/2026-12-28-AI找附件要搜硬盘.md,,tests/page-files.test.ts；命令行走一遍,done,Windows 上读 PDF 要设 PDFTOTEXT；没在 Windows 上试
+2026-12-28,编辑器/折叠块,折叠块标题能有格式，记住展开还是收起,标题只能是纯文字；开合重开就丢,toggle-title.ts、toggle-block.ts、heading-folds.ts；共享编辑的格式版本,,toggles 七条、双窗口协同一条、文档往返单测；整套在 GitHub,done,中文输入法和真实 Notion 同步没试
+2026-12-28,编辑器/Mermaid,正文里的 Mermaid 代码块画成图，博客和共享页也是,AI 回答里能画，正文里只是代码,plugins/mermaid、packages/ui/mermaid-render.ts,,mermaid.spec、page-sharing、ai-drawings；整套在 GitHub,done,真的博客站上看一遍
+2026-12-28,编辑器/分栏,选几块转成分栏，2 到 5 栏，整个分栏能选中移动复制删除,分栏没有自己的手柄，只能一栏一栏拖出来,columns-block.ts、block-range.ts、block-menu.ts,,columns.spec、writing-blocks 的分栏行；整套在 GitHub,done,触屏长按拖动整个分栏
+2026-12-28,编辑器/表格,按内容定宽、右下角加减多行多列、行列底色,对照 Notion 差的几处；挪列时列宽没跟着走,table-shades.ts、table-widths.ts、table-grow.ts,,table-shape.spec、links-tables、tables-code；整套在 GitHub,done,↑↓ 不保持横向位置
+2026-12-28,编辑器/图片,裁剪并能恢复原图，替代文字；裁掉的部分不随文章提交,对照 Notion；提交会带上整个 img 文件夹，仓库是公开的,figure-crop.ts、figures.mjs、article-git.mjs,,figure-crop.spec、figures、article-git 单测；整套在 GitHub,done,固定比例裁剪
+2026-12-28,ai-panel/查找,AI 还在回答时按 ⌘F，停在找到的那一处,跟随末尾的最后一次滚动通知晚到，又把跟随打开,stick-to-end.ts 的 away；docs/dev/2026-12-28-边回答边查找时被拉回末尾.md,,单测先在旧代码上失败；ai-panel-find 连跑 24 次；整套在 GitHub,done,

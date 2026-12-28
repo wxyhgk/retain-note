@@ -71,7 +71,8 @@ async function referenceIssues(directory, source) {
 	const issues = [];
 	const seen = new Set();
 	for (const reference of findArticleReferences(source)) {
-		if (seen.has(reference.path)) continue;
+		// What a cropped picture was cut from: not on the page, only for the RetainNote to cut it again.
+		if (reference.kind === 'original' || seen.has(reference.path)) continue;
 		seen.add(reference.path);
 		const line = lineAt(source, reference.start);
 		const shown = `./${reference.path}`;

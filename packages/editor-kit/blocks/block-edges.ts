@@ -8,7 +8,7 @@ import type { EditorView } from '@milkdown/prose/view';
 import { liftTarget } from '@milkdown/prose/transform';
 
 import { isFormulaBlock } from '../math/formula-block.ts';
-import { containerBlock } from './containers.ts';
+import { containerBlock, isContainerTitle } from './containers.ts';
 import { enterInTask, enterOverChildren, liftEmptyItem, toggleTask } from './line-nesting.ts';
 
 // ⌫, ⌦ and ↩ at the edges of blocks, as SiYuan has them: text is never
@@ -28,12 +28,12 @@ export function holdsNoProse(node: ProseNode): boolean {
 	return node.isAtom || isLayout(node);
 }
 
-/** The caret alone in a line of text (not code). */
-function caretInText(state: EditorState): ResolvedPos | null {
+/** The caret alone in a line of text (not code; nor a toggle's title, whose edges are the toggle's: toggle-block.ts, but for `titles`). */
+function caretInText(state: EditorState, titles = false): ResolvedPos | null {
 	const { selection } = state;
 	if (!(selection instanceof TextSelection) || !selection.empty) return null;
 	const { $from } = selection;
-	if (!$from.parent.isTextblock || $from.parent.type.spec.code || $from.depth < 1) return null;
+	if (!$from.parent.isTextblock || $from.parent.type.spec.code || $from.depth < 1 || (!titles && isContainerTitle($from.parent))) return null;
 	return $from;
 }
 
@@ -238,7 +238,7 @@ function codeOffsetAt(dom: HTMLElement, text: string, direction: -1 | 1, x: numb
  */
 export function intoCode(direction: -1 | 1) {
 	return (state: EditorState, dispatch?: Dispatch, view?: EditorView): boolean => {
-		const $at = caretInText(state);
+		const $at = caretInText(state, true);
 		if (!view || !$at || !view.endOfTextblock(direction < 0 ? 'up' : 'down')) return false;
 		const $edge = state.doc.resolve(direction < 0 ? $at.before() : $at.after());
 		const code = direction < 0 ? $edge.nodeBefore : $edge.nodeAfter;

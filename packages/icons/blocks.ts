@@ -66,6 +66,8 @@ export const duplicate = drawing('copy-plus', block(body.front, body.behind, mar
 export const focusOn = drawing('focus-section', corners, block(rect(7.5, 7.5, 9, 9)));
 export const transpose = drawing('transpose', block(rect(2, 9.75, 6, 12.25), rect(9.75, 2, 12.25, 6)), line(`M19 10.5v7.75h-7.25${head('left', 11.75, 18.25, 3.5)}`));
 export const evenWidths = drawing('even-widths', block(post(2.38, 3, 18), post(21.62, 3, 18)), line(`M7.5 12h9${head('left', 7.5, 12, 3)}${head('right', 16.5, 12, 3)}`));
+/** The edges come to what is between them: 按内容定宽. */
+export const fitWidths = drawing('fit-widths', block(post(8.75, 3, 18), post(15.25, 3, 18)), line(`M1 12h5.5${head('right', 6.5, 12, 3)}M23 12h-5.5${head('left', 17.5, 12, 3)}`));
 
 // A picture's tools, a table's rows and columns.
 const placed = (name: string, x: number) => drawing(name, block(bar(2, 3.75, 20, WEIGHT.line), rect(x, 7.5, 11, 9), bar(2, 20.25, 20, WEIGHT.line)));
@@ -73,6 +75,8 @@ export const placeLeft = placed('align-horizontal-justify-start', 2);
 export const placeCenter = placed('align-horizontal-justify-center', 6.5);
 export const placeRight = placed('align-horizontal-justify-end', 11);
 export const caption = drawing('captions', block(rect(2, 2, 20, 13.5), pip(6.38, 6.12), [[5, 13], [9.25, 8.75], [11.6, 10.9], [15, 6.75], [19, 13]], bar(5.5, 20, 13, stem)));
+/** A picture said in words. */
+export const altText = drawing('alt-text', block(body.window, ...letterA(6.75, 17.25, 12.5)));
 export const textCenter = drawing('text-align-center', line('M3 6h18M6.75 12h10.5M5 18h14'));
 export const textRight = drawing('text-align-end', line('M3 6h18M10.5 12H21M7 18h14'));
 export const rowAbove = drawing('row-above', block(rect(2, 13.25, 20, 8.75), mark.plus(12, 6.25, 4.5, WEIGHT.line)));

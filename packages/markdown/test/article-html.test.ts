@@ -37,3 +37,19 @@ test('an article without HTML is left as it was', () => {
 	const plain = String(unified().use(remarkParse).use(remarkRehype).use(rehypeStringify).processSync(markdown));
 	assert.equal(render(markdown), plain);
 });
+
+test('a toggle’s title as the editor writes it (@blog/document/toggle-title.ts): its formats kept, its formula drawn', async () => {
+	const { default: rehypeKatexMhchem } = await import('@blog/math/plugins/rehype-katex-mhchem.mjs');
+	const html = String(
+		await unified()
+			.use(remarkParse)
+			.use(remarkRehype, { allowDangerousHtml: true })
+			.use(rehypeArticleHtml)
+			.use(rehypeKatexMhchem)
+			.use(rehypeStringify, { allowDangerousHtml: true })
+			.process('<details>\n<summary>推导 <strong>一</strong> <a href="https://example.com">网页</a> <code>a &lt; b</code> <code class="language-math math-inline">x &lt; \\frac{1}{2}</code></summary>\n\n内容\n\n</details>'),
+	);
+	assert.match(html, /<summary>推导 <strong>一<\/strong> <a href="https:\/\/example.com">网页<\/a> <code>a &#x3C; b<\/code> /);
+	assert.match(html, /<span class="katex">/);
+	assert.match(html, /<mfrac>/);
+});

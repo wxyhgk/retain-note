@@ -14,6 +14,8 @@ import { collabUrl } from './collab-url';
 
 /** The shared body's fragment (server/collab/live-articles.mjs BODY). */
 const BODY = 'prosemirror';
+/** How the body's blocks are put in it (the server's `BODY_FORMAT`: live-articles.mjs): a page of another way is refused. */
+const BODY_FORMAT = 2;
 /** How long joining may take before the page is written as it is without it (the server not answering). */
 const JOIN_WITHIN = 4000;
 
@@ -59,7 +61,7 @@ export class LivePage {
 			websocketProvider: this.#socket,
 			name: `article:${slug}`,
 			// The epoch of the document this page holds, once it has one: one seeded anew meanwhile refuses it.
-			token: () => JSON.stringify(this.#epoch ? { epoch: this.#epoch } : {}),
+			token: () => JSON.stringify({ format: BODY_FORMAT, ...(this.#epoch ? { epoch: this.#epoch } : {}) }),
 			// The server is the one place the pages meet (another window here too): what it keeps is what they share.
 			broadcast: false,
 		});

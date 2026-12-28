@@ -1,3 +1,6 @@
+import type { Node as ProseNode } from '@milkdown/prose/model';
+import type { Transaction } from '@milkdown/prose/state';
+
 /**
  * The blocks that hold other blocks, beyond Markdown's own (a quote, a list): a callout, a toggle, columns and each
  * column. Each registers itself here when its module is loaded (callout-block.ts, toggle-block.ts, columns-block.ts),
@@ -18,6 +21,8 @@ export type ContainerBlock = {
 	liftsAtStart?: boolean;
 	/** As a quote: ↩ on an empty line in its middle is a new line there, not the block split in two. */
 	keepsEmptyLines?: boolean;
+	/** The node its title is, the first of what it holds (a toggle's): a line of words, not one of its blocks. */
+	title?: string;
 	/** Its title takes the caret from the lines beside it, by keys of its own (a toggle's): they are left to it. */
 	titleTakesCaret?: boolean;
 	/**
@@ -26,6 +31,13 @@ export type ContainerBlock = {
 	 * Markdown's own kinds.
 	 */
 	wraps?: { label: string; attrs: Record<string, unknown> };
+	/**
+	 * In the block menu's 转换成 too, under `label`: the blocks turned into it are parted among what it holds (columns:
+	 * each in one of its own), not all put in one. `around` makes it, and says where in it the caret goes.
+	 */
+	spreads?: { label: string; around(blocks: readonly ProseNode[]): { node: ProseNode; caret: number } | null };
+	/** Takes blocks (`from`–`to`, side by side in it) away, when it goes with the last of them (a column); without it they are only deleted. */
+	takeOut?(tr: Transaction, from: number, to: number): Transaction;
 };
 
 const containers = new Map<string, ContainerBlock>();
@@ -43,4 +55,9 @@ export function containerBlock(name: string): ContainerBlock | undefined {
 /** The containers registered, in the order they were. */
 export function containerBlocks(): ContainerBlock[] {
 	return [...containers.values()];
+}
+
+/** Whether the node is a container's title (`title`): it goes where its container goes, and turns into nothing by itself. */
+export function isContainerTitle(node: { type: { name: string } } | null | undefined): boolean {
+	return node != null && containerBlocks().some((block) => block.title === node.type.name);
 }

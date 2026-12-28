@@ -11,6 +11,19 @@ figure.article-figure img {
 	height: auto;
 	margin: 0 auto;
 }
+/* To a side of the column (`{align=left}`), its caption with it. */
+figure.article-figure[data-align='left'] {
+	text-align: left;
+}
+figure.article-figure[data-align='right'] {
+	text-align: right;
+}
+figure.article-figure[data-align='left'] img {
+	margin-left: 0;
+}
+figure.article-figure[data-align='right'] img {
+	margin-right: 0;
+}
 figure.article-figure figcaption {
 	margin-top: 8px;
 	color: rgb(var(--gray));

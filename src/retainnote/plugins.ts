@@ -203,12 +203,14 @@ export const blocksReady = (): Promise<void> => borrowed?.ready ?? ready;
 
 /**
  * A code block in `language` drawn as the plugin that knows it draws it in the editor (an energy diagram, a molecule,
- * a widget's frame); null when none does, or before they have started.
+ * a widget's frame), for an AI's answer; null when none does, or before they have started, or when it leaves the
+ * answers alone (`codeBlock.answers`).
  */
 export function codeBlockPreview(language: string, content: string, meta = ''): HTMLElement | null {
 	if (borrowed) return borrowed.draw(language, content, meta);
 	if (!started || !retainnotePlugins.get('blocks')) return null;
 	for (const block of retainnoteBlocks(retainnotePlugins)) {
+		if (block.codeBlock?.answers === false) continue;
 		const shown = block.codeBlock?.preview?.(language, content, meta);
 		if (shown) return shown;
 	}
@@ -220,7 +222,7 @@ export function drawsLanguage(language: string): boolean {
 	if (borrowed) return borrowed.supports(language);
 	if (!started || !retainnotePlugins.get('blocks')) return false;
 	const wanted = language.toLowerCase();
-	return retainnoteBlocks(retainnotePlugins).some((block) => Boolean(block.codeBlock?.preview) && [block.fence].flat().some((fence) => String(fence).toLowerCase() === wanted));
+	return retainnoteBlocks(retainnotePlugins).some((block) => Boolean(block.codeBlock?.preview) && block.codeBlock?.answers !== false && [block.fence].flat().some((fence) => String(fence).toLowerCase() === wanted));
 }
 
 /**

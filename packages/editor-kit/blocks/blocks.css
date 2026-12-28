@@ -7,16 +7,14 @@
  * RetainNote's selection (--retainnote-select, --retainnote-select-edge); sizes the RetainNote's editor's (--retainnote-editor-width,
  * --retainnote-editor-padding, --retainnote-fs-caption, --retainnote-radius-xs). Callouts' look is @blog/markdown/callouts/callouts.css.
  */
-/* Toggles: a triangle and a title, the blocks under them folded away or not. */
-.block-editor .toggle-block { margin: 4px 0; }
-.block-editor .toggle-head { display: flex; align-items: center; gap: 2px; }
-.block-editor .toggle-arrow { width: 24px; height: 24px; flex: none; padding: 0; border: 0; border-radius: var(--retainnote-radius-xs, 4px); background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-body, 14px); line-height: 24px; cursor: pointer; transition: transform 200ms var(--retainnote-ease-out, ease-out); transform: rotate(90deg); }
-.block-editor .toggle-block.is-folded > .toggle-head .toggle-arrow { transform: none; }
+/* Toggles: a triangle, and beside it a title, the blocks under it folded away or not. */
+.block-editor .toggle-block { display: flex; align-items: flex-start; gap: 2px; margin: 4px 0; }
+.block-editor .toggle-arrow { width: 24px; height: 24px; flex: none; margin-top: 2px; padding: 0; border: 0; border-radius: var(--retainnote-radius-xs, 4px); background: transparent; color: rgb(var(--gray)); font: inherit; font-size: var(--retainnote-fs-body, 14px); line-height: 24px; cursor: pointer; transition: transform 200ms var(--retainnote-ease-out, ease-out); transform: rotate(90deg); }
+.block-editor .toggle-block.is-folded > .toggle-arrow { transform: none; }
 .block-editor .toggle-arrow:hover { background: var(--retainnote-hover, var(--surface-soft)); }
-.block-editor .toggle-summary { flex: 1; min-width: 0; padding: 2px 2px; border: 0; background: transparent; color: rgb(var(--gray-dark)); font: inherit; outline: none; }
-.block-editor .toggle-summary::placeholder { color: rgb(var(--gray)); opacity: 0.6; }
-.block-editor .toggle-body { padding-left: 26px; }
-.block-editor .toggle-block.is-folded > .toggle-body { display: none; }
+.block-editor .toggle-summary { padding: 2px 0; color: rgb(var(--gray-dark)); }
+.block-editor .toggle-body { flex: 1; min-width: 0; }
+.block-editor .toggle-block.is-folded > .toggle-body > :not(.toggle-summary) { display: none !important; }
 /* Callouts (callout-block.ts): the icon opens their menu; a head over the blocks with the title typed in place and, for
    one that folds, its arrow; shown when there is a title, it folds, or a title is being typed. */
 .block-editor .callout-icon { cursor: pointer; border-radius: var(--retainnote-radius-sm, 4px); }
@@ -47,13 +45,19 @@
 .callout-menu-icon { width: 18px; flex: none; font-size: 14px; text-align: center; }
 .callout-menu-title { width: 100%; margin-top: 6px; }
 /* Columns: side by side, as many as there are; nothing drawn around them, as in Notion. */
-.block-editor .milkdown .ProseMirror .columns-block { position: relative; margin: 4px 0; }
+.block-editor .milkdown .ProseMirror .columns-block { position: relative; margin: 4px 0 16px; }
 /* The gap holds the handle (＋ and ⠿) of a block in the column on its right, with room either side. */
 .block-editor .milkdown .ProseMirror .columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 56px; }
-/* ＋ at the right adds a column; shown while the pointer is over the columns. */
-.block-editor .milkdown .ProseMirror .columns-add { position: absolute; top: 0; right: -30px; width: 22px; height: 22px; padding: 0; border: 0; border-radius: var(--retainnote-radius-sm, 4px); background: transparent; color: rgb(var(--gray)); font: inherit; font-size: 16px; line-height: 22px; cursor: pointer; opacity: 0; }
-.block-editor .milkdown .ProseMirror .columns-block:hover > .columns-add { opacity: 1; }
-.block-editor .milkdown .ProseMirror .columns-add:hover { background: var(--retainnote-hover, var(--surface-soft)); color: rgb(var(--gray-dark)); }
+/* Over their right end, in the space that parts them from the block before (the margin beside a line is the bookmark's):
+   a grip for the columns whole (columns-block.ts, makeGrip) and ＋, which adds a column; shown while the pointer is over
+   the columns, or the grip has the focus. Not in a read-only editor. */
+.block-editor .milkdown .ProseMirror .columns-tools { position: absolute; z-index: 5; top: -19px; right: 0; display: flex; gap: 2px; user-select: none; -webkit-user-select: none; opacity: 0; }
+.block-editor .milkdown .ProseMirror :is(.columns-block:hover > .columns-tools, .columns-tools:focus-within) { opacity: 1; }
+.block-editor .milkdown .ProseMirror[contenteditable='false'] .columns-tools { display: none; }
+.block-editor .milkdown .ProseMirror :is(.columns-add, .columns-grip) { display: grid; place-items: center; box-sizing: border-box; width: 24px; height: 20px; padding: 0; border: 0; border-radius: var(--retainnote-radius-sm, 4px); background: transparent; color: rgb(var(--gray)); font: inherit; font-size: 16px; line-height: 1; cursor: pointer; }
+.block-editor .milkdown .ProseMirror .columns-grip { cursor: grab; }
+.block-editor .milkdown .ProseMirror :is(.columns-add, .columns-grip):hover { background: var(--retainnote-hover, var(--surface-soft)); color: rgb(var(--gray-dark)); }
+.block-editor .milkdown .ProseMirror .columns-block.is-gripped::before { content: ''; position: absolute; z-index: 4; inset: 0 -4px; border-radius: var(--retainnote-radius-xs, 3px); background: color-mix(in srgb, var(--accent) 7%, transparent); pointer-events: none; }
 /* The gap between two columns is dragged to share their width otherwise. */
 .block-editor .milkdown .ProseMirror .columns-block.is-over-gap > .columns { cursor: col-resize; }
 .block-editor .milkdown.columns-over-gap .milkdown-block-handle { opacity: 0 !important; pointer-events: none; }
@@ -71,6 +75,11 @@
 .block-editor .milkdown .ProseMirror .column { min-width: 0; }
 .block-editor .milkdown .ProseMirror .column > :first-child { margin-top: 0; }
 .block-editor .milkdown .ProseMirror .column > :last-child { margin-bottom: 0; }
+/* On a phone, one under another, as the blog has them (packages/ui/global.css), their tools under the last. */
+@media (max-width: 640px) {
+	.block-editor .milkdown .ProseMirror .columns { grid-template-columns: minmax(0, 1fr) !important; gap: 1em; }
+	.block-editor .milkdown .ProseMirror .columns-tools { position: static; justify-content: flex-end; }
+}
 /* A bracket or quote pair the caret is in (typing/smart-typing.ts, after ArcMD): a soft capsule round it, and ⇥ at its
    top right, Tab jumping out of it. */
 .block-editor .milkdown .ProseMirror .pm-pair-capsule { margin: 0 -1.5px; padding: 0 1.5px; border-radius: var(--retainnote-radius-xs, 5px); background: color-mix(in srgb, var(--accent) 5.5%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
@@ -143,9 +152,12 @@
 .milkdown .milkdown-table-block .table-grow-anchor { position: relative; height: 0; }
 .milkdown .milkdown-table-block .table-grow-bar { position: absolute; z-index: 3; display: grid; place-items: center; box-sizing: border-box; color: rgb(var(--gray)); cursor: pointer; opacity: 0; touch-action: none; user-select: none; -webkit-user-select: none; transition: opacity var(--retainnote-dur-fast, 120ms) var(--retainnote-ease, ease); }
 .milkdown .milkdown-table-block .table-grow-bar.is-row { height: 16px; }
+.milkdown .milkdown-table-block .table-grow-bar.is-both { height: 16px; cursor: nwse-resize; }
 .milkdown .milkdown-table-block .table-grow-bar[hidden] { display: none; }
 .milkdown .milkdown-table-block .table-grow-bar::before { content: ''; position: absolute; inset: 4px 0 0; border-radius: var(--retainnote-radius-xs, 3px); background: var(--retainnote-hover, var(--surface-soft)); }
 .milkdown .milkdown-table-block .table-grow-bar.is-col::before { inset: 0 0 0 4px; }
+.milkdown .milkdown-table-block .table-grow-bar.is-both::before { inset: 4px 0 0 4px; }
+.milkdown .milkdown-table-block .table-grow-bar.is-both > svg { width: 10px; height: 10px; margin: 4px 0 0 4px; }
 .milkdown .milkdown-table-block .table-grow-bar > svg { position: relative; fill: none; stroke: currentColor; }
 .milkdown .milkdown-table-block:hover .table-grow-bar { opacity: 0.6; }
 .milkdown .milkdown-table-block .table-grow-bar:hover, .milkdown .milkdown-table-block .table-grow-bar.is-dragging { color: rgb(var(--gray-dark)); opacity: 1; }
@@ -161,6 +173,7 @@
 .table-grow-handle { position: fixed; z-index: 60; display: grid; place-items: center; border-radius: var(--retainnote-radius-xs, 3px); background: var(--retainnote-pressed, var(--surface-soft)); color: rgb(var(--gray-dark)); pointer-events: none; }
 .table-grow-handle.is-row { height: 12px; margin-top: 4px; }
 .table-grow-handle.is-col { width: 12px; margin-left: 4px; }
+.table-grow-handle.is-both { width: 12px; height: 12px; margin: 4px 0 0 4px; }
 .table-grow-label { position: fixed; z-index: 61; padding: 2px 8px; border-radius: var(--retainnote-radius-sm, 4px); background: rgb(var(--gray-dark)); color: var(--surface); box-shadow: var(--retainnote-shadow-sm); font: 500 var(--retainnote-fs-caption, 12px)/20px var(--font-text, system-ui); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
 .split-pill { position: fixed; z-index: 60; box-sizing: border-box; height: 22px; padding: 0 7px; transform: translateX(-50%); border-radius: var(--retainnote-radius-pill, 6px); background: rgb(var(--gray-dark)); color: var(--surface); font: 600 var(--retainnote-fs-caption, 12px)/22px var(--font-text, system-ui); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; box-shadow: var(--retainnote-shadow-sm); }
 .split-pill[data-snapped] { box-shadow: 0 0 0 1px var(--surface), 0 0 0 2px rgb(var(--gray-dark)); }

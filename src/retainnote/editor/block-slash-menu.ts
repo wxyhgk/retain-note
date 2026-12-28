@@ -95,8 +95,14 @@ export function buildBlockSlashMenu(builder: SlashMenuBuilder, links: ArticleLin
 	});
 	group.addItem('callout', { label: t('提示块'), description: t('让一段话醒目'), icon: icon(icons.callout), keywords: ['callout', 'note', 'tip', 'admonition'], onRun: (ctx) => void wrapInCallout(placed(ctx, 'turn'), 'tip') });
 	group.addItem('toggle', { label: t('折叠块'), description: t('把内容收起来，点开再看'), icon: icon(actions.listCollapse), keywords: ['toggle', 'details', 'fold', 'collapse'], onRun: (ctx) => void wrapInToggle(placed(ctx, 'turn')) });
-	group.addItem('columns', { label: t('两栏'), description: t('左右并排两块内容'), icon: icon(actions.columns2), keywords: ['columns', 'column', 'split', 'side by side', '双栏', '分栏', '并排', 'shuanglan', 'fenlan', 'bingpai'], onRun: (ctx) => void insertColumns(placed(ctx, 'below'), 2) }); // i18n-ignore: keywords matched against what is typed
-	group.addItem('columns-3', { label: t('三栏'), description: t('并排三块内容'), icon: icon(actions.columns3), keywords: ['columns', 'three', '分栏', '多栏', '并排', 'fenlan', 'duolan'], onRun: (ctx) => void insertColumns(placed(ctx, 'below'), 3) }); // i18n-ignore: keywords matched against what is typed
+	for (const [key, count, label, description, drawn, words] of [
+		['columns', 2, t('两栏'), t('左右并排两块内容'), actions.columns2, ['split', 'side by side', '双栏', 'shuanglan']], // i18n-ignore: keywords matched against what is typed
+		['columns-3', 3, t('三栏'), t('并排三块内容'), actions.columns3, ['three', '多栏', 'duolan']], // i18n-ignore: keywords matched against what is typed
+		['columns-4', 4, t('四栏'), t('并排四块内容'), actions.columns4, ['four', '多栏', 'duolan']], // i18n-ignore: keywords matched against what is typed
+		['columns-5', 5, t('五栏'), t('并排五块内容'), actions.columns5, ['five', '多栏', 'duolan']], // i18n-ignore: keywords matched against what is typed
+	] as const) {
+		group.addItem(key, { label, description, icon: icon(drawn), keywords: ['columns', 'column', `col${count}`, `${count} columns`, ...words, '分栏', '并排', 'fenlan', 'bingpai'], onRun: (ctx) => void insertColumns(placed(ctx, 'below'), count) }); // i18n-ignore: keywords matched against what is typed
+	}
 	group.addItem('toc', {
 		label: t('目录'),
 		description: t('这一页的标题，点一条跳过去'),
@@ -197,7 +203,7 @@ const ORDER: { key: string; label: () => string; items: string[] }[] = [
 	{ key: 'ai', label: () => 'AI', items: ['ai-writing'] },
 	{ key: 'media', label: () => t('媒体'), items: ['image', 'file', 'video', 'bookmark', 'code', 'embed'] },
 	{ key: 'databases', label: () => t('数据库'), items: ['database'] },
-	{ key: 'more', label: () => t('高级'), items: ['toc', 'math', 'columns', 'columns-3', 'template'] },
+	{ key: 'more', label: () => t('高级'), items: ['toc', 'math', 'columns', 'columns-3', 'columns-4', 'columns-5', 'template'] },
 	{ key: 'inline', label: () => t('行内'), items: ['inline-math'] },
 ];
 

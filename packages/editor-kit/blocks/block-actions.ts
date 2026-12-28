@@ -1,12 +1,12 @@
-import { Fragment, Slice, type Node as ProseNode } from 'prosemirror-model';
+import { Fragment, Slice, type Node as ProseNode, type ResolvedPos } from 'prosemirror-model';
 import { TextSelection, type EditorState } from 'prosemirror-state';
 import { t } from '@blog/i18n/index.mjs';
 
-import { containerBlock, containerBlocks } from './containers.ts';
+import { containerBlock, containerBlocks, isContainerTitle } from './containers.ts';
 
 /**
  * What a block turns into from its menu (转换成): Markdown's own kinds, or the name of a container registered to wrap
- * blocks (containers.ts: a callout, a toggle).
+ * blocks or to part them (containers.ts: a callout, a toggle, columns).
  */
 export type BlockTurn =
 	| 'paragraph'
@@ -58,9 +58,12 @@ const TURNS: { kind: BlockTurn; label: string }[] = [
 	{ kind: 'code', label: t('代码') },
 ];
 
-/** The kinds 转换成 offers: Markdown's, then the containers that wrap blocks (containers.ts), as they were registered. */
+/** The kinds 转换成 offers: Markdown's, then the containers that wrap blocks or part them (containers.ts), as they were registered. */
 function turns(): { kind: BlockTurn; label: string }[] {
-	return [...TURNS, ...containerBlocks().flatMap((block) => (block.wraps ? [{ kind: block.name, label: block.wraps.label }] : []))];
+	return [...TURNS, ...containerBlocks().flatMap((block) => {
+		const made = block.wraps ?? block.spreads;
+		return made ? [{ kind: block.name, label: made.label }] : [];
+	})];
 }
 
 /** What a block becomes wrapped in, for the kinds that hold blocks as they are (a callout, a toggle: containers.ts). */
@@ -148,6 +151,8 @@ function asParagraphs(node: ProseNode): ProseNode[] {
 	const name = node.type.name;
 	if (name === 'paragraph') return [node.copy(node.content)];
 	if (name === 'heading') return [paragraph(node.content)];
+	// A toggle's title: a line of its own, over what the toggle held.
+	if (isContainerTitle(node)) return node.content.size ? [paragraph(node.content)] : [];
 	// A code block, or a plugin's block that is code (a chemistry block): its text.
 	if (name === 'code_block' || node.type.spec.code) {
 		const text = node.textContent;
@@ -166,6 +171,12 @@ function asParagraphs(node: ProseNode): ProseNode[] {
 		return blocks.length ? blocks : [paragraph(Fragment.empty)];
 	}
 	return [];
+}
+
+/** The blocks a container that wraps blocks holds, to be held by another: its title, when it has one, a line first. */
+function held(node: ProseNode): ProseNode[] {
+	const blocks = asChildren(node).flatMap((child) => (isContainerTitle(child) ? asParagraphs(child) : [child]));
+	return blocks.length ? blocks : [node.type.schema.nodes.paragraph.create()];
 }
 
 function nodesFor(paragraphs: ProseNode[], kind: BlockTurn): ProseNode[] {
@@ -204,6 +215,8 @@ function nodesFor(paragraphs: ProseNode[], kind: BlockTurn): ProseNode[] {
 export function planBlockEdit(doc: ProseNode, pos: number, action: BlockAction): BlockEdit | null {
 	const node = doc.nodeAt(pos);
 	if (!node?.isBlock || doc.resolve(pos).nodeAfter !== node) return null;
+	// A toggle's title is its toggle.
+	if (isContainerTitle(node)) return planBlockEdit(doc, doc.resolve(pos).before(), action);
 	const from = pos;
 	const to = pos + node.nodeSize;
 	if (action.type === 'duplicate') {
@@ -218,12 +231,13 @@ export function planBlockEdit(doc: ProseNode, pos: number, action: BlockAction):
 		return { from, to, nodes: [], cursor: from };
 	}
 	if (action.type !== 'turn' || blockKind(node) === action.kind) return null;
+	if (containerBlock(action.kind)?.spreads) return planTurn(doc, from, to, action.kind);
 	const attrs = wrapper(action.kind);
 	if (attrs) {
 		// A callout or a toggle holds the block as it is; from the other one, what that held.
 		const type = node.type.schema.nodes[action.kind];
 		if (!type) return null;
-		const content = wrapper(blockKind(node)) ? node.content : Fragment.from(node);
+		const content = wrapper(blockKind(node)) ? Fragment.from(held(node)) : Fragment.from(node);
 		return { from, to, nodes: [type.create(attrs, content)], cursor: from + 2 };
 	}
 	const paragraphs = asParagraphs(node);
@@ -250,7 +264,7 @@ function turned(nodes: ProseNode[], kind: BlockTurn): ProseNode[] | null {
 		const type = schema.nodes[kind];
 		if (!type) return null;
 		// From the other wrapper, what it held.
-		const content = nodes.flatMap((node) => (wrapper(blockKind(node)) ? [...asChildren(node)] : [node]));
+		const content = nodes.flatMap((node) => (wrapper(blockKind(node)) ? held(node) : [node]));
 		return [type.create(attrs, content)];
 	}
 	if (LIST_KINDS.has(kind) && nodes.some((node) => LISTS.has(node.type.name))) return [asList(nodes, kind)];
@@ -278,7 +292,7 @@ function asChildren(node: ProseNode): ProseNode[] {
 }
 
 /** Lists of one type side by side as one list, as the selection's items were before they turned. */
-function joinLists(nodes: ProseNode[]): ProseNode[] {
+export function joinLists(nodes: ProseNode[]): ProseNode[] {
 	const joined: ProseNode[] = [];
 	for (const node of nodes) {
 		const last = joined[joined.length - 1];
@@ -289,6 +303,28 @@ function joinLists(nodes: ProseNode[]): ProseNode[] {
 }
 
 /**
+ * How deep what holds the blocks to turn is: the column both ends are in; the callout or toggle whose blocks are picked
+ * themselves (from its handle, Esc: not words in it, which are its); else the page.
+ */
+function levelOf($from: ResolvedPos, $to: ResolvedPos): number {
+	for (let depth = Math.min($from.depth, $to.depth); depth > 0; depth -= 1) {
+		if (containerBlock($from.node(depth).type.name)?.holds !== 'stack' || $from.node(depth) !== $to.node(depth)) continue;
+		if (depth === $from.depth && depth === $to.depth) return depth;
+		if (containerBlock($from.node(depth - 1).type.name)?.holds === 'side-by-side') return depth;
+	}
+	return 0;
+}
+
+/** Whether columns can be made at `depth`: not in columns, nor under a list's item (indented there: other readers of the Markdown lose them). */
+function spreadsAt($from: ResolvedPos, depth: number): boolean {
+	for (let up = Math.min($from.depth, depth - 1); up > 0; up -= 1) {
+		const node = $from.node(up);
+		if (node.type.name === 'list_item' || containerBlock(node.type.name)?.holds === 'side-by-side') return false;
+	}
+	return true;
+}
+
+/**
  * 转换成 for what is selected, `from`–`to`, as Notion turns it:
  * - inside one list, the items the selection is in, the list split around
  *   them (the rest of it stays a list);
@@ -296,11 +332,14 @@ function joinLists(nodes: ProseNode[]): ProseNode[] {
  *   list, quote or code block for blocks side by side, a callout or toggle
  *   around them all; blocks with nothing to turn (a formula, a figure, a
  *   chemistry block) stay as they are between those that turn.
- * Null when nothing would change.
+ * - into columns, each block (or item) in a column of its own (containers.ts, `spreads`).
+ * In a column, or with the blocks of a callout or a toggle picked, it is
+ * those blocks, not what holds them. Null when nothing would change.
  */
 export function planTurn(doc: ProseNode, from: number, to: number, kind: BlockTurn): BlockEdit | null {
 	const $from = doc.resolve(from);
 	const $to = doc.resolve(Math.max(from, to));
+	const spread = containerBlock(kind)?.spreads;
 	// Items of one list, not all of it.
 	for (let depth = Math.min($from.depth, $to.depth); depth >= 1; depth -= 1) {
 		const list = $from.node(depth);
@@ -309,23 +348,30 @@ export function planTurn(doc: ProseNode, from: number, to: number, kind: BlockTu
 		// Inside an item, that item; on the boundary after items (blocks picked whole), the one before.
 		const last = Math.max(first, $to.depth > depth ? $to.index(depth) : $to.index(depth) - 1);
 		if (first === 0 && last === list.childCount - 1 && depth === 1) break;
-		const items = asChildren(list).slice(first, last + 1);
-		const made = turned(items.map((item) => list.type.create(list.attrs, item)), kind);
+		if (spread && !spreadsAt($from, depth)) return null;
+		const items = asChildren(list).slice(first, last + 1).map((item, index) => list.type.create(spread && list.attrs.order != null ? { ...list.attrs, order: Number(list.attrs.order) + first + index } : list.attrs, item));
+		const parted = spread?.around(items);
+		const made = parted ? [parted.node] : turned(items, kind);
 		if (!made) return null;
 		const before = first > 0 ? [list.copy(Fragment.from(asChildren(list).slice(0, first)))] : [];
 		const after = last < list.childCount - 1 ? [list.copy(Fragment.from(asChildren(list).slice(last + 1)))] : [];
 		const start = $from.before(depth);
-		return { from: start, to: start + list.nodeSize, nodes: joinLists([...before, ...made, ...after]), cursor: start + 1 };
+		return { from: start, to: start + list.nodeSize, nodes: joinLists([...before, ...made, ...after]), cursor: parted ? start + (before[0]?.nodeSize ?? 0) + parted.caret : start + 1 };
 	}
-	// Whole blocks at the top.
-	const start = $from.depth ? $from.before(1) : from;
-	const end = $to.depth ? $to.after(1) : Math.max(to, start + (doc.nodeAt(start)?.nodeSize ?? 0));
+	// Whole blocks, at the top or of what holds them.
+	const level = levelOf($from, $to);
+	const start = $from.depth > level ? $from.before(level + 1) : from;
+	const end = $to.depth > level ? $to.after(level + 1) : Math.max(to, start + (doc.nodeAt(start)?.nodeSize ?? 0));
 	const blocks: ProseNode[] = [];
 	doc.nodesBetween(start, end, (node, pos) => {
 		if (pos >= start && pos + node.nodeSize <= end) blocks.push(node);
-		return false;
+		return pos < start;
 	});
 	if (!blocks.length || blocks.every((node) => blockKind(node) === kind)) return null;
+	if (spread) {
+		const made = spreadsAt($from, level + 1) ? spread.around(blocks) : null;
+		return made && { from: start, to: end, nodes: [made.node], cursor: start + made.caret };
+	}
 	const wrapping = Boolean(wrapper(kind));
 	const nodes: ProseNode[] = [];
 	let run: ProseNode[] = [];

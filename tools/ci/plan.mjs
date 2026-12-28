@@ -14,7 +14,7 @@ const timingsFile = join(tests, 'timings.json');
  * Tests a RetainNote built beforehand does not do for (docs/development.md): a plugin put in while it runs, or one of the
  * page's own source files asked for by its address.
  */
-const SOURCE = new Set(['context-menu.spec.ts', 'hot-plugins.spec.ts', 'plugin-ui.spec.ts', 'safe-start.spec.ts', 'settings.spec.ts']);
+const SOURCE = new Set(['context-menu.spec.ts', 'hot-plugins.spec.ts', 'mermaid-published.spec.ts', 'plugin-ui.spec.ts', 'safe-start.spec.ts', 'settings.spec.ts']);
 
 /** Tests of what a Mac does its own way: how fingers and keys are taken, and letters drawn to the pixel. */
 const MAC = new Set(['ai-rendered-answers.spec.ts', 'touch.spec.ts', 'typing.spec.ts']);

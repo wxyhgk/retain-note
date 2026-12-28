@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 
-import { resetFixture, savedMarkdown, slug } from './retainnote.ts';
+import { appendToFixture, resetFixture, savedMarkdown, slug } from './retainnote.ts';
 
 // 实时协同（试验）: the same page open in two windows (or a window and another device, 其他设备访问), edited together as
 // they type: each sees the other's words and caret, nothing to choose between (no 合并冲突), the file on disk the two
@@ -104,6 +104,40 @@ test('two windows type in the same paragraph: both see both, no conflict to choo
 	// Not the other's: undone on the Mac, ⌘Z there has nothing more of the Mac's to take back.
 	await mac.keyboard.press('ControlOrMeta+z');
 	await expect(opening(mac)).toContainText('窗口乙');
+});
+
+test('a toggle’s title is shared with its formats, a line each types in; folded in one window, it is not in the other, and stays so as the other writes in it', async ({ browser }) => {
+	test.setTimeout(120_000);
+	appendToFixture('\n<details>\n<summary>推导 <b>一</b></summary>\n\n里面。\n\n</details>\n');
+	const mac = await device(browser);
+	const other = await device(browser);
+	await open(mac);
+	await open(other);
+	const title = (page: Page) => editor(page).locator('.toggle-summary');
+	await expect(title(other).locator('strong')).toHaveText('一');
+	// Both bound to the shared page (the body is drawn anew as it is, the caret at its start).
+	for (const [from, to, words] of [[mac, other, '甲窗'], [other, mac, '乙窗']] as const) {
+		await opening(from).click({ position: { x: 2, y: 8 } });
+		await from.keyboard.type(words);
+		await expect(opening(to)).toContainText(words);
+	}
+	await editor(mac).locator('.toggle-arrow').click();
+	await expect(editor(mac).getByText('里面。')).toBeHidden();
+	await editor(other).getByText('里面。').click();
+	await other.keyboard.press('End');
+	await other.keyboard.type('写');
+	await title(other).click();
+	await other.keyboard.press('End');
+	await other.keyboard.type('乙');
+	await expect(title(mac)).toContainText('一乙');
+	await expect(editor(mac).locator('.toggle-block')).toHaveClass(/is-folded/u);
+	await expect(editor(other).locator('.toggle-block')).not.toHaveClass(/is-folded/u);
+	await title(mac).click();
+	await mac.keyboard.press('Home');
+	await mac.keyboard.type('**甲**');
+	await expect(title(other).locator('strong').first()).toHaveText('甲');
+	await expect(editor(other).locator('.toggle-block')).toHaveCount(1);
+	await expect.poll(() => savedMarkdown().replaceAll('\r\n', '\n'), { timeout: 20_000 }).toMatch(/<summary><strong>甲<\/strong>推导 <strong>一(?:乙<\/strong>|<\/strong>乙)<\/summary>\n\n里面。写\n\n<\/details>/u);
 });
 
 test('another device comes in by 其他设备访问: its caret named by its name here', async ({ browser }) => {
