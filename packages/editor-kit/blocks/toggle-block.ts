@@ -12,6 +12,7 @@ import { changedRange } from '../changed-range.ts';
 import { undoBoundary } from '../undo-boundary.ts';
 import { literalDollarMarkName, liveMathKey, mathPendingMarkName } from '../math/inline/state.ts';
 import { registerContainer } from './containers.ts';
+import { foldToggleHeadings, toggleHeadings } from './heading-fold.ts';
 
 /**
  * Toggles, as Notion has them and GitHub writes them:
@@ -403,11 +404,14 @@ export function wrapInToggle(view: EditorView): boolean {
 	return true;
 }
 
-/** ⌥⌘T, as Notion's: every toggle opened; all open already, every one folded. */
+/** ⌥⌘T, as Notion's: every toggle and toggle heading opened; all open already, every one folded. */
 function foldAll(view: EditorView): boolean {
-	const all = toggleKeys(view.state.doc).map(({ pos }) => pos);
-	if (!all.length) return false;
-	view.dispatch(folding(view.state.tr, { folds: foldedPlaces(view.state).length ? [] : all }));
+	const { state } = view;
+	const all = toggleKeys(state.doc).map(({ pos }) => pos);
+	const headings = toggleHeadings(state);
+	if (!all.length && !headings.length) return false;
+	const shut = !foldedPlaces(state).length && !headings.some(({ folded }) => folded);
+	view.dispatch(foldToggleHeadings(state, folding(state.tr, { folds: shut ? all : [] }), shut));
 	return true;
 }
 

@@ -3,6 +3,7 @@ import { TextSelection, type EditorState } from 'prosemirror-state';
 import { t } from '@blog/i18n/index.mjs';
 
 import { containerBlock, containerBlocks, isContainerTitle } from './containers.ts';
+import { endWithSections, inSections, isToggleHeading } from './heading-sections.ts';
 
 /**
  * What a block turns into from its menu (转换成): Markdown's own kinds, or the name of a container registered to wrap
@@ -14,6 +15,10 @@ export type BlockTurn =
 	| 'h2'
 	| 'h3'
 	| 'h4'
+	| 'toggle-h1'
+	| 'toggle-h2'
+	| 'toggle-h3'
+	| 'toggle-h4'
 	| 'bullet'
 	| 'ordered'
 	| 'task'
@@ -51,6 +56,7 @@ const TURNS: { kind: BlockTurn; label: string }[] = [
 	{ kind: 'h2', label: t('标题 2') },
 	{ kind: 'h3', label: t('标题 3') },
 	{ kind: 'h4', label: t('标题 4') },
+	...[1, 2, 3, 4].map((level) => ({ kind: `toggle-h${level}`, label: t('折叠标题 {level}', { level }) })),
 	{ kind: 'bullet', label: t('无序列表') },
 	{ kind: 'ordered', label: t('有序列表') },
 	{ kind: 'task', label: t('待办') },
@@ -97,7 +103,7 @@ type KindSource = {
 
 /** The writing kind shown as current in the block menu. */
 export function blockKind(node: KindSource): string {
-	if (node.type.name === 'heading') return `h${node.attrs.level ?? 1}`;
+	if (node.type.name === 'heading') return `${node.attrs.toggle ? 'toggle-' : ''}h${node.attrs.level ?? 1}`;
 	if (node.type.name === 'bullet_list') return node.firstChild?.attrs.checked == null ? 'bullet' : 'task';
 	if (node.type.name === 'ordered_list') return 'ordered';
 	if (node.type.name === 'blockquote') return 'quote';
@@ -179,13 +185,25 @@ function held(node: ProseNode): ProseNode[] {
 	return blocks.length ? blocks : [node.type.schema.nodes.paragraph.create()];
 }
 
+/** A heading, a toggle heading (toggle-heading.ts). */
+const HEADING_KIND = /^(toggle-)?h([1-6])$/u;
+
+/** What turns to toggle headings: a toggle's title the heading, what was in the toggle as it is under it; else its writing. */
+function headed(node: ProseNode, kind: BlockTurn): ProseNode[] {
+	if (!containerBlock(node.type.name)?.title) return nodesFor(asParagraphs(node), kind);
+	const [first, ...rest] = asChildren(node);
+	const titled = isContainerTitle(first);
+	return [...nodesFor([node.type.schema.nodes.paragraph.create(null, titled ? first!.content : null)], kind), ...(titled ? rest : [first!, ...rest])];
+}
+
 function nodesFor(paragraphs: ProseNode[], kind: BlockTurn): ProseNode[] {
 	const schema = paragraphs[0]?.type.schema;
 	if (!schema) return [];
 	if (kind === 'paragraph') return paragraphs;
-	if (kind === 'h1' || kind === 'h2' || kind === 'h3' || kind === 'h4') {
-		const level = Number(kind.slice(1));
-		return paragraphs.map((paragraph) => schema.nodes.heading.create({ level }, paragraph.content));
+	const heading = HEADING_KIND.exec(kind);
+	if (heading) {
+		const attrs = { level: Number(heading[2]), ...(heading[1] ? { toggle: true } : {}) };
+		return paragraphs.map((paragraph) => schema.nodes.heading.create(attrs, paragraph.content));
 	}
 	if (kind === 'quote') return [schema.nodes.blockquote.create(null, paragraphs)];
 	if (kind === 'code') {
@@ -231,7 +249,7 @@ export function planBlockEdit(doc: ProseNode, pos: number, action: BlockAction):
 		return { from, to, nodes: [], cursor: from };
 	}
 	if (action.type !== 'turn' || blockKind(node) === action.kind) return null;
-	if (containerBlock(action.kind)?.spreads) return planTurn(doc, from, to, action.kind);
+	if (containerBlock(action.kind)?.spreads || (isToggleHeading(node) && wrapper(action.kind))) return planTurn(doc, from, to, action.kind);
 	const attrs = wrapper(action.kind);
 	if (attrs) {
 		// A callout or a toggle holds the block as it is; from the other one, what that held.
@@ -240,9 +258,7 @@ export function planBlockEdit(doc: ProseNode, pos: number, action: BlockAction):
 		const content = wrapper(blockKind(node)) ? Fragment.from(held(node)) : Fragment.from(node);
 		return { from, to, nodes: [type.create(attrs, content)], cursor: from + 2 };
 	}
-	const paragraphs = asParagraphs(node);
-	if (!paragraphs.length) return null;
-	const nodes = nodesFor(paragraphs, action.kind);
+	const nodes = action.kind.startsWith('toggle-h') ? headed(node, action.kind) : nodesFor(asParagraphs(node), action.kind);
 	if (!nodes.length) return null;
 	return { from, to, nodes, cursor: from + 1 };
 }
@@ -265,8 +281,12 @@ function turned(nodes: ProseNode[], kind: BlockTurn): ProseNode[] | null {
 		if (!type) return null;
 		// From the other wrapper, what it held.
 		const content = nodes.flatMap((node) => (wrapper(blockKind(node)) ? held(node) : [node]));
+		// A toggle heading and its section: a toggle with its words for the title.
+		const title = isToggleHeading(nodes[0]) && inSections(nodes).length === 1 ? schema.nodes[containerBlock(kind)?.title ?? ''] : undefined;
+		if (title?.validContent(nodes[0]!.content)) content[0] = title.create(null, nodes[0]!.content);
 		return [type.create(attrs, content)];
 	}
+	if (kind.startsWith('toggle-h')) return nodes.flatMap((node) => headed(node, kind));
 	if (LIST_KINDS.has(kind) && nodes.some((node) => LISTS.has(node.type.name))) return [asList(nodes, kind)];
 	const paragraphs = nodes.flatMap(asParagraphs);
 	return paragraphs.length ? nodesFor(paragraphs, kind) : null;
@@ -361,7 +381,10 @@ export function planTurn(doc: ProseNode, from: number, to: number, kind: BlockTu
 	// Whole blocks, at the top or of what holds them.
 	const level = levelOf($from, $to);
 	const start = $from.depth > level ? $from.before(level + 1) : from;
-	const end = $to.depth > level ? $to.after(level + 1) : Math.max(to, start + (doc.nodeAt(start)?.nodeSize ?? 0));
+	const last = $to.depth > level ? $to.after(level + 1) : Math.max(to, start + (doc.nodeAt(start)?.nodeSize ?? 0));
+	const wrapping = Boolean(wrapper(kind));
+	// What holds blocks takes a toggle heading with its section; else it is the heading alone that turns.
+	const end = wrapping || spread ? endWithSections(doc, start, last) : last;
 	const blocks: ProseNode[] = [];
 	doc.nodesBetween(start, end, (node, pos) => {
 		if (pos >= start && pos + node.nodeSize <= end) blocks.push(node);
@@ -372,7 +395,6 @@ export function planTurn(doc: ProseNode, from: number, to: number, kind: BlockTu
 		const made = spreadsAt($from, level + 1) ? spread.around(blocks) : null;
 		return made && { from: start, to: end, nodes: [made.node], cursor: start + made.caret };
 	}
-	const wrapping = Boolean(wrapper(kind));
 	const nodes: ProseNode[] = [];
 	let run: ProseNode[] = [];
 	const flush = () => {

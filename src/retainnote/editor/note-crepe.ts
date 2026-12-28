@@ -24,6 +24,7 @@ import { selectBlockForHandle } from '@blog/editor-kit/blocks/block-range.ts';
 import { calloutPlugins, type CalloutHost } from '@blog/editor-kit/blocks/callout-block.ts';
 import { figurePlugins, type FigureHost } from './figure-block';
 import { inlineMathPlugins } from '@blog/editor-kit/math/inline-math.ts';
+import { tableArrows } from '@blog/editor-kit/blocks/table-arrows.ts';
 import { tableCellBreaks } from '@blog/editor-kit/blocks/table-breaks.ts';
 import { tableEdgePlugins } from '@blog/editor-kit/blocks/table-edges.ts';
 import { arrangeToolbar } from './toolbar-order.ts';
@@ -292,6 +293,7 @@ export function createNoteCrepe({ root, opening, scroller, images, renderPreview
 	// 手绘标注: their spans read and written, drawn over the text (reading/annotations/).
 	crepe.editor.use(annotationPlugins);
 	crepe.editor.use(tableCellBreaks);
+	crepe.editor.use(tableArrows);
 	// Wide tables scrolled in a box out to the pane's edges; the「+」bars at each table's bottom and right; Tab in the
 	// last cell adds a row (table-edges.ts, table-grow.ts).
 	crepe.editor.use(tableEdgePlugins({ pane: scroller }));

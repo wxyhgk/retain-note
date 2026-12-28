@@ -201,17 +201,19 @@ export const tableShadesSyntax: MilkdownPlugin[] = [
 	shadedCell(tableHeaderSchema as unknown as typeof tableCellSchema, true),
 ].flat();
 
-/** Each shaded cell of the tables between `from` and `to`: its row's shade, or its column's. */
+/** Each cell of the tables between `from` and `to` that is shaded (its row's shade, or its column's) or in a title column (table-head-column.ts). */
 function shaded(doc: ProseNode, from: number, to: number): Decoration[] {
 	const found: Decoration[] = [];
 	doc.nodesBetween(from, to, (node, pos) => {
 		if (node.type.spec.tableRole !== 'table') return !node.isTextblock;
 		const { rows, columns } = tableShades(node);
-		if (rows.some(Boolean) || columns.some(Boolean)) {
+		const titles = Boolean(node.attrs.headColumn);
+		if (titles || rows.some(Boolean) || columns.some(Boolean)) {
 			node.forEach((row, rowOffset, rowIndex) => {
 				row.forEach((cell, cellOffset, column) => {
 					const shade = rows[rowIndex] ?? columns[column];
 					const at = pos + 1 + rowOffset + 1 + cellOffset;
+					if (titles && !column) found.push(Decoration.node(at, at + cell.nodeSize, { class: 'is-head-column' }));
 					if (shade) found.push(Decoration.node(at, at + cell.nodeSize, { class: `is-shade-${shade}` }));
 				});
 			});

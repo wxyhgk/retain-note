@@ -4,6 +4,7 @@ import type { EditorView } from '@milkdown/prose/view';
 import { $prose } from '@milkdown/utils';
 
 import { planBlockEdit, planTurn, TURN_DIGITS, type BlockEdit, type BlockTurn } from '@blog/editor-kit/blocks/block-actions.ts';
+import { pickedEnd } from '@blog/editor-kit/blocks/block-range.ts';
 import { containerBlock, isContainerTitle } from '@blog/editor-kit/blocks/containers.ts';
 
 /**
@@ -24,14 +25,14 @@ function turnOf(event: KeyboardEvent): BlockTurn | null {
 
 /** The change `kind` makes to what is selected; a line in a callout, a toggle or a column on its own, not the whole of that. */
 function planFor(doc: ProseNode, selection: Selection, kind: BlockTurn): BlockEdit | null {
-	const { $from, from, to } = selection;
+	const { $from, from } = selection;
 	for (let depth = $from.depth; depth > 0; depth -= 1) if ($from.node(depth).type.name.startsWith('table')) return null;
 	if (selection instanceof TextSelection && $from.sameParent(selection.$to) && $from.depth > 1 && !isContainerTitle($from.parent) && containerBlock($from.node(-1).type.name)) {
 		return planBlockEdit(doc, $from.before(), { type: 'turn', kind });
 	}
 	// In a toggle's title: its toggle.
 	if (selection instanceof TextSelection && $from.sameParent(selection.$to) && isContainerTitle($from.parent)) return planBlockEdit(doc, $from.before(-1), { type: 'turn', kind });
-	return planTurn(doc, from, to, kind);
+	return planTurn(doc, from, pickedEnd(selection), kind);
 }
 
 /** The lines of text between `from` and `to`: where each one's words start, and how long they are. */
@@ -61,7 +62,7 @@ export function turnIn(tr: Transaction, kind: BlockTurn): Transaction | null {
 	return tr.scrollIntoView();
 }
 
-function turn(view: EditorView, kind: BlockTurn): void {
+export function turn(view: EditorView, kind: BlockTurn): void {
 	const tr = turnIn(view.state.tr, kind);
 	if (tr) view.dispatch(tr);
 }

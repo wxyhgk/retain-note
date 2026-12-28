@@ -21,11 +21,11 @@ const FILE_META = [
 export const CORE_GUIDES = [
 	{
 		name: '基本文字', // i18n-ignore: for the AI
-		words: ['markdown', '标题', '列表', '待办', '任务列表', '引用', '分割线', '脚注', '粗体', '段落', 'heading', 'list', 'todo', 'quote', 'footnote'], // i18n-ignore: for the AI
+		words: ['markdown', '标题', '列表', '待办', '任务列表', '引用', '分割线', '脚注', '粗体', '段落', '折叠标题', 'heading', 'list', 'todo', 'quote', 'footnote'], // i18n-ignore: for the AI
 		when: '标题、列表、待办、引用、分割线、脚注、粗体', // i18n-ignore: for the AI
-		format: '普通 Markdown（CommonMark 加 GitHub 的扩展）。页面标题在属性 title 里，正文从 ## 开始。块与块之间空一行。', // i18n-ignore: for the AI
+		format: '普通 Markdown（CommonMark 加 GitHub 的扩展）。页面标题在属性 title 里，正文从 ## 开始。块与块之间空一行。标题的上一行写 <!-- toggle -->（中间不空行）是折叠标题：到下一个同级或更高的标题之前都收在它下面，点开再看。', // i18n-ignore: for the AI
 		options: [],
-		examples: [{ says: '常用的', markdown: '## 方法\n\n**粗体**、*斜体*、~~删除~~、`代码`，脚注[^1]。\n\n- 一项\n  - 下一级\n\n1. 第一步\n2. 第二步\n\n- [ ] 没做\n- [x] 做完\n\n> 引用\n\n---\n\n[^1]: 脚注的内容。' }], // i18n-ignore: for the AI
+		examples: [{ says: '折叠标题', markdown: '<!-- toggle -->\n## 推导\n\n点开才看到的内容。\n\n## 结论' }, { says: '常用的', markdown: '## 方法\n\n**粗体**、*斜体*、~~删除~~、`代码`，脚注[^1]。\n\n- 一项\n  - 下一级\n\n1. 第一步\n2. 第二步\n\n- [ ] 没做\n- [x] 做完\n\n> 引用\n\n---\n\n[^1]: 脚注的内容。' }], // i18n-ignore: for the AI
 		mistakes: ['下一级列表要缩进到上一级文字的位置：- 缩 2 格，1. 缩 3 格'], // i18n-ignore: for the AI
 		choose: ['要醒目的提醒用提示块，要收起来的用折叠块'], // i18n-ignore: for the AI
 	},
@@ -43,7 +43,7 @@ export const CORE_GUIDES = [
 		name: '表格', // i18n-ignore: for the AI
 		words: ['table', '单元格', 'csv'], // i18n-ignore: for the AI
 		when: '固定内容的小表', // i18n-ignore: for the AI
-		format: 'Markdown 表格：表头、分隔行（:--- 左、:---: 中、---: 右）、每行一行。格子里换行写 <br>，竖线写 \\|。', // i18n-ignore: for the AI
+		format: 'Markdown 表格：表头、分隔行（:--- 左、:---: 中、---: 右）、每行一行。格子里换行写 <br>，竖线写 \\|。第一列也是标题：表格上一行写 <!-- tablehead: column -->。', // i18n-ignore: for the AI
 		options: [],
 		examples: [{ says: '数字靠右', markdown: '| 方法 | 能量 / Eh |\n| :--- | ---: |\n| HF | -76.02 |\n| B3LYP | -76.41 |' }], // i18n-ignore: for the AI
 		mistakes: ['没有合并单元格；<table> 在编辑器里显示成源码', '表格前面要空一行'], // i18n-ignore: for the AI

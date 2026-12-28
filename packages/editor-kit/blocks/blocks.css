@@ -99,11 +99,19 @@
 .block-editor .milkdown .ProseMirror > [data-number]::before { content: attr(data-number); margin-right: 0.5em; color: rgb(var(--gray)); font-weight: 600; font-variant-numeric: tabular-nums; user-select: none; }
 /* A heading's section folded (heading-fold.ts): the arrow left of each of the article's own headings, pointed at
    (always, folded); what is under it hidden. 只看这一节: the bar over it, back to all of the article. */
-.block-editor .milkdown .ProseMirror > .fold-hidden { display: none; }
+.block-editor .milkdown .ProseMirror .fold-hidden { display: none; }
 .block-editor .milkdown .ProseMirror > :is(h1, h2, h3, h4, h5, h6) { position: relative; }
 .block-editor .milkdown .ProseMirror > :is(h1, h2, h3, h4, h5, h6)::after { content: ''; position: absolute; top: calc(0.65lh - 9px); left: -22px; width: 18px; height: 18px; border-radius: var(--retainnote-radius-xs, 4px); background-color: rgb(var(--gray)); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5'%3E%3Cpath d='M6 9 12 15 18 9'/%3E%3C/svg%3E") center / 14px no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5'%3E%3Cpath d='M6 9 12 15 18 9'/%3E%3C/svg%3E") center / 14px no-repeat; opacity: 0; cursor: pointer; transition: opacity var(--retainnote-dur-fast, 120ms), transform var(--retainnote-dur-fast, 120ms); }
 .block-editor .milkdown .ProseMirror > :is(h1, h2, h3, h4, h5, h6):hover::after { opacity: 0.75; }
 .block-editor .milkdown .ProseMirror > :is(h1, h2, h3, h4, h5, h6).is-folded::after { opacity: 0.75; transform: rotate(-90deg); }
+/* A toggle heading (toggle-heading.ts): its triangle in its own line, where a toggle's is, and always there; in a callout or
+   a column too. */
+.block-editor .milkdown .ProseMirror :is(h1, h2, h3, h4, h5, h6)[data-toggle-heading] { position: relative; padding-left: 30px; }
+.block-editor .milkdown .ProseMirror :is(h1, h2, h3, h4, h5, h6)[data-toggle-heading]::after { content: ''; position: absolute; top: calc(0.5lh - 10px); left: 0; display: block; width: 24px; height: 24px; border-radius: var(--retainnote-radius-xs, 4px); background-color: rgb(var(--gray-dark)); -webkit-mask: none; mask: none; clip-path: polygon(33% 33%, 67% 33%, 50% 67%); opacity: 1; cursor: pointer; transition: transform var(--retainnote-dur-fast, 120ms); }
+.block-editor .milkdown .ProseMirror :is(h1, h2, h3, h4, h5, h6)[data-toggle-heading].is-folded::after { opacity: 1; transform: rotate(-90deg); }
+@media (prefers-reduced-motion: reduce) {
+	.block-editor .milkdown .ProseMirror [data-toggle-heading]::after { transition: none; }
+}
 .block-editor .milkdown .fold-focus-bar { position: sticky; top: 0; z-index: 3; box-sizing: border-box; display: flex; align-items: center; gap: 8px; width: min(100%, var(--retainnote-editor-width)); margin: 0 auto; padding: 6px var(--retainnote-editor-padding); background: var(--surface); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption, 12px); }
 .block-editor .milkdown .fold-focus-bar[hidden] { display: none; }
 .block-editor .milkdown .fold-focus-back { padding: 2px 8px; border: 1px solid var(--retainnote-line-strong, rgb(var(--gray-light))); border-radius: var(--retainnote-radius-sm, 4px); background: transparent; color: rgb(var(--gray-dark)); font: inherit; cursor: pointer; }

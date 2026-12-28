@@ -4,6 +4,7 @@ import { Fragment, type Node as ProseNode } from '@milkdown/prose/model';
 
 import { BlockRangeSelection, coveredRange, selectableBlock, widerInColumns } from './block-range.ts';
 import { containerBlock, isContainerTitle } from './containers.ts';
+import { besideSection, endWithSections, isToggleHeading } from './heading-sections.ts';
 
 /**
  * Notion's keys for whole blocks:
@@ -23,8 +24,14 @@ import { containerBlock, isContainerTitle } from './containers.ts';
 
 export type Dispatch = (tr: Transaction) => void;
 
-/** The blocks in hand: those selected, or the one the caret (or text selection) is in. */
+/** The blocks in hand, a toggle heading with what it holds: moved, copied together. */
 function blocksInHand(state: EditorState): { from: number; to: number } | null {
+	const range = blocksAtHand(state);
+	return range && { from: range.from, to: endWithSections(state.doc, range.from, range.to) };
+}
+
+/** The blocks at hand: those selected, or the one the caret (or text selection) is in. */
+function blocksAtHand(state: EditorState): { from: number; to: number } | null {
 	const { selection, doc } = state;
 	if (selection instanceof BlockRangeSelection) return coveredRange(doc, selection.from, selection.to);
 	const first = selectableBlock(doc, selection.from);
@@ -98,6 +105,16 @@ export function moveBlocks(state: EditorState, direction: -1 | 1, dispatch?: Dis
 	const index = $from.index();
 	const end = state.doc.resolve(range.to).index($from.depth);
 	// A toggle's title stays first: a block under it goes out over the toggle.
+	// A toggle heading and its section, past the whole section beside it.
+	if (isToggleHeading(state.doc.nodeAt(range.from)) && range.to === endWithSections(state.doc, range.from, range.from + 1) && (direction < 0 ? index > 0 : end < parent.childCount)) {
+		const at = besideSection(state.doc, range.from, range.to, direction);
+		if (at === null || !dispatch) return true;
+		const tr = state.tr.insert(at, state.doc.slice(range.from, range.to).content);
+		tr.delete(tr.mapping.map(range.from, 1), tr.mapping.map(range.to, -1));
+		const landed = direction < 0 ? at : at - (range.to - range.from);
+		dispatch(tr.setSelection(shifted(state.selection, tr.doc, landed - range.from)).scrollIntoView());
+		return true;
+	}
 	const neighbour = direction < 0 ? (index > 0 && !isContainerTitle(parent.child(index - 1)) ? parent.child(index - 1) : null) : end < parent.childCount ? parent.child(end) : null;
 	if (neighbour) {
 		// At the page's end: nowhere to go, and the key is still taken.
@@ -167,7 +184,7 @@ export function growIntoBlocks(state: EditorState, direction: -1 | 1, atEdgeLine
 /** Selects the block being written in, as a click in its margin does. */
 export function selectBlockInHand(state: EditorState, dispatch?: Dispatch): boolean {
 	if (state.selection instanceof BlockRangeSelection) return false;
-	const range = blocksInHand(state);
+	const range = blocksAtHand(state);
 	if (!range) return false;
 	const last = selectableBlock(state.doc, range.to - 1);
 	const selection = BlockRangeSelection.tryCreate(state.doc, range.from, last && last.pos >= range.from ? last.pos : range.from);

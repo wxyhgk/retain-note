@@ -275,7 +275,7 @@ html .milkdown .milkdown-table-block .selectedCell::after { background-color: va
 .crepe-host .milkdown .ProseMirror .milkdown-table-block table { font-size: 0.875em; }
 .crepe-host .milkdown .ProseMirror .milkdown-table-block :is(th, td) { padding: 6px 10px; border-color: var(--retainnote-line); vertical-align: top; }
 .crepe-host .milkdown .ProseMirror .milkdown-table-block :is(th, td) p { padding: 0; line-height: 1.5; }
-.crepe-host .milkdown .ProseMirror .milkdown-table-block th { background: var(--retainnote-card); color: rgb(var(--gray-dark)); font-weight: 600; text-align: left; }
+.crepe-host .milkdown .ProseMirror .milkdown-table-block :is(th, td.is-head-column) { background: var(--retainnote-card); color: rgb(var(--gray-dark)); font-weight: 600; text-align: left; }
 /* Rows and columns shaded (table-shades.ts), over the header's own ground. */
 .crepe-host .milkdown .ProseMirror .milkdown-table-block :is(th, td).is-shade-light { background: var(--retainnote-shade-light); }
 .crepe-host .milkdown .ProseMirror .milkdown-table-block :is(th, td).is-shade-medium { background: var(--retainnote-shade-medium); }

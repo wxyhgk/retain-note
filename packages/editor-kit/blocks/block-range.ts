@@ -3,6 +3,8 @@ import { Selection, SelectionRange, TextSelection, type EditorState } from '@mil
 import type { Mappable } from '@milkdown/prose/transform';
 
 import { containerBlock, isContainerTitle } from './containers.ts';
+import { foldedSectionOver } from './heading-fold.ts';
+import { endWithSections, isToggleHeading } from './heading-sections.ts';
 
 function topBlock(doc: ProseNode, pos: number): { pos: number; node: ProseNode } | null {
 	if (!doc.childCount) return null;
@@ -85,7 +87,7 @@ function besideEachOther(doc: ProseNode, a: number, b: number): [ReturnType<type
 	return [at($a), at($b)];
 }
 
-/** Inclusive block span. A drag that crosses a list boundary selects the whole list. */
+/** Inclusive block span. A drag that crosses a list boundary selects the whole list; a toggle heading takes what it holds. */
 export function blockSpan(doc: ProseNode, anchorPos: number, headPos: number): BlockSpan | null {
 	let anchor = selectableBlock(doc, anchorPos);
 	let head = selectableBlock(doc, headPos);
@@ -100,7 +102,18 @@ export function blockSpan(doc: ProseNode, anchorPos: number, headPos: number): B
 	const endPos = Math.max(anchor.pos, head.pos);
 	const end = doc.nodeAt(endPos);
 	if (!end) return null;
-	return { from, to: endPos + end.nodeSize, anchor: anchor.pos, head: head.pos };
+	return { from, to: endWithSections(doc, from, endPos + end.nodeSize), anchor: anchor.pos, head: head.pos };
+}
+
+/**
+ * Where the blocks picked themselves end: a toggle heading picked last, at its own words' end, not at its section's (which
+ * goes with it when it is moved, copied or deleted). What only the heading takes: its colour, its kind, words typed.
+ */
+export function pickedEnd(selection: Selection): number {
+	const doc = selection.$from.doc;
+	const last = Math.max(selection.anchor, selection.head);
+	const node = selection instanceof BlockRangeSelection ? doc.nodeAt(last) : null;
+	return isToggleHeading(node) ? last + node!.nodeSize : selection.to;
 }
 
 /** `from`–`to`, or the whole list when it is all of a list's items. */
@@ -208,7 +221,16 @@ export function widerInColumns(doc: ProseNode, from: number, to: number): BlockR
 	return null;
 }
 
-function stepBlock(doc: ProseNode, pos: number, direction: -1 | 1): number | null {
+/** The block after (or before) the one at `pos`; over what a folded toggle heading hides, not into it. */
+function stepBlock(state: EditorState, pos: number, direction: -1 | 1): number | null {
+	const next = besideBlock(state.doc, pos, direction);
+	const folded = next === null ? null : foldedSectionOver(state, next);
+	if (!folded) return next;
+	if (direction < 0) return folded.pos;
+	return folded.end >= state.doc.resolve(folded.pos).end() ? null : (selectableBlock(state.doc, folded.end)?.pos ?? null);
+}
+
+function besideBlock(doc: ProseNode, pos: number, direction: -1 | 1): number | null {
 	const block = selectableBlock(doc, pos);
 	if (!block) return null;
 	if (direction < 0) {
@@ -254,7 +276,7 @@ function typeAtEnd(state: EditorState, text: string, dispatch?: (tr: EditorState
 	const selection = state.selection;
 	if (!(selection instanceof BlockRangeSelection)) return false;
 	if (!dispatch) return true;
-	const range = coveredRange(state.doc, selection.from, selection.to);
+	const range = coveredRange(state.doc, selection.from, pickedEnd(selection));
 	const end = TextSelection.near(state.doc.resolve(range.to), -1);
 	let tr = state.tr;
 	if (end instanceof TextSelection && end.$head.parent.inlineContent && end.head > range.from) {
@@ -301,13 +323,19 @@ export function blockRangeKey(
 	}
 	// Back to writing, as in Notion: Esc at the first block's start, ↩ at the last one's end.
 	if (key.key === 'Escape') return placeCaret(state, selection.from, 1, dispatch);
-	if (key.key === 'Enter') return placeCaret(state, selection.to, -1, dispatch);
+	if (key.key === 'Enter') return placeCaret(state, pickedEnd(selection), -1, dispatch);
 	if (key.key === 'ArrowUp' || key.key === 'ArrowDown') {
 		const direction = key.key === 'ArrowUp' ? -1 : 1;
 		// ⇧ grows or shrinks the selection at its head; without it, the next block on from its far edge in
 		// that direction (↑ after selecting downwards goes above the first block, not into the selection).
 		const from = key.shiftKey ? selection.head : direction < 0 ? Math.min(selection.anchor, selection.head) : Math.max(selection.anchor, selection.head);
-		const nextHead = stepBlock(state.doc, from, direction);
+		let nextHead = stepBlock(state, from, direction);
+		// On past what is selected already with a toggle heading: each press grows or shrinks what is selected.
+		while (key.shiftKey && nextHead !== null) {
+			const span = blockSpan(state.doc, selection.anchor, nextHead);
+			if (!span || span.from !== selection.from || span.to !== selection.to) break;
+			nextHead = stepBlock(state, nextHead, direction);
+		}
 		if (nextHead == null) {
 			const edge = direction < 0 ? selection.from : selection.to;
 			return placeCaret(state, edge, direction, dispatch);
@@ -332,6 +360,7 @@ export function selectBlockForHandle(state: EditorState, pos: number): Selection
 	const { selection } = state;
 	const node = state.doc.nodeAt(pos);
 	if (!node) return null;
-	if (selection instanceof BlockRangeSelection && selection.from <= pos && pos + node.nodeSize <= selection.to) return selection;
+	// One only held by the toggle heading selected over it is taken itself.
+	if (selection instanceof BlockRangeSelection && selection.from <= pos && pos + node.nodeSize <= pickedEnd(selection)) return selection;
 	return BlockRangeSelection.tryCreate(state.doc, pos, pos);
 }

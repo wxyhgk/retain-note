@@ -81,7 +81,7 @@ export function withLinkAt(body: string, line: string, after = ''): string {
 	const blocks = index.root.children!;
 	const name = wanted.replace(/^#+\s*/u, '');
 	const text = (node: BlockNode) => ownText(body, node).text;
-	const heading = blocks.findIndex((node) => node.type === 'heading' && (wordsOf(node.read).trim() === name || text(node).replace(/^#+\s*/u, '').trim() === name));
+	const heading = blocks.findIndex((node) => node.type === 'heading' && (wordsOf(node.read).trim() === name || text(node).replace(/^(?:<!--.*?-->\s*)?#+\s*/u, '').trim() === name));
 	if (heading >= 0) {
 		const depth = Number(blocks[heading]!.read.depth);
 		const next = blocks.findIndex((node, at) => at > heading && node.type === 'heading' && Number(node.read.depth) <= depth);
