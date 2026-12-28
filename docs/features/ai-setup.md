@@ -334,6 +334,11 @@ ACP 进程启动阶段计时默认关闭。临时诊断时以 `RETAINNOTE_ACP_ST
 - **代码**：`bin/retainnote`；`bin/retainnote.mjs`；`src/retainnote/ops/operations.mjs`（`OPERATIONS`）；`src/retainnote/ops/retainnote-ops.mjs`；说明在 `docs/ai-tools.md`
 - **测试**：`tests/retainnote-ops.test.ts`
 
+### AI 查块的写法，预览说清画没画出来
+- **怎么用**：让 AI 做分子、视频、提示块、能量图这类内容时，它先用 `block_guide`（`retainnote block-guide 分子`）查格式、参数和例子，不再翻 RetainNote 的源码，也不会放着自带的分子块不用、自己写查看器。写完用 `preview_page` 核对：分子几个原子、能不能画、错在第几行，哪个参数写错了，HTML 哪些在编辑器里显示成源码、哪些在博客上会去掉。要在浏览器里才能知道的，它会写明「要在页面里看」。自己装的插件带了说明也查得到。
+- **代码**：`src/retainnote/server/articles/block-guide.mjs`（`blockGuide`、`optionProblems`）、`core-block-guides.mjs`、`html-shown.mjs`、`article-preview.mjs`；各插件的 `plugins/<名字>/guide.mjs`；`packages/science/parsers/molecule-check.ts`；怎样给块写说明见 `docs/ai-tools.md`
+- **测试**：`src/retainnote/server/articles/block-guide.test.mjs`、`article-preview.test.mjs`
+
 ### AI 按块改正文、改表格一格
 - **怎么用**：AI 不用重写整篇，也不用照抄原文去匹配：在某一节末尾加一段、换掉一块、改块里几个字、删一块，或者只改表格的一格，其余部分一个字节都不变。你同时在别处改了页面，也能找对地方；认不准就不改，让 AI 重新挑。会去掉子页面的块时，AI 要写明页面留着还是进回收站。改之前的版本照旧存进历史。
 - **代码**：`packages/document/block-edits.ts`、`block-ids.ts`、`block-tree.ts`；`src/retainnote/ops/retainnote-ops.mjs`（`editBlocks`、`setCell`、`readBlocks`）；写法见 `docs/ai-tools.md`

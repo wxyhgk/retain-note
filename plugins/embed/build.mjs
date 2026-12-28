@@ -1,3 +1,4 @@
+import { guide } from './guide.mjs';
 import { EMBED_LANGUAGE, embedFigure, embedProblem, parseEmbed } from './embed.mjs';
 
 /**
@@ -9,7 +10,7 @@ export const name = 'block-embed';
 export const inject = ['blocks'];
 
 export function apply(ctx) {
-	ctx.blocks.register({ name, fence: EMBED_LANGUAGE, remark: embedBlock });
+	ctx.blocks.register({ name, fence: EMBED_LANGUAGE, remark: embedBlock, guide });
 }
 
 export function embedBlock(node, file) {

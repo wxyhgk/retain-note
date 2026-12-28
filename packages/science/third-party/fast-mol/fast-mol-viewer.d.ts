@@ -39,3 +39,8 @@ export type FastMolViewer = {
 };
 
 export function createViewer(target: HTMLElement | HTMLCanvasElement | string, options?: { theme?: string }): FastMolViewer;
+
+/** Its readers, which need no page: what `loadText` draws from, so what they refuse is not drawn. */
+export const io: {
+	parseStructure(text: string, format?: string): { symbols: string[]; frames: Float32Array[] };
+};

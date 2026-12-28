@@ -79,7 +79,7 @@
 - **测试**：`tests/e2e/chemistry.spec.ts`；`plugins/chemistry/test/science-retainnote-block.test.ts`
 
 ### 结构来自文章里的文件（@file）
-- **怎么用**：块里写 `@file ./assets/分子.xyz` 就画这个文件；把 `.xyz`、`.sdf`、`.mol`、`.smi`、`.gjf`、`.cube` 等文件拖进正文或从文件栏插入，自动变成这样的块，文件栏里用 ⬡ 标出。路径不对时文章照常打开，那一块说明原因。
+- **怎么用**：块里写 `@file ./assets/轨道.cube` 就画这个文件（目前只有 cube 会画，`.xyz`、`.sdf` 等只显示路径，要画就把内容直接写进块里）；把 `.xyz`、`.sdf`、`.mol`、`.smi`、`.gjf`、`.cube` 等文件拖进正文或从文件栏插入，自动变成这样的块，文件栏里用 ⬡ 标出。路径不对时文章照常打开，那一块说明原因。
 - **代码**：`plugins/chemistry/retainnote.ts`（`files`）、`packages/science/parsers/resource-reference.ts`、`packages/science/browser/resource-context.ts`
 - **测试**：`tests/e2e/editor-files.spec.ts`、`tests/e2e/chemistry.spec.ts`
 

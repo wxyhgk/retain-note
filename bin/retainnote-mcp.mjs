@@ -4,10 +4,11 @@
 // alone, anything else goes to stderr.
 import { createInterface } from 'node:readline';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cacheFolder, ownEnv } from '../src/retainnote/server/own-names.mjs';
+import { retainnoteBlogRoot } from '../src/retainnote/server/articles/page-version.mjs';
 
 import { errorDetail } from '../src/retainnote/ops/error-detail.mjs';
 import { OPERATIONS } from '../src/retainnote/ops/operations.mjs';
@@ -107,7 +108,7 @@ const notesTools = [
 	},
 ];
 const panelNoteOperations = new Set([
-	'list_pages', 'page_tree', 'search_pages', 'search_passages', 'backlinks', 'read_page', 'read_database', 'preview_page', 'list_templates', 'list_pending_review',
+	'list_pages', 'page_tree', 'search_pages', 'search_passages', 'backlinks', 'read_page', 'read_database', 'preview_page', 'block_guide', 'list_templates', 'list_pending_review',
 ]);
 const tools = panelReadOnly ? [...controls.filter(({ name }) => name !== 'control_write'), ...OPERATIONS.filter(({ name }) => panelNoteOperations.has(name))]
 	: controlsOnly ? controls
@@ -243,7 +244,10 @@ const VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const INSTRUCTIONS = [
 	'RetainNote 的每篇笔记保存在 blog/<文件夹名>/index.md，使用普通 Markdown，开头是 YAML 属性。',
 	'页面可以挂在别的页面下面（属性 parent），组成一棵树；新建的都是草稿。',
-	'写作约定见 blog/AGENTS.md。改页面优先用这些工具：它们会顺带改好链接、存历史版本、复制图片。',
+	'要写分子、提示块、视频这类不熟悉的块，先用 block_guide 查写法；有自带的块就不要自己写交互模块，也不要翻 RetainNote 的源码或安装目录。',
+	// The author's own rules, when there are any: named only then, so that none is looked for.
+	...(existsSync(join(retainnoteBlogRoot(root), 'AGENTS.md')) ? ['作者自己的写作约定见 blog/AGENTS.md。'] : []),
+	'改页面优先用这些工具：它们会顺带改好链接、存历史版本、复制图片。',
 	'作者现在在 RetainNote 里开着哪篇、选中了哪几行：control_read 读 /pages/open（作者说「当前」「这篇」时先读它，不要截屏去看）。',
 	'Agent API 另有 notes.create、notes.search、notes.get、notes.update；note:// URI 指向笔记。notes.create/update 必须带 idempotencyKey，重试同一请求时复用原 key。',
 ].join('\n');
@@ -262,7 +266,7 @@ async function handle(message) {
 				protocolVersion: VERSIONS.includes(asked) ? asked : VERSIONS[0],
 				capabilities: { tools: {}, ...(hasResources ? { resources: { subscribe: false, listChanged: false } } : {}) },
 				serverInfo: { name: 'retainnote', version: packageVersion },
-				instructions: panelReadOnly ? `Read-only RetainNote note and control tools. Start with search_pages for a title or phrase, list_pages with fields ["slug","title","description"] for a compact catalog, or control_list for live controls. Which note the author has open now in RetainNote (and the lines selected): control_read /pages/open — read it when they say "this page" / 「当前」「这篇」, instead of looking at the screen.${delegates ? ' Use delegate_to_agent, get_delegation_status and cancel_delegation to hand independent sub-tasks to other AIs of RetainNote. Use set_timer (list_timers, cancel_timer) to be reminded in this conversation later, instead of waiting in a turn. Use configure_chat_model for Pi, OpenCode, Claude Code or Codex. For an ACP agent such as Qwen Code, use agents.list and agents.set_model. Configuration writes require local confirmation.' : ''} These tools only read pages: to create, change or publish a page use the retainnote command in your terminal (create-page, update-page, edit-page, edit-blocks, set-cell, set-row-props, edit-database; on Windows bin/retainnote.cmd or bin/retainnote.ps1 when bin/ is on PATH). Read the target page before editing. For new pages use retainnote create-page --title "Title" --body "@body.md". For an existing page with only frontmatter use retainnote update-page --slug SLUG --body "@body.md". For partial edits use retainnote edit-page --slug SLUG --edits "@edits.json". Use UTF-8 files and quote the whole @path, especially in PowerShell. Verify the write before reporting success. A database (数据库) is read with read_database.${modding ? ' To change RetainNote itself (a button, a card, its words, its look) when the author asks: mods_* tools (改装): mods_ui_map shows the slots on screen and their ids, mods_write writes a mod (the author is asked first), mods_check and mods_list say how it loaded, mods_undo undoes it. Never edit RetainNote\'s own code for that.' : ''}` : INSTRUCTIONS,
+				instructions: panelReadOnly ? `Read-only RetainNote note and control tools. Start with search_pages for a title or phrase, list_pages with fields ["slug","title","description"] for a compact catalog, or control_list for live controls. Which note the author has open now in RetainNote (and the lines selected): control_read /pages/open — read it when they say "this page" / 「当前」「这篇」, instead of looking at the screen.${delegates ? ' Use delegate_to_agent, get_delegation_status and cancel_delegation to hand independent sub-tasks to other AIs of RetainNote. Use set_timer (list_timers, cancel_timer) to be reminded in this conversation later, instead of waiting in a turn. Use configure_chat_model for Pi, OpenCode, Claude Code or Codex. For an ACP agent such as Qwen Code, use agents.list and agents.set_model. Configuration writes require local confirmation.' : ''} These tools only read pages: to create, change or publish a page use the retainnote command in your terminal (create-page, update-page, edit-page, edit-blocks, set-cell, set-row-props, edit-database; on Windows bin/retainnote.cmd or bin/retainnote.ps1 when bin/ is on PATH). Before writing a kind of block you do not know (molecules, callouts, video), call block_guide; use a built-in block rather than writing a widget, and never search RetainNote's source or install folder. Read the target page before editing. For new pages use retainnote create-page --title "Title" --body "@body.md". For an existing page with only frontmatter use retainnote update-page --slug SLUG --body "@body.md". For partial edits use retainnote edit-page --slug SLUG --edits "@edits.json". Use UTF-8 files and quote the whole @path, especially in PowerShell. Verify the write before reporting success. A database (数据库) is read with read_database.${modding ? ' To change RetainNote itself (a button, a card, its words, its look) when the author asks: mods_* tools (改装): mods_ui_map shows the slots on screen and their ids, mods_write writes a mod (the author is asked first), mods_check and mods_list say how it loaded, mods_undo undoes it. Never edit RetainNote\'s own code for that.' : ''}` : INSTRUCTIONS,
 			});
 		}
 		case 'ping':

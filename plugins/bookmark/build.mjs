@@ -1,5 +1,6 @@
 import { t } from '@blog/i18n/index.mjs';
 import { BOOKMARK_LANGUAGE, bookmarkCard, parseBookmark, webAddress } from './bookmark.mjs';
+import { guide } from './guide.mjs';
 
 /**
  * The blog's build: a ```bookmark fence becomes its card (bookmark.mjs),
@@ -12,7 +13,7 @@ export const name = 'block-bookmark';
 export const inject = ['blocks'];
 
 export function apply(ctx) {
-	ctx.blocks.register({ name, fence: BOOKMARK_LANGUAGE, remark: bookmarkFigure });
+	ctx.blocks.register({ name, fence: BOOKMARK_LANGUAGE, remark: bookmarkFigure, guide });
 }
 
 export function bookmarkFigure(node, file) {

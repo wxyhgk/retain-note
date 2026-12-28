@@ -11,7 +11,8 @@ import { INDEX as INDEX_FILE, PREFERENCES as PREFERENCES_FILE } from './agent-me
  * - `retainnoteTell` (AgentSessions' `tell`, InlineAi's through it): how the AI is told where the author is: the article
  *   open by its title and file, its writing rules in ai/brief.md (blog/AGENTS.md: read them first), titles in 《》 for
  *   the RetainNote to make links of, and the widgets in the answers, all marked `<retainnote-context>`;
- *   also what the AI in the editor is told about the note it helps change (written as blog/AGENTS.md says);
+ *   also what the AI in the editor is told about the note it helps change (block_guide for how a block is written:
+ *   the notes may have no blog/AGENTS.md);
  * - `retainnoteChatPage` (ChatStore's `page`): a conversation's page as an article's draft (YAML frontmatter, `draft:
  *   true`), what the author said in a ` ```ask ` block, so that the RetainNote opens it as a page;
  * - `NO_PUSH_HELPER` (noPushEnv's `helper`): bin/git-remote-retainnote-ai-may-not-push, on the PATH of the programs the
@@ -42,6 +43,7 @@ const EDIT_RULE = [
 	'新建用 create_page（retainnote create-page --title "标题" --body "@body.md"）。已有页面正文为空时用 update_page（retainnote update-page --slug 页面 --body "@body.md"）填入正文。属性用 update_page 修改。', // i18n-ignore: for the AI
 	'已有正文的局部修改或续写，用同一次读取的原文，在一次 edit_page 调用里交出 edits 数组。只提供终端时，用 retainnote edit-page --slug 页面 --edits "@edits.json"。文件用 UTF-8，@路径要加引号。', // i18n-ignore: for the AI
 	'在某一节加内容、整块替换或删除，用 edit_blocks（retainnote edit-blocks --slug 页面 --edits "@edits.json"），在某节末尾插入只要写标题。改 Markdown 表格的一格用 set_cell（retainnote set-cell）。块的编号用 read_page 加 blocks: true（--blocks true）读出。', // i18n-ignore: for the AI
+	'写不熟悉的块（分子、提示块、视频……）先用 block_guide 查写法（retainnote block-guide 分子）；有自带的块就不要自己写交互模块，不要去翻 RetainNote 的源码或安装目录。', // i18n-ignore: for the AI
 ].join('\n');
 
 /** Whether an article has its ai/brief.md (blog/AGENTS.md: read it first), said, so that one not there is not tried for. */
@@ -177,7 +179,7 @@ export const retainnoteTell = {
 	context: contextBlock,
 	// Either name of the mark: conversations of before 2026-11-23 have the old one.
 	untold: (told) => told.split('<retainnote-context>')[0],
-	editing: (article) => `你在 RetainNote 里帮作者修改 Markdown 笔记《${article.title}》，文件 ${article.path}。写法见 blog/AGENTS.md。`, // i18n-ignore: for the AI
+	editing: (article) => `你在 RetainNote 里帮作者修改 Markdown 笔记《${article.title}》，文件 ${article.path}。不熟悉的块先用 block_guide（命令 retainnote block-guide）查写法。`, // i18n-ignore: for the AI
 	// A link said alone: the page read first, told with it.
 	before: (text) => readLinkFirst(text),
 };

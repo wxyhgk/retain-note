@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { t } from '@blog/i18n/index.mjs';
 
 import { APP_LANGUAGE, appShown, picturePaths } from './app-blocks.mjs';
+import { guide, guideOfApp } from './guide.mjs';
 
 /**
  * The blog's build: an app's block (app-blocks.mjs) is the picture the app kept for it, a figure like any other. One
@@ -37,10 +38,10 @@ export function appBlocks(folder = fileURLToPath(new URL('../../apps', import.me
 }
 
 export function apply(ctx) {
-	ctx.blocks.register({ name: 'app-page', fence: APP_LANGUAGE, remark: appPage });
+	ctx.blocks.register({ name: 'app-page', fence: APP_LANGUAGE, remark: appPage, guide });
 	for (const block of appBlocks()) {
 		try {
-			ctx.blocks.register({ name: `app-block-${block.fence}`, fence: block.fence, remark: (node, file) => blockPicture(block, node, file) });
+			ctx.blocks.register({ name: `app-block-${block.fence}`, fence: block.fence, remark: (node, file) => blockPicture(block, node, file), guide: guideOfApp(block) });
 		} catch (error) {
 			// A fence another plugin has: its block stays that plugin's.
 			console.warn(`[app-blocks] ${error instanceof Error ? error.message : error}`); // i18n-ignore: developer log
