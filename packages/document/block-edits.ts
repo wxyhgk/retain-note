@@ -1,17 +1,22 @@
 import { t } from '@blog/i18n/index.mjs';
 
-import { blockId, BlockEditError, candidatesOf, findBlock, findSection, firstLine, idOf, indexBlocks, type BlockIndex } from './block-ids.ts';
+import { blockId, BlockEditError, candidatesOf, findBlock, findRun, findSection, firstLine, idOf, indexBlocks, type BlockIndex } from './block-ids.ts';
 import { blocksIn, isSimple, linePrefix, ownText, readBlockTree, wordsOf, type BlockNode, type MdNode } from './block-tree.ts';
 
 /**
- * An article changed by its blocks: some put in, replaced, taken out, some words of one or one cell of a table changed,
- * all in one go or none. Only the characters of those blocks change (and the blank lines beside one put in or taken out,
+ * An article changed by its blocks: some put in, replaced, moved, taken out, some words of one or one cell of a table
+ * changed, all in one go or none. Only the characters of those blocks change (and the blank lines beside one put in or taken out,
  * and the number of an ordered list's new first item); then the whole is read again, and it has to say what it said
  * but for them, or nothing is changed (STRUCTURE_CHANGED).
  */
 
+/** Where blocks are put: beside a block, or at an end of a section or (no section) of the page; at its end when nothing is said. */
+export type BlockPlace = { before?: string; after?: string; section?: string; at?: 'start' | 'end' };
+
 export type BlockEdit =
-	| { op: 'insert'; markdown: string; before?: string; after?: string; section?: string; at?: 'start' | 'end' }
+	| ({ op: 'insert'; markdown: string } & BlockPlace)
+	/** `through`: the last of several one beside another, `id` the first. */
+	| ({ op: 'move'; id: string; through?: string } & BlockPlace)
 	| { op: 'replace'; id: string; markdown: string }
 	| { op: 'replace_text'; id: string; old: string; new: string }
 	| { op: 'delete'; id: string };
@@ -24,6 +29,8 @@ export type BlockEditResult = {
 	ids: string[];
 	/** The line of the body the first of them is on, from 1. */
 	line?: number;
+	/** Of a move to where the blocks are already. */
+	unchanged?: true;
 };
 
 export type BlockEditPlan = {
@@ -39,7 +46,8 @@ export type BlockEditPlan = {
 
 /** What the page is to be once changed, a block at a time. */
 type Wanted = { type: string; means: string; children: Wanted[] | null; was: BlockNode | null; edit: number; now?: BlockNode };
-type Added = { edit: number; text: string; wanted: Wanted[] };
+/** `moved`: the blocks of the page put there, their text taken as it is in the file; `text` is then empty. */
+type Added = { edit: number; text: string; wanted: Wanted[]; moved?: BlockNode[] };
 type Slot = { node: BlockNode; before: Added[]; after: Added[]; gone: boolean; instead: Added | null };
 type TextEdit = { edit: number; from: number; to: number; text: string };
 type Splice = { from: number; to: number; text: string };
@@ -47,9 +55,9 @@ type Splice = { from: number; to: number; text: string };
 const ITEM = /^([-*+]|\d{1,9}[.)])([ \t]*)/u;
 const newlines = (text: string) => text.match(/\r\n|\r|\n/gu)?.length ?? 0;
 
-/** Lines put where the blocks around are: `prefix` before each after the first. */
+/** Lines put where the blocks around are: `prefix` before each after the first. The spaces of a line of only spaces stay: in code they are the code's. */
 function under(prefix: string, text: string, newline: string): string {
-	return text.split('\n').map((line, index) => (index === 0 ? line : line.trim() ? prefix + line : prefix.trimEnd())).join(newline);
+	return text.split('\n').map((line, index) => (index === 0 ? line : line ? prefix + line : prefix.trimEnd())).join(newline);
 }
 
 /** Markdown as given, without blank lines around it. */
@@ -138,7 +146,7 @@ function verify(index: BlockIndex, body: string, wanted: Wanted[]): { now: Block
 	const seen = { activated, merged: [] as BlockNode[], works: [] as BlockNode[] };
 	const wrong = check(wanted, now.root.children!, null, seen);
 	if (wrong) {
-		if (wrong.was) {
+		if (wrong.was && !wrong.edit) {
 			throw new BlockEditError('STRUCTURE_CHANGED', t('没有改：这样改会牵动别的块「{text}」', { text: firstLine(index, wrong.was) }),
 				t('它会并进旁边的内容，或者还在用这次去掉的脚注、链接定义。把它一起改，或者换一种写法'), index.of.has(wrong.was) ? candidatesOf(index, [wrong.was]) : undefined);
 		}
@@ -198,6 +206,23 @@ class Change {
 		return { edit, text, wanted: blocks.map((node) => wantedOf(node, edit)) };
 	}
 
+	/** Blocks of the page to be put beside `beside`, meaning there what they mean where they are. */
+	moved(edit: number, nodes: BlockNode[], beside: BlockNode | null): Added {
+		const same = (node: BlockNode): Wanted => ({ type: node.type, means: node.means, children: node.children?.map(same) ?? null, was: node, edit });
+		if (beside?.type === 'list_item') {
+			const items = nodes.flatMap((node) => (node.type === 'list' ? node.children! : [node]));
+			if (items.some((node) => node.type !== 'list_item')) {
+				throw new BlockEditError('INVALID_ARGUMENTS', t('第 {edit} 条要移到列表项之间，移的却不是列表项', { edit }), t('要放在整个列表前后，用列表那一块的编号；要放进某一项里，用那一项里面的块的编号'));
+			}
+			return { edit, text: '', wanted: items.map(same), moved: items };
+		}
+		const wanted = nodes.map(same);
+		if (nodes[0]!.type !== 'list_item') return { edit, text: '', wanted, moved: nodes };
+		// Items out of their list are a list of their own.
+		const [list] = readGiven(ownText(this.index.body, { from: nodes[0]!.from, to: nodes.at(-1)!.to }).text, this.names);
+		return { edit, text: '', wanted: [{ type: 'list', means: list!.means, children: wanted, was: null, edit }], moved: nodes };
+	}
+
 	/** A list whose items all go, goes; so does a quote or a footnote with nothing left in it. */
 	settle(): void {
 		for (let again = true; again;) {
@@ -215,7 +240,7 @@ class Change {
 	/** One block changed twice, or in one that goes: which is meant cannot be told. */
 	refuseOverlaps(touched: Map<BlockNode, number>): void {
 		for (const node of [...this.slots.keys(), ...touched.keys()]) {
-			for (let up: BlockNode | null = this.slots.has(node) && !touched.has(node) ? node : node.parent; up; up = up.parent) {
+			for (let up: BlockNode | null = this.slots.has(node) ? node : node.parent; up; up = up.parent) {
 				if (touched.has(up)) throw new BlockEditError('INVALID_ARGUMENTS', t('第 {edit} 条改的那一块里，还有别的改动', { edit: touched.get(up)! }), t('同一处只改一次：只改外面那一块，或者只改里面的'));
 			}
 		}
@@ -242,6 +267,23 @@ class Change {
 
 	#text(node: BlockNode): string {
 		return this.#spliced(node.from, node.to, this.#splices(node));
+	}
+
+	/** Blocks one beside another as they are in the file, for lines that begin with `prefix`. */
+	#carried(first: BlockNode, last: BlockNode, prefix: string): string {
+		const { body } = this.index;
+		if (linePrefix(body, first.from) === prefix) return body.slice(first.from, last.to);
+		return under(prefix, ownText(body, { from: first.from, to: last.to }).text, this.newline);
+	}
+
+	/** An item moved to a list with `mark` (and `space` after it, in a list it was not in), the rest of its first line and the lines under it as they were when they need not move. */
+	#item(node: BlockNode, mark: string, space: string | null, prefix: string): string {
+		const own = ownText(this.index.body, node).text;
+		const had = ITEM.exec(own)![1]!;
+		const { width, text } = itemOf(own);
+		const after = space ?? ' '.repeat(width - had.length);
+		if (mark.length + after.length === width) return mark + this.#carried(node, node, prefix).slice(had.length);
+		return text ? mark + after + under(prefix + ' '.repeat(mark.length + after.length), text, this.newline) : mark;
 	}
 
 	/** The blocks of `parent` as they are to be, one after another. */
@@ -294,16 +336,29 @@ class Change {
 				text += own;
 				return;
 			}
+			const { moved } = part.added;
 			if (!items) {
-				text += under(prefix, part.added.text, newline);
+				text += moved ? this.#carried(moved[0]!, moved.at(-1)!, prefix) : under(prefix, part.added.text, newline);
 				return;
 			}
-			text += itemsOf(part.added.text).map((item) => {
+			const space = /^ {1,4}$/u.test(first![2]!) ? first![2]! : ' ';
+			const next = () => {
 				if (!every) number += 1;
-				const mark = ordered ? `${number}${first![1]!.at(-1)}` : first![1]!;
-				const space = /^ {1,4}$/u.test(first![2]!) ? first![2]! : ' ';
-				return item ? mark + space + under(prefix + ' '.repeat(mark.length + space.length), item, newline) : mark;
-			}).join((apart ? newline + prefix.trimEnd() + newline : newline) + prefix);
+				return ordered ? `${number}${first![1]!.at(-1)}` : first![1]!;
+			};
+			const between = (apart ? newline + prefix.trimEnd() + newline : newline) + prefix;
+			if (!moved) {
+				text += itemsOf(part.added.text).map((item) => {
+					const mark = next();
+					return item ? mark + space + under(prefix + ' '.repeat(mark.length + space.length), item, newline) : mark;
+				}).join(between);
+				return;
+			}
+			moved.forEach((node, at) => {
+				const own = node.parent === parent;
+				if (at > 0) text += own ? body.slice(moved[at - 1]!.to, node.from) : between;
+				text += this.#item(node, next(), own ? null : space, prefix);
+			});
 		});
 		return text;
 	}
@@ -342,24 +397,44 @@ class Change {
 /** The items of a list as given, each without its mark. */
 function itemsOf(text: string): string[] {
 	const list = readBlockTree(text).children!.find((node) => node.type === 'list')!;
-	return list.children!.map((node) => {
-		const own = ownText(text, node).text;
-		const mark = ITEM.exec(own)!;
-		const width = mark[2]!.length > 4 || !mark[2] ? mark[1]!.length + 1 : mark[0].length;
-		return own.slice(Math.min(width, own.length)).split('\n').map((line, at) => (at === 0 ? line : line.replace(new RegExp(`^ {0,${width}}`, 'u'), ''))).join('\n');
-	});
+	return list.children!.map((node) => itemOf(ownText(text, node).text).text);
+}
+
+/** An item's Markdown without its mark, and how far that puts its lines in. */
+function itemOf(own: string): { width: number; text: string } {
+	const mark = ITEM.exec(own)!;
+	const width = mark[2]!.length > 4 || !mark[2] ? mark[1]!.length + 1 : mark[0].length;
+	return { width, text: own.slice(Math.min(width, own.length)).split('\n').map((line, at) => (at === 0 ? line : line.replace(new RegExp(`^ {0,${width}}`, 'u'), ''))).join('\n') };
 }
 
 /** The names the body and what is put in it define, to read what is put in as it reads there. */
 function namesOf(index: BlockIndex, texts: string[]): string[] {
 	const names = new Map<string, string>();
-	const take = (root: BlockNode) => definitionsOf(root).forEach((node, key) => names.set(key, `${definitionName(node)}: x`));
-	take(index.root);
-	for (const text of texts) if (text.includes(']:')) take(readBlockTree(text.replace(/\r\n?/gu, '\n')));
+	// A link's address says whether a line of it alone is a page's block.
+	const take = (body: string, root: BlockNode) => definitionsOf(root).forEach((node, key) => names.set(key, node.type === 'link_def' ? ownText(body, node).text : `${definitionName(node)}: x`));
+	take(index.body, index.root);
+	for (const text of texts) if (text.includes(']:')) take(text, readBlockTree(text));
 	return [...names.values()];
 }
 
 const lineAt = (body: string, at: number) => newlines(body.slice(0, at)) + 1;
+
+/** Where in the page a place is: before or after which block; `heading`, of the section it is an end of. Null: in a page with nothing in it. */
+function placeOf(index: BlockIndex, place: BlockPlace, edit: number): { node: BlockNode; side: 'before' | 'after'; heading?: BlockNode } | null {
+	const places = [place.before, place.after, place.section].filter((each) => each !== undefined);
+	if (places.length > 1 || (place.at !== undefined && (place.before !== undefined || place.after !== undefined || !['start', 'end'].includes(place.at)))) {
+		throw new BlockEditError('INVALID_ARGUMENTS', t('第 {edit} 条的位置写重了', { edit }), t('before、after、section 只给一个；at 写 start 或 end，和 section 一起用，或单独用表示整页'));
+	}
+	if (place.before !== undefined) return { node: findBlock(index, place.before), side: 'before' };
+	if (place.after !== undefined) return { node: findBlock(index, place.after), side: 'after' };
+	const blocks = index.root.children!;
+	if (place.section !== undefined) {
+		const { heading, to } = findSection(index, String(place.section));
+		return { node: place.at === 'start' ? heading : blocks[to - 1]!, side: 'after', heading };
+	}
+	if (!blocks.length) return null;
+	return place.at === 'start' ? { node: blocks[0]!, side: 'before' } : { node: blocks.at(-1)!, side: 'after' };
+}
 
 /** `body` with `edits` made, each block named as in `body` before any of them. Throws BlockEditError, and then none is made. */
 export function editBlocks(body: string, edits: readonly BlockEdit[]): BlockEditPlan {
@@ -371,27 +446,47 @@ export function editBlocks(body: string, edits: readonly BlockEdit[]): BlockEdit
 		touched.set(node, edit);
 	};
 	const texts = new Map<BlockNode, number>();
+	const moved = new Map<BlockNode, number>();
+	/** Moves to where the blocks are. */
+	const still = new Map<number, BlockNode[]>();
+	/** What the place of each edit was told by: a block, or a section's heading. */
+	const places: Array<{ edit: number; beside: BlockNode | null }> = [];
+	const besideOf = (edit: BlockPlace, place: ReturnType<typeof placeOf>) => place?.heading ?? (edit.before !== undefined || edit.after !== undefined ? place!.node : null);
 	edits.forEach((edit, order) => {
 		const number = order + 1;
 		if (edit.op === 'insert') {
-			const places = [edit.before, edit.after, edit.section].filter((place) => place !== undefined);
-			if (places.length > 1 || (edit.at !== undefined && (edit.before !== undefined || edit.after !== undefined || !['start', 'end'].includes(edit.at)))) {
-				throw new BlockEditError('INVALID_ARGUMENTS', t('第 {edit} 条的位置写重了', { edit: number }), t('before、after、section 只给一个；at 写 start 或 end，和 section 一起用，或单独用表示整页'));
+			const place = placeOf(index, edit, number);
+			const added = change.added(number, edit.markdown, 'insert', edit.before !== undefined || edit.after !== undefined ? place!.node : null);
+			if (place) change.slot(place.node)[place.side].push(added);
+			else change.alone.push(added);
+			places.push({ edit: number, beside: besideOf(edit, place) });
+			return;
+		}
+		if (edit.op === 'move') {
+			const nodes = findRun(index, edit.id, edit.through);
+			if (edit.before === undefined && edit.after === undefined && edit.section === undefined && edit.at === undefined) {
+				throw new BlockEditError('INVALID_ARGUMENTS', t('第 {edit} 条没写移到哪里', { edit: number }), t('写 before、after、section，或只写 at 表示整页的开头、末尾'));
 			}
-			if (edit.before !== undefined || edit.after !== undefined) {
-				const node = findBlock(index, edit.before ?? edit.after);
-				const slot = change.slot(node);
-				(edit.before !== undefined ? slot.before : slot.after).push(change.added(number, edit.markdown, 'insert', node));
+			const place = placeOf(index, edit, number)!;
+			nodes.forEach((node) => touch(node, number));
+			const inside = (node: BlockNode | null): boolean => node !== null && (nodes.includes(node) || inside(node.parent));
+			if ((place.heading && nodes.includes(place.heading)) || inside(place.node.parent)) {
+				throw new BlockEditError('INVALID_ARGUMENTS', t('第 {edit} 条要把一块移到它自己里面', { edit: number }), t('换一个不在这一块里的位置'));
+			}
+			places.push({ edit: number, beside: besideOf(edit, place) });
+			const siblings = nodes[0]!.parent!.children!;
+			const at = siblings.indexOf(place.node) + (place.side === 'after' ? 1 : 0);
+			const from = siblings.indexOf(nodes[0]!);
+			if (place.node.parent === nodes[0]!.parent && at >= from && at <= from + nodes.length) {
+				still.set(number, nodes);
 				return;
 			}
-			const added = change.added(number, edit.markdown, 'insert', null);
-			const blocks = index.root.children!;
-			if (edit.section !== undefined) {
-				const section = findSection(index, String(edit.section));
-				change.slot(edit.at === 'start' ? section.heading : blocks[section.to - 1]!).after.push(added);
-			} else if (!blocks.length) change.alone.push(added);
-			else if (edit.at === 'start') change.slot(blocks[0]!).before.push(added);
-			else change.slot(blocks.at(-1)!).after.push(added);
+			const added = change.moved(number, nodes, edit.before !== undefined || edit.after !== undefined ? place.node : null);
+			change.slot(place.node)[place.side].push(added);
+			for (const node of nodes) {
+				change.slot(node).gone = true;
+				moved.set(node, number);
+			}
 			return;
 		}
 		if (edit.op === 'replace') {
@@ -406,7 +501,7 @@ export function editBlocks(body: string, edits: readonly BlockEdit[]): BlockEdit
 			change.slot(node).gone = true;
 			return;
 		}
-		if (edit.op !== 'replace_text') throw new BlockEditError('INVALID_ARGUMENTS', t('第 {edit} 条的 op 不对', { edit: number }), t('op 写 insert、replace、replace_text 或 delete'));
+		if (edit.op !== 'replace_text') throw new BlockEditError('INVALID_ARGUMENTS', t('第 {edit} 条的 op 不对', { edit: number }), t('op 写 insert、move、replace、replace_text 或 delete'));
 		const node = findBlock(index, edit.id);
 		if (node.type === 'raw') throw new BlockEditError('INVALID_ARGUMENTS', t('这一块是 HTML 或不认识的内容，不能只改几个字'), t('用 replace 把整块换掉'));
 		if (typeof edit.old !== 'string' || !edit.old || typeof edit.new !== 'string') throw new BlockEditError('INVALID_ARGUMENTS', t('replace_text 要有 old 和 new'), t('old 写这一块里要改的原文，new 写改成的文字'));
@@ -422,6 +517,10 @@ export function editBlocks(body: string, edits: readonly BlockEdit[]): BlockEdit
 		if (mine.some((other) => other.from < span.to && span.from < other.to)) throw new BlockEditError('INVALID_ARGUMENTS', t('第 {one} 条和第 {other} 条改的是同一块', { one: mine[0]!.edit, other: number }), t('同一处只改一次：把它们合成一条'));
 		change.texts.set(node, [...mine, span]);
 	});
+	for (const { edit, beside } of places) {
+		// Where it was, or where it goes: which is meant cannot be told.
+		if (beside && moved.has(beside)) throw new BlockEditError('INVALID_ARGUMENTS', t('第 {edit} 条放在旁边的那一块，这次第 {other} 条要移走', { edit, other: moved.get(beside)! }), t('挨着的几块用 id 和 through 一起移；否则分两次提交，第二次用新编号'));
+	}
 	change.refuseOverlaps(touched);
 	change.settle();
 	const wanted = change.wanted(index.root);
@@ -431,15 +530,17 @@ export function editBlocks(body: string, edits: readonly BlockEdit[]): BlockEdit
 	const { now, merged, activated } = verify(index, next, wanted);
 
 	const made = new Map<number, BlockNode[]>();
+	const staying = new Map<BlockNode, BlockNode>();
 	const collect = (wants: Wanted[]): void => wants.forEach((want) => {
+		if (want.was && want.now) staying.set(want.was, want.now);
 		if (want.edit && want.now) made.set(want.edit, [...(made.get(want.edit) ?? []), want.now]);
 		else if (want.children) collect(want.children);
 	});
 	collect(wanted);
-	const results = edits.map((edit, order) => {
-		const nodes = made.get(edit.op === 'replace_text' ? change.texts.get(findBlock(index, edit.id))![0]!.edit : order + 1) ?? [];
+	const results = edits.map((edit, order): BlockEditResult => {
+		const nodes = still.get(order + 1)?.map((node) => staying.get(node)!) ?? made.get(edit.op === 'replace_text' ? change.texts.get(findBlock(index, edit.id))![0]!.edit : order + 1) ?? [];
 		const old = edit.op === 'insert' ? edit.before ?? edit.after : edit.id;
-		return { edit: order + 1, op: edit.op, ...(old ? { old } : {}), ids: [...new Set(nodes.map((node) => idOf(now, node)))], ...(nodes[0] ? { line: lineAt(next, nodes[0].from) } : {}) };
+		return { edit: order + 1, op: edit.op, ...(old ? { old } : {}), ids: [...new Set(nodes.map((node) => idOf(now, node)))], ...(nodes[0] ? { line: lineAt(next, nodes[0].from) } : {}), ...(still.has(order + 1) ? { unchanged: true as const } : {}) };
 	});
 	const pages = pagesIn(now.root);
 	return { body: next, results, merged, activated, lostPages: [...pagesIn(index.root)].filter((page) => !pages.has(page)) };

@@ -1,7 +1,8 @@
 import { t } from '@blog/i18n/index.mjs';
 
 import { editBlocks, type BlockEdit } from './block-edits.ts';
-import { BlockEditError, idOf, indexBlocks } from './block-ids.ts';
+import { BlockEditError, findSection, idOf, indexBlocks } from './block-ids.ts';
+import { takeBlocks } from './block-moves.ts';
 import { blocksIn, ownText, readBlockTree, wordsOf, type BlockNode } from './block-tree.ts';
 
 /**
@@ -126,28 +127,21 @@ export function withPageInstead(body: string, slug: string, markdown: string): s
 }
 
 /**
- * The section a heading begins, for it to be made a page of its own: its words, the text under it, its Markdown whole;
- * and the body with `line` in its place. A definition in it that the rest of the body still uses stays. Null: no such
- * heading (one in a toggle or column is none: its end is that block's).
+ * The section a heading begins, for it to be made a page of its own: its words; the text under it, with the footnotes and
+ * link definitions it uses, wherever in the body they are; `whole`, all that is taken, to tell whether it changed; the
+ * pages it has a block of and the files it names; and the body with `line` in its place. A definition the rest of the
+ * body still uses stays there too; one only the rest uses is not in the text. Null: no such heading (one in a toggle or
+ * column is none: its end is that block's).
  */
-export function sectionTakenOut(body: string, heading: string): { title: string; text: string; whole: string; without: (line: string) => string } | null {
+export function sectionTakenOut(body: string, heading: string): { title: string; text: string; whole: string; pages: string[]; files: string[]; without: (line: string) => string } | null {
 	const index = indexBlocks(body);
-	const blocks = index.root.children!;
 	const wanted = heading.trim();
-	const from = blocks.findIndex((node) => node.type === 'heading' && wordsOf(node.read).trim() === wanted);
-	if (from < 0) return null;
-	const next = blocks.findIndex((node, at) => at > from && node.type === 'heading' && Number(node.read.depth) <= Number(blocks[from]!.read.depth));
-	const section = blocks.slice(from, next < 0 ? blocks.length : next);
-	const last = section.at(-1)!;
-	const without = (line: string) => {
-		const edits = (going: BlockNode[]): BlockEdit[] => [{ op: 'replace', id: idOf(index, section[0]!), markdown: line }, ...going.map((node): BlockEdit => ({ op: 'delete', id: idOf(index, node) }))];
-		const rest = section.slice(1);
-		try {
-			return editBlocks(body, edits(rest)).body;
-		} catch (error) {
-			if (!(error instanceof BlockEditError) || error.code !== 'STRUCTURE_CHANGED') throw error;
-			return editBlocks(body, edits(rest.filter((node) => node.type !== 'footnote_def' && node.type !== 'link_def'))).body;
-		}
-	};
-	return { title: wanted, text: body.slice(section[0]!.to, last.to).trim(), whole: body.slice(section[0]!.from, last.to), without };
+	const found = index.root.children!.find((node) => node.type === 'heading' && wordsOf(node.read).trim() === wanted);
+	if (!found) return null;
+	const id = idOf(index, found);
+	const { from, to } = findSection(index, id);
+	const section = index.root.children!.slice(from, to);
+	const { markdown, pages, files, leave } = takeBlocks(index, section, section.slice(1));
+	const without = (line: string) => editBlocks(body, leave.map((edit): BlockEdit => (edit.op === 'delete' && edit.id === id ? { op: 'replace', id, markdown: line } : edit))).body;
+	return { title: wanted, text: markdown.trim(), whole: `${body.slice(found.from, found.to)}\n\n${markdown}`, pages, files, without };
 }

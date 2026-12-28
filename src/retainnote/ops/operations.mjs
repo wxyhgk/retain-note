@@ -38,15 +38,16 @@ const blockEdits = {
 	items: {
 		type: 'object',
 		properties: {
-			op: { type: 'string', enum: ['insert', 'replace', 'replace_text', 'delete'], description: 'insert 插入；replace 整块换掉（可换成多块）；replace_text 改块里几个字；delete 删除' }, // i18n-ignore: for the AI
-			id: text('replace、replace_text、delete 改的那一块的编号'), // i18n-ignore: for the AI
+			op: { type: 'string', enum: ['insert', 'move', 'replace', 'replace_text', 'delete'], description: 'insert 插入；move 在这一页里移动，内容原样搬走；replace 整块换掉（可换成多块）；replace_text 改块里几个字；delete 删除' }, // i18n-ignore: for the AI
+			id: text('move、replace、replace_text、delete 改的那一块的编号'), // i18n-ignore: for the AI
+			through: text('move：一次移连续几块时，最后一块的编号（id 写第一块，两块要在同一层）'), // i18n-ignore: for the AI
 			markdown: text('insert、replace 的内容（Markdown）。放在列表项旁边或替换列表项时写成「- 内容」'), // i18n-ignore: for the AI
 			old: { type: 'string', minLength: 1, description: 'replace_text：这一块里要改的原文，恰好出现一次' }, // i18n-ignore: for the AI
 			new: text('replace_text：改成的文字，空字符串是去掉'), // i18n-ignore: for the AI
-			before: text('insert：放在这一块前面（编号）'), // i18n-ignore: for the AI
-			after: text('insert：放在这一块后面（编号）'), // i18n-ignore: for the AI
-			section: text('insert：放进这一节，写标题的文字；有重名标题时写标题那一块的编号'), // i18n-ignore: for the AI
-			at: { type: 'string', enum: ['start', 'end'], description: 'insert：section 或整页（不给 section）的开头还是末尾，默认 end' }, // i18n-ignore: for the AI
+			before: text('insert、move：放在这一块前面（编号）'), // i18n-ignore: for the AI
+			after: text('insert、move：放在这一块后面（编号）'), // i18n-ignore: for the AI
+			section: text('insert、move：放进这一节，写标题的文字；有重名标题时写标题那一块的编号'), // i18n-ignore: for the AI
+			at: { type: 'string', enum: ['start', 'end'], description: 'insert、move：section 或整页（不给 section）的开头还是末尾，默认 end；move 不给别的位置时要写明' }, // i18n-ignore: for the AI
 		},
 		required: ['op'],
 		additionalProperties: false,
@@ -239,7 +240,7 @@ export const OPERATIONS = [
 	},
 	{
 		name: 'edit_blocks',
-		description: '按块改一篇页面的正文：插入、整块替换、改块里几个字、删除。一次可以改多处，全做或全不做；其余部分一个字都不变。在某节或整页的开头、末尾插入不用先读编号；改已有的块先用 read_page 加 blocks: true 读出编号。返回每条改动的新编号 ids，接着改用新的；没改的块旧编号继续能用。页面被别人改过、认不准是哪一块时会拒绝，并在 candidates 里给出现在的编号，挑对的重发。会去掉子页面的块时默认拒绝，要写明 child_pages。', // i18n-ignore: for the AI
+		description: '按块改一篇页面的正文：插入、移动、整块替换、改块里几个字、删除。调整顺序用 move，不要删掉再插入。一次可以改多处，全做或全不做；其余部分一个字都不变。在某节或整页的开头、末尾插入不用先读编号；改已有的块先用 read_page 加 blocks: true 读出编号。返回每条改动的新编号 ids，接着改用新的；没改的块旧编号继续能用。页面被别人改过、认不准是哪一块时会拒绝，并在 candidates 里给出现在的编号，挑对的重发。会去掉子页面的块时默认拒绝，要写明 child_pages。', // i18n-ignore: for the AI
 		input: {
 			type: 'object',
 			properties: {
