@@ -9,7 +9,7 @@ import type { FastMolViewer as VendorViewer } from '../third-party/fast-mol/fast
 
 export type FastMolViewer = VendorViewer & {
 	/** The current geometry in a multi-frame load, indexed from zero. */
-	readonly playback: { readonly frameCount: number; frame: number };
+	readonly playback: { readonly frameCount: number; frame: number; /** What the file says of each frame (XYZ's second line). */ readonly comments: readonly string[] };
 	/** Whether to recalculate bonds from the current frame's geometry. */
 	readonly display: { bondsPerFrame: boolean };
 };

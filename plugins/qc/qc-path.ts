@@ -1,5 +1,6 @@
 import { t } from '@blog/i18n/index.mjs';
 import { createMoleculeViewer, type FastMolViewer } from '@blog/science/browser/fast-mol.ts';
+import { createFramePlayer } from '@blog/science/browser/frame-player.ts';
 import type { SheetTab } from '@blog/ui/block-sheet.ts';
 import { element } from '@blog/ui/dom.ts';
 import { PATH_PLOT, pathChart, pathPlot, type PathData, type SvgNode } from './qc-path-data.mjs';
@@ -71,12 +72,6 @@ function drawPath(panel: HTMLElement, data: PathData, publishedChart: SVGSVGElem
 	const lifetime = new AbortController();
 	let viewer: FastMolViewer | null = null;
 	let frame = 0;
-	let timer: number | undefined;
-	const stop = () => {
-		window.clearInterval(timer);
-		timer = undefined;
-		play.textContent = t('播放');
-	};
 	const select = (index: number) => {
 		frame = index;
 		const { x, y, value, energy } = plot.positioned[index];
@@ -92,20 +87,20 @@ function drawPath(panel: HTMLElement, data: PathData, publishedChart: SVGSVGElem
 		if (viewer) viewer.playback.frame = index;
 	};
 	select(0);
+	const player = createFramePlayer(root, count, {
+		shown: () => frame,
+		show: select,
+		changed: (playing) => {
+			play.textContent = playing ? t('暂停') : t('播放');
+		},
+	});
+	const { stop } = player;
 
 	scrub.addEventListener('input', () => {
 		stop();
 		select(scrub.valueAsNumber - 1);
 	});
-	play.addEventListener('click', () => {
-		if (timer !== undefined) return stop();
-		if (frame === count - 1) select(0);
-		play.textContent = t('暂停');
-		timer = window.setInterval(() => {
-			select(frame + 1);
-			if (frame === count - 1) stop();
-		}, 180);
-	});
+	play.addEventListener('click', () => (player.playing ? stop() : player.play()));
 
 	/** Pick the nearest point along the axis. Use both dimensions for tied x values. */
 	const pick = (event: PointerEvent) => {

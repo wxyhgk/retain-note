@@ -6,6 +6,7 @@ import { describeRDKitError } from '../rendering/rdkit-messages.ts';
 import { moleculeViewKey } from '../view-key.mjs';
 import { isFastMolView } from '../view-state.mjs';
 import { createMoleculeViewer, type FastMolViewer } from './fast-mol.ts';
+import { mountFrameControls } from './frame-player.ts';
 import { fetchScienceResource, keepScienceResourceBase } from './resource-context.ts';
 
 export type RDKitMol = {
@@ -374,6 +375,8 @@ export async function hydrateMoleculePreview(figure: HTMLElement): Promise<void>
 		stage.textContent = '';
 		const viewer = await createMoleculeViewer(stage);
 		if (!figure.isConnected) return viewer.dispose();
+		// A bond that breaks or forms along a trajectory is seen to.
+		viewer.display.bondsPerFrame = true;
 		try {
 			viewer.loadText(renderInput.source, renderInput.format);
 		} catch (error) {
@@ -382,6 +385,7 @@ export async function hydrateMoleculePreview(figure: HTMLElement): Promise<void>
 		}
 		stage.setAttribute('aria-label', t('{format} 三维分子结构，可拖动旋转和滚轮缩放', { format: renderInput.format }));
 		mountViewControls(figure, stage, fastMolViewControl(viewer), renderInput.format, renderInput.block.resource.kind === 'file' ? renderInput.block.resource.path : renderInput.source);
+		mountFrameControls(figure, stage, viewer);
 	} catch (error) {
 		say(stage, error instanceof Error ? error.message : t('分子结构渲染失败'));
 		figure.classList.add('chem-error');
