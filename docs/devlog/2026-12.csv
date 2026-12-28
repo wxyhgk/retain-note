@@ -202,3 +202,4 @@ date,area,summary,why,change,commits,verify,status,next
 2026-12-28,编辑器/分栏,选几块转成分栏，2 到 5 栏，整个分栏能选中移动复制删除,分栏没有自己的手柄，只能一栏一栏拖出来,columns-block.ts、block-range.ts、block-menu.ts,,columns.spec、writing-blocks 的分栏行；整套在 GitHub,done,触屏长按拖动整个分栏
 2026-12-28,编辑器/表格,按内容定宽、右下角加减多行多列、行列底色,对照 Notion 差的几处；挪列时列宽没跟着走,table-shades.ts、table-widths.ts、table-grow.ts,,table-shape.spec、links-tables、tables-code；整套在 GitHub,done,↑↓ 不保持横向位置
 2026-12-28,编辑器/图片,裁剪并能恢复原图，替代文字；裁掉的部分不随文章提交,对照 Notion；提交会带上整个 img 文件夹，仓库是公开的,figure-crop.ts、figures.mjs、article-git.mjs,,figure-crop.spec、figures、article-git 单测；整套在 GitHub,done,固定比例裁剪
+2026-12-28,ai-panel/查找,AI 还在回答时按 ⌘F，停在找到的那一处,跟随末尾的最后一次滚动通知晚到，又把跟随打开,stick-to-end.ts 的 away；docs/dev/2026-12-28-边回答边查找时被拉回末尾.md,,单测先在旧代码上失败；ai-panel-find 连跑 24 次；整套在 GitHub,done,

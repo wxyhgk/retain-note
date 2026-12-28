@@ -24,6 +24,8 @@ export type FindHost = {
 	openTurn(id: string): void;
 	/** The reader taken elsewhere in it: no longer kept at its end (stick-to-end.ts). */
 	leaveEnd(): void;
+	/** The bar shut: at its end once scrolled there by anything, as ever. */
+	back(): void;
 };
 
 /** The row an item is drawn in (or its reply's timeline); -1: in a turn folded. */
@@ -82,6 +84,7 @@ export function FindBar({ host, onClose }: { host: FindHost; onClose(): void }) 
 		return () => {
 			panel?.removeEventListener('ai-find-again', again);
 			mark([], null);
+			latest.current.back();
 		};
 	}, []);
 
