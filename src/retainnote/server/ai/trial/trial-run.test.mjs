@@ -85,7 +85,7 @@ test('试用: told as in the panel (the page open, its files), only the made-up 
 		['read', { path: join(homedir(), '.profile') }],
 		['read', { path: '../../../../../../../../etc/hostname' }],
 		['web_fetch', { url: 'http://127.0.0.1:1/' }],
-		['read_page', { slug: 'water', nothing: true }],
+		['read_page', { slug: 'water' }],
 		['edit_page', { slug: 'water', old: '没有这句话', new: 'x' }],
 	]);
 	const result = await runTrial({ task: 'structure', service });

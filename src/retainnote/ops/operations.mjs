@@ -2,6 +2,8 @@
 // takes (a JSON schema, the MCP server's as it is), and how it is done (retainnote-ops.mjs). The command
 // line (bin/retainnote.mjs) and the MCP server (bin/retainnote-mcp.mjs) are both read off this.
 
+import { t } from '@blog/i18n/index.mjs';
+
 const slug = { type: 'string', description: '页面的文件夹名（blog/<文件夹名>/），也是它网址的最后一段' }; // i18n-ignore: for the AI
 /** A row's values, when the page above is a database. */
 const props = { type: 'object', description: '数据库里这一行的值（数据库是一个 type: database 的页面，它下面的页面就是各行）：仅接受实际存在的数据库列名；页面简介 description 和标签 tags 放在顶层；数字写成数，勾选写 true/false，日期写 YYYY-MM-DD，多选写列表' }; // i18n-ignore: for the AI
@@ -284,18 +286,19 @@ export const OPERATIONS = [
 	},
 	{
 		name: 'set_cell',
-		description: '改正文里一个 Markdown 表格的一格，别的格子和对齐都不动。表格用 table（编号）指明，或者用 section（那一节里只有一个表格），整页只有一个表格时都不用给。数据库里的值用 set_row_props 改。', // i18n-ignore: for the AI
+		description: '改正文里一个 Markdown 表格的一格（写 row、column、value）或几格（写 cells），别的格子和对齐都不动。表格用 table（编号）指明，或者用 section（那一节里只有一个表格；有几个就再用 table: "#2" 说第几个），整页只有一个表格时都不用给。数据库里的值用 set_row_props 改。', // i18n-ignore: for the AI
 		input: {
 			type: 'object',
 			properties: {
 				slug,
-				table: text('表格的编号（read_page 加 blocks: true）'), // i18n-ignore: for the AI
+				table: text('表格的编号（read_page 加 blocks: true，或上一次改完返回的 table）；写 #2 是那一节或整页的第 2 个表格'), // i18n-ignore: for the AI
 				section: text('表格所在的那一节的标题'), // i18n-ignore: for the AI
 				row: text('那一行第一格的文字，或第几行的数字：1 是表头下面的第一行，0 是表头；第一格本身是数字、分不清时写 #2 表示第 2 行'), // i18n-ignore: for the AI
 				column: text('表头的文字，或第几列的数字（从 1 数）；分不清时写 #2'), // i18n-ignore: for the AI
 				value: text('这一格的新内容（Markdown）；竖线不用转义，换行会写成 <br>，空字符串是清空'), // i18n-ignore: for the AI
+				cells: { type: 'array', minItems: 1, maxItems: MAX_PAGE_EDITS, description: '一次改这个表格的几格，代替 row、column、value：[{"row": "HF", "column": "能量", "value": "-76.4"}]，按顺序，全做或全不做', items: { type: 'object', properties: { row: { type: 'string' }, column: { type: 'string' }, value: { type: 'string' } }, required: ['row', 'column', 'value'], additionalProperties: false } }, // i18n-ignore: for the AI
 			},
-			required: ['slug', 'row', 'column', 'value'],
+			required: ['slug'],
 		},
 		run: (ops, args) => ops.setCell(args),
 	},
@@ -308,6 +311,7 @@ export const OPERATIONS = [
 				title: text('数据库的名字'), // i18n-ignore: for the AI
 				parent: text('放在哪个页面下面（文件夹名）；不给就放在最上层'), // i18n-ignore: for the AI
 				columns: { type: 'array', items: { type: 'object' }, description: '列，按顺序；标题列不用写（每行的标题就是页面标题）' }, // i18n-ignore: for the AI
+				slug: text('指定文件夹名（小写字母、数字、连字符）；一般不用给'), // i18n-ignore: for the AI
 				show: { type: 'boolean', description: '在 parent 那一页末尾放一个显示它的块；默认 true' }, // i18n-ignore: for the AI
 			},
 			required: ['title'],
@@ -341,6 +345,7 @@ export const OPERATIONS = [
 			type: 'object',
 			properties: {
 				rows: { type: 'array', minItems: 1, maxItems: 100, items: { type: 'string' }, description: '要改的行：行的页面文件夹名（read_database 给出的 slug）' }, // i18n-ignore: for the AI
+				database: text('这些行所在的数据库；可以不给，给了就核对，不在里面就不改'), // i18n-ignore: for the AI
 				props: { type: 'object', description: '列名 → 新的值；null 清空' }, // i18n-ignore: for the AI
 				title: text('新标题；只能在改一行时给'), // i18n-ignore: for the AI
 			},
@@ -665,6 +670,22 @@ export const OPERATIONS = [
 		run: (ops, args) => ops.removeRepo(args),
 	},
 ];
+
+// A parameter an operation does not have is refused, not left aside: `content` for `body` would make an empty page and
+// say it is done. (The command line says so of a flag before this.)
+for (const operation of OPERATIONS) {
+	const { run } = operation;
+	operation.run = async (ops, args) => {
+		const allowed = Object.keys(operation.input.properties);
+		const strange = Object.entries(args ?? {}).filter(([key, value]) => value !== undefined && !allowed.includes(key)).map(([key]) => key);
+		if (strange.length) {
+			throw Object.assign(new Error(t('{operation} 没有参数 {names}，什么都没做', { operation: operation.name, names: strange.join(t('、')) })), {
+				code: 'INVALID_ARGUMENTS', statusCode: 400, hint: allowed.length ? t('能用的参数：{allowed}', { allowed: allowed.join(t('、')) }) : t('它不要参数'),
+			});
+		}
+		return run(ops, args);
+	};
+}
 
 /** The command-line name of an operation: `list_pages` → `list-pages`. */
 export const commandName = (name) => name.replaceAll('_', '-');

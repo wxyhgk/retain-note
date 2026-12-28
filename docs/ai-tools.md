@@ -130,8 +130,8 @@ MCP 工具名和命令一一对应（下划线换成连字符）。参数后面�
 | `edit_page` | `retainnote edit-page` | `slug`，以及 `edits` 或 `old`、`new`、`all`? | 局部改正文。`edits` 最多 100 条（CLI 用 JSON 数组），每条填 `old`、`new`，可选 `all`。每条都按同一份原文匹配。找不到、匹配多处（除非指定 `all`）或范围重叠时整批取消。一次保存并保留修改前的历史，返回原文行号、匹配次数、修改前后片段和保存后的 `revision`。 |
 | `edit_blocks` | `retainnote edit-blocks` | `slug`、`edits`、`child_pages`? | 按块改正文，最多 100 处，全做或全不做，其余部分一个字节都不变。写法见[按块改正文](#按块改正文)。 |
 | `move_blocks` | `retainnote move-blocks` | `slug`、`to`、`heading` 或 `id`+`through`?、`before`/`after`/`section`/`at`? | 把几块或一整节移到另一页，脚注、图片和附件一起带走，两页一起改好或都不改。写法见[按块改正文](#按块改正文)。 |
-| `set_cell` | `retainnote set-cell` | `slug`、`row`、`column`、`value`、`table`? 或 `section`? | 改 Markdown 表格的一格。行写第一格的文字或数字（1 是表头下第一行，0 是表头），列写表头的文字或数字；分不清时写 `#2`。竖线自动转义，换行写成 `<br>`。整页或那一节只有一个表格时不用给编号。 |
-| `create_database` | `retainnote create-database` | `title`、`parent`?、`columns`?、`show`? | 新建一个数据库：它自己是一页（`type: database`），下面的页面是各行；`columns` 是列（`{"name", "type", "options"}`）。给了 parent 就在那一页末尾放一个显示它的块（`show: false` 不放）。 |
+| `set_cell` | `retainnote set-cell` | `slug`、`row`、`column`、`value`（或 `cells`）、`table`?、`section`? | 改 Markdown 表格的一格；`cells` 一次改同一个表格的几格（每格写 `row`、`column`、`value`），全做或全不做。`table` 写编号，或写 `#2` 表示那一节（没给 `section` 就是整页）的第 2 个表格；返回的 `table` 是改完后的新编号，可以直接接着用。行写第一格的文字或数字（1 是表头下第一行，0 是表头），列写表头的文字或数字；分不清时写 `#2`。竖线自动转义，换行写成 `<br>`。整页或那一节只有一个表格时不用给编号。 |
+| `create_database` | `retainnote create-database` | `title`、`parent`?、`columns`?、`show`?、`slug`? | 新建一个数据库：它自己是一页（`type: database`），下面的页面是各行；`columns` 是列（`{"name", "type", "options"}`）。给了 parent 就在那一页末尾放一个显示它的块（`show: false` 不放）。 |
 | `read_database` | `retainnote read-database` | `database`、`view`?、`where`?、`sort`?、`query`?、`offset`?、`limit`? | 读一个数据库：列、视图（id、名字、类型和各自的设置，没写的就是默认）、各行（slug、标题、`props`）。`view` 按那个视图的筛选和排序；`where` 是条件列表（`{"column", "op", "value"}`，op 用 contains、is、gt、before、any、checked、empty……或 `= != > <`；日期的值也能写 today、this-week 这样的词；要「或」写条件组 `{"match": "any", "rules": [条件…]}`），`sort` 换掉排序，`query` 在标题和值里找字；默认 50 行，带 `next`。给只显示了一个数据库的页面也行。 |
 | `set_row_props` | `retainnote set-row-props` | `rows`、`props`?、`title`? | 改同一个数据库里一行或几行（最多 100）的值：按列的类型检查（数字、勾选 true/false、日期 YYYY-MM-DD、单选一个、多选列表），一个不对就都不改；`null` 清空；单选、多选的新选项加进列里。`title` 只在改一行时给。和表格里改一格一样写（存历史）。 |
 | `edit_database` | `retainnote edit-database` | `database`、`ops` | 按顺序做几步：`add_column`、`rename_column`、`remove_column`、`set_type`、`add_options`、`add_view`、`update_view`、`remove_view`、`rename`（数据库的名字）、`add_row`、`remove_row`（进回收站）；一步不行就全部不改。改列名时视图的设置和各行的值跟着改。视图能设 `name`、`type`（`table`、`board`、`gallery`、`calendar`、`timeline`、`list`、`chart`）、`where` 和 `sort`（写法同 `read_database`，筛选的值也要对得上列）、`group`、`columns`（只显示这些列）或 `hidden`、`wrap`、`widths`、`calcs`、`openAs`、`cover`、`cardSize`、`calendarBy`（日历、时间线按的日期列，也是开始）、`endBy`（结束的日期列，`null` 去掉）、`timelineScale`（`week`、`month`、`quarter`、`year`）、`timelineTitles`（`false` 收起左边的标题栏）、`chart`（图表画什么：`kind`、`x`、`by`、`calc`、`y`、`series`、`grouped`、`hideEmpty`、`logX`、`logY`，写法见[数据库](writing/database.md#图表)）；改时没给的不动，最后一个视图不能删。命令行的 `--ops` 写 JSON。 |
@@ -167,7 +167,7 @@ MCP 工具名和命令一一对应（下划线换成连字符）。参数后面�
 | `search_drive` | `retainnote search-drive` | `query`、`limit`? | 在资料库（作者选的本地文件夹，放论文、数据等）里按文件名和文字找文件；给出资料库的路径和每个文件在里面的路径。 |
 | `add_file` | `retainnote add-file` | `slug`、`name`?、`content` 或 `url`、`replace`? | 给一页放一个附件：文字内容，或公开网址上的文件（最大 50 MB，本机和内网的网址不行）。图片进 `img/`，别的进 `assets/`。同名时编号，`replace: true` 才换掉（旧的进文件历史）。只放文件，返回 `path` 和能写进正文的 `markdown`。 |
 | `list_files` | `retainnote list-files` | `slug` 或 `name`、`offset`?、`limit`? | 页面的附件（`img/`、`assets/` 里的文件）。给 `slug` 列一页的；不给时按文件名 `name` 在所有页面里找，空格隔开的几个词都要有，不分大小写、全角半角和空格，`*` 当空格。每个文件给路径、种类、大小、修改时间和 `used`（正文第几行用到它）。默认 50 个，带 `total`、`next`。 |
-| `search_files` | `retainnote search-files` | `query`、`slug`?、`offset`?、`limit`? | 在附件的内容里找字（表格、Word、PPT、PDF、文本、日志、分子文件），给出页面、路径和命中的几行：`line` 是行号，可作 `read_page_file` 的 `offset`；表格给工作表名。和 ⌘K 用同一份索引，RetainNote 没开时命令自己读。`indexing: true` 是还没读完，过会儿再搜；`unread` 是读不了的文件和原因。 |
+| `search_files` | `retainnote search-files` | `query`、`slug`?、`offset`?、`limit`? | 在附件的内容里找字（表格、Word、PPT、PDF、文本、日志、分子文件），给出页面、路径和命中的几行：`line` 是行号，可作 `read_page_file` 的 `offset`；表格给工作表名。和 ⌘K 用同一份索引，RetainNote 没开时命令自己读。文件里内嵌的图片数据（base64）不算在内。`indexing: true` 是还没读完，过会儿再搜；`unread` 是读不了的文件和原因。 |
 | `read_page_file` | `retainnote read-page-file` | `slug`、`path`、`sheet`?、`range`?、`offset`?、`limit`? | 读一个附件。见[读附件](#读附件)。 |
 | `clip_url` | `retainnote clip-url` | `url`、`parent`?、`link`?、`link_after`? | 剪藏网页：把网址上的文章（正文转成 Markdown，图片保留为链接，公式保留）存成一个新的草稿页面，属性里记下 `source`（来源网址）和 `site`（网站）。正文太短（要运行 JavaScript 的网页）先用后台浏览器打开再读，还读不到就说明原因。约 2.4 万字以上截断。 |
 | `web_fetch` | `retainnote web-fetch` | `url`、`offset`?、`limit`? | 读一个网页：HTML 转成可读的 Markdown，别的文字照原样；一次一部分（默认 2.4 万字），带 `next`。 |
@@ -238,6 +238,7 @@ retainnote set-cell --slug hf-project --section 结果 --row HF --column 能量 
 ```
 
 - 编号由 `read_page` 加 `blocks: true` 给出，只用来接着改，不要保存。里面的编号都按改之前算；改过的块在结果的 `ids` 里给新编号，没改的旧编号继续能用。
+- 写了这一条用不上的键（例如把 `section` 写成 `heading`）会拒绝，什么都不改。所有工具都一样：不认识的参数会报错，不会忽略。
 - 放在列表项旁边，或者替换列表项时，内容写成 `- 内容`；符号、编号和松紧跟着原来的列表。
 - `move` 只调整外层的引用前缀、缩进和列表符号。列表项移出列表就自成一个列表，保留原来的符号和编号；移到别的列表项旁边就用那个列表的符号，整个列表移过去也拆成项。其他块不能放在列表项之间。
 - `move` 移到原来的位置，正文不变，结果里写 `unchanged: true`；移到自己里面、同一块又移又改、放在同一次也要移走的块旁边，都会拒绝。放在同一次被删或被替换的块旁边，就落在它原来的位置。

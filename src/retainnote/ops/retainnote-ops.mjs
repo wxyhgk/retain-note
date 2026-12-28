@@ -802,9 +802,34 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 
 		/**
 		 * One cell of one table of a page's text: the table by its block (`table`), or the only one in a section or the page.
-		 * @param {{ slug: string, table?: string, section?: string, row: number | string, column: number | string, value: string }} args
+		 * `cells`: several of that table, in order, all or none.
+		 * @param {{ slug: string, table?: string, section?: string, row?: number | string, column?: number | string, value?: string, cells?: Array<{ row: number | string, column: number | string, value: string }> }} args
 		 */
-		async setCell({ slug, ...cell }) {
+		async setCell({ slug, cells, ...cell }) {
+			const whole = (each) => each && typeof each === 'object' && each.row !== undefined && each.column !== undefined && each.value !== undefined;
+			if (cells !== undefined) {
+				if ([cell.row, cell.column, cell.value].some((each) => each !== undefined)) throw refusedAs('INVALID_ARGUMENTS', t('cells 和 row、column、value 只给一种'), t('改几格就都写进 cells'));
+				if (!Array.isArray(cells) || !cells.length || cells.length > MAX_PAGE_EDITS || !cells.every(whole)) {
+					throw refusedAs('INVALID_ARGUMENTS', t('cells 要给 1 到 {limit} 格', { limit: MAX_PAGE_EDITS }), t('每格写成 {"row": "HF", "column": "能量", "value": "-76.4"} 这样'));
+				}
+				const { table, section } = cell;
+				const { done, above, problems, revision } = await saveBody(slug, (body) => {
+					let now = { body, id: undefined };
+					const changed = cells.map(({ row, column, value }, index) => {
+						try {
+							now = setTableCell(now.body, now.id === undefined ? { table, section, row, column, value } : { table: now.id, row, column, value });
+						} catch (error) {
+							if (error instanceof Error) error.message = t('第 {index} 格不行，什么都没改：{error}', { index: index + 1, error: error.message });
+							throw error;
+						}
+						const { body: _body, id: _id, ...said } = now;
+						return said;
+					});
+					return { body: now.body, id: now.id, changed };
+				});
+				return { slug, table: done.id, cells: done.changed.map(({ line, ...said }) => ({ ...said, line: line + above })), problems, revision };
+			}
+			if (!whole(cell)) throw refusedAs('INVALID_ARGUMENTS', t('要给 row、column 和 value'), t('一次改几格就用 cells'));
 			const { done, above, problems, revision } = await saveBody(slug, (body) => setTableCell(body, cell));
 			const { body: _body, id, line, ...changed } = done;
 			return { slug, table: id, ...changed, line: line + above, problems, revision };
@@ -815,12 +840,12 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 		 * options), shown as a table. Under `parent` when given, and shown in that page (a block at its end naming it)
 		 * unless `show` is false (then a page under it, as a full-page database).
 		 */
-		/** @param {{ title: string, parent?: string, columns?: unknown[], show?: boolean }} args */
-		async createDatabase({ title, parent = '', columns = [], show = true }) {
+		/** @param {{ title: string, parent?: string, columns?: unknown[], show?: boolean, slug?: string }} args */
+		async createDatabase({ title, parent = '', columns = [], show = true, slug: wanted }) {
 			if (!title?.trim()) throw new RetainNoteOpsError(t('标题不能为空'));
 			if (parent) await find(parent);
 			if (!Array.isArray(columns)) throw new RetainNoteOpsError(t('columns 要写成列表：[{"name": "方法", "type": "select", "options": ["B3LYP"]}]'));
-			const { slug } = await databases.create({ title: title.trim(), parent, config: { columns } });
+			const { slug } = await databases.create({ ...(wanted ? { slug: wanted } : {}), title: title.trim(), parent, config: { columns } });
 			if (parent && show) {
 				await writeParentOf(slug, parent, (source) => {
 					const document = parseRetainNoteDocument(source);
@@ -847,9 +872,10 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 		 * taking one away), each checked against its column's kind first (a wrong one: nothing written); a choice not
 		 * among a column's yet made one of them. `title`: one row's title. Written as the table writes a cell
 		 * (Databases.setValues, setTitle: the text before kept in the page's history).
-		 * @param {{ rows: string[] | string, props?: Record<string, unknown>, title?: string }} args
+		 * `database`: the one they are to be in, when said.
+		 * @param {{ rows: string[] | string, props?: Record<string, unknown>, title?: string, database?: string }} args
 		 */
-		async setRowProps({ rows, props, title }) {
+		async setRowProps({ rows, props, title, database: said }) {
 			const slugs = [...new Set((Array.isArray(rows) ? rows : typeof rows === 'string' ? [rows] : []).map((row) => String(row).trim()).filter(Boolean))];
 			if (!slugs.length) throw new RetainNoteOpsError(t('rows 要写成行的文件夹名的列表'));
 			if (slugs.length > CHANGED_MAX) throw new RetainNoteOpsError(t('一次最多改 {count} 行', { count: CHANGED_MAX }));
@@ -867,6 +893,7 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 			const [database] = parents;
 			const config = database ? await databases.config(database) : null;
 			if (!config) throw new RetainNoteOpsError(t('{slug} 不是数据库的行（它的上级不是数据库页面）', { slug: slugs[0] }));
+			if (said !== undefined && (await databaseNamed(said)).slug !== database) throw new RetainNoteOpsError(t('这些行在数据库 {database} 里，不在 {said} 里', { database, said }));
 			const { entries, added } = props === undefined ? { entries: [], added: {} } : checkedValues(config, props);
 			for (const [column, options] of Object.entries(added)) for (const option of options) await databases.addOption(database, column, option);
 			for (const slug of slugs) {

@@ -518,6 +518,18 @@ function viewWith(config, values, view, step, own) {
  * As the table's menus do it (DatabaseView.tsx): a column renamed, in every view's settings too; one of another kind,
  * the filters on it dropped, its choices those the rows have; one taken away, from the views too; the last view stays.
  */
+const STEP_KEYS = {
+	add_column: ['name', 'type', 'options', 'after'], rename_column: ['column', 'name'], remove_column: ['column'],
+	set_type: ['column', 'type', 'options'], add_options: ['column', 'options'], remove_view: ['view'], rename: ['title'],
+	add_row: ['title', 'props'], remove_row: ['row'],
+};
+/** A step saying what it has no use for (`values` for `props`: a row made with nothing in it) is refused. A view's settings: viewWith. */
+function refuseStrange(step) {
+	const allowed = STEP_KEYS[step.op];
+	const strange = allowed ? Object.keys(step).filter((key) => key !== 'op' && step[key] !== undefined && !allowed.includes(key)) : [];
+	if (strange.length) throw refuse(t('不认识的设置 {names}：能用 {allowed}', { names: strange.join(t('、')), allowed: allowed.join(t('、')) }));
+}
+
 export function plannedEdits(config, rows, steps) {
 	if (!Array.isArray(steps) || !steps.length) throw refuse(t('ops 要写成步骤的列表，至少一步'));
 	if (steps.length > CHANGED_MAX) throw refuse(t('一次最多 {count} 步', { count: CHANGED_MAX }));
@@ -535,6 +547,7 @@ export function plannedEdits(config, rows, steps) {
 	for (const [index, step] of steps.entries()) {
 		try {
 			if (!step || typeof step !== 'object' || Array.isArray(step)) throw refuse(t('每一步要写成 {"op": …}'));
+			refuseStrange(step);
 			switch (step.op) {
 				case 'add_column': {
 					const name = freshName(now(), step.name);

@@ -374,3 +374,24 @@ test('the three operations on the command line, over MCP, in the panel’s read-
 	registry.register(createPagesCapability(new ArticleRepository(blog), ops));
 	for (const { name, arguments: args } of calls) assert.ok(await registry.invoke(`pages.${name}`, args), name);
 });
+
+test('a workbook says of the pictures lying over its cells; a picture’s base64 in a file is not found by its letters', async (t) => {
+	const { ops, put } = await notes(t);
+	put('mol', 'assets/plain.xlsx', workbook());
+	const zip = await JSZip.loadAsync(workbook());
+	zip.file('xl/media/image1.png', PNG);
+	zip.file('xl/media/image2.png', PNG);
+	put('mol', 'assets/pictures.xlsx', new Uint8Array(await zip.generateAsync({ type: 'uint8array' })));
+	const read = (path: string) => ops.readPageFile({ slug: 'mol', path, sheet: '溶剂' }) as Promise<any>;
+	assert.equal((await read('assets/plain.xlsx')).pictures, undefined);
+	const said = await read('assets/pictures.xlsx');
+	assert.equal(said.pictures, 2);
+	assert.match(said.picturesNote, /xl\/media/u);
+	assert.equal(said.sheets.length, 1);
+
+	const data = `aB3qzx${'Qk9PTUFSS3'.repeat(60)}`;
+	put('mol', 'assets/page.html', `<p>说明 qzx 在这里</p>\n<img src="data:image/png;base64,${data}">\n`);
+	const [page] = (await ops.searchFiles({ query: 'qzx' })).files.filter(({ path }: { path: string }) => path === 'assets/page.html') as Array<any>;
+	assert.equal(page.matches, 1);
+	assert.equal(JSON.stringify(page).includes('Qk9PTUFSS3'), false);
+});
