@@ -86,6 +86,23 @@ async function acquireAi({
 		const unwatchForAi = watcher.subscribe((changes) => void Promise.resolve(ai.pagesChanged(changes, () => articles.list())).catch((error) => warn(error instanceof Error ? error.message : String(error))));
 		life.onClose(unwatchForAi);
 	});
+	// A change to several pages finished after a crash, but for a page changed since: whichever program finished it, the
+	// author is told here, in 消息.
+	life.onStart(() => {
+		let telling = false;
+		const tell = () => {
+			// The AI's process may be long in answering: one at a time, else the same thing is said twice.
+			if (telling) return;
+			telling = true;
+			void articles.tellInterrupted((notice) => ai.notify({ kind: 'ai-message', ...notice }))
+				.catch((error) => warn(error instanceof Error ? error.message : String(error)))
+				.finally(() => { telling = false; });
+		};
+		const looking = setInterval(tell, 30_000);
+		looking.unref?.();
+		life.onClose(() => clearInterval(looking));
+		tell();
+	});
 	const answering = previous?.answering ?? (inProcess ? () => inProcess.parts.conversations.live().filter(summary => summary.state === 'running').length : null);
 	return { session, aiSettings, agentSettings, aiProcess, ai, inProcess, answering };
 }

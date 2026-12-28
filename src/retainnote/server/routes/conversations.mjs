@@ -19,7 +19,8 @@ import { retainnoteSideSession } from '../ai/retainnote-agents.mjs';
 import { transcriptOf } from '../ai/chat-digest.mjs';
 import { followChildSteps } from '../ai/delegation-steps.mjs';
 import { refuse, reply, sendEvents, sendFile, sendJson } from '../api.mjs';
-import { byteRange, resourceContentType } from '../files/file-repository.mjs';
+import { attachedPaths, filesSaid } from '../articles/attached-names.mjs';
+import { byteRange, FileRepository, resourceContentType } from '../files/file-repository.mjs';
 import { textFileLanguage } from '@blog/markdown/code-files/languages.mjs';
 import { officeKind } from '@blog/office/kinds.mjs';
 import { t } from '@blog/i18n/index.mjs';
@@ -265,12 +266,13 @@ export function conversationRoutes(api, { blogRoot, conversations, answerRenderi
 			if (!found) return null;
 			const brief = join(articleFolder(slug), 'ai', 'brief.md');
 			const hasBrief = await access(brief).then(() => true, () => false);
-			return { slug, title: found.title || slug, path: relative(blogRoot, join(articleFolder(slug), 'index.md')), brief: hasBrief ? relative(blogRoot, brief) : null, briefFile: hasBrief ? brief : null };
+			const attached = filesSaid(await attachedPaths(new FileRepository(blogRoot), slug).catch(() => []));
+			return { slug, title: found.title || slug, path: relative(blogRoot, join(articleFolder(slug), 'index.md')), brief: hasBrief ? relative(blogRoot, brief) : null, briefFile: hasBrief ? brief : null, ...(attached ? { attached } : {}) };
 		};
 		const open = await article(asked.article);
 		// The page open, given or not (its chip not clicked): told which it is, by its title and file, not its words.
 		const shown = typeof asked.open === 'string' ? await article(asked.open) : null;
-		const opened = shown ? { slug: shown.slug, title: shown.title, path: shown.path } : null;
+		const opened = shown ? { slug: shown.slug, title: shown.title, path: shown.path, ...(shown.attached ? { attached: shown.attached } : {}) } : null;
 		const selection = open && asked.selection && Number.isInteger(asked.selection.start) && Number.isInteger(asked.selection.end) && typeof asked.selection.text === 'string'
 			? {
 					start: asked.selection.start,

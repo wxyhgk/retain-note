@@ -218,3 +218,14 @@ test('a choice filter finds a row by its value as shown', () => {
 	assert.ok(!passes(0.1 + 0.2, by('none', ['0.3'])));
 	assert.ok(!passes([], by('any', ['0.3'])) && passes(null, by('none', ['0.3'])));
 });
+
+test('settings not known here, of the database and of a view: handed around and written back as they are, whichever view is shown', () => {
+	const one = { columns: [], view: 'table', later: [1] };
+	assert.deepEqual(JSON.parse(writeConfig(readConfig(JSON.stringify(one)))), one);
+	const several = { columns: [], later: [1], views: [{ id: 'aaaaaa', name: '甲', type: 'table', rowHeight: 40 }, { id: 'bbbbbb', name: '乙', type: 'gallery', frozen: true }] };
+	const config = readConfig(JSON.stringify(several));
+	assert.deepEqual(JSON.parse(writeConfig(config)), several);
+	// The second shown, sent whole as the table sends it (Databases.setConfig reads it again).
+	const sent = readConfig(JSON.stringify(switchView(config, 1)));
+	assert.deepEqual(JSON.parse(writeConfig(sent)), several);
+});

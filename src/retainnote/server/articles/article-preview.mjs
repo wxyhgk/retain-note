@@ -2,16 +2,22 @@ import { lstat, readFile } from 'node:fs/promises';
 
 import { parseArticle } from '@blog/markdown/syntax.mjs';
 import { ARTICLE_ADDRESS, PUBLISHED_FOLDERS } from '@blog/markdown/articles/rules.mjs';
+import { calloutMarker, calloutType } from '@blog/markdown/callouts/callouts.mjs';
+import { settingsProblem, sourceOf } from '@blog/database/blocks.mjs';
+import { groupColumns, groupToggles } from '@blog/document/html-blocks.ts';
 import { articleBundlePaths } from '../../../articles/bundle-paths.mjs';
 import { existingEntry } from '../files/safe-fs.mjs';
 import { ArticleRepository } from './article-repository.mjs';
 import { checkArticle } from './article-check.mjs';
 import { runArticlePipeline } from './article-pipeline.mjs';
+import { guideOfFence, optionProblems } from './block-guide.mjs';
+import { htmlDropped, shownAsSource } from './html-shown.mjs';
 
 /**
  * How an article shows, said in words for an AI that cannot look at it: block by block, what each is drawn as (a
  * page link with its icon, a widget's frame and the file it runs, a figure and its number…), with the publishing
- * check's findings. Citations and formula diagnostics come from the publishing pipeline. A widget's script runs
+ * check's findings. A plugin's block says itself how it shows (`preview`, @blog/kernel/blocks.d.mts), its parameters
+ * checked by its guide (block-guide.mjs). Citations and formula diagnostics come from the publishing pipeline. A widget's script runs
  * only in widget-check.mjs.
  */
 
@@ -60,6 +66,17 @@ const SAY = {
 	reads: (paths) => `脚本读的数据：${paths.join('、')}`, // i18n-ignore: for the AI
 	code: (language, lines) => `代码块${language ? `（${language}）` : ''}，${lines} 行`, // i18n-ignore: for the AI
 	codeFile: (path, there) => `显示文章里的文件 ./${path}${there ? '' : '（文件不在）'}`, // i18n-ignore: for the AI
+	block: (name, language, lines) => `${name}（${language}），${lines} 行`, // i18n-ignore: for the AI
+	blockFound: (reason) => `检查：${reason}`, // i18n-ignore: for the AI
+	blockFine: '写法检查没发现问题；画出来的样子要在页面里看', // i18n-ignore: for the AI
+	database: (slug, found) => `数据库视图：${slug}${found ? `「${found.title}」` : '，没有这个页面，画不出来'}`, // i18n-ignore: for the AI
+	databaseOwn: '数据库的定义（列和视图）', // i18n-ignore: for the AI
+	databaseBroken: (reason) => `数据库读不出来：里面不是正确的 JSON（${reason}）`, // i18n-ignore: for the AI
+	databaseBlog: '博客上不显示', // i18n-ignore: for the AI
+	callout: (kind, known) => (known ? `提示块（${known}）` : `没有「${kind}」这种提示块，按 note 显示`), // i18n-ignore: for the AI
+	toc: 'RetainNote 里是目录；博客上只显示 [TOC] 这几个字', // i18n-ignore: for the AI
+	htmlSource: (tags) => `RetainNote 编辑器里显示成源码，不渲染：${tags.join('、')}；博客上会渲染`, // i18n-ignore: for the AI
+	htmlDropped: (dropped) => `博客上会去掉：${dropped.join('、')}`, // i18n-ignore: for the AI
 	html: (text) => `HTML：${text}`, // i18n-ignore: for the AI
 	rule: '分隔线', // i18n-ignore: for the AI
 	other: (type) => `${type}`, // i18n-ignore: for the AI
@@ -124,7 +141,20 @@ export async function previewArticle(blogRoot, slug, source, { from = 1 } = {}) 
 		if (others) said.push(SAY.links(others));
 		const formulas = under(node, 'inlineMath').length;
 		if (formulas) said.push(SAY.formulas(formulas));
-		return said;
+		return [...said, ...htmlIn(node)];
+	};
+
+	// What the editor makes blocks of (toggles, columns) is no longer HTML in this copy; what is left it shows as source.
+	const editorTree = structuredClone(tree);
+	groupToggles(editorTree);
+	groupColumns(editorTree);
+	const leftHtml = new Set(under(editorTree, 'html').map((node) => node.position?.start.offset));
+	/** The HTML of a block: what the editor shows as its source, and what the blog leaves out. */
+	const htmlIn = (node) => {
+		const html = under(node, 'html');
+		const source = shownAsSource(html.filter((each) => leftHtml.has(each.position?.start.offset)));
+		const dropped = htmlDropped(html.map((each) => each.value).join('\n'));
+		return [...(source.length ? [SAY.htmlSource(source)] : []), ...(dropped.length ? [SAY.htmlDropped(dropped)] : [])];
 	};
 
 	let figures = 0;
@@ -144,12 +174,14 @@ export async function previewArticle(blogRoot, slug, source, { from = 1 } = {}) 
 					const path = image.url.replace(/^\.\//u, '');
 					return [SAY.figure(figures, image.alt ?? '', `./${path}`, width, (await fileOf(directory, path)) !== null)];
 				}
-				return [SAY.paragraph(shortened(words(node))), ...inside(node)];
+				return [SAY.paragraph(shortened(words(node))), ...(words(node).trim() === '[TOC]' ? [SAY.toc] : []), ...inside(node)];
 			}
 			case 'list':
 				return [SAY.list(node.ordered, node.children.length), ...inside(node)];
-			case 'blockquote':
-				return [SAY.quote(shortened(words(node))), ...inside(node)];
+			case 'blockquote': {
+				const callout = calloutMarker(words(node));
+				return [SAY.quote(shortened(words(node))), ...(callout ? [SAY.callout(callout.written, calloutType(callout.kind))] : []), ...inside(node)];
+			}
 			case 'table':
 				return [SAY.table(node.children.length, node.children[0]?.children.length ?? 0), ...inside(node)];
 			case 'math':
@@ -157,23 +189,49 @@ export async function previewArticle(blogRoot, slug, source, { from = 1 } = {}) 
 			case 'code':
 				return describeCode(node);
 			case 'html':
-				return [SAY.html(shortened(node.value))];
+				return [SAY.html(shortened(node.value)), ...htmlIn(node)];
 			case 'thematicBreak':
 				return [SAY.rule];
 			default:
 				return [SAY.other(node.type)];
 		}
 	};
+	/** A file of the article, for a block that says how it shows. */
+	const file = async (path) => {
+		const found = await fileOf(directory, path);
+		return found && { size: found.size, text: () => readFile(found.file, 'utf8') };
+	};
+	/** A block that has a way of its own to show: said by its plugin, or its name with what the publishing check found in it. */
+	const describeBlock = async (node, { guide, block }, lines, wrong) => {
+		if (block?.preview) {
+			try {
+				return [...(await block.preview(node, { file })), ...wrong];
+			} catch (error) {
+				return [SAY.block(guide.name, node.lang, lines), SAY.blockFound(error instanceof Error ? error.message : String(error)), ...wrong];
+			}
+		}
+		if (!block) {
+			const broken = settingsProblem(node.value);
+			const slug = sourceOf(node.value);
+			return [broken ? SAY.databaseBroken(broken) : slug ? SAY.database(slug, articles.get(slug)) : SAY.databaseOwn, SAY.databaseBlog, ...wrong];
+		}
+		const { start, end } = node.position;
+		const found = (pipeline?.messages ?? []).filter(({ line }) => line >= start.line && line <= end.line).map(({ reason }) => SAY.blockFound(reason));
+		return [SAY.block(guide.name, node.lang, lines), ...found, ...wrong, ...(found.length || wrong.length || !pipeline ? [] : [SAY.blockFine])];
+	};
 	const describeCode = async (node) => {
 		const lines = node.value ? node.value.split('\n').length : 0;
 		const named = /^\s*@file[ \t]+(\S+)\s*$/u.exec(node.value)?.[1]?.replace(/^\.\//u, '');
-		if ((node.lang ?? '').toLowerCase() !== WIDGET) {
+		const kind = guideOfFence(node.lang);
+		const wrong = kind ? optionProblems(kind.guide, node) : [];
+		if (kind && (node.lang ?? '').toLowerCase() !== WIDGET) return describeBlock(node, kind, lines, wrong);
+		if (!kind) {
 			return [SAY.code(node.lang ?? '', lines), ...(named ? [SAY.codeFile(named, (await fileOf(directory, named)) !== null)] : [])];
 		}
 		const meta = node.meta ?? '';
 		const title = /\btitle=(?:"([^"]*)"|'([^']*)'|(\S+))/u.exec(meta)?.slice(1).find((value) => value !== undefined) ?? '';
 		const height = Math.max(40, Math.min(2000, Number(/\bheight=(\d+)/u.exec(meta)?.[1] ?? WIDGET_HEIGHT)));
-		const said = [SAY.widget(title, height)];
+		const said = [SAY.widget(title, height), ...wrong];
 		let html = node.value;
 		if (named) {
 			const path = named;

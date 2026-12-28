@@ -1,3 +1,4 @@
+import { guide } from './guide.mjs';
 import { MERMAID_LANGUAGE, diagramView } from './mermaid.mjs';
 
 /**
@@ -10,7 +11,7 @@ export const name = 'block-mermaid';
 export const inject = ['blocks'];
 
 export function apply(ctx) {
-	ctx.blocks.register({ name, fence: MERMAID_LANGUAGE, remark: viewed });
+	ctx.blocks.register({ name, fence: MERMAID_LANGUAGE, remark: viewed, guide });
 }
 
 function viewed(node) {

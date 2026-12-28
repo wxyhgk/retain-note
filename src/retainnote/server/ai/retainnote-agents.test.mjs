@@ -11,6 +11,7 @@ import { AgentSessions } from '@blog/agents/agent-sessions.mjs';
 import { ChatStore } from '@blog/agents/chat-store.mjs';
 import { promptFor } from '@blog/agents/inline-ai.mjs';
 import { noPushEnv } from '@blog/agents/risky-commands.mjs';
+import { filesSaid } from '../articles/attached-names.mjs';
 import { CITE_RULE, contextBlock, NO_PUSH_HELPER, retainnoteChatPage, retainnoteTell, withContext } from './retainnote-agents.mjs';
 import { citationsIn } from '@blog/document/note-citations.ts';
 
@@ -140,6 +141,9 @@ test('each answer is asked where in the notes it comes from, as the panel draws 
 	assert.match(instructions, /一次 edit_page 调用里交出 edits 数组。只提供终端时，用 retainnote edit-page --slug 页面 --edits "@edits\.json"/u);
 	assert.match(instructions, /retainnote create-page --title "标题" --body "@body\.md"/u);
 	assert.match(instructions, /retainnote update-page --slug 页面 --body "@body\.md"/u);
+	// How a block is written is asked for, not looked for in the program's source (12-28: over twenty searches for a molecule's).
+	assert.match(instructions, /block_guide 查写法（retainnote block-guide 分子）.*不要自己写交互模块.*不要去翻 RetainNote 的源码/u);
+	assert.doesNotMatch(retainnoteTell.editing({ title: '方法', path: 'method/index.md' }), /AGENTS\.md/u);
 	assert.equal(contextBlock({ cite: true }, 'message'), '');
 	assert.match(withContext('你好', { cite: true }), /^你好\n\n<retainnote-context>[\s\S]*\[文件夹名#L12-L18\]/u);
 	assert.doesNotMatch(withContext('你好', { article: { title: '方法', path: 'hf/index.md' } }), /文件夹名#L12/u);
@@ -197,7 +201,7 @@ test('a conversation’s goal (/goal): told with each thing said, paused told so
 
 test('the editor names RetainNote and keeps the actual note title, path and writing guide', () => {
 	const told = promptFor({ mode: 'rewrite', instruction: '改得更简洁', article: { title: '方法', path: 'method/index.md' }, selected: '一段。' }, retainnoteTell);
-	assert.match(told, /^你在 RetainNote 里帮作者修改 Markdown 笔记《方法》，文件 method\/index\.md。写法见 blog\/AGENTS\.md。\n\n/u);
+	assert.match(told, /^你在 RetainNote 里帮作者修改 Markdown 笔记《方法》，文件 method\/index\.md。不熟悉的块先用 block_guide（命令 retainnote block-guide）查写法。\n\n/u);
 });
 
 test('a conversation’s page as an article’s draft: what the author said in ```ask blocks, the pictures after, the answers as they came', async (t) => {
@@ -246,4 +250,23 @@ test('the memory is where the author is: what it is for and how it is kept, then
 	assert.match(contextBlock({ memory: { ...memory, cut: true } }, 'standing'), /MEMORY\.md 该精简了/u);
 	// What is in it cannot close its fence.
 	assert.match(contextBlock({ memory: { ...memory, index: '```js\nx\n```' } }, 'standing'), /````markdown\n```js\nx\n```\n````/u);
+});
+
+test('the files attached to the page open and to those named with @, a line of names; none, nothing said of them', () => {
+	const page = { title: '方法', slug: 'method', path: 'method/index.md' };
+	const attached = filesSaid(['assets/数据.xlsx', 'img/a.png', 'img/b.png']);
+	assert.equal(attached, 'assets/数据.xlsx；2 张图片');
+	assert.equal(filesSaid(['img/a.png']), '1 张图片');
+	assert.equal(filesSaid(['a.csv', 'b.csv', 'c.csv'].map((name) => `assets/${name}`), 2), 'assets/a.csv、assets/b.csv；共 3 个，用 list_files 看');
+	assert.equal(filesSaid([]), '');
+	for (const [where, part] of [[{ article: { ...page, attached } }, 'standing'], [{ open: { ...page, attached } }, 'standing'], [{ mentions: [{ ...page, attached }] }, 'message']]) {
+		const told = contextBlock(where, part);
+		assert.equal(told.split('；附件：assets/数据.xlsx；2 张图片').length, 2, part);
+		const without = contextBlock(JSON.parse(JSON.stringify(where), (key, value) => (key === 'attached' ? undefined : value)), part);
+		assert.equal(told.replace(`；附件：${attached}`, ''), without);
+		assert.doesNotMatch(without, /附件/u);
+	}
+	// Said once with the article, not again with each thing said.
+	assert.doesNotMatch(contextBlock({ article: { ...page, attached } }, 'message'), /附件/u);
+	assert.match(contextBlock({ cite: true }, 'standing'), /list_files、search_files、read_page_file.*不要在硬盘上搜/u);
 });

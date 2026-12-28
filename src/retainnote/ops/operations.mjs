@@ -38,15 +38,16 @@ const blockEdits = {
 	items: {
 		type: 'object',
 		properties: {
-			op: { type: 'string', enum: ['insert', 'replace', 'replace_text', 'delete'], description: 'insert 插入；replace 整块换掉（可换成多块）；replace_text 改块里几个字；delete 删除' }, // i18n-ignore: for the AI
-			id: text('replace、replace_text、delete 改的那一块的编号'), // i18n-ignore: for the AI
+			op: { type: 'string', enum: ['insert', 'move', 'replace', 'replace_text', 'delete'], description: 'insert 插入；move 在这一页里移动，内容原样搬走；replace 整块换掉（可换成多块）；replace_text 改块里几个字；delete 删除' }, // i18n-ignore: for the AI
+			id: text('move、replace、replace_text、delete 改的那一块的编号'), // i18n-ignore: for the AI
+			through: text('move：一次移连续几块时，最后一块的编号（id 写第一块，两块要在同一层）'), // i18n-ignore: for the AI
 			markdown: text('insert、replace 的内容（Markdown）。放在列表项旁边或替换列表项时写成「- 内容」'), // i18n-ignore: for the AI
 			old: { type: 'string', minLength: 1, description: 'replace_text：这一块里要改的原文，恰好出现一次' }, // i18n-ignore: for the AI
 			new: text('replace_text：改成的文字，空字符串是去掉'), // i18n-ignore: for the AI
-			before: text('insert：放在这一块前面（编号）'), // i18n-ignore: for the AI
-			after: text('insert：放在这一块后面（编号）'), // i18n-ignore: for the AI
-			section: text('insert：放进这一节，写标题的文字；有重名标题时写标题那一块的编号'), // i18n-ignore: for the AI
-			at: { type: 'string', enum: ['start', 'end'], description: 'insert：section 或整页（不给 section）的开头还是末尾，默认 end' }, // i18n-ignore: for the AI
+			before: text('insert、move：放在这一块前面（编号）'), // i18n-ignore: for the AI
+			after: text('insert、move：放在这一块后面（编号）'), // i18n-ignore: for the AI
+			section: text('insert、move：放进这一节，写标题的文字；有重名标题时写标题那一块的编号'), // i18n-ignore: for the AI
+			at: { type: 'string', enum: ['start', 'end'], description: 'insert、move：section 或整页（不给 section）的开头还是末尾，默认 end；move 不给别的位置时要写明' }, // i18n-ignore: for the AI
 		},
 		required: ['op'],
 		additionalProperties: false,
@@ -97,7 +98,7 @@ export const OPERATIONS = [
 	},
 	{
 		name: 'read_page',
-		description: '读一个页面：Markdown（含开头的属性）、属性、属性里的问题、总长度。长页面一次只给一部分（4 万字以内），带 next（下一部分从哪开始）和 nextHeading（后面第一个标题）。outline 只要目录（每个标题和它在第几行）；heading 只读那个标题开始的一节；offset/limit 读其中一段。长页面先看目录再按节读。blocks 把正文拆成一块一块（段落、列表项、表格……），每块带编号 id，交给 edit_blocks、set_cell 用；可配 heading 只读一节。', // i18n-ignore: for the AI
+		description: '读一个页面：Markdown（含开头的属性）、属性、属性里的问题、总长度，有附件时带 files（个数和路径）。长页面一次只给一部分（4 万字以内），带 next（下一部分从哪开始）和 nextHeading（后面第一个标题）。outline 只要目录（每个标题和它在第几行）；heading 只读那个标题开始的一节；offset/limit 读其中一段。长页面先看目录再按节读。blocks 把正文拆成一块一块（段落、列表项、表格……），每块带编号 id，交给 edit_blocks、set_cell 用；可配 heading 只读一节。', // i18n-ignore: for the AI
 		input: {
 			type: 'object',
 			properties: {
@@ -167,7 +168,7 @@ export const OPERATIONS = [
 	},
 	{
 		name: 'create_page',
-		description: '新建一个草稿页面。至少给 title 或 template；通过 list_templates 查模板 ID，模板提供标题、正文、标签，显式参数可覆盖。可同时给 order、icon 和 heroImage。给了 parent 就放在那个页面下面，并在上级页面里放链接：默认放在正文末尾，link_after 写上级里的一个标题或一句话；link: false 不放。正文和封面引用的父页文件会复制过来。parent 是数据库（type: database）时，新页面就是它的一行（不放链接），用 props 写这一行的值。文件夹名自动起，也可用 slug 指定。返回 slug、address、revision 和 modified。命令行可用 --idempotency-key 安全重试同一次创建（相同 key 与参数返回原结果）。', // i18n-ignore: for the AI
+		description: '新建一个草稿页面。至少给 title 或 template；通过 list_templates 查模板 ID，模板提供标题、正文、标签，显式参数可覆盖。可同时给 order、icon 和 heroImage。给了 parent 就放在那个页面下面，并在上级页面里放链接：默认放在正文末尾，link_after 写上级里的一个标题或一句话；link: false 不放。正文和封面引用的父页文件会复制过来。parent 是数据库（type: database）时，新页面就是它的一行（不放链接），用 props 写这一行的值。文件夹名自动起，也可用 slug 指定。返回 slug、address、revision 和 modified。命令行可用 --idempotency-key 安全重试同一次创建（相同 key 与参数返回原结果）。正文里要写分子、视频、提示块这类不熟悉的块，先用 block_guide 查写法；有自带的块就不要自己写交互模块。', // i18n-ignore: for the AI
 		input: {
 			type: 'object',
 			properties: createPageFields,
@@ -239,7 +240,7 @@ export const OPERATIONS = [
 	},
 	{
 		name: 'edit_blocks',
-		description: '按块改一篇页面的正文：插入、整块替换、改块里几个字、删除。一次可以改多处，全做或全不做；其余部分一个字都不变。在某节或整页的开头、末尾插入不用先读编号；改已有的块先用 read_page 加 blocks: true 读出编号。返回每条改动的新编号 ids，接着改用新的；没改的块旧编号继续能用。页面被别人改过、认不准是哪一块时会拒绝，并在 candidates 里给出现在的编号，挑对的重发。会去掉子页面的块时默认拒绝，要写明 child_pages。', // i18n-ignore: for the AI
+		description: '按块改一篇页面的正文：插入、移动、整块替换、改块里几个字、删除。调整顺序用 move，不要删掉再插入。一次可以改多处，全做或全不做；其余部分一个字都不变。在某节或整页的开头、末尾插入不用先读编号；改已有的块先用 read_page 加 blocks: true 读出编号。返回每条改动的新编号 ids，接着改用新的；没改的块旧编号继续能用。页面被别人改过、认不准是哪一块时会拒绝，并在 candidates 里给出现在的编号，挑对的重发。会去掉子页面的块时默认拒绝，要写明 child_pages。不熟悉的块先用 block_guide 查写法。', // i18n-ignore: for the AI
 		input: {
 			type: 'object',
 			properties: {
@@ -250,6 +251,26 @@ export const OPERATIONS = [
 			required: ['slug', 'edits'],
 		},
 		run: (ops, args) => ops.editBlocks(args),
+	},
+	{
+		name: 'move_blocks',
+		description: '把一页里的几块或一整节移到另一页，内容原样搬走：用到的脚注、链接定义和图片、附件一起带过去，重名的自动改名；子页面的块移过去，那个页面也跟着挂到另一页下面。两页一起改好，或者都不改。移一整节写 heading；移几块写 id（连续几块再写 through），编号用 read_page 加 blocks: true 读出。放在哪里：to 那一页的 before、after（编号）或 section（标题）加 at，都不写就放在末尾。不要自己在一页删、另一页加。在同一页里移动用 edit_blocks 的 move；要变成新的子页面用 split_page。', // i18n-ignore: for the AI
+		input: {
+			type: 'object',
+			properties: {
+				slug,
+				to: text('移到哪一页（文件夹名）'), // i18n-ignore: for the AI
+				heading: text('移一整节：那个标题的文字（不含 #），有重名时写标题那一块的编号'), // i18n-ignore: for the AI
+				id: text('移一块，或连续几块的第一块：编号'), // i18n-ignore: for the AI
+				through: text('连续几块的最后一块：编号，和 id 在同一层'), // i18n-ignore: for the AI
+				before: text('放在 to 那一页的这一块前面（编号）'), // i18n-ignore: for the AI
+				after: text('放在 to 那一页的这一块后面（编号）'), // i18n-ignore: for the AI
+				section: text('放进 to 那一页的这一节（标题的文字）'), // i18n-ignore: for the AI
+				at: { type: 'string', enum: ['start', 'end'], description: 'section 或整页的开头还是末尾，默认 end' }, // i18n-ignore: for the AI
+			},
+			required: ['slug', 'to'],
+		},
+		run: (ops, args) => ops.moveBlocks(args),
 	},
 	{
 		name: 'set_cell',
@@ -287,7 +308,7 @@ export const OPERATIONS = [
 	// (third_party/Ramet: packages/server/src/mcp/tools/collections.mjs).
 	{
 		name: 'read_database',
-		description: '读一个数据库：它的列（名字、类型、单选/多选的选项）、视图（各自的筛选、排序、分组），和各行（每行是数据库下面的一个页面：文件夹名 slug、标题、props 里各列的值）。不给 view 就读全部行、按页面树的顺序；给 view 按那个视图的筛选和排序读。也可以临时筛选：where 是条件列表（同时满足），每条 {"column": 列名, "op": 运算, "value": 值}，列名可以是「标题」；op 用 contains、not-contains、is、is-not、gt、lt、ge、le（数字）、before、after（日期）、any、none（单选/多选里有没有其中一个，value 写列表）、checked（勾选，value 写 true/false）、empty、not-empty，也可以写 = != > < >= <= 包含 不包含 为空 不为空；sort 是 [{"column": 列名, "dir": "asc" 或 "desc"}]，换掉视图的排序；query 是在标题和各列的值里找的字。默认最多 50 行（最多 200），还有更多时带 next，传给 offset 接着读。数据库大时用条件筛，不要一页页翻。每行的正文用 read_page 读；改值用 set_row_props，改列、加删行用 edit_database。', // i18n-ignore: for the AI
+		description: '读一个数据库：它的列（名字、类型、单选/多选的选项）、视图（各自的 id、名字、类型、筛选 filter、排序 sorts、看板的分组 group、表格的分组 tableGroup、不显示的列 hidden……，没写的就是默认），和各行（每行是数据库下面的一个页面：文件夹名 slug、标题、props 里各列的值）。不给 view 就读全部行、按页面树的顺序；给 view 按那个视图的筛选和排序读。也可以临时筛选：where 是条件列表（同时满足），每条 {"column": 列名, "op": 运算, "value": 值}，列名可以是「标题」；op 用 contains、not-contains、is、is-not、gt、lt、ge、le（数字）、before、after（日期）、any、none（单选/多选里有没有其中一个，value 写列表）、checked（勾选，value 写 true/false）、empty、not-empty，也可以写 = != > < >= <= 包含 不包含 为空 不为空；sort 是 [{"column": 列名, "dir": "asc" 或 "desc"}]，换掉视图的排序；query 是在标题和各列的值里找的字。默认最多 50 行（最多 200），还有更多时带 next，传给 offset 接着读。数据库大时用条件筛，不要一页页翻。每行的正文用 read_page 读；改值用 set_row_props，改列、改视图、加删行用 edit_database，把行移到别的数据库用 move_page。', // i18n-ignore: for the AI
 		input: {
 			type: 'object',
 			properties: {
@@ -319,12 +340,12 @@ export const OPERATIONS = [
 	},
 	{
 		name: 'edit_database',
-		description: '改一个数据库的结构，也能加行、删行（只改值用 set_row_props）。ops 是按顺序做的步骤（后面的步骤看得到前面刚加的列），有一步不行就整批不改，并说是第几步、为什么：{"op": "add_column", "name": 列名, "type": text|number|select|multi|date|checkbox|url, "options": [单选/多选的选项], "after": 放在哪一列后面} 加列；{"op": "rename_column", "column": 原名, "name": 新名} 改列名（视图里的筛选、排序、分组跟着改，各行的值跟着搬）；{"op": "remove_column", "column": 列名} 删列（各行这一列的值也删掉，可以从页面的历史版本找回）；{"op": "set_type", "column": 列名, "type": 新类型, "options"?: [...]} 改列的类型（各行的值换成新类型，换不了的清空；改成单选/多选时各行已有的值成为选项）；{"op": "add_options", "column": 列名, "options": [...]} 给单选/多选加选项；{"op": "rename", "title": 新名字} 改数据库的名字；{"op": "add_row", "title": 标题, "props": {列名: 值}} 加一行（排在最后，值的写法同 set_row_props）；{"op": "remove_row", "row": 行的文件夹名} 删一行（移到回收站，30 天内能用 restore_page 恢复）。和作者在表格里改一样写进页面（改之前的版本存进历史），RetainNote 里开着的数据库跟着更新。', // i18n-ignore: for the AI
+		description: '改一个数据库的结构（列、视图），也能加行、删行（只改值用 set_row_props）。ops 是按顺序做的步骤（后面的步骤看得到前面刚加的列），有一步不行就整批不改，并说是第几步、为什么：{"op": "add_column", "name": 列名, "type": text|number|select|multi|date|checkbox|url, "options": [单选/多选的选项], "after": 放在哪一列后面} 加列；{"op": "rename_column", "column": 原名, "name": 新名} 改列名（视图里的筛选、排序、分组跟着改，各行的值跟着搬）；{"op": "remove_column", "column": 列名} 删列（各行这一列的值也删掉，可以从页面的历史版本找回）；{"op": "set_type", "column": 列名, "type": 新类型, "options"?: [...]} 改列的类型（各行的值换成新类型，换不了的清空；改成单选/多选时各行已有的值成为选项）；{"op": "add_options", "column": 列名, "options": [...]} 给单选/多选加选项；{"op": "add_view", "name": 视图名, "type": table|board|gallery, "after"?: 放在哪个视图后面} 加视图（表格、看板、画廊，不给 type 是表格），{"op": "update_view", "view": 视图的名字或 id, "name"?: 新名字, "type"?: 新类型} 改视图，{"op": "remove_view", "view": 视图的名字或 id} 删视图（各行不受影响，最后一个视图不能删）。add_view、update_view 还能给这些设置，没给的不动，给了就整个换掉：where 筛选、sort 排序（写法同 read_database 的 where、sort，[] 是清空；视图里的筛选值要对得上：数字、日期、已有的选项）；group 按哪一列分组（单选或勾选列；表格写 null 不分组，看板必须有，画廊没有）；columns 只显示这些列，或 hidden 不显示这些列（二选一）；wrap 换行显示的列；widths {列名: 像素}；calcs {列名: 表格底部的计算，如 sum、average、count、filled、checked}；openAs 行的打开方式 peek（侧边）|page（整页）；cover 画廊卡片的图 "page"（页面里的图）|"none"|{"column": 网址列}；cardSize 画廊卡片 small|medium|large；{"op": "rename", "title": 新名字} 改数据库的名字；{"op": "add_row", "title": 标题, "props": {列名: 值}} 加一行（排在最后，值的写法同 set_row_props）；{"op": "remove_row", "row": 行的文件夹名} 删一行（移到回收站，30 天内能用 restore_page 恢复）。和作者在表格里改一样写进页面（改之前的版本存进历史），RetainNote 里开着的数据库跟着更新。', // i18n-ignore: for the AI
 		input: {
 			type: 'object',
 			properties: {
 				database: text('数据库页面的文件夹名；给一个只显示了一个数据库的页面也行'), // i18n-ignore: for the AI
-				ops: { type: 'array', minItems: 1, maxItems: 100, description: '按顺序做的步骤，见工具说明', items: { type: 'object', properties: { op: { type: 'string', enum: ['add_column', 'rename_column', 'remove_column', 'set_type', 'add_options', 'rename', 'add_row', 'remove_row'] } }, required: ['op'] } }, // i18n-ignore: for the AI
+				ops: { type: 'array', minItems: 1, maxItems: 100, description: '按顺序做的步骤，见工具说明', items: { type: 'object', properties: { op: { type: 'string', enum: ['add_column', 'rename_column', 'remove_column', 'set_type', 'add_options', 'add_view', 'update_view', 'remove_view', 'rename', 'add_row', 'remove_row'] } }, required: ['op'] } }, // i18n-ignore: for the AI
 			},
 			required: ['database', 'ops'],
 		},
@@ -332,7 +353,7 @@ export const OPERATIONS = [
 	},
 	{
 		name: 'update_page',
-		description: '改一个页面：body 换掉整个正文；title、description、tags、icon 改属性；props 改它在数据库里那一行的值。改之前的版本存进它的历史版本；RetainNote 里开着这篇时，作者会看到改动并逐处接受或拒绝。用同一份内容再调一次是安全的：内容已与要求相同则不重复写入、不重复存历史。返回 slug、address（页面地址）、revision（保存后的版本）、modified（修改时间，毫秒）和 problems。', // i18n-ignore: for the AI
+		description: '改一个页面：body 换掉整个正文；title、description、tags、icon 改属性；props 改它在数据库里那一行的值。改之前的版本存进它的历史版本；RetainNote 里开着这篇时，作者会看到改动并逐处接受或拒绝。用同一份内容再调一次是安全的：内容已与要求相同则不重复写入、不重复存历史。返回 slug、address（页面地址）、revision（保存后的版本）、modified（修改时间，毫秒）和 problems。不熟悉的块先用 block_guide 查写法。', // i18n-ignore: for the AI
 		input: {
 			type: 'object',
 			properties: {
@@ -350,11 +371,10 @@ export const OPERATIONS = [
 	},
 	{
 		name: 'move_page',
-		description: '把页面放到另一个页面下面（parent），或放到最上层（parent 为空）；给了 before 或 after（同一个上级下面的页面）就排在它前面或后面。不能放到它自己或它下面的页面下面。', // i18n-ignore: for the AI
+		description: '把页面放到另一个页面下面（parent），或放到最上层（parent 为空）；给了 before 或 after（同一个上级下面的页面）就排在它前面或后面。不能放到它自己或它下面的页面下面。一次移几页用 slugs（按这个顺序排在一起，有一页不能移就都不移）。也用它把行移到另一个数据库（parent 给那个数据库），或把普通页面移进数据库成为一行（没给 before、after 就排在最后）：值按列名对应，同名的列带着值，类型不同的能不丢东西地换就换（换不了的照原样留着），单选/多选里那边没有的选项会加上；那边没有的列，值不会丢，留在页面里，返回的 without 写着是哪几列（一次移几页时按页面写），那边以后加了同名的列就显示。移到普通页面下面，值也都留在页面里。', // i18n-ignore: for the AI
 		input: {
 			type: 'object',
-			properties: { slug, parent: text('上级页面的文件夹名；空字符串是最上层'), before: text('排在这一页前面'), after: text('排在这一页后面') }, // i18n-ignore: for the AI
-			required: ['slug'],
+			properties: { slug, slugs: { type: 'array', minItems: 1, maxItems: 100, items: { type: 'string' }, description: '一次移几页：它们的文件夹名，按要排的先后；和 slug 二选一' }, parent: text('上级页面的文件夹名；空字符串是最上层'), before: text('排在这一页前面'), after: text('排在这一页后面') }, // i18n-ignore: for the AI
 		},
 		run: (ops, args) => ops.movePage(args),
 	},
@@ -363,6 +383,20 @@ export const OPERATIONS = [
 		description: '改页面的文件夹名（也就是网址）；别的页面里指向它的链接跟着改。已经发布的页面改名后旧网址会失效。', // i18n-ignore: for the AI
 		input: { type: 'object', properties: { slug, to: text('新的文件夹名') }, required: ['slug', 'to'] }, // i18n-ignore: for the AI
 		run: (ops, args) => ops.renamePage(args),
+	},
+	{
+		name: 'duplicate_page',
+		description: '复制一页，和界面里的「复制一份」一样：正文、属性、图片和其他文件都复制到一个新文件夹（原文件夹名加 -copy），原页不变。新页是草稿，日期是今天，标题默认是原标题加「（副本）」，放在同一个上级下面。只复制这一页，不带它下面的页面；所以复制数据库只有列和视图，没有各行。返回新页的 slug、address、revision。', // i18n-ignore: for the AI
+		input: {
+			type: 'object',
+			properties: {
+				slug,
+				title: { ...text('新页的标题；不给就是原标题加「（副本）」'), minLength: 1 }, // i18n-ignore: for the AI
+				parent: text('放到哪个页面下面（文件夹名），会像 move_page 那样在那一页末尾放链接；空字符串是最上层；不给就和原页同一个上级，不放链接'), // i18n-ignore: for the AI
+			},
+			required: ['slug'],
+		},
+		run: (ops, args) => ops.duplicatePage(args),
 	},
 	{
 		name: 'split_page',
@@ -401,8 +435,15 @@ export const OPERATIONS = [
 		run: (ops, args) => ops.checkPage(args),
 	},
 	{
+		name: 'block_guide',
+		description: '查页面里的块怎么写：格式、全部参数、能照抄的例子、常见错误、和相近的块怎么选。不给 kind 返回全部种类，每种一行；kind 写名字或代码块语言，如「分子」「xyz」「表格」「提示块」「小程序」。写不熟悉的块之前先查它，不要去翻 RetainNote 的源码或安装目录。', // i18n-ignore: for the AI
+		positional: 'kind',
+		input: { type: 'object', properties: { kind: text('哪种块：中文名、英文名或代码块语言；不给就列出全部') } }, // i18n-ignore: for the AI
+		run: (ops, args) => ops.blockGuide(args),
+	},
+	{
 		name: 'preview_page',
-		description: '用文字预览页面：逐块给出开始的行号、标题、段落、页面链接、图、公式、表格、代码块和交互模块。citations 列出该块实际显示的文献编号和对应引用键，编号按整篇文章计算。mathWarnings 给出 KaTeX 和公式标签问题的位置。第一页另带全篇发布检查的 issues。长页面一次给 200 块，带 next（下次传给 from 的起始行）。用 check_widgets 验证交互模块实际运行。', // i18n-ignore: for the AI
+		description: '用文字预览页面：逐块给出开始的行号、标题、段落、页面链接、图、公式、表格、代码块和交互模块。分子等自带的块说明读不读得出来、能不能画、哪个参数写错了；HTML 说明编辑器里和博客上各怎样、会去掉什么；写着「要在页面里看」的是这里验不了的。citations 列出该块实际显示的文献编号和对应引用键，编号按整篇文章计算。mathWarnings 给出 KaTeX 和公式标签问题的位置。第一页另带全篇发布检查的 issues。长页面一次给 200 块，带 next（下次传给 from 的起始行）。用 check_widgets 验证交互模块实际运行。', // i18n-ignore: for the AI
 		input: { type: 'object', properties: { slug, from: { type: 'integer', description: '从这一行开始看（上次给的 next）' } }, required: ['slug'] }, // i18n-ignore: for the AI
 		run: (ops, args) => ops.previewPage(args),
 	},
@@ -461,6 +502,12 @@ export const OPERATIONS = [
 		run: (ops, args) => ops.readHistory(args),
 	},
 	{
+		name: 'restore_history',
+		description: '把一页的正文恢复成 list_history 里的某一版。只换正文：标题、标签、上级、顺序、草稿状态、数据库里的值都保持现在的。恢复前先把现在的版本存进历史，返回的 kept 就是它，再用它恢复一次就能退回来。正文本来就一样时不写入（restored 为 false）。恢复时页面正被别处改动会拒绝，什么都不写，重新读过再试。先用 read_history 看清楚是不是要的那一版。', // i18n-ignore: for the AI
+		input: { type: 'object', properties: { slug, name: text('list_history 给出的 name') }, required: ['slug', 'name'] }, // i18n-ignore: for the AI
+		run: (ops, args) => ops.restoreHistory(args),
+	},
+	{
 		name: 'list_pending_review',
 		description: '列出作者还没看过的、AI 改过的页面（待看）：每页带改动的文件、是谁改的和时间。给 slug 只看这一页是否还在待看（pending）。要 RetainNote 开着（关着时这份名单不会更新）。编辑器里逐处接受/拒绝的状态报不出来，这里只有“看过没有”。', // i18n-ignore: for the AI
 		input: { type: 'object', properties: { slug: text('只看这一页（文件夹名）') } }, // i18n-ignore: for the AI
@@ -471,6 +518,52 @@ export const OPERATIONS = [
 		description: '在资料库（作者选的本地文件夹，放论文、数据等）里按文件名和文字找文件；给出资料库的路径和每个文件在里面的路径。', // i18n-ignore: for the AI
 		input: { type: 'object', properties: { query: text('要找的字'), limit: { type: 'number', description: '最多几个，默认 30' } }, required: ['query'] }, // i18n-ignore: for the AI
 		run: (ops, args) => ops.searchDrive(args),
+	},
+	{
+		name: 'list_files',
+		description: '页面的附件（页面文件夹 img/、assets/ 里的文件：表格、PDF、分子、日志、图片……）。给 slug 列出这一页的；不给 slug 时按文件名 name 在所有页面里找。每个文件给出路径、种类、大小（字节）、修改时间（毫秒）和 used（正文第几行用到它，空列表是没用到）。找附件用它，不要在硬盘上搜。', // i18n-ignore: for the AI
+		input: {
+			type: 'object',
+			properties: {
+				slug: text('只列这一页（文件夹名）的'), // i18n-ignore: for the AI
+				name: text('文件名里的字：空格隔开的几个词都要有，不分大小写、全角半角和空格；可以带扩展名，比如 .xlsx'), // i18n-ignore: for the AI
+				offset: { type: 'integer', minimum: 0, description: '跳过前几个（上一次给的 next）' }, // i18n-ignore: for the AI
+				limit: { type: 'integer', minimum: 1, maximum: 200, description: '最多几个，默认 50' }, // i18n-ignore: for the AI
+			},
+		},
+		run: (ops, args) => ops.listFiles(args),
+	},
+	{
+		name: 'search_files',
+		description: '在页面附件的内容里找字（表格、Word、PPT、PDF、文本、日志、分子文件），空格隔开的几个词都要有。每个文件给出页面、路径、命中几行（matches）和前几行：line 是行号，可作 read_page_file 的 offset；表格给所在的工作表 sheet。indexing 为 true 表示还没读完，这时没找到不等于没有；unread 是读不了的文件和原因。按文件名找用 list_files；资料库里的文件用 search_drive。', // i18n-ignore: for the AI
+		input: {
+			type: 'object',
+			properties: {
+				query: text('要找的字'), // i18n-ignore: for the AI
+				slug: text('只找这一页（文件夹名）的附件'), // i18n-ignore: for the AI
+				offset: { type: 'integer', minimum: 0, description: '跳过前几个文件（上一次给的 next）' }, // i18n-ignore: for the AI
+				limit: { type: 'integer', minimum: 1, maximum: 100, description: '最多几个文件，默认 20' }, // i18n-ignore: for the AI
+			},
+			required: ['query'],
+		},
+		run: (ops, args) => ops.searchFiles(args),
+	},
+	{
+		name: 'read_page_file',
+		description: '读一个页面附件的内容，不用自己写脚本。表格（xlsx、xls、ods、csv、tsv）按工作表给出行数 rowCount、列数 columnCount、表头 header 和各行 rows：数字是原来的精度，公式是算好的值，日期写成 YYYY-MM-DD，空单元格是 null（行尾的省略），空行是 []，合并的单元格只有第一格有值（范围在 merges）。PDF、Word、PPT 给文字；文本、日志、分子文件（xyz、sdf、mol、gjf……）给原文。一次给一部分，next 不是 null 就传给 offset 接着读。图片只给尺寸；读不了的给原因。file 是它的绝对路径。', // i18n-ignore: for the AI
+		input: {
+			type: 'object',
+			properties: {
+				slug,
+				path: text('附件的路径，比如 assets/数据.xlsx（list_files 给出的）；只写文件名也行，要在这一页里不重名'), // i18n-ignore: for the AI
+				sheet: text('只读这个工作表（名字）；不给就读每个没隐藏的'), // i18n-ignore: for the AI
+				range: text('表格：只要这个范围，比如 B2:D20、A:C、2:10'), // i18n-ignore: for the AI
+				offset: { type: 'integer', minimum: 1, description: '从第几行开始（从 1 数；表格是工作表里的行号），上一次给的 next' }, // i18n-ignore: for the AI
+				limit: { type: 'integer', minimum: 1, description: '最多几行；表格默认 200，最多 1000' }, // i18n-ignore: for the AI
+			},
+			required: ['slug', 'path'],
+		},
+		run: (ops, args) => ops.readPageFile(args),
 	},
 	{
 		name: 'read_conversation',

@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
 import { t } from '@blog/i18n/index.mjs';
+import { guide } from './guide.mjs';
 import { articleFile, localVideo, parseVideo, VIDEO_LANGUAGE, videoFigure, videoProblem } from './video.mjs';
 
 /**
@@ -16,7 +17,7 @@ export const name = 'block-video';
 export const inject = ['blocks'];
 
 export function apply(ctx) {
-	ctx.blocks.register({ name, fence: VIDEO_LANGUAGE, remark: videoBlock });
+	ctx.blocks.register({ name, fence: VIDEO_LANGUAGE, remark: videoBlock, guide });
 }
 
 export function videoBlock(node, file) {

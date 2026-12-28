@@ -30,7 +30,7 @@ export function apply(ctx) { … }             // 在这里注册
 | 环境 | 服务 | 用途 |
 |---|---|---|
 | 全部 | `ctx.on` / `ctx.emit` | 事件 |
-| 构建 | `ctx.blocks.register({ name, fence, remark(node, file), rehype?(tree, file) })` | 认领一种（或几种：`fence` 可以是数组）代码块；`remark` 返回替换它的节点，什么都不返回就原样留着（页面上再画），`file.message(…)` 报给发布前检查；`rehype` 在 HTML 安全检查之后拿到整页，补上只有块自己能加的（交互模块的 `srcdoc`） |
+| 构建 | `ctx.blocks.register({ name, fence, remark(node, file), rehype?(tree, file) })` | 认领一种（或几种：`fence` 可以是数组）代码块；`remark` 返回替换它的节点，什么都不返回就原样留着（页面上再画），`file.message(…)` 报给发布前检查；`rehype` 在 HTML 安全检查之后拿到整页，补上只有块自己能加的（交互模块的 `srcdoc`）；`guide` 告诉 AI 这个块怎么写（`block_guide`），`preview(node, article)` 用几句话说它画成什么（`preview_page`） |
 | 构建 | `ctx.checks.register({ id, run(article) })` | 注册可信的静态发布检查。对 `article` 返回 `{ severity: 'error' | 'warning', message, line? }` 列表；`article` 有 `blogRoot`、`slug`、Markdown `source` 和已解析的 `frontmatter`。检查出错会显示为警告，不会让页面打不开。注册只在这个仓库的代码插件里执行，不读取或运行文章里的检查脚本。 |
 | 页面 | `ctx.page` | `articleSlug`、`fileUrl(path)`：文章发布出去的文件地址；`views`：文章存的块的视角（article.views.json，比如分子的三维视角） |
 | RetainNote | `ctx.blocks.register({ name, fence, … })` | 块在编辑器里的一切，都是可选的字段，见下面「RetainNote 里的块」 |
@@ -203,7 +203,7 @@ export function apply(ctx: Context) {
 ## 写一个新块
 
 1. 建 `plugins/<名字>/`。
-2. `build.mjs`：`ctx.blocks.register({ name, fence: '<语言>', remark })`，把代码块变成 figure（用 `data` 带上页面要的东西）。
+2. `build.mjs`：`ctx.blocks.register({ name, fence: '<语言>', remark, guide })`，把代码块变成 figure（用 `data` 带上页面要的东西）。`guide` 写在 `guide.mjs`：格式、参数、例子，给 AI 查，内置插件必须有（见 [`docs/ai-tools.md`](../docs/ai-tools.md) 的「给块写说明」）。
 3. `page.ts`（需要的话）：找到这些 figure，画出来。
 4. `retainnote.ts`：用 `$fencedBlock` 和 `$view` 做编辑器节点，`ctx.blocks.register({ name, fence, milkdown: [...], menu })`。卡片加弹窗用 `@blog/ui` 的 `openBlockSheet`。
 5. `server.mjs`（需要的话）：`ctx.routes` 挂接口，RetainNote 那边用 `ctx.retainnote.api` 调。

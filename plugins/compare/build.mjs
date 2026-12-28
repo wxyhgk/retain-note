@@ -4,6 +4,7 @@ import { dirname, join, sep } from 'node:path';
 import { t } from '@blog/i18n/index.mjs';
 
 import { assertComparable } from './alignment.ts';
+import { guide } from './guide.mjs';
 import { COMPARE_FENCE, comparePaths, structureOf } from './structures.ts';
 import { privatePath } from '../qc/qc-card.mjs';
 
@@ -11,7 +12,7 @@ export const name = 'block-compare';
 export const inject = ['blocks'];
 
 export function apply(ctx) {
-	ctx.blocks.register({ name, fence: COMPARE_FENCE, remark: compareFigure });
+	ctx.blocks.register({ name, fence: COMPARE_FENCE, remark: compareFigure, guide });
 }
 
 const child = (tagName, value, properties = {}) => ({ type: 'element', tagName, properties, children: [{ type: 'text', value }] });

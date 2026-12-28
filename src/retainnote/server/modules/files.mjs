@@ -15,7 +15,7 @@ export const filesModule = {
 			files: ['list', 'open', 'read', 'snapshot', 'stream'],
 			manager: [
 				'uploadLimitFor', 'list', 'upload', 'copyFrom', 'createFolder', 'move', 'trash', 'restore',
-				'trashArticle', 'restoreArticle', 'listTrash', 'purge', 'locate',
+				'trashArticle', 'trashPlace', 'restoreArticle', 'listTrash', 'purge', 'locate',
 			],
 			codeFiles: ['figure'], articleFiles: ['move'],
 		},

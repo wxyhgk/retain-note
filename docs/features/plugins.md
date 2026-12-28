@@ -79,7 +79,7 @@
 - **测试**：`tests/e2e/chemistry.spec.ts`；`plugins/chemistry/test/science-retainnote-block.test.ts`
 
 ### 结构来自文章里的文件（@file）
-- **怎么用**：块里写 `@file ./assets/分子.xyz` 就画这个文件；把 `.xyz`、`.sdf`、`.mol`、`.smi`、`.gjf`、`.cube` 等文件拖进正文或从文件栏插入，自动变成这样的块，文件栏里用 ⬡ 标出。路径不对时文章照常打开，那一块说明原因。
+- **怎么用**：块里写 `@file ./assets/轨道.cube` 就画这个文件（目前只有 cube 会画，`.xyz`、`.sdf` 等只显示路径，要画就把内容直接写进块里）；把 `.xyz`、`.sdf`、`.mol`、`.smi`、`.gjf`、`.cube` 等文件拖进正文或从文件栏插入，自动变成这样的块，文件栏里用 ⬡ 标出。路径不对时文章照常打开，那一块说明原因。
 - **代码**：`plugins/chemistry/retainnote.ts`（`files`）、`packages/science/parsers/resource-reference.ts`、`packages/science/browser/resource-context.ts`
 - **测试**：`tests/e2e/editor-files.spec.ts`、`tests/e2e/chemistry.spec.ts`
 
@@ -324,7 +324,7 @@
 - **测试**：`tests/e2e/database-block.spec.ts`；`tests/database-drop.test.ts`
 
 ### AI 读、改数据库
-- **怎么用**：AI 能读一个数据库的列、视图和各行（`read_database`，可按视图或条件筛），改各行的值（`set_row_props`，按列的类型检查），加、改、删列和加、删行（`edit_database`），和你在表格里改一样存历史；开着的数据库跟着重读。详见 [ai-setup.md](ai-setup.md)「AI 读、改数据库」。
+- **怎么用**：AI 能读一个数据库的列、视图和各行（`read_database`，可按视图或条件筛），改各行的值（`set_row_props`，按列的类型检查），加、改、删列和视图，加、删行（`edit_database`），把行移到另一个数据库（`move_page`），和你在表格里改一样存历史；开着的数据库跟着重读。详见 [ai-setup.md](ai-setup.md)「AI 读、改数据库」。
 - **代码**：`src/retainnote/server/articles/database-tools.mjs`；`src/retainnote/ops/retainnote-ops.mjs`（`readDatabase`、`setRowProps`、`editDatabase`）
 - **测试**：`src/retainnote/server/articles/database-tools.test.mjs`；`tests/e2e/database-block.spec.ts`
 

@@ -67,11 +67,11 @@ export function articleRoutes(api, { site, blogRoot, articles, migrated, history
 	});
 
 	// 并入上级页面: its text into the page it is under (whose text as it was goes into that page's history), then itself to the trash.
-	api.post('/articles/:slug/merge', async ({ params: { slug } }) => {
-		const merged = await articles.merge(slug, { site, before: (parent, source) => history.keep(parent, source, 'before-change') });
-		const { trashed } = await articles.exclusive(slug, () => manager.trashArticle(slug));
-		return { ...merged, trashed };
-	});
+	api.post('/articles/:slug/merge', ({ params: { slug } }) => articles.merge(slug, {
+		site,
+		before: (parent, source) => history.keep(parent, source, 'before-change'),
+		trash: (page) => manager.trashPlace(page),
+	}));
 	// Another folder name for an article, or a copy of it under one.
 	api.post('/articles/:slug/rename', async ({ params, json }) => articles.rename(params.slug, (await json()).to, { site }));
 	api.post('/articles/:slug/duplicate', async ({ params, json }) => reply(201, await articles.duplicate(params.slug, (await json()).to)));

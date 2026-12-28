@@ -42,6 +42,10 @@ import { DriveText } from '../server/drive/drive-text.mjs';
 import { EmbeddingSettings } from '../server/semantic/embedding-settings.mjs';
 import { SemanticIndex, semanticIndexFile } from '../server/semantic/semantic-index.mjs';
 import { ArticleFileManager, TRASH_FOLDER, trashedSlug } from '../server/files/file-manager.mjs';
+import { FileRepository } from '../server/files/file-repository.mjs';
+import { ArticleFilesText, articleFilesTextFolder } from '../server/articles/article-files-text.mjs';
+import { attachedPaths } from '../server/articles/attached-names.mjs';
+import { PageFiles } from '../server/articles/page-files.mjs';
 import { retainnoteBlogRoot } from '../server/articles/page-version.mjs';
 import { notesRoot } from '../server/notes-root.mjs';
 import { autoSlug, freeSlug, isAutoSlug, readableSlug } from '@blog/document/page-names.ts';
@@ -53,6 +57,8 @@ import { codeCache, ownEnv, settingsFile } from '../server/own-names.mjs';
 /** A mistake in what was asked: said back as it is, not as a failure of the program. */
 /** How much of a page is given at once (a tool's result is kept to 60 000 characters by pi): a longer one in parts. */
 const PAGE_PART = 40_000;
+/** How many of a page's attached files read_page names. */
+const READ_PAGE_FILES = 10;
 const NOTE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 
 function encodeNoteCursor(query, offset) {
@@ -157,6 +163,14 @@ async function rowValues(databases, parent, kept, given) {
 	return values;
 }
 
+/** The pages move_page takes together (`slugs`), each once; with `slug` too, which goes first is not said: refused. */
+function movedTogether(slug, slugs) {
+	const asked = Array.isArray(slugs) ? [...new Set(slugs)] : [];
+	if (slug !== undefined || !asked.length || asked.some((each) => typeof each !== 'string' || !each)) throw new RetainNoteOpsError(t('slug（一页）和 slugs（几页的列表）给一个'));
+	if (asked.length > CHANGED_MAX) throw new RetainNoteOpsError(t('一次最多移 {count} 页', { count: CHANGED_MAX }));
+	return asked;
+}
+
 /**
  * @param {{ root?: string, site?: string, conversation?: string | null, url?: string | null }} [options] `conversation`:
  * the AI panel's conversation of the AI using them (tell_author's default; none: RETAINNOTE_CONVERSATION); `url`: the
@@ -177,6 +191,10 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 	// Search reads only the pages changed since the words were kept (text-index.mjs), and keeps them before answering.
 	const articles = new ArticleRepository(blogRoot, { keep: (slug, source) => history.keep(slug, source, 'before-change'), searchCache: textIndexFile(testBlog ?? notes), searchSaveAfter: 0, renamed: (from, to) => readingBookmarks.renamed(from, to) });
 	const manager = new ArticleFileManager(blogRoot, { trashRoot: testBlog ? resolve(testBlog, TRASH_FOLDER) : resolve(notes, TRASH_FOLDER) });
+	const attached = new FileRepository(blogRoot);
+	const pageFiles = new PageFiles({ files: attached, manager, articles });
+	// The index ⌘K has (server/modules/search.mjs): what one of them read, the other need not.
+	const filesText = new ArticleFilesText(blogRoot, articleFilesTextFolder(testBlog ?? notes));
 	const git = new ArticleGit(blogRoot);
 	// 代码仓库: as the RetainNote has them (its own beside blog/; those added, in its settings); the tests' with no home of the author's looked through.
 	const repositories = new Repositories({ ownRoot: reposRootOf(blogRoot), settingsFile: settingsPath, home: testBlog ? `${blogRoot}-home` : undefined });
@@ -246,17 +264,6 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 			problems: page.problems,
 		};
 	};
-	/** The pages under `slug`, all the way down. */
-	const under = (all, slug) => {
-		const found = [];
-		const seen = new Set([slug]);
-		for (let index = -1, at = slug; ; ) {
-			for (const page of all) if (page.parent === at && !seen.has(page.slug)) (seen.add(page.slug), found.push(page));
-			index += 1;
-			if (index >= found.length) return found;
-			at = found[index].slug;
-		}
-	};
 	const address = (page) => articleAddress(page.kind, page.slug);
 	const keepBeforeChange = (slug) => ({ before: (source) => history.keep(slug, source, 'before-change') });
 	/**
@@ -315,6 +322,11 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 			throw error;
 		}
 	};
+	const noPage = (slug) => refusedAs('PAGE_NOT_FOUND', t('没有文件夹名为 {slug} 的页面', { slug }), t('用 search_pages 或 list_pages 找到它的 slug'));
+	/** The page `slug` is there, before its files are looked at. */
+	const attachedPage = async (slug) => {
+		if (!(await pages()).some((page) => page.slug === slug)) throw noPage(slug);
+	};
 	/** The page `made` just now put in its parent's text (`change`, as `write` takes it); that refused, `made` goes to the trash. */
 	const writeParentOf = async (made, parent, change) => {
 		try {
@@ -327,7 +339,7 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 		}
 	};
 
-	return {
+	const operations = {
 		async controlTree(method, input) {
 			const address = await retainnoteUrl();
 			if (!address) throw new RetainNoteOpsError(t('请先启动 RetainNote'));
@@ -391,14 +403,17 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 		 */
 		async readPage({ slug, outline = false, blocks = false, heading, offset, limit }) {
 			const page = await articles.read(slug);
-			if (blocks) return readBlocks(slug, page, { heading, offset, limit });
+			const files = await attachedPaths(attached, slug).catch(() => []);
+			// Which files it has, for one not to be looked for on the disk; a page with none says nothing of them.
+			const withFiles = files.length ? { files: { total: files.length, paths: files.slice(0, READ_PAGE_FILES) } } : {};
+			if (blocks) return { ...(await readBlocks(slug, page, { heading, offset, limit })), ...withFiles };
 			const { source } = page;
 			// Its headings in the text after its properties (`---` … `---`), where they are in the whole of it.
 			const start = /^---\r?\n[\s\S]*?\r?\n---\r?\n/u.exec(source)?.[0].length ?? 0;
 			const skipped = source.slice(0, start).split('\n').length - 1;
 			const headings = markdownOutline(source.slice(start)).map((entry) => ({ ...entry, line: entry.line + skipped, offset: entry.offset + start }));
 			// After what is read (a reader that keeps only the start of a result keeps that).
-			const about = { properties: page.properties, problems: page.problems, length: source.length, lines: source.split('\n').length };
+			const about = { properties: page.properties, problems: page.problems, length: source.length, lines: source.split('\n').length, ...withFiles };
 			const headingAfter = (at) => headings.find((entry) => entry.offset >= at)?.title ?? null;
 			if (outline) return { slug, outline: headings.map(({ depth, title, line }) => ({ depth, title, line })), ...about };
 			if (typeof heading === 'string' && heading.trim()) {
@@ -704,6 +719,31 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 		},
 
 		/**
+		 * Blocks of the page `slug` moved to the page `to` (ArticleRepository.moveBlocks): the block `id`, those from it to
+		 * `through`, or the section `heading` begins; put where `before`, `after`, `section`, `at` say (its end without).
+		 * @param {{ slug: string, to: string, id?: string, through?: string, heading?: string, before?: string, after?: string, section?: string, at?: 'start' | 'end' }} args
+		 */
+		async moveBlocks({ slug, to, id, through, heading, ...place }) {
+			if (slug === to) throw refusedAs('INVALID_ARGUMENTS', t('两页是同一页'), t('在一页里移动用 edit_blocks 的 move'));
+			if ((id === undefined) === (heading === undefined) || (heading !== undefined && through !== undefined)) {
+				throw refusedAs('INVALID_ARGUMENTS', t('要移哪些没写清楚'), t('写 id（连续几块再加 through），或者只写 heading 移一整节'));
+			}
+			const all = new Set((await pages()).map((page) => page.slug));
+			for (const page of [slug, to]) if (!all.has(page)) throw noPage(page);
+			const where = Object.fromEntries(Object.entries(place).filter(([, value]) => value !== undefined));
+			const { target, source, children, copied, renamed, above } = await articles.moveBlocks(slug, to, heading !== undefined ? { section: heading } : { id, through }, Object.keys(where).length ? where : { at: 'end' });
+			return {
+				slug, to, ids: target.ids,
+				...(target.line ? { line: target.line + above } : {}),
+				...(target.merged.length || source.merged.length ? { merged: { [slug]: source.merged, [to]: target.merged }, note: '相邻的列表并成了一个（merged 是它现在的编号）' } : {}), // i18n-ignore: for the AI
+				...(target.activated.length ? { activated: target.activated } : {}),
+				...(renamed.length ? { renamedNotes: renamed } : {}),
+				...(Object.keys(copied).length ? { renamedFiles: copied } : {}),
+				...(children.length ? { movedPages: children } : {}),
+			};
+		},
+
+		/**
 		 * One cell of one table of a page's text: the table by its block (`table`), or the only one in a section or the page.
 		 * @param {{ slug: string, table?: string, section?: string, row: number | string, column: number | string, value: string }} args
 		 */
@@ -781,7 +821,7 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 
 		/**
 		 * The database `database` changed by `ops`, in order (database-tools.mjs's plannedEdits): columns added, renamed,
-		 * taken away, of another kind, choices added; its name; rows added and taken away (to the trash). All worked out
+		 * taken away, of another kind, choices added; views added, changed, taken away; its name; rows added and taken away (to the trash). All worked out
 		 * first: one step not right, nothing written. Then written as the table writes them: its settings
 		 * (Databases.setConfig), every row's values (changeColumns), each kept in its page's history first; rows made as
 		 * its 新建 makes them (addRow, last), taken away as a page is deleted.
@@ -803,7 +843,7 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 			const removed = [];
 			for (const row of plan.removes) removed.push(...(await this.deletePage({ slug: row })).trashed);
 			const config = (await databases.config(slug)) ?? plan.config;
-			return { database: slug, done: plan.said, columns: described(config).columns, ...(added.length ? { rowsAdded: added } : {}), ...(removed.length ? { trashed: removed } : {}) };
+			return { database: slug, done: plan.said, ...described(config), ...(added.length ? { rowsAdded: added } : {}), ...(removed.length ? { trashed: removed } : {}) };
 		},
 
 		/**
@@ -840,16 +880,45 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 		/**
 		 * Puts a page under another (`parent`, a folder name), or at the top with
 		 * `parent` empty; with `before` or `after` (a page under the same one),
-		 * just there. Not under itself, nor under a page under it.
+		 * just there. Not under itself, nor under a page under it. Under a database, a row of it, as in the RetainNote
+		 * (Databases.movePage). `slugs`: several at once, in this order (Databases.movePages).
 		 */
-		/** @param {{ slug: string, parent?: string, before?: string, after?: string }} args */
-		movePage({ slug, parent = '', before, after }) {
-			return articles.setParent(slug, parent, { before: before ?? '', after: after ?? '' });
+		/** @param {{ slug?: string, slugs?: string[], parent?: string, before?: string, after?: string }} args */
+		async movePage({ slug, slugs, parent = '', before, after }) {
+			const place = { before: before ?? '', after: after ?? '' };
+			if (slug !== undefined && slugs === undefined) return databases.movePage(slug, parent, place);
+			return databases.movePages(movedTogether(slug, slugs), parent, place);
 		},
 
 		/** Another folder name (its address on the blog): the links to it in the other pages follow it. */
 		renamePage({ slug, to }) {
 			return articles.rename(slug, to, { site });
+		},
+
+		/**
+		 * 复制一份, as the RetainNote's menu does (ArticleRepository.duplicate): the page alone, not those under it, where
+		 * it is in the tree. `title`: the copy's; `parent`: put under that page ('' the top), as movePage puts one there.
+		 * @param {{ slug: string, title?: string, parent?: string }} args
+		 */
+		async duplicatePage({ slug, title, parent }) {
+			if (title !== undefined && (typeof title !== 'string' || !title.trim())) throw refusedAs('INVALID_ARGUMENTS', t('标题不能为空'), t('不给 title 就用原标题加「（副本）」'));
+			const all = await pages();
+			const page = all.find((entry) => entry.slug === slug);
+			if (!page) throw noPage(slug);
+			if (parent && !all.some((entry) => entry.slug === parent)) throw noPage(parent);
+			const { slug: made } = await articles.duplicate(slug, freeSlug(`${slug}-copy`, all.map((entry) => entry.slug)), { title: title?.trim() });
+			if (parent !== undefined && parent !== (page.parent ?? '')) {
+				try {
+					await articles.setParent(made, parent);
+				} catch (error) {
+					await articles.exclusive(made, () => manager.trashArticle(made)).catch((failed) => {
+						console.warn(`[retainnote] 没能收走刚建的 ${made}：${failed instanceof Error ? failed.message : failed}`); // i18n-ignore: developer log
+					});
+					throw error;
+				}
+			}
+			const copy = await articles.read(made);
+			return { slug: made, address: address({ slug: made, kind: copy.properties.kind }), title: copy.properties.title, parent: copy.properties.parent, draft: copy.properties.draft, from: slug, revision: copy.revision, modified: copy.modified, problems: copy.problems };
 		},
 
 		/**
@@ -864,24 +933,24 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 			if (!section) throw new RetainNoteOpsError(markdownSection(raw, heading) ? t('标题「{heading}」在折叠块或分栏里，不能单独拆出去：先把它移到外面', { heading }) : t('这篇里没有标题「{heading}」', { heading }));
 			const all = await pages();
 			const folder = freeSlug(autoSlug(), all.map((page) => page.slug));
-			await articles.create({ slug: folder, title: section.title, parent: slug, body: section.text, files: filesNamed(section.text) });
-			// The page as it is by now: what else was written in it stays; the section itself changed, it is not the one copied.
-			await writeParentOf(folder, slug, (source) => {
-				const document = parseRetainNoteDocument(source);
-				const now = sectionTakenOut(document.body.raw, heading);
-				if (now?.whole !== section.whole) {
-					throw new ArticleConflictError(t('「{heading}」这一节刚被别处改过，没有拆，正文没动：重新读这一页，确认后再拆一次', { heading }));
-				}
-				return replaceRetainNoteDocumentBody(document, now.without(pageLinkLine(folder, section.title)));
+			await articles.create({
+				slug: folder, title: section.title, parent: slug, body: section.text, files: filesNamed(section.text),
+				// The page as it is by now: what else was written in it stays; the section itself changed, it is not the one copied.
+				inParent: (source) => {
+					const document = parseRetainNoteDocument(source);
+					const now = sectionTakenOut(document.body.raw, heading);
+					if (now?.whole !== section.whole) {
+						throw new ArticleConflictError(t('「{heading}」这一节刚被别处改过，没有拆，正文没动：重新读这一页，确认后再拆一次', { heading }));
+					}
+					return replaceRetainNoteDocumentBody(document, now.without(pageLinkLine(folder, section.title)));
+				},
 			});
 			return { slug: folder, title: section.title, address: `/blog/${folder}/`, parent: slug };
 		},
 
 		/** 并入上级页面: its text a section of the page it is under (in place of the link to it), itself to the trash. */
 		async mergePage({ slug }) {
-			const merged = await articles.merge(slug, { site, before: (parent, source) => history.keep(parent, source, 'before-change') });
-			const { trashed } = await articles.exclusive(slug, () => manager.trashArticle(slug));
-			return { ...merged, trashed };
+			return articles.merge(slug, { site, before: (parent, source) => history.keep(parent, source, 'before-change'), trash: (page) => manager.trashPlace(page) });
 		},
 
 		/**
@@ -891,16 +960,8 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 		 */
 		/** @param {{ slug: string, children?: 'delete' | 'lift' }} args */
 		async deletePage({ slug, children = 'delete' }) {
-			const all = await pages();
-			const page = await find(slug);
-			const below = under(all, slug);
-			if (children === 'lift') {
-				for (const child of all.filter((entry) => entry.parent === slug)) await articles.setParent(child.slug, page.parent ?? '');
-			}
-			const going = children === 'lift' ? [page] : [page, ...below];
-			const trashed = [];
-			for (const one of [...going].reverse()) trashed.push((await articles.exclusive(one.slug, () => manager.trashArticle(one.slug))).trashed);
-			return { deleted: going.map((one) => one.slug), trashed };
+			await find(slug);
+			return articles.trash(slug, { lift: children === 'lift', place: (page) => manager.trashPlace(page) });
 		},
 
 		/** What is in the trash. */
@@ -926,6 +987,12 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 		async checkWidgets({ slug, widget, steps }) {
 			const { source } = await articles.read(slug);
 			return checkWidgets(articleBundlePaths(blogRoot, slug).directory, source, { only: Number.isInteger(widget) ? widget : null, steps: steps ?? null });
+		},
+
+		/** How each kind of block is written (block-guide.mjs: loaded when asked, with the plugins that tell theirs). */
+		async blockGuide({ kind } = {}) {
+			const { blockGuide } = await import('../server/articles/block-guide.mjs');
+			return blockGuide(kind);
 		},
 
 		/** How the page shows, block by block, in words (article-preview.mjs). */
@@ -990,6 +1057,34 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 		},
 
 		/**
+		 * An earlier version's text brought back, as the RetainNote's 历史版本 does (ArticleSession.restoreVersion): the
+		 * text only, so the page stays where it is in the tree, a draft or not, with its title and values. What is there
+		 * now is kept in the history first; that failing, or the page changed meanwhile, nothing is written.
+		 * @param {{ slug: string, name: string }} args
+		 */
+		async restoreHistory({ slug, name }) {
+			let version;
+			let page;
+			try {
+				// Read before anything is kept: keeping one more may drop the oldest, which may be this one.
+				version = await history.read(slug, name);
+				page = await articles.read(slug);
+			} catch (error) {
+				if (error?.name === 'ArticleNotFoundError') throw noPage(slug);
+				if (error?.statusCode === 404) throw refusedAs('VERSION_NOT_FOUND', error.message, t('用 list_history 看这一页有哪些版本'));
+				if (error?.statusCode === 400) throw refusedAs('INVALID_ARGUMENTS', error.message, t('slug 是页面的文件夹名，name 照 list_history 给出的写'));
+				throw error;
+			}
+			const now = parseRetainNoteDocument(page.source);
+			const { raw } = parseRetainNoteDocument(version).body;
+			if (raw === now.body.raw) return { slug, name, restored: false, note: '正文和这个版本一样，没有改动', revision: page.revision, problems: page.problems }; // i18n-ignore: for the AI
+			// Not by the save's `before`, which lets a version that cannot be kept go: here it is the way back.
+			const kept = (await history.keep(slug, page.source, 'before-restore')).name ?? (await history.list(slug))[0].name;
+			const { revision, problems } = await articles.save(slug, { source: replaceRetainNoteDocumentBody(now, raw), expectedRevision: page.revision });
+			return { slug, name, restored: true, kept, revision, problems };
+		},
+
+		/**
 		 * Pages an AI made or changed that the author has not looked at yet (待看,
 		 * server/articles/to-review.mjs, the same list the server keeps in
 		 * chats/to-review.json; kept only while RetainNote runs). The editor's inline
@@ -1000,6 +1095,54 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 			if (!slug) return review.list();
 			const page = await review.page(slug);
 			return { slug, pending: page !== null, ...(page ? { page } : {}) };
+		},
+
+		/**
+		 * The files attached to a page, or those of every page with `name` in their names.
+		 * @param {{ slug?: string, name?: string, offset?: number, limit?: number }} args
+		 */
+		async listFiles({ slug, name, offset, limit } = {}) {
+			if (slug) await attachedPage(slug);
+			return pageFiles.list({ slug, name, offset, limit });
+		},
+
+		/**
+		 * The attached files whose words hold those of `query`, with the lines they are on.
+		 * @param {{ query: string, slug?: string, offset?: number, limit?: number, wait?: number }} args `wait`: how long
+		 * files not read yet are waited for (ms); not one of the operation's own, for the tests
+		 */
+		async searchFiles({ query, slug, offset = 0, limit = 20, wait }) {
+			if (typeof query !== 'string' || !query.trim()) throw new RetainNoteOpsError(t('要给出找什么（query）'));
+			if (slug) await attachedPage(slug);
+			const from = Math.max(0, Math.trunc(Number(offset)) || 0);
+			const most = Math.max(1, Math.min(Math.trunc(Number(limit)) || 20, 100));
+			const { results, indexing, unread } = await filesText.lines(query, { slug, wait });
+			const titles = new Map((await pages()).map((page) => [page.slug, page.title]));
+			return {
+				files: results.slice(from, from + most).map(({ slug: page, path, ...found }) => ({ slug: page, title: titles.get(page) ?? page, path, ...found })),
+				total: results.length,
+				next: from + most < results.length ? from + most : null,
+				...(indexing ? { indexing: true, note: '还有附件没读完，这里没有的不等于没有：过一会儿用同样的参数再搜一次' } : {}), // i18n-ignore: for the AI
+				...(unread.length ? {
+					unread: {
+						total: unread.length,
+						files: unread.slice(0, 10).map((file) => ({
+							slug: file.slug,
+							path: file.path,
+							reason: file.error ?? (/\.pdf$/iu.test(file.path) && !file.pdftotext ? t('读 PDF 的文字要用 pdftotext（poppler），这台电脑上没有找到') : t('文件太大，没有读')),
+						})),
+					},
+				} : {}),
+			};
+		},
+
+		/**
+		 * What is in a file attached to a page, a part at a time (page-files.mjs).
+		 * @param {{ slug: string, path: string, sheet?: string, range?: string, offset?: number, limit?: number }} args
+		 */
+		async readPageFile({ slug, path, sheet, range, offset, limit }) {
+			await attachedPage(slug);
+			return pageFiles.read({ slug, path, sheet, range, offset, limit });
 		},
 
 		/** Files in the drive (资料库) whose name or words hold `query`: where the drive is, and each file's path in it. */
@@ -1091,6 +1234,16 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 			return { id, state: status.state, pageOpen: status.pageOpen, layout: status.layout, backend: status.backend, error: status.error, errors: status.errors, bridgeCalls: status.bridgeCalls?.slice(-20), log: String(status.log ?? '').split('\n').slice(-60).join('\n') };
 		},
 	};
+	// What a program was cut off in the middle of is finished first, whichever operation is asked for: the pages it
+	// reads are then whole, and one it writes is not half of another change.
+	for (const [name, run] of Object.entries(operations)) {
+		if (typeof run !== 'function') continue;
+		operations[name] = async (...args) => {
+			await articles.finishInterrupted();
+			return run.apply(operations, args);
+		};
+	}
+	return operations;
 }
 
 /** How much of each answer, and of what was said, read_conversation gives. */

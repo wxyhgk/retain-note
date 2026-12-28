@@ -334,10 +334,31 @@ ACP 进程启动阶段计时默认关闭。临时诊断时以 `RETAINNOTE_ACP_ST
 - **代码**：`bin/retainnote`；`bin/retainnote.mjs`；`src/retainnote/ops/operations.mjs`（`OPERATIONS`）；`src/retainnote/ops/retainnote-ops.mjs`；说明在 `docs/ai-tools.md`
 - **测试**：`tests/retainnote-ops.test.ts`
 
+### AI 查块的写法，预览说清画没画出来
+- **怎么用**：让 AI 做分子、视频、提示块、能量图这类内容时，它先用 `block_guide`（`retainnote block-guide 分子`）查格式、参数和例子，不再翻 RetainNote 的源码，也不会放着自带的分子块不用、自己写查看器。写完用 `preview_page` 核对：分子几个原子、能不能画、错在第几行，哪个参数写错了，HTML 哪些在编辑器里显示成源码、哪些在博客上会去掉。要在浏览器里才能知道的，它会写明「要在页面里看」。自己装的插件带了说明也查得到。
+- **代码**：`src/retainnote/server/articles/block-guide.mjs`（`blockGuide`、`optionProblems`）、`core-block-guides.mjs`、`html-shown.mjs`、`article-preview.mjs`；各插件的 `plugins/<名字>/guide.mjs`；`packages/science/parsers/molecule-check.ts`；怎样给块写说明见 `docs/ai-tools.md`
+- **测试**：`src/retainnote/server/articles/block-guide.test.mjs`、`article-preview.test.mjs`
+
 ### AI 按块改正文、改表格一格
 - **怎么用**：AI 不用重写整篇，也不用照抄原文去匹配：在某一节末尾加一段、换掉一块、改块里几个字、删一块，或者只改表格的一格，其余部分一个字节都不变。你同时在别处改了页面，也能找对地方；认不准就不改，让 AI 重新挑。会去掉子页面的块时，AI 要写明页面留着还是进回收站。改之前的版本照旧存进历史。
 - **代码**：`packages/document/block-edits.ts`、`block-ids.ts`、`block-tree.ts`；`src/retainnote/ops/retainnote-ops.mjs`（`editBlocks`、`setCell`、`readBlocks`）；写法见 `docs/ai-tools.md`
 - **测试**：`packages/document/test/block-edits.test.ts`、`tests/block-operations.test.ts`
+
+### AI 把几块或一节移到另一页
+- **怎么用**：让 AI 把一节、几块移到另一篇（`move_blocks`）：用到的脚注、图片和附件一起带走，重名的自动改名，子页面的块移过去时页面也挂过去。两页一起改好或都不改，中途断电下次打开接着做完。指向原页标题的链接（`#标题`）不会跟着改。
+- **代码**：`packages/document/block-moves.ts`、`src/retainnote/server/articles/article-repository.mjs`（`moveBlocks`）
+- **测试**：`tests/block-operations.test.ts`、`src/retainnote/server/articles/page-operations.test.mjs`
+
+### AI 找附件、读附件
+- **怎么用**：对 AI 说「帮我把里面的分子可视化」就行。它一开始就知道打开的页面（和 @ 提到的页面）有哪些附件，能直接读 Excel、CSV、PDF、Word、日志和分子文件，不用在硬盘上搜，也不用你点允许。也能按文件名或内容在所有页面的附件里找。附件只读，不改。
+- **限制**：表格文件最大 25 MB；读 PDF 要本机有 `pdftotext`；图片只告诉 AI 尺寸和位置。
+- **代码**：`src/retainnote/server/articles/page-files.mjs`（`PageFiles`）、`attached-names.mjs`（`filesSaid`）；`src/retainnote/server/articles/article-files-text.mjs`（`lines`）；`packages/office/sheet-values.ts`；`src/retainnote/ops/operations.mjs`（`list_files`、`search_files`、`read_page_file`）；写法见 `docs/ai-tools.md`
+- **测试**：`tests/page-files.test.ts`；`src/retainnote/server/ai/conversation-workspace-routes.test.mjs`；`src/retainnote/server/ai/retainnote-agents.test.mjs`
+
+### AI 恢复历史版本、复制页面
+- **怎么用**：让 AI「把这页恢复成昨天的样子」或「照这页再做一份」。恢复只换正文，标题、位置、草稿状态和数据库里的值不变；恢复前的版本先存进历史，随时能退回来。复制和菜单里的「复制一份」一样：文件一起复制，新页是草稿，不带子页面；可以指定标题和放在哪页下面。
+- **代码**：`src/retainnote/ops/retainnote-ops.mjs`（`restoreHistory`、`duplicatePage`）；`src/retainnote/server/articles/article-repository.mjs`（`duplicate`）；`src/retainnote/server/articles/article-history.mjs`
+- **测试**：`tests/restore-duplicate.test.ts`
 
 ### Windows 命令输出、搜索和控制树
 
@@ -379,9 +400,9 @@ ACP 进程启动阶段计时默认关闭。临时诊断时以 `RETAINNOTE_ACP_ST
 - **测试**：`src/retainnote/server/articles/article-preview.test.mjs`
 
 ### AI 读、改数据库
-- **怎么用**：AI 用 `read_database` 读一个数据库：列（名字、类型、选项）、视图、各行的值；可以按视图读，也可以临时给条件（`where`）、排序、找字，大的一次读一部分。`set_row_props` 改一行或几行（同一个数据库，最多 100 行）的值，也能改一行的标题：每个值先按列的类型检查（数字、日期 YYYY-MM-DD、勾选……），有一个不对就一行都不改并说原因；单选、多选写了还没有的选项，就加成那一列的选项。`edit_database` 按顺序做几步：加列、改列名（视图里的筛选、排序、分组和各行的值跟着改）、删列、改类型、加选项、改数据库的名字、加一行、删一行（进回收站）；有一步不行就全部不改，说是第几步。写法和作者在表格里改一样（`Databases` 的 `setValues`、`setConfig`、`changeColumns`、`addRow`），改之前的版本存进历史；RetainNote 里开着的数据库跟着重读。pi 直接有这三个工具；面板里的 Claude Code、Codex 经 MCP 有 `read_database`，改用 `retainnote set-row-props`、`retainnote edit-database`。借鉴 Ramet 的 `read_collection`、`set_props`、`edit_collection`。
-- **代码**：`src/retainnote/server/articles/database-tools.mjs`（`pickedRows`、`checkedValue`、`plannedEdits`）；`src/retainnote/ops/retainnote-ops.mjs`（`readDatabase`、`setRowProps`、`editDatabase`）；`src/retainnote/ops/operations.mjs`；`src/retainnote/editor/database/database-changes.ts`、`src/retainnote/wiring/disk-changes.ts`、`src/retainnote/editor/database/DatabaseLinked.tsx`（开着的数据库重读）
-- **测试**：`src/retainnote/server/articles/database-tools.test.mjs`；`tests/database-changes.test.ts`；`tests/e2e/database-block.spec.ts`（「an AI’s set_row_props and edit_database」）；`src/retainnote/server/routes/agent-delegation.test.mjs`
+- **怎么用**：AI 用 `read_database` 读一个数据库：列（名字、类型、选项）、视图、各行的值；可以按视图读，也可以临时给条件（`where`）、排序、找字，大的一次读一部分。`set_row_props` 改一行或几行（同一个数据库，最多 100 行）的值，也能改一行的标题：每个值先按列的类型检查（数字、日期 YYYY-MM-DD、勾选……），有一个不对就一行都不改并说原因；单选、多选写了还没有的选项，就加成那一列的选项。`edit_database` 按顺序做几步：加列、改列名（视图里的筛选、排序、分组和各行的值跟着改）、删列、改类型、加选项、加视图、改视图、删视图、改数据库的名字、加一行、删一行（进回收站）；有一步不行就全部不改，说是第几步、为什么。视图能设名字、类型（表格、看板、画廊）、筛选、排序、分组、显示哪些列、换行、列宽、底部的计算、打开方式和画廊的卡片；筛选的值也先检查（数字、日期、已有的选项），最后一个视图不能删，设置里不认识的字段原样保留。把一行或几行移到另一个数据库用 `move_page`，和在界面里移一样：同名的列带着值，没有的列值留在页面里并告诉 AI 是哪几列。写法和作者在表格里改一样（`Databases` 的 `setValues`、`setConfig`、`changeColumns`、`addRow`），改之前的版本存进历史；RetainNote 里开着的数据库跟着重读。pi 直接有这三个工具；面板里的 Claude Code、Codex 经 MCP 有 `read_database`，改用 `retainnote set-row-props`、`retainnote edit-database`、`retainnote move-page`。借鉴 Ramet 的 `read_collection`、`set_props`、`edit_collection`。
+- **代码**：`src/retainnote/server/articles/database-tools.mjs`（`pickedRows`、`checkedValue`、`plannedEdits`、`viewWith`）；`src/retainnote/server/articles/databases.mjs`（`movePage`、`movePages`）；`packages/database/config.ts`（`unknownIn`）；`src/retainnote/ops/retainnote-ops.mjs`（`readDatabase`、`setRowProps`、`editDatabase`、`movePage`）；`src/retainnote/ops/operations.mjs`；`src/retainnote/editor/database/database-changes.ts`、`src/retainnote/wiring/disk-changes.ts`、`src/retainnote/editor/database/DatabaseLinked.tsx`（开着的数据库重读）
+- **测试**：`src/retainnote/server/articles/database-tools.test.mjs`；`packages/database/test/config.test.ts`；`tests/database-changes.test.ts`；`tests/e2e/database-block.spec.ts`（「an AI’s set_row_props and edit_database」）；`src/retainnote/server/routes/agent-delegation.test.mjs`
 
 ### AI 给自己设定时、盯着页面
 - **怎么用**：对话里的 AI 用 `set_timer` 给自己设一个定时：过多少分钟、某个时间一次，或每天、每周、每隔几小时；到点时 RetainNote 在设它的那个对话里发一条「[定时提醒] …」叫它接着做（对话正忙就等它做完，最多半小时）。`watch_page` 盯着一页（默认连下面的页面，比如数据库的各行）：有改动、停手几分钟后在对话里发「[页面有改动] …」，写着哪些页面改了；这个对话自己做事时改的不算。`list_timers` 列出、`cancel_timer` 取消（只能动自己对话的）。它们都在「对话记录 › 定时任务」里，标着「AI 自己设的」，能立即运行、暂停、删除、打开那个对话；结果和别的定时任务一样告诉你（没新东西的 `[quiet]` 不打扰）。防止停不下来：一个对话同时最多 5 个没到点的定时、盯 5 处，所有对话加起来 40 个，一个对话一天最多设 20 个；最早 1 分钟后、最远 90 天，重复的最多每小时一次；只读的对话、委派出去的子 AI 不能设；设它的对话删了，定时停用。pi 直接有这些工具，面板里的 Claude Code、Codex 经 RetainNote 的 MCP（和委派工具一样凭这个对话的令牌，只在它做事时能用）。借鉴 Ramet 的 `set_timer`、`watch_page`。

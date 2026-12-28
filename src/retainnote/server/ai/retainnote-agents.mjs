@@ -11,7 +11,8 @@ import { INDEX as INDEX_FILE, PREFERENCES as PREFERENCES_FILE } from './agent-me
  * - `retainnoteTell` (AgentSessions' `tell`, InlineAi's through it): how the AI is told where the author is: the article
  *   open by its title and file, its writing rules in ai/brief.md (blog/AGENTS.md: read them first), titles in 《》 for
  *   the RetainNote to make links of, and the widgets in the answers, all marked `<retainnote-context>`;
- *   also what the AI in the editor is told about the note it helps change (written as blog/AGENTS.md says);
+ *   also what the AI in the editor is told about the note it helps change (block_guide for how a block is written:
+ *   the notes may have no blog/AGENTS.md);
  * - `retainnoteChatPage` (ChatStore's `page`): a conversation's page as an article's draft (YAML frontmatter, `draft:
  *   true`), what the author said in a ` ```ask ` block, so that the RetainNote opens it as a page;
  * - `NO_PUSH_HELPER` (noPushEnv's `helper`): bin/git-remote-retainnote-ai-may-not-push, on the PATH of the programs the
@@ -41,8 +42,15 @@ const EDIT_RULE = [
 	'面板 MCP 的页面工具只读，缺少对应工具时用终端 retainnote 命令。查找用 retainnote search-pages --query "标题"，读取或写后核对用 retainnote read-page --slug 页面。', // i18n-ignore: for the AI
 	'新建用 create_page（retainnote create-page --title "标题" --body "@body.md"）。已有页面正文为空时用 update_page（retainnote update-page --slug 页面 --body "@body.md"）填入正文。属性用 update_page 修改。', // i18n-ignore: for the AI
 	'已有正文的局部修改或续写，用同一次读取的原文，在一次 edit_page 调用里交出 edits 数组。只提供终端时，用 retainnote edit-page --slug 页面 --edits "@edits.json"。文件用 UTF-8，@路径要加引号。', // i18n-ignore: for the AI
-	'在某一节加内容、整块替换或删除，用 edit_blocks（retainnote edit-blocks --slug 页面 --edits "@edits.json"），在某节末尾插入只要写标题。改 Markdown 表格的一格用 set_cell（retainnote set-cell）。块的编号用 read_page 加 blocks: true（--blocks true）读出。', // i18n-ignore: for the AI
+	'在某一节加内容、整块替换或删除，用 edit_blocks（retainnote edit-blocks --slug 页面 --edits "@edits.json"），在某节末尾插入只要写标题。把内容移到另一页用 move_blocks（retainnote move-blocks --slug 页面 --heading 标题 --to 另一页），不要两边各改一次。改 Markdown 表格的一格用 set_cell（retainnote set-cell）。块的编号用 read_page 加 blocks: true（--blocks true）读出。', // i18n-ignore: for the AI
+	'写不熟悉的块（分子、提示块、视频……）先用 block_guide 查写法（retainnote block-guide 分子）；有自带的块就不要自己写交互模块，不要去翻 RetainNote 的源码或安装目录。', // i18n-ignore: for the AI
 ].join('\n');
+
+/** An AI told nothing of them looked for a page's workbook all over the disk, and wrote a script to read it. */
+const FILES_RULE = '找附件、读附件（表格、PDF、Word、分子文件……）用 list_files、search_files、read_page_file（终端是 retainnote list-files、search-files、read-page-file），不要在硬盘上搜。'; // i18n-ignore: for the AI
+
+/** The files attached to an article (attached-names.mjs filesSaid), when it has some. */
+const attachedOf = ({ attached }) => (attached ? `；附件：${attached}` : ''); // i18n-ignore: for the AI
 
 /** Whether an article has its ai/brief.md (blog/AGENTS.md: read it first), said, so that one not there is not tried for. */
 function briefOf({ brief, briefFile }) {
@@ -69,11 +77,11 @@ export function contextBlock({ article, open, selection, mentions = [], files = 
 	// line of it goes with each thing said.
 	if (article) {
 		const location = article.slug ? `（slug: ${article.slug}，文件路径相对于笔记的 blog/ 目录）` : ''; // i18n-ignore: for the AI
-		lines.push(`当前打开的文章：《${article.title}》，文件 ${article.path}${location}${standing ? briefOf(article) : ''}`); // i18n-ignore: for the AI
+		lines.push(`当前打开的文章：《${article.title}》，文件 ${article.path}${location}${standing ? briefOf(article) + attachedOf(article) : ''}`); // i18n-ignore: for the AI
 	}
 	// The page open but not given (its chip not clicked): which it is, for 「当前」「这篇」 not to be looked for on the screen
 	// (2026-12-02: Codex, told nothing, took screenshots for minutes). Standing: told an agent that keeps its session once.
-	if (standing && open && open.path !== article?.path) lines.push(openSaid(`《${open.title}》，文件 ${open.path}`)); // i18n-ignore: for the AI
+	if (standing && open && open.path !== article?.path) lines.push(openSaid(`《${open.title}》，文件 ${open.path}${attachedOf(open)}`)); // i18n-ignore: for the AI
 	if (message && article && selection) {
 		const fence = '`'.repeat(Math.max(3, ...[...selection.text.matchAll(/`+/gu)].map((run) => run[0].length + 1)));
 		lines.push(`这句话选中的是《${article.title}》（${article.path}）的${promptLineRange(selection)}：`, `${fence}markdown`, selection.text, fence); // i18n-ignore: for the AI
@@ -82,7 +90,7 @@ export function contextBlock({ article, open, selection, mentions = [], files = 
 		const words = selection.words?.trim();
 		if (words && words !== selection.text.trim()) lines.push(`其中用户选中的只是这几个字：「${words}」；「这句」「这里」「这个」说的是它们，上面几行是它们所在的段落`); // i18n-ignore: for the AI
 	}
-	if (message) for (const mention of mentions) lines.push(`用 @ 提到的文章：《${mention.title}》，文件 ${mention.path}${briefOf(mention)}`); // i18n-ignore: for the AI
+	if (message) for (const mention of mentions) lines.push(`用 @ 提到的文章：《${mention.title}》，文件 ${mention.path}${briefOf(mention)}${attachedOf(mention)}`); // i18n-ignore: for the AI
 	if (message && files.length) lines.push('用户随这条消息给你的文件（在本机，用读文件的工具或命令去读）：', ...files.map((file) => `- ${file}`)); // i18n-ignore: for the AI
 	if (message && widgets.length) {
 		lines.push('对话里的交互模块（你写的 ```widget）现在的状态，是用户在模块里操作后模块用 note.tell 交给你的：'); // i18n-ignore: for the AI
@@ -96,6 +104,7 @@ export function contextBlock({ article, open, selection, mentions = [], files = 
 	if ((standing && (article || open)) || (message && mentions.length)) lines.push('回答里说到这些或别的文章时，写出标题并用《》括起来：RetainNote 会把它变成能点开的链接'); // i18n-ignore: for the AI
 	// Where in the notes it comes from: said with each conversation's every turn (the RetainNote's panel asks it: `cite`).
 	if (standing && cite) lines.push(CITE_RULE, TELL_RULE, EDIT_RULE);
+	if (standing && cite) lines.push(FILES_RULE);
 	// How a widget or an HTML file is written: fluid to the width it will be shown at, never wider than it.
 	if (standing && (article || workspace === 'chat'))
 		lines.push('写 ```widget 交互模块或 HTML 文件时，按它将放进去的宽度写：必须能缩到约 320px 宽，且页面本身永不横向滚动。用流式布局（width:100%、max-width、flex/grid 子项 min-width:0），不要给容器或画布写死像素宽；canvas 和 SVG 按容器实测的宽高设置，并在尺寸变化时重绘。只有表格、图表和代码块可以超宽，且各自装进 overflow-x:auto 的盒子里。写完或改完用 check_widgets 验，它会量 320px 下的横向溢出。'); // i18n-ignore: for the AI
@@ -177,7 +186,7 @@ export const retainnoteTell = {
 	context: contextBlock,
 	// Either name of the mark: conversations of before 2026-11-23 have the old one.
 	untold: (told) => told.split('<retainnote-context>')[0],
-	editing: (article) => `你在 RetainNote 里帮作者修改 Markdown 笔记《${article.title}》，文件 ${article.path}。写法见 blog/AGENTS.md。`, // i18n-ignore: for the AI
+	editing: (article) => `你在 RetainNote 里帮作者修改 Markdown 笔记《${article.title}》，文件 ${article.path}。不熟悉的块先用 block_guide（命令 retainnote block-guide）查写法。`, // i18n-ignore: for the AI
 	// A link said alone: the page read first, told with it.
 	before: (text) => readLinkFirst(text),
 };

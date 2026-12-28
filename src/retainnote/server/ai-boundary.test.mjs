@@ -40,6 +40,7 @@ const SHARED_FOR_AI = new Map([
 	[`${server}/capabilities/registry.mjs`, 'CapabilityError, and the registry’s type (JSDoc); the registry itself is the main side’s, given in MainSide'],
 	[`${server}/files/atomic-write.mjs`, 'writing a file whole'],
 	[`${server}/files/file-repository.mjs`, 'the pages’ files read from disk, no state'],
+	[`${server}/articles/attached-names.mjs`, 'the names of a page’s files, for an AI’s context, no state'],
 	[`${server}/drive/drive.mjs`, 'the drive’s type (JSDoc) and DriveNotChosen; given in MainSide'],
 	[`${server}/own-names.mjs`, 'the RETAINNOTE_ environment names'],
 	[`${server}/on-this-machine.mjs`, 'whether an address is this machine’s'],

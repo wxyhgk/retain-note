@@ -16,7 +16,8 @@
 | `toggle-title.ts` | 折叠块标题里的格式和 `<summary>` 里的 HTML 互换；认不了的不碰，整块留作 HTML |
 | `block-tree.ts` | 正文读成一棵块树：每块的类型、自己的起止（不含后面的空行）、里面的块；`ownText` 去掉外层引用和列表的前缀 |
 | `block-ids.ts` | 块的临时编号：读取时给出，页面改过以后按内容、标题、邻居、小节找回；认不准就拒绝并给候选（`BlockEditError`） |
-| `block-edits.ts` | 按块改正文：`editBlocks`（插入、替换、改几个字、删除，一次几处）、`setTableCell`（表格一格）、`viewBlock`（读给 AI）。只换那几段字，写之前重新解析核对别的块没变 |
+| `block-edits.ts` | 按块改正文：`editBlocks`（插入、移动、替换、改几个字、删除，一次几处）、`setTableCell`（表格一格）、`viewBlock`（读给 AI）。只换那几段字，写之前重新解析核对别的块没变 |
+| `block-moves.ts` | 把块搬到另一页要用的文字：`moveBlocksToPage` 算两页的新正文，带走用到的脚注和链接定义，重名的改名；`takeBlocks` 给拆页用，`withDefinitionsFor` 给并入用 |
 | `page-links.ts` | 子页面的链接块：放进去、去掉、换成那一页的正文、拆出一节；代码块里的示例不算 |
 | `source-lines.ts` | 选中的内容在文件的第几行到第几行（`sourceLinesOf`），告诉终端里或面板里的 AI 看哪里 |
 | `empty-lines.ts` | 文末空行的处理 |
