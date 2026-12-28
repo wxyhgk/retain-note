@@ -369,8 +369,9 @@ ACP 进程启动阶段计时默认关闭。临时诊断时以 `RETAINNOTE_ACP_ST
 - 笔记目录未启用 Git 时，`git-status` 提示可用 `list-history`。软件不会自行初始化仓库。
 
 ### MCP 服务
-- **怎么用**：同一套操作也是一个 MCP 服务，Claude Code 等支持 MCP 的工具在外面也能登记它来改笔记；另有 `notes.create/search/get/update` 和 `note://` 资源。
-- **代码**：`bin/retainnote-mcp.mjs`；`src/retainnote/ops/operations.mjs`
+- **怎么用**：同一套操作也是一个 MCP 服务，Claude Code 等支持 MCP 的工具在外面也能登记它来改笔记；另有 `notes.create/search/get/update` 和 `note://` 资源。每个工具标明只读还是会改东西；`add_file` 放附件，`page_changes` 看一页改了什么，`search_pages` 能按上级、标签、时间筛选。和 Notion MCP 的逐项对照见 [notion-gaps.md](../notion-gaps.md)。
+- **代码**：`bin/retainnote-mcp.mjs`；`src/retainnote/ops/operations.mjs`（`hintsOf`）
+- **测试**：`tests/mcp-notion.test.ts`
 - **测试**：`tests/retainnote-ops.test.ts`
 
 ### AI 浏览页面树
