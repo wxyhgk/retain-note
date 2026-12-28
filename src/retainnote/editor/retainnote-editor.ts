@@ -52,6 +52,7 @@ import { BlockRangeSelection } from '@blog/editor-kit/blocks/block-range.ts';
 import { addInlineFormulaItem, arrangeSlashMenu, buildBlockSlashMenu, buildCommandSlashMenu, buildLineSlashMenu, type SlashMenuBuilder } from './block-slash-menu';
 import { citationPlugins, setCitationLibrary, type CitationHost } from './citations';
 import { officeCardPlugins } from './office-card-block';
+import { redrawPdfs } from './pdf-view';
 import type { BibEntry } from '@blog/markdown/references/bibtex.mjs';
 import { FIGURE_TYPE } from './figure-block';
 import { buildToolbarMarks } from '@blog/editor-kit/inline-marks.ts';
@@ -1314,6 +1315,7 @@ export function createRetainNoteEditor(root: HTMLElement, host: RetainNoteEditor
 		},
 		redrawCodeFile(path) {
 			redrawCodeFiles(root, path, host.codeFile);
+			redrawPdfs(root, path);
 		},
 		filesListed() {
 			if (!crepe || mounting) return;

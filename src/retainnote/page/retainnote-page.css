@@ -742,9 +742,22 @@ html .milkdown .milkdown-table-block .selectedCell::after { background-color: va
 .crepe-host .milkdown .ProseMirror p.pm-file-card a { display: block; flex: 1 1 auto; min-width: 0; overflow: hidden; color: rgb(var(--black)); font-weight: 500; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
 .crepe-host .milkdown .ProseMirror p.pm-file-card { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .pm-file-card-meta { display: flex; flex: none; align-items: center; gap: 6px; margin-left: auto; white-space: nowrap; user-select: none; }
-.pm-file-card-more { width: 26px; height: 26px; border: 0; border-radius: var(--retainnote-radius-sm); background: none; color: rgb(var(--gray)); font: inherit; cursor: pointer; opacity: 0; }
-.pm-file-card:hover .pm-file-card-more, .pm-file-card-more:focus-visible { opacity: 1; }
-.pm-file-card-more:hover { background: var(--retainnote-hover); color: rgb(var(--black)); }
+.pm-file-card-tools { display: flex; flex: none; gap: 6px; }
+.pm-file-card-more, .pm-file-card-tool { width: 26px; height: 26px; border: 0; border-radius: var(--retainnote-radius-sm); background: none; color: rgb(var(--gray)); font: inherit; cursor: pointer; opacity: 0; }
+.pm-file-card:hover :is(.pm-file-card-more, .pm-file-card-tool), :is(.pm-file-card-more, .pm-file-card-tool):focus-visible { opacity: 1; }
+:is(.pm-file-card-more, .pm-file-card-tool):hover { background: var(--retainnote-hover); color: rgb(var(--black)); }
+/* A PDF shown in its card (editor/pdf-view.ts), drawn first in the line and seen under its name. */
+.crepe-host .milkdown .ProseMirror p.pm-file-card.is-shown { row-gap: 10px; }
+.crepe-host .milkdown .ProseMirror p.pm-file-card.is-shown:hover { background: var(--surface, transparent); }
+.crepe-host .milkdown .ProseMirror p.pm-file-card.is-shown a { flex: 1 1 0; }
+.pm-pdf { order: 1; cursor: default; user-select: none; }
+.pm-pdf .file-pdf-frame:has(.pm-pdf-note) { display: flex; flex-wrap: wrap; align-content: center; align-items: center; justify-content: center; gap: 8px 12px; padding: 12px 16px; }
+.pm-pdf .file-pdf-frame.is-said { height: auto; min-height: 64px; }
+.pm-pdf .pm-pdf-note { margin: 0; color: rgb(var(--gray)); font-size: var(--retainnote-fs-body); line-height: 1.5; white-space: normal; }
+.pm-pdf .file-pdf-frame > button { flex: none; padding: 2px 8px; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-sm); background: var(--surface); color: rgb(var(--gray-dark)); font-size: var(--retainnote-fs-caption); cursor: pointer; }
+.pm-pdf .file-pdf-frame > button:hover { background: var(--retainnote-hover); }
+.file-pdf-frame:fullscreen { width: 100%; height: 100%; border: 0; border-radius: 0; }
+.ProseMirror[contenteditable='false'] .pm-file-card-tool.is-turn { display: none; }
 .crepe-host .milkdown .ProseMirror a:has(> .pm-file-mention) { color: inherit; text-decoration: none; cursor: pointer; }
 
 
