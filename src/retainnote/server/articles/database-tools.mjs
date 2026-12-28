@@ -51,6 +51,8 @@ function filterOf(config, asked) {
 	if (!asked || typeof asked !== 'object' || Array.isArray(asked)) throw refuse(t('where 的每一条要写成 {"column": 列名, "op": 运算, "value": 值}'));
 	const column = columnOf(config, asked.column);
 	if (!column) throw refuse(t('数据库没有列「{name}」：有 {names}', { name: String(asked.column ?? ''), names: names(config) }));
+	const strange = Object.keys(asked).filter((key) => !['column', 'op', 'value'].includes(key));
+	if (strange.length) throw refuse(t('条件里不认识 {names}：只写 column、op、value', { names: strange.join(t('、')) }));
 	const allowed = filterOps(column.type === 'title' ? 'title' : column.type);
 	const said = typeof asked.op === 'string' ? asked.op.trim() : '';
 	let op = OP_WORDS[said] ?? said;
@@ -91,7 +93,11 @@ function filtersOf(where, one) {
 function sortOf(config, asked) {
 	const column = asked && typeof asked === 'object' ? columnOf(config, asked.column) : null;
 	if (!column) throw refuse(t('sort 的每一条要写成 {"column": 列名, "dir": "asc" 或 "desc"}，列名是 {names} 之一', { names: names(config) }));
-	return { column: column.name, dir: asked.dir === 'desc' ? 'desc' : 'asc' };
+	// Written otherwise (`direction: "desc"`), it was sorted the other way round and said to be done.
+	const strange = Object.keys(asked).filter((key) => key !== 'column' && key !== 'dir');
+	if (asked.dir !== undefined) oneOf('dir', asked.dir, ['asc', 'desc']);
+	if (strange.length) throw refuse(t('sort 的每一条只写 column 和 dir，dir 是 "asc"（从小到大）或 "desc"（从大到小）'));
+	return { column: column.name, dir: asked.dir ?? 'asc' };
 }
 
 /** The view named `asked` (its id, its name, or its tab's words) of `config`: its index, or a refusal saying those there are. */
@@ -448,11 +454,7 @@ function viewWith(config, values, view, step, own) {
 	}
 	if (step.sort !== undefined) {
 		if (!Array.isArray(step.sort)) throw refuse(t('sort 要写成列表'));
-		next.sorts = step.sort.map((each) => {
-			const sort = sortOf(config, each);
-			if (each.dir !== undefined) oneOf('dir', each.dir, ['asc', 'desc']);
-			return sort;
-		});
+		next.sorts = step.sort.map((each) => sortOf(config, each));
 		const twice = next.sorts.find((sort, index) => next.sorts.findIndex((other) => other.column === sort.column) !== index);
 		if (twice) throw refuse(t('sort 里「{name}」写了两次', { name: twice.column }));
 	}

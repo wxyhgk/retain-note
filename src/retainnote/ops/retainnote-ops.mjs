@@ -117,6 +117,31 @@ function refusedAs(code, message, hint, candidates) {
 
 /** @typedef {{ old: string, new: string, all?: boolean }} PageReplacement */
 
+/** Words with what an AI writes otherwise than the page has it made one: quotes, spaces, full-width punctuation; `at`: where each letter is. */
+function loosened(text) {
+	let plain = '';
+	const at = [];
+	for (let index = 0; index < text.length; index += 1) {
+		const letter = text[index];
+		if (/\s/u.test(letter)) continue;
+		const one = /["“”„‟「」『』＂]/u.test(letter) ? '"' : /['‘’‚‛＇]/u.test(letter) ? "'" : /[-‐‑‒–—−]/u.test(letter) ? '-' : letter.normalize('NFKC');
+		for (const each of one) {
+			plain += each;
+			at.push(index);
+		}
+	}
+	return { plain, at };
+}
+
+/** The only place of `body` that says `old` but for its quotes, spaces or punctuation, as the page has it; none, or several: null. */
+function asWritten(body, old) {
+	const [page, asked] = [loosened(body), loosened(old)];
+	if (asked.plain.length < 4) return null;
+	const first = page.plain.indexOf(asked.plain);
+	if (first < 0 || page.plain.indexOf(asked.plain, first + 1) >= 0) return null;
+	return body.slice(page.at[first], page.at[first + asked.plain.length - 1] + 1);
+}
+
 /** Match every edit before changing the text, so a later edit cannot match text added by an earlier one. */
 function planPageEdits(source, edits, slug) {
 	const document = parseRetainNoteDocument(source);
@@ -129,7 +154,12 @@ function planPageEdits(source, edits, slug) {
 			spans.push({ start, end: start + old.length, replacement, edit: index + 1 });
 			count += 1;
 		}
-		if (!count) throw new RetainNoteOpsError(body.trim() ? t('正文里没有这段（要和正文一字不差，属性里的不算）：{old}', { old: old.slice(0, 120) }) : t('这篇正文是空的（只有属性），没有可匹配的原文：用 update_page 的 body 整篇替换（命令行 retainnote update-page --slug {slug} --body "@文件"），不要用 edit_page', { slug }));
+		if (!count && body.trim()) {
+			const near = asWritten(body, old);
+			throw refusedAs('TEXT_NOT_FOUND', t('正文里没有这段（要和正文一字不差，属性里的不算）：{old}', { old: old.slice(0, 120) }),
+				near ? t('正文里是这样写的（引号、空格或标点不同），照 candidates 里的原文写') : t('先用 read_page 读出这一段，照抄原文'), near ? [{ text: near }] : undefined);
+		}
+		if (!count) throw new RetainNoteOpsError(t('这篇正文是空的（只有属性），没有可匹配的原文：用 update_page 的 body 整篇替换（命令行 retainnote update-page --slug {slug} --body "@文件"），不要用 edit_page', { slug }));
 		if (count > 1 && !all) throw new RetainNoteOpsError(t('正文里有 {count} 处这段：多带几句前后文让它只有一处，或者给 all 全部改', { count }));
 		const line = source.slice(0, bodyStart + first).split(/\r\n|\n|\r/u).length;
 		const excerpt = (text) => text.length > 120 ? text.slice(0, 120) + '…' : text;
@@ -475,8 +505,9 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 			if (outline) return { slug, outline: headings.map(({ depth, title, line }) => ({ depth, title, line })), ...about };
 			if (typeof heading === 'string' && heading.trim()) {
 				const section = markdownSection(source, heading);
-				if (!section) throw new RetainNoteOpsError(t('这一页没有标题「{heading}」：先用 outline 看有哪些标题', { heading: heading.trim() }));
-				return { slug, heading: section.title, ...part(section.from, section.to), nextHeading: headingAfter(section.to), ...about };
+				if (!section) throw refusedAs('INVALID_ARGUMENTS', t('这一页没有标题「{heading}」：先用 outline 看有哪些标题', { heading: heading.trim() }), undefined, markdownOutline(source).slice(0, 40).map(({ title, line }) => ({ heading: title, line })));
+				const same = markdownOutline(source).filter(({ title, offset: at }) => title === section.title && at !== section.from).map(({ line }) => line);
+				return { slug, heading: section.title, ...part(section.from, section.to), ...(same.length ? { sameHeading: same } : {}), nextHeading: headingAfter(section.to), ...about };
 			}
 			const from = Math.max(0, Math.min(Number.isInteger(offset) ? offset : 0, source.length));
 			let to = Math.min(source.length, from + Math.max(1, Math.min(Number.isInteger(limit) ? limit : PAGE_PART, PAGE_PART)));

@@ -16,9 +16,12 @@ function words(node) {
  * @returns {{ from: number, to: number, title: string, text: string } | null}
  */
 export function markdownSection(markdown, heading) {
-	const wanted = heading.trim();
 	const blocks = parseArticle(markdown).children;
-	const index = blocks.findIndex((node) => node.type === 'heading' && words(node).trim() === wanted);
+	const at = (title) => blocks.findIndex((node) => node.type === 'heading' && words(node).trim() === title);
+	let wanted = heading.trim();
+	let index = at(wanted);
+	// Written with its `##`, as it is in the text.
+	if (index < 0) index = at((wanted = wanted.replace(/^#{1,6}\s+/u, '')));
 	if (index < 0) return null;
 	const start = blocks[index];
 	const next = blocks.slice(index + 1).find((node) => node.type === 'heading' && node.depth <= start.depth);

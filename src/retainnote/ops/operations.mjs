@@ -2,7 +2,7 @@
 // takes (a JSON schema, the MCP server's as it is), and how it is done (retainnote-ops.mjs). The command
 // line (bin/retainnote.mjs) and the MCP server (bin/retainnote-mcp.mjs) are both read off this.
 
-import { t } from '@blog/i18n/index.mjs';
+import { fittedArguments } from './operation-arguments.mjs';
 
 const slug = { type: 'string', description: '页面的文件夹名（blog/<文件夹名>/），也是它网址的最后一段' }; // i18n-ignore: for the AI
 /** A row's values, when the page above is a database. */
@@ -117,7 +117,7 @@ export const OPERATIONS = [
 				outline: { type: 'boolean', description: '只要目录' }, // i18n-ignore: for the AI
 				blocks: { type: 'boolean', description: '按块读，每块带编号；这时 offset 是从第几块开始' }, // i18n-ignore: for the AI
 				lines: { type: 'boolean', description: '每行前面带它在 index.md 里的行号（行号、制表符、原文），放在 numbered 里代替 source；可配 heading、offset、limit。行号不是正文，改页面时不要抄进 old' }, // i18n-ignore: for the AI
-				heading: text('只读这个标题开始的一节（标题的文字，不含 #）'), // i18n-ignore: for the AI
+				heading: text('只读这个标题开始的一节（标题的文字，不含 #）；有重名时读第一个，结果里的 sameHeading 给出另外几个的行号'), // i18n-ignore: for the AI
 				offset: { type: 'number', description: '从第几个字符开始读（上一次给的 next）' }, // i18n-ignore: for the AI
 				limit: { type: 'number', description: '最多读多少字符（不超过 40000）' }, // i18n-ignore: for the AI
 			},
@@ -671,20 +671,10 @@ export const OPERATIONS = [
 	},
 ];
 
-// A parameter an operation does not have is refused, not left aside: `content` for `body` would make an empty page and
-// say it is done. (The command line says so of a flag before this.)
+// What they are given is held to what they take, whichever way it comes.
 for (const operation of OPERATIONS) {
 	const { run } = operation;
-	operation.run = async (ops, args) => {
-		const allowed = Object.keys(operation.input.properties);
-		const strange = Object.entries(args ?? {}).filter(([key, value]) => value !== undefined && !allowed.includes(key)).map(([key]) => key);
-		if (strange.length) {
-			throw Object.assign(new Error(t('{operation} 没有参数 {names}，什么都没做', { operation: operation.name, names: strange.join(t('、')) })), {
-				code: 'INVALID_ARGUMENTS', statusCode: 400, hint: allowed.length ? t('能用的参数：{allowed}', { allowed: allowed.join(t('、')) }) : t('它不要参数'),
-			});
-		}
-		return run(ops, args);
-	};
+	operation.run = async (ops, args) => run(ops, fittedArguments(operation, args));
 }
 
 /** The command-line name of an operation: `list_pages` → `list-pages`. */
