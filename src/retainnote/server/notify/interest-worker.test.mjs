@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { atomicWriteText } from '../files/atomic-write.mjs';
 import { monitorInterests, qqInterestSender, retainnoteInterestSender, runInterestWorker, watchSettings } from './interest-worker.mjs';
 import { QQError } from './qq-bot.mjs';
 
@@ -103,7 +104,7 @@ test('monitoring wakes when the watched configuration is edited while waiting', 
 	const observed = [];
 	await monitorInterests(path, async () => ({ text: await readFile(path, 'utf8'), nextAt: null }), ({ text }) => {
 		observed.push(text);
-		if (text === 'first') setImmediate(() => void writeFile(path, 'second'));
+		if (text === 'first') setImmediate(() => void atomicWriteText(path, 'second')); // In one go: `writeFile` empties the file first, which may be read too.
 		if (text === 'second') controller.abort();
 	}, { signal: controller.signal });
 	assert.deepEqual(observed, ['first', 'second']);
