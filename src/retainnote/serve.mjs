@@ -203,7 +203,7 @@ export async function startRetainNote({ root = process.cwd(), port = 4321, host 
 				ignored: [
 					'**/blog/**', '**/chats/**', '**/repos/**', '**/dist/**', '**/.astro/**', '**/.retainnote-trash/**', '**/.retainnote-mods/**',
 					/[\\/]third_party[\\/](?!milkdown[\\/])[^\\/]+[\\/]/u, /[\\/]third_party[\\/]milkdown[\\/](?:node_modules|docs|e2e|\.git)[\\/]/u,
-					'**/.retainnote-cache/**', '**/test-results/**', '**/playwright-report/**',
+					'**/.retainnote-cache/**', '**/.retainnote-ops/**', '**/test-results/**', '**/playwright-report/**',
 				],
 			},
 		},

@@ -254,17 +254,6 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 			problems: page.problems,
 		};
 	};
-	/** The pages under `slug`, all the way down. */
-	const under = (all, slug) => {
-		const found = [];
-		const seen = new Set([slug]);
-		for (let index = -1, at = slug; ; ) {
-			for (const page of all) if (page.parent === at && !seen.has(page.slug)) (seen.add(page.slug), found.push(page));
-			index += 1;
-			if (index >= found.length) return found;
-			at = found[index].slug;
-		}
-	};
 	const address = (page) => articleAddress(page.kind, page.slug);
 	const keepBeforeChange = (slug) => ({ before: (source) => history.keep(slug, source, 'before-change') });
 	/**
@@ -336,7 +325,7 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 		}
 	};
 
-	return {
+	const operations = {
 		async controlTree(method, input) {
 			const address = await retainnoteUrl();
 			if (!address) throw new RetainNoteOpsError(t('请先启动 RetainNote'));
@@ -902,24 +891,24 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 			if (!section) throw new RetainNoteOpsError(markdownSection(raw, heading) ? t('标题「{heading}」在折叠块或分栏里，不能单独拆出去：先把它移到外面', { heading }) : t('这篇里没有标题「{heading}」', { heading }));
 			const all = await pages();
 			const folder = freeSlug(autoSlug(), all.map((page) => page.slug));
-			await articles.create({ slug: folder, title: section.title, parent: slug, body: section.text, files: filesNamed(section.text) });
-			// The page as it is by now: what else was written in it stays; the section itself changed, it is not the one copied.
-			await writeParentOf(folder, slug, (source) => {
-				const document = parseRetainNoteDocument(source);
-				const now = sectionTakenOut(document.body.raw, heading);
-				if (now?.whole !== section.whole) {
-					throw new ArticleConflictError(t('「{heading}」这一节刚被别处改过，没有拆，正文没动：重新读这一页，确认后再拆一次', { heading }));
-				}
-				return replaceRetainNoteDocumentBody(document, now.without(pageLinkLine(folder, section.title)));
+			await articles.create({
+				slug: folder, title: section.title, parent: slug, body: section.text, files: filesNamed(section.text),
+				// The page as it is by now: what else was written in it stays; the section itself changed, it is not the one copied.
+				inParent: (source) => {
+					const document = parseRetainNoteDocument(source);
+					const now = sectionTakenOut(document.body.raw, heading);
+					if (now?.whole !== section.whole) {
+						throw new ArticleConflictError(t('「{heading}」这一节刚被别处改过，没有拆，正文没动：重新读这一页，确认后再拆一次', { heading }));
+					}
+					return replaceRetainNoteDocumentBody(document, now.without(pageLinkLine(folder, section.title)));
+				},
 			});
 			return { slug: folder, title: section.title, address: `/blog/${folder}/`, parent: slug };
 		},
 
 		/** 并入上级页面: its text a section of the page it is under (in place of the link to it), itself to the trash. */
 		async mergePage({ slug }) {
-			const merged = await articles.merge(slug, { site, before: (parent, source) => history.keep(parent, source, 'before-change') });
-			const { trashed } = await articles.exclusive(slug, () => manager.trashArticle(slug));
-			return { ...merged, trashed };
+			return articles.merge(slug, { site, before: (parent, source) => history.keep(parent, source, 'before-change'), trash: (page) => manager.trashPlace(page) });
 		},
 
 		/**
@@ -929,16 +918,8 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 		 */
 		/** @param {{ slug: string, children?: 'delete' | 'lift' }} args */
 		async deletePage({ slug, children = 'delete' }) {
-			const all = await pages();
-			const page = await find(slug);
-			const below = under(all, slug);
-			if (children === 'lift') {
-				for (const child of all.filter((entry) => entry.parent === slug)) await articles.setParent(child.slug, page.parent ?? '');
-			}
-			const going = children === 'lift' ? [page] : [page, ...below];
-			const trashed = [];
-			for (const one of [...going].reverse()) trashed.push((await articles.exclusive(one.slug, () => manager.trashArticle(one.slug))).trashed);
-			return { deleted: going.map((one) => one.slug), trashed };
+			await find(slug);
+			return articles.trash(slug, { lift: children === 'lift', place: (page) => manager.trashPlace(page) });
 		},
 
 		/** What is in the trash. */
@@ -1163,6 +1144,16 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 			return { id, state: status.state, pageOpen: status.pageOpen, layout: status.layout, backend: status.backend, error: status.error, errors: status.errors, bridgeCalls: status.bridgeCalls?.slice(-20), log: String(status.log ?? '').split('\n').slice(-60).join('\n') };
 		},
 	};
+	// What a program was cut off in the middle of is finished first, whichever operation is asked for: the pages it
+	// reads are then whole, and one it writes is not half of another change.
+	for (const [name, run] of Object.entries(operations)) {
+		if (typeof run !== 'function') continue;
+		operations[name] = async (...args) => {
+			await articles.finishInterrupted();
+			return run.apply(operations, args);
+		};
+	}
+	return operations;
 }
 
 /** How much of each answer, and of what was said, read_conversation gives. */
