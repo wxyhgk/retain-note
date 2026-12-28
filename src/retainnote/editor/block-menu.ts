@@ -21,6 +21,7 @@ import * as actions from '@blog/icons/actions.ts';
 import * as objects from '@blog/icons/objects.ts';
 import * as icons from '@blog/icons/blocks.ts';
 import { copyBlock } from './paste-files.ts';
+import { pdfLined, showPdf } from './pdf-view.ts';
 import { blockAddress, onlyLink, targetsFor, type LinkTarget } from './link-embeds.ts';
 import type { BlockMenuEntry, RetainNoteBlock } from '@blog/kernel/retainnote.ts';
 import { blockAt } from '@blog/editor-kit/blocks/block-at.ts';
@@ -263,6 +264,10 @@ function entriesFor(view: EditorView, node: ProseNode, pos: number, host: BlockM
 	// A PDF of the article: a line that is only a link to it (as a PDF dropped in comes in).
 	const pdf = /^\.\/(.+\.pdf)$/iu.exec(linkedAlone(node) ?? '')?.[1];
 	if (ocr && pdf) entries.push({ key: 'ocr', label: t('OCR 成子页面（PaddleOCR）'), current: false, danger: false, turn: false, run: (view) => ocr(view, pos, decodeURI(pdf)) });
+	const shown = pdfLined(node);
+	if (shown) {
+		entries.push({ key: 'pdf-view', icon: icon(shown.view ? actions.eyeOff : actions.eye), label: shown.view ? t('只显示文件名') : t('直接看 PDF'), current: false, danger: false, turn: false, run: (view) => { showPdf(view, pos, shown.view ? null : { height: null, width: null }); view.focus(); } });
+	}
 	const links = host.links;
 	if (links) {
 		const url = onlyLink(node);

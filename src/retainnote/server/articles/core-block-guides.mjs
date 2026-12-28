@@ -128,11 +128,12 @@ export const CORE_GUIDES = [
 		name: '链接和文件', // i18n-ignore: for the AI
 		words: ['页面链接', '子页面', '附件', '文件', 'pdf', 'word', 'excel', 'ppt', 'link', 'file'], // i18n-ignore: for the AI
 		when: '链接到别的页面、网址，放可下载的附件', // i18n-ignore: for the AI
-		format: '页面链接 [标题](/blog/文件夹名/)，单独成段就是一块页面链接；文件 [名字](./assets/x.pdf)，单独成段就是文件卡片。', // i18n-ignore: for the AI
+		format: '页面链接 [标题](/blog/文件夹名/)，单独成段就是一块页面链接；文件 [名字](./assets/x.pdf)，单独成段就是文件卡片。PDF 想在页面里直接看，在链接标题里写 "view=inline"，可加 height=像素、width=百分比。', // i18n-ignore: for the AI
 		options: [],
 		examples: [
 			{ says: '页面链接', markdown: '[牛顿法](/blog/newton/)' }, // i18n-ignore: for the AI
 			{ says: '文件卡片', markdown: '[原始数据](./assets/data.csv)' }, // i18n-ignore: for the AI
+			{ says: '直接看的 PDF', markdown: '[论文](./assets/paper.pdf "view=inline height=640")' }, // i18n-ignore: for the AI
 		],
 		mistakes: ['不要写本机的绝对路径', '草稿页面的链接在博客上打不开'], // i18n-ignore: for the AI
 		choose: ['外面的网页要做成卡片用网页书签；新建子页面用 create_page，它会自己放链接'], // i18n-ignore: for the AI

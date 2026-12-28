@@ -373,6 +373,14 @@
 - **代码**：`src/retainnote/editor/article-links.ts`（文件卡片的装饰）、`src/retainnote/editor/office-card-block.ts`（`officeCardPlugins`）
 - **测试**：`tests/e2e/file-cards.spec.ts`、`tests/e2e/figure-tools.spec.ts`、`tests/e2e/office.spec.ts`
 
+### PDF 直接在页面里看
+- **怎么用**：贴入、拖入、上传的 PDF 先是文件卡片；指着它点右上角的眼睛，或在块菜单里选「直接看 PDF」，就在名字下面打开，再点「只显示文件名」收回，⌘Z 一步撤销。平时滚轮滚的是正文，点「点击操作」才能在里面翻页、跳页、缩放、搜索，点别处退出；拖底边和两角改大小，右上角有全屏，用默认程序打开在 ⋯ 里。滚到附近才读文件。
+- **怎么存**：仍是一行普通链接，标题里记怎么显示：`[论文](./assets/paper.pdf "view=inline height=640 width=80%")`；别的软件里照样点得开。没有这个标题的链接（旧文章）还是卡片，一个字不改。
+- **博客**：卡片下面嵌出 PDF；手机、平板和打印时只有卡片。共享页的访客看到的是链接。
+- **限制**：用浏览器自带的 PDF 查看器，样子由浏览器定。手机、平板、没有查看器的浏览器，以及找不到、空的、不是 PDF、超过 100 MB 的文件，会说明原因，链接还在。别的网站的 PDF（`.pdf` 结尾，或 arXiv）要那个网站允许别的页面读才显示，博客上只给链接。
+- **代码**：`src/retainnote/editor/pdf-view.ts`、`packages/markdown/files/pdf-view.mjs`、`packages/markdown/plugins/remark-office-cards.mjs`
+- **测试**：`tests/e2e/pdf-view.spec.ts`、`packages/markdown/test/pdf-view.test.ts`
+
 ### 点文件链接打开
 - **怎么用**：单击在 RetainNote 里打开（脚本、文本能改，⌘S 存回文件；PDF、图片、表格、Office 预览），⌘ 单击用默认程序打开，⌥ 单击在 Finder 中显示；每种点法打开成什么在「设置 › 通用 › 更多 › 打开文件」里改。⇧ 单击照旧是选字。
 - **代码**：`src/retainnote/editor/file-links.ts`（`openFileLinks`）、`src/retainnote/files/file-open.ts`
