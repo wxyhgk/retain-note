@@ -44,6 +44,12 @@ function chemistryMenu(node: import('prosemirror-model').Node, _pos: number, sta
 	return entries;
 }
 
+/** A structure file put in the article: a block of its extension; `.smi` is SMILES' other one. */
+function structureFileBlock(path: string): string {
+	const extension = path.slice(path.lastIndexOf('.') + 1).toLowerCase();
+	return `\`\`\`${extension === 'smi' ? 'smiles' : extension}\n@file ./${path}\n\`\`\``;
+}
+
 export function apply(ctx: Context): void {
 	ctx.styles.add(moleculeCss + blockCss + sheetCss);
 	ctx.effect(() => {
@@ -71,7 +77,7 @@ export function apply(ctx: Context): void {
 		drawnWhole: [SCIENCE_FENCE_TYPE],
 		codeBlock: { preview: (language, content) => createSciencePreview(language, content) },
 		observe: observeSciencePreviews,
-		files: { extensions: [...MOLECULE_LANGUAGES, 'smi'], icon: '⬡' },
+		files: { extensions: [...MOLECULE_LANGUAGES, 'smi'], icon: '⬡', markdown: structureFileBlock },
 		// Copied to another program: the molecule as it is drawn (its source after it); in a table's cell, its SMILES or its file.
 		clipboard: {
 			html: (node, drawn) => pictureOf(drawn, `${String(node.attrs.language).toUpperCase()} · ${sourceLine(node)}`, '.science-block-preview svg, .science-block-preview canvas'),

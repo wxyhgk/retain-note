@@ -1,6 +1,13 @@
 import type { MoleculeBlock, MoleculeView, MoleculeViewerFormat, ScienceResourceRef } from '../model.ts';
 
-export type ReadyMoleculeRenderInput =
+type ReadySource = {
+	/** Header lines put back above what the block or file has (withMolfileHeader): a line the reader names is that many less. */
+	added?: number;
+	/** What the picture leaves out: a file's other structures. */
+	note?: string;
+};
+
+export type ReadyMoleculeRenderInput = ReadySource & (
 	| {
 		status: 'ready';
 		renderer: 'rdkit';
@@ -15,7 +22,8 @@ export type ReadyMoleculeRenderInput =
 		format: MoleculeViewerFormat;
 		label: string;
 		block: MoleculeBlock;
-	};
+	}
+);
 
 export type PendingMoleculeRenderInput = {
 	status: 'needs-resource';

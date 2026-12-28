@@ -1,5 +1,5 @@
 import { cubeSciencePlugin } from './cube-renderer.ts';
-import { moleculeSciencePlugin } from './molecule-renderer.ts';
+import { moleculeSciencePlugin, SCIENCE_KIND_EVENT } from './molecule-renderer.ts';
 import { SciencePluginRegistry, type ScienceRendererPlugin } from './plugin-registry.ts';
 
 const PREVIEW_SELECTOR = '[data-science-plugin]:not([data-science-rendered])';
@@ -70,7 +70,11 @@ export function renderScienceCodeBlocks(root: ParentNode = document): void {
 		if (!preview) continue;
 		// The size its fence has (plugins/chemistry/build.mjs).
 		const { stageHeight, stageWidth } = block.dataset;
-		if (preview.classList.contains('chem-3d')) sizeSciencePreview(preview, { height: Number(stageHeight) || null, width: Number(stageWidth) || null });
+		const size = () => {
+			if (preview.classList.contains('chem-3d')) sizeSciencePreview(preview, { height: Number(stageHeight) || null, width: Number(stageWidth) || null });
+		};
+		size();
+		preview.addEventListener(SCIENCE_KIND_EVENT, size);
 		block.parentElement?.replaceWith(preview);
 	}
 	hydrateSciencePreviews(root);

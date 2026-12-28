@@ -209,3 +209,4 @@ date,area,summary,why,change,commits,verify,status,next
 2026-12-28,编辑器/表格,按内容定宽、右下角加减多行多列、行列底色,对照 Notion 差的几处；挪列时列宽没跟着走,table-shades.ts、table-widths.ts、table-grow.ts,,table-shape.spec、links-tables、tables-code；整套在 GitHub,done,↑↓ 不保持横向位置
 2026-12-28,编辑器/图片,裁剪并能恢复原图，替代文字；裁掉的部分不随文章提交,对照 Notion；提交会带上整个 img 文件夹，仓库是公开的,figure-crop.ts、figures.mjs、article-git.mjs,,figure-crop.spec、figures、article-git 单测；整套在 GitHub,done,固定比例裁剪
 2026-12-28,ai-panel/查找,AI 还在回答时按 ⌘F，停在找到的那一处,跟随末尾的最后一次滚动通知晚到，又把跟随打开,stick-to-end.ts 的 away；docs/dev/2026-12-28-边回答边查找时被拉回末尾.md,,单测先在旧代码上失败；ai-panel-find 连跑 24 次；整套在 GitHub,done,
+2026-12-28,chemistry,附件里的 xyz、sdf、mol、smi、gjf 用 @file 引用也画出来,拖进来的结构文件只显示路径，只有 cube 会画,resource-context.ts 的 fetchScienceResource，cube 也用它；molfile-header.ts、structure-error.ts；docs/dev/2026-12-28 那篇,,molecule-files.spec 8 条（旧代码全失败）、chemistry.spec；编辑器和发布页明暗截图看过；整套在 GitHub,done,多帧轨迹只显示第一帧；Windows、WebKit、桌面版没试

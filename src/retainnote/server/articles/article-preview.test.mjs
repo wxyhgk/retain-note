@@ -124,15 +124,25 @@ test('a molecule is said to be drawn or not, by the reader that draws it, with t
 	assert.match(blocks[4].shows, /^分子（gjf）读不出来：.*Z-matrix/u);
 });
 
-test('a molecule’s wrong parameters are said, and a structure file the page does not read', async (t) => {
+test('a molecule’s wrong parameters are said, and what a structure file has', async (t) => {
 	const preview = await blog(t);
-	await writeFile(join(preview.blogRoot, 'note', 'assets', 'h.xyz'), '1\nh\nH 0 0 0\n');
+	const put = (name, text) => writeFile(join(preview.blogRoot, 'note', 'assets', name), text);
+	await put('h.xyz', '\ufeff1\r\nh\r\nH 0 0 0\r\n');
+	await put('empty.xyz', '\n');
+	await put('large.xyz', ' '.repeat(8 * 1024 * 1024 + 1));
+	await put('crowd.xyz', `4001\nx\n${'C 0 0 0\n'.repeat(4001)}`);
+	await put('page.sdf', '<!doctype html>\n');
+	await put('two.smi', 'CCO ethanol\nCCC propane\n');
+	// Its name line empty, as many programs write it.
+	const molfile = '\n  made  3D\n\n  1  0  0  0  0  0  0  0  0  0999 V2000\n    0.0000    0.0000    1.0000 O   0  0\nM  END\n';
+	await put('noname.mol', molfile);
 	const { blocks } = await preview(page([
 		'```xyz height=20 width=600 colour=red\n1\nh\nH 0 0 0\n```',
 		'```smiles height=300\nCCO\n```',
 		'```xyz\n@file ./assets/h.xyz\n```',
 		'```xyz\n@file ./assets/gone.xyz\n```',
 		'```xyz\n@file ../h.xyz\n```',
+		...['xyz\n@file ./assets/empty.xyz', 'xyz\n@file ./assets/large.xyz', 'sdf\n@file ./assets/page.sdf', 'smiles\n@file ./assets/two.smi', 'mol\n@file ./assets/noname.mol', `mol\n${molfile}`, 'xyz\n@file ./assets/crowd.xyz'].map((block) => `\`\`\`${block}\n\`\`\``),
 	].join('\n\n')));
 	assert.equal(blocks[0].shows, '分子（xyz），1 个原子，能画，三维');
 	assert.equal(blocks[0].has.length, 3);
@@ -140,10 +150,17 @@ test('a molecule’s wrong parameters are said, and a structure file the page do
 	assert.match(blocks[0].has[1], /^参数 width=600 写得不对.*要带 %/u);
 	assert.match(blocks[0].has[2], /^参数 colour 不认识，不起作用；能写的：height、width/u);
 	assert.match(blocks[1].has[0], /只对三维的有用/u);
-	assert.match(blocks[2].shows, /不会画$/u);
-	assert.ok(blocks[2].has.some((line) => line.includes('把文件内容直接写进块里')));
+	assert.equal(blocks[2].shows, '分子（xyz），1 个原子，能画，三维');
+	assert.deepEqual(blocks[2].has, ['文章里的文件 ./assets/h.xyz']);
 	assert.match(blocks[3].shows, /\.\/assets\/gone\.xyz 不在文章里/u);
 	assert.match(blocks[4].shows, /读不出来：.*\.\/assets\//u);
+	assert.equal(blocks[5].shows, '分子（xyz）读不出来：文件是空的');
+	assert.match(blocks[6].shows, /读不出来：文件超过 8 MB/u);
+	assert.match(blocks[7].shows, /读不出来：文件里没有 SDF/u);
+	assert.ok(blocks[8].has.includes('文件里有 2 个结构，只画第一个'));
+	assert.equal(blocks[9].shows, '分子（mol），1 个原子，能画，三维');
+	assert.equal(blocks[10].shows, '分子（mol），1 个原子，能画，三维');
+	assert.match(blocks[11].shows, /读不出来：有 4001 个原子，超过三维能画的 4000 个/u);
 });
 
 test('another plugin’s block is said by its name, with what the check found and the parameters in the wrong place', async (t) => {
