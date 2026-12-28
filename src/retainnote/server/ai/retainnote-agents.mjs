@@ -30,7 +30,7 @@ const promptLineRange = ({ start, end }) => (start === end ? `第 ${start} 行` 
  * How an answer says where in the notes what it says comes from (@blog/document/note-citations.ts; after ArcMD's prompt, MIT:
  * `[path#L12-L18]` after each claim, only lines seen): the panel makes each a chip that shows the lines and goes to them.
  */
-export const CITE_RULE = '回答里说的内容取自作者的笔记时，在那句话后面紧跟着注明出处：[文件夹名#L12-L18]，只有一行就写 [文件夹名#L12]，例如「HF 是平均场近似 [hartree-fock#L12-L18]。」（文件夹名是文章所在的文件夹，行号是它的 index.md 里你读到的行号，读的工具不显示行号时用 grep -n 或 nl -ba 看）。只注你真的读过的行，常识和推理不注；不要写成链接，也不要放进代码里。RetainNote 会把它变成能点开、跳到那几行的出处。'; // i18n-ignore: for the AI
+export const CITE_RULE = '回答里说的内容取自作者的笔记时，在那句话后面紧跟着注明出处：[文件夹名#L12-L18]，只有一行就写 [文件夹名#L12]，例如「HF 是平均场近似 [hartree-fock#L12-L18]。」（文件夹名是文章所在的文件夹，行号是它的 index.md 里你读到的行号，用 read_page 加 lines: true 读出，终端是 retainnote read-page --lines true）。只注你真的读过的行，常识和推理不注；不要写成链接，也不要放进代码里。RetainNote 会把它变成能点开、跳到那几行的出处。'; // i18n-ignore: for the AI
 
 /**
  * When the AI tells the author something itself (tell_author, notify/ai-messages.mjs): told with the RetainNote's other
@@ -41,7 +41,7 @@ export const TELL_RULE = '要主动告诉作者一件事时用 tell_author 工�
 const EDIT_RULE = [
 	'读写笔记直接调用 RetainNote 的页面工具（search_pages、read_page、create_page、edit_page……），要不要先问作者由 RetainNote 决定；工具说作者没有同意时，不要改用命令再写。没有这些工具时才用终端 retainnote 命令：查找用 retainnote search-pages --query "标题"，读取或写后核对用 retainnote read-page --slug 页面。', // i18n-ignore: for the AI
 	'新建用 create_page（retainnote create-page --title "标题" --body "@body.md"）。已有页面正文为空时用 update_page（retainnote update-page --slug 页面 --body "@body.md"）填入正文。属性用 update_page 修改。', // i18n-ignore: for the AI
-	'已有正文的局部修改或续写，用同一次读取的原文，在一次 edit_page 调用里交出 edits 数组。只提供终端时，用 retainnote edit-page --slug 页面 --edits "@edits.json"。文件用 UTF-8，@路径要加引号。', // i18n-ignore: for the AI
+	'已有正文的局部修改或续写，用同一次读取的原文，在一次 edit_page 调用里交出 edits 数组。只提供终端时，用 retainnote edit-page --slug 页面 --edits "@edits.json"。也可以写 --edits - 从管道传入，不用建文件。文件用 UTF-8，@路径要加引号。', // i18n-ignore: for the AI
 	'在某一节加内容、整块替换或删除，用 edit_blocks（retainnote edit-blocks --slug 页面 --edits "@edits.json"），在某节末尾插入只要写标题。把内容移到另一页用 move_blocks（retainnote move-blocks --slug 页面 --heading 标题 --to 另一页），不要两边各改一次。改 Markdown 表格的一格用 set_cell（retainnote set-cell）。块的编号用 read_page 加 blocks: true（--blocks true）读出。', // i18n-ignore: for the AI
 	'写不熟悉的块（分子、提示块、视频……）先用 block_guide 查写法（retainnote block-guide 分子）；有自带的块就不要自己写交互模块，不要去翻 RetainNote 的源码或安装目录。', // i18n-ignore: for the AI
 ].join('\n');

@@ -107,13 +107,14 @@ export const OPERATIONS = [
 	},
 	{
 		name: 'read_page',
-		description: '读一个页面：Markdown（含开头的属性）、属性、属性里的问题、总长度，有附件时带 files（个数和路径）。长页面一次只给一部分（4 万字以内），带 next（下一部分从哪开始）和 nextHeading（后面第一个标题）。outline 只要目录（每个标题和它在第几行）；heading 只读那个标题开始的一节；offset/limit 读其中一段。长页面先看目录再按节读。blocks 把正文拆成一块一块（段落、列表项、表格……），每块带编号 id，交给 edit_blocks、set_cell 用；可配 heading 只读一节。', // i18n-ignore: for the AI
+		description: '读一个页面：Markdown（含开头的属性）、属性、属性里的问题、总长度，有附件时带 files（个数和路径）。长页面一次只给一部分（4 万字以内），带 next（下一部分从哪开始）和 nextHeading（后面第一个标题）。outline 只要目录（每个标题和它在第几行）；heading 只读那个标题开始的一节；offset/limit 读其中一段。长页面先看目录再按节读。firstLine 是 source 的第一行在 index.md 里的行号；要注明出处的行号时加 lines，返回带行号的 numbered。blocks 把正文拆成一块一块（段落、列表项、表格……），每块带编号 id，交给 edit_blocks、set_cell 用；可配 heading 只读一节。', // i18n-ignore: for the AI
 		input: {
 			type: 'object',
 			properties: {
 				slug,
 				outline: { type: 'boolean', description: '只要目录' }, // i18n-ignore: for the AI
 				blocks: { type: 'boolean', description: '按块读，每块带编号；这时 offset 是从第几块开始' }, // i18n-ignore: for the AI
+				lines: { type: 'boolean', description: '每行前面带它在 index.md 里的行号（行号、制表符、原文），放在 numbered 里代替 source；可配 heading、offset、limit。行号不是正文，改页面时不要抄进 old' }, // i18n-ignore: for the AI
 				heading: text('只读这个标题开始的一节（标题的文字，不含 #）'), // i18n-ignore: for the AI
 				offset: { type: 'number', description: '从第几个字符开始读（上一次给的 next）' }, // i18n-ignore: for the AI
 				limit: { type: 'number', description: '最多读多少字符（不超过 40000）' }, // i18n-ignore: for the AI
@@ -459,7 +460,7 @@ export const OPERATIONS = [
 	},
 	{
 		name: 'check_widgets',
-		description: '把页面里的交互模块（```widget）在后台的浏览器里真的运行一遍，和 RetainNote、博客里一样（读文章里的数据文件）：每个模块的报错（errors，line 是模块自己源码的第几行，@file 的就是那个文件的第几行）、控制台里别的错（console）、画出来多高（height）、缩到 320px 宽时横向溢出多少像素（overflow320，有才报）、显示的字（shows.text）、画布几个、其中几个是空的（shows.blankCanvases：一笔没画，多半是脚本在画之前就出错了）、一张截图（picture，png 文件的路径，用读图片的办法看它）。写完或改完交互模块就用它验，不要自己开浏览器、截图、写桩测试；作者说模块空白、不对时也先用它。widget 是第几个（从 1 数），不填就全部。要验按钮、滑块、勾选之后的样子，给 steps（同时给 widget）：加载完后按顺序一步步做，像作者那样点、拖、勾，每步之后告诉你显示的字、这一步新出的错和一张截图；不要为了验某一步去改模块的代码（比如把初始的步数改成 4），用 steps 点过去。', // i18n-ignore: for the AI
+		description: '把页面里的交互模块（```widget）在后台的浏览器里真的运行一遍，和 RetainNote、博客里一样（读文章里的数据文件）：每个模块的报错（errors，line 是模块自己源码的第几行，@file 的就是那个文件的第几行）、控制台里别的错（console）、画出来多高（height）、按 fence 的 fixed-height 固定高运行时带 fixedHeight，内容放不下要滚动时带 scrolls（多出多少像素，截图里看不到）、缩到 320px 宽时横向溢出多少像素（overflow320，有才报）、显示的字（shows.text）、画布几个、其中几个是空的（shows.blankCanvases：一笔没画，多半是脚本在画之前就出错了）、一张截图（picture，png 文件的路径，用读图片的办法看它）。写完或改完交互模块就用它验，不要自己开浏览器、截图、写桩测试；作者说模块空白、不对时也先用它。widget 是第几个（从 1 数），不填就全部。要验按钮、滑块、勾选之后的样子，给 steps（同时给 widget）：加载完后按顺序一步步做，像作者那样点、拖、勾，每步之后告诉你显示的字、这一步新出的错和一张截图；不要为了验某一步去改模块的代码（比如把初始的步数改成 4），用 steps 点过去。', // i18n-ignore: for the AI
 		input: {
 			type: 'object',
 			properties: {

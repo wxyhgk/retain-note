@@ -221,3 +221,4 @@ date,area,summary,why,change,commits,verify,status,next
 2026-12-28,桌面,Windows 安装程序不再要两倍空间，不够时先说清楚,作者装 v2026.12.28.5 时弹出「无法写入文件 libvips-42.dll」,NSIS 去掉 /SOLID；请应用退出前先检查磁盘空间；CI 加小磁盘验收,3844ad38,GitHub Windows：1500 MB 磁盘上旧包写到一半中断、新包装完；700 MB 磁盘新包先拒绝,完成,作者那台电脑剩多少空间未核实；提示框未在实机上点过
 2026-12-28,AI,面板里的 Claude Code、Codex 等直接写笔记,作者要求先做；原来的 MCP 只读，写笔记要绕道跑 retainnote 命令,MCP 加 19 个写笔记的工具；每次写前凭对话令牌问 RetainNote，按权限模式放行、弹卡片或拒绝；子 AI、只读、只做计划的不能写,,真实 MCP 进程加真实路由的测试：允许后写进文件，拒绝、错令牌、连不上时文件不变；相关测试和类型检查,完成,没用真实 Claude Code、Codex 客户端试过；发布和提交仍走命令
 2026-12-28,测试,写笔记的端到端测试改走 MCP；长对话请求数的断言写准,PR #28 整套测试两个新增失败,假 AI 用 edit_page 写，作者点允许或拒绝；长对话改查存下的有没有重复请求,,本机两条都过；放慢服务器时旧断言失败、新断言通过,完成,
+2026-12-28,AI,读页面可带行号；检查交互模块按 fixed-height 开框,作者转来 AI 用面板工具后的反馈：引用要自己数行，检查器里 100vh 一直是 240px,read_page 加 lines 和 firstLine；check_widgets 用 fence 的 height、fixed-height、width，放不下时报 scrolls；提示里写明 --edits - 可走管道,,行号和 index.md 逐行对过（含 Windows 换行、分段、按节）；浏览器里实测 720x680；相关测试和类型检查,完成,附件里的 zip、Excel 内嵌图片仍要用脚本

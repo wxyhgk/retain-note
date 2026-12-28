@@ -449,7 +449,7 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 		 * `blocks`: its text as blocks, each with what editBlocks calls it.
 		 * @param {{ slug: string, outline?: boolean, blocks?: boolean, heading?: string, offset?: number, limit?: number }} args
 		 */
-		async readPage({ slug, outline = false, blocks = false, heading, offset, limit }) {
+		async readPage({ slug, outline = false, blocks = false, lines = false, heading, offset, limit }) {
 			const page = await articles.read(slug);
 			const files = await attachedPaths(attached, slug).catch(() => []);
 			// Which files it has, for one not to be looked for on the disk; a page with none says nothing of them.
@@ -462,12 +462,21 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 			const headings = markdownOutline(source.slice(start)).map((entry) => ({ ...entry, line: entry.line + skipped, offset: entry.offset + start }));
 			// After what is read (a reader that keeps only the start of a result keeps that).
 			const about = { properties: page.properties, problems: page.problems, length: source.length, lines: source.split('\n').length, ...withFiles };
+			// A part of it, and which line of index.md it begins on; `lines`: each line with its number, in place of the part.
+			const part = (from, to) => {
+				const text = source.slice(from, to);
+				const firstLine = source.slice(0, from).split('\n').length;
+				if (!lines) return { firstLine, source: text };
+				const each = text.split(/\r?\n/u);
+				if (each.length > 1 && each.at(-1) === '') each.pop();
+				return { firstLine, numbered: each.map((line, index) => `${firstLine + index}\t${line}`).join('\n') };
+			};
 			const headingAfter = (at) => headings.find((entry) => entry.offset >= at)?.title ?? null;
 			if (outline) return { slug, outline: headings.map(({ depth, title, line }) => ({ depth, title, line })), ...about };
 			if (typeof heading === 'string' && heading.trim()) {
 				const section = markdownSection(source, heading);
 				if (!section) throw new RetainNoteOpsError(t('这一页没有标题「{heading}」：先用 outline 看有哪些标题', { heading: heading.trim() }));
-				return { slug, heading: section.title, source: source.slice(section.from, section.to), nextHeading: headingAfter(section.to), ...about };
+				return { slug, heading: section.title, ...part(section.from, section.to), nextHeading: headingAfter(section.to), ...about };
 			}
 			const from = Math.max(0, Math.min(Number.isInteger(offset) ? offset : 0, source.length));
 			let to = Math.min(source.length, from + Math.max(1, Math.min(Number.isInteger(limit) ? limit : PAGE_PART, PAGE_PART)));
@@ -476,7 +485,7 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 				const end = source.lastIndexOf('\n', to);
 				if (end > from) to = end + 1;
 			}
-			if (from === 0 && to === source.length) return { slug, source, ...about };
+			if (from === 0 && to === source.length) return { slug, ...part(from, to), ...about };
 			return {
 				slug,
 				note: `只给了这一部分（第 ${from}–${to} 个字符，共 ${source.length}）：用 offset 读后面的，或用 outline 看目录、用 heading 读一节`, // i18n-ignore: for the AI
@@ -484,7 +493,7 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 				to,
 				next: to < source.length ? to : null,
 				nextHeading: to < source.length ? headingAfter(to) : null,
-				source: source.slice(from, to),
+				...part(from, to),
 				...about,
 			};
 		},

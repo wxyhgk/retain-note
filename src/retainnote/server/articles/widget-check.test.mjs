@@ -75,6 +75,32 @@ test('widgets run in a headless browser: what went wrong and on which line, what
 	assert.deepEqual(one.widgets.map((widget) => widget.widget), [2]);
 });
 
+test('a widget is run in a frame as large as its fence says: 100vh in it is its fixed height, as in the article', async (t) => {
+	const folder = await mkdtemp(join(tmpdir(), 'widget-check-'));
+	t.after(() => rm(folder, { recursive: true, force: true }));
+	const says = '<div id="app" style="height:100vh"></div><script>app.textContent = innerWidth + "x" + innerHeight;</script>';
+	const source = [
+		`\`\`\`widget fixed-height=680\n${says}\n\`\`\``,
+		'```widget fixed-height=200 width=50%\n<div style="height:500px"><b id="b"></b></div><script>b.textContent = innerWidth + "x" + innerHeight;</script>\n```',
+		'```widget height=300\n<p id="p"></p><script>p.textContent = innerHeight;</script>\n```',
+	].join('\n\n');
+	let checked;
+	try {
+		checked = await checkWidgets(folder, source, { settle: 300 });
+	} catch (error) {
+		if (/找不到能用的浏览器|要用 Playwright/u.test(error.message)) return t.skip(error.message);
+		throw error;
+	}
+	const [full, small, open] = checked.widgets;
+	assert.deepEqual([full.shows.text, full.height, full.fixedHeight, full.scrolls], ['720x680', 680, 680, undefined]);
+	assert.deepEqual([small.shows.text, small.height, small.fixedHeight], ['360x200', 200, 200]);
+	assert.ok(small.scrolls >= 290, String(small.scrolls));
+	// Not fixed: begun as tall as `height=` says, then as tall as what it holds.
+	assert.equal(open.shows.text, '300');
+	assert.ok(open.height < 100);
+	assert.equal(open.fixedHeight, undefined);
+});
+
 test('steps done in a widget as the author would: clicked, ticked, a slider set, a key; what each shows, its picture, what went wrong', async (t) => {
 	const folder = await mkdtemp(join(tmpdir(), 'widget-steps-'));
 	t.after(() => rm(folder, { recursive: true, force: true }));
