@@ -293,6 +293,8 @@ export const PropertyAi = /* @__PURE__ */ component(properties.propertyAi);
 export const ViewTable = Table;
 export const ViewBoard = /* @__PURE__ */ component(properties.viewBoard);
 export const ViewGallery = LayoutGrid;
+export const ViewCalendar = CalendarDays;
+export const ViewList = List;
 
 // objects.ts, what a file is
 export const FileMusic = /* @__PURE__ */ component(objects.fileAudio);
@@ -323,6 +325,10 @@ export const Heading1 = /* @__PURE__ */ component(blocks.heading1);
 export const Heading2 = /* @__PURE__ */ component(blocks.heading2);
 export const Heading3 = /* @__PURE__ */ component(blocks.heading3);
 export const Heading4 = /* @__PURE__ */ component(blocks.heading4);
+export const ToggleHeading1 = /* @__PURE__ */ component(blocks.toggleHeading1);
+export const ToggleHeading2 = /* @__PURE__ */ component(blocks.toggleHeading2);
+export const ToggleHeading3 = /* @__PURE__ */ component(blocks.toggleHeading3);
+export const ToggleHeading4 = /* @__PURE__ */ component(blocks.toggleHeading4);
 export const Highlighter = /* @__PURE__ */ component(blocks.highlight);
 export const Radical = /* @__PURE__ */ component(blocks.inlineEquation);
 export const Italic = /* @__PURE__ */ component(blocks.italic);

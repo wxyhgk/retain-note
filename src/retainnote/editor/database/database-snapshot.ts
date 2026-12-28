@@ -29,7 +29,7 @@ export function databaseSnapshot(page: ArticleRef, config: DatabaseConfig, visib
 	const label = selected ? t('已选 {count} 行', { count }) : t('{count} 行', { count });
 	const details = [
 		clip(viewName(config.views[config.viewIndex]!), 45),
-		config.filter.length || searched ? t('已筛选') : '',
+		config.filter.length || config.filterGroup || searched ? t('已筛选') : '',
 		label,
 		count !== rows.length ? t('共 {total} 行，已截断', { total: rows.length }) : cut ? t('部分列或内容已截断') : '',
 	].filter(Boolean).join(' · ');

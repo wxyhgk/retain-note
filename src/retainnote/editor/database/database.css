@@ -310,6 +310,45 @@
 .db-pop .db-filter-head { display: flex; align-items: center; gap: 2px; padding: 2px 2px 2px 8px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); }
 .db-pop .db-filter-column { font-weight: 500; color: rgb(var(--black)); }
 :is(.db, .db-pop) .db-grow { flex: 1; }
+.db .db-chips-note { color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); }
+/* A day by a word (今天, 本周…), over the calendar. */
+.db-pop .db-day-words { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 8px 0; }
+.db-pop .db-day-word { height: 26px; padding: 0 8px; border-radius: var(--retainnote-radius-sm); box-shadow: var(--retainnote-ring-strong); font-size: var(--retainnote-fs-ui); }
+.db-pop .db-day-word:hover { background: var(--retainnote-hover); }
+.db-pop .db-day-word:focus-visible { outline: 2px solid var(--retainnote-focus); outline-offset: 1px; }
+.db-pop .db-day-word[aria-pressed='true'] { background: var(--retainnote-selected); font-weight: 500; }
+.db-pop.db-advanced { max-width: calc(100vw - 16px); }
+/* 高级筛选: a line for each condition: 当, 且 or 或; its column, how, of what; copied, taken away. */
+.db-pop .db-rules { display: flex; flex-direction: column; gap: 6px; padding: 4px; }
+.db-pop .db-rule { display: flex; align-items: flex-start; gap: 6px; }
+.db-pop .db-rule-lead { display: flex; flex: none; align-items: center; justify-content: flex-end; width: 52px; height: 28px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); }
+.db-pop .db-rule-lead > span:not(.db-choose) { padding-right: 8px; }
+.db-pop .db-rule-lead .db-choose { width: 100%; }
+.db-pop .db-rule-parts { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; }
+.db-pop .db-rule-parts > .db-rule-column { flex: 0 1 130px; }
+.db-pop .db-rule-parts > .db-rule-op { flex: 0 1 112px; }
+.db-pop .db-rule-parts > .db-rule-value { flex: 1; width: auto; min-width: 0; height: 28px; margin: 0; }
+.db-pop .db-rule-pick { display: flex; align-items: center; gap: 4px; padding: 0 6px 0 8px; overflow: hidden; border: 1px solid var(--retainnote-line-strong); border-radius: var(--retainnote-radius-md); font-size: var(--retainnote-fs-ui); text-align: left; white-space: nowrap; }
+.db-pop .db-rule-pick:hover { background: var(--retainnote-hover); }
+.db-pop .db-rule-pick:focus-visible { border-color: var(--retainnote-select-edge); outline: none; box-shadow: var(--retainnote-select-halo); }
+.db-pop .db-rule-pick > svg { flex: none; width: 14px; height: 14px; margin-left: auto; color: rgb(var(--gray)); }
+.db-pop .db-rule-tools { display: flex; flex: none; align-items: center; height: 28px; }
+.db-pop .db-rule-group { flex: 1; min-width: 0; border-radius: var(--retainnote-radius-md); background: var(--retainnote-hover); }
+.db-pop .db-rule-add { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; height: 28px; padding: 0 8px; border-radius: var(--retainnote-radius-sm); color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); }
+.db-pop .db-rule-add svg { width: 14px; height: 14px; }
+.db-pop .db-rule-add:is(:hover, :focus-visible) { background: var(--retainnote-selected); outline: none; }
+/* Little room: the column and the tools on a line, how and of what under them. */
+@media (max-width: 640px) {
+	.db-pop .db-rule { display: grid; grid-template-columns: 46px minmax(0, 2fr) minmax(0, 3fr) auto; gap: 4px; }
+	.db-pop .db-rule-lead { width: 46px; }
+	.db-pop .db-rule-parts { display: contents; }
+	.db-pop .db-rule-parts > .db-rule-column { grid-column: 2 / 4; }
+	.db-pop .db-rule-tools { grid-area: 1 / 4; }
+	.db-pop .db-rule-parts > .db-rule-op { grid-area: 2 / 2; }
+	.db-pop .db-rule-parts > .db-rule-value { grid-area: 2 / 3 / auto / -1; }
+	.db-pop .db-rule-parts > .db-rule-column + .db-rule-value { grid-column-start: 2; }
+	.db-pop .db-rule-group { grid-area: 2 / 1 / auto / -1; }
+}
 
 /* Choosing: those chosen and a field at the top, the choices under. */
 .db-pop .db-options-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 38px; padding: 6px 9px; border-bottom: 1px solid var(--retainnote-line); background: var(--retainnote-hover); }
@@ -389,6 +428,86 @@
 .db .db-gallery-new { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 60px; border: 1px dashed var(--retainnote-line-strong); border-radius: var(--db-card-radius); color: rgb(var(--gray)); font-size: var(--retainnote-fs-body); }
 .db .db-gallery-new svg { width: 16px; height: 16px; }
 .db .db-gallery-new:hover { background: var(--retainnote-hover); }
+
+/* A row in a calendar or a list: its title, then its values on one line (cut short, never taller). */
+.db .db-event-title { display: flex; align-items: center; gap: 4px; min-width: 0; font-weight: 500; }
+.db .db-event-title > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.db .db-event-values { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; white-space: nowrap; }
+.db .db-event-values:empty { display: none; }
+.db .db-event-values :is(.db-card-pills, .db-card-line) { flex: none; flex-wrap: nowrap; max-width: 100%; }
+.db .db-event-values .db-card-line { display: block; flex: 0 1 auto; min-width: 2.5em; overflow: hidden; text-overflow: ellipsis; }
+.db .db-event-values .db-card-check { display: inline-block; margin-right: 4px; vertical-align: -2px; }
+.db :is(.db-event, .db-list-row):focus-visible { outline: 2px solid var(--retainnote-focus); outline-offset: -1px; }
+.db :is(.db-event, .db-list-row):is(:hover, :focus-visible) .db-card-more { opacity: 1; }
+
+/* The calendar: a month in whole weeks, hairlines between the days, the rows on them. */
+.db .db-calendar { container: db-calendar / inline-size; padding: 4px 0 12px; outline: none; }
+.db .db-calendar-head { display: flex; align-items: center; gap: 2px; min-height: 40px; }
+.db .db-calendar-month { flex: 1; min-width: 0; padding-left: 4px; font-size: var(--retainnote-fs-title); font-weight: 600; }
+.db .db-calendar-head .db-icon-button { white-space: nowrap; }
+.db .db-calendar-head .db-icon-button[aria-expanded='true'] { background: var(--retainnote-selected); color: rgb(var(--black)); }
+.db .db-weekdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); line-height: 28px; text-align: center; }
+.db .db-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--retainnote-line); border-left: 1px solid var(--retainnote-line); }
+.db .db-day { display: flex; flex-direction: column; gap: 4px; min-width: 0; min-height: 112px; box-sizing: border-box; padding: 4px; border-right: 1px solid var(--retainnote-line); border-bottom: 1px solid var(--retainnote-line); }
+.db .db-day.is-other { background: var(--surface-soft); }
+.db .db-day.is-other .db-day-number { color: rgba(var(--gray), 0.75); }
+.db .db-day-head { display: flex; align-items: center; min-height: 24px; }
+.db .db-day-number { display: grid; place-items: center; min-width: 24px; height: 24px; margin-right: auto; border-radius: var(--retainnote-radius-pill); font-size: var(--retainnote-fs-ui); font-variant-numeric: tabular-nums; }
+.db .db-day.is-today .db-day-number { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.db .db-day-name { display: none; }
+.db .db-day-add { width: 24px; height: 24px; opacity: 0; }
+.db .db-day:hover .db-day-add, .db .db-day-add:focus-visible { opacity: 1; }
+.db .db-event { position: relative; display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 3px 6px; border-radius: var(--retainnote-radius-sm); background: var(--surface); box-shadow: var(--retainnote-rim); font-size: var(--retainnote-fs-ui); cursor: pointer; transition: background var(--retainnote-dur-fast); }
+.db .db-event:hover { background: var(--retainnote-wash-hover), var(--surface); }
+/* (Narrow as a day is: two lines of title, no icon but one of its own.) */
+.db .db-day .db-event-title > span:last-child { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
+.db .db-day .db-row-icon:has(svg) { display: none; }
+.db .db-event .db-pill { height: 18px; font-size: var(--retainnote-fs-caption); line-height: 18px; }
+.db .db-event .db-card-line { font-size: var(--retainnote-fs-caption); }
+.db .db-event .db-card-more { top: 2px; right: 2px; }
+.db .db-event .db-card-more .db-icon-button { width: 22px; height: 22px; }
+.db .db-event .db-cell-edit { min-height: 24px; }
+/* (The field wider than its day: at the week's end, out to the left.) */
+.db .db-day:is(:nth-child(7n), :nth-child(7n - 1)) .db-cell-field { right: -1px; left: auto; }
+.db .db-day-more { height: 24px; padding: 0 6px; border-radius: var(--retainnote-radius-sm); color: rgb(var(--gray)); font-size: var(--retainnote-fs-caption); text-align: left; }
+.db .db-day-more:hover { background: var(--retainnote-hover); color: rgb(var(--black)); }
+.db :is(.db-day-more, .db-day-add, .db-calendar-head .db-icon-button):focus-visible { outline: 2px solid var(--retainnote-focus); outline-offset: -2px; }
+/* A row held over a day, or over those with none. */
+.db :is(.db-day, .db-undated).is-over { background: var(--retainnote-select); }
+.db .db-calendar-head .db-icon-button.is-over { background: var(--retainnote-select); box-shadow: var(--retainnote-drop); }
+.db .db-undated { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px; margin-bottom: 8px; padding: 8px; border-radius: var(--retainnote-radius-md); background: var(--retainnote-hover); }
+.db .db-month-empty { display: none; }
+/* No room for seven days beside each other: the days with rows (and today), one under another. */
+@container db-calendar (max-width: 560px) {
+	.db .db-weekdays, .db .db-day.is-other:not(:has(.db-cell-edit)), .db .db-day.is-empty:not(.is-today, .is-over), .db .db-day-number { display: none; }
+	.db .db-days { display: block; border-left: 0; }
+	.db .db-day { min-height: 0; padding: 6px 0 10px; border-right: 0; }
+	.db .db-day-name { display: block; flex: 1; color: rgb(var(--gray)); font-size: var(--retainnote-fs-ui); font-weight: 500; }
+	.db .db-day.is-today .db-day-name { color: rgb(var(--black)); font-weight: 600; }
+	.db .db-day-add { opacity: 1; }
+	.db .db-event { padding: 7px 10px; font-size: var(--retainnote-fs-body); }
+	.db .db-day .db-cell-field { right: auto !important; left: -1px !important; }
+	.db .db-month-empty { display: block; }
+}
+
+/* The list: a line for each row, its title at the left, its values at the right (under it where there is no room). */
+.db .db-list { container: db-list / inline-size; padding: 4px 0 8px; }
+.db .db-list-row { position: relative; display: flex; align-items: center; gap: 16px; min-height: 36px; box-sizing: border-box; padding: 4px 8px; border-radius: var(--retainnote-radius-sm); cursor: pointer; transition: background var(--retainnote-dur-fast); }
+.db .db-list-row:hover { background: var(--retainnote-hover); }
+.db .db-list-row.is-drop-before { box-shadow: var(--retainnote-drop-top); }
+.db .db-list-row.is-drop-after { box-shadow: var(--retainnote-drop-bottom); }
+.db .db-list-row .db-event-title { flex: 1 1 0; gap: 6px; }
+.db .db-list-row .db-event-values { flex: 0 1 auto; max-width: 65%; gap: 10px; }
+.db .db-list-row .db-event-values .db-card-line { max-width: 240px; }
+.db .db-list-row .db-card-more { top: 5px; }
+.db .db-list-row .db-cell-edit { flex: 1; min-height: 28px; }
+.db .db-list-row .db-cell-field { min-width: 100%; min-height: 30px; padding-block: 3px; }
+.db .db-list > .db-add-row { width: 100%; border-radius: var(--retainnote-radius-sm); }
+@container db-list (max-width: 480px) {
+	.db .db-list-row { flex-direction: column; align-items: stretch; justify-content: center; gap: 2px; }
+	.db .db-list-row .db-event-title { flex: none; }
+	.db .db-list-row .db-event-values { max-width: 100%; padding-left: 24px; }
+}
 
 .db .db-empty { padding: 20px 4px; color: rgb(var(--gray)); font-size: var(--retainnote-fs-body); }
 .db .db-empty p { margin: 0 0 10px; }
@@ -524,6 +643,7 @@
 @media (hover: none) {
 	.db .db-heading-open, .db .db-row-box, .db .db-row-handle, .db .db-calc-button.is-none, .db .db-lane-head .db-icon-button, .db .db-group-tool, .db-pop .db-option-more { opacity: 0.6; }
 	.db .db-card-more { opacity: 0.8; }
+	.db .db-day-add { opacity: 0.6; }
 	.db .db-open, .db .db-url-open, .db .db-ai-again { display: flex; opacity: 0.8; }
 	.db .db-resize::after { opacity: 0.25; }
 }
@@ -537,4 +657,9 @@
 	.db .db-url-open, .db .db-ai-again { width: 32px; height: 32px; }
 	.db .db-lane-head .db-icon-button, .db .db-group-tool, .db .db-card-more .db-icon-button, .db-pop .db-option-more { width: 40px; height: 40px; }
 	.db .db-th-button, .db .db-calc-button { height: 40px; }
+	.db .db-list-row, .db .db-event { min-height: 40px; }
+	.db .db-event { justify-content: center; }
+	.db .db-calendar-head .db-icon-button, .db .db-day-more { min-width: 40px; height: 40px; }
+	.db-pop .db-rule-lead, .db-pop .db-rule-tools, .db-pop .db-rule-add, .db-pop .db-day-word, .db-pop .db-rule .db-select, .db-pop .db-rule-parts > .db-rule-value { height: 40px; }
+	.db-pop .db-rule-tools .db-icon-button { width: 36px; height: 40px; }
 }

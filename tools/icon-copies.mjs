@@ -36,6 +36,7 @@ export const copies = [
 	{ file: 'packages/editor-kit/blocks/table-grow.ts', at: /(const PLUS =\s+'<svg [^>]*>)(.*?)(<\/svg>')/gu, text: shapes(actions.plus) },
 	{ file: 'packages/editor-kit/blocks/columns-block.ts', at: /(const GRIP = '<svg [^>]*>)(.*?)(<\/svg>')/gu, text: shapes(actions.gripVertical) },
 	{ file: 'packages/editor-kit/blocks/block-stage.ts', at: /(const POINT_ICON = '<svg [^>]*>)(.*?)(<\/svg>')/gu, text: shapes(actions.mousePointerClick) },
+	iconOf('packages/editor-kit/blocks/callout-block.ts', 'NO_ICON', objects.smile),
 	{ file: 'packages/editor-kit/blocks/callout-block.ts', at: /(arrow\.innerHTML = '<svg [^>]*>)(.*?)(<\/svg>')/gu, text: shapes(actions.chevronRight) },
 	{ file: 'packages/editor-kit/blocks/blocks.css', at: /(fill='none' stroke='black' )(stroke-width=.*?)(%3C\/svg%3E)/gu, text: lineMask(actions.chevronDown) },
 	fileCard('file', objects.file),

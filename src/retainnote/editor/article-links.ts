@@ -14,6 +14,7 @@ import { BlockRangeSelection } from '@blog/editor-kit/blocks/block-range.ts';
 import { ellipsis } from '@blog/icons/actions.ts';
 import { markup } from '@blog/icons/draw.ts';
 import type { ArticleGlance } from '../api/articles.ts';
+import { pdfKeys, pdfLined, pdfTools, shownPdf, type LinedPdf } from './pdf-view.ts';
 import { linkedHeading, linkPreviewPlugins } from './link-preview.ts';
 
 /**
@@ -50,6 +51,8 @@ export type ArticleLinkHost = {
 	enterPage(slug: string): void;
 	/** How large a file of the article is (its card says so); null while not known. */
 	fileSize?(path: string): number | null;
+	/** Where a file the article links to is read from (a PDF shown in it). */
+	fileUrl?(src: string): string;
 	/** `@`: a page, or a file (the article's, or the drive's copied into it), as a link's words and address; a date as its words; null when given up. */
 	pickMention?(): Promise<{ title: string; href: string } | { text: string } | null>;
 };
@@ -99,11 +102,13 @@ function fileLined(node: ProseNode): string | null {
 }
 
 /** What a file card says after its name: what the file is, how large (once known), and its ⋯. */
-function fileCardMeta(path: string, size: number | null): HTMLElement {
+function fileCardMeta(path: string | null, size: number | null): HTMLElement {
 	const meta = document.createElement('span');
 	meta.className = 'pm-file-card-meta';
 	meta.contentEditable = 'false';
-	meta.textContent = [fileKindName(fileKind(path)), size === null ? '' : fileSize(size)].filter(Boolean).join(' · ');
+	meta.textContent = [fileKindName(path ? fileKind(path) : 'pdf'), size === null ? '' : fileSize(size)].filter(Boolean).join(' · ');
+	// (Another site's PDF: no file of the article.)
+	if (!path) return meta;
 	const more = document.createElement('button');
 	more.type = 'button';
 	more.className = 'pm-file-card-more';
@@ -140,19 +145,23 @@ function mentions(node: ProseNode, pos: number): Decoration[] {
 /**
  * The page lines between `from` and `to` in `doc` (and in the blocks holding that stretch), and the pages linked in
  * sentences; the file cards (a file of the article linked alone on its line, but in a list) and the files linked in
- * sentences, `size` telling how large each is.
+ * sentences, `size` telling how large each is; `before`: the decorations there were (a PDF shown keeps its frame).
  */
-function pageLines(doc: ProseNode, from: number, to: number, size: (path: string) => number | null = () => null): Decoration[] {
+function pageLines(doc: ProseNode, from: number, to: number, size: (path: string) => number | null = () => null, fileUrl: (src: string) => string = (src) => src, before: readonly Decoration[] = []): Decoration[] {
 	const found: Decoration[] = [];
 	doc.nodesBetween(from, to, (node, pos, parent) => {
 		if (!node.isTextblock) return !node.isInline;
 		const file = parent?.type.name === 'list_item' ? null : fileLined(node);
+		const pdf: LinedPdf | null = parent?.type.name === 'list_item' ? null : pdfLined(node);
 		if (pageLinked(node)) found.push(Decoration.node(pos, pos + node.nodeSize, { class: 'pm-page-link' }));
-		else if (file) {
-			const bytes = size(file);
+		else if (file || pdf?.view) {
+			const bytes = file ? size(file) : null;
+			const name = file ?? pdf!.href;
 			found.push(
-				Decoration.node(pos, pos + node.nodeSize, { class: 'pm-file-card', 'data-file-kind': fileKind(file), title: file.split('/').pop() ?? file }),
-				Decoration.widget(pos + node.nodeSize - 1, () => fileCardMeta(file, bytes), { side: 1, ignoreSelection: true, key: `file-card:${file}:${bytes ?? ''}` }),
+				Decoration.node(pos, pos + node.nodeSize, { class: 'pm-file-card', 'data-file-kind': file ? fileKind(file) : 'pdf', ...(pdf?.view ? {} : { title: name.split('/').pop() ?? name }) }),
+				...(pdf?.view ? shownPdf(node, pos, pdf, pdf.path ? fileUrl(pdf.href) : pdf.href, before) : []),
+				...(pdf ? [Decoration.widget(pos + node.nodeSize - 1, (view, getPos) => pdfTools(view, getPos, pdf), { side: 0.5, ignoreSelection: true, key: `pdf-tools:${pdf.href}:${pdf.view ? 'shown' : ''}` })] : []),
+				Decoration.widget(pos + node.nodeSize - 1, () => fileCardMeta(file, bytes), { side: 1, ignoreSelection: true, key: `file-card:${name}:${bytes ?? ''}` }),
 			);
 		} else if (!node.type.spec.code) found.push(...mentions(node, pos));
 		return false;
@@ -236,7 +245,7 @@ function besideCard(view: EditorView, back: boolean): boolean {
 	if ($from.depth < 1 || !$from.parent.isTextblock || $from.parent.type.spec.code || $from.parentOffset !== (back ? 0 : $from.parent.content.size)) return false;
 	const $edge = doc.resolve(back ? $from.before() : $from.after());
 	const card = back ? $edge.nodeBefore : $edge.nodeAfter;
-	if (!card || (!pageLinked(card) && !fileLined(card))) return false;
+	if (!card || (!pageLinked(card) && !fileLined(card) && !pdfLined(card)?.view)) return false;
 	const { tr } = view.state;
 	if (!$from.parent.content.size) tr.delete($from.before(), $from.after());
 	const at = tr.mapping.map(back ? $edge.pos - card.nodeSize : $edge.pos);
@@ -333,15 +342,16 @@ export function articleLinkPlugins(host: ArticleLinkHost): MilkdownPlugin[] {
 			}),
 	);
 	const size = (path: string) => host.fileSize?.(path) ?? null;
+	const fileUrl = (src: string) => host.fileUrl?.(src) ?? src;
 	// Looked for at first in the whole article, then only round each edit (a long article has thousands of blocks).
 	const pages = $prose(
 		() =>
 			new Plugin<DecorationSet>({
 				key: pageLinesKey,
 				state: {
-					init: (_, state) => DecorationSet.create(state.doc, pageLines(state.doc, 0, state.doc.content.size, size)),
+					init: (_, state) => DecorationSet.create(state.doc, pageLines(state.doc, 0, state.doc.content.size, size, fileUrl)),
 					apply(tr, lines, before, after) {
-						if (tr.getMeta(pageLinesKey) === 'refresh') return DecorationSet.create(after.doc, pageLines(after.doc, 0, after.doc.content.size, size));
+						if (tr.getMeta(pageLinesKey) === 'refresh') return DecorationSet.create(after.doc, pageLines(after.doc, 0, after.doc.content.size, size, fileUrl, lines.find()));
 						if (!tr.docChanged) return lines;
 						const mapped = lines.map(tr.mapping, tr.doc);
 						const range = changedRange(before.doc, after.doc);
@@ -353,11 +363,13 @@ export function articleLinkPlugins(host: ArticleLinkHost): MilkdownPlugin[] {
 						const stale = mapped.find(from, to);
 						const start = Math.min(from, ...stale.map((line) => line.from));
 						const end = Math.max(to, ...stale.map((line) => line.to));
-						return mapped.remove(stale).add(after.doc, pageLines(after.doc, start, end, size));
+						// And what those lines have inside, away from the edit (a card's buttons, its PDF): made again with them.
+						const inside = mapped.find(start, end).filter((line) => line.from >= start && line.to <= end);
+						return mapped.remove([...new Set([...stale, ...inside])]).add(after.doc, pageLines(after.doc, start, end, size, fileUrl, inside));
 					},
 				},
 				props: { decorations: (state) => pageLinesKey.getState(state) },
 			}),
 	);
-	return [plugin, pages, linkEnds, ...(host.glance ? linkPreviewPlugins(host.glance) : [])].flat();
+	return [plugin, pages, linkEnds, pdfKeys, ...(host.glance ? linkPreviewPlugins(host.glance) : [])].flat();
 }

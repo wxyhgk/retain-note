@@ -5,6 +5,7 @@ export const guide = {
 	when: '用文字画流程图、时序图、状态图、甘特图、思维导图这类图', // i18n-ignore: for the AI
 	format: '代码块 mermaid，里面写 Mermaid 的语法。默认只显示图；颜色和明暗自动跟着 RetainNote。', // i18n-ignore: for the AI
 	options: [
+		{ name: 'caption', in: 'fence', values: '图注，带引号，显示在图下面' }, // i18n-ignore: for the AI
 		{ name: 'view', in: 'fence', values: 'both（代码和图）或 code（只有代码）；只看图不用写', ok: (value) => ['picture', 'both', 'code'].includes(value.toLowerCase()) }, // i18n-ignore: for the AI
 	],
 	examples: [{ says: '流程图', markdown: '```mermaid\nflowchart LR\n  A[建模] --> B[优化]\n  B --> C{收敛?}\n  C -->|是| D[频率]\n  C -->|否| B\n```' }], // i18n-ignore: for the AI

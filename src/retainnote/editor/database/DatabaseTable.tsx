@@ -300,10 +300,10 @@ function TitleHead({ database, rows, resize, width }: { database: Database; rows
 						>
 							{t('向右插入')}
 						</MenuRow>
-						{config.filter.length === 0 && config.sorts.length === 0 ? null : (
+						{config.filter.length === 0 && !config.filterGroup && config.sorts.length === 0 ? null : (
 							<>
 								<MenuLine />
-								<MenuRow icon={Trash2} onClick={() => change({ ...config, filter: [], sorts: [] })}>
+								<MenuRow icon={Trash2} onClick={() => change({ ...config, filter: [], filterGroup: undefined, sorts: [] })}>
 									{t('去掉所有筛选和排序')}
 								</MenuRow>
 							</>

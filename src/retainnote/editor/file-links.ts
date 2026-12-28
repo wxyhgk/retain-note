@@ -23,6 +23,8 @@ export function openFileLinks(root: HTMLElement, open: (path: string, click: Fil
 	const clicked = (event: MouseEvent) => {
 		if (event.button !== 0 || event.shiftKey) return;
 		const target = event.target as Element | null;
+		// A PDF shown in its card, and the card's own buttons (pdf-view.ts): theirs.
+		if (target?.closest?.('.pm-pdf, .pm-file-card-tool')) return;
 		// A file card's ⋯: what can be done to its file.
 		const more = target?.closest?.<HTMLElement>('[data-file-menu]');
 		if (more && root.contains(more)) {

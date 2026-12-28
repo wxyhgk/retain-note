@@ -7,6 +7,8 @@ import { gfmOptions } from '@blog/markdown/plugins/markdown-gfm.mjs';
 import remarkCjkEmphasis from '@blog/markdown/plugins/remark-cjk-emphasis.mjs';
 import remarkTableBreaks from '@blog/markdown/plugins/remark-table-breaks.mjs';
 import { inlineMarkPlugins } from './inline-marks.ts';
+import { toggleHeadingSyntax } from './blocks/toggle-heading.ts';
+import { tableHeadColumnSyntax } from './blocks/table-head-column.ts';
 import { tableShadesSyntax } from './blocks/table-shades.ts';
 import { mathBracketsRemark } from './math/math-brackets.ts';
 
@@ -35,7 +37,7 @@ export const tableBreaksRemark = $remark('table-breaks', () => asRemark(remarkTa
  */
 export const linkEnds = linkSchema.extendSchema((schema) => (ctx) => ({ ...schema(ctx), inclusive: false }));
 
-export const syntaxPlugins = [mathBracketsRemark, cjkEmphasisRemark, inlineMarkPlugins, linkEnds, tableShadesSyntax].flat();
+export const syntaxPlugins = [mathBracketsRemark, cjkEmphasisRemark, inlineMarkPlugins, linkEnds, tableShadesSyntax, tableHeadColumnSyntax, toggleHeadingSyntax].flat();
 
 export function setArticleSyntax(ctx: Ctx): void {
 	ctx.set(remarkGFMPlugin.options.key, gfmOptions);

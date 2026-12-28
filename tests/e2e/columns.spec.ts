@@ -279,7 +279,7 @@ test('a block in a column turned by its menu: that block alone, not offered colu
 	await page.keyboard.press('Shift+F10');
 	await menu(page).locator('[data-key="turn-into"]').hover();
 	await expect(page.locator('.block-submenu .block-submenu-item', { hasText: '分栏' })).toHaveCount(0);
-	await page.locator('.block-submenu .block-submenu-item', { hasText: '标题 2' }).click();
+	await page.locator('.block-submenu .block-submenu-item', { hasText: /^标题 2/u }).click();
 	expect(bodyFrom(await save(page))).toBe(`结尾段落。\n\n${TWO.replace('左栏', '## 左栏').trimEnd()}`);
 });
 

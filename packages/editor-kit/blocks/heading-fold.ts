@@ -1,9 +1,12 @@
 import type { Node as ProseNode } from '@milkdown/prose/model';
 import { keymap } from '@milkdown/prose/keymap';
-import { Plugin, PluginKey, TextSelection, type EditorState } from '@milkdown/prose/state';
+import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from '@milkdown/prose/state';
 import { Decoration, DecorationSet, type EditorView } from '@milkdown/prose/view';
 import { $prose } from '@milkdown/utils';
 import { t } from '@blog/i18n/index.mjs';
+
+import { changedRange } from '../changed-range.ts';
+import { isToggleHeading, sectionEnd } from './heading-sections.ts';
 
 /**
  * A heading's section folded away, and one section shown alone (SiYuan's 折叠 and 聚焦, Notion's toggle headings
@@ -14,6 +17,9 @@ import { t } from '@blog/i18n/index.mjs';
  * hidden. The caret going into what is hidden (a search, ↑↓) unfolds it. Kept with the article by its headings'
  * words (`foldedHeadings`, `foldHeadings`: the RetainNote keeps them on this machine).
  *
+ * A toggle heading (toggle-heading.ts: the file says it is one) folds the same way, in a callout or a column too, with
+ * its arrow always there, in its own line; ⌘↩ in it folds and unfolds it.
+ *
  * 只看这一节: the article shown as only that heading and its section, a bar over it to go back to all of it (or Esc).
  */
 type Fold = { folded: number[]; focus: number | null };
@@ -22,30 +28,50 @@ type FoldMeta = { fold?: number[]; toggle?: number; focus?: number | null };
 
 export const foldKey = new PluginKey<Fold>('heading-fold');
 
-/** The article's own headings, where each is and where its section ends. */
-function sections(doc: ProseNode): Array<{ pos: number; end: number; node: ProseNode; empty: boolean }> {
-	const tops: Array<{ pos: number; node: ProseNode }> = [];
-	doc.forEach((node, pos) => tops.push({ pos, node }));
-	const found = [];
-	for (let index = 0; index < tops.length; index++) {
-		const { pos, node } = tops[index]!;
-		if (node.type.name !== 'heading') continue;
-		const level = Number(node.attrs.level) || 1;
-		let end = doc.content.size;
-		for (let next = index + 1; next < tops.length; next++) {
-			const other = tops[next]!.node;
-			if (other.type.name === 'heading' && (Number(other.attrs.level) || 1) <= level) {
-				end = tops[next]!.pos;
-				break;
-			}
-		}
+type Section = { pos: number; end: number; node: ProseNode; empty: boolean };
+
+/** The headings that fold, where each is and where its section ends: the article's own, and the toggle headings in what holds blocks. */
+function sections(doc: ProseNode): Section[] {
+	const found: Section[] = [];
+	const add = (node: ProseNode, pos: number) => {
+		const end = sectionEnd(doc, pos);
 		found.push({ pos, end, node, empty: end === pos + node.nodeSize });
-	}
+	};
+	doc.forEach((top, at) => {
+		if (top.type.name === 'heading') add(top, at);
+		else if (!top.isTextblock && !top.isAtom) {
+			top.descendants((node, inside) => {
+				if (isToggleHeading(node)) add(node, at + 1 + inside);
+				return !node.isTextblock && !node.isAtom;
+			});
+		}
+	});
 	return found;
 }
 
 function sectionAt(doc: ProseNode, pos: number) {
 	return sections(doc).find((section) => section.pos === pos);
+}
+
+/**
+ * Where the folded headings are after `tr`: moved with what is around them; one written anew where it was (made a toggle
+ * heading, a level higher) or put in elsewhere, there. What another window wrote in a shared page comes as the whole
+ * document anew (y-prosemirror): where they are is told then by what is different in it.
+ */
+export function movedHeadings(tr: Transaction, before: ProseNode, places: readonly number[], after = sections(tr.doc)): number[] {
+	const others = tr.getMeta('y-sync$') ? changedRange(before, tr.doc) : null;
+	const heads = new Map(after.map((section) => [section.pos, section.node]));
+	const lost = new Set<ProseNode>();
+	const kept = places.flatMap((pos) => {
+		const was = before.nodeAt(pos)!;
+		const { pos: mapped, deleted } = tr.mapping.mapResult(pos, 1);
+		const [at, sure] = !others ? [mapped, !deleted] : pos < others.from ? [pos, true] : pos >= others.toBefore ? [pos + others.toAfter - others.toBefore, true] : [pos, false];
+		const now = heads.get(at);
+		if (now && (sure || now.textContent === was.textContent)) return [at];
+		lost.add(was);
+		return [];
+	});
+	return lost.size ? [...kept, ...after.flatMap(({ pos, node }) => (lost.has(node) && !kept.includes(pos) ? [pos] : []))] : kept;
 }
 
 /** Where the selection's head is hidden, the folded headings it is under (to unfold), or whether it left the section shown alone. */
@@ -71,18 +97,27 @@ function decorationsOf(doc: ProseNode, fold: Fold): DecorationSet {
 	if (known?.doc === doc) return known.set;
 	const decorations: Decoration[] = [];
 	const all = sections(doc);
-	const hidden: Array<[number, number]> = [];
+	const hidden = new Set<number>();
+	/** The blocks side by side from `from` to `to`. */
+	const hide = (from: number, to: number) => {
+		const $from = doc.resolve(from);
+		for (let at = from, index = $from.index(); at < to; index += 1) {
+			hidden.add(at);
+			at += $from.parent.child(index).nodeSize;
+		}
+	};
 	const focused = fold.focus === null ? null : all.find((section) => section.pos === fold.focus);
-	if (focused) hidden.push([0, focused.pos], [focused.end, doc.content.size]);
+	if (focused) {
+		hide(0, focused.pos);
+		hide(focused.end, doc.content.size);
+	}
 	for (const pos of fold.folded) {
 		const section = all.find((each) => each.pos === pos);
 		if (!section) continue;
 		decorations.push(Decoration.node(section.pos, section.pos + section.node.nodeSize, { class: 'is-folded' }));
-		hidden.push([section.pos + section.node.nodeSize, section.end]);
+		hide(section.pos + section.node.nodeSize, section.end);
 	}
-	doc.forEach((node, pos) => {
-		if (hidden.some(([from, to]) => pos >= from && pos < to)) decorations.push(Decoration.node(pos, pos + node.nodeSize, { class: 'fold-hidden' }));
-	});
+	for (const pos of hidden) decorations.push(Decoration.node(pos, pos + doc.nodeAt(pos)!.nodeSize, { class: 'fold-hidden' }));
 	const set = DecorationSet.create(doc, decorations);
 	drawn.set(fold, { doc, set });
 	return set;
@@ -92,17 +127,13 @@ const foldPlugin = new Plugin<Fold>({
 	key: foldKey,
 	state: {
 		init: () => ({ folded: [], focus: null }),
-		apply(tr, value, _old, state): Fold {
+		apply(tr, value, before, state): Fold {
 			const meta = tr.getMeta(foldKey) as FoldMeta | undefined;
 			let fold = value;
 			if (tr.docChanged && (fold.folded.length || fold.focus !== null)) {
-				const heads = new Set(sections(state.doc).map((section) => section.pos));
-				const mapped = (pos: number) => {
-					const result = tr.mapping.mapResult(pos, 1);
-					return !result.deleted && heads.has(result.pos) ? result.pos : null;
-				};
-				const folded = fold.folded.map(mapped).filter((pos): pos is number => pos !== null);
-				const focus = fold.focus === null ? null : mapped(fold.focus);
+				const after = sections(state.doc);
+				const folded = movedHeadings(tr, before.doc, fold.folded, after);
+				const focus = fold.focus === null ? null : (movedHeadings(tr, before.doc, [fold.focus], after)[0] ?? null);
 				if (focus !== fold.focus || folded.length !== fold.folded.length || folded.some((pos, index) => pos !== fold.folded[index])) fold = { folded, focus };
 			}
 			if (meta) {
@@ -186,12 +217,25 @@ export function revealPos(view: EditorView, pos: number): void {
 	view.dispatch(view.state.tr.setMeta(foldKey, { fold: folded, focus } satisfies FoldMeta).setMeta('addToHistory', false));
 }
 
-/** The heading whose fold arrow (out in the margin, left of it) `event` presses with the main button; null for none. */
+/** The toggle heading folded over the block at `pos` (the outermost), and where its section ends; null when nothing hides it. */
+export function foldedSectionOver(state: EditorState, pos: number): { pos: number; end: number } | null {
+	const folded = foldKey.getState(state)?.folded ?? [];
+	const over = folded.filter((at) => isToggleHeading(state.doc.nodeAt(at)) && at < pos && sectionEnd(state.doc, at) > pos);
+	const first = over.length ? Math.min(...over) : null;
+	return first === null ? null : { pos: first, end: sectionEnd(state.doc, first) };
+}
+
+/** The heading whose fold arrow (out in the margin, left of it; a toggle heading's, before its words) `event` presses with the main button; null for none. */
 export function foldArrowAt(view: EditorView, event: MouseEvent): HTMLElement | null {
 	if (event.button !== 0) return null;
 	const heading = (event.target as HTMLElement | null)?.closest?.('h1, h2, h3, h4, h5, h6');
-	if (!(heading instanceof HTMLElement) || heading.parentElement !== view.dom) return null;
-	const left = heading.getBoundingClientRect().left;
+	if (!(heading instanceof HTMLElement)) return null;
+	const { left, top } = heading.getBoundingClientRect();
+	if (heading.hasAttribute('data-toggle-heading')) {
+		const style = getComputedStyle(heading);
+		return event.clientX >= left && event.clientX < left + parseFloat(style.paddingLeft) && event.clientY < top + parseFloat(style.lineHeight) + 4 ? heading : null;
+	}
+	if (heading.parentElement !== view.dom) return null;
 	return event.clientX < left && event.clientX >= left - 28 ? heading : null;
 }
 
@@ -206,7 +250,7 @@ export function toggleFold(view: EditorView, pos: number): void {
 	view.dispatch(tr);
 }
 
-/** Whether the heading at `pos` can be folded (the article's own, with something under it), and is. */
+/** Whether the heading at `pos` can be folded (one of `sections`, with something under it), and is. */
 export function foldAt(state: EditorState, pos: number): 'folded' | 'open' | null {
 	const section = sectionAt(state.doc, pos);
 	if (!section || section.empty) return null;
@@ -233,27 +277,57 @@ export function focusSection(view: EditorView, pos: number | null): void {
 	view.focus();
 }
 
-/** The headings folded, by their words (a heading's level and text), to keep. */
+/** What each heading is known by, to fold it again when the article is opened again: its level and words, and which of those (from the second on). */
+function headingKeys(doc: ProseNode): Array<Section & { key: string }> {
+	const seen = new Map<string, number>();
+	return sections(doc).map((section) => {
+		const name = `${section.node.attrs.level}:${section.node.textContent.trim()}`;
+		const count = seen.get(name) ?? 0;
+		seen.set(name, count + 1);
+		return { ...section, key: count ? `${name}#${count}` : name };
+	});
+}
+
+/** The headings folded, by what they are known by, to keep. */
 export function foldedHeadings(state: EditorState): string[] {
 	const fold = foldKey.getState(state);
-	if (!fold) return [];
-	return sections(state.doc)
-		.filter((section) => fold.folded.includes(section.pos))
-		.map((section) => `${section.node.attrs.level}:${section.node.textContent.trim()}`);
+	if (!fold?.folded.length) return [];
+	return headingKeys(state.doc).filter((section) => fold.folded.includes(section.pos)).map((section) => section.key);
 }
 
 /** The headings kept folded, folded again (those still there, and with something under them). */
 export function foldHeadings(view: EditorView, kept: readonly string[]): void {
 	if (!kept.length && !foldKey.getState(view.state)?.folded.length) return;
-	const wanted = new Set(kept);
-	const folded = sections(view.state.doc)
-		.filter((section) => !section.empty && wanted.has(`${section.node.attrs.level}:${section.node.textContent.trim()}`))
+	const folded = headingKeys(view.state.doc)
+		.filter((section) => !section.empty && kept.includes(section.key))
 		.map((section) => section.pos);
 	view.dispatch(view.state.tr.setMeta(foldKey, { fold: folded } satisfies FoldMeta).setMeta('addToHistory', false));
 }
 
-/** The section shown alone: Esc shows all of the article again. */
-const focusKeys = keymap({
+/** The toggle headings with something under them, and whether each is folded (⌥⌘T folds them with the toggles: toggle-block.ts). */
+export function toggleHeadings(state: EditorState): Array<{ pos: number; folded: boolean }> {
+	const folded = foldKey.getState(state)?.folded ?? [];
+	return sections(state.doc).flatMap(({ pos, node, empty }) => (isToggleHeading(node) && !empty ? [{ pos, folded: folded.includes(pos) }] : []));
+}
+
+/** Every toggle heading folded in `tr`, or none (other headings as they are); the caret, if that hides it, to the heading's end. */
+export function foldToggleHeadings(state: EditorState, tr: Transaction, on: boolean): Transaction {
+	const toggles = sections(state.doc).filter(({ node, empty }) => isToggleHeading(node) && !empty);
+	const others = (foldKey.getState(state)?.folded ?? []).filter((pos) => !toggles.some((section) => section.pos === pos));
+	tr.setMeta(foldKey, { fold: on ? [...others, ...toggles.map(({ pos }) => pos)] : others } satisfies FoldMeta);
+	const { head } = tr.selection;
+	const over = on ? toggles.find(({ pos, node, end }) => head > pos + node.nodeSize && head < end) : undefined;
+	return over ? tr.setSelection(TextSelection.create(tr.doc, over.pos + over.node.nodeSize - 1)) : tr;
+}
+
+/** The section shown alone: Esc shows all of the article again. In a toggle heading, ⌘↩ folds or unfolds it, as in a toggle's title. */
+const foldKeys = keymap({
+	'Mod-Enter': (state, _dispatch, view) => {
+		const { $from, $to } = state.selection;
+		if (!view || !(state.selection instanceof TextSelection) || !$from.sameParent($to) || !isToggleHeading($from.parent)) return false;
+		toggleFold(view, $from.before());
+		return true;
+	},
 	Escape: (state, _dispatch, view) => {
 		if (foldKey.getState(state)?.focus == null || !view) return false;
 		focusSection(view, null);
@@ -261,4 +335,4 @@ const focusKeys = keymap({
 	},
 });
 
-export const headingFoldPlugins = [$prose(() => foldPlugin), $prose(() => focusKeys)];
+export const headingFoldPlugins = [$prose(() => foldPlugin), $prose(() => foldKeys)];

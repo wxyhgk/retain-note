@@ -298,20 +298,20 @@
 - **测试**：`tests/e2e/database-block.spec.ts`；`packages/database/test/clipboard.test.ts`
 
 ### 筛选、排序、搜索、分组、底部计算
-- **怎么用**：右上角按钮筛选（按列的类型：含、=、早于、是其中之一……）、排序（可以好几条，拖 ⋮⋮ 换先后）、搜索，用着的显示成蓝色小标签；右上角的「新建」把新的一行放在最前，行下面的「+ 新建」放在最后，看板里列头的「+」和列底的「新建」同理（排着序时按排序）；筛选着新建一行，会带上筛选要的值（选项、勾选、「是」什么）；视图设置的「分组」按单选或勾选列分组、可折叠；每列底下选一种计算（计数、求和、平均、最早……），按筛选后的行算。
-- **代码**：`src/retainnote/editor/database/database-filters.tsx`、`packages/database/config.ts`（`filterOps`、`calculate`）
-- **测试**：`tests/e2e/database-block.spec.ts`；`packages/database/test/config.test.ts`
+- **怎么用**：右上角按钮筛选（按列的类型：含、=、早于、是其中之一……）、排序（可以好几条，拖 ⋮⋮ 换先后）、搜索，用着的显示成蓝色小标签；右上角的「新建」把新的一行放在最前，行下面的「+ 新建」放在最后，看板里列头的「+」和列底的「新建」同理（排着序时按排序）；筛选着新建一行，会带上筛选要的值（选项、勾选、「是」什么）；日期能按「今天、本周、过去 7 天……」筛，存的是这个词，按打开那天算；要「或」用「高级筛选」（筛选菜单的最下面，或在一个筛选标签里「转成高级筛选」）：每行以「当」「且」「或」开头，能复制、删除，能加条件组；视图设置的「分组」按单选或勾选列分组、可折叠；每列底下选一种计算（计数、求和、平均、最早……），按筛选后的行算。
+- **代码**：`src/retainnote/editor/database/database-filters.tsx`、`src/retainnote/editor/database/database-advanced-filter.tsx`（高级筛选）、`src/retainnote/editor/database/database-filter-value.tsx`、`packages/database/filters.ts`（条件组、相对日期）、`packages/database/config.ts`（`filterOps`、`passes`、`calculate`）
+- **测试**：`tests/e2e/database-filters.spec.ts`、`tests/e2e/database-block.spec.ts`；`packages/database/test/filters.test.ts`、`packages/database/test/config.test.ts`
 
 ### 行：拖动排序、多选批量改、删除
 - **怎么用**：行左边的 ⋮⋮ 拖动排顺序；点它，或右键这一行：在侧边预览、整页、新标签页打开，复制链接（粘到笔记里就指向这一页）、复制一份、移到别的页面或另一个数据库，在上面、下面插入一行，删除。看板和画廊的卡片右上角的 ⋯ 或右键是同一份菜单；键盘选中卡片后方向键换卡片，↩ 打开，⇧F10 出菜单。行左边的小方框选几行（⇧ 选一串），表头上浮出操作条：「编辑属性」给这几行一起改（多选是加上或去掉一个，文字、数字、日期直接写），复制，移到…，删除。
 - **移到另一个数据库**：「移到…」或直接拖过去（也能拖到看板的一列、页面树、正文）；同名的列带着值，没有的列值留在页面里；提示条能撤销。各种情况见[数据库](../writing/database.md)。
-- **代码**：`src/retainnote/common/row-drag.ts`、`src/retainnote/server/articles/databases.mjs`（`movePage`）、`src/retainnote/editor/database/DatabaseTable.tsx`（`RowMenu`）、`src/retainnote/editor/database/DatabaseChosen.tsx`、`src/retainnote/editor/database/DatabaseView.tsx`（`askedFor`）
+- **代码**：`src/retainnote/common/row-drag.ts`、`src/retainnote/server/articles/databases.mjs`（`movePage`）、`src/retainnote/editor/database/DatabaseTable.tsx`（`RowMenu`）、`src/retainnote/editor/database/DatabaseChosen.tsx`、`packages/database/config.ts`（`askedFor`、`withMade`）
 - **测试**：`tests/e2e/database-move.spec.ts`、`tests/e2e/database-block.spec.ts`、`tests/e2e/database-notion.spec.ts`
 
-### 视图：表格、看板、画廊
-- **怎么用**：表头上面一排标签，一个数据库可以有好几个视图（各自的布局、筛选、排序、隐藏的列），拖着排顺序，右键（或再点一下开着的）改名、打开视图设置、换布局、复制、删除。右上角的滑杆图标是「视图设置」：布局（全部换行、打开方式、画廊的图和卡片大小）、显示的属性（眼睛显示或隐藏，拖 ⋮⋮ 排顺序）、筛选、排序、分组、新页面用的模板，每项一页，↑↓ 能走。看板按单选或勾选列分成几列，列的底色跟着选项的颜色，卡片拖到另一列就改了值，拖列头排列的顺序；画廊每行一张卡片，图取自页面里的图或某个网址列，卡片大小可选。
-- **代码**：`src/retainnote/editor/database/DatabaseView.tsx`、`src/retainnote/editor/database/DatabaseSettings.tsx`、`src/retainnote/editor/database/DatabaseBoard.tsx`、`src/retainnote/editor/database/DatabaseGallery.tsx`、`packages/database/config.ts`（`cover`、`cardSize`）
-- **测试**：`tests/e2e/database-block.spec.ts`、`tests/e2e/database-notion.spec.ts`
+### 视图：表格、看板、画廊、日历、列表
+- **怎么用**：表头上面一排标签，一个数据库可以有好几个视图（各自的布局、筛选、排序、隐藏的列），拖着排顺序，右键（或再点一下开着的）改名、打开视图设置、换布局、复制、删除。右上角的滑杆图标是「视图设置」：布局（全部换行、打开方式、画廊的图和卡片大小）、显示的属性（眼睛显示或隐藏，拖 ⋮⋮ 排顺序）、筛选、排序、分组、新页面用的模板，每项一页，↑↓ 能走。看板按单选或勾选列分成几列，列的底色跟着选项的颜色，卡片拖到另一列就改了值，拖列头排列的顺序；画廊每行一张卡片，图取自页面里的图或某个网址列，卡片大小可选。日历按一个日期列把行放到月历上（周几开头跟界面语言走），拖到别的日子就改日期，提示条「撤销」或 ⌘Z 退回，格子里的「+」新建当天的一行，一天超过 4 条时显示「还有 N 条」，没填日期的在右上角「没有日期 N」里；窄的地方按天列出。列表一行一篇：图标、标题，右边是显示的属性，拖着排顺序。逐条见[数据库](../writing/database.md)。
+- **代码**：`src/retainnote/editor/database/DatabaseView.tsx`、`src/retainnote/editor/database/DatabaseSettings.tsx`、`src/retainnote/editor/database/DatabaseBoard.tsx`、`src/retainnote/editor/database/DatabaseGallery.tsx`、`src/retainnote/editor/database/DatabaseCalendar.tsx`、`src/retainnote/editor/database/DatabaseList.tsx`、`packages/database/config.ts`（`cover`、`cardSize`、`calendarBy`）、`packages/database/calendar.ts`
+- **测试**：`tests/e2e/database-views.spec.ts`、`packages/database/test/calendar.test.ts`、`tests/e2e/database-block.spec.ts`、`tests/e2e/database-notion.spec.ts`
 
 ### 打开一行：侧边预览和整页
 - **怎么用**：点行上的「打开」或看板/画廊的卡片，这一行从右边滑出（也可以改成居中、整页或新标签）：改标题和各列的值，点属性名出它的菜单（改名、换类型……），「添加属性」加一列，视图里隐藏的属性点开也能看，下面直接写正文（公式、图片都能用），↑↓ 换行；占窗口的一半，拖它的左边缘（或在上面按 ← →）改宽窄，这台电脑上记着，双击恢复；窄屏时占满整个窗口；整页打开时，标题下面列出数据库的各列，在那里改也一样。

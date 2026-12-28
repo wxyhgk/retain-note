@@ -92,7 +92,7 @@ export function wireDatabases(retainnote: RetainNote, peekEditor: ReturnType<typ
 				void retainnote.session.open(row);
 			},
 			templates: async () => (await listTemplates()).templates,
-			toast: (message, error) => showToast(message, error),
+			toast: (message, error, undo) => showToast(message, { error, ...(undo ? { action: { label: t('撤销'), run: undo } } : {}) }),
 			rowBody: async (row) => parseRetainNoteDocument((await getArticle(row)).source).body.raw,
 			fileUrl: (row, src) => articleFileUrl(row, src),
 			writeRow: peekEditor,

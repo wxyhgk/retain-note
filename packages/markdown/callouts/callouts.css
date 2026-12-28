@@ -19,6 +19,16 @@
 .callout-warning { --callout-ink: var(--note-yellow, #cb912f); --callout-wash: var(--note-yellow-wash, #f9f3dc); }
 .callout-question { --callout-ink: var(--note-orange, #d9730d); --callout-wash: var(--note-orange-wash, #fbebde); }
 .callout-caution, .callout-failure, .callout-danger, .callout-bug { --callout-ink: var(--note-red, #cf5148); --callout-wash: var(--note-red-wash, #fce9e7); }
+/* One given a colour of its own (`<!-- callout: color blue -->`), over its kind's. */
+.callout[data-color='gray'] { --callout-ink: var(--note-gray, #787774); --callout-wash: var(--note-gray-wash, #f0efed); }
+.callout[data-color='brown'] { --callout-ink: var(--note-brown, #9f6b53); --callout-wash: var(--note-brown-wash, #f5ede9); }
+.callout[data-color='orange'] { --callout-ink: var(--note-orange, #d9730d); --callout-wash: var(--note-orange-wash, #fbebde); }
+.callout[data-color='yellow'] { --callout-ink: var(--note-yellow, #cb912f); --callout-wash: var(--note-yellow-wash, #f9f3dc); }
+.callout[data-color='green'] { --callout-ink: var(--note-green, #448361); --callout-wash: var(--note-green-wash, #e8f1ec); }
+.callout[data-color='blue'] { --callout-ink: var(--note-blue, #337ea9); --callout-wash: var(--note-blue-wash, #e5f2fc); }
+.callout[data-color='purple'] { --callout-ink: var(--note-purple, #9065b0); --callout-wash: var(--note-purple-wash, #f3ebf9); }
+.callout[data-color='pink'] { --callout-ink: var(--note-pink, #c14c8a); --callout-wash: var(--note-pink-wash, #fae9f1); }
+.callout[data-color='red'] { --callout-ink: var(--note-red, #cf5148); --callout-wash: var(--note-red-wash, #fce9e7); }
 .callout-icon { flex: none; width: 24px; font-size: 24px; line-height: 1.4; text-align: center; user-select: none; }
 .callout-body { flex: 1; min-width: 0; }
 .callout-body > :first-child { margin-top: 0; }

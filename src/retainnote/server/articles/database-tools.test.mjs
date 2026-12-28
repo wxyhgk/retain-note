@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 import { definitionText } from '@blog/database/blocks.mjs';
 import { keptViews, readConfig } from '@blog/database/config.ts';
-import { checkedValue, pickedRows, plannedEdits } from './database-tools.mjs';
+import { checkedValue, described, pickedRows, plannedEdits } from './database-tools.mjs';
 
 // A database as an AI reads and changes it: read_database, set_row_props, edit_database (ops/retainnote-ops.mjs), on a
 // blog of the test's own; and what they are worked out by (database-tools.mjs).
@@ -288,6 +288,17 @@ test('edit_database: views added, changed, taken away, as the RetainNote reads t
 	assert.equal(settings(last).views.length, 1);
 });
 
+test('edit_database: a calendar by a column of days, a list; the column renamed, of another kind, taken away', async (t) => {
+	const { ops, database, page } = await calculations(t);
+	const done = await ops.editDatabase({ database, ops: [{ op: 'add_view', name: '日程', type: 'calendar' }, { op: 'add_view', name: '清单', type: 'list', hidden: ['标签'] }, { op: 'update_view', view: '表格', type: 'calendar' }] });
+	assert.deepEqual(done.views.map((view) => [view.type, view.calendarBy]), [['calendar', '日期'], ['calendar', '日期'], ['list', undefined]]);
+	await ops.editDatabase({ database, ops: [{ op: 'add_column', name: '截止', type: 'date' }, { op: 'update_view', view: '日程', calendarBy: '截止' }, { op: 'rename_column', column: '截止', name: '到期' }] });
+	assert.deepEqual(settings(page(database)).views.map((view) => view.calendarBy), ['日期', '到期', undefined]);
+	await ops.editDatabase({ database, ops: [{ op: 'remove_column', column: '到期' }, { op: 'set_type', column: '日期', type: 'text' }] });
+	assert.deepEqual(settings(page(database)).views.map((view) => [view.type, view.calendarBy]), [['calendar', undefined], ['calendar', undefined], ['list', undefined]]);
+	assert.ok(!page(database).includes('calendarBy'));
+});
+
 test('edit_database: a view step not right says which and why, not a byte of any page changed', async (t) => {
 	const { blog, ops, database } = await calculations(t);
 	await ops.editDatabase({ database, ops: [{ op: 'add_view', name: '看板', type: 'board' }, { op: 'add_view', name: '画廊', type: 'gallery' }] });
@@ -298,7 +309,9 @@ test('edit_database: a view step not right says which and why, not a byte of any
 	for (const [step, why] of [
 		[{ op: 'add_view' }, /name 不能为空/u],
 		[{ op: 'add_view', name: '看板' }, /已经有一个视图叫「看板」/u],
-		[add({ type: 'calendar' }), /type 不能是 "calendar"：能用 table、board、gallery/u],
+		[add({ type: 'timeline' }), /type 不能是 "timeline"：能用 table、board、gallery、calendar、list/u],
+		[add({ type: 'calendar', group: '方法' }), /日历不能分组/u],
+		[add({ type: 'calendar', calendarBy: '方法' }), /不是日期列/u],
 		[add({ after: '没有' }), /没有视图「没有」：有 表格、看板、画廊/u],
 		[add({ filter: [] }), /不认识的设置 filter：能用 .*where/u],
 		[add({ where: {} }), /where 要写成列表/u],
@@ -411,4 +424,26 @@ test('move_page: rows into another database, as the RetainNote moves them: value
 	// From the command line.
 	execFileSync(process.execPath, [join(root, 'bin', 'retainnote.mjs'), 'move-page', '--slugs', `${rows.CH4},${rows.NH3}`, '--parent', database], { env: process.env, encoding: 'utf8' });
 	assert.deepEqual((await ops.readDatabase({ database })).rows.map((row) => [row.title, row.props]), [['CH4', { 方法: 'B3LYP', 能量: -40.5, 标签: ['溶剂'] }], ['NH3', { 方法: 'PBE0', 能量: -56.5 }]]);
+});
+
+test('conditions with 或: read by, kept in a view, following a column renamed, of another kind, gone', () => {
+	const config = readConfig(JSON.stringify({ columns: [{ name: '方法', type: 'select', options: ['B3LYP', 'PBE0'] }, { name: '能量', type: 'number' }, { name: '日期', type: 'date' }], views: [{ id: 'aaaaaa', name: '全部', type: 'table' }, { id: 'bbbbbb', name: '或', type: 'table', filterGroup: { match: 'any', rules: [{ column: '方法', op: 'any', value: ['PBE0'] }, { column: '能量', op: 'gt', value: '0' }] } }] }));
+	const rows = [['a', { 方法: 'B3LYP', 能量: 1 }], ['b', { 方法: 'PBE0', 能量: -1 }], ['c', { 方法: 'B3LYP', 能量: -1 }]].map(([slug, props]) => ({ slug, title: slug, icon: '', props }));
+	const slugs = (asked) => pickedRows(rows, config, asked).rows.map((row) => row.slug);
+	assert.deepEqual(slugs({ view: '或' }), ['a', 'b']);
+	assert.deepEqual(slugs({ view: '或', where: [{ column: '方法', op: '=', value: 'B3LYP' }] }), ['a']);
+	const either = { match: 'any', rules: [{ column: '标题', op: 'is', value: 'c' }, { match: 'all', rules: [{ column: '方法', op: '=', value: 'B3LYP' }, { column: '能量', op: '>', value: 0 }] }] };
+	assert.deepEqual(slugs({ where: [either] }), ['a', 'c']);
+	assert.deepEqual(slugs({ view: '或', where: [either] }), ['a']);
+	assert.deepEqual(described(config).views[1].filterGroup, config.views[1].filterGroup);
+	for (const [where, why] of [[[{ match: 'or', rules: [either] }], /match/u], [[{ match: 'any', rules: [] }], /至少一条/u], [[{ match: 'any', rules: [either, either].map((each) => ({ match: 'all', rules: [each] })) }], /两层/u]]) assert.throws(() => pickedRows(rows, config, { where }), why);
+
+	const edited = (...ops) => plannedEdits(config, rows, ops).config.views[1];
+	// What read_database says of a view is what `where` takes; one with no 或 is kept as simple filters are.
+	assert.deepEqual(edited({ op: 'update_view', view: 'bbbbbb', where: [config.views[1].filterGroup] }), config.views[1]);
+	const plain = edited({ op: 'update_view', view: 'bbbbbb', where: [{ match: 'all', rules: [{ column: '能量', op: 'lt', value: 0 }, { column: '日期', op: 'is', value: 'this-week' }] }] });
+	assert.deepEqual([plain.filter, 'filterGroup' in plain], [[{ column: '能量', op: 'lt', value: '0' }, { column: '日期', op: 'is', value: 'this-week' }], false]);
+	assert.throws(() => edited({ op: 'update_view', view: 'bbbbbb', where: [{ match: 'any', rules: [{ column: '日期', op: 'is', value: 'someday' }] }] }), /日期/u);
+	assert.equal(edited({ op: 'rename_column', column: '方法', name: '泛函' }).filterGroup.rules[0].column, '泛函');
+	for (const op of [{ op: 'remove_column', column: '方法' }, { op: 'set_type', column: '方法', type: 'text' }]) assert.deepEqual(edited(op).filterGroup.rules, [config.views[1].filterGroup.rules[1]]);
 });

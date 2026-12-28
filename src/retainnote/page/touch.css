@@ -29,7 +29,7 @@ html { -webkit-text-size-adjust: 100%; }
 	.crepe-host .milkdown .milkdown-block-handle .operation-item { display: grid; place-items: center; width: 36px; height: 40px; padding: 0; }
 	.crepe-host .milkdown .milkdown-block-handle .operation-item svg { width: 20px; height: 20px; }
 	/* The heading's fold arrow, under the handle now: folded and unfolded from the block's menu. */
-	.block-editor .milkdown .ProseMirror > :is(h1, h2, h3, h4, h5, h6):not(.is-folded)::after { display: none; }
+	.block-editor .milkdown .ProseMirror > :is(h1, h2, h3, h4, h5, h6):not(.is-folded, [data-toggle-heading])::after { display: none; }
 }
 /* What is under the finger while blocks are dragged by it: a copy of them, lifted. */
 .touch-drag-ghost { position: fixed; top: 0; left: 0; z-index: 1000; max-height: 40vh; overflow: hidden; padding: 4px 8px; border-radius: var(--retainnote-radius-md); background: var(--surface-raised, var(--surface)); box-shadow: var(--retainnote-shadow-pop); opacity: 0.85; pointer-events: none; will-change: transform; }
@@ -50,7 +50,7 @@ html.is-finger-dragging, html.is-finger-dragging * { user-select: none !importan
 	/* The page's header: 添加图标, 添加封面; the cover's own buttons. */
 	.page-head-actions, .page-cover-actions { opacity: 0.7; }
 	/* A file card's ⋯, a picture's tools and its caption's place, the columns' ＋. */
-	.pm-file-card-more { opacity: 0.6; }
+	.pm-file-card-more, .pm-file-card-tool { opacity: 0.6; }
 	.crepe-host .pm-figure-tools { opacity: 0.85; pointer-events: auto; }
 	.crepe-host .pm-figure-handle { opacity: 0.6; }
 	.block-editor .milkdown .ProseMirror .columns-tools { opacity: 0.6; }

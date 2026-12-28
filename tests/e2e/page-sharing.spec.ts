@@ -427,12 +427,13 @@ test('a guest who can only read sees a diagram drawn, and looks at its code with
 	}
 });
 
-test('a guest’s words leave a table’s shades and widths, a title’s formats and a cropped picture as they were', async ({ page, browser }) => {
+test('a guest’s words leave a table’s shades and widths, a title’s formats, a cropped picture and a PDF shown as they were', async ({ page, browser }) => {
 	const errors: string[] = [];
 	await resetFixtureFolder();
 	const picture = readFileSync(new URL('./fixtures/plot.png', import.meta.url));
 	for (const name of ['a', 'a-crop']) writeFixtureFile(`img/${name}.png`, picture);
-	const rest = '<!-- tableshades: row 2 dark, column 1 light -->\n<!-- colwidths: 160 240 -->\n\n| 名字 | 说明 |\n| --- | --- |\n| 甲 | 乙 |\n\n<details>\n<summary>推导 <strong>一</strong></summary>\n\n内容\n\n</details>\n\n![图注](./img/a-crop.png){alt="一条曲线" original="./img/a.png" crop=0,0,10,10}\n';
+	const rest = '<!-- tableshades: row 2 dark, column 1 light -->\n<!-- colwidths: 160 240 -->\n\n| 名字 | 说明 |\n| --- | --- |\n| 甲 | 乙 |\n\n<details>\n<summary>推导 <strong>一</strong></summary>\n\n内容\n\n</details>\n\n![图注](./img/a-crop.png){alt="一条曲线" original="./img/a.png" crop=0,0,10,10}\n\n[论文](./assets/paper.pdf "view=inline height=300")\n';
+	writeFixtureFile('assets/paper.pdf', '%PDF-1.4\n');
 	writeArticle(slug, `---\ntitle: 表格\n---\n一路向北\n\n${rest}`);
 	await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
 	await page.goto('/retainnote?article=' + slug);
@@ -442,6 +443,9 @@ test('a guest’s words leave a table’s shades and widths, a title’s formats
 	await button(page, '关闭共享窗口').click();
 	const guest = await join(browser, url, '晚风', errors);
 	try {
+		// A guest has the PDF's name only: nothing but the text is served there.
+		await expect(field(guest).locator('p', { hasText: '论文' })).toHaveText('论文');
+		await expect(field(guest).locator('iframe')).toHaveCount(0);
 		await field(guest).locator('p', { hasText: '一路向北' }).click();
 		await guest.keyboard.press('End');
 		await guest.keyboard.type('再向北');

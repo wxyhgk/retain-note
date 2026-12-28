@@ -255,3 +255,55 @@ test('cells copied and pasted in others keep their bold and formulas; ⌫ emptie
 	await page.keyboard.press('ControlOrMeta+z');
 	await expect(cell(page, '短')).toHaveCount(1);
 });
+
+test('标题列 in the table’s menu: the first column as the header row is, a comment before the table; again, gone; ⌘Z one step', async ({ page }) => {
+	await open(page, `<!-- colwidths: 120 300 80 -->\n${TABLE}`);
+	const before = savedMarkdown();
+	const pick = async () => {
+		await cell(page, '甲').hover();
+		await page.locator('.milkdown-block-handle .operation-item').last().click();
+		await page.locator('.milkdown-block-menu [data-key="head-column"]').click();
+	};
+	const look = (text: string) => cell(page, text).evaluate((each) => `${getComputedStyle(each).fontWeight} ${getComputedStyle(each).backgroundColor}`);
+	await pick();
+	await expect(cell(page, '甲')).toHaveClass(/is-head-column/);
+	expect(await look('甲')).toBe(await look('名字'));
+	expect(await look('一句')).not.toBe(await look('名字'));
+	// A comment put before another is a block of the file of its own (a blank line between them); read, it is the table's all the same.
+	const marked = before.replace('<!-- colwidths', '<!-- tablehead: column -->\n\n<!-- colwidths');
+	expect(await save(page)).toBe(marked);
+	await page.reload();
+	await expect(cell(page, '丙')).toHaveClass(/is-head-column/);
+	await pick();
+	await expect(cell(page, '甲')).not.toHaveClass(/is-head-column/);
+	expect(await save(page)).toBe(before);
+	await cell(page, '甲').click();
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect(cell(page, '甲')).toHaveClass(/is-head-column/);
+	expect(await save(page)).toBe(marked);
+});
+
+test('↑↓ from cell to cell keep the caret as far across, over a short cell too, in at the near line of the next, and out of the table', async ({ page }) => {
+	await open(page, '| 甲 | 乙 |\n| --- | --- |\n| 第一行的字比较长一些<br>第二行的字也比较长 | 右 |\n| 短 | 右 |\n| 下面一格的字也比较长一些 | 右 |\n\n表后一段字也写得长一些。\n');
+	const caret = () => page.evaluate(() => ({ text: getSelection()!.anchorNode!.textContent!, at: getSelection()!.anchorOffset }));
+	const box = (await cell(page, '第一行').boundingBox())!;
+	const step = async (key: string, text: string, at: number) => {
+		await page.keyboard.press(key);
+		await expect.poll(caret).toEqual({ text, at });
+	};
+	await page.mouse.click(box.x + 105, box.y + 18);
+	const { at } = await caret();
+	expect(at).toBeGreaterThan(3);
+	await step('ArrowDown', '第二行的字也比较长', at);
+	await step('ArrowDown', '短', 1);
+	await step('ArrowDown', '下面一格的字也比较长一些', at);
+	await step('ArrowUp', '短', 1);
+	await step('ArrowUp', '第二行的字也比较长', at);
+	await step('ArrowUp', '第一行的字比较长一些', at);
+	await cell(page, '下面一格').click();
+	await page.keyboard.press('ArrowDown');
+	await expect.poll(async () => (await caret()).text).toBe('表后一段字也写得长一些。');
+	expect((await caret()).at).toBeGreaterThan(0);
+	await page.keyboard.press('ArrowUp');
+	await expect.poll(async () => (await caret()).text).toBe('下面一格的字也比较长一些');
+});

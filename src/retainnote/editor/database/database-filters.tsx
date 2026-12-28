@@ -1,51 +1,22 @@
-import { useEffect, useRef, useState, type DragEvent } from 'react';
+import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, GripVertical, ListFilter, Plus, Trash2, X } from '@blog/icons/index.ts';
 
 import { t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
-import { filterOps, TITLE, type ColumnType, type DatabaseConfig, type Filter, type FilterOp } from '@blog/database/config.ts';
-import { belowMiddle, Choose, DatePicker, MenuLine, MenuRow, Pill, Pop, toneIn, TYPE_ICONS } from './database-parts';
+import { asks, countRules, filterOps, foldedFilters, TITLE, type ColumnType, type DatabaseConfig, type Filter, type FilterOp } from '@blog/database/config.ts';
+import { AdvancedFilter } from './database-advanced-filter';
+import { DayValue, groupText, newFilter, opName, OptionValues, typeOf, ValueField, valueText } from './database-filter-value';
+import { belowMiddle, Choose, MenuLine, MenuRow, Pop, TYPE_ICONS } from './database-parts';
 
 /** Filters and order, as Notion's: the toolbar's buttons, the chips of those in force under it, and what each chip opens. */
 
+/** The filter whose chip is open: one of `filter`, by its place; 高级筛选's; none. */
+export type OpenFilter = number | 'advanced' | null;
+
 type Props = { config: DatabaseConfig; change(next: DatabaseConfig): void };
 
-const typeOf = (config: DatabaseConfig, column: string): ColumnType | 'title' => (column === TITLE ? 'title' : (config.columns.find((each) => each.name === column)?.type ?? 'text'));
-
-function opName(op: FilterOp, type: ColumnType | 'title'): string {
-	if (type === 'number' && op === 'is') return '=';
-	if (type === 'number' && op === 'is-not') return '≠';
-	return {
-		contains: t('含'),
-		'not-contains': t('不含'),
-		is: t('是'),
-		'is-not': t('不是'),
-		gt: '>',
-		lt: '<',
-		ge: '≥',
-		le: '≤',
-		before: t('早于'),
-		after: t('晚于'),
-		any: t('是其中之一'),
-		none: t('都不是'),
-		checked: t('是'),
-		empty: t('为空'),
-		'not-empty': t('不为空'),
-	}[op];
-}
-
-/** A new filter on `column`: as its kind's first `op`, nothing asked yet. */
-function newFilter(config: DatabaseConfig, column: string): Filter {
-	const type = typeOf(config, column);
-	return {
-		column,
-		op: filterOps(type)[0],
-		value: type === 'select' || type === 'multi' ? [] : type === 'checkbox' ? 'true' : '',
-	};
-}
-
 /** The columns (标题 first), to pick one: to filter by it, to sort by it. */
-function PropertyPicker({ config, pick, caption }: Props & { pick(column: string): void; caption: string }) {
+function PropertyPicker({ config, pick, caption, children }: Props & { pick(column: string): void; caption: string; children?: ReactNode }) {
 	const [query, setQuery] = useState('');
 	const names = [TITLE, ...config.columns.map((column) => column.name)].filter((name) => !query.trim() || name.toLocaleLowerCase('zh-CN').includes(query.trim().toLocaleLowerCase('zh-CN')));
 	return (
@@ -64,12 +35,28 @@ function PropertyPicker({ config, pick, caption }: Props & { pick(column: string
 					{name}
 				</MenuRow>
 			))}
+			{!query.trim() && children}
 		</div>
 	);
 }
 
+/** 高级筛选, and how many conditions there are in it. */
+export const advancedName = (config: DatabaseConfig) => (config.filterGroup ? `${t('高级筛选')} · ${countRules(config.filterGroup)}` : t('高级筛选'));
+
+/** Under the columns to filter by: 高级筛选. */
+function ToAdvanced({ onClick }: { onClick(): void }) {
+	return (
+		<>
+			<MenuLine />
+			<MenuRow icon={ListFilter} onClick={onClick} data-database-advanced>
+				{t('高级筛选')}
+			</MenuRow>
+		</>
+	);
+}
+
 /** 筛选 in the toolbar: a column picked, its filter added and opened. */
-export function FilterButton({ config, change, open, setOpen, opened }: Props & { open: boolean; setOpen(open: boolean): void; opened(index: number): void }) {
+export function FilterButton({ config, change, open, setOpen, opened }: Props & { open: boolean; setOpen(open: boolean): void; opened(index: number | 'advanced'): void }) {
 	return (
 		<Pop
 			open={open}
@@ -77,7 +64,7 @@ export function FilterButton({ config, change, open, setOpen, opened }: Props & 
 			align="end"
 			width={240}
 			trigger={
-				<button type="button" className={cn('db-icon-button', config.filter.length > 0 && 'is-on')} aria-label={t('筛选')} title={t('筛选')} data-database-filter>
+				<button type="button" className={cn('db-icon-button', (config.filter.length > 0 || config.filterGroup) && 'is-on')} aria-label={t('筛选')} title={t('筛选')} data-database-filter>
 					<ListFilter aria-hidden />
 				</button>
 			}
@@ -95,7 +82,14 @@ export function FilterButton({ config, change, open, setOpen, opened }: Props & 
 					// Opened once the chip is there.
 					requestAnimationFrame(() => opened(config.filter.length));
 				}}
-			/>
+			>
+				<ToAdvanced
+					onClick={() => {
+						setOpen(false);
+						requestAnimationFrame(() => opened('advanced'));
+					}}
+				/>
+			</PropertyPicker>
 		</Pop>
 	);
 }
@@ -238,21 +232,46 @@ export function SortEditor({ config, change }: Props) {
 	);
 }
 
-/** Under the toolbar, when the view is filtered or sorted: a chip for the order, one for each filter, and + 筛选. */
+/**
+ * Under the toolbar, when the view is filtered or sorted: a chip for the order, one for 高级筛选, one for each filter, and
+ * + 筛选; `kept`, how many rows just made are shown though they do not pass.
+ */
 export function FilterChips({
 	config,
 	change,
 	openFilter,
 	setOpenFilter,
+	kept,
 }: Props & {
-	openFilter: number | null;
-	setOpenFilter(index: number | null): void;
+	openFilter: OpenFilter;
+	setOpenFilter(index: OpenFilter): void;
+	kept: number;
 }) {
 	const [adding, setAdding] = useState(false);
-	if (!config.filter.length && !config.sorts.length) return null;
+	const bar = useRef<HTMLDivElement>(null);
+	const advanced = openFilter === 'advanced';
+	const latest = useRef<Props | null>(null);
+	latest.current = { config, change };
+	useEffect(() => () => void (latest.current = null), []);
+	// 高级筛选 closed with no 或 left in it: chips again, the file as without groups (once what was typed in it is kept).
+	useEffect(() => {
+		if (!advanced) return;
+		const view = config.viewIndex;
+		return () =>
+			void setTimeout(() => {
+				const now = latest.current;
+				if (!now?.config.filterGroup || now.config.viewIndex !== view) return;
+				const folded = foldedFilters(now.config);
+				if (!folded.filterGroup) now.change({ ...now.config, ...folded });
+			}, 250);
+	}, [advanced]);
+	if (!config.filter.length && !config.filterGroup && !config.sorts.length && !advanced && !kept) return null;
 	const first = config.sorts[0];
+	// (With no group yet, the filters are what 高级筛选 is of while it is open: not on chips too.)
+	const chips = advanced && !config.filterGroup ? [] : config.filter;
+	const openAdvanced = () => requestAnimationFrame(() => setOpenFilter('advanced'));
 	return (
-		<div className="db-chips">
+		<div className="db-chips" ref={bar}>
 			{first && (
 				<Pop
 					width={340}
@@ -267,22 +286,57 @@ export function FilterChips({
 					<SortEditor config={config} change={change} />
 				</Pop>
 			)}
-			{first && config.filter.length > 0 && <span className="db-chips-line" />}
-			{config.filter.map((filter, index) => (
+			{first && (chips.length > 0 || config.filterGroup || advanced) && <span className="db-chips-line" />}
+			{(config.filterGroup || advanced) && (
+				<Pop
+					open={advanced}
+					onOpenChange={(open) => setOpenFilter(open ? 'advanced' : null)}
+					width={600}
+					className="db-advanced"
+					restore={() => {
+						// Its chip, or (gone with it) 筛选 in the toolbar.
+						const own = bar.current?.querySelector<HTMLElement>('[data-database-advanced-chip]');
+						(own ?? bar.current?.parentElement?.querySelector<HTMLElement>('[data-database-filter]'))?.focus({ preventScroll: true });
+					}}
+					trigger={
+						<button type="button" className={cn('db-chip', config.filterGroup && asks(config.filterGroup) && 'is-on')} title={config.filterGroup && groupText(config.filterGroup, (filter) => chipText(config, filter))} data-database-advanced-chip>
+							<ListFilter aria-hidden />
+							<span className="db-chip-text">{advancedName(config)}</span>
+							<ChevronDown aria-hidden className="db-chip-caret" />
+						</button>
+					}
+				>
+					<AdvancedFilter config={config} change={change} close={() => setOpenFilter(null)} />
+				</Pop>
+			)}
+			{chips.map((filter, index) => (
 				<Pop
 					key={`${filter.column}-${index}`}
 					open={openFilter === index}
 					onOpenChange={(open) => setOpenFilter(open ? index : null)}
 					width={filterWidth(typeOf(config, filter.column))}
 					trigger={
-						<button type="button" className={cn('db-chip', filled(filter) && 'is-on')} data-database-filter-chip={filter.column}>
+						<button type="button" className={cn('db-chip', asks(filter) && 'is-on')} data-database-filter-chip={filter.column}>
 							<FilterIcon config={config} column={filter.column} />
 							<span className="db-chip-text">{chipText(config, filter)}</span>
 							<ChevronDown aria-hidden className="db-chip-caret" />
 						</button>
 					}
 				>
-					<FilterEditor config={config} change={change} index={index} close={() => setOpenFilter(null)} />
+					<FilterEditor
+						config={config}
+						change={change}
+						index={index}
+						close={() => setOpenFilter(null)}
+						toAdvanced={() => {
+							setOpenFilter(null);
+							if (config.filterGroup) {
+								const { match, rules } = config.filterGroup;
+								change({ ...config, filter: config.filter.filter((each) => each !== filter), filterGroup: { match, rules: [...rules, filter] } });
+							}
+							openAdvanced();
+						}}
+					/>
 				</Pop>
 			))}
 			<Pop
@@ -308,8 +362,20 @@ export function FilterChips({
 						});
 						requestAnimationFrame(() => setOpenFilter(config.filter.length));
 					}}
-				/>
+				>
+					<ToAdvanced
+						onClick={() => {
+							setAdding(false);
+							openAdvanced();
+						}}
+					/>
+				</PropertyPicker>
 			</Pop>
+			{kept > 0 && (
+				<span className="db-chips-note" role="status" data-database-kept>
+					{t('新建的 {count} 行不符合筛选，先留在这里，换了筛选或重新打开后收起', { count: kept })}
+				</span>
+			)}
 		</div>
 	);
 }
@@ -320,20 +386,18 @@ function FilterIcon({ config, column }: { config: DatabaseConfig; column: string
 }
 
 const filterWidth = (type: ColumnType | 'title') => (type === 'date' ? 280 : 260);
-const filled = (filter: Filter) => filter.op === 'empty' || filter.op === 'not-empty' || filter.op === 'checked' || (Array.isArray(filter.value) ? filter.value.length > 0 : filter.value !== '');
-
 export function chipText(config: DatabaseConfig, filter: Filter): string {
 	const type = typeOf(config, filter.column);
 	if (filter.op === 'checked') return `${filter.column}：${filter.value === 'false' ? t('未勾选') : t('已勾选')}`;
 	if (filter.op === 'empty' || filter.op === 'not-empty') return `${filter.column}：${opName(filter.op, type)}`;
-	if (!filled(filter)) return filter.column;
-	const value = Array.isArray(filter.value) ? filter.value.join('、') : filter.value;
+	if (!asks(filter)) return filter.column;
+	const value = valueText(config, filter);
 	const plain = filter.op === 'contains' || filter.op === 'any';
 	return `${filter.column}：${plain ? '' : `${opName(filter.op, type)} `}${value}`;
 }
 
 /** One filter: on which column, how (`op`), of what; or taken away. */
-function FilterEditor({ config, change, index, close }: Props & { index: number; close(): void }) {
+function FilterEditor({ config, change, index, close, toAdvanced }: Props & { index: number; close(): void; toAdvanced(): void }) {
 	const filter = config.filter[index];
 	if (!filter) return null;
 	const type = typeOf(config, filter.column);
@@ -342,7 +406,6 @@ function FilterEditor({ config, change, index, close }: Props & { index: number;
 			...config,
 			filter: config.filter.map((each, at) => (at === index ? { ...each, ...next } : each)),
 		});
-	const { options = [], colors } = config.columns.find((column) => column.name === filter.column) ?? {};
 	const asked = filter.op !== 'empty' && filter.op !== 'not-empty';
 	return (
 		<div className="db-menu db-filter">
@@ -384,62 +447,16 @@ function FilterEditor({ config, change, index, close }: Props & { index: number;
 					</MenuRow>
 				</>
 			) : !asked ? null : type === 'select' || type === 'multi' ? (
-				<>
-					{options.length === 0 && <div className="db-menu-caption">{t('这一列还没有选项')}</div>}
-					{options.map((option) => {
-						const list = Array.isArray(filter.value) ? filter.value : [];
-						const on = list.includes(option);
-						return (
-							<button
-								key={option}
-								type="button"
-								className="db-menu-row"
-								data-database-filter-option={option}
-								onClick={() =>
-									set({
-										value: on ? list.filter((each) => each !== option) : [...list, option],
-									})
-								}
-							>
-								<span className={cn('db-check is-small', on && 'is-checked')} aria-hidden>
-									{on && <Check aria-hidden />}
-								</span>
-								<Pill tone={toneIn({ colors }, option)}>{option}</Pill>
-							</button>
-						);
-					})}
-				</>
-			) : type === 'date' && (filter.op === 'is' || filter.op === 'before' || filter.op === 'after') ? (
-				<DatePicker value={typeof filter.value === 'string' ? filter.value : ''} set={(day) => set({ value: day ?? '' })} />
+				<OptionValues column={config.columns.find((column) => column.name === filter.column) ?? {}} value={filter.value} set={(value) => set({ value })} />
+			) : type === 'date' ? (
+				<DayValue value={filter.value} set={(value) => set({ value })} />
 			) : (
-				<ValueField value={typeof filter.value === 'string' ? filter.value : ''} numeric={type === 'number'} set={(value) => set({ value })} close={close} />
+				<ValueField autoFocus value={typeof filter.value === 'string' ? filter.value : ''} numeric={type === 'number'} set={(value) => set({ value })} entered={close} />
 			)}
+			<MenuLine />
+			<MenuRow icon={ListFilter} onClick={toAdvanced} data-database-to-advanced>
+				{config.filterGroup ? t('放进高级筛选') : t('转成高级筛选')}
+			</MenuRow>
 		</div>
-	);
-}
-
-/** What a filter looks for, typed: the rows filtered as it is typed (a moment after), kept in the block when done. */
-function ValueField({ value, numeric, set, close }: { value: string; numeric: boolean; set(value: string): void; close(): void }) {
-	const [typed, setTyped] = useState(value);
-	const latest = useRef({ typed, value, set });
-	latest.current = { typed, value, set };
-	useEffect(() => {
-		if (typed === value) return;
-		const later = setTimeout(() => latest.current.set(typed), 400);
-		return () => clearTimeout(later);
-	}, [typed]);
-	// Closed before the moment: kept all the same.
-	useEffect(() => () => void (latest.current.typed !== latest.current.value && latest.current.set(latest.current.typed)), []);
-	return (
-		<input
-			className="db-field"
-			autoFocus
-			data-database-filter-value
-			inputMode={numeric ? 'decimal' : undefined}
-			placeholder={numeric ? t('一个数') : t('写些字…')}
-			value={typed}
-			onChange={(event) => setTyped(event.target.value)}
-			onKeyDown={(event) => event.key === 'Enter' && close()}
-		/>
 	);
 }
