@@ -1,4 +1,5 @@
-import { calcKinds, CARD_SIZES, COLUMN_TYPES, filterOps, hasOptions, keptViews, newView, ownColumn, readConfig, renamedInViews, showView, TITLE, VIEW_TYPES, viewName, visibleRows, writeConfig } from '@blog/database/config.ts';
+import { calcKinds, CARD_SIZES, COLUMN_TYPES, filterOps, hasOptions, keptViews, layoutName, newView, ownColumn, readConfig, renamedInViews, showView, TITLE, VIEW_TYPES, viewName, visibleRows, writeConfig } from '@blog/database/config.ts';
+import { calendarColumn } from '@blog/database/calendar.ts';
 import { t } from '@blog/i18n/index.mjs';
 
 /**
@@ -101,6 +102,7 @@ export function described(config) {
 			...(view.openAs !== 'peek' ? { openAs: view.openAs } : {}),
 			...(view.cover !== 'page' ? { cover: view.cover } : {}),
 			...(view.cardSize !== 'medium' ? { cardSize: view.cardSize } : {}),
+			...(view.type === 'calendar' && calendarColumn({ ...config, calendarBy: view.calendarBy }) ? { calendarBy: calendarColumn({ ...config, calendarBy: view.calendarBy }).name } : {}),
 		})),
 	};
 }
@@ -202,8 +204,9 @@ export function withOptions(config, added) {
 function withoutColumn(views, name) {
 	const other = (each) => each !== name;
 	const drop = (record) => Object.fromEntries(Object.entries(record).filter(([key]) => other(key)));
-	return views.map((view) => ({
+	return views.map(({ calendarBy, ...view }) => ({
 		...view,
+		...(calendarBy && other(calendarBy) ? { calendarBy } : {}),
 		sorts: view.sorts.filter((each) => other(each.column)),
 		filter: view.filter.filter((each) => other(each.column)),
 		group: view.group === name ? null : view.group,
@@ -243,7 +246,7 @@ function existing(config, asked) {
 }
 
 /** What add_view and update_view set of a view, besides which one (`view`) and where (`after`). */
-const VIEW_SETTINGS = ['name', 'type', 'where', 'sort', 'group', 'columns', 'hidden', 'wrap', 'widths', 'calcs', 'openAs', 'cover', 'cardSize'];
+const VIEW_SETTINGS = ['name', 'type', 'where', 'sort', 'group', 'columns', 'hidden', 'wrap', 'widths', 'calcs', 'openAs', 'cover', 'cardSize', 'calendarBy'];
 /** The longest name a view keeps (config.ts cuts it there), and the widths a column may be dragged to. */
 const VIEW_NAME_MAX = 80;
 const WIDTH_MAX = 1200;
@@ -322,9 +325,9 @@ function oneOf(key, asked, allowed) {
 
 /** What `view` is grouped by, as asked: a board's lists and a table's groups are two settings, as in the view's menu. */
 function groupedBy(config, view, asked) {
-	if (view.type === 'gallery') {
+	if (view.type !== 'board' && view.type !== 'table') {
 		if (asked === null) return {};
-		throw refuse(t('画廊不能分组'));
+		throw refuse(t('{layout}不能分组', { layout: layoutName(view.type) }));
 	}
 	if (asked === null) {
 		if (view.type === 'board') throw refuse(t('看板一定要按一列分组，group 不能是 null'));
@@ -347,6 +350,9 @@ function viewWith(config, values, view, step, own) {
 		next.type = oneOf('type', step.type, VIEW_TYPES);
 		// A board by the column it was by, else the first choice there is (DatabaseSettings.tsx laidOut).
 		if (next.type === 'board') next.group = view.group ?? config.columns.find(groupable)?.name ?? null;
+		// A calendar the same, of days.
+		const dated = next.type === 'calendar' && calendarColumn({ ...config, calendarBy: view.calendarBy });
+		if (dated) next.calendarBy = dated.name;
 	}
 	if (step.where !== undefined) {
 		if (!Array.isArray(step.where)) throw refuse(t('where 要写成列表'));
@@ -388,6 +394,11 @@ function viewWith(config, values, view, step, own) {
 	}
 	if (step.openAs !== undefined) next.openAs = oneOf('openAs', step.openAs, ['peek', 'page']);
 	if (step.cardSize !== undefined) next.cardSize = oneOf('cardSize', step.cardSize, CARD_SIZES);
+	if (step.calendarBy !== undefined) {
+		const column = existing(config, step.calendarBy);
+		if (column.type !== 'date') throw refuse(t('「{name}」不是日期列，日历不能按它排', { name: column.name }));
+		next.calendarBy = column.name;
+	}
 	if (step.cover !== undefined) {
 		if (step.cover === 'page' || step.cover === 'none') next.cover = step.cover;
 		else {

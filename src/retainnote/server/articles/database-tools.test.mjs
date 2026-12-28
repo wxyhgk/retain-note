@@ -288,6 +288,17 @@ test('edit_database: views added, changed, taken away, as the RetainNote reads t
 	assert.equal(settings(last).views.length, 1);
 });
 
+test('edit_database: a calendar by a column of days, a list; the column renamed, of another kind, taken away', async (t) => {
+	const { ops, database, page } = await calculations(t);
+	const done = await ops.editDatabase({ database, ops: [{ op: 'add_view', name: '日程', type: 'calendar' }, { op: 'add_view', name: '清单', type: 'list', hidden: ['标签'] }, { op: 'update_view', view: '表格', type: 'calendar' }] });
+	assert.deepEqual(done.views.map((view) => [view.type, view.calendarBy]), [['calendar', '日期'], ['calendar', '日期'], ['list', undefined]]);
+	await ops.editDatabase({ database, ops: [{ op: 'add_column', name: '截止', type: 'date' }, { op: 'update_view', view: '日程', calendarBy: '截止' }, { op: 'rename_column', column: '截止', name: '到期' }] });
+	assert.deepEqual(settings(page(database)).views.map((view) => view.calendarBy), ['日期', '到期', undefined]);
+	await ops.editDatabase({ database, ops: [{ op: 'remove_column', column: '到期' }, { op: 'set_type', column: '日期', type: 'text' }] });
+	assert.deepEqual(settings(page(database)).views.map((view) => [view.type, view.calendarBy]), [['calendar', undefined], ['calendar', undefined], ['list', undefined]]);
+	assert.ok(!page(database).includes('calendarBy'));
+});
+
 test('edit_database: a view step not right says which and why, not a byte of any page changed', async (t) => {
 	const { blog, ops, database } = await calculations(t);
 	await ops.editDatabase({ database, ops: [{ op: 'add_view', name: '看板', type: 'board' }, { op: 'add_view', name: '画廊', type: 'gallery' }] });
@@ -298,7 +309,9 @@ test('edit_database: a view step not right says which and why, not a byte of any
 	for (const [step, why] of [
 		[{ op: 'add_view' }, /name 不能为空/u],
 		[{ op: 'add_view', name: '看板' }, /已经有一个视图叫「看板」/u],
-		[add({ type: 'calendar' }), /type 不能是 "calendar"：能用 table、board、gallery/u],
+		[add({ type: 'timeline' }), /type 不能是 "timeline"：能用 table、board、gallery、calendar、list/u],
+		[add({ type: 'calendar', group: '方法' }), /日历不能分组/u],
+		[add({ type: 'calendar', calendarBy: '方法' }), /不是日期列/u],
 		[add({ after: '没有' }), /没有视图「没有」：有 表格、看板、画廊/u],
 		[add({ filter: [] }), /不认识的设置 filter：能用 .*where/u],
 		[add({ where: {} }), /where 要写成列表/u],

@@ -90,7 +90,7 @@ export function buildBlockSlashMenu(builder: SlashMenuBuilder, links: ArticleLin
 		label: t('数据库'),
 		description: t('在这里放一个新数据库（它自己是一页，在这一页下面）'),
 		icon: icon(icons.database),
-		keywords: ['database', 'table', 'board', 'kanban', 'gallery', '数据库', '表格', '看板', '画廊', 'shujuku', 'sjk'], // i18n-ignore: matched against what is typed
+		keywords: ['database', 'table', 'board', 'kanban', 'gallery', 'calendar', '数据库', '表格', '看板', '画廊', '日历', 'shujuku', 'sjk'], // i18n-ignore: matched against what is typed
 		onRun: (ctx) => insertDatabase(placed(ctx, 'below')),
 	});
 	group.addItem('callout', { label: t('提示块'), description: t('让一段话醒目'), icon: icon(icons.callout), keywords: ['callout', 'note', 'tip', 'admonition'], onRun: (ctx) => void wrapInCallout(placed(ctx, 'turn'), 'tip') });

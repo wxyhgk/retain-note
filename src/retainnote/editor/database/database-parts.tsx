@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type ComponentProps, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Ellipsis, GripVertical, PropertyAi, PropertyCheckbox, PropertyDate, PropertyMulti, PropertyNumber, PropertySelect, PropertyText, PropertyTitle, PropertyUrl, Trash2, X, type IconType } from '@blog/icons/index.ts';
 
-import { t } from '@blog/i18n/index.mjs';
+import { locale, t } from '@blog/i18n/index.mjs';
 import { cn } from '@retainnote/lib/utils';
 import { Popover, PopoverContent, PopoverTrigger } from '@retainnote/ui/popover';
 import { COLUMN_TYPES, OPTION_COLORS, shownDate, type Column, type ColumnType, type OptionColor } from '@blog/database/config.ts';
+import { weekStart } from '@blog/database/calendar.ts';
 
 /** The pieces the database's table and board are made of: a choice's chip, a menu's rows, the pickers (choices, a day), a cell's field. */
 
@@ -502,9 +503,13 @@ function OptionEditor({ option, column, rename, color, remove, close }: OptionEd
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const dayOf = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-const weekdays = () => [t('一'), t('二'), t('三'), t('四'), t('五'), t('六'), t('日')];
+/** The days of the week, from the one it starts with in the language spoken. */
+export const weekdays = (first = weekStart(locale())) => {
+	const names = [t('日'), t('一'), t('二'), t('三'), t('四'), t('五'), t('六')];
+	return [...names.slice(first), ...names.slice(0, first)];
+};
 
-/** A day picked: typed (2026-10-20), or on a month's calendar (Monday first); 清除 leaves none. */
+/** A day picked: typed (2026-10-20), or on a month's calendar (Monday first in Chinese: weekStart); 清除 leaves none. */
 export function DatePicker({ value, set }: { value: string; set(next: string | null): void }) {
 	const today = dayOf(new Date());
 	const initial = /^\d{4}-\d{2}-\d{2}$/u.test(value) ? value : today;
@@ -513,7 +518,7 @@ export function DatePicker({ value, set }: { value: string; set(next: string | n
 	const days = useMemo(() => {
 		const first = new Date(month.getFullYear(), month.getMonth(), 1);
 		const start = new Date(first);
-		start.setDate(1 - ((first.getDay() + 6) % 7));
+		start.setDate(1 - ((first.getDay() - weekStart(locale()) + 7) % 7));
 		return Array.from({ length: 42 }, (_, index) => {
 			const day = new Date(start);
 			day.setDate(start.getDate() + index);
